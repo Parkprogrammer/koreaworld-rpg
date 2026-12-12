@@ -59,6 +59,9 @@ for (const f of ['src/fleet/aircraft.js', 'src/fleet/damage.js', 'src/fleet/whee
 // 4. 공개 모듈은 서로만 가져옴
 for (const f of walk('public/app-ext')) {
   const imps = [...rd(f).matchAll(/^import .* from '([^']+)';$/gm)].map(m => m[1]);
+  // Public JS is loaded as-is. The browser has no import map for npm
+  // packages, even inside a function that boots only near a campus.
+  for (const [, spec] of rd(f).matchAll(/\bimport\s*\(\s*['"`]([^'"`]+)['"`]/g)) imps.push(spec);
   assert.ok(imps.every(p => /^\.\/fleet-(wheels|aircraft|damage)\.js$/.test(p)), f + ' imports ' + imps);
   assert.ok(!/[\u00b7\u2013\u2014]/.test(rd(f)));
 }

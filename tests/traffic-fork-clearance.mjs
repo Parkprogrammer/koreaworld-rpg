@@ -1,0 +1,157 @@
+// 왕십리 급각 분기. traffic-drive와 같은 실제 청크, 정오 군중에 렌더 차종 제원을 적용한다.
+// 1초 간격 검사는 정지 SUV를 관통한 18프레임을 놓칠 수 있어 30Hz로 양쪽 차체를 비교한다.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { setFleetSpecs } from '../src/fleet/specs.js';
+import { setTrafficMeta } from '../src/props/streetlights.js';
+import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
+import { createTrafficManager } from '../src/traffic/index.js';
+import { CHUNK_SIZE } from '../src/chunk-format.js';
+import { createRealChunkReader } from './helpers/real-chunks.mjs';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
+const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
+const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8'));
+const fmbBytes = fs.readFileSync('public/models/traffic-pack.fmb');
+const glbBytes = fs.readFileSync('public/models/seoul-signal.glb');
+const sigBytes = fs.readFileSync('public/data/seoul-signals.bin');
+const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+
+// 실제 Near 청크(chunk-worker 출력) 도로: 차도 = c0~c5 선까지 거리 <= w/2, 보도 = 보도 리본이 있는 도로의 차도 밖 4m 띠.
+// 지도 도로선(manifest.mapRoads, 교통 그래프의 근거)과 실제 그려진 차도는 폭,위치가 다른 곳이 많아 이것으로 잰다.
+const CELL = 20;
+const grid = new Map();
+const chunkOf = await createRealChunkReader();
+function loadSpot(x, z) {
+  const tx0 = Math.floor(x / CHUNK_SIZE), tz0 = Math.floor(z / CHUNK_SIZE);
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    const c = chunkOf(tx0 + dx, tz0 + dz);
+    if (c) for (const r of c.roads) if (!r.bridge && r.c <= 5) for (let i = 1; i < r.pts.length; i++) {
+      const sg = [r.pts[i - 1][0], r.pts[i - 1][1], r.pts[i][0], r.pts[i][1], r.w * 0.5, r.sidewalkRuns?.length ? 4 : 0], pad = sg[4] + sg[5];
+      for (let gx = Math.floor((Math.min(sg[0], sg[2]) - pad) / CELL); gx <= Math.floor((Math.max(sg[0], sg[2]) + pad) / CELL); gx++)
+        for (let gz = Math.floor((Math.min(sg[1], sg[3]) - pad) / CELL); gz <= Math.floor((Math.max(sg[1], sg[3]) + pad) / CELL); gz++) {
+          const k = gx * 100003 + gz; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(sg);
+        }
+    }
+  }
+}
+function classify(x, z) {
+  const a = grid.get(Math.floor(x / CELL) * 100003 + Math.floor(z / CELL));
+  let walk = false;
+  if (a) for (const [ax, az, bx, bz, hw, sw] of a) {
+    const dx = bx - ax, dz = bz - az;
+    const t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1)));
+    const d = Math.hypot(ax + dx * t - x, az + dz * t - z);
+    if (d <= hw) return 1;
+    if (d <= hw + sw) walk = true;
+  }
+  return walk ? 2 : 0;
+}
+const coll = {
+  hasRoad: () => true,
+  roadAt: (x, z) => (classify(x, z) ? 0 : -Infinity),
+  sidewalkAt: (x, z) => (classify(x, z) === 2 ? 0.16 : -Infinity),
+  kindAt: classify,
+  push: () => null,
+};
+
+const origFetch = globalThis.fetch;
+globalThis.fetch = async url => {
+  const s = String(url);
+  if (s.includes('traffic-pack.fmb')) return { ok: true, arrayBuffer: async () => ab(fmbBytes) };
+  if (s.includes('seoul-signal.glb')) return { ok: true, arrayBuffer: async () => ab(glbBytes) };
+  if (s.includes('seoul-signals.bin')) return { ok: true, arrayBuffer: async () => ab(sigBytes) };
+  if (s.includes('traffic-meta.json')) return { ok: true, json: async () => trafficMeta };
+  return { ok: false, status: 404 };
+};
+
+try {
+  setTrafficMeta(trafficMeta);
+  setFleetSpecs(worldStatic.fleetSpecs);
+  await loadFleetTrafficPack('models/traffic-pack.fmb');
+  globalThis.__game = { env: { tod: 'noon' }, weekday: 0 };
+  const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
+  const traffic = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: worldStatic.busLines });
+  await traffic.readySignals;
+  // 고속터미널 지상 차로는 고가와 시점만 공유한다. 두 청크의
+  // 지상 진행 방향과 실제 폭을 지키고 역방향 복제 간선을 만들지 않는다.
+  const start = (x,z) => manifest.mapRoads.findIndex(p =>
+    p[2]===2180 && p[3]===7045 && p.at(-2)===x && p.at(-1)===z);
+  const layer = (x,z) => {
+    const index = start(x,z);
+    assert.ok(index >= 0);
+    return traffic.graph.edges.filter(e => e.ri === index);
+  };
+  const ground = layer(2085,6885), raised = layer(1939,6561);
+  assert.equal(ground.length,1);
+  assert.equal(ground[0].w,11);
+  assert.deepEqual(Array.from(ground[0].pts),[2180,7045,2176,7019,2172,7012,2085,6885]);
+  assert.equal(raised.length,2);
+  assert.ok(raised.every(e => e.w===18));
+  const { x, z } = manifest.places.find(q => q.name === '왕십리');
+  st.pos.set(x, 0, z);
+  loadSpot(x, z);
+  traffic.onTeleport?.(st.pos);
+  // 택시의 정차와 재출발을 같은 조건에서 재현한다.
+  const crowd = [];
+  for (let i = 0; crowd.length < 120 && i < 40000; i++) {
+    const cx = x + (((i * 7919) % 500) - 250), cz = z + (((i * 104729) % 497) - 248);
+    if (classify(cx, cz) === 2) crowd.push({ x: cx, y: 0, z: cz, isCrowd: true });
+  }
+  const npc = { active: [], crowd };
+  // 간선 번호는 다른 지역 도로 변경으로도 달라진다. 북측, 남측, 서측 일방 진입로의 좌표를 고정한다.
+  const approaches = [[5073, 548], [5052, 630], [5035, 562]].map(([ax, az]) => {
+    const road = traffic.graph.edges.find(({ pts }) =>
+      pts[0] === ax && pts[1] === az && pts.at(-2) === 5068 && pts.at(-1) === 590);
+    assert.ok(road?.ow, 'Missing one-way fork at ' + [ax, az]);
+    return { road, passed: new Set(), encounters: 0 };
+  });
+  for (let k = 0; k < 3000; k++) {
+    traffic.update(1 / 30, st.pos, null, npc);
+    for (const c of crowd) if (c.st && c.wt > 0) {
+      const d = Math.hypot(c.st.x - c.x, c.st.z - c.z), s = Math.min(d, 1.4 / 30);
+      if (d > 0.01) {
+        c.x += (c.st.x - c.x) / d * s;
+        c.z += (c.st.z - c.z) / d * s;
+      }
+      c.wt -= 1 / 30;
+    }
+
+    const cars = traffic.agents.filter(a => a.active && a.edge && Math.hypot(a.motion[4] - 5068, a.motion[6] - 590) < 30);
+    for (const a of cars) {
+      const entry = approaches.find(p => p.road === a.edge);
+      if (!entry) continue;
+      for (const b of cars) {
+        if (b.edge.u !== a.edge.v || b.edge.v === a.edge.u) continue;
+        const dx = b.motion[4] - a.motion[4], dz = b.motion[6] - a.motion[6];
+        if (dx * dx + dz * dz > 15 * 15) continue;
+        entry.encounters++;
+        if (b.motion[0] > 10) entry.passed.add(b);
+        const gap = Math.max(clearance(a, b, dx, dz), clearance(b, a, dx, dz));
+        assert.ok(gap >= 0, 'frame ' + k + ' ' + a.kind + '/' + b.kind + ' overlap ' + -gap);
+      }
+    }
+  }
+  for (const {road, passed, encounters} of approaches) {
+    console.log('Wangsimni 3000 frames, approach', road.id, 'encounters', encounters, 'passing cars', passed.size);
+    assert.ok(encounters > 0 && passed.size > 0, 'No opposing vehicles traversed the fork');
+    if (road.pts[0] === 5035) assert.ok(road.forkEnd > 0, 'Exit must narrow through the fork');
+    else assert.ok(road.sr > 20 && road.sr < road.L, 'Stop line must clear the opposing exit');
+  }
+} finally {
+  globalThis.fetch = origFetch;
+}
+
+// Signed clearance on both axes of a. Test again on b's axes to cover all four separating axes.
+function clearance(a, b, dx, dz) {
+  const ux = a.motion[7], uz = a.motion[8], vx = b.motion[7], vz = b.motion[8];
+  const dot = Math.abs(ux * vx + uz * vz), cross = Math.abs(ux * vz - uz * vx);
+  return Math.max(
+    Math.abs(dx * ux + dz * uz) - (a.len + b.len * dot + b.wid * cross) / 2,
+    Math.abs(dx * uz - dz * ux) - (a.wid + b.wid * dot + b.len * cross) / 2,
+  );
+}

@@ -36,6 +36,7 @@
  *   build-road-structures (나들목 passages are cut straight through the crest lines).
  * Usage: node scripts/raise-han-levee.mjs [--check] [--rebuild [--force]] [--stats] [--protect-out=file]   (--check: exit 1 if anything would change)
  */
+import { crossingCeiling } from './lib/han-crossing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 import { RFLAG_BRIDGE, decodeChunk } from '../src/chunk-format.js';
@@ -278,6 +279,7 @@ for (const a of JSON.parse(fs.readFileSync(CACHE, 'utf8')).lines) {
 // ── profile raster: T = highest levee or ramp profile at each vertex (decimetres, -inf = none) ──
 const T = new Float32Array(N).fill(-Infinity), CREST = new Uint8Array(N), BAND = new Uint8Array(N);
 const RB = new Uint8Array(N), LOW = new Uint8Array(N); // RB: on a crest or ramp carriageway; LOW: on another ground road
+const ceiling = crossingCeiling(hanJ);
 function stamp(ax, az, bx, bz, hw, ya, yb, flat, crestBand) {
   const reach = hw + flat, ext = reach + 20 * SLOPE;
   const i0 = Math.max(0, Math.floor((Math.min(ax, bx) - ext - gx0) / CELL)), i1 = Math.min(nx - 1, Math.ceil((Math.max(ax, bx) + ext - gx0) / CELL));
@@ -286,7 +288,7 @@ function stamp(ax, az, bx, bz, hw, ya, yb, flat, crestBand) {
     const g = j * nx + i, x = gx0 + i * CELL, z = gz0 + j * CELL, [d, t] = segD(x, z, ax, az, bx, bz);
     if (d > ext) continue;
     const y = ya + (yb - ya) * t, p = d <= reach ? y : y - (d - reach) / SLOPE;
-    const v = Math.round(p * 10);
+    const v = Math.round(Math.min(p, ceiling(x, z)) * 10);
     if (v > T[g]) T[g] = v;
     if (d <= reach) { BAND[g] = 1; if (crestBand) CREST[g] = 1; }
     if (d <= hw + 1) RB[g] = 1;

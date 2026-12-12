@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { HAN_BRIDGE_PACKED, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
+import { getWorkerBridges, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
 import { setHanRiverData, deckHeightAt as hanDeckHeightAt } from '../src/hanriver.js';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a); // [6c7b890f] 워커가 전역 postMessage 직접 호출
 
@@ -16,7 +16,8 @@ const ab = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffs
 
 // 1) Load real Han River 27 bridges / 29 decks
 const hanData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8'));
-setHanRiverData(hanData);
+// Exercise the original packed fallback, then the actual graded rail surfaces.
+setHanRiverData({...hanData, rail: undefined});
 assert.equal(HAN_BRIDGE_PROFILES.length, 27, 'Expected 27 Han River bridges');
 assert.equal(HAN_BRIDGE_PROFILES.reduce((a, b) => a + b.decks.length, 0), 29, 'Expected 29 Han River decks');
 
@@ -29,6 +30,16 @@ for (const b of HAN_BRIDGE_PROFILES) {
     assert.ok(Math.abs(y - d.D) < 0.01, `Han bridge deck mismatch: got ${y}, expected ${d.D}`);
   }
 }
+setHanRiverData(hanData);
+for (const i of [1,6,10,20]) {
+  assert.ok(hanData.rail[i].length >= 2);
+  for (const path of hanData.rail[i]) for (let k=1; k<path.length; k++) {
+    const [x,z,h] = path[k-1], [x1,z1,h1] = path[k];
+    const top = (h+h1)/2 + .3;
+    const y = hanDeckHeightAt((x+x1)/2, (z+z1)/2, top, .001);
+    assert.ok(Math.abs(y-top) < .01, 'graded rail span ' + i + '/' + k + ' expected ' + top + ' got ' + y);
+  }
+}
 const banpo = HAN_BRIDGE_PROFILES[13]; // Banpo (upper 17.6m) + Jamsu (lower 9.1m)
 const bs = (banpo.decks[1].sa + banpo.decks[1].sb) * 0.5;
 const bx = banpo.x1 + banpo.ux * bs, bz = banpo.z1 + banpo.uz * bs;
@@ -39,14 +50,7 @@ assert.equal(hanDeckHeightAt(bx, bz, 4.5), -Infinity, 'Under Jamsu Bridge must N
 console.log('[PASS] Han River 27 bridges / 29 decks + Banpo/Jamsu double-deck multi-level isolation');
 
 // 2) Boot real chunk-worker.js in Node
-const hanBridges = (HAN_BRIDGE_PACKED || []).map(a => {
-  const [, w, x1, z1, ux, uz, sw0, sw1] = a, nx = -uz, nz = ux;
-  let s0 = sw0, s1 = sw1;
-  for (let i = 8; i + 6 < a.length; i += 7) { if (a[i + 1] < s0) s0 = a[i + 1]; if (a[i + 5] > s1) s1 = a[i + 5]; }
-  const hw = w * 0.5 + 80, xs = [], zs = [];
-  for (const s of [s0, s1]) for (const o of [-hw, hw]) { xs.push(x1 + ux * s + nx * o); zs.push(z1 + uz * s + nz * o); }
-  return { w, x1, z1, ux, uz, nx, nz, sw0, sw1, s0, s1, D: a[8], sA: a[9], yA: a[10], sa: a[11], sb: a[12], sB: a[13], yB: a[14], x0: Math.min(...xs), x1b: Math.max(...xs), z0: Math.min(...zs), z1b: Math.max(...zs) };
-});
+const hanBridges = getWorkerBridges();
 
 let lastMsg = null;
 globalThis.self = { postMessage: m => { lastMsg = m; }, location: { href: pathToFileURL(path.join(ROOT, 'src/chunk-worker.js')).href } };

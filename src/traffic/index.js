@@ -391,6 +391,14 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
       }
     }
   });
+  // 양쪽 모두 넓은 일방로인 갈림길은 지도에서 한 점으로 합쳐진다.
+  // 차도 안쪽이 겹치는 쪽은 두 중심선의 수직 거리까지만 왼쪽 차로로 쓴다.
+  for (const e of edges) if (e.ow && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
+    const c = edges[id];
+    if (!c.ow || c.ring || c.v === e.u || c.w < 8) continue;
+    const d = e.dx1 * c.dx0 + e.dz1 * c.dz0, sn = e.dx1 * c.dz0 - e.dz1 * c.dx0;
+    if (d < -0.75 && sn < -0.18) e.forkEnd = c.forkStart = -sn;
+  }
   const inCampus = (x, z) => (zones || []).some(({ poly: P }) => {
     if (!P || P.length < 6 || !pointInPoly(x, z, P)) return false;
     for (let i = 0; i < P.length; i += 2) if (segProj(x, z, P[i], P[i + 1], P[(i + 2) % P.length], P[(i + 3) % P.length])[3] <= 900) return false;
@@ -1350,7 +1358,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // 짝 없는 일방로는 청크 도로선(차도 중심)과 3m 안에서 맞춘 선이라 오른쪽도 w/2+1m를 넘지 않는다(합류부 옆 램프까지 재는 것 방지).
   const laneRight = (e, s) => Mmin(e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
   const laneLeft = (e, s) => (s >= 0 && e.clA ? curbAt(e.clA, e, s) : e.cl || e.w * 0.5);
-  const laneSpan = (e, s, L = laneLeft(e, s)) => (e.ys ? -e.w * 0.5 : e.sep || e.ow ? Mmax(-L, -(e.sep || e.w) * 0.5) : L < 0 ? -L : (laneRight(e, s) - L) * 0.5);
+  const laneSpan = (e, s, L = laneLeft(e, s)) => {
+    if (e.ys) return -e.w * 0.5;
+    if (!e.sep && !e.ow) return L < 0 ? -L : (laneRight(e, s) - L) * 0.5;
+    if (s >= 0 && e.forkStart) L = Mmin(L, s * e.forkStart);
+    if (s >= 0 && e.forkEnd) L = Mmin(L, (e.L - s) * e.forkEnd);
+    return Mmax(-L, -(e.sep || e.w) * 0.5);
+  };
   const tlS = [0, 0];
   // e.nl: OSM 차로 수(public/carjack/street-traffic.js가 채움). 그린 차도 폭보다 많을 수는 없다
   const laneCount = e => (e.ys && !e.ow ? 1 : Mmax(1, Mmin(e.nl || 4, 4, Mround((laneRight(e) - laneSpan(e)) / 3.4))));
@@ -1934,11 +1948,19 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         if (along > look + o.r + 8) continue;
         if (o.kind === 0) {
           const om = o.ref.motion, ox = om[7], oz = om[8], dot = ox * tx + oz * tz, cr = tx * oz - tz * ox;
-          // 마주 오는 차는 옆으로 비켜 있으면 무시하고, 차체가 겹칠 만큼 붙어 오면 선다(서로 뚫고 지나가지 않는다).
-          if (dot < -0.5 && lat > (ag.wid + o.ref.wid) * 0.5 - 0.4) continue;
+          // 급각 갈림길에서는 이미 나오는 차의 모서리가 진입 차로까지 차지한다.
+          // 차체 길이와 폭을 진입 차로에 투영해 겹치면 들어가는 차가 1m 더 여유를 둔다.
+          const leaving = dot < -0.5 && ag.edge.ow && o.ref.edge?.u === ag.edge.v && o.ref.edge.v !== ag.edge.u &&
+            lat < (ag.wid + Mabs(dot) * o.ref.wid + Mabs(cr) * o.ref.len) * 0.5 + 0.25;
+          // 곡선 진입 전에는 정면 시야 밖에 있던 출구 바깥 차로도 진로를 가로지른다.
+          // 상대가 분기 구간을 빠져나갈 때까지 정지선 거리의 85%(추정) 앞에서 양보한다.
+          const crossing = dot < -0.3 && ag.edge.forkExit != null && ag.edge.forkExit === o.ref.edge?.id && o.ref.lo > 0 && om[0] < ag.edge.sr;
+          if (dot < -0.5 && !leaving && !crossing && lat > (ag.wid + o.ref.wid) * 0.5 - 0.4) continue;
           // 교차,합류하는 차: 교차로에 먼저 들어간 차가 우선(들어간 순서는 하나로 정해져 서로 기다리는 고리가 생기지 않는다).
           // 둘 다 밖이면 만나는 점에 먼저 닿는 차, 같으면 번호 작은 차. 우선이면 무시, 아니면 그 점 앞에서 선다.
-          if (dot < 0.92 && Mabs(cr) > 0.3) {
+          if (crossing) along = Mmax(0.31, Mmin(along, ag.edge.L - m[0] - ag.edge.sr * 0.85 + o.ref.len * 0.5 + 0.6));
+          else if (leaving) along = Mmax(0.31, along - 1);
+          else if (dot < 0.92 && Mabs(cr) > 0.3) {
             const a = (dx * oz - dz * ox) / cr, b = (dx * tz - dz * tx) / cr, bt = ag.bt ?? 1e9, obt = o.ref.bt ?? 1e9;
             if (b < -o.ref.len * 0.5 - ag.wid || a > look + 4 || a < -ag.len) continue;
             const ta = a / Mmax(m[1], 1), tb = b / Mmax(om[1], 1);
@@ -1969,7 +1991,15 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   }
 
   // 정지선: 교차로 끝 노드에서 (가장 넓은 팔 반폭 + 횡단보도 7m) 앞. 시작점부터 이미 교차로 안인 간선(큰 교차로 내부)은 서지 않는다.
-  const stopRem = e => e.sr ??= nodes[e.v][3].reduce((r, id) => Mmax(r, edges[id].w * 0.5), e.w * 0.5) + 7;
+  const stopRem = e => e.sr ??= nodes[e.v][3].reduce((r, id) => {
+    const c = edges[id], d = e.dx1 * c.dx0 + e.dz1 * c.dz0, sn = e.dx1 * c.dz0 - e.dz1 * c.dx0;
+    // 신호 대기 줄이 급각 갈림길의 반대편 출구를 가리지 않게 맞은편 차도 반폭을 진입 방향에 투영한다.
+    // 회전 여유 4m와 상한 22m는 추정값이다.
+    const fork = e.ow && !e.ys && (c.ow || c.sep) && c.v !== e.u && d < -.75 && sn > .18;
+    const reach = fork ? Mmin(22, c.w * .5 / sn + 4) : 0;
+    if (fork && (e.forkExit == null || reach > r)) e.forkExit = id;
+    return Mmax(r, c.w * .5, reach);
+  }, e.w * 0.5) + 7;
   // [BLDG-B] kept per edge (ibL, ibR: the light and its radius it was worked out for; per frame for every car near a signal before)
   const inBox = e => { const L = lights[e.el]; if (!L) return true; if (e.ibL !== L || e.ibR !== L[7]) { e.ibL = L; e.ibR = L[7]; e.ib = Mhypot(e.pts[0] - L[0], e.pts[1] - L[1]) < Mmax(10, L[7] * 0.6); } return e.ib; };
   // d: 정지선까지 남은 거리(앞 범퍼). 빨강,노랑이면 서되, 6m/s² 넘게 밟아야 하면(딜레마 구간) 그대로 지나간다.

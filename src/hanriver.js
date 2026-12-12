@@ -121,7 +121,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     const deckY = U.D, dBot = deckY - U.t, hw = U.w * 0.5, lenU = U.sB - U.sA, cS = bi === 23 ? 0xb0a99d : C;
     const lc = s => brCol(bi, s, lenU).getHex();
     // Include every bend in the deck, barrier and light sweeps in station order.
-    const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]
+    const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,...(d.grade||[]).map(p=>p[0]),...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]
       .filter(s=>s>=d.sA && s<=d.sB).sort((a,b)=>a-b).map(s=>[s,deckYAt(d,s)]);
     const st = (P, K, w, t, l, c, dy = 0) => {
       for (let i = 0; i + 1 < K.length; i++) P(pt(K[i][0], l, K[i][1] + dy - t * 0.5), pt(K[i + 1][0], l, K[i + 1][1] + dy - t * 0.5), w * 2, t, typeof c === 'function' ? c((K[i][0] + K[i + 1][0]) * 0.5) : c);

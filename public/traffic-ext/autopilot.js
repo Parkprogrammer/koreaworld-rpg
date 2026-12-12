@@ -11,6 +11,21 @@
 //  5) 차 따라가기: IDM(Intelligent Driver Model, Treiber, Hennecke, Helbing 2000). 기준 경로 띠 안의 차,보행자와 1,2초 뒤 예측 위치까지 본다.
 //  6) 제어: pure pursuit 조향(곡률을 이 게임 차량 모델의 조향각으로 바꿈), 가속도 요구를 가속,제동 페달로 바꾸고 저크를 제한한다.
 // 수치(편안한 가속 1.6 m/s², 감속 2.2 m/s², 횡가속 2.4 m/s², 차간 시간 1.3초)는 도심 운전 연구에서 흔한 범위로 고른 추정값이다.
+
+// 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
+// 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
+// 범퍼 간격 0.75 m를 남기며 설 수 있는 범위에서만 급제동 요구를 줄인다.
+export function followingBrake(a, speed, ahead, gap) {
+  if (a >= -4.5 || ahead <= 0) return a;
+  const distance = Math.max(.05, gap - .75 + ahead * ahead / 16);
+  return Math.max(a, Math.min(-4.5, -speed * speed / (2 * distance)));
+}
+
+// 짧은 연결로에서 조향 목표가 급변할 때 차량 회전식을 역산해 횡가속 요구를 제한한다(약 0.7 g 추정).
+export function steeringLimit(speed, wheelbase, lock) {
+  return Math.min(lock, 6.8 * wheelbase * (1 + speed / 30) / Math.max(1, speed * speed));
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5;
@@ -584,7 +599,7 @@ export function createAutopilot(X) {
     if (!ref(Ld)) return;
     const tx = o6[0], tz = o6[1];
     const yt = atan2(c.pos.x - tx, c.pos.z - tz) - c.yaw, al = atan2(sin(yt), cos(yt));
-    const wb = max(3, len * 0.85), ms = sp.steer || 0.52;
+    const wb = max(3, len * 0.85), ms = steeringLimit(spd, wb, sp.steer || 0.52);
     // 목표가 옆,뒤(90도 넘게)면 pure pursuit 식은 거의 안 꺾으므로(바로 뒤면 0) 그쪽으로 끝까지 꺾는다.
     const steer = v >= 0 && spd < 4 && abs(al) > 1.57 ? (al < 0 ? -ms : ms) : max(-ms, min(ms, 2 * sin(al) / Ld * wb * (1 + spd / 30) * (v < 0 ? -1 : 1)));
     // 골목 출발인데 길이 뒤쪽이면(좁아서 한 번에 못 돈다) 앞뒤로 끝까지 꺾으며 몇 번 나눠 돈다(3점 회전). 앞,뒤 범퍼 1.2 m 밖이 길이 아니거나 막히면 방향을 바꾼다.
@@ -765,7 +780,8 @@ export function createAutopilot(X) {
     for (const q of stops) {
       // 예측 위치(1,2초 뒤)로 잡은 대상은 불확실하므로 3.5 m/s² 넘게 세우지 않는다(그 사이 지금 위치로 다시 잡히면 그때 제대로 선다).
       const g = max(0.05, q[0]), ss = q[2] + max(0, vv * (q[2] === S0 ? T_GAP : 0.2) + vv * (vv - q[1]) / ab2), aq = max(q[4] ? -3.5 : -1e9, A_MAX * (1 - fr - (ss / g) ** 2));
-      if (aq < a) { a = aq; AP.why = q; }
+      const accel = q[3]?.kind === 0 && !q[4] ? followingBrake(aq, vv, q[1], g) : aq;
+      if (accel < a) { a = accel; AP.why = q; }
     }
     a = max(-8, min(A_MAX, a));
     // 저크 제한(편안함): 가속은 초당 2.5, 감속은 4 m/s³까지. 급한 상황(요구 감속 3.5 넘음)은 바로, 세게 밟은 브레이크는 빨리(12 m/s³) 뗀다.

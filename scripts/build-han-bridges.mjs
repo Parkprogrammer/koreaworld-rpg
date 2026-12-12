@@ -281,8 +281,13 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   }
   // OSM 65370689/65370729 and 946008036/946008042. Cross the
   // low riverbank before touching down at the Icheon-dong approach.
+  // Keep the perpendicular expressways on their own road layer. Only
+  // trim the duplicate-road mask, never the physical spans. Anchor bounds
+  // to mapped carriageways (tests/han-bank-graph.mjs), including 5 m padding.
+  sw0 = ({한강대교:76, 영동대교:88, 잠실철교:0})[name] ?? sw0;
+  sw1 = ({동호대교:965, 광진교:979, 당산철교:1029})[name] ?? sw1;
   if (name === '한강대교') Object.assign(decks[0], {
-    sA:12, yA:16.4, sa:40, gA:1.2/28, sb:875, sB:1012, yB:18.8, gB:1.2/137
+    sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });
   // 이중 상판 상호 간섭: 하층 상면 > 상층 하면이면 하층 램프를 상층 아래로 재클램프 (경사 상향)
   if (decks.length === 2) {

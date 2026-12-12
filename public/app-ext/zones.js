@@ -1,7 +1,7 @@
 // 번들 밖 모듈(public/app-ext, src/lazy-entry.js 가 URL로 불러 make(의존성)을 부름; node 테스트,스크립트는 src 의 같은 이름 파일이 같은 make 를 불러 같은 이름으로 내보냄)
 // 범용 근접 스트리밍 특화 구역 로더 & 서울 4대 캠퍼스 건축 컴파일러
 export default function make(__lib) {
-const { THREE, mergeGeometries, heightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, dropCpu, loadGlbGeometries, earcut } = __lib;
+const { THREE, GLTFLoader, mergeGeometries, heightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, dropCpu, loadGlbGeometries, earcut } = __lib;
 
 const { min: Mn, max: Mx, floor: Mf, round: Mr, ceil: Mc, sin: Ms, cos: Mcs, hypot: Mh, atan2: Ma, PI } = Math;
 const LOCAL_KZ = 111327.28, SOLID_U = 0.015, SOLID_V = 0.985;
@@ -411,8 +411,8 @@ const sampleHmGrid = (hm, lx, lz) => {
 };
 
 function createZoneManager(scene, zones, onStatus, opts = {}) {
-  let gltfP = null, worldOrigin = opts.origin || null, lastFogHex = -1, lastCut = false, demB = null, readyDone = false;
-  const getGltf = () => (gltfP ||= import('three/addons/loaders/GLTFLoader.js').then(({ GLTFLoader }) => new GLTFLoader()));
+  let gltf = null, worldOrigin = opts.origin || null, lastFogHex = -1, lastCut = false, demB = null, readyDone = false;
+  const getGltf = async () => (gltf ||= new GLTFLoader());
   const procRoot = new THREE.Group(); procRoot.name = 'seoul-campus-zones'; scene.add(procRoot);
   const lastFogCol = new THREE.Color(-1, -1, -1);
   const getDemB = () => { if (!demB) try { demB = bounds(); } catch {} return demB; };

@@ -42,10 +42,39 @@ export function mk(I, b, h) {
   return f;
 }
 
+// 한강대교(양녕로, layer 2) 아래의 노량대교 3개 고가. OSM 228476234,
+// 1384129336, 228476242 (layer 1). 한강대교 중심축 기준 횡거리 l을
+// 공통으로 써서 청크 경계 양쪽을 같은 높이로 잇는다. 종단도는 추정.
+// 셋 다 서쪽의 -5,11 청크와 -4,11 청크를 잇는 이음점으로 식별한다.
+function olympicJoint([x,z]) {
+  return abs(x+1990.6)<.2 && abs(z-5754.9)<.2 ||
+         abs(x+1996.6)<.2 && abs(z-5769.7)<.2 ||
+         abs(x+2003.1)<.2 && abs(z-5778.8)<.2;
+}
+function olympicDeck(P,Y,joint) {
+  const end = joint === 0 ? P.length-1 : 0;
+  const east = P[end][0] > P[joint][0];
+  // 교차부 수평 구간과 접속 경사를 40 m 길이의 포물선으로 연결한다.
+  const distance = ([x,z]) => {
+    const l = (x+1916.5)*.88602 + (z-5854.8)*.46365;
+    const d = east ? l-50 : -133-l;
+    return d < 20 ? max(0,d+20)**2 / 80 : d;
+  };
+  const D = distance(P[end]), deck = 12.45;
+  if (D < 200) return;
+  const k = (Y[end]-deck-.056*D)/(D*D);
+  for (let i=0;i<P.length;i++) {
+    const d = distance(P[i]);
+    Y[i] = deck + d*(.056+k*d);
+  }
+}
+
 // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
 function southOverpass(P, Y) {
+  if (olympicJoint(P[0])) return olympicDeck(P,Y,0);
+  if (olympicJoint(P.at(-1))) return olympicDeck(P,Y,P.length-1);
   const a = P[0][0] < P.at(-1)[0] ? 0 : P.length - 1, b = P.length - 1 - a;
   if (abs(P[a][0] + 1985) > 4 || abs(P[a][1] - 5832) > 4 ||
       abs(P[b][0] + 1712) > 12 || abs(P[b][1] - 6003) > 2) return;
@@ -360,7 +389,8 @@ export function medianBarriers(B, ways, inCh) {
     const bridges = han.filter(b => x0 <= b.x1b && x1 >= b.x0 && z0 <= b.z1b && z1 >= b.z0);
     for (const sd of [1, -1]) {
       const o = (hw + .35) * sd, run = [];
-      const flush = () => { if (run.length > 2) extrude(B, run, run.map(p => ht(...p) - .05), JB.map(([a, y]) => [o + a, y]), col); run.length = 0; };
+      // run already follows the road edge. A second offset puts the wall in opposing traffic.
+      const flush = () => { if (run.length > 2) extrude(B, run, run.map(p => ht(...p) - .05), JB, col); run.length = 0; };
       for (let i = 0; i < Q.length; i++) {
         const [nx, nz] = segN(Q, i), x = Q[i][0] + nx * o, z = Q[i][1] + nz * o;
         // 나란한 고속도로 차도(반대편 차도, 같은 길 이어진 조각)는 방호벽이 그 차선 안에 들 때만 끊는다

@@ -28,10 +28,12 @@ export const turnGaps = [[422,441],[520,540]];
 export const inTurnGap = (b,s) => b.curve === bends[11] && turnGaps.some(([a,z])=>s>=a && s<=z);
 export const nodeulOffset = s => offsetAt(bends[11],s);
 export function getWorkerBridges() {
-  return BR.map(b => {
-    const d = b.decks[0], off = {};
+  return BR.map((b,i) => {
+    const d = b.decks[0], off = {}, top = {};
     if (b.curve) for (let i=d.sA-20;i<=d.sB+20;i++) off[i] = offsetAt(b.curve,i);
-    return {...b,...d,off};
+    if (d.grade) for (let i=d.sA;i<=d.sB;i++) top[i]=deckYAt(d,i);
+    // A road ramp cannot join the four rail-only crossings.
+    return {...b,...d,off,top,railOnly:[1,6,10,20].includes(i)};
   });
 }
 export let HAN_MASK_BBOX = [Infinity, Infinity, -Infinity, -Infinity];
@@ -59,11 +61,19 @@ function unpackProfile(a, bi) {
   for (let i = 8, k = 0; i + 6 < a.length; i += 7, k++) {
     decks.push({ D: a[i], sA: a[i + 1], yA: a[i + 2], sa: a[i + 3], sb: a[i + 4], sB: a[i + 5], yB: a[i + 6], w: k ? Math.round(w * 8.2) / 10 : w, t: k ? 1.4 : 2.2, med: !k && w >= 26 && ![1, 6, 10, 12, 15, 20].includes(bi) });
   }
+  // Estimated crests above Olympic-daero and Gangbyeonbuk-ro. Keep
+  // the island, its pedestrian bridge and both ramp feet fixed.
+  if (bi===11) {
+    const d=decks[0];
+    d.grade = [[d.sA,d.yA],[25,19.5],[39,20.4],[76,20.4],[d.sa,d.D],
+      [d.sb,d.D],[976,20.2],[1014,20.2],[d.sB,d.yB]];
+  }
   return { curve:bends[bi], style: STYLES[st], w, x1, z1, ux, uz, sw0, sw1, decks };
 }
 
 // 상판 상면 고도 (선형 3구간: 시점램프 → 수평 상판 → 종점램프)
 export function deckYAt(d, s) {
+  if (d.grade) return offsetAt(d.grade,s);
   if (s <= d.sa) return d.yA + (d.D - d.yA) * (s - d.sA) / Math.max(1e-6, d.sa - d.sA);
   if (s >= d.sb) return d.D + (d.yB - d.D) * (s - d.sb) / Math.max(1e-6, d.sB - d.sb);
   return d.D;
@@ -94,7 +104,7 @@ function forDecks(x, z, pad, fn) {
 export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity) {
   let best = null;
   forDecks(x, z, 0, (_, d, s, _s, lat) => {
-    if (s >= d.sA && s <= d.sB && lat <= d.w * 0.5 + latTol) {
+    if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
       const y = deckYAt(d, s);
       if (y <= maxY && (best === null || y > best)) best = y;
     }
@@ -106,7 +116,7 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity) {
 export function bridgeCeilAt(x, z, y0, y1) {
   let best = Infinity;
   forDecks(x, z, 0, (_, d, s, _s, lat) => {
-    if (s >= d.sA && s <= d.sB && lat <= d.w * 0.5 + 0.35) {
+    if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
       const top = deckYAt(d, s), bot = top - d.t;
       if (y0 < top - 0.35 && y1 > bot && bot < best) best = bot;
     }

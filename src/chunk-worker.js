@@ -31,14 +31,14 @@ function polyBB(P, ax = 1, az = 0) {
 }
 function hanHit(x, z, ux, uz, m) {
   for (const b of I.hanBridges) {
-    if (x < b.x0 || x > b.x1b || z < b.z0 || z > b.z1b || m != 3 && abs(ux * b.ux + uz * b.uz) <= (m == 1 ? .3 : .72)) continue;
+    if (m == 1 && b.railOnly || x < b.x0 || x > b.x1b || z < b.z0 || z > b.z1b || m != 3 && abs(ux * b.ux + uz * b.uz) <= (m == 1 ? .3 : .72)) continue;
     const px = x - b.x1, pz = z - b.z1, s = px * b.ux + pz * b.uz, {sA,sB,D,sa,sb} = b;
     if (abs(px * b.nx + pz * b.nz - (b.off?.[round(s)] || 0)) > b.w * .5 + [s > b.sw0 + 120 && s < b.sw1 - 120 ? 8 : -.5, 10, 18, 2.2][m]) continue;
     if (!(m & 1)) { if (s >= sA + 4 && s <= sB - 4) return 1; continue; }
     const mg = m == 3 ? 4 : 16;
     if (s < sA - mg || s > sB + mg) continue;
     const sc = clamp(s, sA, sB);
-    return sc < sa ? D + (b.yA-D)*(sa-sc)/(sa-sA) : sc > sb ? D + (b.yB-D)*(sc-sb)/(sB-sb) : D;
+    return b.top?.[round(sc)] ?? (sc < sa ? D + (b.yA-D)*(sa-sc)/(sa-sA) : sc > sb ? D + (b.yB-D)*(sc-sb)/(sB-sb) : D);
   }
   return null;
 }

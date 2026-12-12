@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { followingBrake, steeringLimit } from '../public/traffic-ext/autopilot.js';
 import { signalPhaseState, createTrafficManager } from '../src/traffic/index.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
@@ -14,6 +15,27 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+// 신촌에서 앞차가 차로에 들어온 순간. 앞차가 즉시 8 m/s²로 제동한다고 가정한다.
+{
+  const speed = 14.1, ahead = 2.81, gap = 28.084;
+  const brake = followingBrake(-8, speed, ahead, gap);
+  assert.ok(brake >= -5 && brake < 0, '신촌 합류 시 불필요한 급제동');
+  assert.ok(speed ** 2 / (-2 * brake) + .75 <= gap + ahead ** 2 / 16, '앞차 급정지 시 차간 여유');
+  assert.equal(followingBrake(-8, speed, ahead, 8), -8, '짧은 차간 거리에서 긴급 제동 유지');
+  assert.equal(followingBrake(-8, speed, 0, gap), -8, '정차 차량 제동 유지');
+  assert.equal(followingBrake(-8, speed, -3, gap), -8, '맞은편 차량 제동 유지');
+  assert.equal(followingBrake(-2, speed, ahead, gap), -2, '완만한 제동 유지');
+}
+
+// 골목 진입 직전 짧은 연결로에서 추종점이 급변해도 조향 요구가 접지 한계를 넘지 않는다.
+{
+  const speed = 12.5, wheelbase = 4, lock = .52;
+  const steer = steeringLimit(speed, wheelbase, lock);
+  const lateral = steer * speed ** 2 / wheelbase / (1 + speed / 30);
+  assert.ok(lateral > 0 && lateral <= 6.8 + 1e-6, '연결로 조향 한계');
+  assert.equal(steeringLimit(3, wheelbase, lock), lock, '저속 회전 조향각 유지');
+}
 
 const trafficMeta = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'));
 const worldStatic = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));

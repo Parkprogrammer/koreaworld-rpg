@@ -21,7 +21,7 @@ import {
 } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { HAN_BRIDGES } from '../src/han-bridges-src.js';
-import { setHanBridgePacked, HAN_BRIDGE_PROFILES, HAN_BRIDGE_PACKED, deckYAt } from '../src/han-geo.js';
+import { setHanBridgePacked, HAN_BRIDGE_PROFILES, getWorkerBridges, deckYAt } from '../src/han-geo.js';
 
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
 
@@ -364,14 +364,7 @@ assert.equal(yForkFloatingCliffs, 0, `Same-direction Y-fork ground-portal floati
 assert.equal(droppedStubs, 0, `Short interior bridge stubs dropped to ground: ${droppedStubs}`);
 
 // 6b) Global 2,624-chunk cross-chunk & same-chunk elevated vertical step cliff check (> 0.5m within 2.5m): MUST BE 0
-const hanBridges = (HAN_BRIDGE_PACKED || []).map(a => {
-  const [, w, x1, z1, ux, uz, sw0, sw1] = a, nx = -uz, nz = ux;
-  let s0 = sw0, s1 = sw1;
-  for (let i = 8; i + 6 < a.length; i += 7) { if (a[i + 1] < s0) s0 = a[i + 1]; if (a[i + 5] > s1) s1 = a[i + 5]; }
-  const hw = w * 0.5 + 80, xs = [], zs = [];
-  for (const s of [s0, s1]) for (const o of [-hw, hw]) { xs.push(x1 + ux * s + nx * o); zs.push(z1 + uz * s + nz * o); }
-  return { w, x1, z1, ux, uz, nx, nz, sw0, sw1, s0, s1, D: a[8], sA: a[9], yA: a[10], sa: a[11], sb: a[12], sB: a[13], yB: a[14], x0: Math.min(...xs), x1b: Math.max(...xs), z0: Math.min(...zs), z1b: Math.max(...zs) };
-});
+const hanBridges = getWorkerBridges();
 {
   const ovH = (x, z) => {
     const fx = Math.min(Math.max((x - OV.x0) / OV.cell, 0), OV.nx - 1.0001), fz = Math.min(Math.max((z - OV.z0) / OV.cell, 0), OV.nz - 1.0001);
@@ -382,12 +375,11 @@ const hanBridges = (HAN_BRIDGE_PACKED || []).map(a => {
   const datumAt = (x, z) => { let s = 0; for (let a = -30; a <= 30; a += 30) for (let b = -30; b <= 30; b += 30) s += ovH(x + a, z + b); return s / 9; };
   const hanEndY = (x, z, ux, uz) => {
     for (const b of hanBridges) {
-      if (x < b.x0 || x > b.x1b || z < b.z0 || z > b.z1b || Math.abs(ux * b.ux + uz * b.uz) <= 0.3) continue;
+      if (b.railOnly || x < b.x0 || x > b.x1b || z < b.z0 || z > b.z1b || Math.abs(ux * b.ux + uz * b.uz) <= 0.3) continue;
       const px = x - b.x1, pz = z - b.z1, s = px * b.ux + pz * b.uz;
-      if (Math.abs(px * b.nx + pz * b.nz) > b.w * 0.5 + 10 || s < b.sA - 16 || s > b.sB + 16) continue;
+      if (Math.abs(px * b.nx + pz * b.nz - (b.off[Math.round(s)] || 0)) > b.w * 0.5 + 10 || s < b.sA - 16 || s > b.sB + 16) continue;
       const sc = Math.max(b.sA, Math.min(b.sB, s));
-      return sc <= b.sa ? b.yA + (b.D - b.yA) * (sc - b.sA) / Math.max(1e-6, b.sa - b.sA)
-        : sc >= b.sb ? b.D + (b.yB - b.D) * (sc - b.sb) / Math.max(1e-6, b.sB - b.sb) : b.D;
+      return deckYAt(b, sc);
     }
     return null;
   };

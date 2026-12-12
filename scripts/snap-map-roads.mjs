@@ -13,7 +13,8 @@ import { decodeChunk } from '../src/chunk-decode.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MAN = path.join(ROOT, 'public/chunks/manifest.json');
 const CHK = path.join(ROOT, 'public/chunks');
-const CHECK = process.argv.includes('--check'), OW_ONLY = process.argv.includes('--ow-only');
+const CHECK = process.argv.includes('--check'), REPAIR = process.argv.includes('--repair-terminal');
+const OW_ONLY = process.argv.includes('--ow-only') || REPAIR;
 const RFLAG_BRIDGE = 1, RFLAG_ONEWAY = 2;
 
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8'));
@@ -114,6 +115,25 @@ const segDev = (P, cls) => {
   return n ? sum / n : 0;
 };
 let changed = 0, ptsBefore = 0, ptsAfter = 0, despiked = 0;
+// 고속터미널 북서쪽. 지상 일방통행과 고가 양방향 도로가 같은
+// 교차점에서 갈라진다. 최근접점만 찾으면 두 길 사이를 11 m 건너뛴다.
+// 청크 경계를 넘어 같은 차급의 지상 일방로만 이어 원래 끝점까지 복구한다.
+function groundLink(r) {
+  if (r[2]!==2180 || r[3]!==7045 || r.at(-2)!==2085 || r.at(-1)!==6885) return;
+  const path = r.slice(0,4);
+  for (let i=0;i<12;i++) {
+    const x=path.at(-2), z=path.at(-1);
+    const next = segs.filter(seg => {
+      const [a, b, , , , , cls, bridge, ow] = seg;
+      return cls === r[0] && !bridge && ow && Math.hypot(a-x,b-z) < .8;
+    });
+    if (next.length!==1) throw Error('ambiguous ground link '+x+','+z);
+    const [, ,a,b]=next[0];
+    path.push(Math.round(a),Math.round(b));
+    if (path.at(-2)===r.at(-2) && path.at(-1)===r.at(-1)) return path;
+  }
+  throw Error('incomplete ground link');
+}
 const out = man.mapRoads.map(r => {
   dev(r, hist);
   ptsBefore += (r.length - 2) / 2;
@@ -156,7 +176,7 @@ const out = man.mapRoads.map(r => {
       if (cos < 0.64 && Math.min(l1, l2) < 25 && segDev([ax, az, bx, bz, cx, cz], r[0]) > segDev([ax, az, cx, cz], r[0]) + 1) { res.splice(i, 2); despiked++; again = 1; break; }
     }
   }
-  const nr = [r[0], r[1], ...res];
+  const nr = groundLink(r) ?? [r[0], r[1], ...res];
   ptsAfter += res.length / 2;
   if (nr.length !== r.length || nr.some((v, i) => v !== r[i])) changed++;
   return nr;
@@ -193,6 +213,8 @@ const owOf = (r, ri) => {
   if (v && mw && r[1] > mw * 1.4) mapW[ri] = Math.round(mw * 10) / 10;
   return v;
 };
+// Repair the crossing alone without resampling the rest of the city.
+if (REPAIR) man.mapRoads = man.mapRoads.map(r => groundLink(r) ?? r);
 const mapW = {};
 const mapOW = (OW_ONLY || CHECK ? man.mapRoads : out).map(owOf).join('');
 console.log(`[snap-map-roads] oneway lines: ${mapOW.split('').filter(v => v !== '0').length} of ${out.length}, ${Object.keys(mapW).length} narrower than the map width`);

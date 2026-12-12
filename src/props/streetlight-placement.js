@@ -1,4 +1,5 @@
 // Pure (three.js-free) sidewalk streetlight placement.
+import { bboxTouchesHanBridges, bridgeCeilAt } from '../han-geo.js';
 export const POLE_H = 10, ARM = 2.2, HEAD_HALF_WIDTH = 0.33;
 export const CURB = 0.9, PAD = 0.5, CROSS = 3.5, GAP = 12, CELL = 16;
 export const SPACING = [0, 32, 36];
@@ -51,6 +52,14 @@ export function* placeStreetlightsSteps({ roads, cx, cz, R, maxCount, heightAt, 
   grid.clear();
   let bucketCount = 0, segmentCount = 0, lampCount = 0;
   const reach = R + 60;
+  // Test only accepted fixtures near a crossing. The same XZ can be on a
+  // lower road or above the deck, so use the pole base and actual head height.
+  const nearHan = bboxTouchesHanBridges(cx-reach, cz-reach, cx+reach, cz+reach);
+  const hitsDeck = (x,z,y,rx,rz) => {
+    const top = y + POLE_H + .07;
+    return bridgeCeilAt(x,z,y,top) < Infinity ||
+      bridgeCeilAt(x+rx*ARM,z+rz*ARM,y,top) < Infinity;
+  };
   for (const { c, w, pts, lit } of roads) {
     if (c > 7 || lit?.path) continue; // path: 차도가 아니라 가로등 줄만 나타내는 선
     const margin = w / 2 + CROSS;
@@ -107,8 +116,10 @@ export function* placeStreetlightsSteps({ roads, cx, cz, R, maxCount, heightAt, 
           const side = si === 0 ? firstSide : -firstSide, rx = tz * side, rz = -tx * side;
           const x = px - rx * off, z = pz - rz * off;
           if (!clear(x, z, tx, tz) || coverAt(x, z) === 3 || crowded(x, z) || fixtureBlocked(x, z, rx, rz, isBlocked, lit)) continue;
+          const y = heightAt(x, z) + (lit ? 0.12 : c === 1 ? 0.44 : 0.42);
+          if (nearHan && hitsDeck(x,z,y,rx,rz)) continue;
           const lamp = fixtures[lampCount] ?? (fixtures[lampCount] = {});
-          lamp.x = x; lamp.z = z; lamp.c = c; lamp.w = w; lamp.tee = !!lit?.tee; lamp.pool = lit?.pool; lamp.dim = lit?.dim; lamp.y = heightAt(x, z) + (lit ? 0.12 : c === 1 ? 0.44 : 0.42);
+          lamp.x = x; lamp.z = z; lamp.c = c; lamp.w = w; lamp.tee = !!lit?.tee; lamp.pool = lit?.pool; lamp.dim = lit?.dim; lamp.y = y;
           lamp.yaw = Matan2(-rz, rx); lamp.hx = x + rx * ARM; lamp.hz = z + rz * ARM;
           lamps[lampCount++] = lamp;
           if (lampCount >= maxCount) { lamps.length = lampCount; return lamps; }
@@ -142,8 +153,10 @@ export function* placeStreetlightsSteps({ roads, cx, cz, R, maxCount, heightAt, 
           const rx = tz * side, rz = -tx * side, x = px - rx * off, z = pz - rz * off;
           if (pv && !pavedAt(x, z)) continue;
           if (near(x, z, sp, rx, rz, off) || !clear(x, z, tx, tz, 1) || coverAt(x, z) === 3 || fixtureBlocked(x, z, rx, rz, isBlocked)) continue;
+          const y = heightAt(x, z) + (c ? 0.42 : 0.12);
+          if (nearHan && hitsDeck(x,z,y,rx,rz)) continue;
           const lamp = fixtures[lampCount] ?? (fixtures[lampCount] = {});
-          lamp.x = x; lamp.z = z; lamp.c = Mmax(1, Mmin(2, c)); lamp.w = w; lamp.tee = false; lamp.pool = lamp.dim = undefined; lamp.y = heightAt(x, z) + (c ? 0.42 : 0.12);
+          lamp.x = x; lamp.z = z; lamp.c = Mmax(1, Mmin(2, c)); lamp.w = w; lamp.tee = false; lamp.pool = lamp.dim = undefined; lamp.y = y;
           lamp.yaw = Matan2(-rz, rx); lamp.hx = x + rx * ARM; lamp.hz = z + rz * ARM;
           lamps[lampCount++] = lamp;
           const k = hk(x, z); (H.get(k) ?? H.set(k, []).get(k)).push(lamp);

@@ -108,7 +108,12 @@ try {
   const sepEdges = G.edges.filter(e => e.sep);
   assert.ok(sepEdges.length >= 3000, `expected >= 3000 one-way dual-carriageway edges, got ${sepEdges.length}`);
   const dirSet = new Set(sepEdges.map(e => e.u + '>' + e.v));
-  const wrongWay = sepEdges.filter(e => dirSet.has(e.v + '>' + e.u) && e.L > 20).length;
+  const conflicts = sepEdges.filter(e => dirSet.has(e.v + '>' + e.u) && e.L > 20);
+  const wrongWay = conflicts.length;
+  if (process.env.TD_DEBUG) for (const e of conflicts) {
+    const back = G.edges.filter(r => r.u === e.v && r.v === e.u);
+    console.log('REVERSE',e.ri,e.id,e.L.toFixed(1),back.map(r=>[r.ri,r.id,r.L.toFixed(1)]));
+  }
   assert.ok(wrongWay <= sepEdges.length * 0.01, `dual-carriageway edges running both ways: ${wrongWay}`);
   // 청크 도로의 OSM 일방 표시(manifest.mapOW)를 따르는 간선: 짝 없는 일방로(ow)까지 합쳐 서울 간선의 절반이 넘는다.
   const owEdges = G.edges.filter(e => e.sep || e.ow).length;
@@ -135,14 +140,47 @@ try {
     }
     const npc = { active: [], crowd };
     let T = traffic.getSignalState().simTime;
+    // Crossing the stop line and exiting the junction are separate events.
+    // Keep the raw exit metric and log the entry phase to diagnose late exits.
+    const entries = process.env.TD_DEBUG ? new Map() : null;
     for (let k = 0; k < 900; k++) {
       traffic.update(1 / 30, st.pos, null, npc); T += 1 / 30;
       // 신호 위반: 신호 간선을 떠날 때(새로 나타난 차, 교차로 안에서 시작한 간선, 추격,긴급 차 제외) 지금과 2초 전 모두 적색이면 센다.
       for (const a of traffic.agents) {
         const pe = a._pe, sn = a._sn; a._pe = a.active ? a.edge : null; a._sn = a.spawnN;
         const L = pe && G.lights[pe.el];
+        if (entries) {
+          // The stop line of a short connector can fall on its predecessor.
+          if (!a.active || sn !== a.spawnN) entries.delete(a);
+          if (a.active && a.edge) {
+            const trace = entries.get(a) ?? { last:new Map(), crossed:new Map() };
+            entries.set(a,trace);
+            let base = -a.motion[0] - a.len/2;
+            const next = new Map();
+            for (const e of [a.edge, a.nx, a.n2]) {
+              if (!e) break;
+              base += e.L;
+              if (!G.lights[e.el] || !Number.isFinite(e.sr)) continue;
+              const d = base - e.sr, prev = trace.last.get(e.id);
+              if (prev?.d >= 0 && d < 0) trace.crossed.set(e.id, {
+                edge:e.id, turn:e === a.edge ? a.turn : null,
+                phase:signalPhaseState(G.lights[e.el],T,e.ea,{}).veh, time:T,
+                speed:+a.motion[1].toFixed(1), wait:+prev.wait.toFixed(1)
+              });
+              next.set(e.id,{d, wait:a.rtW || 0});
+            }
+            trace.last = next;
+          }
+        }
         if (!a.active || !L || sn !== a.spawnN || pe === a.edge || a.pursuit || a.sr || Math.hypot(pe.pts[0] - L[0], pe.pts[1] - L[1]) < Math.max(10, L[7] * 0.6)) continue;
-        crossN++; if (signalPhaseState(L, T, pe.ea, {}).veh === 1 && signalPhaseState(L, T - 2, pe.ea, {}).veh === 1) redRun++;
+        crossN++;
+        if (signalPhaseState(L, T, pe.ea, {}).veh === 1 && signalPhaseState(L, T - 2, pe.ea, {}).veh === 1) {
+          redRun++;
+          const entry = entries?.get(a)?.crossed.get(pe.id);
+          if (entries) console.log('RED',name,a.kind,pe.id,entry
+            ? JSON.stringify({...entry, time:+(T-entry.time).toFixed(2)}) : 'entry unobserved');
+        }
+        entries?.get(a)?.crossed.delete(pe.id);
       }
       for (const c of crowd) if (c.st && c.wt > 0) { const d = Math.hypot(c.st.x - c.x, c.st.z - c.z), s = Math.min(d, 1.4 / 30); if (d > 0.01) { c.x += (c.st.x - c.x) / d * s; c.z += (c.st.z - c.z) / d * s; } c.wt -= 1 / 30; }
       if (traffic.agents.some(a => a.active && a.sr)) sirens++;
