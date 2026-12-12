@@ -19,6 +19,49 @@ const rArea = r => { let s = 0; for (let i = 0, j = r.length - 2; i < r.length; 
 const lruS = (m, k, v, c) => (m.delete(k), m.set(k, v), lruCap(m, c), v);
 const ovl = (a, x0, z0, x1, z1, p = 0) => a.x1 >= x0 - p && a.x0 <= x1 + p && a.z1 >= z0 - p && a.z0 <= z1 + p;
 const LAKE_CLS = new Set(['lake', 'pond', 'reservoir', 'basin']);
+// [BLDG-B] OSM ways closed to motor vehicles that the national road tiles carry as car roads (gpu-a shots-1214-k: the Odongdo causeway in
+// Yeosu drawn as a 4-lane road with a centre line). [OSM way id, name, lat, lon, ...] from OpenStreetMap (ODbL, Overpass 2026-12-12):
+// way 61958321 highway=service, motor_vehicle=no, motorcar=no, foot=yes, bicycle=yes, name 오동도로. The part of a tile road (class 1 to 4)
+// that runs within PED_NEAR m of one of these lines and along it (within 30 degrees; sampled every PED_STEP m, pieces of PED_MIN m or more) is cut out as its own road,
+// a pedestrian way: class 6 (paved without lane paint; the regional traffic graph takes class 4 and below, so no cars) PED_W m wide
+// (estimated: OSM gives no width; the tiles carry 14.4 m). The rest of the road keeps its class (the island loop, the mainland street)
+export const PED_WAYS = [[61958321, '오동도로', 34.7412015, 127.7556461, 34.7432319, 127.7600634, 34.7437211, 127.7611277, 34.7442305, 127.7622358, 34.7444672, 127.7627483]];
+export const PED_NEAR = 12, PED_W = 8, PED_STEP = 4, PED_MIN = 10, PED_COS = Math.cos(Math.PI / 6);
+// pedWay(O) -> r => [r] or its pieces (r: { c, w, flags, pts: [x, z, ...] }; a piece copies r's other fields)
+export function pedWay(O) {
+  const L = PED_WAYS.map(([, , ...ll]) => { const p = []; for (let i = 0; i < ll.length; i += 2) p.push((ll[i + 1] - O.lon) * O.kx, (O.lat - ll[i]) * O.kz); return p; });
+  const bb = L.map(p => { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (let i = 0; i < p.length; i += 2) { x0 = Mn(x0, p[i]); x1 = Mx(x1, p[i]); z0 = Mn(z0, p[i + 1]); z1 = Mx(z1, p[i + 1]); } return [x0 - PED_NEAR, z0 - PED_NEAR, x1 + PED_NEAR, z1 + PED_NEAR]; });
+  // within PED_NEAR m of a line segment that runs within 30 degrees of the road's direction (ux, uz): a crossing road stays a car road
+  const segOk = (x, z, p, ux, uz) => { for (let i = 0; i + 3 < p.length; i += 2) { const ax = p[i], az = p[i + 1], dx = p[i + 2] - ax, dz = p[i + 3] - az, l = Mh(dx, dz) || 1, t = Mx(0, Mn(1, ((x - ax) * dx + (z - az) * dz) / (l * l))); if (Mh(x - ax - dx * t, z - az - dz * t) <= PED_NEAR && Ma(ux * dx + uz * dz) / l > PED_COS) return true; } return false; };
+  const near = (x, z, ux, uz) => L.some((p, k) => x >= bb[k][0] && x <= bb[k][2] && z >= bb[k][1] && z <= bb[k][3] && segOk(x, z, p, ux, uz));
+  return r => {
+    const P = r.pts;
+    if (!(r.c >= 1 && r.c <= 4) || P.length < 4) return [r];
+    // the road resampled (its own points kept), each sample in or out
+    const S = [];
+    for (let i = 0; i + 3 < P.length; i += 2) {
+      const ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3], sl = Mh(bx - ax, bz - az) || 1, n = Mx(1, Mc(sl / PED_STEP));
+      for (let k = i ? 1 : 0; k <= n; k++) { const x = ax + (bx - ax) * k / n, z = az + (bz - az) * k / n; S.push([x, z, near(x, z, (bx - ax) / sl, (bz - az) / sl), k === 0 || k === n]); }
+    }
+    if (!S.some(q => q[2])) return [r];
+    // runs of in or out; an in run shorter than PED_MIN m counts as out
+    const runs = []; let cur = null;
+    for (const q of S) { if (!cur || cur.in !== q[2]) { const last = cur?.p.at(-1); cur = { in: q[2], p: last ? [last] : [] }; runs.push(cur); } cur.p.push(q); }
+    const len = p => p.reduce((a, q, i) => a + (i ? Mh(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
+    for (const u of runs) if (u.in && len(u.p) < PED_MIN) u.in = false;
+    const out = [];
+    for (const u of runs) {
+      const prev = out.at(-1);
+      if (prev && prev.in === u.in) prev.p.push(...u.p.slice(1)); else out.push({ in: u.in, p: u.p });
+    }
+    if (out.length === 1 && !out[0].in) return [r];
+    // a piece keeps the road's own points and the in/out ends between them
+    return out.filter(u => u.p.length > 1).map(u => {
+      const pts = []; u.p.forEach((q, i) => { if (q[3] || i === 0 || i === u.p.length - 1) pts.push(q[0], q[1]); });
+      return { ...r, c: u.in ? 6 : r.c, w: u.in ? PED_W : r.w, pts: P instanceof Float32Array ? Float32Array.from(pts) : pts };
+    });
+  };
+}
 export const REGIONAL_BLDG_CAP = 1000;
 
 export function computeLakeLevel(samples) {
@@ -412,6 +455,9 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   };
   const getMacro = (gx, gz) => fetchMacro(mC, mI, mSet, 'm', 0x42524b53, gx, gz);
   const getRoadMacro = (gx, gz) => fetchMacro(rC, rI, rSet, 'r', 0x52524b53, gx, gz);
+  // [BLDG-B] tile roads along OSM ways closed to motor vehicles become pedestrian ways (PED_WAYS above)
+  let pedF = null;
+  const pedR = r => (pedF ||= pedWay(O))(r);
   const readRoadSlot = async (tx, tz) => {
     await readyP;
     const m = await getRoadMacro(tx >> 5, tz >> 5); if (!m) return null;
@@ -423,7 +469,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       for (let i = 0; i < np * 2; i += 2, o += 4) { pts[i] = ox + dv.getInt16(o, true) * .1; pts[i + 1] = oz + dv.getInt16(o + 2, true) * .1; }
       out[k] = { c, w, flags, pts };
     }
-    return out;
+    return out.flatMap(pedR);
   };
   const readSlot = async (tx, tz) => {
     await readyP;
@@ -510,7 +556,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         const P = f.props; if (f.type !== 2 || P[K[8]] === K[9]) continue;
         const sp = roadSpec(P.class, P[K[16]], !!P.ramp); if (!sp) continue;
         const fl = (P[K[8]] === K[10] ? RFLAG_BRIDGE : 0) | (P[K[11]] ? RFLAG_ONEWAY : 0);
-        for (const r of f.rings) { const pr = proj(r, f.extent, 0); if (pr) r0.push({ c: sp[0], w: sp[1], fl, ...pr }); }
+        for (const r of f.rings) { const pr = proj(r, f.extent, 0); if (pr) r0.push(...pedR({ c: sp[0], w: sp[1], fl, ...pr })); }
       }
       for (const f of rd(K[1])) {
         const P = f.props; if (f.type !== 3 || P[K[12]]) continue;
