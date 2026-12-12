@@ -87,7 +87,14 @@ export function createNightServices({ THREE, scene }) {
     next(ag, cur, outs) { return pickNext(ag.ns.kind, cur, outs, ag.slot * 7 + (ag.spawnN | 0)); },
     speed(ag, e, s, sp, dt, now) {
       const r = ag.ns, m = ag.motion;
-      if (!works(r.kind, e.c)) return sp;
+      if (!works(r.kind, e.c)) {
+        // Approach the first working street at collection speed. Allow for
+        // the front overhang and speed controller lag (0.12 s, estimated).
+        if (ag.nf !== e || !ag.nx || !works(r.kind, ag.nx.c)) return sp;
+        const target = r.kind === 'sweeper' ? SV : GV;
+        const distance = Math.max(0, e.L - s - ag.len * .5 - m[1] * .12);
+        return Math.min(sp, Math.sqrt(target * target + 2 * 2.2 * distance));
+      }
       ag.kb = now + 1;
       if (r.kind === 'sweeper') return Math.min(sp, SV);
       sp = Math.min(sp, GV);

@@ -38,6 +38,14 @@ export function getWorkerBridges() {
     return {...b,...d,off,top,railOnly:[1,6,10,20].includes(i)};
   });
 }
+// Jamsil railway bridge, northbound one-way side deck. The centreline in
+// c_21_8 is only 5.75 m from the bridge axis, too close to the eastern
+// track. Shift it east between the ramps. Heights and offset are estimates.
+export const jamsilSide = [
+  [-78,10.85,28.65],[-72,7,29.05],[-68,5.76,29.3],[-56,5.76,29.9],
+  [-36,5.76,29.65],[-4,8.55,28.2],[195,8.55,28.2],[920,8.55,33.8],
+  [1140,8.55,33.8],[1198,8.55,31.23],[1205,8.55,30.87],
+];
 export let HAN_MASK_BBOX = [Infinity, Infinity, -Infinity, -Infinity];
 const MASK_TOL = 80; // 수면 중복 도로 띠 마스킹 횡방향 여유 (m)
 
@@ -55,6 +63,11 @@ export function setHanBridgePacked(packed, rail) {
       return maskBounds({x1,z1,ux:(x-x1)/len,uz:(z-z1)/len,w,sw0:0,sw1:len,decks:[d]});
     }));
   });
+  if (rail?.[20]) {
+    const [sA] = jamsilSide[0], [sB] = jamsilSide.at(-1);
+    const d = {manual:true,sA,sB,w:7.2,t:1.4,grade:jamsilSide.map(([s,,y])=>[s,y])};
+    surfaces.push(maskBounds({...BR[20],curve:jamsilSide,decks:[d]}));
+  }
   HAN_MASK_BBOX = BR.reduce((a, b) => [Math.min(a[0], b.x0), Math.min(a[1], b.z0), Math.max(a[2], b.x1b), Math.max(a[3], b.z1b)], [Infinity, Infinity, -Infinity, -Infinity]);
 }
 
@@ -109,9 +122,11 @@ function forDecks(x, z, pad, fn) {
 }
 
 // 교량 상판 위(반폭 + latTol 이내, 램프 포함 구간)이면 maxY 이하 가장 높은 상판 상면 y, 아니면 null. 2층이면 상층 우선.
-export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity) {
+export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = false) {
   let best = null;
   forDecks(x, z, 0, (_, d, s, _s, lat) => {
+    // 잠실 측도는 북단 램프만 자동 경로에 들어오면 남쪽으로 연결되지 않는다.
+    if (routing && d.manual) return;
     if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
       const y = deckYAt(d, s);
       if (y <= maxY && (best === null || y > best)) best = y;

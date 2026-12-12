@@ -1,6 +1,7 @@
 // Actual worker geometry, collision wall and deck picking at the Nodeul Island footbridge.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { Ray, Vector3 } from 'three';
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { setHanBridgePacked, nodeulOffset, getWorkerBridges } from '../src/han-geo.js';
@@ -71,12 +72,35 @@ for (let d=0; d<=6; d+=.2) {
   assert.ok(pointInPoly(x-cx,z-cz,terrace.pts.flat()),'bookstore terrace landing');
   assert.ok(Math.abs(east.ys.at(-1)-coll.roofAt(...beyond(east,d),Infinity))<.1,'forest roof landing');
 }
-assert.equal(terrace.h,10.95,'roof slab under the pergola');
+assert.equal(terrace.h,10.95,'bookstore terrace slab');
 assert.equal(spec.west.h,terrace.h,'bookstore collision ends at the walkable slab');
 assert.ok(Math.abs(base+terrace.h-west.ys.at(-1))<.12,'bookstore roof height');
 for (const {x0,x1,z0,z1,h} of [spec.east,spec.west]) {
   const pts = [[x0,z0],[x1,z0],[x1,z1],[x0,z1]].flatMap(([x,z])=>[cx+x*cs+z*sn,cz-x*sn+z*cs]);
   coll.addExtra([{pts,x0:cx-50,x1:cx+50,z0:cz-50,z1:cz+50,top:base+h}]);
+}
+// Deck picking uses path metadata. Also check the worker actually draws a
+// tread underfoot, even if the collision walls and metadata remain intact.
+const ray = new Ray(new Vector3(),new Vector3(0,-1,0)), hit = new Vector3();
+const faces = [], idx = res.road.idx;
+for (let i=0; i<idx.length; i+=3) {
+  if (res.road.norm[idx[i]*3+1] < .7) continue;
+  faces.push([0,1,2].map(k=>new Vector3().fromArray(pos,idx[i+k]*3)));
+}
+let surfaces = 0;
+for (const r of [path,...stairs,...links]) {
+  const start = surfaces;
+  for (let i=1; i<r.pts.length; i++) {
+    const [x,z] = r.pts[i-1], [u,v] = r.pts[i], y = (r.ys[i-1]+r.ys[i])/2;
+    ray.origin.set((x+u)/2,y+.2,(z+v)/2);
+    // The last tread merges into terrain. Stair treads are spaced 30 cm
+    // apart, so their horizontal tops can differ from the ramp reference.
+    if (y-heightAt(ray.origin.x,ray.origin.z)<.3) continue;
+    assert.ok(faces.some(([a,b,c])=>ray.intersectTriangle(a,b,c,true,hit) && Math.abs(hit.y-y)<.13),
+      'missing rendered walking surface at '+[ray.origin.x,y,ray.origin.z]);
+    surfaces++;
+  }
+  assert.ok(surfaces>start,'missing above-ground link');
 }
 let steps = 0;
 for (const r of [path,...stairs,...links]) for (const dir of [1,-1]) {
@@ -139,4 +163,4 @@ for (let s=-29;s<=-7;s++) for (let l=-38;l<=40;l+=2) {
   under++;
 }
 assert.ok(under>100,'Nodeul-ro deck over junction');
-console.log('[PASS] Nodeul Island footbridge and roofs, ' + steps + ' pedestrian steps, '+count+' road samples and '+under+' underpass samples');
+console.log('[PASS] Nodeul Island footbridge and roofs, ' + surfaces + ' rendered surfaces, '+steps+' pedestrian steps, '+count+' road samples and '+under+' underpass samples');

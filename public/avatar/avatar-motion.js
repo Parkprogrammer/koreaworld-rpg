@@ -195,6 +195,11 @@ export function createMotion(THREE, opt = {}) {
     if (!on && !ins.ankles && !citizen) return;
     // 발 뼈는 Root에 붙은 IK식이라 무릎을 굽혀도 안 따라온다: 덧입히기 전 정강이 기준 상대 행렬을 재 두었다가 다시 붙인다
     const feet = ins.feet ||= [[lL, ftL, ins.ankles?.[0]], [lR, ftR, ins.ankles?.[1]]].filter(([l, f]) => l && f);
+    // 팔꿈치와 손목은 폭 보정 전의 동일 배율에서 푼다. 비균일 배율로
+    // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
+    // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
+    const scale = ins.w.scale, sx = scale.x, sz = scale.z;
+    if (mo.fid?.k === 'phone') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
@@ -259,6 +264,10 @@ export function createMotion(THREE, opt = {}) {
     if (mo.fid?.k === 'sleeve' && wL && wR) {
       const t = mo.fid.t, weight = sm(t / .45) * sm((FIDS.sleeve[0] - t) / .5) * mo.idleW;
       aimHand(wR, wR.getObjectByName('Index3R'), wL.getWorldPosition(_tg).addScaledVector(_Up, .078), weight);
+    }
+    if (scale.x !== sx || scale.z !== sz) {
+      scale.x = sx; scale.z = sz;
+      ins.w.updateWorldMatrix(true, false);
     }
     // 다리는 체형마다 로컬 축이 달라 몸 기준 좌우축(월드)으로 돌린다: 허벅지는 앞으로, 정강이는 뒤로 접기
     [[uL, lL], [uR, lR]].forEach(([u, l], i) => { if (!u || !l || (!P.F[i] && !P.K[i])) return; rotW(u, _Rt, -P.F[i]); u.updateMatrixWorld(true); rotW(l, _Rt, P.K[i]); });

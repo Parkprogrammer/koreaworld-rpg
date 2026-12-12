@@ -173,6 +173,46 @@ try {
     assert.ok(bus.active && bus.edge === exit && bus.lo > 0 && bus.lo + bus.wid/2 <= exit.w/2,
       'The turning bus must stay on its own carriageway past the bend');
   }
+  // 노량진 두 고가 진출입로는 7.5m 상판에 있고 지상 보도와 높이가 다르다.
+  for (const [x,z,bx,bz] of [[-3590,5608,-3348,5636],[-3228,5616,-2943,5455]]) {
+    const ramp = traffic.graph.edges.find(e => e.pts[0]===x && e.pts[1]===z &&
+      e.pts.at(-2)===bx && e.pts.at(-1)===bz);
+    assert.ok(ramp && ramp.w===7.5 && ramp.cr===3.75 && ramp.cl===3.75);
+  }
+  // 신림 급각 우회전. 두 트럭이 같은 정지선에서 출발할 때 간선이 바뀌는
+  // 순간의 좌표 이동과 두 차체의 실제 모서리 간격을 30 Hz로 검사한다.
+  {
+    const road = traffic.graph.edges.find(e => e.pts[0] === -4482 && e.pts[1] === 9227 && e.pts.at(-2) === -4532);
+    const exit = traffic.graph.nodes[road.v][3].map(i=>traffic.graph.edges[i]).find(e=>e.dx0>.98);
+    st.pos.set(-4525,0,9182);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    traffic.setSimTime(526.7);
+    for (const a of traffic.agents) a.active = false;
+    const pair = ['truck','garbage'].map((kind,i) => {
+      const a = traffic.agents.find(q => q.kind === kind && q.slot === (i ? 0 : 2));
+      Object.assign(a, {active:true,edge:road,nf:road,nx:exit,rc:road,n2:null,n2e:null,lane:1,turn:2,
+        lo:2.38,cv:null,swT:0,blockT:0,rw:0,bx:-1,bt:1e9,sr:false,respawn:0,blockRecycle:0});
+      a.motion.set(i ? [45.02,.51,0,5,-4512.49,0,9193.79,-.714,-.7] :
+        [52.23,3.72,0,5,-4517.64,0,9188.75,-.714,-.7]);
+      return a;
+    });
+    const [a,b] = pair, passed = new Set();
+    let step = 0, gap = Infinity;
+    for(let k=0;k<360 && passed.size<2;k++) {
+      const prev = pair.map(q=>[q.motion[4],q.motion[6]]);
+      traffic.update(1/30,st.pos,null);
+      for(const [i,q] of pair.entries()) {
+        const m = q.motion;
+        step = Math.max(step,Math.hypot(m[4]-prev[i][0],m[6]-prev[i][1]));
+        if(q.edge===exit && m[0]>=20) passed.add(q);
+      }
+      const dx = b.motion[4]-a.motion[4], dz = b.motion[6]-a.motion[6];
+      gap = Math.min(gap,Math.max(clearance(a,b,dx,dz),clearance(b,a,dx,dz)));
+    }
+    console.log('Sillim turn', {step,gap,passed:passed.size});
+    assert.ok(step < 1 && gap>=0 && passed.size===2);
+  }
 } finally {
   globalThis.fetch = origFetch;
 }

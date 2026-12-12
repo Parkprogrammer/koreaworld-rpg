@@ -73,10 +73,21 @@ function olympicDeck(P,Y,joint) {
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
 function southOverpass(P, Y) {
+  const last=P.at(-1);
+  // Jamsil side road. Spread the old 9 m step over the complete
+  // southern feeder. Keep the Olympic Expressway below it (estimated).
+  const joint=([x,z])=>abs(x-10992.7)<.2 && abs(z-4797)<.2;
+  const feeder=joint(last) && abs(P[0][0]-11072.2)<.2;
+  if (feeder || joint(P[0]) && abs(last[0]-10980.06)<.2) {
+    const dist=[0];
+    for(let i=1;i<P.length;i++) dist.push(dist.at(-1)+dir(P[i-1],P[i])[2]);
+    const a=feeder?Y[0]:27.2, b=feeder?27.2:28.73;
+    for(let i=0;i<P.length;i++) Y[i]=a+(b-a)*dist[i]/dist.at(-1);
+    return;
+  }
   // 광진교 북단 c_23_4. 마스킹 후 남은 합류로 끝 36m가 지상 본선에
   // 포개진다. 높은 쪽의 측벽이 차선을 가로막지 않게 양쪽 가장자리 중
   // 낮은 지형에 맞춘다. 다른 길이나 이전 마스크의 긴 구간에는 적용하지 않는다.
-  const last=P.at(-1);
   if (abs(last[0]-11514.5)<.2 && abs(last[1]-2249)<.2 &&
       abs(P[0][0]-11550.25)<1 && abs(P[0][1]-2253.94)<1) {
     const [ux,uz] = dir(P[0],last);

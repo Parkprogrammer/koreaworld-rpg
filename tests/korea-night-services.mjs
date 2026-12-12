@@ -16,7 +16,7 @@ import { createKoreaStreamer } from '../src/korea-stream.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack } from '../src/fleet/models.js';
 import { createTrafficManager } from '../src/traffic/index.js';
-import { inHours, works, pickNext, GARBAGE_H, SWEEP_H, GV, SV, GAP, STOP } from '../public/traffic-ext/night-services.js';
+import { createNightServices, inHours, works, pickNext, GARBAGE_H, SWEEP_H, GV, SV, GAP, STOP } from '../public/traffic-ext/night-services.js';
 import '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
@@ -29,6 +29,22 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
   const outs = [E(2, 1, 0), E(4, 0, 1), E(3, 0, -1), { ...E(4, -1, 0), v: 0 }];
   assert.equal(pickNext('garbage', cur, outs, 1).c, 4, 'garbage turns into the local street'); assert.equal(pickNext('sweeper', cur, outs, 1).c, 2, 'sweeper keeps to the arterial');
   assert.equal(pickNext('sweeper', cur, [E(4, 1, 0)], 1), null);
+  // A truck used to enter its first local street at 5 m/s. Check the
+  // approach itself, independently of which roads the regional fleet picks.
+  const service = createNightServices({ THREE, scene:new THREE.Scene() });
+  for (const [kind, c, work, limit] of [['garbage',2,3,GV], ['sweeper',3,2,SV]]) {
+    const road = { c, L:80 };
+    const a = { ns:{kind,gd:30}, len:6, motion:[0,5,0], nf:road, nx:{c:work} };
+    const speed = (s, v=12) => service.speed(a,road,s,v,1/30,0);
+    assert.equal(speed(0),12);
+    assert.ok(speed(65) < 12 && speed(65) > limit);
+    assert.equal(speed(77),limit);
+    assert.equal(speed(78,1),1, 'keep a stricter obstacle limit');
+    assert.equal(a.ns.gd,30, 'do not count the approach as work');
+    a.nf = null;
+    assert.equal(speed(78),12, 'ignore stale next road');
+  }
+  service.dispose();
   const TM = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8')), row = TM.agentSpec.find(r => r[0] === 'sweeper');
   assert.ok(row && row[1] === 'truck_1t' && row[2] === 'pack' && row[3] > 0 && row.length === 8 && TM.freightSpec.sweeper.z === 'sweep', 'sweeper row');
   console.log('[PASS] 1. hours, roads, junction choice, sweeper row');

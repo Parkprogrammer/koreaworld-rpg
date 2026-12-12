@@ -6,7 +6,7 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { airportRun, tileApproach, spans } from '../public/props-ext/han-tracks.js';
 import { heightAt } from '../scripts/bake-props.mjs';
-import { bends, offsetAt, bridgeCeilAt, bridgeSurfaceAt } from '../src/han-geo.js';
+import { HAN_BRIDGE_PROFILES, bends, offsetAt, bridgeCeilAt, bridgeSurfaceAt } from '../src/han-geo.js';
 import { HAN_RIVER as river } from '../scripts/lib/han-river.mjs';
 
 const key = ([x,z]) => x+','+z;
@@ -92,6 +92,29 @@ for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
       probes++;
     }
   }
+}
+// The northbound lane runs beside the eastern track of Jamsil Railway
+// Bridge. Check the actual low-spec mesh separately from the vehicle surface.
+// The two slabs must not overlap, even where their elevations coincide.
+{
+  const b = HAN_BRIDGE_PROFILES[20];
+  const [a,c] = river.rail[20][1], len = Math.hypot(c[0]-a[0],c[1]-a[1]);
+  let margin = Infinity, probes = 0;
+  for (let s=0; s<=1190; s+=10) {
+    for (const l of [5.05,8.55,12.05]) {
+      const x=b.x1+s*b.ux-l*b.uz, z=b.z1+s*b.uz+l*b.ux;
+      const y=bridgeSurfaceAt(x,z,0);
+      assert.ok(y>27 && y<35,'missing Jamsil side deck');
+      ray.ray.origin.set(x,y+.2,z);
+      assert.ok(ray.intersectObjects(targets,false).some(h=>Math.abs(h.point.y-y)<.005),
+        'missing low-spec Jamsil road at '+[s,l]);
+      const side=((z-a[1])*(c[0]-a[0])-(x-a[0])*(c[1]-a[1]))/len;
+      margin=Math.min(margin,side-2.25-.1);
+      probes++;
+    }
+  }
+  assert.ok(margin>.75,'road against rail slab '+margin);
+  console.log('[PASS] Jamsil side deck probes',probes,'rail margin',margin.toFixed(2));
 }
 system.dispose();
 console.log('[PASS] Low-spec Han crossings, rail and bed probes',probes);

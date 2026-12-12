@@ -18,11 +18,27 @@ export function buildNodeulIsland(A) {
   boxes(o.eastRoof);
   for (let lz = E.z0 + 1; lz <= E.z1 - 1; lz += 3.4) box('metal', E.x0 + 0.25, 7.02, lz, 0.1, 0.94, 0.1, STL);
   boxes(o.westBoxes);
-  for (let lx = -34.6; lx <= -14.2; lx += 2) box('accent', lx, 5.95, 11.02, 0.22, 4.5, 0.4, 0xb6824e);
-  box('metal', -24.4, 10.5, -0.5, 23.8, 0.45, 23.8, ZINC);
-  for (const px of [-33, -24.4, -15.8]) for (const pz of [-9.5, 8.5]) box('metal', px, 10.95, pz, 0.24, 2.5, 0.24, STL);
-  for (let lx = -33.6; lx <= -15.2; lx += 2.3) box('accent', lx, 13.35, -0.5, 0.22, 0.24, 19.6, WOOD);
-  for (const pz of [-9.5, 8.5]) box('metal', -24.4, 13.45, pz, 18.8, 0.24, 0.26, STL);
+  // 노들서가. 노들섬 공식 전경과 3층 안내에 보이는 열린 옥상과
+  // 잔디광장 쪽 전면 유리. 난간 높이와 창 모듈, 데크 색은 추정이다.
+  // https://nodeul.org/about/  https://nodeul.org/floor-guide/
+  box('glass', -27.9, 5.93, 11, 15.8, 4.45, .26, 0x506465, 3.2, 4.5);
+  for (let i=0; i<=5; i++)
+    box('metal', -35.8+i*3.16, 5.9, 11.16, .12, 4.6, .16, STL);
+  const top = o.west.h;
+  box('metal', -24.4, 10.5, -.5, 23.8, .36, 23.8, 0xa6a69f);
+  for (let i=0; i<10; i++)
+    box('accent', -24.4, top-.09, -11.21+i*2.38, 23.8, .09, 2.38, i%2 ? 0xd8b99c : 0xd1b295);
+  // 동측은 보행교 마지막 경사로 발치에 맞춰 난간을 끊는다.
+  const rail = (x,z,dx,dz,n) => {
+    for (const y of [.54,1.08]) box('metal',x+dx/2,top+y,z+dz/2,Math.abs(dx)||.08,.06,Math.abs(dz)||.08,STL);
+    for (let i=0; i<n; i++) box('metal',x+dx*i/n,top,z+dz*i/n,.08,1.1,.08,STL);
+  };
+  rail(-12.65,8.3,0,2.95,1);
+  rail(-12.65,11.25,-23.5,0,8);
+  rail(-36.15,11.25,0,-23.5,8);
+  rail(-36.15,-12.25,23.5,0,8);
+  rail(-12.65,-12.25,0,15.5,5);
+  box('metal',-12.65,top,3.25,.08,1.1,.08,STL);
   stairs(-7.5, -5, 12.2, -1, 5.58, 0.08, 0.42, 0xbc8c5c);
   box('metal', -2, 5.48, 0, 12.6, 0.42, 6.4, STL);
   box('accent', -2, 5.9, 0, 12.6, 0.16, 6.4, DECK);

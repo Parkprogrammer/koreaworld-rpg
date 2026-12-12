@@ -46,7 +46,7 @@ function classifyHanEdge(pts) {
       const x = ax + dx * k / m, z = az + dz * k / m;
       if (!inHanBridgeWaterCorridor(x, z)) continue;
       cr = 1;
-      if (bridgeSurfaceAt(x, z, BRIDGE_LAT_TOL) === null) return 2;
+      if (bridgeSurfaceAt(x, z, BRIDGE_LAT_TOL, Infinity, true) === null) return 2;
     }
   }
   return cr;
@@ -367,6 +367,12 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
       if (ow && ow[0] !== s) continue;
       const e = mkEdge(edges.length, a, b, cls, w, P, null, ring);
       if (!e) return;
+      // 노량진 고가 진출입로. 7.5m 상판 밑의 지상 연석을 표본에 섞지 않는다.
+      if (cls === 0 && w === 7.5 && (
+          P[0] === -3590 && P[1] === 5608 && P[n-2] === -3348 && P[n-1] === 5636 ||
+          P[0] === -3228 && P[1] === 5616 && P[n-2] === -2943 && P[n-1] === 5455)) {
+        e.cr = e.cl = w * .5;
+      }
       e.bridge = h === 1; e.ri = ri; if (ow) ow[1] ? e.sep = ow[1] : e.ow = 1;
       edges.push(e); nodes[e.u][3].push(e.id);
     }
@@ -2296,8 +2302,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 교차로 회전: 진입 차로 R m 앞에서 나갈 차로 R m 뒤까지 2차 베지어 곡선으로 돈다(모서리에서 꺾이지 않음).
     const n = ag.nx;
     if (!ag.cv && dt && n && ag.nf === e && !e.ys && !n.ys) {
-      const R = Mmin(9, e.L * 0.45, n.L * 0.45), dot = e.dx1 * n.dx0 + e.dz1 * n.dz0;
-      if (R > 2 && dot < 0.97 && dot > -0.5 && e.L - m[0] < R) {
+      const dot = e.dx1 * n.dx0 + e.dz1 * n.dz0;
+      // 급각 우회전에서 두 바깥 차로의 교점은 도로 중심선의 교점보다 앞에 있다.
+      // 차로를 바꾸는 순간 뒤차 쪽으로 건너뛰지 않도록 회전 구간을 늘린다.
+      const tight = dot <= -.5 && dot > -.8 && e.ow && n.sep && ag.turn === 2 && !e.ring && !n.ring && e.L >= 40 && n.L >= 40;
+      const R = Mmin(tight ? 18 : 9, e.L * 0.45, n.L * 0.45);
+      if (R > 2 && dot < 0.97 && (dot > -0.5 || tight) && e.L - m[0] < R) {
         laneP(ag, e, e.L - R, ag.lane); const ax = _lp[6], az = _lp[7];
         laneP(ag, n, R, pickLane(ag, n, 1)); const qx = _lp[6], qz = _lp[7], det = e.dx1 * n.dz0 - e.dz1 * n.dx0;
         const u = Mabs(det) > 0.05 ? ((qx - ax) * n.dz0 - (qz - az) * n.dx0) / det : -1, ok = u > 0 && u < 3 * R;
@@ -2312,6 +2322,16 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         const k = 1 - t, gx = k * (cv[2] - cv[0]) + t * (cv[4] - cv[2]), gz = k * (cv[3] - cv[1]) + t * (cv[5] - cv[3]), gl = Mhypot(gx, gz) || 1;
         x = k * k * cv[0] + 2 * t * k * cv[2] + t * t * cv[4]; z = k * k * cv[1] + 2 * t * k * cv[3] + t * t * cv[5];
         tx = gx / gl; tz = gz / gl; ag.lo = lt;
+        // 급회전 도중 출구 청크가 로드되면 처음 잡은 차로 끝과 실제 연석이
+        // 달라질 수 있다. 출구 쪽 절반에서 위치와 접선을 함께 보간한다.
+        if (cv[7] && cv[6] > 9) {
+          laneP(ag, e, cv[6], ag.lane);
+          const dx = _lp[6] - cv[4], dz = _lp[7] - cv[5], u = 2 * t - 1;
+          const f = u * u * (3 - 2 * u), df = 6 * u * (1 - u);
+          x += dx * f; z += dz * f;
+          const vx = gx + df * dx, vz = gz + df * dz, len = Mhypot(vx, vz) || 1;
+          tx = vx / len; tz = vz / len;
+        }
       }
     }
     m[4] = x; m[6] = z;

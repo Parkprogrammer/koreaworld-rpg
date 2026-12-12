@@ -9193,5 +9193,6 @@
   "🚪 계산하고 나가기 ({w})": "🚪 Pay and leave ({w})",
   "올림픽대로에서 한강대교 아래를 지나 보세요. 맞은편 강변북로에서도 다리 밑으로 지날 수 있습니다. 양안 도로 5곳에서 1m 간격으로 총 2,415개 지점의 노면 높이와 충돌 판정을 검사합니다. 통과 높이는 게임에서 추정한 값입니다.": "At Hangang Bridge, drive under the span on Olympic-daero, then try Gangbyeonbuk-ro on the opposite bank. We check the road surface and collision shapes every metre along five roads, at 2,415 points in all. The clearances are estimates in the game.",
   "노들섬에서는 숲 쪽 옥상에서 보행교를 건너 라이브하우스와 노들서가 옥상까지 걸어 보세요. 공식 층별 안내와 항공사진을 참고했습니다. 계단과 옥상 높이는 추정값입니다.": "On Nodeul Island, cross the footbridge from the forest terrace to the rooftops of the Live House and Nodeul Bookstore. The route follows the island’s official floor guide and aerial photos. Stair and roof heights are estimated.",
+  "잠실철교 동쪽 도로를 따라 직접 운전해 강북으로 건너가 보세요. 옆에는 지하철 선로가, 남쪽 진입로 아래에는 올림픽대로가 있습니다. 도로의 높이와 선로와의 간격은 추정값입니다. 양쪽 진입로와 다리 위 4,809곳에서 차량이 통과하는지 검사합니다.": "Drive north beside the tracks on the east side of Jamsil Railway Bridge. Olympic-daero passes below the southern approach. Road heights and the gap to the tracks are estimates. We check vehicle clearance at 4,809 points along the bridge and its approaches.",
   "검사 코드 보기": "See the test"
 }

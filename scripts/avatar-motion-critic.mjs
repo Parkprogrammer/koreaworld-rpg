@@ -29,9 +29,13 @@ try {
     const file = path.join(f.startsWith('/three/') ? 'node_modules' : 'public', f);
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
-  for (const [gesture, time] of [['phone', 1.25], ['phone', 1.8], ['phone', 5.4], ['shade', 1.5], ['sleeve', 1.3], ['breathe', 1.7]]) {
+  for (const [gesture, time, varied = false] of [
+    ['phone', 1.25], ['phone', 1.8], ['phone', 5.4],
+    ['phone', 1.25, true], ['phone', 1.8, true], ['phone', 3.3, true],
+    ['shade', 1.5], ['sleeve', 1.3], ['breathe', 1.7],
+  ]) {
     await page.goto('http://localhost/');
-    const phones = await page.evaluate(async ([gesture, time]) => {
+    const phones = await page.evaluate(async ([gesture, time, varied]) => {
       const T = await import('three'), { GLTFLoader } = await import('/three/examples/jsm/loaders/GLTFLoader.js');
       const data = async name => (await fetch('data/' + name + '.json')).json();
       const sh = await data('streamer-shaders');
@@ -62,7 +66,8 @@ try {
       let count = 0;
       for (const [i, arch] of ['kr-youth-m', 'kr-office-f', 'kr-office-m', 'kr-youth-f'].entries()) {
         const p = look.archAvatar({ uuid: 'preset' + i, age: 27 }, arch);
-        const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, bw: 0, bd: 0 });
+        const shape = varied ? { bw:[2, -2, -1, 1][i], ht:[1, 2, -2, -1][i] } : { bw:0 };
+        const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, ...shape, bd: 0 });
         scene.add(d.obj);
         d.obj.position.x = (i - 1.5) * .81;
         d.obj.rotation.y = [.1, -1.35, 1.3, -.35][i];
@@ -99,8 +104,8 @@ try {
       }
       renderer.render(scene, camera);
       return count;
-    }, [gesture, time]);
-    await page.screenshot({ path: path.join(out, gesture + '-' + time + '.png') });
+    }, [gesture, time, varied]);
+    await page.screenshot({ path: path.join(out, gesture + '-' + time + (varied ? '-shapes' : '') + '.png') });
     assert.equal(phones, gesture === 'phone' && time < 5 ? 4 : 0, gesture + ' at ' + time);
     assert.deepEqual(errors, []);
   }

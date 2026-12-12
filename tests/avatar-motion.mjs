@@ -106,6 +106,17 @@ for (const body of ['m', 'f']) {
   assert.ok(phone.visible && phone.parent === w && phone.userData.scroll === 0);
   const local = bone => phone.worldToLocal(bone.getWorldPosition(v)).clone();
   const tip = byN.get('Index3R'), start = local(tip);
+  // Re-solve the same frame at the narrowest and widest body settings.
+  // The handset and the rig share the scale, so finger placement in screen
+  // coordinates should not depend on the citizen's build.
+  const scale = w.scale.clone();
+  for (const width of [.88, 1.18, 1]) {
+    w.scale.set(width * scale.x, scale.y, width * scale.z);
+    const build = w.scale.clone();
+    stepCitizenMotion(THREE, ins, 0, 0, undefined, a);
+    assert.ok(w.scale.equals(build), 'preserve citizen dimensions');
+    assert.ok(local(tip).distanceTo(start) < .001, body + ' finger misses the screen at width ' + width);
+  }
   const head = local(ins.pb[9]);
   assert.ok(head.length() > .22 && head.length() < .5, 'screen at reading distance');
   assert.ok(head.z < 0 && local(ins.pb[12]).length() < .13, 'screen faces reader and sits in reach');

@@ -1,16 +1,15 @@
 // 거리 교통 주행 점검: 차는 그려진 차도 안에서만 달리고(보도,연석 침범 0에 가깝게), 서로 겹치지 않고, 오래 막히지 않는다.
-// Usage: node tests/traffic-drive.mjs
+// Usage: node tests/traffic-drive.mjs (TD_REAL=1 also loads vehicle dimensions from the game)
 // 실제 Near 청크 도로로 차도와 보도를 판정하는 충돌 객체를 준다(브라우저의 sidewalkAt,roadAt 대신).
 // 여러 지점(서울대입구, 광화문, 여의도, 잠실, 강남)에서 30초씩 돌리며 차체 네 모서리, 겹친 쌍, 오래 막힌 차를 센다.
 
 import assert from 'node:assert/strict';
-import { signalPhaseState } from '../src/traffic/index.js';
+import { createTrafficManager, signalPhaseState, turnOf, setFleetSpecs } from '../src/traffic/index.js';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
-import { createTrafficManager } from '../src/traffic/index.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
@@ -87,8 +86,29 @@ globalThis.fetch = async url => {
   return { ok: false, status: 404 };
 };
 
+// Test both body axes of each vehicle. A negative maximum means penetration.
+// Reuse the 0.5 m tolerance of the historical centre-projection counter.
+function bodyGap(a, b, dx, dz) {
+  const x = a.motion[7], z = a.motion[8], u = b.motion[7], v = b.motion[8];
+  const dot = Math.abs(x*u + z*v), cross = Math.abs(x*v - z*u);
+  return Math.max(
+    Math.abs(dx*x + dz*z) - (a.len + b.len*dot + b.wid*cross) / 2,
+    Math.abs(dx*z - dz*x) - (a.wid + b.wid*dot + b.len*cross) / 2,
+    Math.abs(dx*u + dz*v) - (b.len + a.len*dot + a.wid*cross) / 2,
+    Math.abs(dx*v - dz*u) - (b.wid + a.wid*dot + a.len*cross) / 2
+  );
+}
+
+function centreAt(e, fraction) {
+  const s = fraction * e.L, c = e.cumLen;
+  const i = c.findIndex(t => t >= s), t = (s - c[i-1]) / (c[i] - c[i-1]);
+  const p = e.pts, j = 2*i;
+  return [p[j-2] + t*(p[j]-p[j-2]), p[j-1] + t*(p[j+1]-p[j-1])];
+}
+
 try {
   setTrafficMeta(trafficMeta);
+  if (process.env.TD_REAL === '1') setFleetSpecs(worldStatic.fleetSpecs);
   await loadFleetTrafficPack('models/traffic-pack.fmb');
   globalThis.__game = { env: { tod: 'noon' } };
   const place = n => { const p = manifest.places.find(q => q.name === n); assert.ok(p, `place ${n}`); return [p.x, p.z]; };
@@ -104,15 +124,24 @@ try {
   await traffic.readySignals;
   const G = traffic.graph;
 
-  // 1) 분리 차로는 한 방향만 달린다(같은 두 노드 사이에 반대 방향 분리 간선이 없어야 역주행이 없다).
+  // 1) 끝점을 공유하는 분리 차로도 있다. 후보 수와 실제 중심선 중복을 따로 검사한다.
   const sepEdges = G.edges.filter(e => e.sep);
   assert.ok(sepEdges.length >= 3000, `expected >= 3000 one-way dual-carriageway edges, got ${sepEdges.length}`);
   const dirSet = new Set(sepEdges.map(e => e.u + '>' + e.v));
   const conflicts = sepEdges.filter(e => dirSet.has(e.v + '>' + e.u) && e.L > 20);
   const wrongWay = conflicts.length;
-  if (process.env.TD_DEBUG) for (const e of conflicts) {
-    const back = G.edges.filter(r => r.u === e.v && r.v === e.u);
-    console.log('REVERSE',e.ri,e.id,e.L.toFixed(1),back.map(r=>[r.ri,r.id,r.L.toFixed(1)]));
+  for (const e of conflicts) {
+    for (const id of G.nodes[e.v][3]) {
+      const r = G.edges[id];
+      if (!r.sep || r.v !== e.u || (r.L > 20 && id < e.id)) continue;
+      const gaps = [.25, .5, .75].map(t => {
+        const [x,z] = centreAt(e,t), [rx,rz] = centreAt(r,1-t);
+        return Math.hypot(x-rx,z-rz);
+      });
+      if (process.env.TD_DEBUG) console.log('REVERSE',e.ri,e.id,r.ri,r.id,'centre gaps (m)',gaps.map(d => d.toFixed(2)));
+      // Catch reversed copies even below the graph-wide 1% ceiling.
+      assert.ok(Math.max(...gaps) > 1, `same centreline in both directions: ${e.id}, ${r.id}`);
+    }
   }
   assert.ok(wrongWay <= sepEdges.length * 0.01, `dual-carriageway edges running both ways: ${wrongWay}`);
   // 청크 도로의 OSM 일방 표시(manifest.mapOW)를 따르는 간선: 짝 없는 일방로(ow)까지 합쳐 서울 간선의 절반이 넘는다.
@@ -131,7 +160,7 @@ try {
     st.pos.set(x, 0, z);
     loadSpot(x, z);
     traffic.onTeleport?.(st.pos);
-    let n = 0, onWalk = 0, ovl = 0, stuck = 0, samples = 0, speed = 0, sig = 0, curve = 0, brake = 0;
+    let n = 0, onWalk = 0, ovl = 0, bodies = 0, stuck = 0, samples = 0, speed = 0, sig = 0, curve = 0, brake = 0;
     // 인도에 서 있는 시민(군중) 120명: 빈 택시가 세워 태워 가는지 본다.
     const crowd = [];
     for (let i = 0; crowd.length < 120 && i < 40000; i++) {
@@ -145,7 +174,7 @@ try {
     const entries = process.env.TD_DEBUG ? new Map() : null;
     for (let k = 0; k < 900; k++) {
       traffic.update(1 / 30, st.pos, null, npc); T += 1 / 30;
-      // 신호 위반: 신호 간선을 떠날 때(새로 나타난 차, 교차로 안에서 시작한 간선, 추격,긴급 차 제외) 지금과 2초 전 모두 적색이면 센다.
+      // 적색 이탈: 신호 간선을 떠날 때(새로 나타난 차, 교차로 안에서 시작한 간선, 추격,긴급 차 제외) 지금과 2초 전 모두 적색이면 센다.
       for (const a of traffic.agents) {
         const pe = a._pe, sn = a._sn; a._pe = a.active ? a.edge : null; a._sn = a.spawnN;
         const L = pe && G.lights[pe.el];
@@ -166,7 +195,8 @@ try {
               if (!G.lights[e.el] || !Number.isFinite(e.sr)) continue;
               const d = base - e.sr, prev = trace.last.get(e.id);
               if (prev?.d >= 0 && d < 0) trace.crossed.set(e.id, {
-                edge:e.id, turn:e === a.edge ? a.turn : null,
+                edge:e.id, turn:e === a.edge ? a.turn :
+                  e === outgoing && a.n2e === e && a.n2?.u === e.v ? turnOf(e,a.n2) : null,
                 phase:signalPhaseState(G.lights[e.el],T,e.ea,{}).veh, time:T,
                 speed:+a.motion[1].toFixed(1), wait:+prev.wait.toFixed(1)
               });
@@ -191,7 +221,8 @@ try {
       if (k < 150 || k % 30) continue;
       samples++;
       const A = traffic.agents.filter(a => a.active && a.edge && !a.edge.ys && (a.motion[4] - x) ** 2 + (a.motion[6] - z) ** 2 < 300 * 300);
-      for (const a of A) {
+      for (let ai = 0; ai < A.length; ai++) {
+        const a = A[ai];
         const m = a.motion, fx = m[7], fz = m[8];
         n++; speed += m[1]; if (a.sig) sig++; if (a.cv) curve++; if (a.brk) brake++;
         if (a.blockT > 40) stuck++;
@@ -203,6 +234,17 @@ try {
         // 교차로 안(노드 20m 이내)은 모서리가 도로선 사이 빈칸에 걸릴 수 있어 세지 않는다.
         const nearNode = m[0] < 20 || a.edge.L - m[0] < 20;
         if (bad && !nearNode) { onWalk++; if (process.env.TD_DEBUG && (dbg[name] = (dbg[name] || 0) + 1) < +(process.env.TD_N || 6)) { const e = a.edge, row = []; for (let o = -14; o <= 14; o += 1) row.push(classify(m[4] - fz * (o - a.lo), m[6] + fx * (o - a.lo))); console.log(name, e.crA && Array.from(e.crA).map(v => v.toFixed(1)).join(','), e.clA && Array.from(e.clA).map(v => v.toFixed(1)).join(','), a.kind, e.id, Math.round(m[4]), Math.round(m[6]), Math.round(m[0]), Math.round(e.L), e.w, e.sep | 0, e.cr, e.cl, +a.lo.toFixed(2), row.join('')); } }
+        // Slot numbers are local to a model. Distinct cars may share a
+        // slot and a model-name length, so pair them by array index here.
+        for (let j = ai + 1; j < A.length; j++) {
+          const o = A[j], dx = o.motion[4] - m[4], dz = o.motion[6] - m[6];
+          const span = (a.len + a.wid + o.len + o.wid) * .5;
+          if (dx*dx + dz*dz > span*span || Math.abs(o.motion[5] - m[5]) >= 3) continue;
+          const gap = bodyGap(a, o, dx, dz);
+          if (gap >= -.5) continue;
+          bodies++;
+          if (process.env.TD_DEBUG && bodies <= 10) console.log('BODY', k, name, a.kind, o.kind, a.edge.id, o.edge.id, gap.toFixed(2));
+        }
         for (const o of A) {
           if (o === a || o.slot + o.kind.length * 97 <= a.slot + a.kind.length * 97) continue;
           const dx = o.motion[4] - m[4], dz = o.motion[6] - m[6];
@@ -211,7 +253,7 @@ try {
       }
     }
     boarded += crowd.filter(c => c.ab).length;
-    const r = { name, offMax, cars: +(n / samples).toFixed(1), offRoadPct: +(100 * onWalk / Math.max(1, n)).toFixed(2), overlapPerSample: +(ovl / samples).toFixed(2), stuckPct: +(100 * stuck / Math.max(1, n)).toFixed(2), avgSpeed: +(speed / Math.max(1, n)).toFixed(1), signalling: sig, cornering: curve, braking: brake };
+    const r = { name, offMax, cars: +(n / samples).toFixed(1), offRoadPct: +(100 * onWalk / Math.max(1, n)).toFixed(2), overlapPerSample: +(ovl / samples).toFixed(2), bodyOverlapPerSample: +(bodies / samples).toFixed(2), stuckPct: +(100 * stuck / Math.max(1, n)).toFixed(2), avgSpeed: +(speed / Math.max(1, n)).toFixed(1), signalling: sig, cornering: curve, braking: brake };
     rows.push(r);
     console.log(`[traffic-drive] ${JSON.stringify(r)}`);
   }
@@ -219,16 +261,17 @@ try {
   assert.ok(parked >= 1, 'no delivery vehicle double-parked with hazards');
   assert.ok(boarded >= 1, 'no taxi stopped to pick up a waving pedestrian');
   assert.ok(sirens > 0, 'no emergency vehicle ran with its siren on');
-  // 적신호 통과: 정지선 너머 스폰, 30m 안 짧은 간선 뒤 신호, 적색 딜레마 통과, 신호 무시 유턴을 고쳐 6.1%에서 0.3%로 내려왔다(2026-12-11).
+  // 적색 이탈: 정지선 너머 스폰, 30m 안 짧은 간선 뒤 신호, 적색 딜레마 통과, 신호 무시 유턴을 고쳐 6.1%에서 0.3%로 내려왔다(2026-12-11).
   console.log(`[traffic-drive] signalled junction exits ${crossN}, on a red held for 2 s ${redRun}`);
   console.log(`[traffic-drive] turns on multi-lane roads ${traffic.tlS[0]}, from the wrong lane ${traffic.tlS[1]}`);
   assert.ok(traffic.tlS[0] > 100 && traffic.tlS[1] <= traffic.tlS[0] * 0.02, `turns from the wrong lane: ${traffic.tlS[1]} of ${traffic.tlS[0]}`);
-  assert.ok(crossN > 300 && redRun <= crossN * 0.01, `cars running red lights: ${redRun} of ${crossN}`);
+  assert.ok(crossN > 300 && redRun <= crossN * 0.01, `junction exits after 2 s of red: ${redRun} of ${crossN}`);
   assert.ok(rows.reduce((a, r) => a + r.cornering, 0) > 100, 'no corner curves seen');
   for (const r of rows) {
     assert.ok(r.cars >= 5, `${r.name}: too few active cars (${r.cars})`);
     assert.ok(r.offRoadPct <= r.offMax, `${r.name}: ${r.offRoadPct}% of cars have a corner outside the carriageway`);
     assert.ok(r.overlapPerSample <= 1, `${r.name}: ${r.overlapPerSample} overlapping car pairs per sample`);
+    assert.ok(r.bodyOverlapPerSample <= 1, `${r.name}: ${r.bodyOverlapPerSample} overlapping bodies per sample`);
     assert.ok(r.stuckPct <= 3, `${r.name}: ${r.stuckPct}% of cars blocked > 40 s`);
     // 방향지시등(차로 변경,회전), 교차로 곡선 주행, 제동등이 실제로 쓰인다.
     if (r.cars >= 30) assert.ok(r.signalling > 0 && r.braking > 0, `${r.name}: no turn signals / brake lights seen`);
@@ -264,13 +307,18 @@ try {
         w.x = w.cx + w.px * w.t; w.z = w.cz + w.pz * w.t;
       }
       if (k < 60) continue;
-      for (const a of traffic.agents) {
+      for (let ai = 0; ai < traffic.agents.length; ai++) {
+        const a = traffic.agents[ai];
         if (!a.active || a.motion[1] < 1) continue;
         const m = a.motion;
         for (let i = 0; i < walkers.length; i++) {
           const w = walkers[i], dx = w.x - m[4], dz = w.z - m[6];
-          if (Math.abs(w.t) < w.hw - 1.4 && Math.abs(dx * m[7] + dz * m[8]) < a.len * 0.5 + 0.2 && Math.abs(dx * m[8] - dz * m[7]) < a.wid * 0.5 + 0.2) hit.add(a.slot * 1000 + i);
-          else if (m[1] > 2.5 && Math.abs(w.t) < w.hw - 0.5 && Math.abs(dx * m[7] + dz * m[8]) < a.len * 0.5 + 1.5 && Math.abs(dx * m[8] - dz * m[7]) < a.wid * 0.5 + 1.5) close.add(a.slot * 1000 + i);
+          if (Math.abs(w.t) < w.hw - 1.4 && Math.abs(dx * m[7] + dz * m[8]) < a.len * 0.5 + 0.2 && Math.abs(dx * m[8] - dz * m[7]) < a.wid * 0.5 + 0.2) hit.add(ai * walkers.length + i);
+          else if (m[1] > 2.5 && Math.abs(w.t) < w.hw - 0.5 && Math.abs(dx * m[7] + dz * m[8]) < a.len * 0.5 + 1.5 && Math.abs(dx * m[8] - dz * m[7]) < a.wid * 0.5 + 1.5) {
+            const pair = ai * walkers.length + i;
+            if (process.env.TD_DEBUG && !close.has(pair)) console.log('CLOSE', name, k, a.edge.id, a.kind, m[1].toFixed(2), w.x.toFixed(1), w.z.toFixed(1));
+            close.add(pair);
+          }
         }
       }
     }
@@ -279,7 +327,7 @@ try {
   console.log(`[traffic-drive] crosswalk walkers ${xwalkers}, cars driving into a walker on the crosswalk ${xhits}, passing within 1.5 m above 9 km/h ${xclose}`);
   assert.ok(xwalkers >= 15 && xhits === 0 && xclose <= 1, `cars ran into crosswalk walkers: ${xhits} touching, ${xclose} close passes of ${xwalkers} walkers`);
   traffic.dispose();
-  console.log(`[PASS] traffic-drive: mapRoads ${off2}% > 2 m off; ${sepEdges.length} one-way dual-carriageway edges, ${wrongWay} two-way conflicts; ${rows.map(r => `${r.name} ${r.offRoadPct}% off-road, ${r.overlapPerSample} overlaps, ${r.avgSpeed} m/s`).join('; ')}`);
+  console.log(`[PASS] traffic-drive: mapRoads ${off2}% > 2 m off; ${sepEdges.length} one-way dual-carriageway edges, ${wrongWay} reverse-endpoint candidates; ${rows.map(r => `${r.name} ${r.offRoadPct}% off-road, ${r.overlapPerSample} overlaps, ${r.bodyOverlapPerSample} four-axis overlaps, ${r.avgSpeed} m/s`).join('; ')}`);
 } finally {
   globalThis.fetch = origFetch;
   delete globalThis.__game;

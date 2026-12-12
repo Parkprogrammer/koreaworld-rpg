@@ -2,7 +2,7 @@
 // including the short joint north of the B span and the road underpasses.
 import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
-import { Scene } from 'three';
+import { Scene, Ray, Vector3 } from 'three';
 import { buildHanRiverSystem, setHanRiverData } from '../src/hanriver.js';
 import { SEOUL_ORIGIN } from '../src/districts.js';
 import { crossings, tileApproach, approachPier } from '../public/props-ext/han-tracks.js';
@@ -88,12 +88,20 @@ for (let tx=-6; tx<=-4; tx++) for (let tz=9; tz<=11; tz++) {
   }
 }
 const [, ,x0,z0,ux,uz] = data.packed[10];
-const rows = new Map();
+const rows = new Map(), underside = [], caps = [];
 let minGap = Infinity;
+system.group.updateMatrixWorld(true);
 system.group.traverseVisible(o => {
   if (!o.isMesh) return;
   const {position:p,normal:n} = o.geometry.attributes;
   if (!n) return;
+  const idx = o.geometry.index;
+  for (let i=0; i<idx.count; i+=3) {
+    const j = idx.getX(i), ny = n.getY(j);
+    if (Math.abs(ny)<.99 || Math.abs((p.getZ(j)-z0)*ux-(p.getX(j)-x0)*uz)>100) continue;
+    const face = [0,1,2].map(k=>new Vector3().fromBufferAttribute(p,idx.getX(i+k)).applyMatrix4(o.matrixWorld));
+    (ny<0 ? underside : caps).push(face);
+  }
   for (let i=0;i<p.count;i++) {
     // Downward-facing foundation caps, 3 m below the water.
     if (n.getY(i)>-.99 || Math.abs(p.getY(i)-(system.waterY-3))>.01) continue;
@@ -111,6 +119,29 @@ system.group.traverseVisible(o => {
     }
   }
 });
+// A foundation can survive even if its column stops short of the deck.
+// At each track centre shoot up from below the beam and down from inside
+// the beam. The two front-facing surfaces must meet within 1 cm.
+const ray = new Ray(), hit = new Vector3();
+function cast(x,z,y,dir,faces) {
+  ray.origin.set(x,y,z);
+  ray.direction.set(0,dir,0);
+  let gap = Infinity;
+  for (const [a,b,c] of faces) {
+    if (ray.intersectTriangle(a,b,c,true,hit)) gap = Math.min(gap,Math.abs(hit.y-y));
+  }
+  return y+dir*gap;
+}
+const station = ([x,z]) => (x-x0)*ux+(z-z0)*uz;
+for (const row of rows.keys()) for (const [track,line] of crossings[10].entries()) {
+  const s = 145+40*row, i = line.findIndex(q=>station(q)>=s);
+  assert.ok(i>0,'track missing at pier row '+row);
+  const a = line[i-1], b = line[i], t = (s-station(a))/(station(b)-station(a));
+  const [x,z,y] = a.map((v,k)=>v+(b[k]-v)*t);
+  const bottom = cast(x,z,y-2,1,underside), top = cast(x,z,y-1,-1,caps);
+  assert.ok(Math.abs(y-1.55-bottom)<.01 && Math.abs(top-bottom)<.01,
+    'pier contact at row '+row+' track '+track+' top '+top+' underside '+bottom);
+}
 system.dispose();
 assert.equal(rows.size,23);
 for (const [row,corners] of rows) assert.equal(corners.size,6*4,'six pier bases in row '+row);

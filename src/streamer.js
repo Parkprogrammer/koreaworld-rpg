@@ -805,6 +805,59 @@ function buildHLODMesh(scene, buf) {
   };
 }
 
+export function createDeckSampler(loaded, committedCount) {
+  const ysW = new WeakMap();
+  const lnum = new Map(); let lnumK = -1;
+  return function deckHeightAt(x, z, curY = Infinity, maxS = 2.8, dirX = 0, dirZ = 0, pad = 0) {
+    let best = -Infinity, bestD2 = Infinity, bestEnd = false;
+    const lim = curY + maxS, x0 = Mf((x - 250) / CHUNK_SIZE), z0 = Mf((z - 250) / CHUNK_SIZE), x1 = Mf((x + 250) / CHUNK_SIZE), z1 = Mf((z + 250) / CHUNK_SIZE);
+    // 고가(ys) 길만 청크별로 한 번 골라 두고, 길 전체 상자 밖이면 건너뛴다(차마다 매 프레임 부르므로)
+    // 청크 찾기는 숫자 키 표로: 문자열 키를 차마다 매 프레임 만들던 할당을 없앰
+    const lk = committedCount() + loaded.size * 100003;
+    if (lk !== lnumK) { lnumK = lk; lnum.clear(); for (const e of loaded.values()) lnum.set((e.tx + 2048) * 4096 + e.tz + 2048, e); }
+    for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) { const e = lnum.get((tx + 2048) * 4096 + tz + 2048); if (e?.lod !== 'near' || !e.rs) continue; let L = ysW.get(e.rs);
+    if (!L) {
+      L = e.rs.filter(s => s.ys);
+      for (const s of L) {
+        const r = s.w * .5 + .6;
+        let a = Infinity, b = -Infinity, c = Infinity, d = -Infinity;
+        for (const [px, pz] of s.pts) {
+          a = Mn(a, px); b = Mx(b, px); c = Mn(c, pz); d = Mx(d, pz);
+        }
+        s.bb = [a-r,b+r,c-r,d+r];
+      }
+      ysW.set(e.rs, L);
+    }
+    for (const s of L) {
+      const B = s.bb; if (x < B[0] - pad || x > B[1] + pad || z < B[2] - pad || z > B[3] + pad) continue;
+      let bd = Infinity, wy = -Infinity, end = false; const Y = s.ys, r = s.w * .5 + .6 + pad, r2 = r * r;
+      // eachSeg + segProj를 풀어 씀(차마다 매 프레임: 콜백 클로저와 구조 분해 할당 없이). 청크 번호와 차량 방향을 구분한다.
+      const Pp = s.pts, left = x-r, right = x+r, top = z-r, bottom = z+r;
+      for (let i = 0; i + 1 < Pp.length; i++) {
+        const pa = Pp[i], pb = Pp[i + 1], ax = pa[0], az = pa[1], bx = pb[0], bz = pb[1];
+        if (ax < left && bx < left || ax > right && bx > right || az < top && bz < top || az > bottom && bz > bottom) continue;
+        const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mx(0, Mn(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, ex = x - (ax + t * dx), ez = z - (az + t * dz), d2 = ex * ex + ez * ez;
+        if (d2 <= r2 && (!(dirX || dirZ) || (dirX * dx + dirZ * dz) ** 2 >= .49 * L)) {
+          const y = Y[i] + (Y[i + 1] - Y[i]) * t;
+          if (y <= lim && (y > wy + 2.5 || wy <= y + 2.5 && d2 < bd)) { bd = d2; wy = y; end = t === 0 || t === 1; }
+        }
+      }
+      if (wy === -Infinity) continue;
+      if (best === -Infinity) {
+        best = wy; bestD2 = bd; bestEnd = end;
+        continue;
+      }
+      // 이어진 경사로에서 다른 조각 끝점이 차폭만큼 넘어와 수평 턱을 만들지 않게 한다.
+      // 같은 높이 범위(pickY의 1.4m) 안에서만 투영 거리를 비교한다.
+      if ((end || bestEnd) && Ma(wy - best) <= 1.4) {
+        if (bd >= bestD2) continue;
+      } else if (pickY(best, wy, curY) !== wy) continue;
+      best = wy; bestD2 = bd; bestEnd = end;
+    } }
+    return best;
+  };
+}
+
 export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroHitch = null) {
   const UI = SH.ui, SS = UI.stS, NM = SS.nm;
   const root = Object.assign(new THREE.Group(), { name: NM[1] }), tGrp = Object.assign(new THREE.Group(), { name: NM[2] });
@@ -1488,35 +1541,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (const s of roadWaysAround(x, z, maxR)) if (s.c <= maxC) eachSeg(s.pts, x, z, maxR, (ax, az, bx, bz) => out.push({ c: s.c, w: s.w, ax, az, bx, bz }));
     return out;
   }
-  const ysW = new WeakMap();
-  const lnum = new Map(); let lnumK = -1;
-  function deckHeightAt(x, z, curY = Infinity, maxS = 2.8, tx = 0, tz = 0, pad = 0) {
-    let best = -Infinity;
-    const lim = curY + maxS, x0 = Mf((x - 250) / CHUNK_SIZE), z0 = Mf((z - 250) / CHUNK_SIZE), x1 = Mf((x + 250) / CHUNK_SIZE), z1 = Mf((z + 250) / CHUNK_SIZE);
-    // 고가(ys) 길만 청크별로 한 번 골라 두고, 길 전체 상자 밖이면 건너뛴다(차마다 매 프레임 부르므로)
-    // 청크 찾기는 숫자 키 표로: 문자열 키를 차마다 매 프레임 만들던 할당을 없앰
-    const lk = totCmt + loaded.size * 100003;
-    if (lk !== lnumK) { lnumK = lk; lnum.clear(); for (const e of loaded.values()) lnum.set((e.tx + 2048) * 4096 + e.tz + 2048, e); }
-    for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) { const e = lnum.get((tx + 2048) * 4096 + tz + 2048); if (e?.lod !== 'near' || !e.rs) continue; let L = ysW.get(e.rs);
-    if (!L) ysW.set(e.rs, L = e.rs.filter(s => s.ys).map(s => { let a = 1e9, b = -1e9, c = 1e9, d = -1e9; for (const [px, pz] of s.pts) { a = Mn(a, px); b = Mx(b, px); c = Mn(c, pz); d = Mx(d, pz); } s.bb = [a - s.w, b + s.w, c - s.w, d + s.w]; return s; }));
-    for (const s of L) {
-      const B = s.bb; if (x < B[0] - pad || x > B[1] + pad || z < B[2] - pad || z > B[3] + pad) continue;
-      let bd = Infinity, wy = -Infinity; const Y = s.ys, r = s.w * .5 + .6 + pad, r2 = r * r;
-      // eachSeg + segProj를 풀어 씀(차마다 매 프레임: 콜백 클로저와 구조 분해 할당 없이). tx, tz는 바깥 반복 변수 그대로(기존 동작 유지)
-      const Pp = s.pts;
-      for (let i = 0; i + 1 < Pp.length; i++) {
-        const pa = Pp[i], pb = Pp[i + 1], ax = pa[0], az = pa[1], bx = pb[0], bz = pb[1];
-        if (!(Mn(ax, bx) <= x + r && Mx(ax, bx) >= x - r && Mn(az, bz) <= z + r && Mx(az, bz) >= z - r)) continue;
-        const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Mx(0, Mn(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0, ex = x - (ax + t * dx), ez = z - (az + t * dz), d2 = ex * ex + ez * ez;
-        if (d2 <= r2 && (!(tx || tz) || (tx * dx + tz * dz) ** 2 >= .49 * L)) {
-          const y = Y[i] + (Y[i + 1] - Y[i]) * t;
-          if (y <= lim && (y > wy + 2.5 || wy <= y + 2.5 && d2 < bd)) { bd = d2; wy = y; }
-        }
-      }
-      best = pickY(best, wy, curY);
-    } }
-    return best;
-  }
+  const deckHeightAt = createDeckSampler(loaded, () => totCmt);
   const p95 = () => { const n = Mn(P[9], 1024); return n ? +Array.from(cMsRing.subarray(0, n)).sort((a, b) => a - b)[Mn(n - 1, Mf(.95 * n))].toFixed(2) : 0; };
 
   return {

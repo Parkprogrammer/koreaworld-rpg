@@ -177,3 +177,68 @@ for (const side of [-1,1]) for (const lane of [2,5]) {
 }
 assert.ok(maxStep<=.30,'광진교 북단 1m당 최대 단차 '+maxStep);
 console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeight.toFixed(2),'m, 최대 단차',maxStep.toFixed(2),'m');
+
+// 잠실철교 북행 측도. 강물 위의 원본 c_21_8 도로선은 워커가 제거하므로
+// 남단 c_22_9 램프부터 북단 c_20_7 진출로까지 실제 차량 높이 질의를 잇는다.
+{
+  const j = HAN_BRIDGE_PROFILES[20], ramps = [];
+  // No isolated north ramp in the AI graph before it has a continuous approach.
+  for (const e of edges) if (e.pts[0]===10404 && e.pts[1]===3672 && e.pts.at(-2)===10509) {
+    assert.ok(incoming[e.u].length, 'Jamsil side road spawned traffic on an isolated exit');
+  }
+  for (const [tx,tz] of [[21,9],[22,9],[21,8],[21,7],[20,7],[20,6]]) {
+    const key = tx+','+tz;
+    self.onmessage({data:{type:'build', id:tx, key, lod:'near', buffer:read('chunks/c_'+tx+'_'+tz+'.bin'),
+      demBuf:read('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
+    assert.equal(res.type,'built');
+    ramps.push(...res.roadSegs.filter(r=>r.ys));
+    coll.setRoad(key,res.road);
+    coll.setChunk(key,res.coll);
+  }
+  const axis = ([x,z]) => [(x-j.x1)*j.ux+(z-j.z1)*j.uz,(z-j.z1)*j.ux-(x-j.x1)*j.uz];
+  const from = (x,z) => ramps.find(r=>Math.hypot(r.pts[0][0]-x,r.pts[0][1]-z)<1);
+  const start = from(11072.2,4796.1), bend = from(10992.7,4797), end = from(10397.48,3657.9);
+  const path = [...start.pts.map(axis),...bend.pts.slice(1).map(axis),
+    [-72,7],[-68,5.76],[-36,5.76],[-4,8.55],[1198,8.55],...end.pts.slice(4).map(axis)];
+  let peak = 0, samples = 0;
+  for (const offset of [-1.6,0,1.6]) {
+    let y = start.ys[0];
+    for (let i=1;i<path.length;i++) {
+      const [s,l]=path[i-1], [S,L]=path[i], n=Math.ceil(Math.hypot(S-s,L-l));
+      for (let k=0;k<n;k++) {
+        const a=s+(S-s)*k/n, t=l+(L-l)*k/n+offset;
+        const x=j.x1+j.ux*a-j.uz*t, z=j.z1+j.uz*a+j.ux*t;
+        const h=pickY(heightAt(x,z),coll.roadAt(x,z,y+2.8,y),y);
+        assert.ok(!coll.push({x,z},1.7,h+.6),'Jamsil northbound obstruction '+[a,t]);
+        if (a>0 && a<1190) assert.ok(h>27 && Math.abs(h-bridgeSurfaceAt(x,z,0))<.05);
+        peak=Math.max(peak,Math.abs(h-y));
+        y=h;
+        samples++;
+      }
+    }
+    assert.ok(Math.abs(y-end.ys.at(-1))<.4,'missed north exit');
+  }
+  assert.ok(peak < .30,'Jamsil side road height step '+peak);
+  const lower = [];
+  for (const r of ramps) {
+    if (r.w!==12.5 || !r.pts.some(p=>{ const [s,l]=axis(p); return Math.abs(l)<23 && s>-100 && s< -5; })) continue;
+    let count=0, clearance=Infinity;
+    for (let i=1;i<r.pts.length;i++) {
+      const [u,v]=r.pts[i-1],[X,Z]=r.pts[i], len=Math.hypot(X-u,Z-v), n=Math.ceil(len);
+      for (const off of [-4,0,4]) for (let k=0;k<n;k++) {
+        const x=u+(X-u)*k/n-(Z-v)/len*off,z=v+(Z-v)*k/n+(X-u)/len*off;
+        if (Math.abs(axis([x,z])[1])>45) continue;
+        const y=r.ys[i-1]+(r.ys[i]-r.ys[i-1])*k/n;
+        assert.ok(!coll.push({x,z},1.7,y+.6),'Jamsil lower road obstruction');
+        const top=coll.roadCeilAt(x,z,y,y+20);
+        if (!Number.isFinite(top)) continue;
+        clearance=Math.min(clearance,top-y);
+        count++;
+      }
+    }
+    assert.ok(count>20 && clearance>=4.5,'Olympic-daero clearance '+[count,clearance]);
+    lower.push([count,clearance.toFixed(2)]);
+  }
+  assert.equal(lower.length,2);
+  console.log('PASS Jamsil side road, samples',samples,'peak step',peak.toFixed(3),'lower roads',lower);
+}
