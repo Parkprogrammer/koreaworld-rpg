@@ -66,6 +66,56 @@ export const PLACE_CAP = 0.3;
 // late trains and out of the bars, on their way to a taxi; passing taxis stop at the kerb for them (src/traffic/index.js hail).
 // ESTIMATED, as the demand windows.
 export const LATE_PED = 0.35;
+// [BLDG-B] walkers on the regional beach promenades (gpu-a shots-1214-g: Gangneung Gyeongpo beach front 0 citizens within 80 m at 20:00).
+// The citizens walk the pavement chains npc.js builds from the OSM roads, and a beach front walk is no road there, so the sand edge had no
+// chain at all. promChains makes chains along the promenade lines of public/props/promenades.json (beaches: the paved front 3 m inland of
+// the sand, estimated from ESA WorldCover) and seafronts.json (OSM foot paths along the shore): two lanes, PROM_D m to the land side and
+// to the sea side of the line (the rail is at +2.6 m and the benches at +1.6 m, props/promenades.js), cut where a lane point is under a
+// roof, on water or on the carriageway (ok), in pieces of up to PROM_PIECE m at the same arc positions in every chunk, so the pieces of
+// neighbouring chunks meet end to end and link. A chunk keeps the pieces whose middle is in it. Zone park, a pedestrian way (class 6).
+// PROM_WD, PROM_WE: ESTIMATED multipliers on the park street curve by hour (weekday, weekend), from the general pattern of Korean beach
+// fronts (strolls after dinner, the busiest time 19 to 22; weekend afternoons). Not measured
+// PROM_MIX: the outdoor mix a promenade chain counts with (the chunk's own mix from its residents is lower on a beach front), estimated
+export const PROM_D = [-1.2, 0.4], PROM_PIECE = 120, PROM_STEP = 3, PROM_V = 0.5, PROM_MIX = 1.6;
+export const PROM_WD = [1, 1, 1, 1, 1, 1, 1.2, 1.2, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.6, 2.2, 3, 3.4, 2.6, 1.8, 1.2];
+export const PROM_WE = [1, 1, 1, 1, 1, 1, 1.2, 1.3, 1.3, 1.4, 1.6, 1.8, 1.9, 2, 2.1, 2.1, 2.1, 2.2, 2.6, 3.2, 3.4, 2.8, 2, 1.4];
+// lines: [{ P: [[x, z]...], water }] (props/promenades.js linesOf, without the rivers); cs: the chunk size; ok(x, z): a walkable point;
+// y(x, z): the ground. Returns [{ p: [x, z, ...], u: [arc], l, y0, y1, x, z }] for the chunk (tx, tz)
+export function promChains(lines, tx, tz, cs, ok, y) {
+  const out = [], x0 = tx * cs - 200, x1 = (tx + 1) * cs + 200, z0 = tz * cs - 200, z1 = (tz + 1) * cs + 200;
+  for (const ln of lines) {
+    if (!ln.P.some(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)) continue;
+    for (const d of PROM_D) {
+      let cur = [], cl = 0, s = 0, nx0 = 0;
+      const flush = () => {
+        if (cur.length >= 6 && cl >= 11) {
+          const m = cur.length >> 2 << 1, mx = cur[m], mz = cur[m + 1];
+          if (Math.floor(mx / cs) === tx && Math.floor(mz / cs) === tz) {
+            const u = [0]; for (let i = 2; i < cur.length; i += 2) u.push(u.at(-1) + Math.hypot(cur[i] - cur[i - 2], cur[i + 1] - cur[i - 1]));
+            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz });
+          }
+        }
+        cur = []; cl = 0;
+      };
+      for (let i = 1; i < ln.P.length; i++) {
+        const [ax, az] = ln.P[i - 1], [bx, bz] = ln.P[i], L = Math.hypot(bx - ax, bz - az);
+        if (L < 0.1) continue;
+        const ux = (bx - ax) / L, uz = (bz - az) / L, nx = -uz * ln.water, nz = ux * ln.water;
+        // samples every PROM_STEP m of arc along the whole line (nx0: the arc of the next one)
+        for (let t = nx0 - s; t <= L; t += PROM_STEP, nx0 += PROM_STEP) {
+          const px = ax + ux * t + nx * d, pz = az + uz * t + nz * d;
+          if (!ok(px, pz)) { flush(); continue; }
+          if (cur.length) cl += Math.hypot(px - cur.at(-2), pz - cur.at(-1));
+          cur.push(px, pz);
+          if (cl >= PROM_PIECE) { const ex = cur.at(-2), ez = cur.at(-1); flush(); cur.push(ex, ez); }
+        }
+        s += L;
+      }
+      flush();
+    }
+  }
+  return out;
+}
 const spotW = (s, x, z) => { const d = Math.hypot(s.x - x, s.z - z); return d <= s.r ? 1 : Math.max(0, 1 - (d - s.r) / NIGHT_FADE); };
 
 // markets: [name, sido, lat, lon, [day digits]] as MARKET_DATA.markets; toXZ(lat, lon) -> [x, z]; day = KST day of month

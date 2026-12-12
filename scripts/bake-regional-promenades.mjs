@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // [BLDG-D] Regional promenade lines for public/props/promenades.js (benches, railings, lamp posts). ESTIMATED lines, not surveyed.
-// Beaches (Haeundae, Gwangalli, Busan): from ESA WorldCover 2021 cells (public/korea/lc_*.bin, 40 m, CC BY 4.0, read only; game class 12 bare =
+// Beaches (Haeundae, Gwangalli, Busan; [BLDG-B] Gyeongpo, Gangneung; Yeongildae, Pohang; Ilsan, Ulsan): from ESA WorldCover 2021 cells (public/korea/lc_*.bin, 40 m, CC BY 4.0, read only; game class 12 bare =
 //   beach sand where it touches class 13 water). From a seed the connected sand cells (8-neighbour, within 1.5 km) are collected; every 15 m along the
 //   beach (up to 4 misses in a row) (local principal axis of the sand cells within 160 m) a ray is cast inland from 160 m out at sea: over water, then across the sand, and the
 //   promenade point is 3 m past the last sand cell (where the beach meets the paved front). Points with less than 20 m of sand are dropped, the line is
@@ -21,6 +21,13 @@ const toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 const BEACHES = [
   { id: 'haeundae', name: '해운대해수욕장', city: '부산', seed: [35.1587, 129.1604] },
   { id: 'gwangalli', name: '광안리해수욕장', city: '부산', seed: [35.1532, 129.1186] },
+  // [BLDG-B] east and south coast beaches with a city promenade (gpu-a shots-1214-g: Gyeongpo empty at 20:00). Seeds: the WorldCover sand
+  //   cell nearest the beach middle (read from public/korea/lc_*.bin), the beach names are the public names of the places. Songjeong (Busan)
+  //   and Sokcho were tried and left out: their lines had the sea within 120 m on the water side at only 82 to 83% of the points
+  //   (tests/regional-promenades.mjs asks 90%)
+  { id: 'gyeongpo', name: '경포해수욕장', city: '강릉', seed: [37.80575, 128.90865] },
+  { id: 'yeongildae', name: '영일대해수욕장', city: '포항', seed: [36.05594, 129.37879] },
+  { id: 'ilsan', name: '일산해수욕장', city: '울산', seed: [35.4975, 129.4310] },
 ];
 const WATER = 13, SAND = 12, STEP = 15, MIN_SAND = 20, INLAND = 3, GAP = 60;
 

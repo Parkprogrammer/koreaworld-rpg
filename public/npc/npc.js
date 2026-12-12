@@ -281,6 +281,11 @@ export function createNpcManager(
         flush();
       }
     }
+    // [BLDG-B] beach promenade walks (regional-crowd.js promChains): lanes along the promenade lines, park zone, pedestrian way (class 6)
+    if (reg && promL?.length) {
+      const okW = (x, z) => rfA(x, z) <= -1e8 && coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
+      for (const c of promM.promChains(promL, tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
+    }
     const net = { tx, tz, pk, chs, ls: '' };
     if (!slow) chunkNets.set(k, net);
     return net;
@@ -562,6 +567,14 @@ export function createNpcManager(
     // [BLDG-B] regional citizens by hour and five-day market crowds (npc/regional-crowd.js): rc.f scales the walking crowd, rc.cap the
     // people in view; the sidewalk zone weights and the chunk capacity are read at the curve's peak hour (12.5, as Seoul at lunch) and
     // rc.f (<= 1, 1 at the peak) scales them down at other hours, so the hour shape comes from rc alone
+    // [BLDG-B] beach promenade chains (c.pr): walkers come from all over the city, so their weight is x PROM_MIX over the outdoor mix of
+    // the chunk (its own residents) and x the promenade hour multiplier (regional-crowd.js PROM_WD, PROM_WE) at the real hour
+    const promW = (net, ws, tot) => {
+      if (!promM || !net.chs.some(c => c.pr)) return [ws, tot];
+      const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24] * max(1, promM.PROM_MIX / max(.05, cm));
+      const w = ws.map((v, i) => (net.chs[i].pr ? v * k : v));
+      return [w, w.reduce((a, b) => a + b, 0)];
+    };
     const rc = krR ? regCrowd()?.at(px, pz, h, new Date(Date.now() + 9 * 36e5).getUTCDate(), weekday(), breakNow(true)) : null, fh = rc ? 12.5 : h;
     // regional crowd size from the building capacity of the chunk (public/korea/cp_*.bin), read at the same peak hour
     if (rc) n3((dx, dz) => regCap?.need(tx0 + dx, tz0 + dz));
@@ -695,7 +708,7 @@ export function createNpcManager(
       // the candidates spread evenly over the 500 m chunk, so a 64 ceiling put about 5 within 80 m of the player whatever the level
       // (gpu-a shots-1214-c: 0 to 3 citizens within 80 m at 21:00); with more candidates the nearest-first fill below (still bounded by
       // the people-in-view cap rc.cap) takes them closer in
-      const [ws, tot] = netFlow(net.chs, fh, wKey), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0)) : 1), floor(tot * .72 * mixAt(net)));
+      const [ws, tot] = promW(net, ...netFlow(net.chs, fh, wKey)), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0)) : 1), floor(tot * .72 * mixAt(net)));
       lastDem.push(nCr);
       if (nCr <= 0) continue;
       const [cGu, gPool] = poolFor(mid(net.tx), mid(net.tz), curGu), [wsP, totP] = regCh(net) ? isoW(net.chs, ws) : [ws, tot];
@@ -1235,6 +1248,9 @@ export function createNpcManager(
   // covers it), handed to the bus riders and the metro flow as their env
   const rcEnv = { h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ok: (x, z) => (coverAt(x, z) === 3 ? -2 : rfA(x, z) > -1e8 ? -1 : coll.kindAt(x, z)), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z) };
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
+  // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
+  // props/seafronts.json fronts), [] until fetched or when missing
+  let promM = null, promL = null;
   let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelV = '';
   // a rider may appear or vanish only where the player does not see it: outside the view or 70 m away
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
@@ -1248,6 +1264,13 @@ export function createNpcManager(
     .then(([m, d]) => {
       if (disposed) return;
       regC = m.createRegionalCrowd(d.MARKET_DATA, (la, lo) => [toX(lo), toZ(la)]); lastKey = '';
+      // promenade lines for the beach walks; the chunk nets built before they came are built again (chunkNets cleared)
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf]) => {
+        if (disposed) return;
+        const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
+        promL = [...(pr?.beaches || []), ...(sf?.fronts || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i] })));
+        promM = m; nJob = null; chunkNets.clear(); lastKey = '';
+      });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
       regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
     })

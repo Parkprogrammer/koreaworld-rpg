@@ -1,6 +1,6 @@
 // 지방 강변,해변 산책로 소품: 물 쪽 난간, 물을 보는 의자, 땅 쪽 가로등. 절차적 추정(실측 아님: 산책로 선은 추정, 소품 위치,간격 데이터 없음)
 // 선: public/props/promenades.json(scripts/bake-regional-promenades.mjs)
-//   해변(해운대,광안리): WorldCover 모래 칸 육지 끝 + 3m, 물 쪽 water(+1 = 진행 방향 왼쪽)
+//   해변(해운대,광안리, [BLDG-B] 경포,영일대,일산): WorldCover 모래 칸 육지 끝 + 3m, 물 쪽 water(+1 = 진행 방향 왼쪽)
 //   바닷가 산책로(해운대 동백섬,마린시티,미포, 광안리 민락,남천, 여수 종포,돌산): public/props/seafronts.json(scripts/bake-seafronts.mjs, 해안선 30 m 안 OSM 보행 길, 마린시티는 해안선 + 3.4 m), 해변 선 뒤에
 //   강변(태화강,금호강,갑천): bldg-b public/traffic-ext/bike-paths.json 둑 자전거길 그대로(복사 안 함), 물 쪽은 promenades.json rivers[].water
 // 소품(선의 호 길이 s로 정함, 청크와 무관하게 같은 자리):
