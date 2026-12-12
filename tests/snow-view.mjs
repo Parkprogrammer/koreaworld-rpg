@@ -1,0 +1,62 @@
+// Snow weather view (scripts/patches/snow-view.mjs applied to public/data/streamer-shaders.json, gpu-a shots-1214-g):
+// 1. skyFrag: under strong overcast by day the sky luminance is lifted to at least the overcast grey, so cloud gaps no longer show a
+//    dark navy clear sky (the "ink stain"); light overcast and night unchanged.
+// 2. road[1][1] snow masks: gutter gap at the kerb, lane paint mostly clear, tyre tracks on local roads, kerb stones and tactile strip
+//    swept on the pavement, kerb top half covered.
+// The new statements are scalar GLSL, evaluated here as JS from the shader's own text (float -> let, abs -> Math.abs, S = smoothstep).
+// A browser compile and the look are checked by the gpu-a A/B (not here).
+// Run: node tests/snow-view.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const J = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url), 'utf8'));
+const sky = J.skyFrag, road = J.road[1][1];
+const once = (s, a, m) => assert.equal(s.split(a).length - 1, 1, m + ': ' + a);
+const S = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const clamp = (x, l, h) => Math.min(h, Math.max(l, x)), abs = Math.abs, max = Math.max, min = Math.min, smoothstep = S;
+// run a statement list from the shader with the given inputs; returns the named outputs
+const run = (code, env, outs) => {
+  const js = code.replace(/\bfloat\s+/g, 'let ').replace(/(\d)\.(?!\d)/g, '$1.0');
+  const keys = Object.keys(env);
+  return new Function('S', 'clamp', 'abs', 'max', 'min', 'smoothstep', ...keys, `${js};return {${outs.join(',')}};`)(S, clamp, abs, max, min, smoothstep, ...keys.map(k => env[k]));
+};
+const stmt = (s, start, end) => { const a = s.indexOf(start); assert.ok(a >= 0, 'found ' + start); const b = s.indexOf(end, a); assert.ok(b > a); return s.slice(a, b); };
+
+// 1. sky
+const oLs = stmt(sky, 'float oL=', ';gl_FragColor');
+once(sky, 'gl_FragColor.rgb=mix(gl_FragColor.rgb,vec3(oL)*vec3(.97,1.,1.04),uOvc*.85);}', 'sky mix uses oL');
+const lum = (l, ovc, sunY) => run(oLs.replace('dot(gl_FragColor.rgb,vec3(.3,.59,.11))', 'L'), { L: l, uOvc: ovc, vSunDirection: { y: sunY } }, ['oL']).oL;
+const gap = .042, cloud = 1.3; // linear luminance of a clear-sky gap and of cloud under snow, noon 29 degree sun (JS port of three Sky.js)
+assert.ok(lum(gap, .95, .485) > .9, 'snow, day: gap lifted to overcast grey ' + lum(gap, .95, .485));
+assert.equal(lum(cloud, .95, .485), cloud, 'brighter cloud kept');
+assert.equal(lum(gap, .2, .485), gap, 'light overcast unchanged');
+assert.equal(lum(gap, .95, -.14), gap, 'night (sun below) unchanged');
+assert.equal(lum(gap, 0, .485), gap, 'clear weather unchanged');
+
+// 2. road snow masks (uSnow 1; rdSn before *= uSnow)
+const car = stmt(road, 'rdSn=max(S(hw-1.35,hw-.55,absA)', ';rdRough=mix(rdRough');
+const cv = (absA, anyP, o = {}) => run(car, { hw: 5, absA, anyP, isRbt: 0, jDist: 10, wt: o.wt ?? 1, mac: o.mac ?? .5, rdSn: 0 }, ['rdSn']).rdSn;
+assert.ok(cv(4.9, 0) < .01, 'gutter 0.1 m from the kerb clear ' + cv(4.9, 0));
+assert.ok(cv(4.4, 0) > .9, 'snow band 0.6 m from the kerb ' + cv(4.4, 0));
+assert.ok(cv(4.4, 1) <= .4 + 1e-9, 'lane paint in the band 60 % clear');
+assert.ok(cv(1, 1, { wt: 0, mac: 1 }) <= .14 + 1e-9, 'paint between tracks: snow patch at most 0.14');
+const jn = stmt(road, 'rdSn=S(hw-1.35,hw-.55,abs(ac))', ';}');
+const jv = ac => run(jn, { hw: 5, ac, rdSn: 0 }, ['rdSn']).rdSn;
+assert.ok(jv(4.9) < .01 && jv(4.4) > .9 && jv(2) === 0, 'junction marks: gutter gap, band, centre clear');
+const loc = stmt(road, 'float rdCx=', ';float sz=');
+const lv = (d, det = 0, mac = .5) => run(loc, { vRdUv: { x: d * .2 }, mac, rdDet: det, rdSn: 0 }, ['rdSn']).rdSn;
+assert.ok(lv(.85) < .15, 'local road tyre track ' + lv(.85));
+assert.ok(lv(0) > .35 && lv(0) < .6, 'trodden centre between the tracks ' + lv(0));
+assert.ok(lv(3) > .74, 'white towards the edge ' + lv(3));
+assert.ok(lv(.85, .02) >= .75, 'paths (det above 0.005) keep full cover');
+const pav = stmt(road, 'rdSn=(.75+.25*mac)*(1.-.6*isEdge)', ';}');
+const pv = (isEdge, isTac) => run(pav, { mac: 1, isEdge, isTac, rdSn: 0 }, ['rdSn']).rdSn;
+assert.ok(pv(1, 0) <= .4 + 1e-9 && pv(0, 1) <= .55 + 1e-9 && pv(0, 0) === 1, 'pavement: kerb stones and tactile strip swept, rest white');
+const kb = stmt(road, 'rdSn=S(.55,.9,ny)*.5', ';}');
+assert.equal(run(kb, { ny: 1, rdSn: 0 }, ['rdSn']).rdSn, .5, 'kerb top half covered');
+// the slush darkening still follows the cleared part
+once(road, 'float rdSl=uSnow*rdAsp*(rdWt*.85+.25)*(1.-rdSn)', 'slush on the cleared part');
+assert.ok(!/[\u00b7\u2013\u2014]/.test(readFileSync(new URL('../scripts/patches/snow-view.mjs', import.meta.url), 'utf8')));
+
+console.log(`[PASS] snow view: sky gap luminance ${gap} -> ${lum(gap, .95, .485).toFixed(2)} under snow by day (cloud ${cloud} kept, light overcast and night unchanged); road snow: kerb gutter clear (${cv(4.9, 0).toFixed(2)}), band ${cv(4.4, 0).toFixed(2)}, lane paint ${cv(4.4, 1).toFixed(2)}; local road tracks ${lv(.85).toFixed(2)}, centre ${lv(0).toFixed(2)}, edge ${lv(3).toFixed(2)}; pavement kerb stones ${pv(1, 0).toFixed(2)}; kerb top 0.5`);
+process.exit(0);
