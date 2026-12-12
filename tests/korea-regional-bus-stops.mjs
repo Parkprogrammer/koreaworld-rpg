@@ -128,4 +128,19 @@ st.pos.set(SX, 0, SZ); T.onTeleport(st.pos);
 for (let k = 0; k < 30; k++) frame();
 assert.equal(scene.getObjectByName('regional-bus-doors').count, 0, 'no regional doors in Seoul');
 console.log('[PASS] 4. doors hidden back in Seoul');
+// The same 250 m cell can contain a short distant street and a hairpin
+// whose end points are far from the stop. Only the latter needs projection.
+{
+  const { planRegionalBuses } = await import('../public/traffic-ext/regional.js');
+  const bend = { id: 0, u: 0, v: 1, L: 250, mx: 75, mz: 0, w: 10,
+    pts: [50,0,50,100,100,100,100,0], cumLen: [0,100,150,250] };
+  let reads = 0;
+  const far = { id: 1, u: 2, v: 3, L: 40, mx: 220, mz: 99, w: 10,
+    get pts() { reads++; return [200,99,240,99]; }, cumLen: [0,40] };
+  const plan = planRegionalBuses({ nodes: [[],[],[],[]], edges: [bend,far],
+    edgeBuckets: new Map([[0,[1,0]]]) }, 0, [{ name: 'bend', x: 44, z: 99 }]);
+  assert.equal(plan.stops, 1);
+  assert.equal(bend.stopS, 99);
+  assert.equal(reads, 0, 'distant streets should be rejected before reading their vertices');
+}
 console.log('=== KOREA REGIONAL BUS STOPS TESTS PASSED ===');

@@ -31,8 +31,16 @@ export const crossings = {
 function submerged(x,z) {
   return z > 4800 && z < 5580 && Math.abs(x + 1.045*z - 3200) < 30;
 }
+// Line 7, OSM 201226882 / 642577388. North of the interchange the
+// tracks remain beneath Neungdong-ro until the portal (s=1958). Vertical
+// alignment is estimated, the tile anchors and plan are in game metres.
+function cheongdamStation(x,z) {
+  if (x<7790 || x>8140 || z<3020 || z>3980) return 0;
+  const lateral=(x-7443.7)*.94192+(z-4939.5)*.33583;
+  return lateral>4 && lateral<26 ? (x-7443.7)*.33583-(z-4939.5)*.94192 : 0;
+}
 export function keepMast(m) {
-  return !submerged(m[0],m[1]) && tileApproach(0,[m]).length && tileApproach(1,[m]).length;
+  return cheongdamStation(m[0],m[1])<1645 && !submerged(m[0],m[1]) && tileApproach(0,[m]).length && tileApproach(1,[m]).length;
 }
 
 // The regional train renderer needs the full airport railway profile even
@@ -69,6 +77,21 @@ export const approachPier = (x,z) => station(x,z) > 1135 || station(x,z) < 0;
 // Leave unrelated station tracks, platforms and roads intact.
 export function tileApproach(cls, p) {
   const [x,z] = p[0];
+  if (cls===1 && p.length>1 && cheongdamStation(x,z)) {
+    // Fill the two 119 m holes on the surveyed viaduct. Keep both
+    // tracks independent and attach each to its actual tile neighbour.
+    const last=p.at(-1);
+    if (last[0]===8051.8 && last[1]===3282.1) p.push([8010.7,3393.9,26.5,1]);
+    if (last[0]===8048.4 && last[1]===3281) p.push([8007.1,3393,26.5,1]);
+    for (const q of p) {
+      const s=cheongdamStation(q[0],q[1]);
+      // Keep the paired 20.3/20.5 m anchors, remove the DEM dip over
+      // Gangbyeonbuk-ro and meet the existing grade at s=1250.
+      if (s>1027 && s<1250) q[2]=20.4+(s-1026)*.0175;
+      if (s>=1645) q[2]=Math.min(q[2],26.5-.049*(s-1646));
+    }
+    return p;
+  }
   let i;
   if (x < -10900 && x > -12700 && z < -750 && z > -3200 && cls === 0) i = 1;
   else if (x > -6800 && x < -5700 && z > 2000 && z < 3550 && cls === 1) i = 6;

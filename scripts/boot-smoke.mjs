@@ -43,6 +43,11 @@ with sync_playwright() as p:
     pg.goto(url, wait_until="domcontentloaded", timeout=20000)
     pg.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=60000)
     out["bootMs"] = int((time.time() - t0) * 1000)
+    # The rotating story must leave real progress and diagnostics reachable.
+    pg.click("#ld-scene")
+    assert pg.is_visible("#lmsg") and pg.inner_text("#lmsg").strip()
+    pg.click("#ld-scene")
+    assert not pg.is_visible("#lmsg") and pg.inner_text("#ld-scene").strip()
     pg.click("#start")
     for i in range(6):
         pg.wait_for_timeout(1000)

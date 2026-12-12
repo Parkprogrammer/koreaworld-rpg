@@ -630,6 +630,12 @@ export class ChunkCollider {
     out.length = 0;
     for (let dx = lx < 28 ? -1 : 0, x1 = lx > CHUNK_SIZE - 28 ? 1 : 0; dx <= x1; dx++)
       for (let dz = lz < 28 ? -1 : 0, z1 = lz > CHUNK_SIZE - 28 ? 1 : 0; dz <= z1; dz++) { const cl = this._rg(cKey(tx + dx, tz + dz))?.get(ck); if (cl) out.push(cl); }
+    // The two Neungdong-ro viaducts are each stored in one source
+    // chunk, but run up to 415 m past its edge. Probe only those owners.
+    if (x>7430 && x<8200 && z>3070 && z<4010) for (let i=x<7770 ? 7 : 6;i<=7;i++) {
+      const cl=this._rg(cKey(15,i))?.get(ck);
+      if (cl && !out.includes(cl)) out.push(cl);
+    }
     return out;
   }
   _sc(x, z, fn) { for (const cl of this._rc(x, z)) for (let i = 0, P = cl.p, S = cl.s; i < S.length; i += 3) { const y = triHitY(P, S[i], S[i + 1], S[i + 2], x, z); if (y === y) fn(y, cl, S[i]); } }

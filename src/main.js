@@ -96,7 +96,7 @@ try {
     renderer, scene, camera, sky, sun, sunDir, hemi, streamer, overviewMaterial: terrainOverview?.mat,
     landmarks: { setTod: p => R.landmarks?.setTod?.(p), setCutaway: on => R.landmarks?.setCutaway?.(on) }, onToast: toast, here: () => toLL(P.x, P.z),
   });
-} catch (e) { $('lmsg').textContent = (boot.ui?.st[8] || '') + e.message; console.error(e); throw e; }
+} catch (e) { $('ld-status').open = true; $('ld-scene').textContent = '불러오지 못했습니다'; $('lmsg').textContent = (boot.ui?.st[8] || '') + e.message; console.error(e); throw e; }
 
 const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
 const B = bounds(), WB = KOREA_WORLD_BOUNDS, inCore = (x, z) => x >= B.x0 + 1500 && x <= B.x1 - 1500 && z >= B.z0 + 1500 && z <= B.z1 - 1500;
@@ -221,7 +221,20 @@ const ensureAll = () => Promise.all([...[9, 0, 1, 2, 7, 3, 4, 5, 6].map(i => ens
 const togglePhone = once(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).then(m => m.createPhone({ G: window.__game, assetUrl, THREE: { Group: THREE.Group, Mesh: THREE.Mesh, MeshStandardMaterial: THREE.MeshStandardMaterial, Vector3: THREE.Vector3, CylinderGeometry: THREE.CylinderGeometry, TorusGeometry: THREE.TorusGeometry, BoxGeometry: THREE.BoxGeometry }, toast, safeTeleport, toggleCar, ws: boot.worldStatic }))), phoneT = () => { $('ph') || D.body.classList.add('ph-wait'); return togglePhone().then(p => p.toggle(), () => {}).finally(() => D.body.classList.remove('ph-wait')); }; // 6차 비평: 누르자마자 폰 틀(모듈 오기 전)
 setTimeout(() => import(/* @vite-ignore */ new URL('phone/phone.js', D.baseURI).href).catch(() => {}), 2e4); // 미리 받아 두기
 // 폰 위치판을 누르면 4초 동안 펼쳐 가까운 역, 모드, 해발을 보인다 (한 줄 카드의 세부 정보)
-$('hud').onclick = () => { const h = $('hud'); if (!tch()) return; h.classList.add('xp'); clearTimeout(h.xt); h.xt = setTimeout(() => h.classList.remove('xp'), $('hud-me') ? 9e3 : 4e3); };
+// 확장 직후 같은 프레임에 알림이 떠도 장소 카드의 실제 높이만큼 비워 둔다.
+const hudBottom = () => {
+  const h = $('hud');
+  if (h.classList.contains('xp')) document.body.style.setProperty('--hudb', Math.ceil(h.getBoundingClientRect().bottom + 12) + 'px');
+};
+$('hud').onclick = () => {
+  if (!tch()) return;
+  const h = $('hud');
+  h.classList.add('xp');
+  hudBottom();
+  clearTimeout(h.xt);
+  h.xt = setTimeout(() => h.classList.remove('xp'), $('hud-me') ? 9e3 : 4e3);
+};
+if (typeof ResizeObserver !== 'undefined') new ResizeObserver(hudBottom).observe($('hud'));
 map.onSearch = q => { if (map.bigOpen) map.toggleBig(st); openSearch(q); };
 $('menu-btn').onclick = $('mb-menu').onclick = e => { ensureUi().then(u => u.open()); e.currentTarget.blur(); };
 $('mb-search').onclick = () => openSearch(); $('mb-phone').onclick = () => $('phone-btn')?.click(); $('mini').onclick = () => D.body.classList.contains('mb-touch') && map.toggleBig(st);
@@ -345,7 +358,9 @@ function setMode(m) {
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') {
     const sp = fleet.currentSpec; st.camDist = fleet.isAircraft ? 18 : sp.kind === 'bus' ? 16 : 11;
-    const k = sp.kind === 'plane' ? 5 : sp.kind === 'heli' ? 6 : 7; toast(fmt(tch() ? UI.tc[k === 7 ? 0 : k - 3] : T[k], { n: sp.name, i: sp.icon }));
+    const k = sp.kind === 'plane' ? 5 : sp.kind === 'heli' ? 6 : 7;
+    const hint = !tch() ? T[k] : k === 7 ? R.mobile?.elements.drive.wheelHint ?? UI.tc[0] : UI.tc[k - 3];
+    toast(fmt(hint, { n: sp.name, i: sp.icon }));
   }
   st.mode = m;
   const [ml, mc] = UI.m[m === 'walk' ? 0 : m === 'fly' ? 3 : fleet.isAircraft ? 2 : 1], me = $(HP[9]);

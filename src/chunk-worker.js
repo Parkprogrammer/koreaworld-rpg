@@ -203,13 +203,15 @@ function buildChunkMesh(buf, lod, skip, nbBufs, xw) {
     const pts = [], f = r.flags;
     for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]);
     let parts = [pts];
-    if (maskHan && r.c != 8 && pts.length > 1) {
+    if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x?.(pts)) {
       const m = r.c > 4 ? 2 : 0; let run = []; parts = [];
       const fls = () => { if (run.length > 1) parts.push(run); run = []; };
       for (let i = 1; i < pts.length; i++) {
-        const a = pts[i - 1], b = pts[i], [ux, uz, L] = sdir(...a, ...b), n = max(1, ceil((L || 1) / 8));
+        const a = pts[i - 1], b = pts[i], [ux, uz, L] = sdir(...a, ...b), n = max(1, ceil(L / 8));
         // 간선은 상판이 지면 위로 나온 곳부터만 지운다: 끝단 지중 매입 구간(최대 40 m)에서 지상 도로가 사라져 풀밭 틈이 보이던 문제
-        const hit = p => { if (!hanHit(p[0], p[1], ux, uz, m)) return false; if (m) return true; const y = hanHit(p[0], p[1], ux, uz, 3); return y == null || y >= ht(p[0], p[1]) - .25; };
+        const hit = ([x, z]) => {
+          return !!hanHit(x, z, ux, uz, m) && (!!m || (hanHit(x, z, ux, uz, 3) ?? INF) >= ht(x, z) - .25);
+        };
         let prev = a, ph = hit(prev);
         if (i == 1 && !ph) run.push(prev);
         for (let k = 1; k <= n; k++) {
@@ -688,9 +690,9 @@ function buildChunkMesh(buf, lod, skip, nbBufs, xw) {
       if (exp) for (const e of [0, 1]) if (E[e] === 0 && endC[e][1] == null) endC[e][0] = false;
       const c0 = endC[0][0], c1 = endC[1][0], isLow = exp ? tier == 3 && !c0 && !c1 : c > 0 && !(c0 && c1) && tot <= 45;
       if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
-        const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = 3.55 + (isLow ? 1.5 : 4.5);
+        const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = isLow ? 5.05 : 8.05;
         // 램프 끝 높이 상한(public/data/deck-ends.json, scripts/build-deck-ends.mjs): 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기
-        const deckH = isLow ? .45 : min(r.dh || .45, (E[0] ?? E[1] ?? 99) / 2 + (E[1] ?? E[0] ?? 99) / 2);
+        const deckH = isLow ? .45 : min(r.dh || .45, ((E[0] ?? E[1] ?? 99) + (E[1] ?? E[0] ?? 99)) * .5);
         const eh = endC.map(([on, hy], e) => {
           const i = e ? last : 0, bh = E[e] ?? brE[sk(P[i])]?.[1] ?? deckH;
           return !on || isLow ? 0 : hy != null ? max(0, hy - d0[i] - dy) : bh;

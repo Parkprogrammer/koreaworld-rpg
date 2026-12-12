@@ -39,7 +39,7 @@ export function goalKey(q) {
 // 자동생활만 쓰는 보행 페이스. 체력은 장기 욕구(ene)와 짧은 달리기 뒤 회복하는 여력으로 나눈다.
 // 남은 시간은 게임 시각을 실제 초로 바꿔 경로 길이와 비교한다. 안전과 탈진은 최소 유지 시간보다 우선한다.
 export function createPace(g, secondsPerHour) {
-  let running = false, held = 0, effort = 0;
+  let running = false, held = 0, effort = 0, burst = null, clear = 0;
   const change = next => { if (running !== next) { running = next; held = 0; } return running; };
   function crowded(actors, c, fx, fz) {
     const p = g.st.pos;
@@ -57,13 +57,26 @@ export function createPace(g, secondsPerHour) {
     effort = max(0, effort + dt * (running ? (harsh ? 1.45 : 1) : -.65));
     const act = c.b[2], exercise = act === 'exercise_run' && !!task?.q.plan;
     const rush = task?.ph === 'go' && task.q.plan && OBLIG.test(act);
-    if (!(exercise || rush) || c.sleeping || !route?.canRun || route.remaining < 5 ||
+    // 긴 장보기나 식사 동선에서 한 번만 짧게 뛴다. 한 번에 6초는 게임 내 추정값.
+    const errand = task?.ph === 'go' && task.q.plan && task.q.do?.shop &&
+      (act === 'lunch_local' || act === 'errand_shop') && !harsh && energy >= 60 &&
+      c.n?.age >= 16 && c.n.age < 60 && route?.pavement && (st.walkMul || 1) <= 1;
+    if (!errand || !route?.canRun) clear = 0;
+    if (!(exercise || rush || errand) || c.sleeping || !route?.canRun || route.remaining < 5 ||
         st.bike || st.onGround === false || weather === 'snow' || exercise && wet || energy < 25 ||
         effort >= 6 + energy * .18) return change(false);
     // 1초 앞의 보행 통로를 살핀다. 뒤쪽 사람이나 다른 층의 사람 때문에 속도를 바꾸지 않는다.
     const fx = -Math.sin(st.camYaw), fz = -Math.cos(st.camYaw);
     const crowd = g.npc?.crowd;
-    if (crowded(actors, c, fx, fz) || crowd && crowded(crowd, c, fx, fz)) return change(false);
+    if (crowded(actors, c, fx, fz) || crowd && crowded(crowd, c, fx, fz)) { clear = 0; return change(false); }
+    if (errand) {
+      if (burst === task) return change(running && held < 6 && route.remaining > 12);
+      clear += dt;
+      if (clear < 2 || held < 1.5 || effort > 2 || route.remaining < 85) return change(false);
+      burst = task;
+      clear = 0;
+      return change(true);
+    }
     const walk = route.remaining / (1.4 * (st.walkMul || 1));
     const slack = (c.b[1] - c.h) * secondsPerHour - walk;
     const limit = harsh ? -8 : 4;
@@ -132,7 +145,11 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       if (unavailable('shop:' + key) || last != null && h - last < .5) continue;
       const need = walkH(s.d) + (STAYH[s.k] ?? .4) + walkH(s.d, 18);
       if (need > tb) continue; // 다음 의무 전에 다녀올 수 없다
-      const sc = (cur?.do?.shop?.key === key ? .5 : 0) - s.d / 140 - (day != null ? pr[1] / max(4000, day * .5) * (.35 + .12 * C) : 0) + (last == null ? .25 * (1 + O * .5) : -.8) + jit(uuid, s.name) * .6
+      // 뒤늦게 간판이 뜰 때마다 같은 끼니를 위해 돌아서지 않는다. 영업, 잔액, 동선과
+      // 남은 시간을 다시 확인한 뒤에만 목적지를 유지한다. 다른 욕구와의 비교는 choose에서 한다.
+      const target = cur?.do?.shop;
+      if (target?.key === key && target.name === s.name && target.k === s.k) return { ...s, key, item: pr };
+      const sc = -s.d / 140 - (day != null ? pr[1] / max(4000, day * .5) * (.35 + .12 * C) : 0) + (last == null ? .25 * (1 + O * .5) : -.8) + jit(uuid, s.name) * .6
         - (kc.get(s.k) || 0) * .3 * (1 + .4 * O) + aff(s.k) - (need > tb * .7 ? .3 : 0)
         - (meal && (s.k === 'conv' || s.k === 'snack') && day != null && day > 9000 ? .35 : 0); // 끼니(점심 계획)는 돈이 있으면 밥집에서
       if (sc > bs) { bs = sc; best = { ...s, key, item: pr }; }

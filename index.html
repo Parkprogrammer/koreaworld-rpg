@@ -170,6 +170,10 @@
       .ld-info { align-items: center; text-align: center; }
       #kr-svg { max-height: 210px; }
     }
+    #ld-status { width: 100%; min-height: 3em; max-width: 100%; font-size: 14px; line-height: 1.5; color: #f1f5f9; word-break: keep-all; }
+    #ld-status summary { min-height: 3em; cursor: pointer; font-weight: 600; }
+    #ld-status summary::marker { color: #94a3b8; font-size: .8em; }
+    #ld-status #lmsg { padding-top: 5px; overflow-wrap: anywhere; }
     #ld-tip { min-height: 38px; max-width: 420px; font-size: 12.5px; line-height: 1.5; color: var(--ink-2); transition: opacity .35s; }
     #ld-tip b { color: #fff; font-weight: 800; margin-right: 6px; }
     #ld-tip kbd { font: 700 10px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 1px 5px; border-radius: 4px; background: rgba(255, 255, 255, .1); border: 1px solid rgba(255, 255, 255, .18); color: #f8fafc; }
@@ -473,11 +477,14 @@
         <div class="slogan">모두가 협동(Co-op)해 한 채씩 이어 그리는 21세기 대동여지도</div>
         <div class="vision">차후에는 서버와 함께 대한민국 전체가 살아 움직이는 시뮬레이션을 지향합니다</div>
         <div class="rule"></div>
-        <p id="lmsg">대한민국 디지털트윈 스트리밍 월드를 불러오는 중…</p>
+        <details id="ld-status">
+          <summary id="ld-scene">하루를 준비하는 중…</summary>
+          <p id="lmsg">대한민국 디지털트윈 스트리밍 월드를 불러오는 중…</p>
+        </details>
         <div id="bar"><i></i></div>
         <div id="ld-tip" aria-live="polite"></div>
         <div class="ld-pick"><span>스폰 위치:</span><b id="ld-loc">서울대입구역 (기본)</b><button type="button" id="ld-last" title="지난번에 있던 곳에서 시작">이어하기</button><button type="button" id="ld-gps" title="현재 GPS 위치로 스폰">GPS</button><button type="button" id="ld-rst">기본값</button></div>
-        <button id="start">조선의 궁궐에 당도한 것을 환영하오, 낯선이여</button>
+        <button id="start">누군가의 하루 살아보기</button>
       </div>
       <div class="ld-map">
         <div class="ld-map-hd"><span>KOREA SPAWN MAP</span><span>클릭해 시작 위치 선택</span></div>
@@ -552,12 +559,12 @@
           window.__spawnPick = null;
           locEl.textContent = defLbl();
           rstBtn.style.display = 'none';
-          stBtn.textContent = '조선의 궁궐에 당도한 것을 환영하오, 낯선이여';
+          stBtn.textContent = '누군가의 하루 살아보기';
         } else {
           window.__spawnPick = { lat, lon, label };
           locEl.textContent = label || (lat.toFixed(3) + '°N, ' + lon.toFixed(3) + '°E');
           rstBtn.style.display = 'inline-block';
-          stBtn.textContent = (label ? label + '으로 ' : '선택 위치로 ') + '입장';
+          stBtn.textContent = '여기서 하루 시작하기';
         }
         window.dispatchEvent(new CustomEvent('ld:pick', { detail: { def: !!isDef } }));
       };
@@ -635,9 +642,24 @@
         '<kbd>F1</kbd>을 누르면 모든 단축키를 한눈에 볼 수 있습니다.',
         '느리면 메뉴, 설정에서 화질을 낮추거나 배터리 절약을 켜 보세요.',
       ];
+      const scene = document.getElementById('ld-scene'), scenes = [
+        '한강 라면에 넣을 계란을 놓고 회의 중…',
+        '‘거의 다 왔어’의 실제 위치를 찾는 중…',
+        '붕어빵을 사러 간 시민에게 현금을 쥐여 주는 중…',
+        '버스가 오자 느긋한 산책을 전력 질주로 바꾸는 중…',
+        '‘언제 밥 한번 먹자’의 날짜를 잡는 중…',
+        '지하철 빈자리를 두고 눈치 게임 중…',
+        '아이스 아메리카노에 겨울을 한 스푼 더 넣는 중…',
+        '한 정거장만 더 자려는 시민을 깨우는 중…',
+        '치킨무 뚜껑을 한 방울도 안 흘리고 여는 중…',
+        '동네 고양이에게 골목 통행 허가를 받는 중…',
+      ];
+      let j = Math.floor(Math.random() * scenes.length);
+      const showScene = () => { if (!scene.parentNode.open) scene.textContent = scenes[j++ % scenes.length]; };
+      showScene();
       let i = Math.floor(Math.random() * T.length);
       const show = () => { el.style.opacity = 0; setTimeout(() => { el.innerHTML = '<b>팁</b>' + T[i++ % T.length]; el.style.opacity = 1; }, 350); };
-      show(); const tm = setInterval(() => { if (!el.offsetParent) return clearInterval(tm); show(); }, 5000);
+      show(); const tm = setInterval(() => { if (!el.offsetParent) return clearInterval(tm); showScene(); show(); }, 5000);
     })();
   </script>
   <script>

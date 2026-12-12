@@ -28,6 +28,15 @@ assert.ok(sh.wall[2][1].includes('.58,wLod)') && sh.wall[4][1].includes('.65*(1.
 // Integrate an entire marking period at different pixel footprints. Distant dashes
 // should converge to the paint fraction without changing average brightness.
 const road = sh.road[1][1], helpers = sh.road[0][1];
+// At a shallow driving angle, polished covers flashed white in the dry noon sun.
+// At normal incidence the peak GGX term scales as 1 / roughness^4.
+const cover = Number(road.match(/rdRough=mix\(rdRough,([.0-9]+),mhM\)/)?.[1]);
+assert.ok((.48 / cover) ** 4 <= .15, 'limit the dry cover highlight to 15% of the old peak');
+// laneF folds opposite directions together on two-way streets. Only unfold
+// the cover seeds, keeping the lane centre and one-way placement unchanged.
+assert.ok(road.includes('mhI=isOne<.5&&ac<0.?-mhL-1.:mhL'));
+assert.ok(road.includes('trH(vec2(mhN,mhI)') && road.includes('trH(vec2(mhI,mhN))'));
+
 assert.ok(road.includes('rdDash(al,pt,du,rdAz)') && helpers.includes('du,S(.32,1.,f)'));
 assert.ok(helpers.includes('if(fw<.5)') && helpers.includes('if(fw<.12)'));
 for (const duty of [.375, .45]) {

@@ -10,7 +10,7 @@ import { HAN_BRIDGE_PROFILES, bends, offsetAt, bridgeCeilAt, bridgeSurfaceAt } f
 import { HAN_RIVER as river } from '../scripts/lib/han-river.mjs';
 
 const key = ([x,z]) => x+','+z;
-const ends = new Map();
+const ends = new Map(), line7 = new Map();
 let airport = 0;
 for (const file of [...readdirSync('public/rail').map(f=>'rail/'+f),'korea/rw_-1_-1.json']) {
   const rows = JSON.parse(readFileSync('public/'+file)).t;
@@ -24,6 +24,14 @@ for (const file of [...readdirSync('public/rail').map(f=>'rail/'+f),'korea/rw_-1
     }
     const p = tileApproach(cls,points);
     if (p.length<2) continue;
+    if (cls===1 && !regional) for (let i=1;i<p.length;i++) {
+      const a=p[i-1], b=p[i];
+      if (a[0]<7780 || a[0]>8140 || a[1]<3000 || a[1]>4000) continue;
+      for (const [u,v] of [[a,b],[b,a]]) {
+        if (!line7.has(key(u))) line7.set(key(u),[]);
+        line7.get(key(u)).push(v);
+      }
+    }
     for (const q of [p[0],p.at(-1)]) {
       if (q[3]===1) ends.set(key(q),q[2]+(regional ? heightAt(q[0],q[1]) : 0));
     }
@@ -65,6 +73,24 @@ for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
 }
 assert.equal(matched,34);
 assert.equal(portals,2);
+// Walk both real tile chains from the river through the 119 m gaps
+// to the mapped line 7 tunnel. No floating end or jump at a tile change.
+const cd=HAN_BRIDGE_PROFILES[18];
+const station=([x,z])=>(x-cd.x1)*cd.ux+(z-cd.z1)*cd.uz;
+const visited=new Set();
+for (const line of river.rail[18]) {
+  let q=line.at(-1);
+  while (station(q)<1958) {
+    assert.ok(!visited.has(key(q)),'line 7 tracks merged');
+    visited.add(key(q));
+    const next=line7.get(key(q))?.filter(p=>station(p)>station(q));
+    assert.equal(next?.length,1,'line 7 break at '+key(q));
+    const [n]=next;
+    assert.ok(Math.abs(n[2]-q[2])<.09*Math.hypot(n[0]-q[0],n[1]-q[1]),JSON.stringify([q,n]));
+    q=n;
+  }
+  assert.ok(q[2]+5<heightAt(q[0],q[1]),'line 7 north tunnel portal');
+}
 console.log('[PASS] Han rail spans, 34 elevated approaches and 2 tunnel portals');
 
 // Loading the records alone cannot catch a rail dropped from the low-spec
@@ -91,6 +117,18 @@ for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
         'missing low-spec rail surface '+[id,j,px,pz,y,offset]);
       probes++;
     }
+  }
+}
+// Cast upwards from a line 7 carriage roof to catch a truss or pier
+// penetrating the line even when the mathematical deck has clearance.
+const roof=new Raycaster(new Vector3(),new Vector3(0,1,0),0,4.9);
+for (const line of river.rail[18]) {
+  const [x,z,y]=line.at(-2), [X,Z,Y]=line.at(-1);
+  // Probe every north pier, including the obsolete upper-pier sites.
+  for (const i of [697,765,833,901,930,950,969,972,991,1006]) {
+    const f=(i-station([x,z]))/(station([X,Z])-station([x,z]));
+    roof.ray.origin.set(x+(X-x)*f,y+(Y-y)*f+.48,z+(Z-z)*f);
+    assert.equal(roof.intersectObjects(targets,false).length,0,'line 7 clearance '+i);
   }
 }
 // The northbound lane runs beside the eastern track of Jamsil Railway

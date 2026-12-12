@@ -22,4 +22,29 @@ assert.ok(rich.conv < .3, `with money, lunch is at a restaurant (${rich.conv})`)
 assert.ok(rich.varied > .8, `three picks in a row differ (${rich.varied})`);
 const W = await createWill({ g, n: { uuid: 'x' }, ci });
 assert.equal(W.choose(ctx(12.97), st(400000))?.do?.shop, undefined, 'no shop trip 2 minutes before work');
+// The chunk's shop list arrives between picking lunch and the next 8-second decision.
+// On the accelerated clock this used to cross a score threshold and turn p4
+// around despite having time and money to finish the original lunch.
+{
+  const signs = [[20, 0, 0, '한식당', 1]];
+  const g = { streamer: {
+    root: { children: [{ children: [{ userData: { signInfo: signs } }] }] },
+    shopsAt: async (x, z) => x === 0 && z === 0 ? [[5, 0, 0, 1, '서울식당']] : [],
+  } };
+  const w = await createWill({ g, n: { uuid: 'p4' }, ci, secondsPerHour: 90 });
+  const state = { ...st(40000), need: { hun: 12 } };
+  const first = w.choose(ctx(12), state);
+  assert.equal(first.do.shop.name, '한식당');
+  w.cur = first;
+  const next = ctx(12 + 8 / 90);
+  state.p.x = 11.2;
+  await Promise.resolve();
+  assert.equal(w.choose(next, state).do.shop.name, '한식당', 'a late sign behind does not reverse an ongoing lunch walk');
+  signs.push([3, 0, 0, '편의점', 1]);
+  assert.ok(w.same(w.choose(next, state), first), 'new cheaper shop does not restart a feasible walk');
+  assert.equal(w.choose(next, { ...state, won: 2000 }).do.shop.k, 'conv', 'replan when the original lunch becomes unaffordable');
+  assert.equal(w.choose(ctx(12.7), state).do.shop.k, 'conv', 'replan if only a quick snack fits before work');
+  w.failed(first);
+  assert.notEqual(w.choose(next, state).do.shop.key, first.do.shop.key, 'failed paths release the destination');
+}
 console.log('will ok', JSON.stringify({ poor, rich }));

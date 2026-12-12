@@ -23,6 +23,8 @@ body.mb-touch #toast { top: calc(132px + var(--mb-t)); max-width: calc(100vw - 3
 body.mb-touch #speed { left: calc(14px + var(--mb-l)); right: auto; transform: none; top: calc(88px + var(--mb-t)); bottom: auto; font-size: 24px; }
 /* 상호작용 알약은 캐릭터 발밑을 가리지 않게 기분 표시줄 오른쪽, 큰 버튼 묶음 위 빈칸에 */
 body.mb-touch .ci-prompt { bottom: calc(178px + var(--mb-b)); max-width: calc(100vw - 190px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* 역 이름이 길면 세로 화면에서 두 줄까지 쓸 수 있게 한다. */
+body.mb-port .ci-prompt { bottom: calc(152px + var(--mb-b)); white-space: normal; line-height: 1.25; padding: 5px 10px; border-radius: 16px; }
 body.mb-touch .ci-prompt kbd { display: none; }
 /* 역 안내는 캐릭터를 가리지 않게 위치판 아래 한 줄 알약으로, 누르면 노선도 */
 body.mb-touch #seoul-metro-prompt { top: calc(92px + var(--mb-t)); bottom: auto; left: calc(12px + var(--mb-l)); transform: none; max-width: calc(100vw - 96px); padding: 6px 12px; border-radius: 999px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -123,6 +125,13 @@ body.mb-touch #toast, body.mb-touch #god-wake, body.mb-touch #god-q, body.mb-por
   top: calc(58px + var(--mb-t)) !important; left: calc(12px + var(--mb-l)) !important; right: auto !important; bottom: auto !important; transform: none !important; translate: none !important;
   max-width: calc(100vw - 124px - var(--mb-l) - var(--mb-r)) !important; min-width: 0 !important; box-sizing: border-box; }
 body.mb-land #toast, body.mb-land #god-wake, body.mb-land #god-q, body.mb-land #seoul-metro-prompt, body.mb-land .nw-here, body.mb-land .gov-chip { max-width: min(420px, calc(100vw - 186px - var(--mb-l) - var(--mb-r))) !important; }
+/* 낮은 가로 화면에서 구 발견 카드와 자동 생활 버튼이 동시에 보이게 한다. */
+@media (max-height: 390px) {
+  body.mb-land:has(#npc-life-btn) .gov-chip {
+    left: calc(124px + var(--mb-l)) !important;
+    max-width: min(420px, calc(100vw - 298px - var(--mb-l) - var(--mb-r))) !important;
+  }
+}
 body.mb-port #ui-coach { width: calc(100vw - 124px - var(--mb-l) - var(--mb-r)) !important; }
 body.mb-touch #god-wake { width: auto; }
 body.mb-touch #toast { transition: none; }

@@ -45,3 +45,37 @@ assert.ok(sum / 40 >= 85, 'generated looks average ' + sum / 40);
 const en = J('public/i18n/en.json');
 for (const v of Object.values(T)) assert.ok(en[v], 'en.json missing: ' + v);
 console.log('avatar-style ok', r.score, '->', r2.score, 'gen avg', (sum / 40).toFixed(1));
+
+const { seoulLooks } = await import('../public/avatar/avatar-style.js');
+for (const body of ['m', 'f']) {
+  const looks = seoulLooks(body);
+  assert.equal(new Set(looks.map(l => l.parts.top)).size, 4);
+  for (const look of looks) {
+    for (const [slot, id] of Object.entries(look.parts)) {
+      assert.equal(parts.get(id)?.slot, slot);
+      assert.equal(parts.get(id).body, body);
+    }
+    assert.deepEqual(Object.keys(look.colors), ['top', 'bottom', 'shoes']);
+    assert.equal(parts.get(look.parts.feet).outfit, parts.get(look.parts.legs).outfit);
+  }
+}
+
+const { collection, trimFor } = await import('../public/avatar/collection.js');
+assert.equal(collection.length, 10);
+assert.equal(new Set(collection.map(p => p.label[0])).size, 10);
+for (const p of collection) {
+  for (const slot of ['head', 'top', 'legs', 'feet']) {
+    const part = parts.get(p[slot]);
+    assert.equal(part?.slot, slot);
+    assert.equal(part.body, p.body);
+  }
+  if (UI.lockLegs.includes(p.body + '-' + parts.get(p.legs).outfit))
+    assert.equal(parts.get(p.feet).outfit, parts.get(p.legs).outfit);
+  assert.equal(trimFor(p.top, p.trim), p.trim);
+}
+assert.equal(trimFor('m-suit-top', 'varsity'), '');
+for (const key of ['looks', 'eyes', 'hair']) {
+  const b = fs.readFileSync(new URL('../public/avatar/' + key + '.webp', import.meta.url));
+  assert.equal(b.toString('ascii', 8, 12), 'WEBP');
+  assert.ok(b.length < 64000);
+}

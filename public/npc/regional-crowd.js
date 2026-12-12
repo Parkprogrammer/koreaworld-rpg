@@ -234,14 +234,15 @@ export const homeShare = h => (h === h && h != null ? HOME_SHARE[Math.floor((((h
 const skey = (e, dir, s) => e.id * 4 + (dir > 0 ? 0 : 2) + (s > 0 ? 0 : 1);
 // per graph: the walkable regional edges by node, and the caches of offset lines and walkable stretches
 const gIx = new WeakMap();
-// (built a thousand edges at a time, yielding between: the whole graph takes about 18 ms)
+// The frame budget is checked between yields, including on the first graph build and snap.
+const HOME_BATCH = 256;
 function* gBuild(graph) {
   let o = gIx.get(graph);
   if (o?.done) return o;
   if (!o) { o = { E: [], at: new Map(), line: new Map(), off: new Map(), i: 0, done: false }; gIx.set(graph, o); }
   const all = graph.edges;
   while (o.i < all.length) {
-    for (const n = Math.min(all.length, o.i + 1000); o.i < n; o.i++) {
+    for (const n = Math.min(all.length, o.i + HOME_BATCH); o.i < n; o.i++) {
       const e = all[o.i];
       if (!(e.kr && !e.dead && e.c >= 1 && !e.bridge && e.pts?.length >= 4)) continue;
       o.E.push(e); for (const v of [e.u, e.v]) { const a = o.at.get(v); a ? a.push(e) : o.at.set(v, [e]); }
@@ -326,11 +327,20 @@ export function* homeSearch(graph, x, z, hk, ok, lit) {
   if (!graph?.edges || !ok) return null;
   const G = yield* gBuild(graph);
   // the nearest points of the HOME_SNAP_N nearest walkable edges within HOME_SNAP, with the walker's side of each (relative to u to v)
-  const cand = [];
-  for (const e of G.E) {
-    if (Math.abs(e.mx - x) > e.L / 2 + HOME_SNAP || Math.abs(e.mz - z) > e.L / 2 + HOME_SNAP) continue;
+  // Gather destination lanes in the same pass. Two uninterrupted scans used to run
+  // before the first search yield, even when the graph index was already warm.
+  const cand = [], goals = new Set();
+  for (let j = 0; j < G.E.length; j++) {
+    if (j && j % HOME_BATCH === 0) yield;
+    const e = G.E[j], ax = Math.abs(e.mx - x), az = Math.abs(e.mz - z);
+    if (e.c >= HOME_CLASS && ax <= HOME_MAX && az <= HOME_MAX) {
+      const dist = Math.hypot(ax, az);
+      if (dist >= HOME_MIN && dist <= HOME_MAX) goals.add(e);
+    }
+    if (ax > e.L / 2 + HOME_SNAP || az > e.L / 2 + HOME_SNAP) continue;
     const P = e.pts; let bd = HOME_SNAP, b = null;
     for (let i = 0; i + 3 < P.length; i += 2) {
+      if (i && i % (2 * HOME_BATCH) === 0) yield;
       const dx = P[i + 2] - P[i], dz = P[i + 3] - P[i + 1], L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - P[i]) * dx + (z - P[i + 1]) * dz) / L2));
       const d = Math.hypot(P[i] + dx * t - x, P[i + 1] + dz * t - z);
       if (d < bd) { bd = d; b = [d, e, i >> 1, t, (-dz * (x - P[i]) + dx * (z - P[i + 1])) >= 0 ? 1 : -1]; }
@@ -339,7 +349,6 @@ export function* homeSearch(graph, x, z, hk, ok, lit) {
   }
   if (!cand.length) return null;
   cand.sort((p, q) => p[0] - q[0]);
-  const goals = new Set(G.E.filter(e => e.c >= HOME_CLASS && Math.hypot(e.mx - x, e.mz - z) >= HOME_MIN && Math.hypot(e.mx - x, e.mz - z) <= HOME_MAX));
   if (!goals.size) return null;
   // states [edge, dir, s] at the edge's far end; a binary heap of [cost, key]; a start state keeps the first vertex past the walker (sv)
   const cost = new Map(), prev = new Map(), st = new Map(), sv = new Map(), heap = [], found = [];

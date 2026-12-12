@@ -148,5 +148,10 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
     e.stopPropagation();
     if (!e.detail || e.timeStamp - lastTap > 500) swap();
   };
-  return { show, clear, update, wheel, gas, brake, mode, get held() { return id !== null || input.gas || input.brake; } };
+  return {
+    show, clear, update, wheel, gas, brake, mode,
+    get held() { return id !== null || input.gas || input.brake; },
+    // Boarding precedes show(true), so read the preference, not the hidden buttons.
+    get wheelHint() { return useWheel ? '{i} {n} 핸들을 돌리고 페달을 밟으세요.' : null; },
+  };
 }

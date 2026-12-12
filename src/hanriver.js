@@ -121,7 +121,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     const deckY = U.D, dBot = deckY - U.t, hw = U.w * 0.5, lenU = U.sB - U.sA, cS = bi === 23 ? 0xb0a99d : C;
     const lc = s => brCol(bi, s, lenU).getHex();
     // Include every bend in the deck, barrier and light sweeps in station order.
-    const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,...(d.grade||[]).map(p=>p[0]),...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]
+    const dk = d => [...new Set([d.sA,d.sa,d.sb,d.sB,...(d.exits?.flat()||[]),...(d.grade||[]).map(p=>p[0]),...(bi===11 ? turnGaps.flat() : []),...(b.curve || []).map(p=>p[0])])]
       .filter(s=>s>=d.sA && s<=d.sB).sort((a,b)=>a-b).map(s=>[s,deckYAt(d,s)]);
     const st = (P, K, w, t, l, c, dy = 0) => {
       for (let i = 0; i + 1 < K.length; i++) P(pt(K[i][0], l, K[i][1] + dy - t * 0.5), pt(K[i + 1][0], l, K[i + 1][1] + dy - t * 0.5), w * 2, t, typeof c === 'function' ? c((K[i][0] + K[i + 1][0]) * 0.5) : c);
@@ -219,18 +219,19 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
     };
 
     const truss = (s0, s1, yB, yT, lat, col, bay = 14, ptls, litT) => {
+      const base = typeof yB === 'function' ? yB : () => yB;
       const nB = Math.max(2, Math.round((s1 - s0) / bay)), ds = (s1 - s0) / nB;
       for (const sg of S) {
         for (let i = 0; i < nB; i++) {
-          const sa = s0 + i * ds, sb = sa + ds, T0 = pt(sa, sg * lat, yT(sa)), T1 = pt(sb, sg * lat, yT(sb)), B0 = pt(sa, sg * lat, yB), B1 = pt(sb, sg * lat, yB);
+          const sa = s0 + i * ds, sb = sa + ds, T0 = pt(sa, sg * lat, yT(sa)), T1 = pt(sb, sg * lat, yT(sb)), B0 = pt(sa, sg * lat, base(sa)), B1 = pt(sb, sg * lat, base(sb));
           Ap(T0, T1, 0.9, 1, col); as(B0, B1, 0.85, col); as(B0, T0, 0.55, col); as(i & 1 ? T0 : B0, i & 1 ? B1 : T1, 0.5, col);
           if (litT && lights) gl(T0, T1, 0.55, lc((sa + sb) * 0.5));
         }
-        as(pt(s1, sg * lat, yB), pt(s1, sg * lat, yT(s1)), 0.6, col);
+        as(pt(s1, sg * lat, base(s1)), pt(s1, sg * lat, yT(s1)), 0.6, col);
       }
       if (ptls) for (let i = 1; i < nB; i += 2) {
         const s = s0 + i * ds, yt = yT(s), yt2 = i + 2 < nB ? yT(s + 2 * ds) : 0;
-        if (yt > yB + 6.5) { const Lp = pt(s, lat, yt); as(Lp, pt(s, -lat, yt), 0.6, col); if (yt2 > yB + 6.5) as(Lp, pt(s + 2 * ds, -lat, yt2), 0.35, col); }
+        if (yt > base(s) + 6.5) { const Lp = pt(s, lat, yt); as(Lp, pt(s, -lat, yt), 0.6, col); if (yt2 > base(s + 2 * ds) + 6.5) as(Lp, pt(s + 2 * ds, -lat, yt2), 0.35, col); }
       }
     };
 
@@ -266,7 +267,11 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       for (const [ri, dr] of [[0, -1], [R.length - 1, 1]]) Dq(R[ri][0], R[ri][1], R[ri][2], R[ri][3], cS, [b.ux * dr, 0, b.uz * dr]);
 
       if (!road) railBed(K, 0, 0, 3.2);
-      for (const sg of S) { st(Ap, K, 0.25, 0.55, sg * (dhw - 0.25), cS, 0.55); st(Ap, K, 0.1, 0.15, sg * (dhw - 0.25), W, 1.15); }
+      const sides = (sg, path) => {
+        const gap=d.exits?.[sg>0?1:0];
+        return gap ? [path.filter(([s])=>s<=gap[0]),path.filter(([s])=>s>=gap[1])] : [path];
+      };
+      for (const sg of S) for (const path of sides(sg,K)) { st(Ap, path, 0.25, 0.55, sg * (dhw - 0.25), cS, 0.55); st(Ap, path, 0.1, 0.15, sg * (dhw - 0.25), W, 1.15); }
       if (road && d.med) for (let k=1;k<K.length;k++) {
         if (!inTurnGap(b,(K[k-1][0]+K[k][0])/2)) st(Ap, [K[k-1],K[k]], .28,.8,0,C,.8);
         else {
@@ -278,13 +283,13 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
           for (let t=-1.4;t<1.4;t+=.35) Dp(turn(t),turn(t+.16),.17,.02,W);
         }
       }
-      if (lights && !di) run(d.sa + 18, d.sb - 14, 52, s => {
+      if (lights && !di) run(d.sa + 18, (bi===18 ? d.sB - 60 : d.sb) - 14, 52, s => {
         const y0 = deckYAt(d, s);
         for (const sg of S) { const pl = sg * (dhw - 0.35), tp = pt(s, pl - sg * 2.2, y0 + 8.3); Ap(pt(s, pl, y0 + 0.5), pt(s, pl, y0 + 7.8), 0.22, 0.22, DK, 0, 0, 0.14, 0.14); as(pt(s, pl, y0 + 7.6), tp, 0.12, DK); Gp(tp, pt(s, pl - sg * 2.8, y0 + 8.2), 0.35, 0.2, 0xffedbc); }
       });
       if (lights && (!di || bi === 13)) {
         const fk = []; for (let i = 0; i + 1 < K.length; i++) { const [s0, y0] = K[i], [s1, y1] = K[i + 1], n = Math.max(1, Math.ceil((s1 - s0) / 40)); for (let j = 0; j < n; j++) fk.push([s0 + (s1 - s0) * j / n, y0 + (y1 - y0) * j / n]); } fk.push(K[K.length - 1]);
-        for (const sg of S) { st(Gp, fk, 0.12, 0.2, sg * (dhw - 0.25), lc, 1.25); st(Gp, fk, 0.1, Math.min(0.75, d.t * 0.4), sg * (dhw + 0.1), lc, -0.25); }
+        for (const sg of S) { for (const path of sides(sg,fk)) st(Gp, path, 0.12, 0.2, sg * (dhw - 0.25), lc, 1.25); st(Gp, fk, 0.1, Math.min(0.75, d.t * 0.4), sg * (dhw + 0.1), lc, -0.25); }
       }
       if (bi === 11) {
         for (const s of [80,144,208,272,336,400,568,640,712,784,856,928]) pier(s,deckYAt(d,s)-d.t,d.w*.86,1,hD);
@@ -293,8 +298,8 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
 
     // 복층 교량: 13 반포,잠수교(+달빛무지개분수), 18 청담대교(+7호선 워렌 트러스)
     if (L) {
-      rPiers(U, 1, 0.8);
       if (bi === 13) {
+        rPiers(U, 1, 0.8);
         run(L.sa + 14, L.sb - 10, 28, s => {
           const yU = deckYAt(U, s) - U.t; pier(s, deckYAt(L, s) - L.t, L.w * 0.82, 1);
           for (const sg of S) vp(Dp, s, sg * L.w * 0.36, L.D, yU, 2, 2.4, cS, 1.8, 2.2);
@@ -311,9 +316,12 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
         }
         fountainGeo = mkGeo(fp, fi, 0, 0, fu);
       } else {
-        const tl = L.w * 0.45; truss(L.sa + 6, L.sb - 6, L.D + 0.1, () => dBot - 0.1, tl, ST, 13);
-        run(L.sa + 18, L.sb - 14, 26, s => as(pt(s, tl, dBot - 0.3), pt(s, -tl, dBot - 0.3), 0.7, ST));
-        run(L.sa + 24, L.sb - 16, 68, s => pier(s, deckYAt(L, s) - L.t, L.w * 0.85, 1, 0.5));
+        // Only the lower slab carries piers on the shared north viaduct.
+        run(U.sA + 14, U.sa - 20, 42, s => pier(s, deckYAt(U,s) - U.t, U.w * .72, 1, .8));
+        const tl = L.w * .45, top = s => deckYAt(U,s) - U.t - .1;
+        truss(L.sa + 6, L.sB - 60, s => deckYAt(L,s) + .1, top, tl, ST, 13);
+        run(L.sa + 18, L.sB - 60, 26, s => as(pt(s,tl,top(s)-.2),pt(s,-tl,top(s)-.2),.7,ST));
+        run(L.sa + 24, L.sB - 16, 68, s => pier(s, deckYAt(L, s) - L.t, L.w * 0.85, 1, 0.5));
       }
     }
 

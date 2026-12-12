@@ -289,6 +289,13 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   if (name === '한강대교') Object.assign(decks[0], {
     sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });
+  // Cheongdam north continues onto viaducts, not the DEM. OSM ways
+  // 46709876/565664982 (layer 2) above 787102145/787102146 (layer 1).
+  // Estimated rise to the two rail tile anchors at s=1026 (bases 20.3,
+  // 20.5) and an elevated interchange, keeping a common grade on both decks.
+  if (name === '청담대교') {
+    for (const d of decks) Object.assign(d,{sb:650, sB:1006, yB:r1(d.D+11), gB:-11/356, viaductB:true});
+  }
   // 이중 상판 상호 간섭: 하층 상면 > 상층 하면이면 하층 램프를 상층 아래로 재클램프 (경사 상향)
   if (decks.length === 2) {
     const [U, L] = decks;

@@ -102,4 +102,28 @@ for (const h of [8, 13, 18, 2]) {
 assert.ok(res[8] > res[13] * 1.08 && res[18] > res[13] * 1.08, 'morning and evening peaks above midday');
 assert.ok(res[2] < res[8] * 0.35, 'quiet night at 02');
 console.log('[PASS] 1. regional car density follows the in-game hour (peaks at 08 and 18, quiet at 02)');
+// Skip to night with a distant car in the shot. A thinning pass must leave
+// that car in place until the camera turns away, even if the driver is off duty.
+const offAtNight = new Set(T.agents.filter(a => a.off));
+globalThis.__game.hour = 18;
+for (let k = 0; k < 180; k++) frame();
+const candidate = T.agents.find(a => {
+  const d = Math.hypot(a.motion[4] - X, a.motion[6] - Z);
+  return a.active && !a.off && offAtNight.has(a) && !a.isBus && !a.fz && a.edge?.kr && d > 160 && d < 200;
+});
+assert.ok(candidate);
+const cam = new THREE.PerspectiveCamera(55, 1, .5, 1000);
+cam.position.set(X, 2, Z);
+const m = candidate.motion, birth = candidate.spawnN;
+const face = sign => {
+  cam.lookAt(X + sign * (m[4] - X), m[5], Z + sign * (m[6] - Z));
+  cam.updateMatrixWorld();
+  scene.onBeforeRender(null, scene, cam);
+  frame();
+};
+globalThis.__game.hour = 2;
+face(1);
+assert.ok(candidate.off && candidate.active && candidate.spawnN === birth, 'keep the visible car at night');
+face(-1);
+assert.ok(!candidate.active, 'remove off-duty traffic once out of shot');
 console.log('=== KOREA RUSH HOURS TESTS PASSED ===');

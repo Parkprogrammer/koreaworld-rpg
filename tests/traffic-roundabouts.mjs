@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import manifest from '../public/chunks/manifest.json' with { type: 'json' };
 import rings from '../src/traffic/roundabouts.json' with { type: 'json' };
-import { buildRoadGraph, turnOf, viaductEdges } from '../src/traffic/index.js';
+import { buildRoadGraph, markCirculating, turnOf, viaductEdges } from '../src/traffic/index.js';
 
 const deck = { c: 0, w: 10, o: 1, pts: [[0, 0], [10, 0], [20, 0]], ys: [10, 11, 12] };
 const [forward, wrongWay] = viaductEdges(deck);
@@ -16,7 +16,7 @@ assert.equal(both[1].dx0, -1);
 const { mapRoads, mapOW, mapW } = manifest;
 const { edges, nodes } = buildRoadGraph(mapRoads, [], [], mapOW, mapW);
 const seen = new Set(), entries = new Set(edges.filter(e => !e.ring).map(e => e.v));
-let count = 0;
+let count = 0, merges = 0, exits = 0;
 for (const first of edges) {
   if (!first.ring || seen.has(first)) continue;
   let e = first, incoming = false, outgoing = false, area = 0;
@@ -32,11 +32,34 @@ for (const first of edges) {
     const arcs = next.filter(n => n.ring);
     assert.equal(arcs.length, 1);
     assert.equal(turnOf(e, arcs[0]), 0);
+    for (const n of next) if (!n.ring) {
+      assert.equal(turnOf(e, n), 2, 'signal right even at a tangent exit');
+      exits++;
+    }
+    const nx = arcs[0], occupied = new Set(), speed = Math.min(8.33, Math.sqrt(2 * e.ring));
+    if (entries.has(nx.v) && nx.L < 2 * speed + 3) {
+      // 4.6 m sedan, centre 0.3 m before the arc boundary. Do not lose priority for a frame.
+      const ag = { edge: e, nf: e, nx, len: 4.6, motion: [e.L - .3, speed] };
+      markCirculating(ag, occupied);
+      assert.ok(occupied.has(e.v) && occupied.has(nx.v), 'yield across a short arc ' + nx.id);
+      occupied.clear();
+      markCirculating({ ...ag, motion: [e.L - .3, 0] }, occupied);
+      assert.ok(!occupied.has(nx.v), 'stopped car must not reserve the next merge');
+      markCirculating({ ...ag, nf: null }, occupied);
+      assert.ok(!occupied.has(nx.v), 'ignore stale plans');
+      const exit = next.find(n => !n.ring);
+      if (exit) {
+        markCirculating({ ...ag, nx: exit }, occupied);
+        assert.ok(!occupied.has(nx.v), 'release a bypassed entry');
+      }
+      merges++;
+    }
     e = arcs[0];
   } while (e !== first);
   assert.ok(area < 0 && incoming && outgoing, 'counterclockwise ring with entry and exit');
   count++;
 }
+assert.ok(merges >= 6 && exits >= 16);
 assert.equal(count, rings.length);
 assert.ok(count >= 9);
 assert.equal(seen.size, rings.reduce((n, r) => n + r.length - 2, 0));

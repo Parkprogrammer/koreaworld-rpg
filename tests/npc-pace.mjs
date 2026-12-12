@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { streetPace, schedulePace } from '../public/npc/pace.js';
+import { hashString } from '../public/npc/core.js';
 import { stepGait } from '../public/npc/gait.js';
 import { pedestrianFlow } from '../public/npc/walking.js';
 
@@ -60,6 +61,66 @@ for (const hz of [30, 60, 120]) {
   assert.equal(a._pace, a.spd, 'the live plan supersedes an old exercise tag');
 }
 assert.ok(Math.max(...distances) - Math.min(...distances) < .1);
+
+// Ordinary pavement walkers use the cr:tile:slot seed and are outside the
+// named citizens' schedule loop. Test actual gait, not just intent flags.
+function streetTrip(activity, age, index = 0, hz = 30, extra = {}, wet = false, nearby = false) {
+  const hs0 = hashString('cr:' + Math.floor(index / 16) + ',0:' + index % 16);
+  const a = { ...person(), npc: { age }, isCrowd: true, ch: {}, hs0, activity, _tx: 120, _tz: 0, ...extra };
+  const dt = 1 / hz;
+  let runs = 0, duration = 0;
+  for (let i = 0; i < hz * 20; i++) {
+    const prev = a.gaitMode, v = streetPace(a, dt, wet, nearby, 1, 0);
+    stepGait(a, v * dt, dt, true);
+    a.x += v * dt;
+    if (a.gaitMode === 2) { duration += dt; if (prev !== 2) runs++; }
+  }
+  assert.equal(a.gaitMode, 1);
+  assert.ok(runs <= 1 && (!runs || duration > 3 && duration < 6));
+  return { runs, duration, distance: a.x };
+}
+const sample = (act, age) => Array.from({ length: 256 }, (_, i) => streetTrip(act, age, i).runs);
+const school = sample('commute_transit', 17), work = sample('commute_transit', 30);
+const meet = sample('social_chat', 24), park = sample('park_leisure', 29);
+const totals = [school, work, meet, park].map(group => group.filter(Boolean).length);
+assert.ok(totals[0] < 80 && totals[0] > totals[1] && totals[1] > totals[2] && totals[2] > 0 && !totals[3]);
+const id = work.indexOf(1);
+const trip = (hz, options, wet, nearby) => streetTrip('commute_transit', 30, id, hz, options, wet, nearby);
+const lengths = [30, 60, 120].map(hz => trip(hz).distance);
+assert.ok(Math.max(...lengths) - Math.min(...lengths) < .15);
+for (const option of [{ _crossWalk: true }, { xg: 1 }, { _escort: true }, { cmp: true }, { _rd: 1 },
+  { _cp: true }, { _walk: { scale: .8 } }, { npc: { age: 15 } }, { npc: { age: 60 } },
+  { ch: null }, { _jog: false }, { _tx: 8 }]) {
+  assert.equal(trip(30, option).runs, 0, JSON.stringify(option));
+}
+assert.equal(trip(30, {}, true).runs, 0);
+assert.equal(trip(30, {}, false, true).runs, 0);
+// Approach a real endpoint instead of carrying the sprint into a crossing.
+for (const hz of [30, 60, 120]) {
+  const a = { ...person(), _tx: 13, _tz: 0, activity: 'commute_transit', isCrowd: true, ch: {} };
+  let peak = 0;
+  for (let i = 0; i < hz * 10 && a.x < a._tx - .34; i++) {
+    const v = streetPace(a, 1 / hz, false, false, 1, 0);
+    peak = Math.max(peak, v);
+    a.x += v / hz;
+  }
+  assert.ok(peak > 2.65 && a.x >= a._tx - .34);
+  assert.equal(a._pace, a.spd, 'back to walking before the endpoint');
+}
+console.log('20 s clear pavement, runners / 256 (17 and 30 transit, meeting, park)', totals);
+
+for (const row of [[8, 9, 'work_focus', 'work'], [8, 9, 'social_chat', 'leisure']]) {
+  const a = person();
+  schedulePace(a, row, 8, 112);
+  assert.equal(a._rush, true);
+  for (const [hour, distance] of [[8.25, 112], [8, 57], [8, 800], [8, undefined]]) {
+    schedulePace(a, row, hour, distance);
+    assert.equal(a._rush, false, 'only hurry briefly towards a known, reachable anchor');
+  }
+  a._at = 1;
+  schedulePace(a, row, 8, 112);
+  assert.equal(a._rush, false);
+}
 
 // A runner approaching a queue on a narrow pavement must physically brake.
 const a = person(), queue = {x:12,z:0}, flow = pedestrianFlow(() => false);

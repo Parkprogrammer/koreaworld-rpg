@@ -116,6 +116,9 @@ function segD2(px, pz, ax, az, bx, bz) {
 }
 function polyDist2(x, z, P) { let b = Infinity; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) b = min(b, segD2(x, z, P[j], P[j + 1], P[i], P[i + 1])); return b; }
 
+// Estimates, in equivalent metres walked. Prefer a marked crossing up to
+// roughly 25 m along the pavement. A missing crossing must not cut the graph.
+const UNMARKED = 52;
 const KC = [1.25, 4.5, 1, 1.05]; // 땅, 차도, 보도, 횡단보도 판
 // g.cost는 값 x 20을 Uint8로 (1 -> 20, 1.05 -> 21, 1.25 -> 25, 1.35 -> 27, 2.2 -> 44, 4.5 -> 90): 칸 지도 캐시 메모리를 1/4로
 const cellCost = (g, id) => g.cost ? g.cost[id] * .05 : KC[g.kind[id]];
@@ -166,7 +169,7 @@ async function costLayer(g) {
   const X = await xwData(), x1 = g.x0 + (nx - 1) * C, z1 = g.z0 + (nz - 1) * C;
   const paint = (cx, cz, R, f) => { for (let j = max(0, floor((cz - R - g.z0) / C)), j1 = min(nz - 1, ceil((cz + R - g.z0) / C)); j <= j1; j++) for (let i = max(0, floor((cx - R - g.x0) / C)), i1 = min(nx - 1, ceil((cx + R - g.x0) / C)); i <= i1; i++) { const k = j * nx + i; if (kind[k] === 1) f(k, g.x0 + i * C - cx, g.z0 + j * C - cz); } };
   for (const [cx, cz] of X.ix) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, 28, (k, dx, dz) => { const r = hypot(dx, dz); if (r >= 6 && r <= 28) cost[k] = min(cost[k], 44); });
-  for (const [cx, cz, ux, uz, hw] of X.xw) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, hw + 4, (k, dx, dz) => { const a = dx * ux + dz * uz, b = abs(dx * uz - dz * ux); if (abs(a) <= hw + 1.5 && b <= 2.2) cost[k] = 21; });
+  for (const [cx, cz, ux, uz, hw] of X.xw) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, hw + 4, (k, dx, dz) => { const a = dx * ux + dz * uz, b = abs(dx * uz - dz * ux); if (abs(a) <= hw + 1.5 && b <= 2.2) { cost[k] = 21; kind[k] = 3; } });
   g.cost = cost;
 }
 export const cellOf = (g, x, z) => { const i = Math.round((x - g.x0) / g.C), j = Math.round((z - g.z0) / g.C); return i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : j * g.nx + i; };
@@ -241,6 +244,7 @@ async function astar(g, s, t, budget, maxExp = 450000, W = 1.3) {
         if (dh > .7 * L + .1 && !(kind[v] && kind[u])) continue; // 옹벽, 절벽 (도로면끼리는 계단, 경사로로 이어져 있다고 본다)
         let c = (cu + cost[v]) * (dg ? CD : C2); // 두 칸 값의 평균 x 길이 (값은 x20 정수)
         if (dh) c *= 1 + 2.5 * min(1, dh / L);
+        if (cost[v] >= 44 && cu < 44) c += UNMARKED;
         c += gu;
         if (c < gs[v]) { gs[v] = c; came[v] = u; push(v, c + hOf(i, j)); }
       }
@@ -255,11 +259,14 @@ function back(came, t) { const out = [t]; for (let u = came[t]; u >= 0; u = came
 export function los(g, a, b, lim) {
   const nx = g.nx, ai = a % nx, aj = (a - ai) / nx, bi = b % nx, bj = (b - bi) / nx, cm = max(cellCost(g, a), cellCost(g, b));
   const n = max(abs(bi - ai), abs(bj - aj)) * 2; if (!n) return true;
-  const step = hypot(bi - ai, bj - aj) * g.C / n; let sum = 0;
+  const step = hypot(bi - ai, bj - aj) * g.C / n; let sum = 0, prev = cellCost(g, a);
   for (let k = 1; k < n; k++) {
     const fi = ai + (bi - ai) * k / n, fj = aj + (bj - aj) * k / n, id0 = Math.round(fj) * nx + Math.round(fi);
     for (const id of [id0, floor(fj) * nx + floor(fi), ceil(fj) * nx + ceil(fi)]) { hAt(g, id); if (g.blk[id]) return false; }
     const c = cellCost(g, id0); sum += c * step;
+    // A shortcut must pay the same entry cost as the original search.
+    if (c >= 2.2 && prev < 2.2) sum += UNMARKED;
+    prev = c;
     if (lim == null ? c > cm + .01 : sum > lim) return false;
   }
   return true;
@@ -482,7 +489,7 @@ export function walker(G, wo = {}) {
     stop() { if (job) end('stopped'); },
     step(dt) {
       const j = job; if (!j) return;
-      j.canRun = false;
+      j.canRun = j.pavement = false;
       if (st.mode !== 'walk') return end('stopped');
       const p = st.pos, dGoal = hypot(j.x - p.x, j.z - p.z);
       if (dGoal <= j.r) return end('arrived');
@@ -505,9 +512,12 @@ export function walker(G, wo = {}) {
           // 건물 안을 찍은 경우 실제 도달 가능한 끝점, 그 외에는 진입 반경까지.
           j.remaining = leg + j.tail[j.i] - max(1.4, j.r - hypot(j.end[0] - j.x, j.end[1] - j.z));
           j.canRun = leg > 3.5 && dGoal > j.r + 4;
-          for (let d = 0; d <= 4 && j.canRun; d++) {
+          // Optional short runs require a genuine stretch of unbroken sidewalk.
+          j.pavement = j.canRun && leg > 9;
+          for (let d = 0; d <= (j.pavement ? 8 : 4) && j.canRun; d++) {
             const id = cellOf(g, p.x + fx * d, p.z + fz * d);
-            if (id < 0 || car(id)) j.canRun = false;
+            if (d <= 4 && (id < 0 || car(id) || g.blk[id])) j.canRun = false;
+            if (g.kind[id] !== 2 || g.blk[id]) j.pavement = false;
           }
         }
         if (here >= 0 && ahead >= 0 && !onR(g.kind[here]) && onR(g.kind[ahead])) {

@@ -219,7 +219,7 @@ body.mb-touch #npc-pill { display: none !important; }
 
 .npc-msg.old { opacity: .55; }
 #hud:not(.xp) :is(#hud-me, #hud-th) { display: none !important; }
-/* 펼친 장소 카드가 길어지면 그 자리의 안내 카드와 말풍선은 잠시 숨기고(9초), 알림은 카드 바로 아래로 (--hudb: public/npc/npc-ui.js) */
+/* 펼친 장소 카드가 길어지면 그 자리의 안내 카드와 말풍선은 잠시 숨기고(9초), 알림은 카드 바로 아래로 (--hudb: src/main.js) */
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#ui-coach, #god-vg, #npc-life, #god-wish:not(.min)) { visibility: hidden !important; }
 body.mb-touch.mb-land:has(#hud.xp #hud-me:not([hidden])) :is(#god-wish, #npc-life-btn, #life-pill) { visibility: hidden !important; }
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#toast, #god-wake, #god-q, #seoul-metro-prompt, .nw-here, .gov-chip) { top: var(--hudb, calc(104px + var(--mb-t))) !important; }

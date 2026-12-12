@@ -233,7 +233,7 @@ body.ui-modal :is(#hud, #keys, #npc-pill, #seoul-metro-prompt, .ci-prompt, #god-
 /* 6차 (없애기보다 정리): 폰 위치판을 누르면 4초 동안 가까운 역, 모드, 해발을 펼친다. 그동안 알림 칸은 그 아래로 */
 body.mb-touch #hud { pointer-events: auto; cursor: pointer; }
 body.mb-touch #hud.xp .sub { display: block !important; }
-body.mb-touch:has(#hud.xp) :is(#toast, #god-wake, #god-q, #seoul-metro-prompt, .nw-here, .gov-chip), body.mb-port:has(#hud.xp) #ui-coach { top: calc(104px + var(--mb-t)) !important; }
+body.mb-touch:has(#hud.xp) :is(#toast, #god-wake, #god-q, #seoul-metro-prompt, .nw-here, .gov-chip), body.mb-port:has(#hud.xp) #ui-coach { top: var(--hudb, calc(104px + var(--mb-t))) !important; }
 /* 캠퍼스를 불러오는 동안 위치판 이름 옆 작은 돌림표 (알림 대신) */
 body.zl #hud::after { content: ""; position: absolute; right: 4px; top: 4px; width: 6px; height: 6px; border: 1.5px solid rgba(255, 255, 255, .3); border-top-color: #fff; border-radius: 50%; animation: zl-r 1s linear infinite; } /* 이름 글자 폭은 건드리지 않게 오른쪽 위 모서리 */
 @keyframes zl-r { to { transform: rotate(360deg); } }

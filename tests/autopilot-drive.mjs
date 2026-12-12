@@ -296,6 +296,8 @@ try {
   for (const r of rows) {
     assert.equal(r.errs, 0, `${r.name}: traffic update threw while on autopilot`);
     assert.ok(r.offPct <= 1.5, `${r.name}: ${r.offPct}% of samples with a corner off the carriageway`);
+    // A faster taxi from the other approach used the same exit just before the destination.
+    if (r.name === '강남역') assert.equal(r.hits, 0, 'Gangnam station merge');
     assert.ok(r.laneDevAvg <= 0.4, `${r.name}: average ${r.laneDevAvg} m off the lane centre`);
     assert.ok(r.maxLatAcc <= 9, `${r.name}: lateral acceleration ${r.maxLatAcc} m/s2`);
     assert.ok(r.hardBrakesPerKm <= 1.5, `${r.name}: ${r.hardBrakesPerKm} s of braking over 6 m/s2 per km`);

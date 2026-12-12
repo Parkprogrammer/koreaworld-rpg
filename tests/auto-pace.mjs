@@ -123,3 +123,32 @@ detour.step(.05);
 assert.equal(await stopped, 'stopped');
 assert.equal(g.keys.size, 0);
 console.log('[PASS] Auto-life pace, fatigue, pedestrian and signal safety, input cleanup');
+
+// A single short burst on a long, open pavement. No repeated sprints after
+// waiting for a pedestrian, approaching a crossing or reaching a corner.
+function errand(hz, overrides = {}, surface = true, activity = 'errand_shop') {
+  const dt = 1 / hz, sim = { ...g, weather: { mode:'clear' }, ...overrides };
+  const pace = createPace(sim, SECONDS_PER_HOUR);
+  const route = { canRun: true, pavement: surface, remaining: 112 };
+  const plan = { n: { age: 30 }, b: [15, 17, activity], h: 15 };
+  const task = { ph: 'go', q: { plan: 1, do: { shop: {} } } };
+  let elapsed = 0, transitions = 0, last = false;
+  while (route.remaining > 0 && elapsed < 100) {
+    const run = pace(dt, plan, task, route, []);
+    if (run !== last) transitions++;
+    last = run;
+    route.remaining -= dt * (run ? 5 : 1.4);
+    elapsed += dt;
+  }
+  return [transitions, elapsed];
+}
+for (const hz of [30,60,120]) {
+  const [changes, seconds] = errand(hz);
+  console.log('Errand', hz, changes, seconds.toFixed(2));
+  assert.equal(changes, 2);
+  assert.ok(seconds > 60 && seconds < 70);
+}
+assert.equal(errand(30, {}, false)[0], 0);
+assert.equal(errand(30, { weather: { mode: 'rain' } })[0], 0);
+assert.equal(errand(30, { life: { state: { n: { ene: 35 } } } })[0], 0);
+assert.equal(errand(30, {}, true, 'dog_walk')[0], 0);

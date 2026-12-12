@@ -13,7 +13,7 @@ import {
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase } from '../lib/kr-holidays.js';
-import { pedestrianFlow, pedestrianRoute } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -440,17 +440,14 @@ export function createNpcManager(
         let pm = pairC.get(A), lk = pm?.get(B);
         if (!lk) {
           lk = [];
+          // 지역 보도와 보차혼용 골목은 기존 연결 규칙을 유지한다.
+          const checkRoad = A.c <= 4 && B.c <= 4 && !regCh(A) && !regCh(B);
           for (const ea of [0, 1]) for (const eb of [0, 1]) {
             const ax = ea ? pa.at(-2) : pa[0], az = ea ? pa.at(-1) : pa[1], bx = eb ? pb.at(-2) : pb[0], bz = eb ? pb.at(-1) : pb[1];
             if (abs(ax - bx) > 18.5 || abs(az - bz) > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, regCh(A) && regCh(B))) continue;
             const d = d2(ax, az, bx, bz); if (d > 18.5) continue;
-            let ok = 1, sw = 0;
-            for (const t of [.25, .5, .75]) {
-              const qx = ax + (bx - ax) * t, qz = az + (bz - az) * t;
-              if (rfA(qx, qz) > -1e8 || coverAt(qx, qz) === 3) { ok = 0; break; }
-              if (swA(qx, qz, 2) > -1e8) sw++;
-            }
-            if (ok && (d <= 4.8 || sw >= 2)) lk.push(ea, eb, d > 5.2);
+            const link = pedestrianLink(coll, rfA, coverAt, ax, az, bx, bz, d, checkRoad);
+            if (link) lk.push(ea, eb, link === 2);
           }
           if (!pm) pairC.set(A, pm = new Map());
           pm.set(B, lk);

@@ -116,6 +116,28 @@ const RC = await import('../public/npc/regional-crowd.js');
   assert.ok(RC.metroUpRate(20.5, false) > 2 * RC.metroRate(20.5, false) && RC.metroUpRate(20.5, true) === RC.metroRate(20.5, true) && RC.metroUpRate(8, false) === RC.metroRate(8, false) && RC.metroUpRate(22, false) === RC.metroRate(22, false), 'the way up keeps the full rate to 21:30 on weekdays');
   console.log(`[PASS] 1. home share by hour: ${[17, 18, 19, 20, 21, 22, 23, 0, 1].map(h => `${h}:00 ${s(h + 0.5)}`).join(', ')}; up at 20:30 ${RC.metroUpRate(20.5, false).toFixed(2)} a minute (down ${RC.metroRate(20.5, false).toFixed(2)})`);
 }
+// Count work between yields without using a wall clock. The nearest eligible lane is
+// exactly HOME_MIN away. The old snap and destination scans read the whole graph at once.
+{
+  let reads = 0;
+  const edges = Array.from({ length: 1024 }, (_, id) => ({
+    id, u: id, v: id + 1, kr: true, c: 4, w: 4, L: 32,
+    get mx() { reads++; return id * 32 + 16; }, mz: 0, pts: [id * 32, 0, id * 32 + 32, 0],
+  }));
+  const graph = { edges }, open = () => 0;
+  for (const pass of ['cold', 'warm']) {
+    const it = RC.homeSearch(graph, 0, 1, 1, open);
+    let r;
+    do {
+      reads = 0;
+      r = it.next();
+      assert.ok(reads <= 256, `${pass} search read ${reads} edge centres without yielding`);
+    } while (!r.done);
+    assert.deepEqual(r.value.pts.slice(0, 2), [0, 1]);
+    assert.equal(r.value.e, edges[2], 'the lane exactly 80 m away is eligible');
+    assert.deepEqual(r.value.g, [80, 1]);
+  }
+}
 // stops, shelters and metro canopies
 const { createKoreaStops } = await import('../public/props-ext/korea-stops.js');
 const KS = createKoreaStops(scene);

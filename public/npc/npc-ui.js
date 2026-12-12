@@ -184,18 +184,15 @@ export function create(X) {
     const ht = fmtTpl(L.tk, [esc(n.displayName), n.age, esc(occOf(n)), fmtClk(h), esc(ak), esc(an.label), life.done.has(k) ? L.ok : d + 'm ' + dir(tx, tz)])
       + (life.q ? '<br>' + fmtTpl(L.qtk, [esc(life.q.m.displayName), esc(life.q.l), round(d2(life.q.x, life.q.z, px, pz)) + 'm ' + dir(life.q.x, life.q.z)]) : nextLine(g, px, pz, life.done.has(k), dir));
     if (me.dataset.h !== ht) { me.dataset.h = ht; me.innerHTML = ht; }
-    me.hidden = false; hudB();
+    me.hidden = false;
   }
   // 장소 카드 안 '지금 이 사람' 줄 (#hud-me). 띠를 지울 때 함께 지운다
   function hudMe(off) {
     const hud = D.getElementById('hud'); let me = D.getElementById('hud-me');
     if (off) { me?.remove(); return null; }
-    if (!me && hud) { me = D.createElement('div'); me.id = 'hud-me'; me.className = 'sub'; me.hidden = true; hud.append(me); if (!hud.dataset.hb) { hud.dataset.hb = 1; hud.addEventListener('click', () => requestAnimationFrame(hudB)); globalThis.ResizeObserver && new ResizeObserver(hudB).observe(hud); } }
+    if (!me && hud) { me = D.createElement('div'); me.id = 'hud-me'; me.className = 'sub'; me.hidden = true; hud.append(me); }
     return me;
   }
-  // 펼친 장소 카드 바로 아래 자리 (알림이 카드에 가리지 않게). 글이 한 줄 늘어도 겹치지 않게 한 줄(16 px) 더 띄운다
-  function hudB() { const hud = D.getElementById('hud'); if (hud?.classList.contains('xp')) D.body.style.setProperty('--hudb', round(hud.getBoundingClientRect().bottom + 24) + 'px'); }
-
   // 브라우저 내장 AI (tier3, 선택 기능): 고른 사람만 public/llm/npc-llm.js와 모델을 받는다. 준비 전에는 미리 써둔 대사로 대답한다.
   const LM = 'tier3', lmKey = KEY + '.llm', lmMod = () => import(/* @vite-ignore */ new URL('llm/npc-llm.js', D.baseURI).href);
   const lmGet = () => lmMod().then(m => m.get(cfg.model, t => H('tier', t)), () => 0);

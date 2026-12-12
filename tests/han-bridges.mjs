@@ -45,6 +45,24 @@ for (const b of HAN_BRIDGE_PROFILES) {
       const [ex, ez] = P(sEnd), endGap = deckYAt(d, sEnd) - H(ex, ez);
       const [fx, fz] = P(sEnd + dir * 8), footGap = deckYAt(d, sEnd + dir * 8) - H(fx, fz);
       if (d.abutA && dir === 1 || d.abutB && dir === -1) { fails.push(`${b.name} 교대 처리(접지 실패)`); continue; }
+      // The north end of Cheongdam joins two elevated roads and two
+      // elevated tracks. Check the matching deck grade there instead of
+      // requiring both viaducts to terminate on the terrain underneath.
+      if (b.name==='청담대교' && dir===-1) {
+        assert.equal(sEnd,1006);
+        assert.ok(endGap>6 && footGap>5);
+        for (const s of [sEnd-8,sEnd]) {
+          const y=deckYAt(d,s);
+          if (d===b.decks[0]) assert.ok(Math.abs(y-28.6)<.26);
+          else for (const line of HAN_RIVER.rail[18]) {
+            const [x,z,h]=line.at(-1), [X,Z,H]=line.at(-2);
+            const at=(u,v)=>(u-b.x1)*b.ux+(v-b.z1)*b.uz;
+            assert.ok(Math.abs(y-.3-H-(h-H)*(s-at(X,Z))/(at(x,z)-at(X,Z)))<.15);
+          }
+        }
+        joined++;
+        continue;
+      }
       if (endGap > 0.35 || footGap > 0.8) fails.push(`${b.name} ${dir > 0 ? '시점' : '종점'} 공중 절단: end ${endGap.toFixed(2)}m foot ${footGap.toFixed(2)}m`);
       else joined++;
     }

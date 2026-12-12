@@ -107,6 +107,9 @@ assert.ok(!keys.has('ShiftLeft'));
 buttons.jump.onpointerdown(event(7)); page.dispatchEvent(new Event('blur'));
 buttons.jump.onpointerdown(event(8)); release(buttons.jump, 7);
 assert.ok(keys.has('Space'));
+// The boarding toast is chosen before changing st.mode or showing the pedals.
+assert.match(ui.elements.drive.wheelHint, /핸들.*페달/);
+assert.ok(!st.touchDrive);
 // A turn across the angle discontinuity and independent pedal contacts.
 st.mode = 'drive'; st.car = { speed: 8 };
 ui.refreshContextLabels();
@@ -164,7 +167,9 @@ mode.onpointerup(tap);
 mode.onclick({ ...tap, detail: 1, timeStamp: 1300 }); // synthetic click should not toggle twice
 assert.equal(st.touchDrive, null);
 assert.ok(gas.hidden && wheel.hidden);
+assert.equal(ui.elements.drive.wheelHint, null);
 mode.onclick(event(14));
+assert.match(ui.elements.drive.wheelHint, /핸들.*페달/);
 assert.deepEqual(st.touchDrive, { steer: 0, gas: false, brake: false, reverse: false, throttle: 0, brakePressure: 0 });
 gas.onpointerdown(event(15));
 page.dispatchEvent(new Event('blur'));

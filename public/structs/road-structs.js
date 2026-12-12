@@ -38,7 +38,7 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const f = (ch, ...X) => build(items, ch, X);
-  f.p = piers; f.e = k => DECK[k]; f.h = southOverpass;
+  f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.x = loop;
   return f;
 }
 
@@ -95,10 +95,64 @@ function nodeulApproach(P,Y) {
   }
 }
 
+// Cheongdam north, OSM 202271436/437/438 and 1590343352/54 (layer 3).
+// The southbound loop crosses above both main carriageways instead of
+// joining the deck. Retain it when trimming the duplicate bridge roads.
+const near = (p,x,z) => abs(p[0]-x)<.2 && abs(p[1]-z)<.2;
+const loop = P => near(P[0],7863.5,3776.3) && near(P.at(-1),7765.5,4001.7);
+const cdStation = ([x,z]) => (x-7443.7)*.33583 - (z-4939.5)*.94192;
+function cheongdam(P,Y) {
+  const a=P[0], b=P.at(-1);
+  if (a[0]<7400 || a[0]>8130 || a[1]<3080 || a[1]>4050) return;
+  // Estimated clearance over line 7. Both lanes meet the ground at
+  // s=1975 after the subway descends into its tunnel.
+  const exit=near(b,8124.7,3085.5);
+  if (exit || loop(P) || near(a,8097.3,3149.2) || near(a,8120.5,3083.9)) {
+    for (let i=0;i<P.length;i++) {
+      const s=cdStation(P[i]);
+      Y[i]=min(35.5, exit ? 28.6+min(0,s-1006)*.031+max(0,s-1030)*.045 : 35.5,
+        18.6+max(0,1975-s)*.067);
+    }
+    return;
+  }
+  // The main curve stays level across the fork. Use measured chunk
+  // joints for the adjoining ramps, keeping their far ends intact.
+  let start=Y[0], end=Y.at(-1), flat=0;
+  if (near(a,7786.3,3993.8)) flat=90;
+  else if (near(a,7645,3832.5)) flat=-70;
+  else if (near(a,7765.5,4001.7)) { start=35.5; end=26; flat=34; }
+  else if (near(a,7633,4003.9)) start=26;
+  else if (near(a,7670.2,3912.8)) { end=27.9; flat=-34; }
+  else if (near(a,7488,3804.9)) {
+    // Rise above the terrain hump and the 26.45 m roof on the west
+    // feeder before joining the loop at a common level.
+    for (let i=1;i<P.length;i++) {
+      const grade=Y[i-1]<18 ? .089 : .063;
+      Y[i]=min(27.9,Y[i-1]+grade*dir(P[i-1],P[i])[2]);
+    }
+    return;
+  } else if (near(a,7811.3,3998.2)) start=27.9;
+  else if (near(a,7754.6,3996) || near(b,7811.3,3998.2)) {
+    // OSM 218871491 / 202271435. Carry the main deck grade through
+    // the gore, keeping the edge and the ramp level where they overlap.
+    const d=han[18];
+    if (!d) return;
+    for (let i=0;i<P.length;i++) Y[i]=min(27.9,d.D+(d.yB-d.D)*(cdStation(P[i])-d.sb)/(d.sB-d.sb));
+    return;
+  } else return;
+  const dist=[0];
+  for (let i=1;i<P.length;i++) dist.push(dist.at(-1)+dir(P[i-1],P[i])[2]);
+  for (let i=0;i<P.length;i++) {
+    const t=(dist[i]-max(0,flat))/(dist.at(-1)-abs(flat));
+    Y[i]=start+(end-start)*max(0,min(1,t));
+  }
+}
+
 // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
 function southOverpass(P, Y) {
+  if (P[0][0]>7300 && P[0][0]<8200) return cheongdam(P,Y);
   const last=P.at(-1);
   // Jamsil side road. Spread the old 9 m step over the complete
   // southern feeder. Keep the Olympic Expressway below it (estimated).
@@ -427,9 +481,29 @@ function build(items, ch, [B, ways]) {
       // 계단: 경사 받침보 + 디딤판(30 cm) + 난간
       ext(Q, H.map(y => y - .12), [[hw, 0], [hw, -.4], [-hw, -.4], [-hw, 0]], steel);
       const L = plen(Q);
-      for (let s = .15; s < L; s += .3) {
+      let tread = .15;
+      if (joint) {
+        // 양쪽 계단과 숲 루프탑으로 꺾이는 평참은 디딤판을 돌려 놓으면 바깥쪽이 벌어진다.
+        // 난간의 곡선을 따라 한 판으로 잇고 첫 단의 앞 모서리까지 덮는다.
+        const i = H.findIndex(y => y < H[0]);
+        const slab = Q.slice(0,i), [ux,uz] = dir(Q[0],Q[1]);
+        if (east) slab[0] = [Q[0][0] - ux*.15, Q[0][1] - uz*.15];
+        tread = plen(P.slice(0,Y.findIndex(y => y < Y[0]))) + .15;
+        const [x,z,,dx,dz] = along(Q,H,tread);
+        slab.push([x - dx*.2, z - dz*.2], [x - dx*.12, z - dz*.12]);
+        ext(slab, slab.map(() => H[0] + .02), [[-hw,-.14],[-hw,0],[hw,0],[hw,-.14]], conc);
+      }
+      for (let s = tread; s < L; s += .3) {
         const [x, z, y, ux, uz] = along(Q, H, s);
-        if (y - ht(x, z) > .1) box(B, x, y - .2, z, .32, .22, w, conc, ux, uz, -1);
+        if (joint || y - ht(x, z) > .1) {
+          let overlap = 0;
+          if (joint) {
+            // 다음 단과 방향이 달라질 때 양쪽 바깥 모서리까지 이어 준다.
+            const [, , , dx, dz] = along(Q,H,s+.3);
+            overlap = hw * abs(ux*dz - uz*dx);
+          }
+          box(B, x + ux*overlap/2, y - .2, z + uz*overlap/2, .32 + overlap, .22, w, conc, ux, uz, -1);
+        }
       }
       rails(Q, H, hw, 1.1, east ? 1 : 0, joint ? 5 : 0);
       const m = along(Q, H, L * .5), g = ht(m[0], m[1]);
@@ -521,6 +595,9 @@ function piers(B, P, ys, w, openFn, onGround) {
     const [px, pz] = P[i];
     if (acc < nextP || ys[i] - ht(px, pz) < 3.4) continue;
     nextP = acc + 32;
+    // Never plant an expressway pier on either line 7 track.
+    if (px>7750 && px<8130 && pz>3070 && pz<4030 &&
+        abs((px-7443.7)*.94192+(pz-4939.5)*.33583 - (cdStation(P[i])*.01-3))<7) continue;
     const [ux, uz] = dir(P[i - 1], P[i + 1]), nx = -uz, nz = ux, capY = ys[i] - 2.45, two = w > 16, cols = two ? [-w * .22, w * .22] : [0];
     const op = (x, z) => openFn(x, z, capY, nz, -nx, 1);
     // 기둥은 아래 차도(지상 도로 c<=4) 위에 세우지 않는다. 기둥 둘짜리(넓은 상판)도 기둥마다 본다 (서울로7017 아래 차로 한가운데 기둥)

@@ -291,20 +291,24 @@ try {
       traffic.update(1/30,st.pos,null);
       place(b,up,branch,1,5,[227.62,14.7,0,5,2522.55,0,7000.12,-.89,.45]);
       if (adjacent) place(c,road,main,2,3.5,[238,8,0,5,2517.6,0,7015.1,.76,-.65]);
-      let gap = Infinity, side = Infinity;
+      let gap = Infinity, side = Infinity, step = 0;
       const measure = (p,q) => {
         const dx=q.motion[4]-p.motion[4], dz=q.motion[6]-p.motion[6];
         return Math.max(clearance(p,q,dx,dz),clearance(q,p,dx,dz));
       };
       for (let k=0;k<60;k++) {
+        const x = c.motion[4], z = c.motion[6];
         traffic.setSimTime(351.8+k/30);
         traffic.update(1/30,st.pos,null);
         gap = Math.min(gap,measure(a,b));
-        if (adjacent) side = Math.min(side,measure(a,c),measure(b,c));
+        if (adjacent) {
+          side = Math.min(side,measure(a,c),measure(b,c));
+          if (k) step = Math.max(step, Math.hypot(c.motion[4]-x, c.motion[6]-z));
+        }
       }
-      console.log('Express terminal fork', {adjacent,gap,side:adjacent ? side : null});
+      console.log('Express terminal fork', {adjacent,gap,side:adjacent ? side : null, step});
       assert.ok(a.active && b.active && a.edge===main && b.edge===branch && b.motion[0]>20 && gap>=0);
-      if (adjacent) assert.ok(c.active && side>=0);
+      if (adjacent) assert.ok(c.active && c.edge===main && side>=0 && step<.75);
     }
 
     // 옆길과 붙어 넓어 보이는 노면이 끝날 때 바깥 차로 택시의 네 모서리를 확인한다.
@@ -325,6 +329,120 @@ try {
     }
     console.log('Express terminal taxi', {outside,s:taxi.motion[0]});
     assert.ok(taxi.active && taxi.edge===west && taxi.motion[0]>=70 && outside===0);
+  }
+  // 서울역 두 갈림길. 실차 주행 표본에서 신호 대기 중인 택시와 직진 트럭, 나란히 좌회전하는 승용차를 복원한다.
+  {
+    const {edges} = traffic.graph;
+    const road = (x,z,X,Z) => edges.find(e=>e.pts[0]===x && e.pts[1]===z && e.pts.at(-2)===X && e.pts.at(-1)===Z);
+    const station = manifest.places.find(q=>q.name==='서울');
+    st.pos.set(station.x,0,station.z);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    const place = (kind,slot,edge,nx,lane,lo,turn,motion) => {
+      const q=traffic.agents.find(a=>a.kind===kind && a.slot===slot);
+      Object.assign(q,{active:true,edge,nx,nf:edge,rc:edge,n2:null,n2e:null,lane,turn,lo,hc:90,swT:0,bx:-1,bt:1e9,
+        cv:null,respawn:0,blockRecycle:0,sr:false,rw:0,hl:null,blockT:0,_pz:NaN,otE:null,otT:0,sigT:0});
+      q.motion.set(motion);
+      return q;
+    };
+    const measure = (a,b) => {
+      const dx=b.motion[4]-a.motion[4], dz=b.motion[6]-a.motion[6];
+      return Math.max(clearance(a,b,dx,dz),clearance(b,a,dx,dz));
+    };
+    const outsideCorners = q => {
+      const m=q.motion;
+      let bad=0;
+      for (const u of [-.45,.45]) for (const v of [-.5,.5]) {
+        const x=m[4]+m[7]*q.len*u+m[8]*q.wid*v, z=m[6]+m[8]*q.len*u-m[7]*q.wid*v;
+        if (classify(x,z)!==1) bad++;
+      }
+      return bad;
+    };
+    const approach=road(-549,993,-485,1052), straight=road(-485,1052,-470,1055);
+    const fork=road(-485,1052,-491,1078), out=road(-491,1078,-489,1280);
+    const taxi=place('taxi',9,fork,out,2,2.88,0,[7.83,0,0,5,-489.56,0,1058.98,-.225,.974]);
+    const truck=place('truck',3,approach,straight,3,6.78,0,[68.33,0,0,5,-504.29,0,1046.20,.81,.59]);
+    const bend=road(-469,1357,-441,1376), exit=road(-441,1376,-432,1341);
+    const a=place('sedan',3,bend,exit,1,-2.53,1,[21.15,8.89,0,5,-451.57,0,1367.89,.89,.45]);
+    const b=place('sedan',4,bend,exit,0,-6.84,1,[25.75,7.45,0,5,-445.97,0,1365.87,.91,.42]);
+    // 이미 정지선을 지난 두 차의 진입 순서를 재현한다.
+    a.bx=b.bx=bend.el; a.bt=188.467; b.bt=187.9;
+    let gap=Infinity, side=Infinity, step=0, outside=0;
+    const cars=[a,b,truck];
+    for (let k=0;k<240;k++) {
+      const prev=cars.map(q=>[q.motion[4],q.motion[6]]);
+      traffic.setSimTime(189+k/30);
+      traffic.update(1/30,st.pos,null);
+      gap=Math.min(gap,measure(taxi,truck));
+      side=Math.min(side,measure(a,b));
+      for (const [i,q] of cars.entries()) {
+        const m=q.motion;
+        // 처음에는 저장된 좌표에서 현재 회전 곡선상의 위치를 다시 구한다.
+        if (k) step=Math.max(step,Math.hypot(m[4]-prev[i][0],m[6]-prev[i][1]));
+        outside+=outsideCorners(q);
+      }
+    }
+    console.log('Seoul station fork', {gap,side,step,outside});
+    assert.ok([taxi,truck,a,b].every(q=>q.active) && outside===0 && step<.6);
+    assert.ok(taxi.edge===fork && taxi.motion[1]===0 && truck.edge===approach && truck.motion[0]>75 && truck.motion[1]<.3 && gap>=0);
+    assert.ok(a.edge===exit && b.edge===exit && a.lane===1 && b.lane===0 && side>=0);
+
+    // 막고 있던 차체가 사라진 뒤에는 직진 차량이 교차로로 나아가야 한다.
+    taxi.active=false;
+    for (let k=0;k<120 && truck.edge===approach;k++) {
+      traffic.setSimTime(197+k/30);
+      traffic.update(1/30,st.pos,null);
+    }
+    assert.ok(truck.active && truck.edge===straight);
+
+    // 길가에 다른 도로가 겹친 곳에서 안쪽 차로의 경찰차와 바깥 차로의 트럭이 보도를 타지 않아야 한다.
+    const arc=road(-433,1192,-378,1126), spur=road(-437,1116,-450,1072);
+    for (const [edge,kind,slot,lane,lo,motion,start,end] of [
+      [arc,'police',1,0,-6.96,[31,15,0,5,-432.69,0,1160.23,.23,-.97],199,70],
+      [spur,'truck',1,3,5.54,[16,9,0,5,-436.21,0,1099.09,-.28,-.96],187,25.8],
+    ]) {
+      for (const q of traffic.agents) q.active=false;
+      const next=traffic.graph.nodes[edge.v][3].map(id=>edges[id]).find(e=>e.v!==edge.u);
+      const car=place(kind,slot,edge,next,lane,lo,0,motion);
+      let bad=0, samples=0;
+      for (let k=0;k<150 && car.motion[0]<end;k++) {
+        traffic.setSimTime(start+k/30);
+        traffic.update(1/30,st.pos,null);
+        const m=car.motion;
+        if (m[0]<20 || edge.L-m[0]<20) continue;
+        samples++;
+        bad+=outsideCorners(car);
+      }
+      console.log('Seoul station kerb', {kind,samples,bad});
+      assert.ok(car.active && car.edge===edge && car.motion[0]>=end && samples>=10 && bad===0);
+    }
+
+    // 성수. 사이렌을 켠 구급차가 분리도로에 직진으로 들어서며 3차로에서
+    // 1차로로 순간 이동해 나란히 달리던 순찰차를 관통했던 장면이다.
+    const seongsu=manifest.places.find(q=>q.name==='성수');
+    st.pos.set(seongsu.x,0,seongsu.z);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    const entry=road(7037,2496,7147,2537), divided=road(7147,2537,7250,2577);
+    const patrol=place('police',3,entry,divided,0,-5.34,0,[114.71,5.42,0,5,7146.35,0,2531.06,.94,.35]);
+    const medic=place('ambulance',0,entry,divided,2,1.28,0,[115.02,3.12,0,5,7144.33,0,2537.37,.94,.35]);
+    patrol.bx=medic.bx=entry.el;
+    patrol.bt=282.73363;
+    medic.bt=282.56667;
+    medic.sr=true;
+    let spacing=Infinity, jump=0;
+    for (let k=0;k<30;k++) {
+      const m=medic.motion, x=m[4], z=m[6];
+      traffic.setSimTime(270+(441+k)/30);
+      traffic.update(1/30,st.pos,null);
+      spacing=Math.min(spacing,measure(patrol,medic));
+      jump=Math.max(jump,Math.hypot(m[4]-x,m[6]-z));
+    }
+    console.log('Seongsu ambulance', {spacing,jump});
+    assert.ok(patrol.active && medic.active && medic.sr && patrol.edge===divided && medic.edge===divided);
+    assert.ok(patrol.lane===0 && medic.lane===2 && spacing>=0 && jump<.65);
   }
 } finally {
   globalThis.fetch = origFetch;

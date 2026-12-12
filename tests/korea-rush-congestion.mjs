@@ -90,9 +90,25 @@ const res = {};
 for (const h of [2, 13, 8]) {
   globalThis.__game = { hour: h, weekday: 3 };
   let v = 0, n = 0, stop = 0, slow = 0, all = 0, top = 0, samples = 0;
+  // Sampling twice a second misses a fast first frame on most respawns.
+  const previous = new Map(T.agents.map(a => [a, a.spawnN]));
+  const level = RX.jamLevel(h, 3);
+  let births = 0, moving = 0, excess = 0;
   for (let k = 0; k < 120 * 30; k++) {
     frame(); if (k % 30 === 0) await new Promise(r => setTimeout(r, 1));
+    if (h === 8) for (const a of T.agents) {
+      if (a.spawnN === previous.get(a)) continue;
+      previous.set(a, a.spawnN);
+      if (!inside(a) || a.sr || a.pursuit) continue;
+      births++;
+      if (a.motion[1] > 0) moving++;
+      excess = Math.max(excess, a.motion[1] - RX.jamSpeed(a.maxSpeed, level * a.edge.jw));
+    }
     if (k >= 60 * 30 && k % 15 === 0) { samples++; for (const a of T.agents) if (inside(a)) { const s = a.motion[1]; v += s; n++; all++; if (s < 0.5) stop++; if (s < 5) slow++; top = Math.max(top, s); } }
+  }
+  if (h === 8) {
+    console.log('[info] peak first frames', { births, moving, excess });
+    assert.ok(moving > 0 && excess < 1e-5, 'new arrivals must already respect congestion speed');
   }
   res[h] = { v: v / Math.max(1, n), cars: all / samples, stop: stop / samples, slow: slow / samples, top };
   console.log(`[info] Seomyeon ${String(h).padStart(2, '0')}:00 zone: ${res[h].cars.toFixed(1)} cars, mean ${res[h].v.toFixed(1)} m/s, ${res[h].stop.toFixed(1)} standing, ${res[h].slow.toFixed(1)} under 5 m/s, fastest ${top.toFixed(1)} m/s (60 to 120 s after the hour is set)`);
@@ -101,5 +117,17 @@ assert.ok(res[8].v < res[13].v * 0.6 && res[8].v < res[2].v * 0.6, `slower at 08
 assert.ok(res[8].top < 9 && res[13].top > 12 && res[2].top > 12, 'held to a crawl at the peak, free flow at midday and night');
 assert.ok(res[8].cars > res[13].cars * 1.2 && res[8].slow > res[13].slow * 1.5, `cars bunch up in the zone at 08 (${res[8].cars.toFixed(1)} cars, ${res[8].slow.toFixed(1)} slow against ${res[13].cars.toFixed(1)}, ${res[13].slow.toFixed(1)} at 13)`);
 console.log('[PASS] 2. Seomyeon zone: crawl and queues at 08, free flow at midday and at night');
+// Leave when the roads are empty and teleport back at rush hour, before the next update.
+globalThis.__game.hour = 2;
+st.pos.set(0, 0, 0);
+T.onTeleport(st.pos);
+frame();
+globalThis.__game.hour = 8;
+st.pos.set(X, 0, Z);
+T.onTeleport(st.pos);
+const first = T.agents.filter(a => inside(a) && !a.sr && !a.pursuit);
+assert.ok(first.some(a => a.motion[1] > 0), 'cars moving immediately after teleport');
+for (const a of first) assert.ok(a.motion[1] <= RX.jamSpeed(a.maxSpeed, RX.jamLevel(8, 3) * a.edge.jw) + 1e-5);
+console.log('[PASS] 3. first frame on arrival at 08:00', first.length);
 console.log('=== KOREA RUSH CONGESTION TESTS PASSED ===');
 process.exit(0);

@@ -113,6 +113,7 @@ for (let tx=-6; tx<=-4; tx++) for (let tz=9; tz<=11; tz++) {
   }
 }
 const rows = new Map(), underside = [], caps = [];
+const walls = Array.from({length:23},()=>[]);
 let minGap = Infinity;
 system.group.updateMatrixWorld(true);
 system.group.traverseVisible(o => {
@@ -122,7 +123,15 @@ system.group.traverseVisible(o => {
   const idx = o.geometry.index;
   for (let i=0; i<idx.count; i+=3) {
     const j = idx.getX(i), ny = n.getY(j);
-    if (Math.abs(ny)<.99 || Math.abs((p.getZ(j)-z0)*ux-(p.getX(j)-x0)*uz)>100) continue;
+    if (Math.abs((p.getZ(j)-z0)*ux-(p.getX(j)-x0)*uz)>100) continue;
+    if (Math.abs(ny)<.99) {
+      if (Math.abs(ny)>.01) continue;
+      const s = station([p.getX(j),p.getZ(j)]), row = Math.round((s-145)/40);
+      if (walls[row] && Math.abs(s-145-40*row)<2) {
+        walls[row].push([0,1,2].map(k=>new Vector3().fromBufferAttribute(p,idx.getX(i+k)).applyMatrix4(o.matrixWorld)));
+      }
+      continue;
+    }
     const face = [0,1,2].map(k=>new Vector3().fromBufferAttribute(p,idx.getX(i+k)).applyMatrix4(o.matrixWorld));
     (ny<0 ? underside : caps).push(face);
   }
@@ -164,6 +173,18 @@ for (const row of rows.keys()) for (const [track,line] of crossings[10].entries(
   const bottom = cast(x,z,y-2,1,underside), top = cast(x,z,y-1,-1,caps);
   assert.ok(Math.abs(y-1.55-bottom)<.01 && Math.abs(top-bottom)<.01,
     'pier contact at row '+row+' track '+track+' top '+top+' underside '+bottom);
+  // End caps alone can pass on a hollow gap. Check each visible side
+  // above the waterline, at mid-height and just below the beam.
+  const dx = b[0]-a[0], dz = b[1]-a[1], len = Math.hypot(dx,dz);
+  for (const h of [system.waterY+.1,(system.waterY+top)/2,top-.1]) {
+    for (const [vx,vz,radius] of [[dx,dz,1.1],[-dz,dx,1.4]]) for (const sign of [-1,1]) {
+      ray.direction.set(vx*sign/len,0,vz*sign/len);
+      ray.origin.set(x,h,z).addScaledVector(ray.direction,-2);
+      assert.ok(walls[row].some(([p,q,r])=>ray.intersectTriangle(p,q,r,true,hit)
+        && Math.abs(ray.origin.distanceTo(hit)+radius-2)<.01),
+        'open pier side at row '+row+' track '+track+' height '+h);
+    }
+  }
 }
 system.dispose();
 assert.equal(rows.size,23);

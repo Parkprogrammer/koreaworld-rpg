@@ -218,6 +218,19 @@ async function runPoss(pw, vp) {
     const ok = await p.waitForFunction(() => window.__game?.npc?.life?.n || document.getElementById('npc-life-btn'), null, { timeout: 30000 }).then(() => true, () => false);
     if (!ok) throw new Error('possession did not start');
     await p.waitForTimeout(6000); await sample('poss');
+    // The three-line discovery card often expires before the first sample.
+    if (vp === 'sland') await p.evaluate(() => {
+      const btn = document.getElementById('npc-life-btn');
+      if (!btn) throw new Error('missing auto life button');
+      const chip = document.createElement('button');
+      chip.className = 'gov-chip on';
+      chip.style.cssText = 'width:354px;height:70px;transition:none';
+      document.body.append(chip);
+      const a = btn.getBoundingClientRect(), b = chip.getBoundingClientRect();
+      chip.remove();
+      if (a.right > b.left && a.left < b.right && a.bottom > b.top && a.top < b.bottom)
+        throw new Error('district discovery card covers auto life');
+    });
     await setTag('poss-walk'); await p.keyboard.down('KeyW'); await p.waitForTimeout(3000); await p.keyboard.up('KeyW'); await sample('poss-walk');
     // 생각 말풍선을 붙잡아 둔다 (긴 글로)
     await setTag('poss-think');

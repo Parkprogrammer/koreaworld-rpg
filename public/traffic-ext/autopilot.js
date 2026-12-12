@@ -695,17 +695,36 @@ export function createAutopilot(X) {
       const car = o.kind === 0, om = car ? o.ref.motion : null, ov = car ? om[1] : 0, vx = car ? om[7] * ov : 0, vz = car ? om[8] * ov : 0;
       const ow = car ? o.ref.wid * 0.5 : o.r, olen = car ? o.ref.len * 0.5 : o.r;
       if (abs(o.y - c.pos.y) > 3.5) return;
+      // 예외로 다른 진입로에서 같은 출구로 먼저 들어오는 빠른 차에는 양보한다.
+      // 두 차의 상대속도로 최근접 시각을 구한다. 높이가 다른 교량은 위에서 제외했다.
+      if (inJ && car && ov > spd + 3 && o.ref.edge !== e && o.ref.nx && o.ref.nx === AP.path[AP.k + 1]) {
+        const dx = o.x - c.pos.x, dz = o.z - c.pos.z, ux = vx - fx * spd, uz = vz - fz * spd;
+        const t = -(dx * ux + dz * uz) / (ux * ux + uz * uz);
+        if (t > 0 && t < 1.2 && dx * fx + dz * fz > 0 && hypot(dx + ux * t, dz + uz * t) < hl + olen)
+          stops.push([max(0, spd * t - hl), 0, S0, o, 1]);
+      }
       for (let tau = 0; tau <= (car && ov > 1 && !inJ ? 2 : 0); tau++) {
         const qx = o.x + vx * tau, qz = o.z + vz * tau;
         let bk = -1, bd = Infinity;
         for (let k = 0; k < ns; k++) { const d = (rx[k] - qx) ** 2 + (rz[k] - qz) ** 2; if (d < bd) { bd = d; bk = k; } }
         if (bk < 0) continue;
         const ddx = qx - rx[bk], ddz = qz - rz[bk], along = bk * STEP + ddx * rtx[bk] + ddz * rtz[bk], lat = abs(ddx * -rtz[bk] + ddz * rtx[bk]);
-        if (lat > wid() * 0.5 + ow + (car ? 0.25 : 0.6) || along < hl * 0.3) continue;
+        // 교차로에 비스듬히 서거나 서행하는 긴 차량의 앞뒤 끝이 내 차로를 가릴 수 있다.
+        // 경로의 접선과 법선에 차체를 각각 투영해 멈출 거리와 점유 폭을 구한다.
+        let radius = ow, reach = olen;
+        if (car && ov < 1 && olen > 3 && !tau) {
+          const cs = abs(om[7] * rtx[bk] + om[8] * rtz[bk]);
+          if (cs < .8) {
+            const sn = abs(om[7] * rtz[bk] - om[8] * rtx[bk]);
+            radius = cs * ow + sn * olen;
+            reach = cs * olen + sn * ow;
+          }
+        }
+        if (lat > wid() * 0.5 + radius + (car ? 0.25 : 0.6) || along < hl * 0.3) continue;
         const vl = car ? vx * rtx[bk] + vz * rtz[bk] : 0;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
-        let gap = along - hl - olen;
+        let gap = along - hl - reach;
         if (car && !tau && spd < 2 && ov < .3 && gap < S0 + .5 && fx * rtx[bk] + fz * rtz[bk] < .7) {
           gap = turnClearance(gap, S0, qx - c.pos.x, qz - c.pos.z, hl, wid() * .5, olen, ow);
         }

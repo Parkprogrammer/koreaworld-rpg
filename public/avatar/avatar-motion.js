@@ -241,18 +241,24 @@ export function createMotion(THREE, opt = {}) {
         const x = swipeTime(t);
         const touch = .0025 * sm(1 + x / .15) * sm((.3 - x) / .1) * (1 - stroke);
         aimHand(wR, wR?.getObjectByName('Index3R'), phone.localToWorld(_tg.set(.002, -.038 + stroke * .05 + touch, -.014 - .003 * stroke + touch)), grip);
-        // Curl the supporting hand around the back, leaving the other index free.
+        // Wrap the left thumb around the rim before bending it back onto
+        // the glass, clear of the scrolling finger. Targets in phone metres.
         if (!ins.grip) {
           ins.grip = [];
-          for (const side of ['L', 'R']) for (const name of ['Index', 'Middle', 'Ring', 'Pinky']) {
-            if (side === 'R' && name === 'Index') continue;
-            const joint = (side === 'L' ? wL : wR)?.getObjectByName(name + '2' + side);
-            if (joint?.children[0]) ins.grip.push([joint, joint.quaternion.clone(), side === 'L']);
+          const bind = (joint, target, weight) => {
+            if (joint?.children[0]) ins.grip.push([joint, joint.quaternion.clone(), target, weight]);
+          };
+          bind(wL.getObjectByName('Thumb1L'), [.074, .018, -.026], 1);
+          bind(wL.getObjectByName('Thumb2L'), [.018, .041, -.019], 1);
+          const back = [-.02, -.05, .01], rest = [-.1, -.05, -.05];
+          for (const name of ['Index', 'Middle', 'Ring', 'Pinky']) {
+            bind(wL.getObjectByName(name + '2L'), back, .55);
+            if (name !== 'Index') bind(wR?.getObjectByName(name + '2R'), rest, .55);
           }
         }
-        for (const [joint, saved, holding] of ins.grip) {
+        for (const [joint, saved, target, weight] of ins.grip) {
           saved.copy(joint.quaternion);
-          aimHand(joint, joint.children[0], phone.localToWorld(_tg.set(holding ? -.02 : -.1, -.05, holding ? .01 : -.05)), grip * .55);
+          aimHand(joint, joint.children[0], phone.localToWorld(_tg.fromArray(target)), grip * weight);
         }
         const scroll = sm((t - 1.56) / .32) + sm((t - 3.06) / .32);
         if (phone.userData.scroll !== scroll) {

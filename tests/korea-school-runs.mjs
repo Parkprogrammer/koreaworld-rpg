@@ -149,7 +149,7 @@ assert.ok(G.length >= 2, 'gates found for the schools');
 for (const g of G) assert.ok(yardDist(g.y, g.x, g.z) < 60, 'gate by its yard');
 // the player by the first gate, looking along its road
 const g0 = G[0]; st.pos.set(g0.x + 25, 0, g0.z + 25);
-const stops = [], over = [], seen = new Set();
+const stops = [], over = [], runs = new Map();
 let maxVans = 0;
 for (let k = 0; k < 600 * 30; k++) {
   T.update(1 / 30, st.pos, null, null);
@@ -157,23 +157,34 @@ for (let k = 0; k < 600 * 30; k++) {
   const A = T.agents.filter(a => a.active);
   maxVans = Math.max(maxVans, A.filter(a => a.kind === 'schoolvan').length);
   for (const a of A) {
-    if (a.sch) a._g = a.sch.g;
+    // Slots repeat across vehicle types. Track the actual agent and its current spawn.
+    let run = runs.get(a);
+    if (run && run.spawn !== a.spawnN) { runs.delete(a); run = null; }
+    if (a.sch && !run) {
+      run = { g: a.sch.g, spawn: a.spawnN, stopped: false };
+      runs.set(a, run);
+    }
+    if (!run) continue;
     // a kerb stop that a school run made: where it stands against its gate
-    if (a._g && a.motion[2] > 0 && !seen.has(a._g.k + a.slot + ':' + a.spawnN)) {
-      seen.add(a._g.k + a.slot + ':' + a.spawnN);
-      const g = a._g, gs = g.e === a.edge ? g.s - a.motion[0] - a.len / 2 : NaN;
+    if (a.motion[2] > 0 && !run.stopped) {
+      run.stopped = true;
+      const g = run.g, gs = g.e === a.edge ? g.s - a.motion[0] - a.len / 2 : NaN;
       stops.push({ kind: a.kind, d: gs, dwell: a.motion[2] });
     }
-    if (a.motion[2] <= 0 && !a.sch) a._g = null;
+    // Watch until the car leaves the gate road. A passing car cut back into a departing
+    // SUV at the next red light, after its stop timer ended, blocking the vans behind it.
+    if (!a.sch && (!run.stopped || a.edge !== run.g.e)) runs.delete(a);
   }
   // overlaps that involve a school run car (on the same edge, along and across)
-  const R = A.filter(a => a.sch || a._g);
+  const R = A.filter(a => runs.has(a));
   for (const a of R) for (const b of A) if (b !== a && b.edge === a.edge && Math.abs(a.motion[0] - b.motion[0]) < (a.len + b.len) / 2 - 0.5 && Math.abs(a.lo - b.lo) < (a.wid + b.wid) / 2 - 0.3) over.push([k, a.kind, b.kind, a.motion[0] | 0, b.motion[0] | 0]);
 }
 const s1 = { ...SR().stats };
 const vs = stops.filter(s => s.kind === 'schoolvan'), cs = stops.filter(s => s.kind !== 'schoolvan');
 console.log(`[info] 10 min, Wednesday 08:12: ${JSON.stringify(s1)}; most vans running ${maxVans}; stops ${vs.length} vans (dwell ${vs.map(s => s.dwell.toFixed(0)).join(',')} s), ${cs.length} cars (${[...new Set(cs.map(s => s.kind))].join(',')}); front to gate ${stops.map(s => s.d.toFixed(1)).join(',')} m; overlaps ${over.length}`);
 assert.ok(vs.length >= 2 && cs.length >= 5, 'vans and parents\' cars stop at the gates');
+assert.equal(vs.length, s1.vanStops, 'each van stop observed once');
+assert.equal(cs.length, s1.carStops, 'each parent stop observed once, including matching slots of different models');
 const atGate = stops.filter(s => Math.abs(s.d) <= 3).length;
 assert.ok(stops.every(s => s.d >= -3 && s.d <= 25) && atGate >= stops.length / 2, `front at the gate, or queued close behind a car standing there (${atGate} of ${stops.length} at the gate)`);
 assert.ok(vs.every(s => s.dwell <= VAN_DWELL[1] + 0.1) && cs.every(s => s.dwell <= CAR_DWELL[1] + 0.1), 'short stops');

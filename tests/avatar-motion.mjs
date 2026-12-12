@@ -101,6 +101,8 @@ for (const body of ['m', 'f']) {
   const step = frames => {
     for (let j = 0; j < frames; j++) stepCitizenMotion(THREE, ins, 1 / 60, 0, undefined, a);
   };
+  const thumb = ['Thumb1L', 'Thumb2L', 'Thumb3L'].map(name => byN.get(name));
+  const thumbBase = thumb[0].quaternion.clone();
   step(75);
   const phone = ins.phone, v = new THREE.Vector3();
   assert.ok(phone.visible && phone.parent === w && phone.userData.scroll === 0);
@@ -109,11 +111,21 @@ for (const body of ['m', 'f']) {
   // Re-solve the same frame at the narrowest and widest body settings.
   // The handset and the rig share the scale, so finger placement in screen
   // coordinates should not depend on the citizen's build.
+  // The supporting thumb clears the side of the case, then turns inward.
+  // Contact of the actual deformed skin is checked by critic:motion.
+  const checkThumb = () => {
+    const [base, joint, pad] = thumb.map(local);
+    assert.ok(joint.x > .037 && pad.x < joint.x && pad.x > 0 && pad.y > 0 && pad.z < -.0045,
+      body + ' thumb wraps over the upper right rim');
+    assert.ok(joint.clone().sub(base).angleTo(pad.clone().sub(joint)) < Math.PI / 2,
+      body + ' thumb bent back on itself');
+  };
   const scale = w.scale.clone();
   for (const width of [.88, 1.18, 1]) {
     w.scale.set(width * scale.x, scale.y, width * scale.z);
     const build = w.scale.clone();
     stepCitizenMotion(THREE, ins, 0, 0, undefined, a);
+    checkThumb();
     assert.ok(w.scale.equals(build), 'preserve citizen dimensions');
     assert.ok(local(tip).distanceTo(start) < .001, body + ' finger misses the screen at width ' + width);
   }
@@ -122,8 +134,10 @@ for (const body of ['m', 'f']) {
   assert.ok(head.z < 0 && local(ins.pb[12]).length() < .13, 'screen faces reader and sits in reach');
   const y0 = phone.geometry.attributes.position.getY(phone.userData.rows + 18);
   step(31);
+  checkThumb();
   assert.ok(local(tip).y > start.y + .025, 'index scrolls up');
   step(115);
+  checkThumb();
   assert.equal(phone.userData.scroll, 2);
   assert.ok(phone.geometry.attributes.position.getY(phone.userData.rows + 18) > y0 + .04, 'screen follows swipes');
   step(120);
@@ -132,6 +146,8 @@ for (const body of ['m', 'f']) {
   assert.ok(phone === ins.phone && phone.visible, 'reuse the phone');
   a.gesture = 'none'; step(35);
   assert.ok(!phone.visible && !ins.citizenMotion.mo.fid, 'interrupt for conversation or crossing');
+  // The idle clip drives the other two joints. This unkeyed joint must return to rest.
+  assert.ok(thumb[0].quaternion.equals(thumbBase), 'release supporting thumb after interruption');
   console.log(`avatar-motion ${body}: ok (${new Set(seen).size} kinds of fidget in 70 s: ${[...new Set(seen)].join(", ")})`);
 }
 

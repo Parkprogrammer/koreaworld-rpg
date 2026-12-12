@@ -71,15 +71,15 @@ export function buildHeadAcc(sp, e, acc, dark) {
       c.add(geo('cyl', 1, 1, 20, true), B, [cx, y0 + .1, cz], [R[0] * 1.03, .26, R[2] * 1.03], 0, dark(hc));
       c.add(geo('sph', 10, 8), B, [cx, y0 + ry + .08, cz], [.22, .2, .22], 0, dark(hc));
     } else if (id === 'cap') {
-      c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx, y0, cz], [R[0], ry * .9, R[2]], 0, hc);
+      c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx, y0, cz], R, 0, hc);
       c.add(geo('cyl', 1, 1, 18), B, [cx, y0 + .02, Mx(e.z1, fz) + .35], [rx * .78, .07, .78], 0, dark(hc));
-      c.add(geo('sph', 8, 6), B, [cx, y0 + ry * .9, cz], [.09, .06, .09], 0, dark(hc));
+      c.add(geo('sph', 8, 6), B, [cx, y0 + ry, cz], [.09, .06, .09], 0, dark(hc));
     } else if (id === 'bucket') {
       c.add(geo('cyl', .82, 1, 20), B, [cx, y0 + ry * .45, cz], [R[0], ry * .9, R[2]], 0, hc);
       c.add(geo('cyl', 1, 1.45, 22, true), B, [cx, y0 - .02, cz], [R[0] * 1.02, .22, R[2] * 1.02], 0, hc);
       c.add(geo('cyl', 1, 1, 20, true), B, [cx, y0 + .12, cz], [R[0] * 1.005, .12, R[2] * 1.005], 0, dark(hc));
     } else if (id === 'beret') {
-      c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx + rx * .12, y0 + ry * .55, cz - .05], [R[0] * 1.1, ry * .5, R[2] * 1.08], [0, 0, -.18], hc);
+      c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx + rx * .12, y0 + ry * .37, cz - .05], [R[0] * 1.1, ry * .7, R[2] * 1.08], [0, 0, -.18], hc);
       c.add(geo('sph', 8, 6), B, [cx + rx * .1, y0 + ry * 1.05, cz - .05], [.07, .1, .07], 0, dark(hc));
     } else if (id === 'bow') {
       const bx = cx + rx * .55, by = y0 + ry * .72, bz = cz + rz * .2;
@@ -129,8 +129,12 @@ export function buildBackAcc(b, acc, dark) {
     c.add(geo('box'), B, [0, -H * .22, -b.back - W * .5], [W * .8, H * .32, W * .12], 0, dark(bc));
     for (const s of [-1, 1]) c.add(geo('box'), B, [s * W * .32, H * .05, 0], [W * .14, H * .95, (b.back + b.dz) * 1.02], 0, dark(bc));
   } else if (id === 'cross') {
-    c.add(geo('box'), B, [0, 0, 0], [W * .13, H * 1.45, (b.back + b.dz) * 1.04], [0, 0, .78], dark(bc));
-    c.add(geo('box'), B, [W * .55, -H * .5, b.dz + W * .06], [W * .55, H * .36, W * .2], [0, 0, .1], bc);
+    // Join shoulder to the flap. A full-depth diagonal box used to poke past both arms.
+    const dx = .99 * W, dy = .87 * H, length = Math.hypot(dx, dy);
+    c.add(geo('box'), B, [.055 * W, .015 * H, b.dz], [W * .096, length, W * .055], [0, 0, Math.atan2(dx, dy)], dark(bc));
+    c.add(geo('box'), B, [W * .55, -H * .5, b.dz + W * .06], [W * .66, H * .31, W * .24], [0, 0, .1], bc);
+    c.add(geo('box'), B, [W * .55, -H * .45, b.dz + W * .19], [W * .66, H * .16, W * .045], [0, 0, .1], dark(bc));
+    c.add(geo('box'), B, [W * .55, -H * .52, b.dz + W * .22], [W * .105, H * .04, W * .018], [0, 0, .1], '#d2ae74');
   }
   return c.geo();
 }
@@ -291,4 +295,18 @@ export function generate(ctx, norm, opt = {}) {
   for (let i = 0; i < n; i++) { const c = norm(candidate(ctx, opt)), s = critique(c, ctx).score; sum += s; if (s > bs) { bs = s; best = c; } }
   const im = improve(best, ctx, norm), fin = critique(im.p, ctx);
   return { p: im.p, n, avg: Math.round(sum / n), best: bs, final: fin.score, fixed: im.fixed };
+}
+
+// 옷만 갈아입는다. 얼굴, 머리, 체형, 안경 등은 플레이어가 고른 그대로 둔다.
+export function seoulLooks(body) {
+  const make = (name, outfit, top, bottom, shoes) => {
+    const id = body + '-' + outfit;
+    return { name, parts: { top: id + '-top', legs: id + '-legs', feet: id + '-feet' }, colors: { top, bottom, shoes } };
+  };
+  return [
+    make('한강 산책', body === 'm' ? 'casualhoodie' : 'casual', '#81bbae', '#304359', '#f4efe4'),
+    make('성수 나들이', body === 'm' ? 'casual2' : 'formal', '#ebc69d', '#845342', '#473633'),
+    make('여의도 출근', 'suit', '#475878', '#262f44', '#161b26'),
+    make('홍대의 밤', 'punk', '#b0445d', '#2a2436', '#c2b8da'),
+  ];
 }

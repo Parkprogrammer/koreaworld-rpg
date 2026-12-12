@@ -20,6 +20,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 430 } });
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
+  // Shader compilation can leave a missing garment without throwing a JS exception.
+  page.on('console', msg => {
+    if (msg.type() === 'error' && /WebGLProgram|Shader Error|VALIDATE_STATUS/i.test(msg.text())) errors.push(msg.text());
+  });
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
@@ -43,7 +47,7 @@ try {
       const data = async name => (await fetch('data/' + name + '.json')).json();
       const sh = await data('streamer-shaders');
       globalThis.__koopLib = {
-        THREE: T, GLTFLoader, getSh: () => sh, lruG: (m, k) => m.get(k), ldJ: () => null,
+        THREE: T, GLTFLoader, getSh: () => sh, lruG: (m, k) => m.get(k), ldJ: (key, fallback) => fallback, svJ() {},
         mkEl(t, o, p) { const e = Object.assign(document.createElement(t), o); p?.appendChild(e); return e; },
         makeGeo(pk) {
           const g = new T.BufferGeometry();
@@ -86,21 +90,27 @@ try {
           d.obj.updateMatrixWorld(true);
           const proj = new T.Matrix4().copy(phone.matrixWorld).invert();
           const v = new T.Vector3();
-          let nearest = -Infinity;
+          let nearest = -Infinity, thumb = -Infinity;
           d.obj.traverseVisible(o => {
             if (!o.isSkinnedMesh) return;
             const tip = o.skeleton.bones.findIndex(b => b.name === 'Index3R');
-            if (tip < 0) return;
+            const support = o.skeleton.bones.findIndex(b => b.name === 'Thumb3L');
+            if (tip < 0 && support < 0) return;
             const { skinIndex, skinWeight } = o.geometry.attributes;
             for (let j=0; j<skinIndex.count; j++) {
               for (let k=0; k<4; k++) {
-                if (skinIndex.getComponent(j,k) !== tip || skinWeight.getComponent(j,k) <= .25) continue;
+                const bone = skinIndex.getComponent(j,k);
+                if ((bone !== tip && bone !== support) || skinWeight.getComponent(j,k) <= .25) continue;
                 o.getVertexPosition(j,v).applyMatrix4(o.matrixWorld).applyMatrix4(proj);
-                if (Math.abs(v.x)<.033 && Math.abs(v.y)<.068) nearest = Math.max(nearest,v.z);
+                if (bone === tip && Math.abs(v.x)<.033 && Math.abs(v.y)<.068) nearest = Math.max(nearest,v.z);
+                // The holding thumb rests on the upper right of the phone.
+                if (bone === support && v.x>0 && v.x<.037 && v.y>0 && v.y<.075) thumb = Math.max(thumb,v.z);
                 break;
               }
             }
           });
+          const holdGap = -.0046 - thumb;
+          if (!Number.isFinite(holdGap) || Math.abs(holdGap) > .003) throw Error(arch + ' thumb/glass gap ' + holdGap + ' at ' + time);
           const gap = -.0046 - nearest;
           if (!Number.isFinite(gap) || gap < -.003 || gap > .005) throw Error(arch + ' finger/glass gap ' + gap + ' at ' + time);
         }
@@ -112,5 +122,184 @@ try {
     assert.equal(phones, gesture === 'phone' && time < 5 ? 4 : 0, gesture + ' at ' + time);
     assert.deepEqual(errors, []);
   }
+  // Match the game's camera and check where the player lands on screen,
+  // including the space covered by the actual wardrobe and preview controls.
+  await page.addStyleTag({ path: 'src/avatar/avatar.css' });
+  await page.addStyleTag({ content: '*{box-sizing:border-box} .glass{background:#162338}' });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.evaluate(async () => {
+    const { THREE: T } = globalThis.__koopLib;
+    const av = await import('/avatar/avatar.js');
+    const st = { pos: new T.Vector3(), mode: 'walk', yaw: 0, camYaw: 1, camPitch: .22, camDist: 7 };
+    const camera = new T.PerspectiveCamera(65, innerWidth / innerHeight, .3, 24000);
+    const casual = new T.Group(), mgr = av.createAvatarManager({ st, camera, skins: { casual } });
+    const renderer = new T.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+    renderer.setClearColor(0x8090a4);
+    renderer.domElement.id = 'c';
+    document.querySelector('canvas').replaceWith(renderer.domElement);
+    document.body.className = 'mb-touch mb-port';
+    const scene = new T.Scene(), key = new T.DirectionalLight(0xfff8e8, 1.9);
+    key.position.set(4, 6, 6);
+    scene.add(casual, key, new T.HemisphereLight(0xffffff, 0xd7ced0, 1.8));
+    // A non-default mask catches cleanup that resets the camera to layer 0.
+    camera.layers.enable(4);
+    casual.layers.enable(5);
+    const cameraMask = camera.layers.mask, hostMask = casual.layers.mask;
+    await mgr.toggleWardrobe(true);
+    const checkStudio = () => {
+      const rig = scene.getObjectByName('wardrobe-studio');
+      if (!rig?.visible || !camera.layers.test(rig.layers) || camera.layers.test(key.layers)) throw Error('studio isolation');
+      let meshes = 0;
+      casual.traverseVisible(o => {
+        if (o.isSkinnedMesh && camera.layers.test(o.layers)) meshes++;
+        else if (o.isMesh && !camera.layers.test(o.layers)) throw Error('hidden outfit part');
+      });
+      if (!meshes) throw Error('missing studio avatar');
+    };
+    const checkClosed = () => {
+      if (camera.layers.mask !== cameraMask || casual.layers.mask !== hostMask || scene.getObjectByName('wardrobe-studio')) throw Error('studio layer restoration');
+      casual.traverse(o => { if (o.isMesh && o.layers.mask !== 1) throw Error('studio layer on outfit'); });
+    };
+    checkStudio();
+    globalThis.preview = (closeUp, layout) => {
+      document.body.className = 'aw-open ' + layout;
+      dispatchEvent(new Event('resize'));
+      const score = document.querySelector('.aw-summary'), review = document.querySelector('.aw-crit');
+      const tabs = document.querySelector('.aw-tabs'), rect = tabs.getBoundingClientRect();
+      score.click();
+      const open = tabs.getBoundingClientRect();
+      if (review.hidden || rect.top !== open.top || rect.height !== open.height) throw Error('review shifted tabs');
+      score.click();
+      if (!review.hidden) throw Error('review did not close');
+      const buttons = document.querySelector('#aw-camera').children;
+      if (buttons[+closeUp].getAttribute('aria-pressed') !== 'true') throw Error('incorrect camera mode');
+      renderer.setSize(innerWidth, innerHeight);
+      camera.position.set(0, 1.6, st.camDist);
+      camera.lookAt(0, 1.6, 0);
+      renderer.render(scene, camera);
+      // Include the forward foot. The origin at ground level can be above
+      // the sheet even when the shoe itself is occluded.
+      const v = new T.Vector3(), bounds = new T.Box3();
+      casual.traverseVisible(mesh => {
+        if (!mesh.isSkinnedMesh) return;
+        for (let i = 0; i < mesh.geometry.attributes.position.count; i++) {
+          mesh.getVertexPosition(i, v).applyMatrix4(mesh.matrixWorld).project(camera);
+          bounds.expandByPoint(v);
+        }
+      });
+      const panel = document.querySelector('#avatar-wardrobe').getBoundingClientRect();
+      const portrait = layout.includes('mb-port');
+      const bottom = portrait ? panel.top : innerHeight, width = portrait ? innerWidth : panel.left;
+      const top = buttons[0].parentNode.getBoundingClientRect().bottom;
+      const head = (1 - bounds.max.y) * innerHeight / 2, shoe = (1 - bounds.min.y) * innerHeight / 2;
+      const x = (1 + v.set(0, 1.6, 0).project(camera).x) * innerWidth / 2;
+      if (Math.abs(x - width / 2) > 1 || head < top || (!closeUp && shoe > bottom) ||
+          shoe - head < (bottom - top) * (closeUp ? 1.5 : .75)) throw Error('wardrobe framing ' + [layout, top, head, shoe, bottom]);
+    };
+    const fill = () => [...av.avatarNightMats()].some(m => m.emissive.r > .01);
+    if (!fill()) throw Error('missing wardrobe fill');
+    globalThis.previewState = { st, camera, mgr, fill, scene, renderer, casual, cameraMask, checkStudio, checkClosed };
+  });
+  await page.waitForFunction(() => document.querySelector('#avatar-style-css').sheet);
+  for (const [width, height, layout] of [[390, 844, 'mb-touch mb-port'], [844, 390, 'mb-touch mb-land'], [1024, 768, '']]) {
+    await page.setViewportSize({ width, height });
+    for (const close of [false, true]) {
+      await page.evaluate(([face, mode]) => {
+        if (mode.includes('mb-port')) document.querySelectorAll('.aw-tab')[+face].click();
+        else document.querySelectorAll('#aw-camera button')[+face].click();
+        return globalThis.preview(face, mode);
+      }, [close, layout]);
+      if (layout.includes('mb-port')) await page.screenshot({ path: path.join(out, close ? 'face.png' : 'outfit.png') });
+    }
+  }
+  await page.mouse.move(180, 200);
+  await page.mouse.down();
+  await page.mouse.move(280, 200);
+  await page.mouse.up();
+  await page.evaluate(async () => {
+    const { st, camera, mgr } = globalThis.previewState;
+    if (Math.abs(st.camYaw + 1.2) > .001) throw Error('drag rotation');
+    document.querySelectorAll('#aw-camera button')[2].click();
+    if (st.camYaw !== st.yaw) throw Error('front view');
+    const { scene, renderer, cameraMask, checkStudio, checkClosed } = globalThis.previewState;
+    const studio = document.querySelector('#aw-camera button:last-child');
+    studio.click();
+    if (camera.layers.mask !== cameraMask || scene.getObjectByName('wardrobe-studio').visible) throw Error('city preview');
+    studio.click();
+    document.querySelector('.aw-tab').click();
+    const edit = async el => {
+      el.click();
+      while (mgr.status === 'loading') await new Promise(requestAnimationFrame);
+      checkStudio();
+      renderer.render(scene, camera);
+      return JSON.stringify(mgr.profile);
+    };
+    const initial = JSON.stringify(mgr.profile);
+    const looks = document.querySelectorAll('.aw-gallery .aw-cover');
+    if (looks.length !== 10) throw Error('missing outfits');
+    const changed = await edit(looks[1]);
+    if (initial === changed || mgr.profile.body !== 'f') throw Error('outfit switch');
+    const [undo, redo] = document.querySelectorAll('.aw-history');
+    if (await edit(undo) !== initial || await edit(redo) !== changed) throw Error('outfit history');
+    for (let i = 0; i < looks.length; i++) await edit(document.querySelectorAll('.aw-gallery .aw-cover')[i]);
+    document.querySelector('.aw-palette[aria-pressed="false"]').click();
+    while (mgr.status === 'loading') await new Promise(requestAnimationFrame);
+    checkStudio();
+    renderer.render(scene, camera);
+    await mgr.toggleWardrobe(false);
+    checkClosed();
+    const size = renderer.info.memory.geometries;
+    await mgr.toggleWardrobe(true);
+    checkStudio();
+    renderer.render(scene, camera);
+    await mgr.toggleWardrobe(false);
+    checkClosed();
+    if (renderer.info.memory.geometries !== size) throw Error('studio geometry leak');
+    if (globalThis.previewState.fill()) throw Error('wardrobe fill left on in daylight');
+    if (camera.view?.enabled || camera.zoom !== 1 || st.camYaw !== 1 || st.camPitch !== .22 || st.camDist !== 7) throw Error('camera restoration');
+  });
+  // Render the actual wardrobe meshes, including styles from the same source.
+  // A cache keyed by source instead of cut would give them identical silhouettes.
+  await page.setViewportSize({ width: 1440, height: 480 });
+  for (const refit of [false, true]) {
+    await page.evaluate(async refit => {
+      const { THREE: T } = globalThis.__koopLib, { hairCuts } = await import('/avatar/avatar.js');
+      const { mgr, renderer, scene, casual } = globalThis.previewState;
+      scene.remove(casual);
+      const styles = refit ? ['f-adventurer-head', 'f-soldier-head', 'f-casual-head', 'f-suit-head', 'f-scifi-head', 'm-crop'] : hairCuts.map(h => h[0]);
+      const models = [], bounds = new Set(), dye = '835545';
+      for (const id of styles) {
+        const acc = refit && id === 'm-crop' ? { hat: ['cap', '#325d7e'] } : {};
+        const d = await mgr.makeDouble({ body: 'm', head: 'm-suit-head', acc, face: 1, mouth: 1, hair: id, colors: { hair: '#' + dye } });
+        if (d.profile.hair !== id) throw Error('hair lost on normalize ' + id);
+        if (acc.hat && !d.obj.getObjectByName('avatar-acc')) throw Error('missing cap');
+        const box = new T.Box3();
+        d.obj.traverseVisible(o => {
+          if (o.name !== 'avatar-hair') return;
+          if (o.material.color.getHexString() !== dye) throw Error('hair dye ' + id);
+          o.geometry.computeBoundingBox();
+          box.union(o.geometry.boundingBox);
+        });
+        const size = box.getSize(new T.Vector3()).toArray();
+        if (!size.every(x => x > 0 && Number.isFinite(x))) throw Error('missing hair ' + id);
+        bounds.add(size.map(x => x.toPrecision(3)).join());
+        d.obj.position.x = (models.length - (styles.length - 1) / 2) * .6;
+        models.push(d); scene.add(d.obj);
+      }
+      if (bounds.size !== models.length || models.length < 6) throw Error('duplicate hair geometry');
+      const cam = new T.OrthographicCamera(-1.8, 1.8, .3, -.3, .01, 15);
+      cam.position.set(0, 1.52, 4);
+      renderer.setSize(innerWidth, innerHeight);
+      renderer.autoClear = false; renderer.clear();
+      for (const front of [true, false]) {
+        for (const d of models) d.obj.rotation.y = front ? 0 : 1.36;
+        renderer.setViewport(0, front ? 240 : 0, 1440, 240);
+        renderer.render(scene, cam);
+      }
+      for (const d of models) { d.obj.removeFromParent(); d.dispose(); }
+    }, refit);
+    await page.screenshot({ path: path.join(out, refit ? 'hair-refit.png' : 'hair.png') });
+  }
+  assert.deepEqual(errors, []);
   console.log('[PASS] motion renders', out);
 } finally { await browser.close(); }

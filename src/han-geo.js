@@ -91,6 +91,9 @@ function unpackProfile(a, bi) {
     d.grade = [[d.sA,d.yA],[25,19.5],[39,20.4],[76,20.4],[d.sa,d.D],
       [d.sb,d.D],[976,20.2],[1014,20.2],[d.sB,d.yB]];
   }
+  // Cheongdam upper ramps only. The two carriageway edges cross the
+  // barrier at different stations. The median and railway remain closed.
+  if (bi===18) decks[0].exits=[[959,977],[955,984]];
   // 광진교 북단 하부 강변북로 두 방향 위에 통과 높이를 확보한다.
   // 원본 청크에서 교차 위치를 읽고 본선 종단 경사는 추정했다.
   if (bi===23) {
@@ -163,6 +166,8 @@ export function pushBridgeWalls(p, r, y, hitOut) {
     const top = deckYAt(d, s, sl), hw = d.w * 0.5, sg = sl < 0 ? -1 : 1, out = lat > hw + 0.18;
     if (d.side && sg!==d.side) return;
     if (y >= (out ? top - d.t : top - 0.35) && y <= top + 1.25 && lat > hw - r && lat < hw + r) {
+      const gap=d.exits?.[sg>0?1:0];
+      if (gap && s>=gap[0] && s<=gap[1]) return;
       const dl = (out ? hw + r + 0.01 : hw - r - 0.01) - lat, dir = sg * (out ? 1 : -1);
       p.x += b.nx * sg * dl; p.z += b.nz * sg * dl;
       hit = hitOut; hit.nx = b.nx * dir; hit.nz = b.nz * dir; hit.b = d;

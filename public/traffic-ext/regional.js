@@ -104,9 +104,14 @@ export function planRegionalBuses(graph, e0, xs) {
   for (const st of xs) {
     let be = null, bd = 400, bs = 0;
     eachNear(edgeBuckets, Mfloor(st.x / 250), Mfloor(st.z / 250), eid => {
-      const e = edges[eid], P = e.pts;
+      const e = edges[eid];
       // edges from 25 m (was 30 m): the stop point needs 18 m before it and 7 m after it
       if (eid < e0 || e.dead || e.L < 25) return;
+      // Every point on a bent road is within half its path length of the
+      // endpoint midpoint. Include the snap radius before skipping a road.
+      const reach = e.L * .5 + Mmin(20, e.w * .5 + 9);
+      if (Mabs(st.x - e.mx) > reach || Mabs(st.z - e.mz) > reach) return;
+      const P = e.pts;
       for (let j = 0; j + 3 < P.length; j += 2) {
         const p = segProj(st.x, st.z, P[j], P[j + 1], P[j + 2], P[j + 3]), dx = P[j + 2] - P[j], dz = P[j + 3] - P[j + 1];
         if (p[3] < bd && p[3] < (e.w / 2 + 9) ** 2 && (st.x - P[j]) * -dz + (st.z - P[j + 1]) * dx > 0) { bd = p[3]; be = e; bs = e.cumLen[j >> 1] + p[0] * Msqrt(p[4]); }
@@ -571,7 +576,7 @@ export const JAM_FADE = 300, JAM_V = 4.5;
 // - a car standing behind another waits up to JAM_START s more before it moves off (a start-up wave: the queue leaves one car after
 //   another and stops again, stop and go, and drains slower at green).
 // ESTIMATED values.
-// - with the player near a zone, cars 250 m away and out of view are sent back about once in JAM_RECYCLE s (at full level), so the
+// - with the player near a zone, cars 150 m away and out of view are sent back about once in JAM_RECYCLE s (at full level), so the
 //   respawns (and the queue starts) keep coming while the slow traffic would hardly leave the spawn ring.
 // Longer queues (gpu-a shots-1213-a 1: queues 1 or 2 cars deep a lane): per junction the JAM_BUSY busiest core approaches (lowest class,
 // then widest, then longest; e.jb) take the queue starts first; a queue start joins the lane with the shortest queue on its approach,

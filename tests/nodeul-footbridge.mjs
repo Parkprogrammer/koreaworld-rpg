@@ -5,7 +5,7 @@ import { Ray, Vector3 } from 'three';
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { setHanBridgePacked, nodeulOffset, getWorkerBridges } from '../src/han-geo.js';
-import { ChunkCollider, initTerrainOverview, pickY, pointInPoly } from '../src/streamer.js';
+import { ChunkCollider, createDeckSampler, initTerrainOverview, pickY, pointInPoly } from '../src/streamer.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 const read = name => fs.readFileSync(new URL('../public/' + name, import.meta.url));
 const ab = name => new Uint8Array(read(name)).buffer;
@@ -22,12 +22,13 @@ globalThis.postMessage = self.postMessage;
 await import('../src/chunk-worker.js');
 await self.onmessage({data:{type:'init', grid:m.grid, overview:decodeTerrainOverview(ov), hanBridges:getWorkerBridges(), roofPalette:ROOF_PALETTE, tables:WORKER_TABLES, structs:ab('data/road-structures.bin'), sm:new URL('../public/structs/road-structs.js', import.meta.url).href}});
 assert.equal(res.type, 'ready');
-const coll = new ChunkCollider();
+const coll = new ChunkCollider(), loaded = new Map();
 for (const [tx,tz] of [[-4,11],[-4,9],[-3,9],[-3,10],[-4,10]]) {
   const key = tx + ',' + tz;
   self.onmessage({data:{type:'build',id:1,key,lod:'near',buffer:ab('chunks/c_'+tx+'_'+tz+'.bin'),
     demBuf:ab('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
   assert.equal(res.type, 'built');
+  loaded.set(key,{tx,tz,lod:'near',rs:res.roadSegs});
   coll.setRoad(key,res.road);
   coll.setChunk(key,res.coll);
 }
@@ -97,22 +98,22 @@ for (let i=0; i<idx.length; i+=3) {
   (ny >= .7 ? faces : walls).push([a,b,c].map(k=>new Vector3().fromArray(pos,k)));
 }
 // The collision grid can miss a rendered railing across a T junction.
-// Trace the first metres of both stairs at waist height from the deck,
+// Trace every path at waist height,
 // including the outside of a pedestrian on either side of the centreline.
 const forward = new Ray();
-for (const r of stairs) {
+for (const r of routes) {
   assert.ok(r.pts.length > 1, 'missing stair flight');
   let distance = 0;
-  for (let i=1; i<r.pts.length && distance<4; i++) {
+  for (let i=1; i<r.pts.length; i++) {
     const [x,z] = r.pts[i-1], [u,v] = r.pts[i];
     const len = Math.hypot(u-x,v-z);
     forward.direction.set(u-x,r.ys[i]-r.ys[i-1],v-z);
     const reach = forward.direction.length();
     forward.direction.normalize();
-    for (const side of [-.35,0,.35]) {
+    for (const side of [-.55,-.35,0,.35,.55]) {
       forward.origin.set(x+(v-z)*side/len,r.ys[i-1]+.85,z-(u-x)*side/len);
       assert.ok(!walls.some(([a,b,c])=>forward.intersectTriangle(a,b,c,false,hit)
-        && forward.origin.distanceTo(hit)<=reach),'blocked stair entrance at '+[x,z,side]);
+        && forward.origin.distanceTo(hit)<=reach),'blocked pedestrian route at '+[x,z,side]);
     }
     distance += len;
   }
@@ -136,7 +137,8 @@ for (const r of routes) {
   }
   assert.ok(surfaces>start,'missing above-ground link');
 }
-let steps = 0;
+const deckAt = createDeckSampler(loaded,()=>loaded.size);
+let steps = 0, seams = 0;
 for (const r of routes) for (const dir of [1,-1]) {
   let i = dir>0 ? 0 : r.pts.length-1;
   let prev = r.ys[i];
@@ -144,18 +146,43 @@ for (const r of routes) for (const dir of [1,-1]) {
     const [x,z] = r.pts[i], [u,v] = r.pts[i+dir];
     const len = Math.hypot(u-x,v-z), dy = r.ys[i+dir]-r.ys[i];
     assert.ok(Math.abs(dy) <= len*.62, 'walkable grade');
-    const n = Math.ceil(len/.2);
+    const n = Math.ceil(len/.025);
     for (let j=1; j<=n; j++) {
       const y = r.ys[i]+dy*j/n;
       for (const offset of [-.55,0,.55]) {
         const p = {x:x+(u-x)*j/n+offset*(v-z)/len,z:z+(v-z)*j/n-offset*(u-x)/len};
         assert.ok(!coll.push(p,.35,prev+.5),'pedestrian blocked at '+p.x+','+p.z);
-        assert.ok(heightAt(p.x,p.z)<y+.1,'terrain over walkway');
+        const terrain = heightAt(p.x,p.z), roof = coll.roofAt(p.x,p.z,prev);
+        assert.ok(terrain<y+.1,'terrain over walkway');
+        const standing = Math.max(roof,coll.surfaceAt(p.x,p.z,prev,1.2),deckAt(p.x,p.z,prev,1.2));
+        assert.ok(Math.abs(standing-y)<.18,'lost deck at '+[p.x,y,p.z]);
+        // A turn can leave a wedge between adjacent tread corners even
+        // when all midpoint probes pass. Allow a step of height variation
+        // and stop where the last tread overlaps ground or roof.
+        if (dir===1 && Math.max(terrain,roof)<y-.18) {
+          ray.origin.set(p.x,y+.3,p.z);
+          assert.ok(faces.some(([a,b,c])=>ray.intersectTriangle(a,b,c,true,hit) && Math.abs(hit.y-y)<.18),
+            'open tread seam at '+[p.x,y,p.z]);
+          seams++;
+        }
         steps++;
       }
       prev = y;
     }
   }
+}
+// At the outer corner of the forest terrace, consecutive path normals
+// fan apart. Sweep across the first descending tread and back onto the
+// landing to cover the triangle between offset walking paths as well.
+const drop = east.ys.findIndex(h => h < east.ys[0]);
+assert.ok(drop>0 && drop<east.pts.length-1, 'forest landing must lead to stairs');
+const [ax,az] = east.pts[drop], [bx,bz] = east.pts[drop+1];
+const len = Math.hypot(bx-ax,bz-az), dx = (bx-ax)/len, dz = (bz-az)/len;
+for (let d=-.5; d<=.1; d+=.025) for (let side=0; side<east.w/2-.08; side+=.05) {
+  ray.origin.set(ax+dx*d+dz*side,east.ys[0]+.3,az+dz*d-dx*side);
+  assert.ok(faces.some(([a,b,c])=>ray.intersectTriangle(a,b,c,true,hit) && Math.abs(hit.y-east.ys[0])<.18),
+    'open forest landing corner at '+[d,side]);
+  seams++;
 }
 let count = 0;
 for (let s=487; s<=509; s+=.5) for (let l=-w/2+2; l<=w/2-2; l+=.5) {
@@ -197,4 +224,4 @@ for (let s=-29;s<=-7;s++) for (let l=-38;l<=40;l+=2) {
   under++;
 }
 assert.ok(under>100,'Nodeul-ro deck over junction');
-console.log('[PASS] Nodeul Island footbridge and roofs, ' + surfaces + ' rendered surfaces, '+steps+' pedestrian steps, '+count+' road samples and '+under+' underpass samples');
+console.log('[PASS] Nodeul Island footbridge and roofs, ' + surfaces + ' rendered surfaces, '+seams+' seam probes, '+steps+' pedestrian steps, '+count+' road samples and '+under+' underpass samples');

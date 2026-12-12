@@ -315,3 +315,87 @@ console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeigh
   assert.ok(peak<.085 && clearance>=5, JSON.stringify({peak,clearance}));
   console.log('PASS Nodeul-ro, samples',samples,'peak step',peak.toFixed(3),'clearance',clearance.toFixed(2));
 }
+
+// Cheongdam: both expressway directions and both Neungdong-ro ramps.
+// The northbound ramp is 970 m long and extends well outside its owner's
+// chunk. Follow the previous surface height as the car controller does.
+{
+  const cd=HAN_BRIDGE_PROFILES[18], ramps=[];
+  for (const [tx,tz] of [[14,7],[15,7],[15,8],[15,6],[16,6]]) {
+    const key=tx+','+tz;
+    self.onmessage({data:{type:'build', id:tx, key, lod:'near', buffer:read('chunks/c_'+tx+'_'+tz+'.bin'),
+      demBuf:read('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
+    assert.equal(res.type,'built');
+    ramps.push(...res.roadSegs.filter(r=>r.c===0 && r.ys));
+    coll.setRoad(key,res.road);
+    coll.setChunk(key,res.coll);
+  }
+  const from=(x,z)=>ramps.find(r=>Math.hypot(r.pts[0][0]-x,r.pts[0][1]-z)<.2);
+  const north=from(7787.04,3998.03), south=from(7863.5,3776.3);
+  assert.ok(Math.hypot(south.pts.at(-1)[0]-7765.5,south.pts.at(-1)[1]-4001.7)<.2,
+    'southbound flyover cut by the river mask');
+  const paths=[[north],[from(8120.5,3083.9),from(8097.3,3149.2),south,from(7765.5,4001.7)],
+    [from(7786.3,3993.8)],[from(7645,3832.5)]];
+  let peak=0, samples=0, clearance=Infinity;
+  for (const path of paths) for (const offset of [0,-1.4,1.4]) {
+    let prior;
+    for (const {pts,ys} of path) for (let i=1;i<pts.length;i++) {
+      const [u,v]=pts[i-1], dx=pts[i][0]-u, dz=pts[i][1]-v, len=Math.hypot(dx,dz), n=Math.ceil(len);
+      for (let k=0;k<n;k++) {
+        const x=u+dx*k/n-dz*offset/len,z=v+dz*k/n+dx*offset/len;
+        const expected=ys[i-1]+(ys[i]-ys[i-1])*k/n;
+        const y=coll.surfaceAt(x,z,prior??expected,2.8);
+        assert.ok(Math.abs(y-expected)<.15 && !coll.push({x,z},1.7,y+.6),'Cheongdam ramp '+[x,z,y,expected]);
+        peak=Math.max(peak,Math.abs(y-(prior??y)));
+        prior=y;
+        samples++;
+      }
+    }
+  }
+  // Both west approaches join the same short ramp. The east exit
+  // diverges from the opposite carriageway. Test across the chunk seams
+  // and where each vehicle envelope passes through the bridge railing.
+  const merge=from(7754.6,3996), branch=from(7781.56,4043.99);
+  const links=[[from(7488,3804.9),merge],[from(7670.2,3912.8),merge],[branch,from(7811.3,3998.2)]];
+  let branchPeak=0, checks=0;
+  for (const path of links) for (const off of [-1.4,-.7,0,.7,1.4]) {
+    let prior;
+    for (const {pts,ys} of path) for (let i=1;i<pts.length;i++) {
+      const [u,v]=pts[i-1], dx=pts[i][0]-u, dz=pts[i][1]-v;
+      const len=Math.hypot(dx,dz), n=Math.ceil(len*10);
+      assert.ok(Math.abs(ys[i]-ys[i-1])<.09*len,'Cheongdam side ramp grade');
+      for (let k=0;k<n;k++) {
+        const x=u+dx*k/n-dz*off/len,z=v+dz*k/n+dx*off/len;
+        const expected=ys[i-1]+(ys[i]-ys[i-1])*k/n;
+        const y=coll.surfaceAt(x,z,prior??expected,2.8);
+        assert.ok(Math.abs(y-expected)<.05 && !coll.push({x,z},1.7,y+.6),'Cheongdam side '+[x,z,y,expected]);
+        branchPeak=Math.max(branchPeak,Math.abs(y-(prior??y)));
+        prior=y;
+        checks++;
+      }
+    }
+  }
+  // The lower railway, upstream/downstream barriers and median stay intact.
+  for (const s of [950,968,990]) for (const l of [-14.5,0,14.5,-12,12]) {
+    if (s===968 && Math.abs(l)>14) continue;
+    const a=l+offsetAt(cd.curve,s), x=cd.x1+s*cd.ux-a*cd.uz, z=cd.z1+s*cd.uz+a*cd.ux;
+    const h=bridgeSurfaceAt(x,z,0,Math.abs(l)===12 ? 22 : Infinity);
+    assert.ok(h && pushBridgeWalls({x,z},1.7,h+.6,{}),'missing Cheongdam barrier '+[s,l]);
+  }
+  assert.ok(checks>30000 && branchPeak<.08,JSON.stringify({checks,branchPeak}));
+  console.log('PASS Cheongdam side ramps',checks,'peak step',branchPeak.toFixed(3));
+  for (const line of HAN_RIVER.rail[18]) {
+    const [x,z,h]=line.at(-2), [X,Z,H]=line.at(-1);
+    for (let i=0;i<=400;i++) {
+      const u=x+(X-x)*i/400, v=z+(Z-z)*i/400;
+      const s=(u-cd.x1)*cd.ux+(v-cd.z1)*cd.uz;
+      if (s<900) continue;
+      const rail=h+(H-h)*i/400+.47;
+      const ceil=coll.roadCeilAt(u,v,rail,rail+16);
+      assert.ok(Number.isFinite(ceil),'missing upper road at '+s);
+      clearance=Math.min(clearance,ceil-rail);
+    }
+  }
+  assert.ok(samples>9000 && peak<.15 && clearance>5.5,JSON.stringify({samples,peak,clearance}));
+  console.log('PASS Cheongdam ramps',samples,'peak step',peak.toFixed(3),'rail clearance',clearance.toFixed(2));
+}

@@ -1,6 +1,27 @@
 import assert from 'node:assert/strict';
-import { pedestrianFlow, pedestrianRoute } from '../public/npc/walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute } from '../public/npc/walking.js';
 import { cellOf } from '../public/nav/nav.js';
+
+// 강남역 주변 실제 보도 끝점 3곳의 거리와 Near 청크 1/4, 1/2, 3/4 지점 표면.
+// 1은 차도, 2는 보도, 3은 횡단보도, 0은 지면이다.
+function link(d, samples, checkRoad = true, roofAt = () => -Infinity, coverAt = () => 0) {
+  const surface = x => samples[Math.round(4 * x / d) - 1];
+  const coll = {
+    kindAt: x => surface(x) === 3 ? 1 : surface(x),
+    sidewalkAt: (x, z, detail) => surface(x) === 2 || detail === 2 && surface(x) === 3 ? .16 : -Infinity,
+  };
+  return pedestrianLink(coll, roofAt, coverAt, 0, 0, d, 0, d, checkRoad);
+}
+assert.equal(link(4.147, [1, 2, 2]), 2);
+assert.equal(link(4.350, [1, 1, 1]), 2);
+assert.equal(link(3.762, [1, 1, 1]), 2);
+assert.equal(link(3.762, [2, 2, 2]), 1);
+assert.equal(link(10, [2, 2, 2]), 1);
+assert.equal(link(10, [2, 3, 2]), 2);
+assert.equal(link(10, [1, 1, 1]), 0);
+assert.equal(link(4, [1, 1, 1], false), 1);
+assert.equal(link(4, [2, 2, 2], true, () => 4), 0);
+assert.equal(link(4, [2, 2, 2], true, undefined, () => 3), 0);
 
 const grid = { x0: 0, z0: 0, C: 1, nx: 30, nz: 1, kind: new Uint8Array(30).fill(2), cost: new Uint8Array(30).fill(20) };
 // One pulled A* segment over two roads, a narrow lane and a mapped crossing on the second road.
@@ -64,3 +85,29 @@ for (const width of [.4, .28]) {
   assert.equal(pair[1].dir, width === .4 ? -1 : 1);
 }
 console.log('[PASS] NPC pedestrian avoidance and signal gates');
+
+// A pedestrian waiting near a kerb can leave only 20 cm on the preferred
+// side. Probe both edges of a two-metre pavement, with room on the inside.
+function kerbPass(fps, edge, offset, reverse) {
+  const walker = { x:-3, z:edge*.8 }, waiting = { x:0, z:edge*(.8-offset) };
+  const people = reverse ? [waiting,walker] : [walker,waiting];
+  const flow = pedestrianFlow((x,z)=>Math.abs(z)<1);
+  const dt = 1/fps;
+  let nearest = Infinity;
+  for (let t=0; t<5*fps; t++) {
+    flow.frame(people,dt);
+    const dx = 8-walker.x, dz = edge*.8-walker.z, len = Math.hypot(dx,dz);
+    const s = flow.steer(walker,dx/len,dz/len,1.4,dt);
+    walker.x += s.fx*s.scale*dt*1.4;
+    walker.z += s.fz*s.scale*dt*1.4;
+    assert.ok(Math.abs(walker.z)<1,'left pavement during pass');
+    nearest = Math.min(nearest,Math.hypot(walker.x,walker.z-waiting.z));
+  }
+  assert.ok(walker.x>2.5,'stuck behind waiting citizen at '+[fps,edge,offset,walker.x]);
+  assert.ok(nearest>.75,'cut through waiting citizen');
+  return [walker.x,walker.z,nearest];
+}
+for (const fps of [15,30,60]) for (const edge of [-1,1]) for (const offset of [0,.2,.5]) {
+  assert.deepEqual(kerbPass(fps,edge,offset,false),kerbPass(fps,edge,offset,true));
+}
+console.log('[PASS] NPC passing a stationary pedestrian by either kerb');
