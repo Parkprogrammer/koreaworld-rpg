@@ -17,6 +17,7 @@ export function make(L) {
   const TILE = lin([0.28, 0.31, 0.3]), TIMBER = lin([0.5, 0.3, 0.18]);
   const GRASS = lin([0.36, 0.46, 0.24]), EARTH = lin([0.6, 0.52, 0.4]), WOOD = lin([0.55, 0.38, 0.22]), IRON = lin([0.18, 0.18, 0.2]), DIRT = lin([0.56, 0.47, 0.36]);
   const YEL = lin([0.92, 0.76, 0.2]), GRN = lin([0.25, 0.6, 0.35]), BLU = lin([0.2, 0.42, 0.78]), STEEL = lin([0.6, 0.6, 0.62]);
+  const LAMP_A = 600, LAMP_G = 14, LAMP_H = 4.2, LAMP_PER = 350, LAMP_MAX = 14, LAMPC = lin([0.92, 0.9, 0.82]), LED = [1, 0.84, 0.66], GLOW = 8, LMAX = 600, PX = 8, PZ = 8, LIFT = 0.29;
   const C0 = 500, isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // 자료 → 청크 키(공원 가운데) → [{ x, z, A, city, ring: [x, z, ...], props: [[k, x, z, yaw(rad)]] }]
   const index = data => {
@@ -32,8 +33,13 @@ export function make(L) {
   };
   // 반환 [{ x, y(가운데), z, yaw, s, col, p(로컬 x축 기울기), g(바닥 판 1), tree: [종류 0 느티 1 소나무, 높이, 돌림] (낮 메시 크기 0) }]
   //   기록 placeSteps.last = { parks, pavilions, gyms, benches, trees, skipped, ground(판), cells(1 m 칸) }
-  function* placeSteps({ tx, tz, bAt, rd, H, BY }) {
-    const out = [], st = { parks: 0, pavilions: 0, gyms: 0, benches: 0, trees: 0, skipped: 0, ground: 0, cells: 0 };
+  // [gpu-a shots-1214-c 울산 3] 35.5372,129.3370 공원 잔디에 띠 모양 이음선, 21시 공원 전체 캄캄(정자,놀이터 안 보임)
+  //   smooth(런타임 켬, 기본 끔): 잔디 판 색 = 풀색 × (0.97 + 0.06 × 해시(공원, 6 m 줄 묶음)). 1 m 줄마다 다른 색(0.92 ~ 1.08)이던 판이 이웃 줄과 0.02 m 겹친 같은 높이 면에서
+  //     번갈아 비쳐 줄무늬였음: 이웃 줄이 같은 색이면 겹친 면이 안 보임
+  //   lamps(런타임 켬, 기본 끔): 면 넓이 LAMP_A m² 이상 공원에 LAMP_G m 격자 점(공원 가운데 기준) 중 면 안 2.5 m 들어온 곳, 건물,길 밖, 소품 자리 2.5 m 밖에
+  //     공원등(기둥 0.14 × LAMP_H m + 머리, 넓이 LAMP_PER m²마다 하나, 많아야 LAMP_MAX). 머리 it.lh = 밤 층(block-yards와 같은 Lambert 발광 + streetlight-pools 웅덩이)
+  function* placeSteps({ tx, tz, bAt, rd, H, BY, smooth = false, lamps = false }) {
+    const out = [], st = { parks: 0, pavilions: 0, gyms: 0, benches: 0, trees: 0, skipped: 0, ground: 0, cells: 0, ...(lamps ? { lamps: 0 } : {}) };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const ok = (x, z) => !rd(x, z, 0.3, 6) && !inB(x, z);
     // 바닥: 1 m 칸(세계 축) 가운데가 면 안, 칸 가운데와 둘레 8점(귀,변 가운데 ±0.5)이 건물 밖, 가운데가 길(등급 ≤ 6) 0.55 m 밖이고 둘레 8점이 0.05 m 밖이면 칸(0.5 m보다 가는 건물 끝은 들 수 있음). 줄(z)마다 이어진 칸을 12 m 이하 판으로
@@ -50,7 +56,7 @@ export function make(L) {
         const k = Mceil((b - a) / 12);
         for (let j = 0; j < k; j++) {
           const s0 = a + (b - a) * j / k, s1 = a + (b - a) * (j + 1) / k, l = s1 - s0, y0 = top(s0, z), y1 = top(s1, z), cx = (s0 + s1) / 2;
-          const col = t ? EARTH : GRASS.map(v => v * (0.92 + 0.16 * hash(Math.round(cx * 3) + 11, Math.round(z * 3))));
+          const col = t ? EARTH : GRASS.map(v => v * (smooth ? 0.97 + 0.06 * hash(Math.round(pk.x) + 5, Mfloor(z / 6)) : 0.92 + 0.16 * hash(Math.round(cx * 3) + 11, Math.round(z * 3))));
           out.push({ x: cx, y: (y0 + y1) / 2 - 0.15, z, yaw: PI / 2, s: [1.02, 0.3, l + 0.02], col, p: -Matan2(y1 - y0, l), g: 1 });
           st.ground++;
         }
@@ -115,6 +121,25 @@ export function make(L) {
         }
       }
       if (pk.ring.length >= 6) yield* ground(pk);
+      if (lamps && pk.ring.length >= 6 && pk.A >= LAMP_A) {
+        const R = pk.ring, inR = (x, z) => pip(x, z, R) && [[2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([a, b]) => pip(x + a, z + b, R));
+        const P = pk.props.map(q => [q[1], q[2]]), cap = Mmin(LAMP_MAX, Mceil(pk.A / LAMP_PER));
+        let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+        for (let i = 0; i < R.length; i += 2) { x0 = Mmin(x0, R[i]); x1 = Mmax(x1, R[i]); z0 = Mmin(z0, R[i + 1]); z1 = Mmax(z1, R[i + 1]); }
+        const cand = [];
+        for (let gx = pk.x - Mceil((pk.x - x0) / LAMP_G) * LAMP_G; gx <= x1; gx += LAMP_G) for (let gz = pk.z - Mceil((pk.z - z0) / LAMP_G) * LAMP_G; gz <= z1; gz += LAMP_G) {
+          if (!inR(gx, gz) || !ok(gx, gz) || !ok(gx + 0.6, gz) || P.some(([a, b]) => Mhypot(a - gx, b - gz) < 2.5)) continue;
+          cand.push([Mhypot(gx - pk.x, gz - pk.z), gx, gz]);
+        }
+        cand.sort((a, b) => a[0] - b[0]);
+        for (const [, x, z] of cand.slice(0, cap)) {
+          const g = H(x, z), yaw = hash(Math.round(x * 2), Math.round(z * 2)) * 2 * PI;
+          out.push({ x, y: g + LAMP_H / 2, z, yaw, s: [0.14, LAMP_H, 0.14], col: IRON });
+          out.push({ x: x + Msin(yaw) * 0.3, y: g + LAMP_H - 0.05, z: z + Mcos(yaw) * 0.3, yaw, s: [0.06, 0.06, 0.6], col: IRON });
+          out.push({ x: x + Msin(yaw) * 0.55, y: g + LAMP_H - 0.15, z: z + Mcos(yaw) * 0.55, yaw, s: [0.36, 0.16, 0.36], col: LAMPC, lh: 1 });
+          st.lamps++;
+        }
+      }
     }
     placeSteps.last = st;
     return out;
@@ -144,13 +169,52 @@ export function make(L) {
       const BY = index(d);
       inner = createStreetProps({
         ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 16000, radius: [450, 280], move: 60, target: 'coll', col: true,
-        compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, BY }) : []; },
-        write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
-        onRebuild: placed => plant(placed),
+        compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true }) : []; },
+        // 공원등 머리(lh)는 상자 메시에선 0 크기(자리만), 밤 층이 그림
+        write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
+        onRebuild: placed => { plant(placed); lit = placed.filter(it => it.lh); dirty = true; },
         onDispose: () => { for (const f of freeT) f(); freeT = []; },
       });
       // 메시 이름(gpu-a 촬영,__game 장면 검색용)
       inner.mesh.name = 'small-parks';
+    };
+    // 밤 층(block-yards.js 그대로: 머리 Lambert 발광 = GLOW × 길 가로등 uGlow, 웅덩이 = streetlight-pools 재질). 첫 공원등이 생길 때 만듦
+    const { scene } = o, Hh = o.heightAt;
+    let heads = null, hm = null, hg = null, pg = null, pools = null, src = null, lit = [], dirty = false;
+    const RING = Array.from({ length: 8 }, (_, i) => [Mcos(i * PI / 4), Msin(i * PI / 4)]);
+    const poolAt = it => {
+      const g = Hh(it.x, it.z);
+      for (const k of [1, 0.8, 0.6, 0.45]) if (RING.every(([u, v]) => Math.abs(Hh(it.x + u * PX * k, it.z + v * PZ * k) - g) <= 0.35)) return { x: it.x, y: g + LIFT, z: it.z, k };
+      return null;
+    };
+    const glow = () => src?.material?.uniforms?.uGlow?.value || 0;
+    const night = () => {
+      if (!heads && lit.length && scene) {
+        hm = new THREE.MeshLambertMaterial({ color: new THREE.Color(...LAMPC), emissive: new THREE.Color(...LED), emissiveIntensity: 0 });
+        hg = new THREE.BoxGeometry(1, 1, 1);
+        heads = new THREE.InstancedMesh(hg, hm, LMAX); heads.name = 'small-park-lamp-heads'; heads.count = 0; heads.visible = false; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heads);
+        pg = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2); pg.deleteAttribute('uv'); pg.deleteAttribute('normal');
+      }
+      if (!heads) return;
+      if (!src) {
+        src = scene.getObjectByName?.('streetlight-pools') || null;
+        if (src?.material) { pools = new THREE.InstancedMesh(pg, src.material, LMAX); pools.name = 'small-park-light-pools'; pools.count = 0; pools.visible = false; pools.renderOrder = src.renderOrder; pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(pools); dirty = true; }
+      }
+      const gl = glow();
+      if (dirty && gl > 0.01) {
+        heads.count = 0;
+        for (const it of lit) { if (heads.count >= LMAX) break; heads.setMatrixAt(heads.count++, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); }
+        heads.instanceMatrix.needsUpdate = true; heads.computeBoundingSphere();
+        if (pools && Hh) {
+          pools.count = 0;
+          for (const it of lit) { const p = pools.count < LMAX && poolAt(it); if (p) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y, p.z), Q.identity(), S.set(PX * p.k, 1, PZ * p.k))); }
+          pools.instanceMatrix.needsUpdate = true; pools.computeBoundingSphere();
+        }
+        dirty = false;
+      }
+      hm.emissiveIntensity = GLOW * gl;
+      heads.visible = heads.count > 0 && gl > 0.01;
+      if (pools) pools.visible = pools.count > 0 && gl > 0.01;
     };
     if (data) build(data);
     const ask = () => {
@@ -158,9 +222,9 @@ export function make(L) {
       import('./small-parks-data.js').then(m => build(m.SMALL_PARKS)).catch(() => {}).finally(() => { loading = false; });
     };
     return {
-      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy; }, get mesh() { return inner?.mesh; }, get trees() { return freeT.length; },
-      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); },
-      dispose() { dead = true; inner?.dispose(); },
+      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy; }, get mesh() { return inner?.mesh; }, get trees() { return freeT.length; }, get heads() { return heads; }, get pools() { return pools; },
+      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); night(); },
+      dispose() { dead = true; inner?.dispose(); if (heads) { scene.remove(heads); hg.dispose(); hm.dispose(); pg.dispose(); } if (pools) { scene.remove(pools); pools.dispose?.(); } },
     };
   };
   return { index, placeSteps, place: o => run(placeSteps(o)), create };

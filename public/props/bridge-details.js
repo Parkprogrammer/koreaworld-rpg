@@ -7,6 +7,8 @@
 //   상판 양 끝 6m 안, 틈 자리(±1m)는 뺌. 머리 항목 lh = 1(밤 층), 웅덩이 = 상판 위(가로 폭에 맞게 줄임, 앞뒤 높이 차 0.3m 넘으면 없음)
 // 메시: 단위 상자 bridge-details 1개(DC +1) + 밤에만 머리 bridge-lamp-heads, 웅덩이 bridge-light-pools(길 가로등 웅덩이 재질 같이 씀). 충돌체 없음. 지방 청크(manifest에 없는 청크)만
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
+// [gpu-a shots-1214-a 광안리 1] 바다 현수교 히어로(광안대교, public/props/sea-bridges.js)도 이 층이 같이 그림(번들 그대로)
+import { make as makeSeaBridges } from './sea-bridges.js';
 export function make(L) {
   const { THREE, createStreetProps, run, mergeParts } = L;
   const { hypot: Mhypot, atan2: Matan2, max: Mmax, min: Mmin, abs: Mabs } = Math;
@@ -120,7 +122,7 @@ export function make(L) {
     };
   };
   const create = o => {
-    const night = nightLayer(o), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1), v = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), c = new THREE.Color();
+    const sea = makeSeaBridges(L).create(o), night = nightLayer(o), q = new THREE.Quaternion(), qp = new THREE.Quaternion(), AY = new THREE.Vector3(0, 1, 0), AZ = new THREE.Vector3(0, 0, 1), v = new THREE.Vector3(), sc = new THREE.Vector3(), m4 = new THREE.Matrix4(), c = new THREE.Color();
     const inner = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX, radius: [600, 360], move: 60, target: 'coll', col: true,
       compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps(ctx) : []; },
@@ -130,8 +132,8 @@ export function make(L) {
     });
     inner.mesh.name = 'bridge-details';
     return {
-      get items() { return inner.items; }, get busy() { return inner.busy; }, get mesh() { return inner.mesh; }, get night() { return night; },
-      update(t, p) { inner.update(t, p); night.update(); }, dispose() { inner.dispose(); night.dispose(); },
+      get items() { return inner.items; }, get busy() { return inner.busy; }, get mesh() { return inner.mesh; }, get night() { return night; }, get sea() { return sea; },
+      update(t, p) { inner.update(t, p); night.update(); sea.update(p); }, dispose() { inner.dispose(); night.dispose(); sea.dispose(); },
     };
   };
   return { elevSegs, placeSteps, place: o => run(placeSteps(o)), create };

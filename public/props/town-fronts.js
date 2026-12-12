@@ -35,7 +35,7 @@ export function isDowntownEdge(b, hh, mx, mz, bf, hash) {
 // [gpu-a shots-1213-v 송도 5] 신도시 고층 사무동(송도 37.3900,126.6380): 워커 상가 띠가 둘레에 하나도 없어 1층이 위층과 같은 유리였음.
 //   상업(k 3) 탑 높이 DT_TH ~ DT_THMAX m, 바닥 상자 DT_TA m² 이상이면 띠 면 수와 상관없이 도심 변(저층부 가게, 추정)
 //   [gpu-a shots-1213-w 부산 센텀 4] 높고 가는 동(k 1)도 바닥 상자 DT_TA1 m² 이상(아파트 한 동보다 훨씬 큰 주상복합 저층부, 35.1705,129.1325)이면 같음
-export const DT_TH = 25, DT_THMAX = 250, DT_TA = 1500, KA = 150, KH = 9, KR = 12, DT_TA1 = 8000, SIGN_GLOW = 1.4, SIGN_LED = [1, 0.9, 0.72];
+export const BB_H = 6, BB_A = 8000, BB_L = 40, BB_P = 0.8, DT_TH = 25, DT_THMAX = 250, DT_TA = 1500, KA = 150, KH = 9, KR = 12, DT_TA1 = 8000, SIGN_GLOW = 1.4, SIGN_LED = [1, 0.9, 0.72];
 export function isDowntownEdgeX(b, hh, mx, mz, bf, hash) {
   if (isDowntownEdge(b, hh, mx, mz, bf, hash)) return true;
   const fa = (b.x1 - b.x0) * (b.z1 - b.z0);
@@ -77,7 +77,8 @@ export function make(L) {
   // 기록 placeSteps.last = { dtEdges, dtCells, dtVacant }(도심 변,칸,빈 가게 수)
   // mode: 'town'(기본, 읍내 규칙만: 예전과 같음) / 'dt'(도심 상가 거리 1층만) / 'all'(읍내 + 도심, 예전 런타임 층 그대로)
   //   / 'dtx'(넓힌 도심: dt + 골목 변 lane + 밀집 k 2 중층, gpu-a shots-1213-t) / 'strip'(띠 칸 아래 전면만) / 'full'(읍내 + dtx + strip)
-  //   / 'kiosk'(넓은 판 가운데 외딴 작은 건물 1층만, gpu-a shots-1213-w) / 'fullk'(런타임 층: full + kiosk)
+  //   / 'kiosk'(넓은 판 가운데 외딴 작은 건물 1층만, gpu-a shots-1213-w) / 'fullk'(full + kiosk)
+  //   / 'bigbox'(큰 상자 상가 긴 변만, gpu-a shots-1214-c) / 'fullb'(런타임 층: fullk + bigbox)
   function* placeSteps({ tx, tz, coll: own, bAt, rd, H, shop, mode = 'town', cover, ter }) {
     const out = [], bf = bandFaces(shop);
     let dtEdges = 0, dtCells = 0, dtVacant = 0;
@@ -100,7 +101,9 @@ export function make(L) {
     };
     const onCarr = (x, z) => rd(x, z, -0.3, 5, 0, 1);
     let k = 0;
-    const XM = mode === 'dtx' || mode === 'full' || mode === 'fullk';
+    const XM = mode === 'dtx' || mode === 'full' || mode === 'fullk' || mode === 'fullb';
+    // 큰 상자 상가(mode 'bigbox','fullb'): 아래 BB 규칙
+    const BBM = mode === 'bigbox' || mode === 'fullb', clearBB = (b, mx, mz, nx, nz) => [0.5, 1.5, 3, 4.5, 6].every(d => !inO(b, mx + nx * d, mz + nz * d) && !onCarr(mx + nx * d, mz + nz * d));
     for (const b of own) {
       if (++k % 32 === 0) yield;
       // k 1(높고 가는 동)은 넓힌 모드에서 바닥 상자 DT_TA1 m² 이상(주상복합 저층부, isDowntownEdgeX)만
@@ -123,14 +126,17 @@ export function make(L) {
         // [gpu-a shots-1213-s 울산 2, 창원 3] 울산 삼산동,창원 상남동 같은 계획 도심은 큰 가구(블록) 안 길 자료가 없어 상가,사무동 1층이 길이 아니라
         //   블록 안 넓은 포장 마당을 봄: 도심 변은 길 대신 앞 0.5 ~ PLAZA m가 다른 건물,길 밖이고 PLAZA m 끝이 포장 지면(cover 0, ctx.cover 없으면 늘)이어도 됨
         // dtx,full: 넓힌 판정(isDowntownEdgeX) + 마당이 막히면 lane(길 등급 1 ~ 9가 LANE 앞)
-        const X = mode === 'dtx' || mode === 'full' || mode === 'fullk';
+        const X = mode === 'dtx' || mode === 'full' || mode === 'fullk' || mode === 'fullb';
         let dt = (X ? isDowntownEdgeX : isDowntownEdge)(b, hh, mx, mz, bf, hash) && (onRoad ? clearFront(b, mx, mz, nx, nz) : clearPlaza(b, mx, mz, nx, nz) || X && LANE.some(d => rd(mx + nx * d, mz + nz * d, 0, 9, 1, 1)) && clearFront(b, mx, mz, nx, nz, 1));
         // [gpu-a shots-1213-w 부산 센텀 1] 넓은 판 가운데 외딴 작은 건물(35.1685,129.1345 큰 유리동 앞 2층 상자 하나): 판매점,카페 1층(mode 'kiosk','fullk')
         //   바닥 상자 KA m² 이하, 높이 2.8 ~ KH m, 상자 둘레 KR m 8점이 다른 건물 밖(외딴), 변 앞 0.5 ~ 6 m가 다른 건물,길 밖이고 6 m 끝이 포장(덮개 0) 또는 돌 광장(6)
-        if (mode === 'kiosk') dt = false;
-        if (!dt && (mode === 'kiosk' || mode === 'fullk') && hh >= 2.8 && hh <= KH && kiosk(b) && clearKiosk(b, mx, mz, nx, nz)) dt = true;
+        if (mode === 'kiosk' || mode === 'bigbox') dt = false;
+        if (!dt && (mode === 'kiosk' || mode === 'fullk' || mode === 'fullb') && hh >= 2.8 && hh <= KH && kiosk(b) && clearKiosk(b, mx, mz, nx, nz)) dt = true;
+        // [gpu-a shots-1214-c 창원 4] 큰 상자 상가(35.2220,128.6825 동쪽 14 m, 바닥 상자 2.2 ha 대형 매장): 주차장 쪽 118 m 긴 변에 워커 상가 띠도 길도 없어 1층이 회색 맨벽
+        //   k 3, 높이 BB_H ~ DT_TH m, 바닥 상자 BB_A m² 이상, 변 BB_L m 이상, 앞 0.5 ~ 6 m가 다른 건물,차도 밖이면 도심 칸(유리,간판,차양)과 같게. 변마다 해시 < BB_P
+        if (!dt && BBM && b.k === 3 && hh >= BB_H && hh < DT_TH && L0 >= BB_L && (b.x1 - b.x0) * (b.z1 - b.z0) >= BB_A && hash(mx * 0.83 - 7, mz * 1.29 + 2) < BB_P && clearBB(b, mx, mz, nx, nz)) dt = true;
         if (!dt && !onRoad) continue;
-        if (dt ? mode === 'town' : mode === 'dt' || mode === 'dtx' || mode === 'kiosk' || hash(mx * 1.37 + 3, mz * 1.91 - 5) >= 0.75 || hh < 2.8 || hh > 8.5) continue;
+        if (dt ? mode === 'town' : mode === 'dt' || mode === 'dtx' || mode === 'kiosk' || mode === 'bigbox' || hash(mx * 1.37 + 3, mz * 1.91 - 5) >= 0.75 || hh < 2.8 || hh > 8.5) continue;
         if (dt) dtEdges++;
         const yaw = Matan2(nx, nz), sb = Mmax(1, Mround(L0 / 4.5)), w = L0 / sb;
         // 로컬 (a: 변 방향, d: 벽 앞, y) → 항목. 상자 로컬 x = (nz, −nx)(정면에서 본 오른쪽), z = 바깥. 글자 판도 같은 축이라 x 배율은 늘 양수(거울 없음)
@@ -193,7 +199,7 @@ export function make(L) {
     //   문 자리(문 가운데 ±0.6 m)는 비움. 벽 앞 0.02 ~ 0.08 m(셔터 함 0 ~ 0.26 m 아래, 밤 셔터 0.1 m 뒤). 밤에 셔터 내리는 칸의 유리는 낮만(ph 2)
     let stripCells = 0;
     const stripV = [0, 0];
-    if ((mode === 'full' || mode === 'fullk' || mode === 'strip') && shop && SF()) {
+    if ((mode === 'full' || mode === 'fullk' || mode === 'fullb' || mode === 'strip') && shop && SF()) {
       const sfi = yield* SF().placeSteps({ shop, rd, bAt, H, ter: ter || (() => true), rm: [], tx, tz, kr: true });
       const doors = sfi.filter(it => it.t === 0 && it.s[2] < 0), shut = sfi.filter(it => it.t === 1 && it.ph !== 2);
       let k = 0;
@@ -309,7 +315,7 @@ export function make(L) {
     };
     const api = createStreetProps({
       ...o, geometry: buildGeometry(), maxCount: MAX[0], radius: [220, 140], move: 40, target: 'coll', withShop: true, col: true,
-      compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, mode: 'fullk', cover: o.coverAt }) : []; }, write: () => {}, onRebuild: draw,
+      compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt }) : []; }, write: () => {}, onRebuild: draw,
       onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); },
     });
     const up = api.update;
