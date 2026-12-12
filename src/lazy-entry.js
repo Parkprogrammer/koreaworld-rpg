@@ -52,7 +52,10 @@ export function createLazy(A) {
   ] = A;
   const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow };
 
-  const shotBlocked = (x, z, eye) => { const y = heightAt(x, z) + eye, w = coll.push(_shotP.set(x, y, z), .3, y); return coll.roofAt(x, z, Infinity) > y || !!(w && !w.b?._landmark); };
+  // [BLDG-A] V69 shot eye clearance SHOT_CLR m from walls and prop colliders taller than the eye (gpu-a shots: Suwon 37.2762,127.0180 and
+  //   37.2778,127.0160 the camera 1 m from a wall, Gangneung 37.7560,128.8975 a pillar 1 m away); closer spots move out like blocked ones
+  const SHOT_CLR = 1.2;
+  const shotBlocked = (x, z, eye) => { const y = heightAt(x, z) + eye, w = coll.push(_shotP.set(x, y, z), SHOT_CLR, y); return coll.roofAt(x, z, Infinity) > y || !!(w && !w.b?._landmark); };
   const shotClear = (x, z, eye, h, p = 0, fov = 65) => {
     const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect), tp = Mtan(p);
     for (let k = -2; k <= 2; k++) {

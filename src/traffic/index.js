@@ -760,6 +760,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-A] 14 blueBus (V46): city buses parked in rows at regional bus depots at night (public/data/depot-veh, scripts/bake-bus-depots.mjs)
   const PK_K = ['sedan', 'sedan_l', 'suv', 'suv_mid', 'kcar_box', 'ev', 'truck', 'dump', 'excav', 'taxi', 'delivery'].concat('coach', 'mixer', 'crane', 'blueBus', 'schoolvan'), PK_N = lowSpec ? 3 : 10, PK_A = lowSpec ? 0 : 12, pkIM = [], pkT = new Map(), parked = [], PKE = { L: 1 };
   let pkX = NaN, pkZ = NaN, pkL, pkN, pkAV = 0, pkAN = 0, pkAP = 0;
+  // [BLDG-A] V68 spawn clearing: the spot of the last teleport (shot or spawn); parked slots within PK_CLR m of it stay empty
+  //   (gpu-a shots-1214-c Changwon Sangnam 35.2245,128.6822: the shot landed in a dense yard lot and black car bodies filled most of the
+  //   view; shots-1214-e Pohang 36.0575,129.3765: the eye inside a parked car). Only plain parking (kerbside parking files and the yard and
+  //   apartment stalls), not taxi ranks, share cars, depots or lot actors placed for their own purpose. A fixed spot, so walking on never
+  //   makes a car appear or vanish
+  let pkSX = NaN, pkSZ = NaN; const PK_CLR = 9, pkClr = (x, z) => (x - pkSX) ** 2 + (z - pkSZ) ** 2 < PK_CLR * PK_CLR;
   // [BLDG-A] V48 school buses and hagwon vans (refreshParked): hour band key, school-yards mesh (looked up every 2 s), hagwon hubs
   //   (public/data/hagwon-hubs.bin, scripts/bake-hagwon-hubs.mjs) in 1 km cells
   let pkKB = -1, pkYT = -1e9, pkYM = null, pkHG = null, pkHGP = null;
@@ -2492,7 +2498,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         const o = 8 + i * 6, x = X * T + t.getUint16(o, true) * q, z = Z * T + t.getUint16(o + 2, true) * q, d = (x - px) ** 2 + (z - pz) ** 2, kb = t.getUint8(o + 5) & 127;
         // [BLDG-A] V48 in the evening 30 % of roadside car spots within 150 m of a hagwon hub hold a yellow hagwon van (kind 15) instead
         const kj = eve && D === 'parking-kr' && kb < 6 && hagwonNear(x, z) && hashSeed(Mround(x * 4) + 11, Mround(z * 4)) < 0.3 ? 15 : kb;
-        if (d < 28900 && !(D === 'parking-kr' && nearJn(x, z)) && (!CF || D === 'parking' || CF.parkOk(x, z)) && (kb === 11 ? !pkN : kb === 10 || kb === 14 ? pkN : true)) best[kj]?.push([unseen(x, z, px, pz) ? d * 4 : d, x, z, t.getUint8(o + 4) * Math.PI / 128, undefined, t.getUint8(o + 5) >> 7, undefined, D === 'parking-kr']);
+        if (d < 28900 && !(D === 'parking-kr' && nearJn(x, z)) && (!CF || D === 'parking' || CF.parkOk(x, z)) && !((D === 'parking' || D === 'parking-kr') && pkClr(x, z)) && (kb === 11 ? !pkN : kb === 10 || kb === 14 ? pkN : true)) best[kj]?.push([unseen(x, z, px, pz) ? d * 4 : d, x, z, t.getUint8(o + 4) * Math.PI / 128, undefined, t.getUint8(o + 5) >> 7, undefined, D === 'parking-kr']);
       }
     }
     // [BLDG-A] regional apartment complex stalls (public/props/apt-grounds.js scene.userData.aptStalls, procedural estimate): a stable
@@ -2501,7 +2507,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // plus PK_A more per car kind while stalls are handed over (desktop 12, low spec 0): a big complex has 150+ stalls within 60 m.
     const AS = krN ? scene?.userData?.aptStalls : null; pkAN = pkAP = 0;
     if (AS) for (const arr of AS.values()) for (const s of arr) {
-      const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d >= 28900 || hashSeed(Mround(s.x * 4), Mround(s.z * 4)) >= (pkN ? 0.85 : 0.35)) continue;
+      const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d >= 28900 || pkClr(s.x, s.z) || hashSeed(Mround(s.x * 4), Mround(s.z * 4)) >= (pkN ? 0.85 : 0.35)) continue;
       const u = hashSeed(Mround(s.z * 4) + 7, Mround(s.x * 4) + 3), j = u < 0.3 ? 0 : u < 0.45 ? 1 : u < 0.6 ? 2 : u < 0.75 ? 3 : u < 0.9 ? 4 : 5;
       best[j].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); pkAN++;
     }
@@ -2846,7 +2852,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   return {
     siren,
     root, graph, agents, parked, wanted, update, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!APM?.on; }, get apm() { return APM; }, breakables, setBreakableLayers: l => breakables.setLayers(l), nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
-    onTeleport(pos) { ridingAgent = null; lastLightPx = NaN; refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
+    onTeleport(pos) { ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2
     tlS,
     vehOf(e) { const L = lights[e?.el]; return L ? signalPhaseState(L, simTime, e.ea, _sigOut).veh + ((L[6] ?? 1) & 1) * 2 : -1; },

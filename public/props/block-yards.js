@@ -29,7 +29,7 @@ export function make(L) {
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
-  //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }] }
+  //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
   // ex = [[x, z, 반경]](뺄 둘레), parks = [[x0, z0, x1, z1, 고리(세계 x, z, ...)]](뺄 공원 면)
   // mk = apt-lots 구역 원(circlesOf 형식 [{ x, z, r }])
   // trunks = [x, z, ...](청크 숲 나무 줄기 자리, 4. 녹지 길이 피함; 없으면 안 피함)
@@ -37,7 +37,7 @@ export function make(L) {
   // plazas = 5. 돌 광장(덮개 6) 화분 나무,의자,가로등 + 6. 작은 잔디 조각 연석(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로)
   // lots = 농경지 덮개(11) 빈 땅도 녹지로(4. lot: 나무 줄,울타리; 런타임 층은 켬, 기본 끔이라 예전 호출은 예전 녹지 그대로)
   function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false }) {
-    const out = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
+    const out = [], benchQ = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
     // 1. 막힘 칸과 거리(m, chamfer 2 / 2.83)
@@ -99,8 +99,10 @@ export function make(L) {
       }
       if (!dense(cx, cz, 100)) { rec.rej.few++; continue; }
       // 넓힘
-      const wide = [...cells];
-      for (const q of cells) yardOf[q] = id;
+      // [BLDG-A] V68 앞 마당이 넓힘으로 이미 가진 칸은 그 마당 것(덮어쓰면 앞 마당이 이미 놓은 칸 줄 위에 이 마당 칸 줄,나무,의자가 겹쳤음:
+      //   gpu-a shots-1214-c 창원 상남, 서로 다른 마당 칸 230쌍이 2.3 m 안). 칸을 다 앞 마당에 내준 덩어리도 마당 기록은 남음(놓을 것은 없음)
+      const wide = cells.filter(q => !yardOf[q]);
+      for (const q of wide) yardOf[q] = id;
       for (let k = 0; k < wide.length; k++) { const q = wide[k], i = q % n, j = (q - i) / n; for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; const r = jj * n + ii; if (!yardOf[r] && D[r] >= WIDE && !EXM[r] && own0(r)) { yardOf[r] = id; wide.push(r); } } }
       // 주축(속 칸 좌표 주성분)
       let sxx = 0, szz = 0, sxz = 0;
@@ -108,6 +110,14 @@ export function make(L) {
       const th = 0.5 * Matan2(2 * sxz, sxx - szz), ux = Math.cos(th), uz = Math.sin(th), vx = -uz, vz = ux;
       rec.yards.push({ x: cx, z: cz, cells: cells.length });
       yield* layout(id, cx, cz, ux, uz, vx, vz, wide);
+    }
+    // [BLDG-A] V68 줄 끝 의자는 모든 마당 칸을 놓은 뒤에 둔다: 의자(가운데, 길이 양끝 0.8 m)가 어느 마당의 칸(2.5 × 5 m + 0.3 m)에든 들면 없음.
+    //   이웃 마당 칸이나 같은 줄 다음 칸 묶음(막힌 칸 하나 건너, 나중에 놓임) 위에 의자가 섰음(gpu-a shots-1214-c 창원 상남 35.2245,128.6822 /
+    //   35.2240,128.6795: 주차 칸 선 위, 차 사이 나무 의자)
+    for (const b of benchQ) {
+      const hit = (px, pz) => rec.stalls.some(t => { const dx = px - t.x, dz = pz - t.z; if (dx * dx + dz * dz > 16) return false; const c = Math.cos(t.yaw), sn = Math.sin(t.yaw); return Mabs(dx * sn + dz * c) < 2.8 && Mabs(dx * c - dz * sn) < 1.55; });
+      if ([-0.8, 0, 0.8].some(k => hit(b.x + b.ux * k, b.z + b.uz * k))) { rec.benchOff++; continue; }
+      out.push(...b.parts); rec.benches++;
     }
     // 앞마당 속(plazas): 마당 칸 아니고 거리 FCD m 이상인 칸 덩어리 FCMIN칸 이상, 도심(100 m)
     if (plazas) {
@@ -181,11 +191,11 @@ export function make(L) {
                 const ub = ue + e * 1.3, vb = ra + sv * 1.2, [bx, bz] = W(ub, vb);
                 if (dAt(bx, bz) < 1.2 || !inY(bx, bz)) continue;
                 const g = H(bx, bz);
-                const bb = (du, dv, y, s, col) => { const [x, z] = W(ub + du, vb + dv); out.push({ x, y: g + y, z, yaw: Matan2(ux, uz), s, col }); };
+                const parts = [], bb = (du, dv, y, s, col) => { const [x, z] = W(ub + du, vb + dv); parts.push({ x, y: g + y, z, yaw: Matan2(ux, uz), s, col }); };
                 bb(0, 0, 0.45, [0.4, 0.06, 1.6], WOOD);
                 bb(0, sv * 0.2, 0.7, [0.05, 0.4, 1.6], WOOD);
                 for (const du of [-0.6, 0.6]) bb(du, 0, 0.22, [0.36, 0.44, 0.06], IRON);
-                rec.benches++;
+                benchQ.push({ x: bx, z: bz, ux, uz, parts });
               }
             }
             a = b + 1;
