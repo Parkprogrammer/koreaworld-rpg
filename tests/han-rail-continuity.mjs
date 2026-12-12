@@ -1,5 +1,8 @@
 // Cross-check the baked beams against the live Seoul and regional rail tiles.
 import assert from 'node:assert/strict';
+import { Scene, Raycaster, Vector3 } from 'three';
+import { buildHanRiverSystem, setHanRiverData } from '../src/hanriver.js';
+import { SEOUL_ORIGIN } from '../src/districts.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { airportRun, tileApproach, spans } from '../public/props-ext/han-tracks.js';
 import { heightAt } from '../scripts/bake-props.mjs';
@@ -63,3 +66,32 @@ for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
 assert.equal(matched,34);
 assert.equal(portals,2);
 console.log('[PASS] Han rail spans, 34 elevated approaches and 2 tunnel portals');
+
+// Loading the records alone cannot catch a rail dropped from the low-spec
+// render. Probe visible triangles with neither bank's local tile present.
+setHanRiverData(river);
+const system = buildHanRiverSystem(new Scene(), SEOUL_ORIGIN);
+system.update(0, null, 'night', true);
+const targets = [];
+system.group.traverseVisible(o => { if (o.isMesh) targets.push(o); });
+const ray = new Raycaster(new Vector3(), new Vector3(0,-1,0), 0, .4);
+let probes = 0;
+for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
+  for (let j=1; j<path.length; j++) {
+    const [x,z,h] = path[j-1], [X,Z,H] = path[j];
+    const length = Math.hypot(X-x,Z-z);
+    // Both rail heads at standard gauge and the bed at each joint and midpoint.
+    for (const t of [0,.5,1]) for (const offset of [-.7175,0,.7175]) {
+      const px = x+(X-x)*t-(Z-z)*offset/length;
+      const pz = z+(Z-z)*t+(X-x)*offset/length;
+      const y = h+(H-h)*t+(offset ? .47 : .3);
+      ray.ray.origin.set(px,y+.2,pz);
+      const hits = ray.intersectObjects(targets,false);
+      assert.ok(hits.some(hit => Math.abs(hit.point.y-y)<.005),
+        'missing low-spec rail surface '+[id,j,px,pz,y,offset]);
+      probes++;
+    }
+  }
+}
+system.dispose();
+console.log('[PASS] Low-spec Han crossings, rail and bed probes',probes);

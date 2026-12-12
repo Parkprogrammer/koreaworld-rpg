@@ -26,6 +26,14 @@ export function steeringLimit(speed, wheelbase, lock) {
   return Math.min(lock, 6.8 * wheelbase * (1 + speed / 30) / Math.max(1, speed * speed));
 }
 
+// 짧은 연결로에서 차체가 회전하기 전에는 기준 곡선의 투영 간격이
+// 실제 간격보다 작아진다. 외접원 사이만큼은 어느 방향으로 틀어도
+// 비어 있으므로 정지한 차 앞에서 천천히 진행한다. 여유 0.5m는 추정.
+export function turnClearance(gap, spacing, dx, dz, hl, hw, otherHL, otherHW) {
+  const free = Math.hypot(dx, dz) - Math.hypot(hl, hw) - Math.hypot(otherHL, otherHW);
+  return Math.max(gap, Math.min(spacing + .5, free));
+}
+
 export function createAutopilot(X) {
   const { min, max, abs, sqrt, hypot, sin, cos, atan2, acos, floor, ceil, sign } = Math;
   const FREE = [22, 19, 16, 13.5, 10], A_MAX = 1.6, B_COMF = 2.2, A_LAT = 2.4, T_GAP = 1.3, S0 = 2.2, STEP = 2.5;
@@ -98,7 +106,13 @@ export function createAutopilot(X) {
           const b = best.get(c); if (!b || d < b[1]) best.set(c, [s < 4 ? 0 : s, d]);
         }
       }
-      for (const [c, [s]] of best) if (!r.some(q => q[0] === c)) r.push([c, s]);
+      // 광화문처럼 분리도로가 짧은 연결로를 거쳐 같은 방향으로 이어지면
+      // 다음 간선 시작점으로 바로 뛰는 가상 T자 연결을 만들지 않는다.
+      // 진행 방향 차이 약 20도까지를 직진으로 추정한다. 중간 합류는 유지한다.
+      for (const [c, [s]] of best) {
+        if (!r.some(([link]) => link === c || s === 0 && c.sep && link.sep && link.v === c.u &&
+            link.dx1 * c.dx0 + link.dz1 * c.dz0 > .94)) r.push([c, s]);
+      }
     }
     // 유턴: 중앙분리 도로가 신호 교차로에서 끝나면 바로 왼쪽(8~32 m) 반대 방향 차도로 돌아 들어갈 수 있다(내비처럼 가까운 유턴을 경로에 넣는다).
     // 실제 유턴 허용 표시 자료가 없어 AI 유턴(street-traffic.js partnerOf)과 같은 규칙으로 추정한다. 고속,도시고속(c0)은 뺀다.
@@ -691,7 +705,10 @@ export function createAutopilot(X) {
         const vl = car ? vx * rtx[bk] + vz * rtz[bk] : 0;
         // 예측: 그 시각에 내가 그 지점 근처(1초 안)에 있을 때만. 같은 방향으로 띠 안에 있는 차는 tau 0이 본다.
         if (tau && (abs(along / max(spd, 2.5) - tau) > 1.1 || vl > ov * 0.8)) continue;
-        const gap = along - hl - olen;
+        let gap = along - hl - olen;
+        if (car && !tau && spd < 2 && ov < .3 && gap < S0 + .5 && fx * rtx[bk] + fz * rtz[bk] < .7) {
+          gap = turnClearance(gap, S0, qx - c.pos.x, qz - c.pos.z, hl, wid() * .5, olen, ow);
+        }
         // 옆이나 뒤에 붙은 것(차체가 이미 나란히 겹침)은 서도 소용없다: 앞에 있는 것만 본다.
         if (gap < -1) continue;
         if (!lead || gap < lead[0]) lead = [gap, max(-3, vl), S0, o.pk ? { ...o } : o, tau];

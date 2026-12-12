@@ -228,7 +228,9 @@ export function createMotion(THREE, opt = {}) {
         phone.rotation.set(.58 - stroke * .06, -.08, -.03);
         const grip = sm((lift - .7) / .3);
         aimHand(wL, wL.getObjectByName('Index3L'), phone.localToWorld(_tg.set(-.035, .05, .024)), grip);
-        aimHand(wR, wR?.getObjectByName('Index3R'), phone.localToWorld(_tg.set(.007, -.032 + stroke * .05, -.026)), grip);
+        // Aim the pad, not the last joint, at the glass. As the wrist turns
+        // during the swipe, the pad moves about 3 mm closer to the screen.
+        aimHand(wR, wR?.getObjectByName('Index3R'), phone.localToWorld(_tg.set(.002, -.038 + stroke * .05, -.014 - .003 * stroke)), grip);
         // Curl the supporting hand around the back, leaving the other index free.
         if (!ins.grip) {
           ins.grip = [];

@@ -8,7 +8,7 @@
   "밤이 되면 상점은 환해도 위층 사무실은 듬성듬성 불이 켜집니다. 같은 집의 창문은 비슷한 빛을 띠도록 했습니다. 불빛은 게임에서 연출한 것으로 실제 재실 여부를 알려주지는 않습니다.": "At night, shopfronts stay bright while only a few offices upstairs are lit. Windows in the same apartment tend to share a tint. The game simulates these lights. They do not indicate who is actually at home.",
   "용산역 검사는 출구 세 곳의 통행과 일반 모드, 저사양 모드에서 선로 17개가 이어지는지 확인합니다. 남산타워 검사는 전망창과 안테나의 배치를, 야간 조명 검사는 건물 용도에 따른 점등 비율과 같은 집 창문의 색을 확인합니다.": "The station tests check access at three exits and count 17 tracks in both standard and low graphics modes. The tower test checks the positions of windows and antennas. The lighting test samples how often windows light up by building use and compares tints within an apartment.",
   "서울역의 두 지붕": "Two roofs at Seoul Station",
-  "초록 돔은 구 서울역입니다. 왼쪽 유리 대합실에서 선로 위로 이어지는 통로를 찾아보세요. 신역사의 외관과 크기는 추정했습니다.": "Look for the old station’s green dome and the passage over the tracks beside the glass hall. The modern station’s facade and dimensions are approximate.",
+  "광장 계단을 따라 초록 돔 아래 구 서울역의 아치형 유리문까지 가 보세요. 왼쪽 새 역사에는 선로 위로 이어지는 통로가 있습니다. 외관과 치수는 사진과 지도를 바탕으로 추정했습니다.": "Walk up the plaza steps to the arched glass doors beneath the green dome of the old Seoul Station. A passage in the newer station on the left crosses the tracks. The facades and dimensions are estimated from photos and maps.",
   "왕십리역의 유리 아치": "Wangsimni Station’s glass arch",
   "건물 외관과 크기는 추정했고, 선로가 끊긴 곳은 양 끝의 위치와 방향을 바탕으로 세 가닥을 이었습니다.": "The facade and dimensions are approximate. Three missing track sections follow curves estimated from the ends of the existing rails.",
   "간선버스 150번": "Blue bus 150",
@@ -9192,5 +9192,6 @@
   "💸 돈이 모자라 사장님이 다음에 오면 달라고 했어요": "💸 Not enough money. The owner said to pay next time",
   "🚪 계산하고 나가기 ({w})": "🚪 Pay and leave ({w})",
   "올림픽대로에서 한강대교 아래를 지나 보세요. 맞은편 강변북로에서도 다리 밑으로 지날 수 있습니다. 양안 도로 5곳에서 1m 간격으로 총 2,415개 지점의 노면 높이와 충돌 판정을 검사합니다. 통과 높이는 게임에서 추정한 값입니다.": "At Hangang Bridge, drive under the span on Olympic-daero, then try Gangbyeonbuk-ro on the opposite bank. We check the road surface and collision shapes every metre along five roads, at 2,415 points in all. The clearances are estimates in the game.",
+  "노들섬에서는 숲 쪽 옥상에서 보행교를 건너 라이브하우스와 노들서가 옥상까지 걸어 보세요. 공식 층별 안내와 항공사진을 참고했습니다. 계단과 옥상 높이는 추정값입니다.": "On Nodeul Island, cross the footbridge from the forest terrace to the rooftops of the Live House and Nodeul Bookstore. The route follows the island’s official floor guide and aerial photos. Stair and roof heights are estimated.",
   "검사 코드 보기": "See the test"
 }

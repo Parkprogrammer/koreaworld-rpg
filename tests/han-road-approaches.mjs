@@ -3,18 +3,23 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { HAN_RIVER } from '../scripts/lib/han-river.mjs';
-import { pushBridgeWalls, HAN_BRIDGE_PROFILES, bridgeSurfaceAt, offsetAt } from '../src/han-geo.js';
+import { getWorkerBridges, pushBridgeWalls, HAN_BRIDGE_PROFILES, bridgeSurfaceAt, offsetAt } from '../src/han-geo.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { buildRoadGraph } from '../src/traffic/index.js';
 
+import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
+import { WORKER_TABLES } from '../src/worker-tables.js';
+import { ChunkCollider, initTerrainOverview, pickY } from '../src/streamer.js';
+import { heightAt } from '../scripts/bake-props.mjs';
+
 const json = file => JSON.parse(fs.readFileSync(new URL('../public/' + file, import.meta.url)));
 setTrafficMeta(json('data/traffic-meta.json'));
-const { mapRoads, places, zones, mapOW, mapW } = json('chunks/manifest.json');
+const { mapRoads, places, zones, mapOW, mapW, terrain, grid } = json('chunks/manifest.json');
 const { edges, nodes } = buildRoadGraph(mapRoads, places, zones, mapOW, mapW);
 const incoming = nodes.map(() => []);
 for (const e of edges) incoming[e.v].push(e.id);
 
-for (const name of ['동호대교', '양화대교', '청담대교', '한강대교']) {
+for (const name of ['동호대교', '양화대교', '청담대교', '한강대교', '광진교']) {
   const b = HAN_BRIDGE_PROFILES[HAN_RIVER.bridges.findIndex(row => row[0] === name)];
   const deck = b.decks[0], middle = (b.sw0 + b.sw1) / 2;
   const along = (x, z) => (x - b.x1) * b.ux + (z - b.z1) * b.uz;
@@ -28,7 +33,7 @@ for (const name of ['동호대교', '양화대교', '청담대교', '한강대�
     for (const e of queue) {
       const id = forward ? e.v : e.u;
       const [x, z] = nodes[id];
-      if (sign * (along(x, z) - bank) >= 80) {
+      if (sign * (along(x, z) - bank) >= 80 && (name !== '광진교' || sign < 0 || e.ri === 2941)) {
         const path = [];
         for (let p = e; p; p = previous.get(p)) path.push(p);
         return path;
@@ -64,6 +69,11 @@ for (const name of ['동호대교', '양화대교', '청담대교', '한강대�
     const entry = pathToBank(crossing, dir, false), exit = pathToBank(crossing, dir, true);
     assert.ok(entry, label + ' 진입로 단절');
     assert.ok(exit, label + ' 진출로 단절');
+    if (name === '광진교') {
+      // A route ending on the expressway ramp alone is not a through road.
+      const path = new Set([...entry, ...exit]);
+      for (const ri of [14106,2941]) assert.ok([...path].some(e => e.ri === ri), label+' 본선 누락 '+ri);
+    }
     // mapW 기준 등간격 차로에서 폭 2m 승용차의 양끝과 중앙분리대, 난간 간격을 1m마다 검사.
     let clearance = Infinity;
     for (const e of new Set([...entry, ...exit])) {
@@ -77,6 +87,11 @@ for (const name of ['동호대교', '양화대교', '청담대교', '한강대�
           const s = along(x, z);
           if (s < b.sw0 || s > b.sw1) continue;
           const side = dir * (across(x, z) - offsetAt(b.curve, s));
+          // 광진교 양방향 도로선의 원점은 차도 중앙이다. 양쪽 끝 차로를 함께 검사한다.
+          if (name === '광진교') {
+            clearance = Math.min(clearance, deck.w / 2 - Math.abs(side) - reach);
+            continue;
+          }
           clearance = Math.min(clearance, side - reach - (deck.med ? 0.28 : 0), deck.w / 2 - side - reach);
         }
       }
@@ -98,3 +113,67 @@ for (const [x,z] of [[-1670,5366],[-1708,5491]]) {
     assert.ok(h && !pushBridgeWalls(pos,1.7,h+.6,{}),'Nodeul turn blocked');
   }
 }
+
+// 광진교 북단에서 실제 워커가 지은 강변북로와 본선의 노면, 난간을 검사한다.
+// 지도 도로선에는 양방향 고가도로의 높이나 합류로의 측벽 정보가 없다.
+const read = name => new Uint8Array(fs.readFileSync(new URL('../public/'+name, import.meta.url))).buffer;
+const ov = read(terrain.overview);
+initTerrainOverview(grid, ov);
+let res;
+globalThis.self = {postMessage: r => { res = r; }};
+globalThis.postMessage = self.postMessage;
+await import('../src/chunk-worker.js');
+await self.onmessage({data:{
+  type:'init', grid, overview:decodeTerrainOverview(ov), hanBridges:getWorkerBridges(),
+  roofPalette:ROOF_PALETTE, tables:WORKER_TABLES, structs:read('data/road-structures.bin'),
+  sm:new URL('../public/structs/road-structs.js', import.meta.url).href
+}});
+assert.equal(res.type,'ready');
+const roads = [], coll = new ChunkCollider();
+for (const tx of [22,23]) {
+  const key = tx+',4';
+  self.onmessage({data:{type:'build', id:tx, key, lod:'near', buffer:read('chunks/c_'+tx+'_4.bin'),
+    demBuf:read('chunks/height_11_2.bin')}});
+  assert.equal(res.type,'built');
+  roads.push(...res.roadSegs.filter(r => r.ys && r.c===0 && r.w===12.5));
+  coll.setRoad(key,res.road);
+  coll.setChunk(key,res.coll);
+}
+const b = HAN_BRIDGE_PROFILES[HAN_RIVER.bridges.findIndex(r => r[0]==='광진교')];
+const lower = [0,0];
+let minHeight = Infinity, maxStep = 0;
+for (const r of roads) for (let i=1; i<r.pts.length; i++) {
+  const [x,z] = r.pts[i-1], [X,Z] = r.pts[i];
+  const dx=X-x, dz=Z-z, len=Math.hypot(dx,dz), n=Math.ceil(len);
+  // 중앙 및 양쪽 끝 차로에서 상판 밑면까지의 높이를 측정한다.
+  for (let j=0; j<n; j++) for (const offset of [-3.85,0,3.85]) {
+    const u=x+dx*j/n-dz*offset/len, v=z+dz*j/n+dx*offset/len;
+    const s=(u-b.x1)*b.ux+(v-b.z1)*b.uz;
+    if (s<950 || s>1040 || Math.abs((v-b.z1)*b.ux-(u-b.x1)*b.uz)>16) continue;
+    const y=r.ys[i-1]+(r.ys[i]-r.ys[i-1])*j/n;
+    assert.ok(Math.abs(coll.roadAt(u,v,y+2.8,y)-y)<.15,'강변북로 상판 전환');
+    assert.ok(!coll.push({x:u,z:v},1.7,y+.6),'강변북로 차로 막힘');
+    const top=bridgeSurfaceAt(u,v,0);
+    if (top===null) continue;
+    lower[dz*b.ux-dx*b.uz > 0 ? 1 : 0]++;
+    minHeight=Math.min(minHeight,top-b.decks[0].t-y,coll.roadCeilAt(u,v,y,y+10)-y);
+  }
+}
+assert.ok(lower.every(n=>n>=70) && minHeight>=4.5, JSON.stringify({lower,minHeight}));
+
+// 합류로 측벽과 차도 단차가 본선 진행을 막지 않도록 양방향 300m를 따라간다.
+for (const side of [-1,1]) for (const lane of [2,5]) {
+  let prior;
+  for (let i=0; i<=300; i++) {
+    const s=side>0 ? 850+i : 1150-i, off=offsetAt(b.curve,s)+side*lane;
+    const x=b.x1+b.ux*s-b.uz*off, z=b.z1+b.uz*s+b.ux*off;
+    const base=prior ?? bridgeSurfaceAt(x,z,0) ?? heightAt(x,z);
+    const road=coll.roadAt(x,z,base+2.8,base);
+    const next=pickY(heightAt(x,z),road,base);
+    maxStep=Math.max(maxStep,Math.abs(next-base));
+    assert.ok(!coll.push({x,z},1.7,next+.6),'광진교 본선 막힘 '+[s,side,lane]);
+    prior=next;
+  }
+}
+assert.ok(maxStep<=.30,'광진교 북단 1m당 최대 단차 '+maxStep);
+console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeight.toFixed(2),'m, 최대 단차',maxStep.toFixed(2),'m');

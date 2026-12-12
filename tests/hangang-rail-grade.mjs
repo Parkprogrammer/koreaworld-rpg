@@ -1,9 +1,12 @@
 // Use the original station approach tiles. Check both loaded directions,
 // including the short joint north of the B span and the road underpasses.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
+import { Scene } from 'three';
+import { buildHanRiverSystem, setHanRiverData } from '../src/hanriver.js';
+import { SEOUL_ORIGIN } from '../src/districts.js';
 import { crossings, tileApproach, approachPier } from '../public/props-ext/han-tracks.js';
-import { decodeTerrainTile } from '../src/chunk-format.js';
+import { decodeTerrainTile, decodeChunk } from '../src/chunk-format.js';
 import { sampleTri } from '../src/streamer.js';
 
 const dem = new Map(), ends = new Map();
@@ -68,3 +71,48 @@ for (const line of crossings[10]) {
 }
 console.log({elevated,joins,worst,clearance});
 assert.ok(clearance >= 5);
+
+// Compare the actual rendered pier footprints to the road edges. The
+// centreline, pier spacing and vertical datum are game estimates.
+const data = JSON.parse(readFileSync('public/data/han-river.json'));
+setHanRiverData(data);
+const system = buildHanRiverSystem(new Scene(), SEOUL_ORIGIN);
+system.update(0,null,'night',true);
+const banks = [];
+for (let tx=-6; tx<=-4; tx++) for (let tz=9; tz<=11; tz++) {
+  const file = 'public/chunks/c_'+tx+'_'+tz+'.bin';
+  if (!existsSync(file)) continue;
+  const { roads } = decodeChunk(new Uint8Array(readFileSync(file)).buffer);
+  for (const {pts:p,c,w} of roads) if (c<=3) {
+    for (let i=2; i<p.length; i+=2) banks.push([p[i-2],p[i-1],p[i],p[i+1],w/2]);
+  }
+}
+const [, ,x0,z0,ux,uz] = data.packed[10];
+const rows = new Map();
+let minGap = Infinity;
+system.group.traverseVisible(o => {
+  if (!o.isMesh) return;
+  const {position:p,normal:n} = o.geometry.attributes;
+  if (!n) return;
+  for (let i=0;i<p.count;i++) {
+    // Downward-facing foundation caps, 3 m below the water.
+    if (n.getY(i)>-.99 || Math.abs(p.getY(i)-(system.waterY-3))>.01) continue;
+    const x = p.getX(i), z = p.getZ(i);
+    const s = (x-x0)*ux+(z-z0)*uz, lateral = (z-z0)*ux-(x-x0)*uz;
+    if (Math.abs(lateral)>100 || s< -50 || s>1150) continue;
+    const row = Math.round((s-145)/40);
+    assert.ok(row>=0 && row<23 && Math.abs(s-145-40*row)<1.3,'misaligned pier '+[x,z]);
+    if (!rows.has(row)) rows.set(row,new Set());
+    rows.get(row).add(x+','+z);
+    for (const [a,b,A,B,half] of banks) {
+      const dx = A-a, dz = B-b;
+      const t = Math.max(0,Math.min(1,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz || 1)));
+      minGap = Math.min(minGap,Math.hypot(x-a-t*dx,z-b-t*dz)-half);
+    }
+  }
+});
+system.dispose();
+assert.equal(rows.size,23);
+for (const [row,corners] of rows) assert.equal(corners.size,6*4,'six pier bases in row '+row);
+assert.ok(Number.isFinite(minGap) && minGap>20,'pier clearance at bank roads '+minGap);
+console.log('[PASS] Hangang rail, 23 rows of six piers, nearest road edge',minGap.toFixed(2),'m');

@@ -344,6 +344,56 @@ try {
   for (let k = 0; k < 36; k++) traffic.update(0.05, farPlayer, null);
   assert.ok(testAgent.motion[1] > 4.0, `AI vehicle must accelerate on Green, speed=${testAgent.motion[1].toFixed(2)} who=${testAgent._who} act=${testAgent.active} e=${testAgent.edge?.id}/${signalEdge.id} s=${testAgent.motion[0].toFixed(1)}/${SL.toFixed(1)} dw=${testAgent.motion[2]}`);
 
+  // 건대입구의 짧은 좌회전 연결로. 앞 범퍼가 정지선에 닿을 때 차는 아직 이전 간선에 있다.
+  {
+    const incoming = gE.find(e => e.pts[0] === 7659 && e.pts[1] === 2720 && e.pts.at(-2) === 7598);
+    const link = gN[incoming.v][3].map(id => gE[id]).find(e => e.pts.at(-2) === 7584 && e.pts.at(-1) === 2689);
+    const exit = gE[gN[link.v][3][0]], light = g.lights[link.el];
+    const line = incoming.L + link.L - stopRem(link) - testAgent.len / 2;
+    assert.ok(line < incoming.L && (light[6] & SIGNAL_FLAG.LEFT_ARROW));
+    const zero = link.ea * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
+    const viewer = new THREE.Vector3(incoming.mx + 120, 0, incoming.mz + 120);
+    Object.assign(testAgent, {edge:incoming, nf:incoming, nx:link, n2e:link, n2:exit, turn:0, lane:0, cv:null});
+    testAgent.motion[0] = line - 14;
+    testAgent.motion[1] = 8;
+    testAgent.motion[4] = incoming.mx;
+    testAgent.motion[6] = incoming.mz;
+    traffic.setSimTime(zero + 1);
+    for (let k = 0; k < 120; k++) traffic.update(1/30, viewer, null);
+    assert.ok(testAgent.edge === incoming && testAgent.motion[0] <= line && testAgent.motion[1] < .3,
+      'Konkuk connector must wait at the upstream stop line on straight-only green');
+    traffic.setSimTime(zero + 11);
+    for (let k = 0; k < 90; k++) traffic.update(1/30, viewer, null);
+    assert.ok(testAgent.edge === link || testAgent.edge === exit, 'Left arrow must release the waiting car');
+  }
+
+  // 노량진 적색 우회전. 정지 후에도 교차 방향의 차량 신호가 열려 있으면 양보한다.
+  {
+    const entry = gE.find(e => e.pts[0] === -3334 && e.pts[1] === 5912 && e.pts.at(-2) === -3308);
+    const exit = gE[gN[entry.v][3][0]], light = g.lights[entry.el];
+    const viewer = new THREE.Vector3(entry.mx + 120, 0, entry.mz + 120);
+    const line = entry.L - stopRem(entry) - testAgent.len / 2;
+    const offset = (1 - entry.ea) * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
+    Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:2, lane:1, cv:null, rtW:0, rw:0});
+    testAgent.motion[0] = line - .4;
+    testAgent.motion[1] = 0;
+    testAgent.motion[4] = entry.mx;
+    testAgent.motion[6] = entry.mz;
+    traffic.setSimTime(offset + 19.5);
+    for (let k = 0; k < 42; k++) traffic.update(1/30, viewer, null);
+    assert.equal(testAgent.motion[1], 0, 'A fresh arrival still owes a stop when cross traffic clears');
+    traffic.setSimTime(offset + 10.5);
+    for (let k = 0; k < 102; k++) traffic.update(1/30, viewer, null);
+    assert.ok(testAgent.motion[0] < line && testAgent.motion[1] === 0, 'Yield to crossing traffic after stopping');
+    traffic.setSimTime(offset + 19.5);
+    for (let k = 0; k < 44; k++) {
+      traffic.update(1/30, viewer, null);
+      assert.ok(testAgent.motion[1] <= 4.18, 'Creep through a right turn on red');
+    }
+    assert.ok(testAgent.edge === entry && testAgent.motion[0] > line + 1 && testAgent.motion[1] > 1,
+      'A stopped right turn must clear the line without repeated stop and go');
+  }
+
   // Verify clean dispose() with 0 GPU leaks (geometries, materials, and textures)
   let disposedGeos = 0, disposedMats = 0, disposedTexs = 0;
   const seenGeos = new Set(), seenMats = new Set(), seenTexs = new Set();

@@ -73,6 +73,19 @@ function olympicDeck(P,Y,joint) {
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
 function southOverpass(P, Y) {
+  // 광진교 북단 c_23_4. 마스킹 후 남은 합류로 끝 36m가 지상 본선에
+  // 포개진다. 높은 쪽의 측벽이 차선을 가로막지 않게 양쪽 가장자리 중
+  // 낮은 지형에 맞춘다. 다른 길이나 이전 마스크의 긴 구간에는 적용하지 않는다.
+  const last=P.at(-1);
+  if (abs(last[0]-11514.5)<.2 && abs(last[1]-2249)<.2 &&
+      abs(P[0][0]-11550.25)<1 && abs(P[0][1]-2253.94)<1) {
+    const [ux,uz] = dir(P[0],last);
+    for (let i=0;i<P.length;i++) {
+      const [x,z]=P[i], dx=-uz*3.75, dz=ux*3.75;
+      Y[i]=min(Y[i],ht(x+dx,z+dz)-.3,ht(x-dx,z-dz)-.3);
+    }
+    return;
+  }
   if (olympicJoint(P[0])) return olympicDeck(P,Y,0);
   if (olympicJoint(P.at(-1))) return olympicDeck(P,Y,P.length-1);
   const a = P[0][0] < P.at(-1)[0] ? 0 : P.length - 1, b = P.length - 1 - a;
@@ -204,7 +217,14 @@ function build(items, ch, [B, ways]) {
       }
     }
   };
-  const rails = (P, Y, hw, h) => { for (const s of [1, -1]) { const a = s > 0 ? hw - .08 : -hw, b = s > 0 ? hw : .08 - hw; ext(P, Y, [[a, 0], [a, h], [b, h], [b, 0]], rail); } };
+  const rails = (P, Y, hw, h, opening = 0, gap = 0, tail = 0) => {
+    for (const s of [1, -1]) {
+      const a = s > 0 ? hw - .08 : -hw, b = s > 0 ? hw : .08 - hw;
+      const skip = s === opening || !opening ? gap : 0;
+      const end = s === opening && tail ? -tail : undefined;
+      ext(skip || end ? P.slice(skip,end) : P, skip || end ? Y.slice(skip,end) : Y, [[a, 0], [a, h], [b, h], [b, 0]], rail);
+    }
+  };
 
   if (near) {
     // 평면 보행로 감추기: 모든 구간 중점이 육교,계단 중심선 가까이
@@ -339,14 +359,21 @@ function build(items, ch, [B, ways]) {
     if (!near || !inCh(P[0])) continue;
     const [Q, H] = dense(P, Y, t ? .5 : 1.2);
     out.push({ c: 7, w, b: true, pts: Q, ys: H });
+    // Nodeul 3F branches (scripts/nodeul-footbridge.mjs). At the two T
+    // junctions open the south rail for the existing ground stairs.
+    const joint = ch.tx === -4 && ch.tz === 10 && (P[0][0] === -1712.6 && P[0][1] === 5400.5 || P[0][0] === -1656.4 && P[0][1] === 5427.7);
+    const west = joint && !t && P.length > 2, east = joint && t && w === 3.6;
     if (t == 0) {
       // 육교 상판: 노면, 강재 거더, 난간, 기둥
       ext(Q, H, [[-hw, 0], [hw, 0]], TB[6]); // 보행 노면(윗면)
       ext(Q, H, [[hw, -.02], [hw, -1], [-hw, -1], [-hw, -.02]], steel);
-      rails(Q, H, hw, 1.3);
+      if (west) rails(Q, H, hw, 1.3, -1, 3);
+      else rails(Q, H, hw, 1.3, 1, 0, joint ? 1 : 0);
       const L = plen(Q), n = max(1, ceil((L - 1.6) / 24));
       for (let k = 0; k <= n; k++) {
         const [x, z, y, ux, uz] = along(Q, H, .8 + (L - 1.6) * k / n), g = ht(x, z);
+        // West end rests on the roof. The existing deck supports the stair landing.
+        if (west && (k === 0 || k > 1)) continue;
         // 한강 교량의 도로는 청크 ways에서 빠진다. 휜 차도와 코핑의 횡방향 투영 폭까지 본다.
         if (y - g < 2.5 || onGround(x, z, .8) || han.some(b => {
           const dx = x - b.x1, dz = z - b.z1, s = dx * b.ux + dz * b.uz;
@@ -364,7 +391,7 @@ function build(items, ch, [B, ways]) {
         const [x, z, y, ux, uz] = along(Q, H, s);
         if (y - ht(x, z) > .1) box(B, x, y - .2, z, .32, .22, w, conc, ux, uz, -1);
       }
-      rails(Q, H, hw, 1.1);
+      rails(Q, H, hw, 1.1, east ? 1 : 0, joint ? 5 : 0);
       const m = along(Q, H, L * .5), g = ht(m[0], m[1]);
       if (m[2] - g > 2.4) box(B, m[0], g - .3, m[1], .5, m[2] - .5 - g, .5, steel, m[3], m[4], -1);
     }

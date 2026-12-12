@@ -28,8 +28,10 @@ assert.equal(RX.busesOut(12, 10, 3), 12); assert.ok(RX.busesOut(12, 10, 6) === 1
 assert.ok(RX.busHeadway(15, 10, 0) > RX.busHeadway(15, 10, 3) && RX.busHeadway(15, 10) === 15);
 assert.equal(RX.busesOut(12, 5.2, 0), 0); assert.equal(RX.busesOut(12, 23.5, 6), 0);
 const src = fs.readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8');
-assert.match(src, /const wd = RX\.weekdayNow\?\.\(\); dn = RX\.rushDensity\(rushH, wd\)/); // (tolls integration keeps wd in a const)
-assert.match(src, /RX\.busesOut\(busN, rushH, RX\.weekdayNow\?\.\(\)\)/);
+// One weekday sample drives density, congestion and the service quota.
+assert.match(src, /const wd = krN \? RX\?\.weekdayNow\?\.\(\) : undefined;/);
+assert.match(src, /dn = RX\.rushDensity\(rushH, wd\)/);
+assert.match(src, /RX\.busesOut\(busN,\s*rushH,\s*wd\)/);
 assert.match(src, /RX\.busHeadway\(r\?\.headwayMin \|\| 0, rushH, RX\.weekdayNow\?\.\(\)\)/);
-assert.match(src, /RX\.jamLevel\(rushH, RX\.weekdayNow\?\.\(\)\)/);
+assert.match(src, /RX\.jamLevel\(rushH, wd\)/);
 console.log('[PASS] weekend and holiday road traffic: no commute peaks, afternoon plateau, fewer weekend buses, wired into the traffic manager');

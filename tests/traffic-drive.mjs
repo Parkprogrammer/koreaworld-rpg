@@ -157,7 +157,10 @@ try {
             entries.set(a,trace);
             let base = -a.motion[0] - a.len/2;
             const next = new Map();
-            for (const e of [a.edge, a.nx, a.n2]) {
+            // The old next edge still points at the current edge during
+            // handover. Counting it twice would overwrite the entry phase.
+            const outgoing = a.nf === a.edge ? a.nx : null;
+            for (const e of [a.edge, outgoing, a.n2e === outgoing ? a.n2 : null]) {
               if (!e) break;
               base += e.L;
               if (!G.lights[e.el] || !Number.isFinite(e.sr)) continue;

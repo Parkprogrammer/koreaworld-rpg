@@ -142,6 +142,37 @@ try {
     if (road.pts[0] === 5035) assert.ok(road.forkEnd > 0, 'Exit must narrow through the fork');
     else assert.ok(road.sr > 20 && road.sr < road.L, 'Stop line must clear the opposing exit');
   }
+  // 20곳 연속 주행의 왕십리 660번째 프레임. 버스 중심이 아직 서측
+  // 연결로 위에 있을 때 남측 진입 차가 버스 앞부분에 양보해야 한다.
+  {
+    const incoming = approaches[1].road, west = approaches[2].road;
+    const exit = traffic.graph.edges[incoming.forkExit];
+    const left = traffic.graph.nodes[incoming.v][3].map(i => traffic.graph.edges[i])
+      .find(e => e.pts.at(-2) === 5046 && e.pts.at(-1) === 557);
+    assert.ok(left && exit);
+    const bus = traffic.agents.find(a => a.kind === 'greenBus');
+    const truck = traffic.agents.find(a => a.kind === 'firetruck');
+    const place = (a, e, nx, lane, turn, lo, motion) => {
+      Object.assign(a, { active:true, edge:e, nf:e, rc:e, nx, n2:null, n2e:null, lane, turn, lo,
+        cv:null, swT:0, blockT:0, rw:0, bx:e.el, bt:0, sr:a===truck });
+      a.motion.set(motion);
+    };
+    for (const a of traffic.agents) a.active = false;
+    place(bus, west, exit, 3, 2, 3.75, [40.48,4.11,0,5,5061.55,0,591.28,.69,.73]);
+    place(truck, incoming, left, 0, 1, -3.13, [28,7.96,0,5,5064.87,0,607.93,0,-1]);
+    traffic.update(1/30, st.pos, null, npc);
+    assert.ok(bus.cv && bus.edge === west && bus.nx === exit);
+    const v = truck.motion[1];
+    traffic.update(1/30, st.pos, null, npc);
+    assert.ok(truck._who === 0 && truck._wr === bus && truck.motion[1] < v,
+      'Opposing vehicle must brake before the turning bus changes edges');
+
+    // 출구의 우측 차로를 달리는 버스가 옆 진입로의 폭까지 쓰지 않아야 한다.
+    place(bus, exit, null, 3, 0, NaN, [22,4.1,0,5,5070,0,613,.31,.95]);
+    traffic.update(1/30, st.pos, null, npc);
+    assert.ok(bus.active && bus.edge === exit && bus.lo > 0 && bus.lo + bus.wid/2 <= exit.w/2,
+      'The turning bus must stay on its own carriageway past the bend');
+  }
 } finally {
   globalThis.fetch = origFetch;
 }

@@ -29,7 +29,7 @@ globalThis.fetch = async url => {
   return { ok: false, status: 404 };
 };
 
-import { busShare, busesOut, busHeadway, FIRST_BUS, BUS_SHARE, NIGHT_BUS_N } from '../public/traffic-ext/regional.js';
+import { setDayRoster, busShare, busesOut, busHeadway, FIRST_BUS, BUS_SHARE, NIGHT_BUS_N } from '../public/traffic-ext/regional.js';
 {
   const n = 12, at = h => busesOut(n, h);
   assert.equal(at(5), 0); assert.equal(at(5.49), 0); assert.ok(at(FIRST_BUS) > NIGHT_BUS_N && at(6) > at(5.75), 'first buses from 05:30, more than the night service');
@@ -39,6 +39,21 @@ import { busShare, busesOut, busHeadway, FIRST_BUS, BUS_SHARE, NIGHT_BUS_N } fro
   assert.ok(busHeadway(15, 8) === 15 && busHeadway(15, 13) === 15 && busHeadway(15, 22.5) > busHeadway(15, 21), 'headway grows as the share falls');
   assert.equal(BUS_SHARE.length, 24);
   console.log(`[PASS] 1. buses out of ${n}: ` + [5, 5.5, 6, 7, 8, 13, 18, 20, 21, 22, 22.5, 23].map(h => `${String(Math.floor(h)).padStart(2, '0')}:${h % 1 ? '30' : '00'} ${at(h)}`).join(', '));
+}
+
+// Reducing service must keep the bus being ridden and visible trips, even
+// when those buses have high instance indices. Do not reorder render slots.
+{
+  const fleet = Array.from({length:12}, (_,bi) => ({bi,active:true}));
+  const visible = a => a.bi === 11;
+  setDayRoster(fleet,10,fleet[10],visible);
+  assert.deepEqual(fleet.filter(a=>a.dayOff).map(a=>a.bi),[8,9]);
+  setDayRoster(fleet,1,fleet[10],visible);
+  assert.deepEqual(fleet.filter(a=>!a.dayOff).map(a=>a.bi),[10]);
+  setDayRoster(fleet,12,null,visible);
+  assert.ok(fleet.every((a,i) => a.bi===i && !a.dayOff));
+  setDayRoster(fleet,0,null,visible);
+  assert.ok(fleet.every(a=>a.dayOff));
 }
 
 const CITIES = [['Busan Seomyeon', 35.1565, 129.0590], ['Daegu Dongseong-ro', 35.8690, 128.5960], ['Gwangju Geumnam-ro', 35.1480, 126.9170], ['Daejeon Dunsan', 36.3510, 127.3780]];
@@ -90,11 +105,22 @@ for (const [name, LAT, LON] of CITIES) {
     globalThis.__game.hour = h;
     for (let k = 0; k < 2400; k++) { frame(0.1); if (k % 100 === 0) await new Promise(r => setTimeout(r, 2)); }
     const out = city.filter(a => a.active && a.edge?.kr), want = h >= 23 || h < 5 ? Math.min(NIGHT_BUS_N, city.length) : busesOut(city.length, h);
+    assert.equal(city.filter(a=>!a.off).length,want,name+' scheduled departures at '+h);
     row.push(`${h}: ${out.length}/${want}`);
     assert.ok(out.length <= want, `${name} ${h}: no more buses out than the timetable (${out.length} > ${want})`);
     if (want >= 4) assert.ok(out.length >= want * 0.6, `${name} ${h}: buses out (${out.length} of ${want})`);
     if (h === 13 || h === 21.5) { const b = out.find(a => a.headwayMin > 0); assert.ok(b && b.headwayMin === busHeadway(15, h) && (h === 13 ? b.headwayMin === 15 : b.headwayMin > 15), `${name}: shown headway at ${h} (${b?.headwayMin})`); }
     if (h === 5.25) assert.equal(out.length, 0, `${name}: no bus before 05:30`);
+  }
+  // The debugging clock can change the weekday without changing the hour.
+  // Ensure active line headways follow the same service day as the roster.
+  globalThis.__game.hour = 13;
+  for (const day of [3,6,0,3]) {
+    globalThis.__game.weekday = day;
+    for (let k=0;k<30;k++) frame();
+    assert.equal(city.filter(a=>!a.off).length,busesOut(city.length,13,day),name+' day '+day);
+    const running = city.filter(a=>a.active && !a.off && a.edge?.kr && a.headwayMin);
+    assert.ok(running.length>0 && running.every(a=>a.headwayMin===busHeadway(15,13,day)),name+' timetable '+day);
   }
   res.push(`${name}: ${row.join(', ')}`);
   T.dispose?.();

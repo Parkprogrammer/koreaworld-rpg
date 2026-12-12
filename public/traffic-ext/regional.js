@@ -226,11 +226,22 @@ export const NIGHT_BUS_H = [23, 5], NIGHT_BUS_ROUTES = 3, NIGHT_BUS_N = 4;
 // [BLDG-B] Regional city bus service by time of day (estimated: no regional timetables in the repo; shaped like a usual Korean metro city
 // bus day: first buses about 05:30, more through 06:00, the full fleet from 07:00 to 20:59 (only 12 city bus agents run near the player,
 // so the day stays full: thinner midday service would leave stops and boarding empty), thinning from 21:00 and few after 22:00; 23:00
-// to 05:00 the night service above). BUS_SHARE[h]: share of the regional city bus agents out in hour h (the first by agent
-// order, as the night service); FIRST_BUS: no day bus before it (05:00 to 05:30 none). The traffic manager switches the rest off (they
+// to 05:00 the night service above). BUS_SHARE[h]: share of the regional city bus agents out in hour h.
+// FIRST_BUS: no day bus before it (05:00 to 05:30 none). The traffic manager switches the rest off (they
 // leave when out of sight, as on night service), and the line's shown headway is its planned headway over the share.
 export const FIRST_BUS = 5.5;
 export const BUS_SHARE = [0, 0, 0, 0, 0, 0.5, 0.75, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 0.8, 0.5, 0];
+// Choose which trips to finish only when the quota changes. A bus in view
+// or carrying the player keeps its trip in preference to a distant one.
+// Leave rendering indices, routes and the order of the agent pool intact.
+export function setDayRoster(fleet, count, rider, nearby) {
+  const priority = a => a === rider ? 3 : !a.active ? 0 : nearby(a) ? 2 : 1;
+  const order = count && count < fleet.length
+    ? fleet.slice().sort((a,b) => priority(b) - priority(a) || a.bi - b.bi)
+    : fleet;
+  for (let i=0; i<order.length; i++) order[i].dayOff = i >= count;
+}
+
 // Weekend and holiday timetables: Korean city bus companies run fewer buses on Saturdays and fewer still on Sundays and public holidays
 // (the usual 'weekend reduced service', 휴일 감차). BUS_WE: the share of the weekday day service, ESTIMATED (no regional timetables
 // in the repo): Saturday 0.9, Sunday and holidays 0.8. wd: weekday (0 Sunday .. 6 Saturday, weekdayNow(); holidays come as 0 or 6).

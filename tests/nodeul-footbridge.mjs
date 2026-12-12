@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { setHanBridgePacked, nodeulOffset, getWorkerBridges } from '../src/han-geo.js';
-import { ChunkCollider, initTerrainOverview, pickY } from '../src/streamer.js';
+import { ChunkCollider, initTerrainOverview, pickY, pointInPoly } from '../src/streamer.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 const read = name => fs.readFileSync(new URL('../public/' + name, import.meta.url));
 const ab = name => new Uint8Array(read(name)).buffer;
@@ -41,12 +41,62 @@ for (let i = 0; i < pos.length; i += 3) {
 const walk = res.roadSegs.filter(r => r.c===7 && r.ys);
 const path = walk.find(r => r.pts.some(([x,z]) => Math.hypot(x-at(498,0).x,z-at(498,0).z)<1));
 assert.ok(path && path.ys.every(h => h>=D+6.38), 'footbridge above the road slab and vehicle envelope');
+// At each end the public stairs lead to terrain and the 3F path leads to
+// a real roof in the scene. Coincident start points alone miss dead ends.
+const stairs = [], links = [];
 for (const [x,z] of [path.pts[0],path.pts.at(-1)]) {
-  const stair = walk.find(r => r !== path && Math.hypot(x-r.pts[0][0],z-r.pts[0][1]) < .01);
-  assert.ok(stair && stair.ys[0]===path.ys[0] && stair.ys.at(-1)<D, 'connected stairs');
-  for (let i=1; i<stair.pts.length; i++) {
-    const [x,z] = stair.pts[i], [u,v] = stair.pts[i-1];
-    assert.ok(Math.abs(stair.ys[i] - stair.ys[i-1]) <= Math.hypot(u-x, v-z)*.62, 'walkable grade');
+  const join = walk.filter(r => r !== path && Math.hypot(x-r.pts[0][0],z-r.pts[0][1]) < .01);
+  const stair = join.find(r => r.ys.at(-1)<D), link = join.find(r => r.ys.at(-1)>D);
+  assert.ok(stair && stair.ys[0]===path.ys[0], 'connected stairs');
+  assert.ok(link && link.ys[0]===path.ys[0], 'missing 3F roof link at '+x+','+z);
+  assert.ok(Math.abs(stair.ys.at(-1)-heightAt(...stair.pts.at(-1)))<.1,'stairs meet ground');
+  stairs.push(stair);
+  links.push(link);
+}
+const [west,east] = links;
+// Walk 6 m beyond each last tread. A single toe on a roof corner is not a landing.
+function beyond(r, d) {
+  const [x,z] = r.pts.at(-1), [u,v] = r.pts.at(-2), f = d/Math.hypot(x-u,z-v);
+  return [x+(x-u)*f,z+(z-v)*f];
+}
+
+const meta = JSON.parse(read('data/landmarks-meta.json'));
+const spec = meta.specs.NODEUL_SPEC;
+const [terrace] = meta.meta.find(e=>e.id==='nodeul-island').plat;
+const site = JSON.parse(read('data/world-static.json')).heroLandmarks.find(e=>e.id==='nodeul-island');
+const cx = (site.lon-m.origin.lon)*m.origin.kx, cz = (m.origin.lat-site.lat)*m.origin.kz;
+const base = heightAt(cx,cz), cs = Math.cos(spec.ry), sn = Math.sin(spec.ry);
+for (let d=0; d<=6; d+=.2) {
+  const [x,z] = beyond(west,d);
+  assert.ok(pointInPoly(x-cx,z-cz,terrace.pts.flat()),'bookstore terrace landing');
+  assert.ok(Math.abs(east.ys.at(-1)-coll.roofAt(...beyond(east,d),Infinity))<.1,'forest roof landing');
+}
+assert.equal(terrace.h,10.95,'roof slab under the pergola');
+assert.equal(spec.west.h,terrace.h,'bookstore collision ends at the walkable slab');
+assert.ok(Math.abs(base+terrace.h-west.ys.at(-1))<.12,'bookstore roof height');
+for (const {x0,x1,z0,z1,h} of [spec.east,spec.west]) {
+  const pts = [[x0,z0],[x1,z0],[x1,z1],[x0,z1]].flatMap(([x,z])=>[cx+x*cs+z*sn,cz-x*sn+z*cs]);
+  coll.addExtra([{pts,x0:cx-50,x1:cx+50,z0:cz-50,z1:cz+50,top:base+h}]);
+}
+let steps = 0;
+for (const r of [path,...stairs,...links]) for (const dir of [1,-1]) {
+  let i = dir>0 ? 0 : r.pts.length-1;
+  let prev = r.ys[i];
+  for (; r.pts[i+dir]; i+=dir) {
+    const [x,z] = r.pts[i], [u,v] = r.pts[i+dir];
+    const len = Math.hypot(u-x,v-z), dy = r.ys[i+dir]-r.ys[i];
+    assert.ok(Math.abs(dy) <= len*.62, 'walkable grade');
+    const n = Math.ceil(len/.2);
+    for (let j=1; j<=n; j++) {
+      const y = r.ys[i]+dy*j/n;
+      for (const offset of [-.55,0,.55]) {
+        const p = {x:x+(u-x)*j/n+offset*(v-z)/len,z:z+(v-z)*j/n-offset*(u-x)/len};
+        assert.ok(!coll.push(p,.35,prev+.5),'pedestrian blocked at '+p.x+','+p.z);
+        assert.ok(heightAt(p.x,p.z)<y+.1,'terrain over walkway');
+        steps++;
+      }
+      prev = y;
+    }
   }
 }
 let count = 0;
@@ -89,4 +139,4 @@ for (let s=-29;s<=-7;s++) for (let l=-38;l<=40;l+=2) {
   under++;
 }
 assert.ok(under>100,'Nodeul-ro deck over junction');
-console.log('[PASS] Nodeul Island footbridge and both staircases, '+count+' road samples and '+under+' underpass samples');
+console.log('[PASS] Nodeul Island footbridge and roofs, ' + steps + ' pedestrian steps, '+count+' road samples and '+under+' underpass samples');

@@ -29,7 +29,7 @@ try {
     const file = path.join(f.startsWith('/three/') ? 'node_modules' : 'public', f);
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
-  for (const [gesture, time] of [['phone', 1.8], ['phone', 5.4], ['shade', 1.5], ['sleeve', 1.3], ['breathe', 1.7]]) {
+  for (const [gesture, time] of [['phone', 1.25], ['phone', 1.8], ['phone', 5.4], ['shade', 1.5], ['sleeve', 1.3], ['breathe', 1.7]]) {
     await page.goto('http://localhost/');
     const phones = await page.evaluate(async ([gesture, time]) => {
       const T = await import('three'), { GLTFLoader } = await import('/three/examples/jsm/loaders/GLTFLoader.js');
@@ -68,7 +68,34 @@ try {
         d.obj.rotation.y = [.1, -1.35, 1.3, -.35][i];
         const a = { yaw: 0, hdY: 0, gaitMode: 0, pq: .3, gesture };
         for (let j = 0; j < Math.round(time * 60); j++) d.step(1 / 60, 0, undefined, a);
-        d.obj.traverseVisible(o => { if (o.name === 'handheld-phone') count++; });
+        let phone;
+        d.obj.traverseVisible(o => {
+          if (o.name === 'handheld-phone') { phone = o; count++; }
+        });
+        if (phone) {
+          // Measure the deformed index finger over the lit screen rectangle
+          // in local metres. The last finger joint alone misses air taps.
+          d.obj.updateMatrixWorld(true);
+          const proj = new T.Matrix4().copy(phone.matrixWorld).invert();
+          const v = new T.Vector3();
+          let nearest = -Infinity;
+          d.obj.traverseVisible(o => {
+            if (!o.isSkinnedMesh) return;
+            const tip = o.skeleton.bones.findIndex(b => b.name === 'Index3R');
+            if (tip < 0) return;
+            const { skinIndex, skinWeight } = o.geometry.attributes;
+            for (let j=0; j<skinIndex.count; j++) {
+              for (let k=0; k<4; k++) {
+                if (skinIndex.getComponent(j,k) !== tip || skinWeight.getComponent(j,k) <= .25) continue;
+                o.getVertexPosition(j,v).applyMatrix4(o.matrixWorld).applyMatrix4(proj);
+                if (Math.abs(v.x)<.033 && Math.abs(v.y)<.068) nearest = Math.max(nearest,v.z);
+                break;
+              }
+            }
+          });
+          const gap = -.0046 - nearest;
+          if (!Number.isFinite(gap) || gap < -.003 || gap > .005) throw Error(arch + ' finger/glass gap ' + gap + ' at ' + time);
+        }
       }
       renderer.render(scene, camera);
       return count;

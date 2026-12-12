@@ -1,7 +1,8 @@
 // 서울역 두 역사 사이의 광장과 선로를 열어 두고, 원경 전환 때 두 동 모두 유지한다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene } from 'three';
+import { Scene, Raycaster, Vector3 } from 'three';
+import { heightAt } from '../scripts/bake-props.mjs';
 import '../scripts/lib/world-static.mjs';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 
@@ -41,6 +42,41 @@ try {
   assert.ok(e.nearLoaded);
   const n = e.nearGroup.children.reduce((count, mesh) => count + mesh.geometry.attributes.position.count / 3, 0);
   assert.ok(n < 9000 && e.nearGroup.children.length <= 7, 'shared materials and bounded triangles');
+  // 구역사 정면 유리와 석재가 같은 평면을 차지하면 모바일에서
+  // 카메라 각도에 따라 유리 면의 절반이 벽처럼 보인다.
+  e.nearGroup.updateMatrixWorld(true);
+  const face = (y,z) => new Raycaster(
+    new Vector3(e.x+46, e.nearGroup.position.y+y, e.z+z), new Vector3(-1,0,0)
+  ).intersectObjects(e.nearGroup.children);
+  for (const z of [-5.2, -3.5, .44, 3.5, 5.2]) {
+    const hits = face(10.2,z);
+    assert.ok(hits.length >= 2 && hits[1].distance-hits[0].distance > .04, 'coplanar entrance faces at '+z);
+  }
+  // 문턱의 양쪽 끝과 가운데가 실제 지형을 뚫고 나오고 뒤에 출입문이 이어진다.
+  const base = heightAt(e.x,e.z);
+  const threshold = (x,z) => {
+    const [step] = new Raycaster(
+      new Vector3(x, e.nearGroup.position.y+3, e.z+z), new Vector3(0,-1,0)
+    ).intersectObjects(e.nearGroup.children);
+    assert.ok(step && step.face.normal.y > .99, 'level threshold at '+z);
+    return 3-step.distance;
+  };
+  let tallest = 0;
+  for (const center of [-5.2, 0, 5.2]) for (const dz of [-1.4, 0, 1.4]) {
+    const z = center+dz, x = e.x+39;
+    const level = threshold(x,z);
+    assert.ok(base + level > heightAt(x,e.z+z)+.08, 'buried threshold at '+z);
+    let prev = level;
+    for (const dx of [39.65,40.07,40.31]) {
+      const stone = dx < 40.31 ? threshold(e.x+dx,z) : -Infinity;
+      const surface = Math.max(stone,heightAt(e.x+dx,e.z+z)-base);
+      tallest = Math.max(tallest,Math.abs(prev-surface));
+      prev = surface;
+    }
+    assert.ok(tallest <= .2, 'oversized step at '+z);
+    const [door] = face(level+.15,z);
+    assert.ok(door && door.distance < 8.2, 'door missing behind threshold at '+z);
+  }
   // 원시 선로 좌표의 양옆 2 m는 하부 충돌체가 없어야 한다.
   const rail = JSON.parse(fs.readFileSync('public/rail/s_-1_0.json'));
   let points = 0;
@@ -74,5 +110,5 @@ try {
     }
     assert.ok(dome && roof && link, 'both roofs and the link survive the LOD switch');
   }
-  console.log('[PASS] Seoul Station: historic dome, KTX hall, normal and low-end LOD, rail clearance', { points, triangles: n });
+  console.log('[PASS] Seoul Station: historic dome, KTX hall, normal and low-end LOD, rail clearance', { points, triangles: n, maxRiser: tallest.toFixed(2) });
 } finally { lm.dispose(); }

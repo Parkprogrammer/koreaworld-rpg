@@ -3,7 +3,7 @@ import { buildLink } from './station-link.js';
 
 function buildExteriorClock(A) {
   // Plaza-facing dial, sized and mounted approximately within the existing facade.
-  const x = 37.96, y = 9.15;
+  const x = 38.52, y = 9.15;
   const clock = A.b.dark;
   const ivory = A.rgb(0xeee9d7), ink = A.rgb(0x27292a);
   const polar = (depth, angle, radius) =>
@@ -14,7 +14,7 @@ function buildExteriorClock(A) {
     const edgeA = polar(x, a, 0.90), edgeB = polar(x, b, 0.90);
     clock.pushTri(x, y, 0, ...innerA, ...innerB, ...ivory);
     clock.pushQuad(...innerA, ...edgeA, ...edgeB, ...innerB, ...ink);
-    clock.pushQuad(...edgeA, ...polar(37.78, a, 0.90), ...polar(37.78, b, 0.90), ...edgeB, ...ink);
+    clock.pushQuad(...edgeA, ...polar(38.39, a, 0.90), ...polar(38.39, b, 0.90), ...edgeB, ...ink);
   }
   const mark = (angle, start, end, halfWidth, offset = 0.006) => {
     const point = (radius, width) => [
@@ -28,6 +28,54 @@ function buildExteriorClock(A) {
   for (let i = 0; i < 12; i++) mark(i * Math.PI / 6, 0.64, 0.73, 0.018);
   mark(-2.13 * Math.PI / 6, -0.12, 0.46, 0.035);
   mark(-8 * Math.PI / 30, -0.12, 0.62, 0.022, 0.009);
+}
+
+// 광장에서 바라본 구역사의 큰 반원창, 시계 받침, 세 출입문.
+// Wikimedia Commons Old-Seoul-station-20181122-072336.jpg 참고, 치수는 추정.
+function buildPortico(A) {
+  const trim = 0xe3dcd0, bronze = 0x635849;
+  A.box('stone', 35.6, 1.2, 0, 4.4, 6.95, 18.4, 0, trim);
+  // 석재 아치보다 뒤로 들어간 유리. 벽과 같은 깊이에 놓지 않는다.
+  const rim = (x, r, i) => {
+    const a = (i - 8) * Math.PI / 16;
+    return [x, 8.15 + r * Math.cos(a), r * Math.sin(a)];
+  };
+  for (let i = 0; i < 16; i++) {
+    const a = rim(38, 6, i), b = rim(38, 6, i+1);
+    const c = rim(38, 7.9, i), d = rim(38, 7.9, i+1);
+    const p = rim(37.3, 6, i), q = rim(37.3, 6, i+1);
+    A.b.stone.pushQuad(...a,...c,...d,...b,...A.rgb(trim, i%2 ? .94 : 1));
+    A.b.stone.pushQuad(...a,...b,...q,...p,...A.rgb(0xb3a99a));
+    A.b.dark.pushQuad(...c,...rim(30,7.9,i),...rim(30,7.9,i+1),...d,...A.rgb(0x42464b));
+    A.b.glass.pushTri(37.3,8.15,0,...p,...q,...A.rgb(0x567177));
+    A.beam('metal',...c,...d,.24,0xf0eae0);
+  }
+  for (const z of [-2, 2]) A.box('stone',37.65,8,z,.84,6.1,.28,0,trim);
+  for (const z of [-5,-4,-3,-1,0,1,3,4,5])
+    A.box('metal',37.45,8,z,.16,.15 + Math.sqrt(36-z*z),.09,0,bronze);
+  A.box('metal',37.57,10.8,0,.15,.1,10.8,0,bronze);
+  A.box('stone',38.06,7.85,0,.76,2.55,2.6,0,trim);
+  for (const s of [-1,1]) A.beam('stone',38.23,10.25,s*1.55,38.23,11.25,0,.38,trim);
+  buildExteriorClock(A);
+  // 10m 게임 지형에서 문 앞 높이가 기준점보다 약 1.8m 높다.
+  // 돌 문턱을 기존 충돌 영역 안에서 광장까지 연장한다.
+  // 광장 경사에 맞춰 양쪽에서 필요한 단만 지면 위로 드러난다.
+  A.box('stone',38.2,1.1,0,2.5,1.05,17,0,0xcac0b2);
+  for (let i = 0; i < 2; i++)
+    A.box('stone',39.65+i*.42,1.1,0,.44,.86-i*.19,17,0,0xcac0b2);
+  for (const z of [-5.2,0,5.2]) {
+    A.box('dark',37.83,2.1,z,.24,4.75,3.2,0,0x42342b);
+    for (const s of [-1,1]) {
+      A.box('glass',37.98,3.05,z+s*.77,.12,2.52,1.28,0,0x637578);
+      A.box('metal',38,2.13,z+s*1.6,.24,4.65,.16,0,bronze);
+      A.box('metal',38.06,3.2,z+s*.22,.14,.58,.08,0,0xc5985f);
+    }
+    A.box('metal',38,5.8,z,.26,.15,3.3,0,bronze);
+  }
+  for (const z of [-8,-2.7,2.7,8])
+    A.box('stone',38,1.4,z,1.05,5.4,.92,0,0xf0eae0);
+  A.box('metal',39.8,6.8,0,4.2,.24,14.6,0,0x4b504f,0,0,true);
+  for (const z of [-6.8,-2.7,2.7,6.8]) A.beam('metal',37.9,8,z,41.74,7,z,.12,bronze);
 }
 
 export function buildSeoulStation(A) {
@@ -47,22 +95,7 @@ export function buildSeoulStation(A) {
     A.box('glass', 35.1, 9.0, wz, 0.6, 3.2, 2.6, 0, 0x5c7388, 2.8, 3.2);
     A.box('stone', 35.2, 12.2, wz, 0.8, 0.55, 3.2, 0, 0xe8e1d4);
   }
-  // 동측 중앙 3연 아치 화강석 포티코 + 4열주 + 삼각 박공 페디먼트 + 시계 메달리온 + 차양 캐노피
-  A.box('stone', 35.6, 1.2, 0, 4.4, 13.2, 18.4, 0, 0xe2dbd0);
-  for (const az of [-5.2, 0, 5.2]) {
-    A.box('dark', 37.2, 1.4, az, 1.8, 6.2, 3.2, 0, 0x1a2028);
-    A.box('glass', 37.3, 8.8, az, 1.0, 3.2, 3.0, 0, 0x6a8298, 2.6, 3.2);
-  }
-  for (const cz of [-8.0, -2.7, 2.7, 8.0]) {
-    A.frustum('stone', 38.0, 1.4, cz, 0.55, 0.55, 0.48, 0.48, 12.2, 8, 0, 0xf0eae0, 0, 0, false, false);
-  }
-  // 삼각 페디먼트 + 시계 + 동측 차양 캐노피
-  A.box('stone', 37.1, 13.4, 0, 3.4, 2.2, 19.2, 0, 0xebe4d8, 0, 0, true);
-  A.box('stone', 36.6, 15.6, 0, 2.8, 1.5, 13.0, 0, 0xe4ddd0);
-  A.box('stone', 36.4, 17.1, 0, 2.4, 1.4, 7.2, 0, 0xe4ddd0);
-  buildExteriorClock(A);
-  A.box('metal', 39.8, 6.8, 0, 4.2, 0.45, 13.5, 0, 0x4b5563);
-  A.box('glow', 38.6, 13.8, 0, 0.35, 0.35, 18.0, 0, 0xffd28a);
+  buildPortico(A);
 
   // 중앙 비잔틴 청동 녹청 리브 돔 + 12창 아치 석조 드럼 + 큐폴라 랜턴 + 양측 코너 큐폴라
   A.frustum('stone', 24, 14.4, 0, 8.8, 8.8, 8.6, 8.6, 5.8, 12, 0, 0xe0d8cc);

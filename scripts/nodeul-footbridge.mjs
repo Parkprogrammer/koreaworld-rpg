@@ -3,6 +3,7 @@
 // 5 m 순고 + 1.38 m 충돌 두께를 확보하고, 계단은 도로와 건물 사이로 내린다.
 import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { STATION_UNDERPASSES } from './lib/station-underpasses.mjs';
 
 export function nodeulFootbridge(items, ht) {
   const river = JSON.parse(fs.readFileSync(new URL('../public/data/han-river.json', import.meta.url)));
@@ -21,13 +22,39 @@ export function nodeulFootbridge(items, ht) {
     const base = pt(s - 29, sign * (i ? side : 42));
     const g = ht(...base);
     // 각 3분의 1 높이마다 1.5 m 계단참, 꺾이는 곳에 평평한 착지대.
-    stairs[i].P = [edge, pt(s, sign * side)];
+    stairs[i].P = [edge, pt(s - 2.8, sign * side)];
     stairs[i].Y = [y,y];
-    for (const d of [9, 10.5, 18.5, 20, 29]) {
+    for (const d of [10, 11.5, 19, 20.5, 29]) {
       stairs[i].P.push(pt(s - d, sign * (side + (i ? 0 : 10 * d / 29))));
-      stairs[i].Y.push(y + (g - y) * (d < 11 ? 1 : d < 21 ? 2 : 3) / 3);
+      stairs[i].Y.push(y + (g - y) * (d < 12 ? 1 : d < 21 ? 2 : 3) / 3);
     }
   }
+
+  // https://nodeul.org/floor-guide/ (3F) and the aerial photograph at
+  // https://nodeul.org/about/ show a continuous link to the forest terrace,
+  // Live House and bookstore roofs. Adapt the landings to the baked roofs.
+  // The east roof is lower in the game, so the last two flights are estimates.
+  // The bookstore terrace is 10.95 m above its base (west roof slab in
+  // heroes/nodeul-island.js). Land beneath the pergola, clear of its posts.
+  const links = [
+    { type:0, w:4.2,
+      P:[deck.P[0], pt(497,-35), pt(497,-57), pt(497,-86.6), pt(500,-106)],
+      Y:[y,y,23.3,23.3,19.7] },
+    { type:1, w:3.6,
+      P:[deck.P[1], pt(499,37), pt(498.5,38.6), pt(497,39.4),
+        pt(491,39.4), pt(489.5,39.4), pt(483.5,39.2)],
+      Y:[y,y,y,y,21.2,21.2,18.4] }
+  ];
+  // Station underpasses form the replaceable suffix. Insert immediately
+  // before it, leaving all named items and their indices untouched.
+  const end = items.length - 3 * STATION_UNDERPASSES.length;
+  if (items[end]?.type !== 4 || items.slice(end).some(it => it.nm)) throw Error('Missing station underpass suffix');
+  const replacing = links.every(({P,type}, i) => {
+    const it = items[end-links.length+i];
+    return it.type === type && Math.hypot(it.P[0][0]-P[0][0], it.P[0][1]-P[0][1]) < .5;
+  });
+  const n = replacing ? links.length : 0;
+  items.splice(end-n, n, ...links);
 }
 
 // 원본 Overture 파일 없이도 현재 구조물 파일을 갱신한다. 항목 순서와 이름 부록은 보존.
@@ -55,6 +82,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
     return b;
   });
   const out = Buffer.concat([buf.subarray(0,8), ...parts, buf.subarray(off)]);
+  out.writeUInt32LE(items.length,4);
   if (!out.equals(buf)) {
     if (process.argv.includes('--check')) throw Error('Rebuild Nodeul footbridge');
     fs.writeFileSync(file,out);
