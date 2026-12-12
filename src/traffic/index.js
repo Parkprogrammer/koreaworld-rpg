@@ -2041,14 +2041,32 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   function hail(ag, e, sp, dt) {
     const m = ag.motion, h = ag.hl, x = m[4], z = m[6], tx = m[7], tz = m[8];
     if (!h) {
-      if ((ag.hc = (ag.hc || 0) - dt) > 0 || e.ys || m[1] < 3 || e.L - m[0] < 45) return sp;
+      // [BLDG-B] lw: the late fare weight here (traffic-ext/taxi-demand.js via regional.js demandAt, 0..1); an empty taxi there cruises
+      //   looking for fares at most 14 - 6 lw m/s (about 9.5 m/s at Busan station at 22:30, where they passed at 14 to 16 m/s, too fast to
+      //   stop for a waving citizen within the short edges)
+      const lw = ag.kind === 'taxi' && e.kr && RX?.demandAt ? RX.demandAt(x, z).w : 0;
+      if (lw) sp = Mmin(sp, 14 - 6 * lw);
+      if ((ag.hc = (ag.hc || 0) - dt) > 0 || e.ys || m[1] < 3) return sp;
+      // [BLDG-B] at the regional late fare places and hours (weight lw above) a taxi
+      //   also looks on the short regional edges (20 m left, citizen 12 to 45 m ahead and 6 m before the junction, against 45 m, 16 to 36 m and 25 m);
+      //   citizens up to 5 + 7 lw m from the kerb wave it down and walk over, and every one in reach is taken (0.4 elsewhere).
+      //   The nearest citizen it takes there is its stopping distance ahead (aMin: v^2 / 3, the approach below brakes at sqrt(3 d)),
+      //   at least 6 m, not a fixed 12 m: the regional graph near the stations is cut into short edges (Busan station: 88 % of the
+      //   looks found less than 20 m left on the edge, so a taxi saw a waving citizen about once in 5 minutes). For the same reason it
+      //   also looks past the edge end onto its next edge when the road goes straight on (nS: within 14 degrees); the stop point is
+      //   carried onto that edge at the edge change (ag.hl.s -= e.L, below)
+      const lr = 5 + 7 * lw, lp = 0.4 + 0.6 * lw, aMin = lw ? Mmax(6, m[1] * m[1] / 3) : 16;
+      const nS = lw && ag.nf === e && ag.nx && ag.nx.dx0 * e.dx1 + ag.nx.dz0 * e.dz1 > 0.97 ? ag.nx : null, eEnd = e.L + (nS ? nS.L : 0);
+      if (eEnd - m[0] < (lw ? aMin + 8 : 45)) return sp;
       ag.hc = 2;
       // 택배,배달 트럭과 오토바이: 가끔 길가에 비상등 켜고 20~40초 세워 둔다(뒤차는 옆으로 비켜 간다).
       if (ag.kind !== 'taxi') { if (e.L - m[0] > 75 && hashSeed(ag.slot * 13, Mfloor(simTime / 2)) < 0.06) ag.hl = { a: null, s: m[0] + 25, t: 0 }; return sp; }
-      const c0 = laneRight(e, m[0] + 26) + 2, gx = Mfloor((x + tx * 26 - tz * c0) / OB), gz = Mfloor((z + tz * 26 + tx * c0) / OB);
-      for (let i = 0; i < 9; i++) for (const o of obGrid.get(obKey(gx + i % 3 - 1, gz + ((i / 3) | 0) - 1)) || []) {
+      const ca = lw ? Mmin(28, (e.L - m[0]) / 2 + 3) : 26, c0 = laneRight(e, m[0] + ca) + 2 + 3 * lw, gx = Mfloor((x + tx * ca - tz * c0) / OB), gz = Mfloor((z + tz * ca + tx * c0) / OB);
+      // the wider reach looks over 5 x 5 cells
+      const gn = lw ? 5 : 3, go = gn >> 1;
+      for (let i = 0; i < gn * gn; i++) for (const o of obGrid.get(obKey(gx + i % gn - go, gz + ((i / gn) | 0) - go)) || []) {
         const a = o.ref, dx = o.x - x, dz = o.z - z, al = dx * tx + dz * tz, lat = dz * tx - dx * tz, cr = laneRight(e, m[0] + al);
-        if (o.kind === 4 && a?.isCrowd && !a.ab && !a.st && al > 16 && al < 36 && m[0] + al < e.L - 25 && lat > cr && lat < cr + 5 && hashSeed(ag.slot, Mfloor(simTime)) < 0.4) {
+        if (o.kind === 4 && a?.isCrowd && !a.ab && !a.st && al > aMin && al < (lw ? 45 : 36) && m[0] + al < eEnd - (lw ? 6 : 25) && lat > cr && lat < cr + lr && hashSeed(ag.slot, Mfloor(simTime)) < lp) {
           ag.hl = { a, s: m[0] + al, t: 0 }; a.wv = 3; return sp;
         }
       }
@@ -2626,6 +2644,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           // [BLDG-A] V51 a container truck about to leave the regional c 0..2 roads of the port corridors starts again in them when out of view
           if (ag.fz === 'port' && (!next.kr || next.c > 2 || !FX?.inPort(next.mx, next.mz, 1000)) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); continue; }
           if (ag.turn && !ag.pursuit && !ag.sr && next.v !== e.u && laneCount(e) > 1) tlS[0]++, tlS[1] += !laneFits(e, ag.turn, ag.lane, laneCount(e));
+          if (ag.hl?.a) ag.hl.s -= e.L;
           m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.turn = 0; if (ag.cv) ag.cv[7] = 1;
         }
         ag._fd = d2 > 62500; updateAgentPose(ag, d2 < 810000, dt);
