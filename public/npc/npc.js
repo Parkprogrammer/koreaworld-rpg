@@ -691,7 +691,11 @@ export function createNpcManager(
       // npc-places data) that fill Seoul streets; the people-in-view cap rc.cap still bounds the total. [BLDG-B] x the crowd scale above 1
       // (up to 2): at 64 every busy hour hit the ceiling (Seomyeon wanted 551 at Wednesday 08, 576 = 9 x 64 at Saturday 14), so the
       // busiest hours and places (downtown weekend afternoons, markets, terminals) came out no busier than a weekday morning
-      const [ws, tot] = netFlow(net.chs, fh, wKey), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) : 1), floor(tot * .72 * mixAt(net)));
+      // [BLDG-B] x (1 + the night weight) in a nightlife district during its night or evening lift (traffic-ext/nightlife.js, rc.nightW):
+      // the candidates spread evenly over the 500 m chunk, so a 64 ceiling put about 5 within 80 m of the player whatever the level
+      // (gpu-a shots-1214-c: 0 to 3 citizens within 80 m at 21:00); with more candidates the nearest-first fill below (still bounded by
+      // the people-in-view cap rc.cap) takes them closer in
+      const [ws, tot] = netFlow(net.chs, fh, wKey), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0)) : 1), floor(tot * .72 * mixAt(net)));
       lastDem.push(nCr);
       if (nCr <= 0) continue;
       const [cGu, gPool] = poolFor(mid(net.tx), mid(net.tz), curGu), [wsP, totP] = regCh(net) ? isoW(net.chs, ws) : [ws, tot];

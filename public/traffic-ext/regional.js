@@ -453,7 +453,7 @@ export function createTaxiRanks() {
     // stations and clock: ctx.ktx / ctx.pnow in tests, else the scene's (ktx-stations.js stamps arrivals with performance.now() s)
     const kxS = ctx.ktx ? ctx.ktx() : globalThis.__game?.scene?.userData?.kxS, pn = ctx.pnow ? ctx.pnow() : performance.now() / 1e3;
     for (const r of ranks) {
-      const S = state.get(r.key), H = slots[r.mem[0]], T0 = slots[r.mem.at(-1)], B = Math.max(kxS?.length ? rankBoost(H.x, H.z, kxS, pn) : 0, NIGHT_RANK * nightAt(H.x, H.z).w, demandAt(H.x, H.z).rank);
+      const S = state.get(r.key), H = slots[r.mem[0]], T0 = slots[r.mem.at(-1)], B = Math.max(kxS?.length ? rankBoost(H.x, H.z, kxS, pn) : 0, NIGHT_RANK * (nightAt(H.x, H.z).wn || 0), demandAt(H.x, H.z).rank);
       if (!S.next) S.next = now + 20 + rh(H.x, H.z) * 50;
       // a train just came in: a long wait for the next fare is cut short
       if (B > 0 && S.ph === 0 && S.next > now + rankGap(B, 1)) S.next = now + rankGap(B, rh(H.x + now, H.z));
@@ -533,12 +533,14 @@ let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };
 // [BLDG-B] Friday and Saturday nights in the regional downtowns (nightlife.js): every taxi agent runs there (the traffic's taxi
 // share is max(rushDensity, NIGHT_TAXI x night weight) at the player), and taxi ranks there take fares faster (as after a KTX train,
-// boost NIGHT_RANK x weight). nightTaxi(x, z, h, origin) is called each frame by src/traffic/index.js and keeps the hour for the ranks.
+// boost NIGHT_RANK x weight; [BLDG-B] the Friday and Saturday night weight only, not the weekday evening lift). nightTaxi(x, z, h,
+// origin) is called each frame by src/traffic/index.js and keeps the hour for the ranks.
 // [BLDG-B] Any night, and round the first and last trains (taxi-demand.js): downtowns 23:00 to 02:00 and stations at 05:00 to 07:00 and
 // 23:30 to 01:00 draw taxis too; nightTaxi returns the larger share, ranks take the larger boost (demandAt). The station lists are fetched
 // on the first call in a page.
 let NL = null, NO = null, nightH = NaN, TD = null;
-export const nightAt = (x, z) => (NL ? NL.at(x, z, nightH) : { w: 0, name: null });
+// [BLDG-B] wn 0 too before the nightlife module is in: the rank boost reads it (NaN there took every rank fare away, korea-ktx-stations)
+export const nightAt = (x, z) => (NL ? NL.at(x, z, nightH) : { w: 0, wn: 0, name: null });
 export const demandAt = (x, z) => (TD ? TD.at(x, z, nightH) : { taxi: 0, rank: 0, why: null });
 export function nightTaxi(x, z, h, O) {
   if (NO !== O) {

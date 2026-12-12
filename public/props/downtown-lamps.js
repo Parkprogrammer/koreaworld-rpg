@@ -44,7 +44,7 @@ export function make(L) {
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const C0 = 500;
   // downtowns in world x, z: [{ name, x, z, r }]
-  const spotsOf = O => NIGHT_SPOTS.map(([name, la, lo, r]) => ({ name, x: (lo - O.lon) * O.kx, z: (O.lat - la) * O.kz, r }));
+  const spotsOf = O => NIGHT_SPOTS.filter(s => s[4]?.lamps !== 0).map(([name, la, lo, r]) => ({ name, x: (lo - O.lon) * O.kx, z: (O.lat - la) * O.kz, r }));
   // returns [{ x, y (middle), z, yaw, s, col, lh? (night head) }]; record placeSteps.last = { lamps: [{ x, z }], ways: n }
   // spots: downtowns [{ x, z, r }] (world)
   function* placeSteps({ tx, tz, bAt, rd, H, roads = [], spots = [] }) {
