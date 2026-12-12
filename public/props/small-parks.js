@@ -17,7 +17,8 @@ export function make(L) {
   const TILE = lin([0.28, 0.31, 0.3]), TIMBER = lin([0.5, 0.3, 0.18]);
   const GRASS = lin([0.36, 0.46, 0.24]), EARTH = lin([0.6, 0.52, 0.4]), WOOD = lin([0.55, 0.38, 0.22]), IRON = lin([0.18, 0.18, 0.2]), DIRT = lin([0.56, 0.47, 0.36]);
   const YEL = lin([0.92, 0.76, 0.2]), GRN = lin([0.25, 0.6, 0.35]), BLU = lin([0.2, 0.42, 0.78]), STEEL = lin([0.6, 0.6, 0.62]);
-  const LAMP_A = 600, LAMP_G = 14, LAMP_H = 4.2, LAMP_PER = 350, LAMP_MAX = 14, LAMPC = lin([0.92, 0.9, 0.82]), LED = [1, 0.84, 0.66], GLOW = 8, LMAX = 600, PX = 8, PZ = 8, LIFT = 0.29;
+  // 웅덩이 PX,PZ 6 m(gpu-a shots-1214-f 울산 4: 8 m 베이지 원이 조금 강함)
+  const LAMP_A = 600, LAMP_G = 14, LAMP_H = 4.2, LAMP_PER = 350, LAMP_MAX = 14, LAMPC = lin([0.92, 0.9, 0.82]), LED = [1, 0.84, 0.66], GLOW = 8, LMAX = 600, PX = 6, PZ = 6, LIFT = 0.29;
   const C0 = 500, isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // 자료 → 청크 키(공원 가운데) → [{ x, z, A, city, ring: [x, z, ...], props: [[k, x, z, yaw(rad)]] }]
   const index = data => {
@@ -38,7 +39,10 @@ export function make(L) {
   //     번갈아 비쳐 줄무늬였음: 이웃 줄이 같은 색이면 겹친 면이 안 보임
   //   lamps(런타임 켬, 기본 끔): 면 넓이 LAMP_A m² 이상 공원에 LAMP_G m 격자 점(공원 가운데 기준) 중 면 안 2.5 m 들어온 곳, 건물,길 밖, 소품 자리 2.5 m 밖에
   //     공원등(기둥 0.14 × LAMP_H m + 머리, 넓이 LAMP_PER m²마다 하나, 많아야 LAMP_MAX). 머리 it.lh = 밤 층(block-yards와 같은 Lambert 발광 + streetlight-pools 웅덩이)
-  function* placeSteps({ tx, tz, bAt, rd, H, BY, smooth = false, lamps = false }) {
+  // [gpu-a shots-1214-f 울산 4] smooth 뒤에도 13시 잔디에 줄 이음선: 1 m 줄 판 윗면이 줄마다 자기 위아래 지반 최고라 비탈에서 줄마다 (기울기 × 1 m) 계단, 그 옆면,그림자가 선
+  //   flush(런타임 켬, 기본 끔): 판 윗면 = 네 모서리 지반(양끝 × 줄 위아래 ±0.5 m)에 맞춘 평면(가운데 = 평균 + 0.04 + 비틀림/4, 줄 방향 기울기 p, 가로 기울기 rl)
+  //     이웃 줄과 같은 경계선 지반을 쓰므로 계단 없음(곡면 차이만). rl = 로컬 z축(판 길이) 둘레 회전, write가 씀(it.r은 createStreetProps 항목별 반경이라 피함)
+  function* placeSteps({ tx, tz, bAt, rd, H, BY, smooth = false, lamps = false, flush = false }) {
     const out = [], st = { parks: 0, pavilions: 0, gyms: 0, benches: 0, trees: 0, skipped: 0, ground: 0, cells: 0, ...(lamps ? { lamps: 0 } : {}) };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const ok = (x, z) => !rd(x, z, 0.3, 6) && !inB(x, z);
@@ -57,7 +61,11 @@ export function make(L) {
         for (let j = 0; j < k; j++) {
           const s0 = a + (b - a) * j / k, s1 = a + (b - a) * (j + 1) / k, l = s1 - s0, y0 = top(s0, z), y1 = top(s1, z), cx = (s0 + s1) / 2;
           const col = t ? EARTH : GRASS.map(v => v * (smooth ? 0.97 + 0.06 * hash(Math.round(pk.x) + 5, Mfloor(z / 6)) : 0.92 + 0.16 * hash(Math.round(cx * 3) + 11, Math.round(z * 3))));
-          out.push({ x: cx, y: (y0 + y1) / 2 - 0.15, z, yaw: PI / 2, s: [1.02, 0.3, l + 0.02], col, p: -Matan2(y1 - y0, l), g: 1 });
+          if (flush) {
+            const a0 = H(s0, z - 0.5), a1 = H(s0, z + 0.5), b0 = H(s1, z - 0.5), b1 = H(s1, z + 0.5), ym = (a0 + a1 + b0 + b1) / 4, tw = Math.abs(a0 + b1 - a1 - b0) / 4;
+            const px = (b0 + b1 - a0 - a1) / 2, pz = (a1 + b1 - a0 - b0) / 2;
+            out.push({ x: cx, y: ym + 0.04 + tw - 0.15, z, yaw: PI / 2, s: [1.02, 0.3, Math.hypot(l, px) + 0.02], col, p: -Matan2(px, l), rl: -Matan2(pz, 1), g: 1 });
+          } else out.push({ x: cx, y: (y0 + y1) / 2 - 0.15, z, yaw: PI / 2, s: [1.02, 0.3, l + 0.02], col, p: -Matan2(y1 - y0, l), g: 1 });
           st.ground++;
         }
       };
@@ -147,7 +155,7 @@ export function make(L) {
   const create = (o, data) => {
     let inner = null, dead = false, loading = false, asked = !!data, freeT = [];
     const st = o.streamer;
-    const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), CC = new THREE.Color();
+    const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), RZ = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), S = new THREE.Vector3(), CC = new THREE.Color();
     // 나무: 바뀔 때마다 이전 묶음 해제 후 종류별 한 번 addTrees(가로수 풀,재질)
     const plant = placed => {
       for (const f of freeT) f(); freeT = [];
@@ -169,9 +177,9 @@ export function make(L) {
       const BY = index(d);
       inner = createStreetProps({
         ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 16000, radius: [450, 280], move: 60, target: 'coll', col: true,
-        compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true }) : []; },
+        compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, BY, smooth: true, lamps: true, flush: true }) : []; },
         // 공원등 머리(lh)는 상자 메시에선 0 크기(자리만), 밤 층이 그림
-        write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
+        write: (it, i, m) => { Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p)); if (it.rl) Q.multiply(QP.setFromAxisAngle(RZ, it.rl)); m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, it.lh ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
         onRebuild: placed => { plant(placed); lit = placed.filter(it => it.lh); dirty = true; },
         onDispose: () => { for (const f of freeT) f(); freeT = []; },
       });

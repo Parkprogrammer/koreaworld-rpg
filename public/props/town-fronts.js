@@ -35,7 +35,7 @@ export function isDowntownEdge(b, hh, mx, mz, bf, hash) {
 // [gpu-a shots-1213-v 송도 5] 신도시 고층 사무동(송도 37.3900,126.6380): 워커 상가 띠가 둘레에 하나도 없어 1층이 위층과 같은 유리였음.
 //   상업(k 3) 탑 높이 DT_TH ~ DT_THMAX m, 바닥 상자 DT_TA m² 이상이면 띠 면 수와 상관없이 도심 변(저층부 가게, 추정)
 //   [gpu-a shots-1213-w 부산 센텀 4] 높고 가는 동(k 1)도 바닥 상자 DT_TA1 m² 이상(아파트 한 동보다 훨씬 큰 주상복합 저층부, 35.1705,129.1325)이면 같음
-export const BB_H = 6, BB_A = 8000, BB_L = 40, BB_P = 0.8, DT_TH = 25, DT_THMAX = 250, DT_TA = 1500, KA = 150, KH = 9, KR = 12, DT_TA1 = 8000, SIGN_GLOW = 1.4, SIGN_LED = [1, 0.9, 0.72];
+export const BB_H = 6, BB_A = 8000, BB_L = 40, BB_P = 0.8, BB_SIGN = 4.1, DT_TH = 25, DT_THMAX = 250, DT_TA = 1500, KA = 150, KH = 9, KR = 12, DT_TA1 = 8000, SIGN_GLOW = 1.4, SIGN_LED = [1, 0.9, 0.72];
 export function isDowntownEdgeX(b, hh, mx, mz, bf, hash) {
   if (isDowntownEdge(b, hh, mx, mz, bf, hash)) return true;
   const fa = (b.x1 - b.x0) * (b.z1 - b.z0);
@@ -60,6 +60,7 @@ export function make(L) {
   const SGLASS = [0.16, 0.2, 0.23].map(v => v ** 2.2), FRAME = [[0.22, 0.23, 0.24], [0.62, 0.63, 0.62], [0.3, 0.2, 0.12]].map(c => c.map(v => v ** 2.2));
   const { max: Mmax, min: Mmin, round: Mround, hypot: Mhypot, atan2: Matan2, sin: Msin, cos: Mcos, floor: Mfloor, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
+  const BBGLASS = lin([0.52, 0.6, 0.62]), BBFASCIA = lin([0.9, 0.9, 0.87]);
   const ALU = lin([0.55, 0.57, 0.58]), GLASS = lin([0.2, 0.26, 0.3]), SHUT = lin([0.6, 0.61, 0.6]), IRON = lin([0.15, 0.15, 0.16]);
   const AWN = [[0.2, 0.45, 0.3], [0.2, 0.32, 0.6], [0.7, 0.2, 0.18], [0.85, 0.5, 0.15], [0.86, 0.82, 0.7]].map(lin);
   // 간판 [바탕, 글자]: 흰 바탕 빨간 글자, 파랑 바탕 흰 글자, 빨강 바탕 흰 글자, 노랑 바탕 검정 글자, 초록 바탕 흰 글자
@@ -134,7 +135,10 @@ export function make(L) {
         if (!dt && (mode === 'kiosk' || mode === 'fullk' || mode === 'fullb') && hh >= 2.8 && hh <= KH && kiosk(b) && clearKiosk(b, mx, mz, nx, nz)) dt = true;
         // [gpu-a shots-1214-c 창원 4] 큰 상자 상가(35.2220,128.6825 동쪽 14 m, 바닥 상자 2.2 ha 대형 매장): 주차장 쪽 118 m 긴 변에 워커 상가 띠도 길도 없어 1층이 회색 맨벽
         //   k 3, 높이 BB_H ~ DT_TH m, 바닥 상자 BB_A m² 이상, 변 BB_L m 이상, 앞 0.5 ~ 6 m가 다른 건물,차도 밖이면 도심 칸(유리,간판,차양)과 같게. 변마다 해시 < BB_P
-        if (!dt && BBM && b.k === 3 && hh >= BB_H && hh < DT_TH && L0 >= BB_L && (b.x1 - b.x0) * (b.z1 - b.z0) >= BB_A && hash(mx * 0.83 - 7, mz * 1.29 + 2) < BB_P && clearBB(b, mx, mz, nx, nz)) dt = true;
+        // [gpu-a shots-1214-f 창원 5] 도심 칸 그대로는 50 ~ 120 m에서 어두운 유리 띠(가게로 안 읽힘): 이 규칙 변(bbE)만 큰 매장 1층으로
+        //   밝은 진열 유리(BBGLASS), 빈 가게 없음, 칸마다 차양, 간판 2.8 ~ BB_SIGN m, 변 전체 밝은 처마 띠(BB_SIGN ~ + 0.5 m, 변 양끝 0.2 m 안쪽). 다른 도심 변은 그대로
+        let bbE = false;
+        if (!dt && BBM && b.k === 3 && hh >= BB_H && hh < DT_TH && L0 >= BB_L && (b.x1 - b.x0) * (b.z1 - b.z0) >= BB_A && hash(mx * 0.83 - 7, mz * 1.29 + 2) < BB_P && clearBB(b, mx, mz, nx, nz)) dt = bbE = true;
         if (!dt && !onRoad) continue;
         if (dt ? mode === 'town' : mode === 'dt' || mode === 'dtx' || mode === 'kiosk' || mode === 'bigbox' || hash(mx * 1.37 + 3, mz * 1.91 - 5) >= 0.75 || hh < 2.8 || hh > 8.5) continue;
         if (dt) dtEdges++;
@@ -147,14 +151,14 @@ export function make(L) {
           // 도심: 맞벽 건물이 많아 칸 끝이 이웃 건물에 들어가면 그 칸 전체 생략(틀,유리,셔터,간판 바닥 네 모서리, 벽 뒤 0.01, 벽 선 0(이웃 건물 변과 겹친 선), 앞 0.13 m)
           if (dt && [-1, 1].some(e => [-0.01, 0, 0.13].some(d => inO(b, ax + ux * (t + e * (w - 0.3) / 2) + nx * d, az + uz * (t + e * (w - 0.3) / 2) + nz * d)))) continue;
           // 도심(dt): 밤에 여는 가게 45 %, 빈 가게 10 %(낮,밤 셔터, 유리,차양 없음), 차양 30 %, 낱말 = DT_WORDS
-          const vac = dt && hc(5) < 0.1, open = !vac && hc(1) < (dt ? 0.45 : 0.15), word = dt ? DT_WORDS[Mround(hc(2) * (DT_WORDS.length - 1))] : Mround(hc(2) * (NW - 1)), bc = BOARD[Mround(hc(3) * 4)];
+          const vac = dt && !bbE && hc(5) < 0.1, open = !vac && hc(1) < (dt ? 0.45 : 0.15), word = dt ? DT_WORDS[Mround(hc(2) * (DT_WORDS.length - 1))] : Mround(hc(2) * (NW - 1)), bc = BOARD[Mround(hc(3) * 4)];
           put(0, 0, t, 0.025, g + 1.25, [w - 0.3, 2.5, 0.05], ALU);
-          if (!vac) put(0, open ? 0 : 2, t, 0.055, g + 1.2, [w - 0.5, 2.2, 0.04], GLASS);
+          if (!vac) put(0, open ? 0 : 2, t, 0.055, g + 1.2, [w - 0.5, 2.2, 0.04], bbE ? BBGLASS : GLASS);
           if (!open) put(0, vac ? 0 : 1, t, 0.065, g + 1.25, [w - 0.32, 2.5, 0.06], SHUT);
           if (dt) dtCells++, vac && dtVacant++;
           // 차양: 깊이 1.1 → 0.6 → 없음
           const ac = AWN[Mround(hc(4) * 4)], th = 0.35;
-          for (const dp of dt && (vac || hc(6) >= 0.3) ? [] : [1.1, 0.6]) {
+          for (const dp of dt && !bbE && (vac || hc(6) >= 0.3) ? [] : [1.1, 0.6]) {
             const fy = g + 2.75 - dp * Msin(th), ends = [-1, 1].map(e => [ax + ux * (t + e * (w - 0.4) / 2) + nx * (dp + 0.05), az + uz * (t + e * (w - 0.4) / 2) + nz * (dp + 0.05)]);
             if (ends.some(([x, z]) => onCarr(x, z) || inO(b, x, z)) || fy - 0.25 < g + 2.1) continue;
             put(0, 0, t, dp / 2 * Mcos(th) + 0.02, g + 2.75 - dp / 2 * Msin(th), [w - 0.4, 0.05, dp], ac, { p: th });
@@ -163,13 +167,14 @@ export function make(L) {
           }
           // 가로 간판 + 글자(가로 칸 word, 판 비율 4:1): 1층 건물은 처마 밑까지, 2층 건물은 층 사이 띠(3.5m까지)
           // 도심: 1층 위 띠 간판 2.8 ~ 3.7 m
-          const y0 = g + 2.8, y1 = Mmin(b.top - 0.15, g + (dt ? 3.7 : hh < 4.5 ? 3.6 : 3.5));
+          const y0 = g + 2.8, y1 = Mmin(b.top - 0.15, g + (bbE ? BB_SIGN : dt ? 3.7 : hh < 4.5 ? 3.6 : 3.5));
           if (y1 - y0 >= 0.5) {
             put(0, 0, t, 0.06, (y0 + y1) / 2, [w - 0.3, y1 - y0, 0.12], bc[0]);
             const th2 = (y1 - y0) * 0.7, tw = Mmin(w - 0.6, th2 * 4);
             put(1, 0, t, 0.125, (y0 + y1) / 2, [tw, th2, 1], bc[1], { g: word });
           }
         }
+        if (bbE && b.top - g > BB_SIGN + 0.8) put(0, 0, L0 / 2, 0.09, g + BB_SIGN + 0.25, [L0 - 0.4, 0.5, 0.16], BBFASCIA);
         // 2층 건물: 세로 간판 하나(변 한쪽 끝 0.8m 안), 판 가운데 = 벽 앞 0.45m
         if (hh >= 4.5 && !dt) {
           const a = h(1) < 0.5 ? 0.8 : L0 - 0.8, word = Mround(h(2) * (NW - 1)), bc = BOARD[Mround(h(3) * 4)];
