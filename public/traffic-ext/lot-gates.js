@@ -50,6 +50,12 @@ export const FUEL_R = 180, FUEL_N = 3, FUEL_DWELL = [50, 130], FUEL_GAP = [40, 1
 export const SHARE_FU = [0.1, 0.06, 0.05, 0.05, 0.08, 0.2, 0.45, 0.8, 0.9, 0.7, 0.6, 0.6, 0.65, 0.6, 0.6, 0.65, 0.75, 0.9, 1, 0.8, 0.55, 0.35, 0.25, 0.15];
 const V_ROAD = 9, V_TURN = 4, V_LOT = 3.5, V_REV = 1.3, ACC = 2, BEND_A = 0.5;
 const rh = (a, b, c = 0) => { const s = Msin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return s - Mfloor(s); };
+// [BLDG-A] V66 dawn deliveries at the market lots (04 to 07 h): generic 1 t trucks (parked kind 6) and box vans (kind 4), extra actors
+//   of every market lot (up to DAWN_KINDS.length, one per ACTORS_PER_STALL stalls), arriving by SHARE_DAWN and standing DAWN_DWELL s to
+//   unload (not scaled by the hour); away while SHARE_DAWN is under DAWN_OFF. ESTIMATED: hours, counts and dwell are guesses
+export const DAWN_KINDS = [6, 4, 6, 6, 4, 6], DAWN_DWELL = [240, 600], DAWN_GAP = [40, 160], DAWN_OFF = 0.05;
+export const SHARE_DAWN = [0, 0, 0, 0.02, 0.6, 1, 1, 0.7, 0.2, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
+export const dawnAt = h => { const a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return SHARE_DAWN[i] * (1 - f) + SHARE_DAWN[(i + 1) % 24] * f; };
 export const shareAt = (kind, h) => { const T = kind === 'market' ? SHARE_MK : kind === 'fuel' ? SHARE_FU : SHARE_ST, a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return T[i] * (1 - f) + T[(i + 1) % 24] * f; };
 
 // a lot from a public/data/lot-gates.json row: gate g0, aisle direction w, its left l, stalls with side and depth, kerb lanes
@@ -178,24 +184,31 @@ export function bayLines(L) {
   return out;
 }
 export function createLotGates(data, opts = {}) {
-  const lots = new Map(), stats = { lots: 0, placed: 0, arrivals: 0, parks: 0, departures: 0, gone: 0, waits: 0, held: 0, gateWaits: 0, gateS: 0, heldS: 0, gateN: 0, gateMax: 0, lines: 0 };
+  const lots = new Map(), stats = { lots: 0, placed: 0, arrivals: 0, parks: 0, departures: 0, gone: 0, waits: 0, held: 0, gateWaits: 0, gateS: 0, heldS: 0, gateN: 0, gateMax: 0, lines: 0, dawnPlaced: 0, dawnParks: 0 };
   const rows = (data?.lots || []).map(r => lotOf(r, data.sites));
   let fuel = [];
   function addLot(lot, now, hour) {
     const n = lot.through ? lot.stalls.length : Mmin(CAR_KINDS.length, Mfloor(lot.stalls.length / ACTORS_PER_STALL)), A0 = [];
     for (let k = 0; k < n; k++) A0.push({ lot, lg: true, j: CAR_KINDS[k], k, st: 'away', next: 0, way: null, s: 0, v: 0, L: 0, stall: null, x: 0, z: 0, yaw: 0, n: 0, show: false, im: null, i: -1, foot: null });
+    // V66 dawn delivery trucks of a market lot
+    if (lot.kind === 'market') for (let d = 0, nd = Mmin(DAWN_KINDS.length, Mfloor(lot.stalls.length / ACTORS_PER_STALL)); d < nd; d++) A0.push({ lot, lg: true, dawn: true, j: DAWN_KINDS[d], k: n + d, st: 'away', next: 0, way: null, s: 0, v: 0, L: 0, stall: null, x: 0, z: 0, yaw: 0, n: 0, show: false, im: null, i: -1, foot: null });
     const Lr = { lot, A: A0, take: new Set() };
     // steady state: parked with the chance its visits fill (dwell / (dwell + gap)), by a hash
     const sh = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), fill = lot.through ? (FUEL_DWELL[0] + FUEL_DWELL[1]) / (FUEL_DWELL[0] + FUEL_DWELL[1] + (FUEL_GAP[0] + FUEL_GAP[1]) / sh) : (DWELL[0] + DWELL[1]) / (DWELL[0] + DWELL[1] + GAP[0] + GAP[1]);
+    const shD = dawnAt(hour), fillD = shD < DAWN_OFF ? 0 : (DAWN_DWELL[0] + DAWN_DWELL[1]) / (DAWN_DWELL[0] + DAWN_DWELL[1] + (DAWN_GAP[0] + DAWN_GAP[1]) / shD);
     for (const a of A0) {
-      if (rh(lot.id % 1e6, a.k, 3) < fill * (lot.through ? 1 : Mmin(1, sh * 3)) && park(Lr, a, now, rh(lot.id % 1e6, a.k, 4), sh)) { a.st = 'parked'; a.show = true; stats.placed++; }
-      else a.next = now + gapOf(sh, rh(lot.id % 1e6, a.k, 5), lot.through);
+      const sa = a.dawn ? Mmax(SHARE_MIN, shD) : sh, fa = a.dawn ? fillD : fill * (lot.through ? 1 : Mmin(1, sh * 3));
+      if (rh(lot.id % 1e6, a.k, 3) < fa && park(Lr, a, now, rh(lot.id % 1e6, a.k, 4), sa)) { a.st = 'parked'; a.show = true; stats.placed++; if (a.dawn) stats.dawnPlaced++; }
+      else a.next = now + gapA(a, sa, rh(lot.id % 1e6, a.k, 5), lot.through);
     }
     lots.set(lot.id, Lr); stats.lots = lots.size;
     return Lr;
   }
   const gapOf = (sh, u, f) => (f ? FUEL_GAP[0] + u * (FUEL_GAP[1] - FUEL_GAP[0]) : GAP[0] + u * (GAP[1] - GAP[0])) / sh;
   const dwellOf = (sh, u, f) => (f ? FUEL_DWELL[0] + u * (FUEL_DWELL[1] - FUEL_DWELL[0]) : (DWELL[0] + u * (DWELL[1] - DWELL[0])) / sh);
+  // per actor: a dawn truck unloads DAWN_DWELL s whatever the hour, its gap follows SHARE_DAWN
+  const gapA = (a, sh, u, f) => (a.dawn ? (DAWN_GAP[0] + u * (DAWN_GAP[1] - DAWN_GAP[0])) / sh : gapOf(sh, u, f));
+  const dwellA = (a, sh, u, f) => (a.dawn ? DAWN_DWELL[0] + u * (DAWN_DWELL[1] - DAWN_DWELL[0]) : dwellOf(sh, u, f));
   // a free stall whose neighbours in the row (STALL_W 2.5 m on) are free too, picked by u
   function pickStall(Lr, u) {
     const S = Lr.lot.stalls, key = s => s.sd + ':' + Math.round(s.d * 2), has = new Map(S.map(s => [key(s), s]));
@@ -205,7 +218,7 @@ export function createLotGates(data, opts = {}) {
   }
   function park(Lr, a, now, u, sh) {
     const s = pickStall(Lr, u); if (!s) return false;
-    a.stall = s; a.x = s.x; a.z = s.z; a.yaw = s.yaw; a.n = 0; a.until = now + dwellOf(sh, rh(Lr.lot.id % 1e6, a.k + now, 6), Lr.lot.through); a.foot = null;
+    a.stall = s; a.x = s.x; a.z = s.z; a.yaw = s.yaw; a.n = 0; a.until = now + dwellA(a, sh, rh(Lr.lot.id % 1e6, a.k + now, 6), Lr.lot.through); a.foot = null;
     return true;
   }
   const busy = Lr => Lr.A.some(b => b.st === 'in' || b.st === 'out');
@@ -278,12 +291,14 @@ export function createLotGates(data, opts = {}) {
     // the ground under the lines changed (terrain tiles arrived): build them again, checked every 2 s
     if (lineMesh && heightAt && now - lineT > 2) { lineT = now; const gy = groundKey(); if (gy.some((y, i) => Math.abs(y - lineGY[i]) > 0.05)) buildLines(); }
     for (const Lr of lots.values()) {
-      const lot = Lr.lot, sh = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), f = lot.through;
+      const lot = Lr.lot, sh0 = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), f = lot.through, shD = dawnAt(hour);
       // a fuel lot traces its kerb lanes once the roads are there (every 5 s until it has them)
       if (f && (!lot.wIn && now - lot.tr > 5 || lot.short && now - lot.tr > FUEL_RETRACE)) { lot.tr = now; traceFuel(lot, ctx); }
       for (const a of Lr.A) {
+        const sh = a.dawn ? Mmax(SHARE_MIN, shD) : sh0;
         if (a.st === 'away') {
           if (now < a.next || !a.im || busy(Lr)) continue;
+          if (a.dawn && shD < DAWN_OFF) { a.next = now + 30; continue; }
           if (f && !lot.wIn) { a.next = now + 5; continue; }
           const s = pickStall(Lr, rh(lot.id % 1e6 + now, a.k, 7)); if (!s) { a.next = now + 20; continue; }
           const w = wayIn(lot, s), clear = q => !(ctx.cars?.(q[0], q[1], 14) || []).length;
@@ -312,9 +327,9 @@ export function createLotGates(data, opts = {}) {
         a.v = vt < a.v ? Mmax(vt, a.v - ACC * 2.5 * dt) : Mmin(vt, a.v + ACC * dt);
         a.s = Mmin(a.L, a.s + a.v * dt);
         const q = poseAt(a.way, a.s); a.x = q[0]; a.z = q[1]; a.yaw = q[2]; a.n = q[3]; a.foot = foot(q, a.j);
-        if (a.st === 'in' && a.s >= a.L - 0.05) { a.st = 'parked'; a.until = now + dwellOf(sh, rh(lot.id % 1e6, a.k + now, 6), f); a.way = null; a.v = 0; a.n = 0; a.foot = null; stats.parks++; }
+        if (a.st === 'in' && a.s >= a.L - 0.05) { a.st = 'parked'; a.until = now + dwellA(a, sh, rh(lot.id % 1e6, a.k + now, 6), f); a.way = null; a.v = 0; a.n = 0; a.foot = null; stats.parks++; if (a.dawn) stats.dawnParks++; }
         else if (a.st === 'out' && (a.s >= a.L - 0.05 || a.s > a.way.sGate + 10 && ctx.unseen(a.x, a.z) && ctx.dist(a.x, a.z) > HIDE)) {
-          Lr.take.delete(a.stall.k); a.stall = null; a.way = null; a.foot = null; a.st = 'away'; a.show = false; a.next = now + gapOf(sh, rh(lot.id % 1e6 + now, a.k, 8), f); stats.gone++;
+          Lr.take.delete(a.stall.k); a.stall = null; a.way = null; a.foot = null; a.st = 'away'; a.show = false; a.next = now + gapA(a, sh, rh(lot.id % 1e6 + now, a.k, 8), f); stats.gone++;
         }
       }
       for (const a of Lr.A) if (a.im) ctx.pose(a);
