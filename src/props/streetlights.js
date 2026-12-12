@@ -32,7 +32,14 @@ export function makePoolMat(uGlow, rgb, fragBody) {
     uniforms: { uGlow, uColor: { value: new THREE.Color().setRGB(rgb[0], rgb[1], rgb[2]) } },
     vertexShader: TM.poolVert || 'void main(){gl_Position=vec4(0.);}',
     fragmentShader: `uniform float uGlow;uniform vec3 uColor;varying vec2 vP;varying vec3 vW;void main(){${fragBody || 'discard;'}\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}`,
-    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    // [BLDG-B] screen blend (dst + src x (1 - dst)), not additive: a pool added its full light on top of whatever lay under it, so on
+    //   bright paint (zebra crossings, stop lines) one pool alone went past 1 and the paint blew out flat white (gpu-a shots-1213-t Daegu
+    //   Beomeo-dong, 1213-y Gwangju, 1214-a Haeundae Gunam-ro 35.1605,129.1615, where no two pools overlap: peak 0.99 of one pool).
+    //   Screen never passes 1 and adds less where the surface is already bright; on dark asphalt it is close to additive. The scene
+    //   renders straight to the canvas (tone-mapped, 0..1), so 1 - dst is never negative. Every pool layer that shares this material
+    //   (bus stops, block-yards, promenades, ped-streets, apt-night, market streets) follows.
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneMinusDstColorFactor, blendDst: THREE.OneFactor,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
   });
 }

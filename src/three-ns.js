@@ -1,7 +1,8 @@
-// Tree-shakeable Three.js namespace barrel, exact 65 symbols used across active src/**/*.js
+// Tree-shakeable Three.js namespace barrel, exact 69 symbols used across active src/**/*.js
 // Dynamically imported modules (e.g. future src/landmarks/*) may import named symbols directly from 'three'.
 export {
   ACESFilmicToneMapping,
+  AddEquation,
   AdditiveBlending,
   AnimationMixer,
   Box3,
@@ -11,6 +12,7 @@ export {
   CanvasTexture,
   CircleGeometry,
   Color,
+  CustomBlending,
   CylinderGeometry,
   DataTexture,
   DirectionalLight,
@@ -39,6 +41,8 @@ export {
   MeshToonMaterial,
   NearestFilter,
   Object3D,
+  OneFactor,
+  OneMinusDstColorFactor,
   PCFSoftShadowMap,
   PMREMGenerator,
   PerspectiveCamera,
