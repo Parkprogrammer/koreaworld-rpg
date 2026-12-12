@@ -407,12 +407,20 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
     pushPair(ramp,merge,2,16.1,[11542,2258,11515,2249],null,-3);
     pushPair(merge,bank,2,16.1,[11515,2249,11439,2219],null,-3);
   }
-  // 양쪽 모두 넓은 일방로인 갈림길은 지도에서 한 점으로 합쳐진다.
+  // 넓은 일방로와 다른 길이 만나는 갈림길은 지도에서 한 점으로 합쳐진다.
   // 차도 안쪽이 겹치는 쪽은 두 중심선의 수직 거리까지만 왼쪽 차로로 쓴다.
-  for (const e of edges) if (e.ow && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
+  for (const e of edges) if ((e.ow || e.sep) && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
     const c = edges[id];
-    if (!(c.ow || c.sep) || c.ring || c.v === e.u || c.w < 8) continue;
+    if (c.ring || c.v === e.u || c.w < 8) continue;
     const d = e.dx1 * c.dx0 + e.dz1 * c.dz0, sn = e.dx1 * c.dz0 - e.dz1 * c.dx0;
+    // 분리도로 안쪽 차로가 양방향 진출로를 침범하는 급각 합류부는
+    // 진입 쪽만 좁힌다. 진출로는 이미 중앙선 오른쪽으로 주행한다.
+    if (e.sep) {
+      // 두 축이 30도 이내로 나란히 붙는 구간에 한정한다(추정).
+      // 일반 교차로까지 좁히면 광화문처럼 대기 줄이 교차로를 막는다.
+      if (!c.ow && !c.sep && !c.ys && d < -0.866 && sn < -0.18) e.forkEnd = Mmin(e.forkEnd ?? 1, -sn);
+      continue;
+    }
     if (c.ow && d < -0.75 && sn < -0.18) e.forkEnd = c.forkStart = -sn;
     // 맞은편 진입로가 출구 오른쪽에 붙으면 연석 탐색에 그 차도까지 잡힌다.
     // 분리도로의 바깥 차로는 지도에 있는 반폭을 넘지 않게 한다.
@@ -1374,6 +1382,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     // 오른쪽 연석 15m 표본 하나만 튀는 값(버스베이,횡단보도 섬 등으로 한 번만 잘못 잰 곳)은 앞뒤 값의 중간값으로 바꾼다.
     for (const A of [R]) for (let k = 1; k < N; k++) { const p = A[k - 1], q = A[k + 1], v = A[k]; if (Mabs(p - q) < 2 && Mabs(v - p) > 4 && Mabs(v - q) > 4) A[k] = (p + q) * 0.5; }
+    // 일방로가 옆길과 붙어 지도 반폭을 넘다가 한 구간 만에 4m 이상
+    // 좁아지면 앞쪽 연석으로 미리 맞춘다. 바깥 차로가 보도를 타지 않게 한다.
+    if (e.ow) for (let k = 0; k + 1 < N; k++) {
+      if (R[k] > e.w * .5 + 1 && R[k] - R[k + 1] > 4) R[k] = R[k + 1];
+    }
     // 길 가운데 교통섬(분리대)이 시작,끝나는 표본 사이(앞뒤로 같은 쪽 값이 이어지는 안정된 전환)는 섬 쪽 값을 써서 섬 머리를 넘지 않는다.
     for (let k = 0; k < N; k++) { const a = Lf[k], b = Lf[k + 1]; if ((a < 0) !== (b < 0) && (k < 1 || (Lf[k - 1] < 0) === (a < 0)) && (k + 2 > N || (Lf[k + 2] < 0) === (b < 0))) { if (a < 0) Lf[k + 1] = a; else Lf[k] = b; k++; } }
     curbBudget -= N;
@@ -1450,6 +1463,14 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     m[0] = e.L * (0.15 + 0.65 * hashSeed(salt, e.id)); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
     const jq = _jamSp && !at && e.el >= 0 && !inBox(e);
     _jamSp = 0;
+    // Start regional service on approach. A new bus has no previous stop to cool down from.
+    if (ag.isBus && e.kr && !at) {
+      m[3] = 0;
+      if (e.stopS > 0) {
+        m[0] = Mmin(m[0], e.stopS - 12);
+        m[1] = Mmin(m[1], 6);
+      }
+    }
     // [BLDG-B] a coach starting on its terminal's stop edge starts short of the stop, so it pulls in and calls
     if (ag.hw && !ag.ic && e.ts > 0) { m[0] = Mmax(0, Mmin(m[0], e.ts - 25 - (ag.slot % 3) * 15)); m[1] = 6; m[3] = 0; }
     // [BLDG-B] an intercity coach comes in at its entry point (IC.entryS m along the entry edge; the edge start before), at speed
@@ -1980,7 +2001,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         // 플레이어 차는 원(반지름 2.2)이 아니라 차체 직사각형을 이 차 진행 방향에 비춰 본 반폭,반길이로 잰다(옆에 나란히 선 내 차를 앞길 막는 차로 보고 서로 기다렸다).
         let pR = o.r, pL = o.r;
         if (o.kind === 3) { const pf = -Msin(st.car.yaw), pz = -Mcos(st.car.yaw), cs = Mabs(pf * tx + pz * tz), sn = Mabs(pf * tz - pz * tx); pR = sn * PCB.len * 0.5 + cs * PCB.wid * 0.5; pL = cs * PCB.len * 0.5 + sn * PCB.wid * 0.5; }
-        const lim = ag.wid * 0.5 + (o.kind === 0 ? o.ref.wid * 0.5 + 0.35 : o.kind === 3 ? pR + 0.35 : o.r + 0.55);
+        // 차도 위 보행자는 횡단 중 한 걸음 더 움직일 수 있어 차체 옆 1.5m를 비운다(추정).
+        const lim = ag.wid * 0.5 + (o.kind === 0 ? o.ref.wid * 0.5 + 0.35 : o.kind === 3 ? pR + 0.35 : o.kind === 1 ? 1.5 : o.r + 0.55);
         // 나란히 겹친 두 차(합류 직후)는 번호 큰 쪽이 서서 떨어진다. 교차로 노드에서 겹치면 다음 간선에 먼저 올라선 차가 간다.
         if (along <= 0.3) { const oe = o.ref?.edge; if (o.kind || along < -0.3 || lat > lim || o.ref.motion[7] * tx + o.ref.motion[8] * tz < 0.5 || (oe && oe !== ag.edge ? oe.v === ag.edge.u : ag.slot < o.ref.slot)) continue; along = 0.31; }
         if (along > look + o.r + 8) continue;
@@ -2111,6 +2133,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       for (let i = 0; i < gn * gn; i++) for (const o of obGrid.get(obKey(gx + i % gn - go, gz + ((i / gn) | 0) - go)) || []) {
         const a = o.ref, dx = o.x - x, dz = o.z - z, al = dx * tx + dz * tz, lat = dz * tx - dx * tz, cr = laneRight(e, m[0] + al);
         if (o.kind === 4 && a?.isCrowd && !a.ab && !a.st && al > aMin && al < (lw ? 45 : 36) && m[0] + al < eEnd - (lw ? 6 : 25) && lat > cr && lat < cr + lr && hashSeed(ag.slot, Mfloor(simTime)) < lp) {
+          // 승객 쪽으로 가로지를 모든 차로를 확인한 뒤, 승차 후에도 바깥 차로에서 출발한다.
+          // 두 택시가 같은 승객이나 같은 정차 공간(진출입 여유 포함 약 9m)을 잡지 않는다.
+          if (agents.some(q => q.active && q.hl?.a && (q.hl.a === a || q.edge === e && Mabs(q.hl.s - m[0] - al) < 9))) continue;
+          const outer = laneCount(e) - 1;
+          for (let l = ag.lane + 1; l <= outer; l++) if (!laneFree(ag, e, l)) return sp;
+          ag.lane = outer;
           ag.hl = { a, s: m[0] + al, t: 0 }; a.wv = 3; return sp;
         }
       }
@@ -2122,7 +2150,16 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (m[1] > 0.3) return 0;
       m[2] = 20 + hashSeed(ag.slot, e.id) * 20; ag.sig = 3; ag.hl = null; ag.hc = 90; return 0;
     }
-    if (a.ab || d < -4 || (h.t += m[1] < 0.3 ? dt : 0) > 12) { dropHail(ag); ag.hc = 30; return sp; }
+    if (a.ab || d < -4 || (h.t += m[1] < 0.3 ? dt : 0) > 12) {
+      // 승차나 취소 직후에는 실제 도달한 차로에서 출발한다.
+      dropHail(ag); ag.hc = 30;
+      let best = Infinity;
+      for (let i = 0, n = laneCount(e); i < n; i++) {
+        const gap = Mabs(laneOffset(e, i, ag.wid, m[0]) - ag.lo);
+        if (gap < best) { best = gap; ag.lane = i; }
+      }
+      return sp;
+    }
     ag.sig = 2;
     if (d > 0.5) return Mmin(sp, Mmax(1.2, Msqrt(3 * d)));
     if (!a.st) a.st = { x: x - tz * (ag.wid * 0.5 + 0.7), z: z + tx * (ag.wid * 0.5 + 0.7), y: a.y, yaw: 0, s: 1, tx: 1 }, a.wt = 10;
@@ -2208,7 +2245,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       ag.otT = o && !ag.turn && n > 1 && rem > 50 && o.lane === ag.lane && (om[2] > 0 || om[1] > 1 && om[1] < ag.maxSpeed * 0.55) ? ag.otT + dt : Mmax(0, ag.otT - dt * 0.5);
       if (ag.otT > 2 && ag.otE !== e) ag.otE = e, ag.otL = ag.lane > 0 ? ag.lane - 1 : ag.lane + 1, ag.otT = 0;
       if (ag.otE === e && (ag.turn || ag.lane === ag.otL || rem < 30)) ag.otE = null;
-      let want = y ? n - 1 : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : ag.lane;
+      let want = y || ag.hl?.a ? n - 1 : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : ag.lane;
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
       if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) { ag.sig = want > ag.lane ? 2 : 1; if ((ag.sigT += dt) > 1.2 && laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) ag.lane += want > ag.lane ? 1 : -1, ag.sigT = 0; }
@@ -2292,7 +2329,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
     const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? Mmin(laneRight(e, m[0] - ag.len * 0.5), laneRight(e, m[0]), laneRight(e, m[0] + ag.len * 0.5)) - ag.wid * 0.5 - 0.3 : laneOffset(e, ag.lane, ag.wid, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
     const lo0 = ag.lo;
-    ag.lo = Number.isFinite(ag.lo) && dt && (!e.ys || e.ow) ? Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo)) : lt;
+    // 승객에게 접근하는 택시는 목표 차로가 멀어도 아래의 횡속도 제한으로만 옮긴다.
+    if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) ag.lo = lt;
+    // 호출 종료 후 3초 동안에도 횡속도 제한을 유지한다.
+    else if (!ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
     if (dt) { const r = dt * (ag.swT > 0 ? 1.2 : Mmin(1.8, 0.3 + m[1] * 0.35)); ag.lo += Mmax(-r, Mmin(r, lt - ag.lo)); }
     { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
     let tx = _sampleOut[2], tz = _sampleOut[3];

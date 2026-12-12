@@ -57,8 +57,9 @@ export function createMotion(THREE, opt = {}) {
   }
   const both = a => [a, a];
   // 가만히 서 있을 때 가끔 하는 잔동작: 이름: [길이 초, 포즈(u 진행 0~1, t 시간, s 좌우 +-1)]
+  const swipeTime = t => t - (t < 2.5 ? 1.55 : 3.05);
   const swipe = t => {
-    const x = t < 2.5 ? t - 1.55 : t - 3.05;
+    const x = swipeTime(t);
     return sm(x / .21) * sm((.53 - x) / .32);
   };
   const FIDS = {
@@ -235,7 +236,11 @@ export function createMotion(THREE, opt = {}) {
         aimHand(wL, wL.getObjectByName('Index3L'), phone.localToWorld(_tg.set(-.035, .05, .024)), grip);
         // Aim the pad, not the last joint, at the glass. As the wrist turns
         // during the swipe, the pad moves about 3 mm closer to the screen.
-        aimHand(wR, wR?.getObjectByName('Index3R'), phone.localToWorld(_tg.set(.002, -.038 + stroke * .05, -.014 - .003 * stroke)), grip);
+        // Roll onto the glass just before scrolling, then lift for the return.
+        // Keep the pad inside the lower bezel through the idle sway.
+        const x = swipeTime(t);
+        const touch = .0025 * sm(1 + x / .15) * sm((.3 - x) / .1) * (1 - stroke);
+        aimHand(wR, wR?.getObjectByName('Index3R'), phone.localToWorld(_tg.set(.002, -.038 + stroke * .05 + touch, -.014 - .003 * stroke + touch)), grip);
         // Curl the supporting hand around the back, leaving the other index free.
         if (!ins.grip) {
           ins.grip = [];

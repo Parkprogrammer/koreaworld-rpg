@@ -31,7 +31,10 @@ try {
   });
   for (const [gesture, time, varied = false] of [
     ['phone', 1.25], ['phone', 1.8], ['phone', 5.4],
-    ['phone', 1.25, true], ['phone', 1.8, true], ['phone', 3.3, true],
+    // Include first contact on both swipes. The idle clip shifts the wrist
+    // between swipes even when the peak pose still reaches the screen.
+    ['phone', 1.25, true], ['phone', 1.55, true], ['phone', 1.8, true],
+    ['phone', 3.05, true], ['phone', 3.3, true],
     ['shade', 1.5], ['sleeve', 1.3], ['breathe', 1.7],
   ]) {
     await page.goto('http://localhost/');

@@ -213,6 +213,119 @@ try {
     console.log('Sillim turn', {step,gap,passed:passed.size});
     assert.ok(step < 1 && gap>=0 && passed.size===2);
   }
+  // 20곳 연속 주행 중 청량리 655번째 프레임. 승객 바로 옆 차로에
+  // 긴 버스가 정차했다. 나란히 달리던 택시가 연석으로 순간이동하면 안 된다.
+  {
+    const road = traffic.graph.edges.find(e => e.pts[0]===6088 && e.pts[1]===-1672 && e.pts.at(-2)===6029 && e.pts.at(-1)===-1612);
+    assert.ok(road);
+    const exit = traffic.graph.nodes[road.v][3].map(i=>traffic.graph.edges[i]).find(e=>e.dx0<0 && e.dz0>0);
+    assert.ok(exit);
+    st.pos.set(6071,0,-1520);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    const taxi = traffic.agents.find(a=>a.kind==='taxi' && a.slot===8);
+    const bus = traffic.agents.find(a=>a.kind==='greenBus' && a.slot===5);
+    for (const blocked of [true,false]) {
+      for (const a of traffic.agents) a.active = false;
+      for (const a of [taxi,bus]) Object.assign(a, {active:true,edge:road,nf:road,nx:exit,rc:road,n2:null,n2e:null,
+        lane:a===taxi?0:2,lo:a===taxi?1.68:8.34,turn:0,hc:0,hl:null,cv:null,swT:0,blockT:0,rw:0,bx:-1,bt:1e9,sr:false,respawn:0,blockRecycle:0});
+      bus.active = blocked;
+      taxi.motion.set([16.10,5.75,0,5,6075.30,0,-1661.96,-.716,.698]);
+      bus.motion.set([18.78,0,5,5,6068.73,0,-1664.85,-.716,.698]);
+      const rider = { x:6053, y:0, z:-1656, isCrowd:true };
+      assert.equal(classify(rider.x,rider.z),2);
+      let gap = Infinity, step = 0;
+      for (let k=0;k<30;k++) {
+        traffic.setSimTime(412+k/30);
+        const before = taxi.lo;
+        traffic.update(1/30,st.pos,null,{active:[],crowd:[rider]});
+        step = Math.max(step,Math.abs(taxi.lo-before));
+        if (!blocked) continue;
+        const dx = bus.motion[4]-taxi.motion[4], dz = bus.motion[6]-taxi.motion[6];
+        gap = Math.min(gap,Math.max(clearance(taxi,bus,dx,dz),clearance(bus,taxi,dx,dz)));
+      }
+      if (blocked) console.log('Cheongnyangni hail', {step,gap});
+      // 비어 있으면 같은 승객을 태우러 가되 횡이동은 최대 1.8 m/s다.
+      assert.ok(taxi.active && taxi.motion[0]>19 && step<=1.8/30+1e-6);
+      if (blocked) assert.ok(bus.active && gap>=0 && !taxi.hl);
+      else {
+        assert.ok(taxi.hl?.a===rider && taxi.lo>3);
+        // 다음 교차로가 좌회전이어도 승차 중에는 안쪽 차로로 복귀하지 않는다.
+        taxi.turn = 1;
+        taxi.sigT = 1.2;
+        traffic.update(1/30,st.pos,null,{active:[],crowd:[rider]});
+        assert.ok(taxi.hl?.a===rider && taxi.lane===2 && taxi.lo>3);
+        // 다른 택시가 승객을 태우거나 호출이 취소되어도 차로를 건너뛰지 않는다.
+        const at = taxi.lo;
+        rider.ab = 1;
+        traffic.update(1/30,st.pos,null,{active:[],crowd:[rider]});
+        assert.ok(!taxi.hl && Math.abs(taxi.lo-at)<=1.8/30+1e-6);
+      }
+    }
+  }
+  // 고속터미널. 분리도로 안쪽 차로에서 대기하는 SUV와 맞은편에서
+  // 양방향 도로로 갈라져 나가는 SUV의 모서리를 매 프레임 비교한다.
+  {
+    const {edges,nodes} = traffic.graph;
+    const arm = (x,z) => edges.find(e => e.pts[0]===x && e.pts[1]===z && e.pts.at(-2)===2524 && e.pts.at(-1)===7005);
+    const road = arm(2309,7129), up = arm(2728,6902);
+    const exits = nodes[road.v][3].map(id=>edges[id]);
+    const main = exits.find(e=>e.v===up.u), branch = exits.find(e=>e.pts.at(-2)===2461 && e.pts.at(-1)===7038);
+    assert.ok(road.sep && branch && main);
+    const [a,b,c] = [['suv',2],['suv_mid',1],['sedan',7]].map(([kind,slot]) =>
+      traffic.agents.find(q=>q.kind===kind && q.slot===slot));
+    const station = manifest.places.find(q=>q.name==='고속터미널');
+    st.pos.set(station.x,0,station.z);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    const place = (q,edge,nx,lane,lo,motion) => {
+      Object.assign(q,{active:true,edge,nx,nf:edge,rc:edge,n2:null,n2e:null,lane,turn:0,lo,swT:0,bx:-1,bt:1e9,
+        cv:null,respawn:0,blockRecycle:0,sr:false,rw:0,hl:null,blockT:0,_pz:NaN,otE:null,otT:0});
+      q.motion.set(motion);
+    };
+    for (const adjacent of [false,true]) {
+      for (const q of traffic.agents) q.active = false;
+      place(a,road,main,0,-4.1,[246.6,0,0,5,2519.2,0,7003.7,.76,-.65]);
+      // 첫 프레임에 정차 차체를 실제 연석에 맞춘 다음 접근 차량을 투입한다.
+      traffic.setSimTime(351.8-1/30);
+      traffic.update(1/30,st.pos,null);
+      place(b,up,branch,1,5,[227.62,14.7,0,5,2522.55,0,7000.12,-.89,.45]);
+      if (adjacent) place(c,road,main,2,3.5,[238,8,0,5,2517.6,0,7015.1,.76,-.65]);
+      let gap = Infinity, side = Infinity;
+      const measure = (p,q) => {
+        const dx=q.motion[4]-p.motion[4], dz=q.motion[6]-p.motion[6];
+        return Math.max(clearance(p,q,dx,dz),clearance(q,p,dx,dz));
+      };
+      for (let k=0;k<60;k++) {
+        traffic.setSimTime(351.8+k/30);
+        traffic.update(1/30,st.pos,null);
+        gap = Math.min(gap,measure(a,b));
+        if (adjacent) side = Math.min(side,measure(a,c),measure(b,c));
+      }
+      console.log('Express terminal fork', {adjacent,gap,side:adjacent ? side : null});
+      assert.ok(a.active && b.active && a.edge===main && b.edge===branch && b.motion[0]>20 && gap>=0);
+      if (adjacent) assert.ok(c.active && side>=0);
+    }
+
+    // 옆길과 붙어 넓어 보이는 노면이 끝날 때 바깥 차로 택시의 네 모서리를 확인한다.
+    const west = edges.find(e=>e.pts[0]===2333 && e.pts[1]===7089 && e.pts.at(-2)===2200 && e.pts.at(-1)===7075);
+    const next = nodes[west.v][3].map(id=>edges[id]).find(e=>e.dx0<0 && e.v!==west.u);
+    const taxi = traffic.agents.find(q=>q.kind==='taxi' && !q.slot);
+    for (const q of traffic.agents) q.active = false;
+    place(taxi,west,next,3,7.79,[38.14,14.5,0,5,2294.11,0,7087.25,-.99,.16]);
+    let outside = 0;
+    for (let k=0;k<120 && taxi.motion[0]<70;k++) {
+      traffic.setSimTime(347.33+k/30);
+      traffic.update(1/30,st.pos,null);
+      const m=taxi.motion;
+      for (const u of [-.45,.45]) for (const v of [-.5,.5]) {
+        const x=m[4]+m[7]*taxi.len*u+m[8]*taxi.wid*v, z=m[6]+m[8]*taxi.len*u-m[7]*taxi.wid*v;
+        if (classify(x,z)!==1) outside++;
+      }
+    }
+    console.log('Express terminal taxi', {outside,s:taxi.motion[0]});
+    assert.ok(taxi.active && taxi.edge===west && taxi.motion[0]>=70 && outside===0);
+  }
 } finally {
   globalThis.fetch = origFetch;
 }

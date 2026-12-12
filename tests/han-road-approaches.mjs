@@ -218,7 +218,30 @@ console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeigh
     }
     assert.ok(Math.abs(y-end.ys.at(-1))<.4,'missed north exit');
   }
-  assert.ok(peak < .30,'Jamsil side road height step '+peak);
+  assert.ok(peak < .25,'Jamsil side road height step '+peak);
+
+  // The one-metre pass can skip a brief wall hit at the skewed south joint.
+  // Sample both edges of the usable lane at 2.5 cm spacing along the ramp.
+  let seam = 0, checked = 0;
+  for (const offset of [-1.8,-1.6,0,1.6,1.8]) {
+    let y;
+    for (let i=1;i<path.length;i++) {
+      const [s,l]=path[i-1], [S,L]=path[i];
+      if (S< -81 || s> -69) continue;
+      const n=Math.ceil(Math.hypot(S-s,L-l)*40);
+      for (let k=0;k<n;k++) {
+        const a=s+(S-s)*k/n, t=l+(L-l)*k/n+offset;
+        const x=j.x1+j.ux*a-j.uz*t, z=j.z1+j.uz*a+j.ux*t;
+        const h=coll.surfaceAt(x,z,y,2.8);
+        assert.ok(h>27 && !coll.push({x,z},1.7,h+.6),'Jamsil south joint '+[a,t,h]);
+        if (y!==undefined) seam=Math.max(seam,Math.abs(h-y));
+        y=h;
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked>2400 && seam<.01,'Jamsil entry '+[checked,seam]);
+  console.log('PASS Jamsil south joint, samples',checked,'peak step',seam.toFixed(4));
   const lower = [];
   for (const r of ramps) {
     if (r.w!==12.5 || !r.pts.some(p=>{ const [s,l]=axis(p); return Math.abs(l)<23 && s>-100 && s< -5; })) continue;
@@ -241,4 +264,54 @@ console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeigh
   }
   assert.equal(lower.length,2);
   console.log('PASS Jamsil side road, samples',samples,'peak step',peak.toFixed(3),'lower roads',lower);
+}
+
+// 노들로 상층의 양방향 상판이 겹치는 구간. 서쪽 청크의 경사로부터
+// 남단 접속부를 지나도록, 각 방향의 워커 중심선과 양쪽 차로를 잇는다.
+{
+  const h=HAN_BRIDGE_PROFILES[11], roads=[];
+  for (const tx of [-5,-4]) {
+    const key=tx+',11';
+    self.onmessage({data:{type:'build', id:tx, key, lod:'near', buffer:read('chunks/c_'+tx+'_11.bin'),
+      demBuf:read('chunks/height_'+Math.floor(tx/2)+'_5.bin')}});
+    assert.equal(res.type,'built');
+    roads.push(...res.roadSegs.filter(r=>r.c===1 && r.w===11 && r.ys));
+    coll.setRoad(key,res.road);
+    coll.setChunk(key,res.coll);
+  }
+  let samples=0, peak=0, clearance=Infinity;
+  for (const [X,Z] of [[-1982.4,5830.3],[-1987.8,5834.5]]) {
+    const joint=([x,z])=>Math.hypot(x-X,z-Z)<.2;
+    const before=roads.find(r=>joint(r.pts.at(-1))), after=roads.find(r=>joint(r.pts[0]));
+    assert.ok(before && after && Math.abs(before.ys.at(-1)-after.ys[0])<.01,'Nodeul-ro joint '+X);
+    for (const off of [-2,-.5,0,.5,2]) {
+      let prior, count=0;
+      for (const {pts,ys} of [before,after]) for (let i=1;i<pts.length;i++) {
+        const [u,v]=pts[i-1], dx=pts[i][0]-u, dz=pts[i][1]-v;
+        const len=Math.hypot(dx,dz), n=Math.ceil(len);
+        for (let k=0;k<n;k++) {
+          const x=u+dx*k/n-dz*off/len,z=v+dz*k/n+dx*off/len;
+          const l=(z-h.z1)*h.ux-(x-h.x1)*h.uz;
+          if (l< -200 || l>70) continue;
+          const expected=ys[i-1]+(ys[i]-ys[i-1])*k/n;
+          const base=prior??expected, ground=heightAt(x,z);
+          const y=pickY(ground,coll.roadAt(x,z,base+2.8,base),base);
+          assert.ok(Math.abs(y-expected)<.08 && !coll.push({x,z},1.7,y+.6),'Nodeul-ro blocked '+[x,z,y,off]);
+          if (Math.abs(l+12)<15) {
+            const low=pickY(ground,coll.roadAt(x,z,ground+2.8,ground),ground);
+            const ceil=coll.roadCeilAt(x,z,low,low+10);
+            assert.ok(Number.isFinite(ceil) && ceil<y && !coll.push({x,z},1.7,low+.6),'Nodeul-ro lower road');
+            clearance=Math.min(clearance,ceil-low);
+          }
+          peak=Math.max(peak,Math.abs(y-base));
+          prior=y;
+          count++;
+        }
+      }
+      assert.ok(count>=270);
+      samples+=count;
+    }
+  }
+  assert.ok(peak<.085 && clearance>=5, JSON.stringify({peak,clearance}));
+  console.log('PASS Nodeul-ro, samples',samples,'peak step',peak.toFixed(3),'clearance',clearance.toFixed(2));
 }

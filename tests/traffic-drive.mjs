@@ -278,7 +278,7 @@ try {
     assert.ok(r.avgSpeed >= 3, `${r.name}: traffic crawling at ${r.avgSpeed} m/s`);
   }
   // 4) 횡단보도: 보행 신호에 건너는 사람을 차가 치거나 가까이 빠르게 스치지 않는다. 교차로 상자 안(신호 중심 가까이)과 30m 미만 짧은 간선의 횡단보도는 그래프상 위치가 실제와 달라 뺀다.
-  let xwalkers = 0, xhits = 0, xclose = 0;
+  let xwalkers = 0, xhits = 0, xclose = 0, xresumed = 0;
   for (const name of ['강남역', '서울대입구', '종로3가', '광화문', '잠실', '신림']) {
     const [x, z] = name === '강남역' ? [4377, 7606] : place(name);
     st.pos.set(x, 0, z); loadSpot(x, z); traffic.onTeleport?.(st.pos);
@@ -297,7 +297,7 @@ try {
       }
     }
     xwalkers += walkers.length;
-    const npc = { active: walkers, crowd: [] }, hit = new Set(), close = new Set();
+    const npc = { active: walkers, crowd: [] }, hit = new Set(), close = new Set(), yielding = new Map();
     for (let k = 0; k < 900; k++) {
       traffic.update(1 / 30, st.pos, null, npc);
       for (const w of walkers) {
@@ -309,8 +309,16 @@ try {
       if (k < 60) continue;
       for (let ai = 0; ai < traffic.agents.length; ai++) {
         const a = traffic.agents[ai];
-        if (!a.active || a.motion[1] < 1) continue;
+        if (!a.active) continue;
         const m = a.motion;
+        // 마주친 차가 없거나 모두 멈춰도 근접 통과는 0건이다. 양보한 차가 다시 움직이는지도 본다.
+        // 같은 슬롯에 새로 생긴 차는 제외한다.
+        if (a._who === 1 && m[1] <= 2.5 && walkers.includes(a._wr) && !a._wr.wait) yielding.set(a, a.spawnN);
+        else if (a._who !== 1 && m[1] > 2.5 && yielding.has(a) && yielding.get(a) === a.spawnN) {
+          yielding.delete(a);
+          xresumed++;
+        }
+        if (m[1] < 1) continue;
         for (let i = 0; i < walkers.length; i++) {
           const w = walkers[i], dx = w.x - m[4], dz = w.z - m[6];
           if (Math.abs(w.t) < w.hw - 1.4 && Math.abs(dx * m[7] + dz * m[8]) < a.len * 0.5 + 0.2 && Math.abs(dx * m[8] - dz * m[7]) < a.wid * 0.5 + 0.2) hit.add(ai * walkers.length + i);
@@ -325,7 +333,9 @@ try {
     xhits += hit.size; xclose += close.size;
   }
   console.log(`[traffic-drive] crosswalk walkers ${xwalkers}, cars driving into a walker on the crosswalk ${xhits}, passing within 1.5 m above 9 km/h ${xclose}`);
-  assert.ok(xwalkers >= 15 && xhits === 0 && xclose <= 1, `cars ran into crosswalk walkers: ${xhits} touching, ${xclose} close passes of ${xwalkers} walkers`);
+  console.log(`[traffic-drive] vehicles accelerating again after yielding to crossing walkers ${xresumed}`);
+  assert.ok(xresumed > 0, 'no vehicle resumed driving after yielding to a crossing walker');
+  assert.ok(xwalkers >= 15 && xhits === 0 && xclose === 0, `cars ran into crosswalk walkers: ${xhits} touching, ${xclose} close passes of ${xwalkers} walkers`);
   traffic.dispose();
   console.log(`[PASS] traffic-drive: mapRoads ${off2}% > 2 m off; ${sepEdges.length} one-way dual-carriageway edges, ${wrongWay} reverse-endpoint candidates; ${rows.map(r => `${r.name} ${r.offRoadPct}% off-road, ${r.overlapPerSample} overlaps, ${r.bodyOverlapPerSample} four-axis overlaps, ${r.avgSpeed} m/s`).join('; ')}`);
 } finally {

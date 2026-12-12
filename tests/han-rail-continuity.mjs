@@ -113,6 +113,19 @@ for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
       probes++;
     }
   }
+  // Probe both triangles of the skewed join. The approach road is absent
+  // in this scene, so it cannot mask a missing or flat bridge face.
+  for (const s of [-78.6,-77.8,-77,-76,-75.1]) for (const off of [-2.8,0,2.8]) {
+    const l=11.14-(s+78.7)*2.29/3.7+off;
+    const x=b.x1+s*b.ux-l*b.uz, z=b.z1+s*b.uz+l*b.ux;
+    const y=bridgeSurfaceAt(x,z,0);
+    assert.ok(y>28 && y<29);
+    assert.ok(Math.abs(bridgeCeilAt(x,z,y-2,y)-y+1.4)<.005,'Jamsil entry underside');
+    ray.ray.origin.set(x,y+.2,z);
+    assert.ok(ray.intersectObjects(targets,false).some(h=>Math.abs(h.point.y-y)<.005),
+      'Jamsil entry triangles disagree with collision '+[s,l,y]);
+    probes++;
+  }
   assert.ok(margin>.75,'road against rail slab '+margin);
   console.log('[PASS] Jamsil side deck probes',probes,'rail margin',margin.toFixed(2));
 }

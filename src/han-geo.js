@@ -42,10 +42,18 @@ export function getWorkerBridges() {
 // c_21_8 is only 5.75 m from the bridge axis, too close to the eastern
 // track. Shift it east between the ramps. Heights and offset are estimates.
 export const jamsilSide = [
-  [-78,10.85,28.65],[-72,7,29.05],[-68,5.76,29.3],[-56,5.76,29.9],
+  [-78.7,11.14,28.77],[-75,8.85,28.83],[-72,7,29.05],[-68,5.76,29.3],[-56,5.76,29.9],
   [-36,5.76,29.65],[-4,8.55,28.2],[195,8.55,28.2],[920,8.55,33.8],
   [1140,8.55,33.8],[1198,8.55,31.23],[1205,8.55,30.87],
 ];
+// c_22_9 meets the first quad obliquely. Its outer corner is lower than
+// the inner corner. Interpolate on the same diagonal as mkBuf in hanriver.
+export function jamsilEntryDrop(s,l) {
+  const a=jamsilSide[0][0], end=jamsilSide[1][0];
+  if (s>=end) return 0;
+  const across=Math.min(1,.5+l/7.2);
+  return .59*Math.max(0,across-(s-a)/(end-a));
+}
 export let HAN_MASK_BBOX = [Infinity, Infinity, -Infinity, -Infinity];
 const MASK_TOL = 80; // 수면 중복 도로 띠 마스킹 횡방향 여유 (m)
 
@@ -65,7 +73,7 @@ export function setHanBridgePacked(packed, rail) {
   });
   if (rail?.[20]) {
     const [sA] = jamsilSide[0], [sB] = jamsilSide.at(-1);
-    const d = {manual:true,sA,sB,w:7.2,t:1.4,grade:jamsilSide.map(([s,,y])=>[s,y])};
+    const d = {manual:true,drop:jamsilEntryDrop,sA,sB,w:7.2,t:1.4,grade:jamsilSide.map(([s,,y])=>[s,y])};
     surfaces.push(maskBounds({...BR[20],curve:jamsilSide,decks:[d]}));
   }
   HAN_MASK_BBOX = BR.reduce((a, b) => [Math.min(a[0], b.x0), Math.min(a[1], b.z0), Math.max(a[2], b.x1b), Math.max(a[3], b.z1b)], [Infinity, Infinity, -Infinity, -Infinity]);
@@ -93,8 +101,8 @@ function unpackProfile(a, bi) {
 }
 
 // 상판 상면 고도 (선형 3구간: 시점램프 → 수평 상판 → 종점램프)
-export function deckYAt(d, s) {
-  if (d.grade) return offsetAt(d.grade,s);
+export function deckYAt(d, s, sl = 0) {
+  if (d.grade) return offsetAt(d.grade,s)-(d.drop ? d.drop(s,sl) : 0);
   if (s <= d.sa) return d.yA + (d.D - d.yA) * (s - d.sA) / Math.max(1e-6, d.sa - d.sA);
   if (s >= d.sb) return d.D + (d.yB - d.D) * (s - d.sb) / Math.max(1e-6, d.sB - d.sb);
   return d.D;
@@ -124,11 +132,11 @@ function forDecks(x, z, pad, fn) {
 // 교량 상판 위(반폭 + latTol 이내, 램프 포함 구간)이면 maxY 이하 가장 높은 상판 상면 y, 아니면 null. 2층이면 상층 우선.
 export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = false) {
   let best = null;
-  forDecks(x, z, 0, (_, d, s, _s, lat) => {
+  forDecks(x, z, 0, (_, d, s, sl, lat) => {
     // 잠실 측도는 북단 램프만 자동 경로에 들어오면 남쪽으로 연결되지 않는다.
     if (routing && d.manual) return;
     if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + latTol) {
-      const y = deckYAt(d, s);
+      const y = deckYAt(d, s, sl);
       if (y <= maxY && (best === null || y > best)) best = y;
     }
   });
@@ -138,9 +146,9 @@ export function bridgeSurfaceAt(x, z, latTol = 1.5, maxY = Infinity, routing = f
 // 교량 상판 밑면(천장) 충돌: [y0, y1] 구간이 상판 슬래브 [top - d.t, top]를 아래에서 침범하면 최저 밑면 y, 아니면 Infinity
 export function bridgeCeilAt(x, z, y0, y1) {
   let best = Infinity;
-  forDecks(x, z, 0, (_, d, s, _s, lat) => {
+  forDecks(x, z, 0, (_, d, s, sl, lat) => {
     if (s >= d.sA-.01 && s <= d.sB+.01 && lat <= d.w * 0.5 + 0.35) {
-      const top = deckYAt(d, s), bot = top - d.t;
+      const top = deckYAt(d, s, sl), bot = top - d.t;
       if (y0 < top - 0.35 && y1 > bot && bot < best) best = bot;
     }
   });
@@ -152,7 +160,7 @@ export function pushBridgeWalls(p, r, y, hitOut) {
   let hit = null;
   forDecks(p.x, p.z, r, (b, d, s, sl, lat) => {
     if (s < d.sA + 1.5 || s > d.sB - 1.5) return;
-    const top = deckYAt(d, s), hw = d.w * 0.5, sg = sl < 0 ? -1 : 1, out = lat > hw + 0.18;
+    const top = deckYAt(d, s, sl), hw = d.w * 0.5, sg = sl < 0 ? -1 : 1, out = lat > hw + 0.18;
     if (d.side && sg!==d.side) return;
     if (y >= (out ? top - d.t : top - 0.35) && y <= top + 1.25 && lat > hw - r && lat < hw + r) {
       const dl = (out ? hw + r + 0.01 : hw - r - 0.01) - lat, dir = sg * (out ? 1 : -1);

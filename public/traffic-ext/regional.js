@@ -97,7 +97,8 @@ export function placeName(raw) {
 
 export function planRegionalBuses(graph, e0, xs) {
   const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
-  for (let i = e0; i < edges.length; i++) { const e = edges[i]; e.b = false; e.stopS = -1; e.sn = ''; e.rt = -1; e.nbs = null; }
+  let base = nodes.length;
+  for (let i = e0; i < edges.length; i++) { const e = edges[i]; base = Mmin(base, e.u, e.v); e.b = false; e.stopS = -1; e.sn = ''; e.rt = -1; e.nbs = null; }
   if (!xs?.length) return out;
   const S = [];
   for (const st of xs) {
@@ -128,20 +129,46 @@ export function planRegionalBuses(graph, e0, xs) {
     return b || (not === '시내' ? '도심' : '시내');
   };
   // shortest directed path a.v -> b.u (binary heap Dijkstra, capped at 4 km: at 2 km Seomyeon left 8 central arterial stops off every route)
-  const dist = new Map(), prev = new Map();
+  // Reuse the regional slice across legs. Stamps avoid clearing maps per search, and the
+  // heap stores numbers in parallel so relaxing a road does not allocate a pair.
+  const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
+  const seen = new Uint32Array(size), costs = [], ids = [];
+  let stamp = 0;
   const path = (a, b) => {
     if (a === b) return [];
-    dist.clear(); prev.clear(); dist.set(a.v, 0);
-    const H = [[0, a.v]];
-    while (H.length) {
-      let [d, u] = H[0]; const last = H.pop();
-      if (H.length) { H[0] = last; for (let i = 0; ;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < H.length && H[l][0] < H[m][0]) m = l; if (r < H.length && H[r][0] < H[m][0]) m = r; if (m === i) break; [H[i], H[m]] = [H[m], H[i]]; i = m; } }
-      if (d > dist.get(u) || d > 4000) continue;
-      if (u === b.u) { const o = []; for (let n = u; n !== a.v; ) { const e = prev.get(n); o.push(e); n = e.u; } return o.reverse(); }
+    stamp++;
+    seen[a.v - base] = stamp; dist[a.v - base] = 0;
+    let count = 1;
+    costs[0] = 0; ids[0] = a.v;
+    while (count) {
+      const d = costs[0], u = ids[0];
+      if (u === b.u) {
+        const o = [];
+        for (let n = u; n !== a.v; ) { const e = edges[prev[n - base]]; o.push(e); n = e.u; }
+        return o.reverse();
+      }
+      const last = costs[--count], idLast = ids[count];
+      let i = 0;
+      while (2 * i + 1 < count) {
+        let child = 2 * i + 1;
+        if (child + 1 < count && costs[child + 1] < costs[child]) child++;
+        if (last <= costs[child]) break;
+        costs[i] = costs[child]; ids[i] = ids[child]; i = child;
+      }
+      costs[i] = last; ids[i] = idLast;
+      if (d > dist[u - base]) continue;
       for (const id of nodes[u]?.[3] || []) {
         const e = edges[id]; if (!e || e.dead || id < e0) continue;
-        const nd = d + e.L * (e.c >= 4 ? 1.6 : 1);
-        if (nd < (dist.get(e.v) ?? Infinity)) { dist.set(e.v, nd); prev.set(e.v, e); H.push([nd, e.v]); for (let i = H.length - 1; i > 0; ) { const q = (i - 1) >> 1; if (H[q][0] <= H[i][0]) break; [H[i], H[q]] = [H[q], H[i]]; i = q; } }
+        const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
+        if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
+        seen[v] = stamp; dist[v] = nd; prev[v] = id;
+        let j = count++;
+        while (j) {
+          const parent = (j - 1) >> 1;
+          if (costs[parent] <= nd) break;
+          costs[j] = costs[parent]; ids[j] = ids[parent]; j = parent;
+        }
+        costs[j] = nd; ids[j] = e.v;
       }
     }
     return null;

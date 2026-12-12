@@ -46,7 +46,13 @@ const step = () => {
   }
   const before = new Set(T.agents.filter(g => g.hl?.a).map(g => g.hl.a));
   T.update(1 / 30, st.pos, null, npc);
-  const now = new Set(T.agents.filter(g => g.hl?.a).map(g => g.hl.a));
+  const booked = T.agents.filter(g => g.active && g.hl?.a);
+  const now = new Set(booked.map(g => g.hl.a));
+  assert.equal(booked.length, now.size, 'two taxis answered the same passenger');
+  for (const [i, taxi] of booked.entries()) for (let j=0; j<i; j++) {
+    const other = booked[j];
+    if (other.edge === taxi.edge) assert.ok(Math.abs(other.hl.s-taxi.hl.s)>=9, 'two taxis share a pickup space');
+  }
   for (const a of now) if (!before.has(a)) hails++;
   for (const a of before) if (!now.has(a)) ended++;
   maxStranded = Math.max(maxStranded, stranded());

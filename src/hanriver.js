@@ -3,7 +3,7 @@
 // [SENTINEL-10] public/data/han-river.json 지형 접합 프로파일 스윕, [Push8] 27개 교량 고유 공학 구조(주탑,아치,트러스,복층,분수,차선)
 import * as THREE from './three-ns.js';
 import { dropCpu } from './zero-hitch.js';
-import { jamsilSide, bridgeSurfaceAt, inTurnGap, turnGaps, offsetAt, HAN_BRIDGE_PROFILES, deckYAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
+import { jamsilSide, jamsilEntryDrop, bridgeSurfaceAt, inTurnGap, turnGaps, offsetAt, HAN_BRIDGE_PROFILES, deckYAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
 import { warmHidden } from './zero-hitch.js';
 
 // 스파인,교량 27개 원천 좌표,지형 접합 packed 프로파일은 public/data/han-river.json (scripts/build-han-bridges.mjs 생성,
@@ -176,7 +176,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       // one-way asphalt, edge lines and barriers in the river's existing batches.
       for (let i=1;i<jamsilSide.length;i++) {
         const [a,l,y]=jamsilSide[i-1], [z,r,h]=jamsilSide[i];
-        const A=(o,v=0)=>pt(a,l+o,y+v), B=(o,v=0)=>pt(z,r+o,h+v);
+        const A=(o,v=0)=>pt(a,l+o,y+v-jamsilEntryDrop(a,o)), B=(o,v=0)=>pt(z,r+o,h+v-jamsilEntryDrop(z,o));
         Dq(A(-3.6),A(3.6),B(3.6),B(-3.6),0xffffff,[0,1,0],Array(8).fill(.64));
         Dq(A(-3.6,-1.4),A(3.6,-1.4),B(3.6,-1.4),B(-3.6,-1.4),CD,[0,-1,0]);
         for (const s of S) {

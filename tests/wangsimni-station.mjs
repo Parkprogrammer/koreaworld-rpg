@@ -1,7 +1,8 @@
 // 왕십리 선상역사. 실제 청크와 출구 좌표를 읽고 로컬 좌표계에서 통행 폭을 검사한다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Matrix4, Scene } from 'three';
+import { Matrix4, Mesh, Raycaster, Scene, Vector3 } from 'three';
+import { heightAt } from '../scripts/bake-props.mjs';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import { SEOUL_ORIGIN as origin } from '../src/districts.js';
 import '../scripts/lib/world-static.mjs';
@@ -37,6 +38,39 @@ for (const { pos } of buckets) {
     assert.ok(!outside(q, .5), 'ground geometry by a collision footprint ' + q);
   }
 }
+// 양쪽 광장에서 올려다볼 때 유리홀과 돌출 차양 사이로 하늘이 보이지 않아야 한다.
+const meshes = buckets.map(b => new Mesh(b.toGeometry()));
+const glass = meshes[buckets.indexOf(A.b.glass)];
+const base = heightAt(x, z);
+const point = (u, y, v) => new Vector3(c * u + s * v, y, -s * u + c * v);
+for (const side of [-1, 1]) {
+  const front = -5 + 33 * side;
+  for (const z of [-31.9, -25.5, -13.5, -.5, 7.9]) {
+    for (const dx of [-.25, .15, 1.25, 4]) {
+      const [ceiling] = new Raycaster(point(front + side * dx, 2, z), new Vector3(0, 1, 0))
+        .intersectObjects(meshes);
+      assert.ok(ceiling && ceiling.distance > 6 && ceiling.distance < 7.1,
+        'continuous high soffit ' + [side, dx, z]);
+    }
+  }
+  // 출입문 양쪽 유리판이 실제 지형 위 발목과 눈높이에서 모두 보인다.
+  for (const door of [-32, 6]) for (const dz of [-1.4, 1.4]) {
+    const sill = point(front - side * .68, 0, door + dz);
+    const ground = heightAt(x + sill.x, z + sill.z) - base;
+    for (const h of [.15, 1.7]) {
+      const [pane] = new Raycaster(point(front + side * 4, ground + h, door + dz), point(-side, 0, 0))
+        .intersectObject(glass);
+      assert.ok(pane && pane.distance < 4.9, 'exposed door at ' + [side, door, dz, h]);
+    }
+  }
+  // 차양 양 끝 기둥은 통로를 막지 않고 기존 지상 충돌 영역에 닿는다.
+  for (const z of [-28, 2]) for (const y of [1, 6, 8.8]) {
+    const [column] = new Raycaster(point(front + side * 4, y, z), point(-side, 0, 0))
+      .intersectObjects(meshes);
+    assert.ok(column && column.distance >= 4.5 && column.distance < 5, 'column at ' + [side, y, z]);
+  }
+}
+for (const mesh of meshes) { mesh.geometry.dispose(); mesh.material.dispose(); }
 const exits = read('subway-stations').stations.find(s => s.id === 'wangsimni').exits;
 for (const [la, lo, , n] of exits) {
   assert.ok(outside(local((lo - origin.lon) * origin.kx, (origin.lat - la) * origin.kz), 4), 'exit ' + n);

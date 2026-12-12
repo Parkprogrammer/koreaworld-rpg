@@ -69,6 +69,32 @@ function olympicDeck(P,Y,joint) {
   }
 }
 
+// 노들로 양방향 중심선 간격은 약 6.5 m라 폭 11 m인 고가 상판끼리
+// 겹친다. 같은 종단을 쓰지 않으면 높은 쪽 상판 측벽이 맞은편 차로를 막는다.
+// 동쪽 진행 방향의 워커 노면 높이 표본을 기준으로 서쪽 진입부를 보간한다 (추정).
+const nodeulWest = [[-272,17.1],[-242,16.37],[-182,14.75],[-145,14.28],
+  [-121,14.28],[-106,14.59],[-91,15.23],[-77,16.12],[-56,17.5],[-40,18.38],[0,21.38]];
+function nodeulStation([x,z]) {
+  const s=(x+1982.4)*.847+(z-5830.3)*.532;
+  // 서쪽 굽이에서는 접선도 따라 돌려 양방향 동일 단면을 유지한다.
+  const west=(x+2025)*.947+(z-5810)*.321-48;
+  return s+(west-s)*min(1,max(0,(-s-32)/40));
+}
+const nodeulJoint = ([x,z]) => abs(x+1985)<4 && abs(z-5832)<4;
+function nodeulApproach(P,Y) {
+  for (let i=0;i<P.length;i++) {
+    const s=nodeulStation(P[i]);
+    if (s< -272) continue;
+    for (let j=1;j<nodeulWest.length;j++) {
+      const [a,u]=nodeulWest[j-1], [b,v]=nodeulWest[j];
+      if (s>b) continue;
+      const blend=min(1,(s+272)/24);
+      Y[i]+=blend*(u+(v-u)*(s-a)/(b-a)-Y[i]);
+      break;
+    }
+  }
+}
+
 // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
@@ -100,14 +126,17 @@ function southOverpass(P, Y) {
   if (olympicJoint(P[0])) return olympicDeck(P,Y,0);
   if (olympicJoint(P.at(-1))) return olympicDeck(P,Y,P.length-1);
   const a = P[0][0] < P.at(-1)[0] ? 0 : P.length - 1, b = P.length - 1 - a;
-  if (abs(P[a][0] + 1985) > 4 || abs(P[a][1] - 5832) > 4 ||
-      abs(P[b][0] + 1712) > 12 || abs(P[b][1] - 6003) > 2) return;
+  if (nodeulJoint(P[b]) && (abs(P[a][0]+2339.3)<.2 || abs(P[a][0]+2245.9)<.2)) {
+    return nodeulApproach(P,Y);
+  }
+  if (!nodeulJoint(P[a]) || abs(P[b][0] + 1712) > 12 || abs(P[b][1] - 6003) > 2) return;
   const [x,z] = P[a], [ux,uz,len] = dir(P[a], P[b]);
-  for (let i = 1; i < Y.length - 1; i++) {
+  for (let i = 0; i < Y.length; i++) {
+    if (i===b) continue;
     const s = (P[i][0] - x) * ux + (P[i][1] - z) * uz;
     const t = max(0, min(1, (s - 140) / (len - 140)));
-    // 서쪽은 짧은 접속로. 10% 경사 끝에서 16 m에 걸쳐 수평으로 전환.
-    const rise = Y[a] + s * .1, end = 24.9 + (Y[b] - 24.9) * t*t*(3 - 2*t);
+    // 서쪽은 짧은 접속로. 7.5% 경사 끝에서 약 21 m에 걸쳐 수평으로 전환.
+    const rise = 21.38 + nodeulStation(P[i]) * .075, end = 24.9 + (Y[b] - 24.9) * t*t*(3 - 2*t);
     const k = max(0, .8 - abs(rise - end));
     Y[i] = min(rise, end) - k*k / 3.2;
   }

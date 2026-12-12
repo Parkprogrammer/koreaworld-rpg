@@ -82,28 +82,62 @@ for (const {x0,x1,z0,z1,h} of [spec.east,spec.west]) {
 // Deck picking uses path metadata. Also check the worker actually draws a
 // tread underfoot, even if the collision walls and metadata remain intact.
 const ray = new Ray(new Vector3(),new Vector3(0,-1,0)), hit = new Vector3();
-const faces = [], idx = res.road.idx;
+const faces = [], walls = [], idx = res.road.idx;
+const routes = [path,...stairs,...links];
+const points = routes.flatMap(r=>r.pts), xs = points.map(p=>p[0]), zs = points.map(p=>p[1]);
+const xmin = Math.min(...xs)-1, xmax = Math.max(...xs)+1;
+const zmin = Math.min(...zs)-1, zmax = Math.max(...zs)+1;
 for (let i=0; i<idx.length; i+=3) {
-  if (res.road.norm[idx[i]*3+1] < .7) continue;
-  faces.push([0,1,2].map(k=>new Vector3().fromArray(pos,idx[i+k]*3)));
+  const ny = res.road.norm[idx[i]*3+1];
+  if (ny < .7 && Math.abs(ny) > .2) continue;
+  // Limit repeated ray tests to triangles overlapping these five paths.
+  const a = idx[i]*3, b = idx[i+1]*3, c = idx[i+2]*3;
+  if (Math.max(pos[a],pos[b],pos[c]) < xmin || Math.min(pos[a],pos[b],pos[c]) > xmax ||
+      Math.max(pos[a+2],pos[b+2],pos[c+2]) < zmin || Math.min(pos[a+2],pos[b+2],pos[c+2]) > zmax) continue;
+  (ny >= .7 ? faces : walls).push([a,b,c].map(k=>new Vector3().fromArray(pos,k)));
+}
+// The collision grid can miss a rendered railing across a T junction.
+// Trace the first metres of both stairs at waist height from the deck,
+// including the outside of a pedestrian on either side of the centreline.
+const forward = new Ray();
+for (const r of stairs) {
+  assert.ok(r.pts.length > 1, 'missing stair flight');
+  let distance = 0;
+  for (let i=1; i<r.pts.length && distance<4; i++) {
+    const [x,z] = r.pts[i-1], [u,v] = r.pts[i];
+    const len = Math.hypot(u-x,v-z);
+    forward.direction.set(u-x,r.ys[i]-r.ys[i-1],v-z);
+    const reach = forward.direction.length();
+    forward.direction.normalize();
+    for (const side of [-.35,0,.35]) {
+      forward.origin.set(x+(v-z)*side/len,r.ys[i-1]+.85,z-(u-x)*side/len);
+      assert.ok(!walls.some(([a,b,c])=>forward.intersectTriangle(a,b,c,false,hit)
+        && forward.origin.distanceTo(hit)<=reach),'blocked stair entrance at '+[x,z,side]);
+    }
+    distance += len;
+  }
+  assert.ok(distance>=4,'missing stair entrance');
 }
 let surfaces = 0;
-for (const r of [path,...stairs,...links]) {
+for (const r of routes) {
   const start = surfaces;
   for (let i=1; i<r.pts.length; i++) {
     const [x,z] = r.pts[i-1], [u,v] = r.pts[i], y = (r.ys[i-1]+r.ys[i])/2;
-    ray.origin.set((x+u)/2,y+.2,(z+v)/2);
-    // The last tread merges into terrain. Stair treads are spaced 30 cm
-    // apart, so their horizontal tops can differ from the ramp reference.
-    if (y-heightAt(ray.origin.x,ray.origin.z)<.3) continue;
-    assert.ok(faces.some(([a,b,c])=>ray.intersectTriangle(a,b,c,true,hit) && Math.abs(hit.y-y)<.13),
-      'missing rendered walking surface at '+[ray.origin.x,y,ray.origin.z]);
-    surfaces++;
+    const len = Math.hypot(u-x,v-z);
+    for (const side of [-.55,0,.55]) {
+      ray.origin.set((x+u)/2+(v-z)*side/len,y+.2,(z+v)/2-(u-x)*side/len);
+      // The last tread merges into terrain. Stair treads are spaced 30 cm
+      // apart, so their horizontal tops can differ from the ramp reference.
+      if (y-heightAt(ray.origin.x,ray.origin.z)<.3) continue;
+      assert.ok(faces.some(([a,b,c])=>ray.intersectTriangle(a,b,c,true,hit) && Math.abs(hit.y-y)<.13),
+        'missing rendered walking surface at '+[ray.origin.x,y,ray.origin.z]);
+      surfaces++;
+    }
   }
   assert.ok(surfaces>start,'missing above-ground link');
 }
 let steps = 0;
-for (const r of [path,...stairs,...links]) for (const dir of [1,-1]) {
+for (const r of routes) for (const dir of [1,-1]) {
   let i = dir>0 ? 0 : r.pts.length-1;
   let prev = r.ys[i];
   for (; r.pts[i+dir]; i+=dir) {

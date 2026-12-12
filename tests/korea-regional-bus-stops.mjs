@@ -76,6 +76,10 @@ assert.ok(rb.ms < 40, `route planning ${rb.ms} ms`);
 console.log('[PASS] 1. routes cover the snapped stops');
 
 const buses = () => T.agents.filter(a => a.isBus && a.active && a.edge?.kr), prev = new Map(), lastE = new Map(), ev = [], dw = [], busy = new Map();
+// A new service starts short of its first stop and must call there before leaving that edge.
+const first = new Map(buses().filter(a => a.edge.stopS > 0).map(a => [a, a.edge]));
+assert.ok(first.size >= 2, 'sample includes buses starting on stop edges');
+for (const [a, e] of first) assert.ok(a.motion[0] <= e.stopS, 'first stop already behind the bus');
 let steps = 0, onRoute = 0, doorBad = 0, doorRight = 0, doorLeft = 0, doorMax = 0;
 for (let k = 0; k < 90 * 30; k++) {
   frame();
@@ -90,6 +94,10 @@ for (let k = 0; k < 90 * 30; k++) {
   }
   for (const a of buses()) {
     const m = a.motion, e = a.edge, le = lastE.get(a);
+    if (first.has(a)) {
+      assert.equal(e.id, first.get(a).id, 'left the first stop without boarding');
+      if (m[2] > 0 && Math.abs(m[0] - e.stopS) < 3) first.delete(a);
+    }
     // route order: an edge change goes to the route's next edge
     if (le && le !== e && le.nbs && !le.dead) { steps++; if (Object.values(le.nbs).includes(e)) onRoute++; }
     lastE.set(a, e);
@@ -103,6 +111,7 @@ for (let k = 0; k < 90 * 30; k++) {
 }
 const med = A => [...A].sort((p, q) => p - q)[A.length >> 1];
 console.log(`[info] 90 s, ${buses().length} buses: ${ev.length} stop calls, dwell median ${med(dw)?.toFixed(1)} s (min ${Math.min(...dw).toFixed(1)}, max ${Math.max(...dw).toFixed(1)}), bus centre to nearest shelter median ${med(ev.map(v => v.sh))?.toFixed(1)} m; edge changes on the route order ${onRoute} of ${steps}`);
+assert.equal(first.size, 0, 'every first stop was served');
 assert.ok(ev.length >= 12, `buses call at stops (${ev.length})`);
 assert.ok(dw.length >= 6 && Math.min(...dw) >= 7.9 && Math.max(...dw) <= 14.1, 'regional dwell 8 to 14 s');
 assert.ok(med(ev.map(v => v.sh)) < 8, 'buses stand next to the shelter');

@@ -64,15 +64,21 @@ export function buildWangsimniStation(A) {
     }
     if (!(i % 2)) box('metal', -5, a - .1, z, 66, .28, .3, silver);
   }
-  // 겹차양, 보행 통로 옆 자동문.
+  // 코레일 역사 광장 사진의 평평한 차양, 양 끝 석재 기둥과 천장 매입등.
+  // https://ko.wikipedia.org/wiki/파일:P00241020_124711294_BA69014D-6AB6-42C5-A96E-211BBCF5AA19.JPG
+  // 사진으로 확인한 건 한쪽 입면이다. 반대편 구성과 치수는 추정.
   for (const s of [-1, 1]) {
     const x = -5 + s * 33;
-    for (const [y, w] of [[7.3, 6], [11.5, 3.8]]) {
-      slab('metal', x + s * w / 2, y, -13, w + 2, .55, 37, silver);
-      slab('glow', x + s * (w + 1), y - .12, -13, .45, .41, 36, gold);
-      for (let z = -29; z < 4; z += 4) A.beam('metal', ...V(x, y - 1.8, z), ...V(x + s * w, y, z), .2, silver);
+    // 중앙 홀 바닥은 지붕보다 양쪽 0.5 m 짧다. 돌출부 안쪽을 슬래브와 겹쳐 닫는다.
+    slab('stone', x + s * 2, 8.92, -12, 8, 1.28, 40.2, cream);
+    slab('metal', x + s * 5.88, 10.2, -12, .24, .22, 40.2, 0x937f6c);
+    for (const z of [-28, 2]) {
+      box('stone', x - s * 1.25, -4, z, 1.24, 13, 1.35, 0x84776d);
     }
-    for (const z of [-30, 4]) {
+    for (let z = -30; z <= 6; z += 4) {
+      slab('glow', x + s * 3, 8.89, z, .36, .04, .36, gold);
+    }
+    for (const z of [-32, 6]) {
       box('glow', x - s * .7, -2, z + (z < 0 ? 2.65 : -2.65), .36, 7.5, .28, gold);
       box('glass', x - s * 1.48, -3, z, 1.6, 8.5, 5.4, 0xb4dce6, 1.35, 4.25);
       box('glow', x - s * .65, 5.5, z, .32, .48, 5.4, gold);
