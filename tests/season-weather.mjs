@@ -85,10 +85,16 @@ const win = { __i18nStrict: false, __i18nDict: Promise.resolve({ ok: true, json:
 const ctx = vm.createContext({ window: win, document: { documentElement: { lang: 'en', nodeType: 0 }, baseURI: 'http://x/' }, MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } }, URL, fetch: () => win.__i18nDict });
 vm.runInContext(readFileSync(new URL('public/i18n/i18n.js', root), 'utf8'), ctx);
 await win.__i18n.enable();
-const names = { 'sea-fog': ['부산', '인천'], 'summer-haze': ['대구'], 'gangwon-snow': cd.core.cities.filter(c => /^강원 /.test(c.id)).map(c => c.name) };
+const names = {
+  'sea-fog': ['부산', '인천'],
+  'summer-haze': ['대구'],
+  'gangwon-snow': cd.core.cities.filter(c => /^강원 /.test(c.id)).map(c => c.name),
+  'jeju-wind': cd.core.cities.filter(c => /^제주 /.test(c.id)).map(c => c.name),
+  'jangma-rain': cd.core.cities.filter(c => /^(광주|전남 |전북 |경남 |제주 )/.test(c.id)).map(c => c.name),
+};
 for (const [id, , , , , icon, label] of SEASON_RULES) for (const n of names[id]) {
   const t = `${icon} ${n}: ${label} (계절 연출)`, r = win.__i18n.tr(t);
   assert.ok(!/[가-힣]/.test(r), `${t} => ${r}`);
 }
 assert.equal(win.__i18n.tr('❄️ 평창: 겨울 눈 (계절 연출)'), '❄️ Pyeongchang: winter snow (seasonal effect)');
-console.log(`[PASS] season weather: ${SEASON_RULES.length} regional rules (Busan,Incheon sea fog mornings, Daegu summer haze, Gangwon winter snow), borrow and restore, user wins, English`);
+console.log(`[PASS] season weather: ${SEASON_RULES.length} regional rules, borrow and restore, user wins, English`);

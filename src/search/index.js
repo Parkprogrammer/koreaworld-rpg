@@ -1,5 +1,6 @@
 import './search.css';
 import { getSh, fmt, ldJ, svJ } from '../streamer.js';
+import { romanizeKo } from '../road-name-roman.js';
 
 const R = 6378137, P = Math.PI, D = P / 180, RD = R * D, _UI = getSh().ui, _SR = _UI.srch, CHO = _UI.map.cho;
 const _RE = _SR.re.map(s => new RegExp(s, 'i'));
@@ -13,7 +14,33 @@ export const wgsToMerc = (a, o) => ({ mx: o * RD, my: Math.log(Math.tan(P / 4 + 
 export const buildNaverMapUrl = (a, o, z = 16) => { const m = wgsToMerc(a, o); return `${_SR.url[0]}${m.mx.toFixed(2)},${m.my.toFixed(2)},${z}${_SR.url[1]}`; };
 export const buildKakaoMapUrl = (a, o, n = 'SeoulWorld') => `${_SR.url[2]}${encodeURIComponent(n)},${a.toFixed(6)},${o.toFixed(6)}`;
 export const toChoseong = s => s.replace(/[가-힣]/g, c => CHO[(c.charCodeAt(0) - 44032) / 588 | 0]);
-export const matchKorean = (t, q) => !(q = (q || '').toLowerCase().replace(/\s+/g, '')) || (t = (t || '').toLowerCase().replace(/\s+/g, '')).includes(q) || toChoseong(t).includes(q);
+const ltn = q => /[a-z]/i.test(q) && q.toLowerCase().replace(/[^a-z0-9]/g, '');
+const matchTok = (t, tc, tk) => {
+  if (!tk || t.includes(tk) || tc.includes(tk)) return true;
+  if (!/[ㄱ-ㅎ]/.test(tk) || tk.length > t.length) return false;
+  for (let i = 0; i <= t.length - tk.length; i++) {
+    let ok = true;
+    for (let j = 0; j < tk.length; j++) { const c = tk[j]; if (t[i + j] !== c && (c < 'ㄱ' || c > 'ㅎ' || tc[i + j] !== c)) { ok = false; break; } }
+    if (ok) return true;
+  }
+  return false;
+};
+export const matchKorean = (t, q) => {
+  const q0 = (q || '').toLowerCase().trim();
+  if (!q0) return true;
+  const t0 = (t || '').toLowerCase().replace(/\s+/g, ''), tc = toChoseong(t0), qs = q0.replace(/\s+/g, '');
+  if (matchTok(t0, tc, qs)) return true;
+  return q0.includes(' ') && q0.split(/\s+/).every(tk => matchTok(t0, tc, tk));
+};
+export const rankSearchMatch = (item, q, distKm = 0, enText = '') => {
+  const qn = (q || '').toLowerCase().replace(/\s+/g, ''), ql = ltn(q);
+  const n0 = (item[0] || '').toLowerCase().replace(/\s+/g, ''), st = item[2] === 's';
+  const rn = item.rm ?? (item.rm = ltn(romanizeKo(item[0] || '')) || ''), et = enText ? ltn(enText) || '' : '';
+  if (n0 === qn || (ql && (rn === ql || et === ql))) return distKm;
+  if (n0.startsWith(qn) || (qn && toChoseong(n0).startsWith(qn)) || (ql && (rn.startsWith(ql) || et.startsWith(ql)))) return 1e6 + (st ? 5e5 : 0) + distKm;
+  if (matchKorean(item[0], q) || (ql && (rn.includes(ql) || et.includes(ql)))) return 2e6 + (st ? 2e5 : 0) + distKm;
+  return 3e6 + distKm;
+};
 
 export function parseExternalMapInput(raw) {
   const t = (raw || '').trim(); if (!t) return null;
@@ -80,12 +107,16 @@ export function createSearchManager({ manifest, st, teleport, onToast, bridges, 
     await teleport(x, z, i[0], a, o);
     return { ok: true, lat: a, lon: o, label: i[0], source: src };
   };
-  // 영어로 찾기 ("Gyeongbokgung"): 이름을 en.json 번역이나 로마자로 바꿔 한 번만 기억해 두고 비교한다. 번역기(public/i18n/i18n.js)가 없으면 한 번 불러온다
-  const ltn = q => /[a-z]/i.test(q) && q.toLowerCase().replace(/[^a-z0-9]/g, ''), I = () => window.__i18n || void (ldI ||= doc.head.appendChild(Object.assign(doc.createElement('script'), { src: new URL('i18n/i18n.js', doc.baseURI).href, onload: () => op && draw() })));
-  const enOf = i => (i.en ??= ltn(I()?.en?.(i[0]) || '') || '');
+  // 영어로 찾기 ("Gyeongbokgung", "Busan", "Haeundae"): 로마자 표기(즉시)와 en.json 번역(불러온 뒤)을 함께 비교한다
+  const I = () => globalThis.window?.__i18n || void (doc?.head && doc.baseURI && (ldI ||= doc.head.appendChild(Object.assign(doc.createElement('script'), { src: new URL('i18n/i18n.js', doc.baseURI).href, onload: () => op && draw() }))));
+  const enOf = i => { const f = I()?.en; return f ? (i.en ??= ltn(f(i[0]) || '') || '') : ''; };
+  const rmAll = i => (i.rma ??= ltn(romanizeKo((i[0] || '') + ' ' + (i[1] || ''))) || '');
   const find = (q, c = tab) => {
-    init(); const w = i => (i[0] === q ? 0 : i[0].startsWith(q) ? 1e6 + (i[2] === 's') * 5e5 : 2e6) + dist(i), ql = ltn(q), en = ql && I()?.en; // 정확히 같은 이름 먼저, 앞글자가 같으면 역보다 명소 먼저
-    return db.filter(i => (c === 'a' || i[2] === c) && (map.mk(i[0] + i[1], q) || en && enOf(i).includes(ql))).sort((x, y) => w(x) - w(y)).slice(0, 14);
+    init(); const ql = ltn(q), en = ql && I()?.en;
+    return db
+      .filter(i => (c === 'a' || i[2] === c) && (map.mk(i[0] + ' ' + i[1], q) || ql && (rmAll(i).includes(ql) || en && enOf(i).includes(ql))))
+      .sort((x, y) => rankSearchMatch(x, q, dist(x), en ? enOf(x) : '') - rankSearchMatch(y, q, dist(y), en ? enOf(y) : ''))
+      .slice(0, 14);
   };
   const draw = (q = inp.value.trim()) => {
     const e = parseExternalMapInput(q);

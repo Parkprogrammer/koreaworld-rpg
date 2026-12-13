@@ -20,9 +20,25 @@ export function presetSun(id, lat, lon, t = Date.now(), alt0 = 8) {
   if (id === 'noon') { const s = sunPosition(atKst(t, 12.5), lat, lon); return S(s.alt, s.az); }
   if (id === 'morning') { const s = sunPosition(atKst(t, 8.3), lat, lon); return S(Math.min(35, Math.max(8, s.alt)), s.az); }
   if (id === 'sunset') {
-    for (let h = 14; h < 22; h += 1 / 12) { const s = sunPosition(atKst(t, h), lat, lon); if (s.alt <= alt0) return S(alt0, s.az); }
+    let p = null;
+    for (let h = 14; h < 22; h += 1 / 12) {
+      const s = sunPosition(atKst(t, h), lat, lon);
+      if (s.alt <= alt0) {
+        const f = p && p.alt > s.alt ? (p.alt - alt0) / (p.alt - s.alt) : 1;
+        return S(alt0, p ? ((p.az + (((s.az - p.az + 540) % 360) - 180) * f) % 360 + 360) % 360 : s.az);
+      }
+      p = s;
+    }
   }
   return null;
+}
+// KST(UTC+9, 135E 기준) 실제 남중 시각(시): 경도 차((135 - lon) / 15)와 균시차 포함 (서울 약 12.5시, 부산 약 12.4시)
+export function solarNoonKst(lon, t = Date.now()) {
+  if (!Number.isFinite(lon)) return null;
+  const d = atKst(t, 12).valueOf() / DAY - 0.5 + J1970 - J2000, M = RAD * (357.5291 + 0.98560028 * d);
+  const L = M + RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0.0003 * Math.sin(3 * M)) + RAD * 102.9372 + Math.PI;
+  const H = (RAD * (280.16 + 360.9856235 * d) + lon * RAD - Math.atan2(Math.sin(L) * Math.cos(OBL), Math.cos(L))) / RAD;
+  return 12 - (((H % 360) + 540) % 360 - 180) / 15;
 }
 
 // 달의 고도, 방위와 밝은 부분 비율 (SunCalc 식: 달 황경, 황위 주항만 쓴 근사, 고도 오차 1도 안팎)

@@ -7,6 +7,7 @@
 //     'koop:body' {id, prev, n, fresh, away} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
 import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
+import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -140,15 +141,23 @@ export function shareOf(n, fam = familyOf(n), net) {
   if (ks.includes('sp')) { const s = spouseOf(n, fam), m = net ?? payOf(n) * 1e4 * (earns(n) ? TAKE : 1); return Math.min(0.95, Math.max(0.1, m / (m + (s?.net || 0)))); }
   return 0.85;
 }
-/** 한 달 돈의 흐름(원, 추정): 실수령, 이 몸이 쓰는 생활비, 저축. 배우자 벌이(sp)도 함께 */
-export function monthOf(n) {
+/** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
+export function monthOf(n, now = null) {
   const job = earns(n), net = payOf(n) * 1e4 * (job ? TAKE : 1);
-  const fam = familyOf(n), sp = spouseOf(n, fam), C = Math.min(net * (job ? APC : 0.95), hhSpend(fam.length + 1) * shareOf(n, fam, net));
-  return { net, C, save: net - C, sp };
+  const fam = familyOf(n), sp = spouseOf(n, fam);
+  const place = n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
+  const reg = detectRegion(place);
+  const month = now != null ? kd(now).m + 1 : 0;
+  const util = month ? seasonalUtility(month, reg.id, fam.length + 1) : { extraWon: 0, season: 'mild', label: '' };
+  const share = shareOf(n, fam, net);
+  const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
+  const C = Math.min(net * (job ? APC : 0.95), rawC);
+  const housingShare = housingShareOf(reg, n.housing_type);
+  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util };
 }
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
 export function walletOf(n, now = Date.now()) {
-  const { C } = monthOf(n), t = kd(now), since = Math.min(31, daysSincePay(now)), r = (h32('w' + n.uuid) % 1000) / 1000;
+  const { C } = monthOf(n, now), t = kd(now), since = Math.min(31, daysSincePay(now)), r = (h32('w' + n.uuid) % 1000) / 1000;
   return Math.max(1e4, Math.round(C * (0.2 + 0.8 * (1 - since / 31)) * (0.85 + 0.3 * r) / 1e3) * 1e3);
 }
 /**
@@ -156,13 +165,13 @@ export function walletOf(n, now = Date.now()) {
  * 1일에 주거비, 월급날(25일, 쉬는 날이면 앞당김)에 실수령 월급이 들어오고 그중 저축 몫은 바로 빠진다. 바닥나면 더 쓰지 않는다(카드 결제는 다루지 않음).
  */
 export function settleWallet(n, won, h, now = Date.now()) {
-  const { net, C, save } = monthOf(n), w0 = Number.isFinite(won) ? won : walletOf(n, now);
+  const { net, C, save, housingShare } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
   let w = w0, inc = 0, sav = 0, out = 0, pay = 0;
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
     if (isPayDay(t)) { w += net - save; inc += net; sav += save; pay++; }
-    let o = C * (1 - HOUSING) / 30 + (d === 1 ? C * HOUSING : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
+    let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;
   return { w: R(w), inc: R(inc), save: R(sav), out: R(out), pay, days: h / 24 };

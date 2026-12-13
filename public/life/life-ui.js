@@ -30,10 +30,13 @@ export async function mountUi(c) {
     win.innerHTML = `<div class=lf-hd><b>🙂 ${T.title}</b><nav>${tabs}</nav><button class=lf-x data-a="${on(close)}">✕</button></div><div class=lf-bd>${body()}</div>`;
     if (tab === 'home' && home()) mountRoom(); else { cancelAnimationFrame(raf); raf = 0; cv = null; }
   }
-  /* 이 몸의 한 달 돈 흐름 (public/god/body.js monthOf, 추정): 실수령, 생활비 몫, 저축, 배우자 벌이 */
+  /* 이 몸의 한 달 돈 흐름 (public/god/body.js monthOf, 모형 추정): 실수령, 생활비 몫, 저축, 배우자 벌이, 지역 물가와 계절 광열비 */
   function money(n) {
-    const m = monthOf(n), w = v => fill(T.manWon, { n: (Math.round(v / 1e4) * 1e4).toLocaleString() });
-    return '<br>' + fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '');
+    const m = monthOf(n, Date.now()), w = v => fill(T.manWon, { n: (Math.round(v / 1e4) * 1e4).toLocaleString() });
+    const regNote = m.util?.extraWon > 0
+      ? ' ' + fill(T.bodyRegUtil, { r: m.region, u: m.util.label, v: w(m.util.extraWon) })
+      : (m.region && m.region !== '전국' ? ' ' + fill(T.bodyReg, { r: m.region }) : '');
+    return '<br>' + fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '') + regNote;
   }
   function body() {
     if (tab === 'me') {
