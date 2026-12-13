@@ -56,6 +56,24 @@ export function createLazy(A) {
   //   37.2778,127.0160 the camera 1 m from a wall, Gangneung 37.7560,128.8975 a pillar 1 m away); closer spots move out like blocked ones
   const SHOT_CLR = 1.2;
   const shotBlocked = (x, z, eye) => { const y = heightAt(x, z) + eye, w = coll.push(_shotP.set(x, y, z), SHOT_CLR, y); return coll.roofAt(x, z, Infinity) > y || !!(w && !w.b?._landmark); };
+  // [BLDG-A] V73 tree trunks have no collider (gpu-a shots-1214-l Chuncheon 37.87925,127.7299: the camera stood next to a trunk). Trunk
+  //   instances of the streamer tree pools (street, forest, park and yard trees: the trunk material) within SHOT_TRUNK m of the eye
+  const SHOT_TRUNK = 2;
+  const shotTrunk = (x, z) => {
+    const tm = streamer.mats?.trunk; if (!tm) return false;
+    for (const c of streamer.root?.children || []) if (c.isInstancedMesh && c.material === tm) {
+      const A = c.instanceMatrix.array;
+      for (let i = 0; i < c.count; i++) if (Mh(A[i * 16 + 12] - x, A[i * 16 + 14] - z) < SHOT_TRUNK) return true;
+    }
+    return false;
+  };
+  // [BLDG-A] V73 an eye on a parking stall (gpu-a shots-1214-l Cheongju 36.63502,127.48869: no road within the 20 m snap, the camera stood
+  //   in a yard lot among stalls and trees): the stalls of the yards and apartment grounds handed to the traffic (scene.userData.aptStalls)
+  const SHOT_STALL = 3;
+  const shotLot = (x, z) => {
+    for (const L of scene.userData.aptStalls?.values() || []) for (const s of L) if (Mh(s.x - x, s.z - z) < SHOT_STALL) return true;
+    return false;
+  };
   const shotClear = (x, z, eye, h, p = 0, fov = 65) => {
     const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect), tp = Mtan(p);
     for (let k = -2; k <= 2; k++) {
@@ -151,15 +169,31 @@ export function createLazy(A) {
         }
         if (free) { movedOut = Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); }
       }
-      let settled = 0;
-      for (const t0 = performance.now(); settled < 2 && performance.now() - t0 < 8e3;) {
-        streamer.update(st.pos, null, true, camera); streamer.flushCommits(0);
-        const sp = getStreetProps();
-        for (let i = 30; i--; await 0) for (const p of sp) p.update(.05, st.pos);
-        R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
-        const s = streamer.stats(), zs = s.zeroHitch;
-        settled = s.inFlight + s.queued + s.commitQueueLen + zs.signQueue + zs.pendingDisposals + zs.signFetching + (R.rooftops?.busy || 0) + sp.some(p => p.busy) ? 0 : settled + 1;
-        if (settled < 2) await new Promise(r => setTimeout(r, 50));
+      // the trees are placed while the shot settles, so the trunk check runs after it (and the shot settles again after a move)
+      const settle = async () => {
+        let settled = 0;
+        for (const t0 = performance.now(); settled < 2 && performance.now() - t0 < 8e3;) {
+          streamer.update(st.pos, null, true, camera); streamer.flushCommits(0);
+          const sp = getStreetProps();
+          for (let i = 30; i--; await 0) for (const p of sp) p.update(.05, st.pos);
+          R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
+          const s = streamer.stats(), zs = s.zeroHitch;
+          settled = s.inFlight + s.queued + s.commitQueueLen + zs.signQueue + zs.pendingDisposals + zs.signFetching + (R.rooftops?.busy || 0) + sp.some(p => p.busy) ? 0 : settled + 1;
+          if (settled < 2) await new Promise(r => setTimeout(r, 50));
+        }
+        return settled;
+      };
+      let settled = await settle();
+      if (shotTrunk(x, z) || shotLot(x, z)) {
+        // next to a trunk or on a stall: the nearest road within 60 m if it is clear (a lot), else rings of 2 m out to 30 m
+        const ok = (px, pz) => !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
+        let free = null;
+        if (snap && shotLot(x, z)) { const r = streamer.nearestRoad(x, z, 60); if (r && ok(r.x, r.z)) free = { x: r.x, z: r.z }; }
+        for (let r = 2; r <= 30 && !free; r += 2) for (let i = 0, n = Mx(8, Mr(r * 1.6)); i < n; i++) {
+          const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
+          if (ok(px, pz)) { free = { x: px, z: pz }; break; }
+        }
+        if (free) { movedOut += Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); settled = await settle(); }
       }
       return { x: Mr(x), z: Mr(z), ground: +heightAt(x, z).toFixed(1), insideBuilding: shotBlocked(x, z, eye), movedOut, settled: settled > 1 };
     },
