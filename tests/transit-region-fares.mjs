@@ -51,5 +51,13 @@ now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway);
 sido = '강원'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.bus);
 // 6. 서울 모드(지방 모드 꺼짐)는 서울 요금
 tr.regional = false; sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.bus);
+// 7. 지방 도시철도 개찰 시간(J.subwayHKr): 평일 0시 30분(서울은 1시 막차라 열림)에도 닫힘, 5시 반부터 열림
+tr.regional = true; sido = '대구';
+const gateText = async h => { globalThis.__game.hour = h; await ci.run({ kind: 'subway', s: { name: '반월당' }, x: 0, z: 0 }); return text(); };
+assert.deepEqual(J.subwayHKr.h, [5.5, 24]);
+assert.match(await gateText(0.5), /05:30/, '대구 0시 30분은 막차 뒤');
+assert.doesNotMatch(await gateText(6), /05:30/, '6시는 열림');
+tr.regional = false; assert.doesNotMatch(await gateText(0.5), /05:30/, '서울 평일 0시 30분은 열림');
+globalThis.__game.hour = 12;
 Date.now = realNow;
 console.log('transit-region-fares OK');
