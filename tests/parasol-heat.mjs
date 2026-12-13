@@ -47,7 +47,7 @@ console.log('parasol-heat OK');
   const npS = fs.readFileSync(new URL('../public/npc/npc-places.js', import.meta.url), 'utf8');
   assert.match(npS, /if \(snowPlay\(wx\(\)\) && h >= 7 && h < 18 && PG\)/);
   // 눈 오는 중엔 거리 공연, 벤치 모임 쉼; 눈 놀이 날엔 운동장 축구 대신 눈사람(같은 운동장에 겹치지 않게)
-  assert.match(npS, /stayIn = wx\(\) === 'snow' \|\| harshTemp\(\), sPlay = snowPlay\(wx\(\)\), hT = harshTemp\(\)/);
+  assert.match(npS, /stayIn = wx\(\) === 'snow' \|\| harshTemp\(\) \|\| aG >= 3, sPlay = snowPlay\(wx\(\)\), hT = harshTemp\(\) \|\| aG >= 2/);
   assert.match(npS, /if \(!rain && !stayIn && inW\(h, we \? K\.buskWe : K\.busk\)\)/);
   assert.match(npS, /if \(!rain && !stayIn && inW\(h, \[K\.circle\]\)\)/);
   assert.match(npS, /if \(PG && !rain && !sPlay && !hT && inW\(h, \[we \? K\.fbWe : K\.fb\]\)\)/); }
