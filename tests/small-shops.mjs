@@ -236,7 +236,7 @@ console.log('small-shops OK');
   for (const n of ['초원미용', '수경머리방']) assert.equal(kindOf(n), 'hair', n);
   assert.notEqual(kindOf('OO미용재료'), 'hair');
   const c4 = n => J.byCat.find(([w, c]) => c === 4 && new RegExp(w).test(n))?.[2];
-  assert.equal(c4('라온살롱'), 'hair'); assert.equal(c4('구삼뷰티'), 'nail'); assert.equal(subKind('nail', J, '엘림스킨케어'), 'skin');
+  assert.equal(c4('라온살롱'), 'hair'); assert.equal(c4('천일광택'), 'carwash'); assert.equal(c4('대명모터스'), 'car'); assert.equal(c4('아베크포토'), 'photo'); assert.equal(subKind('photo', J, '아베크포토'), 'studio'); assert.equal(subKind('photo', J, 'OO포토부스'), 'photo'); assert.equal(c4('구삼뷰티'), 'nail'); assert.equal(subKind('nail', J, '엘림스킨케어'), 'skin');
   console.log('small-shops cat4 OK');
 }
 // 교회, 성당, 사찰(worship): 6~21시 날마다, 이름에 맞는 안내(J.worshipAdvice), 음식점 간판은 식당(J.notFood)
