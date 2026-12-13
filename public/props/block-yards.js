@@ -19,6 +19,13 @@ import { make as makeGrounds } from './apt-grounds.js';
 import { make as makeLots } from './apt-lots.js';
 import { make as makeSchools } from './school-yards.js';
 import { TERMINALS } from '../traffic-ext/terminals.js';
+import { PALACE_LANTERNS } from './palace-lanterns-data.js';
+// [BLDG-B] palace lanterns (heritage-sites.js lanternSteps, palace-lanterns-data.js): no lamp of this layer within LANT_CLR m of one (gpu-a
+//   shots-1214-r: Suwon Hwaseong Haenggung plaza had 45 to 75 lamps within 80 m at 20 h: 41 lanterns round the palace halls and up to 37
+//   yard lamps on its forecourt)
+export const LANT_CLR = 40;
+const LANT = PALACE_LANTERNS.flatMap(([, P]) => P);
+export const nearLantern = (x, z) => { for (const [a, b] of LANT) if (Math.abs(a - x) < LANT_CLR && Math.abs(b - z) < LANT_CLR && Math.hypot(a - x, b - z) < LANT_CLR) return true; return false; };
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, floor: Mfloor, round: Mround, hypot: Mhypot, atan2: Matan2, abs: Mabs, sqrt: Msqrt, ceil: Mceil, PI } = Math;
@@ -249,11 +256,16 @@ export function make(L) {
         for (let u = Mfloor(umin / 24) * 24 + 12; u <= umax; u += 24) {
           const [x, z] = W(u, va);
           if (!inY(x, z) || dAt(x, z) < 2) continue;
-          lampAt.push([u, va]);
+          lampAt.push([u, va, Mfloor(v0 / 16)]);
         }
       }
-      for (const [u, v] of lampAt) {
+      // [BLDG-B] lamps on every other aisle (aisle index in the yard frame even; gpu-a shots-1214-q: Daejeon Jungang market yards had 14 and 18 yard
+      //   lamps within 80 m on top of the lane lamps, one lamp per 16 x 24 m = 384 m2; now about 770 m2, near car park lighting); a yard
+      //   whose lamps all fall on odd aisles keeps its first lit aisle
+      const lampEven = lampAt.filter(q => (q[2] & 1) === 0), lampUse = lampEven.length ? lampEven : lampAt.filter(q => q[2] === lampAt[0]?.[2]);
+      for (const [u, v] of lampUse) {
         const [x, z] = W(u, v), g = H(x, z);
+        if (nearLantern(x, z)) continue;
         box(u, v, g + 3.25, [0.16, 6.5, 0.16], POLE);
         box(u + 0.6, v, g + 6.45, [0.08, 0.08, 1.2], POLE);
         const [hx, hz] = W(u + 1.15, v);
@@ -393,7 +405,7 @@ export function make(L) {
             side = -1;
             for (let t = a + 11; t <= b - 3; t += parkLights ? LSP : 22, side = -side) {
               const [x, z] = P(t, side * 1.6);
-              if (!inG(x, z) || trunkNear(x, z, 1.2) || inB(x, z)) continue;
+              if (!inG(x, z) || trunkNear(x, z, 1.2) || inB(x, z) || nearLantern(x, z)) continue;
               const g = H(x, z);
               out.push({ x, y: g + 3, z, yaw: pyaw, s: [0.12, 6, 0.12], col: POLE });
               out.push({ x, y: g + 6.08, z, yaw: pyaw, s: [0.42, 0.16, 0.28], col: HEAD, lh: 1 });
@@ -447,7 +459,7 @@ export function make(L) {
               for (const du of [-0.6, 0.6]) bb(0, 0.22, [0.06, 0.44, 0.36], IRON, du);
               rec.pBenches++;
             }
-          } else if (iu % 2 === 0) {
+          } else if (iu % 2 === 0 && !nearLantern(x, z)) {
             const g = H(x, z);
             out.push({ x, y: g + 3, z, yaw, s: [0.12, 6, 0.12], col: POLE });
             out.push({ x, y: g + 6.08, z, yaw, s: [0.42, 0.16, 0.28], col: HEAD, lh: 1 });
