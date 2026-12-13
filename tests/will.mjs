@@ -1,6 +1,8 @@
 // 자동 생활 의지(public/npc/will.js) 시험: 돈(월급날까지 하루 몫), 하루 다양성, 다음 의무까지 남은 시간
 import assert from 'node:assert/strict';
 const { createWill } = await import('../public/npc/will.js');
+// 가게 정기 휴무(lib/shop-hours.js WEEKLY, 일, 월, 화)는 실제 요일 따라 바뀌므로 이 검사는 수요일로 고정
+globalThis.__game = { weekday: 3 };
 const ci = { re: [['food', /식당/, '🍚'], ['cafe', /카페/, '☕'], ['conv', /편의점/, '🏪']], menu: { cafe: [['커피', 4500, 'boost']], conv: [['삼각김밥', 1500, 'eat']] }, meal: { food: ['백반', 9000] }, open: {} };
 const signs = [[100, 0, 0, '먼 식당', 1], [20, 0, 0, '가까운 식당', 1], [30, 0, 0, '편의점', 1], [25, 5, 0, '카페', 1], [60, 10, 0, '다른 식당', 1]];
 const g = { streamer: { root: { children: [{ children: [{ userData: { signInfo: signs } }] }] } }, heightAt: () => 0 };

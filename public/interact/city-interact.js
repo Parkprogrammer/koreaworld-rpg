@@ -1,5 +1,5 @@
 import { hypot } from '../lib/hyp.js';
-import { hoursFor, isOpenAt, LUNCH, lunchOf } from '../lib/shop-hours.js';
+import { hoursFor, isOpenAt, LUNCH, lunchOf, weeklyOff } from '../lib/shop-hours.js';
 // E 키 도시 상호작용 (편의점,카페,식당,ATM,약국, 벤치,공중전화,음수대,운동기구,한강 라면, 지하철 개찰구, 버스 대기 승차, 따릉이, 택시, 보행자 버튼)
 // Vite 번들 밖 모듈: 처음 걸을 때 한 번 받습니다. three.js를 쓰지 않고 장면의 기존 메시(InstancedMesh 행렬, 간판 signInfo)와 교통 데이터만 읽습니다.
 // 표,문구,가격은 data/city-interact.json (가격은 대표 예시값, 실제 가게 가격 아님). 다른 모듈은 register({ near(x, z) }) 로 후보를 더할 수 있습니다.
@@ -375,7 +375,7 @@ export async function createCityInteract(g) {
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
       if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
-      if (!isOpen(k, c)) { const s = hoursFor(k, J, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null ? fmt(T.closedDay, { a: J.open[k][0], b: J.open[k][1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
+      if (!isOpen(k, c)) { const s = hoursFor(k, J, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && weeklyOff(k, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedWeekly, { a: J.open[k][0], b: J.open[k][1] % 24 }) : s === null ? fmt(T.closedDay, { a: J.open[k][0], b: J.open[k][1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
       // 식당은 가게마다 메뉴가 달라서 지어낸 메뉴 대신 '밥 먹기' 하나만 (실제 메뉴는 가게 정보 창)
       const meal0 = J.meal[k], E = window.__game?.econ, ec = E?.shopLine?.(c); // 경제 시뮬레이션: 외식 물가 지수와 가게 추정치
       // 식당 안: 자리에 앉아 메뉴판에서 고르면 홀 직원이 주문을 받고 음식을 가져온다. 돈은 다 먹고 계산대에서 (한국 식당 대부분이 후불)

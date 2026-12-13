@@ -64,3 +64,28 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(J.t.closedBreak.includes('{b}'));
   console.log('[PASS] restaurant break time');
 }
+// 정기 휴무: 동네 가게 일부(업종별 몫)는 한 주에 하루(식당 일, 월, 화, 미용실 월, 화, 목욕탕 월, 화) 쉰다. 수요일부터 토요일, 편의점 같은 업종, 열쇠 없는 가게는 그대로
+{
+  const { WEEKLY, weeklyDay, weeklyOff } = await import('../public/lib/shop-hours.js');
+  const ids = Array.from({ length: 3000 }, (_, i) => '가게' + i + '@' + i * 3 + ',7');
+  const day = d => Date.parse('2027-03-0' + (7 + d) + 'T03:00:00Z'); // 2027-03-07 일요일 .. 03-13 토요일
+  for (const k of ['food', 'hair', 'bath']) {
+    let tot = 0;
+    for (let d = 0; d < 7; d++) {
+      const off = ids.filter(id => !isOpenAt(k, 12, J, day(d), id)).length / ids.length;
+      const dist = WEEKLY.days[k] || WEEKLY.def, want = WEEKLY.share[k] * (dist.find(x => x[0] === d)?.[1] || 0);
+      // 일요일 미용실은 원래 짧게 열고(openDay.rest), 정오에는 열려 있음
+      assert.ok(Math.abs(off - want) < 0.03, `${k} weekday ${d}: off ${off} vs ${want}`);
+      tot += off;
+    }
+    assert.ok(Math.abs(tot - WEEKLY.share[k]) < 0.03, `${k} weekly share ${tot}`);
+  }
+  assert.ok(ids.every(id => weeklyDay('pc', id) < 0 && weeklyDay('pharm', id) < 0 && weeklyDay('bank', id) < 0), 'no weekly day off for PC rooms, pharmacies, banks');
+  assert.ok(isOpenAt('food', 12, J, day(1)), 'a shop without a key keeps the usual hours');
+  const m = ids.find(id => weeklyDay('food', id) === 1);
+  assert.ok(weeklyOff('food', m, day(1)) && !weeklyOff('food', m, day(3)) && !isOpenAt('food', 12, J, day(1), m) && isOpenAt('food', 12, J, day(3), m));
+  globalThis.__game = { weekday: 1 }; assert.ok(weeklyOff('food', m, day(3)), '__game.weekday wins'); delete globalThis.__game;
+  assert.ok(J.t.closedWeekly.includes('{a}'));
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /weeklyOff\(k, c\.name[^\n]*fmt\(T\.closedWeekly/);
+  console.log('[PASS] weekly day off');
+}

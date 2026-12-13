@@ -19,10 +19,32 @@ export const DUTY = { share: 0.15, h: [9, 21] };
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 export const dutyPharm = (id, t = Date.now()) => !!id && fnv(id + ':' + kstDate(t).key) < DUTY.share;
 
+// 정기 휴무: 동네 가게 일부는 한 주에 하루 쉰다 (업종별 몫 share, 요일 [0 일 .. 6 토, 몫]; 가게 열쇠로 고름, 추정: 업종별 휴무 통계 없음).
+//   식당, 술집은 일, 월요일이 흔하고 미용실은 월, 화요일, 목욕탕은 월요일이 흔하다는 동네 안내를 따른 어림. 수요일부터 토요일은 정기 휴무 없음
+const D_SHOP = [[0, 0.45], [1, 0.4], [2, 0.15]];
+export const WEEKLY = {
+  share: { food: 0.25, noodle: 0.25, meat: 0.2, snack: 0.25, pub: 0.2, cafe: 0.15, bakery: 0.15, hair: 0.5, bath: 0.6, flower: 0.3, book: 0.2, laundry: 0.2, cloth: 0.1 },
+  days: { hair: [[1, 0.45], [2, 0.55]], bath: [[1, 0.7], [2, 0.3]] }, def: D_SHOP,
+};
+// 그 가게(id)의 정기 휴무 요일(0 ~ 6) 또는 -1
+export function weeklyDay(k, id) {
+  if (!id || !(fnv(id + ':wk') < (WEEKLY.share[k] || 0))) return -1;
+  let w = fnv(id + ':wkd');
+  for (const [d, q] of WEEKLY.days[k] || WEEKLY.def) { if (w < q) return d; w -= q; }
+  return -1;
+}
+// 오늘(실제 KST 요일, __game.weekday가 있으면 그 요일) 정기 휴무인가
+export function weeklyOff(k, id, t = Date.now()) {
+  const d = weeklyDay(k, id); if (d < 0) return false;
+  const g = globalThis.__game?.weekday;
+  return d === (Number.isInteger(g) ? g : kstDate(t).wd);
+}
+
 // 그날의 영업 [시작, 끝] (끝이 24를 넘으면 다음 날 새벽까지), 정해진 시간이 없으면 undefined, 쉬는 날이면 null. id(가게 열쇠)를 주면
-// 쉬는 날의 당번 약국은 DUTY.h에 연다
+// 쉬는 날의 당번 약국은 DUTY.h에 열고, 정기 휴무 가게는 null
 export function hoursFor(k, J, t = Date.now(), id = '') {
   if (k === 'pharm' && id && dayType(t) === 'rest' && dutyPharm(id, t)) return DUTY.h;
+  if (weeklyOff(k, id, t)) return null;
   const m = lunarDay(t) && J?.openDay?.lunar;
   if (m && Object.prototype.hasOwnProperty.call(m, k)) return m[k];
   const o = J?.openDay?.[dayType(t)];
