@@ -3,7 +3,7 @@
 //   평택 기준점 = 역 건물(충돌 다각형, pt0 촬영점은 그 안) 남서쪽 면과 대각 큰길 사이 빈 삼각 마당 가운데(pt0에서 서 45 m, 남 60 m)
 //   역 건물(대합실)은 bldg-a 몫(이 모듈은 땅 소품만). 이 두 역은 public/props-ext/ktx-stations.json(ktx-forecourts)에 없음
 // 자리 = STATIONS 기준점(위도,경도), 세계 CELL m 칸(칸 가운데가 든 청크가 그 칸을 그림):
-//   쓸 칸 = 기준점 R m 안, 역 건물 다각형,앞마당 띠(public/props-ext/station-halls.json, bldg-a: 다각형 안이나 앞 변 바깥 깊이[k] + 1 m 안) 밖(칸 가운데,네 귀), 덮개 0(기본 도시 지면),2(잔디),11(농경지),12(맨땅),15(나무 그늘 잔디), 칸 가운데,네 귀,네 변 가운데(± 2 m)가 건물 밖, 길(다리 아님) ROAD_PAD m 밖
+//   쓸 칸 = 기준점 R m 안, 덮개 USE(포장 반경 밖 잔디 길은 WALK_USE: 숲 1 더함), 역 건물 다각형,앞마당 띠(public/props-ext/station-halls.json, bldg-a: 다각형 안이나 앞 변 바깥 깊이[k] + 1 m 안) 밖(칸 가운데,네 귀), USE = 덮개 0(기본 도시 지면),2(잔디),6(석재 광장),11(농경지),12(맨땅),15(나무 그늘 잔디), 칸 가운데,네 귀,네 변 가운데(± 2 m)가 건물 밖, 길(다리 아님) ROAD_PAD m 밖
 //   1. 포장(기준점 PAVE m 안 쓸 칸): 같은 줄(z) 이웃 칸을 STRIP칸까지 이은 판(두께 0.3, 윗면 = 네 귀 지반 최댓값 + 0.04), 줄 3개마다 짙은 띠
 //   점 소품(2, 3, 4의 등): 자리와 FRONT m,FRONT / 2 m 고리(8방향)가 모두 건물 밖(건물 앞마당은 block-yards forecourts 몫)
 //   2. 화분 나무(포장 칸 중 i, j가 PLANT로 나눠지는 칸, 둘레 8칸 모두 포장): 돌 테(2.4 × 0.5 m) + 흙 + 느티나무(streamer addTrees), 화분 남쪽 1.9 m 의자(1.6 m, 화분을 봄)
@@ -16,9 +16,14 @@
 export const STATIONS = [
   { id: 'cheonan-asan', lat: 36.7940, lon: 127.1040, R: 220, PAVE: 140 },
   { id: 'pyeongtaek', lat: 36.99046, lon: 127.08449, R: 85, PAVE: 85 },
+  // gpu-a shots-1214-t: 신경주(gj3 넓은 포장 마당에 전봇대뿐), 울산(us1,us3 빈 포장판에 전봇대, 가로등 1 ~ 2개; us4 나무 벌판 밤 0개). 기준점 = bldg-a 역 건물 가운데
+  { id: 'singyeongju', lat: 35.79840, lon: 129.13895, R: 230, PAVE: 160 },
+  { id: 'ulsan', lat: 35.55146, lon: 129.13835, R: 180, PAVE: 110 },
 ];
 export const CELL = 4, STRIP = 6, PLANT = 4, LAMP = 6, WALK = 10, ROAD_PAD = 1.2, FRONT = 6, GLOW = 2.4, NEAR_ON = 2000, NEAR_OFF = 3000;
-export const USE = [0, 2, 11, 12, 15];
+export const USE = [0, 2, 6, 11, 12, 15];
+// 잔디 길(4)은 숲(1)도 지남(나무 벌판에 불 켜진 길)
+export const WALK_USE = [...USE, 1];
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, floor: Mfloor, PI } = Math;
@@ -72,7 +77,8 @@ export function make(L) {
       for (const s of S) {
         const d = Mhypot(x - s.x, z - s.z);
         if (d > s.R) continue;
-        if (cover && !USE.includes(cover(x, z))) break;
+        const cv = cover ? cover(x, z) : 0;
+        if (!(d <= s.PAVE ? USE : WALK_USE).includes(cv)) break;
         if (rd(x, z, ROAD_PAD, 9, 0, true)) break;
         if ([[0, 0], [-2, -2], [2, -2], [-2, 2], [2, 2]].some(([a, b]) => inHall(x + a, z + b))) break;
         if ([[0, 0], [-2, -2], [2, -2], [-2, 2], [2, 2], [0, -2], [0, 2], [-2, 0], [2, 0]].some(([a, b]) => inB(x + a, z + b))) break;

@@ -11,6 +11,8 @@
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
 // 지방 역 둘레 빈 땅 광장(public/props/station-plazas.js): 아래 create가 역 기준점 NEAR_ON m 안에서 만들고 NEAR_OFF m 밖이면 해제
 import { make as makeStationPlazas, NEAR_ON as SP_ON, NEAR_OFF as SP_OFF } from './station-plazas.js';
+// 지방 KTX 역 건물 껍질(public/props/station-skins.js): 지방 청크에 처음 들면 역 자료를 받고, 껍질 입힐 역 가운데 SK_ON m 안에서 만들고 SK_OFF m 밖이면 해제
+import { make as makeStationSkins, loadRows as skinRows, NEAR_ON as SK_ON, NEAR_OFF as SK_OFF } from './station-skins.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, sin: Msin, cos: Mcos, floor: Mfloor, ceil: Mceil, hypot: Mhypot, atan2: Matan2, PI } = Math;
@@ -233,16 +235,27 @@ export function make(L) {
     const plazas = p => {
       const d = p ? Mmin(Infinity, ...spc.map(c => Mhypot(p.x - c.x, p.z - c.z))) : Infinity;
       if (!spz && d < SP_ON && scene) spz = SPZ.create(o); else if (spz && d > SP_OFF) { spz.dispose(); spz = null; }
+      skins(p);
+    };
+    // 역 건물 껍질 층: 역 가운데 목록은 지방 청크에 처음 들 때 받음
+    const SKZ = makeStationSkins(L);
+    let skz = null, skc = null, skAsk = false;
+    const skins = p => {
+      if (!p || !scene) return;
+      if (!skAsk && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) { skAsk = true; skinRows().then(r => { if (!dead) skc = SKZ.hallsOf(r); }); }
+      if (!skc) return;
+      const d = Mmin(Infinity, ...skc.map(c => Mhypot(p.x - c.x, p.z - c.z)));
+      if (!skz && d < SK_ON) skz = SKZ.create(o); else if (skz && d > SK_OFF) { skz.dispose(); skz = null; }
     };
     const ask = () => {
       asked = loading = true;
       import('./small-parks-data.js').then(m => build(m.SMALL_PARKS)).catch(() => {}).finally(() => { loading = false; });
     };
     return {
-      get stationPlazas() { return spz; },
-      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy || !!spz?.busy; }, get mesh() { return inner?.mesh; }, get trees() { return freeT.length; }, get heads() { return heads; }, get pools() { return pools; },
-      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); night(); plazas(p); spz?.update(t, p); },
-      dispose() { dead = true; inner?.dispose(); spz?.dispose(); spz = null; if (heads) { scene.remove(heads); hg.dispose(); hm.dispose(); pg.dispose(); } if (pools) { scene.remove(pools); pools.dispose?.(); } },
+      get stationPlazas() { return spz; }, get stationSkins() { return skz; },
+      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy || !!spz?.busy || !!skz?.busy; }, get mesh() { return inner?.mesh; }, get trees() { return freeT.length; }, get heads() { return heads; }, get pools() { return pools; },
+      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); night(); plazas(p); spz?.update(t, p); skz?.update(t, p); },
+      dispose() { dead = true; inner?.dispose(); spz?.dispose(); spz = null; skz?.dispose(); skz = null; if (heads) { scene.remove(heads); hg.dispose(); hm.dispose(); pg.dispose(); } if (pools) { scene.remove(pools); pools.dispose?.(); } },
     };
   };
   return { index, placeSteps, place: o => run(placeSteps(o)), create };
