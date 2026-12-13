@@ -33,7 +33,12 @@ export const VISIT_SITES = [['Suncheonman', 34.8852, 127.5103, 420, 8, 19]];
 // [BLDG-B] Seomun market, Daegu (gpu-a shots-1215-f sm0 to sm4: the approach streets should be busy by day; it is a permanent market, not
 //   a five-day one of MARKET_DATA): middle between the market districts 1, 2, 4 and the metro station (OSM nodes 6439953954,
 //   6439952674, 6439953734, way 889577321, ODbL), r over the approach streets; hours (9 to 19 h), dayN 24 ESTIMATED, no night floor
-export const VISIT_SITES_MORE = [['Hahoe', 36.5394, 128.5175, 450, 9, 18, 40, 3], ['Seomun market', 35.8694, 128.5805, 400, 9, 19, 24, 0]];
+// [BLDG-B] Taehwagang National Garden, Ulsan (gpu-a shots-1215-h th0 to th4 near 35.5480,129.2980: 0 people within 80 m at 13 and 20 h):
+//   middle in the garden's main section (OSM relation 11313014 outline, public/props/park-walks.json), r over it; 9 to 19 h, dayN 96,
+//   nightN 36 (evening walkers by the river until VISIT_NIGHT_END). High because the garden's 20 km of walks spread a chunk net's
+//   walkers over the whole 500 m chunk and npc.js takes the candidates within 245 m nearest first: at 32 / 12, 1 to 3 within 80 m of
+//   th0 and th1 (the people-in-view cap still bounds the total). ESTIMATED
+export const VISIT_SITES_MORE = [['Hahoe', 36.5394, 128.5175, 450, 9, 18, 40, 3], ['Seomun market', 35.8694, 128.5805, 400, 9, 19, 24, 0], ['Taehwa garden', 35.5485, 129.2975, 700, 9, 19, 96, 36]];
 export const VISIT_NIGHT_END = 22;
 export const VISIT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.6, 2.2, 2.8, 3.2, 3.2, 3.2, 3.2, 3, 2.6, 2.1, 1.6, 1, 1, 1, 1, 1], VISIT_WE = 1.4, VISIT_CAP = 16;
 // PED_SHARE_WE: the weekend street curve (Saturday and Sunday; PED_SHARE is a weekday). ESTIMATED, from pulse.json gus: the seoulsim
@@ -109,6 +114,11 @@ export const ATTR_WALKS = [['Odongdo', 34.7440, 127.7600, 600]];
 // HILL_WALKS circle as ATTR_WALKS: hikers by day, the promenade curve in the evening. [name, lat, lon, radius m]: ESTIMATED circle
 // round the park's trails; the same circles as the bake's.
 export const HILL_WALKS = [['Yudalsan', 34.7905, 126.3745, 700]];
+// [BLDG-B] garden parks walked all day (attrW as ATTR_WALKS): the walks of public/props/park-walks.json (scripts/bake-hill-walks.mjs --set
+//   park; npc.js walks them as promenade chains, with bldg-d's public/props/garden-walks.json garden paths when that file is there).
+//   [name, lat, lon, radius m]: the garden's core by the river (the bamboo grove and the flower gardens, gpu-a's th0 to th4), so by day
+//   the walks there get the attraction weight and the rest of the 3 km garden fades to the promenade curve (ATTR_FADE). ESTIMATED
+export const PARK_WALKS = [['Taehwa garden', 35.5480, 129.2980, 450]];
 // HILL_K: x on the weight of a trail chain (c.hill, from a hill-walks.json line). A chunk of hill park has few residents and its trails
 // are short pieces, so at the promenade weight its share came to about 7 walkers over the 500 m chunk at 20 h (1 within 80 m).
 // ESTIMATED (no visitor counts)
@@ -145,7 +155,7 @@ export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 
 // the attraction weight (0..1) at world (x, z); O: the manifest origin
 export function attrW(x, z, O) {
   let w = 0;
-  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...PED_WALKS_MORE, ...PED_WALKS_EXTRA, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...PED_WALKS_MORE, ...PED_WALKS_EXTRA, ...HILL_WALKS, ...PARK_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
   return w > 0 ? w : 0;
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher

@@ -1297,11 +1297,17 @@ export function createNpcManager(
       // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
       // [BLDG-B] and the city river walks (props/river-walks.json: promenade chains)
       // [BLDG-B] and the pedestrian shopping streets (traffic-ext/car-free.json rows, regional-crowd.js pedLines)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json', 'traffic-ext/car-free-more.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf, cfm]) => {
+      // [BLDG-B] and the garden park walks (props/park-walks.json: promenade chains, regional-crowd.js PARK_WALKS) with bldg-d's garden
+      //   paths (props/garden-walks.json sites[*].w rows [kind, x0, z0, ...], when that file is there; they are the same OSM paths, so a
+      //   site there replaces park-walks.json's walks park-<site>)
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json', 'traffic-ext/car-free-more.json', 'props/park-walks.json', 'props/garden-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf, cfm, pkw, gdw]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
         promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || []), ...(rw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}) })));
-        pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin)] : null;
+        // (the garden walks go with the street lines: they cross and follow the garden's own lanes, class 3 and 4 tile roads that
+        //   traffic-ext/car-free.js closes inside the outline, which the promenade rule okW refuses)
+        const gWalks = [...(pkw?.walks || []).filter(w => !gdw?.sites?.[w.id.replace(/^park-/, '')]).flatMap(w => w.paths), ...Object.values(gdw?.sites || {}).flatMap(g => (g.w || []).map(r => r.slice(1)))].map(q => ({ P: pairs(q), water: 1, ped: 1 }));
+        pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...gWalks] : null;
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;

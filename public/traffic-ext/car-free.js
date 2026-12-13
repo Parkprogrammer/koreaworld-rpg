@@ -16,6 +16,12 @@
 //   keep their order
 // [BLDG-B] + more pedestrian shopping streets (public/traffic-ext/car-free-more.json, scripts/bake-car-free-more.mjs: Gwangju
 //   Chungjang-ro from ped-streets-data.js; gpu-a shots-1215-g), indexed with the village lanes
+// [BLDG-B] + garden parks (public/props/park-walks.json areas, scripts/bake-hill-walks.mjs --set park: Taehwagang National Garden,
+//   Ulsan, OSM relation 11313014; gpu-a shots-1215-h th0 to th4: 3 to 20 cars drove the garden's lanes, a 2-lane road across the
+//   lawn at th2): the national tiles carry the garden's own lanes as class 3 and 4 roads. An edge of class above the area's keep (2)
+//   with half its length or more inside the outline is car-free (edgeCarFree(P, c); without c, no area rule); through roads of
+//   class 2 or lower keep their traffic. No parked car inside the outline. ESTIMATED: the garden is closed to cars but for its edge
+//   roads (the outline is OSM's)
 export const NEAR = 6, PIECE = 8, PARK = 7, COS = Math.cos(Math.PI / 6);
 const CELL = 50;
 const lineIndex = rows => {
@@ -27,7 +33,7 @@ const lineIndex = rows => {
   }
   return { S, segsAt: (x, z) => G.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || [] };
 };
-export function createCarFree(data, yards = null, village = null, more = null) {
+export function createCarFree(data, yards = null, village = null, more = null, parks = null) {
   const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w), VL = lineIndex([...(village?.walks || []).flatMap(w => w.paths.map(p => [2, ...p])), ...(more?.w || [])]);
   const segD = (x, z, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L)); return Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); };
   // within m of any car-free line
@@ -48,8 +54,9 @@ export function createCarFree(data, yards = null, village = null, more = null) {
     }
     return 0;
   };
-  const edgeCarFree = P => {
+  const edgeCarFree = (P, c) => {
     if (Y.S.length && edgeYard(P)) return 1;
+    if (edgeArea(P, c)) return 1;
     if (!anyAt(P[0], P[1]) && !anyAt(P[P.length - 2], P[P.length - 1]) && !anyAt((P[0] + P[P.length - 2]) / 2, (P[1] + P[P.length - 1]) / 2)) return 0;
     let L = 0, A = 0;
     for (let i = 0; i + 3 < P.length; i += 2) {
@@ -58,13 +65,28 @@ export function createCarFree(data, yards = null, village = null, more = null) {
     }
     return L > 0 && A >= L * 0.5 ? 1 : 0;
   };
+  // garden park outlines: [{ keep, rings: [flat [x0, z0, ...]], box }]
+  const AR = (parks?.areas || []).map(a => { const rings = a.rings || []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const g of rings) for (let i = 0; i + 1 < g.length; i += 2) { x0 = Math.min(x0, g[i]); x1 = Math.max(x1, g[i]); z0 = Math.min(z0, g[i + 1]); z1 = Math.max(z1, g[i + 1]); } return { keep: a.keep ?? 2, rings, box: [x0, z0, x1, z1] }; });
+  const inRing = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
+  // the garden area (x, z) lies in, or null
+  const areaAt = (x, z) => AR.find(a => x >= a.box[0] && x <= a.box[2] && z >= a.box[1] && z <= a.box[3] && a.rings.some(g => inRing(x, z, g))) || null;
+  // an edge of class c above its area's keep with half its length or more inside the outline
+  const edgeArea = (P, c) => {
+    if (!AR.length || !(c > 0) || !AR.some(a => P.some((v, i) => !(i & 1) && v >= a.box[0] - 1 && v <= a.box[2] + 1 && P[i + 1] >= a.box[1] - 1 && P[i + 1] <= a.box[3] + 1))) return 0;
+    let L = 0, A = 0;
+    for (let i = 0; i + 3 < P.length; i += 2) {
+      const ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / PIECE));
+      for (let k = 0; k < n; k++) { L += l / n; const a = areaAt(ax + (bx - ax) * (k + 0.5) / n, az + (bz - az) * (k + 0.5) / n); if (a && c > a.keep) A += l / n; }
+    }
+    return L > 0 && A >= L * 0.5 ? 1 : 0;
+  };
   const nearYard = (x, z, m) => Y.segsAt(x, z).some(i => segD(x, z, Y.S[i]) < m);
-  return { segs: S.length, yards: Y.S.length, village: VL.S.length, near, along, edgeYard, edgeCarFree, parkOk: (x, z) => !near(x, z, PARK) && !nearYard(x, z, PARK) };
+  return { segs: S.length, yards: Y.S.length, village: VL.S.length, areas: AR.length, areaAt, near, along, edgeYard, edgeCarFree, parkOk: (x, z) => !near(x, z, PARK) && !nearYard(x, z, PARK) && !areaAt(x, z) };
 }
 // the data next to this module (browser: fetch; node tests: the file)
 export async function loadCarFree() {
-  const u = new URL('car-free.json', import.meta.url), uy = new URL('rail-yards.json', import.meta.url), uv = new URL('../props/village-walks.json', import.meta.url), um = new URL('car-free-more.json', import.meta.url);
-  if (u.protocol === 'file:') { const fs = await import('node:fs'), rj = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null); return createCarFree(JSON.parse(fs.readFileSync(u, 'utf8')), rj(uy), rj(uv), rj(um)); }
+  const u = new URL('car-free.json', import.meta.url), uy = new URL('rail-yards.json', import.meta.url), uv = new URL('../props/village-walks.json', import.meta.url), um = new URL('car-free-more.json', import.meta.url), up = new URL('../props/park-walks.json', import.meta.url);
+  if (u.protocol === 'file:') { const fs = await import('node:fs'), rj = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null); return createCarFree(JSON.parse(fs.readFileSync(u, 'utf8')), rj(uy), rj(uv), rj(um), rj(up)); }
   const get = v => fetch(v).then(r => (r.ok ? r.json() : null), () => null);
-  const [a, b, c, d] = await Promise.all([get(u), get(uy), get(uv), get(um)]); return createCarFree(a, b, c, d);
+  const [a, b, c, d, e] = await Promise.all([get(u), get(uy), get(uv), get(um), get(up)]); return createCarFree(a, b, c, d, e);
 }
