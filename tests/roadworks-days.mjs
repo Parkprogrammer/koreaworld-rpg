@@ -16,7 +16,7 @@ assert.equal(F.wetWx('clear', .3), true); assert.equal(F.wetWx('clear', .1), fal
 globalThis.__game = { weather: { mode: 'clear', snowCover: .8 } }; assert.equal(F.wetWx(), true); delete globalThis.__game;
 assert.match(readFileSync(new URL('../public/traffic-ext/freight.js', import.meta.url), 'utf8'), /z === 'site' \? h >= 7 && h < 19 && !restDay\(\) && !wetWx\(\) && !heatStop\(h\) && nearSite/);
 // 폭염: 35도 이상 14~17시 옥외 작업 중지
-assert.equal(F.heatStop(15, 36), true); assert.equal(F.heatStop(13.5, 36), false); assert.equal(F.heatStop(15, 33), false); assert.equal(F.heatStop(17, 38), false);
+assert.equal(F.heatStop(15, 36), true); assert.equal(F.heatStop(13.5, 36), false); assert.equal(F.heatStop(15, 33), false); assert.equal(F.heatStop(17, 37.9), false); assert.equal(F.heatStop(17, 38), true, "38 이상 폭염중대경보는 종일");
 globalThis.__game = { weather: { liveData: { tempC: 35.2 } } }; assert.equal(F.heatStop(14), true);
 assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /const on = workHours\(h\) && worksDay\(\) && !heatStop\(h\);/);
 console.log('roadworks-days OK');
