@@ -62,5 +62,14 @@ assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋'
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'bank', inRoom: true, name: 'OO은행 신촌지점', cat: 4, icon: '🏦' });
   assert.equal(all('ci-row').length, 1);
 }
+// 주유소: 5만 원어치를 넣으면 전국 평균 휘발유 값으로 리터를 알려 준다 (J.fuelPrice)
+{
+  globalThis.setTimeout0 = globalThis.setTimeout; const later = []; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0);
+  st.car = { hp: 100 };
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
+  await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  const l = (J.menu.fuel[0][1] / J.fuelPrice.gas).toFixed(1);
+  assert.ok(toasts.some(t => t.includes(l + ' L')), toasts.slice(-3).join(' | '));
+}
 console.log('shop-advice-run OK');
 process.exit(0);

@@ -303,7 +303,7 @@ export async function createCityInteract(g) {
   }
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
   function effect(fx, icon, track) {
-    const say = T[fx];
+    const say = fx === 'fuel' ? fmt(globalThis.__i18n?.tr?.(T.fuel) ?? T.fuel, { l: (J.menu.fuel[0][1] / J.fuelPrice.gas).toFixed(1), p: J.fuelPrice.gas.toLocaleString() }) : T[fx]; // 주유: 산 금액 / 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
     if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0)); }
     if (fx === 'game' && inside && seatAt) pop('🎮');
