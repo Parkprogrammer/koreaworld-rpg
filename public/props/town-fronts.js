@@ -48,10 +48,26 @@ export function isDowntownEdgeX(b, hh, mx, mz, bf, hash) {
 }
 // 도심 가게 간판 낱말(WORDS 번호): 약국, 식당, 미용실, 문구, 사진관, 수선(읍내 옛 업종 방앗간,농약사 등은 뺌)
 const DT_WORDS = [0, 2, 5, 9, 10, 14];
+// [BLDG-D 86] gpu-a shots-1214-u 익산 ik3: 같은 일반 낱말 띠(미용실,수선,문구,사진관,식당)가 실제 가게 이름 간판(청크 POI 이름, src/signs.js 채널 간판) 옆에 되풀이.
+//   런타임만(placeSteps 그대로): 글자 판(t 1) 중 실제 POI 표지점 SIGN_R m 안이면 글자를 뺌(판은 남음, 그 면은 실제 간판 몫),
+//   남은 글자 중 같은 낱말이 같은 청크 앞 항목에서 REP_R m 안에 이미 있으면 뺌. POI = streamer.korea.buildChunk(3 × 3 청크).signs, POI_WAIT ms까지 기다림
+export const SIGN_R = 20, REP_R = 30, POI_WAIT = 3000;
 import { make as makeShopFronts } from './shop-fronts.js';
 // 원도심 구역(public/props/old-town.js: 목포,군산): 그 안은 old-town 근대 입면 껍질이 1층 가게 창까지 그려 이 층(일반 가게 띠,간판 낱말) 항목을 뺌
 import { oldTownZones } from './old-town.js';
 import { clockHour, closesAt, closingTimes, shopKey, isOpen } from './shop-hours.js';
+// 글자 판 거르기(위 SIGN_R, REP_R): a = 항목, P = POI [[x, z, ...], ...]. 순서,다른 항목 그대로
+export function dropWords(a, P) {
+  const keep = [];
+  return a.filter(it => {
+    if (it.t !== 1) return true;
+    if (P.some(s => (s[0] - it.x) ** 2 + (s[1] - it.z) ** 2 < SIGN_R * SIGN_R)) return false;
+    // 1 m 안 같은 낱말 = 같은 간판(돌출 간판 양면)이라 같이 남김
+    if (keep.some(k => { const d2 = (k.x - it.x) ** 2 + (k.z - it.z) ** 2; return k.g === it.g && d2 >= 1 && d2 < REP_R * REP_R; })) return false;
+    keep.push(it);
+    return true;
+  });
+}
 export function make(L) {
   const { THREE, createStreetProps, pip, hash, isBldg, mergeParts, warm, run } = L;
   // shop-fronts 칸 배치(셔터 함,유리문 자리)를 같은 식으로 다시 셈: L에 facesFromShop,placeBoardsSteps,groundIndex가 있을 때만(번들 L, 노드 검사 L은 넘길 때만)
@@ -300,6 +316,16 @@ export function make(L) {
     //   띠 칸 부품 st는 shop-fronts와 같은 도심 시각), 없으면 예전처럼 낮,밤. 시계 15분 단위가 바뀌면 다시 그림
     // 도심 판정 흔적: 가게 칸 틀(t 0, 높이 2.5 m 알루미늄 틀,셔터,유리; 밤에 여는 칸 포함)과 띠 칸 부품(st)
     const OZ = o.manifest?.origin ? oldTownZones(o.manifest.origin) : [];
+    const realSigns = function* ({ tx, tz }, a) {
+      const kr = o.streamer?.korea;
+      if (!kr?.buildChunk || !a.some(it => it.t === 1)) return a;
+      const P = [];
+      let left = 9;
+      for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) Promise.resolve(kr.buildChunk(tx + dx, tz + dz)).then(r => { for (const s of r?.signs || []) P.push(s); left--; }, () => { left--; });
+      const t0 = performance.now();
+      while (left > 0 && performance.now() - t0 < POI_WAIT) yield;
+      return dropWords(a, P);
+    };
     const DENSE_PICK = it => it.t === 0 && (it.st || Math.abs(it.s[1] - 2.5) < 1e-9);
     let hb = -1;
     const hbNow = () => { const h = clockHour(); return h === null ? -1 : Mfloor(h * 4); };
@@ -323,7 +349,7 @@ export function make(L) {
     };
     const api = createStreetProps({
       ...o, geometry: buildGeometry(), maxCount: MAX[0], radius: [220, 140], move: 40, target: 'coll', withShop: true, col: true,
-      compute: function* (ctx) { if (!isKr(o, ctx)) return []; const a = yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt }); return OZ.length ? a.filter(it => !OZ.some(q => it.x >= q.x0 && it.x <= q.x1 && it.z >= q.z0 && it.z <= q.z1 && pip(it.x, it.z, q.P))) : a; }, write: () => {}, onRebuild: draw,
+      compute: function* (ctx) { if (!isKr(o, ctx)) return []; const a = yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt }); return yield* realSigns(ctx, OZ.length ? a.filter(it => !OZ.some(q => it.x >= q.x0 && it.x <= q.x1 && it.z >= q.z0 && it.z <= q.z1 && pip(it.x, it.z, q.P))) : a); }, write: () => {}, onRebuild: draw,
       onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); },
     });
     const up = api.update;

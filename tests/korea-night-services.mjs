@@ -77,7 +77,8 @@ const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => 0, kindA
 setTrafficMeta(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')));
 const ws = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8'));
 await loadTrafficPack('models/traffic-pack.fmb');
-globalThis.__game = { env: { tod: 'night' }, hour: 3 };
+// 일요일, 공휴일 새벽 수거 쉼(collectDay)은 실제 요일 따라 바뀌므로 수요일로 고정 (쉬는 날은 tests/garbage-days.mjs)
+globalThis.__game = { env: { tod: 'night' }, hour: 3, weekday: 3 };
 const st = { pos: new THREE.Vector3(X, 0, Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };
 const scene = new THREE.Scene();
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
@@ -145,6 +146,14 @@ const kindOn = k => T.agents.filter(a => a.active && !a.off && a.kind === k && n
   assert.match(st2, /if \(tr\.regional\) \{ for \(const ag of tr\.agents\) if \(ag\.kind === 'garbage' && ag\._c0 !== undefined\) ag\.c0 = ag\._c0; return; \}/);
   assert.match(ix, /get regional\(\) \{ return krN > 0; \}/); assert.equal(T.regional, true);
   console.log('[PASS] 4. noon: none; Seoul\'s night garbage run stands aside in regional cities');
+}
+// 5) 일요일 03:00: 수거 쉼 (collectDay), 청소차 규칙은 그대로
+{
+  globalThis.__game.hour = 3; globalThis.__game.weekday = 0;
+  await tick(30 * 60);
+  assert.equal(kindOn('garbage').length, 0, 'no garbage round in the small hours of a Sunday');
+  globalThis.__game.weekday = 3;
+  console.log('[PASS] 5. Sunday 03:00: no garbage round');
 }
 T.dispose?.();
 console.log('=== KOREA NIGHT SERVICES TESTS PASSED ===');

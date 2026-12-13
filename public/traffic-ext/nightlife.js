@@ -29,6 +29,12 @@ export const NIGHT_SPOTS = [
   ['Gimhae', 35.2320, 128.8810, 500],
   ['Jinju', 35.1941, 128.0816, 400],
   ['Pohang', 36.0179, 129.3551, 400],
+  // [BLDG-B] Pohang's Jukdo market and Yeongildae beach front (gpu-a shots-1214-v, 20:00: 2 citizens and 5 lamps within 80 m at
+  // 36.0350,129.3650 and 36.0358,129.3642 on Jukdo-ro by the market; few cars and strollers on the beach road 36.0568,129.3772).
+  // Not from the capacity rule above (Pohang's capacity middle is the spot before): Jukdo between the OSM marketplace (way 172241993,
+  // middle 36.03503,129.36782, ODbL) and those shot points; Yeongildae on the beach road by the beach front cafes. ESTIMATED.
+  ['Jukdo', 36.0352, 129.3665, 400],
+  ['Yeongildae', 36.0565, 129.3770, 400],
   ['Cheonan', 36.8300, 127.1386, 400],
   ['Cheongju', 36.6353, 127.4868, 400],
   ['Jeonju', 35.8200, 127.1455, 400],

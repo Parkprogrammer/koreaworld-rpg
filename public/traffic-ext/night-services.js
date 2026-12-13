@@ -8,6 +8,11 @@
 // Street sweeping, SWEEP_H (04:30 to 07:00): road sweepers (kind 'sweeper', scripts/patches/sweeper-agents.mjs: the compactor body in
 // municipal orange) run along the arterials (c 1 and 2) in the kerb lane at 3 m/s, keeping to the arterial at junctions, with two
 // spinning gutter brushes at the front (one instanced mesh for all sweepers, hidden when none runs). Off outside the hours.
+// Collection days (estimated from district rules, which differ: e.g. Geumcheon-gu, Seoul: no putting out on Saturday or on the eve of a
+// public holiday; Gimhae: no collection on Saturday and Sunday): the common rule kept here is no collection in the small hours of a Sunday
+// or a public holiday (lib/shop-hours.js dayType 'rest', real KST date, __game.weekday when set). Sweepers still run.
+import { dayType } from '../lib/shop-hours.js';
+export const collectDay = (t = Date.now()) => dayType(t) !== 'rest';
 export const GARBAGE_H = [2, 5], SWEEP_H = [4.5, 7], GV = 3.5, SV = 3, GAP = [20, 40], STOP = [8, 15], RELOC = [150, 600];
 const rh = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663), 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const inHours = (h, [a, b]) => Number.isFinite(h) && (((h % 24) + 24) % 24) >= a && (((h % 24) + 24) % 24) < b;
@@ -55,7 +60,7 @@ export function createNightServices({ THREE, scene }) {
     stats,
     on: kind => (kind === 'garbage' ? onG : onS),
     update(dt, now, px, pz, h, ctx) {
-      onG = inHours(h, GARBAGE_H); onS = inHours(h, SWEEP_H);
+      onG = inHours(h, GARBAGE_H) && collectDay(); onS = inHours(h, SWEEP_H);
       let ng = 0, ns = 0, nb = 0;
       for (const ag of ctx.agents) {
         const kind = ag.kind === 'garbage' ? 'garbage' : ag.kind === 'sweeper' ? 'sweeper' : null;
