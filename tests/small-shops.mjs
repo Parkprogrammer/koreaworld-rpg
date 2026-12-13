@@ -12,3 +12,19 @@ assert.deepEqual(hoursFor('stat', J, Date.UTC(2026, 11, 15, 3)), [9, 21]);
 const en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
 for (const k of ['beauty', 'stat']) for (const [n, p] of J.menu[k]) assert.ok(en[n] && p > 0, n);
 console.log('small-shops OK');
+// 휴대폰 매장(mobile): 서울 간판 약 690곳
+{
+  assert.equal(kindOf('신촌휴대폰'), 'mobile'); assert.equal(kindOf('SK텔레콤 신촌점'), 'mobile'); assert.equal(kindOf('폰마트 홍대점'), 'mobile');
+  assert.deepEqual(hoursFor('mobile', J, Date.UTC(2026, 11, 15, 3)), [10, 21]);
+  for (const [n, p] of J.menu.mobile) assert.ok(en[n] && p > 0, n);
+  console.log('small-shops mobile OK');
+}
+// 이름 규칙 넓히기: OO스테이(숙박), 휘트니스(헬스장), 수선(세탁소), 아이스크림 가게
+{
+  assert.equal(kindOf('한옥스테이'), 'stay'); assert.equal(kindOf('바디휘트니스'), 'gym'); assert.equal(kindOf('명품옷수선'), 'laundry');
+  assert.equal(kindOf('배스킨라빈스 신촌점'), 'icecream'); assert.equal(kindOf('젤라또 가게'), 'icecream');
+  assert.ok(J.menu.laundry.some(([n]) => n === '바지 기장 줄이기'));
+  assert.deepEqual(hoursFor('icecream', J, Date.UTC(2026, 11, 15, 3)), [11, 23]);
+  for (const [n] of J.menu.icecream) assert.ok(en[n], n);
+  console.log('small-shops names OK');
+}
