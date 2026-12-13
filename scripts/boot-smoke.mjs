@@ -27,6 +27,9 @@ from playwright.sync_api import sync_playwright
 url = sys.argv[1]
 errors = []
 args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--ignore-gpu-blocklist", "--no-sandbox"]
+# On CPU-only hosts, Chromium can composite the page in software and keep SwiftShader for WebGL.
+if os.environ.get("SWIFTSHADER_WEBGL_ONLY") == "1":
+    args[1] = "--use-angle=swiftshader-webgl"
 kw = {"headless": True, "args": args}
 if os.path.exists("/usr/bin/google-chrome"):
     kw["executable_path"] = "/usr/bin/google-chrome"
@@ -40,20 +43,36 @@ with sync_playwright() as p:
     pg.on("pageerror", lambda e: errors.append("pageerror: " + str(e)))
     pg.on("console", lambda m: errors.append("console.error: " + m.text) if m.type == "error" else None)
     t0 = time.time()
+    if os.environ.get("BOOT_TRACE"):
+        pg.on("console", lambda m: print(round(time.time() - t0, 2), m.text, file=sys.stderr, flush=True) if m.text.startswith("[boot]") else None)
+        pg.add_init_script("""addEventListener('DOMContentLoaded', () => {
+          const label = document.getElementById('lmsg');
+          new MutationObserver(() => console.log('[boot]', label.textContent)).observe(label, {childList:true, subtree:true});
+        })""")
     pg.goto(url, wait_until="domcontentloaded", timeout=20000)
     pg.wait_for_function("() => window.__game && document.getElementById('start').style.display === 'block'", timeout=60000)
     out["bootMs"] = int((time.time() - t0) * 1000)
     # The rotating story must leave real progress and diagnostics reachable.
+    assert pg.evaluate("window.__game.renderer.getContext() instanceof WebGL2RenderingContext"), "missing WebGL2"
+    assert pg.evaluate("""() => {const g=window.__game, o=g.manifest.origin;
+        return g.env.sun.real && Math.abs(g.env.sun.lat - (o.lat-g.st.pos.z/o.kz)) < 0.002 && g.worldFrames === 0;
+    }"""), "first sky reflection missing spawn coordinates or world already running"
+    before = pg.evaluate("window.__game.renderer.info.render.frame")
     pg.click("#ld-scene")
     assert pg.is_visible("#lmsg") and pg.inner_text("#lmsg").strip()
     pg.click("#ld-scene")
     assert not pg.is_visible("#lmsg") and pg.inner_text("#ld-scene").strip()
+    assert pg.evaluate("window.__game.renderer.info.render.frame") == before, "3D world running behind start screen"
     pg.click("#start")
     for i in range(6):
         pg.wait_for_timeout(1000)
         out["samples"].append(pg.evaluate(probe))
+        if os.environ.get("BOOT_TRACE"):
+            print("world frames", pg.evaluate("window.__game.worldFrames"), file=sys.stderr, flush=True)
     pg.keyboard.down("KeyW"); pg.wait_for_timeout(1500); pg.keyboard.up("KeyW")
     out["samples"].append(pg.evaluate(probe))
+    assert pg.evaluate("window.__game.renderer.info.render.frame") > before, "3D world failed to start"
+    assert pg.evaluate("window.__game.worldFrames > 0"), "no City frame rendered"
     b.close()
 print(json.dumps(out))
 `;
@@ -62,7 +81,7 @@ fs.writeFileSync(pyFile, py);
 const res = await new Promise(resolve => {
   const ch = spawn(process.env.PYTHON || 'python3', [pyFile, url], { stdio: ['ignore', 'pipe', 'pipe'] });
   let so = '', se = '';
-  ch.stdout.on('data', d => { so += d; }); ch.stderr.on('data', d => { se += d; });
+  ch.stdout.on('data', d => { so += d; }); ch.stderr.on('data', d => { se += d; if (process.env.BOOT_TRACE) process.stderr.write(d); });
   ch.on('error', e => resolve({ code: 1, so, se: String(e) }));
   ch.on('close', code => resolve({ code, so, se }));
 });

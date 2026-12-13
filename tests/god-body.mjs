@@ -139,3 +139,46 @@ console.log('god-body family and wallet: ok');
   assert.ok(J(L3, STORE).by.me && J(L3, STORE).by.q5, '나와 지금 몸은 남는다');
   console.log('god-body deeds and budget: ok');
 }
+
+// 10) 중간 키 또는 마지막 몸 목록을 쓰다 실패해도 원래 몸과 지갑을 그대로 유지한다.
+{
+  class Limited extends Mem {
+    limit = Infinity;
+    error = new DOMException('Storage full', 'QuotaExceededError');
+    size() { return [...this.m].reduce((sum, [key, value]) => sum + key.length + value.length, 0); }
+    setItem(k, v) {
+      const old = this.getItem(k);
+      if (this.size() + v.length + (old == null ? k.length : -old.length) > this.limit) {
+        this.failed = k;
+        throw this.error;
+      }
+      super.setItem(k, v);
+    }
+  }
+  for (const failAt of [QK, STORE]) {
+    const db = new Limited();
+    swap(db, 'first', () => ({}), 1e12);
+    db.setItem(LIFE, JSON.stringify({ log: ['a'.repeat(400)] }));
+    db.setItem(PH, '{ "home": "first", "wall": 7 }');
+    db.setItem(QK, '{ "won": 30, "xp": 5 }');
+    db.setItem('seoulsim.nim.key.deed', 'unparsed');
+    const before = new Map(db.m);
+    db.limit = db.size();
+    // 기존 일기를 지운 자리에 새 메시지가 들어간다. 일기부터 복원하면 다시 용량을 넘는다.
+    const seed = () => ({
+      [PH]: { home: 'next', msgs: ['b'.repeat(300)] },
+      [QK]: { won: failAt === QK ? '9'.repeat(200) : 90000 },
+      [MEM]: { friend: 1 },
+    });
+    assert.throws(() => swap(db, 'next', seed, 1e12 + 1), e => e === db.error);
+    assert.equal(db.failed, failAt);
+    assert.deepEqual(db.m, before);
+    assert.equal(load(db).cur, 'first');
+    db.limit = Infinity;
+    assert.equal(swap(db, 'next', seed, 1e12 + 2).fresh, true);
+    swap(db, 'first', null, 1e12 + 3);
+    assert.equal(J(db, PH).home, 'first');
+    assert.equal(J(db, QK).won, 30);
+  }
+  console.log('god-body storage rollback: ok');
+}

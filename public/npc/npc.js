@@ -18,6 +18,7 @@ import { pedestrianFlow, pedestrianLink, pedestrianRoute } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
+import { loadNamed, makeNamed, saveNamedLook } from './named-citizen.js';
 export { lookFor };
 
 const { min, max, sin, cos, atan2, abs, round, floor, sqrt } = Math;
@@ -1308,6 +1309,7 @@ export function createNpcManager(
     let merged = null; // 병합 경로면 정점 접기 주입
     cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (merged) fold(sh, ''); };
     citizens = data.citizens || []; for (const c of citizens) { c.planW = c.plan = rt.plans?.[c.uuid]; c.planR = rt.plansRest?.[c.uuid]; rt.homes?.[c.uuid] && Object.assign(c.anchors.home, rt.homes[c.uuid]); c.rel = rt.rel?.[c.uuid]; }
+    loadNamed(citizens);
     restSync(true);
     for (const c of citizens) for (const [u, , v] of c.rel || []) { const o = citizens.find(x => x.uuid === u), e = o && social.getEdge(c, o); if (e) e.affinity = max(e.affinity, v); }
     const seen = new Set();
@@ -1365,6 +1367,24 @@ export function createNpcManager(
     setQuietMode: v => { quietMode = !!v; if (quietMode) show(bub, 0); return quietMode; },
     set pedGo(f) { pedGo = f; },
     get guests() { return guests; }, set guests(v) { guests = Array.isArray(v) ? v : []; }, set guestOnly(v) { guestOnly = !!v; }, get guestOnly() { return guestOnly; }, pool: (x, z) => poolFor(x, z, curGu)[1], get meshes() { return batches.map(s => s.m); }, stepWalk: (p, d, ar, hs) => stepWalkPhase(p, d, ar, hs),
+    async startNamed(intent, point, profile) {
+      await readyPromise; await uxP;
+      if (disposed || !ux) throw Error('Citizen manager unavailable');
+      const result = makeNamed(citizens, intent, point, profile, restOn), n = result.citizen;
+      if (result.fresh) {
+        guMap.get(n.districtShort)?.push(n);
+        lastKey = '';
+      }
+      await ux.liveAs(n, 1);
+      return result;
+    },
+    saveNamedLook(profile) {
+      const n = ux?.life?.n;
+      if (!n?.local) return;
+      const saved = saveNamedLook(n, profile);
+      if (!saved) onToast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
+      return saved;
+    },
     who: findNpc, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
     chat: async (u, t) => { const n = findNpc(u), m = chatMap.get(u); if (!n) return; sel = n; t ? await sendUtterance(t) : m?.some(x => !x.o) || await sendUtterance(ui.gr, !!m?.length); },
     lm: async o => (await uxP, ux?.lm(o)),

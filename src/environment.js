@@ -1,5 +1,6 @@
 // S-Map 환경 컨트롤러: 시간대, 건물 투명화, 화질, F3 Zero-GC 성능 계측
 import * as THREE from './three-ns.js';
+import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon } from './sun-pos.js';
 
@@ -70,7 +71,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   sky.material.needsUpdate = true;
   const defMieG = sky.material.uniforms.mieDirectionalG.value;
 
-  const pmrem = new THREE.PMREMGenerator(renderer), envScene = new THREE.Scene(), envSky = new Sky();
+  const pmrem = new SkyProbe(renderer), envScene = new THREE.Scene(), envSky = new Sky();
   envSky.scale.setScalar(10);
   if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: { value: 0 }, uOvc: ovc }); envSky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + envSky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG); }
   const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x4e4c48, side: THREE.DoubleSide });
@@ -86,6 +87,12 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const envNightDome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), envNightMat);
   envNightDome.visible = false;
   envScene.add(envSky, envGround, envNightDome);
+  const probeSize = () => QO[qualityIdx] === 'ultra' ? 256 : 128;
+  function refreshProbe() {
+    envRT?.dispose();
+    envRT = pmrem.fromScene(envScene, 0, .1, 100, { size: probeSize() });
+    scene.environment = envRT.texture;
+  }
 
   const d2r = THREE.MathUtils.degToRad;
   function applyTod(idx) {
@@ -110,9 +117,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     envNightDome.visible = p.nightFactor > .5;
     envNightOp.value = envNightDome.visible ? .88 * p.nightFactor : 0;
 
-    envRT?.dispose();
-    envRT = pmrem.fromScene(envScene, 0, .1, 100, { size: 128 });
-    scene.environment = envRT.texture;
+    refreshProbe();
     scene.environmentIntensity = g[5] || p.envInt;
     renderer.toneMappingExposure = g[7] || p.exposure;
     scene.fog.color.setHex(g[6] || p.fogColor);
@@ -176,7 +181,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const l = B.fog.r * .3 + B.fog.g * .59 + B.fog.b * .11;
     scene.fog.color.copy(B.fog).lerp(_fg.setRGB(l, l * 1.01, l * 1.03), .75 * o);
     if (Math.abs(o - envO) > .2 || ((o === 0 || o === 1) && o !== envO)) {
-      envO = o; envRT?.dispose(); envRT = pmrem.fromScene(envScene, 0, .1, 100, { size: 128 }); scene.environment = envRT.texture;
+      envO = o; refreshProbe();
     }
   }
 
@@ -204,6 +209,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const sh = q !== 'low', tok = ++qTok, sw = v => { renderer.shadowMap.enabled = sun.castShadow = v; }, go = () => {
       if (tok !== qTok) return; sw(sh);
       if (sun.shadow.mapSize.width !== sm) { sun.shadow.mapSize.set(sm, sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+      if (envRT && !disposed && envRT.width !== probeSize()) refreshProbe();
       streamer?.setQuality(q);
     };
     if (camera && sh !== renderer.shadowMap.enabled) { let p; sw(sh); try { p = renderer.compileAsync(scene, camera); } catch (e) {} sw(!sh); Promise.resolve(p).catch(() => {}).then(go); } else go();

@@ -36,12 +36,40 @@ export function buildNamsanTower(A) {
     }
   }
 
+  // NamsanTower (Cropped).jpeg 사진의 샤프트 중계 설비와 두 단으로 물러선 전망부.
+  // 원형 작업대 사이의 지지대, 안테나 개수와 방향은 근사치.
+  for (const y of [39, 51]) {
+    band(y, 0.55, 10.6, steel, 24);
+    ring('metal', y - 1.1, 1.1, 6.4, 10.3, 0x697685, false, 24);
+  }
+  band(45, 0.32, 7.34, steel, 24);
+  for (let i = 0; i < 16; i++) {
+    const a = i * Math.PI / 8;
+    bar(at(a, 39.5, 7.2), at(a, 51, 7.2), 0.12, steel);
+    bar(at(a, 37, 6.4), at(a, 39, 10.3), 0.13, steel);
+    bar(at(a, 49, 6.25), at(a, 51, 10.3), 0.13, steel);
+  }
+  for (const [a, y, size] of [[0, 43, 1], [Math.PI / 2, 47, 1.55], [Math.PI * 0.625, 43, 1.2]]) {
+    const hub = at(a, y, 7.8);
+    bar(at(a, y, 7.2), hub, 0.23, steel);
+    const rim = t => {
+      const [x, , z] = at(a, y, 8.2);
+      const w = size * Math.sin(t);
+      return [x - w * Math.sin(a), y + size * Math.cos(t), z + w * Math.cos(a)];
+    };
+    for (let i = 0; i < 12; i++) {
+      const p = rim(i * Math.PI / 6), q = rim((i + 1) * Math.PI / 6);
+      A.b.metal.pushTri(...hub, ...p, ...q, ...A.rgb(white));
+      A.b.metal.pushTri(...hub, ...q, ...p, ...A.rgb(steel));
+    }
+  }
+
   // 전망층은 유리 한 면당 두 창. 캔틸레버 하단과 돌출 처마에 간접광.
   band(140, 2, 16);
   light(140.3, 0.44, 16.1);
   for (const [y, r, top, color] of [
     [142, 15.6, 16, 0x7897ab], [147, 16, 16.4, 0x7193ab],
-    [152, 16.4, 17, 0x5985a0], [157, 17, 16.4, 0x5985a0],
+    [152, 16.4, 16.4, 0x5985a0], [157, 13, 13.2, 0x5985a0],
     [164, 13.2, 13.8, 0x85a1b8]
   ]) {
     ring('glass', y, 4, r, top, color);
@@ -49,10 +77,17 @@ export function buildNamsanTower(A) {
     light(y + 4.05, 0.26, top + 0.46, y < 152 ? ice : 0xffce87);
     for (let i = 0; i < 32; i++) {
       const a = (i + 0.5) * Math.PI / 16;
-      bar(at(a, y, r), at(a, y + 4, top), 0.115, white);
+      // 유리 안쪽의 두 면을 생략하고 외측 쐐기만 남긴 창틀.
+      const p = at(a, y, r + 0.12), q = at(a, y + 4, top + 0.12);
+      for (const side of [-1, 1]) {
+        const b = a + side * 0.009;
+        const u = at(b, y, r - 0.02), v = at(b, y + 4, top - 0.02);
+        if (side < 0) A.b.metal.pushQuad(...p, ...u, ...v, ...q, ...A.rgb(white), 0.03, 0.67);
+        else A.b.metal.pushQuad(...u, ...p, ...q, ...v, ...A.rgb(white), 0.03, 0.67);
+      }
     }
   }
-  ring('stone', 162, 2, 16.6, 13.5, white);
+  ring('stone', 162, 2, 13.4, 13.2, white);
   ring('metal', 169, 2, 13.8, 9, steel);
   band(171, 1, 9);
 

@@ -136,7 +136,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
-  function buildP(S) {
+  function buildP(S, sitDy) {
     clrP();
     const { fallW: fw, jumpW: jw, sitW: sw, t } = mo, lw = mo.landT > 0 ? Ms(PI * Mn(1, mo.landT / mo.landD)) : 0;
     if (fw > .01) {
@@ -147,7 +147,7 @@ export function createMotion(THREE, opt = {}) {
     if (jw > .01) addP(jw * (1 - fw), jumpP(mo.jv, Mn(1, Mx(0, mo.vy / 7)), mo.lead));
     // 앉기: 허벅지 앞으로 90도, 정강이 아래로, 손은 무릎 쪽(벤치,의자, city-interact가 매 프레임 sit()을 부름)
     if (mo.reach) addP(mo.reach, { a: both([.14, 1.12, .55]), hd: [.08, 0, 0] });
-    if (sw > .01) addP(sw, { F: [1.5, 1.5], K: [1.5, 1.5], a: both([.1, .45, .7]), dy: -.45 });
+    if (sw > .01) addP(sw, { F: [1.5, 1.5], K: [1.5, 1.5], a: both([.1, .45, .7]), dy: sitDy });
     // 착지: 무릎 굽혀 웅크리고 몸통 앞으로, 팔은 앞으로 내밀어 균형
     if (lw > .01) addP(lw * mo.landS, { a: both([.3, .55, .55]), F: [.7, .7], K: [1.25, 1.25], to: [.32, 0, 0], hd: [-.2, 0, 0], dy: -.2 });
     if (mo.swW > .01) swimP(mo.swW, mo.swB, mo.swC, mo.swPh, t);
@@ -185,7 +185,14 @@ export function createMotion(THREE, opt = {}) {
     // 팔이 몸 어느 쪽에 붙었는지(+1 오른쪽 축, -1 반대): 좌우 대칭은 이 부호로만 만든다
     const S = [aL, aR].map((u, i) => u && to ? Math.sign(u.getWorldPosition(_p1).sub(to.getWorldPosition(_p2)).dot(_Rt)) || (i ? -1 : 1) : (i ? -1 : 1));
     ins.S = S;
-    const on = buildP(S);
+    // 허벅지 관절에서 바지 아랫면까지 약 8.5cm. 의자 높이와 체형에 맞춰
+    // 관절을 좌판에 정렬하고 앉는 동작의 가중치로 서서히 내린다.
+    let sitDy = -.45;
+    if (!citizen && mo.sitW > .01 && mo.seatHeight != null && uL && uR) {
+      const hips = (uL.getWorldPosition(_p1).y + uR.getWorldPosition(_p2).y) * .5;
+      sitDy = mo.seatHeight + .085 - (hips - ins.w.matrixWorld.elements[13] + ins.wy);
+    }
+    const on = buildP(S, sitDy);
     if (citizen) {
       // 거리 인물의 루트는 길 위의 월드 좌표다. 군중 셰이더와 같은 자세와 시선을 뼈에만 더한다.
       // Driver overlays use the same joint axes and foot correction as seated citizens.
@@ -362,7 +369,7 @@ export function createMotion(THREE, opt = {}) {
     mo.sym = mo.idleW < .1 && mo.moveW < .02 && Ma(mo.turn) < .05 && ((mo.jumpW > .9 && mo.jv !== 1) || mo.landT > 0 || mo.sitW > .9) && mo.fallW < .05;
     return { hold: inW || mo.swW > .05 || walkAir || falling || jumping || mo.landT > 0 || mo.sitT > 0, fly: !!fleet?.paraOpen };
   }
-  return { mo, step, overlay, critique, fidgets: FIDK, set force(v) { mo.force = v || null; }, sit() { mo.sitT = .2; } };
+  return { mo, step, overlay, critique, fidgets: FIDK, set force(v) { mo.force = v || null; }, sit(height) { mo.seatHeight = height; mo.sitT = .2; } };
 }
 
 // 걷기, 달리기 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값, tests/avatar-motion.mjs가 다시 잰다): 남 걷기 1.34, 달리기 3.02,

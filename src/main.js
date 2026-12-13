@@ -6,6 +6,7 @@ import {
   createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, mkEl, ldJ, svJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
+import { afterStartPaint, firstFrames, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { makeSuit, setThrust, capsuleGeo } from './suit.js';
@@ -43,7 +44,7 @@ const zeroHitch = createZeroHitch({ renderer, scene, camera });
 const fitView = () => { const k = visualViewport?.scale || 1, w = Math.round(innerWidth * k), h = Math.round(innerHeight * k), c = renderer.domElement; if (c.clientWidth === w && c.clientHeight === h) return; renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix(); };
 addEventListener('resize', fitView); visualViewport?.addEventListener('resize', fitView); setInterval(fitView, 1e3);
 
-const sky = new Sky(); sky.scale.setScalar(5e4); scene.add(sky);
+const sky = new Sky(); sky.scale.setScalar(5e4); sky.renderOrder = 1000; scene.add(sky);
 const su = sky.material.uniforms, sunDir = V3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(50), THREE.MathUtils.degToRad(195));
 su.turbidity.value = 3.8; su.rayleigh.value = 1.35; su.mieCoefficient.value = .004; su.mieDirectionalG.value = .8; su.sunPosition.value.copy(sunDir);
 scene.fog = new THREE.Fog(0xb7c7d6, 950, 11500);
@@ -58,6 +59,8 @@ const bootT0 = performance.now();
 const step = async (m, v) => { $('lmsg').textContent = m; setP(v); await nextFrame(); };
 const R = {}, boot = {};
 let manifest, streamer, coll, map, zones, env, hanRiver, UI, spawn;
+// 첫 반사광도 실제 시작 위치에서 계산한다. 이후 이동과 같은 벡터를 참조한다.
+const P = V3(), toLL = (x, z) => [manifest.origin.lat - z / manifest.origin.kz, manifest.origin.lon + x / manifest.origin.kx];
 
 try {
   setP(.12); await nextFrame();
@@ -90,7 +93,8 @@ try {
   const bs = window.__bootSpawn = await window.__bootSpawnP?.catch(() => null), bO = manifest.origin, bY = bs && bs.hd * PI / 180;
   spawn = bs ? { x: (bs.lon - bO.lon) * bO.kx - Ms(bY) * 3.2 - 18, z: (bO.lat - bs.lat) * bO.kz - Mc(bY) * 3.2 - 6 } : manifest.places.find(p => p.name === UI.st[7]) || { x: 0, z: 0 };
   await step(UI.st[2], .72);
-  await streamer.ensureInitial(spawn.x + 18, spawn.z + 6, f => setP(.72 + f * .16));
+  P.set(spawn.x + 18, 0, spawn.z + 6);
+  await streamer.ensureInitial(P.x, P.z, f => setP(.72 + f * .16));
   await step(UI.st[3], .9);
   map = makeMap(manifest, streamer, UI.map);
   env = createEnvironment({
@@ -99,7 +103,7 @@ try {
   });
 } catch (e) { $('ld-status').open = true; $('ld-scene').textContent = '불러오지 못했습니다'; $('lmsg').textContent = (boot.ui?.st[8] || '') + e.message; console.error(e); throw e; }
 
-const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz], toLL = (x, z) => [O.lat - z / O.kz, O.lon + x / O.kx];
+const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
 const B = bounds(), WB = KOREA_WORLD_BOUNDS, inCore = (x, z) => x >= B.x0 + 1500 && x <= B.x1 - 1500 && z >= B.z0 + 1500 && z <= B.z1 - 1500;
 const clampW = p => { p.x = Mn(WB.x1 - 50, Mx(WB.x0 + 50, p.x)); p.z = Mn(WB.z1 - 50, Mx(WB.z0 + 50, p.z)); };
 const surfaceAt = (x, z, c = Infinity, s = 2.8) => {
@@ -145,12 +149,12 @@ function suitUp(on) {
 const swapSkin = () => triggerActionG();
 
 const st = {
-  mode: 'walk', pos: V3(spawn.x + 18, 0, spawn.z + 6), vy: 0, yaw: PI, onGround: true,
+  mode: 'walk', pos: P, vy: 0, yaw: PI, onGround: true,
   camYaw: PI * .95, camPitch: .28, camDist: 7, lastMouse: 0,
   car: { id: 'sedan_c', pos: V3(spawn.x + 10, 0, spawn.z + 14), yaw: PI / 2, speed: 0, steer: 0, pitch: 0, roll: 0, vy: 0 },
   walkPhase: 0, flyVel: V3(),
 };
-const P = st.pos, C = st.car;
+const C = st.car;
 P.y = heightAt(P.x, P.z); C.pos.y = heightAt(C.pos.x, C.pos.z);
 
 const keys = new Set(); let streetProps = [], univOnline, npcP = null;
@@ -517,7 +521,7 @@ function updateCamera(dt) {
   if (Ma(camera.fov - tf) > .02) { camera.fov += (tf - camera.fov) * Mn(1, dt * (drv ? 4.5 : 7)); upCam(); }
   else if (camera.fov !== tf) { camera.fov = tf; upCam(); }
   if (vistaT > 0) { vistaT = UI.mvK.some(k => keys.has(k)) ? 0 : vistaT - dt; st.camYaw += dt * PI / 3; }
-  const tgt = tmp.copy(P), rawY = P.y + (st.mode === 'drive' ? 1.8 : suitCine.focusY);
+  const tgt = tmp.copy(P), rawY = P.y + (st.mode === 'drive' ? 1.8 : st.seat?.focusY ?? suitCine.focusY);
   tgt.y = camSY = drv && Number.isFinite(camSY) && Ma(rawY - camSY) < 12 ? camSY + (rawY - camSY) * Mn(1, dt * 11) : rawY;
   const d = suitCine.distance(st, dt), cp = Mc(st.camPitch);
   camera.position.set(tgt.x + Ms(st.camYaw) * cp * d, tgt.y + Ms(st.camPitch) * d, tgt.z + Mc(st.camYaw) * cp * d);
@@ -589,7 +593,36 @@ setP(1);
 $(HP[18]).textContent = fmt(UI.st[5], { b: manifest.stats.buildings.toLocaleString(), c: manifest.stats.chunkCount, k: Mr((manifest.stats?.initialBootBytes || manifest.stats?.initial3x3Bytes || 0) / 1024), m: Mr(performance.now() - bootT0) });
 const stBtn = $(HP[17]); stBtn.style.display = 'block';
 stBtn.onclick = () => {
-  $(HP[16]).style.display = 'none'; if (!tch()) canvas.requestPointerLock?.()?.catch?.(() => {});
+  // 시민을 고르는 동안 가려진 도시를 매 프레임 그리거나 조작하지 않는다.
+  const loading = $(HP[16]);
+  if (stBtn.disabled) return;
+  stBtn.disabled = loading.inert = true;
+  stBtn.textContent = '하루를 준비하는 중…';
+  if (!tch()) canvas.requestPointerLock?.()?.catch?.(() => {});
+  const pk = window.__spawnPick, bs = window.__bootSpawn, named = window.__namedSpawn;
+  afterStartPaint(() => enterCity(pk, bs, named, loading));
+};
+function enterCity(pk, bs, named, loading) {
+  // 선택하지 않은 시민의 몸이나 엉뚱한 역을 먼저 그리지 않는다.
+  const prepare = async ready => {
+    if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
+      const [x, z] = toXZ(pk.lat, pk.lon);
+      const moved = teleport(x, z).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
+      await Promise.all([moved, named?.ready]);
+    } else if (bs) {
+      const [m] = await Promise.all([import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href), ensureNpc()]);
+      await m.run(window.__game, bs, toast, ready);
+    }
+  };
+  void startWhenReady(() => {
+    const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
+    const enter = () => {
+      loading.style.display = 'none';
+      clock._t = performance.now();
+      requestAnimationFrame(loop);
+    };
+    if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
+  }, prepare).catch(e => console.warn('[spawn]', e));
   // 폰에서 저장된 아바타가 없으면 바로 받지 않고 8초 뒤에 기본 코디를 입힌다 (예전엔 끝까지 안 받아 깃들지 않은 '나'가 파란 기본 몸으로 남았다)
   try { if (!isCL || localStorage.getItem(LSK[7])) avatar.ensureReady(); else setTimeout(() => avatar.ensureReady(), 8e3); } catch {}
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
@@ -598,18 +631,13 @@ stBtn.onclick = () => {
   if (isCL && qP.get('npc') !== '0' && !R.npc) setTimeout(() => void ensureNpc(), 5e3);
   setTimeout(() => import(/* @vite-ignore */ new URL('population/population.js', D.baseURI).href).then(m => m.createPopulation({ toast })).catch(() => {}), 6e3);
   setTimeout(() => import(/* @vite-ignore */ new URL('life/life.js', D.baseURI).href).then(m => m.createLife({ toast })).catch(() => {}), 9e3); // 나의 생활 (부팅이 끝난 뒤)
-  const pk = window.__spawnPick;
-  if (pk && Number.isFinite(pk.lat) && Number.isFinite(pk.lon)) {
-    const O = manifest.origin;
-    void teleport((pk.lon - O.lon) * O.kx, (O.lat - pk.lat) * O.kz).then(() => toast(HP[3] + (pk.label || $(HP[12])?.textContent || T[27])));
-  } else if (window.__bootSpawn) void import(/* @vite-ignore */ new URL('npc/npc-spawn.js', D.baseURI).href).then(m => m.run(window.__game, window.__bootSpawn, toast)).catch(() => {});
-  else { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
-};
+  if (!pk && !bs) { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
+}
 
-let fpsT = 0, frames = 0, syncTime; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
+let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 function stepWorld(dt, fdt, live) {
-  syncTime?.();
+  syncTime();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
   if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
@@ -624,19 +652,22 @@ function stepWorld(dt, fdt, live) {
   if (live) univOnline.update(dt); quests?.update(dt); R.npc?.update(dt, P, env.tod, weather.mode);
 }
 
-let lastF = 0;
-(function loop(now) {
+const warmFrames = firstFrames(renderer.getContext());
+let lastF = 0, worldFrames = 0;
+function loop(now) {
   requestAnimationFrame(loop);
+  if (!warmFrames.ready()) return;
   if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); renderer.render(scene, camera); env.recordFrame(fdt);
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); renderer.render(scene, camera); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
-})();
+}
 
 const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo, 8); };
 const G = {
+  get worldFrames() { return worldFrames; },
   get snu() { return zones.get('snu'); }, get perf() { return env.perf; },
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,
@@ -648,6 +679,6 @@ Object.defineProperty(G, 'interact', { get: () => R.interact });
 const pFbs = [landmarks, fleet, avatar, traffic, weather, subway, quests, mobile, zones];
 UI.prx.forEach(([k], i) => Object.defineProperty(G, k, { get: () => R[k] || pFbs[i] }));
 UI.gK.forEach(k => Object.defineProperty(G, k, { get: () => R[k] }));
-syncTime = sessionTime(G);
+const syncTime = sessionTime(G);
 window.__game = G;
 G.loadCities = ensureCity; // 퀘스트 창 '전국 도시' 탭이 같은 것(safeTeleport)을 씀

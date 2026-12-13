@@ -40,6 +40,21 @@ for (let i = 0; i < edges.length; i += 2) {
 }
 assert.ok(crown.every(p => p.radius > 12 && p.radius < 18));
 assert.ok(crown.filter(p => p.y === edges.at(-1)).every(p => p.radius < 14));
+const lower = crown.filter(p => p.y <= edges[5]);
+const upper = crown.filter(p => p.y >= edges[6]);
+assert.ok(Math.min(...lower.map(p => p.radius)) - Math.max(...upper.map(p => p.radius)) > 1.5,
+  'top two window bands are set back from the lower drum');
+for (const y of [39, 51]) {
+  const { pos } = A.b.metal, angles = new Set();
+  for (let i = 0; i < pos.length; i += 3) {
+    if (pos[i + 1] === y && Math.hypot(pos[i], pos[i + 2]) > 10) {
+      angles.add(Math.round(Math.atan2(pos[i + 2], pos[i]) * 100));
+    }
+  }
+  assert.ok(angles.size >= 24, 'full circular relay deck');
+}
+const dishes = metal.filter(p => p.y > 40 && p.y < 50 && p.radius >= 8);
+assert.ok(dishes.some(p => p.y < 44) && dishes.some(p => p.y > 46), 'relay dishes clear the support cage');
 for (const [y, mastRadius] of [[176, 3.95], [192, 2.95], [208, 1.95]]) {
   const panels = metal.filter(p => Math.abs(p.y - y - 4) < 1e-5 && p.radius > mastRadius + 0.5);
   assert.ok(panels.length >= 8 * 4, 'antenna panels');

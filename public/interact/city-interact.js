@@ -18,8 +18,9 @@ export async function createCityInteract(g) {
 
   // 돈: 퀘스트 지갑(J 패널의 won) 하나만 씁니다. addWon이 있으면 그걸로 결제합니다.
   const balance = q => q.stats?.().won ?? 0;
-  const pay = async (n, okMsg) => {
+  const pay = async (n, okMsg, active) => {
     const q = await g.quests();
+    if (active && !active()) return false;
     // 지갑(addWon, 휴대폰 결제와 공용)이 아직 없으면 무료로 둡니다
     if (q.addWon && (balance(q) < n || q.addWon(-n) === false)) { g.toast(fmt(T.poor, { n: n.toLocaleString() })); return false; }
     sfx(n === J.fare.subway || n === J.fare.bus || n === J.fare.busNight || n === J.fare.early.subway || n === J.fare.early.bus ? 'tap' : 'pay');
@@ -157,17 +158,26 @@ export async function createCityInteract(g) {
     g.quests().then(q => { bal.textContent = fmt(T.bal, { n: balance(q).toLocaleString() }); });
     if (sub) for (const t of [].concat(sub)) el('p', 'ci-sub', t, card); // 여러 줄은 배열로: 줄마다 따로 번역된다
     const list = el('div', 'ci-list', null, card);
+    let busy = false;
     for (const [txt, price, fn] of rows) {
       const b = el('button', 'ci-row', null, list);
       el('span', null, txt, b); if (price != null) el('em', null, typeof price === 'number' ? won(price) : price, b);
-      b.onclick = async () => { if ((await fn()) !== false) close(); else show(title, sub, rows, link); };
+      b.onclick = async () => {
+        // 같은 결제창에서 연속 터치해도 한 번만 처리한다. 기다리는 동안 닫힌 창은 다시 열지 않는다.
+        if (busy || !card.parentNode) return;
+        busy = true;
+        try {
+          const ok = await fn();
+          if (card.parentNode) { if (ok !== false) close(); else show(title, sub, rows, link); }
+        } finally { busy = false; }
+      };
     }
     const ft = el('div', 'ci-ft', null, card);
     if (link) el('button', 'ci-info', T.naver, ft).onclick = () => placeInfo(link, title);
     el('button', 'ci-x', T.close, ft).onclick = close;
     D.exitPointerLock?.();
   }
-  function close() { open = false; panel.innerHTML = ''; panel.style.display = ''; closeInfo(); }
+  function close() { panel.classList.remove('ci-song-list'); open = false; panel.innerHTML = ''; panel.style.display = ''; closeInfo(); }
   // 게임 시각: 디버그 __game.hour, 시민 시계(npc simH, 생활 모드), 없으면 하늘 단계(todH). 교통과 시민이 쓰는 순서와 같다
   const hourNow = () => { const h = +globalThis.__game?.hour; return h >= 0 ? h % 24 : g.npc?.()?.simH ?? J.todH[g.env.tod] ?? 12; };
   // 요일마다 다른 업종(은행, 의원, 약국 등)은 lib/shop-hours.js가 openDay에서 고른다
@@ -185,7 +195,7 @@ export async function createCityInteract(g) {
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
   }
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
-  function effect(fx, icon) {
+  function effect(fx, icon, track) {
     const say = T[fx];
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
     if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0)); }
@@ -198,7 +208,7 @@ export async function createCityInteract(g) {
       if (fx === 'repair') { c.hp = 100; c.wrecked = false; }
       g.toast(say); pop(fx === 'fuel' ? '⛽' : '🔧'); return;
     }
-    if (fx === 'song' && inside?.room.kind === 'kara') return singGame();
+    if (fx === 'song' && inside?.room.kind === 'kara') return singGame(track);
     if (fx === 'song') { song(); g.toast(fmt(say, { s: 70 + Math.floor(Math.random() * 31) })); return; }
     if (fx === 'game') { if (inside?.room.kind === 'pc') return aimGame(); g.toast(pick(say)); return; }
     if (fx === 'flash') { flashSnd(); flash.classList.add('on'); setTimeout(() => flash.classList.remove('on'), 120); g.toast(say); return; }
@@ -207,33 +217,82 @@ export async function createCityInteract(g) {
   }
   // 노래방 미니게임: 자작곡 멜로디 음표가 오른쪽에서 흘러오면 선에 닿을 때 Space,클릭,터치. 맞힌 음은 그 음높이로 소리 나고 끝에 점수
   const tone = (f, len, vol = 0.12, type = 'triangle', at = 0) => { try { ac ||= globalThis.__koopAC ||= new AudioContext(); const o = ac.createOscillator(), v = ac.createGain(), t = ac.currentTime + at; o.type = type; o.frequency.value = f; v.gain.setValueAtTime(0.0001, t); v.gain.exponentialRampToValueAtTime(vol, t + 0.02); v.gain.exponentialRampToValueAtTime(0.0001, t + len); o.connect(v).connect(ac.destination); o.start(t); o.stop(t + len + 0.02); } catch {} };
-  function singGame() {
-    const S = pick(J.songs), BEAT = S.beat, notes = []; let tt = 2;
+  // 노래방 이용권은 방을 나갔다가 다시 들어와도 같은 플레이 동안 남는다.
+  let karaLeft = 0, stopSong = null;
+  function songMenu() {
+    if (inside?.room.kind !== 'kara' || stopSong || open) return;
+    const room = inside, [[, one], [, pack]] = J.menu.kara;
+    const play = async (track, count, cost) => {
+      const card = panel.firstChild, active = () => room === inside && card === panel.firstChild && open && !stopSong;
+      if (!active()) return;
+      if (cost) {
+        if (!await pay(cost, null, active)) return false;
+        karaLeft += count;
+      }
+      if (!active()) return;
+      karaLeft--;
+      effect('song', '🎤', track);
+    };
+    const cost = karaLeft ? 0 : one;
+    const rows = J.songs.map(s => [s.title, cost || null, () => play(s, 1, cost)]);
+    if (!karaLeft) rows.push([T.karaPack, pack, () => play(pick(J.songs), 4, pack)]);
+    const sub = [karaLeft ? fmt(T.karaLeft, { n: karaLeft }) : T.karaStart, T.karaKeep];
+    const { name, x, z, sk } = room.c;
+    show('🎤 ' + T.karaPick, sub, rows, naver(name, x, z, sk));
+    panel.classList.add('ci-song-list');
+  }
+  function singGame(S = pick(J.songs)) {
+    const BEAT = S.beat, notes = []; let tt = 2;
     S.notes.forEach(([m, b], i) => { notes.push({ t: tt, m, f: 440 * 2 ** ((m - 69) / 12), s: S.lyr.split(' ')[i] || '', hit: 0 }); tt += b * BEAT; });
     const END = tt + 1.2, wrap = el('div', 'ci-game ci-kara', null, D.body), cv = el('canvas', null, null, wrap), hud = el('div', 'ci-game-hud', '', wrap);
-    const x = cv.getContext('2d'); let W = 0, H = 0, t0 = performance.now(), done = false, raf = 0, beatN = -1, pts = 0, judge = '', jt = 0;
-    W = cv.width = wrap.clientWidth; H = cv.height = wrap.clientHeight;
-    const lo = Math.min(...S.notes.map(n => n[0])), hi = Math.max(...S.notes.map(n => n[0])), Y = m => H * 0.68 - (m - lo) / Math.max(1, hi - lo) * H * 0.45, HX = W * 0.22, PX = W * 0.28;
+    const x = cv.getContext('2d'); let W = 0, H = 0, t0 = performance.now(), done = false, raf = 0, beatN = -1, pts = 0, judge = '', jt = 0, timer;
+    const quit = el('button', 'ci-x', T.close, wrap);
+    quit.onclick = () => done ? clear() : end();
+    hud.textContent = fmt(T.karaHud, { t: S.title });
+    // 회전이나 안내 줄바꿈으로 바뀐 연주 영역만 다음 그리기 전에 갱신한다.
+    let resized = true;
+    const observer = typeof ResizeObserver === 'function' ? new ResizeObserver(() => { resized = true; }) : null;
+    observer?.observe(cv);
+    stopSong = clear;
+    function stopInput() {
+      observer?.disconnect(); cv.onpointerdown = null;
+      cancelAnimationFrame(raf); D.removeEventListener('keydown', key, true);
+    }
+    function clear() {
+      clearTimeout(timer); stopInput();
+      wrap.remove(); stopSong = null;
+    }
+    const lo = Math.min(...S.notes.map(n => n[0])), hi = Math.max(...S.notes.map(n => n[0])), Y = m => H * 0.68 - (m - lo) / Math.max(1, hi - lo) * H * 0.45;
     const press = () => { if (done) return; const now = (performance.now() - t0) / 1000; let best = null;
       for (const n of notes) if (!n.hit && Math.abs(n.t - now) < 0.32 && (!best || Math.abs(n.t - now) < Math.abs(best.t - now))) best = n;
       if (!best) { judge = T.karaMiss; jt = now; return; } const e = Math.abs(best.t - now); best.hit = e < 0.13 ? 2 : 1; pts += best.hit; judge = best.hit > 1 ? T.karaPerfect : T.karaGood; jt = now; tone(best.f, BEAT * 0.9, 0.16, 'sine'); tone(best.f * 2, BEAT * 0.5, 0.03, 'triangle'); };
     const key = e => { if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); press(); } else if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } };
     D.addEventListener('keydown', key, true); cv.onpointerdown = press;
-    function end() { if (done) return; done = true; cancelAnimationFrame(raf); D.removeEventListener('keydown', key, true);
+    function end() { if (done) return; done = true; stopInput();
       const sc = Math.max(40, Math.min(100, Math.round(40 + 60 * pts / (notes.length * 2)))); hud.textContent = fmt(T.karaEnd, { n: sc, t: S.title });
-      if (sc >= 90) song(); else sfx('pay'); setTimeout(() => { wrap.remove(); g.toast(fmt(T.song, { s: sc })); }, 3000); }
+      if (sc >= 90) song(); else sfx('pay');
+      timer = setTimeout(() => { clear(); g.toast(fmt(T.song, { s: sc })); if (karaLeft) songMenu(); }, 3000); }
     const loop = () => {
       const now = (performance.now() - t0) / 1000; if (now >= END) return end();
+      if (resized || !observer) {
+        const w = cv.clientWidth, h = cv.clientHeight;
+        if (w > 0 && h > 0) {
+          if (w !== W) W = cv.width = w;
+          if (h !== H) H = cv.height = h;
+          resized = false;
+        }
+      }
+      const HX = W * 0.22, PX = W * 0.28;
       const b = Math.floor(now / BEAT); if (b !== beatN && now > 0.5) { beatN = b; tone(b % 4 ? 110 : 82.4, 0.12, b % 4 ? 0.05 : 0.09, 'sine'); } // 반주 박자
       const gr = x.createLinearGradient(0, 0, W, H); gr.addColorStop(0, '#1e1b4b'); gr.addColorStop(1, '#831843'); x.fillStyle = gr; x.fillRect(0, 0, W, H);
       x.fillStyle = 'rgba(253,224,71,.9)'; x.fillRect(HX - 2, H * 0.15, 4, H * 0.6);
-      x.font = `bold ${Math.round(H * 0.045)}px Pretendard Variable, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
+      x.font = `bold ${Math.max(14, Math.round(H * 0.045))}px Pretendard Variable, sans-serif`; x.textAlign = 'center'; x.textBaseline = 'middle';
       for (let i = 0; i < notes.length; i++) { const n = notes[i], nx = HX + (n.t - now) * PX, w = Math.max(18, ((notes[i + 1]?.t ?? n.t + BEAT) - n.t) * PX - 6); if (nx + w < 0 || nx > W) continue;
         x.fillStyle = n.hit === 2 ? '#fde047' : n.hit ? '#a7f3d0' : n.t < now - 0.32 ? 'rgba(255,255,255,.25)' : '#f0abfc'; x.fillRect(nx, Y(n.m) - 9, w, 18); x.fillStyle = '#fff'; x.fillText(n.s, nx + 14, Y(n.m) - 26); }
-      x.font = `bold ${Math.round(H * 0.06)}px Pretendard Variable, sans-serif`; let lx = W * 0.5 - notes.length * H * 0.03;
-      notes.forEach((n, i) => { x.fillStyle = n.t <= now ? '#38bdf8' : '#fff'; x.fillText(n.s, lx + i * H * 0.06 + H * 0.03, H * 0.88); });
-      if (now - jt < 0.5) { x.fillStyle = '#fde047'; x.font = `bold ${Math.round(H * 0.07)}px Pretendard Variable, sans-serif`; x.fillText(judge, HX, H * 0.12 + 20); }
-      hud.textContent = fmt(T.karaHud, { t: S.title });
+      const char = Math.min(Math.max(16, H * 0.06), W * 0.91 / notes.length);
+      x.font = `bold ${Math.floor(char)}px Pretendard Variable, sans-serif`; const lx = (W - notes.length * char) / 2;
+      notes.forEach((n, i) => { x.fillStyle = n.t <= now ? '#38bdf8' : '#fff'; x.fillText(n.s, lx + (i + 0.5) * char, H * 0.88); });
+      if (now - jt < 0.5) { x.fillStyle = '#fde047'; x.font = `bold ${Math.round(H * 0.055)}px Pretendard Variable, sans-serif`; x.fillText(judge, HX, H * 0.78); }
       raf = requestAnimationFrame(loop);
     };
     sfx('chime'); raf = requestAnimationFrame(loop);
@@ -314,6 +373,7 @@ export async function createCityInteract(g) {
     shop(c) {
       const k = c.sk, link = naver(c.name, c.x, c.z, k);
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
+      if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
       if (!isOpen(k, c)) { const s = hoursFor(k, J, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null ? fmt(T.closedDay, { a: J.open[k][0], b: J.open[k][1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
       // 식당은 가게마다 메뉴가 달라서 지어낸 메뉴 대신 '밥 먹기' 하나만 (실제 메뉴는 가게 정보 창)
@@ -441,15 +501,24 @@ export async function createCityInteract(g) {
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => {
     if (inside) { const R = inside.room, o = R.group.position; R.update?.(performance.now() / 1000, st.pos.x - o.x, st.pos.z - o.z); inside.tick(dt); }
+    if (seatAt && (MOVE.some(k => g.keys.has(k)) || st.mode !== 'walk')) seatAt = null;
+    if (inside) {
+      // 앉을 때와 일어날 때 시선도 상체를 따라간다.
+      const target = seatAt?.seatHeight != null ? seatAt.seatHeight + .54 : 1.6;
+      control.focusY = target + ((control.focusY ?? 1.6) - target) * Math.exp(-10 * (dt || 1 / 60));
+    }
     if (seatAt) {
-      if (MOVE.some(k => g.keys.has(k)) || st.mode !== 'walk') seatAt = null;
-      else { g.velVec?.set(0, 0, 0); st.pos.set(seatAt.x, seatAt.y, seatAt.z); st.yaw = seatAt.yaw; st.vy = 0; st.onGround = true; return true; }
+      g.velVec?.set(0, 0, 0);
+      st.pos.set(seatAt.x, seatAt.y, seatAt.z);
+      st.yaw = seatAt.yaw; st.vy = 0; st.onGround = true;
+      inside?.clampCamera(seatAt.x, seatAt.z);
+      return true;
     }
     if (inside) return inside.step(dt || 1 / 60);
     st.seat = null; return false;
   };
   function sit(c, msg, lean) {
-    seatAt = { x: c.x, z: c.z, y: c.y, yaw: c.yaw + (J.seatYaw ?? 0), lean };
+    seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean };
     st.seat = control;
     g.toast(msg);
   }
@@ -495,7 +564,8 @@ export async function createCityInteract(g) {
       for (const m of nm) g.scene.add(m);
     }, { __ci: 1 });
     const camDist = st.camDist, hw = room.W / 2 - 0.35, hd = room.D / 2 - 0.35;
-    let lx = room.door[0], lz = room.door[1] - 0.8;
+    // 노래방 문 정면은 탁자와 겹친다. 문에서 한 발 들어온 오른쪽 통로로 진입한다.
+    let lx = room.door[0] + (kind === 'kara' ? 1 : 0), lz = room.door[1] - 0.8;
     const hit = (x, z) => Math.abs(x) > hw || Math.abs(z) > hd || room.solid.some(([a, b, c2, d2]) => x > a - 0.3 && x < c2 + 0.3 && z > b - 0.3 && z < d2 + 0.3);
     inside = {
       c, room, people, tab: [],
@@ -507,7 +577,7 @@ export async function createCityInteract(g) {
         if (L(...room.door) < 1.4) out.push({ kind: 'exit', d: L(...room.door), r: 1.4, icon: '🚪', label: owe ? fmt(T.exitPay, { w: won(owe) }) : T.exit });
         if (room.counter.length && L(...room.counter) < 1.8) out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, inRoom: 1, d: L(...room.counter), r: 1.8, icon: kind === 'kara' ? '🎤' : c.icon, label: T[kind === 'kara' ? 'singHere' : kind === 'pc' ? 'pcHere' : 'order'] });
         for (const [sx, sz, k2, icon, si] of room.spots || []) if (L(sx, sz) < 1.2) out.push({ kind: 'spot', sk: k2, si, d: L(sx, sz), r: 1.2, icon, label: T['sp_' + k2] });
-        for (const [sx, sz, yaw] of room.seats) if (L(sx, sz) < 1.1 && !people?.taken(sx, sz)) out.push({ kind: 'seat', x: ox + sx, z: oz + sz, y: y + 0.05, yaw, d: L(sx, sz), r: 1.1, icon: '🪑', label: T.sitIn });
+        for (const [sx, sz, yaw, seatHeight] of room.seats) if (L(sx, sz) < 1.1 && !people?.taken(sx, sz)) out.push({ kind: 'seat', x: ox + sx, z: oz + sz, y, seatHeight, yaw, d: L(sx, sz), r: 1.1, icon: '🪑', label: T.sitIn });
       },
       step(dt) {
         if (hypot(st.pos.x - ox - lx, st.pos.z - oz - lz) > 1.5 || st.mode !== 'walk') { exit(); return false; }
@@ -522,12 +592,15 @@ export async function createCityInteract(g) {
         }
         st.pos.set(ox + lx, y, oz + lz); st.vy = 0; st.onGround = true;
         const pr = g.getPerson(); pr.position.copy(st.pos); pr.rotation.set(0, st.yaw, 0);
-        // 카메라가 벽,천장 밖으로 나가지 않게 거리 줄이기
+        this.clampCamera(st.pos.x, st.pos.z);
+        return true;
+      },
+      // 앉은 동안에도 현재 자리와 시선에서 벽까지의 거리로 제한한다.
+      clampCamera(x, z) {
         const cp = Math.cos(st.camPitch), dx = Math.sin(st.camYaw) * cp, dz = Math.cos(st.camYaw) * cp, dy = Math.sin(st.camPitch);
         let m = 3; const W2 = room.W / 2 - 0.15, D2 = room.D / 2 - 0.15;
-        if (dx) m = Math.min(m, ((dx > 0 ? W2 : -W2) - lx) / dx); if (dz) m = Math.min(m, ((dz > 0 ? D2 : -D2) - lz) / dz); if (dy > 0) m = Math.min(m, (room.H - 1.8) / dy);
+        if (dx) m = Math.min(m, ((dx > 0 ? W2 : -W2) - (x - ox)) / dx); if (dz) m = Math.min(m, ((dz > 0 ? D2 : -D2) - (z - oz)) / dz); if (dy > 0) m = Math.min(m, (room.H - 1.8) / dy);
         st.camDist = Math.max(0.6, m);
-        return true;
       },
       out() {
         people?.dispose(); for (const m of nm) m.layers.disable(mod.LAYER);
@@ -544,12 +617,17 @@ export async function createCityInteract(g) {
     } catch {}
     warming = false;
     st.seat = control; D.body.classList.add('ci-inside');
-    (await indoor()).draw(c.icon + ' ' + c.name, [['x', T.inOut, () => exit()], ['', T.inPhone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]]);
+    const buttons = [['x', T.inOut, () => exit()], ['', T.inPhone, () => { for (const t of ['keydown', 'keyup']) D.body.dispatchEvent(new KeyboardEvent(t, { code: 'KeyI', key: 'i', bubbles: true })); }]];
+    if (kind === 'kara') buttons.splice(1, 0, ['ci-select', '🎤 ' + T.karaPick, songMenu]);
+    (await indoor()).draw(c.icon + ' ' + c.name, buttons);
+    if (kind === 'kara') songMenu();
     setTimeout(() => { fade.classList.remove('on'); sfx(kind === 'conv' ? 'chime' : 'door');
       if (kind === 'pc') g.toast(T.pcIn); g.toast(fmt(T.welcome, { s: c.name })); }, 120);
   }
   function exit() {
-    if (!inside) return; const r = inside; inside = null; seatAt = null; r.out(); D.body.classList.remove('ci-inside');
+    if (!inside) return;
+    if (inside.room.kind === 'kara') { stopSong?.(); close(); }
+    const r = inside; inside = null; seatAt = null; control.focusY = undefined; r.out(); D.body.classList.remove('ci-inside');
     // 계산 안 하고 나가면 문 앞에서 계산한 것으로 (먹튀는 두지 않는다). 돈이 모자라면 다음에 달라는 말
     const owe = r.tab.reduce((a, b) => a + b[1], 0); if (owe) pay(owe, fmt(T.tabPaid, { w: won(owe) })).then(ok => { if (!ok) g.toast(T.tabShort); });
     if (basket.length) { basket = []; setTimeout(() => g.toast(T.basketDrop), 900); }
@@ -561,10 +639,17 @@ export async function createCityInteract(g) {
   function pose() {
     const p = g.getPerson();
     if (!p) return;
-    p.position.set(seatAt.x, seatAt.y - (seatAt.lean ? 0.1 : J.seatDrop ?? 0.42), seatAt.z); p.rotation.set(0, seatAt.yaw, 0);
-    if (seatAt.lean) return;
-    // 모듈러 아바타는 자기 뼈 덧입히기로 앉는다(발 IK 보정 포함)
-    const av = g.avatar?.(); if (av?.ready && p.getObjectByName('seoul-quaternius-avatar')?.visible) return void av.sit?.();
+    const { x, y, z, yaw, lean, seatHeight } = seatAt;
+    p.rotation.set(0, yaw, 0);
+    if (lean) { p.position.set(x, y - .1, z); return; }
+    // 골격이 직접 골반을 내린다. 캐릭터 전체까지 내리면 의자를 뚫고 바닥에 앉는다.
+    const av = g.avatar?.();
+    if (av?.ready && av.sit && p.getObjectByName('seoul-quaternius-avatar')?.visible) {
+      p.position.set(x, y, z);
+      av.sit(seatHeight);
+      return;
+    }
+    p.position.set(x, y + (seatHeight == null ? 0 : seatHeight - .42) - (J.seatDrop ?? .42), z);
     let b = bones.get(p);
     if (!b) bones.set(p, b = ['UpperLeg.L', 'UpperLeg.R', 'LowerLeg.L', 'LowerLeg.R'].map(n => p.getObjectByName(n)));
     if (b[0]) { b[0].rotation.x = b[1].rotation.x = J.sitHip ?? -1.45; b[2].rotation.x = b[3].rotation.x = J.sitKnee ?? 1.5; }
@@ -572,6 +657,7 @@ export async function createCityInteract(g) {
   }
 
   function use() {
+    if (stopSong) return true;
     if (open) { close(); return true; }
     if (seatAt && !cur) { seatAt = null; return true; }
     if (!cur) return !!inside || !!st.home?.active;
@@ -582,7 +668,7 @@ export async function createCityInteract(g) {
 
   // 공용 Esc 메뉴(src/ui/menu.js): 패널이 열려 있으면 바쁨, 조작 도움말 한 줄
   const ui = window.__game?.ui;
-  ui?.addBusy?.(() => open || infoWin.classList.contains('on')); ui?.addHelp?.(T.helpT, T.help);
+  ui?.addBusy?.(() => !!stopSong || open || infoWin.classList.contains('on')); ui?.addHelp?.(T.helpT, T.help);
   return {
     register: p => providers.push(p),
     get open() { return open || infoWin.classList.contains('on'); }, get current() { return cur; },

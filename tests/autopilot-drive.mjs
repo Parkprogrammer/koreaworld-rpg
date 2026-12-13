@@ -172,6 +172,24 @@ try {
   for (const [name, [x0, z0], ddx, ddz, mode] of trips) {
     // 출발,도착 간선은 큰 도로망(3000개 넘는 간선에 닿는 조각)에서 고른다. 교통 그래프는 큰길만 있어 동떨어진 짧은 도로 조각이 있다.
     if (!traffic.apm) { st.car = { id: 'sedan_c', pos: new THREE.Vector3(x0, 0, z0), yaw: 0, speed: 0 }; traffic.update(1 / 30, st.pos, st.car.pos, { active: [], crowd: [] }); await new Promise(r => setTimeout(r, 50)); }
+    if (name === '강남역') {
+      // 급각 분기에서 정차한 세단을 맞은편 SUV가 관통했다. 도로 번호와
+      // 신호 주기에 의존하지 않고, 연석 로딩 전에도 두 안쪽 차로를 검사한다.
+      const X = traffic.apm.X, suv = FleetSpecs.suv_mid;
+      const entry = G.edges.find(e => e.pts[0] === 5028 && e.pts[1] === 9065 && e.pts.at(-2) === 4957 && e.pts.at(-1) === 9090);
+      const exit = G.edges.find(e => e.u === entry?.v && e.pts[2] === 4977 && e.pts[3] === 9091);
+      assert.ok(entry?.ow && exit?.sep, '강남역 일방 진입로와 분리 진출로');
+      const inner = (edge, s, car) => {
+        const p = [], e = { ...edge, cr: edge.w / 2, cl: edge.w / 2, crA: null, clA: null };
+        X.sample(e, [s], p);
+        const lo = X.laneOff(e, 0, car.width, s);
+        return [p[0] - p[3] * lo, p[1] + p[2] * lo, p[2], p[3], car.length, car.width];
+      };
+      for (let s = 2; s <= 19; s++) {
+        const [ax, az, ...a] = inner(entry, entry.L - s, suv), [bx, bz, ...b] = inner(exit, s, spec);
+        assert.ok(!obbHit(bx - ax, bz - az, ...a, ...b), '강남역 분기 실차 겹침 ' + s + 'm');
+      }
+    }
     if (name === '광화문') {
       // 실제 지도에서 연결로를 건너뛰면 맞은편 정지 차량과 겹쳐 움직이지 못했다.
       const edge = (x, z, nx, nz) => G.edges.find(e => e.pts[0] === x && e.pts[1] === z && e.pts[2] === nx && e.pts[3] === nz);

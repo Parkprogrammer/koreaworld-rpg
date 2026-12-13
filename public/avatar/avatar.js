@@ -823,10 +823,17 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }));
   let fails = 0, retryT = 0;
 
+  function saveProfile(profile) {
+    const saved = globalThis.__game?.npc?.saveNamedLook?.(profile);
+    if (saved === false) return false;
+    if (saved == null) svJ(SKEY, profile);
+    svJ(PKEY, 'avatar');
+    return true;
+  }
   async function apply(raw, persist = true) {
     await ensureReady(); const ok = await wear(normalize(raw));
     if (ok && wOpen) { draft = normalize(prof); renderWardrobe(); }
-    if (ok && persist) { svJ(SKEY, prof); svJ(PKEY, 'avatar'); }
+    if (ok && persist) return saveProfile(prof);
     return ok;
   }
 
@@ -1317,7 +1324,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   async function toggleWardrobe(force) {
     ensureUI(); const nx = force != null ? !!force : !wOpen; if (nx === wOpen) return wOpen;
     // 닫기, Esc, 집이나 가게 들어가기처럼 옷장이 닫히면 보이던 새 모습을 저장한다. 예전엔 되돌려서 '들어갔다 나오니 옛날 모습'이 됐다 (취소 버튼만 되돌림)
-    if (!nx) { const ch = draft && before && JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(before)); if (ch) { svJ(SKEY, normalize(draft)); svJ(PKEY, 'avatar'); onToast?.(AM.ui.saved); } closeW(true); return false; }
+    if (!nx) { const ch = draft && before && JSON.stringify(normalize(draft)) !== JSON.stringify(normalize(before)); if (ch && saveProfile(normalize(draft))) onToast?.(AM.ui.saved); closeW(true); return false; }
     D.pointerLockElement && D.exitPointerLock(); if (st.mode === 'drive') setMode?.(AVC[26]);
     prevSk = getPerson?.() === skins.suit ? 'suit' : 'avatar'; setSkinMode?.('avatar', true); wOpen = true;
     for (const id of [AVC[19], 'mini']) { const j = D.getElementById(id); if (j) j.style.display = 'none'; }
@@ -1455,7 +1462,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return act?.cl || null; },
     setShadowCast(v) { shCast = !!v; for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: () => motion.sit(),
+    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       closeW(true); dispInst(act); act = null;
       for (const l of hairC.values()) for (const it of l) it.geo.dispose(); hairC.clear();

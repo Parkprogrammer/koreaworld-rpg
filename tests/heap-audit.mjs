@@ -36,9 +36,11 @@ if (!globalThis.localStorage?.getItem) Object.defineProperty(globalThis, 'localS
 globalThis.location ||= { search: '' };
 
 const fileFor = u => path.join(PUB, String(u).split('?')[0].replace(/^\.?\/+/, ''));
+const rawReads = new Map();
 globalThis.fetch = async (u, opt) => {
   if (opt?.signal?.aborted) throw Object.assign(new Error('aborted'), { name: 'AbortError' });
   const f = fileFor(u), ok = existsSync(f);
+  if (/^c_-?\d+_-?\d+\.bin$/.test(path.basename(f))) rawReads.set(f, (rawReads.get(f) || 0) + 1);
   const buf = () => { const b = readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength); };
   return { ok, status: ok ? 200 : 404, json: async () => JSON.parse(readFileSync(f, 'utf8')), arrayBuffer: async () => buf(), text: async () => readFileSync(f, 'utf8') };
 };
@@ -126,7 +128,11 @@ async function run(label, search) {
   globalThis.location.search = search;
   tag.run++;
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(60, 16 / 9, 1, 30000);
-  const st = S.createChunkStreamer(scene, manifest, overviewBuf, null, null);
+  let atlasCalls = 0, firstVisit = true;
+  const st = S.createChunkStreamer(scene, manifest, overviewBuf, null, {
+    updateFrustum() {}, cullChunkDetails() {},
+    initTexture(t) { if (t?.isDataTexture && t.format === THREE.RedFormat) atlasCalls++; },
+  });
   let loads = 0, cycles = 0;
   const settle = async p => {
     // 작업 큐가 빌 때까지 프레임(update, 커밋, 디스포즈, 렌더)을 돈다
@@ -143,7 +149,17 @@ async function run(label, search) {
   };
   const visit = async p => {
     const c0 = st.committedCount;
+    atlasCalls = 0; rawReads.clear();
     await st.ensureInitial(p.x, p.z);
+    if (firstVisit) {
+      const requests = [...rawReads.values()].reduce((sum, n) => sum + n, 0);
+      console.log(label, 'initial road files', rawReads.size, 'requests', requests);
+      assert.equal(rawReads.size, 25, '3x3 구역과 주변 한 줄의 실제 도로 파일');
+      assert.equal(requests, rawReads.size, '시작 구역에서 이웃 청크 중복 요청');
+    }
+    assert.ok(atlasCalls <= 1, '공유 간판 텍스처를 시작 청크마다 다시 전송함');
+    if (firstVisit) assert.equal(atlasCalls, 1, '신림 시작 청크에 간판 전송 누락');
+    firstVisit = false;
     await settle(p);
     loads += st.committedCount - c0;
     if (process.env.HEAP_AUDIT_DEBUG) console.log('visit', p.x | 0, 'heapMB', heapMB() | 0, 'live', live.size, 'commits', st.committedCount - c0);

@@ -52,6 +52,18 @@ try {
     const hits = face(10.2,z);
     assert.ok(hits.length >= 2 && hits[1].distance-hits[0].distance > .04, 'coplanar entrance faces at '+z);
   }
+  // 광장에서 본 돔 반원창과 양 날개의 창살, 석재 테두리가 유리에 묻히지 않는다.
+  const depth = (y,z) => face(y,z)[0].distance;
+  const fanGlass = depth(23.7,.52);
+  assert.ok(fanGlass < 13 && depth(23.7,.03) < fanGlass-.05 &&
+    depth(25.74,.21) < fanGlass-.15, 'dome fanlight, radial bars and stone arch');
+  for (const z of [-21,-15.5,-10.5,10.5,15.5,21]) {
+    for (const y of [5,10]) {
+      const glass = depth(y,z+Math.sign(z)*.5);
+      assert.ok(depth(y,z) < glass-.04 && depth(y,z+Math.sign(z)*1.32) < glass-.08,
+        'wing window mullion and stone jamb at '+y+','+z);
+    }
+  }
   // 문턱의 양쪽 끝과 가운데가 실제 지형을 뚫고 나오고 뒤에 출입문이 이어진다.
   const base = heightAt(e.x,e.z);
   const threshold = (x,z) => {
@@ -110,5 +122,5 @@ try {
     }
     assert.ok(dome && roof && link, 'both roofs and the link survive the LOD switch');
   }
-  console.log('[PASS] Seoul Station: historic dome, KTX hall, normal and low-end LOD, rail clearance', { points, triangles: n, maxRiser: tallest.toFixed(2) });
+  console.log('[PASS] Seoul Station: historic dome, KTX hall, normal and low-end LOD, rail clearance', { points, triangles: n, draws: e.nearGroup.children.length, maxRiser: tallest.toFixed(2) });
 } finally { lm.dispose(); }

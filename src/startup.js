@@ -1,0 +1,47 @@
+// Let the pressed state paint before loading the city. A hidden tab may not
+// receive animation frames, so the timer can take over, exactly once.
+export function afterStartPaint(start, frame = requestAnimationFrame, schedule = setTimeout) {
+  let pending = true;
+  const run = () => {
+    if (!pending) return;
+    pending = false;
+    start();
+  };
+  frame(() => schedule(run, 0));
+  schedule(run, 250);
+}
+
+// 입력을 처리한 뒤 선택한 시민이 정해지면 첫 장면을 연다.
+// 느린 망에서 모델 하나가 응답하지 않아도 도시 자체를 잠그지 않는다.
+export function startWhenReady(open, prepare, limit = 10000) {
+  let started = false;
+  const enter = () => {
+    if (started) return;
+    started = true;
+    clearTimeout(timer);
+    open();
+  };
+  const timer = setTimeout(enter, limit);
+  return prepare(enter).finally(enter);
+}
+
+// 셰이더와 텍스처를 처음 올릴 때만 GPU가 끝내지 못한 화면을 쌓지 않는다.
+// 동기 대기 없이 다음 화면에서 다시 확인한다. 정상 주행에서는 펜스를 만들지 않는다.
+export function firstFrames(gl) {
+  let fence, left = 12;
+  return {
+    ready() {
+      if (!fence) return true;
+      if (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
+      gl.deleteSync(fence);
+      fence = null;
+      return true;
+    },
+    submitted() {
+      if (left > 0 && !gl.isContextLost()) {
+        left--;
+        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      }
+    },
+  };
+}

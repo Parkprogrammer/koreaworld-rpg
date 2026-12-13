@@ -48,7 +48,9 @@ function buildPortico(A) {
     A.b.stone.pushQuad(...a,...b,...q,...p,...A.rgb(0xb3a99a));
     A.b.dark.pushQuad(...c,...rim(30,7.9,i),...rim(30,7.9,i+1),...d,...A.rgb(0x42464b));
     A.b.glass.pushTri(37.3,8.15,0,...p,...q,...A.rgb(0x567177));
-    A.beam('metal',...c,...d,.24,0xf0eae0);
+    // 석재에 묻히는 각재의 뒷면 대신 아치와 맞물리는 얇은 전면 몰딩.
+    A.b.metal.pushQuad(...rim(38.05,7.66,i),...rim(38.05,7.9,i),
+      ...rim(38.05,7.9,i+1),...rim(38.05,7.66,i+1),...A.rgb(0xf0eae0));
   }
   for (const z of [-2, 2]) A.box('stone',37.65,8,z,.84,6.1,.28,0,trim);
   for (const z of [-5,-4,-3,-1,0,1,3,4,5])
@@ -78,6 +80,50 @@ function buildPortico(A) {
   for (const z of [-6.8,-2.7,2.7,6.8]) A.beam('metal',37.9,8,z,41.74,7,z,.12,bronze);
 }
 
+// 광장에서 보이는 동쪽과 북쪽의 반원창, 화강석 창틀과 녹색 살.
+// 위의 2018년 현장 사진을 참고했다. 치수, 분할 수 및 반대편 대칭은 추정.
+function buildHistoricWindows(A) {
+  const stone = A.rgb(0xe0d7c6), frame = A.rgb(0x648775), iron = A.rgb(0x353637);
+  for (const [nx, nz] of [[1,0], [0,-1], [-1,0], [0,1]]) {
+    // 벽면 바로 앞을 향하는 좌표계. 석재와 창살은 기존 재질 버킷을 공유한다.
+    const pt = (d,y,u) => [24 + nx*d - nz*u, y, nz*d + nx*u];
+    const panel = (bucket,d,y,u,w,h,color) => {
+      const a = u-w/2, b = u+w/2;
+      A.b[bucket].pushQuad(...pt(d,y,a),...pt(d,y+h,a),...pt(d,y+h,b),...pt(d,y,b),...color);
+    };
+    const arc = (d,r,i) => {
+      const a = (i-5)*Math.PI/10;
+      return pt(d,20.5+r*Math.cos(a),r*Math.sin(a));
+    };
+    for (let i=0; i<10; i++) {
+      const a = arc(9.34,5.52,i), b = arc(9.34,5.52,i+1);
+      A.b.glass.pushTri(...pt(9.1,20.5,0),...arc(9.1,5.18,i),...arc(9.1,5.18,i+1),...A.rgb(0x908975));
+      A.b.stone.pushQuad(...arc(9.34,4.9,i),...a,...b,...arc(9.34,4.9,i+1),...stone);
+      A.b.dark.pushQuad(...a,...arc(5.5,5.52,i),...arc(5.5,5.52,i+1),...b,...A.rgb(0x4b5c59));
+      A.b.metal.pushQuad(...arc(9.16,2.3,i),...arc(9.16,2.42,i),
+        ...arc(9.16,2.42,i+1),...arc(9.16,2.3,i+1),...iron);
+      if (i) A.b.metal.pushQuad(...arc(9.21,.34,i-.3),...arc(9.21,5.1,i-.04),
+        ...arc(9.21,5.1,i+.04),...arc(9.21,.34,i+.3),...iron);
+    }
+    panel('metal',9.36,20.35,0,11.2,.24,iron);
+    A.b.dark.pushQuad(...pt(9.36,20.49,-5.52),...pt(9.36,20.49,5.52),
+      ...pt(5.5,20.49,5.52),...pt(5.5,20.49,-5.52),...iron);
+    // 주 출입구 양옆의 두 층, 측면으로 이어지는 창. 뒷면은 본관에 가려진다.
+    if (nx === -1) continue;
+    const d = nx ? 11 : 28;
+    for (const u of nx ? [-21,-15.5,-10.5,10.5,15.5,21] : [-5,1,6]) {
+      for (const y of [3.8,9]) {
+        panel('glass',d+.04,y,u,2.4,3.3,A.rgb(0x3f5257));
+        for (const k of [-1,1]) panel('stone',d+.14,y,u+k*1.32,.28,3.3,stone);
+        panel('metal',d+.1,y,u,.15,3.3,frame);
+        panel('metal',d+.09,y+2.45,u,2.4,.14,frame);
+        panel('stone',d+.22,y-.17,u,3.12,.2,stone);
+        panel('stone',d+.22,y+3.3,u,3.12,.29,stone);
+      }
+    }
+  }
+}
+
 export function buildSeoulStation(A) {
   // 문화역서울284 (구 서울역, 1925 르네상스 적벽돌+화강석, 동향 정면 +X)
   A.box('stone', 24, -6, 0, 34, 7.2, 62, 0, 0xcac3b8);
@@ -89,18 +135,12 @@ export function buildSeoulStation(A) {
   for (const sz of [-27.8, 27.8]) {
     A.box('stone', 34.8, 1.2, sz, 1.4, 13.0, 1.6, 0, 0xe4ddd0);
   }
-  // 좌,우 날개 동측 리듬 아치 창호 베이 (유리창 + 화강석 창틀)
-  for (const wz of [-21, -15.5, -10.5, 10.5, 15.5, 21]) {
-    A.box('glass', 35.1, 3.8, wz, 0.6, 3.4, 2.8, 0, 0x5c7388, 2.8, 3.4);
-    A.box('glass', 35.1, 9.0, wz, 0.6, 3.2, 2.6, 0, 0x5c7388, 2.8, 3.2);
-    A.box('stone', 35.2, 12.2, wz, 0.8, 0.55, 3.2, 0, 0xe8e1d4);
-  }
+  buildHistoricWindows(A);
   buildPortico(A);
 
-  // 중앙 비잔틴 청동 녹청 리브 돔 + 12창 아치 석조 드럼 + 큐폴라 랜턴 + 양측 코너 큐폴라
-  A.frustum('stone', 24, 14.4, 0, 8.8, 8.8, 8.6, 8.6, 5.8, 12, 0, 0xe0d8cc);
+  // 중앙 비잔틴 청동 녹청 리브 돔 + 반원창을 받치는 벽돌 드럼 + 큐폴라 랜턴 + 양측 코너 큐폴라
+  A.frustum('heritage', 24, 14.4, 0, 8.8, 8.8, 8.6, 8.6, 5.8, 12, 0, 0x995145);
   A.frustum('stone', 24, 19.8, 0, 9.2, 9.2, 9.0, 9.0, 0.75, 12, 0, 0xebe4d8);
-  A.frustum('glass', 24, 15.5, 0, 8.85, 8.85, 8.85, 8.85, 3.2, 12, 0, 0x5c768e, 2.2, 3.0, false, false);
   A.dome('heritage', 24, 20.5, 0, 8.8, 9.5, 8.8, 16, 7, 0x3b8070, { ribs: 16, ribHex: 0x26594d, lantern: true, lanternHex: 0x3b8070 });
   for (const side of [-1, 1]) {
     A.frustum('stone', 26, 14.4, side * 22, 3.8, 3.8, 3.6, 3.6, 2.4, 8, 0, 0xe0d8cc);

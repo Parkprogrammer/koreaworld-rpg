@@ -45,6 +45,36 @@
 .ci-game { position: fixed; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(860px, 92vw); height: min(520px, 70vh); z-index: 30; border: 10px solid #111; border-radius: 10px; box-shadow: 0 20px 60px rgba(0,0,0,.6); overflow: hidden; cursor: crosshair; background: #0b1020; }
 .ci-game canvas { width: 100%; height: 100%; display: block; touch-action: none; }
 .ci-game-hud { position: absolute; left: 0; right: 0; top: 8px; text-align: center; color: #e6f7ff; font: 700 18px Pretendard Variable, sans-serif; pointer-events: none; text-shadow: 0 1px 4px #000; }
-.ci-kara { cursor: pointer; border-color: #2a1f3a; }
+body.ci-inside:has(.ci-select) .ci-prompt { bottom: min(176px, 53vh); }
+.ci-panel.ci-song-list, .ci-game.ci-kara { z-index: 95; }
+.ci-song-list ~ .ci-win.on { z-index: 96; }
+.ci-song-list .ci-card { background: linear-gradient(145deg, #29224b, #131626 52%); border-color: #514578; max-height: calc(100dvh - 32px); }
+.ci-song-list .ci-hd { font-size: 18px; padding-block: 16px 10px; }
+.ci-song-list .ci-bal { font-size: 13px; font-weight: 650; }
+.ci-song-list .ci-sub { color: #ccd1e6; line-height: 1.45; margin-bottom: 5px; }
+.ci-song-list .ci-list { padding-block: 10px 14px; gap: 8px; }
+.ci-song-list .ci-row { display: grid; grid-template-columns: auto 1fr auto; align-items: center; min-height: 50px; font-weight: 600; background: #282b43; }
+.ci-song-list .ci-row::before { content: ""; border-block: 6px solid transparent; border-left: 9px solid #e6b4ff; }
+.ci-song-list .ci-row em { font-variant-numeric: tabular-nums; }
+.ci-song-list .ci-ft { position: sticky; bottom: 0; padding: 10px 12px; background: #131626; border-top: 1px solid #383950; gap: 8px; }
+.ci-song-list .ci-info, .ci-song-list .ci-x, .ci-kara .ci-x { min-height: 44px; }
+.ci-song-list button, .ci-kara button { touch-action: manipulation; }
+.ci-song-list .ci-row:hover, .ci-song-list .ci-row:focus-visible { background: #383958; border-color: #dbb5ff; }
+.ci-song-list button:active, .ci-kara button:active { background: #5c3f83; color: white; }
+/* 낮은 가로 화면에서도 마지막 곡과 닫기 버튼을 함께 보여 준다. */
+@media (min-width: 560px) and (max-height: 460px) {
+  .ci-song-list .ci-card { width: min(680px, 94vw); display: grid; grid-template-columns: 46% 54%; grid-template-rows: auto auto auto 1fr; }
+  .ci-song-list .ci-list { grid-area: 1 / 2 / 5 / 3; align-self: center; }
+  .ci-song-list .ci-row { min-height: 46px; }
+  .ci-song-list .ci-ft { align-self: end; border: 0; background: none; }
+}
+/* 안내와 닫기를 음표가 지나가는 캔버스 밖에 둔다. */
+.ci-kara { cursor: pointer; border: 2px solid #665187; box-sizing: border-box; background: #191831;
+  box-shadow: 0 0 0 100vmax #060a12c9; display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto minmax(0, 1fr);
+  height: min(580px, 86vh); height: min(580px, 86dvh); }
+.ci-kara canvas { grid-area: 2 / 1 / 3 / 3; min-width: 0; min-height: 0; }
+.ci-kara .ci-x { grid-area: 1 / 2; align-self: center; margin: 5px; font: 600 14px system-ui, sans-serif; }
+.ci-kara .ci-game-hud { grid-area: 1 / 1; position: static; align-self: center; padding: 7px 8px; line-height: 1.4; font-size: clamp(13px, 3.6vw, 16px); }
+body:has(.ci-kara) #ci-ui, body:has(.ci-kara) .ci-prompt { visibility: hidden; }
 /* 가게 안 사람 이름표 (shop-people.js): 머리 위에 이름, 나이, 지금 하는 일 */
 .ci-tag { position: fixed; z-index: 30; display: none; transform: translate(-50%, -100%); pointer-events: none; padding: 3px 9px; border-radius: 10px; background: rgba(20, 22, 28, .78); color: #fff; font: 600 12px/1.35 Pretendard Variable, system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, .25); }

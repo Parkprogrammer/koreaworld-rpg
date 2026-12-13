@@ -56,6 +56,7 @@ Press the `Contribute (O)` button at the top of the game screen to report someth
 
 | Way | Good for | What you do |
 |---|---|---|
+| [Write a local report](https://yj-yu.github.io/koreaworld-rpg/contribute/report.html?lang=en) | Anyone | Describe a street, building or citizen, then copy the draft or open it for review on GitHub |
 | Report in game | Anyone | Enter a facade color and sign under `O` and send it as a GitHub issue |
 | One JSON file | Locals, first time contributors | Add one file to [`contributions/`](contributions/README.md) from a map link |
 | Campuses and 3D models | Students, Blender users | Add a `.glb` prop, landmark or zone with one manifest, see the [asset guide](docs/CONTRIBUTING-ASSETS.md) |
@@ -163,6 +164,7 @@ npm run dev            # http://localhost:5199
 
 | 방법 | 이런 분께 | 하는 일 |
 |---|---|---|
+| [글로 제보](https://yj-yu.github.io/koreaworld-rpg/contribute/report.html?lang=ko) | 누구나 | 길, 건물, 시민의 행동을 적고 내용을 복사하거나 GitHub에서 검토한 뒤 제출하기 |
 | 게임 안에서 제보 | 누구나 | `O` 버튼에서 외벽 색과 간판을 입력하고 GitHub 이슈로 보내기 |
 | JSON 파일 하나 | 동네 주민, 처음 기여하는 개발자 | 지도 링크로 [`contributions/`](contributions/README.md)에 파일 하나 추가 |
 | 캠퍼스와 3D 모델 | 대학생, Blender 사용자 | 매니페스트 하나와 `.glb` 소품, 랜드마크, 구역 추가, [에셋 기여 안내](docs/CONTRIBUTING-ASSETS.md#한국어) 참고 |

@@ -4,6 +4,7 @@ import { dailyNeeds, sleepPeriod, syncDay, onlineHour, lifeHour, advanceLife } f
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
+import { canResume } from './named-citizen.js';
 const meal = (k, h) => k === 'lunch_local' && h < 10 ? 'breakfast_local' : k === 'lunch_local' && h >= 16 ? 'dinner_local' : k; // 식사 칸 이름은 시각으로 (아침 10시 전, 저녁 16시 뒤)
 const { round, max, atan2 } = Math, D = document;
 export function create(X) {
@@ -98,34 +99,66 @@ export function create(X) {
 
   // 시민으로 살아보기: 고른 시민의 모습, 나이, 동네로 바꾸고 그 사람의 하루 계획(routines.json)을 따라 산다.
   // 게임 시계는 실제 90초에 1시간씩 흐르고, 계획 블록의 장소에 닿으면 보상을 받는다. 다른 시민은 그 나이에 맞춰 말을 건다.
-  let life = null, LV;
+  let life = null, LV, chosen = false;
   const lifeKey = KEY + '.life', G = () => window.__game, todIdx = h => (h < 6.5 || h >= 19.5 ? 2 : h < 10 ? 3 : h < 17 ? 0 : 1);
   let lx = null, lxP = null;
   const WT = '💳 자리 비운 사이 {n} 씨의 통장: 월급 +{i}, 저축 -{s}, 생활비 -{o} (추정)', WT0 = '💳 자리 비운 사이 {n} 씨가 생활비로 {o}를 썼어요 (추정)';
   // 신과 몸 (public/god/body.js): 깃들면 욕구, 지갑, 연락처, 집, 관계가 그 시민의 것으로 바뀌고, 돌아오면 나의 캐릭터('me') 것으로 돌아온다
   const BP = import(/* @vite-ignore */ new URL('god/body.js', D.baseURI).href).catch(() => null);
-  const bodyTo = (id, n) => BP.then(B => B?.switchTo(id, n, { find: findNpc, toXZ: (la, lo) => [toX(lo), toZ(la)] }) || { fresh: false, away: 0 });
-  function liveAs(n, quiet, hr) {
-    const L = ui.lv, g = G();
-    // 조용한 호출(시작 빙의, 이어하기)이 이미 깃든 같은 시민을 다시 부르면 아무것도 안 한다. 예전엔 토글로 풀려서 시작하자마자 '하루를 마치고 돌아왔어요'가 떴다
-    if (life && quiet && n && life.n.uuid === n.uuid) return;
-    if (life) { const was = life; life = null; S.simClockH = null; try { localStorage.removeItem(lifeKey); } catch {} cls(tickerEl, 'show', 0); hudMe(1);
-      lx?.end(); lx = null; // 돌아올 때 스카이 슈트는 비행 중일 때만 (슈트는 탈것처럼 비행에만 입는다. 예전 저장값 suit 때문에 시작부터 슈트를 입던 버그)
-      g?.avatar?.apply(ldJ(L.ak) || { face: 1, mouth: 1 }, false); g?.setSkinMode?.(g?.st?.mode === 'fly' ? 'suit' : 'avatar', true);
-      if (was.n === n || !n) { void bodyTo('me'); onToast?.(fmtTpl(L.end, [was.n.displayName])); render(); return; } }
-    if (!n) { void bodyTo('me'); return; }
-    if (isKid(n) || !n.plan || String(n.uuid).includes(':fam:')) return; /* 깃든 몸의 가족(family.js)은 그 몸에 딸린 추정 인물이라 깃들 수 없다 */
+  let request = 0;
+  const playable = n => n?.uuid && !isKid(n) && n.plan?.length && n.anchors?.home && !String(n.uuid).includes(':fam:');
+  async function liveAs(n, quiet, hr) {
+    if (n && !playable(n)) return;
+    chosen = true;
+    const ticket = ++request, L = ui.lv, g = G();
+    if (life && n?.uuid === life.n.uuid) {
+      if (quiet) return;
+      n = null;
+    }
+    // 모듈을 기다리는 동안 다시 고르면 마지막 요청만 저장소와 화면을 바꾼다.
+    const body = await BP;
+    if (ticket !== request || S.disposed) return;
+    let r;
+    try {
+      const ls = globalThis.localStorage, prev = ls?.getItem(lifeKey);
+      if (n) ls?.setItem(lifeKey, n.uuid);
+      else ls?.removeItem(lifeKey);
+      try {
+        r = body.switchTo(n?.uuid || 'me', n, { find: findNpc, toXZ: (la, lo) => [toX(lo), toZ(la)] });
+      } catch (error) {
+        if (prev == null) ls?.removeItem(lifeKey);
+        else ls.setItem(lifeKey, prev);
+        throw error;
+      }
+    } catch {
+      onToast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
+      return;
+    }
+    // 지갑, 집, 인간관계가 함께 전환된 뒤에만 이전 시민의 생활을 끝낸다.
+    if (life) {
+      const was = life;
+      life = null; S.simClockH = null; cls(tickerEl, 'show', 0); hudMe(1);
+      lx?.end(); lx = null;
+      if (!n) {
+        g?.avatar?.apply(ldJ(L.ak) || { face: 1, mouth: 1 }, false);
+        g?.setSkinMode?.(g?.st?.mode === 'fly' ? 'suit' : 'avatar', true);
+        onToast?.(fmtTpl(L.end, [was.n.displayName])); render(); return;
+      }
+    }
+    if (!n) return;
     g?.setSkinMode?.('avatar', true);
     // 길에서 보던 그 시민의 몸: 거리 NPC와 같은 부품, 같은 피부, 머리색, 옷 색, 안경 (public/avatar/look.js)
-    g?.avatar?.apply(findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
+    const appearance = g?.avatar?.apply(n.profile ?? findAg(n.uuid)?.avatar ?? S.crowd?.find(a => a.npc?.uuid === n.uuid)?.avatar ?? citizenAvatar(n), false);
     life = { n, done: new Set(), k: '' }; lx || lxP || (lxP = import(/* @vite-ignore */ new URL('npc/npc-life.js', D.baseURI).href).then(m => m.create({ g, ui, coll: X.coll, toast: onToast, find: findNpc, active: () => S.active })).then(x => { lxP = null; life ? (lx = x) : x.end(); }, () => { lxP = null; })); /* 한 번만 불러온다 (두 번 부르면 자동 생활 버튼이 남아 '나'에게도 보였다) */ S.simClockH = hr ?? (quiet ? S.simClockH ?? effH() : n.plan.find(r => r[2] !== 'home_rest')?.[0] ?? effH());
-    try { localStorage[lifeKey] = n.uuid; } catch {}
     import(/* @vite-ignore */ new URL('home/famout.js', D.baseURI).href).then(m => m.start(g)).catch(() => {}); /* 가족의 출근, 등교 길 (집 근처에서만 계산) */
     // 빙의: 그 시민의 마음 상태가 나의 생활 욕구의 시작값이 된다 (외로우면 친구, 스트레스면 에너지와 재미가 낮게)
     //   처음 깃든 몸이나 오래(AWAY_H) 떠나 있던 몸만 맞춘다. 금방 돌아온 몸은 떠날 때 그대로 (조용한 이어하기도 같은 규칙)
-    bodyTo(n.uuid, n).then(r => { const seed = r.fresh || r.away > 6, x = r.settle;
+    const active = life;
+    void Promise.resolve().then(() => {
+      if (active !== life) return;
+      const seed = r.fresh || r.away > 6, x = r.settle;
       // 떠나 있던 사이 이 사람이 스스로 산 몫: 월급이 들어오고 생활비가 나갔다 (body.js settleWallet, 단순화)
-      if (x && !quiet && (x.inc || x.out)) { const w = v => v.toLocaleString() + (window.__i18n?.on ? ' won' : '원'), W = x.pay ? WT : WT0; setTimeout(() => onToast?.((window.__i18n?.tr?.(W) ?? W).replace('{n}', n.displayName).replace('{i}', w(x.inc)).replace('{s}', w(x.save)).replace('{o}', w(x.out))), 4200); } if (quiet && !seed) return; return syP().then(() => { if (life?.n !== n) return; const s = PY?.state(n), p = s?.p, U = SJ?.ui || {};
+      if (x && !quiet && (x.inc || x.out)) { const w = v => v.toLocaleString() + (window.__i18n?.on ? ' won' : '원'), W = x.pay ? WT : WT0; setTimeout(() => active === life && onToast?.((window.__i18n?.tr?.(W) ?? W).replace('{n}', n.displayName).replace('{i}', w(x.inc)).replace('{s}', w(x.save)).replace('{o}', w(x.out))), 4200); } if (quiet && !seed) return; return syP().then(() => { if (life !== active) return; const s = PY?.state(n), p = s?.p, U = SJ?.ui || {};
       const v = seed && n.sim && dailyNeeds(n, onlineHour() ?? S.simClockH ?? effH());
       const need = seed && p ? { soc: p.lonely && !s.r.friend ? 25 : p.iso ? 45 : 70, ene: p.stress ? 40 : p.timePoor ? 50 : 75, fun: p.ls <= 5 ? 35 : p.ls >= 8 ? 80 : 60, hun: 70, hyg: 80 } : void 0;
       // 초기 몸에만 오늘의 식사와 수면, 만남을 반영한다. 저장된 몸으로 돌아오면 그대로 이어 간다.
@@ -134,9 +167,10 @@ export function create(X) {
         for (const k of ['ene', 'soc', 'fun']) need[k] = round(need[k] * .35 + v[k] * 65);
       }
       const tx = p ? fmtTpl(U.live, [n.displayName, SJ.sitT?.[s.r.friend ? 'relief' : s.t.sit] || '', p.ls]) : '';
-      dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'possess', need, t: tx, quiet: !!quiet } })); quiet || !tx || setTimeout(() => onToast?.(tx), 2600); }); });
+      dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'possess', need, t: tx, quiet: !!quiet } })); quiet || !tx || setTimeout(() => active === life && onToast?.(tx), 2600); }); });
     const hm = n.anchors.home; if (!quiet) { void g?.teleport?.(toX(hm.lon), toZ(hm.lat)); onToast?.(fmtTpl(L.go, [n.displayName, hm.label])); closeDrawer(); }
     render();
+    return appearance;
   }
   // 한 줄 "다음": 갈 만한 소원 장소(2 km 안) > 지금 일과(위 줄에 이미 있음) > 일과를 마쳤으면 가장 낮은 욕구. 거리와 방향, 멀면 탈것 (7차 비평)
   function nextLine(g, px, pz, slotDone, dir) {
@@ -245,7 +279,7 @@ export function create(X) {
     msgs.push({ r: 1, t: text }); chatMap.set(n.uuid, msgs); render(text, c);
     const sy = SY || await syP(), si = sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || social.activeTopic ? { name: social.activeTopic || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const lf = cfg.tier === LM && si !== 'pol' && await lmGet(), tr = si === 'pol' ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
+    const lf = cfg.tier === LM && si !== 'pol' && await lmGet(), tr = si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const res = await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, { ...c, setting: ir.setting, event: evObj, met, ak: ui.ak[c.activity] || c.activity, plan: n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '), who: life && fmtTpl(ui.lv.who, [life.n.displayName, life.n.age, occOf(life.n), life.n.districtShort]), lt: met && ldJ(KEY + '.mem', {})[n.uuid]?.c?.findLast(m => m.r && m.t !== ui.gr)?.t?.slice(0, 18), lf: sy?.factText(n, sc) }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])), text]));
     if (S.disposed) return;
     const { honorific: h, compliance: cp } = res;
@@ -279,7 +313,19 @@ export function create(X) {
   // 이어하기: 저장된 시민에게 다시 깃든다. 그 시민을 못 찾거나 깃든 사람이 없으면 몸도 'me' 로 맞춘다 (몸 저장과 살아보기 저장이 어긋나지 않게)
   /* 깃들었던 몸이 있으면 그 가족 시민(famout.js)을 처음부터 세계에 둔다 */
   try { if (Object.keys(JSON.parse(localStorage['seoulworld-rpg.body.v1'] || '{}').by || {}).some(k => k !== 'me')) setTimeout(() => import(/* @vite-ignore */ new URL('home/famout.js', D.baseURI).href).then(m => m.start(G())).catch(() => {}), 3000); } catch {}
-  LV = ui.lv.b; setTimeout(() => { try { const u = localStorage[lifeKey], c = u && S.citizens.find(c => c.uuid === u); if (c) liveAs(c, 1); else if (!life) { localStorage.removeItem(lifeKey); void bodyTo('me'); } } catch {} }, 1500);
+  LV = ui.lv.b;
+  // 느린 시작 화면에서 고르기 전에 옛 몸을 입지 않는다. 한 번 선택했다면 이어하기는 취소한다.
+  const restore = () => setTimeout(() => {
+    if (S.disposed || !canResume(globalThis, chosen)) return;
+    try {
+      const u = localStorage[lifeKey], c = u && S.citizens.find(c => c.uuid === u);
+      void liveAs(playable(c) ? c : null, 1);
+    } catch {}
+  }, 1500);
+  const startButton = D.getElementById('start');
+  if (startButton && !startButton.disabled && D.getElementById('loading')?.style.display !== 'none')
+    startButton.addEventListener('click', restore, { once: true });
+  else restore();
   const lm = on => {
     if (on === void 0) return cfg.tier === LM;
     el(NK[9]).value = cfg.tier = on ? LM : 'tier0'; el('c-model').value = cfg.model = ui.dc[on ? 'wm' : 'model']; lmPick(on); render(); return on;

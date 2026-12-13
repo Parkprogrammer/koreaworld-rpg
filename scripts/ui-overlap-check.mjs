@@ -186,6 +186,27 @@ const PAGE = () => {
   W.__uo.iv = setInterval(W.__uo.scan, 1000);
 };
 
+// A fixed transit prompt also exercises the controls when a random spawn is far from a station.
+async function checkTransitPrompt(ctx) {
+  const p = await ctx.newPage();
+  try {
+    await p.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
+      <body class="mb-touch mb-port"><div id="mb-root" class="active"><div id="mb-actions">
+      ${['car', 'fly', 'boost', 'jump'].map(k => '<button class="mb-act-btn" id="mb-btn-' + k + '">' + k + '</button>').join('')}
+      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>`);
+    await p.addStyleTag({ path: 'src/mobile-touch.css' });
+    await p.addStyleTag({ path: 'public/interact/city-interact.css' });
+    for (const [width, height] of [[390, 664], [320, 568], [430, 932]]) {
+      await p.setViewportSize({ width, height });
+      const gap = await p.evaluate(() => {
+        const top = Math.min(...Array.from(document.querySelectorAll('.mb-act-btn'), b => b.getBoundingClientRect().top));
+        return top - document.querySelector('.ci-prompt').getBoundingClientRect().bottom;
+      });
+      if (gap < 6) throw new Error(`transit prompt at ${width}px leaves ${gap}px above actions`);
+    }
+  } finally { await p.close(); }
+}
+
 // 무작위 시민과 별개로 긴 영어 소원을 고정해 좁은 폰에서 내용과 조작을 확인한다.
 async function checkWish(ctx) {
   const p = await ctx.newPage();
@@ -233,20 +254,35 @@ async function checkWish(ctx) {
 }
 
 // 깃든 상태 검사 (8차): 짧게, 깃든 화면만
+const browserArgs = ['--use-gl=angle', process.env.SWIFTSHADER_WEBGL_ONLY === '1' ? '--use-angle=swiftshader-webgl' : '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'];
+
 async function runPoss(pw, vp) {
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
-  const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+  const b = await pw.chromium.launch({ args: browserArgs });
   const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   await ctx.addInitScript(() => Object.defineProperty(navigator, 'webdriver', { get: () => false }));
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);
   await p.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
+  if (process.env.BOOT_TRACE) {
+    p.on('pageerror', error => log('pageerror', error.message));
+    p.on('console', m => { if (/^\[(spawn|citizen|npc-ui|named citizen)\]/.test(m.text())) log(m.text()); });
+  }
   const res = { vp, samples: [] };
   try {
-    if (vp === 'sport') await checkWish(ctx);
+    if (vp === 'sport') { await checkTransitPrompt(ctx); await checkWish(ctx); }
     await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
+    if (vp === 'sport') {
+      // 입력 도중 시민 카드를 다시 고르면 미완성 이름이 시작을 가로채지 않아야 한다.
+      await p.locator('#ld-who [data-a="me"]').click();
+      await p.locator('#ld-who input').fill('초안');
+      await p.locator('#ld-who .wh-c').first().click();
+      if (await p.locator('#ld-who input').isVisible()) throw new Error('Name input still active after picking a citizen');
+    }
+    const selected = vp === 'sport' ? await p.evaluate(() => window.__bootSpawn?.u) : null;
+    if (vp === 'sport' && !selected) throw new Error('no citizen selected');
     await p.evaluate(() => document.getElementById('start').click());
     await p.evaluate(PAGE);
     const setTag = tg => p.evaluate(x => { window.__uo.tag = x; }, tg);
@@ -258,12 +294,23 @@ async function runPoss(pw, vp) {
     };
     // 소개 카드에서 '이 사람으로 살기', 카드가 안 뜨면 게임 API로 깃든다
     await setTag('poss-card');
-    const card = await p.waitForFunction(() => document.querySelector('#koop-me button.y'), null, { timeout: 90000 }).then(() => true, () => false);
+    const card = await p.waitForFunction(() => document.querySelector('#koop-me button.y'), null, { timeout: 90000, polling: 250 }).then(() => true, () => false);
     if (card) { await p.waitForTimeout(1200); await sample('poss-card'); await p.evaluate(() => document.querySelector('#koop-me button.y')?.click()); }
-    else await p.evaluate(() => { void window.__game.ensureNpc?.().then(n => n.readyPromise.then(() => n.liveAs(n.citizens.find(c => c.plan && c.age >= 20), 1))); }); // 기다리지 않는다 (evaluate에는 시간 제한이 없어 멈출 수 있다)
-    res.how = card ? 'card' : 'api';
-    const ok = await p.waitForFunction(() => window.__game?.npc?.life?.n || document.getElementById('npc-life-btn'), null, { timeout: 30000 }).then(() => true, () => false);
-    if (!ok) throw new Error('possession did not start');
+    else if (!selected) await p.evaluate(() => { void window.__game.ensureNpc?.().then(n => n.readyPromise.then(() => n.liveAs(n.citizens.find(c => c.plan && c.age >= 20), 1))); }); // 기다리지 않는다 (evaluate에는 시간 제한이 없어 멈출 수 있다)
+    res.how = card ? 'card' : selected ? 'selection' : 'api';
+    // 모바일에서 첫 3D 프레임이 늦어져도 DOM과 실제 빙의 결과를 확인한다.
+    // 고른 시민이 있으면 임의의 다른 시민으로 대체해 성공 처리하지 않는다.
+    const ok = await p.waitForFunction(id => {
+      const n = window.__game?.npc?.life?.n;
+      return id ? n?.uuid === id : n || document.getElementById('npc-life-btn');
+    }, selected, { timeout: 30000, polling: 250 }).then(() => true, () => false);
+    if (!ok) {
+      const state = await p.evaluate(() => ({
+        frames: window.__game.worldFrames, card: !!document.querySelector('#koop-me'),
+        loaded: !!window.__game.npc, possessed: !!window.__game.npc?.life?.n,
+      }));
+      throw new Error('possession did not start for selected citizen ' + JSON.stringify(state));
+    }
     await p.waitForTimeout(6000); await sample('poss');
     // The three-line discovery card often expires before the first sample.
     if (vp === 'sland') await p.evaluate(() => {
@@ -312,7 +359,7 @@ async function runVp(pw, vp) {
   if (VPS[vp][3]) return runPoss(pw, vp);
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
-  const b = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--no-sandbox'] });
+  const b = await pw.chromium.launch({ args: browserArgs });
   const ctx = await b.newContext({ viewport: { width: w, height: h }, isMobile: touch, hasTouch: touch, deviceScaleFactor: touch ? 2 : 1 });
   const p = await ctx.newPage();
   p.setDefaultTimeout(120000);

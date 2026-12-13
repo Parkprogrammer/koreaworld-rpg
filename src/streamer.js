@@ -417,7 +417,8 @@ function recipeTex(k) {
 }
 
 function folTex(pine, sz = treeSeason()) {
-  const F = SH.tex.fol, S = 512, bg = F.bg[+!pine], [c, g] = mkCv(S, S), fc = F.c[+!pine]; let seed = F.s[+!pine];
+  // 수천 번의 곡선 그리기 직후 픽셀을 읽으므로 GPU에서 다시 복사하는 대기를 피한다.
+  const F = SH.tex.fol, S = 512, bg = F.bg[+!pine], [c, g] = mkCv(S, S, { willReadFrequently: true }), fc = F.c[+!pine]; let seed = F.s[+!pine];
   const pr = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
   const qc = (x0, y0, cx, cy, x1, y1) => { g.beginPath(); g.moveTo(x0, y0); g.quadraticCurveTo(cx, cy, x1, y1); g.stroke(); };
   const rgb = tn => `rgb(${Mr(fc[0] + tn * fc[1])},${Mr(fc[2] + tn * fc[3])},${Mr(fc[4] + tn * fc[5])})`;
@@ -1179,7 +1180,20 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     tFetch.set(k, pr); return pr;
   }
 
-  async function fetchRaw(k, meta, ab = true) {
+  // 첫 화면과 순간이동에서만 인접 구역의 원본 요청을 공유한다.
+  // 주행 중에는 거리 기준 취소가 가능해야 하므로 별도로 읽는다.
+  const initialReads = new Map();
+  function fetchRaw(k, meta, ab = true) {
+    if (ab) return readRaw(k, meta, true);
+    let pending = initialReads.get(k);
+    if (!pending) {
+      pending = readRaw(k, meta, false).finally(() => initialReads.delete(k));
+      initialReads.set(k, pending);
+    }
+    return pending;
+  }
+
+  async function readRaw(k, meta, ab) {
     const hit = lruG(rawC, k); if (hit) return hit;
     let buf;
     if (meta.kr) { const o = await withCtrl(cMid(meta.tx), cMid(meta.tz), ab, s => krMod.buildChunk(meta.tx, meta.tz, s)); buf = o.raw; signC.set(k, o.signs || []); lruCap(signC, lodCfg.cap); }
@@ -1218,7 +1232,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (!task) { e.ps = null; return; }
     signQ.set(k, { k, tx, tz, task });
   };
-  const attSign = (e, sm) => { sgRev++; zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
+  // 시작과 순간이동 때 한꺼번에 읽는 청크들은 같은 글자 아틀라스를 쓴다.
+  // 글자를 모두 채운 뒤 한 번만 전송하고 밉맵을 만든다.
+  let initialAtlas;
+  const attSign = (e, sm, batch = false) => { sgRev++; if (batch) initialAtlas = sm.material.map; else zeroHitch?.initTexture?.(sm.material?.map); e.group.add(sm); e.signMesh = sm; e.ps = null; };
   const reqDefSigns = (k, e) => {
     if (e.sf || !(e.m?.sFile || commSignsMap.has(k))) return; e.sf = true;
     fetchSigns(k, e.m, true).then(sg => {
@@ -1250,7 +1267,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (lod === 'near') {
       if ((m.sFile || commSignsMap.has(k)) && sg === null) ps = undefined;
       else if (sg?.length || group.userData.shopGeo) {
-        if (i) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll)); if (signMesh) { zeroHitch?.initTexture?.(signMesh.material?.map); group.add(signMesh); } }
+        if (i) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
         else ps = sg || [];
       }
     }
@@ -1496,7 +1513,6 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const pin = { x, z }; pins.add(pin);
     try {
       if (nearKr(x, z)) await enableKorea();
-      await workersReady;
       if (hasP && Mh(x - lPX, z - lPZ) > lodCfg.evictR) preempt(x, z);
       lPX = x; lPZ = z; hasP = true;
       const [stx, stz] = chunkCoords(x, z), tJ = [], seenT = new Set(), cJ = [], cKs = new Set(), sH = [];
@@ -1514,7 +1530,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
             const sg = cur.ps ?? await fetchSigns(k, m, false);
             if (loaded.get(k) === cur && !cur.signMesh && cur.ps !== null) {
               cancelSign(k); const sm = buildSignChunkMesh(sg, heightAt, sgI, sCtx(cur.group, collider.byChunk.get(k)));
-              sm ? attSign(cur, sm) : (cur.ps = null);
+              sm ? attSign(cur, sm, true) : (cur.ps = null);
             }
           })());
           return;
@@ -1526,10 +1542,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       for (let i = cmtQ.length - 1; i >= 0; i--) { const it = cmtQ[i]; if (!it.i && (it.t ? seenT : cKs).has(it.k)) { (it.t ? tClr : cClr)(it.k, it.tk); dropCommit(it); cmtQ.splice(i, 1); } }
       tJ.sort((a, b) => a.d - b.d); cJ.sort((a, b) => a.d - b.d);
       const tot = Mx(1, tJ.length + cJ.length); let done = 0;
-      await Promise.all(tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot))));
+      // 지형은 메인 스레드에서 만든다. 워커 시작과 겹치되 도로는 지형이 확정된 뒤에 붙인다.
+      await Promise.all([workersReady, ...tJ.map(j => runTJ(j, true).then(() => onP?.(++done / tot)))]);
       await Promise.all(cJ.map(j => runCJ(j, true).then(() => onP?.(++done / tot))));
       if (sH.length) await Promise.all(sH);
       flushCommits(0);
+      if (initialAtlas) { zeroHitch?.initTexture?.(initialAtlas); initialAtlas = null; }
     } finally { pins.delete(pin); }
   }
 

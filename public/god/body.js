@@ -27,8 +27,8 @@ const js = s => { try { return s == null ? undefined : JSON.parse(s); } catch { 
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 
 /** 저장소(Storage 모양)에서 한 키의 몸 몫을 꺼낸다 */
-function take(ls, key, sc) {
-  const v = js(ls.getItem(key));
+function take(raw, sc) {
+  const v = js(raw);
   if (sc === '*') return v;
   const o = {}; if (v && typeof v === 'object') for (const f of sc) if (v[f] !== undefined) o[f] = v[f];
   return o;
@@ -51,12 +51,15 @@ export const cur = ls => load(ls).cur || 'me';
 export function swap(ls, to, seed, now = Date.now(), settle = null) {
   const s = load(ls), prev = s.cur || 'me';
   if (prev === to) return { prev, fresh: false, away: 0, same: true };
-  const out = {}; for (const k in SCOPE) out[k] = take(ls, k, SCOPE[k]);
+  const before = {}, out = {};
+  for (const k in SCOPE) {
+    before[k] = ls.getItem(k);
+    out[k] = take(before[k], SCOPE[k]);
+  }
   s.by[prev] = { ...(s.by[prev] || {}), t: now, d: out };
   const slot = s.by[to], fresh = !slot?.d, away = slot?.t ? (now - slot.t) / 36e5 : 0;
   const d = fresh ? (to === 'me' ? {} : seed?.() || {}) : slot.d;
   const st = !fresh && away > 0 && settle ? settle(d, away) : null; // 떠나 있던 동안 그 몸이 스스로 산 몫 (지갑)
-  for (const k in SCOPE) put(ls, k, SCOPE[k], d[k]);
   s.by[to] = { ...(slot || {}), t: now, d: null }; // 지금 깃든 몸의 진짜 값은 저장소 키들에 있다 (두 곳에 두지 않는다)
   if (fresh) s.by[to].at = now;
   s.cur = to;
@@ -68,7 +71,22 @@ export function swap(ls, to, seed, now = Date.now(), settle = null) {
     const o2 = Object.keys(s.by).filter(k => k !== 'me' && k !== to).sort((a, b) => (s.by[a].t || 0) - (s.by[b].t || 0))[0];
     if (!o2) break; delete s.by[o2]; txt = JSON.stringify(s);
   }
-  ls.setItem(STORE, txt);
+  // Storage는 키 하나의 쓰기만 보장한다. 몸 목록은 마지막에 확정하고, 실패하면
+  // 이미 저장에 성공한 상태를 역순으로 되짚어 할당량 안에서 원문 그대로 복원한다.
+  const written = [];
+  try {
+    for (const k in SCOPE) {
+      put(ls, k, SCOPE[k], d[k]);
+      written.push(k);
+    }
+    ls.setItem(STORE, txt);
+  } catch (error) {
+    for (const k of written.reverse()) {
+      if (before[k] == null) ls.removeItem(k);
+      else ls.setItem(k, before[k]);
+    }
+    throw error;
+  }
   return { prev, fresh, away, settle: st };
 }
 

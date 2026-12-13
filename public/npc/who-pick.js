@@ -4,10 +4,11 @@
 //   💭 마음 힘든 사람: 마음 모형(public/npc/psyche.js)이 오늘 외롭거나 지친 사람으로 보는 시민만
 //   🔍 찾기: 이름, 직업, 동네, 나이(35, 30대)
 //   🪞 나와 닮은 사람: 성격 추정(public/god/me.js stats)이 있을 때만, 성격 5요인이 가장 가까운 시민
-//   ✨ 내 이름으로: 빙의하지 않고 내 캐릭터로 시작, 들어가면 꾸미기 창이 열린다
+//   ✨ 내 이름으로: 새 시민을 이 기기에 등록하고 그 사람에게 깃든다
 // 카드를 고르면 index.html의 bs 객체를 바꾼다. main.js가 그 객체를 npc-spawn.js에 넘기고, npc-spawn.js가 그 사람의 역 출구 앞으로 옮긴다.
 // 후보는 spawn-pool.json(검사한 역 출구 앞 보도 1.2 km 안에서 낮 일과가 있는 성인)이고, 카드 내용은 data/npc/who-pick.json(scripts/build-who-pick.mjs).
 // 기분은 모형 추정이다. 비 오는 날 보정은 시작 전이라 넣지 않는다.
+import { cleanName, newId } from './named-citizen.js';
 const D = document, U = p => new URL(p, D.baseURI).href;
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
 const AK = {
@@ -72,7 +73,7 @@ export async function mount() {
 <div class="wh-t"><button type="button" data-a="sad">💭 마음 힘든 사람</button>${b5n >= 4 ? '<button type="button" data-a="like">🪞 나와 닮은 사람</button>' : ''}<button type="button" data-a="find">🔍 찾기</button><button type="button" data-a="me">✨ 내 이름으로</button></div>`;
   info.insertBefore(el, anchor);
   const cs = el.querySelector('.wh-cs'), inW = el.querySelector('.wh-in'), inp = inW.querySelector('input'), okB = inW.querySelector('button');
-  let shown = [], mode = 're', self = false;
+  let shown = [], mode = 're', self = false, continuing = false;
 
   const card = c => {
     const cur = api.bs.u === c.u && !self && !window.__spawnPick, m = cur ? api.bs : null, bi = m ? m.bi ?? 0 : 0;
@@ -85,14 +86,22 @@ export async function mount() {
       + '</button>';
   };
   const paint = () => {
-    if (self) { cs.innerHTML = `<div class="wh-me"><b>✨ <span translate="no">${esc(S.n)}</span></b><span>내 캐릭터로 시작합니다. 들어가면 꾸미기 창이 열립니다.</span></div>`; return; }
+    if (self) { cs.innerHTML = `<div class="wh-me"><b>✨ <span translate="no">${esc(S.n)}</span></b><span>${continuing ? '저장한 시민으로 이어합니다.' : '새 시민으로 시작합니다. 이 기기에만 저장됩니다.'}</span></div>`; return; }
     cs.innerHTML = shown.length ? shown.map(card).join('') : '<div class="wh-e">찾는 시민이 없습니다</div>';
     for (const b of el.querySelectorAll('.wh-t button')) b.classList.toggle('on', b.dataset.a === mode);
   };
+  const cancelName = () => {
+    if (mode === 'me') { mode = 're'; input(false); }
+  };
   const choose = (c, quiet) => {
+    cancelName();
     self = false; S.self = 0; sv();
     const m = api.bs.u === c.u && !window.__spawnPick ? {} : moment(c); m.nm = c.nm; api.pick(m);
-    if (!quiet) paint();
+    if (!quiet) {
+      paint();
+      // 직접 카드를 고르면 공용 모델부터 준비한다. 실제 빙의는 시작 버튼에서만 한다.
+      window.__game?.ensureNpc?.()?.catch?.(e => console.warn('[citizen]', e));
+    }
   };
   // 첫 카드 줄: 부팅 때 고른 시민 + 무작위 2명
   const draw = (list, keepCur) => {
@@ -101,10 +110,11 @@ export async function mount() {
     if (!keepCur && shown[0]) choose(shown[0], true);
     paint();
   };
-  const sad = () => { const L = all.filter(c => c.hard); draw(L.length >= 3 ? L : all); };
+  const sad = () => { if (mode !== 'sad') return; const L = all.filter(c => c.hard); draw(L.length >= 3 ? L : all); };
   const like = async () => {
     const st = await import(U('god/me.js')).then(m => m.stats()).catch(() => null), mu = st?.est?.mu;
     await moodP;
+    if (mode !== 'like') return;
     if (!mu || !all[0].b5) return draw(all);
     const dist = c => c.b5.reduce((a, v, i) => a + (v - mu[i]) ** 2, 0);
     shown = all.slice().sort((a, b) => dist(a) - dist(b)).slice(0, 3); choose(shown[0], true); paint();
@@ -129,31 +139,56 @@ export async function mount() {
     else if (a === 'find') { mode = 'find'; self = false; input(true, '이름, 직업, 동네, 나이 (예: 30대)'); find(''); }
     else if (a === 'me') { mode = 'me'; input(true, '내 이름 (12자까지)', S.n || '', true); for (const b of el.querySelectorAll('.wh-t button')) b.classList.toggle('on', b.dataset.a === 'me'); }
   });
-  const setSelf = () => {
-    const n = inp.value.replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 12); if (!n) return inp.focus();
-    S.n = n; S.self = 1; sv(); self = true; input(false); api.self();
-    // 멀티플레이와 허브가 쓰는 이름(univ.passport.v1)에도 넣는다
-    try { const k = 'univ.passport.v1', p = JSON.parse(localStorage.getItem(k) || '{}') || {}; p.name = n; localStorage.setItem(k, JSON.stringify(p)); } catch {}
+  const setSelf = (resume = false) => {
+    const n = cleanName(inp.value); if (!n) return inp.focus();
+    continuing = resume && !!S.id;
+    if (!continuing) S.id = newId();
+    S.n = n; S.self = 1; self = true; mode = 'me'; input(false); api.self();
     paint();
   };
   inp.addEventListener('input', () => { if (mode === 'find') find(inp.value); });
-  inp.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); mode === 'me' ? setSelf() : D.getElementById('start')?.click(); } });
+  inp.addEventListener('keydown', e => { e.stopPropagation(); if (!e.isComposing && e.key === 'Enter') { e.preventDefault(); mode === 'me' ? setSelf() : D.getElementById('start')?.click(); } });
   // 지도에서 다른 곳을 고르면 카드 선택만 풀어 보인다 (그곳에서 내 모습으로 시작)
-  addEventListener('ld:pick', e => { if (!e.detail.def && !self) paint(); else if (e.detail.def && self) { self = false; S.self = 0; sv(); paint(); } });
-  D.getElementById('start')?.addEventListener('click', () => {
-    if (!self || !window.__spawnPick) return;
-    // 내 이름으로 시작: 세상이 뜨면 인사와 꾸미기 창
-    let k = 0; const t = setInterval(() => {
-      const g = window.__game, a = g?.avatar; if (++k > 60) return clearInterval(t);
-      if (!g?.st || !a || D.getElementById('loading')?.style.display !== 'none') return;
-      clearInterval(t); const tt = D.getElementById('toast');
-      if (tt) { tt.textContent = `✨ ${S.n}, 어서 오세요. 내 모습을 꾸며 보세요`; tt.style.opacity = 1; setTimeout(() => (tt.style.opacity = 0), 2600); }
-      setTimeout(() => { try { if (!a.wardrobeOpen) a.toggleWardrobe(true); } catch {} }, 1600);
-    }, 500);
+  addEventListener('ld:pick', e => {
+    if (e.detail.def) {
+      cancelName();
+      if (self) { self = false; S.self = 0; sv(); }
+    }
+    if (!self) paint();
   });
+  D.getElementById('ld-last')?.addEventListener('click', () => {
+    self = false; mode = 're'; input(false); paint();
+  });
+  // 시작 버튼을 바로 눌러도 main.js가 무작위 빙의를 결정하기 전에 선택을 확정한다.
+  D.getElementById('start')?.addEventListener('click', async e => {
+    if (mode === 'me' && !inW.hidden) {
+      if (!cleanName(inp.value)) { e.stopImmediatePropagation(); inp.focus(); return; }
+      setSelf();
+    }
+    const point = window.__spawnPick;
+    if (!self || !point || window.__namedSpawn) return;
+    let finish;
+    const intent = window.__namedSpawn = { id: S.id, name: S.n, ready: new Promise(done => { finish = done; }) };
+    sv();
+    const g = window.__game;
+    try {
+      const [npc, avatar] = await Promise.all([g.ensureNpc(), g.ensureAvatar()]);
+      await avatar.ensureReady();
+      const { citizen, fresh, saved } = await npc.startNamed(intent, point, avatar.profile);
+      if (npc.life?.n !== citizen) return;
+      if (!saved) g.toast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
+      if (fresh && !avatar.wardrobeOpen) avatar.toggleWardrobe(true);
+    } catch (error) {
+      console.warn('[named citizen]', error);
+      g.toast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
+    } finally {
+      finish();
+      delete window.__namedSpawn;
+    }
+  }, { capture: true });
 
   if (by.get(api.bs.u)) { api.bs.nm = by.get(api.bs.u).nm; api.lbl(); }
-  if (S.self && S.n) { inp.value = S.n; setSelf(); }
+  if (S.self && S.n) { inp.value = S.n; setSelf(true); }
   draw(all, true);
   moodP.then(() => mood && paint());
 }

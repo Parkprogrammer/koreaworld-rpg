@@ -55,6 +55,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   B(glow, 0, 1.2, Dp / 2 + 0.02, dw * 2 - 0.1, 2.4, 0.04, dark ? '#3b3f52' : '#bfe3ff'); // 문(바깥 빛, 지하,방이면 어두운 복도)
   if (!dark) for (const x of [-W / 2 + sideW / 2, W / 2 - sideW / 2]) B(glow, x, 1.5, Dp / 2 - 0.06, sideW - 0.4, 1.8, 0.02, '#cfe8ff'); // 앞 유리창
   B(boxes, 0, 0.005, Dp / 2 - 0.8, 2, 0.02, 1.2, '#6b6b6b'); // 발판
+  // 좌석은 [x, z, 바라보는 각도, 실내 바닥에서 좌판 윗면까지의 높이]다.
   const seats = [], counter = [], spots = [];
   let rest = null;
   const wainscot = (z0, col) => { // 옆벽 아래 1m 나무 판, 위 몰딩, 앞벽 걸레받이
@@ -77,7 +78,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     if (m === 'staff') parts.push(['', 0, ty - 0.12, 0.11, 0.3, 0.42, 0.04, c2]); // 앞치마,조끼
     ppl.push({ x, z, yaw, y0, base: yaw, m, parts, path, ph: rnd() * 6.28, u: rnd() });
   }
-  const rowSeats = (x0, z, n, yaw, col) => { for (let k = 0; k < n; k++) { const x = x0 + k * 0.6; B(boxes, x, 0.42, z, 0.5, 0.06, 0.45, col); B(boxes, x, 0.72, z + (yaw ? 0.22 : -0.22), 0.5, 0.55, 0.05, col); seats.push([x, z, yaw]); } solid.push([x0 - 0.3, z - 0.3, x0 + n * 0.6 - 0.3, z + 0.3]); };
+  const rowSeats = (x0, z, n, yaw, col) => { for (let k = 0; k < n; k++) { const x = x0 + k * 0.6; B(boxes, x, 0.42, z, 0.5, 0.06, 0.45, col); B(boxes, x, 0.72, z + (yaw ? 0.22 : -0.22), 0.5, 0.55, 0.05, col); seats.push([x, z, yaw, .45]); } solid.push([x0 - 0.3, z - 0.3, x0 + n * 0.6 - 0.3, z + 0.3]); };
   const wallShelf = (x, z, w, rot) => { // 벽 진열장 + 작은 상품 상자
     const sx = rot ? 0.4 : w, sz = rot ? w : 0.4;
     B(boxes, x, 1, z, sx, 2, sz, '#e5e7eb', 1);
@@ -131,7 +132,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
         const cx = tx + u, cz = tz + sd * 0.65;
         if (drink) { cyl.push([cx, 0.22, cz, 0.17, 0.44, grill ? '#7f878e' : '#7a2e1f'], [cx, 0.445, cz, 0.175, 0.02, '#2b2b2b']); } // 고깃집 둥근 의자(뚜껑 안에 옷 넣는)
         else { B(boxes, cx, 0.45, cz, 0.42, 0.04, 0.4, wood2); B(boxes, cx, 0.76, cz + sd * 0.19, 0.42, 0.5, 0.035, wood2); for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, cx + a * 0.18, 0.22, cz + b * 0.17, 0.03, 0.44, 0.03, '#2a2a2a'); }
-        seats.push([cx, cz, sd > 0 ? Math.PI : 0]);
+        seats.push([cx, cz, sd > 0 ? Math.PI : 0, drink ? .455 : .47]);
       }
     }
     // 계산대(입구 오른쪽, 포스기, 카드 단말기, 사탕 그릇)와 계산하는 사람
@@ -156,7 +157,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       B(glow, x, 1.05, r - 0.225, 0.7, 0.4, 0.01, `hsl(${(k * 47 + r * 30) % 360 | 0},38%,${24 + (k % 3) * 6}%)`); B(glow, x, 0.95, r - 0.224, 0.66, 0.08, 0.01, `hsl(${(k * 47 + r * 30 + 40) % 360 | 0},55%,45%)`); // 화면: 어두운 게임 장면과 아래 상태 막대
       B(boxes, x + 0.2, 0.77, r + 0.05, 0.45, 0.02, 0.16, '#1b1c22');
       cyl.push([x, 0.25, r + 0.65, 0.24, 0.5, '#151515']); B(boxes, x, 0.85, r + 0.9, 0.5, 0.75, 0.08, k % 2 ? c1 : '#202020');
-      seats.push([x, r + 0.65, Math.PI]);
+      seats.push([x, r + 0.65, Math.PI, .5]);
     }
     for (const r of [-3, -0.6, 1.8]) solid.push([-4.5, r - 0.4, 4.5, r + 0.1]);
     for (const x of [-W / 2 + 0.05, W / 2 - 0.05]) B(glow, x, H - 0.15, 0, 0.03, 0.05, Dp - 0.4, c2);
@@ -187,7 +188,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       const z = -2.8 + k * 1.6;
       B(glow, -W / 2 + 0.06, 1.5, z, 0.02, 1.1, 0.8, '#dfe9f0'); B(boxes, -W / 2 + 0.35, 0.8, z, 0.5, 0.05, 1, '#e9e4dc');
       cyl.push([-W / 2 + 1.2, 0.25, z, 0.25, 0.5, '#777'], [-W / 2 + 1.2, 0.55, z, 0.32, 0.12, '#1f1f1f']); B(boxes, -W / 2 + 1.45, 0.95, z, 0.1, 0.7, 0.55, '#1f1f1f');
-      seats.push([-W / 2 + 1.2, z, -Math.PI / 2]); solid.push([-W / 2, z - 0.5, -W / 2 + 0.6, z + 0.5]);
+      seats.push([-W / 2 + 1.2, z, -Math.PI / 2, .61]); solid.push([-W / 2, z - 0.5, -W / 2 + 0.6, z + 0.5]);
     }
     for (const x of [1.2, 2.6]) { B(boxes, x, 0.45, -Dp / 2 + 0.5, 0.9, 0.9, 0.7, '#3b3b3b', 1); cyl.push([x, 0.95, -Dp / 2 + 0.4, 0.25, 0.12, '#f5f5f5']); }
     for (let i = 0; i < 3; i++) glow.push([-1 + i * 1.5, H - 0.3, -1, 0.3, 0.05, 0.3, '#fff2d9']);
@@ -198,7 +199,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(boxes, W / 2 - 0.2, 1.4, -1.2, 0.3, 0.03, 2.2, '#d8d0c4'); B(boxes, W / 2 - 0.2, 1.8, -1.2, 0.3, 0.03, 2.2, '#d8d0c4');
     for (let q = 0; q < 11; q++) for (const y of [1.48, 1.88]) cyl.push([W / 2 - 0.22, y, -2.2 + q * 0.2, 0.04, 0.14, `hsl(${(q * 37) % 360},45%,${50 + (q % 3) * 12}%)`]);
     B(boxes, -W / 2 + 0.5, 0.22, Dp / 2 - 1.2, 0.7, 0.44, 1.5, '#6d5a4b', 1); B(boxes, -W / 2 + 0.2, 0.65, Dp / 2 - 1.2, 0.12, 0.45, 1.5, '#5d4b3e');
-    seats.push([-W / 2 + 0.55, Dp / 2 - 1.6, Math.PI / 2], [-W / 2 + 0.55, Dp / 2 - 0.8, Math.PI / 2]);
+    seats.push([-W / 2 + 0.55, Dp / 2 - 1.6, Math.PI / 2, .44], [-W / 2 + 0.55, Dp / 2 - 0.8, Math.PI / 2, .44]);
     cyl.push([-W / 2 + 1.5, 0.22, Dp / 2 - 1.2, 0.28, 0.44, '#e9e4dc']); B(boxes, -W / 2 + 1.5, 0.46, Dp / 2 - 1.2, 0.3, 0.02, 0.22, '#7c9a8e');
   } else if (kind === 'bank') {
     // 은행: 왼쪽 ATM 코너 3대, 번호표 기계, 대기 의자, 안쪽 창구(유리 칸막이)
@@ -210,7 +211,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     for (let i = -1; i <= 1; i++) B(glow, i * 2.5, H - 0.02, 0, 0.3, 0.04, Dp - 2, '#ffffff');
     counter.push(-W / 2 + 1.3, 0.4);
     // 창구 위 번호 표시기(빨간 숫자), 창구 앞 손님 의자, 오른쪽 벽 상품 안내 꽂이, 화분
-    for (let k = 0; k < 4; k++) { const x = -1.5 + k * 1.4; B(boxes, x, 2.45, -Dp / 2 + 1.45, 0.55, 0.26, 0.05, '#111'); B(glow, x, 2.45, -Dp / 2 + 1.48, 0.38, 0.12, 0.005, '#ff3b30'); cyl.push([x, 0.25, -Dp / 2 + 2.05, 0.2, 0.5, '#5b6b7b']); seats.push([x, -Dp / 2 + 2.05, Math.PI]); }
+    for (let k = 0; k < 4; k++) { const x = -1.5 + k * 1.4; B(boxes, x, 2.45, -Dp / 2 + 1.45, 0.55, 0.26, 0.05, '#111'); B(glow, x, 2.45, -Dp / 2 + 1.48, 0.38, 0.12, 0.005, '#ff3b30'); cyl.push([x, 0.25, -Dp / 2 + 2.05, 0.2, 0.5, '#5b6b7b']); seats.push([x, -Dp / 2 + 2.05, Math.PI, .5]); }
     B(boxes, W / 2 - 0.2, 0.9, 1.4, 0.25, 1.8, 0.9, '#d0d6dc', 1); for (let r = 0; r < 4; r++) for (let q = 0; q < 4; q++) B(boxes, W / 2 - 0.34, 0.5 + r * 0.38, 1.07 + q * 0.22, 0.02, 0.28, 0.18, `hsl(${(q * 70 + r * 40) % 360},55%,62%)`);
     for (const [x, z] of [[W / 2 - 0.5, -Dp / 2 + 2.4], [-W / 2 + 1.4, Dp / 2 - 0.5]]) { cyl.push([x, 0.25, z, 0.25, 0.5, '#d9d9d9'], [x, 0.95, z, 0.35, 0.9, '#3f7d3a']); solid.push([x - 0.3, z - 0.3, x + 0.3, z + 0.3]); }
   } else if (kind === 'hosp') {
@@ -340,7 +341,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     // 노래방 방: ㄷ자 소파, 낮은 탁자, 큰 화면(가사), 반짝이 조명, 마이크
     B(boxes, 0, 0.45, -Dp / 2 + 0.25, 3.8, 0.9, 0.4, '#111', 1); // 반주기 받침
     for (const s of [-1, 1]) { B(boxes, s * (W / 2 - 0.45), 0.25, 0.3, 0.7, 0.5, Dp - 2.4, '#5b1d6e', 1); B(boxes, s * (W / 2 - 0.15), 0.7, 0.3, 0.15, 0.6, Dp - 2.4, '#4a1659'); }
-    for (const z of [-1, 0.2, 1.4]) for (const s of [-1, 1]) seats.push([s * (W / 2 - 0.55), z, s < 0 ? Math.PI / 2 : -Math.PI / 2]);
+    for (const z of [-1, 0.2, 1.4]) for (const s of [-1, 1]) seats.push([s * (W / 2 - 0.55), z, s < 0 ? Math.PI / 2 : -Math.PI / 2, .5]);
     B(boxes, 0, 0.22, 0.3, 1, 0.44, 2, '#1d1d24', 1); cyl.push([-0.4, 0.5, 0.1, 0.04, 0.12, '#f59e0b'], [0.3, 0.5, -0.1, 0.04, 0.12, '#38bdf8'], [0.5, 0.47, 0.2, 0.03, 0.06, '#e5e7eb']);
     B(boxes, 0.1, 0.48, 0.25, 0.5, 0.05, 0.06, '#111'); // 마이크
     for (let i = 0; i < 8; i++) glow.push([Math.cos(i) * 1.6, H - 0.04, Math.sin(i * 1.7) * 1.6, 0.12, 0.04, 0.12, `hsl(${i * 45},90%,60%)`]);
@@ -371,7 +372,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     counter.push(-W / 2 + 1.4, Dp / 2 - 1.8);
     clerk(-W / 2 + 1.0, Dp / 2 - 3.4, 0);
     // 라면 코너: 창가 바 테이블과 의자, 오른쪽 벽 온수기와 전자레인지
-    B(boxes, 2.5, 1.0, Dp / 2 - 0.4, 2.6, 0.05, 0.45, '#d8d2c4', 1); for (let k = 0; k < 4; k++) { const x = 1.6 + k * 0.6; cyl.push([x, 0.35, Dp / 2 - 0.95, 0.03, 0.7, '#555'], [x, 0.72, Dp / 2 - 0.95, 0.17, 0.05, '#e0b04a']); seats.push([x, Dp / 2 - 0.95, 0]); }
+    B(boxes, 2.5, 1.0, Dp / 2 - 0.4, 2.6, 0.05, 0.45, '#d8d2c4', 1); for (let k = 0; k < 4; k++) { const x = 1.6 + k * 0.6; cyl.push([x, 0.35, Dp / 2 - 0.95, 0.03, 0.7, '#555'], [x, 0.72, Dp / 2 - 0.95, 0.17, 0.05, '#e0b04a']); seats.push([x, Dp / 2 - 0.95, 0, .745]); }
     B(boxes, W / 2 - 0.35, 0.5, Dp / 2 - 2.2, 0.6, 1, 1.4, '#cfd3d6', 1); B(boxes, W / 2 - 0.4, 1.25, Dp / 2 - 2.55, 0.4, 0.5, 0.4, '#e8e8e8'); B(glow, W / 2 - 0.61, 1.3, Dp / 2 - 2.55, 0.01, 0.12, 0.12, '#ff4d4d');
     B(boxes, W / 2 - 0.4, 1.17, Dp / 2 - 1.9, 0.45, 0.32, 0.5, '#2b2b2b'); B(glow, W / 2 - 0.63, 1.17, Dp / 2 - 1.95, 0.01, 0.22, 0.3, '#ffcf7a');
     spots.push([W / 2 - 1.2, Dp / 2 - 2.2, 'water', '♨️']);
@@ -395,12 +396,12 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(boxes, -2.6, 1.25, -Dp / 2 + 1.6, 1.3, 0.45, 0.62, '#efe9df'); B(glow, -2.6, 1.25, -Dp / 2 + 1.92, 1.22, 0.38, 0.01, '#fff3dd');
     for (let i = 0; i < 5; i++) cyl.push([-3.1 + i * 0.25, 1.12, -Dp / 2 + 1.6, 0.08, 0.08, ['#f6e3c8', '#7b3f2a', '#f4a6c0', '#e9c46a', '#f6e3c8'][i]]);
     for (const [z, col] of [[-1.6, '#7c9a8e'], [0.4, '#c9a77c'], [2.2, '#a26b5a']]) { B(boxes, -W / 2 + 0.07, 1.75, z, 0.03, 0.62, 0.48, '#2b2b2b'); B(boxes, -W / 2 + 0.09, 1.75, z, 0.01, 0.54, 0.4, col); }
-    B(boxes, W / 2 - 0.3, 1.0, 0.8, 0.45, 0.04, 2.4, '#b88b5a'); for (let k = 0; k < 3; k++) { cyl.push([W / 2 - 0.75, 0.36, -0.1 + k * 0.85, 0.03, 0.72, '#2b2b2b'], [W / 2 - 0.75, 0.73, -0.1 + k * 0.85, 0.18, 0.04, '#3b3b3b']); seats.push([W / 2 - 0.75, -0.1 + k * 0.85, Math.PI / 2]); }
+    B(boxes, W / 2 - 0.3, 1.0, 0.8, 0.45, 0.04, 2.4, '#b88b5a'); for (let k = 0; k < 3; k++) { cyl.push([W / 2 - 0.75, 0.36, -0.1 + k * 0.85, 0.03, 0.72, '#2b2b2b'], [W / 2 - 0.75, 0.73, -0.1 + k * 0.85, 0.18, 0.04, '#3b3b3b']); seats.push([W / 2 - 0.75, -0.1 + k * 0.85, Math.PI / 2, .75]); }
     solid.push([W / 2 - 0.55, -0.4, W / 2, 2.0]);
     const T = [[-2.6, -0.6], [2.6, -0.6], [-2.6, 2.2], [2.6, 2.2]];
     for (const [tx, tz] of T) {
       cyl.push([tx, 0.37, tz, 0.05, 0.74, '#2b2b2b'], [tx, 0.75, tz, 0.45, 0.04, '#b88b5a']);
-      for (const s of [-1, 1]) { cyl.push([tx + s * 0.85, 0.22, tz, 0.2, 0.45, '#3b3b3b']); seats.push([tx + s * 0.85, tz, s < 0 ? Math.PI / 2 : -Math.PI / 2]); }
+      for (const s of [-1, 1]) { cyl.push([tx + s * 0.85, 0.22, tz, 0.2, 0.45, '#3b3b3b']); seats.push([tx + s * 0.85, tz, s < 0 ? Math.PI / 2 : -Math.PI / 2, .445]); }
       cone.push([tx, H - 0.58, tz, 0.24, 0.26, '#1c1c1c']); glowC.push([tx, H - 0.7, tz, 0.07, 0.04, '#ffd58a']); cyl.push([tx, H - 0.25, tz, 0.01, 0.5, '#111']);
       solid.push([tx - 0.5, tz - 0.5, tx + 0.5, tz + 0.5]);
     }
@@ -451,7 +452,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   x2.fillStyle = kind === 'cafe' ? '#f5e6c8' : '#fff'; x2.font = `bold ${big ? 64 : 80}px Pretendard Variable, sans-serif`; x2.textAlign = 'center'; x2.textBaseline = 'middle';
   for (let fs = big ? 64 : 80; fs > 24 && x2.measureText(name).width > 940; fs -= 4) x2.font = `bold ${fs}px Pretendard Variable, sans-serif`; // 긴 상호는 줄여서 맞춤
   x2.fillText(name, 512, kind === 'kara' ? 110 : big ? 70 : 66);
-  if (kind === 'kara') { x2.font = 'bold 54px Pretendard Variable, sans-serif'; x2.fillStyle = '#fde047'; x2.fillText('♪ 노래 번호를 눌러 주세요 ♪', 512, 300); x2.font = '40px Pretendard Variable, sans-serif'; x2.fillStyle = '#e9d5ff'; x2.fillText('반주 시작 전, 마이크를 켜 주세요', 512, 400); }
+  if (kind === 'kara') { x2.font = 'bold 54px Pretendard Variable, sans-serif'; x2.fillStyle = '#fde047'; x2.fillText('노래 고르기', 512, 300); x2.font = '40px Pretendard Variable, sans-serif'; x2.fillStyle = '#e9d5ff'; x2.fillText('노래를 고르면 리듬게임이 시작돼요', 512, 400); }
   else if (kind === 'cafe') { x2.font = '44px Pretendard Variable, sans-serif'; (menu || []).slice(0, 5).forEach(([n, p], i) => { x2.textAlign = 'left'; x2.fillText(n, 120, 170 + i * 64); x2.textAlign = 'right'; x2.fillText(p.toLocaleString(), 900, 170 + i * 64); }); }
   else { x2.fillStyle = c2; x2.fillRect(0, 118, 1024, 10); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;

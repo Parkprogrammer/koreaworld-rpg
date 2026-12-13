@@ -448,7 +448,18 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
       if (!c.ow && !c.sep && !c.ys && d < -0.866 && sn < -0.18) e.forkEnd = Mmin(e.forkEnd ?? 1, -sn);
       continue;
     }
-    if (c.ow && d < -0.75 && sn < -0.18) e.forkEnd = c.forkStart = -sn;
+    if (c.ow && d < -0.75 && sn < -0.18) {
+      e.forkEnd = Mmin(e.forkEnd ?? 1, -sn);
+      c.forkStart = Mmin(c.forkStart ?? 1, -sn);
+    }
+    // 강남역 동쪽처럼 일방 진입로와 분리 진출로가 한 점에서 갈라지면
+    // 두 안쪽 차로가 같은 공간을 쓴다. 두 도로 축의 각 이등분선까지만
+    // 각 차도를 허용한다. 거리 s에서 폭은 s tan(각도/2)이다.
+    if (c.sep && !e.ys && !c.ys && d < -0.866 && sn < -0.18) {
+      const slope = -sn / (1 - d);
+      e.forkEnd = Mmin(e.forkEnd ?? 1, slope);
+      c.forkStart = Mmin(c.forkStart ?? 1, slope);
+    }
     // 맞은편 진입로가 출구 오른쪽에 붙으면 연석 탐색에 그 차도까지 잡힌다.
     // 분리도로의 바깥 차로는 지도에 있는 반폭을 넘지 않게 한다.
     if (c.sep && d < -0.75 && sn > 0.18) c.forkOuter = true;
