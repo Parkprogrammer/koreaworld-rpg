@@ -116,7 +116,8 @@ export async function createCityInteract(g) {
       for (const s of info) {
         const d = hypot(s[0] - x, s[1] - z);
         if (d > (drive ? 14 : 5) || s[2] > g.st.pos.y + 7) continue;
-        const [kind, re, icon, verb] = shopRe.find(([, re]) => !re || re.test(s[3]));
+        let [kind, re, icon, verb] = shopRe.find(([, re]) => !re || re.test(s[3]));
+        if (s[4] === 0 && J.notFood?.includes(kind)) [kind, re, icon, verb] = shopRe.at(-1); // 음식점 간판(cat 0)인데 이름만 갤러리 같은 곳은 식당
         if (drive && !J.drive.includes(kind)) continue;
         const k = re || s[4] === 0 ? kind : 'info';
         out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], cat: s[4], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });
@@ -510,6 +511,7 @@ export async function createCityInteract(g) {
       // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
       if (k === 'lotto') return lottoShop(c, link);
       if (k === 'jobs') return dayLabor(c, link);
+      if (k === 'gallery') return show(c.icon + ' ' + c.name, '', [[T.galleryAsk, null, () => { g.toast(T.gallerySee); return true; }]], link); // 화랑, 박물관: 대개 무료, 월요일 휴관이 많음(WEEKLY)
       if (k === 'acad' || k === 'dojo' || k === 'travel' || k === 'pcfix') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }

@@ -474,6 +474,12 @@
    "일감 찾기"
   ],
   [
+   "gallery",
+   "^(?!.*(술집|술이|돈가스|돈까스|밥상|고기|곱창|펍|찻집|푸드|셰프|쭈꾸미|다이닝|레스토랑|키친|카페|커피)).*((?<!웨딩|골프|아가방)갤러리(?!아)|미술관|박물관|전시관)",
+   "🖼️",
+   "전시 보기"
+  ],
+  [
    "dojo",
    "태권도|합기도|검도|유도관|주짓수|킥복싱|복싱|무에타이|격투기|(?<!다목적|국민|시민|구민|학생|종합)체육관(?!.*식당)",
    "🥋",
@@ -1132,6 +1138,10 @@
    ["대학교병원", "er"], ["대학병원", "er"], ["종합병원", "er"], ["의료원", "er"], ["응급", "er"]]
  },
  "open": {
+  "gallery": [
+   10,
+   18
+  ],
   "jobs": [
    4.5,
    18
@@ -1320,7 +1330,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1436,6 +1446,8 @@
   "acadAsk": "수강 상담 받기 (무료)",
   "acadCost": "사교육을 받는 학생의 한 달 사교육비는 평균 초등 51만, 중등 63만, 고등 79만 원이에요 (2025 초중고 사교육비 조사)",
   "dojoAsk": "수강 상담 받기 (무료)",
+  "galleryAsk": "전시 둘러보기",
+  "gallerySee": "🖼️ 천천히 작품을 둘러봤어요. 화랑 전시는 대개 입장료가 없고, 국립 박물관 상설 전시도 무료예요",
   "jobsAsk": "오늘 일감 묻기",
   "jobsGo": "현장 나가기 (일당 {n}원)",
   "jobsEarly": "일감은 새벽 4시 반부터 7시 반 사이에 나눠요. 건설 보통인부 노임단가는 하루 172,068원(2026 상반기)이고, 소개 수수료 10 %와 고용보험 0.9 %를 떼고 받아요",
@@ -1657,6 +1669,7 @@
   "sunset": 18,
   "night": 22
  },
+ "notFood": ["gallery"],
  "drive": [
   "fuel",
   "car",
@@ -1700,6 +1713,7 @@
   "travel": "여행사",
   "pcfix": "컴퓨터 수리점",
   "jobs": "인력사무소",
+  "gallery": "전시장",
   "conv": "편의점",
   "mart": "마트",
   "civic": "행정복지센터",

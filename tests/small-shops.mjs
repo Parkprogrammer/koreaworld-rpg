@@ -189,6 +189,19 @@ console.log('small-shops OK');
   assert.ok(en[J.t.jobsDone] && en[J.t.jobsGo] && en[J.shop.find(r => r[0] === 'jobs')[3]]);
   console.log('small-shops jobs OK');
 }
+// 화랑, 박물관(gallery): 10~18시, 주말도, 85 %는 정기 휴관(대개 월요일). 음식점 간판(cat 0)은 식당(J.notFood)
+{
+  delete globalThis.__game;
+  const { weeklyDay } = await import('../public/lib/shop-hours.js');
+  for (const n of ['갤러리나우', 'OO미술관', '옛생활박물관']) assert.equal(kindOf(n), 'gallery', n);
+  for (const n of ['갤러리카페', '미술관옆돈가스', '쭈꾸미술관', '규수방웨딩갤러리', '갤러리아백화점']) assert.notEqual(kindOf(n), 'gallery', n);
+  assert.deepEqual(J.notFood, ['gallery']);
+  assert.deepEqual(hoursFor('gallery', J, Date.UTC(2026, 11, 20, 3), 'x'), [10, 18], '일요일 엶');
+  const ds = [...Array(2000)].map((_, i) => weeklyDay('gallery', 'g' + i)), mon = ds.filter(d => d === 1).length / ds.length;
+  assert.ok(mon > 0.6 && mon < 0.76 && ds.every(d => d === -1 || d === 0 || d === 1), 'mon ' + mon);
+  assert.ok(readFileSync('public/interact/city-interact.js', 'utf8').includes("J.notFood?.includes(kind)) [kind, re, icon, verb] = shopRe.at(-1)"));
+  console.log('small-shops gallery OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
