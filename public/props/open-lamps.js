@@ -18,6 +18,9 @@
 //    stations, with no ground, street or building rule (the village has no street lamps; its lanes are the only ways). Hahoe folk
 //    village, Andong (gpu-a shots-1215-a hh0 to hh4 near 36.5390,128.5180: 0 lamps within 80 m, pitch dark at 20 h). ESTIMATED: low
 //    lane lamps as in Korean folk villages; positions from the rule, no lamp data.
+//    [BLDG-B] Their kind is 'vil' (gpu-a shots-1215-e: 6 to 20 lamps counted near hh0 to hh4 but almost no light on the ground at
+//    20 h): a wider pool (11 x 9 m, shrinking down to 0.3 on uneven ground) and a second pool of 0.55 its size on the same spot. The
+//    pool material screens (streetlights.js makePoolMat), so the stacked core is brighter but never passes white.
 // All lamps 16 m or more apart; a lamp is dropped if its foot is in a building or 0.3 m from a road (the head may hang over a path).
 // Meshes: unit boxes open-lamps (Lambert + instanceColor, DC +1); at night heads open-lamp-heads and pools open-lamp-pools (the street
 // lamp pool material, shared like promenades.js, DC +2 at night only). No collider. Outside the bundle (public/props, outside totalJS):
@@ -60,7 +63,7 @@ export function make(L) {
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
   function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null }) {
-    const out = [], rec = { plaza: 0, path: 0, lamps: [], clumps: [] };
+    const out = [], rec = { plaza: 0, path: 0, vil: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
@@ -213,7 +216,7 @@ export function make(L) {
           if (Mfloor(px / C0) !== tx || Mfloor(pz / C0) !== tz) continue;
           // left of the way, arm back over it
           const x = px - dz * off, z = pz + dx * off;
-          if (vl && inVil(px, pz)) { if (!inX(x, z) && cover(x, z) !== 3) lamp(x, z, dz, -dx, 3, 0.5, 0.1, 'path'); continue; }
+          if (vl && inVil(px, pz)) { if (!inX(x, z) && cover(x, z) !== 3) lamp(x, z, dz, -dx, 3, 0.5, 0.1, 'vil'); continue; }
           if (r.c !== 6 && r.c !== 7) continue;
           if (!park(cover(px, pz)) || !park(cover(x, z)) || street(px, pz) || inX(x, z) || cover(x, z) === 3 || lit?.(px, pz, 8) || bN(px, pz, 250) < 3) continue;
           lamp(x, z, dz, -dx, 4.2, 0.8, 0.12, 'path');
@@ -224,12 +227,12 @@ export function make(L) {
     return out;
   }
   const MAX = 3000, LMAX = 800, LED = [1, 0.82, 0.64], GLOW = 9, LIFT = 0.29;
-  const SIZE = { plaza: [9, 9], path: [8, 6] };
+  const SIZE = { plaza: [9, 9], path: [8, 6], vil: [11, 9] }, VIL_IN = 0.55, KS = [1, 0.8, 0.6, 0.45], KS_VIL = [...KS, 0.3];
   const RING = Array.from({ length: 8 }, (_, i) => [Mcos(i * PI / 4), Msin(i * PI / 4)]);
   // pool spot or null (promenades.js poolAt): shrink until the ground around is flat
   const poolAt = (Hf, it) => {
     const g = Hf(it.x, it.z), c = Mcos(it.yaw), s = Msin(it.yaw), [PX, PZ] = SIZE[it.k] || SIZE.path;
-    for (const k of [1, 0.8, 0.6, 0.45]) if (RING.every(([u, v]) => { const lx = u * PX * k, lz = v * PZ * k; return Mabs(Hf(it.x + lx * c + lz * s, it.z - lx * s + lz * c) - g) <= 0.35; })) return { x: it.x, y: g + LIFT, z: it.z, yaw: it.yaw, sx: PX * k, sz: PZ * k };
+    for (const k of it.k === 'vil' ? KS_VIL : KS) if (RING.every(([u, v]) => { const lx = u * PX * k, lz = v * PZ * k; return Mabs(Hf(it.x + lx * c + lz * s, it.z - lx * s + lz * c) - g) <= 0.35; })) return { x: it.x, y: g + LIFT, z: it.z, yaw: it.yaw, sx: PX * k, sz: PZ * k };
     return null;
   };
   const create = o => {
@@ -266,7 +269,12 @@ export function make(L) {
       heads.instanceMatrix.needsUpdate = true; heads.computeBoundingSphere();
       if (pools) {
         pools.count = 0;
-        for (const it of lit) { const p = pools.count < LMAX && Hf && poolAt(Hf, it); if (p) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.sx, 1, p.sz))); }
+        for (const it of lit) {
+          const p = pools.count < LMAX && Hf && poolAt(Hf, it); if (!p) continue;
+          pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.sx, 1, p.sz)));
+          // [BLDG-B] village lamps: the brighter core
+          if (it.k === 'vil' && pools.count < LMAX) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y + 0.01, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.sx * VIL_IN, 1, p.sz * VIL_IN)));
+        }
         pools.instanceMatrix.needsUpdate = true; pools.computeBoundingSphere();
       }
       dirty = false;
@@ -301,5 +309,5 @@ export function make(L) {
       dispose() { inner.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
     };
   };
-  return { placeSteps, place: o => run(placeSteps(o)), exOf, parksOf, litOf, create };
+  return { placeSteps, place: o => run(placeSteps(o)), exOf, parksOf, litOf, create, poolAt, SIZE, VIL_IN };
 }

@@ -45,7 +45,9 @@ export const HALL_R = 250, MIN_A = 300, COV_MK = 0.5, DEPTH_MAX = 35, FRONT_MIN 
 // [name, lat, lon, line]: OSM railway=station node positions (ODbL)
 // [BLDG-A] V80 + 익산 (node 4090325933; the regional point snapped to a bus stop of that name, away from the station building, way
 //   407012634, layer 1 over the tracks). An EXTRA point replaces a regional point of the same name and is not snapped
-export const EXTRA = [['평택', 36.99082, 127.08532, 'Gyeongbu line'], ['익산', 35.94068, 126.945205, 'Honam line']];
+// [BLDG-A] V86 + 청주 (gpu-a shots-1215-d: no Cheongju station; node 12324407145 by the station, Chungbuk line). Its hall, way
+//   445322244, is tagged building=yes, not train_station: a fifth field names the OSM way taken as the hall whatever its building tag
+export const EXTRA = [['평택', 36.99082, 127.08532, 'Gyeongbu line'], ['익산', 35.94068, 126.945205, 'Honam line'], ['청주', 36.647102, 127.392339, 'Chungbuk line', 445322244]];
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const toXZ = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz];
 const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/nationsim/data/regional_rail.json'), 'utf8'));
@@ -55,7 +57,7 @@ for (const l of R.lines) if (l.kind === 'ktx') for (const i of l.stations) {
   if (manifest.chunks[Math.floor(x / CHUNK_SIZE) + ',' + Math.floor(z / CHUNK_SIZE)]) continue;
   ST.set(s.name, { name: s.name, lat: s.lat, lon: s.lon, x, z });
 }
-for (const [name, lat, lon] of EXTRA) { const [x, z] = toXZ(lat, lon); ST.set(name, { name, lat, lon, x, z, extra: 1 }); }
+for (const [name, lat, lon, , way] of EXTRA) { const [x, z] = toXZ(lat, lon); ST.set(name, { name, lat, lon, x, z, extra: 1, way }); }
 const stations = [...ST.values()].sort((a, b) => a.name < b.name ? -1 : 1);
 
 if (FETCH) {
@@ -85,7 +87,7 @@ if (FETCH) {
     for (const m of x.matchAll(/<node id="(\d+)"[^>]*?lat="([-\d.]+)" lon="([-\d.]+)"/g)) N.set(m[1], [+m[2], +m[3]]);
     for (const m of x.matchAll(/<way id="(\d+)"[^>]*>([\s\S]*?)<\/way>/g)) {
       const tg = Object.fromEntries([...m[2].matchAll(/<tag k="([^"]+)" v="([^"]*)"/g)].map(a => [a[1], a[2]]));
-      if (tg.building !== 'train_station' || W.some(w => w.id === +m[1])) continue;
+      if (tg.building !== 'train_station' && +m[1] !== s.way || W.some(w => w.id === +m[1])) continue;
       const g = [...m[2].matchAll(/<nd ref="(\d+)"/g)].map(a => N.get(a[1]));
       if (g.every(Boolean)) W.push({ id: +m[1], layer: +(tg.layer || 0), h: +(tg.height || 0) || 0, lv: +(tg['building:levels'] || 0) || 0, g });
     }
