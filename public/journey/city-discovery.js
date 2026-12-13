@@ -33,6 +33,7 @@ import { createFishing, waterKind, FISH, FISH_KEY, FISH_XP, BITE_S as FISH_BITE_
 import { createKite, kiteSites, KITE_R, KITE_PARTS, KITE_COL, HOLD_S as KITE_HOLD_S, DAY_H as KITE_DAY_H, KITE_XP } from './kite-core.js';
 import { createPigeons, BIRD_PARTS, BIRD_COL, PIGEON_XP, FLY_S as PG_FLY_S } from './pigeon-core.js';
 import { createJegi, jegiSites, JEGI_R, WIN as JEGI_WIN, REC_XP as JEGI_XP, GOAL as JEGI_GOAL, GOAL_XP as JEGI_GOAL_XP } from './jegi-core.js';
+import { createYut, NODES, LABEL, YUT_XP, YUT_R } from './yut-core.js';
 import { createErrands, PARCELS as ERRAND_PARCELS } from './errand-core.js';
 import { createCats, COATS as CAT_COATS, CAT_PARTS, CAT_REWARD } from './cat-core.js';
 import { createSkips, nearWater, SKIP_KEY, REC_XP as SKIP_XP, PERIOD as SKIP_PERIOD } from './skip-core.js';
@@ -580,6 +581,119 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
       got: top >= JEGI_GOAL, title: `${top >= JEGI_GOAL ? '🏅' : '🪶'} 제기차기 (최고 ${top}번)`,
       desc: (P.length ? P.map(([k, n]) => `<span>${CITY_NAME[k] || k}</span> <small>최고 ${n}번</small>`).join(SEP) + '<br>' : '')
         + `<small><span>지방 도시 명소나 공원에서 Shift+Space 로 한 판: 제기가 아래 칸에 닿을 때 Space</span> <span>(${JEGI_GOAL}번 넘기면 완성)</span></small>`,
+    };
+  }
+  // 윷놀이(yut-core.js): 지방 도시 명소,공원,동네 자리(제기차기와 같은 자리, YUT_R m 안)에서 걸을 때 낮(아침,낮,노을)이고 비,눈이 안 오면 왼쪽 칸(아래에서 790 px,
+  // 화면이 낮으면 위 120 px 띄움)에 '동네 어르신과 한 판'. 두면 화면 가운데 판(29 자리 점, 내 말 빨강, 어르신 말 파랑, 업은 말은 숫자). 내 차례: 던지기, 나온 결과를 말에 쓰기,
+  // 어르신 차례는 0.9 초 뒤 한꺼번에(던진 것,옮긴 것 줄로). 처음 이긴 도시면 XP. 자리를 떠나거나 걷지 않으면 판을 접음(기록 안 함). 메시,프레임 없음
+  const yut = createYut(core.saved), ytBox = D.createElement('div'), ytPanel = D.createElement('div');
+  ytBox.id = 'journey-yut'; ytPanel.id = 'journey-yut-board';
+  ytBox.setAttribute?.('role', 'status');
+  const ytcss = D.createElement('style');
+  ytcss.textContent = '#journey-yut{position:fixed;left:16px;bottom:min(790px,calc(100vh - 120px));z-index:39;max-width:min(250px,72vw);padding:8px 12px;border-radius:10px;background:rgba(70,40,24,.86);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-yut.on{opacity:1;transform:none;pointer-events:auto}'
+    + '#journey-yut button,#journey-yut-board button{margin:4px 4px 0 0;padding:3px 9px;border:0;border-radius:6px;background:#f0c27a;color:#3a2210;font-weight:600;cursor:pointer}'
+    + '#journey-yut-board{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:41;width:min(300px,90vw);padding:12px;border-radius:12px;background:rgba(48,30,18,.94);color:#fff;font-size:13px;line-height:1.5;display:none}#journey-yut-board.on{display:block}'
+    + '#journey-yut-board .yb{position:relative;width:200px;height:200px;margin:8px auto;border:2px solid #c9a36b;background:#e9d6b0}#journey-yut-board .yd{position:absolute;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:#8a6a43;font-size:11px;line-height:14px;text-align:center;color:#fff}#journey-yut-board .yd.big{width:18px;height:18px;margin:-9px 0 0 -9px;line-height:18px}#journey-yut-board .yd.p0{background:#d23b2e}#journey-yut-board .yd.p1{background:#2f62c8}#journey-yut-board .yl{font-size:12px;opacity:.85}';
+  D.head?.appendChild?.(ytcss); D.body?.appendChild?.(ytBox); D.body?.appendChild?.(ytPanel);
+  const ytSites = jegiSites(CITY_DATA, toXZ);
+  let ytOk = false, ytSite = null, ytCity = null, ytGame = null, ytSig = '', ytPSig = '', ytMsg = null, ytMsgT = 0, ytLog = [], ytTimer = 0;
+  const ytClick = e => { const b = e?.target?.closest?.('[data-yut]') || (e?.target?.dataset?.yut ? e.target : null); if (b) yutAct(b.dataset?.yut); };
+  ytBox.addEventListener?.('click', ytClick); ytPanel.addEventListener?.('click', ytClick);
+  // 판 위 자리(%): 참먹이 오른쪽 아래, 시계 반대 방향
+  const YT_XY = {};
+  for (let k = 0; k < 20; k++) { const s = Math.floor(k / 5), f = (k % 5) / 5; YT_XY['O' + k] = [[100, 100 - 100 * f], [100 - 100 * f, 0], [0, 100 * f], [100 * f, 100]][s]; }
+  Object.assign(YT_XY, { A1: [83.3, 16.7], A2: [66.7, 33.3], C: [50, 50], E1: [33.3, 66.7], E2: [16.7, 83.3], D1: [16.7, 16.7], D2: [33.3, 33.3], B1: [66.7, 66.7], B2: [83.3, 83.3] });
+  const ytWhere = to => (to === 'OUT' ? '나기' : to === 'C' ? '방(가운데)' : to === 'O5' || to === 'O10' || to === 'O15' ? '모서리' : '');
+  function ytDrawBoard() {
+    const g = ytGame;
+    if (!g) { if (ytPSig) { ytPSig = ''; ytPanel.innerHTML = ''; } ytPanel.classList.remove('on'); return; }
+    let dots = '';
+    for (const n of NODES) {
+      const [x, y] = YT_XY[n], who = [0, 1].map(s => g.pieces[s].filter(p => p.pos === n).length), s = who[0] ? 0 : who[1] ? 1 : -1, k = s < 0 ? 0 : who[s];
+      dots += `<i class="yd${s >= 0 ? ' p' + s : ''}${['O0', 'O5', 'O10', 'O15', 'C'].includes(n) ? ' big' : ''}" style="left:${x}%;top:${y}%">${k > 1 ? k : ''}</i>`;
+    }
+    const left = s => g.pieces[s].filter(p => p.pos === null).length, out = s => g.pieces[s].filter(p => p.pos === 'OUT').length;
+    let html = `<b>🥢 윷놀이: 나 대 동네 어르신</b><div class="yb">${dots}</div>`
+      + `<div class="yl">🔴 나: 기다림 ${left(0)}, 남 ${out(0)} / 🔵 어르신: 기다림 ${left(1)}, 남 ${out(1)}</div>`
+      + ytLog.slice(-3).map(l => `<div class="yl">${l}</div>`).join('');
+    if (g.winner >= 0) html += g.winner === 0 ? '<div><b>🎉 이겼어요!</b></div>' : '<div><b>어르신이 이겼어요</b></div>';
+    else if (g.turn === 1) html += '<div><small>어르신 차례</small></div>';
+    else if (g.canThrow) html += (g.queue.length ? `<div><small>모은 결과: ${g.queue.map(n => LABEL[n]).join(', ')}</small></div>` : '') + '<button type="button" data-yut="throw">🥢 윷 던지기</button>';
+    else html += '<div><small>어느 말을 옮길까요</small></div>' + yut.choices(g).map((c, k) => `<button type="button" data-yut="m${k}">${LABEL[c.n]}: ${g.pieces[0][c.i].pos === null ? '새 말' : '말 ' + (c.i + 1)}${ytWhere(c.to) ? ' (' + ytWhere(c.to) + ')' : ''}</button>`).join('');
+    html += g.winner >= 0 ? '<button type="button" data-yut="close">닫기</button>' : '<button type="button" data-yut="quit">그만두기</button>';
+    if (html !== ytPSig) { ytPSig = html; ytPanel.innerHTML = html; }
+    ytPanel.classList.add('on');
+  }
+  function ytBoxDraw(now = Date.now()) {
+    let html = '';
+    if (ytGame) html = '';
+    else if (ytMsg && now < ytMsgT) html = ytMsg + (ytOk ? '<button type="button" data-yut="start">🥢 한 판 더</button>' : '');
+    else if (ytOk) html = '<b>🥢 윷놀이</b><div><small>동네 어르신이 윷판을 폈어요. 말 둘씩 빠른 판</small></div><button type="button" data-yut="start">🥢 한 판 두기</button>';
+    if (html !== ytSig) { ytSig = html; ytBox.innerHTML = html; }
+    ytBox.classList[html ? 'add' : 'remove']('on');
+    ytDrawBoard();
+  }
+  function ytEnd(now = Date.now()) {
+    const g = ytGame; if (!g) return;
+    const c = yut.saved.cities[g.city];
+    ytMsg = g.winner === 0 ? `<b>🎉 어르신을 이겼어요</b><div><small>${CITY_NAME[g.city] || g.city} ${c?.w || 1}승 ${Math.max(0, (c?.p || 1) - (c?.w || 1))}패</small></div>` : `<b>🥢 어르신이 이겼어요</b><div><small>"한 판 더 하겠나?"</small></div>`;
+    ytMsgT = now + 8000;
+  }
+  function ytAi() {
+    ytTimer = 0;
+    const g = ytGame; if (!g || g.turn !== 1 || g.winner >= 0) return;
+    const parts = [];
+    for (const e of yut.aiTurn(g)) {
+      if (e.type === 'throw') parts.push(e.lost ? `${LABEL[e.n]}(못 씀)` : LABEL[e.n]);
+      else parts.push(`${e.to === 'OUT' ? '말이 났어요' : e.caught ? '내 말을 잡았어요' : e.stacked ? '말을 업었어요' : '옮김'}`);
+    }
+    ytLog.push(`🔵 어르신: ${parts.join(', ')}`);
+    if (g.winner >= 0) { ytEnd(); save(); }
+    ytBoxDraw();
+  }
+  const ytAiLater = () => { if (!ytTimer && ytGame?.turn === 1 && ytGame.winner < 0) ytTimer = setTimeout(ytAi, 900); };
+  function ytCancel() { if (ytTimer) clearTimeout(ytTimer); ytTimer = 0; ytGame = null; ytLog = []; }
+  function yutAct(act, now = Date.now()) {
+    if (act === 'start') { if (!ytOk || ytGame) return null; ytGame = yut.newGame(ytCity.id); ytLog = []; ytMsg = null; save(); ytBoxDraw(now); return ytGame; }
+    const g = ytGame; if (!g) return null;
+    if (act === 'quit') { ytCancel(); ytBoxDraw(now); return null; }
+    if (act === 'close') { ytCancel(); ytBoxDraw(now); return null; }
+    if (g.turn !== 0 || g.winner >= 0) return null;
+    let ev = null;
+    if (act === 'throw') {
+      ev = yut.throwOnce(g);
+      if (ev) ytLog.push(`🔴 나: ${LABEL[ev.n]}${ev.lost ? '(옮길 말이 없어 못 씀)' : ev.n >= 4 ? ', 한 번 더' : ''}`);
+    } else if (/^m\d+$/.test(act || '')) {
+      const c = yut.choices(g)[+act.slice(1)]; if (!c) return null;
+      ev = yut.move(g, c.qi, c.i);
+      if (ev) ytLog.push(`🔴 나: ${LABEL[ev.n]} ${ev.to === 'OUT' ? '말이 났어요' : ev.caught ? '어르신 말을 잡았어요, 한 번 더' : ev.stacked ? '말을 업었어요' : ''}`.trim());
+      if (ev?.win) {
+        ytEnd(now);
+        if (ev.goal) { toast?.(`🥢 ${CITY_NAME[ev.goal.city] || ev.goal.city} 윷놀이 첫 승 +${YUT_XP} XP`); try { reward?.(YUT_XP, 0); } catch {} }
+        save();
+      }
+    }
+    ytAiLater(); ytBoxDraw(now);
+    return ev;
+  }
+  function checkYut(x, z, now = Date.now()) {
+    const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
+    const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
+    const c = onFoot ? core.cityAt(x, z) : null, wx = bbWx(), tod = G?.env?.tod;
+    ytSite = null;
+    if (c) { let bd = YUT_R; for (const t of ytSites) { if (t.city !== c.id) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; ytSite = t; } } }
+    ytCity = c; ytOk = !!ytSite && tod !== 'night' && wx !== 'rain' && wx !== 'snow';
+    // 판을 두고 감: 걷지 않음, 자리(YUT_R m)를 벗어남, 다른 도시
+    if (ytGame && (!onFoot || !c || c.id !== ytGame.city || !ytSite)) ytCancel();
+    ytBoxDraw(now);
+    return ytOk;
+  }
+  function yutCard() {
+    const C = yut.saved.cities, K = Object.keys(C).filter(k => C[k].p > 0), got = K.filter(k => C[k].t).length;
+    return {
+      got: got >= 6, title: `${got >= 6 ? '🏆' : '🥢'} 윷놀이 (도시 ${got}곳에서 이김)`,
+      desc: (K.length ? K.map(k => `<span>${CITY_NAME[k] || k}</span> <small>${C[k].w}승 ${C[k].p - C[k].w}패</small>`).join(SEP) + '<br>' : '')
+        + '<small><span>지방 도시 명소,공원에서 낮에 동네 어르신과 둬요</span> <span>(처음 이기면 도시 도장)</span></small>',
     };
   }
   // 광장 비둘기(pigeon-core.js): 낮에 지방 도시 명소,공원,번화가(제기차기 자리) 가까이 비둘기 10마리(상자 40개 InstancedMesh 1개, 그리기 1번,
@@ -2379,10 +2493,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   // 0.5 s 폴: 검사마다 따로 감쌈. 하나가 던지면(예: window.__game 게터를 함수로 부르던 일) 그 뒤 검사가 다 멈추고 아무 말이 없었음.
   // 이제 그 검사만 건너뛰고 콘솔에 한 번 경고(gpu-a uishot 이 콘솔 경고를 기록)
   const pollWarned = new Set(), guard = (k, f) => (x, z) => { try { return f(x, z); } catch (e) { if (!pollWarned.has(k)) { pollWarned.add(k); console.warn('[journey] ' + k + ' failed', e); } } };
-  const pollChecks = { checkPuddle, checkStone, checkBubble, checkPlane, checkEcho, checkFire, checkSnow, checkPicnic, checkBusk, checkFish, checkKite, checkPigeons, checkJegi, checkErrand, checkCats, checkSkip, checkFinds, checkBus, checkMail, checkWx, checkBites, checkReview, checkHero, checkScene, checkTaste, checkHaggle, checkWeek, checkLegend, checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkTour, checkView, checkFest, checkFestStalls, checkFestPins, checkStars, checkShelf, checkPass };
+  const pollChecks = { checkPuddle, checkStone, checkBubble, checkPlane, checkEcho, checkFire, checkSnow, checkPicnic, checkBusk, checkFish, checkKite, checkPigeons, checkJegi, checkYut, checkErrand, checkCats, checkSkip, checkFinds, checkBus, checkMail, checkWx, checkBites, checkReview, checkHero, checkScene, checkTaste, checkHaggle, checkWeek, checkLegend, checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkTour, checkView, checkFest, checkFestStalls, checkFestPins, checkStars, checkShelf, checkPass };
   const safe = Object.fromEntries(Object.entries(pollChecks).map(([k, f]) => [k, guard(k, amb(f))]));
   // 아래 이름들은 감싼 것(safe)으로 가림
-  if (G?.st?.pos) { const iv = setInterval(() => { safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
+  if (G?.st?.pos) { const iv = setInterval(() => { safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); safe.checkYut(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
   let hideT = 0, lastX = 0, lastZ = 0, markD = null, prevD = null, hintV = null;
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
@@ -3529,7 +3643,7 @@ body.photo-mode #view-hint{display:none}`;
     };
   }
   const guide = () => buildGuide(guideFacts()).map(g => ({ ...g, desc: sectionHtml(g) }));
-  const api = { checkPuddle, puddleCard, get puddles() { return puddles; }, checkStone, stoneAct, stoneCard, get stones() { return stones; }, checkBubble, bubbleAct, bubbleCard, get bubbles() { return bubbles; }, checkPlane, planeAct, planeCard, get planes() { return planes; }, checkEcho, echoAct, echoCard, get echo() { return echo; }, checkFire, fireCard, get fire() { return fire; }, checkSnow, snowAct, snowCard, get snow() { return snow; }, checkPicnic, picnicCard, get picnic() { return picnic; }, checkBusk, buskClap, buskCard, get busk() { return busk; }, checkFish, fishNow, fishReel, fishCard, get fishing() { return fishing; }, checkKite, kiteNow, kiteLand, kiteCard, get kite() { return kite; }, checkPigeons, pigeonCard, get pigeons() { return pigeons; }, checkJegi, jegiNow, jegiCard, get jegi() { return jegi; }, checkErrand, errandNow, errandCard, get errands() { return errands; }, checkCats, catsCard, get cats() { return cats; }, checkSkip, skipNow, skipCard, get skip() { return skip; }, checkFinds, findsCard, get finds() { return finds; }, checkBus, get busRide() { return busRide; }, songBreak, get trivia() { return trivia; }, get wx() { return wxm; }, checkWx, wxCard, get bites() { return bites; }, get bitesTrail() { return bTrail; }, checkBites, bitesCard, drawBitesTrail, journeyReview, reviewCard, checkReview, get railLog() { return railLog; }, get heroes() { return heroes; }, checkHero, heroTalk, heroCard, get haggle() { return haggle; }, haggleNow, checkHaggle, get shelf() { return shelf; }, shelfCard, checkShelf, hopper, hopperCard, hopTrip, get stargaze() { return stargaze; }, checkStars, get nightSky() { return nightSky; }, cine, cineArrive, mapView, todayCard, todayState, scenic, album, checkScene, frameScene, albumCard, tasting, checkTaste, tasteNow, tasteCard, guide, guideFacts, tick: amb(tick), get toastLevel() { return toastLevel; }, setToastLevel, toastCard, exportCode, importCode, openImport, closeImport, saveCard, weekly, checkWeek, weekCard, legends, checkLegend, legendCard, checkRadio, radioState, get radioLast() { return radioLast; }, sun, checkSun, sunCard, metro, checkMetro, metroCard, achieveCard, achieveCats, achieveCands, cards, foodCards, foodSummary, railCards, railSummary, checkRail, rail, photoCards, checkPhoto, photo, checkSeason, season, checkTrip, trips, checkMarket, marketCard, market, night, checkNight, checkPost, makePostcard, tour, tourCard, startTour, stopTour, checkTour, get nightStalls() { return nStalls; }, dropNight, souv, souvenirCard, fest, checkFest, festCard, checkFestStalls, checkFestPins, get festStalls() { return fStalls; }, get festPins() { return festPins; }, dropFestStalls, pass, checkPass, passCard, qz, qlog, view, checkView, viewCard, openQuiz, answer, closeQuiz, queueQuiz, quizCard, get quiz() { return quiz; }, festFor, get deco() { return deco; }, dropDeco, get stalls() { return stalls; }, dropStalls, journeySummary, summaryCard, shareText, copyShare, mark, unmark, core, hint: () => hintV, get current() { return core.current; }, summary: () => ({ cities: core.stampCount(), complete: core.completeCount(), total: core.cities.length }) };
+  const api = { checkPuddle, puddleCard, get puddles() { return puddles; }, checkStone, stoneAct, stoneCard, get stones() { return stones; }, checkBubble, bubbleAct, bubbleCard, get bubbles() { return bubbles; }, checkPlane, planeAct, planeCard, get planes() { return planes; }, checkEcho, echoAct, echoCard, get echo() { return echo; }, checkFire, fireCard, get fire() { return fire; }, checkSnow, snowAct, snowCard, get snow() { return snow; }, checkPicnic, picnicCard, get picnic() { return picnic; }, checkBusk, buskClap, buskCard, get busk() { return busk; }, checkFish, fishNow, fishReel, fishCard, get fishing() { return fishing; }, checkKite, kiteNow, kiteLand, kiteCard, get kite() { return kite; }, checkPigeons, pigeonCard, get pigeons() { return pigeons; }, checkJegi, jegiNow, jegiCard, get jegi() { return jegi; }, checkYut, yutAct, yutCard, get yut() { return yut; }, get yutGame() { return ytGame; }, checkErrand, errandNow, errandCard, get errands() { return errands; }, checkCats, catsCard, get cats() { return cats; }, checkSkip, skipNow, skipCard, get skip() { return skip; }, checkFinds, findsCard, get finds() { return finds; }, checkBus, get busRide() { return busRide; }, songBreak, get trivia() { return trivia; }, get wx() { return wxm; }, checkWx, wxCard, get bites() { return bites; }, get bitesTrail() { return bTrail; }, checkBites, bitesCard, drawBitesTrail, journeyReview, reviewCard, checkReview, get railLog() { return railLog; }, get heroes() { return heroes; }, checkHero, heroTalk, heroCard, get haggle() { return haggle; }, haggleNow, checkHaggle, get shelf() { return shelf; }, shelfCard, checkShelf, hopper, hopperCard, hopTrip, get stargaze() { return stargaze; }, checkStars, get nightSky() { return nightSky; }, cine, cineArrive, mapView, todayCard, todayState, scenic, album, checkScene, frameScene, albumCard, tasting, checkTaste, tasteNow, tasteCard, guide, guideFacts, tick: amb(tick), get toastLevel() { return toastLevel; }, setToastLevel, toastCard, exportCode, importCode, openImport, closeImport, saveCard, weekly, checkWeek, weekCard, legends, checkLegend, legendCard, checkRadio, radioState, get radioLast() { return radioLast; }, sun, checkSun, sunCard, metro, checkMetro, metroCard, achieveCard, achieveCats, achieveCands, cards, foodCards, foodSummary, railCards, railSummary, checkRail, rail, photoCards, checkPhoto, photo, checkSeason, season, checkTrip, trips, checkMarket, marketCard, market, night, checkNight, checkPost, makePostcard, tour, tourCard, startTour, stopTour, checkTour, get nightStalls() { return nStalls; }, dropNight, souv, souvenirCard, fest, checkFest, festCard, checkFestStalls, checkFestPins, get festStalls() { return fStalls; }, get festPins() { return festPins; }, dropFestStalls, pass, checkPass, passCard, qz, qlog, view, checkView, viewCard, openQuiz, answer, closeQuiz, queueQuiz, quizCard, get quiz() { return quiz; }, festFor, get deco() { return deco; }, dropDeco, get stalls() { return stalls; }, dropStalls, journeySummary, summaryCard, shareText, copyShare, mark, unmark, core, hint: () => hintV, get current() { return core.current; }, summary: () => ({ cities: core.stampCount(), complete: core.completeCount(), total: core.cities.length }) };
   // 친구 엽서(friend-mail.js): 게임 주마다 한 번, 게임을 90초 한 뒤 다른 광역시의 지어낸 친구가 명소 하나를 권하는 짧은 알림.
   // 0.5 s 폴에서 확인(저절로 뜨는 알림이라 알림 설정을 따름: '조용히','끔'이면 숨고 J 카드에만). 명소로 가기는 J 카드 버튼(순간이동)
   function checkMail(x, z, now = Date.now()) {
