@@ -21,7 +21,9 @@ export const loadRows = () => rowsP ||= (async () => { try { const r = await fet
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor } = Math;
-  const WALL = [0.78, 0.77, 0.74], GLASS = [0.24, 0.27, 0.3], LED = [1, 0.92, 0.78];
+  // [BLDG-D 87] gpu-a shots-1214-y 목포 ms0 90° 20시: 흰 역 건물 가로 띠 창이 순백으로 탐(발광 1.6 × 흰 LED > 1). 발광색을 일반 건물 노란 창 정도의 어두운 호박색으로:
+  //   밤 최대(uGlow 1) 발광 = GLOW × LED ≈ (0.54, 0.42, 0.22), 세 채널 모두 1 밑
+  const WALL = [0.78, 0.77, 0.74], GLASS = [0.24, 0.27, 0.3], LED = [0.34, 0.26, 0.14];
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // 껍질을 입힐 역: cov ≥ COV_MK 줄만 [{ name, x, z, P }]
   const hallsOf = rows => (rows || []).filter(r => Array.isArray(r?.[3]) && r[3].length >= 6 && (r[8] ?? 0) >= COV_MK && !r[14] && !(r.length < 15 && SKIP.includes(r[0]))).map(r => ({ name: r[0], x: r[1], z: r[2], P: r[3] }));

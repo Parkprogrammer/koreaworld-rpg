@@ -248,7 +248,28 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
   // kr = 서울 manifest에 없는 청크(전국 스트리밍 건물): 강판 박공지붕 대상
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // 지방 강판 박공지붕 배치(public/props/metal-roofs.js 층): 옥상 살림과 같은 건물 순회,복원 높이
-  function* placeMetalRoofsSteps({ coll: list, bAt, H: heightAt, hk }) {
+  // [BLDG-D 87] gpu-a shots-1214-w 김해 sr0 90°: 큰길 모퉁이 단층 상가에 초록 강판 모임지붕이 크게 얹혀 길모퉁이를 차지함.
+  //   읍,시내 상가 거리 건물엔 강판 지붕 없음(평지붕 그대로): 4 m 이상 변 바깥 SHOP_D m 중 한 점이 큰길(등급 ≤ SHOP_G, 다리 아님)이고 같은 청크 상업(k 3) 건물이
+  //   가운데 SHOP_R m 안에 SHOP_N동 이상. 런타임(rd가 있을 때)만, 추정(지붕 재질 자료 없음). 마을 길가 집(상업 이웃 없음)은 그대로
+  const SHOP_G = 2, SHOP_R = 40, SHOP_N = 2, SHOP_D = [1.5, 3, 4.5, 6];
+  const shopStreet = (b, P, list, rd) => {
+    const n = P.length >> 1;
+    let f = false;
+    for (let i = 0; i < n && !f; i++) {
+      const j = (i + 1) % n, ax = P[2 * i], az = P[2 * i + 1], dx = P[2 * j] - ax, dz = P[2 * j + 1] - az, L0 = Mhypot(dx, dz);
+      if (L0 < 4) continue;
+      const mx = ax + dx / 2, mz = az + dz / 2;
+      let nx = dz / L0, nz = -dx / L0;
+      if (pip(mx + nx * 0.5, mz + nz * 0.5, P)) { nx = -nx; nz = -nz; }
+      f = SHOP_D.some(d => rd(mx + nx * d, mz + nz * d, 0, SHOP_G, 0, 1));
+    }
+    if (!f) return false;
+    const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+    let k = 0;
+    for (const q of list) if (q !== b && q.k === 3 && q.pts && Mhypot((q.x0 + q.x1) / 2 - cx, (q.z0 + q.z1) / 2 - cz) < SHOP_R && ++k >= SHOP_N) return true;
+    return false;
+  };
+  function* placeMetalRoofsSteps({ coll: list, bAt, H: heightAt, hk, rd = null }) {
     const parts = new Map(), out = [];
     for (const b of list) if (b.bx !== undefined && !b.rl) { const k = b.bx + ',' + b.bz; (parts.get(k) || parts.set(k, []).get(k)).push(b); }
     let nb = 0;
@@ -257,6 +278,7 @@ export function make({ THREE, createStreetProps, pip, run, ring, edge, mergePart
       if (++nb % 8 === 0) yield;
       const P = b.pts, [cx, cz, s, n, gs] = ring(P, heightAt), top = b.top, h = top - Mmin(gs / n, heightAt(cx, cz));
       if (hanokSkip(hk, b, cx, cz, h)) continue;
+      if (rd && shopStreet(b, P, list, rd)) continue;
       const it = metalRoof(b, P, n, s, h, top, (a, c) => rnd(Mround(cx * a), Mround(cz * c)), parts.get(b.x0 + ',' + b.z0) || [], bAt);
       if (it) out.push(it);
     }

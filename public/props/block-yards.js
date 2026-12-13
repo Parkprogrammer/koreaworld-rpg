@@ -21,6 +21,8 @@ import { make as makeSchools } from './school-yards.js';
 import { TERMINALS } from '../traffic-ext/terminals.js';
 // 역 광장 줄(ex 반경, station-plazas.js는 import 없음)
 import { STATIONS } from './station-plazas.js';
+// 능역 둘레(bldg-a V82 royal-tombs-data.js, OSM ODbL): 마당,칸을 놓지 않음(EX_POLYS)
+import { ROYAL_TOMBS } from './royal-tombs-data.js';
 import { PALACE_LANTERNS } from './palace-lanterns-data.js';
 // [BLDG-B] palace lanterns (heritage-sites.js lanternSteps, palace-lanterns-data.js): no lamp of this layer within LANT_CLR m of one (gpu-a
 //   shots-1214-r: Suwon Hwaseong Haenggung plaza had 45 to 75 lamps within 80 m at 20 h: 41 lanterns round the palace halls and up to 37
@@ -34,13 +36,18 @@ export function make(L) {
   const lin = c => c.map(v => v ** 2.2);
   const LINE = lin([0.92, 0.92, 0.88]), CURB = lin([0.62, 0.62, 0.6]), WOOD = lin([0.56, 0.4, 0.25]), IRON = lin([0.2, 0.21, 0.22]), POLE = lin([0.45, 0.47, 0.5]), HEAD = lin([0.96, 0.93, 0.82]);
   const PATH = lin([0.74, 0.72, 0.67]), YEL = lin([0.92, 0.72, 0.1]), RED = lin([0.78, 0.12, 0.1]), WHITE = lin([0.95, 0.95, 0.95]), MESH = lin([0.3, 0.45, 0.32]), SOIL = lin([0.2, 0.24, 0.13]), STONE = lin([0.52, 0.5, 0.47]);
-  // 맨 포장 판(7) 바둑판 두 돌색(밝은 화강석, 붉은 벽돌 포장)
-  const PAVE1 = lin([0.66, 0.64, 0.6]), PAVE2 = lin([0.6, 0.48, 0.42]);
+  // 맨 포장 판(7) 화강석 띠 두 돌색(밝은, 조금 짙은 화강석). [BLDG-D 87] gpu-a shots-1214-v 포항 jd2,영일대 yi4: 붉은 벽돌색 3.6 m 정사각 바둑판이
+  //   사람 키만 한 타일로 읽힘 -> 붉은색 빼고, 판 대신 BSTEP m마다 폭 BAND m 가는 띠(광장 줄눈 띠, 바닥은 원래 포장)
+  const PAVE1 = lin([0.66, 0.64, 0.6]), PAVE2 = lin([0.54, 0.53, 0.51]), BAND = 0.3;
   // 아파트 마당은 그 모듈 배치 그대로(apt-grounds placeSteps, apt-lots 구역 원)
   const AG = makeGrounds(L), AL = makeLots(L), SY = makeSchools(L);
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // RAIL_D: 땅 위 철로에서 비울 거리(m, placeSteps rails)
   const RAIL_D = 4, RAIL_WAIT = 4000;
+  // [BLDG-D 87] 마당,칸을 놓지 않을 사적 둘레(gpu-a shots-1214-w 김해 sr3: 수로왕릉 앞 길이 노면 주차장처럼 읽힘). EXP_D m 둘레까지
+  //   김해 수로왕릉 = OSM relation 5699905(leisure=park, 바깥 way 383085510 + 383085511, ODbL) 고리 = royal-tombs-data.js ROYAL_TOMBS 줄 [2](평면 x, z)
+  const EXP_D = 3;
+  const EX_POLYS = ROYAL_TOMBS.map(t => t[2]).filter(r => r?.length >= 6);
   const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BARED = 2, BAREMIN = 50, BPAVE = 150, PAVEMAX = 500, BSTEP = 4, BUSE = 3, BCORE = 3.5, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
   //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
@@ -51,7 +58,7 @@ export function make(L) {
   // plazas = 5. 돌 광장(덮개 6) 화분 나무,의자,가로등 + 6. 작은 잔디 조각 연석(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로)
   // lots = 농경지 덮개(11) 빈 땅도 녹지로(4. lot: 나무 줄,울타리; 런타임 층은 켬, 기본 끔이라 예전 호출은 예전 녹지 그대로)
   // bare = 7. 맨 포장 판(덮개 0) 광장 처리(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로). 아래 7 설명
-  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false, rails = null }) {
+  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false, rails = null, exP = [] }) {
     const out = [], benchQ = [], pend = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, bays: [], lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, bare: [], paves: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
@@ -81,6 +88,8 @@ export function make(L) {
     yield;
     // 뺄 칸: 아파트 상자 25 m 안, ex 둘레 안
     const EXM = new Uint8Array(N);
+    // XP: 뺄 다각형(exP) 칸(EXM에도 넣음). 녹지,빈 땅 덩어리는 이 칸이 하나라도 있으면 통째로 뺌(EXM 30 % 규칙과 따로)
+    const XP = new Uint8Array(N);
     const mark = (a0, b0, a1, b1, f) => { for (let j = Mmax(0, Mfloor((b0 - z0) / G)); j <= Mmin(n - 1, Mfloor((b1 - z0) / G)); j++) for (let i = Mmax(0, Mfloor((a0 - x0) / G)); i <= Mmin(n - 1, Mfloor((a1 - x0) / G)); i++) if (!f || f(x0 + (i + 0.5) * G, z0 + (j + 0.5) * G)) EXM[j * n + i] = 1; };
     // apt-grounds가 실제로 놓는 것(칸 줄,놀이터,경비실,정자,분리수거장) 둘레 3 m(같은 ctx로 그 배치를 다시 셈)
     // apt-lots(둔산,상무 원 안에서만 놓음, 원 밖이면 빈 배열) 소품과 칸도 같은 3 m 둘레. 원 전체를 빼면 상무 상업 블록 마당까지 빠졌음(gpu-a shots-1213-t 광주 2)
@@ -98,6 +107,16 @@ export function make(L) {
         if (Mmax(ax, bx) + rr < x0 || Mmin(ax, bx) - rr > X1 || Mmax(az, bz) + rr < z0 || Mmin(az, bz) - rr > Z1) continue;
         const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
         mark(Mmin(ax, bx) - rr, Mmin(az, bz) - rr, Mmax(ax, bx) + rr, Mmax(az, bz) + rr, (x, z) => { const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L2)), ex1 = x - ax - t * dx, ez1 = z - az - t * dz; return ex1 * ex1 + ez1 * ez1 < rr * rr; });
+      }
+    }
+    // [BLDG-D 87] 뺄 다각형(exP: [[x, z, ...] 평면 배열]): 안이거나 변에서 EXP_D m 안인 칸(능역,사적 둘레, 아래 EX_POLYS)
+    for (const Q of exP) {
+      let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity;
+      for (let i = 0; i < Q.length; i += 2) { a0 = Mmin(a0, Q[i]); a1 = Mmax(a1, Q[i]); b0 = Mmin(b0, Q[i + 1]); b1 = Mmax(b1, Q[i + 1]); }
+      if (a1 + EXP_D < x0 || a0 - EXP_D > x0 + n * G || b1 + EXP_D < z0 || b0 - EXP_D > z0 + n * G) continue;
+      for (let j = Mmax(0, Mfloor((b0 - EXP_D - z0) / G)); j <= Mmin(n - 1, Mfloor((b1 + EXP_D - z0) / G)); j++) for (let i = Mmax(0, Mfloor((a0 - EXP_D - x0) / G)); i <= Mmin(n - 1, Mfloor((a1 + EXP_D - x0) / G)); i++) {
+        const x = x0 + (i + 0.5) * G, z = z0 + (j + 0.5) * G;
+        if (pip(x, z, Q) || [[EXP_D, 0], [-EXP_D, 0], [0, EXP_D], [0, -EXP_D]].some(([a, b]) => pip(x + a, z + b, Q))) EXM[j * n + i] = XP[j * n + i] = 1;
       }
     }
     for (const [ex0, ez0, r] of ex) if (ex0 + r > x0 && ex0 - r < x0 + n * G && ez0 + r > z0 && ez0 - r < z0 + n * G) mark(ex0 - r, ez0 - r, ex0 + r, ez0 + r, (x, z) => (x - ex0) ** 2 + (z - ez0) ** 2 < r * r);
@@ -338,7 +357,7 @@ export function make(L) {
         // 빈 땅(lot): 농경지 덮개(GR 2) 칸끼리만 이은 덩어리(숲,잔디 덩어리와 따로 이어 예전 녹지 모양 그대로). 도심 안 농경지 덮개는 송도 같은 신도시 빈 필지 잔디라 2 ha 넘어도 LOTMAX칸(8 ha)까지
         const lot = GR[s0] === 2;
         if (cells.length < 300 || cells.length > (lot ? LOTMAX : 5000)) { rec.rej.gSize++; continue; }
-        if (cells.filter(q => EXM[q]).length > 0.3 * cells.length) { rec.rej.gEx++; continue; }
+        if (cells.filter(q => EXM[q]).length > 0.3 * cells.length || cells.some(q => XP[q])) { rec.rej.gEx++; continue; }
         let cx = 0, cz = 0;
         for (const q of cells) { cx += x0 + (q % n + 0.5) * G; cz += z0 + (Mfloor(q / n) + 0.5) * G; }
         cx /= cells.length; cz /= cells.length;
@@ -506,7 +525,7 @@ export function make(L) {
       // 7. 맨 포장 판(bare, gpu-a shots-1214-o 구미역 36.12778,128.33098, 안동 원도심 36.56611,128.7291: 역 앞,원도심 넓은 회색 판이 소품 없이 빔). 절차적 추정(실측 아님)
       //   앞서 놓은 이 모듈 소품(마당 칸 선,나무,앞마당 화분 등) BUSE m 밖, 뺄 칸 아니고, 막힘(건물,길,덮개 ≠ 0)에서 BARED m 이상인 칸 덩어리 BAREMIN칸 이상, 도심(dense 100 m)
       //   (마당 칸이어도 소품이 없는 빈 곳이면 포함: 마당이 칸을 다른 쪽에만 놓은 경우)
-      //   포장 무늬(덩어리 BPAVE칸 이상만, 청크당 PAVEMAX장까지): 주축 BSTEP m 격자 점마다 (BSTEP − 0.4) m 정사각 얇은 판(지반 + 0.03, 두께 0.02), 두 돌색 바둑판. 판 네 모서리,가운데가 덩어리 칸이고 건물 밖, 길 0.5 m 밖
+      //   포장 무늬(덩어리 BPAVE칸 이상만, 청크당 PAVEMAX장까지): 주축 BSTEP m 격자 점마다 BSTEP × BAND m 가는 띠(지반 + 0.03, 두께 0.02, 주축에 가로로 이어져 BSTEP m마다 한 줄), 줄마다 두 돌색 번갈아. 판 네 모서리,가운데가 덩어리 칸이고 건물 밖, 길 0.5 m 밖
       //   그 위 plazaGrid(10 m 격자: 화분 나무,의자,가로등, 앞마당과 같은 모양), 격자 점이 하나도 안 맞으면 가장 안쪽 칸에 화분 나무 + 의자 하나(아래)
       const BM = bare ? new Uint8Array(N) : null;
       if (bare) {
@@ -530,7 +549,7 @@ export function make(L) {
           const u = iu * BSTEP, v = iv * BSTEP;
           if (![[0, 0], [hs, hs], [-hs, hs], [hs, -hs], [-hs, -hs]].every(([a, b]) => { const [x, z] = W(u + a, v + b); return inP(x, z) && !inB(x, z) && !rd(x, z, 0.5, 9, 0, 1); })) continue;
           const [x, z] = W(u, v);
-          out.push({ x, y: H(x, z) + 0.03, z, yaw, s: [BSTEP - 0.4, 0.02, BSTEP - 0.4], col: (iu + iv) & 1 ? PAVE2 : PAVE1 });
+          out.push({ x, y: H(x, z) + 0.03, z, yaw, s: [BSTEP, 0.02, BAND], col: iu & 1 ? PAVE2 : PAVE1 });
           rec.paves++;
         }
         const t0 = rec.pTrees, l0 = rec.pLamps;
@@ -667,7 +686,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ() }), ud = scene?.userData;
+        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ(), exP: EX_POLYS }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)
@@ -700,5 +719,5 @@ export function make(L) {
     };
   };
   // lotCircles: apt-lots 구역 원 [[x, z, r]](예전 ex 형식, 검사용; 런타임은 원 전체 대신 mk로 apt-lots 실제 소품만 뺌)
-  return { placeSteps, place: o => run(placeSteps(o)), exOf, plazaEx, parksOf, lotCircles: o => AL.circlesOf(o).map(c => [c.x, c.z, c.r]), create };
+  return { placeSteps, place: o => run(placeSteps(o)), exOf, plazaEx, EX_POLYS, parksOf, lotCircles: o => AL.circlesOf(o).map(c => [c.x, c.z, c.r]), create };
 }
