@@ -10,13 +10,15 @@ const ns = fs.readFileSync('src/three-ns.js', 'utf8');
 const exported = new Set([...ns.matchAll(/^\s*([A-Za-z0-9_]+),?\s*$/gm)].map(m => m[1]));
 assert.ok(exported.has('InstancedMesh') && exported.has('BufferAttribute'), 'three-ns export list parsed');
 
-const dirs = ['public/hanriver', 'public/traffic-ext', 'public/props', 'public/journey'];
+const dirs = ['public/hanriver', 'public/traffic-ext', 'public/props', 'public/journey', 'src/traffic'];
 const bad = [];
 for (const d of dirs) {
   if (!fs.existsSync(d)) continue;
   for (const f of fs.readdirSync(d).filter(f => f.endsWith('.js'))) {
     const src = fs.readFileSync(path.join(d, f), 'utf8');
-    if (/from\s+['"]three['"]/.test(src)) continue; // imports three itself
+    // Named imports (e.g. InstancedBufferAttribute) do not supply THREE.*
+    // to the road sign texture. Skip only a direct namespace import.
+    if (/import\s+\*\s+as\s+THREE\s+from\s+['"]three['"]/.test(src)) continue;
     for (const m of src.matchAll(/\bTHREE\.([A-Z][A-Za-z0-9_]*)/g)) {
       const sym = m[1];
       if (exported.has(sym)) continue;

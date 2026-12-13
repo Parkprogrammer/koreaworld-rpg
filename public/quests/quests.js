@@ -478,7 +478,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         // 철도 여행자(KTX,SRT 역 도장): 노선마다, '다음 역으로'는 그 노선의 가장 가까운 미도장 역으로
         for (const c of cd.railCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.go ? [['🚄 다음 역으로', () => { toggle(false); c.go(); }]] : []);
         for (const c of cd.photoCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.go ? [['📸 다음 명소로', () => { toggle(false); c.go(); }]] : []);
-        for (const c of cd.foodCards?.(P.x, P.z) || []) addCard(c.got, c.title, c.desc, c.here ? [['🧭 다음 발견 표시', () => { toggle(false); cd.mark(P.x, P.z); }]] : [[QB.go, () => { toggle(false); c.go(); }]], `<small>${c.blurb}</small>`);
+        for (const c of cd.foodCards?.(P.x, P.z) || []) {
+          const actions = c.btns || [[QB.go, c.go]];
+          addCard(c.got, c.title, c.desc, actions.map(([b, f]) => [b, () => { toggle(false); f(); }]), `<small>${c.blurb}</small>`);
+        }
         for (const c of cd.cards(P.x, P.z)) addCard(c.got, c.title, c.desc, c.here ? [['🧭 다음 발견 표시', () => { toggle(false); cd.mark(P.x, P.z); }]] : [[QB.go, () => { toggle(false); c.go(); }]]);
       }).catch(() => {});
     } else if (tab === GTAB) {

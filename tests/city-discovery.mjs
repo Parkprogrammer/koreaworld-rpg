@@ -7,6 +7,7 @@ const root = new URL('../', import.meta.url);
 execFileSync(process.execPath, [new URL('scripts/bake-city-discovery.mjs', root).pathname, '--check'], { stdio: 'pipe' });
 
 const { CITY_DATA } = await import('../public/journey/city-data.js');
+const { FOOD_DATA } = await import('../public/journey/food-data.js');
 const { createCityCore, SPOT_R } = await import('../public/journey/city-core.js');
 
 // 1. 데이터 모양
@@ -63,6 +64,46 @@ assert.equal(createCityCore(CITY_DATA, toXZ, { cities: 3, spots: null }).stampCo
 const core3 = createCityCore(CITY_DATA, toXZ, null);
 ev = core3.step(s0.x + s0.r + 5, s0.z, 1); assert.equal(ev.arrive?.id, '부산'); assert.ok(!ev.found.some(s => s.id === s0.id));
 assert.ok(core3.nextSpot(s0.x + s0.r + 5, s0.z).d > 0);
+
+// 첫 목적지가 외딴 명소이거나 이웃 도심에 더 가까운 역이어도 해당 도시에서 시작한다.
+// 모든 지점에서 직전 도시가 없는 상태와 저장 후 재방문을 따로 검증한다.
+const origin = JSON.parse(readFileSync(new URL('public/chunks/manifest.json', root), 'utf8')).origin;
+const world = (la, lo) => [(lo - origin.lon) * origin.kx, -(la - origin.lat) * origin.kz];
+const fresh = state => createCityCore(CITY_DATA, world, state, FOOD_DATA);
+for (const city of fresh().cities) for (const p of [...city.spots, ...city.food]) {
+  const q = fresh(), key = p.food ? 'food' : 'spots';
+  for (let k = 0; k < 12; k++) {
+    const a = k * Math.PI / 6;
+    assert.equal(q.cityAt(p.x + p.r * .99 * Math.cos(a), p.z + p.r * .99 * Math.sin(a))?.id, city.id, p.id);
+  }
+  const first = q.step(p.x, p.z, 11);
+  assert.equal(first.arrive?.id, city.id, p.id);
+  assert.ok(first.first && (p.food ? first.foodFound : first.found).some(s => s.id === p.id), p.id);
+  assert.equal(q.saved[key][p.id], 11, p.id);
+  for (const r of [0, 1.02, .98, 1.02, .98]) {
+    assert.equal(q.step(p.x + p.r * r, p.z, 12).arrive, null, 'repeated arrival at ' + p.id);
+  }
+  const reload = fresh(JSON.parse(JSON.stringify(q.saved)));
+  const again = reload.step(p.x, p.z, 13);
+  assert.equal(again.arrive?.id, city.id, p.id);
+  assert.ok(!again.first && !again.found.length && !again.foodFound.length && !again.complete && !again.foodComplete, p.id);
+  assert.equal(reload.saved[key][p.id], 11, p.id);
+}
+// 이웃 두 도시의 명소와 시장 반경이 겹친다면 더 가까운 지점이 우선이다.
+{
+  const q = createCityCore({ cities: [
+    { id: 'a', regions: [[5000, 0, 1]], spots: [['s', 'r', 0, 0]] },
+    { id: 'b', regions: [[0, 0, 1]], spots: [] },
+  ] }, (x, z) => [x, z], {}, { cities: [{ id: 'b', spots: [['m', 'm', 400, 0]] }] });
+  assert.equal(q.cityAt(-210, 0).id, 'b', 'outside the sight, use the nearest city');
+  assert.equal(q.step(150, 0).arrive.id, 'a', 'nearest sight wins over the city centre');
+  assert.equal(q.step(-210, 0).arrive, null, 'a short step out should not restart the banner');
+  assert.equal(q.step(-270, 0).arrive.id, 'b', 'past the exit margin');
+  q.step(150, 0);
+  assert.equal(q.step(220, 0).foodFound[0].id, 'b/m', 'a new discovery takes priority over the exit margin');
+  delete q.saved.food['b/m'];
+  assert.equal(q.step(220, 0).foodFound[0].id, 'b/m', 'cached location must not cache stamp state');
+}
 
 // 3. UI 모듈: DOM, localStorage 흉내
 const mem = new Map(), toasts = [], el = () => ({ classList: { add() {}, remove() {} }, setAttribute() {}, style: {}, innerHTML: '' });

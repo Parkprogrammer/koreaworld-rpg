@@ -33,6 +33,18 @@ export function createTasting(saved, food, toXZ) {
   }
   // 기록: 맛본 차례(오래된 것부터)
   const log = () => spots.filter(s => S[s.id]).sort((a, b) => S[a.id] - S[b.id]);
+  // Called only when a card opens. A stamp from passing the market at
+  // 300 m is not a tasting. Prefer a different local dish when possible.
+  function local(city, x, z) {
+    const list = ofCity(city);
+    const here = list.find(s => Math.hypot(s.x - x, s.z - z) < TASTE_R);
+    const last = list.filter(s => S[s.id]).sort((a, b) => S[b.id] - S[a.id])[0];
+    const from = here || last;
+    const distance = s => Math.hypot(s.x - x, s.z - z);
+    const next = list.filter(s => s !== here && !S[s.id]).sort((a, b) =>
+      Number(a.dish === from?.dish) - Number(b.dish === from?.dish) || distance(a) - distance(b))[0];
+    return { here, last, next };
+  }
   const next = (x, z) => spots.filter(s => !S[s.id]).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z))[0] || null;
-  return { spots, near, ofCity, progress, taste, log, next, get saved() { return S; } };
+  return { spots, near, ofCity, progress, taste, log, next, local, get saved() { return S; } };
 }
