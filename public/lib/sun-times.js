@@ -1,0 +1,28 @@
+// 해 뜨고 지는 시각 (KST 시, 소수). NOAA 근사식(대기 굴절 0.833도 포함), 오차 1~2분.
+// 날짜는 실제 달력(한국 날짜), 위치는 위도, 경도. 같은 날, 0.1도 칸은 캐시.
+const RAD = Math.PI / 180, C = new Map();
+export function sunTimes(lat = 37.5665, lon = 126.978, t = Date.now()) {
+  const day = Math.floor((t + 9 * 36e5) / 864e5), key = day * 1e8 + Math.round(lat * 10) * 1e4 + Math.round(lon * 10);
+  let r = C.get(key); if (r) return r;
+  if (C.size > 64) C.clear();
+  // 그 날 KST 정오 기준 율리우스 세기
+  const jc = (day + 0.125 - 10957.5) / 36525; // day는 1970-01-01부터 날 수, 정오 KST = UTC 03시, J2000 = 10957.5
+  const L0 = (280.46646 + jc * (36000.76983 + jc * 0.0003032)) % 360, M = 357.52911 + jc * (35999.05029 - 0.0001537 * jc);
+  const e = 0.016708634 - jc * (0.000042037 + 0.0000001267 * jc);
+  const Cq = Math.sin(M * RAD) * (1.914602 - jc * (0.004817 + 0.000014 * jc)) + Math.sin(2 * M * RAD) * (0.019993 - 0.000101 * jc) + Math.sin(3 * M * RAD) * 0.000289;
+  const lam = L0 + Cq - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136 * jc) * RAD);
+  const eps0 = 23 + (26 + (21.448 - jc * (46.815 + jc * (0.00059 - jc * 0.001813))) / 60) / 60, eps = eps0 + 0.00256 * Math.cos((125.04 - 1934.136 * jc) * RAD);
+  const dec = Math.asin(Math.sin(eps * RAD) * Math.sin(lam * RAD));
+  const y = Math.tan(eps / 2 * RAD) ** 2;
+  const eqT = 4 / RAD * (y * Math.sin(2 * L0 * RAD) - 2 * e * Math.sin(M * RAD) + 4 * e * y * Math.sin(M * RAD) * Math.cos(2 * L0 * RAD) - 0.5 * y * y * Math.sin(4 * L0 * RAD) - 1.25 * e * e * Math.sin(2 * M * RAD));
+  const cosH = (Math.cos(90.833 * RAD) - Math.sin(lat * RAD) * Math.sin(dec)) / (Math.cos(lat * RAD) * Math.cos(dec));
+  const ha = Math.acos(Math.max(-1, Math.min(1, cosH))) / RAD, noon = (720 - 4 * lon - eqT) / 60 + 9;
+  r = { rise: noon - ha / 15, set: noon + ha / 15, noon };
+  C.set(key, r); return r;
+}
+// 하늘 프리셋 고르기: 시민 생활 시계(h)가 그 날 실제 해의 어느 때인지. 시민박명(해 아래 6도)은 대략 해 뜨기 전, 진 뒤 30분.
+//   돌려줌 'night' | 'morning' | 'noon' | 'sunset'
+export function sunPhase(h, lat, lon, t) {
+  const { rise, set } = sunTimes(lat, lon, t), x = ((h % 24) + 24) % 24;
+  return x < rise - 0.5 || x >= set + 0.5 ? 'night' : x < rise + 2.5 ? 'morning' : x >= set - 1.2 ? 'sunset' : 'noon';
+}

@@ -1,0 +1,26 @@
+// 실제 해 뜨고 지는 시각(public/lib/sun-times.js)과 그걸 쓰는 하늘, 시민 불빛
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { sunTimes, sunPhase } from '../public/lib/sun-times.js';
+const at = d => Date.parse(d + 'T03:00:00Z'), near = (v, hh, mm, tol = 2 / 60) => assert.ok(Math.abs(v - (hh + mm / 60)) <= tol, `${v.toFixed(3)} vs ${hh}:${mm}`);
+// 1. 한국천문연구원 일출몰 표와 2분 안 (서울 37.5665, 126.978)
+let s = sunTimes(37.5665, 126.978, at('2026-12-13')); near(s.rise, 7, 38); near(s.set, 17, 14);
+s = sunTimes(37.5665, 126.978, at('2026-06-21')); near(s.rise, 5, 11); near(s.set, 19, 56);
+s = sunTimes(35.1796, 129.0756, at('2026-12-13')); near(s.rise, 7, 24); near(s.set, 17, 12); // 부산
+// 2. 겨울 17:30은 밤 가까운 노을, 18시는 밤. 여름 19시는 노을, 18시는 낮. 겨울 7시는 아직 밤
+assert.equal(sunPhase(17.3, 37.57, 126.98, at('2026-12-13')), 'sunset');
+assert.equal(sunPhase(18, 37.57, 126.98, at('2026-12-13')), 'night');
+assert.equal(sunPhase(7, 37.57, 126.98, at('2026-12-13')), 'night');
+assert.equal(sunPhase(8, 37.57, 126.98, at('2026-12-13')), 'morning');
+assert.equal(sunPhase(18, 37.57, 126.98, at('2026-06-21')), 'noon');
+assert.equal(sunPhase(19, 37.57, 126.98, at('2026-06-21')), 'sunset');
+assert.equal(sunPhase(5.5, 37.57, 126.98, at('2026-06-21')), 'morning');
+assert.equal(sunPhase(12, 37.57, 126.98, at('2026-12-13')), 'noon');
+// 3. 같은 날 서쪽(백령도 쪽 124.7)은 해가 늦게 진다
+assert.ok(sunTimes(37.97, 124.7, at('2026-12-13')).set > sunTimes(37.97, 128.6, at('2026-12-13')).set + 0.2);
+// 4. 연결: 생활 모드 하늘, 시민 불빛
+const ui = readFileSync(new URL('../public/npc/npc-ui.js', import.meta.url), 'utf8'), npc = readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
+assert.match(ui, /todIdx = \(h, la, lo\) => SKY_I\[sunPhase\(h, la, lo\)\]/);
+assert.match(ui, /ti = todIdx\(h, \.\.\.toLL\(px, pz\)\)/);
+assert.match(npc, /sp = sunPhase\(h, oLat - pz \/ kz, oLon \+ px \/ kx\)/);
+console.log('sun-times OK');
