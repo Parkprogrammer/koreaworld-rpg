@@ -22,3 +22,10 @@ assert.match(src, /const t = Math\.round\(4 \+ m \/ 1e3 \/ taxiKmh\(h\) \* 60\);
 const t = (k, m = 1e4) => Math.round(4 + m / 1e3 / k * 60);
 assert.equal(t(19.9), 34); assert.equal(t(24.1), 29);
 console.log('taxi-speed OK');
+// 휴대폰 택시 앱도 같은 속도표로 걸린 분만큼 깃든 시민 시계를 앞당긴다
+{
+  const ph = (await import('node:fs')).readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.match(ph, /const S = CIJ\?\.taxiSpeed, h = gameHour\(\) \?\? 12, kmh = !S \? 22 : SH && SH\.dayType\(\) !== 'wd' \? S\.rest : S\.peak\.find/);
+  assert.match(ph, /if \(min\) \(typeof G\.npc === 'function' \? G\.npc\(\) : G\.npc\)\?\.advClock\?\.\(min\)/);
+  console.log('taxi-speed phone ok');
+}

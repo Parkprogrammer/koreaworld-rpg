@@ -261,14 +261,16 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (dd(p) < 300) return void (close(), setNav(p)); // 300m 안은 택시 대신 걸어서 길안내: 폰을 닫아 길이 보이게, 답은 화면 알림으로
     const info = taxiInfo(p), fare = info.fare; if (!pay(fare, T.taxi)) return;
     const plate = f('plate', { r: info.platePrefix, a: 10 + hash(p.name) % 80, b: 1000 + hash(p.name + 'n') % 9000 });
-    trip = { p, fare, plate, t: performance.now() + 5e3 }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
+    // 걸리는 분: 잡는 데 4분 + 도로 거리(직선 x 1.3) / 그 시각 도로 속도(city-interact.json taxiSpeed, 서울시 2024 통행속도). 개찰구 쪽 택시와 같은 셈
+    const S = CIJ?.taxiSpeed, h = gameHour() ?? 12, kmh = !S ? 22 : SH && SH.dayType() !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
+    trip = { p, fare, plate, t: performance.now() + 5e3, min: Math.round(4 + dd(p) * 1.3 / 1e3 / kmh * 60) }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
   const ride = async () => {
-    const { p, fare, plate } = trip;
+    const { p, fare, plate, min } = trip;
     fl.style.background = '#000'; fl.style.opacity = 1; close();
     await new Promise(r => setTimeout(r, 450)); await safeTeleport(p.x, p.z, p.name);
-    fl.style.opacity = 0; trip = null; if (nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
+    fl.style.opacity = 0; trip = null; if (min) (typeof G.npc === 'function' ? G.npc() : G.npc)?.advClock?.(min); /* 깃든 시민 시계를 탄 시간만큼 */ if (nav && H(nav.x - p.x, nav.z - p.z) < 60) setNav(null);
     msg('🚕 ' + T.taxi, f('taxiDone', { p: plate, n: p.name, f: won(fare) })); cnt('taxi');
   };
 
