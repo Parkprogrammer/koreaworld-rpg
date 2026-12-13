@@ -16,7 +16,10 @@ const sites = [
   ['20,6', '강변테크노마트', 96, 29],
   ['-16,13', '신도림테크노마트', 16, 27],
   ['-16,12', '디큐브시티 타워동', 42, 7],
-  ['0,0', '롯데호텔 및 백화점 본관동', 19, 17]
+  ['0,0', '롯데호텔 및 백화점 본관동', 19, 17],
+  ['1,-1', '페럼타워', 329, 11],
+  ['1,-1', '미래에셋 센터원', 330, 12],
+  ['1,-1', '한화빌딩', 332, 4]
 ];
 const pins = sites.map(([, name]) => {
   const [, ref, lon, lat, yaw] = world.jumpSpots.find(p => p[0] === name);
@@ -123,6 +126,9 @@ for (const [key, name, index, count] of sites) {
   for (const shop of rows) {
     row = Object.freeze(shop);
     const indoor = pointInPoly(row[0], row[1], mall.pts);
+    // Other buildings in the same tile have their own assertions.
+    if (!indoor && sites.some(([k, , i]) => k === key && i !== index &&
+      pointInPoly(row[0], row[1], buildings[i].pts))) continue;
     const order = await manager.startJob('delivery');
     assert.equal(order.shopName, row[4] || catalog.fallback.shop);
     assert.deepEqual([order.x, order.z], indoor ? [x, z] : row.slice(0, 2), order.shopName);
@@ -188,6 +194,42 @@ for (const [key, name, index, count] of sites) {
   dispatchEvent(new Event('koop:body'));
   assert.equal(manager.state.won, oldWallet);
   assert.equal(manager.state.xp, xp);
+}
+// With a real neighbourhood loaded, an order at a shop entrance must not
+// be sent to the first tile in a fixed north-west scan. Each block has shops.
+{
+  const requested = [];
+  const readShops = path => {
+    requested.push(path);
+    return Response.json(json(path));
+  };
+  globalThis.fetch = async path => readShops(path);
+  manifest.chunks = chunks;
+  manifest.namedBuildings = namedBuildings;
+  globalThis.__jumpSpots = pins;
+  const rows = json('chunks/s_1_-1.json');
+  const { buildings } = decodeChunk(read('chunks/c_1_-1.bin'));
+  for (const [key, name, i] of sites.filter(([k]) => k === '1,-1')) {
+    const [, x, z] = pins.find(p => p[0] === name);
+    pos.set(x + 2, 0, z);
+    requested.length = 0;
+    const m = await manager.startJob('delivery');
+    assert.deepEqual(requested, ['chunks/' + chunks[key].sFile]);
+    assert.deepEqual([m.x, m.z], [x, z]);
+    assert.ok(rows.some(s => pointInPoly(s[0], s[1], buildings[i].pts) && s[4] === m.shopName));
+  }
+  // A failed fetch and an empty tile must fall through to the next closest
+  // boundary, without fetching all nine sign lists.
+  pos.set(530, 0, -140);
+  requested.length = 0;
+  globalThis.fetch = async path => {
+    if (requested.length > 1) return readShops(path);
+    requested.push(path);
+    if (requested.length === 1) throw Error('offline');
+    return Response.json([]);
+  };
+  await manager.startJob('delivery');
+  assert.deepEqual(requested, ['chunks/s_1_-1.json', 'chunks/s_0_-1.json', 'chunks/s_1_0.json']);
 }
 manager.dispose();
 console.log('Delivery entrances: ' + pickups + ' indoor pickups, ' + others + ' other stores unchanged, ' + sites.length + ' named dropoffs');

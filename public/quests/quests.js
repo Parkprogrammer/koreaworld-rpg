@@ -153,16 +153,38 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       return activate({ kind, phase: QI[18], title: QTI.taxi, fromName: a.name, toName: b.name, targetName: a.name, x: a.x, z: a.z, toX: b.x, toZ: b.z, fare: 4800 + Mr(Mh(b.x - a.x, b.z - a.z) * 1.4) }, fmt(QT.taxiStart, { from: a.name, to: b.name }));
     }
     if (kind === QI[14]) {
-      const tx = Mf(P.x / 500), tz = Mf(P.z / 500); let shop = null;
-      for (let dx = -1; dx <= 1 && !shop; dx++) for (let dz = -1; dz <= 1 && !shop; dz++) {
-        const meta = manifest.chunks?.[`${tx + dx},${tz + dz}`]; if (!meta?.sFile) continue;
+      // Start on this block. If it has no stores, try the closest tile
+      // boundary first. Avoid downloading eight more lists in a busy area.
+      const { x, z } = P, tx = Mf(x / 500), tz = Mf(z / 500), tiles = [];
+      for (let i = tx - 1; i <= tx + 1; i++) for (let j = tz - 1; j <= tz + 1; j++) {
+        const file = manifest.chunks?.[i + ',' + j]?.sFile;
+        if (file) tiles.push({ file, distance: i === tx && j === tz ? -1 :
+          Mh(Mx(0, Ma(x - i * 500 - 250) - 250), Mx(0, Ma(z - j * 500 - 250) - 250)) });
+      }
+      let shop;
+      for (const { file } of tiles.sort((a, b) => a.distance - b.distance)) {
+        let rows;
         try {
-          const rows = await fetch(assetUrl('chunks/' + meta.sFile)).then(r => (r.ok ? r.json() : null));
-          if (rows?.length) {
-            const s = pkA(rows);
-            shop = { name: s[4] || QF.shop, ...deliveryPoint(s, Q.pickupAreas?.[meta.sFile]) };
-          }
-        } catch {}
+          const r = await fetch(assetUrl('chunks/' + file));
+          if (r.ok) rows = await r.json();
+        } catch { continue; }
+        if (!Array.isArray(rows) || !rows.length) continue;
+        // Rank by the walkable collection point, not by the interior sign.
+        // At a shared door vary the shop without sending the player away.
+        const areas = Q.pickupAreas?.[file], local = [], here = [];
+        let best = Infinity;
+        for (const s of rows) {
+          if (!Number.isFinite(s?.[0]) || !Number.isFinite(s[1])) continue;
+          const point = deliveryPoint(s, areas);
+          const d = Mh(point.x - x, point.z - z);
+          if (d < best) best = d;
+          if (d <= 10 && point.entrance) here.push([s, point]);
+          else if (d <= best + 35) local.push([s, point, d]);
+        }
+        if (!Number.isFinite(best)) continue;
+        const [s, point] = pkA(here.length ? here : local.filter(a => a[2] <= best + 35));
+        shop = { name: s[4] || QF.shop, ...point };
+        break;
       }
       if (!shop) { const p = pkA(pool); shop = p ? { name: p.name + Q.shopSfx, x: p.x, z: p.z } : { name: QF.shopArea, x: P.x + 80, z: P.z + 60 }; }
       const nm = (manifest.namedBuildings || []).filter(b => { const d = Mh(b[0] - shop.x, b[1] - shop.z); return d >= 380 && d <= 1600; }), db = pkA(nm);

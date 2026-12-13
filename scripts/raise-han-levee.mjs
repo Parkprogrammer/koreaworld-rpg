@@ -279,6 +279,7 @@ for (const a of JSON.parse(fs.readFileSync(CACHE, 'utf8')).lines) {
 // ── profile raster: T = highest levee or ramp profile at each vertex (decimetres, -inf = none) ──
 const T = new Float32Array(N).fill(-Infinity), CREST = new Uint8Array(N), BAND = new Uint8Array(N);
 const RB = new Uint8Array(N), LOW = new Uint8Array(N); // RB: on a crest or ramp carriageway; LOW: on another ground road
+const rampDeck = new Map(); // Ramp carriageway only. The wider shoulders in T can belong to a different road.
 const ceiling = crossingCeiling(hanJ);
 function stamp(ax, az, bx, bz, hw, ya, yb, flat, crestBand) {
   const reach = hw + flat, ext = reach + 20 * SLOPE;
@@ -291,7 +292,10 @@ function stamp(ax, az, bx, bz, hw, ya, yb, flat, crestBand) {
     const v = Math.round(Math.min(p, ceiling(x, z)) * 10);
     if (v > T[g]) T[g] = v;
     if (d <= reach) { BAND[g] = 1; if (crestBand) CREST[g] = 1; }
-    if (d <= hw + 1) RB[g] = 1;
+    if (d <= hw + 1) {
+      if (crestBand) RB[g] = 1;
+      else if (!RB[g]) rampDeck.set(g, Math.max(v, rampDeck.get(g) ?? -Infinity));
+    }
   }
 }
 for (const s of line) stamp(s.ax, s.az, s.bx, s.bz, s.hw, s.ya, s.yb, FLAT, true);
@@ -350,6 +354,20 @@ for (const n of nodes.values()) for (const [m, , hw] of n.e) {
   for (let j = Math.max(0, Math.floor((Math.min(n.z, m.z) - reach - gz0) / CELL)); j <= Math.min(nz - 1, Math.ceil((Math.max(n.z, m.z) + reach - gz0) / CELL)); j++)
     for (let i = Math.max(0, Math.floor((Math.min(n.x, m.x) - reach - gx0) / CELL)); i <= Math.min(nx - 1, Math.ceil((Math.max(n.x, m.x) + reach - gx0) / CELL)); i++)
       if (segD(gx0 + i * CELL, gz0 + j * CELL, n.x, n.z, m.x, m.z)[0] <= reach) LOW[j * nx + i] = 1;
+}
+// At the foot of a ramp the lower road band can share a cell with the
+// ramp and a parallel crest's 14 m shoulder (Noryangjin). Only the ramp
+// sets that join's height. Keep the same grade limit into the lower road,
+// in decimetres, including diagonal neighbours. Never trim an actual crest.
+for (const [g, y] of rampDeck) {
+  RB[g] = 1;
+  if (!LOW[g]) continue;
+  T[g] = y;
+  for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) {
+    if ((!dx && !dz) || g % nx + dx < 0 || g % nx + dx >= nx) continue;
+    const q = g + dz * nx + dx;
+    if (V[q] && LOW[q]) T[g] = Math.min(T[g], H[q] + Math.round(10 * CELL * RAMP_GRADE * Math.hypot(dx, dz)));
+  }
 }
 const lowKept = g => LOW[g] && !RB[g];
 // --low-out=f: world x,z (m) of those street vertices, for smooth-road-profiles (it levels them with their street)

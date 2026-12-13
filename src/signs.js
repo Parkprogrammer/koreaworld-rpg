@@ -272,6 +272,37 @@ export function planChunkSigns(shops, ctx) {
   return r.value;
 }
 
+// Keep the geometric search outside the frame-sliced generator. Most
+// walls in a grid bucket are beyond reach and need no square root or sort.
+function scoreFaces(candidates, sx, sz, yaw) {
+  const dx = Math.sin(yaw), dz = Math.cos(yaw), scores = [];
+  if (candidates) for (const f of candidates) {
+    const u = sx - f[0], v = sz - f[1], t = clamp(u * f[8] + v * f[9], 0, f[10]);
+    const x = u - f[8] * t, z = v - f[9] * t, d2 = x * x + z * z;
+    if (d2 <= 256) scores.push([Math.sqrt(d2) - f[12] * 2.5 - (f[6] * dx + f[7] * dz) * 1.8, f, t]);
+  }
+  return scores.sort((a, b) => a[0] - b[0]);
+}
+
+// Search a 4 m cell once, preserving the input order for equal-distance faces.
+function nearbyBuildings(real, grid) {
+  const nearB = new Set(), seen = new Set();
+  for (const s of real) {
+    const x = s[0], z = s[1], cell = ((x * .25) | 0) * 1e5 + ((z * .25) | 0);
+    if (seen.has(cell)) continue;
+    seen.add(cell);
+    for (let gx = (x - 17) >> 5, gx1 = (x + 17) >> 5; gx <= gx1; gx++) {
+      for (let gz = (z - 17) >> 5, gz1 = (z + 17) >> 5; gz <= gz1; gz++) {
+        const a = grid.get(gx * 65536 + gz);
+        if (!a) continue;
+        for (const b of a) if (!b.gw && b.k !== 1 && b.k !== 7 &&
+          x >= b.x0 - 17 && x <= b.x1 + 17 && z >= b.z0 - 17 && z <= b.z1 + 17) nearB.add(b);
+      }
+    }
+  }
+  return nearB;
+}
+
 // 생성기: 간판 수가 많은 청크(1,000개+)도 메인 스레드에서 프레임마다 시간 예산만큼만 계획합니다
 export function* planSignsGen(shops, ctx) {
   const gBlds = ctx?.blds?.filter(b => b && !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6 && b.k !== undefined);
@@ -284,16 +315,18 @@ export function* planSignsGen(shops, ctx) {
   for (const b of gBlds) for (let gx = b.x0 >> 5, gx1 = b.x1 >> 5; gx <= gx1; gx++) for (let gz = b.z0 >> 5, gz1 = b.z1 >> 5; gz <= gz1; gz++) putG(grid, gx * 65536 + gz, b);
   const hitB = (x, z, excl = null, minT = -1e9) => {
     const a = grid.get((x >> 5) * 65536 + (z >> 5));
-    return a && a.find(b => b !== excl && b.top > minT && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && pip(x, z, b.pts));
+    if (a) for (const b of a) {
+      if (b !== excl && b.top > minT && x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1 && pip(x, z, b.pts)) return b;
+    }
   };
 
-  const faces = [];
+  let hasFaces = false;
   const pushF = (ax, az, bx, bz, y0, st, nx, nz, own, isShop) => {
     const dx = bx - ax, dz = bz - az, L = Mhy(dx, dz), eT = own.top - (own.ridge ? own.ridge[4] : 0), yT = Mmin(st - .08, eT - .45);
     if (!Number.isFinite(L) || L < .05) return;
     if (eT >= st - .1 && yT - y0 >= (isShop ? 1.6 : 2.4)) {
       const f = [ax, az, y0, st, yT, eT, nx, nz, dx / L, dz / L, L, own, isShop, null, null, null];
-      faces.push(f);
+      hasFaces = true;
       // 32m 칸 색인: 외벽 선분 상자를 16m 넓혀 겹치는 칸마다 넣어, 상가는 자기 칸 하나만 봄
       if (real.length) for (let gx = (Mmin(ax, bx) - 16) >> 5, gx1 = (Mmax(ax, bx) + 16) >> 5; gx <= gx1; gx++) for (let gz = (Mmin(az, bz) - 16) >> 5, gz1 = (Mmax(az, bz) + 16) >> 5; gz <= gz1; gz++) putG(fGrid, gx * 65536 + gz, f);
       if (isShop) putG(shopByB, own, f);
@@ -311,15 +344,11 @@ export function* planSignsGen(shops, ctx) {
       if (own && own.k !== 7 && !own.gw && own.top >= st - .1) pushF(ax, az, bx, bz, y0, st, nx, nz, own, 1);
     }
   }
-  const shopN = faces.length;
+
 
   // 2) 실제 상가 주변(17m) 건물(k∈{0,2,3,4,5,6}, 저층 상가주택/골목상권 포함) 보조 외벽 추출
   if (real.length) {
-    const nearB = new Set(), seenP = new Set();
-    for (const s of real) if (!seenP.has(((s[0] * .25) | 0) * 1e5 + ((s[1] * .25) | 0)) && seenP.add(((s[0] * .25) | 0) * 1e5 + ((s[1] * .25) | 0))) for (let gx = (s[0] - 17) >> 5, gx1 = (s[0] + 17) >> 5; gx <= gx1; gx++) for (let gz = (s[1] - 17) >> 5, gz1 = (s[1] + 17) >> 5; gz <= gz1; gz++) {
-      const a = grid.get(gx * 65536 + gz);
-      if (a) for (const b of a) if (!b.gw && b.k !== 1 && b.k !== 7 && s[0] >= b.x0 - 17 && s[0] <= b.x1 + 17 && s[1] >= b.z0 - 17 && s[1] <= b.z1 + 17) nearB.add(b);
-    }
+    const nearB = nearbyBuildings(real, grid);
     let nb = 0;
     for (const b of nearB) {
       if (!(++nb & 31)) yield;
@@ -338,7 +367,7 @@ export function* planSignsGen(shops, ctx) {
       }
     }
   }
-  if (!faces.length) return [];
+  if (!hasFaces) return [];
 
   const tryPlace = (f, tP, hwR, h, fl, pad) => {
     const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad), yT = fl < 2 ? f[4] : f[3] + (fl === 2 ? 2.35 : 5.15) + h, yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
@@ -373,21 +402,18 @@ export function* planSignsGen(shops, ctx) {
   // 3) 실제 상가 우선 스냅 (16m 내 외벽 없으면 폐기 → 공중부양 0%, 1~3층 입체 스택 지원)
   for (let i = 0; i < real.length && placed.length < maxN; i++) {
     if (!(i & 31)) yield;
-    const [sx, sz, yawInt, cat, name] = real[i], yaw = yawInt * .01, dnx = Math.sin(yaw), dnz = Math.cos(yaw), sk = sx * 1e7 + sz * 7 + yawInt;
-    // 같은 좌표,방향 상가(한 건물 여러 가게)는 후보 외벽 목록을 재사용
-    let scored = scoredC.get(sk);
-    const fresh = !scored;
-    if (fresh) scoredC.set(sk, scored = []);
-    const cand = fresh && fGrid.get((sx >> 5) * 65536 + (sz >> 5));
-    if (cand) {
-      for (const f of cand) {
-        const tC = clamp((sx - f[0]) * f[8] + (sz - f[1]) * f[9], 0, f[10]), d = Mhy(sx - f[0] - f[8] * tC, sz - f[1] - f[9] * tC);
-        if (d <= 16) scored.push([d - f[12] * 2.5 - (f[6] * dnx + f[7] * dnz) * 1.8, f, tC]);
-      }
+    const s = real[i], sx = s[0], sz = s[1], yawInt = s[2], cat = s[3], name = s[4];
+    // Use a short numeric hash for the bucket. Check the actual coordinates
+    // and direction too, so a collision can only cause a cache miss.
+    const key = (Mrd(sx * 10) * 65536 + Mrd(sz * 10)) * 1024 + yawInt;
+    const entry = scoredC.get(key);
+    let scored;
+    if (entry && entry.x === sx && entry.z === sz && entry.yaw === yawInt) scored = entry.faces;
+    else {
+      scored = scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yawInt * .01);
+      scoredC.set(key, { x: sx, z: sz, yaw: yawInt, faces: scored });
     }
     if (!scored.length) continue;
-    if (fresh) scored.sort((a, b) => a[0] - b[0]);
-    // 업종 6 = 건물 이름판(Overture 건물 이름): 벽 간판 없이 꼭대기 간판 후보로만
     // 업종 6 = 건물 이름(Overture): 꼭대기가 아니라 1층 출입구 위 작은 금속 명판으로(벽 간판 다음에 배치)
     if (cat === 6) { plq.push([scored, name]); continue; }
     const hwR = clamp(name.length * .2 + .55, 1.1, 2.4);
@@ -396,6 +422,10 @@ export function* planSignsGen(shops, ctx) {
     if (sl ||= tryPlace(scored[0][1], scored[0][2], hwR, .72, 2, .3) || tryPlace(scored[0][1], scored[0][2], hwR, .70, 3, .3)) placed.push([...sl, cat, name, 1]);
   }
 
+  return addSecondarySigns(placed, plq, pip, hitB, maxN);
+}
+
+function addSecondarySigns(placed, plq, pip, hitB, maxN) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {

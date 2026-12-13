@@ -368,12 +368,18 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         const fr = (d, c = k == 3 ? 6 : 4, p = 2) => onRoad(mx + nx * d, mz + nz * d, p, c);
         if ((k != 2 || fr(4, 3) || fr(10, 3) || hr(11, 11) < .22) && (fr(4) || fr(10) || fr(16, 4, 1))) {
           let c = fl(rR(mx, mz) * 7);
-          const sc = lin(TB[1][c]), eg = min(ht(xi, zi), ht(xj, zj)), G = eg > gc + 4.2 && eg < facadeTop - 4.3 ? eg : gc, st = min(G + 4.2, top - .6, facadeTop), b0 = max(base, G), sb = max(1, round(L / 4.5)), vb = (b0 - st) / 4.2 + 1 + lightV;
+          // Anchor the door to the street-facing wall. A large building's
+          // centre can sit a storey above or below its downhill shops.
+          // Keep up to 2.6 m of clearance under low roofs. Compress the
+          // shop texture to fit the available height instead of clipping
+          // the bottom of the doorway. Roof and collision bounds stay put.
+          const b0 = clamp(ht(mx, mz), base, max(gc, facadeTop - 2.6));
+          const sc = lin(TB[1][c]), st = min(b0 + 4.2, top - .6, facadeTop), sb = max(1, round(L / 4.5));
           if (k == 6) {
             eq(wallB, base, st - 1.1, PALETTE[7]); eq(wallB, st - 1.1, st, PALETTE[8]);
             for (let f = 1; f < sb; f++) edgeQuad(wallB, f / sb - .18 / L, f / sb + .18 / L, .03, base, st - 1.1, PALETTE[9]);
           } else {
-            quad(shopB, [[xi, b0, zi, u0, vb], [xj, b0, zj, u0 + sb, vb], [xj, st, zj, u0 + sb, 1 + lightV], [xi, st, zi, u0, 1 + lightV]], nx, L / sb / 500, nz, sc);
+            quad(shopB, [[xi, b0, zi, u0, lightV], [xj, b0, zj, u0 + sb, lightV], [xj, st, zj, u0 + sb, 1 + lightV], [xi, st, zi, u0, 1 + lightV]], nx, L / sb / 500, nz, sc);
             const sa = max(1.6 / L, .5 - 6 / L), sp = .2 - sa * .4;
             // 지방 벽돌 상가(scripts/patches/regional-walls.mjs r12Rg: 서울 상자 밖, 회청색 rb < −.075, 씨앗 해시 t45Sample(sd,−29,−31) < .6 = 씨앗 비트표 0x6578bc8,
             //   k=3은 lightV >> 10 = 씨앗 + 1이라 한 칸 민 표 0xcaf1790)로 셰이더가 벽돌로 바꾸는 건물엔 유리 외벽용 2~4층 색 가로 간판 없음
