@@ -187,3 +187,9 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(ids.every(id => isOpenAt('conv', 12, J, wed, id) && isOpenAt('conv', 23.5, J, wed, id)) && isOpenAt('conv', 3, J, wed), 'open by day; no key = 24 h');
   console.log('[PASS] convenience stores closed at night');
 }
+// 서울 지하철 막차: 평일 01시(2022-06 연장 운행), 토, 일, 공휴일 자정 (J.subwayHWe, 개찰구)
+{
+  assert.deepEqual(J.subwayH, [5.5, 25]); assert.deepEqual(J.subwayHWe, [5.5, 24]);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /\[h0, h1\] = dayType\(\) === 'wd' \? J\.subwayH : J\.subwayHWe \|\| J\.subwayH/);
+  console.log('[PASS] weekend last subway at midnight');
+}
