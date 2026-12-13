@@ -41,12 +41,16 @@ export function weeklyOff(k, id, t = Date.now(), g = globalThis.__game?.weekday)
 
 // 그날의 영업 [시작, 끝] (끝이 24를 넘으면 다음 날 새벽까지), 정해진 시간이 없으면 undefined, 쉬는 날이면 null. id(가게 열쇠)를 주면
 // 쉬는 날의 당번 약국은 DUTY.h에 열고, 정기 휴무 가게는 null
+// 밤에 닫는 24시간 업종: 편의점 다섯 곳에 한 곳꼴은 심야(0~7시)에 문을 닫는다 (가맹사업법상 심야 영업 단축, 업계 보도의 미영업 점포
+// 비율 어림, 추정). 가게 열쇠로 고름
+export const NIGHT_OFF = { conv: { share: 0.2, h: [7, 24] } };
 // 같은 간판 분류 안에서 시간이 다른 곳 (J.byName: 분류 -> [[이름 조각, 시간 분류]]): 은행 분류의 우체국은 우편 창구 시간(post)
 export const subKind = (k, J, id = '') => (id && J?.byName?.[k]?.find(([w]) => id.split('@')[0].includes(w))?.[1]) || k;
 export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.weekday) {
   k = subKind(k, J, id);
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
+  if (NIGHT_OFF[k] && id && fnv(id + ':24') < NIGHT_OFF[k].share) return NIGHT_OFF[k].h;
   const m = lunarDay(t) && J?.openDay?.lunar;
   if (m && Object.prototype.hasOwnProperty.call(m, k)) return m[k];
   const o = J?.openDay?.[dayType(t, g)];

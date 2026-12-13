@@ -178,3 +178,12 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(!isOpenAt('hosp', 3, J, wed, '튼튼내과의원@5,5') && !isOpenAt('hosp', 13.5, J, wed, '튼튼내과의원@5,5'));
   console.log('[PASS] 24 h emergency rooms');
 }
+// 편의점: 약 20 %는 0~7시 문 닫음 (NIGHT_OFF), 나머지는 24시간
+{
+  const { NIGHT_OFF } = await import('../public/lib/shop-hours.js');
+  const wed = Date.parse('2027-03-03T03:00:00Z'), ids = Array.from({ length: 2000 }, (_, i) => '편의점' + i + '@' + i * 3 + ',5');
+  const shut = ids.filter(id => !isOpenAt('conv', 3, J, wed, id)).length / ids.length;
+  assert.ok(Math.abs(shut - NIGHT_OFF.conv.share) < 0.03, `night-closed share ${shut}`);
+  assert.ok(ids.every(id => isOpenAt('conv', 12, J, wed, id) && isOpenAt('conv', 23.5, J, wed, id)) && isOpenAt('conv', 3, J, wed), 'open by day; no key = 24 h');
+  console.log('[PASS] convenience stores closed at night');
+}
