@@ -92,5 +92,15 @@ tr.regional = false; globalThis.__game.hour = 2;
 npcNow = { life: { n: { age: 15 } } }; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1600, 'N버스 청소년');
 npcNow = { life: { n: { age: 9 } } }; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1400, 'N버스 어린이');
 npcNow = null; globalThis.__game.hour = 12;
+// 12. 지방 개인서비스 값(J.svcRegion): 미용실 커트는 서울 값 x 외식 물가 비, 약국은 그대로
+{
+  const { REGIONS } = await import('../public/lib/kr-life-economy.js');
+  const price = async (sd, sk, name) => { tr.regional = sd !== '서울'; sido = sd; await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk, name, cat: 4, icon: '✂️', inRoom: true }); return all('ci-row').map(r => r.children[1]?.textContent).filter(Boolean); };
+  const cut = J.menu.hair[0][1], r = REGIONS.jeonnam.mealIdx / REGIONS.seoul.mealIdx;
+  const sp = await price('서울', 'hair', 'OO헤어'); assert.ok(sp[0].includes(cut.toLocaleString()), sp[0]);
+  const jn = await price('전남', 'hair', 'OO헤어'); assert.ok(jn[0].includes((Math.round(cut * r / 100) * 100).toLocaleString()), jn[0] + ' ' + r);
+  const ph = await price('전남', 'pharm', 'OO약국'); assert.ok(ph[0].includes(J.menu.pharm[0][1].toLocaleString()), '약 값은 전국 같음 ' + ph[0]);
+  tr.regional = false;
+}
 Date.now = realNow;
 console.log('transit-region-fares OK');

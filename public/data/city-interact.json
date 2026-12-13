@@ -552,6 +552,10 @@
    "주문하기"
   ]
  ],
+ "svcRegion": {
+   "note": "개인서비스 값의 지역 차이: 시도별 개인서비스 요금표를 구하지 못해 생활 경제 모형의 외식 물가 비(kr-life-economy mealIdx / 서울)를 그대로 씀(추정). 공공 요금, 진료비, 체인 물건 값은 전국 같음",
+   "kinds": ["hair", "bath", "laundry", "nail", "skin", "pool", "sport", "golf", "bowl", "climb", "kara", "pc", "gym", "carwash", "stay", "study"]
+  },
  "menu": {
   "tonic": [
    ["양파즙 (30포)", 30000],
