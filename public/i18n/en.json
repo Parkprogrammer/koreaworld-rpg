@@ -10976,5 +10976,9 @@
 "오존주의보 수준입니다. 오후에는 바깥 운동을 줄이고, 어린이와 어르신, 호흡기 질환자는 실내에 머무세요.": "Ozone is at advisory level. Cut back on outdoor exercise in the afternoon; children, older people and anyone with breathing problems should stay indoors.",
 "오존(O₃)": "Ozone (O₃)",
 "오존주의보 수준, 지금 {s} 오존 {o} ppm": "Ozone at advisory level, now {o} ppm in {s}",
-"농도는 실시간 모형값(Open-Meteo)이고 오존주의보 기준(1시간 0.12 ppm)을 넘었습니다. 실제 발령은 에어코리아에서 확인하세요. 오후에는 바깥 운동을 줄이세요.": "The level is a real-time model value (Open-Meteo) above the ozone advisory threshold (0.12 ppm over 1 hour). Check AirKorea for actual advisories. Cut back on outdoor exercise in the afternoon."
+"농도는 실시간 모형값(Open-Meteo)이고 오존주의보 기준(1시간 0.12 ppm)을 넘었습니다. 실제 발령은 에어코리아에서 확인하세요. 오후에는 바깥 운동을 줄이세요.": "The level is a real-time model value (Open-Meteo) above the ozone advisory threshold (0.12 ppm over 1 hour). Check AirKorea for actual advisories. Cut back on outdoor exercise in the afternoon.",
+"무더위쉼터 쓰기": "Use the cooling shelter",
+"폭염 땐 행정복지센터, 경로당, 복지관이 무더위쉼터가 돼요(전국 약 9만 3천 곳). 시원한 데서 쉬고 물을 자주 마시세요": "In a heatwave, community centres, senior centres and welfare centres open as cooling shelters (about 93,000 nationwide). Rest somewhere cool and drink water often",
+"한파쉼터 쓰기": "Use the warming shelter",
+"한파 땐 행정복지센터, 경로당이 한파쉼터가 돼요. 따뜻한 데서 몸을 녹이고, 길에서 쓰러진 사람을 보면 119에 알리세요": "In a cold wave, community centres and senior centres open as warming shelters. Warm up indoors, and call 119 if you see someone collapsed in the street"
 }

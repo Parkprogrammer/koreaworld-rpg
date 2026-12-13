@@ -179,5 +179,13 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   wxNow = { mode: 'snow' }; assert.ok((await rowsAt('OO편의점', y)).includes('일회용 우산'), '눈');
   wxNow = { mode: 'clear' };
 }
+// 체감 33도 이상이면 행정복지센터에 무더위쉼터 줄, -12도 이하면 한파쉼터 줄, 보통 날은 없음
+{
+  const civicRows = async () => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'civic', name: 'OO동 행정복지센터', cat: 5, icon: '🏛️', inRoom: true }); return all('ci-row'); };
+  wxNow = { mode: 'clear', feelsC: 20 }; assert.ok(!(await civicRows()).some(r => /쉼터/.test(r.children[0].textContent)), '보통 날');
+  wxNow = { mode: 'clear', feelsC: 35 }; await (await civicRows()).find(r => r.children[0].textContent === J.t.civicHeatAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicHeat);
+  wxNow = { mode: 'clear', feelsC: -14 }; await (await civicRows()).find(r => r.children[0].textContent === J.t.civicColdAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicCold);
+  wxNow = { mode: 'clear' };
+}
 console.log('shop-advice-run OK');
 process.exit(0);
