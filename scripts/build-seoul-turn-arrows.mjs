@@ -1,0 +1,222 @@
+#!/usr/bin/env node
+// Build compact binary spatial index of real Seoul pavement directional turn arrows
+// from Seoul T-GIS A055_P shapefile (EPSG:5186) into public/data/seoul-turn-arrows.bin.
+//
+// Verified DRN angle convention (checked on Teheran-ro and Gangnam-daero):
+//   DRN is degrees counter-clockwise from East (+X in KO-OP local coords, -Z is North):
+//     0   = East  (+X),   90  = North (-Z),
+//     180 = West  (-X),   270 = South (+Z).
+//   Example: Teheran-ro eastbound ~21 deg, westbound ~201 deg;
+//            Gangnam-daero northbound ~109 deg, southbound ~290 deg.
+//
+// Binary layout (little-endian):
+//   Header (16B): magic 'SARW' (4B), u16 version=1, u16 flags=0, u32 count, u32 cellCount
+//   Cell directory (cellCount * 12B): i16 gx, i16 gz, u32 startIdx, u16 cnt, u16 pad
+//   Records (count * 12B): i32 x10, i32 z10, u16 deg10, u8 kind, u8 len10
+//     where x = x10 / 10, z = z10 / 10, deg = deg10 / 10 (0..359.9), len = len10 / 10 (m)
+//
+// Usage: node scripts/build-seoul-turn-arrows.mjs [--dir <a055-dir>] [--out <bin-path>]
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseShp, parseDbf, tmToWgs84, wgs84ToLocal } from './lib/ngii-hdmap.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const DEFAULT_DIRS = [
+  path.join(ROOT, '.cache', 'drive-road', 'a055'),
+  '/home/antigravity/yj-yu/koreaworld-rpg/.cache/drive-road/a055',
+];
+const DEFAULT_OUT = path.join(ROOT, 'public', 'data', 'seoul-turn-arrows.bin');
+
+export const CELL_SIZE = 250;
+export const SEOUL_MAX_X = 22000;
+export const SEOUL_MAX_Z = 18000;
+export const DEDUP_RADIUS_M = 1.5;
+
+// A055_KND_C -> compact kind id (0..11), positive directional markings only
+export const KIND_MAP = {
+  '007': 0, // 직진
+  '005': 1, // 좌회전
+  '006': 2, // 우회전
+  '008': 3, // 직진과 좌회전
+  '009': 4, // 직진과 우회전
+  '010': 5, // 유턴
+  '011': 6, // 좌회전과 유턴
+  '013': 7, // 좌우회전
+  '014': 8, // 직좌우회전
+  '015': 9, // 직진 및 유턴
+  '021': 10, // 양보
+  '022': 11, // 자전거도로
+  '023': 11, // 자전거도로
+};
+
+function parseArgs(argv) {
+  let dir = null;
+  let out = DEFAULT_OUT;
+  for (let i = 2; i < argv.length; i++) {
+    if (argv[i] === '--dir' && argv[i + 1]) dir = argv[++i];
+    else if (argv[i] === '--out' && argv[i + 1]) out = path.resolve(argv[++i]);
+  }
+  if (!dir) {
+    dir = DEFAULT_DIRS.find(d => fs.existsSync(path.join(d, 'A055_P.shp'))) || DEFAULT_DIRS[0];
+  }
+  return { dir, out };
+}
+
+function resolveDbfPath(dir) {
+  for (const name of ['A055_P.dbf.dbf', 'A055_P.dbf']) {
+    const p = path.join(dir, name);
+    if (fs.existsSync(p)) return p;
+  }
+  throw new Error(`A055_P DBF not found in ${dir}`);
+}
+
+export function buildBinary(records) {
+  // Group records by 250m spatial cell
+  const cellMap = new Map();
+  for (const rec of records) {
+    const gx = Math.floor(rec.x / CELL_SIZE);
+    const gz = Math.floor(rec.z / CELL_SIZE);
+    const key = `${gx},${gz}`;
+    let arr = cellMap.get(key);
+    if (!arr) { arr = []; cellMap.set(key, arr); }
+    arr.push(rec);
+  }
+
+  const cells = [...cellMap.entries()]
+    .map(([key, list]) => {
+      const [gx, gz] = key.split(',').map(Number);
+      return { gx, gz, list };
+    })
+    .sort((a, b) => (a.gx - b.gx) || (a.gz - b.gz));
+
+  const count = records.length;
+  const cellCount = cells.length;
+  const headerBytes = 16;
+  const dirBytes = cellCount * 12;
+  const recBytes = count * 12;
+  const buf = Buffer.allocUnsafe(headerBytes + dirBytes + recBytes);
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+
+  // Header
+  buf[0] = 0x53; buf[1] = 0x41; buf[2] = 0x52; buf[3] = 0x57; // 'SARW'
+  dv.setUint16(4, 1, true); // version
+  dv.setUint16(6, 0, true); // flags
+  dv.setUint32(8, count, true);
+  dv.setUint32(12, cellCount, true);
+
+  let dirOff = headerBytes;
+  let recOff = headerBytes + dirBytes;
+  let startIdx = 0;
+
+  for (const cell of cells) {
+    const cnt = cell.list.length;
+    if (cnt > 65535) throw new Error(`Cell (${cell.gx},${cell.gz}) exceeds u16 count: ${cnt}`);
+    dv.setInt16(dirOff, cell.gx, true);
+    dv.setInt16(dirOff + 2, cell.gz, true);
+    dv.setUint32(dirOff + 4, startIdx, true);
+    dv.setUint16(dirOff + 8, cnt, true);
+    dv.setUint16(dirOff + 10, 0, true);
+    dirOff += 12;
+
+    for (const r of cell.list) {
+      const x10 = Math.round(r.x * 10);
+      const z10 = Math.round(r.z * 10);
+      const degNorm = ((r.deg % 360) + 360) % 360;
+      const deg10 = Math.round(degNorm * 10) % 3600;
+      const len10 = Math.max(25, Math.min(80, Math.round(r.len * 10)));
+      dv.setInt32(recOff, x10, true);
+      dv.setInt32(recOff + 4, z10, true);
+      dv.setUint16(recOff + 8, deg10, true);
+      dv.setUint8(recOff + 10, r.kind);
+      dv.setUint8(recOff + 11, len10);
+      recOff += 12;
+    }
+    startIdx += cnt;
+  }
+
+  return { buf, count, cellCount };
+}
+
+function main() {
+  const { dir, out } = parseArgs(process.argv);
+  const shpPath = path.join(dir, 'A055_P.shp');
+  const dbfPath = resolveDbfPath(dir);
+  if (!fs.existsSync(shpPath)) throw new Error(`A055_P.shp not found in ${dir}`);
+
+  const t0 = Date.now();
+  const shp = parseShp(fs.readFileSync(shpPath));
+  const dbf = parseDbf(fs.readFileSync(dbfPath));
+  const n = Math.min(shp.records.length, dbf.rows.length);
+
+  // Spatial hash for 1.5m deduplication per kind
+  const dedupCell = 2.0;
+  const dedupR2 = DEDUP_RADIUS_M * DEDUP_RADIUS_M;
+  const buckets = new Map();
+  const kept = [];
+  const kindCounts = new Array(12).fill(0);
+  let skippedView = 0, skippedEve = 0, skippedKind = 0, skippedBounds = 0, skippedDup = 0;
+
+  for (let i = 0; i < n; i++) {
+    const geom = shp.records[i]?.geometry;
+    const row = dbf.rows[i];
+    if (!geom || geom.type !== 'Point' || !row) continue;
+
+    if (String(row.VIEW_CDE || '').trim() !== '002') { skippedView++; continue; }
+    if (String(row.EVE_CDE || '').trim() !== '001') { skippedEve++; continue; }
+
+    const kind = KIND_MAP[String(row.A055_KND_C || '').trim()];
+    if (kind === undefined) { skippedKind++; continue; }
+
+    const [tx, ty] = geom.coordinates;
+    if (!Number.isFinite(tx) || !Number.isFinite(ty)) continue;
+    const [lon, lat] = tmToWgs84(tx, ty, 'EPSG:5186');
+    const [x, , z] = wgs84ToLocal(lat, lon, 0);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+    if (Math.abs(x) >= SEOUL_MAX_X || Math.abs(z) >= SEOUL_MAX_Z) { skippedBounds++; continue; }
+
+    const drn = Number(row.DRN);
+    if (!Number.isFinite(drn)) continue;
+    const rawLen = Number(row.LENX);
+    const len = Number.isFinite(rawLen) && rawLen > 0 ? Math.max(2.5, Math.min(8.0, rawLen)) : 5.0;
+
+    // Deduplicate within 1.5m for same kind
+    const bx = Math.floor(x / dedupCell);
+    const bz = Math.floor(z / dedupCell);
+    let dup = false;
+    for (let dx = -1; dx <= 1 && !dup; dx++) {
+      for (let dz = -1; dz <= 1 && !dup; dz++) {
+        const list = buckets.get(`${bx + dx},${bz + dz}`);
+        if (!list) continue;
+        for (const p of list) {
+          if (p.kind !== kind) continue;
+          const ddx = p.x - x, ddz = p.z - z;
+          if (ddx * ddx + ddz * ddz <= dedupR2) { dup = true; break; }
+        }
+      }
+    }
+    if (dup) { skippedDup++; continue; }
+
+    const rec = { x, z, deg: drn, kind, len };
+    kept.push(rec);
+    kindCounts[kind]++;
+    const bkey = `${bx},${bz}`;
+    let blist = buckets.get(bkey);
+    if (!blist) { blist = []; buckets.set(bkey, blist); }
+    blist.push(rec);
+  }
+
+  const { buf, count, cellCount } = buildBinary(kept);
+  fs.mkdirSync(path.dirname(out), { recursive: true });
+  fs.writeFileSync(out, buf);
+
+  const dtMs = Date.now() - t0;
+  console.log(`[build-seoul-turn-arrows] wrote ${out}`);
+  console.log(`  raw=${n}, kept=${count}, cells=${cellCount}, size=${(buf.length / 1024).toFixed(1)} KB (${buf.length} B), time=${dtMs} ms`);
+  console.log(`  skipped: view=${skippedView}, eve=${skippedEve}, kind=${skippedKind}, bounds=${skippedBounds}, dup=${skippedDup}`);
+  console.log(`  kinds[0..11]: ${kindCounts.join(', ')}`);
+}
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main();
+}

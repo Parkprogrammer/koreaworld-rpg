@@ -61,7 +61,7 @@ function normalTempC(now = Date.now(), h = null, lat = 37.5665) {
 }
 
 function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, onToast = null, autoFetch = false }) {
-  let nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0;
+  let nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
 
@@ -86,8 +86,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   const sync = (k, tW = +(mode === 'rain'), tS = +(mode === 'snow')) => {
     const mv = (v, t) => Math.abs(v - t) < 1e-3 ? t : v + (t - v) * k;
     wet = mv(wet, tW); snow = mv(snow, tS);
-    streamer?.setWeatherPbr?.(wet, snow);
-    if (streamer?.mats?.road) streamer.mats.road.metalness = .02 + wet * .18;
+    const gw = Math.max(wet, wetCover); // 땅은 비 그친 뒤 마르는 중인 물기도 (하늘, 교통 감속은 내리는 비만)
+    streamer?.setWeatherPbr?.(gw, Math.max(snow, snowCover)); // 땅의 눈은 쌓인 눈도 (하늘은 내리는 눈만 흐리게, main.js)
+    if (streamer?.mats?.road) streamer.mats.road.metalness = .02 + gw * .18;
   };
 
   function getWindVector(x, y, z, out = _sw) {
@@ -137,10 +138,13 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
       const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
-      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
-      const cur = (await res.json())?.current;
+      const js = await res.json(), cur = js?.current;
       if (!cur || typeof cur !== 'object') throw 0;
+      // 마지막으로 비(0.2 mm 이상)가 온 시간이 끝난 뒤 몇 시간 (지난 3시간 안, 없으면 null). 시각은 GMT
+      const hr = js?.hourly; liveData.dryH = null;
+      if (Array.isArray(hr?.time) && Array.isArray(hr.rain)) for (let i = hr.time.length - 1; i >= 0; i--) { const t = Date.parse(hr.time[i] + 'Z'); if (t <= Date.now() && hr.rain[i] >= .2) { liveData.dryH = (Date.now() - t) / 36e5; break; } }
       liveData.source = 'open-meteo'; liveData.live = true; liveData.lat = la; liveData.lon = lo;
       const n = (v, d) => typeof v === 'number' ? v : d;
       liveData.tempLive = n(cur.temperature_2m, liveData.tempLive ?? liveData.tempC); liveData.tempC = liveTempAt(liveData.tempLive); liveData.liveAt = Date.now();
@@ -178,6 +182,12 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
+    // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
+    const sd = liveData.snowDepthM;
+    snowCover = autoMode !== null && mode === autoMode && sd >= .005 ? Math.min(1, sd / .03) : 0;
+    // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
+    const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
+    wetCover = autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
     const fog = scene.fog;
@@ -240,7 +250,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get snow() { return snow; },
+    get wet() { return wet; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get wetCover() { return wetCover; },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,
