@@ -594,6 +594,16 @@ export function createTaxiRanks() {
 // 07 to 08 and 18), which tests/korea-rush-hours.mjs checks. density(h) = share / peak share, linear between hour centres.
 export const RUSH_SHARE = [1.8, 1.2, 0.9, 0.8, 1.0, 1.8, 3.6, 6.0, 7.0, 5.9, 5.3, 5.3, 5.2, 5.4, 5.5, 5.6, 5.9, 6.6, 7.1, 6.0, 4.6, 3.9, 3.3, 2.5];
 // the hour each lighting preset stands for (as public/data/npc/life.json th: citizens use the same hours)
+// 서울 시내버스 밤 운행 몫(서울 교통 지도의 버스 차들, 지방은 busesOut이 따로 맡음): 일반 노선은 첫차 4시대, 막차가 0시~1시 무렵 끝나고,
+// 1시~4시에는 심야버스(올빼미, 14개 노선 140대: 서울시 교통 누리집)만 다님. 서울 시내버스 약 7,400대에 견주면 약 2%. 막차, 첫차 무렵의
+// 비탈(23시 0.6, 0시 0.35, 5시 0.7, 6시 1)은 추정
+export const SEOUL_BUS_NIGHT = [[0, 0.35], [1, 0.02], [4, 0.02], [5, 0.7], [6, 1], [23, 1], [23.5, 0.6], [24, 0.35]];
+export const seoulBusShare = h => {
+  if (!Number.isFinite(h)) return 1;
+  const x = ((h % 24) + 24) % 24, P = SEOUL_BUS_NIGHT;
+  for (let i = 1; i < P.length; i++) if (x < P[i][0]) { const [a, A] = P[i - 1], [b, B] = P[i]; return A + (B - A) * (x - a) / (b - a); }
+  return P[P.length - 1][1];
+};
 export const TOD_HOUR = { morning: 8.3, noon: 12.5, sunset: 18.4, night: 20.2 };
 const RUSH_MAX = Math.max(...RUSH_SHARE);
 // [BLDG-B] Weekend and public holiday road traffic (Saturday, Sunday, and holidays, which nightlife.js weekday() reports as one of
