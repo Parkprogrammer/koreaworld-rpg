@@ -1,5 +1,9 @@
 import { hypot } from '../lib/hyp.js';
 import { dayType, hoursFor, isOpenAt, LUNCH, lunchOf, subKind, weeklyOff } from '../lib/shop-hours.js';
+import { REGIONS } from '../lib/kr-life-economy.js';
+// 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
+const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
+const ecoTaxi = t => t && { base: t.taxiBase, baseM: t.taxiBaseM, stepM: t.taxiStepM, night: t.night || [[22, 23, 1.2], [23, 24, t.nightPeak || 1.2], [0, 2, t.nightPeak || 1.2], [2, 4, 1.2]] };
 // E 키 도시 상호작용 (편의점,카페,식당,ATM,약국, 벤치,공중전화,음수대,운동기구,한강 라면, 지하철 개찰구, 버스 대기 승차, 따릉이, 택시, 보행자 버튼)
 // Vite 번들 밖 모듈: 처음 걸을 때 한 번 받습니다. three.js를 쓰지 않고 장면의 기존 메시(InstancedMesh 행렬, 간판 signInfo)와 교통 데이터만 읽습니다.
 // 표,문구,가격은 data/city-interact.json (가격은 대표 예시값, 실제 가게 가격 아님). 다른 모듈은 register({ near(x, z) }) 로 후보를 더할 수 있습니다.
@@ -35,10 +39,10 @@ export async function createCityInteract(g) {
   const taxiFare = p => {
     const S = { base: J.fare.taxiBase, baseM: J.fare.taxiBaseM, stepM: J.fare.taxiStepM, night: J.fare.night };
     const sd = regionSido(p);
-    return sd ? { ...S, ...(J.taxiRegion?.[sd] || {}) } : S;
+    return sd ? { ...S, ...(J.taxiRegion?.[sd] || ecoTaxi(ECO_BY[sd]) || {}) } : S;
   };
   // 지방 도시의 시내버스, 도시철도 어른 카드 요금 (J.transitRegion[시도]). 서울 모드나 표에 없는 도는 null (서울 값을 씀)
-  const transitFare = (kind, p) => J.transitRegion?.[regionSido(p)]?.[kind] ?? null;
+  const transitFare = (kind, p) => { const sd = regionSido(p); return J.transitRegion?.[sd]?.[kind] ?? ECO_BY[sd]?.[kind === 'bus' ? 'bus' : 'sub'] ?? null; };
   // 통합환승할인 (J.fare.xfer): 버스에서 내린 시각(지하철은 순간 이동이라 개찰 시각)부터 실제 시간 30분(21~07시 60분) 안에 다시 타면 기본운임 차액만, 4번까지
   let xfer = null, rideOn = false, busLeg = null;
   const xferOf = f => {

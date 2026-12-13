@@ -25,4 +25,7 @@ assert.equal(fare('seoul', 23.5).nightRate, 1.4, '서울은 예전 방식(23~2�
 const sub = (r, km) => calcTransitFare({ mode: 'sub', km, region: r, hour: 12 }).fare;
 assert.equal(sub('seoul', 30), J.fare.subway + 400); assert.equal(sub('incheon', 30), 1550 + 400);
 assert.equal(sub('busan', 30), 1600, '부산 30 km도 기본'); assert.equal(sub('daejeon', 30), 1550);
+// 표에 없는 비수도권 도는 길 위(city-interact.js)에서도 같은 생활 경제 모형 값
+const ci = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+assert.match(ci, /J\.taxiRegion\?\.\[sd\] \|\| ecoTaxi\(ECO_BY\[sd\]\)/); assert.match(ci, /\?\? ECO_BY\[sd\]\?\.\[kind === 'bus' \? 'bus' : 'sub'\]/);
 console.log('fare-tables-agree OK', n);
