@@ -4,6 +4,12 @@
 
 Give a citizen a topic, let them meet someone and ask each "Who told you?" The originator, a listener and a stranger answer differently. Greet the same citizen after at least a minute to hear where you last spoke.
 
+## 좋은 인상이 퍼지는 순간 / A local introduction
+
+말벗이 되어 준 시민에게 같은 동네에서 1분 뒤 다시 인사해 보세요. 시민이 고마움을 표현한 뒤 그 동네에서 직접 대화하는 이웃 중 플레이어와 아직 대화하지 않은 한 명에게만 소개합니다. 이웃이 먼저 알아보면 "누구한테 들었어?"라고 물어보세요. 말벗이 된 시점부터 실제 시간으로 24시간 동안만 유효한 모형입니다. 대화 내용이나 심리 상태를 전하지 않습니다.
+
+After a citizen appreciates your company, greet them again in the same district at least a minute later. They can mention your kindness to one person they meet there who has never spoken with you. Ask the neighbour who told them. This model expires 24 real hours after the original conversation. No private dialogue or emotional state is shared.
+
 ## 저장과 한도 / Storage and limits
 
 - 현재 플레이하는 인물마다 브라우저에 최근 192명의 기록을 저장합니다. 대화와 소문 수신 모두 기록을 갱신합니다. 기존 채팅 기록은 별도로 관리합니다.
@@ -20,7 +26,8 @@ Create one citizenMemory instance per identity. Apply events in order with epoch
 
 | Event | Fields | Effect |
 | --- | --- | --- |
-| talk | id, at, place | Record a meeting without chat text |
+| talk | id, at, place, greeting, comforted | Record a meeting and optional local reunion without chat text |
+| introduce | id, to, at, place, name | Pass a single recommendation during an encounter |
 | seed | id, at, text | Introduce a public story |
 | share | id, to, at, name, text (optional) | Relay a known story with the immediate source |
 
