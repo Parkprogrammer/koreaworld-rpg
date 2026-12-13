@@ -1,0 +1,91 @@
+// One schedule byte and one current activity byte per resident. A quarter hour
+// is one tick. Trips occupy the origin and destination halves of the trip.
+export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8;
+const actions = ['home_rest', 'work_focus', 'work_focus', 'errand_shop', 'commute_transit', 'commute_transit', 'commute_transit', 'commute_transit', 'lunch_local'];
+const atDestination = [false,true,true,false,false,true,true,false,true];
+const visible = [false,false,false,true,true,true,true,true,true];
+
+export function schedule(code, day, weekend, vacation) {
+  const role = code >> 6, v = (code + day * 13) & 63;
+  const shift = v % 5, start = role === 2 ? 32 + shift % 3 : 32 + v % 9;
+  const end = start + (role === 2 ? 24 + (v % 4) * 3 : 36);
+  const trip = role === 2 ? 1 : 1 + ((v >> 2) % 3);
+  const lunch = 47 + shift;
+  if (role === 1 && !weekend || role === 2 && !weekend && !vacation) {
+    const rows = [[start - 2*trip, HOME], [start - trip, LEAVE], [start, ARRIVE]];
+    if (role === 1) rows.push([lunch, WORK], [lunch + 2, LUNCH]);
+    rows.push([end, role === 1 ? WORK : SCHOOL], [end + trip, RETURN], [end + 2*trip, BACK]);
+    if (v % 3 === 0) rows.push([83, HOME], [86, OUT]);
+    return [...rows, [96, HOME]];
+  }
+  const t = 34 + v % 26, evening = 68 + (v >> 2);
+  return [[t, HOME], [t + 5, OUT], [evening, HOME], [evening + 4, OUT], [96, HOME]];
+}
+
+export function clock(codes) {
+  if (codes.length !== 400000) throw Error('Invalid census length');
+  const state = new Uint8Array(codes.length);
+  let prev, stats, plans;
+  function advance({ day, slot, weekend, vacation }) {
+    const key = [day,slot,weekend,vacation].join('/');
+    if (key === prev) return stats;
+    plans = Array.from({ length: 256 }, (_, c) => schedule(c, day, weekend, vacation));
+    const lookup = Uint8Array.from(plans, rows => rows.find(([end]) => slot < end)[1]);
+    const counts = new Uint32Array(actions.length);
+    for (let i = 0; i < state.length; i++) {
+      const a = lookup[codes[i]];
+      state[i] = a;
+      counts[a]++;
+    }
+    prev = key;
+    stats = { total: state.length, day, slot, weekend, vacation, home: counts[HOME], school: counts[SCHOOL],
+      work: counts[WORK], outside: counts[OUT]+counts[LUNCH], transit: counts[4]+counts[5]+counts[6]+counts[7] };
+    return stats;
+  }
+  function plan(index) {
+    let start = 0;
+    return plans[codes[index]].map(([end,a]) => {
+      const moving = a >= LEAVE && a <= BACK;
+      const row = [start, end/4, actions[a], (moving ? a <= ARRIVE : atDestination[a]) ? 'work' : 'home', moving ? 1.3 : 1, +!visible[a], actions[a]];
+      start = end/4;
+      return row;
+    });
+  }
+  return { state, advance, plan };
+}
+
+export function decodeTile(buf) {
+  const n = buf.byteLength / 65;
+  if (!Number.isInteger(n)) throw Error('Invalid census tile');
+  let offset = 0;
+  const get = T => {
+    const a = new T(buf,offset,n);
+    offset += a.byteLength;
+    return a;
+  };
+  const [index,id,x,z,dx,dz,household,spouse,mother,father,home,work] = Array.from({length:12}, () => get(Int32Array));
+  const [job,dong,school,unit,...chars] = Array.from({length:8}, () => get(Uint16Array));
+  return { index,id,x,z,dx,dz,household,spouse,mother,father,home,work,job,dong,school,unit,chars,sexage:get(Uint8Array) };
+}
+
+export const tileKey = (x,z) => Math.floor(x/8)+'_'+Math.floor(z/8);
+export function localRows(tile, meta, sim, requested, result) {
+  const t = tile, O = meta.origin;
+  const point = (x,z,label) => ({ lat: O.lat-z/O.kz, lon: O.lon+x/O.kx, label });
+  for (let i=0; i<t.id.length; i++) {
+    const id = t.id[i], a = sim.state[t.index[i]];
+    if (!visible[a] || (t.sexage[i]&127)<7) continue;
+    const away = atDestination[a];
+    const x = Math.floor((away?t.dx:t.x)[i]/500), z = Math.floor((away?t.dz:t.z)[i]/500);
+    const key = x+','+z;
+    if (!requested.has(key)) continue;
+    const list = result[key] ||= [];
+    if (list.length >= 128) continue;
+    const dong = meta.dong[t.dong[i]], school = meta.school[t.school[i]], job = meta.job[t.job[i]];
+    list.push({ id, age:t.sexage[i]&127, female:t.sexage[i]>127, job, school,
+      name:String.fromCharCode(...t.chars.map(c => c[i]).filter(Boolean)), household:t.household[i],
+      spouse:t.spouse[i], mother:t.mother[i], father:t.father[i], home:t.home[i], work:t.work[i],
+      unit:t.unit[i]>>3, members:t.unit[i]&7, act:actions[a], plan:sim.plan(t.index[i]),
+      anchors:{ home:point(t.x[i],t.z[i],dong), work:point(t.dx[i],t.dz[i],meta.schoolName[t.school[i]] || (t.work[i]?job:dong)) } });
+  }
+}
