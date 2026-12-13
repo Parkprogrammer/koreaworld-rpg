@@ -14,9 +14,29 @@
 //     alternate strips a shade darker
 // One merged vertex-coloured mesh (1 draw call while a hall is within R m), rebuilt when the player moves 250 m. Out of the bundle, loaded
 // by sign-extras.js; it follows the player by itself (window.__game.st.pos, every 500 ms). Regional only (the halls are outside Seoul).
-export const R = 1500, OVER_Y = 7.5, COV_MK = 0.5, CAN_Y = 5.2, BOARD_W = 14;
+export const RETRY_MS = 5000, R = 1500, OVER_Y = 7.5, COV_MK = 0.5, CAN_Y = 5.2, BOARD_W = 14;
 const C_WALL = [.78, .77, .74], C_BAND = [.24, .27, .30], C_GLASS = [.30, .40, .48], C_MULL = [.55, .57, .58], C_CAN = [.86, .86, .84], C_COL = [.62, .63, .64], C_BOARD = [.10, .17, .30], C_ROOF = [.60, .60, .58], C_PAVE = [.70, .68, .64], C_PAVE2 = [.62, .60, .57], C_SOFF = [.55, .55, .53];
 // geometry of the halls near (px, pz): { P, C, I } (positions, colours 0..1, indices) and the colliders of the drawn blocks
+// [BLDG-A] footprint triangulation by ear clipping (gpu-a shots-1214-u: the game hands this module src/three-ns.js, which has no
+//   ShapeUtils, so no hall was drawn). Simple rings; the triangles keep the ring's winding (as THREE.ShapeUtils.triangulateShape did);
+//   a ring with no ear left (collinear or self-touching) is fanned from its first remaining vertex
+export function triangulate(F) {
+  const n = F.length / 2, idx = [...Array(n).keys()], out = [];
+  let A = 0; for (let i = 0, j = n - 1; i < n; j = i++) A += F[2 * j] * F[2 * i + 1] - F[2 * i] * F[2 * j + 1];
+  const sg = A >= 0 ? 1 : -1, cr = (a, b, c) => ((F[2 * b] - F[2 * a]) * (F[2 * c + 1] - F[2 * a + 1]) - (F[2 * b + 1] - F[2 * a + 1]) * (F[2 * c] - F[2 * a])) * sg;
+  const inTri = (q, a, b, c) => cr(a, b, q) >= 0 && cr(b, c, q) >= 0 && cr(c, a, q) >= 0;
+  while (idx.length > 3) {
+    let cut = false;
+    for (let k = 0; k < idx.length && !cut; k++) {
+      const m = idx.length, a = idx[(k + m - 1) % m], b = idx[k], c = idx[(k + 1) % m];
+      if (cr(a, b, c) <= 1e-9 || idx.some(q => q !== a && q !== b && q !== c && inTri(q, a, b, c))) continue;
+      out.push([a, b, c]); idx.splice(k, 1); cut = true;
+    }
+    if (!cut) { for (let k = 1; k + 1 < idx.length; k++) out.push([idx[0], idx[k], idx[k + 1]]); return out; }
+  }
+  if (idx.length === 3) out.push(idx.slice());
+  return out;
+}
 export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
   const P = [], C = [], I = [], colls = [];
   const quad = (a, b, c, d, col) => { const o = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let k = 0; k < 4; k++) C.push(...col); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
@@ -42,8 +62,7 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
         for (let y = yb + 2.5; y + 1.2 < top - .6; y += 4.5) quad([ax + nx * .05, y, az + nz * .05], [bx + nx * .05, y, bz + nz * .05], [bx + nx * .05, y + 1.2, bz + nz * .05], [ax + nx * .05, y + 1.2, az + nz * .05], C_BAND);
       }
       // roof (and soffit when raised): the footprint triangulated
-      const shape = []; for (let i = 0; i < n; i++) shape.push(new THREE.Vector2(F[2 * i], F[2 * i + 1]));
-      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(shape, [])) {
+      for (const [a, b, c] of triangulate(F)) {
         const o = P.length / 3; P.push(F[2 * a], top, F[2 * a + 1], F[2 * b], top, F[2 * b + 1], F[2 * c], top, F[2 * c + 1]); for (let k = 0; k < 3; k++) C.push(...C_ROOF); I.push(o, o + 2, o + 1, o, o + 1, o + 2);
         if (over) { const q = P.length / 3; P.push(F[2 * a], yb, F[2 * a + 1], F[2 * b], yb, F[2 * b + 1], F[2 * c], yb, F[2 * c + 1]); for (let k = 0; k < 3; k++) C.push(...C_SOFF); I.push(q, q + 1, q + 2, q, q + 2, q + 1); }
       }
@@ -80,7 +99,7 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
   return { P, C, I, colls };
 }
 export function createStationHalls({ THREE }, scene, heightAt) {
-  let D = null, mesh = null, key = '', dead = 0, colls = [];
+  let D = null, mesh = null, key = '', dead = 0, colls = [], retryAt = 0;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const coll = () => window.__game?.streamer?.collider;
   const clear = () => {
@@ -92,9 +111,11 @@ export function createStationHalls({ THREE }, scene, heightAt) {
     get mesh() { return mesh; },
     update(px, pz) {
       if (!D || dead) return;
-      const k = Math.round(px / 250) + ',' + Math.round(pz / 250); if (k === key) return; key = k;
+      // a failed build keeps the old key, so it is tried again (at most every RETRY_MS)
+      const k = Math.round(px / 250) + ',' + Math.round(pz / 250); if (k === key || performance.now() < retryAt) return;
       clear();
-      const b = buildHalls(THREE, D.s, px, pz, heightAt);
+      let b; try { b = buildHalls(THREE, D.s, px, pz, heightAt); } catch (e) { retryAt = performance.now() + RETRY_MS; console.warn('[station-halls] build failed, retrying', e?.message || e); return; }
+      key = k;
       if (b.I.length) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
