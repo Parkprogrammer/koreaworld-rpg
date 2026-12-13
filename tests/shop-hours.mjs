@@ -89,6 +89,20 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /weeklyOff\(k, c\.name[^\n]*fmt\(T\.closedWeekly/);
   console.log('[PASS] weekly day off');
 }
+// 17~26시는 다음 날 02시까지 이어지는 한 번의 영업이다.
+{
+  const { weeklyDay } = await import('../public/lib/shop-hours.js');
+  const id = '펍22', mon = at('2027-03-08'), tue = at('2027-03-09');
+  assert.equal(weeklyDay('pub', id), 1);
+  assert.ok(isOpenAt('pub', 1.99, J, mon, id), 'Sunday service continues into Monday');
+  assert.ok(!isOpenAt('pub', 2, J, mon, id) && !isOpenAt('pub', 17, J, mon, id));
+  assert.ok(!isOpenAt('pub', 1, J, tue, id) && isOpenAt('pub', 17, J, tue, id));
+  assert.ok(isOpenAt('chicken', 1, J, SEOL) && !isOpenAt('chicken', 1, J, SEOL + 864e5));
+  globalThis.__game = { weekday: 2 };
+  assert.equal(isOpenAt('pub', 1, J, mon, id), false);
+  delete globalThis.__game;
+  console.log('[PASS] overnight service across days off and holiday closing times');
+}
 // 노점 철 음식: 붕어빵, 호떡, 군고구마, 군밤은 겨울, 찐 옥수수는 여름 (J.season, 가게 카드 buy가 거름)
 {
   const inS = (r, m) => r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1];
