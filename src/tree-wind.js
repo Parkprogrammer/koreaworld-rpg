@@ -33,5 +33,9 @@ export const waveK = W => Math.min(WAVE_MAX, WAVE_MIN + WAVE_PER_MS * Math.min(S
 // 물 셰이더(streamer-shaders.json lake, hanWater f)에 배율을 넣는다. 찾는 줄이 없으면 그대로(예전 물)
 export const waveLake = f => f.replace('uniform float uTime,', 'uniform float uWave;uniform float uTime,').replace('vec3(g.x*.44,1.,g.y*.44)', 'vec3(g.x*.44*uWave,1.,g.y*.44*uWave)');
 export const waveHan = f => 'uniform float uWave;\n' + f.replace('vec3(g.x*.16,1.,g.y*.16)', 'vec3(g.x*.16*uWave,1.,g.y*.16*uWave)');
+// 나무 위 눈: 눈이 오거나 쌓여 있으면(uSnow = 내리는 눈, 실황 쌓인 눈 중 큰 값, streamer setWeatherPbr) 잎 덩어리 윗면을 하얗게.
+// 위를 보는 면(세계 법선 y 0.4~0.95)일수록, 최대 50%(추정: 나뭇가지는 땅보다 눈이 덜 남음). 바닥, 벽의 눈과 같은 값을 쓴다
+export const SNOW_V = '#ifdef USE_INSTANCING\nvSnUp=normalize(mat3(modelMatrix)*(mat3(instanceMatrix)*objectNormal)).y;\n#else\nvSnUp=normalize(mat3(modelMatrix)*objectNormal).y;\n#endif\n';
+export const SNOW_F = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uSnow*.5*smoothstep(.4,.95,vSnUp));';
 // 2초마다: 나무 휨, 물결
 export function windSync(W) { treeWind(W, SWAY_U.uWind.value); SWAY_U.uWave.value = waveK(W); }
