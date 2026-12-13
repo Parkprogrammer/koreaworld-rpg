@@ -115,7 +115,7 @@ const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => 0, kindA
 setTrafficMeta(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')));
 const ws = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8'));
 await loadTrafficPack('models/traffic-pack.fmb');
-globalThis.__game = { env: { tod: 'noon' }, hour: 11 };
+globalThis.__game = { env: { tod: 'noon' }, hour: 11, weekday: 3 }; // 평일 (일요일, 공휴일은 공사 없음: roadworks worksDay)
 const st = { pos: new THREE.Vector3(X, 0, Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };
 const scene = new THREE.Scene();
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });

@@ -9,6 +9,7 @@
 // lane leaves it a gap (zipper merge). Trucks, buses and freight that keep to the kerb lane come back to it after the works.
 // Generic and estimated: which sites have works (SHARE of them), the hours (HOURS, daytime off-peak), the lengths and the speed are
 // guesses, not road-works permits or traffic data.
+import { restDay } from './freight.js';
 export const SHARE = 0.45, HOURS = [9, 17], SITE_R = 250, NEAR = 900, FAR = 1300;
 export const EXC_AT = 28, TAPER = 30, WORK = 50, TAPER_OUT = 15, MERGE_AHEAD = 150, VZ = 8.3, STOP_IN = 4, RUN_IN = 90, RUN_OUT = 45;
 export const MIN_EDGE = RUN_IN + TAPER + WORK + TAPER_OUT + RUN_OUT;
@@ -16,6 +17,10 @@ const rh = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663), 0x9e37
 // a site has works today: SHARE of the sites (hashed from the position at 10 m, so it stays put)
 export const siteWorks = (x, z) => rh(Math.round(x / 10), Math.round(z / 10)) < SHARE;
 export const workHours = h => h >= HOURS[0] && h < HOURS[1];
+// works go on only on working days, and not in rain or snow (asphalt is not laid in rain, road works standard specifications; digging
+// in the wet is put off): Sundays and public holidays off (freight.js restDay, Saturday works on), and with the weather mode rain or snow
+// (live or chosen) no new closures are set out. ESTIMATED: some urgent works do run on holidays and in light rain
+export const worksDay = (rest = restDay(), m = globalThis.__game?.weather?.mode) => !rest && m !== 'rain' && m !== 'snow';
 
 // zone along a chain of length L (chain metres, see chainAt) centred near s: [s0 taper start, s1 closed, s2 works end, s3 taper out end]; null if it does not fit
 // (RUN_IN m after the chain start, so a car coming onto the chain in the kerb lane has room to merge, and RUN_OUT m before its end so
@@ -256,7 +261,7 @@ export function createRoadworks({ THREE, scene }) {
     get mesh() { return mesh; },
     // sites: [[x, z], ...] (freight.js); h: in-game hour
     update(dt, x, z, h, sites, ctx) {
-      const on = workHours(h);
+      const on = workHours(h) && worksDay();
       // drop zones far away, or after hours once out of sight
       for (const [k, zn] of zones) {
         // the regional road graph is rebuilt around the player now and then (edges marked dead, new ones made): the works stay where they
