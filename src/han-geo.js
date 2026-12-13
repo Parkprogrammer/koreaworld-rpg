@@ -20,7 +20,7 @@ export function offsetAt(curve,s) {
   if (!curve) return 0;
   for (let i=1;i<curve.length;i++) {
     const [a,p] = curve[i-1], [b,q] = curve[i];
-    if (s<=b) return p+(q-p)*Math.max(0,(s-a)/(b-a));
+    if (s<=b) return b>a ? p+(q-p)*Math.max(0,(s-a)/(b-a)) : p;
   }
   return curve.at(-1)[1];
 }
@@ -126,7 +126,7 @@ export function bboxTouchesHanBridges(x0, z0, x1, z1) {
 
 function forDecks(x, z, pad, fn) {
   for (const b of surfaces) {
-    if (x < b.x0 - pad || x > b.x1b + pad || z < b.z0 - pad || z > b.z1b + pad) continue;
+    if (!(x >= b.x0 - pad && x <= b.x1b + pad && z >= b.z0 - pad && z <= b.z1b + pad)) continue;
     const px = x - b.x1, pz = z - b.z1, s = px * b.ux + pz * b.uz, sl = px * b.nx + pz * b.nz - offsetAt(b.curve,s);
     for (const d of b.decks) fn(b, d, s, sl, Math.abs(sl));
   }
@@ -193,6 +193,7 @@ export function inHanBridgeWaterCorridor(x, z, tol = MASK_TOL) {
 
 // 폴리라인 [[x,z],...]를 수면 회랑 구간에서 잘라 육상 run 배열로 분할 (최대 step m 재샘플링)
 export function splitPolylineOutsideHanWater(pts, step = 8) {
+  if (!pts?.length) return [];
   const runs = [];
   let run = [];
   const push = (x, z) => {
