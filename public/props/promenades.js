@@ -27,12 +27,14 @@ export function make(L) {
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const POST = 2.5, GAPE = 60, GAPW = 4, BENCH = 45, LAMP = 30, DR = 2.6, DB = 1.6, DL = -2.2, C0 = 500;
   // 선 목록 [{ id, kind, P: [[x, z]...], water }]
-  const linesOf = (prom, bike, sea, hill) => {
+  const linesOf = (prom, bike, sea, hill, river) => {
     const out = [], pairs = p => { const o = []; for (let i = 0; i + 1 < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; };
     for (const b of prom?.beaches || []) b.paths.forEach((p, i) => out.push({ id: b.id, kind: 'beach', P: pairs(p), water: b.water[i] }));
     for (const f of sea?.fronts || []) f.paths.forEach((p, i) => out.push({ id: f.id, kind: 'sea', P: pairs(p), water: f.water[i] }));
     for (const r of bike?.rivers || []) { const w = prom?.rivers?.find(q => q.id === r.id)?.water; r.paths.forEach((p, i) => w && w[i] && out.push({ id: r.id, kind: 'river', P: pairs(p), water: w[i] })); }
     for (const h of hill?.walks || []) h.paths.forEach((p, i) => out.push({ id: h.id, kind: 'hill', P: pairs(p), water: h.water[i] }));
+    // [BLDG-B] city river walks (river-walks.json, Soyang, Chuncheon): lamps only, as the hill lines; after them, so their keys stay
+    for (const h of river?.walks || []) h.paths.forEach((p, i) => out.push({ id: h.id, kind: 'rwalk', P: pairs(p), water: h.water[i] }));
     return out;
   };
   // 선을 따라 호 길이 s의 점,접선 (s는 0부터)
@@ -52,8 +54,8 @@ export function make(L) {
       const w = walker(ln.P);
       // lx, lz = 선 위 점(물 검사), river = 강 선
       const at = (s, d, k) => { const [x, z, tx, tz] = w.at(s), nx = -tz * ln.water, nz = tx * ln.water; put({ k, line: li, s, x: x + nx * d, z: z + nz * d, tx, tz, nx, nz, lx: x, lz: z, river: ln.kind === 'river' }); };
-      if (ln.kind !== 'hill') for (let s = 0; s <= w.len + 1e-6; s += POST) if (s % GAPE >= GAPW) at(s, DR, 'post');
-      if (ln.kind !== 'hill') for (let s = BENCH / 2; s <= w.len; s += BENCH) at(s, DB, 'bench');
+      if (ln.kind !== 'hill' && ln.kind !== 'rwalk') for (let s = 0; s <= w.len + 1e-6; s += POST) if (s % GAPE >= GAPW) at(s, DR, 'post');
+      if (ln.kind !== 'hill' && ln.kind !== 'rwalk') for (let s = BENCH / 2; s <= w.len; s += BENCH) at(s, DB, 'bench');
       for (let s = 0; s <= w.len; s += LAMP) at(s, DL, 'lamp');
     };
     const ck = o => Mfloor(o.x / C0) + ',' + Mfloor(o.z / C0), pk = o => o.line + ':' + o.s.toFixed(2);
@@ -179,9 +181,9 @@ export function make(L) {
   const create = (o, data) => {
     let inner = null, dead = false, loading = !data, walls = null;
     const night = nightLayer(o);
-    const build = (prom, bike, sea, hill) => {
+    const build = (prom, bike, sea, hill, river) => {
       if (dead || inner) return;
-      const lines = linesOf(prom, bike, sea, hill), samples = samplesOf(lines);
+      const lines = linesOf(prom, bike, sea, hill, river), samples = samplesOf(lines);
       inner = createStreetProps({
         ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX, radius: [450, 280], move: 60, target: 'coll', col: true,
         compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, samples, cover: o.coverAt }) : []; },
@@ -194,10 +196,10 @@ export function make(L) {
       for (const ln of lines) for (let k = 1; k < ln.P.length; k++) { const [ax, az] = ln.P[k - 1], [bx, bz] = ln.P[k], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4)); for (let q = 0; q <= n; q++) avoid.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n]); }
       if (o.coverAt) walls = makeWalls(L).create(o, { avoid, quays: data?.quays });
     };
-    if (data) build(data.prom, data.bike, data.sea, data.hill);
+    if (data) build(data.prom, data.bike, data.sea, data.hill, data.river);
     else {
       const u = f => new URL(f, import.meta.url).href, get = f => fetch(u(f)).then(r => (r.ok ? r.json() : null));
-      Promise.all([get('./promenades.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json').catch(() => null), get('./hill-walks.json').catch(() => null)]).then(([p, b, f, h]) => p && b && build(p, b, f, h)).catch(() => {}).finally(() => { loading = false; });
+      Promise.all([get('./promenades.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json').catch(() => null), get('./hill-walks.json').catch(() => null), get('./river-walks.json').catch(() => null)]).then(([p, b, f, h, rv]) => p && b && build(p, b, f, h, rv)).catch(() => {}).finally(() => { loading = false; });
     }
     return {
       get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy; }, get mesh() { return inner?.mesh; }, get lines() { return inner?.lines || []; },

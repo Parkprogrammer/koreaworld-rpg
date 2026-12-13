@@ -110,11 +110,15 @@ export const HILL_WALKS = [['Yudalsan', 34.7905, 126.3745, 700]];
 // are short pieces, so at the promenade weight its share came to about 7 walkers over the 500 m chunk at 20 h (1 within 80 m).
 // ESTIMATED (no visitor counts)
 export const HILL_K = 3;
+// [BLDG-B] more sea and river walks visited all day (ATTR_WALKS pinned by tests/regional-plates-day-walks.mjs): the Soyanggang Skywalk,
+// Chuncheon (OSM viewpoint node 9706460617, ODbL), on the river walk of public/props/river-walks.json (lead request 2026-12-13,
+// 37.8950,127.7200: 0 people at every hour). ESTIMATED radius, the ATTR_DAY curve
+export const ATTR_WALKS_MORE = [['Soyanggang Skywalk', 37.8946, 127.7235, 450]];
 export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 5, 5, 4.5, 3.5, 2.5, 1.5, 1.2, 1, 1], ATTR_WE = 1.2, ATTR_FADE = 300;
 // the attraction weight (0..1) at world (x, z); O: the manifest origin
 export function attrW(x, z, O) {
   let w = 0;
-  for (const [, la, lo, r] of [...ATTR_WALKS, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
   return w > 0 ? w : 0;
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
