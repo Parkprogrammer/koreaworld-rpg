@@ -4,6 +4,7 @@ const { abs, floor, min, max, hypot } = Math;
 const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
 const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 const LIMIT = 4096; // additional vertices per chunk
+const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
 
 // Clip in marking coordinates. The third coordinate is elevation, interpolated on
@@ -20,6 +21,100 @@ function clip(poly, out, length, axis, sign, limit) {
     a=b; da=db;
   }
   return n;
+}
+
+// Opposite carriageways sometimes survey one yellow stripe twice with
+// different longitudinal cuts. Require both reversed endpoints within 60 cm
+// and the full centreline within one paint half-width. Never pair split lines.
+function reverseCentre(centres, row, len) {
+  const [x,z,u,v,,type]=row;
+  for (let i=floor(x-.6); i<=floor(x+.6); i++) for (let j=floor(z-.6); j<=floor(z+.6); j++) {
+    const p=centres.get(cell(i,j));
+    if (!p || p[5]!==type || hypot(p[2]-x,p[3]-z)>.6 || hypot(p[0]-u,p[1]-v)>.6) continue;
+    const dx=u-x, dz=v-z;
+    if (abs((p[2]-x)*dz-(p[3]-z)*dx)<=.08*len &&
+        abs((p[0]-u)*dz-(p[1]-v)*dx)<=.08*len) return true;
+  }
+  centres.set(cell(floor(u),floor(v)),row);
+  return false;
+}
+
+// A tile can list the middle of a B2 stripe before its start. Resolve directed,
+// unbranched chains independently of row order. At a 500 m chunk seam both
+// neighbours have the crossing segment in their halo, but not always the same
+// preceding metres. Align their dash origin at each shared segment.
+function dashPhases(rows) {
+  const n=min(rows?.length||0,1200), starts=new Map(), ends=new Map();
+  const phase=new Float64Array(n), lengths=new Float64Array(n), next=new Int16Array(n);
+  const stretch=new Float32Array(n), first=new Uint8Array(n), seen=new Set(), centres=new Map();
+  phase.fill(-1);
+  const key=(x,z)=>Math.round(x*10)*20000000 + Math.round(z*10);
+  for (let i=0; i<n; i++) {
+    if (!rows[i]) continue;
+    const [x,z,u,v,k,t]=rows[i];
+    if ((k!==501 && k!==503) || !TYPES.has(t)) continue;
+    // Reverse copies in the survey are not separate branches.
+    const sig=lineKey(x,z,u,v,k,t);
+    if (seen.has(sig)) continue;
+    seen.add(sig);
+    const len=hypot(u-x,v-z);
+    if (!(len>.3 && len<=130)) continue;
+    if (k===501 && (t===111 || t===112) && len>=10 && reverseCentre(centres,rows[i],len)) continue;
+    phase[i]=0;
+    if (t%10===1) continue;
+    const a=key(x,z), b=key(u,v);
+    starts.set(a,starts.has(a) ? -1 : i);
+    ends.set(b,ends.has(b) ? -1 : i);
+    lengths[i]=len;
+    first[i]=1;
+  }
+  for (const [a,i] of starts) {
+    const j=ends.get(a);
+    if (i<0 || !(j>=0)) continue;
+    const p=rows[j], q=rows[i];
+    if (p[4]!==q[4] || p[5]!==q[5]) continue;
+    const dot=(p[2]-p[0])*(q[2]-q[0])+(p[3]-p[1])*(q[3]-q[1]);
+    if (dot<.94*lengths[i]*lengths[j]) continue;
+    next[j]=i+1;
+    first[i]=0;
+  }
+  // The second pass covers closed rings with no head, once each.
+  for (let pass=0; pass<2; pass++) for (let i=0; i<n; i++) if (lengths[i] && (first[i] || pass)) {
+    let arc=0, origin=0, offset=0, prev=-1, last=0;
+    for (let k=i; k>=0; k=next[k]-1) {
+      if (k===i && arc>0) break;
+      const [x,z,u,v]=rows[k];
+      if (floor(x/500)!==floor(u/500) || floor(z/500)!==floor(v/500)) {
+        if (prev<0) offset=origin=arc;
+        else {
+          // A through stripe can cross two tile borders. Fit a whole number
+          // of 8 m periods between them, leaving both shared 40 m halos at
+          // true scale. Only the dash UV changes, never the surveyed path.
+          const span=arc-origin, drift=Math.round(span/8)*8-span;
+          let a=next[prev]-1, d=lengths[prev];
+          while (a!==k && d<lengths[prev]+40) { d+=lengths[a]; a=next[a]-1; }
+          let end=a, room=0;
+          while (end!==k && d+room+lengths[end]<=arc-last-40) {
+            room+=lengths[end];
+            end=next[end]-1;
+          }
+          if (room>0 && abs(drift)<=.04*room) {
+            for (let j=a; j!==end; j=next[j]-1) stretch[j]=drift/room;
+            origin=arc;
+          }
+        }
+        prev=k; last=arc;
+      }
+      arc+=lengths[k];
+    }
+    arc=(8-offset%8)%8;
+    for (let k=i; k>=0 && lengths[k]; k=next[k]-1) {
+      phase[k]=arc;
+      arc=(arc+lengths[k]*(1+stretch[k]))%8;
+      lengths[k]=0;
+    }
+  }
+  return {phase,stretch};
 }
 
 export function applyHdPaint(road, hd, deckStart, bridges=[]) {
@@ -86,7 +181,40 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   const poly = new Float64Array(24), scratch = new Float64Array(24);
   const vertices = new Map(), ring = new Int32Array(8), touched = [];
   const out = { pos:[], norm:[], col:[], uv:[], detail:[], idx:[] };
-  let serial = 0, phase = 0;
+  let serial = 0, phase = 0, adjust = 0;
+  // Interior ribbon cuts waste the vertex budget on long, flat lane stripes.
+  // A fully supported stripe can be one quad only if all clipped heights are
+  // coplanar to within a millimetre. Keep every cut over crowns and bends.
+  const corners = new Float64Array(4);
+  function planarStripe(start,startI,x,z,ux,uz,hw,hdp) {
+    let bits=0;
+    for (let i=start; i<out.detail.length; i++) {
+      const u=out.uv[2*i], v=out.uv[2*i+1]-phase-hdp;
+      if (abs(abs(u)-hw)>1e-6 || abs(abs(v)-hdp)>1e-6) continue;
+      const k=(u>0?1:0)+(v>0?2:0);
+      bits|=1<<k;
+      corners[k]=out.pos[3*i+1];
+    }
+    if (bits!==15) return;
+    const cu=(corners[1]-corners[0])/(2*hw), cv=(corners[2]-corners[0])/(2*hdp);
+    for (let i=start; i<out.detail.length; i++) {
+      const y=corners[0]+(out.uv[2*i]+hw)*cu+(out.uv[2*i+1]-phase)*cv;
+      if (abs(y-out.pos[3*i+1])>.001) return;
+    }
+    out.detail.length=start+4;
+    out.pos.length=out.norm.length=out.col.length=(start+4)*3;
+    out.uv.length=(start+4)*2;
+    for (let k=0;k<4;k++) {
+      const u=k&1?hw:-hw, v=k&2?hdp:-hdp, j=start+k;
+      out.pos[3*j]=x+uz*u+ux*v;
+      out.pos[3*j+1]=corners[k];
+      out.pos[3*j+2]=z-ux*u+uz*v;
+      out.uv[2*j]=u; out.uv[2*j+1]=phase+v+hdp;
+    }
+    const a=d.length+start;
+    out.idx.length=startI;
+    out.idx.push(a,a+2,a+3,a,a+3,a+1);
+  }
   function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
@@ -165,11 +293,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       }
     }
     const ratio = area/(4*hw*hdp);
+    if (mask && !invalid && abs(ratio-1)<1e-6 && out.detail.length>start+4)
+      planarStripe(start,startI,x,z,ux,uz,hw,hdp);
     if (invalid || ratio<.48 || ratio>1.18 || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT) {
       out.pos.length=out.col.length=out.norm.length=start*3;
       out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
       return false;
     }
+    if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
+      out.uv[j]+=(out.uv[j]-phase)*adjust;
     // Surface shaders use the blue channel as per-vertex fallback paint suppression bits.
     for (const j of touched) c[j*3+2] = (c[j*3+2]|0) | mask;
     return true;
@@ -191,10 +323,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       }
     }
   }
-  // Distances are in metres. Continue the dash phase across simplified segments
-  // sharing a surveyed endpoint, including the invisible part beyond this mesh.
-  const tails = new Map();
-  const endpoint = (x,z) => Math.round(x*10)*20000000 + Math.round(z*10);
+  const {phase:dash,stretch}=dashPhases(hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
     const rows = hd[key];
     if (!rows) continue;
@@ -203,10 +332,13 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       const row = rows[i];
       if (!row || row.length<4) continue;
       const [a,b,u,v,w,h] = row;
-      const sig = key === 'crossings' || key === 'bumps' ? [a,b,abs(u),abs(v),w,h].join(',') :
-        a<u || a===u && b<v ? [a,b,u,v,w,h].join(',') : [u,v,a,b,w,h].join(',');
-      if (seen.has(sig)) continue;
-      seen.add(sig);
+      if (key==='lanes') {
+        if (dash[i]<0) continue;
+      } else {
+        const sig=key==='stops' ? lineKey(a,b,u,v,w,h) : [a,b,abs(u),abs(v),w,h].join(',');
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+      }
       if (key === 'crossings' || key === 'bumps') {
         const zebra = key === 'crossings';
         if (!(w >= 1 && h >= .3 && h <= 10 && w >= h)) continue;
@@ -219,10 +351,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (len<1 || !stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) continue;
           clearPads(x,z,-dz,dx,len/2,false);
         } else {
-          if ((w!==501 && w!==503) || !TYPES.has(h)) continue;
-          const tail = tails.get(endpoint(a,b));
-          phase = tail?.kind === w && tail.type === h ? tail.arc : 0;
-          tails.set(endpoint(u,v), {kind:w,type:h,arc:(phase+len)%8});
+          phase=dash[i]; adjust=stretch[i];
           const color = floor(h/100)===1 ? YELLOW : WHITE;
           const mask = w===501 ? 2 : 4;
           if (floor(h/10)%10 === 2) {

@@ -45,6 +45,13 @@ for (const b of HAN_BRIDGE_PROFILES) {
       const [ex, ez] = P(sEnd), endGap = deckYAt(d, sEnd) - H(ex, ez);
       const [fx, fz] = P(sEnd + dir * 8), footGap = deckYAt(d, sEnd + dir * 8) - H(fx, fz);
       if (d.abutA && dir === 1 || d.abutB && dir === -1) { fails.push(`${b.name} 교대 처리(접지 실패)`); continue; }
+      if (b.name==='원효대교' && dir===-1) {
+        assert.ok(endGap>6 && footGap>6);
+        assert.equal(sEnd,1380);
+        for (const s of [sEnd-8,sEnd]) assert.equal(deckYAt(d,s),28.6);
+        joined++;
+        continue;
+      }
       // The north end of Cheongdam joins two elevated roads and two
       // elevated tracks. Check the matching deck grade there instead of
       // requiring both viaducts to terminate on the terrain underneath.

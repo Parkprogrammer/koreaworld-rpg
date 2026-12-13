@@ -53,7 +53,7 @@ function mkBuf(hasUv, hasN) {
     for (let i = 0; i < 4; i++) {
       p.push(...Q[i]); c.push(r, g, b);
       if (n) n.push(...N);
-      if (u) u.push(U ? U[i * 2] : 0.025, U ? U[i * 2 + 1] : 0.025);
+      if (u) u.push(U ? U[i * 2] : 4 / 512, U ? U[i * 2 + 1] : 0.025);
     }
     ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
   };
@@ -177,7 +177,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       for (let i=1;i<jamsilSide.length;i++) {
         const [a,l,y]=jamsilSide[i-1], [z,r,h]=jamsilSide[i];
         const A=(o,v=0)=>pt(a,l+o,y+v-jamsilEntryDrop(a,o)), B=(o,v=0)=>pt(z,r+o,h+v-jamsilEntryDrop(z,o));
-        Dq(A(-3.6),A(3.6),B(3.6),B(-3.6),0xffffff,[0,1,0],Array(8).fill(.64));
+        Dq(A(-3.6),A(3.6),B(3.6),B(-3.6),0xffffff,[0,1,0],Array(8).fill(.32));
         Dq(A(-3.6,-1.4),A(3.6,-1.4),B(3.6,-1.4),B(-3.6,-1.4),CD,[0,-1,0]);
         for (const s of S) {
           const d=3.6*s;
@@ -258,7 +258,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       const R = KR.map(([s, y]) => prof.map(([l, dy]) => pt(s, l, y + dy)));
       for (let i = 0; i + 1 < R.length; i++) {
         const v0 = KR[i][0] / 20, v1 = KR[i + 1][0] / 20;
-        const u0 = bi===11 ? .53125 : .03125, u1 = u0+.46875;
+        const u0 = (8 + 128 * (bi===11 ? 1 : bi===8 ? 2 : bi===9 ? 3 : 0)) / 512, u1 = u0 + 120/512;
         for (let j = 0; j < 4; j++) {
           const k = (j + 1) & 3;
           Dq(R[i][j], R[i + 1][j], R[i + 1][k], R[i][k], cols[j], [nx * (prof[j][0] + prof[k][0]), prof[j][1] + prof[k][1] + d.t, nz * (prof[j][0] + prof[k][0])], road && !j ? [u0,v0,u0,v1,u1,v1,u1,v0] : 0);
@@ -277,7 +277,7 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
         else {
           // Reuse the asphalt texel so the median opening matches the road.
           const a = K[k-1][0], z = K[k][0], h = d.D+.018;
-          Dq(pt(a,4,h),pt(z,4,h),pt(z,-4,h),pt(a,-4,h),0xffffff,[0,1,0],Array(8).fill(.64));
+          Dq(pt(a,4,h),pt(z,4,h),pt(z,-4,h),pt(a,-4,h),0xffffff,[0,1,0],Array(8).fill(.32));
           const dir = a < 500 ? 1 : -1;
           const turn = t => pt((a+z)/2 + dir*(9*Math.cos(t)-8),dir*9*Math.sin(t),h+.025);
           for (let t=-1.4;t<1.4;t+=.35) Dp(turn(t),turn(t+.16),.17,.02,W);
@@ -293,6 +293,11 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       }
       if (bi === 11) {
         for (const s of [80,144,208,272,336,400,568,640,712,784,856,928]) pier(s,deckYAt(d,s)-d.t,d.w*.86,1,hD);
+      } else if (bi===8 || bi===9) {
+        // Estimated stations. Leave both lower expressway carriageways open.
+        const place = s => pier(s,deckYAt(d,s)-d.t,d.w*.72,d.w>=26,hD);
+        run(-26,1100,88,place);
+        for (const s of bi===8 ? [1110,1208,1320,1390] : [1110,1195,1324]) place(s);
       } else if (!di && !L) { run(d.sa + 24, d.sb - 16, bi === 4 ? 120 : 88, s => pier(s, deckYAt(d, s) - d.t, d.w * 0.72, d.w >= 26, hD)); rPiers(d, d.w >= 26, hD); }
     });
 
@@ -388,17 +393,32 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   // 아스팔트,황색복선 중앙선,백색점선 차선,보도 절차 텍스처 (x<8 순백 = 정점색 콘크리트/교각 공용)
   let deckTex = null;
   if (typeof document !== 'undefined') {
-    const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
+    const cv = document.createElement('canvas'); cv.width = 512; cv.height = 128;
     const g = cv.getContext?.('2d');
     if (g) {
       // 아스팔트는 지상 청크 도로와 같은 톤(접속부 이음새 제거), 차선은 서울 일반도로 규격에 가깝게 6 m 칠,14 m 띄움(텍스처 v 1 = 20 m)
-      for (const [c, w, xs] of [['#fff', 8, [0]], ['#a9abb3', 120, [8]], ['#34383f', 100, [18]], ['#6c6f78', 1, [17, 118]], ['#d9dbe0', 1, [20, 116]], ['#e3b23a', 1, [66, 69]]]) { g.fillStyle = c; xs.forEach(a => g.fillRect(a, 0, w, 256)); }
-      g.fillStyle = '#d9dbe0'; for (const a of [34, 50, 85, 101]) g.fillRect(a, 40, 1, 77);
+      for (const [c, w, xs] of [['#fff', 8, [0]], ['#a9abb3', 120, [8]], ['#34383f', 100, [18]], ['#6c6f78', 1, [17, 118]], ['#d9dbe0', 1, [20, 116]], ['#e3b23a', 1, [66, 69]]]) { g.fillStyle = c; xs.forEach(a => g.fillRect(a, 0, w, 128)); }
+      g.fillStyle = '#d9dbe0'; for (const a of [34, 50, 85, 101]) g.fillRect(a, 20, 1, 38);
       // A second 120 px strip for Hangang Bridge, four lanes per direction.
-      g.drawImage(cv,0,0,128,256,128,0,128,256);
-      g.fillStyle = '#34383f'; g.fillRect(150,0,92,256);
-      g.fillStyle = '#e3b23a'; for (const a of [189,202]) g.fillRect(a,0,1,256);
-      g.fillStyle = '#d9dbe0'; for (const a of [160,170,180,211,221,231]) g.fillRect(a,40,1,77);
+      g.drawImage(cv,0,0,128,128,128,0,128,128);
+      g.fillStyle = '#34383f'; g.fillRect(150,0,92,128);
+      g.fillStyle = '#e3b23a'; for (const a of [189,202]) g.fillRect(a,0,1,128);
+      g.fillStyle = '#d9dbe0'; for (const a of [160,170,180,211,221,231]) g.fillRect(a,20,1,38);
+      // A2 centre spacing is about 3.25 m. Four strips share one atlas.
+      // Solid yellow on the median side, white outside, 6 m dashes on a 20 m repeat.
+      for (const [mid,width,n,inside] of [[324,46,5,3.5],[452,22,2,.7]]) {
+        const px=120/width;
+        g.fillStyle='#a9abb3'; g.fillRect(mid-68,0,136,128);
+        for (const side of [-1,1]) {
+          const x=k=>mid+side*(inside+3.25*k)*px;
+          g.fillStyle='#34383f'; g.fillRect(x(0)-side,0,x(n)-x(0)+side*2,128);
+          for (let k=0;k<=n;k++) {
+            g.fillStyle=k ? '#d9dbe0' : '#e3b23a';
+            const dash=k>0 && k<n;
+            g.fillRect(Math.floor(x(k)),dash?20:0,1,dash?38:128);
+          }
+        }
+      }
       deckTex = new THREE.CanvasTexture(cv);
       deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.colorSpace = THREE.SRGBColorSpace; deckTex.anisotropy = 4;
     }

@@ -43,7 +43,8 @@ export function makeMap(manifest, streamer = null, cfg) {
 
   const seoulLc = mkCov(getTerrainOverview?.(), B);
   const inBox = (b, x, z) => x >= b.x0 && x <= b.x1 && z >= b.z0 && z <= b.z1, inB = (x, z) => inBox(B, x, z);
-  const roads = manifest.mapRoads || [], O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
+  let roads = manifest.mapRoads || [];
+  const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
   const merged = [], seenD = new Set();
   for (const p of manifest.places || []) { merged.push(p); if (p.kind === 'place') seenD.add(p.name); }
   for (const d of SEOUL_DONGS || []) if (!seenD.has(d.name)) {
@@ -221,6 +222,16 @@ export function makeMap(manifest, streamer = null, cfg) {
       return new Promise(r => { pickRes = r; api.toggleBig(); if (hintEl) hintEl.textContent = '🎯 ' + title + ': 지도를 누르거나 장소를 검색하세요 (Esc 취소)'; });
     },
     bigOpen: false, onPick: null, onSearch: null, onExtend: null, pool, ext, mk, extendKorea, syncCommunity, setScope,
+    addRoadLinks(links) {
+      if (!links.length || roads !== manifest.mapRoads) return;
+      // Traffic loads after the minimap. Share its tunnel and ramp geometry
+      // without appending it a second time to the original manifest.
+      roads = roads.concat(links);
+      for (const r of links) idxRoad(r);
+      roadSeen = new Int32Array(Mx(64, roadRecs.length));
+      bigBases.delete(S[21]); bigBases.delete(S[22]);
+      if (api.bigOpen) { bigX = undefined; api.drawBig(curSt, true); }
+    },
     get scope() { return scope; },
     drawMini(st, _cam = null, force = false) {
       if (!st?.pos || !Number.isFinite(st.pos.x) || !Number.isFinite(st.pos.z)) return;

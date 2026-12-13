@@ -286,6 +286,17 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   // to mapped carriageways (tests/han-bank-graph.mjs), including 5 m padding.
   sw0 = ({한강대교:76, 영동대교:88, 잠실철교:0})[name] ?? sw0;
   sw1 = ({동호대교:965, 광진교:979, 당산철교:1029})[name] ?? sw1;
+  // NGII HD Map A2 links (VWorld WFS, KOGL Type 1). Keep the
+  // perpendicular Gangbyeonbuk-ro links outside the duplicate-road mask.
+  // The abutment heights are fitted to the in-game terrain and viaducts.
+  if (name === '마포대교') {
+    sw1=1120;
+    Object.assign(decks[0],{D:21.7,sA:-75,yA:13.3,sa:90,sb:1260,sB:1448,yB:15.2,gA:.055,gB:.05});
+  }
+  if (name === '원효대교') {
+    sw1=1240;
+    Object.assign(decks[0],{D:24,sA:-113,yA:15.8,sa:70,sb:1150,sB:1380,yB:28.6,gA:.054,gB:-.04,viaductB:true});
+  }
   if (name === '한강대교') Object.assign(decks[0], {
     sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });

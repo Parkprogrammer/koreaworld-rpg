@@ -439,32 +439,73 @@ const isRail = i => (1 << i) & 0x100442;
 // 오히려 끊긴 것이다. 교량 끝 바깥에서 별도 워커가 그린 접속로 양방향을 검사한다.
 // 비교 기준은 보통 교대와 같다. 교량 자체를 지지면으로 다시 읽지 않도록 끝 밖만 조회한다.
 async function checkElevatedJoin(b, deck) {
-  const { ChunkCollider } = await import('../src/streamer.js');
-  const coll = new ChunkCollider();
+  const { ChunkCollider, createDeckSampler, pickY } = await import('../src/streamer.js');
+  const coll = new ChunkCollider(), loaded = new Map();
   let res;
   globalThis.self = {postMessage: m => { res = m; }};
-  await import('../src/chunk-worker.js?elevated-join');
+  await import('../src/chunk-worker.js?elevated-join='+b.bi);
   await self.onmessage({data:{type:'init', grid:manifest.grid, overview:OV, hanBridges,
     roofPalette:ROOF_PALETTE, tables:WORKER_TABLES, structs:ab(path.join(ROOT,'public/data/road-structures.bin')),
     sm:new URL('../public/structs/road-structs.js',import.meta.url).href}});
   assert.equal(res.type,'ready');
-  for (const [tx,tz] of [[14,7],[15,7],[15,8],[15,6],[16,6]]) {
+  for (const [tx,tz] of b.bi===9 ? [[-5,8],[-5,7]] : [[14,7],[15,7],[15,8],[15,6],[16,6]]) {
     const key = tx + ',' + tz;
     self.onmessage({data:{type:'build', key, id:tx, lod:'near', buffer:ab(path.join(CH,`c_${tx}_${tz}.bin`)),
       demBuf:ab(path.join(CH,`height_${Math.floor(tx/2)}_${Math.floor(tz/2)}.bin`))}});
     assert.equal(res.type,'built');
     coll.setRoad(key,res.road);
+    coll.setChunk(key,res.coll);
+    loaded.set(key,{tx,tz,lod:'near',rs:res.roadSegs});
   }
   const end = deckYAt(deck,deck.sB);
-  for (const off of [-8,0,8]) {
+  const at = (t,l) => {
+    const s=deck.sB+t, off=l+hanBridges[b.bi].off[deck.sB];
+    return [b.x1+b.ux*s+b.nx*off,b.z1+b.uz*s+b.nz*off];
+  };
+  if (b.bi===9) {
+    for (const lane of [-5.6,-2.3,2.3,5.6]) {
+      let prev=end;
+      for (let t=-8;t<=8;t+=.25) {
+        const [x,z]=at(t,lane), y=coll.roadAt(x,z,prev+.8,prev);
+        assert.ok(Math.abs(y-prev)<.15 && Math.abs(y-end)<.4,'원효대교 북단 고가 단차 '+[lane,t,y]);
+        assert.ok(!coll.push({x,z},1.606,y+.6),'원효대교 북단 진출 충돌 '+[lane,t]);
+        prev=y;
+      }
+    }
+    return;
+  }
+  // 북단의 만곡축은 직선축 동쪽 3 m다. 양쪽 난간 안에서 보이는
+  // 8 m 연장부 전체를 훑어 중앙부의 좁은 틈과 바깥 차로도 검사한다.
+  for (let off=-13; off<=13; off+=.25) {
     let prev = end;
     for (let t=.25; t<=8; t+=.25) {
-      const s = deck.sB+t, x = b.x1+b.ux*s+b.nx*off, z = b.z1+b.uz*s+b.nz*off;
+      const [x,z] = at(t,off);
       const y = coll.roadAt(x,z,end+.8,end);
       assert.ok(Math.abs(y-prev) <= .35 && Math.abs(y-end) <= .8, '청담대교 북단 고가 단절 '+[off,t,y,prev]);
       prev = y;
     }
   }
+  // 7.5 m 능동로 램프로 합류하는 차의 이전 높이로 천장과 난간 충돌을 판정한다.
+  const sample=createDeckSampler(loaded,()=>loaded.size);
+  for (const lane of [9.75,10.5,12]) {
+    let y=end;
+    for (let i=1;i<=650;i++) {
+      const t=i/10, u=Math.max(0,Math.min(1,(t-8)/38));
+      const [x,z]=at(t,lane+(4.5-lane)*u*u*(3-2*u));
+      assert.ok(!coll.push({x,z},1.7,y+.6) && coll.roadCeilAt(x,z,y,y+1.45)>=y+1.45,
+        '청담대교 북단 진출 충돌 '+[lane,t,x,z]);
+      const next=pickY(coll.roadAt(x,z,y+3.2,y),sample(x,z,y,3.2),y);
+      assert.ok(Math.abs(next-y)<.15,'청담대교 능동로 합류 단차 '+[lane,t,y,next]);
+      y=next;
+    }
+    assert.ok(y>end+1.7 && y<end+2,'능동로 램프 이탈 '+[lane,y]);
+  }
+  const [x,z]=at(8,10.5), ground=H(x,z), lower=coll.roadAt(x,z,ground+.5,ground);
+  assert.ok(Math.abs(lower-ground)<.2 && !coll.push({x,z},1.7,lower+.6),'청담대교 하부 지상로');
+  const ceiling=coll.roadCeilAt(x,z,lower,end);
+  assert.ok(ceiling-lower>4.5 && ceiling<end,'청담대교 하부 통과 높이 '+[lower,ceiling]);
+  const [rx,rz]=at(4,14.5);
+  assert.ok(coll.push({x:rx,z:rz},1.7,end+.6),'청담대교 진출부 바깥 난간');
 }
 let hanAlignedBridges = 0, hanBadEnds = 0, hanMaxEndDive = 0;
 for (const b of HAN) {
@@ -474,7 +515,7 @@ for (const b of HAN) {
     const fx = b.x1 + b.ux * (sEnd + dir * 8), fz = b.z1 + b.uz * (sEnd + dir * 8);
     const endGap = deckYAt(d0, sEnd) - H(ex, ez);
     const footGap = deckYAt(d0, sEnd + dir * 8) - H(fx, fz);
-    if (b.bi === 18 && dir === -1) await checkElevatedJoin(b, d0);
+    if ((b.bi === 18 || b.bi === 9) && dir === -1) await checkElevatedJoin(b, d0);
     else if (endGap > 0.35 || footGap > 0.8) hanBadEnds++;
     if (!isRail(b.bi) && b.bi >= 2 && b.bi <= 24) hanMaxEndDive = Math.max(hanMaxEndDive, -endGap);
   }
