@@ -5,7 +5,10 @@ export function seoulHour(ms = Date.now()) {
   return ((((t + 9 * 36e5) % 864e5) + 864e5) % 864e5) / 36e5;
 }
 
-export function sessionTime(game) {
+// 기본 경계(6.5시, 19.5시)는 해 시각을 모를 때만. phase(h)가 있으면 그 날 그 자리의 실제 해 뜨고 지는 시각(public/lib/sun-times.js
+// sunPhase, 혼자 할 때 시민 생활 시계와 같은 기준): 겨울 18시는 밤, 여름 19시는 아직 노을.
+export const fixedPhase = nh => nh < 6.5 || nh >= 19.5 ? 'night' : nh < 10 ? 'morning' : nh < 17 ? 'noon' : 'sunset';
+export function sessionTime(game, phase = null) {
   let previous, solo, debug;
   // 교통, 상점과 시민이 쓰는 시각. 혼자 할 때만 기존 테스트 시각을 설정할 수 있다.
   Object.defineProperty(game, 'hour', {
@@ -32,7 +35,8 @@ export function sessionTime(game) {
     }
     const nh = ((h % 24) + 24) % 24;
     // 시민 일과와 같은 네 시간대. 경계를 넘을 때만 환경맵을 새로 만든다.
-    previous = nh < 6.5 || nh >= 19.5 ? 'night' : nh < 10 ? 'morning' : nh < 17 ? 'noon' : 'sunset';
+    let ph = null; try { ph = phase?.(nh); } catch {}
+    previous = ph === 'night' || ph === 'morning' || ph === 'noon' || ph === 'sunset' ? ph : fixedPhase(nh);
     if (env.tod !== previous) env.syncTime(previous);
   };
 }

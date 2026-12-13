@@ -688,6 +688,9 @@ Object.defineProperty(G, 'interact', { get: () => R.interact });
 const pFbs = [landmarks, fleet, avatar, traffic, weather, subway, quests, mobile, zones];
 UI.prx.forEach(([k], i) => Object.defineProperty(G, k, { get: () => R[k] || pFbs[i] }));
 UI.gK.forEach(k => Object.defineProperty(G, k, { get: () => R[k] }));
-const syncTime = sessionTime(G);
+// 함께 하기 하늘도 그 자리 실제 해 시각으로 (번들 밖 lib/sun-times.js, 받기 전에는 고정 경계)
+let sunPh = null;
+import(/* @vite-ignore */ new URL('lib/sun-times.js', D.baseURI).href).then(m => { sunPh = m.sunPhase; }, () => {});
+const syncTime = sessionTime(G, h => { const ll = sunPh && toLL(P.x, P.z); return ll && sunPh(h, ll[0], ll[1]); });
 window.__game = G;
 G.loadCities = ensureCity; // 퀘스트 창 '전국 도시' 탭이 같은 것(safeTeleport)을 씀
