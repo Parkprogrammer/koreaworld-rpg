@@ -43,11 +43,14 @@ roads.set('0,0', replacement);
 tick(true);
 assert.equal(clock, 3);
 assert.deepEqual(starts, ['0,0', '0,0']);
-while (!cache.size && clock < 10) tick(true);
-assert.equal(cache.get('0,0').pk, replacement);
+// One more tick for the final link after the four geometry steps.
+for (let i = 0; i < 3; i++) assert.equal(tick(true), false);
+assert.equal(cache.size, 0);
 assert.equal(paths.at(0, 0), undefined, 'geometry alone is not a walkable route');
-tick(true);
+assert.equal(tick(true), false);
+assert.equal(cache.size, 0);
 assert.equal(tick(true), true);
+assert.equal(cache.get('0,0').pk, replacement);
 const walker = paths.at(0, 0).chs[0];
 assert.deepEqual(walker.peers, []);
 while (!cache.has('1,0') && clock < 20) tick(true);
@@ -84,9 +87,10 @@ assert.equal(paths.active(42, 0).length, 2);
 // A slow first render may allow an extra slice. No timer may publish an
 // unfinished network, run in a hidden tab or revive a discarded scene.
 const timers = new Map(), oldSet = globalThis.setTimeout, oldClear = globalThis.clearTimeout;
-const oldDocument = globalThis.document;
+const oldDocument = globalThis.document, oldScheduler = globalThis.scheduler;
 try {
   globalThis.document = { hidden: false };
+  globalThis.scheduler = undefined;
   globalThis.setTimeout = (fn, delay, task) => {
     timers.set(task, () => {
       timers.delete(task);
@@ -105,20 +109,50 @@ try {
   assert.equal(clock - start, 51);
   document.hidden = true;
   run();
-  assert.equal(clock - start, 101);
+  assert.equal(clock - start, 59);
   assert.equal(timers.size, 0);
   document.hidden = false;
   tick(true);
   run();
+  run();
+  assert.equal(timers.size, 0, 'junctions finish without waiting for another render');
   assert.equal(cache.size, 0);
   assert.equal(paths.at(0, 0), undefined);
-  tick();
+  assert.equal(tick(), true, 'publish on the very next simulation tick');
+  assert.equal(paths.at(0, 0), cache.get('0,0'));
   assert.equal(cache.size, 1);
   paths.clear();
   tick();
   paths.clear();
   assert.equal(timers.size, 0);
+  const background = [];
+  globalThis.scheduler = { postTask(fn, options) {
+    assert.equal(options.priority, 'background');
+    background.push(fn);
+  } };
+  tick();
+  run();
+  assert.equal(background.length, 1);
+  roads.set('0,0', {});
+  const stale = clock;
+  background.shift()();
+  assert.equal(clock, stale, 'discard a background task when the road changes');
+  tick();
+  run();
+  paths.clear();
+  background.shift()();
+  assert.equal(background.length, 0);
+  assert.equal(cache.size, 0);
+  tick();
+  run();
+  for (let i = 0; i < 6 && background.length; i++) background.shift()();
+  assert.equal(background.length, 0, 'background work stops before publishing');
+  assert.equal(paths.at(0, 0), undefined);
+  assert.equal(tick(), true);
+  assert.equal(paths.at(0, 0).pk, road(0, 0));
 } finally {
+  if (oldScheduler === undefined) delete globalThis.scheduler;
+  else globalThis.scheduler = oldScheduler;
   globalThis.setTimeout = oldSet;
   globalThis.clearTimeout = oldClear;
   if (oldDocument === undefined) delete globalThis.document;
