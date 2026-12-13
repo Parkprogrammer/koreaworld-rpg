@@ -1,5 +1,6 @@
 import { hypot } from '../lib/hyp.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
+import { collectDay } from '../traffic-ext/night-services.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
@@ -90,7 +91,8 @@ export function createStreetTraffic() {
   function garbage(tr, dt) {
     // [BLDG-B] regional cities run their garbage trucks by the in-game hour (public/traffic-ext/night-services.js): stand aside there
     if (tr.regional) { for (const ag of tr.agents) if (ag.kind === 'garbage' && ag._c0 !== undefined) ag.c0 = ag._c0; return; }
-    const night = G().env?.tod === 'night';
+    // 일요일, 공휴일 새벽에는 수거하지 않는다 (traffic-ext/night-services.js collectDay, 추정)
+    const night = G().env?.tod === 'night' && collectDay();
     for (const ag of tr.agents) {
       if (ag.kind !== 'garbage') continue;
       ag._c0 ??= ag.c0;
