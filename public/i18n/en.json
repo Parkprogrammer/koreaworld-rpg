@@ -10275,5 +10275,7 @@
   "청주 종합운동장": "Cheongju Sports Complex Stadium",
   "강릉 종합운동장": "Gangneung Sports Complex Stadium",
   "자외선 지수(오늘 최고)": "UV index (today's peak)",
-"매우 높음": "Very high"
+"매우 높음": "Very high",
+"황사, 지금 {s} PM10 {m}, PM2.5 {a}": "Yellow dust, {s} now PM10 {m}, PM2.5 {a}",
+"농도는 실시간 모형값(Open-Meteo)입니다. 미세먼지(PM10)가 나쁨 이상인데 초미세먼지 비율이 낮아 굵은 흙먼지(황사)로 보입니다(게임 추정, 기상청 황사 관측과 다를 수 있음). 실제 황사 정보는 기상청 날씨누리, 농도는 에어코리아에서 확인하세요. 밖에서는 마스크를 쓰고 돌아오면 손과 얼굴을 씻으세요.": "Concentrations are live model values (Open-Meteo). PM10 is bad or worse while the fine-dust share is low, so this looks like coarse yellow dust (a game estimate that may differ from KMA yellow dust observations). Check KMA Weather Nuri for real yellow dust information and AirKorea for concentrations. Wear a mask outside and wash your hands and face when you get back."
 }

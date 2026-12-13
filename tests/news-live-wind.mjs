@@ -20,11 +20,11 @@ const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.u
 assert.match(wx, /current=[^&]*apparent_temperature/); assert.match(wx, /liveData\.feelsLive = typeof cur\.apparent_temperature === 'number'/);
 // 4. 실황 미세먼지 나쁨, 매우 나쁨(lib/air-grade.js, 환경부 등급)이면 실제 수치 글, 놀이 뿌연 날은 예전 글
 assert.match(src, /import \{ aqGrade \} from '\.\.\/lib\/air-grade\.js';/);
-assert.match(src, /k = !live \? 'wxHaze' : aqGrade\(L\.pm25, L\.pm10\) >= 3 \? 'wxDustV' : aqGrade\(L\.pm25, L\.pm10\) >= 2 \? 'wxDust' : 'wxHaze';/);
+assert.match(src, /k = !live \? 'wxHaze' : W\.dustY \? 'wxYellow' : aqGrade\(L\.pm25, L\.pm10\) >= 3 \? 'wxDustV' : aqGrade\(L\.pm25, L\.pm10\) >= 2 \? 'wxDust' : 'wxHaze';/);
 for (const k of ['wxDust', 'wxDustV']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\} PM2\.5 \{a\}, PM10 \{m\}/); assert.ok(en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /에어코리아/); }
 assert.equal(fmt(find('wxDustV')[1], { s: '대구', a: 40, m: 210 }), '미세먼지 매우 나쁨, 지금 대구 PM2.5 40, PM10 210');
 // 5. 전국에 뜨는 날씨 글에는 서울 한 곳(한강) 이야기를 넣지 않음
-for (const k of ['wxHaze', 'wxHeat', 'wxHeatG', 'wxDust', 'wxDustV', 'wxWind', 'wxCold', 'wxColdG']) assert.doesNotMatch(find(k).join(' '), /한강/, k);
+for (const k of ['wxHaze', 'wxHeat', 'wxHeatG', 'wxDust', 'wxDustV', 'wxYellow', 'wxWind', 'wxCold', 'wxColdG']) assert.doesNotMatch(find(k).join(' '), /한강/, k);
 // 6. 소식이 없을 때 글도 지금 있는 시도
 assert.equal(ev.t.none, '지금은 조용한 {s}입니다.'); assert.ok(en[ev.t.none]);
 assert.equal((src.match(/ui\.note\(fmt\(T\.none, \{ s: mySido\(\) \|\| '서울' \}\)\)/g) || []).length, 3);
@@ -36,4 +36,8 @@ assert.match(src, /else if \(live && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h 
 // 9. 실황 강한 비, 많은 눈: 실제 값 글, 놀이 비, 눈은 예전 글. 같은 줄의 뿌연 날 분기가 살아 있어야 함
 assert.match(src, /k = live && L\.precipMm >= 15 \? 'wxRainL' : 'wxRain'; else if \(mode === 'snow'\) k = live && L\.snowCm >= 1 \? 'wxSnowL' : 'wxSnow'; \/\*[^*]*\*\/ else if \(mode === 'haze'\)/);
 for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k); assert.match(t[1], /지금 \{s\}/); }
+// 10. 황사(weather.dustY: 실황 PM10 나쁨 이상, PM2.5/PM10 0.35 아래)면 황사 글이 먼저
+{ const t = find('wxYellow'); assert.ok(t && en[t[1]] && en[t[2]], 'wxYellow en'); assert.match(t[1], /지금 \{s\} PM10 \{m\}/); assert.match(t[2], /추정/);
+  assert.equal(fmt(t[1], { s: '인천', m: 320, a: 60 }), '황사, 지금 인천 PM10 320, PM2.5 60');
+  assert.match(src, /k === 'wxDustV' \|\| k === 'wxYellow' \? \.8/); }
 console.log('news-live-wind OK');
