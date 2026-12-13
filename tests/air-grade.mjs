@@ -1,0 +1,21 @@
+// 휴대폰 날씨 앱 미세먼지 등급 (public/lib/air-grade.js aqGrade, 환경부 예보 기준)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { aqGrade, AQ_CUT } from '../public/lib/air-grade.js';
+
+assert.equal(aqGrade(10, 20), 0); assert.equal(aqGrade(15, 30), 0, 'edges are still good');
+assert.equal(aqGrade(16, 20), 1); assert.equal(aqGrade(10, 31), 1);
+assert.equal(aqGrade(36, 40), 2, 'PM2.5 36 bad'); assert.equal(aqGrade(20, 81), 2, 'PM10 81 bad');
+assert.equal(aqGrade(76, 40), 3); assert.equal(aqGrade(30, 151), 3, 'yellow dust day: PM10 very bad');
+assert.equal(aqGrade(null, null), 0); assert.equal(aqGrade(40, null), 2);
+// 나쁨 경계가 weather.js DUST_BAD(뿌연 하늘)와 같다
+const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8');
+const m = wx.match(/DUST_BAD = \{ pm25: (\d+), pm10: (\d+) \}/);
+assert.equal(+m[1], AQ_CUT.pm25[1] + 1); assert.equal(+m[2], AQ_CUT.pm10[1] + 1);
+// 배선과 문구
+const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
+const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+assert.match(ph, /import\(\/\* @vite-ignore \*\/ U\('lib\/air-grade\.js'\)\)\.then\(m => \{ aqGrade = m\.aqGrade; \}/);
+assert.match(ph, /aqGrade \? esc\(J\.aqG\[aqGrade\(L\.pm25, L\.pm10\)\]\) \+ ': ' : ''/);
+assert.deepEqual(J.aqG, ['좋음', '보통', '나쁨', '매우 나쁨']); for (const k of J.aqG) assert.ok(en[k], k);
+console.log('air-grade OK');
