@@ -250,6 +250,13 @@ console.log('small-shops OK');
   for (const k of ['worChurch', 'worCath', 'worTemple']) assert.ok(en[J.t[k]], k);
   console.log('small-shops worship OK');
 }
+// 'OO수산', 'OO농산'은 장보기, 'OO화원', 'OO꽃'은 꽃집. 음식점 간판(cat 0)이면 식당(J.notFood): 횟집 'OO수산', 꽃게집은 식당
+{
+  for (const n of ['대성수산', '하나농산', '행복화원', '들꽃이야기']) assert.ok(['grocer', 'flower'].includes(kindOf(n)), n);
+  assert.notEqual(kindOf('꽃게탕집'), 'flower'); assert.notEqual(kindOf('꽃등심'), 'flower');
+  for (const k of ['grocer', 'flower']) assert.ok(J.notFood.includes(k), k);
+  console.log('small-shops market2 OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
