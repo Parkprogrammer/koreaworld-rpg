@@ -83,3 +83,10 @@ console.log('small-shops OK');
   for (const k of ['sport', 'golf', 'bowl', 'climb']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
   console.log('small-shops sport OK');
 }
+// 세차장(carwash, 차를 탄 채로도), 자전거 가게(cycle). 값과 시간은 추정
+{
+  assert.equal(kindOf('셀프세차장'), 'carwash'); assert.equal(kindOf('삼천리자전거 신촌점'), 'cycle'); assert.equal(kindOf('제일카센타'), 'car');
+  assert.ok(J.drive.includes('carwash'));
+  for (const k of ['carwash', 'cycle']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
+  console.log('small-shops carwash OK');
+}
