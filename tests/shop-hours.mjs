@@ -113,7 +113,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(sold(1).includes('붕어빵 3개') && sold(1).includes('군고구마') && !sold(1).includes('찐 옥수수'));
   assert.ok(sold(8).includes('찐 옥수수') && !sold(8).includes('붕어빵 3개') && sold(8).includes('떡볶이'));
   assert.ok(Array.from({ length: 12 }, (_, i) => sold(i + 1).length).every(n => n >= 2), 'something to eat every month');
-  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)/);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon, id = ''\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)/);
   console.log('[PASS] seasonal street food');
 }
 // 영화 관람권: 평일 14,000원, 주말과 공휴일 15,000원 (J.dayPrice, 가게 카드 buy)
@@ -153,7 +153,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.deepEqual(M.night, [22, 9]); assert.deepEqual(M.nightKinds, ['pc', 'kara']);
   assert.ok(J.t.minorNight.includes('{a}') && J.t.minorPub);
   assert.match(ci, /const minor = \(\) => \{ const a = \+g\.npc\?\.\(\)\?\.life\?\.n\?\.age; return a >= 0 && a < 19; \};/);
-  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && noDrink\(name\) && checkOk\(name\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\)\)/);
+  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && noDrink\(name\) && checkOk\(name\) && otcOk\(name, id\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\)\)/);
   assert.ok(ci.indexOf("if (minor() && k === 'pub')") < ci.indexOf('if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);'), 'checked before entering');
   console.log('[PASS] youth protection');
 }

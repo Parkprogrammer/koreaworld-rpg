@@ -205,7 +205,7 @@ console.log('small-shops OK');
 // 세무, 법무, 노무, 변호사 사무소(pro): 평일 9~18시, 이름에 맞는 안내(J.proAdvice)
 {
   delete globalThis.__game;
-  for (const n of ['OO세무회계', 'OO법무사사무소', 'OO노무법인', '법무법인OO']) assert.equal(kindOf(n), 'pro', n);
+  for (const n of ['OO세무회계', 'OO법무사사무소', 'OO노무법인', '법무법인OO', 'C&S세무법인', '마포세무서']) assert.equal(kindOf(n), 'pro', n);
   assert.equal(hoursFor('pro', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
   const pick = n => J.proAdvice.rows.find(([w]) => new RegExp(w).test(n))?.[1];
   assert.equal(pick('OO세무회계'), 'proTax'); assert.equal(pick('OO법무사사무소'), 'proReg'); assert.equal(pick('OO노무법인'), 'proLabor'); assert.equal(pick('법무법인OO'), 'proLaw');
@@ -249,6 +249,22 @@ console.log('small-shops OK');
   assert.equal(pick('OO동성당'), 'worCath'); assert.equal(pick('OO교회'), 'worChurch');
   for (const k of ['worChurch', 'worCath', 'worTemple']) assert.ok(en[J.t[k]], k);
   console.log('small-shops worship OK');
+}
+// 'OO수산', 'OO농산'은 장보기, 'OO화원', 'OO꽃'은 꽃집. 음식점 간판(cat 0)이면 식당(J.notFood): 횟집 'OO수산', 꽃게집은 식당
+{
+  for (const n of ['대성수산', '하나농산', '행복화원', '들꽃이야기']) assert.ok(['grocer', 'flower'].includes(kindOf(n)), n);
+  assert.notEqual(kindOf('꽃게탕집'), 'flower'); assert.notEqual(kindOf('꽃등심'), 'flower');
+  for (const k of ['grocer', 'flower']) assert.ok(J.notFood.includes(k), k);
+  console.log('small-shops market2 OK');
+}
+// 큰 병원(byName er): 따로 메뉴, 경증 응급실 본인부담 90 %(2024-09), 검진과 독감 접종은 그대로
+{
+  assert.equal(subKind('hosp', J, 'OO대학교병원'), 'er');
+  const m = Object.fromEntries(J.menu.er.map(([n, v]) => [n, v]));
+  assert.ok(Object.keys(m).some(n => /응급실.*90 %/.test(n) && m[n] >= 130000 && m[n] <= 220000));
+  assert.ok(m[J.checkup.name] === 0 && J.menu.er.every(([n]) => en[n]));
+  assert.match(J.erInfo.note, /2024-09-13/);
+  console.log('small-shops er OK');
 }
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {

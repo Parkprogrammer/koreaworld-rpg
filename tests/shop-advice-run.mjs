@@ -27,6 +27,7 @@ const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ?
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
 assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: '🏠' }), /약 64만 원/);
 gu = '강남구'; assert.match(await press({ sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }), /약 93만 원/);
+await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }); await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.realtyTip); // 계약 전 확인(등기부, 반환보증, 전입신고)
 assert.equal(await press({ sk: 'acad', name: 'OO수학학원', cat: 3, icon: '✏️' }), J.t.acadCost);
 assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋' }), J.t.dojoCost);
 assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '🧳' }), J.t.travelCost);
@@ -87,8 +88,13 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   Date.now = () => now;
   globalThis.localStorage = {getItem:k => mem.get(k) ?? null,setItem:(k,v) => mem.set(k,v)};
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
-  assert.equal(all('ci-row').length, 1, '낮에는 나가기 없음');
+  // 처음이면 나가기 대신 건설업 기초안전보건교육(낮에도 받을 수 있음)
+  assert.deepEqual(all('ci-row').map(r => r.children[0].textContent), [J.t.jobsAsk, J.t.jobsEduGo], '낮에는 나가기 없음');
   await all('ci-row')[0].onclick(); assert.equal(toasts.at(-1), J.t.jobsEarly);
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
+  await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.jobsEduDone, '처음엔 안전교육'); assert.deepEqual(got, []);
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
+  assert.equal(all('ci-row').length, 1, '이수증이 있어도 낮에는 나가기 없음');
   globalThis.__game.hour = 6;
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
   const rows = all('ci-row'); assert.equal(rows.length, 2); await rows[1].onclick();
@@ -131,6 +137,19 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   Date.now = realNow;
   delete globalThis.localStorage;
   globalThis.__game.hour = 14; wallet.addWon = () => {};
+}
+// 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만은 못 삼
+{
+  const { hoursFor } = await import('../public/lib/shop-hours.js');
+  const rowsAt = async (name, x = 0) => { await ci.run({ kind: 'shop', x, z: 0, d: 1, r: 5, sk: 'conv', name, cat: 1, icon: '🏪', inRoom: true }); return all('ci-row').map(r => r.children[0].textContent).join(' | '); };
+  const med = J.otcMed.names[0];
+  let x = 0; while (hoursFor('conv', J, Date.now(), 'OO편의점@' + x + ',0')?.[0] !== 7) x++;
+  let y = 0; while (hoursFor('conv', J, Date.now(), 'OO편의점@' + y + ',0') !== undefined) y++;
+  assert.ok((await rowsAt('OO편의점', y)).includes(med), '24시간 가게');
+  assert.ok(!(await rowsAt('OO편의점', x)).includes(med), '밤에 닫는 가게');
+  const w0 = worker; worker = { life: { n: { age: 10 } } };
+  assert.ok(!(await rowsAt('OO편의점', y)).includes(med), '만 12세 미만');
+  worker = w0;
 }
 console.log('shop-advice-run OK');
 process.exit(0);

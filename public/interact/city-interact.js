@@ -288,7 +288,9 @@ export async function createCityInteract(g) {
   const checkDone = name => { if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
   // 지방 개인서비스 값(J.svcRegion.kinds: 미용, 목욕, 세탁, 노래방 등): 서울 값 x 그 시도 외식 물가 비(MEAL_BY, 추정). 공공 요금, 진료비, 물건 값은 그대로
   const svcWon = (k, n) => { const r = J.svcRegion?.kinds?.includes(k) ? MEAL_BY[regionSido(st.pos)] ?? 1 : 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
-  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name) && noDrink(name) && checkOk(name)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
+  const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
+  const buy = (k, icon, id = '') => (J.menu[k] || []).filter(([name]) => inSeason(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
     if (ok) checkDone(name);
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
@@ -321,6 +323,7 @@ export async function createCityInteract(g) {
     }};
   }
   // 인력사무소(J.dayLabor): 새벽에 일감을 받아 현장에서 하루 일하면 노임에서 소개 수수료와 고용보험을 떼고 지갑에, 시계는 일 끝 시각으로
+  const EDU_KEY = 'seoulworld-rpg.safety-edu.v1', eduOk = () => { try { return localStorage.getItem(EDU_KEY) === '1'; } catch { return true; } };
   const dayLabor = (c, link) => {
     const L = J.dayLabor, offer = shift();
     const f = Math.round(L.wage * L.fee), e = Math.round(L.wage * L.ei), n = Math.floor((L.wage - f - e) / 10) * 10;
@@ -332,8 +335,10 @@ export async function createCityInteract(g) {
       return h >= L.h[0] && h < L.h[1] ? null : T.jobsEarly;
     };
     const why = reason(offer,hourNow());
-    const rows = [[T.jobsAsk, null, () => { g.toast(why || T.jobsEarly); return true; }]];
-    if (!why) rows.push([fmt(globalThis.__i18n?.tr?.(T.jobsGo) ?? T.jobsGo, { n: n.toLocaleString() }), null, async () => {
+    const rows = [[T.jobsAsk, null, () => { g.toast(why || (eduOk() ? T.jobsEarly : T.jobsEdu)); return true; }]];
+    // 처음이면 건설업 기초안전보건교육(4시간)을 먼저: 이수증은 이 기기에 남김
+    if (!eduOk() && !(+offer.life?.n?.age < L.minAge)) rows.push([T.jobsEduGo, null, () => { try { localStorage.setItem(EDU_KEY, '1'); } catch {} g.npc?.()?.advClock?.(L.eduMin); g.toast(T.jobsEduDone); return true; }]);
+    else if (!why) rows.push([fmt(globalThis.__i18n?.tr?.(T.jobsGo) ?? T.jobsGo, { n: n.toLocaleString() }), null, async () => {
       const q = await g.quests(), work = shift(), h = hourNow();
       if (work.life !== offer.life || work.day !== offer.day) return true;
       const blocked = reason(work,h);
@@ -550,8 +555,8 @@ export async function createCityInteract(g) {
       if (k === 'gallery') return show(c.icon + ' ' + c.name, '', [[T.galleryAsk, null, () => { g.toast(T.gallerySee); return true; }]], link); // 화랑, 박물관: 대개 무료, 월요일 휴관이 많음(WEEKLY)
       if (k === 'acad' || k === 'dojo' || k === 'travel' || k === 'pcfix') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
-      if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }
-      const mk2 = subKind(k, J, c.name), rows = k === 'bank' && !J.menu[mk2] ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon); // 우체국(post): 2026-07-01 우편요금 인상 뒤 창구 값과 ATM
+      if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }], [T.realtyTipAsk, null, () => { g.toast(T.realtyTip); return true; }]], link); }
+      const mk2 = subKind(k, J, c.name), rows = k === 'bank' && !J.menu[mk2] ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)); // 우체국(post): 2026-07-01 우편요금 인상 뒤 창구 값과 ATM
       if (mk2 === 'post') rows.push(atm()); // 같은 간판 분류 안에서도 메뉴가 다른 곳(한의원, 치과)
       if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() })).then(ok => { if (ok) { basket = []; setTimeout(() => effect('eat', c.icon), 1500); } return ok; })]); }
       if (k === 'conv') rows.push(atm(), ['💳 ' + T.charge, null, async () => { g.toast(fmt(T.chargeMsg, { n: balance(await g.quests()).toLocaleString() })); }]);
