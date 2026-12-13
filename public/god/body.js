@@ -6,6 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리에 든 몸 상태를 localStorage 에 바로 써야 한다.
 //     'koop:body' {id, prev, n, fresh, away} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
+import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -112,7 +113,8 @@ export function payOf(n) {
 }
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 세전의 0.85로 본다.
-export const PAYDAY = 25, APC = 0.69, HOUSING = 0.13, TAKE = 0.85; // 월급날(흔한 날, 추정), 소비성향, 생활비 중 주거비 몫(매달 1일 자동이체, 추정)
+// 월급날은 lib/kr-holidays.js payDay: 25일, 쉬는 날이면 그 전 평일 (PAYDAY는 기준일)
+export const PAYDAY = PAY_DOM, APC = 0.69, HOUSING = 0.13, TAKE = 0.85; // 월급날(흔한 날, 추정), 소비성향, 생활비 중 주거비 몫(매달 1일 자동이체, 추정)
 const kd = t => { const d = new Date(t + 9 * 36e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; };
 // 가구 소비지출(만원/월): 2023 전체 가구 279.2, 1인 가구 163 (통계청 '2024 통계로 보는 1인 가구'), 평균 가구원 2.3명으로
 //   가구원 수 탄력성 0.65를 맞추고 2024 전체 가구 289만원으로 올린다. hhSpend(1) 약 169만원, hhSpend(4) 약 415만원
@@ -146,12 +148,12 @@ export function monthOf(n) {
 }
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
 export function walletOf(n, now = Date.now()) {
-  const { C } = monthOf(n), t = kd(now), since = (t.d - PAYDAY + 31) % 31, r = (h32('w' + n.uuid) % 1000) / 1000;
+  const { C } = monthOf(n), t = kd(now), since = Math.min(31, daysSincePay(now)), r = (h32('w' + n.uuid) % 1000) / 1000;
   return Math.max(1e4, Math.round(C * (0.2 + 0.8 * (1 - since / 31)) * (0.85 + 0.3 * r) / 1e3) * 1e3);
 }
 /**
  * 떠나 있던 h 시간 동안의 통장 (단순화): 날짜가 바뀔 때마다 생활비 하루치(주거비 뺀 몫)가 나가고,
- * 1일에 주거비, 25일에 실수령 월급이 들어오고 그중 저축 몫은 바로 빠진다. 바닥나면 더 쓰지 않는다(카드 결제는 다루지 않음).
+ * 1일에 주거비, 월급날(25일, 쉬는 날이면 앞당김)에 실수령 월급이 들어오고 그중 저축 몫은 바로 빠진다. 바닥나면 더 쓰지 않는다(카드 결제는 다루지 않음).
  */
 export function settleWallet(n, won, h, now = Date.now()) {
   const { net, C, save } = monthOf(n), w0 = Number.isFinite(won) ? won : walletOf(n, now);
@@ -159,7 +161,7 @@ export function settleWallet(n, won, h, now = Date.now()) {
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (d === PAYDAY) { w += net - save; inc += net; sav += save; pay++; }
+    if (isPayDay(t)) { w += net - save; inc += net; sav += save; pay++; }
     let o = C * (1 - HOUSING) / 30 + (d === 1 ? C * HOUSING : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;

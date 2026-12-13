@@ -75,6 +75,30 @@ export function kstDate(t = Date.now()) {
 export function holidayOf(t = Date.now()) { const k = kstDate(t); return yearHolidays(k.y).get(k.key) || null; }
 // 쉬는 날: 토, 일, 공휴일
 export function isRestDay(t = Date.now()) { const k = kstDate(t); return k.wd === 0 || k.wd === 6 || yearHolidays(k.y).has(k.key); }
+// 월급날: 매달 PAY_DOM일(가장 흔한 날, 추정). 그날이 토, 일, 공휴일이면 앞당겨 그 전 평일에 준다 (많은 회사의 관행, 추정)
+export const PAY_DOM = 25;
+const payMemo = new Map();
+export function payDay(y, m) { // m 1 ~ 12 -> 그달 월급날(일)
+  const q = y * 100 + m; let d = payMemo.get(q);
+  if (d === undefined) { for (d = PAY_DOM; d > 1 && isRestDay(Date.UTC(y, m - 1, d, 3)); d--); payMemo.set(q, d); }
+  return d;
+}
+export const isPayDay = (t = Date.now()) => { const k = kstDate(t); return k.d === payDay(k.y, k.m); };
+const dayNo = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / DAY);
+// 오늘(KST) 다음 월급날까지 남은 날 (월급날 당일은 다음 달 월급날까지, 1 이상)
+export function daysToPay(t = Date.now()) {
+  const k = kstDate(t), pd = payDay(k.y, k.m);
+  if (k.d < pd) return pd - k.d;
+  const y = k.m === 12 ? k.y + 1 : k.y, m = k.m === 12 ? 1 : k.m + 1;
+  return dayNo(y, m, payDay(y, m)) - dayNo(k.y, k.m, k.d);
+}
+// 지난 월급날부터 지난 날 (월급날 당일 0)
+export function daysSincePay(t = Date.now()) {
+  const k = kstDate(t), pd = payDay(k.y, k.m);
+  if (k.d >= pd) return k.d - pd;
+  const y = k.m === 1 ? k.y - 1 : k.y, m = k.m === 1 ? 12 : k.m - 1;
+  return dayNo(k.y, k.m, k.d) - dayNo(y, m, payDay(y, m));
+}
 // 생활 곡선용 요일 (0 일 .. 6 토). 평일 공휴일은 다음 날도 쉬면 토요일처럼, 아니면 일요일처럼.
 //   쉬는 날 앞의 평일은 금요일처럼 (밤거리, 귀가가 늦는 날). 주말은 그대로.
 // 설날, 추석 연휴의 날: 2 명절 당일, 1 앞뒤 연휴와 그 대체공휴일, 0 그 밖 (__game.weekday로 요일을 고정한 시험에서는 0)

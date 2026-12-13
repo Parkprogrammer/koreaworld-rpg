@@ -5,12 +5,13 @@ import { hourSeconds } from './daily-life.js';
 //   지금 하는 일에는 덤(관성)을 줘서 이리저리 바꾸지 않는다.
 //   후보: 계획(출근, 점심, 산책, 장보기...), 욕구 다섯 가지(배고픔, 에너지, 재미, 친구, 청결), 둘러보기(새 길), 머무르기.
 //   성격: 성실성(C)은 계획 무게, 외향성(E)은 사람 만나기, 개방성(O)은 둘러보기와 재미, 신경성(N)은 집과 쉬기 쪽.
-//   돈: 월급날(25일)까지 남은 날로 지갑을 나눈 하루 몫과 견줘 값을 본다. 성실할수록 아낀다. 지갑이 얇으면 싼 곳(편의점)으로.
+//   돈: 월급날(25일, 쉬는 날이면 앞당김)까지 남은 날로 지갑을 나눈 하루 몫과 견줘 값을 본다. 성실할수록 아낀다. 지갑이 얇으면 싼 곳(편의점)으로.
 //   시간: 문 닫은 가게는 고르지 않는다(city-interact.json open). 다음 의무(출근, 일)까지 남은 시간 안에 오가며 마칠 수 없는 곳은 거의 안 고른다.
 //   하루 다양성: 오늘 이미 간 종류(밥집, 카페...)는 다시 덜 고르고(개방성이 클수록 더), 사람마다 종류 취향이 다르다
 //   (해시 + 성격: 외향은 노래방, PC방, 개방은 책방, 영화관, 사진관, 신경성은 늘 가던 편의점).
 //   수치는 놀이 규칙이며 실측이 아니다 (추정). 문구: public/data/npc/life.json will
 import { isOpenAt } from '../lib/shop-hours.js';
+import { daysToPay } from '../lib/kr-holidays.js';
 const { hypot, min, max, abs } = Math;
 const h32 = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return h >>> 0; };
 const jit = (id, k) => (h32(id + k) % 1000) / 1000;
@@ -92,8 +93,7 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
   let cur = null, lastH = -1, scale = secondsPerHour;
   const kc = new Map(); // 오늘 간 가게 종류 횟수
   const aff = k => (jit(uuid, 'k' + k) - .5) * .5 + (k === 'kara' || k === 'pc' ? .2 * E : 0) + (k === 'book' || k === 'cinema' || k === 'photo' ? .2 * O : 0) + (k === 'conv' ? .1 * N : 0);
-  // 월급날(25일)까지 남은 날 (한국 시각). 하루 몫 = 지갑 / 남은 날
-  const daysToPay = () => { const d = new Date(Date.now() + 9 * 3600e3).getUTCDate(); return d < 25 ? 25 - d : 25 + 30 - d; };
+  // 다음 월급날(lib/kr-holidays.js payDay: 25일, 쉬는 날이면 그 전 평일)까지 남은 날 (한국 날짜). 하루 몫 = 지갑 / 남은 날
   // 일과 예측만 돌릴 때는 실제 시간, npc-life는 게임 시계(한 시간에 90초)를 전달한다.
   // 보도 우회(추정 15%)와 실제 걷기 배율을 반영하고 입구 반경은 걷는 거리에서 뺀다.
   const walkH = (d, r = 4.5) => max(0, d - r) * 1.15 / (g.st?.bike ? 6.5 : 1.4 * (g.st?.walkMul || 1)) / scale;

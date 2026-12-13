@@ -79,3 +79,18 @@ assert.ok(/breakNow\(\) \? 0/.test(src('public/traffic-ext/school-runs.js')) && 
 const RC = await import('../public/npc/regional-crowd.js');
 assert.ok(RC.UNI_WE[11] < RC.UNI_WD[11] && /uniBreak \? \(byHour/.test(src('public/npc/regional-crowd.js')));
 console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
+// 6. 월급날: 25일, 토, 일, 공휴일이면 그 전 평일 (2026-01-25 일 -> 23 금, 05-25 대체공휴일 -> 22 금, 12-25 성탄절 -> 24)
+{
+  const KH = await import('../public/lib/kr-holidays.js'), at = (y, m, d) => Date.UTC(y, m - 1, d, 3);
+  assert.deepEqual([1, 2, 5, 10, 12].map(m => KH.payDay(2026, m)), [23, 25, 22, 23, 24]);
+  assert.equal(KH.payDay(2027, 9), 24, '2027-09-25 Saturday');
+  assert.ok(KH.isPayDay(at(2026, 12, 24)) && !KH.isPayDay(at(2026, 12, 25)));
+  assert.equal(KH.daysToPay(at(2026, 12, 13)), 11); assert.equal(KH.daysToPay(at(2026, 12, 24)), 32, 'payday itself counts to next month (2027-01-25)');
+  assert.equal(KH.daysSincePay(at(2026, 12, 24)), 0); assert.equal(KH.daysSincePay(at(2026, 1, 1)), 8, 'since 2025-12-24');
+  const { settleWallet } = await import('../public/god/body.js');
+  const C = { uuid: 'pay', age: 40, occupation: '사무원', family_type: '혼자 거주' };
+  assert.equal(settleWallet(C, 1e5, 30, at(2026, 1, 23) + 6 * 36e5).pay, 1, 'salary on Friday 01-23');
+  assert.equal(settleWallet(C, 1e5, 40, at(2026, 1, 26)).pay, 0, 'no salary on Sunday 01-25');
+  assert.match(src('public/npc/will.js'), /import \{ daysToPay \} from '\.\.\/lib\/kr-holidays\.js'/);
+  console.log('ok 6: 월급날 (쉬는 날이면 앞당김), 지갑과 자동 생활');
+}
