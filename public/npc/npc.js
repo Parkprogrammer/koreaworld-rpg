@@ -67,7 +67,7 @@ export function createNpcManager(
   addEventListener('keydown', onKey, true);
 
   const el = id => drawerEl.querySelector('#ni-' + id), H = (id, s) => { const x = el(id); if (x) x.innerHTML = s; }, f = (i, v) => fmtTpl(ui.f[i], v);
-  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; return h >= 0 ? h % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5); };
+  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; return h != null && +h >= 0 ? +h % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5); };
   const actIds = () => active.map(a => a.npc.uuid), noOcc = n => n.occupation === NID[12], occOf = n => (noOcc(n) ? ui.rd.res : n.occupation);
   const findAg = u => active.find(a => a.npc.uuid === u), findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u);
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -1138,7 +1138,13 @@ export function createNpcManager(
 
       let gy = a.y;
       if (!kr && (mv || gy == null)) {
-        const sy = swA(a.x, a.z, 2), ty = sy > -1e8 ? sy : (coll.surfaceAt?.(a.x, a.z, gy ?? 1e9, .9) ?? (heightAt(a.x, a.z) + (a.sw || .23)));
+        const gdx = a.x - (a._syX ?? 1e9), gdz = a.z - (a._syZ ?? 1e9);
+        let ty = a._syT;
+        if (gy == null || ty == null || gdx * gdx + gdz * gdz > 0.09) {
+          const sy = swA(a.x, a.z, 2);
+          ty = a._syT = sy > -1e8 ? sy : (coll.surfaceAt?.(a.x, a.z, gy ?? 1e9, .9) ?? (heightAt(a.x, a.z) + (a.sw || .23)));
+          a._syX = a.x; a._syZ = a.z;
+        }
         gy = a.y = gy == null || abs(ty - gy) > 1.8 ? ty : gy + cl(ty - gy, -dt * 4.5, dt * 4.5);
       }
       const col = acc(a), k = slot.c.k++; slot.n++;
