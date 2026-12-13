@@ -178,21 +178,29 @@ export function detectRegion(placeOrCoord) {
 
 /**
  * 계절 광열비 추가분(원/월, 모형 추정):
- * - 겨울(12, 1, 2월): 도시가스, 지역난방 난방비
+ * - 난방(10~4월): 한 해 난방 추가분 33만 원(2.3인, 예전 12~2월 11만 원 x 3달과 같은 합)을 서울 평년 기온(1991~2020,
+ *   기상청)의 달별 난방도일(18도 기준, 달 평균 기온으로 어림) 비로 나눔. 1월 약 7.8만, 3월 4.7만, 4월 2.1만, 11월 4.1만 원
  * - 여름(7, 8월): 에어컨 전기요금 누진 구간 반영 냉방비
- * - 봄가을(3~6, 9~11월): 기본 생활비에 포함되어 추가분 0
+ * - 5, 6, 9월: 기본 생활비에 포함되어 추가분 0
  */
+// 서울 달 평균 기온 평년값(기상청 1991~2020, app-ext/weather.js SEOUL_NORMAL_C와 같음)과 18도 기준 난방도일
+const SEOUL_NORMAL_C = [-1.9, .7, 6.1, 12.6, 18.2, 22.4, 25.3, 26.1, 21.6, 14.8, 7.2, .4];
+const MDAYS = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+export const HDD = SEOUL_NORMAL_C.map((t, i) => Math.max(0, 18 - t) * MDAYS[i]);
+const HDD_SUM = HDD.reduce((a, b) => a + b, 0), HEAT_YEAR = 330000;
 export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3) {
   const m = +month1to12;
   const reg = REGIONS[regionId] || REGIONS.national;
   const scale = (Math.max(1, hhSize) / 2.3) ** 0.55;
-  if (m === 12 || m === 1 || m === 2) {
-    const cf = reg.climate === 'cold' ? 1.18 : reg.climate === 'warm' ? 0.82 : 1.0;
-    return { extraWon: Math.round(110000 * scale * cf / 1000) * 1000, season: 'winter', label: '겨울 난방비(추정)' };
-  }
   if (m === 7 || m === 8) {
     const cf = reg.climate === 'warm' ? 1.10 : 1.0;
     return { extraWon: Math.round(75000 * scale * cf / 1000) * 1000, season: 'summer', label: '여름 냉방비(추정)' };
+  }
+  const hdd = HDD[m - 1] || 0;
+  if (hdd > 0) {
+    const cf = reg.climate === 'cold' ? 1.18 : reg.climate === 'warm' ? 0.82 : 1.0;
+    const won = Math.round(HEAT_YEAR * hdd / HDD_SUM * scale * cf / 1000) * 1000;
+    if (won > 0) return { extraWon: won, season: m === 12 || m <= 2 ? 'winter' : 'heat', label: '난방비(추정)' };
   }
   return { extraWon: 0, season: 'mild', label: '' };
 }

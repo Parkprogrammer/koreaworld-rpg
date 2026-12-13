@@ -31,12 +31,18 @@ assert.equal(detectRegion({ lat: 37.752, lon: 128.876 }).id, 'gangwon');
 const wGangwon = seasonalUtility(1, 'gangwon', 2);
 const wJeju = seasonalUtility(1, 'jeju', 2);
 const sBusan = seasonalUtility(8, 'busan', 2);
-const mSpring = seasonalUtility(4, 'seoul', 2);
+const mSpring = seasonalUtility(5, 'seoul', 2);
 assert.equal(wGangwon.season, 'winter');
 assert.ok(wGangwon.extraWon > wJeju.extraWon && wJeju.extraWon > 0, '겨울 난방비는 한랭 지역(강원)이 난지(제주)보다 높다');
 assert.equal(sBusan.season, 'summer');
 assert.ok(sBusan.extraWon > 0, '여름 냉방비 추가분');
 assert.equal(mSpring.extraWon, 0, '봄철 추가 광열비 0');
+// 난방은 10~4월, 달별 난방도일 비(1월 > 3월 > 4월 > 0), 한 해 합은 33만 원 어림(2.3인, 보통 기후)
+{
+  const u = m => seasonalUtility(m, 'national', 2.3).extraWon, yr = [1, 2, 3, 4, 10, 11, 12].reduce((a, m) => a + u(m), 0);
+  assert.ok(u(1) > u(3) && u(3) > u(4) && u(4) > 0 && u(10) > 0 && u(6) === 0 && u(9) === 0, [1, 3, 4, 10].map(u).join());
+  assert.ok(Math.abs(yr - 330000) < 5000, 'year ' + yr);
+}
 
 assert.ok(housingShareOf(REGIONS.gangnam, '월세') > housingShareOf(REGIONS.seoul, '월세'));
 assert.ok(housingShareOf(REGIONS.seoul, '월세') > housingShareOf(REGIONS.seoul, '전세'));
@@ -44,7 +50,7 @@ assert.ok(housingShareOf(REGIONS.seoul, '전세') > housingShareOf(REGIONS.seoul
 
 const baseCitizen = { uuid: 'c1', age: 38, occupation: '사무원', family_type: '혼자 거주', sim: { wageMan: 500 } };
 const jan = Date.UTC(2026, 0, 15, 3);
-const apr = Date.UTC(2026, 3, 15, 3);
+const apr = Date.UTC(2026, 4, 15, 3); // 봄(5월): 난방이 끝난 달 (4월은 이제 난방도일만큼 조금)
 const mGangnamJan = monthOf({ ...baseCitizen, districtShort: '강남구' }, jan);
 const mSeoulApr = monthOf({ ...baseCitizen, districtShort: '마포구' }, apr);
 const mJeonbukApr = monthOf({ ...baseCitizen, districtShort: '전주시' }, apr);
