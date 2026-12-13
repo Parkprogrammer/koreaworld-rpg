@@ -199,6 +199,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     if (fog) {
       // main.upFog가 매 프레임 설정하는 시간대와 고도별 시정에서 먼지로는 3%만 감쇠.
       // 안개색을 매 프레임 회색으로 섞으면 맑아진 뒤에도 하늘색이 돌아오지 않는다.
+      // 실황 가시거리(visibility, m): 지금 모드가 실황이 정한 것일 때, 그보다 멀리 보이지 않게 (선형 안개 끝 = 가시거리, 높이 오르면 near만큼 더)
+      const vis = autoMode !== null && mode === autoMode ? liveData.visM : null;
+      if (Number.isFinite(vis) && vis > 0 && fog.near + vis < fog.far) fog.far = Math.max(fog.near + 150, fog.near + vis);
       if (mode === 'haze' && !foggy) {
         // 카메라 갱신 없이 날씨만 갱신하는 경우에도 감쇠는 한 번만.
         if (fog.far !== lastDustFar) lastDustFar = fog.far = fog.far - (fog.far - fog.near) * .03;
