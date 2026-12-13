@@ -298,6 +298,18 @@ export async function createCityInteract(g) {
     const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z, done = () => { if (inside === r) effect('eat', c.icon); };
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
   }
+  // 인력사무소(J.dayLabor): 새벽에 일감을 받아 현장에서 하루 일하면 노임에서 소개 수수료와 고용보험을 떼고 지갑에, 시계는 일 끝 시각으로
+  const dayLabor = (c, link) => {
+    const L = J.dayLabor, h = hourNow(), age = +g.npc?.()?.life?.n?.age, wx = g.weather?.()?.mode;
+    const f = Math.round(L.wage * L.fee), e = Math.round(L.wage * L.ei), n = Math.floor((L.wage - f - e) / 10) * 10;
+    const why = age >= 0 && age < L.minAge ? T.jobsMinor : /rain|storm|snow/.test(wx || '') ? T.jobsRain : !(h >= L.h[0] && h < L.h[1]) ? T.jobsEarly : null;
+    const rows = [[T.jobsAsk, null, () => { g.toast(why || T.jobsEarly); return true; }]];
+    if (!why) rows.push([fmt(globalThis.__i18n?.tr?.(T.jobsGo) ?? T.jobsGo, { n: n.toLocaleString() }), null, async () => {
+      const q = await g.quests(); q.addWon?.(n); g.npc?.()?.advClock?.(Math.round((L.back - h) * 60));
+      g.toast(fmt(globalThis.__i18n?.tr?.(T.jobsDone) ?? T.jobsDone, { n: n.toLocaleString(), w: L.wage.toLocaleString(), f: f.toLocaleString(), e: e.toLocaleString() })); return true;
+    }]);
+    return show(c.icon + ' ' + c.name, '', rows, link);
+  };
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
   function effect(fx, icon, track) {
     const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fp = J.fuelPrice.region?.[fr] ?? J.fuelPrice.gas, I = globalThis.__i18n; // 그 시도 휘발유 평균값
@@ -497,6 +509,7 @@ export async function createCityInteract(g) {
       // 학원, 교습소: 수강 상담 (2025 초중고 사교육비 조사, 교육부와 국가데이터처 2026-03-12: 참여 학생 월평균 초 51.2만, 중 63.2만, 고 79.3만 원)
       // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
       if (k === 'lotto') return lottoShop(c, link);
+      if (k === 'jobs') return dayLabor(c, link);
       if (k === 'acad' || k === 'dojo' || k === 'travel' || k === 'pcfix') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }

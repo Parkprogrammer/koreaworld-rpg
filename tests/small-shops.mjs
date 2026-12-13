@@ -180,6 +180,15 @@ console.log('small-shops OK');
   assert.match(J.t.pcfixCost, /추정/); assert.ok(en[J.t.pcfixCost] && en[J.t.pcfixAsk] && en[J.shop.find(r => r[0] === 'pcfix')[3]]);
   console.log('small-shops pcfix OK');
 }
+// 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
+{
+  delete globalThis.__game;
+  for (const n of ['OO직업소개소', '대명인력', 'OO인력사무소']) assert.equal(kindOf(n), 'jobs', n);
+  assert.deepEqual(hoursFor('jobs', J, Date.UTC(2026, 11, 19, 3)), [4.5, 18], '토요일');
+  assert.equal(hoursFor('jobs', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.ok(en[J.t.jobsDone] && en[J.t.jobsGo] && en[J.shop.find(r => r[0] === 'jobs')[3]]);
+  console.log('small-shops jobs OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);

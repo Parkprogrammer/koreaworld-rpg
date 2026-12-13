@@ -73,5 +73,18 @@ assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '�
   assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 평균')), toasts.slice(-3).join(' | '));
   assert.ok(J.fuelPrice.region['대구'] < J.fuelPrice.region['서울'] && Object.keys(J.fuelPrice.region).length === 17);
 }
+// 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
+{
+  const L = J.dayLabor, got = []; wallet.addWon = n => { got.push(n); };
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
+  assert.equal(all('ci-row').length, 1, '낮에는 나가기 없음');
+  await all('ci-row')[0].onclick(); assert.equal(toasts.at(-1), J.t.jobsEarly);
+  globalThis.__game.hour = 6;
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
+  const rows = all('ci-row'); assert.equal(rows.length, 2); await rows[1].onclick();
+  const n = Math.floor((L.wage - Math.round(L.wage * L.fee) - Math.round(L.wage * L.ei)) / 10) * 10;
+  assert.deepEqual(got, [n]); assert.equal(n, 153310); assert.match(toasts.at(-1), /153,310원/);
+  globalThis.__game.hour = 14; wallet.addWon = () => {};
+}
 console.log('shop-advice-run OK');
 process.exit(0);
