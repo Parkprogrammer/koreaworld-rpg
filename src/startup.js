@@ -25,11 +25,14 @@ export function startWhenReady(open, prepare, limit = 10000) {
   return prepare(enter).finally(enter);
 }
 
-// 셰이더와 텍스처를 처음 올릴 때만 GPU가 끝내지 못한 화면을 쌓지 않는다.
+// 시작과 큰 장면 전환 때만 GPU가 끝내지 못한 화면을 쌓지 않는다.
 // 동기 대기 없이 다음 화면에서 다시 확인한다. 정상 주행에서는 펜스를 만들지 않는다.
 export function firstFrames(gl) {
   let fence, left = 12;
   return {
+    rearm(n) { left = Math.max(left, n); },
+    // All sync objects are invalidated on context loss.
+    contextLost() { fence = null; },
     ready() {
       if (!fence) return true;
       if (!gl.isContextLost() && gl.clientWaitSync(fence, 0, 0) === gl.TIMEOUT_EXPIRED) return false;
@@ -38,7 +41,7 @@ export function firstFrames(gl) {
       return true;
     },
     submitted() {
-      if (left > 0 && !gl.isContextLost()) {
+      if (!fence && left > 0 && !gl.isContextLost()) {
         left--;
         fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
       }
