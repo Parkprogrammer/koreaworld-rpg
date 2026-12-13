@@ -4,6 +4,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {make,meta} from '/procedural.mjs'
+import {decodeChunk} from '/src/chunk-decode.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
 r.setSize(240,240)
@@ -12,8 +13,23 @@ const sun=new T.DirectionalLight(0xffeee1,2.4)
 sun.position.set(-4,7,4)
 scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
-// Look towards the detailed sides of the plaza and stream frontage models.
-const views={'the-plaza-seoul':[.38,.57,-1],'donga-media-center':[-.52,.57,.85],'youngpoong-jonggak':[-.6,.57,.8]}
+// Look towards the detailed facades of the original models.
+const views={
+ 'the-plaza-seoul':[.38,.57,-1], 'donga-media-center':[-.52,.57,.85], 'youngpoong-jonggak':[-.6,.57,.8],
+ 'gangbyeon-techno-mart':[-.85,.42,.56], 'asem-tower':[.72,.31,-1], 'jeongdong-legation-tower':[.53,.30,1]
+}
+// The tower GLB wraps the shop podium. The game draws its roof from the
+// street chunk, so include the same footprint in the atlas view.
+async function gangbyeonPodium(){
+ const chunk=decodeChunk(await (await fetch('/chunks/c_20_6.bin')).arrayBuffer())
+ const b=chunk.buildings.find(b=>b.pts.length===122 && b.h===43.5 && Math.abs(b.pts[116]-10384)<.1)
+ if(!b)throw Error('Missing Gangbyeon shop podium')
+ const points=[]
+ for(let i=0;i<b.pts.length;i+=2)points.push(new T.Vector2(b.pts[i]-10375,3401-b.pts[i+1]))
+ const geometry=new T.ExtrudeGeometry(new T.Shape(points),{depth:b.h,bevelEnabled:false})
+ geometry.rotateX(-Math.PI/2)
+ return new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x89949c}))
+}
 // Aisles with continuous roofs and paved plazas already have a clear silhouette.
 const wholeStreets=new Set(['gwangjang-street','mangwon-street','ddp-street','seoul-station-street','lotte-mall-street','coex-street'])
 // Roadside fittings can span over a kilometre. Frame a real cluster of stalls,
@@ -49,6 +65,7 @@ if(!ordered.length || ordered.some(m=>!m.name || !Number.isFinite(m.lat) || !Num
 for(const [idx,m] of ordered.entries()){
  try{
  const obj=m.glb?(await loader.loadAsync('/'+m.glb)).scene:await make(m.id)
+ if(m.id==='gangbyeon-techno-mart')obj.add(await gangbyeonPodium())
  obj.traverse(a=>{if(a.isMesh)for(const mat of [a.material].flat()){mat.metalness=.08;mat.roughness=.85;mat.side=T.DoubleSide}})
  scene.add(obj)
  const box=new T.Box3().setFromObject(obj,true),c=box.getCenter(new T.Vector3())

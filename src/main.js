@@ -423,7 +423,7 @@ map.onPick = (x, z) => { safeTeleport(x, z); };
 
 // 예전 오른쪽 위 '서울 전역 바로 가기' 목록은 화면에서 뺐다(기획 결정). 같은 곳은 검색(/)과 지도에서 찾는다
 window.__jumpSpots = [
-  ...(boot.worldStatic.jumpSpots || []).map(([label, name, lon, lat]) => { const p = name ? manifest.places.find(q => q.name === name) : null; return name && !p ? null : [label, ...(p ? [p.x, p.z] : toXZ(lat, lon))]; }).filter(Boolean),
+  ...(boot.worldStatic.jumpSpots || []).map(([label, name, lon, lat, ...view]) => { const p = name ? manifest.places.find(q => q.name === name) : null; return name && !p ? null : [label, ...(p ? [p.x, p.z] : toXZ(lat, lon)), ...view]; }).filter(Boolean),
   ...UI.krJ.map(([label, lat, lon]) => [label, ...toXZ(lat, lon)]),
 ];
 
@@ -467,7 +467,9 @@ function updateFly(dt) {
   st.flyVel.lerp(_fW, Mn(1, dt * 3));
   const pY = P.y; P.addScaledVector(st.flyVel, dt); velVec.copy(st.flyVel);
   // 바닥: 땅, 다리, 한강 수면(3.55m), 옥상. 내려가는 키(C)로 천천히 닿으면 그 자리에 착지(옥상 포함).
-  const wet = coverAt(P.x, P.z) === 3, g0 = surfaceAt(P.x, P.z, pY, 1.2), rf = P.y < 700 ? coll.roofAt(P.x, P.z, pY, .4) : -1e9;
+  // Roof and wall checks share a ceiling. Some towers rise well above 200 m.
+  const nearSkyline = P.y < 700;
+  const wet = coverAt(P.x, P.z) === 3, g0 = surfaceAt(P.x, P.z, pY, 1.2), rf = nearSkyline ? coll.roofAt(P.x, P.z, pY, .4) : -1e9;
   const g = Mx(g0, wet ? 3.55 : g0, rf), hv0 = Mh(st.flyVel.x, st.flyVel.z);
   if (P.y < g + 1) {
     P.y = g + 1; if (st.flyVel.y < 0) st.flyVel.y = 0;
@@ -476,7 +478,7 @@ function updateFly(dt) {
   skimY = wet && P.y - g < 7 && hv0 > 12 ? g : null;
   if (skimY != null && (skimT -= dt) < 0) { skimT = 25; toast('🌊 수면 스치기! 물보라를 일으키며 날아요'); }
   const cl = coll.roadCeilAt(P.x, P.z, pY - 1, P.y + .8); if (P.y + .8 > cl) { P.y = Mx(g + 1, cl - .8); if (st.flyVel.y > 0) st.flyVel.y = 0; }
-  if (P.y < 200) coll.push(P, .6, P.y);
+  if (nearSkyline) coll.push(P, .6, P.y);
   P.y = Mn(P.y, 2500); clampW(P);
   const hv = Mh(st.flyVel.x, st.flyVel.z); if (hv > 1) st.yaw = Mat(st.flyVel.x, st.flyVel.z);
   person.position.copy(P); person.rotation.set(0, st.yaw, 0); person.rotateX(Mn(1.3, hv / 30));

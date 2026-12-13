@@ -35088,7 +35088,10 @@
     "gyeongju-yangdong-village": 27.12,
     "goryeong-jisan-tumuli": 135.98,
     "haman-marisan-tumuli": 50.58,
-    "jinju-jinjuseong-chokseoknu": 32.75
+    "jinju-jinjuseong-chokseoknu": 32.75,
+    "gangbyeon-techno-mart": 24,
+    "asem-tower": 24.96,
+    "jeongdong-legation-tower": 49.03
   },
   "jumpSpots": [
     [
@@ -35184,6 +35187,27 @@
       null,
       127.1316,
       37.5177
+    ],
+    [
+      "강변테크노마트",
+      null,
+      127.09537655769874,
+      37.535080441640375,
+      -1.107
+    ],
+    [
+      "아셈타워",
+      null,
+      127.060210055957,
+      37.51316967102298,
+      2.346
+    ],
+    [
+      "서울 구 러시아 공사관",
+      null,
+      126.97160815114974,
+      37.567960117169896,
+      0.233
     ]
   ],
   "avatarUi": {

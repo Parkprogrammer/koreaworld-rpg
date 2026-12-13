@@ -1045,9 +1045,11 @@ function buildLandmarkFootprints(lm, gy) {
   const { id, x, z, h } = lm;
   if (lm.coll) {
     const ry = lm.ry || 0;
-    return lm.coll.map(c => Array.isArray(c)
+    const surfaces = lm.coll.map(c => Array.isArray(c)
       ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
       : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h)));
+    if (lm.walkableRoof) for (const fp of surfaces) fp.walkableRoof = true;
+    return surfaces;
   }
   if (HANYANG_GATE_SPECS[id]) return buildHanyangGateFootprints(x, z, gy, HANYANG_GATE_SPECS[id]);
   if (id === 'dokripmun') {

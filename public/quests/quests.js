@@ -12,6 +12,22 @@ const { hypot: Mh, floor: Mf, round: Mr, random: Mrnd, abs: Ma, atan2: Mat, sin:
 const paint = (raw, r, g, b) => colGeo(raw, r, g, b, 1);
 const mergeM = (parts, mat) => { const g = mergeGeometries(parts); parts.forEach(p => p.dispose()); return { m: Object.assign(new THREE.Mesh(g, mat), { visible: false }), g, mat }; };
 
+// 실내 상점의 배달 수령지는 건물 바깥의 검색 도착점이다. 점포 원본과 이름은 유지한다.
+// 워커가 아직 이웃 청크를 불러오지 않았어도 같은 좌표를 쓰도록 퀘스트 목록에 저장한 건물 외곽을 쓴다.
+function pickupPoint([x, z], areas) {
+  for (const [name, pts] of areas || []) {
+    let inside = false;
+    for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
+      const a = pts[i + 1], b = pts[j + 1];
+      if ((a > z) !== (b > z) && x < pts[i] + (pts[j] - pts[i]) * (z - a) / (b - a)) inside = !inside;
+    }
+    if (!inside) continue;
+    const pin = globalThis.__jumpSpots?.find(p => p[0] === name);
+    if (pin && Number.isFinite(pin[1]) && Number.isFinite(pin[2])) return { x: pin[1], z: pin[2], entrance: true };
+  }
+  return { x, z };
+}
+
 export function createQuestManager({ scene, manifest, st, fleet, traffic, zones, env, heightAt, assetUrl, teleport, onToast, renderNow, renderer, getRoofProgress }) {
   const QI = getSh().ui.q, { toast: QT, btn: QB, hud: QH, titles: QTI, fallback: QF, codex: QC } = Q, P = st.pos;
   const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
@@ -95,7 +111,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   hudEl.onclick = e => {
     const a = e.target?.dataset?.qact; if (!a || !actM) return;
-    if (a === 'go') { teleport(actM.x + 12, actM.z + 12); onToast?.(fmt(QT.go, { t: actM.targetName })); }
+    if (a === 'go') {
+      const offset = actM.entrance && actM.phase === QI[18] ? 0 : 12;
+      teleport(actM.x + offset, actM.z + offset); onToast?.(fmt(QT.go, { t: actM.targetName }));
+    }
     else if (a === 'snap') capturePhoto(); else if (a === 'tm') toggleTimeMachineEra();
     else if (a === 'cancel') { actM = null; upMark(); upHud(true); onToast?.(QT.cancel); }
     e.target.blur?.();
@@ -129,12 +148,18 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       const tx = Mf(P.x / 500), tz = Mf(P.z / 500); let shop = null;
       for (let dx = -1; dx <= 1 && !shop; dx++) for (let dz = -1; dz <= 1 && !shop; dz++) {
         const meta = manifest.chunks?.[`${tx + dx},${tz + dz}`]; if (!meta?.sFile) continue;
-        try { const rows = await fetch(assetUrl('chunks/' + meta.sFile)).then(r => (r.ok ? r.json() : null)); if (rows?.length) { const s = pkA(rows); shop = { name: s[4] || QF.shop, x: s[0], z: s[1] }; } } catch {}
+        try {
+          const rows = await fetch(assetUrl('chunks/' + meta.sFile)).then(r => (r.ok ? r.json() : null));
+          if (rows?.length) {
+            const s = pkA(rows);
+            shop = { name: s[4] || QF.shop, ...pickupPoint(s, Q.pickupAreas?.[meta.sFile]) };
+          }
+        } catch {}
       }
       if (!shop) { const p = pkA(pool); shop = p ? { name: p.name + Q.shopSfx, x: p.x, z: p.z } : { name: QF.shopArea, x: P.x + 80, z: P.z + 60 }; }
       const nm = (manifest.namedBuildings || []).filter(b => { const d = Mh(b[0] - shop.x, b[1] - shop.z); return d >= 380 && d <= 1600; }), db = pkA(nm);
       const dst = db ? { name: db[3], x: db[0], z: db[1] } : pkA(pool) || { name: QF.p1, x: shop.x + 420, z: shop.z + 240 };
-      return activate({ kind, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * 1.1), startedAt: performance.now() }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
+      return activate({ kind, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * 1.1), startedAt: performance.now() }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
     }
     if (kind === QI[16]) {
       const stops = traffic?.graph?.busStops || []; let sA = stops[0], sB = stops[Mn(1, stops.length - 1)];

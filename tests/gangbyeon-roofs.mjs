@@ -1,0 +1,105 @@
+// Check the actual streamed podium and the upper storeys jointly. Only the
+// dedicated office wing should reach the skyline, including on low-end LOD.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { createHash } from 'node:crypto';
+import { Scene } from 'three';
+import { ChunkCollider } from '../src/streamer.js';
+import { decodeChunk, decodeHLOD, decodeTerrainOverview } from '../src/chunk-format.js';
+import { createRealChunkReader } from './helpers/real-chunks.mjs';
+import '../scripts/lib/world-static.mjs';
+
+const json = p => JSON.parse(fs.readFileSync('public/' + p));
+const file = p => new Uint8Array(fs.readFileSync('public/chunks/' + p + '.bin')).buffer;
+const id = 'gangbyeon-techno-mart', tower = 'jeongdong-legation-tower';
+const meta = json('data/landmarks-meta.json');
+meta.meta = meta.meta.filter(m => m.id === id || m.id === tower || m.id === 'asem-tower');
+const source = file('c_20_6'), manifest = json('chunks/manifest.json');
+const { buildings, roads } = decodeChunk(source);
+assert.equal(buildings.length, 200);
+assert.equal(roads.length, 103);
+assert.equal(buildings[96].pts.length, 122);
+assert.equal(buildings[96].h, 43.5);
+assert.ok(buildings[96].hEst);
+assert.equal(manifest.chunks['20,6'].maxH, Math.round(Math.max(...buildings.map(b => b.h))));
+assert.equal(manifest.chunks['20,6'].s, 245);
+const sha = createHash('sha256').update(new Uint8Array(source)).digest('hex');
+assert.equal(json('data/arch-map/index.json').chunks['c_20_6.bin'].chunkSha256, sha);
+assert.equal(fs.readFileSync('public/data/arch-inst/20_6.bin').toString('hex', 16, 48), sha);
+const blocks = decodeHLOD(file('hlod')).filter(b => Math.hypot(b.cx - 10375, b.cz - 3401) < 100);
+assert.equal(blocks.length, 1);
+assert.equal(blocks[0].h, 43.5);
+assert.ok(!json('data/tower-names.json').some(row =>
+  row[7] === '테크노마트' && Math.hypot(row[0] - 10375, row[1] - 3401) < 100 ||
+  row[7] === '아셈타워' && Math.hypot(row[0] - 7217, row[1] - 5942) < 60));
+
+const { fetch, document } = globalThis;
+globalThis.fetch = async () => Response.json(meta);
+globalThis.document = { createElement: () => ({ getContext: () => ({
+  fillRect() {}, createLinearGradient: () => ({ addColorStop() {} })
+}) }) };
+const coll = new ChunkCollider();
+const { createLandmarkManager } = await import('../src/landmarks/index.js');
+const lm = createLandmarkManager({ scene: new Scene(), coll, nearScale: () => .6 });
+globalThis.document = document;
+globalThis.fetch = fetch;
+try {
+  const mall = lm.get(id), spire = lm.get(tower);
+  const overview = decodeTerrainOverview(file('terrain_overview'));
+  const load = await createRealChunkReader({ init: { overview }, variant: 'gangbyeon' });
+  const tile = (i, j) => file('height_' + i + '_' + j);
+  const chunk = load(20, 6, { demBuf: tile(10, 3), extraDemBufs: [tile(9, 3), tile(10, 2), tile(9, 2)] });
+  coll.setChunk('20,6', chunk.coll);
+  const roof = (x, z, y = Infinity) => coll.roofAt(x, z, y);
+  const retail = roof(10375, 3401);
+  assert.ok(Math.abs(retail - mall.y - 43.5) < 2, 'retail roof ' + retail);
+  assert.equal(roof(10376, 3477), mall.y + 168, 'office roof, not retail');
+  assert.equal(roof(10364, 3453), mall.y + 188.7, 'crown');
+  assert.equal(roof(10376, 3477, 100), retail, 'no snapping from podium to tower');
+  assert.equal(roof(10376, 3477, 26), -Infinity, 'no ground-level snapping');
+  assert.equal(roof(10310.8, 3473.8), -Infinity, 'station exit 1');
+  assert.equal(roof(spire.x, spire.z), spire.y + 14.1, 'flat centre of legation roof');
+  assert.ok(!coll.push({ x: 10375, z: 3401 }, .35, retail + .5));
+  assert.ok(coll.push({ x: 10376, z: 3477 }, .35, retail + .5), 'office wall');
+  // Fly just inside the wall at elevations on either side of the old cut-off.
+  const flight = fs.readFileSync('src/main.js', 'utf8').split('function updateFly(dt) {')[1];
+  assert.match(flight, /const nearSkyline = P.y < 700;/);
+  assert.ok(flight.includes('rf = nearSkyline ? coll.roofAt('));
+  assert.ok(flight.includes('if (nearSkyline) coll.push(P, .6, P.y)'));
+  for (const y of [199, 200, 205, 212, 213]) {
+    const p = { x: 10364, z: 3453, y };
+    assert.equal(!!coll.push(p, .6, y), y < mall.y + 188.7, 'crown side at ' + y);
+  }
+  // Include neighbours with buildings that straddle tile boundaries.
+  for (const [i, j] of [[20, 7], [14, 11], [14, 12], [-2, -1], [-1, -1]]) {
+    const a = Math.floor(i / 2), b = Math.floor(j / 2);
+    const c = a + (i & 1 ? 1 : -1), d = b + (j & 1 ? 1 : -1);
+    const neighbour = load(i, j, { demBuf: tile(a, b), extraDemBufs: [tile(c, b), tile(a, d), tile(c, d)] });
+    coll.setChunk(i + ',' + j, neighbour.coll);
+  }
+  const { jumpSpots } = json('data/world-static.json');
+  const origin = manifest.origin;
+  for (const [name, model] of [['강변테크노마트', mall], ['아셈타워', lm.get('asem-tower')], ['서울 구 러시아 공사관', spire]]) {
+    const pins = jumpSpots.filter(s => s[0] === name);
+    assert.equal(pins.length, 1, name);
+    const [, , lon, lat, yaw] = pins[0];
+    const x = (lon - origin.lon) * origin.kx, z = (origin.lat - lat) * origin.kz;
+    assert.ok(Math.hypot(x - model.x, z - model.z) < 100, name + ' close enough to see');
+    const aim = model === mall ? [10375, 3477] : [model.x, model.z];
+    assert.ok(Math.abs(Math.atan2(x - aim[0], z - aim[1]) - yaw) < .01, name + ' facing entrance');
+    for (const r of [0, 1.5, 3, 4]) for (let k = 0; k < (r ? 16 : 1); k++) {
+      const p = { x: x + r * Math.cos(k * Math.PI / 8), z: z + r * Math.sin(k * Math.PI / 8) };
+      assert.ok(!coll.hits(p, .45), name + ' blocked');
+      assert.equal(roof(p.x, p.z), -Infinity, name + ' landed on roof');
+      assert.ok(!coll.push(p, .45, model.y + .35), name + ' inside a wall');
+    }
+  }
+  const { geometry } = mall.farMesh;
+  geometry.computeBoundingBox();
+  const { min, max } = geometry.boundingBox;
+  assert.ok(Math.abs(max.y - 188.7) < .01 && min.z > 38 && max.z > 110, 'slender far silhouette');
+  console.log('Gangbyeon roof heights', retail, roof(10376, 3477), roof(10364, 3453));
+} finally {
+  lm.dispose();
+}
+assert.equal(coll.extra.length, 0);

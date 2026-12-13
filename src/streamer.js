@@ -818,6 +818,13 @@ export class ChunkCollider {
         for (const q of quadsOf(b)) if (pointInPoly(x, z, q.pts)) { best = top; this.lastRoof = q; break; }
       }
     });
+    // Only authored flat tiers are landable. Decorative landmark hitboxes
+    // can enclose spires, open courtyards or sloping roofs.
+    for (const b of this._bc(this.extra, q0, 0)) {
+      if (b.walkableRoof && b.top > best && b.top <= y + step && pointInPoly(x, z, b.pts)) {
+        best = b.top; this.lastRoof = b;
+      }
+    }
     return best;
   }
 }

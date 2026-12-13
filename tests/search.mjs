@@ -121,6 +121,7 @@ const {
   });
 
   try {
+    globalThis.__jumpSpots = [['강변테크노마트', 10357, 3486, -1.107]];
     const manifest = { origin: { lat: 37.5665, lon: 126.9780, kx: 88255, kz: 110950 }, zones: [] };
     const st = { pos: { x: 0, z: 0 } };
     const teleports = [];
@@ -230,11 +231,17 @@ const {
       assert.deepEqual([st.pos.x, st.pos.z], [x, z]);
       assert.equal(Math.sign(Math.sin(st.camYaw)), facing);
     }
+    await mgr.teleportByInput('강변테크노마트');
+    assert.deepEqual([st.pos.x, st.pos.z, st.camYaw], [10357, 3486, -1.107]);
     st.mode = 'fly';
+    st.camYaw = 1;
+    await mgr.teleportByInput('강변테크노마트');
+    assert.equal(st.camYaw, 1);
     await mgr.teleportByInput('서울역');
     assert.deepEqual([st.pos.x, st.pos.z], [-584, 1178]);
     console.log('[PASS] Go to my location: inside Korea teleports without saving, outside/denied/timeout/unavailable toast');
   } finally {
+    delete globalThis.__jumpSpots;
     globalThis.document = origDoc;
     Object.defineProperty(globalThis, 'navigator', { configurable: true, value: origNav });
     globalThis.localStorage = origLS;
