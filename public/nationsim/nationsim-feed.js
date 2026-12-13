@@ -9,7 +9,10 @@ export const ACT = ['home', 'work', 'school', 'shop', 'leisure', 'transit'];
 
 /** Game milliseconds since the clock origin (clock.py): 90 real s per game hour = 25 real ms per game second. */
 export function gameMsFromUtc(utcMs, { originUtcMs = 0, realMsPerGameSecond = 25 } = {}) {
-  return ((utcMs - originUtcMs) / realMsPerGameSecond) * 1000;
+  const step = Number.isFinite(realMsPerGameSecond) && realMsPerGameSecond > 0 ? realMsPerGameSecond : 25;
+  const u = Number.isFinite(utcMs) ? utcMs : 0;
+  const o = Number.isFinite(originUtcMs) ? originUtcMs : 0;
+  return ((u - o) / step) * 1000;
 }
 
 /** World clock (clock.py): { day, hour, weekday (0 = Monday), weekend } at UTC ms; never the local time zone. */
@@ -26,10 +29,12 @@ export const tileOf = (x, z) => [Math.floor(x / TILE), Math.floor(z / TILE)];
  * of [t0, t1] (first = position at t0), ending with tx, tz, 1. Flag 32: ug = [1 if underground from this waypoint on, 0].
  * Flag 64: path and ug from the compact block. */
 export function decodeTile(buf) {
+  if (!buf || buf.byteLength < HEADER) throw new Error('truncated NSIM tile');
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x4d49534e || dv.getUint8(4) !== 1 || dv.getUint16(6, true) !== REC) throw new Error('not an NSIM v1 tile');
   const tx = dv.getInt32(8, true), tz = dv.getInt32(12, true), snapMs = dv.getFloat64(16, true), count = dv.getUint32(24, true);
   const ox = tx * TILE, oz = tz * TILE, density = [], recs = new Array(count), fl = dv.getUint8(5), io = HEADER + count * REC;
+  if (io > buf.byteLength || (fl & 8 && io + count * 10 > buf.byteLength)) throw new Error('truncated NSIM tile records');
   let po = io + (fl & 8 ? count * 10 : 0), withPath = [];
   const T = [], S = [], vr = () => { let v = 0, s = 1, b; do { b = dv.getUint8(po++); v += (b & 127) * s; s *= 128; } while (b > 127); return v; };
   const zz = (v = vr()) => (v & 1 ? -(v + 1) / 2 : v / 2), mt = q => Math.floor((dv.getInt16(q, true) + 5) / 10);
@@ -78,12 +83,15 @@ export function decodeTile(buf) {
 /** Index an hour pack (bake_static.pack_hour: "NSPK" header, entries tx, tz, offset, length, then the tile blobs).
  * Returns Map "tx_tz" -> ArrayBuffer slice that decodeTile reads unchanged. */
 export function unpackHour(buf) {
+  if (!buf || buf.byteLength < 16) throw new Error('truncated NSPK hour pack');
   const dv = new DataView(buf), out = new Map();
   if (dv.getUint32(0, true) !== 0x4b50534e || dv.getUint8(4) !== 1) throw new Error('not an NSPK v1 hour pack');
   const size = dv.getUint16(6, true), count = dv.getUint32(8, true);
+  if (size < 16 || 16 + count * size > buf.byteLength) throw new Error('truncated NSPK index');
   for (let i = 0, o = 16; i < count; i++, o += size) {
-    const off = dv.getUint32(o + 8, true);
-    out.set(`${dv.getInt32(o, true)}_${dv.getInt32(o + 4, true)}`, buf.slice(off, off + dv.getUint32(o + 12, true)));
+    const off = dv.getUint32(o + 8, true), len = dv.getUint32(o + 12, true);
+    if (off + len > buf.byteLength) throw new Error('truncated NSPK tile entry');
+    out.set(`${dv.getInt32(o, true)}_${dv.getInt32(o + 4, true)}`, buf.slice(off, off + len));
   }
   return out;
 }
@@ -92,17 +100,25 @@ export function unpackHour(buf) {
  * (path block) when the record has them. */
 export function positionAt(rec, nowMs) {
   const f = frac(rec, nowMs), p = rec.path;
-  if (!p) return [rec.fx + (rec.tx - rec.fx) * f, rec.fz + (rec.tz - rec.fz) * f];
-  const i = seek(p, f), d = p[i + 5] - p[i + 2], u = d > 0 ? (f - p[i + 2]) / d : 1;
+  if (!p || p.length < 6) return [rec.fx + (rec.tx - rec.fx) * f, rec.fz + (rec.tz - rec.fz) * f];
+  const i = seek(p, f), d = p[i + 5] - p[i + 2], u = d > 0 ? Math.min(1, Math.max(0, (f - p[i + 2]) / d)) : 1;
   return [p[i] + (p[i + 3] - p[i]) * u, p[i + 1] + (p[i + 4] - p[i + 1]) * u];
 }
-const frac = (rec, nowMs) => Math.min(1, Math.max(0, (nowMs - rec.t0) / Math.max(rec.t1 - rec.t0, 1e-3)));
-const seek = (p, f) => { let i = 0; while (p[i + 5] < f) i += 3; return i; };
+const frac = (rec, nowMs) => {
+  if (!Number.isFinite(nowMs) || !Number.isFinite(rec?.t0) || !Number.isFinite(rec?.t1)) return 0;
+  return Math.min(1, Math.max(0, (nowMs - rec.t0) / Math.max(rec.t1 - rec.t0, 1e-3)));
+};
+const seek = (p, f) => {
+  let i = 0;
+  const last = p.length - 6;
+  while (i < last && p[i + 5] < f) i += 3;
+  return Math.max(0, i);
+};
 
 /** True while the record's agent is underground (subway) at nowMs. */
 export function underAt(rec, nowMs) {
   const f = frac(rec, nowMs);
-  return !!rec.ug && f < 1 && rec.ug[seek(rec.path, f) / 3] === 1;
+  return !!rec.ug && !!rec.path && rec.path.length >= 6 && f < 1 && rec.ug[seek(rec.path, f) / 3] === 1;
 }
 
 /**
@@ -161,7 +177,7 @@ export function start({ wsUrl, staticBase, pack = false, getPlayerXZ, nowMs = Da
   };
   function poll() {
     try {
-      const keys = around(), c = keys[4], h = Math.floor(gameNow() / 3.6e6) % 24;
+      const keys = around(), c = keys[4], h = ((Math.floor(gameNow() / 3.6e6) % 24) + 24) % 24;
       if (useStatic) {
         if (c !== center || h !== hour) { center = c; hour = h; prune(keys); fetchStatic(keys, h); }
       } else if (ws && ws.readyState === 1 && c !== center) {

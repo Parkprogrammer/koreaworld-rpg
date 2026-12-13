@@ -4,7 +4,7 @@
 // 자료: 사회문제 실험실, 인구 동태, 경제, 시민 수용량의 구워진 결과 (모형 public/whatif/whatif-model.js)
 // 열기: Shift+Y, 메뉴 홈의 세계 시뮬레이션, 휴대폰 앱 '만약에'. index.html 의 대리 스크립트가 처음 열 때만 이 모듈을 불러온다.
 // API: __game.whatif = { open(kind), close(), run(kind, years, x?, z?), result(), clear() }
-import { buildWorld, simulate, timeline, stories, KINDS, ASSUME, METRIC_INFO, FICTION } from './whatif-model.js';
+import { buildWorld, simulate, simulateRegion, timeline, stories, KINDS, ASSUME, METRIC_INFO, FICTION } from './whatif-model.js';
 import { decodeCapacity } from '../npc/citizen-sim.js';
 
 const D = document;
@@ -16,13 +16,19 @@ const COL = { bus: 0x38bdf8, daycare: 0xf472b6, park: 0x4ade80, hall: 0xfbbf24, 
 const ROWS = [['res', 0, 0], ['kids04', 0, 0], ['pubShare', 1, 0], ['commute', -1, 1], ['iso', -1, 0], ['heatUnc', -1, 0], ['kidsUnc', -1, 0], ['walk', 1, 1], ['street', 1, 1], ['shop', 1, 1], ['rent', -1, 0], ['work', 1, 0]];
 const HEAD = { bus: 'commute', daycare: 'pubShare', park: 'walk', hall: 'iso', clinic: 'kidsUnc' };
 
-let W = null, loading = null;
+let W = null, loading = null, NAT = null, natLoading = null;
 function load() {
   return loading ||= Promise.all([
     fetch(U('data/social/seoul-social.json')).then(r => r.json()), fetch(U('data/demography.json')).then(r => r.json()),
     fetch(U('data/economy/base.json')).then(r => r.json()), fetch(U('data/citizens/capacity.bin')).then(r => r.arrayBuffer()),
     fetch(U('data/subway-stations.json')).then(r => r.json()).catch(() => ({ stations: [] })), fetch(U('data/seoul-dongs.json')).then(r => r.json()).catch(() => []),
   ]).then(([social, demo, econ, capBuf, sub, dongs]) => { W = buildWorld({ social, demo, econ, cap: decodeCapacity(capBuf), stations: sub.stations || [] }); W.dongs = dongs.map(d => { const [x, z] = W.toXZ(d.lat, d.lon); return { n: d.name, x, z }; }); return W; });
+}
+function loadNational() {
+  return natLoading ||= Promise.all([
+    fetch(U('data/korea-demography.json')).then(r => r.json()),
+    fetch(U('data/economy/national.json')).then(r => r.json()),
+  ]).then(([koreaDemo, nationalEcon]) => (NAT = { koreaDemo, nationalEcon })).catch(() => { natLoading = null; return null; });
 }
 
 export function createWhatIf(G = window.__game) {
@@ -64,9 +70,26 @@ export function createWhatIf(G = window.__game) {
     </svg><p class=wi-note><i class=wi-lg style="border-color:#94a3b8;border-style:dashed"></i>시설이 없는 미래 <i class=wi-lg style="border-color:#${COL[R.kind].toString(16).padStart(6, '0')}"></i>시설이 있는 미래, ${esc(info.l)}</p>`;
   }
 
+  const regionAt = p => {
+    const w = D.getElementById('where')?.textContent || '';
+    if (w) { const r = simulateRegion(NAT, w, S.kind, 0, p); if (r.ok) return w; }
+    const ll = p && G?.toLL?.(p.x, p.z);
+    if (ll && Number.isFinite(ll[0]) && Number.isFinite(ll[1])) return { lat: ll[0], lon: ll[1] };
+    return w;
+  };
+  const simAt = (kind, years, p) => {
+    const h = W ? simulate(W, kind, p.x, p.z, years) : { ok: false };
+    if (h.ok) return h;
+    if (NAT) return simulateRegion(NAT, regionAt(p), kind, years, p);
+    return h;
+  };
+
   function renderPick() {
-    const p = pos(), H = p && W ? simulate(W, S.kind, p.x, p.z, 0) : null;
-    const where = !W ? '자료를 불러오는 중...' : !p ? '위치를 알 수 없어요.' : H?.ok ? `📍 ${esc(H.gu)} ${esc(dongAt(p.x, p.z))} 근처, 반경 1km 동네` : '📍 서울 밖이에요. 타임머신은 서울 25개 구 안에서 쓸 수 있어요.';
+    const p = pos(), H = p && W ? simAt(S.kind, 0, p) : null;
+    if (p && W && !H?.ok && !NAT) loadNational().then(() => open && render());
+    const where = !W ? '자료를 불러오는 중...' : !p ? '위치를 알 수 없어요.' : H?.ok
+      ? (H.scope === 'region' ? `📍 ${esc(H.gu)} 대표 동네 (광역 시도 모형 추정)` : `📍 ${esc(H.gu)} ${esc(dongAt(p.x, p.z))} 근처, 반경 1km 동네`)
+      : (!NAT ? '📍 전국 시도 자료를 불러오는 중...' : '📍 한국 17개 시도 안에서 쓸 수 있어요.');
     return `<div class=wi-card><h3>이 동네에 무엇이 생기면?</h3><p>${where}</p>
       <div class=wi-kinds>${KINDS.map(k => `<button data-k=${k.id} class="${k.id === S.kind ? 'on' : ''}"><span>${k.e}</span><b>${esc(k.l)}</b><small>${esc(k.d)}</small></button>`).join('')}</div>
       <label class=wi-sl><span>⏩ 몇 년 뒤를 볼까요</span><input type=range data-y min=1 max=10 step=1 value=${S.years}><b>${S.years}년</b></label>
@@ -108,7 +131,7 @@ export function createWhatIf(G = window.__game) {
   function run(kind = S.kind, years = S.years, x, z) {
     if (!W) return null;
     const p = x === undefined ? pos() : { x, z }; if (!p) return null;
-    const R = simulate(W, kind, p.x, p.z, years); if (!R.ok) { (G?.toast || (() => {}))('⏳ ' + R.reason); return R; }
+    const R = simAt(kind, years, p); if (!R.ok) { (G?.toast || (() => {}))('⏳ ' + R.reason); return R; }
     R.liso = LISO; S.kind = kind; S.years = years; S.R = R; S.shown = 0; placeHolo(); return R;
   }
 
