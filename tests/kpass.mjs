@@ -58,6 +58,15 @@ console.log('kpass ok');
 {
   const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
   assert.equal((ph.match(/pay\(res\.fare, T\.subway\)\) \{ kpRec\(res\.fare\);/g) || []).length, 2);
-  assert.match(ph, /KP\.kpassAdd\(ldJ\('seoulworld-rpg\.kpass\.v1', null\)/);
+  assert.match(ph, /const s0 = ldJ\('seoulworld-rpg\.kpass\.v1', null\)[^\n]+\n\s+const \{ s, done \} = KP\.kpassAdd\(s0, w,/);
   console.log('kpass phone subway ok');
+}
+{
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.match(ph, /if \(tk % 300 === 50\) kpRec\(0\);/);
+  assert.match(ph, /if \(!\(w > 0\) && !\(s0\?\.trips\?\.length && s0\.m !== KP\.monthKey\(\)\)\) return;/);
+  // 0원 기록: 이달 기록이면 바뀌지 않음(kpRec이 막음), 지난달이면 done
+  const r = kpassAdd({ m: '2026-11', trips: [[1550, 0]], won: 1550, metro: true }, 0, 12, '서울', Date.UTC(2026, 11, 2, 3));
+  assert.equal(r.done.trips.length, 1); assert.equal(r.s.trips.length, 0);
+  console.log('kpass settle ok');
 }

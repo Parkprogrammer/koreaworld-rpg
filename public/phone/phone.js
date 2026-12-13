@@ -140,8 +140,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   // 폰 지하철 앱으로 낸 요금도 K-패스 이달 기록에 (city-interact kpRide와 같은 저장, 같은 규칙). 달이 바뀐 첫 승차면 지난달 환급
   const kpRec = w => {
-    if (!KP || !(w > 0)) return;
-    const { s, done } = KP.kpassAdd(ldJ('seoulworld-rpg.kpass.v1', null), w, gameHour() ?? 12, (curReg()?.label || '서울').split(' ')[0]); svJ('seoulworld-rpg.kpass.v1', s);
+    if (!KP) return; const s0 = ldJ('seoulworld-rpg.kpass.v1', null); if (!(w > 0) && !(s0?.trips?.length && s0.m !== KP.monthKey())) return; /* 0이면 달이 바뀌었을 때 정산만 */
+    const { s, done } = KP.kpassAdd(s0, w, gameHour() ?? 12, (curReg()?.label || '서울').split(' ')[0]); svJ('seoulworld-rpg.kpass.v1', s);
     if (!done) return;
     const npc = typeof G.npc === 'function' ? G.npc() : G.npc, r = KP.kpassRefund(done, KP.kpassCat(+npc?.life?.n?.age));
     if (r.won > 0 && data.q?.addWon?.(r.won) !== false) msg(T.kpT, f('kpBack', { k: r.n, n: won(r.won) }));
@@ -785,6 +785,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (Date.now() > sv.nextC) { sv.nextC = Date.now() + (24e4 + Math.random() * 24e4); save(); contact(); }
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
     if (tk % 100 === 0) achCheck();
+    if (tk % 300 === 50) kpRec(0); /* 지난달 K-패스 환급: 다음 달에 타지 않아도 들어온다 */
     if (tk % 300 === 50 && SA) { /* 30초마다 (처음은 폰을 켠 뒤 5초) */
       const day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), al = sv.al?.d === day ? sv.al : (sv.al = { d: day, k: [] }), h = gameHour() ?? (Date.now() / 36e5 + 9) % 24;
       const ks = SA.pickAlerts(G.weather, h, al.k), sd = (curReg()?.label || '').split(' ')[0];
