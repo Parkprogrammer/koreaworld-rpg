@@ -258,6 +258,12 @@
    "월세 시세 묻기"
   ],
   [
+   "pro",
+   "세무사|세무회계|회계사무|회계법인|법무사|노무사|노무법인|변호사|법률사무|법무법인",
+   "💼",
+   "상담 묻기"
+  ],
+  [
    "conv",
    "^(CU|GS25|세븐일레븐|이마트24|미니스톱|씨유|지에스25|7-ELEVEN)|(?<!세탁|염색)편의점",
    "🏪",
@@ -1138,6 +1144,10 @@
    ["대학교병원", "er"], ["대학병원", "er"], ["종합병원", "er"], ["의료원", "er"], ["응급", "er"]]
  },
  "open": {
+  "pro": [
+   9,
+   18
+  ],
   "gallery": [
    10,
    18
@@ -1311,6 +1321,7 @@
    "dojo": null,
    "travel": null,
    "pcfix": [10, 18],
+   "pro": null,
    "jobs": [4.5, 18],
    "hard": [8, 18],
    "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "civic": null,
@@ -1324,13 +1335,14 @@
    "dojo": null,
    "travel": null,
    "pcfix": null,
+   "pro": null,
    "jobs": null,
    "hard": null,
    "tonic": null,
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "pro": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1446,6 +1458,11 @@
   "acadAsk": "수강 상담 받기 (무료)",
   "acadCost": "사교육을 받는 학생의 한 달 사교육비는 평균 초등 51만, 중등 63만, 고등 79만 원이에요 (2025 초중고 사교육비 조사)",
   "dojoAsk": "수강 상담 받기 (무료)",
+  "proAsk": "무료 안내 듣기",
+  "proTax": "종합소득세는 다음 해 5월에, 부가가치세는 1월과 7월에 신고해요. 월급만 받는다면 회사 연말정산으로 끝나요",
+  "proReg": "부동산과 법인 등기를 맡아요. 전세나 월세 계약을 했다면 전입신고와 확정일자를 바로 받아 두세요",
+  "proLabor": "월급을 못 받았다면 고용노동부에 진정을 낼 수 있어요. 받지 못한 임금은 3년이 지나면 청구할 수 없어요",
+  "proLaw": "형편이 어렵다면 대한법률구조공단(국번 없이 132)에서 무료 법률 상담을 받을 수 있어요",
   "galleryAsk": "전시 둘러보기",
   "gallerySee": "🖼️ 천천히 작품을 둘러봤어요. 화랑 전시는 대개 입장료가 없고, 국립 박물관 상설 전시도 무료예요",
   "jobsAsk": "오늘 일감 묻기",
@@ -1671,6 +1688,10 @@
   "sunset": 18,
   "night": 22
  },
+ "proAdvice": {
+   "note": "전문 사무소 안내: 이름 조각 -> 문구 키 (T). 종합소득세 5월, 부가세 1월 7월 신고(국세청), 전입신고와 확정일자(주택임대차보호법 3조, 3조의2), 임금채권 3년(근로기준법 49조), 대한법률구조공단 132",
+   "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
+  },
  "notFood": ["gallery"],
  "drive": [
   "fuel",
@@ -1716,6 +1737,7 @@
   "pcfix": "컴퓨터 수리점",
   "jobs": "인력사무소",
   "gallery": "전시장",
+  "pro": "전문 사무소",
   "conv": "편의점",
   "mart": "마트",
   "civic": "행정복지센터",

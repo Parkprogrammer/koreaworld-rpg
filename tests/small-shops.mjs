@@ -202,6 +202,16 @@ console.log('small-shops OK');
   assert.ok(readFileSync('public/interact/city-interact.js', 'utf8').includes("J.notFood?.includes(kind)) [kind, re, icon, verb] = shopRe.at(-1)"));
   console.log('small-shops gallery OK');
 }
+// 세무, 법무, 노무, 변호사 사무소(pro): 평일 9~18시, 이름에 맞는 안내(J.proAdvice)
+{
+  delete globalThis.__game;
+  for (const n of ['OO세무회계', 'OO법무사사무소', 'OO노무법인', '법무법인OO']) assert.equal(kindOf(n), 'pro', n);
+  assert.equal(hoursFor('pro', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
+  const pick = n => J.proAdvice.rows.find(([w]) => new RegExp(w).test(n))?.[1];
+  assert.equal(pick('OO세무회계'), 'proTax'); assert.equal(pick('OO법무사사무소'), 'proReg'); assert.equal(pick('OO노무법인'), 'proLabor'); assert.equal(pick('법무법인OO'), 'proLaw');
+  for (const k of ['proTax', 'proReg', 'proLabor', 'proLaw']) assert.ok(en[J.t[k]], k);
+  console.log('small-shops pro OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
