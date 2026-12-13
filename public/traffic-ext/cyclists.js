@@ -13,6 +13,10 @@ export const RIDE_WX = { rain: 0.35, snow: 0.2, wind: 0.5 };
 export const rideWx = (m = globalThis.__game?.weather?.mode) => RIDE_WX[m] ?? 1;
 // temperature (0..1): fewer rides in the heat (the same study: rides fall above 29 C) and the cold. 1 from 5 to 28 C, down to 0.6 at
 // 34 C and to 0.4 at -10 C, linear (ESTIMATED shape). Temperature from weather.liveData.tempC (game hour), none: 1
+// fine dust: Seoul bike sharing trips fall about 0.8% per 1 ug/m3 of PM2.5 (all seasons, negative binomial model; Seasonal Impacts of
+// Particulate Matter Levels on Bike Sharing in Seoul, IJERPH 2020), here exp(-0.008 x (PM2.5 - 15)) from 15 ug/m3 up, at least 0.5.
+// Only with live air data while the weather is the live one (weather.liveOn, liveData.pm25), else 1
+export const ridePm = (W = globalThis.__game?.weather) => { const p = W?.liveOn ? W.liveData?.pm25 : null; return Number.isFinite(p) && p > 15 ? Math.max(0.5, Math.exp(-0.008 * (p - 15))) : 1; };
 export const rideTemp = (t = globalThis.__game?.weather?.liveData?.tempC) => !Number.isFinite(t) ? 1 : t > 28 ? Math.max(0.6, 1 - (t - 28) / 15) : t < 5 ? Math.max(0.4, 1 - (5 - t) / 25) : 1;
 
 const NEAR = 900, FAR = 700, SPAWN_MIN = 160, SPAWN_MAX = 600;
@@ -90,7 +94,7 @@ export function createCyclists(data, ctx) {
     stats.near = nearPaths ? 1 : 0;
     if (!nearPaths && !riders.some(r => r.on)) { if (mesh) mesh.visible = false; stats.riding = 0; return; }
     ensureMesh(); mesh.visible = true;
-    const want = Math.round(N * Math.min(1, pedDensity(hour)) * rideWx() * rideTemp()); // 비, 눈, 강풍이면 덜 탄다 (RIDE_WX)
+    const want = Math.round(N * Math.min(1, pedDensity(hour)) * rideWx() * rideTemp() * ridePm()); // 비, 눈, 강풍이면 덜 탄다 (RIDE_WX)
     let riding = 0;
     for (const r of riders) {
       if (r.on) {

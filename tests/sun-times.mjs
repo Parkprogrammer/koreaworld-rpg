@@ -46,6 +46,10 @@ console.log('sun-times cyclists OK');
   const CY = await import('../public/traffic-ext/cyclists-city.js');
   assert.equal(CY.rideTemp(20), 1); assert.equal(CY.rideTemp(5), 1); assert.equal(CY.rideTemp(28), 1);
   assert.ok(Math.abs(CY.rideTemp(34) - 0.6) < 1e-9); assert.equal(CY.rideTemp(40), 0.6); assert.ok(Math.abs(CY.rideTemp(-10) - 0.4) < 1e-9); assert.equal(CY.rideTemp(undefined), 1);
-  assert.match(readFileSync(new URL('../public/traffic-ext/cyclists.js', import.meta.url), 'utf8'), /rideWx\(\) \* rideTemp\(\)/);
+  assert.match(readFileSync(new URL('../public/traffic-ext/cyclists.js', import.meta.url), 'utf8'), /rideWx\(\) \* rideTemp\(\) \* ridePm\(\)/);
+  assert.equal(CY.ridePm({ liveOn: true, liveData: { pm25: 10 } }), 1);
+  assert.ok(Math.abs(CY.ridePm({ liveOn: true, liveData: { pm25: 36 } }) - Math.exp(-0.168)) < 1e-9, '나쁨 36: 약 0.85');
+  assert.equal(CY.ridePm({ liveOn: true, liveData: { pm25: 200 } }), 0.5);
+  assert.equal(CY.ridePm({ liveOn: false, liveData: { pm25: 80 } }), 1, '고른 날씨면 실황 먼지 안 봄');
 }
 console.log('sun-times weather OK');
