@@ -7,7 +7,13 @@
 // 영업: OPEN시 ~ 닫는 시각. 도심(같은 층 가게 칸 흔적이 60 m 네모 안 DENSE개 이상): ALLDAY(10 %)는 24시간, 나머지 21.5 ~ 23.5시(열쇠 해시로 고르게)
 //   읍내(그보다 성김): 5 %만 24시간, 나머지 19.5 ~ 21.5시. 자정 넘어 OPEN시 전은 24시간 가게만 염
 // 번들 밖 모듈(public/props, totalJS 밖): 두 층이 import로 같이 받음
+// 하루 쉬는 가게 (전국 공통, 추정: 업종별 휴무 통계 없음): 24시간 가게가 아닌 칸 가운데 DAY_OFF.weekly(도심, 읍내) 몫은 한 주에 하루
+//   정기 휴무(DAY_OFF.days [요일 0 일 .. 6 토, 몫]: 일요일, 월요일이 흔함), 설날과 추석 당일(lib/shop-hours.js lunarDay)에는 DAY_OFF.lunar 몫이
+//   하루 종일 셔터를 내린다. 날짜는 실제 KST 날짜, __game.weekday(0 ~ 6)가 있으면 그 요일(점검용, 명절 없음)
+export const DAY_OFF = { weekly: [0.15, 0.25], days: [[0, 0.45], [1, 0.4], [2, 0.15]], lunar: [0.7, 0.85] };
 export const OPEN = 10, DT_CL = [21.5, 23.5], TOWN_CL = [19.5, 21.5], ALLDAY = [0.1, 0.05], DENSE = 24, CELL = 20;
+import { kstDate } from '../lib/kr-holidays.js';
+import { lunarDay } from '../lib/shop-hours.js';
 
 // 게임 시각(0 ~ 24) 또는 null
 export function clockHour() {
@@ -22,10 +28,27 @@ export function shopKey(it) {
   return fract(Math.sin(a * 12.9898 + it.yaw * 78.233 + 3.1) * 43758.5453);
 }
 
-// 닫는 시각: 24시간 가게는 Infinity
-export function closesAt(r, dense) {
+// 오늘 요일과 명절 여부 (1분 캐시; 검사가 날짜를 거꾸로 넘기므로 차이는 절댓값)
+let dc = null, dcT = 0, dcW;
+function today(t) {
+  const g = globalThis.__game?.weekday;
+  if (dc && Math.abs(t - dcT) < 60000 && dcW === g) return dc;
+  dcT = t; dcW = g;
+  return (dc = { wd: Number.isInteger(g) ? g : kstDate(t).wd, lunar: lunarDay(t) });
+}
+// 그 가게(열쇠 해시 r, 24시간 가게 아님)가 오늘 하루 쉬나. 몫은 r에서 떼어 낸 다른 해시로 골라 닫는 시각과 엮이지 않음
+export function dayOff(r, dense, t = Date.now()) {
+  const c = today(t), i = dense ? 0 : 1, v = fract(r * 7919.37 + 0.123);
+  if (c.lunar && v < DAY_OFF.lunar[i]) return true;
+  if (v >= DAY_OFF.weekly[i]) return false;
+  let w = fract(r * 104729.7 + 0.77);
+  for (const [d, q] of DAY_OFF.days) { if (w < q) return d === c.wd; w -= q; }
+  return false;
+}
+// 닫는 시각: 24시간 가게는 Infinity, 오늘 쉬는 가게는 0 (하루 종일 닫힘)
+export function closesAt(r, dense, t = Date.now()) {
   const p = dense ? ALLDAY[0] : ALLDAY[1], [a, b] = dense ? DT_CL : TOWN_CL;
-  return r < p ? Infinity : a + (r - p) / (1 - p) * (b - a);
+  return r < p ? Infinity : dayOff(r, dense, t) ? 0 : a + (r - p) / (1 - p) * (b - a);
 }
 export const isOpen = (h, cl) => cl === Infinity || h >= OPEN && h < cl;
 

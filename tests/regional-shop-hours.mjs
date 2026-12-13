@@ -66,11 +66,14 @@ const HR = await import('../public/props/shop-hours.js');
 delete globalThis.__game;
 assert.equal(HR.clockHour(), null, 'no clock');
 globalThis.__game = { clockH: () => 21.25 }; assert.equal(HR.clockHour(), 21.25); delete globalThis.__game;
+// 하루 쉬는 가게(DAY_OFF)는 요일 따라 바뀌므로 이 검사는 수요일로 고정 (정기 휴무 일, 월, 화만; 쉬는 날은 tests/shop-day-off.mjs)
+globalThis.__game = { weekday: 3 };
 for (const dense of [true, false]) {
   let inf = 0; const N = 4000, [a, b] = dense ? HR.DT_CL : HR.TOWN_CL;
   for (let i = 0; i < N; i++) { const cl = HR.closesAt((i + 0.5) / N, dense); if (cl === Infinity) inf++; else assert.ok(cl >= a && cl <= b, 'closing hour in range'); }
   assert.ok(Math.abs(inf / N - (dense ? 0.1 : 0.05)) < 0.01, `24 h share ${inf / N}`);
 }
+delete globalThis.__game;
 assert.ok(!HR.isOpen(9.5, 22) && HR.isOpen(21, 21.5) && !HR.isOpen(22, 21.5) && HR.isOpen(3, Infinity) && !HR.isOpen(3, 23));
 const res = {};
 const { facesFromShop } = ps, { placeBoardsSteps } = await import('../src/sidewalk-boards.js'), { lin } = await import('../src/rooftop-props.js');
@@ -86,7 +89,7 @@ for (const c of built) {
   for (const m of grp.children) m.geometry.computeBoundingSphere();
   const streamer = { root: { children: [grp] }, mats: { shop: shopMat, road: roadMat }, committedCount: 1, hasTerrainAt: () => true, *roadWaysAround(x, z, r) { if (x - r < cx + 500 && x + r > cx && z - r < cz + 500 && z + r > cz) yield* c.roadSegs; } };
   const r = res[c.label] = {};
-  const at = (layer, h, ei) => { if (h === null) delete globalThis.__game; else globalThis.__game = { clockH: () => h }; shopMat.emissiveIntensity = ei; layer.update(1 / 60, p); return layer.meshes.map(m => m.count); };
+  const at = (layer, h, ei) => { if (h === null) delete globalThis.__game; else globalThis.__game = { clockH: () => h, weekday: 3 }; shopMat.emissiveIntensity = ei; layer.update(1 / 60, p); return layer.meshes.map(m => m.count); };
   // 2 shop-fronts
   {
     const layer = sf.createShopFronts({ scene: new THREE.Scene(), streamer, coll, isLowSpec: () => false, heightAt: () => 0, manifest: { chunks: {} } });
