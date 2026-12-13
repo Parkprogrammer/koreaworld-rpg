@@ -30,8 +30,9 @@ import { dayType } from '../lib/shop-hours.js';
 const DOWN_FOOD = 140, HOME_FULL = 6000, HOME_SHARE = 0.8;
 // Sunday or a public holiday, read at most every 5 s (on() is asked per agent), again at once when a check sets __game.weekday
 let rdT = -1e9, rdW, rdV = false;
-// rain or snow (live or chosen weather): earthworks stop, so no building site trucks (ESTIMATED; road works do the same, roadworks.js)
-export const wetWx = (m = globalThis.__game?.weather?.mode) => m === 'rain' || m === 'snow';
+// rain or snow (live or chosen weather), or live snow still lying (weather.snowCover 0.3, about 1.4 cm, after it stops): earthworks stop,
+// so no building site trucks (ESTIMATED; road works do the same, roadworks.js)
+export const wetWx = (m = globalThis.__game?.weather?.mode, cover = globalThis.__game?.weather?.snowCover ?? 0) => m === 'rain' || m === 'snow' || cover >= .3;
 // heat: at 35 C or more, outdoor work stops from 14:00 to 17:00 (고용노동부 폭염 대응 지침: 폭염경보 수준이면 14~17시 옥외작업 중지 권고).
 // Temperature: the feels-like weather.feelsC (the guideline reads 체감온도; the game-hour tempC plus the live apparent minus air gap), else
 // weather.liveData.tempC (live, moved to the game hour, or the normal estimate)
