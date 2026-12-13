@@ -67,3 +67,9 @@ console.log('small-shops OK');
   assert.equal(kindOf('호텔런드리'), 'laundry');
   console.log('small-shops names3 OK');
 }
+// 이름 겹침: 축산정육식당은 고깃집, 법무사합동사무소는 주민센터 아님
+{
+  assert.equal(kindOf('한우축산정육식당'), 'meat'); assert.equal(kindOf('정육점식당'), 'meat'); assert.equal(kindOf('현대정육점'), 'butcher');
+  assert.notEqual(kindOf('법무사합동사무소'), 'civic'); assert.equal(kindOf('신촌동사무소'), 'civic');
+  console.log('small-shops names4 OK');
+}
