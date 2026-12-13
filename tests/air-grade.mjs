@@ -32,4 +32,6 @@ assert.equal(J.t.sunRS, '일출 {r}, 일몰 {s}'); assert.ok(en[J.t.sunRS]);
   assert.match(ph, /uv_index_max&forecast_days=7/);
   assert.match(ph, /uvGrade = m\.uvGrade/);
   assert.match(ph, /uvRow\(dl\.uv_index_max\?\.\[0\]\)/); }
+// 황사면 날씨 앱에 한 줄 (weather.dustY, 추정 표시)
+assert.match(ph, /\$\{w\.dustY \? note\(T\.yDust\) : ''\}/); assert.match(J.t.yDust, /황사/); assert.match(J.t.yDust, /추정/); assert.ok(en[J.t.yDust]);
 console.log('air-grade OK');
