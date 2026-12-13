@@ -110,6 +110,9 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
   //   목록에는 층 높이가 없어 위층 가게도 들어 있다: 그 건물 입구까지 가는 것으로 친다 (단순화)
   const raw = new Map(), CS = 500;
   const prefetch = p => { for (let tx = Math.floor((p.x - 650) / CS); tx <= Math.floor((p.x + 650) / CS); tx++) for (let tz = Math.floor((p.z - 650) / CS); tz <= Math.floor((p.z + 650) / CS); tz++) { const k = tx + ',' + tz; if (raw.has(k)) continue; raw.set(k, null); Promise.resolve(g.streamer?.shopsAt?.(tx, tz)).then(a => raw.set(k, a || []), () => raw.delete(k)); } if (raw.size > 64) for (const k of [...raw.keys()].slice(0, raw.size - 64)) raw.delete(k); };
+  // 청소년보호법 (만 19세 미만, city-interact.json minor): 술집은 안 가고, PC방, 노래방은 22시부터 9시까지 못 들어간다 (가게 카드와 같은 규칙)
+  const young = +n.age >= 0 && +n.age < 19, MN = ci?.minor || { nightKinds: ['pc', 'kara'], night: [22, 9] };
+  const barred = (k, t) => young && (k === 'pub' || MN.nightKinds?.includes(k) && ((t %= 24) >= MN.night[0] || t < MN.night[1]));
   function shops(p, kinds, h, R = 650) {
     if (!ci) return [];
     const out = [], ok = new Set(kinds), had = new Set();
@@ -124,6 +127,7 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       const arrival = h + walkH(d), finish = arrival + (STAYH[k] ?? .4);
       const open = time => isOpenAt(k, time % 24, ci, now + Math.floor(time / 24) * 864e5, id);
       if (!open(arrival) || !open(finish - 1e-6)) return;
+      if (barred(k, arrival) || barred(k, finish - 1e-6)) return;
       out.push({ x, z, d, k, name, icon: hit?.[2] || '🏬' });
     };
     for (const grp of g.streamer?.root?.children || []) for (const o of grp.children) for (const sg of o.userData.signInfo || []) {

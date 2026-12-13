@@ -50,3 +50,18 @@ assert.equal(W.choose(ctx(12.97), st(400000))?.do?.shop, undefined, 'no shop tri
   assert.notEqual(w.choose(next, state).do.shop.key, first.do.shop.key, 'failed paths release the destination');
 }
 console.log('will ok', JSON.stringify({ poor, rich }));
+// 청소년보호법: 만 19세 미만 시민은 밤 22시 넘어 PC방, 노래방에 가지 않는다 (city-interact.json minor와 같은 규칙)
+{
+  const ci2 = { ...ci, re: [['pc', /PC방/, '🎮'], ['kara', /노래/, '🎤']], menu: { pc: [['1시간 이용', 1500, 'game']], kara: [['1곡', 500, 'song']] }, minor: { nightKinds: ['pc', 'kara'], night: [22, 9] } };
+  const sg = [[20, 0, 0, 'PC방', 1], [25, 0, 0, '노래연습장', 1]], g2 = { streamer: { root: { children: [{ children: [{ userData: { signInfo: sg } }] }] } }, heightAt: () => 0 };
+  const night = [[21, 24, 'home_rest', 'home']], cx = h => ({ b: night[0], h, n: { plan: night }, tx: 0, tz: 0, done: false });
+  const fun = () => ({ need: { hun: 80, ene: 80, fun: 5, soc: 80, hyg: 80 }, won: 400000, home: null, p: { x: 0, z: 0, y: 0 } });
+  let teen = 0, adult = 0;
+  for (let i = 0; i < 40; i++) {
+    const T = await createWill({ g: g2, n: { uuid: 't' + i, age: 16 }, ci: ci2 }), A = await createWill({ g: g2, n: { uuid: 'a' + i, age: 30 }, ci: ci2 });
+    if (T.choose(cx(22.1), fun())?.do?.shop) teen++; if (A.choose(cx(22.1), fun())?.do?.shop) adult++;
+  }
+  assert.ok(adult > 0, `adults still go (${adult})`);
+  assert.equal(teen, 0, 'no PC room or karaoke for a 16-year-old at 22:06');
+  console.log('will youth night ok', { teen, adult });
+}
