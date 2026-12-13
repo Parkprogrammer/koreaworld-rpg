@@ -279,6 +279,16 @@ console.log('small-shops OK');
   assert.match(J.t.aidCost, /131만 원/); assert.ok(en[J.t.aidCost] && en[J.t.aidAsk] && en[J.near.aid] && en[J.shop.find(r => r[0] === 'aid')[3]] && J.notFood.includes('aid'));
   console.log('small-shops aid OK');
 }
+
+// 인쇄소, 복사집(print): 평일 9~19, 토 10~15시, 일 공휴일 쉼(추정). 'OO복사'로 끝나는 절 이름은 뺌
+{
+  for (const n of ['정문인쇄', '송파복사집', '실사출력센터']) assert.equal(kindOf(n), 'print', n);
+  for (const n of ['경복사', '한국실사출력인쇄공업협']) assert.notEqual(kindOf(n), 'print', n);
+  assert.deepEqual(hoursFor('print', J, Date.UTC(2026, 11, 19, 3)), [10, 15], '토요일');
+  assert.equal(hoursFor('print', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.ok(J.menu.print.every(([n]) => en[n]) && en[J.near.print] && en[J.shop.find(r => r[0] === 'print')[3]] && J.notFood.includes('print'));
+  console.log('small-shops print OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
