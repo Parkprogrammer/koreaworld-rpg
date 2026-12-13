@@ -1,4 +1,5 @@
 import { greetingWitness, sawGreeting } from './citizen-memory.js';
+import { promiseState } from './citizen-promise.js';
 import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
 import { destinations, selectedStop, outingReplies, outingTurn } from './outing.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies } from './memory-lines.js';
@@ -55,6 +56,10 @@ export function create(X) {
   }
   // Keep the ordinary conversation starters and their scroll position between ticks.
   let replies, lastOuting, lastRoute;
+  const distanceTo = p => p && st?.pos && toX && toZ ?
+    Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
+  const atStop = (stop,route,o) => !!stop && o?.origin === route.first.key &&
+    o.visited === stop.label && distanceTo(stop) <= 38;
   function render(q = '', ctxIn) {
     if (!ui || !S.open) return;
     const RD = ui.rd, at = social.activeTopic;
@@ -74,7 +79,9 @@ export function create(X) {
       const person = social.journal.recall(n.uuid), route = destinations(n), stop = selectedStop(route,person?.outing);
       cls(rb, 'on', onR); rb.textContent = fmtTpl(onR ? RD.btnOn : RD.btn, [(onR ? S.ride : findAg(n.uuid)?.rd || destFor(n)).l]);
       sb.hidden = !onS && !stop;
-      cls(sb, 'on', onS); sb.textContent = fmtTpl(onS ? RD.sOn : RD.sBtn, [onS ? S.ride.l : stop?.label || '']);
+      sb.disabled = !onS && atStop(stop,route,person?.outing);
+      cls(sb, 'on', onS); sb.textContent = sb.disabled ? `📍 ${stop.label} 도착` :
+        fmtTpl(onS ? RD.sOn : RD.sBtn, [onS ? S.ride.l : stop?.label || '']);
       const lb = el('live'); if (lb) { lb.style.display = kd ? 'none' : ''; cls(lb, 'on', life?.n === n); lb.textContent = fmtTpl(LV[+(life?.n === n)], [n.displayName]); }
       H(NK[21], ui.kv.map(([k, t]) => f(6, [k, esc(fmtTpl(t, D2))])).join(''));
       const news = social.journal.heard(n.uuid,Date.now());
@@ -87,7 +94,9 @@ export function create(X) {
       const outing = onS ? null : person?.outing;
       if (options !== replies || outing !== lastOuting || route !== lastRoute) {
         replies = options; lastOuting = outing; lastRoute = route;
-        const starters = [...(options || []), ...outingReplies(route,outing)];
+        const away = outingReplies(route,outing);
+        const starters = options && (promiseState(promise,now) !== 'kept' || promise.at >= outing?.at)
+          ? [...options, ...away] : [...away, ...(options || [])];
         if (stop && !onS) starters.push(RD.sAsk);
         starters.push(...ui.st);
         H('st', starters.map(s => f(14,[esc(s)])).join(''));
@@ -320,8 +329,18 @@ export function create(X) {
     const history = journal.recall(n.uuid);
     const actor = (history?.visits || history?.cheer) && nearbyAdult(n);
     const route = destinations(n);
-    const trip = outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk);
-    const turn = trip || promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
+    const trip = outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
+      atStop(selectedStop(route,history?.outing),route,history?.outing));
+    if (trip && trip.action !== 'notice') {
+      const next = trip.kind || trip.action;
+      const d = distanceTo(next ? route[next] : selectedStop(route,history?.outing));
+      if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
+    }
+    const promise = promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
+    const turn = trip || promise;
+    // A new arrival and an agreed call-and-response can fall on the same turn.
+    if (trip && text === ui.gr && promise?.line && promiseState(history?.promise,now) === 'due')
+      trip.line += ' ' + promise.line;
     // A neighbour who knows our greeting can open the exchange. Don't put
     // the default small talk in the player's mouth, especially on a quiet wave.
     const initiated = text === ui.gr && turn;
@@ -344,7 +363,7 @@ export function create(X) {
     const recall = !res.injectionDetected && si !== 'pol' && answer;
     let reply = recall;
     if (recall && trip?.action) {
-      if (!journal.apply({type:'outing',id:n.uuid,at:now,action:trip.action,origin:route.first.key})) reply = '';
+      if (!journal.apply({type:'outing',id:n.uuid,at:now,action:trip.action,origin:route.first.key,kind:trip.kind,pin:trip.pin})) reply = '';
       else if (S.ride?.m && S.ride.n.uuid === n.uuid && trip.action !== 'notice') setNav(0);
     } else if (recall && turn?.action) {
       const to = turn.action === 'answer'

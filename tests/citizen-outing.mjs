@@ -86,6 +86,49 @@ assert.equal(again.apply({...arrival,kind:'walk',place:route.walk.label}).first,
 assert.equal(again.apply({...arrival,id:guides[1].uuid}).first,false);
 assert.equal(again.recall(id).outing.visited,route.walk.label);
 assert.equal(again.recall(guides[1].uuid).outing.visited,place);
+// Picking a route does not mean we have been there. A resident learns a
+// preference only from a reply about a real visit, even after reloading.
+for (const favorite of ['walk','street']) {
+  let journal = citizenMemory(saved);
+  const current = () => journal.recall(id).outing;
+  const arrive = kind => journal.apply({...arrival,kind,pin:route[kind].key,place:route[kind].label});
+  const react = name => turn(name,current());
+  const greeting = () => outingTurn(ui.gr,true,route,current(),question);
+  const like = favorite === 'walk' ? '산책이 좋았어요' : '거리가 좋았어요';
+  assert.equal(react(like),undefined);
+  assert.equal(journal.apply({...arrival,action:'prefer',kind:favorite,pin:route[favorite].key}),null);
+  assert.equal(arrive('walk').first,false);
+  const firstStory = greeting().line;
+  assert.match(outingTurn(question,false,route,current(),question,true).line,/바로 여기.*홍대 걷고싶은거리/);
+  assert.equal(react('거리가 좋았어요'),undefined);
+  assert.ok(react('산책이 좋았어요'));
+  assert.equal(arrive('street').first,false);
+  assert.match(greeting().line,/기타.*어느 쪽/);
+  assert.deepEqual(outingReplies(route,current()).slice(0,2),['산책이 좋았어요','거리가 좋았어요']);
+  assert.equal(react(like+'? 아니요'),undefined);
+  assert.deepEqual(react(en[like]),react(like));
+  assert.equal(journal.apply({...arrival,...react(like),pin:origin}),null);
+  assert.equal(journal.apply({...arrival,...react(like)}).next,favorite);
+  assert.equal(journal.apply({...arrival,...react('처음 추천한 곳으로')}).next,'first');
+  journal = citizenMemory(JSON.parse(JSON.stringify(journal.snapshot())));
+  assert.equal(arrive('first').first,false);
+  const response = greeting();
+  assert.ok(response.line.includes(route[favorite].label));
+  assert.equal(journal.apply({...arrival,...response}).next,favorite);
+  assert.equal(selectedStop(route,current()),route[favorite]);
+  assert.ok(react(question).line.includes('전에'));
+  assert.equal(arrive('walk').first,false);
+  assert.notEqual(greeting().line,firstStory);
+  const shifted = {...route,walk:{...route.walk,key:route.walk.key+1}};
+  assert.equal(outingTurn('산책이 좋았어요',false,shifted,current(),question),undefined);
+  assert.equal(journal.apply({...arrival,...react('산책이 좋았어요')}).next,'walk');
+  const fresh = citizenMemory(journal.snapshot());
+  assert.equal(fresh.recall(id).outing.favorite,'walk');
+  assert.equal(fresh.lastGuide(n => guides.find(g => g.uuid === n)),guides[0]);
+  assert.equal(fresh.lastGuide(() => null),undefined);
+  fresh.apply({...arrival,origin:origin+1});
+  assert.equal(fresh.recall(id).outing.favorite,undefined);
+}
 saved.people[0].outing.next = 'constructor';
 assert.equal(citizenMemory(saved).recall(id).outing,undefined);
 for (let i=1;i<=MAX_PEOPLE;i++)

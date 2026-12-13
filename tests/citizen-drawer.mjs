@@ -46,6 +46,8 @@ try {
     const npc = (await load('npc/seoul-citizens')).citizens.find(n => n.age >= 19 && n.districtShort === '마포구');
     npc.plan = (await load('npc/routines')).plans[npc.uuid];
     const here = npc.anchors.home, actor = { npc, x: 1, y: 0, z: 0, activity: 'lunch_local', target: here };
+    const toX = lon => (lon - here.lon)*88100, toZ = lat => (here.lat - lat)*111000;
+    const pos = { x:0, y:0, z:0 };
     const S = { active: [actor], crowd: [], citizens: [npc], curGu: npc.districtShort, lastPX: 0, lastPZ: 0, speedMult: 1 };
     const drawerEl = document.getElementById('npc-drawer'), el = id => document.getElementById('ni-' + id);
     const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: citizenMemory() });
@@ -57,22 +59,32 @@ try {
       H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
       cls: (e, k, v) => e.classList.toggle(k, !!v), setOpen: v => drawerEl.classList.toggle('open', S.open = v),
       getMem: () => memory, getKey: () => '', actIds: () => [npc.uuid], findAg: () => actor, findNpc: () => npc,
-      st: { pos: { x: 0, y: 0, z: 0 } }, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
+      st: { pos }, toX, toZ, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
       effH: () => 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
       noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
       saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
     });
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
-    window.arrive = kind => {
+    window.arrive = (kind,atPin = false) => {
       const route = destinations(npc);
+      if (atPin) Object.assign(pos,{x:toX(route[kind].lon),z:toZ(route[kind].lat)});
       social.journal.apply({type:'outing', id:npc.uuid, action:'arrive', at:++window.at,
-        origin:route.first.key, kind, place:route[kind].label});
+        origin:route.first.key, kind, place:route[kind].label,pin:route[kind].key});
       S.outingHost = npc;
       drawer.openDrawer();
     };
     window.reopenTaxi = () => {
       S.ride = {m:0,n:npc,l:here.label};
       drawer.openDrawer(npc.uuid);
+    };
+    window.dueToday = () => {
+      S.ride = null;
+      Object.assign(actor,{x:pos.x+1,z:pos.z});
+      const state = social.journal.snapshot();
+      state.people[0].promise = {phase:'agreed',at:window.at,place:S.curGu,wave:0};
+      social.journal = citizenMemory(state);
+      window.at += 86400000;
+      window.arrive('street');
     };
     window.meet(0);
   });
@@ -143,11 +155,33 @@ try {
   await page.evaluate(() => window.arrive('street'));
   await replies.nth(16).waitFor();
   assert.match(await replies.last().innerText(), /기타/);
-  await quick.filter({hasText:'처음 추천한 곳으로'}).tap();
+  await quick.filter({hasText:'산책이 좋았어요'}).tap();
   await replies.nth(17).waitFor();
+  assert.match(await spot.innerText(), /연남동 경의선숲길/);
+  await quick.filter({hasText:'처음 추천한 곳으로'}).tap();
+  await replies.nth(18).waitFor();
   assert.match(await spot.innerText(), /홍대입구/);
+  await page.evaluate(() => window.arrive('first'));
+  await replies.nth(19).waitFor();
+  assert.match(await replies.last().innerText(), /전에 좋다고 하신 연남동 경의선숲길/);
+  assert.match(await spot.innerText(), /연남동 경의선숲길/);
+  await page.evaluate(() => window.arrive('walk',true));
+  await replies.nth(20).waitFor();
+  assert.ok(await spot.isDisabled());
+  assert.match(await spot.innerText(),/숲길 도착/);
+  await quick.filter({hasText:'산책길'}).tap();
+  await replies.nth(21).waitFor();
+  assert.match(await replies.last().innerText(),/바로 여기.*홍대 걷고싶은거리/);
   await page.evaluate(() => window.reopenTaxi());
   assert.match(await page.locator('#ni-ride').innerText(), /동행 그만하기/);
+  await page.evaluate(() => window.dueToday());
+  await replies.nth(22).waitFor();
+  assert.match(await replies.last().innerText(),/기타.*오늘도\?/);
+  assert.equal(await quick.first().innerText(),'파이팅!');
+  await quick.first().tap();
+  await replies.nth(23).waitFor();
+  assert.match(await replies.last().innerText(),/손인사/);
+  assert.equal(await quick.first().innerText(),'오늘도?');
   assert.deepEqual(errors, []);
   console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, returning with a passenger');
 

@@ -7,6 +7,15 @@ const brief = s => typeof s === 'string' ? s.slice(0, 64) : '';
 const valid = id => typeof id === 'string' && id.length > 0 && id.length <= 128;
 const stopKey = v => Number.isSafeInteger(v) && v > 0;
 const routeKind = k => k === 'first' || k === 'walk' || k === 'street';
+const branch = k => k === 'walk' || k === 'street';
+// Remember actual pins. A data update can replace the nearest walk or street.
+function trail(o) {
+  const t = {};
+  if (stopKey(o?.walk)) t.walk = o.walk;
+  if (stopKey(o?.street)) t.street = o.street;
+  if (branch(o?.favorite) && t[o.favorite]) t.favorite = o.favorite;
+  return t;
+}
 
 // One thank-you can reach one neighbour, only after a local reunion.
 export function reunion(p, place, at) {
@@ -64,7 +73,8 @@ export function citizenMemory(snapshot, changed = () => {}) {
       if (promise) row.promise = promise;
       const o = p.outing;
       if (stopKey(o?.origin) && valid(o.visited) && routeKind(o.next) && Number.isSafeInteger(o.at))
-        row.outing = {origin:o.origin,visited:brief(o.visited),next:o.next,at:o.at,fresh:o.fresh === true};
+        row.outing = {origin:o.origin,visited:brief(o.visited),next:o.next,at:o.at,
+          fresh:o.fresh === true,repeat:o.repeat === true,...trail(o)};
       retain(row);
       for (const r of news) if (!latest || r.until > latest.until) latest = r;
     }
@@ -77,7 +87,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
     if (type === 'outing') {
@@ -86,11 +96,25 @@ export function citizenMemory(snapshot, changed = () => {}) {
         if (!valid(place) || !routeKind(kind)) return null;
         const first = kind === 'first' && !arrivals.has(origin) && arrivals.size < MAX_PEOPLE;
         if (first) arrivals.add(origin);
-        save(id,{outing:{origin,visited:brief(place),next:kind,at,fresh:true}});
+        const prior = p?.outing?.origin === origin ? p.outing : null;
+        const t = trail(prior);
+        const repeat = kind === 'first' ? !!prior : stopKey(pin) && t[kind] === pin;
+        if (branch(kind) && stopKey(pin)) {
+          if (!repeat && t.favorite === kind) delete t.favorite;
+          t[kind] = pin;
+        }
+        save(id,{outing:{origin,visited:brief(place),next:kind,at,fresh:true,repeat,...t}});
         return {first};
       }
+      if (action === 'prefer') {
+        if (p?.outing?.origin !== origin || !branch(kind) || !stopKey(pin) || p.outing[kind] !== pin) return null;
+        save(id,{outing:{...p.outing,favorite:kind,next:kind,at,fresh:false}});
+        return {next:kind};
+      }
       if (p?.outing?.origin !== origin || (action !== 'notice' && !routeKind(action))) return null;
-      const next = action === 'notice' ? p.outing.next : action;
+      let next = action === 'notice' ? p.outing.next : action;
+      if (action === 'notice' && next === 'first' && branch(kind) &&
+          p.outing.favorite === kind && p.outing[kind] === pin) next = kind;
       save(id,{outing:{...p.outing,next,at,fresh:false}});
       return {next};
     }
@@ -158,6 +182,14 @@ export function citizenMemory(snapshot, changed = () => {}) {
   }
   return {
     apply, heard, hasLocal, ready, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
+    lastGuide(find) {
+      let last = -Infinity, guide;
+      for (const p of people.values()) if (p.outing?.at >= last) {
+        const n = find(p.id);
+        if (n) { last = p.outing.at; guide = n; }
+      }
+      return guide;
+    },
     reunionPicker:(place,at,weekend) => reunionPicker(people.values(),place,at,weekend),
     snapshot:() => ({ version:1, people:[...people.values()],arrivals:[...arrivals] }),
   };

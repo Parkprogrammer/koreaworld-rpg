@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { NodeIO } from '@gltf-transform/core';
 import { decodeChunk } from '../src/chunk-decode.js';
 
 const bytes = path => readFileSync('public/' + path);
@@ -56,10 +57,44 @@ function checkHongdaeLandmark({ id, name, enName, h, ptsLen, maxTris, maxBytes, 
 
 const l7 = checkHongdaeLandmark({
   id: 'l7-hongdae', name: 'L7 홍대', enName: 'L7 Hongdae',
-  h: 80.0, ptsLen: 20, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
+  h: 80.0, ptsLen: 20, maxTris: 538, maxBytes: 43732, minTopMargin: 2.0
 });
 const lg = checkHongdaeLandmark({
   id: 'lg-palace-hongdae', name: 'LG 팰리스', enName: 'LG Palace',
   h: 71.9, ptsLen: 48, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
 });
+// 양화로 방향(남동향) 조명을 삼각형 단위로 검사한다. 건물 전체 높이와 예산만 보면
+// 한 창이 두 층을 가로지르거나 최상층 객실이 라운지까지 이어져도 발견하지 못한다.
+async function checkL7Windows() {
+  const doc = await new NodeIO().read('public/models/heroes/l7-hongdae.glb');
+  const bands = new Map(), windows = [], fins = new Set();
+  for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
+    const lit = prim.getMaterial().getEmissiveFactor().some(c => c > 0);
+    const indices = prim.getIndices(), normals = prim.getAttribute('NORMAL'), pos = prim.getAttribute('POSITION');
+    for (let i = 0; i < indices.getCount(); i += 3) {
+      const [nx, , nz] = normals.getElement(indices.getScalar(i), []);
+      if (nx < .65 || nz < .65) continue;
+      const pts = [0, 1, 2].map(k => pos.getElement(indices.getScalar(i + k), []));
+      const ys = pts.map(p => p[1]), bottom = Math.min(...ys), top = Math.max(...ys);
+      const along = pts.map(([x, , z]) => x * nz - z * nx);
+      const width = Math.max(...along) - Math.min(...along);
+      if (!lit && width > 45 && bottom > 20 && bottom < 66 && top - bottom < 1) bands.set(bottom, top);
+      if (!lit) continue;
+      assert.ok(bottom >= 4.65, 'ground level shop doors remain open');
+      if (bottom > 20 && bottom < 66) windows.push({ bottom, top });
+      if (bottom > 66 && top - bottom > 2 && width < .5) fins.add(Math.min(...along));
+    }
+  }
+  const levels = [...bands.keys()].sort((a, b) => a - b);
+  assert.equal(levels.length, 14, '13 room tiers between podium and lounge');
+  const occupied = new Set();
+  for (const { bottom, top } of windows) {
+    const level = levels.findIndex((y, i) => bottom >= bands.get(y) && top <= levels[i + 1]);
+    assert.ok(level >= 0, 'each lit window stays between two adjacent floor bands');
+    occupied.add(level);
+  }
+  assert.equal(occupied.size, 13, 'all tiers represented at night');
+  assert.ok(fins.size >= 12, 'individual light strips across the crown');
+}
+await checkL7Windows();
 console.log('[PASS] Hongik Univ Station facades (L7 Hongdae, LG Palace)', l7, lg);
