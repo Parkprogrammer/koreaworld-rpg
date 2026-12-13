@@ -8,7 +8,33 @@ let SEOUL_METRO_LINES = {};
 const loadSubwayMeta = () => (metaP ||= J['data/subway-meta.json']().then(r => { if (!r.ok) throw Error(r.status); return r.json(); }).then(d => (META = d)));
 
 const { min: Mn, max: Mx, abs: Ma, hypot: Mh, floor: Mf, sin: Ms, cos: Mc, atan2: Mat, sqrt: Msq, PI } = Math, D = document;
-const lineLbl = l => (l === '신분당' || l.length > 1 ? '신분당' : l + '호선');
+// 전국 주요 도시철도 노선 공식 색 (부산, 대구, 대전, 광주, 인천)
+const REGIONAL_METRO_LINES = {
+  부산1: { id: '부산1', name: '부산 1호선', color: '#f06a00' },
+  부산2: { id: '부산2', name: '부산 2호선', color: '#81bf48' },
+  부산3: { id: '부산3', name: '부산 3호선', color: '#bb8c00' },
+  부산4: { id: '부산4', name: '부산 4호선', color: '#217dcb' },
+  동해: { id: '동해', name: '동해선', color: '#0054a6' },
+  부산김해: { id: '부산김해', name: '부산김해경전철', color: '#8652a1' },
+  대구1: { id: '대구1', name: '대구 1호선', color: '#d93f5c' },
+  대구2: { id: '대구2', name: '대구 2호선', color: '#00aa80' },
+  대구3: { id: '대구3', name: '대구 3호선', color: '#ffb100' },
+  대전1: { id: '대전1', name: '대전 1호선', color: '#007448' },
+  광주1: { id: '광주1', name: '광주 1호선', color: '#009088' },
+  인천1: { id: '인천1', name: '인천 1호선', color: '#7ca8d5' },
+  인천2: { id: '인천2', name: '인천 2호선', color: '#ed8b00' },
+};
+const lineLbl = l => (/^[1-9]$/.test(l) ? l + '호선' : REGIONAL_METRO_LINES[l]?.name || SEOUL_METRO_LINES[l]?.name || l);
+// 한국 도시철도 운행 시간, 배차 간격 추정 (첫차 05:30, 막차 평일 서울 00:30 / 주말,지방 23:50; 출퇴근 vs 평시 배차)
+function metroSchedule(hour, weekend = false, region = 'seoul') {
+  const h = ((Number(hour) || 0) % 24 + 24) % 24;
+  const seoul = region === 'seoul';
+  const open = seoul && !weekend ? (h >= 5.5 || h < 0.5) : (h >= 5.5 && h < 23.833);
+  if (!open) return { running: false, headwayMin: null, period: 'closed' };
+  if (!weekend && ((h >= 7.5 && h < 9) || (h >= 18 && h < 20))) return { running: true, headwayMin: seoul ? 3 : 5, period: 'peak' };
+  if (h < 7 || h >= 22.5 || h < 0.5) return { running: true, headwayMin: seoul ? (weekend ? 9 : 8) : 11, period: 'late' };
+  return { running: true, headwayMin: seoul ? (weekend ? 7 : 5.5) : (weekend ? 10 : 8), period: weekend ? 'weekend' : 'offpeak' };
+}
 const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1), _c = new THREE.Color(), _yA = new THREE.Vector3(0, 1, 0);
 const mBoxes = (specs, ex = []) => {
   const ps = specs.map(([w, h, d, x, y, z, hex, rx, ry, rz]) => { const g = colGeo(new THREE.BoxGeometry(w, h, d), hex); if (rx) g.rotateX(rx); if (ry) g.rotateY(ry); if (rz) g.rotateZ(rz); return g.translate(x, y, z); }).concat(ex);
@@ -34,9 +60,9 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
   if (!Array.isArray(stationsRaw)) { SEOUL_METRO_LINES = stationsRaw.lines || {}; LINE_ROUTES = stationsRaw.routes || {}; LINE_LINKS = stationsRaw.links || {}; stationsRaw = stationsRaw.stations || []; }
-  const stations = stationsRaw.map((s, i) => ({ ...s, _i: i, x: 0, y: 0, z: 0, exitX: 0, exitZ: 0, exitYaw: 0, totemX: 0, totemY: 0, totemZ: 0, spawnX: 0, spawnZ: 0, _cs: 0, _ns: [], primaryColor: SEOUL_METRO_LINES[s.lines[0]]?.color || SI[16] }));
+  const stations = stationsRaw.map((s, i) => ({ ...s, _i: i, x: 0, y: 0, z: 0, exitX: 0, exitZ: 0, exitYaw: 0, totemX: 0, totemY: 0, totemZ: 0, spawnX: 0, spawnZ: 0, _cs: 0, _ns: [], primaryColor: SEOUL_METRO_LINES[s.lines[0]]?.color || REGIONAL_METRO_LINES[s.lines[0]]?.color || SI[16] }));
 
-  const uN = { value: 0 }, lCol = (l, fb = SI[17]) => SEOUL_METRO_LINES[l]?.color || fb;
+  const uN = { value: 0 }, lCol = (l, fb = SI[17]) => SEOUL_METRO_LINES[l]?.color || REGIONAL_METRO_LINES[l]?.color || fb;
   const wM = (m, v, f, k, ex) => { m.onBeforeCompile = s => { s.uniforms.uNight = uN; ex && Object.assign(s.uniforms, ex); s.vertexShader = pSh(s.vertexShader, v); s.fragmentShader = pSh(s.fragmentShader, f); }; m.customProgramCacheKey = () => k; return m; };
   // 실제 출구 자리(data exits, scripts/build-station-exits.mjs): 첫째는 주 출구, 나머지는 캐노피만 추가 인스턴스로
   const XE = stations.flatMap(s => (s.exits || []).slice(1).map(e => ({ s, e, x: 0, y: 0, z: 0 }))), NS = stations.length, NI = NS + XE.length;
@@ -299,6 +325,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   const toggleModal = (f = null) => { mOpen = typeof f === 'boolean' ? f : !mOpen; mEl.style.display = mOpen ? 'flex' : 'none'; if (mOpen) { D.exitPointerLock?.(); pills(); renderM(); } return mOpen; };
 
   function update(dt, pos, todId) {
+    dt = Mn(.1, Mx(0, Number(dt) || 0));
     if (pos) setFar(pos.y - hAt(pos.x, pos.z, pos.y) > 60, pos);
     if ((hT += dt) >= .45 && !streamer?.isFastFlight?.()) { hT = 0; refreshHeights(pos); }
     if (todId) uN.value = SUB.tod[todId] || 0;
@@ -316,12 +343,12 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   }
 
   return {
-    root, lines: SEOUL_METRO_LINES, stations,
+    root, lines: SEOUL_METRO_LINES, regionalLines: REGIONAL_METRO_LINES, stations, lineLabel: lineLbl, metroSchedule,
     get modalOpen() { return mOpen; }, get cutawayOpen() { return cutOn; }, get activeStation() { return actSt; }, get nearestStation() { return nearSt; }, get nearestDist() { return nearD; },
     setOrigin: projectAll, refreshHeights, getNearestStation,
     interactAtEntrance: pos => { const n = getNearestStation(pos.x, pos.z, 45); return n ? (toggleCutawayPlatform(cutOn ? false : n.station), true) : false; },
     toggleCutawayPlatform, toggleModal, rideTo, update,
-    dispose: () => { scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
+    dispose: () => { scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
   };
 }
 return { SEOUL_METRO_LINES, loadSubwayMeta, createSubwaySystem };

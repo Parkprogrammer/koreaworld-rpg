@@ -8,15 +8,19 @@ export const PB = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'UpperLeg
 export function switchClip(ins, key, rate = 1) {
   const next = ins.ac[key] || ins.ac.idle;
   if (!next) return;
+  const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
   const name = ins.ac[key] ? key : 'idle';
-  if (ins.cl === name) { next.setEffectiveTimeScale(rate); return; }
+  if (ins.cl === name) { next.setEffectiveTimeScale(safeRate); return; }
   const old = ins.ac[ins.cl];
-  next.reset().setEffectiveTimeScale(rate).setEffectiveWeight(1).play();
+  next.reset().setEffectiveTimeScale(safeRate).setEffectiveWeight(1).play();
   if (old && old !== next) {
     if ((ins.cl === 'walk' && name === 'run') || (ins.cl === 'run' && name === 'walk')) {
-      const a = old.getClip().duration, b = next.getClip().duration;
-      next.time = ((old.time / a + (name === 'run' ? .4 : .6)) % 1) * b;
-      old.setEffectiveTimeScale(rate * a / b);
+      const a = old.getClip?.().duration || 0, b = next.getClip?.().duration || 0;
+      if (a > 0 && b > 0) {
+        const ot = Number.isFinite(old.time) ? old.time : 0;
+        next.time = (((ot / a + (name === 'run' ? .4 : .6)) % 1) + 1) % 1 * b;
+        old.setEffectiveTimeScale(safeRate * a / b);
+      }
     }
     old.crossFadeTo(next, .16, false);
   }
@@ -317,6 +321,9 @@ export function createMotion(THREE, opt = {}) {
 
   // 상태 갱신: 공중, 착지, 앉기, 돌기, 가만히 선 시간과 잔동작. 반환 hold는 Idle 클립을 깔아야 하는지
   function step(dt, state, fleet, spd, busy) {
+    dt = Number.isFinite(dt) && dt > 0 ? Mn(dt, .25) : 0;
+    spd = Number.isFinite(spd) && spd >= 0 ? spd : 0;
+    state ||= {};
     mo.reach = state.seat?.reach || 0;
     const f = mo.force;
     // 시험용 강제 모션: 'jump' 'jump:2' 'fall' 'land' 'sit' 'hit' 'fidget:watch' 'swim:0'(입영) 'swim:1'(평영) 'swim:2'(자유형)
@@ -325,10 +332,10 @@ export function createMotion(THREE, opt = {}) {
     // 헤엄(public/swim이 st.swimP를 채운다): k 0 입영, 1 평영, 2 자유형, ph 젓기 진행 0~1
     const sw = fm === 'swim' ? { on: true, k: +fa || 0, ph: (mo.t * [.45, .714, .625][+fa || 0]) % 1 } : state.swimP, inW = !!sw?.on;
     mo.swW = ease(mo.swW, inW ? 1 : 0, dt * 4); mo.swB = ease(mo.swB, inW && sw.k === 1 ? 1 : 0, dt * 2.5); mo.swC = ease(mo.swC, inW && sw.k === 2 ? 1 : 0, dt * 2.5);
-    if (sw) mo.swPh = sw.ph;
+    if (sw && Number.isFinite(sw.ph)) mo.swPh = sw.ph;
     mo.pit = mo.swW * (.08 + 1.07 * mo.swB + 1.32 * mo.swC);
     const walkAir = state.mode === 'walk' && !state.onGround && !fleet?.paraOpen && !inW;
-    if (walkAir) { if (mo.air === 0) startJump(spd); mo.air += dt; mo.vy = state.vy ?? 0; }
+    if (walkAir) { if (mo.air === 0) startJump(spd); mo.air += dt; mo.vy = Number.isFinite(state.vy) ? state.vy : 0; }
     else if (mo.air > 0) {
       // 짧게 뛰면 살짝, 오래 떨어질수록 깊게 웅크린다
       if (mo.air > .15 && mo.vy < -2.5) { mo.landS = Mn(1.15, .4 + mo.air * .5); mo.landD = mo.landT = .22 + Mn(.2, mo.air * .12); }
@@ -341,7 +348,7 @@ export function createMotion(THREE, opt = {}) {
     mo.sitT = fm === 'sit' ? .2 : Mx(0, mo.sitT - dt); mo.sitW = ease(mo.sitW, mo.sitT > 0 ? 1 : 0, dt * 9);
     mo.fallW = ease(mo.fallW, falling ? 1 : 0, dt * 8); mo.jumpW = ease(mo.jumpW, jumping ? 1 : 0, dt * 10);
     // 돌기: 몸 방향 변화량(라디안/초)
-    const yw = state.yaw ?? 0; let dy = mo.yaw == null ? 0 : yw - mo.yaw; mo.yaw = yw;
+    const yw = Number.isFinite(state.yaw) ? state.yaw : (mo.yaw ?? 0); let dy = mo.yaw == null ? 0 : yw - mo.yaw; mo.yaw = yw;
     dy = Math.atan2(Ms(dy), Mc(dy)) / Mx(dt, 1e-3);
     const grounded = state.mode === 'walk' && !walkAir && !fleet?.paraOpen && !inW && mo.swW < .5;
     mo.moving = spd > (mo.moving ? .22 : .35);
@@ -375,11 +382,16 @@ export function createMotion(THREE, opt = {}) {
 // 걷기, 달리기 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값, tests/avatar-motion.mjs가 다시 잰다): 남 걷기 1.34, 달리기 3.02,
 // 여 걷기 .97, 달리기 2.23 m/s. 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 범위 밖은 보폭이 달라야 하므로 자른다
 export const CLIP_V = { m: [1.34, 3.02], f: [.97, 2.23] };
-export const clipRateOf = (body, spd, run) => Math.min(run ? 2.4 : 1.7, Math.max(run ? .8 : .55, spd / (CLIP_V[body] || CLIP_V.m)[run]));
+export const clipRateOf = (body, spd, run) => {
+  const s = Number.isFinite(spd) && spd >= 0 ? spd : 0;
+  return Math.min(run ? 2.4 : 1.7, Math.max(run ? .8 : .55, s / (CLIP_V[body] || CLIP_V.m)[run ? 1 : 0]));
+};
 
 // 한 시민의 클립 위에 플레이어와 같은 회전, 발목 고정, 호흡과 잔동작을 입힌다.
 // 배율은 이동축(z) 기준이다. 짧은 보폭의 인물이 같은 거리를 가려면 발을 더 자주 디딘다.
 export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
+  dt = Number.isFinite(dt) && dt > 0 ? Mn(dt, .25) : 0;
+  spd = Number.isFinite(spd) && spd >= 0 ? spd : 0;
   const motion = ins.citizenMotion ||= createMotion(THREE);
   const state = ins.citizenState ||= { mode: 'walk', onGround: true };
   state.yaw = a.yaw;
@@ -389,8 +401,8 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   const run = a.gaitMode === 2 || (a.gaitMode == null && motion.mo.running);
   const moving = a.gaitMode == null ? motion.mo.moving : a.gaitMode > 0;
   const key = clip || (moving ? run ? 'run' : 'walk' : 'idle');
-  const scale = ins.w.scale.z / ins.sc0;
-  const rate = !clip && moving ? clipRateOf(ins.p.body, spd / Mx(.4, scale), +run) : 1;
+  const scale = ins.w.scale.z / (ins.sc0 || 1);
+  const rate = !clip && moving ? clipRateOf(ins.p.body, spd / Mx(.4, Number.isFinite(scale) ? scale : 1), +run) : 1;
   const pq = ins.pq ||= ins.pb.map(b => b?.quaternion.clone());
   for (let i = 0; i < pq.length; i++) ins.pb[i]?.quaternion.copy(pq[i]);
   restoreGrip(ins);

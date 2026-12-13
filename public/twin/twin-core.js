@@ -12,32 +12,41 @@ const eclLon = M => M + RAD * (1.9148 * Math.sin(M) + 0.02 * Math.sin(2 * M) + 0
 const decl = L => Math.asin(Math.sin(OBL) * Math.sin(L));
 const ra = L => Math.atan2(Math.sin(L) * Math.cos(OBL), Math.cos(L));
 
+const safeCoord = (lat, lon) => [
+  Number.isFinite(lat) ? Math.max(-85, Math.min(85, lat)) : 37.5665,
+  Number.isFinite(lon) ? Math.max(-180, Math.min(180, lon)) : 126.978,
+];
+const safeDate = d => (d instanceof Date && Number.isFinite(d.valueOf()) ? d : new Date(Number.isFinite(+d) ? +d : Date.now()));
+
 // Sun altitude and azimuth in degrees (azimuth from north, clockwise).
 export function sunPosition(date, lat, lon) {
-  const d = toDays(date), lw = -lon * RAD, phi = lat * RAD, L = eclLon(meanAnom(d)), dec = decl(L);
+  const [clat, clon] = safeCoord(lat, lon);
+  const d = toDays(safeDate(date)), lw = -clon * RAD, phi = clat * RAD, L = eclLon(meanAnom(d)), dec = decl(L);
   const H = RAD * (280.16 + 360.9856235 * d) - lw - ra(L);
-  const alt = Math.asin(Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H));
+  const alt = Math.asin(Math.max(-1, Math.min(1, Math.sin(phi) * Math.sin(dec) + Math.cos(phi) * Math.cos(dec) * Math.cos(H))));
   const az = Math.atan2(Math.sin(H), Math.cos(H) * Math.sin(phi) - Math.tan(dec) * Math.cos(phi));
   return { alt: alt / RAD, az: ((az / RAD + 180) % 360 + 360) % 360 };
 }
 
 // Sunrise, solar noon and sunset (Date objects) for the solar day nearest to date. null when the sun never rises or sets.
 export function sunTimes(date, lat, lon) {
-  const lw = -lon * RAD, phi = lat * RAD, d = toDays(date), J0 = 0.0009;
+  const [clat, clon] = safeCoord(lat, lon);
+  const lw = -clon * RAD, phi = clat * RAD, d = toDays(safeDate(date)), J0 = 0.0009;
   const n = Math.round(d - J0 - lw / (2 * Math.PI)), ds = J0 + lw / (2 * Math.PI) + n;
   const M = meanAnom(ds), L = eclLon(M), dec = decl(L);
   const transit = a => J2000 + a + 0.0053 * Math.sin(M) - 0.0069 * Math.sin(2 * L);
   const Jnoon = transit(ds), c = (Math.sin(-0.833 * RAD) - Math.sin(phi) * Math.sin(dec)) / (Math.cos(phi) * Math.cos(dec));
-  if (c < -1 || c > 1) return { rise: null, set: null, noon: fromJ(Jnoon) };
+  if (!Number.isFinite(c) || c < -1 || c > 1) return { rise: null, set: null, noon: fromJ(Jnoon) };
   const Jset = transit(J0 + (Math.acos(c) + lw) / (2 * Math.PI) + n);
   return { rise: fromJ(Jnoon - (Jset - Jnoon)), noon: fromJ(Jnoon), set: fromJ(Jset) };
 }
 
 // Korea Standard Time clock text (UTC+9, no daylight saving).
-export const kst = d => { if (!d) return '-'; const k = new Date(d.valueOf() + 9 * 36e5); return String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0'); };
+export const kst = d => { if (!d || !Number.isFinite(d.valueOf())) return '-'; const k = new Date(d.valueOf() + 9 * 36e5); return String(k.getUTCHours()).padStart(2, '0') + ':' + String(k.getUTCMinutes()).padStart(2, '0'); };
 
 // Closest of the game's four sky scenes (world-static todPresets ids) for a real sun position.
 export function sceneForSun({ alt, az }) {
+  if (!Number.isFinite(alt)) return 'noon';
   if (alt < -4) return 'night';
   if (alt < 14) return az > 180 ? 'sunset' : 'morning';
   if (alt < 24 && az < 180) return 'morning';
@@ -75,8 +84,8 @@ export function weatherModeFor(w, aq) {
   return 'clear';
 }
 
-export const meteoUrl = (lat, lon) => `https://api.open-meteo.com/v1/forecast?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul`;
-export const airUrl = (lat, lon) => `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat.toFixed(4)}&longitude=${lon.toFixed(4)}&current=pm10,pm2_5,ozone,nitrogen_dioxide&timezone=Asia%2FSeoul`;
+export const meteoUrl = (lat, lon) => { const [clat, clon] = safeCoord(lat, lon); return `https://api.open-meteo.com/v1/forecast?latitude=${clat.toFixed(4)}&longitude=${clon.toFixed(4)}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,weather_code,cloud_cover,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms&timezone=Asia%2FSeoul`; };
+export const airUrl = (lat, lon) => { const [clat, clon] = safeCoord(lat, lon); return `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${clat.toFixed(4)}&longitude=${clon.toFixed(4)}&current=pm10,pm2_5,ozone,nitrogen_dioxide&timezone=Asia%2FSeoul`; };
 const num = v => (Number.isFinite(+v) && v !== null ? +v : NaN);
 export function parseMeteo(j) {
   const c = j?.current || {};
@@ -93,6 +102,7 @@ export const chunkOf = (x, z) => [Math.floor(x / CHUNK), Math.floor(z / CHUNK)];
 // SEO2: points are zigzag varint deltas from the previous point. SEO3: also the 6 header bytes of every item are stored as 6 byte planes
 // right after the 20 byte header, and an item's first point is a delta from the previous item's first point
 export function decodeChunk(buf) {
+  if (!buf || buf.byteLength < 20) throw new Error('chunk truncated');
   const dv = new DataView(buf), mg = dv.getUint32(0, true), v3 = mg === MAGIC3, v2 = mg === MAGIC2 || v3;
   if (mg !== MAGIC && !v2) throw new Error('chunk magic');
   let o = 4;
@@ -136,18 +146,20 @@ export function buildingProvenance(b, manifest) {
 }
 export const roadProvenance = () => ({ geometry: ['overture-transport'], width: 'class-default' });
 
-export function ringArea(p) { let a = 0; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Math.abs(a) / 2; }
+export function ringArea(p) { if (!p || p.length < 6) return 0; let a = 0; for (let i = 0, n = p.length; i < n; i += 2) { const j = (i + 2) % n; a += p[i] * p[j + 1] - p[j] * p[i + 1]; } return Number.isFinite(a) ? Math.abs(a) / 2 : 0; }
 export function inRing(p, x, z) {
+  if (!p || p.length < 6 || !Number.isFinite(x) || !Number.isFinite(z)) return false;
   let c = false;
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) if ((p[i + 1] > z) !== (p[j + 1] > z) && x < (p[j] - p[i]) * (z - p[i + 1]) / (p[j + 1] - p[i + 1]) + p[i]) c = !c;
   return c;
 }
 function segD2(px, pz, ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L)) : 0, ex = ax + dx * t - px, ez = az + dz * t - pz; return ex * ex + ez * ez; }
-export function ringDist(p, x, z) { if (inRing(p, x, z)) return 0; let d = Infinity; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) d = Math.min(d, segD2(x, z, p[j], p[j + 1], p[i], p[i + 1])); return Math.sqrt(d); }
-export function lineDist(p, x, z) { let d = Infinity; for (let i = 2; i < p.length; i += 2) d = Math.min(d, segD2(x, z, p[i - 2], p[i - 1], p[i], p[i + 1])); return Math.sqrt(d); }
+export function ringDist(p, x, z) { if (!p || p.length < 4 || !Number.isFinite(x) || !Number.isFinite(z)) return Infinity; if (inRing(p, x, z)) return 0; let d = Infinity; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) d = Math.min(d, segD2(x, z, p[j], p[j + 1], p[i], p[i + 1])); return Math.sqrt(d); }
+export function lineDist(p, x, z) { if (!p || p.length < 4 || !Number.isFinite(x) || !Number.isFinite(z)) return Infinity; let d = Infinity; for (let i = 2; i < p.length; i += 2) d = Math.min(d, segD2(x, z, p[i - 2], p[i - 1], p[i], p[i + 1])); return Math.sqrt(d); }
 
 // Building the player looks at: footprints along the view ray (dirX, dirZ unit) up to maxD metres; inside one wins.
 export function pickBuilding(list, x, z, dirX = 0, dirZ = 0, maxD = 60) {
+  if (!Array.isArray(list) || !Number.isFinite(x) || !Number.isFinite(z)) return -1;
   let best = -1, bs = Infinity;
   for (let i = 0; i < list.length; i++) {
     const p = list[i].pts;
@@ -163,7 +175,10 @@ export function pickBuilding(list, x, z, dirX = 0, dirZ = 0, maxD = 60) {
 
 // One chunk as GeoJSON FeatureCollection (WGS84 lon/lat). origin = manifest.origin {lat, lon, kx, kz}.
 export function chunkGeoJSON(ch, origin, manifest, sourcesVersion = '') {
-  const ll = (x, z) => [+(origin.lon + x / origin.kx).toFixed(7), +(origin.lat - z / origin.kz).toFixed(7)];
+  const kx = Number.isFinite(origin?.kx) && origin.kx !== 0 ? origin.kx : 88237.38;
+  const kz = Number.isFinite(origin?.kz) && origin.kz !== 0 ? origin.kz : 110950;
+  const [olat, olon] = safeCoord(origin?.lat, origin?.lon);
+  const ll = (x, z) => [+(olon + x / kx).toFixed(7), +(olat - z / kz).toFixed(7)];
   const ring = p => { const r = []; for (let i = 0; i < p.length; i += 2) r.push(ll(p[i], p[i + 1])); if (r.length) r.push(r[0]); return r; };
   const line = p => { const r = []; for (let i = 0; i < p.length; i += 2) r.push(ll(p[i], p[i + 1])); return r; };
   const id = `c_${ch.tx}_${ch.tz}`, features = [];
@@ -191,7 +206,9 @@ export function chunkGeoJSON(ch, origin, manifest, sourcesVersion = '') {
 
 // Relative error of a validation row and a short verdict class. Calibrated rows match by construction.
 export function rowError(r) {
-  if (r.metric === 'r') return { err: 1 - r.sim, cls: r.sim >= 0.95 ? 'good' : r.sim >= 0.85 ? 'ok' : 'weak' };
+  if (!r || !Number.isFinite(r.sim)) return { err: 1, cls: 'weak' };
+  if (r.metric === 'r') return { err: Math.max(0, 1 - r.sim), cls: r.sim >= 0.95 ? 'good' : r.sim >= 0.85 ? 'ok' : 'weak' };
+  if (!Number.isFinite(r.target)) return { err: 1, cls: 'weak' };
   const e = Math.abs(r.sim - r.target) / (Math.abs(r.target) || 1);
   return { err: e, cls: e <= 0.03 ? 'good' : e <= 0.1 ? 'ok' : 'weak' };
 }
