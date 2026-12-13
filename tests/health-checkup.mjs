@@ -21,3 +21,11 @@ console.log('health-checkup ok');
   assert.ok(J.menu.hosp.some(([n, p]) => n === F && p === 40000));
   console.log('flu-shot ok');
 }
+// 12월 안내 문자(phone.js): 대상자이고 올해 안 받았으면 한 번
+{
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.match(ph, /d\.getUTCMonth\(\) === 11 && a >= 20 && \(y - a\) % 2 === y % 2 && ck\[me\.uuid\] !== y && \(sv\.ckN \|\|= \{\}\)\[me\.uuid\] !== y/);
+  const T = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t;
+  assert.ok(T.ckFrom && T.ckRemind);
+  console.log('checkup remind ok');
+}

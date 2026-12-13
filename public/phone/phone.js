@@ -789,6 +789,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
     if (tk % 100 === 0) achCheck();
     if (tk % 300 === 50) kpRec(0); /* 지난달 K-패스 환급: 다음 달에 타지 않아도 들어온다 */
+    if (tk % 300 === 50) { /* 12월인데 올해 국가건강검진(city-interact J.checkup, 병원 메뉴)을 안 받은 대상자면 안내 문자 한 번 (연말 검진 몰림) */
+      const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, d = new Date(Date.now() + 9 * 36e5), y = d.getUTCFullYear(), a = +me?.age, ck = ldJ('seoulworld-rpg.checkup.v1', {}) || {};
+      if (d.getUTCMonth() === 11 && a >= 20 && (y - a) % 2 === y % 2 && ck[me.uuid] !== y && (sv.ckN ||= {})[me.uuid] !== y) { sv.ckN[me.uuid] = y; msg(T.ckFrom, T.ckRemind); save(); }
+    }
     if (tk % 300 === 50 && SA) { /* 30초마다 (처음은 폰을 켠 뒤 5초) */
       const day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), al = sv.al?.d === day ? sv.al : (sv.al = { d: day, k: [] }), h = gameHour() ?? (Date.now() / 36e5 + 9) % 24;
       const ks = SA.pickAlerts(G.weather, h, al.k), sd = (curReg()?.label || '').split(' ')[0];
