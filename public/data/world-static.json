@@ -33373,6 +33373,28 @@
       "exclusionRadius": 18,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "iksan-mireuksa-pagoda",
+      "name": "익산 미륵사지 석탑",
+      "gu": "전북 익산시",
+      "lat": 36.01194,
+      "lon": 127.03103,
+      "h": 14.5,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gongju-gongsanseong-geumseoru",
+      "name": "공주 공산성 금서루",
+      "gu": "충남 공주시",
+      "lat": 36.46282,
+      "lon": 127.12572,
+      "h": 12.5,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34113,7 +34135,9 @@
     "yongsan-prugio-summit": 18.69,
     "jeju-gwandeokjeong": 11,
     "gyeongju-bunhwangsa-pagoda": 62.02,
-    "gyeongju-donggung-wolji": 55.17
+    "gyeongju-donggung-wolji": 55.17,
+    "iksan-mireuksa-pagoda": 38,
+    "gongju-gongsanseong-geumseoru": 54
   },
   "jumpSpots": [
     [
