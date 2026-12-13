@@ -35,7 +35,7 @@ const dustBad = a => (a?.pm25 ?? -1) >= DUST_BAD.pm25 || (a?.pm10 ?? -1) >= DUST
 const fogCode = c => c === 45 || c === 48;
 // 흐린 날(비, 눈 없이 구름만): 실황 전운량(cloud_cover %)이 CLOUD_OVC.from 넘으면 하늘을 흐리게(구름 덮개, 햇빛 줄임, 그림자 옅게).
 // 100%(온 하늘이 구름)에서 비 오는 날의 0.75배까지(추정: 구름 두께, 높이 자료 없음). 맑음, 바람 모드일 때만(뿌연 날, 비, 눈은 제 모습)
-const CLOUD_OVC = { from: 30, max: .75 };
+const CLOUD_OVC = { from: 30, max: .75 }, FROST = .22;
 // 비, 눈 세기(실황): 빗줄기, 눈송이 수를 강수량에 맞춤. 기상청 강수 강도 구분(약한 비 3 mm/h 미만, 강한 비 15 이상)을 따라
 // 0.1 mm/h 이슬비는 30%쯤, 3 mm/h 65%, 15 mm/h 넘으면 다. 눈은 시간당 신적설(cm/h) 1 cm 70%, 3 cm 넘으면 다 (모양은 추정)
 const rainK = mm => typeof mm === 'number' && mm >= 0 ? Math.min(1, .3 + .7 * Math.log1p(mm) / Math.log(16)) : 1;
@@ -74,7 +74,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let flash = 0, flashAge = 9, flashNext = 3;
   const noFlash = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const FLASH = [[.07, 1], [.15, .2], [.23, .65], [.3, .15]];
-  let cloudO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0;
+  let cloudO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0, frost = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
 
@@ -100,7 +100,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const mv = (v, t) => Math.abs(v - t) < 1e-3 ? t : v + (t - v) * k;
     wet = mv(wet, tW); snow = mv(snow, tS);
     const gw = Math.max(wet, wetCover); // 땅은 비 그친 뒤 마르는 중인 물기도 (하늘, 교통 감속은 내리는 비만)
-    streamer?.setWeatherPbr?.(gw, Math.max(snow, snowCover)); // 땅의 눈은 쌓인 눈도 (하늘은 내리는 눈만 흐리게, main.js)
+    streamer?.setWeatherPbr?.(gw, Math.max(snow, snowCover, frost)); // 땅의 눈은 쌓인 눈도 (하늘은 내리는 눈만 흐리게, main.js)
     if (streamer?.mats?.road) streamer.mats.road.metalness = .02 + gw * .18;
   };
 
@@ -201,6 +201,10 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     const sd = liveData.snowDepthM;
     snowCover = autoMode !== null && mode === autoMode && sd >= .005 ? Math.min(1, sd / .03) : 0;
+    // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
+    { const gh = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour, t = liveData.tempC;
+      frost = autoMode !== null && mode === autoMode && mode === 'clear' && liveData.live && liveData.cloudPct != null && liveData.cloudPct < 40 && t <= 0 && gh >= 4.5 && gh < 9.5
+        ? FROST * Math.min(1, (gh - 4.5) / 1.5, (9.5 - gh) / 3.5) * Math.min(1, -t / 3 + .4) : 0; }
     // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
     wetCover = autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
@@ -272,7 +276,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get flash() { return flash; },
+    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
     get feelsC() { const L = liveData; return L.live && L.feelsLive != null && L.tempLive != null ? L.tempC + (L.feelsLive - L.tempLive) : L.tempC; },
     // 언 땅(추정): 실황 그대로이고 지금 실제 기온이 0도 이하인데 땅이 젖어 있거나(비 그친 뒤) 눈이 쌓여 있음. 시민은 뛰지 않고 자전거는 눈 오는 날처럼 덜 탐
