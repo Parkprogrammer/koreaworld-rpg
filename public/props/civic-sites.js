@@ -20,6 +20,8 @@
 // 메시 2개(DC +2): 0 단위 상자(가운데 원점, Lambert + instanceColor), 1 글자 판(아틀라스 + morph). 충돌체 없음. 밤 조명 없음
 // 7개 광역시,특별자치시 OSM 관공서,큰 병원 자리(scripts/bake-civic-fronts.mjs, ODbL, 이름 글 없음): 이름 표지보다 먼저 씀
 import { CIVIC_OSM } from './civic-osm-data.js';
+// [BLDG-A] V82 city halls outside the 7 cities (scripts/bake-civic-extra.mjs, OSM townhall nodes, same format; gpu-a shots-1214-w Gimhae)
+import { CIVIC_EXTRA } from './civic-extra-data.js';
 // 올린 뒤에는 캔버스 픽셀을 놓는다(다시 그리지 않는 고정 아틀라스, iOS에서는 캔버스가 GPU 메모리를 따로 잡는다)
 const relCv = t => (t && (t.onUpdate = () => { t.onUpdate = null; if (t.image) t.image.width = t.image.height = 1; }), t);
 export const WORDS = ['시청', '군청', '구청', '도청', '보건소', '보건지소', '보건진료소', '행정복지센터', '주민센터', '읍사무소', '면사무소', '병원', '의료원', '요양병원'];
@@ -47,7 +49,7 @@ export function make(L) {
   const segD = (x, z, P) => { let d = Infinity; for (let i = 0, n = P.length >> 1; i < n; i++) { const j = (i + 1) % n, ax = P[i * 2], az = P[i * 2 + 1], dx = P[j * 2] - ax, dz = P[j * 2 + 1] - az, l2 = dx * dx + dz * dz || 1, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / l2)); d = Mmin(d, Mhypot(x - ax - t * dx, z - az - t * dz)); } return d; };
   // OSM 자리를 청크 키로: 'tx,tz' → [[x, z, 관공서 1|0, 낱말]]
   const OSM_BY = new Map();
-  for (const e of CIVIC_OSM) { const k = Mfloor(e[0] / 500) + ',' + Mfloor(e[1] / 500); (OSM_BY.get(k) || OSM_BY.set(k, []).get(k)).push(e); }
+  for (const e of [...CIVIC_OSM, ...CIVIC_EXTRA]) { const k = Mfloor(e[0] / 500) + ',' + Mfloor(e[1] / 500); (OSM_BY.get(k) || OSM_BY.set(k, []).get(k)).push(e); }
   const osmOf = (tx, tz) => OSM_BY.get(tx + ',' + tz) || [];
   // signs: [[x, z, 0, cat, name]], osm: [[x, z, 관공서 1|0, 낱말]](이름 표지보다 먼저), rd(x, z, pad, hi), H(x, z)
   function placeSites({ coll: list, signs, osm, rd, H }) {

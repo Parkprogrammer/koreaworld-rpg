@@ -41,7 +41,7 @@ function buildShelterMaterial(uGlow, uTime) {
 
 export function createBusStops({ scene, manifest, graph, heightAt, coverAt, streamer, coll, isLowSpec, streetlights = null }) {
   streamer.setTreePlacer?.(placeBoulevardTrees);
-  loadStreetTrees(manifest?.streetTreesUrl || 'data/seoul-street-trees.bin').then(g => g && streamer.setTreeGrid?.(g));
+  loadStreetTrees(manifest?.streetTreesUrl || 'data/seoul-street-trees.bin').then(g => !disposed && g && streamer.setTreeGrid?.(g));
   let anchors = stopAnchors(graph), anchorVersion = graph?.busStopsVersion || 0, xsV = 0, fixed = [];
   const maxCount = MAX_SHELTERS;
   const uGlow = { value: 0 }, uTime = { value: 0 };
@@ -79,8 +79,10 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     //   발자국이 건물,차도,물에 걸리면 길 따라 6 m까지 밀고, 겹치는 같은 정류장은 하나만(fitFixedStops). 안 맞는 정류장은 scene.userData.xsK(xsKV)로 넘겨 rural-stops가 작은 쉘터(또는 표지 기둥)를 세움
     const fit = fitFixedStops(fixed, { cx: x, cz: z, R: radius, roads, isBlocked, coverAt, taken: placed, ready: (px, pz) => streamer.hasTerrainAt(px, pz) });
     for (const { f, x: fx, z: fz } of fit.placed) {
+      const fy = heightAt(fx, fz);
+      if (!Number.isFinite(fy)) continue;
       const nx = -f.tz, nz = f.tx;
-      placed.push({ name: f.name, c: 1, x: fx, z: fz, sx: fx + f.tx * SIGN_DX + nx * (SIGN_DV - SHELTER_DEPTH / 2), sz: fz + f.tz * SIGN_DX + nz * (SIGN_DV - SHELTER_DEPTH / 2), y: heightAt(fx, fz) + SIDEWALK_LIFT[1], yaw: Math.atan2(-f.tz, f.tx), flipped: false });
+      placed.push({ name: f.name, c: 1, x: fx, z: fz, sx: fx + f.tx * SIGN_DX + nx * (SIGN_DV - SHELTER_DEPTH / 2), sz: fz + f.tz * SIGN_DX + nz * (SIGN_DV - SHELTER_DEPTH / 2), y: fy + SIDEWALK_LIFT[1], yaw: Math.atan2(-f.tz, f.tx), flipped: false });
     }
     const ck = fit.compact.map(c => `${c.x.toFixed(1)},${c.z.toFixed(1)},${c.k}`).join(';');
     if (ck !== compactKey) { compactKey = ck; scene.userData.xsK = fit.compact; scene.userData.xsKV = (scene.userData.xsKV | 0) + 1; }
@@ -102,7 +104,8 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   }
 
   function update(dt, p, tod) {
-    if (disposed || !p) return;
+    if (disposed || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
+    dt = Number.isFinite(dt) && dt > 0 ? dt : 0;
     const lowSpec = isLowSpec(), nextRadius = lowSpec ? 280 : 420;
     const commit = streamer.committedCount, lampVersion = streetlights?.version;
     sinceRebuild += dt;

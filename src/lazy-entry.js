@@ -127,6 +127,25 @@ export function createLazy(A) {
     }
     return true;
   };
+  // [BLDG-A] V81 a wall or a prop close in front anywhere across the view (gpu-a shots-1214-v Pohang yi0 36.0560,129.3780, inside a
+  //   29.5 m beach-front building: the move-out stopped SHOT_CLR m from its corner, which filled the left of the 270 frame as a pole 1 m
+  //   ahead and the left edge of the 0 frame as a dark band; shotClear looks from 3 m out, shotFront only along the centre line).
+  //   shotNear: a collider roof over the eye on 9 rays across the horizontal field of view (edges included) within SHOT_NEAR m, or a prop
+  //   box (shotProps) whose nearest side is within SHOT_NEAR m and whose angular span overlaps the field of view
+  const SHOT_NEAR = 2.5;
+  const shotNear = (L, x, z, eye, h, fov) => {
+    const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect);
+    for (let k = -4; k <= 4; k++) { const a = h + k * hf * .245, fx = Ms(a), fz = -Mc(a); for (let d = .5; d <= SHOT_NEAR; d += .5) if (coll.roofAt(x + fx * d, z + fz * d, Infinity) > y) return true; }
+    for (const b of L) {
+      const dx = Mx(b[0] - x, 0, x - b[3]), dz = Mx(b[2] - z, 0, z - b[5]);
+      if (dx * dx + dz * dz > SHOT_NEAR * SHOT_NEAR) continue;
+      if (!dx && !dz) return true;
+      let lo = Infinity, hi = -Infinity;
+      for (const [cx, cz] of [[b[0], b[2]], [b[3], b[2]], [b[0], b[5]], [b[3], b[5]]]) { let d = Math.atan2(cx - x, z - cz) - h; d -= Mr(d / (2 * PI)) * 2 * PI; lo = Mn(lo, d); hi = Mx(hi, d); }
+      if (hi - lo < PI && hi > -hf && lo < hf) return true;
+    }
+    return false;
+  };
 
   return {
     fleet: async () => {
@@ -271,6 +290,17 @@ export function createLazy(A) {
         const ok = (px, pz) => !shotDeck(px, pz) && !shotView(px, pz, eye, ph.h) && !shotRail(px, pz) && !shotStruct(PR, px, pz) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
         let free = null;
         for (let r = 1; r <= 40 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
+          const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
+          if (ok(px, pz)) { free = { x: px, z: pz }; break; }
+        }
+        if (free) { movedOut += Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); settled = await settle(); }
+      }
+      // [BLDG-A] V81 a wall or a prop within SHOT_NEAR m across the view: rings of 1 m out to 30 m, clear of it and of all the above (V77 deck and view included)
+      const PN = shotProps(x, z, heightAt(x, z) + eye);
+      if (shotNear(PN, x, z, eye, ph.h, fov)) {
+        const ok = (px, pz) => !shotNear(PN, px, pz, eye, ph.h, fov) && !shotDeck(px, pz) && !shotView(px, pz, eye, ph.h) && !shotRail(px, pz) && !shotStruct(PN, px, pz) && !shotFront(PN, px, pz, ph.h) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
+        let free = null;
+        for (let r = 1; r <= 30 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
           const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
           if (ok(px, pz)) { free = { x: px, z: pz }; break; }
         }

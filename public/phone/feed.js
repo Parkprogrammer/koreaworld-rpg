@@ -4,13 +4,107 @@
 // 할 수 있는 것: 따뜻한 댓글(외롭거나 고립된 시민은 오늘 외로움이 풀린다, psyche comfort), 그 사람에게 깃들기(오늘의 소원으로 이어짐).
 // 10분 칸마다 새 글. 같은 시각이면 누구에게나 같은 글(해시). 타이머 없음, 앱을 그릴 때만 계산.
 // 글: public/data/phone-feed.json
-const D = document, U = p => new URL(p, D.baseURI).href;
+const D = globalThis.document, U = p => new URL(p, D.baseURI).href;
 const hs = s => { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 15; h = Math.imul(h, 2246822507); h ^= h >>> 13; return h >>> 0; };
-const L = s => window.__i18n?.tr?.(s) ?? s;
+const L = s => globalThis.window?.__i18n?.tr?.(s) ?? s;
 const fill = (s, v) => String(L(s)).replace(/\{(\w+)\}/g, (_, k) => v[k] != null && v[k] !== '' ? L(String(v[k])) : ''); // 영어 모드: 이름, 장소도 로마자로
 const day = () => new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
 const KEY = 'seoulworld-rpg.feed.v1', SLOT = 6e5;
 const NEED = new Set(['lonely', 'st_work', 'st_money', 'st_family', 'st_health', 'st_study', 'busy', 'low']);
+export const escFeedHtml = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+// 전국 17개 시도 동네 피드 글 (모형 시뮬레이션 단상, 실존 정치인 이름 및 상용 브랜드 없음)
+// 각 항목: [작성자 별칭, 장소 태그, 국문 글, 영문 글]
+export const REGIONAL_FEED = {
+  서울: [
+    ['한강산책러', '한강공원', '퇴근길 강바람 맞으며 잠깐 걸으니 머리가 맑아지네요.', 'A short walk by the river breeze after work clears my head.'],
+    ['골목커피', '종로', '오래된 골목 작은 카페에서 따뜻한 차 한 잔 마시고 갑니다.', 'Stopping by a small alley cafe for a warm cup of tea.'],
+  ],
+  부산: [
+    ['해운대바다', '해운대', '바닷바람이 선선해서 해변 산책로 걷기 딱 좋은 시간이에요.', 'The sea breeze is cool, making it a great time for a coastal walk.'],
+    ['자갈치이웃', '남포동', '아침 장 보러 나왔는데 싱싱한 해산물이 가득 들어왔네요.', 'Out for morning groceries and the market is full of fresh seafood.'],
+  ],
+  대구: [
+    ['동성로산책', '동성로', '저녁 무렵 도심 골목에 불이 켜지니 활기가 돕니다.', 'The downtown alleys feel lively as the evening lights come on.'],
+    ['수성못러닝', '수성못', '호수 둘레길 한 바퀴 천천히 뛰고 나니 하루가 개운해요.', 'A slow jog around the lake loop makes the whole day feel refreshed.'],
+  ],
+  인천: [
+    ['송도바람', '송도', '공원 너머로 바다가 탁 트여 보여서 잠시 쉬어 갑니다.', 'Taking a short break with an open view of the sea beyond the park.'],
+  ],
+  광주: [
+    ['무등산이웃', '충장로', '오늘따라 무등산 능선이 또렷하게 보여서 기분이 좋아요.', 'The ridge of Mudeungsan looks remarkably clear today.'],
+  ],
+  대전: [
+    ['갑천러너', '갑천', '천변 자전거길에 바람이 잔잔해서 운동하기 좋네요.', 'Calm breeze along the Gapcheon riverside bike path for a workout.'],
+  ],
+  울산: [
+    ['태화강산책', '태화강', '강변 대나무 숲길 그늘이 시원해서 점심 산책 왔어요.', 'Came for a lunchtime walk in the cool shade of the riverside bamboo grove.'],
+  ],
+  세종: [
+    ['호수길산책', '세종호수공원', '넓은 보행로 따라 천천히 걸으니 마음이 편안해집니다.', 'Walking slowly along the wide lakeside path feels peaceful.'],
+  ],
+  경기: [
+    ['수원화성길', '수원', '성곽길 따라 노을 보며 걷는 저녁이 참 좋네요.', 'A lovely evening walking along the fortress wall at sunset.'],
+  ],
+  강원: [
+    ['동해아침', '강릉', '아침 바닷공기가 맑아서 창문 열어 두기만 해도 상쾌해요.', 'The morning coastal air is so crisp that just opening the window refreshes the room.'],
+  ],
+  충북: [
+    ['청주시장길', '청주', '동네 장터에 제철 과일이 나와서 한 봉지 사 들고 갑니다.', 'Picked up a bag of seasonal fruit from the neighborhood market.'],
+  ],
+  충남: [
+    ['서해노을', '천안', '해 질 녘 하늘빛이 곱게 물들어서 잠시 멈춰 바라봤어요.', 'Paused to watch the sky turn warm colors at sunset.'],
+  ],
+  전북: [
+    ['전주골목', '전주', '기왓장 너머로 고소한 밥 냄새가 퍼지는 조용한 오후예요.', 'A quiet afternoon with the savory aroma of home cooking drifting over tiled roofs.'],
+  ],
+  전남: [
+    ['여수바다길', '여수', '잔잔한 남해 물결 보며 해안 산책로를 걸었습니다.', 'Walked along the coastal path watching the calm waves of the southern sea.'],
+  ],
+  경북: [
+    ['경주산책', '경주', '고즈넉한 돌담길 따라 천천히 걸으니 시간이 느리게 가네요.', 'Time seems to slow down while strolling along the quiet stone-walled lanes.'],
+  ],
+  경남: [
+    ['통영항구', '통영', '포구 쪽 바람이 부드럽고 바다 빛깔이 유난히 맑습니다.', 'The harbor breeze is gentle and the sea looks unusually clear.'],
+  ],
+  제주: [
+    ['제주돌담길', '제주', '바람이 잦아든 오후에 돌담길 걸으니 귤 향기가 은은해요.', 'Walking the stone-walled lane on a calm afternoon with a faint scent of tangerines.'],
+  ],
+};
+
+const WEATHER_TAG = {
+  rain: ['비 오는 날 우산 챙겨 조심히 다니세요.', 'Take an umbrella and walk carefully in the rain.'],
+  snow: ['눈이 쌓여 길이 미끄러우니 발밑 조심하세요.', 'Watch your step as snow makes the pavement slippery.'],
+};
+
+/** 전국 시도별 결정적 동네 피드 글 생성 (시뮬레이션 추정) */
+export function regionalFeedPosts({ sido = '전국', weather = 'clear', now = Date.now(), limit = 4 } = {}) {
+  const ts = Number.isFinite(now) ? now : Date.now();
+  const b = Math.floor(ts / SLOT);
+  const sds = sido && REGIONAL_FEED[sido] ? [sido] : Object.keys(REGIONAL_FEED);
+  const out = [];
+  const cap = Math.max(1, Math.min(17, Number.isFinite(limit) ? limit : 4));
+  for (let i = 0; i < cap; i++) {
+    const sd = sds[hs('rfs:' + b + ':' + i) % sds.length];
+    const pool = REGIONAL_FEED[sd];
+    const row = pool[hs('rfp:' + b + ':' + i + sd) % pool.length];
+    const wx = WEATHER_TAG[weather];
+    const textKo = wx && i === 0 ? `${row[2]} ${wx[0]}` : row[2];
+    const textEn = wx && i === 0 ? `${row[3]} ${wx[1]}` : row[3];
+    out.push({
+      id: `reg:${sd}:${b}:${i}`,
+      sd,
+      author: row[0],
+      tag: row[1],
+      t: textKo,
+      tEn: textEn,
+      at: ts - (i + 1) * 18e4,
+      sim: 1,
+      estimated: true,
+    });
+  }
+  return out;
+}
 
 export async function create(G) {
   const [J, PY] = await Promise.all([fetch(U('data/phone-feed.json')).then(r => r.json()), import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null)]);
@@ -19,7 +113,7 @@ export async function create(G) {
   const save = () => { for (const k of ['c', 'l']) { const ks = Object.keys(sv[k]); if (ks.length > 300) for (const x of ks.slice(0, ks.length - 300)) delete sv[k][x]; } try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
   let tab = 'all', cache = null, cT = 0;
   const yo = new Set(); // 글을 누르면 그 사람이 왜 힘든지(마음 모형)를 펼친다. 피드 자체는 사람 글만 보이게
-  const god = () => window.__god?.s || {};
+  const god = () => globalThis.window?.__god?.s || {};
   const vars = c => { const a = c.anchors || {}; return { n: c.displayName, o: c.occupation || '', g: c.districtShort || c.district || '', h: a.home?.label || '', w: a.work?.label || a.home?.label || '', l: a.leisure?.label || a.home?.label || '' }; };
   const sitOf = c => { if (!PY) return 'ok'; const s = PY.state(c); return s.r.relief && s.p.lonely ? 'relief' : s.t.sit; };
 
@@ -27,10 +121,11 @@ export async function create(G) {
     const npc = G.npc, cs = (npc?.citizens || []).filter(c => c && +c.age >= 19 && c.anchors), out = [], now = Date.now(), b = Math.floor(now / SLOT);
     if (!cs.length) return out;
     // 같은 글이 한 화면에 두 번 나오지 않게: 이미 쓴 글이면 다음 것을 고른다
-    const used = new Set(), pick = (a, k) => { const o = hs(k); for (let i = 0; i < a.length; i++) { const x = a[(o + i) % a.length]; if (!used.has(x)) { used.add(x); return x; } } return a[o % a.length]; };
+    const used = new Set(), pick = (a, k) => { if (!Array.isArray(a) || !a.length) return ''; const o = hs(k); for (let i = 0; i < a.length; i++) { const x = a[(o + i) % a.length]; if (!used.has(x)) { used.add(x); return x; } } return a[o % a.length]; };
     // 1) 시민의 오늘: 마음 상태와 일과, 장소
     for (let i = 0; i < 10; i++) {
       const k = b - i, c = cs[hs('fd' + k) % cs.length], sit = sitOf(c), pool = J.s[sit] || J.s.ok;
+      if (!pool?.length) continue;
       out.push({ id: 's' + k, c, sit, at: Math.min(now - 3e4, k * SLOT + hs('t' + k) % SLOT), t: fill(pick(pool, 'p' + k), vars(c)), tag: hs('g' + k) % 2 ? c.anchors.leisure?.label : '' });
     }
     // 1-1) 날씨와 철: 지금 기온(실황 또는 평년 추정), 비, 눈, 이번 달에 맞는 시민 글 두 개 (public/data/phone-feed.json sz)
@@ -40,6 +135,7 @@ export async function create(G) {
     // 2) 오늘의 도시 소식에 대한 시민 글
     for (const e of (G.news?.active || []).filter(e => e?.n && !e.minor).slice(0, 3)) {
       const c = cs[hs('n' + e.id) % cs.length], pool = J.n[e.k] || J.n.def;
+      if (!pool?.length) continue;
       out.push({ id: 'n' + e.id, c, sit: sitOf(c), at: Math.min(now - 6e4, e.s || now - 6e5), t: fill(pick(pool, e.id), { ...vars(c), e: e.n }), tag: e.n });
     }
     // 3) 당신이 깃들어 남긴 것: 오늘 깃들었던 사람이 그날을 돌아본다
@@ -54,6 +150,7 @@ export async function create(G) {
     for (const [u, v] of old) {
       const c = npc.who?.(u); if (!c) continue;
       const sit = sitOf(c), pool = NEED.has(sit) ? J.b.again : J.b[Math.min(v[0], 3)];
+      if (!pool?.length) continue;
       out.push({ id: 'b' + u + day(), c, sit, at: now - 3e5 - hs(u + day()) % 72e5, t: fill(pick(pool, u + day()), vars(c)), was: 2 });
     }
     const seen = new Set();
@@ -79,13 +176,14 @@ export async function create(G) {
       let h = `<div class=fd-tabs>${tb('all', J.ui.all)}${tb('need', J.ui.need)}${tb('mine', J.ui.mine)}</div>`
         + `<div class=fd-hp>🙏 ${esc(fill(J.ui.helped, { c: hp }))}${god().ws?.n && god().ws.d >= new Date(Date.now() + 9 * 36e5 - 864e5).toISOString().slice(0, 10) ? `<br>🔥 ${esc(fill(J.ui.streak, { s: god().ws.n }))}` : ''}${bonds ? `<br>🤝 ${esc(L(J.ui.bond.replace('{b}', bonds)))}` : ''}${hp ? "" : `<small>${esc(L(J.ui.hint))}</small>`}</div>`;
       if (!list.length) return h + note(L(J.ui.empty));
+      if (yo.size > 200) yo.clear();
       h += list.map(p => {
-        const c = p.c, m = Math.round((Date.now() - p.at) / 6e4), lk = !!sv.l[p.id], cm = !!sv.c[p.id], need = NEED.has(p.sit), r = hs('lk' + p.id) % 100;
+        const c = p.c, m = Math.max(0, Math.round((Date.now() - (Number.isFinite(p.at) ? p.at : Date.now())) / 6e4)), lk = !!sv.l[p.id], cm = !!sv.c[p.id], need = NEED.has(p.sit), r = hs('lk' + p.id) % 100;
         // 좋아요는 대부분 적게, 가끔 많이 (실제 동네 계정처럼)
         const likes = (r < 45 ? 0 : r < 75 ? 1 + r % 3 : r < 93 ? 3 + r % 9 : 12 + r % 40) + (lk ? 1 : 0);
         const tm = m < 1 ? L(J.ui.now) : m < 60 ? fill(J.ui.ago, { m }) : fill(J.ui.hr, { h: Math.floor(m / 60) });
         const tag = p.tag && !p.t.includes(p.tag) && !p.t.includes(L(p.tag)) ? p.tag : '';
-        const myC = J.c[p.sit] || J.c.x, rep = J.r[need ? 'need' : 'x'];
+        const myC = J.c[p.sit] || J.c.x || [''], rep = J.r[need ? 'need' : 'x'] || [''];
         return `<div class=fd><div class=fd-h><button class=fd-au data-k=${A(() => X.profile(c.uuid))}><i>${X.face(c)}</i><b translate="no">${esc(L(c.displayName))}</b></button>`
           + `<small>${esc(tm)}</small></div>`
           + (p.was ? `<div class=fd-was>${esc(L(p.was === 2 ? J.ui.since : J.ui.was))}</div>` : tag ? `<div class=fd-tag translate="no">📍 ${esc(L(tag))}</div>` : '')

@@ -12,7 +12,8 @@ export const CHEONGGYE_URL = 'data/cheonggyecheon.json';
 export const cgcReady = () => !!D;
 
 export function setCheonggyeData(d) {
-  D = d; B = new Map(); cs = d.cross;
+  if (!d?.s?.length) { D = B = bb = cs = null; return; }
+  D = d; B = new Map(); cs = d.cross || [];
   let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
   d.s.forEach(([x, z, l, r], i) => {
     const k = Mf(x / BK) * 65536 + Mf(z / BK); (B.get(k) || B.set(k, []).get(k)).push(i);
@@ -25,7 +26,7 @@ export const cgcBBox = () => bb;
 const _q = { i: 0, t: 0, sd: 0, hw: 0, s: 0, top: 0 };
 // 가장 가까운 중심선 구간에 투영: sd > 0 이면 진행 방향 왼쪽
 function locate(x, z) {
-  if (!D || x < bb[0] || x > bb[2] || z < bb[1] || z > bb[3]) return null;
+  if (!D || !(x >= bb[0] && x <= bb[2] && z >= bb[1] && z <= bb[3])) return null;
   const S = D.s, cx = Mf(x / BK), cz = Mf(z / BK);
   let best = -1, bd = 1e18;
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const i of B.get((cx + a) * 65536 + cz + b) || []) {
@@ -93,5 +94,6 @@ export function buildCgcMeshes(parent, waterMat) {
     const w = new THREE.Mesh(wg, waterMat); w.renderOrder = 1; w.name = 'cgc-water'; grp.add(w);
   }
   parent.add(grp);
-  return { group: grp, dispose() { grp.removeFromParent(); grp.traverse(o => o.geometry?.dispose()); mat.dispose(); } };
+  let disposed = false;
+  return { group: grp, dispose() { if (disposed) return; disposed = true; grp.removeFromParent(); grp.traverse(o => o.geometry?.dispose()); mat.dispose(); } };
 }
