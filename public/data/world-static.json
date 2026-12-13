@@ -32939,6 +32939,28 @@
       "exclusionRadius": 20,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "posco-tower-songdo",
+      "name": "포스코타워 송도",
+      "gu": "인천 연수구",
+      "lat": 37.389264,
+      "lon": 126.644201,
+      "h": 305,
+      "exclusionRadius": 42,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "songdo-tri-bowl",
+      "name": "송도 트라이보울",
+      "gu": "인천 연수구",
+      "lat": 37.392794,
+      "lon": 126.632675,
+      "h": 18,
+      "exclusionRadius": 36,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33636,7 +33658,9 @@
     "busan-bifc": 5,
     "haeundae-lct": 6,
     "daejeon-hanbit-tower": 46,
-    "daegu-83-tower": 104
+    "daegu-83-tower": 104,
+    "posco-tower-songdo": 5,
+    "songdo-tri-bowl": 4
   },
   "jumpSpots": [
     [
