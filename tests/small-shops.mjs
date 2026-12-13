@@ -225,6 +225,12 @@ console.log('small-shops OK');
   assert.ok(readFileSync('public/interact/city-interact.js', 'utf8').includes('catRe.find(([w, c]) => c === s[4] && w.test(s[3]))'));
   console.log('small-shops studio OK');
 }
+// 병원 간판 더: 소아청소년과(잘린 이름 포함), 정신건강의학, 마취통증의학, 신경과, 보건소, 메디컬 센터, 의료재단
+{
+  for (const n of ['튼튼사랑소아청소년과의', '서울마음숲정신건강의학', '연세메트로마취통증의학', '이상구신경과', '중랑구 보건소', '가야 메디컬 센터', '미래의료재단']) assert.equal(kindOf(n), 'hosp', n);
+  assert.equal(kindOf('24시데이원동물의료센터'), 'vet');
+  console.log('small-shops hosp2 OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
