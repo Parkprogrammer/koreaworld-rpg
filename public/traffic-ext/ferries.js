@@ -27,6 +27,10 @@ export const inService = h => Number.isFinite(h) && h >= SERVICE[0] && h < SERVI
 // than at sea: GALE_LAND 11 m/s stands in for the warning (ESTIMATED). A chosen 'wind' weather holds them too. Calm or no data: they sail
 export const GALE_LAND = 11;
 export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND : W.mode === 'wind');
+// 짙은 안개: 항만 해상교통관제(VTS)는 시정거리 1 km 미만이면 선박 운항을 통제한다(연안항로 해무관측망 연구, 2023). 실황 가시거리
+// (liveData.visM, 육지 관측)가 FOG_VIS 아래거나 실황 안개(weather.foggy)면 출항하지 않음. 고른 날씨에는 안개가 없어 그대로
+export const FOG_VIS = 1000;
+export const fogHold = (W = globalThis.__game?.weather) => !!W?.liveOn && (W.liveData?.visM != null && W.liveData.visM < FOG_VIS || !!W.foggy);
 // cars per sailing from a quay by hour: full at the commute peaks, three quarters by day, under half early and late; island end x 0.6
 export const carsPerTrip = (h, island = false) => max(1, Math.round(DECK * (h >= 7 && h < 9.5 || h >= 16.5 && h < 19 ? 1 : h >= 9.5 && h < 16.5 ? 0.75 : 0.45) * (island ? 0.6 : 1)));
 
@@ -184,7 +188,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
   api.update = (dt, P) => {
     if (!R.length || !P) return;
     clock += dt; nc = 0;
-    const h = hour(), on = inService(h) && !gale();
+    const h = hour(), on = inService(h) && !gale() && !fogHold();
     let nf = 0; const queued = [], aboard = [];
     for (const r of R) {
       // near enough to see: any route point within SHOW_R
