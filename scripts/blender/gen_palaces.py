@@ -935,6 +935,10 @@ def minga(b, r):
         else: wv0 += porch
     wall_c = C_LIME_W if tiled else C_EARTH_W
     box(F, -Wc / 2, Wc / 2, wv0, wv1, floor, floor + hw, wall_c, 'plaster', tile=2.5, top=False)
+    # 기와집 화방벽: 옆,뒷벽 아래 0.8 m 막돌 띠(벽에서 0.03 m 나옴, 앞벽 없음): 흰 벽 한 덩이가 막사 벽처럼 보이지 않게(일반 한옥 꼴 추정)
+    if tiled:
+        bv0, bv1 = (wv0 - 0.03, wv1 - 0.4) if front > 0 else (wv0 + 0.4, wv1 + 0.03)
+        box(F, -Wc / 2 - 0.03, Wc / 2 + 0.03, bv0, bv1, floor, floor + 0.8, C_PLINTH, 'plaster', tile=2.0, top=False)
     if porch:  # 툇마루 마루판
         pv0, pv1 = (wv1, Dc / 2) if front > 0 else (-Dc / 2, wv0)
         box(F, -Wc / 2, Wc / 2, pv0, pv1, floor, floor + 0.42, C_FLOOR, 'white', topreg='floorwood', topcol=C_WHITE)
@@ -962,6 +966,11 @@ def minga(b, r):
         uc = (us[i] + us[i + 1]) / 2
         bw = us[i + 1] - us[i]
         door = 0 < i < nb - 1 or nb <= 2
+        # 기와집은 칸마다 같은 문이 줄지어(막사 창 줄) 보이지 않게: 가운데 칸 셋 중 하나는 봉창, 열 칸 중 둘은 막힌 벽(집,칸 해시, 추정)
+        if tiled and door and nb > 2:
+            hb = (sum(ord(c) for c in str(b['osm'])) * 31 + i * 17) % 10
+            if hb < 2: continue
+            if hb < 5: door = False
         if door:
             dw, y0, y1 = min(0.85, bw * 0.45), floor + (0.42 if porch else 0.05), floor + min(hw - 0.3, 1.75)
         else:
@@ -983,7 +992,9 @@ def minga(b, r):
     yw = floor + hw
     if tiled:
         rw, rd = Wc + 2 * e, Dc + 2 * e
-        rk = 'matbae' if rw > 1.3 * rd else 'paljak'
+        # 팔작(합각, 처마 끝 들림)이 기본, 맞배는 본채 아닌 좁은 날개(깊이 4.2 m 미만: 행랑,부속채)만. 전엔 길이 1.3 배 넘는 채가 모두 곧은 맞배라
+        # 긴 회색 막사처럼 읽힘(gpu-a shots-1215-k 하회 hh2 270도, hh3 90도, hh4 90도). 하회 기와 민가 본채,사랑채 팔작 + 행랑 맞배(일반 비례 추정)
+        rk = 'matbae' if not main and rd < 4.2 else 'paljak'
         ye = yw + 0.15
         # 지붕 높이 상한 2.6 m: 넓은 덩어리 외곽(ㅁ자 집 한 조각 등, 하회 hh4)에 0.36 rd 를 그대로 주면 궁궐처럼 높고 가파른 팔작이 됨
         yr = ye + min(2.6, 0.36 * rd)

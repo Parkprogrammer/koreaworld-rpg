@@ -17,6 +17,9 @@ import { SEOMUN } from './sokcho-market.js';
 // 울산 성남동 젊음의거리(네 번째 자리, 지붕 그림, 상가 면,젊음의거리 띠로 자름)
 import { SEONGNAM } from './sokcho-market.js';
 import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
+// 제주 동문시장,칠성로(다섯째,여섯째 자리, 지붕 그림, 감귤,생선 좌판)
+import { DONGMUN, CHILSEONG } from './sokcho-market.js';
+import { DONGMUN as DONGMUN_DATA, CHILSEONG as CHILSEONG_DATA } from './jeju-market-data.js';
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
@@ -179,6 +182,22 @@ export function make(L) {
     };
     Object.defineProperty(api, 'seongnam', { get: () => sg });
     api.dispose = () => { dp4(); sg?.dispose(); sg = null; };
+    // [BLDG-D 93] 제주 동문시장(시장 블록 안이거나 블록 변 pad m 안 = 골목) + 칠성로(길 선 pad m 안, 동문 clip 밖: 같은 칸 두 번 없음): 같은 NEAR_ON,NEAR_OFF
+    const segIn = (x, z, Y, pad, closed) => { const n = Y.length >> 1; for (let i = 0; i < (closed ? n : n - 1); i++) { const j = (i + 1) % n, ax = Y[2 * i], az = Y[2 * i + 1], dx = Y[2 * j] - ax, dz = Y[2 * j + 1] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Mhypot(x - ax - t * dx, z - az - t * dz) < pad) return true; } return false; };
+    const dmClip = (x, z) => DONGMUN_DATA.rings.some(R => pip(x, z, R) || segIn(x, z, R, DONGMUN_DATA.pad, true));
+    const csClip = (x, z) => !dmClip(x, z) && CHILSEONG_DATA.lines.some(Y => segIn(x, z, Y, CHILSEONG_DATA.pad, false));
+    for (const [key, site, opt] of [['dongmun', DONGMUN, { label: '동문시장', name: 'dongmun-market', halls: true, goods: 'jeju', clip: dmClip }], ['chilseong', CHILSEONG, { label: '칠성로', name: 'chilseong-market', goods: 'jeju', clip: csClip }]]) {
+      const JM = makeSokcho(L, { placeSteps, buildVault }, site, opt), jc = O ? JM.circleOf(O) : null, upJ = api.update, dpJ = api.dispose;
+      let jm = null;
+      api.update = (t, p) => {
+        upJ(t, p);
+        const d = jc && p ? Mhypot(p.x - jc.x, p.z - jc.z) : Infinity;
+        if (!jm && d < NEAR_ON) jm = JM.create(o); else if (jm && d > NEAR_OFF) { jm.dispose(); jm = null; }
+        jm?.update(t, p);
+      };
+      Object.defineProperty(api, key, { get: () => jm });
+      api.dispose = () => { dpJ(); jm?.dispose(); jm = null; };
+    }
     return api;
   };
   return { circlesOf, placeSteps, place: o => run(placeSteps(o)), buildVault, create };

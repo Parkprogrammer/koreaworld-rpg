@@ -35,8 +35,9 @@ export function make(THREE) {
       for (let i = 0; i < n; i++) { orig[i * 3] = pa.getX(i); orig[i * 3 + 1] = pa.getY(i); orig[i * 3 + 2] = pa.getZ(i); }
       // 그룹 y 1만큼 옮기는 메시 좌표 방향(M 선형부 역)
       const L = new THREE.Matrix3().setFromMatrix4(M).invert(), dv = new THREE.Vector3(0, 1, 0).applyMatrix3(L);
-      // 그룹 좌표 꼭짓점
-      const gp = new Float32Array(n * 3);
+      // 그룹 좌표 꼭짓점(Float64: 그려지는 꼭짓점과 같은 값). 기단 옆면이 coll 다각형 변 위에 놓이는 집(하회 2 집 26)은 Float32 반올림이면 '다각형 안'
+      // 판정이 그려지는 꼭짓점과 갈려 바닥이 2.5 m 떴음(GLB 양자화 격자가 바뀌며 드러남)
+      const gp = new Float64Array(n * 3);
       for (let i = 0; i < n; i++) { V.fromArray(orig, i * 3).applyMatrix4(M); gp[i * 3] = V.x; gp[i * 3 + 1] = V.y; gp[i * 3 + 2] = V.z; }
       // 삼각형 이음 조각(union-find)
       const par = new Int32Array(n); for (let i = 0; i < n; i++) par[i] = i;

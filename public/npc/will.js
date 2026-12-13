@@ -65,8 +65,9 @@ export function createPace(g, secondsPerHour) {
       c.n?.age >= 16 && c.n.age < 60 && route?.pavement && (st.walkMul || 1) <= 1;
     if (!errand || !route?.canRun) clear = 0;
     if (!(exercise || rush || errand) || c.sleeping || !route?.canRun || route.remaining < 5 ||
-        st.bike || st.onGround === false || weather === 'snow' || exercise && wet || energy < 25 ||
+        st.bike || st.onGround === false || weather === 'snow' || g.weather?.icy || (g.weather?.snowCover ?? 0) >= 1 || exercise && wet || energy < 25 ||
         effort >= 6 + energy * .18) return change(false);
+    // 눈 오는 날, 언 길(weather.icy), 3 cm 넘게 쌓인 눈길(snowCover 1)에서는 뛰지 않는다(거리 시민 streetPace와 같은 기준)
     // 1초 앞의 보행 통로를 살핀다. 뒤쪽 사람이나 다른 층의 사람 때문에 속도를 바꾸지 않는다.
     const fx = -Math.sin(st.camYaw), fz = -Math.cos(st.camYaw);
     const crowd = g.npc?.crowd;

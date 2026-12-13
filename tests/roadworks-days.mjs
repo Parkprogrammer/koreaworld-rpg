@@ -11,6 +11,9 @@ for (const [wd, want] of [[3, true], [6, true], [0, false]]) { globalThis.__game
 globalThis.__game = { weekday: 3, weather: { mode: 'rain' } }; assert.equal(R.worksDay(), false);
 const F = await import('../public/traffic-ext/freight.js');
 assert.equal(F.wetWx('rain'), true); assert.equal(F.wetWx('snow'), true); assert.equal(F.wetWx('wind'), false);
+// 눈이 그쳐도 실황으로 쌓여 있으면(snowCover 0.3) 공사 쉼
+assert.equal(F.wetWx('clear', .3), true); assert.equal(F.wetWx('clear', .1), false);
+globalThis.__game = { weather: { mode: 'clear', snowCover: .8 } }; assert.equal(F.wetWx(), true); delete globalThis.__game;
 assert.match(readFileSync(new URL('../public/traffic-ext/freight.js', import.meta.url), 'utf8'), /z === 'site' \? h >= 7 && h < 19 && !restDay\(\) && !wetWx\(\) && !heatStop\(h\) && nearSite/);
 // 폭염: 35도 이상 14~17시 옥외 작업 중지
 assert.equal(F.heatStop(15, 36), true); assert.equal(F.heatStop(13.5, 36), false); assert.equal(F.heatStop(15, 33), false); assert.equal(F.heatStop(17, 38), false);
