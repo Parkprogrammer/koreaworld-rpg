@@ -1,4 +1,4 @@
-import { memoryLine, recallLine } from './memory-lines.js';
+import { memoryLine, recallLine, promiseTurn, promiseHint } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { dailyNeeds, sleepPeriod, syncDay, onlineHour, lifeHour, advanceLife } from './daily-life.js';
@@ -69,6 +69,8 @@ export function create(X) {
       const memories = getMem(n).retrieve(mkO(31, [q || news?.text || c.placeLabel, Date.now(), c.lat, c.lon, 3]));
       const lines = memories.filter(x => !x.memory.tags?.includes('topic')).map(x => x.memory.text);
       if (news) lines.unshift(memoryLine(news));
+      const hint = promiseHint(social.journal.recall(n.uuid)?.promise,Date.now());
+      if (hint) lines.unshift(hint);
       H(NK[20], lines.slice(0,3).map(line => f(7,[0,esc(line)])).join(''));
       const ec = el(NK[19]); ec.innerHTML = (chatMap.get(n.uuid) || []).map(m => f(10, [(m.r ? ' user' : '') + (m.o ? ' old' : ''), (m.d || '') + esc(m.t), m.g ? f(11, [esc(m.g)]) : ''])).join(''); ec.scrollTop = ec.scrollHeight;
     }
@@ -297,18 +299,24 @@ export function create(X) {
     if (journal !== social.journal || S.disposed) return;
     const news = journal.heard(n.uuid,now);
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || news ? { name: news?.text || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const answer = recallLine(text, text === ui.gr, journal.recall(n.uuid), news, now, district);
+    const history = journal.recall(n.uuid);
+    const actor = history?.visits && n.age >= 19 && findAg(n.uuid);
+    const near = actor && !actor.ab && st?.pos && d2(actor.x,actor.z,st.pos.x,st.pos.z) < 4.5;
+    const turn = promiseTurn(text,text === ui.gr,history,now,district,near);
+    const answer = turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const res = await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, { ...c, setting: ir.setting, event: evObj, met, ak: ui.ak[c.activity] || c.activity, plan: n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '), who: life && fmtTpl(ui.lv.who, [life.n.displayName, life.n.age, occOf(life.n), life.n.districtShort]), lt: met && ldJ(KEY + '.mem', {})[n.uuid]?.c?.findLast(m => m.r && m.t !== ui.gr)?.t?.slice(0, 18), lf: sy?.factText(n, sc) }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])), text]));
     if (S.disposed || journal !== social.journal) return;
     const { honorific: h, compliance: cp } = res;
     if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = si ? sy.tell(n, sc, si, h.level) : vary(n, c, text, h.level, res.reply);
     else if (sy?.pol(res.reply)) res.reply = sy.tell(n, sc, 'day', h.level);
-    const thanks = text !== ui.gr && sy && !res.injectionDetected && si !== 'pol' ? comfort(n, h.level) : null;
+    const thanks = !turn && text !== ui.gr && sy && !res.injectionDetected && si !== 'pol' ? comfort(n, h.level) : null;
     if (thanks) res.reply += ' ' + thanks;
     // 지방 시민이면 대답 속 '서울' 을 그 도시로(regional-citizen.js), 기억에도 그대로
     const recall = !res.injectionDetected && si !== 'pol' && answer;
-    res.reply = recall || regionText(n, res.reply);
+    const accepted = recall && (!turn?.action ||
+      journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district}));
+    res.reply = accepted ? answer : regionText(n, res.reply);
     journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
       greeting:text === ui.gr,comforted:!!district && thanks !== null});
     hvr[0]++; hvr[1] += !cp.compliant; pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));

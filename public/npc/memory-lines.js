@@ -1,3 +1,4 @@
+import { nextPromise, promiseState } from './citizen-promise.js';
 import { reunion } from './citizen-memory.js';
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
@@ -50,4 +51,44 @@ export function recallLine(text, greeting, last, news, now, place) {
   if (greeting && last?.place && now-last.last >= 60000)
     return `또 만났네요! 지난번엔 ${last.place}에서 얘기했죠.`;
   return '';
+}
+
+export function promiseHint(q, now) {
+  switch (promiseState(q,now)) {
+    case 'offered': return '우리만의 인사를 정할까요? “좋아요” 또는 “다음에요”라고 답해 주세요.';
+    case 'today': return `내일부터 사흘간 ${q.place}에서 “오늘도?” 하면 “파이팅!”`;
+    case 'due': return `${q.place}에서 다시 만나면 “오늘도?”에 “파이팅!” 하고 답해 주세요.`;
+    case 'kept': return `${q.place}에서 생긴 우리 인사, “오늘도?” “파이팅!”`;
+    default: return '';
+  }
+}
+
+export function streetPromise(q) {
+  return q.phase === 'kept' ? '오늘도 파이팅! 우리 인사 잊지 않았죠?' : '오늘도? 우리 인사 기억나세요?';
+}
+
+// Recognise only complete replies. Questions about a plan never advance it.
+export function promiseTurn(text, greeting, person, at, place, near) {
+  if (!person?.visits) return;
+  const q = person.promise, state = promiseState(q,at);
+  const local = near && q?.place === place;
+  if (greeting) {
+    if (!near || reunion(person,place,at)) return;
+    if (local && state === 'due') return {line:streetPromise(q)};
+    if (local && state === 'kept') return {line:'오늘도 파이팅! 이젠 얼굴만 봐도 힘이 나네요.'};
+    if (nextPromise(person,'offer',place,at))
+      return {action:'offer',line:`또 뵙네요! 내일부터 사흘 안에 ${place}에서 만나면 제가 “오늘도?” 할게요. “파이팅!” 하고 받아 주실래요? (“좋아요” / “다음에요”)`};
+    return;
+  }
+  const reply = text.trim().replace(/[.!?~。！？]+$/u,'').trim().toLowerCase();
+  if (/^(?:우리\s*)?약속(?:이?\s*뭐였지|\s*언제야)?$|^(?:our promise|remind me)$/u.test(reply))
+    return {line:promiseHint(q,at) || '지금은 정해 둔 인사가 없어요.'};
+  if (!local) return;
+  if (state === 'offered' && /^(좋아요|좋아|네|yes|sure)$/.test(reply))
+    return {action:'agree',line:'좋아요! 내일부터 사흘 안에 여기서 마주치면 제가 먼저 인사할게요.'};
+  if ((state === 'offered' && /^(다음에요|다음에|아니요|아뇨|no|maybe later)$/.test(reply)) ||
+      (/^(약속\s*취소|cancel promise)$/.test(reply) && promiseHint(q,at)))
+    return {action:'decline',line:'그럼 편하게 인사해요. 만나서 반가웠어요!'};
+  if (state === 'due' && /^(파이팅|화이팅|fighting|let['’]?s go|you got this)$/.test(reply))
+    return {action:'answer',line:'파이팅! 정말 기억하셨네요. 다음엔 제가 먼저 이렇게 인사할게요!'};
 }

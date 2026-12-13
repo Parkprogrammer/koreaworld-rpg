@@ -1,3 +1,4 @@
+import { nextPromise, restorePromise } from './citizen-promise.js';
 import { introductionTie, tipKind } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
@@ -50,6 +51,8 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.kindness = { place:brief(k.place), at:k.at, until:k.until, ready:Number.isFinite(k.ready) ? k.ready : 0 };
       if (valid(tip?.via) && valid(tip.from) && valid(tip.place) && Number.isFinite(tip.at) && Number.isFinite(tip.until))
         row.tip = { place:brief(tip.place), via:brief(tip.via), from:tip.from, at:tip.at, until:tip.until, tie:tipKind(tip.tie), noticed:tip.noticed === true };
+      const promise = restorePromise(p.promise);
+      if (promise) row.promise = promise;
       retain(row);
       for (const r of news) if (!latest || r.until > latest.until) latest = r;
     }
@@ -62,9 +65,15 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, tie }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, tie, action }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
+    if (type === 'promise') {
+      const promise = nextPromise(p,action,place,at);
+      if (!promise) return null;
+      save(id,{promise});
+      return promise;
+    }
     if (type === 'talk') {
       if (p?.last >= at) return null;
       const visit = !p?.last || at-p.last >= 60000;
