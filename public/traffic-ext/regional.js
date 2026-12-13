@@ -603,6 +603,20 @@ export function artCity(x, z, O) {
   for (let i = 0; i < AZ.length; i++) if (Mhypot(AZ[i].x - x, AZ[i].z - z) < AZ[i].r) return i + 1;
   return 0;
 }
+// [BLDG-B] Urban expressway rush (lead request: the Busan urban expressway and Daegu Sincheon-daero at the peaks, any city): the urban
+// expressways are wide c1 carriageways (18 m or more in the r_ tiles: Sincheon-daero 26 m) fed by narrow c1 slip roads (10 m or less;
+// Sincheon-daero 8 m) that end on them running the same way (isOnRamp). At the peaks (jamLevel over 0.3)
+// - an on-ramp lets one car onto the expressway every rampHead(L) s, the head car holding RAMP_STOP m before the merge (the merge
+//   squeeze, as a ramp meter does it): the cars behind stand in a queue up the ramp (a ramp with a signal at its end: the signal);
+// - RAMP_SPAWN x jamL of the respawns near on-ramps (within RAMP_NEAR m of the player) start at the tail of an on-ramp queue;
+// - the on-ramp and the expressway edges into and out of the merge node carry the congestion weight RAMP_JW (slower, tighter gaps,
+//   start-up wave as in the junction zones).
+// All values ESTIMATED.
+export const RAMP_W = 10, RAMP_MAIN_W = 18, RAMP_DOT = 0.5, RAMP_MIN_L = 25, RAMP_STOP = 2, RAMP_HEAD = 4, RAMP_SPAWN = 0.35, RAMP_JW = 1, RAMP_NEAR = 1200;
+// e (regional graph edge) ends where the expressway carriageway f leaves, running the same way
+export const isOnRamp = (e, f) => e.c === 1 && e.w <= RAMP_W && e.L >= RAMP_MIN_L && f.c === 1 && f.w >= RAMP_MAIN_W && f.u === e.v && f.v !== e.u && e.dx1 * f.dx0 + e.dz1 * f.dz0 > RAMP_DOT;
+// seconds between two cars let onto the expressway from one on-ramp at congestion level L (0: no hold)
+export const rampHead = L => (L > 0.3 ? RAMP_HEAD * L : 0);
 export const JAM_FADE = 300, JAM_V = 4.5;
 // [BLDG-B] Visible queues (gpu-a shots-1212-x: slower at 08 but the cars were spread out): at the congestion level k = e.jw x jamL,
 // - JAM_SPAWN x jamL of the respawns near a zone start on a signal approach that ends within JAM_CORE of its centre (e.jc), standing
