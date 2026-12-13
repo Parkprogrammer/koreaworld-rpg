@@ -26,3 +26,10 @@ assert.deepEqual(pickAlerts(W({}, { precipMm: 25 }), 2), ['rain']);
 assert.deepEqual(pickAlerts(W({}, { precipMm: 10 }), 2), []);
 assert.deepEqual(pickAlerts(W({}, { windSpeedMs: 15 }), 2), ['wind']);
 console.log('safety-alerts rain wind ok');
+// 미세먼지(PM10) 주의보 150: 황사 날. 초미세먼지 문자를 보낸 날에는 겹쳐 보내지 않음
+assert.deepEqual(pickAlerts(W({}, { pm10: 180, pm25: 40 }), 12), ['dust10']);
+assert.deepEqual(pickAlerts(W({}, { pm10: 120 }), 12), []);
+assert.deepEqual(pickAlerts(W({}, { pm10: 180, pm25: 80 }), 12), ['dust']);
+assert.deepEqual(pickAlerts(W({}, { pm10: 180 }), 12, ['dust']), []);
+{ const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_dust10]); }
+console.log('safety-alerts dust10 ok');
