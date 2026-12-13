@@ -1,4 +1,5 @@
 import { hypot } from '../lib/hyp.js';
+import { lunarPhase } from '../lib/kr-holidays.js';
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
 //   ar : 새로 나오는 군중의 모습 (학교 앞 아이, 학생 / 역 앞 직장인 / 공원 어르신), 확률은 places.json k
@@ -178,7 +179,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           out.push({ i: id + ':' + k, a: ar[[0, 1, 2, 3, 3, 2, 5, 7][q % 8]], x, z, y: atan2(bx - x, bz - z), ac: 'social_chat', ph: q % 3 === 0 });
         }
       }
-      if (h >= K.vend[0] && h < K.vend[1]) for (const [nm, ox, oz, dy] of P.vd) inst(nm, px, pz, K.vendR, (e, o, i) => {
+      // 설날, 추석 당일(lunarPhase 2)은 노점 상인과 전통시장 흥정 장면 없음 (대부분 당일 문을 닫음, 추정; 가게 셔터 lib/shop-hours.js openDay.lunar와 같은 날)
+      const lunarOff = lunarPhase(+now()) === 2;
+      if (!lunarOff && h >= K.vend[0] && h < K.vend[1]) for (const [nm, ox, oz, dy] of P.vd) inst(nm, px, pz, K.vendR, (e, o, i) => {
         const id = 'vd:' + nm + i, q = hs(id), yaw = atan2(e[o + 8], e[o + 10]) + dy;
         out.push({ i: id, a: ar[[4, 8, 7, 1][q % 4]], x: e[o + 12] + e[o] * ox + e[o + 8] * oz, z: e[o + 14] + e[o + 2] * ox + e[o + 10] * oz, y: yaw, ac: 'work_focus', ph: 0 });
       });
@@ -228,7 +231,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const n = 1 + q % 3; grp(out, id, p, n, (k, u) => [[2, 3, 4, 2, 0][u % 5], k * .9 - .45, -.9 - (k & 1) * .5, k ? -PI / 2 : n < 2 ? PI : PI / 2, { ac: 'social_chat', ph: u % 4 > 0 }]);
       });
       // 시장 흥정: 9시~19시 반, 시장 앞 보도에 상인(일하는 사람, 할머니)과 손님이 마주 서서 손짓한다. 2~4쌍, 비 오면 1쌍
-      if (inW(h, [K.mkH])) around(SG.mk, px, pz, K.mkR, p => {
+      if (!lunarOff && inW(h, [K.mkH])) around(SG.mk, px, pz, K.mkR, p => {
         const id = 'mk:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id), n = rain ? 1 : 2 + q % 3;
         grp(out, id, p, n * 2, (k, u) => { const j = k >> 1, sx = (j - (n - 1) / 2) * 2.6, v = k & 1; return v ? [[1, 8, 7, 3, 1][u % 5], sx, -.75, 0, { ac: 'errand_shop', wv: u % 3 ? 1e9 : 0 }] : [[4, 8, 4, 7][u % 4], sx, .25, PI, { ac: 'work_focus', wv: u % 2 ? 1e9 : 0 }]; });
       });

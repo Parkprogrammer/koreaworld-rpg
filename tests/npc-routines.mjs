@@ -124,6 +124,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     assert.ok(cv.length > 5 && cv.some(x => x.ph) && !sc(PL.cv, 2, 16, false, 'cv:').length && sc(PL.cv, 2, 1, false, 'cv:').length, 'late-night convenience store: ' + cv.length);
     const mk = sc(PL.mk, 2, 11, false, 'mk:');
     assert.ok(mk.length > 10 && mk.filter(x => x.ac === 'work_focus').length && mk.some(x => x.wv) && !sc(PL.mk, 2, 22, false, 'mk:').length, 'market haggling pairs: ' + mk.length);
+    { const d0 = day; day = new Date('2027-09-15T12:00:00+09:00'); assert.ok(!sc(PL.mk, 2, 11, false, 'mk:').length, 'no market haggling on Chuseok day'); day = d0; }
     const ch = sc(PL.ch, 3, 12, true, 'ch:');
     assert.ok(ch.length > 10 && !sc(PL.ch, 3, 12, false, 'ch:').length && !sc(PL.ch, 3, 12, true, 'ch:', true).length, 'weekend church/temple visitors: ' + ch.length);
     for (const x of [...lq, ...cv, ...mk, ...ch]) assert.ok(AR.includes(x.a) && Number.isFinite(x.x + x.z + x.y), x.i);
@@ -131,6 +132,8 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   assert.ok(Array.from({ length: 200 }, (_, i) => pl.ar(ex + 9e5, ez, 8.2, false, i * 97, 'park')).some(a => a === AR[7] || a === AR[8]));
   const xs = pl.ex(0, 0, 12, false);
   assert.ok(xs.some(x => x.i.startsWith('vd:') && x.ac === 'work_focus') && pl.ex(0, 0, 23, false).every(x => !x.i.startsWith('vd:')), 'vendors only in business hours');
+  { const d0 = day; day = new Date('2027-09-15T12:00:00+09:00'); assert.ok(pl.ex(0, 0, 12, false).every(x => !x.i.startsWith('vd:')), 'no street vendors on Chuseok day');
+    day = new Date('2027-09-14T12:00:00+09:00'); assert.ok(pl.ex(0, 0, 12, false).some(x => x.i.startsWith('vd:')), 'vendors on the eve'); day = d0; }
   const [bl, bo] = PL.bk[0], bks = pl.ex(toX(bo), toZ(bl), 19, false, false).filter(x => x.i.startsWith('bk:'));
   assert.ok(bks.length === PL.k.buskN + 1 && bks[0].wv > 0 && bks.some(x => x.ph) && !pl.ex(toX(bo), toZ(bl), 11, false, false).some(x => x.i.startsWith('bk:')) && pl.ex(toX(bo), toZ(bl), 15, false, true).some(x => x.i.startsWith('bk:')), 'Hongdae busker evenings, weekend afternoons');
   const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /crash = \{ x: a\.x/); assert.match(src9, /a\.wv > 0 \? -3/);

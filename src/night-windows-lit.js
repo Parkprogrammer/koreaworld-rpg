@@ -16,13 +16,14 @@ const CURVE = [
 ];
 // 쉬는 날(토, 일, 공휴일) 프리셋 점등률: 업무 층은 대부분 소등(windowRatesForHour weekend와 같은 식)
 export const restRates = r => [r[0], r[1], +Math.min(r[2], 0.05 + r[2] * 0.22).toFixed(3), r[3]];
-export function windowRatesForHour(hour, weekend = false) {
+// 저녁 집, 1층 가게 불은 날이 어두워지면 켠다: 그 날 해 지는 시각(set, KST 시)이 곡선이 가정한 SET_REF보다 늦으면 저녁 오름을 늦추고
+// 이르면 당긴다(14~20시 다 옮기고 22시까지 줄여 0, 최대 -1.5 ~ +2시간). 업무 층은 근무 시각이라 그대로 (추정)
+export const SET_REF = 18;
+const at = h => { let a = CURVE[0], b = CURVE[CURVE.length - 1]; for (let i = 1; i < CURVE.length; i++) if (h <= CURVE[i][0]) { a = CURVE[i - 1]; b = CURVE[i]; break; } const t = b[0] > a[0] ? (h - a[0]) / (b[0] - a[0]) : 0; return [1, 2, 3, 4].map(k => a[k] + (b[k] - a[k]) * t); };
+export function windowRatesForHour(hour, weekend = false, set = NaN) {
   const h = ((Number(hour) || 0) % 24 + 24) % 24;
-  let a = CURVE[0], b = CURVE[CURVE.length - 1];
-  for (let i = 1; i < CURVE.length; i++) if (h <= CURVE[i][0]) { a = CURVE[i - 1]; b = CURVE[i]; break; }
-  const t = b[0] > a[0] ? (h - a[0]) / (b[0] - a[0]) : 0;
-  let rb = a[1] + (b[1] - a[1]) * t, rs = a[2] + (b[2] - a[2]) * t;
-  let of = a[3] + (b[3] - a[3]) * t, rt = a[4] + (b[4] - a[4]) * t;
+  let [rb, rs, of, rt] = at(h);
+  if (Number.isFinite(set)) { const d = Math.max(-1.5, Math.min(2, set - SET_REF)), w = h >= 14 && h <= 20 ? 1 : h > 20 && h < 22 ? (22 - h) / 2 : 0; if (w) { const e = at(h - d * w); rb = e[0]; rs = e[1]; rt = e[3]; } }
   if (weekend) {
     of = Math.min(of, 0.05 + of * 0.22); // 주말 오피스 대부분 소등(당직,관리 층만 일부 잔류)
     if (h >= 5.5 && h <= 8.5) rb *= 0.6; // 주말 이른 아침 주거 점등 완만
