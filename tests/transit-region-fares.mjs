@@ -1,0 +1,55 @@
+// 지방 도시 시내버스, 도시철도 요금(city-interact.json transitRegion): 교통이 지방 모드면 그 시도 어른 카드 요금
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { createCityInteract } from '../public/interact/city-interact.js';
+
+const element = () => ({
+  ownerDocument: globalThis.document, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  style: {}, dataset: {}, clientWidth: 360, clientHeight: 480, getContext: () => null,
+  appendChild(el) { this.children.push(el); el.parentNode = this; }, append() {}, prepend() {},
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; },
+  set innerHTML(v) { for (const el of [...this.children]) el.remove(); },
+  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute() {},
+});
+const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
+Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
+globalThis.__game = { hour: 12, weekday: 3 };
+const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
+let now = Date.UTC(2026, 11, 9, 3); const realNow = Date.now; Date.now = () => now;
+const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw: 0 };
+let won = 100000, sido = '광주', riding = null;
+const wallet = { stats: () => ({ won }), addWon(n) { won += n; } };
+const tr = { regional: true, agents: [], get riding() { return riding; }, nearestBus: () => ({ agent: {} }), toggleBusRide: () => { riding = { lineNo: 1 }; return true; } };
+const ci = await createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => null, toast() {}, toLL: () => [37.5, 127], quests: async () => wallet, traffic: () => tr, streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }) });
+const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
+const text = () => all('ci-sub').map(e => e.textContent).join(' | ');
+const tick = n => { for (let i = 0; i < n; i++) ci.update(0.2); };
+const gate = async () => { await ci.run({ kind: 'subway', s: { name: '시청' }, x: 0, z: 0 }); const t = text(); await all('ci-row')[0].onclick(); return t; };
+const bus = async () => { await ci.run({ kind: 'bus', s: { name: '시청앞' }, x: 0, z: 0 }); const t = text(); all('ci-row')[0].onclick(); tick(1); await new Promise(r => setTimeout(r, 0)); tick(3); riding = null; tick(2); return t; };
+const paid = async f => { const w0 = won; const t = await f(); return [w0 - won, t]; };
+
+const R = J.transitRegion;
+// 1. 표 키는 지도 시도 이름, 값 범위
+const A = JSON.parse(fs.readFileSync(new URL('../public/data/korea-atlas.json', import.meta.url))), sidos = new Set(A.regions.map(r => r[0]));
+for (const [k, v] of Object.entries(R)) if (k !== 'note') { assert.ok(sidos.has(k), k); for (const x of Object.values(v)) assert.ok(x >= 1000 && x <= 2000, `${k} ${x}`); }
+assert.equal(R['서울'], undefined, '서울은 J.fare');
+// 2. 광주 버스, 지하철은 1,250원 (환승 안 되게 2시간씩 띄움)
+let [n, t] = await paid(bus); assert.equal(n, 1250, '광주 버스');
+now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 1250, '광주 지하철');
+// 3. 부산 버스 1,550, 지하철 1,600, 환승은 차액 50원
+sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1550);
+now += 10 * 6e4; [n, t] = await paid(gate); assert.equal(n, 50, '버스 뒤 지하철 차액'); assert.match(t, /환승/);
+// 4. 지방에는 서울 심야 N버스, 조조할인이 없다
+globalThis.__game.hour = 2; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1550, '새벽 2시도 같은 요금');
+globalThis.__game.hour = 6; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1550, '조조할인 없음');
+now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 1600, '지하철 조조할인 없음');
+globalThis.__game.hour = 12;
+// 5. 경기는 버스만 표에 있고 지하철은 서울 값, 표에 없는 도는 서울 값
+sido = '경기'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1650);
+now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway);
+sido = '강원'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.bus);
+// 6. 서울 모드(지방 모드 꺼짐)는 서울 요금
+tr.regional = false; sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.bus);
+Date.now = realNow;
+console.log('transit-region-fares OK');
