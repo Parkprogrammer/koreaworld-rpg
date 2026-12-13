@@ -1,0 +1,13 @@
+{
+  "id": "gyeongju-tower",
+  "kind": "landmark",
+  "name": "Gyeongju Tower (경주타워)",
+  "files": ["models/heroes/gyeongju-tower.glb"],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [129.2869, 35.8299],
+  "notes": "Procedural exterior shell for Gyeongju Tower (614 Gyeonggam-ro, Gyeongju, Gyeongbuk). Public height 82 m (completed 2007, glass-and-steel rectangular monolith featuring the recessed negative-space silhouette of the 9-story wooden pagoda of Hwangnyongsa glowing golden-amber at night). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-gyeongju-gangneung-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
+}

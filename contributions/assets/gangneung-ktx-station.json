@@ -1,0 +1,13 @@
+{
+  "id": "gangneung-ktx-station",
+  "kind": "landmark",
+  "name": "Gangneung Station KTX (강릉역 KTX 역사)",
+  "files": ["models/heroes/gangneung-ktx-station.glb"],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [128.8994, 37.7641],
+  "notes": "Procedural exterior shell for Gangneung Station KTX (176 Yongji-ro, Gangneung, Gangwon). Public height approximately 22 m (opened 2017, sweeping East Sea wave white steel roof overhang, pine-inspired vertical columns, glazed departure concourse, and illuminated entrance canopy). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-gyeongju-gangneung-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
+}
