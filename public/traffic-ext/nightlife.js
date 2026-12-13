@@ -20,6 +20,27 @@ export const NIGHT_SPOTS = [
   // since the Ulsan and Changwon street lamp patch, and the street south east of the Samsan middle stays lamp-free)
   ['Samsan-dong', 35.5390, 129.3385, 400, { lamps: 0 }],
   ['Sangnam-dong', 35.2230, 128.6810, 400, { lamps: 0 }],
+  // [BLDG-B] Mid-size city centres (gpu-a shots-1214-n: Gimhae downtown 1, 6 and 7 street lamps within 80 m at 20:00 at 35.23455,128.88271
+  // / 35.23427,128.88126 / 35.23454,128.88007; Jinju 0 to 2 citizens within 80 m by Jinjuseong): for each city the 500 m chunk with the
+  // most retail + leisure capacity (public/korea/cp_*.bin, building archetype estimates; 3 x 3 chunks summed) within 2.5 km of its old
+  // centre, the middle weighted by that capacity. Taken where the 3 x 3 sum is 15000 or more and the chunk's own retail 1500 or more
+  // (Seomyeon 31374, Dongseong-ro 35429 by the same count, both found at their spots; Gumi and Andong fall below and stay out).
+  // Gimhae: between that middle (35.2298,128.8804) and the shot street, radius 500, so both are inside. ESTIMATED middles and radii.
+  ['Gimhae', 35.2320, 128.8810, 500],
+  ['Jinju', 35.1941, 128.0816, 400],
+  ['Pohang', 36.0179, 129.3551, 400],
+  ['Cheonan', 36.8300, 127.1386, 400],
+  ['Cheongju', 36.6353, 127.4868, 400],
+  ['Jeonju', 35.8200, 127.1455, 400],
+  ['Suncheon', 34.9548, 127.5196, 400],
+  ['Mokpo', 34.8022, 126.4270, 400],
+  ['Wonju', 37.3518, 127.9457, 400],
+  ['Gangneung', 37.7574, 128.8972, 400],
+  ['Gyeongju', 35.8456, 129.2128, 400],
+  ['Iksan', 35.9378, 126.9482, 400],
+  ['Gunsan', 35.9835, 126.7150, 400],
+  ['Yeosu', 34.7613, 127.6664, 400],
+  ['Chuncheon', 37.8795, 127.7288, 400],
 ];
 // fades to nothing NIGHT_FADE m beyond the full radius
 // [BLDG-B] EVE_W: the other evenings (Sunday to Thursday) at a lower level, as a share of the night weight (ESTIMATED: half way to the
