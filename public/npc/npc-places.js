@@ -16,6 +16,9 @@ export function umbShare(W = globalThis.__game?.weather) {
   return typeof mm !== 'number' ? 100 : mm < .3 ? 55 : mm < 1 ? 80 : 100;
 }
 // 눈사람 놀이: 눈이 오는 중이거나, 실황으로 눈이 3 cm 넘게 쌓여 있으면(weather.snowCover 1, 그친 뒤 맑은 날도) 운동장에서 (추정: 뭉칠 만한 눈 깊이)
+// 바깥 놀이, 모임을 쉬는 날씨 기온: 체감온도(weather.feelsC, 없으면 기온)가 기상청 폭염주의보 기준 33도 이상이거나 한파주의보 기준 -12도 이하 (추정: 특보 기준을 그대로 씀)
+export const HARSH_T = { hot: 33, cold: -12 };
+export const harshTemp = (W = globalThis.__game?.weather) => { const t = W?.feelsC ?? W?.liveData?.tempC; return Number.isFinite(t) && (t >= HARSH_T.hot || t <= HARSH_T.cold); };
 export const snowPlay = (mode, W = globalThis.__game?.weather) => mode === 'snow' || (W?.snowCover ?? 0) >= 1;
 export function parasolOn(ps, mode, W = globalThis.__game?.weather, h = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour) {
   if (!ps || mode === 'rain' || mode === 'snow' || mode === 'storm' || W?.foggy) return false;
@@ -150,10 +153,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       return null;
     },
     ex(px, pz, h, rain, we) {
-      // 눈 오는 중(snowing): 거리 공연, 벤치 어르신 모임은 쉼. 눈 놀이 날(snowPlay: 눈 오거나 3 cm 넘게 쌓임): 운동장은 축구 대신 눈사람
-      const out = [], snowing = wx() === 'snow', sPlay = snowPlay(wx());
+      // 눈 오는 중이나 폭염, 한파 체감(stayIn): 거리 공연, 벤치 어르신 모임은 쉼. 눈 놀이 날(snowPlay: 눈 오거나 3 cm 넘게 쌓임): 운동장은 축구 대신 눈사람
+      const out = [], stayIn = wx() === 'snow' || harshTemp(), sPlay = snowPlay(wx()), hT = harshTemp(); /* 폭염, 한파 체감에도 공연, 모임, 축구 쉼 */
       // 거리 공연: 저녁(주말은 오후부터), 비 오지 않을 때. 공연자는 손짓(wv), 관객은 반원으로 서서 보고 일부는 휴대폰으로 찍는다.
-      if (!rain && !snowing && inW(h, we ? K.buskWe : K.busk)) for (const [la, lo, yw] of P.bk) {
+      if (!rain && !stayIn && inW(h, we ? K.buskWe : K.busk)) for (const [la, lo, yw] of P.bk) {
         const bx = toX(lo), bz = toZ(la); if (hypot(bx - px, bz - pz) > 160) continue;
         const id = 'bk:' + la; out.push({ i: id, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
         for (let k = 0; k < K.buskN; k++) {
@@ -165,7 +168,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const id = 'vd:' + nm + i, q = hs(id), yaw = atan2(e[o + 8], e[o + 10]) + dy;
         out.push({ i: id, a: ar[[4, 8, 7, 1][q % 4]], x: e[o + 12] + e[o] * ox + e[o + 8] * oz, z: e[o + 14] + e[o + 2] * ox + e[o + 10] * oz, y: yaw, ac: 'work_focus', ph: 0 });
       });
-      if (!rain && !snowing && inW(h, [K.circle])) for (const [nm] of P.bn) inst(nm, px, pz, K.circleR, (e, o, i) => {
+      if (!rain && !stayIn && inW(h, [K.circle])) for (const [nm] of P.bn) inst(nm, px, pz, K.circleR, (e, o, i) => {
         const id = 'cc:' + nm + i, q = hs(id); if (q % 3) return;
         const fx = e[o + 8], fz = e[o + 10], n = 2 + (q >>> 3) % 2, cx = e[o + 12] + fx * 2.3, cz = e[o + 14] + fz * 2.3;
         for (let k = 0; k < n; k++) {
@@ -227,7 +230,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 학교 운동장 축구 (manifest.playgrounds [중심 x, z, 주축 각, 반길이, 조회대 쪽 반폭]): 평일 방과 후, 주말 낮에 비 오지 않으면
       // 운동장 셋 중 둘(주말 둘 중 하나)에서 6~12명이 축을 따라 앞뒤로 뛰고(달리기 동작, 2점 경로를 오감), 양쪽 골대 앞에 골키퍼가 선다. 주말엔 청년도 섞인다
       const PG = pgF();
-      if (PG && !rain && !sPlay && inW(h, [we ? K.fbWe : K.fb])) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [mx, mz, t, L, g] of PG[(floor(px / 500) + i) + ',' + (floor(pz / 500) + j)] || []) {
+      if (PG && !rain && !sPlay && !hT && inW(h, [we ? K.fbWe : K.fb])) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [mx, mz, t, L, g] of PG[(floor(px / 500) + i) + ',' + (floor(pz / 500) + j)] || []) {
         if (hypot(mx - px, mz - pz) > K.fbR || L < 14) continue;
         const id = 'fb:' + (mx | 0) + ',' + (mz | 0), q = hs(id); if (q % (we ? 2 : 3) > (we ? 0 : 1)) continue;
         const ux = cos(t), uz = sin(t), W = max(4, Math.abs(g)), at = (a, b) => [mx + a * ux - b * uz, mz + a * uz + b * ux], n = 6 + q % 7;
