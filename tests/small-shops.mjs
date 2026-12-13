@@ -308,7 +308,9 @@ console.log('small-shops OK');
   assert.equal(hoursFor('pro', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
   const pick = n => J.proAdvice.rows.find(([w]) => new RegExp(w).test(n))?.[1];
   assert.equal(pick('OO세무회계'), 'proTax'); assert.equal(pick('OO법무사사무소'), 'proReg'); assert.equal(pick('OO노무법인'), 'proLabor'); assert.equal(pick('법무법인OO'), 'proLaw');
-  for (const k of ['proTax', 'proReg', 'proLabor', 'proLaw']) assert.ok(en[J.t[k]], k);
+  for (const n of ['OO건축사사무소', 'OO행정사사무소', 'OO특허법률사무소']) assert.equal(kindOf(n), 'pro', n);
+  assert.equal(pick('OO건축사사무소'), 'proArch'); assert.equal(pick('OO행정사사무소'), 'proAdmin'); assert.equal(pick('OO특허법률사무소'), 'proPatent');
+  for (const k of ['proTax', 'proReg', 'proLabor', 'proLaw', 'proArch', 'proAdmin', 'proPatent']) assert.ok(en[J.t[k]], k);
   console.log('small-shops pro OK');
 }
 // 사진관(photo 안의 studio): 이름의 사진관, 스튜디오. 생활 서비스(cat 4) 'OO스튜디오'는 J.byCat으로 사진관. 증명, 여권 사진, 평일 10~20 토 10~18 일 쉼
