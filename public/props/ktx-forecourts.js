@@ -11,7 +11,9 @@
 //     모양,색 = ped-streets.js 의자(나무 판 1.6 × 0.45, 등받이, 쇠 다리 둘)
 // 높이 = 놓는 점 heightAt. 메시 1개(DC +1): 단위 상자(Lambert + instanceColor), 이름 ktx-forecourts. 충돌체 없음. 지방 청크(manifest에 없는 청크)만
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
-export const SPAN = 22, DEPTH = 40, RACKS = 10;
+// 지방 역 앞 표지,택시 승차장,버스 정류장(구미,강릉, 추정): public/props/station-fronts.js, 아래 create가 같이 만듦
+import { make as makeFronts } from './station-fronts.js';
+export const SPAN = 22, DEPTH = 40, RACKS = 10, NEAR_ON = 2000, NEAR_OFF = 3000;
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, run, mergeParts } = L;
   const { max: Mmax, min: Mmin, atan2: Matan2, hypot: Mhypot, floor: Mfloor, cos: Mcos, sin: Msin, abs: Mabs, PI } = Math;
@@ -138,6 +140,17 @@ export function make(L) {
       },
     });
     api.mesh.name = 'ktx-forecourts';
+    // 역 앞 층은 기준점(STATIONS) 하나라도 NEAR_ON m 안에 들면 만들고 모두 NEAR_OFF m 밖이면 해제(다른 곳에선 메시,DC 없음)
+    const FM = makeFronts(L), O = o.manifest?.origin, fst = O ? FM.stationsOf(O) : [], up = api.update, dp = api.dispose;
+    let fr = null;
+    api.update = (t, p) => {
+      up(t, p);
+      const d = p ? Mmin(Infinity, ...fst.map(s => Mhypot(p.x - s.x, p.z - s.z))) : Infinity;
+      if (!fr && d < NEAR_ON) fr = FM.create(o); else if (fr && d > NEAR_OFF) { fr.dispose(); fr = null; }
+      fr?.update(t, p);
+    };
+    Object.defineProperty(api, 'fronts', { get: () => fr });
+    api.dispose = () => { dp(); fr?.dispose(); fr = null; };
     return api;
   };
   return { groupsOf, placeSteps, place: o => run(placeSteps(o)), create };

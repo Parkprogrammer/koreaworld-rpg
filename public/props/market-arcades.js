@@ -8,6 +8,8 @@
 //   철골(불투명): 칸마다 아치 갈비 6토막(지붕 곡선 따라) + 양 처마 보(0.12 × 0.12)
 // 메시 2개(DC +2, 빈 동안은 숨김): 0 지붕 판(반투명), 1 철골 상자. 충돌체 없음. 지방 청크(manifest에 없는 청크)만
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
+// 속초 중앙시장(추정, 이 목록 밖 따로): public/props/sokcho-market.js, 아래 create가 같이 만듦(이 placeSteps,buildVault를 넘김)
+import { make as makeSokcho } from './sokcho-market.js';
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
@@ -100,7 +102,7 @@ export function make(L) {
     g.computeVertexNormals();
     return g;
   }
-  const MAX = [2500, 20000];
+  const MAX = [2500, 20000], NEAR_ON = 2000, NEAR_OFF = 3000;
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3();
     const steel = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...[0.42, 0.44, 0.46].map(v => v ** 2.2)) }), MAX[1]);
@@ -125,6 +127,17 @@ export function make(L) {
     });
     api.mesh.name = 'market-arcades';
     api.meshes = all = [api.mesh, steel];
+    // 속초 층은 시장 원 가운데 NEAR_ON m 안에 들면 만들고 NEAR_OFF m 밖이면 해제(다른 곳에선 메시,DC 없음)
+    const SKM = makeSokcho(L, { placeSteps, buildVault }), O = o.manifest?.origin, skc = O ? SKM.circleOf(O) : null, up = api.update, dp = api.dispose;
+    let sk = null;
+    api.update = (t, p) => {
+      up(t, p);
+      const d = skc && p ? Mhypot(p.x - skc.x, p.z - skc.z) : Infinity;
+      if (!sk && d < NEAR_ON) sk = SKM.create(o); else if (sk && d > NEAR_OFF) { sk.dispose(); sk = null; }
+      sk?.update(t, p);
+    };
+    Object.defineProperty(api, 'sokcho', { get: () => sk });
+    api.dispose = () => { dp(); sk?.dispose(); sk = null; };
     return api;
   };
   return { circlesOf, placeSteps, place: o => run(placeSteps(o)), buildVault, create };

@@ -1,0 +1,130 @@
+// [BLDG-D] 속초 중앙시장(관광수산시장) 아케이드 지붕,좌판,입구 문(gpu-a shots-1214-p 속초 3: 38.20377,128.59019 / 38.20472,128.58883 시장 지붕,좌판 없이 보통 상자 건물 길)
+//   절차적 추정(실측 아님): 시장 원(가운데,반경)은 저장소 표지 이름 근거(OSM via Overture 가게 점: '예스닭강정중앙 시장점' 38.20562,128.58881,
+//   닭강정 가게 '천하닭강정' 38.20442,128.58959)의 둘레와 촬영 두 자리를 덮게 고름. 아케이드 범위,높이,좌판,문 자리 데이터 없음
+//   market-arcades.js MARKETS_BIG에 넣지 않음(그 목록,원 목록을 고정한 검사가 있음): 같은 규칙을 이 원 하나로 따로 돌림
+// 1. 아케이드 지붕,철골: public/props/market-arcades.js placeSteps 그대로(이 원을 mk로 넘김: 골목 등급 3~5, 폭 ≤ 8 m, 양옆 건물, 처마 = min(옥상 최저 − 0.6, 지반 최고 + 7.5) ≥ 지반 + 4.2)
+// 2. 좌판: 아케이드 칸(지붕 띠 하나 = 3 m)마다 양옆 건물 면 앞(가운데에서 폭/2 − 0.55 m), 해시 80 %: 궤짝 상자(2.0 × 0.7 × 0.6, 플라스틱 통,궤짝 색 4종) + 위 물건 판
+//   (1.8 × 0.12 × 0.5, 얼음,생선,닭강정,채소 색 4종). 폭 ≥ STALL_SPAN m 칸만(가운데 통로 남김), 네 모서리(±0.9, ±0.3)가 건물 밖이고 차도(등급 ≤ 5) 밖일 때만
+// 3. 입구 문: 원 안 골목(등급 3~5, 폭 ≤ 8 m, 다리 아님)의 끝점이 큰 길(등급 ≤ 2 또는 폭 > 8 m) 반폭 + 3 m 안이면 그 어귀,
+//   골목 안쪽으로 큰 길 가운데에서 반폭 + 2.5 m 자리(문 점이 이 청크일 때만), 큰 길이 넓은 순 GATES곳(서로 40 m 밖). 모양 = public/props/market-gates.js placeGates 그대로
+//   이름 판 글 = 공공 장소 이름 '중앙시장'(market-gates.js NAMES와 같은 일반 이름, 일반 글꼴, 상호,로고 없음)
+// 메시 3개(DC +3, 빈 동안 숨김): 0 지붕(반투명, market-arcades와 같은 재질 값), 1 상자(Lambert + instanceColor: 철골,좌판,문), 2 이름 판. 충돌체 없음. 지방 청크(manifest에 없는 청크)만
+// 밤: 이름 판 발광 = market-streets.js와 같음(streetlight-pools uGlow × 0.85)
+// 번들 밖 모듈(public/props, totalJS 밖): public/props/market-arcades.js create가 같이 만듦(그 placeSteps,buildVault를 넘겨 받음, 서로 import 없음)
+import { make as makeGates } from './market-gates.js';
+export const SOKCHO = { id: 'sokcho-jungang', lat: 38.2045, lon: 128.5896, r: 130 };
+export const LABEL = '중앙시장', STALL_SPAN = 4.2, STALL_P = 0.8, GATES = 5, GATE_GAP = 40;
+export function make(L, A) {
+  const { THREE, createStreetProps, pip, isBldg, mergeParts, warm, hash, run } = L;
+  const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, sin: Msin, cos: Mcos, PI } = Math;
+  const lin = c => c.map(v => v ** 2.2);
+  const STEEL = lin([0.42, 0.44, 0.46]);
+  const CRATE = [[0.2, 0.38, 0.68], [0.7, 0.18, 0.14], [0.55, 0.55, 0.55], [0.52, 0.38, 0.22]].map(lin);
+  const GOODS = [[0.88, 0.92, 0.95], [0.62, 0.66, 0.7], [0.72, 0.36, 0.12], [0.34, 0.56, 0.22]].map(lin);
+  const G = makeGates(L);
+  const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
+  const circleOf = O => ({ id: SOKCHO.id, x: (SOKCHO.lon - O.lon) * O.kx, z: -(SOKCHO.lat - O.lat) * O.kz, r: SOKCHO.r });
+  const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
+  // 어귀 문 목록 [[x, z, yaw(시장 안쪽), 골목 반폭, 0]] (이 청크 문만)
+  const gatesOf = ({ tx, tz, roads = [] }, m) => {
+    const big = roads.filter(r => (r.c <= 2 || r.w > 8) && !r.bridge && r.pts?.length > 1), cand = [];
+    for (const rw of roads) {
+      if (rw.c < 3 || rw.c > 5 || !(rw.w <= 8) || rw.bridge || !(rw.pts?.length > 1)) continue;
+      const P = rw.pts;
+      for (const [p, q] of [[P[0], P[1]], [P[P.length - 1], P[P.length - 2]]]) {
+        if (Mhypot(p[0] - m.x, p[1] - m.z) > m.r) continue;
+        const l = Mhypot(q[0] - p[0], q[1] - p[1]); if (l < 3) continue;
+        const ux = (q[0] - p[0]) / l, uz = (q[1] - p[1]) / l;
+        let best = null;
+        for (const b of big) for (let i = 1; i < b.pts.length; i++) { const d = segD(p[0], p[1], ...b.pts[i - 1], ...b.pts[i]); if (d < b.w / 2 + 3 && (!best || b.w > best.w)) best = { w: b.w, d }; }
+        if (!best) continue;
+        const k = Mmax(0, best.w / 2 + 2.5 - best.d), gx = p[0] + ux * k, gz = p[1] + uz * k;
+        if (k > l || Mfloor(gx / 500) !== tx || Mfloor(gz / 500) !== tz) continue;
+        cand.push({ g: [gx, gz, Matan2(ux, uz), rw.w / 2, 0], w: best.w });
+      }
+    }
+    cand.sort((a, b) => b.w - a.w || a.g[0] - b.g[0] || a.g[1] - b.g[1]);
+    const out = [];
+    for (const c of cand) if (out.length < GATES && out.every(g => Mhypot(g[0] - c.g[0], g[1] - c.g[1]) >= GATE_GAP)) out.push(c.g);
+    return out;
+  };
+  // 반환 [{ t: 0 지붕 / 1 상자 / 2 이름 판, x, y, z, yaw, s, col, pt, rl }], 기록 placeSteps.last = { lanes, cells, stalls, gates }
+  function* placeSteps(ctx) {
+    const { bAt, rd, H, m } = ctx, out = [], rec = { lanes: [], cells: 0, stalls: 0, gates: [] };
+    const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
+    const arc = yield* A.placeSteps({ ...ctx, mk: [m] });
+    rec.lanes = A.placeSteps.last?.lanes || [];
+    for (const it of arc) {
+      if (it.t) { out.push({ ...it, t: 1, col: STEEL }); continue; }
+      out.push(it);
+      rec.cells++;
+      const span = it.s[0];
+      if (span < STALL_SPAN) continue;
+      // 지붕 띠 yaw = 골목 yaw + 90°: 골목 방향 e = (cos, −sin)(골목 yaw), 가로 n = (sin, cos)(골목 yaw)
+      const ly = it.yaw - PI / 2, ex = Mcos(ly), ez = -Msin(ly), nx = Msin(ly), nz = Mcos(ly);
+      for (const sd of [1, -1]) {
+        const d = span / 2 - 0.55, x = it.x + nx * d * sd, z = it.z + nz * d * sd;
+        if (hash(x * 0.37, z * 0.61) >= STALL_P) continue;
+        if (![[0.9, 0.3], [0.9, -0.3], [-0.9, 0.3], [-0.9, -0.3]].every(([a, b]) => { const px = x + ex * a + nx * b, pz = z + ez * a + nz * b; return !inB(px, pz) && !rd(px, pz, 0, 5); })) continue;
+        const g = H(x, z), k = Mfloor(hash(x, z) * 4) & 3, kg = Mfloor(hash(z * 1.3, x * 0.7) * 4) & 3;
+        out.push({ t: 1, x, y: g + 0.35, z, yaw: ly, s: [2.0, 0.7, 0.6], col: CRATE[k] });
+        out.push({ t: 1, x, y: g + 0.76, z, yaw: ly, s: [1.8, 0.12, 0.5], col: GOODS[kg] });
+        rec.stalls++;
+      }
+    }
+    yield;
+    const list = gatesOf(ctx, m);
+    for (const it of G.placeGates(ctx, list)) out.push(it.t ? { ...it, t: 2 } : { ...it, t: 1 });
+    rec.gates = (G.placeGates.last || []).map(g => ({ x: g.x, z: g.z, W: g.W, b: g.b }));
+    placeSteps.last = rec;
+    return out;
+  }
+  function atlas() {
+    const cv = document.createElement('canvas'), c = cv.getContext('2d');
+    cv.width = 256; cv.height = 64;
+    c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = 'bold 46px "Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
+    c.fillText(LABEL, 128, 34, 236);
+    const t = new THREE.CanvasTexture(cv);
+    t.onUpdate = () => { t.onUpdate = null; if (t.image) t.image.width = t.image.height = 1; };
+    return t;
+  }
+  const MAX = [400, 6000, 20], NIGHT = 0.85, NIGHTC = [1, 0.88, 0.7];
+  const create = o => {
+    const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), FZ = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+    const box = new THREE.InstancedMesh(mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), new THREE.MeshLambertMaterial(), MAX[1]);
+    box.name = 'sokcho-market'; box.count = 0; box.visible = false; box.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(box); warm(box);
+    const txt = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: atlas(), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), MAX[2]);
+    txt.name = 'sokcho-market-text'; txt.count = 0; txt.visible = false; txt.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(txt); warm(txt);
+    const O = o.manifest?.origin, m = O ? circleOf(O) : null;
+    let all;
+    const near = (tx, tz) => m && m.x + m.r + 60 >= tx * 500 && m.x - m.r - 60 <= tx * 500 + 500 && m.z + m.r + 60 >= tz * 500 && m.z - m.r - 60 <= tz * 500 + 500;
+    const api = createStreetProps({
+      ...o, geometry: A.buildVault(), material: new THREE.MeshLambertMaterial({ color: new THREE.Color().setRGB(...lin([0.9, 0.91, 0.86])), transparent: true, opacity: 0.5, depthWrite: false, side: THREE.DoubleSide }),
+      maxCount: MAX[0], radius: [520, 320], move: 60, target: 'coll', shadow: false,
+      compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) && near(ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, m }) : []; }, write: () => {},
+      onRebuild: placed => {
+        const n = [0, 0, 0];
+        for (const it of placed) {
+          if (n[it.t] >= MAX[it.t]) continue;
+          const mm = all[it.t], i = n[it.t]++;
+          Q.setFromAxisAngle(UP, it.yaw);
+          if (it.pt) Q.multiply(QR.setFromAxisAngle(RX, -it.pt));
+          if (it.rl) Q.multiply(QR.setFromAxisAngle(FZ, it.rl));
+          mm.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
+          if (it.t === 1) mm.setColorAt(i, C.setRGB(...it.col));
+        }
+        all.forEach((mm, t) => { mm.count = n[t]; mm.visible = n[t] > 0; mm.instanceMatrix.needsUpdate = true; if (mm.instanceColor) mm.instanceColor.needsUpdate = true; if (n[t]) mm.computeBoundingSphere(); });
+      },
+      onDispose: () => { for (const mm of [box, txt]) { o.scene.remove(mm); mm.dispose(); mm.geometry.dispose(); mm.material.map?.dispose(); mm.material.dispose(); } },
+    });
+    api.mesh.name = 'sokcho-market-roof';
+    api.meshes = all = [api.mesh, box, txt];
+    const tm = txt.material, up = api.update;
+    tm.emissive.setRGB(...NIGHTC);
+    let src = null;
+    api.update = (dt, p) => { up(dt, p); src ||= o.scene.getObjectByName?.('streetlight-pools') || null; tm.emissiveIntensity = NIGHT * (src?.material?.uniforms?.uGlow?.value || 0); };
+    return api;
+  };
+  return { circleOf, gatesOf, placeSteps, place: o => run(placeSteps(o)), create };
+}
