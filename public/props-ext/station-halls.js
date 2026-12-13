@@ -9,6 +9,8 @@
 //   front (the baked edge): a glass curtain band (1 m to top - 1.5 m, mullions every 3 m) 0.12 m out, an entrance canopy 5.2 m up along the
 //     edge (2 m in from each end), D = 3 to 6 m deep (half the mean forecourt depth), 0.4 m slab and fascia, 0.5 m columns every 8 m on its
 //     outer edge, and a plain dark station board (no text) over the canopy middle
+//   corners (V85, gpu-a shots-1215-b Yeosu Expo: from the town side only plain banded walls showed): the glass band and mullions go on
+//     round both front corners for WRAP m along the next edges
 //   roof band: a light grey band at the top of every edge, 0.15 m out
 //   forecourt: granite paving strips 3 m wide out to the baked depth (at most 30 m) in front of the front edge, 5 cm over the ground,
 //     alternate strips a shade darker
@@ -21,7 +23,7 @@
 //   forecourt stops (not at NO_STOPS: bldg-d's station-fronts.js has Gangneung's): where the forecourt is STOP_D m or deeper, a taxi rank
 //     (banded pole, plain dark board, 8 m queue rail) a quarter of the way along the front edge and a bus shelter (roof, back glass, side
 //     panel, bench) three quarters along, both 1.5 m in from the forecourt's outer end, facing out. Generic, no text, estimated
-export const RETRY_MS = 5000, R = 1500, OVER_Y = 7.5, COV_MK = 0.5, CAN_Y = 5.2, BOARD_W = 14, UNDER_GAP = 3.3, UNDER_MIN = 3, STOP_D = 9;
+export const RETRY_MS = 5000, R = 1500, OVER_Y = 7.5, COV_MK = 0.5, CAN_Y = 5.2, BOARD_W = 14, UNDER_GAP = 3.3, UNDER_MIN = 3, STOP_D = 9, WRAP = 12;
 export const NO_STOPS = ['강릉'];
 const C_POLE = [.85, .7, .1], C_POLE2 = [.12, .12, .13], C_RAIL = [.6, .62, .64], C_SHEL = [.35, .37, .4], C_SGLASS = [.45, .55, .6], C_BENCH = [.45, .3, .18];
 const C_WALL = [.78, .77, .74], C_BAND = [.24, .27, .30], C_GLASS = [.30, .40, .48], C_MULL = [.55, .57, .58], C_CAN = [.86, .86, .84], C_COL = [.62, .63, .64], C_BOARD = [.10, .17, .30], C_ROOF = [.60, .60, .58], C_PAVE = [.70, .68, .64], C_PAVE2 = [.62, .60, .57], C_SOFF = [.55, .55, .53];
@@ -91,6 +93,14 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
     if (gy1 > gy0 + 1) {
       quad([ax + nx * .12, gy0, az + nz * .12], [bx + nx * .12, gy0, bz + nz * .12], [bx + nx * .12, gy1, bz + nz * .12], [ax + nx * .12, gy1, az + nz * .12], C_GLASS);
       for (let t = 1.5; t < L - .5; t += 3) box(ax + ux * t + nx * .18, az + uz * t + nz * .18, gy0, gy1, .05, .06, ux, uz, C_MULL);
+      // [BLDG-A] V85 the band turns both front corners for WRAP m along the next edges (seen side on, the hall still reads as a station)
+      for (const dir of [-1, 1]) for (let k = 1, left = WRAP; k < n && left > .5; k++) {
+        const j = ((fi + dir * k) % n + n) % n, [qx, qz, rx2, rz2, Lq, mx2, mz2] = edge(j), take = Math.min(Lq, left), vx = (rx2 - qx) / Lq, vz = (rz2 - qz) / Lq;
+        const t0 = dir < 0 ? Lq - take : 0, t1 = dir < 0 ? Lq : take, P0 = [qx + vx * t0 + mx2 * .12, qz + vz * t0 + mz2 * .12], P1 = [qx + vx * t1 + mx2 * .12, qz + vz * t1 + mz2 * .12];
+        quad([P0[0], gy0, P0[1]], [P1[0], gy0, P1[1]], [P1[0], gy1, P1[1]], [P0[0], gy1, P0[1]], C_GLASS);
+        for (let t = t0 + 1.5; t < t1 - .5; t += 3) box(qx + vx * t + mx2 * .18, qz + vz * t + mz2 * .18, gy0, gy1, .05, .06, vx, vz, C_MULL);
+        left -= take;
+      }
     }
     const mean = depth.length ? depth.reduce((a, v) => a + v, 0) / depth.length : 6, D = Math.max(3, Math.min(6, mean / 2)), e0 = L > 10 ? 2 : 1, e1 = L - e0, cy = under ? Math.min(gf + CAN_Y, top - .9) : gf + CAN_Y;
     const cp = (t, o, y) => [ax + ux * t + nx * o, y, az + uz * t + nz * o];
