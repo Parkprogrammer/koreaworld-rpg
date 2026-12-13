@@ -17,43 +17,43 @@ export const REGIONS = {
   gyeonggi: {
     id: 'gyeonggi', label: '경기', platePrefix: '경기',
     costIdx: 1.02, mealIdx: 0.96, rentIdx: 0.78, housingShare: 0.15, climate: 'cold',
-    transit: { sub: 1550, bus: 1450, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1550, bus: 1650, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.3], [0, 4, 1.3]] },
     lat: 37.4574, lon: 127.0585,
   },
   incheon: {
     id: 'incheon', label: '인천', platePrefix: '인천',
     costIdx: 0.96, mealIdx: 0.96, rentIdx: 0.72, housingShare: 0.14, climate: 'cold',
-    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 135, taxiStep: 100, nightPeak: 1.2, night: [[22, 23, 1.2], [23, 24, 1.4], [0, 2, 1.4], [2, 4, 1.2]] },
     lat: 37.5081, lon: 126.6346,
   },
   busan: {
     id: 'busan', label: '부산', platePrefix: '부산',
     costIdx: 0.99, mealIdx: 0.94, rentIdx: 0.70, housingShare: 0.13, climate: 'warm',
-    transit: { sub: 1600, bus: 1550, earlyPct: 0, taxiBase: 4800, taxiBaseM: 2000, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1600, bus: 1550, earlyPct: 0, taxiBase: 4800, taxiBaseM: 2000, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.2], [0, 2, 1.3], [2, 4, 1.2]] },
     lat: 35.1427, lon: 129.0597,
   },
   daegu: {
     id: 'daegu', label: '대구', platePrefix: '대구',
     costIdx: 0.98, mealIdx: 0.93, rentIdx: 0.68, housingShare: 0.125, climate: 'mild',
-    transit: { sub: 1500, bus: 1500, earlyPct: 0, taxiBase: 4500, taxiBaseM: 1700, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1500, bus: 1500, earlyPct: 0, taxiBase: 4500, taxiBaseM: 1700, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.2], [0, 2, 1.3], [2, 4, 1.2]] },
     lat: 35.869, lon: 128.6181,
   },
   daejeon: {
     id: 'daejeon', label: '대전', platePrefix: '대전',
     costIdx: 1.01, mealIdx: 0.94, rentIdx: 0.74, housingShare: 0.13, climate: 'mild',
-    transit: { sub: 1550, bus: 1500, earlyPct: 0, taxiBase: 4300, taxiBaseM: 1800, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1550, bus: 1500, earlyPct: 0, taxiBase: 4800, taxiBaseM: 1650, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.2], [0, 2, 1.3], [2, 4, 1.2]] },
     lat: 36.3485, lon: 127.3918,
   },
   gwangju: {
     id: 'gwangju', label: '광주', platePrefix: '광주',
     costIdx: 1.00, mealIdx: 0.93, rentIdx: 0.70, housingShare: 0.125, climate: 'mild',
-    transit: { sub: 1400, bus: 1250, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 134, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1250, bus: 1250, earlyPct: 0, taxiBase: 4800, taxiBaseM: 1700, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.2], [0, 2, 1.3], [2, 4, 1.2]] },
     lat: 35.1452, lon: 126.8553,
   },
   ulsan: {
     id: 'ulsan', label: '울산', platePrefix: '울산',
     costIdx: 1.07, mealIdx: 0.95, rentIdx: 0.76, housingShare: 0.13, climate: 'warm',
-    transit: { sub: 1500, bus: 1500, earlyPct: 0, taxiBase: 4500, taxiBaseM: 2000, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1500, bus: 1500, earlyPct: 0, taxiBase: 4500, taxiBaseM: 2000, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2, night: [[22, 24, 1.2], [0, 4, 1.2]] },
     lat: 35.5216, lon: 129.3821,
   },
   sejong: {
@@ -107,7 +107,7 @@ export const REGIONS = {
   jeju: {
     id: 'jeju', label: '제주', platePrefix: '제주',
     costIdx: 0.96, mealIdx: 1.05, rentIdx: 0.72, housingShare: 0.13, climate: 'warm',
-    transit: { sub: 1500, bus: 1150, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 126, taxiStep: 100, nightPeak: 1.2 },
+    transit: { sub: 1500, bus: 1150, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 126, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.2], [0, 4, 1.2]] },
     lat: 33.4094, lon: 126.5657,
   },
   national: {
@@ -258,7 +258,11 @@ export function calcTaxiFare({ distM = 0, region = REGIONS.seoul, hour = null, i
   const extraSteps = Math.max(0, Math.ceil((roadM - tr.taxiBaseM) / tr.taxiStepM));
   const raw = tr.taxiBase + extraSteps * tr.taxiStep;
   let nightRate = 1;
-  if (Number.isFinite(hour)) {
+  // 시도 고시 심야 할증 구간(transit.night [시작, 끝, 배율], public/data/city-interact.json taxiRegion과 같은 값)이 있으면 그것으로
+  if (Number.isFinite(hour) && Array.isArray(tr.night)) {
+    const h = ((hour % 24) + 24) % 24;
+    nightRate = tr.night.find(([a, b]) => a <= h && h < b)?.[2] || 1;
+  } else if (Number.isFinite(hour)) {
     const h = ((hour % 24) + 24) % 24;
     if (h >= 23 || h < 2) nightRate = tr.nightPeak || 1.2;
     else if ((h >= 22 && h < 23) || (h >= 2 && h < 4)) nightRate = 1.2;

@@ -64,7 +64,7 @@ const busanSub = calcTransitFare({ mode: 'sub', km: 5, region: REGIONS.busan, ho
 const gwangjuSub = calcTransitFare({ mode: 'sub', km: 5, region: REGIONS.gwangju, hour: 10 });
 const jejuBus = calcTransitFare({ mode: 'bus', km: 5, region: REGIONS.jeju, hour: 10 });
 assert.equal(busanSub.fare, 1600);
-assert.equal(gwangjuSub.fare, 1400);
+assert.equal(gwangjuSub.fare, 1250, '광주 도시철도 교통카드 1,250원 (1,400원은 현금, city-interact.json transitRegion과 같게)');
 assert.equal(jejuBus.fare, 1150);
 
 const t0 = 1_700_000_000_000;
@@ -108,7 +108,7 @@ assert.ok(txSeoul00.fare > txSeoul22.fare && txSeoul22.fare > txSeoulDay.fare);
 const txBusan = calcTaxiFare({ distM: 4000, region: REGIONS.busan, hour: 0.5 });
 const txJeju = calcTaxiFare({ distM: 4000, region: REGIONS.jeju, hour: 14 });
 assert.equal(txBusan.platePrefix, '부산');
-assert.equal(txBusan.nightRate, 1.2);
+assert.equal(txBusan.nightRate, 1.3, '부산 고시 심야 할증 0~2시 30% (city-interact.json taxiRegion night)');
 assert.equal(txJeju.platePrefix, '제주');
 assert.ok(txJeju.base < txSeoulDay.base);
 
