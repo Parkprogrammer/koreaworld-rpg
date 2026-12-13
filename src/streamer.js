@@ -7,11 +7,11 @@ const restDayNow = () => {
   if (!krHolP && typeof document !== 'undefined') krHolP = import(/* @vite-ignore */ new URL('lib/kr-holidays.js', document.baseURI).href).then(m => { krHol = m; }, () => {});
   return krHol ? krHol.isRestDay() : new Date(Date.now() + 9 * 36e5).getUTCDay() % 6 === 0;
 };
-// 그 날 그 자리 해 지는 시각(KST 시, lib/sun-times.js 동적, 받기 전 NaN): 저녁 창 불 오름을 옮김 (night-windows-lit.js)
+// 그 날 그 자리 해 뜨고 지는 시각(KST 시 {rise, set}, lib/sun-times.js 동적, 받기 전 null): 저녁 창 불 오름을 옮기고 아침 불을 줄임 (night-windows-lit.js)
 let sunT = null, sunTP = null;
 const sunSetAt = (la, lo) => {
   if (!sunTP && typeof document !== 'undefined') sunTP = import(/* @vite-ignore */ new URL('lib/sun-times.js', document.baseURI).href).then(m => { sunT = m; }, () => {});
-  return sunT ? sunT.sunTimes(la, lo).set : NaN;
+  return sunT ? sunT.sunTimes(la, lo) : null;
 };
 import * as THREE from './three-ns.js';
 import {
@@ -1525,7 +1525,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     collider.warm(2, pos.x, pos.z);
     // 창 불 점등률: 게임 시계(__game.clockH)가 있으면 시각 곡선(windowRatesForHour: 업무 층은 21시 넘어 꺼지고 주거는 23시부터 잠듦)을 2초마다,
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
-    if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, ts = treeSeason(Date.now(), la); SWAY_U.uBloom.value = cherryBloom(Date.now(), la); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; sgSync(ts); const tt = seasonTint(ts); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow(), sunSetAt(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx)); }
+    if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, ts = treeSeason(Date.now(), la); SWAY_U.uBloom.value = cherryBloom(Date.now(), la); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; sgSync(ts); const tt = seasonTint(ts); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) { const su = sunSetAt(SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, SEOUL_ORIGIN.lon + (pos?.x || 0) / SEOUL_ORIGIN.kx); _px.uWindowRates.value = windowRatesForHour(h, restDayNow(), su?.set, su?.rise); } }
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => u.set(z, i * 8)); }
     if (lCam) lCam.updateMatrixWorld(), treeFill(lCam);
