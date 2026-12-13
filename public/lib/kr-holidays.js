@@ -131,6 +131,17 @@ export function isSchoolBreak(t = Date.now(), uni = false) {
 // 여름 휴가철 특별교통대책 기간 (국토교통부, 2026은 7/25 ~ 8/10, 해마다 며칠씩 다름: 다른 해도 같은 날짜로 추정)
 export const SUMMER_PEAK = ['0725', '0810'];
 export function summerPeak(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d); return md >= SUMMER_PEAK[0] && md <= SUMMER_PEAK[1]; }
+// 대학수학능력시험일 (교육부 시행 계획 발표: 2026학년도 2025-11-13, 2027학년도 2026-11-19, 2028학년도 2027-11-18). 그날은 관공서와
+// 많은 기업이 10시 출근(교육부, 인사혁신처 협조 요청)이라 아침 출근 흐름이 늦어진다
+export const SUNEUNG = ['2025-11-13', '2026-11-19', '2027-11-18'];
+export function isSuneung(t = Date.now()) { const k = kstDate(t); return SUNEUNG.includes(k.y + '-' + pad(k.m) + '-' + pad(k.d)); }
+// 지금 수능일인가: __game.suneung(true/false)가 있으면 그것, __game.weekday로 요일을 정해 둔 점검에서는 아님
+export function suneungNow(t = Date.now()) {
+  const g = globalThis.__game;
+  if (typeof g?.suneung === 'boolean') return g.suneung;
+  if (Number.isInteger(g?.weekday)) return false;
+  return isSuneung(t);
+}
 // 수업이 있는 날: 쉬는 날이 아니고 방학도 아님
 export const isSchoolDay = (t = Date.now(), uni = false) => !isRestDay(t) && !isSchoolBreak(t, uni);
 // 그해 day-of-year(0 = 1월 1일, 게임 시민 시뮬레이션의 day) -> 그날 정오 KST ms

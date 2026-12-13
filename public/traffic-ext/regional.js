@@ -1,5 +1,5 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
-import { lunarPhase } from '../lib/kr-holidays.js';
+import { lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
@@ -559,6 +559,7 @@ const RUSH_MAX = Math.max(...RUSH_SHARE);
 export const RUSH_SHARE_WE = [2.4, 1.7, 1.2, 0.9, 0.9, 1.2, 1.9, 2.8, 3.6, 4.4, 5.1, 5.6, 5.8, 5.9, 6.1, 6.2, 6.1, 5.9, 5.6, 5.0, 4.2, 3.7, 3.2, 2.8];
 // the weekday to use: nightlife.js weekday() (real KST weekday with holidays, or __game.weekday for checks)
 export const weekdayNow = () => weekday();
+export const suneungDay = () => suneungCached();
 // [BLDG-B] Seollal and Chuseok (lib/kr-holidays.js lunarPhase: 2 the day itself, 1 the days around it): people leave the big cities for
 // their home towns, so city roads are much emptier, Seoul most of all (the capital region empties, the regions gain visitors and lose
 // commuters). Multiplier on the road density by [none, around, the day]; ESTIMATED from the usual reports of near empty Seoul roads on
@@ -705,9 +706,16 @@ export const jamSpeed = (sp, k) => (sp > JAM_V ? sp - (sp - JAM_V) * k : sp);
 export const NIGHT_MIX = { taxi: 2.5, truck: 2, kcar_box: 2, delivery: 1 };
 export const nightShare = (kind, dn) => { const f = Mmax(0, Mmin(1, (0.3 - dn) / 0.15)); return Mmin(1, dn * (1 + f * ((NIGHT_MIX[kind] ?? 0.6) - 1))); };
 // wd: weekday 0 Sunday .. 6 Saturday (weekdayNow()); without it the weekday curve, as before
-export function rushDensity(h, wd) {
+// 수능일(kr-holidays suneungNow, 평일): 출근 10시라 아침 곡선을 늦춤. 5.5~9.5시를 5.5~8.5시 곡선으로 늘여 봉우리가 8시에서 9시로,
+// 9.5~11시는 8.5~11시로 (이어짐, 추정: 수능일 시간대별 교통량 자료 없음)
+export const SUNEUNG_H = [5.5, 9.5, 8.5, 11];
+export const suneungH = h => { const [a, b, c, d] = SUNEUNG_H; return h <= a || h >= d ? h : h < b ? a + (h - a) * (c - a) / (b - a) : c + (h - b) * (d - c) / (d - b); };
+let snT = -1e9, snV = false;
+const suneungCached = () => { const t = Date.now(); if (Math.abs(t - snT) > 5e3 || typeof globalThis.__game?.suneung === 'boolean') { snT = t; snV = suneungNow(t); } return snV; };
+export function rushDensity(h, wd, sn = suneungCached()) {
   if (!Number.isFinite(h)) return 1;
   const T = wd === 0 || wd === 6 ? RUSH_SHARE_WE : RUSH_SHARE;
+  if (sn && T === RUSH_SHARE) h = suneungH(h);
   const t = (((h - 0.5) % 24) + 24) % 24, i = Mfloor(t), f = t - i;
   return (T[i] * (1 - f) + T[(i + 1) % 24] * f) / RUSH_MAX;
 }
