@@ -474,6 +474,12 @@
    "수리 맡기기"
   ],
   [
+   "key",
+   "열쇠(?!.*(카페|커피))|도어락|번호키",
+   "🔑",
+   "열쇠 맡기기"
+  ],
+  [
    "interior",
    "인테리어(?!.*(카페|커피|소품))|지물포|도배|장판",
    "🪚",
@@ -716,6 +722,10 @@
   "cycle": [
    ["바람 넣기 (무료)", 0],
    ["자전거 튜브 바꾸기", 10000]
+  ],
+  "key": [
+   ["열쇠 복사", 4000],
+   ["잠긴 문 열어 주기 (출장)", 50000]
   ],
   "moto": [
    ["오토바이 엔진오일 교환 (125cc)", 20000],
@@ -1245,6 +1255,7 @@
   "carwash": [8, 21],
   "cycle": [10, 20],
   "moto": [9, 19],
+  "key": [9, 21],
   "realty": [9, 19],
   "acad": [13, 22],
   "nail": [10, 21],
@@ -1385,7 +1396,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1770,7 +1781,8 @@
    "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
   },
  "byCat": [["스튜디오", 4, "photo"], ["살롱", 4, "hair"], ["광택|덴트|카케어|디테일링", 4, "carwash"], ["모터스|자동차|썬팅|선팅|틴팅", 4, "car"], ["사진|포토", 4, "photo"], ["뷰티|스킨|에스테|피부", 4, "nail"], ["^(?!.*(유치원|어린이집|대학|고시원|고시텔|센터|협회|협동조합|포럼|도서관|교회|성당)).", 3, "acad"]],
- "notFood": ["interior", "gallery", "worship", "grocer", "flower"],
+ "keyShop": { "note": "열쇠 가게: 매일 9~21시(이름에 24시가 있으면 24시간), 명절 당일 쉼. 열쇠 복사 4천 원, 잠긴 문 출장 5만 원은 흔한 값 어림(추정)" },
+ "notFood": ["key", "interior", "gallery", "worship", "grocer", "flower"],
  "drive": [
   "fuel",
   "car",
@@ -1814,6 +1826,7 @@
   "travel": "여행사",
   "pcfix": "컴퓨터 수리점",
   "interior": "인테리어 업체",
+  "key": "열쇠 가게",
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",

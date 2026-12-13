@@ -210,6 +210,16 @@ console.log('small-shops OK');
   for (const n of ['중부건어물', '강경젓갈']) assert.equal(kindOf(n), 'grocer', n);
   console.log('small-shops super OK');
 }
+
+// 열쇠 가게(key): 매일 9~21시, 이름에 24시가 있으면 24시간, 명절 당일 쉼 (추정)
+{
+  for (const n of ['현대열쇠', '천호동열쇠도어락인터폰', '사당동24시출장열쇠']) assert.equal(kindOf(n), 'key', n);
+  assert.deepEqual(hoursFor('key', J, Date.UTC(2026, 11, 20, 3), '현대열쇠'), [9, 21], '일요일');
+  assert.deepEqual(hoursFor('key', J, Date.UTC(2026, 11, 16, 3), '사당동24시출장열쇠'), [0, 24]);
+  assert.equal(J.openDay.lunar.key, null);
+  assert.ok(J.menu.key.every(([n]) => en[n]) && en[J.near.key] && en[J.shop.find(r => r[0] === 'key')[3]] && J.notFood.includes('key'));
+  console.log('small-shops key OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
