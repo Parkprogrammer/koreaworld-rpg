@@ -33159,6 +33159,28 @@
       "exclusionRadius": 34,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "sokcho-eye-wheel",
+      "name": "속초아이 대관람차",
+      "gu": "강원 속초시",
+      "lat": 38.1904,
+      "lon": 128.6033,
+      "h": 65,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "changwon-ceco",
+      "name": "창원컨벤션센터",
+      "gu": "경남 창원시",
+      "lat": 35.24,
+      "lon": 128.6557,
+      "h": 26,
+      "exclusionRadius": 56,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33882,7 +33904,9 @@
     "yeosu-expo-big-o": 2,
     "pohang-space-walk": 55,
     "the-classic-500": 17.1,
-    "starcity-youngzone": 18.82
+    "starcity-youngzone": 18.82,
+    "sokcho-eye-wheel": 3,
+    "changwon-ceco": 24
   },
   "jumpSpots": [
     [
