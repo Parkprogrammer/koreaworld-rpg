@@ -1,4 +1,4 @@
-import { canStop, sameLevel } from './citizen-ties.js';
+import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
 
 export const SEOUL_ORIGIN = /*#__PURE__*/ Object.freeze({
   lat: 37.5665, lon: 126.978, kx: 111320 * Math.cos(37.5665 * Math.PI / 180), kz: 110950,
@@ -485,12 +485,17 @@ export class SocialEngine {
         const sn = sp.npc, ln = li.npc, pair = [sn.uuid, ln.uuid, sn.displayName, ln.displayName], ed = this.getEdge(sn, ln), fam = cl01((ed.affinity + 1) * 0.5), same = occCat(sn) === occCat(ln);
         const reg = selectHonorificRegister(sn, { ...ln, familiarity: fam, relation: fam >= 0.72 ? 'friend' : '' }, { setting: sp.activity === 'work_focus' ? 'work' : '' }), lvl = reg.level;
         let tp = at && knows(pair[0]) && !knows(pair[1]) ? at : recent(pair[0]);
+        const source = tp && this.journal?.heard(pair[0],wallNow,tp);
+        if (source?.hold) tp = null;
         if (o.natural3d && tp && ed.affinity < 0.06 && sp.clusterId !== li.clusterId && rng() < 0.62) tp = null;
         const pl = plOf(sp, sn);
         let diff = false;
         if (tp && !this.hasTopic(pair[1], tp, wallNow)) {
-          const p = cl(0.45 + 0.4 * ed.affinity, 0.2, 0.95);
-          if (rng() < p && (!this.journal || this.journal.apply({type:'share', id:sn.uuid, name:sn.displayName, to:ln.uuid, text:tp, at:wallNow}))) {
+          // Estimated willingness to retell, never a measure of truth. A trusted
+          // direct source helps, while each extra intermediary adds hesitation.
+          const trust = source ? (source.tie ? .1 : 0) - .1 * Math.max(0,source.hops - 1) : 0;
+          const p = cl(0.45 + 0.4 * ed.affinity + trust, 0.2, 0.95);
+          if (rng() < p && (!this.journal || this.journal.apply({type:'share', id:sn.uuid, name:sn.displayName, to:ln.uuid, text:tp, at:wallNow, tie:introductionTie(sn,ln)}))) {
             if (!this.journal) addT(this.topics, pair[1], tp);
             diff = true; s[3]++; ed.sharedTopics.push(tp);
             if (ed.sharedTopics.length > 8) ed.sharedTopics.shift();

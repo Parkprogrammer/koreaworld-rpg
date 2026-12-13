@@ -65,6 +65,12 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
     });
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.shareNews = () => {
+      const friend = {...npc,uuid:'neighbour',rel:[[npc.uuid,'f',.8]]};
+      social.injectTopic(friend,'주말 장터',{now:++window.at});
+      social.stepSocialTick({agents:[{...actor,npc:friend,x:actor.x+1},actor],now:1,wallNow:++window.at,rng:()=>0});
+      drawer.openDrawer(npc.uuid);
+    };
     window.arrive = (kind,atPin = false) => {
       const route = destinations(npc);
       if (atPin) Object.assign(pos,{x:toX(route[kind].lon),z:toZ(route[kind].lat)});
@@ -182,8 +188,23 @@ try {
   await replies.nth(23).waitFor();
   assert.match(await replies.last().innerText(),/손인사/);
   assert.equal(await quick.first().innerText(),'오늘도?');
+  await page.evaluate(() => window.shareNews());
+  await quick.filter({hasText:'이 소문, 믿으세요?'}).tap({timeout:3000});
+  await replies.nth(24).waitFor();
+  assert.match(await replies.last().innerText(), /친구.*확인/);
+  const hold = quick.filter({hasText:'옮기지 말아 주세요'});
+  await hold.tap();
+  await replies.nth(25).waitFor();
+  assert.match(await replies.last().innerText(), /주말 장터.*옮기지/);
+  assert.equal(await hold.count(),0);
+  await page.evaluate(() => window.meet(61000));
+  await replies.nth(26).waitFor();
+  assert.match(await replies.last().innerText(), /주말 장터.*안 옮겼어요/);
+  await page.evaluate(() => window.meet(61000));
+  await replies.nth(27).waitFor();
+  assert.match(await replies.last().innerText(), /파이팅/);
   assert.deepEqual(errors, []);
-  console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, returning with a passenger');
+  console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, passenger and rumour follow-up');
 
   // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
   await page.goto(base);

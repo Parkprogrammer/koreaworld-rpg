@@ -1,5 +1,5 @@
 import { nextPromise, promiseState } from './citizen-promise.js';
-import { reunion, sawGreeting } from './citizen-memory.js';
+import { reunion, sawGreeting, pendingNewsReply } from './citizen-memory.js';
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
   if (!news) return '';
@@ -7,6 +7,31 @@ export function memoryLine(news) {
     ? `${news.via} 씨한테 들었어요. “${news.text}”라는 얘기요.`
     : `제가 처음 꺼낸 얘기예요. “${news.text}” 말이에요.`;
 }
+const ask = '이 소문, 믿으세요?', hold = '아직은 옮기지 말아 주세요';
+const discuss = [ask,hold], asked = [ask];
+export function rumourReplies(news, near) {
+  if (near && news?.hops) return news.hold ? asked : discuss;
+}
+function opinion(news) {
+  if (news.hops > 1) return '저한테 전해 준 분도 건너들은 거래요. 처음 나온 얘기랑 다를 수 있죠.';
+  switch (news.tie) {
+    case 'fam': return '우리 식구가 한 말이라 귀가 솔깃하긴 해요. 직접 본 건 아니고요.';
+    case 'friend': return '제 친구가 한 얘기라 좀 믿음이 가요. 그래도 확인은 해 봐야죠.';
+    case 'colleague': return '같이 일하는 분이 직접 해 준 얘기예요. 믿고 싶지만 아직은 모르죠.';
+    default: return '그분을 잘 아는 건 아니라서요. 좀 더 알아보고 싶어요.';
+  }
+}
+export function rumourTurn(text, news, near) {
+  if (!news?.hops) return;
+  const t = text.trim().replace(/[.!?~。！？]+$/u,'').toLowerCase();
+  if (/^이 소문,? 믿으세요$|^do you believe (this|the) rumou?r$/.test(t))
+    return {line:opinion(news)};
+  if (t !== hold && t !== "please don't pass it on yet") return;
+  if (!near) return {line:'가까이 오시면 조용히 얘기해요.'};
+  if (news.hold) return {line:'네, 그 얘기는 아직 저만 알고 있을게요.'};
+  return {rumour:'hold',news,line:`그러죠. “${news.text}” 얘기는 더 옮기지 않을게요.`};
+}
+
 export function introductionLine(tip) {
   switch (tip.tie) {
     case 'fam': return `${tip.via} 씨가 저희 식구예요. 지난번에 말벗이 돼 주셨다면서요? 고맙습니다.`;
@@ -107,6 +132,10 @@ export function promiseTurn(text, greeting, person, at, place, near, activity) {
   if (greeting) {
     if (!near || reunion(person,place,at)) return;
     if (local && state === 'due') return {line:streetPromise(q,activity)};
+    if (!(local && state === 'kept' && q.style === 'quiet')) {
+      const news = pendingNewsReply(person,place,at);
+      if (news) return {rumour:'report',news,line:`“${news.text}” 얘기 기억나세요? 그때 부탁하신 뒤로 아무한테도 안 옮겼어요.`};
+    }
     if (local && state === 'kept') {
       if (q.style === 'quiet') return {line:'(눈이 마주치자 반갑게 손을 흔든다.)'};
       if (q.style === 'lead') return {line:'오늘도 제가 받을 차례죠?'};

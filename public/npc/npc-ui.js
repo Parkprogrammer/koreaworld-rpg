@@ -2,7 +2,7 @@ import { greetingWitness, sawGreeting } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
 import { destinations, selectedStop, outingReplies, outingTurn } from './outing.js';
-import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies } from './memory-lines.js';
+import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { dailyNeeds, sleepPeriod, syncDay, onlineHour, lifeHour, advanceLife } from './daily-life.js';
@@ -55,7 +55,7 @@ export function create(X) {
       Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5 ? actor : null;
   }
   // Keep the ordinary conversation starters and their scroll position between ticks.
-  let replies, lastOuting, lastRoute;
+  let replies, lastOuting, lastRoute, lastRumour;
   const distanceTo = p => p && st?.pos && toX && toZ ?
     Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
   const atStop = (stop,route,o) => !!stop && o?.origin === route.first.key &&
@@ -90,13 +90,16 @@ export function create(X) {
       if (news) lines.unshift(memoryLine(news));
       const promise = person?.promise, now = Date.now();
       const hint = promiseHint(promise,now);
-      const options = promise && nearbyAdult(n) ? promiseReplies(promise,now,S.curGu) : undefined;
+      const near = (promise || news?.hops) && nearbyAdult(n);
+      const options = promise && near ? promiseReplies(promise,now,S.curGu) : undefined;
+      const rumour = rumourReplies(news,near && S.curGu);
       const outing = onS ? null : person?.outing;
-      if (options !== replies || outing !== lastOuting || route !== lastRoute) {
-        replies = options; lastOuting = outing; lastRoute = route;
+      if (options !== replies || outing !== lastOuting || route !== lastRoute || rumour !== lastRumour) {
+        replies = options; lastOuting = outing; lastRoute = route; lastRumour = rumour;
         const away = outingReplies(route,outing);
         const starters = options && (promiseState(promise,now) !== 'kept' || promise.at >= outing?.at)
           ? [...options, ...away] : [...away, ...(options || [])];
+        if (rumour) starters.push(...rumour);
         if (stop && !onS) starters.push(RD.sAsk);
         starters.push(...ui.st);
         H('st', starters.map(s => f(14,[esc(s)])).join(''));
@@ -327,7 +330,8 @@ export function create(X) {
     const journal = social.journal, now = Date.now(), district = S.curGu;
     const n = S.sel, c = ctxFor(n), ir = interFor(n), ms = getMem(n), msgs = chatMap.get(n.uuid) || [];
     const history = journal.recall(n.uuid);
-    const actor = (history?.visits || history?.cheer) && nearbyAdult(n);
+    const news = journal.heard(n.uuid,now);
+    const actor = (history?.visits || history?.cheer || news?.hops) && nearbyAdult(n);
     const route = destinations(n);
     const trip = outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
       atStop(selectedStop(route,history?.outing),route,history?.outing));
@@ -337,7 +341,7 @@ export function create(X) {
       if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
     }
     const promise = promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
-    const turn = trip || promise;
+    const turn = trip || (text !== ui.gr && rumourTurn(text,news,actor && district)) || promise;
     // A new arrival and an agreed call-and-response can fall on the same turn.
     if (trip && text === ui.gr && promise?.line && promiseState(history?.promise,now) === 'due')
       trip.line += ' ' + promise.line;
@@ -348,8 +352,8 @@ export function create(X) {
     chatMap.set(n.uuid, msgs); render(text, c);
     const sy = SY || await syP(), si = sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
-    const news = journal.heard(n.uuid,now);
-    const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || news ? { name: news?.text || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
+    const topic = news?.hold ? null : news?.text;
+    const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || topic ? { name: topic || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
     const answer = turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const res = await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, { ...c, setting: ir.setting, event: evObj, met, ak: ui.ak[c.activity] || c.activity, plan: n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '), who: life && fmtTpl(ui.lv.who, [life.n.displayName, life.n.age, occOf(life.n), life.n.districtShort]), lt: met && ldJ(KEY + '.mem', {})[n.uuid]?.c?.findLast(m => m.r && m.t !== ui.gr)?.t?.slice(0, 18), lf: sy?.factText(n, sc) }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])), text]));
@@ -365,6 +369,10 @@ export function create(X) {
     if (recall && trip?.action) {
       if (!journal.apply({type:'outing',id:n.uuid,at:now,action:trip.action,origin:route.first.key,kind:trip.kind,pin:trip.pin})) reply = '';
       else if (S.ride?.m && S.ride.n.uuid === n.uuid && trip.action !== 'notice') setNav(0);
+    } else if (recall && turn?.rumour) {
+      const r = turn.news;
+      if (S.curGu !== district || !nearbyAdult(n) || !journal.apply({type:'rumour',action:turn.rumour,
+        id:n.uuid,at:now,place:district,origin:r.origin,received:r.at})) reply = '';
     } else if (recall && turn?.action) {
       const to = turn.action === 'answer'
         ? greetingWitness(journal,S.active.concat(S.crowd.filter(a => a.npc?.npc_id)),actor,st.pos,now)

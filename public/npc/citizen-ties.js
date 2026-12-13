@@ -20,6 +20,9 @@ export function censusTie(a, b) {
 const known = new Set(['fam','sch','cow','colleague','friend']);
 export const tipKind = kind => known.has(kind) ? kind : 'nb';
 
+// Sharing a school, workplace or building does not establish personal trust.
+export const closeTie = tie => tie === 'fam' || tie === 'friend' || tie === 'colleague';
+
 function namedTie(a,b) {
   return a.rel?.find(r => r[0] === b.uuid)?.[1];
 }
