@@ -2,7 +2,7 @@
 // 휴대폰 택시 호출, 생활비)에서 같은 값인지. 한쪽만 고치면 같은 도시에서 휴대폰과 길 위 요금이 달라진다
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { REGIONS, calcTaxiFare } from '../public/lib/kr-life-economy.js';
+import { REGIONS, calcTaxiFare, calcTransitFare } from '../public/lib/kr-life-economy.js';
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
 const byLabel = Object.fromEntries(Object.values(REGIONS).map(r => [r.label, r]));
 let n = 0;
@@ -21,4 +21,8 @@ const S = byLabel['서울'].transit; assert.deepEqual([S.taxiBase, S.taxiBaseM, 
 const fare = (r, h) => calcTaxiFare({ distM: 3000, region: r, hour: h });
 assert.equal(fare('busan', 1).nightRate, 1.3); assert.equal(fare('gyeonggi', 3).nightRate, 1.3); assert.equal(fare('incheon', 22.5).nightRate, 1.2); assert.equal(fare('busan', 14).nightRate, 1);
 assert.equal(fare('seoul', 23.5).nightRate, 1.4, '서울은 예전 방식(23~2시 1.4)');
+// 지하철 거리 추가운임은 수도권만 (city-interact.js도 지방 모드에서는 받지 않음)
+const sub = (r, km) => calcTransitFare({ mode: 'sub', km, region: r, hour: 12 }).fare;
+assert.equal(sub('seoul', 30), J.fare.subway + 400); assert.equal(sub('incheon', 30), 1550 + 400);
+assert.equal(sub('busan', 30), 1600, '부산 30 km도 기본'); assert.equal(sub('daejeon', 30), 1550);
 console.log('fare-tables-agree OK', n);
