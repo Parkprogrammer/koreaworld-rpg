@@ -10749,5 +10749,8 @@
 "한 게임 1,000원, 1등 확률 814만 5,060분의 1 (1~3등 금액은 추정)": "1,000 won a game; 1st prize odds are 1 in 8,145,060 (1st to 3rd prize amounts are estimates)",
 "이번 달은 주민세 {v}가 빠졌어요.": "Resident tax of {v} was taken out this month.",
 "이번 달은 주민세 {v}를 내요 (8월, 세대주).": "Resident tax of {v} is due this month (August, head of household).",
-"대상 아님 (만 13세 미만)": "Not eligible (under 13)"
+"대상 아님 (만 13세 미만)": "Not eligible (under 13)",
+"편지 보내기 (보통우편)": "Send a letter (regular mail)",
+"등기 보내기": "Send registered mail",
+"소포 보내기 (3 kg 이하)": "Send a parcel (up to 3 kg)"
 }

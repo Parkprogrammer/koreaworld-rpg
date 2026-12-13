@@ -54,5 +54,13 @@ assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋'
   assert.equal(toasts.at(-1), J.t.lottoStop);
   Date.now = realNow; delete globalThis.localStorage;
 }
+// 우체국(bank 간판, byName post): 2026-07 우편요금(보통 500, 등기 2,900, 소포 4,000)과 ATM, 은행은 ATM만
+{
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'bank', inRoom: true, name: '마포우체국', cat: 4, icon: '🏦' });
+  const t = all('ci-row').map(r => r.children.map(c => c.textContent).join(' '));
+  assert.ok(t[0].startsWith('편지 보내기') && t.some(x => /ATM/.test(x)), t.join(' | '));
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'bank', inRoom: true, name: 'OO은행 신촌지점', cat: 4, icon: '🏦' });
+  assert.equal(all('ci-row').length, 1);
+}
 console.log('shop-advice-run OK');
 process.exit(0);
