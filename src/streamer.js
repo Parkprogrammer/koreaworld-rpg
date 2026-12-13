@@ -1172,7 +1172,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const k = terrainTileKey(tx, tz), isS = tSet.has(k); if (!isS && !krMod?.inKoreaTile(tx, tz)) return null;
     const fast = !isS && ab && lSpd > 28;
     const hit = lruG(tRawC, k);
-    if (hit && (isS || fast || (!tFast.has(k) && krMod?.hasLakeEntry?.(tx, tz)))) { if (!tDataC.has(k)) cacheTD(k, hit); return hit; }
+    // [BLDG-C] a DEM-miss tile keeps its cached build until its retry time (chunk loads ask for their 4 terrain tiles too)
+    if (hit && (isS || fast || (!tFast.has(k) && krMod?.hasLakeEntry?.(tx, tz)) || krMod?.demWait?.(tx, tz))) { if (!tDataC.has(k)) cacheTD(k, hit); return hit; }
     if (tFetch.has(k)) {
       const ex = await tFetch.get(k); if (ex && (isS || fast || !tFast.has(k))) return ex;
       if (ab && fast) return ex;
@@ -1184,8 +1185,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       try {
         const buf = isS ? await fetchBuf(tTpl.replace('{tx}', tx).replace('{tz}', tz), cx, cz, ab) : await withCtrl(cx, cz, ab, s => krMod.buildTerrain(tx, tz, s, fast));
         if (!buf) return null;
-        const upgraded = tFast.has(k) && !fast;
-        if (fast) tFast.add(k); else tFast.delete(k);
+        // [BLDG-C] a regional tile built while its DEM failed (korea-stream demMissed) stays 'fast', so the upgrade below builds it again
+        const miss = !isS && !!krMod?.demMissed?.(tx, tz), upgraded = tFast.has(k) && !fast && !miss;
+        if (fast || miss) tFast.add(k); else tFast.delete(k);
         totBF += buf.byteLength; tRawC.set(k, buf); lruCap(tRawC, MAX_TD); cacheTD(k, buf, upgraded); return buf;
       } catch (e) { if (e?.name === NM[7]) return null; throw e; }
       finally { if (tFetch.get(k) === pr) tFetch.delete(k); }
@@ -1496,7 +1498,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     for (let dz = -tSp; dz <= tSp; dz++) for (let dx = -tSp; dx <= tSp; dx++) {
       const tx = pttx + dx, tz = pttz + dz, k = tKeys.get(tKey(tx, tz)) ?? (krMod?.inKoreaTile(tx, tz) ? terrainTileKey(tx, tz) : undefined);
       if (k === undefined) continue; const s = scOf(tMid(tx), tMid(tz), tR); if (!s) continue;
-      const cur = tLoaded.get(k); if (cur) { cur.wu = wu; if (!cur.fast || lSpd > 28) continue; }
+      const cur = tLoaded.get(k); if (cur) { cur.wu = wu; if (!cur.fast || lSpd > 28 || krMod?.demWait?.(tx, tz)) continue; }
       if (!tInFl.has(k)) tQ.push({ k, tx, tz, ...s });
     }
     tQ.sort((a, b) => a.s - b.s);

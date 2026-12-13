@@ -138,6 +138,29 @@ for (const g of groups) {
   if (g[3]) { termRows.push(...rows.slice(n0)); rows.length = n0; st.termSeeded = (st.termSeeded || 0) + 1; }
 }
 st.terminals = groups.length;
+// [BLDG-B] OSM amenity=taxi stands in front of KTX stations whose rank above stands out of sight of the forecourt: Mokpo's rank is on
+//   a class 2 road 240 m north of the station front (gpu-a shots-1214-y ms0 34.7910,126.3860, 2026-12-13: no rank in view). Up to 6
+//   taxis in one row at the kerb of the nearest class 2..4 road within 40 m of the stand, inside the carriageway on the stand's side
+//   (a taxi bay, as the Seoul ranks; the regional rank above uses the shoulder, which the forecourt's own lanes block), grown both ways
+//   from the stand's foot; at least 3 or none. OpenStreetMap ODbL: Mokpo node 12373147857, fetched 2026-12-13. Iksan's stand (node
+//   12912088670) is left out: no road of the regional map within 50 m of it. The taxis go to term-veh like the terminal seeds, so the
+//   rest-veh tiles stay as they were (tests/regional-tour-coaches.mjs counts them).
+export const KTX_TAXI_STANDS = [['목포', 34.79081, 126.38598]];
+for (const [name, la, lo] of KTX_TAXI_STANDS) {
+  const [sx, sz] = xz(lo, la), c = [...roadsNear(sx, sz, 40, R => R[2] >= 2 && R[2] <= 4)].sort((p, q) => p[0] - q[0])[0];
+  if (!c) { inc('ktxStandNoRoad'); continue; }
+  const [, R, i, t] = c, [hw, P] = R, off = Math.max(0, hw - 0.95 - 0.12), fx0 = P[i] + (P[i + 2] - P[i]) * t, fz0 = P[i + 1] + (P[i + 3] - P[i + 1]) * t;
+  const ux0 = P[i + 2] - P[i], uz0 = P[i + 3] - P[i + 1], side = (ux0 * (sz - fz0) - uz0 * (sx - fx0)) > 0 ? 1 : -1, half = [[], []];
+  for (const [k, dir] of [[0, 1], [1, -1]]) for (const [px, pz, ux, uz] of walk(P, i, t, dir, 5.6, k ? 5.6 : 0)) {
+    if (half[0].length + half[1].length >= 6 || Math.hypot(px - fx0, pz - fz0) > 20) break;
+    const nx = -uz * side, nz = ux * side, x = q15(px + nx * off), z = q15(pz + nz * off), y = qy(Math.atan2(nz, -nx)), fx = Math.sin(y * Math.PI / 128), fz = Math.cos(y * Math.PI / 128);
+    if (bad(body(x, z, fx, fz, 2.55, 1.1), P, false) || nearParked(x, z, 5) || rows.some(r => Math.hypot(r[0] - x, r[1] - z) < 5.2)) break;
+    half[k].push([x, z, y, 9]);
+  }
+  const got = [...half[1].reverse(), ...half[0]];
+  if (got.length < 3) { inc('ktxStandNoRoom'); continue; }
+  termRows.push(...got); st.ktxStands = (st.ktxStands || 0) + 1; st.taxis = (st.taxis || 0) + got.length;
+}
 // 3) 맛 지도 장소
 const FD = (await import(path.join(ROOT, 'public/journey/food-data.js'))).FOOD_DATA;
 for (const c of FD.cities) for (const [name, , la, lo] of c.spots) { const [x, z] = xz(lo, la); bikes(name, x, z); }
