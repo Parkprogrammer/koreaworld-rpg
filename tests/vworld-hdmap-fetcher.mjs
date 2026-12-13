@@ -1,13 +1,23 @@
 // Unit tests for V-World WFS 2.0 HD Map fetcher, URL builder, bbox tiler, and GeoJSON converter.
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import {
   VWORLD_HDMAP_LAYERS,
+  VWORLD_HDMAP_PRESETS,
+  resolvePresetRegions,
+  tileKey,
+  loadCheckpoint,
+  saveCheckpoint,
+  isTileCompleted,
+  markTileCompleted,
   splitBbox,
   buildWfsUrl,
   convertWfsGeoJsonToHdMap,
 } from '../scripts/lib/vworld-hdmap.js';
-import { fetchWfsTile, parseCliArgs } from '../scripts/fetch-vworld-hdmap.mjs';
+import { fetchWfsTile, parseCliArgs, runFetchJob } from '../scripts/fetch-vworld-hdmap.mjs';
 import { wgs84ToLocal } from '../scripts/lib/ngii-hdmap.js';
 import { SEOUL_ORIGIN } from '../src/districts.js';
 
@@ -355,7 +365,208 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
   );
 }
 
-// 6. Zero banned punctuation (U+2014, U+2013, U+00B7) in all new/updated files
+// 6. Presets and resolvePresetRegions
+{
+  assert.deepEqual(VWORLD_HDMAP_PRESETS.gangnam.bbox, [37.492, 127.020, 37.506, 127.040]);
+  assert.deepEqual(VWORLD_HDMAP_PRESETS['seoul-core'].bbox, [37.48, 126.88, 37.60, 127.12]);
+  assert.deepEqual(VWORLD_HDMAP_PRESETS.seoul.bbox, [37.425, 126.764, 37.702, 127.184]);
+
+  const expectedCities = [
+    'seoul', 'busan', 'daegu', 'incheon', 'gwangju', 'daejeon', 'ulsan', 'sejong',
+    'suwon', 'changwon', 'cheongju', 'jeonju', 'cheonan', 'gangneung', 'wonju', 'pohang', 'jeju',
+  ];
+  assert.equal(VWORLD_HDMAP_PRESETS['major-cities'].length, 17);
+  assert.deepEqual(VWORLD_HDMAP_PRESETS['major-cities'].map(r => r.id), expectedCities);
+
+  assert.ok(VWORLD_HDMAP_PRESETS.korea.length > 17, 'korea preset must include highway corridors beyond 17 cities');
+  const koreaIds = new Set(VWORLD_HDMAP_PRESETS.korea.map(r => r.id));
+  for (const cid of expectedCities) {
+    assert.ok(koreaIds.has(cid), `korea preset must include ${cid}`);
+  }
+  for (const corridorPrefix of ['gyeongbu', 'yeongdong', 'seohaean', 'honam', 'jungbu', 'namhae']) {
+    assert.ok(
+      VWORLD_HDMAP_PRESETS.korea.some(r => r.id.includes(corridorPrefix)),
+      `korea preset must include ${corridorPrefix} corridor`
+    );
+  }
+
+  // Validate every preset region has valid Korean WGS84 bounds and bilingual names
+  for (const r of [VWORLD_HDMAP_PRESETS.gangnam, VWORLD_HDMAP_PRESETS['seoul-core'], ...VWORLD_HDMAP_PRESETS.korea]) {
+    assert.ok(r.id && r.nameKo && r.nameEn);
+    const [s, w, n, e] = r.bbox;
+    assert.ok(s >= 33.0 && n <= 38.7 && s < n, `Invalid latitude bounds for ${r.id}`);
+    assert.ok(w >= 125.0 && e <= 130.5 && w < e, `Invalid longitude bounds for ${r.id}`);
+  }
+
+  assert.equal(resolvePresetRegions('gangnam').length, 1);
+  assert.equal(resolvePresetRegions('major-cities').length, 17);
+  assert.equal(resolvePresetRegions('korea').length, VWORLD_HDMAP_PRESETS.korea.length);
+  assert.deepEqual(resolvePresetRegions('busan').map(r => r.id), ['busan']);
+  assert.deepEqual(resolvePresetRegions('seoul,busan').map(r => r.id), ['seoul', 'busan']);
+  assert.deepEqual(resolvePresetRegions('seoul,seoul,busan').map(r => r.id), ['seoul', 'busan']);
+  assert.deepEqual(resolvePresetRegions(null, [37.49, 127.02, 37.50, 127.03])[0].id, 'custom');
+  assert.throws(() => resolvePresetRegions('atlantis'), /Unknown preset or region/);
+}
+
+// 7. --dry-run CLI execution (spawns real CLI without VWORLD_API_KEY)
+{
+  const envWithoutKey = { ...process.env };
+  delete envWithoutKey.VWORLD_API_KEY;
+  const stdout = execFileSync(
+    process.execPath,
+    ['scripts/fetch-vworld-hdmap.mjs', '--preset=major-cities', '--dry-run'],
+    { env: envWithoutKey, encoding: 'utf8' }
+  );
+  assert.ok(stdout.includes('Dry-run plan: 17 region(s)'), 'dry-run must report 17 major-cities regions');
+  assert.ok(stdout.includes('seoul'), 'dry-run must list seoul');
+  assert.ok(stdout.includes('busan'), 'dry-run must list busan');
+  assert.ok(stdout.includes('jeju'), 'dry-run must list jeju');
+  assert.ok(stdout.includes('WFS requests'), 'dry-run must report total WFS requests');
+  assert.ok(stdout.includes('raw/ngii-hdmap/vworld/<regionId>.json'), 'dry-run must show default out-dir target');
+}
+
+// 8. Checkpoint helpers + runFetchJob --max-requests clean stop and --resume skipping + dedup merge
+{
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vworld-hdmap-test-'));
+  try {
+    // Direct checkpoint helper round-trip
+    const cpPath = path.join(tmpDir, 'unit-cp.json');
+    assert.equal(tileKey('busan', 'links', 3), 'busan:links:3');
+    const emptyCp = loadCheckpoint(cpPath);
+    assert.equal(isTileCompleted(emptyCp, 'busan', 'links', 3), false);
+    markTileCompleted(emptyCp, 'busan', 'links', 3, { count: 12 });
+    assert.equal(isTileCompleted(emptyCp, 'busan', 'links', 3), true);
+    saveCheckpoint(cpPath, emptyCp);
+    const reloadedCp = loadCheckpoint(cpPath);
+    assert.equal(isTileCompleted(reloadedCp, 'busan', 'links', 3), true);
+    assert.equal(reloadedCp.completed['busan:links:3'].count, 12);
+
+    // End-to-end --max-requests stop + --resume with mock fetchImpl
+    const outDir = path.join(tmpDir, 'out');
+    // gangnam bbox [37.492, 127.020, 37.506, 127.040] with tile=0.01 -> 2x2 = 4 tiles x 2 layers = 8 requests
+    const calledUrls = [];
+    let callCounter = 0;
+    const mockFetch = async url => {
+      calledUrls.push(url);
+      callCounter++;
+      const u = new URL(url);
+      const typename = u.searchParams.get('typename');
+      const [s, w] = u.searchParams.get('bbox').split(',').map(Number);
+      const isLinks = typename === VWORLD_HDMAP_LAYERS.links;
+      const features = isLinks
+        ? [
+            {
+              type: 'Feature',
+              id: `lt_l_a2link.${callCounter}`,
+              geometry: { type: 'LineString', coordinates: [[w + 0.001, s + 0.001, 20], [w + 0.002, s + 0.002, 22]] },
+              properties: { id: `L_${callCounter}`, roadtype: 1, linktype: 1, laneno: 1, maxspeed: 50 },
+            },
+            // Shared overlapping link across tiles to test dedup on --resume merge
+            {
+              type: 'Feature',
+              id: 'lt_l_a2link.shared',
+              geometry: { type: 'LineString', coordinates: [[127.025, 37.495, 21], [127.026, 37.496, 21]] },
+              properties: { id: 'L_SHARED', roadtype: 1, linktype: 1, laneno: 1, maxspeed: 60 },
+            },
+          ]
+        : [
+            {
+              type: 'Feature',
+              id: `lt_p_c1trafficlight.${callCounter}`,
+              geometry: { type: 'Point', coordinates: [w + 0.001, s + 0.001, 26] },
+              properties: { id: `TL_${callCounter}`, type: '1', subtype: '101' },
+            },
+          ];
+      return {
+        ok: true,
+        status: 200,
+        text: async () => JSON.stringify({ type: 'FeatureCollection', features }),
+      };
+    };
+
+    const logs = [];
+    const cfgRun1 = parseCliArgs([
+      '--preset=gangnam',
+      '--layers=links,signals',
+      '--tile=0.01',
+      '--delay=0',
+      `--out-dir=${outDir}`,
+      '--max-requests=3',
+    ]);
+    assert.equal(cfgRun1.splitByRegion, true);
+    assert.equal(cfgRun1.maxRequests, 3);
+
+    const res1 = await runFetchJob(cfgRun1, {
+      key: 'TEST-KEY-NOT-REAL',
+      fetchImpl: mockFetch,
+      retries: 0,
+      log: msg => logs.push(msg),
+      warn: msg => logs.push(msg),
+    });
+    assert.equal(res1.requestsMade, 3);
+    assert.equal(res1.stoppedByMaxRequests, true);
+    assert.equal(res1.completedRequests, 3);
+    assert.equal(res1.remainingRequests, 5);
+    assert.ok(fs.existsSync(path.join(outDir, 'checkpoint.json')));
+    assert.ok(fs.existsSync(path.join(outDir, 'index.json')));
+    assert.ok(fs.existsSync(path.join(outDir, 'gangnam.json')));
+    assert.ok(logs.some(l => l.includes('--resume')), 'max-requests stop must print a --resume hint');
+
+    const partialData = JSON.parse(fs.readFileSync(path.join(outDir, 'gangnam.json'), 'utf8'));
+    // 3 link tiles fetched: 3 unique links + 1 deduplicated L_SHARED = 4 links
+    assert.equal(partialData.stats.links, 4);
+    assert.equal(partialData.stats.signals, 0);
+
+    // Run 2: --resume should skip the 3 already-completed tiles and fetch only the remaining 5
+    const cfgRun2 = parseCliArgs([
+      '--preset=gangnam',
+      '--layers=links,signals',
+      '--tile=0.01',
+      '--delay=0',
+      `--out-dir=${outDir}`,
+      '--resume',
+    ]);
+    const res2 = await runFetchJob(cfgRun2, {
+      key: 'TEST-KEY-NOT-REAL',
+      fetchImpl: mockFetch,
+      retries: 0,
+      log: () => {},
+      warn: () => {},
+    });
+    assert.equal(res2.skippedTiles, 3);
+    assert.equal(res2.requestsMade, 5);
+    assert.equal(res2.stoppedByMaxRequests, false);
+    assert.equal(res2.completedRequests, 8);
+    assert.equal(res2.remainingRequests, 0);
+    assert.equal(calledUrls.length, 8, 'total network calls across both runs must equal 8 (no re-fetches)');
+
+    const finalData = JSON.parse(fs.readFileSync(path.join(outDir, 'gangnam.json'), 'utf8'));
+    // 4 link tiles: 4 unique + 1 shared (deduped across resume!) = 5 links; 4 signal tiles = 4 signals
+    assert.equal(finalData.stats.links, 5);
+    assert.equal(finalData.stats.signals, 4);
+
+    const indexData = JSON.parse(fs.readFileSync(path.join(outDir, 'index.json'), 'utf8'));
+    assert.equal(indexData.completedRequests, 8);
+    assert.equal(indexData.regions[0].id, 'gangnam');
+    assert.equal(indexData.regions[0].complete, true);
+
+    // Run 3: --resume again should make 0 requests
+    const res3 = await runFetchJob(cfgRun2, {
+      key: 'TEST-KEY-NOT-REAL',
+      fetchImpl: mockFetch,
+      retries: 0,
+      log: () => {},
+      warn: () => {},
+    });
+    assert.equal(res3.requestsMade, 0);
+    assert.equal(res3.skippedTiles, 8);
+    assert.equal(calledUrls.length, 8);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+}
+
+// 9. Zero banned punctuation (U+2014, U+2013, U+00B7) in all new/updated files
 {
   const files = [
     'scripts/lib/vworld-hdmap.js',
@@ -369,4 +580,4 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
   }
 }
 
-console.log('[PASS] vworld-hdmap-fetcher: WFS URL EPSG:4326 order, bbox tiling, 8-layer GeoJSON conversion, dedup, redaction & hygiene');
+console.log('[PASS] vworld-hdmap-fetcher: presets, regions, dry-run, checkpoint/resume, max-requests, WFS URL, tiling, 8-layer conversion, dedup, redaction & hygiene');

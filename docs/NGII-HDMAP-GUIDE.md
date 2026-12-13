@@ -18,7 +18,14 @@ npm run fetch-vworld-hdmap -- --bbox=37.492,127.020,37.504,127.036 --layers=link
 ```
 
 옵션:
-- `--bbox=S,W,N,E`: WGS84 위경도 영역 (기본값: 강남역 일대 `37.492,127.020,37.504,127.036`)
+- `--preset=<이름>`: 사전 정의된 한국 권역 프리셋 선택 (`gangnam`, `seoul-core`, `seoul`, `major-cities`, `korea`)
+  - `gangnam`: 강남/테헤란로 테스트 패치 (`37.492,127.020,37.506,127.040`)
+  - `seoul-core`: 서울 도심권 (`37.48,126.88,37.60,127.12`)
+  - `seoul`: 서울 전역 (`37.425,126.764,37.702,127.184`)
+  - `major-cities`: 전국 17개 주요 도시 (`seoul`, `busan`, `daegu`, `incheon`, `gwangju`, `daejeon`, `ulsan`, `sejong`, `suwon`, `changwon`, `cheongju`, `jeonju`, `cheonan`, `gangneung`, `wonju`, `pohang`, `jeju`)
+  - `korea`: 17개 주요 도시와 주요 고속도로, 국도 축(경부, 영동, 서해안, 호남, 중부, 남해)을 묶어 바다와 깊은 산악 지역 요청을 건너뛰는 전국 프리셋
+- `--region=<목록>`: 특정 도시 또는 축 ID를 직접 지정 (예: `--region=busan` 또는 `--region=seoul,busan`)
+- `--bbox=S,W,N,E`: WGS84 위경도 영역 직접 지정 (기본값: 강남역 일대 `37.492,127.020,37.504,127.036`)
 - `--layers=<목록>`: 수집할 레이어 짧은 이름 (쉼표 구분 또는 `all`, 기본값: `links,surfaceLines,surfaceMarks,signals`)
   - `nodes` (`lt_p_a1node`, A1_NODE)
   - `links` (`lt_l_a2link`, A2_LINK)
@@ -28,11 +35,65 @@ npm run fetch-vworld-hdmap -- --bbox=37.492,127.020,37.504,127.036 --layers=link
   - `driveways` (`lt_c_a3drivewaysection`, A3_DRIVEWAYSECTION)
   - `sidewalks` (`lt_c_a4subsidiarysection`, A4_SUBSIDIARYSECTION)
   - `speedBumps` (`lt_c_c4speedbump`, C4_SPEEDBUMP)
-- `--tile=0.005`: WFS 1,000건 제한 회피용 타일 크기(도 단위, 기본값 `0.005`)
-- `--out=raw/ngii-hdmap/vworld-hdmap.json`: 출력 JSON 파일 경로
+- `--tile=0.005`: WFS 1,000건 제한 회피용 타일 크기(도 단위, 기본값 `0.005`, 고속도로 축은 밀도가 낮아 `--tile=0.01`도 가능)
+- `--out=raw/ngii-hdmap/vworld-hdmap.json`: 단일 `--bbox` 실행 시 출력 JSON 파일 경로
+- `--out-dir=raw/ngii-hdmap/vworld`: 프리셋, 다중 권역 또는 `--split-by-region` 실행 시 출력 폴더 (`<regionId>.json`, `checkpoint.json`, `index.json` 생성)
+- `--split-by-region`: 단일 영역도 `<out-dir>/<regionId>.json` 형식으로 저장
+- `--resume`: 기존 `checkpoint.json`과 `<regionId>.json`을 읽어 완료된 타일은 건너뛰고 새 피처만 병합, 중복 제거
+- `--dry-run`: `VWORLD_API_KEY`나 네트워크 호출 없이 권역 목록, 타일 수, 레이어 목록, 총 WFS 요청 수를 미리 확인
+- `--max-requests=N`: 1회 실행당 최대 WFS 요청 수 제한 (예: `--max-requests=5000`). 한도에 도달하면 체크포인트를 저장하고 정상 종료(exit 0)하며 이어받기 명령을 안내
 - `--domain=http://localhost:5199`: V-World 키에 등록된 도메인 (기본값: `VWORLD_DOMAIN` 또는 `http://localhost:5199`)
 
 출력 JSON은 SHP 임포터와 동일한 `ngii-hdmap` 스키마를 따르며 `source: "vworld-wfs-hdmap"`, `license: "KOGL Type 1"`, `measured: true` 출처와 중복 제거된 피처를 담습니다.
+
+## 한국 PC / 로컬 에이전트(Claude 등) 전국 수집 실행 가이드
+
+해외 클라우드 환경에서는 `api.vworld.kr` 연결이 제한되거나 느릴 수 있으므로, 한국 PC의 터미널이나 로컬 코딩 에이전트(Claude Code 등)에서 아래 순서대로 실행하는 방식을 권장합니다.
+
+### 1. API 키 확인 없이 수집 계획 먼저 점검 (`--dry-run`)
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=major-cities --dry-run
+node scripts/fetch-vworld-hdmap.mjs --preset=korea --dry-run
+```
+
+출력되는 권역별 타일 수와 총 WFS 요청 수를 확인해 일일 호출 한도에 맞는 `--max-requests` 값을 정합니다.
+
+### 2. 서울 전역 먼저 수집 (이어받기 활성화)
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=seoul --resume
+```
+
+실행 중 네트워크가 끊기거나 Ctrl+C로 중단되어도 같은 명령을 다시 실행하면 완료된 타일은 자동으로 건너뛰고 남은 타일만 받아 `raw/ngii-hdmap/vworld/seoul.json`에 병합합니다.
+
+### 3. 전국 17개 주요 도시 수집
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=major-cities --resume
+```
+
+특정 도시만 먼저 받으려면 `--region=busan,daegu --resume`처럼 지정할 수 있습니다.
+
+### 4. 전국 도시 + 고속도로 축 분할 수집 (일일 한도 대응)
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=korea --resume --max-requests=5000
+```
+
+지정한 요청 수에 도달하면 현재까지 수집한 권역 JSON, `checkpoint.json`, `index.json`을 안전하게 저장한 뒤 종료 코드 `0`으로 끝납니다. 다음 날 같은 명령을 다시 실행하면 중단 지점부터 이어서 수집합니다. 고속도로 축만 별도로 빠르게 수집할 때는 `--tile=0.01`을 함께 줄 수 있습니다.
+
+### 5. Google Drive로 결과물 전달
+
+수집이 끝나면 `raw/ngii-hdmap/vworld/` 폴더에 다음 파일이 생성됩니다:
+- `<regionId>.json` (예: `seoul.json`, `busan.json`, `corridor-gyeongbu-north.json`)
+- `index.json` (권역별 완료율과 피처 통계 요약)
+- `checkpoint.json` (타일별 완료 기록, 추후 추가 수집 시 필요)
+
+전달 절차:
+1. `.env` 파일이나 `VWORLD_API_KEY`가 폴더 안에 포함되지 않았는지 확인합니다.
+2. `raw/ngii-hdmap/vworld/` 폴더를 그대로 또는 압축(`tar -czf vworld-hdmap.tar.gz -C raw/ngii-hdmap vworld`)해서 프로젝트 공용 Google Drive 폴더에 업로드합니다.
+3. 업로드한 파일명이나 폴더 링크와 `index.json` 요약(완료된 권역 목록)을 공유하면 메인 저장소 빌드 파이프라인에서 바로 이어받아 반영할 수 있습니다.
 
 ## 방법 B. 국토정보플랫폼 SHP 파일 직접 임포트
 
@@ -82,7 +143,14 @@ npm run fetch-vworld-hdmap -- --bbox=37.492,127.020,37.504,127.036 --layers=link
 ```
 
 Options:
-- `--bbox=S,W,N,E`: WGS84 bounding box (default: Gangnam Station area `37.492,127.020,37.504,127.036`)
+- `--preset=<name>`: select a built-in Korean region preset (`gangnam`, `seoul-core`, `seoul`, `major-cities`, `korea`)
+  - `gangnam`: Gangnam / Teheran-ro test patch (`37.492,127.020,37.506,127.040`)
+  - `seoul-core`: Central Seoul (`37.48,126.88,37.60,127.12`)
+  - `seoul`: Full Seoul (`37.425,126.764,37.702,127.184`)
+  - `major-cities`: 17 major Korean cities (`seoul`, `busan`, `daegu`, `incheon`, `gwangju`, `daejeon`, `ulsan`, `sejong`, `suwon`, `changwon`, `cheongju`, `jeonju`, `cheonan`, `gangneung`, `wonju`, `pohang`, `jeju`)
+  - `korea`: all 17 major cities plus primary highway and national-road corridors (Gyeongbu, Yeongdong, Seohaean, Honam, Jungbu, Namhae) so ocean and deep mountain areas are skipped
+- `--region=<ids>`: fetch specific region IDs directly (for example `--region=busan` or `--region=seoul,busan`)
+- `--bbox=S,W,N,E`: custom WGS84 bounding box (default: Gangnam Station area `37.492,127.020,37.504,127.036`)
 - `--layers=<list>`: comma-separated short layer names or `all` (default: `links,surfaceLines,surfaceMarks,signals`)
   - `nodes` (`lt_p_a1node`, A1_NODE)
   - `links` (`lt_l_a2link`, A2_LINK)
@@ -92,11 +160,65 @@ Options:
   - `driveways` (`lt_c_a3drivewaysection`, A3_DRIVEWAYSECTION)
   - `sidewalks` (`lt_c_a4subsidiarysection`, A4_SUBSIDIARYSECTION)
   - `speedBumps` (`lt_c_c4speedbump`, C4_SPEEDBUMP)
-- `--tile=0.005`: tile size in degrees to stay under the 1,000-feature WFS cap (default `0.005`)
-- `--out=raw/ngii-hdmap/vworld-hdmap.json`: output JSON path
+- `--tile=0.005`: tile size in degrees to stay under the 1,000-feature WFS cap (default `0.005`; sparser highway corridors can also use `--tile=0.01`)
+- `--out=raw/ngii-hdmap/vworld-hdmap.json`: output JSON path for single `--bbox` runs
+- `--out-dir=raw/ngii-hdmap/vworld`: output directory for presets, multi-region runs, or `--split-by-region` (writes `<regionId>.json`, `checkpoint.json`, and `index.json`)
+- `--split-by-region`: write per-region files under `--out-dir` even for a single region
+- `--resume`: read existing `checkpoint.json` and `<regionId>.json`, skip already-completed tiles, and merge deduplicated new features
+- `--dry-run`: print the exact region list, tile counts, layer list, and total WFS request count without needing `VWORLD_API_KEY` or making network calls
+- `--max-requests=N`: optional per-run request cap (for example `--max-requests=5000`); stops cleanly, saves checkpoint and partial outputs, prints a resume command, and exits 0
 - `--domain=http://localhost:5199`: registered V-World API domain (default: `VWORLD_DOMAIN` or `http://localhost:5199`)
 
 The output follows the exact same `ngii-hdmap` schema with deduplicated features and provenance `source: "vworld-wfs-hdmap"`, `license: "KOGL Type 1"`, `measured: true`.
+
+## Korean PC / Local Agent (Claude Code, etc.) Nationwide Collection Guide
+
+Because `api.vworld.kr` is reliable and fast from inside South Korea, run nationwide collection on a Korean PC (directly in a shell or via a local coding agent such as Claude Code) using the resumable workflow below.
+
+### 1. Preview the plan without an API key (`--dry-run`)
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=major-cities --dry-run
+node scripts/fetch-vworld-hdmap.mjs --preset=korea --dry-run
+```
+
+Review the per-region tile counts and total WFS request counts before starting so you can pick a safe `--max-requests` budget for your daily V-World quota.
+
+### 2. Collect Full Seoul with resumable checkpointing
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=seoul --resume
+```
+
+If interrupted by network timeouts or Ctrl+C, re-running the exact same command skips completed tiles and merges newly fetched features into `raw/ngii-hdmap/vworld/seoul.json`.
+
+### 3. Collect all 17 major cities
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=major-cities --resume
+```
+
+To target specific cities first, pass `--region=busan,daegu --resume`.
+
+### 4. Collect nationwide cities and highway corridors across daily quota runs
+
+```bash
+node scripts/fetch-vworld-hdmap.mjs --preset=korea --resume --max-requests=5000
+```
+
+When the run hits `--max-requests`, it flushes the current region JSON, updates `checkpoint.json` and `index.json`, prints the resume command, and exits with code 0. Run the same command the next day to continue from the saved checkpoint.
+
+### 5. Hand off `raw/ngii-hdmap/vworld/` via Google Drive
+
+After collection finishes (or after a major milestone such as Seoul or `major-cities`), `raw/ngii-hdmap/vworld/` contains:
+- `<regionId>.json` (for example `seoul.json`, `busan.json`, `corridor-gyeongbu-north.json`)
+- `index.json` (summary of completed tiles and feature counts per region)
+- `checkpoint.json` (tile completion ledger for future `--resume` runs)
+
+Handoff steps:
+1. Verify that `.env` and `VWORLD_API_KEY` are not inside `raw/ngii-hdmap/vworld/`.
+2. Upload the `raw/ngii-hdmap/vworld/` folder directly, or archive it first (`tar -czf vworld-hdmap.tar.gz -C raw/ngii-hdmap vworld`), to the shared project Google Drive folder.
+3. Share the uploaded Drive folder or archive name along with the `index.json` summary so downstream build steps can ingest the verified HD Map files.
 
 ## Option B. Import NGII vector SHP files directly
 

@@ -1,6 +1,8 @@
 // Pure-JS V-World WFS 2.0 helper and GeoJSON converter for NGII Precision Road Map (정밀도로지도).
 // Builds EPSG:4326 WFS GetFeature requests, tiles large bounding boxes to avoid the 1,000-feature cap,
 // and normalizes V-World GeoJSON FeatureCollections into the KO-OP ngii-hdmap local 3D schema.
+import fs from 'node:fs';
+import path from 'node:path';
 import { SEOUL_ORIGIN } from '../../src/districts.js';
 import { wgs84ToLocal } from './ngii-hdmap.js';
 
@@ -16,6 +18,67 @@ export const VWORLD_HDMAP_LAYERS = Object.freeze({
   sidewalks: 'lt_c_a4subsidiarysection',
   speedBumps: 'lt_c_c4speedbump',
 });
+
+const MAJOR_CITY_REGIONS = Object.freeze([
+  Object.freeze({ id: 'seoul', nameKo: '서울 전역', nameEn: 'Full Seoul', bbox: Object.freeze([37.425, 126.764, 37.702, 127.184]) }),
+  Object.freeze({ id: 'busan', nameKo: '부산광역시', nameEn: 'Busan', bbox: Object.freeze([35.045, 128.880, 35.330, 129.240]) }),
+  Object.freeze({ id: 'daegu', nameKo: '대구광역시', nameEn: 'Daegu', bbox: Object.freeze([35.780, 128.450, 35.970, 128.740]) }),
+  Object.freeze({ id: 'incheon', nameKo: '인천광역시', nameEn: 'Incheon', bbox: Object.freeze([37.360, 126.440, 37.600, 126.770]) }),
+  Object.freeze({ id: 'gwangju', nameKo: '광주광역시', nameEn: 'Gwangju', bbox: Object.freeze([35.080, 126.780, 35.240, 126.990]) }),
+  Object.freeze({ id: 'daejeon', nameKo: '대전광역시', nameEn: 'Daejeon', bbox: Object.freeze([36.260, 127.280, 36.460, 127.490]) }),
+  Object.freeze({ id: 'ulsan', nameKo: '울산광역시', nameEn: 'Ulsan', bbox: Object.freeze([35.460, 129.220, 35.620, 129.450]) }),
+  Object.freeze({ id: 'sejong', nameKo: '세종특별자치시', nameEn: 'Sejong', bbox: Object.freeze([36.450, 127.220, 36.620, 127.360]) }),
+  Object.freeze({ id: 'suwon', nameKo: '수원시', nameEn: 'Suwon', bbox: Object.freeze([37.220, 126.940, 37.330, 127.090]) }),
+  Object.freeze({ id: 'changwon', nameKo: '창원시', nameEn: 'Changwon', bbox: Object.freeze([35.140, 128.530, 35.300, 128.760]) }),
+  Object.freeze({ id: 'cheongju', nameKo: '청주시', nameEn: 'Cheongju', bbox: Object.freeze([36.570, 127.380, 36.720, 127.550]) }),
+  Object.freeze({ id: 'jeonju', nameKo: '전주시', nameEn: 'Jeonju', bbox: Object.freeze([35.770, 127.060, 35.890, 127.200]) }),
+  Object.freeze({ id: 'cheonan', nameKo: '천안시', nameEn: 'Cheonan', bbox: Object.freeze([36.750, 127.070, 36.880, 127.220]) }),
+  Object.freeze({ id: 'gangneung', nameKo: '강릉시', nameEn: 'Gangneung', bbox: Object.freeze([37.710, 128.850, 37.820, 128.960]) }),
+  Object.freeze({ id: 'wonju', nameKo: '원주시', nameEn: 'Wonju', bbox: Object.freeze([37.290, 127.880, 37.410, 128.010]) }),
+  Object.freeze({ id: 'pohang', nameKo: '포항시', nameEn: 'Pohang', bbox: Object.freeze([35.960, 129.300, 36.100, 129.430]) }),
+  Object.freeze({ id: 'jeju', nameKo: '제주시 주요도로', nameEn: 'Jeju City', bbox: Object.freeze([33.440, 126.440, 33.540, 126.600]) }),
+]);
+
+const HIGHWAY_CORRIDOR_REGIONS = Object.freeze([
+  Object.freeze({ id: 'corridor-gyeongbu-north', nameKo: '경부축 북부 (수원, 평택, 천안)', nameEn: 'Gyeongbu North Corridor', bbox: Object.freeze([36.880, 127.040, 37.220, 127.180]) }),
+  Object.freeze({ id: 'corridor-gyeongbu-mid', nameKo: '경부축 중부 (대전, 김천, 구미)', nameEn: 'Gyeongbu Mid Corridor', bbox: Object.freeze([36.080, 127.490, 36.280, 128.450]) }),
+  Object.freeze({ id: 'corridor-gyeongbu-south', nameKo: '경부축 남부 (대구, 경주, 울산, 부산)', nameEn: 'Gyeongbu South Corridor', bbox: Object.freeze([35.330, 128.740, 35.860, 129.260]) }),
+  Object.freeze({ id: 'corridor-yeongdong-west', nameKo: '영동축 서부 (용인, 이천, 원주)', nameEn: 'Yeongdong West Corridor', bbox: Object.freeze([37.220, 127.090, 37.360, 127.880]) }),
+  Object.freeze({ id: 'corridor-yeongdong-east', nameKo: '영동축 동부 (원주, 평창, 강릉)', nameEn: 'Yeongdong East Corridor', bbox: Object.freeze([37.480, 128.010, 37.760, 128.850]) }),
+  Object.freeze({ id: 'corridor-seohaean-north', nameKo: '서해안축 북부 (화성, 당진, 서산, 보령)', nameEn: 'Seohaean North Corridor', bbox: Object.freeze([36.320, 126.520, 37.220, 126.860]) }),
+  Object.freeze({ id: 'corridor-seohaean-south', nameKo: '서해안축 남부 (군산, 고창, 목포)', nameEn: 'Seohaean South Corridor', bbox: Object.freeze([34.800, 126.380, 36.020, 126.760]) }),
+  Object.freeze({ id: 'corridor-honam', nameKo: '호남축 (논산, 전주, 광주)', nameEn: 'Honam Corridor', bbox: Object.freeze([35.240, 126.840, 36.260, 127.220]) }),
+  Object.freeze({ id: 'corridor-jungbu', nameKo: '중부축 (하남, 이천, 음성, 청주)', nameEn: 'Jungbu Corridor', bbox: Object.freeze([36.720, 127.200, 37.480, 127.560]) }),
+  Object.freeze({ id: 'corridor-namhae', nameKo: '남해축 (광양, 진주, 창원)', nameEn: 'Namhae Corridor', bbox: Object.freeze([34.920, 127.450, 35.240, 128.530]) }),
+]);
+
+export const VWORLD_HDMAP_PRESETS = Object.freeze({
+  gangnam: Object.freeze({
+    id: 'gangnam',
+    nameKo: '강남/테헤란로',
+    nameEn: 'Gangnam / Teheran-ro',
+    bbox: Object.freeze([37.492, 127.020, 37.506, 127.040]),
+  }),
+  'seoul-core': Object.freeze({
+    id: 'seoul-core',
+    nameKo: '서울 도심권',
+    nameEn: 'Central Seoul',
+    bbox: Object.freeze([37.48, 126.88, 37.60, 127.12]),
+  }),
+  seoul: MAJOR_CITY_REGIONS[0],
+  'major-cities': MAJOR_CITY_REGIONS,
+  korea: Object.freeze([...MAJOR_CITY_REGIONS, ...HIGHWAY_CORRIDOR_REGIONS]),
+});
+
+const REGION_BY_ID = new Map();
+for (const entry of [
+  VWORLD_HDMAP_PRESETS.gangnam,
+  VWORLD_HDMAP_PRESETS['seoul-core'],
+  ...MAJOR_CITY_REGIONS,
+  ...HIGHWAY_CORRIDOR_REGIONS,
+]) {
+  REGION_BY_ID.set(entry.id, entry);
+}
 
 const ALIAS_TO_KEY = {
   nodes: 'nodes',
@@ -516,6 +579,7 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
     measured: true,
     crs: 'EPSG:4326',
     origin: { lat: origin.lat, lon: origin.lon, kx: origin.kx, kz: origin.kz },
+    ...(meta.region ? { region: meta.region } : {}),
     bbox: meta.bbox || null,
     imported: meta.imported || new Date().toISOString(),
     stats: {
@@ -535,3 +599,243 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
     layers,
   };
 }
+
+function cloneRegion(entry) {
+  return {
+    id: entry.id,
+    nameKo: entry.nameKo,
+    nameEn: entry.nameEn,
+    bbox: [...entry.bbox],
+  };
+}
+
+/**
+ * Resolve a preset name, comma-separated region IDs, or a custom WGS84 bbox
+ * into an array of `{ id, nameKo, nameEn, bbox }` region definitions.
+ */
+export function resolvePresetRegions(presetOrRegion, customBbox = null) {
+  const hasName = presetOrRegion !== undefined && presetOrRegion !== null && String(presetOrRegion).trim() !== '';
+  if (!hasName) {
+    if (customBbox !== null && customBbox !== undefined) {
+      const bbox = validateBbox(customBbox);
+      return [{ id: 'custom', nameKo: '사용자 지정 영역', nameEn: 'Custom BBox', bbox }];
+    }
+    return [cloneRegion(VWORLD_HDMAP_PRESETS.gangnam)];
+  }
+
+  const tokens = String(presetOrRegion)
+    .split(',')
+    .map(s => s.trim().toLowerCase())
+    .filter(Boolean);
+
+  if (!tokens.length) {
+    throw new Error('Empty preset or region specification');
+  }
+
+  const out = [];
+  const seen = new Set();
+  const addEntry = entry => {
+    if (seen.has(entry.id)) return;
+    seen.add(entry.id);
+    out.push(cloneRegion(entry));
+  };
+
+  for (const token of tokens) {
+    if (Object.prototype.hasOwnProperty.call(VWORLD_HDMAP_PRESETS, token)) {
+      const preset = VWORLD_HDMAP_PRESETS[token];
+      if (Array.isArray(preset)) {
+        for (const item of preset) addEntry(item);
+      } else {
+        addEntry(preset);
+      }
+      continue;
+    }
+    if (REGION_BY_ID.has(token)) {
+      addEntry(REGION_BY_ID.get(token));
+      continue;
+    }
+    const presetNames = Object.keys(VWORLD_HDMAP_PRESETS).join(', ');
+    const regionIds = Array.from(REGION_BY_ID.keys()).join(', ');
+    throw new Error(
+      `Unknown preset or region "${token}". Available presets: ${presetNames}. Available regions: ${regionIds}`
+    );
+  }
+
+  return out;
+}
+
+/**
+ * Canonical checkpoint key for a single (region, layer, tile) request.
+ */
+export function tileKey(regionId, layerKey, tileIdx) {
+  return `${String(regionId)}:${String(layerKey)}:${Number(tileIdx)}`;
+}
+
+/**
+ * Load a resumable fetch checkpoint from disk, or return an empty checkpoint if missing.
+ */
+export function loadCheckpoint(checkpointPath) {
+  if (!checkpointPath || !fs.existsSync(checkpointPath)) {
+    return { version: 1, updatedAt: null, completed: {}, meta: {} };
+  }
+  const raw = fs.readFileSync(checkpointPath, 'utf8').trim();
+  if (!raw) {
+    return { version: 1, updatedAt: null, completed: {}, meta: {} };
+  }
+  let parsed;
+  try {
+    parsed = JSON.parse(raw);
+  } catch (err) {
+    throw new Error(`Failed to parse checkpoint file ${checkpointPath}: ${err.message}`);
+  }
+  return {
+    version: Number(parsed?.version) || 1,
+    updatedAt: parsed?.updatedAt || null,
+    completed: parsed?.completed && typeof parsed.completed === 'object' ? { ...parsed.completed } : {},
+    meta: parsed?.meta && typeof parsed.meta === 'object' ? { ...parsed.meta } : {},
+  };
+}
+
+/**
+ * Atomically save a fetch checkpoint to disk.
+ */
+export function saveCheckpoint(checkpointPath, checkpoint) {
+  const dir = path.dirname(checkpointPath);
+  fs.mkdirSync(dir, { recursive: true });
+  const payload = {
+    version: Number(checkpoint?.version) || 1,
+    updatedAt: new Date().toISOString(),
+    completed: checkpoint?.completed && typeof checkpoint.completed === 'object' ? checkpoint.completed : {},
+    meta: checkpoint?.meta && typeof checkpoint.meta === 'object' ? checkpoint.meta : {},
+  };
+  const tmpPath = `${checkpointPath}.tmp.${process.pid}`;
+  fs.writeFileSync(tmpPath, JSON.stringify(payload, null, 2));
+  fs.renameSync(tmpPath, checkpointPath);
+  return payload;
+}
+
+/**
+ * Return true if the given (regionId, layerKey, tileIdx) has already been completed.
+ */
+export function isTileCompleted(checkpoint, regionId, layerKey, tileIdx) {
+  if (!checkpoint || !checkpoint.completed) return false;
+  return Boolean(checkpoint.completed[tileKey(regionId, layerKey, tileIdx)]);
+}
+
+/**
+ * Mark a (regionId, layerKey, tileIdx) tile as completed in the checkpoint.
+ */
+export function markTileCompleted(checkpoint, regionId, layerKey, tileIdx, info = {}) {
+  if (!checkpoint.completed || typeof checkpoint.completed !== 'object') {
+    checkpoint.completed = {};
+  }
+  checkpoint.completed[tileKey(regionId, layerKey, tileIdx)] = {
+    count: Number.isFinite(Number(info.count)) ? Number(info.count) : 0,
+    fetchedAt: info.fetchedAt || new Date().toISOString(),
+  };
+  return checkpoint;
+}
+
+function convertedItemDedupKey(item, kind) {
+  if (item && item.id !== undefined && item.id !== null && String(item.id).trim() !== '') {
+    return `id:${String(item.id).trim()}`;
+  }
+  if (kind === 'point' && Array.isArray(item?.pos)) {
+    return `pos:${item.pos.join(',')}`;
+  }
+  if (kind === 'line' && Array.isArray(item?.pts) && item.pts.length) {
+    return `pts:${item.pts[0].join(',')}|${item.pts[item.pts.length - 1].join(',')}`;
+  }
+  if (kind === 'polygon' && Array.isArray(item?.center)) {
+    return `ctr:${item.center.join(',')}`;
+  }
+  return `raw:${JSON.stringify(item)}`;
+}
+
+function mergeLayerItems(existingArr = [], incomingArr = [], kind = 'point') {
+  const seen = new Set();
+  const out = [];
+  for (const arr of [existingArr, incomingArr]) {
+    if (!Array.isArray(arr)) continue;
+    for (const item of arr) {
+      const k = convertedItemDedupKey(item, kind);
+      if (seen.has(k)) continue;
+      seen.add(k);
+      out.push(item);
+    }
+  }
+  return out;
+}
+
+/**
+ * Merge two converted KO-OP ngii-hdmap JSON payloads with per-layer deduplication
+ * and recomputed stats (used by --resume to append newly fetched tiles cleanly).
+ */
+export function mergeHdMapOutputs(existing, incoming) {
+  if (!existing || !existing.layers) return incoming;
+  if (!incoming || !incoming.layers) return existing;
+
+  const eLayers = existing.layers;
+  const iLayers = incoming.layers;
+
+  const nodes = mergeLayerItems(eLayers.nodes, iLayers.nodes, 'point');
+  const links = mergeLayerItems(eLayers.links, iLayers.links, 'line');
+  const lineMarks = mergeLayerItems(eLayers.lineMarks, iLayers.lineMarks, 'line');
+  const stopLines = lineMarks.filter(item => item.isStopLine);
+  const surfaceMarks = mergeLayerItems(eLayers.surfaceMarks, iLayers.surfaceMarks, 'polygon');
+  const crosswalks = surfaceMarks.filter(item => item.isCrosswalk);
+  const turnArrows = surfaceMarks.filter(item => item.isTurnArrow);
+  const signals = mergeLayerItems(eLayers.signals, iLayers.signals, 'point');
+  const driveways = mergeLayerItems(eLayers.driveways, iLayers.driveways, 'polygon');
+  const sidewalks = mergeLayerItems(eLayers.sidewalks, iLayers.sidewalks, 'polygon');
+  const speedBumps = mergeLayerItems(eLayers.speedBumps, iLayers.speedBumps, 'polygon');
+
+  let minZ = Infinity;
+  let maxZ = -Infinity;
+  for (const r of [existing.stats?.elevRange, incoming.stats?.elevRange]) {
+    if (r && Number.isFinite(r.min) && Number.isFinite(r.max)) {
+      if (r.min < minZ) minZ = r.min;
+      if (r.max > maxZ) maxZ = r.max;
+    }
+  }
+
+  return {
+    source: incoming.source || existing.source || 'vworld-wfs-hdmap',
+    publisher: incoming.publisher || existing.publisher || '국토지리정보원 (NGII) / V-World WFS',
+    license: incoming.license || existing.license || 'KOGL Type 1',
+    measured: true,
+    crs: incoming.crs || existing.crs || 'EPSG:4326',
+    origin: incoming.origin || existing.origin,
+    ...(incoming.region || existing.region ? { region: incoming.region || existing.region } : {}),
+    bbox: incoming.bbox || existing.bbox || null,
+    imported: new Date().toISOString(),
+    stats: {
+      nodes: nodes.length,
+      links: links.length,
+      lineMarks: lineMarks.length,
+      stopLines: stopLines.length,
+      surfaceMarks: surfaceMarks.length,
+      crosswalks: crosswalks.length,
+      turnArrows: turnArrows.length,
+      signals: signals.length,
+      driveways: driveways.length,
+      sidewalks: sidewalks.length,
+      speedBumps: speedBumps.length,
+      elevRange: Number.isFinite(minZ) ? { min: round3(minZ), max: round3(maxZ) } : null,
+    },
+    layers: {
+      nodes,
+      links,
+      lineMarks,
+      stopLines,
+      surfaceMarks,
+      crosswalks,
+      turnArrows,
+      signals,
+      driveways,
+      sidewalks,
+      speedBumps,
+    },
+  };
+}
+
