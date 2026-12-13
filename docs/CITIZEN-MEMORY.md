@@ -44,13 +44,13 @@ Each refresh gives priority to one returning resident. On weekends, members of t
 
 ## 이웃이 알려 준 길 / A neighbor's recommendation
 
-동네 시민에게 산책길을 묻고 길안내를 눌러 보세요. 홍대입구에 다녀온 뒤 대화창을 다시 열면 같은 이웃이 연남동 경의선숲길과 홍대 걷고싶은거리를 제안합니다. 어느 길을 고르느냐에 따라 안내 표식과 다음 대화가 달라집니다. 처음 이야기한 곳으로도 돌아갈 수 있습니다.
+동네 시민에게 산책길을 묻고 길안내를 눌러 보세요. 홍대입구에 도착한 뒤 대화창을 다시 열면 같은 이웃이 연남동 경의선숲길과 홍대 걷고싶은거리를 제안합니다. 한 곳만 다녀와도 감상을 말할 수 있어요. “산책이 좋았어요”라고 답하고 “처음 추천한 곳으로” 돌아가 보세요. 이웃이 먼저 숲길을 추천합니다. 거리로 마음이 기울면 거기에 다녀온 뒤 감상을 바꿀 수 있습니다. 차나 버스로 갔다면 내려서 걸어야 도착으로 기록됩니다.
 
-Ask a local for a walking spot and tap Directions. After visiting Hongdae, open Nearby citizens again. Pick the old railway path in Yeonnam or Hongdae Walking Street. Your choice changes both the pin and the neighbor's next story. You can always return to the first spot.
+Ask a local for a walking spot and tap Directions. At Hongdae, reopen Nearby citizens. Pick the old railway path in Yeonnam or Hongdae Walking Street. You can tell your neighbor what you liked after just one visit. Try “I loved the walk” and “Back to the first spot.” When you arrive, your neighbor suggests the trail first. You can change your mind after visiting the street. If you come by car or bus, get out and finish on foot.
 
-안내는 표식까지의 직선 방향과 거리입니다. 38m 안에서 도착을 기록합니다. 집과 같은 위치이거나 임시로 만든 공원은 추천에서 제외합니다. 다음 산책길과 거리는 첫 장소에서 직선 100m 이상 1.6km 이내의 지도 표식 중에서만 고릅니다. 조건에 맞는 장소가 없으면 선택지가 생기지 않습니다.
+표식까지 거리는 직선으로 표시합니다. 150m 안에서 이미 불러온 보도가 도착 범위까지 이어지면 ‘보도’ 화살표가 다음 굽이를 가리킵니다. 그 밖에는 목적지 방향만 표시합니다. 횡단할 곳은 직접 확인해 주세요. 지면이나 보도에서 걸어서 38m 안으로 들어오면 도착이 기록됩니다. 집과 같은 위치이거나 임시로 만든 공원은 추천에서 제외합니다. 다음 산책길과 거리는 첫 장소에서 직선 100m 이상 1.6km 이내의 지도 표식 중에서만 고릅니다. 조건에 맞는 장소가 없으면 선택지가 생기지 않습니다.
 
-The compass points straight to a pin and records arrival within 38 m. Home aliases and generated park placeholders are excluded. Follow-up choices depend on mapped places 100 to 1,600 m from the first pin in a straight line. Walking distance will vary.
+Distance is measured in a straight line. Within 150 m, a “Sidewalk” arrow can point around the next bend if a loaded pavement leads into the arrival area. Otherwise the arrow points at the destination. Choose crossings yourself. Arrival requires being on foot within 38 m at ground or sidewalk level. Home aliases and generated park placeholders are excluded. Follow-up choices depend on mapped places 100 to 1,600 m from the first pin in a straight line. Walking distance will vary.
 
 첫 추천지 보상은 플레이하는 인물과 좌표별로 한 번입니다. 다른 이웃이 같은 곳을 추천해도 방문 기억만 새로 남습니다. 좌표는 소수점 다섯 자리로 반올림해 192개까지 별도로 보관하고, 가득 차면 지급을 멈춥니다.
 
