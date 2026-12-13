@@ -525,7 +525,7 @@ export function createNpcManager(
   setSchoolDay(() => { const w = weekday(); return w >= 1 && w <= 5 && !breakNow(); });
   // 쉬는 날에는 정장 직장인이 드묾 (core.js OFFICE_REST); crowdKey에 weekday()가 있어 날이 바뀌면 다시 고름
   setRestDay(() => { const w = weekday(); return w === 0 || w === 6; });
-  const crowdKey = (wKey, h) => `${wKey}:${~~(h * 2)}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}`;
+  const crowdKey = (wKey, h) => `${wKey}:${~~(h * (sim?.censusOn ? 4 : 2))}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}`;
   // [BLDG-B] crowd rebuild count, read by tests/perf-guard-regional.mjs (an every-frame rebuild shows as one per frame)
   let refreshN = 0;
   // 지방 말씨(npc/dialect.js): 경상,전라,충청 도시에서 가까운 어른 시민의 짧은 인사 말풍선과 대화창 인사 한 줄. 군중을 다시 짤 때 지역으로 정함
@@ -572,7 +572,10 @@ export function createNpcManager(
     refreshN++;
     const low = lastLow = !!isLowSpec?.(), coreCap = low ? 5 : CORE_VIS;
     const h = effH(), wKey = effW(wMode), key = crowdKey(wKey, h), tx0 = floor(px / CS), tz0 = floor(pz / CS), dpOf = a => d2(a.x, a.z, px, pz);
-    if (d2(px, pz, lastPX, lastPZ) > 220 || key !== lastKey) { warmed = false; if (key !== lastKey) { liveAct.clear(); liveCr.clear(); } }
+    if (d2(px, pz, lastPX, lastPZ) > 220 || key !== lastKey) { warmed = false; if (key !== lastKey) {
+        liveAct.clear();
+        for (const [id,a] of liveCr) if (!sim?.retainWalker(a)) liveCr.delete(id);
+      } }
     const [cLat, cLon] = toLL(px, pz, 6), dGu = detectDistrict?.(cLat, cLon)?.name, krR = !dGu && streamer.korea?.detectRegion?.(cLat, cLon);
     curDia = krR ? dialectFor(krR.sido) : null;
     regCur = krR ? regCit.poolAt(krR, citizens, streamer.korea?.regions, streamer.korea?.places) : null;
@@ -751,6 +754,12 @@ export function createNpcManager(
     }
     cands.sort((a, b) => (!!b.l - !!a.l) || (a.d - b.d)); lastCands = cands.length;
     const keptCr = new Set();
+    // The distance and sidewalk filters leave holes in the original slot numbers.
+    // Keep returning residents, then fill accepted slots from unused local IDs.
+    const reserved = new Set();
+    if (sim?.censusOn) {
+      for (const a of [...next, ...liveCr.values()]) if (a.npc?.npc_id) reserved.add(a.npc.npc_id);
+    }
     const crMax0 = CROWD_MAX + (pl?.mul(px, pz, h, wkEnd) > 1.5 ? 18 : 0);
     let crMax = rc ? rc.cap(crMax0) : crMax0;
     // low spec: at most 7 walkers (the people-in-view cap above still applies first)
@@ -762,9 +771,9 @@ export function createNpcManager(
       let sp = sampleChain(it.c, it.f, it.h, placed, 2.2, dens && it.n && dens.flowAt(it.n.tx, it.n.tz, h, wkEnd)), dp = sp && dpOf(sp);
       if (it.c0 && (!sp || dp < minD || dp > 185)) { it.c = it.c0; sp = sampleChain(it.c, it.f, it.h, placed, 2.2, dens && it.n && dens.flowAt(it.n.tx, it.n.tz, h, wkEnd)); dp = sp && dpOf(sp); }
       if (!sp || dp < minD || dp > 185 || (it.o && isoCh(it.c))) { if (it.o) { placed.push([it.o.x, it.o.z]); cr.push(it.o); keptCr.add(it.i); } else lastRej[!sp ? 0 : dp < minD ? 1 : 2]++; continue; }
-      const Q = sim?.who(it.n.tx, it.n.tz, it.s, h, wkEnd, it.p);
+      const Q = sim?.who(it.n.tx, it.n.tz, it.s, h, wkEnd, it.p, reserved);
       // 외형과 프로필을 맞춘다: 장소 규칙(학교 앞 아이, 공원 어르신)이 외형을 정하면 그에 맞는 시민을, 아니면 시민 프로필대로 외형을
-      const [fa, fn] = fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
+      const [fa, fn] = Q?.npc?.npc_id && slots.has(Q.ar) ? [Q.ar, Q.npc] : fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
       const act = wKey !== NK[26] && (pl?.act(sp.x, sp.z, h, it.h) || Q?.act || planAt(fn, h)?.[2]), ag = mkA(fa, it.h, sp, { _cid: it.i, gu: it.g, npc: fn, spawnTag: Q ? ui.ak[act] || it.g : it.g, isCrowd: true, activity: act }, walkFactor(act));
       liveCr.set(it.i, ag); keptCr.add(it.i); cr.push(ag);
     }
@@ -1271,7 +1280,7 @@ export function createNpcManager(
   }
 
   function dispose() {
-    disposed = true; ready = false; nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
+    disposed = true; ready = false; sim?.dispose(); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
     [cMat, boneTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = uB.value = null;
