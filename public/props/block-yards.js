@@ -583,14 +583,22 @@ export function make(L) {
   // 뺄 둘레 자료 셋 → [[x, z, 반경]]
   // 작은 공원 자료(small-parks-data.js SMALL_PARKS) → [[x0, z0, x1, z1, 고리]]
   const parksOf = data => (data || []).map(([x, z, , , , G = []]) => { const r = []; for (let i = 0; i + 1 < G.length; i += 2) r.push(x + G[i] / 10, z + G[i + 1] / 10); let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (let i = 0; i < r.length; i += 2) { a0 = Mmin(a0, r[i]); a1 = Mmax(a1, r[i]); b0 = Mmin(b0, r[i + 1]); b1 = Mmax(b1, r[i + 1]); } return [a0, b0, a1, b1, r]; }).filter(q => q[4].length >= 6);
-  const exOf = ([ktx, lots, rest]) => [...(ktx?.s || []).map(q => [q[1], q[2], 300]), ...(lots?.sites || []).map(q => [q[2], q[3], 300]), ...(rest?.sites || []).map(q => [q.o[0], q.o[1], 250])];
+  // [BLDG-A] V77 + station forecourts (public/props-ext/station-halls.json, gpu-a shots-1214-s: Pyeongtaek station plaza read as a parking
+  //   lot): a circle over each hall's forecourt, centred half the deepest forecourt (at least 6 m) out from the front edge's middle, radius
+  //   = hypot(half the edge, half that depth) + 3 m
+  const hallEx = r => {
+    const F = r[3], n = F.length / 2, i = r[4], ax = F[2 * i], az = F[2 * i + 1], bx = F[2 * ((i + 1) % n)], bz = F[2 * ((i + 1) % n) + 1], L = Mhypot(bx - ax, bz - az) || 1;
+    let nx = (bz - az) / L, nz = -(bx - ax) / L; if (((ax + bx) / 2 - r[1]) * nx + ((az + bz) / 2 - r[2]) * nz < 0) { nx = -nx; nz = -nz; }
+    const d = Mmax(6, ...(r[9] || [])) / 2; return [(ax + bx) / 2 + nx * d, (az + bz) / 2 + nz * d, Mhypot(L / 2, d) + 3];
+  };
+  const exOf = ([ktx, lots, rest, halls]) => [...(ktx?.s || []).map(q => [q[1], q[2], 300]), ...(lots?.sites || []).map(q => [q[2], q[3], 300]), ...(rest?.sites || []).map(q => [q.o[0], q.o[1], 250]), ...(halls?.s || []).map(hallEx)];
   const create = o => {
     const { scene } = o, H = o.heightAt, st = o.streamer, mk = AL.circlesOf(o);
     let ex = o.blockYardsEx || null, parks = o.blockYardsParks || null;
     if (!parks) import('./small-parks-data.js').then(m => { parks = parksOf(m.SMALL_PARKS); }).catch(() => { parks = []; });
     if (!ex) {
       const get = u => fetch(new URL(u, import.meta.url)).then(r => (r.ok ? r.json() : null)).catch(() => null);
-      Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json')]).then(a => { ex = exOf(a); });
+      Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json'), get('../props-ext/station-halls.json')]).then(a => { ex = exOf(a); });
     }
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     let freeT = [];
