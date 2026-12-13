@@ -119,7 +119,7 @@ console.log('small-shops OK');
   for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
   for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -166,7 +166,7 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
@@ -229,6 +229,16 @@ console.log('small-shops OK');
   assert.equal(J.openDay.lunar.furn, null);
   assert.match(J.t.furnCost, /대형폐기물/); assert.ok(en[J.t.furnCost] && en[J.t.furnAsk] && en[J.near.furn] && en[J.shop.find(r => r[0] === 'furn')[3]] && J.notFood.includes('furn'));
   console.log('small-shops furn OK');
+}
+
+// 가전 가게(elec): 가전 매장, 전파사, 에어컨 설치,청소. 매일 10~20시, 명절 당일 쉼(추정), 상담형(품질보증, 폐가전 무상 방문수거)
+{
+  for (const n of ['늘푸른종합가전', '우주전파사', '관악구에어컨청소', '신흥전자']) assert.equal(kindOf(n), 'elec', n);
+  for (const n of ['한국안전자동화', '한영전자부품', '베이프전자담배']) assert.notEqual(kindOf(n), 'elec', n);
+  assert.deepEqual(hoursFor('elec', J, Date.UTC(2026, 11, 20, 3)), [10, 20], '일요일');
+  assert.equal(J.openDay.lunar.elec, null);
+  assert.match(J.t.elecCost, /소비자분쟁해결기준/); assert.ok(en[J.t.elecCost] && en[J.t.elecAsk] && en[J.near.elec] && en[J.shop.find(r => r[0] === 'elec')[3]] && J.notFood.includes('elec'));
+  console.log('small-shops elec OK');
 }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
