@@ -231,6 +231,14 @@ console.log('small-shops OK');
   assert.equal(kindOf('24시데이원동물의료센터'), 'vet');
   console.log('small-shops hosp2 OK');
 }
+// 생활 서비스(cat 4) 이름 모를 간판: 'OO살롱'은 미용실, 'OO뷰티', 'OO스킨케어'는 피부, 네일 관리(J.byCat). 'OO미용', 'OO머리방'은 미용실
+{
+  for (const n of ['초원미용', '수경머리방']) assert.equal(kindOf(n), 'hair', n);
+  assert.notEqual(kindOf('OO미용재료'), 'hair');
+  const c4 = n => J.byCat.find(([w, c]) => c === 4 && new RegExp(w).test(n))?.[2];
+  assert.equal(c4('라온살롱'), 'hair'); assert.equal(c4('구삼뷰티'), 'nail'); assert.equal(subKind('nail', J, '엘림스킨케어'), 'skin');
+  console.log('small-shops cat4 OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
