@@ -26,5 +26,16 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
 assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: '🏠' }), /약 64만 원/);
 gu = '강남구'; assert.match(await press({ sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }), /약 93만 원/);
 assert.equal(await press({ sk: 'acad', name: 'OO수학학원', cat: 3, icon: '✏️' }), J.t.acadCost);
+// 문 닫은 날 안내: 대형마트 둘째 일요일(2026-12-13), 도서관 월요일(12-14), 동네 마트는 엶
+{
+  const realNow = Date.now, text = () => all('ci-sub').map(e => e.textContent).join(' | ');
+  delete globalThis.__game.weekday;
+  const at = async (t, c) => { Date.now = () => t; await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, cat: 1, icon: '🛒', ...c }); return text(); };
+  const sun = Date.UTC(2026, 11, 13, 5), mon = Date.UTC(2026, 11, 14, 5);
+  assert.match(await at(sun, { sk: 'mart', name: '이마트 신촌점' }), /의무휴업/);
+  assert.doesNotMatch(await at(sun, { sk: 'mart', name: '행복마트' }), /의무휴업|휴무/);
+  assert.match(await at(mon, { sk: 'lib', name: '마포구립도서관' }), /정기 휴무/);
+  Date.now = realNow; globalThis.__game.weekday = 3;
+}
 console.log('shop-advice-run OK');
 process.exit(0);
