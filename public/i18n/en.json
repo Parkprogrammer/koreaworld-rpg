@@ -10110,5 +10110,6 @@
 "강한 비, 지금 {s} 시간당 {r} mm, {p} 침수 주의": "Heavy rain, {s} {r} mm an hour now, flooding risk at {p}",
 "강수량은 실시간 모형값(Open-Meteo)이고, 기상청 구분으로 강한 비(시간당 15 mm 이상)입니다. 저지대와 지하차도 통행을 피하고 특보는 기상청 날씨누리에서 확인하세요.": "Rainfall is a live model value (Open-Meteo), heavy rain by the KMA scale (15 mm an hour or more). Avoid low ground and underpasses, and check KMA Weather Nuri for warnings.",
 "많은 눈, 지금 {s} 시간당 {n} cm, {p} 결빙 주의": "Heavy snow, {s} {n} cm an hour now, ice risk at {p}",
-"적설은 실시간 모형값(Open-Meteo)입니다. 언덕길과 다리 위가 미끄럽습니다. 차량은 서행하고 특보는 기상청 날씨누리에서 확인하세요.": "Snowfall is a live model value (Open-Meteo). Hills and bridges are slippery. Drive slowly and check KMA Weather Nuri for warnings."
+"적설은 실시간 모형값(Open-Meteo)입니다. 언덕길과 다리 위가 미끄럽습니다. 차량은 서행하고 특보는 기상청 날씨누리에서 확인하세요.": "Snowfall is a live model value (Open-Meteo). Hills and bridges are slippery. Drive slowly and check KMA Weather Nuri for warnings.",
+"일출 {r}, 일몰 {s}": "Sunrise {r}, sunset {s}"
 }

@@ -18,4 +18,8 @@ const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.m
 assert.match(ph, /import\(\/\* @vite-ignore \*\/ U\('lib\/air-grade\.js'\)\)\.then\(m => \{ aqGrade = m\.aqGrade; \}/);
 assert.match(ph, /aqGrade \? esc\(J\.aqG\[aqGrade\(L\.pm25, L\.pm10\)\]\) \+ ': ' : ''/);
 assert.deepEqual(J.aqG, ['좋음', '보통', '나쁨', '매우 나쁨']); for (const k of J.aqG) assert.ok(en[k], k);
+// 날씨 앱 일출, 일몰 (lib/sun-times.js, 플레이어 자리)
+assert.match(ph, /import\(\/\* @vite-ignore \*\/ U\('lib\/sun-times\.js'\)\)\.then\(m => \{ sunT = m\.sunTimes; \}/);
+assert.match(ph, /sunT\(O\.lat - P\.z \/ O\.kz, O\.lon \+ P\.x \/ O\.kx\)/);
+assert.equal(J.t.sunRS, '일출 {r}, 일몰 {s}'); assert.ok(en[J.t.sunRS]);
 console.log('air-grade OK');
