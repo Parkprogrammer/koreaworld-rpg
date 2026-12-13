@@ -23,4 +23,6 @@ assert.match(src, /import \{ aqGrade \} from '\.\.\/lib\/air-grade\.js';/);
 assert.match(src, /k = !live \? 'wxHaze' : aqGrade\(L\.pm25, L\.pm10\) >= 3 \? 'wxDustV' : aqGrade\(L\.pm25, L\.pm10\) >= 2 \? 'wxDust' : 'wxHaze';/);
 for (const k of ['wxDust', 'wxDustV']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\} PM2\.5 \{a\}, PM10 \{m\}/); assert.ok(en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /에어코리아/); }
 assert.equal(fmt(find('wxDustV')[1], { s: '대구', a: 40, m: 210 }), '미세먼지 매우 나쁨, 지금 대구 PM2.5 40, PM10 210');
+// 5. 전국에 뜨는 날씨 글에는 서울 한 곳(한강) 이야기를 넣지 않음
+for (const k of ['wxHaze', 'wxHeat', 'wxHeatG', 'wxDust', 'wxDustV', 'wxWind', 'wxCold', 'wxColdG']) assert.doesNotMatch(find(k).join(' '), /한강/, k);
 console.log('news-live-wind OK');
