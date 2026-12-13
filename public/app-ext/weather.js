@@ -61,7 +61,7 @@ function normalTempC(now = Date.now(), h = null, lat = 37.5665) {
 }
 
 function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, onToast = null, autoFetch = false }) {
-  let nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0;
+  let nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
 
@@ -86,7 +86,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   const sync = (k, tW = +(mode === 'rain'), tS = +(mode === 'snow')) => {
     const mv = (v, t) => Math.abs(v - t) < 1e-3 ? t : v + (t - v) * k;
     wet = mv(wet, tW); snow = mv(snow, tS);
-    streamer?.setWeatherPbr?.(wet, snow);
+    streamer?.setWeatherPbr?.(wet, Math.max(snow, snowCover)); // 땅의 눈은 쌓인 눈도 (하늘은 내리는 눈만 흐리게, main.js)
     if (streamer?.mats?.road) streamer.mats.road.metalness = .02 + wet * .18;
   };
 
@@ -178,6 +178,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
+    // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
+    const sd = liveData.snowDepthM;
+    snowCover = autoMode !== null && mode === autoMode && sd >= .005 ? Math.min(1, sd / .03) : 0;
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
     const fog = scene.fog;
@@ -240,7 +243,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get snow() { return snow; },
+    get wet() { return wet; }, get snow() { return snow; }, get snowCover() { return snowCover; },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,
