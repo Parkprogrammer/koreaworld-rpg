@@ -20,3 +20,11 @@ L.tempC = 10; L.windSpeedMs = 1.5; assert.ok(W.feelsC <= 10);
 L.live = true; L.tempLive = -5; L.feelsLive = -7; L.tempC = -4; L.windSpeedMs = 8;
 assert.equal(W.feelsC, -6);
 console.log('wind-chill ok');
+// 휴대폰 날씨 앱: 실황 없을 때(오프라인)도 바람 반영 체감을 '추정'으로 보여 줌, 사용자가 바꾼 날씨(실황 있음, liveOn 아님)엔 숨김
+{
+  const fs = (await import('node:fs')).default, rd = p => fs.readFileSync(new URL(p, import.meta.url), 'utf8');
+  assert.match(rd('../public/phone/phone.js'), /\(w\.liveOn \|\| !L\.live\) && w\.feelsC != null[^?]+\? m\('<br>' \+ f\(w\.liveOn \? 'feels' : 'feelsEst'/);
+  assert.equal(JSON.parse(rd('../public/data/phone.json')).t.feelsEst, '체감 {t}° (바람 반영 추정)');
+  assert.ok(JSON.parse(rd('../public/i18n/en.json'))['체감 {t}° (바람 반영 추정)']);
+  console.log('wind-chill phone ok');
+}

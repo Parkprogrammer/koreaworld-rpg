@@ -10521,5 +10521,6 @@
   "돌아가는 길 배달": "Return delivery",
   "“또 와 주셨네요! 덕분에 오늘도 제때 먹겠어요.” ₩{fare} + {xp} XP": "“You came back! I’ll get to eat on time again. Thanks!” ₩{fare} + {xp} XP",
   "배달지 근처에서만 부탁을 받을 수 있어요.": "Return to the drop-off to accept this request.",
-  "🛵 {to}까지 80% 이상 직접 이동하면 +60 XP": "🛵 Cover 80% of the way to {to} without fast travel for +60 XP"
+  "🛵 {to}까지 80% 이상 직접 이동하면 +60 XP": "🛵 Cover 80% of the way to {to} without fast travel for +60 XP",
+"체감 {t}° (바람 반영 추정)": "Feels like {t}° (wind estimate)"
 }

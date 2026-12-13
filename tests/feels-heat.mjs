@@ -39,7 +39,7 @@ console.log('feels-heat OK');
 {
   const fs2 = (await import('node:fs')).default, rd = p => fs2.readFileSync(new URL(p, import.meta.url), 'utf8');
   const ph = rd('../public/phone/phone.js'), J = JSON.parse(rd('../public/data/phone.json')), en = JSON.parse(rd('../public/i18n/en.json'));
-  assert.match(ph, /w\.liveOn && w\.feelsC != null && L\.tempC != null && Math\.abs\(w\.feelsC - L\.tempC\) >= 1 \? m\('<br>' \+ f\('feels'/);
+  assert.match(ph, /\(w\.liveOn \|\| !L\.live\) && w\.feelsC != null && L\.tempC != null && Math\.abs\(w\.feelsC - L\.tempC\) >= 1 \? m\('<br>' \+ f\(w\.liveOn \? 'feels'/);
   assert.equal(J.t.feels, '체감 {t}°'); assert.ok(en[J.t.feels], 'feels english');
   assert.match(rd('../public/phone/feed.js'), /t = W\?\.feelsC \?\? W\?\.liveData\?\.tempC/);
   console.log('feels-heat phone OK');
