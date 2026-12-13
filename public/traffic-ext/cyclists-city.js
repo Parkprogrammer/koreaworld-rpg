@@ -12,6 +12,7 @@
 // shares are ESTIMATED (no cycling counts in the repo). Riders appear and leave only out of view (ctx.unseen) or beyond 700 m.
 import { bikeRiderGeometry } from './cyclists.js';
 import { pedDensity } from '../npc/regional-crowd.js';
+import { sunTimes } from '../lib/sun-times.js';
 
 export const BIKE_CITIES = [
   // [name, lat, lon, full radius m, street level 0..1]
@@ -22,11 +23,15 @@ export const BIKE_CITIES = [
 export const CITY_FADE = 3000, PARK_SHARE = 0.75, NEAR = 900, FAR = 700, SPAWN_MIN = 160, SPAWN_MAX = 600;
 const hs = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const cellKey = (i, j) => i * 100003 + j;
-// daytime window (0..1): 06:00 none, 07:00 full, 19:00 full, 21:00 none
-export function dayRide(h) {
+// daytime window (0..1): 06:00 none, 07:00 full, 19:00 full, 21:00 none.
+// With sun = { rise, set } (lib/sun-times.js, that day at that place) the window follows the daylight but never runs
+// longer than the summer one: the ramp starts an hour before sunrise (not before 06:00) and the fade starts an hour
+// after sunset (not after 19:00). Winter: 06:38 to 18:14 full in Seoul in December. ESTIMATED (no hourly ride counts by season)
+export function dayRide(h, sun) {
   if (!Number.isFinite(h)) return 0;
   h = ((h % 24) + 24) % 24;
-  return h < 6 || h >= 21 ? 0 : h < 7 ? h - 6 : h <= 19 ? 1 : 1 - (h - 19) / 2;
+  const a = sun ? Math.max(6, sun.rise - 1) : 6, b = sun ? Math.min(19, sun.set + 1) : 19;
+  return h < a || h >= b + 2 ? 0 : h < a + 1 ? h - a : h <= b ? 1 : 1 - (h - b) / 2;
 }
 // street level at a point: the strongest cycling city in reach
 export function cityLevel(x, z, O) {
@@ -112,7 +117,7 @@ export function createCityCyclists(parks, ctx) {
   }
   function update(dt, px, pz, hour, now) {
     const nearPark = paths.some(pa => nearBox(pa, px, pz, NEAR)), C = ctx.origin ? cityLevel(px, pz, ctx.origin) : { w: 0, name: null };
-    const day = dayRide(hour) * Math.min(1, pedDensity(hour));
+    const O = ctx.origin, day = dayRide(hour, O && sunTimes(O.lat - pz / O.kz, O.lon + px / O.kx)) * Math.min(1, pedDensity(hour));
     const share = Math.min(1, (nearPark ? PARK_SHARE : 0) + C.w * 0.75), want = Math.round(N * day * share);
     stats.city = C.name; stats.want = want;
     if (!want && !riders.some(r => r.on)) { if (mesh) mesh.visible = false; stats.riding = stats.park = stats.street = 0; return; }

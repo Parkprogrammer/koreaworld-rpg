@@ -24,3 +24,13 @@ assert.match(ui, /todIdx = \(h, la, lo\) => SKY_I\[sunPhase\(h, la, lo\)\]/);
 assert.match(ui, /ti = todIdx\(h, \.\.\.toLL\(px, pz\)\)/);
 assert.match(npc, /sp = sunPhase\(h, oLat - pz \/ kz, oLon \+ px \/ kx\)/);
 console.log('sun-times OK');
+// 5. 자전거 타는 시간대(cyclists-city dayRide)도 해를 따른다: 겨울 서울은 18:14 넘어 줄고, 여름은 예전과 같음
+{
+  const CY = await import('../public/traffic-ext/cyclists-city.js');
+  const W = sunTimes(37.5665, 126.978, at('2026-12-13')), S = sunTimes(37.5665, 126.978, at('2026-06-21'));
+  assert.equal(CY.dayRide(19, S), 1); assert.equal(CY.dayRide(6.5, S), 0.5); assert.equal(CY.dayRide(21, S), 0);
+  assert.ok(CY.dayRide(19, W) < 0.65 && CY.dayRide(19, W) > 0.55, 'winter 19:00 fading'); assert.equal(CY.dayRide(6.5, W), 0, 'winter 06:30 still dark');
+  assert.equal(CY.dayRide(12, W), 1); assert.equal(CY.dayRide(20.5, W), 0);
+  assert.match(readFileSync(new URL('../public/traffic-ext/cyclists-city.js', import.meta.url), 'utf8'), /dayRide\(hour, O && sunTimes\(/);
+}
+console.log('sun-times cyclists OK');
