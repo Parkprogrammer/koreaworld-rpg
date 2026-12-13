@@ -7,6 +7,14 @@ import { KPASS, kpassAdd, kpassRefund, kpassCat, peakShift, monthKey } from '../
 const T0 = Date.UTC(2026, 10, 10, 3), T1 = Date.UTC(2026, 11, 2, 3); // 2026-11-10, 2026-12-02 정오 KST
 assert.equal(monthKey(T0), '2026-11'); assert.equal(monthKey(Date.UTC(2026, 10, 30, 16)), '2026-12', 'KST 자정 넘으면 다음 달');
 assert.equal(kpassCat(25), 'young'); assert.equal(kpassCat(45), 'gen'); assert.equal(kpassCat(70), 'elder'); assert.equal(kpassCat(15), null); assert.equal(kpassCat(NaN), 'gen', '깃들지 않은 나는 일반');
+// 서울 기후동행패스(2026-09~): 그달 서울에서 탔으면 만 39세까지 청년, 그 전 달이나 지방만 탄 달은 34세까지
+{
+  const sep = Date.UTC(2026, 8, 10, 3), aug = Date.UTC(2026, 7, 10, 3);
+  const se = kpassAdd(null, 1550, 12, '서울', sep).s, bu = kpassAdd(null, 1550, 12, '부산', sep).s, au = kpassAdd(null, 1550, 12, '서울', aug).s;
+  assert.ok(se.seoul && !bu.seoul);
+  assert.equal(kpassCat(37, se), 'young'); assert.equal(kpassCat(37, bu), 'gen'); assert.equal(kpassCat(37, au), 'gen', '8월은 전');
+  assert.equal(kpassCat(40, se), 'gen'); assert.equal(kpassCat(37), 'gen');
+}
 assert.equal(peakShift(9.5, T0), true); assert.equal(peakShift(12, T0), false); assert.equal(peakShift(5.6, Date.UTC(2027, 0, 5, 3)), false, '2027엔 시차 인센티브 끝(연장 미확인)');
 
 // 서울 일반: 1,550원 20번(낮) -> 31,000 x 20 % = 6,200

@@ -72,7 +72,7 @@ export async function createCityInteract(g) {
     const { s, done } = kpassAdd(s0, n, hourNow(), regionSido(st.pos) ?? '서울');
     try { localStorage.setItem(KP_KEY, JSON.stringify(s)); } catch {}
     if (!done) return;
-    const r = kpassRefund(done, kpassCat(+g.npc?.()?.life?.n?.age)), q = await g.quests();
+    const r = kpassRefund(done, kpassCat(+g.npc?.()?.life?.n?.age, done)), q = await g.quests();
     if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
   let subIn = null; // 지하철을 탄 곳 { x, z, t, add }: 10분 안에 한 번에 1 km 넘게 옮겨져(내린 역으로 타고 감) 탄 곳에서 1.5 km 넘으면 거리 추가운임

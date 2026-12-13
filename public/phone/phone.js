@@ -145,7 +145,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!KP) return; const s0 = ldJ('seoulworld-rpg.kpass.v1', null); if (!(w > 0) && !(s0?.trips?.length && s0.m !== KP.monthKey())) return; /* 0이면 달이 바뀌었을 때 정산만 */
     const { s, done } = KP.kpassAdd(s0, w, gameHour() ?? 12, (curReg()?.label || '서울').split(' ')[0]); svJ('seoulworld-rpg.kpass.v1', s);
     if (!done) return;
-    const npc = typeof G.npc === 'function' ? G.npc() : G.npc, r = KP.kpassRefund(done, KP.kpassCat(+npc?.life?.n?.age));
+    const npc = typeof G.npc === 'function' ? G.npc() : G.npc, r = KP.kpassRefund(done, KP.kpassCat(+npc?.life?.n?.age, done));
     if (r.won > 0 && data.q?.addWon?.(r.won) !== false) msg(T.kpT, f('kpBack', { k: r.n, n: won(r.won) }));
   };
 
@@ -623,7 +623,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, mo = me && BD && HD ? BD.monthOf(me, Date.now()) : null; /* 일하는 몸만(gross 있음) */
       return `<div class=card>${m(T.bal)}<div style="font-size:30px;font-weight:800;letter-spacing:-.03em">${won(Q.state.won)}</div>${m(f('lv', { l: 1 + F(sqrt(s.xp / 80)), x: s.xp.toLocaleString() }))}${mo?.gross ? m(f('payNext', { d: HD.daysToPay(), v: won(R(mo.net / 1e4) * 1e4) })) : ''}</div>`
         + card(T.rec, arr(T.gu, s.visitedDistricts + ' / 25') + arr(T.photos, s.photosTaken) + arr(T.jobN, Object.values(s.jobsDone).reduce((a, b) => a + b, 0) + T.times))
-        + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const c = KP.kpassCat(+npc?.life?.n?.age), r = KP.kpassRefund(k, c); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
+        + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const c = KP.kpassCat(+npc?.life?.n?.age, k), r = KP.kpassRefund(k, c); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
         + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(tr?.sub ?? FA.sub), b: won(tr?.bus ?? FA.bus), k: won(FA.bike), t: won(tr?.taxiBase ?? FA.taxi) }));
     }],
     smap: [() => {
