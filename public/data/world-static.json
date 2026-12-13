@@ -33027,6 +33027,28 @@
       "exclusionRadius": 44,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "incheon-airport-t1",
+      "name": "인천국제공항 제1여객터미널",
+      "gu": "인천 중구",
+      "lat": 37.4493,
+      "lon": 126.4514,
+      "h": 32,
+      "exclusionRadius": 76,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "sejong-presidential-archives",
+      "name": "대통령기록관",
+      "gu": "세종특별자치시",
+      "lat": 36.5023,
+      "lon": 127.2623,
+      "h": 24,
+      "exclusionRadius": 30,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33732,7 +33754,9 @@
     "busan-station-ktx": 5,
     "daejeon-korail-towers": 65,
     "dongdaegu-station-ktx": 42,
-    "gwangju-songjeong-station-ktx": 22
+    "gwangju-songjeong-station-ktx": 22,
+    "incheon-airport-t1": 7,
+    "sejong-presidential-archives": 24
   },
   "jumpSpots": [
     [

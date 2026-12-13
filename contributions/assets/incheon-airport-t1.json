@@ -1,0 +1,13 @@
+{
+  "id": "incheon-airport-t1",
+  "kind": "landmark",
+  "name": "Incheon International Airport Terminal 1 (인천국제공항 제1여객터미널)",
+  "files": ["models/heroes/incheon-airport-t1.glb"],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [126.4514, 37.4493],
+  "notes": "Procedural exterior shell for Incheon International Airport Terminal 1 (272 Gonghang-ro, Jung-gu, Incheon). Public height approximately 32 m (opened 2001, sweeping curved steel-and-glass wing roof with arched central departure hall, forecourt canopy, and illuminated terminal concourse). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-incheon-sejong-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
+}
