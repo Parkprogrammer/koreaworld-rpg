@@ -119,7 +119,7 @@ console.log('small-shops OK');
   for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
   for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid' \|\| k === 'rentcar'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -166,7 +166,7 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid' \|\| k === 'rentcar'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
@@ -288,6 +288,15 @@ console.log('small-shops OK');
   assert.equal(hoursFor('print', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
   assert.ok(J.menu.print.every(([n]) => en[n]) && en[J.near.print] && en[J.shop.find(r => r[0] === 'print')[3]] && J.notFood.includes('print'));
   console.log('small-shops print OK');
+}
+
+// 렌터카 업체(rentcar): 매일 8~20시(추정), 상담형(등록 업체, 약관 보험, 소비자원)
+{
+  for (const n of ['포세이돈렌트카', '한강렌터카', '초이스렌트카천호영업소']) assert.equal(kindOf(n), 'rentcar', n);
+  assert.notEqual(kindOf('청호나이스렌탈'), 'rentcar');
+  assert.deepEqual(hoursFor('rentcar', J, Date.UTC(2026, 11, 20, 3)), [8, 20]);
+  assert.match(J.t.rentcarCost, /28조/); assert.ok(en[J.t.rentcarCost] && en[J.t.rentcarAsk] && en[J.near.rentcar] && en[J.shop.find(r => r[0] === 'rentcar')[3]] && J.notFood.includes('rentcar'));
+  console.log('small-shops rentcar OK');
 }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
