@@ -112,6 +112,8 @@ export function simulate(W, kind, x, z, years = 10) {
   const H = hood(W, x, z);
   if (!H.home) return { ok: false, reason: '서울 안의 동네에서만 실험할 수 있어요.' };
   const A = ASSUME, g = W.gu[H.g], i0 = Math.max(0, W.years.indexOf(W.startYear || W.base));
+  const maxY = Math.max(0, W.years.length - 1 - i0);
+  years = clamp(Math.round(Number.isFinite(+years) ? +years : 10), 0, maxY);
   const cs = H.near.map(([c, d]) => ({ c, d, w: reach(d, A.hoodM) })).filter(o => o.w > 0);
   const info = { gu: g.name, kind, notes: [] };
 
@@ -177,23 +179,26 @@ export function simulate(W, kind, x, z, years = 10) {
   const out = { base: [], alt: [], years: [] };
   for (let t = 0; t <= years; t++) {
     const yi = Math.min(W.years.length - 1, i0 + t), yr = W.years[i0] + t;
-    const popR = g.pop[yi] / g.pop[i0], kidR = popR * g.s014[yi] / g.s014[i0], oldR = popR * g.s65[yi] / g.s65[i0], r = ramp(t);
+    const popR = g.pop[i0] > 0 ? g.pop[yi] / g.pop[i0] : 1;
+    const kidR = popR * (g.s014[i0] > 0 ? g.s014[yi] / g.s014[i0] : 1);
+    const oldR = popR * (g.s65[i0] > 0 ? g.s65[yi] / g.s65[i0] : 1);
+    const r = ramp(t);
     const row = (on) => {
       const m = { res: 0, kids04: 0, pub: 0, commuteW: 0, workers: 0, iso: 0, heatUnc: 0, kidsUnc: 0, walkW: 0, streetW: 0, shopW: 0, rentW: 0, wsum: 0 };
       for (const { c, w } of cs) {
         const e = on ? eff.get(c.k) : null, q = on && e ? r : 0;
-        const mv = 1 + (e ? e.moveIn * q : 0);
-        const res = c.res * popR * mv * w, k04 = c.kids04 * kidR * mv * (1 + (e ? e.birth * q * Math.min(t, 5) / 5 : 0)) * w;
-        m.res += res; m.kids04 += k04; m.pub += k04 * Math.min(1, c.aPub + (e ? e.pub * q : 0));
+        const mv = Math.max(0.1, 1 + (e ? e.moveIn * q : 0));
+        const res = c.res * popR * mv * w, k04 = c.kids04 * kidR * mv * Math.max(0, 1 + (e ? e.birth * q * Math.min(t, 5) / 5 : 0)) * w;
+        m.res += res; m.kids04 += k04; m.pub += k04 * clamp(c.aPub + (e ? e.pub * q : 0), 0, 1);
         const wk = res * 0.55; m.workers += wk; m.commuteW += wk * Math.max(5, c.commute + (e ? e.commute * q : 0));
-        m.iso += c.iso * oldR * (1 + (e ? e.iso * q : 0)) * w;
-        m.heatUnc += c.heatUnc * oldR * (1 + (e ? e.heat * q : 0)) * w;
-        m.kidsUnc += c.kidsUnc * kidR * (1 + (e ? e.kidsUnc * q : 0)) * w;
+        m.iso += c.iso * oldR * Math.max(0, 1 + (e ? e.iso * q : 0)) * w;
+        m.heatUnc += c.heatUnc * oldR * Math.max(0, 1 + (e ? e.heat * q : 0)) * w;
+        m.kidsUnc += c.kidsUnc * kidR * Math.max(0, 1 + (e ? e.kidsUnc * q : 0)) * w;
         const base = 22 + Math.min(12, c.retail / 60); // 걷기 기준값: 상가가 많은 칸일수록 많이 걷는다 (가정)
-        m.walkW += res * (base + (e ? e.walk * q : 0));
-        m.streetW += res * (1 + (e ? (e.street || 0) * q + e.shop * q * 0.5 : 0));
-        m.shopW += (c.retail + 1) * w * Math.pow(popR * mv, 0.6) * (1 + (e ? e.shop * q : 0));
-        m.rentW += res * (1 + (e ? e.rent * q : 0)); m.wsum += res;
+        m.walkW += res * Math.max(1, base + (e ? e.walk * q : 0));
+        m.streetW += res * Math.max(0, 1 + (e ? (e.street || 0) * q + e.shop * q * 0.5 : 0));
+        m.shopW += (c.retail + 1) * w * Math.pow(Math.max(0, popR * mv), 0.6) * Math.max(0, 1 + (e ? e.shop * q : 0));
+        m.rentW += res * Math.max(0.5, 1 + (e ? e.rent * q : 0)); m.wsum += res;
       }
       if (on && info.moveIn) { m.res += info.moveIn * r; m.kids04 += info.moveIn * r * (kind === 'daycare' ? 0.33 : 0.15); }
       let shop0 = 0, street0 = 0; for (const { c, w } of cs) { shop0 += (c.retail + 1) * w; street0 += c.res * w; }
@@ -246,4 +251,147 @@ export function stories(R, W, years) {
   out.push({ e: '🧓', who: `${nm(true)} (${72 + Math.floor(r() * 12)}세, 혼자 사는 어르신)`, now: `동네에서 바깥 관계 없이 지내는 홀몸 어르신이 ${b.iso}명이에요.`, then: (b.iso - a.iso) >= 3 ? `${yr}년, ${R.kind === 'hall' ? '사랑방' : R.kind === 'park' ? '공원 벤치' : '정류장 가는 길'}에서 매일 보는 이웃이 생겼어요. 그런 어르신이 ${b.iso - a.iso}명 늘어요.` : `${yr}년에도 하루 대부분을 집에서 보내요.` });
   out.push({ e: '🏪', who: `${nm()} (${40 + Math.floor(r() * 18)}세, 골목 가게 사장)`, now: `골목 가게 매출 지수 ${b.shop.toFixed(0)}, 원룸 월세 ${Math.round(b.rent / 10000)}만원 동네예요.`, then: shop >= 0.5 ? `${yr}년, 지나가는 손님이 늘어 매출이 ${shop.toFixed(1)}% 올랐어요.${rent >= 5000 ? ` 대신 가게 임대료 재계약이 걱정이에요.` : ''}` : `${yr}년, 매출은 거의 그대로예요.` });
   return out;
+}
+
+// ===== 전국 17개 시도 대표 동네 만약에 모형 (korea-demography.json + economy/national.json) =====
+const PROV_PATTERNS = [
+  [/서울/, '서울'], [/부산|해운대|광안리|서면|자갈치|센텀/, '부산'], [/대구|동성로|수성구|동대구/, '대구'],
+  [/인천|송도|부평|영종|강화/, '인천'], [/광주광역시|광주\s|광주송정|상무지구/, '광주'], [/대전|유성|둔산/, '대전'],
+  [/울산|태화강/, '울산'], [/세종/, '세종'],
+  [/경기|수원|성남|판교|분당|고양|일산|용인|부천|안양|화성|동탄|평택|의정부|파주|김포|구리|남양주|하남|과천|광명|양평|가평/, '경기'],
+  [/강원|강릉|속초|춘천|원주|평창|양양|인제|동해|삼척/, '강원'],
+  [/충북|충청북|청주|충주|제천|단양|오송/, '충북'],
+  [/충남|충청남|천안|아산|공주|보령|서산|당진|논산/, '충남'],
+  [/전북|전라북|전주|군산|익산|남원|정읍/, '전북'],
+  [/전남|전라남|여수|순천|목포|나주|광양|담양|해남/, '전남'],
+  [/경북|경상북|경주|포항|안동|구미|김천|영주|울릉|독도/, '경북'],
+  [/경남|경상남|창원|마산|진주|김해|양산|거제|통영/, '경남'],
+  [/제주|서귀포|한라산|성산/, '제주'],
+];
+const CAPITAL_SET = new Set(['서울', '인천', '경기']);
+const METRO_SET = new Set(['부산', '대구', '광주', '대전', '울산', '세종']);
+
+/** 지명 또는 위경도에서 korea-demography.json 17개 시도 번호를 찾는다. 못 찾으면 -1 */
+export function detectProvince(koreaDemo, provOrCoord) {
+  const provs = koreaDemo?.provinces || [];
+  if (!provs.length || !provOrCoord) return -1;
+  if (typeof provOrCoord === 'string') {
+    const s = provOrCoord.trim();
+    if (!s) return -1;
+    const direct = provs.indexOf(s);
+    if (direct >= 0) return direct;
+    for (const [re, name] of PROV_PATTERNS) if (re.test(s)) return provs.indexOf(name);
+    return -1;
+  }
+  const lat = +provOrCoord.lat, lon = +provOrCoord.lon, cents = koreaDemo.centroids || [];
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !cents.length) return -1;
+  let best = -1, bd = Infinity;
+  for (let i = 0; i < cents.length; i++) {
+    const d = Math.hypot((lat - cents[i][0]) * 111, (lon - cents[i][1]) * 88);
+    if (d < bd) { bd = d; best = i; }
+  }
+  return bd <= 180 ? best : -1;
+}
+
+/**
+ * 전국 17개 시도 대표 동네(반경 1 km 추정)에 시설 하나를 더했을 때의 가상 미래 (모형 추정).
+ * 입력: { koreaDemo, nationalEcon }, provOrCoord(시도명, 지명, 또는 {lat, lon}), kind, years(0..max).
+ */
+export function simulateRegion({ koreaDemo, nationalEcon } = {}, provOrCoord, kind, years = 10, site = { x: 0, z: 0 }) {
+  if (!koreaDemo?.scenarios?.baseline || !nationalEcon?.gu) return { ok: false, reason: '전국 인구, 경제 자료가 없어요.' };
+  if (!KINDS.some(k => k.id === kind)) return { ok: false, reason: '모르는 시설입니다.' };
+  const pi = detectProvince(koreaDemo, provOrCoord);
+  if (pi < 0) return { ok: false, reason: '한국 17개 시도 안에서만 실험할 수 있어요.' };
+
+  const sc = koreaDemo.scenarios.baseline, provName = koreaDemo.provinces[pi], pv = sc.prov[pi];
+  const eg = nationalEcon.gu[pi] || {};
+  const maxY = Math.max(0, sc.years.length - 1);
+  years = clamp(Math.round(Number.isFinite(+years) ? +years : 10), 0, maxY);
+
+  const isCap = CAPITAL_SET.has(provName), isMetro = METRO_SET.has(provName);
+  const res0 = isCap ? 18000 : isMetro ? 13500 : 7500;
+  const s65_0 = clamp(pv.share65[0] || 0.2, 0.05, 0.6);
+  const kidShare0 = clamp(0.052 - (s65_0 - 0.15) * 0.12, 0.015, 0.065);
+  const kids04_0 = res0 * kidShare0;
+  const aPub0 = isCap ? 0.28 : isMetro ? 0.26 : 0.22;
+  const commute0 = isCap ? 38 : isMetro ? 30 : 28;
+  const iso0 = res0 * s65_0 * (isCap ? 0.14 : isMetro ? 0.16 : 0.19);
+  const heatUnc0 = res0 * s65_0 * (isCap ? 0.18 : isMetro ? 0.22 : 0.30);
+  const kidsUnc0 = kids04_0 * 2.1 * (isCap ? 0.18 : isMetro ? 0.24 : 0.42);
+  const walk0 = isCap ? 28 : isMetro ? 25 : 22;
+  const rent0 = Math.max(200000, Math.round((nationalEcon.oneRoom0 || 640000) * (eg.rentRatio || 0.65)));
+
+  const A = ASSUME;
+  const info = {
+    gu: provName, kind, scope: 'region',
+    notes: [`${provName} 시도 통계(인구, 고령화, 월세 비율)로 맞춘 대표 동네 모형 추정입니다.`],
+  };
+  let dCommute = 0, dPub = 0, dIso = 0, dHeat = 0, dKidsUnc = 0, dWalk = 0, dStreet = 0, dShop = 0, dRent = 0, moveIn = 0, work = 0, hoursSaved = 0;
+
+  if (kind === 'bus') {
+    const save = isCap ? 4.2 : isMetro ? 5.0 : 6.5;
+    dCommute = -save * A.busSubwayShare;
+    dShop = A.busShop * 0.85; dRent = A.busRent * 0.8; dIso = -A.busIso * 0.85; dStreet = 0.02; dWalk = -Math.min(save, 4) * 0.35;
+    const riders = res0 * 0.52 * A.busSubwayShare * 0.5;
+    moveIn = Math.round(res0 * A.busMoveIn * 0.7);
+    info.station = `${provName} 중심역(가정)`; info.routeM = 2200; info.riders = Math.round(riders); info.riderSave = +save.toFixed(1);
+    hoursSaved = save * riders * 2 * 230 / 60;
+  } else if (kind === 'daycare') {
+    const wait = kids04_0 * Math.max(0, A.daycareTarget - aPub0);
+    const placed = Math.min(A.daycareSeats, wait);
+    info.waiting = Math.round(wait); info.placed = Math.round(placed);
+    dPub = kids04_0 > 0 ? placed / kids04_0 : 0;
+    work = placed * A.parentReturn;
+    moveIn = Math.round(placed * A.daycareMoveIn);
+    dStreet = 0.01; dShop = 0.005;
+  } else if (kind === 'park') {
+    const have = isCap ? 0.75 : isMetro ? 0.8 : 0.65;
+    dWalk = A.parkWalkMin * A.parkUse * have;
+    dHeat = -A.parkHeat * have; dIso = -A.parkIso * have;
+    dRent = A.parkRent * 0.85; dShop = A.parkShop * 0.85; dStreet = 0.05 * have;
+  } else if (kind === 'hall') {
+    const pool = iso0 * A.hallJoin;
+    const fill = pool > A.hallCap ? A.hallCap / pool : 1;
+    info.members = Math.round(Math.min(pool, A.hallCap));
+    dIso = -A.hallJoin * fill; dHeat = -A.hallHeat * 0.75; dShop = A.hallShop; dStreet = 0.015; dWalk = 1.5;
+  } else if (kind === 'clinic') {
+    const cov = kidsUnc0 * 0.8;
+    info.kidsCovered = Math.round(cov);
+    dKidsUnc = -0.8; dStreet = 0.01;
+    moveIn = Math.round(cov * A.clinicMoveIn);
+    hoursSaved = cov * A.clinicVisits * A.clinicSaveMin / 60;
+  }
+  if (moveIn) info.moveIn = moveIn;
+
+  const out = { base: [], alt: [], years: [] };
+  const pop0 = pv.pop[0] > 0 ? pv.pop[0] : 1;
+  for (let t = 0; t <= years; t++) {
+    const yr = sc.years[t], r = ramp(t);
+    const popR = Math.max(0.2, pv.pop[t] / pop0);
+    const s65 = clamp(pv.share65[t] || s65_0, 0.05, 0.7);
+    const oldR = popR * (s65 / s65_0);
+    const kidR = popR * clamp((1 - s65) / Math.max(0.1, 1 - s65_0), 0.35, 1.3);
+    const makeRow = (on) => {
+      const q = on ? r : 0;
+      const res = Math.max(0, res0 * popR + moveIn * q);
+      const k04 = Math.max(0, kids04_0 * kidR * (1 + (kind === 'daycare' ? A.daycareBirth * q * Math.min(t, 5) / 5 : 0)) + moveIn * q * (kind === 'daycare' ? 0.33 : 0.15));
+      const pubShare = clamp(aPub0 + dPub * q, 0, 1);
+      const commute = Math.max(5, commute0 + dCommute * q);
+      const iso = Math.max(0, iso0 * oldR * Math.max(0, 1 + dIso * q));
+      const heatUnc = Math.max(0, heatUnc0 * oldR * Math.max(0, 1 + dHeat * q));
+      const kidsUnc = Math.max(0, kidsUnc0 * kidR * Math.max(0, 1 + dKidsUnc * q));
+      const walk = Math.max(1, walk0 + dWalk * q);
+      const street = Math.max(0, 100 * popR * (1 + dStreet * q + dShop * q * 0.5));
+      const shop = Math.max(0, 100 * Math.pow(Math.max(0, popR * (res / Math.max(1, res0 * popR))), 0.6) * (1 + dShop * q));
+      const rent = Math.max(100000, rent0 * (1 + dRent * q));
+      return {
+        year: yr, res: Math.round(res), kids04: Math.round(k04), pubShare, commute,
+        iso: Math.round(iso), heatUnc: Math.round(heatUnc), kidsUnc: Math.round(kidsUnc), walk,
+        street, shop, rent, work: on ? Math.round(work * r) : 0,
+      };
+    };
+    out.years.push(yr); out.base.push(makeRow(false)); out.alt.push(makeRow(true));
+  }
+  info.hoursSaved = Math.round(hoursSaved * ramp(years));
+  return { ok: true, kind, site, gu: provName, scope: 'region', info, ...out, fiction: FICTION };
 }
