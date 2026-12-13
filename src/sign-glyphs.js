@@ -71,6 +71,7 @@ function makeAtlas() {
     get count() { return next; },
     // 글자 칸 번호(slot)와 진행폭(칸 단위)을 돌려줍니다
     glyph(ch) {
+      if (typeof ch !== 'string' || !ch || /^[\u0000-\u001f\u007f]$/.test(ch)) return 0;
       let s = map.get(ch);
       if (s !== undefined) return s;
       if (next >= rows * COLS) { if (rows >= MAX_ROWS) return 0; grow(); }
@@ -92,11 +93,22 @@ function makeAtlas() {
     solidUv(out) { out[0] = 32 / W; out[1] = 32 / (MAX_ROWS * GLYPH_CELL); return out; },
     get vScale() { return MAX_ROWS / rows; },
     flush() { if (dirty) { tex.needsUpdate = true; dirty = false; return true; } return false; },
+    dispose() {
+      tex.dispose();
+      map.clear();
+      if (cv) { cv.width = cv.height = 0; cv = null; }
+      g = null;
+    },
   };
 }
 
 export function getSignAtlas() {
   return atlas ||= makeAtlas();
+}
+
+export function disposeSignAtlas() {
+  if (atlas) { atlas.dispose(); atlas = null; }
+  if (sharedMat) { sharedMat.dispose(); sharedMat = null; }
 }
 
 const SG_VERT = ['#include <common>\nattribute float aSgEm;\nvarying float vSgEm,vSgPh;\nuniform float uSgVScale;', '#include <begin_vertex>\nvSgEm=aSgEm;vSgPh=fract(sin(dot(floor(position.xz*.25),vec2(12.9898,78.233)))*43758.5453);', '#include <uv_vertex>\n#ifdef USE_MAP\nvMapUv.y*=uSgVScale;\n#endif'];

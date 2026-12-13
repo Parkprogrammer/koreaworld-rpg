@@ -2,20 +2,25 @@
 // 평탄 좌표 배열 P = [x0, z0, x1, z1, ...] (닫힘 정점 중복 없음)
 
 export function polygonArea(P) {
+  if (!P || P.length < 6) return 0;
   let s = 0;
   for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) s += P[j] * P[i + 1] - P[i] * P[j + 1];
-  return Math.abs(s * 0.5);
+  return Number.isFinite(s) ? Math.abs(s * 0.5) : 0;
 }
 
 export function polygonPerimeter(P) {
+  if (!P || P.length < 4) return 0;
   let s = 0;
   for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) s += Math.hypot(P[i] - P[j], P[i + 1] - P[j + 1]);
-  return s;
+  return Number.isFinite(s) ? s : 0;
 }
 
 function convexHull(P) {
+  if (!P || P.length < 2) return [];
   const pts = [];
-  for (let i = 0; i < P.length; i += 2) pts.push([P[i], P[i + 1]]);
+  for (let i = 0; i + 1 < P.length; i += 2) {
+    if (Number.isFinite(P[i]) && Number.isFinite(P[i + 1])) pts.push([P[i], P[i + 1]]);
+  }
   pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
   if (pts.length < 3) return pts;
   const cr = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
@@ -29,10 +34,11 @@ function convexHull(P) {
 // 최소 면적 외접 사각형 (회전 캘리퍼스): { cx, cz, w(축 방향 길이), d(직교 폭), yaw(라디안, w축이 +X에서 회전한 각), minWidth }
 export function minAreaRect(P) {
   const H = convexHull(P);
-  if (H.length < 3) {
-    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
-    return { cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, w: x1 - x0, d: z1 - z0, yaw: 0, minWidth: Math.min(x1 - x0, z1 - z0) };
+  if (!H.length) return { cx: 0, cz: 0, w: 0, d: 0, yaw: 0, minWidth: 0 };
+  if (H.length === 1) return { cx: H[0][0], cz: H[0][1], w: 0, d: 0, yaw: 0, minWidth: 0 };
+  if (H.length === 2) {
+    const dx = H[1][0] - H[0][0], dz = H[1][1] - H[0][1];
+    return { cx: (H[0][0] + H[1][0]) / 2, cz: (H[0][1] + H[1][1]) / 2, w: Math.hypot(dx, dz), d: 0, yaw: Math.atan2(dz, dx), minWidth: 0 };
   }
   let best = null, minWidth = Infinity;
   for (let i = 0; i < H.length; i++) {
@@ -62,7 +68,9 @@ export function minAreaRect(P) {
 export const SLIVER_RULES = { minWidth: 2.5, minArea: 12, minThickness: 1.25, slenderH: 10, slenderRatio: 12 };
 
 export function sliverReason(P, h, R = SLIVER_RULES) {
-  if (!P || P.length < 6) return 'degenerate';
+  if (!P || P.length < 6 || P.length % 2 !== 0) return 'degenerate';
+  for (let i = 0; i < P.length; i++) if (!Number.isFinite(P[i])) return 'degenerate';
+  if (h != null && !Number.isFinite(h)) return 'degenerate';
   const A = polygonArea(P);
   if (A < R.minArea) return 'area';
   const { minWidth } = minAreaRect(P);

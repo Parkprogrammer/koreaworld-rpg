@@ -2,27 +2,44 @@
 import * as THREE from './three-ns.js';
 
 const TYPE_SIZE = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 };
+const COMP_MAP = { 5126: [Float32Array, 4], 5123: [Uint16Array, 2], 5125: [Uint32Array, 4], 5121: [Uint8Array, 1], 5122: [Int16Array, 2] };
 
 function readAccessor(json, bin, idx) {
-  const acc = json.accessors[idx];
-  const bv = json.bufferViews[acc.bufferView];
-  const comps = TYPE_SIZE[acc.type] || 1;
+  const acc = json?.accessors?.[idx];
+  if (!acc) throw new Error(`Missing glTF accessor ${idx}`);
+  const bv = json?.bufferViews?.[acc.bufferView];
+  if (!bv) throw new Error(`Missing glTF bufferView ${acc.bufferView}`);
+  const info = COMP_MAP[acc.componentType];
+  if (!info) throw new Error(`Unsupported glTF componentType ${acc.componentType}`);
+  const [Ctor, bpe] = info;
+  const comps = acc.componentType === 5122 ? 4 : (TYPE_SIZE[acc.type] || 1);
   const off = (bv.byteOffset || 0) + (acc.byteOffset || 0);
   const count = acc.count * comps;
-  const ct = acc.componentType;
-  if (ct === 5126) return new Float32Array(bin.buffer, bin.byteOffset + off, count).slice();
-  if (ct === 5123) return new Uint16Array(bin.buffer, bin.byteOffset + off, count).slice();
-  if (ct === 5125) return new Uint32Array(bin.buffer, bin.byteOffset + off, count).slice();
-  if (ct === 5121) return new Uint8Array(bin.buffer, bin.byteOffset + off, count).slice();
-  if (ct === 5122) return new Int16Array(bin.buffer, bin.byteOffset + off, acc.count * 4).slice(); // quantized xyz + palette index (stride 8)
-  throw new Error(`Unsupported glTF componentType ${ct}`);
+  const byteLen = count * bpe;
+  if (!(acc.count >= 0) || off < 0 || off + byteLen > bin.byteLength) {
+    throw new Error(`glTF accessor ${idx} out of bounds`);
+  }
+  const absOff = bin.byteOffset + off;
+  if (absOff % bpe !== 0) return new Ctor(bin.slice(off, off + byteLen).buffer);
+  return new Ctor(bin.buffer, absOff, count).slice();
 }
 
 function split(buf) {
+  if (!(buf instanceof ArrayBuffer) || buf.byteLength < 20) throw new Error('Truncated GLB header');
   const dv = new DataView(buf);
   if (dv.getUint32(0, true) !== 0x46546c67) throw new Error('Invalid GLB magic');
+  if (dv.getUint32(4, true) !== 2) throw new Error('Unsupported GLB version');
+  const total = dv.getUint32(8, true);
+  if (total < 20 || total > buf.byteLength) throw new Error('Truncated GLB body');
   const jLen = dv.getUint32(12, true);
-  return [JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jLen))), new Uint8Array(buf, 20 + jLen + 8, dv.getUint32(20 + jLen, true))];
+  if (dv.getUint32(16, true) !== 0x4e4f534a || 20 + jLen > buf.byteLength) throw new Error('Invalid GLB JSON chunk');
+  const json = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 20, jLen)));
+  const binOff = 20 + jLen;
+  if (binOff === buf.byteLength) return [json, new Uint8Array(0)];
+  if (binOff + 8 > buf.byteLength) throw new Error('Truncated GLB BIN header');
+  const bLen = dv.getUint32(binOff, true);
+  if (dv.getUint32(binOff + 4, true) !== 0x004e4942 || binOff + 8 + bLen > buf.byteLength) throw new Error('Invalid GLB BIN chunk');
+  return [json, new Uint8Array(buf, binOff + 8, bLen)];
 }
 
 // EXT_meshopt_compression(scripts/meshopt-lite-glbs.mjs): 번들 밖 디코더(public/lib)로 버퍼 뷰를 풀어 평범한 bin 하나로 만든다
@@ -44,14 +61,23 @@ export function parseGlbGeometries(buf, pre) {
   for (const m of json.meshes || []) {
     const p = m.primitives?.[0];
     if (!p) continue;
+    if (p.attributes?.POSITION == null) throw new Error(`glTF mesh ${m.name || ''} missing POSITION`);
     const g = new THREE.BufferGeometry();
     let pos = readAccessor(json, bin, p.attributes.POSITION);
     const x = m.extras;
     if (x?.pal) {
+      if (!Number.isFinite(x.q) || pos.length % 4 !== 0) throw new Error('Invalid GLB palette data');
       const n = pos.length / 4 * 3, P = new Float32Array(n), C = new Float32Array(n);
-      for (let i = 0, v; i < n; i++) v = (i / 3 | 0) * 4, P[i] = pos[v + i % 3] * x.q, C[i] = x.pal[pos[v + 3] * 3 + i % 3];
+      for (let i = 0, v; i < n; i++) {
+        v = (i / 3 | 0) * 4;
+        const pi = pos[v + 3] * 3 + i % 3;
+        if (pi < 0 || pi >= x.pal.length) throw new Error('GLB palette index out of bounds');
+        P[i] = pos[v + i % 3] * x.q;
+        C[i] = x.pal[pi];
+      }
       pos = P; g.setAttribute('color', new THREE.BufferAttribute(C, 3));
     }
+    for (let i = 0; i < pos.length; i++) if (!Number.isFinite(pos[i])) throw new Error('Non-finite GLB position');
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
     if (p.attributes.NORMAL != null) {
       g.setAttribute('normal', new THREE.BufferAttribute(readAccessor(json, bin, p.attributes.NORMAL), 3));
@@ -60,7 +86,8 @@ export function parseGlbGeometries(buf, pre) {
       g.setAttribute('uv', new THREE.BufferAttribute(readAccessor(json, bin, p.attributes.TEXCOORD_0), 2));
     }
     if (p.attributes.COLOR_0 != null) {
-      const acc = json.accessors[p.attributes.COLOR_0];
+      const acc = json.accessors?.[p.attributes.COLOR_0];
+      if (!acc) throw new Error(`Missing glTF accessor ${p.attributes.COLOR_0}`);
       const raw = readAccessor(json, bin, p.attributes.COLOR_0);
       const comps = TYPE_SIZE[acc.type] || 3;
       const denom = acc.componentType === 5123 ? 65535 : acc.componentType === 5121 ? 255 : 1;
@@ -85,7 +112,7 @@ export async function loadGlbGeometries(url) {
   if (!res.ok) throw new Error(`GLB HTTP ${res.status}: ${url}`);
   let buf = await res.arrayBuffer();
   // 빌드가 gzip으로 바꿔 둔 GLB(scripts/gzip-lite-glbs.mjs): 1f 8b로 시작하면 풀어서 읽는다
-  if (new Uint8Array(buf, 0, 2).join() == '31,139') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  if (buf.byteLength >= 2 && new Uint8Array(buf, 0, 2).join() == '31,139') buf = await new Response(new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
   const pre = split(buf);
   return parseGlbGeometries(0, pre[0].extensionsUsed?.includes('EXT_meshopt_compression') ? await unpack(...pre) : pre);
 }

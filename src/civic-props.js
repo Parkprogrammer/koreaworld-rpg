@@ -21,9 +21,12 @@ const rect4 = (x, z, a, b, ux, uz) => [[1, 1], [-1, 1], [-1, -1], [1, -1], [0, 0
 // 반환 [{ x, y, z, yaw, s:[w,h,d], col }]
 export const placeCivic = o => run(placeCivicSteps(o));
 // 인자 이름 = 공용 compute ctx 이름(coll,blds,H*ter) → compute에 함수 그대로
-export function* placeCivicSteps({ coll: list, own, H: heightAt, rd, bAt, pg = [] }) { // nr(근처 청크만 담 계산) 제거, 담은 항목 반경 200m로만 거름(배치 결과 같음, 바이트)
+export function* placeCivicSteps({ coll: list, own, H: heightAt, rd, bAt, pg = [] } = {}) { // nr(근처 청크만 담 계산) 제거, 담은 항목 반경 200m로만 거름(배치 결과 같음, 바이트)
+  if (!Array.isArray(list) || typeof heightAt !== 'function') return [];
   // 워커 grid25와 같은 25m 칸,경계 상자(도로 ±폭/2, 여유 2m 조회도 워커처럼 이 상자로만)
-  const out = [], onRoad = yield* roadIndex(own, 7, 25);
+  const out = [], onRoad = yield* roadIndex(Array.isArray(own) ? own : [], 7, 25);
+  rd ||= () => false;
+  bAt ||= () => [];
   // 리뷰 Q24 P1: 경계 상자 = ±(a + b), 회전 사각의 축방향 반경(|a*ux| + |b*uz| ≤ a + b)을 늘 덮음. 고정 ±3m는 회전 조회대(반 3.1 × 1.6)의 상판 끝을 잘라 roofAt,push가 놓침
   // 충돌체 항목 공용(옥상 탑,골목 담): 회전 사각 a×b 반폭 풋프린트, 경계 상자 ±3m(탑 3.2m 정사각 대각 반 2.26,담 조각 반길이 ≤ 2 + 폭 0.3 안, 사전 거르기만, 판정은 pts), top*bx(지상 목록 _gNum 제외 표시),추가 키 e
   const cb = (x, z, a, b, ux, uz, top, bx, e) => ({ sl: list, sc: { pts: rect4(x, z, a, b, ux, uz).slice(0, 4).flat(), x0: x - (a += b), z0: z - a, x1: x + a, z1: z + a, top, bx, ...e } });
@@ -31,14 +34,22 @@ export function* placeCivicSteps({ coll: list, own, H: heightAt, rd, bAt, pg = [
   // rd = 공용 길 색인(c ≤ 9, 상자 ±(폭/2 + 0.3)), hi 7로 전과 같은 등급(c ≤ 7), 조회 여유 0, bAt = 이웃 3×3 건물 격자(부속,물탱크 제외)
   //   현관 방향 검사(onRoad 여유 2m)는 워커 grid25와 맞춘 이 청크 색인 그대로
   const inB = (x, z) => bAt(x, z).some(o => pip(x, z, o.pts)), free = R => !R.some(([x, z]) => rd(x, z, 0, 7) || inB(x, z)); // inB: free 건물 검사와 k=2 앞쪽 탐침 공용(free 판정 같음)
-  const add = (x, y, z, w, h, d, col, ux = 1, uz = 0, r, e) => out.push({ x, y, z, yaw: Matan2(-uz, ux), s: [w, h, d], col, r, ...e }); // r: 항목별 설치 반경(담장 200m, 없으면 레이어 반경, undefined 키는 다른 항목 배치,JSON 무관)
+  const add = (x, y, z, w, h, d, col, ux = 1, uz = 0, r, e) => {
+    if (Number.isFinite(x) && Number.isFinite(y) && Number.isFinite(z) && Number.isFinite(w) && Number.isFinite(h) && Number.isFinite(d)) {
+      out.push({ x, y, z, yaw: Matan2(-uz, ux), s: [w, h, d], col, r, ...e });
+    }
+  }; // r: 항목별 설치 반경(담장 200m, 없으면 레이어 반경, undefined 키는 다른 항목 배치,JSON 무관)
   let nb = 0;
   for (const b of list) { // k 없는 항목(부속,물탱크,탑 충돌체)은 아래 178 >> undefined & 1 = 0으로 빠짐 → 전 B 필터와 같음(nb는 그 뒤에서 셈)
-    const k = b.k;
+    const k = b?.k;
     if (!(182 >> k & 1)) continue; // k = 1(아파트, [B23]),2([BLDG-A26] 단독주택 담만),4,5,7
     if (++nb % 4 === 0) yield;
-    const P = b.pts, [cx, cz, s, n, gs, gmin] = ring(P, heightAt);
-    const top = b.top - (b.ridge ? b.ridge[4] : 0), gc = heightAt(cx, cz), r2 = rnd(Mround(cz * 5), Mround(cx * 2));
+    const P = b.pts;
+    if (!P || P.length < 6 || !Number.isFinite(b.top)) continue;
+    const [cx, cz, s, n, gs, gmin] = ring(P, heightAt);
+    const top = b.top - (b.ridge ? b.ridge[4] : 0), gc = heightAt(cx, cz);
+    if (!Number.isFinite(cx) || !Number.isFinite(cz) || !Number.isFinite(top) || !Number.isFinite(gc) || !Number.isFinite(gs) || !Number.isFinite(gmin)) continue;
+    const r2 = rnd(Mround(cz * 5), Mround(cx * 2));
     const h = top - Mmin(gs / n, gc), glass = (k == 7 && h >= 20 && r2 < 0.3) || (h >= 40 && r2 < 0.6);
     if (k == 5) {
       if (h < 6 || h >= 25 || r2 >= 0.6) continue;
@@ -114,7 +125,8 @@ export function* placeCivicSteps({ coll: list, own, H: heightAt, rd, bAt, pg = [
   //   지면 +1m 넘어야 roofAt을 보므로 1m 초과, 점프 최고 1.225m 상승 중 착지), 반대쪽 긴 변 철봉(기둥 2 + 1.8m 봉). 골대,조회대,철봉 단위마다 전체 자리 free(길,건물 밖, 반쪽 골대 없음)
   //   색 = 캐노피 AC,W5[0] 재사용, 같은 InstancedMesh(DC 0)
   let Q;
-  for (const [mx, mz, t, L, g, n] of pg) {
+  for (const [mx, mz, t, L, g, n] of Array.isArray(pg) ? pg : []) {
+    if (!Number.isFinite(mx) || !Number.isFinite(mz) || !Number.isFinite(t) || !Number.isFinite(L) || !Number.isFinite(g)) continue;
     const ux = Math.cos(t), uz = Math.sin(t), at = (p, k) => [mx + p * ux - k * uz, mz + p * uz + k * ux], F = (p, k, w, D, R = rect4(...at(p, k), w, D, ux, uz)) => free(R) && R.map(q => heightAt(...q)), put = (p, k, w, h, D, c, y = 0, C, T, G) => { const [x, z] = at(p, k); G ??= heightAt(x, z); T && (h = T - G); add(x, G + y, z, w, h, D, c, ux, uz, 0, C && cb(x, z, w / 2 + .1, D / 2 + .1, ux, uz, G + y + h, x)); };
     // 경사 보정(리뷰 Q24 P2): put의 G = 밑면 지반(생략 시 그 자리 heightAt, 0이면 y가 절대 높이), T = 윗면 절대 높이(주면 높이 h = T − G)
     //   F = 자리 free면 그 사각 rect4 9표본 지반 배열(아니면 false). 골대 = 두 기둥은 각자 지반에서 시작(묻힘,뜸 없음), 기둥 끝,가로대 = 골대 자리 사각(±3.8) 최고 지반 + 2.44 → 두 기둥 끝이 가로대에 닿음(낮은 쪽 기둥이 더 김)
@@ -145,7 +157,7 @@ export function createCivicProps(o) {
   };
   return createStreetProps({
     ...o, geometry: buildGeometry(true), maxCount: 4800, /* [BLDG-A5ak,A5al] 주차 구획선 몫, 전 청크 최악 장면 추정 1,776(반경 안 청크 중심 합)~3,432(청크 반대각 여유 포함), 캐노피 등 기존만으로도 보수 추정 1,610이라 옛 1600은 잘릴 수 있음 */ radius: [850, 520], move: 80, /* [BLDG-A22] 담장 표시 200m + 청크 반대각 354m */ target: 'coll', // 아파트 캐노피(판+기둥 = 3개) 수용, 개포 최악 ~880, 인스턴스당 76B(1600 → 122KB)
-    compute: c => placeCivicSteps({ ...c, pg: o.manifest.playgrounds?.[c.tx + ',' + c.tz] }), // 운동장 표(빌드 단계)
+    compute: c => placeCivicSteps({ ...c, pg: o.manifest?.playgrounds?.[c.tx + ',' + c.tz] }), // 운동장 표(빌드 단계)
     onRebuild: sync,
     onDispose: () => sync([]), // 래퍼 대신 옵션(메시 해제 뒤 충돌 목록 정리, 순서 무관)
   });
