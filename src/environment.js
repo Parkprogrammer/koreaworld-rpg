@@ -104,7 +104,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 밤에는 오늘 20:12의 달(src/sun-pos.js nightMoon): 떠 있으면 달빛이 그 방향에서, 밝기는 달의 밝은 비율 따라(그믐 0.4, 보름 1)
     const rs = ll && presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1]) : null;
     const p = rs ? { ...p0, phi: rs.phi, theta: rs.theta } : mn ? { ...p0, lightPhi: mn.lightPhi ?? p0.lightPhi, lightTheta: mn.theta ?? p0.theta, moonK: mn.k } : p0;
-    sunAt = { lat: ll?.[0], day: Math.floor((Date.now() + 9 * 36e5) / 864e5), real: !!(rs || mn), alt: rs?.alt, az: rs?.az, moon: mn };
+    sunAt = { lat: ll?.[0], lon: ll?.[1], day: Math.floor((Date.now() + 9 * 36e5) / 864e5), real: !!(rs || mn), alt: rs?.alt, az: rs?.az, moon: mn };
     sunDir.setFromSphericalCoords(1, d2r(p.phi), d2r(p.theta));
     su.sunPosition.value.copy(sunDir);
     if (p.lightPhi !== undefined) sunDir.setFromSphericalCoords(1, d2r(p.lightPhi), d2r(p.lightTheta ?? p.theta));
@@ -154,12 +154,12 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     envO = 0; if (ocv > 0) setOvercast(ocv, true);
     return p0;
   }
-  // 날이 바뀌거나 위도가 0.3도(약 33 km) 넘게 바뀌면 해 방향을 다시 잡는다 (30초마다 확인)
+  // 날이 바뀌거나 위도, 경도가 0.3도(약 30 km) 넘게 바뀌면 해 방향을 다시 잡는다 (30초마다 확인)
   let sunAt = null, sunT = 0, curP = null;
   function sunCheck() {
     let ll = null; try { ll = here?.(); } catch { return; }
-    if (!ll || !sunAt || !Number.isFinite(ll[0])) return;
-    if (Math.floor((Date.now() + 9 * 36e5) / 864e5) !== sunAt.day || !Number.isFinite(sunAt.lat) || Math.abs(ll[0] - sunAt.lat) > .3) applyTod(todIndex);
+    if (!ll || !sunAt || !Number.isFinite(ll[0]) || !Number.isFinite(ll[1])) return;
+    if (Math.floor((Date.now() + 9 * 36e5) / 864e5) !== sunAt.day || !Number.isFinite(sunAt.lat) || !Number.isFinite(sunAt.lon) || Math.abs(ll[0] - sunAt.lat) > .3 || Math.abs(ll[1] - sunAt.lon) > .3) applyTod(todIndex);
   }
 
   // 비,눈 오는 날 흐린 하늘: 구름 덮개,탁도를 올리고 햇빛을 줄이고 하늘 채움광을 늘려 그림자를 지우고, 안개를 같은 밝기의 회색으로.

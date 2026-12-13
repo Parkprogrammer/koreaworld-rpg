@@ -7,6 +7,8 @@ export const SEASON_RULES = [
   ['sea-fog', /^(부산|인천)$/, [4, 5, 6, 7], ['morning'], 'haze', '🌫️', '바다 안개 낀 아침'],
   ['summer-haze', /^대구$/, [6, 7, 8], ['noon'], 'haze', '🥵', '한여름 더위 아지랑이'],
   ['gangwon-snow', /^강원 /, [12, 1, 2], null, 'snow', '❄️', '겨울 눈'],
+  ['jeju-wind', /^제주 /, [11, 12, 1, 2, 3], null, 'wind', '🌬️', '겨울 바닷바람'],
+  ['jangma-rain', /^(광주|전남 |전북 |경남 |제주 )/, [6, 7], ['sunset'], 'rain', '🌧️', '장마 소나기'],
 ];
 
 export const kstMonth = (now = Date.now()) => new Date(now + 9 * 36e5).getUTCMonth() + 1;

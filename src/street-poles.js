@@ -68,7 +68,9 @@ export function* placePolesSteps({ roads, index = roads, heightAt, isBlocked, ma
         const endNear = (ex, ez, s) => Mhypot(ex - x, ez - z) < J && !(Mabs(s.ux * uz - s.uz * ux) < 0.26 && ends.some(e => Mhypot(e[0] - ex, e[1] - ez) < 0.5));
         if (near(qx, qz, J, s => s.r !== r && (Mabs(s.ux * uz - s.uz * ux) > 0.26 && dist(qx, qz, s) < J || s.e0 && endNear(s.ax, s.az, s) || s.e1 && endNear(s.bx, s.bz, s)))) continue;
         if (isBlocked(x, z)) continue;
-        const p = { x, y: heightAt(x, z), z, yaw: Matan2(-nz, nx), tr: hash(x, z) < 0.25 };
+        const y = heightAt(x, z);
+        if (!Number.isFinite(y)) continue;
+        const p = { x, y, z, yaw: Matan2(-nz, nx), tr: hash(x, z) < 0.25 };
         if (last && Mhypot(x - last.x, z - last.z) <= 45) p.prev = last; // 전선 쌍(생략된 후보가 끼면 70m라 자동으로 끊김)
         out.push(last = p);
       }

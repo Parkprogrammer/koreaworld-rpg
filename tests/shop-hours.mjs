@@ -112,7 +112,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(sold(1).includes('붕어빵 3개') && sold(1).includes('군고구마') && !sold(1).includes('찐 옥수수'));
   assert.ok(sold(8).includes('찐 옥수수') && !sold(8).includes('붕어빵 3개') && sold(8).includes('떡볶이'));
   assert.ok(Array.from({ length: 12 }, (_, i) => sold(i + 1).length).every(n => n >= 2), 'something to eat every month');
-  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)\)/);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)/);
   console.log('[PASS] seasonal street food');
 }
 // 영화 관람권: 평일 14,000원, 주말과 공휴일 15,000원 (J.dayPrice, 가게 카드 buy)
@@ -134,4 +134,24 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(ci, /af = ageFare\(nt \? 'busNight' : 'bus'\)/);
   assert.match(ci, /const f = waitBus\.f \?\? J\.fare\.bus;/, 'a free ride is not charged the adult fare');
   console.log('[PASS] fares by age');
+}
+// 나이별 값: 의원 본인부담(65세 이상 1,700원, 6세 미만 3,500원), 예방주사(12세 이하, 65세 이상 무료) (J.agePrice, 가게 카드 buy)
+{
+  const P = J.agePrice, names = J.menu.hosp.map(r => r[0]);
+  for (const n of Object.keys(P)) if (n !== 'note') assert.ok(names.includes(n), n);
+  assert.deepEqual(P['진료 받기 (본인부담금)'], { baby: 3500, elder: 1700 }); assert.equal(P['예방주사'].child, 0);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /\[name, agePrice\(name, dayPrice\(name, n0\)\), fx\]/);
+  console.log('[PASS] prices by age');
+}
+// 청소년보호법: 만 19세 미만은 술을 사지 못하고, PC방, 노래방은 22시~9시 출입 금지, 술집은 못 들어감 (J.minor, 깃든 시민의 나이)
+{
+  const M = J.minor, ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
+  const drinks = new Set([...Object.values(J.menu), ...Object.values(J.board)].filter(Array.isArray).flat().map(r => r[0]).filter(n => /맥주|소주|막걸리|와인|하이볼/.test(n)));
+  assert.deepEqual([...drinks].sort(), [...M.drinks].sort(), 'every drink on the menus is listed');
+  assert.deepEqual(M.night, [22, 9]); assert.deepEqual(M.nightKinds, ['pc', 'kara']);
+  assert.ok(J.t.minorNight.includes('{a}') && J.t.minorPub);
+  assert.match(ci, /const minor = \(\) => \{ const a = \+g\.npc\?\.\(\)\?\.life\?\.n\?\.age; return a >= 0 && a < 19; \};/);
+  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && noDrink\(name\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\)\)/);
+  assert.ok(ci.indexOf("if (minor() && k === 'pub')") < ci.indexOf('if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);'), 'checked before entering');
+  console.log('[PASS] youth protection');
 }

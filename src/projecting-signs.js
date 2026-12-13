@@ -14,6 +14,29 @@ import { getSh } from './streamer.js';
 // 상수는 지역 const(최소화 때 숫자로 접힘), 객체는 도구,검사용 export(번들에서 안 쓰이면 제거됨)
 // 숫자 상수는 쓰는 곳에 같은 리터럴로 바꿈(번들 gzip 절감, 값,연산 순서 같아 결과 비트 동일), 아래 객체가 이름,값 표(도구,문서용, 번들에선 tree-shake로 빠짐)
 export const PSIGN = { SHOP_H: 4.2, W: 0.6, T: 0.25, GAP: 0.15, H0: 1.5, H1: 3, CORNER: 0.9, MAX_H: 25, ROAD_PAD: 0.3, P: 0.7 };
+// 한국 동네 상가 돌출 간판 일반 업종 12종 [업종명, 바탕색, 글자색, 주층(1=1층, 2=2~4층), 심야 점등] (실제 개별 상호 아님, 추정)
+export const SIGN_CATEGORIES = [
+  ['약국', '#ffffff', '#1b7a3d', 1, 1],
+  ['치과', '#f5f8fc', '#1a4f8b', 2, 0],
+  ['한의원', '#f7f2e8', '#4a3520', 2, 0],
+  ['미용실', '#242933', '#f5f0e6', 2, 0],
+  ['부동산', '#1e4e8c', '#ffffff', 1, 0],
+  ['카페', '#2b2420', '#f6e7c8', 1, 1],
+  ['분식', '#d94826', '#fff9eb', 1, 1],
+  ['세탁', '#e8f3fb', '#1d5b96', 1, 0],
+  ['학원', '#1b3556', '#ffd659', 2, 1],
+  ['호프', '#1f1c24', '#ffbe3d', 2, 1],
+  ['당구장', '#14523a', '#ffffff', 2, 1],
+  ['노래방', '#29173b', '#ff6eb4', 2, 1],
+];
+export function pickSignCategory(x, z, floor = 2) {
+  const pool = SIGN_CATEGORIES.filter(c => c[3] === (floor <= 1 ? 1 : 2));
+  const list = pool.length ? pool : SIGN_CATEGORIES;
+  return list[(hash(x * 0.73, z * 0.91) * list.length | 0) % list.length];
+}
+// 야간 발광 세기: 낮(0.04) -> 0.006, 노을(0.52) -> 1.08, 밤(1.15) -> 5.29 (상가 shopGlow 제곱 비례)
+export const signNightGlow = s => { const v = Math.max(0, Number(s) || 0); return v * v * 4; };
+
 // 순수 배치(three 비의존, 노드 검사용)
 //  faces: [{ ax, az, bx, bz, st, nx, nz, col:[r,g,b] }] (상가 띠 면), blds: 충돌체 건물({pts,x0,z0,x1,z1,top}), roads: roadSegs
 //  반환: [{ x, y, z, yaw, h, col }], 로컬 +X = 벽 바깥 법선, y = 간판 밑면
@@ -28,6 +51,7 @@ export function* placeSignsSteps({ shop, faces = facesFromShop(shop), blds, rd, 
   for (const f of faces) {
     if (++k % 8 === 0) yield;
     const L = Mhypot(f.bx - f.ax, f.bz - f.az);
+    if (L < 0.5) continue;
     const ux = (f.bx - f.ax) / L, uz = (f.bz - f.az) / L, mx = (f.ax + f.bx) / 2, mz = (f.az + f.bz) / 2;
     const own = bAt(mx - f.nx * 0.3, mz - f.nz * 0.3).find(b => pip(mx - f.nx * 0.3, mz - f.nz * 0.3, b.pts));
     if (!own || own.k > 6 || own.top - f.st > 20.8) continue; // 공공(k=7) 상가 띠 면(main 유리 1층 복원, B68)엔 창 간판,차양,돌출 간판 없음, main(de625302)엔 이 소품 자체가 없었고 9dce는 k=7 띠 제외
@@ -48,7 +72,7 @@ export function* placeSignsSteps({ shop, faces = facesFromShop(shop), blds, rd, 
     // 끝 검사(A5ai important 1, 가운데 한 점만 보던 탓에 9.3%가 차도 위,건물 속): 가운데 + 양끝(실제 반폭 = 안쪽 면 상자 0.27 × z 배율 / 2 = 0.54w − 0.324, 명목보다 8% 넓음)의
     // 바깥 끝(벽 앞 1.025m),벽쪽 끝(벽 앞 0.1m) 4점 모두 차도 밖,어느 건물 밖일 때만(대체된 워커 차양의 끝선 검사와 같은 취지)
     //   같은 판 메시를 납작하게(로컬 X = 법선, 판 x 0.15~0.75 × 1.7 → 원점을 벽 안쪽 0.25m로(판 뒷면이 벽 앞 5mm) 옮겨 판 뒷면 = 벽, 철물은 벽 속)
-    for (let w = L / Mround(L / 4.5), t = w / 2, X, Z; t < L; t += w)
+    for (let w = L / Mmax(1, Mround(L / 4.5)), t = w / 2, X, Z; t < L; t += w)
       hash(X = f.ax + ux * t + f.nx, Z = f.az + uz * t + f.nz) < 0.4 && H(X, Z) < f.st - 3.8 && [[0, 0], [0.025, 1], [0.025, -1], [-0.9, 1], [-0.9, -1]].every(([o, e]) => { const x = X + f.nx * o + ux * e * (0.54 * w - 0.324), z = Z + f.nz * o + uz * e * (0.54 * w - 0.324); return !overRoad(x, z) && !bAt(x, z).some(b => pip(x, z, b.pts)); }) &&
         out.push({ x: X - f.nx * 1.25, y: f.st - 1.5, z: Z - f.nz * 1.25, yaw: Matan2(-f.nz, f.nx), s: [1.7, 0.4, w * 4 - 2.4], col: f.col.map(v => 0.6 - v * 0.5) });
     // [SIGN-V] 글자 없는 추정 돌출 판은 뺌: 실제 상호가 적힌 돌출 세로 간판을 src/signs.js(fl 5)가 상가 자료로 그림
@@ -93,6 +117,6 @@ const psGlyph = s => {
     .replace('#include <lights_fragment_maps>', '').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + p[4]);
 };
 export const createProjectingSigns = o => createStreetProps({
-    ...o, material: Object.assign(Object.defineProperty(new THREE.MeshLambertMaterial({ vertexColors: true, lightMap: o.streamer.mats.shop.map }), 'lightMapIntensity', { get: () => o.streamer.mats.shop.emissiveIntensity ** 2 * 4 }), { onBeforeCompile: psGlyph, customProgramCacheKey: () => getSh()?.projSign ? 'psg3' : 'psg0' }), geometry: buildSignGeometry(), maxCount: 3000, /* [BLDG-A5w] 창 간판 포함 */ radius: [260, 180], move: 80, target: 'shop', col: 1,
+    ...o, material: Object.assign(Object.defineProperty(new THREE.MeshLambertMaterial({ vertexColors: true, lightMap: o.streamer?.mats?.shop?.map || null }), 'lightMapIntensity', { get: () => signNightGlow(o.streamer?.mats?.shop?.emissiveIntensity) }), { onBeforeCompile: psGlyph, customProgramCacheKey: () => getSh()?.projSign ? 'psg3' : 'psg0' }), geometry: buildSignGeometry(), maxCount: 3000, /* [BLDG-A5w] 창 간판 포함 */ radius: [260, 180], move: 80, target: 'shop', col: 1,
     compute: placeSignsSteps, // 항목 s = [1, h, 1](기본 write)
   });
