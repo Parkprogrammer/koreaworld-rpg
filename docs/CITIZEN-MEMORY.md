@@ -42,6 +42,20 @@ When a sidewalk position opens, the game can favour one person already out in th
 
 Each refresh gives priority to one returning resident. On weekends, members of the same household who are out in the same chunk can take the next free positions. Crowd limits and routes stay unchanged. You may still miss each other. Greetings reflect a lunch break, travel or errands. Memory stays with the player and is never sent to the population worker.
 
+## 이웃이 알려 준 길 / A neighbor's recommendation
+
+동네 시민에게 산책길을 묻고 길안내를 눌러 보세요. 홍대입구에 다녀온 뒤 대화창을 다시 열면 같은 이웃이 연남동 경의선숲길과 홍대 걷고싶은거리를 제안합니다. 어느 길을 고르느냐에 따라 안내 표식과 다음 대화가 달라집니다. 처음 이야기한 곳으로도 돌아갈 수 있습니다.
+
+Ask a local for a walking spot and tap Directions. After visiting Hongdae, open Nearby citizens again. Pick the old railway path in Yeonnam or Hongdae Walking Street. Your choice changes both the pin and the neighbor's next story. You can always return to the first spot.
+
+안내는 표식까지의 직선 방향과 거리입니다. 38m 안에서 도착을 기록합니다. 집과 같은 위치이거나 임시로 만든 공원은 추천에서 제외합니다. 다음 산책길과 거리는 첫 장소에서 직선 100m 이상 1.6km 이내의 지도 표식 중에서만 고릅니다. 조건에 맞는 장소가 없으면 선택지가 생기지 않습니다.
+
+The compass points straight to a pin and records arrival within 38 m. Home aliases and generated park placeholders are excluded. Follow-up choices depend on mapped places 100 to 1,600 m from the first pin in a straight line. Walking distance will vary.
+
+첫 추천지 보상은 플레이하는 인물과 좌표별로 한 번입니다. 다른 이웃이 같은 곳을 추천해도 방문 기억만 새로 남습니다. 좌표는 소수점 다섯 자리로 반올림해 192개까지 별도로 보관하고, 가득 차면 지급을 멈춥니다.
+
+Each playable identity earns the original reward once per first destination. A new guide to the same place keeps their own memory. The separate ledger holds up to 192 coordinate pairs rounded to five decimals. When full, it stops awarding new bonuses.
+
 ## 저장과 한도 / Storage and limits
 
 - 현재 플레이하는 인물마다 브라우저에 최근 192명의 기록을 저장합니다. 대화와 소문 수신 모두 기록을 갱신합니다. 기존 채팅 기록은 별도로 관리합니다.

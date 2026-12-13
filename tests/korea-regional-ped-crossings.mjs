@@ -7,6 +7,7 @@
 //  2. Wednesday 18:00, 4 min: citizens cross at the signal junctions; a crossing under a light starts only while that light shows walk
 //     for its direction, and on red people stand at the kerb (none moves 0.6 m toward the far side) and some wait
 //  3. a controlled walk past the player: keep a promised greeting until the crossing is clear
+//  4. a recommended walk to Hongdae: the named citizen's real pin, arrival, memory and body changes
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -89,11 +90,12 @@ T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
 const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: element, remove() {}, addEventListener() {}, blur() {} });
 globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
-globalThis.addEventListener = globalThis.removeEventListener = () => {};
+const events = new EventTarget();
+for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
 globalThis.innerWidth = 1280; globalThis.innerHeight = 720;
 for (const k of ['localStorage', 'sessionStorage']) Object.defineProperty(globalThis, k, { value: { getItem: () => null, setItem() {} }, configurable: true });
 const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } = THREE;
-globalThis.__koopLib = { THREE, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } };
+globalThis.__koopLib = { THREE, Dist, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3: { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } };
 const { createNpcManager } = await import('../public/npc/npc.js');
 // a camera for the citizens' out-of-view checks (borrowed people appear only where it does not look)
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, 1.7, st.pos.z); camera.lookAt(st.pos.x, 1.7, st.pos.z - 10); camera.updateMatrixWorld();
@@ -106,6 +108,30 @@ const { SIGNAL_FLAG } = await import('../src/traffic/index.js');
 const step = () => { npc.update(1 / 30, st.pos, env.tod, 'clear'); T.update(1 / 30, st.pos, null, npc); };
 const frames = async n => { for (let k = 0; k < n; k++) { step(); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 for (let i = 0; i < 10; i++) { await frames(30); await new Promise(r => setTimeout(r, 20)); }
+// The centre must already be walkable. The eight neighbours are built in slices,
+// so inspect the complete graph during the same timed walk without skipping any steps.
+assert.ok(npc.walkNets.some(n => n.tx === TX && n.tz === TZ && n.chs.some(c => c.n0.length || c.n1.length)),
+  'the centre has connected pavement after the original 300-frame warmup');
+// 2) 4 min of walking: wait on red, cross on green
+const S = new Map(), X2 = [];
+let redMove = 0, redStand = 0;
+for (let k = 0; k < 30 * 240; k++) {
+  if (k === 30 * 20) assert.equal(npc.walkNets.length, built.length, 'all nine tiles connected within 30 seconds');
+  step(); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
+  for (const a of npc.crowd || []) {
+    let s = S.get(a); if (!s) S.set(a, s = { xg: 0 });
+    const tx = a._tx, tz = a._tz, mx = (a.x + tx) / 2, mz = (a.z + tz) / 2;
+    if (a.xg) {
+      const L = T.pedLight(mx, mz);
+      if (!s.xg) Object.assign(s, { xg: 1, k0: k, x: a.x, z: a.z, L });
+      if (L && !T.pedGo(mx, mz, tx - a.x, tz - a.z) && !a.ab) { redStand++; const tl = Math.hypot(tx - s.x, tz - s.z) || 1; if (((a.x - s.x) * (tx - s.x) + (a.z - s.z) * (tz - s.z)) / tl > 0.6) redMove++; }
+    } else if (s.xg) {
+      s.xg = 0;
+      const L = T.pedLight(mx, mz);
+      X2.push({ L: !!L, go: !L || T.pedGo(mx, mz, tx - a.x, tz - a.z), w: (k - s.k0) / 30, len: Math.hypot(tx - a.x, tz - a.z) });
+    }
+  }
+}
 // 1) walk graph at the signal junctions
 const E = T.graph.edges.filter(e => e.kr && !e.dead), chs = npc.walkNets.flatMap(n => n.chs), Ls = [];
 for (const e of E) { const L = T.pedLight(e.pts[0], e.pts[1]); if (L && !Ls.includes(L) && Math.hypot(L[0] - X, L[1] - Z) < 350) Ls.push(L); }
@@ -132,25 +158,6 @@ assert.ok(Ls.length >= 8, `signal junctions found (${Ls.length})`);
 assert.ok(longN >= 4 && lit >= Math.max(4, Ls.length * 0.25), `crossing links at the signal junctions (${lit} of ${Ls.length}, wide ${longN / 2})`);
 assert.ok(Ls.every(L => L[6] & SIGNAL_FLAG.PED_LIGHT), 'regional signals carry a pedestrian light');
 console.log('[PASS] 1. crossing links at the signal junctions');
-// 2) 4 min of walking: wait on red, cross on green
-const S = new Map(), X2 = [];
-let redMove = 0, redStand = 0;
-for (let k = 0; k < 30 * 240; k++) {
-  step(); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
-  for (const a of npc.crowd || []) {
-    let s = S.get(a); if (!s) S.set(a, s = { xg: 0 });
-    const tx = a._tx, tz = a._tz, mx = (a.x + tx) / 2, mz = (a.z + tz) / 2;
-    if (a.xg) {
-      const L = T.pedLight(mx, mz);
-      if (!s.xg) Object.assign(s, { xg: 1, k0: k, x: a.x, z: a.z, L });
-      if (L && !T.pedGo(mx, mz, tx - a.x, tz - a.z) && !a.ab) { redStand++; const tl = Math.hypot(tx - s.x, tz - s.z) || 1; if (((a.x - s.x) * (tx - s.x) + (a.z - s.z) * (tz - s.z)) / tl > 0.6) redMove++; }
-    } else if (s.xg) {
-      s.xg = 0;
-      const L = T.pedLight(mx, mz);
-      X2.push({ L: !!L, go: !L || T.pedGo(mx, mz, tx - a.x, tz - a.z), w: (k - s.k0) / 30, len: Math.hypot(tx - a.x, tz - a.z) });
-    }
-  }
-}
 const lx = X2.filter(q => q.L), waited = lx.filter(q => q.w > 1);
 console.log(`[info] 4 min at 18:00: ${X2.length} crossings, ${lx.length} under a light (${lx.filter(q => q.len > 18.5).length} wide), ${waited.length} waited for walk (${waited.map(q => q.w.toFixed(1)).join(', ')} s); red standing samples ${redStand}, stepped out ${redMove}`);
 assert.ok(lx.length >= 3, `citizens cross at the signal junctions (${lx.length})`);
@@ -186,5 +193,65 @@ assert.equal(journal.recall(id).promise.wave, 0, 'the daily greeting was not spe
 walk(90);
 assert.ok(!walker._crossWalk && walker.wv > 0 && journal.recall(id).promise.wave > at, 'the greeting still happens after crossing');
 console.log('[PASS] 3. a promised greeting waits until the far pavement');
+
+// 4. Probe the same manager at controlled distances from a shared leisure anchor.
+// This exercises guidance and arrival, without claiming to test Seoul pathfinding.
+const storage = new Map();
+Object.assign(localStorage, { getItem: k => storage.get(k) ?? null, setItem: (k, v) => storage.set(k, String(v)), removeItem: k => storage.delete(k) });
+const { switchTo } = await import('../public/god/body.js');
+const [guide, neighbour] = npc.citizens.filter(n => n.age >= 19 && n.anchors.leisure?.label === '홍대입구');
+assert.ok(guide && neighbour && guide.uuid !== neighbour.uuid);
+const spot = guide.anchors.leisure;
+assert.deepEqual(neighbour.anchors.leisure, spot);
+const sx = (spot.lon - O.lon) * O.kx, sz = (O.lat - spot.lat) * O.kz;
+const west = m => { st.pos.x = sx - m; st.pos.z = sz; };
+const wallet = () => { const { won = 0, xp = 0 } = ldJ('seoulworld.quests.v1', {}); return [won, xp]; };
+const visited = n => npc.social.journal.recall(n.uuid)?.outing?.visited;
+const start = (n, m) => {
+  west(m);
+  const pin = npc.startSpot(n);
+  assert.equal(pin?.l, spot.label);
+  assert.ok(Math.hypot(pin.x - sx, pin.z - sz) < .01, `the pin is at Hongdae from ${m} m away`);
+};
+const arrive = () => { west(0); walk(1); assert.ok(!npc.ride, 'guidance ends at the pin'); };
+start(guide, 1200);
+west(660); walk(1);
+assert.ok(npc.ride && !visited(guide), 'the old 540 m cutoff cannot complete this walk');
+assert.deepEqual(wallet(), [0, 0]);
+switchTo('another-walker');
+assert.ok(!npc.ride, 'a pending walk belongs to the previous body');
+arrive();
+assert.deepEqual(wallet(), [0, 0]);
+start(guide, 40); arrive();
+assert.equal(visited(guide), spot.label);
+assert.deepEqual(wallet(), [5000, 90]);
+const friendship = npc.aff(guide.uuid);
+assert.ok(friendship > 0);
+start(guide, 0); arrive();
+start(guide, 40); arrive();
+start(neighbour, 1200); arrive();
+assert.equal(visited(neighbour), spot.label, 'each guide remembers the player');
+assert.deepEqual(wallet(), [5000, 90], 'neither revisits nor a second guide pay twice');
+const recommendation = npc.social.journal.recall(guide.uuid).outing;
+npc.social.journal.apply({ type:'outing', action:'walk', id:guide.uuid, at:Date.now(), origin:recommendation.origin });
+const pathPin = Dist.SEOUL_HERO_LANDMARKS.find(p => p.name === '연남동 경의선숲길');
+const pathTrip = npc.startSpot(guide);
+assert.equal(pathTrip?.l, pathPin.name);
+st.pos.x = (pathPin.lon - O.lon) * O.kx; st.pos.z = (O.lat - pathPin.lat) * O.kz;
+walk(1);
+assert.ok(!npc.ride && visited(guide) === pathPin.name, 'the chosen walk ends at the second real pin');
+assert.deepEqual(wallet(), [5000, 90], 'a follow-up walk adds a memory without another payment');
+switchTo('me');
+assert.ok(!visited(guide) && !visited(neighbour));
+assert.deepEqual(wallet(), [0, 90], 'cash is per body, experience is shared');
+start(guide, 1200); arrive();
+assert.deepEqual(wallet(), [5000, 180], 'this body earns its own first visit');
+switchTo('another-walker');
+assert.equal(visited(guide), pathPin.name);
+assert.equal(visited(neighbour), spot.label);
+assert.equal(npc.aff(guide.uuid), friendship, 'the first friendship survives a body swap');
+start(neighbour, 40); arrive();
+assert.deepEqual(wallet(), [5000, 180], 'a body swap cannot reset the first visit');
+console.log('[PASS] 4. Hongdae directions, repeated arrivals and body-specific friendships');
 console.log('=== KOREA REGIONAL PED CROSSINGS TESTS PASSED ===');
 process.exit(0);

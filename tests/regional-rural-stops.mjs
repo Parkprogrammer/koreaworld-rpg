@@ -1,7 +1,7 @@
 // 지방 마을 버스정류장(public/props-ext/korea-stops.js v 표시 + public/props/rural-stops.js) 검사, 실제 public/korea/bs_*.json 타일
 //  1. korea-stops: 화순 읍내와 외딴 정류장 둘레에서 넘긴 xs마다 v = 1 ⇔ 모든 bs_ 타일 정류장 중 400 m 안이 자기 포함 2곳 이하(따로 다시 셈), 읍내는 v 없는 정류장이 대부분, 목록 길이는 전과 같음(모든 정류장 그대로)
 //  2. src/props/bus-stops.js: v 정류장엔 서울식 유리 쉘터 없음, v 없는 정류장은 그대로(쉘터 수 = v 없는 반경 안 정류장 수)
-//  3. rural-stops: v 정류장마다 마을 쉘터 상자 15개(바닥,기둥 4,지붕,뒷벽,옆벽 2,의자,의자 다리 2,표지 기둥,판,띠), 뒷벽은 정류장 쪽(−tz, tx), 지붕은 길 쪽이 높음,
+//  3. rural-stops: v 정류장마다 마을 쉘터 상자 15개(바닥,기둥 4,지붕,뒷벽,옆벽 2,의자,등받이,의자 다리 2,표지 기둥,판), 뒷벽은 정류장 쪽(−tz, tx), 지붕은 길 쪽이 높음,
 //     표지 판은 길 쪽 앞, 번들 밖 소품 메시 이름(school-yards, civic-sites, church-lights, town-fronts, roof-life, metal-roofs, shop-fronts, apt-blocks, rural-stops),
 //     바닥 윗면 = 최고 지반 + 0.15, 반경 420 m(저사양 280 m), xsV가 바뀌면 다시 놓음, dispose. 번들 URL 적재: game.streetPoles.life
 import assert from 'node:assert/strict';
@@ -69,9 +69,46 @@ const { make } = await import('../public/props/rural-stops.js');
 const RS = make({ THREE, createStreetProps: sp.createStreetProps, mergeParts: sp.mergeParts, warm: sp.warm, run: sp.run });
 const H = (x, z) => 20 + 0.03 * (x - lone[0]) + 0.02 * (z - lone[1]);
 const near = (a, b, e = 1e-6) => Math.abs(a - b) < e;
+// 실제 타일의 방향과 기울어진 지반에서 지붕 좌표계로 기둥 윗면 네 모서리를 투영한다.
+function checkShelter(it, slim) {
+  const roof = it.find(o => o.p), pad = it[0], floor = pad.y + pad.s[1] / 2;
+  const rotation = o => new THREE.Quaternion().setFromEuler(new THREE.Euler(o.p, o.yaw, 0, 'YXZ'));
+  const posts = it.filter(o => near(o.s[0], 0.1) && near(o.s[2], 0.1));
+  assert.equal(posts.length, slim ? 2 : 4);
+  for (const post of posts) {
+    assert.ok(near(post.y - post.s[1] / 2, floor), 'post anchored on pad');
+    for (const x of [-0.05, 0.05]) for (const z of [-0.05, 0.05]) {
+      const corner = new THREE.Vector3(x, post.s[1] / 2, z).applyQuaternion(rotation(post))
+        .add(post).sub(roof).applyQuaternion(rotation(roof).invert());
+      assert.ok(Math.abs(corner.y) <= roof.s[1] / 2 + 1e-6, 'every post reaches the roof without protruding');
+      assert.ok(Math.abs(corner.x) < roof.s[0] / 2 && Math.abs(corner.z) < roof.s[2] / 2, 'under the canopy');
+    }
+  }
+  // 보행 충돌체 없는 장식에도 의자와 기둥 사이에 90 cm의 빈 공간이 보이도록 한다.
+  const x = slim ? 0.46 : 0.56;
+  const bay = new THREE.Box3(new THREE.Vector3(x, 0.01, -pad.s[2] / 2), new THREE.Vector3(x + 0.9, 1.95, slim ? 0.35 : 0.64));
+  for (const part of it) {
+    const centre = new THREE.Vector3().subVectors(part, pad).applyQuaternion(rotation(pad).invert());
+    centre.y = part.y - floor;
+    const bounds = new THREE.Box3().setFromCenterAndSize(centre, new THREE.Vector3(...part.s));
+    assert.ok(!bounds.intersectsBox(bay), 'clear waiting space beside the bench');
+  }
+}
+function checkSign(it) {
+  const plate = it.find(o => near(o.s[2], 0.6) && near(o.s[1], 0.45));
+  const pole = it.find(o => near(o.s[0], 0.08) && near(o.s[2], 0.08));
+  assert.ok(near(pole.y + pole.s[1] / 2, plate.y - plate.s[1] / 2), 'support meets sign without obscuring its centre');
+}
 for (const s of rv) {
   const it = RS.placeStop(s, H), tl = Math.hypot(s.tx, s.tz), ux = s.tx / tl, uz = s.tz / tl, nx = -uz, nz = ux;
   assert.equal(it.length, 15, 'boxes per village shelter');
+  const slim = RS.placeStop({ ...s, k: 3, cx: s.x, cz: s.z }, H);
+  assert.equal(slim.length, 11, 'slim shelter keeps its box budget');
+  checkShelter(it, false);
+  checkShelter(slim, true);
+  checkSign(it);
+  checkSign(slim);
+  checkSign(RS.placeStop({ ...s, k: 2 }, H));
   const loc = o => [(o.x - s.x) * ux + (o.z - s.z) * uz, (o.x - s.x) * nx + (o.z - s.z) * nz];
   let hi = -Infinity; for (const [a, d] of [[0, 0], [-1.9, -1], [1.9, -1], [-1.9, 1], [1.9, 1]]) hi = Math.max(hi, H(s.x + ux * a + nx * d, s.z + uz * a + nz * d));
   const pad = it[0];
@@ -90,12 +127,40 @@ for (const s of rv) {
 async function runtime(low) {
   const sc = new THREE.Scene();
   sc.userData.xs = rural; sc.userData.xsV = ver;
+  const pools = new THREE.Object3D();
+  pools.name = 'streetlight-pools';
+  pools.material = { uniforms: { uGlow: { value: 0.83 } } };
+  sc.add(pools);
   const layer = RS.create({ scene: sc, heightAt: H, isLowSpec: () => low });
   layer.update(1 / 60, { x: lone[0], z: lone[1] });
   const r = low ? 280 : 420, want = rural.filter(s => s.v && (s.x - lone[0]) ** 2 + (s.z - lone[1]) ** 2 < r * r).length;
   assert.equal(layer.stops.length, want, `village stops in ${r} m`);
   assert.equal(layer.mesh.count, 15 * want, 'drawn boxes');
   assert.equal(layer.mesh.name, 'rural-stops');
+  const part = layer.mesh.geometry.getAttribute('stopPart');
+  assert.equal(part.count, layer.mesh.instanceMatrix.count);
+  assert.ok(part.array.byteLength <= 2400, 'at most one extra byte per instance');
+  assert.ok(part.isInstancedBufferAttribute);
+  // 실수 좌표에서 통과해도 남쪽 타일의 Float32 인스턴스에서는 틈이 생기기 쉽다.
+  if (want) {
+    const roof = new THREE.Matrix4(), post = new THREE.Matrix4();
+    layer.mesh.getMatrixAt(layer.items.findIndex(o => o.p), roof);
+    roof.invert();
+    for (let i = 1; i <= 4; i++) {
+      layer.mesh.getMatrixAt(i, post);
+      for (const x of [-0.5, 0.5]) for (const z of [-0.5, 0.5]) {
+        const p = new THREE.Vector3(x, 0.5, z).applyMatrix4(post).applyMatrix4(roof);
+        assert.ok(Math.abs(p.y) <= 0.5, 'post still meets roof after Float32 rounding');
+      }
+    }
+  }
+  const shader = { ...THREE.ShaderLib.lambert, uniforms: {} };
+  layer.mesh.material.onBeforeCompile(shader);
+  assert.equal(shader.uniforms.stopNight.value, 0.83, 'match streetlights on first frame');
+  pools.material.uniforms.uGlow.value = 0;
+  layer.update(1 / 60, { x: lone[0], z: lone[1] });
+  assert.equal(shader.uniforms.stopNight.value, 0, 'turn off without moving');
+  sc.remove(pools);
   sc.userData.xs = []; sc.userData.xsV = ver + 1;
   layer.update(1 / 60, { x: lone[0], z: lone[1] });
   assert.equal(layer.mesh.count, 0, 'redraw on xsV change');
