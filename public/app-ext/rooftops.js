@@ -99,7 +99,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   const shM = [], shN = [];
   const put = (obs, bis, i, x, y, z, yaw, sx = 1, sy = 1, sz = 1) => {
     const m = meshes[i];
-    if (!m) return;
+    if (!m || !Number.isFinite(x) || !Number.isFinite(y) || !Number.isFinite(z) || !Number.isFinite(yaw) || !Number.isFinite(sx) || !Number.isFinite(sy) || !Number.isFinite(sz)) return;
     const cap = m.instanceMatrix.count, n = shN[i] | 0;
     if (n >= cap) return;
     let A = shM[i]; if (!A || A.length !== cap * 16) A = shM[i] = new Float32Array(cap * 16);
@@ -154,13 +154,15 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       }
       cx /= n; cz /= n;
       const d = Mhypot(cx - px, cz - pz);
-      if (d > 850) continue;
+      if (!Number.isFinite(d) || d > 850) continue;
       const bk = (cx | 0) * 1e5 + (cz | 0);
       // 에그옐로우 전용 옥상 프레임과 간판을 가리는 임의 광고판을 만들지 않는다.
       if (seen.has(bk) || blk(cx, cz) || Mabs(cx + 2282) < 1 && Mabs(cz - 9493) < 1) continue;
       seen.add(bk);
 
-      const h = b.top - heightAt(cx, cz);
+      const gy = heightAt(cx, cz);
+      if (!Number.isFinite(b.top) || !Number.isFinite(gy)) continue;
+      const h = b.top - gy;
       if (h < 2.6) continue;
       const hv = Mabs(Msin(cx + cz * 7) * 997) % 1;
 
@@ -248,7 +250,8 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     readyPromise,
     get busy() { return nf + (ready && lastC < 0 && !isLowSpec?.()) + !!gen; }, // 촬영 대기(main shot): 받는 중인 타일 수 + 도착 뒤 아직 안 한 rebuild
     update(dt, p, tod) {
-      if (!p) return;
+      if (disposed || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
+      const sdt = Number.isFinite(dt) && dt > 0 ? Mmin(dt, .25) : 0;
       // 플레이어 ±500m 상자가 걸치는 1km 타일(항상 2×2)을 처음 한 번만 받음(ix에서 지움, 색인에 없는 빈 타일은 요청 0).
       // 500m: put 반경 400m를 덮음(옛 런타임 소품 간격 판정 far(bikes) 440m는 빌드 단계 scripts/bake-street-props.mjs로)
       // gpu-a b76: 요청이 rebuild(0.75초 간격 제한) 안에 있어 순간이동,로딩 뒤 요청이 늦고, 도착 뒤에도 다시 0.75초를 기다려 운동장 판,시계탑,소화전,봉투가
@@ -259,11 +262,11 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       const low = isLowSpec?.();
       if (!low) {
         const c = streamer.committedCount;
-        dtSum += dt;
+        dtSum += sdt;
         // [BLDG-B] the spot and stop count (two whole-scene name searches and a walk over every chunk group) runs every 0.75 s, not every
         // frame (dtSum only resets on a rebuild, so it stayed past 0.75 between rebuilds; perf check 1212: about 5 % of the world step).
         // A change is seen within 0.75 s; a rebuild for new chunks or a move counts first, so lastA is current
-        let av = lastA; avT += dt;
+        let av = lastA; avT += sdt;
         const mv = Mhypot(p.x - lastX, p.z - lastZ) > 140;
         if (dtSum > .75 && (avT > .75 || c != lastC || mv)) { avT = 0; let sgN = 0; for (const g of streamer.root?.children || []) for (const o of g.children) o.userData.spots && sgN++; av = sgN * 7 + (scene.getObjectByName('bus-stops')?.count || 0) + (scene.getObjectByName('seoul-metro-network') ? 1000 : 0); }
         if (dtSum > .75 && (c != lastC || av != lastA || mv)) {
@@ -278,7 +281,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       if (disposed) return;
       disposed = 1; ready = 0; gen = null;
       if (coll.propObstacles == obstacles) coll.propObstacles = null;
-      obstacles.length = 0;
+      obstacles.length = 0; shM.length = 0; shN.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
       mat.dispose();
