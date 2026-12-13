@@ -51,3 +51,11 @@ console.log('small-shops OK');
   for (const k of ['grocer', 'side']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
   console.log('small-shops grocer OK');
 }
+// 이름 겹침 고치기: 은행나무집(식당)은 은행 아님, 가게 지점 이름 '강서점'과 '명문고시원'은 서점 아님
+{
+  for (const n of ['은행나무집', '은행골 신촌점', '은행나무한의원']) assert.notEqual(kindOf(n), 'bank', n);
+  assert.equal(kindOf('하나은행 신촌지점'), 'bank'); assert.equal(kindOf('새마을금고'), 'bank');
+  for (const n of ['명문고시원', '피자 강서점', '용문고시원']) assert.notEqual(kindOf(n), 'book', n);
+  assert.equal(kindOf('교보문고 광화문점'), 'book'); assert.equal(kindOf('한길서점'), 'book'); assert.equal(kindOf('동네책방'), 'book');
+  console.log('small-shops names2 OK');
+}
