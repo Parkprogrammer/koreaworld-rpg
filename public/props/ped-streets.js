@@ -13,7 +13,31 @@
 // 메시 1개(DC +1): 단위 상자(Lambert + instanceColor), 이름 ped-streets. 충돌체 없음. 지방 청크(manifest에 없는 청크)만
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
 import { PED_STREETS } from './ped-streets-data.js';
+// [BLDG-B] more streets (scripts/bake-ped-streets.mjs --set more, street numbers 4 on): Cheongju Seongan-gil (gpu-a shots-1215-d sa0 to
+//   sa4: the car-free pedestrian street read as a plain road), banner colours deep green and cream
+import { PED_STREETS_MORE } from './ped-streets-more-data.js';
 export const IDS = ['dongseong', 'gwangbok', 'chungjang', 'eunhaeng'];
+// [BLDG-B] the prop slots of pieces P (placeSteps' rule, before its free checks): [x, z, r] circles of the planter (r 1.05), the bench
+//   2.3 m along from it (0.85), the banner lamp pole (0.3) and the end bollards (E, 0.25); public/props/shop-fronts.js keeps its floor
+//   props off them
+export function slotsOf(P, E) {
+  const out = [];
+  for (const [x, z, yaw, , hw, c, , k] of P || []) {
+    const m = k % 6; if (m === 2 || m === 5) continue;
+    const drive = c <= 5; if (!drive && hw < 2.6) continue;
+    const sd = m === 0 || m === 4 ? 1 : -1, ux = Math.sin(yaw), uz = Math.cos(yaw), ex = -uz * sd, ez = ux * sd, d = drive ? hw + 0.75 : hw - 0.75;
+    const px = x + ex * d, pz = z + ez * d;
+    if (m === 0 || m === 3) out.push([px, pz, 1.05], [px + ux * 2.3, pz + uz * 2.3, 0.85]); else out.push([px, pz, 0.3]);
+  }
+  for (const [x0, z0, yaw, hw, c] of E || []) {
+    const ux = Math.sin(yaw), uz = Math.cos(yaw), nx = -uz, nz = ux, x = x0 - ux * 0.6, z = z0 - uz * 0.6;
+    let L = [];
+    if (c <= 5) L = [hw + 0.4, hw + 1.3, -hw - 0.4, -hw - 1.3];
+    else { const w = 2 * (hw - 0.35), n = Math.max(1, Math.ceil(w / 1.5)); for (let i = 0; i <= n; i++) L.push(-w / 2 + w * i / n); }
+    for (const a of L) out.push([x + nx * a, z + nz * a, 0.25]);
+  }
+  return out;
+}
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts } = L;
   const { max: Mmax, min: Mmin, atan2: Matan2, floor: Mfloor, sin: Msin, cos: Mcos, ceil: Mceil } = Math;
@@ -24,12 +48,12 @@ export function make(L) {
   const CONC = lin([0.58, 0.56, 0.52]), SHRUB = lin([0.22, 0.36, 0.16]), WOOD = lin([0.55, 0.38, 0.22]), IRON = lin([0.18, 0.18, 0.2]);
   const POLE = lin([0.3, 0.31, 0.33]), HEAD = lin([0.95, 0.92, 0.82]), BOL = lin([0.2, 0.2, 0.22]), STRIPE = [1, 1, 1];
   // 거리마다 현수기 두 색(동성로 붉은색, 광복로 남색, 충장로 청록, 은행동 주황)
-  const FLAG = [[[0.62, 0.12, 0.14], [0.9, 0.75, 0.3]], [[0.1, 0.2, 0.5], [0.85, 0.85, 0.82]], [[0.05, 0.42, 0.4], [0.9, 0.8, 0.4]], [[0.85, 0.42, 0.1], [0.2, 0.3, 0.5]]].map(p => p.map(lin));
+  const FLAG = [[[0.62, 0.12, 0.14], [0.9, 0.75, 0.3]], [[0.1, 0.2, 0.5], [0.85, 0.85, 0.82]], [[0.05, 0.42, 0.4], [0.9, 0.8, 0.4]], [[0.85, 0.42, 0.1], [0.2, 0.3, 0.5]], [[0.08, 0.35, 0.2], [0.9, 0.86, 0.72]]].map(p => p.map(lin));
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const BY = new Map(), key = (x, z) => Mfloor(x / 500) + ',' + Mfloor(z / 500);
   const add = (t, q) => { const k = key(q[0], q[1]); let b = BY.get(k); if (!b) BY.set(k, b = { p: [], e: [] }); b[t].push(q); };
-  for (const q of PED_STREETS.p) add('p', q);
-  for (const q of PED_STREETS.e) add('e', q);
+  for (const q of [...PED_STREETS.p, ...PED_STREETS_MORE.p]) add('p', q);
+  for (const q of [...PED_STREETS.e, ...PED_STREETS_MORE.e]) add('e', q);
   const of = (tx, tz) => BY.get(tx + ',' + tz) || { p: [], e: [] };
   // 반환 [{ x, y, z, yaw, s, col, p(로컬 x축 기울기) }], 기록 placeSteps.last = { pieces, bands, planters, benches, lamps, bollards, props: [{ k, x, z, sd, d, street }] }
   function placeSteps({ tx, tz, bAt, rd, H }) {

@@ -12,13 +12,17 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { xz, segD, cellOf, inPoly } from './lib/korea-cells.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/ped-streets-korea.json'), OUT = path.join(ROOT, 'public/props/ped-streets-data.js'), CHECK = process.argv.includes('--check');
+// [BLDG-B] --set more: raw/osm/ped-streets-more-korea.json -> public/props/ped-streets-more-data.js (PED_STREETS_MORE), street numbers
+//   from MORE0 on (after the four of ped-streets-data.js, which this run leaves alone). Cheongju Seongan-gil (gpu-a shots-1215-d)
+const MORE = process.argv.includes('--set') && process.argv[process.argv.indexOf('--set') + 1] === 'more', MORE0 = 4;
+const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, MORE ? 'raw/osm/ped-streets-more-korea.json' : 'raw/osm/ped-streets-korea.json'), OUT = path.join(ROOT, MORE ? 'public/props/ped-streets-more-data.js' : 'public/props/ped-streets-data.js'), CHECK = process.argv.includes('--check');
 if (!fs.existsSync(RAW)) { console.log('[ped-streets] raw/osm/ped-streets-korea.json 없음 (건너뜀)'); process.exit(0); }
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
 const KEEP = new Set(['pedestrian', 'living_street', 'footway', 'path', 'secondary', 'tertiary']);
 const r1 = v => Math.round(v * 10) / 10, r3 = v => Math.round(v * 1000) / 1000;
 const P = [], E = [], st = {};
-for (const [si, id] of J.ids.entries()) {
+for (const [si0, id] of J.ids.entries()) {
+  const si = si0 + (MORE ? MORE0 : 0);
   const ways = J.streets[id].filter(w => KEEP.has(w.hw) && !w.area).map(w => w.g.map(p => xz(...p)));
   let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
   for (const W of ways) for (const [x, z] of W) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); z0 = Math.min(z0, z); z1 = Math.max(z1, z); }
@@ -82,7 +86,7 @@ for (const [si, id] of J.ids.entries()) {
   E.push(...ends);
   st[id] = { pieces: placed.length, m: Math.round(placed.reduce((a, q) => a + q.len, 0)), ends: ends.length, ground: placed.filter(q => q.c === 7).length };
 }
-const body = `// scripts/bake-ped-streets.mjs 출력(손으로 고치지 않음). OSM(ODbL) 거리 선 + 전국 길,건물 타일, 자리만(이름 글 없음)\n// p: [x, z, yaw, len, hw, c, 거리 번호, 조각 순번], e(끝): [x, z, yaw(밖으로), hw, c, 거리 번호]\nexport const PED_STREETS = ${JSON.stringify({ p: P, e: E })};\n`;
-if (CHECK) { const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (cur !== body) { console.error('[ped-streets] --check: public/props/ped-streets-data.js differs from the bake'); process.exit(1); } console.log('[ped-streets] --check ok'); }
+const body = `// scripts/bake-ped-streets.mjs 출력(손으로 고치지 않음). OSM(ODbL) 거리 선 + 전국 길,건물 타일, 자리만(이름 글 없음)\n// p: [x, z, yaw, len, hw, c, 거리 번호, 조각 순번], e(끝): [x, z, yaw(밖으로), hw, c, 거리 번호]\nexport const PED_STREETS${MORE ? '_MORE' : ''} = ${JSON.stringify({ p: P, e: E })};\n`;
+if (CHECK) { const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (cur !== body) { console.error('[ped-streets] --check: ' + path.relative(ROOT, OUT) + ' differs from the bake'); process.exit(1); } console.log('[ped-streets] --check ok'); }
 else fs.writeFileSync(OUT, body);
 console.log(`[ped-streets] ${JSON.stringify(st)} -> ${P.length} pieces, ${E.length} ends (${(body.length / 1024).toFixed(1)} KB)`);

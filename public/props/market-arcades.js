@@ -10,6 +10,8 @@
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
 // 속초 중앙시장(추정, 이 목록 밖 따로): public/props/sokcho-market.js, 아래 create가 같이 만듦(이 placeSteps,buildVault를 넘김)
 import { make as makeSokcho } from './sokcho-market.js';
+// 포항 죽도시장 원(같은 층 두 번째 자리)
+import { JUKDO } from './sokcho-market.js';
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
@@ -138,6 +140,17 @@ export function make(L) {
     };
     Object.defineProperty(api, 'sokcho', { get: () => sk });
     api.dispose = () => { dp(); sk?.dispose(); sk = null; };
+    // [BLDG-D 87] 포항 죽도시장 좌판,문(public/props/sokcho-market.js 같은 층, 지붕은 위 MARKETS 'pohang-jukdo'가 그림): 같은 NEAR_ON,NEAR_OFF
+    const JKM = makeSokcho(L, { placeSteps, buildVault }, JUKDO, { roofs: false, label: '죽도시장', name: 'jukdo-market' }), jkc = O ? JKM.circleOf(O) : null, up2 = api.update, dp2 = api.dispose;
+    let jk = null;
+    api.update = (t, p) => {
+      up2(t, p);
+      const d = jkc && p ? Mhypot(p.x - jkc.x, p.z - jkc.z) : Infinity;
+      if (!jk && d < NEAR_ON) jk = JKM.create(o); else if (jk && d > NEAR_OFF) { jk.dispose(); jk = null; }
+      jk?.update(t, p);
+    };
+    Object.defineProperty(api, 'jukdo', { get: () => jk });
+    api.dispose = () => { dp2(); jk?.dispose(); jk = null; };
     return api;
   };
   return { circlesOf, placeSteps, place: o => run(placeSteps(o)), buildVault, create };

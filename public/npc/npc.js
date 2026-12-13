@@ -287,9 +287,12 @@ export function createNpcManager(
       }
     }
     // [BLDG-B] beach promenade walks (regional-crowd.js promChains): lanes along the promenade lines, park zone, pedestrian way (class 6)
-    if (reg && promL?.length) {
+    if (reg && (promL?.length || pedL?.length)) {
       const okW = (x, z) => rfA(x, z) <= -1e8 && coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
-      for (const c of promM.promChains(promL, tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: c.plain ? 0 : 1, n0: [], n1: [] });
+      for (const c of promM.promChains(promL || [], tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: c.plain ? 0 : 1, n0: [], n1: [] });
+      // [BLDG-B] pedestrian shopping streets (regional-crowd.js PED_WALKS, pedL): down the street itself, carriageway allowed (car-free)
+      const okP = (x, z) => coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
+      if (pedL?.length) for (const c of promM.promChains(pedL, tx, tz, CS, okP, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
     }
     const net = { tx, tz, pk, chs, ls: '' };
     if (!slow) chunkNets.set(k, net);
@@ -1274,7 +1277,7 @@ export function createNpcManager(
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing
-  let promM = null, promL = null;
+  let promM = null, promL = null, pedL = null;
   let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelV = '';
   // a rider may appear or vanish only where the player does not see it: outside the view or 70 m away
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
@@ -1292,10 +1295,12 @@ export function createNpcManager(
       // [BLDG-B] and the hill park trails (props/hill-walks.json, regional-crowd.js HILL_WALKS)
       // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
       // [BLDG-B] and the city river walks (props/river-walks.json: promenade chains)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw]) => {
+      // [BLDG-B] and the pedestrian shopping streets (traffic-ext/car-free.json rows, regional-crowd.js pedLines)
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
         promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || []), ...(rw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}) })));
+        pedL = m.pedLines && manifest?.origin ? m.pedLines(cf?.w, manifest.origin) : null;
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
