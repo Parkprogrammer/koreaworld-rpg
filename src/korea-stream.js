@@ -232,6 +232,52 @@ export function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
     else if (!R[q] && c * 2 > t && !bltM[q] && SMOOTH_FLOOD.has(cover[q])) { cover[q] = 3; inlandW[q] = 1; heights[q] = Math.min(heights[q], hw / c); }
   }
 }
+// Inland rivers and streams sit in a channel below their banks (gpu-a shots-1214-p, Daejeon Daejeoncheon 36.32966,127.42912: the map river and
+// its waterway line drew a wide water slab at road level, since a 10 m DEM does not resolve a 5 m urban channel and the river lowered it 1.1 m only).
+// River cells: cover 3, inland, not a lake (lakes have their own level) and not sea. Bank level per river cell = lowest land height within
+// STREAM_BANK_R m (so it follows its own banks along the flow, not the lowest point downstream); cells of wide rivers with no bank that near take
+// the nearest bank level + STREAM_SLACK m per 10 m cell (a distance-weighted minimum, so the middle of a wide river keeps its DEM bed);
+// water = min(own height, bank - STREAM_DEPTH) (estimate: urban stream embankments are some 3 to 5 m), never raised. River cells under a non-bridge road
+// (half width + 3 m) go back to land at their height before the water pass (riverside roads stay whole; bridges keep the channel under them).
+// Two 3 x 3 minimum passes over river cells level the surface across the channel. roads: [[ax, az, bx, bz, halfWidth]]
+export const STREAM_DEPTH = 3, STREAM_SLACK = .3, STREAM_BANK_R = 30, STREAM_ROAD_M = 8;
+export function carveStreams(n, cell, x0, z0, cover, heights, h0, inlandW, lakeYG, roads = []) {
+  const N = n * n, R = new Uint8Array(N);
+  for (let q = 0; q < N; q++) R[q] = cover[q] === 3 && inlandW[q] && lakeYG[q] < -1e8 ? 1 : 0;
+  let any = false; for (let q = 0; q < N && !any; q++) any = !!R[q];
+  if (!any) return 0;
+  for (const [ax, az, bx, bz, hw] of roads) {
+    const m = hw + STREAM_ROAD_M, i0 = Math.max(0, Math.floor((Math.min(ax, bx) - m - x0) / cell)), i1 = Math.min(n - 1, Math.ceil((Math.max(ax, bx) + m - x0) / cell));
+    const j0 = Math.max(0, Math.floor((Math.min(az, bz) - m - z0) / cell)), j1 = Math.min(n - 1, Math.ceil((Math.max(az, bz) + m - z0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * n + i; if (!R[q] || segProj(x0 + i * cell, z0 + j * cell, ax, az, bx, bz)[3] > m * m) continue;
+      R[q] = 0; cover[q] = 0; inlandW[q] = 0; heights[q] = Math.max(heights[q], h0[q]);
+    }
+  }
+  const B = new Float32Array(N).fill(1e9), loc = new Uint8Array(N), W = q => cover[q] === 3, r = Math.round(STREAM_BANK_R / cell), r2 = r * r + r;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const q = j * n + i; if (!R[q]) continue;
+    for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (a * a + b * b > r2) continue; const ii = i + a, jj = j + b; if (ii < 0 || jj < 0 || ii >= n || jj >= n) continue; const p = jj * n + ii; if (!W(p)) B[q] = Math.min(B[q], heights[p]); }
+    if (B[q] < 1e8) loc[q] = 1;
+  }
+  const dg = STREAM_SLACK * Math.SQRT2;
+  for (let it = 0; it < 2; it++) {
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const q = j * n + i; if (!R[q] || loc[q]) continue; let v = B[q];
+      if (i && R[q - 1]) v = Math.min(v, B[q - 1] + STREAM_SLACK); if (j && R[q - n]) v = Math.min(v, B[q - n] + STREAM_SLACK);
+      if (i && j && R[q - n - 1]) v = Math.min(v, B[q - n - 1] + dg); if (j && i < n - 1 && R[q - n + 1]) v = Math.min(v, B[q - n + 1] + dg); B[q] = v; }
+    for (let j = n - 1; j >= 0; j--) for (let i = n - 1; i >= 0; i--) { const q = j * n + i; if (!R[q] || loc[q]) continue; let v = B[q];
+      if (i < n - 1 && R[q + 1]) v = Math.min(v, B[q + 1] + STREAM_SLACK); if (j < n - 1 && R[q + n]) v = Math.min(v, B[q + n] + STREAM_SLACK);
+      if (i < n - 1 && j < n - 1 && R[q + n + 1]) v = Math.min(v, B[q + n + 1] + dg); if (i && j < n - 1 && R[q + n - 1]) v = Math.min(v, B[q + n - 1] + dg); B[q] = v; }
+  }
+  let carved = 0;
+  for (let q = 0; q < N; q++) if (R[q] && B[q] < 1e8) { const t = B[q] - STREAM_DEPTH; if (heights[q] > t) { heights[q] = t; carved++; } }
+  for (let it = 0; it < 2; it++) {
+    const H = heights.slice();
+    for (let j = 1; j < n - 1; j++) for (let i = 1; i < n - 1; i++) { const q = j * n + i; if (!R[q]) continue; let v = H[q];
+      for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { const p = q + b * n + a; if (R[p] && H[p] < v) v = H[p]; } heights[q] = v; }
+  }
+  return carved;
+}
 export function shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW = null, R = 3) {
   const N = n * n, dS = new Uint8Array(N).fill(255), dR = new Uint8Array(N).fill(255), dW = new Uint8Array(N).fill(255), qu = new Int32Array(N);
   const bfs = (d, seed, lim) => {
@@ -613,6 +659,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     await readyP;
     const n = 105, cell = 10, halo = 2, x0 = tx * TERRAIN_TILE_SIZE - 20, z0 = tz * TERRAIN_TILE_SIZE - 20, x1 = x0 + 1040, z1 = z0 + 1040, zm = fast ? 12 : 14;
     const land = !fast && hasLandChunk(tx * 2, tz * 2);
+    // WorldCover sea fallback (no map tiles: offline, blocked, or a fast tile, which never reads them) and its no-DEM shore easing run on
+    // fast tiles too: without them a fast tile drew a lagoon or harbour as paved land 1.7 m up while the full tile drew sea at 0, a grey
+    // slab over teal water until the upgrade landed (Sokcho Cheongcho channel, gpu-a shots-1214-p 2)
+    const seaFb = land || fast && hasLandChunk(tx * 2, tz * 2);
     const LM = 16e3, lcs = [];
     for (let gz = Mf((z0 - 80) / LM); gz <= Mf((z1 + 80) / LM); gz++) for (let gx = Mf((x0 - 80) / LM); gx <= Mf((x1 + 80) / LM); gx++) lcs.push(getLc(gx, gz));
     const sgs = []; if (land) for (let gz = Mf(z0 / LM); gz <= Mf(z1 / LM); gz++) for (let gx = Mf(x0 / LM); gx <= Mf(x1 / LM); gx++) sgs.push(getSg(gx, gz));
@@ -649,13 +699,13 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     for (let j = 0; j < n; j++) for (let i = 0, wz = z0 + j * cell; i < n; i++) {
       const wx = x0 + i * cell, q = j * n + i, [la, lo] = toLL(wx, wz), dh = sampleH16(dMap, zm, la, lo), h = dh ?? macroHeightAt(wx, wz), mc = macroCoverAt(wx, wz);
       if (dh === null) { noDem[q] = 1; anyNoDem = true; }
-      if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13) { lcW[q] = 1; if (!mvts.length && land && (h < 4 || dh === null && seaNear(wx, wz))) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
+      if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && seaNear(wx, wz))) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
     }
     // Same offline case: overview heights left the land 50 m above that sea. Ease no-DEM land down to 2 m over 800 m from the fallback sea,
     // with the distance taken on the global 40 m WorldCover grid (margin 880 m), so neighbouring tiles agree at their seams.
     // Every offline coastal tile runs it, also one with no fallback sea of its own: easing only the tiles that had sea left 50 m cliffs
     // at the edges of their inland neighbours (ground missing behind the Nampo-dong buildings, shots-1211-i section 2).
-    if (anyNoDem && !mvts.length && land) {
+    if (anyNoDem && !mvts.length && seaFb) {
       const R = 800, g0 = Mf((x0 - R - 80) / 40), h0 = Mf((z0 - R - 80) / 40), gn = Mc((x1 + R + 80) / 40) - g0 + 1, hn = Mc((z1 + R + 80) / 40) - h0 + 1, ext = [];
       for (let gz = Mf(h0 * 40 / LM); gz <= Mf((h0 + hn) * 40 / LM); gz++) for (let gx = Mf(g0 * 40 / LM); gx <= Mf((g0 + gn) * 40 / LM); gx++) ext.push(getLc(gx, gz));
       const lcE = (await Promise.all(ext)).filter(Boolean), raw = (gi, gj) => { for (const t of lcE) { const i = gi - t.gx * t.n, j = gj - t.gz * t.n; if (i >= 0 && j >= 0 && i < t.n && j < t.n) return t.u8[8 + j * t.n + i]; } return 255; };
@@ -674,7 +724,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     // River class per 40 m WorldCover cell: no water within 1 km lies more than 200 m from land (Taehwa, Geumho, Gapcheon reach 40 to 120 m;
     // Soyang lake, 520 m, and its arms stay land, as the offline lake rule had it). Taken on the global grid with a 1,240 m margin, so tiles agree.
     // Cells near buildings and roads go back to land in the reclaim pass below.
-    const lcRiv = new Uint8Array(n * n);
+    const lcRiv = new Uint8Array(n * n), hPre = heights.slice();
     if (!mvts.length && land) {
       const M = 1240, g0 = Mf((x0 - M) / 40), h0 = Mf((z0 - M) / 40), gn = Mc((x1 + M) / 40) - g0 + 1, hn = Mc((z1 + M) / 40) - h0 + 1, ext = [];
       let any = false; for (let q = 0; q < n * n && !any; q++) any = lcW[q] && cover[q] !== 3;
@@ -929,6 +979,13 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       }
     }
     smoothRiver(n, cover, heights, inlandW, lakeYG, bltM);
+    // roads from the 12 neighbouring 500 m slots too (a road there can reach this tile's halo), so both tiles of a seam carve the same cells
+    let anyRiv = false; for (let q = 0; q < n * n && !anyRiv; q++) anyRiv = cover[q] === 3 && !!inlandW[q] && lakeYG[q] < -1e8;
+    if (anyRiv) {
+      const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push(readRoadSlot(tx * 2 + a, tz * 2 + b));
+      const rw = []; for (const rs of [...rSlots, ...await Promise.all(ring)]) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE)) for (let k = 0; k + 3 < r.pts.length; k += 2) rw.push([r.pts[k], r.pts[k + 1], r.pts[k + 2], r.pts[k + 3], r.w * .5]);
+      carveStreams(n, cell, x0, z0, cover, heights, hPre, inlandW, lakeYG, rw);
+    }
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
     const tx0 = tx * TERRAIN_TILE_SIZE, tz0 = tz * TERRAIN_TILE_SIZE, tx1 = tx0 + TERRAIN_TILE_SIZE, tz1 = tz0 + TERRAIN_TILE_SIZE;
