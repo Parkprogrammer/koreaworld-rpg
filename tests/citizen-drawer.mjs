@@ -236,6 +236,27 @@ try {
   await card.waitFor({ state:'hidden',timeout:2000 });
   assert.deepEqual(errors, []);
   console.log('[PASS] mobile arrival: tip and wish clearance, touch scroll and final choice');
+
+  // The menu that polls for busy windows can still be loading on the first frame.
+  await page.goto(base);
+  await page.route('**/god/descend.js', r => r.fulfill({ contentType:'text/javascript', body:'export function play() {}' }));
+  await page.evaluate(async () => {
+    document.body.innerHTML = '<div id="mb-root"><div id="mb-stick"></div><div id="mb-actions"></div><div id="mb-ctx"></div></div><div id="npc-life-btn"></div><div id="life-pill"></div>';
+    const home = {lat:0,lon:0,label:'Home'};
+    const n = {uuid:'start',age:30,displayName:'Jin',plan:[[0,24,'home_rest','home']],anchors:{home}};
+    const npc = {who:() => n,liveAs:p => { npc.life = p && {n:p}; }};
+    const game = {ensureNpc:() => npc,ensureUi:() => new Promise(() => {}),
+      manifest:{origin:{...home,kx:1,kz:1}},st:{pos:{x:0,z:0}}};
+    await (await import('./npc/npc-spawn.js')).run(game,{...home,u:n.uuid,h:12,hd:0});
+  });
+  const controls = page.locator('#mb-stick,#mb-actions,#mb-ctx,#npc-life-btn,#life-pill');
+  const visibility = () => controls.evaluateAll(els => els.map(e => getComputedStyle(e).visibility));
+  assert.deepEqual(await visibility(),Array(5).fill('hidden'));
+  await page.locator('#koop-me button').last().tap({timeout:3000});
+  await page.locator('#koop-bd').waitFor({state:'detached',timeout:2000});
+  assert.deepEqual(await visibility(),Array(5).fill('visible'));
+  assert.deepEqual(errors, []);
+  console.log('[PASS] first citizen choice hides and restores controls before menu boot');
 } finally {
   await browser.close();
 }
