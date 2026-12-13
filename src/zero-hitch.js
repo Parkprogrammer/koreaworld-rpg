@@ -18,14 +18,22 @@ export function disposeObject3D(root) {
 
 // 정적 메시의 CPU 사본 해제: GPU 업로드 직후 정점 배열을 빈 배열로 바꾼다(three 문서의 onUpload 예). 인덱스는 남긴다.
 // 다시 읽거나 needsUpdate 하지 않는 메시에만 쓴다(경계 구는 미리 계산되어 있어야 함).
-export const dropCpu = (g, ix) => { for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
+export const dropCpu = (g, ix) => { if (!g?.attributes) return g; for (const a of [...Object.values(g.attributes), ...(ix && g.index ? [g.index] : [])]) a.onUpload(function () { this.array = new this.array.constructor(0); }); return g; };
 
 // 늦게 불러오는 GLB는 화면에 넣기 전에 병렬 컴파일(KHR_parallel_shader_compile)로 셰이더를 미리 만들어 첫 프레임 끊김을 없앤다
 // 밤에는 해 그림자가 꺼져 셰이더 키가 달라지므로(shadowMapEnabled) 그림자 켬,끔 두 변형을 모두 만든다.
 export let warmObj = () => Promise.resolve();
 // 밤에만 보이는 메시(빛 웅덩이 등)도 낮에 미리 컴파일: 가시성을 잠깐 켜고 컴파일을 건 뒤 바로 되돌린다 (컴파일 대상 수집은 동기)
 const _wq = [];
-const _wFlush = () => { for (const o of _wq.splice(0)) { if (!o.parent && !o.isGroup) { if (!o.userData.wSkip) { o.userData.wSkip = 1; _wq.push(o); } continue; } const v = []; o.traverse(x => { v.push([x, x.visible]); x.visible = true; }); warmObj(o); for (const [x, b] of v) x.visible = b; } };
+const _wFlush = () => {
+  for (const o of _wq.splice(0)) {
+    if (!o.parent && !o.isGroup) { if (!o.userData.wSkip) { o.userData.wSkip = 1; _wq.push(o); } continue; }
+    const v = [];
+    o.traverse(x => { v.push([x, x.visible]); x.visible = true; });
+    try { warmObj(o); } catch {}
+    finally { for (const [x, b] of v) x.visible = b; }
+  }
+};
 // 생성 직후(부팅 중)에는 렌더러 설정이 아직 달라 다른 셰이더 키로 컴파일되므로, 게임 프레임이 90번 돈 뒤 모아서 예열한다.
 let _wf = 0;
 export const warmHidden = o => { if (o) { _wq.push(o); _wf = 0; } };
@@ -38,20 +46,25 @@ export function createZeroHitch({ renderer, scene, camera }) {
 
   // 비동기 셰이더 컴파일: 새 셰이더 조합을 쓰는 물체가 장면에 붙으면 KHR_parallel_shader_compile로 백그라운드 컴파일이
   // 끝날 때까지 그리지 않는다(visible 게터로 가림, 그 사이 코드가 바꾼 visible 값은 그대로 기억). 첫 등장 때 수백 ms 멈춤 대신 잠깐 늦게 나타난다.
-  const props = renderer?.properties, Ob = THREE.Object3D.prototype, add0 = Ob.add, done = new WeakSet();
-  let asyncOk = !!(props && renderer.compile && (renderer.extensions?.has?.('KHR_parallel_shader_compile') || /[?&]hz=1/.test(location.search)));
+  const props = renderer?.properties, Ob = THREE.Object3D.prototype, add0 = Ob.add, done = new WeakSet(), gates = new Set();
+  let asyncOk = !!(props && renderer.compile && (renderer.extensions?.has?.('KHR_parallel_shader_compile') || (typeof location !== 'undefined' && /[?&]hz=1/.test(location.search))));
   const inScene = o => { for (let i = 0; o && i < 64; o = o.parent, i++) if (o === scene) return true; return false; };
   const fresh = o => { let n = 0; o.traverse(c => { if (n || !(c.isMesh || c.isPoints || c.isLine || c.isSprite)) return; for (const m of [].concat(c.material)) if (m && !done.has(m)) { if (props.get(m).currentProgram) done.add(m); else n = 1; } }); return n; };
   const gate = o => {
     // compileAsync는 경량 three 빌드에서 빠져 있어 compile(제출만, 비차단) 뒤 프로그램 isReady를 직접 확인한다
     const ms = [...renderer.compile(o, camera, scene)], t0 = performance.now();
-    let want = o.visible, live = 1;
+    let want = o.visible, live = 1, tid = 0;
     Object.defineProperty(o, 'visible', { configurable: true, get: () => false, set: v => { want = v; } });
-    const open = () => { if (!live) return; live = 0; delete o.visible; o.visible = want; };
-    const poll = () => { if (!live) return; if (performance.now() - t0 > 4000 || ms.every(m => { const p = props.get(m).currentProgram; return !p || p.isReady(); })) open(); else setTimeout(poll, 10); };
+    const open = () => { if (!live) return; live = 0; clearTimeout(tid); gates.delete(open); delete o.visible; o.visible = want; };
+    gates.add(open);
+    const poll = () => { if (!live) return; if (performance.now() - t0 > 4000 || ms.every(m => { const p = props.get(m).currentProgram; return !p || p.isReady(); })) open(); else tid = setTimeout(poll, 10); };
     poll();
   };
-  if (asyncOk) Ob.add = function (...a) { const r = add0.apply(this, a); try { if (asyncOk && inScene(this)) for (const o of a) if (o?.isObject3D && fresh(o)) gate(o); } catch (e) { asyncOk = false; console.warn('async compile off', e); } return r; };
+  let patchedAdd = null;
+  if (asyncOk) {
+    patchedAdd = function (...a) { const r = add0.apply(this, a); try { if (asyncOk && inScene(this)) for (const o of a) if (o?.isObject3D && fresh(o)) gate(o); } catch (e) { asyncOk = false; console.warn('async compile off', e); } return r; };
+    Ob.add = patchedAdd;
+  }
 
   const initTexture = t => { if (t && typeof renderer?.initTexture === 'function') renderer.initTexture(t); };
 
@@ -125,10 +138,10 @@ export function createZeroHitch({ renderer, scene, camera }) {
   function updateLabels(labels, cam = camera, hideAll = false, maxVis = 8) {
     if (_wq.length && ++_wf > 90) _wFlush();
     if (!labels?.length) return 0;
-    const cap = Math.min(MAXL, maxVis);
+    const cap = Math.max(0, Math.min(MAXL, Number.isFinite(maxVis) ? Math.floor(maxVis) : 8));
+    if (hideAll || !cap) { for (const s of labels) s.visible = false; return 0; }
     updateFrustum(cam);
     _tl.fill(null, 0, cap); _td.fill(Infinity, 0, cap);
-    if (hideAll) { for (const s of labels) s.visible = false; return 0; }
     for (const s of labels) {
       s.visible = false;
       const d2 = s.position.distanceToSquared(_cp), md = MAXD[s.userData?.kind] || 1200;
@@ -143,7 +156,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
 
   function cullChunkDetails(loadedMap, cam = camera, maxD = 520, fast = false) {
     if (!loadedMap || !cam) return;
-    const { x: cx, z: cz } = cam.position, m2 = maxD * maxD, hs = CHUNK_SIZE * .5;
+    const md = Number.isFinite(maxD) && maxD > 0 ? maxD : 520;
+    const { x: cx, z: cz } = cam.position, m2 = md * md, hs = CHUNK_SIZE * .5;
     for (const e of loadedMap.values()) {
       const dx = e.tx * CHUNK_SIZE + hs - cx, dz = e.tz * CHUNK_SIZE + hs - cz;
       if (e.signMesh) e.signMesh.visible = dx * dx + dz * dz <= m2;
@@ -152,5 +166,14 @@ export function createZeroHitch({ renderer, scene, camera }) {
     }
   }
 
-  return { warmHidden, updateFrustum, prewarmShaders, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, get info() { return { prewarmed, prewarmMs }; } };
+  function dispose() {
+    asyncOk = false;
+    if (patchedAdd && Ob.add === patchedAdd) Ob.add = add0;
+    for (const fn of [...gates]) fn();
+    gates.clear();
+    _wq.length = 0;
+    warmObj = () => Promise.resolve();
+  }
+
+  return { warmHidden, updateFrustum, prewarmShaders, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs }; } };
 }
