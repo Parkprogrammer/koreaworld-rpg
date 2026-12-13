@@ -2,6 +2,7 @@ import { hypot } from '../lib/hyp.js';
 import { cultureDay, dayType, hoursFor, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
+import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
@@ -251,6 +252,31 @@ export async function createCityInteract(g) {
   // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지
   const minor = () => { const a = +g.npc?.()?.life?.n?.age; return a >= 0 && a < 19; };
   const noDrink = name => !(minor() && J.minor?.drinks?.includes(name));
+  // 로또 6/45 (lib/lotto.js): 산 복권은 회차(추첨 시각)별로 저장, 추첨이 지난 뒤 판매점에서 당첨 확인. 등수는 실제 확률로 굴림
+  const LT_KEY = 'seoulworld-rpg.lotto.v1';
+  const ltGet = () => { try { const a = JSON.parse(localStorage.getItem(LT_KEY)); return Array.isArray(a) ? a : []; } catch { return []; } };
+  const ltSet = a => { try { localStorage.setItem(LT_KEY, JSON.stringify(a)); } catch {} };
+  const ltDay = d => { const k = new Date(d + 9 * 36e5); return (k.getUTCMonth() + 1) + '/' + k.getUTCDate(); };
+  const lottoShop = (c, link) => {
+    const now = Date.now(), tix = ltGet(), due = tix.filter(x => x.d <= now), wait = tix.filter(x => x.d > now), rows = [];
+    if (due.length) { const n = due.reduce((a, x) => a + x.n, 0); rows.push([fmt(T.lottoCheck, { n }), null, async () => {
+      ltSet(wait); let best = 0, won = 0;
+      for (let i = 0; i < n; i++) { const r = lottoRank(Math.random()); if (r) { won += lottoNet(lottoPrize(r)); if (!best || r < best) best = r; } }
+      if (won) { const q = await g.quests(); q.addWon?.(won); sfx('chime'); g.toast(fmt(T.lottoWin, { r: best, w: won.toLocaleString() })); } else g.toast(fmt(T.lottoLose, { n }));
+      return true; }]); }
+    const buyN = n => async () => {
+      const t = Date.now();
+      if (minor()) { g.toast(T.lottoMinor); return false; }
+      if (!lottoOnSale(t)) { g.toast(T.lottoStop); return false; }
+      const d = lottoDrawOf(t), a = ltGet(), had = a.filter(x => x.d === d).reduce((s, x) => s + x.n, 0);
+      if ((had + n) * LOTTO.price > LOTTO.limit) { g.toast(T.lottoLimit); return false; }
+      if (!await pay(n * LOTTO.price, '')) return false;
+      a.push({ d, n }); ltSet(a); g.toast(fmt(T.lottoBought, { n, d: ltDay(d) })); return true;
+    };
+    rows.push([T.lottoBuy1, LOTTO.price, buyN(1)], [T.lottoBuy5, 5 * LOTTO.price, buyN(5)]);
+    const sub = [T.lottoSub, ...(wait.length ? [fmt(T.lottoWait, { n: wait.reduce((a, x) => a + x.n, 0), d: ltDay(wait[0].d) })] : [])];
+    return show(c.icon + ' ' + c.name, sub, rows, link);
+  };
   const agePrice = (name, n) => { const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
   // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
   //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
@@ -467,6 +493,7 @@ export async function createCityInteract(g) {
       if (meal) return show(c.icon + ' ' + c.name, T.mealSub + (ec ? ', ' + ec : ''), [[meal[0], meal[1], () => pay(meal[1], fmt(T.paid, { i: c.icon, name: c.name, n: meal[1].toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('eat', c.icon), 1500); return ok; })]], link);
       // 학원, 교습소: 수강 상담 (2025 초중고 사교육비 조사, 교육부와 국가데이터처 2026-03-12: 참여 학생 월평균 초 51.2만, 중 63.2만, 고 79.3만 원)
       // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
+      if (k === 'lotto') return lottoShop(c, link);
       if (k === 'acad' || k === 'dojo') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }

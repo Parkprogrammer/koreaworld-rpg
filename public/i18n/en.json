@@ -10733,5 +10733,18 @@
 "반려동물 용품점": "Pet supply shop",
 "수련 보기": "Look around the dojang",
 "도장": "Dojang",
-"도장 한 달 수강료는 보통 15만~18만 원쯤이고, 차량 운행과 승급 심사비는 따로인 곳이 많아요 (추정)": "A month of classes at a dojang usually costs about 150,000 to 180,000 won; many charge extra for the shuttle van and belt tests (estimate)"
+"도장 한 달 수강료는 보통 15만~18만 원쯤이고, 차량 운행과 승급 심사비는 따로인 곳이 많아요 (추정)": "A month of classes at a dojang usually costs about 150,000 to 180,000 won; many charge extra for the shuttle van and belt tests (estimate)",
+"복권 사기": "Buy a lottery ticket",
+"복권 판매점": "Lottery shop",
+"로또 1게임": "Lotto, 1 game",
+"로또 5게임": "Lotto, 5 games",
+"🍀 로또 {n}게임을 샀어요. 추첨은 {d} 토요일 20시 35분": "🍀 Bought {n} Lotto game(s). The draw is Saturday {d} at 8:35 PM",
+"토요일 20시부터 일요일 6시까지는 로또를 팔지 않아요 (추첨 준비)": "Lotto is not sold from 8 PM Saturday to 6 AM Sunday (draw time)",
+"로또는 한 회차에 10만 원어치까지만 살 수 있어요": "You can buy at most 100,000 won of Lotto per draw",
+"복권은 만 19세 미만에게 팔지 않아요": "Lottery tickets are not sold to anyone under 19",
+"당첨 확인 ({n}게임)": "Check results ({n} games)",
+"🍀 {n}게임 모두 꽝이에요. 5등 확률도 45분의 1이에요": "🍀 No luck in all {n} games. Even 5th prize is 1 in 45",
+"🎉 {r}등 당첨! 세금 떼고 {w}원을 받았어요": "🎉 Prize rank {r}! You received {w} won after tax",
+"아직 추첨 전이에요 ({n}게임, {d} 토요일 20시 35분)": "Not drawn yet ({n} games, Saturday {d} at 8:35 PM)",
+"한 게임 1,000원, 1등 확률 814만 5,060분의 1 (1~3등 금액은 추정)": "1,000 won a game; 1st prize odds are 1 in 8,145,060 (1st to 3rd prize amounts are estimates)"
 }

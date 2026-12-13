@@ -38,5 +38,21 @@ assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋'
   assert.match(await at(mon, { sk: 'lib', name: '마포구립도서관' }), /정기 휴무/);
   Date.now = realNow; globalThis.__game.weekday = 3;
 }
+// 로또: 수요일에 1게임 사면 저장되고, 토요일 20:35 추첨 뒤 다시 오면 당첨 확인 (꽝이면 꽝 안내, 아니면 세후 금액)
+{
+  const realNow = Date.now, mem = {}; globalThis.localStorage = { getItem: k => mem[k] ?? null, setItem: (k, v) => { mem[k] = String(v); } };
+  const lot = { sk: 'lotto', name: 'OO복권방', cat: 5, icon: '🍀' };
+  Date.now = () => Date.UTC(2026, 11, 16, 3); // 수 12시 KST
+  assert.match(await press(lot), /1게임을 샀어요.*12\/19/);
+  assert.equal(JSON.parse(mem['seoulworld-rpg.lotto.v1']).length, 1);
+  Date.now = () => Date.UTC(2026, 11, 19, 12); // 토 21시: 판매 중지
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...lot });
+  const r0 = all('ci-row'); assert.match(r0[0].children[0].textContent, /당첨 확인 \(1게임\)/);
+  await r0[0].onclick(); assert.match(toasts.at(-1), /꽝|당첨/);
+  assert.equal(JSON.parse(mem['seoulworld-rpg.lotto.v1']).length, 0);
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...lot }); await all('ci-row')[0].onclick();
+  assert.equal(toasts.at(-1), J.t.lottoStop);
+  Date.now = realNow; delete globalThis.localStorage;
+}
 console.log('shop-advice-run OK');
 process.exit(0);
