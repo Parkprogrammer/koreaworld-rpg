@@ -1420,27 +1420,31 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       obj: ins.w, profile: p, key: JSON.stringify(p),
       // spd m/s: 0 서기, 걷기 0.1~2.6, 그 위는 뛰기. cl로 동작(Wave 등)을 직접 고를 수도 있다
       step(dt, spd = 0, cl, citizen) {
+        const sdt = Number.isFinite(dt) && dt > 0 ? Mn(dt, .25) : 0;
+        const sspd = Number.isFinite(spd) && spd >= 0 ? spd : 0;
         nightTick();
         if (cl === 'Wave') cl = AVC[28];
-        if (citizen) stepCitizenMotion(THREE, ins, dt, spd, cl, citizen);
+        if (citizen) stepCitizenMotion(THREE, ins, sdt, sspd, cl, citizen);
         else {
-          const run = spd > 2.6, k = cl || (run ? AVC[27] : spd > .1 ? AVC[26] : AVC[25]);
-          playClip(ins, k, cl ? 1 : run ? clipRate(ins, spd, 1) : spd > .1 ? clipRate(ins, spd, 0) : 1);
-          ins.mx.update(dt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
+          const run = sspd > 2.6, k = cl || (run ? AVC[27] : sspd > .1 ? AVC[26] : AVC[25]);
+          playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1);
+          ins.mx.update(sdt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
         }
-        blinkI(ins, b, dt); if (ins.ft?.dirty && ins.ftOn) drawFT(ins);
+        blinkI(ins, b, sdt); if (ins.ft?.dirty && ins.ftOn) drawFT(ins);
       },
       dispose() { live.delete(ins); dispInst(ins); },
     };
   }
 
   function update(dt, state, fleet, velVec) {
+    const sdt = Number.isFinite(dt) && dt > 0 ? Mn(dt, .25) : 0;
     nightTick();
     if (wOpen) st.lastMouse = performance.now(); // 꾸미는 동안 카메라가 등 뒤로 자동으로 돌아가지 않게
     if (!act || getPerson?.() !== skins.casual || !skins.casual.visible) return;
-    const spd = velVec ? Mh(velVec.x, velVec.z) : 0; let cl = AVC[25], rt = 1;
-    if (waveT > 0) waveT = Mx(0, waveT - dt);
-    const ms = motion.step(dt, state, fleet, spd, waveT > 0 || state.mode === 'fly' || state.lifeChat);
+    const vx = Number.isFinite(velVec?.x) ? velVec.x : 0, vz = Number.isFinite(velVec?.z) ? velVec.z : 0;
+    const spd = velVec ? Mh(vx, vz) : 0; let cl = AVC[25], rt = 1;
+    if (waveT > 0) waveT = Mx(0, waveT - sdt);
+    const ms = motion.step(sdt, state, fleet, spd, waveT > 0 || state.mode === 'fly' || state.lifeChat);
     if (waveT > 0) cl = AVC[28];
     else if (motion.mo.hitT > 0) cl = 'hit';
     else if (state.mode === 'fly' || ms.fly) { cl = AVC[27]; rt = .72; }
@@ -1451,8 +1455,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const pq = act.pq ||= act.pb.map(b => b?.quaternion.clone());
     act.pb.forEach((b, i) => b && b.quaternion.copy(pq[i]));
     restoreGrip(act);
-    playClip(act, cl, rt); act.mx.update(dt); for (const [b, v] of act.sh) b.scale.copy(v);
-    act.pb.forEach((b, i) => b && pq[i].copy(b.quaternion)); motion.overlay(act); blink(dt); if (act?.ft?.dirty && act.ftOn) drawFT(act);
+    playClip(act, cl, rt); act.mx.update(sdt); for (const [b, v] of act.sh) b.scale.copy(v);
+    act.pb.forEach((b, i) => b && pq[i].copy(b.quaternion)); motion.overlay(act); blink(sdt); if (act?.ft?.dirty && act.ftOn) drawFT(act);
   }
   ensureUI();
   return {
@@ -1465,6 +1469,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: height => motion.sit(height),
     dispose() {
       closeW(true); dispInst(act); act = null;
+      for (const ins of live) dispInst(ins); live.clear();
       for (const l of hairC.values()) for (const it of l) it.geo.dispose(); hairC.clear();
       for (const m of paintC.values()) m.dispose(); paintC.clear();
       panelEl?.remove(); topBtn?.remove();

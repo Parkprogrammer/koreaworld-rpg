@@ -4,18 +4,21 @@ export const MAX_W = 1600;
 const p2 = n => String(n).padStart(2, '0');
 // KST 날짜 'YYYY.MM.DD' 와 파일 이름용 'YYYYMMDD-HHMM'
 export function kstStamp(now = Date.now()) {
-  const d = new Date(now + 9 * 36e5);
+  const ts = Number.isFinite(now) ? now : Date.now();
+  const d = new Date(ts + 9 * 36e5);
   const day = `${d.getUTCFullYear()}.${p2(d.getUTCMonth() + 1)}.${p2(d.getUTCDate())}`;
   return { day, file: `${day.replace(/\./g, '')}-${p2(d.getUTCHours())}${p2(d.getUTCMinutes())}` };
 }
 // 화면 크기(sw, sh)에서 엽서 크기와 칸: 가로 MAX_W 를 넘지 않게 줄이고, 둘레 여백 m, 아래 띠 band
 export function layout(sw, sh) {
-  const s = Math.min(1, MAX_W / sw), iw = Math.round(sw * s), ih = Math.round(sh * s);
+  const w0 = Number.isFinite(sw) && sw > 0 ? sw : 1280;
+  const h0 = Number.isFinite(sh) && sh > 0 ? sh : 720;
+  const s = Math.min(1, MAX_W / w0), iw = Math.max(1, Math.round(w0 * s)), ih = Math.max(1, Math.round(h0 * s));
   const m = Math.round(iw * 0.035), band = Math.round(iw * 0.11);
   return { s, W: iw + m * 2, H: ih + m * 2 + band, m, band, img: { x: m, y: m, w: iw, h: ih } };
 }
 // 파일 이름에 쓸 수 없는 글자를 뺀 장소 이름
-export const safeName = s => String(s).replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'postcard';
+export const safeName = s => (s == null ? '' : String(s)).replace(/[\\/:*?"<>|\s]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'postcard';
 
 // g: 2D 문맥(엽서 크기 W x H 캔버스), src: 화면 캔버스(drawImage 가능), info: { place, city, kind('📸' 또는 '🏔️'), now, tr(번역) }
 export function drawPostcard(g, src, sw, sh, info) {
