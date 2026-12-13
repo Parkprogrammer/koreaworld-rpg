@@ -466,7 +466,8 @@ export async function createCityInteract(g) {
       const meal = meal0 && [meal0[0], mealWon(Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100)];
       if (meal) return show(c.icon + ' ' + c.name, T.mealSub + (ec ? ', ' + ec : ''), [[meal[0], meal[1], () => pay(meal[1], fmt(T.paid, { i: c.icon, name: c.name, n: meal[1].toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('eat', c.icon), 1500); return ok; })]], link);
       // 학원, 교습소: 수강 상담 (2025 초중고 사교육비 조사, 교육부와 국가데이터처 2026-03-12: 참여 학생 월평균 초 51.2만, 중 63.2만, 고 79.3만 원)
-      if (k === 'acad') return show(c.icon + ' ' + c.name, '', [[T.acadAsk, null, () => { g.toast(T.acadCost); return true; }]], link);
+      // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
+      if (k === 'acad' || k === 'dojo') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }
       const mk2 = subKind(k, J, c.name), rows = k === 'bank' ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon); // 같은 간판 분류 안에서도 메뉴가 다른 곳(한의원, 치과)

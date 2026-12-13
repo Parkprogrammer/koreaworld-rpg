@@ -117,7 +117,7 @@ console.log('small-shops OK');
   const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
   for (const n of ['OO수학학원', '피아노교습소', '영어어학원']) assert.equal(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\.acadAsk, null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -144,4 +144,15 @@ console.log('small-shops OK');
   assert.deepEqual(hoursFor('nail', J, Date.UTC(2026, 11, 15, 3)), [10, 21]);
   for (const r of [...J.menu.nail, ...J.menu.skin, ...J.menu.pet]) assert.ok(en[r[0]], r[0]);
   console.log('small-shops nail/pet OK');
+}
+// 태권도장 같은 도장(dojo): 평일 14~21시, 주말과 공휴일 쉼(추정), 수강 상담은 학원과 같은 길
+{
+  delete globalThis.__game;
+  for (const n of ['OO태권도', '합기도 체육관', 'OO주짓수', 'OO복싱클럽', 'OO검도관']) assert.equal(kindOf(n), 'dojo', n);
+  assert.notEqual(kindOf('OO헬스'), 'dojo');
+  assert.deepEqual(hoursFor('dojo', J, Date.UTC(2026, 11, 15, 3)), [14, 21]);
+  assert.equal(hoursFor('dojo', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
+  assert.equal(hoursFor('dojo', J, Date.UTC(2026, 11, 25, 3)), null, '성탄절');
+  assert.match(J.t.dojoCost, /추정/); assert.ok(en[J.t.dojoCost] && en[J.t.dojoAsk] && en[J.shop.find(r => r[0] === 'dojo')[3]]);
+  console.log('small-shops dojo OK');
 }
