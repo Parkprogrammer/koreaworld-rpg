@@ -32,6 +32,10 @@ function makeSnowTex() {
 // 미세먼지 '나쁨' 이상 (환경부 예보 등급: 초미세먼지 PM2.5 36 이상, 미세먼지 PM10 81 이상, ㎍/㎥)이면 맑은 날도 뿌옇게(haze)
 const DUST_BAD = { pm25: 36, pm10: 81 };
 const dustBad = a => (a?.pm25 ?? -1) >= DUST_BAD.pm25 || (a?.pm10 ?? -1) >= DUST_BAD.pm10;
+// 먼지 짙기(0~1): 나쁨 기준에서 0.1쯤, 매우 나쁨(PM2.5 76, PM10 151)에서 0.75쯤, 더 나쁘면 1까지 (추정: 하늘 색 연출용).
+// 황사: PM10이 나쁨 이상인데 PM2.5/PM10이 0.35 아래면 굵은 흙먼지가 많다고 보고 누런 하늘 (추정: 국내 측정 연구들에서 황사 때 0.2~0.3, 연무 때 0.6 안팎)
+const dustLevel = a => { const r = Math.max((a?.pm25 ?? 0) / DUST_BAD.pm25, (a?.pm10 ?? 0) / DUST_BAD.pm10); return Math.min(1, Math.max(0, (r - .85) / 1.6)); };
+const yellowDust = a => (a?.pm10 ?? 0) >= DUST_BAD.pm10 && (a?.pm25 ?? 0) / a.pm10 < .35;
 const fogCode = c => c === 45 || c === 48;
 // 흐린 날(비, 눈 없이 구름만): 실황 전운량(cloud_cover %)이 CLOUD_OVC.from 넘으면 하늘을 흐리게(구름 덮개, 햇빛 줄임, 그림자 옅게).
 // 100%(온 하늘이 구름)에서 비 오는 날의 0.75배까지(추정: 구름 두께, 높이 자료 없음). 맑음, 바람 모드일 때만(뿌연 날, 비, 눈은 제 모습)
@@ -74,7 +78,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let flash = 0, flashAge = 9, flashNext = 3;
   const noFlash = () => !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)')?.matches;
   const FLASH = [[.07, 1], [.15, .2], [.23, .65], [.3, .15]];
-  let cloudO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0, frost = 0;
+  let cloudO = 0, dustO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0, frost = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
 
@@ -209,6 +213,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
     wetCover = autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
     { const t = autoMode !== null && mode === autoMode && (mode === 'clear' || mode === 'wind') ? cloudOvc(liveData.cloudPct) : 0; cloudO += (t - cloudO) * Math.min(1, dt * .5); if (Math.abs(t - cloudO) < 1e-3) cloudO = t; } // 천천히 흐려지고 갬
+    { const lv = autoMode !== null && mode === autoMode, t = mode !== 'haze' || foggy ? 0 : lv && dustBad(liveData) ? dustLevel(liveData) : .45; dustO += (t - dustO) * Math.min(1, dt * .5); if (Math.abs(t - dustO) < 1e-3) dustO = t; } /* 먼지 하늘: 실황이면 그 값, 고른 박무는 0.45 */
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
     const fog = scene.fog;
@@ -276,7 +281,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get flash() { return flash; },
+    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData); }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
     get feelsC() { const L = liveData; return L.live && L.feelsLive != null && L.tempLive != null ? L.tempC + (L.feelsLive - L.tempLive) : L.tempC; },
     // 언 땅(추정): 실황 그대로이고 지금 실제 기온이 0도 이하인데 땅이 젖어 있거나(비 그친 뒤) 눈이 쌓여 있음. 시민은 뛰지 않고 자전거는 눈 오는 날처럼 덜 탐

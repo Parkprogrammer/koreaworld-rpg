@@ -8,7 +8,7 @@ const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb;
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
 const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqrt, PI } = Math;
 // 미세먼지 등급(lib/air-grade.js, 환경부 예보 기준): 받기 전에는 등급 없이 수치만
-let aqGrade = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; }, () => {});
+let aqGrade = null, uvGrade = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; }, () => {});
 // 일출, 일몰(lib/sun-times.js, 그 자리 그 날 실제 해, NOAA 근사): 받기 전에는 없음
 let sunT = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; }, () => {});
 const hm = h => String(F(h)).padStart(2, '0') + ':' + String(F((h % 1) * 60)).padStart(2, '0');
@@ -408,7 +408,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const fc = () => need('fc', async () => {
     const [la, lo] = llNow(), q = `latitude=${la}&longitude=${lo}&timezone=Asia%2FSeoul`;
     const [a, b] = await Promise.all([
-      fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&forecast_days=7&forecast_hours=24`).then(r => r.ok ? r.json() : null),
+      fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&forecast_hours=24`).then(r => r.ok ? r.json() : null),
       fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5`).then(r => r.ok ? r.json() : null).catch(() => null),
     ]);
     return a?.hourly ? { ...a, air: b?.current } : null;
@@ -416,6 +416,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const wIc = (c, day = 1) => { const r = J.wc.filter(x => x[0] <= c).at(-1) || J.wc[0]; return day || c > 2 ? r[1] : '🌙'; };
   const pmG = (v, cut) => { const i = cut.findIndex(c => v <= c), g = i < 0 ? 3 : i; return `<b style="color:${J.pmC[g]}">${J.pmL[g]}</b> ${R(v)}㎍/㎥`; };
 
+  // 오늘 최고 자외선 지수와 기상청 단계(lib/air-grade.js uvGrade). 값이 없으면 줄을 뺀다
+  const uvRow = v => !Number.isFinite(v) || !uvGrade ? '' : (g => arr('🧴 ' + T.uv, `<b style="color:${J.uvC[g]}">${esc(J.uvG[g])}</b> ${R(v)}`))(uvGrade(v));
   const fcView = () => {
     const F0 = fc(); if (F0 === undefined) return card(T.fcT, m(T.loading)); if (!F0) return note(T.fcNo);
     const hr = F0.hourly, dl = F0.daily, a = F0.air, wd = T.wd;
@@ -425,7 +427,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return `<div class=dr><span class=dn>${i ? wd[new Date(t + 'T12:00:00+09:00').getUTCDay()] : T.today}</span><span>${wIc(dl.weather_code[i])}</span><small class=pp>${dl.precipitation_probability_max[i] ? dl.precipitation_probability_max[i] + '%' : ''}</small><small>${R(dl.temperature_2m_min[i])}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(dl.temperature_2m_max[i])}°</b></div>`; }).join('');
     return card(T.fcH, `<div class=hrs>${hs}</div>`) + card(T.fcD, ds)
       + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75]))) : '')
-      + card(T.sun, arr('🌅 ' + T.sunrise, dl.sunrise[0].slice(11)) + arr('🌇 ' + T.sunset, dl.sunset[0].slice(11))) + note(T.fcSrc);
+      + card(T.sun, arr('🌅 ' + T.sunrise, dl.sunrise[0].slice(11)) + arr('🌇 ' + T.sunset, dl.sunset[0].slice(11)) + uvRow(dl.uv_index_max?.[0])) + note(T.fcSrc);
   };
 
   let psyche, loadingPsy, failedPsy;
@@ -590,7 +592,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     wx: [() => {
       const w = need('wx', () => G.ensureWeather()); if (!w) return wait;
       const L0 = w.liveData || {}, F1 = fc(), L = !L0.updatedAt && F1 ? { ...L0, tempC: F1.hourly.temperature_2m[0], updatedAt: 1 } : L0, E = G.env, chip = (on, l, fn) => `<button class="${on ? 'on' : ''}" data-k=${A(() => { fn(); setTimeout(refresh, 60); })}>${esc(l)}</button>`;
-      return `<div class=card style="text-align:center"><div style="font-size:42px;font-weight:800">${L.tempC != null ? R(L.tempC) + '°' : '-'}</div><b>${esc(w.label || '')}</b>${w.liveOn && w.feelsC != null && L.tempC != null && Math.abs(w.feelsC - L.tempC) >= 1 ? m('<br>' + f('feels', { t: R(w.feelsC) })) : ''}${m('<br>' + f('wind', { s: L.windSpeedMs?.toFixed?.(1) ?? '-', d: J.dir[R(((L.windDirDeg || 0) % 360) / 45) % 8] }))}${sunT ? (s => note(f('sunRS', { r: hm(s.rise), s: hm(s.set) })))(sunT(O.lat - P.z / O.kz, O.lon + P.x / O.kx)) : ''}${note(L.updatedAt ? T.live : T.dflt)}${L.pm25 != null ? note(`${aqGrade ? esc(J.aqG[aqGrade(L.pm25, L.pm10)]) + ': ' : ''}PM2.5 ${R(L.pm25)}, PM10 ${R(L.pm10 ?? 0)} ㎍/㎥`) : ''}</div>`
+      return `<div class=card style="text-align:center"><div style="font-size:42px;font-weight:800">${L.tempC != null ? R(L.tempC) + '°' : '-'}</div><b>${esc(w.label || '')}</b>${w.liveOn && w.feelsC != null && L.tempC != null && Math.abs(w.feelsC - L.tempC) >= 1 ? m('<br>' + f('feels', { t: R(w.feelsC) })) : ''}${m('<br>' + f('wind', { s: L.windSpeedMs?.toFixed?.(1) ?? '-', d: J.dir[R(((L.windDirDeg || 0) % 360) / 45) % 8] }))}${sunT ? (s => note(f('sunRS', { r: hm(s.rise), s: hm(s.set) })))(sunT(O.lat - P.z / O.kz, O.lon + P.x / O.kx)) : ''}${note(L.updatedAt ? T.live : T.dflt)}${L.pm25 != null ? note(`${aqGrade ? esc(J.aqG[aqGrade(L.pm25, L.pm10)]) + ': ' : ''}PM2.5 ${R(L.pm25)}, PM10 ${R(L.pm10 ?? 0)} ㎍/㎥`) : ''}${w.dustY ? note(T.yDust) : ''}</div>`
         + fcView()
         + h4(T.wxSet) + '<div class=chips>' + (w.modes || []).map(x => chip(x === w.mode, (w.labels || {})[x] || x, () => w.setWeather(x))).join('') + '</div>'
         + h4(T.todSet) + '<div class=chips>' + (ws.todPresets || []).map((t, i) => chip(t.id === E.tod, t.label, () => E.pinnedTod ? E.pinTod(t.id) : E.applyTod(i))).join('') + '</div>';

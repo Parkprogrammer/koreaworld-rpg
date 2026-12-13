@@ -287,13 +287,15 @@ export function createNpcManager(
       }
     }
     // [BLDG-B] beach promenade walks (regional-crowd.js promChains): lanes along the promenade lines, park zone, pedestrian way (class 6)
-    if (reg && (promL?.length || pedL?.length)) {
+    if (reg && (promL?.length || pedL?.length || wallL?.length)) {
       const okW = (x, z) => rfA(x, z) <= -1e8 && coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
       for (const c of promM.promChains(promL || [], tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: c.plain ? 0 : 1, n0: [], n1: [] });
       // [BLDG-B] pedestrian shopping streets (regional-crowd.js PED_WALKS, pedL): down the street itself, carriageway allowed (car-free;
       //   coll.kindAt 1 is the carriageway, so only water is refused: the lines are OSM street centrelines)
       const okP = (x, z) => coverAt(x, z) !== 3;
       if (pedL?.length) for (const c of promM.promChains(pedL, tx, tz, CS, okP, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
+      // [BLDG-B] wall tops (wallL): on the wall, so no ground check; the chain's wy holds the walkway height (wallY)
+      if (wallL?.length) for (const c of promM.promChains(wallL, tx, tz, CS, () => true, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 2, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
     }
     const net = { tx, tz, pk, chs, ls: '' };
     if (!slow) chunkNets.set(k, net);
@@ -584,8 +586,8 @@ export function createNpcManager(
       // [BLDG-B] x the attraction day curve on sea walks visited all day (regional-crowd.js ATTR_WALKS, promHourW; net.aw once per net)
       if (net.aw === undefined) net.aw = promM.attrW && manifest?.origin ? promM.attrW(mid(net.tx), mid(net.tz), manifest.origin) : 0;
       const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (promM.promHourW ? promM.promHourW(h, wkEnd, net.aw) : (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24]) * max(1, promM.PROM_MIX / max(.05, cm));
-      // [BLDG-B] x HILL_K on a hill park trail (regional-crowd.js HILL_WALKS)
-      const w = ws.map((v, i) => (net.chs[i].pr ? v * k * (net.chs[i].hill ? promM.HILL_K || 1 : 1) : v));
+      // [BLDG-B] x HILL_K on a hill park trail (regional-crowd.js HILL_WALKS), x WALL_K on a wall top (WALL_WALKS)
+      const w = ws.map((v, i) => (net.chs[i].pr ? v * k * (net.chs[i].hill ? promM.HILL_K || 1 : net.chs[i].wall ? promM.WALL_K || 1 : 1) : v));
       return [w, w.reduce((a, b) => a + b, 0)];
     };
     const rc = krR ? regCrowd()?.at(px, pz, h, new Date(Date.now() + 9 * 36e5).getUTCDate(), weekday(), breakNow(true)) : null, fh = rc ? 12.5 : h;
@@ -873,7 +875,18 @@ export function createNpcManager(
     PC.x = c.pos.x; PC.y = c.pos.y; PC.z = c.pos.z; PC.fx = -sin(c.yaw); PC.fz = -cos(c.yaw);
     PC.hl = sp.length * .5; PC.hw = sp.width * .5; PC.v = c.speed;
   }
-  const groundAt = (a, gy) => { const sy = swA(a.x, a.z, 2); return sy > -1e8 ? sy : (coll.surfaceAt?.(a.x, a.z, gy ?? 1e9, .9) ?? (heightAt(a.x, a.z) + (a.sw || .23))); };
+  // [BLDG-B] on a wall top chain (c.wy, regional-crowd.js wallLines): the walkway height at the walker's place on its chain; walking
+  //   on from a chain end over the gap to the next piece of wall (a tower, a join) it keeps the last height (a._wyL); null off the walls
+  const wallY = a => {
+    const c = a.ch, w = c?.wy; if (!w || a.pts !== c.p) return null;
+    const p = c.p, n = w.length, v = min(max(a.vi | 0, 0), n - 1); let best = 1 / 0, y = w[v];
+    for (let i = max(1, v - 1); i <= min(n - 1, v + 1); i++) {
+      const ax = p[i * 2 - 2], az = p[i * 2 - 1], dx = p[i * 2] - ax, dz = p[i * 2 + 1] - az, L2 = dx * dx + dz * dz, t = L2 > 1e-9 ? cl(((a.x - ax) * dx + (a.z - az) * dz) / L2, 0, 1) : 0;
+      const ex = ax + dx * t - a.x, ez = az + dz * t - a.z, d = ex * ex + ez * ez; if (d < best) { best = d; y = w[i - 1] + (w[i] - w[i - 1]) * t; }
+    }
+    return best < 9 ? (a._wyL = y) : a._wyL ?? null;
+  };
+  const groundAt = (a, gy) => { const wy = wallY(a); if (wy != null) return wy; const sy = swA(a.x, a.z, 2); return sy > -1e8 ? sy : (coll.surfaceAt?.(a.x, a.z, gy ?? 1e9, .9) ?? (heightAt(a.x, a.z) + (a.sw || .23))); };
   // 0: 평소, 1: 쓰러짐/날아감(이동 생략), 2: 피하는 중
   function carReact(a, dt) {
     if (a.kdT > 0) {
@@ -1164,8 +1177,7 @@ export function createNpcManager(
         const gdx = a.x - (a._syX ?? 1e9), gdz = a.z - (a._syZ ?? 1e9);
         let ty = a._syT;
         if (gy == null || ty == null || gdx * gdx + gdz * gdz > 0.09) {
-          const sy = swA(a.x, a.z, 2);
-          ty = a._syT = sy > -1e8 ? sy : (coll.surfaceAt?.(a.x, a.z, gy ?? 1e9, .9) ?? (heightAt(a.x, a.z) + (a.sw || .23)));
+          ty = a._syT = groundAt(a, gy);
           a._syX = a.x; a._syZ = a.z;
         }
         gy = a.y = gy == null || abs(ty - gy) > 1.8 ? ty : gy + cl(ty - gy, -dt * 4.5, dt * 4.5);
@@ -1278,7 +1290,7 @@ export function createNpcManager(
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing
-  let promM = null, promL = null, pedL = null;
+  let promM = null, promL = null, pedL = null, wallL = null;
   let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelV = '';
   // a rider may appear or vanish only where the player does not see it: outside the view or 70 m away
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
@@ -1300,7 +1312,7 @@ export function createNpcManager(
       // [BLDG-B] and the garden park walks (props/park-walks.json: promenade chains, regional-crowd.js PARK_WALKS) with bldg-d's garden
       //   paths (props/garden-walks.json sites[*].w rows [kind, x0, z0, ...], when that file is there; they are the same OSM paths, so a
       //   site there replaces park-walks.json's walks park-<site>)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json', 'traffic-ext/car-free-more.json', 'props/park-walks.json', 'props/garden-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf, cfm, pkw, gdw]) => {
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json', 'traffic-ext/car-free-more.json', 'props/park-walks.json', 'props/garden-walks.json', 'props-ext/wall-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf, cfm, pkw, gdw, wwj]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
         promL = [...(pr?.beaches || []).map(b => ({ ...b, beach: 1 })), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || []), ...(rw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}), ...(b.beach ? { beach: 1 } : {}) })));
@@ -1308,6 +1320,8 @@ export function createNpcManager(
         //   traffic-ext/car-free.js closes inside the outline, which the promenade rule okW refuses)
         const gWalks = [...(pkw?.walks || []).filter(w => !gdw?.sites?.[w.id.replace(/^park-/, '')]).flatMap(w => w.paths), ...Object.values(gdw?.sites || {}).flatMap(g => (g.w || []).map(r => r.slice(1)))].map(q => ({ P: pairs(q), water: 1, ped: 1 }));
         pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
+        // [BLDG-B] the walkway on top of the city walls (props-ext/wall-walks.json, regional-crowd.js wallLines)
+        wallL = m.wallLines ? m.wallLines(wwj) : null;
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;

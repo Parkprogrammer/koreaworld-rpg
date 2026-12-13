@@ -25,5 +25,5 @@ await at(100); W.setWeather('rain', true); run(30); assert.equal(W.cloudO, 0, '�
 W.setWeather('haze', true); run(30); assert.equal(W.cloudO, 0, '고른 뿌연 날');
 // 4. main.js가 비, 눈과 같은 흐림에 더한다
 const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
-assert.match(main, /env\.setOvercast\(Mx\(weather\.wet \|\| 0, \(weather\.snow \|\| 0\) \* \.95, weather\.cloudO \|\| 0\)\)/);
+assert.match(main, /env\.setOvercast\(Mx\(weather\.wet \|\| 0, \(weather\.snow \|\| 0\) \* \.95, weather\.cloudO \|\| 0\)[,)]/);
 console.log('weather-clouds OK');
