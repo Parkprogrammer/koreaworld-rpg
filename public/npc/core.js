@@ -30,6 +30,12 @@ const todKoOf = h => T.tk[h < 10 ? 0 : h < 14 ? 1 : h < 18 ? 2 : 3];
 const isRainW = w => npcRe('rw', w || '');
 const normH = (h, d = 12.5) => ((+num(h, d)) % 24 + 24) % 24;
 const isDay = (h, w) => h >= 7.5 && h <= 19.5 && !isRainW(w);
+// 수업 시간: 학교 가는 날(평일, 방학 아님) 9:00~13:30에는 초등학생 또래 아이들이 교실에 있어 거리에 드물다. 미취학 아이와 아픈 아이 몫으로
+// KIDS_AT_SCHOOL(0.3, 추정)만 남김. 학교 가는 날인지는 부르는 쪽이 setSchoolDay(fn)로 알려 줌(npc.js: 생활 요일과 방학)
+export const SCHOOL_HOURS = [9, 13.5], KIDS_AT_SCHOOL = 0.3;
+let schoolDay = () => false;
+export const setSchoolDay = fn => { schoolDay = typeof fn === 'function' ? fn : () => false; };
+export const inClass = h => h >= SCHOOL_HOURS[0] && h < SCHOOL_HOURS[1] && !!schoolDay();
 const distOf = n => n?.districtShort || String(n?.district || T.pr.d.dist).replace(/^서울-/, '');
 const plOf = (a, n) => a.placeLabel || a.target?.label || distOf(n);
 const distAg = (a, b) => (fin(a.x) && fin(b.x) ? hy(a.x - b.x, a.z - b.z) : distanceMeters(a.lat, a.lon, b.lat, b.lon));
@@ -322,7 +328,8 @@ export const stepWalkPhase = (p, d, a, s = 1) => ((p || 0) + (d > 0 ? d / (getAr
 const cwRow = (d = '', h0 = 12.5, w = 'clear', z = '') => {
   const h = normH(h0), dy = isDay(h, w);
   const o = (h >= 17.5 && npcRe('ts', d) ? 1 : h >= 7.5 && h <= 19 && (z === 'park' || npcRe('z2', d) || /송파|여의도|반포/.test(d)) ? 2 : h >= 7.5 && h < 18 && (npcRe('z3', d) || npcRe('nf', d) || /종로|중구/.test(d)) ? 3 : h >= 18 ? 4 : 0) * 5;
-  return i => { const g = arGrp(i), v = CW.charCodeAt(o + g) - 97; return dy || g < 3 ? v : g === 3 ? 0 : mn(v, 7); };
+  const cls = inClass(h);
+  return i => { const g = arGrp(i), v = CW.charCodeAt(o + g) - 97; return g === 3 && cls ? rn(v * KIDS_AT_SCHOOL) : dy || g < 3 ? v : g === 3 ? 0 : mn(v, 7); };
 };
 export const getDistrictCrowdWeights = (d, h, w, z) => { const g = cwRow(d, h, w, z); return Object.fromEntries(T.ar.map((k, i) => [k, g(i) / 10])); };
 
@@ -362,7 +369,7 @@ export function stepNeighborGreeting(ag = [], now = 0, dt = 0, o = {}) {
 
 export function expandMultiGenRoster(scored, c = {}) {
   const lim = c.limit ?? 24, ch = T?.ch;
-  const kidsN = ch && isDay(normH(c.todHour), c.weather) ? mn(4, mx(2, rn(lim * 0.14))) : 0;
+  const kidsN = ch && isDay(normH(c.todHour), c.weather) && !inClass(normH(c.todHour)) ? mn(4, mx(2, rn(lim * 0.14))) : 0;
   const aLim = mx(1, lim - kidsN), out = [], used = new Set(), seenA = new Set(), seenG = new Set();
   for (const p of [1, 0]) for (const r of scored) {
     if (out.length >= aLim) break;
