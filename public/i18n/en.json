@@ -10746,5 +10746,7 @@
 "🍀 {n}게임 모두 꽝이에요. 5등 확률도 45분의 1이에요": "🍀 No luck in all {n} games. Even 5th prize is 1 in 45",
 "🎉 {r}등 당첨! 세금 떼고 {w}원을 받았어요": "🎉 Prize rank {r}! You received {w} won after tax",
 "아직 추첨 전이에요 ({n}게임, {d} 토요일 20시 35분)": "Not drawn yet ({n} games, Saturday {d} at 8:35 PM)",
-"한 게임 1,000원, 1등 확률 814만 5,060분의 1 (1~3등 금액은 추정)": "1,000 won a game; 1st prize odds are 1 in 8,145,060 (1st to 3rd prize amounts are estimates)"
+"한 게임 1,000원, 1등 확률 814만 5,060분의 1 (1~3등 금액은 추정)": "1,000 won a game; 1st prize odds are 1 in 8,145,060 (1st to 3rd prize amounts are estimates)",
+"이번 달은 주민세 {v}가 빠졌어요.": "Resident tax of {v} was taken out this month.",
+"이번 달은 주민세 {v}를 내요 (8월, 세대주).": "Resident tax of {v} is due this month (August, head of household)."
 }

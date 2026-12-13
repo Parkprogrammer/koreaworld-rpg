@@ -8,7 +8,7 @@
 //   설계와 불변식: docs/GOD-BODY.md
 import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
-import { netPay, takeHome, yearEnd, YEAR_END, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax } from '../lib/kr-paycheck.js';
+import { netPay, takeHome, yearEnd, YEAR_END, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax, resTax } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -162,7 +162,7 @@ export function monthOf(n, now = null) {
   const ei = eitcOf(gross, sp, job, month);
   // 설날, 추석 앞 월급날이면 회사에 따라 명절 상여(kr-paycheck holBonus, 추정)
   const hb = job && month ? holBonus(gross, n.uuid || n.name || '', kd(now).y, month) : { won: 0, kind: '' };
-  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, now ?? Date.now()), pt: month ? propTax(n.housing_type, reg.rentIdx, n.uuid || n.name || '', month) : 0, rentIdx: reg.rentIdx };
+  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye, hb: hb.won, hbKind: hb.kind, ei, np: !job && npOn(n.age, now ?? Date.now()), pt: month ? propTax(n.housing_type, reg.rentIdx, n.uuid || n.name || '', month) : 0, rt: month ? resTax(reg.id, month, share >= .5) : 0, rentIdx: reg.rentIdx, regId: reg.id, head: share >= .5 };
 }
 const eitcOf = (gross, sp, job, month) => job && month === EITC.m ? eitc((gross + (sp?.work ? sp.net / 0.9 : 0)) * 12 / 1e4, sp ? sp.work ? 'dual' : 'one' : 'single') : 0;
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
@@ -175,12 +175,12 @@ export function walletOf(n, now = Date.now()) {
  * 1일에 주거비, 월급날(25일, 쉬는 날이면 앞당김)에 실수령 월급이 들어오고 그중 저축 몫은 바로 빠진다. 바닥나면 더 쓰지 않는다(카드 결제는 다루지 않음).
  */
 export function settleWallet(n, won, h, now = Date.now()) {
-  const { net, C, save, housingShare, gross, sp, rentIdx } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
+  const { net, C, save, housingShare, gross, sp, rentIdx, regId, head } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
   let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0; /* ye: 연말정산과 명절 상여를 합친 월급 외 몫 */
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1); w += net - save + y; inc += net + y; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
+    if (isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head); w += net - save + y; inc += net + y; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
     let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;

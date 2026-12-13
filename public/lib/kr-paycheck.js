@@ -78,6 +78,13 @@ export const npStartAge = by => NP_START.find(([y]) => by <= y)[1];
 export const npOn = (age, t = Date.now()) => Number.isFinite(+age) && +age >= npStartAge(+kstDate(t).slice(0, 4) - +age);
 // 주택 재산세(자가만): 7월과 9월에 주택분 절반씩. 서울시 2026-07 주택분 1조 9,545억 원 / 393만 건 = 건당 약 49.7만 원(세계일보 2026-07-16).
 // 지역은 생활 경제 모형의 집값 비(rentIdx, 서울 1)로 늘이고 줄임, 집마다 0.5 ~ 1.5배(추정). 월급날에 빠지는 것으로 단순화(실제 기한 7/31, 9/30)
+// 주민세 개인분(8월, 세대주, 지방교육세 25% 포함): 서울 6,000원(서울시 2025 고지, 384만 건 221억),
+//   다른 곳은 대개 1만 원 + 교육세 2,500원(부산 2025 130만 건 155억으로 건당 약 1.2만, 시군마다 달라 추정)
+export const RES_TAX = { m: 8, seoul: 6000, other: 12500 };
+export function resTax(regionId, m, head = true) {
+  if (m !== RES_TAX.m || !head) return 0;
+  return -(regionId === 'seoul' || regionId === 'gangnam' ? RES_TAX.seoul : RES_TAX.other);
+}
 export const PROP_TAX = { months: [7, 9], seoulHalf: 497000 };
 export function propTax(housingType, rentIdx = 1, seed = '', m) {
   if (!PROP_TAX.months.includes(m) || !/자가/.test(String(housingType || ''))) return 0;
