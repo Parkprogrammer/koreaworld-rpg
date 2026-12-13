@@ -67,3 +67,10 @@ export function eitc(yearMan, kind = 'single') {
   const [a, b, c, mx] = E, v = yearMan < a ? yearMan * mx / a : yearMan < b ? mx : mx - (yearMan - b) * mx / (c - b);
   return Math.round(v * 1e4 / 1000) * 1000;
 }
+// 국민연금 노령연금 받기 시작하는 나이 (국민연금법 부칙, 출생 연도별): 1952년 이전 60, 1953~56 61, 1957~60 62, 1961~64 63, 1965~68 64, 1969년 뒤 65.
+// 2026-01 노령연금 평균 월 70만 원(국민연금공단 공표통계, 세계일보 2026-05-06): 65세 전에는 기초연금 없이 이 값(추정)
+export const NP_START = [[1952, 60], [1956, 61], [1960, 62], [1964, 63], [1968, 64], [9999, 65]];
+export const NP_AVG_MAN = 70;
+export const npStartAge = by => NP_START.find(([y]) => by <= y)[1];
+/** 이 나이(올해 기준)면 국민연금을 받는가 */
+export const npOn = (age, t = Date.now()) => Number.isFinite(+age) && +age >= npStartAge(+kstDate(t).slice(0, 4) - +age);
