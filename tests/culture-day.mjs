@@ -37,3 +37,10 @@ console.log('culture-day ok');
   globalThis.__game = g0;
   console.log('culture-day news ok');
 }
+// 휴대폰 시민 글(feed.js J.n[e.k]): 문화가 있는 날 소식에 붙는 글
+{
+  const F = JSON.parse(fs.readFileSync(new URL('../public/data/phone-feed.json', import.meta.url), 'utf8'));
+  assert.ok(F.n.cult?.length >= 3);
+  assert.match(fs.readFileSync(new URL('../public/phone/feed.js', import.meta.url), 'utf8'), /pool = J\.n\[e\.k\] \|\| J\.n\.def/);
+  console.log('culture-day feed ok');
+}
