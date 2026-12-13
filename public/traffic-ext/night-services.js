@@ -18,6 +18,11 @@ export const collectDay = (t = Date.now()) => dayType(t) !== 'rest';
 // PLOW_V (about 32 km/h; ploughing and spreading speeds of 30 to 40 km/h are usual, ESTIMATED). Garbage collection is not changed.
 export const PLOW_V = 9, PLOW_COVER = 0.3;
 export const snowDuty = (W = globalThis.__game?.weather) => W?.mode === 'snow' || (W?.snowCover ?? 0) >= PLOW_COVER;
+// Heat duty (도로 물 뿌리기): under heat-wave conditions (체감온도 feelsC 33 or more, the 폭염주의보 threshold) the same trucks spray the
+// arterials in the hottest hours HEAT_H, 12:00 to 16:00 (서울시 폭염 대책 물청소: 낮 기온이 가장 높은 12~16시에 집중 살수; other cities
+// alike, ESTIMATED), at SPRAY_V (about 14 km/h, ESTIMATED), with a fan of water from the front (one instanced mesh) instead of brushes.
+export const HEAT_C = 33, HEAT_H = [12, 16], SPRAY_V = 4;
+export const heatDuty = (h, W = globalThis.__game?.weather) => { const t = W?.feelsC ?? W?.liveData?.tempC; return Number.isFinite(t) && t >= HEAT_C && inHours(h, HEAT_H); };
 export const GARBAGE_H = [2, 5], SWEEP_H = [4.5, 7], GV = 3.5, SV = 3, GAP = [20, 40], STOP = [8, 15], RELOC = [150, 600];
 const rh = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663), 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const inHours = (h, [a, b]) => Number.isFinite(h) && (((h % 24) + 24) % 24) >= a && (((h % 24) + 24) % 24) < b;
@@ -37,8 +42,8 @@ export function pickNext(kind, cur, outs, seed) {
 
 // deps: { THREE, scene }; ctx per update: { edgesNear(x, z, r), out(e), at(e, s, off) -> [x, z], unseen(x, z), agents, place(ag, e, s) }
 export function createNightServices({ THREE, scene }) {
-  const stats = { garbage: 0, sweepers: 0, stops: 0, moved: 0, swept: 0, plows: 0 };
-  let onG = false, onS = false, plow = false, brush = null, blade = null;
+  const stats = { garbage: 0, sweepers: 0, stops: 0, moved: 0, swept: 0, plows: 0, sprays: 0 };
+  let onG = false, onS = false, plow = false, heat = false, brush = null, blade = null, fan = null;
   const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1);
   function brushes() {
     if (brush) return brush;
@@ -60,6 +65,14 @@ export function createNightServices({ THREE, scene }) {
     blade.name = 'regional-plough-blades'; blade.count = 0; blade.frustumCulled = false; scene.add(blade);
     return blade;
   }
+  function fans() {
+    if (fan) return fan;
+    // the spray: a pale translucent fan of water on the road ahead of the truck, 3.4 m wide, 2.2 m long
+    const g = new THREE.PlaneGeometry(3.4, 2.2).rotateX(-Math.PI / 2).translate(0, 0.08, 1.1);
+    fan = new THREE.InstancedMesh(g, new THREE.MeshBasicMaterial({ color: 0xdbeafe, transparent: true, opacity: 0.32, depthWrite: false }), 8);
+    fan.name = 'regional-water-spray'; fan.count = 0; fan.frustumCulled = false; scene.add(fan);
+    return fan;
+  }
   // a local street (garbage) or arterial (sweeper) out of sight RELOC m from the player
   function spot(kind, px, pz, ctx, seed) {
     const C = [];
@@ -75,8 +88,8 @@ export function createNightServices({ THREE, scene }) {
     stats,
     on: kind => (kind === 'garbage' ? onG : onS),
     update(dt, now, px, pz, h, ctx) {
-      plow = snowDuty(); onG = inHours(h, GARBAGE_H) && collectDay(); onS = plow || inHours(h, SWEEP_H);
-      let ng = 0, ns = 0, nb = 0, nl = 0;
+      plow = snowDuty(); heat = !plow && heatDuty(h); onG = inHours(h, GARBAGE_H) && collectDay(); onS = plow || heat || inHours(h, SWEEP_H);
+      let ng = 0, ns = 0, nb = 0, nl = 0, nf = 0;
       for (const ag of ctx.agents) {
         const kind = ag.kind === 'garbage' ? 'garbage' : ag.kind === 'sweeper' ? 'sweeper' : null;
         if (!kind || !ag.active || !ag.edge || ag.off) continue;
@@ -94,6 +107,9 @@ export function createNightServices({ THREE, scene }) {
         if (kind === 'sweeper' && plow) {
           const L = blades(), fx = m[7], fz = m[8], f = ag.len * 0.5 + 0.5;
           if (nl < L.instanceMatrix.count) { V.set(m[4] + fx * f, m[5], m[6] + fz * f); L.setMatrixAt(nl++, M4.compose(V, Q.setFromAxisAngle(UP, Math.atan2(fx, fz) + 0.44), S1)); }
+        } else if (kind === 'sweeper' && heat) {
+          const F = fans(), fx = m[7], fz = m[8], f = ag.len * 0.5;
+          if (nf < F.instanceMatrix.count) { V.set(m[4] + fx * f, m[5], m[6] + fz * f); F.setMatrixAt(nf++, M4.compose(V, Q.setFromAxisAngle(UP, Math.atan2(fx, fz)), S1)); }
         } else if (kind === 'sweeper') {
           const B = brushes(), fx = m[7], fz = m[8], f = ag.len * 0.5 - 0.35, w = ag.wid * 0.5 - 0.05;
           for (const sd of [-1, 1]) {
@@ -103,7 +119,8 @@ export function createNightServices({ THREE, scene }) {
           }
         }
       }
-      stats.garbage = ng; stats.sweepers = ns; stats.plows = plow ? ns : 0;
+      stats.garbage = ng; stats.sweepers = ns; stats.plows = plow ? ns : 0; stats.sprays = heat ? ns : 0;
+      if (fan) { fan.count = nf; fan.visible = nf > 0; fan.instanceMatrix.needsUpdate = true; }
       if (blade) { blade.count = nl; blade.visible = nl > 0; blade.instanceMatrix.needsUpdate = true; }
       if (brush) { brush.count = nb; brush.visible = nb > 0; brush.instanceMatrix.needsUpdate = true; }
     },
@@ -115,12 +132,12 @@ export function createNightServices({ THREE, scene }) {
         // Approach the first working street at collection speed. Allow for
         // the front overhang and speed controller lag (0.12 s, estimated).
         if (ag.nf !== e || !ag.nx || !works(r.kind, ag.nx.c)) return sp;
-        const target = r.kind === 'sweeper' ? (plow ? PLOW_V : SV) : GV;
+        const target = r.kind === 'sweeper' ? (plow ? PLOW_V : heat ? SPRAY_V : SV) : GV;
         const distance = Math.max(0, e.L - s - ag.len * .5 - m[1] * .12);
         return Math.min(sp, Math.sqrt(target * target + 2 * 2.2 * distance));
       }
       ag.kb = now + 1;
-      if (r.kind === 'sweeper') return Math.min(sp, plow ? PLOW_V : SV);
+      if (r.kind === 'sweeper') return Math.min(sp, plow ? PLOW_V : heat ? SPRAY_V : SV);
       sp = Math.min(sp, GV);
       r.gd -= m[1] * dt;
       if (r.gd <= 0 && m[1] > 0.5 && s > 8 && e.L - s > 12) {
@@ -131,6 +148,6 @@ export function createNightServices({ THREE, scene }) {
       }
       return sp;
     },
-    dispose() { for (const o of [brush, blade]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } brush = blade = null; },
+    dispose() { for (const o of [brush, blade, fan]) if (o) { scene.remove(o); o.geometry.dispose(); o.material.dispose(); } brush = blade = fan = null; },
   };
 }
