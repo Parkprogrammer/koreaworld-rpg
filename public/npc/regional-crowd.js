@@ -706,7 +706,7 @@ export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
 // 평일 -3.5%, 주말 -5.4%. 비는 날씨 모드 rain, 폭염은 실황 기온에서 그날 최고를 어림(일교차 반폭 4.2도, weather.js DIURNAL과 같음, 추정).
 // 서울 자료를 지방 도시철도에 그대로 씀(추정)
 export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33 };
-export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date().getMonth() + 1) {
+export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wkEnd ? 1 : 0, L = W?.liveData;
   let f = W?.mode === 'rain' ? METRO_WX.rain[i] : 1;
   if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) {

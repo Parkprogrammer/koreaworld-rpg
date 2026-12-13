@@ -497,7 +497,7 @@ export function rankBoost(x, z, stations, now) {
 // 폭염 이용 평일 +0.3%, 주말 +4.3%. 서울 수치를 지방에 그대로 씀(추정). d: 승차장 손님 배율(손님 사이 간격을 나눔), s: 다니는 택시 몫
 // 폭염은 실황 6~9월 그날 최고 33도 이상(metroWx와 같은 어림)
 export const TAXI_WX = { rain: { d: [0.938, 0.914], s: [0.979, 0.959] }, heat: { d: [1.003, 1.043] } };
-export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date().getMonth() + 1) {
+export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wd === 0 || wd === 6 ? 1 : 0, o = { d: 1, s: 1 }, L = W?.liveData;
   if (W?.mode === 'rain') { o.d = TAXI_WX.rain.d[i]; o.s = TAXI_WX.rain.s[i]; }
   if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
