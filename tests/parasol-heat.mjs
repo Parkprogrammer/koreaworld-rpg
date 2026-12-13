@@ -1,0 +1,30 @@
+// 한여름 맑은 한낮 양산 (public/npc/npc-places.js parasolOn, data/npc/places.json k.psol, 추정)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { parasolOn } from '../public/npc/npc-places.js';
+
+const K = JSON.parse(fs.readFileSync(new URL('../public/data/npc/places.json', import.meta.url), 'utf8')).k, ps = K.psol;
+assert.ok(ps && ps.p > 0 && ps.p <= 30 && ps.t >= 28 && ps.c.length >= 3, 'psol table');
+assert.match(ps.note, /추정/);
+const W = (feelsC, x = {}) => ({ feelsC, liveData: { tempC: feelsC - 2 }, cloudO: 0, ...x });
+assert.equal(parasolOn(ps, 'clear', W(34), 14), true, 'hot clear afternoon');
+assert.equal(parasolOn(ps, 'haze', W(33), 11), true, 'hot hazy late morning');
+assert.equal(parasolOn(ps, 'clear', W(29), 14), false, 'warm but not hot');
+assert.equal(parasolOn(ps, 'clear', W(34), 8), false, 'early morning');
+assert.equal(parasolOn(ps, 'clear', W(34), 18), false, 'evening');
+assert.equal(parasolOn(ps, 'rain', W(34), 14), false, 'rain is umbrellas, not parasols');
+assert.equal(parasolOn(ps, 'clear', W(34, { cloudO: .6 }), 14), false, 'overcast');
+assert.equal(parasolOn(ps, 'clear', W(34, { foggy: true }), 14), false, 'fog');
+assert.equal(parasolOn(ps, 'clear', { liveData: { tempC: 32 } }, 13), true, 'no feels value: air temperature');
+assert.equal(parasolOn(ps, 'clear', W(NaN), 13), false);
+assert.equal(parasolOn(null, 'clear', W(35), 13), false);
+// 배선: 비 우산과 같은 메시, 앉은 시민은 안 씀, 양산 색
+const src = fs.readFileSync(new URL('../public/npc/npc-places.js', import.meta.url), 'utf8');
+assert.match(src, /ps = parasolOn\(K\.psol, w\)/);
+assert.match(src, /const sun = !rain && ps && !a\.sit && \(q >>> 3\) % 100 < PS\.p;/);
+assert.match(src, /col\.setHex\(sun \? PS\.c\[q % PS\.c\.length\] : K\.umb\[q % K\.umb\.length\]\)/);
+// 몫이 대략 p%인지 (해시 고르기)
+const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
+let n = 0; for (let i = 0; i < 4000; i++) if ((hs("c" + i) >>> 3) % 100 < ps.p) n++;
+assert.ok(Math.abs(n / 4000 - ps.p / 100) < .03, 'share ' + n / 4000);
+console.log('parasol-heat OK');
