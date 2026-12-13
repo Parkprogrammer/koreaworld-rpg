@@ -23,6 +23,9 @@ export function umbShare(W = globalThis.__game?.weather) {
 // 바깥 놀이, 모임을 쉬는 날씨 기온: 체감온도(weather.feelsC, 없으면 기온)가 기상청 폭염주의보 기준 33도 이상이거나 한파주의보 기준 -12도 이하 (추정: 특보 기준을 그대로 씀)
 export const HARSH_T = { hot: 33, cold: -12 };
 export const harshTemp = (W = globalThis.__game?.weather) => { const t = W?.feelsC ?? W?.liveData?.tempC; return Number.isFinite(t) && (t >= HARSH_T.hot || t <= HARSH_T.cold); };
+// 미세먼지 행동요령(환경부, 실황 등급 lib/air-grade.js aqGrade): 나쁨(2)이면 무리한 실외활동(축구) 쉼, 매우 나쁨(3)이면 실외활동 자제라 거리 공연과
+// 벤치 모임도 쉼. 실황이 아니면(고른 박무 등) 등급을 모르니 그대로
+export const airGrade = (W = globalThis.__game?.weather) => { if (!W?.liveOn) return 0; const L = W.liveData || {}, g = (v, c) => (Number.isFinite(v) ? c.filter(x => Math.round(v) > x).length : 0); return Math.max(g(L.pm25, [15, 35, 75]), g(L.pm10, [30, 80, 150])); };
 export const snowPlay = (mode, W = globalThis.__game?.weather) => mode === 'snow' || (W?.snowCover ?? 0) >= 1;
 export function parasolOn(ps, mode, W = globalThis.__game?.weather, h = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour) {
   if (!ps || mode === 'rain' || mode === 'snow' || mode === 'storm' || W?.foggy) return false;
@@ -163,7 +166,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     },
     ex(px, pz, h, rain, we) {
       // 눈 오는 중이나 폭염, 한파 체감(stayIn): 거리 공연, 벤치 어르신 모임은 쉼. 눈 놀이 날(snowPlay: 눈 오거나 3 cm 넘게 쌓임): 운동장은 축구 대신 눈사람
-      const out = [], stayIn = wx() === 'snow' || harshTemp(), sPlay = snowPlay(wx()), hT = harshTemp(); /* 폭염, 한파 체감에도 공연, 모임, 축구 쉼 */
+      const aG = airGrade(), out = [], stayIn = wx() === 'snow' || harshTemp() || aG >= 3, sPlay = snowPlay(wx()), hT = harshTemp() || aG >= 2; /* 폭염, 한파 체감, 미세먼지에도 공연, 모임, 축구 쉼 */
       // 거리 공연: 저녁(주말은 오후부터), 비 오지 않을 때. 공연자는 손짓(wv), 관객은 반원으로 서서 보고 일부는 휴대폰으로 찍는다.
       if (!rain && !stayIn && inW(h, we ? K.buskWe : K.busk)) for (const [la, lo, yw] of P.bk) {
         const bx = toX(lo), bz = toZ(la); if (hypot(bx - px, bz - pz) > 160) continue;
