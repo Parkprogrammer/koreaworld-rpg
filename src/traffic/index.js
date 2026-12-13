@@ -1228,7 +1228,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-B] regional graph helpers live outside the bundle (public/traffic-ext/regional.js, totalJS budget); loaded with the signals
   // [BLDG-A] V64 CF: car-free downtown streets (traffic-ext/car-free.js): their regional edges are flagged e.cf (no car spawns on one or
   //   turns into one; buses keep their routes), no parked cars on them. The graph itself is built as before (same edges and ids)
-  let RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, wetK = 1, jamL = 0, jamK = 0, jamP = false, jamA = false, jamR = false, _jamSp = 0, _jamF = 0, airL = 0;
+  let RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, wetK = 1, hdK = 1, jamL = 0, jamK = 0, jamP = false, jamA = false, jamR = false, _jamSp = 0, _jamF = 0, airL = 0;
   let beams, beamsP;
   const rxUrl = typeof document < 'u' ? new URL('traffic-ext/regional.js', document.baseURI).href : new URL(['..', '..', 'public', 'traffic-ext', 'regional.js'].join('/'), import.meta.url).href;
   // [BLDG-B] 어린이보호구역 30 km/h (도로교통법 제12조): 서울은 붉은 노면과 같은 근사 사각형(public/data/school-zones.json, 학교 면 + 18 m),
@@ -2266,7 +2266,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         // (플레이어 차 때문에 5초 넘게 섰는데 그 차가 내 앞길 정면이 아니라 옆으로 비켜 있으면 붙어서 지나간다. 서로 기다리는 고리를 푼다.)
         // [BLDG-B] tighter standing gap in a congestion zone at rush hour (regional.js JAM_GAP)
         const gap = along - ag.len * 0.5 - (o.kind === 0 ? o.ref.len * 0.5 : o.kind === 3 ? pL : o.r) - 1.6 + (jamK ? jamK * RX.JAM_GAP : 0);
-        const lim2 = gap <= 0 ? 0 : Mmin(sp, gap * (o.kind === 0 ? 1.15 : 0.9));
+        // 젖은 길은 앞차와 거리를 1.5배, 눈 20 mm나 얼음, 짙은 안개(wetSpeed 50/100)면 3배 둔다 (빗길 50% 더, 눈길과 빙판 3배 안전거리 권고, hdK, 추정)
+        const lim2 = gap <= 0 ? 0 : Mmin(sp, gap * (o.kind === 0 ? 1.15 * hdK : 0.9));
         if (lim2 < sp) {
           sp = lim2; who = o.kind; ag._wr = o.ref;
           whoV = o.kind === 0 ? (o.ref.motion[2] > 0 ? 0 : 9) : o.kind === 1 ? (o.ref.kdT > 0 ? 0 : 9) : o.kind === 3 ? Mabs(st?.car?.speed || 0) : 0;
@@ -2950,7 +2951,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (RX?.lunarRoads) dn *= RX.lunarRoads(krN > 0);
     // 눈 오는 날 통행량이 준다 (regional.js snowRoads: 평일 0.942, 주말 0.887)
     if (RX?.snowRoads) dn *= RX.snowRoads();
-    { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.liveOn ? W.liveData : null) : 1; }
+    { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.liveOn ? W.liveData : null) : 1; hdK = wetK >= 1 ? 1 : wetK > .5 ? 1 / 1.5 : 1 / 3; }
     // [BLDG-A] V36 regional night buses: 23:00 to 05:00 only the night lines (krNR) and RX.NIGHT_BUS_N buses run
     nbOn = krN > 0 && !!krNR?.size && !!RX?.nightBus?.(rushH);
     // line numbers follow the service: buses already on a night line when it starts or ends, or when the night lines are planned again
