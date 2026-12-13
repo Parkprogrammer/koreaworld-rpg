@@ -110,3 +110,14 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const dayPrice = \(name, n\) => J\.dayPrice\?\.\[name\]\?\.\[dayType\(\)\] \?\? n;/);
   console.log('[PASS] cinema weekday price');
 }
+// 나이별 교통카드 요금: 어린이 550원, 청소년 900원, 만 65세 이상 도시철도 무임, 만 6세 미만 무료 (J.fare.age, 깃든 시민의 나이)
+{
+  const A = J.fare.age, ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
+  assert.deepEqual([A.subway.child, A.subway.youth, A.subway.elder, A.bus.child, A.bus.youth, A.bus.elder], [550, 900, 0, 550, 900, undefined]);
+  for (const k of ['fare_free', 'fare_child', 'fare_youth']) assert.ok(J.t[k], k);
+  assert.match(ci, /free = a < 6 \|\| a >= 65 && A\[kind\]\?\.elder === 0/);
+  assert.match(ci, /af = ageFare\('subway'\), ez = !af && h < J\.earlyH, sf = af \? af\.n/);
+  assert.match(ci, /af = ageFare\(nt \? 'busNight' : 'bus'\)/);
+  assert.match(ci, /const f = waitBus\.f \?\? J\.fare\.bus;/, 'a free ride is not charged the adult fare');
+  console.log('[PASS] fares by age');
+}

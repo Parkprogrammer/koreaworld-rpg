@@ -9554,5 +9554,8 @@
   "집 주소와 개인정보는 빼주세요. GitHub에서 직접 제출하면 공개됩니다. 계정이 없어도 내용을 복사할 수 있어요.": "Leave out private addresses and personal details. Submitting on GitHub makes this public. Copying requires no account.",
   "용산 푸르지오 써밋": "Yongsan Prugio Summit",
   "LS용산타워": "LS Yongsan Tower",
-"🔒 오늘은 정기 휴무일이에요 (다른 날 {a}시~{b}시)": "🔒 Closed today, the weekly day off (other days {a}:00 to {b}:00)"
+"🔒 오늘은 정기 휴무일이에요 (다른 날 {a}시~{b}시)": "🔒 Closed today, the weekly day off (other days {a}:00 to {b}:00)",
+"🎫 무임 승차 (만 65세 이상 도시철도, 만 6세 미만)": "🎫 Free ride (subway for ages 65 and over, under 6)",
+"🧒 어린이 요금 {n}원": "🧒 Child fare {n} won",
+"🎒 청소년 요금 {n}원": "🎒 Youth fare {n} won"
 }
