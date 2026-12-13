@@ -10951,5 +10951,7 @@
 "일회용 우산": "Disposable umbrella",
 "핫팩": "Hand warmer",
 "오존주의보 수준입니다. 오후에는 바깥 운동을 줄이고, 어린이와 어르신, 호흡기 질환자는 실내에 머무세요.": "Ozone is at advisory level. Cut back on outdoor exercise in the afternoon; children, older people and anyone with breathing problems should stay indoors.",
-"오존(O₃)": "Ozone (O₃)"
+"오존(O₃)": "Ozone (O₃)",
+"오존주의보 수준, 지금 {s} 오존 {o} ppm": "Ozone at advisory level, now {o} ppm in {s}",
+"농도는 실시간 모형값(Open-Meteo)이고 오존주의보 기준(1시간 0.12 ppm)을 넘었습니다. 실제 발령은 에어코리아에서 확인하세요. 오후에는 바깥 운동을 줄이세요.": "The level is a real-time model value (Open-Meteo) above the ozone advisory threshold (0.12 ppm over 1 hour). Check AirKorea for actual advisories. Cut back on outdoor exercise in the afternoon."
 }

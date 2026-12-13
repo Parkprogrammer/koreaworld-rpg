@@ -41,4 +41,9 @@ for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t
 { const t = find('wxYellow'); assert.ok(t && en[t[1]] && en[t[2]], 'wxYellow en'); assert.match(t[1], /지금 \{s\} PM10 \{m\}/); assert.match(t[2], /추정/);
   assert.equal(fmt(t[1], { s: '인천', m: 320, a: 60 }), '황사, 지금 인천 PM10 320, PM2.5 60');
   assert.match(src, /k === 'wxDustV' \|\| k === 'wxYellow' \? \.8/); }
+// 11. 오존주의보(실황 오존 236 ㎍/㎥, 11~18시): ppm 값 글, 강풍 다음 차례
+{ const t = find('wxOzone'); assert.ok(t && en[t[1]] && en[t[2]], 'wxOzone en'); assert.doesNotMatch(t.join(' '), /한강/);
+  assert.equal(fmt(t[1], { s: '대구', o: '0.131' }), '오존주의보 수준, 지금 대구 오존 0.131 ppm');
+  assert.match(src, /else if \(live && L\.o3 >= 236 && h >= 11 && h < 18\) k = 'wxOzone';/);
+  assert.match(src, /o: live \? \(\(L\.o3 \?\? 0\) \/ 1963\)\.toFixed\(3\) : ''/); }
 console.log('news-live-wind OK');
