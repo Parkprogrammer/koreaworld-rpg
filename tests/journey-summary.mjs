@@ -48,13 +48,20 @@ assert.equal(JSON.parse(mem.get(STORE_KEY)).trips.n, 1, 'saved');
 poll(); assert.equal(cd.trips.n, 1, 'staying: no new leg');
 // 도장 몇 개
 cd.tick(bx, bz); cd.tick(busan.spots[0].x, busan.spots[0].z);
+// Count distinct destinations from the atlas, including Buyeo, separately
+// from what the card, travel log and both clipboard languages report.
+const { CITY_DATA } = await import('../public/journey/city-data.js');
+const ids = new Set(CITY_DATA.cities.map(c => c.id));
+const total = ids.size;
+assert.equal(total, CITY_DATA.cities.length, 'no duplicate destinations');
+assert.ok(total >= 64 && ids.has('충남 부여군'), 'include Buyeo after splitting the pagoda out of Boryeong');
 const j = cd.journeySummary();
-assert.ok(j.cities === 1 && j.total === 63 && j.foodTotal === 16 && j.photoTotal === 9 && j.railTotal === 39, JSON.stringify(j));
+assert.ok(j.cities === 1 && j.total === total && j.foodTotal === 16 && j.photoTotal === 9 && j.railTotal === 39, JSON.stringify(j));
 const card = cd.summaryCard();
 assert.equal(card.title, '🗺️ 전국 여행 요약');
-assert.ok(card.got && card.desc.includes(`🎫 도시 1/63`) && card.desc.includes(`🧭 도시 사이 약 ${km0} km (1번 이동, 직선 추정)`));
+assert.ok(card.got && card.desc.includes(`🎫 도시 1/${total}`) && card.desc.includes(`🧭 도시 사이 약 ${km0} km (1번 이동, 직선 추정)`));
 const txt = cd.shareText();
-assert.equal(txt, `🧭 내 전국 여행: 도시 1/63, 맛 지도 ${j.food}/16, 사진 명소 0/9, 철도 역 ${j.rail}/39, 도시 사이 약 ${km0} km (추정)`);
+assert.equal(txt, `🧭 내 전국 여행: 도시 1/${total}, 맛 지도 ${j.food}/16, 사진 명소 0/9, 철도 역 ${j.rail}/39, 도시 사이 약 ${km0} km (추정)`);
 assert.ok(!/https?:/.test(txt), 'no link, no network');
 // 복사: 클립보드, 실패하면 textarea + execCommand, 그것도 안 되면 문구를 알림에
 assert.equal(await cd.copyShare(), txt); assert.deepEqual(clip, [txt]); assert.equal(toasts.at(-1), '📋 여행 요약을 복사했어요');
@@ -72,10 +79,17 @@ for (const p of [card.title, ...card.desc.split(/<[^>]+>/), '📋 공유 문구 
 assert.deepEqual(left, []);
 globalThis.__i18n = win.__i18n;
 const en = cd.shareText();
-assert.equal(en, `🧭 My trip around Korea: cities 1/63, food map ${j.food}/16, photo spots 0/9, rail stops ${j.rail}/39, about ${km0} km between cities (estimated)`);
+assert.equal(en, `🧭 My trip around Korea: cities 1/${total}, food map ${j.food}/16, photo spots 0/9, rail stops ${j.rail}/39, about ${km0} km between cities (estimated)`);
 delete globalThis.__i18n;
 // 큰 수(쉼표)도 번역됨
 assert.equal(win.__i18n.tr('🧭 도시 사이 약 1,234 km (12번 이동, 직선 추정)'), '🧭 About 1,234 km between cities (12 trips, straight line, estimated)');
+
+// A visit to the newly counted site must affect the numerator too.
+const pagoda = cd.core.cities.find(c => c.id === '충남 부여군').spots.find(s => s.name === '부여 무량사 오층석탑');
+cd.tick(pagoda.x, pagoda.z);
+assert.ok(cd.core.saved.spots[pagoda.id]);
+assert.ok(cd.shareText().includes(`도시 2/${total}`));
+assert.equal(cd.journeySummary().cities, 2);
 
 // 4. 퀘스트 창 고리
 const qs = readFileSync(new URL('public/quests/quests.js', root), 'utf8');

@@ -20,23 +20,48 @@ export function createCityCore(data, toXZ, saved, food) {
     city.blurb = fd?.blurb || null;
     return city;
   });
-  const regions = cities.flatMap(c => c.regions.map(g => ({ ...g, city: c })));
+  const regions = cities.flatMap(city => city.regions.map(g => ({ ...g, city })));
+  // 도심 원 밖의 섬이나 이웃 시내에 더 가까운 역도 자기 도시의 발견 지점이다.
+  // 도장 반경 안에서만 지점 소속이 우선. 겹치면 더 가까운 곳을 따른다.
+  const places = cities.flatMap(city => [...city.spots, ...city.food].map(s => ({ x: s.x, z: s.z, r: s.r, city, place: true })));
+  const d2 = (x, z, p) => (x - p.x) ** 2 + (z - p.z) ** 2;
   let cur = null;
 
-  const cityAt = (x, z) => {
+  // 0.5초 폴에서 같은 위치를 여러 놀이가 묻는다. 좌표 판정 한 건만 재사용하고 도장과 현재 도시는 매번 확인한다.
+  let lastX, lastZ, lastArea = null;
+  const locate = (x, z) => {
+    if (x === lastX && z === lastZ) return lastArea;
+    lastX = x; lastZ = z;
     let best = null, bd = Infinity;
-    for (const g of regions) { const d = Math.hypot(x - g.x, z - g.z); if (d < bd) { bd = d; best = g; } }
-    return best && bd < best.rM ? best.city : null;
+    for (const p of places) {
+      const d = d2(x, z, p);
+      if (d < bd && d < p.r * p.r) { bd = d; best = p; }
+    }
+    if (!best) {
+      for (const g of regions) {
+        const d = d2(x, z, g);
+        if (d < bd) { bd = d; best = g; }
+      }
+      if (best && bd >= best.rM * best.rM) best = null;
+    }
+    lastArea = best;
+    return best;
   };
-  const inside = (c, x, z, k) => c.regions.some(g => Math.hypot(x - g.x, z - g.z) < g.rM * k);
+  const cityAt = (x, z) => locate(x, z)?.city ?? null;
   const progress = c => ({ got: c.spots.filter(s => S.spots[s.id]).length, n: c.spots.length });
   const foodProgress = c => ({ got: c.food.filter(s => S.food[s.id]).length, n: c.food.length });
 
   function step(x, z, now = Date.now()) {
     const ev = { arrive: null, found: [], complete: null, first: false, foodFound: [], foodComplete: null };
-    // 지금 도시 밖(반경 1.3배)으로 나가야 다음 도착을 다시 알림: 경계에서 깜빡이지 않게
-    if (cur && !inside(cur, x, z, LEAVE_K)) cur = null;
-    const c = cityAt(x, z);
+    const area = locate(x, z);
+    let c = area?.city;
+    // 명소를 막 벗어났을 때 도심 판정과 번갈아 도착하지 않게 이탈 폭을 둔다.
+    // 다른 도시의 명소 안으로 들어갔으면 즉시 그쪽을 발견할 수 있다.
+    if (cur && c !== cur && !area?.place) {
+      const near = p => d2(x, z, p) < (p.r * LEAVE_K) ** 2;
+      if (cur.spots.some(near) || cur.food.some(near)) c = cur;
+      else if (!c && !cur.regions.some(g => d2(x, z, g) < (g.rM * LEAVE_K) ** 2)) cur = null;
+    }
     if (c && c !== cur) {
       cur = c; ev.arrive = c;
       if (!S.cities[c.id]) { S.cities[c.id] = now; ev.first = true; }

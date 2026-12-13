@@ -52,10 +52,11 @@ const mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? n
 globalThis.setTimeout = () => 0; globalThis.clearTimeout = () => {};
 let tick = null; globalThis.setInterval = (fn, ms) => { if (ms === 500) tick = fn; return { unref() {} }; };
 globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
-const all = [], tps = [];
+const all = [], tps = [], paid = [];
 const G = { st: { pos: { x: 0, z: 0 }, mode: 'walk' }, env: { tod: 'noon' }, heightAt: () => 0 };
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
-const mk = () => createCityDiscovery({ toast: m => all.push(m), toXZ, G, reward: () => {}, teleport: (x, z, l) => tps.push([x, z, l]) });
+// 별도 게임 객체를 넘겨서 직전 G.cities 인스턴스를 재사용하지 않고 저장본을 읽는다.
+const mk = () => createCityDiscovery({ toast: m => all.push(m), toXZ, G: { ...G }, reward: (...v) => paid.push(v), teleport: (x, z, l) => tps.push([x, z, l]) });
 let cd = mk();
 assert.ok(tick, 'the 0.5 s poll');
 const mails = () => all.filter(m => m.startsWith('💌'));
@@ -78,10 +79,27 @@ let card = cd.mailCard(T);
 assert.equal(card.title, `💌 ${exp.city} 친구의 엽서`); assert.equal(card.got, false);
 assert.equal(card.desc, `${MAIL_FRIENDS[exp.city][0]} <span>${exp.msg}</span><br>➡️ <span>${exp.name}</span>`);
 card.go(); assert.deepEqual(tps[0], [exp.x, exp.z, exp.name]);
-cd.core.saved.spots[exp.spot] = T; card = cd.mailCard(T);
+// 실제 버튼 목적지로 이동. 2026-W51 부산 출발 엽서의 강화 마니산은 인천 도심 반경 밖이다.
+const visit = () => {
+  const [x, z] = tps.at(-1);
+  G.st.pos = { x, z };
+  return cd.tick(x, z);
+};
+const first = visit();
+assert.equal(first.arrive?.id, exp.city);
+assert.ok(first.found.some(s => s.id === exp.spot));
+assert.equal(JSON.parse(mem.get('koreaCityStamps')).spots[exp.spot], T);
+card = cd.mailCard(T);
 assert.ok(card.got && card.desc.endsWith(' ✅'), 'visited');
 // 다시 불러와도(같은 주) 안 옴
-all.length = 0; cd = mk(); play(200); assert.deepEqual(mails(), []);
+all.length = 0; cd = mk();
+assert.equal(cd.mailCard(T).got, true, 'saved postcard survives loading');
+cd.tick(0, 0); cd.mailCard(T).go();
+const before = paid.length, again = visit();
+assert.equal(again.arrive?.id, exp.city);
+assert.ok(!again.first && !again.found.length);
+assert.equal(paid.length, before, 'the same postcard never pays twice');
+play(200); assert.deepEqual(mails(), []);
 // 다음 주, 알림 '조용히': 알림은 숨고 엽서는 옴(카드). 90초 전에는 지난 엽서
 T = MON + 7 * 864e5; cd = mk(); cd.setToastLevel('quiet'); all.length = 0;
 assert.equal(cd.mailCard(T).title, `💌 ${exp.city} 친구의 지난 엽서`);
