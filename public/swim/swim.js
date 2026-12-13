@@ -18,16 +18,63 @@ const SPD = [0, 1.0, 1.7], RATE = [.45, 1 / 1.4, 1 / 1.6], HAN_FLOW = .3, CLIMB 
 // 발 기준 몸이 물에 잠기는 깊이: 입영(목까지), 평영(어깨가 수면), 자유형(등이 수면). avatar-motion의 몸 기울기와 짝
 export const SINK = [1.42, .55, .2];
 
+// 한국 해역,하천 분류 (모형 추정용): 제주, 남해, 동해, 서해, 내륙 하천
+export function classifyWaterBody({ lat = 37.56, lon = 126.98, isHanRiver = false, kind = '' } = {}) {
+  if (kind) return kind;
+  if (isHanRiver) return 'river';
+  const la = Number.isFinite(lat) ? lat : 37.56, lo = Number.isFinite(lon) ? lon : 126.98;
+  if (la < 34.0) return 'jeju';
+  if (la < 35.6 && lo >= 127.4) return 'south_sea';
+  if (lo >= 128.6 && la >= 35.6) return 'east_sea';
+  if (lo < 126.85 && la >= 34.3) return 'west_sea';
+  return 'river';
+}
+
+// 월별 수온(섭씨) 추정 곡선 (실측 아님, 국립수산과학원 연안 정지관측 및 한강 수온 경향 근사)
+const TEMP_RANGE = {
+  jeju: [14.5, 27.0],
+  south_sea: [11.5, 25.8],
+  east_sea: [7.5, 23.2],
+  west_sea: [4.8, 25.8],
+  river: [2.5, 25.0],
+};
+
+export function estimateWaterTempC({ lat = 37.56, lon = 126.98, month = 7, isHanRiver = false, kind = '' } = {}) {
+  const body = classifyWaterBody({ lat, lon, isHanRiver, kind });
+  const [loT, hiT] = TEMP_RANGE[body] || TEMP_RANGE.river;
+  const m = Number.isFinite(month) ? (((Math.floor(month) - 1) % 12) + 12) % 12 + 1 : 7;
+  // 한국 연안,하천 최저 수온은 2월, 최고 수온은 8월 부근
+  const wave = 0.5 - 0.5 * Mc(((m - 2) / 12) * PI * 2);
+  const tempC = Math.round((loT + (hiT - loT) * wave) * 10) / 10;
+  return { body, month: m, tempC, estimated: true };
+}
+
+export function swimTempFactor(tempC) {
+  if (!Number.isFinite(tempC)) return 1;
+  if (tempC < 8) return 0.72;
+  if (tempC < 14) return 0.85;
+  if (tempC < 19) return 0.94;
+  return 1;
+}
+
+export function swimTempAdvisory(tempC) {
+  if (!Number.isFinite(tempC)) return null;
+  if (tempC < 10) return { level: 'cold', ko: '겨울 수온이 매우 낮아 오래 헤엄치기 어렵습니다 (추정)', en: 'Water is very cold for long swimming (estimated)' };
+  if (tempC < 17) return { level: 'cool', ko: '수온이 서늘한 편입니다 (추정)', en: 'Water is cool (estimated)' };
+  return { level: 'mild', ko: '수영하기 무난한 수온입니다 (추정)', en: 'Water temperature is mild for swimming (estimated)' };
+}
+
 export function createSwim({ G, toast, THREE }) {
   const st = G.st, P = st.pos, ray = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);
   ray.far = 400;
-  let meshes = [], person = null, lastS = 0, meshT = 0, qT = 0, qx = 1e9, qz = 1e9, q = null, on = false, vy = 0, spd = 0, ph = 0, k = 0, climb = null, told = false;
-  const coverAt = (x, z) => G.coverAt?.(x, z), hAt = (x, z) => G.heightAt(x, z);
+  let meshes = [], person = null, lastS = 0, meshT = 0, qT = 0, qx = 1e9, qz = 1e9, q = null, on = false, vy = 0, spd = 0, ph = 0, k = 0, climb = null, told = false, disposed = false;
+  const coverAt = (x, z) => G.coverAt?.(x, z), hAt = (x, z) => G.heightAt?.(x, z) ?? 0;
+  const surfaceAt = (x, z, top, lim) => (typeof G.surfaceAt === 'function' ? G.surfaceAt(x, z, top, lim) : hAt(x, z));
 
   function refreshMeshes() {
     const out = [];
     let pl = null;
-    G.scene.traverse(o => { if (o.name === 'player') pl = o; else if (o.isMesh && o.visible && o.name === 'water' && o.geometry.attributes.position?.array?.length) out.push(o); });
+    G.scene?.traverse?.(o => { if (o.name === 'player') pl = o; else if (o.isMesh && o.visible && o.name === 'water' && o.geometry?.attributes?.position?.array?.length) out.push(o); });
     meshes = out; person = pl;
   }
   // 한강 본류: 리본 메시는 업로드 뒤 CPU 사본을 버리므로 광선 대신 스파인(중심선, 폭)으로 잰다. 돌려주는 값 [거리/반폭, 하류 방향 x, z]
@@ -42,23 +89,23 @@ export function createSwim({ G, toast, THREE }) {
     }
     return best;
   }
-  // 한 점의 물: { S 수면, deep 헤엄칠 깊이, f 흐름 [x, z] } 또는 null
+  // 한 점의 물: { S 수면, deep 헤엄칠 깊이, f 흐름 [x, z], han 한강 여부 } 또는 null
   function waterAt(x, z) {
     const g = hAt(x, z), h = hanAt(x, z);
     // 한강: 강둑(지형이 수면 위로 올라온 곳)만 빼고 깊은 물
-    if (h && h[0] < 1) { const S = G.hanRiver.waterY ?? 3.55; return { S, deep: g < S - .1, f: [h[1] * HAN_FLOW, h[2] * HAN_FLOW] }; }
+    if (h && h[0] < 1) { const S = G.hanRiver.waterY ?? 3.55; return { S, deep: g < S - .1, f: [h[1] * HAN_FLOW, h[2] * HAN_FLOW], han: true }; }
     let S = -Infinity, hit = null;
     if (meshes.length) {
       // 물 메시는 한쪽 면만 있어 감김 방향에 따라 위에서 쏜 광선이 뒷면이면 안 맞는다: 아래에서도 쏜다
       for (const dy of [-1, 1]) {
         ray.set(_o.set(x, -300 * dy, z), _d.set(0, dy, 0));
-        for (const k of ray.intersectObjects(meshes, false)) if (k.point.y > S) { S = k.point.y; hit = k; }
+        for (const k0 of ray.intersectObjects(meshes, false)) if (k0.point.y > S) { S = k0.point.y; hit = k0; }
         if (hit) break;
       }
     }
     // 호수,소하천 수면: 실제 깊이로 가른다
-    if (hit) return { S, deep: S - g >= .6, f: null };
-    if (coverAt(x, z) === 3) return { S: g, deep: true, f: null };
+    if (hit) return { S, deep: S - g >= .6, f: null, han: false };
+    if (coverAt(x, z) === 3) return { S: g, deep: true, f: null, han: false };
     return null;
   }
   const isW = (x, z) => { const w = waterAt(x, z); return !!(w && w.deep); };
@@ -72,17 +119,32 @@ export function createSwim({ G, toast, THREE }) {
     if (q !== undefined && now - qT < .125 && Mh(x - qx, z - qz) < 1) return q;
     qT = now; qx = x; qz = z;
     const w = waterAt(x, z);
-    q = w && w.deep && open(x, z) ? { S: w.S, f: w.f } : null;
+    q = w && w.deep && open(x, z) ? { S: w.S, f: w.f, han: !!w.han } : null;
     return q;
   }
+  const tempAt = (x, z, han) => {
+    const O = G.origin || G.manifest?.origin;
+    const lat = O ? O.lat - z / O.kz : 37.5665, lon = O ? O.lon + x / O.kx : 126.978;
+    const month = G.season?.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1);
+    return estimateWaterTempC({ lat, lon, month, isHanRiver: han });
+  };
   const stop = () => { on = false; climb = null; st.swimP = null; st.camFloor = undefined; };
+  const dispose = () => {
+    if (disposed) return;
+    disposed = true;
+    stop();
+    meshes = []; person = null; q = null;
+    if (st.swim === stepSwim) st.swim = null;
+    if (G.swim === api) G.swim = null;
+  };
 
-  st.swim = (dt, fwd, side, run) => {
-    if (st.mode !== 'walk' || G.traffic?.riding) { if (on) stop(); return false; }
+  function stepSwim(dt, fwd, side, run) {
+    if (disposed || st.mode !== 'walk' || G.traffic?.riding) { if (on) stop(); return false; }
+    const dt0 = Mn(.1, Mx(0, Number.isFinite(dt) ? dt : 0));
     const now = performance.now() / 1e3;
     // 물가로 올라오는 중: 0.45초 동안 몸을 들어 올린다
     if (climb) {
-      climb.t += dt; const u = Mn(1, climb.t / .45), e = u * u * (3 - 2 * u);
+      climb.t += dt0; const u = Mn(1, climb.t / .45), e = u * u * (3 - 2 * u);
       P.x = climb.x0 + (climb.x1 - climb.x0) * e; P.z = climb.z0 + (climb.z1 - climb.z0) * e; P.y = climb.y0 + (climb.y1 - climb.y0) * e;
       if (person) { person.position.copy(P); person.rotation.set(0, st.yaw, 0); }
       st.swimP = { on: u < .6, k: 0, ph }; G.velVec?.set(0, 0, 0);
@@ -97,38 +159,40 @@ export function createSwim({ G, toast, THREE }) {
       if (!told) { told = true; toast?.('수영: 이동하면 평영, 달리기는 자유형. 물가로 가면 올라옵니다'); }
     }
     // 물이 끝났다(물살에 밀려 얕은 곳, 섬): 그 자리에서 일어선다
-    if (!w) { const gy = G.surfaceAt(P.x, P.z, lastS + CLIMB, CLIMB); climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: P.x, z1: P.z, y1: Mx(P.y, gy) }; return true; }
+    if (!w) { const gy = surfaceAt(P.x, P.z, lastS + CLIMB, CLIMB); climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: P.x, z1: P.z, y1: Mx(P.y, gy) }; return true; }
     lastS = w.S;
+    const wt = tempAt(P.x, P.z, w.han), tf = swimTempFactor(wt.tempC);
     // 입력: 몸이 향한 쪽으로 나아간다(물에서는 옆걸음이 없다). 도는 속도도 땅보다 느리다
     const mv = !!(fwd || side);
-    if (mv) { const a = st.camYaw + PI - Mat(side, fwd), d = a - st.yaw; st.yaw += Mat(Ms(d), Mc(d)) * Mn(1, dt * 3); }
+    if (mv) { const a = st.camYaw + PI - Mat(side, fwd), d = a - st.yaw; st.yaw += Mat(Ms(d), Mc(d)) * Mn(1, dt0 * 3); }
     k = mv ? (run ? 2 : 1) : 0;
-    ph = (ph + dt * RATE[k] * (k ? Mx(.6, spd / SPD[k]) : 1)) % 1;
+    ph = (ph + dt0 * RATE[k] * (k ? Mx(.6, spd / (SPD[k] * tf)) : 1)) % 1;
     // 평영은 발차기 직후에 빨라지고 미끄러지다 느려진다(한 번의 젓기 안에서 속도가 출렁임)
     const surge = k === 1 ? .55 + .9 * Ms(PI * Mn(1, Mx(0, (ph - .62) / .38))) : 1;
-    const tgt = SPD[k] * surge;
-    spd += (tgt - spd) * Mn(1, dt * (tgt > spd ? 2.2 : .9));
+    const tgt = SPD[k] * tf * surge;
+    spd += (tgt - spd) * Mn(1, dt0 * (tgt > spd ? 2.2 : .9));
     const fx = Ms(st.yaw), fz = Mc(st.yaw), fl = w.f || [0, 0];
-    const vx = fx * spd + fl[0], vz = fz * spd + fl[1], nx = P.x + vx * dt, nz = P.z + vz * dt;
+    const vx = fx * spd + fl[0], vz = fz * spd + fl[1], nx = P.x + vx * dt0, nz = P.z + vz * dt0;
     const w2 = query(nx, nz, now);
     if (w2) { P.x = nx; P.z = nz; }
     else {
       // 물가: 올라설 수 있는 높이면 올라오고, 높은 벽이면 막힌다
-      const gy = G.surfaceAt(nx + fx * .6, nz + fz * .6, w.S + CLIMB, CLIMB);
+      const gy = surfaceAt(nx + fx * .6, nz + fz * .6, w.S + CLIMB, CLIMB);
       if (mv && gy <= w.S + CLIMB) { climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: nx + fx * .6, z1: nz + fz * .6, y1: gy }; return true; }
       if (!mv) { P.x = nx; P.z = nz; } else spd *= .5;
     }
     G.streamer?.collider?.push?.(P, .35, P.y + .5);
     // 높이: 수면 - 잠김 깊이에 스프링으로 붙는다. 다리에서 뛰어내리면 물속으로 들어갔다가 떠오른다
     const sink = SINK[k], bob = Ms(now * 2.1) * .03 + (k === 1 ? Ms(ph * PI * 2) * .05 : 0);
-    vy += ((w.S - sink + bob - P.y) * 14 - vy * 5) * dt; P.y += vy * dt;
+    vy += ((w.S - sink + bob - P.y) * 14 - vy * 5) * dt0; P.y += vy * dt0;
     st.vy = 0; st.onGround = true; G.velVec?.set(vx, 0, vz);
     st.camFloor = w.S + .3;
-    st.swimP = { on: true, k, ph, S: w.S };
+    st.swimP = { on: true, k, ph, S: w.S, tempC: wt.tempC, body: wt.body };
     if (person) { person.position.copy(P); person.rotation.set(0, st.yaw, 0); }
     return true;
-  };
-  const api = { get on() { return on; }, waterAt, query: (x, z) => (qT = -1, query(x, z, performance.now() / 1e3)), stop };
+  }
+  st.swim = stepSwim;
+  const api = { get on() { return on; }, get disposed() { return disposed; }, waterAt, query: (x, z) => (qT = -1, query(x, z, performance.now() / 1e3)), stop, dispose };
   G.swim = api;
   return api;
 }
