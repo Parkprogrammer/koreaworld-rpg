@@ -10,6 +10,11 @@ const inW = (h, ws) => ws.some(([a, b]) => h >= a && h < b);
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
 
 // 한여름 맑은 한낮 양산 (data/npc/places.json k.psol, 추정): 체감온도(weather.feelsC, 없으면 기온) t도 이상, 게임 시각 h 안, 비, 눈, 안개 아니고 구름 적음
+// 비 올 때 우산 쓴 사람 몫(%): 실황 강수량이 적으면 덜 쓴다 (이슬비 0.3 mm/h 아래 55%, 1 mm/h 아래 80%, 그 위 다, 추정). 실황이 아니면 다
+export function umbShare(W = globalThis.__game?.weather) {
+  const mm = W?.liveOn && W.mode === 'rain' ? W.liveData?.precipMm : null;
+  return typeof mm !== 'number' ? 100 : mm < .3 ? 55 : mm < 1 ? 80 : 100;
+}
 export function parasolOn(ps, mode, W = globalThis.__game?.weather, h = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour) {
   if (!ps || mode === 'rain' || mode === 'snow' || mode === 'storm' || W?.foggy) return false;
   const t = W?.feelsC ?? W?.liveData?.tempC;
@@ -301,7 +306,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           }
         }
       }
-      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol; let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0;
+      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0;
       for (const a of all || []) {
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
@@ -315,7 +320,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (nm < 120 && q % 100 < K.mask) { const hy = a.y + (a.hM || 1.6) * (a.sit ? .675 : .868), f = (a.hM || 1.6) * .06; m4.makeRotationY(a.yaw).setPosition(a.x + sy * f, hy, a.z + cy * f); pr.ms.setMatrixAt(nm, m4); pr.ms.setColorAt(nm++, col.setHex([0xf4f4f5, 0x18181b, 0xf4f4f5, 0x93c5fd][q % 4])); }
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.sit && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
-        if ((rain || sun || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && nu < 96) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12); pr.u.setMatrixAt(nu, m4); pr.u.setColorAt(nu++, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length])); }
+        if ((rain && (q >>> 5) % 100 < ub || sun || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && nu < 96) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12); pr.u.setMatrixAt(nu, m4); pr.u.setColorAt(nu++, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length])); }
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
         if (a.activity === 'dog_walk' && nd < 24) {
           const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;

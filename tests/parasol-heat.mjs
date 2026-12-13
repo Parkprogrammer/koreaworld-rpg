@@ -28,3 +28,13 @@ const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Mat
 let n = 0; for (let i = 0; i < 4000; i++) if ((hs("c" + i) >>> 3) % 100 < ps.p) n++;
 assert.ok(Math.abs(n / 4000 - ps.p / 100) < .03, 'share ' + n / 4000);
 console.log('parasol-heat OK');
+// 이슬비에는 우산을 덜 쓴다 (umbShare)
+{
+  const { umbShare } = await import('../public/npc/npc-places.js');
+  const R = mm => ({ liveOn: true, mode: 'rain', liveData: { precipMm: mm } });
+  assert.equal(umbShare(R(.1)), 55); assert.equal(umbShare(R(.6)), 80); assert.equal(umbShare(R(4)), 100);
+  assert.equal(umbShare({ liveOn: false, mode: 'rain', liveData: { precipMm: .1 } }), 100, 'chosen rain: everyone');
+  assert.equal(umbShare(undefined), 100);
+  assert.match(src, /if \(\(rain && \(q >>> 5\) % 100 < ub \|\| sun \|\|/);
+  console.log('umbrella share OK');
+}
