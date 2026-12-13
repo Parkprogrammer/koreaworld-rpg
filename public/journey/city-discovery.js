@@ -82,6 +82,7 @@ import { FEST_DATA } from './festival-data.js';
 import { createFestivalCore, kstNow, DECO_R as F_DECO_R, DROP_R as F_DROP_R, PIN_R as F_PIN_R, NEAR_FEST_M as F_NEAR_M, SITE_R as F_SITE_R, STALL_MIN as F_STALL_MIN } from './festival-core.js';
 import { createMarketCore, kstDay, PROP_R, DROP_R, PICK_R as MK_PICK_R, MIN_SEGS as MK_MIN_SEGS } from './market-core.js';
 import { createTops, TOP_COL, TOP_XP, FALL, REACH, ICE_C, ICE_R, PUT_M, GOAL_S as TP_GOAL, REST_S as TP_REST_S } from './top-core.js';
+import { createPinwheels, handWind, axial, PW_COL, PW_R, R as PW_R_BLADE, A_START, GOAL_RPM as PW_GOAL, HOLD_S as PW_HOLD_S, DAY_H as PW_DAY_H, PW_XP } from './pinwheel-core.js';
 
 export const STORE_KEY = 'koreaCityStamps';
 const KIND_ICON = { r: '🚉', s: '🚉', l: '📍', p: '🌳', a: '🏘️', m: '🧺', f: '🍜' };
@@ -1974,6 +1975,133 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
         + `<small><span>지방 도시 광장,인도에서 비가 안 올 때 돌려요</span> <span>(${TP_GOAL}초 넘게 돌리면 도시 도장, 영하 ${-ICE_C}도 밑이면 얼음판에서 더 오래)</span></small>`,
     };
   }
+  // 바람개비(pinwheel-core.js): 지방 도시 연날리기 자리(ktSites) PW_R m 안을 낮에 걸을 때 비,눈이 아니면 오른쪽 칸(아래에서 300 px부터,
+  // 같은 쪽에 떠 있는 칸(물수제비 220, 심부름 300, 제기 380, 소풍,불꽃 500, 비눗방울 620, 메아리 740, 종이배 860 px)과 110 px 넘게 떨어진 가장 낮은 자리).
+  // '들기'로 손에 들면 실제 날씨 바람(G.weather 바람 벡터, 손 높이로 줄임: 서 있는 땅 coverAt 거칠기)과 내 걸음(위치 변화)에서 앞(st.yaw)으로 받는 바람만큼 돎.
+  // 바람을 안고 서거나 걸으면 빨라지고, 뒤에서 불면 느리게 거꾸로 돎. 바람개비 메시 2개(날개 1, 막대 1: 그리기 2번), 든 동안만 메시와 프레임.
+  // 걷지 않거나 자리를 벗어나거나 비,눈,밤이면 내려놓음
+  const pinwheels = createPinwheels(core.saved), pwBox = D.createElement('div');
+  pwBox.id = 'journey-pinwheel';
+  const pwcss = D.createElement('style');
+  pwcss.textContent = '#journey-pinwheel{position:fixed;right:16px;bottom:300px;z-index:39;max-width:min(250px,72vw);padding:8px 12px;border-radius:10px;background:rgba(24,46,70,.86);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s;pointer-events:none}'
+    + '#journey-pinwheel.on{opacity:1;transform:none;pointer-events:auto}#journey-pinwheel button{margin:6px 6px 0 0;padding:3px 10px;border:0;border-radius:8px;background:#4aa3df;color:#fff;font-size:12px;cursor:pointer}'
+    + '#journey-pinwheel i{display:inline-block;height:6px;border-radius:3px;background:#f2c230;vertical-align:middle}';
+  D.head?.appendChild?.(pwcss); D.body?.appendChild?.(pwBox);
+  const PW_SIDE = [['skip', 220], ['errand', 300], ['jegi', 380], ['picnic', 500], ['fire', 500], ['bubble', 620], ['echo', 740], ['boat', 860]];
+  let pwBottom = 300, pwSite = null, pwSig = '', pwMsg = null, pwMsgT = 0, pwMesh = null, pwRaf = 0, pwLast = 0, pwP = null, pwV = [0, 0], pwA = 0;
+  pwBox.addEventListener?.('click', e => { const b = e?.target?.closest?.('[data-pinwheel]') || (e?.target?.dataset?.pinwheel ? e.target : null); if (b) pinwheelAct(b.dataset?.pinwheel); });
+  function pwDrop() {
+    if (pwRaf) globalThis.cancelAnimationFrame?.(pwRaf); pwRaf = 0;
+    if (!pwMesh) return;
+    G?.scene?.remove?.(pwMesh);
+    pwMesh.traverse?.(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
+    pwMesh = null;
+  }
+  // 바람개비 모양: 반지름 R 날개 4장(가운데에서 끝으로 접힌 삼각형, 접힌 귀가 앞으로 2.5 cm), 손잡이 막대 35 cm. 그룹 +z = 앞
+  function pwDraw() {
+    const T = G?.THREE, h = pinwheels.held, p = G?.st?.pos; if (!T || !G?.scene || !h || !p) return;
+    if (!pwMesh) {
+      const P = [], C = [], c = new T.Color();
+      for (let k = 0; k < 4; k++) {
+        const a = k * Math.PI / 2, b = a + Math.PI / 2; c.setHex(PW_COL[k]);
+        P.push(0, 0, 0, PW_R_BLADE * Math.cos(a), PW_R_BLADE * Math.sin(a), 0, PW_R_BLADE * .5 * Math.cos(b), PW_R_BLADE * .5 * Math.sin(b), .025);
+        for (let v = 0; v < 3; v++) C.push(c.r, c.g, c.b);
+      }
+      const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(P, 3)); g.setAttribute('color', new T.Float32BufferAttribute(C, 3)); g.computeVertexNormals();
+      const blades = new T.Mesh(g, new T.MeshStandardMaterial({ vertexColors: true, side: T.DoubleSide, roughness: .9 })); blades.name = 'journey-pinwheel-blades';
+      const sg = new T.BoxGeometry(.012, .35, .012); sg.translate(0, -.175, -.012);
+      const stick = new T.Mesh(sg, new T.MeshStandardMaterial({ color: 0xd8c39a, roughness: .9 }));
+      pwMesh = new T.Group(); pwMesh.name = 'journey-pinwheel'; pwMesh.add(blades, stick); pwMesh.traverse(o => { o.frustumCulled = false; });
+      G.scene.add(pwMesh);
+    }
+    const yaw = Number.isFinite(G.st.yaw) ? G.st.yaw : 0, y = (Number.isFinite(p.y) ? p.y : G.heightAt?.(p.x, p.z) ?? 0) + 1.3;
+    pwMesh.position.set(p.x + Math.sin(yaw) * .45 + Math.cos(yaw) * .2, y, p.z + Math.cos(yaw) * .45 - Math.sin(yaw) * .2);
+    pwMesh.rotation.set(0, yaw, 0); pwMesh.children[0].rotation.z = h.ang;
+  }
+  // 앞에서 받는 바람(m/s): 날씨 바람을 손 높이로 줄이고 내 속도를 뺌
+  function pwAxial(p, cv) {
+    const w = bbWind(p.x, 10, p.z), k = handWind(1, cv), yaw = Number.isFinite(G?.st?.yaw) ? G.st.yaw : 0;
+    return axial([w[0] * k, w[2] * k], pwV, yaw);
+  }
+  function pwTick(now = Date.now()) {
+    const dt = Math.min(.25, Math.max(0, (now - pwLast) / 1000)), p = G?.st?.pos; pwLast = now;
+    if (!pinwheels.held || !p) return;
+    // 내 속도: 프레임 사이 위치 변화(부드럽게), 0.5 초 넘게 비면 0
+    if (pwP && dt > 0) { const k = 1 - Math.exp(-dt / .25); pwV = [pwV[0] + ((p.x - pwP[0]) / dt - pwV[0]) * k, pwV[1] + ((p.z - pwP[1]) / dt - pwV[1]) * k]; }
+    pwP = [p.x, p.z];
+    let cv = 0; try { cv = G?.coverAt?.(p.x, p.z) ?? 0; } catch {}
+    pwA = pwAxial(p, cv);
+    for (const e of pinwheels.step(dt, pwA, now)) {
+      if (e.type !== 'goal') continue;
+      const cn = CITY_NAME[pinwheels.held.city] || pinwheels.held.city;
+      if (e.first) { toast?.(`🌬️ ${cn} 바람개비 ${PW_GOAL} rpm 돌리기 +${PW_XP} XP`); try { reward?.(PW_XP, 0); } catch {} }
+      pwMsg = `<b>🌬️ ${PW_GOAL} rpm 넘었어요!</b>`; pwMsgT = now + 3000; save();
+    }
+    pwDraw();
+    if (now - (pwTick.b || 0) > 250) { pwTick.b = now; pwBoxDraw(now); }
+  }
+  function pwLoop() {
+    if (pwRaf) return;
+    const loop = () => { pwRaf = 0; pwTick(Date.now()); if (pinwheels.held) pwRaf = bbRafF(loop); };
+    pwRaf = bbRafF(loop);
+  }
+  function pwBoxDraw(now) {
+    const h = pinwheels.held;
+    let html = '';
+    if (h) {
+      const rpm = Math.round(h.avg), rec = pinwheels.saved.cities[h.city]?.r || 0;
+      const hint = pwA < -A_START ? '바람이 뒤에서 불어요. 돌아서 보세요' : Math.abs(pwA) < A_START ? '바람을 안고 서거나 걸어 보세요' : rpm < PW_GOAL ? '바람 쪽으로 걸으면 더 빨리 돌아요' : '';
+      html = `<b>🌬️ ${rpm} rpm</b> <i style="width:${Math.min(120, Math.round(rpm / PW_GOAL * 60))}px"></i>`
+        + (hint ? `<div><small>${hint}</small></div>` : '') + (rec ? `<div><small>이 도시 기록 ${rec} rpm</small></div>` : '')
+        + (pwMsg && now < pwMsgT ? `<div>${pwMsg}</div>` : '') + '<button type="button" data-pinwheel="stop">🖐️ 내려놓기</button>';
+    } else if (pwMsg && now < pwMsgT) html = pwMsg + (pwSite ? '<button type="button" data-pinwheel="hold">🌬️ 들기</button>' : '');
+    else if (pwSite) html = `<b>🌬️ 바람개비</b><div><small>바람을 안고 서거나 걸으면 돌아요. ${PW_GOAL} rpm 을 ${PW_HOLD_S}초 넘게 돌려 보세요</small></div><button type="button" data-pinwheel="hold">🌬️ 들기</button>`;
+    if (html !== pwSig) { pwSig = html; pwBox.innerHTML = html; }
+    if (html) {
+      const on = PW_SIDE.filter(([id]) => D.getElementById?.('journey-' + id)?.classList?.contains?.('on')).map(r => r[1]);
+      const b = [300, 410, 520, 630, 740, 850, 970].find(y => on.every(o => Math.abs(o - y) >= 110)) ?? 300;
+      if (b !== pwBottom) { pwBottom = b; pwBox.style.bottom = b + 'px'; }
+    }
+    pwBox.classList[html ? 'add' : 'remove']('on');
+  }
+  function pwStop(why, now = Date.now()) {
+    const r = pinwheels.stop(); pwDrop(); pwP = null; pwV = [0, 0]; pwA = 0;
+    if (!r) return null;
+    pwMsg = (why ? `<b>🌬️ ${why}</b>` : `<b>🌬️ 가장 빨리 ${r.best} rpm</b>`) + (r.rec ? '<div><small>이 도시 가장 빨리 돈 바람개비</small></div>' : '');
+    pwMsgT = now + 5000; save(); pwBoxDraw(now);
+    return r;
+  }
+  function checkPinwheel(x, z, now = Date.now()) {
+    const st = G?.st; let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
+    const onFoot = !!st && (st.mode === 'walk' || st.mode === 'run') && !rd && toastLevel !== 'off';
+    const hr = nmKst(now).h, day = hr >= PW_DAY_H[0] && hr < PW_DAY_H[1], wx = bbWx(), wet = wx === 'rain' || wx === 'snow', c = onFoot ? core.cityAt(x, z) : null;
+    pwSite = null;
+    if (c && day && !wet) { let bd = PW_R; for (const t of ktSites) { if (t.city !== c.id) continue; const d = Math.hypot(t.x - x, t.z - z); if (d < bd) { bd = d; pwSite = t; } } }
+    const h = pinwheels.held;
+    if (h) {
+      if (!onFoot || !c || c.id !== h.city) { pwStop('', now); pwMsg = null; }
+      else if (wet) pwStop('비가 와서 내려놓았어요', now);
+      else if (!pwSite) pwStop(day ? '바람개비 놀던 곳을 벗어났어요' : '해가 져서 내려놓았어요', now);
+    }
+    pwBoxDraw(now);
+    return pwSite;
+  }
+  function pinwheelAct(act, now = Date.now()) {
+    if (act === 'stop') return pwStop('', now);
+    if (act !== 'hold' || !pwSite || pinwheels.held) return null;
+    const h = pinwheels.hold(pwSite.city, now); if (!h) return null;
+    pwMsg = null; pwLast = now; pwP = null; pwV = [0, 0];
+    pwDraw(); pwLoop(); pwBoxDraw(now);
+    return h;
+  }
+  function pinwheelCard() {
+    const C = pinwheels.saved.cities, K = Object.keys(C), got = pinwheels.cities().length;
+    return {
+      got: got >= 6, title: `${got >= 6 ? '🏆' : '🌬️'} 바람개비 (도시 ${got}곳)`,
+      desc: (K.length ? K.map(k => `<span>${CITY_NAME[k] || k}</span> <small>${C[k].r} rpm</small>`).join(SEP) + '<br>' : '')
+        + `<small><span>낮에 바닷가나 강변,언덕 위 공원에서 바람을 안고 들어요</span> <span>(${PW_GOAL} rpm 을 ${PW_HOLD_S}초 넘게 돌리면 도시 도장, 바닷가 바람이 세요)</span></small>`,
+    };
+  }
   // 종이배(boat-core.js): 지방 도시 물가에서 걸을 때 비,눈이 안 오고 보는 쪽(카메라 앞) LAUNCH_R m 안에 물(coverAt 3)이 있으면 오른쪽 칸(아래에서 860 px,
   // 화면이 낮으면 위 160 px 띄움: 메아리 칸 740 px 위). '띄우기'로 물에 놓으면 물낯(지형 높이)을 따라 흘러가고 날씨 바람을 조금 탐. 배 1개 메시(그리기 1번),
   // 떠 있는 동안과 멈춘 뒤 REST_S 초만 메시와 프레임. 걷지 않거나 다른 도시로 가거나 배에서 300 m 넘게 멀어지면 두고 감(기록 안 함)
@@ -2703,10 +2831,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   // 0.5 s 폴: 검사마다 따로 감쌈. 하나가 던지면(예: window.__game 게터를 함수로 부르던 일) 그 뒤 검사가 다 멈추고 아무 말이 없었음.
   // 이제 그 검사만 건너뛰고 콘솔에 한 번 경고(gpu-a uishot 이 콘솔 경고를 기록)
   const pollWarned = new Set(), guard = (k, f) => (x, z) => { try { return f(x, z); } catch (e) { if (!pollWarned.has(k)) { pollWarned.add(k); console.warn('[journey] ' + k + ' failed', e); } } };
-  const pollChecks = { checkPuddle, checkStone, checkBubble, checkPlane, checkEcho, checkFire, checkSnow, checkPicnic, checkBusk, checkFish, checkKite, checkPigeons, checkJegi, checkYut, checkBoat, checkErrand, checkCats, checkSkip, checkFinds, checkBus, checkMail, checkWx, checkBites, checkReview, checkHero, checkScene, checkTaste, checkHaggle, checkWeek, checkLegend, checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkTour, checkView, checkFest, checkFestStalls, checkFestPins, checkStars, checkShelf, checkPass, checkTop };
+  const pollChecks = { checkPuddle, checkStone, checkBubble, checkPlane, checkEcho, checkFire, checkSnow, checkPicnic, checkBusk, checkFish, checkKite, checkPigeons, checkJegi, checkYut, checkBoat, checkErrand, checkCats, checkSkip, checkFinds, checkBus, checkMail, checkWx, checkBites, checkReview, checkHero, checkScene, checkTaste, checkHaggle, checkWeek, checkLegend, checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkTour, checkView, checkFest, checkFestStalls, checkFestPins, checkStars, checkShelf, checkPass, checkTop, checkPinwheel };
   const safe = Object.fromEntries(Object.entries(pollChecks).map(([k, f]) => [k, guard(k, amb(f))]));
   // 아래 이름들은 감싼 것(safe)으로 가림
-  if (G?.st?.pos) { const iv = setInterval(() => { safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); safe.checkYut(G.st.pos.x, G.st.pos.z); safe.checkBoat(G.st.pos.x, G.st.pos.z); safe.checkTop(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
+  if (G?.st?.pos) { const iv = setInterval(() => { safe.checkShelf(); safe.checkScene(G.st.pos.x, G.st.pos.z); safe.checkHero(G.st.pos.x, G.st.pos.z); safe.checkReview(); safe.checkBites(G.st.pos.x, G.st.pos.z); safe.checkWx(G.st.pos.x, G.st.pos.z); safe.checkMail(G.st.pos.x, G.st.pos.z); safe.checkTaste(G.st.pos.x, G.st.pos.z); safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend(G.st.pos.x, G.st.pos.z); safe.checkFinds(G.st.pos.x, G.st.pos.z); safe.checkWeek(G.st.pos.x, G.st.pos.z); safe.checkFestStalls(G.st.pos.x, G.st.pos.z); safe.checkStars(); safe.checkFestPins(G.st.pos.x, G.st.pos.z); safe.checkSkip(G.st.pos.x, G.st.pos.z); safe.checkCats(G.st.pos.x, G.st.pos.z); safe.checkErrand(G.st.pos.x, G.st.pos.z); safe.checkJegi(G.st.pos.x, G.st.pos.z); safe.checkPigeons(G.st.pos.x, G.st.pos.z); safe.checkKite(G.st.pos.x, G.st.pos.z); safe.checkFish(G.st.pos.x, G.st.pos.z); safe.checkBusk(G.st.pos.x, G.st.pos.z); safe.checkPicnic(G.st.pos.x, G.st.pos.z); safe.checkSnow(G.st.pos.x, G.st.pos.z); safe.checkFire(G.st.pos.x, G.st.pos.z); safe.checkStone(G.st.pos.x, G.st.pos.z); safe.checkPuddle(G.st.pos.x, G.st.pos.z); safe.checkBubble(G.st.pos.x, G.st.pos.z); safe.checkPlane(G.st.pos.x, G.st.pos.z); safe.checkEcho(G.st.pos.x, G.st.pos.z); safe.checkYut(G.st.pos.x, G.st.pos.z); safe.checkBoat(G.st.pos.x, G.st.pos.z); safe.checkTop(G.st.pos.x, G.st.pos.z); safe.checkPinwheel(G.st.pos.x, G.st.pos.z); const p = G.st.pos, { checkRadio, checkRail, checkSun, checkPhoto, checkPost, checkSeason, checkMetro, checkTrip, checkMarket, checkNight, checkBites, checkTour, checkView, checkFest, checkPass } = safe; checkRadio(p.x, p.z); checkRail(p.x, p.z); checkSun(p.x, p.z); checkPhoto(p.x, p.z); checkPost(p.x, p.z); checkSeason(p.x, p.z); checkMetro(p.x, p.z); checkTrip(p.x, p.z); checkTour(p.x, p.z); checkMarket(p.x, p.z); checkNight(p.x, p.z); checkView(p.x, p.z); checkFest(p.x, p.z); checkPass(p.x, p.z); }, 500); iv.unref?.(); }
   let hideT = 0, lastX = 0, lastZ = 0, markD = null, prevD = null, hintV = null;
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
@@ -3853,7 +3981,7 @@ body.photo-mode #view-hint{display:none}`;
     };
   }
   const guide = () => buildGuide(guideFacts()).map(g => ({ ...g, desc: sectionHtml(g) }));
-  const api = { checkPuddle, puddleCard, get puddles() { return puddles; }, checkTop, topAct, topCard, get tops() { return tops; }, checkStone, stoneAct, stoneCard, get stones() { return stones; }, checkBubble, bubbleAct, bubbleCard, get bubbles() { return bubbles; }, checkPlane, planeAct, planeCard, get planes() { return planes; }, checkEcho, echoAct, echoCard, get echo() { return echo; }, checkFire, fireCard, get fire() { return fire; }, checkSnow, snowAct, snowCard, get snow() { return snow; }, checkPicnic, picnicCard, get picnic() { return picnic; }, checkBusk, buskClap, buskCard, get busk() { return busk; }, checkFish, fishNow, fishReel, fishCard, get fishing() { return fishing; }, checkKite, kiteNow, kiteLand, kiteCard, get kite() { return kite; }, checkPigeons, pigeonCard, get pigeons() { return pigeons; }, checkJegi, jegiNow, jegiCard, get jegi() { return jegi; }, checkYut, yutAct, yutCard, get yut() { return yut; }, get yutGame() { return ytGame; }, checkBoat, boatAct, boatCard, get boats() { return boats; }, checkErrand, errandNow, errandCard, get errands() { return errands; }, checkCats, catsCard, get cats() { return cats; }, checkSkip, skipNow, skipCard, get skip() { return skip; }, checkFinds, findsCard, get finds() { return finds; }, checkBus, get busRide() { return busRide; }, songBreak, get trivia() { return trivia; }, get wx() { return wxm; }, checkWx, wxCard, get bites() { return bites; }, get bitesTrail() { return bTrail; }, checkBites, bitesCard, drawBitesTrail, journeyReview, reviewCard, checkReview, get railLog() { return railLog; }, get heroes() { return heroes; }, checkHero, heroTalk, heroCard, get haggle() { return haggle; }, haggleNow, checkHaggle, get shelf() { return shelf; }, shelfCard, checkShelf, hopper, hopperCard, hopTrip, get stargaze() { return stargaze; }, checkStars, get nightSky() { return nightSky; }, cine, cineArrive, mapView, todayCard, todayState, scenic, album, checkScene, frameScene, albumCard, tasting, checkTaste, tasteNow, tasteCard, guide, guideFacts, tick: amb(tick), get toastLevel() { return toastLevel; }, setToastLevel, toastCard, exportCode, importCode, openImport, closeImport, saveCard, weekly, checkWeek, weekCard, legends, checkLegend, legendCard, checkRadio, radioState, get radioLast() { return radioLast; }, sun, checkSun, sunCard, metro, checkMetro, metroCard, achieveCard, achieveCats, achieveCands, cards, foodCards, foodSummary, railCards, railSummary, checkRail, rail, photoCards, checkPhoto, photo, checkSeason, season, checkTrip, trips, checkMarket, marketCard, market, night, checkNight, checkPost, makePostcard, tour, tourCard, startTour, stopTour, checkTour, get nightStalls() { return nStalls; }, dropNight, souv, souvenirCard, fest, checkFest, festCard, checkFestStalls, checkFestPins, get festStalls() { return fStalls; }, get festPins() { return festPins; }, dropFestStalls, pass, checkPass, passCard, qz, qlog, view, checkView, viewCard, openQuiz, answer, closeQuiz, queueQuiz, quizCard, get quiz() { return quiz; }, festFor, get deco() { return deco; }, dropDeco, get stalls() { return stalls; }, dropStalls, journeySummary, summaryCard, shareText, copyShare, mark, unmark, core, hint: () => hintV, get current() { return core.current; }, summary: () => ({ cities: core.stampCount(), complete: core.completeCount(), total: core.cities.length }) };
+  const api = { checkPuddle, puddleCard, get puddles() { return puddles; }, checkTop, topAct, topCard, get tops() { return tops; }, checkPinwheel, pinwheelAct, pinwheelCard, get pinwheels() { return pinwheels; }, checkStone, stoneAct, stoneCard, get stones() { return stones; }, checkBubble, bubbleAct, bubbleCard, get bubbles() { return bubbles; }, checkPlane, planeAct, planeCard, get planes() { return planes; }, checkEcho, echoAct, echoCard, get echo() { return echo; }, checkFire, fireCard, get fire() { return fire; }, checkSnow, snowAct, snowCard, get snow() { return snow; }, checkPicnic, picnicCard, get picnic() { return picnic; }, checkBusk, buskClap, buskCard, get busk() { return busk; }, checkFish, fishNow, fishReel, fishCard, get fishing() { return fishing; }, checkKite, kiteNow, kiteLand, kiteCard, get kite() { return kite; }, checkPigeons, pigeonCard, get pigeons() { return pigeons; }, checkJegi, jegiNow, jegiCard, get jegi() { return jegi; }, checkYut, yutAct, yutCard, get yut() { return yut; }, get yutGame() { return ytGame; }, checkBoat, boatAct, boatCard, get boats() { return boats; }, checkErrand, errandNow, errandCard, get errands() { return errands; }, checkCats, catsCard, get cats() { return cats; }, checkSkip, skipNow, skipCard, get skip() { return skip; }, checkFinds, findsCard, get finds() { return finds; }, checkBus, get busRide() { return busRide; }, songBreak, get trivia() { return trivia; }, get wx() { return wxm; }, checkWx, wxCard, get bites() { return bites; }, get bitesTrail() { return bTrail; }, checkBites, bitesCard, drawBitesTrail, journeyReview, reviewCard, checkReview, get railLog() { return railLog; }, get heroes() { return heroes; }, checkHero, heroTalk, heroCard, get haggle() { return haggle; }, haggleNow, checkHaggle, get shelf() { return shelf; }, shelfCard, checkShelf, hopper, hopperCard, hopTrip, get stargaze() { return stargaze; }, checkStars, get nightSky() { return nightSky; }, cine, cineArrive, mapView, todayCard, todayState, scenic, album, checkScene, frameScene, albumCard, tasting, checkTaste, tasteNow, tasteCard, guide, guideFacts, tick: amb(tick), get toastLevel() { return toastLevel; }, setToastLevel, toastCard, exportCode, importCode, openImport, closeImport, saveCard, weekly, checkWeek, weekCard, legends, checkLegend, legendCard, checkRadio, radioState, get radioLast() { return radioLast; }, sun, checkSun, sunCard, metro, checkMetro, metroCard, achieveCard, achieveCats, achieveCands, cards, foodCards, foodSummary, railCards, railSummary, checkRail, rail, photoCards, checkPhoto, photo, checkSeason, season, checkTrip, trips, checkMarket, marketCard, market, night, checkNight, checkPost, makePostcard, tour, tourCard, startTour, stopTour, checkTour, get nightStalls() { return nStalls; }, dropNight, souv, souvenirCard, fest, checkFest, festCard, checkFestStalls, checkFestPins, get festStalls() { return fStalls; }, get festPins() { return festPins; }, dropFestStalls, pass, checkPass, passCard, qz, qlog, view, checkView, viewCard, openQuiz, answer, closeQuiz, queueQuiz, quizCard, get quiz() { return quiz; }, festFor, get deco() { return deco; }, dropDeco, get stalls() { return stalls; }, dropStalls, journeySummary, summaryCard, shareText, copyShare, mark, unmark, core, hint: () => hintV, get current() { return core.current; }, summary: () => ({ cities: core.stampCount(), complete: core.completeCount(), total: core.cities.length }) };
   // 친구 엽서(friend-mail.js): 게임 주마다 한 번, 게임을 90초 한 뒤 다른 광역시의 지어낸 친구가 명소 하나를 권하는 짧은 알림.
   // 0.5 s 폴에서 확인(저절로 뜨는 알림이라 알림 설정을 따름: '조용히','끔'이면 숨고 J 카드에만). 명소로 가기는 J 카드 버튼(순간이동)
   function checkMail(x, z, now = Date.now()) {
