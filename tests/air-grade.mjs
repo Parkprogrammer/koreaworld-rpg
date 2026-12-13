@@ -43,6 +43,11 @@ assert.match(ph, /w\.liveOn && L\.visM > 0 && L\.visM < 1e4 \? note\(f\('visKm'/
   for (const [a, b] of [[10, 20], [20, 40], [40, 90], [80, 100], [30, 160], [35.4, 80.4], [75.6, 10]]) assert.equal(airGrade({ liveOn: true, liveData: { pm25: a, pm10: b } }), aqGrade(a, b), `${a} ${b}`);
   assert.equal(airGrade({ liveOn: false, liveData: { pm25: 90, pm10: 200 } }), 0, '실황 아니면 모름');
   assert.equal(airGrade(undefined), 0);
+  // 오존: 미세먼지가 좋아도 오존이 나쁘면(0.091 ppm 넘음, 약 178 ㎍/㎥) 축구 쉼, 매우 나쁨(296 이상)이면 모임도 쉼
+  assert.equal(airGrade({ liveOn: true, liveData: { pm25: 10, pm10: 20, o3: 50 } }), 0);
+  assert.equal(airGrade({ liveOn: true, liveData: { pm25: 10, pm10: 20, o3: 120 } }), 1);
+  assert.equal(airGrade({ liveOn: true, liveData: { pm25: 10, pm10: 20, o3: 200 } }), 2);
+  assert.equal(airGrade({ liveOn: true, liveData: { pm25: 10, pm10: 20, o3: 300 } }), 3);
   const src = (await import('node:fs')).readFileSync(new URL('../public/npc/npc-places.js', import.meta.url), 'utf8');
   assert.match(src, /stayIn = wx\(\) === 'snow' \|\| harshTemp\(\) \|\| aG >= 3/, '매우 나쁨: 공연, 모임 쉼');
   assert.match(src, /hT = harshTemp\(\) \|\| aG >= 2/, '나쁨: 축구 쉼');

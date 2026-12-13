@@ -28,8 +28,8 @@ export function umbShare(W = globalThis.__game?.weather) {
 export const HARSH_T = { hot: 33, cold: -12 };
 export const harshTemp = (W = globalThis.__game?.weather) => { const t = W?.feelsC ?? W?.liveData?.tempC; return Number.isFinite(t) && (t >= HARSH_T.hot || t <= HARSH_T.cold); };
 // 미세먼지 행동요령(환경부, 실황 등급 lib/air-grade.js aqGrade): 나쁨(2)이면 무리한 실외활동(축구) 쉼, 매우 나쁨(3)이면 실외활동 자제라 거리 공연과
-// 벤치 모임도 쉼. 실황이 아니면(고른 박무 등) 등급을 모르니 그대로
-export const airGrade = (W = globalThis.__game?.weather) => { if (!W?.liveOn) return 0; const L = W.liveData || {}, g = (v, c) => (Number.isFinite(v) ? c.filter(x => Math.round(v) > x).length : 0); return Math.max(g(L.pm25, [15, 35, 75]), g(L.pm10, [30, 80, 150])); };
+// 벤치 모임도 쉼. 실황이 아니면(고른 박무 등) 등급을 모르니 그대로. 오존(liveData.o3, 환경부 0.030, 0.090, 0.150 ppm을 25도 기준 ㎍/㎥로)도 같은 등급으로 본다
+export const airGrade = (W = globalThis.__game?.weather) => { if (!W?.liveOn) return 0; const L = W.liveData || {}, g = (v, c) => (Number.isFinite(v) ? c.filter(x => Math.round(v) > x).length : 0); return Math.max(g(L.pm25, [15, 35, 75]), g(L.pm10, [30, 80, 150]), g(L.o3, [59, 177, 295])); };
 export const snowPlay = (mode, W = globalThis.__game?.weather) => mode === 'snow' || (W?.snowCover ?? 0) >= 1;
 export function parasolOn(ps, mode, W = globalThis.__game?.weather, h = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour) {
   if (!ps || mode === 'rain' || mode === 'snow' || mode === 'storm' || W?.foggy) return false;
