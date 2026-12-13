@@ -22,6 +22,11 @@ export const HULL = [21, 5.8];
 export const VMAX = 6, ACC = 0.05, DWELL = 300, UNLOAD = 100, BOARD = 8, OFF = 6, CLOSE = 15, DECK = 12, SLOTS = 10, SERVICE = [6.5, 21];
 export const DECK_Y = 1.45, SHOW_R = 3500, SLIP_W = 8, SLIP_OUT = 7, SLIP_SEG = 8;
 export const inService = h => Number.isFinite(h) && h >= SERVICE[0] && h < SERVICE[1];
+// sailings held in a gale: the coastal passenger and car ferries stay at the quay under a sea wind warning (풍랑주의보, wind 14 m/s
+// or more at sea). The live wind (weather.liveData.windSpeedMs) is the 10 m wind over land at the player's 0.1 degree cell, weaker
+// than at sea: GALE_LAND 11 m/s stands in for the warning (ESTIMATED). A chosen 'wind' weather holds them too. Calm or no data: they sail
+export const GALE_LAND = 11;
+export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND : W.mode === 'wind');
 // cars per sailing from a quay by hour: full at the commute peaks, three quarters by day, under half early and late; island end x 0.6
 export const carsPerTrip = (h, island = false) => max(1, Math.round(DECK * (h >= 7 && h < 9.5 || h >= 16.5 && h < 19 ? 1 : h >= 9.5 && h < 16.5 ? 0.75 : 0.45) * (island ? 0.6 : 1)));
 
@@ -179,7 +184,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
   api.update = (dt, P) => {
     if (!R.length || !P) return;
     clock += dt; nc = 0;
-    const h = hour(), on = inService(h);
+    const h = hour(), on = inService(h) && !gale();
     let nf = 0; const queued = [], aboard = [];
     for (const r of R) {
       // near enough to see: any route point within SHOW_R
