@@ -20204,7 +20204,7 @@
       "gu": "경북 안동시",
       "lat": 36.540125,
       "lon": 128.519941,
-      "h": 14.0,
+      "h": 14,
       "exclusionRadius": 205,
       "exclusionPoly": [
         [
@@ -33351,6 +33351,28 @@
       "exclusionRadius": 13,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "iksan-mireuksa-pagoda",
+      "name": "익산 미륵사지 석탑",
+      "gu": "전북 익산시",
+      "lat": 36.01194,
+      "lon": 127.03103,
+      "h": 14.5,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gongju-gongsanseong-geumseoru",
+      "name": "공주 공산성 금서루",
+      "gu": "충남 공주시",
+      "lat": 36.46282,
+      "lon": 127.12572,
+      "h": 12.5,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34089,7 +34111,9 @@
     "tongyeong-cablecar-station": 38,
     "ls-yongsan-tower": 16.7,
     "yongsan-prugio-summit": 18.69,
-    "jeju-gwandeokjeong": 11
+    "jeju-gwandeokjeong": 11,
+    "iksan-mireuksa-pagoda": 38,
+    "gongju-gongsanseong-geumseoru": 54
   },
   "jumpSpots": [
     [
