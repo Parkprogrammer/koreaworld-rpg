@@ -1,5 +1,6 @@
 import { weekday } from './nightlife.js';
 import { lunarPhase } from '../lib/kr-holidays.js';
+import { snowRoads } from './regional.js';
 // [BLDG-B] Regional expressway rest area traffic: cars and coaches pull into the rest area lots, stand a while and drive off again; a few
 // trucks stay overnight. ESTIMATED throughout: there are no visit counts, dwell times or truck parking data in the repo, so every number
 // below is a guess shaped like a usual Korean expressway rest area (busy by day, quiet at night, coaches 07:00 to 21:00, trucks parked
@@ -53,7 +54,7 @@ export const restDayMul = (now = Date.now()) => {
   rdT = now; const lp = lunarPhase(now), wd = weekday();
   return (rdV = lp === 2 ? REST_DAY.lunarDay : lp ? REST_DAY.lunar : wd === 0 || wd === 6 ? REST_DAY.we : REST_DAY.wd);
 };
-export const restShare = h => { const a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return (REST_SHARE[i] * (1 - f) + REST_SHARE[(i + 1) % 24] * f) * restDayMul(); };
+export const restShare = h => { const a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return (REST_SHARE[i] * (1 - f) + REST_SHARE[(i + 1) % 24] * f) * restDayMul() * snowRoads(); };
 const inBand = (h, a, b) => (a <= b ? h >= a && h < b : h >= a || h < b);
 // a truck's night: [arrive, leave] hours
 const truckNight = (lot, k) => [TRUCK_IN[0] + rh(lot.id, k, 1) * (TRUCK_IN[1] - TRUCK_IN[0]), TRUCK_OUT[0] + rh(lot.id, k, 2) * (TRUCK_OUT[1] - TRUCK_OUT[0])];
