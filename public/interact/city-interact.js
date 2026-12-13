@@ -235,6 +235,8 @@ export async function createCityInteract(g) {
   function close() { panel.classList.remove('ci-song-list'); open = false; panel.innerHTML = ''; panel.style.display = ''; closeInfo(); }
   // 게임 시각: 디버그 __game.hour, 시민 시계(npc simH, 생활 모드), 없으면 하늘 단계(todH). 교통과 시민이 쓰는 순서와 같다
   const hourNow = () => { const h = +globalThis.__game?.hour; return h >= 0 ? h % 24 : g.npc?.()?.simH ?? J.todH[g.env.tod] ?? 12; };
+  // 택시 도로 속도(km/h): 쉬는 날(토, 일, 공휴일)이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균 (J.taxiSpeed)
+  const taxiKmh = h => { const S = J.taxiSpeed; if (!S) return 22; if (dayType() !== 'wd') return S.rest; return S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd; };
   // 요일마다 다른 업종(은행, 의원, 약국 등)은 lib/shop-hours.js가 openDay에서 고른다
   const isOpen = (k, c) => isOpenAt(k, hourNow(), J, Date.now(), c ? c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z) : '');
   // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달
@@ -552,8 +554,8 @@ export async function createCityInteract(g) {
       return show(T.taxiT, nk > 1 ? fmt(T.taxiNight, { p: Math.round(nk * 100 - 100) }) : '', L0.map(([name, x, z]) => {
         const m = hypot(x - p.x, z - p.z) * 1.3; if (m < 1e3) return null;
         const n = Math.round((F.base + Math.max(0, Math.ceil((m - F.baseM) / F.stepM)) * J.fare.taxiStep) * nk / 100) * 100;
-        // 걸리는 시간: 잡는 데 4분 + 도로 거리 / 시내 평균 약 22 km/h (서울시 택시 통행속도 근사, 단순화). 시민 시계를 그만큼 앞당긴다
-        const t = Math.round(4 + m / 1e3 / 22 * 60);
+        // 걸리는 시간: 잡는 데 4분 + 도로 거리 / 그 시각 도로 속도(J.taxiSpeed, 서울시 2024 통행속도: 평일 퇴근길이 가장 느림). 시민 시계를 그만큼 앞당긴다
+        const t = Math.round(4 + m / 1e3 / taxiKmh(h) * 60);
         return ['🚕 ' + name, n, () => pay(n).then(ok => { if (ok) ride(x, z, fmt(T.taxiGo, { d: name, km: (m / 1e3).toFixed(1), t, n: n.toLocaleString() }), t); return ok; })];
       }).filter(Boolean));
     },
