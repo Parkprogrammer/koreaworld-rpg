@@ -41,14 +41,16 @@ function liveMode(cur, c = cur?.weather_code ?? 0, wind = cur?.wind_speed_10m ??
 
 // 실황을 못 받을 때(오프라인, 막힌 망) 쓰는 기온: 기상청 서울(108) 기후평년값 1991~2020 월평균기온을 달 가운데 날끼리 이어
 // 오늘 날짜의 평년 평균을 만들고, 하루 중 기온 변화는 연평균 일교차(최고 17.4, 최저 8.9)의 반 4.2도를 15시 최고로 둔 코사인으로 더한다.
-// 계절별 일교차 차이와 그날 날씨는 넣지 않은 단순화이며 실측이 아닌 평년 추정이다.
+// 위도(lat)를 주면 겨울 남부 해안,제주가 더 따뜻한 경향(겨울 위도 1도당 약 1.8도, 여름 약 0.2도)을 어림해 더한다. 실측이 아닌 평년 추정이다.
 const SEOUL_NORMAL_C = [-1.9, .7, 6.1, 12.6, 18.2, 22.4, 25.3, 26.1, 21.6, 14.8, 7.2, .4];
 // h: 하루 중 시각. 게임 시계(__game.clockH, 깃든 시민의 일과 시계나 하늘 시간대)를 주면 그것으로, 없으면 실제 한국 시각. 날짜는 실제 날짜
-function normalTempC(now = Date.now(), h = null) {
+function normalTempC(now = Date.now(), h = null, lat = 37.5665) {
   const k = new Date(now + 9 * 36e5), m = k.getUTCMonth(), d = (k.getUTCDate() - 1) / new Date(Date.UTC(k.getUTCFullYear(), m + 1, 0)).getUTCDate() - .5;
   const a = SEOUL_NORMAL_C[m], b = SEOUL_NORMAL_C[(m + (d < 0 ? 11 : 1)) % 12], mean = a + (b - a) * Math.abs(d);
+  const dLat = Number.isFinite(lat) ? Math.max(-2, Math.min(5, 37.5665 - lat)) : 0;
+  const latAdj = dLat ? dLat * (1 + .8 * Math.cos((m + d) / 12 * 2 * Math.PI)) : 0;
   if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
-  return Math.round((mean + 4.2 * Math.cos((h - 15) / 24 * 2 * Math.PI)) * 10) / 10;
+  return Math.round((mean + latAdj + 4.2 * Math.cos((h - 15) / 24 * 2 * Math.PI)) * 10) / 10;
 }
 
 function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, onToast = null, autoFetch = false }) {
@@ -86,7 +88,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const rad = liveData.windDirDeg * .0174533, spd = liveData.windSpeedMs * (1 + Math.min(2, Math.max(0, y - 20) * .0045));
     let wx = -Math.sin(rad) * spd, wy = 0, wz = Math.cos(rad) * spd;
     const ph = (lon - 126.95) * 13.5, dR = (lat - (37.532 + .022 * Math.sin(ph))) / .024;
-    if (Math.abs(dR) < 2.5) {
+    if (Math.abs(lon - 126.98) < .28 && Math.abs(dR) < 2.5) {
       const e = Math.exp(-dR * dR), wR = e * 5.6;
       wx += wR * .96; wz -= wR * .18 * Math.cos(ph); wy += .25 * e;
     }
@@ -121,7 +123,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   async function syncLiveWeather(fetchFn = globalThis.fetch, at = null) {
     if (typeof fetchFn !== 'function') fetchFn = globalThis.fetch;
     const [la0, lo0] = at || [37.5665, 126.978], la = Math.round(la0 * 10) / 10, lo = Math.round(lo0 * 10) / 10;
-    const fb = () => { liveData.source = 'seoul-offline-fallback'; if (!liveData.live) liveData.tempC = normalTempC(); };
+    const fb = () => { liveData.source = 'seoul-offline-fallback'; if (!liveData.live) liveData.tempC = normalTempC(Date.now(), null, la0); };
     if (globalThis.navigator?.onLine === false) { fb(); return liveData; }
     const ctrl = globalThis.AbortController ? new AbortController() : null;
     const tmr = ctrl ? setTimeout(() => ctrl.abort(), 3200) : null;
@@ -165,7 +167,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
 
   function update(dt, focusPos, todId = 'noon') {
     elapsed += dt;
-    if (!liveData.live && (nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = normalTempC(Date.now(), gh); } // 평년 추정 기온도 게임 시각을 따른다
+    if (!liveData.live && (nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다
     if (liveOn && focusPos) liveTick(focusPos);
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
