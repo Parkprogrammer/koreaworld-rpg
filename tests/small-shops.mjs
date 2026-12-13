@@ -116,8 +116,10 @@ console.log('small-shops OK');
 {
   const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
   for (const n of ['OO수학학원', '피아노교습소', '영어어학원']) assert.equal(kindOf(n), 'acad', n);
+  for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
+  for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -150,6 +152,7 @@ console.log('small-shops OK');
   delete globalThis.__game;
   for (const n of ['OO태권도', '합기도 체육관', 'OO주짓수', 'OO복싱클럽', 'OO검도관']) assert.equal(kindOf(n), 'dojo', n);
   assert.notEqual(kindOf('OO헬스'), 'dojo');
+  assert.equal(kindOf('황룡체육관'), 'dojo'); assert.notEqual(kindOf('OO구민체육관'), 'dojo'); assert.notEqual(kindOf('종합체육관구내식당'), 'dojo'); // 동네 'OO체육관'은 흔히 태권도장
   assert.deepEqual(hoursFor('dojo', J, Date.UTC(2026, 11, 15, 3)), [14, 21]);
   assert.equal(hoursFor('dojo', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
   assert.equal(hoursFor('dojo', J, Date.UTC(2026, 11, 25, 3)), null, '성탄절');
@@ -163,14 +166,33 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
-// 드라이 크리닝 가게는 세탁소(laundry). 컴퓨터, 실내, 에어컨 크리닝(청소 업체)은 아님
+// 컴퓨터 수리점(pcfix): 평일 10~20시, 토 10~18시, 일 공휴일 쉼(추정). 'OO컴퓨터크리닝'은 세탁소
+{
+  delete globalThis.__game;
+  for (const n of ['우리동네컴퓨터수리', '노트북수리', '컴닥터']) assert.equal(kindOf(n), 'pcfix', n);
+  assert.equal(kindOf('은혜컴퓨터크리닝'), 'laundry'); assert.equal(kindOf('OO컴퓨터학원'), 'acad');
+  assert.deepEqual(hoursFor('pcfix', J, Date.UTC(2026, 11, 19, 3)), [10, 18], '토요일');
+  assert.equal(hoursFor('pcfix', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.match(J.t.pcfixCost, /추정/); assert.ok(en[J.t.pcfixCost] && en[J.t.pcfixAsk] && en[J.shop.find(r => r[0] === 'pcfix')[3]]);
+  console.log('small-shops pcfix OK');
+}
+// 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
+{
+  delete globalThis.__game;
+  for (const n of ['OO직업소개소', '대명인력', 'OO인력사무소']) assert.equal(kindOf(n), 'jobs', n);
+  assert.deepEqual(hoursFor('jobs', J, Date.UTC(2026, 11, 19, 3)), [4.5, 18], '토요일');
+  assert.equal(hoursFor('jobs', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.ok(en[J.t.jobsDone] && en[J.t.jobsGo] && en[J.shop.find(r => r[0] === 'jobs')[3]]);
+  console.log('small-shops jobs OK');
+}
+// 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
-  for (const n of ['대성컴퓨터크리닝', '상상실내크리닝', '한마음에어컨클리닝']) assert.notEqual(kindOf(n), 'laundry', n);
+  for (const n of ['상상실내크리닝', '한마음에어컨클리닝']) assert.notEqual(kindOf(n), 'laundry', n);
   console.log('small-shops cleaning OK');
 }
 // 철물점(hard): 평일 8~20, 토 8~18, 일요일, 공휴일 쉼 (추정). 철물마트는 대형마트 아님
