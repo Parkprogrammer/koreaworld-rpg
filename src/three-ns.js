@@ -1,4 +1,4 @@
-// Tree-shakeable Three.js namespace barrel, exact 69 symbols used across active src/**/*.js
+// Tree-shakeable Three.js namespace used by the app and its lazy modules.
 // Dynamically imported modules (e.g. future src/landmarks/*) may import named symbols directly from 'three'.
 export {
   ACESFilmicToneMapping,
@@ -30,6 +30,7 @@ export {
   LineBasicMaterial,
   LineSegments,
   LinearFilter,
+  LinearMipmapLinearFilter,
   LoopOnce,
   MathUtils,
   Matrix3,
@@ -53,6 +54,7 @@ export {
   Quaternion,
   Raycaster,
   RedFormat,
+  RGBAFormat,
   RepeatWrapping,
   SRGBColorSpace,
   Scene,

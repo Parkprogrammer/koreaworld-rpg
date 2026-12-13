@@ -105,6 +105,82 @@ assert.ok(!toasts.some(m => m.includes('Shift+T 로 ')), 'quiet hides the prompt
 key(); assert.ok(toasts.some(m => m.includes(`${other.dish} 맛봤어요`)), 'quiet still shows the tasting reward');
 cd.setToastLevel('all');
 
+// Touch has no Shift key. A second visit should remember the plate without
+// paying for it twice. Exercise both the first card and the food map itself.
+mem.clear();
+const dinner = [], prior = { x: 20, z: 70, label: 'home' };
+const world = { st: { mode: 'walk', pos: { x: 0, z: 0 } }, map: { dest: prior }, traffic: { riding: null } };
+const make = () => createCityDiscovery({ G: world, toXZ, toast: m => toasts.push(m), reward: (xp, w) => dinner.push([xp, w]) });
+let tour = make();
+const move = (s, dx = 0) => {
+  const p = world.st.pos = { x: s.x + dx, z: s.z };
+  tour.tick(p.x, p.z);
+  return tour.todayCard(p.x, p.z);
+};
+const act = (card, label) => {
+  const a = card.btns.find(b => b[0] === label);
+  assert.ok(a, label + ' in ' + card.title);
+  return a[1];
+};
+const [motgol, dongnae] = tour.tasting.ofCity('부산');
+const stale = act(move(motgol), '여기서 맛보기');
+move(dongnae);
+stale();
+assert.equal(tour.tasting.progress().got, 0, 'an old card cannot order here or at the old market');
+world.traffic.riding = {};
+assert.ok(!move(motgol).btns.some(b => b[0] === '여기서 맛보기'));
+world.traffic.riding = null;
+const firstMeal = move(motgol);
+assert.ok(firstMeal.desc.includes(motgol.dish));
+assert.equal(act(firstMeal, '여기서 맛보기')().first, true);
+const afterMeal = dinner.length;
+delete world.cities;
+tour = make(); // reload from the same saved journey
+const back = move(motgol);
+assert.ok(back.desc.includes(motgol.dish) && back.desc.includes(dongnae.dish));
+assert.equal(act(back, '한 그릇 더')().first, false);
+assert.equal(dinner.length, afterMeal);
+const showNext = act(tour.foodCards(motgol.x, motgol.z).find(c => c.here), '다음 맛 지도에 표시');
+showNext();
+assert.equal(world.map.dest.label, dongnae.name, 'prefer the next untasted market over a sightseeing spot');
+world.st.pos = { x: 0, z: 0 }; poll(); // in Seoul the regional HUD no longer calls tick
+assert.equal(tour.current, null);
+assert.equal(world.map.dest, prior);
+showNext();
+assert.equal(world.map.dest, prior, 'stale city controls leave the active destination alone');
+act(move(motgol), '다음 맛 지도에 표시')();
+move(dongnae, 200);
+assert.ok(tour.core.saved.food[dongnae.id] && !tour.tasting.saved[dongnae.id]);
+assert.equal(world.map.dest.label, dongnae.name);
+assert.ok(tour.hint().name.includes(dongnae.name));
+world.st.mode = 'drive';
+move(dongnae);
+assert.equal(world.map.dest.label, dongnae.name, 'wait until on foot');
+world.st.mode = 'walk';
+const secondMeal = move(dongnae);
+assert.equal(world.map.dest, prior, 'return the previous marker');
+assert.equal(act(secondMeal, '여기서 맛보기')().first, true);
+act(move(dongnae), '다음 맛 지도에 표시')();
+const mine = world.map.dest = { x: 42, z: 43, label: 'my destination' };
+move(motgol);
+assert.equal(world.map.dest, mine, 'never replace a marker set by the player');
+for (const city of tour.core.cities.filter(c => c.food.length)) {
+  for (const market of city.food) {
+    const v = move(market);
+    if (!tour.tasting.saved[market.id]) act(v, '여기서 맛보기')();
+    const n = dinner.length;
+    const revisit = move(market);
+    assert.equal(act(revisit, '한 그릇 더')().first, false);
+    assert.equal(dinner.length, n);
+    const remaining = city.food.filter(s => !tour.tasting.saved[s.id]);
+    if (remaining.length) {
+      act(revisit, '다음 맛 지도에 표시')();
+      assert.ok(remaining.some(s => s.name === world.map.dest.label));
+    } else assert.ok(!revisit.btns.some(b => b[0] === '다음 맛 지도에 표시'));
+  }
+}
+assert.equal(tour.tasting.progress().got, allDish.length);
+
 // 4. 여정 안내와 키
 const { KEYS, keyIs } = await import('../public/journey/guide-core.js');
 assert.deepEqual([KEYS.taste.code, KEYS.taste.shift, KEYS.taste.label], ['KeyT', true, 'Shift+T']);

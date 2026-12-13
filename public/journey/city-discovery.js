@@ -259,7 +259,18 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   // 여행 돌아보기(review-core.js)용 기차 거리: 기차 여행 한 번마다 출발역과 도착역 사이 직선 거리
   const railLog = createRailLog(core.saved);
   { const tp = G?.st?.tpFrom; if (tp && !(tp[2] < performance.now() - 5e3)) trips.seed(tp[0], tp[1], ctxAt(tp[0], tp[1])); }
-  function checkTrip(x, z) { const leg = trips.step(x, z, ctxAt(x, z)); if (leg) save(); return leg; }
+  function checkTrip(x, z) {
+    const place = ctxAt(x, z);
+    // The regional HUD tick stops in Seoul. Release the previous city's
+    // visit and borrowed pin on return, without granting any new stamps.
+    if (place === 'seoul' && (core.current || mealStop)) {
+      core.step(x, z);
+      if (!core.current) { unmark(); hintV = null; }
+    }
+    const leg = trips.step(x, z, place);
+    if (leg) save();
+    return leg;
+  }
   // 지역 교통 패스(transit-pass.js): 광역시에서 버스를 타고(B 키 승차, traffic.riding) 300 m 넘게 가면 그 도시 칸 도장, 6곳 중 5곳이면 완성
   const pass = createTransitPass(core.saved);
   function checkPass(x, z, now = Date.now()) {
@@ -3200,12 +3211,17 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   let hideT = 0, lastX = 0, lastZ = 0, markD = null, prevD = null, hintV = null;
   // 지도 목적지(G.map.dest, 미니맵 가장자리 방향 점, 차에서 Z 자동 주행)를 다음 미발견 지점에 빌려 씀. 다른 모듈처럼 앞 목적지를 기억했다 돌려줌
   const map = () => G?.map;
-  const unmark = () => { const m = map(); if (m && markD && m.dest === markD) m.dest = prevD || null; markD = prevD = null; };
+  let mealStop = null;
+  const unmark = () => { const m = map(); if (m && markD && m.dest === markD) m.dest = prevD || null; markD = prevD = mealStop = null; };
+  function setMark(m, spot, meal = null) {
+    if (!markD || m.dest !== markD) prevD = m.dest || null;
+    mealStop = meal;
+    m.dest = markD = { x: spot.x, z: spot.z, label: spot.name };
+  }
   function mark(x = lastX, z = lastZ, quiet = false) {
     const m = map(), nx = core.nextSpot(x, z);
     if (!m || !nx) { unmark(); return null; }
-    if (!markD || m.dest !== markD) prevD = m.dest || null;
-    m.dest = markD = { x: nx.spot.x, z: nx.spot.z, label: nx.spot.name };
+    setMark(m, nx.spot);
     if (!quiet) toast?.(`🧭 다음 발견 ${nx.spot.name} ${fmtD(nx.d)}, 지도에 표시 (차에서 Z: 자동 주행)`);
     return nx;
   }
@@ -3287,7 +3303,12 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     const won = nA * R.arrive[1] + nS * R.spot[1] + nC * R.complete[1] + nF * R.food[1] + nFC * R.foodComplete[1];
     // 표시해 둔 지점을 찾았거나 도시를 떠났으면: 같은 도시에 남은 곳이 있으면 다음으로 옮기고, 없으면 앞 목적지로 돌려놓음
     const hitMark = s => s.x === markD.x && s.z === markD.z;
-    if (markD && (ev.found.some(hitMark) || ev.foodFound.some(hitMark) || !c || ev.arrive)) { if (c && !ev.arrive && map()?.dest === markD) mark(x, z, true); else unmark(); }
+    if (mealStop) {
+      // Discovery can fire 150 m before you can actually stop for food.
+      // Some routes cross gaps in city coverage. Keep the pin through them.
+      if (map()?.dest !== markD || (c && c.id !== mealStop.city) ||
+          (onFootForMeal() && Math.hypot(mealStop.x - x, mealStop.z - z) < TASTE_R)) unmark();
+    } else if (markD && (ev.found.some(hitMark) || ev.foodFound.some(hitMark) || !c || ev.arrive)) { if (c && !ev.arrive && map()?.dest === markD) mark(x, z, true); else unmark(); }
     // 도착과 같은 순간 찾은 것은 배너에만: 검색 순간이동은 끝에 자기 알림을 띄워 같은 순간의 알림을 덮음
     // 첫 도착 도장이면 그 도시 기념품(souvenir.js)을 상자에 넣고 배너에 한 줄로
     const gift = ev.first && ev.arrive ? souv.grant(ev.arrive.id) : null;
@@ -3303,7 +3324,8 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     if (ev.foodComplete) { const fc = ev.foodComplete; setTimeout(() => show(`<div class="cb-sub">${fc.full}</div><div class="cb-name">🍲 ${fc.name} 맛 지도 완성</div><div class="cb-line"></div><div class="cb-meta">+${R.foodComplete[0]} XP, ${R.foodComplete[1].toLocaleString()}원 (완성 ${core.foodCompleteCount()}곳)</div><div class="cb-blurb">${fc.blurb[0]}</div>`), ev.complete ? 3800 : 1900); }
     if (xp) try { reward?.(xp, won); } catch {}
     if (ev.first || nS || nF) save();
-    const nx = core.nextSpot(x, z); hintV = nx && { name: nx.spot.name + ' ✨', d: nx.d };
+    const nx = mealStop ? { spot: mealStop, d: Math.hypot(mealStop.x - x, mealStop.z - z) } : core.nextSpot(x, z);
+    hintV = nx && { name: nx.spot.name + ' ✨', d: nx.d };
     return ev;
   }
 
@@ -3328,10 +3350,10 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   function foodCards(x, z) {
     const S = core.saved, cur = core.current;
     return core.cities.filter(c => c.food.length).map(c => {
-      const { got, n } = core.foodProgress(c), near = c === cur && core.nextSpot(x, z);
+      const { got, n } = core.foodProgress(c), local = c === cur && c === core.cityAt(x, z) ? mealCard(c, x, z) : null;
       return {
-        here: !!near, got: got === n, title: `${got === n ? '🍲' : '🍜'} ${c.name} 맛 지도 (${got}/${n})`,
-        desc: c.food.map(s => `${S.food[s.id] ? '✅' : '⬜'} ${s.name}`).join(SEP), blurb: c.blurb[0],
+        here: !!local, btns: local?.btns, got: got === n, title: `${got === n ? '🍲' : '🍜'} ${c.name} 맛 지도 (${got}/${n})`,
+        desc: c.food.map(s => `${S.food[s.id] ? '✅' : '⬜'} ${s.name}`).join(SEP) + (local?.desc || ''), blurb: c.blurb[0],
         go: () => teleport?.(c.regions[0].x, c.regions[0].z, `${c.name} 도착`),
       };
     });
@@ -3716,17 +3738,52 @@ body.photo-mode #view-hint{display:none}`;
   // 키는 여정 안내 GUIDE_KEYS.taste. 가까이 있을 때만 잡는 키라 평소 T(시간대 바꾸기)는 그대로
   const tasting = createTasting(core.saved, FOOD_DATA, toXZ), tasteSeen = new Set();
   let tasteAt = null, tasteOn = false;
+  function onFootForMeal() {
+    const mode = G?.st?.mode;
+    return (mode === 'walk' || mode === 'run') && !trafficNow()?.riding;
+  }
+  function mealCard(city, x, z) {
+    const { here, last, next } = tasting.local(city.id, x, z);
+    const btns = [], known = here && !!tasting.saved[here.id];
+    const line = (label, s) => `<br>${s.icon} <span>${label}</span> <span>${esc(s.name)}</span>, <span>${esc(s.dish)}</span>`;
+    let desc = '';
+    if (here) {
+      desc = line(known ? '다시 찾은 맛' : '여기서 맛볼 요리', here);
+      if (onFootForMeal()) btns.push([known ? '한 그릇 더' : '여기서 맛보기', () => {
+        const p = G?.st?.pos;
+        if (!onFootForMeal() || tasting.near(p?.x, p?.z) !== here) return toast?.('시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.');
+        return tasteNow();
+      }]);
+      else desc += '<br><span>시장이나 골목 가까이에서 걸을 때 맛볼 수 있어요.</span>';
+    } else if (last) desc = line('지난번에 맛본 요리', last);
+    const target = here && !known ? null : next || (!here && last);
+    if (target) {
+      if (next) desc += line('다음 한 끼', target);
+      if (map()) btns.push([next ? '다음 맛 지도에 표시' : '다시 갈 곳 표시', () => {
+        const m = map(), p = G?.st?.pos;
+        if (!m || !p || core.cityAt(p.x, p.z)?.id !== city.id) return toast?.('이 도시에 돌아오면 길을 안내할게요.');
+        setMark(m, target, target);
+        toast?.(`🧭 ${target.name} ${fmtD(Math.hypot(target.x - p.x, target.z - p.z))}, 지도에 표시`);
+      }]);
+    }
+    return { desc, btns };
+  }
   function checkTaste(x, z) {
-    const s = G?.st?.mode === 'drive' ? null : tasting.near(x, z);
-    if (s && s.id !== tasteAt?.id && !tasteSeen.has(s.id)) { tasteSeen.add(s.id); toast?.(tasting.saved[s.id] ? `${s.icon} ${s.name}: Shift+T 로 ${s.dish} 한 그릇 더` : `${s.icon} ${s.name}: Shift+T 로 ${s.dish} 맛보기`); }
+    const s = onFootForMeal() ? tasting.near(x, z) : null;
+    if (s && s.id !== tasteAt?.id && !tasteSeen.has(s.id)) {
+      tasteSeen.add(s.id);
+      if (D.body?.classList?.contains?.('mb-touch')) toast?.(`${s.icon} ${s.name}, 전국 도시에서 ${s.dish} 맛보기`);
+      else toast?.(tasting.saved[s.id] ? `${s.icon} ${s.name}: Shift+T 로 ${s.dish} 한 그릇 더` : `${s.icon} ${s.name}: Shift+T 로 ${s.dish} 맛보기`);
+    }
     tasteAt = s;
     if (!!s !== tasteOn) { tasteOn = !!s; globalThis[tasteOn ? 'addEventListener' : 'removeEventListener']?.('keydown', tasteKd, true); }
     return s;
   }
   function tasteNow(x = G?.st?.pos?.x, z = G?.st?.pos?.z, now = Date.now()) {
-    const s = Number.isFinite(x) && G?.st?.mode !== 'drive' ? tasting.near(x, z) : null, R = TASTE_REWARD;
+    const s = Number.isFinite(x) && onFootForMeal() ? tasting.near(x, z) : null, R = TASTE_REWARD;
     if (!s) { toast?.('😋 맛보기는 맛 지도 시장,먹거리 골목 가까이에서 걸을 때 Shift+T'); return null; }
     const ev = tasting.taste(s, now);
+    if (s === mealStop) unmark();
     if (!ev.first) { toast?.(`${s.icon} ${s.dish} 한 그릇 더 (맛보기 기록은 그대로예요)`); return ev; }
     toast?.(`${s.icon} ${s.dish} 맛봤어요: ${s.name} (${ev.got}/${ev.n}) +${R.dish[0]} XP`);
     if (ev.cityDone) setTimeout(() => toast?.(`🏆 ${CITY_NAME[s.city] || s.city} 대표 요리 모두 맛봄! +${R.city[0]} XP, ${R.city[1].toLocaleString()}원`), 2400);
@@ -3948,10 +4005,13 @@ body.photo-mode #view-hint{display:none}`;
     const here = core.cityAt(x, z), city = here || CITY_DATA.cities.map(c => { const [cx, cz] = toXZ(c.lat, c.lon); return { c: core.cities.find(q => q.id === c.id), d: Math.hypot(cx - x, cz - z) }; }).sort((a, b) => a.d - b.d)[0]?.c;
     if (!city) return null;
     const st = todayState(city, now), go = st.go;
+    const meal = here?.food.length ? mealCard(city, x, z) : null;
+    const btns = go ? [[st.markets.length ? '🧺 오늘 장으로' : '🎉 지금 축제로', () => { teleport?.(go.x, go.z, go.name); }]] : [];
+    if (meal) btns.push(...meal.btns);
     return {
       got: false, title: here ? `📰 오늘의 ${city.name}` : `📰 오늘의 ${city.name} (가장 가까운 도시)`,
-      desc: todayLines(st).map(l => `${l.icon} <span>${esc(l.text)}</span>`).join('<br>'), state: st,
-      btns: go ? [[st.markets.length ? '🧺 오늘 장으로' : '🎉 지금 축제로', () => { teleport?.(go.x, go.z, go.name); }]] : [],
+      desc: todayLines(meal?.desc ? { ...st, dish: null } : st).map(l => `${l.icon} <span>${esc(l.text)}</span>`).join('<br>') + (meal?.desc || ''),
+      state: st, btns,
     };
   }
   function checkRadio(x, z, now = Date.now()) {
