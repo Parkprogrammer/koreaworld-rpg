@@ -42,3 +42,12 @@ console.log('small-shops OK');
   for (const [n] of J.menu.butcher) assert.ok(en[n], n);
   console.log('small-shops butcher OK');
 }
+// 과일, 채소 가게(grocer)와 반찬 가게(byName side): 서울 간판 약 1,000곳, 값 추정. 야채곱창 같은 음식점은 그대로
+{
+  assert.equal(kindOf('싱싱과일'), 'grocer'); assert.equal(kindOf('경동청과'), 'grocer'); assert.equal(kindOf('엄마손반찬'), 'grocer');
+  assert.notEqual(kindOf('신림야채곱창'), 'grocer');
+  const { subKind } = await import('../public/lib/shop-hours.js');
+  assert.equal(subKind('grocer', J, '엄마손반찬@1,2'), 'side'); assert.equal(subKind('grocer', J, '싱싱과일@1,2'), 'grocer');
+  for (const k of ['grocer', 'side']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
+  console.log('small-shops grocer OK');
+}
