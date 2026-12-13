@@ -18,7 +18,7 @@ import { PED_STREETS } from './ped-streets-data.js';
 import { PED_STREETS_MORE } from './ped-streets-more-data.js';
 export const IDS = ['dongseong', 'gwangbok', 'chungjang', 'eunhaeng'];
 // [BLDG-B] the prop slots of pieces P (placeSteps' rule, before its free checks): [x, z, r] circles of the planter (r 1.05), the bench
-//   2.3 m along from it (0.85), the banner lamp pole (0.3) and the end bollards (E, 0.4: room to pass); public/props/shop-fronts.js keeps its floor
+//   2.3 m along from it (0.85), the banner lamp pole (0.8: its banner arm) and the end bollards (E, 0.75: room to pass a 1.8 m delivery bike, a 0.45 m circle in shop-fronts.js); public/props/shop-fronts.js keeps its floor
 //   props off them
 export function slotsOf(P, E) {
   const out = [];
@@ -27,14 +27,14 @@ export function slotsOf(P, E) {
     const drive = c <= 5; if (!drive && hw < 2.6) continue;
     const sd = m === 0 || m === 4 ? 1 : -1, ux = Math.sin(yaw), uz = Math.cos(yaw), ex = -uz * sd, ez = ux * sd, d = drive ? hw + 0.75 : hw - 0.75;
     const px = x + ex * d, pz = z + ez * d;
-    if (m === 0 || m === 3) out.push([px, pz, 1.05], [px + ux * 2.3, pz + uz * 2.3, 0.85]); else out.push([px, pz, 0.3]);
+    if (m === 0 || m === 3) out.push([px, pz, 1.05], [px + ux * 2.3, pz + uz * 2.3, 0.85]); else out.push([px, pz, 0.8]);
   }
   for (const [x0, z0, yaw, hw, c] of E || []) {
     const ux = Math.sin(yaw), uz = Math.cos(yaw), nx = -uz, nz = ux, x = x0 - ux * 0.6, z = z0 - uz * 0.6;
     let L = [];
     if (c <= 5) L = [hw + 0.4, hw + 1.3, -hw - 0.4, -hw - 1.3];
     else { const w = 2 * (hw - 0.35), n = Math.max(1, Math.ceil(w / 1.5)); for (let i = 0; i <= n; i++) L.push(-w / 2 + w * i / n); }
-    for (const a of L) out.push([x + nx * a, z + nz * a, 0.4]);
+    for (const a of L) out.push([x + nx * a, z + nz * a, 0.75]);
   }
   return out;
 }

@@ -290,8 +290,9 @@ export function createNpcManager(
     if (reg && (promL?.length || pedL?.length)) {
       const okW = (x, z) => rfA(x, z) <= -1e8 && coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
       for (const c of promM.promChains(promL || [], tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: c.plain ? 0 : 1, n0: [], n1: [] });
-      // [BLDG-B] pedestrian shopping streets (regional-crowd.js PED_WALKS, pedL): down the street itself, carriageway allowed (car-free)
-      const okP = (x, z) => coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
+      // [BLDG-B] pedestrian shopping streets (regional-crowd.js PED_WALKS, pedL): down the street itself, carriageway allowed (car-free;
+      //   coll.kindAt 1 is the carriageway, so only water is refused: the lines are OSM street centrelines)
+      const okP = (x, z) => coverAt(x, z) !== 3;
       if (pedL?.length) for (const c of promM.promChains(pedL, tx, tz, CS, okP, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
     }
     const net = { tx, tz, pk, chs, ls: '' };
@@ -1296,11 +1297,11 @@ export function createNpcManager(
       // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
       // [BLDG-B] and the city river walks (props/river-walks.json: promenade chains)
       // [BLDG-B] and the pedestrian shopping streets (traffic-ext/car-free.json rows, regional-crowd.js pedLines)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf]) => {
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json', 'traffic-ext/car-free.json', 'traffic-ext/car-free-more.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw, cf, cfm]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
         promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || []), ...(rw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}) })));
-        pedL = m.pedLines && manifest?.origin ? m.pedLines(cf?.w, manifest.origin) : null;
+        pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin)] : null;
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;

@@ -125,7 +125,10 @@ export const PED_WALKS = [['Seongan-gil', 36.6355, 127.4885, 550]];
 // [BLDG-B] more streets [name, lat, lon, r, kinds of car-free.json rows]: Daegu Dongseong-ro (gpu-a shots-1215-f ds0 to ds4: 0 to 17
 // people within 80 m, the street read as an office district), whose main street is an OSM living street (kind 1) in car-free.json
 export const PED_WALKS_MORE = [['Dongseong-ro', 35.8693, 128.5955, 450, [0, 1]]];
-const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE];
+// [BLDG-B] and the streets after those (looked up by name; same entries): Gwangju Chungjang-ro (gpu-a shots-1215-g), whose lines are the
+// rows of public/traffic-ext/car-free-more.json (npc.js and shop-fronts.js pass car-free.json's rows and those together)
+export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]]];
+const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE, ...PED_WALKS_EXTRA];
 // and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
 export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;
 // rows [kind, x0, z0, x1, z1, ...] of car-free.json -> promenade lines [{ P, water: 1, ped: 1 }] of the ways (kind 0 pedestrian; PED_WALKS_MORE
@@ -142,7 +145,7 @@ export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 
 // the attraction weight (0..1) at world (x, z); O: the manifest origin
 export function attrW(x, z, O) {
   let w = 0;
-  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...PED_WALKS_MORE, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...PED_WALKS_MORE, ...PED_WALKS_EXTRA, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
   return w > 0 ? w : 0;
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
@@ -220,8 +223,9 @@ export function createRegionalCrowd(data, toXZ) {
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)
     const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
-    // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS)
-    const ps = hh >= PED_OPEN && hh < PED_CLOSE ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
+    // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
+    //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
+    const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
     const f = p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
