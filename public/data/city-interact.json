@@ -596,6 +596,7 @@
    "kinds": ["hair", "bath", "laundry", "nail", "skin", "pool", "sport", "golf", "bowl", "climb", "kara", "pc", "gym", "carwash", "stay", "study"]
   },
  "menu": {
+  "studio": [["증명사진 (보정 포함)", 20000, "flash"], ["여권 사진", 20000, "flash"]],
   "tonic": [
    ["양파즙 (30포)", 30000],
    ["배도라지즙 (30포)", 35000]
@@ -1108,6 +1109,7 @@
   "찐 옥수수": [7, 9], "독감 예방접종": [10, 4]
  },
  "byName": {
+  "photo": [["사진관", "studio"], ["스튜디오", "studio"]],
   "note": "간판 분류는 같아도 영업시간이 다른 곳: 분류 -> [[이름 조각, 시간 분류]]. 우체국은 우편 창구 평일 9~18시, 토, 일, 공휴일 휴무 (은행 창구 9~16시와 다름). 찜질방과 셀프 빨래방(코인 세탁)은 대부분 24시간, 정기 휴무 없음 (흔한 모습, 추정). 대학병원, 종합병원, 의료원은 응급실이 24시간 (응급의료기관, 외래 시간과 따로). 한의원(kmed)과 치과(dent)는 메뉴가 따로(국가건강검진, 독감 접종 없음), 시간은 평일 9~19, 토 9~14시(흔한 안내, 추정), 본인부담금은 어림(추정)",
   "mart": [
    ["이마트", "martBig"],
@@ -1144,6 +1146,10 @@
    ["대학교병원", "er"], ["대학병원", "er"], ["종합병원", "er"], ["의료원", "er"], ["응급", "er"]]
  },
  "open": {
+  "studio": [
+   10,
+   20
+  ],
   "pro": [
    9,
    18
@@ -1321,6 +1327,7 @@
    "dojo": null,
    "travel": null,
    "pcfix": [10, 18],
+   "studio": [10, 18],
    "pro": null,
    "jobs": [4.5, 18],
    "hard": [8, 18],
@@ -1335,6 +1342,7 @@
    "dojo": null,
    "travel": null,
    "pcfix": null,
+   "studio": null,
    "pro": null,
    "jobs": null,
    "hard": null,
@@ -1342,7 +1350,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "pro": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1692,6 +1700,7 @@
    "note": "전문 사무소 안내: 이름 조각 -> 문구 키 (T). 종합소득세 5월, 부가세 1월 7월 신고(국세청), 전입신고와 확정일자(주택임대차보호법 3조, 3조의2), 임금채권 3년(근로기준법 49조), 대한법률구조공단 132",
    "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
   },
+ "byCat": [["스튜디오", 4, "photo"]],
  "notFood": ["gallery"],
  "drive": [
   "fuel",
