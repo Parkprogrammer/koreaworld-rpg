@@ -12,6 +12,8 @@
 // 번들 밖 모듈(public/props, totalJS 밖): public/props/hanok-lanes.js create가 같이 만듦(번들 그대로)
 import { TUMULI, PAVILIONS } from './heritage-data.js';
 import { PALACE_LANTERNS } from './palace-lanterns-data.js';
+// 궁궐 전각 창호 판,처마 등(public/props/palace-night.js): 아래 create가 전각 벽 가운데 NEAR_ON m 안에서 만들고 NEAR_OFF m 밖이면 해제
+import { make as makePalaceNight, NEAR_ON as PN_ON, NEAR_OFF as PN_OFF } from './palace-night.js';
 export const DOME = 0.75, SINK = 0.3, PLINTH = 1.2;
 export function make(L) {
   const { THREE, createStreetProps, mergeParts, hash, isBldg, pip } = L;
@@ -156,11 +158,17 @@ export function make(L) {
       hm.emissiveIntensity = GLOW * gl;
       heads.visible = heads.count > 0 && gl > 0.01 && lit.length > 0;
     };
+    const PN = makePalaceNight(L), pc = PN.centres();
+    let pn = null;
+    const palace = p => {
+      const d = p ? Mmin(Infinity, ...pc.map(c => Math.hypot(p.x - c.x, p.z - c.z))) : Infinity;
+      if (!pn && d < PN_ON) pn = PN.create(o); else if (pn && d > PN_OFF) { pn.dispose(); pn = null; }
+    };
     return {
-      get tumuli() { return tum; }, get pavilions() { return pav; }, get heads() { return heads; },
-      get busy() { return tum.busy || pav.busy; },
-      update(t, p) { tum.update(t, p); pav.update(t, p); night(); },
-      dispose() { tum.dispose(); pav.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); },
+      get tumuli() { return tum; }, get pavilions() { return pav; }, get heads() { return heads; }, get palaceNight() { return pn; },
+      get busy() { return tum.busy || pav.busy || !!pn?.busy; },
+      update(t, p) { tum.update(t, p); pav.update(t, p); night(); palace(p); pn?.update(t, p); },
+      dispose() { tum.dispose(); pav.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); pn?.dispose(); pn = null; },
     };
   };
   return { tumuliSteps, pavilionSteps, lanternSteps, tumuli: o => run(tumuliSteps(o)), pavilion: o => run(pavilionSteps(o)), lanterns: o => run(lanternSteps(o)), create };

@@ -10,19 +10,21 @@
 export const OLD_TOWNS = [
   { id: 'mokpo', poly: [[34.7860, 126.3800], [34.7860, 126.3865], [34.7895, 126.3865], [34.7895, 126.3800]] },
 ];
-export const HMIN = 2.5, HMAX = 12.5, STOREY = 3.4, OUT = 0.06;
+export const HMIN = 2.5, HMAX = 12.5, STOREY = 3.4, OUT = 0.06, LIT = 0.45, LIT1 = 0.7, GLOW = 2.2, LMAX = 4000;
 export function make(L) {
   const { THREE, createStreetProps, mergeParts, hash, isBldg, pip } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, round: Mround } = Math;
   const lin = c => c.map(v => v ** 2.2);
   const BRICK = [[0.55, 0.26, 0.2], [0.48, 0.24, 0.19], [0.6, 0.33, 0.24]].map(lin), PLASTER = [[0.84, 0.8, 0.7], [0.7, 0.72, 0.66]].map(lin);
-  const TRIM = lin([0.86, 0.84, 0.78]), FRAME = lin([0.92, 0.92, 0.9]), GLASS = lin([0.12, 0.15, 0.18]), GIWA = lin([0.2, 0.21, 0.23]);
+  const TRIM = lin([0.86, 0.84, 0.78]), FRAME = lin([0.92, 0.92, 0.9]), GLASS = lin([0.12, 0.15, 0.18]), GIWA = lin([0.2, 0.21, 0.23]), PLINTH = lin([0.5, 0.49, 0.46]), LITC = lin([1, 0.86, 0.6]), LED = [1, 0.78, 0.5];
+  // 벽돌 기둥(창 칸 사이): 벽돌색 × PIER_K(조금 어둡게)
+  const PIER_K = 0.82;
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // 구역 다각형(세계 x, z 평면 배열)
   const zonesOf = O => OLD_TOWNS.map(t => { const P = t.poly.flatMap(([la, lo]) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz]); let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < P.length; i += 2) { x0 = Mmin(x0, P[i]); x1 = Mmax(x1, P[i]); z0 = Mmin(z0, P[i + 1]); z1 = Mmax(z1, P[i + 1]); } return { id: t.id, P, x0, x1, z0, z1 }; });
   // 반환 [{ x, y, z, yaw, s, col }], 기록 placeSteps.last = { buildings, brick, plaster, roofs, windows }
   function* placeSteps({ tx, tz, coll = [], H, zones }) {
-    const out = [], rec = { buildings: 0, brick: 0, plaster: 0, roofs: 0, windows: 0 };
+    const out = [], rec = { buildings: 0, brick: 0, plaster: 0, roofs: 0, windows: 0, lit: 0, piers: 0 };
     placeSteps.last = rec;
     const C0 = 500, here = zones.filter(q => q.x1 >= tx * C0 && q.x0 <= (tx + 1) * C0 && q.z1 >= tz * C0 && q.z0 <= (tz + 1) * C0);
     if (!here.length) return out;
@@ -58,8 +60,12 @@ export function make(L) {
         pane(OUT, 0, (g - 0.2 + top) / 2, [len + 0.12, top - g + 0.2, 0.1], wall);
         pane(OUT + 0.06, 0, top - 0.15, [len + 0.3, 0.3, 0.22], TRIM);
         for (let k = 1; k < ns; k++) pane(OUT + 0.04, 0, g + sh * k, [len + 0.14, 0.12, 0.16], TRIM);
+        // 걸레받이 돌 띠(지반 − 0.2 ~ + 0.6)
+        pane(OUT + 0.05, 0, g + 0.2, [len + 0.16, 0.8, 0.14], PLINTH);
         if (len >= 2.6 && !party(b, ...at(0.6))) {
           const m = Mmax(1, Mfloor((len - 0.8) / 2.4)), step = len / m;
+          // 벽돌 건물: 창 칸 경계(양끝 포함)마다 얕은 벽돌 기둥(0.36 × 높이, 0.08 앞), 걸레받이 위 ~ 위 돌림띠 밑
+          if (brick) for (let q = 0; q <= m; q++) { const e = -len / 2 + step * q; pane(OUT + 0.08, e, (g + 0.6 + top - 0.3) / 2, [0.36, top - 0.3 - g - 0.6, 0.08], wall.map(v => v * PIER_K)); rec.piers++; }
           for (let k = 0; k < ns; k++) {
             const wide = k === 0, fw = wide ? 1.8 : 1.1, fh = wide ? 2.1 : 1.7, yc = g + sh * k + (wide ? 1.25 : sh * 0.55);
             if (yc + fh / 2 > top - 0.4) continue;
@@ -73,6 +79,15 @@ export function make(L) {
               if (near) continue;
               pane(OUT + 0.07, e, yc, [fw, fh, 0.06], FRAME);
               pane(OUT + 0.09, e, yc, [fw - 0.24, fh - 0.24, 0.06], GLASS);
+              // 창살: 위층 = 세로 하나 + 가로 하나(네 칸), 1층 진열창 = 가운데 세로 + 위 0.55 m 가로(채광창)
+              const gw = fw - 0.24, gh = fh - 0.24;
+              pane(OUT + 0.14, e, yc, [0.05, gh, 0.03], FRAME);
+              pane(OUT + 0.14, e, wide ? yc + gh / 2 - 0.55 : yc, [gw, 0.05, 0.03], FRAME);
+              // 창턱(돌, 0.1 앞으로) + 벽돌 건물은 창 위 돌 인방
+              pane(OUT + 0.1, e, yc - fh / 2 - 0.04, [fw + 0.2, 0.08, 0.2], TRIM);
+              if (brick && !wide) pane(OUT + 0.08, e, yc + fh / 2 + 0.09, [fw + 0.24, 0.18, 0.12], TRIM);
+              // 밤 불 켜진 창(해시 LIT, 1층 LIT1): 유리 앞 얇은 판(0.01), lw = 1(큰 메시에선 크기 0, 밤 층 old-town-lights가 그림)
+              if (hash(Mround(cx * 7 + e * 13) + k * 31, Mround(cz * 7) + i * 17) < (wide ? LIT1 : LIT)) { const [lx, lz] = at(OUT + 0.125, e); out.push({ x: lx, y: yc, z: lz, yaw, s: [gw, gh, 0.01], col: LITC, lw: 1 }); rec.lit++; }
               rec.windows++;
             }
           }
@@ -97,12 +112,30 @@ export function make(L) {
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), CC = new THREE.Color();
     const zones = o.manifest?.origin ? zonesOf(o.manifest.origin) : [];
+    // 밤 층(불 켜진 창): lw 항목만, Lambert 발광 = GLOW × 길 가로등 streetlight-pools uGlow, 낮엔 숨김(낮 유리는 큰 메시 GLASS)
+    const lm = new THREE.MeshLambertMaterial({ color: new THREE.Color(...LITC), emissive: new THREE.Color(...LED), emissiveIntensity: 0 }), lg = new THREE.BoxGeometry(1, 1, 1);
+    const lights = new THREE.InstancedMesh(lg, lm, LMAX);
+    lights.name = 'old-town-lights'; lights.count = 0; lights.visible = false; lights.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(lights);
+    let lit = [], dirty = false, src = null;
     const api = createStreetProps({
-      ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 30000, radius: [600, 380], move: 60, target: 'coll', col: true,
+      ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 40000, radius: [600, 380], move: 60, target: 'coll', col: true,
       compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, zones }) : []; },
-      write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
+      // 불 켜진 창 판(lw)은 큰 메시에선 크기 0(heritage-sites 등 머리와 같은 방법), 밤 층이 그림
+      write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), it.lw ? S.set(1e-4, 1e-4, 1e-4) : S.set(...it.s))); m.setColorAt(i, CC.setRGB(...it.col)); },
+      onRebuild: placed => { lit = placed.filter(it => it.lw); dirty = true; },
+      onDispose: () => { o.scene.remove(lights); lights.dispose(); lg.dispose(); lm.dispose(); },
     });
     api.mesh.name = 'old-town';
+    const up = api.update;
+    api.lights = lights;
+    api.update = (t, p) => {
+      up(t, p);
+      src ||= o.scene.getObjectByName?.('streetlight-pools') || null;
+      const gl = src?.material?.uniforms?.uGlow?.value || 0;
+      if (dirty && gl > 0.01) { lights.count = 0; for (const it of lit) { if (lights.count >= LMAX) break; lights.setMatrixAt(lights.count++, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); } lights.instanceMatrix.needsUpdate = true; lights.computeBoundingSphere(); dirty = false; }
+      lm.emissiveIntensity = GLOW * gl;
+      lights.visible = lights.count > 0 && gl > 0.01;
+    };
     return api;
   };
   return { zonesOf, placeSteps, place: o => run(placeSteps(o)), create };
