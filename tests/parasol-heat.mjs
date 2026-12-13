@@ -36,5 +36,10 @@ console.log('parasol-heat OK');
   assert.equal(umbShare({ liveOn: false, mode: 'rain', liveData: { precipMm: .1 } }), 100, 'chosen rain: everyone');
   assert.equal(umbShare(undefined), 100);
   assert.match(src, /if \(\(rain && \(q >>> 5\) % 100 < ub \|\| sun \|\|/);
-  console.log('umbrella share OK');
+  // 눈사람 놀이: 눈 오는 중, 또는 실황으로 3 cm 넘게 쌓였을 때(눈 그친 맑은 날도)
+{ const { snowPlay } = await import('../public/npc/npc-places.js');
+  assert.equal(snowPlay('snow', null), true); assert.equal(snowPlay('clear', { snowCover: 1 }), true);
+  assert.equal(snowPlay('clear', { snowCover: .5 }), false); assert.equal(snowPlay('clear', {}), false); assert.equal(snowPlay('rain', null), false);
+  assert.match(fs.readFileSync(new URL('../public/npc/npc-places.js', import.meta.url), 'utf8'), /if \(snowPlay\(wx\(\)\) && h >= 7 && h < 18 && PG\)/); }
+console.log('umbrella share OK');
 }

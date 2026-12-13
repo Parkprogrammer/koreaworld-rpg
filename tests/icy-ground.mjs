@@ -30,5 +30,9 @@ assert.equal(rideWx('clear', true), RIDE_WX.snow); assert.equal(rideWx('clear', 
 globalThis.__game = { weather: { mode: 'clear', icy: true } }; assert.equal(rideWx(), RIDE_WX.snow); delete globalThis.__game;
 // 7. 시민: 언 땅에서는 미끄러운 길처럼 뛰지 않음
 const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
-assert.match(npc, /icy = !!weather\?\.icy/); assert.match(npc, /streetPace\(a, dt, wxm === 'snow' \|\| isR \|\| icy,/);
+assert.match(npc, /icy = !!weather\?\.icy/); assert.match(npc, /streetPace\(a, dt, wxm === 'snow' \|\| isR \|\| icy \|\| snowL,/);
+// 3 cm 넘게 쌓인 눈길(실황 snowCover 1): 영상이라도 시민은 조심해 걷고 자전거는 눈 오는 날처럼
+assert.match(npc, /snowL = \(weather\?\.snowCover \?\? 0\) >= 1/);
+assert.equal(rideWx('clear', false, 1), RIDE_WX.snow); assert.equal(rideWx('clear', false, .6), 1);
+globalThis.__game = { weather: { mode: 'clear', icy: false, snowCover: 1 } }; assert.equal(rideWx(), RIDE_WX.snow); delete globalThis.__game;
 console.log('icy-ground OK');
