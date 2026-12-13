@@ -16,7 +16,7 @@
   const outs = new WeakMap(); // Text node -> what we wrote
   const attrOrig = new Map(); // Element -> { attr: Korean source }
   let obs = null, on = false, dictP = null, adds = 0;
-  const sq = s => s.replace(/\s+/g, ' ').trim();
+  const sq = s => String(s ?? '').replace(/\s+/g, ' ').trim();
   const NUM = /^\s*[\d,.%+\-\u2212]*\s*$/;
   const NUMU = '시분초세년월일명개회위곳층번주배원건대쌍km'; // a slot right before one of these is a number
   const BIG = { 천: 1e3, 만: 1e4, 억: 1e8, 조: 1e12 };
@@ -233,7 +233,7 @@
     return t.replace(/([가-힣]+)(\d+)가(?![가-힣])/g, (_, w, n) => cap(roman(w)) + ' ' + n + '-ga').replace(/[가-힣][가-힣\d]*/g, (w, i) => romanWord(w, i, words));
   }
   function tr(s) {
-    if (!HAN.test(s)) return s;
+    if (typeof s !== 'string' || !HAN.test(s)) return s;
     const c = cache.get(s);
     if (c !== undefined) return c;
     const t0 = sq(s), t = t0.replace(/(\d+)\s?번\s?출구/g, 'Exit $1'); // 역 출구 번호는 패턴 키보다 먼저 ('10번 출구'가 '10Beon Exit'으로 나뉘던 것)
@@ -265,6 +265,7 @@
     o[a] = v; attrOrig.set(el, o); el.setAttribute(a, r);
   }
   function walk(root) {
+    if (!root) return;
     if (root.nodeType === 3) { doText(root); return; }
     if (root.nodeType !== 1 && root.nodeType !== 9 && root.nodeType !== 11) return;
     if (root.nodeType === 1) { if (blocked(root)) return; for (const a of ATTRS) if (root.hasAttribute(a)) doAttr(root, a); }
@@ -283,13 +284,17 @@
     }
   }
   function load() {
-    return (dictP ||= (window.__i18nDict || fetch(new URL('i18n/en.json', document.baseURI))).then(r => { if (!r.ok) throw new Error('en.json ' + r.status); return r.json(); }).then(compile));
+    return (dictP ||= Promise.resolve(window.__i18nDict || fetch(new URL('i18n/en.json', document.baseURI)))
+      .then(r => { if (!r.ok) throw new Error('en.json ' + r.status); return r.json(); })
+      .then(compile)
+      .catch(e => { dictP = null; throw e; }));
   }
   async function enable() {
     if (on) return;
     on = true;
     document.documentElement.lang = 'en';
-    await load();
+    try { await load(); }
+    catch (e) { on = false; document.documentElement.lang = 'ko'; throw e; }
     if (!on) return;
     walk(document.documentElement);
     obs ||= new MutationObserver(onMut);
@@ -299,11 +304,22 @@
     if (!on) return;
     on = false;
     document.documentElement.lang = 'ko';
-    if (obs) { onMut(obs.takeRecords()); obs.disconnect(); }
+    if (obs) { obs.takeRecords(); obs.disconnect(); }
     for (const [n, v] of orig) if (n.isConnected && outs.get(n) === n.data) n.data = v;
     for (const [el, o] of attrOrig) for (const a in o) if (el.isConnected) el.setAttribute(a, o[a]);
     orig.clear(); attrOrig.clear();
   }
+  function dispose() {
+    disable();
+    obs = null;
+    cache.clear();
+    fmemo.clear();
+  }
   // en: a place name in English for search ("Gyeongbokgung" finds 경복궁), dictionary first, else romanized; works in Korean mode too
-  window.__i18n = { enable, disable, tr: s => (on ? tr(s) : s), en: s => exact.get(sq(s)) ?? romanize(s, 1), get on() { return on; } };
+  window.__i18n = {
+    enable, disable, dispose,
+    tr: s => (on ? tr(s) : s),
+    en: s => (typeof s === 'string' && s ? (exact.get(sq(s)) ?? romanize(s, 1)) : ''),
+    get on() { return on; },
+  };
 })();
