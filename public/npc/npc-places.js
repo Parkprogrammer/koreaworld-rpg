@@ -9,6 +9,10 @@ const { floor, PI, sin, cos, atan2, max, min } = Math;
 const inW = (h, ws) => ws.some(([a, b]) => h >= a && h < b);
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
 
+// 추운 날 입김 (추정): 기온(게임 시각, liveData.tempC) BREATH[0]도 밑에서 보이기 시작해 BREATH[1]도에서 가장 짙음.
+// 숨 한 번에 내쉬는 몫(BR_EX)만 얼굴 앞에 김이 나왔다 흩어짐. 숨 주기는 쉴 때 약 4초(분당 15회), 달릴 때 2초
+export const BREATH = [8, -4], BR_EX = .45;
+export const breathK = t => !(t < BREATH[0]) ? 0 : min(1, (BREATH[0] - t) / (BREATH[0] - BREATH[1]));
 // 한여름 맑은 한낮 양산 (data/npc/places.json k.psol, 추정): 체감온도(weather.feelsC, 없으면 기온) t도 이상, 게임 시각 h 안, 비, 눈, 안개 아니고 구름 적음
 // 비 올 때 우산 쓴 사람 몫(%): 실황 강수량이 적으면 덜 쓴다 (이슬비 0.3 mm/h 아래 55%, 1 mm/h 아래 80%, 그 위 다, 추정). 실황이 아니면 다
 export function umbShare(W = globalThis.__game?.weather) {
@@ -114,7 +118,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
     const sc = mk(merge([[new C(.2, .2, .1, 12).rotateZ(PI / 2), 0, .2, .55, .15], [new C(.2, .2, .1, 12).rotateZ(PI / 2), 0, .2, -.55, .15], [new B(.3, .12, .8), 0, .3, 0, 1], [new B(.12, .7, .12), 0, .7, .5, 1], [new B(.6, .05, .05), 0, 1.05, .5, .3], [new B(.32, .14, .5), 0, .66, -.25, .35], [new B(.42, .38, .38), 0, .92, -.55, 1.1]]), 8);
     const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
-    return { u, d, kt, ms, sm, rk, sc };
+    // 입김: 부드러운 공(원점 = 공 가운데), 인스턴스 색 r에 내쉼 진행(0..1)을 실어 셰이더가 흐리게
+    const br = new THREE.InstancedMesh(new S(.5, 8, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 } },
+      vertexShader: 'varying float vA;varying vec3 vN;void main(){vA=instanceColor.r;vN=normalize(normalMatrix*mat3(instanceMatrix)*normal);gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);}',
+      fragmentShader: 'uniform float uK;varying float vA;varying vec3 vN;void main(){gl_FragColor=vec4(vec3(.93),uK*(1.-vA)*smoothstep(0.,.2,vA)*pow(abs(vN.z),1.5)*.6);}' }), 96);
+    br.name = 'npc-breath'; br.count = 0; br.frustumCulled = false; br.renderOrder = 2; for (let i = 0; i < 96; i++) br.setColorAt(i, col.setRGB(0, 0, 0)); scene.add(br);
+    return { u, d, kt, ms, sm, rk, sc, br };
   };
   return {
     seat(a) {
@@ -312,7 +321,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           }
         }
       }
-      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0;
+      const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
+      const bK = breathK(globalThis.__game?.weather?.liveData?.tempC), bT = performance.now() / 1e3; pr.br.material.uniforms.uK.value = bK;
       for (const a of all || []) {
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
@@ -324,6 +334,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         }
         // 마스크는 끔 (2026-12-11 사용자: 걷는 동작에서 얼굴에 안 붙고 떠 보임, 아이는 눈을 가림). 머리 본을 따라가게 만들기 전까지 0
         if (nm < 120 && q % 100 < K.mask) { const hy = a.y + (a.hM || 1.6) * (a.sit ? .675 : .868), f = (a.hM || 1.6) * .06; m4.makeRotationY(a.yaw).setPosition(a.x + sy * f, hy, a.z + cy * f); pr.ms.setMatrixAt(nm, m4); pr.ms.setColorAt(nm++, col.setHex([0xf4f4f5, 0x18181b, 0xf4f4f5, 0x93c5fd][q % 4])); }
+        if (bK > 0 && nb < 96) { const per = /run|jog/.test(a.activity || '') ? 2 : 4, ph = (bT / per + (q & 1023) / 1024) % 1 / BR_EX; // 입김 (마스크 쓴 사람도 위로 새어 나오는 것으로 같이 둠)
+          if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.sit && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         if ((rain && (q >>> 5) % 100 < ub || sun || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && nu < 96) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12); pr.u.setMatrixAt(nu, m4); pr.u.setColorAt(nu++, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length])); }
@@ -333,8 +345,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           m4.makeRotationY(a.yaw).setPosition(a.x + cy * .55 + sy * .6, a.y + bob, a.z - sy * .55 + cy * .6); pr.d.setMatrixAt(nd, m4); pr.d.setColorAt(nd++, col.setHex(K.dog[q % K.dog.length]));
         }
       }
-      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     },
-    dispose() { if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
+    dispose() { if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
 }
