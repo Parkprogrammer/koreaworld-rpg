@@ -1,0 +1,334 @@
+{
+  "batch": "chungcheong-heritage-parks",
+  "testFile": "tests/chungcheong-heritage-parks.mjs",
+  "landmarks": [
+    {
+      "hero": {
+        "id": "buyeo-gungnamji-poryongjeong",
+        "name": "부여 궁남지 포룡정 연못공원",
+        "gu": "충남 부여군",
+        "lat": 36.26969,
+        "lon": 126.91216,
+        "h": 9.26,
+        "exclusionRadius": 32,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 12.2,
+      "meta": {
+        "id": "buyeo-gungnamji-poryongjeong",
+        "r": 31,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/buyeo-gungnamji-poryongjeong.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -15.2,
+            -2.2,
+            -13,
+            11.4,
+            1.5
+          ],
+          [
+            2.2,
+            15.2,
+            -13,
+            11.4,
+            1.5
+          ],
+          [
+            -2.2,
+            2.2,
+            -13,
+            -6.4,
+            1.5
+          ],
+          [
+            -3.8,
+            3.8,
+            -4.6,
+            3,
+            9.26
+          ]
+        ],
+        "yOff": -0.25
+      },
+      "treeClear": [
+        36.26969,
+        126.91216,
+        34,
+        "지방 랜드마크 부여 궁남지 포룡정 연못공원"
+      ],
+      "i18n": {
+        "부여 궁남지 포룡정 연못공원": "Buyeo Gungnamji Poryongjeong Pond Park",
+        "충남 부여군": "Buyeo, Chungnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "gongju-muryeong-royal-tombs",
+        "name": "공주 무령왕릉과 왕릉원 공원",
+        "gu": "충남 공주시",
+        "lat": 36.46214,
+        "lon": 127.11394,
+        "h": 10.15,
+        "exclusionRadius": 33,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 45.4,
+      "meta": {
+        "id": "gongju-muryeong-royal-tombs",
+        "r": 32,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/gongju-muryeong-royal-tombs.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -12.2,
+            3.2,
+            -14.8,
+            0.6,
+            6.5
+          ],
+          [
+            4.2,
+            17,
+            -13,
+            -0.4,
+            5.6
+          ],
+          [
+            8.2,
+            18.6,
+            4.6,
+            14.8,
+            3.8
+          ],
+          [
+            -19.8,
+            -9.6,
+            -16.4,
+            -6.4,
+            4.9
+          ],
+          [
+            -17.8,
+            -6.3,
+            12.6,
+            15.8,
+            10.15
+          ],
+          [
+            -2.7,
+            6.8,
+            12.6,
+            15.8,
+            10.15
+          ]
+        ],
+        "yOff": -0.25
+      },
+      "treeClear": [
+        36.46214,
+        127.11394,
+        35,
+        "지방 랜드마크 공주 무령왕릉과 왕릉원 공원"
+      ],
+      "i18n": {
+        "공주 무령왕릉과 왕릉원 공원": "Gongju Royal Tomb of King Muryeong and Tombs Park",
+        "충남 공주시": "Gongju, Chungnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "nonsan-donamseowon",
+        "name": "논산 돈암서원 응도당과 정원",
+        "gu": "충남 논산시",
+        "lat": 36.2091,
+        "lon": 127.18055,
+        "h": 10.75,
+        "exclusionRadius": 32,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 38.52,
+      "meta": {
+        "id": "nonsan-donamseowon",
+        "r": 31,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/nonsan-donamseowon.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -9.5,
+            9.5,
+            -14.2,
+            -4.1,
+            10.75
+          ],
+          [
+            -13.9,
+            -2,
+            5.4,
+            9.4,
+            8.8
+          ],
+          [
+            2,
+            13.9,
+            5.4,
+            9.4,
+            8.8
+          ],
+          [
+            -14,
+            -13.2,
+            -15.6,
+            5.4,
+            2.2
+          ],
+          [
+            13.2,
+            14,
+            -15.6,
+            5.4,
+            2.2
+          ],
+          [
+            -14,
+            14,
+            -15.8,
+            -15,
+            2.2
+          ],
+          [
+            7.6,
+            12,
+            12.2,
+            16.6,
+            5
+          ]
+        ],
+        "yOff": -0.2
+      },
+      "treeClear": [
+        36.2091,
+        127.18055,
+        34,
+        "지방 랜드마크 논산 돈암서원 응도당과 정원"
+      ],
+      "i18n": {
+        "논산 돈암서원 응도당과 정원": "Nonsan Donamseowon Eungdodang and Garden",
+        "충남 논산시": "Nonsan, Chungnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "danyang-dodamsambong",
+        "name": "단양 도담삼봉과 삼도정",
+        "gu": "충북 단양군",
+        "lat": 37.00012,
+        "lon": 128.34389,
+        "h": 14.28,
+        "exclusionRadius": 30,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 134.33,
+      "meta": {
+        "id": "danyang-dodamsambong",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/danyang-dodamsambong.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -5.4,
+            5.4,
+            -10.8,
+            0.2,
+            14.28
+          ],
+          [
+            6,
+            15,
+            -8.8,
+            1.2,
+            9
+          ],
+          [
+            -13.8,
+            -5.8,
+            -6.8,
+            2.2,
+            6.6
+          ],
+          [
+            -20.4,
+            20.4,
+            -16.4,
+            -9.2,
+            1.5
+          ],
+          [
+            -20.4,
+            -13.8,
+            -9.2,
+            5.6,
+            1.5
+          ],
+          [
+            15,
+            20.4,
+            -9.2,
+            5.6,
+            1.5
+          ],
+          [
+            -13.8,
+            15,
+            2.2,
+            5.6,
+            1.5
+          ]
+        ],
+        "yOff": -0.2
+      },
+      "treeClear": [
+        37.00012,
+        128.34389,
+        32,
+        "지방 랜드마크 단양 도담삼봉과 삼도정"
+      ],
+      "i18n": {
+        "단양 도담삼봉과 삼도정": "Danyang Dodamsambong Peaks and Samdojeong Pavilion",
+        "충북 단양군": "Danyang, Chungbuk"
+      }
+    }
+  ]
+}

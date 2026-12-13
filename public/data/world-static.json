@@ -33702,7 +33702,7 @@
       "gu": "대구",
       "lat": 35.890163,
       "lon": 128.649818,
-      "h": 7.0,
+      "h": 7,
       "exclusionRadius": 13,
       "kr": 1,
       "est": 1,
@@ -33789,7 +33789,7 @@
       "gu": "화순",
       "lat": 34.98672,
       "lon": 126.96398,
-      "h": 6.0,
+      "h": 6,
       "exclusionRadius": 17,
       "kr": 1,
       "est": 1,
@@ -34101,6 +34101,193 @@
           -13.161
         ]
       ]
+    },
+    {
+      "id": "buyeo-gungnamji-poryongjeong",
+      "name": "부여 궁남지 포룡정 연못공원",
+      "gu": "충남 부여군",
+      "lat": 36.26969,
+      "lon": 126.91216,
+      "h": 9.26,
+      "exclusionRadius": 32,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gongju-muryeong-royal-tombs",
+      "name": "공주 무령왕릉과 왕릉원 공원",
+      "gu": "충남 공주시",
+      "lat": 36.46214,
+      "lon": 127.11394,
+      "h": 10.15,
+      "exclusionRadius": 33,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "nonsan-donamseowon",
+      "name": "논산 돈암서원 응도당과 정원",
+      "gu": "충남 논산시",
+      "lat": 36.2091,
+      "lon": 127.18055,
+      "h": 10.75,
+      "exclusionRadius": 32,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "danyang-dodamsambong",
+      "name": "단양 도담삼봉과 삼도정",
+      "gu": "충북 단양군",
+      "lat": 37.00012,
+      "lon": 128.34389,
+      "h": 14.28,
+      "exclusionRadius": 30,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "daegu-dodongseowon",
+      "name": "대구 도동서원과 은행나무 정원",
+      "gu": "대구 달성군",
+      "lat": 35.70092,
+      "lon": 128.3719,
+      "h": 11.4,
+      "exclusionRadius": 25,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jeju-seongeup-folk-village",
+      "name": "제주 성읍민속마을 남문과 느티나무 광장",
+      "gu": "제주 서귀포시",
+      "lat": 33.38688,
+      "lon": 126.80157,
+      "h": 9.6,
+      "exclusionRadius": 25,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "ganghwa-bugeunri-dolmen",
+      "name": "강화 부근리 지석묘 공원",
+      "gu": "인천 강화군",
+      "lat": 37.77306,
+      "lon": 126.4375,
+      "h": 8.2,
+      "exclusionRadius": 25,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "hwaseong-yunggeolleung",
+      "name": "화성 융릉과 건릉 송림공원",
+      "gu": "경기 화성시",
+      "lat": 37.21165,
+      "lon": 126.99386,
+      "h": 8.4,
+      "exclusionRadius": 30,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "yeongwol-jangneung",
+      "name": "영월 장릉 단종 능원",
+      "gu": "강원 영월군",
+      "lat": 37.19627,
+      "lon": 128.45256,
+      "h": 10.4,
+      "exclusionRadius": 29,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "suncheon-seonamsa-seungseongyo",
+      "name": "순천 선암사 승선교와 강선루 계곡공원",
+      "gu": "전남 순천시",
+      "lat": 34.99187,
+      "lon": 127.3451,
+      "h": 11.35,
+      "exclusionRadius": 27,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "haenam-daeheungsa-daeungbojeon",
+      "name": "해남 대흥사 대웅보전과 두륜산 사찰숲",
+      "gu": "전남 해남군",
+      "lat": 34.47636,
+      "lon": 126.61595,
+      "h": 13.35,
+      "exclusionRadius": 31,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "damyang-soswaewon",
+      "name": "담양 소쇄원 대나무 정원",
+      "gu": "전남 담양군",
+      "lat": 35.18363,
+      "lon": 127.01218,
+      "h": 8.65,
+      "exclusionRadius": 27,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gochang-dolmen-park",
+      "name": "고창 고인돌 유적 공원",
+      "gu": "전북 고창군",
+      "lat": 35.44171,
+      "lon": 126.65248,
+      "h": 8.39,
+      "exclusionRadius": 29,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gyeongju-yangdong-village",
+      "name": "경주 양동마을 관가정과 정원",
+      "gu": "경북 경주시",
+      "lat": 36.00111,
+      "lon": 129.25333,
+      "h": 7.67,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "goryeong-jisan-tumuli",
+      "name": "고령 지산동 고분군 공원",
+      "gu": "경북 고령군",
+      "lat": 35.7275,
+      "lon": 128.25194,
+      "h": 8.38,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "haman-marisan-tumuli",
+      "name": "함안 말이산 고분군 공원",
+      "gu": "경남 함안군",
+      "lat": 35.2679,
+      "lon": 128.40812,
+      "h": 8.48,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jinju-jinjuseong-chokseoknu",
+      "name": "진주 진주성 촉석루와 남강공원",
+      "gu": "경남 진주시",
+      "lat": 35.18944,
+      "lon": 128.08181,
+      "h": 12.41,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34884,7 +35071,24 @@
     "pohang-homigot-lighthouse": 7,
     "hampyeong-hakdari-water-tower": 6.13,
     "yeongyang-sanhaeri-stone-brick-pagoda": 189.95,
-    "uiseong-old-tapri-station": 99.02
+    "uiseong-old-tapri-station": 99.02,
+    "buyeo-gungnamji-poryongjeong": 12.2,
+    "gongju-muryeong-royal-tombs": 45.4,
+    "nonsan-donamseowon": 38.52,
+    "danyang-dodamsambong": 134.33,
+    "daegu-dodongseowon": 33.01,
+    "jeju-seongeup-folk-village": 122.48,
+    "ganghwa-bugeunri-dolmen": 23.79,
+    "hwaseong-yunggeolleung": 55.53,
+    "yeongwol-jangneung": 233.55,
+    "suncheon-seonamsa-seungseongyo": 154.26,
+    "haenam-daeheungsa-daeungbojeon": 138.91,
+    "damyang-soswaewon": 105.79,
+    "gochang-dolmen-park": 19.98,
+    "gyeongju-yangdong-village": 27.12,
+    "goryeong-jisan-tumuli": 135.98,
+    "haman-marisan-tumuli": 50.58,
+    "jinju-jinjuseong-chokseoknu": 32.75
   },
   "jumpSpots": [
     [
