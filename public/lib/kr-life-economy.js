@@ -1,0 +1,296 @@
+// 전국 한국 생활비, 물가, 교통 요금, 환승할인, 계절 광열비 모형 (순수 JS, DOM 없음, Vite 번들 밖)
+// 모든 수치는 공개 통계(국가데이터처 가계동향, KOSIS 시도별 소비지출, 지자체 고시 교통요금)를 바탕으로 맞춘 모형 추정값이며 실시간 시세가 아니다.
+
+export const REGIONS = {
+  gangnam: {
+    id: 'gangnam', label: '서울 강남권', platePrefix: '서울',
+    costIdx: 1.28, mealIdx: 1.12, rentIdx: 1.45, housingShare: 0.22, climate: 'cold',
+    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
+    lat: 37.50, lon: 127.05,
+  },
+  seoul: {
+    id: 'seoul', label: '서울', platePrefix: '서울',
+    costIdx: 1.16, mealIdx: 1.00, rentIdx: 1.00, housingShare: 0.18, climate: 'cold',
+    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
+    lat: 37.5665, lon: 126.978,
+  },
+  gyeonggi: {
+    id: 'gyeonggi', label: '경기', platePrefix: '경기',
+    costIdx: 1.02, mealIdx: 0.96, rentIdx: 0.78, housingShare: 0.15, climate: 'cold',
+    transit: { sub: 1550, bus: 1450, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    lat: 37.4574, lon: 127.0585,
+  },
+  incheon: {
+    id: 'incheon', label: '인천', platePrefix: '인천',
+    costIdx: 0.96, mealIdx: 0.96, rentIdx: 0.72, housingShare: 0.14, climate: 'cold',
+    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    lat: 37.5081, lon: 126.6346,
+  },
+  busan: {
+    id: 'busan', label: '부산', platePrefix: '부산',
+    costIdx: 0.99, mealIdx: 0.94, rentIdx: 0.70, housingShare: 0.13, climate: 'warm',
+    transit: { sub: 1600, bus: 1550, earlyPct: 0, taxiBase: 4800, taxiBaseM: 2000, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    lat: 35.1427, lon: 129.0597,
+  },
+  daegu: {
+    id: 'daegu', label: '대구', platePrefix: '대구',
+    costIdx: 0.98, mealIdx: 0.93, rentIdx: 0.68, housingShare: 0.125, climate: 'mild',
+    transit: { sub: 1500, bus: 1500, earlyPct: 0, taxiBase: 4500, taxiBaseM: 1700, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2 },
+    lat: 35.869, lon: 128.6181,
+  },
+  daejeon: {
+    id: 'daejeon', label: '대전', platePrefix: '대전',
+    costIdx: 1.01, mealIdx: 0.94, rentIdx: 0.74, housingShare: 0.13, climate: 'mild',
+    transit: { sub: 1550, bus: 1500, earlyPct: 0, taxiBase: 4300, taxiBaseM: 1800, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    lat: 36.3485, lon: 127.3918,
+  },
+  gwangju: {
+    id: 'gwangju', label: '광주', platePrefix: '광주',
+    costIdx: 1.00, mealIdx: 0.93, rentIdx: 0.70, housingShare: 0.125, climate: 'mild',
+    transit: { sub: 1400, bus: 1250, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 134, taxiStep: 100, nightPeak: 1.2 },
+    lat: 35.1452, lon: 126.8553,
+  },
+  ulsan: {
+    id: 'ulsan', label: '울산', platePrefix: '울산',
+    costIdx: 1.07, mealIdx: 0.95, rentIdx: 0.76, housingShare: 0.13, climate: 'warm',
+    transit: { sub: 1500, bus: 1500, earlyPct: 0, taxiBase: 4500, taxiBaseM: 2000, taxiStepM: 125, taxiStep: 100, nightPeak: 1.2 },
+    lat: 35.5216, lon: 129.3821,
+  },
+  sejong: {
+    id: 'sejong', label: '세종', platePrefix: '세종',
+    costIdx: 1.03, mealIdx: 0.96, rentIdx: 0.80, housingShare: 0.145, climate: 'mild',
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4300, taxiBaseM: 1800, taxiStepM: 132, taxiStep: 100, nightPeak: 1.2 },
+    lat: 36.4801, lon: 127.289,
+  },
+  gangwon: {
+    id: 'gangwon', label: '강원', platePrefix: '강원',
+    costIdx: 0.86, mealIdx: 0.90, rentIdx: 0.62, housingShare: 0.105, climate: 'cold',
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4600, taxiBaseM: 2000, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    lat: 37.7025, lon: 128.5468,
+  },
+  chungbuk: {
+    id: 'chungbuk', label: '충북', platePrefix: '충북',
+    costIdx: 0.84, mealIdx: 0.88, rentIdx: 0.62, housingShare: 0.105, climate: 'cold',
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 127, taxiStep: 100, nightPeak: 1.2 },
+    lat: 36.8731, lon: 127.8599,
+  },
+  chungnam: {
+    id: 'chungnam', label: '충남', platePrefix: '충남',
+    costIdx: 0.86, mealIdx: 0.89, rentIdx: 0.63, housingShare: 0.105, climate: 'mild',
+    transit: { sub: 1550, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1400, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    lat: 36.5853, lon: 126.8056,
+  },
+  jeonbuk: {
+    id: 'jeonbuk', label: '전북', platePrefix: '전북',
+    costIdx: 0.83, mealIdx: 0.88, rentIdx: 0.60, housingShare: 0.10, climate: 'mild',
+    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 137, taxiStep: 100, nightPeak: 1.2 },
+    lat: 35.7606, lon: 127.0371,
+  },
+  jeonnam: {
+    id: 'jeonnam', label: '전남', platePrefix: '전남',
+    costIdx: 0.83, mealIdx: 0.88, rentIdx: 0.60, housingShare: 0.10, climate: 'warm',
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
+    lat: 34.8356, lon: 127.0363,
+  },
+  gyeongbuk: {
+    id: 'gyeongbuk', label: '경북', platePrefix: '경북',
+    costIdx: 0.82, mealIdx: 0.88, rentIdx: 0.58, housingShare: 0.10, climate: 'cold',
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 2000, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2 },
+    lat: 36.5376, lon: 129.2621,
+  },
+  gyeongnam: {
+    id: 'gyeongnam', label: '경남', platePrefix: '경남',
+    costIdx: 0.92, mealIdx: 0.90, rentIdx: 0.62, housingShare: 0.11, climate: 'warm',
+    transit: { sub: 1500, bus: 1450, earlyPct: 0, taxiBase: 4000, taxiBaseM: 2000, taxiStepM: 130, taxiStep: 100, nightPeak: 1.2 },
+    lat: 35.0936, lon: 128.5286,
+  },
+  jeju: {
+    id: 'jeju', label: '제주', platePrefix: '제주',
+    costIdx: 0.96, mealIdx: 1.05, rentIdx: 0.72, housingShare: 0.13, climate: 'warm',
+    transit: { sub: 1500, bus: 1150, earlyPct: 0, taxiBase: 4300, taxiBaseM: 2000, taxiStepM: 126, taxiStep: 100, nightPeak: 1.2 },
+    lat: 33.4094, lon: 126.5657,
+  },
+  national: {
+    id: 'national', label: '전국', platePrefix: '서울',
+    costIdx: 1.00, mealIdx: 1.00, rentIdx: 1.00, housingShare: 0.13, climate: 'mild',
+    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
+    lat: 36.5, lon: 127.5,
+  },
+};
+
+const SEOUL_GU_RE = /종로|중구|성동|광진|동대문|중랑|성북|강북|도봉|노원|은평|서대문|마포|양천|강서|구로|금천|영등포|동작|관악|강동/;
+const GANGNAM_RE = /강남구|서초구|송파구|용산구|강남역|역삼|삼성동|청담|압구정|신사동|잠실|반포|서초동|한남동|이태원/;
+const REGION_RULES = [
+  [/제주|서귀포|한라산|성산일출봉/, 'jeju'],
+  [/부산|해운대|광안리|서면|자갈치|센텀/, 'busan'],
+  [/대구|동성로|수성구|동대구/, 'daegu'],
+  [/인천|송도|부평|영종|강화/, 'incheon'],
+  [/광주광역시|광주\s|광주송정|상무지구|양동시장/, 'gwangju'],
+  [/대전|유성구|유성온천|둔산/, 'daejeon'],
+  [/울산|태화강/, 'ulsan'],
+  [/세종/, 'sejong'],
+  [/강원|강릉|속초|춘천|원주|평창|양양|인제|동해|삼척/, 'gangwon'],
+  [/충북|충청북|청주|충주|제천|단양|오송/, 'chungbuk'],
+  [/충남|충청남|천안|아산|공주|보령|서산|당진|논산/, 'chungnam'],
+  [/전북|전라북|전주|군산|익산|남원|정읍/, 'jeonbuk'],
+  [/전남|전라남|여수|순천|목포|나주|광양|담양|해남/, 'jeonnam'],
+  [/경북|경상북|경주|포항|안동|구미|김천|영주|울릉|독도/, 'gyeongbuk'],
+  [/경남|경상남|창원|마산|진주|김해|양산|거제|통영/, 'gyeongnam'],
+  [/경기|수원|성남|판교|분당|고양|일산|용인|부천|안양|화성|동탄|평택|의정부|파주|김포|구리|남양주|하남|과천|광명|양평|가평/, 'gyeonggi'],
+  [GANGNAM_RE, 'gangnam'],
+  [/서울/, 'seoul'],
+];
+
+const COORD_REGIONS = Object.values(REGIONS).filter(r => r.id !== 'national' && r.id !== 'gangnam');
+
+/**
+ * 지명 문자열 또는 위경도에서 지역 프로파일을 찾는다 (추정).
+ * 인자가 비어 있거나 인식할 수 없으면 'national' 반환.
+ */
+export function detectRegion(placeOrCoord) {
+  if (!placeOrCoord) return REGIONS.national;
+  if (typeof placeOrCoord === 'string') {
+    const s = placeOrCoord.trim();
+    if (!s) return REGIONS.national;
+    if (GANGNAM_RE.test(s) && !/부산|대구|대전|광주|울산|인천/.test(s)) return REGIONS.gangnam;
+    for (const [re, id] of REGION_RULES) if (re.test(s)) return REGIONS[id];
+    if (SEOUL_GU_RE.test(s)) return REGIONS.seoul;
+    return REGIONS.national;
+  }
+  const lat = +placeOrCoord.lat, lon = +placeOrCoord.lon;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return REGIONS.national;
+  // 제주도 범위
+  if (lat < 33.9 && lon > 125.8 && lon < 127.3) return REGIONS.jeju;
+  // 서울 강남권 (강남, 서초, 송파, 용산 대략 권역)
+  if (lat >= 37.46 && lat <= 37.54 && lon >= 126.96 && lon <= 127.14) return REGIONS.gangnam;
+  // 서울 시내 대략 권역
+  if (lat >= 37.42 && lat <= 37.70 && lon >= 126.76 && lon <= 127.19) return REGIONS.seoul;
+  // 인천 권역
+  if (lat >= 37.35 && lat <= 37.62 && lon >= 126.35 && lon < 126.76) return REGIONS.incheon;
+  // 그 외에는 시도 대표 좌표 중 가장 가까운 지역
+  let best = REGIONS.national, bd = Infinity;
+  for (const r of COORD_REGIONS) {
+    const d = Math.hypot((lat - r.lat) * 111, (lon - r.lon) * 88);
+    if (d < bd) { bd = d; best = r; }
+  }
+  return bd <= 180 ? best : REGIONS.national;
+}
+
+/**
+ * 계절 광열비 추가분(원/월, 모형 추정):
+ * - 겨울(12, 1, 2월): 도시가스, 지역난방 난방비
+ * - 여름(7, 8월): 에어컨 전기요금 누진 구간 반영 냉방비
+ * - 봄가을(3~6, 9~11월): 기본 생활비에 포함되어 추가분 0
+ */
+export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3) {
+  const m = +month1to12;
+  const reg = REGIONS[regionId] || REGIONS.national;
+  const scale = (Math.max(1, hhSize) / 2.3) ** 0.55;
+  if (m === 12 || m === 1 || m === 2) {
+    const cf = reg.climate === 'cold' ? 1.18 : reg.climate === 'warm' ? 0.82 : 1.0;
+    return { extraWon: Math.round(110000 * scale * cf / 1000) * 1000, season: 'winter', label: '겨울 난방비(추정)' };
+  }
+  if (m === 7 || m === 8) {
+    const cf = reg.climate === 'warm' ? 1.10 : 1.0;
+    return { extraWon: Math.round(75000 * scale * cf / 1000) * 1000, season: 'summer', label: '여름 냉방비(추정)' };
+  }
+  return { extraWon: 0, season: 'mild', label: '' };
+}
+
+/**
+ * 주거 형태에 따른 주거비 비중 조정(추정): 월세는 높고, 자가는 관리비 중심이라 낮다.
+ */
+export function housingShareOf(region, housingType = '') {
+  const base = (region || REGIONS.national).housingShare;
+  const ht = String(housingType || '');
+  if (/월세|사글세/.test(ht)) return Math.min(0.32, base + 0.05);
+  if (/자가/.test(ht)) return Math.max(0.06, base - 0.04);
+  if (/전세/.test(ht)) return Math.max(0.07, base - 0.02);
+  return base;
+}
+
+/**
+ * 한국 대중교통 요금 + 수도권, 광역시 통합환승할인 + 조조할인(06:30 이전 20%, 수도권) 계산 (추정).
+ * prevTap: { mode, base, atMs, count }
+ */
+export function calcTransitFare({ mode = 'sub', km = 0, region = REGIONS.seoul, hour = null, prevTap = null, nowMs = Date.now() } = {}) {
+  const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
+  const tr = reg.transit || REGIONS.seoul.transit;
+  const rawBase = mode === 'bus' ? tr.bus : tr.sub;
+  const early = Number.isFinite(hour) && hour >= 4 && hour < 6.5 && tr.earlyPct > 0;
+  const base = early ? Math.round(rawBase * (1 - tr.earlyPct) / 10) * 10 : rawBase;
+  const distKm = Math.max(0, +km || 0);
+  // 수도권, 도시철도 거리비례: 10km 이내 기본, 10~50km 5km당 100원, 50km 초과 8km당 100원
+  const distFare = mode === 'sub'
+    ? Math.max(0, Math.ceil((Math.min(distKm, 50) - 10) / 5)) * 100 + Math.max(0, Math.ceil((distKm - 50) / 8)) * 100
+    : 0;
+  // 환승할인: 주간(07~21시) 30분, 야간(21~07시) 60분 이내, 최대 4회 환승
+  const isNightWindow = Number.isFinite(hour) ? (hour >= 21 || hour < 7) : false;
+  const winMs = (isNightWindow ? 60 : 30) * 60 * 1000;
+  const elapsed = prevTap && Number.isFinite(prevTap.atMs) ? nowMs - prevTap.atMs : Infinity;
+  const transfer = !!(prevTap && elapsed >= 0 && elapsed <= winMs && (prevTap.count || 0) < 4);
+  const fullFare = base + distFare;
+  let fare = fullFare;
+  let saved = 0;
+  if (transfer) {
+    // 환승 시 기본요금 면제 (상위 기본요금 차액 + 거리 추가요금만 결제)
+    const diff = Math.max(0, base - (prevTap.base || 0));
+    fare = diff + distFare;
+    saved = Math.max(0, fullFare - fare);
+  }
+  const nextTap = {
+    mode,
+    base: transfer ? Math.max(prevTap.base || 0, base) : base,
+    atMs: nowMs,
+    count: transfer ? (prevTap.count || 0) + 1 : 0,
+  };
+  return { fare, base, distFare, transfer, early, saved, nextTap };
+}
+
+/**
+ * 지역별 중형택시 예상 요금 (직선거리 1.3배 도로 계수, 심야할증 반영, 추정).
+ * 서울 심야할증: 23~02시 40%, 22~23시와 02~04시 20%. 그 외 지역: 22~04시 20%.
+ */
+export function calcTaxiFare({ distM = 0, region = REGIONS.seoul, hour = null, isNight = false } = {}) {
+  const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
+  const tr = reg.transit || REGIONS.seoul.transit;
+  const roadM = Math.max(0, +distM || 0) * 1.3;
+  const extraSteps = Math.max(0, Math.ceil((roadM - tr.taxiBaseM) / tr.taxiStepM));
+  const raw = tr.taxiBase + extraSteps * tr.taxiStep;
+  let nightRate = 1;
+  if (Number.isFinite(hour)) {
+    const h = ((hour % 24) + 24) % 24;
+    if (h >= 23 || h < 2) nightRate = tr.nightPeak || 1.2;
+    else if ((h >= 22 && h < 23) || (h >= 2 && h < 4)) nightRate = 1.2;
+  } else if (isNight) {
+    nightRate = 1.2;
+  }
+  const fare = Math.round(raw * nightRate / 100) * 100;
+  return { fare, base: tr.taxiBase, baseM: tr.taxiBaseM, stepM: tr.taxiStepM, nightRate, platePrefix: reg.platePrefix };
+}
+
+/** 지역별 외식, 카페, 편의점 가격 조정 (100원 단위, 추정) */
+export function scaleMealPrice(baseWon, region = REGIONS.seoul) {
+  const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
+  return Math.max(500, Math.round(baseWon * (reg.mealIdx || 1) / 100) * 100);
+}
+
+/** 거리 및 지역 기반 배달팁 추정 (500원 단위) */
+export function calcDeliveryTip(distM = 800, region = REGIONS.seoul) {
+  const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
+  const d = Math.max(0, +distM || 0);
+  const base = d < 500 ? 2000 : d < 1500 ? 3000 : 4000;
+  return Math.max(1500, Math.round(base * (reg.mealIdx || 1) / 500) * 500);
+}
+
+/** 지역별 게임용 부동산 보증금 추정 (1,000원 단위) */
+export function calcHomeDeposit(heightM = 20, region = REGIONS.seoul) {
+  const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
+  const base = 30000 + Math.round(Math.max(5, +heightM || 20) / 10) * 2000;
+  return Math.max(15000, Math.round(base * (reg.rentIdx || 1) / 1000) * 1000);
+}
+
+/** KTX 일반실 대표 운임 추정 (km당 약 135원, 최소 8,400원, 100원 단위) */
+export function calcKtxFare(km = 0) {
+  return Math.max(8400, Math.round(Math.max(0, +km || 0) * 135 / 100) * 100);
+}

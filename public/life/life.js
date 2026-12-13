@@ -6,7 +6,7 @@
 //   창(집 꾸미기, 목표, 능력, 일기)은 처음 열 때 life-ui.js 로 받는다. 시작 때는 욕구 시계와 기분 알약만 돈다.
 //   API: window.__game.life = { open(tab), close, toggle, state, act(fx, detail), mood() }
 // 문구, 수치, 가구 목록: public/data/life.json (놀이용 설계값)
-const D = document, U = p => new URL(p, D.baseURI).href, $ = id => D.getElementById(id);
+const D = globalThis.document, U = p => new URL(p, D.baseURI).href, $ = id => D.getElementById(id);
 const { max, min, round, floor, hypot, sqrt, random } = Math;
 const cl = (v, a = 0, b = 100) => max(a, min(b, v));
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -18,17 +18,33 @@ const kstClock = () => { const h = window.__game?.clockH?.(), m = Math.floor(h *
 const PILL_CSS = "#life-pill { position: fixed; left: 12px; bottom: 132px; z-index: 31; display: flex; align-items: flex-end; gap: 3px; padding: 5px 9px 6px 6px; border: 0; border-radius: 99px; background: #111827cc; box-shadow: 0 4px 14px #0004; cursor: pointer; backdrop-filter: blur(6px); } #life-pill:hover { background: #1f2937ee; } #life-pill .lp-m { font-size: 20px; line-height: 22px; margin-right: 3px; } #life-pill i { width: 5px; height: 20px; border-radius: 3px; background: linear-gradient(to top, var(--c) var(--v), #ffffff26 var(--v)); } body.photo-mode #life-pill { display: none; } body.mb-touch #life-pill { left: 8px; bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 104px); padding: 4px 7px 5px 5px; }";
 export const shade = (hex, f) => { const n = parseInt(hex.slice(1), 16), c = s => cl(round(((n >> s) & 255) * f), 0, 255); return `rgb(${c(16)},${c(8)},${c(0)})`; };
 
+/** 부분 저장(예: 몸 전환 시 시드, 구버전 저장)에서 누락된 중첩 필드를 기본값으로 안전하게 채운다 */
+export function hydrateLifeState(def, raw, needKeys) {
+  const src = raw && typeof raw === 'object' ? raw : {};
+  const out = Object.assign({}, def, src);
+  out.n = Object.assign({}, def.n, src.n && typeof src.n === 'object' ? src.n : {});
+  for (const k of needKeys) if (!Number.isFinite(out.n[k])) out.n[k] = def.n[k] ?? 80;
+  out.ml = src.ml && typeof src.ml === 'object' ? { ...src.ml } : {};
+  out.sk = src.sk && typeof src.sk === 'object' ? { ...src.sk } : {};
+  out.perk = Array.isArray(src.perk) ? [...src.perk] : [];
+  out.cnt = { eatK: Array.isArray(src.cnt?.eatK) ? [...src.cnt.eatK] : [], talkU: Array.isArray(src.cnt?.talkU) ? [...src.cnt.talkU] : [] };
+  out.room = { w: src.room?.w ?? def.room.w, f: src.room?.f ?? def.room.f, it: Array.isArray(src.room?.it) ? src.room.it : def.room.it };
+  out.owned = { w: Array.isArray(src.owned?.w) ? [...src.owned.w] : [...def.owned.w], f: Array.isArray(src.owned?.f) ? [...src.owned.f] : [...def.owned.f] };
+  out.log = Array.isArray(src.log) ? src.log : [];
+  return out;
+}
+
 export async function createLife({ G = window.__game, toast = t => G?.toast?.(t) } = {}) {
   if (G.life) return G.life;
   const J = await fetch(new URL('data/life.json', D.baseURI)).then(r => r.json()), T = J.t, st = G.st;
   const NEED = J.needs.map(n => n[0]);
   const DEF = () => ({ n: Object.fromEntries(NEED.map(k => [k, 80])), ml: {}, sk: {}, asp: null, ast: 0, hp: 0, perk: [], cnt: { eatK: [], talkU: [] },
     room: { w: 0, f: 0, it: [['bed', 0, 5, 0], ['lamp', 0, 4, 0], ['plant', 7, 0, 0]] }, log: [], day: kstDay(), owned: { w: [0], f: [0] } });
-  const sv = Object.assign(DEF(), ldJ(KEY, {}));
+  const sv = hydrateLifeState(DEF(), ldJ(KEY, {}), NEED);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
   // 몸이 바뀌면(시민에게 깃들기, 돌아오기: public/god/body.js) 이 생활은 그 몸의 것으로 통째로 바뀐다. 신의 레벨과 권능은 따로 남는다.
   addEventListener('koop:body-save', save);
-  addEventListener('koop:body', () => { for (const k of Object.keys(sv)) delete sv[k]; Object.assign(sv, DEF(), ldJ(KEY, {})); save(); pill(); refresh(); });
+  addEventListener('koop:body', () => { for (const k of Object.keys(sv)) delete sv[k]; Object.assign(sv, hydrateLifeState(DEF(), ldJ(KEY, {}), NEED)); save(); pill(); refresh(); });
   const has = p => sv.perk.includes(p);
   const Q = () => G.ensureQuests?.().catch(() => null);
   const addWon = async w => { const q = await Q(); return q?.addWon ? q.addWon(w) : true; };

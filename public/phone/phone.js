@@ -42,11 +42,21 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const won = n => n.toLocaleString() + T.won, dist = m => (m < 1e3 ? R(m) + 'm' : (m / 1e3).toFixed(1) + 'km');
   const mmss = s => (s < 60 ? `<em>${s < 45 ? T.soon : F(s) + T.sec}</em>` : `<em>${F(s / 60)}${T.min}</em> ${F(s % 60)}${T.sec}`);
   const st = G.st, P = st.pos, O = G.manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
+  let ECO = null;
+  import(U('lib/kr-life-economy.js')).then(m => { ECO = m; refresh(); }, () => {});
+  const curReg = () => {
+    if (!ECO) return null;
+    const r = ECO.detectRegion($('where')?.textContent || '');
+    if (r.id !== 'national') return r;
+    const [la, lo] = llNow();
+    return ECO.detectRegion({ lat: +la, lon: +lo });
+  };
+  const gameHour = () => { const h = G.clockH?.(); return Number.isFinite(h) ? h : null; };
   const sv = ldJ(KEY, {}), save = () => svJ(KEY, sv);
   sv.msgs ||= []; sv.shots ||= [];
   // 연락처, 메시지, 집, 전화번호는 지금 깃든 몸의 것이다 (public/god/body.js). 사진, 소리, 배경 같은 설정은 신(플레이어)의 것으로 남는다
   addEventListener('koop:body-save', save);
-  addEventListener('koop:body', () => { const o = ldJ(KEY, {}); for (const k of ['ct', 'msgs', 'unread', 'home', 'num', 'fam']) { if (o[k] === undefined) delete sv[k]; else sv[k] = o[k]; } sv.ct ||= []; sv.msgs ||= []; save(); try { refresh(); } catch {} });
+  addEventListener('koop:body', () => { const o = ldJ(KEY, {}); for (const k of ['ct', 'msgs', 'unread', 'home', 'num', 'fam']) { if (o[k] === undefined) delete sv[k]; else sv[k] = o[k]; } sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save(); try { refresh(); } catch {} });
   const dd = p => H(p.x - P.x, p.z - P.z), dir = p => J.dir[(R(atan2(p.x - P.x, P.z - P.z) / (PI / 4)) + 12) % 8];
   const near = (arr, n, r = Infinity) => arr.map(p => [dd(p), p]).filter(a => a[0] < r).sort((a, b) => a[0] - b[0]).slice(0, n);
   const msg = (from, t, u) => { sv.msgs.unshift({ from, t, u, at: Date.now() }); sv.msgs.length = N(sv.msgs.length, 30); sv.unread = (sv.unread || 0) + 1; save(); };
@@ -211,14 +221,20 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const bikeOn = on => { st.bike = on; st.onWalk = on ? onWalk : null; if (on) (bikeM ||= mkBike()).visible = true; else if (bikeM) bikeM.visible = false; };
   if (sv.bike) bikeOn(true);
 
-  // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동.
+  // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.
   let trip = null;
-  const taxiFare = p => R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100;
+  const taxiInfo = p => {
+    const r = curReg();
+    if (ECO && r) return ECO.calcTaxiFare({ distM: dd(p), region: r, hour: gameHour(), isNight: G.env.tod === 'night' });
+    const fare = R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100;
+    return { fare, base: FA.taxi, baseM: 1600, stepM: 131, nightRate: G.env.tod === 'night' ? 1.2 : 1, platePrefix: '서울' };
+  };
+  const taxiFare = p => taxiInfo(p).fare;
   const callTaxi = p => {
     if (trip) return toast(T.taxiBusy);
     if (dd(p) < 300) return void (close(), setNav(p)); // 300m 안은 택시 대신 걸어서 길안내: 폰을 닫아 길이 보이게, 답은 화면 알림으로
-    const fare = taxiFare(p); if (!pay(fare, T.taxi)) return;
-    const plate = f('plate', { a: 10 + hash(p.name) % 80, b: 1000 + hash(p.name + 'n') % 9000 });
+    const info = taxiInfo(p), fare = info.fare; if (!pay(fare, T.taxi)) return;
+    const plate = f('plate', { r: info.platePrefix, a: 10 + hash(p.name) % 80, b: 1000 + hash(p.name + 'n') % 9000 });
     trip = { p, fare, plate, t: performance.now() + 5e3 }; close(); toast(f('taxiOk', { p: plate })); // 폰을 닫고 배차 답은 화면 알림으로, 5초 뒤 출발
   };
   const fl = mkEl('div', { id: 'ph-fl' }, D.body);
@@ -329,12 +345,22 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   // 지하철 노선도: 실제 역 좌표(subway-stations.json)에 인접역 연결(links, Wikidata)을 그린다. 연결이 없는 노선은 routes 순서로 잇는다.
   let mv = null, mSel = null;
+  const subFare = km => {
+    const r = curReg();
+    if (ECO && r) return ECO.calcTransitFare({ mode: 'sub', km, region: r, hour: gameHour(), prevTap: sv.lastTap, nowMs: Date.now() });
+    const fare = FA.sub + X(0, ceil((N(km, 50) - 10) / 5)) * 100 + X(0, ceil((km - 50) / 8)) * 100;
+    return { fare, base: FA.sub, distFare: fare - FA.sub, transfer: false, early: false, saved: 0, nextTap: null };
+  };
+  const subPayMsg = (a, b, res) => {
+    const tag = res.transfer ? T.transferTag : res.early ? T.earlyTag : '';
+    return f('subPay', { a, b, f: won(res.fare) }) + (tag ? ' (' + tag + ')' : '');
+  };
   const rideSub = (S, t) => {
     const [[d0, n0] = []] = near(S.list, 1), s2 = S.list.find(x => x.s.id === t.id) || S.list.find(x => x.name === t.name); if (!s2 || !n0) return;
     if (d0 >= 80) { toast(f('subFar', { n: n0.name })); return setNav(stnNav(n0)); }
     if (s2 === n0) return toast(T.subHere);
-    const km = H(s2.x - n0.x, s2.z - n0.z) * 1.2 / 1e3, fare = FA.sub + X(0, ceil((N(km, 50) - 10) / 5)) * 100 + X(0, ceil((km - 50) / 8)) * 100;
-    if (pay(fare, T.subway)) { close(); S.rideTo(s2.s); msg(T.card, f('subPay', { a: n0.name, b: s2.name, f: won(fare) })); }
+    const km = H(s2.x - n0.x, s2.z - n0.z) * 1.2 / 1e3, res = subFare(km);
+    if (res.fare === 0 || pay(res.fare, T.subway)) { if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s2.s); msg(T.card, subPayMsg(n0.name, s2.name, res)); }
   };
   // 영어 화면: 역 이름 하나만 있는 글자(낙성대, 이수)는 이름으로 알아보지 못해 한국어로 남으므로 '역'을 붙여 로마자로 바꾼 뒤 떼어 낸다
   const stnL = n => { const i = window.__i18n; if (!i?.on || !/[가-힣]$/.test(n)) return n; const r = i.tr(/역$/.test(n) ? n : n + '역'); return /[가-힣]/.test(r) ? n : r.replace(/\s*(Stn\.?|Station)$/i, ''); };
@@ -428,17 +454,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         return ds.map((x, k) => arr(lnB(l, S.lines) + ' ' + esc(x), mmss(nextArr(n.name + l + k, J.lineHw[l] || 300)))).join('');
       }).join('');
       const cw = RS ? crowdTxt(RS.hourAt(n.s.lines, n.name, F(now / 60) % 24), RS.q, 'stnCrowd') : '';
-      return card(`🚇 ${esc(n.name)}${T.stnSfx} ${m(dist(d))}`, rows + (cw ? m(cw) : '') + (d < 80 ? note(f('inStn', { f: won(FA.sub) })) : btn(T.navTo, () => setNav(stnNav(n)))))
+      const subBase = curReg()?.transit?.sub ?? FA.sub;
+      return card(`🚇 ${esc(n.name)}${T.stnSfx} ${m(dist(d))}`, rows + (cw ? m(cw) : '') + (d < 80 ? note(f('inStn', { f: won(subBase) })) : btn(T.navTo, () => setNav(stnNav(n)))))
         + search(T.stnPh) + note(RS ? f('subNoteReal', { ym: ymTxt(RS.ym) }) : T.subNote);
     }, () => {
       const S = data.sub; if (!S) return '';
       const qq = norm(q), [[d0, n0]] = near(S.list, 1);
       return S.list.filter(s => match(s.name, qq)).map(s => [dd(s), s]).sort((a, b) => a[0] - b[0]).map(([d, s]) => {
-        const km = H(s.x - n0.x, s.z - n0.z) * 1.2 / 1e3, fare = FA.sub + X(0, ceil((N(km, 50) - 10) / 5)) * 100 + X(0, ceil((km - 50) / 8)) * 100;
-        return row(s.s.lines.map(l => lnB(l, S.lines)).join(''), s.name + T.stnSfx, s.s.gu, d0 < 80 ? won(fare) : dist(d), () => {
+        const km = H(s.x - n0.x, s.z - n0.z) * 1.2 / 1e3, res = subFare(km);
+        return row(s.s.lines.map(l => lnB(l, S.lines)).join(''), s.name + T.stnSfx, s.s.gu, d0 < 80 ? won(res.fare) : dist(d), () => {
           if (d0 >= 80) { toast(f('subFar', { n: n0.name })); return setNav(stnNav(n0)); }
           if (s === n0) return toast(T.subHere);
-          if (pay(fare, T.subway)) { close(); S.rideTo(s.s); msg(T.card, f('subPay', { a: n0.name, b: s.name, f: won(fare) })); }
+          if (res.fare === 0 || pay(res.fare, T.subway)) { if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s.s); msg(T.card, subPayMsg(n0.name, s.name, res)); }
         });
       }).join('');
     }],
@@ -465,7 +492,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         const stops = near(OB, 40, 900).filter(([, s]) => !seen.has(s.name) && seen.add(s.name)).slice(0, 4);
         body = stops.map(([d, s]) => stopCard(d, s, s.rs.length ? `<div class=arr><span>${s.rs.slice().sort(numSort).slice(0, 12).map(no => badge(no, osmColor(no))).join(' ')}</span></div>` : m(T.noLines))).join('');
       }
-      return live + (body || card(T.noStop, '')) + note(RB ? f('busNoteReal', { f: won(FA.bus), ym: ymTxt(RB.ym) }) : f('busNoteOsm', { f: won(FA.bus) }));
+      const busBase = curReg()?.transit?.bus ?? FA.bus;
+      return live + (body || card(T.noStop, '')) + note(RB ? f('busNoteReal', { f: won(busBase), ym: ymTxt(RB.ym) }) : f('busNoteOsm', { f: won(busBase) }));
     }],
     bike: [() => {
       const D2 = tp(); if (D2 === undefined) return wait; if (!D2) return card(T.bike, m(T.noData));
@@ -490,21 +518,27 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         const s = (trip.t - performance.now()) / 1e3;
         return card('🚕 ' + trip.plate, m(f('taxiTrip', { n: esc(trip.p.name), f: won(trip.fare) })) + arr(T.eta, `<em>${s > 0 ? F(s) + T.sec : T.riding}</em>`));
       }
+      const r = curReg(), tr = r?.transit;
       return (nav ? card(T.toNav, m(f('est', { n: esc(nav.name), f: won(taxiFare(nav)) })) + btn(T.callTaxi, () => callTaxi(nav), 'y')) : '')
-        + search(T.taxiPh) + btn(T.myCar, shut(() => toggleCar(true)), 'k') + btn(T.garage, shut(() => G.fleet.toggleGarage(true)), 'k') + note(f('taxiNote', { f: won(FA.taxi) }));
+        + search(T.taxiPh) + btn(T.myCar, shut(() => toggleCar(true)), 'k') + btn(T.garage, shut(() => G.fleet.toggleGarage(true)), 'k')
+        + note(f('taxiNote', { r: r?.label || '서울', f: won(tr?.taxiBase ?? FA.taxi), bm: ((tr?.taxiBaseM ?? 1600) / 1000).toFixed(1), sm: tr?.taxiStepM ?? 131, np: R(((tr?.nightPeak ?? 1.4) - 1) * 100) }));
     }, () => (trip ? '' : placeRows(callTaxi, p => dd(p) < 300 ? f('walkMin', { n: X(1, R(dd(p) / 75)) }) : won(taxiFare(p)), l => { let w = 0; return l.filter(([d]) => d >= 300 || w++ < 2); }))], // 걸어갈 곳은 2줄까지, 첫 택시 요금이 바로 보이게
     food: [() => {
       if (order) { const s = (order.t - performance.now()) / 1e3; return card(f('ordering', { s: esc(order.s) }), m(`${esc(order.m)}, ${won(order.p)}`) + arr(T.foodEta, `<em>${s > 0 ? (s >= 60 ? F(s / 60) + T.min + ' ' : '') + F(s % 60) + T.sec : T.soon}</em>`)); }
       const S = shops(); if (S === undefined) return wait;
+      const r = curReg(), sp = pr => (ECO && r ? ECO.scaleMealPrice(pr, r) : pr);
       if (pick) {
-        const [, e, kind, items] = menuOf(pick.name), d = dd(pick), tip = 3000;
-        return btn(T.back, () => { pick = null; refresh(); }, 'k') + card(`${e} ${esc(pick.name)} ${m(`${kind}, ${dist(d)}`)}`, items.map(([nm, pr]) => btn(f('order', { m: esc(nm), p: won(pr) }), () => {
-          if (order) return toast(T.busyOrder); if (!pay(pr + tip, T.food)) return;
-          order = { s: pick.name, m: nm, p: pr + tip, t: performance.now() + N(180, 35 + d / 9) * 1e3 }; pick = null; refresh();
-        }, 'k')).join('')) + note(f('foodNote', { f: won(tip) }));
+        const [, e, kind, items] = menuOf(pick.name), d = dd(pick), tip = ECO && r ? ECO.calcDeliveryTip(d, r) : 3000;
+        return btn(T.back, () => { pick = null; refresh(); }, 'k') + card(`${e} ${esc(pick.name)} ${m(`${kind}, ${dist(d)}`)}`, items.map(([nm, rawPr]) => {
+          const pr = sp(rawPr);
+          return btn(f('order', { m: esc(nm), p: won(pr) }), () => {
+            if (order) return toast(T.busyOrder); if (!pay(pr + tip, T.food)) return;
+            order = { s: pick.name, m: nm, p: pr + tip, t: performance.now() + N(180, 35 + d / 9) * 1e3 }; pick = null; refresh();
+          }, 'k');
+        }).join('')) + note(f('foodNote', { f: won(tip) }));
       }
-      const fs = near(S.filter(x => x.c === 0), 12, 1500);
-      return (fs.map(([d, x]) => { const [, e, kind] = menuOf(x.name); return row(e, x.name, `${kind}, ${dir(x)}${T.dirSfx}`, dist(d), () => { pick = x; refresh(); }); }).join('') || card(T.noShop, '')) + note(f('foodNote', { f: won(3000) }));
+      const fs = near(S.filter(x => x.c === 0), 12, 1500), tip0 = ECO && r ? ECO.calcDeliveryTip(800, r) : 3000;
+      return (fs.map(([d, x]) => { const [, e, kind] = menuOf(x.name); return row(e, x.name, `${kind}, ${dir(x)}${T.dirSfx}`, dist(d), () => { pick = x; refresh(); }); }).join('') || card(T.noShop, '')) + note(f('foodNote', { f: won(tip0) }));
     }],
     home: [() => {
       const h = sv.home, S = shops(), hd = h ? dd(h) : 0;
@@ -513,9 +547,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         + btn(T.goIn, () => { close(); G.enterHome?.(); }, 'g') + btn(T.homeNav, () => setNav(h), 'k')) : card(T.myHome, m(T.noHome));
       if (S === undefined) return top + wait;
       const ag = near(S.filter(x => x.c === 4 && /공인중개|부동산/.test(x.name)), 1, 1500)[0]?.[1];
-      const ls = near(allPlaces().filter(p => p.e === '🏢'), 6, 1200);
+      const ls = near(allPlaces().filter(p => p.e === '🏢'), 6, 1200), r = curReg();
       return top + card(ag ? f('agent', { n: esc(ag.name) }) : T.agentNone, ls.map(([d, p]) => {
-        const hgt = p.h || 20, pr = 30000 + R(hgt / 10) * 2000;
+        const hgt = p.h || 20, pr = ECO && r ? ECO.calcHomeDeposit(hgt, r) : 30000 + R(hgt / 10) * 2000;
         return row('🏢', p.name, f('listing', { h: hgt, p: won(pr) }), dist(d), () => {
           if (h?.name === p.name) return; if (!pay(pr, T.estate)) return;
           sv.home = { name: p.name, x: p.x, z: p.z }; save(); msg(T.estate, f('homeMsg', { n: p.name, p: won(pr) })); toast(f('contract', { n: p.name })); refresh();
@@ -558,10 +592,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     }],
     pay: [() => {
       const Q = quests(); if (!Q) return wait;
-      const s = Q.stats();
+      const s = Q.stats(), tr = curReg()?.transit;
       return `<div class=card>${m(T.bal)}<div style="font-size:30px;font-weight:800;letter-spacing:-.03em">${won(Q.state.won)}</div>${m(f('lv', { l: 1 + F(sqrt(s.xp / 80)), x: s.xp.toLocaleString() }))}</div>`
         + card(T.rec, arr(T.gu, s.visitedDistricts + ' / 25') + arr(T.photos, s.photosTaken) + arr(T.jobN, Object.values(s.jobsDone).reduce((a, b) => a + b, 0) + T.times))
-        + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(FA.sub), b: won(FA.bus), k: won(FA.bike), t: won(FA.taxi) }));
+        + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(tr?.sub ?? FA.sub), b: won(tr?.bus ?? FA.bus), k: won(FA.bike), t: won(tr?.taxiBase ?? FA.taxi) }));
     }],
     smap: [() => {
       const S = subway(); if (!S) return wait;
