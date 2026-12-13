@@ -437,7 +437,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     }
     if (tb === 0) {
       const list = active().filter(worth).sort((a, b) => pri(b) - pri(a)).slice(0, 6);
-      h += list.length ? list.map(card).join('') : ui.note(T.none);
+      h += list.length ? list.map(card).join('') : ui.note(fmt(T.none, { s: mySido() || '서울' }));
     } else if (tb === 2) {
       const K = kstDay(t), we = isRestDay(t), pz = pulseAt(PU, t, we), tot = pz.reduce((s, g) => s + g.sim, 0), nt = pz.reduce((s, g) => s + g.night, 0) || 1;
       const hr = new Date(t + KST).getUTCHours(), mx = max(1, ...pz.map(g => max(g.sim, g.obs)));
@@ -450,10 +450,10 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
       h += ui.note(T.pulseNote);
     } else if (tb === 3) {
       const list = [...today().filter(e => e.s <= t && !e.minor && local(e) && !fakeHere(e)), ...sv.log.filter(l => l.s > t - DAY)].sort((a, b) => b.s - a.s);
-      h += list.length ? list.map(e => `<div class="card nw-c"><h4>${esc(e.e)} ${esc(e.n)}</h4><span class=m>${esc(e.b)}</span><div class=nw-meta>${hhmm(e.s)}</div></div>`).join('') : ui.note(T.none);
+      h += list.length ? list.map(e => `<div class="card nw-c"><h4>${esc(e.e)} ${esc(e.n)}</h4><span class=m>${esc(e.b)}</span><div class=nw-meta>${hhmm(e.s)}</div></div>`).join('') : ui.note(fmt(T.none, { s: mySido() || '서울' }));
       const mk = today().filter(e => e.minor && e.sd === mySido()); if (mk.length) h += ui.note('🛒 ' + mk.map(e => `<span>${esc(e.n)}</span>`).join(', '));
     } else {
-      h += upcoming().map(e => ui.row(esc(e.e), esc(e.n), (e.sd && e.sd !== '서울' ? esc(e.sd) + ', ' : '') + esc(e.b), fmt(T.dday, { n: e.dd }), e.x != null ? go(e) : () => {})).join('') || ui.note(T.none);
+      h += upcoming().map(e => ui.row(esc(e.e), esc(e.n), (e.sd && e.sd !== '서울' ? esc(e.sd) + ', ' : '') + esc(e.b), fmt(T.dday, { n: e.dd }), e.x != null ? go(e) : () => {})).join('') || ui.note(fmt(T.none, { s: mySido() || '서울' }));
     }
     return h;
   }

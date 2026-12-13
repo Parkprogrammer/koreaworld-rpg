@@ -10098,5 +10098,6 @@
 "미세먼지 매우 나쁨, 지금 {s} PM2.5 {a}, PM10 {m}": "Fine dust very bad, now in {s}: PM2.5 {a}, PM10 {m}",
 "농도는 실시간 모형값(Open-Meteo)이고 환경부 예보 등급으로 매우 나쁨입니다. 실제 예보와 경보는 에어코리아에서 확인하세요. 바깥 활동을 줄이고 마스크를 쓰세요.": "Levels are live model values (Open-Meteo), graded very bad on the Ministry of Environment forecast scale. Check AirKorea for real forecasts and alerts. Spend less time outside and wear a mask.",
 "{n} 연휴를 맞아 고향으로 떠나는 차량이 몰렸습니다. 대도시 도심은 평소보다 한산합니다.": "Cars heading to hometowns for the {n} holiday have crowded the roads. City centres are quieter than usual.",
-"집으로 돌아오는 차량이 늘어 고속도로 요금소와 대도시 진입로가 붐빕니다.": "More cars are heading home, and expressway toll plazas and city entry roads are busy."
+"집으로 돌아오는 차량이 늘어 고속도로 요금소와 대도시 진입로가 붐빕니다.": "More cars are heading home, and expressway toll plazas and city entry roads are busy.",
+"지금은 조용한 {s}입니다.": "{s} is quiet right now."
 }

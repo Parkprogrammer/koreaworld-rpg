@@ -25,4 +25,7 @@ for (const k of ['wxDust', 'wxDustV']) { const t = find(k); assert.ok(t, k); ass
 assert.equal(fmt(find('wxDustV')[1], { s: '대구', a: 40, m: 210 }), '미세먼지 매우 나쁨, 지금 대구 PM2.5 40, PM10 210');
 // 5. 전국에 뜨는 날씨 글에는 서울 한 곳(한강) 이야기를 넣지 않음
 for (const k of ['wxHaze', 'wxHeat', 'wxHeatG', 'wxDust', 'wxDustV', 'wxWind', 'wxCold', 'wxColdG']) assert.doesNotMatch(find(k).join(' '), /한강/, k);
+// 6. 소식이 없을 때 글도 지금 있는 시도
+assert.equal(ev.t.none, '지금은 조용한 {s}입니다.'); assert.ok(en[ev.t.none]);
+assert.equal((src.match(/ui\.note\(fmt\(T\.none, \{ s: mySido\(\) \|\| '서울' \}\)\)/g) || []).length, 3);
 console.log('news-live-wind OK');
