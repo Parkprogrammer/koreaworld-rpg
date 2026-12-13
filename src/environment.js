@@ -260,8 +260,15 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   applyTod(0);
   const lock = skyLock(TOD_PRESETS, () => todIndex, applyTod, () => globalThis.__game?.online?.status().state === 'offline');
   return {
-    applyTod: lock.applyTod, pinTod: lock.pinTod, get pinnedTod() { return lock.pinnedTod; },
-    cycleTod, setOvercast, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
+    syncTime(id) { return applyTod(TOD_PRESETS.findIndex(p => p.id === id)); },
+    applyTod: (...args) => globalThis.__game?.online?.hour == null ? lock.applyTod(...args) : TOD_PRESETS[todIndex],
+    pinTod: lock.pinTod, get pinnedTod() { return lock.pinnedTod; },
+    cycleTod() {
+      if (globalThis.__game?.online?.hour == null) return cycleTod();
+      onToast?.('함께하기에서는 한국 시간과 같은 속도로 흘러요');
+      return TOD_PRESETS[todIndex];
+    },
+    setOvercast, toggleCutaway, setQuality, cycleQuality, togglePerf, recordFrame, dispose,
     sampleFps: dpr.sample, get quality() { return QO[qualityIdx]; },
     syncLandmarks: () => { landmarks?.setTod?.(curP || TOD_PRESETS[todIndex]); landmarks?.setCutaway?.(cutaway); },
     get tod() { return TOD_PRESETS[todIndex].id; },

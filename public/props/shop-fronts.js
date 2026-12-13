@@ -100,6 +100,10 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
   }
 
   const MAX = [3000, 2000, 800, 800];
+  // [gpu-a shots-1214-l 춘천 5] 밤 빛 번짐: 램버트 재질은 밤에 어스름 하늘빛만 받아(가로등 웅덩이는 빛이 아닌 바닥 판) 연 가게 앞 탁자,오토바이와 셔터 함,문이
+  //   켜진 가게 면 앞 검은 덩어리로 보였음(빨간 탁자 약 0.016, 선형). 밤(isNight)엔 메시마다 따뜻한 emissive(선형): 탁자,오토바이(연 가게 바로 앞) 0.055, 셔터 함,문,셔터 0.028.
+  //   값만 바뀌어 셰이더 다시 짜기 없음, 낮,노을 0. 값은 추정(가게 안 빛의 실측 아님)
+  const SPILL = [0.028, 0.028, 0.055, 0.055], SPILL_TINT = [1, 0.86, 0.68];
   const create = o => {
     const G = buildGeometries(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const extra = G.slice(1).map((g, i) => {
@@ -119,6 +123,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     const draw = placed => {
       const n = [0, 0, 0, 0];
       night = isNight(); last = placed; hb = hbNow();
+      all.forEach((m, t) => m.material.emissive?.setRGB(...SPILL_TINT.map(c => c * SPILL[t] * night)));
       const h = clockHour();
       for (const it of placed) {
         const open = h === null || !it.ph || isOpen(h, closesAt(shopKey(it), true));
@@ -142,5 +147,5 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     all.forEach((m, i) => { m.name = i ? 'shop-fronts-' + i : 'shop-fronts'; });
     return api;
   };
-  return { placeSteps, place: o => run(placeSteps(o)), buildGeometries, create };
+  return { placeSteps, place: o => run(placeSteps(o)), buildGeometries, create, SPILL, SPILL_TINT };
 }

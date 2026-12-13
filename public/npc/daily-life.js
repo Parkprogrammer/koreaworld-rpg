@@ -1,5 +1,20 @@
 export const SECONDS_PER_HOUR = 90;
 
+// 접속 중에는 현실 시각을 읽고, 혼자 하던 시계와 배속은 멈춰 둔다.
+// 접속 상태가 바뀌어도 이미 걷고 있는 시민이 새 시간 단위를 쓴다.
+export const onlineHour = () => globalThis.__game?.online?.hour;
+export const hourSeconds = (local = SECONDS_PER_HOUR) => onlineHour() == null ? local : 3600;
+
+export function lifeHour(S, dt, effH) {
+  const h = onlineHour();
+  if (h != null) return h;
+  return S.simClockH = ((S.simClockH ?? effH()) + dt / SECONDS_PER_HOUR) % 24;
+}
+
+export function advanceLife(S, minutes) {
+  if (onlineHour() == null && Number.isFinite(S.simClockH) && minutes > 0) S.simClockH = (S.simClockH + minutes / 60) % 24;
+}
+
 // 미리 만든 일과는 수면 이유가 따로 있다. 도시 모형은 야간 근무자의 낮잠 시간도 고려한다.
 export function sleepPeriod(n, row, h) {
   if (row[2] !== 'home_rest') return false;
@@ -9,11 +24,15 @@ export function sleepPeriod(n, row, h) {
 
 // 일과 완료는 하루 동안 유효하다. 자정을 넘긴 뒤 끝난 작업은 새 날의 같은 일정을 완료시키지 않는다.
 export function syncDay(life, h) {
-  if (life.prevH - h > 12) {
+  // 접속과 이탈로 시계가 바뀐 것은 자정이 아니다. 탭을 오래 닫은 경우도 KST 날짜로 판정한다.
+  const online = onlineHour() != null, day = online ? Math.floor((Date.now() + 9 * 36e5) / 864e5) : null;
+  if (!!life.online === online && (life.prevH - h > 12 || online && day > life.dayKst)) {
     life.done = new Set();
     life.k = life.lw = '';
     life.um?.clear();
   }
+  life.online = online;
+  life.dayKst = day;
   life.prevH = h;
   return life.done;
 }

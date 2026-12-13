@@ -77,10 +77,11 @@ export function createAutopilot(X) {
     return best;
   }
   // 유턴 반원: e 끝 1차로에서 p 시작 바깥 차로까지. 최소 회전 반경(5.5 m)보다 좁으면 앞으로 길게 돈다.
+  const turnRadius = 5.5;
   function uArc(e, p) {
     pt(e, e.L, LO(e, 0, wid(), e.L)); const ax = o6[0], az = o6[1];
     pt(p, 0, LO(p, X.laneCount(p) - 1, wid(), 0)); const bx = o6[0], bz = o6[1];
-    const cx = (ax + bx) / 2, cz = (az + bz) / 2, r = hypot(bx - ax, bz - az) / 2, ux = (bx - ax) / (2 * r || 1), uz = (bz - az) / (2 * r || 1), b = max(r, 5.5), P = [];
+    const cx = (ax + bx) / 2, cz = (az + bz) / 2, r = hypot(bx - ax, bz - az) / 2, ux = (bx - ax) / (2 * r || 1), uz = (bz - az) / (2 * r || 1), b = max(r, turnRadius), P = [];
     for (let k = 0; k <= 10; k++) { const a = k / 10 * Math.PI; P.push(cx - ux * r * cos(a) + e.dx1 * b * sin(a), cz - uz * r * cos(a) + e.dz1 * b * sin(a)); }
     const u = X.mkEdge(e.c, 6, P);
     if (u) { u.al = 1; u.ut = 1; u.vl = 4.5; }
@@ -290,7 +291,9 @@ export function createAutopilot(X) {
         // 도로 등급(큰길 선호), 교차로마다 6(신호 대기 몫), 회전 각도, 좌회전은 더(신호가 길다), 유턴 크게
         // 짧은 간선(교차로 안 연결)을 끼고 두 번 꺾어 되돌아가는 것도 유턴으로 본다(반대 차로로 들어가 마주 오는 차와 맞선다).
         const pv = via[id] >= 0 && e.L < 30 ? edges[via[id]] : null, uu = dot < -0.5 || pv && pv.dx1 * d[0] + pv.dz1 * d[1] < -0.5;
-        const nc = cost[id] + (c.L - s) * (c.c <= 1 ? 0.75 : c.c === 2 ? 0.88 : 1) + 6 + (1 - dot) * 14 + (t === 1 ? 18 : 0) + (uu ? 120 : 0);
+        // 분리도로 사이 짧은 연결로에 회전 지름이 들어가지 않으면 여유 있는 우회를 우선한다.
+        const tight = uu && pv?.sep && c.sep && e.sep && e.L < 2 * turnRadius && pv.L < 3 * turnRadius && c.L < 3 * turnRadius;
+        const nc = cost[id] + (c.L - s) * (c.c <= 1 ? 0.75 : c.c === 2 ? 0.88 : 1) + 6 + (1 - dot) * 14 + (t === 1 ? 18 : 0) + (tight ? 1200 : uu ? 120 : 0);
         if (nc < cost[c.id]) { cost[c.id] = nc; via[c.id] = id; offA[c.id] = s; hp(nc + hd(c.id) * 0.75, c.id); }
       }
     }
@@ -677,8 +680,8 @@ export function createAutopilot(X) {
         // 황색에 지나가기로 했으면(goL) 적색으로 바뀌어도 그대로 지나간다(딜레마 구간 통과, 실제 신호는 전적색 시간이 있다).
         if (AP.goL === Lt || s === 0.5 && AP.hold !== Lt && need > 2.8) { AP.goL = Lt; return; }
         if (AP.hold !== Lt && d < 1.5 && need > 7) return;
-        // 적색 우회전: 정지선에 2초 서 있었으면 천천히 돈다(보행자,차는 앞차 찾기가 본다).
-        if (t === 2 && AP.rorL === Lt && AP.rorT > 2) { AP.rorK = i; return; }
+        // 적색 우회전은 2초 일시정지 뒤에도 교차 방향 차량과 횡단보도 신호가 끝날 때까지 기다린다.
+        if (t === 2 && s === 1 && AP.rorL === Lt && AP.rorT > 2 && X.crossClear?.(Lt, ea)) { AP.rorK = i; return; }
         AP.hold = Lt; stops.push([d, 0, 0.6]); firstStop = min(firstStop, d);
         if (t === 2 && d < 3 && spd < 0.3) { if (AP.rorL !== Lt) AP.rorT = 0; AP.rorL = Lt; AP.rorT += dt; }
       };

@@ -146,6 +146,7 @@ export function createMotion(THREE, opt = {}) {
     }
     if (jw > .01) addP(jw * (1 - fw), jumpP(mo.jv, Mn(1, Mx(0, mo.vy / 7)), mo.lead));
     // 앉기: 허벅지 앞으로 90도, 정강이 아래로, 손은 무릎 쪽(벤치,의자, city-interact가 매 프레임 sit()을 부름)
+    if (mo.reach) addP(mo.reach, { a: both([.14, 1.12, .55]), hd: [.08, 0, 0] });
     if (sw > .01) addP(sw, { F: [1.5, 1.5], K: [1.5, 1.5], a: both([.1, .45, .7]), dy: -.45 });
     // 착지: 무릎 굽혀 웅크리고 몸통 앞으로, 팔은 앞으로 내밀어 균형
     if (lw > .01) addP(lw * mo.landS, { a: both([.3, .55, .55]), F: [.7, .7], K: [1.25, 1.25], to: [.32, 0, 0], hd: [-.2, 0, 0], dy: -.2 });
@@ -187,6 +188,9 @@ export function createMotion(THREE, opt = {}) {
     const on = buildP(S);
     if (citizen) {
       // 거리 인물의 루트는 길 위의 월드 좌표다. 군중 셰이더와 같은 자세와 시선을 뼈에만 더한다.
+      // Driver overlays use the same joint axes and foot correction as seated citizens.
+      if (citizen.driverSeat) addP(citizen.driverSeat, { F: [1.36, 1.36], K: [1.1, 1.1], a: both([.13, .85, .65]) });
+      if (citizen.knock) addP(1, { a: [[.12, 0, .14], [.15, .72 + .53 * citizen.knock, .96, .65]], to: [.13, -.12, 0] });
       const q = citizen.pq || 0, lean = q < .5 ? -q * .14 : (q - .5) * .44;
       P.to[0] += lean;
       P.hd[0] += lean * .25;
@@ -306,6 +310,7 @@ export function createMotion(THREE, opt = {}) {
 
   // 상태 갱신: 공중, 착지, 앉기, 돌기, 가만히 선 시간과 잔동작. 반환 hold는 Idle 클립을 깔아야 하는지
   function step(dt, state, fleet, spd, busy) {
+    mo.reach = state.seat?.reach || 0;
     const f = mo.force;
     // 시험용 강제 모션: 'jump' 'jump:2' 'fall' 'land' 'sit' 'hit' 'fidget:watch' 'swim:0'(입영) 'swim:1'(평영) 'swim:2'(자유형)
     const [fm, fa] = typeof f === 'string' ? f.split(':') : [];

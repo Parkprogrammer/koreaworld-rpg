@@ -1,6 +1,6 @@
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
-import { dailyNeeds, sleepPeriod, syncDay, SECONDS_PER_HOUR } from './daily-life.js';
+import { dailyNeeds, sleepPeriod, syncDay, onlineHour, lifeHour, advanceLife } from './daily-life.js';
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
@@ -60,7 +60,7 @@ export function create(X) {
     const r = social.diffusionReach(at, actIds()), sp = el(NK[6]), svg = el(NK[18]), pos = new Map(), C = ui.zc;
     H(NK[16], f(23, [S.modeLbl, fmtClk(effH()), S.active.length + S.crowd.length, social.edges.size, r.reached, r.total || S.active.length, S.curGu || S.active[0]?.npc.districtShort || T.pr.d.dist]));
     H(NK[17], social.feed.length ? social.feed.slice(0, 6).map(e => f(8, encV(e))).join('') : ui.f[9]);
-    cls(el(NK[5]), 'on', S.rainShock); sp.textContent = fmtTpl(NT[1], [S.speedMult]); cls(sp, 'on', S.speedMult > 1);
+    cls(el(NK[5]), 'on', S.rainShock); sp.disabled = onlineHour() != null; sp.textContent = fmtTpl(NT[1], [S.speedMult]); cls(sp, 'on', S.speedMult > 1);
     if (!svg) return;
     let out = ui.f[26];
     for (const a of S.active) pos.set(a.npc.uuid, [rd(90 + cl((a.x - S.lastPX) * .72, -76, 76), 1), rd(48 + cl((a.z - S.lastPZ) * .36, -36, 36), 1), a]);
@@ -81,7 +81,7 @@ export function create(X) {
 
   const actF = [closeDrawer, exportJsonl, () => S.sel && setNav(S.sel), () => S.sel && setNav(S.sel, 1), () => injectTopic(el(NK[22])?.value),
     () => { S.rainShock = !S.rainShock; st?.pos && refreshActive(st.pos.x, st.pos.z, todOf(), effW()); onToast?.(f(5, [S.rainShock ? 'ON' : 'OFF'])); render(); },
-    () => { S.speedMult = S.speedMult < 10 ? 10 : S.speedMult < 60 ? 60 : 1; S.simClockH = S.speedMult > 1 ? effH() : null; render(); }];
+    () => { if (onlineHour() != null) return; S.speedMult = S.speedMult < 10 ? 10 : S.speedMult < 60 ? 60 : 1; S.simClockH = S.speedMult > 1 ? effH() : null; render(); }];
   drawerEl.onclick = ({ target: t }) => {
     const nd = t.closest?.(NID[9]); if (nd) return void selectCitizen(findNpc(nd.dataset.u));
     const idx = NK.indexOf(t.id?.slice(3));
@@ -126,7 +126,7 @@ export function create(X) {
     bodyTo(n.uuid, n).then(r => { const seed = r.fresh || r.away > 6, x = r.settle;
       // 떠나 있던 사이 이 사람이 스스로 산 몫: 월급이 들어오고 생활비가 나갔다 (body.js settleWallet, 단순화)
       if (x && !quiet && (x.inc || x.out)) { const w = v => v.toLocaleString() + (window.__i18n?.on ? ' won' : '원'), W = x.pay ? WT : WT0; setTimeout(() => onToast?.((window.__i18n?.tr?.(W) ?? W).replace('{n}', n.displayName).replace('{i}', w(x.inc)).replace('{s}', w(x.save)).replace('{o}', w(x.out))), 4200); } if (quiet && !seed) return; return syP().then(() => { if (life?.n !== n) return; const s = PY?.state(n), p = s?.p, U = SJ?.ui || {};
-      const v = seed && n.sim && dailyNeeds(n, S.simClockH ?? effH());
+      const v = seed && n.sim && dailyNeeds(n, onlineHour() ?? S.simClockH ?? effH());
       const need = seed && p ? { soc: p.lonely && !s.r.friend ? 25 : p.iso ? 45 : 70, ene: p.stress ? 40 : p.timePoor ? 50 : 75, fun: p.ls <= 5 ? 35 : p.ls >= 8 ? 80 : 60, hun: 70, hyg: 80 } : void 0;
       // 초기 몸에만 오늘의 식사와 수면, 만남을 반영한다. 저장된 몸으로 돌아오면 그대로 이어 간다.
       if (need && v) {
@@ -148,10 +148,10 @@ export function create(X) {
   }
   function lifeStep(dt, px, pz) {
     cls(tickerEl, 'show', 0);
-    const L = ui.lv, n = life.n, h = S.simClockH = ((S.simClockH ?? effH()) + dt / SECONDS_PER_HOUR) % 24, b = planAt(n, h), ti = todIdx(h), g = G();
+    const L = ui.lv, n = life.n, h = lifeHour(S, dt, effH), b = planAt(n, h), ti = todIdx(h), g = G();
     const today = syncDay(life, h);
     life.sleeping = b && sleepPeriod(n, b, h);
-    if (env && (env.pinnedTod || env.tod !== L.t[ti])) env.applyTod(ti, true);
+    if (!life.online && env && (env.pinnedTod || env.tod !== L.t[ti])) env.applyTod(ti, true);
     if (!b) return;
     const an = n.anchors[b[3]] || n.anchors.home, tx = toX(an.lon), tz = toZ(an.lat), d = round(d2(tx, tz, px, pz)), k = b[0] + b[2];
     life.atBed = life.sleeping && d <= 45;
@@ -163,7 +163,7 @@ export function create(X) {
       if (m) { addMem(getMem(m), mt, Date.now(), .85, la, lo, ['p']); saveMem(m); }
     };
     const fin = () => { if (life?.done !== today || today.has(k)) return; life.done.add(k); pay(40, 2e3, n, fmtTpl(L.mem, [an.label, ak]), an.lat, an.lon); onToast?.(fmtTpl(L.done, [ak, an.label])); };
-    lx?.step(dt, { n, b, an, tx, tz, d, h, sleeping: life.sleeping, done: life.done.has(k), fin, rain: effW() === NK[26], adv: m => { S.simClockH = (S.simClockH + m / 60) % 24; } });
+    lx?.step(dt, { n, b, an, tx, tz, d, h, online: life.online, sleeping: life.sleeping, done: life.done.has(k), fin, rain: effW() === NK[26], adv: m => advanceLife(S, m) });
     if (d <= 45 && !life.done.has(k) && !lx?.owns?.(b[2])) fin(); // 자동 생활이 맡은 일(점심, 커피, 장보기, 수다)은 그 일을 마쳐야 끝난다
     // 작은 사건: 출근,업무 블록 절반이 지나도 멀면 직장 전화, 자유 시간엔 가까운 이웃의 심부름 부탁, 비 오면 옆 사람에게 우산.
     if (/comm|work/.test(b[2]) && !life.done.has(k) && life.lw !== k && h - b[0] > (b[1] - b[0]) * .5 && d > 300) { life.lw = k; onToast?.(fmtTpl(L.late, [an.label])); }

@@ -1,3 +1,4 @@
+import { insidePoint, portalRamp } from './tunnel-ends.js';
 import { hypot } from '../lib/hyp.js';
 // 터널,지하차도 (Vite 번들 밖 모듈, src/lazy-entry.js가 URL로 부른다)
 // 데이터: public/data/road-structures.bin (scripts/build-road-structures.mjs)
@@ -33,7 +34,7 @@ const rst1 = ab => {
 
 export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, teleport, velVec, toast, THREE, scene }) {
   const L = [], ramps = [], tunnels = [], grid = new Map(), pieces = [];
-  let inT = null, outN = 0; // 지금 안에 있는 터널 {P, Y, w, G(격자)}
+  let inT = null, approaching = null, outN = 0; // 지금 안에 있는 터널 {P, Y, w, G(격자)}
   const mkP = (p, q, w, y, t) => { const dx = q[0] - p[0], dz = q[1] - p[1], l = hypot(dx, dz) || 1; return { x: p[0], z: p[1], y, ux: dx / l, uz: dz / l, w, hw: w * .5 + .8, t }; };
   const key = (i, j) => i * 65536 + j;
   // 진입로 선분을 32 m 격자에 [ax, az, bx, bz, ya, yb, 반폭]
@@ -105,8 +106,8 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       }
       if (t == 2 || t == 4) {
         // 평지 입구의 산악 터널: 열린 진입로(type 3, 땅쪽 끝 = 터널 끝점)가 붙으면 입구는 진입로 안쪽 끝 (scripts/fix-tunnel-cover.mjs)
-        const end = (p, q, y) => { const r = t == 2 && items.find(r => r.t == 3 && r.P.at(-1)[0] == p[0] && r.P.at(-1)[1] == p[1]); return r ? mkP(r.P[0], [2 * r.P[0][0] - r.P[1][0], 2 * r.P[0][1] - r.P[1][1]], w, r.Y[0], t) : mkP(p, q, w, y, t); };
-        const A = end(P[0], P[1], Y[0]), B = end(P.at(-1), P.at(-2), Y.at(-1));
+        const end = (p, q, y) => { const r = t == 2 && portalRamp(items, p, q); return r ? mkP(r.P[0], [2 * r.P[0][0] - r.P[1][0], 2 * r.P[0][1] - r.P[1][1]], w, r.Y[0], t) : mkP(p, q, w, y, t); };
+        const A = end(P[0], insidePoint(P, false), Y[0]), B = end(P.at(-1), insidePoint(P, true), Y.at(-1));
         A.o = B; B.o = A; A.nm = B.nm = nm; L.push(A, B);
         tunnels.push(A.tu = B.tu = { P, Y, w: t == 2 ? w + 1.2 : w + .5, nm, t });
       } else if (t == 3) { ramps.push({ P, Y, w }); addRamp(P, Y, w); }
@@ -114,6 +115,12 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       else if (t == 7 && nm) tolls.push({ x: (P[0][0] + P[1][0]) / 2, z: (P[0][1] + P[1][1]) / 2, y: min(Y[0], Y[1]), P, d: w, nm, toll: 1 });
     }
     streamer.setHeightHook?.(hook);
+    // 지상의 건물 바닥은 터널 노면까지 내려오지 않는다. 지상과 터널을 같은 좌표에서 구분한다.
+    if (streamer.collider) streamer.collider.onTunnelFloor = (x, z, y) => {
+      if (!inT || inT.t === 8) return false;
+      const floor = segY(inT.G, x, z);
+      return floor != null && y >= floor - 1 && y <= floor + 2 && streamer.terrainHeightAt?.(x, z) > floor + 2.5;
+    };
     // 교통 그래프의 터널 차로(scripts/add-tunnel-map-roads.mjs가 mapRoads에 이은 길)에 터널 노면을 단다: 폭 .25 표시 간선 중 점 하나라도 터널 발자국 안 (발자국 밖은 null이라 땅 위 높이)
     const E = traffic?.graph?.edges;
     if (E) for (const tu of tunnels) {
@@ -136,12 +143,22 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   function segY(G, x, z) {
     const segs = G.get(key(floor(x / CELL), floor(z / CELL)));
     if (!segs) return null;
-    let best = null, bd = 1e9;
+    let best = null, bd = 1e9, prev = null;
     for (const s of segs) {
       const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz, t = l2 ? ((x - s[0]) * dx + (z - s[1]) * dz) / l2 : 0;
       if (t < -.02 || t > 1.02) continue;
       const tc = min(1, max(0, t)), d = hypot(x - s[0] - dx * tc, z - s[1] - dz * tc);
-      if (d < s[6] && d < bd) { bd = d; best = s[4] + (s[5] - s[4]) * tc; }
+      if (d >= s[6]) continue;
+      // 증산지하차도처럼 폭이 같은 두 램프가 반대 방향으로 포개진 구간은
+      // 중심선 반올림 차이로 위아래를 오가지 않도록 더 깊게 파인 노면을 잇는다.
+      if (G === grid && prev && s[6] === prev[6] && abs(d - bd) < .35) {
+        const ux = prev[2] - prev[0], uz = prev[3] - prev[1], dot = dx * ux + dz * uz;
+        if (dot < 0 && dot * dot > .999 * l2 * (ux * ux + uz * uz)) {
+          best = min(best, s[4] + (s[5] - s[4]) * tc);
+          continue;
+        }
+      }
+      if (d < bd) { bd = d; best = s[4] + (s[5] - s[4]) * tc; prev = s; }
     }
     return best;
   }
@@ -150,6 +167,16 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   // streamer.heightAt 고리: 터널 안이면 그 터널 노면(옆으로 2.5 m 여유, 카메라도 터널 안에 머물게), 아니면 진입로
   function hook(x, z, h) {
     if (inT) { const y = segY(inT.G, x, z); if (y != null) return y; }
+    // 차량 물리가 update보다 먼저 돈다. 입구 직전 프레임에 차가 노면에 있었으면
+    // 앞바퀴와 차체가 입구를 넘는 순간부터 다음 구간의 높이를 사용한다.
+    const a = approaching;
+    if (a && st.mode === 'drive') {
+      const dx = x - a.x, dz = z - a.z, s = dx * a.ux + dz * a.uz;
+      if (s >= 0 && s <= 10 && abs(dz * a.ux - dx * a.uz) <= a.hw) {
+        const y = segY(a.tu.G, x, z);
+        if (y != null) return y;
+      }
+    }
     return grid.size ? rampY(x, z, h) : h;
   }
   // 이름판: 캔버스 글자 (짙은 남색 바탕, 흰 글자)
@@ -278,7 +305,49 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
   }
   let cd = 0, tHole = 0, pend = [];
   const holes = streamer.holes;
+  // 추적 카메라가 낮은 갱문을 관통하지 않도록 타깃부터 눈까지 검사한다.
+  // 차가 출구를 지난 뒤에도 카메라가 나올 때까지 같은 터널을 추적한다.
+  const pair = new Float64Array(4);
+  let chase = null;
+  function fitCamera(eye, target, sampleTerrainPair) {
+    if (inT) chase = inT.t === 8 ? null : inT;
+    if (!chase) {
+      // 입구에서 한 프레임 만에 시점이 낮아지지 않게 진입 직전 8 m 동안 미리 내린다.
+      if (approaching) {
+        const a = approaching;
+        const u = min(1, max(0, ((a.x - target.x) * a.ux + (a.z - target.z) * a.uz) / 8));
+        pair[0] = eye.x; pair[1] = eye.z; pair[2] = a.x; pair[3] = a.z;
+        sampleTerrainPair(pair);
+        const floor = hook(eye.x, eye.z, pair[0]) + .8;
+        const goal = max(floor, target.y + .25, min(a.y + 4.4, pair[1] - 1.2));
+        eye.y -= max(0, eye.y - goal) * (1 - u * u * (3 - 2 * u));
+      }
+      return;
+    }
+    const { G, t } = chase;
+    const endY = segY(G, eye.x, eye.z);
+    if (!inT && (endY == null || abs(target.y - endY) > 6)) { chase = null; return; }
+    let cap = eye.y;
+    const dx = (eye.x - target.x) / 8, dz = (eye.z - target.z) / 8;
+    for (let i = 1; i <= 8; i += 2) {
+      const x = target.x + dx * i, z = target.z + dz * i;
+      pair[0] = x; pair[1] = z; pair[2] = x + dx; pair[3] = z + dz;
+      sampleTerrainPair(pair);
+      for (let j = 0; j < 2; j++) {
+        const y = segY(G, x + dx * j, z + dz * j);
+        if (y == null) continue;
+        // road-structs.js tube()의 천장과 등기구 여유
+        let ceiling = y + min(t === 2 ? 6.1 : 4.9, max(2.9, pair[j] - y - .7)) - .5;
+        // 열린 진입로 위에 별도의 지상 도로가 걸쳐 있는 낮은 입구도 있다.
+        if (pair[j] < ceiling + .1)
+          ceiling = max(y + 1.55, pair[j] - .1);
+        cap = min(cap, target.y + (ceiling - target.y) * 8 / (i + j));
+      }
+    }
+    eye.y = min(eye.y, max(cap, target.y, (endY ?? rampY(eye.x, eye.z, pair[1])) + 1.05));
+  }
   const api = {
+    fitCamera,
     portals: L, ramps, tunnels, tolls, gantries: gants, get junctions() { return GJ; }, rampY, hook, hideProps, get inside() { return inT; },
     update(dt, P) {
       // 가까운 진입로 지형 구멍과 이름판 (0.4 초마다)
@@ -308,6 +377,7 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       if (pend.length) pend.shift()();
       // 한 프레임에 한 번만(0.4 초마다는 목록을 새로 모으는 full), 4 ms 예산을 두 번 쓰지 않게
       hideProps(full);
+      approaching = null;
       if (st.mode === 'fly' || traffic?.riding) return void (inT = null);
       const Q = st.mode === 'drive' ? st.car.pos : P;
       if (inT) {
@@ -316,11 +386,21 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
         else if (segY(inT.G, Q.x, Q.z) != null) outN = 0;
         return;
       }
+      // 나란한 터널은 입구 범위가 겹친다. 첫 번째가 아니라 차가 따라온 축을 고른다.
+      let nearest = Infinity, choice = null, progress = 0;
       for (const a of L) {
         const dx = Q.x - a.x, dz = Q.z - a.z, s = dx * a.ux + dz * a.uz;
-        if (s < .2 || s > 8 || abs(dz * a.ux - dx * a.uz) > a.hw || Q.y > a.y + 3) continue;
-        const tu = a.tu;
+        if (s < -8 || s > 8 || Q.y > a.y + 3) continue;
+        if (s < .2 && (st.mode !== 'drive' || a.t === 8 || Q.y < a.y - 3)) continue;
+        const lateral = abs(dz * a.ux - dx * a.uz);
+        if (lateral > a.hw) continue;
+        const score = lateral * lateral + .01 * s * s;
+        if (score < nearest) { choice = a; nearest = score; progress = s; }
+      }
+      if (choice) {
+        const a = choice, tu = a.tu;
         tu.G ||= toGrid(new Map(), tu.P, tu.Y, tu.w * .5 + 2.5);
+        if (progress < .2) { approaching = a; cd = 0; return; }
         inT = tu; outN = 0;
         if (!cd) toast?.(a.nm || (a.t == 8 ? '지하보도' : a.t == 4 ? '지하차도' : '터널'));
         cd = 1;

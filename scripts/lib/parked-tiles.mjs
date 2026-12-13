@@ -7,7 +7,8 @@ import path from 'node:path';
 // share-veh: V34 역 주차장 나눔차(scripts/bake-share-cars.mjs)
 // site-big: V44 큰 공사장 레미콘,이동식 크레인(scripts/bake-site-vehicles.mjs)
 // depot-veh: V46 지방 시내버스 차고지 밤 주차 버스(scripts/bake-bus-depots.mjs)
-const DIRS = ['parking', 'parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh'];
+// term-veh: V70 taxi ranks at intercity terminals with no named stop (scripts/bake-rest-vehicles.mjs)
+const DIRS = ['parking', 'parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh', 'term-veh'];
 
 export function parkedTilesIndex(root = 'public/data') {
   const out = {};

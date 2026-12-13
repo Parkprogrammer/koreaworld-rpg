@@ -17,6 +17,17 @@ const ri = n => Mf(Mrnd() * n), pk = a => a[ri(a.length)];
 const mkG = {
   sph: (w = 18, h = 12, t0 = 0, tl = PI) => new THREE.SphereGeometry(1, w, h, 0, PI * 2, t0, tl),
   half: () => new THREE.SphereGeometry(1, 16, 10, 0, PI, 0, PI),
+  // A half arch with straighter sides than a torus. Bake the profile once.
+  band: exponent => {
+    const g = new THREE.TorusGeometry(1, .045, 4, 18, PI), p = g.attributes.position;
+    const bend = (v, r) => Math.sign(v) * Math.pow(Ma(v) / r, exponent) * r;
+    for (let i = 0; i < p.count; i++) {
+      const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y);
+      p.setXY(i, bend(x, r), bend(y, r));
+    }
+    g.computeVertexNormals();
+    return g;
+  },
   tor: (t, a = PI * 2, rs = 8, ts = 24) => new THREE.TorusGeometry(1, t, rs, ts, a),
   cyl: (t = 1, b = 1, s = 20, open = false) => new THREE.CylinderGeometry(t, b, 1, s, 1, open),
   box: () => new THREE.BoxGeometry(1, 1, 1),
@@ -107,9 +118,22 @@ export function buildHeadAcc(sp, e, acc, dark) {
   if (ear?.[0]) {
     const [id, ec] = ear;
     if (id === 'phones') {
-      const top = e.y1 * 1.04 + .04, ry = top + .35;
-      c.add(geo('tor', .07, PI, 6, 18), B, [cx, -.35, ez], [hw + .18, ry, .9], [0, PI / 2 * 0, 0], ec);
-      for (const s of [-1, 1]) c.add(geo('cyl', 1, 1, 16), B, [s * (hw + .14), -.35, ez], [.34, .24, .34], [0, 0, PI / 2], ec);
+      const ear = Mx(hw, e.ear || 0), pad = dark(dark(ec)), w = ear + .19, h = e.y1 + .42;
+      // Fit one of three cached arches to the crown. A rounder profile hugs a
+      // bob, while fuller sides need a broader arch without moving the pads.
+      let bulge = 0;
+      for (let i = 0; i < e.pts.length; i += 3) {
+        if (Ma(e.pts[i + 2] - ez) > .28) continue;
+        const x = e.pts[i] / w, y = (e.pts[i + 1] + .35) / h;
+        bulge = Mx(bulge, x * x + y * y);
+      }
+      const shape = bulge > 1.19 || Mx(-e.x0, e.x1) > w ? .54 : bulge < 1.01 ? .89 : .71;
+      c.add(geo('band', shape), B, [0, -.35, ez], [w, h, 2.6], 0, ec);
+      for (const s of [-1, 1]) {
+        const rot = [0, 0, -s * PI / 2];
+        c.add(geo('cyl', 1, 1, 12), B, [s * (ear + .045), -.35, ez], [.38, .22, .35], rot, pad);
+        c.add(geo('cyl', .8, 1, 12), B, [s * (ear + .237), -.35, ez], [.36, .17, .33], rot, ec);
+      }
     } else if (id === 'studs' || id === 'hoops') {
       for (const s of [-1, 1]) {
         if (id === 'studs') c.add(geo('sph', 8, 6), B, [s * (hw + .03), -.72, ez + .05], [.11, .11, .11], 0, ec);

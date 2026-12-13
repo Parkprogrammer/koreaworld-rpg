@@ -6,8 +6,12 @@
 //   PAVILIONS: OSM 바닥 사각(긴 변 = 축) 위 2층 누각(돌 기단, 붉은 기둥, 2층 마루,난간, 단청 띠, 겹 기와 지붕 상자) + OSM 다리 선 따라 나무 다리(물가 쪽 낮게,
 //     누각 기단 높이까지 기울기, 기둥 8 m마다, 난간, 가로등 12 m마다). world-static heroLandmarks 'pohang-yeongildae'(kr, est) 배제가 워커 상자를 지움
 //   밤: 처마 밑 등,다리 가로등 머리 = 밤 층(Lambert 발광 = GLOW × 길 가로등 streetlight-pools uGlow, 셰이더 문자열 없음). 메시 sea-pavilions(DC +1), 밤 +1
+// [gpu-a shots-1214-h 수원 2] 화성행궁(히어로 GLB)이 20시에 어두움: 궁궐 등 기둥 lanternSteps(public/props/palace-lanterns-data.js, scripts/bake-palace-lanterns.mjs: 전각 변 가운데 바깥 1.8 m)
+//   등마다 돌 받침(0.5 × 0.3 × 0.5) + 나무 기둥(0.12 × 1.7) + 등 머리(lh, 0.36 × 0.44 × 0.36, 밤 층 sea-pavilion-lamps가 그림) + 지붕 갓(0.56 × 0.08 × 0.56). 건물 안,길(등급 ≤ 6) 위면 뺌
+//   누각과 같은 상자 메시(sea-pavilions),같은 밤 층(새 메시 없음). 누각 없는 청크엔 누각 항목 그대로 없음
 // 번들 밖 모듈(public/props, totalJS 밖): public/props/hanok-lanes.js create가 같이 만듦(번들 그대로)
 import { TUMULI, PAVILIONS } from './heritage-data.js';
+import { PALACE_LANTERNS } from './palace-lanterns-data.js';
 export const DOME = 0.75, SINK = 0.3, PLINTH = 1.2;
 export function make(L) {
   const { THREE, createStreetProps, mergeParts, hash, isBldg, pip } = L;
@@ -93,6 +97,24 @@ export function make(L) {
     pavilionSteps.last = st;
     return out;
   }
+  // 궁궐 등 기둥 한 청크 → [{ x, y, z, yaw, s, col, lh? }], 기록 lanternSteps.last = { lanterns, skipped }
+  function* lanternSteps({ tx, tz, bAt, rd, H, P = PALACE_LANTERNS }) {
+    const out = [], st = { lanterns: 0, skipped: 0 };
+    const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && o.pts && pip(x, z, o.pts));
+    for (const [, pts] of P) for (const [x, z] of pts) {
+      if (Mfloor(x / 500) !== tx || Mfloor(z / 500) !== tz) continue;
+      yield;
+      if (inB(x, z) || rd(x, z, 0.3, 6)) { st.skipped++; continue; }
+      const g = H(x, z);
+      out.push({ x, y: g + 0.15 - SINK / 2, z, yaw: 0, s: [0.5, 0.3 + SINK, 0.5], col: STONE });
+      out.push({ x, y: g + 0.3 + 0.85, z, yaw: 0, s: [0.12, 1.7, 0.12], col: TIMBER });
+      out.push({ x, y: g + 2.22, z, yaw: 0, s: [0.36, 0.44, 0.36], col: LAMPC, lh: 1 });
+      out.push({ x, y: g + 2.48, z, yaw: 0, s: [0.56, 0.08, 0.56], col: GIWA });
+      st.lanterns++;
+    }
+    lanternSteps.last = st;
+    return out;
+  }
   const run = g => { let r; for (;;) { r = g.next(); if (r.done) return r.value; } };
   // 단위 돔(반경 1, 높이 1): 반경 r의 높이 (1 − r²)^DOME. 번들 L.THREE엔 SphereGeometry만 있어 반구 꼭짓점 높이를 고쳐 씀
   const dome = () => {
@@ -113,7 +135,8 @@ export function make(L) {
     let lit = [], dirty = false;
     const pav = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 1200, radius: [1500, 900], move: 60, target: 'coll', col: true,
-      compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* pavilionSteps(ctx) : []; }, write,
+      // 누각 항목 뒤에 궁궐 등 기둥(없으면 누각 배열 그대로)
+      compute: function* (ctx) { if (!isKr(o, ctx.tx, ctx.tz)) return []; const a = yield* pavilionSteps(ctx), b = yield* lanternSteps(ctx); return b.length ? [...a, ...b] : a; }, write,
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },
     });
     pav.mesh.name = 'sea-pavilions';
@@ -140,5 +163,5 @@ export function make(L) {
       dispose() { tum.dispose(); pav.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); },
     };
   };
-  return { tumuliSteps, pavilionSteps, tumuli: o => run(tumuliSteps(o)), pavilion: o => run(pavilionSteps(o)), create };
+  return { tumuliSteps, pavilionSteps, lanternSteps, tumuli: o => run(tumuliSteps(o)), pavilion: o => run(pavilionSteps(o)), lanterns: o => run(lanternSteps(o)), create };
 }

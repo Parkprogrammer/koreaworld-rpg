@@ -58,3 +58,63 @@ export function tailor(material, trim) {
     }`);
   };
 }
+
+// The server allows a single 16-character appearance field. "w" identifies a
+// collection outfit plus an independently edited face. The first ten looks,
+// hair IDs, skin palette and field ranges are wire IDs, independent of UI order.
+// Unsupported combinations use the original "v" format.
+const wireHair = [null, 'm-casualhoodie-head', 'm-casual2-head', 'm-suit-head', 'm-beach-head',
+  'm-adventurer-head', 'f-casual-head', 'f-suit-head', 'f-adventurer-head', 'f-soldier-head',
+  'f-scifi-head', 'm-crop', 'm-volume', 'm-wolf', 'f-lowpony', 'f-curl', 'f-layer'];
+const skinTones = [null, '#f6d7bd', '#f1c9a5', '#e0b48d', '#cead87', '#b98d66', '#9c7150', '#7a5238',
+  '#5b3a28', '#e7c1a8', '#e1b8a0', '#daaf98', '#ddb29a', '#d6a993'];
+const fields = [
+  ['face', 22], ['brow', 6], ['mouth', 10], ['cheek', 5], ['fs', 5], ['ns', 3], ['bd', 5],
+  ['bw', 5, 2], ['ht', 5, 2], ['hs', 5, 2], ['eyeSize', 5, 2], ['eyeGap', 5, 2], ['eyeTilt', 5, 2], ['irisSize', 5, 2],
+];
+function matchesLook(p, look) {
+  return p.body === look.body && p.head === look.head && p.top === look.top && p.legs === look.legs &&
+    p.feet === look.feet && (p.trim || '') === look.trim &&
+    Object.keys(look.colors).every(k => p.colors[k] === look.colors[k]) &&
+    Object.keys(p.acc).length === Object.keys(look.acc).length &&
+    Object.keys(look.acc).every(k => look.acc[k].every((v, i) => p.acc[k]?.[i] === v));
+}
+
+// Mixed radix keeps all four five-step adjustments and every bit of iris RGB.
+export function collectionToken(p, quantize) {
+  const id = collection.findIndex(look => matchesLook(p, look)), hair = wireHair.indexOf(p.hair);
+  if (id < 0 || id >= 10 || hair < 0) return '';
+  let value = BigInt(id * 17 + hair);
+  for (const [key, range, offset = 0] of fields) {
+    const n = p[key] + offset;
+    if (!Number.isInteger(n) || n < 0 || n >= range) return '';
+    value = value * BigInt(range) + BigInt(n);
+  }
+  const tone = skinTones.indexOf(p.colors.skin || null);
+  const skin = tone < 0 ? 14 + parseInt(quantize(p.colors.skin), 36) : tone;
+  const iris = p.irisColor ? parseInt(p.irisColor.slice(1), 16) + 1 : 0;
+  value = (value * 1214n + BigInt(skin)) * 16777217n + BigInt(iris);
+  return 'w' + value.toString(36).padStart(15, '0');
+}
+
+export function readCollectionToken(t, expand) {
+  if (!/^w[0-9a-z]{15}$/.test(t)) return null;
+  let value = 0n;
+  for (const c of t.slice(1)) value = value * 36n + BigInt(parseInt(c, 36));
+  const take = range => {
+    const digit = Number(value % BigInt(range));
+    value /= BigInt(range);
+    return digit;
+  };
+  const iris = take(16777217), skin = take(1214);
+  const p = { irisColor: iris ? '#' + (iris - 1).toString(16).padStart(6, '0') : null };
+  for (let i = fields.length - 1; i >= 0; i--) {
+    const [key, range, offset = 0] = fields[i];
+    p[key] = take(range) - offset;
+  }
+  p.hair = wireHair[take(17)];
+  if (value >= 10n) return null;
+  const look = structuredClone(collection[Number(value)]);
+  if (skin) look.colors.skin = skin < 14 ? skinTones[skin] : expand((skin - 14).toString(36).padStart(2, '0'));
+  return { ...look, ...p };
+}

@@ -54,3 +54,74 @@ const bad = await mgr.makeDouble({ ...mgr.profile, eyeGap: 7, irisColor: 'broken
 assert.deepEqual([bad.profile.eyeGap, bad.profile.irisColor, bad.profile.eyeSize], [2, null, 0]);
 bad.dispose();
 console.log('[PASS] eye shapes, blink, brow clearance, profile validation and 16-character tokens');
+
+// Exercise the sender and the same GLB reconstruction path used by nearby peers.
+const { collection } = await import('../public/avatar/collection.js');
+const legacy = 'v22010zz3p4f43g0';
+assert.equal(mgr.untok(legacy).face, 16);
+assert.equal(mgr.tok(mgr.untok(legacy)), legacy);
+for (const badToken of ['w', 'w' + 'z'.repeat(15), 'w' + '1'.repeat(16), {}, null]) {
+  assert.equal(mgr.untok(badToken), null);
+}
+const codes = new Set();
+for (const [i, look] of collection.entries()) {
+  const item = { ...look, face: i === 9 ? 21 : 16, brow: 5, mouth: 9, cheek: 4, fs: 4, ns: 2, bd: 4,
+    bw: 2, ht: 2, hs: 2, eyeSize: 2, eyeTilt: 2, eyeGap: i === 0 ? -2 : 2, irisSize: 2,
+    irisColor: ['#45dab3', '#000000', null][i] ?? (i === 2 ? null : '#ffffff'),
+    colors: { ...look.colors, skin: i === 9 ? '#ffffff' : '#f6d7bd' } };
+  if (i === 9) item.hair = 'f-layer';
+  assert.ok(await mgr.apply(item, false));
+  const code = mgr.onlineToken();
+  assert.match(code, /^w[0-9a-z]{15}$/);
+  assert.equal(mgr.onlineToken(), code);
+  codes.add(code);
+  const peer = await mgr.makeDouble(mgr.untok(code));
+  assert.deepEqual(peer.profile, mgr.profile, look.label[0]);
+  peer.dispose();
+}
+assert.equal(codes.size, 10);
+const pastel = { preset: 'pastel-hoodie' };
+assert.ok(await mgr.apply(pastel, false));
+const reset = mgr.profile;
+assert.equal(reset.colors.top, '#f7c6d9');
+delete reset.colors.top;
+assert.ok(await mgr.apply(reset, false));
+assert.deepEqual(mgr.profile.colors, reset.colors, 'cleared dye stays off when the profile is normalized again');
+assert.equal(mgr.onlineToken(), mgr.tok(), 'classic parts keep their original token');
+console.log('[PASS] multiplayer collection looks, face adjustments, legacy dye reset and token compatibility');
+
+// Sight lines in the head bone frame, including the two long cuts that used to
+// hide the entire ear cup. Both the pad and the band should be in front of hair.
+const fits = [
+  ['f', 'f-scifi-head', 0], ['f', 'f-adventurer-head', -2], ['f', 'f-layer', 1], ['f', 'f-curl', 2],
+  ['m', 'm-volume', 1], ['m', 'm-crop', -2], ['m', 'm-wolf', 0],
+];
+for (const [body, hair, bw] of fits) {
+  const item = collection.find(p => p.body === body && p.acc.ear?.[0] === 'phones');
+  const d = await mgr.makeDouble({ ...item, hair, bw, hs: -bw });
+  assert.equal(d.profile.hair, hair);
+  d.obj.updateMatrixWorld(true);
+  const pads = d.obj.getObjectByName('avatar-acc'), meshes = [];
+  d.obj.traverseVisible(o => { if (o.isMesh) meshes.push(o); });
+  assert.ok(pads && meshes.includes(pads), 'missing headphones for ' + hair);
+  const g = pads.geometry;
+  assert.ok((g.index?.count ?? g.attributes.position.count) / 3 <= 344, 'stay within the old headset triangle count');
+  g.computeBoundingBox();
+  const box = g.boundingBox, size = box.getSize(new THREE.Vector3()), c = box.getCenter(new THREE.Vector3());
+  const ray = new THREE.Raycaster();
+  for (const side of [-1, 1]) {
+    const visible = (y, z) => {
+      ray.ray.origin.set(c.x + side * size.x, box.min.y + y * size.y, c.z + z * size.z).applyMatrix4(pads.matrixWorld);
+      ray.ray.direction.set(-side, 0, 0).transformDirection(pads.matrixWorld);
+      return ray.intersectObjects(meshes, false)[0]?.object === pads;
+    };
+    for (const y of [.075, .13, .185]) for (const z of [-.21, 0, .21]) {
+      assert.ok(visible(y, z), `hidden ear pad on ${hair}, side ${side} at ${y},${z}`);
+    }
+    for (let i = 3; i <= 9; i++) {
+      assert.ok(visible(i / 10, 0), `broken headband on ${hair}, side ${side} at ${i / 10}`);
+    }
+  }
+  d.dispose();
+}
+console.log('[PASS] headphone clearance across both ears, seven cuts and varied builds');

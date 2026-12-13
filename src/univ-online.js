@@ -1,5 +1,6 @@
 // univ-rpg 허브 여권(univ.passport.v1) + 함께하기(univ-world 방 서버) 입구.
 // 본체(보간, 아바타, 채팅, 패널)는 Vite 번들 밖 public/online/univ-online.js 에 있고 온라인 버튼을 처음 누를 때 받습니다(400KB JS 가드).
+import { seoulHour } from './session-time.js';
 import * as THREE from './three-ns.js';
 
 export const WORLD_ID = 'seoulworld-rpg';
@@ -83,6 +84,7 @@ export function createUnivOnline({ scene, st, onToast, deps = {} }) {
 
   return {
     join, leave, inviteUrl, openHub, status,
+    get hour() { if (live && (live.inSession ?? live.status().state !== 'offline')) return seoulHour(); },
     update(dt) { live?.update(dt); },
     peers: () => live?.peers() || [], say: t => live?.say(t), _live: () => live,
     passport: () => PP().get(),

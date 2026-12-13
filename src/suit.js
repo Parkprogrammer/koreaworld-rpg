@@ -1,34 +1,5 @@
 // 오리지널 파워 슈트 '스카이 슈트': 남색 장갑 + 은색 판 + 가로 바이저 + 등 제트팩 (Draw Call 배치 최적화)
 import * as THREE from './three-ns.js';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-
-function bakeColorGeo(geo, colorHex, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1, rx = 0) {
-  const g = geo.index ? geo.toNonIndexed() : geo.clone();
-  geo.dispose();
-  if (rx) g.rotateX(rx);
-  if (sx !== 1 || sy !== 1 || sz !== 1) g.scale(sx, sy, sz);
-  if (x || y || z) g.translate(x, y, z);
-  const pos = g.attributes.position;
-  const col = new Float32Array(pos.count * 3);
-  const c = new THREE.Color(colorHex);
-  for (let i = 0; i < pos.count; i++) {
-    col[i * 3] = c.r;
-    col[i * 3 + 1] = c.g;
-    col[i * 3 + 2] = c.b;
-  }
-  g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  g.deleteAttribute('uv');
-  return g;
-}
-
-function mergeDispose(geos, mat, castShadow = true) {
-  const merged = mergeGeometries(geos, false);
-  for (const g of geos) g.dispose();
-  merged.computeBoundingSphere();
-  const m = new THREE.Mesh(merged, mat);
-  m.castShadow = castShadow;
-  return m;
-}
 
 export function capsuleGeo(r, len, cs = 4, rs = 10) {
   const g = new THREE.SphereGeometry(r, rs, cs * 2 + 1), p = g.attributes.position, h = len * 0.5;
@@ -37,81 +8,166 @@ export function capsuleGeo(r, len, cs = 4, rs = 10) {
   return g;
 }
 
+// Cross sections run from feet to crown. Flat normals keep the narrow bevels
+// readable at phone resolution. Each moving assembly stays in one draw call.
+function shell(material, draw) {
+  const pos = [], color = [], c = new THREE.Color();
+  const tri = (a, b, d) => {
+    pos.push(...a, ...b, ...d);
+    for (let i = 0; i < 3; i++) color.push(c.r, c.g, c.b);
+  };
+  function sweep(tint, rings) {
+    c.setHex(tint);
+    const n = rings[0].length;
+    for (let i = 1; i < rings.length; i++) {
+      const a = rings[i-1], b = rings[i];
+      for (let j = 0; j < n; j++) {
+        const k = (j+1)%n;
+        tri(a[j], a[k], b[k]); tri(b[k], b[j], a[j]);
+      }
+    }
+    const a = rings[0], b = rings[rings.length - 1];
+    for (let i = 2; i < n; i++) {
+      tri(a[0], a[i], a[i-1]); tri(b[0], b[i-1], b[i]);
+    }
+  }
+  // y, half width, half depth, fore/aft offset, lateral offset
+  const band = (tint, rows, n = 8) => sweep(tint, rows.map(([y, w, d, z = 0, x = 0]) =>
+    Array.from({ length: n }, (_, j) => {
+      const a = (j + .5) * 2 * Math.PI / n;
+      return [x + w * Math.sin(a), y, z + d * Math.cos(a)];
+    })));
+  const plate = (tint, z, depth, xy, side = 1, bevel = .88) => {
+    let x = 0, y = 0, area = 0;
+    for (let i = 0; i < xy.length; i += 2) {
+      x += xy[i]; y += xy[i+1];
+      area += xy[i] * xy[(i+3)%xy.length] - xy[i+1] * xy[(i+2)%xy.length];
+    }
+    x *= 2 / xy.length; y *= 2 / xy.length;
+    const layer = (h, k) => {
+      const ring = [];
+      for (let i = 0; i < xy.length; i += 2) ring.push([side * (x + (xy[i]-x)*k), y + (xy[i+1]-y)*k, h]);
+      return area * side > 0 ? ring : ring.reverse();
+    };
+    const base = layer(z, 1), face = layer(z+depth, bevel);
+    sweep(tint, depth > 0 ? [base, face] : [face, base]);
+  };
+  draw(band, plate);
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
+  geo.computeVertexNormals();
+  const mesh = new THREE.Mesh(geo, material);
+  mesh.castShadow = !material.isMeshBasicMaterial;
+  return mesh;
+}
+
 export function makeSuit() {
   const g = new THREE.Group();
-
-  const armorMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.72 });
-  const glowMat = new THREE.MeshStandardMaterial({ color: 0x5ff3ff, emissive: 0x38e8ff, emissiveIntensity: 2.2 });
-  const flameMat = new THREE.MeshBasicMaterial({ color: 0x9ff8ff, transparent: true, opacity: 0.75, depthWrite: false, blending: THREE.AdditiveBlending });
-
-  const NAVY = 0x1d2b4a, SILVER = 0xb9c2cc, DARK = 0x14161b;
-
-  // 몸통, 머리, 어깨, 제트팩 -> 단일 vertex-colored 메쉬 (Draw Call 대폭 절감)
-  const bodyGeos = [
-    bakeColorGeo(capsuleGeo(0.27, 0.48, 4, 12), NAVY, 0, 1.15, 0),
-    bakeColorGeo(new THREE.CylinderGeometry(0.25, 0.2, 0.34, 6), SILVER, 0, 1.3, 0.06, 1, 1, 0.75),
-    bakeColorGeo(new THREE.TorusGeometry(0.26, 0.04, 6, 16), DARK, 0, 0.92, 0, 1, 1, 1, Math.PI / 2),
-    bakeColorGeo(new THREE.SphereGeometry(0.19, 18, 14), NAVY, 0, 1.7, 0),
-    bakeColorGeo(new THREE.BoxGeometry(0.04, 0.08, 0.3), SILVER, 0, 1.87, -0.02),
-    bakeColorGeo(new THREE.BoxGeometry(0.42, 0.48, 0.14), DARK, 0, 1.2, -0.3),
-  ];
-  for (const s of [-1, 1]) {
-    bodyGeos.push(
-      bakeColorGeo(new THREE.SphereGeometry(0.15, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), SILVER, s * 0.33, 1.44, 0, 1.1, 0.8, 1.1),
-      bakeColorGeo(new THREE.CylinderGeometry(0.08, 0.1, 0.5, 12), SILVER, s * 0.14, 1.15, -0.4),
-    );
-  }
-  g.add(mergeDispose(bodyGeos, armorMat, true));
-
-  // 몸통 발광 부품 통합 (가슴 빛줄 + 바이저 + 노즐 링 -> 1 Draw Call)
-  const glowGeos = [
-    bakeColorGeo(new THREE.BoxGeometry(0.22, 0.04, 0.02), 0xffffff, 0, 1.36, 0.27),
-    bakeColorGeo(new THREE.BoxGeometry(0.16, 0.03, 0.02), 0xffffff, 0, 1.28, 0.25),
-    bakeColorGeo(new THREE.CylinderGeometry(0.192, 0.192, 0.07, 20, 1, true, -1.1, 2.2), 0xffffff, 0, 1.72, 0),
-    bakeColorGeo(new THREE.TorusGeometry(0.085, 0.02, 6, 12), 0xffffff, -0.14, 0.9, -0.4, 1, 1, 1, Math.PI / 2),
-    bakeColorGeo(new THREE.TorusGeometry(0.085, 0.02, 6, 12), 0xffffff, 0.14, 0.9, -0.4, 1, 1, 1, Math.PI / 2),
-  ];
-  for (const gg of glowGeos) gg.deleteAttribute('color');
-  g.add(mergeDispose(glowGeos, glowMat, false));
-
-  // 제트팩 불꽃 + 포인트 라이트
+  const armor = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .39, metalness: .44 });
+  const glow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+  const navy = 0x233756, joint = 0x101927, steel = 0x557298, ice = 0xc4d5df, glass = 0x06101e;
+  const cyan = 0x62f5ff, white = 0xdaffff, orange = 0xff8444;
+  const sides = [-1, 1];
+  // A continuous pressure suit under overlapping breast, waist and pelvic shells.
+  g.add(shell(armor, (band, plate) => {
+    band(joint, [[.80,.14,.105],[.94,.185,.13],[1.1,.137,.105],[1.42,.244,.135],[1.51,.17,.11],[1.61,.082,.08]]);
+    band(navy, [[.805,.125,.125],[.93,.193,.142],[.995,.174,.126]]);
+    band(steel, [[.967,.195,.139],[1.007,.188,.142]]);
+    plate(joint,.129,.022,[-.062,.95,.062,.95,.079,1.01,-.079,1.01]);
+    for (let i=0; i<3; i++) {
+      const y=1.013+i*.074, w=.139+i*.016;
+      band(i === 2 ? steel : navy, [[y,w,.13],[y+.058,w+.025,.154],[y+.074,w+.015,.14]]);
+    }
+    band(navy, [[1.205,.188,.14],[1.359,.265,.18],[1.457,.27,.147],[1.531,.148,.127]]);
+    band(steel, [[1.51,.124,.122],[1.55,.146,.141],[1.57,.117,.123]]);
+    // Faceted helmet with a smoked wraparound lens, chin guard and floating brow.
+    band(navy, [[1.566,.079,.09,.02],[1.622,.127,.136,.01],[1.753,.147,.149],[1.828,.114,.119,-.009],[1.858,.063,.079,-.01]],12);
+    band(glass, [[1.632,.114,.143,.018],[1.733,.149,.163,.014],[1.76,.144,.154,.012]],12);
+    band(steel, [[1.756,.151,.168,.009],[1.78,.14,.152,.006]],12);
+    plate(steel,.129,.041,[-.066,1.654,.066,1.654,.032,1.579,-.032,1.579]);
+    // Split dorsal fan housings. The long edges and vents face the chase camera.
+    band(joint, [[1.05,.13,.088,-.143],[1.433,.22,.099,-.158],[1.507,.155,.079,-.14]]);
+    for (const s of sides) {
+      plate(ice,.121,.071,[.009,1.424,.21,1.485,.24,1.396,.16,1.304,.041,1.277],s,.78);
+      plate(navy,.098,.086,[.02,1.463,.104,1.532,.215,1.489,.20,1.46,.018,1.401],s);
+      plate(steel,.096,.051,[.067,1.648,.136,1.712,.111,1.609,.052,1.58],s);
+      band(steel,[[1.64,.019,.039,0,s*.138],[1.745,.022,.056,0,s*.138]]);
+      band(navy, [[1.012,.081,.084,-.236,s*.119],[1.36,.13,.115,-.213,s*.139],[1.54,.102,.085,-.183,s*.163]]);
+      plate(ice,-.233,-.079,[.169,1.072,.242,1.352,.268,1.565,.19,1.532,.142,1.324],s,.8);
+      plate(steel,-.256,-.084,[.045,1.212,.121,1.153,.175,1.487,.047,1.4],s);
+      for (let j=0; j<3; j++) {
+        const y=1.25+j*.047;
+        plate(joint,-.339,-.007,[.067,y,.124,y+.033,.124,y+.055,.067,y+.022],s);
+      }
+      band(joint, [[.939,.085,.085,-.245,s*.122],[1.074,.091,.091,-.24,s*.122]]);
+      band(steel, [[.96,.088,.088,-.245,s*.122],[.993,.081,.081,-.245,s*.122]]);
+    }
+  }));
+  g.add(shell(glow,(band,plate)=>{
+    band(cyan,[[1.696,.144,.108,.076],[1.714,.145,.11,.076]],12);
+    for (const s of sides) {
+      plate(white,.177,.009,[0,1.696,.066,1.702,.066,1.718,0,1.717],s);
+      plate(cyan,.19,.008,[.026,1.389,.185,1.437,.167,1.413,.033,1.369],s);
+      plate(cyan,-.258,-.037,[.015,1.159,.031,1.187,.031,1.417,.015,1.43],s);
+      plate(orange,-.315,-.008,[.193,1.365,.226,1.39,.222,1.355,.188,1.328],s);
+      band(cyan,[[.938,.083,.083,-.245,s*.122],[.953,.088,.088,-.245,s*.122]]);
+    }
+  }));
   const flames = [];
-  const flameGeo = new THREE.CylinderGeometry(0, 0.08, 1, 10, 1, true);
-  flameGeo.rotateX(Math.PI);
-  flameGeo.translate(0, -0.5, 0);
-  for (const s of [-1, 1]) {
-    const f = new THREE.Mesh(flameGeo, flameMat);
-    f.position.set(s * 0.14, 0.88, -0.4);
-    g.add(f);
-    flames.push(f);
+  const plume = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending });
+  const jet = shell(plume, band => band(white,[[-1,.002,.002],[-.27,.048,.048],[-.07,.081,.081],[0,.06,.06]]));
+  // A colour-only fade leaves black spikes over the transparent sky.
+  const { position } = jet.geometry.attributes;
+  const rgba = new Float32Array(position.count * 4);
+  for(let i=0;i<position.count;i++) {
+    const f=1+position.getY(i);
+    rgba.set([f**6, .86*f*f, 1, f**3], 4*i);
   }
-  const light = new THREE.PointLight(0x5ff3ff, 0, 12);
-  light.position.set(0, 0.6, -0.4);
-  g.add(light);
+  jet.geometry.setAttribute('color', new THREE.Float32BufferAttribute(rgba,4));
+  for(const s of sides) {
+    const f = s < 0 ? jet : jet.clone();
+    f.position.set(s*.122,.94,-.245); g.add(f); flames.push(f);
+  }
+  const light = new THREE.PointLight(0x5ff3ff,0,6);
+  light.position.set(0,.72,-.26); g.add(light);
 
-  // 팔다리 (어깨,엉덩이 피벗 유지 + 각 팔다리 1 Draw Call + 발광 띠)
-  const limb = (len, rad, guard) => {
+  function limb(s, arm) {
     const p = new THREE.Group();
-    const lg = [
-      bakeColorGeo(capsuleGeo(rad, len, 3, 10), NAVY, 0, -len / 2 - rad, 0),
-      bakeColorGeo(new THREE.CylinderGeometry(rad * 1.25, rad * 1.1, len * 0.45, 10), SILVER, 0, -len * 0.75, 0),
-    ];
-    if (guard) lg.push(bakeColorGeo(new THREE.BoxGeometry(rad * 2.4, 0.1, rad * 3.2), DARK, 0, -len - rad * 2 + 0.03, 0.04));
-    p.add(mergeDispose(lg, armorMat, true));
-    const ringGeo = new THREE.TorusGeometry(rad * 1.15, 0.015, 6, 12);
-    ringGeo.rotateX(Math.PI / 2);
-    ringGeo.translate(0, -len - rad * 0.4, 0);
-    const ring = new THREE.Mesh(ringGeo, glowMat);
-    ring.castShadow = false;
-    p.add(ring);
-    return p;
-  };
-  const la = limb(0.48, 0.08, false), ra = limb(0.48, 0.08, false), ll = limb(0.6, 0.105, true), rl = limb(0.6, 0.105, true);
-  la.position.set(-0.36, 1.42, 0);
-  ra.position.set(0.36, 1.42, 0);
-  ll.position.set(-0.14, 0.86, 0);
-  rl.position.set(0.14, 0.86, 0);
-  g.add(la, ra, ll, rl);
+    p.position.set(s * (arm ? .283 : .115), arm ? 1.435 : .893, 0);
+    p.add(shell(armor, (band,plate)=>{
+      if (arm) {
+        band(joint,[[-.666,.048,.055,.065],[-.325,.071,.067],[0,.083,.096]]);
+        band(steel,[[-.278,.071,.081],[-.113,.096,.093]]);
+        band(navy,[[-.15,.111,.126],[-.007,.12,.131],[.071,.091,.105]]);
+        band(ice,[[-.062,.137,.146],[.017,.132,.148],[.088,.071,.095]]);
+        band(steel,[[-.558,.064,.07,.042],[-.405,.092,.09,.02],[-.343,.073,.082]]);
+        plate(ice,.077,.038,[-.06,-.375,.066,-.38,.039,-.534,-.04,-.515],s);
+        band(joint,[[-.74,.041,.047,.081],[-.683,.056,.075,.074],[-.597,.051,.056,.05]]);
+        band(steel,[[-.705,.021,.028,.109,-.045*s],[-.64,.027,.035,.11,-.041*s]],6);
+        plate(steel,.135,.009,[-.035,-.65,.043,-.645,.042,-.692,-.034,-.689],s);
+        plate(navy,-.086,-.02,[-.057,-.392,.066,-.402,.046,-.507,-.039,-.507],s);
+      } else {
+        band(joint,[[-.809,.068,.076],[-.487,.085,.088],[-.183,.106,.119],[0,.102,.12]]);
+        band(navy,[[-.402,.084,.089],[-.13,.113,.123],[-.065,.095,.108]]);
+        plate(steel,.077,.047,[-.075,-.17,.095,-.124,.074,-.323,-.045,-.381],s);
+        band(steel,[[-.771,.079,.088],[-.557,.103,.121,-.01],[-.485,.084,.091]]);
+        plate(navy,-.078,-.045,[-.079,-.148,.09,-.151,.064,-.353,-.063,-.304],s);
+        plate(joint,-.095,-.035,[-.064,-.529,.068,-.541,.036,-.679,-.026,-.703],s);
+        plate(ice,.072,.062,[-.082,-.407,.071,-.39,.083,-.48,.007,-.534,-.08,-.485],s);
+        plate(navy,.074,.046,[-.078,-.52,.069,-.549,.043,-.734,-.049,-.721],s);
+        band(joint,[[-.893,.096,.154,.052],[-.859,.098,.155,.052],[-.786,.079,.096,.009]]);
+        band(navy,[[-.852,.099,.156,.054],[-.81,.093,.14,.052],[-.766,.078,.092,.014]]);
+      }
+    }));
+    p.add(shell(glow, (band, plate) => {
+      const [y,w,d,z] = arm ? [-.58,.061,.067,.049] : [-.755,.083,.095,0];
+      if (!arm) plate(orange,-.125,-.005,[-.04,-.219,.03,-.245,.03,-.262,-.04,-.235],s);
+      band(cyan,[[y,w,d,z],[y+.015,w,d,z]]);
+    }));
+    g.add(p); return p;
+  }
+  const la=limb(-1,true), ra=limb(1,true), ll=limb(-1,false), rl=limb(1,false);
   g.userData = { la, ra, ll, rl, flames, light, suit: true };
   setThrust(g, 0);
   return g;
@@ -125,7 +181,7 @@ export function setThrust(g, k, t = 0) {
     const f = u.flames[i];
     f.visible = k > 0.02;
     const L = (0.25 + k * 1.3) * (0.9 + 0.1 * Math.sin(t * 40 + f.position.x * 50));
-    f.scale.set(0.8 + k * 0.6, L, 0.8 + k * 0.6);
+    f.scale.set(0.71 + k * 0.29, L, 0.71 + k * 0.29);
   }
-  u.light.intensity = k * 6;
+  u.light.intensity = k * 2.8;
 }

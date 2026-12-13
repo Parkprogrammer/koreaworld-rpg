@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { followingBrake, steeringLimit, turnClearance } from '../public/traffic-ext/autopilot.js';
-import { signalPhaseState, createTrafficManager } from '../src/traffic/index.js';
+import { signalPhaseState, signalFlash, SIGNAL_FLAG, SIGNAL_VEH, createTrafficManager } from '../src/traffic/index.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
 import { setFleetSpecs, FleetSpecs } from '../src/fleet/specs.js';
@@ -220,13 +220,27 @@ try {
     let busT = 0, alT = 0, t = 0, n = 0, off = 0, walk = 0, ovl = 0, latSum = 0, latMax = 0, jerk = 0, prevSt = 0, reds = 0, crosses = 0, stopped = 0, hard = 0, prevV = 0, errs = 0, maxLatAcc = 0;
     let arrived = false, prevK = -1, prevEdge = 0, dist = 0;
     const dt = 1 / 30, T0 = traffic.getSignalState().simTime;
+    // 교차 방향 차량이 모두 적색이어도 대각선 보행 신호(점멸 포함)가 끝나야 우회전한다.
+    const clear = phase => traffic.apm.X.crossClear([0, 0, 1, 0, phase - T0, 0, SIGNAL_FLAG.DIAGONAL | SIGNAL_FLAG.PED_LIGHT], 1);
+    assert.equal(clear(2), false, '교차 방향 직진 중');
+    assert.equal(clear(20), true, '차량과 보행자 모두 적색');
+    assert.equal(clear(44), false, '대각선 횡단 중');
+    assert.equal(clear(50), false, '대각선 보행 신호 점멸 중');
     const ovSet = new Set();
     const why = {};
     const hb = {};
     const cap = Math.max(900, route / 2.8); // 평균 10 km/h(서울 도심 막힘 포함)까지 기다린다
     for (let k = 0; k < 30 * cap; k++) {
-      const bx = car.pos.x, bz = car.pos.z, bv = car.speed;
+      const bx = car.pos.x, bz = car.pos.z, bv = car.speed, prevRor = AP.rorK;
       try { traffic.update(dt, st.pos, car.pos, { active: [], crowd: [] }); } catch (err) { errs++; if (errs < 3) console.log(name, 'update threw', err.message); }
+      // 적색 우회전 허용 순간을 본다. 강남역에서는 2초 정지만 확인하고 직진 SUV 앞에 진입했다.
+      if (AP.rorK >= 0 && AP.rorK !== prevRor) {
+        const e = AP.path[AP.rorK];
+        if (e && AP.rorL === G.lights[e.el]) {
+          const cross = signalPhaseState(AP.rorL, traffic.getSignalState().simTime, 1 - e.ea, {});
+          assert.ok(cross.veh === SIGNAL_VEH.RED && !cross.ped && !signalFlash(), name + ' 적색 우회전 직전 교차 방향 신호');
+        }
+      }
       const pushed = Math.hypot(car.pos.x - bx, car.pos.z - bz) > 0.02 || car.speed !== bv;
       if (!traffic.autopiloting) { arrived = AP.done === 1; break; }
       const px = car.pos.x, pz = car.pos.z;

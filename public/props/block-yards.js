@@ -18,6 +18,7 @@
 import { make as makeGrounds } from './apt-grounds.js';
 import { make as makeLots } from './apt-lots.js';
 import { make as makeSchools } from './school-yards.js';
+import { TERMINALS } from '../traffic-ext/terminals.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
   const { max: Mmax, min: Mmin, floor: Mfloor, round: Mround, hypot: Mhypot, atan2: Matan2, abs: Mabs, sqrt: Msqrt, ceil: Mceil, PI } = Math;
@@ -27,7 +28,7 @@ export function make(L) {
   // 아파트 마당은 그 모듈 배치 그대로(apt-grounds placeSteps, apt-lots 구역 원)
   const AG = makeGrounds(L), AL = makeLots(L), SY = makeSchools(L);
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
-  const C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BIGG = 1500, PAR = 28, LSP = 16;
+  const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
   //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
   // ex = [[x, z, 반경]](뺄 둘레), parks = [[x0, z0, x1, z1, 고리(세계 x, z, ...)]](뺄 공원 면)
@@ -36,8 +37,8 @@ export function make(L) {
   // parkLights = 4. 녹지 공원 가로등 LSP m마다(기본 22 m), BIGG칸 이상 녹지는 ±PAR m 나란한 길 더(런타임 층은 켬, 기본 끔)
   // plazas = 5. 돌 광장(덮개 6) 화분 나무,의자,가로등 + 6. 작은 잔디 조각 연석(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로)
   // lots = 농경지 덮개(11) 빈 땅도 녹지로(4. lot: 나무 줄,울타리; 런타임 층은 켬, 기본 끔이라 예전 호출은 예전 녹지 그대로)
-  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false }) {
-    const out = [], benchQ = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
+  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [] }) {
+    const out = [], benchQ = [], pend = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, bays: [], lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
     // 1. 막힘 칸과 거리(m, chamfer 2 / 2.83)
@@ -108,8 +109,16 @@ export function make(L) {
       let sxx = 0, szz = 0, sxz = 0;
       for (const q of cells) { const dx = x0 + (q % n + 0.5) * G - cx, dz = z0 + (Mfloor(q / n) + 0.5) * G - cz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
       const th = 0.5 * Matan2(2 * sxz, sxx - szz), ux = Math.cos(th), uz = Math.sin(th), vx = -uz, vz = ux;
-      rec.yards.push({ x: cx, z: cz, cells: cells.length });
-      yield* layout(id, cx, cz, ux, uz, vx, vz, wide);
+      pend.push([id, cx, cz, ux, uz, vx, vz, wide, cells.length]);
+    }
+    // [BLDG-A] V70 for each intercity bus terminal (traffic-ext/terminals.js, approximate places) the largest yard of 100+ cells whose
+    //   centre is within TERM_R m (the coach lot is the widest open ground there) is its coach yard: coach bays instead of car stalls (coachLayout); yards are laid out after all are found
+    const coachIds = new Set();
+    for (const [a, b] of terms) { let bi = null, bn = 99; for (const q of pend) if (q[8] > bn && Mhypot(a - q[1], b - q[2]) < TERM_R) { bn = q[8]; bi = q[0]; } if (bi !== null) coachIds.add(bi); }
+    for (const [id, cx, cz, ux, uz, vx, vz, wide, nc] of pend) {
+      const coach = coachIds.has(id);
+      rec.yards.push({ x: cx, z: cz, cells: nc, coach });
+      yield* (coach ? coachLayout : layout)(id, cx, cz, ux, uz, vx, vz, wide);
     }
     // [BLDG-A] V68 줄 끝 의자는 모든 마당 칸을 놓은 뒤에 둔다: 의자(가운데, 길이 양끝 0.8 m)가 어느 마당의 칸(2.5 × 5 m + 0.3 m)에든 들면 없음.
     //   이웃 마당 칸이나 같은 줄 다음 칸 묶음(막힌 칸 하나 건너, 나중에 놓임) 위에 의자가 섰음(gpu-a shots-1214-c 창원 상남 35.2245,128.6822 /
@@ -141,6 +150,37 @@ export function make(L) {
       f.unshift(fid); f[1] = wide;
     });
     const nY = out.length;
+    // [BLDG-A] V70 terminal coach yard (estimated, no bay data): single rows of bays 3.6 m wide (u) and 13 m deep (v), rows 34 m apart
+    //   (21 m aisles for the coaches to turn, grid offset that fits most bays), 2+ bays in a run; bay lines (13 m, white), a kerb platform 1.6 m wide behind each run
+    //   (0.15 m high, kerb grey), bays in rec.bays [{ x, z, y, yaw }] (coach nose to the aisle), handed to traffic as '#bays'
+    function* coachLayout(id, cx, cz, ux, uz, vx, vz, wide) {
+      const W = (u, v) => [cx + ux * u + vx * v, cz + uz * u + vz * v];
+      let umin = Infinity, umax = -Infinity, vmin = Infinity, vmax = -Infinity;
+      for (const q of wide) { const dx = x0 + (q % n + 0.5) * G - cx, dz = z0 + (Mfloor(q / n) + 0.5) * G - cz, u = dx * ux + dz * uz, v = dx * vx + dz * vz; umin = Mmin(umin, u); umax = Mmax(umax, u); vmin = Mmin(vmin, v); vmax = Mmax(vmax, v); }
+      const inY = (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i >= 0 && j >= 0 && i < n && j < n && yardOf[j * n + i] === id; };
+      const yaw = Matan2(ux, uz), byaw = Matan2(vx, vz);
+      const box = (u, v, y, s, col) => { const [x, z] = W(u, v); out.push({ x, y, z, yaw, s, col }); };
+      const gy = (u, v) => { const [x, z] = W(u, v); return H(x, z); };
+      // bay fits: 7 points (centre, corners 0.2 m in, mid ends) in the yard, 1 m from blocked cells, centre 2.5 m
+      const rowOk = ra => { const ok = []; for (let u = Mfloor(umin / 3.6) * 3.6; u <= umax; u += 3.6) { const pts = [[u + 1.8, ra], [u + 0.2, ra - 6.3], [u + 3.4, ra - 6.3], [u + 0.2, ra + 6.3], [u + 3.4, ra + 6.3], [u + 1.8, ra - 3.2], [u + 1.8, ra + 3.2]].map(([a, b]) => W(a, b)); ok.push([u, pts.every(([x, z]) => inY(x, z) && dAt(x, z) >= 1) && dAt(...pts[0]) >= 2.5]); } return ok; };
+      const runsOf = ok => { const R = []; for (let a = 0; a < ok.length;) { if (!ok[a][1]) { a++; continue; } let b = a; while (b + 1 < ok.length && ok[b + 1][1]) b++; if (b - a + 1 >= 2) R.push([ok[a][0], b - a + 1]); a = b + 1; } return R; };
+      // row grid: the offset (0 to 32 m by 4) that fits the most bays
+      let best = null;
+      for (let off = 0; off < 34; off += 4) {
+        const rows = [];
+        for (let v0 = Mfloor((vmin - 0.5 - off) / 34) * 34 + off; v0 <= vmax; v0 += 34) rows.push([v0 + 6.5, runsOf(rowOk(v0 + 6.5))]);
+        const nb = rows.reduce((a, [, R]) => a + R.reduce((p, [, c]) => p + c, 0), 0);
+        if (!best || nb > best.nb) best = { nb, rows };
+      }
+      yield;
+      for (const [ra, R] of best.rows) for (const [uA, cnt] of R) {
+        for (let k = 0; k <= cnt; k++) { const u = uA + k * 3.6; box(u, ra, Mmax(gy(u, ra - 6.5), gy(u, ra + 6.5)) + 0.03, [13, 0.02, 0.12], LINE); rec.lines++; }
+        for (let k = 0; k < cnt; k++) { const u = uA + k * 3.6 + 1.8, [x, z] = W(u, ra); rec.bays.push({ x, z, y: H(x, z) + 0.03, yaw: byaw }); }
+        // kerb platform behind the run, where it stays in the yard
+        const L = cnt * 3.6, um = uA + L / 2, [px, pz] = W(um, ra - 7.3);
+        if (inY(px, pz) && dAt(px, pz) >= 0.8) box(um, ra - 7.3, Mmax(gy(uA, ra - 7.3), gy(uA + L, ra - 7.3)) + 0.075, [1.6, 0.15, L], CURB);
+      }
+    }
     function* layout(id, cx, cz, ux, uz, vx, vz, wide) {
       const W = (u, v) => [cx + ux * u + vx * v, cz + uz * u + vz * v];
       let umin = Infinity, umax = -Infinity, vmin = Infinity, vmax = -Infinity;
@@ -529,11 +569,14 @@ export function make(L) {
           const A = c.instanceMatrix.array;
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
-        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true }), ud = scene?.userData;
+        const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
+        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
-          for (const q of A.keys()) { if (!q.endsWith('#yards')) continue; const [a, b] = q.slice(0, -6).split(',').map(Number); if (Mhypot(a - ctx.tx, b - ctx.tz) * 500 > 3000) A.delete(q); }
+          // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)
+          for (const q of A.keys()) { if (!q.endsWith('#yards') && !q.endsWith('#bays')) continue; const [a, b] = q.slice(0, q.lastIndexOf('#')).split(',').map(Number); if (Mhypot(a - ctx.tx, b - ctx.tz) * 500 > 3000) A.delete(q); }
           A.set(ctx.tx + ',' + ctx.tz + '#yards', placeSteps.last.stalls); ud.aptStallsV = (ud.aptStallsV | 0) + 1;
+          if (placeSteps.last.bays.length) A.set(ctx.tx + ',' + ctx.tz + '#bays', placeSteps.last.bays.map(b => ({ ...b, k: 11 }))); else A.delete(ctx.tx + ',' + ctx.tz + '#bays');
         }
         return out;
       },

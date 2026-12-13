@@ -6,7 +6,7 @@
 //     이동 시간만큼 시계를 앞당긴다. 사용자가 직접 방향키를 누르거나 폰 조이스틱을 잡으면 꺼진다.
 //   생각 말풍선: 지금 활동, 다음 일정, 날씨, 가족, 친구 관계로 시민의 속마음을 30초마다 3초 동안 보여 준다.
 // 문구와 수치: public/data/npc/life.json
-import { SECONDS_PER_HOUR } from './daily-life.js';
+import { SECONDS_PER_HOUR, hourSeconds } from './daily-life.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
 const D = globalThis.document, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'];
 const fill = (s, v) => s.replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
@@ -158,7 +158,7 @@ export async function create({ g, ui, coll, toast, find, active }) {
     if (!q.t) return strollStart(me, q.do?.far ? 60 : 30, q.do?.far ? 160 : 80);
     const d = hypot(q.t.x - p.x, q.t.z - p.z);
     // 1.2 km 안은 걷는다(서울 시민 도보 통행 대부분이 이 안). 운동, 산책, 반려견 산책 칸은 걷는 것이 그 일이라 타지 않는다
-    const late = /commute|work/.test(c.b[2]) && d > 400 && d / 1.4 > (c.b[1] - c.h) * SECONDS_PER_HOUR;
+    const late = /commute|work/.test(c.b[2]) && d > 400 && d / 1.4 > (c.b[1] - c.h) * hourSeconds();
     if ((d > A.walkR || late) && !/exercise_run|park_leisure|dog_walk/.test(c.b[2])) return ride(me, q, c, d);
     walkTo(me, q.t.x, q.t.z, q.t.r, () => doIt(me, c));
   }
@@ -219,7 +219,7 @@ export async function create({ g, ui, coll, toast, find, active }) {
     if (D0.stroll) { if (D0.fx) me.fin = () => { fire(D0.fx, { icon: '🏃' }); if (me.q.plan) c.fin?.(); }; return strollStart(me, 25, 70); }
     // 잠들거나 일하는 동안은 집이나 일터 주변을 무작위로 맴돌지 않는다.
     if (c.sleeping || c.b[2] === 'work_focus') {
-      me.ph = 'stay'; me.left = max(1, (c.b[1] - c.h) * SECONDS_PER_HOUR);
+      me.ph = 'stay'; me.left = max(1, (c.b[1] - c.h) * hourSeconds());
       me.t = Infinity; me.say = null;
       return;
     }
@@ -233,6 +233,9 @@ export async function create({ g, ui, coll, toast, find, active }) {
   return {
     owns: act => on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),
     step(dt, c) {
+      // 같은 근무/수면 구간에 접속하거나 나가도 남은 대기 시간의 단위를 다시 맞춘다.
+      if (task?.ph === 'stay' && task.t === Infinity && last?.online !== c.online)
+        task.left = max(1, (c.b[1] - c.h) * hourSeconds());
       if (task && last?.sleeping !== c.sleeping && task.ph !== 'do') {
         W.stop(); task = null; WL.cur = null; decT = 0;
       }

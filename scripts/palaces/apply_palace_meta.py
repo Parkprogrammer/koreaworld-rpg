@@ -94,6 +94,10 @@ TC_PATH = os.path.join(ROOT, 'public/data/landmark-tree-clear.json')
 TC_TAG = '궁역 전각 '  # 서울 밖 kr- 궁역: 전각 자리 수목 제외 원 (전국 청크 숲 나무가 지붕을 뚫지 않게)
 
 
+# 만든 쪽 지면 평면과 런타임 지면 평면 차로 맞추는 궁궐 히어로(src/landmarks/index.js fitTilt, public/props/landmark-ground.js prepare fitTilt): gpu-a shots-1214-h 수원 1
+FIT_TILT = {'palace-kr-hwaseong-haenggung'}
+
+
 def tree_circles(pid, d, label):
     out = []
     for b in d['buildings']:
@@ -146,7 +150,7 @@ def main():
             heroes[-1].update(exclusionRadius=1, est=True)
         dem[hid] = d['demY']
         if pid.startswith('kr-') and not pid.startswith('kr-hanok-'): circles += tree_circles(pid, d, name)  # 한옥마을은 원이 너무 많아 뺌
-        metas.append({'id': hid, 'r': round(r), 'far': True, 'near': round(700 + r), 'approxDims': True,
+        metas.append({'id': hid, 'r': round(r), **({'fitTilt': 1} if hid in FIT_TILT else {}), 'far': True, 'near': round(700 + r), 'approxDims': True,
                       'glb': f'models/heroes/{hid}.glb', 'ry': 0, 'emissiveNight': 1.5, 'coll': m['coll']})
         shapes = []
         for f in m['far']:
