@@ -19,6 +19,8 @@ import { make as makeGrounds } from './apt-grounds.js';
 import { make as makeLots } from './apt-lots.js';
 import { make as makeSchools } from './school-yards.js';
 import { TERMINALS } from '../traffic-ext/terminals.js';
+// 역 광장 줄(ex 반경, station-plazas.js는 import 없음)
+import { STATIONS } from './station-plazas.js';
 import { PALACE_LANTERNS } from './palace-lanterns-data.js';
 // [BLDG-B] palace lanterns (heritage-sites.js lanternSteps, palace-lanterns-data.js): no lamp of this layer within LANT_CLR m of one (gpu-a
 //   shots-1214-r: Suwon Hwaseong Haenggung plaza had 45 to 75 lamps within 80 m at 20 h: 41 lanterns round the palace halls and up to 37
@@ -604,6 +606,8 @@ export function make(L) {
     let nx = (bz - az) / L, nz = -(bx - ax) / L; if (((ax + bx) / 2 - r[1]) * nx + ((az + bz) / 2 - r[2]) * nz < 0) { nx = -nx; nz = -nz; }
     const d = Mmax(6, ...(r[9] || [])) / 2; return [(ax + bx) / 2 + nx * d, (az + bz) / 2 + nz * d, Mhypot(L / 2, d) + 3];
   };
+  // [BLDG-D 86] 역 광장 비울 원(public/props/station-plazas.js STATIONS 중 ex가 있는 줄, 익산): [x, z, ex]
+  const plazaEx = O => O ? STATIONS.filter(s => s.ex).map(s => [(s.lon - O.lon) * O.kx, -(s.lat - O.lat) * O.kz, s.ex]) : [];
   const exOf = ([ktx, lots, rest, halls]) => [...(ktx?.s || []).map(q => [q[1], q[2], 300]), ...(lots?.sites || []).map(q => [q[2], q[3], 300]), ...(rest?.sites || []).map(q => [q.o[0], q.o[1], 250]), ...(halls?.s || []).map(hallEx)];
   const create = o => {
     const { scene } = o, H = o.heightAt, st = o.streamer, mk = AL.circlesOf(o);
@@ -611,7 +615,7 @@ export function make(L) {
     if (!parks) import('./small-parks-data.js').then(m => { parks = parksOf(m.SMALL_PARKS); }).catch(() => { parks = []; });
     if (!ex) {
       const get = u => fetch(new URL(u, import.meta.url)).then(r => (r.ok ? r.json() : null)).catch(() => null);
-      Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json'), get('../props-ext/station-halls.json')]).then(a => { ex = exOf(a); });
+      Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json'), get('../props-ext/station-halls.json')]).then(a => { ex = [...exOf(a), ...plazaEx(o.manifest?.origin)]; });
     }
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     // 땅 위 선로 질의(railways.js scene.userData.railNear: segs(x0, z0, x1, z1), version 0 = 아직 안 채움). 처음 RAIL_WAIT ms까지만 채워지길 기다림
@@ -696,5 +700,5 @@ export function make(L) {
     };
   };
   // lotCircles: apt-lots 구역 원 [[x, z, r]](예전 ex 형식, 검사용; 런타임은 원 전체 대신 mk로 apt-lots 실제 소품만 뺌)
-  return { placeSteps, place: o => run(placeSteps(o)), exOf, parksOf, lotCircles: o => AL.circlesOf(o).map(c => [c.x, c.z, c.r]), create };
+  return { placeSteps, place: o => run(placeSteps(o)), exOf, plazaEx, parksOf, lotCircles: o => AL.circlesOf(o).map(c => [c.x, c.z, c.r]), create };
 }

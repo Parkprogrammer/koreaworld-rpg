@@ -298,6 +298,10 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.passCard) { const v = cd.passCard(); addCard(v.got, v.title, v.desc, []); }
         // 팽이치기: 지방 도시 광장,인도와 얼음판, 도시마다 가장 오래 돈 팽이
         if (cd.topCard) { const v = cd.topCard(); addCard(v.got, v.title, v.desc, []); }
+        // 바람개비: 지방 도시 바닷가,강변,언덕 위 공원에서 바람을 안고, 도시마다 가장 빨리 돈 rpm
+        if (cd.pinwheelCard) { const v = cd.pinwheelCard(); addCard(v.got, v.title, v.desc, []); }
+        // 투호: 지방 도시 명소 마당에서 화살 10개, 도시마다 가장 높은 점수
+        if (cd.tuhoCard) { const v = cd.tuhoCard(); addCard(v.got, v.title, v.desc, []); }
         if (cd.festCard) { const f = cd.festCard(P.x, P.z); addCard(f.got, f.title, f.desc, f.go ? [['🎉 지금 축제로', () => { toggle(false); f.go(); }]] : []); }
         if (cd.marketCard) { const m = cd.marketCard(P.x, P.z); addCard(m.got, m.title, m.desc + (m.haggle || ''), m.go ? [['🧺 가장 가까운 장으로', () => { toggle(false); m.go(); }]] : []); }
         // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차
