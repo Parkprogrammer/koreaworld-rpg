@@ -287,7 +287,7 @@ export function createNpcManager(
     // [BLDG-B] beach promenade walks (regional-crowd.js promChains): lanes along the promenade lines, park zone, pedestrian way (class 6)
     if (reg && promL?.length) {
       const okW = (x, z) => rfA(x, z) <= -1e8 && coverAt(x, z) !== 3 && coll.kindAt?.(x, z) !== 1;
-      for (const c of promM.promChains(promL, tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
+      for (const c of promM.promChains(promL, tx, tz, CS, okW, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 3, v: promM.PROM_V, zn: 'park', pr: c.plain ? 0 : 1, n0: [], n1: [] });
     }
     const net = { tx, tz, pk, chs, ls: '' };
     if (!slow) chunkNets.set(k, net);
@@ -711,7 +711,13 @@ export function createNpcManager(
       // the candidates spread evenly over the 500 m chunk, so a 64 ceiling put about 5 within 80 m of the player whatever the level
       // (gpu-a shots-1214-c: 0 to 3 citizens within 80 m at 21:00); with more candidates the nearest-first fill below (still bounded by
       // the people-in-view cap rc.cap) takes them closer in
-      const [ws, tot] = promW(net, ...netFlow(net.chs, fh, wKey)), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0)) : 1), floor(tot * .72 * mixAt(net)));
+      // [BLDG-B] let: nCr is raised to the visit site floor below
+      let [ws, tot] = promW(net, ...netFlow(net.chs, fh, wKey)), nCr = min((rc ? 64 : 32) * min(2, pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? min(2, max(1, rc.f)) * (1 + (rc.nightW || 0)) : 1), floor(tot * .72 * mixAt(net)));
+      // [BLDG-B] the least walkers a net inside a visitor site gets (regional-crowd.js VISIT_SITES dayN, nightN; floorAt at each
+      // chain's middle): the largest floor x the share of the net's chains inside a site
+      let vf = 0;
+      if (rc && regC?.floorAt) { let k = 0; for (const c of net.chs) { const f = regC.floorAt(c.x, c.z, h, wkEnd); if (f) { k++; vf = max(vf, f); } } vf = Math.round(vf * k / net.chs.length); }
+      nCr = max(nCr, vf);
       lastDem.push(nCr);
       if (nCr <= 0) continue;
       const [cGu, gPool] = poolFor(mid(net.tx), mid(net.tz), curGu), [wsP, totP] = regCh(net) ? isoW(net.chs, ws) : [ws, tot];
@@ -1277,10 +1283,11 @@ export function createNpcManager(
       regC = m.createRegionalCrowd(d.MARKET_DATA, (la, lo) => [toX(lo), toZ(la)]); lastKey = '';
       // promenade lines for the beach walks; the chunk nets built before they came are built again (chunkNets cleared)
       // [BLDG-B] and the hill park trails (props/hill-walks.json, regional-crowd.js HILL_WALKS)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw]) => {
+      // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
-        promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 }))].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}) })));
+        promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}) })));
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
