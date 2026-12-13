@@ -603,6 +603,10 @@ export const wetSpeed = (mode, live = null) => {
   if (live && (live.visM != null && live.visM < HARD_SPEED.visM || mode === 'snow' && live.snowDepthM >= HARD_SPEED.snowM)) return HARD_SPEED.k;
   return WET_SPEED[mode] ?? 1;
 };
+// 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
+// 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
+export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
+export const snowRoads = (wd = weekday(), mode = globalThis.__game?.weather?.mode) => mode !== 'snow' ? 1 : wd === 0 || wd === 6 ? SNOW_ROADS.we : SNOW_ROADS.wd;
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };

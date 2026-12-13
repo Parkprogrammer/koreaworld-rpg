@@ -2843,6 +2843,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     // [BLDG-B] Seollal and Chuseok holidays: emptier city roads (traffic-ext/regional.js lunarRoads, estimated)
     if (RX?.lunarRoads) dn *= RX.lunarRoads(krN > 0);
+    // 눈 오는 날 통행량이 준다 (regional.js snowRoads: 평일 0.942, 주말 0.887)
+    if (RX?.snowRoads) dn *= RX.snowRoads();
     { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.liveOn ? W.liveData : null) : 1; }
     // [BLDG-A] V36 regional night buses: 23:00 to 05:00 only the night lines (krNR) and RX.NIGHT_BUS_N buses run
     nbOn = krN > 0 && !!krNR?.size && !!RX?.nightBus?.(rushH);
