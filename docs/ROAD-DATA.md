@@ -14,6 +14,8 @@
 
 원자료는 raw/ 아래에 별도 보관한다. 공개 저장소나 게임에 넣기 전에 출처 표기, 재배포와 가공 허용 범위를 확인한다.
 
+저장소의 [정밀도로지도 변환기 안내](NGII-HDMAP-GUIDE.md)를 참고해 raw/ngii-hdmap/ 아래에 원본을 풀고 `node scripts/import-ngii-hdmap.mjs`를 실행한다. 현재 A1, A2, B2, B3, C1을 읽는다. A3와 C3는 추후 대조용으로 보관한다. JSON 변환 후에도 게임 노면과의 정합 및 주행 검증이 필요하다.
+
 ## 공개 도로망 재현
 
 [Geofabrik 대한민국](https://download.geofabrik.de/asia/south-korea.html)의 OSM PBF와 같은 날짜의 체크섬을 함께 받는다. 날짜가 바뀌는 latest 링크 대신 고정 스냅샷을 쓰면 비교하기 쉽다. OpenStreetMap 기여자 데이터는 [ODbL](https://www.openstreetmap.org/copyright)로 제공된다.
