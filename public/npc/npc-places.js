@@ -345,6 +345,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           m4.makeRotationY(a.yaw).setPosition(a.x + cy * .55 + sy * .6, a.y + bob, a.z - sy * .55 + cy * .6); pr.d.setMatrixAt(nd, m4); pr.d.setColorAt(nd++, col.setHex(K.dog[q % K.dog.length]));
         }
       }
+      // 플레이어 아바타도 걸을 때 같은 입김 (__game.st: pos = 발, yaw = 바라보는 방향)
+      const me = globalThis.__game?.st;
+      if (bK > 0 && nb < 96 && me?.mode === 'walk' && me.pos && all) { const ph = (bT / 4 + .5) % 1 / BR_EX, f = .12 + ph * .3;
+        if (ph < 1) { m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(me.pos.x + sin(me.yaw) * f, me.pos.y + 1.47 + ph * .08, me.pos.z + cos(me.yaw) * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
       for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     },
     dispose() { if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
