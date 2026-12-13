@@ -626,6 +626,19 @@ export function createBusRiders() {
 // (pedDensity, PED_SHARE above), at full rate only in the weekday commute hours 7 to 9 and 17:30 to 19:30 and x METRO_OFF (0.45) otherwise:
 // metro trips are mostly commutes, so the metro is far quieter at noon than the street is. Estimated (no regional ridership data).
 export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
+// 날씨: 서울교통공사 2025년 승차 분석(2026-06 보도) 비 오는 날(하루 10 mm 이상) 평일 -3.5%, 주말 -5.6%; 폭염(6~9월 최고 33도 이상)
+// 평일 -3.5%, 주말 -5.4%. 비는 날씨 모드 rain, 폭염은 실황 기온에서 그날 최고를 어림(일교차 반폭 4.2도, weather.js DIURNAL과 같음, 추정).
+// 서울 자료를 지방 도시철도에 그대로 씀(추정)
+export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33 };
+export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date().getMonth() + 1) {
+  const i = wkEnd ? 1 : 0, L = W?.liveData;
+  let f = W?.mode === 'rain' ? METRO_WX.rain[i] : 1;
+  if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) {
+    const hi = L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI);
+    if (hi >= METRO_WX.hot) f *= METRO_WX.heat[i];
+  }
+  return f;
+}
 export const metroRate = (h, wkEnd) => METRO_PEAK * pedDensity(h) * (!wkEnd && ((h >= 7 && h < 9) || (h >= 17.5 && h < 19.5)) ? 1 : METRO_OFF);
 // [BLDG-B] the way up in the evening: on weekdays people keep coming home after the commute peak, so up to METRO_EVE (21:30) the way
 // up keeps the full rate (the way down stays metroRate); estimated
@@ -639,7 +652,7 @@ export function createMetroFlow(opt = {}) {
     const ctx = withEnv(ctx0, api.env), live = new Set(crowd || []);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
-    const r0 = metroRate(ctx.h, ctx.wkEnd) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) / 60;
+    const wx = metroWx(ctx.wkEnd, ctx.h), r0 = metroRate(ctx.h, ctx.wkEnd) * wx / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx / 60;
     const near = (mx || []).map(m => [Math.hypot(m.mx - ctx.px, m.mz - ctx.pz), m]).filter(q => q[0] <= METRO_NEAR).sort((a, b) => a[0] - b[0]).slice(0, METRO_MAX);
     let n = 0;
     for (const [, m] of near) {

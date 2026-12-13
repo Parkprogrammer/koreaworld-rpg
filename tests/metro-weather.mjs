@@ -1,0 +1,35 @@
+// 날씨에 따른 지방 도시철도 승객(metroWx): 서울교통공사 2025년 승차 분석(비 오는 날 평일 -3.5%, 주말 -5.6%; 폭염 평일 -3.5%, 주말 -5.4%).
+//  1. 맑은 날, 날씨 없음은 1;
+//  2. 비 모드는 평일 0.965, 주말 0.944;
+//  3. 실황 6~9월 그날 최고 33도 이상이면 폭염 배율, 10월이나 실황 아님, 최고 32도는 그대로;
+//  4. createMetroFlow가 쓴다(소스 확인).
+// Run: node tests/metro-weather.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const W = new URL('..', import.meta.url).pathname;
+const { metroWx, METRO_WX } = await import(W + 'public/npc/regional-crowd.js');
+const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ~ ${b}`);
+
+near(metroWx(false, 12, null, 7), 1);
+near(metroWx(true, 12, { mode: 'clear' }, 7), 1);
+near(metroWx(false, 8, { mode: 'rain' }, 3), METRO_WX.rain[0]);
+near(metroWx(true, 8, { mode: 'rain' }, 3), METRO_WX.rain[1]);
+assert.ok(METRO_WX.rain[0] < 1 && METRO_WX.rain[1] < METRO_WX.rain[0], 'weekends react more');
+
+const hot = (t, on = true) => ({ mode: 'clear', liveOn: on, liveData: { tempC: t } });
+// 15시 34도: 최고 34
+near(metroWx(false, 15, hot(34), 8), METRO_WX.heat[0]);
+near(metroWx(true, 15, hot(34), 8), METRO_WX.heat[1]);
+// 아침 8시 28도: 그날 최고 어림 28 + 4.2 + 4.2*cos(7/24*2pi) > 33
+near(metroWx(false, 8, hot(28), 8), METRO_WX.heat[0]);
+// 15시 32도면 폭염 아님, 10월, 실황 아님도 그대로
+near(metroWx(false, 15, hot(32), 8), 1);
+near(metroWx(false, 15, hot(34), 10), 1);
+near(metroWx(false, 15, hot(34, false), 8), 1);
+// 비와 폭염이 같이면 곱
+near(metroWx(false, 15, { mode: 'rain', liveOn: true, liveData: { tempC: 34 } }, 7), METRO_WX.rain[0] * METRO_WX.heat[0]);
+
+const src = fs.readFileSync(W + 'public/npc/regional-crowd.js', 'utf8');
+assert.match(src, /wx = metroWx\(ctx\.wkEnd, ctx\.h\)/, 'createMetroFlow uses metroWx');
+assert.match(src, /서울교통공사/, 'source cited');
+console.log('metro-weather ok');
