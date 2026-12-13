@@ -248,6 +248,12 @@
    "장보기"
   ],
   [
+   "civic",
+   "행정복지센터|주민센터|동사무소|읍사무소|면사무소",
+   "🏛️",
+   "민원 서류 떼기"
+  ],
+  [
    "bank",
    "은행|새마을금고|신협|우체국|ATM",
    "🏦",
@@ -406,6 +412,10 @@
    ["두부 한 모", 1500, "eat"],
    ["사과 한 봉지", 10000, "eat"],
    ["쌀 10kg", 35000, "eat"]
+  ],
+  "civic": [
+   ["주민등록표 등본 (창구)", 400],
+   ["가족관계증명서 (창구)", 1000]
   ],
   "conv": [
    [
@@ -818,6 +828,7 @@
   ],
   "mart": [9, 23],
   "martBig": [10, 24],
+  "civic": [9, 18],
   "jjim": [
    0,
    24
@@ -919,7 +930,9 @@
    21
   ]
  },
- "openDay": { "sat": { "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "lunar": { "martBig": null,
+ "openDay": { "sat": { "civic": null,
+   "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "civic": null,
+   "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "lunar": { "martBig": null,
    "food": null, "noodle": null, "meat": null, "snack": null, "hair": null, "cloth": null, "book": null, "flower": null, "pub": null, "chicken": [16, 24], "bakery": [9, 18], "cafe": [10, 20] } },
  "taxiSpeed": { "note": "택시 타는 데 걸리는 시간의 도로 속도(km/h): 서울시 2024 차량 통행속도(평일 22.0, 휴일 24.1, 평일 출근 7~9시 22.8, 퇴근 18~20시 19.9). 토요일은 휴일 값, 지방 도시도 서울 값(단순화)", "wd": 22.0, "rest": 24.1, "peak": [[7, 9, 22.8], [18, 20, 19.9]] },
  "taxi": [
@@ -1254,6 +1267,7 @@
  "near": {
   "conv": "편의점",
   "mart": "마트",
+  "civic": "행정복지센터",
   "cafe": "카페",
   "bakery": "베이커리",
   "pharm": "약국",
