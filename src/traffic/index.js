@@ -778,6 +778,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   //   view; shots-1214-e Pohang 36.0575,129.3765: the eye inside a parked car). Only plain parking (kerbside parking files and the yard and
   //   apartment stalls), not taxi ranks, share cars, depots or lot actors placed for their own purpose. A fixed spot, so walking on never
   //   makes a car appear or vanish
+  // [BLDG-A] V70 share of terminal coach bays holding a coach by game hour (estimated: no bay data; overnight coaches stand in the yard,
+  //   the bays fill for the morning and evening departure peaks, thin out late)
+  const TERM_BAY = [0.4, 0.4, 0.4, 0.4, 0.45, 0.6, 0.85, 0.9, 0.85, 0.7, 0.65, 0.65, 0.7, 0.65, 0.65, 0.7, 0.8, 0.9, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45];
   let pkSX = NaN, pkSZ = NaN; const PK_CLR = 9, pkClr = (x, z) => (x - pkSX) ** 2 + (z - pkSZ) ** 2 < PK_CLR * PK_CLR;
   // [BLDG-A] V48 school buses and hagwon vans (refreshParked): hour band key, school-yards mesh (looked up every 2 s), hagwon hubs
   //   (public/data/hagwon-hubs.bin, scripts/bake-hagwon-hubs.mjs) in 1 km cells
@@ -2518,7 +2521,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       pkHG = G; pkX = NaN;
     }).catch(() => {});
     const nowT = performance.now(); if (krN && nowT - pkYT > 2000) { pkYT = nowT; pkYM = scene?.getObjectByName('school-yards') || null; }
-    const eve = krN && wd >= 1 && wd <= 6 && hr >= 17 && hr < 22, sOff = krN && !(srM?.schoolTime(hr, wd) > 0), kB = (eve ? 1 : 0) + (sOff ? 2 : 0) + (pkYM?.count | 0) * 4;
+    const eve = krN && wd >= 1 && wd <= 6 && hr >= 17 && hr < 22, sOff = krN && !(srM?.schoolTime(hr, wd) > 0), kB = (eve ? 1 : 0) + (sOff ? 2 : 0) + (pkYM?.count | 0) * 4 + (krN ? Mfloor(hr) % 24 | 0 : 0) * 1e7;
     if (!pkL || Mhypot(px - pkX, pz - pkZ) < 30 && pkN === (pkN = uNight.value > 0.5) && pkAV === (pkAV = scene?.userData?.aptStallsV | 0) && pkKB === (pkKB = kB) && pkRL === (pkRL = krN && RST ? scene?.userData?.restLots?.size | 0 : -1)) return;
     pkKB = kB;
     pkX = px; pkZ = pz;
@@ -2538,7 +2541,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const nearJn = (x, z) => { for (let i = 0; i < JN.length; i += 2) if ((JN[i] - x) ** 2 + (JN[i + 1] - z) ** 2 < 100) return true; return false; };
     // 타일 한 변: 골목 주차 2km, 나머지 6km(파일 수 줄임), 좌표 단위는 한 변/40000(0.05m, 0.15m)
     // [BLDG-A] share-veh (V34): car-share stalls in regional KTX station lots; the kind byte's top bit (0x80) marks a share car (generic livery)
-    for (const D of ['parking', 'parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh']) for (let T = D == 'parking' ? 2000 : 6000, q = T / 4e4, X = Mfloor((px - 200) / T); X <= Mfloor((px + 200) / T); X++) for (let Z = Mfloor((pz - 200) / T); Z <= Mfloor((pz + 200) / T); Z++) {
+    // [BLDG-A] V70 term-veh: taxi ranks at intercity terminals with no named stop (Busan Seobu), kind 9 like rest-veh
+    for (const D of ['parking', 'parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh', 'term-veh']) for (let T = D == 'parking' ? 2000 : 6000, q = T / 4e4, X = Mfloor((px - 200) / T); X <= Mfloor((px + 200) / T); X++) for (let Z = Mfloor((pz - 200) / T); Z <= Mfloor((pz + 200) / T); Z++) {
       const k = D + X + ',' + Z, t = pkT.get(k);
       if (t === undefined && pkL[D]?.has(X + '_' + Z)) { pkT.set(k, null); fetch(assetUrl(`data/${D}/p_${X}_${Z}.bin`)).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => { pkT.set(k, b && b.byteLength >= 8 && new DataView(b).getUint32(0, true) === 0x4b504c41 && new DataView(b)); pkX = NaN; }).catch(() => {}); }
       if (!t) continue;
@@ -2555,6 +2559,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // plus PK_A more per car kind while stalls are handed over (desktop 12, low spec 0): a big complex has 150+ stalls within 60 m.
     const AS = krN ? scene?.userData?.aptStalls : null; pkAN = pkAP = 0;
     if (AS) for (const arr of AS.values()) for (const s of arr) {
+      // [BLDG-A] V70 terminal coach bays (block-yards '#bays', k 11): a coach stands in a bay by a stable per-bay hash under TERM_BAY[hour]
+      if (s.k === 11) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < 28900 && hashSeed(Mround(s.x * 4) + 5, Mround(s.z * 4) + 9) < TERM_BAY[Mfloor(hr) % 24 | 0]) best[11].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); continue; }
       const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d >= 28900 || pkClr(s.x, s.z) || hashSeed(Mround(s.x * 4), Mround(s.z * 4)) >= (pkN ? 0.85 : 0.35)) continue;
       const u = hashSeed(Mround(s.z * 4) + 7, Mround(s.x * 4) + 3), j = u < 0.3 ? 0 : u < 0.45 ? 1 : u < 0.6 ? 2 : u < 0.75 ? 3 : u < 0.9 ? 4 : 5;
       best[j].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); pkAN++;

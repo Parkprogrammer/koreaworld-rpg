@@ -8,12 +8,13 @@
 //   배달 오토바이(밤에만, 런타임이 uNight로 거름): 도시 맛 지도 장소(public/journey/food-data.js, bldg-c) 100 m 안 길 가장자리에
 //     2~3곳, 곳마다 3~4대를 연석에 직각으로(1.1 m 간격, 차도 바깥 반폭 + 0.4 m부터, 보도 가장자리).
 //   공통으로 뺌: 건물 안, 자기 길 말고 다른 차도(c 0~5) 반폭 + 2 m 안, 이미 있는 골목,갓길 주차 차(가운데 5 m 안), 다리.
-// 출력: public/data/rest-veh/p_{X}_{Z}.bin, 6km 타일, 공사장 차량과 같은 형식(좌표 0.15 m), 차종 번호는 런타임 PK_K: 9 taxi, 10 delivery.
+// 출력: public/data/rest-veh/p_{X}_{Z}.bin (V70: 터미널 목록에서 세운 승강장 택시는 public/data/term-veh/ 같은 형식), 6km 타일, 공사장 차량과 같은 형식(좌표 0.15 m), 차종 번호는 런타임 PK_K: 9 taxi, 10 delivery.
 // 사용: node scripts/bake-rest-vehicles.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';
 import { xz, hash, inPoly, segD, near, cellOf } from './lib/korea-cells.mjs';
 import { writeParkedTiles } from './lib/parked-tiles.mjs';
+import { TERMINALS } from '../public/traffic-ext/terminals.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), OUT = path.join(ROOT, 'public/data/rest-veh'), CHECK = process.argv.includes('--check'), st = {};
 const inc = k => { st[k] = (st[k] || 0) + 1; };
@@ -110,30 +111,46 @@ for (const f of fs.readdirSync(path.join(ROOT, 'public/korea')).filter(f => /^bs
   for (const s of JSON.parse(fs.readFileSync(path.join(ROOT, 'public/korea', f), 'utf8'))) BS.push([s[0] / 10, s[1] / 10, s[4]]);
 const MAJOR = new Set(['동대구역', '부산역', '광주송정역', '대전역', '울산']), majorXZ = [];
 st.forecourt = 0;
+const stXZ = [];
 for (const s of [...ktx].sort((a, b) => a - b)) {
   const S = RR.stations[s]; let [x, z] = xz(S.lon, S.lat);
   if (MAJOR.has(S.name)) {
     const base = S.name.replace(/역$/, '') + '역', m = BS.filter(b => b[2].startsWith(base) && Math.hypot(b[0] - x, b[1] - z) < 700).sort((a, b) => Math.hypot(a[0] - x, a[1] - z) - Math.hypot(b[0] - x, b[1] - z));
     if (m.length) { const g = m.filter(b => Math.hypot(b[0] - m[0][0], b[1] - m[0][1]) < 150); x = g.reduce((a, b) => a + b[0], 0) / g.length; z = g.reduce((a, b) => a + b[1], 0) / g.length; st.forecourt++; }
-    majorXZ.push([x, z]); rank(S.name, x, z, 12, 3, 350);
-  } else rank(S.name, x, z, 8);
+    majorXZ.push([x, z]); stXZ.push([x, z]); rank(S.name, x, z, 12, 3, 350);
+  } else { stXZ.push([x, z]); rank(S.name, x, z, 8); }
 }
 // 2) 버스 터미널: 정류장 이름으로 찾고 300 m 안끼리 묶음. [BLDG-A] V30: 복합터미널(대전), 시외,고속버스 승차장, 노포동역(부산종합버스터미널이 붙은 역, 추정)도
 const T = [];
 for (const [x, z, n] of BS) if ((/(시외|고속|종합|공용|버스|복합)\s*터미널|(시외|고속)버스\s*승차장|^노포동역$/.test(n)) && !/화물|여객|사거리|공항|구터미널/.test(n)) T.push([x, z]);
 const groups = [];
-for (const [x, z] of T) { const g = groups.find(g => Math.hypot(g[0] / g[2] - x, g[1] / g[2] - z) < 300); if (g) { g[0] += x; g[1] += z; g[2]++; } else groups.push([x, z, 1]); }
-for (const g of groups) { const x = g[0] / g[2], z = g[1] / g[2], big = majorXZ.some(([a, b]) => Math.hypot(a - x, b - z) < 22000); rank('terminal', x, z, big ? 10 : 6, big ? 2 : 1, big ? 350 : 250); }
+// [BLDG-A] V70 the intercity terminals of traffic-ext/terminals.js (approximate public places) seed a group where no named stop lies
+//   within 400 m and no station rank within 600 m (Busan Seobu/Sasang: the stop data there has no terminal name, so it had no rank;
+//   Dongdaegu: the terminal stands by the station, whose rank serves both). Their taxis go to public/data/term-veh (termRows), not
+//   rest-veh, so the rest-veh tiles stay as they were (tests/regional-tour-coaches.mjs counts them); a seed is 400 m from every named
+//   stop, so it makes a group of its own, ranked after the named groups as before
+for (const t of TERMINALS) { const [x, z] = xz(t.lon, t.lat); if (!T.some(([a, b]) => Math.hypot(a - x, b - z) < 400) && !stXZ.some(([a, b]) => Math.hypot(a - x, b - z) < 600)) T.push([x, z, 1]); }
+for (const [x, z, seed] of T) { const g = groups.find(g => !g[3] === !seed && Math.hypot(g[0] / g[2] - x, g[1] / g[2] - z) < 300); if (g) { g[0] += x; g[1] += z; g[2]++; } else groups.push([x, z, 1, seed]); }
+const termRows = [];
+for (const g of groups) {
+  const x = g[0] / g[2], z = g[1] / g[2], big = majorXZ.some(([a, b]) => Math.hypot(a - x, b - z) < 22000), n0 = rows.length;
+  rank('terminal', x, z, big ? 10 : 6, big ? 2 : 1, big ? 350 : 250);
+  if (g[3]) { termRows.push(...rows.slice(n0)); rows.length = n0; st.termSeeded = (st.termSeeded || 0) + 1; }
+}
 st.terminals = groups.length;
 // 3) 맛 지도 장소
 const FD = (await import(path.join(ROOT, 'public/journey/food-data.js'))).FOOD_DATA;
 for (const c of FD.cities) for (const [name, , la, lo] of c.spots) { const [x, z] = xz(lo, la); bikes(name, x, z); }
-// 쓰기
-const tiles = new Map();
-for (const [x, z, y, m] of rows) { const X = Math.floor(x / 6000), Z = Math.floor(z / 6000), k = X + ',' + Z; (tiles.get(k) || tiles.set(k, []).get(k)).push([Math.min(65535, Math.round((x - X * 6000) / 0.15)), Math.min(65535, Math.round((z - Z * 6000) / 0.15)), y, m]); }
-const bufs = [...tiles].sort().map(([k, t]) => { const b = Buffer.alloc(8 + t.length * 6); b.writeUInt32LE(0x4b504c41, 0); b.writeUInt32LE(t.length, 4); t.forEach(([x, z, y, m], i) => { const o = 8 + i * 6; b.writeUInt16LE(x, o); b.writeUInt16LE(z, o + 2); b.writeUInt8(y, o + 4); b.writeUInt8(m, o + 5); }); const [X, Z] = k.split(','); return [`p_${X}_${Z}.bin`, b]; });
-if (CHECK) { const have = fs.existsSync(OUT) ? fs.readdirSync(OUT).sort() : [], diff = have.length !== bufs.length || bufs.some(([f, b]) => !have.includes(f) || !fs.readFileSync(path.join(OUT, f)).equals(b)); console.log(`[rest-veh] --check: ${rows.length} vehicles, ${bufs.length} tiles, ${diff ? 'MISMATCH' : 'same'}`); process.exit(diff ? 1 : 0); }
-fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
-for (const [f, b] of bufs) fs.writeFileSync(path.join(OUT, f), b);
+// 쓰기 ([BLDG-A] V70: rest-veh and term-veh, same format)
+const TERM_OUT = path.join(ROOT, 'public/data/term-veh');
+const tileBufs = R => {
+  const tiles = new Map();
+  for (const [x, z, y, m] of R) { const X = Math.floor(x / 6000), Z = Math.floor(z / 6000), k = X + ',' + Z; (tiles.get(k) || tiles.set(k, []).get(k)).push([Math.min(65535, Math.round((x - X * 6000) / 0.15)), Math.min(65535, Math.round((z - Z * 6000) / 0.15)), y, m]); }
+  return [...tiles].sort().map(([k, t]) => { const b = Buffer.alloc(8 + t.length * 6); b.writeUInt32LE(0x4b504c41, 0); b.writeUInt32LE(t.length, 4); t.forEach(([x, z, y, m], i) => { const o = 8 + i * 6; b.writeUInt16LE(x, o); b.writeUInt16LE(z, o + 2); b.writeUInt8(y, o + 4); b.writeUInt8(m, o + 5); }); const [X, Z] = k.split(','); return [`p_${X}_${Z}.bin`, b]; });
+};
+const bufs = tileBufs(rows), tBufs = tileBufs(termRows);
+const differs = (dir, B) => { const have = fs.existsSync(dir) ? fs.readdirSync(dir).sort() : []; return have.length !== B.length || B.some(([f, b]) => !have.includes(f) || !fs.readFileSync(path.join(dir, f)).equals(b)); };
+if (CHECK) { const d1 = differs(OUT, bufs), d2 = differs(TERM_OUT, tBufs); console.log(`[rest-veh] --check: ${rows.length} vehicles, ${bufs.length} tiles, ${d1 ? 'MISMATCH' : 'same'}; term-veh ${termRows.length} taxis, ${tBufs.length} tiles, ${d2 ? 'MISMATCH' : 'same'}`); process.exit(d1 || d2 ? 1 : 0); }
+for (const [dir, B] of [[OUT, bufs], [TERM_OUT, tBufs]]) { fs.rmSync(dir, { recursive: true, force: true }); fs.mkdirSync(dir, { recursive: true }); for (const [f, b] of B) fs.writeFileSync(path.join(dir, f), b); }
 writeParkedTiles();
-console.log(`[rest-veh] ${rows.length} vehicles in ${bufs.length} tiles`, JSON.stringify(st));
+console.log(`[rest-veh] ${rows.length} vehicles in ${bufs.length} tiles; term-veh ${termRows.length} taxis in ${tBufs.length} tiles`, JSON.stringify(st));
