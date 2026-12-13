@@ -25,7 +25,7 @@ import { loadWorkerData } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
 import { treeSeason, seasonTint } from './season.js';
-import { treeWind, SWAY_GLSL } from './tree-wind.js';
+import { treeWind, SWAY_GLSL, SWAY_U, SWAY_HEAD } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
 const ASSET_BASE = (import.meta.env?.VITE_ASSET_BASE_URL || '').replace(/\/+$/, '');
 export const assetUrl = p => (!p || /^https?:\/\//i.test(p) ? p : ASSET_BASE ? ASSET_BASE + '/' + String(p).replace(/^\/+/, '') : String(p).replace(/^\/+/, ''));
@@ -486,7 +486,6 @@ const loadPbr = (rel, srgb, ry = 1) => new Promise(res => {
   img.onerror = () => fin(null); img.src = assetUrl(rel);
 });
 
-const _wind = { value: new THREE.Vector2() };
 const _px = { uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: { value: 0 }, uSnow: { value: 0 }, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uLn: { value: null }, uLnO: { value: new Float32Array(4) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
@@ -940,7 +939,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
   });
   // 잎 덩어리는 바람에 휘고 흔들린다 (tree-wind.js, uWind는 2초마다 실황 바람에서)
-  const swayV = s => { Object.assign(s.uniforms, { uWind: _wind, uTime: _px.uTime }); s.vertexShader = pFrag(s.vertexShader, [['common', 'uniform vec2 uWind;uniform float uTime;'], ['begin_vertex', SWAY_GLSL]]); };
+  const swayV = s => { Object.assign(s.uniforms, SWAY_U); s.vertexShader = pFrag(s.vertexShader, [['common', SWAY_HEAD], ['begin_vertex', SWAY_GLSL]]); };
   [mats.tree0, mats.tree1].forEach(m => hookM(m, UI.hk2[0] + '-sway', s => { s.uniforms.uNight = _px.uNight; s.fragmentShader = pFrag(s.fragmentShader, SH?.misc?.fol); swayV(s); }));
   hookM(plazaMat, UI.hk2[1], s => { Object.assign(s.uniforms, r01R, _px, { uPlazaOrigin: { value: stnO } }); pTerr(s, ...(SH?.plaza || [])); });
   [mats.wall, mats.shop, mats.road, mats.glass, mats.tree0, mats.tree1, plazaMat].forEach(keepHook);
@@ -1495,13 +1494,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     collider.warm(2, pos.x, pos.z);
     // 창 불 점등률: 게임 시계(__game.clockH)가 있으면 시각 곡선(windowRatesForHour: 업무 층은 21시 넘어 꺼지고 주거는 23시부터 잠듦)을 2초마다,
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
-    if (--winT <= 0) { winT = 120; { const w = treeWind(globalThis.__game?.weather); _wind.value.set(w[0], w[1]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow()); }
+    if (--winT <= 0) { winT = 120; treeWind(globalThis.__game?.weather, SWAY_U.uWind.value); const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow()); }
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => u.set(z, i * 8)); }
     if (lCam) lCam.updateMatrixWorld(), treeFill(lCam);
     lPX = pos.x; lPZ = pos.z; hasP = true; lSpd = vel ? Mh(vel.x || 0, vel.y || 0, vel.z || 0) : 0; lAlt = pos.y - heightAt(pos.x, pos.z);
     const now = performance.now(), due = force || now - lUpT >= 160, fast = !force && isFast();
-    _px.uTime.value = now * .001;
+    _px.uTime.value = SWAY_U.uSwayT.value = now * .001;
     { const o = _px.uR01O.value; if (Mh(pos.x - o.x, pos.z - o.z) > 6e3) o.set(Mr(pos.x / 8192) * 8192, 0, Mr(pos.z / 8192) * 8192); }
     if (due && fast && !cmtNx) cmtNx = true;
     else { cmtNx = false; flushCommits(1.8); if (due && fast) return; }

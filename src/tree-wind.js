@@ -16,4 +16,13 @@ export function treeWind(W, out = [0, 0]) {
 }
 // 인스턴스 나무(모형 높이 0~1)의 꼭짓점: 0.3 위부터 제곱으로 휘고, 나무마다 다른 위상으로 0.65~1배 사이를 오간다.
 // 인스턴스 행렬은 y축 회전과 가로 w, 세로 h 축척: 세계 휨 D = uWind * f * w 를 모형 좌표로 되돌리면 (transpose(M) D).xz / w^2
-export const SWAY_GLSL = '#ifdef USE_INSTANCING\n{float sy=max(transformed.y-.3,0.),w2=max(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),1e-4);vec3 iw=vec3(uWind.x,0.,uWind.y)*(.825+.175*sin(uTime*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17));transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy*inversesqrt(w2);}\n#endif\n';
+// 셰이더 공용 값: uWind(세계 휨 벡터), uSwayT(초). streamer가 2초마다(바람), 프레임마다(시각) 채운다
+export const SWAY_U = { uWind: { value: new Float32Array(2) }, uSwayT: { value: 0 } };
+export const SWAY_HEAD = 'uniform vec2 uWind;uniform float uSwayT;';
+const PHASE = '(.825+.175*sin(uSwayT*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17))';
+export const SWAY_GLSL = '#ifdef USE_INSTANCING\n{float sy=max(transformed.y-.3,0.),w2=max(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),1e-4);vec3 iw=vec3(uWind.x,0.,uWind.y)*(.825+.175*sin(uSwayT*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17));transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy*inversesqrt(w2);}\n#endif\n';
+// 인도 가로수(sidewalk-props, 미터 단위 모형 높이 TREE_BASE_H 8 m, 인스턴스 가로 축척 1): 잎(aKind 4)만
+export const SWAY_GLSL_M = `#ifdef USE_INSTANCING
+if(abs(aKind-4.)<.5){float sy=max(transformed.y/8.-.3,0.);vec3 iw=vec3(uWind.x,0.,uWind.y)*8.*${PHASE};transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy;}
+#endif
+`;

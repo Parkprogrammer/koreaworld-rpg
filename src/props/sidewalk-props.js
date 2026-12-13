@@ -9,6 +9,7 @@ import { IcosahedronGeometry } from 'three';
 import { makeBlocker, instanced, typeAttribute, commit, disposeAll, glowStep, rebuildGate, makeParts, facilityAvoid } from './prop-kit.js';
 import { PANEL_LEN, GRATE_HALF, CANOPY_R, placeSidewalkProps } from './sidewalk-props-placement.js';
 import { treeSeason } from '../season.js';
+import { SWAY_U, SWAY_HEAD, SWAY_GLSL_M } from '../tree-wind.js';
 
 export { placeSidewalkProps, makeParts };
 
@@ -94,6 +95,7 @@ export function buildMaterial(uGlow, ext = {}) {
   mat.defaultAttributeValues = { aType: [0] };
   mat.onBeforeCompile = shader => {
     shader.uniforms.uGlow = uGlow;
+    Object.assign(shader.uniforms, SWAY_U); // 가로수 잎이 바람에 흔들림 (../tree-wind.js)
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', `#include <common>
 attribute float aKind;
@@ -103,14 +105,16 @@ attribute float aType;
 #endif
 varying float vKind;
 varying vec2 vPropUv;
-varying vec3 vPropPos;`)
+varying vec3 vPropPos;
+${SWAY_HEAD}`)
       .replace('#include <begin_vertex>', `#include <begin_vertex>
 vKind=aKind;
 vPropUv=uv;
 vPropPos=position;
 #ifdef USE_INSTANCING
 if(abs(aPart-aType)>.5)transformed=vec3(0.);
-#endif`);
+#endif
+${SWAY_GLSL_M}`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform float uGlow;

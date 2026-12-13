@@ -1,7 +1,7 @@
 // 나무 흔들림(src/tree-wind.js): 실황 바람의 풍속, 풍향으로 잎 덩어리 휨 벡터, 셰이더 연결
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { swayWindMs, treeWind, SWAY_K, SWAY_GLSL } from '../src/tree-wind.js';
+import { swayWindMs, treeWind, SWAY_K, SWAY_GLSL, SWAY_GLSL_M } from '../src/tree-wind.js';
 
 // 1. 풍속: 실황이면 실황 값, 아니면 고른 날씨(바람 12 m/s), 기본 3.6
 assert.equal(swayWindMs({ liveOn: true, mode: 'wind', liveData: { windSpeedMs: 2 } }), 2, '실황이 고른 날씨보다 먼저');
@@ -24,5 +24,11 @@ assert.match(SWAY_GLSL, /#ifdef USE_INSTANCING/); assert.match(SWAY_GLSL, /trans
 const src = fs.readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8');
 assert.match(src, /\[mats\.tree0, mats\.tree1\]\.forEach\(m => hookM\(m, UI\.hk2\[0\] \+ '-sway'[^\n]*swayV\(s\)/);
 assert.match(src, /mats\.far = hookM\([^\n]*'far-tree-sway', swayV\)/);
-assert.match(src, /treeWind\(globalThis\.__game\?\.weather\); _wind\.value\.set\(w\[0\], w\[1\]\)/);
+assert.match(src, /treeWind\(globalThis\.__game\?\.weather, SWAY_U\.uWind\.value\)/);
+assert.match(src, /SWAY_U\.uSwayT\.value = now \* \.001/);
+// 5. 인도 가로수(sidewalk-props 공용 재질)도 잎(aKind 4)만, 미터 단위 8 m 모형 기준
+const sp = fs.readFileSync(new URL('../src/props/sidewalk-props.js', import.meta.url), 'utf8');
+assert.match(sp, /Object\.assign\(shader\.uniforms, SWAY_U\)/); assert.match(sp, /\$\{SWAY_GLSL_M\}`\);/);
+assert.match(SWAY_GLSL_M, /abs\(aKind-4\.\)<\.5/); assert.match(SWAY_GLSL_M, /transformed\.y\/8\./);
+assert.match(sp, /const K = \{[^}]*leaf: 4 \}/); assert.match(sp, /const TREE_BASE_H = 8;/);
 console.log('tree-wind OK', top(10).toFixed(4));
