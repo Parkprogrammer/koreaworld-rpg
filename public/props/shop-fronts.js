@@ -126,13 +126,13 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     //   밤 탁자(t 2)는 밤이고 연 시각, 낮 진열대(ph 2)는 낮이고 연 시각. 시계 15분 단위가 바뀌면 다시 그림
     let hb = -1;
     // [BLDG-B] 보행 쇼핑 거리 판정(pedOf): car-free.json + regional-crowd.js pedLines, 실패하면 null(예전 그대로)
-    //   + 그 거리 소품 자리(ped-streets.js slotsOf, ped-streets-more-data.js)
+    //   + 그 거리 소품 자리(ped-streets.js slotsOf, ped-streets-data.js 네 거리 + ped-streets-more-data.js)
     let pedF = o.shopFrontsPed !== undefined ? o.shopFrontsPed : undefined, pedS = null;
     if (pedF === undefined) {
       const O = o.manifest?.origin;
       if (!O) pedF = null;
-      else Promise.all([fetch(new URL('../traffic-ext/car-free.json', import.meta.url)).then(r => (r.ok ? r.json() : null)), import('../npc/regional-crowd.js'), import('./ped-streets.js'), import('./ped-streets-more-data.js')])
-        .then(([cf, rc, ps, pm]) => { pedS = ps.slotsOf ? ps.slotsOf(pm.PED_STREETS_MORE.p, pm.PED_STREETS_MORE.e) : null; pedF = cf && rc.pedLines ? pedOf(rc.pedLines(cf.w, O)) : null; }, () => { pedF = null; });
+      else Promise.all([fetch(new URL('../traffic-ext/car-free.json', import.meta.url)).then(r => (r.ok ? r.json() : null)), import('../npc/regional-crowd.js'), import('./ped-streets.js'), import('./ped-streets-more-data.js'), import('./ped-streets-data.js')])
+        .then(([cf, rc, ps, pm, p0]) => { pedS = ps.slotsOf ? ps.slotsOf([...p0.PED_STREETS.p, ...pm.PED_STREETS_MORE.p], [...p0.PED_STREETS.e, ...pm.PED_STREETS_MORE.e]) : null; pedF = cf && rc.pedLines ? pedOf(rc.pedLines(cf.w, O)) : null; }, () => { pedF = null; });
     }
     const hbNow = () => { const h = clockHour(); return h === null ? -1 : Math.floor(h * 4); };
     const draw = placed => {
