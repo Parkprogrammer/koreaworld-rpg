@@ -182,7 +182,9 @@ export async function createCityInteract(g) {
   const hourNow = () => { const h = +globalThis.__game?.hour; return h >= 0 ? h % 24 : g.npc?.()?.simH ?? J.todH[g.env.tod] ?? 12; };
   // 요일마다 다른 업종(은행, 의원, 약국 등)은 lib/shop-hours.js가 openDay에서 고른다
   const isOpen = (k, c) => isOpenAt(k, hourNow(), J, Date.now(), c ? c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z) : '');
-  const buy = (k, icon) => (J.menu[k] || []).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달
+  const inSeason = (name, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => { const r = J.season?.[name]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
+  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name)).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
   })]);

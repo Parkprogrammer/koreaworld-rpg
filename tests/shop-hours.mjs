@@ -89,3 +89,15 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /weeklyOff\(k, c\.name[^\n]*fmt\(T\.closedWeekly/);
   console.log('[PASS] weekly day off');
 }
+// 노점 철 음식: 붕어빵, 호떡, 군고구마, 군밤은 겨울, 찐 옥수수는 여름 (J.season, 가게 카드 buy가 거름)
+{
+  const inS = (r, m) => r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1];
+  const names = J.menu.street.map(r => r[0]);
+  for (const [n, r] of Object.entries(J.season)) { if (n === 'note') continue; assert.ok(names.includes(n), n); assert.ok(r.length === 2 && r.every(v => v >= 1 && v <= 12)); }
+  const sold = m => names.filter(n => !Array.isArray(J.season[n]) || inS(J.season[n], m));
+  assert.ok(sold(1).includes('붕어빵 3개') && sold(1).includes('군고구마') && !sold(1).includes('찐 옥수수'));
+  assert.ok(sold(8).includes('찐 옥수수') && !sold(8).includes('붕어빵 3개') && sold(8).includes('떡볶이'));
+  assert.ok(Array.from({ length: 12 }, (_, i) => sold(i + 1).length).every(n => n >= 2), 'something to eat every month');
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)\)/);
+  console.log('[PASS] seasonal street food');
+}
