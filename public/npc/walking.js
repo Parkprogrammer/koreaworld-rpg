@@ -70,7 +70,7 @@ export function pedestrianFlow(canStep) {
       }
       // 보도 가장자리에서는 옆걸음을 줄인다. 이미 비켜선 사람 쪽으로 방향을 뒤집지 않는다.
       const look = max(.15, speed * dt), forward = max(.25, brake);
-      for (let s = turn; abs(s) > .02; s *= .5) {
+      for (let s = turn; abs(s) > .12; s *= .5) {
         const d = look / sqrt(forward * forward + s * s);
         const x = me.x + fx * forward * d, z = me.z + fz * forward * d;
         if (canStep(x - fz * s * d, z + fx * s * d, a)) { side = s; break; }
