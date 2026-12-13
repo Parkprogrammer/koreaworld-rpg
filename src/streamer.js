@@ -527,10 +527,12 @@ const pTerr = (sh, c = '', col = '', rgh = '', nrm = '') => {
   sh.fragmentShader = pFrag(sh.fragmentShader, [['common', T[0] + c], [gl[7], T[1] + col], [gl[8], T[2] + rgh], [gl[9], T[3] + nrm], [gl[10], gl[1]]]);
 };
 // 땅의 철: 풀과 숲(초록이 도는 땅색)만 겨울엔 마른 잔디와 낙엽 숲의 누런 갈색으로, 단풍철엔 조금 누렇게. 소나무 숲이 섞여 있어 다 바꾸지 않는다(겨울 75%).
-// 날짜 규칙은 treeSeason(추정). 상수로 구워 넣어 프레임 비용 없음
-const seasonGlsl = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? ['1.25,1.05,.68', .75] : z.k === 'autumn' ? ['1.35,1.,.55', .35 * z.a] : [null, 0];
-  return t && a > .01 ? `{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*vec3(${t}),sgN*${a.toFixed(3)});}\n` : ''; };
-export const installTerrainDetail = m => { const sg = seasonGlsl(); return hookM(m, 'seoul-natural-terrain-v2' + (sg ? '-' + treeSeason().k : ''), s => { pTerr(s); if (sg) s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', sg + '#include <emissivemap_fragment>'); }); };
+// 날짜 규칙은 treeSeason(추정). 철 색과 세기는 공용 유니폼(SG_U)이라 플레이어가 남북으로 옮겨 가면 그 위도의 철로 바뀐다(streamer 2초 갱신, sgSync)
+export const SG_U = { uSgT: { value: new THREE.Vector3(1, 1, 1) }, uSgA: { value: 0 } };
+export const sgSync = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? [[1.25, 1.05, .68], .75] : z.k === 'autumn' ? [[1.35, 1, .55], .35 * z.a] : [[1, 1, 1], 0]; SG_U.uSgT.value.set(t[0], t[1], t[2]); SG_U.uSgA.value = a; return a; };
+sgSync();
+const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
+export const installTerrainDetail = m => hookM(m, 'seoul-natural-terrain-v2', s => { pTerr(s); Object.assign(s.uniforms, SG_U); s.fragmentShader = 'uniform vec3 uSgT;uniform float uSgA;\n' + s.fragmentShader.replace('#include <emissivemap_fragment>', SG_GLSL + '#include <emissivemap_fragment>'); });
 export function installGroundDetail(mat) {
   const pH = mat.onBeforeCompile, pK = mat.customProgramCacheKey;
   mat.onBeforeCompile = (s, r) => {
@@ -1510,7 +1512,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     collider.warm(2, pos.x, pos.z);
     // 창 불 점등률: 게임 시계(__game.clockH)가 있으면 시각 곡선(windowRatesForHour: 업무 층은 21시 넘어 꺼지고 주거는 23시부터 잠듦)을 2초마다,
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
-    if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, ts = treeSeason(Date.now(), la); SWAY_U.uBloom.value = cherryBloom(Date.now(), la); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; } const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow()); }
+    if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); { const la = SEOUL_ORIGIN.lat - (pos?.z || 0) / SEOUL_ORIGIN.kz, ts = treeSeason(Date.now(), la); SWAY_U.uBloom.value = cherryBloom(Date.now(), la); SWAY_U.uAut.value = ts.k === 'autumn' ? ts.a : 0; sgSync(ts); const tt = seasonTint(ts); mats.tree1.color.setRGB(tt[0], tt[1], tt[2]); } const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow()); }
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => u.set(z, i * 8)); }
     if (lCam) lCam.updateMatrixWorld(), treeFill(lCam);
