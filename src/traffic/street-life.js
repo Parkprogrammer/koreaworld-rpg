@@ -1,6 +1,7 @@
 // 길거리 교통 생활 (2026-12-10): 수배 단계(★), 경적 소리.
 // 차량 형상은 scripts/bake-fleet-models.mjs가 gwanak-rpg 절차 모델(MIT)에서 traffic-pack.fmb로 굽는다. 외부 에셋 없음.
 
+import { showWanted } from './wanted-hud.js';
 import { getTrafficMeta } from '../props/streetlights.js';
 
 // 차종 구성은 public/data/traffic-meta.json agentSpec: [종류, 굽힌 모델, 마감색(traffic-pack 키), 데스크톱 대수, 버스, 버스 노선 분류,
@@ -15,22 +16,10 @@ let peak = 0, reward = 0, patrol = null, hold = 0;
 const stars = n => '★'.repeat(n) + '☆'.repeat(MAXW - n);
 function paint() {
   if (typeof document === 'undefined' || !document.body?.appendChild) return;
-  if (!hud) {
-    hud = document.createElement('div');
-    if (!hud?.style) { hud = null; return; }
-    hud.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 115px);left:50%;transform:translateX(-50%);background:#101b2bdd;border-radius:12px;padding:5px 9px;max-width:44vw;overflow-wrap:anywhere;z-index:40;pointer-events:none;font:700 22px/1.1 system-ui,sans-serif;color:#ffd23f;text-shadow:0 0 6px #000;text-align:center';
-    document.body.appendChild(hud);
-  }
-  const message = hold ? lifeText('settled') : level ? lifeText('hud', { n: level }) + ' ' + lastReason : '';
-  hud.textContent = hold ? message : level ? stars(level) : '';
-  if (level) {
-    const line = document.createElement('div');
-    line.style.cssText = 'font-size:12px;color:#fff;line-height:1.5';
-    line.textContent = !patrol ? message : lifeText(heat < 1 ? 'stopOrder' : 'processing') + ' ' + Math.ceil(3 - heat);
-    hud.appendChild(line);
-  }
-  hud.style.display = level || hold ? 'block' : 'none';
-  hud.style.fontSize = hold ? '14px' : '19px';
+  const label = hold ? 'settled' : patrol ? (heat < 1 ? 'stopOrder' : 'processing') : null;
+  hud = showWanted(hud, level ? stars(level) : '', label ? lifeText(label) : '', patrol && !hold ? Math.ceil(3 - heat) : 0);
+  if (level) hud.setAttribute?.('aria-label', lifeText('hud', { n: level }) + ' ' + lastReason + (label ? ' ' + lifeText(label) : ''));
+  else hud.removeAttribute?.('aria-label');
 }
 export const wanted = {
   get level() { return level; },

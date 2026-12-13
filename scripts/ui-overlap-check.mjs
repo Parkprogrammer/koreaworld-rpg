@@ -11,6 +11,7 @@
 // 함께 출력: 화면별 HUD 덮개 비율(칠해진 상자 합집합 / 화면 넓이).
 // 사용: npm run build 후 npm run ui:overlap
 //   node scripts/ui-overlap-check.mjs [--url http://127.0.0.1:4173/] [--vp desk,land,port] [--times 8,22,40,60] [--parallel] [--shots 폴더]
+// --vp patrol runs the stop and release HUD at six sizes without loading a world.
 // Node Playwright가 필요하다 (전역 설치도 찾는다). 세 화면을 차례로 돌려 약 8분 걸린다 (--parallel은 빠르지만 4코어 이하에서는 느려지고 메모리가 모자랄 수 있다).
 // 폰 화면은 실제 폰처럼 ?touch=1&lowspec=1로 켠다.
 // 8차: 깃든 상태(시민 빙의) 화면 둘을 더 본다. Safari처럼 주소창과 아래 막대가 화면을 줄인 세로 390x664(sport), 낮은 가로 844x340(sland).
@@ -24,8 +25,8 @@ import { createRequire } from 'node:module';
 
 const arg = (k, d) => { const i = process.argv.indexOf('--' + k); return i > 0 ? process.argv[i + 1] : d; };
 const flag = k => process.argv.includes('--' + k);
-const VPS = { desk: [1280, 720, false], land: [844, 390, true], port: [390, 844, true], sport: [390, 664, true, 1], sland: [844, 340, true, 1], pdesk: [1280, 720, false, 1] };
-const vps = arg('vp', 'desk,land,port,sport,sland').split(',').filter(v => VPS[v]);
+const VPS = { patrol: [390, 844, true], desk: [1280, 720, false], land: [844, 390, true], port: [390, 844, true], sport: [390, 664, true, 1], sland: [844, 340, true, 1], pdesk: [1280, 720, false, 1] };
+const vps = arg('vp', 'desk,land,port,sport,sland,patrol').split(',').filter(v => VPS[v]);
 const times = arg('times', '8,22,40,60').split(',').map(Number).filter(n => n > 0).sort((a, b) => a - b);
 const shots = arg('shots', '');
 const t00 = Date.now();
@@ -355,7 +356,54 @@ async function runPoss(pw, vp) {
   return res;
 }
 
+// Forced status transitions are too short to sample reliably while driving.
+// Reuse the shipping markup, panel CSS, renderer and overlap scanner.
+async function checkPatrol(pw) {
+  const b = await pw.chromium.launch({ args: browserArgs });
+  try {
+    const page = await b.newPage();
+    const html = fs.readFileSync('index.html', 'utf8');
+    const module = 'data:text/javascript;base64,' + fs.readFileSync('src/traffic/wanted-hud.js').toString('base64');
+    const labels = JSON.parse(fs.readFileSync('public/data/traffic-meta.json')).toast;
+    const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
+    await page.setContent(html.match(/<style>[\s\S]*?<\/style>/)[0] +
+      html.slice(html.indexOf('<div id="hud"'), html.indexOf('<button type="button" id="ui-clock"')) +
+      '<div id="toast" class="glass" style="opacity: 1">Traffic notification</div>');
+    await page.addStyleTag({ path: 'src/mobile-touch.css' });
+    await page.evaluate(PAGE);
+    const samples = [];
+    for (const [width, height, touch] of [VPS.desk, VPS.land, VPS.port, VPS.sport, VPS.sland, [320, 568, true]]) {
+      await page.setViewportSize({ width, height });
+      const cov = await page.evaluate(async ({ module, touch, labels, en }) => {
+        const { showWanted } = await import(module), u = window.__uo;
+        const q = id => document.getElementById(id);
+        document.body.className = touch ? 'mb-touch ' + (innerWidth > innerHeight ? 'mb-land' : 'mb-port') : '';
+        q('where').textContent = 'Jongno, Seoul';
+        q('spd-w').querySelector('.dn').textContent = 'Jongno';
+        let hud = q('wanted'), max = 0;
+        for (const drive of [false, true]) for (const english of [false, true]) {
+          q('speed').style.display = drive ? 'block' : 'none';
+          for (const state of ['wanted', 'stopOrder', 'processing', 'settled']) {
+            const label = state === 'wanted' ? '' : labels[state];
+            hud = showWanted(hud, state === 'settled' ? '' : '★★★★★', english ? en[label] : label, state === 'settled' ? 0 : 2);
+            u.tag = [innerWidth, drive, english, state].join('/');
+            const bs = u.scan();
+            if (!bs.some(x => x.k === '#wanted') || !bs.some(x => x.k === '#toast')) throw Error('Missing status or notification');
+            max = Math.max(max, u.cover(bs));
+          }
+          if (!showWanted(hud, '', '', 0).hidden) throw Error('stale wanted HUD');
+        }
+        return max;
+      }, { module, touch, labels, en });
+      samples.push({ tag: width + 'x' + height, cov });
+    }
+    const checks = await page.evaluate(() => ({ overlaps: [...window.__uo.seen.values()], off: [...window.__uo.off.values()], cut: [...window.__uo.cut.values()] }));
+    return { vp: 'patrol', samples, ...checks };
+  } finally { await b.close(); }
+}
+
 async function runVp(pw, vp) {
+  if (vp === 'patrol') return checkPatrol(pw);
   if (VPS[vp][3]) return runPoss(pw, vp);
   const [w, h, touch] = VPS[vp];
   const log = (...a) => console.log(`[${vp}]`, ...a);
