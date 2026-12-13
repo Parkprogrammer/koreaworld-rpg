@@ -32,6 +32,7 @@ assert.equal(await press({ sk: 'acad', name: 'OO수학학원', cat: 3, icon: '�
 assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋' }), J.t.dojoCost);
 assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '🧳' }), J.t.travelCost);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'mobile', name: 'OO모바일', cat: 1, icon: '📱', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.mobileAsk).onclick(); assert.equal(toasts.at(-1), J.t.mobileTip);
+await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'cycle', name: 'OO자전거', cat: 1, icon: '🚲', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.cycleAsk).onclick(); assert.equal(toasts.at(-1), J.t.cycleTip);
 assert.equal(await press({ sk: 'gallery', name: '갤러리나우', cat: 1, icon: '🖼️' }), J.t.gallerySee);
 assert.equal(await press({ sk: 'pro', name: 'OO노무법인', cat: 5, icon: '💼' }), J.t.proLabor);
 assert.equal(await press({ sk: 'worship', name: 'OO동성당', cat: 6, icon: '🛐' }), J.t.worCath);
