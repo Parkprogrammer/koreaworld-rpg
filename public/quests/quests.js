@@ -241,6 +241,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.jegiCard) { const v = cd.jegiCard(); addCard(v.got, v.title, v.desc, []); }
         // 윷놀이: 지방 도시 명소,공원, 동네 어르신과, 도시마다 승패
         if (cd.yutCard) { const v = cd.yutCard(); addCard(v.got, v.title, v.desc, []); }
+        // 종이배: 지방 도시 물가, 도시마다 가장 멀리 간 종이배
+        if (cd.boatCard) { const v = cd.boatCard(); addCard(v.got, v.title, v.desc, []); }
         // 광장 비둘기: 낮에 가만히 서 있으면 곁으로 오는 비둘기, 도시마다
         if (cd.pigeonCard) { const v = cd.pigeonCard(); addCard(v.got, v.title, v.desc, []); }
         // 연날리기: 낮에 바닷가,강변,언덕 위 공원에서 60초 버티기, 도시마다
