@@ -70,10 +70,11 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   if (SKY_FRAG) sky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + sky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG);
   sky.material.needsUpdate = true;
   const defMieG = sky.material.uniforms.mieDirectionalG.value;
+  const clearDensity = sky.material.uniforms.cloudDensity?.value ?? 0;
 
   const pmrem = new SkyProbe(renderer), envScene = new THREE.Scene(), envSky = new Sky();
   envSky.scale.setScalar(10);
-  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: { value: 0 }, uOvc: ovc }); envSky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + envSky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG); }
+  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + envSky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG); }
   const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x4e4c48, side: THREE.DoubleSide });
   const envGround = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), envGroundMat);
   envGround.position.y = -2;
@@ -117,7 +118,6 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     envNightDome.visible = p.nightFactor > .5;
     envNightOp.value = envNightDome.visible ? .88 * p.nightFactor : 0;
 
-    refreshProbe();
     scene.environmentIntensity = g[5] || p.envInt;
     renderer.toneMappingExposure = g[7] || p.exposure;
     scene.fog.color.setHex(g[6] || p.fogColor);
@@ -148,10 +148,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       streamer.setSignGlow?.(p.shopGlow * 1.15);
     }
     curP = p; streamer?.setTod?.(p); landmarks?.setTod?.(p);
-    const su2 = sky.material.uniforms;
     B = { sun: sun.intensity, hemi: hemi.intensity, env: scene.environmentIntensity, exp: renderer.toneMappingExposure, fog: scene.fog.color.clone(),
-      cc: su2.cloudCoverage?.value ?? 0, cd: su2.cloudDensity?.value ?? 0, tb: su2.turbidity.value, rl: su2.rayleigh.value };
-    envO = 0; if (ocv > 0) setOvercast(ocv, true);
+      cc: su.cloudCoverage?.value ?? 0, tb: su.turbidity.value, rl: su.rayleigh.value };
+    // 시간대가 바뀌면 날씨까지 반영한 하늘로 한 번만 굽는다.
+    setOvercast(ocv, true);
     return p0;
   }
   // 날이 바뀌거나 위도, 경도가 0.3도(약 30 km) 넘게 바뀌면 해 방향을 다시 잡는다 (30초마다 확인)
@@ -173,14 +173,14 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     const su = sky.material.uniforms, esu = envSky.material.uniforms, mx = (a, b) => a + (b - a) * o;
     for (const u of [su, esu]) {
       if (u.cloudCoverage) u.cloudCoverage.value = mx(B.cc, .93);
-      if (u.cloudDensity) u.cloudDensity.value = mx(B.cd, .9);
+      if (u.cloudDensity) u.cloudDensity.value = mx(clearDensity, .9);
       u.turbidity.value = mx(B.tb, 12); u.rayleigh.value = mx(B.rl, .6);
     }
     sun.intensity = B.sun * (1 - .8 * o); hemi.intensity = B.hemi * (1 + .5 * o);
     scene.environmentIntensity = B.env * (1 + .6 * o); renderer.toneMappingExposure = B.exp * (1 - .12 * o);
     const l = B.fog.r * .3 + B.fog.g * .59 + B.fog.b * .11;
     scene.fog.color.copy(B.fog).lerp(_fg.setRGB(l, l * 1.01, l * 1.03), .75 * o);
-    if (Math.abs(o - envO) > .2 || ((o === 0 || o === 1) && o !== envO)) {
+    if (force || Math.abs(o - envO) > .2 || ((o === 0 || o === 1) && o !== envO)) {
       envO = o; refreshProbe();
     }
   }

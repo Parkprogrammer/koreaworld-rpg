@@ -1579,7 +1579,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; perfN.spawns++;
     _jamF = ag.jrF; ag.jrF = 0;
     // [BLDG-A] V53 evening parcel rounds near Busan and Daegu homes: most box vans and 1 t trucks start on a residential street (zone 'home')
-    const hs = vanEve > 0 && (ag.kind === 'kcar_box' || ag.kind === 'truck') && hashSeed(salt, 11) < 0.7 * vanEve;
+    const hs = vanEve > 0 && !ag.fz && (ag.kind === 'kcar_box' || ag.kind === 'truck') && hashSeed(salt, 11) < 0.9 * vanEve;
     const e = at ? at[0] : ag.off ? null : ag.ic ? icStart(ag, px, pz) : (hs && pickSpawnEdge(px, pz, false, salt, ring, false, 'home')) || pickSpawnEdge(px, pz, ag.isBus, salt, ring, ag.hw, ag.fz);
     if (!e) { ag.active = false; ag.edge = null; return writeInstanceMatrix(ag); }
     if (tries && !at && e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el)
@@ -1925,6 +1925,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       let sc = cur.dx1 * c.dx0 + cur.dz1 * c.dz0 + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
       if (ag.ic) { const k = c.pts.length, hx = c.pts[k - 2] - c.pts[0], hz = c.pts[k - 1] - c.pts[1], tx = ag.icX - c.pts[0], tz = ag.icZ - c.pts[1]; sc += 1.5 * (hx * tx + hz * tz) / ((Mhypot(hx, hz) || 1) * (Mhypot(tx, tz) || 1)); }
+      // Prefer local delivery streets at junctions, but keep the only exit usable.
+      if (ag.fz === 'meal' && c.kr) {
+        if (c.c < 2 || c.c > 4) sc -= 3;
+        else if (FX?.mealRoad?.(c.mx, c.mz)) sc += 0.6;
+      }
       // [BLDG-A] V53 evening parcel rounds: a box van or 1 t truck near Busan and Daegu homes leans to the residential streets
       if (vanEve > 0 && (ag.kind === 'kcar_box' || ag.kind === 'truck') && c.kr) { if (c.c >= 3 && FX?.nearHome?.(c.mx, c.mz, 150)) sc += 2 * vanEve; else if (c.c <= 2 && cur.kr && cur.c >= 3 && FX?.nearHome?.(cur.mx, cur.mz, 150)) sc -= vanEve; }
       // [BLDG-A] V51 container truck: keeps to regional c 0..2 roads and takes the edge heading most towards its trip target
@@ -2433,6 +2438,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (e.jr && e.el < 0 && ag.jrG !== e && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) {
       const hd = RX.rampHead(jamL), d = e.L - RX.RAMP_STOP - m[0] - hl;
       if (hd && d < 25) { if (d < 1 && simTime >= e.jrT) { e.jrT = simTime + hd; ag.jrG = e; } else sp = Mmin(sp, d < 0.3 ? 0 : Msqrt(4 * d)); }
+    }
+    // Delivery drivers slow to look for addresses on local streets. Cache per road.
+    if (vanEve > 0 && !ag.fz && ag !== ridingAgent && (ag.kind === 'kcar_box' || ag.kind === 'truck') && e.kr && e.c >= 3) {
+      if (ag.homeEdge !== e) { ag.homeEdge = e; ag.byHome = FX?.edgeOk('home', e); }
+      if (ag.byHome) sp = Mmin(sp, 5.5);
     }
     // [BLDG-A] regional meal-time delivery bikes ('meal', V31) stop at the kerb like the Seoul delivery scooters
     if ((ag.kind === 'taxi' || ag.kind === 'truck' || ag.kind === 'delivery' || ag.kind === 'meal') && ag !== ridingAgent) sp = hail(ag, e, sp, dt);

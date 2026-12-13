@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
 import { SkyProbe } from '../src/sky-probe.js';
 
+import { readFileSync } from 'node:fs';
+import { Scene, Fog, Vector3, HemisphereLight, DirectionalLight } from 'three';
+import { Sky } from 'three/addons/objects/Sky.js';
+import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
+
 // Exercise Three's actual cube allocation, including changes in quality.
 const probe = new SkyProbe({});
 for (const size of [128, 256, 128]) {
@@ -20,3 +25,45 @@ for (const size of [128, 256, 128]) {
 }
 probe.dispose();
 console.log('[PASS] Sky reflection mip chain, roughness coverage, quality changes');
+
+// Observe the probe's inputs without a GPU. A wet preset change used to render
+// twice, then leave dense rain clouds in both skies after the weather cleared.
+const presets = JSON.parse(readFileSync('public/data/world-static.json')).todPresets;
+setTodPresets(presets);
+setSkyFrag(JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag);
+const sky = new Sky(), scene = new Scene(), samples = [];
+scene.fog = new Fog();
+const state = u => [u.cloudDensity.value, u.cloudCoverage.value, u.uHa.value, u.uOvc.value];
+const clearDensity = sky.material.uniforms.cloudDensity.value;
+const doc = globalThis.document;
+globalThis.document = { getElementById: () => null };
+SkyProbe.prototype.fromScene = function (envScene) {
+  samples.push(state(envScene.children.find(o => o.isSky).material.uniforms));
+  return { texture: {}, dispose() {} };
+};
+try {
+  const env = createEnvironment({ scene, sky, renderer: {}, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
+  for (const wet of [1, .15, .65]) {
+    env.setOvercast(wet);
+    const count = samples.length;
+    env.applyTod(presets.findIndex(p => p.id === 'sunset'));
+    assert.equal(samples.length, count + 1, 'one bake for the wet sunset');
+    const sunset = samples.at(-1);
+    assert.deepEqual(sunset, state(sky.material.uniforms), 'wet sky and reflection agree');
+    assert.ok(sunset[2] > 0, 'sunset haze');
+    env.setOvercast(wet);
+    assert.equal(samples.length, count + 1, 'steady weather does not rebake the sky');
+    env.setOvercast(0);
+    const clear = state(sky.material.uniforms);
+    assert.equal(samples.length - count, 2, 'one bake for sunset, one for clearing');
+    assert.equal(clear[0], clearDensity, 'rain density cannot leak into clear weather');
+    assert.deepEqual(samples.at(-1), clear, 'reflections match the visible sky after clearing');
+    assert.equal(sunset[2], clear[2], 'sunset haze also colors the reflection');
+    assert.equal(sunset[3], wet);
+  }
+  env.dispose();
+} finally {
+  delete SkyProbe.prototype.fromScene;
+  if (doc) globalThis.document = doc; else delete globalThis.document;
+}
+console.log('[PASS] One probe per wet preset and clear cloud density restored');

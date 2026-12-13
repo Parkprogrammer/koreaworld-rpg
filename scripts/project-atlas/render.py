@@ -1,6 +1,6 @@
 """Run with python3 scripts/project-atlas/render.py after npm ci and Playwright Chromium setup.
 
-Render the 531-model project snapshot in registry order by latitude. The two
+Render the 532-model project snapshot in registry order by latitude. The two
 WebPs and the labels must be replaced together. No game server is needed.
 """
 import base64
@@ -49,7 +49,7 @@ with sync_playwright() as pw:
     browser.close()
 
 names = data['names']
-assert len(names) == 531 and all(names)
+assert len(names) == 532 and all(names)
 script = PROJECT / 'atlas.js'
 translations = json.loads((ROOT / 'public/i18n/en.json').read_text())
 translations.update(json.loads((HERE / 'labels.json').read_text()))

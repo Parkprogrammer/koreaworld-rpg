@@ -24,7 +24,7 @@ const toX = lon => (lon - O.lon) * O.kx, toZ = lat => (O.lat - lat) * O.kz;
 const toLon = x => O.lon + x / O.kx, toLat = z => O.lat - z / O.kz;
 const ws = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8'));
 // 이 스크립트가 넣은 것(kr 1, est 1, 명세 있음)은 다시 계산하므로 '이미 있음'에서 뺀다 (다시 돌려도 같은 결과)
-const mine = id => fs.existsSync(path.join(ROOT, 'contributions/assets', id + '.json'));
+const mine = id => id !== 'jeju-gwandeokjeong' && fs.existsSync(path.join(ROOT, 'contributions/assets', id + '.json'));
 const own = ws.heroLandmarks.filter(h => !(h.kr && h.est && mine(h.id)));
 const have = new Set(own.map(h => h.id));
 await MeshoptDecoder.ready;
@@ -71,7 +71,7 @@ for (const f of files) {
   const glb = m.files?.find(p => p.endsWith('.glb')); if (!glb || !fs.existsSync(path.join(ROOT, 'public', glb))) { skipped.push([m.id, 'GLB 없음']); continue; }
   let [lon, lat] = m.origin, x = toX(lon), z = toZ(lat);
   const hz = insideHero(x, z); if (hz) { skipped.push([m.id, '이미 있는 히어로 ' + hz.id + ' 구역 안']); continue; }
-  const doc = await io.read(path.join(ROOT, 'public', glb)), b = getBounds(doc.getRoot().getDefaultScene());
+  const doc = await io.read(path.join(ROOT, 'public', glb)), b = getBounds(doc.getRoot().getDefaultScene() ?? doc.getRoot().listScenes()[0]);
   const [x0, y0, z0] = b.min, [x1, y1, z1] = b.max, w = x1 - x0, d = z1 - z0, h = y1 - Math.max(0, y0);
   const sym = SYM.test(m.id) && Math.abs(w - d) / Math.max(w, d) < .35;
   const roads = roadsNear(x, z, 150);

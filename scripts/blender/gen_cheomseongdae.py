@@ -3,6 +3,7 @@ import argparse
 from math import cos, pi, sin
 from pathlib import Path
 import sys
+from random import Random
 
 import bpy
 
@@ -29,10 +30,16 @@ def box(x, y, z, w, d, h, color):
 def radius(t):
     return 1.425 + (2.465 - 1.425) * (1-t)**2.35
 
-def course_ring(start, end, z, outer):
-    inner = outer - 0.53
-    return [(r * sin(a), -r * cos(a), z) for r, a in
-            [(inner, start), (outer, start), (outer, end), (inner, end)]]
+def quad(points, color, light=1):
+    offset = len(vertices)
+    vertices.extend(points)
+    faces.append(tuple(range(offset, offset+4)))
+    face_colors.append(tuple(c*light for c in color))
+
+
+def radial(angle, height, r):
+    return (r*sin(angle), -r*cos(angle), height)
+
 
 # Two-step stylobate. The bed dimensions and joints are model estimates.
 box(-2.72, -2.72, 0, 5.44, 5.44, 0.22, stone[2])
@@ -41,27 +48,65 @@ for row in range(3):
         box(-2.625+col*1.75+0.008, -2.625+row*1.75+0.008, 0.22,
             1.734, 1.734, 0.25, stone[(col+2*row) % 4])
 
+# A closed skin of individually dressed stones. Bake the weathering into the
+# vertex colors. Hidden backs and bottoms are replaced by shared bed joints.
+rng = Random(3727)
 base, shoulder = 0.47, 8.52
+joint = (0.13, 0.116, 0.098)
+levels = [base+(shoulder-base)*i/27 for i in range(28)]
 for i in range(27):
-    z = base + (shoulder-base) * i / 27
-    top = base + (shoulder-base) * (i+1) / 27
+    z, top = levels[i:i+2]
     count = 16 if i < 10 else 14 if i < 19 else 12
     step = 2*pi/count
     window = 12 <= i <= 14
-    # Center one sector on the south-facing opening on the three documented courses.
     shift = -step/2 if window or i % 2 == 0 else 0
-    for j in range(count):
-        if window and j == 0:
-            continue
-        start = shift + j*step + 0.005
-        end = start + step - 0.01
-        lower = course_ring(start, end, z+0.003, radius(i / 27))
-        upper = course_ring(start, end, top-0.003, radius((i+1) / 27))
-        block(lower+upper, stone[(i*7+j*3+j//4) % 4])
-# Documented filled lower interior, beneath the unobstructed opening.
-bpy.ops.mesh.primitive_cylinder_add(vertices=16, radius=0.85, depth=3.98, location=(0,0,2.0))
-fill = bpy.context.object
-fill.name = "Lower infill"
+    # The angular seam varies slightly but is shared by adjacent blocks.
+    cuts = [shift + j*step + (rng.uniform(-.09,.09)*step if 1 < j < count else 0)
+            for j in range(count+1)]
+    r0, r1 = radius(i/27), radius((i+1)/27)
+    for j in range(int(window),count):
+        a,b = cuts[j:j+2]
+        shade = rng.uniform(.78,1.0) * (.75 if i == 0 else .82 if i == 26 else 1)
+        color = tuple(c*shade for c in rng.choice(stone))
+        # Small bevels catch sunlight. Darker recessed edges remain readable
+        # on low settings with no shadow maps or additional materials.
+        lip = rng.uniform(.014,.036)
+        da,db = rng.uniform(.011,.021)/r0,rng.uniform(.011,.021)/r0
+        outside = [radial(a,z,r0),radial(b,z,r0),radial(b,top,r1),radial(a,top,r1)]
+        face = [radial(a+da,z+.018,r0+lip),radial(b-db,z+.014,r0+lip),
+                radial(b-db,top-.018,r1+lip),radial(a+da,top-.014,r1+lip)]
+        quad(face,color)
+        for k,light in enumerate((.33,.65,.95,.58)):
+            n = (k+1)%4
+            quad([outside[k],outside[n],face[n],face[k]],color,light)
+    # Narrow solid core spans the irregular horizontal seams. The window
+    # stays open across courses 13 to 15, with dark stone returns on both sides.
+    if window:
+        for a,side in ((cuts[1],1),(cuts[-1],-1)):
+            jamb = [radial(a,z,r0),radial(a,top,r1),radial(a,top,r1-.52),radial(a,z,r0-.52)]
+            quad(jamb[::side],stone[2],.52)
+# Hollow tapered lining behind the three exposed courses and below the cap.
+# Keep it inside the shortest chord of each layer. No interior floor is visible
+# below the filled shaft, so omit that part entirely.
+for bottom,upper in [(0,5),(5,10),(10,12),(12,15),(15,20),(20,27)]:
+    for j in range(14):
+        if bottom == 12 and j == 0: continue
+        a,b = (j-.5)*pi/7,(j+.5)*pi/7
+        lo,hi = radius(bottom/27)-.16,radius(upper/27)-.16
+        ring = [radial(a,levels[bottom],lo),radial(b,levels[bottom],lo),
+                radial(b,levels[upper],hi),radial(a,levels[upper],hi)]
+        quad(ring,joint)
+        if upper == 27:
+            quad([radial(a,shoulder,1.44),radial(b,shoulder,1.44),
+                  radial(b,shoulder,.92),radial(a,shoulder,.92)],stone[j%4])
+        if (bottom, j) in ((12, 1), (15, 0)):
+            z = levels[bottom]
+            r = radius(bottom/27)
+            edge = [radial(-pi/14,z,r+.02),radial(pi/14,z,r+.02),
+                    radial(pi/14,z,r-.54),radial(-pi/14,z,r-.54)]
+            quad(edge if bottom == 12 else edge[::-1],stone[2],.7)
+# A recessed backing prevents a bright sky from showing through the stone.
+box(-.65,-.94,levels[12],1.3,.08,levels[15]-levels[12],(.075,.062,.05))
 # Two interlocking stone beam courses, with an open center.
 for level, z in enumerate((8.52, 8.845)):
     for side in (-1, 1):
@@ -83,12 +128,12 @@ def paint(data, colors):
             attribute.data[index].color = (*color, 1)
 
 paint(mesh, face_colors)
-paint(fill.data, [(0.28, 0.25, 0.21)] * len(fill.data.polygons))
-bpy.ops.object.select_all(action="SELECT")
+
+tower.select_set(True)
 bpy.context.view_layer.objects.active = tower
-bpy.ops.object.join()
+
 args.output.parent.mkdir(parents=True, exist_ok=True)
 bpy.ops.export_scene.gltf(filepath=str(args.output), export_format="GLB",
                           use_selection=True, export_yup=True, export_texcoords=False,
-                          export_vertex_color="NAME", export_vertex_color_name="GraniteColor",
+                          export_vertex_color="ACTIVE",
                           export_active_vertex_color_when_no_material=True)

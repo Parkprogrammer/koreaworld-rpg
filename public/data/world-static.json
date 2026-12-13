@@ -33340,6 +33340,17 @@
       "exclusionRadius": 28,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "jeju-gwandeokjeong",
+      "name": "제주 관덕정",
+      "gu": "제주 제주시",
+      "lat": 33.5133436,
+      "lon": 126.5214747,
+      "h": 8.01,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34077,7 +34088,8 @@
     "cheonan-independence-hall": 85,
     "tongyeong-cablecar-station": 38,
     "ls-yongsan-tower": 16.7,
-    "yongsan-prugio-summit": 18.69
+    "yongsan-prugio-summit": 18.69,
+    "jeju-gwandeokjeong": 11
   },
   "jumpSpots": [
     [

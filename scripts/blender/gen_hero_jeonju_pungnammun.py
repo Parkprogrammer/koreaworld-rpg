@@ -23,7 +23,10 @@ GREEN = (.039, .13, .102)
 TEAL = (.068, .223, .174)
 OCHRE = (.41, .206, .067)
 TILE = (.036, .043, .055)
-RIDGE = (.66, .625, .55)
+RIDGE = (.50, .465, .407)
+INK = (.014, .009, .009)
+PAINT = (.74, .50, .219)
+CINNABAR = (.55, .112, .041)
 POST_X = (-6.5, -2.8, 2.8, 6.5)
 INNER_Y = (-2.2, 2.2)
 OUTER_Y = (-3.75, 3.75)
@@ -46,21 +49,21 @@ class GateMesh:
             self.faces.append(tuple(offset + i for i in face))
             self.colors.append((*[c * tint for c in color], 1))
 
-    def prism(self, polygon, bottom, top, color, variation=.08):
+    def prism(self, polygon, bottom, top, color, variation=.08, caps=True):
         count = len(polygon)
         self.piece(
             [(x, y, height) for height in (bottom, top) for x, y in polygon],
-            [tuple(reversed(range(count))), tuple(range(count, 2 * count))]
+            ([tuple(reversed(range(count))), tuple(range(count, 2 * count))] if caps else [])
             + [(i, (i + 1) % count, (i + 1) % count + count, i + count)
                for i in range(count)],
             color, variation,
         )
 
-    def box(self, x, y, z, w, d, h, color, variation=.08):
+    def box(self, x, y, z, w, d, h, color, variation=.08, caps=True):
         self.prism([(x-w/2, y-d/2), (x+w/2, y-d/2), (x+w/2, y+d/2), (x-w/2, y+d/2)],
-                   z, z+h, color, variation)
+                   z, z+h, color, variation, caps)
 
-    def tube(self, points, radius, color, sides=6, end_radius=None):
+    def tube(self, points, radius, color, sides=6, end_radius=None, caps=True):
         axis = (Vector(points[-1]) - Vector(points[0])).normalized()
         u = axis.cross(Vector((1, 0, 0)))
         if u.length < .01:
@@ -75,7 +78,7 @@ class GateMesh:
                 a = math.tau * j / sides
                 vertices.append(Vector(point) + (u * math.cos(a) + v * math.sin(a)) * r)
         end = (len(points)-1) * sides
-        faces = [tuple(reversed(range(sides))), tuple(range(end, end+sides))]
+        faces = [tuple(reversed(range(sides))), tuple(range(end, end+sides))] if caps else []
         for start in range(0, end, sides):
             for j in range(sides):
                 k = (j + 1) % sides
@@ -108,6 +111,15 @@ class GateMesh:
             for lo, hi in zip(breaks, breaks[1:]):
                 gap = .007 / delta.length
                 block_run(lo+gap, hi-gap, width, z+.008, z+height/courses-.007, STONE, .24, faces_only=True)
+
+    def paint(self, y, outline, color):
+        # South and north faces have opposite winding. No reverse side or texture.
+        points = [(x, y, z) for x, z in outline]
+        face = tuple(range(len(points)))
+        self.piece(points, [face if y < 0 else face[::-1]], color, .03)
+
+    def band(self, y, x, z, w, h, color):
+        self.paint(y, [(x-w/2,z), (x+w/2,z), (x+w/2,z+h), (x-w/2,z+h)], color)
 
     def finish(self):
         mesh = bpy.data.meshes.new("Gate geometry")
@@ -153,18 +165,18 @@ def arch_platform(g):
             section = [(r*math.cos(t), spring+r*math.sin(t))
                        for r, t in ((radius, start), (outer, start), (outer, end), (radius, end))]
             vertices = [(x, depth+y, z) for y in (-length/2, length/2) for x, z in section]
-            g.piece(vertices, [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),
-                               (2,6,7,3),(3,7,4,0)], color, .17)
+            # In the barrel only the intrados faces open air.
+            faces = [(3,7,4,0)] if color == JOINT else [
+                (0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),(2,6,7,3),(3,7,4,0)]
+            g.piece(vertices, faces, color, .17)
     # Fill the wedge above the curved arch without blocking the passage.
     for i in range(segments):
         angles = [math.pi*(i+1)/segments, math.pi*i/segments]
         section = [(outer*math.cos(a), spring+outer*math.sin(a)) for a in angles]
         (x0, z0), (x1, z1) = section
-        for y, depth in ((0, 10.42), (-5.24, .14), (5.24, .14)):
-            vertices = [(x, y+dy, z) for dy in (-depth/2, depth/2)
-                        for x, z in ((x0,z0),(x1,z1),(x1,5.92),(x0,5.92))]
-            g.piece(vertices, [(0,1,2,3),(7,6,5,4),(0,4,5,1),(1,5,6,2),
-                               (2,6,7,3),(3,7,4,0)], STONE, .14)
+        # Wedge ends are bounded by the coping, the arch and solid masonry.
+        for y in (-5.31, 5.31):
+            g.paint(y, [(x0,z0),(x1,z1),(x1,5.92),(x0,5.92)], STONE)
     # Boarded twin leaves sit behind the stone arch faces.
     for i in range(18):
         left = -2.44 + i * 4.88 / 18
@@ -226,7 +238,16 @@ def roof(g, cx, hw, hd, eave, rise, shoulder_x, shoulder_y, lower=False):
                 g.piece(lip, [(0,1,2,3,4) if front != (side > 0) else (4,3,2,1,0)], TILE)
                 if i % 3 == 0:
                     g.tube([point(middle,0,-.15), point(middle,.28,-.12)], .08, TEAL, 3)
-            g.tube([point(i/8,0,-.15) for i in range(-8,9)], .105, GREEN)
+            g.tube([point(i/8,0,-.15) for i in range(-8,9)], .105, GREEN, 4)
+            if front:
+                # Painted rafter ends following the raised corner of each eave.
+                # Small hexagonal heads read as silhouettes even at street level.
+                for i in range(ribs):
+                    x, y, z = point((2*i+1)/ribs-1,0,-.215)
+                    g.paint(y+side*.12, [(x+.09*math.cos(j*math.pi/3),
+                                         z+.09*math.sin(j*math.pi/3)) for j in range(6)], PAINT)
+                    g.paint(y+side*.126, [(x-.061,z),(x,z-.061),(x+.061,z),(x,z+.061)], CINNABAR)
+
             if front:
                 g.tube([point(1,t,.13) for t in levels], .17, RIDGE)
                 g.tube([point(-1,t,.13) for t in levels], .17, RIDGE)
@@ -271,6 +292,46 @@ def bracket_row(g, xs, ys, bottom, height, span, thickness):
                 z = bottom + row*height*.24
                 g.box(x, y, z, thickness*(1.6+row*.85), thickness*(1.5+row*.6),
                       height*.26, (OCHRE, GREEN, TEAL)[row])
+                if row == 2:
+                    # Flat painted accents on the two outer wings of the bracket.
+                    front = y + math.copysign(thickness*1.35+.008, y)
+                    for sign in (-1, 1):
+                        dx = x+sign*thickness*1.2
+                        g.band(front,dx,z+.014*height,.34,.23*height,CINNABAR)
+                        g.paint(front+math.copysign(.009,y), [(dx-.11,z+.13*height),(dx,z+.016*height),
+                                        (dx+.11,z+.13*height),(dx,z+.244*height)],PAINT)
+
+
+
+def south_plaque(g):
+    """Original simplified strokes, read right to left. No borrowed glyph texture.
+    South elevation reference: Wikimedia Commons, 20240727_Pungnammun_02.jpg.
+    Pigment, aperture sizes, rafter spacing and characters are visual estimates.
+    """
+    # Tapered, angled strokes in a ten-unit square. The small offset between
+    # the plaque and paint keeps the two surfaces distinct in the depth buffer.
+    for glyph, strokes in enumerate((
+        # 門
+        [(1,9,1,0),(1,9,4.2,9),(4.2,9,4.2,5),(1,7,4,7),(1,5,4,5),
+         (6,9,6,5),(6,9,9.3,9),(6,7,9,7),(6,5,9,5),(9.3,9,9,.1),(9,.1,7.4,1.2)],
+        # 南
+        [(.6,8.5,9.4,8.8),(5.3,10,4.8,6.6),(1.3,6.6,1,.2),(1.3,6.6,9,6.8),
+         (9,6.8,9,.2),(9,.2,7.6,1),(3.6,6.1,4.4,4.6),(6.8,6.2,5.6,4.6),
+         (2.6,4.5,7.5,4.7),(2.4,2.6,7.7,2.8),(5,4.6,4.9,0)],
+        # 豐
+        [(.9,9.5,.8,6.3),(3,10,3,6.4),(5,10,5,6.4),(7,10,7,6.4),(9,9.7,9,6.4),
+         (1.8,9,4.2,9.2),(1.8,7.7,4.2,7.9),(5.8,9,8.3,9.2),(5.8,7.7,8.3,7.9),
+         (.7,6.3,9.2,6.5),(0,5,10,5.3),(2,3.9,2.1,2.3),(2,3.9,8,4.1),
+         (8,4,7.8,2.5),(2,2.3,8,2.5),(3,2,4,.5),(7.4,2.2,6,.4),(.5,.2,9.5,.4)],
+    )):
+        for x0,z0,x1,z1 in strokes:
+            dx, dz = x1-x0, z1-z0
+            scale = (.51 if glyph != 2 else .41) / math.hypot(dx, dz)
+            u, v = -dz*scale, dx*scale
+            outline = [(x0-u,z0-v),(x1-u*.72,z1-v*.72),
+                       (x1+u*.72,z1+v*.72),(x0+u,z0+v)]
+            g.paint(-2.616, [((glyph-1)*1.12+.098*(x-5+.1*(z-5)),12.69+.088*z)
+                             for x,z in outline], PAINT)
 
 
 def timber(g):
@@ -278,10 +339,10 @@ def timber(g):
         for x in POST_X:
             top = 13.65 if y in INNER_Y else 8.65
             g.box(x, y, DECK, .64, .64, .19, CAP)
-            g.tube([(x,y,DECK+.14),(x,y,top)], .25, RED, 12, .207)
+            g.tube([(x,y,DECK+.14),(x,y,top)], .25, RED, 12, .207, caps=False)
     for y in INNER_Y:
         for x in (-4.9, 4.9):
-            g.tube([(x,y,DECK+.10),(x,y,9.18)], .23, RED, 10)
+            g.tube([(x,y,DECK+.10),(x,y,9.18)], .23, RED, 10, caps=False)
     for x in (POST_X[0], POST_X[-1]):
         g.box(x, 0, 8.33, .43, 7.92, .34, GREEN)
         g.box(x, 0, 13.05, .43, 4.86, .36, GREEN)
@@ -292,10 +353,26 @@ def timber(g):
     for y in INNER_Y:
         for i in range(23):
             x = (i-11)*.552
-            g.box(x, y, 11.10, .535, .18, 1.79, PANEL)
-            g.box(x, y+math.copysign(.105,y), 11.22, .08, .09, 1.38, RED)
-        g.box(0, y, 12.44, 13.3, .27, .21, OCHRE)
-        g.box(0, y+math.copysign(.19,y), 12.42, 3.55, .15, .78, GREEN)
+            # Continuous backing with recessed keyhole-shaped firing apertures
+            # suggested by dark paint, as the upper interior is not modeled.
+            front = y+math.copysign(.101,y)
+            g.band(front, x,11.10,.518,1.79,RED)
+            if abs(abs(x)-2.8)>.25:
+                g.paint(front+math.copysign(.007,y), [(x+u,12.06+v) for u,v in (
+                    (-.084,-.19),(.084,-.19),(.084,-.04),(.136,.045),(.09,.16),
+                    (-.09,.16),(-.136,.045),(-.084,-.04))], INK)
+        g.box(0, y, 11.10, 13.26, .18, 1.79, PANEL)
+        g.box(0, y, 12.44, 13.3, .27, .21, GREEN)
+        g.band(y+math.copysign(.15,y),0,12.495,13.28,.09,OCHRE)
+        g.box(0, y+math.copysign(.2175,y), 12.53, 3.71, .335, 1.19, GREEN)
+        g.band(y+math.copysign(.397,y),0,12.57,3.60,1.11,INK)
+        # Alternating painted chevrons along the lintel.
+        for x in (-5.92,-3.39,3.39,5.92):
+            for j, color in enumerate((CINNABAR, PAINT, TEAL)):
+                dx=x+(.106*j-.1)
+                g.paint(y+math.copysign(.166,y),[(dx,12.44),(dx+.082,12.44),
+                       (dx+.168,12.545),(dx+.082,12.65),(dx,12.65),(dx+.086,12.545)],color)
+    south_plaque(g)
     for x in (-6.48, 6.48):
         g.box(x, 0, 11.10, .18, 4.36, 1.79, PANEL)
     roof(g, 0, 9.68, 5.68, 9.05, 2.25, 6.48, 2.12, lower=True)
@@ -333,12 +410,12 @@ def side_structures(g):
         for y in (-2.25, 2.25):
             xs = (center-3.70, center-1.23, center+1.23, center+3.70)
             for x in xs:
-                g.tube([(x,y,4.91),(x,y,7.48)], .204, RED, 10, .17)
+                g.tube([(x,y,4.91),(x,y,7.48)], .204, RED, 10, .17, caps=False)
             bracket_row(g, xs, (y,), 7.13, .77, 8.12, .33)
             if side == -1:
                 g.box(center, y, 5.13, 7.6, .16, .45, PANEL)
                 for i in range(25):
-                    g.box(center+(i-12)*.295, y, 5.58, .074, .13, 1.12, RED)
+                    g.box(center+(i-12)*.295, y, 5.58, .074, .13, 1.12, RED, caps=False)
                 g.box(center, y, 6.70, 7.61, .16, .14, RED)
         roof(g, center, 5.65, 3.83, 7.84, 1.30, 2.86, 1.48)
 
@@ -428,6 +505,9 @@ def review():
     assert ray((-11,-12.5,2),(1,0,0),4) is None
     crown = ray((0,1.0,1.0),(0,0,1))
     assert crown is not None and abs(crown.z-4.5) < .01, crown
+    for x in (-4.416, 4.416):
+        accent = ray((x,-4,12.06),(0,1,0),2)
+        assert accent and abs(accent.y+2.308)<.003, (x,accent)
     print(f"Verified eight aligned inner posts on both stories, layered roofs, recessed arch leaves and the clear west entrance. Bounds {bounds}")
 
     scene.world = bpy.data.worlds.new("Review sky")
@@ -446,12 +526,13 @@ def review():
     scene.camera = camera = bpy.context.object
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 20
-    scene.cycles.use_denoising = True
+    scene.cycles.use_denoising = False
     scene.render.resolution_x = 1080
     scene.render.resolution_y = 720
     scene.render.image_settings.file_format = "JPEG"
     scene.render.image_settings.quality = 91
     for label, eye, target, lens in (
+        ("south-detail", (-9,-25,7.2), (0,-1,11.35), 49),
         ("south-oblique", (-39,-59,23), (0,-5,6.3), 37),
         ("north-approach", (2,52,2.25), (0,0,7.8), 31),
         ("eave-detail", (13,17,7.1), (1,.2,11.2), 54),
