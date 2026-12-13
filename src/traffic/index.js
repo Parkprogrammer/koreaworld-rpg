@@ -1286,7 +1286,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       a.im.instanceColor.needsUpdate = true;
     }
   };
-  let krB = null, krCS = [], krJC = [], krJB = [], krJA = [], krJR = [], krCo = null, krNR = null, nbOn = false, nbWas = null, bhWas = -1, dayLimit = -1;
+  let krB = null, krCS = [], krJC = [], krJB = [], krJA = [], krJR = [], krCo = null, krNR = null, nbOn = false, nbWas = null, bhWas = -1, dayLimit = -1, sNight = false;
   let HD;
   readySignals.then(() => {
     L0 = lights.length; lastLightCommit = -2;
@@ -2835,6 +2835,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-B] Seoul on Saturdays, Sundays and public holidays: the same weekend road curve as the regional cities (RX.RUSH_SHARE_WE,
     //   estimated) over the weekday one at this hour scales the time of day density (quiet weekend mornings, fuller afternoons)
     if (!krN && RX?.weekdayNow) { const wd = RX.weekdayNow(); if (wd === 0 || wd === 6) { const H = globalThis.__game?.hour ?? RX.TOD_HOUR?.[globalThis.__game?.env?.tod] ?? 12.5; dn *= RX.rushDensity(H, wd) / Mmax(0.05, RX.rushDensity(H)); } }
+    // 서울 밤: 'night' 조명 값(.58)은 20시부터 새벽까지 하나라 3시에도 20시만큼 차가 있었다. 게임 시각(__game.hour, 없으면 게임 시계)이
+    //   있으면 지방과 같은 시간 곡선(RX.rushDensity, 추정)으로 20.2시 대비 비를 곱하고(1 이하), 지방처럼 늦은 밤 택시, 화물 몫(nightShare)을 씀
+    sNight = false;
+    if (!krN && globalThis.__game?.env?.tod === 'night' && RX?.rushDensity) { const H = globalThis.__game?.hour ?? globalThis.__game?.clockH?.(); if (Number.isFinite(H)) { dn *= Mmin(1, RX.rushDensity(H) / Mmax(0.05, RX.rushDensity(RX.TOD_HOUR?.night ?? 20.2))); sNight = true; } }
     // 서울 수능일 아침: 10시 출근으로 늦은 출근 흐름 (regional.js suneungH, 추정)
     if (!krN && RX?.suneungDay?.()) { const H = globalThis.__game?.hour ?? RX.TOD_HOUR?.[globalThis.__game?.env?.tod] ?? 12.5; dn *= RX.rushDensity(H, 3, true) / Mmax(0.05, RX.rushDensity(H, 3, false)); }
     // [BLDG-B] regional cities: density by in-game hour (traffic-ext/regional.js rushDensity): __game.hour (debug override), else the
@@ -2870,7 +2874,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-A] V52 regional night mix (traffic-ext/regional.js nightShare): taxis and trucks run in larger shares, private cars in a smaller one.
     //   dnW = share / dn divides the agent's hash in the off test below (hash / w > dn is hash > share; a taxi on a Friday or
     //   Saturday nightlife night compares with dnT, so the two taxi boosts multiply)
-    const dnW = k => (krN && RX?.nightShare && dn > 0 ? RX.nightShare(k, dn) / dn : 1) * (krN && FX?.vanW ? FX.vanW(k, rushH) : 1);
+    const dnW = k => ((krN || sNight) && RX?.nightShare && dn > 0 ? RX.nightShare(k, dn) / dn : 1) * (krN && FX?.vanW ? FX.vanW(k, rushH) : 1);
     // [BLDG-A] V53 evening parcel rounds: box vans and 1 t trucks run in vanW times their share near Busan and Daegu homes (dnW)
     vanEve = krN && FX?.homeAt ? FX.homeAt(rushH) : 0;
     // [BLDG-A] V65 when the evening rounds start (or the home data arrives after a teleport, which placed every car before FX loaded),
