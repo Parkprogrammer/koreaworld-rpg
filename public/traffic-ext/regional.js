@@ -95,6 +95,42 @@ export function placeName(raw) {
   return null;
 }
 
+// [BLDG-B] Estimated stops on main roads with no stop data (lead request: city buses in the mid-size cities; the stop tiles public/korea/bs_*
+// come from OSM via Overture and are thin in some cities: within 1.5 km of the centre Andong 8 stops (one 8-stop route, 5 % of the main
+// road length on a route), Gimhae 26, Jeonju 36, against Jinju 128 and Suwon 116). On regional main roads (c1, c2, EST_MIN_W m or wider,
+// edges of EST_MIN_L m or more) a stop at the middle of an edge on its right kerb (half width + EST_KERB m out, facing along the edge) where
+// no stop in the data stands within EST_GAP m and no estimated stop within EST_SPACE m (Korean city stops are commonly 400 to 500 m apart;
+// ESTIMATED). Both directions of a two-way road get their own (right-hand traffic), so they come in pairs as real stops do. No names (the
+// route planner calls them 정류소), not in any data set: est 1. Returns stops in the shape of scene.userData.xs ({ name, x, z, tx, tz, est, k };
+// k 2: public/props/rural-stops.js fits a slim shelter, else a sign pole; eid: the edge it stands by). After planRegionalBuses keep only
+// estRouted(graph, stops): those whose edge got a stop point on a planned route (a stop with no neighbour within 700 m is on no route).
+// Only where the data is thin: fewer than EST_THIN data stops in the set (stops within 1.5 km of the player, korea-stops.js); with more
+// the data routes stand as they are (everywhere it reshaped the routes of well covered cities: Gwangju Geumnam-ro, Ilsan, Seomyeon).
+export const EST_MIN_W = 12, EST_MIN_L = 60, EST_KERB = 1.8, EST_GAP = 300, EST_SPACE = 450, EST_THIN = 45;
+export function estArterialStops(graph, e0, xs) {
+  if (!xs || xs.length >= EST_THIN) return [];
+  const { edges } = graph, out = [], G = new Map(), C = 500, key = (x, z) => Mfloor(x / C) * 100003 + Mfloor(z / C);
+  const add = (L, s) => { const k = key(s.x, s.z); let l = L.get(k); if (!l) L.set(k, l = []); l.push(s); };
+  const near = (L, x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of L.get(key(x + i * C, z + j * C)) || []) if ((s.x - x) ** 2 + (s.z - z) ** 2 < r * r) return true; return false; };
+  for (const s of xs || []) add(G, s);
+  const E = new Map();
+  for (let i = e0; i < edges.length; i++) {
+    const e = edges[i];
+    if (e.dead || !e.kr || !(e.c >= 1 && e.c <= 2) || e.w < EST_MIN_W || e.L < EST_MIN_L || e.bridge || e.jr) continue;
+    // the point at half length along the polyline, and the direction there
+    const P = e.pts, h = e.L / 2;
+    let j = 0; while (j + 1 < e.cumLen.length - 1 && e.cumLen[j + 1] < h) j++;
+    const ax = P[j * 2], az = P[j * 2 + 1], bx = P[j * 2 + 2], bz = P[j * 2 + 3], sl = Mhypot(bx - ax, bz - az) || 1, t = (h - e.cumLen[j]) / sl;
+    const ux = (bx - ax) / sl, uz = (bz - az) / sl, o = e.w / 2 + EST_KERB;
+    // right of the direction of travel: (-uz, ux) as the planner's side test ((x - P) . (-dz, dx) > 0)
+    const x = ax + (bx - ax) * t - uz * o, z = az + (bz - az) * t + ux * o;
+    if (near(G, x, z, EST_GAP) || near(E, x, z, EST_SPACE)) continue;
+    const s = { name: '', x, z, tx: ux, tz: uz, est: 1, k: 2, eid: i };
+    add(E, s); out.push(s);
+  }
+  return out;
+}
+export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.edges[s.eid]; return !!e && e.b && e.stopS > 0; });
 export function planRegionalBuses(graph, e0, xs) {
   const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
   let base = nodes.length;

@@ -107,7 +107,8 @@ export function make(L) {
       const H = o.heightAt, xs = o.scene.userData.xs || [];
       items = []; stops = [];
       // 마을 정류장(v) + 대도시에서 서울식 쉘터가 안 맞은 정류장(scene.userData.xsK, src/props/bus-stops.js fitFixedStops: k 1 작은 쉘터, 2 표지 기둥만)
-      for (const s0 of [...xs.filter(q => q.v), ...(o.scene.userData.xsK || [])]) if ((s0.x - x) ** 2 + (s0.z - z) ** 2 < r * r) { const f = s0.k === 2 ? slimOf(s0) : null, s = f ? { ...s0, k: 3, ...f } : s0, it = placeStop(s, H); if (items.length + it.length > MAX) break; items.push(...it); stops.push(s); }
+      // [BLDG-B] + estimated main road stops (scene.userData.xsE, traffic-ext/regional.js estArterialStops) as k 2: a slim shelter where it fits, else the sign pole
+      for (const s0 of [...xs.filter(q => q.v), ...(o.scene.userData.xsK || []), ...(o.scene.userData.xsE || [])]) if ((s0.x - x) ** 2 + (s0.z - z) ** 2 < r * r) { const f = s0.k === 2 ? slimOf(s0) : null, s = f ? { ...s0, k: 3, ...f } : s0, it = placeStop(s, H); if (items.length + it.length > MAX) break; items.push(...it); stops.push(s); }
       items.forEach((it, i) => {
         Q.setFromAxisAngle(UP, it.yaw); if (it.p) Q.multiply(QP.setFromAxisAngle(RX, it.p));
         mesh.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q, S.set(...it.s)));
@@ -123,7 +124,7 @@ export function make(L) {
       get items() { return items; }, get stops() { return stops; }, busy: false,
       update(dt, p) {
         if (!p) return;
-        const r = o.isLowSpec?.() ? 280 : 420, v = (o.scene.userData.xsV | 0) + ',' + (o.scene.userData.xsKV | 0);
+        const r = o.isLowSpec?.() ? 280 : 420, v = (o.scene.userData.xsV | 0) + ',' + (o.scene.userData.xsKV | 0) + ',' + (o.scene.userData.xsEV | 0);
         if (v !== ver || r !== rad || !(Mhypot(p.x - bx, p.z - bz) < 110)) { ver = v; rad = r; rebuild(p.x, p.z, r); }
       },
       dispose() { o.scene.remove(mesh); mesh.dispose(); mesh.geometry.dispose(); mesh.material.dispose(); items = []; },
