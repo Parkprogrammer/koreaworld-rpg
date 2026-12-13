@@ -41,10 +41,10 @@ async function exportBuckets(buckets, names, emissive, outPath) {
     const pos = [], norm = [], color = [], idx = [];
     for (const [pts, n, c] of faces) {
       const k = pos.length / 3;
-      for (const q of pts) {
+      for (const [j, q] of pts.entries()) {
         pos.push(...q);
         norm.push(...n);
-        color.push(...c);
+        color.push(...(Array.isArray(c[0]) ? c[j] : c));
       }
       idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
     }
@@ -61,81 +61,71 @@ async function exportBuckets(buckets, names, emissive, outPath) {
   await new NodeIO().write(outPath, doc);
 }
 
-// 1. L7 홍대 (양화로 141, 지상 22층, 80.0m, 짙은 차콜-테라코타 격자 호텔 외장과 최상층 루프탑 유리 라운지)
+// 양화로 남쪽 사선 야경 참고 https://l7-hongdae.seoulhotelspage.com/en/
+// 저층 유리 상가, 기둥 사이 유리, 객실 13단, 꼭대기의 짧은 세로 조명.
+// 사진에 보이지 않는 뒷면, 층별 높이, 격자 간격, 색과 점등 분포는 추정.
 async function buildL7Hongdae() {
   const target = buildings.find(b => Math.abs(b.h - 80.0) < 0.2 && b.pts.length === 20);
   if (!target) throw new Error('L7 Hongdae footprint changed');
   const { pts, ox, oz } = getRing(target);
   const buckets = [[], []];
-
-  const charcoalA = '#4b494d', charcoalB = '#595559', terraWarm = '#6b5b55';
-  const glass = ['#29495c', '#33586e', '#224052'];
-  const silver = '#c4cbd2';
-
-  const base = 4.65;
-  const podiumTop = 13.0;
-  const floors = 17;
-  const stride = 3.4;
-  const shaftTop = podiumTop + floors * stride; // 70.8m
-  const crownTop = 77.6; // roof 80.0m (leave space for rooftop sign)
-
+  const base = 4.65, podium = 15.3, rooms = 21, floors = 13, stride = 3.4;
+  const lounge = rooms + floors * stride, top = 77.6;
+  const frame = '#353848', silver = '#bfc2c7';
   for (let i = 0; i < pts.length; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
     const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.4) continue;
     const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
+    const pt = (a, y, d) => [ax - ox + u * a + v * d, y, az - oz + v * a - u * d];
+    const rect = (l, r, b, t, d, lower, upper = lower, lit = 0) => {
+      const lo = new Color(lower).toArray(), hi = new Color(upper).toArray();
+      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], [lo, hi, hi, lo]]);
     };
 
-    const isMajor = w >= 12.0;
-    const bays = Math.max(1, Math.round(w / 4.8)), bw = w / bays;
+    // 뒤쪽의 짧은 꺾임에는 창이나 조명이 한 칸씩 중복되지 않도록 한다.
+    if (w < 12) {
+      rect(-.04, w + .04, base, podium, .14, '#535b67', '#969599');
+      rect(-.04, w + .04, podium, top, .14, frame, '#616579');
+      continue;
+    }
 
-    // 1) 모서리 아케이드 기둥(y=0..base, 상가 전면 개방) + 2~3층 포디엄 (4.65..13.0m)
-    rect(0, Math.min(0.65, w * 0.25), 0, base, 0.24, charcoalA);
-    if (w > 2.0) rect(w - 0.65, w, 0, base, 0.24, charcoalA);
-    rect(-0.06, w + 0.06, base, podiumTop, 0.14, glass[0]);
-    rect(-0.08, w + 0.08, base, base + 0.48, 0.26, silver);
-    rect(-0.08, w + 0.08, podiumTop - 0.55, podiumTop + 0.25, 0.28, charcoalB);
-    if (isMajor) rect(0.6, w - 0.6, base + 0.08, base + 0.22, 0.29, '#f2d9ae', 1);
-
-    // 2) 객실부 차콜-테라코타 격자 외장 (13.0..70.8m)
-    rect(-0.06, w + 0.06, podiumTop, shaftTop, 0.13, glass[i % glass.length]);
+    const front = v > 0 && u < 0, side = v < 0 && u < 0;
+    const street = front || side;
+    const bays = Math.round(w / 4.1), step = w / bays;
+    // 지상 출입구는 건드리지 않고 2층부터 점포 유리를 나눈다.
+    rect(0, .54, 0, base, .22, '#7c7c80');
+    rect(w - .54, w, 0, base, .22, '#7c7c80');
+    rect(-.06, w + .06, base, podium, .14, '#47515e', '#acacb0');
+    rect(-.06, w + .06, podium, rooms, .14, '#465468', '#293344');
+    rect(-.07, w + .07, podium - .56, podium, .30, '#7d797d', silver);
+    if (street) {
+      for (const y of [8.1, 11.5]) rect(0, w, y, y + .22, .23, '#535662');
+      for (let k = 1; k < bays; k++) rect(k * step - .09, k * step + .09, base, podium - .56, .21, '#525664');
+      rect(.5, w - .5, podium - .6, podium - .48, .32, silver, silver, 1);
+    }
+    // 층마다 가는 띠를 두고, 켜진 창 한 칸은 해당 층의 띠 안에서 끝난다.
+    rect(-.06, w + .06, rooms, lounge, .13, '#303b52', '#536b86');
+    rect(-.06, w + .06, lounge, top, .13, '#29374d', '#546b8a');
+    for (let f = 0; f < floors; f++) {
+      const y = rooms + f * stride;
+      rect(0, w, y, y + .34, .25, '#292d39', '#545466');
+      for (let k = 0; k < bays; k++) {
+        const seed = (17 * k + 11 * f + i * 3 + 7 * k * f) % 41;
+        if (seed >= (front ? 10 : side ? 4 : 2)) continue;
+        rect(k * step + .46, (k + 1) * step - .46, y + .62, y + stride - .38,
+          .18, seed % 2 ? '#354257' : '#4e657a', '#8d98a7', 1);
+      }
+    }
     for (let k = 0; k <= bays; k++) {
-      const cx = k * bw;
-      const pw = (k === 0 || k === bays) ? 0.55 : 0.24;
-      rect(Math.max(-0.06, cx - pw), Math.min(w + 0.06, cx + pw), podiumTop, crownTop, 0.25, k % 2 ? charcoalA : terraWarm);
+      const a = k * step, half = k === 0 || k === bays ? .42 : .19;
+      rect(Math.max(0, a - half), Math.min(w, a + half), podium, top, .23, '#b9b7bd', '#626377');
+      if (street) rect(Math.max(0, a - .16), Math.min(w, a + .16), top - 5.2, top - .48,
+        .29, silver, silver, 1);
     }
-
-    if (isMajor) {
-      for (let f = 0; f < floors; f += 2) {
-        const y = podiumTop + f * stride;
-        rect(0.4, w - 0.4, y, y + 0.85, 0.22, f % 4 === 0 ? terraWarm : charcoalB);
-        for (let k = 0; k < bays; k++) {
-          const h = (k * 11 + f * 7 + i * 5) % 13;
-          if (h < 3) {
-            rect(k * bw + 0.34, (k + 1) * bw - 0.34, y + 1.05, y + stride * 1.85, 0.18, h === 0 ? '#dce7f3' : '#f2dba8', 1);
-          }
-        }
-      }
-    } else {
-      for (let f = 0; f < floors; f += 4) {
-        const y = podiumTop + f * stride;
-        rect(0, w, y, y + 0.85, 0.20, charcoalB);
-      }
-    }
-
-    // 3) 최상층 루프탑 풀/라운지 파노라마 유리 랜턴 (70.8..77.6m)
-    rect(-0.06, w + 0.06, shaftTop, crownTop, 0.17, '#1f3645');
-    rect(-0.08, w + 0.08, crownTop - 0.65, crownTop, 0.28, silver);
-    if (isMajor) {
-      rect(0.8, w - 0.8, shaftTop + 0.9, crownTop - 1.1, 0.21, '#f7dca4', 1);
-    }
+    rect(0, w, lounge, lounge + .38, .27, frame);
+    rect(-.07, w + .07, top - .48, top, .31, frame);
+    if (street) rect(.24, w - .24, top - .9, top - .54, .27, silver, silver, 1);
   }
-
   await exportBuckets(buckets, ['L7Hongdae_panel', 'L7Hongdae_glow'], [0.72, 0.60, 0.44], 'public/models/heroes/l7-hongdae.glb');
   console.log('Generated public/models/heroes/l7-hongdae.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
@@ -213,5 +203,5 @@ async function buildLgPalaceHongdae() {
   console.log('Generated public/models/heroes/lg-palace-hongdae.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
-await buildL7Hongdae();
-await buildLgPalaceHongdae();
+if (!process.argv[2] || process.argv[2] === 'l7-hongdae') await buildL7Hongdae();
+if (!process.argv[2] || process.argv[2] === 'lg-palace-hongdae') await buildLgPalaceHongdae();

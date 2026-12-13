@@ -88,7 +88,9 @@ const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: ()
 await T.readySignals;
 T.onTeleport(st.pos);
 // browser stubs for the citizen manager (as scripts/bench-npc-traffic.mjs) and its bundle library (src/lazy-entry.js extMod)
-const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: element, remove() {}, addEventListener() {}, blur() {} });
+const controls = new Map();
+const control = selector => controls.get(selector) || controls.set(selector, element()).get(selector);
+const element = () => ({ style: {}, classList: { toggle() {} }, appendChild() {}, querySelector: control, remove() {}, addEventListener() {}, blur() {} });
 globalThis.document = { body: element(), createElement: element, getElementById: () => element(), baseURI: pathToFileURL(PUB).href + '/', activeElement: null };
 const events = new EventTarget();
 for (const k of ['addEventListener', 'removeEventListener', 'dispatchEvent']) globalThis[k] = events[k].bind(events);
@@ -222,7 +224,32 @@ switchTo('another-walker');
 assert.ok(!npc.ride, 'a pending walk belongs to the previous body');
 arrive();
 assert.deepEqual(wallet(), [0, 0]);
-start(guide, 40); arrive();
+start(guide, 40);
+// The traffic manager keeps a bus passenger in walk mode with onGround set.
+function passBy(mode, y, grounded, label) {
+  st.mode = mode; st.pos.y = y; st.onGround = grounded;
+  walk(1);
+  assert.ok(npc.ride && !visited(guide), label);
+  assert.deepEqual(wallet(), [0, 0], label);
+  assert.equal(npc.aff(guide.uuid), 0, label);
+}
+const beforeFlight = npc.refreshCount;
+west(480); passBy('fly', 1250, false, 'aerial approach');
+west(0); passBy('fly', 1250, false, 'flying over the destination');
+assert.equal(npc.refreshCount, beforeFlight, 'guidance does not rebuild the distant walking crowd');
+st.car = { pos: st.pos, speed: 32 };
+passBy('drive', 0, true, 'driving past');
+st.car.speed = 0;
+passBy('drive', 0, true, 'waiting in the car');
+delete st.car;
+globalThis.__game.traffic = Object.create(T, { riding: { value: { lineNo: '123' } } });
+passBy('walk', 1.1, true, 'still on the bus');
+globalThis.__game.traffic = T;
+passBy('walk', 42, true, 'another floor above');
+passBy('walk', -12, true, 'another floor below');
+passBy('walk', .1, false, 'not yet landed');
+st.pos.y = 0; st.onGround = true;
+arrive();
 assert.equal(visited(guide), spot.label);
 assert.deepEqual(wallet(), [5000, 90]);
 const friendship = npc.aff(guide.uuid);
@@ -252,6 +279,22 @@ assert.equal(visited(neighbour), spot.label);
 assert.equal(npc.aff(guide.uuid), friendship, 'the first friendship survives a body swap');
 start(neighbour, 40); arrive();
 assert.deepEqual(wallet(), [5000, 180], 'a body swap cannot reset the first visit');
+// Leave the neighbourhood with a return conversation pending. Switching
+// bodies must close the old drawer, then restore only this body's contact.
+st.pos.x = (127.02761 - O.lon) * O.kx; st.pos.z = (O.lat - 37.49798) * O.kz;
+walk(1);
+const picker = control('#ni-pick');
+const listed = n => picker.innerHTML.includes(n.uuid);
+assert.ok(npc.openDrawer() && npc.open && listed(neighbour), 'the guide stays reachable away from Hongdae');
+switchTo('no-trip');
+await new Promise(resolve => setImmediate(resolve));
+assert.ok(!npc.open && !visited(neighbour), 'old directions and messages close on a body change');
+assert.equal(npc.chatLog(neighbour.uuid).length, 0, 'a pending reply cannot enter the new body');
+assert.ok(npc.openDrawer() && !listed(neighbour), 'a new body does not inherit the previous guide');
+switchTo('another-walker');
+assert.ok(npc.openDrawer() && listed(neighbour), 'the original guide is still reachable after returning');
+assert.equal(visited(neighbour), spot.label);
+assert.deepEqual(wallet(), [5000, 180]);
 console.log('[PASS] 4. Hongdae directions, repeated arrivals and body-specific friendships');
 console.log('=== KOREA REGIONAL PED CROSSINGS TESTS PASSED ===');
 process.exit(0);

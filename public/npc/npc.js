@@ -1,5 +1,6 @@
 import { canWave } from './citizen-promise.js';
 import { destinations, selectedStop } from './outing.js';
+import { outingGuide } from './outing-path.js';
 import { canStop, sameLevel } from './citizen-ties.js';
 import { streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
@@ -121,7 +122,7 @@ export function createNpcManager(
     if (ride?.ag) ride.ag.ab = 0;
     if (!n || (!m && isKid(n)) || (ride?.n.uuid === n.uuid && ride.m === m)) { ride = null; cls(tickerEl, 'show', 0); render(); return null; }
     // A walk ends at the advertised pin, even if we are within 160 m or beyond 540 m.
-    const d = m ? {x:toX(stop.lon), z:toZ(stop.lat), l:stop.label, origin:route.first.key, kind:stop.kind}
+    const d = m ? {x:toX(stop.lon), z:toZ(stop.lat), l:stop.label, origin:route.first.key, kind:stop.kind,pin:stop.key}
       : ag?.rd || destFor(n,ag?.x,ag?.z);
     if (!m && ag) ag.hl = 0;
     ride = { m, ag, n, ...d, cd: 0 }; closeDrawer(); m || track(n);
@@ -575,8 +576,10 @@ export function createNpcManager(
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
-    S.outingHost = null;
+    closeDrawer();
+    sel = null;
     social.journal = historyStore.reload();
+    S.outingHost = social.journal.lastGuide(findNpc);
     social.feed.length = 0;
     social.edges.clear();
     social._cd.clear();
@@ -1012,16 +1015,28 @@ export function createNpcManager(
     if (!force && on === restOn && sn === snOn) return;
     restOn = on; snOn = sn; for (const c of citizens) if (c.planW) c.plan = on ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
   }
+  function directions(px,pz,d,target = ride) {
+    const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;
+    const direction = !ride.m ? ui.rd.dirs[heading] : ride.guide?.pending ? '<span>보도 확인 중</span>' :
+      `<span>${target === ride ? '직선' : '보도'}</span> ${ui.rd.dirs[heading]}`;
+    const html = f(ride.m ? 30 : 1, [esc(ride.n.displayName),esc(ride.l),round(d),direction]);
+    if (ride.html !== html) tickerEl.innerHTML = ride.html = html;
+    cls(tickerEl,'show',1);
+  }
   function update(dt, playerPos, tod = NK[24], wMode = NK[25]) {
     if (disposed || !ready || !slots.size) return;
     if ((restT -= dt) < 0) { restT = 20; restSync(); }
     const low = !!isLowSpec?.(), car = st?.car, kmh = abs(car?.speed || 0) * 3.6;
-    if (!ride && (guestOnly || st?.mode === 'fly' && (playerPos.y || 0) - heightAt(playerPos.x, playerPos.z) > 40 || abs(car?.speed || 0) > 24)) { // guestOnly: 가게 안처럼 바깥이 안 보일 때는 손님만
+    if ((!ride || ride.m) && (guestOnly || st?.mode === 'fly' && (playerPos.y || 0) - heightAt(playerPos.x, playerPos.z) > 40 || abs(car?.speed || 0) > 24)) { // guestOnly: 가게 안처럼 바깥이 안 보일 때는 손님만
       for (const s of slots.values()) { s.n = s.c.k = 0; }
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
-      ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false); if (!ride) cls(tickerEl, 'show', 0); return;
+      ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
+      if (ride?.guide) delete ride.guide;
+      if (ride && !guestOnly) directions(playerPos.x, playerPos.z, d2(ride.x, ride.z, playerPos.x, playerPos.z));
+      else cls(tickerEl,'show',0);
+      return;
     }
     const mult = S.speedMult, sdt = dt * mult, walking = !st || st.mode === 'walk', RD = ui.rd;
     if (mult > 1) simClockH = (effH() + sdt / 120) % 24;
@@ -1047,7 +1062,11 @@ export function createNpcManager(
     if (ride) {
       const d = d2(ride.x, ride.z, px, pz), { m, ag: ra, n, l } = ride;
       if (!m && ra && (ra.ab = !!st?.inCar)) { ra.x = px; ra.z = pz; if (kmh > 98 && (ride.cd -= dt) <= 0) { ride.cd = 18; onToast?.(RD.fast[+(n.age < 55)]); } }
-      if (d <= (m ? 38 : 32)) {
+      // Bus passengers are grounded walkers in the movement system. A trip
+      // counts only after getting off, on the terrain or a raised sidewalk.
+      if (m ? d <= 38 && walking && !st?.inCar && st?.onGround !== false &&
+          !globalThis.__game?.traffic?.riding &&
+          (abs(playerPos.y - py) <= 1.5 || abs(playerPos.y - swA(px,pz)) <= 1.5) : d <= 32) {
         const [k0, k1, k2] = RD.sk;
         if (!m && ra) {
           const hit = nearestChainAt(sidewalks.active(tx0, tz0).flatMap(nt => nt.chs), px, pz, 48), sp = hit && sampleChain(hit[0], hit[1], ra.hs0, [], 0);
@@ -1055,7 +1074,7 @@ export function createNpcManager(
         }
         const at = Date.now();
         const paid = !m || social.journal.apply({type:'outing',action:'arrive',id:n.uuid,at,
-          place:l,origin:ride.origin,kind:ride.kind})?.first;
+          place:l,origin:ride.origin,kind:ride.kind,pin:ride.pin})?.first;
         if (m) S.outingHost = n;
         setNav(0);
         if (paid) {
@@ -1075,7 +1094,15 @@ export function createNpcManager(
         }
         if (m) onToast?.(paid ? fmtTpl(RD.sDone,[n.displayName,l]) : `${l} 도착! 동네 시민에서 ${n.displayName} 씨에게 이야기해 보세요.`);
         else onToast?.(fmtTpl(RD.done[hashString(n.uuid) & 1],[l]));
-      } else { tickerEl.innerHTML = f(m ? 30 : 1, [esc(n.displayName), esc(l), round(d), RD.dirs[round(((atan2(ride.x - px, pz - ride.z) * 57.3 + 360) % 360) / 45) & 7]]); cls(tickerEl, 'show', 1); }
+      } else {
+        // Keep the straight-line distance. An optional pavement cue adjusts
+        // only the compass, and only on a verified, loaded approach.
+        let hint;
+        if (m && walking && d > 38 && d < 150 && !st?.inCar && st?.onGround !== false && !globalThis.__game?.traffic?.riding)
+          hint = (ride.guide ||= outingGuide(sidewalks,coll,coverAt,CS))(ride,playerPos,routesChanged);
+        else if (ride.guide) delete ride.guide;
+        directions(px,pz,d,hint || ride);
+      }
     } else if (ux?.life) ux.lifeStep(dt, px, pz); else cls(tickerEl, 'show', 0);
     // 추적 NPC 1명만 0.5초마다: 계획 행이 바뀌면 목적지 갱신, 실내 행 앵커에 닿으면 사라지고, 다음 실외 행에 그 앵커에서 다시 나온다
     if (trk && (trkT += dt) >= .5) {
@@ -1450,6 +1477,7 @@ export function createNpcManager(
     cMat.onBeforeCompile = sh => { sh.uniforms.uN = uN; sh.uniforms.uB = uB; sh.uniforms.uT = uT; ui.gl.forEach((p, i) => { const k = NT[i < 4 ? 2 : 3]; sh[k] = sh[k].replace(...p); }); blendPoses(sh); GX?.blink?.(sh); if (GX?.look && uHP.value.length) { sh.uniforms.uHP = uHP; GX.look(sh); } if (merged) fold(sh, ''); };
     citizens = data.citizens || []; for (const c of citizens) { c.planW = c.plan = rt.plans?.[c.uuid]; c.planR = rt.plansRest?.[c.uuid]; rt.homes?.[c.uuid] && Object.assign(c.anchors.home, rt.homes[c.uuid]); c.rel = rt.rel?.[c.uuid]; }
     loadNamed(citizens);
+    S.outingHost = social.journal.lastGuide(findNpc);
     restSync(true);
     for (const c of citizens) for (const [u, , v] of c.rel || []) { const o = citizens.find(x => x.uuid === u), e = o && social.getEdge(c, o); if (e) e.affinity = max(e.affinity, v); }
     const seen = new Set();
