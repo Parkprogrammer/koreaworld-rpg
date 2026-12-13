@@ -23,14 +23,18 @@ MODEL = "zones/snu-buildings.glb"
 MODELS = {
     "admin-hall": ["60"], "moa": ["151"], "central-library": ["62", "62-1"],
     "museum": ["70"], "kyujanggak": ["103"],
+    "eng-towers": ["301", "302"], "munhwa": ["73"],
+    "law-library": ["72"], "ibk-center": ["64"], "sangsan": ["129"],
+    "woosuk": ["223"],
 }
 HELPERS = ["three.min", "building-geometry", "facade-opening", "facade-instances", "sign-lettering"]
 
 
 def capture(root, campus):
     groups = {}
+    chrome = shutil.which("chromium") or shutil.which("google-chrome")
     with sync_playwright() as engine:
-        browser = engine.chromium.launch(executable_path=shutil.which("chromium"), headless=True)
+        browser = engine.chromium.launch(executable_path=chrome, headless=True)
         for name, ids in MODELS.items():
             page = browser.new_page(viewport={"width": 1440, "height": 960})
             errors = []
@@ -100,6 +104,7 @@ class Glb:
         v = np.vstack(arrays)
         v[:, :3] = np.round(v[:, :3], 3)
         v[:, 3:6] = np.clip(np.rint(v[:, 3:6] * 255), 0, 255)
+        v[:, 6:8] = np.round(v[:, 6:8], 4)
         a, b, c = v.reshape(-1, 3, 8)[:, :, :3].transpose(1, 0, 2)
         v = v.reshape(-1, 3, 8)[np.any(np.cross(b - a, c - a), axis=1)].reshape(-1, 8)
         verts, idx = np.unique(v, axis=0, return_inverse=True)
