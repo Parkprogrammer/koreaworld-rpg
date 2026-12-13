@@ -10,12 +10,18 @@
 // 지방 청크만, 항목은 자리가 든 청크가 그림(한 번만). 메시 2개(DC +2): 0 상자(Lambert + instanceColor), 1 등 머리(발광). 충돌체 없음(바닥 판, 낮은 소품)
 // 번들 밖 모듈(public/props, totalJS 밖): public/props/small-parks.js create가 광장 가운데 NEAR_ON m 안에서 만들고 NEAR_OFF m 밖이면 해제
 import { PLAZA_SITES } from './plaza-sites-data.js';
-export const PSTEP = 4, JSTEP = 8, JOINT = 0.4, BSTEP = 14, LSTEP = 20, GLOW = 1.4, NEAR_ON = 2000, NEAR_OFF = 3000, C0 = 500;
+// [BLDG-D 92] gpu-a shots-1215-k ys0,ys1(땅 높이 켠 뒤): 4 m 평판이 가운데 지반 높이라 비탈에서 판끼리 어긋나 땅이 비침(깨진 회,초록 판) ->
+//   PSTEP 2 m, 판 윗면 = 판 다섯 점(가운데 + 네 귀) 지반 최고 + 0.04, 아랫면 = 최저 − 0.15(두꺼운 판, 땅 안 비침)
+//   동상,거북선이 안 읽힘 -> 받침 4 m + 일반 서 있는 인물(긴 옷,몸통,어깨,머리,투구,세운 칼, 닮음 없음),
+//   거북선 복제(추정, 일반): 받침 앞(물 쪽 faceOf) 첫 물칸(덮개 8)에서 SHIP_OFF m 더, 배 길이 방향 = 물가 따라(바라봄 + 90°)
+export const SHIP_OFF = 14, SHIP_L = 30;
+export const PSTEP = 2, JSTEP = 8, JOINT = 0.4, BSTEP = 14, LSTEP = 20, GLOW = 1.4, NEAR_ON = 2000, NEAR_OFF = 3000, C0 = 500;
 export { PLAZA_SITES };
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, cos: Mcos, sin: Msin, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
+  const HULL = lin([0.36, 0.24, 0.14]), SHELL = lin([0.2, 0.22, 0.2]), SPIKE = lin([0.6, 0.6, 0.58]), DRAGON = lin([0.55, 0.42, 0.2]);
   const PAVE = lin([0.7, 0.68, 0.64]), JNT = lin([0.5, 0.49, 0.47]), STONE = lin([0.62, 0.61, 0.58]), DARK = lin([0.34, 0.34, 0.33]), BRONZE = lin([0.26, 0.21, 0.15]), WOOD = lin([0.5, 0.34, 0.2]), POLE = lin([0.2, 0.21, 0.22]), LAMP = [1, 0.86, 0.6];
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   // 광장 기하: 가운데, 주축, 변 거리, 가장 깊은 점
@@ -61,8 +67,9 @@ export function make(L) {
       for (let iu = Mfloor(-R / PSTEP); iu * PSTEP <= R; iu++) for (let iv = Mfloor(-R / PSTEP); iv * PSTEP <= R; iv++) {
         const [x, z] = W((iu + 0.5) * PSTEP, (iv + 0.5) * PSTEP);
         if (!mine(x, z) || !pip(x, z, P) || g.edgeD(x, z) < 0.5) continue;
-        const y = H(x, z) + 0.04;
-        box(x, y - 0.02, z, yaw, [PSTEP, 0.04, PSTEP], PAVE); rec.plates++;
+        const hs = [[0, 0], [-0.5, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]].map(([a, b]) => { const [qx, qz] = W((iu + 0.5 + a) * PSTEP, (iv + 0.5 + b) * PSTEP); return H(qx, qz); });
+        const y = Mmax(...hs) + 0.04, bot = Mmin(...hs) - 0.15;
+        box(x, (y + bot) / 2, z, yaw, [PSTEP, y - bot, PSTEP], PAVE); rec.plates++;
         if (iu % (JSTEP / PSTEP) === 0) { const [jx, jz] = W(iu * PSTEP, (iv + 0.5) * PSTEP); box(jx, y + 0.005, jz, yaw, [JOINT, 0.01, PSTEP], JNT); rec.joints++; }
         if (iv % (JSTEP / PSTEP) === 0) { const [jx, jz] = W((iu + 0.5) * PSTEP, iv * PSTEP); box(jx, y + 0.005, jz, yaw, [PSTEP, 0.01, JOINT], JNT); rec.joints++; }
       }
@@ -72,8 +79,12 @@ export function make(L) {
         const fy = faceOf(g, cover), g0 = H(px, pz) + 0.04;
         box(px, g0 + 0.25, pz, fy, [8, 0.5, 8], STONE);
         box(px, g0 + 0.75, pz, fy, [6, 0.5, 6], STONE);
-        box(px, g0 + 2.6, pz, fy, [3, 3.2, 3], DARK);
-        box(px, g0 + 4.2 + 1.8, pz, fy, [1.2, 3.6, 0.9], BRONZE);
+        box(px, g0 + 3.0, pz, fy, [3, 4.0, 3], DARK);
+        box(px, g0 + 5.05, pz, fy, [3.3, 0.1, 3.3], STONE);
+        // 서 있는 인물(받침 윗면 g0 + 5.1부터, 앞 = fy 방향 로컬 +z)
+        const ft = g0 + 5.1, sx = Msin(fy), sz = Mcos(fy), F = (f, y, s) => box(px + sx * f, ft + y, pz + sz * f, fy, s, BRONZE);
+        F(0, 1.0, [1.5, 2.0, 1.1]); F(0, 2.6, [1.1, 1.3, 0.75]); F(0, 3.3, [1.7, 0.35, 0.65]); F(0, 3.75, [0.5, 0.55, 0.5]); F(0, 4.15, [0.65, 0.22, 0.65]);
+        F(0.55, 1.9, [0.12, 2.6, 0.12]); F(0.55, 3.1, [0.4, 0.08, 0.12]);
         rec.plinth++;
       }
       // 고리 변 따라 의자,가로등
@@ -113,7 +124,29 @@ export function make(L) {
     placeSteps.last = rec;
     return out;
   }
-  const MAX = [6000, 200];
+  const MAX = [9000, 200];
+  // 거북선(물 쪽 첫 물칸 + SHIP_OFF, 광장 고리 밖 물 위라 placeSteps와 따로: create compute가 더함). 반환 [{ t: 0 ... }], 기록 shipSteps.last = { ship }
+  function shipSteps({ tx, tz, H, cover = null, sites = [] }) {
+    const out = [], rec = { ship: 0 }, mine = (x, z) => Mfloor(x / C0) === tx && Mfloor(z / C0) === tz;
+    for (const g of sites) {
+      const [px, pz] = g.deep;
+      if (!mine(px, pz) || !cover) continue;
+      const fy = faceOf(g, cover), sx = Msin(fy), sz = Mcos(fy);
+        let wr = 0; for (let r = 10; r <= 200; r += 2) if (cover(px + sx * r, pz + sz * r) === 8) { wr = r; break; }
+        if (wr) {
+          const qx = px + sx * (wr + SHIP_OFF), qz = pz + sz * (wr + SHIP_OFF), sy = fy + PI / 2, ex = Msin(sy), ez = Mcos(sy), w0 = H(qx, qz);
+          const S = (a, y, s, col) => out.push({ x: qx + ex * a, y: w0 + y, z: qz + ez * a, yaw: sy, s, col, t: 0 });
+          S(0, 0.6, [8.5, 2.2, SHIP_L], HULL); S(0, 2.0, [7.6, 0.6, SHIP_L - 4], HULL);
+          S(0, 2.9, [6.6, 1.2, SHIP_L - 6], SHELL); S(0, 3.8, [4.6, 0.6, SHIP_L - 8], SHELL);
+          for (let k = -5; k <= 5; k++) for (const e of [-1, 1]) S(k * 2.2, 3.55, [0.12, 0.4, 0.12], SPIKE), out[out.length - 1].x += Mcos(sy) * e * 2.6, out[out.length - 1].z -= Msin(sy) * e * 2.6;
+          S(SHIP_L / 2 + 0.9, 2.6, [1.4, 1.4, 1.8], DRAGON); S(SHIP_L / 2 + 1.8, 2.9, [0.9, 0.7, 1.2], DRAGON);
+          for (let k = -4; k <= 4; k++) for (const e of [-1, 1]) S(k * 2.8, 1.2, [0.15, 0.15, 3.2], WOOD), out[out.length - 1].x += Mcos(sy) * e * 5, out[out.length - 1].z -= Msin(sy) * e * 5;
+          rec.ship++;
+        }
+    }
+    shipSteps.last = rec;
+    return out;
+  }
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const scene = o.scene, sites = sitesOf(o.manifest?.origin);
@@ -123,7 +156,7 @@ export function make(L) {
     let src = null, all;
     const api = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX[0] + MAX[1], radius: [900, 600], move: 60, target: 'coll', col: true,
-      compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? placeSteps({ ...ctx, cover: o.coverAt, sites }) : []; }, write: () => {},
+      compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? [...placeSteps({ ...ctx, cover: o.coverAt, sites }), ...shipSteps({ ...ctx, cover: o.coverAt, sites })] : []; }, write: () => {},
       onRebuild: placed => {
         const n = [0, 0];
         for (const it of placed) {
@@ -147,5 +180,5 @@ export function make(L) {
     };
     return api;
   };
-  return { sitesOf, faceOf, placeSteps, place: o => placeSteps(o), create };
+  return { sitesOf, faceOf, placeSteps, shipSteps, place: o => placeSteps(o), create };
 }

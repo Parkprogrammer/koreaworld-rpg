@@ -21,6 +21,14 @@ export const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3, DEM_PATCHES_URL = 'data
 //   도시마다가 아닌 전국 규칙: 지방 청크 간판을 그리는 곳(src/streamer.js signC)이 krSigns로 거름. buildChunk().signs(자료 기록 수 그대로, 자리 근거로 쓰는 층들)는 그대로
 export const NO_SEOUL_SIGN = /서울/;
 export const krSigns = a => (a || []).filter(s => !NO_SEOUL_SIGN.test(s?.[4] || ''));
+// [BLDG-D 92] One global rule (gpu-a shots-1215-k: 서울카페 at Yeosu ys2, 서울약국 at Daegu sm1/sm4 still drawn after 87): every runtime reader of
+//   regional sign names goes through streamer.korea, and src/streamer.js serves krPublic(krMod) there, so buildChunk().signs reaching any layer
+//   (town-fronts real shop names, civic-sites, church-lights, and any later one) is krSigns-filtered. The raw module keeps its sign records for the
+//   data tests (tests/korea-stream.mjs pins the count). tests/regional-no-seoul-anywhere.mjs scans the readers and the sign word lists.
+// [BLDG-D 92] NO_GLASS [id, lat, lon, r m]: no glass curtain-wall flag inside (gpu-a shots-1215-k Daegu Seomun: the market hall at 83 m read as a glass
+//   office tower over the stalls). The flag is a bake-time hash pick (scripts/patch-korea-buildings-overture.mjs pickRoofAndGlass), not data.
+export const NO_GLASS = [['daegu-seomun', 35.86943, 128.57991, 230]];
+export const krPublic = k => k && new Proxy(k, { get: (t, p) => p === 'buildChunk' ? (...a) => Promise.resolve(t.buildChunk(...a)).then(r => (r && Array.isArray(r.signs) ? { ...r, signs: krSigns(r.signs) } : r)) : t[p] });
 
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI, atan, exp, log, tan, cos, sin } = Math;
 const TD = new TextDecoder();
@@ -1316,6 +1324,15 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       const lw = mlw.find(([x, z, r, h]) => Math.hypot(mx - x, mz - z) < r && b.h > h);
       if (lw) { b.h = lw[3]; b.k = 4; b.hEst = 1; b.flags &= ~BFLAG_GLASS; }
     }
+    for (const [, la, lo, r] of NO_GLASS) {
+      const [gx, gz] = toXZ(la, lo);
+      if ((cx0 + 250 - gx) ** 2 + (cz0 + 250 - gz) ** 2 > (r + 360) ** 2) continue;
+      for (const b of bCands) {
+        if (!(b.flags & BFLAG_GLASS)) continue;
+        const P = b.pts; let mx = 0, mz = 0; for (let k = 0; k < P.length; k += 2) { mx += P[k]; mz += P[k + 1]; } mx /= P.length / 2; mz /= P.length / 2;
+        if ((mx - gx) ** 2 + (mz - gz) ** 2 < r * r) b.flags &= ~BFLAG_GLASS;
+      }
+    }
     // OSM 기독교 예배소(교회,성당) 점이 든 주거,공공 건물(전국 자료엔 종교시설이 k 4)은 종교 k 5로: 옥상 첨탑,십자가(civic-props)와 종교 외벽색. 상가(k 3) 안 교회는 상가 그대로
     for (const m of mvts) for (const p of m.p) if (p[4]) { const b = bCands.find(o => (o.k === 4 || o.k === 2 || o.k === 7 || !o.k) && o.h >= 6 && o.h <= 30 && pip(p[0], p[1], o.pts)); if (b) b.k = 5; }
     // 청크당 건물 상한: m_ 타일 900동(scripts/patch-korea-buildings-overture.mjs M_CAP) + OSM 빈틈. 서울 청크는 같은 워커로 1,449동까지 짓는다
@@ -1373,7 +1390,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     readyP, get kov() { return kov; }, get atlas() { return atlas; }, get places() { return placeXZ; }, get regions() { return regXZ; },
     macroHeightAt, macroCoverAt, inKoreaTile, hasLandChunk, setTileMasked,
     setGroundFill: hex => { gHex = hex; horizon?.mat?.emissive.setHex(hex); },
-    buildTerrain, buildChunk, krSigns, patchChunk, detectRegion,
+    buildTerrain, buildChunk, krSigns, krPublic, patchChunk, detectRegion,
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, get nameRev() { return nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
