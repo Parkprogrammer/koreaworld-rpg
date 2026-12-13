@@ -29,6 +29,7 @@ const pins = sites.map(([, name]) => {
 const shaders = json('data/streamer-shaders.json');
 const en = json('i18n/en.json');
 let row, hud, moved, tile;
+const cards = [];
 const el = () => ({ children: [{}, {}], style: {}, querySelector: el, querySelectorAll: () => [], remove() {} });
 globalThis.document = {
   head: { appendChild() {} }, body: { classList: { remove() {} } }, createElement: el, getElementById: () => null
@@ -41,7 +42,16 @@ globalThis.__koopLib = {
   THREE, mergeGeometries, colGeo, fmt, getSh: () => shaders,
   ldJ: key => saves.get(key), svJ: (key, data) => saves.set(key, structuredClone(data)),
   Dist: { SEOUL_DISTRICTS: [], SEOUL_HERO_LANDMARKS: world.heroLandmarks, TIME_MACHINE_RECONSTRUCTIONS: [], detectSeoulDistrict() {} },
-  mkEl: (_, { id }) => id === 'quest-hud' ? (hud = el()) : el()
+  mkEl: (tag, props) => {
+    const node = props.id === 'quest-hud' ? (hud = el()) : el();
+    node.querySelector = () => ({ ...el(), replaceChildren() { cards.length = 0; } });
+    if (props.className === 'qcard') {
+      const buttons = Array.from(props.innerHTML.matchAll(/<button/g), () => ({}));
+      node.querySelectorAll = () => buttons;
+      cards.push({ html: props.innerHTML, buttons });
+    }
+    return node;
+  }
 };
 globalThis.fetch = async path => {
   if (path === 'data/quests-catalog.json') return Response.json(catalog);
@@ -232,4 +242,93 @@ for (const [key, name, index, count] of sites) {
   assert.deepEqual(requested, ['chunks/s_1_-1.json', 'chunks/s_0_-1.json', 'chunks/s_1_0.json']);
 }
 manager.dispose();
+// One worker at Center One asks for a meal after the first delivery.
+// Use two actual shops sharing their respective building's public door.
+{
+  saves.clear();
+  const key = catalog.keys[0], notes = [];
+  const [, ax, az] = pins.find(p => p[0] === '미래에셋 센터원');
+  const [dest, bx, bz] = pins.find(p => p[0] === '롯데호텔 및 백화점 본관동');
+  const home = json('chunks/s_1_-1.json').find(s => s[4] === '애호식당');
+  const meal = json('chunks/s_0_0.json').find(s => s[4] === '드로잉룸');
+  manifest.chunks = { '1,-1': chunks['1,-1'], '0,0': chunks['0,0'] };
+  manifest.namedBuildings = [namedBuildings.find(b => b[3] === dest)];
+  globalThis.__jumpSpots = pins;
+  let foods = [meal], shops = [home];
+  globalThis.fetch = async path => Response.json(path === 'chunks/s_1_-1.json' ? shops : foods);
+  const reload = () => createQuestManager({ scene: new THREE.Scene(), st, manifest,
+    heightAt: () => 0, assetUrl: p => p, teleport: (...p) => { moved = p; },
+    onToast: text => { notes.push(text); }, getRoofProgress: () => ({ roofs: {}, titles: {} }) });
+  let q = reload();
+  const move = (x, z) => { pos.set(x, 0, z); q.update(.25); };
+  const outward = async () => {
+    move(ax, az);
+    await q.startJob('delivery');
+    move(ax, az);
+    assert.equal(q.returnOffer, null);
+    move(bx, bz);
+    assert.equal(q.returnOffer?.name, home[4]);
+  };
+  await outward();
+  const paid = q.stats();
+  assert.equal(q.state.xp, 180, 'jumping to the destination outside the quest HUD is not travel');
+  assert.ok(notes.at(-1).includes('알바 앱'));
+  q.dispose(); q = reload();
+  move(bx + 86, bz);
+  assert.equal(q.returnOffer, null);
+  move(bx, bz);
+  q.toggle(true);
+  const card = cards.find(c => c.html.includes(home[4]));
+  assert.equal(card.buttons.length, 2);
+  const accept = card.buttons[1].onclick;
+  const [stale, order] = await Promise.all([accept(), accept()]);
+  assert.equal(stale, undefined);
+  assert.equal(order, q.activeMission);
+  assert.equal(order.shopName, meal[4]);
+  assert.equal(order.toName, home[4]);
+  assert.deepEqual([order.x, order.z, order.toX, order.toZ], [bx, bz, ax, az]);
+  hud.onclick({ target: { dataset: { qact: 'cancel' } } });
+  assert.equal(q.returnOffer.name, home[4]);
+  assert.deepEqual(q.stats(), paid);
+  // Phone acceptance after cancel. Two deliveries, no bonus or recursive order.
+  const again = await q.startJob('delivery', true);
+  move(bx, bz);
+  assert.deepEqual(go(), [ax, az]);
+  move(ax, az); move(ax, az);
+  assert.equal(q.state.won, paid.won + again.fare);
+  assert.equal(q.state.xp, 360, 'HUD travel preserves full fares but not the carrying bonus');
+  assert.equal(q.state.jobsDone.delivery, 2);
+  assert.equal(q.returnOffer, null);
+  assert.equal(saves.get(key).returnTrip, undefined);
+  assert.ok(notes.at(-1).includes('혼자 가게'));
+  q.dispose(); q = reload();
+  await outward();
+  foods = [[...meal.slice(0, 4), '스터디카페'], [...meal.slice(0, 3), 1, 'CU']];
+  const snack = await q.startJob('delivery', true);
+  assert.equal(snack.shopName, 'CU');
+  move(bx, bz);
+  const beforeWalk = q.state.xp;
+  // Retread the first quarter, then walk the whole way at about 1.5 m/s.
+  const walk = i => move(bx + (ax - bx) * i / 1100, bz + (az - bz) * i / 1100);
+  for (let i = 1; i <= 275; i++) walk(i);
+  for (let i = 274; i >= 0; i--) walk(i);
+  for (let i = 1; i <= 1100; i++) walk(i);
+  assert.equal(q.state.xp - beforeWalk, 240, 'unhurried delivery earns the full bonus once');
+  assert.ok(notes.at(-1).includes('또 와 주셨네요'));
+  await outward();
+  const fetchRows = globalThis.fetch;
+  globalThis.fetch = async () => { throw Error('offline'); };
+  await q.startJob('delivery', true);
+  assert.ok(q.returnOffer);
+  globalThis.fetch = fetchRows;
+  shops = [[home[0] + 1, ...home.slice(1)]];
+  await q.startJob('delivery', true);
+  assert.equal(q.returnOffer, null, 'same name at a different address');
+  assert.equal(q.activeMission, null);
+  shops = [home]; foods = [];
+  await outward();
+  await q.startJob('delivery', true);
+  assert.equal(q.returnOffer, null, 'fully searched, no meal available');
+  q.dispose();
+}
 console.log('Delivery entrances: ' + pickups + ' indoor pickups, ' + others + ' other stores unchanged, ' + sites.length + ' named dropoffs');

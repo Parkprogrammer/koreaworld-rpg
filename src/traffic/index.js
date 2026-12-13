@@ -2255,9 +2255,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           else if (lat > lim) {
             // 차도가 좁아져 두 차로가 합쳐지면 현재 옆 차로인 앞차도 미리 따라간다.
             // 왕십리에서 앞차 옆까지 가속한 뒤 차로 수가 줄며 멈춘 배달차 위로 미끄러졌다.
-            // 같은 차로도 노폭이 바뀌면 두 차의 횡간격이 잠시 벌어진다. 앞차 위치에서 다시 합쳐지는지 본다.
+            // 같은 차로의 직진차도 연석 폭을 따라 차로 중심이 옮겨진다. 굽은 길에서
+            // 시선만 벗어난 경우는 빼고 실제 횡위치도 벌어졌을 때 앞차 위치를 확인한다.
             if (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
-                ag.lane === o.ref.lane && (ag._wr !== o.ref || along > m[1] * 2 + ag.len || o.ref.lo <= ag.lo || ag.turn || o.ref.turn || ag.nx !== o.ref.nx) ||
+                ag.lane === o.ref.lane && (ag.turn || o.ref.turn || om[0] <= m[0] || Mabs(ag.lo - o.ref.lo) <= lim) ||
                 Mabs(laneOffset(ag.edge, ag.lane, ag.wid, om[0]) - o.ref.lo) > lim) continue;
           }
         } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > ag.wid * 0.5 + pR - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;

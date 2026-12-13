@@ -10318,5 +10318,15 @@
   "경기 성남시": "Seongnam, Gyeonggi",
   "페럼타워": "Ferrum Tower",
   "미래에셋 센터원": "Mirae Asset Center 1",
-  "한화빌딩": "Hanwha Headquarters"
+  "한화빌딩": "Hanwha Headquarters",
+  "가게 정보를 불러오지 못했어요. 다시 시도해 주세요.": "Couldn’t load the shop. Try again.",
+  "가게에서 부탁을 거뒀어요. 다른 주문을 받을 수 있어요.": "The shop withdrew its request. You can take another order.",
+  "근처에 수령할 음식이 없어요. 다른 주문을 받을 수 있어요.": "No meal pickup nearby. You can take another order.",
+  "“혼자 가게 보느라 끼니를 놓칠 뻔했어요. 고마워요!” ₩{fare} + {xp} XP": "“I’m here on my own. I’d have missed my meal. Thanks!” ₩{fare} + {xp} XP",
+  "배달 완료! ₩{fare} + {xp} XP. 알바 앱에 가게의 부탁이 왔어요.": "Delivered! ₩{fare} + {xp} XP. The shop has a request in the Jobs app.",
+  "{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”": "{shop} asks, “Could you pick up my meal on your way back?”",
+  "돌아가는 길 배달": "Return delivery",
+  "“또 와 주셨네요! 덕분에 오늘도 제때 먹겠어요.” ₩{fare} + {xp} XP": "“You came back! I’ll get to eat on time again. Thanks!” ₩{fare} + {xp} XP",
+  "배달지 근처에서만 부탁을 받을 수 있어요.": "Return to the drop-off to accept this request.",
+  "🛵 {to}까지 80% 이상 직접 이동하면 +60 XP": "🛵 Cover 80% of the way to {to} without fast travel for +60 XP"
 }
