@@ -112,3 +112,14 @@ console.log('small-shops OK');
   assert.deepEqual(hoursFor('optic', J, Date.UTC(2027, 8, 8, 3)), [10, 21], '평일');
   console.log('small-shops lunar OK');
 }
+// 학원, 교습소(acad): 수강 상담에서 2025 사교육비 조사 값, 평일 13~22시, 토 10~18시, 일 휴무(추정)
+{
+  const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+  for (const n of ['OO수학학원', '피아노교습소', '영어어학원']) assert.equal(kindOf(n), 'acad', n);
+  assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
+  assert.match(src, /if \(k === 'acad'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\.acadAsk, null/);
+  assert.match(J.t.acadCost, /51만.*63만.*79만/);
+  assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
+  assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
+  console.log('small-shops acad OK');
+}

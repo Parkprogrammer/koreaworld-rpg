@@ -236,6 +236,12 @@
  ],
  "shop": [
   [
+   "acad",
+   "(?<!제빵|운전|요리)학원|교습소",
+   "✏️",
+   "상담 받기"
+  ],
+  [
    "realty",
    "부동산|공인중개",
    "🏠",
@@ -1043,6 +1049,7 @@
   "carwash": [8, 21],
   "cycle": [10, 20],
   "realty": [9, 19],
+  "acad": [13, 22],
   "jjim": [
    0,
    24
@@ -1149,6 +1156,7 @@
    "vet": [9, 18],
    "kmed": [9, 14],
    "dent": [9, 14],
+   "acad": [10, 18],
    "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "civic": null,
    "lib": [9, 18],
    "vet": null,
@@ -1156,6 +1164,7 @@
    "dent": null,
    "optic": [11, 19],
    "realty": null,
+   "acad": null,
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
@@ -1272,6 +1281,8 @@
   "closedLunch": "🔒 점심시간이에요 ({a}시~{b}시)",
   "realtyAsk": "원룸 월세 시세 묻기 (무료)",
   "realtyRent": "이 동네 원룸은 보증금 1,000만 원에 월세 약 {v}만 원이에요 (서울 평균 64만 원에 지역 집값 비를 곱한 모형 추정)",
+  "acadAsk": "수강 상담 받기 (무료)",
+  "acadCost": "사교육을 받는 학생의 한 달 사교육비는 평균 초등 51만, 중등 63만, 고등 79만 원이에요 (2025 초중고 사교육비 조사)",
   "closedMart": "🔒 오늘은 대형마트 의무휴업일이에요 (둘째, 넷째 일요일, 다른 날 {a}시~{b}시)",
   "closedWeekly": "🔒 오늘은 정기 휴무일이에요 (다른 날 {a}시~{b}시)",
   "closedBreak": "🔒 브레이크 타임이에요 ({a}시~{b}시), 저녁 장사 준비 중",
@@ -1526,6 +1537,7 @@
   "carwash": "세차장",
   "cycle": "자전거 가게",
   "realty": "부동산",
+  "acad": "학원",
   "cafe": "카페",
   "bakery": "베이커리",
   "pharm": "약국",
