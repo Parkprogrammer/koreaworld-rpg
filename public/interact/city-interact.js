@@ -33,7 +33,10 @@ export async function createCityInteract(g) {
   const ageFare = kind => {
     const a = +g.npc?.()?.life?.n?.age, A = J.fare.age;
     if (!(a >= 0) || !A) return null;
-    const free = a < 6 || a >= 65 && A[kind]?.elder === 0, cat = free ? 'free' : a <= 12 ? 'child' : a <= 18 ? 'youth' : null, n = free ? 0 : A[kind]?.[cat];
+    // 시도별 어르신 무임 나이(A.region[시도][버스|지하철] = [[해, 나이]...], 그해 이하 마지막 값). 표 없으면 도시철도 65세(전국), 버스는 유료
+    const R = A.region?.[regionSido(st.pos)]?.[kind === 'busNight' ? 'bus' : kind], y = new Date(Date.now() + 9 * 36e5).getUTCFullYear();
+    const eAge = R ? (R.filter(([yy]) => yy <= y).at(-1) ?? R[0])[1] : A[kind]?.elder === 0 ? 65 : Infinity;
+    const free = a < 6 || a >= eAge, cat = free ? 'free' : a <= 12 ? 'child' : a <= 18 ? 'youth' : null, n = free ? 0 : A[kind]?.[cat];
     return cat && n != null ? { n, say: fmt(globalThis.__i18n?.tr?.(T['fare_' + cat]) ?? T['fare_' + cat], { n: n.toLocaleString() }) } : null; // 틀을 먼저 번역하고 채운다
   };
   // 택시 요금표: 서울(J.fare)이 기본, 지방 도시(교통이 지방 모드일 때)는 그 시도 값(J.taxiRegion[시도])으로 덮음
