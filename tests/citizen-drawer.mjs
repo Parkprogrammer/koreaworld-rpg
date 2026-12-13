@@ -77,13 +77,20 @@ try {
   await page.evaluate(() => window.meet(86400000));
   await replies.nth(6).waitFor();
   assert.match(await replies.last().innerText(), /받을 차례/);
+  // The initial hello and three player replies. No automatic small talk
+  // inserted on the three returns where the neighbour speaks first.
+  assert.equal(await page.locator('#ni-chat .npc-msg.user').count(), 4);
   const quick = page.locator('#ni-st button');
   await quick.filter({ hasText: '손인사' }).tap();
   await replies.nth(7).waitFor();
   assert.match(await replies.last().innerText(), /손만 흔들/);
+  await page.evaluate(() => window.meet(86400000));
+  await replies.nth(8).waitFor();
+  assert.match(await replies.last().innerText(), /손을 흔든다/);
+  assert.equal(await page.locator('#ni-chat .npc-msg.user').count(), 5);
   assert.equal(await quick.first().innerText(), '파이팅!');
   await quick.first().tap();
-  await replies.nth(8).waitFor();
+  await replies.nth(9).waitFor();
   assert.match(await replies.last().innerText(), /먼저 응원/);
   assert.deepEqual(errors, []);
   console.log('[PASS] citizen drawer: readable messages, touchable form and a remembered greeting');

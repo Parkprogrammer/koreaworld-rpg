@@ -310,14 +310,18 @@ export function create(X) {
     if (!S.sel || S.disposed) return;
     const journal = social.journal, now = Date.now(), district = S.curGu;
     const n = S.sel, c = ctxFor(n), ir = interFor(n), ms = getMem(n), msgs = chatMap.get(n.uuid) || [];
-    msgs.push({ r: 1, t: text }); chatMap.set(n.uuid, msgs); render(text, c);
+    const history = journal.recall(n.uuid);
+    const actor = (history?.visits || history?.cheer) && nearbyAdult(n);
+    const turn = promiseTurn(text,text === ui.gr,history,now,district,!!actor);
+    // A neighbour who knows our greeting can open the exchange. Don't put
+    // the default small talk in the player's mouth, especially on a quiet wave.
+    const initiated = text === ui.gr && turn;
+    if (!initiated) msgs.push({ r: 1, t: text });
+    chatMap.set(n.uuid, msgs); render(text, c);
     const sy = SY || await syP(), si = sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
     const news = journal.heard(n.uuid,now);
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || news ? { name: news?.text || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const history = journal.recall(n.uuid);
-    const actor = (history?.visits || history?.cheer) && nearbyAdult(n);
-    const turn = promiseTurn(text,text === ui.gr,history,now,district,!!actor);
     const answer = turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const res = await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, { ...c, setting: ir.setting, event: evObj, met, ak: ui.ak[c.activity] || c.activity, plan: n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '), who: life && fmtTpl(ui.lv.who, [life.n.displayName, life.n.age, occOf(life.n), life.n.districtShort]), lt: met && ldJ(KEY + '.mem', {})[n.uuid]?.c?.findLast(m => m.r && m.t !== ui.gr)?.t?.slice(0, 18), lf: sy?.factText(n, sc) }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])), text]));
@@ -340,10 +344,15 @@ export function create(X) {
     journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
       greeting:text === ui.gr,deferCheer:!(turn?.witness && reply),comforted:!!district && thanks !== null});
     hvr[0]++; hvr[1] += !cp.compliant; pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
-    addMem(ms, f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86, c.lat, c.lon, [c.placeLabel, h.level, 'p']);
-    // 첫 인사에 경상,전라,충청 도시면 그 고장 말씨 한 줄과 영어 풀이(시민마다 같은 줄, dialect.js)
-    const dl = text === ui.gr && dia?.();
-    msgs.push({ t: res.reply, g: f(16, [h.level, h.nameKo]), d: dl ? dialectHtml(dl, hashString(n.uuid)) : '' }); render(text, c); saveMem(n);
+    addMem(ms, initiated ? res.reply : f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86, c.lat, c.lon, [c.placeLabel, h.level, 'p']);
+    const g = f(16, [h.level, h.nameKo]);
+    if (initiated) msgs.push({ t: res.reply, g });
+    else {
+      // 첫 인사에 경상,전라,충청 도시면 그 고장 말씨 한 줄과 영어 풀이(시민마다 같은 줄, dialect.js)
+      const dl = text === ui.gr && dia?.();
+      msgs.push({ t: res.reply, g, d: dl ? dialectHtml(dl, hashString(n.uuid)) : '' });
+    }
+    render(text, c); saveMem(n);
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: n.uuid, n: n.displayName } })); // 나의 생활(public/life)
   }
 
