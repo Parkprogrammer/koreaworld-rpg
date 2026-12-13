@@ -137,5 +137,18 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   delete globalThis.localStorage;
   globalThis.__game.hour = 14; wallet.addWon = () => {};
 }
+// 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만은 못 삼
+{
+  const { hoursFor } = await import('../public/lib/shop-hours.js');
+  const rowsAt = async (name, x = 0) => { await ci.run({ kind: 'shop', x, z: 0, d: 1, r: 5, sk: 'conv', name, cat: 1, icon: '🏪', inRoom: true }); return all('ci-row').map(r => r.children[0].textContent).join(' | '); };
+  const med = J.otcMed.names[0];
+  let x = 0; while (hoursFor('conv', J, Date.now(), 'OO편의점@' + x + ',0')?.[0] !== 7) x++;
+  let y = 0; while (hoursFor('conv', J, Date.now(), 'OO편의점@' + y + ',0') !== undefined) y++;
+  assert.ok((await rowsAt('OO편의점', y)).includes(med), '24시간 가게');
+  assert.ok(!(await rowsAt('OO편의점', x)).includes(med), '밤에 닫는 가게');
+  const w0 = worker; worker = { life: { n: { age: 10 } } };
+  assert.ok(!(await rowsAt('OO편의점', y)).includes(med), '만 12세 미만');
+  worker = w0;
+}
 console.log('shop-advice-run OK');
 process.exit(0);
