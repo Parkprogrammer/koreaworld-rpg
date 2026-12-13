@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { citizenMemory, exchangeNews, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
-import { recallLine } from '../public/npc/memory-lines.js';
+import { introductionTie } from '../public/npc/citizen-ties.js';
+import { recallLine, streetIntroduction } from '../public/npc/memory-lines.js';
 import { SocialEngine } from '../public/npc/core.js';
 
 const j = citizenMemory();
@@ -66,6 +67,62 @@ assert.ok(!recallLine('who told you?',false,loaded.recall(b.uuid),null,100+TTL,p
 assert.ok(!JSON.stringify(loaded.snapshot()).includes('private'));
 assert.equal(first.apply({...intro,at:100+TTL}),null);
 assert.equal(first.hasLocal(place,100+TTL),false);
+
+// Compare only people within the existing radius. The established encounter,
+// not the proposed pair, determines what the listener can recall.
+const person = (id,fields) => ({
+  uuid:'census:'+id, displayName:'Resident '+id,
+  sim:{pop:'census',agent:id,household_id:id, ...fields}
+});
+const speaker=person(11,{workplace_id:85,home_building_id:91});
+const family=person(12,{household_id:11,workplace_id:85});
+const worker=person(13,{workplace_id:85});
+const neighbour=person(14,{home_building_id:91});
+const pupil=person(15,{school_id:'S1'}), schoolmate=person(16,{school_id:'S1'});
+const colleague={...b,rel:[[a.uuid,'c',.75]]}, friend={...c,rel:[[a.uuid,'f',.75]]};
+const prepare = n => {
+  const m=citizenMemory();
+  m.apply({...start,id:n.uuid});
+  m.apply({type:'talk',id:n.uuid,place,at:60100,greeting:true});
+  return m;
+};
+const positions=[speaker,neighbour,worker,family].map((npc,x)=>({npc,x,z:0}));
+const waiting=prepare(speaker);
+assert.equal(localPair(waiting,positions,place,60102,3)[1].npc,family);
+assert.equal(localPair(waiting,positions,place,60102,2)[1].npc,worker);
+assert.equal(localPair(waiting,positions,place,60102,1)[1].npc,neighbour);
+assert.equal(introductionTie(person(1,{household_id:0}),person(2,{household_id:0})),'nb');
+assert.equal(introductionTie(speaker,{...family,sim:{...family.sim,pop:'other'}}),'nb');
+assert.equal(introductionTie(speaker,neighbour),'nb');
+for (const [source,recipient,tie,word] of [
+  [speaker,family,'fam','가족'], [speaker,worker,'cow','건물'],
+  [pupil,schoolmate,'sch','학교'], [a,colleague,'colleague','동료'], [a,friend,'friend','친구']
+]) {
+  const m=prepare(source);
+  const tip=introduceNeighbour(m,recipient,source,place,60102);
+  assert.equal(tip.tie,tie);
+  assert.equal(tip.from,source.uuid);
+  const notice={type:'notice',place,id:recipient.uuid,at:60103};
+  assert.equal(m.apply({...notice,at:60101}),null);
+  assert.equal(m.apply({...notice,place:'Jongno'}),null);
+  assert.equal(m.apply({...notice,at:100+TTL}),null);
+  assert.ok(streetIntroduction(m.apply(notice)).includes(source.displayName));
+  const saved=citizenMemory(JSON.parse(JSON.stringify(m.snapshot())));
+  assert.equal(saved.apply(notice),null);
+  assert.ok(greet(saved,recipient,60104).includes(source.displayName));
+  const record=saved.recall(recipient.uuid);
+  assert.equal(record.visits,0);
+  for(const q of ['두 분은 무슨 사이예요?', 'How do you know each other?'])
+    assert.ok(recallLine(q,false,record,null,60105,place).includes(word));
+  assert.equal(recallLine('어떤 관계?',false,record,null,60105,'Jongno'),'');
+  assert.ok(recallLine('소문 누구한테 들었어?',false,record,news,60105,place).includes(text));
+  assert.ok(!JSON.stringify(record.tip).includes('household_id'));
+}
+const old=prepare(speaker);
+old.apply({...intro,id:speaker.uuid,to:neighbour.uuid,tie:'untrusted'});
+assert.equal(old.recall(neighbour.uuid).tip.tie,'nb');
+old.apply({type:'talk',id:neighbour.uuid,at:60103,place});
+assert.equal(old.apply({type:'notice',id:neighbour.uuid,at:60104,place}),null);
 
 const events = new EventTarget();
 let saves=0, queued=0, snapshot;
