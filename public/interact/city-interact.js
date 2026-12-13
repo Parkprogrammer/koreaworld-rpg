@@ -558,6 +558,7 @@ export async function createCityInteract(g) {
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }], [T.realtyTipAsk, null, () => { g.toast(T.realtyTip); return true; }]], link); }
       const mk2 = subKind(k, J, c.name), rows = k === 'bank' && !J.menu[mk2] ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)); // 우체국(post): 2026-07-01 우편요금 인상 뒤 창구 값과 ATM
       if (mk2 === 'post') rows.push(atm()); // 같은 간판 분류 안에서도 메뉴가 다른 곳(한의원, 치과)
+      if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
       if (k === 'mobile') rows.push([T.mobileAsk, null, () => { g.toast(T.mobileTip); return true; }]); // 단말기유통법 폐지(2025-07-22) 뒤 지원금과 선택약정 25 %
       if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() })).then(ok => { if (ok) { basket = []; setTimeout(() => effect('eat', c.icon), 1500); } return ok; })]); }
