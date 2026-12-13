@@ -123,3 +123,14 @@ console.log('small-shops OK');
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
   console.log('small-shops acad OK');
 }
+// 이름에 24시, 무인이 든 가게는 날마다 24시간 (관공서, 도서관, 대형마트 제외)
+{
+  delete globalThis.__game;
+  const sun = Date.UTC(2026, 11, 20, 3);
+  assert.deepEqual(hoursFor('vet', J, sun, '24시 더파크동물의료센터@1,2'), [0, 24], '24시 동물병원은 일요일에도');
+  assert.equal(hoursFor('vet', J, sun, '행복동물병원@1,2'), null);
+  assert.deepEqual(hoursFor('icecream', J, Date.UTC(2026, 11, 15, 18), '무인 아이스크림 할인점@1,2'), [0, 24]);
+  assert.deepEqual(hoursFor('laundry', J, sun, '24시 셀프빨래방@1,2'), [0, 24]);
+  assert.equal(hoursFor('mart', J, Date.UTC(2026, 11, 13, 3), '이마트 24시 신촌점@1,2'), null, '대형마트 의무휴업은 그대로');
+  console.log('small-shops 24h OK');
+}
