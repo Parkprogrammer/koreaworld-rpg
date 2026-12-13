@@ -33593,6 +33593,28 @@
       "exclusionRadius": 16,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "yangsan-tongdosa-daeungjeon",
+      "name": "양산 통도사 대웅전",
+      "gu": "경남 양산시",
+      "lat": 35.48798,
+      "lon": 129.06378,
+      "h": 11.8,
+      "exclusionRadius": 16,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "suncheon-songgwangsa-daeungbojeon",
+      "name": "순천 송광사 대웅보전",
+      "gu": "전남 순천시",
+      "lat": 35.00143,
+      "lon": 127.27564,
+      "h": 13.2,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34353,7 +34375,9 @@
     "yeongju-sosuseowon": 236.17,
     "gyeongju-seokguram": 584.56,
     "suncheon-naganeupseong-gate": 46.64,
-    "gimje-geumsansa-mireukjeon": 136.21
+    "gimje-geumsansa-mireukjeon": 136.21,
+    "yangsan-tongdosa-daeungjeon": 169.42,
+    "suncheon-songgwangsa-daeungbojeon": 221.66
   },
   "jumpSpots": [
     [
