@@ -183,7 +183,10 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
 {
   const civicRows = async () => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'civic', name: 'OO동 행정복지센터', cat: 5, icon: '🏛️', inRoom: true }); return all('ci-row'); };
   wxNow = { mode: 'clear', feelsC: 20 }; assert.ok(!(await civicRows()).some(r => /쉼터/.test(r.children[0].textContent)), '보통 날');
+  const ev = [], d0 = globalThis.dispatchEvent; globalThis.dispatchEvent = e => { ev.push(e?.detail); return true; };
   wxNow = { mode: 'clear', feelsC: 35 }; await (await civicRows()).find(r => r.children[0].textContent === J.t.civicHeatAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicHeat);
+  assert.ok(ev.some(d => d?.fx === 'shelter'), '쉼터에서 쉬기(koop:act shelter)'); globalThis.dispatchEvent = d0;
+  assert.ok(JSON.parse(fs.readFileSync(new URL('../public/data/life.json', import.meta.url))).acts.shelter[0].ene > 0);
   wxNow = { mode: 'clear', feelsC: -14 }; await (await civicRows()).find(r => r.children[0].textContent === J.t.civicColdAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicCold);
   wxNow = { mode: 'clear' };
 }

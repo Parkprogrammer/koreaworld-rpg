@@ -564,7 +564,7 @@ export async function createCityInteract(g) {
       if (k === 'pharm') rows.push([T.pharmAsk, null, () => { g.toast(T.pharmTip); return true; }]); // 처방전 사용기간(흔히 3일), 공공심야약국(NIGHT_PHARM)
       if (k === 'lib') rows.push([T.libAsk, null, () => { g.toast(T.libTip); return true; }]); // 책이음 서비스(국립중앙도서관), 흔한 대출 규칙
       if (k === 'civic') rows.push([T.civicAsk, null, () => { g.toast(T.civicTip); return true; }]); // 주민등록법: 전입신고 14일 안
-      if (k === 'civic') { const fc = g.weather?.()?.feelsC; if (fc >= 33 || fc <= -12) rows.push([fc >= 33 ? T.civicHeatAsk : T.civicColdAsk, null, () => { g.toast(fc >= 33 ? T.civicHeat : T.civicCold); return true; }]); } // 체감 33도 이상, -12도 이하인 날: 행정복지센터는 무더위쉼터, 한파쉼터 (전국 무더위쉼터 약 9만 3천 곳, 2026 보도)
+      if (k === 'civic') { const fc = g.weather?.()?.feelsC; if (fc >= 33 || fc <= -12) rows.push([fc >= 33 ? T.civicHeatAsk : T.civicColdAsk, null, () => { g.toast(fc >= 33 ? T.civicHeat : T.civicCold); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'shelter', icon: fc >= 33 ? '🧊' : '♨️' } })); return true; }]); } /* 쉼터에서 쉬면 깃든 시민 기운 +10 (life.json acts.shelter) */ // 체감 33도 이상, -12도 이하인 날: 행정복지센터는 무더위쉼터, 한파쉼터 (전국 무더위쉼터 약 9만 3천 곳, 2026 보도)
       if (k === 'bank' && mk2 !== 'post') rows.push([T.bankAsk, null, () => { g.toast(T.bankTip); return true; }]); // 전기통신금융사기: 지급정지 요청
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
