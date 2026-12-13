@@ -9,8 +9,12 @@ const { hypot, sin, cos, atan2, floor, min, max, PI } = Math;
 // 농사철: 움직이는 트랙터 비율을 달마다(1~12월). 봄 밭갈이와 모내기(4~6월), 가을 수확(9~11월)에 가장 많고 한겨울은 드묾. 비, 눈이
 // 오면 밭일을 쉼. 추정 비율(농작업 일정의 일반적인 철, 달별 농기계 운행 자료 없음). __game.month(1~12)로 고정 가능
 export const FARM_MONTH = [0.15, 0.15, 0.5, 0.9, 1, 0.8, 0.5, 0.5, 0.8, 1, 0.8, 0.3];
-export function farmWork(mon, mode) {
+// 폭염: 농림축산식품부 행동요령 '가장 무더운 낮 시간대(12시~17시)에는 농작업을 자제'. 실황 기온(게임 시각 값)이 폭염 기준 33도 이상이고
+// 12~17시면 트랙터가 서 있음
+export const FARM_HEAT = { c: 33, h: [12, 17] };
+export function farmWork(mon, mode, h = NaN, t = NaN) {
   if (mode === 'rain' || mode === 'snow') return 0;
+  if (t >= FARM_HEAT.c && h >= FARM_HEAT.h[0] && h < FARM_HEAT.h[1]) return 0;
   return FARM_MONTH[((mon - 1) % 12 + 12) % 12] ?? 1;
 }
 const kstMonth = () => new Date(Date.now() + 9 * 3600e3).getUTCMonth() + 1;
@@ -127,7 +131,7 @@ export function createFarmVehicles({ THREE, scene, assetUrl }) {
     for (const [, x, z, yaw, k, i, y] of parked) put(x, y, z, yaw, k, i * 7 + floor(x));
     let nm = 0;
     // 낮에만 움직이는 트랙터, 농사철 비율(farmWork)만큼
-    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode);
+    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode, g?.clockH?.() ?? g?.hour, g?.weather?.liveOn ? g.weather.liveData?.tempC : NaN);
     if (tod !== 'night' && fw > 0) for (const r of movers) {
       if (farmPick(r.ph) >= fw) continue;
       const [x, z, yaw] = along(r, t0), y = ground(x, z); if (y === null || hypot(x - P.x, z - P.z) > 900) continue;

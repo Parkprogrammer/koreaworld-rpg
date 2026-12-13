@@ -10,10 +10,13 @@ assert.ok(farmWork(1, 'clear') < 0.3 && farmWork(12, 'clear') < 0.5, 'winter');
 assert.ok(farmWork(5) > farmWork(7) && farmWork(10) > farmWork(8), 'busy seasons');
 assert.equal(farmWork(5, 'rain'), 0); assert.equal(farmWork(10, 'snow'), 0);
 assert.equal(farmWork(13), farmWork(1));
+// 폭염 12~17시 농작업 자제(농식품부)
+assert.equal(farmWork(7, 'clear', 14, 34), 0); assert.equal(farmWork(7, 'clear', 11, 34), FARM_MONTH[6]); assert.equal(farmWork(7, 'clear', 17, 34), FARM_MONTH[6]);
+assert.equal(farmWork(7, 'clear', 14, 32), FARM_MONTH[6]); assert.equal(farmWork(7, 'clear', 14), FARM_MONTH[6], 'no live temperature');
 // 경로 몫이 고르게 퍼져서 비율 f면 경로 약 f만큼
 const ph = Array.from({ length: 97 }, (_, i) => i);
 for (const f of [0.15, 0.5, 0.8]) { const k = ph.filter(p => farmPick(p) < f).length / 97; assert.ok(Math.abs(k - f) < 0.06, `${f}: ${k}`); }
 const src = fs.readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', import.meta.url), 'utf8');
-assert.match(src, /fw = farmWork\(g\?\.month \?\? kstMonth\(\), g\?\.weather\?\.mode\)/);
+assert.match(src, /fw = farmWork\(g\?\.month \?\? kstMonth\(\), g\?\.weather\?\.mode, g\?\.clockH\?\.\(\) \?\? g\?\.hour, g\?\.weather\?\.liveOn \? g\.weather\.liveData\?\.tempC : NaN\)/);
 assert.match(src, /if \(farmPick\(r\.ph\) >= fw\) continue;/);
 console.log('[PASS] farm season: tractors by month and weather');
