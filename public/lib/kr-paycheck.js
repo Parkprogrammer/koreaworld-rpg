@@ -23,12 +23,14 @@ export function incomeTax(g) {
   const [a, ta] = ITAX[ITAX.length - 2], [b, tb] = ITAX[ITAX.length - 1]; return tb + (tb - ta) / (b - a) * (g - b);
 }
 /** 세전 월급(원) -> { net, ins, tax } 원. net은 10원 단위 버림 */
-export function takeHome(gross, t = Date.now()) {
+// 국민연금은 18세 이상 60세 미만만 가입(국민연금법 8조). age를 주지 않으면 낸다고 봄
+export const npPays = age => age == null || !Number.isFinite(+age) || (+age >= 18 && +age < 60);
+export function takeHome(gross, t = Date.now(), age) {
   const g = Math.max(0, +gross || 0), r = ratesAt(t);
-  const [, lo, cap] = npBaseAt(t), ins = (g > 0 ? Math.min(Math.max(g, lo), cap) : 0) * r.np + g * (r.hi + r.ltc + r.ei), tax = incomeTax(g) * 1.1;
+  const [, lo, cap] = npBaseAt(t), ins = (g > 0 && npPays(age) ? Math.min(Math.max(g, lo), cap) : 0) * r.np + g * (r.hi + r.ltc + r.ei), tax = incomeTax(g) * 1.1;
   return { net: Math.floor(Math.max(0, g - ins - tax) / 10) * 10, ins: Math.round(ins), tax: Math.round(tax) };
 }
-export const netPay = (gross, t) => takeHome(gross, t).net;
+export const netPay = (gross, t, age) => takeHome(gross, t, age).net;
 // 연말정산(2월 월급에 함께): 국세청 2024년 귀속 결과(2026-10 국정감사 제출 자료 보도): 근로자 2,108만 명 가운데 70.5 %가 평균 84만 7천 원 환급,
 // 17.9 %가 평균 117만 1천 원 추가 납부, 나머지는 0. 사람마다 고정된 운(seed)으로 갈래를 고르고, 금액은 월급이 평균(월 361만 원,
 // 2024 평균 총급여 어림)의 몇 배인지로 0.3 ~ 3배 늘이고 줄임 (추정)

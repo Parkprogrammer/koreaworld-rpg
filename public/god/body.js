@@ -133,7 +133,7 @@ export function spouseOf(n, fam = familyOf(n)) {
   const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = earns(n);
   /* 내가 일하지 않으면 배우자는 거의 일한다(외벌이 가구의 벌이), 내가 일하면 맞벌이 확률 */
   const work = me ? (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000 < p : true;
-  return { work, net: work ? netPay(PAY.find(q => age < q[0])[1] * 1e4 * (me ? 0.8 : 1)) : 0 };
+  return { work, net: work ? netPay(PAY.find(q => age < q[0])[1] * 1e4 * (me ? 0.8 : 1), undefined, age) : 0 };
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
  *  배우자가 있으면 두 사람 벌이의 비율로 (외벌이면 버는 사람이 거의 다, 벌지 않는 쪽은 용돈만큼) */
@@ -141,12 +141,12 @@ export function shareOf(n, fam = familyOf(n), net) {
   const ks = fam.map(f => f.k), age = +n.age || 35;
   if (!ks.length) return 1;
   if ((ks.includes('mo') || ks.includes('fa')) && age < 40) return 0.25;
-  if (ks.includes('sp')) { const s = spouseOf(n, fam), m = net ?? (earns(n) ? netPay(payOf(n) * 1e4) : payOf(n) * 1e4); return Math.min(0.95, Math.max(0.1, m / (m + (s?.net || 0)))); }
+  if (ks.includes('sp')) { const s = spouseOf(n, fam), m = net ?? (earns(n) ? netPay(payOf(n) * 1e4, undefined, n.age) : payOf(n) * 1e4); return Math.min(0.95, Math.max(0.1, m / (m + (s?.net || 0)))); }
   return 0.85;
 }
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
-  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now()) : null, net = pc ? pc.net : gross;
+  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now(), n.age) : null, net = pc ? pc.net : gross;
   const fam = familyOf(n), sp = spouseOf(n, fam);
   const place = n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
   const reg = detectRegion(place);

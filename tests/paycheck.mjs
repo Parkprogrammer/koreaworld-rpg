@@ -22,7 +22,7 @@ assert.equal(takeHome(0).net, 0); assert.equal(takeHome(-5).net, 0);
 // 6. 몸의 지갑이 씀 (평균 0.85 대신)
 const body = fs.readFileSync(new URL('../public/god/body.js', import.meta.url), 'utf8');
 assert.ok(body.includes(`import { netPay, takeHome, yearEnd, YEAR_END, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax } from '../lib/kr-paycheck.js';`), 'import');
-assert.ok(body.includes('pc = job ? takeHome(gross, now ?? Date.now()) : null, net = pc ? pc.net : gross;'), 'monthOf');
+assert.ok(body.includes('pc = job ? takeHome(gross, now ?? Date.now(), n.age) : null, net = pc ? pc.net : gross;'), 'monthOf');
 assert.doesNotMatch(body.replace(/TAKE = 0\.85/, ''), /\* TAKE\b/);
 const { monthOf } = await import('../public/god/body.js');
 const m = monthOf({ uuid: 'x', age: 41, occupation: '사무원', family_type: '혼자 거주' }, d26);
@@ -42,4 +42,17 @@ console.log('paycheck OK');
   assert.ok(Math.abs(npJ(3e5, jul) - 410000 * .0475) <= 1, '하한 아래 월급도 하한으로');
   assert.equal(takeHome(0, jul).ins, 0);
   console.log('paycheck np base OK');
+}
+// 국민연금은 18세 이상 60세 미만만 (국민연금법 8조): 60세 넘은 근로자는 국민연금 몫이 빠짐
+{
+  const { takeHome: th, npPays } = await import('../public/lib/kr-paycheck.js');
+  const t = Date.UTC(2026, 9, 1, 3), a = th(3e6, t, 45), b = th(3e6, t, 62), c = th(3e6, t);
+  assert.equal(npPays(17), false); assert.equal(npPays(18), true); assert.equal(npPays(59), true); assert.equal(npPays(60), false);
+  assert.equal(a.ins, c.ins, '나이 모르면 낸다');
+  assert.equal(a.ins - b.ins, Math.round(3e6 * .0475), '62세는 국민연금 4.75% 없음');
+  assert.ok(b.net > a.net);
+  const { monthOf } = await import('../public/god/body.js');
+  const m45 = monthOf({ uuid: 'q', age: 45, occupation: '회사원', sim: { wageMan: 300 } }, t), m62 = monthOf({ uuid: 'q', age: 62, occupation: '회사원', sim: { wageMan: 300 } }, t);
+  assert.equal(m62.ins, b.ins); assert.equal(m45.ins, a.ins);
+  console.log('paycheck np age OK');
 }
