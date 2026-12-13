@@ -3,9 +3,17 @@
 // 데이터: public/data/harbour-yards.bin (scripts/bake-harbour-yards.mjs). 야드 자리, 길, 더미는 추정(estimated), 모양은 일반형(글자,로고 없음).
 // Draw call 2(야드 2 km 안에서만): 장비 셋을 한 기하에 넣고(꼭짓점 aPart 0 스트래들, 1 야드 트럭, 2 지게차) 인스턴스 종류(iKind)와 다른 쪽은
 //   꼭짓점 셰이더가 한 점으로 접는다. 컨테이너 더미는 상자 하나 인스턴스(색은 인스턴스 색, 일반 빨강,파랑,초록,회색,주황,흰색).
-// 지형 타일이 받아진 곳(streamer.hasTerrainAt)만. 장비는 낮에만, 길마다 한 대(종류는 길 번호로), 1.2 km 안 가까운 길 28대. 더미는 밤낮, 900 m 안 띠.
+// 지형 타일이 받아진 곳(streamer.hasTerrainAt)만. 장비는 밤낮(yardShare), 길마다 한 대(종류는 길 번호로), 1.2 km 안 가까운 길 28대. 더미는 밤낮, 900 m 안 띠.
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, atan2, floor, min, max, PI } = Math;
+// 컨테이너 부두는 밤낮 없이 24시간 돌아간다(선석 일정에 맞춰 교대 근무): 밤에도 장비가 다니고, 밤 몫은 YARD_NIGHT(0.8, 추정).
+// 강풍: 산업안전보건기준에 관한 규칙 제37조(순간풍속 초당 20 m 초과 시 크레인 작업 중지)를 실황 10분 평균 풍속으로 어림해(돌풍 계수
+// 약 1.4) 평균 YARD_GALE(14 m/s) 이상이면 하역이 멈춰 장비가 서 있음. 실황일 때만(고른 날씨 wind는 그만큼 세지 않음)
+export const YARD_NIGHT = 0.8, YARD_GALE = 14;
+export function yardShare(tod, W = globalThis.__game?.weather) {
+  if (W?.liveOn && W.liveData?.windSpeedMs >= YARD_GALE) return 0;
+  return tod === 'night' ? YARD_NIGHT : 1;
+}
 
 function box(G, x, y, z, sx, sy, sz, col, part) {
   const X = [x - sx / 2, x + sx / 2], Y = [y, y + sy], Z = [z - sz / 2, z + sz / 2], v = (i, j, k) => [X[i], Y[j], Z[k]];
@@ -113,7 +121,9 @@ export function createHarbourYards({ THREE, scene, assetUrl }) {
       stacks.count = n; api.stacks = n; stacks.instanceMatrix.needsUpdate = true; stacks.instanceColor.needsUpdate = true;
     }
     let n = 0; const sh = [0, 0, 0];
-    if (tod !== 'night') for (const s of movers) {
+    const ys = yardShare(tod);
+    if (ys > 0) for (const s of movers) {
+      if (ys < 1 && ((s.i * 0.6180339887) % 1) >= ys) continue;
       const [x, z, yaw] = api.along(s, t0), y = ground(x, z); if (y === null) continue;
       const k = s.i % 3, c = VC[k][(s.i >> 2) % VC[k].length];
       Q.setFromAxisAngle(Y, yaw); V.set(x, y + sin(t0 * 7 + s.i) * 0.01, z); M.compose(V, Q, Sc); mesh.setMatrixAt(n, M); kindA.setX(n, k); mesh.instanceColor.setXYZ(n, c[0], c[1], c[2]); n++; sh[k]++;
