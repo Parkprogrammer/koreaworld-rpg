@@ -21,6 +21,13 @@
 //    [BLDG-B] Their kind is 'vil' (gpu-a shots-1215-e: 6 to 20 lamps counted near hh0 to hh4 but almost no light on the ground at
 //    20 h): a wider pool (11 x 9 m, shrinking down to 0.3 on uneven ground) and a second pool of 0.55 its size on the same spot. The
 //    pool material screens (streetlights.js makePoolMat), so the stacked core is brighter but never passes white.
+//    [BLDG-B] Garden parks (public/props/park-walks.json areas and walks, scripts/bake-hill-walks.mjs --set park: Taehwagang National
+//    Garden, Ulsan; gpu-a shots-1215-h th0 to th4: 2 to 47 lamps within 80 m, th2 nearly black at 20 h): inside the OSM outline the
+//    garden's lanes (roads of class above the area's keep, up to 7: closed to cars by traffic-ext/car-free.js) and the park walks get
+//    park lamps at the same stations (pole 4.2 m, arm 0.8 m), with no ground, street or building rule; kind 'park', the village pools
+//    (wide pool, shrinking down to 0.3, with the brighter core). Not within 8 m of a line another layer lights, nor in bldg-d's garden
+//    beds and bamboo (props/garden-walks.json sites[*].f, 1 m round) or 2.7 m from their garden paths (sites[*].w: 2.4 m gravel + 1.5 m).
+//    Where that file has a site, its paths replace park-walks.json's walks park-<site> (the same OSM paths), lamped 2.8 m off. ESTIMATED positions
 // All lamps 16 m or more apart; a lamp is dropped if its foot is in a building or 0.3 m from a road (the head may hang over a path).
 // Meshes: unit boxes open-lamps (Lambert + instanceColor, DC +1); at night heads open-lamp-heads and pools open-lamp-pools (the street
 // lamp pool material, shared like promenades.js, DC +2 at night only). No collider. Outside the bundle (public/props, outside totalJS):
@@ -47,6 +54,20 @@ export function make(L) {
   const exOf = ([ktx, lots, rest]) => [...(ktx?.s || []).map(q => [q[1], q[2], 300, (q[3] || []).map(d => [d[0], d[1]])]), ...(lots?.sites || []).map((q, i) => [q[2], q[3], 300, null, (lots.lots || []).filter(l => l[1] === i).flatMap(l => [l[3], ...(l[6] || []), ...(l[7] || []), ...(l[8] || [])].filter(p => p?.length >= 2).map(p => [p[0], p[1]]))]), ...(rest?.sites || []).map(q => [q.o[0], q.o[1], 250])];
   // small parks (small-parks-data.js SMALL_PARKS) -> [[x0, z0, x1, z1, ring]] (block-yards.js parksOf)
   const parksOf = data => (data || []).map(([x, z, , , , Gp = []]) => { const r = []; for (let i = 0; i + 1 < Gp.length; i += 2) r.push(x + Gp[i] / 10, z + Gp[i + 1] / 10); let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (let i = 0; i < r.length; i += 2) { a0 = Mmin(a0, r[i]); a1 = Mmax(a1, r[i]); b0 = Mmin(b0, r[i + 1]); b1 = Mmax(b1, r[i + 1]); } return [a0, b0, a1, b1, r]; });
+  // [BLDG-B] [park-walks.json, garden-walks.json] -> { areaAt(x, z) -> area | null, walks: [flat paths], avoid(x, z) } or null
+  const gardenOf = ([pw, gw]) => {
+    const AR = (pw?.areas || []).map(a => { const rings = a.rings || []; let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (const g of rings) for (let i = 0; i + 1 < g.length; i += 2) { x0 = Mmin(x0, g[i]); x1 = Mmax(x1, g[i]); z0 = Mmin(z0, g[i + 1]); z1 = Mmax(z1, g[i + 1]); } return { keep: a.keep ?? 2, rings, box: [x0, z0, x1, z1] }; });
+    if (!AR.length) return null;
+    const inRing = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if ((P[i + 1] > z) !== (P[j + 1] > z) && x < (P[j] - P[i]) * (z - P[i + 1]) / (P[j + 1] - P[i + 1]) + P[i]) c = !c; return c; };
+    const areaAt = (x, z) => AR.find(a => x >= a.box[0] && x <= a.box[2] && z >= a.box[1] && z <= a.box[3] && a.rings.some(g => inRing(x, z, g))) || null;
+    const sd = (x, z, ax, az, bx, bz) => { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = l2 ? Mmax(0, Mmin(1, ((x - ax) * vx + (z - az) * vz) / l2)) : 0; return Mhypot(x - ax - vx * t, z - az - vz * t); };
+    const G = Object.values(gw?.sites || {}), F = G.flatMap(g => (g.f || []).map(r => r.slice(1))), W = G.flatMap(g => (g.w || []).map(r => r.slice(1)));
+    const nearP = (x, z, P, d) => { for (let i = 2; i + 1 < P.length; i += 2) if (sd(x, z, P[i - 2], P[i - 1], P[i], P[i + 1]) < d) return true; return false; };
+    const avoid = (x, z) => F.some(P => inRing(x, z, P) || nearP(x, z, [...P, P[0], P[1]], 1)) || W.some(P => nearP(x, z, P, 2.7));
+    // walks [flat path, offset m]: park-walks.json's (1.7 m: about 2 m wide) but for the sites garden-walks.json has, and those (2.8 m)
+    const own = (pw?.walks || []).filter(w => !gw?.sites?.[w.id.replace(/^park-/, '')]).flatMap(w => w.paths.map(P => [P, 1.7]));
+    return { areaAt, walks: [...own, ...W.map(P => [P, 2.8])], avoid };
+  };
   // lit lines [river-parks.json, bike-paths.json, seafronts.json, promenades.json] -> (x, z, d) => near a line (50 m grid of segments)
   const litOf = ([rp, bike, sea, prom]) => {
     const P = [...(rp?.rivers || []).flatMap(r => r.paths.map(q => q.pts)), ...(bike?.rivers || []).flatMap(r => r.paths), ...(sea?.fronts || []).flatMap(f => f.paths), ...(prom?.beaches || []).flatMap(b => b.paths)];
@@ -62,8 +83,8 @@ export function make(L) {
   //   record placeSteps.last = { plaza: n, path: n, lamps: [{ x, z, k }], clumps: [{ x, z, cells }] }
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
-  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null }) {
-    const out = [], rec = { plaza: 0, path: 0, vil: 0, lamps: [], clumps: [] };
+  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null, garden = null }) {
+    const out = [], rec = { plaza: 0, path: 0, vil: 0, park: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
@@ -202,10 +223,14 @@ export function make(L) {
     // [BLDG-B] VILLAGE_LAMPS circles in world metres (O: the manifest origin; none without one)
     const vil = O ? VILLAGE_LAMPS.map(([, la, lo, rr]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz, rr]) : [];
     const inVil = (x, z) => vil.some(([vx, vz, vr]) => Mhypot(x - vx, z - vz) <= vr);
+    // [BLDG-B] a garden park lamp at (x, z) for the way spot (px, pz) running (dx, dz)
+    const parkLamp = (px, pz, x, z, dx, dz) => { if (!inX(x, z) && cover(x, z) !== 3 && !lit?.(px, pz, 8) && !garden.avoid(x, z)) lamp(x, z, dz, -dx, 4.2, 0.8, 0.12, 'park'); };
     let k = 0;
     for (const r of roads) {
       const vl = vil.length && r.c >= 4 && r.c <= 7 && r.pts?.length > 1 && r.pts.some(([x, z]) => inVil(x, z));
-      if (((r.c !== 6 && r.c !== 7) && !vl) || r.bridge || !(r.pts?.length > 1)) continue;
+      // [BLDG-B] a garden lane: class above the area's keep, up to 7, with a point inside a garden outline
+      const gl = garden && r.c <= 7 && r.pts?.length > 1 && r.pts.some(([x, z]) => { const a = garden.areaAt(x, z); return a && r.c > a.keep; });
+      if (((r.c !== 6 && r.c !== 7) && !vl && !gl) || r.bridge || !(r.pts?.length > 1)) continue;
       if (++k % 16 === 0) yield;
       const off = r.w / 2 + 0.7;
       for (let i = 1; i < r.pts.length; i++) {
@@ -217,9 +242,23 @@ export function make(L) {
           // left of the way, arm back over it
           const x = px - dz * off, z = pz + dx * off;
           if (vl && inVil(px, pz)) { if (!inX(x, z) && cover(x, z) !== 3) lamp(x, z, dz, -dx, 3, 0.5, 0.1, 'vil'); continue; }
+          if (gl && garden.areaAt(px, pz)) { parkLamp(px, pz, x, z, dx, dz); continue; }
           if (r.c !== 6 && r.c !== 7) continue;
           if (!park(cover(px, pz)) || !park(cover(x, z)) || street(px, pz) || inX(x, z) || cover(x, z) === 3 || lit?.(px, pz, 8) || bN(px, pz, 250) < 3) continue;
           lamp(x, z, dz, -dx, 4.2, 0.8, 0.12, 'path');
+        }
+      }
+    }
+    // [BLDG-B] the garden park walks (park-walks.json lines or bldg-d's garden paths), left at their offset
+    if (garden) for (const [P, off] of garden.walks) {
+      if (!P.some((v, i) => !(i & 1) && v >= tx * C0 - 30 && v <= (tx + 1) * C0 + 30 && P[i + 1] >= tz * C0 - 30 && P[i + 1] <= (tz + 1) * C0 + 30)) continue;
+      for (let i = 2; i + 1 < P.length; i += 2) {
+        const ax = P[i - 2], az = P[i - 1], bx = P[i], bz = P[i + 1], Ls = Mhypot(bx - ax, bz - az); if (Ls < 1) continue;
+        const dx = (bx - ax) / Ls, dz = (bz - az) / Ls, g0 = ax * dx + az * dz;
+        for (let s = ((PSP - (g0 % PSP)) % PSP + PSP) % PSP; s <= Ls; s += PSP) {
+          const px = ax + dx * s, pz = az + dz * s;
+          if (Mfloor(px / C0) !== tx || Mfloor(pz / C0) !== tz || !garden.areaAt(px, pz)) continue;
+          parkLamp(px, pz, px - dz * off, pz + dx * off, dx, dz);
         }
       }
     }
@@ -227,17 +266,18 @@ export function make(L) {
     return out;
   }
   const MAX = 3000, LMAX = 800, LED = [1, 0.82, 0.64], GLOW = 9, LIFT = 0.29;
-  const SIZE = { plaza: [9, 9], path: [8, 6], vil: [11, 9] }, VIL_IN = 0.55, KS = [1, 0.8, 0.6, 0.45], KS_VIL = [...KS, 0.3];
+  // [BLDG-B] SIZE_MORE: the kinds after 'vil' (garden park lamps as the village ones)
+  const SIZE = { plaza: [9, 9], path: [8, 6], vil: [11, 9] }, SIZE_MORE = { park: [11, 9] }, VIL_IN = 0.55, KS = [1, 0.8, 0.6, 0.45], KS_VIL = [...KS, 0.3];
   const RING = Array.from({ length: 8 }, (_, i) => [Mcos(i * PI / 4), Msin(i * PI / 4)]);
   // pool spot or null (promenades.js poolAt): shrink until the ground around is flat
   const poolAt = (Hf, it) => {
-    const g = Hf(it.x, it.z), c = Mcos(it.yaw), s = Msin(it.yaw), [PX, PZ] = SIZE[it.k] || SIZE.path;
-    for (const k of it.k === 'vil' ? KS_VIL : KS) if (RING.every(([u, v]) => { const lx = u * PX * k, lz = v * PZ * k; return Mabs(Hf(it.x + lx * c + lz * s, it.z - lx * s + lz * c) - g) <= 0.35; })) return { x: it.x, y: g + LIFT, z: it.z, yaw: it.yaw, sx: PX * k, sz: PZ * k };
+    const g = Hf(it.x, it.z), c = Mcos(it.yaw), s = Msin(it.yaw), [PX, PZ] = SIZE[it.k] || SIZE_MORE[it.k] || SIZE.path;
+    for (const k of it.k === 'vil' || it.k === 'park' ? KS_VIL : KS) if (RING.every(([u, v]) => { const lx = u * PX * k, lz = v * PZ * k; return Mabs(Hf(it.x + lx * c + lz * s, it.z - lx * s + lz * c) - g) <= 0.35; })) return { x: it.x, y: g + LIFT, z: it.z, yaw: it.yaw, sx: PX * k, sz: PZ * k };
     return null;
   };
   const create = o => {
     const { scene } = o, Hf = o.heightAt, mk = AL.circlesOf(o);
-    let ex = o.openLampsEx || null, parks = o.openLampsParks || null, litF = o.openLampsLit || null, litP = null;
+    let ex = o.openLampsEx || null, parks = o.openLampsParks || null, litF = o.openLampsLit || null, litP = null, gardenF = o.openLampsGarden || null;
     const get = u => fetch(new URL(u, import.meta.url)).then(r => (r.ok ? r.json() : null)).catch(() => null);
     if (!parks) import('./small-parks-data.js').then(m => { parks = parksOf(m.SMALL_PARKS); }).catch(() => { parks = []; });
     let rails = o.openLampsRails === undefined ? undefined : o.openLampsRails;
@@ -274,6 +314,8 @@ export function make(L) {
           pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.sx, 1, p.sz)));
           // [BLDG-B] village lamps: the brighter core
           if (it.k === 'vil' && pools.count < LMAX) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y + 0.01, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.sx * VIL_IN, 1, p.sz * VIL_IN)));
+          // [BLDG-B] and the garden park lamps
+          if (it.k === 'park' && pools.count < LMAX) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y + 0.01, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(p.sx * VIL_IN, 1, p.sz * VIL_IN)));
         }
         pools.instanceMatrix.needsUpdate = true; pools.computeBoundingSphere();
       }
@@ -284,9 +326,10 @@ export function make(L) {
       compute: function* (ctx) {
         if (!isKr(o, ctx)) return [];
         // the lit lines (about 250 KB) are fetched on the first regional chunk
-        if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json')]).then(a => { litF = litOf(a); });
+        // [BLDG-B] with the garden park data (park-walks.json; bldg-d's garden-walks.json when there)
+        if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json'), get('./park-walks.json'), get('./garden-walks.json')]).then(a => { gardenF = gardenOf(a.slice(4)); litF = litOf(a); });
         while (!ex || !parks || !litF || rails === undefined) yield;
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails, O: o.manifest?.origin });
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails, O: o.manifest?.origin, garden: gardenF });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },
@@ -309,5 +352,5 @@ export function make(L) {
       dispose() { inner.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
     };
   };
-  return { placeSteps, place: o => run(placeSteps(o)), exOf, parksOf, litOf, create, poolAt, SIZE, VIL_IN };
+  return { placeSteps, place: o => run(placeSteps(o)), exOf, parksOf, litOf, gardenOf, create, poolAt, SIZE, SIZE_MORE, VIL_IN };
 }

@@ -21,10 +21,15 @@ export const JUKDO = { id: 'pohang-jukdo', lat: 36.03523, lon: 129.36826, r: 200
 //   (BAY m마다 열린 가게(짙은 안) / 셔터, 바랜 천 차양 + 앞 띠, 열린 가게 앞 보도 좌판), 큰길 쪽 가장 긴 변에 이름 판. 문은 market-gates.js가 이미 그려 gates: false
 export const SEOMUN = { id: 'daegu-seomun', lat: 35.86943, lon: 128.57991, r: 170 };
 export const HALL_A = 1200, HALL_PAD = 40, BAY = 3.2;
+// [BLDG-D 90] 울산 성남동 젊음의거리(gpu-a shots-1215-h sn0 ~ sn4: 원도심 상가 아케이드,젊음의 거리가 없음, 일반 상가,노면 주차장): 원 = ulsan-sites-data.js SEONGNAM.circle
+//   (상가 면 둘,젊음의거리 선을 덮음). 지붕은 이 층이 그림(roofs 참, MARKETS에 없음). clip: 상가 면(OSM landuse=retail) 안이거나 젊음의거리 선 arcPad m 안 항목만
+import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
+export const SEONGNAM = { id: 'ulsan-seongnam', ...SEONGNAM_DATA.circle };
 export const LABEL = '중앙시장', STALL_SPAN = 4.2, STALL_P = 0.8, GATES = 5, GATE_GAP = 40;
-// site: 시장 원(기본 속초), opt: { roofs(지붕,철골 그림, 기본 참), label(문 이름 판 글), name(메시 이름 앞말, 기본 'sokcho-market'), halls(시장 건물 앞면, 기본 거짓), gates(어귀 문, 기본 참) }
+// site: 시장 원(기본 속초), opt: { roofs(지붕,철골 그림, 기본 참), label(문 이름 판 글), name(메시 이름 앞말, 기본 'sokcho-market'), halls(시장 건물 앞면, 기본 거짓), gates(어귀 문, 기본 참),
+//   clip((x, z) => 참이면 남김, 기본 없음 = 모두) }
 export function make(L, A, site = SOKCHO, opt = {}) {
-  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market', HALLS = !!opt.halls, GATES_ON = opt.gates !== false;
+  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market', HALLS = !!opt.halls, GATES_ON = opt.gates !== false, CLIP = opt.clip || null;
   const { THREE, createStreetProps, pip, isBldg, mergeParts, warm, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, sin: Msin, cos: Mcos, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
@@ -137,6 +142,11 @@ export function make(L, A, site = SOKCHO, opt = {}) {
     const list = GATES_ON ? gatesOf(ctx, m) : [];
     for (const it of G.placeGates(ctx, list)) out.push(it.t ? { ...it, t: 2 } : { ...it, t: 1 });
     rec.gates = GATES_ON ? (G.placeGates.last || []).map(g => ({ x: g.x, z: g.z, W: g.W, b: g.b })) : [];
+    if (CLIP) {
+      const keep = out.filter(it => CLIP(it.x, it.z));
+      rec.cells = keep.filter(it => it.t === 0).length; rec.stalls = keep.filter(it => it.t === 1 && it.s[0] === 2.0 && it.s[1] === 0.7).length; rec.gates = rec.gates.filter(g => CLIP(g.x, g.z));
+      out.length = 0; out.push(...keep);
+    }
     placeSteps.last = rec;
     return out;
   }

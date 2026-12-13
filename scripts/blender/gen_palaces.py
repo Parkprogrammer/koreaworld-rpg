@@ -845,20 +845,24 @@ def folk_tiled(b):
 
 
 def thatch_roof(F, A, B, ye, H, seed):
-    """둥근 초가지붕: 처마 반폭 A(u, 긴 쪽) x B(v). 고리 s(1 처마 -> 0 용마루)마다 초타원(p=4) 둘레, 높이 ye + H (1 - s²)^0.6.
-    처마 끝은 0.32 m 두께로 자르고 밑면은 벽선까지. 이엉 결: 둘레 칸마다 색 조금씩 다르게(경사 따라 줄)."""
-    L = max(0.0, A - B)
-    K, M, p = 3, 12, 4.0
+    """초가지붕(우진각, 둥근 모서리): 처마 반폭 A(u, 긴 쪽) x B(v). 용마루 반길이 Lr = max(A - B, 0.42 A) (네모난 집에도 용마루가 보임:
+    용마루 없이 사방으로 모이던 앞 꼴은 반구(버섯, 이글루)로 보였음, gpu-a shots-1215-c 하회 hh0, hh1). 고리 s(1 처마 -> 0 용마루)마다
+    둘레(초타원 p=4, 모서리만 둥근 네모): u = Lr + (A - Lr) s, v = B s, 높이 ye + H (1 - s^1.2)(거의 곧은 물매, 처마 약 35도: 처마가 수직으로 떨어지던 돔 꼴이 아님,
+    용마루 쪽만 조금 둥긂). 처마 끝은 0.32 m 두께로 자르고 밑면은 벽선까지. 이엉 결: 둘레 칸마다 색 조금씩 다르게(경사 따라 줄).
+    용마름(용구새): 용마루 따라 볏짚 띠(폭 0.44 m)와 양끝 덮개. 치수는 일반 초가 비례 추정(실측 아님)"""
+    Lr = min(max(0.0, A - B, 0.42 * A), A - 0.6)
+    M, p = 12, 4.0
     def ring(s):
-        a, bb = L + B * s, B * s
+        a, bb = Lr + (A - Lr) * s, B * s
         out = []
         for m in range(M):
             th = 2 * math.pi * (m + 0.5) / M
             c, sn = math.cos(th), math.sin(th)
             out.append((a * math.copysign(abs(c) ** (2 / p), c), bb * math.copysign(abs(sn) ** (2 / p), sn)))
         return out
-    ss = [1.0, 0.7, 0.4, 0.12]
-    rings = [(ring(s), ye + H * (1 - s * s) ** 0.6) for s in ss]
+    ss = [1.0, 0.72, 0.46, 0.24, 0.07]
+    K = len(ss) - 1
+    rings = [(ring(s), ye + H * (1 - s ** 1.2)) for s in ss]
     def col(m, k):
         t = 0.9 + 0.16 * (((m * 37 + seed) % 11) / 10) - 0.03 * k / K
         c = lin(C_THATCH)
@@ -869,7 +873,7 @@ def thatch_roof(F, A, B, ye, H, seed):
             n = (m + 1) % M
             ATL.poly([F.p(r0[m][0], y0, r0[m][1]), F.p(r0[n][0], y0, r0[n][1]), F.p(r1[n][0], y1, r1[n][1]), F.p(r1[m][0], y1, r1[m][1])],
                      col(m, k), None, (0, 1, 0), smooth=True)
-    # 꼭대기 덮개(마지막 고리 안)
+    # 꼭대기 덮개(마지막 고리 안, 용마름이 덮음)
     rt, yt = rings[-1]
     ATL.poly([F.p(u, yt, v) for u, v in rt], col(0, K), None, (0, 1, 0), smooth=True)
     # 처마 두께(바깥 고리 아래로 0.32 m)와 밑면(바깥 고리 다각형 하나)
@@ -881,15 +885,22 @@ def thatch_roof(F, A, B, ye, H, seed):
         ATL.poly([F.p(r0[m][0], y0 - 0.32, r0[m][1]), F.p(r0[n][0], y0 - 0.32, r0[n][1]), F.p(r0[n][0], y0, r0[n][1]), F.p(r0[m][0], y0, r0[m][1])],
                  edge, None, F.d(nu, nv), smooth=True)
     ATL.poly([F.p(u, y0 - 0.32, v) for u, v in r0], tuple(c * 0.55 for c in lin(C_THATCH)[:3]) + (1.0,), None, (0, -1, 0))
-    # 용마름: 용마루 따라 낮은 둥근 띠(상자)
+    # 용마름: 용마루 따라 볏짚 띠(꼭대기 고리 위로 0.16 m), 양끝은 비탈 따라 조금 내려온 덮개
     top = ye + H
-    if L > 0.3:
-        box(F, -L - 0.05, L + 0.05, -0.2, 0.2, top - 0.1, top + 0.12, C_THATCH_R, top=True)
-    return top + 0.12
+    box(F, -Lr - 0.12, Lr + 0.12, -0.22, 0.22, yt - 0.06, top + 0.16, C_THATCH_R, top=True)
+    for su in (-1, 1):
+        box(F, su * (Lr + 0.12) - 0.18, su * (Lr + 0.12) + 0.18, -0.16, 0.16, yt - 0.25, top + 0.06, C_THATCH_R, top=True)
+    return top + 0.16
 
 
 def minga(b, r):
     W, D = r['w'], r['d']
+    # 여러 사각형으로 나뉜 외곽(ㄱ, ㄷ자 집, 33채): 사각형마다 기단, 댓돌, 지붕을 따로 지어서 좁은 조각(깊이 3.2 m 미만, 7개: 복도나 담 같은 띠)의
+    # 기단과 댓돌이 큰 채 기단을 비껴 가로지름(gpu-a shots-1215-c 하회 hh2 270도: 기단이 계단과 어긋나 검은 판이 나옴). 좁은 조각은 짓지 않고,
+    # 댓돌과 디딤돌은 가장 큰 사각형(본채)에만 놓음
+    main = max(b['rects'], key=lambda q: q['w'] * q['d']) is r
+    if not main and min(W, D) < 3.2:
+        return 0.0
     F = Frame(r['x'], r['z'], r['a'])
     front = r.get('f', 1)
     gmin, gmax = b['g0'], b['g1']
@@ -902,13 +913,19 @@ def minga(b, r):
     floor = gmax + hp
     ws, ds = Wc / 2 + 0.45, Dc / 2 + 0.45
     box(F, -ws, ws, -ds, ds, gmin - 0.6, floor, C_PLINTH, 'plaster', tile=3.0, topcol=C_PLINTH_T, topreg='plaster')
-    # 댓돌: 앞쪽 가운데 기단 위 넓적한 돌 하나
+    # 댓돌: 앞쪽 가운데 기단 위 넓적한 돌 하나(본채만)
     sv = front * (Dc / 2 + 0.24)
-    box(F, -0.55, 0.55, sv - 0.2, sv + 0.2, floor, floor + 0.14, C_STEP, sides=(1, 0, 1, 1) if front > 0 else (0, 1, 1, 1))
-    # 비탈 아래쪽 앞이면 기단 앞에 막돌 디딤 하나 더
-    if floor - gmin > 0.6:
-        sv2 = front * (ds + 0.3)
-        box(F, -0.6, 0.6, sv2 - 0.3, sv2 + 0.3, gmin - 0.3, gmin + (floor - gmin) * 0.5, C_STEP, 'plaster', tile=2.0)
+    if main:
+        box(F, -0.55, 0.55, sv - 0.2, sv + 0.2, floor, floor + 0.14, C_STEP, sides=(1, 0, 1, 1) if front > 0 else (0, 1, 1, 1))
+    # 기단이 높으면(땅에서 0.4 m 넘게: 비탈, 기와집 0.5 m 기단) 앞 가운데에 막돌 계단(댓돌 아래로 곧게 이어짐, 한 단 0.3 m 이하, 디딤 0.3 m,
+    # 기단 앞면에 붙음). 앞 꼴은 기단 중간 높이 상자 하나라 위 댓돌과 이어지지 않고 어긋나 보였음(gpu-a shots-1215-c 하회 hh2 270도). 본채만
+    rise = floor - gmin
+    if main and rise > 0.4:
+        ns = math.ceil(rise / 0.3)
+        for k in range(1, ns):
+            va, vb = ds + (k - 1) * 0.3, ds + k * 0.3
+            v0, v1 = (va, vb) if front > 0 else (-vb, -va)
+            box(F, -0.6, 0.6, v0, v1, gmin - 0.3, floor - rise * k / ns, C_PLINTH, 'plaster', tile=2.0, topcol=C_PLINTH_T, topreg='plaster')
     # 벽: 기단 위 벽높이(초가 2.0 m, 기와 2.4 m), 흙벽 또는 회벽. 기와집은 앞에 툇마루(깊이 0.9 m, 기둥은 앞선)
     hw = 2.0 if not tiled else min(2.6, 2.3 + 0.03 * Dc)
     porch = 0.9 if tiled and Dc >= 4.6 else 0.0
@@ -975,7 +992,8 @@ def minga(b, r):
         top = yr
     else:
         A, B = Wc / 2 + 0.7, Dc / 2 + 0.7
-        H = min(2.4, max(1.3, 0.5 * B))
+        # 물매 약 30 ~ 35도(초가 일반 추정): 앞 0.5 B(약 27도, 처마가 수직인 돔 꼴과 겹쳐 낮고 둥근 반구로 보임)보다 높게
+        H = min(2.6, max(1.5, 0.62 * B))
         top = thatch_roof(F, A, B, yw - 0.1, H, sum(ord(c) for c in str(b['osm'])) % 11)
     add_coll(F, -ws, ws, -ds, ds, top)
     if W * D > 150:

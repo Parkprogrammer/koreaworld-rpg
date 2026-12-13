@@ -14,6 +14,9 @@ import { make as makeSokcho } from './sokcho-market.js';
 import { JUKDO } from './sokcho-market.js';
 // 대구 서문시장 원(같은 층 세 번째 자리, 시장 건물 앞면)
 import { SEOMUN } from './sokcho-market.js';
+// 울산 성남동 젊음의거리(네 번째 자리, 지붕 그림, 상가 면,젊음의거리 띠로 자름)
+import { SEONGNAM } from './sokcho-market.js';
+import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
@@ -164,6 +167,18 @@ export function make(L) {
     };
     Object.defineProperty(api, 'seomun', { get: () => sm });
     api.dispose = () => { dp3(); sm?.dispose(); sm = null; };
+    // [BLDG-D 90] 울산 성남동 젊음의거리 아케이드,좌판,문(같은 층, 지붕도 그림, clip = 상가 면 안 또는 젊음의거리 선 arcPad m 안): 같은 NEAR_ON,NEAR_OFF
+    const sgClip = (x, z) => SEONGNAM_DATA.retail.some(R => pip(x, z, R)) || SEONGNAM_DATA.youth.some(Y => { for (let i = 0; i + 3 < Y.length; i += 2) { const ax = Y[i], az = Y[i + 1], dx = Y[i + 2] - ax, dz = Y[i + 3] - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); if (Mhypot(x - ax - t * dx, z - az - t * dz) < SEONGNAM_DATA.arcPad) return true; } return false; });
+    const SGM = makeSokcho(L, { placeSteps, buildVault }, SEONGNAM, { label: '젊음의거리', name: 'seongnam-market', clip: sgClip }), sgc = O ? SGM.circleOf(O) : null, up4 = api.update, dp4 = api.dispose;
+    let sg = null;
+    api.update = (t, p) => {
+      up4(t, p);
+      const d = sgc && p ? Mhypot(p.x - sgc.x, p.z - sgc.z) : Infinity;
+      if (!sg && d < NEAR_ON) sg = SGM.create(o); else if (sg && d > NEAR_OFF) { sg.dispose(); sg = null; }
+      sg?.update(t, p);
+    };
+    Object.defineProperty(api, 'seongnam', { get: () => sg });
+    api.dispose = () => { dp4(); sg?.dispose(); sg = null; };
     return api;
   };
   return { circlesOf, placeSteps, place: o => run(placeSteps(o)), buildVault, create };
