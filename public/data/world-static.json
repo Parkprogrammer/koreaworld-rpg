@@ -33225,6 +33225,28 @@
       "exclusionRadius": 75,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "cheonan-independence-hall",
+      "name": "천안 독립기념관 겨레의 집",
+      "gu": "충남 천안시",
+      "lat": 36.7836,
+      "lon": 127.223,
+      "h": 45,
+      "exclusionRadius": 68,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "tongyeong-cablecar-station",
+      "name": "통영 케이블카 하부역사",
+      "gu": "경남 통영시",
+      "lat": 34.8256,
+      "lon": 128.4258,
+      "h": 22,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33958,7 +33980,9 @@
     "suncheon-dream-bridge": 10,
     "wonju-sogeumsan-bridge": 210,
     "mecenatpolis-hapjeong": 21.75,
-    "hapjeong-delight-tower": 19.3
+    "hapjeong-delight-tower": 19.3,
+    "cheonan-independence-hall": 85,
+    "tongyeong-cablecar-station": 38
   },
   "jumpSpots": [
     [
