@@ -34,6 +34,7 @@ assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '�
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'mobile', name: 'OO모바일', cat: 1, icon: '📱', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.mobileAsk).onclick(); assert.equal(toasts.at(-1), J.t.mobileTip);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'cycle', name: 'OO자전거', cat: 1, icon: '🚲', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.cycleAsk).onclick(); assert.equal(toasts.at(-1), J.t.cycleTip);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'car', name: 'OO카센터', cat: 4, icon: '🔧', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.carAsk).onclick(); assert.equal(toasts.at(-1), J.t.carTip);
+await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'civic', name: 'OO동 행정복지센터', cat: 5, icon: '🏛️', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.civicAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicTip);
 assert.equal(await press({ sk: 'gallery', name: '갤러리나우', cat: 1, icon: '🖼️' }), J.t.gallerySee);
 assert.equal(await press({ sk: 'pro', name: 'OO노무법인', cat: 5, icon: '💼' }), J.t.proLabor);
 assert.equal(await press({ sk: 'worship', name: 'OO동성당', cat: 6, icon: '🛐' }), J.t.worCath);
@@ -71,7 +72,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const t = all('ci-row').map(r => r.children.map(c => c.textContent).join(' '));
   assert.ok(t[0].startsWith('편지 보내기') && t.some(x => /ATM/.test(x)), t.join(' | '));
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'bank', inRoom: true, name: 'OO은행 신촌지점', cat: 4, icon: '🏦' });
-  assert.equal(all('ci-row').length, 1);
+  assert.equal(all('ci-row').length, 2, 'ATM과 금융 사기 안내'); await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.bankTip);
 }
 // 주유소: 5만 원어치를 넣으면 그 시도(서울 모드는 서울) 평균 휘발유 값으로 리터를 알려 준다 (J.fuelPrice.region)
 {
