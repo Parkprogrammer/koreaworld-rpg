@@ -14,6 +14,8 @@ const CURVE = [
   [18, 0.36, 0.14, 0.74, 0.88], [19.5, 0.54, 0.16, 0.76, 0.94], [21, 0.56, 0.16, 0.60, 0.92],
   [22.5, 0.50, 0.16, 0.28, 0.86], [23, 0.42, 0.16, 0.16, 0.78], [24, 0.22, 0.16, 0.11, 0.50],
 ];
+// 쉬는 날(토, 일, 공휴일) 프리셋 점등률: 업무 층은 대부분 소등(windowRatesForHour weekend와 같은 식)
+export const restRates = r => [r[0], r[1], +Math.min(r[2], 0.05 + r[2] * 0.22).toFixed(3), r[3]];
 export function windowRatesForHour(hour, weekend = false) {
   const h = ((Number(hour) || 0) % 24 + 24) % 24;
   let a = CURVE[0], b = CURVE[CURVE.length - 1];

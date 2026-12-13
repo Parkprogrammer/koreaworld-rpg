@@ -1,4 +1,12 @@
-import { WINDOW_LIGHT_RATES } from './night-windows.js';
+import { WINDOW_LIGHT_RATES, restRates } from './night-windows.js';
+// 쉬는 날(토, 일, 공휴일; 번들 밖 public/lib/kr-holidays.js를 처음 쓸 때 받음, 그 전에는 토, 일만): 업무 빌딩 창 불이 대부분 꺼진다.
+//   __game.weekday(0 ~ 6)가 있으면 그 요일 (점검용)
+let krHol = null, krHolP = null;
+const restDayNow = () => {
+  const g = globalThis.__game?.weekday; if (Number.isInteger(g)) return g === 0 || g === 6;
+  if (!krHolP && typeof document !== 'undefined') krHolP = import(/* @vite-ignore */ new URL('lib/kr-holidays.js', document.baseURI).href).then(m => { krHol = m; }, () => {});
+  return krHol ? krHol.isRestDay() : new Date(Date.now() + 9 * 36e5).getUTCDay() % 6 === 0;
+};
 import * as THREE from './three-ns.js';
 import {
   CHUNK_SIZE, chunkCoords, chunkKey, decodeHLOD,
@@ -1629,7 +1637,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     setSignGlow: v => { sgI = v; root.traverse(o => { if (o.isMesh && o.userData.isSign && o.material) o.material.emissiveIntensity = v; }); },
     setGroundFill: hex => { lGFill = hex; [mats.road, terrainMat, plazaMat].forEach(m => m.emissive.setHex(hex)); krMod?.setGroundFill(hex); },
     setTod: p => {
-      setParallaxNight(p?.nightFactor ?? 0); _px.uWindowRates.value = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uFacadeFill.value = p?.facadeFill ?? 0; _px.uSkyTint.value.setHex(UI.tod[p?.id] ?? 0x7bb2e2);
+      setParallaxNight(p?.nightFactor ?? 0); { const r = WINDOW_LIGHT_RATES[p?.id] ?? WINDOW_LIGHT_RATES.noon; _px.uWindowRates.value = restDayNow() ? restRates(r) : r; } _px.uFacadeFill.value = p?.facadeFill ?? 0; _px.uSkyTint.value.setHex(UI.tod[p?.id] ?? 0x7bb2e2);
       const u = lakeMat.uniforms;
       if (p?.phi != null && p?.theta != null) { const ph = p.phi * MPI / 180, th = p.theta * MPI / 180, sp = Ms(ph); u.uSunDir.value.set(sp * Ms(th), Mco(ph), sp * Mco(th)).normalize(); }
       if (p?.sunColor != null) u.uSunCol.value.setHex(p.sunColor);
