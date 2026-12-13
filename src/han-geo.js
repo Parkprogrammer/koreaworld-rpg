@@ -11,6 +11,9 @@ let BR = [], surfaces = [];
 // Axis and stations stay in the original local coordinates. Widths estimated.
 export const bends = {
   5: [[-40,54],[252,4],[352,-4],[415,-4],[880,22],[1002,34]],
+  // Midpoint of the opposed innermost A2 lanes, blended into the ramp axes.
+  8: [[-75,1],[1142,2.6],[1448,4.3]],
+  9: [[-113,-4.5],[85,-4.1],[1258,3.25],[1380,5.4]],
   11: [[0,-13],[449,4.5],[550,4.5],[1024,-13.275]],
   18: [[-132,60],[25,57],[80,25.5],[119,11],[151,3.7],[198,-2],[875,3]],
   // 광진교, c_24_5에서 c_23_4까지의 양방향 차도 중앙선.
@@ -83,6 +86,19 @@ function unpackProfile(a, bi) {
   const [st, w, x1, z1, ux, uz, sw0, sw1] = a, decks = [];
   for (let i = 8, k = 0; i + 6 < a.length; i += 7, k++) {
     decks.push({ D: a[i], sA: a[i + 1], yA: a[i + 2], sa: a[i + 3], sb: a[i + 4], sB: a[i + 5], yB: a[i + 6], w: k ? Math.round(w * 8.2) / 10 : w, t: k ? 1.4 : 2.2, med: !k && w >= 26 && ![1, 6, 10, 12, 15, 20].includes(bi) });
+  }
+  // Mapo and Wonhyo. Fitted to A2 lane heights over water, with estimated
+  // ramps that clear Gangbyeonbuk-ro and meet the existing approach roads.
+  if (bi===8) {
+    const d=decks[0];
+    d.grade=[[d.sA,d.yA],[-55,13.9],[35,18.85],[65,20.05],[90,20.6],
+      [400,21.53],[600,21.77],[750,21.66],[980,21.02],[1110,20.82],
+      [1210,20.8],[1285,20.74],[1320,20],[1350,19],[1410,16.15],[d.sB,d.yB]];
+  }
+  if (bi===9) {
+    const d=decks[0];
+    d.grade=[[d.sA,d.yA],[-90,16.45],[20,22.39],[50,23.45],[80,23.9],
+      [300,24],[1100,24],[1150,24.6],[1240,28.2],[1260,28.6],[d.sB,d.yB]];
   }
   // Estimated profile fitted to NGII HD Map lane elevations (V-World
   // WFS, KOGL Type 1). Preserve 4.5 m below the slab at both expressways,

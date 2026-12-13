@@ -125,6 +125,39 @@ function nodeulApproach(P,Y) {
 const near = (p,x,z) => abs(p[0]-x)<.2 && abs(p[1]-z)<.2;
 const loop = P => near(P[0],7863.5,3776.3) && near(P.at(-1),7765.5,4001.7);
 const cdStation = ([x,z]) => (x-7443.7)*.33583 - (z-4939.5)*.94192;
+// 청담대교 북단 c_15_7. 상판의 8 m 연장부 아래에서 능동로 진출로
+// 바깥 가장자리로 폭을 줄인다. 폭과 경사는 워커 차도 경계에 맞춘 추정치.
+// sB에서 잰 거리, 만곡축 기준 좌우 경계, 상판 끝 대비 높이(m).
+function cheongdamJoin(B, d) {
+  const {x1,z1,ux,uz,sB,yB,w}=d;
+  const shift=d.off?.[sB] ?? d.curve?.at(-1)?.[1] ?? 0;
+  const asphalt=TB[4][0].map(v=>v**2.2), concrete=TB[8];
+  function strip(rows, guard) {
+    let prev;
+    const edge=[], ys=[];
+    for (const [t,left,right,rise] of rows) {
+      const s=sB+t, y=yB+rise, start=B.p.length/3;
+      for (const l of [left,right]) {
+        const o=l+shift, x=x1+s*ux-o*uz, z=z1+s*uz+o*ux;
+        B.v(x,y,z,0,1,0,asphalt,0,l*.2,t*.2);
+        B.v(x,y-1.38,z,0,-1,0,concrete,-1,0,0);
+        if (l===right) { edge.push([x,z]); ys.push(y); }
+      }
+      if (prev!=null) {
+        B.q(prev,start,start+2,prev+2);
+        B.q(prev+1,prev+3,start+3,start+1);
+      }
+      prev=start;
+    }
+    if (guard) extrude(B,edge,ys,[[0,-1.38],[0,.95],[.22,.95],[.22,-1.38]],concrete);
+  }
+  // 기존 상판과 진출로보다 약간 낮게 두어 포장면이 겹쳐 깜빡이지 않게 한다.
+  strip([[-.1,7.7,w/2,-.02],[8,7.7,w/2,-.08],[24,7.8,12.8,-.04],
+    [42,7.9,8.9,.77],[52,8,8.2,1.22]],true);
+  // 강변북로 양방향이 서쪽으로 휘며 벌어지는 중앙부의 폭 1 m 안쪽 틈.
+  strip([[-.1,-6,-4,-.07],[8,-8.5,-6.7,-.08],[18,-12.5,-10.4,-.07],
+    [24,-15.3,-13.3,-.07]]);
+}
 function cheongdam(P,Y) {
   const a=P[0], b=P.at(-1);
   if (a[0]<7400 || a[0]>8130 || a[1]<3080 || a[1]>4050) return;
@@ -172,10 +205,49 @@ function cheongdam(P,Y) {
   }
 }
 
+// Mapo north, shared Gangbyeonbuk-ro split in c_-7_6. The four A2
+// through lanes at the crossing are 11.96 to 12.18 m above datum
+// (A2238C800131 to 134, NGII via VWorld). Keep the other joints fixed.
+function riverJoins(P,Y) {
+  const last=P.length-1, a=P[0], b=P[last];
+  if (near(a,-3256.8,3273.4) || near(b,-3256.8,3273.4)) {
+    const rev=near(b,-3256.8,3273.4), fork=near(b,-3017.8,3229.3);
+    const dist=[0];
+    for (let i=1;i<=last;i++) dist.push(dist[i-1]+dir(P[i-1],P[i])[2]);
+    const L=dist[last], far=Y[rev?0:last];
+    for (let i=0;i<=last;i++) {
+      const d=rev?L-dist[i]:dist[i];
+      // The short west span needs all its length to descend. The split
+      // stays level to the opposite parapet, then diverges down the ramp.
+      const t=rev ? d/L : max(0,(d-72)/(fork?78:L-72));
+      if (fork && t>1) continue;
+      Y[i]=12.1+((fork?Y[i]:far)-12.1)*(rev?t*t*.25+.75*t:t*t*(3-2*t));
+    }
+    return true;
+  }
+  // Wonhyo continues as a flyover on both sides of the c_-5_8 / c_-5_7
+  // seam. Anchor the four adjoining directions to the shared crest.
+  if (!han[9]) return false;
+  const joint=p=>near(p,-2273.6,3989.3)||near(p,-2264.6,4005.5)||
+    near(p,-2270.1,3995.9)||near(p,-2267.3,4000);
+  const first=joint(a);
+  if (!first && !joint(b)) return false;
+  const d=han[9], end=first?last:0, far=Y[end];
+  const s=([x,z])=>(x-d.x1)*d.ux+(z-d.z1)*d.uz;
+  const L=s(P[end])-1400;
+  for (let i=0;i<=last;i++) {
+    const t=L>0?max(0,min(1,(s(P[i])-1400)/L)):0;
+    Y[i]=d.yB+(far-d.yB)*t*t*(2-t);
+  }
+  return true;
+}
+
 // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
 function southOverpass(P, Y) {
+  if (P[0][0]>-1080 && P[0][0]<-900 && P[0][1]>=5100 && P[0][1]<5230) ichonGrade(P,Y);
+  if (P[0][0]>-3320 && P[0][0]<-1980 && riverJoins(P,Y)) return;
   if (P[0][0]>7300 && P[0][0]<8200) return cheongdam(P,Y);
   const last=P.at(-1);
   // Jamsil side road. Spread the old 9 m step over the complete
@@ -261,8 +333,66 @@ function extrude(B, P, Y, prof, col) {
   }
 }
 
+// c_-2_10 이촌동. 이촌 지하차도 동쪽 진입로와 분기점 사이 91 m가
+// 청크에서 빠졌다. NGII A2 A2238C800579/580, 583/584 (VWorld)의
+// 차로 사이로 잇고, 남쪽 병행 두 차로(589/590)의 폭도 맞춘다(폭 추정).
+function ichonFork(ways) {
+  // 지상 띠가 끝에서 2.2 m 연장된다. 진입로 위를 덮지 않도록 그만큼 물린다.
+  ways.push({c:0,w:8.6,o:1,pts:[[-781,5267.5],[-800,5259.4],[-835,5242.7],[-862,5230.2]]});
+}
+// 이촌동. NGII A2 A2238C800050은 587/588 위로 약 6.5 m 높게
+// 건넌다. 청크 이음점과 양끝은 게임 지형 기준, 사이 종단은 추정.
+const ichonUpper = p => near(p,-1076.7,5100) || near(p,-1002.6,5165.8);
+function ichonLevels(ways) {
+  for (const r of ways) {
+    if (r.c!==0) continue;
+    const a=r.pts[0];
+    if (r.w===10 && ichonUpper(a)) {
+      r.b=true;
+      r.w=5.6;
+    }
+    if (near(a,-664.6,5335.7) && r.w===13.5) r.w=12.5;
+    if (near(a,-746.5,5297.5)) {
+      r.w=8.6;
+      r.pts=[[-666.4,5339],[-708,5317.5],[-750,5296.05],[-820,5264.3],[-903.5,5228]];
+    }
+    // 587/588의 빠진 길을 두 차로로 잇고, 지형이 함몰된 곳은 낮은 상판으로 건넌다.
+    if (near(a,-903.5,5228) || near(a,-1006.4,5182.8)) {
+      if (near(a,-903.5,5228)) r.pts.push([-973,5198.8],[-1006.4,5182.8]);
+      else {
+        r.pts=[a,[-1095.2,5141.4],[-1103.7,5137.4]];
+        ways.push({c:0,w:8.6,o:1,pts:[r.pts.at(-1),[-1120,5129.8],[-1150,5113.6],[-1210,5083.5]]});
+      }
+      Object.assign(r,{w:8,b:true,x:true,l:3});
+    }
+    if (near(a,-1000,5185.8) || near(a,-993.2,5188.8) || near(a,-963.22,5185.35) || near(a,-1032.9,5155.7)) {
+      // Retire only the duplicated stubs. Preserve the other way indices
+      // already referenced by the worker junction grid.
+      r.pts=[a]; r.c=9;
+    }
+  }
+}
+function ichonGrade(P,Y) {
+  if (near(P[0],-903.5,5228) || near(P[0],-1006.4,5182.8)) {
+    const east=near(P[0],-903.5,5228), a=east ? 20.92 : 20.05;
+    for (let i=0;i<P.length;i++) Y[i]=a+(P[i][0]-P[0][0])*(east ? .00845 : .008);
+    return;
+  }
+  if (!ichonUpper(P[0])) return;
+  // 노선 시작부터 두 청크에 걸친 거리, 처음과 마루에 36 m 완화곡선.
+  let s=near(P[0],-1076.7,5100)?0:99.75;
+  for(let i=0;i<P.length;i++) {
+    if(i) s+=dir(P[i-1],P[i])[2];
+    const t=max(0,min(1,(s-175)/208)), q=s<36?s*s/72:s<98?s-18:98-max(0,134-s)**2/72;
+    Y[i]=s<=175 ? 19.22+7.63*q/98 : 26.85-4.50*t*t*(3-2*t);
+    if(s>380) Y[i]=max(Y[i],ht(...P[i])+.12);
+  }
+}
+const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
+
 function build(items, ch, [B, ways]) {
   const near = !!ways, ext = (...a) => extrude(B, ...a);
+  if (ch.tx===15 && ch.tz===7 && han[18]) cheongdamJoin(B,han[18]);
   // 땅 위 차도(동네길 이상, 교량 제외) 위에는 육교 기둥을 세우지 않는다
   const onGround = (x, z, pad) => ways.some(r => r.c <= 4 && !r.b && r.pts.some((p, i) => i && segD(x, z, r.pts[i - 1], p) < r.w * .5 + pad));
   const cx0 = ch.tx * 500, cz0 = ch.tz * 500, inCh = p => p[0] >= cx0 && p[0] < cx0 + 500 && p[1] >= cz0 && p[1] < cz0 + 500;
@@ -294,7 +424,7 @@ function build(items, ch, [B, ways]) {
       ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
-      const L = plen(q), nL = max(1, Math.round((W - 1.1) / 3.5));
+      const L = plen(q), nL = ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
@@ -366,6 +496,8 @@ function build(items, ch, [B, ways]) {
       for (const q of runs.slice(1)) ways.push({ ...r, pts: q });
     }
   }
+  if (near && ch.tx===-2 && ch.tz===10) ichonFork(ways);
+  if (near && (ch.tx===-2 || ch.tx===-3) && ch.tz===10) ichonLevels(ways);
   for (const it of mine) {
     const { t, w, P, Y } = it, hw = w * .5;
     if (t > 2) {
@@ -433,14 +565,28 @@ function build(items, ch, [B, ways]) {
         // 지하차도 진입로: 판 노면(아스팔트, 차선), 양쪽 옹벽과 땅 위 1 m 방호벽
         if (!inCh(P[0])) continue;
         const [Q, H] = dense(P, Y, 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
+        const ichon=ichonPortal(P[0]);
+        if (ichon && P[0][0]<-1000) {
+          // 서쪽은 지상 차도 마스크의 여백까지 진입로 포장을 잇는다.
+          const [x,z]=Q.at(-1), [ux,uz]=dir(Q.at(-2),Q.at(-1));
+          ext([Q.at(-1),[x+ux,z+uz]], [H.at(-1),H.at(-1)], [[-hw-.3,0],[hw+.3,0]], ASP);
+        }
         ext(Q, H, [[-hw - .3, 0], [hw + .3, 0]], ASP);
         for (const o of [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
-        const nL = max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
+        const nL = ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
         }
         ext(Q, H, [[hw + .25, -.15], [hw + .25, top], [hw + .65, top], [hw + .65, gl]], conc);
+        // 동쪽 지상 진출로와 접하는 북측 벽은 분기점 쪽으로 낮춘다.
+        // 지하차도 노면과 지형 사이의 옹벽은 남긴다.
+        if (ichon && P[0][0]>-1000) for (let i=Q.length-8;i<Q.length;i++) {
+          top[i]=G[i]-H[i]+max(.05,(Q.length-i-5)/3);
+        }
+        if (ichon && P[0][0]<-1000) for (let i=Q.length-18;i<Q.length;i++) {
+          top[i]=G[i]-H[i]+max(-.12,(Q.length-i-15)/3);
+        }
         ext(Q, H, [[-hw - .65, gl], [-hw - .65, top], [-hw - .25, top], [-hw - .25, -.15]], conc);
         continue;
       }
@@ -600,8 +746,8 @@ export function medianBarriers(B, ways, inCh, joins) {
         const open = !inCh(Q[i]) || joins?.(x, z, Q[i], nx, nz, hw) || bridges.some(b => {
           const dx = x - b.x1, dz = z - b.z1, s = dx * b.ux + dz * b.uz;
           if (s < b.sA - 4 || s > b.sB + 4 || abs(dz*b.ux - dx*b.uz - (b.off?.[Math.round(s)] || 0)) > b.w*.5 + 2) return false;
-          const dy = s < b.sa ? b.yA + (b.D-b.yA)*max(0,s-b.sA)/max(1,b.sa-b.sA)
-            : s > b.sb ? b.yB + (b.D-b.yB)*max(0,b.sB-s)/max(1,b.sB-b.sb) : b.D;
+          const dy = b.top?.[Math.round(s)] ?? (s < b.sa ? b.yA + (b.D-b.yA)*max(0,s-b.sA)/max(1,b.sa-b.sA)
+            : s > b.sb ? b.yB + (b.D-b.yB)*max(0,b.sB-s)/max(1,b.sB-b.sb) : b.D);
           return abs(ht(x,z) - dy) < 2;
         }) || others.some(q => q !== r && x > q.bb[0] && z > q.bb[1] && x < q.bb[2] && z < q.bb[3] && q.pts.some((p, k) => {
           if (!k) return 0;
@@ -654,7 +800,26 @@ function deckAt(x, z, pad, ax, az, bx, bz, ya, yb, hw) {
   const t = max(0,min(1, ((x-ax)*dx + (z-az)*dz)/(dx*dx+dz*dz || 1)));
   if (hypot(x-ax-t*dx,z-az-t*dz) < hw + pad) return ya + t*(yb-ya);
 }
+// 이촌 진입 고가. 원래 지상 도로가 교각 배제 목록에 남아 있어
+// 지하차도와 반대편 차도 양쪽의 여유 공간에만 교각을 놓는다.
+function ichonRails(B,P,Y) {
+  const end=P.findIndex(p=>p[0]>-770), last=end<0?P.length:end;
+  const q=P.slice(0,last), y=Y.slice(0,last), col=TB[15];
+  for (const o of [-2.3,2.3]) extrude(B,q,y,[[o-.07,.022],[o+.07,.022]],[.78,.78,.74]);
+  const first=q.findIndex(p=>p[0]>-1058), path=q.slice(first), height=y.slice(first);
+  // A2 050은 시내측에서 OSM 중심선보다 우측으로 최대 약 1.9 m 치우친다.
+  extrude(B,path,height,[[-2.98,-.38],[-2.98,.84],[-2.78,.84],[-2.78,-.38]],col);
+  extrude(B,path,height,[[2.79,0],[3.72,0],[3.72,.84],[3.92,.84],[3.92,-.38],[2.79,-.38]],col);
+  for (const at of [-1024,-960,-926,-890]) {
+    const i=q.findIndex(p=>p[0]>=at);
+    if(i<1) continue;
+    const [x,z]=q[i], g=ht(x,z), [ux,uz]=dir(q[i-1],q[i]);
+    column(B,x,z,.75,g-.6,y[i]-1.8,TB[8]);
+    box(B,x,y[i]-1.9,z,1.65,.95,3.9,TB[8],ux,uz,-1);
+  }
+}
 function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
+  if (w===5.6 && (ichonUpper(P[0]) || ichonUpper(P[1]))) return ichonRails(B,P,ys);
   piers(B, P, ys, w, (x, z, y, ux, uz) => {
     for (const s of eAt(x,z)) if (s[7] !== wi) {
       const h = deckAt(x,z,1.6,...s);
@@ -686,7 +851,10 @@ function piers(B, P, ys, w, openFn, onGround) {
     for (const co of cols) {
       const cx = px + nx * co, cz = pz + nz * co;
       if (op(cx, cz)) continue;
-      column(B, cx, cz, two ? .85 : 1.05, ht(cx, cz) - 2.5, capY - .3, conc);
+      // The riverbank pass lowers wet terrain after the worker has read the DEM.
+      const cover = ht(cx, cz, 1), bed = ht(cx, cz);
+      const foot = (cover===3 || cover===6) && cx>-5700 && cx<-2000 && cz>1900 && cz<5100 ? min(bed,3.2) : bed;
+      column(B, cx, cz, two ? .85 : 1.05, foot - 2.5, capY - .3, conc);
     }
   }
 }

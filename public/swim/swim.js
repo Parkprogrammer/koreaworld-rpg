@@ -83,7 +83,8 @@ export function createSwim({ G, toast, THREE }) {
     const S = segs(); let best = null;
     for (let i = 0; i + 1 < S.length; i++) {
       const [ax, az, aw] = S[i], [bx, bz, bw] = S[i + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
-      if (Mx(ax, bx) + 700 < x || Mn(ax, bx) - 700 > x || Mx(az, bz) + 700 < z || Mn(az, bz) - 700 > z) continue;
+      const reach = Mx(aw, bw) * .5;
+      if (Mx(ax, bx) + reach < x || Mn(ax, bx) - reach > x || Mx(az, bz) + reach < z || Mn(az, bz) - reach > z) continue;
       const t = Mn(1, Mx(0, ((x - ax) * dx + (z - az) * dz) / L2)), d = Mh(x - ax - dx * t, z - az - dz * t), r = d / ((aw + (bw - aw) * t) * .5);
       if (!best || r < best[0]) { const L = Math.sqrt(L2), s = dx > 0 ? -1 : 1; best = [r, s * dx / L, s * dz / L]; }
     }

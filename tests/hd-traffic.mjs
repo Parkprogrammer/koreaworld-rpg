@@ -1,6 +1,8 @@
-// Controlled synthetic geometry on both graph builders. Coordinates are
-// projected world metres, dimensions and phases are test fixtures.
+// Controlled synthetic geometry on both graph builders, followed by a
+// regression on real Seoul road and crossing data.
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import '../scripts/lib/han-river.mjs';
 import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
 
@@ -153,5 +155,45 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
   pending[6](sample(0,0));
   await offline;
   assert.ok(!e.hd);
+}
+
+// Use the deployed HD tiles and both directions of the real road graph.
+{
+  const m = JSON.parse(readFileSync(new URL('../public/chunks/manifest.json',import.meta.url)));
+  const g = buildRoadGraph(m.mapRoads,m.places,m.zones,m.mapOW,m.mapW);
+  const edge = (x,z,X,Z) => {
+    const e = g.edges.find(({pts:p}) => p[0]===x && p[1]===z && p.at(-2)===X && p.at(-1)===Z);
+    assert.ok(e, 'missing approach '+[x,z,X,Z]);
+    return e;
+  };
+  const hd = hdTraffic(g,estimate,()=>{});
+  const speed = (e,s) => hd.speed({motion:[s],len:4},e,15);
+  function check(deck,ground) {
+    for (const e of ground) {
+      assert.ok(e.hd?.zones.length, 'retain measured ground crossings');
+      for (const [a,b] of e.hd.zones) close(speed(e,(a+b)/2),30/3.6);
+    }
+    for (const e of deck) {
+      assert.ok(!e.hd, 'ground controls on viaduct '+e.ri);
+      for (let s=0; s<e.L; s++) close(speed(e,s),15);
+    }
+  }
+  const original = globalThis.fetch;
+  try {
+    globalThis.fetch = async url => new Response(readFileSync(url));
+    // Express Bus Terminal. The viaduct in c_4_13 and c_3_13 used to
+    // inherit the B3 crossings of the one-way streets on either side.
+    await hd.update(2030,6810,0);
+    check([edge(2180,7045,1939,6561),edge(1939,6561,2180,7045)],
+      [edge(2045,6814,2033,6785),edge(2013,6795,2022,6822)]);
+    // Noryangjin. The two 7.5 m ramps have no per-vertex elevations in
+    // the traffic graph. Keep the ground crossings south of the ramps.
+    await hd.update(-3280,5560,0);
+    check([edge(-3590,5608,-3348,5636),edge(-3228,5616,-2943,5455)],
+      [edge(-2766,5878,-2978,5843),edge(-2978,5855,-2781,5888)]);
+  } finally {
+    globalThis.fetch = original;
+    hd.dispose();
+  }
 }
 console.log('[PASS] HD traffic approaches, signal anchors, braking, graph changes and fallback');

@@ -113,8 +113,14 @@ const holes = new Float32Array(128);
 const { buildRoadGraph } = await import(pathToFileURL(path.join(ROOT, 'src/traffic/index.js')).href);
 const MAN = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8'));
 const TR = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/tunnel-roads.json'), 'utf8'));
-const graph = buildRoadGraph(MAN.mapRoads.concat(TR), MAN.places, MAN.zones);
-const tun = createTunnels({ assetUrl: u => u, st, streamer: { preempt() {}, holes, setHeightHook: f => { hook = f; } }, surfaceAt: () => 50, traffic: { graph }, toast() {} });
+const graph = buildRoadGraph(MAN.mapRoads.concat(TR), MAN.places, MAN.zones, MAN.mapOW, MAN.mapW);
+const { ChunkCollider, initTerrainOverview, sampleTri, pickY, chunkTerrainOffsets } = await import('../src/streamer.js');
+const collider = new ChunkCollider(), tiles = new Map();
+function terrainHeightAt(x,z) {
+  const t=tiles.get(Math.floor(x/1000));
+  return t ? sampleTri(t.heights,t.n,t.n,t.x0,t.z0,t.cell,x,z,t.cover) : 0;
+}
+const tun = createTunnels({ assetUrl: u => u, st, streamer: { collider, terrainHeightAt, preempt() {}, holes, setHeightHook: f => { hook = f; } }, surfaceAt: () => 50, traffic: { graph }, toast() {} });
 await new Promise(r => setTimeout(r, 20));
 assert.equal(tun.portals.filter(a => a.t != 8).length, (cnt(2) + cnt(4)) * 2, 'two portals per tunnel and underpass');
 assert.equal(tun.portals.filter(a => a.t == 8).length, cnt(9) * 2, 'two portals per covered pedestrian underpass');
@@ -139,6 +145,75 @@ assert.equal(hook(mid[0], mid[1], ym + 80), ym + 80, 'mountain surface again onc
   assert.ok(te.length >= 16, `traffic edges with tunnel floor ${te.length}`);
   const inside = te.filter(e => { for (let i = 2; i < e.pts.length; i += 2) for (let j = 0; j <= 10; j++) { const y = e.tun(e.pts[i - 2] + (e.pts[i] - e.pts[i - 2]) * j / 10, e.pts[i - 1] + (e.pts[i + 1] - e.pts[i - 1]) * j / 10); if (y != null && Number.isFinite(y)) return true; } return false; });
   assert.equal(inside.length, te.length, 'every tagged edge has a tunnel floor somewhere along it');
+}
+// 이촌 지하차도와 이촌동 출구. 지상 출구에서 직각으로 옹벽을 가로질러
+// 지하차도로 들어가지 않아야 한다. 실제 분기점부터 근경 워커와 터널을 함께 검사한다.
+{
+  const from = (x,z) => graph.edges.find(e => e.pts[0]===x && e.pts[1]===z && e.tun);
+  const tunnel = from(-781,5268), exit = graph.edges.find(e=>e.ri===1342);
+  assert.ok(tunnel?.ow && tunnel.u===exit.u && !from(-1180,5093),'이촌 서행 일방 분기');
+  const out = e=>graph.nodes[e.v][3].map(i=>graph.edges[i]);
+  assert.ok(out(tunnel).some(e=>e.ri===1345),'이촌 지하차도 서쪽 합류');
+  const street = out(exit).find(e=>e.pts.at(-2)===-1077);
+  assert.ok(street && out(street).some(e=>e.pts.at(-2)===-1138),'이촌동 출구에서 시내로 연결');
+  initTerrainOverview(MAN.grid,ab(path.join(ROOT,'public',MAN.terrain.overview)));
+  const ramps=[];
+  for (const tx of [-3,-2]) {
+    const key=tx+',10', gx=Math.floor(tx/2);
+    const [demBuf,...extraDemBufs]=chunkTerrainOffsets(tx,10).map(([i,j])=>ab(path.join(CH,`height_${gx+i}_${5+j}.bin`)));
+    tiles.set(gx,decodeTerrainTile(demBuf,true));
+    self.onmessage({data:{type:'build',id:tx,key,lod:'near',buffer:ab(path.join(CH,`c_${tx}_10.bin`)),demBuf,extraDemBufs}});
+    assert.equal(lastMsg.type,'built');
+    collider.setRoad(key,lastMsg.road);
+    collider.setChunk(key,lastMsg.coll);
+    ramps.push(...lastMsg.roadSegs.filter(r=>r.c===0 && r.ys && (r.w===5.6 || r.w===8)));
+  }
+  assert.equal(graph.edges.find(e=>e.ri===1341).w,5.6);
+  assert.ok(graph.restored.some(r=>r[2]===-957 && r.at(-2)===-1077));
+  let headroom=Infinity;
+  for (const w of [5.6,8]) {
+    const parts=ramps.filter(r=>r.w===w).sort((a,b)=>(w===8?-1:1)*(a.pts[0][0]-b.pts[0][0]));
+    assert.equal(parts.length,2,'이촌동 상하부 연결');
+    assert.ok(Math.abs(parts[0].ys.at(-1)-parts[1].ys[0])<.03);
+    for (const {pts,ys} of parts) for(let i=1;i<pts.length;i++) {
+      const [a,b]=pts[i-1],dx=pts[i][0]-a,dz=pts[i][1]-b,L=Math.hypot(dx,dz);
+      assert.ok(Math.abs(ys[i]-ys[i-1])<=.08*L,'이촌 경사');
+      for(const off of w===8?[-1.8,0,1.8]:[0]) for(let k=0;k<L;k+=.5){
+        const x=a+(k*dx-off*dz)/L, z=b+(k*dz+off*dx)/L;
+        const y=ys[i-1]+(ys[i]-ys[i-1])*k/L;
+        assert.ok(Math.abs(collider.roadAt(x,z,y+2.8,y)-y)<.25,'이촌 노면 '+[x,z,y]);
+        assert.ok(!collider.push({x,z},1.606,y+.6),'이촌 램프 난간 '+[x,z,off]);
+        if(w===8) headroom=Math.min(headroom,collider.roadCeilAt(x,z,y,y+10)-y);
+      }
+    }
+  }
+  assert.ok(headroom>=4.5 && headroom<7,'이촌 상하부 여유고 '+headroom);
+  let peak=0;
+  for (const path of [[tunnel],[exit,street]]) for (const off of [-1.8,0,1.8]) {
+    let y,entered=false;
+    for (const {pts} of path) for (let i=2;i<pts.length;i+=2) {
+      const ax=pts[i-2], az=pts[i-1], dx=pts[i]-ax, dz=pts[i+1]-az;
+      const L=Math.hypot(dx,dz), n=Math.ceil(4*L);
+      for (let j=0;j<n;j++) {
+        const x=ax+dx*j/n-dz*off/L, z=az+dz*j/n+dx*off/L;
+        const h=hook(x,z,terrainHeightAt(x,z));
+        y ??= h;
+        const road=collider.roadAt(x,z,y+3.2,y);
+        if (x>-860 && x<-790) assert.ok(Number.isFinite(road),'이촌 분기 포장 누락 '+[x,z]);
+        assert.ok(!collider.push({x,z},1.606,y+.6) && collider.roadCeilAt(x,z,y,y+1.45)>=y+1.45,
+          '이촌 분기 차로 막힘 '+[x,z,y]);
+        const next=Math.max(h,pickY(h,road,y));
+        assert.ok(Math.abs(next-y)<.25,'이촌 분기 단차 '+[x,z,y,next,h,road,off]);
+        peak=Math.max(peak,Math.abs(next-y));
+        y=next;
+        walkTo(x,z,y);
+        if (tun.inside) entered=true;
+      }
+    }
+    assert.equal(entered,path[0]===tunnel,'이촌 진출로 지하 진입 오류');
+    assert.ok(!tun.inside,'이촌 서쪽 출구 누락');
+  }
+  console.log('PASS 이촌 지하차도와 이촌동 진출로 최대 단차',peak.toFixed(3),'m');
 }
 // 보행 지하보도: 계단 자리는 땅보다 낮고, 덮인 통로 입구로 들어가면 안, 통로 가운데 바닥 높이
 {

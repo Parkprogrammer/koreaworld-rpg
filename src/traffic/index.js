@@ -340,6 +340,8 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   // 청크 도로의 OSM 일방 표시(manifest.mapOW: '1' 선 방향, '2' 반대, '0' 양방향)가 있으면 그것을 따르고, 짝 선 거리는
   // 차로 나눔에만 쓴다(폭의 1.8배까지). 짝이 없는 일방로(ow 1)는 선 중심 폭 w 안에서만 왼쪽 차로를 두어 붙어 그린 반대 차도로 넘어가지 않는다. 표시가 없는 선만 위 추정을 쓴다.
   const oneWay = roads.map((r, ri) => {
+    // 이촌 지하차도 서행 두 차로는 나란한 지상 진출로와 층이 다르다.
+    if (r[1]===8.25 && r[2]===-781 && r[3]===5268) return [1,0];
     const f = rOW[ri], k = f === '1' ? 1 : f === '2' ? -1 : 0;
     if (f === '0' || r[0] > 3 || (r[1] < 7 && !k)) return k ? [k, 0] : null;
     let n = 0, hit = 0, left = 0, sep = 0;
@@ -373,6 +375,14 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     // The two one-lane U-turns on Nodeul Island inherit the 18 m
     // carriageway width in mapRoads. Match their start coordinates, not IDs.
     if (h && arr.length>=10 && (arr[0]===-1670 && arr[1]===5366 || arr[0]===-1708 && arr[1]===5491)) w = 3.8;
+    // The one-lane elevated exit at Ichon crosses the two westbound lanes.
+    if (ri===1341 && arr[0]===-1077 && arr[1]===5100) w=5.6;
+    if (ri===1338 && arr[0]===-665 && arr[1]===5336) w=12.5;
+    // Wonhyo A2 has two lanes per direction. The 11 m generic road
+    // width would paint a third lane into the opposite carriageway.
+    if (ow && w===11 && (arr[0]===-3374 && arr[1]===4725 || arr[0]===-2390 && arr[1]===4070 ||
+        arr[0]===-2383 && arr[1]===4075 || arr[0]===-2307 && arr[1]===4017 ||
+        arr[0]===-3761 && arr[1]===5008 || arr[0]===-3373 && arr[1]===4714)) w=6.5;
     const n = arr.length, rev = fArr(n);
     for (let i = 0; i < n; i += 2) { rev[n - 2 - i] = arr[i]; rev[n - 1 - i] = arr[i + 1]; }
     for (const [a, b, P, s] of [[u, v, pts, 1], [v, u, rev, -1]]) {
@@ -418,6 +428,20 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     pushPair(main,ramp,2,14,[11729,2329,11685,2311,11568,2267,11542,2258],null,-3);
     pushPair(ramp,merge,2,16.1,[11542,2258,11515,2249],null,-3);
     pushPair(merge,bank,2,16.1,[11515,2249,11439,2219],null,-3);
+  }
+  const restored = [];
+  // c_-2_10에서 c_-3_9까지 이촌동 진출입로. 이촌지하차도와 교차하는
+  // 지상로는 청크의 차로 방향대로 이촌로에 이어 급회전을 피한다.
+  if (mapRoads?.[1341]?.[2]===-1077 && mapRoads[1342]?.at(-2)===-957) {
+    const link=(w,p,ow=true)=>{
+      restored.push([3,w,...p]);
+      pushPair(nodeAt(p[0],p[1],3),nodeAt(p.at(-2),p.at(-1),3),3,w,p,ow?[1,0]:null,-4);
+    };
+    link(7.9,[-957,5166,-976,5156,-1062,5108,-1077,5100]);
+    link(12.6,[-1077,5100,-1088,5088,-1104,5064,-1124,5030,-1138,5007],false);
+    link(7.9,[-1138,5007,-1141,5001,-1146,4979,-1145,4962]);
+    link(7.9,[-1213,4951,-1187,4972,-1172,4981,-1151,4998,-1138,5007]);
+    link(15.8,[-1349,4912,-1213,4951],false);
   }
   // 넓은 일방로와 다른 길이 만나는 갈림길은 지도에서 한 점으로 합쳐진다.
   // 차도 안쪽이 겹치는 쪽은 두 중심선의 수직 거리까지만 왼쪽 차로로 쓴다.
@@ -541,7 +565,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   }
   // 빌드 전용 격자는 반환되는 clearRoad 클로저가 같은 스코프를 붙잡아 남으므로 비운다(약 4MB)
   [cellTouch, nodeGrid, segG, candGrid].map(m => m.clear());
-  return { nodes, edges, lights, busStops, edgeBuckets, maskedHanEdges, clearRoad };
+  return { nodes, edges, lights, busStops, edgeBuckets, maskedHanEdges, clearRoad, restored };
 }
 
 // motion[0..13]: 0:distance 1:speed 2:dwell 3:stopCooldown 4:x 5:y 6:z 7:tx 8:tz 9:yaw 10:pitch 11:pitchRise 12:matrixPitch 13:matrixYaw
@@ -2146,6 +2170,19 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         const dx = o.x - x, dz = o.z - z;
         let along = dx * tx + dz * tz;
         const lat = Mabs(dx * tz - dz * tx);
+        // 우회전 합류에서는 이미 교차로를 통과 중인 직진차가 현재 시선 뒤에
+        // 있어도 외측 차로를 선점한다. 차체가 꺾이기 전에 합류점 앞에 여유를 둔다.
+        if (!o.kind && ag.turn === 2 && ag.edge !== o.ref.edge && o.ref.edge?.v === ag.edge.v &&
+            !o.ref.turn && o.ref.bx >= 0 && o.ref.bt < ag.bt && ag.lane === o.ref.lane) {
+          const left = ag.edge.L - m[0], om = o.ref.motion;
+          const front = o.ref.edge.L - om[0] - o.ref.len * .5;
+          if (left > ag.len * .5 && left < 25 && front < Mmax(7, om[1] * 2.2)) {
+            const free = left - ag.len * .5 - 8;
+            const cap = Msqrt(5 * Mmax(0, free));
+            if (cap < sp) { sp = cap; who = 0; whoV = 9; ag._wr = o.ref; }
+            continue;
+          }
+        }
         // 플레이어 차는 원(반지름 2.2)이 아니라 차체 직사각형을 이 차 진행 방향에 비춰 본 반폭,반길이로 잰다(옆에 나란히 선 내 차를 앞길 막는 차로 보고 서로 기다렸다).
         let pR = o.r, pL = o.r;
         if (o.kind === 3) { const pf = -Msin(st.car.yaw), pz = -Mcos(st.car.yaw), cs = Mabs(pf * tx + pz * tz), sn = Mabs(pf * tz - pz * tx); pR = sn * PCB.len * 0.5 + cs * PCB.wid * 0.5; pL = cs * PCB.len * 0.5 + sn * PCB.wid * 0.5; }

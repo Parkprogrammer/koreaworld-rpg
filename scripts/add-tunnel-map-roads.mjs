@@ -101,10 +101,21 @@ for (const it of items) {
   if ((it.t != 2 && it.t != 4) || it.P.length < 2) continue;
   const P = it.P.slice();
   let a = snap(P[0], P[1]), z = snap(P.at(-1), P.at(-2));
+  // 이촌 지하차도 서행. 가장 가까운 지상 차로는 21 m 북쪽 이촌동 출구다.
+  // NGII A2 579/580, 583/584, 585/586 (A2238C800, VWorld) 두 차로의
+  // 가운데를 따라 실제 분기점에서 열린 진입로로 잇는다. 주행 폭은 갓길 제외 추정.
+  const ichon = it.t === 4 && P[0][0] === -959.7 && P[0][1] === 5187 && P.at(-1)[0] === -1037.4;
+  if (ichon) {
+    const ri = roads.findIndex(r => r[0] === 0 && r.at(-2) === -781 && r.at(-1) === 5268);
+    const ramp = items.find(r => r.t === 3 && r.P[0][0] === P[0][0] && r.P[0][1] === P[0][1]);
+    if (ri < 0 || !ramp) throw Error('이촌 지하차도 동쪽 분기점 누락');
+    a = [-781, 5268, ri];
+    P.unshift([-835,5243], ramp.P.at(-1));
+  }
   if (!a) { const w = walk(P[0], P[1]); if (w) { a = w.v; P.unshift(...w.path.reverse()); nWalk++; } }
   if (!z) { const w = walk(P.at(-1), P.at(-2)); if (w) { z = w.v; P.push(...w.path); nWalk++; } }
   if (!a || !z || a[2] === z[2] && Math.hypot(a[0] - z[0], a[1] - z[1]) < 1) { skipped++; continue; }
-  const ra = roads[a[2]], rz = roads[z[2]], cls = Math.min(ra[0], rz[0]), w = Math.min(ra[1], rz[1]);
+  const ra = roads[a[2]], rz = roads[z[2]], cls = Math.min(ra[0], rz[0]), w = ichon ? 8 : Math.min(ra[1], rz[1]);
   const pts = [a[0], a[1]];
   for (const p of P) { const x = Math.round(p[0]), y = Math.round(p[1]); if (Math.hypot(x - pts.at(-2), y - pts.at(-1)) > 3) pts.push(x, y); }
   if (Math.hypot(z[0] - pts.at(-2), z[1] - pts.at(-1)) < 3) pts.length -= 2;

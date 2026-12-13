@@ -293,14 +293,14 @@ function extractSeoulLakes(H, CV, n, halo, stp, cell, bX, bZ, edgeY, lyg) {
 const STREAM_DY = .25;
 let _hanS = null;
 function hanSegs() {
-  if (_hanS && _hanS.n === HAN_RIVER_SPINE.length) return _hanS.a;
+  if (_hanS?.spine === HAN_RIVER_SPINE) return _hanS.a;
   const O = SEOUL_ORIGIN, p = HAN_RIVER_SPINE.map(([la, lo, w]) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz, w * .5 + 150]), a = [];
   for (let i = 0; i + 1 < p.length; i++) a.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1], Mx(p[i][2], p[i + 1][2])]);
-  _hanS = { n: HAN_RIVER_SPINE.length, a }; return a;
+  _hanS = { spine: HAN_RIVER_SPINE, a }; return a;
 }
 // [HAN-DUNCHI] 한강 띠 안의 물 칸(cover 3)인데 5.8 m 이상인 곳은 강물(3.2 m)이 아니라 둔치 공원과 제방 비탈이다(OSM 하천 구역이 둔치까지 덮음).
 // 물로 칠하면 강 위로 비탈진 물 덩어리처럼 보이므로 잔디로, 강물에 닿는 첫 칸은 호안 돌로 바꾼다(약 3.6 km², 추정). 렌더와 coverAt 이 같은 디코드를 쓴다.
-function dryHanBank(d) {
+export function dryHanBank(d) {
   const { n, cell, heights: H, cover: CV, x0, z0 } = d, ext = (n - 1) * cell; if (!HAN_RIVER_SPINE.length) return d;
   const near = hanSegs().filter(([ax, az, bx, bz, r]) => Mx(ax, bx) + r >= x0 && Mn(ax, bx) - r <= x0 + ext && Mx(az, bz) + r >= z0 && Mn(az, bz) - r <= z0 + ext);
   if (!near.length) return d;
@@ -309,13 +309,26 @@ function dryHanBank(d) {
     const x = x0 + (q % n) * cell, z = z0 + Mf(q / n) * cell;
     let e = 1e9; for (const [ax, az, bx, bz, r] of near) e = Mn(e, Math.sqrt(segProj(x, z, ax, az, bx, bz)[3]) - r + 150); // 강물 띠 가장자리에서 거리(m)
     if (e > 150) continue; Z[q] = 1;
-    if (e >= 0 && CV[q] == 3 && H[q] >= 5.8) CV[q] = 2; // 강물 띠(스파인 폭) 안은 물로 두고 streamWaterMask가 수면 아래로 누른다
-    W[q] = CV[q] == 3 && H[q] < 5.8;
+    // Around Bamseom the ribbon covers both channels. Keep the high banks
+    // between them and below Gangbyeonbuk-ro above the shared water plane.
+    if (CV[q] != 3) continue;
+    const bam = x > -5700 && x < -2300 && z > 1900 && z < 5100;
+    // Seogang Bridge raises even the river cells in the DEM. Retain a
+    // channel through the surveyed water class only. Approximate centre.
+    if (bam && H[q] >= 5.8 && segProj(x,z,-4640,2680,-4100,2865)[3] < 105*105) H[q] = 3.2;
+    if ((e >= 0 || bam) && H[q] >= 5.8) CV[q] = 2;
+    W[q] = H[q] < 5.8;
   }
   // 물가가 10 m 칸 계단이 되지 않게: 반경 40 m 물 비율 f로 물과 땅을 다시 나누고, 높이를 f=.5 선에서 수면(3.55 m)을 지나게 둬서 물 경계가 칸 사이를 매끄럽게 지난다
+  // Edge vertices and the samples one step either side used for normals
+  // see exactly the same wet cells on both tiles. Keep the full radius
+  // parallel to the edge, only clip across it to the common halo.
+  const last = n-1, h = d.halo;
+  const reach = i => Mn(4, last-i, i<=h+1 ? 2*h-i : 4);
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const q = j * n + i; if (!Z[q]) continue; let s = 0, c = 0;
-    for (let b = -4; b <= 4; b++) for (let a = -4; a <= 4; a++) if (a * a + b * b <= 16 && i + a >= 0 && i + a < n && j + b >= 0 && j + b < n) { s += W[q + b * n + a]; c++; }
+    const left = -reach(last-i), right = reach(i), bottom = reach(j);
+    for (let b = -reach(last-j); b <= bottom; b++) for (let a = left; a <= right; a++) if (a*a + b*b <= 16) { s += W[q + b * n + a]; c++; }
     const f = s / c, k = CV[q], nat = k == 2 || k == 6 || k == 8;
     if (!f) { if (k == 6) CV[q] = 2; continue; } wf[q] = f;
     if (f >= .5) { if (W[q] || nat) CV[q] = 3, H[q] = Mn(H[q], 3.55 - (f - .5) * 8); }

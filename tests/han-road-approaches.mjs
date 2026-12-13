@@ -19,7 +19,7 @@ const { edges, nodes } = buildRoadGraph(mapRoads, places, zones, mapOW, mapW);
 const incoming = nodes.map(() => []);
 for (const e of edges) incoming[e.v].push(e.id);
 
-for (const name of ['동호대교', '양화대교', '청담대교', '한강대교', '광진교']) {
+for (const name of ['동호대교', '양화대교', '청담대교', '한강대교', '광진교', '마포대교', '원효대교']) {
   const b = HAN_BRIDGE_PROFILES[HAN_RIVER.bridges.findIndex(row => row[0] === name)];
   const deck = b.decks[0], middle = (b.sw0 + b.sw1) / 2;
   const along = (x, z) => (x - b.x1) * b.ux + (z - b.z1) * b.uz;
@@ -431,4 +431,59 @@ console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeigh
   }
   assert.ok(samples>9000 && peak<.15 && clearance>5.5,JSON.stringify({samples,peak,clearance}));
   console.log('PASS Cheongdam ramps',samples,'peak step',peak.toFixed(3),'rail clearance',clearance.toFixed(2));
+}
+
+// The two northern flyovers must carry traffic above Gangbyeonbuk-ro.
+// Use the worker mesh for each lower lane, not just the bridge profile.
+for (const [bi,tiles,lanes] of [
+  [8,[[-9,8],[-9,7],[-8,8],[-7,6],[-6,6]],[5.2,8.45,11.6,14.9,18.1]],
+  [9,[[-8,9],[-7,9],[-5,7],[-5,8]],[2.3,5.6]]
+]) {
+  const b=HAN_BRIDGE_PROFILES[bi], d=b.decks[0], name=HAN_RIVER.bridges[bi][0];
+  const lower=[], surface=new ChunkCollider();
+  for (const [tx,tz] of tiles) {
+    const key=tx+','+tz;
+    const [demBuf,...extraDemBufs]=chunkTerrainOffsets(tx,tz).map(([a,c])=>
+      read('chunks/height_'+(Math.floor(tx/2)+a)+'_'+(Math.floor(tz/2)+c)+'.bin'));
+    self.onmessage({data:{type:'build',id:tx,key,lod:'near',buffer:read('chunks/c_'+tx+'_'+tz+'.bin'),demBuf,extraDemBufs}});
+    assert.equal(res.type,'built');
+    surface.setRoad(key,res.road);
+    surface.setChunk(key,res.coll);
+    lower.push(...res.roadSegs.filter(r=>r.c===0 && r.w>=11));
+  }
+  let peak=0, clear=Infinity, count=0;
+  for (const dir of [1,-1]) for (const l of lanes) {
+    let y=dir>0?d.yA:d.yB;
+    for (let k=0;k<=(d.sB-d.sA)*2;k++) {
+      const s=dir>0?d.sA+k/2:d.sB-k/2, off=offsetAt(b.curve,s)+dir*l;
+      const x=b.x1+b.ux*s-b.uz*off, z=b.z1+b.uz*s+b.ux*off;
+      const next=surface.roadAt(x,z,y+2.8,y);
+      assert.ok(Number.isFinite(next) && Math.abs(next-bridgeSurfaceAt(x,z,0))<.4,name+' road '+[s,dir,l,next]);
+      assert.ok(!surface.push({x,z},1.606,next+.6),name+' obstruction '+[s,dir,l]);
+      if (k) peak=Math.max(peak,Math.abs(next-y));
+      y=next;
+    }
+  }
+  const seen=[0,0];
+  for (const r of lower) for (let i=1;i<r.pts.length;i++) {
+    const [a,c]=r.pts[i-1], dx=r.pts[i][0]-a, dz=r.pts[i][1]-c, L=Math.hypot(dx,dz);
+    const cross=dz*b.ux-dx*b.uz;
+    if (Math.abs(cross)<L*.7) continue;
+    for (let k=0;k<L;k++) for (const lane of [0,3.5,-3.5]) {
+      const x=a+(k*dx-lane*dz)/L, z=c+(k*dz+lane*dx)/L;
+      const s=(x-b.x1)*b.ux+(z-b.z1)*b.uz;
+      if (s<1100 || s>d.sB) continue;
+      const top=bridgeSurfaceAt(x,z,0);
+      if (top==null) continue;
+      const ref=r.ys?r.ys[i-1]+(r.ys[i]-r.ys[i-1])*k/L:heightAt(x,z);
+      const y=surface.roadAt(x,z,ref+2.8,ref);
+      assert.ok(Math.abs(y-ref)<.4,name+' lower road '+[x,z,ref,y]);
+      assert.ok(!surface.push({x,z},1.606,y+.6),name+' lower barrier '+[x,z,lane]);
+      clear=Math.min(clear,top-d.t-y,surface.roadCeilAt(x,z,y,y+12)-y);
+      seen[+(cross>0)]++;
+      count++;
+    }
+  }
+  assert.ok(peak<.16 && clear>=4.5 && seen.every(n=>n>=45),name+' '+JSON.stringify({peak,clear,seen}));
+  console.log('PASS',name,'lanes',lanes.length*2,'peak step',peak.toFixed(3),'lower samples',count,'clearance',clear.toFixed(2));
 }

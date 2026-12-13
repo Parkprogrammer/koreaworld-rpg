@@ -209,3 +209,46 @@ for (const side of [-1,1]) {
   assert.ok(step<=.2 && worst<=.1 && blocks===0,JSON.stringify({side,n,worst,step,blocks}));
   console.log('Hangang main deck',side,n,'samples, peak step',step.toFixed(2),'m');
 }
+
+// A flight over Dohwa-dong used to show a 10 m staircase of black water
+// and dots of sky along the tile joins. Probe the rendered strip and DEM,
+// including the north channel, the lagoon and the island between them.
+{
+  const { setHanRiverData, buildHanRiverSystem } = await import('../src/hanriver.js');
+  const { dryHanBank } = await import('../src/streamer.js');
+  const { decodeTerrainTile } = await import('../src/chunk-format.js');
+  const { Scene, Raycaster, Vector3 } = await import('three');
+  setHanRiverData(river);
+  const system = buildHanRiverSystem(new Scene(),m.origin);
+  const water = system.group.getObjectByName('han-water');
+  const terrain = new Map();
+  const bank = (i,j) => {
+    const k=i+'_'+j;
+    if (!terrain.has(k)) terrain.set(k,dryHanBank(decodeTerrainTile(ab('chunks/height_'+k+'.bin'),1)));
+    return terrain.get(k);
+  };
+  const at = (d,x,z) => d.heights[(x-d.x0)/d.cell+d.n*((z-d.z0)/d.cell)];
+  let samples=0;
+  for (const [x,z] of [[-4370,2780],[-4100,2850],[-4000,3000],[-3770,3000],[-3450,3100],[-3600,3150],[-3800,3600],[-4500,3400]]) {
+    const d=bank(Math.floor(x/1000),Math.floor(z/1000));
+    assert.ok(at(d,x,z)<system.waterY,'exposed bed '+[x,z,at(d,x,z)]);
+    const hits=new Raycaster(new Vector3(x,40,z),new Vector3(0,-1,0)).intersectObject(water);
+    assert.ok(hits.length && hits[0].uv.x>.06 && hits[0].uv.x<.94,'missing or faded Han surface '+[x,z,hits[0]?.uv.x]);
+    assert.ok(Math.abs(hits[0].point.y-system.waterY)<.001);
+  }
+  for (const [x,z] of [[-4090,3200],[-4100,3140],[-3300,2900]]) {
+    assert.ok(at(bank(Math.floor(x/1000),Math.floor(z/1000)),x,z)>system.waterY,'submerged bank '+[x,z]);
+  }
+  for (let x=-4800;x<=-3200;x+=10) {
+    const i=Math.floor(x/1000);
+    for (const z of [2990,3000,3010]) assert.equal(at(bank(i,2),x,z),at(bank(i,3),x,z),'tile crack at '+[x,z]);
+    samples++;
+  }
+  for (let z=2750;z<=3600;z+=10) {
+    const j=Math.floor(z/1000);
+    for (const x of [-4010,-4000,-3990]) assert.equal(at(bank(-5,j),x,z),at(bank(-4,j),x,z),'tile crack at '+[x,z]);
+    samples++;
+  }
+  system.dispose();
+  console.log('PASS Bamseom water and banks, coincident tile edges',samples);
+}
