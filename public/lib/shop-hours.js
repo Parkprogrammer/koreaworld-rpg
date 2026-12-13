@@ -56,11 +56,15 @@ export function martOff(k, t = Date.now(), g = globalThis.__game?.weekday) {
 }
 // 이름에 '24시'(24h)나 '무인'이 든 가게는 날마다 24시간 (간판에 그렇게 써 붙인 가게: 24시 동물의료센터, 24시 빨래방, 무인 아이스크림 할인점 등).
 // 관공서, 도서관은 빼고, 대형마트(영업시간 제한 0~10시와 의무휴업, 법)는 빼고 그대로
+// 공공심야약국: 밤 10시부터 다음 날 1시까지 문을 여는 약국(서울 2026 39곳, 365일 28곳; 서울 약국 약 5,000곳의 0.8 %).
+//   전국도 같은 몫으로 보고 가게 열쇠로 골라 날마다 문 여는 시간부터 25시(새벽 1시)까지 (추정, 쉬는 날엔 10시부터)
+export const NIGHT_PHARM = { share: 0.008, end: 25, restStart: 10 };
 export const ALL_DAY = /24시|24h|무인(?!민원)/i;
 const ALL_DAY_NOT = ['civic', 'lib', 'martBig'];
 export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.weekday) {
   k = subKind(k, J, id);
   if (id && ALL_DAY.test(id.split('@')[0]) && !ALL_DAY_NOT.includes(k)) return [0, 24];
+  if (k === 'pharm' && id && fnv(id + ':npm') < NIGHT_PHARM.share) { const o = J?.openDay?.[dayType(t, g)]?.pharm, b = o === undefined ? J?.open?.pharm : o; return [b ? b[0] : NIGHT_PHARM.restStart, NIGHT_PHARM.end]; }
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
   if (martOff(k, t, g)) return null;
@@ -87,7 +91,7 @@ export function isOpenAt(k, h, J, t = Date.now(), id = '') {
   const s = hoursFor(k, J, t, id);
   if (s === undefined) return true;
   // 자정을 넘는 영업은 전날 문을 연 가게만 이어 간다. 오늘의 휴무는 오늘 시작할 영업에 적용한다.
-  if (h + 24 < J?.open?.[k]?.[1]) {
+  if (h < 6 || h + 24 < J?.open?.[k]?.[1]) {
     const g = globalThis.__game?.weekday;
     const prev = hoursFor(k, J, t - 864e5, id, Number.isInteger(g) ? (g + 6) % 7 : undefined);
     if (h + 24 < prev?.[1]) return true;
