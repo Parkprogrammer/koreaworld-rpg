@@ -25,10 +25,12 @@ export function make(L) {
   const lin = c => c.map(v => v ** 2.2);
   const LINE = lin([0.92, 0.92, 0.88]), CURB = lin([0.62, 0.62, 0.6]), WOOD = lin([0.56, 0.4, 0.25]), IRON = lin([0.2, 0.21, 0.22]), POLE = lin([0.45, 0.47, 0.5]), HEAD = lin([0.96, 0.93, 0.82]);
   const PATH = lin([0.74, 0.72, 0.67]), YEL = lin([0.92, 0.72, 0.1]), RED = lin([0.78, 0.12, 0.1]), WHITE = lin([0.95, 0.95, 0.95]), MESH = lin([0.3, 0.45, 0.32]), SOIL = lin([0.2, 0.24, 0.13]), STONE = lin([0.52, 0.5, 0.47]);
+  // 맨 포장 판(7) 바둑판 두 돌색(밝은 화강석, 붉은 벽돌 포장)
+  const PAVE1 = lin([0.66, 0.64, 0.6]), PAVE2 = lin([0.6, 0.48, 0.42]);
   // 아파트 마당은 그 모듈 배치 그대로(apt-grounds placeSteps, apt-lots 구역 원)
   const AG = makeGrounds(L), AL = makeLots(L), SY = makeSchools(L);
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
-  const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BIGG = 1500, PAR = 28, LSP = 16;
+  const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BARED = 2, BAREMIN = 50, BPAVE = 150, PAVEMAX = 500, BSTEP = 4, BUSE = 3, BCORE = 3.5, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
   //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
   // ex = [[x, z, 반경]](뺄 둘레), parks = [[x0, z0, x1, z1, 고리(세계 x, z, ...)]](뺄 공원 면)
@@ -37,8 +39,9 @@ export function make(L) {
   // parkLights = 4. 녹지 공원 가로등 LSP m마다(기본 22 m), BIGG칸 이상 녹지는 ±PAR m 나란한 길 더(런타임 층은 켬, 기본 끔)
   // plazas = 5. 돌 광장(덮개 6) 화분 나무,의자,가로등 + 6. 작은 잔디 조각 연석(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로)
   // lots = 농경지 덮개(11) 빈 땅도 녹지로(4. lot: 나무 줄,울타리; 런타임 층은 켬, 기본 끔이라 예전 호출은 예전 녹지 그대로)
-  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [] }) {
-    const out = [], benchQ = [], pend = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, bays: [], lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
+  // bare = 7. 맨 포장 판(덮개 0) 광장 처리(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로). 아래 7 설명
+  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false }) {
+    const out = [], benchQ = [], pend = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, bays: [], lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, bare: [], paves: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
     // 1. 막힘 칸과 거리(m, chamfer 2 / 2.83)
@@ -473,6 +476,59 @@ export function make(L) {
         if (!dense(cx, cz, 100)) continue;
         yield* plazaGrid(cells, cx, cz, (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i >= 0 && j >= 0 && i < n && j < n && lab2[j * n + i] === id && (!cover || cover(x, z) === 0); }, 10, rec.forecourts);
       }
+      // 7. 맨 포장 판(bare, gpu-a shots-1214-o 구미역 36.12778,128.33098, 안동 원도심 36.56611,128.7291: 역 앞,원도심 넓은 회색 판이 소품 없이 빔). 절차적 추정(실측 아님)
+      //   앞서 놓은 이 모듈 소품(마당 칸 선,나무,앞마당 화분 등) BUSE m 밖, 뺄 칸 아니고, 막힘(건물,길,덮개 ≠ 0)에서 BARED m 이상인 칸 덩어리 BAREMIN칸 이상, 도심(dense 100 m)
+      //   (마당 칸이어도 소품이 없는 빈 곳이면 포함: 마당이 칸을 다른 쪽에만 놓은 경우)
+      //   포장 무늬(덩어리 BPAVE칸 이상만, 청크당 PAVEMAX장까지): 주축 BSTEP m 격자 점마다 (BSTEP − 0.4) m 정사각 얇은 판(지반 + 0.03, 두께 0.02), 두 돌색 바둑판. 판 네 모서리,가운데가 덩어리 칸이고 건물 밖, 길 0.5 m 밖
+      //   그 위 plazaGrid(10 m 격자: 화분 나무,의자,가로등, 앞마당과 같은 모양), 격자 점이 하나도 안 맞으면 가장 안쪽 칸에 화분 나무 + 의자 하나(아래)
+      const BM = bare ? new Uint8Array(N) : null;
+      if (bare) {
+        for (let q = 0; q < N; q++) BM[q] = !EXM[q] && D[q] >= BARED ? 1 : 0;
+        for (const it of out) { const i0 = Mfloor((it.x - x0) / G), j0 = Mfloor((it.z - z0) / G); for (let j = j0 - 2; j <= j0 + 2; j++) for (let i = i0 - 2; i <= i0 + 2; i++) if (i >= 0 && j >= 0 && i < n && j < n && Mhypot(x0 + (i + 0.5) * G - it.x, z0 + (j + 0.5) * G - it.z) < BUSE) BM[j * n + i] = 0; }
+        yield;
+      }
+      if (bare) for (let s0 = 0; s0 < N; s0++) {
+        if (!BM[s0] || lab2[s0] || !own0(s0)) continue;
+        const [id, cells] = flood(s0, BM, 1);
+        if (cells.length < BAREMIN) continue;
+        const [cx, cz] = centre(cells);
+        if (!dense(cx, cz, 100)) continue;
+        const inP = (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i >= 0 && j >= 0 && i < n && j < n && lab2[j * n + i] === id && (!cover || cover(x, z) === 0); };
+        let sxx = 0, szz = 0, sxz = 0, umin = Infinity, umax = -Infinity, vmin = Infinity, vmax = -Infinity;
+        for (const q of cells) { const dx = x0 + (q % n + 0.5) * G - cx, dz = z0 + (Mfloor(q / n) + 0.5) * G - cz; sxx += dx * dx; szz += dz * dz; sxz += dx * dz; }
+        const th = 0.5 * Matan2(2 * sxz, sxx - szz), ux = Math.cos(th), uz = Math.sin(th), vx = -uz, vz = ux, yaw = Matan2(ux, uz), hs = (BSTEP - 0.4) / 2;
+        for (const q of cells) { const dx = x0 + (q % n + 0.5) * G - cx, dz = z0 + (Mfloor(q / n) + 0.5) * G - cz, u = dx * ux + dz * uz, v = dx * vx + dz * vz; umin = Mmin(umin, u); umax = Mmax(umax, u); vmin = Mmin(vmin, v); vmax = Mmax(vmax, v); }
+        const W = (u, v) => [cx + ux * u + vx * v, cz + uz * u + vz * v];
+        if (cells.length >= BPAVE) for (let iu = Mceil(umin / BSTEP); iu * BSTEP <= umax; iu++) for (let iv = Mceil(vmin / BSTEP); iv * BSTEP <= vmax && rec.paves < PAVEMAX; iv++) {
+          const u = iu * BSTEP, v = iv * BSTEP;
+          if (![[0, 0], [hs, hs], [-hs, hs], [hs, -hs], [-hs, -hs]].every(([a, b]) => { const [x, z] = W(u + a, v + b); return inP(x, z) && !inB(x, z) && !rd(x, z, 0.5, 9, 0, 1); })) continue;
+          const [x, z] = W(u, v);
+          out.push({ x, y: H(x, z) + 0.03, z, yaw, s: [BSTEP - 0.4, 0.02, BSTEP - 0.4], col: (iu + iv) & 1 ? PAVE2 : PAVE1 });
+          rec.paves++;
+        }
+        const t0 = rec.pTrees, l0 = rec.pLamps;
+        yield* plazaGrid(cells, cx, cz, inP, 10, rec.bare);
+        // 격자 점이 하나도 안 맞은 작은 판: 가장 안쪽 칸(막힘 거리 최대, 같으면 앞 칸)에 화분 나무 하나 + 의자(앞마당 화분 모양 그대로), 칸 거리 BCORE m 이상일 때만
+        if (rec.pTrees === t0 && rec.pLamps === l0) {
+          let qb = cells[0]; for (const q of cells) if (D[q] > D[qb] || D[q] === D[qb] && q < qb) qb = q;
+          const x = x0 + (qb % n + 0.5) * G, z = z0 + (Mfloor(qb / n) + 0.5) * G;
+          if (D[qb] >= BCORE && !inB(x, z) && !rd(x, z, 2, 9, 0, 1)) {
+            const gs = [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]].map(([a, b]) => H(x + a, z + b)), lo = Mmin(...gs) - 0.05, hi = Mmax(...gs) + 0.45;
+            out.push({ x, y: (lo + hi) / 2, z, yaw, s: [1.8, hi - lo, 1.8], col: STONE });
+            out.push({ x, y: hi + 0.01, z, yaw, s: [1.5, 0.02, 1.5], col: SOIL });
+            out.push({ x, y: hi, z, yaw: 0, s: [0, 0, 0], col: WOOD, tree: [0, 6.5 + hash(x * 0.71, z * 1.13) * 2.5, hash(x, z) * 2 * PI] });
+            rec.pTrees++;
+            const bx = x - vx * 1.6, bz = z - vz * 1.6, g = H(bx, bz);
+            if (!inB(bx, bz) && !rd(bx, bz, 1, 9, 0, 1)) {
+              const bb = (dv, y, sz, col, du = 0) => out.push({ x: bx + ux * du - vx * dv, y: g + y, z: bz + uz * du - vz * dv, yaw: Matan2(vx, vz), s: sz, col });
+              bb(0, 0.45, [1.6, 0.06, 0.4], WOOD);
+              bb(0.2, 0.7, [1.6, 0.4, 0.05], WOOD);
+              for (const du of [-0.6, 0.6]) bb(0, 0.22, [0.06, 0.44, 0.36], IRON, du);
+              rec.pBenches++;
+            }
+          }
+        }
+      }
       for (let s0 = 0; s0 < N; s0++) {
         if (GR[s0] !== 1 || lab2[s0] || !own0(s0)) continue;
         const [, cells] = flood(s0, GR, 1);
@@ -570,7 +626,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms }), ud = scene?.userData;
+        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)

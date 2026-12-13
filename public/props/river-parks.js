@@ -15,6 +15,8 @@
 // 메시 1개(DC +1): 단위 상자(Lambert + instanceColor), 이름 river-parks. 충돌체 없음. 지방 청크(manifest에 없는 청크)만. 밤 빛은 아직 없음(등 머리는 밝은 색만)
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o); 자료 둘은 이 모듈 URL 기준으로,
 //   플레이어가 처음 지방 청크에 들어설 때 받음(받기 전엔 빈 층, 서울에서는 받지 않음)
+// 진주성 성곽,성문,누각(public/props/jinju-fortress.js, gpu-a shots-1214-n 진주 1,2)도 이 층이 같이 만듦(번들 그대로, 강가 성)
+import { make as makeFortress } from './jinju-fortress.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, run, mergeParts } = L;
   const { hypot: Mhypot, atan2: Matan2, floor: Mfloor, min: Mmin, max: Mmax, abs: Mabs } = Math;
@@ -157,6 +159,7 @@ export function make(L) {
   const create = (o, data) => {
     // 자료는 플레이어가 처음 지방 청크(manifest에 없는 청크)에 들어설 때 받음(서울에서만 놀면 안 받음)
     let inner = null, dead = false, loading = false, asked = !!data;
+    const fort = makeFortress(L).create(o);
     const build = (d, bike) => {
       if (dead || inner) return;
       const P = prepare(d, bike);
@@ -176,8 +179,8 @@ export function make(L) {
       Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json')]).then(([p, b]) => p && build(p, b)).catch(() => {}).finally(() => { loading = false; });
     };
     return {
-      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy; }, get mesh() { return inner?.mesh; }, get lines() { return inner?.lines || []; },
-      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); }, dispose() { dead = true; inner?.dispose(); },
+      get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy || fort.busy; }, fortress: fort, get mesh() { return inner?.mesh; }, get lines() { return inner?.lines || []; },
+      update(t, p) { if (!asked && p && o.manifest?.chunks && !o.manifest.chunks[Mfloor(p.x / C0) + ',' + Mfloor(p.z / C0)]) ask(); inner?.update(t, p); fort.update(t, p); }, dispose() { dead = true; fort.dispose(); inner?.dispose(); },
     };
   };
   return { linesOf, pointsOf, prepare, placeSteps, place: o => run(placeSteps(o)), create };
