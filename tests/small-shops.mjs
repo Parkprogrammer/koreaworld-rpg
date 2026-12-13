@@ -90,3 +90,16 @@ console.log('small-shops OK');
   for (const k of ['carwash', 'cycle']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
   console.log('small-shops carwash OK');
 }
+// 부동산(realty): 원룸 월세 시세 묻기 (다방 2026-06 서울 평균 64만 원 x 지역 rentIdx, 강남 3구 1.45)
+{
+  const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+  assert.equal(kindOf('행복공인중개사사무소'), 'realty'); assert.equal(kindOf('신촌부동산'), 'realty');
+  assert.equal(J.rentRef.seoulMan, 64);
+  assert.match(src, /if \(k === 'realty'\) \{ const sd = regionSido\(st\.pos\)/);
+  assert.match(src, /const RENT_BY = Object\.fromEntries\(Object\.values\(REGIONS\)/);
+  const { REGIONS } = await import('../public/lib/kr-life-economy.js');
+  assert.equal(Math.round(J.rentRef.seoulMan * REGIONS.gangnam.rentIdx), 93);
+  assert.equal(Math.round(J.rentRef.seoulMan * REGIONS.busan.rentIdx), 45);
+  assert.ok(en[J.t.realtyRent] && en[J.t.realtyAsk]);
+  console.log('small-shops realty OK');
+}

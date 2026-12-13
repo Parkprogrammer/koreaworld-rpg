@@ -10698,5 +10698,8 @@
 "자전거 튜브 바꾸기": "Replace bike inner tube",
 "세차장": "Car wash",
 "자전거 가게": "Bike shop",
-"미세먼지 주의보 수준입니다. 황사가 섞였을 수 있으니 바깥 활동을 줄이고, 나갈 때는 보건용 마스크를 쓰세요.": "Fine dust (PM10) is at advisory level and may include yellow dust. Cut down on outdoor activity and wear a KF mask when you go out."
+"미세먼지 주의보 수준입니다. 황사가 섞였을 수 있으니 바깥 활동을 줄이고, 나갈 때는 보건용 마스크를 쓰세요.": "Fine dust (PM10) is at advisory level and may include yellow dust. Cut down on outdoor activity and wear a KF mask when you go out.",
+"월세 시세 묻기": "Ask about rents",
+"원룸 월세 시세 묻기 (무료)": "Ask about studio rents (free)",
+"이 동네 원룸은 보증금 1,000만 원에 월세 약 {v}만 원이에요 (서울 평균 64만 원에 지역 집값 비를 곱한 모형 추정)": "Studios around here rent for about {v}0,000 won a month with a 10 million won deposit (model estimate: Seoul average of 640,000 won times the local housing price ratio)"
 }
