@@ -8,6 +8,7 @@
 // 메시 2개(DC +2): 0 상자(Lambert + instanceColor: 자갈,테두리,흙,꽃), 1 대나무 무더기(병합 지오메트리, vertexColors + instanceColor). 충돌체 없음
 // 번들 밖 모듈: public/props/small-parks.js create가 정원 가운데 NEAR_ON m 안에서 만들고 NEAR_OFF m 밖이면 해제
 import { TAEHWA } from './ulsan-sites-data.js';
+export const CLUMP_U = 5, CLUMP_V = 2, WHITE_P = 0.2;
 export const BSTEP = 4.5, WALK_CLR = 2.2, PATH_CLR = 1.6, BAMBOO_R = 450, NEAR_ON = 2000, NEAR_OFF = 3000, C0 = 500;
 export { TAEHWA };
 export function make(L) {
@@ -16,7 +17,7 @@ export function make(L) {
   const lin = c => c.map(v => v ** 2.2);
   const GRAVEL = lin([0.7, 0.66, 0.58]), EDGE = lin([0.6, 0.59, 0.56]), SOIL = lin([0.24, 0.17, 0.11]);
   const FLOWER = [[0.78, 0.12, 0.16], [0.92, 0.78, 0.18], [0.5, 0.26, 0.66], [0.94, 0.92, 0.88], [0.9, 0.5, 0.66], [0.94, 0.5, 0.14]].map(lin);
-  const TINT = [[1, 1, 1], [0.9, 0.95, 0.85], [1.05, 1, 0.9]];
+  const TINT = [[1, 1, 1], [0.9, 0.95, 0.85], [1.05, 1, 0.9]], LEAF = lin([0.2, 0.36, 0.14]), WHITE = lin([0.95, 0.94, 0.9]);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
   const lineD = (x, z, Q) => { let m = Infinity; for (let i = 0; i + 3 < Q.length; i += 2) m = Mmin(m, segD(x, z, Q[i], Q[i + 1], Q[i + 2], Q[i + 3])); return m; };
@@ -69,16 +70,25 @@ export function make(L) {
       const ex = Mcos(yaw), ez = -Msin(yaw);
       const pts = [[0, 0], [1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [x + ex * a * BL / 2 - ez * b * BW / 2, z + ez * a * BL / 2 + ex * b * BW / 2]);
       if (pts.some(([px, pz]) => rd(px, pz, 0.3, 5) || inB(px, pz) || wet(px, pz))) { rec.bedSkip++; continue; }
-      const g = H(x, z), k = Mfloor(hash(x * 0.7, z * 1.3) * FLOWER.length) % FLOWER.length;
-      out.push({ t: 0, x, y: g + 0.15, z, yaw, s: [BL + 0.2, 0.3, BW + 0.2], col: EDGE });
+      // [BLDG-D 92] gpu-a shots-1215-k th0,th1,th3: 꽃밭이 납작한 단색 상자 -> 테두리 윗면 = 네 귀 지반 최고(비탈에 안 기욺) + 0.3,
+      //   초록 잎 바탕 + 꽃 덩이 CLUMP_U × CLUMP_V(꽃밭마다 두 색 줄무늬 + 흰 꽃 WHITE_P, 덩이 높이 0.18 ~ 0.34 해시)
+      const g = Mmax(...pts.slice(1).map(([px, pz]) => H(px, pz))), gl = Mmin(...pts.slice(1).map(([px, pz]) => H(px, pz)));
+      const k = Mfloor(hash(x * 0.7, z * 1.3) * FLOWER.length) % FLOWER.length, k2 = (k + 1 + Mfloor(hash(z * 0.9, x * 0.4) * (FLOWER.length - 1))) % FLOWER.length;
+      out.push({ t: 0, x, y: (g + 0.3 + gl - 0.1) / 2, z, yaw, s: [BL + 0.2, g + 0.3 - gl + 0.1, BW + 0.2], col: EDGE });
       out.push({ t: 0, x, y: g + 0.31, z, yaw, s: [BL - 0.1, 0.04, BW - 0.1], col: SOIL });
-      out.push({ t: 0, x, y: g + 0.41, z, yaw, s: [BL - 0.3, 0.16, BW - 0.3], col: FLOWER[k] });
+      out.push({ t: 0, x, y: g + 0.38, z, yaw, s: [BL - 0.3, 0.1, BW - 0.3], col: LEAF });
+      for (let iu = 0; iu < CLUMP_U; iu++) for (let iv = 0; iv < CLUMP_V; iv++) {
+        const a = ((iu + 0.5) / CLUMP_U - 0.5) * (BL - 0.6), b = ((iv + 0.5) / CLUMP_V - 0.5) * (BW - 0.6), cx = x + ex * a - ez * b, cz = z + ez * a + ex * b;
+        if (Mfloor(cx / C0) !== tx || Mfloor(cz / C0) !== tz) continue;
+        const h = 0.18 + 0.16 * hash(cx * 3.1, cz * 2.7), col = hash(cz * 4.3, cx * 3.7) < WHITE_P ? WHITE : FLOWER[(iu & 1) ? k2 : k];
+        out.push({ t: 0, x: cx, y: g + 0.43 + h / 2, z: cz, yaw: yaw + hash(cx, cz), s: [0.62, h, 0.62], col });
+      }
       rec.beds++;
     }
     placeSteps.last = rec;
     return out;
   }
-  const MAX = [8000, 12000];
+  const MAX = [16000, 12000];
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const scene = o.scene;

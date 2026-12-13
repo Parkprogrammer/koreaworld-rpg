@@ -32,6 +32,8 @@ export const GATE_A = 30, LANT = 15;
 import { make as makeHeritage } from './heritage-sites.js';
 // 원도심 근대 입면(public/props/old-town.js, gpu-a shots-1214-k 목포 3)도 이 층이 같이 만듦(번들 그대로)
 import { make as makeOldTown } from './old-town.js';
+// [BLDG-D 91] 제주 현무암 돌담 골목(public/props/jeju-walls.js): 구역 원 가운데 JW_ON m 안에서 만들고 JW_OFF m 밖이면 해제
+import { make as makeJejuWalls, NEAR_ON as JW_ON, NEAR_OFF as JW_OFF } from './jeju-walls.js';
 import { SHOPS } from './heritage-data.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, hash, run } = L;
@@ -259,6 +261,14 @@ export function make(L) {
       dirty = false;
     };
     const her = makeHeritage(L).create(o), old = makeOldTown(L).create(o);
+    const JWM = makeJejuWalls(L), jwc = O ? JWM.zonesOf(O) : [];
+    let jw = null;
+    const jeju = p => {
+      const d = p ? Math.min(Infinity, ...jwc.map(c => Math.hypot(p.x - c.x, p.z - c.z))) : Infinity;
+      if (!jw && d < JW_ON) jw = JWM.create(o); else if (jw && d > JW_OFF) { jw.dispose(); jw = null; }
+      jw?.update(t0, p);
+    };
+    let t0 = 0;
     const inner = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 12000, radius: [380, 240], move: 60, target: 'coll', col: true,
       compute: function* (ctx) {
@@ -278,9 +288,9 @@ export function make(L) {
     // 메시 이름(gpu-a 촬영,__game 장면 검색용)
     inner.mesh.name = 'hanok-lanes';
     return {
-      get items() { return inner.items; }, get busy() { return inner.busy; }, mesh: inner.mesh, heads, get pools() { return pools; }, get hero() { return hero; }, heritage: her, oldTown: old,
+      get items() { return inner.items; }, get busy() { return inner.busy; }, mesh: inner.mesh, heads, get pools() { return pools; }, get hero() { return hero; }, heritage: her, oldTown: old, get jejuWalls() { return jw; },
       update(t, p) {
-        inner.update(t, p); her.update(t, p); old.update(t, p);
+        inner.update(t, p); her.update(t, p); old.update(t, p); t0 = t; jeju(p);
         if (!src && lit.length) {
           src = scene.getObjectByName?.('streetlight-pools') || null;
           if (src?.material) { pools = new THREE.InstancedMesh(pg, src.material, LMAX); pools.name = 'hanok-lantern-pools'; pools.count = 0; pools.visible = false; pools.renderOrder = src.renderOrder; pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(pools); dirty = true; }
@@ -291,7 +301,7 @@ export function make(L) {
         heads.visible = heads.count > 0 && gl > 0.01;
         if (pools) pools.visible = pools.count > 0 && gl > 0.01;
       },
-      dispose() { inner.dispose(); her.dispose(); old.dispose(); scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
+      dispose() { inner.dispose(); her.dispose(); old.dispose(); jw?.dispose(); jw = null; scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
     };
   };
   return { QUARTERS, HERO_QUARTERS, GYEONGJU_HERO_QUARTERS, quartersOf, heroesOf, placeSteps, place: o => run(placeSteps(o)), create };

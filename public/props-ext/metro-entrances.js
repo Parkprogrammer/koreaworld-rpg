@@ -47,8 +47,10 @@ export function signQuads(list, ox = 0, oz = 0) {
 export function createMetroEntrances({ THREE }, scene, heightAt) {
   let D = null, G = null, can = null, gl = null, key = '', dead = 0, lp = null, sg = null;
   const base = new URL('.', import.meta.url).href;
-  Promise.all([fetch(base + 'regional-metro.json').then(r => r.json()), fetch(new URL('data/subway-meta.json', document.baseURI)).then(r => r.json())])
-    .then(([d, m]) => { if (dead) return; D = d; G = m.geo; if (lp) api.update(lp[0], lp[1]); }, e => console.warn('[metro-entrances] off', e.message));
+  // [BLDG-B] + the underground mall exits of mall-exits.json (scripts/bake-mall-exits.mjs, ESTIMATED; station -1, no number plate),
+  //   the same canopy and stair mouth, so the citizens come up and go down there too; without the file, the station exits only
+  Promise.all([fetch(base + 'regional-metro.json').then(r => r.json()), fetch(new URL('data/subway-meta.json', document.baseURI)).then(r => r.json()), fetch(base + 'mall-exits.json').then(r => (r.ok ? r.json() : null), () => null)])
+    .then(([d, m, ml]) => { if (dead) return; D = ml?.e?.length ? { ...d, e: [...d.e, ...ml.e] } : d; G = m.geo; if (lp) api.update(lp[0], lp[1]); }, e => console.warn('[metro-entrances] off', e.message));
   // boxes [w, h, d, x, y, z, hex, rx, ry, rz] merged into one vertex-coloured geometry (subway.js mBoxes without the addons import)
   const boxes = specs => {
     const P = [], N = [], C = [], c = new THREE.Color();
