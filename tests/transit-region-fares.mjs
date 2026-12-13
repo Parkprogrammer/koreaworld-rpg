@@ -45,10 +45,13 @@ globalThis.__game.hour = 2; now += 120 * 6e4; [n] = await paid(bus); assert.equa
 globalThis.__game.hour = 6; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1550, '조조할인 없음');
 now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 1600, '지하철 조조할인 없음');
 globalThis.__game.hour = 12;
-// 5. 경기는 버스만 표에 있고 지하철은 서울 값, 표에 없는 도는 서울 값
+// 5. 경기는 버스만 표에 있고 지하철은 서울 값
 sido = '경기'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1650);
 now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway);
-sido = '강원'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.bus);
+// 표에 없는 비수도권 도는 생활 경제 모형(kr-life-economy REGIONS, 휴대폰과 같은 값)
+const { REGIONS } = await import('../public/lib/kr-life-economy.js');
+sido = '강원'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, REGIONS.gangwon.transit.bus, '강원 버스');
+sido = '제주'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, REGIONS.jeju.transit.bus, '제주 버스');
 // 6. 서울 모드(지방 모드 꺼짐)는 서울 요금
 tr.regional = false; sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.bus);
 // 7. 지방 도시철도 개찰 시간(J.subwayHKr): 평일 0시 30분(서울은 1시 막차라 열림)에도 닫힘, 5시 반부터 열림
