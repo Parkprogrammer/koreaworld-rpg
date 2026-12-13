@@ -9315,5 +9315,20 @@
   "인천국제공항 제1여객터미널": "Incheon International Airport Terminal 1",
   "대통령기록관": "Presidential Archives",
   "인천 중구": "Jung-gu, Incheon",
-  "세종특별자치시": "Sejong Special Self-Governing City"
+  "세종특별자치시": "Sejong Special Self-Governing City",
+  "({0} m 넘게 먼 메아리면 도시 도장)": "(a city stamp for an echo from over {0} m away)",
+  "{0} 야호 메아리 (도시 {1}곳)": "{0} Yaho echoes ({1} cities)",
+  "〰 {0} 건물에서 {1} m": "〰 Off a building to the {0}, {1} m",
+  "〰 {0} 비탈에서 {1} m": "〰 Off a slope to the {0}, {1} m",
+  "가장 먼 메아리 {0} m": "Farthest echo {0} m",
+  "귀 기울이는 중": "Listening",
+  "메아리가 안 돌아와요: 둘레가 트였어요. 비탈이나 건물을 마주 보는 데서 외쳐 보세요": "No echo came back: it is too open here. Shout facing a slope or a building",
+  "이 도시 가장 먼 메아리": "The farthest echo in this city",
+  "지방 도시 언덕,산 위나 숲,모래사장에서 외쳐요": "Shout from hilltops, forests or beaches in the regional cities",
+  "외치기 좋은 데예요. {0} m 넘게 먼 메아리를 들어 보세요": "A good spot to shout. Try to hear an echo from over {0} m away",
+  "🏔️ {0} 메아리 {1} m 듣기 +{2} XP": "🏔️ Echo heard from {1} m in {0} +{2} XP",
+  "🏔️ 다시 외치기": "🏔️ Shout again",
+  "🏔️ 야호 외치기": "🏔️ Shout yaho",
+  "🏔️ 야호!": "🏔️ Yaho!",
+  "🏔️ 메아리": "🏔️ Echo"
 }

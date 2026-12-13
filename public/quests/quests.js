@@ -261,6 +261,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.bubbleCard) { const v = cd.bubbleCard(); addCard(v.got, v.title, v.desc, []); }
         // 종이비행기: 지방 도시 공원,운동장,모래사장, 도시마다 가장 멀리
         if (cd.planeCard) { const v = cd.planeCard(); addCard(v.got, v.title, v.desc, []); }
+        // 야호 메아리: 지방 도시 언덕,숲,모래사장, 도시마다 가장 먼 메아리
+        if (cd.echoCard) { const v = cd.echoCard(); addCard(v.got, v.title, v.desc, []); }
         if (cd.heroCard) { const v = cd.heroCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.go ? [['🦸 다음 부탁 자리로', () => { toggle(false); v.go(); }]] : []); }
         addCard(sm.cities > 0, `🧭 도착 도장 ${sm.cities}/${sm.total}, 완성 ${sm.complete}`, '서울 밖 도시에 들어서면 이름 배너와 첫 도착 도장, 도시 안 명소,역 근처(200~350m)에 가면 발견 도장. / 검색으로 해운대, 경주 첨성대 등', []);
         // 광역시 맛 지도(시장,먹거리 골목) 카드: 도시 카드보다 먼저, 모듈이 옛 판이면 없음
