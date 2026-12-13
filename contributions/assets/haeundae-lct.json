@@ -1,0 +1,13 @@
+{
+  "id": "haeundae-lct",
+  "kind": "landmark",
+  "name": "Haeundae LCT Landmark Tower (해운대 엘시티 랜드마크타워)",
+  "files": ["models/heroes/haeundae-lct.glb"],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [129.1695, 35.1613],
+  "notes": "Procedural exterior shell for Haeundae LCT Landmark Tower (30 Dalmaji-gil, Haeundae-gu, Busan). Public height 411.6 m and 101 floors (completed 2019, tapered silver-blue glass supertall with 98F-100F observatory crown). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-busan-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
+}
