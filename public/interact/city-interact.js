@@ -194,7 +194,10 @@ export async function createCityInteract(g) {
   const inSeason = (name, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => { const r = J.season?.[name]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
   // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값)
   const dayPrice = (name, n) => J.dayPrice?.[name]?.[dayType()] ?? n;
-  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name)).map(([name, n0, fx]) => [name, dayPrice(name, n0), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 의원 본인부담, 예방접종 등
+  const ageCat = () => { const a = +g.npc?.()?.life?.n?.age; return !(a >= 0) ? null : a < 6 ? 'baby' : a <= 12 ? 'child' : a <= 18 ? 'youth' : a >= 65 ? 'elder' : null; };
+  const agePrice = (name, n) => { const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
+  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name)).map(([name, n0, fx]) => [name, agePrice(name, dayPrice(name, n0)), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
   })]);

@@ -135,3 +135,11 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(ci, /const f = waitBus\.f \?\? J\.fare\.bus;/, 'a free ride is not charged the adult fare');
   console.log('[PASS] fares by age');
 }
+// 나이별 값: 의원 본인부담(65세 이상 1,700원, 6세 미만 3,500원), 예방주사(12세 이하, 65세 이상 무료) (J.agePrice, 가게 카드 buy)
+{
+  const P = J.agePrice, names = J.menu.hosp.map(r => r[0]);
+  for (const n of Object.keys(P)) if (n !== 'note') assert.ok(names.includes(n), n);
+  assert.deepEqual(P['진료 받기 (본인부담금)'], { baby: 3500, elder: 1700 }); assert.equal(P['예방주사'].child, 0);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /\[name, agePrice\(name, dayPrice\(name, n0\)\), fx\]/);
+  console.log('[PASS] prices by age');
+}
