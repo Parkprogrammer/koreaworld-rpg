@@ -22,7 +22,10 @@ def upsert(arr, item):
             return
     arr.append(item)
 
-tc['circles'] = [c for c in tc['circles'] if not (len(c) > 3 and str(c[3]).startswith(TAG))]
+# The mapped pavilion is aligned to its measured map footprint, not the heritage pin.
+src = [e for e in src if e['id'] != 'jeju-gwandeokjeong']
+replace = {TAG + e['name'] for e in src}
+tc['circles'] = [c for c in tc['circles'] if len(c) < 4 or c[3] not in replace]
 for e in src:
     half = max(e['w'], e['d']) / 2
     diag = math.hypot(e['w'], e['d']) / 2
@@ -32,12 +35,17 @@ for e in src:
     })
     ws['landmarkDemY'][e['id']] = round(e['demY'], 2)
     m = {
-        'id': e['id'], 'r': math.ceil(diag), 'far': False, 'near': int(min(2200, max(600, 400 + e['h'] * 12))), 'pre': 300, 'ev': 600,
+        'id': e['id'], 'r': math.ceil(diag), 'far': e['id'] in lm['farShapes'], 'near': int(min(2200, max(600, 400 + e['h'] * 12))), 'pre': 300, 'ev': 600,
         'approxDims': True, 'glb': e['glb'], 'ry': e['ry'],
         'coll': [[e['b'][0], e['b'][1], e['b'][2], e['b'][3], round(e['h'], 2)]],
     }
     if e['yOff']:
         m['yOff'] = e['yOff']
+    # Keep the arch recesses and side entrance when regenerating the regional set.
+    if e['id'] == 'jeonju-pungnammun':
+        prior = next((v for v in lm['meta'] if v['id'] == e['id']), None)
+        if prior:
+            m['coll'] = prior['coll']
     upsert(lm['meta'], m)
     tc['circles'].append([round(e['lat'], 6), round(e['lon'], 6), math.ceil(diag + 3), TAG + e['name']])
 

@@ -18,7 +18,7 @@ ctx.fillStyle='#f6f4ee';ctx.fillRect(0,0,out.width,out.height)
 ctx.imageSmoothingQuality='high'
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 window.run=async()=>{
-if (ordered.length !== 531) throw Error("Update atlas grid dimensions and publication counts before changing the 531-model snapshot")
+if (ordered.length !== 532) throw Error("Update atlas grid dimensions and publication counts before changing the 532-model snapshot")
 const names=[]
 for(const [idx,m] of ordered.entries()){
  try{
@@ -50,7 +50,7 @@ for(const [idx,m] of ordered.entries()){
  if(idx%50===0)console.log(idx,m.id)
  }catch(e){throw Error(m.id+" "+e.message)}
 }
-ctx.fillStyle='#142537';ctx.font='bold 66px Arial';ctx.textAlign='right';ctx.fillText('KO-OP    /    KOREA     +     531 LANDMARKS',out.width-38,out.height-54,8.7*u)
+ctx.fillStyle='#142537';ctx.font='bold 66px Arial';ctx.textAlign='right';ctx.fillText('KO-OP    /    KOREA     +     532 LANDMARKS',out.width-38,out.height-54,7.7*u)
 const tmp=document.createElement('canvas');tmp.width=1620;tmp.height=1200
 let t=tmp.getContext('2d');t.imageSmoothingQuality='high';t.drawImage(out,0,0,tmp.width,tmp.height)
 return {names,atlas:out.toDataURL('image/webp',.9),thumb:tmp.toDataURL('image/webp',.88)}
