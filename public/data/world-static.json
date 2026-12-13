@@ -33483,6 +33483,28 @@
       "exclusionRadius": 10,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "yesan-sudeoksa-daeungjeon",
+      "name": "예산 수덕사 대웅전",
+      "gu": "충남 예산군",
+      "lat": 36.6632,
+      "lon": 126.62238,
+      "h": 10.8,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "jeju-samseonghyeol",
+      "name": "제주 삼성혈 삼성전",
+      "gu": "제주 제주시",
+      "lat": 33.50425,
+      "lon": 126.52936,
+      "h": 9.2,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34233,7 +34255,9 @@
     "gurye-hwaeomsa-gakhwangjeon": 263.95,
     "miryang-yeongnamnu": 5.46,
     "andong-bongjeongsa-geungnakjeon": 301.12,
-    "yangyang-naksansa-uisangdae": 7.71
+    "yangyang-naksansa-uisangdae": 7.71,
+    "yesan-sudeoksa-daeungjeon": 162.64,
+    "jeju-samseonghyeol": 58.45
   },
   "jumpSpots": [
     [
