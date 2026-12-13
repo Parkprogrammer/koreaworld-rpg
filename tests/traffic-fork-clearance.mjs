@@ -532,6 +532,25 @@ try {
     console.log('SNU east', {smallest,entryStep,progress:leaving.motion[0]});
     assert.ok(queued.active && queued.edge===westbound && queued.motion[1]<.3);
     assert.ok(leaving.active && leaving.edge===slip && leaving.motion[0]>35 && smallest>=0 && entryStep<.9);
+
+    // 서울대입구 서쪽, 평일 정오 315초 표본. 신호 대기 줄이 풀릴 때 같은 바깥
+    // 차로의 두 차가 연석 폭 때문에 옆으로 2.15m 벌어졌다가 다시 만난다.
+    for (const q of traffic.agents) q.active=false;
+    const line = [
+      place('kcar_box',5,westIn,link,2,3.575,0,[20.5427,1.8191,0,0,-2253.1408,0,9466.8949,.964205,.265156]),
+      place('suv_mid',2,westIn,link,2,4.061,0,[14.1016,.6405,0,0,-2259.48,0,9465.6549,.964205,.265156]),
+      place('kcar_box',4,westIn,link,2,1.906,0,[4.4527,4.8521,0,0,-2268.2122,0,9461.0187,.964205,.265156])
+    ];
+    for (const q of line) { q.n2e=link; q.n2=eastOut; q._wr=null; q._who=-1; }
+    let queueGap=Infinity;
+    for (let k=1;k<=45;k++) {
+      traffic.setSimTime(315+k/30);
+      traffic.update(1/30,st.pos,null);
+      assert.ok(line.every(q=>q.active && q.edge===westIn && q.lane===2));
+      queueGap=Math.min(queueGap,measure(line[0],line[1]),measure(line[1],line[2]));
+    }
+    console.log('SNU west queue', {queueGap,progress:line[2].motion[0]});
+    assert.ok(line[2].motion[0]>8 && queueGap>=0);
   }
 } finally {
   globalThis.fetch = origFetch;

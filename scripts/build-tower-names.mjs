@@ -45,6 +45,7 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   if (name === '테크노마트' && Math.hypot(x - 10375, z - 3401) < 100) continue;
   if (name === '서부금융센터' && Math.hypot(x + 7753, z - 6590) < 100) continue;
   if (name === '아셈타워' && Math.hypot(x - 7217, z - 5942) < 60) continue;
+  if (name === '한화빌딩' && Math.hypot(x - 753, z + 115) < 40) continue;
   if (b.h < 40 || b1 - b0 < 10) { small++; continue; }
   if (signsOf(Math.floor(x / 500) + '_' + Math.floor(z / 500)).some(s => pip(s[0], s[1], b.pts))) { dupSign++; continue; }
   const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, cx = ca * ux - cb * uz, cz = ca * uz + cb * ux, key = (cx | 0) + ',' + (cz | 0);

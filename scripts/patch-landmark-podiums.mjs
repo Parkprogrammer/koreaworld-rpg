@@ -30,7 +30,15 @@ const sites = [
   { key: '0,0', i: 19, name: '롯데호텔 및 백화점 본관동', start: [364.8, 180.3], count: 67,
     centre: [307, 132], old: 150.2, roof: 19, top: 138, mass: { w: 120, d: 71 } },
   { key: '0,0', i: 17, name: '롯데호텔 및 백화점 부속건물', start: [357.1, 228.3], count: 6,
-    centre: [323, 187], old: 105.5, roof: 56.5, top: 56.5, annex: true }
+    centre: [323, 187], old: 105.5, roof: 56.5, top: 56.5, annex: true },
+  { key: '1,-1', i: 329, name: '페럼타워', source: 'FERRUM TOWER', start: [556.6, -41.3], count: 18,
+    centre: [525, -72], old: 127.6, roof: 19, top: 128 },
+  // The centroid is in the open gap between wings. Put the indoor destination
+  // inside the west wing to resolve it to the pedestrian arrival on the north.
+  { key: '1,-1', i: 330, name: '미래에셋 센터원', source: '미래에셋 센터원(Mirae Asset CENTER1)',
+    start: [587.9, -118.8], count: 14, centre: [630, -86], pin: [620, -86], old: 148, roof: 18, top: 148 },
+  { key: '1,-1', i: 332, name: '한화빌딩', start: [716.7, -98.3], count: 12,
+    centre: [753, -115], old: 118.4, roof: 118.4, top: 118.4 }
 ];
 const pickupAreas = catalog.pickupAreas ||= {};
 for (const key of new Set(sites.map(s => s.key))) {
@@ -52,10 +60,14 @@ for (const key of new Set(sites.map(s => s.key))) {
     assert.ok(Math.hypot(b.pts[0] - s.start[0], b.pts[1] - s.start[1]) < .02);
     assert.ok(Math.abs(b.h - s.old) < .01 || Math.abs(b.h - s.roof) < .01);
     b.h = s.roof;
-    b.hEst = 1;
+    if (s.old !== s.roof) b.hEst = 1;
     const [x, z] = s.centre;
-    const pin = manifest.namedBuildings.find(p => p[3] === s.name);
-    assert.ok(pin && Math.hypot(pin[0] - x, pin[1] - z) < 110);
+    const [px, pz] = s.pin || s.centre;
+    const matches = manifest.namedBuildings.filter(([u, v, , label]) =>
+      (label === s.name || label === s.source) && ((u === x && v === z) || (u === px && v === pz)));
+    assert.equal(matches.length, 1, s.name);
+    const [pin] = matches;
+    pin[3] = s.name;
     if (s.pin) [pin[0], pin[1]] = s.pin;
     pin[2] = Math.round(s.top);
     const near = blocks.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1);
@@ -79,6 +91,8 @@ for (const key of new Set(sites.map(s => s.key))) {
 const names = json('data/tower-names.json').filter(row =>
   !(row[7] === '테크노마트' && Math.hypot(row[0] - 10375, row[1] - 3401) < 100) &&
   !(row[7] === '서부금융센터' && Math.hypot(row[0] + 7753, row[1] - 6590) < 100) &&
+  !(row[7] === '미래에셋센터원빌딩' && Math.hypot(row[0] - 630, row[1] + 86) < 20) &&
+  !(row[7] === '한화빌딩' && Math.hypot(row[0] - 753, row[1] + 115) < 20) &&
   !(row[7] === '아셈타워' && Math.hypot(row[0] - 7217, row[1] - 5942) < 60));
 Object.assign(outputs, {
   [manifest.hlod.file]: pack(),

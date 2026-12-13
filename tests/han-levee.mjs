@@ -37,6 +37,22 @@ const ht = (x, z) => {
   const i = Math.round((x - t.x0) / t.cell), j = Math.round((z - t.z0) / t.cell);
   return t.heights[j * t.n + i];
 };
+// Noryangjin, two ramp feet next to a parallel levee. Raising the grid to
+// the full shoulder height passed --check but left a 20% step into the
+// lower road. Both joins should stay within the 6% design grade.
+for (const [x, z] of [[-3310, 5520], [-3010, 5450]]) {
+  for (const start of [x, x + 10]) {
+    const stepDm = Math.round(ht(start + 10, z) * 10) - Math.round(ht(start, z) * 10);
+    assert.ok(stepDm >= 0 && stepDm <= 6, `ramp join at ${start},${z}: ${stepDm} dm per 10 m`);
+  }
+}
+// The eastern join crosses a tile boundary. The owner and halo tiles
+// must produce the same heights whichever chunk the worker loads first.
+const west = decodeTerrainTile(ab(path.join(CH, 'height_-4_5.bin')));
+for (const x of [-3000, -2990]) {
+  const i = (x - west.x0) / west.cell, j = (5450 - west.z0) / west.cell;
+  assert.equal(west.heights[j * west.n + i], ht(x, 5450), `ramp halo at ${x},5450`);
+}
 let n = 0, onCrest = 0, face = 0;
 for (const a of lines) for (let i = 4; i < a.length; i += 3 * 7) {
   const x = a[i], z = a[i + 1], y = a[i + 2], dx = a[i] - a[i - 3], dz = a[i + 1] - a[i - 2], L = Math.hypot(dx, dz) || 1, nx = -dz / L, nz = dx / L;
