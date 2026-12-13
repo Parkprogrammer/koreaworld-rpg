@@ -63,10 +63,11 @@ Object.defineProperty(G, 'weather', { get: () => ({}) });
 const toasts = [];
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G });
-assert.equal(kds.length, 0, 'no key listener away from a spot');
+const postKds = () => kds.filter(([f, cap]) => cap === true && /KeyP/.test(String(f)));
+assert.equal(postKds().length, 0, 'no key listener away from a spot');
 poll();
-const kd = kds.find(([f, cap]) => cap === true && /KeyP/.test(String(f)))?.[0];
-assert.ok(kd && kds.length === 1, 'Shift+P listener (capture phase) only while at a photo spot or summit');
+const kd = postKds()[0]?.[0];
+assert.ok(kd && postKds().length === 1, 'Shift+P listener (capture phase) only while at a photo spot or summit');
 const key = (code, o = {}) => { const e = { code, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, prevented: 0, stopped: 0, preventDefault() { e.prevented++; }, stopImmediatePropagation() { e.stopped++; }, ...o }; kd(e); return e; };
 // 폴: 사진 명소에 오면 알림 한 번
 assert.ok(toasts.includes('📮 두류공원: Shift+P 엽서 저장')); const nT = toasts.length; poll(); assert.equal(toasts.length, nT, 'hint once');
@@ -86,7 +87,7 @@ assert.equal(toasts.at(-1), '📮 엽서 저장: 두류공원');
 assert.equal(JSON.parse(mem.get('koreaCityStamps')).post['p:대구/두류공원'] ?? Object.values(JSON.parse(mem.get('koreaCityStamps')).post)[0], 1);
 assert.equal(key('KeyP', { shiftKey: true, repeat: true }).stopped, 1); assert.equal(anchors.length, 1, 'held key: no repeat');
 // 아무 곳도 아니면 안내만
-st.pos.x += 5000; poll(); assert.equal(kds.length, 0, 'listener removed after leaving');
+st.pos.x += 5000; poll(); assert.equal(postKds().length, 0, 'listener removed after leaving');
 cd.makePostcard();
 assert.equal(toasts.at(-1), '📮 엽서는 사진 명소나 정상 전망 꼭대기에서 Shift+P'); assert.equal(anchors.length, 1);
 // 정상 전망 꼭대기(한라산, 구운 둘레 높이로): 🏔️

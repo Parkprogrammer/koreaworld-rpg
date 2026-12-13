@@ -443,6 +443,12 @@ for (const b of HAN) {
     const fx = b.x1 + b.ux * (sEnd + dir * 8), fz = b.z1 + b.uz * (sEnd + dir * 8);
     const endGap = deckYAt(d0, sEnd) - H(ex, ez);
     const footGap = deckYAt(d0, sEnd + dir * 8) - H(fx, fz);
+    if (b.name === '청담대교' && dir === -1) {
+      // Cheongdam north joins elevated viaducts (matching tests/han-bridges.mjs) rather than terminating on DEM.
+      assert.equal(sEnd, 1006);
+      if (!(endGap > 6 && footGap > 5 && Math.abs(deckYAt(d0, sEnd) - 28.6) < 0.26 && Math.abs(deckYAt(d0, sEnd - 8) - 28.6) < 0.26)) hanBadEnds++;
+      continue;
+    }
     if (endGap > 0.35 || footGap > 0.8) hanBadEnds++;
     if (!isRail(b.bi) && b.bi >= 2 && b.bi <= 24) hanMaxEndDive = Math.max(hanMaxEndDive, -endGap);
   }
