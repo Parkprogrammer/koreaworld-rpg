@@ -81,6 +81,10 @@ export function beardOf(r, sex, age) {
   return pickW(r, [[0, o ? 86 : 90], [1, 6], [2, o ? 4 : 1], [3, 2], [4, o ? 2 : 1]]);
 }
 export const seasonOf = mo => (mo >= 11 || mo <= 3) ? 'w' : (mo >= 6 && mo <= 8) ? 's' : 'm';
+// 실황 체감온도가 있으면 달 대신 그날 날씨로 옷 철을 고른다 (추정 경계: 8도 아래 겨울옷, 23도 이상 여름옷). 포근한 12월, 쌀쌀한 5월 아침
+export const TEMP_SEA = { w: 8, s: 23 };
+export const seasonByTemp = t => t < TEMP_SEA.w ? 'w' : t >= TEMP_SEA.s ? 's' : 'm';
+const liveFeels = () => { const W = globalThis.__game?.weather; return W?.liveOn ? W.feelsC : null; };
 
 /**
  * 시민 한 명의 겉모습. c: { uuid, age, sex('남자'|'여자'|'m'|'f'), occupation? }, o: { month, formal }
@@ -88,7 +92,7 @@ export const seasonOf = mo => (mo >= 11 || mo <= 3) ? 'w' : (mo >= 6 && mo <= 8)
  */
 export function citizenLook(c, o = {}) {
   const h = hashOf(c?.uuid ?? c?.id ?? 'x'), r = rng(h), age = +c?.age || 35, sex = /^(f|여)/.test(String(c?.sex || '')) ? 'f' : 'm';
-  const mo = o.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1), sea = seasonOf(mo);
+  const mo = o.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1), tc = o.month ? null : o.tempC ?? liveFeels(), sea = Number.isFinite(tc) ? seasonByTemp(tc) : seasonOf(mo);
   const skin = skinOf(r, sex, age), hair = hairOf(r, sex, age);
   const formal = !!o.formal, suit = formal ? pickW(r, SUIT) : null;
   const top = formal ? suit : pickW(r, TOP[sea]), bottom = formal ? suit : pickW(r, BOT);
