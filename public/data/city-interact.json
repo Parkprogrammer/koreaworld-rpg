@@ -457,9 +457,15 @@
   ],
   [
    "laundry",
-   "세탁|빨래방|크린토피아|수선|런드리|^(?!.*(컴퓨터|실내|하우스|계단|에어컨|입주|청소)).*크리닝",
+   "세탁|빨래방|크린토피아|수선|런드리|^(?!.*(실내|하우스|계단|에어컨|입주|청소)).*크리닝",
    "🧺",
    "세탁 맡기기"
+  ],
+  [
+   "pcfix",
+   "컴퓨터(?!.*(학원|교습|교실|아카데미))|노트북|PC수리|컴닥터",
+   "💻",
+   "수리 맡기기"
   ],
   [
    "dojo",
@@ -1116,6 +1122,10 @@
    ["대학교병원", "er"], ["대학병원", "er"], ["종합병원", "er"], ["의료원", "er"], ["응급", "er"]]
  },
  "open": {
+  "pcfix": [
+   10,
+   20
+  ],
   "tonic": [
    9,
    19
@@ -1276,6 +1286,7 @@
    "acad": [10, 18],
    "dojo": null,
    "travel": null,
+   "pcfix": [10, 18],
    "hard": [8, 18],
    "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "civic": null,
    "lib": [9, 18],
@@ -1287,12 +1298,13 @@
    "acad": null,
    "dojo": null,
    "travel": null,
+   "pcfix": null,
    "hard": null,
    "tonic": null,
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1408,6 +1420,8 @@
   "acadAsk": "수강 상담 받기 (무료)",
   "acadCost": "사교육을 받는 학생의 한 달 사교육비는 평균 초등 51만, 중등 63만, 고등 79만 원이에요 (2025 초중고 사교육비 조사)",
   "dojoAsk": "수강 상담 받기 (무료)",
+  "pcfixAsk": "수리 견적 묻기 (무료)",
+  "pcfixCost": "포맷하고 윈도우를 다시 까는 데 보통 3만~5만 원, 집으로 부르면 출장비 1만~2만 원이 붙는 곳이 많아요. 맡기기 전에 사진과 문서는 따로 옮겨 두세요 (추정)",
   "travelAsk": "여행 상담 받기 (무료)",
   "travelCost": "패키지 값은 출발 날짜와 인원에 따라 달라요. 여권 남은 기간이 6개월 넘어야 들여보내는 나라가 많으니 먼저 확인하고, 계약 전에 취소 수수료와 여행자보험을 챙기세요",
   "dojoCost": "도장 한 달 수강료는 보통 15만~18만 원쯤이고, 차량 운행과 승급 심사비는 따로인 곳이 많아요 (추정)",
@@ -1662,6 +1676,7 @@
   "lotto": "복권 판매점",
   "dojo": "도장",
   "travel": "여행사",
+  "pcfix": "컴퓨터 수리점",
   "conv": "편의점",
   "mart": "마트",
   "civic": "행정복지센터",
