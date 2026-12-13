@@ -39,7 +39,9 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   const dys = (P.dy || []).map(([la, lo]) => [toX(lo), toZ(la)]), dayHot = (x, z, h) => inW(h, [K.day]) && dys.some(([a, b]) => hypot(a - x, b - z) < K.dyR);
   const nite = (x, z, h, r = K.ntR) => inW(h, K.night) && nts.some(([a, b]) => hypot(a - x, b - z) < r);
   // 한강 공원 근처 아침(5:30~8:30), 저녁(18:30~22) 러너: 새로 나오는 군중 중 K.runP 비율
-  const runner = (x, z, h, seed) => inW(h, K.run) && (seed >>> 7) % 100 < K.runP * 100 && han.some(([a, b]) => hypot(a - x, b - z) < K.runR);
+  // 눈 오는 중, 폭염, 한파 체감, 미세먼지 나쁨 이상이면 달리는 사람 없음(비는 npc.js가 이미 뺌; 바깥 모임 쉬는 기준과 같음)
+  const runWx = () => wx() !== 'snow' && !harshTemp() && airGrade() < 2;
+  const runner = (x, z, h, seed) => inW(h, K.run) && (seed >>> 7) % 100 < K.runP * 100 && han.some(([a, b]) => hypot(a - x, b - z) < K.runR) && runWx();
   const put = (x, z, v) => { const k = floor(x / G) + ',' + floor(z / G); (grid.get(k) || grid.set(k, []).get(k)).push(v); };
   for (const [la, lo] of P.st) put(toX(lo), toZ(la), [toX(lo), toZ(la), -1]);
   for (const [la, lo, l] of P.sc) put(toX(lo), toZ(la), [toX(lo), toZ(la), l]);

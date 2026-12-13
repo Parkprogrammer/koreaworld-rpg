@@ -142,6 +142,9 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const HR = JSON.parse(fs.readFileSync('public/data/hanriver-parks.json', 'utf8')), hx = toX(HR[0].c[1]), hz = toZ(HR[0].c[0]);
   const runs = Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 6.5, i * 977)).filter(Boolean).length;
   assert.ok(runs > 60 && runs < 200 && !pl.act(hx, hz, 13, 977 * 3) && !pl.act(hx + 9e4, hz, 6.5, 0), 'Han river joggers mornings/evenings: ' + runs);
+  { const w0 = wxv; wxv = 'snow'; assert.equal(Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 6.5, i * 977)).filter(Boolean).length, 0, 'no joggers in snowfall'); wxv = w0;
+    globalThis.__game = { weather: { liveOn: true, liveData: { pm25: 50, pm10: 60, tempC: 10 }, feelsC: 10 } }; assert.equal(Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 6.5, i * 977)).filter(Boolean).length, 0, 'no joggers on a bad-air day');
+    globalThis.__game.weather = { feelsC: 35 }; assert.ok(!Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 19, i * 977)).some(Boolean), 'no joggers in a heat wave'); delete globalThis.__game; }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'dog_walk', npc: { uuid: 'a' } }, { x: 3, y: 0, z: 0, yaw: 1, hM: 1.6, activity: 'cafe_break', npc: { uuid: 'b' } }], true);
   const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 8 && added[7].name === 'npc-breath' && added[7].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
   {
