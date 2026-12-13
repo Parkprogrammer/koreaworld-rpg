@@ -2,6 +2,7 @@
 // 기준(기상청, 환경부 특보 기준을 지금 값으로 어림, 지속 시간 조건은 뺌, 단순화):
 //  heatX 체감 35 이상(폭염경보), heat 체감 33 이상(폭염주의보): 10~18시
 //  cold 기온 -12 이하(한파주의보 아침 최저 기준), snow 시간당 눈 1 cm 이상(대설, 추정), dust PM2.5 75 이상(초미세먼지 주의보), dust10 PM10 150 이상(미세먼지 주의보, 황사 때 주로),
+//  ozone 오존 236 ㎍/㎥ 이상(오존주의보 1시간 0.12 ppm을 25도 기준으로 바꾼 값, 오후 11~18시),
 //  rain 시간당 비 20 mm 이상(호우주의보 3시간 60 mm를 한 시간 몫으로, 추정), wind 풍속 14 m/s 이상(강풍주의보 육상 기준)
 export const ALERTS = [
   ['heatX', W => W.feelsC >= 35, [10, 18]],
@@ -10,6 +11,7 @@ export const ALERTS = [
   ['snow', W => W.liveData?.snowCm >= 1, [0, 24]],
   ['dust', W => W.liveData?.pm25 >= 75, [7, 21]],
   ['dust10', W => W.liveData?.pm10 >= 150, [7, 21]],
+  ['ozone', W => W.liveData?.o3 >= 236, [11, 18]],
   ['rain', W => W.liveData?.precipMm >= 20, [0, 24]],
   ['wind', W => W.liveData?.windSpeedMs >= 14, [0, 24]],
 ];

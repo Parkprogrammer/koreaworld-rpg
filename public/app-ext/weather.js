@@ -157,7 +157,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const tmr = ctrl ? setTimeout(() => ctrl.abort(), 3200) : null;
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
-      const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
+      const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5,ozone`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
       const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover,apparent_temperature,precipitation&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
       const js = await res.json(), cur = js?.current;
@@ -177,7 +177,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       liveData.updatedAt = Date.now();
       const c = liveData.weatherCode;
       const air = (await aq)?.current, num = v => (typeof v === 'number' ? v : null);
-      liveData.pm25 = num(air?.pm2_5); liveData.pm10 = num(air?.pm10);
+      liveData.pm25 = num(air?.pm2_5); liveData.pm10 = num(air?.pm10); liveData.o3 = num(air?.ozone); /* 오존 ㎍/㎥ (안전안내문자 오존주의보) */
       const want = liveMode(cur, c, liveData.windSpeedMs, liveData);
       if (autoMode === null || mode === autoMode) {
         // 미세먼지 때문에 뿌옇게 바뀌는 순간 한 번만 알린다 (안개 코드 45, 48이면 그냥 안개)

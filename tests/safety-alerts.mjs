@@ -33,3 +33,10 @@ assert.deepEqual(pickAlerts(W({}, { pm10: 180, pm25: 80 }), 12), ['dust']);
 assert.deepEqual(pickAlerts(W({}, { pm10: 180 }), 12, ['dust']), []);
 { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_dust10]); }
 console.log('safety-alerts dust10 ok');
+// 오존주의보(1시간 0.12 ppm, 약 236 ㎍/㎥): 오후 11~18시만
+assert.deepEqual(pickAlerts(W({}, { o3: 250 }), 15), ['ozone']);
+assert.deepEqual(pickAlerts(W({}, { o3: 200 }), 15), []);
+assert.deepEqual(pickAlerts(W({}, { o3: 250 }), 9), [], '오전');
+{ const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_ozone]); }
+assert.match(fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'), /current=pm10,pm2_5,ozone`[^]*liveData\.o3 = num\(air\?\.ozone\)/);
+console.log('safety-alerts ozone ok');
