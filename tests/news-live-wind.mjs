@@ -46,4 +46,8 @@ for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t
   assert.equal(fmt(t[1], { s: '대구', o: '0.131' }), '오존주의보 수준, 지금 대구 오존 0.131 ppm');
   assert.match(src, /else if \(live && L\.o3 >= 236 && h >= 11 && h < 18\) k = 'wxOzone';/);
   assert.match(src, /o: live \? \(\(L\.o3 \?\? 0\) \/ 1963\)\.toFixed\(3\) : ''/); }
+// 12. 도로 살얼음(weather.icy, 실황, 5~10시)
+{ const t = find('wxIcy'); assert.ok(t && en[t[1]] && en[t[2]], 'wxIcy en'); assert.doesNotMatch(t.join(' '), /한강/);
+  assert.equal(fmt(t[1], { s: '강원', c: -3 }), '출근길 살얼음 주의, 지금 강원 기온 -3도');
+  assert.match(src, /else if \(live && W\.icy && h >= 5 && h < 10\) k = 'wxIcy';/); }
 console.log('news-live-wind OK');

@@ -178,7 +178,8 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     else if (live && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6) && c >= 25) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
     // 강풍: 실황 풍속이 기상청 강풍주의보 기준(육상 14 m/s)에 닿으면 (놀이 날씨 바람 모드만으로는 내지 않음)
     else if (live && L.windSpeedMs >= WIND_WARN) k = 'wxWind';
-    else if (live && L.o3 >= 236 && h >= 11 && h < 18) k = 'wxOzone'; /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
+    else if (live && L.o3 >= 236 && h >= 11 && h < 18) k = 'wxOzone';
+    else if (live && W.icy && h >= 5 && h < 10) k = 'wxIcy'; /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
     wx.gen = wxGen(wx, k);
     if (!k) return (wx.cur = null);
     const R0 = region(), inSeoul = R0[0] === '서울', tx = (!live && T[k + 'G']) || T[k], spots = !/^wx(Rain|Snow)/.test(k) ? null : !inSeoul ? [[R0[0] + ' ' + R0[1], 0, 0]] : k.startsWith('wxRain') ? J.flood : J.icy;
@@ -186,7 +187,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const sp = spots?.[hs(K.key + k) % spots.length];
     const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
     const [x, z] = !sp ? [] : inSeoul ? toXZ(sp[1], sp[2]) : [R0[2], R0[3]];
-    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : 1, p: 3, live: 1 });
+    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' ? .9 : 1, p: 3, live: 1 });
   }
   // 실황(그 자리 실제 날씨)을 받은 곳에서는 그 시도의 놀이용 지역 특보(korea.json wx 확률)를 내지 않음: 실제로는 맑은데 폭염,호우 특보가
   // 뜨는 엇갈림을 막는다. 그 시도 특보는 weatherEvent(실황)가 맡고, 다른 시도 특보는 그대로
