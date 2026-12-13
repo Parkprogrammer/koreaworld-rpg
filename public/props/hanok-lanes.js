@@ -25,6 +25,8 @@ export const HERO_QUARTERS = [['jeonju', 35.8140, 127.1530, 420, /^palace-kr-(?:
 export const GYEONGJU_HERO_QUARTERS = [['gyochon', 35.8296, 129.2153, 260, /^palace-kr-hanok-gyochon-\d+$/], ['hwangnam', 35.8368, 129.2112, 380, /^palace-kr-hanok-hwangnam-\d+$/]];
 const HQS = [...HERO_QUARTERS, ...GYEONGJU_HERO_QUARTERS];
 export const SHOP_D = 8, SHOP_W = 4.2;
+// 흙길 구역(골목 바닥을 자갈 대신 다진 흙색으로): 민속 마을 하회
+export const DIRT_Q = new Set(['hahoe']);
 export const GATE_A = 30, LANT = 15;
 // 경주 고분, 포항 영일대(public/props/heritage-sites.js)도 이 층이 같이 만듦(번들 그대로)
 import { make as makeHeritage } from './heritage-sites.js';
@@ -38,7 +40,7 @@ export function make(L) {
   // src/worker-tables.js ROAD_Y
   const RY = [0.115, 0.110, 0.105, 0.100, 0.095, 0.090, 0.075, 0.065, 0.060];
   // 먹기와색 = public/props/hanok-roofs.js GIWA
-  const GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
+  const GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const quartersOf = O => QUARTERS.map(([id, la, lo, r]) => ({ id, x: (lo - O.lon) * O.kx, z: -(la - O.lat) * O.kz, r }));
   const quarterAt = (Q, x, z) => Q.find(q => Mhypot(x - q.x, z - q.z) <= q.r) || null;
@@ -97,7 +99,8 @@ export function make(L) {
           if (rd(cx, cz, 0, 3)) continue;
           const top = s => { const px = ax + ux * s, pz = az + uz * s; return Mmax(H(px, pz), H(px + nx * hw, pz + nz * hw), H(px - nx * hw, pz - nz * hw)) + ry; };
           const y0 = top(s0), y1 = top(s1), t = 0.94 + 0.12 * hash(Math.round(cx * 2), Math.round(cz * 2));
-          box(cx, (y0 + y1) / 2 - 0.15, cz, yaw, [r.w, 0.3, s1 - s0 + 0.2], GRAVEL.map(v => v * t), -Matan2(y1 - y0, s1 - s0));
+          // 하회(민속 마을, gpu-a shots-1215-a)는 다진 흙길 색, 다른 마을은 자갈
+          box(cx, (y0 + y1) / 2 - 0.15, cz, yaw, [r.w, 0.3, s1 - s0 + 0.2], (DIRT_Q.has(q.id) ? DIRT : GRAVEL).map(v => v * t), -Matan2(y1 - y0, s1 - s0));
           st.gravel++;
         }
         // 돌담 조각(양쪽)

@@ -320,9 +320,10 @@ def g_prof(t):
     return 0.52 * t + 0.48 * t * t
 
 
-def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0.3, japsang=0, plain=False, gable_inset=0.4):
+def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0.3, japsang=0, plain=False, gable_inset=0.4, lift=None):
     """W×D 처마 외곽, ye 처마 높이(가운데), yr 용마루 높이. kind: paljak, ujingak, matbae, pyramid."""
-    lift = min(1.6, 0.045 * W + 0.15) if kind != 'matbae' else 0.12
+    # lift: 추녀 끝 솟음(m). 주지 않으면 궁궐 비례, 민가(minga)는 낮게 준다
+    if lift is None: lift = min(1.6, 0.045 * W + 0.15) if kind != 'matbae' else 0.12
     bowL = 0.02 * W if kind != 'matbae' else 0.0
     bowS = 0.02 * D
     if kind == 'paljak':
@@ -821,6 +822,167 @@ def building(b, r, idx_total):
     return yr
 
 
+# ── 민가(초가, 기와 민가): 민속 마을(prepare_palaces FOLK_VILLAGE, 안동 하회) 집. 궁궐 부속채(장대석 기단, 계단, 석간주 기둥, 살창 문,
+# 단청 띠, 높은 팔작) 대신 낮은 토석 기단, 댓돌 하나, 칠 안 한 네모 기둥, 흙벽(기와집은 회벽), 종이 바른 작은 문,창,
+# 둥근 초가지붕(볏짚 이엉, 우진각 둥근 꼴) 또는 낮은 민가 기와지붕. 초가,기와 가름과 모든 치수는 일반 민가 비례 추정(실측 아님)
+C_THATCH = 0x9f8b63     # 묵은 볏짚 이엉
+C_THATCH_R = 0x7d6a48   # 용마름(용구새)
+C_EARTH_W = 0xa98d66    # 흙벽
+C_LIME_W = 0xddd3c0     # 회벽(기와 민가)
+C_POST = 0x6e5a44       # 칠 안 한 기둥,도리
+C_PAPER = 0xe6dfcc      # 창호지
+C_FRAME = 0x4f3f30      # 문살,문틀
+C_PLINTH = 0x8a8072     # 토석 기단 옆(막돌)
+C_PLINTH_T = 0x96836a   # 기단 윗면(다진 흙)
+C_STEP = 0x6f6b64       # 댓돌
+
+
+def folk_tiled(b):
+    """기와 민가 여부(추정): 큰 집(본채 100 m² 이상)은 기와, 55 m² 이상은 osm id 해시로 4채 중 1채, 나머지 초가."""
+    a = b['area']
+    hsh = (sum(ord(c) * (i + 7) for i, c in enumerate(str(b['osm']))) % 997) / 997
+    return a >= 100 or (a >= 55 and hsh < 0.25)
+
+
+def thatch_roof(F, A, B, ye, H, seed):
+    """둥근 초가지붕: 처마 반폭 A(u, 긴 쪽) x B(v). 고리 s(1 처마 -> 0 용마루)마다 초타원(p=4) 둘레, 높이 ye + H (1 - s²)^0.6.
+    처마 끝은 0.32 m 두께로 자르고 밑면은 벽선까지. 이엉 결: 둘레 칸마다 색 조금씩 다르게(경사 따라 줄)."""
+    L = max(0.0, A - B)
+    K, M, p = 3, 12, 4.0
+    def ring(s):
+        a, bb = L + B * s, B * s
+        out = []
+        for m in range(M):
+            th = 2 * math.pi * (m + 0.5) / M
+            c, sn = math.cos(th), math.sin(th)
+            out.append((a * math.copysign(abs(c) ** (2 / p), c), bb * math.copysign(abs(sn) ** (2 / p), sn)))
+        return out
+    ss = [1.0, 0.7, 0.4, 0.12]
+    rings = [(ring(s), ye + H * (1 - s * s) ** 0.6) for s in ss]
+    def col(m, k):
+        t = 0.9 + 0.16 * (((m * 37 + seed) % 11) / 10) - 0.03 * k / K
+        c = lin(C_THATCH)
+        return (c[0] * t, c[1] * t, c[2] * t, 1.0)
+    for k in range(len(rings) - 1):
+        (r0, y0), (r1, y1) = rings[k], rings[k + 1]
+        for m in range(M):
+            n = (m + 1) % M
+            ATL.poly([F.p(r0[m][0], y0, r0[m][1]), F.p(r0[n][0], y0, r0[n][1]), F.p(r1[n][0], y1, r1[n][1]), F.p(r1[m][0], y1, r1[m][1])],
+                     col(m, k), None, (0, 1, 0), smooth=True)
+    # 꼭대기 덮개(마지막 고리 안)
+    rt, yt = rings[-1]
+    ATL.poly([F.p(u, yt, v) for u, v in rt], col(0, K), None, (0, 1, 0), smooth=True)
+    # 처마 두께(바깥 고리 아래로 0.32 m)와 밑면(바깥 고리 다각형 하나)
+    r0, y0 = rings[0]
+    edge = tuple(c * 0.72 for c in lin(C_THATCH)[:3]) + (1.0,)
+    for m in range(M):
+        n = (m + 1) % M
+        nu, nv = (r0[m][0] + r0[n][0]) / 2, (r0[m][1] + r0[n][1]) / 2
+        ATL.poly([F.p(r0[m][0], y0 - 0.32, r0[m][1]), F.p(r0[n][0], y0 - 0.32, r0[n][1]), F.p(r0[n][0], y0, r0[n][1]), F.p(r0[m][0], y0, r0[m][1])],
+                 edge, None, F.d(nu, nv), smooth=True)
+    ATL.poly([F.p(u, y0 - 0.32, v) for u, v in r0], tuple(c * 0.55 for c in lin(C_THATCH)[:3]) + (1.0,), None, (0, -1, 0))
+    # 용마름: 용마루 따라 낮은 둥근 띠(상자)
+    top = ye + H
+    if L > 0.3:
+        box(F, -L - 0.05, L + 0.05, -0.2, 0.2, top - 0.1, top + 0.12, C_THATCH_R, top=True)
+    return top + 0.12
+
+
+def minga(b, r):
+    W, D = r['w'], r['d']
+    F = Frame(r['x'], r['z'], r['a'])
+    front = r.get('f', 1)
+    gmin, gmax = b['g0'], b['g1']
+    tiled = folk_tiled(b)
+    # 벽선: 외곽(지붕 처마 끝 근사)에서 처마만큼 안쪽, 아주 작은 헛간도 2 x 1.6 m 이상
+    e = 0.75 if not tiled else min(1.1, max(0.8, 0.13 * D))
+    Wc, Dc = max(2.0, W - 2 * e), max(1.6, D - 2 * e)
+    # 토석 기단: 낮고 벽선 밖 0.45 m, 비탈이면 막돌 축대가 아래까지(위가 다진 흙)
+    hp = 0.32 if not tiled else 0.5
+    floor = gmax + hp
+    ws, ds = Wc / 2 + 0.45, Dc / 2 + 0.45
+    box(F, -ws, ws, -ds, ds, gmin - 0.6, floor, C_PLINTH, 'plaster', tile=3.0, topcol=C_PLINTH_T, topreg='plaster')
+    # 댓돌: 앞쪽 가운데 기단 위 넓적한 돌 하나
+    sv = front * (Dc / 2 + 0.24)
+    box(F, -0.55, 0.55, sv - 0.2, sv + 0.2, floor, floor + 0.14, C_STEP, sides=(1, 0, 1, 1) if front > 0 else (0, 1, 1, 1))
+    # 비탈 아래쪽 앞이면 기단 앞에 막돌 디딤 하나 더
+    if floor - gmin > 0.6:
+        sv2 = front * (ds + 0.3)
+        box(F, -0.6, 0.6, sv2 - 0.3, sv2 + 0.3, gmin - 0.3, gmin + (floor - gmin) * 0.5, C_STEP, 'plaster', tile=2.0)
+    # 벽: 기단 위 벽높이(초가 2.0 m, 기와 2.4 m), 흙벽 또는 회벽. 기와집은 앞에 툇마루(깊이 0.9 m, 기둥은 앞선)
+    hw = 2.0 if not tiled else min(2.6, 2.3 + 0.03 * Dc)
+    porch = 0.9 if tiled and Dc >= 4.6 else 0.0
+    wv0, wv1 = -Dc / 2, Dc / 2
+    if porch:
+        if front > 0: wv1 -= porch
+        else: wv0 += porch
+    wall_c = C_LIME_W if tiled else C_EARTH_W
+    box(F, -Wc / 2, Wc / 2, wv0, wv1, floor, floor + hw, wall_c, 'plaster', tile=2.5, top=False)
+    if porch:  # 툇마루 마루판
+        pv0, pv1 = (wv1, Dc / 2) if front > 0 else (-Dc / 2, wv0)
+        box(F, -Wc / 2, Wc / 2, pv0, pv1, floor, floor + 0.42, C_FLOOR, 'white', topreg='floorwood', topcol=C_WHITE)
+    # 기둥(네모, 칠 안 함): 칸 2.4 m 안팎, 앞,뒤 줄 + 양 옆 끝. 벽면에서 0.04 m 나옴
+    nb = max(1, round(Wc / 2.4))
+    us = [-Wc / 2 + Wc * i / nb for i in range(nb + 1)]
+    pr = 0.1 if not tiled else 0.12
+    fv = Dc / 2 if front > 0 else -Dc / 2
+    bvv = -fv
+    # 기둥은 벽에서 0.04 m 나온 면(가운데 기둥 바깥면 하나, 모서리 기둥 두 면)
+    for u in us:
+        for v in (fv, bvv):
+            sv_ = 1 if v > 0 else -1
+            vo = v + sv_ * 0.04
+            ATL.poly([F.p(u - pr, floor, vo), F.p(u + pr, floor, vo), F.p(u + pr, floor + hw, vo), F.p(u - pr, floor + hw, vo)], C_POST, None, F.d(0, sv_))
+            if u in (us[0], us[-1]):
+                su = 1 if u > 0 else -1
+                uo = u + su * 0.04
+                ATL.poly([F.p(uo, floor, v - pr), F.p(uo, floor, v + pr), F.p(uo, floor + hw, v + pr), F.p(uo, floor + hw, v - pr)], C_POST, None, F.d(su, 0))
+    # 도리,인방: 벽 위 둘레 띠, 문 높이 아래 인방(앞면)
+    box(F, -Wc / 2 - 0.06, Wc / 2 + 0.06, -Dc / 2 - 0.06, Dc / 2 + 0.06, floor + hw - 0.2, floor + hw, C_POST, top=False)
+    # 창호: 앞 벽(툇마루면 안쪽 벽) 칸마다 가운데 칸들은 외여닫이 종이문, 양끝 칸은 작은 봉창. 뒤 벽은 두 칸에 하나 작은 창
+    wf = (wv1 if front > 0 else wv0) + front * 0.03
+    for i in range(nb):
+        uc = (us[i] + us[i + 1]) / 2
+        bw = us[i + 1] - us[i]
+        door = 0 < i < nb - 1 or nb <= 2
+        if door:
+            dw, y0, y1 = min(0.85, bw * 0.45), floor + (0.42 if porch else 0.05), floor + min(hw - 0.3, 1.75)
+        else:
+            dw, y0, y1 = min(0.6, bw * 0.35), floor + 0.8, floor + 1.35
+        # 문틀(어두운 판, 종이보다 0.06 m 크게) + 창호지 + 가운데 가로 살 하나(띠살 근사), 모두 벽에서 조금씩 나온 판
+        def fq(x0, x1, ya, yb, off, c):
+            ATL.poly([F.p(x0, ya, wf + front * off), F.p(x1, ya, wf + front * off), F.p(x1, yb, wf + front * off), F.p(x0, yb, wf + front * off)], c, None, F.d(0, front))
+        fq(uc - dw / 2 - 0.06, uc + dw / 2 + 0.06, y0 - 0.06, y1 + 0.06, 0.02, C_FRAME)
+        fq(uc - dw / 2, uc + dw / 2, y0, y1, 0.035, C_PAPER)
+        ym = (y0 + y1) / 2
+        fq(uc - dw / 2, uc + dw / 2, ym - 0.025, ym + 0.025, 0.045, C_FRAME)
+    wb = (-Dc / 2 if front > 0 else Dc / 2) - front * 0.03
+    for i in range(0, nb, 2):
+        uc = (us[i] + us[i + 1]) / 2
+        y0, y1 = floor + 0.9, floor + 1.4
+        ATL.poly([F.p(uc - 0.3, y0, wb - front * 0.01), F.p(uc + 0.3, y0, wb - front * 0.01), F.p(uc + 0.3, y1, wb - front * 0.01), F.p(uc - 0.3, y1, wb - front * 0.01)],
+                 C_PAPER, None, F.d(0, -front))
+    # 지붕
+    yw = floor + hw
+    if tiled:
+        rw, rd = Wc + 2 * e, Dc + 2 * e
+        rk = 'matbae' if rw > 1.3 * rd else 'paljak'
+        ye = yw + 0.15
+        # 지붕 높이 상한 2.6 m: 넓은 덩어리 외곽(ㅁ자 집 한 조각 등, 하회 hh4)에 0.36 rd 를 그대로 주면 궁궐처럼 높고 가파른 팔작이 됨
+        yr = ye + min(2.6, 0.36 * rd)
+        soff = min(0.45, (e + 0.4) / (rd / 2))
+        roof(F, rw, rd, ye, yr, rk, tint=C_GIWA, ridge=True, soffit_to=soff, japsang=0, plain=True, lift=0.35 if rk == 'paljak' else None)
+        top = yr
+    else:
+        A, B = Wc / 2 + 0.7, Dc / 2 + 0.7
+        H = min(2.4, max(1.3, 0.5 * B))
+        top = thatch_roof(F, A, B, yw - 0.1, H, sum(ord(c) for c in str(b['osm'])) % 11)
+    add_coll(F, -ws, ws, -ds, ds, top)
+    if W * D > 150:
+        FAR.append(('b', r['x'], gmin, r['z'], Wc, yw - gmin, Dc, -r['a']))
+    return top
+
+
 def xg_of(kind, W, D):
     return {'paljak': max(0.8, W / 2 - D * 0.5 * 0.62), 'ujingak': max(0.4, W / 2 - D / 2 * 0.9), 'pyramid': 0.2}.get(kind, W / 2)
 
@@ -1128,7 +1290,7 @@ def run(pid, atlas_img, giwa_img):
             if b['kind'] == 'raised':
                 rects = [max(rects, key=lambda r: r['w'] * r['d'])]
             for r in rects:
-                top = max(top, building(b, r, len(rects)))
+                top = max(top, minga(b, r) if b.get('folk') else building(b, r, len(rects)))
         except Exception as ex:  # 한 동 실패가 전체를 막지 않게
             print('skip', b['name'], ex)
     walls(data)
