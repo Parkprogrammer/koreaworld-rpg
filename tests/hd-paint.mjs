@@ -138,6 +138,19 @@ for (const start of [445,470]) {
   if (start===445) lanes.unshift([103,445,103,470,503,212]);
   checkDash(road,lanes,(_,z)=>z>=470 ? z-495 : null);
 }
+// One through stripe spans two seams. Keep both 40 m halos at true
+// scale and fit the 2 m residual into the 350 m between them. A worker
+// that sees only the second seam must agree with the middle worker.
+{
+  const cuts=[-6,8,58,108,158,208,258,308,358,408,458,496,515,550];
+  const lanes=cuts.slice(1).map((z,i)=>[103,cuts[i],103,z,503,212]);
+  checkDash(build(),lanes,(_,z)=>z+6+2*Math.max(0,z-58)/350);
+  for (const strip of [lanes,lanes.slice(-3)]) {
+    const road=build();
+    for (let i=2; i<road.pos.length; i+=3) road.pos[i]+=400;
+    checkDash(road,strip,(_,z)=>z>=458 ? z-496 : null);
+  }
+}
 const bridge=build();
 for (let i=0;i<bridge.detail.length;i++) if (bridge.detail[i]>=10) bridge.detail[i]|=8;
 const prev=structuredClone(bridge);

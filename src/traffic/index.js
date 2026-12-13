@@ -2173,7 +2173,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         // 우회전 합류에서는 이미 교차로를 통과 중인 직진차가 현재 시선 뒤에
         // 있어도 외측 차로를 선점한다. 차체가 꺾이기 전에 합류점 앞에 여유를 둔다.
         if (!o.kind && ag.turn === 2 && ag.edge !== o.ref.edge && o.ref.edge?.v === ag.edge.v &&
-            !o.ref.turn && o.ref.bx >= 0 && o.ref.bt < ag.bt && ag.lane === o.ref.lane) {
+            !o.ref.turn && o.ref.bx >= 0 && o.ref.bt < ag.bt && ag.nx && ag.nx === o.ref.nx &&
+            pickLane(ag,ag.nx,1) === pickLane(o.ref,ag.nx,1)) {
           const left = ag.edge.L - m[0], om = o.ref.motion;
           const front = o.ref.edge.L - om[0] - o.ref.len * .5;
           if (left > ag.len * .5 && left < 25 && front < Mmax(7, om[1] * 2.2)) {
