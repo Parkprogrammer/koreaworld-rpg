@@ -101,3 +101,12 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)\)/);
   console.log('[PASS] seasonal street food');
 }
+// 영화 관람권: 평일 14,000원, 주말과 공휴일 15,000원 (J.dayPrice, 가게 카드 buy)
+{
+  const tk = J.menu.cinema.find(r => r[0] === '영화 관람권');
+  assert.equal(tk[1], 15000); assert.equal(J.dayPrice['영화 관람권'].wd, 14000);
+  const price = t => J.dayPrice['영화 관람권'][dayType(t)] ?? tk[1];
+  assert.equal(price(Date.parse('2027-03-03T03:00:00Z')), 14000); assert.equal(price(Date.parse('2027-03-06T03:00:00Z')), 15000); assert.equal(price(Date.parse('2027-03-01T03:00:00Z')), 15000, '3/1 holiday');
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const dayPrice = \(name, n\) => J\.dayPrice\?\.\[name\]\?\.\[dayType\(\)\] \?\? n;/);
+  console.log('[PASS] cinema weekday price');
+}
