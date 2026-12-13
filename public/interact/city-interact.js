@@ -349,7 +349,7 @@ export async function createCityInteract(g) {
       work.record();
       g.npc?.()?.advClock?.(Math.round((L.back - h) * 60));
       g.toast(fmt(globalThis.__i18n?.tr?.(T.jobsDone) ?? T.jobsDone, { n: n.toLocaleString(), w: L.wage.toLocaleString(), f: f.toLocaleString(), e: e.toLocaleString() }));
-      if (g.weather?.()?.feelsC >= L.heatRest[0]) g.toast(T.jobsHeat); /* 폭염작업 휴식(산업안전보건기준에 관한 규칙, 2025-07-17): 체감 33도 이상이면 2시간마다 20분 쉼, 일당은 그대로 */
+      if (g.weather?.()?.feelsC >= L.heatRest[0]) g.toast(T.jobsHeat); else if (g.weather?.()?.feelsC <= L.coldStart[0]) g.toast(T.jobsCold); /* 한파(체감 -12도 이하): 현장 일은 9시부터(freight.js COLD_SHIFT와 같음), 끝 시각과 일당은 그대로(단순화) */ /* 폭염작업 휴식(산업안전보건기준에 관한 규칙, 2025-07-17): 체감 33도 이상이면 2시간마다 20분 쉼, 일당은 그대로 */
       return true;
     }]);
     return show(c.icon + ' ' + c.name, '', rows, link);
