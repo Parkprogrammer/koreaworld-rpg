@@ -45,3 +45,9 @@ console.log('safety-alerts ozone ok');
   assert.match(ph2, /current=pm10,pm2_5,ozone`/); assert.match(ph2, /\[59, 177, 295\]\.findIndex/); assert.match(ph2, /o3Row\(a\.ozone\)/);
   for (const [ppm, ug] of [[.03, 59], [.09, 177], [.15, 295]]) assert.ok(Math.abs(ppm * 1963 - ug) < 1, ppm);
   assert.ok(T.o3); console.log('safety-alerts phone ozone ok'); }
+// 도로 살얼음(weather.icy: 젖거나 눈 쌓인 길 + 실황 0도 이하): 아침 5~10시
+assert.deepEqual(pickAlerts(W({ icy: true }), 7), ['icy']);
+assert.deepEqual(pickAlerts(W({ icy: true }), 14), [], '낮');
+assert.deepEqual(pickAlerts(W({ icy: false }), 7), []);
+assert.ok(T.al_icy); { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_icy]); }
+console.log('safety-alerts icy ok');
