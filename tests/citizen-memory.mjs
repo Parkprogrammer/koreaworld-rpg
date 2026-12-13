@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { citizenMemory, exchangeNews, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
+import { memoryStorage } from '../public/npc/memory-storage.js';
+import { recallLine } from '../public/npc/memory-lines.js';
+import { SocialEngine } from '../public/npc/core.js';
+
+const j = citizenMemory();
+const [a,b,c,d,e] = ['Min','Jun','Sun','Yu','Ha'].map((displayName,i) => ({
+  uuid:'census:'+i, displayName, age:28, occupation:'student', districtShort:'Mapo', anchors:{home:{lat:37,lon:127}}
+}));
+const social = new SocialEngine({journal:j});
+const text = 'Moonlight market';
+social.injectTopic(a,text,{now:100});
+const agents = [b,a].map((npc,x) => ({npc,x,z:0,activity:'walk'}));
+social.stepSocialTick({agents,now:1,wallNow:101,rng:()=>0});
+const news = j.heard(b.uuid,101);
+assert.equal(news.via,a.displayName);
+assert.ok(recallLine('who told you?',false,null,news,101).includes(a.displayName));
+assert.ok(!recallLine('rumor?',false,null,j.heard(e.uuid,101),101).includes(text));
+assert.equal(exchangeNews(j,a,b,102),null);
+assert.equal(exchangeNews(j,c,b,103).r.hops,2);
+const restored = citizenMemory(JSON.parse(JSON.stringify(j.snapshot())));
+assert.deepEqual(restored.snapshot(),j.snapshot());
+assert.equal(exchangeNews(restored,c,d,104).r.hops,3);
+assert.equal(exchangeNews(restored,d,e,105),null);
+assert.equal(restored.heard(d.uuid,100+TTL),undefined);
+assert.equal(restored.active(100+TTL),null);
+
+const events = new EventTarget();
+let saves=0, queued=0, snapshot;
+events.requestIdleCallback=()=>++queued;
+events.cancelIdleCallback=()=>{};
+const store=memoryStorage('test',()=>snapshot,(_,s)=>{snapshot=s;saves++},events);
+const local=store.reload();
+for (const at of [100,200,60200]) local.apply({type:'talk',id:a.uuid,at,place:at > 60000 ? 'Jongno' : 'Mapo',text:'private'});
+assert.equal(local.recall(a.uuid).visits,2);
+assert.ok(recallLine('',true,local.recall(a.uuid),null,122200).includes('Jongno'));
+assert.ok(recallLine('remember me?',false,local.recall(a.uuid),null,60201).includes('Mapo'));
+assert.equal(queued,1);
+assert.equal(saves,0);
+events.dispatchEvent(new Event('koop:body-save'));
+assert.equal(saves,1);
+assert.ok(!JSON.stringify(snapshot).includes('private'));
+assert.equal(store.reload().recall(a.uuid).visits,2);
+snapshot=null;
+assert.equal(store.reload().recall(a.uuid),undefined);
+store.dispose();
+for(let i=0;i<10000;i++) j.apply({type:'talk',id:'p'+i,at:i+1,place:'Seoul'});
+assert.equal(j.snapshot().people.length,MAX_PEOPLE);
+assert.equal(j.recall('p0'),undefined);
+console.log('Citizen memory, rumour relay, storage and bounds passed');

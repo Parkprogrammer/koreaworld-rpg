@@ -1,3 +1,5 @@
+import { memoryStorage } from './memory-storage.js';
+import { exchangeNews } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace } from './pace.js';
 import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
@@ -55,7 +57,8 @@ export function createNpcManager(
 
   let lastLow = false;
   const batches = [], slots = new Map(), guMap = new Map(), guC = [], subPts = [], hubPts = [], chunkNets = new Map(), liveAct = new Map(), liveCr = new Map();
-  const social = new SocialEngine(), memMap = new Map(), chatMap = new Map(), pAff = new Map(), hvr = [0, 0];
+  const historyStore = memoryStorage(KEY + '.citizen-memory',ldJ,svJ);
+  const social = new SocialEngine({journal:historyStore.reload()}), memMap = new Map(), chatMap = new Map(), pAff = new Map(), hvr = [0, 0];
   let guests = [], guestOnly = false; const hide = new Set(); let nearAv = null, nearP = null;
   const o3 = new THREE.Object3D(), tmpCol = new THREE.Color(), accCol = new THREE.Color(), tmpV = new THREE.Vector3();
   o3.rotation.order = 'YXZ';
@@ -72,8 +75,8 @@ export function createNpcManager(
 
   const el = id => drawerEl.querySelector('#ni-' + id), H = (id, s) => { const x = el(id); if (x) x.innerHTML = s; }, f = (i, v) => fmtTpl(ui.f[i], v);
   const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; return h != null && +h >= 0 ? +h % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5); };
-  const actIds = () => active.map(a => a.npc.uuid), noOcc = n => n.occupation === NID[12], occOf = n => (noOcc(n) ? ui.rd.res : n.occupation);
-  const findAg = u => active.find(a => a.npc.uuid === u), findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u);
+  const actIds = () => active.concat(crowd.filter(a => a.npc?.npc_id)).map(a => a.npc.uuid), noOcc = n => n.occupation === NID[12], occOf = n => (noOcc(n) ? ui.rd.res : n.occupation);
+  const findAg = u => active.find(a => a.npc.uuid === u) || (u?.startsWith?.('census:') && crowd.find(a => a.npc.uuid === u)), findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u);
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
 
   const getMem = n => memMap.get(n.uuid) || (() => {
@@ -81,6 +84,7 @@ export function createNpcManager(
     for (const [tpl, dt, imp, k] of ui.mi) if (an[k]) addMem(ms, fmtTpl(tpl, [an[k].label, n.housing_type, n.family_type, n.occupation, h]), now - dt, imp, an[k].lat, an[k].lon, [an[k].label]);
     for (const [u, k] of (n.rel || []).slice(0, 2)) { const o = findNpc(u); o && addMem(ms, fmtTpl(ui.rl[k], [o.displayName, (k === 'c' ? an.work : k === 'n' ? an.home : an.leisure)?.label || an.home.label]), now - 9e5, .7, null, null, ['rel']); }
     for (const e of saved[n.uuid]?.m || []) addMem(ms, ...e);
+    if (memMap.size >= 512) memMap.delete(memMap.keys().next().value);
     return memMap.set(n.uuid, ms), ms;
   })();
 
@@ -97,7 +101,7 @@ export function createNpcManager(
     const sy = swA(x, z, 2);
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8;
   });
-  const track = n => { if (!n?.plan || isKid(n) || trk?.n === n) return; const o = trk && findAg(trk.n.uuid); if (o) o._g = 0; trk = { n }; trkT = 9; };
+  const track = n => { if (!n?.plan || n.npc_id || isKid(n) || trk?.n === n) return; const o = trk && findAg(trk.n.uuid); if (o) o._g = 0; trk = { n }; trkT = 9; };
   const aim = (a, g = trk?.a && [toX(trk.a.lon), toZ(trk.a.lat)]) => {
     if (!a?.pts || !g) return;
     const P = a.pts, k = P.length - 2; a._g = g;
@@ -116,8 +120,24 @@ export function createNpcManager(
 
   const swFor = (n, h, w, z = 0, g = 0) => computeSpawnWeight(n, mkO(27, [h, w, z, g, social.activeTopic]));
   function stepSocialNow(maxDistM = 4.6, cooldownSec = 26) {
-    if (!ready || active.length < 2) return [];
-    const { encounters } = social.stepSocialTick({ ...mkO(28, [active, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: Date.now() });
+    if (!ready) return [];
+    // Existing encounter pass, with at most four extra pedestrians. Prioritize
+    // a carrier so a shared story can cross between census and named actors.
+    const nearby = [];
+    const topic = social.activeTopic;
+    if (topic) for (const a of crowd) {
+      if (a.npc?.npc_id && !a.ab && social.hasTopic(a.npc.uuid,topic)) {
+        nearby.push(a);
+        if (nearby.length === 2) break;
+      }
+    }
+    if (topic) for (const a of crowd) {
+      if (a.npc?.npc_id && !a.ab && !nearby.includes(a)) nearby.push(a);
+      if (nearby.length === 4) break;
+    }
+    const actors = nearby.length ? nearby.concat(active) : active;
+    if (actors.length < 2) return [];
+    const { encounters } = social.stepSocialTick({ ...mkO(28, [actors, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: Date.now() });
     for (const e of encounters) {
       e.sp.talkT = e.li.talkT = 5.4; e.sp.w = e.li; e.li.w = e.sp;
       e.sp.say = e.reply.length > 36 ? e.reply.slice(0, 35) + '…' : e.reply; e.li.say = '';
@@ -543,7 +563,12 @@ export function createNpcManager(
   const seenKey = KEY + '.seen', seen = ldJ(seenKey, {});
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
-  addEventListener('koop:body', () => {
+  function changeBody() {
+    social.journal = historyStore.reload();
+    social.feed.length = 0;
+    social.edges.clear();
+    social._cd.clear();
+    social.topics.clear();
     for (const k of Object.keys(saved)) delete saved[k]; Object.assign(saved, ldJ(memKey, {}));
     for (const k of Object.keys(seen)) delete seen[k]; Object.assign(seen, ldJ(seenKey, {}));
     for (const k of Object.keys(deeds)) delete deeds[k]; Object.assign(deeds, ldJ(deedKey, {})); for (const k of Object.keys(rep)) delete rep[k]; Object.assign(rep, ldJ(repKey, {})); /* 내가 한 일과 동네 소문도 몸마다 */
@@ -551,7 +576,8 @@ export function createNpcManager(
     for (const [u, v] of Object.entries(saved)) { pAff.set(u, v.a || 0); chatMap.set(u, (v.c || []).map(m => ({ ...m, o: 1 }))); }
     for (const [u, v] of Object.entries(seen)) if (v[0] >= 3 && !(pAff.get(u) > .1)) pAff.set(u, .12);
     wanted.clear(); // 수배는 일을 저지른 몸의 것이다. 다른 몸으로 옮기면 경찰이 쫓을 사람이 아니다 (떠난 몸의 수배 기록은 아직 남기지 않는다)
-  });
+  }
+  addEventListener('koop:body', changeBody);
   const svSeen = () => { const ks = Object.keys(seen); if (ks.length > 300) for (const u of ks.sort((a, b) => seen[a][1] - seen[b][1]).slice(0, ks.length - 300)) delete seen[u]; svJ(seenKey, seen); };
   for (const [u, v] of Object.entries(seen)) if (v[0] >= 3 && !(pAff.get(u) > .1)) pAff.set(u, .12);
   // 아는 시민의 길 인사: 지난 대화 한 마디를 꺼내거나, 시간대와 날씨 인사, 아니면 호감 단계별 인사 (아이와 어르신은 따로)
@@ -1240,7 +1266,7 @@ export function createNpcManager(
       slot.r[k * 3 + 1] += a.sit ? 0 : .38 * a.pq; slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
       if (dp < bestD) { bestD = dp; bestA = a; }
-      if (!cr || a.gm > simT) {
+      if (!cr || a.gm > simT || (a.npc?.npc_id && nc)) {
         if (!cr && (hl || nc) && dp < talkD) { talkD = dp; talkA = a; }
         const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
         // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
@@ -1280,7 +1306,7 @@ export function createNpcManager(
   }
 
   function dispose() {
-    disposed = true; ready = false; sim?.dispose(); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
+    disposed = true; ready = false; sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
     [cMat, boneTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = uB.value = null;
@@ -1339,7 +1365,7 @@ export function createNpcManager(
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
   // 시민 생활 밀도: NPC 준비와 독립 로드(실패해도 기존 군중 휴리스틱 유지). 도착하면 다음 갱신에 반영
   Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
-    .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, { dongs: SEOUL_DONGS, toLL, cam: camera, ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
+    .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, { shareNews:(a,b) => exchangeNews(social.journal,a,b,Date.now()), dongs: SEOUL_DONGS, toLL, cam: camera, ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
     .catch(e => console.warn('[CIT-1] citizen density off:', e.message));
   let pl = null;
   const readyPromise = Promise.all([

@@ -16,6 +16,7 @@ export const SCOPE = {
   'seoulworld-rpg.phone.v1': ['ct', 'msgs', 'unread', 'home', 'num', 'fam'],
   'seoulworld.quests.v1': ['won'],
   'seoulsim.nim.key.mem': '*',
+  'seoulsim.nim.key.citizen-memory': '*',
   'seoulsim.nim.key.seen': '*',
   'seoulworld-rpg.psy.v1': '*',
   // 시민이 기억하는 '내가 한 일'(태워다 줌, 말벗, 차로 침)과 동네 소문은 그 일을 한 몸의 것이다 (신이 다른 몸으로 가면 모른다)
