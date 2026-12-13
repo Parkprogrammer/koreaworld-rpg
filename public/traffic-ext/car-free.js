@@ -9,6 +9,11 @@
 // [BLDG-A] V80 + rail yards (gpu-a shots-1214-u Iksan 35.9400,126.9460: cars driving and parked across twelve station tracks): road
 //   pieces of the national road tiles that cross 3 or more ground tracks at grade (rail-yards.json, scripts/bake-rail-yard-roads.mjs).
 //   An edge with any piece along one is car-free (not half: such a piece is a short stretch of a longer road); no parked car within PARK m
+// [BLDG-B] + village lanes (gpu-a shots-1215-e Hahoe hh0 to hh4: 9 to 20 cars within 150 m driving the lanes with headlights at 20 h;
+//   the folk village is closed to visitors' cars, a shuttle stops at the entrance): the lanes of public/props/village-walks.json (OSM
+//   ODbL ways of the village circle, scripts/bake-hill-walks.mjs --set village, the village's own access road included) count as
+//   car-free lines by the same rule (half the edge along a line; no parked car within PARK m). Indexed apart, so the downtown lines
+//   keep their order
 export const NEAR = 6, PIECE = 8, PARK = 7, COS = Math.cos(Math.PI / 6);
 const CELL = 50;
 const lineIndex = rows => {
@@ -20,17 +25,18 @@ const lineIndex = rows => {
   }
   return { S, segsAt: (x, z) => G.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || [] };
 };
-export function createCarFree(data, yards = null) {
-  const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w);
+export function createCarFree(data, yards = null, village = null) {
+  const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w), VL = lineIndex((village?.walks || []).flatMap(w => w.paths.map(p => [2, ...p])));
   const segD = (x, z, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L)); return Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); };
   // within m of any car-free line
-  const near = (x, z, m) => segsAt(x, z).some(i => segD(x, z, S[i]) < m);
+  const near = (x, z, m) => segsAt(x, z).some(i => segD(x, z, S[i]) < m) || VL.segsAt(x, z).some(i => segD(x, z, VL.S[i]) < m);
   // the piece (ax, az)-(bx, bz) runs along one car-free segment
   const alongIn = ({ S, segsAt }, ax, az, bx, bz) => {
     const mx = (ax + bx) / 2, mz = (az + bz) / 2, L = Math.hypot(bx - ax, bz - az) || 1;
     return segsAt(mx, mz).some(i => { const s = S[i], l = Math.hypot(s[2] - s[0], s[3] - s[1]) || 1; return Math.abs(((bx - ax) * (s[2] - s[0]) + (bz - az) * (s[3] - s[1])) / (L * l)) > COS && segD(mx, mz, s) < NEAR && segD(ax, az, s) < NEAR && segD(bx, bz, s) < NEAR; });
   };
-  const along = (ax, az, bx, bz) => alongIn({ S, segsAt }, ax, az, bx, bz);
+  const along = (ax, az, bx, bz) => alongIn({ S, segsAt }, ax, az, bx, bz) || (VL.S.length > 0 && alongIn(VL, ax, az, bx, bz));
+  const anyAt = (x, z) => segsAt(x, z).length || VL.segsAt(x, z).length;
   // an edge's flat points [x0, z0, x1, z1, ...] run along car-free lines for at least half their length (pieces of PIECE m or less)
   // [BLDG-A] V80 any piece of the edge along a rail-yard piece
   const edgeYard = P => {
@@ -42,7 +48,7 @@ export function createCarFree(data, yards = null) {
   };
   const edgeCarFree = P => {
     if (Y.S.length && edgeYard(P)) return 1;
-    if (!segsAt(P[0], P[1]).length && !segsAt(P[P.length - 2], P[P.length - 1]).length && !segsAt((P[0] + P[P.length - 2]) / 2, (P[1] + P[P.length - 1]) / 2).length) return 0;
+    if (!anyAt(P[0], P[1]) && !anyAt(P[P.length - 2], P[P.length - 1]) && !anyAt((P[0] + P[P.length - 2]) / 2, (P[1] + P[P.length - 1]) / 2)) return 0;
     let L = 0, A = 0;
     for (let i = 0; i + 3 < P.length; i += 2) {
       const ax = P[i], az = P[i + 1], bx = P[i + 2], bz = P[i + 3], l = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(l / PIECE));
@@ -51,12 +57,12 @@ export function createCarFree(data, yards = null) {
     return L > 0 && A >= L * 0.5 ? 1 : 0;
   };
   const nearYard = (x, z, m) => Y.segsAt(x, z).some(i => segD(x, z, Y.S[i]) < m);
-  return { segs: S.length, yards: Y.S.length, near, along, edgeYard, edgeCarFree, parkOk: (x, z) => !near(x, z, PARK) && !nearYard(x, z, PARK) };
+  return { segs: S.length, yards: Y.S.length, village: VL.S.length, near, along, edgeYard, edgeCarFree, parkOk: (x, z) => !near(x, z, PARK) && !nearYard(x, z, PARK) };
 }
 // the data next to this module (browser: fetch; node tests: the file)
 export async function loadCarFree() {
-  const u = new URL('car-free.json', import.meta.url), uy = new URL('rail-yards.json', import.meta.url);
-  if (u.protocol === 'file:') { const fs = await import('node:fs'); return createCarFree(JSON.parse(fs.readFileSync(u, 'utf8')), fs.existsSync(uy) ? JSON.parse(fs.readFileSync(uy, 'utf8')) : null); }
+  const u = new URL('car-free.json', import.meta.url), uy = new URL('rail-yards.json', import.meta.url), uv = new URL('../props/village-walks.json', import.meta.url);
+  if (u.protocol === 'file:') { const fs = await import('node:fs'), rj = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null); return createCarFree(JSON.parse(fs.readFileSync(u, 'utf8')), rj(uy), rj(uv)); }
   const get = v => fetch(v).then(r => (r.ok ? r.json() : null), () => null);
-  const [a, b] = await Promise.all([get(u), get(uy)]); return createCarFree(a, b);
+  const [a, b, c] = await Promise.all([get(u), get(uy), get(uv)]); return createCarFree(a, b, c);
 }
