@@ -142,7 +142,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
       const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
-      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover,apparent_temperature&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
       const js = await res.json(), cur = js?.current;
       if (!cur || typeof cur !== 'object') throw 0;
@@ -156,7 +156,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       liveData.windDirDeg = n(cur.wind_direction_10m, liveData.windDirDeg);
       liveData.weatherCode = n(cur.weather_code, liveData.weatherCode);
       // 가시거리(m)와 쌓인 눈(m): 교통 감속(traffic-ext/regional.js wetSpeed, 도로교통법 시행규칙 19조)에 씀. 없으면 null
-      liveData.visM = typeof cur.visibility === 'number' ? cur.visibility : null; liveData.cloudPct = typeof cur.cloud_cover === 'number' ? cur.cloud_cover : null; liveData.snowDepthM = typeof cur.snow_depth === 'number' ? cur.snow_depth : null;
+      liveData.visM = typeof cur.visibility === 'number' ? cur.visibility : null; liveData.cloudPct = typeof cur.cloud_cover === 'number' ? cur.cloud_cover : null; liveData.feelsLive = typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : null; /* 체감온도(습도, 바람 반영): 폭염 기준이 체감온도라서 */ liveData.snowDepthM = typeof cur.snow_depth === 'number' ? cur.snow_depth : null;
       liveData.updatedAt = Date.now();
       const c = liveData.weatherCode;
       const air = (await aq)?.current, num = v => (typeof v === 'number' ? v : null);

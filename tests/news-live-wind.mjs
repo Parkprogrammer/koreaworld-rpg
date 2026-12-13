@@ -14,4 +14,8 @@ assert.match(src, /WIND_WARN = 14/); assert.match(src, /else if \(live && L\.win
 assert.match(find('wxWind')[2], /14 m/);
 const fmt = (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? '');
 assert.equal(fmt(find('wxWind')[1], { s: '제주', w: 17 }), '강풍 주의, 지금 제주 바람 초속 17 m');
+// 3. 무더위는 체감온도(실황 apparent_temperature)로: 기상청 폭염특보 기준이 체감온도 33도
+assert.match(src, /\(live \? \(L\.feelsLive \?\? c\) >= 33 :/);
+const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8');
+assert.match(wx, /current=[^&]*apparent_temperature/); assert.match(wx, /liveData\.feelsLive = typeof cur\.apparent_temperature === 'number'/);
 console.log('news-live-wind OK');

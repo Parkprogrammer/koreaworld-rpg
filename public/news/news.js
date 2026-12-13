@@ -169,7 +169,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const live = !!L?.live, c = live ? L.tempLive ?? L.tempC : null; // 실황(플레이어가 있는 곳)일 때만 실제 기온 (게임 시각으로 옮기기 전 값)
     let k = null;
     if (mode === 'rain') k = 'wxRain'; else if (mode === 'snow') k = 'wxSnow'; else if (mode === 'haze') k = 'wxHaze';
-    else if ((K.m >= 6 && K.m <= 8) && h >= 12 && h < 18 && (live ? c >= 33 : u01(K.key + 'heat') < .5)) k = 'wxHeat';
+    else if ((K.m >= 6 && K.m <= 8) && h >= 12 && h < 18 && (live ? (L.feelsLive ?? c) >= 33 : u01(K.key + 'heat') < .5)) k = 'wxHeat'; // 기상청 폭염 기준은 체감온도 33도 (실황 apparent_temperature, 없으면 기온)
     else if ((K.m === 12 || K.m <= 2) && h >= 5 && h < 10 && (live ? c <= -12 : u01(K.key + 'cold') < .35)) k = 'wxCold';
     // 강풍: 실황 풍속이 기상청 강풍주의보 기준(육상 14 m/s)에 닿으면 (놀이 날씨 바람 모드만으로는 내지 않음)
     else if (live && L.windSpeedMs >= WIND_WARN) k = 'wxWind';
