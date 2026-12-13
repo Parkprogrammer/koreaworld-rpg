@@ -22,3 +22,7 @@ assert.match(ph, /SA\.pickAlerts\(G\.weather, h, al\.k\)/);
 const T = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t;
 for (const [k] of ALERTS) assert.ok(T['al_' + k], k);
 console.log('safety-alerts ok');
+assert.deepEqual(pickAlerts(W({}, { precipMm: 25 }), 2), ['rain']);
+assert.deepEqual(pickAlerts(W({}, { precipMm: 10 }), 2), []);
+assert.deepEqual(pickAlerts(W({}, { windSpeedMs: 15 }), 2), ['wind']);
+console.log('safety-alerts rain wind ok');
