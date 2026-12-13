@@ -312,9 +312,9 @@ export function create(capBuf, o = {}) {
     const job = school ? JOB[ROLE.STUDENT] : r.job;
     const home = anchors.home.label, work = school || r.work ? anchors.work.label : '';
     const npc = {
-      uuid:'census:'+id, npc_id:id, displayName:name, age, sex:female?'여자':'남자', occupation:job,
+      uuid:'census:'+id, npc_id:id, syntheticChildCompanion:age<13, displayName:name, age, sex:female?'여자':'남자', occupation:job,
       districtShort:home.split(' ')[1], family_type:r.members+'인 가구',
-      persona:name+' ('+age+') '+home+' / '+(school ? work : job), plan, anchors, rel:[],
+      persona:name+' ('+age+') '+home+' / '+(school ? work : job), plan, anchors:{...anchors,leisure:anchors.home,shelter:anchors.home}, rel:[],
       sim:{agent:id, replica:0, pop:'census', role, home, work, estimated:true,
         household_id:r.household, unit_no:r.unit, spouse_id:r.spouse||null, mother_id:r.mother||null,
         father_id:r.father||null, home_building_id:r.home, workplace_id:r.work||null, school_id:school||null}
@@ -435,6 +435,7 @@ export function create(capBuf, o = {}) {
     so.cd.set(m.key, so.t + (J.cool || 150));
     // Select a matched reply for each prompt. A colleague asks about lunch
     // near midday and about leaving work in the evening (estimated windows).
+    o.shareNews?.(a.npc,b.npc);
     const [intro, topic] = exchange(k, L, h, o.hr?.() ?? 12);
     [L.a[intro], L.b[intro], L.c[topic], L.d[topic]].forEach((line, j) => {
       so.say.push({ a: j % 2 ? b : a, s: fill(line, j % 2 ? a : b), t0: so.t + .3 + j * gp, meeting: m });
@@ -521,6 +522,7 @@ export function create(capBuf, o = {}) {
       if (cp && (a.x - cp.x) ** 2 + (a.z - cp.z) ** 2 > 1600) continue;
       const k = tie(a.npc.sim, b.npc.sim) || 'nb', Lk = J.lines[k], h = mix(a.hs0 | 0, Math.floor(so.t));
       if (!together(a, b, all)) continue;
+      o.shareNews?.(a.npc,b.npc);
       const topic = h % Lk.c.length;
       so.say.push({ a, walkWith: b, s: Lk.c[topic].replace('{g}', a.npc.districtShort || '동네'), t0: so.t }, { a: b, walkWith: a, s: Lk.d[topic], t0: so.t + (J.gap || 1.9) });
     }

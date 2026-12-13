@@ -1,0 +1,18 @@
+// 횡단보도 그늘막: 폭염 대책 기간(5~9월, 추정)에만 펴고, 접힌 철엔 숨겨 '그늘막 아래 쉬기'도 안 뜸
+import { readFileSync } from 'node:fs';
+import assert from 'node:assert/strict';
+const src = readFileSync(new URL('../public/app-ext/rooftops.js', import.meta.url), 'utf8');
+const line = src.match(/^const SHADE_MONTHS = .*$/m)?.[0];
+assert.ok(line, 'SHADE_MONTHS 정의');
+const shadeOn = new Function(line.replace(/^const /, 'const ') + '\nreturn shadeOn;')();
+for (let m = 1; m <= 12; m++) assert.equal(shadeOn(m), m >= 5 && m <= 9, `달 ${m}`);
+// 매 프레임 보임 설정에서 그늘막 메시만 철을 봄
+assert.match(src, /shI = meta\.files\.indexOf\('seoul-crosswalk-shade'\)/);
+assert.match(src, /m\.visible = !low && m\.count > 0 && \(i != shI \|\| shadeOn\(gm\)\)/);
+assert.match(src, /__game\?\.month \?\? new Date\(Date\.now\(\) \+ 9 \* 36e5\)\.getUTCMonth\(\) \+ 1/);
+// 상호작용은 보이는 메시만 고르므로 접힌 철엔 그늘막 쉬기가 없음
+const ci = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+assert.match(ci, /if \(!m\?\.visible \|\| !m\.count\) continue;/);
+const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
+assert.ok(J.slots.some(s => s[0] == 'seoul-crosswalk-shade'), '그늘막 슬롯');
+console.log('shade-season ok');

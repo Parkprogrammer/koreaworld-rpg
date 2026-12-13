@@ -13,6 +13,8 @@ ls.setItem(PH, JSON.stringify({ ct: [{ u: 'x', n: '가' }], home: { name: '내 �
 ls.setItem(QK, JSON.stringify({ xp: 500, won: 77000, visited: { a: 1 } }));
 ls.setItem(MEM, JSON.stringify({ x: { a: 0.9, m: [], c: [] } }));
 
+const JOURNAL = 'seoulsim.nim.key.citizen-memory';
+ls.setItem(JOURNAL, JSON.stringify({ version:1, people:[{ id:'x', place:'Seoul' }] }));
 const A = { uuid: 'aaaa', displayName: '김가람', age: 44, occupation: '조리사', education_level: '4년제 대학교', anchors: { home: { lat: 37.5, lon: 127, label: '마포구 망원동' } }, rel: [['bbbb', 'f', 0.9], ['cccc', 'c', 0.5], ['gone', 'n', 0.5]] };
 const people = { bbbb: { displayName: '이보라' }, cccc: { displayName: '박철' } };
 const ctx = { find: u => people[u], toXZ: (la, lo) => [lo * 10, la * 10] };
@@ -20,6 +22,7 @@ const ctx = { find: u => people[u], toXZ: (la, lo) => [lo * 10, la * 10] };
 // 1) 처음 깃들기: 시민 몸의 시작값이 풀리고, 신의 것은 그대로
 let r = swap(ls, A.uuid, () => seedOf(A, ctx, 1e12), 1e12);
 assert.equal(r.fresh, true); assert.equal(r.prev, 'me');
+assert.equal(J(ls, JOURNAL), null);
 assert.equal(J(ls, QK).xp, 500, '경험치는 신의 것'); assert.deepEqual(J(ls, QK).visited, { a: 1 }, '탐험 기록은 신의 것');
 assert.equal(J(ls, QK).won, walletOf(A, 1e12), '지갑은 시민 몸의 것');
 assert.equal(J(ls, PH).wall, 3, '폰 배경은 신의 설정'); assert.equal(J(ls, PH).shots.length, 2, '사진은 신의 것');
@@ -35,6 +38,7 @@ const q = J(ls, QK); q.won -= 5000; q.xp += 40; ls.setItem(QK, JSON.stringify(q)
 ls.setItem(LIFE, JSON.stringify({ ...J(ls, LIFE), n: { hun: 55 } }));
 r = swap(ls, 'me', null, 1e12 + 36e5);
 assert.equal(r.fresh, false);
+assert.equal(J(ls, JOURNAL).people[0].place, 'Seoul');
 assert.equal(J(ls, QK).won, 77000, '나의 지갑'); assert.equal(J(ls, QK).xp, 540, '시민 몸으로 번 경험치도 신에게 남는다');
 assert.equal(J(ls, LIFE).n.hun, 11); assert.equal(J(ls, LIFE).sk.cook, 999);
 assert.equal(J(ls, PH).home.name, '내 집'); assert.equal(J(ls, PH).ct[0].u, 'x'); assert.equal(J(ls, MEM).x.a, 0.9);
@@ -54,7 +58,8 @@ assert.ok(s.by.me, 'me 는 지우지 않는다'); assert.ok(Object.keys(s.by).le
 assert.equal(s.cur, 'u' + (KEEP + 4));
 // 한 몸의 값은 한 곳에만: 지금 몸 칸은 비워 두고 저장 키에 둔다
 assert.equal(s.by[s.cur].d, null);
-assert.ok(STORE && Object.keys(SCOPE).length === 8);
+assert.ok(STORE && Object.keys(SCOPE).length === 9);
+assert.equal(SCOPE['seoulsim.nim.key.citizen-memory'], '*');
 
 // 6) 지갑, 능력 추정의 범위
 assert.ok(walletOf({ uuid: 'z', age: 22, occupation: '대학생' }) <= 260000);

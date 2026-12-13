@@ -450,44 +450,58 @@ export function computeAffinity(a, b) {
 
 export class SocialEngine {
   constructor(o = {}) {
-    this.edges = new Map(); this.topics = new Map(); this._cd = new Map(); this.feed = []; this.activeTopic = null;
+    this.edges = new Map(); this.topics = new Map(); this._cd = new Map(); this.feed = []; this._topic = null; this.journal = o.journal;
     this._r = mulberry32(o.seed ?? 2026); this._s = [0, 0, 0, 0, 0];
   }
-  hasTopic(u, t) { return hasT(this.topics, u, t); }
+  get activeTopic() { return this.journal ? this.journal.active(Date.now()) : this._topic; }
+  hasTopic(u, t, now = Date.now()) { return this.journal ? !!this.journal.heard(u, now, t) : hasT(this.topics, u, t); }
+  knownTopic(u, now = Date.now()) { return this.journal ? this.journal.heard(u, now)?.text : topT(this.topics, u); }
   getEdge(a, b) { const k = pK(a.uuid, b.uuid); return this.edges.get(k) || this.edges.set(k, mkO(6, [a.uuid, b.uuid, a.displayName, b.displayName, computeAffinity(a, b), 0, 'L1', [], 0])).get(k); }
   injectTopic(n, raw, o = {}) {
-    const tp = sanitizeUntrustedText(raw, 64).text; if (!n || !tp) return null;
-    addT(this.topics, n.uuid, tp); this.activeTopic = tp; this._s[4]++;
+    const tp = sanitizeUntrustedText(raw, 64).text.slice(0,64); if (!n || !tp) return null;
+    if (this.journal) {
+      if (!this.journal.apply({ type:'seed', id:n.uuid, text:tp, at:o.now ?? Date.now() })) return null;
+    } else { addT(this.topics, n.uuid, tp); this._topic = tp; }
+    this._s[4]++;
     addM(o.memory, 0, [tp], num(o.now, Date.now()), 0.94, o.lat ?? n.anchors?.home?.lat, o.lon ?? n.anchors?.home?.lon, ['topic', 'seed', tp]);
     return mkO(7, [T.soc.ev[0], n.uuid, n.displayName, distOf(n), tp, o.place || distOf(n)]);
   }
   diffusionReach(t = this.activeTopic, u = []) {
-    const r = t ? u.filter(x => hasT(this.topics, x, t)).length : 0;
+    const r = t ? u.filter(x => this.hasTopic(x, t)).length : 0;
     return mkO(8, [t || null, r, u.length, u.length ? rd(r / u.length, 4) : 0]);
   }
   stepSocialTick(o = {}) {
     const ag = o.agents || [], now = o.now || 0, wallNow = num(o.wallNow, now), rng = (!import.meta.env?.PROD && o.rng) || this._r, maxP = o.maxPairs ?? 3, enc = [], evs = !import.meta.env?.PROD ? [] : null, busy = new Set();
-    const { _cd: cd, topics: tm, _s: s, feed, activeTopic: at } = this, todKo = todKoOf(o.todHour ?? 12.5);
+    const { _cd: cd, _s: s, feed } = this, at = this.journal ? this.journal.active(wallNow) : this._topic, todKo = todKoOf(o.todHour ?? 12.5);
+    const knows = id => this.hasTopic(id, at, wallNow), recent = id => this.knownTopic(id, wallNow);
     const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0);
     for (let i = 0; i < ag.length && enc.length < maxP; i++) if (ok(ag[i])) {
       for (let j = i + 1; j < ag.length && enc.length < maxP; j++) if (ok(ag[j])) {
         const a = ag[i], b = ag[j], au = a.npc.uuid, bu = b.npc.uuid, k = pK(au, bu), d = distAg(a, b);
         if (d > (o.maxDistM ?? 4.5) || now - (cd.get(k) ?? -1e9) < (o.cooldownSec ?? 18)) continue;
-        const [sp, li] = (at ? hasT(tm, bu, at) && !hasT(tm, au, at) : !topT(tm, au) && topT(tm, bu)) ? [b, a] : [a, b];
+        const [sp, li] = (at ? knows(bu) && !knows(au) : !recent(au) && recent(bu)) ? [b, a] : [a, b];
         const sn = sp.npc, ln = li.npc, pair = [sn.uuid, ln.uuid, sn.displayName, ln.displayName], ed = this.getEdge(sn, ln), fam = cl01((ed.affinity + 1) * 0.5), same = occCat(sn) === occCat(ln);
         const reg = selectHonorificRegister(sn, { ...ln, familiarity: fam, relation: fam >= 0.72 ? 'friend' : '' }, { setting: sp.activity === 'work_focus' ? 'work' : '' }), lvl = reg.level;
-        let tp = at && hasT(tm, pair[0], at) && !hasT(tm, pair[1], at) ? at : topT(tm, pair[0]);
+        let tp = at && knows(pair[0]) && !knows(pair[1]) ? at : recent(pair[0]);
         if (o.natural3d && tp && ed.affinity < 0.06 && sp.clusterId !== li.clusterId && rng() < 0.62) tp = null;
-        const pl = plOf(sp, sn), pool = T.soc.ln[lvl][tp ? 't' : 'c'], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(pool[~~(rng() * pool.length)], [spkTp(tp), pl, distOf(sn), todKo]), cp = evaluateHonorificCompliance(reply, lvl);
-        cd.set(k, now); busy.add(pair[0]); busy.add(pair[1]); s[0]++; s[1]++; s[2] += !cp.compliant;
+        const pl = plOf(sp, sn);
         let diff = false;
-        if (tp && !hasT(tm, pair[1], tp)) {
+        if (tp && !this.hasTopic(pair[1], tp, wallNow)) {
           const p = cl(0.45 + 0.4 * ed.affinity, 0.2, 0.95);
-          if (rng() < p) {
-            addT(tm, pair[1], tp); diff = true; s[3]++; ed.sharedTopics.push(tp);
+          if (rng() < p && (!this.journal || this.journal.apply({type:'share', id:sn.uuid, name:sn.displayName, to:ln.uuid, text:tp, at:wallNow}))) {
+            if (!this.journal) addT(this.topics, pair[1], tp);
+            diff = true; s[3]++; ed.sharedTopics.push(tp);
+            if (ed.sharedTopics.length > 8) ed.sharedTopics.shift();
             addM(o.getMemory?.(ln), 1, [pair[2], tp, pl], wallNow, 0.9, li.lat, li.lon, ['topic', 'diffused', tp]);
             if (!import.meta.env?.PROD) evs.push(mkE(9, 1, [...pair, tp, rd(p), ed.affinity, pl]));
           }
+        }
+        if (this.journal && tp && !this.hasTopic(pair[1], tp, wallNow)) tp = null;
+        const pool = T.soc.ln[lvl][tp ? 't' : 'c'], reply = (!import.meta.env?.PROD && o.replyFn?.(sn, ln, reg, tp, pl)) || fmtTpl(pool[~~(rng() * pool.length)], [spkTp(tp), pl, distOf(sn), todKo]), cp = evaluateHonorificCompliance(reply, lvl);
+        cd.set(k, now); busy.add(pair[0]); busy.add(pair[1]); s[0]++; s[1]++; s[2] += !cp.compliant;
+        if (this.journal) {
+          if (cd.size > 512) cd.delete(cd.keys().next().value);
+          if (this.edges.size > 512) this.edges.delete(this.edges.keys().next().value);
         }
         ed.turns++; ed.lastHonorific = lvl; ed.lastTs = now; ed.affinity = rd(cl(ed.affinity + (diff || same ? 0.08 : 0.05), -1, 1));
         for (const [x, y] of [[sp, pair[3]], [li, pair[2]]]) addM(o.getMemory?.(x.npc), 2, [y, pl, lvl, fmtA(ed.affinity), reply.slice(0, 48)], wallNow, 0.72, x.lat, x.lon, ['social', lvl, pl]);
