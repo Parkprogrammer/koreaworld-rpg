@@ -248,7 +248,13 @@ export async function createCityInteract(g) {
   const minor = () => { const a = +g.npc?.()?.life?.n?.age; return a >= 0 && a < 19; };
   const noDrink = name => !(minor() && J.minor?.drinks?.includes(name));
   const agePrice = (name, n) => { const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
-  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name) && noDrink(name)).map(([name, n0, fx]) => [name, agePrice(name, dayPrice(name, n0)), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  // 국가건강검진(J.checkup, 국민건강보험공단 일반건강검진): 만 20세 이상, 2년마다 출생 연도 짝홀이 그해와 같은 사람(사무직 기준), 본인부담 없음.
+  //   깃든 시민의 나이로 출생 연도를 어림(생일 모름, 단순화). 그해 받았으면 다시 안 보임
+  const CK_KEY = 'seoulworld-rpg.checkup.v1', yNow = () => new Date(Date.now() + 9 * 36e5).getUTCFullYear();
+  const checkOk = name => { const C = J.checkup; if (!C || name !== C.name) return true; const a = +g.npc?.()?.life?.n?.age; if (!(a >= C.minAge)) return false; let d = null; try { d = JSON.parse(localStorage.getItem(CK_KEY)); } catch {} return (yNow() - a) % 2 === yNow() % 2 && d?.[g.npc?.()?.life?.n?.uuid] !== yNow(); };
+  const checkDone = name => { if (name !== J.checkup?.name) return; try { const d = JSON.parse(localStorage.getItem(CK_KEY)) || {}; d[g.npc?.()?.life?.n?.uuid || 'me'] = yNow(); localStorage.setItem(CK_KEY, JSON.stringify(d)); } catch {} };
+  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name) && noDrink(name) && checkOk(name)).map(([name, n0, fx]) => [name, agePrice(name, dayPrice(name, n0)), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+    if (ok) checkDone(name);
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
   })]);
