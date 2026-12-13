@@ -27,6 +27,7 @@ const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ?
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
 assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: '🏠' }), /약 64만 원/);
 gu = '강남구'; assert.match(await press({ sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }), /약 93만 원/);
+await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }); await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.realtyTip); // 계약 전 확인(등기부, 반환보증, 전입신고)
 assert.equal(await press({ sk: 'acad', name: 'OO수학학원', cat: 3, icon: '✏️' }), J.t.acadCost);
 assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋' }), J.t.dojoCost);
 assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '🧳' }), J.t.travelCost);
