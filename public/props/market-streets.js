@@ -10,6 +10,11 @@
 // 입구 문(자갈치, 대인시장만: 서문시장은 market-gates.js 문이 이미 있음): market-gates.js placeGates와 같은 모양(기둥,간판 보,지붕 판,아치 띠), 이름 판 글 = 일반 글 '전통시장'(상호,로고 없음)
 // 메시 2개(DC +2): 0 단위 상자(Lambert + instanceColor: 차양,좌판,문), 1 이름 판(아틀라스 1칸). 충돌체 없음. 지방 청크(manifest에 없는 청크)만
 // 밤: 이름 판 발광 = market-gates.js와 같음(streetlight-pools uGlow), 새 재질 없음(Lambert 둘)
+// [gpu-a shots-1214-h 수원 4] 아케이드 밑 좌판,물건,등(arcadeStalls 옵션, 런타임 create는 ARCADE_STALLS 시장만 켬: 수원 팔달문시장 37.2762,127.0180 아케이드가 비고 밤에 어두웠음)
+//   market-arcades.js 같은 청크 지붕 칸(3 m, 그 시장 원만)마다 양옆(sd = ±1): 칸 폭 ≥ 4.4 m이고 해시 < 0.7이면 처마 면에서 0.6 m 안쪽 가운데로 좌판(2.6 × 0.75 × 0.9, 궤짝 색)
+//     + 위 물건 상자 2 ~ 3(0.5 ~ 0.8 m, 과일,채소,잡화 색 6종), 네 모서리,가운데가 건물 밖일 때만(골목 쪽 차도 검사 없음: 아케이드 골목은 걷는 길)
+//   등: 지붕 칸 2개마다 하나, 칸 가운데 처마 − 0.45 m에 매단 등(0.34 × 0.26 × 0.34, 항목 t: 2, 상자 메시엔 안 그림)
+//   밤 층(small-parks.js 그대로): 등 머리 Lambert 발광 = ARC_GLOW × 길 가로등 uGlow, 바닥 웅덩이 = streetlight-pools 재질. 첫 등이 생기고 밤일 때 장면에 넣음(낮,등 없는 청크는 메시 그대로 2개)
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o)
 import { MARKET_STREETS } from './market-streets-data.js';
 import { make as makeGates } from './market-gates.js';
@@ -17,12 +22,16 @@ import { make as makeArcades } from './market-arcades.js';
 // 올린 뒤에는 캔버스 픽셀을 놓는다(다시 그리지 않는 고정 아틀라스, iOS에서는 캔버스가 GPU 메모리를 따로 잡는다)
 const relCv = t => (t && (t.onUpdate = () => { t.onUpdate = null; if (t.image) t.image.width = t.image.height = 1; }), t);
 export const LABEL = '전통시장';
+// 아케이드 밑 좌판,등을 런타임에서 켜는 시장(market-arcades.js MARKETS id)
+export const ARCADE_STALLS = ['suwon-paldalmun'];
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, warm, hash, run, facesFromShop } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, round: Mround, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
   const CLOTH = [[0.62, 0.16, 0.13], [0.16, 0.3, 0.58], [0.18, 0.45, 0.26], [0.85, 0.45, 0.12], [0.88, 0.75, 0.2], [0.82, 0.82, 0.78]].map(lin);
   const CRATE = [[0.2, 0.38, 0.68], [0.7, 0.18, 0.14], [0.55, 0.55, 0.55], [0.52, 0.38, 0.22]].map(lin);
+  const GOODS = [[0.78, 0.16, 0.12], [0.92, 0.52, 0.12], [0.36, 0.6, 0.2], [0.9, 0.8, 0.3], [0.6, 0.42, 0.28], [0.85, 0.85, 0.82]].map(lin);
+  const LAMPC = lin([0.95, 0.9, 0.78]), LAMP_LED = [1, 0.82, 0.55], ARC_GLOW = 1.2, LAMP_MAX = 2000, PX = 3.2, PZ = 3.2, LIFT = 0.06;
   const G = makeGates(L), A = makeArcades(L);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
@@ -42,7 +51,7 @@ export function make(L) {
   const GATE_SHIFTS = [];
   for (let du = 0; du <= 8; du += 0.5) for (let dn = -2.5; dn <= 2.5; dn += 0.5) GATE_SHIFTS.push([du, dn]);
   GATE_SHIFTS.sort((a, b) => Math.hypot(...a) - Math.hypot(...b) || a[0] - b[0] || a[1] - b[1]);
-  function* placeSteps({ tx, tz, roads = [], bAt, rd, H, shop, mk }) {
+  function* placeSteps({ tx, tz, roads = [], bAt, rd, H, shop, mk, arcadeStalls = null }) {
     const out = [], C0 = 500, rec = { cells: 0, awnings: 0, stalls: 0, gates: 0, byMarket: {}, skip: { shop: 0, arcade: 0, bldg: 0, low: 0, narrow: 0 } };
     const inB = (x, z) => bAt(x, z).filter(o => isBldg(o) && pip(x, z, o.pts));
     const here = MK.filter(m => m.x1 >= tx * C0 - 20 && m.x0 <= (tx + 1) * C0 + 20 && m.z1 >= tz * C0 - 20 && m.z0 <= (tz + 1) * C0 + 20);
@@ -141,6 +150,34 @@ export function make(L) {
         }
       }
     }
+    // 아케이드 밑 좌판,물건,등(arcadeStalls = 원 목록 { id, x, z, r }, 기록 rec.under = { cells, stalls, goods, lamps })
+    const ua = (arcadeStalls || []).filter(m => m.x + m.r >= tx * C0 - 60 && m.x - m.r <= (tx + 1) * C0 + 60 && m.z + m.r >= tz * C0 - 60 && m.z - m.r <= (tz + 1) * C0 + 60);
+    if (ua.length) {
+      const U = rec.under = { cells: 0, stalls: 0, goods: 0, lamps: 0 };
+      const roofs = (yield* A.placeSteps({ tx, tz, roads, bAt, H, mk: ua })).filter(it => it.t === 0);
+      roofs.forEach((r, k) => {
+        // 지붕 로컬 x(가로) = (cos yaw, −sin yaw), 로컬 z(골목) = (sin yaw, cos yaw)
+        const ax = Math.cos(r.yaw), az = -Math.sin(r.yaw), lx = Math.sin(r.yaw), lz = Math.cos(r.yaw), span = r.s[0], ly = r.yaw - PI / 2;
+        U.cells++;
+        if (k % 2 === 0) { out.push({ t: 2, x: r.x, y: r.y - 0.45, z: r.z, yaw: r.yaw, s: [0.34, 0.26, 0.34] }); U.lamps++; }
+        if (span < 4.4) return;
+        for (const sd of [1, -1]) {
+          const h = hash(r.x * 1.3 + sd * 5.1, r.z * 0.7 - sd * 2.3);
+          if (h >= 0.7) continue;
+          const off = span / 2 - 0.6, cx = r.x + ax * off * sd, cz = r.z + az * off * sd;
+          if ([[-1.3, -0.45], [-1.3, 0.45], [1.3, -0.45], [1.3, 0.45], [0, 0]].some(([e, o]) => inB(cx + lx * e + ax * o, cz + lz * e + az * o).length)) continue;
+          const g = H(cx, cz);
+          out.push({ t: 0, x: cx, y: g + 0.375, z: cz, yaw: ly, s: [2.6, 0.75, 0.9], col: CRATE[Mfloor(h * 40) % CRATE.length] });
+          U.stalls++;
+          const ng = 2 + (h * 97 % 1 < 0.5 ? 1 : 0);
+          for (let j = 0; j < ng; j++) {
+            const e = (j - (ng - 1) / 2) * 0.82, hh = hash(cx * 2.1 + j, cz * 1.7 - j), w = 0.5 + hh * 0.3, t = 0.18 + hh * 0.22;
+            out.push({ t: 0, x: cx + lx * e, y: g + 0.75 + t / 2, z: cz + lz * e, yaw: ly, s: [w, t, 0.6], col: GOODS[Mfloor(hh * 60) % GOODS.length] });
+            U.goods++;
+          }
+        }
+      });
+    }
     placeSteps.last = rec;
     return out;
   }
@@ -158,15 +195,16 @@ export function make(L) {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), FZ = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const txt = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: atlas(), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), MAX[1]);
     txt.count = 0; txt.visible = false; txt.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(txt); warm(txt);
-    const mk = A.circlesOf(o);
-    let all = null;
+    const mk = A.circlesOf(o), ua = mk.filter(m => ARCADE_STALLS.includes(m.id));
+    let all = null, lit = [], dirty = false;
     const api = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: MAX[0], radius: [520, 320], move: 60, target: 'coll', withShop: true, col: true,
-      compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, mk }) : []; }, write: () => {},
+      compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? yield* placeSteps({ ...ctx, mk, arcadeStalls: ua }) : []; }, write: () => {},
       onRebuild: placed => {
         const n = [0, 0];
+        lit = placed.filter(it => it.t === 2); dirty = true;
         for (const it of placed) {
-          if (n[it.t] >= MAX[it.t]) continue;
+          if (it.t === 2 || n[it.t] >= MAX[it.t]) continue;
           const m = all[it.t], i = n[it.t]++;
           Q.setFromAxisAngle(UP, it.yaw);
           if (it.pt) Q.multiply(QR.setFromAxisAngle(RX, -it.pt));
@@ -176,16 +214,45 @@ export function make(L) {
         }
         all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0; });
       },
-      onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); },
+      onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); if (heads) { o.scene.remove(heads); heads.dispose(); hg.dispose(); hm.dispose(); } if (pools) { o.scene.remove(pools); pools.dispose(); pg.dispose(); } heads = pools = null; },
     });
     api.meshes = all = [api.mesh, txt];
     // 메시 이름(gpu-a 촬영,__game 장면 검색용): market-streets = 차양,좌판,문 상자, market-streets-text = 문 이름 판
     api.mesh.name = 'market-streets'; txt.name = 'market-streets-text';
     const tm = txt.material, up = api.update;
     tm.emissive.setRGB(...NIGHTC);
-    let src = null;
-    api.update = (dt, p) => { up(dt, p); src ||= o.scene.getObjectByName?.('streetlight-pools') || null; tm.emissiveIntensity = NIGHT * (src?.material?.uniforms?.uGlow?.value || 0); };
+    let src = null, heads = null, hm = null, hg = null, pools = null, pg = null;
+    // 아케이드 등 밤 층: 등이 있고 밤(uGlow > 0.01)일 때 처음 만듦. 웅덩이는 처마 밑 바닥(지반 + LIFT), 둘레 8점이 0.35 m 안으로 평평할 때만(작게 줄여 가며)
+    const RING = Array.from({ length: 8 }, (_, i) => [Math.cos(i * PI / 4), Math.sin(i * PI / 4)]);
+    const poolAt = it => { const Hh = o.heightAt, g = Hh(it.x, it.z); for (const k of [1, 0.75, 0.5]) if (RING.every(([u, v]) => Math.abs(Hh(it.x + u * PX * k, it.z + v * PZ * k) - g) <= 0.35)) return { y: g + LIFT, k }; return null; };
+    const lamps = gl => {
+      if (!heads && lit.length && gl > 0.01) {
+        hm = new THREE.MeshLambertMaterial({ color: new THREE.Color(...LAMPC), emissive: new THREE.Color(...LAMP_LED), emissiveIntensity: 0 });
+        hg = new THREE.BoxGeometry(1, 1, 1);
+        heads = new THREE.InstancedMesh(hg, hm, LAMP_MAX); heads.name = 'market-arcade-lamps'; heads.count = 0; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(heads);
+        if (src?.material) { pg = new THREE.PlaneGeometry(2, 2).rotateX(-PI / 2); pg.deleteAttribute('uv'); pg.deleteAttribute('normal'); pools = new THREE.InstancedMesh(pg, src.material, LAMP_MAX); pools.name = 'market-arcade-light-pools'; pools.count = 0; pools.renderOrder = src.renderOrder; pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(pools); }
+        dirty = true;
+      }
+      if (!heads) return;
+      if (dirty) {
+        heads.count = 0; if (pools) pools.count = 0;
+        for (const it of lit) {
+          if (heads.count >= LAMP_MAX) break;
+          heads.setMatrixAt(heads.count++, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s)));
+          const pa = pools && poolAt(it);
+          if (pa) pools.setMatrixAt(pools.count++, M4.compose(V.set(it.x, pa.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(PX * pa.k, 1, PZ * pa.k)));
+        }
+        heads.instanceMatrix.needsUpdate = true; if (heads.count) heads.computeBoundingSphere();
+        if (pools) { pools.instanceMatrix.needsUpdate = true; if (pools.count) pools.computeBoundingSphere(); }
+        dirty = false;
+      }
+      hm.emissiveIntensity = ARC_GLOW * gl;
+      heads.visible = heads.count > 0;
+      if (pools) pools.visible = gl > 0.01 && pools.count > 0;
+    };
+    api.update = (dt, p) => { up(dt, p); src ||= o.scene.getObjectByName?.('streetlight-pools') || null; const gl = src?.material?.uniforms?.uGlow?.value || 0; tm.emissiveIntensity = NIGHT * gl; lamps(gl); };
+    Object.defineProperty(api, 'lamps', { get: () => ({ heads, pools, lit }) });
     return api;
   };
-  return { placeSteps, place: o => run(placeSteps(o)), create, MK };
+  return { placeSteps, place: o => run(placeSteps(o)), create, MK, A };
 }

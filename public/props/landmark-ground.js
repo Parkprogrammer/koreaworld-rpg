@@ -6,6 +6,12 @@
 //   맞춤(conform): 집마다 다각형 꼭짓점,가운데 heightAt 최저 − 0.4 m에 바닥이 오게 조각을 그룹 y로 통째로 옮김(모양 그대로). 충돌 상자 윗면 = 그룹 y + h + 옮긴 양
 //   지형 표본 합이 바뀔 때만 다시 씀(타일이 나중에 바뀌어도 따라감). 원래 위치는 Float32 사본으로 보관
 // src/landmarks/index.js가 처음 쓸 때 URL로 받음(번들 밖, totalJS 밖). 새 재질 없음, 그리기 수 그대로
+// [gpu-a shots-1214-h 수원 1] 궁궐 히어로 기울기 맞춤(meta fitTilt: 수원 화성행궁 palace-kr-hwaseong-haenggung): 37.282023,127.014018 담이 지형 밑, 기와 갓만 땅 위
+//   이 GLB는 만든 쪽 지형이 동쪽 ~ 서쪽으로 4 ~ 5 m 기울어(동쪽 전각,담 바닥이 런타임 지형 2 ~ 3 m 밑, 서쪽은 1.5 m 위) 런타임 지형(거의 평평)과 어긋남
+//   집 맞춤(다각형마다 옮김)은 이 GLB에서 못 씀: meta coll 다각형과 모델 전각이 맞지 않아 지붕만 든 다각형(바닥 = 지붕 처마)이 5 m 내려가 지붕이 땅에 놓임
+//   방법(fitTilt): 다각형 가운데,바닥(다각형 안 최저 꼭짓점)으로 만든 쪽 지면 평면 D(그룹 좌표, 2시그마 반복 제외 최소제곱),
+//     런타임 다각형 지형 최저(lowGround)로 평면 R(세계 높이)을 맞추고, 꼭짓점마다 그룹 y += (R(x, z) − SINK − 그룹 y) / 배율 − D(x, z)
+//     평면 차라 모델이 아주 조금 기울 뿐(전각 모양 그대로), 다각형 충돌 윗면도 가운데 차만큼. 지형 표본 합이 바뀔 때만 다시 씀
 export const SINK = 0.4;
 // 거리 소품 맞춤(prepareProps): 조각 묶는 틈 PGAP m, 소품 바닥은 지형 최저 − PSINK m, 상자 충돌은 소품에서 PBOX m 안이면 같이 옮김
 export const PGAP = 0.15, PSINK = 0.05, PBOX = 1.5;
@@ -46,9 +52,13 @@ export function make(THREE) {
       for (let i = 0; i < n; i++) { const b = own[cid[i]], y = gp[i * 3 + 1]; if (y < anyLow[b]) anyLow[b] = y; if (y < base[b] && inPoly(gp[i * 3], gp[i * 3 + 2], coll[b].pts)) base[b] = y; }
       const arr = new Float32Array(orig);
       g.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-      parts.push({ g, arr, orig, dv, own, cid, n });
+      parts.push({ g, arr, orig, dv, own, cid, n, ...(e.fitTilt ? { gxz: Float32Array.from({ length: n * 2 }, (_, k) => gp[(k >> 1) * 3 + (k & 1 ? 2 : 0)]) } : {}) });
     }
     for (let b = 0; b < nb; b++) if (base[b] === Infinity) base[b] = anyLow[b];
+    if (e.fitTilt) {
+      const cen = coll.map(c => [c.pts.reduce((a, q) => a + q[0], 0) / c.pts.length, c.pts.reduce((a, q) => a + q[1], 0) / c.pts.length]);
+      return { coll, base, parts, delta: new Float64Array(nb), sig: NaN, conform: conformTilt, cen, D: fitPlane(cen.map(([x, z], b) => [x, z, base[b]])) };
+    }
     return { coll, base, parts, delta: new Float64Array(nb), sig: NaN, conform };
   }
   // [gpu-a shots-1213-z 1] 거리 소품 히어로(meta fitProps: 전주 한옥마을 jeonju-hanok-street, 화분,등,의자 395개가 ±400 m에 흩어진 GLB)
@@ -107,6 +117,42 @@ export function make(THREE) {
     });
     return { coll, base, parts, delta: new Float64Array(B.length), sig: NaN, conform, boxOwn, props: B.length };
   }
+  // 평면 y = P0 + P1 x + P2 z, 최소제곱(3 × 3 크라메르), 남은 오차 2시그마(최소 0.5 m) 밖 점은 빼고 다시(6번)
+  function fitPlane(pts) {
+    let use = pts.map(() => true), P = [0, 0, 0];
+    for (let it = 0; it < 6; it++) {
+      const S = [0, 0, 0, 0, 0, 0, 0, 0, 0], r = [0, 0, 0];
+      pts.forEach(([x, z, y], k) => { if (!use[k]) return; const v = [1, x, z]; for (let a = 0; a < 3; a++) { r[a] += v[a] * y; for (let b = 0; b < 3; b++) S[a * 3 + b] += v[a] * v[b]; } });
+      const det = m => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]), d0 = det(S);
+      if (Math.abs(d0) < 1e-9) { const n = use.filter(Boolean).length || 1; P = [pts.reduce((a, q, k) => a + (use[k] ? q[2] : 0), 0) / n, 0, 0]; break; }
+      P = [0, 1, 2].map(c => det(S.map((v, i) => (i % 3 === c ? r[(i / 3) | 0] : v))) / d0);
+      const res = pts.map(([x, z, y]) => y - (P[0] + P[1] * x + P[2] * z)), n = use.filter(Boolean).length, sd = Math.sqrt(res.reduce((a, v, k) => a + (use[k] ? v * v : 0), 0) / n);
+      const nu = res.map(v => Math.abs(v) <= Math.max(0.5, 2 * sd));
+      if (nu.filter(Boolean).length < 3 || nu.every((u, k) => u === use[k])) break;
+      use = nu;
+    }
+    return P;
+  }
+  // fitTilt 맞춤(F = prepare 결과): 꼭짓점마다 평면 차만큼. delta[b] = 다각형 가운데의 옮긴 양(그룹 단위, 충돌 윗면과 시험용)
+  function conformTilt(e, heightAt, gy, fps, baseY) {
+    const F = this, s = e.scale || 1, nb = F.coll.length, g = new Float64Array(nb);
+    let sig = gy * 7.1;
+    for (let b = 0; b < nb; b++) { g[b] = lowGround(e, F.coll[b], heightAt); sig += Mround(g[b] * 20) * (b + 1); }
+    if (sig === F.sig) return false;
+    F.sig = sig;
+    const Rp = fitPlane(F.cen.map(([x, z], b) => [x, z, g[b]])), D = F.D;
+    const d = (x, z) => (Rp[0] + Rp[1] * x + Rp[2] * z - SINK - gy) / s - (D[0] + D[1] * x + D[2] * z);
+    F.R = Rp;
+    for (let b = 0; b < nb; b++) F.delta[b] = d(F.cen[b][0], F.cen[b][1]);
+    for (const p of F.parts) {
+      const { arr, orig, dv, n, gxz } = p;
+      for (let i = 0; i < n; i++) { const dd = d(gxz[i * 2], gxz[i * 2 + 1]); arr[i * 3] = orig[i * 3] + dv.x * dd; arr[i * 3 + 1] = orig[i * 3 + 1] + dv.y * dd; arr[i * 3 + 2] = orig[i * 3 + 2] + dv.z * dd; }
+      const pa = p.g.attributes.position; pa.needsUpdate = true;
+      p.g.computeBoundingSphere(); p.g.computeBoundingBox();
+    }
+    if (fps) F.coll.forEach((c, b) => { const fp = fps[e.coll.indexOf(c)]; if (fp) fp.top = baseY + (c.h ?? e.h) + F.delta[b] * s; });
+    return true;
+  }
   // 집 다각형 세계 좌표 표본(꼭짓점 + 가운데)의 heightAt 최저
   function lowGround(e, c, heightAt) {
     const ry = e.ry || 0, cs = Mcos(ry), sn = Msin(ry), s = e.scale || 1;
@@ -133,5 +179,5 @@ export function make(THREE) {
     else if (fps) F.coll.forEach((c, b) => { const fp = fps[e.coll.indexOf(c)]; if (fp) fp.top = baseY + (c.h ?? e.h) + F.delta[b] * s; });
     return true;
   }
-  return { prepare, lowGround };
+  return { prepare, lowGround, fitPlane };
 }
