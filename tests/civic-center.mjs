@@ -10,7 +10,7 @@ delete globalThis.__game;
 const day = d => Date.UTC(2026, 11, d, 3); // 2026-12-14 월, 12-19 토, 12-20 일, 12-25 성탄절(금)
 assert.deepEqual(hoursFor('civic', J, day(14)), [9, 18]);
 assert.equal(hoursFor('civic', J, day(19)), null); assert.equal(hoursFor('civic', J, day(20)), null); assert.equal(hoursFor('civic', J, day(25)), null);
-assert.deepEqual(J.menu.civic.map(([n, p]) => p), [400, 1000]);
+assert.deepEqual(J.menu.civic.map(([n, p]) => p), [400, 1000, 200, 500], "창구와 무인발급기");
 const en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
 for (const [n] of J.menu.civic) assert.ok(en[n], n);
 assert.ok(en[J.shop.find(s => s[0] === 'civic')[3]]);
