@@ -129,7 +129,14 @@ export function yongsanGaps(cells) {
 }
 
 const STEP = 5, GAUGE = .7175, CL = 1.3;
+// [BLDG-A] V72 regional surface track (gpu-a shots-1214-o, Gumi station: the track read as a flat painted strip): a raised ballast bed
+//   (base KR_LIFT m over the highest ground at the centre and 2.3 m either side, slopes down to the ground on each side), real concrete
+//   sleepers every SLEEPER_P m (one InstancedMesh, 2.6 x 0.16 x 0.26 m, within SLEEPER_R m, low spec SLEEPER_R_LOW, at most SLEEPER_MAX),
+//   rails with a foot on the sleepers (rail top stays at bed + 0.47, where trains.js runs), and level crossings (tile state 2) with a dark
+//   deck and generic crossing posts at both ends (striped post, crossbuck, twin lamps, raised boom). Sizes estimated, no marks.
+export const KR_LIFT = .25, SLEEPER_P = .6, SLEEPER_R = 300, SLEEPER_R_LOW = 150, SLEEPER_MAX = 16000;
 const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48], C_COL = [.30, .33, .36], C_BAL = [.18, .17, .155], C_RAIL = [.30, .22, .17], C_RAILT = [.72, .71, .70], C_CON = [.60, .60, .58], C_CON2 = [.50, .50, .49], C_GLS = [.16, .21, .25];
+const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_BOOM = [.82, .1, .08], C_LAMP = [.35, .04, .03], C_SL = [.56, .55, .53];
 
 // 서울역 본관의 원거리 전환 반경 2.3 km에 갱신 간격 여유를 더한다.
 // 선상역사 외곽과 높이는 타일 원본, 채광창과 창틀 분할은 추정. 선로와 같은 한 메시.
@@ -162,6 +169,9 @@ function hallRoof(quad, y, close) {
   }
 }
 
+function sleeperGeo(THREE) {
+  const g = new THREE.BoxGeometry(2.6, .16, .26); g.deleteAttribute('uv'); return g;
+}
 function mastGeo(THREE) {
   const P = [], I = [];
   const box = (x0, y0, z0, x1, y1, z1) => {
@@ -184,7 +194,7 @@ export function createRailways({ THREE }, scene, heightAt) {
   // 일반 모드에서도 모듈이 늦게 로드되면 다음 재배치까지 정지한 채 기다리지 않는다.
   const forceLow = new URLSearchParams(globalThis.location?.search).get('lowspec') === '1';
   let low = false, R = 1500, dead = false;
-  let D = null, key = '', mesh = null, masts = null, wires = null, probes = [], lastProbe = 0;
+  let D = null, key = '', mesh = null, masts = null, wires = null, sleepers = null, probes = [], lastProbe = 0;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .92, metalness: 0, side: THREE.DoubleSide });
   mat.onBeforeCompile = s => {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 aR;varying vec2 vR;varying float vNy;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvR=aR;vNy=normalize(mat3(modelMatrix)*objectNormal).y;');
@@ -199,6 +209,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   mat.customProgramCacheKey = () => 'railways-v7';
   const mgeo = mastGeo(THREE), mmat = new THREE.MeshStandardMaterial({ color: 0x8a8e90, metalness: .3, roughness: .6, side: THREE.DoubleSide });
   const lmat = new THREE.LineBasicMaterial({ color: 0x2c2f33 });
+  const sgeo = sleeperGeo(THREE), smat = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...C_SL), roughness: .95, metalness: 0 });
   // 첫 생성 때 렌더 중 셰이더 컴파일 끊김이 없게 세 재질을 미리 병렬 컴파일 (작은 임시 메시, 장면에는 넣지 않음)
   { const wh = window.__game?.zeroHitch?.warmHidden, tg = new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute([0, -9999, 0, .1, -9999, 0, 0, -9999, .1], 3)); tg.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0], 3)); tg.setAttribute('color', new THREE.Float32BufferAttribute([1, 1, 1, 1, 1, 1, 1, 1, 1], 3));
     if (wh) { const o = new THREE.Group(); o.add(Object.assign(new THREE.Mesh(tg, mat), { receiveShadow: true }), new THREE.LineSegments(tg, lmat), new THREE.InstancedMesh(tg, mmat, 1)); wh(o); } }
@@ -246,7 +257,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   const gnd = (x, z, y) => { const h = heightAt(x, z); return Number.isFinite(h) ? h : y; };
   const clear = () => {
     for (const o of [mesh, wires]) { o?.removeFromParent(); o?.geometry.dispose(); }
-    masts?.removeFromParent(); masts?.dispose(); mesh = masts = wires = null;
+    masts?.removeFromParent(); masts?.dispose(); sleepers?.removeFromParent(); sleepers?.dispose(); mesh = masts = wires = sleepers = null;
   };
   // 한 번에 다 만들면 프레임이 끊기므로 생성기로 만들고 update가 프레임마다 3 ms씩 돌린다. 다 만들면 옛 메시와 바꾼다
   let gen = null, sliceT = 0, dirty = 0, lp = null, raf = 0, api = null;
@@ -260,6 +271,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     dirty = 0;
     const newProbes = [], newTrk = [], newPlat = []; kG.clear();
     const P = [], N = [], C = [], A = [], I = [], W = [];
+    // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
+    const SL = [], slR = low ? SLEEPER_R_LOW : SLEEPER_R;
     // 면 법선은 그 자리에서(computeVertexNormals 없이), 색은 0~255 정수(Uint8 정규화)
     const quad = (a, b, c, d, col, r0 = [0, 9], r1 = r0, r2 = r1, r3 = r0) => {
       // 펼침(...) 없이 값을 하나씩 넣는다(같은 값, 펼침이 이 생성기 시간의 절반이었다)
@@ -268,6 +281,27 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
       const cr = col[0] * 255, cg = col[1] * 255, cb = col[2] * 255;
       for (let k = 0; k < 4; k++) { N.push(nx, ny, nz); C.push(cr, cg, cb); } A.push(r0[0], r0[1], r1[0], r1[1], r2[0], r2[1], r3[0], r3[1]); I.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    };
+    // [BLDG-A] V72 an upright box (centre x, z, from y0 to y1, half sizes hw across and hd along (ux, uz)): 4 sides and top
+    const boxAt = (x, z, y0, y1, hw, hd, ux, uz, col) => {
+      const c = (s1, s2, y) => [x + uz * hw * s1 + ux * hd * s2, y, z - ux * hw * s1 + uz * hd * s2];
+      quad(c(-1, -1, y0), c(1, -1, y0), c(1, -1, y1), c(-1, -1, y1), col); quad(c(1, 1, y0), c(-1, 1, y0), c(-1, 1, y1), c(1, 1, y1), col);
+      quad(c(-1, 1, y0), c(-1, -1, y0), c(-1, -1, y1), c(-1, 1, y1), col); quad(c(1, -1, y0), c(1, 1, y0), c(1, 1, y1), c(1, -1, y1), col);
+      quad(c(-1, -1, y1), c(1, -1, y1), c(1, 1, y1), c(-1, 1, y1), col);
+    };
+    // a level crossing post facing along the track (ux, uz): banded post 3.2 m, crossbuck (two crossed boards), twin lamps, raised boom
+    const crossingPost = (x, z, y, ux, uz) => {
+      for (let k = 0; k < 6; k++) boxAt(x, z, y + k * .5, y + k * .5 + .5, .07, .07, ux, uz, k & 1 ? C_STRIPE : C_POST);
+      boxAt(x, z, y + 3, y + 3.2, .07, .07, ux, uz, C_POST);
+      // crossbuck: two boards 1.2 x 0.2 m crossed at 2.75 m, in the plane across the track
+      for (const t of [1, -1]) {
+        const cx = uz, cz = -ux, h = .42, w = .07, q = (s1, s2) => [x + cx * (s1 * h) + ux * .1, y + 2.75 + s1 * h * t + s2 * w, z + cz * (s1 * h) + uz * .1];
+        quad(q(-1, -1), q(1, -1), q(1, 1), q(-1, 1), C_POST);
+      }
+      // twin lamps 0.25 m either side at 2.2 m, facing along the track
+      for (const t of [-1, 1]) boxAt(x + uz * .25 * t + ux * .1, z - ux * .25 * t + uz * .1, y + 2.05, y + 2.35, .11, .06, ux, uz, C_LAMP);
+      // raised boom on the road side of the post: red and white, 4 m up
+      for (let k = 0; k < 8; k++) boxAt(x - ux * .18, z - uz * .18, y + 1.1 + k * .5, y + 1.6 + k * .5, .04, .04, ux, uz, k & 1 ? C_POST : C_BOOM);
     };
     const TK = tracksOf(px, pz), BR = bridgeStationGaps(TK); nBridged = BR.length; bridgedPts = BR.map(b => b[1]);
     for (const [cls, p] of TK.concat(BR)) {
@@ -290,6 +324,14 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         // 서울 밖: 지상은 땅 높이를 앞뒤 3점 평균으로 다듬고, 고가는 양 끝 지상 높이 직선과 땅 + c 중 높은 쪽
         const g = S.map(s => s[2]);
         for (let i = 0; i < S.length; i++) if (S[i][3] != 1) { let t = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(S.length - 1, i + 3); j++) if (S[j][3] != 1) { t += g[j]; n++; } S[i][2] = t / n; }
+        // [BLDG-A] V72 raised bed: a ground point's base is KR_LIFT over the highest ground at the centre and 2.3 m either side
+        //   (the smoothed centre alone left the bed sunk where the ground rises beside the track, e.g. station yards)
+        for (let i = 0; i < S.length; i++) {
+          const s = S[i]; if (s[3] == 1) continue;
+          const a = S[Math.max(0, i - 1)], b = S[Math.min(S.length - 1, i + 1)], L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / L, nz = -(b[0] - a[0]) / L;
+          const gl = gnd(s[0] - nx * 2.3, s[1] - nz * 2.3, s[2]), gr = gnd(s[0] + nx * 2.3, s[1] + nz * 2.3, s[2]);
+          s[6] = gl; s[7] = gr; s[2] = Math.max(s[2], g[i], gl, gr) + KR_LIFT;
+        }
         for (let i = 0; i < S.length; i++) if (S[i][3] == 1) {
           let j = i; while (j + 1 < S.length && S[j + 1][3] == 1) j++;
           const ya = i ? S[i - 1][2] : g[i], yb = j + 1 < S.length ? S[j + 1][2] : g[j], d0 = S[i][4], d1 = S[j][4] || d0 + 1;
@@ -310,9 +352,12 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         const road = a[3] == 2 && b[3] == 2, br = a[3] == 1 || b[3] == 1, top = road ? .05 : .3;
         if (!road) {
           // 자갈 노반: 윗면(침목 무늬) + 양쪽 비탈
-          quad(O(a, -CL - .1, top), O(a, CL + .1, top), O(b, CL + .1, top), O(b, -CL - .1, top), C_BAL, [a[4], -CL - .1], [a[4], CL + .1], [b[4], CL + .1], [b[4], -CL - .1]);
+          // [BLDG-A] V72 regional segment with real sleepers along all of it: no painted sleeper pattern (aR.y 9 is outside the shader band)
+          const ry = p.kr && near && (a[0] - px) ** 2 + (a[1] - pz) ** 2 < slR * slR && (b[0] - px) ** 2 + (b[1] - pz) ** 2 < slR * slR ? 9 : 0;
+          quad(O(a, -CL - .1, top), O(a, CL + .1, top), O(b, CL + .1, top), O(b, -CL - .1, top), C_BAL, [a[4], ry || -CL - .1], [a[4], ry || CL + .1], [b[4], ry || CL + .1], [b[4], ry || -CL - .1]);
           if (slope) for (const sd of [-1, 1]) {
-            const lo = br ? 0 : -.6;
+            // [BLDG-A] V72 regional ground track: each slope reaches 0.1 m under that side's ground (stored with the raised base)
+            const lo = br ? 0 : p.kr && a[6] !== undefined ? Math.min(-.6, (sd < 0 ? a[6] : a[7]) - a[2] - .1) : -.6;
             if (sd < 0) quad(O(a, -2.3, lo), O(a, -CL - .1, top), O(b, -CL - .1, top), O(b, -2.3, lo), C_BAL);
             else quad(O(a, CL + .1, top), O(a, 2.3, lo), O(b, 2.3, lo), O(b, CL + .1, top), C_BAL);
           }
@@ -323,7 +368,21 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
           quad(O(a, g - .035, rt), O(a, g + .035, rt), O(b, g + .035, rt), O(b, g - .035, rt), C_RAILT);
           quad(O(a, g - .035, rb), O(a, g - .035, rt), O(b, g - .035, rt), O(b, g - .035, rb), C_RAIL);
           quad(O(a, g + .035, rt), O(a, g + .035, rb), O(b, g + .035, rb), O(b, g + .035, rt), C_RAIL);
+          // [BLDG-A] V72 regional rail foot (0.14 m wide) on the sleeper tops
+          if (p.kr && !road) quad(O(a, g - .07, top + .05), O(a, g + .07, top + .05), O(b, g + .07, top + .05), O(b, g - .07, top + .05), C_RAIL);
         }
+        // [BLDG-A] V72 regional sleepers: every SLEEPER_P m of track length within slR m of the player (bridges too, not crossings)
+        if (p.kr && !road && near && SL.length < SLEEPER_MAX * 4 && Math.hypot(a[0] - px, a[1] - pz) < slR + 10) {
+          const yaw = Math.atan2(dx, dz);
+          // stop 2.5 m short of a level crossing road point (the deck and boom area)
+          const t0 = a[3] == 2 ? a[4] + 2.5 : a[4], t1 = b[3] == 2 ? b[4] - 2.5 : b[4];
+          for (let t = Math.ceil(t0 / SLEEPER_P) * SLEEPER_P; t < t1 && SL.length < SLEEPER_MAX * 4; t += SLEEPER_P) {
+            const f = (t - a[4]) / ((b[4] - a[4]) || 1), x = a[0] + dx * f, z = a[1] + dz * f;
+            if ((x - px) ** 2 + (z - pz) ** 2 < slR * slR) SL.push(x, a[2] + (b[2] - a[2]) * f + top - .03, z, yaw);
+          }
+        }
+        // [BLDG-A] V72 regional level crossing: a dark deck 3.6 m wide over the road between and beside the rails
+        if (p.kr && road) quad(O(a, -1.8, .07), O(a, 1.8, .07), O(b, 1.8, .07), O(b, -1.8, .07), C_DECK);
         if (br) {
           // 상판: 위 가장자리, 옆 거더, 밑면, 방호벽(안,밖,위)
           quad(O(a, -2.6, 0), O(a, -2.3, 0), O(b, -2.3, 0), O(b, -2.6, 0), C_CON); quad(O(a, 2.3, 0), O(a, 2.6, 0), O(b, 2.6, 0), O(b, 2.3, 0), C_CON);
@@ -348,6 +407,13 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         }
         // 전차선(땅,상판 위 5.45 m, 레일 윗면 위 약 5 m), 조가선(6.6 m). 전주 팔 높이와 같음, 처짐은 생략
         W.push(a[0], a[2] + 5.45, a[1], b[0], b[2] + 5.45, b[1], a[0], a[2] + 6.6, a[1], b[0], b[2] + 6.6, b[1]);
+      }
+      // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
+      //   from the run end and 3.2 m to each side: a white post with black bands, a crossbuck, twin lamps, a raised red and white boom
+      if (p.kr && near) for (let i = 0; i + 1 < S.length; i++) {
+        const r0 = S[i][3] == 2, r1 = S[i + 1][3] == 2; if (r0 === r1) continue;
+        const [e, o] = r1 ? [S[i + 1], S[i]] : [S[i], S[i + 1]], L = Math.hypot(e[0] - o[0], e[1] - o[1]) || 1, ux = (o[0] - e[0]) / L, uz = (o[1] - e[1]) / L;
+        for (const sd of [-1, 1]) crossingPost(e[0] + ux * 2 + uz * 3.2 * sd, e[1] + uz * 2 - ux * 3.2 * sd, gnd(e[0], e[1], e[2]), ux, uz);
       }
     }
     // 승강장: 윗면(콘크리트), 선로 쪽 변 안쪽 0.6 m 노란 안전선, 옆벽(땅 0.3 m 아래까지, 고가는 3.4 m 아래까지), OSM 지붕 있으면 지붕과 기둥
@@ -458,11 +524,20 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       ms.forEach((m, i) => { const g = gnd(m[0], m[1], m[2]), y = m.kr ? (m.br ? kNear(m[0], m[1], 5)?.[2] ?? g : g) : Math.max(m[2] - g > 3 ? m[2] : g, approachY(m[0],m[1])); masts.setMatrixAt(i, m4.compose(v.set(m[0], y, m[1]), q.setFromAxisAngle(up, m.kr ? m[2] : m[3]), one)); });
       scene.add(masts);
     }
+    if (SL.length) {
+      const n = Math.min(SLEEPER_MAX, SL.length / 4);
+      sleepers = new THREE.InstancedMesh(sgeo, smat, n); sleepers.name = 'railway-sleepers'; sleepers.frustumCulled = false; sleepers.receiveShadow = true;
+      const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+      for (let i = 0; i < n; i++) sleepers.setMatrixAt(i, m4.compose(v.set(SL[4 * i], SL[4 * i + 1], SL[4 * i + 2]), q.setFromAxisAngle(up, SL[4 * i + 3]), one));
+      scene.add(sleepers);
+    }
   }
   return api = {
     get trains() { return TR; },
     // [BLDG-A] 역 구간에 이은 추정 선로 조각 수와 점들([[x, z, c, 0], ...])
     get bridged() { return { n: nBridged, pieces: bridgedPts }; },
+    // [BLDG-A] V72 the sleeper mesh (null when no regional track is near)
+    get sleepers() { return sleepers; },
     update(px, pz) {
       lp = [px, pz]; TR?.setPlayer(px, pz);
       if (!D) return;
@@ -501,6 +576,6 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         if (probes.some(([x, z, y]) => Math.abs(gnd(x, z, y) - y) > .5 && Math.abs(gnd(x, z, y) - y) < 200)) { gen = buildGen(px, pz); kick(); }
       }
     },
-    dispose() { dead = true; clearInterval(timer); gen = null; lp = null; cancelAnimationFrame(raf); clear(); TR?.dispose(); TR = null; mgeo.dispose(); mmat.dispose(); mat.dispose(); lmat.dispose(); D = null; },
+    dispose() { dead = true; clearInterval(timer); gen = null; lp = null; cancelAnimationFrame(raf); clear(); TR?.dispose(); TR = null; mgeo.dispose(); mmat.dispose(); sgeo.dispose(); smat.dispose(); mat.dispose(); lmat.dispose(); D = null; },
   };
 }
