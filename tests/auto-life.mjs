@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { beginTalk, canTalk } from '../public/npc/npc-life.js';
 import { createWill, goalKey } from '../public/npc/will.js';
 import { sleepPeriod, syncDay, SECONDS_PER_HOUR } from '../public/npc/daily-life.js';
+// 가게 정기 휴무(lib/shop-hours.js WEEKLY, 일, 월, 화)는 실제 요일 따라 바뀌므로 이 검사는 수요일로 고정
+globalThis.__game = { weekday: 3 };
 
 const sign = (x, name) => [x, 0, 0, name, 0];
 const signInfo = [sign(100, 'A')];
