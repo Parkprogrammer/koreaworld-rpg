@@ -1,5 +1,6 @@
-import { greetingWitness } from './citizen-memory.js';
-import { memoryLine, recallLine, promiseTurn, promiseHint } from './memory-lines.js';
+import { greetingWitness, sawGreeting } from './citizen-memory.js';
+import { canStop, sameLevel } from './citizen-ties.js';
+import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { dailyNeeds, sleepPeriod, syncDay, onlineHour, lifeHour, advanceLife } from './daily-life.js';
@@ -46,6 +47,13 @@ export function create(X) {
     mkEl('a', { href: u, download: ui.f[18] }).click(); setTimeout(() => URL.revokeObjectURL(u), 999); onToast?.(f(3, [rows.length]));
   };
 
+  function nearbyAdult(n) {
+    const actor = n.age >= 19 && findAg(n.uuid);
+    return actor && canStop(actor) && st?.pos && sameLevel(actor,st.pos) &&
+      Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5 ? actor : null;
+  }
+  // Keep the ordinary conversation starters and their scroll position between ticks.
+  let replies;
   function render(q = '', ctxIn) {
     if (!ui || !S.open) return;
     const RD = ui.rd, at = social.activeTopic;
@@ -70,7 +78,14 @@ export function create(X) {
       const memories = getMem(n).retrieve(mkO(31, [q || news?.text || c.placeLabel, Date.now(), c.lat, c.lon, 3]));
       const lines = memories.filter(x => !x.memory.tags?.includes('topic')).map(x => x.memory.text);
       if (news) lines.unshift(memoryLine(news));
-      const hint = promiseHint(social.journal.recall(n.uuid)?.promise,Date.now());
+      const promise = social.journal.recall(n.uuid)?.promise, now = Date.now();
+      const hint = promiseHint(promise,now);
+      const options = promise && nearbyAdult(n) ? promiseReplies(promise,now,S.curGu) : undefined;
+      if (options !== replies) {
+        replies = options;
+        H('st', (options ? options.concat(ui.st) : ui.st).map(s => f(14,[esc(s)])).join(''));
+        el('st').scrollLeft = 0;
+      }
       if (hint) lines.unshift(hint);
       H(NK[20], lines.slice(0,3).map(line => f(7,[0,esc(line)])).join(''));
       const ec = el(NK[19]); ec.innerHTML = (chatMap.get(n.uuid) || []).map(m => f(10, [(m.r ? ' user' : '') + (m.o ? ' old' : ''), (m.d || '') + esc(m.t), m.g ? f(11, [esc(m.g)]) : ''])).join(''); ec.scrollTop = ec.scrollHeight;
@@ -295,16 +310,18 @@ export function create(X) {
     if (!S.sel || S.disposed) return;
     const journal = social.journal, now = Date.now(), district = S.curGu;
     const n = S.sel, c = ctxFor(n), ir = interFor(n), ms = getMem(n), msgs = chatMap.get(n.uuid) || [];
-    msgs.push({ r: 1, t: text }); chatMap.set(n.uuid, msgs); render(text, c);
+    const history = journal.recall(n.uuid);
+    const actor = (history?.visits || history?.cheer) && nearbyAdult(n);
+    const turn = promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
+    // A neighbour who knows our greeting can open the exchange. Don't put
+    // the default small talk in the player's mouth, especially on a quiet wave.
+    const initiated = text === ui.gr && turn;
+    if (!initiated) msgs.push({ r: 1, t: text });
+    chatMap.set(n.uuid, msgs); render(text, c);
     const sy = SY || await syP(), si = sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
     const news = journal.heard(n.uuid,now);
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || news ? { name: news?.text || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const history = journal.recall(n.uuid);
-    const actor = (history?.visits || history?.cheer) && n.age >= 19 && findAg(n.uuid);
-    const near = actor && !actor.ab && st?.pos &&
-      Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5;
-    const turn = promiseTurn(text,text === ui.gr,history,now,district,near,actor?.activity);
     const answer = turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const res = await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, { ...c, setting: ir.setting, event: evObj, met, ak: ui.ak[c.activity] || c.activity, plan: n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '), who: life && fmtTpl(ui.lv.who, [life.n.displayName, life.n.age, occOf(life.n), life.n.districtShort]), lt: met && ldJ(KEY + '.mem', {})[n.uuid]?.c?.findLast(m => m.r && m.t !== ui.gr)?.t?.slice(0, 18), lf: sy?.factText(n, sc) }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])), text]));
@@ -325,16 +342,29 @@ export function create(X) {
     }
     res.reply = reply || regionText(n, res.reply);
     journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
-      greeting:text === ui.gr,comforted:!!district && thanks !== null});
+      greeting:text === ui.gr,deferCheer:!(turn?.witness && reply),comforted:!!district && thanks !== null});
     hvr[0]++; hvr[1] += !cp.compliant; pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
-    addMem(ms, f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86, c.lat, c.lon, [c.placeLabel, h.level, 'p']);
-    // 첫 인사에 경상,전라,충청 도시면 그 고장 말씨 한 줄과 영어 풀이(시민마다 같은 줄, dialect.js)
-    const dl = text === ui.gr && dia?.();
-    msgs.push({ t: res.reply, g: f(16, [h.level, h.nameKo]), d: dl ? dialectHtml(dl, hashString(n.uuid)) : '' }); render(text, c); saveMem(n);
+    addMem(ms, initiated ? res.reply : f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86, c.lat, c.lon, [c.placeLabel, h.level, 'p']);
+    const g = f(16, [h.level, h.nameKo]);
+    if (initiated) msgs.push({ t: res.reply, g });
+    else {
+      // 첫 인사에 경상,전라,충청 도시면 그 고장 말씨 한 줄과 영어 풀이(시민마다 같은 줄, dialect.js)
+      const dl = text === ui.gr && dia?.();
+      msgs.push({ t: res.reply, g, d: dl ? dialectHtml(dl, hashString(n.uuid)) : '' });
+    }
+    render(text, c); saveMem(n);
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: n.uuid, n: n.displayName } })); // 나의 생활(public/life)
   }
 
-  function selectCitizen(n) { if (!n) return; S.sel = n; track(n); el(NK[7]).value = n.uuid; const cm = chatMap.get(n.uuid); cm?.some(m => !m.o) && Date.now()-(social.journal.recall(n.uuid)?.last || 0)<60000 ? render() : (cm || chatMap.set(n.uuid, []), void sendUtterance(ui.gr, !!cm?.length)); }
+  function selectCitizen(n) {
+    if (!n) return;
+    S.sel = n; track(n); el(NK[7]).value = n.uuid;
+    const cm = chatMap.get(n.uuid), person = social.journal.recall(n.uuid), now = Date.now();
+    const witness = sawGreeting(person,S.curGu,now) && nearbyAdult(n);
+    if (!witness && cm?.some(m => !m.o) && now-(person?.last || 0)<60000) return render();
+    if (!cm) chatMap.set(n.uuid, []);
+    void sendUtterance(ui.gr, !!cm?.length);
+  }
   function openDrawer(uuid) {
     if (S.disposed || !S.citizens.length) return false;
     D.exitPointerLock?.();

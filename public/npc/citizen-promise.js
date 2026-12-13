@@ -1,11 +1,14 @@
 // Epoch milliseconds in, no browser clock or timers. Day boundaries match Korea.
 const day = at => Math.floor((at + 9 * 3600000) / 86400000);
+const styles = ['lead','quiet','cheer'];
 export function restorePromise(q) {
   if (!['offered','agreed','kept','declined'].includes(q?.phase) ||
       !Number.isSafeInteger(q.at) || q.at <= 0 || typeof q.place !== 'string' ||
       !q.place || q.place.length > 64) return;
   const wave = Number.isSafeInteger(q.wave) && q.wave >= q.at ? q.wave : 0;
-  return {phase:q.phase, at:q.at, place:q.place, wave};
+  const restored = {phase:q.phase, at:q.at, place:q.place, wave};
+  if (q.phase === 'kept' && styles.includes(q.style)) restored.style = q.style;
+  return restored;
 }
 
 export function promiseState(q, at) {
@@ -35,6 +38,9 @@ export function nextPromise(person, action, place, at) {
   if (action === 'wave' && canWave(q,place,at)) return {...q,wave:at};
   if (action === 'agree' && state === 'offered') return {...q,phase:'agreed',at};
   if (action === 'decline' && ['offered','today','due','kept'].includes(state))
-    return {...q,phase:'declined',at,wave:0};
+    return {place,phase:'declined',at,wave:0};
   if (action === 'answer' && state === 'due') return {...q,phase:'kept',at,wave:at};
+  // Switching roles is not a new promise or a second completion.
+  if (state === 'kept' && styles.includes(action) && action !== q.style)
+    return {...q,style:action};
 }

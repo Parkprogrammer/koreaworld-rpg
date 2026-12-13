@@ -1,5 +1,5 @@
 import { canWave, nextPromise, restorePromise } from './citizen-promise.js';
-import { introductionTie, tipKind } from './citizen-ties.js';
+import { canStop, sameLevel, introductionTie, tipKind } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
 export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
@@ -51,7 +51,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.kindness = { place:brief(k.place), at:k.at, until:k.until, ready:Number.isFinite(k.ready) ? k.ready : 0 };
       if (valid(tip?.via) && valid(tip.from) && valid(tip.place) && Number.isFinite(tip.at) && Number.isFinite(tip.until))
         row.tip = { place:brief(tip.place), via:brief(tip.via), from:tip.from, at:tip.at, until:tip.until, tie:tipKind(tip.tie), noticed:tip.noticed === true };
-      if (!row.visits && valid(p.cheer?.place) && Number.isSafeInteger(p.cheer.at))
+      if (valid(p.cheer?.place) && Number.isSafeInteger(p.cheer.at))
         row.cheer = {place:brief(p.cheer.place),at:p.cheer.at};
       const promise = restorePromise(p.promise);
       if (promise) row.promise = promise;
@@ -67,7 +67,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, tie, action }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
     if (type === 'promise') {
@@ -85,7 +85,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
       const visit = !p?.last || at-p.last >= 60000;
       const previous = visit ? p?.place : p?.previous;
       const patch = {};
-      if (p?.cheer) patch.cheer = undefined;
+      if (p?.cheer && (!deferCheer || at >= p.cheer.at + TTL)) patch.cheer = undefined;
       if (comforted && valid(place))
         patch.kindness = { place:brief(place), at, until:at+TTL, ready:0 };
       else if (greeting && reunion(p,place,at))
@@ -102,7 +102,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
     if (type === 'introduce') {
       if (!valid(to) || id === to || !valid(name) || !ready(id,place,at)) return null;
       const listener = people.get(to);
-      if (listener?.visits || listener?.tip?.until > at) return null;
+      if (!canWitness(listener,at)) return null;
       const tip = { place, via:brief(name), from:id, at, until:p.kindness.until, tie:tipKind(tie), noticed:false };
       const {kindness, ...source} = p;
       retain(source);
@@ -139,7 +139,7 @@ function canWitness(p,at) {
 
 export function sawGreeting(p,place,at) {
   const w = p?.cheer;
-  return !!w && !p.visits && !(p.tip?.until > at) && w.place === place && at >= w.at && at < w.at + TTL;
+  return !!w && !(p.tip?.until > at) && w.place === place && at >= w.at && at < w.at + TTL;
 }
 
 // One choice per street refresh, made only after a sidewalk position is free.
@@ -196,14 +196,15 @@ function reunionPicker(people, place, at, weekend) {
 // Only on an answered greeting. Both people must be close to the bystander.
 // The roster is the currently rendered set. There is no population lookup.
 export function greetingWitness(memory, actors, speaker, player, at) {
+  if (!canStop(speaker) || !sameLevel(speaker,player)) return;
   let closest, best = 4.5 ** 2;
   const dist = (a,b) => (a.x-b.x)**2 + (a.z-b.z)**2 + ((a.y ?? 0)-(b.y ?? 0))**2;
   for (const a of actors) {
     const n = a.npc;
-    if (!n?.uuid || n.uuid === speaker.npc.uuid || !(n.age >= 19) || a.ab || a.kdT ||
+    if (!n?.uuid || n.uuid === speaker.npc.uuid || !(n.age >= 19) || !canStop(a) ||
         a.talkT > 0 || a.activity === 'home_rest') continue;
     const d = Math.max(dist(a,speaker),dist(a,player));
-    if (d < best && canWitness(memory.recall(n.uuid),at)) {
+    if (d < best && sameLevel(a,speaker) && sameLevel(a,player) && canWitness(memory.recall(n.uuid),at)) {
       best = d;
       closest = n.uuid;
     }
@@ -233,7 +234,7 @@ export function introduceNeighbour(memory, a, b, place, at) {
 // One linear pass for a speaker and one for a listener, only on a social tick.
 // Proximity proposes a pair. The normal encounter rules still decide if they talk.
 export function localPair(memory, actors, place, at, range) {
-  const free = a => !a.ab && a.npc && !(a.talkT > 0) && a.activity !== 'home_rest';
+  const free = a => canStop(a) && a.npc && !(a.talkT > 0) && a.activity !== 'home_rest';
   const speaker = actors.find(a => free(a) && memory.ready(a.npc.uuid,place,at));
   if (!speaker) return null;
   let best, priority = -1, distance = Infinity;
@@ -241,9 +242,9 @@ export function localPair(memory, actors, place, at, range) {
   for (const a of actors) {
     if (!free(a) || a.npc.uuid === speaker.npc.uuid) continue;
     const d = (speaker.x-a.x)**2 + (speaker.z-a.z)**2;
-    if (!(d <= limit)) continue;
+    if (!(d <= limit) || !sameLevel(a,speaker)) continue;
     const p = memory.recall(a.npc.uuid);
-    if (p?.visits || p?.tip?.until > at) continue;
+    if (!canWitness(p,at)) continue;
     // Only compare ties after the distance check. A close connection beats a
     // stranger, but never extends the meeting radius or overrides a cooldown.
     const tie = introductionTie(speaker.npc,a.npc);
