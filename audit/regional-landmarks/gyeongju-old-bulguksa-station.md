@@ -6,7 +6,7 @@ The regional worktree was clean at `dd758f58` after the committed Samcheok Dogye
 
 This asset covers the surviving 1936 station house in Gujeong-dong, including both attached canopies. The railway closed here in December 2021. The July 2025 published forecourt photo shows the house after closure, and a 2026 planning notice covers the former station district. The forecourt, track bed, detached shelter and other outbuildings provide approach context. The modeled doors represent the closed exterior condition. [Gyeongju Sinmun architectural account and paired views](https://www.gjnews.com/news/view.php?idx=26155) [Municipal closure account](https://www.gyeongju.go.kr/mayor/page.do?mnu_uid=1394&pageNo=59&pageOrder=0&pagePrvNxt=1&pageRef=0&parm_bod_uid=227718&parm_mnu_uid=0&srchBgpUid=-1&srchColumn=&srchEDate=9999-12-31&srchEnable=1&srchKeyword=&srchSDate=1960-01-01&srchVoteType=-1&step=258) [July 2025 visit](https://kbmaeil.com/article/20250729500062) [2026 district notice](https://www.eum.go.kr/web/gs/gv/gvGosiDet.jsp?seq=628501)
 
-The four outer OSM way corners give a provisional center of **[129.2968141, 35.7764387]**. The long sides run about 128 degrees true. Their outward northeast normal is about 38 degrees. The geotagged forecourt photograph was taken north-northeast of the mapped center, consistent with the northeast face. That agreement identifies the forecourt side but cannot verify the footprint's registration or final yaw. GLB +Z faces this side, with meters, Y-up and a centered Y=0 base. Keep the model unplaced pending an independent georeferenced footprint and a check of the contact grade and bearing. [OSM way 535912216](https://www.openstreetmap.org/way/535912216) [Geotagged forecourt view](https://commons.wikimedia.org/wiki/File:Bulguksa_Station.jpg)
+The four outer OSM way corners give a provisional center of **[129.2968141, 35.7764387]**. The long sides run about 128 degrees true. Their outward northeast normal is about 38 degrees. The geotagged forecourt photograph was taken north-northeast of the mapped center, consistent with the northeast face. The game building in Korea tile 409,397 (index 55) gives a long edge vector of (17.95, 14.37) m in world X/Z. Its northeast normal is 38.68 degrees true, consistent with the photograph. The game footprint confirms the match to the building being replaced. Its original source may overlap with the OSM data, so this is an estimate and does not establish survey accuracy. The GLB uses meters, Y-up and +Z toward the forecourt. [OSM way 535912216](https://www.openstreetmap.org/way/535912216) [Geotagged forecourt view](https://commons.wikimedia.org/wiki/File:Bulguksa_Station.jpg)
 
 ## Dimensions and geometry
 
@@ -18,11 +18,22 @@ The four outer OSM way corners give a provisional center of **[129.2968141, 35.7
 
 The source photos informed visual proportions. All geometry and untextured materials are original. No surveyed elevation was available. Window divisions on the ends and platform, tile section, hidden joints and the exact geometry behind the present closure remain approximate. [Gyeongju Sinmun forecourt and platform photographs](https://www.gjnews.com/news/view.php?idx=26155) [July 2025 forecourt photograph](https://kbmaeil.com/article/20250729500062)
 
-## Verification
+## Placement and verification
 
-- The [forecourt render](gyeongju-old-bulguksa-station-forecourt.jpg) retains the broad tiled roof, raised ridge ends and right-offset entrance seen in the July 2025 photograph. The [platform oblique](gyeongju-old-bulguksa-station-platform.jpg) checks the rear canopy below the main roof against the Gyeongju Sinmun platform view. The cameras illustrate the two approaches.
-- The [entrance detail](gyeongju-old-bulguksa-station-entrance-detail.jpg) checks the canopy beam and round rafter ends above both tapered posts and their stone feet. Four Blender rays on the GLB reimport checked the post profiles near the bottom and top. A fifth ray checked the clear bay between them. Reimport also checked the envelope and centered ground base.
-- Focused validation passed with **1,399,808 bytes, 28,364 triangles, eight draw calls and zero textures**. Reproduce with `blender -b -t 6 --python-exit-code 1 -P scripts/blender/gen_hero_gyeongju_old_bulguksa_station.py -- --review`.
+The [forecourt](gyeongju-old-bulguksa-station-forecourt.jpg), [platform](gyeongju-old-bulguksa-station-platform.jpg) and [entrance detail](gyeongju-old-bulguksa-station-entrance-detail.jpg) show the initial standalone model. The placed version keeps the silhouette and the offset entrance. It gives the covered doors a recessed frame and separates the lighter upper glass from the lower panes. One opaque vertex-color mesh replaces eight material draws.
+
+The Terrarium zoom 14 tile 14076/6446 sampled by `scripts/palaces/sample-dem.mjs` gives 96.46 m at the center. The game’s 10 m grid interpolated from this source gives about 96.53 m before any terrain adjustments. Across the platform the gridded ground falls roughly 0.23 to 0.38 m below the center, while the forecourt post bases lie on ground about 0.5 m higher. The foundation extends 0.68 m below the center datum. The rear landing is 0.22 m below it with two shallow steps to the closed doorway. These offsets are terrain accommodations, with no claim of surveyed heights. On a coarser terrain fallback small differences can remain.
+
+The eave clears the adjacent mapped outbuilding by about 0.25 m. The closest mapped street centerline in road tile 409,397 lies approximately 26.8 m from the station center. Its 7.9 m half width leaves over 11 m from the front edge of the modeled canopy. The two forecourt posts and three platform posts have individual collision boxes so the canopy spaces stay walkable.
+
+Rebuild and check both the exported geometry and the game placement with
+
+```sh
+blender -b -t 2 --python-exit-code 1 -P scripts/blender/gen_hero_gyeongju_old_bulguksa_station.py -- --verify
+node tests/old-bulguksa-station.mjs
+```
+
+The shipped GLB has **1,091,428 bytes, 15,008 triangles, one draw call and zero textures**. The initial model had 1,399,808 bytes and 28,364 triangles. Both counts refer to uncompressed GLBs.
 
 ## Next regional revision
 

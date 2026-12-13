@@ -33,11 +33,16 @@ const nearestRegion = (lat, lon) => {
   return [best, bd];
 };
 
-// 장소: 가장 가까운 지역 중심의 도시, 지역 반경 1.5배 밖이면 버림
-// 장소의 sub("경기 광명시")가 도시 하나를 가리키면 그 도시, 아니면("경남 산청,전북 남원" 등) 가장 가까운 지역 중심의 도시
+// 단일 시군이 명시된 명소는 그 지역만 사용한다. 미등록 군의 명소를 이웃 도시로 잘못 배정하지 않는다.
+// 여러 시군에 걸친 명소만 기존처럼 반경 1.5배 안에서 가장 가까운 지역을 찾는다.
 for (const [name, sub, kind, lat, lon] of atlas.places) {
-  const [sido, ...rest] = sub.split(' '), named = rest.length && !/,/.test(sub) && cities.get(cityOf(sido, rest.join(' ')));
-  const [r, d] = nearestRegion(lat, lon), c = named || (r && d < r.rM * 1.5 && r.city);
+  const [sido, ...rest] = sub.split(' ');
+  let c;
+  if (rest.length && !sub.includes(',')) c = cities.get(cityOf(sido, rest.join(' ')));
+  else {
+    const [r, d] = nearestRegion(lat, lon);
+    if (r && d < r.rM * 1.5) c = r.city;
+  }
   if (c) c.spots.push({ name: name.split(',')[0].trim(), kind, lat, lon, rank: 0 });
 }
 // 역: 지역 반경 안. 노선이 모두 한 광역시 노선(부산 1호선 등)이면 그 광역시 지역 반경 1.5배 안일 때 그 광역시로(시 경계 근처 역이 이웃 시로 새지 않게).

@@ -33637,6 +33637,470 @@
       "exclusionRadius": 18,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gyeongju-old-bulguksa-station",
+      "name": "경주 구 불국사역사",
+      "gu": "경주",
+      "lat": 35.7764387,
+      "lon": 129.2968141,
+      "h": 6.9,
+      "exclusionRadius": 15,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          5.535,
+          13.487
+        ],
+        [
+          -14.372,
+          -2.449
+        ],
+        [
+          -5.535,
+          -13.487
+        ],
+        [
+          14.372,
+          2.449
+        ]
+      ]
+    },
+    {
+      "id": "gangneung-gyeongpodae",
+      "name": "강릉 경포대",
+      "gu": "강원 강릉시",
+      "lat": 37.795077,
+      "lon": 128.896679,
+      "h": 9.6,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -6.479,
+          9.968
+        ],
+        [
+          -8.706,
+          -8.095
+        ],
+        [
+          6.479,
+          -9.968
+        ],
+        [
+          8.706,
+          8.095
+        ]
+      ]
+    },
+    {
+      "id": "daegu-old-dongchon-station",
+      "name": "대구 구 동촌역사",
+      "gu": "대구",
+      "lat": 35.890163,
+      "lon": 128.649818,
+      "h": 7.0,
+      "exclusionRadius": 13,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -5.587,
+          -11.172
+        ],
+        [
+          12.313,
+          1.942
+        ],
+        [
+          5.398,
+          11.38
+        ],
+        [
+          -12.502,
+          -1.734
+        ]
+      ]
+    },
+    {
+      "id": "gimcheon-jikjisa-station",
+      "name": "김천 직지사역",
+      "gu": "김천",
+      "lat": 36.12509,
+      "lon": 128.03985,
+      "h": 5.9,
+      "exclusionRadius": 9,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          2.711,
+          7.646
+        ],
+        [
+          -7.711,
+          -2.522
+        ],
+        [
+          -2.11,
+          -8.262
+        ],
+        [
+          8.311,
+          1.906
+        ]
+      ]
+    },
+    {
+      "id": "gwangju-geungnakgang-station",
+      "name": "광주 극락강역",
+      "gu": "광주",
+      "lat": 35.1759802,
+      "lon": 126.8299908,
+      "h": 4.6,
+      "exclusionRadius": 10,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -9.438,
+          2.049
+        ],
+        [
+          4.865,
+          -8.343
+        ],
+        [
+          8.921,
+          -2.761
+        ],
+        [
+          -5.382,
+          7.631
+        ]
+      ]
+    },
+    {
+      "id": "hwasun-neungju-station",
+      "name": "능주역",
+      "gu": "화순",
+      "lat": 34.98672,
+      "lon": 126.96398,
+      "h": 6.0,
+      "exclusionRadius": 17,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          6.777,
+          -15.001
+        ],
+        [
+          5.659,
+          15.339
+        ],
+        [
+          -5.323,
+          14.934
+        ],
+        [
+          -4.206,
+          -15.405
+        ]
+      ]
+    },
+    {
+      "id": "changnyeong-suljeong-west-pagoda",
+      "name": "창녕 술정리 서 삼층석탑",
+      "gu": "창녕",
+      "lat": 35.540479,
+      "lon": 128.489732,
+      "h": 5.5,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -1.64,
+          -1.64
+        ],
+        [
+          1.64,
+          -1.64
+        ],
+        [
+          1.64,
+          1.64
+        ],
+        [
+          -1.64,
+          1.64
+        ]
+      ]
+    },
+    {
+      "id": "cheongyang-seojeongri-pagoda",
+      "name": "청양 서정리 구층석탑",
+      "gu": "청양",
+      "lat": 36.4107072,
+      "lon": 126.9530505,
+      "h": 6,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -1.34,
+          -1.34
+        ],
+        [
+          1.34,
+          -1.34
+        ],
+        [
+          1.34,
+          1.34
+        ],
+        [
+          -1.34,
+          1.34
+        ]
+      ]
+    },
+    {
+      "id": "gimje-geumsansa-hexagonal-pagoda",
+      "name": "김제 금산사 육각 다층석탑",
+      "gu": "김제",
+      "lat": 35.7232684,
+      "lon": 127.0534731,
+      "h": 2.2,
+      "exclusionRadius": 1,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -0.58,
+          -0.51
+        ],
+        [
+          0.58,
+          -0.51
+        ],
+        [
+          0.58,
+          0.51
+        ],
+        [
+          -0.58,
+          0.51
+        ]
+      ]
+    },
+    {
+      "id": "gwangju-jisandong-pagoda",
+      "name": "광주 지산동 오층석탑",
+      "gu": "광주",
+      "lat": 35.1489115,
+      "lon": 126.9330789,
+      "h": 7.2,
+      "exclusionRadius": 3,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -1.69,
+          -1.69
+        ],
+        [
+          1.69,
+          -1.69
+        ],
+        [
+          1.69,
+          1.69
+        ],
+        [
+          -1.69,
+          1.69
+        ]
+      ]
+    },
+    {
+      "id": "buyeo-muryangsa-pagoda",
+      "name": "부여 무량사 오층석탑",
+      "gu": "부여",
+      "lat": 36.3169516,
+      "lon": 126.6933299,
+      "h": 7.5,
+      "exclusionRadius": 4,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -2.6,
+          -2.6
+        ],
+        [
+          2.6,
+          -2.6
+        ],
+        [
+          2.6,
+          2.6
+        ],
+        [
+          -2.6,
+          2.6
+        ]
+      ]
+    },
+    {
+      "id": "hwasun-unjusa-circular-pagoda",
+      "name": "화순 운주사 원형 다층석탑",
+      "gu": "화순",
+      "lat": 34.9248987,
+      "lon": 126.8799934,
+      "h": 5.7,
+      "exclusionRadius": 2,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -1.4,
+          -1.4
+        ],
+        [
+          1.4,
+          -1.4
+        ],
+        [
+          1.4,
+          1.4
+        ],
+        [
+          -1.4,
+          1.4
+        ]
+      ]
+    },
+    {
+      "id": "pohang-homigot-lighthouse",
+      "name": "포항 호미곶 등대",
+      "gu": "포항",
+      "lat": 36.077334,
+      "lon": 129.569173,
+      "h": 26.4,
+      "exclusionRadius": 6,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -3.74,
+          -3.74
+        ],
+        [
+          3.74,
+          -3.74
+        ],
+        [
+          3.74,
+          4.37
+        ],
+        [
+          -3.74,
+          4.37
+        ]
+      ]
+    },
+    {
+      "id": "hampyeong-hakdari-water-tower",
+      "name": "함평 구 학다리역 급수탑",
+      "gu": "함평",
+      "lat": 35.0146984,
+      "lon": 126.5359208,
+      "h": 8.3,
+      "exclusionRadius": 5,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -2.98,
+          -2.98
+        ],
+        [
+          2.98,
+          -2.98
+        ],
+        [
+          2.98,
+          2.98
+        ],
+        [
+          -2.98,
+          2.98
+        ]
+      ]
+    },
+    {
+      "id": "yeongyang-sanhaeri-stone-brick-pagoda",
+      "name": "영양 산해리 오층모전석탑",
+      "gu": "영양",
+      "lat": 36.5848626,
+      "lon": 129.0694967,
+      "h": 11.4,
+      "exclusionRadius": 5,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -3.33,
+          -3.46
+        ],
+        [
+          3.33,
+          -3.46
+        ],
+        [
+          3.33,
+          3.46
+        ],
+        [
+          -3.33,
+          3.46
+        ]
+      ]
+    },
+    {
+      "id": "uiseong-old-tapri-station",
+      "name": "의성 구 탑리역",
+      "gu": "의성",
+      "lat": 36.259769,
+      "lon": 128.682765,
+      "h": 6.5,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1,
+      "exclusionOutline": [
+        [
+          -0.604,
+          -17.593
+        ],
+        [
+          11.69,
+          13.161
+        ],
+        [
+          0.604,
+          17.593
+        ],
+        [
+          -11.69,
+          -13.161
+        ]
+      ]
     }
   ],
   "photoSpots": [
@@ -34401,7 +34865,26 @@
     "yeoju-yeongneung-jeongjagak": 73.59,
     "gangjin-dasanchodang": 84.48,
     "yangsan-tongdosa-daeungjeon": 169.42,
-    "suncheon-songgwangsa-daeungbojeon": 221.66
+    "suncheon-songgwangsa-daeungbojeon": 221.66,
+    "youngpoong-jonggak": 40.9,
+    "donga-media-center": 39.23,
+    "the-plaza-seoul": 42.45,
+    "gyeongju-old-bulguksa-station": 96.46,
+    "gangneung-gyeongpodae": 13.94,
+    "daegu-old-dongchon-station": 33.93,
+    "gimcheon-jikjisa-station": 123.52,
+    "gwangju-geungnakgang-station": 20.05,
+    "hwasun-neungju-station": 45,
+    "changnyeong-suljeong-west-pagoda": 54.88,
+    "cheongyang-seojeongri-pagoda": 22.88,
+    "gimje-geumsansa-hexagonal-pagoda": 144.77,
+    "gwangju-jisandong-pagoda": 75.05,
+    "buyeo-muryangsa-pagoda": 168.98,
+    "hwasun-unjusa-circular-pagoda": 99.74,
+    "pohang-homigot-lighthouse": 7,
+    "hampyeong-hakdari-water-tower": 6.13,
+    "yeongyang-sanhaeri-stone-brick-pagoda": 189.95,
+    "uiseong-old-tapri-station": 99.02
   },
   "jumpSpots": [
     [
