@@ -10280,6 +10280,9 @@
 "농도는 실시간 모형값(Open-Meteo)입니다. 미세먼지(PM10)가 나쁨 이상인데 초미세먼지 비율이 낮아 굵은 흙먼지(황사)로 보입니다(게임 추정, 기상청 황사 관측과 다를 수 있음). 실제 황사 정보는 기상청 날씨누리, 농도는 에어코리아에서 확인하세요. 밖에서는 마스크를 쓰고 돌아오면 손과 얼굴을 씻으세요.": "Concentrations are live model values (Open-Meteo). PM10 is bad or worse while the fine-dust share is low, so this looks like coarse yellow dust (a game estimate that may differ from KMA yellow dust observations). Check KMA Weather Nuri for real yellow dust information and AirKorea for concentrations. Wear a mask outside and wash your hands and face when you get back.",
 "🟫 굵은 먼지가 많아 황사로 보여요 (추정)": "🟫 Lots of coarse dust, looks like yellow dust (estimate)",
 "👁️ 가시거리 {v} km": "👁️ Visibility {v} km",
+  "정지하세요": "Please stop",
+  "체포 완료": "Arrested",
+  "체포 진행 중": "Under arrest",
   "전국 랜드마크 {0}곳": "{0} landmark sites across Korea",
   "강변테크노마트": "Gangbyeon Techno Mart",
   "아셈타워": "ASEM Tower",
@@ -10300,5 +10303,16 @@
   "에버랜드 회전목마": "Everland Carousel",
   "경주월드 페기의 캐로셀": "Gyeongju World Peggy’s Carousel",
   "서울랜드 샷드롭": "Seoul Land Shot Drop",
-  "서울랜드 빅회전목마": "Seoul Land Grand Carousel"
+  "서울랜드 빅회전목마": "Seoul Land Grand Carousel",
+  "거창경찰서": "Geochang Police Station",
+  "경남 거창군": "Geochang, Gyeongnam",
+  "무안경찰서": "Muan Police Station",
+  "전남 무안군": "Muan, Jeonnam",
+  "밀양경찰서": "Miryang Police Station",
+  "청양경찰서": "Cheongyang Police Station",
+  "청하119안전센터": "Cheongha 119 Safety Center",
+  "보성소방서": "Boseong Fire Station",
+  "전남 보성군": "Boseong, Jeonnam",
+  "판교119안전센터": "Pangyo 119 Safety Center",
+  "경기 성남시": "Seongnam, Gyeonggi"
 }

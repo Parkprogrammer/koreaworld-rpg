@@ -165,3 +165,96 @@ assert.equal(driver().children[0], active.obj);
 advance(360);
 assert.ok(!driver() && released === 2, 'driver released exactly once');
 console.log('[PASS] shared driver rig, cancellation, fall, pursuit and release');
+
+// The settlement belongs to one completed incident, not to a HUD frame.
+// Use a separate wallet and instance so the driving fixture cannot award cash.
+{
+  const { wanted } = await import('../src/traffic/street-life.js');
+  const payments = [], messages = [];
+  window.__game = { scene: new THREE.Scene(), fleet, manifest: game.manifest,
+    traffic: { agents: [], wanted }, quests: { addWon(n) { payments.push(n); return true; } } };
+  try {
+    const transitions = [];
+    const isolated = { ...st, mode: 'walk', pos: new THREE.Vector3(), car: { ...st.car, speed: 0 } };
+    const client = createCarjack({ THREE, st: isolated, keys: new Set(), camera, velVec: new THREE.Vector3(),
+      setMode: mode => { transitions.push(mode); isolated.mode = mode; },
+      toast: msg => messages.push(msg), getPerson: () => person, surfaceAt: () => 0, coll: { push: () => null } });
+    const render = () => client.update(dt);
+    const expire = () => {
+      for (let i = 0; wanted.level && i < 10; i++) wanted.tick(60, false);
+      assert.equal(wanted.level, 0);
+    };
+    for (const reason of ['체포되었습니다', undefined]) {
+      wanted.add(1); render();
+      wanted.clear(reason); render(); render();
+      assert.deepEqual(payments, [], 'arrest or citizen reset must not pay an escape bonus');
+      assert.equal(client.stats.escapes || 0, 0);
+      assert.deepEqual(messages, [], 'unexpected success message');
+    }
+
+    // The officer shares the citizen rig and is disposed on interruption.
+    window.__game.avatar = game.avatar;
+    const unit = { active: true, slot: 2, motion: [0, 0, 0, 0, -6, 0, -2, 1, 0] };
+    const officer = () => window.__game.scene.getObjectByName('patrol-officer');
+    const releaseBefore = released;
+    for (const cancel of [true, false]) {
+      wanted.add(1);
+      wanted.tick(dt, true, unit); render();
+      await new Promise(r => setImmediate(r));
+      const load = pending.shift();
+      assert.equal(load.profile.colors.top, '#283e60');
+      if (cancel) { wanted.clear(); render(); }
+      load.ready();
+      await new Promise(r => setImmediate(r));
+      render();
+      if (!cancel) {
+        assert.ok(officer()?.children.includes(load.obj));
+        const x = officer().position.x;
+        for (let j = 0; j < 8; j++) render();
+        assert.ok(officer().position.x > x);
+        wanted.clear(); render();
+      }
+      assert.ok(!officer());
+    }
+    assert.equal(released, releaseBefore + 2);
+
+    // Run a real settlement through the driving client. The UI must release
+    // control after the transition, with no second settlement or bonus.
+    const incident = {};
+    isolated.mode = 'drive';
+    wanted.add(1);
+    let settled = 0, held = false;
+    for (let i = 0; i < 360; i++) {
+      if (wanted.tick(dt, true, incident)) settled++;
+      held ||= wanted.held;
+      render();
+    }
+    assert.equal(settled, 1);
+    assert.ok(held && !wanted.held);
+    assert.deepEqual(transitions, ['walk']);
+    assert.equal(isolated.seat, null);
+    assert.ok(!client.busy);
+    assert.deepEqual(payments, []);
+    assert.equal(client.stats.escapes || 0, 0);
+
+    // A wallet switch may also interrupt an unclaimed settlement.
+    wanted.add(1); expire(); wanted.clear(); render();
+    assert.deepEqual(payments, [], 'an unclaimed reward belongs to the original wallet');
+
+    // A reset and a new incident can both happen between two UI updates.
+    wanted.add(4); render(); wanted.clear();
+    wanted.add(1); render(); expire(); render(); render();
+    assert.deepEqual(payments, [8000], 'a previous maximum must not transfer to a new wallet');
+
+    // UI polling may skip all intermediate levels. Only the simulation
+    // knows the peak and whether it ended normally.
+    wanted.add(2); wanted.add(1); expire(); render(); render();
+    assert.deepEqual(payments, [8000, 24000]);
+    assert.equal(client.stats.escapes, 2);
+    assert.equal(messages.length, 2);
+    assert.ok(!wanted.takeEscape(), 'the next consumer must not receive the same reward');
+  } finally {
+    window.__game = game;
+  }
+  console.log('[PASS] incident settlement, reset isolation and single-use rewards');
+}
