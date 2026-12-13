@@ -34,3 +34,13 @@ console.log('feels-heat OK');
   assert.match(npc, /tempCrowd\(weather\?\.feelsC \?\? weather\?\.liveData\?\.tempC, h\)/);
   console.log('feels-heat crowd OK');
 }
+
+// 휴대폰 날씨 앱은 실황 체감온도를 기온과 1도 넘게 다를 때 보여 주고, 피드 시민 글(춥다, 덥다)도 체감온도
+{
+  const fs2 = (await import('node:fs')).default, rd = p => fs2.readFileSync(new URL(p, import.meta.url), 'utf8');
+  const ph = rd('../public/phone/phone.js'), J = JSON.parse(rd('../public/data/phone.json')), en = JSON.parse(rd('../public/i18n/en.json'));
+  assert.match(ph, /w\.liveOn && w\.feelsC != null && L\.tempC != null && Math\.abs\(w\.feelsC - L\.tempC\) >= 1 \? m\('<br>' \+ f\('feels'/);
+  assert.equal(J.t.feels, '체감 {t}°'); assert.ok(en[J.t.feels], 'feels english');
+  assert.match(rd('../public/phone/feed.js'), /t = W\?\.feelsC \?\? W\?\.liveData\?\.tempC/);
+  console.log('feels-heat phone OK');
+}

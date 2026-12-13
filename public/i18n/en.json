@@ -10061,5 +10061,6 @@
   "전남 함평군": "Hampyeong, Jeonnam",
   "경북 영양군": "Yeongyang, Gyeongbuk",
   "경북 의성군": "Uiseong, Gyeongbuk",
-"메뉴판 가격은 서울 평균값에 이 지역 외식 물가 비(추정)를 곱한 예시예요. 다 먹고 계산대에서 계산해요": "Board prices are Seoul averages scaled by this region's dining price ratio (estimated). Pay at the counter after you eat"
+"메뉴판 가격은 서울 평균값에 이 지역 외식 물가 비(추정)를 곱한 예시예요. 다 먹고 계산대에서 계산해요": "Board prices are Seoul averages scaled by this region's dining price ratio (estimated). Pay at the counter after you eat",
+"체감 {t}°": "Feels like {t}°"
 }
