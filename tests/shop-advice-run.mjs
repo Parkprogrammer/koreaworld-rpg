@@ -37,6 +37,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'car', name: 'OO카센�
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'civic', name: 'OO동 행정복지센터', cat: 5, icon: '🏛️', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.civicAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicTip);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'hosp', name: 'OO내과의원', cat: 2, icon: '🏥', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.hospAsk).onclick(); assert.equal(toasts.at(-1), J.t.hospTip);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'lib', name: 'OO구립도서관', cat: 5, icon: '📚', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.libAsk).onclick(); assert.equal(toasts.at(-1), J.t.libTip);
+await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'pharm', name: 'OO약국', cat: 2, icon: '💊', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.pharmAsk).onclick(); assert.equal(toasts.at(-1), J.t.pharmTip);
 assert.equal(await press({ sk: 'gallery', name: '갤러리나우', cat: 1, icon: '🖼️' }), J.t.gallerySee);
 assert.equal(await press({ sk: 'pro', name: 'OO노무법인', cat: 5, icon: '💼' }), J.t.proLabor);
 assert.equal(await press({ sk: 'worship', name: 'OO동성당', cat: 6, icon: '🛐' }), J.t.worCath);
