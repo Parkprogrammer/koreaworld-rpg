@@ -32939,6 +32939,28 @@
       "exclusionRadius": 20,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "busan-cinema-center",
+      "name": "부산 영화의전당",
+      "gu": "부산 해운대구",
+      "lat": 35.1712,
+      "lon": 129.1271,
+      "h": 35,
+      "exclusionRadius": 48,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-acc",
+      "name": "국립아시아문화전당",
+      "gu": "광주 동구",
+      "lat": 35.1467,
+      "lon": 126.9204,
+      "h": 18,
+      "exclusionRadius": 42,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33630,7 +33652,9 @@
     "busan-bifc": 5,
     "haeundae-lct": 6,
     "daejeon-hanbit-tower": 46,
-    "daegu-83-tower": 104
+    "daegu-83-tower": 104,
+    "busan-cinema-center": 5,
+    "gwangju-acc": 52
   },
   "jumpSpots": [
     [
