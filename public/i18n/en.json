@@ -10605,5 +10605,7 @@
 "연말정산 추가 납부 {v}는 빠졌어요.": "An extra year-end tax payment of {v} was taken out.",
 "설날 상여금 {v}도 함께예요.": "It includes a Lunar New Year bonus of {v}.",
 "추석 상여금 {v}도 함께예요.": "It includes a Chuseok bonus of {v}.",
-"근로장려금 {v}도 들어왔어요.": "An earned income tax credit of {v} came in too."
+"근로장려금 {v}도 들어왔어요.": "An earned income tax credit of {v} came in too.",
+"이번 달은 집 재산세 {v}가 빠졌어요 (추정).": "Property tax of {v} on your home came out this month (estimate).",
+"이번 달은 집 재산세 {v}를 내요 (7월, 9월 절반씩, 추정).": "Property tax of {v} on your home is due this month (half each in July and September, estimate)."
 }

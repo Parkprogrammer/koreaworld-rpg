@@ -74,3 +74,11 @@ export const NP_AVG_MAN = 70;
 export const npStartAge = by => NP_START.find(([y]) => by <= y)[1];
 /** 이 나이(올해 기준)면 국민연금을 받는가 */
 export const npOn = (age, t = Date.now()) => Number.isFinite(+age) && +age >= npStartAge(+kstDate(t).slice(0, 4) - +age);
+// 주택 재산세(자가만): 7월과 9월에 주택분 절반씩. 서울시 2026-07 주택분 1조 9,545억 원 / 393만 건 = 건당 약 49.7만 원(세계일보 2026-07-16).
+// 지역은 생활 경제 모형의 집값 비(rentIdx, 서울 1)로 늘이고 줄임, 집마다 0.5 ~ 1.5배(추정). 월급날에 빠지는 것으로 단순화(실제 기한 7/31, 9/30)
+export const PROP_TAX = { months: [7, 9], seoulHalf: 497000 };
+export function propTax(housingType, rentIdx = 1, seed = '', m) {
+  if (!PROP_TAX.months.includes(m) || !/자가/.test(String(housingType || ''))) return 0;
+  const k = .5 + (fnv('pt' + seed) % 1000) / 1000;
+  return -Math.round(PROP_TAX.seoulHalf * (rentIdx || 1) * k / 1000) * 1000;
+}

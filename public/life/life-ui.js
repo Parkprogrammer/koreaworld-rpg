@@ -36,7 +36,7 @@ export async function mountUi(c) {
     const regNote = m.util?.extraWon > 0
       ? ' ' + fill(T.bodyRegUtil, { r: m.region, u: m.util.label, v: w(m.util.extraWon) })
       : (m.region && m.region !== '전국' ? ' ' + fill(T.bodyReg, { r: m.region }) : '');
-    return '<br>' + fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.gross ? ' ' + fill(T.bodyPay, { g: w(m.gross), a: w(m.ins), t: w(m.tax) }) : '') + (m.ye ? ' ' + fill(m.ye > 0 ? T.bodyYeUp : T.bodyYeDown, { v: w(Math.abs(m.ye)) }) : '') + (m.ei ? ' ' + fill(T.bodyEi, { v: w(m.ei) }) : '') + (m.hb ? ' ' + fill(m.hbKind === '설날' ? T.bodyHbSeol : T.bodyHbChu, { v: w(m.hb) }) : '') + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '') + regNote;
+    return '<br>' + fill(T.bodyMoney, { i: w(m.net), c: w(m.C), s: w(m.save) }) + (m.gross ? ' ' + fill(T.bodyPay, { g: w(m.gross), a: w(m.ins), t: w(m.tax) }) : '') + (m.ye ? ' ' + fill(m.ye > 0 ? T.bodyYeUp : T.bodyYeDown, { v: w(Math.abs(m.ye)) }) : '') + (m.ei ? ' ' + fill(T.bodyEi, { v: w(m.ei) }) : '') + (m.pt ? ' ' + fill(T.bodyPt, { v: w(-m.pt) }) : '') + (m.hb ? ' ' + fill(m.hbKind === '설날' ? T.bodyHbSeol : T.bodyHbChu, { v: w(m.hb) }) : '') + (m.sp ? ' ' + (m.sp.work ? fill(T.bodyDual, { v: w(m.sp.net) }) : T.bodySingle) : '') + regNote;
   }
   function body() {
     if (tab === 'me') {
