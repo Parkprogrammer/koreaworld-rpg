@@ -9,7 +9,7 @@ import { buildRoadGraph } from '../src/traffic/index.js';
 
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { ChunkCollider, initTerrainOverview, pickY } from '../src/streamer.js';
+import { ChunkCollider, chunkTerrainOffsets, initTerrainOverview, pickY } from '../src/streamer.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 
 const json = file => JSON.parse(fs.readFileSync(new URL('../public/' + file, import.meta.url)));
@@ -314,6 +314,39 @@ console.log('PASS 광진교 북단, 하부도로',lower,'최소 높이',minHeigh
   }
   assert.ok(peak<.085 && clearance>=5, JSON.stringify({peak,clearance}));
   console.log('PASS Nodeul-ro, samples',samples,'peak step',peak.toFixed(3),'clearance',clearance.toFixed(2));
+}
+
+// 노량진 올림픽대로는 원본 한 청크에서 동쪽으로 두 청크 더 간다.
+// 다른 청크의 겹친 노면이 이 길의 누락이나 지형 타일 끝 단차를 가리지 않게 따로 검사한다.
+{
+  const key = '-8,11', owner = new ChunkCollider();
+  const tiles = chunkTerrainOffsets(-8, 11).map(([dx, dz]) => read(`chunks/height_${-4 + dx}_${5 + dz}.bin`));
+  assert.equal(tiles.length, 4);
+  const [demBuf, ...extraDemBufs] = tiles;
+  self.onmessage({data:{type:'build', id:1, key, lod:'near', buffer:read('chunks/c_-8_11.bin'), demBuf, extraDemBufs}});
+  assert.equal(res.type, 'built');
+  owner.setRoad(key, res.road);
+  const road = res.roadSegs.find(r => r.c === 0 && Math.hypot(r.pts[0][0]+4050.4, r.pts[0][1]-5697.3) < .2);
+  assert.ok(road);
+  const [ax, az] = road.pts[0], [bx, bz] = road.pts.at(-1);
+  const length = Math.hypot(bx-ax, bz-az), ux = (bx-ax)/length, uz = (bz-az)/length;
+  assert.ok(length > 1100);
+  for (let s=1; s<length; s++) {
+    assert.ok(Number.isFinite(owner.roadAt(ax+ux*s, az+uz*s)), 'Olympic-daero missing at '+s);
+  }
+  // 마지막 30 m에서 0.5 m마다 차로를 따라간다. 개요 지형을 쓰면 한 걸음에 49 cm 꺼진다.
+  let peak = 0;
+  for (const off of [-3, 0, 3]) {
+    let prev;
+    for (let s=30; s>=1; s-=.5) {
+      const y = owner.roadAt(bx-ux*s-uz*off, bz-uz*s+ux*off);
+      assert.ok(Number.isFinite(y));
+      if (prev !== undefined) peak = Math.max(peak, Math.abs(y-prev));
+      prev = y;
+    }
+  }
+  assert.ok(peak < .08, 'Noryangjin terrain seam '+peak);
+  console.log('PASS Noryangjin Olympic-daero, length', length.toFixed(1), 'peak step', peak.toFixed(3));
 }
 
 // Cheongdam: both expressway directions and both Neungdong-ro ramps.

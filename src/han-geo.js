@@ -84,12 +84,15 @@ function unpackProfile(a, bi) {
   for (let i = 8, k = 0; i + 6 < a.length; i += 7, k++) {
     decks.push({ D: a[i], sA: a[i + 1], yA: a[i + 2], sa: a[i + 3], sb: a[i + 4], sB: a[i + 5], yB: a[i + 6], w: k ? Math.round(w * 8.2) / 10 : w, t: k ? 1.4 : 2.2, med: !k && w >= 26 && ![1, 6, 10, 12, 15, 20].includes(bi) });
   }
-  // Estimated crests above Olympic-daero and Gangbyeonbuk-ro. Keep
-  // the island, its pedestrian bridge and both ramp feet fixed.
+  // Estimated profile fitted to NGII HD Map lane elevations (V-World
+  // WFS, KOGL Type 1). Preserve 4.5 m below the slab at both expressways,
+  // the two terrain joins and the Nodeul turns and footbridge at d.D.
   if (bi===11) {
     const d=decks[0];
-    d.grade = [[d.sA,d.yA],[25,19.5],[39,20.4],[76,20.4],[d.sa,d.D],
-      [d.sb,d.D],[976,20.2],[1014,20.2],[d.sB,d.yB]];
+    d.grade = [[d.sA,d.yA],[21,18.94],[26,19.2],[31,19.3],[76,19.3],
+      [200,19.45],[300,19.35],[330,19.08],[393,17.81],[416,d.D],[550,d.D],
+      [570,17.72],[640,18.65],[670,18.8],[900,18.8],[976,19.4],[1013,19.4],
+      [1025,19.05],[1040,18.2],[d.sB,d.yB]];
   }
   // Cheongdam upper ramps only. The two carriageway edges cross the
   // barrier at different stations. The median and railway remain closed.

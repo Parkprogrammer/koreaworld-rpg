@@ -1286,7 +1286,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
   };
   let krB = null, krCS = [], krJC = [], krJB = [], krJA = [], krJR = [], krCo = null, krNR = null, nbOn = false, nbWas = null, bhWas = -1, dayLimit = -1;
-  readySignals.then(() => { L0 = lights.length; lastLightCommit = -2; });
+  let HD;
+  readySignals.then(() => {
+    L0 = lights.length; lastLightCommit = -2;
+    import(/* @vite-ignore */ rxUrl.replace('regional.js', 'hd-traffic.js')).then(m => {
+      if (!disposed) { HD = m.hdTraffic(graph, stopRem, () => lastLightCommit = -2); lastLightCommit = -2; }
+    }, () => {});
+  });
   const trafficHour = npc => {
     const g = globalThis.__game;
     return g?.hour ?? npc?.simH ?? RX?.TOD_HOUR?.[g?.env?.tod] ?? 12.5;
@@ -1952,6 +1958,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // before its vector tile loaded stayed hidden for good (gpu-a shots-1213-x)
   const lightTag = () => (streamer?.committedCount ?? 0) + (streamer?.korea?.nameRev ?? 0) * 1e9;
   function refreshNearbyLights(px, pz, budget = 8) {
+    HD?.update(px, pz, perfN.graph);
     ensureRoadTiles(px, pz);
     ensureIx(px, pz);
     activeHeadCount = 0;
@@ -1998,7 +2005,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         L[5] = placeIntersectionHeads(L[0], L[1], Matan2(L[2], L[3]), L[7] || 12, (L[6] & SIGNAL_FLAG.MAJOR_4WAY) !== 0, clearPole, L[5] || []);
         L[8] = commitTag;
       }
-      const hs = L[5];
+      const hs = L.hd?.(L[5], clearPole) || L[5];
       if (!hs?.length) continue;
       for (let hi = 0; hi < hs.length && activeHeadCount < MAX_HEADS; hi++) {
         const [ax, mx, mz, yaw] = hs[hi], gh = heightAt(mx, mz);
@@ -2402,6 +2409,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       else { ag.sigT = 0; if (rem < 35 && ag.turn) ag.sig = ag.turn; }
     }
     if (m[0] < 8 && ag.pt) ag.sig = ag.pt;
+    if (e.hd || ag.nx?.hd) sp = HD.speed(ag, e, sp);
     if (ag.bx >= 0) { const L = lights[ag.bx]; if (!L || Mhypot(m[4] - L[0], m[6] - L[1]) > Mmax(26, L[7] + 10)) ag.bx = -1, ag.bt = 1e9; }
     if (!ag.pursuit) {
       // 이 간선 끝의 신호, 또는 짧은 간선이라 정지선이 다음 간선(30m 안 짧은 간선 뒤면 그다음 간선)에 걸린 신호
@@ -2430,7 +2438,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         }
         if (sp === sp0 && !ag.sr && d > -1 && d < 25 && boxFull(ag, d + hl + 2, d + hl + stopRem(x) * 2 + ag.len + 4)) sp = Mmin(sp, d < 0.5 ? 0 : Msqrt(5 * d));
       } }
-      if (e.ms && !ag.sr) for (let k = 0; k < e.ms.length; k++) { const q = e.ms[k]; sp = redCap(sp, q[0] - 6.2 - m[0] - hl + 2.5, lights[q[1]], q[2], v); } // 구조 분해 없이(차마다 프레임마다 할당하지 않게)
+      if (e.ms && !ag.sr) for (let k = 0; k < e.ms.length; k++) { const q = e.ms[k]; sp = redCap(sp, (e.hd?.mid?.get(q) ?? q[0] - 3.7) - m[0] - hl, lights[q[1]], q[2], v); } // 구조 분해 없이(차마다 프레임마다 할당하지 않게)
     }
     // [BLDG-B] on-ramp merge at the peaks (regional.js rampHead, RAMP_STOP): the head car holds before the merge until the ramp's next
     // release time, then goes (ag.jrG) and sets the next one; the cars behind stand in the queue. Not on a ramp with a signal at its
@@ -3071,6 +3079,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       };
     },
     dispose() {
+      HD?.dispose();
       disposed = true; beams?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables.dispose(); cyc?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
       const ms = [...meshList, poleMesh, lampMesh, signMesh];
       for (const o of [...ms, ...new Set([...ms.map(m => m.geometry), ...meshList.flatMap(m => [m.lo?.[0], m.hi?.[0], m.hi?.[1], m.hiIM, m.rIM, m.rIM?.geometry, m.rIM?.material]).filter(Boolean)]), poleR, busG, trafficMat, signalPoleMat, lampMat, glbLensMat, signMat, signTex]) o.dispose();

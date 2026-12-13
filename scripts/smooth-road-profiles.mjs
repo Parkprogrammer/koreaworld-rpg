@@ -26,6 +26,10 @@
  * Bumpiness metric (printed before and after, and the --check limit): per km of ground road, centreline samples more than BUMP m
  *   off the 45 m running mean, and samples whose cross slope over the road width is more than XS.
  * Usage: node scripts/smooth-road-profiles.mjs [--check] [--near=lat,lon,r] [--passes=N] [--audit]
+ * Use local NGII A2 grade estimates instead of Gaussian smoothing with --hd=raw/ngii-hdmap.
+ * The input is the four Seoul seoul-links-0N.geojson.gz files, in WGS84.
+ * --near clips HD edits to the disk while still reading fixed neighbours.
+ * Example: --hd=raw/ngii-hdmap --near=37.549646,126.885636,25 --preview
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -37,6 +41,7 @@ import { heroConflictExclusions } from './lib/conflict-geometry.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), DIR = path.join(ROOT, 'public/chunks');
 const A = process.argv, arg = k => A.find(a => a.startsWith(`--${k}=`))?.split('=')[1], CHECK = A.includes('--check'), AUDIT = CHECK || A.includes('--audit');
+const hd = arg('hd');
 const CELL = 10, MAXC = 4, STEP = 4, INNER = 4, BAND = 8, CAP_IN = 3, CAP_OUT = 1.5, CAP_LOW = 9, CAP_BLD = 1, PASSES = +(arg('passes') ?? 3);
 const SIG = [24, 24, 18, 14, 10]; // Gaussian sigma (m) by road class c0..c4
 const BUMP = .25, XS = .08, LIM_BUMP = +(arg('lim-bump') ?? 12), LIM_XS = +(arg('lim-xs') ?? 30); // --check: per km
@@ -79,13 +84,14 @@ const hAt = (x, z) => {
 // ── roads and buildings ──
 const pip = (x, z, p) => { let s = false; for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) { const xi = p[i], zi = p[i + 1], xj = p[j], zj = p[j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) s = !s; } return s; };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz, t = L ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)) : 0; return [Math.hypot(x - ax - t * dx, z - az - t * dz), t]; };
-const keep = new Uint8Array(N), bld = new Uint8Array(N), roads = [], seen = new Set();
+const keep = new Uint8Array(N), bld = new Uint8Array(N), roads = [], seen = new Set(), decks = [];
 let nB = 0;
 for (const ck of Object.keys(man.chunks)) {
   const p = path.join(DIR, `c_${ck.replace(',', '_')}.bin`);
   if (!fs.existsSync(p)) continue;
   const c = decodeChunk(ab(fs.readFileSync(p)));
   for (const r of c.roads) {
+    if (hd && (r.flags & (RFLAG_BRIDGE | RFLAG_EXPLICIT))) decks.push(r);
     if (r.c > MAXC || (r.flags & (RFLAG_BRIDGE | RFLAG_EXPLICIT)) || r.pts.length < 4) continue;
     const sig = r.c + ':' + r.w + ':' + Array.from(r.pts, v => Math.round(v * 2)).join(',');
     if (seen.has(sig)) continue;
@@ -106,7 +112,13 @@ for (const ck of Object.keys(man.chunks)) {
   }
 }
 const inArea = r => !area || r.pts.some((v, i) => !(i & 1) && Math.hypot(v - area[0], r.pts[i + 1] - area[1]) < area[2]);
-const work = roads.filter(inArea);
+// A long link can cross a small HD target disk with both ends outside.
+// Include adjacent fixed anchors, then clip the movable vertices below.
+const work = hd && area ? roads.filter(r => {
+  for (let i=2, p=r.pts; i<p.length; i+=2)
+    if (segD(area[0],area[1],p[i-2],p[i-1],p[i],p[i+1])[0] <= area[2]+r.w/2+20) return true;
+  return false;
+}) : roads.filter(inArea);
 
 // centreline samples every STEP m: [x, z, s, ux, uz]
 function samples(r, step) {
@@ -160,7 +172,7 @@ const floor = new Map();
 }
 // street vertices the levee profile had raised beside a street that does not climb it (raise-han-levee --low-out): levelled with the street
 const low = new Set();
-{
+if (!hd) {
   const tmp = path.join(ROOT, 'node_modules/.cache/levee-low.json');
   const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/raise-han-levee.mjs'), `--low-out=${tmp}`], { encoding: 'utf8' });
   if (r.status) throw new Error(`raise-han-levee --low-out failed: ${r.stderr}`);
@@ -217,7 +229,11 @@ const blockCache = new Map(), blocked = g => { if (!blockCache.has(g)) blockCach
 const changedAll = new Set();
 
 const t0 = Date.now();
-for (let pass = 1; pass <= PASSES; pass++) {
+if (hd) {
+  const { gradeHd } = await import('./lib/grade-hd.mjs');
+  for (const r of decks) for (const [x,z] of samples(r, 5)) markDisk(x,z,r.w/2+16);
+  gradeHd({ dir:hd, root:ROOT, overview:man.terrain.overview, area, O, H, H0, C, V, nx, gx0, gz0, gIdx, work, samples, keep, bld, blocked, floor, changedAll });
+} else for (let pass = 1; pass <= PASSES; pass++) {
   const sumWT = new Map(), sumW = new Map(), maxW = new Map(), minD = new Map();
   for (const r of work) {
     const S = samples(r, STEP);
@@ -281,6 +297,10 @@ for (let pass = 1; pass <= PASSES; pass++) {
   console.log(`[smooth-road-profiles] pass ${pass}: ${sumW.size} road vertices, ${changed.length} changed, kept ${kept}, capped ${capped} (${((Date.now() - t0) / 1000).toFixed(0)} s)`);
 }
 
+if (A.includes('--preview')) {
+  console.log('[smooth-road-profiles] preview', changedAll.size, audit(work));
+  process.exit(0);
+}
 // write tiles (all halo copies) and coinciding overview vertices that held the tile value
 for (const t of tiles.values()) {
   const { b, n } = t, oi = (t.x0 - gx0) / CELL, oj = (t.z0 - gz0) / CELL;

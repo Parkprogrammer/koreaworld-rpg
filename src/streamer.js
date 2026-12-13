@@ -50,6 +50,12 @@ const mkO = (ks, vs) => Object.fromEntries(ks.map((k, i) => [k, vs[i]]));
 
 let G = null, OV = null, _kr = null, _ovRef = null, SH = null;
 const tDataC = new Map(), tDataN = new Map(), tKey = (tx, tz) => tx * 65536 + tz, MAX_TD = 48;
+// 노량진 올림픽대로는 한 청크에 담긴 1.1 km 구간 끝이 동쪽 지형 타일까지 간다.
+// 이 청크는 남서쪽 대각선 타일에 닿지 않으므로 같은 네 장으로 덮는다.
+export function chunkTerrainOffsets(tx, tz) {
+  const x = tx & 1 ? 1 : -1, z = tz & 1 ? 1 : -1;
+  return [[0, 0], [x, 0], [0, z], tx === -8 && tz === 11 ? [1, 0] : [x, z]];
+}
 let lTx = 1e9, lTz = 1e9, lTile = null;
 export const KOREA_WORLD_BOUNDS = { x0: -220000, x1: 440000, z0: -124000, z1: 504000 };
 export const getTerrainOverview = () => OV;
@@ -627,6 +633,7 @@ export class ChunkCollider {
     for (let i = st.i; i < I.length; i += 3) {
       if (!(i % 192) && i > st.i && performance.now() > end) { st.i = i; return false; }
       const i0 = I[i], a = i0 * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, det = D ? D[i0] : 0;
+      if (det >= 3 && det <= 5) continue; // paint only, keep the underlying road height
       const ny = (N[a + 1] + N[b + 1] + N[c + 1]) / 3, y0 = Mn(P[a + 1], P[b + 1], P[c + 1]), y1 = Mx(P[a + 1], P[b + 1], P[c + 1]);
       const d0 = h2(a, b), d1 = h2(b, c), d2 = h2(c, a);
       const surf = ny > .45 && (det >= 0 || Mn(d0, d1, d2) > .15 && y1 < heightAt((P[a] + P[b] + P[c]) / 3, (P[a + 2] + P[b + 2] + P[c + 2]) / 3) + .95);
@@ -654,17 +661,18 @@ export class ChunkCollider {
       }
     return ok;
   }
+  _owner(tx, tz, ck) {
+    const cl = this._rg(cKey(tx, tz))?.get(ck);
+    if (cl && !this._c.includes(cl)) this._c.push(cl);
+  }
   _rc(x, z) {
     const out = this._c, tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), lx = x - tx * CHUNK_SIZE, lz = z - tz * CHUNK_SIZE, ck = rcKey(Mf(x / RCELL), Mf(z / RCELL));
     out.length = 0;
     for (let dx = lx < 28 ? -1 : 0, x1 = lx > CHUNK_SIZE - 28 ? 1 : 0; dx <= x1; dx++)
       for (let dz = lz < 28 ? -1 : 0, z1 = lz > CHUNK_SIZE - 28 ? 1 : 0; dz <= z1; dz++) { const cl = this._rg(cKey(tx + dx, tz + dz))?.get(ck); if (cl) out.push(cl); }
-    // The two Neungdong-ro viaducts are each stored in one source
-    // chunk, but run up to 415 m past its edge. Probe only those owners.
-    if (x>7430 && x<8200 && z>3070 && z<4010) for (let i=x<7770 ? 7 : 6;i<=7;i++) {
-      const cl=this._rg(cKey(15,i))?.get(ck);
-      if (cl && !out.includes(cl)) out.push(cl);
-    }
+    // 능동로 고가와 노량진 올림픽대로는 원본 청크 밖으로 수백 m 이어진다.
+    if (x>7430 && x<8200 && z>3070 && z<4010) for (let i=x<7770 ? 7 : 6;i<=7;i++) this._owner(15,i,ck);
+    if (x>-4070 && x<-2950 && z>5430 && z<5720) this._owner(-8,11,ck);
     return out;
   }
   _sc(x, z, fn) { for (const cl of this._rc(x, z)) for (let i = 0, P = cl.p, S = cl.s; i < S.length; i += 3) { const y = triHitY(P, S[i], S[i + 1], S[i + 2], x, z); if (y === y) fn(y, cl, S[i]); } }
@@ -1419,7 +1427,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   });
   const runCJ = (it, i = false, tk = it.tk) => runJob(it.k, tk, i, cClr, async () => {
     const { k, m, lod } = it; await workersReady;
-    const ttx = Mf(m.tx / 2), ttz = Mf(m.tz / 2), tKey2 = terrainTileKey(ttx, ttz), ndx = m.tx & 1 ? 1 : -1, ndz = m.tz & 1 ? 1 : -1;
+    const hd = lod === 'near' && typeof document !== 'undefined' &&
+      import(/* @vite-ignore */ new URL('traffic-ext/hd-roads.js', document.baseURI).href).then(h => h.hdChunk(m)).catch(() => null);
+    const ttx = Mf(m.tx / 2), ttz = Mf(m.tz / 2), tKey2 = terrainTileKey(ttx, ttz);
     // 근경 청크는 이웃 8칸 원본도 넘겨 청크 경계 교차로에서 보도 띠가 옆 청크 차로 위에 깔리지 않게 한다 (이웃은 어차피 중경 반경 안이라 곧 받는 파일)
     // 전국(kr) 청크도 같은 규칙: 이웃은 buildChunk 캐시(같은 매크로타일,벡터 타일)라 추가 내려받기가 거의 없다
     const nbP = lod === 'near' ? Promise.all([-1, 0, 1].flatMap(a => [-1, 0, 1].map(b => {
@@ -1427,7 +1437,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       return g ? fetchRaw(g[0], g[1], !i).catch(() => null) : null;
     }))) : null;
     const [raw, dr, dX, dZ, dXZ, sg] = await Promise.all([
-      fetchRaw(k, m, !i), ...[[0, 0], [ndx, 0], [0, ndz], [ndx, ndz]].map(([a, b]) => fetchTRaw(ttx + a, ttz + b, !i)),
+      fetchRaw(k, m, !i), ...chunkTerrainOffsets(m.tx, m.tz).map(([a, b]) => fetchTRaw(ttx + a, ttz + b, !i)),
       lod === 'near' && (i || !isFast()) ? fetchSigns(k, m, !i) : null,
     ]);
     if ((tSet.has(tKey2) || m.kr) && !dr) return cClr(k, tk);
@@ -1439,7 +1449,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const nb = nbP ? (await nbP).filter(Boolean).map(x => x.slice(0)) : [], xa = nbP && (await xwP).get(m.tx + ',' + m.tz), xw = xa && Float32Array.from(xa);
     if (!i && !cCur(k, lod, tk)) return;
     xf.push(...nb);
-    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw }, xf);
+    const paint = await hd;
+    if (!i && !cCur(k, lod, tk)) return;
+    const b = await runW({ type: 'build', key: k, lod, buffer: cp, demBuf: dc, extraDemBufs: ex, arch: am?.mask, nbBufs: nb, xw, hd: paint }, xf);
     if (am) b.arch = am.drop(b.archVeto, b.archRoof);
     if (!i && (!cCur(k, lod, tk) || (hasP && farUnp(cMid(m.tx), cMid(m.tz), lodCfg.evictR)))) return cClr(k, tk);
     const p = { t: 0, k, m, lod, b, sg, i, tk, s: it.s ?? it.d ?? 0, y: upBytes(b) };

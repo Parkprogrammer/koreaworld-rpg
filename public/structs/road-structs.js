@@ -1,3 +1,4 @@
+import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
@@ -42,7 +43,25 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const f = (ch, ...X) => build(items, ch, X);
-  f.barriers = barriers;
+  // Code bit 8 covers both expressways on the ground and bridge decks.
+  // The worker emits elevated ribbons only after the barrier pass.
+  let deckStart;
+  f.barriers = (B,...args) => {
+    barriers(B,...args);
+    deckStart=B.p.length/3;
+  };
+  // Replace the transfer list entries along with the painted arrays.
+  // Sidewalk views are taken by the worker after this step.
+  f.hd = (road, hd, transfers) => {
+    if (!road) return;
+    const keys = ['pos','norm','col','uv','detail','idx'];
+    const old = keys.map(k => road[k].buffer);
+    applyHdPaint(road, hd, deckStart, han);
+    for (let i=0; i<keys.length; i++) {
+      const b = road[keys[i]].buffer;
+      if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
+    }
+  };
   f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.x = loop;
   return f;
 }
