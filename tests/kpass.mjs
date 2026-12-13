@@ -45,3 +45,12 @@ const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json'
 const tx = JSON.stringify(J); assert.ok(tx.includes('K-패스 환급'));
 assert.ok(JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'))['🪪 K-패스 환급: 지난달 {k}번 탄 교통비에서 {n}원이 들어왔어요']);
 console.log('kpass ok');
+// 휴대폰 지갑(pay) 앱에 이달 K-패스 카드 (lib/kpass.js 동적 import, static import 금지)
+{
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.match(ph, /import\(\/\* @vite-ignore \*\/ U\('lib\/kpass\.js'\)\)/);
+  assert.match(ph, /ldJ\('seoulworld-rpg\.kpass\.v1', null\)[^\n]+card\(T\.kpT/);
+  const PJ = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t;
+  for (const k of ['kpT', 'kpN', 'kpW', 'kpR', 'kpNo', 'kpNote']) assert.ok(PJ[k], k);
+  console.log('kpass phone ok');
+}
