@@ -137,6 +137,26 @@ if (SLOPE) for (const i of ORDER.slice(1)) { await frames(20); setC(built[i]); }
 for (let i = 0; i < 10; i++) { await frames(30); await new Promise(r => setTimeout(r, 20)); }
 const E = (c, e) => (e ? [c.p.at(-2), c.p.at(-1)] : [c.p[0], c.p[1]]);
 const iso = c => !!c && !c.n0.length && !c.n1.length && !c.hp0 && !c.hp1;
+// The centre must already be walkable. The eight neighbours are built in slices,
+// so inspect the complete graph during the same timed walk without skipping any steps.
+assert.ok(npc.walkNets.some(n => n.tx === TX && n.tz === TZ && n.chs.some(c => c.n0.length || c.n1.length)),
+  'the centre has connected pavement after the original 300-frame warmup');
+// 2) 3 min
+const S = new Map();
+let xg = 0, lit = 0, bad = 0, sw = 0;
+for (let k = 0; k < 30 * 180; k++) {
+  if (k === 30 * 20) assert.equal(npc.walkNets.length, built.length, 'all nine tiles connected within 30 seconds');
+  step(); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
+  for (const a of npc.crowd || []) {
+    let s = S.get(a); if (!s) S.set(a, s = { xg: 0, ch: a.ch });
+    if (a.ch && s.ch && a.ch !== s.ch) sw++;
+    if (a.ch) s.ch = a.ch;
+    const tx = a._tx, tz = a._tz, mx = (a.x + tx) / 2, mz = (a.z + tz) / 2;
+    if (a.xg && !s.xg) xg++;
+    if (!a.xg && s.xg && T.pedLight(mx, mz)) { lit++; if (!T.pedGo(mx, mz, tx - a.x, tz - a.z)) bad++; }
+    s.xg = a.xg ? 1 : 0;
+  }
+}
 const chs = npc.walkNets.flatMap(n => n.chs);
 let links = 0, hops = 0, isoN = 0;
 for (const c of chs) {
@@ -147,21 +167,6 @@ for (const c of chs) {
     const [x, z] = E(c, e), bx = hp[0].p[hp[1] * 2], bz = hp[0].p[hp[1] * 2 + 1], d = Math.hypot(bx - x, bz - z), n = Math.ceil(d / 1.5);
     assert.ok(d <= 14.01, `hop within 14 m (${d.toFixed(1)})`);
     for (let k = 1; k < n; k++) assert.ok(!(coll.roofAt(x + (bx - x) * k / n, z + (bz - z) * k / n, 1 / 0) > -1e8), 'hop line not under a roof');
-  }
-}
-// 2) 3 min
-const S = new Map();
-let xg = 0, lit = 0, bad = 0, sw = 0;
-for (let k = 0; k < 30 * 180; k++) {
-  step(); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
-  for (const a of npc.crowd || []) {
-    let s = S.get(a); if (!s) S.set(a, s = { xg: 0, ch: a.ch });
-    if (a.ch && s.ch && a.ch !== s.ch) sw++;
-    if (a.ch) s.ch = a.ch;
-    const tx = a._tx, tz = a._tz, mx = (a.x + tx) / 2, mz = (a.z + tz) / 2;
-    if (a.xg && !s.xg) xg++;
-    if (!a.xg && s.xg && T.pedLight(mx, mz)) { lit++; if (!T.pedGo(mx, mz, tx - a.x, tz - a.z)) bad++; }
-    s.xg = a.xg ? 1 : 0;
   }
 }
 const cr = (npc.crowd || []).filter(a => !a.ab), onIso = cr.filter(a => iso(a.ch)).length, onCh = cr.filter(a => a.ch).length;
