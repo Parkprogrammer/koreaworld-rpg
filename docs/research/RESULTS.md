@@ -67,11 +67,13 @@ Work ties need contact on at least half of the weekdays, so fewer office days re
 
 ## 5. Agent count convergence and cost (seed 1, 7 days, one CPU core)
 
-| Resident agents | Persons per agent | Contacts per person day | Mean degree | Held out r | Simulate time, s | Peak RSS, MB |
+| Resident agents | Persons per agent | Contacts per person day | Mean degree | Held out r | Simulate time, s | Post-run RSS, MiB |
 |---:|---:|---:|---:|---:|---:|---:|
 | 50,000 | 198.2 | 4.59 | 3.45 | 0.9917 | 0.6 | 439 |
 | 200,000 | 49.5 | 4.87 | 3.69 | 0.9923 | 2.6 | 575 |
 | 1,000,000 | 9.9 | 4.98 | 3.84 | 0.9928 | 13.6 | 1359 |
+
+RSS is sampled after each simulation in a shared Node process. It can include memory from earlier runs and does not measure peak usage.
 
 Contact rates are close to converged from about 200,000 agents. Tie counts grow with the agent count because ties
 only exist between sampled agents; network statistics should be read at the largest feasible scale.
