@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise } from '../public/npc/memory-lines.js';
+import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
 const j = citizenMemory();
@@ -260,6 +260,26 @@ assert.equal(j.recall('p0'),undefined);
   assert.equal(book.apply({...answered,to:c.uuid}),null);
   assert.equal(book.recall(c.uuid),undefined);
   assert.equal(choose(other,neighbour),c.uuid);
+  // The actual witness may wave on a later pass. An overlap at work or
+  // school does not prove that the two know one another.
+  for (const [tie,word] of [['fam','식구'],['colleague','동료'],['friend','친구'],['cow','파이팅'],['sch','파이팅'],['private','파이팅']]) {
+    const m = citizenMemory(agreed);
+    m.apply({...answered,tie,name:'private',text:'private'});
+    const wave = {type:'waveBack',id:to,place,at:midnight+60000};
+    assert.equal(m.apply({...wave,at:wave.at-1}),null);
+    assert.equal(m.apply({...wave,place:'Jongno'}),null);
+    assert.equal(m.apply({...wave,at:midnight+TTL}),null);
+    const saved = citizenMemory(JSON.parse(JSON.stringify(m.snapshot())));
+    const response = saved.apply(wave);
+    assert.ok(witnessLine(response).includes(word));
+    assert.ok(!JSON.stringify(response).includes('private'));
+    assert.equal(Object.hasOwn(response,'from'),false);
+    const resumed = citizenMemory(JSON.parse(JSON.stringify(saved.snapshot())));
+    assert.equal(resumed.apply({...wave,at:wave.at+1}),null);
+    assert.equal(resumed.recall(to).visits,0);
+    assert.equal(promiseTurn('',true,resumed.recall(to),wave.at,place,true).witness,true);
+    assert.equal(resumed.active(wave.at),null);
+  }
   // An unrelated introduction cannot override the first greeting, even if
   // the player opens this person's chat from the list while still far away.
   book.apply({type:'talk',id:d.uuid,at:midnight-60000,place,comforted:true});
@@ -329,6 +349,8 @@ assert.equal(j.recall('p0'),undefined);
   const heard=citizenMemory({version:1,people:[receiver]});
   assert.equal(heard.reunionPicker(place,now,false)([{id:22}],new Set()).id,22);
   assert.equal(heard.reunionPicker(place,now+TTL,false),null);
+  assert.ok(heard.apply({type:'waveBack',id:receiver.id,place,at:now+60000}));
+  assert.equal(heard.reunionPicker(place,now+60001,false),null);
   close.apply({type:'talk',id:'census:9',place,at:now,comforted:true});
   assert.equal(close.reunionPicker(place,now+59999,false),null);
   assert.equal(close.reunionPicker(place,now+60000,false)([{id:9}],new Set()).id,9);
