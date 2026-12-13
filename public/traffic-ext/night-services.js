@@ -24,6 +24,12 @@ export const snowDuty = (W = globalThis.__game?.weather) => W?.mode === 'snow' |
 export const HEAT_C = 33, HEAT_H = [12, 16], SPRAY_V = 4;
 export const heatDuty = (h, W = globalThis.__game?.weather) => { const t = W?.feelsC ?? W?.liveData?.tempC; return Number.isFinite(t) && t >= HEAT_C && inHours(h, HEAT_H); };
 export const GARBAGE_H = [2, 5], SWEEP_H = [4.5, 7], GV = 3.5, SV = 3, GAP = [20, 40], STOP = [8, 15], RELOC = [150, 600];
+// Cold shift (한파 작업시간 조정): when the feels-like temperature is -12 or lower (한파경보 level), 고용노동부 한파 대비 근로자 건강보호
+// 대책 asks outdoor dawn work to move from about 06:00 to 09:00; many 자치구 move 환경미화 street cleaning later the same way. The dawn
+// sweep window then becomes SWEEP_COLD_H, 09:00 to 11:30 (same length, ESTIMATED). Garbage collection keeps its hours.
+export const COLD_C = -12, SWEEP_COLD_H = [9, 11.5];
+export const coldShift = (W = globalThis.__game?.weather) => { const t = W?.feelsC ?? W?.liveData?.tempC; return Number.isFinite(t) && t <= COLD_C; };
+export const sweepHours = (W = globalThis.__game?.weather) => (coldShift(W) ? SWEEP_COLD_H : SWEEP_H);
 const rh = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663), 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 export const inHours = (h, [a, b]) => Number.isFinite(h) && (((h % 24) + 24) % 24) >= a && (((h % 24) + 24) % 24) < b;
 // the class a service works on: garbage local streets, sweepers arterials
@@ -91,7 +97,7 @@ export function createNightServices({ THREE, scene }) {
     entrySpeed(kind, c, v) { return works(kind, c) ? Math.min(v, workSpeed(kind)) : v; },
     on: kind => (kind === 'garbage' ? onG : onS),
     update(dt, now, px, pz, h, ctx) {
-      plow = snowDuty(); heat = !plow && heatDuty(h); onG = inHours(h, GARBAGE_H) && collectDay(); onS = plow || heat || inHours(h, SWEEP_H);
+      plow = snowDuty(); heat = !plow && heatDuty(h); onG = inHours(h, GARBAGE_H) && collectDay(); onS = plow || heat || inHours(h, sweepHours());
       let ng = 0, ns = 0, nb = 0, nl = 0, nf = 0;
       for (const ag of ctx.agents) {
         const kind = ag.kind === 'garbage' ? 'garbage' : ag.kind === 'sweeper' ? 'sweeper' : null;
