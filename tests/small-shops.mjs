@@ -35,3 +35,10 @@ console.log('small-shops OK');
   for (const [n] of J.menu.study) assert.ok(en[n], n);
   console.log('small-shops study OK');
 }
+// 정육점, 축산(butcher): 고깃집(meat) 메뉴 대신 고기 사기 (서울 간판 약 1,300곳, 값 추정), 정육식당은 그대로 고깃집
+{
+  assert.equal(kindOf('대박정육점'), 'butcher'); assert.equal(kindOf('한우축산'), 'butcher'); assert.equal(kindOf('마장정육식당'), 'meat');
+  assert.deepEqual(hoursFor('butcher', J, Date.UTC(2026, 11, 15, 3)), [9, 21]);
+  for (const [n] of J.menu.butcher) assert.ok(en[n], n);
+  console.log('small-shops butcher OK');
+}
