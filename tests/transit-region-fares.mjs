@@ -87,5 +87,10 @@ age(13); sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.ok(n >
   assert.equal(await ride('대구', 12000), 1500, '대구 단일 요금');
   npcNow = { life: { n: { age: 9 } } }; assert.equal(await ride('부산', 12000), 0, '부산 어린이 무료'); npcNow = null;
 }
+// 11. 서울 심야 N버스 나이 요금(2023-08-12 요금표): 청소년 1,600, 어린이 1,400
+tr.regional = false; globalThis.__game.hour = 2;
+npcNow = { life: { n: { age: 15 } } }; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1600, 'N버스 청소년');
+npcNow = { life: { n: { age: 9 } } }; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 1400, 'N버스 어린이');
+npcNow = null; globalThis.__game.hour = 12;
 Date.now = realNow;
 console.log('transit-region-fares OK');
