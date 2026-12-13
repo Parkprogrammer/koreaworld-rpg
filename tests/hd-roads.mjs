@@ -1,0 +1,67 @@
+// Real WFS-derived tile files, loaded through the same public module as the game.
+import fs from 'node:fs';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { ROOF_PALETTE } from '../src/chunk-format.js';
+import { WORKER_TABLES } from '../src/worker-tables.js';
+import { hdNear, hdChunk } from '../public/traffic-ext/hd-roads.js';
+
+const file = name => new URL('../public/'+name, import.meta.url);
+const read = path => new Uint8Array(fs.readFileSync(file(path))).buffer;
+const manifest = JSON.parse(fs.readFileSync(file('chunks/manifest.json')));
+const {origin:O} = manifest;
+const calls = new Set();
+let broken=false;
+globalThis.fetch=async url=>{
+  calls.add(url.href);
+  const data=fs.readFileSync(url);
+  if (url.search) assert.equal(createHash('sha256').update(data).digest('hex').slice(0,10),url.searchParams.get('v'));
+  return new Response(broken ? data.subarray(0,25) : data);
+};
+async function region(lat,lon) {
+  const rows=await hdNear((lon-O.lon)*O.kx,(O.lat-lat)*O.kz,500);
+  for (const [k,a] of Object.entries(rows)) {
+    if (k!=='bumps') assert.ok(a.length>0,'empty '+[lat,lon,k]);
+    assert.ok(a.every(row=>row.every(Number.isFinite)));
+    assert.equal(a.length,new Set(a.map(row=>row.join(','))).size,'duplicated tile seam '+k);
+  }
+  return rows;
+}
+const gwang=await region(37.573,126.977);
+assert.ok(gwang.bumps.length);
+assert.ok(calls.size<=5,'national roads are fetched locally');
+await region(35.1578,129.0597);
+await region(35.865,128.594);
+assert.ok(Object.values(await hdNear(-95000,-85000,100)).every(a=>!a.length));
+broken=true;
+const gangnam=()=>hdNear(4800,7600,100);
+assert.equal((await gangnam()).links.length,0,'truncated data safely ignored');
+broken=false;
+assert.ok((await gangnam()).links.length,'retry after transient failure');
+
+// The real worker must transfer the updated arrays, including on the
+// first chunk built after init. Never leave detached sidewalk views.
+let msg;
+globalThis.self={postMessage:(value,transfer)=>{
+  if (value.road) for (const v of Object.values(value.road)) if (ArrayBuffer.isView(v))
+    assert.ok(transfer.includes(v.buffer),'road array missing from transfer list');
+  msg=structuredClone(value,{transfer});
+}};
+await import('../src/chunk-worker.js');
+await self.onmessage({data:{type:'init',grid:manifest.grid,roofPalette:ROOF_PALETTE,tables:WORKER_TABLES,
+  structs:read('data/road-structures.bin'),sm:file('structs/road-structs.js').href}});
+assert.equal(msg.type,'ready');
+const hd=await hdChunk({tx:0,tz:0});
+function build(data) {
+  self.onmessage({data:{type:'build',id:1,key:'0,0',lod:'near',buffer:read('chunks/c_0_0.bin'),
+    demBuf:read('chunks/height_0_0.bin'),hd:data}});
+  assert.equal(msg.type,'built',msg.message);
+  return msg;
+}
+const before=build(null), after=build(hd);
+assert.ok(after.road.detail.includes(3));
+assert.ok(after.road.detail.length>before.road.detail.length);
+assert.ok(after.road.detail.length-before.road.detail.length<=4096);
+assert.deepEqual(before.roadSegs,after.roadSegs);
+for (const way of after.roadSegs) for (const s of way.sidewalkSurfaces||[]) assert.equal(s.buffer,after.road.pos.buffer);
+console.log('[PASS] HD map tiles, fallback and worker transfer');

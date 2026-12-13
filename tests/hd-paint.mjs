@@ -1,0 +1,94 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
+import { encodeChunk, encodeTerrainTile } from '../src/chunk-format.js';
+import { WORKER_TABLES } from '../src/worker-tables.js';
+import { ChunkCollider } from '../src/streamer.js';
+
+// Run the actual worker, with a known sloping ribbon and one estimated crosswalk.
+let msg, transfers;
+globalThis.self = { postMessage: (m, t) => { msg = m; transfers = t; } };
+await import('../src/chunk-worker.js');
+self.onmessage({ data: { type: 'init', grid: { x0:0, z0:0, nx:2, nz:2, cell:500 }, tables: WORKER_TABLES } });
+function build(offset=0, hd=null, c=2) {
+  const tx = offset/500, x=100+offset;
+  const road = { c, w:14, pts:[x,40,x,180] };
+  const heights = Float32Array.from({length:105*105}, (_,i) => 4 + .15*(i%105) + .42*Math.floor(i/105));
+  const demBuf = encodeTerrainTile({ tx:tx/2, tz:0, heights, cover:new Uint8Array(heights.length) });
+  self.onmessage({ data:{type:'build', lod:'near', buffer:encodeChunk(tx,0,[],[road]), demBuf,
+    hd,xw:Float32Array.of(x,80,0,1,7,2)} });
+  assert.equal(msg.type,'built',msg.message);
+  return msg.road;
+}
+function collider(mesh,offset=0) {
+  const coll=new ChunkCollider();
+  coll.setRoad(offset/500+',0',mesh);
+  return coll;
+}
+for (const offset of [0,180000]) {
+  const x=offset+100, road=build(offset), before=collider(road,offset), n=road.detail.length;
+  assert.ok(Number.isFinite(before.sidewalkAt(x,81,2)));
+  const stats = applyHdPaint(road, {
+    stops:[[x+1,90,x+6,90],[x+1,90,x+6,90],[x,98,x,100]],
+    crossings:[[x,86,0,1,7,2],[x,150,0,-1,7,2],[x+40,90,0,1,7,2]],
+    bumps:[[x-3,100,0,1,2.7,1.5]],
+    lanes:[[x,110,x,130,501,111],[x+3,110,x+3,130,503,212],[x,155,x+8,155,501,111]],
+  });
+  assert.deepEqual(stats,{ stops:1, crossings:2, bumps:1, lanes:2, replaced:1 });
+  const after=collider(road,offset);
+  assert.equal(after.sidewalkAt(x,81,2),-Infinity,'retired estimated crossing');
+  for (let u=-6.8;u<=6.8;u+=.2) for (const z of [84.1,86,87.9,150]) {
+    assert.ok(Number.isFinite(after.sidewalkAt(x+u,z,2)),'continuous measured crossing');
+    assert.equal(after.sidewalkAt(x+u,z,1),-Infinity);
+  }
+  for (const [u,z] of [[3,90],[-3,100],[0,120],[3,120]]) {
+    assert.equal(after.sidewalkAt(x+u,z,2),-Infinity,'non-crossing paint is not a pedestrian path');
+  }
+  assert.ok(road.detail.includes(4) && road.detail.includes(5));
+  assert.ok(road.col.some((v,i)=>i%3===2 && v===6),'both fallback stripe masks on same asphalt');
+  for (const [key,width] of Object.entries({pos:3,norm:3,col:3,uv:2,detail:1})) {
+    assert.equal(road[key].length,road.detail.length*width);
+    assert.ok(road[key] instanceof Float32Array && road[key].every(Number.isFinite));
+  }
+  assert.ok(road.idx instanceof Uint32Array && road.idx.every(i=>i<road.detail.length));
+  for (let i=n;i<road.detail.length;i++) {
+    const y=before.roadAt(road.pos[i*3],road.pos[i*3+2],road.pos[i*3+1]); // ignore curb top
+    assert.ok(Math.abs(road.pos[i*3+1]-y-.022)<.003,'paint follows road height '+[i,road.pos.slice(i*3,i*3+3),y]);
+  }
+  for (let i=0;i<road.idx.length;i+=3) if (road.idx[i]>=n) {
+    const a=3*road.idx[i], b=3*road.idx[i+1], c=3*road.idx[i+2], p=road.pos;
+    const ny=(p[b+2]-p[a+2])*(p[c]-p[a])-(p[b]-p[a])*(p[c+2]-p[a+2]);
+    assert.ok(ny>0,'front face points up');
+  }
+}
+const phased = build();
+const accepted = applyHdPaint(phased,{ lanes:[
+  [103,100,103,102,503,212], [103,102,103,106,503,212],
+  [103,106,103,102,503,212], // same survey segment, opposite order
+  [97,108,97,112,503,311], [97,115,97,120,503,999],
+  [106.6,100,106.6,110,503,212], [96,110,96,115,501,111],
+  [100,115,100,121,501,121]
+] });
+assert.equal(accepted.lanes,3,'skip duplicate, unsupported and implausibly aligned paint');
+for (let i=0; i<phased.detail.length; i++) {
+  if (phased.detail[i]===4) assert.ok(Math.abs(phased.uv[i*2+1]-(phased.pos[i*3+2]-100))<.001,'dashes continue across joins');
+}
+const bridge=build();
+for (let i=0;i<bridge.detail.length;i++) if (bridge.detail[i]>=10) bridge.detail[i]|=8;
+const prev=structuredClone(bridge);
+applyHdPaint(bridge,{ crossings:[[100,86,0,1,7,2]] });
+assert.deepEqual(bridge,prev,'no ground markings on raised, ambiguous or unsupported roads');
+// On the production path the extra arrays must be in the worker transfer list.
+await self.onmessage({ data:{ type:'init', sm:new URL('../public/structs/road-structs.js',import.meta.url).href,
+  structs:Uint8Array.from(readFileSync(new URL('../public/data/road-structures.bin',import.meta.url))).buffer } });
+const express=build(0,{lanes:[[103,110,103,130,503,212]],bumps:[[100,105,0,1,5,1.5]]},0);
+assert.ok(express.detail.includes(4) && !express.detail.includes(5),'surface expressway lane, no hump');
+const deckZone=build();
+const blocked=applyHdPaint(deckZone,{lanes:[[103,110,103,130,503,212]]},deckZone.detail.length,
+  [{x0:70,x1b:140,z0:70,z1b:160,x1:75,z1:120,ux:1,uz:0,w:20,sA:0,sB:55}]);
+assert.equal(blocked.lanes,0,'Han deck absent from the ground worker grid');
+const wired=build(0,{ crossings:[[100,86,0,1,7,2]], lanes:[[100,120,100,126,501,111]] });
+assert.ok(Number.isFinite(collider(wired).sidewalkAt(100,86,2)));
+for (const key of ['pos','norm','uv','col','detail','idx']) assert.ok(transfers.includes(wired[key].buffer),key);
+assert.equal(new Set(transfers).size,transfers.length);
+console.log('[PASS] HD road markings on worker ribbons, zebra collision, slopes and regional coordinates');

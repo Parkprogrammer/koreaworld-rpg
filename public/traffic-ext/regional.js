@@ -131,29 +131,101 @@ export function estArterialStops(graph, e0, xs) {
   return out;
 }
 export const estRouted = (graph, stops) => stops.filter(s => { const e = graph.edges[s.eid]; return !!e && e.b && e.stopS > 0; });
+
+// Reject short roads and roads too far from any stop before projecting
+// polylines. A point on a bent road is at most half the path length from
+// the midpoint of its endpoints. Keep the original cell and edge order
+// for equally close stops on overlapping carriageways.
+function snapStop(st, edges, edgeBuckets, e0) {
+  const x = st.x, z = st.z, gx = Mfloor(x/250), gz = Mfloor(z/250);
+  let be, bd = 400, bs;
+  for (let u = gx-1; u <= gx+1; u++) for (let v = gz-1; v <= gz+1; v++) {
+    const ids = edgeBuckets.get(cellKey(u,v));
+    if (!ids) continue;
+    for (let i=0; i<ids.length; i++) {
+      const id = ids[i];
+      if (id < e0) continue;
+      const e = edges[id];
+      const reach = e.L*.5+20;
+      if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach || e.L<25 || e.dead) continue;
+      const radius = Mmin(20,e.w*.5+9);
+      const P = e.pts;
+      for (let j=0; j+3<P.length; j+=2) {
+        const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
+        if ((z-P[j+1])*dx <= (x-P[j])*dz) continue;
+        const p = segProj(x,z,P[j],P[j+1],P[j+2],P[j+3]);
+        if (p[3]<bd && p[3]<radius*radius) {
+          bd = p[3]; be = e; bs = e.cumLen[j>>1]+p[0]*Msqrt(p[4]);
+        }
+      }
+    }
+  }
+  return be && [be,bs];
+}
+
+// Directed Dijkstra, capped at 4 km. Share the search code across streamed
+// graph rebuilds, but keep distances and visit stamps local to each plan.
+function busPath(a, b, heap) {
+  const { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
+  if (a === b) return [];
+  const stamp = ++heap.stamp;
+  seen[a.v - base] = stamp; dist[a.v - base] = 0;
+  let count = 1;
+  costs[0] = 0; ids[0] = a.v;
+  while (count) {
+    const d = costs[0], u = ids[0];
+    if (u === b.u) {
+      const o = [];
+      for (let n = u; n !== a.v; ) { const e = edges[prev[n - base]]; o.push(e); n = e.u; }
+      return o.reverse();
+    }
+    const last = costs[--count], idLast = ids[count];
+    let i = 0;
+    while (2 * i + 1 < count) {
+      let child = 2 * i + 1;
+      if (child + 1 < count && costs[child + 1] < costs[child]) child++;
+      if (last <= costs[child]) break;
+      costs[i] = costs[child]; ids[i] = ids[child]; i = child;
+    }
+    costs[i] = last; ids[i] = idLast;
+    if (d > dist[u - base]) continue;
+    const next = nodes[u]?.[3];
+    if (!next) continue;
+    for (let k = 0; k < next.length; k++) {
+      const id = next[k];
+      const e = edges[id]; if (!e || e.dead || id < e0) continue;
+      const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
+      if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
+      seen[v] = stamp; dist[v] = nd; prev[v] = id;
+      let j = count++;
+      while (j) {
+        const parent = (j - 1) >> 1;
+        if (costs[parent] <= nd) break;
+        costs[j] = costs[parent]; ids[j] = ids[parent]; j = parent;
+      }
+      costs[j] = nd; ids[j] = e.v;
+    }
+  }
+  return null;
+}
+
 export function planRegionalBuses(graph, e0, xs) {
   const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
   let base = nodes.length;
-  for (let i = e0; i < edges.length; i++) { const e = edges[i]; base = Mmin(base, e.u, e.v); e.b = false; e.stopS = -1; e.sn = ''; e.rt = -1; e.nbs = null; }
+  for (let i = e0; i < edges.length; i++) {
+    const e = edges[i];
+    base = Mmin(base, e.u, e.v);
+    // Only routed edges need next-stop tables. Avoid extending the other
+    // thousands of street objects on every near-chunk graph rebuild.
+    if (e.b || e.nbs) { e.b = false; e.rt = -1; e.nbs = null; }
+    if (e.stopS !== -1) { e.stopS = -1; e.sn = ''; }
+  }
   if (!xs?.length) return out;
   const S = [];
   for (const st of xs) {
-    let be = null, bd = 400, bs = 0;
-    eachNear(edgeBuckets, Mfloor(st.x / 250), Mfloor(st.z / 250), eid => {
-      const e = edges[eid];
-      // edges from 25 m (was 30 m): the stop point needs 18 m before it and 7 m after it
-      if (eid < e0 || e.dead || e.L < 25) return;
-      // Every point on a bent road is within half its path length of the
-      // endpoint midpoint. Include the snap radius before skipping a road.
-      const reach = e.L * .5 + Mmin(20, e.w * .5 + 9);
-      if (Mabs(st.x - e.mx) > reach || Mabs(st.z - e.mz) > reach) return;
-      const P = e.pts;
-      for (let j = 0; j + 3 < P.length; j += 2) {
-        const p = segProj(st.x, st.z, P[j], P[j + 1], P[j + 2], P[j + 3]), dx = P[j + 2] - P[j], dz = P[j + 3] - P[j + 1];
-        if (p[3] < bd && p[3] < (e.w / 2 + 9) ** 2 && (st.x - P[j]) * -dz + (st.z - P[j + 1]) * dx > 0) { bd = p[3]; be = e; bs = e.cumLen[j >> 1] + p[0] * Msqrt(p[4]); }
-      }
-    });
-    if (!be || snap.has(be.id)) continue;
+    const match = snapStop(st, edges, edgeBuckets, e0);
+    if (!match || snap.has(match[0].id)) continue;
+    const [be,bs] = match;
     snap.set(be.id, 1);
     // stop point: the stop's own place along the edge, kept 18 m from the edge start (the bus fits behind it, slowing in) and 7 m from its
     // end (its front short of the junction ahead). It was clamped to 30 m from either end, so on 50 to 110 m edges the bus stood 19 to 42 m
@@ -173,47 +245,9 @@ export function planRegionalBuses(graph, e0, xs) {
   // Reuse the regional slice across legs. Stamps avoid clearing maps per search, and the
   // heap stores numbers in parallel so relaxing a road does not allocate a pair.
   const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
-  const seen = new Uint32Array(size), costs = [], ids = [];
-  let stamp = 0;
-  const path = (a, b) => {
-    if (a === b) return [];
-    stamp++;
-    seen[a.v - base] = stamp; dist[a.v - base] = 0;
-    let count = 1;
-    costs[0] = 0; ids[0] = a.v;
-    while (count) {
-      const d = costs[0], u = ids[0];
-      if (u === b.u) {
-        const o = [];
-        for (let n = u; n !== a.v; ) { const e = edges[prev[n - base]]; o.push(e); n = e.u; }
-        return o.reverse();
-      }
-      const last = costs[--count], idLast = ids[count];
-      let i = 0;
-      while (2 * i + 1 < count) {
-        let child = 2 * i + 1;
-        if (child + 1 < count && costs[child + 1] < costs[child]) child++;
-        if (last <= costs[child]) break;
-        costs[i] = costs[child]; ids[i] = ids[child]; i = child;
-      }
-      costs[i] = last; ids[i] = idLast;
-      if (d > dist[u - base]) continue;
-      for (const id of nodes[u]?.[3] || []) {
-        const e = edges[id]; if (!e || e.dead || id < e0) continue;
-        const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
-        if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
-        seen[v] = stamp; dist[v] = nd; prev[v] = id;
-        let j = count++;
-        while (j) {
-          const parent = (j - 1) >> 1;
-          if (costs[parent] <= nd) break;
-          costs[j] = costs[parent]; ids[j] = ids[parent]; j = parent;
-        }
-        costs[j] = nd; ids[j] = e.v;
-      }
-    }
-    return null;
-  };
+  const seen = new Uint32Array(size), costs = new Float64Array(edges.length-e0+1), ids = new Int32Array(costs.length);
+  const heap = { seen, dist, prev, costs, ids, base, edges, nodes, e0, stamp: 0 };
+  const path = (a,b) => busPath(a,b,heap);
   // a stop with no directed path from the previous kept stop (one-way pairs, a stop on a dead-end spur, the path cap) is skipped
   // instead of dropping the whole route
   const addRoute = (no, list, est) => {
@@ -230,7 +264,7 @@ export function planRegionalBuses(graph, e0, xs) {
     for (let i = 0; i < keep.length; i++) { at.push(seq.length); seq.push(keep[i].e, ...(i < legs.length ? legs[i] : back)); }
     list = keep;
     // e.nbs[k]: the next edge of route k after e, so a bus keeps to its route's order (chooseNextEdge) instead of wandering on bus edges
-    seq.forEach((e, i) => { if (!e.b) out.edges++; e.b = true; if (e.rt < 0) e.rt = k; (e.nbs ||= {})[k] ??= seq[(i + 1) % seq.length]; });
+    seq.forEach((e, i) => { if (!e.b) { out.edges++; e.b = true; e.rt = k; } (e.nbs ||= {})[k] ??= seq[(i + 1) % seq.length]; });
     // seq / loop: the whole route in order and where it goes on after its last edge (0, or the stop the lasso closes on). e.nbs keeps one
     // next edge per route, so an edge the route runs twice toward different places kept only the first, and a bus went round a sub-loop
     // for good, past none of the stops beyond it (Ulsan route 9, 22 edges, never back at 시청앞). The traffic manager follows seq.

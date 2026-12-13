@@ -1,0 +1,255 @@
+// Project surveyed ground markings onto the actual road triangles, once per near chunk.
+// Keep the worker's road material and collision mesh. No elevation guesses at stacked roads.
+const { abs, floor, min, max, hypot } = Math;
+const WHITE = [.67, .66, .62], YELLOW = [.70, .44, .03];
+const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
+const LIMIT = 4096; // additional vertices per chunk
+const cell = (i, j) => i * 131072 + j;
+
+// Clip in marking coordinates. The third coordinate is elevation, interpolated on
+// the source face, so even across sloping triangle seams paint never bridges air.
+function clip(poly, out, length, axis, sign, limit) {
+  let a=length-3, da=limit-sign*poly[a+axis], n=0;
+  for (let b=0; b<length; b+=3) {
+    const db = limit-sign*poly[b+axis];
+    if (da*db < 0) {
+      const t = da/(da-db);
+      for (let k=0; k<3; k++) out[n++] = poly[a+k] + t*(poly[b+k]-poly[a+k]);
+    }
+    if (db>=0) { out[n++]=poly[b]; out[n++]=poly[b+1]; out[n++]=poly[b+2]; }
+    a=b; da=db;
+  }
+  return n;
+}
+
+export function applyHdPaint(road, hd, deckStart, bridges=[]) {
+  const stats = { stops: 0, crossings: 0, bumps: 0, lanes: 0, replaced: 0 };
+  if (!hd || !road?.idx?.length || !road.detail ||
+      !(hd.lanes?.length || hd.crossings?.length || hd.bumps?.length || hd.stops?.length)) return stats;
+  const { pos: p, col: c, idx: ix, detail: d, uv } = road;
+  const grid = new Map(), pads = [], remove = new Set(), seen = new Set();
+  // Index only cells reached by markings, not every street in a 500 m chunk.
+  for (const key of ['crossings','bumps','stops','lanes']) {
+    const rows = hd[key];
+    for (let i=0; i<min(rows?.length||0,1200); i++) {
+      if (!rows[i]) continue;
+      const [x,z,a,b,w,h] = rows[i], box = key==='crossings' || key==='bumps';
+      const rx = box ? abs(b)*w+abs(a)*h : .25, rz = box ? abs(a)*w+abs(b)*h : .25;
+      const x0 = box ? x-rx : min(x,a)-rx, x1 = box ? x+rx : max(x,a)+rx;
+      const z0 = box ? z-rz : min(z,b)-rz, z1 = box ? z+rz : max(z,b)+rz;
+      if (!Number.isFinite(x0+x1+z0+z1) || x1-x0>135 || z1-z0>135) continue;
+      for (let tx=floor(x0/16); tx<=floor(x1/16); tx++) for (let tz=floor(z0/16); tz<=floor(z1/16); tz++)
+        grid.set(cell(tx,tz), null);
+    }
+  }
+  if (!grid.size) return stats;
+  for (let i = 0; i < ix.length; i += 3) {
+    const a = ix[i], b = ix[i+1], f = ix[i+2], code = d[a];
+    if (code < 10) continue; // exclude sidewalks, dirt, structures and old markings
+    const x0 = min(p[3*a],p[3*b],p[3*f]), x1 = max(p[3*a],p[3*b],p[3*f]);
+    const z0 = min(p[3*a+2],p[3*b+2],p[3*f+2]), z1 = max(p[3*a+2],p[3*b+2],p[3*f+2]);
+    if (x1 - x0 > 120 || z1 - z0 > 120) continue;
+    let tri;
+    for (let x = floor(x0/16); x <= floor(x1/16); x++) for (let z = floor(z0/16); z <= floor(z1/16); z++) {
+      const key = cell(x,z);
+      let bucket = grid.get(key);
+      if (bucket === undefined) continue;
+      if (!tri) {
+        // A ribbon triangle's equal-V edge runs across traffic.
+        const u = uv[2*a+1] === uv[2*b+1] ? a : f;
+        const v = uv[2*a+1] === uv[2*f+1] ? a : b;
+        const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = hypot(dx,dz);
+        if (!(len > .1)) continue;
+        const center = (uv[2*u] > uv[2*v] ? 5 : -5)*uv[2*u];
+        tri = { a,b,f, dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
+          offset: center - (p[3*u]*dx + p[3*u+2]*dz)/len };
+      }
+      if (!bucket) grid.set(key, bucket = []);
+      bucket.push(tri);
+    }
+  }
+
+  // Worker pads have four transverse rows. Keep nonmatching fallback pads and
+  // never remove a pedestrian crossing until its measured replacement is usable.
+  for (let i = 0; i < d.length; i++) if (d[i] === 2 && uv[2*i+1] === 0 && uv[2*i] < 0) {
+    let n = 1;
+    while (n < 6 && d[i+n] === 2 && uv[2*(i+n)+1] === 0) n++;
+    const end = i+4*n-1, k = i+floor(n/2), t = k+3*n;
+    if ((n !== 3 && n !== 5) || d[end] !== 2) continue;
+    const dx = p[3*t]-p[3*k], dz = p[3*t+2]-p[3*k+2], len = hypot(dx,dz);
+    if (len > 0) pads.push({ i,end, x:p[3*k], z:p[3*k+2], dx:dx/len, dz:dz/len, hw:-uv[2*i] });
+    i = end;
+  }
+
+  // A clipped triangle has at most seven vertices. Reuse the buffers across all
+  // candidate triangles. Intern the seams of adjacent faces on each marking.
+  const poly = new Float64Array(24), scratch = new Float64Array(24);
+  const vertices = new Map(), ring = new Int32Array(8), touched = [];
+  const out = { pos:[], norm:[], col:[], uv:[], detail:[], idx:[] };
+  let serial = 0, phase = 0;
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0) {
+    // ux,uz along traffic. u is transverse and v longitudinal.
+    if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
+          Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
+    const rx = abs(ux)*hdp + abs(uz)*hw, rz = abs(uz)*hdp + abs(ux)*hw;
+    // Han decks are separate meshes, so a missing deck in the triangle
+    // grid is not evidence of a single level. Keep existing deck paint.
+    for (const b of bridges) {
+      if (x+rx<b.x0 || x-rx>b.x1b || z+rz<b.z0 || z-rz>b.z1b) continue;
+      const dx=x-b.x1, dz=z-b.z1, s=dx*b.ux+dz*b.uz, margin=hypot(hw,hdp)+.5;
+      if (s<b.sA-margin || s>b.sB+margin) continue;
+      if (abs(dz*b.ux-dx*b.uz-(b.off?.[Math.round(s)]||0))<b.w/2+margin) return false;
+    }
+    const start = out.detail.length, startI=out.idx.length;
+    vertices.clear(); touched.length=0;
+    let area=0, lo=Infinity, hi=-Infinity, invalid=false;
+    const local = (j,k) => {
+      const dx = p[3*j]-x, dz = p[3*j+2]-z;
+      poly[k]=dx*uz-dz*ux; poly[k+1]=dx*ux+dz*uz; poly[k+2]=p[3*j+1];
+    };
+    serial++;
+    for (let tx = floor((x-rx)/16); tx <= floor((x+rx)/16); tx++) {
+      for (let tz = floor((z-rz)/16); tz <= floor((z+rz)/16); tz++) {
+        const bucket = grid.get(cell(tx,tz));
+        if (!bucket) continue;
+        for (const t of bucket) {
+          if (t.mark === serial || t.x1 < x-rx || t.x0 > x+rx || t.z1 < z-rz || t.z0 > z+rz) continue;
+          t.mark = serial;
+          const aligned = abs(t.dx*uz-t.dz*ux) >= (mask ? .95 : .82);
+          const elevated = deckStart==null ? t.code & 8 : t.a>=deckStart;
+          // Fast roads can take surveyed lane paint but never an inferred
+          // surface crossing or speed hump at a grade-separated junction.
+          if (!elevated && !mask && (t.code & 8)) continue;
+          if (!aligned && !elevated) continue;
+          if (mask && !elevated) {
+            // Avoid drawing a second parallel curb line or a white lane divider
+            // over a two-way centre line when the base map and survey diverge.
+            const side = abs(x*t.dx+z*t.dz+t.offset), half = floor(t.code/16)*.1;
+            if (mask===2 && (t.code&1 || side>min(2,half*.42))) continue;
+            if (mask===4 && (side>half-.9 || (!(t.code&1) && side<.9))) continue;
+          }
+          local(t.a,0); local(t.b,3); local(t.f,6);
+          if (min(poly[0],poly[3],poly[6])>hw || max(poly[0],poly[3],poly[6])<-hw) continue;
+          let n = clip(poly,scratch,9,0,1,hw);
+          if (n>=9) n = clip(scratch,poly,n,0,-1,hw);
+          if (n>=9) n = clip(poly,scratch,n,1,1,hdp);
+          if (n>=9) n = clip(scratch,poly,n,1,-1,hdp);
+          if (n<9) continue;
+          let twice=0;
+          for (let j=0,k=n-3; j<n; k=j,j+=3) twice += poly[j]*poly[k+1]-poly[j+1]*poly[k];
+          if (abs(twice)<.0002) continue;
+          if (elevated) { invalid=true; continue; }
+          area+=abs(twice)*.5;
+          if (mask) touched.push(t.a,t.b,t.f);
+          for (let j=0; j<n; j+=3) {
+            const u=poly[j], v=poly[j+1], h=poly[j+2];
+            lo=min(lo,h); hi=max(hi,h);
+            const key=Math.round(u*1000)*200000+Math.round(v*1000);
+            let vertex=vertices.get(key);
+            if (vertex===undefined) {
+              vertex=d.length+out.detail.length;
+              vertices.set(key,vertex);
+              out.pos.push(x+uz*u+ux*v,h+.022,z-ux*u+uz*v);
+              out.norm.push(0,1,0);
+              out.col.push(color[0],color[1],color[2]);
+              out.detail.push(detail);
+              out.uv.push(u,detail===2 ? (v/hdp+1)*1.8 : phase+v+hdp);
+            }
+            ring[j/3]=vertex;
+          }
+          for (let j=2; j<n/3; j++) {
+            const a=ring[0], b=ring[j-1], f=ring[j];
+            if (a!==b && b!==f && f!==a) out.idx.push(a,twice<0?f:b,twice<0?b:f);
+          }
+        }
+      }
+    }
+    const ratio = area/(4*hw*hdp);
+    if (invalid || ratio<.48 || ratio>1.18 || hi-lo>.65+.24*max(hw,hdp) || out.detail.length>LIMIT) {
+      out.pos.length=out.col.length=out.norm.length=start*3;
+      out.uv.length=start*2; out.detail.length=start; out.idx.length=startI;
+      return false;
+    }
+    // Surface shaders use the blue channel as per-vertex fallback paint suppression bits.
+    for (const j of touched) c[j*3+2] = (c[j*3+2]|0) | mask;
+    return true;
+  }
+  function clearPads(x,z,ux,uz,hw,crossing) {
+    for (const pad of pads) {
+      const {i,end,dx,dz} = pad;
+      if (abs(ux*dx+uz*dz) < .85) continue;
+      const across = abs((x-pad.x)*dz-(z-pad.z)*dx), along = (x-pad.x)*dx+(z-pad.z)*dz;
+      // Half of the shorter transverse span must overlap. Split carriageways
+      // often get two estimated pads under one long measured crossing.
+      if (across > max(hw,pad.hw) || abs(along-(crossing ? 1.8 : 5.3)) > 5) continue;
+      if (crossing) {
+        if (remove.has(i)) continue;
+        for (let j=i; j<=end; j++) remove.add(j);
+        stats.replaced++;
+      } else {
+        for (let j=i; j<=end; j++) c[j*3+2]=0; // suppress estimated stop, retain zebra
+      }
+    }
+  }
+  // Distances are in metres. Continue the dash phase across simplified segments
+  // sharing a surveyed endpoint, including the invisible part beyond this mesh.
+  const tails = new Map();
+  const endpoint = (x,z) => Math.round(x*10)*20000000 + Math.round(z*10);
+  for (const key of ['crossings','bumps','stops','lanes']) {
+    const rows = hd[key];
+    if (!rows) continue;
+    seen.clear();
+    for (let i=0; i<min(rows.length,1200) && out.detail.length<LIMIT-20; i++) {
+      const row = rows[i];
+      if (!row || row.length<4) continue;
+      const [a,b,u,v,w,h] = row;
+      const sig = key === 'crossings' || key === 'bumps' ? [a,b,abs(u),abs(v),w,h].join(',') :
+        a<u || a===u && b<v ? [a,b,u,v,w,h].join(',') : [u,v,a,b,w,h].join(',');
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+      if (key === 'crossings' || key === 'bumps') {
+        const zebra = key === 'crossings';
+        if (!(w >= 1 && h >= .3 && h <= 10 && w >= h)) continue;
+        if (!stamp(a,b,u,v,w,h,zebra ? 2 : 5,zebra ? [w/30,0,0] : WHITE)) continue;
+        if (zebra) clearPads(a,b,u,v,w,true);
+      } else {
+        const x=(a+u)*.5, z=(b+v)*.5, len=hypot(u-a,v-b), dx=(u-a)/len, dz=(v-b)/len;
+        if (!(len>.3)) continue;
+        if (key === 'stops') {
+          if (len<1 || !stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) continue;
+          clearPads(x,z,-dz,dx,len/2,false);
+        } else {
+          if ((w!==501 && w!==503) || !TYPES.has(h)) continue;
+          const tail = tails.get(endpoint(a,b));
+          phase = tail?.kind === w && tail.type === h ? tail.arc : 0;
+          tails.set(endpoint(u,v), {kind:w,type:h,arc:(phase+len)%8});
+          const color = floor(h/100)===1 ? YELLOW : WHITE;
+          const mask = w===501 ? 2 : 4;
+          if (floor(h/10)%10 === 2) {
+            const one = stamp(x+.145*dz,z-.145*dx,dx,dz,.075,len/2,h%10===2 || h%10===4 ? 4 : 3,color,mask);
+            const two = stamp(x-.145*dz,z+.145*dx,dx,dz,.075,len/2,h%10===2 || h%10===3 ? 4 : 3,color,mask);
+            if (!one && !two) continue;
+          } else if (!stamp(x,z,dx,dz,.08,len/2,h%10===2 ? 4 : 3,color,mask)) continue;
+        }
+      }
+      stats[key]++;
+    }
+  }
+  if (!out.idx.length) return stats;
+  for (const key of Object.keys(out)) {
+    const src = road[key], extra = out[key];
+    let n = 0;
+    if (key === 'idx' && remove.size) {
+      for (let i=0; i<src.length; i+=3) if (!remove.has(src[i])) n+=3;
+    } else n=src.length;
+    const dst = new src.constructor(n+extra.length);
+    if (n === src.length) dst.set(src);
+    else for (let i=0,j=0; i<src.length; i+=3) if (!remove.has(src[i])) {
+      dst[j++]=src[i]; dst[j++]=src[i+1]; dst[j++]=src[i+2];
+    }
+    dst.set(extra,n);
+    road[key]=dst;
+  }
+  if (road.bs) road.bs[3]+=.025;
+  return stats;
+}

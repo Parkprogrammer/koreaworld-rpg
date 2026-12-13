@@ -7,6 +7,7 @@ import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { nodeulOffset, bridgeSurfaceAt, setHanBridgePacked, HAN_BRIDGE_PROFILES, getWorkerBridges } from '../src/han-geo.js';
 import { ChunkCollider, initTerrainOverview, pickY } from '../src/streamer.js';
+import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 const read = name => fs.readFileSync(new URL('../public/' + name, import.meta.url));
 const ab = name => new Uint8Array(read(name)).buffer;
@@ -15,6 +16,27 @@ const river = JSON.parse(read('data/han-river.json'));
 setHanBridgePacked(river.packed,river.rail);
 const {x1,z1,ux,uz,decks:[upper]} = HAN_BRIDGE_PROFILES[river.bridges.findIndex(b => b[0] === '한강대교')];
 const at = (s,l) => ({ x:x1+ux*s-uz*l, z:z1+uz*s+ux*l });
+// Median elevation of the eight lanes at each station, rounded to 1 cm.
+// NGII HD Map A2 links via V-World WFS (KOGL Type 1), A223AC719043 to
+// 050, 009 to 016 and 001 to 008. The north crest also uses A2198F020018,
+// 024, 015, 020 and A223AF023111, 109, 107, 113. The higher tolerance
+// there allows for the modelled road and slab thickness below the deck.
+const reference = [
+  [39,19.12],[76,19.25],[125,19.35],[200,19.45],[250,19.43],[300,19.36],
+  [675,18.79],[750,18.79],[820,18.80],[875,18.79],[990,18.73],[1014,18.72]
+];
+for (const [s,measured] of reference) for (const side of [-1,1]) {
+  const {x,z}=at(s,nodeulOffset(s)+side*10);
+  const y=bridgeSurfaceAt(x,z,0);
+  assert.ok(Math.abs(y-measured)<(s>950 ? .75 : .25),'Hangang elevation '+[s,y,measured]);
+}
+let previousGrade;
+for (let i=1;i<upper.grade.length;i++) {
+  const [a,y]=upper.grade[i-1], [b,h]=upper.grade[i], grade=(h-y)/(b-a);
+  assert.ok(Math.abs(grade)<.072,'Hangang approach grade '+[a,grade]);
+  if (previousGrade!==undefined) assert.ok(Math.abs(grade-previousGrade)<.035,'Hangang abrupt grade change at '+a);
+  previousGrade=grade;
+}
 const ov = ab(m.terrain.overview);
 initTerrainOverview(m.grid, ov);
 let res;
@@ -29,16 +51,37 @@ await self.onmessage({data:{
 }});
 assert.equal(res.type, 'ready');
 const roads = [];
+const fetchPrev=globalThis.fetch;
+globalThis.fetch=async url=>new Response(fs.readFileSync(url));
+let measured=0;
 const coll = new ChunkCollider();
 for (const [tx,tz] of [[-5,11],[-4,11],[-4,9],[-3,9],[-3,10]]) {
   const key = tx + ',' + tz;
   self.onmessage({data:{type:'build',id:1,key,lod:'near',buffer:ab('chunks/c_'+tx+'_'+tz+'.bin'),
-    demBuf:ab('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
+    hd:await hdChunk({tx,tz}), demBuf:ab('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
   assert.equal(res.type, 'built');
+  const {pos,detail}=res.road;
+  for (let i=0;i<detail.length;i++) if (detail[i]>=3 && detail[i]<=5) {
+    measured++;
+    const x=pos[3*i], z=pos[3*i+2], deck=bridgeSurfaceAt(x,z,0);
+    if (deck!=null) {
+      // A ground lane at Yongsan runs under the railway, which has no road
+      // paint of its own. It must stay on the lower surface with headroom.
+      const rail=river.rail[10].some(path=>path.slice(1).some(([b,d],j)=>{
+        const [a,c]=path[j], dx=b-a, dz=d-c;
+        const t=((x-a)*dx+(z-c)*dz)/(dx*dx+dz*dz);
+        return t>=0 && t<=1 && Math.hypot(x-a-dx*t,z-c-dz*t)<3;
+      }));
+      assert.ok(rail && deck-1.85-pos[3*i+1]>4.5,'ambiguous deck paint '+[x,z,deck,pos[3*i+1]]);
+    }
+  }
   roads.push(...res.roadSegs.filter(r=>r.c===0));
   coll.setRoad(key,res.road);
   coll.setChunk(key,res.coll);
 }
+globalThis.fetch=fetchPrev;
+assert.ok(measured>0,'HD paint never reached the Han roads');
+console.log('Han approach paint vertices',measured);
 // Each western Olympic-daero seam must join an incoming and an outgoing
 // link at the same height, with a drivable grade on both sides of the cut.
 let maxGrade = 0;

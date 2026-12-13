@@ -181,7 +181,33 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json'].sort());
+assert.deepEqual(publicJson.sort(), [...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json'].sort());
+
+// HD tiles are resolved relative to the external traffic module, not a
+// literal fetch path. Account for all deployed tiles and verify their revisions.
+const hdIndex = json('hd/index.json'), hdSources = json('hd/sources.json');
+assert.ok(record(hdSources.inputs, sha => /^[a-f0-9]{64}$/.test(sha)));
+assert.ok(record(hdSources.regions, r => ['crossings','stops','signals','lanes','bumps','links']
+  .every(k => Number.isSafeInteger(r[k]) && r[k]>=0)));
+assert.deepEqual(files('public/data/hd', /\.bin$/).sort(), Object.keys(hdIndex).map(id=>'public/data/hd/'+id+'.bin').sort());
+const hdCounts = [0,0,0,0,0,0];
+for (const [id,rev] of Object.entries(hdIndex)) {
+  assert.match(id,/^-?\d+_-?\d+$/);
+  const b = read('public/data/hd/'+id+'.bin');
+  assert.equal(b.toString('ascii',0,4),'HDR1');
+  assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
+  let size = 28;
+  for (const [i,width] of [4,3,5,5,6,6].entries()) {
+    const n = b.readUInt32LE(4+4*i);
+    hdCounts[i]+=n;
+    size+=n*2*width;
+  }
+  assert.equal(b.length,size);
+}
+for (const [i,k] of ['stops','signals','bumps','crossings','links','lanes'].entries()) {
+  assert.ok(hdCounts[i]>0);
+  assert.equal(hdCounts[i],Object.values(hdSources.regions).reduce((n,r)=>n+r[k],0));
+}
 
 const world = json('world-static.json');
 assert.ok(object(world));

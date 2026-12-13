@@ -6,6 +6,43 @@ import assert from 'node:assert/strict';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import { heightAt } from '../scripts/bake-props.mjs';
+import { fitHdGrades } from '../scripts/lib/grade-hd.mjs';
+
+// HD A2 경사 보정은 같은 방향으로 이어진 차도만 쓴다. 주변이 고정된 경우도
+// 원래의 지형 경사, 기울기 변화를 악화시키지 않는 범위에서만 움직인다.
+{
+  const nx = 9, g = 4*nx+4, dirs = [-nx-1,-nx,1-nx,-1,1,nx-1,nx,nx+1];
+  const runFit = (patch={}, protect=false, height=110, other=100) => {
+    const H0 = new Int16Array(nx*nx).fill(100), V = new Uint8Array(nx*nx).fill(1);
+    H0[g]=height;
+    H0[g+nx]=other;
+    const H=H0.slice(), keep=V.slice(), changedAll=new Set();
+    keep[g]=+protect;
+    const lane={link:'main',tx:1,tz:0,y:60};
+    const grid=new Map([[g,lane],[g-1,lane],[g+1,{...lane,...patch}]]);
+    fitHdGrades({grid,H,H0,V,keep,bld:new Uint8Array(H.length),floor:new Map(),dirs,nx,changedAll});
+    for (const k of dirs) {
+      const bend=(a,i)=>Math.abs(a[i-k]+a[i+k]-2*a[i]);
+      assert.ok(Math.abs(H[g]-H[g+k])<=Math.max(6,Math.abs(H0[g]-H0[g+k])));
+      for (const i of [g,g+k]) assert.ok(bend(H,i)<=Math.max(5,bend(H0,i)));
+    }
+    return H[g];
+  };
+  assert.ok(runFit()<=102, 'A2 relative grade keeps the local elevation datum');
+  assert.equal(runFit({tx:-1}),110, 'opposing lane');
+  assert.equal(runFit({link:'parallel'}),110, 'unrelated parallel lane');
+  assert.equal(runFit({},true),110, 'ground under a fixed object');
+  assert.equal(runFit({},false,110,120),110, 'moving the middle of a steep straight grade');
+  assert.equal(runFit({},false,150),135, 'bounded correction');
+}
+
+// 한강변 동행 차도의 고립된 1.8 m 함몰. 국토지리정보원 A2 A223AD000124
+// 인근 차로에서 확인한 완만한 종단 경사에 맞게, 절대 고도 대신 이웃과의 차이를 본다.
+{
+  const y = s => heightAt(-8150+s,1870+s);
+  assert.ok(Math.abs(y(0)-(y(-10)+y(10))/2)<.4, 'Han riverside isolated dip');
+}
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const run = (s, a) => spawnSync(process.execPath, ['--max-old-space-size=6000', path.join(ROOT, 'scripts', s), ...a], { encoding: 'utf8' });
