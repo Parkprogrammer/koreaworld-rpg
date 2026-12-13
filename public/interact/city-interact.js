@@ -41,6 +41,8 @@ export async function createCityInteract(g) {
     const sd = regionSido(p);
     return sd ? { ...S, ...(J.taxiRegion?.[sd] || ecoTaxi(ECO_BY[sd]) || {}) } : S;
   };
+  // 131 날씨 안내의 지역 이름: 지금 있는 시도(지도 시도 경계), 서울 안이나 모르면 서울 (날씨도 실황은 그 자리 값)
+  const hereSido = () => { try { const [la, lo] = g.toLL(st.pos.x, st.pos.z); return g.streamer?.korea?.detectRegion?.(la, lo)?.sido || '서울'; } catch { return '서울'; } };
   // 지방 도시의 시내버스, 도시철도 어른 카드 요금 (J.transitRegion[시도]). 서울 모드나 표에 없는 도는 null (서울 값을 씀)
   const transitFare = (kind, p) => { const sd = regionSido(p); return J.transitRegion?.[sd]?.[kind] ?? ECO_BY[sd]?.[kind === 'bus' ? 'bus' : 'sub'] ?? null; };
   // 통합환승할인 (J.fare.xfer): 버스에서 내린 시각(지하철은 순간 이동이라 개찰 시각)부터 실제 시간 30분(21~07시 60분) 안에 다시 타면 기본운임 차액만, 4번까지
@@ -541,7 +543,7 @@ export async function createCityInteract(g) {
     },
     cross(c) { crossL = c.L; g.toast(T.crossWait); },
     phone: c => show('☎️ ' + c.label, '', J.phone.map(([name, k]) => [name, null, () => {
-      const msg = k === 'time' ? fmt(T.time, { h: hourNow() % 24, m: String(new Date().getMinutes()).padStart(2, '0') }) : k === 'wx' ? fmt(T.wx, { w: T.wxN[g.weather()?.mode] || T.wxN.clear }) : T[k];
+      const msg = k === 'time' ? fmt(T.time, { h: hourNow() % 24, m: String(new Date().getMinutes()).padStart(2, '0') }) : k === 'wx' ? fmt(globalThis.__i18n?.tr?.(T.wx) ?? T.wx, { w: (w => globalThis.__i18n?.tr?.(w) ?? w)(T.wxN[g.weather()?.mode] || T.wxN.clear), s: hereSido() }) /* 틀과 날씨 낱말을 먼저 번역하고 채운다 */ : T[k];
       g.toast(msg);
     }])),
     seat: c => sit(c, T.seat), lean: c => sit(c, T.lean, 1), exit,

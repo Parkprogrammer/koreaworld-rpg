@@ -926,7 +926,7 @@
   "☃️ 눈 피함,": "☃️ Sheltered from snow,",
   "★ 서울": "★ Seoul",
   "☎️ 116: 지금은 {h}시 {m}분입니다": "☎️ 116: The time is {h}:{m}",
-  "☎️ 131: 오늘 서울은 {w}입니다": "☎️ 131: Seoul today is {w}",
+  "☎️ 131: 오늘 {s} 날씨는 {w}입니다": "☎️ 131: today in {s} it is {w}",
   "☎️ 여보세요? 밥은 먹고 다니니?": "☎️ Hello? Are you eating properly?",
   "☔ 비가 꽤 오네요, 얼른 역 출구로 들어가야겠어요.": "☔ It's really raining, I'd better get into the station exit.",
   "☔ 우산 안 챙겼는데 빗방울이 굵어지네… 빨리 가자!": "☔ I didn't bring an umbrella and the rain is getting heavier... let's hurry!",
