@@ -132,7 +132,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
       const O = o.manifest?.origin;
       if (!O) pedF = null;
       else Promise.all([fetch(new URL('../traffic-ext/car-free.json', import.meta.url)).then(r => (r.ok ? r.json() : null)), fetch(new URL('../traffic-ext/car-free-more.json', import.meta.url)).then(r => (r.ok ? r.json() : null), () => null), import('../npc/regional-crowd.js'), import('./ped-streets.js'), import('./ped-streets-more-data.js'), import('./ped-streets-data.js')])
-        .then(([cf, cfm, rc, ps, pm, p0]) => { pedS = ps.slotsOf ? ps.slotsOf([...p0.PED_STREETS.p, ...pm.PED_STREETS_MORE.p], [...p0.PED_STREETS.e, ...pm.PED_STREETS_MORE.e]) : null; pedF = cf && rc.pedLines ? pedOf(rc.pedLines([...cf.w, ...(cfm?.w || [])], O)) : null; }, () => { pedF = null; });
+        .then(([cf, cfm, rc, ps, pm, p0]) => { pedS = ps.slotsOf ? ps.slotsOf([...p0.PED_STREETS.p, ...pm.PED_STREETS_MORE.p], [...p0.PED_STREETS.e, ...pm.PED_STREETS_MORE.e]) : null; pedF = cf && rc.pedLines ? pedOf(rc.pedLines([...cf.w, ...(cfm?.w || []), ...(cfm?.wMore || [])], O)) : null; }, () => { pedF = null; });
     }
     const hbNow = () => { const h = clockHour(); return h === null ? -1 : Math.floor(h * 4); };
     const draw = placed => {

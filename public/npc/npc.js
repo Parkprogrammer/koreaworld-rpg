@@ -1307,7 +1307,7 @@ export function createNpcManager(
         // (the garden walks go with the street lines: they cross and follow the garden's own lanes, class 3 and 4 tile roads that
         //   traffic-ext/car-free.js closes inside the outline, which the promenade rule okW refuses)
         const gWalks = [...(pkw?.walks || []).filter(w => !gdw?.sites?.[w.id.replace(/^park-/, '')]).flatMap(w => w.paths), ...Object.values(gdw?.sites || {}).flatMap(g => (g.w || []).map(r => r.slice(1)))].map(q => ({ P: pairs(q), water: 1, ped: 1 }));
-        pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...gWalks] : null;
+        pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
