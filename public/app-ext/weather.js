@@ -36,6 +36,10 @@ const fogCode = c => c === 45 || c === 48;
 // 흐린 날(비, 눈 없이 구름만): 실황 전운량(cloud_cover %)이 CLOUD_OVC.from 넘으면 하늘을 흐리게(구름 덮개, 햇빛 줄임, 그림자 옅게).
 // 100%(온 하늘이 구름)에서 비 오는 날의 0.75배까지(추정: 구름 두께, 높이 자료 없음). 맑음, 바람 모드일 때만(뿌연 날, 비, 눈은 제 모습)
 const CLOUD_OVC = { from: 30, max: .75 };
+// 비, 눈 세기(실황): 빗줄기, 눈송이 수를 강수량에 맞춤. 기상청 강수 강도 구분(약한 비 3 mm/h 미만, 강한 비 15 이상)을 따라
+// 0.1 mm/h 이슬비는 30%쯤, 3 mm/h 65%, 15 mm/h 넘으면 다. 눈은 시간당 신적설(cm/h) 1 cm 70%, 3 cm 넘으면 다 (모양은 추정)
+const rainK = mm => typeof mm === 'number' && mm >= 0 ? Math.min(1, .3 + .7 * Math.log1p(mm) / Math.log(16)) : 1;
+const snowK = cm => typeof cm === 'number' && cm >= 0 ? Math.min(1, .3 + .7 * Math.log1p(cm * 2) / Math.log(7)) : 1;
 const cloudOvc = pct => typeof pct === 'number' && pct > CLOUD_OVC.from ? CLOUD_OVC.max * Math.min(1, (pct - CLOUD_OVC.from) / (100 - CLOUD_OVC.from)) : 0;
 function liveMode(cur, c = cur?.weather_code ?? 0, wind = cur?.wind_speed_10m ?? 0, air = null) {
   return (cur?.snowfall || 0) > 0 || (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow'
@@ -142,7 +146,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
       const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
-      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover,apparent_temperature&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover,apparent_temperature,precipitation&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
       const js = await res.json(), cur = js?.current;
       if (!cur || typeof cur !== 'object') throw 0;
@@ -157,6 +161,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       liveData.weatherCode = n(cur.weather_code, liveData.weatherCode);
       // 가시거리(m)와 쌓인 눈(m): 교통 감속(traffic-ext/regional.js wetSpeed, 도로교통법 시행규칙 19조)에 씀. 없으면 null
       liveData.visM = typeof cur.visibility === 'number' ? cur.visibility : null; liveData.cloudPct = typeof cur.cloud_cover === 'number' ? cur.cloud_cover : null; liveData.feelsLive = typeof cur.apparent_temperature === 'number' ? cur.apparent_temperature : null; /* 체감온도(습도, 바람 반영): 폭염 기준이 체감온도라서 */ liveData.snowDepthM = typeof cur.snow_depth === 'number' ? cur.snow_depth : null;
+      liveData.precipMm = typeof cur.precipitation === 'number' ? cur.precipitation : null; liveData.snowCm = typeof cur.snowfall === 'number' ? cur.snowfall : null;
       liveData.updatedAt = Date.now();
       const c = liveData.weatherCode;
       const air = (await aq)?.current, num = v => (typeof v === 'number' ? v : null);
@@ -237,7 +242,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
         pts[p] = ox; pts[p + 1] = oy; pts[p + 2] = oz;
       }
       lPA.needsUpdate = lCA.needsUpdate = true;
+      lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && autoMode !== null && mode === autoMode ? rainK(liveData.precipMm) : 1)));
     } else if (mode === 'snow') {
+      snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode ? snowK(liveData.snowCm) : 1)));
       snowMat.opacity = todId === 'night' ? .52 : .88;
       getWindVector(cx, cy + 15, cz, _cw);
       for (let i = 0; i < N; i++) {
