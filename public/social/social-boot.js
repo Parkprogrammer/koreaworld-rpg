@@ -19,6 +19,7 @@ function cellsData() {
   return C;
 }
 function factsAt(x, z) {
+  if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
   const c = cellsData(); if (!c) return null;
   const k = c.idx.get(Math.floor(x / 500) + ',' + Math.floor(z / 500)); if (k === undefined) return null;
   const f = c.j.f;
