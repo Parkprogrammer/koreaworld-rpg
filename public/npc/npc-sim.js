@@ -161,7 +161,7 @@ export function create(capBuf, o = {}) {
   function prep(tiles, hour, weekend) {
     day = today();
     const F = feed(); if (F && nsPrep(F, tiles)) return; nsList = null; // [NSIM]
-    if (censusOn && !pin) return requestCensus(tiles, hour, weekend);
+    if (censusOn) return requestCensus(tiles, hour, weekend);
     if (!seoul()) return; // 서울 인구가 워커에서 오는 중
     const P0 = P; let ch = tiles.map(([x, z]) => PS.idx.get(x + ',' + z)).filter(c => c !== undefined); P = PS;
     if (!ch.length && tiles.length) { const m = tiles[tiles.length >> 1], R = region(m[0], m[1]); if (R) { P = R.P; ch = tiles.map(([x, z]) => P.idx.get(x + ',' + z)).filter(c => c !== undefined && P.cap.res[c] + P.cap.jobs[c] > 0); } }
@@ -314,7 +314,11 @@ export function create(capBuf, o = {}) {
   }
   function who(tx, tz, s, hour, weekend, pool) {
     if (nsList) { if (pool) lastPool = pool; const l = nsList.get(tx + ',' + tz); return l?.length ? nsPerson(l[s % l.length], Math.floor(s / l.length), nsH, pool) : null; } // [NSIM]
-    if (censusOn && !pin) {
+    if (censusOn) {
+      if (pin && !pin.out && P && pin.c === P.idx.get(tx+','+tz)) {
+        pin.out = 1;
+        return person(pin.i, pin.k, hour, weekend, pool, pin.act === ACT.TRANSIT);
+      }
       const r = censusRows[tx+','+tz]?.[s];
       return r ? resident(r) : null;
     }
