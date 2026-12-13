@@ -74,6 +74,39 @@ export function createLazy(A) {
     for (const L of scene.userData.aptStalls?.values() || []) for (const s of L) if (Mh(s.x - x, s.z - z) < SHOT_STALL) return true;
     return false;
   };
+  // [BLDG-A] V74 props and structures without a collider (gpu-a shots-1214-p Sokcho 38.20472,128.58883 facing 90: the eye inside a thick
+  //   pillar): world boxes [x0, y0, z0, x1, y1, z1] of the instances of every instanced mesh in the scene within R m of (x, z) that stand at
+  //   eye height (bottom under eye + 0.3, top over eye - 0.3: poles, pillars, kiosks, not bollards or benches) and are at most SHOT_BOX m across (no merged ground pads or whole blocks).
+  //   Traffic (parked slots are cleared by the traffic, V68), people, animals, tree crowns (trunks: shotTrunk) and hidden instances
+  //   (y < -1000, zero scale) are left out.
+  //   Gathered once after the shot settles; shotStruct: the eye within SHOT_PAD m of one
+  const SHOT_PAD = .5, SHOT_BOX = 12, SHOT_SKIP = /^traffic-|npc|crowd|walker|cyclist|bird|person|avatar|people|pedestrian-/i;
+  const shotProps = (x, z, y, R = 40) => {
+    const out = [], A = [0, 0, 0];
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || !o.visible || !o.count || SHOT_SKIP.test(o.name || '') || o.material === streamer.mats?.tree0 || o.material === streamer.mats?.tree1) return;
+      const g = o.geometry; if (!g.boundingBox) g.computeBoundingBox(); const bb = g.boundingBox; if (!bb || bb.isEmpty()) return;
+      const cx = (bb.min.x + bb.max.x) / 2, cy = (bb.min.y + bb.max.y) / 2, cz = (bb.min.z + bb.max.z) / 2, hx = (bb.max.x - bb.min.x) / 2, hy = (bb.max.y - bb.min.y) / 2, hz = (bb.max.z - bb.min.z) / 2;
+      const W = o.matrixWorld.elements, I = o.instanceMatrix.array, wId = W[0] === 1 && W[5] === 1 && W[10] === 1 && !W[12] && !W[13] && !W[14] && !W[1] && !W[2] && !W[4] && !W[6] && !W[8] && !W[9];
+      for (let i = 0; i < o.count; i++) {
+        let e = I.subarray(i * 16, i * 16 + 16);
+        if (!wId) { const m = new Array(16); for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) m[c * 4 + r] = W[r] * e[c * 4] + W[4 + r] * e[c * 4 + 1] + W[8 + r] * e[c * 4 + 2] + W[12 + r] * e[c * 4 + 3]; e = m; }
+        const px = e[12], py = e[13], pz = e[14];
+        if (py < -1000 || (px - x) ** 2 + (pz - z) ** 2 > (R + SHOT_BOX) ** 2) continue;
+        // centre and half extents of the transformed box
+        for (let r = 0; r < 3; r++) A[r] = Ma(e[r]) * hx + Ma(e[4 + r]) * hy + Ma(e[8 + r]) * hz;
+        if (A[0] + A[2] < 1e-3 || A[0] > SHOT_BOX / 2 || A[2] > SHOT_BOX / 2) continue;
+        const qx = e[0] * cx + e[4] * cy + e[8] * cz + px, qy = e[1] * cx + e[5] * cy + e[9] * cz + py, qz = e[2] * cx + e[6] * cy + e[10] * cz + pz;
+        if (qy - A[1] > y + .3 || qy + A[1] < y - .3 || (qx - x) ** 2 + (qz - z) ** 2 > R * R) continue;
+        out.push([qx - A[0], qy - A[1], qz - A[2], qx + A[0], qy + A[1], qz + A[2]]);
+      }
+    });
+    return out;
+  };
+  const shotStruct = (L, x, z) => L.some(b => x > b[0] - SHOT_PAD && x < b[3] + SHOT_PAD && z > b[2] - SHOT_PAD && z < b[5] + SHOT_PAD);
+  // a prop box on the view line (heading h, as shotClear) within SHOT_FRONT m in front of the eye
+  const SHOT_FRONT = 4;
+  const shotFront = (L, x, z, h) => { const fx = Ms(h), fz = -Mc(h); for (let d = .5; d <= SHOT_FRONT; d += .5) { const px = x + fx * d, pz = z + fz * d; if (L.some(b => px > b[0] && px < b[3] && pz > b[2] && pz < b[5])) return true; } return false; };
   const shotClear = (x, z, eye, h, p = 0, fov = 65) => {
     const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect), tp = Mtan(p);
     for (let k = -2; k <= 2; k++) {
@@ -190,6 +223,18 @@ export function createLazy(A) {
         let free = null;
         if (snap && shotLot(x, z)) { const r = streamer.nearestRoad(x, z, 60); if (r && ok(r.x, r.z)) free = { x: r.x, z: r.z }; }
         for (let r = 2; r <= 30 && !free; r += 2) for (let i = 0, n = Mx(8, Mr(r * 1.6)); i < n; i++) {
+          const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
+          if (ok(px, pz)) { free = { x: px, z: pz }; break; }
+        }
+        if (free) { movedOut += Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); settled = await settle(); }
+      }
+      // [BLDG-A] V74 inside or against a prop or structure (pillar, pole, kiosk) or one filling the view within SHOT_FRONT m: rings of 1 m
+      //   out to 30 m, clear of props (and the view line), trunks, stalls and walls
+      const PL = shotProps(x, z, heightAt(x, z) + eye);
+      if (shotStruct(PL, x, z) || shotFront(PL, x, z, ph.h)) {
+        const ok = (px, pz) => !shotStruct(PL, px, pz) && !shotFront(PL, px, pz, ph.h) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
+        let free = null;
+        for (let r = 1; r <= 30 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
           const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
           if (ok(px, pz)) { free = { x: px, z: pz }; break; }
         }
