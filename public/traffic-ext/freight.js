@@ -33,9 +33,10 @@ let rdT = -1e9, rdW, rdV = false;
 // rain or snow (live or chosen weather): earthworks stop, so no building site trucks (ESTIMATED; road works do the same, roadworks.js)
 export const wetWx = (m = globalThis.__game?.weather?.mode) => m === 'rain' || m === 'snow';
 // heat: at 35 C or more, outdoor work stops from 14:00 to 17:00 (고용노동부 폭염 대응 지침: 폭염경보 수준이면 14~17시 옥외작업 중지 권고).
-// Temperature from weather.liveData.tempC (live, moved to the game hour, or the normal estimate)
+// Temperature: the feels-like weather.feelsC (the guideline reads 체감온도; the game-hour tempC plus the live apparent minus air gap), else
+// weather.liveData.tempC (live, moved to the game hour, or the normal estimate)
 export const HEAT_STOP = { c: 35, h: [14, 17] };
-export const heatStop = (h, t = globalThis.__game?.weather?.liveData?.tempC) => t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1];
+export const heatStop = (h, t = globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC) => t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1];
 export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만

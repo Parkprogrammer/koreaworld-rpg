@@ -256,6 +256,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
     get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; },
+    // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
+    get feelsC() { const L = liveData; return L.live && L.feelsLive != null && L.tempLive != null ? L.tempC + (L.feelsLive - L.tempLive) : L.tempC; },
     // 언 땅(추정): 실황 그대로이고 지금 실제 기온이 0도 이하인데 땅이 젖어 있거나(비 그친 뒤) 눈이 쌓여 있음. 시민은 뛰지 않고 자전거는 눈 오는 날처럼 덜 탐
     get icy() { return autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 && (wetCover > 0 || snowCover > 0); },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,

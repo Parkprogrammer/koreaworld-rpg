@@ -1,0 +1,22 @@
+// 체감온도(app-ext/weather.js feelsC): 게임 시각 기온 + (실황 체감 - 실황 기온). 폭염 작업 중지(freight heatStop 35, farm FARM_HEAT 33)가 씀
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from '../src/three-ns.js';
+import { createWeatherSystem } from '../src/weather.js';
+import { heatStop } from '../public/traffic-ext/freight.js';
+globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
+const NOW = { v: { rain: 0, snowfall: 0, weather_code: 0, temperature_2m: 33, apparent_temperature: 36.5, wind_speed_10m: 2, wind_direction_10m: 0 } };
+globalThis.fetch = async url => /air-quality/.test(url) ? { ok: true, json: async () => ({ current: { pm2_5: 10, pm10: 20 } }) } : { ok: true, json: async () => ({ current: NOW.v }) };
+const W = createWeatherSystem({ scene: new THREE.Scene(), origin: { lat: 37.5665, lon: 126.978, kx: 88200, kz: 111000 }, autoFetch: true });
+await new Promise(r => setTimeout(r, 0));
+assert.equal(W.liveData.feelsLive, 36.5);
+assert.ok(Math.abs(W.feelsC - (W.liveData.tempC + 3.5)) < 1e-9, `feelsC ${W.feelsC}`);
+// 기온 33도라도 체감 36.5면 15시 옥외 작업 중지 (전에는 기온 35 기준이라 아님)
+globalThis.__game = { weather: W }; W.liveData.tempC = 33; assert.equal(heatStop(15), true); assert.equal(heatStop(12), false);
+NOW.v = { ...NOW.v, apparent_temperature: 31 }; await W.syncLiveWeather(globalThis.fetch, [37.5, 127]); W.liveData.tempC = 33; assert.equal(heatStop(15), false, '건조해서 체감이 낮으면 아님');
+delete globalThis.__game;
+// 실황 체감 없으면 기온
+NOW.v = { ...NOW.v }; delete NOW.v.apparent_temperature; await W.syncLiveWeather(globalThis.fetch, [37.5, 127]); assert.equal(W.feelsC, W.liveData.tempC);
+const fv = fs.readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', import.meta.url), 'utf8');
+assert.match(fv, /g\.weather\.feelsC \?\? g\.weather\.liveData\?\.tempC/);
+console.log('feels-heat OK');
