@@ -8,6 +8,7 @@
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
 import { LUNAR, holidayOf, isRestDay } from '../lib/kr-holidays.js';
 import { aqGrade } from '../lib/air-grade.js';
+import { cultureDay } from '../lib/shop-hours.js';
 const D = globalThis.document, { hypot, floor, min, max, sin, cos, PI, round, atan2 } = Math;
 const KEY = 'seoulworld-rpg.news';
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
@@ -97,6 +98,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   }
   // 여기까지 서울 사건 (명절 당일, 공휴일은 전국)
   for (const e of out) if (!(e.k === 'hol' && e.city && e.x == null)) e.sd ||= '서울';
+  // 문화가 있는 날(전국, lib/shop-hours.js cultureDay): 그 수요일 저녁 영화 할인 (시도 없음 = 전국 소식). 요일 고정 점검에서는 없음
+  { const c = T.cult && cultureDay(18, K.t0 + 12 * H); if (c) add({ k: 'cult', e: T.cult[0], n: T.cult[1], b: fmt(T.cult[2], { a: c.adult.toLocaleString(), y: c.youth.toLocaleString() }), s: at(12), t: at(21), p: 2 }); }
   if (KR) koreaDay(K, at, add, pt, KR, hOff, hNm, off);
   return out.sort((a, b) => a.s - b.s);
 }

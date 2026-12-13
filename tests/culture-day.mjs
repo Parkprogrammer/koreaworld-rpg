@@ -25,3 +25,15 @@ const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json'
 assert.deepEqual(J.cultureDay.items, ['영화 관람권']);
 assert.ok(J.menu && JSON.stringify(J.menu).includes('영화 관람권'));
 console.log('culture-day ok');
+// 뉴스: 그 수요일엔 전국 소식(시도 없음) 하나
+{
+  const { dayEvents } = await import('../public/news/news.js');
+  const rd = p => JSON.parse(fs.readFileSync(new URL(p, import.meta.url), 'utf8'));
+  const EJ = rd('../public/data/news/events.json'), PU = rd('../public/data/news/pulse.json');
+  const g0 = globalThis.__game; globalThis.__game = {};
+  const c9 = dayEvents(at(2026, 12, 9), EJ, PU).filter(e => e.k === 'cult');
+  assert.equal(c9.length, 1); assert.ok(!c9[0].sd, '전국'); assert.match(c9[0].b, /10,000/);
+  assert.equal(dayEvents(at(2026, 12, 16), EJ, PU).filter(e => e.k === 'cult').length, 0);
+  globalThis.__game = g0;
+  console.log('culture-day news ok');
+}
