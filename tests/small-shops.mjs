@@ -119,7 +119,7 @@ console.log('small-shops OK');
   for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
   for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -166,7 +166,7 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
@@ -179,6 +179,18 @@ console.log('small-shops OK');
   assert.equal(hoursFor('pcfix', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
   assert.match(J.t.pcfixCost, /추정/); assert.ok(en[J.t.pcfixCost] && en[J.t.pcfixAsk] && en[J.shop.find(r => r[0] === 'pcfix')[3]]);
   console.log('small-shops pcfix OK');
+}
+
+// 인테리어 업체(interior): 평일 9~18시, 토 9~15시, 일 공휴일 쉼(추정). 1,500만 원 이상은 등록 업체만(건설산업기본법 시행령 8조)
+{
+  for (const n of ['한빛인테리어', '대성지물포', '우리도배장판']) assert.equal(kindOf(n), 'interior', n);
+  for (const n of ['인테리어카페 숲', '모던인테리어소품']) assert.notEqual(kindOf(n), 'interior', n);
+  assert.deepEqual(hoursFor('interior', J, Date.UTC(2026, 11, 16, 3)), [9, 18], '수요일');
+  assert.deepEqual(hoursFor('interior', J, Date.UTC(2026, 11, 19, 3)), [9, 15], '토요일');
+  assert.equal(hoursFor('interior', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.match(J.t.interiorCost, /1,500만 원.*건설산업기본법 시행령 8조/); assert.ok(en[J.t.interiorCost] && en[J.t.interiorAsk] && en[J.shop.find(r => r[0] === 'interior')[3]] && en[J.near.interior]);
+  assert.ok(J.notFood.includes('interior'));
+  console.log('small-shops interior OK');
 }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {

@@ -474,6 +474,12 @@
    "수리 맡기기"
   ],
   [
+   "interior",
+   "인테리어(?!.*(카페|커피|소품))|지물포|도배|장판",
+   "🪚",
+   "공사 상담"
+  ],
+  [
    "jobs",
    "직업소개|인력사무|인력개발|인력$",
    "👷",
@@ -1179,6 +1185,10 @@
    4.5,
    18
   ],
+  "interior": [
+   9,
+   18
+  ],
   "pcfix": [
    10,
    20
@@ -1344,6 +1354,7 @@
    "dojo": null,
    "travel": null,
    "pcfix": [10, 18],
+   "interior": [9, 15],
    "studio": [10, 18],
    "pro": null,
    "jobs": [4.5, 18],
@@ -1359,6 +1370,7 @@
    "dojo": null,
    "travel": null,
    "pcfix": null,
+   "interior": null,
    "studio": null,
    "pro": null,
    "jobs": null,
@@ -1367,7 +1379,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1523,6 +1535,10 @@
   "jobsRain": "비나 눈이 오는 날은 현장이 쉬어서 일감이 없어요",
   "jobsMinor": "만 18세가 안 되면 건설 현장 일은 소개하지 않아요",
   "jobsDone": "👷 현장에서 하루 일하고 {n}원을 받았어요 (노임 {w}원에서 소개 수수료 {f}원, 고용보험 {e}원을 뗌)",
+  "interiorAsk": "공사 견적 묻기 (무료)",
+  "interiorCost": "견적은 집을 직접 재 본 뒤에 나와요. 공사비가 1,500만 원 이상이면 실내건축공사업으로 등록한 업체만 맡을 수 있으니(건설산업기본법 시행령 8조) 등록증을 보고, 하자보수 기간을 계약서에 적어 두세요",
+  "interiorAsk": "공사 견적 묻기 (무료)",
+  "interiorCost": "견적은 집을 직접 재 본 뒤에 나와요. 공사비가 1,500만 원 이상이면 실내건축공사업으로 등록한 업체만 맡을 수 있으니(건설산업기본법 시행령 8조) 등록증을 보고, 하자보수 기간을 계약서에 적어 두세요",
   "pcfixAsk": "수리 견적 묻기 (무료)",
   "pcfixCost": "포맷하고 윈도우를 다시 까는 데 보통 3만~5만 원, 집으로 부르면 출장비 1만~2만 원이 붙는 곳이 많아요. 맡기기 전에 사진과 문서는 따로 옮겨 두세요 (추정)",
   "travelAsk": "여행 상담 받기 (무료)",
@@ -1747,7 +1763,7 @@
    "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
   },
  "byCat": [["스튜디오", 4, "photo"], ["살롱", 4, "hair"], ["광택|덴트|카케어|디테일링", 4, "carwash"], ["모터스|자동차|썬팅|선팅|틴팅", 4, "car"], ["사진|포토", 4, "photo"], ["뷰티|스킨|에스테|피부", 4, "nail"], ["^(?!.*(유치원|어린이집|대학|고시원|고시텔|센터|협회|협동조합|포럼|도서관|교회|성당)).", 3, "acad"]],
- "notFood": ["gallery", "worship", "grocer", "flower"],
+ "notFood": ["interior", "gallery", "worship", "grocer", "flower"],
  "drive": [
   "fuel",
   "car",
@@ -1790,6 +1806,7 @@
   "dojo": "무술 도장",
   "travel": "여행사",
   "pcfix": "컴퓨터 수리점",
+  "interior": "인테리어 업체",
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",
