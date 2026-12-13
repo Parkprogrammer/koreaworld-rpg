@@ -449,8 +449,8 @@ export async function createCityInteract(g) {
       setTimeout(() => { st.pos.set(c.x, c.top + 0.05, c.z); st.vy = 0; st.onGround = true; fade.classList.remove('on'); sfx('lift'); g.toast(fmt(T.liftGo, { n: c.n })); }, 1000);
     },
     subway(c) {
-      const s = c.s.name, h = hourNow(), [h0, h1] = J.subwayH, hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
-      // 서울 도시철도는 대략 05:30 첫차, 00:00~01:00 막차(노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
+      const s = c.s.name, h = hourNow(), [h0, h1] = dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
+      // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
       if (h >= h1 - 24 && h < h0) return show('🚇 ' + fmt(T.subway, { s }), fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }), [atm()]);
       // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화
       const af = ageFare('subway'), ez = !af && h < J.earlyH, sf = af ? af.n : ez ? J.fare.early.subway : J.fare.subway;
