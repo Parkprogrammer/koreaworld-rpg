@@ -1,6 +1,7 @@
 import { hypot } from '../lib/hyp.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
+import { dayType } from '../lib/shop-hours.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
@@ -30,15 +31,16 @@ export function createStreetTraffic() {
       limSt = 2;
     }, () => {});
   }
-  const rushOf = tod => tod === 'morning' || tod === 'sunset';
+  // 아침 출근 정체는 평일만, 저녁은 주말 나들이 귀가 차도 막혀 날마다 (lib/shop-hours.js dayType, 추정)
+  const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
   const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
   // 파동은 같은 방향 차들이 공유하는 위치 위상이라 앞차부터 서고 뒤로 약 5 m/s로 번진다(실제 정체 충격파와 같은 방향). 정체 정도는 추정치다.
   function flow(tr, dt) {
     const tod = G().env?.tod, rush = rushOf(tod), night = tod === 'night';
-    // 비 오면 15%, 눈 오면 35% 천천히 간다(추정).
-    const wm = G().weather?.mode, wf = wm === 'rain' ? 0.85 : wm === 'snow' ? 0.65 : 1;
+    // 비, 눈 감속은 src/traffic의 wetK(도로교통법 시행규칙 19조, 0.8)가 모든 차에 곱한다. 여기서는 눈길이 그보다 더 느린 몫만 (0.65 / 0.8, 추정)
+    const wm = G().weather?.mode, wf = wm === 'snow' ? 0.81 : 1;
     for (const ag of tr.agents) {
       if (!ag.active || !ag.edge || ag.emg || ag.police && !ag._ps) continue;
       const m = ag.motion, e = ag.edge, c = Math.min(4, Math.max(0, e.c | 0));
