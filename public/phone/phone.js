@@ -138,6 +138,14 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!q.addWon(-w)) { toast(f('poor', { w: what, f: won(w), b: won(q.state.won) })); return false; }
     return true;
   };
+  // 폰 지하철 앱으로 낸 요금도 K-패스 이달 기록에 (city-interact kpRide와 같은 저장, 같은 규칙). 달이 바뀐 첫 승차면 지난달 환급
+  const kpRec = w => {
+    if (!KP || !(w > 0)) return;
+    const { s, done } = KP.kpassAdd(ldJ('seoulworld-rpg.kpass.v1', null), w, gameHour() ?? 12, (curReg()?.label || '서울').split(' ')[0]); svJ('seoulworld-rpg.kpass.v1', s);
+    if (!done) return;
+    const npc = typeof G.npc === 'function' ? G.npc() : G.npc, r = KP.kpassRefund(done, KP.kpassCat(+npc?.life?.n?.age));
+    if (r.won > 0 && data.q?.addWon?.(r.won) !== false) msg(T.kpT, f('kpBack', { k: r.n, n: won(r.won) }));
+  };
 
   // 가게(공공데이터 상가정보, 청크별 s_*.json: [x, z, 각도, 업종, 이름]). 업종 0 음식, 4 생활서비스(공인중개사 포함).
   const shopC = new Map(), shops = () => {
@@ -369,7 +377,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (d0 >= 80) { toast(f('subFar', { n: n0.name })); return setNav(stnNav(n0)); }
     if (s2 === n0) return toast(T.subHere);
     const km = H(s2.x - n0.x, s2.z - n0.z) * 1.2 / 1e3, res = subFare(km);
-    if (res.fare === 0 || pay(res.fare, T.subway)) { if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s2.s); msg(T.card, subPayMsg(n0.name, s2.name, res)); }
+    if (res.fare === 0 || pay(res.fare, T.subway)) { kpRec(res.fare); if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s2.s); msg(T.card, subPayMsg(n0.name, s2.name, res)); }
   };
   // 영어 화면: 역 이름 하나만 있는 글자(낙성대, 이수)는 이름으로 알아보지 못해 한국어로 남으므로 '역'을 붙여 로마자로 바꾼 뒤 떼어 낸다
   const stnL = n => { const i = window.__i18n; if (!i?.on || !/[가-힣]$/.test(n)) return n; const r = i.tr(/역$/.test(n) ? n : n + '역'); return /[가-힣]/.test(r) ? n : r.replace(/\s*(Stn\.?|Station)$/i, ''); };
@@ -476,7 +484,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         return row(s.s.lines.map(l => lnB(l, S.lines)).join(''), s.name + T.stnSfx, s.s.gu, d0 < 80 ? won(res.fare) : dist(d), () => {
           if (d0 >= 80) { toast(f('subFar', { n: n0.name })); return setNav(stnNav(n0)); }
           if (s === n0) return toast(T.subHere);
-          if (res.fare === 0 || pay(res.fare, T.subway)) { if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s.s); msg(T.card, subPayMsg(n0.name, s.name, res)); }
+          if (res.fare === 0 || pay(res.fare, T.subway)) { kpRec(res.fare); if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s.s); msg(T.card, subPayMsg(n0.name, s.name, res)); }
         });
       }).join('');
     }],
