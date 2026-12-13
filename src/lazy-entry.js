@@ -112,6 +112,13 @@ export function createLazy(A) {
   //   within SHOT_RAIL m (a track's bed is 2.3 m to each side of its centre)
   const SHOT_RAIL = 3;
   const shotRail = (x, z) => { const R = scene.userData.railNear; return !!R && (!!R.track(x, z, SHOT_RAIL) || R.piers(x, z, SHOT_RAIL).length > 0); };
+  // [BLDG-A] V77 under a viaduct (gpu-a shots-1214-s Cheonan-Asan 36.7940,127.1040: piers right over the spot): within SHOT_DECK m of a
+  //   drawn bridge track point (a double-track deck and its pier caps reach about 5 m to each side); a wall in the view (Pyeongtaek
+  //   36.9910,127.0850: the spot inside the station block moved out 1 m from its wall, facing it): a building within SHOT_VIEW m ahead
+  //   at the view's middle or 20 degrees either side
+  const SHOT_DECK = 8, SHOT_VIEW = 6;
+  const shotDeck = (x, z) => !!scene.userData.railNear?.deck?.(x, z, SHOT_DECK);
+  const shotView = (x, z, eye, h) => { const y = heightAt(x, z) + eye; for (const a of [h - .35, h, h + .35]) { const fx = Ms(a), fz = -Mc(a); for (let d = .5; d <= SHOT_VIEW; d += .5) if (coll.roofAt(x + fx * d, z + fz * d, Infinity) > y) return true; } return false; };
   const shotClear = (x, z, eye, h, p = 0, fov = 65) => {
     const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect), tp = Mtan(p);
     for (let k = -2; k <= 2; k++) {
@@ -251,6 +258,17 @@ export function createLazy(A) {
         const ok = (px, pz) => !shotRail(px, pz) && !shotStruct(PR, px, pz) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
         let free = null;
         for (let r = 1; r <= 30 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
+          const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
+          if (ok(px, pz)) { free = { x: px, z: pz }; break; }
+        }
+        if (free) { movedOut += Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); settled = await settle(); }
+      }
+      // [BLDG-A] V77 under a viaduct deck or facing a wall within SHOT_VIEW m: rings of 1 m out to 40 m, clear of every rule above too
+      if (shotDeck(x, z) || shotView(x, z, eye, ph.h)) {
+        const PR = shotProps(x, z, heightAt(x, z) + eye);
+        const ok = (px, pz) => !shotDeck(px, pz) && !shotView(px, pz, eye, ph.h) && !shotRail(px, pz) && !shotStruct(PR, px, pz) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
+        let free = null;
+        for (let r = 1; r <= 40 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
           const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
           if (ok(px, pz)) { free = { x: px, z: pz }; break; }
         }

@@ -257,7 +257,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   //   10 m far) in 20 m cells, and the piers [x, z] (Seoul and regional, bridged station gaps too); rebuilt with the mesh
   let tG = new Map(), pierL = [];
   const tCell = (G, x, z, v) => { const k = Math.floor(x / 20) + ',' + Math.floor(z / 20); (G.get(k) || G.set(k, []).get(k)).push(v); };
-  const gridNear = (G, x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of G.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) return s; return null; };
+  // [BLDG-A] V77 track points are [x, z, rail y, bridge 0 or 1]; br: only bridge points
+  const gridNear = (G, x, z, r, br = 0) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of G.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) if ((!br || s[3]) && (s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) return s; return null; };
   const kG = new Map(), kNear = (x, z, r) => { let b = null, bd = r * r; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of kG.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) { const d = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (d < bd) { bd = d; b = s; } } return b; };
   const gnd = (x, z, y) => { const h = heightAt(x, z); return Number.isFinite(h) ? h : y; };
   const clear = () => {
@@ -353,7 +354,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         // 긴 조각(서울 밖은 최대 3 km)도 32 칸마다 시간을 보고 넘치면 다음 프레임으로
         if (!(i & 31) && performance.now() - sliceT > 3) yield;
         const a = S[i], b = S[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
-        if (a[3] != 3 && b[3] != 3) { const n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 0; k < n; k++) { const f = k / n; tCell(nTG, a[0] + dx * f, a[1] + dz * f, [a[0] + dx * f, a[1] + dz * f, a[2] + (b[2] - a[2]) * f]); } }
+        if (a[3] != 3 && b[3] != 3) { const n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 0; k < n; k++) { const f = k / n; tCell(nTG, a[0] + dx * f, a[1] + dz * f, [a[0] + dx * f, a[1] + dz * f, a[2] + (b[2] - a[2]) * f, a[3] == 1 || b[3] == 1 ? 1 : 0]); } }
         if (a[3] == 3 || b[3] == 3) continue; // 차량기지,역 구내처럼 여러 선로가 한 차도를 함께 건너는 곳: 실제론 지하,고가차도라 차도 위엔 그리지 않음
         const O = (s, o, dy) => [s[0] + nx * o, s[2] + dy, s[1] + nz * o];
         const road = a[3] == 2 && b[3] == 2, br = a[3] == 1 || b[3] == 1, top = road ? .05 : .3;
@@ -547,6 +548,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     get sleepers() { return sleepers; },
     // [BLDG-A] V75 a drawn track point [x, z, y] within r m of (x, z) (points 2.5 m apart along drawn segments), or null
     trackNear(x, z, r) { return gridNear(tG, x, z, r); },
+    // [BLDG-A] V77 a drawn bridge (viaduct) track point within r m (at most 20) of (x, z), or null
+    deckNear(x, z, r) { return gridNear(tG, x, z, r, 1); },
     // [BLDG-A] V75 drawn piers [x, z] within r m of (x, z)
     piersNear(x, z, r) { return pierL.filter(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r); },
     update(px, pz) {

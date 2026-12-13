@@ -16,8 +16,21 @@
 //   h: OSM height, else building:levels x 4.5 m, else 12 m (estimated, flagged est 1); ch: height of the chunk building covering most of
 //     the footprint (the dressing's top on halls the chunks already draw); cols: column spots [x, z, ...] of a hall over the tracks that
 //     the module draws (every 15 m along the edges, 1 m inside, none within 4 m of a drawn track)
-// Row: [name, cx, cz, footprint [x, z, ...], front edge index, h, est, over, cov, depth [...], ch, cols, OSM way id]
-// Input raw/osm/station-halls.json (OSM API v0.6 map call per station, 600 m box, --fetch; raw/ is not in git; Overpass not used).
+// [BLDG-A] V77 (gpu-a shots-1214-s: Cheonan-Asan has no station building under its elevated tracks 36.7940,127.1040, Pyeongtaek
+//   station forecourt reads as a parking lot 36.9910,127.0850):
+//   station point: snapped to the OSM station of that name (Nominatim, railway=station first, else a bus stop named after the station)
+//     within SNAP_R m of the regional_rail point (many are approximate or bus-stop points, 평택지제 lies on Pyeongtaek station); the
+//     footprint search is around the snapped point
+//   EXTRA: major regional stations off the KTX and SRT lines (평택, Gyeongbu line)
+//   landmark: a hall whose footprint a regional hero landmark (public/data/world-static.json heroLandmarks kr, exclusion circle + 5 m)
+//     reaches keeps its row with that landmark's id (r[14]); station-halls.js leaves it out while the game has that landmark (부산역 KTX
+//     역사, 대전역 철도기관사옥, 동대구역 and 광주송정역 KTX 역사 draw those stations)
+//   elev: the tracks over the footprint are on a viaduct (half or more of the drawn track points inside are bridge points): the least
+//     bridge clearance c there (m; railways.js keeps the rails at ground + c or higher); 0 otherwise. Such a hall is not 'over' (no raised
+//     concourse): station-halls.js draws its concourse under the viaduct (top = ground + elev - UNDER_GAP)
+// Row: [name, cx, cz, footprint [x, z, ...], front edge index, h, est, over, cov, depth [...], ch, cols, OSM way id, elev, landmark id or 0]
+// Input raw/osm/station-halls.json (OSM API v0.6 map call per station, 600 m box, and the Nominatim snap, --fetch; raw/ is not in git;
+// Overpass not used).
 // Usage: node scripts/bake-station-halls.mjs [--fetch] [--check]
 import fs from 'node:fs';
 import path from 'node:path';
@@ -26,7 +39,9 @@ import { createKoreaStreamer } from '../src/korea-stream.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/station-halls.json'), OUT = path.join(ROOT, 'public/props-ext/station-halls.json');
 const CHECK = process.argv.includes('--check'), FETCH = process.argv.includes('--fetch');
-export const HALL_R = 250, MIN_A = 300, COV_MK = 0.5, DEPTH_MAX = 35, FRONT_MIN = 10;
+export const HALL_R = 250, MIN_A = 300, COV_MK = 0.5, DEPTH_MAX = 35, FRONT_MIN = 10, SNAP_R = 6000, LM_PAD = 5;
+// [name, lat, lon, line]: OSM railway=station node positions (ODbL)
+export const EXTRA = [['평택', 36.99082, 127.08532, 'Gyeongbu line']];
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const toXZ = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz];
 const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/nationsim/data/regional_rail.json'), 'utf8'));
@@ -36,6 +51,7 @@ for (const l of R.lines) if (l.kind === 'ktx') for (const i of l.stations) {
   if (manifest.chunks[Math.floor(x / CHUNK_SIZE) + ',' + Math.floor(z / CHUNK_SIZE)]) continue;
   ST.set(s.name, { name: s.name, lat: s.lat, lon: s.lon, x, z });
 }
+for (const [name, lat, lon] of EXTRA) { const [x, z] = toXZ(lat, lon); ST.set(name, { name, lat, lon, x, z, extra: 1 }); }
 const stations = [...ST.values()].sort((a, b) => a.name < b.name ? -1 : 1);
 
 if (FETCH) {
@@ -50,8 +66,18 @@ if (FETCH) {
     if (!r?.ok) throw new Error('osm api ' + r?.status);
     await sleep(2000); return r.text();
   };
+  const snap = {}, M = 111320;
   for (const s of stations) {
-    const dla = 300 / 111000, dlo = 300 / (111000 * Math.cos(s.lat * Math.PI / 180)), x = await getMap([s.lon - dlo, s.lat - dla, s.lon + dlo, s.lat + dla]), N = new Map(), W = [];
+    // Nominatim (OSM data) by name, at most one request a second
+    const q = s.name.endsWith('역') ? s.name : s.name + '역';
+    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=20&q=' + encodeURIComponent(q), { headers: { 'user-agent': 'seoulworld-rpg-bake' } }).then(r => r.ok ? r.json() : []).catch(() => []);
+    await sleep(1100);
+    const near = res.map(r => ({ ...r, d: Math.hypot((+r.lat - s.lat) * M, (+r.lon - s.lon) * M * Math.cos(s.lat * Math.PI / 180)) })).filter(r => r.d < SNAP_R && r.name === q);
+    const rank = r => r.category === 'railway' && r.type === 'station' ? 0 : r.type === 'train_station' || r.category === 'public_transport' && r.type === 'station' ? 1 : r.type === 'bus_stop' ? 2 : 9;
+    const best = near.filter(r => rank(r) < 9).sort((a, b) => rank(a) - rank(b) || a.d - b.d)[0];
+    snap[s.name] = best ? [+(+best.lat).toFixed(6), +(+best.lon).toFixed(6), best.category + '=' + best.type, best.osm_type + ' ' + best.osm_id] : null;
+    const la = best ? +best.lat : s.lat, lo = best ? +best.lon : s.lon;
+    const dla = 300 / 111000, dlo = 300 / (111000 * Math.cos(la * Math.PI / 180)), x = await getMap([lo - dlo, la - dla, lo + dlo, la + dla]), N = new Map(), W = [];
     for (const m of x.matchAll(/<node id="(\d+)"[^>]*?lat="([-\d.]+)" lon="([-\d.]+)"/g)) N.set(m[1], [+m[2], +m[3]]);
     for (const m of x.matchAll(/<way id="(\d+)"[^>]*>([\s\S]*?)<\/way>/g)) {
       const tg = Object.fromEntries([...m[2].matchAll(/<tag k="([^"]+)" v="([^"]*)"/g)].map(a => [a[1], a[2]]));
@@ -59,13 +85,16 @@ if (FETCH) {
       const g = [...m[2].matchAll(/<nd ref="(\d+)"/g)].map(a => N.get(a[1]));
       if (g.every(Boolean)) W.push({ id: +m[1], layer: +(tg.layer || 0), h: +(tg.height || 0) || 0, lv: +(tg['building:levels'] || 0) || 0, g });
     }
-    out[s.name] = W; console.log(`[station-halls] ${s.name}: ${W.length} train_station footprints`);
+    out[s.name] = W; console.log(`[station-halls] ${s.name}: snapped ${snap[s.name] ? Math.round(near.find(r => +r.lat === +best.lat)?.d ?? 0) + ' m (' + snap[s.name][2] + ')' : 'no'}; ${W.length} train_station footprints`);
   }
   fs.mkdirSync(path.dirname(RAW), { recursive: true });
-  fs.writeFileSync(RAW, JSON.stringify({ src: 'OpenStreetMap contributors (ODbL), OSM API ' + new Date().toISOString().slice(0, 10), st: out }));
+  fs.writeFileSync(RAW, JSON.stringify({ src: 'OpenStreetMap contributors (ODbL), OSM API and Nominatim ' + new Date().toISOString().slice(0, 10), st: out, snap }));
 }
 if (!fs.existsSync(RAW)) { console.log('[station-halls] raw/osm/station-halls.json missing (skipped; --fetch to get it)'); process.exit(0); }
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
+for (const s of stations) { const q = J.snap?.[s.name]; if (q) { s.lat = q[0]; s.lon = q[1]; [s.x, s.z] = toXZ(q[0], q[1]); } }
+// regional hero landmarks [x, z, exclusion radius, id]
+const LM = (JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks || []).filter(l => l.kr).map(l => [...toXZ(l.lat, l.lon), l.exclusionRadius || 52, l.id]);
 
 // national chunk tiles and rail tiles, as the runtime sees them
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -82,7 +111,7 @@ const tracksNear = (x, z, r) => {
   const out = [];
   for (let gx = Math.floor((x - r) / 16000); gx <= Math.floor((x + r) / 16000); gx++) for (let gz = Math.floor((z - r) / 16000); gz <= Math.floor((z + r) / 16000); gz++) {
     const k = gx + '_' + gz; if (!RW.has(k)) { const f = path.join(ROOT, 'public/korea/rw_' + k + '.json'); RW.set(k, fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null); }
-    for (const [, a] of RW.get(k)?.t || []) { let px = 0, pz = 0; for (let i = 0; i < a.length; i += 3) { px += a[i]; pz += a[i + 1]; const qx = px / 10, qz = pz / 10; if ((qx - x) ** 2 + (qz - z) ** 2 < r * r) out.push([qx, qz]); } }
+    for (const [, a] of RW.get(k)?.t || []) { let px = 0, pz = 0, ps = 0; for (let i = 0; i < a.length; i += 3) { px += a[i]; pz += a[i + 1]; ps += a[i + 2]; const qx = px / 10, qz = pz / 10; if ((qx - x) ** 2 + (qz - z) ** 2 < r * r) out.push([qx, qz, ps & 3, (ps >> 2) / 10]); } }
   }
   return out;
 };
@@ -90,7 +119,8 @@ const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length / 2 - 1; 
 const areaOf = P => { let a = 0; for (let i = 0, j = P.length / 2 - 1; i < P.length / 2; j = i++) a += P[2 * j] * P[2 * i + 1] - P[2 * i] * P[2 * j + 1]; return a / 2; };
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const r1 = v => Math.round(v * 10) / 10;
-const rows = [], skipped = [];
+const segAny = (P, x, z) => { let m = Infinity; for (let i = 0, n = P.length / 2; i < n; i++) { const j = (i + 1) % n; m = Math.min(m, segD(x, z, P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1])); } return m; };
+const rows = [], skipped = [], lmOf = [];
 for (const s of stations) {
   const W = (J.st[s.name] || []).map(w => {
     let g = w.g; if (g.length > 3 && g[0][0] === g[g.length - 1][0] && g[0][1] === g[g.length - 1][1]) g = g.slice(0, -1);
@@ -101,10 +131,15 @@ for (const s of stations) {
   }).filter(w => w.P.length >= 6 && w.A >= MIN_A && Math.hypot(w.cx - s.x, w.cz - s.z) < HALL_R).sort((a, b) => b.A - a.A || a.id - b.id);
   if (!W.length) { skipped.push(s.name); continue; }
   const w = W[0], P = w.P, n = P.length / 2;
+  const lm = LM.find(([lx, lz, lr]) => pip(lx, lz, P) || segAny(P, lx, lz) < lr + LM_PAD);
+  if (lm) lmOf.push(s.name + ' (' + lm[3] + ')');
   // tracks: nearest drawn track point to the centroid (300 m), any inside the footprint
   const T = tracksNear(w.cx, w.cz, 300); let tx = null, td = Infinity;
   for (const [x, z] of T) { const d = Math.hypot(x - w.cx, z - w.cz); if (d < td) { td = d; tx = [x, z]; } }
-  const over = T.some(([x, z]) => pip(x, z, P)) || w.layer >= 1 ? 1 : 0;
+  // elev: half or more of the drawn track points inside are bridge points (state 1): their least clearance; such a hall is not 'over'
+  const TI = T.filter(([x, z]) => pip(x, z, P)), TB = TI.filter(t => t[2] === 1);
+  const elev = TI.length && TB.length * 2 >= TI.length ? Math.min(...TB.map(t => t[3])) : 0;
+  const inside = TI.length > 0 ? 1 : 0, over = !elev && (inside || w.layer >= 1) ? 1 : 0;
   // chunk tiles around the footprint
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < P.length; i += 2) { x0 = Math.min(x0, P[i]); x1 = Math.max(x1, P[i]); z0 = Math.min(z0, P[i + 1]); z1 = Math.max(z1, P[i + 1]); }
   const B = [], RD = [];
@@ -131,7 +166,7 @@ for (const s of stations) {
     const ax = P[2 * i], az = P[2 * i + 1], bx = P[2 * ((i + 1) % n)], bz = P[2 * ((i + 1) % n) + 1], L = Math.hypot(bx - ax, bz - az); if (L < FRONT_MIN) continue;
     const nx = (bz - az) / L, nz = -(bx - ax) / L, mx = (ax + bx) / 2 + nx * 0.5, mz = (az + bz) / 2 + nz * 0.5;
     // over the tracks the nearest track is inside: the edge with the deepest open forecourt (mean depth x length) instead
-    const o = pip(mx, mz, P) ? -1 : 1, sc = over ? L * (depthOf(i).reduce((a, v) => a + v, 0) / Math.max(1, Math.floor((L - 2.5) / 3) + 1)) : tx ? L * ((nx * away[0] + nz * away[1]) * o / aL) : L;
+    const o = pip(mx, mz, P) ? -1 : 1, sc = over || elev ? L * (depthOf(i).reduce((a, v) => a + v, 0) / Math.max(1, Math.floor((L - 2.5) / 3) + 1)) : tx ? L * ((nx * away[0] + nz * away[1]) * o / aL) : L;
     if (sc > fs0) { fs0 = sc; fi = i; }
   }
   if (fi < 0) { skipped.push(s.name + ' (no edge of 10 m)'); continue; }
@@ -149,14 +184,14 @@ for (const s of stations) {
   }
   const depth = depthOf(fi);
   const est = w.h ? 0 : 1, h = w.h || (w.lv ? w.lv * 4.5 : 12);
-  rows.push([s.name, r1(w.cx), r1(w.cz), P.map(r1), fi, r1(h), est, over, Math.round(inn ? cov / inn * 100 : 0) / 100, depth, r1(ch), cols, w.id]);
+  rows.push([s.name, r1(w.cx), r1(w.cz), P.map(r1), fi, r1(h), est, over, Math.round(inn ? cov / inn * 100 : 0) / 100, depth, r1(ch), cols, w.id, r1(elev), lm ? lm[3] : 0]);
 }
-const out = JSON.stringify({ src: J.src, note: 'OSM building=train_station footprints of the regional KTX and SRT stations; front, forecourt depth and estimated heights derived (estimated)', s: rows }) + '\n';
+const out = JSON.stringify({ src: J.src, note: 'OSM building=train_station footprints of the regional KTX and SRT stations (and EXTRA), station points snapped to OSM by name; front, forecourt depth, viaduct clearance and estimated heights derived (estimated)', s: rows }) + '\n';
 if (CHECK) {
   const ok = fs.existsSync(OUT) && fs.readFileSync(OUT, 'utf8') === out;
   console.log(ok ? `[station-halls] check ok (${rows.length} halls)` : '[station-halls] check: public/props-ext/station-halls.json is stale'); process.exit(ok ? 0 : 1);
 }
 fs.writeFileSync(OUT, out);
-console.log(`[station-halls] ${rows.length} halls of ${stations.length} stations (${rows.filter(r => r[8] < COV_MK).length} drawn as blocks, ${rows.filter(r => r[7]).length} over the tracks) -> ${path.relative(ROOT, OUT)} (${out.length} B); skipped: ${skipped.join(', ')}`);
+console.log(`[station-halls] ${rows.length} halls of ${stations.length} stations (${rows.filter(r => r[8] < COV_MK).length} drawn as blocks, ${rows.filter(r => r[7]).length} over the tracks) -> ${path.relative(ROOT, OUT)} (${out.length} B); skipped: ${skipped.join(', ')}; on landmarks (left to them at runtime): ${lmOf.join(', ') || 'none'}`);
 for (const r of rows) console.log(`  ${r[0]}: area ${Math.round(Math.abs(areaOf(r[3])))} m2, h ${r[5]}${r[6] ? ' est' : ''}, over ${r[7]}, cov ${r[8]}, forecourt ${Math.min(...r[9])} to ${Math.max(...r[9])} m`);
 process.exit(0);

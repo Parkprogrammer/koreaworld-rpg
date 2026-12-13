@@ -14,9 +14,38 @@
 //     alternate strips a shade darker
 // One merged vertex-coloured mesh (1 draw call while a hall is within R m), rebuilt when the player moves 250 m. Out of the bundle, loaded
 // by sign-extras.js; it follows the player by itself (window.__game.st.pos, every 500 ms). Regional only (the halls are outside Seoul).
-export const R = 1500, OVER_Y = 7.5, COV_MK = 0.5, CAN_Y = 5.2, BOARD_W = 14;
+// [BLDG-A] V77 (gpu-a shots-1214-s: no station building under Cheonan-Asan's elevated tracks, Pyeongtaek forecourt a parking lot):
+//   under a viaduct (row elev > 0, the least bridge clearance over the footprint): the concourse block runs from the ground to
+//     ground + elev - UNDER_GAP (under the pier caps, 3 m below the rails, and 0.3 m more), drawn when that is UNDER_MIN m or more; a
+//     solid collider; the canopy and glass stay under the block top and the station board sits on the canopy fascia
+//   forecourt stops (not at NO_STOPS: bldg-d's station-fronts.js has Gangneung's): where the forecourt is STOP_D m or deeper, a taxi rank
+//     (banded pole, plain dark board, 8 m queue rail) a quarter of the way along the front edge and a bus shelter (roof, back glass, side
+//     panel, bench) three quarters along, both 1.5 m in from the forecourt's outer end, facing out. Generic, no text, estimated
+export const RETRY_MS = 5000, R = 1500, OVER_Y = 7.5, COV_MK = 0.5, CAN_Y = 5.2, BOARD_W = 14, UNDER_GAP = 3.3, UNDER_MIN = 3, STOP_D = 9;
+export const NO_STOPS = ['강릉'];
+const C_POLE = [.85, .7, .1], C_POLE2 = [.12, .12, .13], C_RAIL = [.6, .62, .64], C_SHEL = [.35, .37, .4], C_SGLASS = [.45, .55, .6], C_BENCH = [.45, .3, .18];
 const C_WALL = [.78, .77, .74], C_BAND = [.24, .27, .30], C_GLASS = [.30, .40, .48], C_MULL = [.55, .57, .58], C_CAN = [.86, .86, .84], C_COL = [.62, .63, .64], C_BOARD = [.10, .17, .30], C_ROOF = [.60, .60, .58], C_PAVE = [.70, .68, .64], C_PAVE2 = [.62, .60, .57], C_SOFF = [.55, .55, .53];
 // geometry of the halls near (px, pz): { P, C, I } (positions, colours 0..1, indices) and the colliders of the drawn blocks
+// [BLDG-A] footprint triangulation by ear clipping (gpu-a shots-1214-u: the game hands this module src/three-ns.js, which has no
+//   ShapeUtils, so no hall was drawn). Simple rings; the triangles keep the ring's winding (as THREE.ShapeUtils.triangulateShape did);
+//   a ring with no ear left (collinear or self-touching) is fanned from its first remaining vertex
+export function triangulate(F) {
+  const n = F.length / 2, idx = [...Array(n).keys()], out = [];
+  let A = 0; for (let i = 0, j = n - 1; i < n; j = i++) A += F[2 * j] * F[2 * i + 1] - F[2 * i] * F[2 * j + 1];
+  const sg = A >= 0 ? 1 : -1, cr = (a, b, c) => ((F[2 * b] - F[2 * a]) * (F[2 * c + 1] - F[2 * a + 1]) - (F[2 * b + 1] - F[2 * a + 1]) * (F[2 * c] - F[2 * a])) * sg;
+  const inTri = (q, a, b, c) => cr(a, b, q) >= 0 && cr(b, c, q) >= 0 && cr(c, a, q) >= 0;
+  while (idx.length > 3) {
+    let cut = false;
+    for (let k = 0; k < idx.length && !cut; k++) {
+      const m = idx.length, a = idx[(k + m - 1) % m], b = idx[k], c = idx[(k + 1) % m];
+      if (cr(a, b, c) <= 1e-9 || idx.some(q => q !== a && q !== b && q !== c && inTri(q, a, b, c))) continue;
+      out.push([a, b, c]); idx.splice(k, 1); cut = true;
+    }
+    if (!cut) { for (let k = 1; k + 1 < idx.length; k++) out.push([idx[0], idx[k], idx[k + 1]]); return out; }
+  }
+  if (idx.length === 3) out.push(idx.slice());
+  return out;
+}
 export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
   const P = [], C = [], I = [], colls = [];
   const quad = (a, b, c, d, col) => { const o = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let k = 0; k < 4; k++) C.push(...col); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
@@ -28,10 +57,13 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
     quad(c(-1, -1, y1), c(1, -1, y1), c(1, 1, y1), c(-1, 1, y1), col); quad(c(-1, 1, y0), c(1, 1, y0), c(1, -1, y0), c(-1, -1, y0), col);
   };
   const H = (x, z) => { const h = heightAt(x, z); return Number.isFinite(h) ? h : 0; };
-  for (const [, cx, cz, F, fi, h, , over, cov, depth, ch, cols] of halls) {
+  for (const [name, cx, cz, F, fi, h, , over, cov, depth, ch, cols, , elev = 0] of halls) {
     if ((cx - px) ** 2 + (cz - pz) ** 2 > r * r) continue;
     const n = F.length / 2; let g = Infinity; for (let i = 0; i < n; i++) g = Math.min(g, H(F[2 * i], F[2 * i + 1]));
-    const mk = cov < COV_MK, yb = mk && over ? g + OVER_Y : g - .5, top = mk ? Math.max(g + h, over ? g + OVER_Y + 6 : 0) : g + (ch || h);
+    // under a viaduct only where this module draws the block (a chunk-drawn station keeps the plain dressing)
+    const under = elev > 0 && cov < COV_MK, uTop = g + elev - UNDER_GAP;
+    if (under && uTop - g < UNDER_MIN) continue;
+    const mk = cov < COV_MK, yb = mk && over ? g + OVER_Y : g - .5, top = under ? uTop : mk ? Math.max(g + h, over ? g + OVER_Y + 6 : 0) : g + (ch || h);
     // outward normal of edge i (the footprint is counter-clockwise in x, z; checked against the centre)
     const edge = i => { const ax = F[2 * i], az = F[2 * i + 1], bx = F[2 * ((i + 1) % n)], bz = F[2 * ((i + 1) % n) + 1], L = Math.hypot(bx - ax, bz - az) || 1; let nx = (bz - az) / L, nz = -(bx - ax) / L; if ((ax + bx) / 2 * nx + (az + bz) / 2 * nz - (cx * nx + cz * nz) < 0) { nx = -nx; nz = -nz; } return [ax, az, bx, bz, L, nx, nz]; };
     if (mk) {
@@ -42,8 +74,7 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
         for (let y = yb + 2.5; y + 1.2 < top - .6; y += 4.5) quad([ax + nx * .05, y, az + nz * .05], [bx + nx * .05, y, bz + nz * .05], [bx + nx * .05, y + 1.2, bz + nz * .05], [ax + nx * .05, y + 1.2, az + nz * .05], C_BAND);
       }
       // roof (and soffit when raised): the footprint triangulated
-      const shape = []; for (let i = 0; i < n; i++) shape.push(new THREE.Vector2(F[2 * i], F[2 * i + 1]));
-      for (const [a, b, c] of THREE.ShapeUtils.triangulateShape(shape, [])) {
+      for (const [a, b, c] of triangulate(F)) {
         const o = P.length / 3; P.push(F[2 * a], top, F[2 * a + 1], F[2 * b], top, F[2 * b + 1], F[2 * c], top, F[2 * c + 1]); for (let k = 0; k < 3; k++) C.push(...C_ROOF); I.push(o, o + 2, o + 1, o, o + 1, o + 2);
         if (over) { const q = P.length / 3; P.push(F[2 * a], yb, F[2 * a + 1], F[2 * b], yb, F[2 * b + 1], F[2 * c], yb, F[2 * c + 1]); for (let k = 0; k < 3; k++) C.push(...C_SOFF); I.push(q, q + 1, q + 2, q, q + 2, q + 1); }
       }
@@ -55,20 +86,45 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
     for (let i = 0; i < n; i++) { const [ax, az, bx, bz, , nx, nz] = edge(i); quad([ax + nx * .15, top - .8, az + nz * .15], [bx + nx * .15, top - .8, bz + nz * .15], [bx + nx * .15, top + .3, bz + nz * .15], [ax + nx * .15, top + .3, az + nz * .15], C_ROOF); }
     // front: glass band and mullions, canopy, columns, board
     const [ax, az, bx, bz, L, nx, nz] = edge(fi), ux = (bx - ax) / L, uz = (bz - az) / L, gf = H((ax + bx) / 2 + nx * 2, (az + bz) / 2 + nz * 2);
-    const gy0 = Math.max(gf + 1, mk && over ? yb : gf + 1), gy1 = top - 1.5;
+    const gy0 = Math.max(gf + 1, mk && over ? yb : gf + 1), gy1 = under ? top - .5 : top - 1.5;
     if (gy1 > gy0 + 1) {
       quad([ax + nx * .12, gy0, az + nz * .12], [bx + nx * .12, gy0, bz + nz * .12], [bx + nx * .12, gy1, bz + nz * .12], [ax + nx * .12, gy1, az + nz * .12], C_GLASS);
       for (let t = 1.5; t < L - .5; t += 3) box(ax + ux * t + nx * .18, az + uz * t + nz * .18, gy0, gy1, .05, .06, ux, uz, C_MULL);
     }
-    const mean = depth.length ? depth.reduce((a, v) => a + v, 0) / depth.length : 6, D = Math.max(3, Math.min(6, mean / 2)), e0 = L > 10 ? 2 : 1, e1 = L - e0, cy = gf + CAN_Y;
+    const mean = depth.length ? depth.reduce((a, v) => a + v, 0) / depth.length : 6, D = Math.max(3, Math.min(6, mean / 2)), e0 = L > 10 ? 2 : 1, e1 = L - e0, cy = under ? Math.min(gf + CAN_Y, top - .9) : gf + CAN_Y;
     const cp = (t, o, y) => [ax + ux * t + nx * o, y, az + uz * t + nz * o];
     quad(cp(e0, .1, cy + .4), cp(e1, .1, cy + .4), cp(e1, D, cy + .4), cp(e0, D, cy + .4), C_CAN);
     quad(cp(e0, D, cy), cp(e1, D, cy), cp(e1, .1, cy), cp(e0, .1, cy), C_SOFF);
     quad(cp(e0, D, cy), cp(e1, D, cy), cp(e1, D, cy + .6), cp(e0, D, cy + .6), C_CAN);
     for (let t = e0 + 1; t <= e1 - 1 + 1e-6; t += Math.max(4, (e1 - e0 - 2) / Math.max(1, Math.round((e1 - e0 - 2) / 8)))) { const [x, , z] = cp(t, D - .4, 0); box(x, z, H(x, z) - .2, cy, .25, .25, ux, uz, C_COL); }
     const bw = Math.min(BOARD_W, L * .5) / 2, bt = L / 2;
-    quad(cp(bt - bw, .25, cy + .7), cp(bt + bw, .25, cy + .7), cp(bt + bw, .25, cy + 2.3), cp(bt - bw, .25, cy + 2.3), C_BOARD);
-    quad(cp(bt - bw * .9, .27, cy + 1.4), cp(bt + bw * .9, .27, cy + 1.4), cp(bt + bw * .9, .27, cy + 1.6), cp(bt - bw * .9, .27, cy + 1.6), [.92, .92, .9]);
+    if (under) {
+      // board on the canopy fascia (the viaduct is above the block)
+      quad(cp(bt - bw, D + .05, cy + .05), cp(bt + bw, D + .05, cy + .05), cp(bt + bw, D + .05, cy + .55), cp(bt - bw, D + .05, cy + .55), C_BOARD);
+      quad(cp(bt - bw * .9, D + .07, cy + .27), cp(bt + bw * .9, D + .07, cy + .27), cp(bt + bw * .9, D + .07, cy + .33), cp(bt - bw * .9, D + .07, cy + .33), [.92, .92, .9]);
+    } else {
+      quad(cp(bt - bw, .25, cy + .7), cp(bt + bw, .25, cy + .7), cp(bt + bw, .25, cy + 2.3), cp(bt - bw, .25, cy + 2.3), C_BOARD);
+      quad(cp(bt - bw * .9, .27, cy + 1.4), cp(bt + bw * .9, .27, cy + 1.4), cp(bt + bw * .9, .27, cy + 1.6), cp(bt - bw * .9, .27, cy + 1.6), [.92, .92, .9]);
+    }
+    // taxi rank and bus shelter on a deep forecourt (strip k covers t = 3k .. 3k + 3 along the edge)
+    if (!NO_STOPS.includes(name)) for (const [f, kind] of [[.25, 0], [.75, 1]]) {
+      const k = Math.min(depth.length - 1, Math.floor(L * f / 3)); if (k < 0 || depth[k] < STOP_D) continue;
+      const t = k * 3 + 1.5, o = Math.min(30, depth[k]) - 1.5, [px, , pz] = cp(t, o, 0), gy = H(px, pz);
+      if (!kind) {
+        box(px, pz, gy, gy + 3.2, .06, .06, ux, uz, C_POLE); for (let y = gy + .4; y < gy + 2.8; y += .6) box(px, pz, y, y + .3, .065, .065, ux, uz, C_POLE2);
+        const [bx2, , bz2] = cp(t, o - .02, 0); box(bx2, bz2, gy + 2.5, gy + 3.1, .4, .02, ux, uz, C_BOARD);
+        for (const s2 of [0, 8]) { const [qx, , qz] = cp(t + s2 - 4, o - 1.2, 0); box(qx, qz, H(qx, qz), H(qx, qz) + 1, .04, .04, ux, uz, C_RAIL); }
+        const [rx, , rz] = cp(t, o - 1.2, 0); box(rx, rz, H(rx, rz) + .9, H(rx, rz) + .96, 4, .03, ux, uz, C_RAIL);
+      } else {
+        // shelter 4.5 x 1.6 m, open to the road (+n), back glass on the hall side
+        const [sx, , sz] = cp(t, o - .8, 0), sy = H(sx, sz);
+        box(sx, sz, sy + 2.5, sy + 2.62, 2.35, .9, ux, uz, C_SHEL);
+        for (const s2 of [-2.2, 0, 2.2]) { const [qx, , qz] = cp(t + s2, o - 1.55, 0); box(qx, qz, sy, sy + 2.5, .05, .05, ux, uz, C_SHEL); }
+        const [gx2, , gz2] = cp(t, o - 1.58, 0); box(gx2, gz2, sy + .3, sy + 2.3, 2.15, .015, ux, uz, C_SGLASS);
+        const [ex2, , ez2] = cp(t - 2.25, o - .8, 0); box(ex2, ez2, sy + .3, sy + 2.3, .015, .7, ux, uz, C_SGLASS);
+        const [qx, , qz] = cp(t, o - 1.2, 0); box(qx, qz, sy + .42, sy + .48, 1.6, .2, ux, uz, C_BENCH);
+      }
+    }
     // forecourt strips
     depth.forEach((d, k) => {
       const t0 = Math.max(0, k * 3), t1 = Math.min(L, k * 3 + 3), dd = Math.min(30, d); if (dd < 2) return;
@@ -80,7 +136,7 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
   return { P, C, I, colls };
 }
 export function createStationHalls({ THREE }, scene, heightAt) {
-  let D = null, mesh = null, key = '', dead = 0, colls = [];
+  let D = null, mesh = null, key = '', dead = 0, colls = [], retryAt = 0;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const coll = () => window.__game?.streamer?.collider;
   const clear = () => {
@@ -92,9 +148,11 @@ export function createStationHalls({ THREE }, scene, heightAt) {
     get mesh() { return mesh; },
     update(px, pz) {
       if (!D || dead) return;
-      const k = Math.round(px / 250) + ',' + Math.round(pz / 250); if (k === key) return; key = k;
+      // a failed build keeps the old key, so it is tried again (at most every RETRY_MS)
+      const k = Math.round(px / 250) + ',' + Math.round(pz / 250); if (k === key || performance.now() < retryAt) return;
       clear();
-      const b = buildHalls(THREE, D.s, px, pz, heightAt);
+      let b; try { b = buildHalls(THREE, D.s, px, pz, heightAt); } catch (e) { retryAt = performance.now() + RETRY_MS; console.warn('[station-halls] build failed, retrying', e?.message || e); return; }
+      key = k;
       if (b.I.length) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
@@ -106,6 +164,9 @@ export function createStationHalls({ THREE }, scene, heightAt) {
     dispose() { dead = 1; clearInterval(timer); clear(); mat.dispose(); },
   };
   const timer = setInterval(() => { const p = window.__game?.st?.pos; if (p) api.update(p.x, p.z); }, 500);
-  fetch(new URL('station-halls.json', import.meta.url)).then(r => r.json()).then(j => { if (!dead) { D = j; key = ''; } }, () => {});
+  // [BLDG-A] V77 a hall whose row names a regional hero landmark (r[14]) is left out while the game has that landmark
+  //   (../data/world-static.json heroLandmarks, a file the game already loads); without landmark data every hall is drawn
+  const lmIds = fetch(new URL('../data/world-static.json', import.meta.url)).then(r => r.json()).then(j => new Set((j?.heroLandmarks || []).map(l => l.id)), () => new Set());
+  Promise.all([fetch(new URL('station-halls.json', import.meta.url)).then(r => r.json()), lmIds]).then(([j, L]) => { if (!dead) { D = { ...j, s: j.s.filter(r => !(r[14] && L.has(r[14]))) }; key = ''; } }, () => {});
   return api;
 }

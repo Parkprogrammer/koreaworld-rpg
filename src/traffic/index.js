@@ -297,7 +297,7 @@ function placeIntersectionHeads(cx, cz, ang0, spanM, major4Way, clearFn, out = [
   return out;
 }
 
-export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
+export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   const roads = [], rOW = [], rI = [], cellTouch = new Map(), nodes = [], nodeGrid = new Map(), edges = [];
   const pushMap = (m, k, ...v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(...v); };
   const kF = (x, z, s) => cellKey(Mfloor(x / s), Mfloor(z / s)), k4 = (x, z) => cellKey(Mround(x / 4), Mround(z / 4));
@@ -459,8 +459,26 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
     return true;
   });
   const candNodes = [], candGrid = new Map();
+  // [BLDG-B] opt.arms (regional graphs only): count a junction's arms over incoming edges too. OSM dual carriageways come one way
+  // (Tangjeong by Cheonan-Asan station, 2026-12-13), so their junction nodes have 2 outgoing edges and never took a light.
+  // An incoming edge is an arm pointing back along it; arms within 25 degrees are one arm. Seoul's graph does not pass opt.
+  // Only nodes with a one-way arm in (no edge back to where it came from) and a two-way side road use this; the others keep the
+  // out-edge rule, so junctions of one-way carriageways only (Busan New Port's container roads, tests/regional-port-freight.mjs)
+  // get the lights they had before.
+  const inL = opt?.arms ? nodes.map(() => []) : null;
+  if (inL) for (const e of edges) inL[e.v].push(e);
+  const armsCross = n => {
+    const A = [];
+    for (const id of n[3]) A.push([edges[id].dx0, edges[id].dz0]);
+    for (const e of inL[n[5]]) A.push([-e.dx1, -e.dz1]);
+    const U = [];
+    for (const a of A) if (!U.some(u => u[0] * a[0] + u[1] * a[1] > 0.9)) U.push(a);
+    return U.length >= 3 && U.some((u, i) => U.some((v, j) => j > i && Mabs(u[0] * v[0] + u[1] * v[1]) < 0.72));
+  };
   for (const n of nodes) {
-    if (n.ring || n[2] > 2 || n[3].length < 3 || inCampus(n[0], n[1])) continue;
+    if (n.ring || n[2] > 2 || inCampus(n[0], n[1])) continue;
+    if (inL && n[3].length && inL[n[5]].some(e => !n[3].some(id => edges[id].v === e.u)) && n[3].some(id => inL[n[5]].some(e => e.u === edges[id].v))) { if (armsCross(n)) { candNodes.push(n); pushMap(candGrid, kF(n[0], n[1], 40), n); } continue; }
+    if (n[3].length < 3) continue;
     let md = 1, e0 = edges[n[3][0]];
     for (let i = 1; i < n[3].length; i++) md = Mmin(md, Mabs(e0.dx0 * edges[n[3][i]].dx0 + e0.dz0 * edges[n[3][i]].dz0));
     if (md < 0.72) { candNodes.push(n); pushMap(candGrid, kF(n[0], n[1], 40), n); }
@@ -1280,7 +1298,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = krJR.length = 0;
     nodes.push([0, 0, 9, [], -1, N0]);
     if (!n) return regionalBuses();
-    const [WR, WO] = RX.noderizeWays(W.map(s => [s.c, s.w, ...s.pts.flat()]), W.map(s => s.o ? '1' : 0)), g = buildRoadGraph(WR, null, null, WO), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
+    const [WR, WO] = RX.noderizeWays(W.map(s => [s.c, s.w, ...s.pts.flat()]), W.map(s => s.o ? '1' : 0)), g = buildRoadGraph(WR, null, null, WO, undefined, { arms: 1 }), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
     // 서울 규칙(간선이 닿는 3갈래 이상)은 실제 신호와 합쳐 군더더기를 지우지만 여기는 자료가 없어, 간선(c 1, 2)과 집산로(c 3 이하)가 엇갈리는 곳만 둔다
     for (const e of g.edges) if (e.el >= 0) by[e.el].push(e);
     g.lights.forEach((L, i) => { if (by[i].some(a => a.c <= 2 && by[i].some(b => b.c <= 3 && Mabs(a.dx1 * b.dx1 + a.dz1 * b.dz1) < 0.72))) map[i] = lights.push(Object.assign(L, { est: 1 })) - 1; });
@@ -2718,8 +2736,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const cc = lightTag();
     if ((lightRefreshT += dt) >= 0.25 || uNight.value !== lastLightNight) {
       if (lightRefreshT >= 0.25) lightRefreshT = 0;
-      if (!(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit) {
-        refreshRegional(px, pz, npc); lastLightPx = px; lastLightPz = pz; refreshNearbyLights(px, pz); refreshViaducts(px, pz, 1);
+      // [BLDG-B] the regional graph checks chunk commits itself (its own cheap guard): a real-signal tile landing near Seoul calls
+      // refreshNearbyLights, which took the commit tag, so the chunks committed meanwhile never built a regional graph
+      // (Gwangmyeong station 2026-12-13: no regional edges, 0 cars)
+      const g0 = perfN.graph;
+      refreshRegional(px, pz, npc);
+      if (perfN.graph !== g0 || !(Mhypot(px - lastLightPx, pz - lastLightPz) <= 100) || cc !== lastLightCommit) {
+        lastLightPx = px; lastLightPz = pz; refreshNearbyLights(px, pz); refreshViaducts(px, pz, 1);
       }
       if (krN && (scene?.userData?.xsV | 0) !== krV) regionalBuses();
       updateLightColors();
