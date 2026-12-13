@@ -9742,5 +9742,6 @@
   "💡 {0}년 전국 ({1})": "💡 {0} nationwide ({1})",
   "📍 {0} 대표 동네 (광역 시도 모형 추정)": "📍 {0} representative neighborhood (provincial model estimate)",
   "📍 전국 시도 자료를 불러오는 중...": "📍 Loading nationwide provincial data...",
-  "📍 한국 17개 시도 안에서 쓸 수 있어요.": "📍 Available within Korea's 17 provinces and cities."
+  "📍 한국 17개 시도 안에서 쓸 수 있어요.": "📍 Available within Korea's 17 provinces and cities.",
+  "우체국": "Post office"
 }

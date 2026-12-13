@@ -745,7 +745,15 @@
   "군밤": [11, 2],
   "찐 옥수수": [7, 9]
  },
+ "byName": {
+  "note": "간판 분류는 같아도 영업시간이 다른 곳: 분류 -> [[이름 조각, 시간 분류]]. 우체국은 우편 창구 평일 9~18시, 토, 일, 공휴일 휴무 (은행 창구 9~16시와 다름)",
+  "bank": [["우체국", "post"]]
+ },
  "open": {
+  "post": [
+   9,
+   18
+  ],
   "cafe": [
    7,
    22
@@ -835,7 +843,7 @@
    21
   ]
  },
- "openDay": { "sat": { "bank": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "bank": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "lunar": { "food": null, "noodle": null, "meat": null, "snack": null, "hair": null, "cloth": null, "book": null, "flower": null, "pub": null, "chicken": [16, 24], "bakery": [9, 18], "cafe": [10, 20] } },
+ "openDay": { "sat": { "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "lunar": { "food": null, "noodle": null, "meat": null, "snack": null, "hair": null, "cloth": null, "book": null, "flower": null, "pub": null, "chicken": [16, 24], "bakery": [9, 18], "cafe": [10, 20] } },
  "taxi": [
   [
    "강남역",
