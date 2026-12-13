@@ -1,0 +1,19 @@
+// 나무 흔들림: 실황 바람(weather.liveData 풍속, 풍향) 또는 고른 날씨로 가로수, 숲 나무의 잎 덩어리를 바람 부는 쪽으로 휘게 하고 흔든다.
+// 휘는 정도는 풍속 제곱에 비례(바람 힘), 10 m/s(보퍼트 5, 잎 달린 작은 나무가 흔들림)에서 나무 꼭대기가 높이의 약 2%, 20 m/s 넘으면 더 안 커짐(추정).
+// 흔들림 주기는 약 2.5초(가로수 고유 진동 0.3~0.5 Hz 안팎, 추정). 그림자, 줄기는 그대로(단순화). 꼭짓점 셰이더 몇 줄이라 그리기 호출은 늘지 않음.
+export const SWAY_K = 4e-4, SWAY_MAX_MS = 20, SWAY_PICK = { wind: 12, rain: 6, snow: 4 };
+// 지금 쓸 풍속(m/s): 실황이면 실황 값, 아니면 고른 날씨(바람 12, 비 6, 눈 4, 그 밖은 평년 기본값)
+export function swayWindMs(W) {
+  const L = W?.liveData, v = +L?.windSpeedMs;
+  if (W?.liveOn && Number.isFinite(v)) return Math.max(0, v);
+  return Math.max(Number.isFinite(v) ? v : 3.6, SWAY_PICK[W?.mode] || 0);
+}
+// 세계 좌표(x 동, z 남)의 휨 벡터: 바람이 불어 가는 쪽(풍향은 불어오는 쪽, 북에서 시계 방향 도)
+export function treeWind(W, out = [0, 0]) {
+  const v = Math.min(SWAY_MAX_MS, swayWindMs(W)), a = SWAY_K * v * v, r = (+W?.liveData?.windDirDeg || 0) * Math.PI / 180;
+  out[0] = -Math.sin(r) * a; out[1] = Math.cos(r) * a;
+  return out;
+}
+// 인스턴스 나무(모형 높이 0~1)의 꼭짓점: 0.3 위부터 제곱으로 휘고, 나무마다 다른 위상으로 0.65~1배 사이를 오간다.
+// 인스턴스 행렬은 y축 회전과 가로 w, 세로 h 축척: 세계 휨 D = uWind * f * w 를 모형 좌표로 되돌리면 (transpose(M) D).xz / w^2
+export const SWAY_GLSL = '#ifdef USE_INSTANCING\n{float sy=max(transformed.y-.3,0.),w2=max(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),1e-4);vec3 iw=vec3(uWind.x,0.,uWind.y)*(.825+.175*sin(uTime*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17));transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy*inversesqrt(w2);}\n#endif\n';
