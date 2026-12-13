@@ -21,10 +21,14 @@ assert.equal(takeHome(2e7, d26).ins - takeHome(1.9e7, d26).ins, Math.round(1e6 *
 assert.equal(takeHome(0).net, 0); assert.equal(takeHome(-5).net, 0);
 // 6. 몸의 지갑이 씀 (평균 0.85 대신)
 const body = fs.readFileSync(new URL('../public/god/body.js', import.meta.url), 'utf8');
-assert.match(body, /import \{ netPay \} from '\.\.\/lib\/kr-paycheck\.js';/);
-assert.match(body, /net = job \? netPay\(payOf\(n\) \* 1e4, now \?\? Date\.now\(\)\) : payOf\(n\) \* 1e4;/);
+assert.ok(body.includes(`import { netPay, takeHome } from '../lib/kr-paycheck.js';`), 'import');
+assert.ok(body.includes('pc = job ? takeHome(gross, now ?? Date.now()) : null, net = pc ? pc.net : gross;'), 'monthOf');
 assert.doesNotMatch(body.replace(/TAKE = 0\.85/, ''), /\* TAKE\b/);
 const { monthOf } = await import('../public/god/body.js');
 const m = monthOf({ uuid: 'x', age: 41, occupation: '사무원', family_type: '혼자 거주' }, d26);
 assert.ok(m.net > 0 && m.net % 10 === 0);
+assert.ok(m.gross > m.net && Math.abs(m.gross - m.ins - m.tax - m.net) < 20, 'breakdown adds up');
+const lu = JSON.parse(fs.readFileSync(new URL('../public/data/life-ui.json', import.meta.url), 'utf8')), en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+assert.ok(en[lu.t.bodyPay], 'bodyPay en');
+assert.match(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), /m\.gross \? ' ' \+ fill\(T\.bodyPay, \{ g: w\(m\.gross\), a: w\(m\.ins\), t: w\(m\.tax\) \}\)/);
 console.log('paycheck OK');

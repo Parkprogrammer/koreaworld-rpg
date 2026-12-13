@@ -8,7 +8,7 @@
 //   설계와 불변식: docs/GOD-BODY.md
 import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
-import { netPay } from '../lib/kr-paycheck.js';
+import { netPay, takeHome } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -145,7 +145,7 @@ export function shareOf(n, fam = familyOf(n), net) {
 }
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
-  const job = earns(n), net = job ? netPay(payOf(n) * 1e4, now ?? Date.now()) : payOf(n) * 1e4;
+  const job = earns(n), gross = payOf(n) * 1e4, pc = job ? takeHome(gross, now ?? Date.now()) : null, net = pc ? pc.net : gross;
   const fam = familyOf(n), sp = spouseOf(n, fam);
   const place = n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
   const reg = detectRegion(place);
@@ -155,7 +155,7 @@ export function monthOf(n, now = null) {
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
   const C = Math.min(net * (job ? APC : 0.95), rawC);
   const housingShare = housingShareOf(reg, n.housing_type);
-  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util };
+  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0 };
 }
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
 export function walletOf(n, now = Date.now()) {
