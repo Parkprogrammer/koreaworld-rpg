@@ -814,7 +814,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-A] 12 mixer, 13 crane (V44): concrete mixers and mobile crane trucks at big construction sites (public/data/site-big, scripts/bake-site-vehicles.mjs)
   // [BLDG-A] 15 schoolvan (V48): hagwon shuttle vans at regional roadside spots near hagwon streets in the evening (refreshParked)
   // [BLDG-A] 14 blueBus (V46): city buses parked in rows at regional bus depots at night (public/data/depot-veh, scripts/bake-bus-depots.mjs)
-  const PK_K = ['sedan', 'sedan_l', 'suv', 'suv_mid', 'kcar_box', 'ev', 'truck', 'dump', 'excav', 'taxi', 'delivery'].concat('coach', 'mixer', 'crane', 'blueBus', 'schoolvan'), PK_N = lowSpec ? 3 : 10, PK_A = lowSpec ? 0 : 12, pkIM = [], pkT = new Map(), parked = [], PKE = { L: 1 };
+  const PK_K = ['sedan', 'sedan_l', 'suv', 'suv_mid', 'kcar_box', 'ev', 'truck', 'dump', 'excav', 'taxi', 'delivery'].concat('coach', 'mixer', 'crane', 'blueBus', 'schoolvan'), PK_N = lowSpec ? 3 : 10, PK_A = lowSpec ? 0 : 12, PK_DEPOT = lowSpec ? 0 : 30, pkIM = [], pkT = new Map(), parked = [], PKE = { L: 1 };
   let pkX = NaN, pkZ = NaN, pkL, pkN, pkAV = 0, pkAN = 0, pkAP = 0;
   // [BLDG-A] V68 spawn clearing: the spot of the last teleport (shot or spawn); parked slots within PK_CLR m of it stay empty
   //   (gpu-a shots-1214-c Changwon Sangnam 35.2245,128.6822: the shot landed in a dense yard lot and black car bodies filled most of the
@@ -825,6 +825,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   //   the bays fill for the morning and evening departure peaks, thin out late)
   const TERM_BAY = [0.4, 0.4, 0.4, 0.4, 0.45, 0.6, 0.85, 0.9, 0.85, 0.7, 0.65, 0.65, 0.7, 0.65, 0.65, 0.7, 0.8, 0.9, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45];
   let pkSX = NaN, pkSZ = NaN; const PK_CLR = 9, pkClr = (x, z) => (x - pkSX) ** 2 + (z - pkSZ) ** 2 < PK_CLR * PK_CLR;
+  // [BLDG-A] V80 no parked vehicle on a drawn regional track bed (gpu-a shots-1214-u Iksan: cars standing on the station tracks): within
+  //   PK_BED m of a track point of public/props-ext/railways.js (scene.userData.railNear, bed 2.3 m either side + half a car)
+  const PK_BED = 3.4, pkBed = (x, z) => !!scene?.userData?.railNear?.track?.(x, z, PK_BED);
   // [BLDG-A] V48 school buses and hagwon vans (refreshParked): hour band key, school-yards mesh (looked up every 2 s), hagwon hubs
   //   (public/data/hagwon-hubs.bin, scripts/bake-hagwon-hubs.mjs) in 1 km cells
   let pkKB = -1, pkYT = -1e9, pkYM = null, pkHG = null, pkHGP = null;
@@ -842,7 +845,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const fx = TM.freightSpec?.[k];
     // [BLDG-A] car kinds 0..5 carry PK_A more parked slots, used only where regional apartment stalls are handed over (refreshParked);
     // taxis (9) too, used in regional cities, where a big station's ranks and a nearby terminal hold 15 to 25 rank taxis (V30)
-    const pk = PK_K.indexOf(k), tot = cnt + (pk < 0 ? 0 : PK_N + (pk <= 5 || pk === 9 ? PK_A : 0));
+    // [BLDG-A] V78 city buses (14) carry PK_DEPOT more, used only where a filled depot (depot-veh-2) is in range (refreshParked)
+    const pk = PK_K.indexOf(k), tot = cnt + (pk < 0 ? 0 : PK_N + (pk <= 5 || pk === 9 ? PK_A : 0) + (pk === 14 ? PK_DEPOT : 0));
     const im = makeIM(isBus ? busG.clone() : parkedGeometry(model, fin).clone(), trafficMat, tot, 'traffic-' + k, 1);
     im.geometry.setAttribute('aSig', new InstancedBufferAttribute(im.sigA = new Float32Array(tot).fill(16 / 2048), 1));
     im.geometry.setAttribute('aHid', new InstancedBufferAttribute(im.hidA = new Float32Array(tot), 1));
@@ -2645,7 +2649,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 타일 한 변: 골목 주차 2km, 나머지 6km(파일 수 줄임), 좌표 단위는 한 변/40000(0.05m, 0.15m)
     // [BLDG-A] share-veh (V34): car-share stalls in regional KTX station lots; the kind byte's top bit (0x80) marks a share car (generic livery)
     // [BLDG-A] V70 term-veh: taxi ranks at intercity terminals with no named stop (Busan Seobu), kind 9 like rest-veh
-    for (const D of ['parking', 'parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh', 'term-veh']) for (let T = D == 'parking' ? 2000 : 6000, q = T / 4e4, X = Mfloor((px - 200) / T); X <= Mfloor((px + 200) / T); X++) for (let Z = Mfloor((pz - 200) / T); Z <= Mfloor((pz + 200) / T); Z++) {
+    // [BLDG-A] V78 depot-veh-2: more regional bus depots (scripts/bake-bus-depots-2.mjs), kind 14 at night like depot-veh; entry flag c[8]
+    for (const D of ['parking', 'parking-kr', 'site-veh', 'rest-veh', 'tour-veh', 'share-veh', 'site-big', 'depot-veh', 'term-veh', 'depot-veh-2']) for (let T = D == 'parking' ? 2000 : 6000, q = T / 4e4, X = Mfloor((px - 200) / T); X <= Mfloor((px + 200) / T); X++) for (let Z = Mfloor((pz - 200) / T); Z <= Mfloor((pz + 200) / T); Z++) {
       const k = D + X + ',' + Z, t = pkT.get(k);
       if (t === undefined && pkL[D]?.has(X + '_' + Z)) { pkT.set(k, null); fetch(assetUrl(`data/${D}/p_${X}_${Z}.bin`)).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => { pkT.set(k, b && b.byteLength >= 8 && new DataView(b).getUint32(0, true) === 0x4b504c41 && new DataView(b)); pkX = NaN; }).catch(() => {}); }
       if (!t) continue;
@@ -2653,7 +2658,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         const o = 8 + i * 6, x = X * T + t.getUint16(o, true) * q, z = Z * T + t.getUint16(o + 2, true) * q, d = (x - px) ** 2 + (z - pz) ** 2, kb = t.getUint8(o + 5) & 127;
         // [BLDG-A] V48 in the evening 30 % of roadside car spots within 150 m of a hagwon hub hold a yellow hagwon van (kind 15) instead
         const kj = eve && D === 'parking-kr' && kb < 6 && hagwonNear(x, z) && hashSeed(Mround(x * 4) + 11, Mround(z * 4)) < 0.3 ? 15 : kb;
-        if (d < 28900 && !(D === 'parking-kr' && nearJn(x, z)) && (!CF || D === 'parking' || CF.parkOk(x, z)) && !((D === 'parking' || D === 'parking-kr') && pkClr(x, z)) && (kb === 11 ? !pkN : kb === 10 || kb === 14 ? pkN : true)) best[kj]?.push([unseen(x, z, px, pz) ? d * 4 : d, x, z, t.getUint8(o + 4) * Math.PI / 128, undefined, t.getUint8(o + 5) >> 7, undefined, D === 'parking-kr']);
+        if (d < 28900 && !(D === 'parking-kr' && nearJn(x, z)) && (!CF || D === 'parking' || CF.parkOk(x, z)) && !((D === 'parking' || D === 'parking-kr') && pkClr(x, z)) && !pkBed(x, z) && (kb === 11 ? !pkN : kb === 10 || kb === 14 ? pkN : true)) best[kj]?.push([unseen(x, z, px, pz) ? d * 4 : d, x, z, t.getUint8(o + 4) * Math.PI / 128, undefined, t.getUint8(o + 5) >> 7, undefined, D === 'parking-kr', D === 'depot-veh-2']);
       }
     }
     // [BLDG-A] regional apartment complex stalls (public/props/apt-grounds.js scene.userData.aptStalls, procedural estimate): a stable
@@ -2663,6 +2668,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const AS = krN ? scene?.userData?.aptStalls : null; pkAN = pkAP = 0;
     if (AS) for (const arr of AS.values()) for (const s of arr) {
       // [BLDG-A] V70 terminal coach bays (block-yards '#bays', k 11): a coach stands in a bay by a stable per-bay hash under TERM_BAY[hour]
+      if ((s.x - px) ** 2 + (s.z - pz) ** 2 < 28900 && pkBed(s.x, s.z)) continue;
       if (s.k === 11) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < 28900 && hashSeed(Mround(s.x * 4) + 5, Mround(s.z * 4) + 9) < TERM_BAY[Mfloor(hr) % 24 | 0]) best[11].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); continue; }
       const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d >= 28900 || pkClr(s.x, s.z) || hashSeed(Mround(s.x * 4), Mround(s.z * 4)) >= (pkN ? 0.85 : 0.35)) continue;
       const u = hashSeed(Mround(s.z * 4) + 7, Mround(s.x * 4) + 3), j = u < 0.3 ? 0 : u < 0.45 ? 1 : u < 0.6 ? 2 : u < 0.75 ? 3 : u < 0.9 ? 4 : 5;
@@ -2702,7 +2708,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     best.forEach((a, j) => {
       const im = pkIM[j]; if (!im) return;
       a.sort((p, q) => p[0] - q[0]);
-      const lim = PK_N + (j <= 5 || j === 9 ? PK_A : 0), use = AS?.size && j <= 5 || krN && j === 9 ? lim : PK_N;
+      const lim = PK_N + (j <= 5 || j === 9 ? PK_A : 0) + (j === 14 ? PK_DEPOT : 0), use = j === 14 && a.some(c => c[8]) || AS?.size && j <= 5 || krN && j === 9 ? lim : PK_N;
       for (let i = 0; i < lim; i++) {
         const c = i < use ? a[i] : null;
         // [BLDG-A] share car (V34): generic livery [white, stripe, pattern 6] (traffic-meta shareLivery) by stall position; a slot that held one

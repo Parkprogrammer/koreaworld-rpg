@@ -255,7 +255,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   };
   // [BLDG-A] V75 drawn track and pier spots for the shot spawn clearance (src/lazy-entry.js): every drawn segment's points (5 m apart near,
   //   10 m far) in 20 m cells, and the piers [x, z] (Seoul and regional, bridged station gaps too); rebuilt with the mesh
-  let tG = new Map(), pierL = [];
+  // [BLDG-A] V80 sG: ground track segments [ax, az, bx, bz] (states 0 and 2) by 20 m cell; gridVer counts rebuilds
+  let tG = new Map(), pierL = [], sG = new Map(), gridVer = 0;
   const tCell = (G, x, z, v) => { const k = Math.floor(x / 20) + ',' + Math.floor(z / 20); (G.get(k) || G.set(k, []).get(k)).push(v); };
   // [BLDG-A] V77 track points are [x, z, rail y, bridge 0 or 1]; br: only bridge points
   const gridNear = (G, x, z, r, br = 0) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of G.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) if ((!br || s[3]) && (s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) return s; return null; };
@@ -276,7 +277,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
     const newProbes = [], newTrk = [], newPlat = []; kG.clear();
-    const nTG = new Map(), nPier = [];
+    const nTG = new Map(), nPier = [], nSG = new Map();
     const P = [], N = [], C = [], A = [], I = [], W = [];
     // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
     const SL = [], slR = low ? SLEEPER_R_LOW : SLEEPER_R;
@@ -354,6 +355,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         // 긴 조각(서울 밖은 최대 3 km)도 32 칸마다 시간을 보고 넘치면 다음 프레임으로
         if (!(i & 31) && performance.now() - sliceT > 3) yield;
         const a = S[i], b = S[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
+        if (a[3] != 3 && b[3] != 3 && a[3] != 1 && b[3] != 1) { const sg = [a[0], a[1], b[0], b[1]]; for (let gx = Math.floor(Math.min(a[0], b[0]) / 20); gx <= Math.floor(Math.max(a[0], b[0]) / 20); gx++) for (let gz = Math.floor(Math.min(a[1], b[1]) / 20); gz <= Math.floor(Math.max(a[1], b[1]) / 20); gz++) tCell(nSG, gx * 20 + 1, gz * 20 + 1, sg); }
         if (a[3] != 3 && b[3] != 3) { const n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 0; k < n; k++) { const f = k / n; tCell(nTG, a[0] + dx * f, a[1] + dz * f, [a[0] + dx * f, a[1] + dz * f, a[2] + (b[2] - a[2]) * f, a[3] == 1 || b[3] == 1 ? 1 : 0]); } }
         if (a[3] == 3 || b[3] == 3) continue; // 차량기지,역 구내처럼 여러 선로가 한 차도를 함께 건너는 곳: 실제론 지하,고가차도라 차도 위엔 그리지 않음
         const O = (s, o, dy) => [s[0] + nx * o, s[2] + dy, s[1] + nz * o];
@@ -506,7 +508,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     yield; const fN = new Float32Array(N), fC = new Uint8Array(C);
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
-    clear(); probes = newProbes; tG = nTG; pierL = nPier;
+    clear(); probes = newProbes; tG = nTG; pierL = nPier; sG = nSG; gridVer++;
     if (newTrk.length && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
     trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); });
     if (I.length) {
@@ -550,6 +552,10 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     trackNear(x, z, r) { return gridNear(tG, x, z, r); },
     // [BLDG-A] V77 a drawn bridge (viaduct) track point within r m (at most 20) of (x, z), or null
     deckNear(x, z, r) { return gridNear(tG, x, z, r, 1); },
+    // [BLDG-A] V80 ground track segments [ax, az, bx, bz] (world x, z; states 0 and 2, no bridges) with a 20 m cell in the box (x0, z0)
+    //   to (x1, z1); version: a new number each time the near track is rebuilt (the player moved on), for layers that cache by it
+    segs(x0, z0, x1, z1) { const out = new Set(); for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) for (const s of sG.get(gx + ',' + gz) || []) out.add(s); return [...out]; },
+    get version() { return gridVer; },
     // [BLDG-A] V75 drawn piers [x, z] within r m of (x, z)
     piersNear(x, z, r) { return pierL.filter(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r); },
     update(px, pz) {
