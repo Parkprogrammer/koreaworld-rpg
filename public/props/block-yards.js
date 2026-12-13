@@ -37,6 +37,8 @@ export function make(L) {
   // 아파트 마당은 그 모듈 배치 그대로(apt-grounds placeSteps, apt-lots 구역 원)
   const AG = makeGrounds(L), AL = makeLots(L), SY = makeSchools(L);
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
+  // RAIL_D: 땅 위 철로에서 비울 거리(m, placeSteps rails)
+  const RAIL_D = 4, RAIL_WAIT = 4000;
   const TERM_R = 200, C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000, TA1 = 10000, LOTMAX = 20000, FCD = 5, FCMIN = 30, FCMAX = 2000, FCMIN2 = 40, BARED = 2, BAREMIN = 50, BPAVE = 150, PAVEMAX = 500, BSTEP = 4, BUSE = 3, BCORE = 3.5, BIGG = 1500, PAR = 28, LSP = 16;
   // 반환 [{ x, y(가운데), z, yaw, s, col, p?, tree?: [종류 0 느티, 높이, 돌림], lh?(밤 머리) }]
   //   기록 placeSteps.last = { yards: [{ x, z, cells }], stalls: [{ x, z, y, yaw }], lines, trees, benches, lamps, huts: [{ x, z }], benchOff(칸에 들어 뺀 줄 끝 의자) }
@@ -47,7 +49,7 @@ export function make(L) {
   // plazas = 5. 돌 광장(덮개 6) 화분 나무,의자,가로등 + 6. 작은 잔디 조각 연석(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로)
   // lots = 농경지 덮개(11) 빈 땅도 녹지로(4. lot: 나무 줄,울타리; 런타임 층은 켬, 기본 끔이라 예전 호출은 예전 녹지 그대로)
   // bare = 7. 맨 포장 판(덮개 0) 광장 처리(런타임 층은 켬, 기본 끔: 예전 호출은 예전 그대로). 아래 7 설명
-  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false }) {
+  function* placeSteps({ tx, tz, coll: own = [], bAt, rd, H, cover, ex = [], roads = [], parks = [], mk = [], trunks = [], lots = false, plazas = false, parkLights = false, terms = [], bare = false, rails = null }) {
     const out = [], benchQ = [], pend = [], rec = { yards: [], stalls: [], lines: 0, trees: 0, benches: 0, benchOff: 0, bays: [], lamps: 0, huts: [], greens: [], paths: 0, pathM: 0, gBenches: 0, gLamps: 0, gTrees: 0, fence: 0, plazas: [], forecourts: [], pTrees: 0, pLamps: 0, pBenches: 0, curbs: 0, patches: 0, bare: [], paves: 0, rej: { small: 0, few: 0, gSize: 0, gEx: 0, gFew: 0 } };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
@@ -85,6 +87,17 @@ export function make(L) {
     const sy = yield* SY.placeSteps({ coll: own, bAt, rd, H });
     for (const it of [...ag, ...al, ...sy]) { const r = Mmax(Mabs(it.s?.[0] || 0), Mabs(it.s?.[2] || 0)) / 2 + 3; mark(it.x - r, it.z - r, it.x + r, it.z + r); }
     for (const [a0, b0, a1, b1, ring] of parks) if (a1 + 3 > x0 && a0 - 3 < x0 + n * G && b1 + 3 > z0 && b0 - 3 < z0 + n * G) mark(a0 - 3, b0 - 3, a1 + 3, b1 + 3, (x, z) => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => pip(x + a, z + b, ring)));
+    // [BLDG-D 85r] 땅 위 철로(gpu-a shots-1214-u 익산 ik0,ik1: 마당,칸 줄이 선로 침목 판 위): rails(x0, z0, x1, z1) = [[ax, az, bx, bz], ...] 땅 위 선로 마디
+    //   (런타임 = scene.userData.railNear.segs, public/props-ext/railways.js; 상태 0 땅, 2 찻길 안, 다리 1 없음). 마디에서 RAIL_D m + 칸 반대각선 안 칸을 뺌
+    //   (칸 가장자리까지 RAIL_D m: 마당 칸만 칸 줄,마당이 되므로 칸 줄,포장이 선로 RAIL_D m 안에 안 놓임)
+    if (rails) {
+      const rr = RAIL_D + G * 0.71, X1 = x0 + n * G, Z1 = z0 + n * G;
+      for (const [ax, az, bx, bz] of rails(x0, z0, X1, Z1) || []) {
+        if (Mmax(ax, bx) + rr < x0 || Mmin(ax, bx) - rr > X1 || Mmax(az, bz) + rr < z0 || Mmin(az, bz) - rr > Z1) continue;
+        const dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1;
+        mark(Mmin(ax, bx) - rr, Mmin(az, bz) - rr, Mmax(ax, bx) + rr, Mmax(az, bz) + rr, (x, z) => { const t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / L2)), ex1 = x - ax - t * dx, ez1 = z - az - t * dz; return ex1 * ex1 + ez1 * ez1 < rr * rr; });
+      }
+    }
     for (const [ex0, ez0, r] of ex) if (ex0 + r > x0 && ex0 - r < x0 + n * G && ez0 + r > z0 && ez0 - r < z0 + n * G) mark(ex0 - r, ez0 - r, ex0 + r, ez0 + r, (x, z) => (x - ex0) ** 2 + (z - ez0) ** 2 < r * r);
     // 칸 거리(밖은 0): 세계 점 → 칸
     const dAt = (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i < 0 || j < 0 || i >= n || j >= n ? 0 : D[j * n + i]; };
@@ -601,6 +614,9 @@ export function make(L) {
       Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json'), get('../props-ext/station-halls.json')]).then(a => { ex = exOf(a); });
     }
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QP = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
+    // 땅 위 선로 질의(railways.js scene.userData.railNear: segs(x0, z0, x1, z1), version 0 = 아직 안 채움). 처음 RAIL_WAIT ms까지만 채워지길 기다림
+    //   (그 뒤엔 없으면 rails 없이: 선로 층이 없는 빌드,저사양). 계산은 플레이어 가까운 청크만이고 railNear는 플레이어 1.5 km 안 선로 전체라 기다린 뒤 계산한 청크는 선로를 봄
+    const t0r = performance.now(), railQ = () => { const r = scene?.userData?.railNear; return r?.version > 0 ? (a, b, c, d) => r.segs(a, b, c, d) : null; };
     let freeT = [];
     // 나무(small-parks.js plant 그대로: 느티 한 묶음)
     const plant = placed => {
@@ -638,6 +654,7 @@ export function make(L) {
       compute: function* (ctx) {
         if (!isKr(o, ctx)) return [];
         while (!ex || !parks) yield;
+        while (!railQ() && performance.now() - t0r < RAIL_WAIT) yield;
         // 숲 나무 줄기 자리: streamer 나무 풀 중 줄기 재질(mats.trunk) 인스턴스의 위치(청크 + 40 m)
         const trunks = [], tm = st?.mats?.trunk, X0 = ctx.tx * 500 - 40, Z0 = ctx.tz * 500 - 40;
         if (tm) for (const c of st.root?.children || []) {
@@ -646,7 +663,7 @@ export function make(L) {
           for (let i = 0; i < c.count; i++) { const x = A[i * 16 + 12], z = A[i * 16 + 14]; if (x >= X0 && x < X0 + 580 && z >= Z0 && z < Z0 + 580) trunks.push(x, z); }
         }
         const OG = o.manifest?.origin, terms = OG ? TERMINALS.map(t => [(t.lon - OG.lon) * OG.kx, (OG.lat - t.lat) * OG.kz]) : [];
-        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true }), ud = scene?.userData;
+        const out = yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, trunks, lots: true, plazas: true, parkLights: true, terms, bare: true, rails: railQ() }), ud = scene?.userData;
         if (ud) {
           const A = ud.aptStalls ||= new Map();
           // [BLDG-A] V70 terminal coach bays as '#bays' (each { x, z, y, yaw, k: 11 }: traffic stands a coach there by the hour)
