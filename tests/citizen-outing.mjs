@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
-import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend } from '../public/npc/outing.js';
+import { destinations, selectedStop, outingWelcome, outingReplies, outingTurn, friendWalk, askFriend } from '../public/npc/outing.js';
 
 const load = name => JSON.parse(readFileSync('public/data/' + name + '.json','utf8'));
 const { heroLandmarks:pins } = load('world-static');
@@ -117,6 +117,26 @@ for (const favorite of ['walk','street']) {
   assert.equal(journal.apply({...arrival,...response}).next,favorite);
   assert.equal(selectedStop(route,current()),route[favorite]);
   assert.ok(react(question).line.includes('전에'));
+  // Returning near the original guide cannot teach an untouched neighbour.
+  const welcome = outingWelcome(route,current(),80);
+  assert.match(welcome.line,favorite === 'walk' ? /기찻길/ : /기타/);
+  assert.ok(en[welcome.line]);
+  assert.equal(outingWelcome(route,current(),121),undefined);
+  const moved = {...route,[favorite]:{...route[favorite],key:route[favorite].key+1}};
+  assert.equal(outingWelcome(moved,current(),80),undefined);
+  const seen = {...welcome.event,id,at:60100};
+  assert.equal(journal.apply({...seen,at:60099}),null);
+  assert.equal(journal.apply({...seen,pin:origin}),null);
+  assert.equal(journal.apply({...seen,id:guides[1].uuid}),null);
+  assert.equal(journal.recall(guides[1].uuid),undefined);
+  assert.ok(journal.apply(seen).greeted);
+  journal = citizenMemory(JSON.parse(JSON.stringify(journal.snapshot())));
+  assert.equal(journal.apply(seen),null);
+  assert.equal(current().at,100);
+  assert.equal(selectedStop(route,current()),route[favorite]);
+  assert.equal(selectedStop(route,journal.recall(guides[1].uuid)?.outing),route.first);
+  assert.ok(journal.apply({...arrival,...react(like)}));
+  assert.equal(journal.apply(seen),null);
   assert.equal(arrive('walk').first,false);
   assert.notEqual(greeting().line,firstStory);
   const shifted = {...route,walk:{...route.walk,key:route.walk.key+1}};
@@ -124,6 +144,7 @@ for (const favorite of ['walk','street']) {
   assert.equal(journal.apply({...arrival,...react('산책이 좋았어요')}).next,'walk');
   const fresh = citizenMemory(journal.snapshot());
   assert.equal(fresh.recall(id).outing.favorite,'walk');
+  assert.equal(!!fresh.recall(id).outing.greeted,favorite === 'walk');
   assert.equal(fresh.lastGuide(n => guides.find(g => g.uuid === n)),guides[0]);
   assert.equal(fresh.lastGuide(() => null),undefined);
   fresh.apply({...arrival,origin:origin+1});
