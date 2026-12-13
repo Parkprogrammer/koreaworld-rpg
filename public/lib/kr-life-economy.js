@@ -5,25 +5,25 @@ export const REGIONS = {
   gangnam: {
     id: 'gangnam', label: '서울 강남권', platePrefix: '서울',
     costIdx: 1.28, mealIdx: 1.12, rentIdx: 1.45, housingShare: 0.22, climate: 'cold',
-    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
+    transit: { distSub: true, sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
     lat: 37.50, lon: 127.05,
   },
   seoul: {
     id: 'seoul', label: '서울', platePrefix: '서울',
     costIdx: 1.16, mealIdx: 1.00, rentIdx: 1.00, housingShare: 0.18, climate: 'cold',
-    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
+    transit: { distSub: true, sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
     lat: 37.5665, lon: 126.978,
   },
   gyeonggi: {
     id: 'gyeonggi', label: '경기', platePrefix: '경기',
     costIdx: 1.02, mealIdx: 0.96, rentIdx: 0.78, housingShare: 0.15, climate: 'cold',
-    transit: { sub: 1550, bus: 1650, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.3], [0, 4, 1.3]] },
+    transit: { distSub: true, sub: 1550, bus: 1650, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.2, night: [[23, 24, 1.3], [0, 4, 1.3]] },
     lat: 37.4574, lon: 127.0585,
   },
   incheon: {
     id: 'incheon', label: '인천', platePrefix: '인천',
     costIdx: 0.96, mealIdx: 0.96, rentIdx: 0.72, housingShare: 0.14, climate: 'cold',
-    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 135, taxiStep: 100, nightPeak: 1.2, night: [[22, 23, 1.2], [23, 24, 1.4], [0, 2, 1.4], [2, 4, 1.2]] },
+    transit: { distSub: true, sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 135, taxiStep: 100, nightPeak: 1.2, night: [[22, 23, 1.2], [23, 24, 1.4], [0, 2, 1.4], [2, 4, 1.2]] },
     lat: 37.5081, lon: 126.6346,
   },
   busan: {
@@ -113,7 +113,7 @@ export const REGIONS = {
   national: {
     id: 'national', label: '전국', platePrefix: '서울',
     costIdx: 1.00, mealIdx: 1.00, rentIdx: 1.00, housingShare: 0.13, climate: 'mild',
-    transit: { sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
+    transit: { distSub: true, sub: 1550, bus: 1500, earlyPct: 0.2, taxiBase: 4800, taxiBaseM: 1600, taxiStepM: 131, taxiStep: 100, nightPeak: 1.4 },
     lat: 36.5, lon: 127.5,
   },
 };
@@ -220,8 +220,9 @@ export function calcTransitFare({ mode = 'sub', km = 0, region = REGIONS.seoul, 
   const early = Number.isFinite(hour) && hour >= 4 && hour < 6.5 && tr.earlyPct > 0;
   const base = early ? Math.round(rawBase * (1 - tr.earlyPct) / 10) * 10 : rawBase;
   const distKm = Math.max(0, +km || 0);
-  // 수도권, 도시철도 거리비례: 10km 이내 기본, 10~50km 5km당 100원, 50km 초과 8km당 100원
-  const distFare = mode === 'sub'
+  // 수도권 도시철도 거리비례(transit.distSub): 10km 이내 기본, 10~50km 5km당 100원, 50km 초과 8km당 100원. 지방 도시철도 구간 요금은 뺌
+  // (단순화, city-interact.js와 같은 약속)
+  const distFare = mode === 'sub' && tr.distSub
     ? Math.max(0, Math.ceil((Math.min(distKm, 50) - 10) / 5)) * 100 + Math.max(0, Math.ceil((distKm - 50) / 8)) * 100
     : 0;
   // 환승할인: 주간(07~21시) 30분, 야간(21~07시) 60분 이내, 최대 4회 환승
