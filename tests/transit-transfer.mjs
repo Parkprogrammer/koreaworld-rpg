@@ -1,0 +1,47 @@
+// 통합환승할인: 내린 지 30분(21~07시 60분) 안 다시 타면 기본운임 차액만, 4번까지 (city-interact.js xferOf)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from 'three';
+import { createCityInteract } from '../public/interact/city-interact.js';
+
+const element = () => ({
+  ownerDocument: globalThis.document, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
+  style: {}, dataset: {}, clientWidth: 360, clientHeight: 480, getContext: () => null,
+  appendChild(el) { this.children.push(el); el.parentNode = this; }, append() {}, prepend() {},
+  remove() { if (this.parentNode) this.parentNode.children = this.parentNode.children.filter(e => e !== this); this.parentNode = null; },
+  set innerHTML(v) { for (const el of [...this.children]) el.remove(); },
+  get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute() {},
+});
+const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
+Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
+globalThis.__game = { hour: 12, weekday: 3 };
+const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
+let now = Date.UTC(2026, 11, 9, 3); const realNow = Date.now; Date.now = () => now;
+const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw: 0 };
+let won = 100000, riding = null;
+const wallet = { stats: () => ({ won }), addWon(n) { won += n; } };
+const tr = { agents: [], get riding() { return riding; }, nearestBus: () => ({ agent: {} }), toggleBusRide: () => { riding = { lineNo: 1 }; return true; } };
+const ci = await createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => null, toast() {}, toLL: () => [37.5, 127], quests: async () => wallet, traffic: () => tr, streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }) });
+const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
+const text = () => all('ci-sub').map(e => e.textContent).join(' | ');
+const tick = n => { for (let i = 0; i < n; i++) ci.update(0.2); };
+const gate = async () => { await ci.run({ kind: 'subway', s: { name: '시청' }, x: 0, z: 0 }); const t = text(); await all('ci-row')[0].onclick(); return t; };
+const bus = async () => { await ci.run({ kind: 'bus', s: { name: '시청앞' }, x: 0, z: 0 }); const t = text(); all('ci-row')[0].onclick(); tick(1); await new Promise(r => setTimeout(r, 0)); tick(3); riding = null; tick(2); return t; };
+const paid = async f => { const w0 = won; const t = await f(); return [w0 - won, t]; };
+
+// 1. 첫 승차는 제값, 내린 지 10분 뒤 버스는 기본운임이 더 싸서 0원, 안내가 뜬다
+let [n, t] = await paid(gate); assert.equal(n, J.fare.subway); assert.ok(!t.includes('환승'));
+now += 10 * 6e4; [n, t] = await paid(bus); assert.equal(n, 0, '지하철 뒤 버스 환승 0원'); assert.match(t, /환승 할인 \(1번째 환승, 내린 지 10분\)/);
+// 2. 버스에서 내린 뒤 20분 안 다시 지하철도 0원 (2번째)
+now += 20 * 6e4; [n, t] = await paid(gate); assert.equal(n, 0); assert.match(t, /2번째/);
+// 3. 31분 지나면(낮) 제값
+now += 31 * 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway, '30분 넘으면 새로 냄');
+// 4. 밤(21~07시)은 60분, 더 비싼 심야버스는 차액만
+globalThis.__game.hour = 2; now += 45 * 6e4; [n, t] = await paid(bus); assert.equal(n, J.fare.busNight - J.fare.subway, '심야버스 차액'); assert.match(t, /1번째/);
+now += 61 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.busNight, '밤에도 60분 넘으면 제값');
+// 5. 4번 환승 뒤 5번째는 제값
+globalThis.__game.hour = 12;
+now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway); for (let i = 1; i <= 4; i++) { now += 6e4; [n] = await paid(i % 2 ? bus : gate); assert.equal(n, 0, `환승 ${i}`); }
+now += 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway, '5번째 환승은 없음');
+Date.now = realNow;
+console.log('transit-transfer OK');

@@ -33,6 +33,13 @@ export async function createCityInteract(g) {
     const [la, lo] = g.toLL(p.x, p.z), sd = g.streamer?.korea?.detectRegion?.(la, lo)?.sido;
     return { ...S, ...(J.taxiRegion?.[sd] || {}) };
   };
+  // 통합환승할인 (J.fare.xfer): 버스에서 내린 시각(지하철은 순간 이동이라 개찰 시각)부터 실제 시간 30분(21~07시 60분) 안에 다시 타면 기본운임 차액만, 4번까지
+  let xfer = null, rideOn = false, busLeg = null;
+  const xferOf = f => {
+    const X = J.fare.xfer, h = hourNow(), dt = xfer ? Date.now() - xfer.t : -1, win = (h >= X.night[0] || h < X.night[1] ? X.nightMin : X.min) * 6e4;
+    return dt >= 0 && dt <= win && xfer.k < X.max ? { n: Math.max(0, f - xfer.paid), k: xfer.k + 1, m: Math.round(dt / 6e4), base: Math.max(f, xfer.paid) } : { n: f, k: 0, base: f };
+  };
+  const xferSay = x => x.k ? fmt(T.xferOn, { k: x.k, m: x.m }) : '';
   const pay = async (n, okMsg, active) => {
     const q = await g.quests();
     if (active && !active()) return false;
@@ -460,9 +467,9 @@ export async function createCityInteract(g) {
       // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
       if (h >= h1 - 24 && h < h0) return show('🚇 ' + fmt(T.subway, { s }), fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }), [atm()]);
       // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화
-      const af = ageFare('subway'), ez = !af && h < J.earlyH, sf = af ? af.n : ez ? J.fare.early.subway : J.fare.subway;
-      return show('🚇 ' + fmt(T.subway, { s }), af ? af.say : ez ? T.early : '', [
-        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) setTimeout(() => g.subway()?.toggleModal?.(true), 300); return ok; })],
+      const af = ageFare('subway'), ez = !af && h < J.earlyH, xs = xferOf(af ? af.n : ez ? J.fare.early.subway : J.fare.subway), sf = xs.n;
+      return show('🚇 ' + fmt(T.subway, { s }), xferSay(xs) || (af ? af.say : ez ? T.early : ''), [
+        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { xfer = { t: Date.now(), paid: xs.base, k: xs.k }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
         ['🛗 ' + T.esc, null, () => { g.subway()?.interactAtEntrance?.(st.pos); }],
         ...buy('vend', '🥤').map(r => ['🥤 ' + T.vend + ': ' + r[0], r[1], r[2]]),
         atm(),
@@ -477,9 +484,9 @@ export async function createCityInteract(g) {
       rows.sort((a, b) => a[0] - b[0]);
       // 서울 시내버스는 대략 04:00 첫차, 00:30~01:00 막차. 그 사이에는 심야버스(N, 교통카드 2,500원)만 다닌다.
       // 단순화: 교통 시뮬은 노선을 바꾸지 않으므로 이 시간에는 도착 목록 대신 안내를 보이고 심야 요금을 받는다
-      const h = hourNow(), [n0, n1] = J.busNightH, nt = h >= n0 && h < n1, af = ageFare(nt ? 'busNight' : 'bus'), ez = !af && !nt && h >= n1 && h < J.earlyH, fare = af ? af.n : nt ? J.fare.busNight : ez ? J.fare.early.bus : J.fare.bus;
-      const sub = nt ? [T.busNight, af?.say].filter(Boolean) : [af?.say, ez && T.early, ...(rows.length ? rows.slice(0, 4).map(r => r[1]) : [T.busNone])].filter(Boolean); // 줄마다 따로
-      return show('🚏 ' + fmt(T.busStop, { s: c.s.name }), sub, [['🚌 ' + fmt(T.busWait, { n: fare.toLocaleString() }), null, () => { waitBus = { x: st.pos.x, z: st.pos.z, f: fare }; g.toast(T.busWaiting); }]]);
+      const h = hourNow(), [n0, n1] = J.busNightH, nt = h >= n0 && h < n1, af = ageFare(nt ? 'busNight' : 'bus'), ez = !af && !nt && h >= n1 && h < J.earlyH, xs = xferOf(af ? af.n : nt ? J.fare.busNight : ez ? J.fare.early.bus : J.fare.bus), fare = xs.n;
+      const sub = nt ? [T.busNight, af?.say, xferSay(xs)].filter(Boolean) : [xferSay(xs), af?.say, ez && T.early, ...(rows.length ? rows.slice(0, 4).map(r => r[1]) : [T.busNone])].filter(Boolean); // 줄마다 따로
+      return show('🚏 ' + fmt(T.busStop, { s: c.s.name }), sub, [['🚌 ' + fmt(T.busWait, { n: fare.toLocaleString() }), null, () => { waitBus = { x: st.pos.x, z: st.pos.z, f: fare, xs }; g.toast(T.busWaiting); }]]);
     },
     taxi() {
       // 서울 중형택시 심야 할증(2022-12 시행): 22~23시, 02~04시 20 %, 23~02시 40 %. 100원 단위
@@ -706,13 +713,13 @@ export async function createCityInteract(g) {
       if (inside && st.mode !== 'walk') exit();
       // 안전장치: 실내가 아닌데 그리기가 실내에 묶여 있거나 카메라가 실내 층만 보면 바깥으로 되돌린다
       if (!inside && !entering) { const GR = window.__game?.renderer; if (GR?.render?.__ci && baseRender) GR.render = baseRender; if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; } }
-      if ((scanT -= dt) <= 0) { scanT = 0.15; scan(); if (open && !inside && openAt && hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) > 40) close(); }
+      if ((scanT -= dt) <= 0) { scanT = 0.15; scan(); const rd = !!g.traffic?.()?.riding; if (rideOn && !rd && busLeg) { xfer = { ...busLeg, t: Date.now() }; busLeg = null; } rideOn = rd; if (open && !inside && openAt && hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) > 40) close(); }
       if (seatAt) pose();
       if (boostT > 0 && (boostT -= dt) <= 0) st.walkMul = 1;
       if (waitBus) {
         const tr = g.traffic();
         if (hypot(st.pos.x - waitBus.x, st.pos.z - waitBus.z) > 3 || st.mode !== 'walk') waitBus = null;
-        else if (tr?.nearestBus?.(st.pos, 16)) { const f = waitBus.f ?? J.fare.bus; waitBus = null; pay(f).then(ok => { if (ok && tr.toggleBusRide()) g.toast(fmt(T.busBoard, { n: f.toLocaleString() })); }); }
+        else if (tr?.nearestBus?.(st.pos, 16)) { const f = waitBus.f ?? J.fare.bus, xs = waitBus.xs; waitBus = null; pay(f).then(ok => { if (ok && tr.toggleBusRide()) { busLeg = xs ? { paid: xs.base, k: xs.k } : null; g.toast(fmt(T.busBoard, { n: f.toLocaleString() })); } }); }
       }
       if (crossL) {
         const p = st.pos, L = crossL;
