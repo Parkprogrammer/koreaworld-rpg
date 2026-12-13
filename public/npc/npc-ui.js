@@ -312,7 +312,7 @@ export function create(X) {
     const n = S.sel, c = ctxFor(n), ir = interFor(n), ms = getMem(n), msgs = chatMap.get(n.uuid) || [];
     const history = journal.recall(n.uuid);
     const actor = (history?.visits || history?.cheer) && nearbyAdult(n);
-    const turn = promiseTurn(text,text === ui.gr,history,now,district,!!actor);
+    const turn = promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
     // A neighbour who knows our greeting can open the exchange. Don't put
     // the default small talk in the player's mouth, especially on a quiet wave.
     const initiated = text === ui.gr && turn;

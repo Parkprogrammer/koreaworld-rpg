@@ -51,3 +51,55 @@ console.log('small-shops OK');
   for (const k of ['grocer', 'side']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
   console.log('small-shops grocer OK');
 }
+// 이름 겹침 고치기: 은행나무집(식당)은 은행 아님, 가게 지점 이름 '강서점'과 '명문고시원'은 서점 아님
+{
+  for (const n of ['은행나무집', '은행골 신촌점', '은행나무한의원']) assert.notEqual(kindOf(n), 'bank', n);
+  assert.equal(kindOf('하나은행 신촌지점'), 'bank'); assert.equal(kindOf('새마을금고'), 'bank');
+  for (const n of ['명문고시원', '피자 강서점', '용문고시원']) assert.notEqual(kindOf(n), 'book', n);
+  assert.equal(kindOf('교보문고 광화문점'), 'book'); assert.equal(kindOf('한길서점'), 'book'); assert.equal(kindOf('동네책방'), 'book');
+  console.log('small-shops names2 OK');
+}
+// 이름 겹침: 세탁편의점은 세탁소, 스파게티 가게와 옷 가게 스파오는 목욕탕 아님, 호텔런드리는 세탁소
+{
+  assert.equal(kindOf('크린세탁편의점'), 'laundry'); assert.equal(kindOf('GS25 신촌점'), 'conv'); assert.equal(kindOf('행복편의점'), 'conv');
+  for (const n of ['스파게티스토리', '스파오 명동점']) assert.notEqual(kindOf(n), 'bath', n);
+  assert.equal(kindOf('해수사우나'), 'bath'); assert.equal(kindOf('도심스파'), 'bath');
+  assert.equal(kindOf('호텔런드리'), 'laundry');
+  console.log('small-shops names3 OK');
+}
+// 이름 겹침: 축산정육식당은 고깃집, 법무사합동사무소는 주민센터 아님
+{
+  assert.equal(kindOf('한우축산정육식당'), 'meat'); assert.equal(kindOf('정육점식당'), 'meat'); assert.equal(kindOf('현대정육점'), 'butcher');
+  assert.notEqual(kindOf('법무사합동사무소'), 'civic'); assert.equal(kindOf('신촌동사무소'), 'civic');
+  console.log('small-shops names4 OK');
+}
+// 실내 체육(sport): 탁구장, 스크린골프(golf), 볼링장(bowl), 클라이밍(climb). 값과 시간은 추정
+{
+  const { subKind } = await import('../public/lib/shop-hours.js');
+  for (const n of ['OO탁구장', '골프존파크 신촌점', '스타볼링장', '더클라이밍 연남']) assert.equal(kindOf(n), 'sport', n);
+  assert.equal(subKind('sport', J, '골프존파크 신촌점@1,2'), 'golf'); assert.equal(subKind('sport', J, '스타볼링장@1,2'), 'bowl');
+  assert.equal(subKind('sport', J, 'OO탁구장@1,2'), 'sport');
+  assert.deepEqual(hoursFor('sport', J, Date.UTC(2026, 11, 15, 3), '골프존파크 신촌점@1,2'), [8, 26]);
+  for (const k of ['sport', 'golf', 'bowl', 'climb']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
+  console.log('small-shops sport OK');
+}
+// 세차장(carwash, 차를 탄 채로도), 자전거 가게(cycle). 값과 시간은 추정
+{
+  assert.equal(kindOf('셀프세차장'), 'carwash'); assert.equal(kindOf('삼천리자전거 신촌점'), 'cycle'); assert.equal(kindOf('제일카센타'), 'car');
+  assert.ok(J.drive.includes('carwash'));
+  for (const k of ['carwash', 'cycle']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
+  console.log('small-shops carwash OK');
+}
+// 부동산(realty): 원룸 월세 시세 묻기 (다방 2026-06 서울 평균 64만 원 x 지역 rentIdx, 강남 3구 1.45)
+{
+  const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+  assert.equal(kindOf('행복공인중개사사무소'), 'realty'); assert.equal(kindOf('신촌부동산'), 'realty');
+  assert.equal(J.rentRef.seoulMan, 64);
+  assert.match(src, /if \(k === 'realty'\) \{ const sd = regionSido\(st\.pos\)/);
+  assert.match(src, /const RENT_BY = Object\.fromEntries\(Object\.values\(REGIONS\)/);
+  const { REGIONS } = await import('../public/lib/kr-life-economy.js');
+  assert.equal(Math.round(J.rentRef.seoulMan * REGIONS.gangnam.rentIdx), 93);
+  assert.equal(Math.round(J.rentRef.seoulMan * REGIONS.busan.rentIdx), 45);
+  assert.ok(en[J.t.realtyRent] && en[J.t.realtyAsk]);
+  console.log('small-shops realty OK');
+}

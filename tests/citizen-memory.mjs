@@ -288,4 +288,49 @@ assert.equal(j.recall('p0'),undefined);
   book.apply({type:'talk',id,place,at:at-60000,comforted:true});
   assert.equal(line('',at),undefined); // Preserve the original thanks and local introduction.
 }
+
+// A refresh can give one free slot to somebody with unfinished local business.
+// Keep the worker's original order intact for everyone else.
+{
+  const now = Date.parse('2026-12-18T12:00:00+09:00');
+  const record = (id,phase,days,wave=0) => ({
+    id:'census:'+id, visits:2, place, last:now-days*TTL, news:[],
+    promise:{phase,at:now-days*TTL,place,wave}
+  });
+  const pending = record(52,'agreed',2);
+  const people = [
+    record(11,'kept',4), record(12,'agreed',1,now-50), record(13,'agreed',0),
+    record(14,'declined',1), record(15,'agreed',4), pending,
+    {...pending,id:'sim:53'}, {...pending,id:'census:054'}
+  ];
+  const book=citizenMemory({version:1,people});
+  const rows=[12,13,14,15,53,54,11,52,55].map(id=>({id,household:id===52||id===55?7:6}));
+  const first=book.reunionPicker(place,now,false), used=new Set();
+  assert.equal(first(rows.slice(0,6),used),undefined);
+  assert.equal(first(rows,used).id,52);
+  used.add(52);
+  assert.equal(first(rows,used),undefined);
+  assert.equal(first([...rows],used),undefined);
+  assert.equal(book.reunionPicker(place,now,false)(rows,used).id,11);
+  assert.equal(book.reunionPicker('Jongno',now,false),null);
+  assert.equal(book.reunionPicker(place,now-5*TTL,false),null);
+  const weekend=book.reunionPicker(place,now,true);
+  assert.equal(weekend(rows,new Set()).id,52);
+  assert.equal(weekend([{id:55,household:7}],used),undefined);
+  assert.equal(weekend(rows,used).id,55);
+  assert.deepEqual(rows.map(r=>r.id),[12,13,14,15,53,54,11,52,55]);
+  const greeting=activity=>promiseTurn('',true,pending,now,place,true,activity).line;
+  assert.match(greeting('lunch_local'),/점심/);
+  assert.match(greeting('commute_transit'),/오가는 길/);
+  assert.match(greeting('errand_shop'),/볼일/);
+  assert.equal(greeting('lunch_local'),streetPromise(pending.promise,'lunch_local'));
+  const close=citizenMemory();
+  const receiver={id:'census:22',news:[],cheer:{at:now,place}};
+  const heard=citizenMemory({version:1,people:[receiver]});
+  assert.equal(heard.reunionPicker(place,now,false)([{id:22}],new Set()).id,22);
+  assert.equal(heard.reunionPicker(place,now+TTL,false),null);
+  close.apply({type:'talk',id:'census:9',place,at:now,comforted:true});
+  assert.equal(close.reunionPicker(place,now+59999,false),null);
+  assert.equal(close.reunionPicker(place,now+60000,false)([{id:9}],new Set()).id,9);
+}
 console.log('Citizen memory, rumour relay, storage and bounds passed');

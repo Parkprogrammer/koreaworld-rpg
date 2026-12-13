@@ -84,6 +84,7 @@ try {
   await send('좋아요', /내일부터/);
   await page.evaluate(() => window.meet(86400000));
   await replies.nth(3).waitFor();
+  assert.match(await replies.last().innerText(), /점심.*오늘도/);
   await send('파이팅!', /손인사/);
   await send('오늘도?', /파이팅/);
   await page.evaluate(() => window.meet(86400000));

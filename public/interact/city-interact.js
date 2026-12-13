@@ -5,6 +5,8 @@ import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
+// 지역 집값 비 (kr-life-economy.js REGIONS rentIdx, 서울 1): 부동산의 원룸 월세 시세
+const RENT_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== 'gangnam').map(r => [r.label, r.rentIdx]));
 const MEAL_BY = Object.fromEntries(Object.values(REGIONS).filter(r => r.id !== 'national' && r.id !== 'gangnam').map(r => [r.label, (r.mealIdx || 1) / (REGIONS.seoul.mealIdx || 1)]));
 const ecoTaxi = t => t && { base: t.taxiBase, baseM: t.taxiBaseM, stepM: t.taxiStepM, night: t.night || [[22, 23, 1.2], [23, 24, t.nightPeak || 1.2], [0, 2, t.nightPeak || 1.2], [2, 4, 1.2]] };
 // E 키 도시 상호작용 (편의점,카페,식당,ATM,약국, 벤치,공중전화,음수대,운동기구,한강 라면, 지하철 개찰구, 버스 대기 승차, 따릉이, 택시, 보행자 버튼)
@@ -463,6 +465,8 @@ export async function createCityInteract(g) {
       if (c.inRoom && tab?.length) { const w = tab.reduce((a, b) => a + b[1], 0); return show(c.icon + ' ' + c.name, tab.map(t => t[0] + ' ' + won(t[1])), [[fmt(T.tabPay, { n: tab.length }), w, () => pay(w, fmt(T.tabPaid, { w: won(w) })).then(ok => { if (ok) { tab.length = 0; inside.people?.thank?.(); } return ok; })]], link); }
       const meal = meal0 && [meal0[0], mealWon(Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100)];
       if (meal) return show(c.icon + ' ' + c.name, T.mealSub + (ec ? ', ' + ec : ''), [[meal[0], meal[1], () => pay(meal[1], fmt(T.paid, { i: c.icon, name: c.name, n: meal[1].toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('eat', c.icon), 1500); return ok; })]], link);
+      // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
+      if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }
       const mk2 = subKind(k, J, c.name), rows = k === 'bank' ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon); // 같은 간판 분류 안에서도 메뉴가 다른 곳(한의원, 치과)
       if (c.inRoom && basket.length) { const w = basket.reduce((a, b) => a + b[1], 0), n = basket.length; rows.unshift([fmt(T.basketPay, { n }), w, () => pay(w, fmt(T.basketPaid, { n, w: w.toLocaleString() })).then(ok => { if (ok) { basket = []; setTimeout(() => effect('eat', c.icon), 1500); } return ok; })]); }
       if (k === 'conv') rows.push(atm(), ['💳 ' + T.charge, null, async () => { g.toast(fmt(T.chargeMsg, { n: balance(await g.quests()).toLocaleString() })); }]);

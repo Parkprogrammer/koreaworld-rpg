@@ -1,4 +1,4 @@
-import { nextPromise, restorePromise } from './citizen-promise.js';
+import { canWave, nextPromise, restorePromise } from './citizen-promise.js';
 import { canStop, sameLevel, introductionTie, tipKind } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
@@ -128,6 +128,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   }
   return {
     apply, heard, hasLocal, ready, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
+    reunionPicker:(place,at,weekend) => reunionPicker(people.values(),place,at,weekend),
     snapshot:() => ({ version:1, people:[...people.values()] }),
   };
 }
@@ -139,6 +140,57 @@ function canWitness(p,at) {
 export function sawGreeting(p,place,at) {
   const w = p?.cheer;
   return !!w && !(p.tip?.until > at) && w.place === place && at >= w.at && at < w.at + TTL;
+}
+
+// One choice per street refresh, made only after a sidewalk position is free.
+// The worker has already checked the hour, activity, chunk and population cap.
+// Neither the worker nor the network needs access to a player's memories.
+function reunionPicker(people, place, at, weekend) {
+  if (!place) return null;
+  let ranks;
+  for (const p of people) {
+    if (!p.id.startsWith('census:')) continue;
+    const id = Number(p.id.slice(7));
+    if (!Number.isSafeInteger(id) || id <= 0 || p.id !== 'census:'+id) continue;
+    const q = p.promise, tip = p.tip;
+    let rank;
+    if (canWave(q,place,at)) rank = q.phase === 'agreed' ? 0 : 3;
+    else if (reunion(p,place,at)) rank = 1;
+    else if (sawGreeting(p,place,at) || (tip && !tip.noticed && !p.visits &&
+        tip.place === place && tip.at <= at && at < tip.until)) rank = 2;
+    else continue;
+    (ranks ||= new Map()).set(id,rank);
+  }
+  if (!ranks) return null;
+  const checked = new Set();
+  let chosen, household;
+  return (rows, reserved) => {
+    if (chosen) {
+      // Preserve the weekend family outing within the same chunk. No extra slots.
+      if (rows === chosen && household) {
+        const relative = rows.find(r => r.household === household && !reserved.has(r.id));
+        if (relative) return relative;
+        household = null;
+      }
+      return;
+    }
+    if (checked.has(rows)) return;
+    checked.add(rows);
+    let best, score = Infinity;
+    for (const r of rows) {
+      const rank = ranks.get(r.id);
+      if (rank < score && !reserved.has(r.id)) {
+        best = r;
+        score = rank;
+        if (!score) break;
+      }
+    }
+    if (best) {
+      chosen = rows;
+      if (weekend) household = best.household;
+    }
+    return best;
+  };
 }
 
 // Only on an answered greeting. Both people must be close to the bystander.

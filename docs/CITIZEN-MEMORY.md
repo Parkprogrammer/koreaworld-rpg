@@ -32,6 +32,16 @@ After keeping the promise, tap “Ready?” above the chat box to take the lead.
 
 When you complete the greeting, one nearby adult you have never spoken to can remember seeing it. Both of you must be within 4.5 m of the bystander. Greet them in that district within 24 hours for their reaction. They remember only the district and time.
 
+## 일과 속 재회 / Crossing paths on a daily routine
+
+거리에 빈자리가 생기면 현재 시각에 해당 500m 구역에서 외출 중인 표본 시민 중 한 명을 우선 보여 줄 수 있습니다. 빈자리가 난 구역에서 인사 약속이 잡힌 사람, 말벗에게 감사할 사람, 인사를 목격했거나 소개를 받은 사람, 인사를 이미 주고받은 단골 순으로 고릅니다. 같은 순위에서는 원래 명단 순서를 따릅니다. 이 우선순위는 게임용 추정입니다.
+
+When a sidewalk position opens, the game can favour one person already out in that 500 m chunk at that time. Within that chunk the order is a greeting due today, someone ready to thank you, a witness or new acquaintance, then a regular who knows your greeting. Ties follow the original roster. This priority is a game design choice.
+
+한 번 거리를 갱신할 때 한 명만 우선합니다. 주말에는 같은 구역에서 함께 외출한 가구원이 다음 빈자리를 쓸 수 있습니다. 보행자 수와 경로는 그대로이고, 자리가 없으면 지나칠 수 있습니다. 점심, 이동, 볼일 등 현재 활동에 따라 약속 인사가 달라집니다. 기억은 각 플레이어의 기기에 남고 워커에 보내지 않습니다.
+
+Each refresh gives priority to one returning resident. On weekends, members of the same household who are out in the same chunk can take the next free positions. Crowd limits and routes stay unchanged. You may still miss each other. Greetings reflect a lunch break, travel or errands. Memory stays with the player and is never sent to the population worker.
+
 ## 저장과 한도 / Storage and limits
 
 - 현재 플레이하는 인물마다 브라우저에 최근 192명의 기록을 저장합니다. 대화와 소문 수신 모두 기록을 갱신합니다. 기존 채팅 기록은 별도로 관리합니다.
