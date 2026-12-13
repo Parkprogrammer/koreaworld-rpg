@@ -1095,7 +1095,7 @@
   "강원 방면으로 떠나는 나들이 차량이 몰렸습니다.": "Day-trip cars heading toward Gangwon have crowded the roads.",
   "강윤희 씨는 종로구에 거주하는 24세 취업 준비생으로, 꼼꼼한 행정 실…": "Kang Yun-hui is a 24-year-old job seeker living in Jongno-gu, with careful administrative skills...",
   "강철 체력": "Iron stamina",
-  "강추위 주의, 지금 서울 기온 {c}도": "Cold wave warning, Seoul is {c} degrees now",
+  "강추위 주의, 지금 {s} 기온 {c}도": "Cold wave warning, {s} is {c} degrees now",
   "강한 바람과 높은 파도로 {s} 뱃길과 항공편 일부가 끊겼습니다.": "Strong winds and high waves have cut some ferry and flight routes in {s}.",
   "강해창 씨는 도봉구에서 영업직으로 일하며 반려견과 함께하는 소박한 삶과…": "Kang Hae-chang works in sales in Dobong-gu, living a simple life with his dog and...",
   "강화 마니산": "Manisan, Ganghwa",
@@ -2214,7 +2214,7 @@
   "몸이 예전 같지 않아서 그게 제일 걱정이에요.": "My body isn't what it used to be, that's my biggest worry.",
   "무난": "Okay",
   "무난한 하루. 새로운 길로 가 보면 작은 발견이 있어요.": "An ordinary day. Try a new road and you'll find something small.",
-  "무더위 주의, 지금 서울 기온 {c}도": "Heat warning, Seoul is {c} degrees now",
+  "무더위 주의, 지금 {s} 기온 {c}도": "Heat warning, {s} is {c} degrees now",
   "무릎이 또 쑤시네": "My knee aches again",
   "무릎이 아파서 오래 걷기가 힘들어.": "My knees hurt, it's hard to walk for long.",
   "무릎이 아파서 오래 걷기가 힘들어요.": "My knees hurt, it's hard to walk for long.",
@@ -10017,5 +10017,7 @@
   "경남 양산시": "Yangsan, Gyeongnam",
   "양산 통도사 대웅전": "Yangsan Tongdosa Daeungjeon Hall",
   "순천 송광사 대웅보전": "Suncheon Songgwangsa Daeungbojeon Hall",
-"🚇 내릴 때 거리 추가운임 {n}원 (운임 거리 약 {km} km)": "🚇 Distance surcharge on exit: {n} won (fare distance about {km} km)"
+"🚇 내릴 때 거리 추가운임 {n}원 (운임 거리 약 {km} km)": "🚇 Distance surcharge on exit: {n} won (fare distance about {km} km)",
+"강풍 주의, 지금 {s} 바람 초속 {w} m": "Gale warning, wind in {s} at {w} m/s now",
+"풍속은 실시간 관측값이고, 기상청 강풍주의보 기준(육상 풍속 초속 14 m 이상)에 닿을 만큼 바람이 셉니다. 특보 여부는 기상청 날씨누리에서 확인하세요.": "The wind speed is a live observation, strong enough to reach the KMA gale advisory threshold (14 m/s over land). Check the KMA weather site for official warnings."
 }
