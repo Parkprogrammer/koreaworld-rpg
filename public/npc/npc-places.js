@@ -15,6 +15,8 @@ export function umbShare(W = globalThis.__game?.weather) {
   const mm = W?.liveOn && W.mode === 'rain' ? W.liveData?.precipMm : null;
   return typeof mm !== 'number' ? 100 : mm < .3 ? 55 : mm < 1 ? 80 : 100;
 }
+// 눈사람 놀이: 눈이 오는 중이거나, 실황으로 눈이 3 cm 넘게 쌓여 있으면(weather.snowCover 1, 그친 뒤 맑은 날도) 운동장에서 (추정: 뭉칠 만한 눈 깊이)
+export const snowPlay = (mode, W = globalThis.__game?.weather) => mode === 'snow' || (W?.snowCover ?? 0) >= 1;
 export function parasolOn(ps, mode, W = globalThis.__game?.weather, h = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour) {
   if (!ps || mode === 'rain' || mode === 'snow' || mode === 'storm' || W?.foggy) return false;
   const t = W?.feelsC ?? W?.liveData?.tempC;
@@ -235,8 +237,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         }
         for (const e of [-1, 1]) { const [x, z] = at(e * (L - 5), 0), u = hs(id + e); out.push({ i: id + ':g' + e, a: ar[5 + (u & 1)], x, z, y: atan2(mx - x, mz - z), ac: 'social_chat', wv: u % 3 ? 0 : 1e9 }); }
       }
-      // 눈 오는 날 눈사람: 운동장 가운데 쪽에 눈사람(소품)을 둘러싼 아이 2~4명 (손짓 일부). 7~18시, 운동장 둘 중 하나
-      if (wx() === 'snow' && h >= 7 && h < 18 && PG) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [mx, mz, t, L] of PG[(floor(px / 500) + i) + ',' + (floor(pz / 500) + j)] || []) {
+      // 눈 오는 날, 눈 쌓인 날(snowPlay) 눈사람: 운동장 가운데 쪽에 눈사람(소품)을 둘러싼 아이 2~4명 (손짓 일부). 7~18시, 운동장 둘 중 하나
+      if (snowPlay(wx()) && h >= 7 && h < 18 && PG) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [mx, mz, t, L] of PG[(floor(px / 500) + i) + ',' + (floor(pz / 500) + j)] || []) {
         if (hypot(mx - px, mz - pz) > K.fbR) continue;
         const id = 'sn:' + (mx | 0) + ',' + (mz | 0), q = hs(id); if (q & 1) continue;
         const cx = mx + cos(t) * L * .3, cz = mz + sin(t) * L * .3, n = 2 + q % 3;
