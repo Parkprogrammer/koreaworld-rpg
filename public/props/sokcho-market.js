@@ -20,22 +20,38 @@ export const JUKDO = { id: 'pohang-jukdo', lat: 36.03523, lon: 129.36826, r: 200
 //   골목이 시장 건물(1 ~ 5지구) 안이라 아케이드 칸이 0 -> halls: 원 + HALL_PAD m 안 큰 상업 건물(k 3, 또는 원 안 큰 건물이 산업 k 6으로 든 시장 동, 바닥 상자 HALL_A m² 이상, 높이 4 ~ 35 m) 변마다 시장 앞면
 //   (BAY m마다 열린 가게(짙은 안) / 셔터, 바랜 천 차양 + 앞 띠, 열린 가게 앞 보도 좌판), 큰길 쪽 가장 긴 변에 이름 판. 문은 market-gates.js가 이미 그려 gates: false
 export const SEOMUN = { id: 'daegu-seomun', lat: 35.86943, lon: 128.57991, r: 170 };
+export const JG_TANG = 0.6, JG_FISH = 0.3;
 export const HALL_A = 1200, HALL_PAD = 40, BAY = 3.2, TOP_H = 12;
 // [BLDG-D 90] 울산 성남동 젊음의거리(gpu-a shots-1215-h sn0 ~ sn4: 원도심 상가 아케이드,젊음의 거리가 없음, 일반 상가,노면 주차장): 원 = ulsan-sites-data.js SEONGNAM.circle
 //   (상가 면 둘,젊음의거리 선을 덮음). 지붕은 이 층이 그림(roofs 참, MARKETS에 없음). clip: 상가 면(OSM landuse=retail) 안이거나 젊음의거리 선 arcPad m 안 항목만
 import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
 export const SEONGNAM = { id: 'ulsan-seongnam', ...SEONGNAM_DATA.circle };
+// [BLDG-D 93] 제주 동문시장(OSM 시장 블록 27, 시장 건물 앞면,아케이드,문, goods 'jeju'), 칠성로(OSM 제주칠성로 보행길 7, 아케이드 지붕,좌판): 원 = jeju-market-data.js
+import { DONGMUN as DONGMUN_DATA, CHILSEONG as CHILSEONG_DATA } from './jeju-market-data.js';
+export const DONGMUN = { id: 'jeju-dongmun', ...DONGMUN_DATA.circle }, CHILSEONG = { id: 'jeju-chilseong', ...CHILSEONG_DATA.circle };
 export const LABEL = '중앙시장', STALL_SPAN = 4.2, STALL_P = 0.8, GATES = 5, GATE_GAP = 40;
 // site: 시장 원(기본 속초), opt: { roofs(지붕,철골 그림, 기본 참), label(문 이름 판 글), name(메시 이름 앞말, 기본 'sokcho-market'), halls(시장 건물 앞면, 기본 거짓), gates(어귀 문, 기본 참),
-//   clip((x, z) => 참이면 남김, 기본 없음 = 모두) }
+//   clip((x, z) => 참이면 남김, 기본 없음 = 모두), goods('jeju' = 감귤,생선 좌판, 기본 일반 평판) }
 export function make(L, A, site = SOKCHO, opt = {}) {
-  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market', HALLS = !!opt.halls, GATES_ON = opt.gates !== false, CLIP = opt.clip || null;
+  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market', HALLS = !!opt.halls, GATES_ON = opt.gates !== false, CLIP = opt.clip || null, JEJU_G = opt.goods === 'jeju';
   const { THREE, createStreetProps, pip, isBldg, mergeParts, warm, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, sin: Msin, cos: Mcos, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
   const STEEL = lin([0.42, 0.44, 0.46]);
   const CRATE = [[0.2, 0.38, 0.68], [0.7, 0.18, 0.14], [0.55, 0.55, 0.55], [0.52, 0.38, 0.22]].map(lin);
   const GOODS = [[0.88, 0.92, 0.95], [0.62, 0.66, 0.7], [0.72, 0.36, 0.12], [0.34, 0.56, 0.22]].map(lin);
+  // [BLDG-D 93] 제주 좌판(opt.goods 'jeju', 동문시장,칠성로): 평판 하나 대신 감귤 더미(JG_TANG) / 얼음 판 + 은빛 생선(JG_FISH) / 푸성귀, 추정
+  const TANG = [[0.95, 0.5, 0.06], [0.98, 0.6, 0.1]].map(lin), ICE = lin([0.86, 0.9, 0.93]), FISH = [[0.62, 0.66, 0.7], [0.4, 0.45, 0.52]].map(lin), GREEN = lin([0.3, 0.52, 0.18]);
+  const jejuGoods = (out, x, y, z, yaw, len, dep, hv) => {
+    const ex = Mcos(yaw), ez = -Msin(yaw), n = Mmax(2, Mfloor(len / 0.6));
+    if (hv < JG_TANG) { for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * (len - 0.3); out.push({ t: 1, x: x + ex * a, y: y + 0.09, z: z + ez * a, yaw, s: [len / n - 0.08, 0.18, dep - 0.12], col: TANG[i & 1] }); } return; }
+    if (hv < JG_TANG + JG_FISH) {
+      out.push({ t: 1, x, y: y + 0.03, z, yaw, s: [len, 0.06, dep], col: ICE });
+      for (let i = 0; i < n; i++) { const a = ((i + 0.5) / n - 0.5) * (len - 0.3); out.push({ t: 1, x: x + ex * a, y: y + 0.08, z: z + ez * a, yaw: yaw + PI / 2, s: [0.12, 0.05, dep - 0.1], col: FISH[i & 1] }); }
+      return;
+    }
+    out.push({ t: 1, x, y: y + 0.06, z, yaw, s: [len, 0.12, dep], col: GREEN });
+  };
   // 시장 건물 앞면 색: 열린 가게 안(짙음), 셔터, 바랜 천 차양 6색, 이름 판 바탕
   const INNER = lin([0.1, 0.09, 0.08]), SHUT = lin([0.7, 0.71, 0.7]), BOARD = lin([0.12, 0.24, 0.45]);
   const AWN = [[0.62, 0.2, 0.16], [0.18, 0.36, 0.6], [0.24, 0.5, 0.3], [0.85, 0.7, 0.2], [0.82, 0.45, 0.16], [0.8, 0.8, 0.76]].map(lin);
@@ -101,7 +117,7 @@ export function make(L, A, site = SOKCHO, opt = {}) {
           if (![[1.2, 0.35], [-1.2, 0.35], [1.2, -0.35], [-1.2, -0.35]].every(([a, c]) => { const qx = px + ex * a + nx * c, qz = pz + ez * a + nz * c; return !inB(qx, qz) && !rd(qx, qz, 0, 5); })) continue;
           const kc = Mfloor(hash(px, pz) * 4) & 3, kg = Mfloor(hash(pz * 1.3, px * 0.7) * 4) & 3;
           out.push({ t: 1, x: px, y: g + 0.35, z: pz, yaw, s: [2.4, 0.7, 0.7], col: CRATE[kc] });
-          out.push({ t: 1, x: px, y: g + 0.76, z: pz, yaw, s: [2.2, 0.12, 0.6], col: GOODS[kg] });
+          if (JEJU_G) jejuGoods(out, px, g + 0.7, pz, yaw, 2.2, 0.6, hash(px * 0.53, pz * 0.71)); else out.push({ t: 1, x: px, y: g + 0.76, z: pz, yaw, s: [2.2, 0.12, 0.6], col: GOODS[kg] });
           rec.hallStalls++;
         }
       }
@@ -140,7 +156,7 @@ export function make(L, A, site = SOKCHO, opt = {}) {
         if (![[0.9, 0.3], [0.9, -0.3], [-0.9, 0.3], [-0.9, -0.3]].every(([a, b]) => { const px = x + ex * a + nx * b, pz = z + ez * a + nz * b; return !inB(px, pz) && !rd(px, pz, 0, 5); })) continue;
         const g = H(x, z), k = Mfloor(hash(x, z) * 4) & 3, kg = Mfloor(hash(z * 1.3, x * 0.7) * 4) & 3;
         out.push({ t: 1, x, y: g + 0.35, z, yaw: ly, s: [2.0, 0.7, 0.6], col: CRATE[k] });
-        out.push({ t: 1, x, y: g + 0.76, z, yaw: ly, s: [1.8, 0.12, 0.5], col: GOODS[kg] });
+        if (JEJU_G) jejuGoods(out, x, g + 0.7, z, ly, 1.8, 0.5, hash(x * 0.53, z * 0.71)); else out.push({ t: 1, x, y: g + 0.76, z, yaw: ly, s: [1.8, 0.12, 0.5], col: GOODS[kg] });
         rec.stalls++;
       }
     }
