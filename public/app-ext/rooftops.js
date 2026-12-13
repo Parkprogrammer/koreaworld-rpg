@@ -4,6 +4,8 @@ export default function make(__lib) {
 const { THREE, assetUrl, pointInPoly, loadGlbGeometries, createGuideSigns, createRoofBillboards, createAptNumbers, createBridgeNames, createTowerNames, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, inHeroLandmarkExclusion, J } = __lib;
 const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, atan2: Matan2 } = Math; // [BLDG-A36b,A39 atan2 추가] Math 별칭(같은 내장 함수,상수, 출력 동일, gzip 절감)
 
+// 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
+const SHADE_MONTHS = [5, 9], shadeOn = m => m >= SHADE_MONTHS[0] && m <= SHADE_MONTHS[1];
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const d2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
 const segD = (x, z, a, b, c, d) => {
@@ -274,7 +276,9 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         } else if (gen) step(!globalThis.requestAnimationFrame);
         uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
       }
-      meshes.forEach(m => m && (m.visible = !low && m.count > 0));
+      // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 접어 둠: 접힌 모습 모델이 없어 접은 철엔 숨김(단순화, 기둥 충돌은 그대로). __game.month(1~12)로 고정 가능
+      const gm = globalThis.__game?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
+      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shadeOn(gm))));
       coll.propObstacles = low ? null : obstacles;
     },
     dispose() {
