@@ -27,6 +27,7 @@ assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: 
 gu = '강남구'; assert.match(await press({ sk: 'realty', name: '역삼부동산', cat: 4, icon: '🏠' }), /약 93만 원/);
 assert.equal(await press({ sk: 'acad', name: 'OO수학학원', cat: 3, icon: '✏️' }), J.t.acadCost);
 assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋' }), J.t.dojoCost);
+assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '🧳' }), J.t.travelCost);
 // 문 닫은 날 안내: 대형마트 둘째 일요일(2026-12-13), 도서관 월요일(12-14), 동네 마트는 엶
 {
   const realNow = Date.now, text = () => all('ci-sub').map(e => e.textContent).join(' | ');

@@ -497,7 +497,7 @@ export async function createCityInteract(g) {
       // 학원, 교습소: 수강 상담 (2025 초중고 사교육비 조사, 교육부와 국가데이터처 2026-03-12: 참여 학생 월평균 초 51.2만, 중 63.2만, 고 79.3만 원)
       // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
       if (k === 'lotto') return lottoShop(c, link);
-      if (k === 'acad' || k === 'dojo') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
+      if (k === 'acad' || k === 'dojo' || k === 'travel') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
       // 부동산: 원룸 월세 시세 (J.rentRef 서울 평균 x 그 지역 집값 비 rentIdx, 모형 추정)
       if (k === 'realty') { const sd = regionSido(st.pos), R = J.rentRef, ri = sd ? RENT_BY[sd] ?? .65 : R.gangnamGu.includes(g.guAt(c.x, c.z)) ? REGIONS.gangnam.rentIdx : REGIONS.seoul.rentIdx; return show(c.icon + ' ' + c.name, '', [[T.realtyAsk, null, () => { g.toast(fmt(T.realtyRent, { v: Math.round(R.seoulMan * ri) })); return true; }]], link); }
       const mk2 = subKind(k, J, c.name), rows = k === 'bank' && !J.menu[mk2] ? [atm()] : buy(J.menu[mk2] ? mk2 : J.menu[k] ? k : 'conv', c.icon); // 우체국(post): 2026-07-01 우편요금 인상 뒤 창구 값과 ATM
