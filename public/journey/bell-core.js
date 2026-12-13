@@ -31,7 +31,7 @@ export function templeSites(heroes, toXZ) {
   return out;
 }
 // 절 표(templeSites(world-static heroLandmarks) 를 구운 것, 위도 경도 소수 5자리): 게임은 파일을 따로 받지 않음(엽서처럼 네트워크 없는 모듈).
-// tests/temple-bell.mjs 가 world-static 과 같은지 확인함. heroLandmarks 의 절이 바뀌면 이 표를 다시 구움: [id, 이름, 위도, 경도]
+// scripts/bake-temple-bell.mjs 가 만듦(npm run build 가 vite 앞에서 돌려 world-static 과 늘 맞춤, 손으로 고치지 않음): [id, 이름, 위도, 경도]
 export const TEMPLES = [
   ["eunpyeong-hanok","진관사",37.64102,126.93836],["jogyesa","조계사",37.57391,126.98182],["bongeunsa","봉은사",37.51570,127.05732],
   ["palace-temple-hwagyesa","화계사",37.63288,127.00764],["palace-temple-doseonsa","도선사",37.65523,126.98971],
@@ -73,7 +73,8 @@ export const TEMPLES = [
   ["yesan-sudeoksa-pagoda","수덕사",36.66314,126.62265],["gyeongju-bunhwangsa-pagoda","분황사",35.84083,129.23358],
   ["andong-bongjeongsa-geungnakjeon","봉정사",36.65341,128.66305],["yangyang-naksansa-uisangdae","낙산사",38.12575,128.63055],
   ["ganghwa-jeondeungsa-daeungbojeon","전등사",37.63268,126.48406],["pyeongchang-woljeongsa-pagoda","월정사",37.73168,128.59247],
-  ["suncheon-songgwangsa-daeungbojeon","송광사",35.00143,127.27564],
+  ["suncheon-songgwangsa-daeungbojeon","송광사",35.00143,127.27564],["buyeo-muryangsa-pagoda","무량사",36.31695,126.69333],
+  ["suncheon-seonamsa-seungseongyo","선암사",34.99187,127.34510],["haenam-daeheungsa-daeungbojeon","대흥사",34.47636,126.61595],
 ];
 export const templeTable = toXZ => TEMPLES.map(([id, name, la, lo]) => { const [x, z] = toXZ(la, lo); return { id, name, x, z }; });
 export function templeAt(sites, x, z) {
