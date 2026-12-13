@@ -777,6 +777,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     const inR = (o, x, z) => x >= o.x0 && x <= o.x1 && z >= o.z0 && z <= o.z1;
     const hitP = (arr, x, z) => arr.some(o => inR(o, x, z) && pip(x, z, o.pts));
     const inlandW = new Uint8Array(n * n), shoreB = new Uint8Array(n * n), lakeYG = new Float32Array(n * n); lakeYG.fill(-1e9);
+    // seaDem: OSM sea cells the DEM reads as ground of 6 m or more (lowered to 0 below); they stay water in the low-sea reclaim passes, as when they were held up
+    const seaDem = new Uint8Array(n * n);
     for (let q = 0; q < n * n; q++) if (lcRiv[q]) inlandW[q] = 1;
     const lakes = [];
     for (const m of mvts) for (const w of m.w) if (!w.sea && w.lake && !w.inter) lakes.push(w);
@@ -880,7 +882,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
             if (!hitP(w.o, wx, wz) || hitP(w.h, wx, wz)) return;
             cover[q] = 3;
             if (!w.sea) inlandW[q] = 1;
-            heights[q] = heights[q] < 6 ? 0 : heights[q] - 1.1;
+            else if (heights[q] >= 6) seaDem[q] = 1;
+            // the sea lies at 0 m: a coarse DEM over narrow harbour channels and lagoon mouths reads the banks, bridges and quays
+            // (Sokcho Cheongcho mouth 6 to 14 m, shots-1214-p/r) and held the water as a raised slab hiding the shore beyond
+            heights[q] = w.sea || heights[q] < 6 ? 0 : heights[q] - 1.1;
           });
         }
       }
@@ -919,7 +924,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         const q = jj * n + ii;
         if (!inlandW[q]) {
           const minH = shoreB[q] ? 2.25 : 2.6;
-          if ((cover[q] === 3 && heights[q] < 4.5) || heights[q] < minH) { if (cover[q] < 8) cover[q] = 0; heights[q] = Mx(minH, heights[q]); }
+          if (!seaDem[q] && ((cover[q] === 3 && heights[q] < 4.5) || heights[q] < minH)) { if (cover[q] < 8) cover[q] = 0; heights[q] = Mx(minH, heights[q]); }
           const bx = x0 + ii * cell, bz = z0 + jj * cell;
           if (bx >= b.x0 - 6 && bx <= b.x1 + 6 && bz >= b.z0 - 6 && bz <= b.z1 + 6) bltM[q] = 1;
         } else if (lcRiv[q]) {
@@ -953,7 +958,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
           if (inlandW[q]) continue;
           const wx = x0 + ii * cell, wz = z0 + jj * cell;
           const minH = shoreB[q] ? 2.25 : 2.6;
-          if (segProj(wx, wz, ax, az, bx, bz)[3] <= 900 && ((cover[q] === 3 && heights[q] < 4.5) || heights[q] < minH)) { if (cover[q] < 8) cover[q] = 0; heights[q] = Mx(minH, heights[q]); }
+          if (!seaDem[q] && segProj(wx, wz, ax, az, bx, bz)[3] <= 900 && ((cover[q] === 3 && heights[q] < 4.5) || heights[q] < minH)) { if (cover[q] < 8) cover[q] = 0; heights[q] = Mx(minH, heights[q]); }
         }
       }
     }
