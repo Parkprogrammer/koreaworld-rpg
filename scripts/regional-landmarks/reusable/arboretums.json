@@ -1,0 +1,1043 @@
+{
+  "catalog": "reusable-kr-arboretums",
+  "batch": "reusable-kr-arboretums",
+  "testFile": "tests/reusable-kr-arboretums.mjs",
+  "archetypes": [
+    {
+      "variant": "dome",
+      "id": "shared-kr-arboretum-dome",
+      "glb": "models/heroes/shared-kr-arboretum-dome.glb",
+      "manifest": "contributions/assets/shared-kr-arboretum-dome.json",
+      "triangles": 2151,
+      "bytes": 85196,
+      "drawCalls": 2,
+      "baseHeight": 18.52,
+      "minY": -6,
+      "footprint": [
+        45.9,
+        33.9
+      ]
+    },
+    {
+      "variant": "korean",
+      "id": "shared-kr-arboretum-korean",
+      "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+      "manifest": "contributions/assets/shared-kr-arboretum-korean.json",
+      "triangles": 2282,
+      "bytes": 86904,
+      "drawCalls": 2,
+      "baseHeight": 10.5,
+      "minY": -6,
+      "footprint": [
+        43.9,
+        31.9
+      ]
+    },
+    {
+      "variant": "forest",
+      "id": "shared-kr-arboretum-forest",
+      "glb": "models/heroes/shared-kr-arboretum-forest.glb",
+      "manifest": "contributions/assets/shared-kr-arboretum-forest.json",
+      "triangles": 1938,
+      "bytes": 71744,
+      "drawCalls": 2,
+      "baseHeight": 10.03,
+      "minY": -6,
+      "footprint": [
+        41.94,
+        29.9
+      ]
+    }
+  ],
+  "landmarks": [
+    {
+      "category": "arboretum",
+      "variant": "forest",
+      "hero": {
+        "id": "arboretum-gwangneung",
+        "name": "국립수목원 광릉숲",
+        "gu": "경기 포천시",
+        "lat": 37.7544,
+        "lon": 127.167,
+        "h": 10.43,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 104.39,
+      "meta": {
+        "id": "arboretum-gwangneung",
+        "r": 28,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-forest.glb",
+        "ry": 0.28,
+        "scale": 1.04,
+        "coll": [
+          [
+            -16.02,
+            2.29,
+            -11.02,
+            0.42,
+            10.43
+          ],
+          [
+            -10.71,
+            -7.18,
+            9.88,
+            12.17,
+            2.29
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.7544,
+        127.167,
+        26,
+        "수목원 국립수목원 광릉숲"
+      ],
+      "i18n": {
+        "국립수목원 광릉숲": "Korea National Arboretum Gwangneung Forest",
+        "경기 포천시": "Pocheon, Gyeonggi"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "dome",
+      "hero": {
+        "id": "arboretum-sejong",
+        "name": "국립세종수목원 사계절온실",
+        "gu": "세종특별자치시",
+        "lat": 36.4981,
+        "lon": 127.2816,
+        "h": 19.63,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 25.16,
+      "meta": {
+        "id": "arboretum-sejong",
+        "r": 32,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-dome.glb",
+        "ry": -0.18,
+        "scale": 1.06,
+        "coll": [
+          [
+            -12.51,
+            12.51,
+            -12.93,
+            4.66,
+            19.63
+          ],
+          [
+            -18.44,
+            -12.08,
+            -7.84,
+            -0.64,
+            6.63
+          ],
+          [
+            12.08,
+            18.44,
+            -7.84,
+            -0.64,
+            6.63
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        36.4981,
+        127.2816,
+        26,
+        "수목원 국립세종수목원 사계절온실"
+      ],
+      "i18n": {
+        "국립세종수목원 사계절온실": "Sejong National Arboretum Four Seasons Conservatory",
+        "세종특별자치시": "Sejong Special Self-Governing City"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "forest",
+      "hero": {
+        "id": "arboretum-baekdudaegan",
+        "name": "국립백두대간수목원",
+        "gu": "경북 봉화군",
+        "lat": 36.9896,
+        "lon": 128.795,
+        "h": 10.53,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 790.83,
+      "meta": {
+        "id": "arboretum-baekdudaegan",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-forest.glb",
+        "ry": 0.72,
+        "scale": 1.05,
+        "coll": [
+          [
+            -16.17,
+            2.31,
+            -11.13,
+            0.42,
+            10.53
+          ],
+          [
+            -10.82,
+            -7.25,
+            9.97,
+            12.29,
+            2.31
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        36.9896,
+        128.795,
+        26,
+        "수목원 국립백두대간수목원"
+      ],
+      "i18n": {
+        "국립백두대간수목원": "Baekdudaegan National Arboretum",
+        "경북 봉화군": "Bonghwa, Gyeongbuk"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "korean",
+      "hero": {
+        "id": "arboretum-morning-calm",
+        "name": "가평 아침고요수목원",
+        "gu": "경기 가평군",
+        "lat": 37.7438,
+        "lon": 127.3527,
+        "h": 10.92,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 204.07,
+      "meta": {
+        "id": "arboretum-morning-calm",
+        "r": 30,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+        "ry": -0.42,
+        "scale": 1.04,
+        "coll": [
+          [
+            -13.52,
+            -0.62,
+            -12.58,
+            -2.6,
+            10.92
+          ],
+          [
+            -21.01,
+            0.52,
+            -14.66,
+            -14.04,
+            1.98
+          ],
+          [
+            5.1,
+            21.01,
+            -14.66,
+            -14.04,
+            1.98
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.7438,
+        127.3527,
+        26,
+        "수목원 가평 아침고요수목원"
+      ],
+      "i18n": {
+        "가평 아침고요수목원": "The Garden of Morning Calm",
+        "경기 가평군": "Gapyeong, Gyeonggi"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "forest",
+      "hero": {
+        "id": "arboretum-chollipo",
+        "name": "태안 천리포수목원",
+        "gu": "충남 태안군",
+        "lat": 36.7988,
+        "lon": 126.1506,
+        "h": 9.83,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 20.7,
+      "meta": {
+        "id": "arboretum-chollipo",
+        "r": 27,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-forest.glb",
+        "ry": -1.15,
+        "scale": 0.98,
+        "coll": [
+          [
+            -15.09,
+            2.16,
+            -10.39,
+            0.39,
+            9.83
+          ],
+          [
+            -10.09,
+            -6.76,
+            9.31,
+            11.47,
+            2.16
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        36.7988,
+        126.1506,
+        26,
+        "수목원 태안 천리포수목원"
+      ],
+      "i18n": {
+        "태안 천리포수목원": "Chollipo Arboretum",
+        "충남 태안군": "Taean, Chungnam"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "korean",
+      "hero": {
+        "id": "arboretum-daegu",
+        "name": "대구수목원",
+        "gu": "대구 달서구",
+        "lat": 35.8006,
+        "lon": 128.5229,
+        "h": 10.5,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 80.98,
+      "meta": {
+        "id": "arboretum-daegu",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+        "ry": 0.54,
+        "scale": 1,
+        "coll": [
+          [
+            -13,
+            -0.6,
+            -12.1,
+            -2.5,
+            10.5
+          ],
+          [
+            -20.2,
+            0.5,
+            -14.1,
+            -13.5,
+            1.9
+          ],
+          [
+            4.9,
+            20.2,
+            -14.1,
+            -13.5,
+            1.9
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.8006,
+        128.5229,
+        26,
+        "수목원 대구수목원"
+      ],
+      "i18n": {
+        "대구수목원": "Daegu Arboretum",
+        "대구 달서구": "Dalseo-gu, Daegu"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "dome",
+      "hero": {
+        "id": "arboretum-hanbat",
+        "name": "대전 한밭수목원 열대식물원",
+        "gu": "대전 서구",
+        "lat": 36.3694,
+        "lon": 127.3881,
+        "h": 18.52,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 42.79,
+      "meta": {
+        "id": "arboretum-hanbat",
+        "r": 30,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-dome.glb",
+        "ry": 0.08,
+        "scale": 1,
+        "coll": [
+          [
+            -11.8,
+            11.8,
+            -12.2,
+            4.4,
+            18.52
+          ],
+          [
+            -17.4,
+            -11.4,
+            -7.4,
+            -0.6,
+            6.25
+          ],
+          [
+            11.4,
+            17.4,
+            -7.4,
+            -0.6,
+            6.25
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        36.3694,
+        127.3881,
+        26,
+        "수목원 대전 한밭수목원 열대식물원"
+      ],
+      "i18n": {
+        "대전 한밭수목원 열대식물원": "Hanbat Arboretum Tropical Conservatory",
+        "대전 서구": "Seo-gu, Daejeon"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "korean",
+      "hero": {
+        "id": "arboretum-jeonju",
+        "name": "전주수목원",
+        "gu": "전북 전주시",
+        "lat": 35.8705,
+        "lon": 127.0554,
+        "h": 10.5,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 25.59,
+      "meta": {
+        "id": "arboretum-jeonju",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+        "ry": -0.68,
+        "scale": 1,
+        "coll": [
+          [
+            -13,
+            -0.6,
+            -12.1,
+            -2.5,
+            10.5
+          ],
+          [
+            -20.2,
+            0.5,
+            -14.1,
+            -13.5,
+            1.9
+          ],
+          [
+            4.9,
+            20.2,
+            -14.1,
+            -13.5,
+            1.9
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.8705,
+        127.0554,
+        26,
+        "수목원 전주수목원"
+      ],
+      "i18n": {
+        "전주수목원": "Jeonju Arboretum",
+        "전북 전주시": "Jeonju, Jeonbuk"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "dome",
+      "hero": {
+        "id": "arboretum-wando",
+        "name": "완도수목원 아열대온실",
+        "gu": "전남 완도군",
+        "lat": 34.3612,
+        "lon": 126.6979,
+        "h": 17.78,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 217.2,
+      "meta": {
+        "id": "arboretum-wando",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-dome.glb",
+        "ry": 1.32,
+        "scale": 0.96,
+        "coll": [
+          [
+            -11.33,
+            11.33,
+            -11.71,
+            4.22,
+            17.78
+          ],
+          [
+            -16.7,
+            -10.94,
+            -7.1,
+            -0.58,
+            6
+          ],
+          [
+            10.94,
+            16.7,
+            -7.1,
+            -0.58,
+            6
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        34.3612,
+        126.6979,
+        26,
+        "수목원 완도수목원 아열대온실"
+      ],
+      "i18n": {
+        "완도수목원 아열대온실": "Wando Arboretum Subtropical Conservatory",
+        "전남 완도군": "Wando, Jeonnam"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "dome",
+      "hero": {
+        "id": "arboretum-geoje-jungle",
+        "name": "거제식물원 정글돔",
+        "gu": "경남 거제시",
+        "lat": 34.8473,
+        "lon": 128.5835,
+        "h": 18.89,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 0.1,
+      "meta": {
+        "id": "arboretum-geoje-jungle",
+        "r": 31,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-dome.glb",
+        "ry": -0.94,
+        "scale": 1.02,
+        "coll": [
+          [
+            -12.04,
+            12.04,
+            -12.44,
+            4.49,
+            18.89
+          ],
+          [
+            -17.75,
+            -11.63,
+            -7.55,
+            -0.61,
+            6.38
+          ],
+          [
+            11.63,
+            17.75,
+            -7.55,
+            -0.61,
+            6.38
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        34.8473,
+        128.5835,
+        26,
+        "수목원 거제식물원 정글돔"
+      ],
+      "i18n": {
+        "거제식물원 정글돔": "Geoje Botanical Garden Jungle Dome",
+        "경남 거제시": "Geoje, Gyeongnam"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "forest",
+      "hero": {
+        "id": "arboretum-halla",
+        "name": "제주 한라수목원",
+        "gu": "제주 제주시",
+        "lat": 33.4698,
+        "lon": 126.4932,
+        "h": 10.03,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 180.91,
+      "meta": {
+        "id": "arboretum-halla",
+        "r": 27,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-forest.glb",
+        "ry": 2.08,
+        "scale": 1,
+        "coll": [
+          [
+            -15.4,
+            2.2,
+            -10.6,
+            0.4,
+            10.03
+          ],
+          [
+            -10.3,
+            -6.9,
+            9.5,
+            11.7,
+            2.2
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        33.4698,
+        126.4932,
+        26,
+        "수목원 제주 한라수목원"
+      ],
+      "i18n": {
+        "제주 한라수목원": "Halla Arboretum",
+        "제주 제주시": "Jeju City, Jeju"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "dome",
+      "hero": {
+        "id": "arboretum-yeomiji",
+        "name": "제주 여미지식물원 온실",
+        "gu": "제주 서귀포시",
+        "lat": 33.2535,
+        "lon": 126.415,
+        "h": 19.26,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 92.43,
+      "meta": {
+        "id": "arboretum-yeomiji",
+        "r": 31,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-dome.glb",
+        "ry": 0.45,
+        "scale": 1.04,
+        "coll": [
+          [
+            -12.27,
+            12.27,
+            -12.69,
+            4.58,
+            19.26
+          ],
+          [
+            -18.1,
+            -11.86,
+            -7.7,
+            -0.62,
+            6.5
+          ],
+          [
+            11.86,
+            18.1,
+            -7.7,
+            -0.62,
+            6.5
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        33.2535,
+        126.415,
+        26,
+        "수목원 제주 여미지식물원 온실"
+      ],
+      "i18n": {
+        "제주 여미지식물원 온실": "Yeomiji Botanical Garden Conservatory",
+        "제주 서귀포시": "Seogwipo, Jeju"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "korean",
+      "hero": {
+        "id": "arboretum-jade-garden",
+        "name": "춘천 제이드가든 수목원",
+        "gu": "강원 춘천시",
+        "lat": 37.8321,
+        "lon": 127.5416,
+        "h": 10.29,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 140.73,
+      "meta": {
+        "id": "arboretum-jade-garden",
+        "r": 28,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+        "ry": 1.18,
+        "scale": 0.98,
+        "coll": [
+          [
+            -12.74,
+            -0.59,
+            -11.86,
+            -2.45,
+            10.29
+          ],
+          [
+            -19.8,
+            0.49,
+            -13.82,
+            -13.23,
+            1.86
+          ],
+          [
+            4.8,
+            19.8,
+            -13.82,
+            -13.23,
+            1.86
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.8321,
+        127.5416,
+        26,
+        "수목원 춘천 제이드가든 수목원"
+      ],
+      "i18n": {
+        "춘천 제이드가든 수목원": "Jade Garden Arboretum",
+        "강원 춘천시": "Chuncheon, Gangwon"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "korean",
+      "hero": {
+        "id": "arboretum-gyeongnam",
+        "name": "경상남도수목원",
+        "gu": "경남 진주시",
+        "lat": 35.161,
+        "lon": 128.2921,
+        "h": 10.71,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 33.94,
+      "meta": {
+        "id": "arboretum-gyeongnam",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+        "ry": -1.45,
+        "scale": 1.02,
+        "coll": [
+          [
+            -13.26,
+            -0.61,
+            -12.34,
+            -2.55,
+            10.71
+          ],
+          [
+            -20.6,
+            0.51,
+            -14.38,
+            -13.77,
+            1.94
+          ],
+          [
+            5,
+            20.6,
+            -14.38,
+            -13.77,
+            1.94
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.161,
+        128.2921,
+        26,
+        "수목원 경상남도수목원"
+      ],
+      "i18n": {
+        "경상남도수목원": "Gyeongsangnam-do Arboretum",
+        "경남 진주시": "Jinju, Gyeongnam"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "forest",
+      "hero": {
+        "id": "arboretum-hwadam",
+        "name": "광주 화담숲 수목원",
+        "gu": "경기 광주시",
+        "lat": 37.3367,
+        "lon": 127.2917,
+        "h": 10.43,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 188.1,
+      "meta": {
+        "id": "arboretum-hwadam",
+        "r": 28,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-forest.glb",
+        "ry": -0.32,
+        "scale": 1.04,
+        "coll": [
+          [
+            -16.02,
+            2.29,
+            -11.02,
+            0.42,
+            10.43
+          ],
+          [
+            -10.71,
+            -7.18,
+            9.88,
+            12.17,
+            2.29
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.3367,
+        127.2917,
+        26,
+        "수목원 광주 화담숲 수목원"
+      ],
+      "i18n": {
+        "광주 화담숲 수목원": "Hwadam Botanic Garden",
+        "경기 광주시": "Gwangju, Gyeonggi"
+      }
+    },
+    {
+      "category": "arboretum",
+      "variant": "korean",
+      "hero": {
+        "id": "arboretum-hantaek",
+        "name": "용인 한택식물원",
+        "gu": "경기 용인시",
+        "lat": 37.0942,
+        "lon": 127.4054,
+        "h": 10.29,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 133.14,
+      "meta": {
+        "id": "arboretum-hantaek",
+        "r": 28,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-arboretum-korean.glb",
+        "ry": 2.64,
+        "scale": 0.98,
+        "coll": [
+          [
+            -12.74,
+            -0.59,
+            -11.86,
+            -2.45,
+            10.29
+          ],
+          [
+            -19.8,
+            0.49,
+            -13.82,
+            -13.23,
+            1.86
+          ],
+          [
+            4.8,
+            19.8,
+            -13.82,
+            -13.23,
+            1.86
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.0942,
+        127.4054,
+        26,
+        "수목원 용인 한택식물원"
+      ],
+      "i18n": {
+        "용인 한택식물원": "Hantaek Botanical Garden",
+        "경기 용인시": "Yongin, Gyeonggi"
+      }
+    }
+  ]
+}
