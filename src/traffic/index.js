@@ -2834,13 +2834,15 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     let dn = TM.todDens?.[globalThis.__game?.env?.tod] ?? 1;
     // [BLDG-B] Seoul on Saturdays, Sundays and public holidays: the same weekend road curve as the regional cities (RX.RUSH_SHARE_WE,
     //   estimated) over the weekday one at this hour scales the time of day density (quiet weekend mornings, fuller afternoons)
-    if (!krN && RX?.weekdayNow) { const wd = RX.weekdayNow(); if (wd === 0 || wd === 6) { const H = globalThis.__game?.hour ?? RX.TOD_HOUR?.[globalThis.__game?.env?.tod] ?? 12.5; dn *= RX.rushDensity(H, wd) / Mmax(0.05, RX.rushDensity(H)); } }
-    // 서울 밤: 'night' 조명 값(.58)은 20시부터 새벽까지 하나라 3시에도 20시만큼 차가 있었다. 게임 시각(__game.hour, 없으면 게임 시계)이
-    //   있으면 지방과 같은 시간 곡선(RX.rushDensity, 추정)으로 20.2시 대비 비를 곱하고(1 이하), 지방처럼 늦은 밤 택시, 화물 몫(nightShare)을 씀
+    if (!krN && RX?.weekdayNow) { const wd = RX.weekdayNow(); if (wd === 0 || wd === 6) { const H = globalThis.__game?.hour ?? globalThis.__game?.clockH?.() ?? RX.TOD_HOUR?.[globalThis.__game?.env?.tod] ?? 12.5; dn *= RX.rushDensity(H, wd) / Mmax(0.05, RX.rushDensity(H)); } }
+    // 서울 시각: 조명 시간대 값(todDens: 밤 .58은 20시부터 새벽까지, 아침 1은 6시부터 10시까지 하나)을 게임 시각(__game.hour, 없으면 게임
+    //   시계)으로 나눔: 지방과 같은 시간 곡선(RX.rushDensity, 추정)의 그 시간대 대표 시각(TOD_HOUR) 대비 비를 곱하고 1을 넘지 않음. 새벽 3시는
+    //   밤 9시보다 훨씬 한산, 아침 6시는 8시보다 한산. 지방처럼 늦은 밤 택시, 화물 몫(nightShare)도 씀
     sNight = false;
-    if (!krN && globalThis.__game?.env?.tod === 'night' && RX?.rushDensity) { const H = globalThis.__game?.hour ?? globalThis.__game?.clockH?.(); if (Number.isFinite(H)) { dn *= Mmin(1, RX.rushDensity(H) / Mmax(0.05, RX.rushDensity(RX.TOD_HOUR?.night ?? 20.2))); sNight = true; } }
+    const tod0 = globalThis.__game?.env?.tod, sH = globalThis.__game?.hour ?? globalThis.__game?.clockH?.();
+    if (!krN && RX?.rushDensity && Number.isFinite(sH) && RX.TOD_HOUR?.[tod0] != null) { dn = Mmin(1, dn * RX.rushDensity(sH) / Mmax(0.05, RX.rushDensity(RX.TOD_HOUR[tod0]))); sNight = true; }
     // 서울 수능일 아침: 10시 출근으로 늦은 출근 흐름 (regional.js suneungH, 추정)
-    if (!krN && RX?.suneungDay?.()) { const H = globalThis.__game?.hour ?? RX.TOD_HOUR?.[globalThis.__game?.env?.tod] ?? 12.5; dn *= RX.rushDensity(H, 3, true) / Mmax(0.05, RX.rushDensity(H, 3, false)); }
+    if (!krN && RX?.suneungDay?.()) { const H = globalThis.__game?.hour ?? globalThis.__game?.clockH?.() ?? RX.TOD_HOUR?.[globalThis.__game?.env?.tod] ?? 12.5; dn *= RX.rushDensity(H, 3, true) / Mmax(0.05, RX.rushDensity(H, 3, false)); }
     // [BLDG-B] regional cities: density by in-game hour (traffic-ext/regional.js rushDensity): __game.hour (debug override), else the
     // citizens' life clock, else the hour of the lighting preset
     const wd = krN ? RX?.weekdayNow?.() : undefined;
