@@ -242,6 +242,12 @@
    "들어가기"
   ],
   [
+   "mart",
+   "^(이마트|홈플러스|롯데마트|롯데슈퍼|코스트코|트레이더스|GS더프레시|하나로마트)|마트$|슈퍼마켓|식자재",
+   "🛒",
+   "장보기"
+  ],
+  [
    "bank",
    "은행|새마을금고|신협|우체국|ATM",
    "🏦",
@@ -393,6 +399,14 @@
   ]
  ],
  "menu": {
+  "mart": [
+   ["계란 한 판(30구)", 8000, "eat"],
+   ["라면 5개 묶음", 4500, "eat"],
+   ["우유 1L", 3000, "eat"],
+   ["두부 한 모", 1500, "eat"],
+   ["사과 한 봉지", 10000, "eat"],
+   ["쌀 10kg", 35000, "eat"]
+  ],
   "conv": [
    [
     "삼각김밥",
@@ -784,6 +798,14 @@
  },
  "byName": {
   "note": "간판 분류는 같아도 영업시간이 다른 곳: 분류 -> [[이름 조각, 시간 분류]]. 우체국은 우편 창구 평일 9~18시, 토, 일, 공휴일 휴무 (은행 창구 9~16시와 다름). 찜질방과 셀프 빨래방(코인 세탁)은 대부분 24시간, 정기 휴무 없음 (흔한 모습, 추정). 대학병원, 종합병원, 의료원은 응급실이 24시간 (응급의료기관, 외래 시간과 따로)",
+  "mart": [
+   ["이마트", "martBig"],
+   ["홈플러스", "martBig"],
+   ["롯데마트", "martBig"],
+   ["롯데슈퍼", "martBig"],
+   ["트레이더스", "martBig"],
+   ["GS더프레시", "martBig"]
+  ],
   "bank": [["우체국", "post"]],
   "bath": [["찜질", "jjim"]],
   "laundry": [["빨래방", "coin"], ["코인", "coin"]],
@@ -794,6 +816,8 @@
    9,
    18
   ],
+  "mart": [9, 23],
+  "martBig": [10, 24],
   "jjim": [
    0,
    24
@@ -895,7 +919,8 @@
    21
   ]
  },
- "openDay": { "sat": { "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "lunar": { "food": null, "noodle": null, "meat": null, "snack": null, "hair": null, "cloth": null, "book": null, "flower": null, "pub": null, "chicken": [16, 24], "bakery": [9, 18], "cafe": [10, 20] } },
+ "openDay": { "sat": { "bank": null, "post": null, "hosp": [9, 13], "pharm": [9, 17], "laundry": [8, 18] }, "rest": { "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "lunar": { "martBig": null,
+   "food": null, "noodle": null, "meat": null, "snack": null, "hair": null, "cloth": null, "book": null, "flower": null, "pub": null, "chicken": [16, 24], "bakery": [9, 18], "cafe": [10, 20] } },
  "taxiSpeed": { "note": "택시 타는 데 걸리는 시간의 도로 속도(km/h): 서울시 2024 차량 통행속도(평일 22.0, 휴일 24.1, 평일 출근 7~9시 22.8, 퇴근 18~20시 19.9). 토요일은 휴일 값, 지방 도시도 서울 값(단순화)", "wd": 22.0, "rest": 24.1, "peak": [[7, 9, 22.8], [18, 20, 19.9]] },
  "taxi": [
   [
@@ -994,6 +1019,7 @@
   "closed": "🔒 지금은 영업 시간이 아니에요 ({a}시~{b}시)",
   "closedDay": "🔒 오늘은 문을 열지 않는 날이에요 (평일 {a}시~{b}시)",
   "closedLunch": "🔒 점심시간이에요 ({a}시~{b}시)",
+  "closedMart": "🔒 오늘은 대형마트 의무휴업일이에요 (둘째, 넷째 일요일, 다른 날 {a}시~{b}시)",
   "closedWeekly": "🔒 오늘은 정기 휴무일이에요 (다른 날 {a}시~{b}시)",
   "closedBreak": "🔒 브레이크 타임이에요 ({a}시~{b}시), 저녁 장사 준비 중",
   "subwayOff": "🌙 지하철 운행이 끝났어요. 첫차는 {a}, 막차는 보통 {b} 전후예요.",
@@ -1227,6 +1253,7 @@
  },
  "near": {
   "conv": "편의점",
+  "mart": "마트",
   "cafe": "카페",
   "bakery": "베이커리",
   "pharm": "약국",

@@ -46,10 +46,18 @@ export function weeklyOff(k, id, t = Date.now(), g = globalThis.__game?.weekday)
 export const NIGHT_OFF = { conv: { share: 0.2, h: [7, 24] } };
 // 같은 간판 분류 안에서 시간이 다른 곳 (J.byName: 분류 -> [[이름 조각, 시간 분류]]): 은행 분류의 우체국은 우편 창구 시간(post)
 export const subKind = (k, J, id = '') => (id && J?.byName?.[k]?.find(([w]) => id.split('@')[0].includes(w))?.[1]) || k;
+// 대형마트, 준대규모점포(기업형 슈퍼) 의무휴업(유통산업발전법 12조의2): 한 달 두 번, 대부분 시군구가 둘째, 넷째 일요일 (몇 곳은 평일로
+// 바꿨으나 시군구별 표가 없어 모두 일요일, 추정). 영업시간 제한 0~10시는 J.open.martBig. __game.weekday로 요일을 고정하면 몇째 주인지 몰라 false
+export const MART_OFF = { kinds: ['martBig'], weeks: [2, 4], wd: 0 };
+export function martOff(k, t = Date.now(), g = globalThis.__game?.weekday) {
+  if (!MART_OFF.kinds.includes(k) || Number.isInteger(g)) return false;
+  const d = kstDate(t); return d.wd === MART_OFF.wd && MART_OFF.weeks.includes(Math.ceil(d.d / 7));
+}
 export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.weekday) {
   k = subKind(k, J, id);
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
+  if (martOff(k, t, g)) return null;
   if (NIGHT_OFF[k] && id && fnv(id + ':24') < NIGHT_OFF[k].share) return NIGHT_OFF[k].h;
   const m = lunarDay(t) && J?.openDay?.lunar;
   if (m && Object.prototype.hasOwnProperty.call(m, k)) return m[k];
