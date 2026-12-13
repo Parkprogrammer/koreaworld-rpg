@@ -31,5 +31,22 @@ body:has(#quest-modal[style*="flex"]) #ui-coach.open { opacity: 0; pointer-event
 /* 접근성(journey 접근성 패스): 단추가 all: unset 이라 키보드 초점이 안 보였음. 초점 고리 #ffd36b(배경 대비 10:1 이상), 메뉴의 UI 크기(--uiz)를 따라 J 창 크기 */
 #quest-modal button:focus-visible { outline: 2px solid #ffd36b; outline-offset: 2px; }
 body.ui-z #quest-modal .qpanel { zoom: var(--uiz); width: min(760px, calc(94vw / var(--uiz, 1))); max-height: calc(84vh / var(--uiz, 1)); }
+@media (max-width: 580px), (max-height: 500px) {
+  #quest-modal .qpanel, body.ui-z #quest-modal .qpanel { padding: 12px; gap: 9px; max-height: calc(93dvh / var(--uiz, 1)); overflow: auto; }
+  #quest-modal .qhdr { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; }
+  #quest-modal .qhdr > div { display: contents; }
+  #quest-modal .qhdr h2 { font-size: 14px; line-height: 1.25; }
+  #quest-modal .qhdr .qclose { grid-area: 1 / 2; padding: 8px; font-size: 12px; }
+  #quest-modal .qstats { grid-column: 1 / -1; line-height: 1.35; font-size: 12px; }
+  #quest-modal .qtabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 5px; }
+  #quest-modal .qtabs button { box-sizing: border-box; padding: 4px; font-size: 12px; min-height: 34px; line-height: 1.2; border-radius: 10px; text-align: center; }
+  #quest-modal .qbody { min-height: 110px; grid-template-columns: repeat(auto-fill, minmax(min(220px,100%), 1fr)); }
+  #quest-modal .qcard button { padding: 8px 10px; min-height: 20px; text-align: center; }
+}
+@media (max-height: 500px) {
+  #quest-modal .qbody { align-items: start; }
+  #quest-modal .qtabs { display: flex; flex-wrap: nowrap; overflow-x: auto; flex: none; padding: 4px; }
+  #quest-modal .qtabs button { flex: none; padding-inline: 10px; }
+}
 /* 여정 안내 탭 키 표시(public/journey/guide-core.js sectionHtml): 글자 #0b0f16 / 바탕 #ffd36b 13.5:1 */
 #quest-modal .qcard kbd { display: inline-block; min-width: 1.4em; padding: 0 6px; margin: 2px 0; border-radius: 5px; background: #ffd36b; color: #0b0f16; font: 800 12px system-ui, sans-serif; line-height: 1.6; text-align: center; }
