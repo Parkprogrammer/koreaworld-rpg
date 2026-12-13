@@ -1,6 +1,7 @@
 // 쌓인 눈(실황 snow_depth)은 눈이 그친 맑은 날에도 땅을 덮는다: setWeatherPbr 눈 값, 하늘(weather.snow)은 그대로
 // 비가 그친 뒤 땅은 3시간에 걸쳐 마른다(hourly rain 지난 3시간): setWeatherPbr 물기, 교통과 하늘의 비(weather.wet)는 그대로
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { createWeatherSystem } from '../src/weather.js';
 globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
@@ -33,5 +34,11 @@ assert.ok(Math.abs(W.wetCover - .8 * (1 - dh / 3)) < 0.01, `wetCover ${W.wetCove
 assert.equal(W.wet, 0, '교통, 하늘의 비는 없음'); assert.ok(Math.abs(pw.at(-1) - W.wetCover) < 1e-9, '땅은 젖음');
 HR.v = { time: HR.v.time, rain: [0, 0, 0, 0, 0] }; await W.syncLiveWeather(globalThis.fetch, P); W.update(0.5, P, 'noon');
 assert.equal(W.wetCover, 0, '지난 3시간 비 없음');
+// 안개(실황 코드 45): foggy, 차 전조등(traffic todN)이 낮에도 켜짐. 미세먼지 haze는 안개 아님
+NOW.v = { ...NOW.v, weather_code: 45 }; await W.syncLiveWeather(globalThis.fetch, P);
+assert.equal(W.mode, 'haze'); assert.equal(W.foggy, true, '안개');
+W.setWeather('haze', true); assert.equal(W.foggy, false, '고른 미세먼지 haze는 안개 아님');
+W.setWeather('clear', true, false, true); assert.equal(W.foggy, false, 'haze 아니면 안개 아님');
+assert.match(fs.readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8'), /rain\|snow\/\.test\(g\?\.weather\?\.mode\) \|\| g\?\.weather\?\.foggy \? 0\.3/, '전조등: 비, 눈, 안개');
 console.log('snow-cover OK');
 process.exit(0);
