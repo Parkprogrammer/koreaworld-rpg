@@ -32,3 +32,14 @@ const lu = JSON.parse(fs.readFileSync(new URL('../public/data/life-ui.json', imp
 assert.ok(en[lu.t.bodyPay], 'bodyPay en');
 assert.match(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), /m\.gross \? ' ' \+ fill\(T\.bodyPay, \{ g: w\(m\.gross\), a: w\(m\.ins\), t: w\(m\.tax\) \}\)/);
 console.log('paycheck OK');
+// 국민연금 기준소득월액 상하한은 7월 고시마다 (2025-07 637만, 2026-07 659만, 하한 40만, 41만)
+{
+  const { npBaseAt } = await import('../public/lib/kr-paycheck.js');
+  const jun = Date.parse('2026-06-15T12:00:00+09:00'), jul = Date.parse('2026-07-15T12:00:00+09:00');
+  assert.deepEqual(npBaseAt(jun).slice(1), [400000, 6370000]); assert.deepEqual(npBaseAt(jul).slice(1), [410000, 6590000]);
+  const npJ = (g, t) => takeHome(g, t).ins - Math.round(g * (.03595 + .004724 + .009));
+  assert.ok(Math.abs(npJ(8e6, jun) - 6370000 * .0475) <= 1 && Math.abs(npJ(8e6, jul) - 6590000 * .0475) <= 1, '상한 고시 따라');
+  assert.ok(Math.abs(npJ(3e5, jul) - 410000 * .0475) <= 1, '하한 아래 월급도 하한으로');
+  assert.equal(takeHome(0, jul).ins, 0);
+  console.log('paycheck np base OK');
+}
