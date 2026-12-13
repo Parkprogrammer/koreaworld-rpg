@@ -43,12 +43,14 @@ try {
     const T = await load('npc/templates'), { ui } = T;
     core.setNpcTemplates(T);
     const { k: NK, id: NID, t: NT } = (await load('streamer-shaders')).ui.npc;
-    const npc = (await load('npc/seoul-citizens')).citizens.find(n => n.age >= 19 && n.districtShort === '마포구');
-    npc.plan = (await load('npc/routines')).plans[npc.uuid];
+    const {citizens} = await load('npc/seoul-citizens'), {plans,rel} = await load('npc/routines');
+    const friends = ['신혜란','이준엽'].map(name => citizens.find(n => n.displayName === name && n.districtShort === '마포구'));
+    const [npc,friend] = friends;
+    for (const n of friends) Object.assign(n,{plan:plans[n.uuid],rel:rel[n.uuid]});
     const here = npc.anchors.home, actor = { npc, x: 1, y: 0, z: 0, activity: 'lunch_local', target: here };
     const toX = lon => (lon - here.lon)*88100, toZ = lat => (here.lat - lat)*111000;
     const pos = { x:0, y:0, z:0 };
-    const S = { active: [actor], crowd: [], citizens: [npc], curGu: npc.districtShort, lastPX: 0, lastPZ: 0, speedMult: 1 };
+    const S = { active: [actor], crowd: [], citizens: friends, curGu: npc.districtShort, lastPX: 0, lastPZ: 0, speedMult: 1 };
     const drawerEl = document.getElementById('npc-drawer'), el = id => document.getElementById('ni-' + id);
     const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: citizenMemory() });
     const noop = () => {};
@@ -58,13 +60,24 @@ try {
       ...core, S, T, ui, NK, NID, NT, social, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap: new Map(), pAff: new Map(),
       H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
       cls: (e, k, v) => e.classList.toggle(k, !!v), setOpen: v => drawerEl.classList.toggle('open', S.open = v),
-      getMem: () => memory, getKey: () => '', actIds: () => [npc.uuid], findAg: () => actor, findNpc: () => npc,
+      getMem: () => memory, getKey: () => '', actIds: () => [npc.uuid],
+      findAg: id => id === npc.uuid ? actor : null, findNpc: id => friends.find(n => n.uuid === id),
+      swFor: n => ({target:n.anchors.leisure,activity:'lunch_local'}),
       st: { pos }, toX, toZ, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
       effH: () => 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
       noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
       saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
     });
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.followFriend = () => {
+      const r = destinations(friend), p = r.later.walk;
+      social.journal = citizenMemory(JSON.parse(JSON.stringify(social.journal.snapshot())));
+      Object.assign(pos,{x:toX(p.lon),z:toZ(p.lat)});
+      const event = social.journal.apply({type:'outing',id:friend.uuid,action:'arrive',at:++window.at,
+        origin:r.first.key,kind:p.kind,pin:p.key,place:p.label});
+      drawer.openDrawer();
+      return event;
+    };
     window.shareNews = () => {
       const friend = {...npc,uuid:'neighbour',rel:[[npc.uuid,'f',.8]]};
       social.injectTopic(friend,'주말 장터',{now:++window.at});
@@ -163,6 +176,8 @@ try {
   assert.match(await replies.last().innerText(), /기타/);
   await quick.filter({hasText:'산책이 좋았어요'}).tap();
   await replies.nth(17).waitFor();
+  assert.match(await replies.last().innerText(), /이준엽 씨/);
+  assert.equal(await quick.first().innerText(),'이준엽 씨에게 묻기');
   assert.match(await spot.innerText(), /연남동 경의선숲길/);
   await quick.filter({hasText:'처음 추천한 곳으로'}).tap();
   await replies.nth(18).waitFor();
@@ -203,6 +218,27 @@ try {
   await page.evaluate(() => window.meet(61000));
   await replies.nth(27).waitFor();
   assert.match(await replies.last().innerText(), /파이팅/);
+  const originalPin = await spot.innerText();
+  assert.match(originalPin,/홍대 걷고싶은거리/); // the outing on the day of the promise
+  await quick.filter({hasText:'이준엽 씨에게 묻기'}).tap();
+  await replies.filter({hasText:'연남동 카페 골목'}).waitFor();
+  assert.match(await page.locator('#ni-pick option:checked').innerText(),/이준엽/);
+  assert.match(await page.locator('#ni-chat .npc-msg.user').last().innerText(),/숲길.*그다음엔/);
+  assert.match(await spot.innerText(),/연남동 카페 골목.*길안내/);
+  await quick.filter({hasText:'홍대입구 쪽으로'}).tap();
+  await replies.filter({hasText:'홍대입구 쪽으로 다시'}).waitFor();
+  assert.match(await spot.innerText(),/홍대입구 길안내/);
+  await quick.filter({hasText:'카페 골목 쪽으로'}).tap();
+  await replies.filter({hasText:'카페 골목 쪽으로 다시'}).waitFor();
+  assert.deepEqual(await page.evaluate(() => window.followFriend()),{first:false});
+  await replies.filter({hasText:'카페 골목까지'}).waitFor();
+  assert.match(await spot.innerText(),/카페 골목 도착/);
+  assert.ok(await spot.isDisabled());
+  await page.evaluate(() => window.meet(61000));
+  assert.equal(await spot.innerText(),originalPin);
+  await page.evaluate(() => window.arrive('first'));
+  await replies.filter({hasText:'전에 좋다고 하신 연남동 경의선숲길'}).last().waitFor();
+  await page.locator('#ni-spot').filter({hasText:'연남동 경의선숲길'}).waitFor();
   assert.deepEqual(errors, []);
   console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, passenger and rumour follow-up');
 

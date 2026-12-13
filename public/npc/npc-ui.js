@@ -1,7 +1,7 @@
 import { greetingWitness, sawGreeting } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
-import { destinations, selectedStop, outingReplies, outingTurn } from './outing.js';
+import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel } from './outing.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
@@ -26,7 +26,7 @@ export function create(X) {
     S, T, ui, social, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
     hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap,
     pAff, actIds, findAg, findNpc, noOcc, occOf, todOf, effW, effH, destFor, swFor, setNav, track, closeDrawer, setOpen, bump,
-    stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia,
+    stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, atWalkingStop = d => d <= 38, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia,
   } = X;
   // 지방 말씨 줄 모양(npc/dialect.js)
   if (D?.head?.appendChild && !D.getElementById?.('npc-dia-css')) { const s = D.createElement('style'); s.id = 'npc-dia-css'; s.textContent = DIALECT_CSS; D.head.appendChild(s); }
@@ -55,11 +55,11 @@ export function create(X) {
       Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5 ? actor : null;
   }
   // Keep the ordinary conversation starters and their scroll position between ticks.
-  let replies, lastOuting, lastRoute, lastRumour;
+  let replies, lastOuting, lastRoute, lastRumour, lastJournal;
   const distanceTo = p => p && st?.pos && toX && toZ ?
     Math.hypot(toX(p.lon)-st.pos.x,toZ(p.lat)-st.pos.z) : Infinity;
   const atStop = (stop,route,o) => !!stop && o?.origin === route.first.key &&
-    o.visited === stop.label && distanceTo(stop) <= 38;
+    o.visited === stop.label && atWalkingStop(distanceTo(stop));
   function render(q = '', ctxIn) {
     if (!ui || !S.open) return;
     const RD = ui.rd, at = social.activeTopic;
@@ -94,15 +94,27 @@ export function create(X) {
       const options = promise && near ? promiseReplies(promise,now,S.curGu) : undefined;
       const rumour = rumourReplies(news,near && S.curGu);
       const outing = onS ? null : person?.outing;
-      if (options !== replies || outing !== lastOuting || route !== lastRoute || rumour !== lastRumour) {
+      if (options !== replies || outing !== lastOuting || route !== lastRoute || rumour !== lastRumour ||
+          lastJournal !== social.journal) {
+        lastJournal = social.journal;
         replies = options; lastOuting = outing; lastRoute = route; lastRumour = rumour;
         const away = outingReplies(route,outing);
+        const invite = !onS && friendWalk(n,lastJournal,findNpc,true);
+        const offer = !onS && friendWalk(n,lastJournal,findNpc);
+        if (offer && !away.includes(offer.question)) away.unshift(offer.question);
+        const ask = invite && `${invite.friend.displayName} 씨에게 묻기`;
+        if (ask) away.unshift(ask);
         const starters = options && (promiseState(promise,now) !== 'kept' || promise.at >= outing?.at)
           ? [...options, ...away] : [...away, ...(options || [])];
         if (rumour) starters.push(...rumour);
         if (stop && !onS) starters.push(RD.sAsk);
         starters.push(...ui.st);
-        H('st', starters.map(s => f(14,[esc(s)])).join(''));
+        H('st', starters.map(s => {
+          if (s === ask) return `<button type="button" data-walk-friend>${esc(s)}</button>`;
+          if (s === offer?.question) return `<button type="button" data-walk-here>${esc(s)}</button>`;
+          const label = directionLabel(route,outing,s);
+          return label ? `<button type="button" data-walk-to="${esc(s)}">${esc(label)}</button>` : f(14,[esc(s)]);
+        }).join(''));
         el('st').scrollLeft = 0;
       }
       if (hint) lines.unshift(hint);
@@ -135,6 +147,17 @@ export function create(X) {
     () => { S.rainShock = !S.rainShock; st?.pos && refreshActive(st.pos.x, st.pos.z, todOf(), effW()); onToast?.(f(5, [S.rainShock ? 'ON' : 'OFF'])); render(); },
     () => { if (onlineHour() != null) return; S.speedMult = S.speedMult < 10 ? 10 : S.speedMult < 60 ? 60 : 1; S.simClockH = S.speedMult > 1 ? effH() : null; render(); }];
   drawerEl.onclick = ({ target: t }) => {
+    if (t.dataset?.walkTo) return void sendUtterance(t.dataset.walkTo);
+    if (t.hasAttribute?.('data-walk-here') && S.sel) {
+      const offer = friendWalk(S.sel,social.journal,findNpc);
+      if (offer) void sendUtterance(offer.request,false,offer);
+      return;
+    }
+    if (t.hasAttribute?.('data-walk-friend') && S.sel) {
+      const invite = friendWalk(S.sel,social.journal,findNpc,true);
+      if (invite) openDrawer(invite.friend.uuid,invite);
+      return;
+    }
     const nd = t.closest?.(NID[9]); if (nd) return void selectCitizen(findNpc(nd.dataset.u));
     const idx = NK.indexOf(t.id?.slice(3));
     if (t === drawerEl) closeDrawer(); else if (t.id === 'ni-live') liveAs(S.sel); else if (idx >= 0 && idx < 7) actF[idx](); else if (t.tagName === 'BUTTON' && t.closest(NID[8])) void sendUtterance(t.textContent);
@@ -325,7 +348,7 @@ export function create(X) {
     return s.p.lonely && k === 1 ? SY.say(n, 'thanks', lv) : '';
   }
 
-  async function sendUtterance(text, met) {
+  async function sendUtterance(text, met, invite) {
     if (!S.sel || S.disposed) return;
     const journal = social.journal, now = Date.now(), district = S.curGu;
     const n = S.sel, c = ctxFor(n), ir = interFor(n), ms = getMem(n), msgs = chatMap.get(n.uuid) || [];
@@ -333,11 +356,15 @@ export function create(X) {
     const news = journal.heard(n.uuid,now);
     const actor = (history?.visits || history?.cheer || news?.hops) && nearbyAdult(n);
     const route = destinations(n);
-    const trip = outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
-      atStop(selectedStop(route,history?.outing),route,history?.outing));
+    const trip = invite ? askFriend(text,invite) :
+      outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
+        atStop(selectedStop(route,history?.outing),route,history?.outing)) ||
+      (text !== ui.gr && askFriend(text,friendWalk(n,journal,findNpc)));
     if (trip && trip.action !== 'notice') {
       const next = trip.kind || trip.action;
-      const d = distanceTo(next ? route[next] : selectedStop(route,history?.outing));
+      const d = distanceTo(trip.action === 'askFriend' ? route.later[trip.kind] :
+        next === 'detour' ? selectedStop(route,{...history.outing,next}) :
+        next ? route[next] : selectedStop(route,history?.outing));
       if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
     }
     const promise = promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
@@ -348,7 +375,7 @@ export function create(X) {
     // A neighbour who knows our greeting can open the exchange. Don't put
     // the default small talk in the player's mouth, especially on a quiet wave.
     const initiated = text === ui.gr && turn;
-    if (!initiated) msgs.push({ r: 1, t: text });
+    if (!initiated) msgs.push({ r: 1, t: directionLabel(route,history?.outing,text) || text });
     chatMap.set(n.uuid, msgs); render(text, c);
     const sy = SY || await syP(), si = sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
@@ -367,8 +394,16 @@ export function create(X) {
     const recall = !res.injectionDetected && si !== 'pol' && answer;
     let reply = recall;
     if (recall && trip?.action) {
-      if (!journal.apply({type:'outing',id:n.uuid,at:now,action:trip.action,origin:route.first.key,kind:trip.kind,pin:trip.pin})) reply = '';
-      else if (S.ride?.m && S.ride.n.uuid === n.uuid && trip.action !== 'notice') setNav(0);
+      if (!journal.apply({type:'outing',id:n.uuid,at:now,action:trip.action,origin:route.first.key,
+          kind:trip.kind,pin:trip.pin,start:trip.start,to:trip.to})) reply = '';
+      else {
+        if (trip.action === 'prefer') {
+          const intro = friendWalk(n,journal,findNpc,true);
+          if (intro) reply += ` 그다음 길은 제 친구 ${intro.friend.displayName} 씨에게도 물어보세요.`;
+        }
+        if (trip.action === 'askFriend') S.outingHost = n;
+        if (S.ride?.m && S.ride.n.uuid === n.uuid && trip.action !== 'notice') setNav(0);
+      }
     } else if (recall && turn?.rumour) {
       const r = turn.news;
       if (S.curGu !== district || !nearbyAdult(n) || !journal.apply({type:'rumour',action:turn.rumour,
@@ -398,16 +433,17 @@ export function create(X) {
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: n.uuid, n: n.displayName } })); // 나의 생활(public/life)
   }
 
-  function selectCitizen(n) {
+  function selectCitizen(n,invite) {
     if (!n) return;
     S.sel = n; track(n); el(NK[7]).value = n.uuid;
+    if (invite && invite.friend.uuid === n.uuid) return void sendUtterance(invite.request,false,invite);
     const cm = chatMap.get(n.uuid), person = social.journal.recall(n.uuid), now = Date.now();
     const witness = sawGreeting(person,S.curGu,now) && nearbyAdult(n);
     if (!witness && !person?.outing?.fresh && cm?.some(m => !m.o) && now-(person?.last || 0)<60000) return render();
     if (!cm) chatMap.set(n.uuid, []);
     void sendUtterance(ui.gr, !!cm?.length);
   }
-  function openDrawer(uuid) {
+  function openDrawer(uuid,invite) {
     if (S.disposed || !S.citizens.length) return false;
     D.exitPointerLock?.();
     const loc = poolFor(st?.pos.x || 0, st?.pos.z || 0, S.curGu)[1];
@@ -415,7 +451,7 @@ export function create(X) {
     const t = (uuid && findNpc(uuid)) || (pending && host) || S.nearest?.npc || S.active[0]?.npc || loc[0] || S.citizens[0], m = new Map();
     for (const c of [t,host, ...S.active.map(a => a.npc), ...loc, ...S.citizens]) if (c && m.size < 24 && !m.has(c.uuid)) m.set(c.uuid, c);
     H(NK[7], [...m.values()].map(c => f(12, [c.uuid, esc(c.displayName), c.districtShort, findAg(c.uuid) ? ui.rd.near : ''])).join(''));
-    setOpen(true); bump(0); show(promptEl, 0); show(bub, 0); selectCitizen(t); return true;
+    setOpen(true); bump(0); show(promptEl, 0); show(bub, 0); selectCitizen(t,invite); return true;
   }
   const topics = T.soc.tp;
   drawerEl.innerHTML = fmtTpl(ui.dh, [ui.ir.map((x, i) => f(13, [i, x.label])).join(''), ui.st.map(s => f(14, [s])).join(''), esc(topics[0] || ''), topics.map(t => f(13, [esc(t), ''])).join(''), cfg.model, cfg.endpoint]);

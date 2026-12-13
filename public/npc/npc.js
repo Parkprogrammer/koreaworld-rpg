@@ -1023,6 +1023,13 @@ export function createNpcManager(
     if (ride.html !== html) tickerEl.innerHTML = ride.html = html;
     cls(tickerEl,'show',1);
   }
+  // The drawer and the arrival event must agree even for a previous visit.
+  // A bus passenger remains a grounded walker in the movement system.
+  function atWalkingStop(distance, p = st?.pos, ground) {
+    return distance <= 38 && !!p && !guestOnly && (!st || st.mode === 'walk') &&
+      !st?.inCar && st?.onGround !== false && !globalThis.__game?.traffic?.riding &&
+      (abs(p.y - (ground ?? heightAt(p.x,p.z))) <= 1.5 || abs(p.y - swA(p.x,p.z)) <= 1.5);
+  }
   function update(dt, playerPos, tod = NK[24], wMode = NK[25]) {
     if (disposed || !ready || !slots.size) return;
     if ((restT -= dt) < 0) { restT = 20; restSync(); }
@@ -1062,11 +1069,7 @@ export function createNpcManager(
     if (ride) {
       const d = d2(ride.x, ride.z, px, pz), { m, ag: ra, n, l } = ride;
       if (!m && ra && (ra.ab = !!st?.inCar)) { ra.x = px; ra.z = pz; if (kmh > 98 && (ride.cd -= dt) <= 0) { ride.cd = 18; onToast?.(RD.fast[+(n.age < 55)]); } }
-      // Bus passengers are grounded walkers in the movement system. A trip
-      // counts only after getting off, on the terrain or a raised sidewalk.
-      if (m ? d <= 38 && walking && !st?.inCar && st?.onGround !== false &&
-          !globalThis.__game?.traffic?.riding &&
-          (abs(playerPos.y - py) <= 1.5 || abs(playerPos.y - swA(px,pz)) <= 1.5) : d <= 32) {
+      if (m ? atWalkingStop(d,playerPos,py) : d <= 32) {
         const [k0, k1, k2] = RD.sk;
         if (!m && ra) {
           const hit = nearestChainAt(sidewalks.active(tx0, tz0).flatMap(nt => nt.chs), px, pz, 48), sp = hit && sampleChain(hit[0], hit[1], ra.hs0, [], 0);
@@ -1466,7 +1469,7 @@ export function createNpcManager(
       S, T, coll, ui, social, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
       hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap,
       pAff, actIds, findAg, findNpc, noOcc, occOf, todOf, effW, effH, destFor, swFor, setNav, track, closeDrawer, setOpen, bump,
-      stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia: () => curDia,
+      stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, atWalkingStop, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia: () => curDia,
     }), e => console.warn('[npc-ui] off', e.message));
     const ba = pack.boneAnimation || {}, i16 = ba.enc === 'd240z' ? unz(bBuf) : new Int16Array(bBuf), f32 = new Float32Array(i16.length), qs = ba.quantScale || 2048;
     for (let i = 0; i < i16.length; i++) f32[i] = i16[i] / qs;
