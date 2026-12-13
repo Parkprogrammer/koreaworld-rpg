@@ -11,6 +11,7 @@
 //  5) 차 따라가기: IDM(Intelligent Driver Model, Treiber, Hennecke, Helbing 2000). 기준 경로 띠 안의 차,보행자와 1,2초 뒤 예측 위치까지 본다.
 //  6) 제어: pure pursuit 조향(곡률을 이 게임 차량 모델의 조향각으로 바꿈), 가속도 요구를 가속,제동 페달로 바꾸고 저크를 제한한다.
 // 수치(편안한 가속 1.6 m/s², 감속 2.2 m/s², 횡가속 2.4 m/s², 차간 시간 1.3초)는 도심 운전 연구에서 흔한 범위로 고른 추정값이다.
+import { dayType } from '../lib/shop-hours.js';
 
 // 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
 // 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
@@ -159,11 +160,11 @@ export function createAutopilot(X) {
   }
   const fitLane = (e, l) => { const r = laneRange(e); return max(r[0], min(r[1], l)); };
   // 버스전용차로(data/bus-lane-roads.json, scripts/build-bus-lane-roads.mjs, 서울 OA-22396): 중앙 버스차로(맨 왼쪽 차로)는 들어가지 않고,
-  // 가로변 버스차로(맨 오른쪽)는 출퇴근 시간(게임 시간대 아침,저녁. 요일,구간별 시간은 자료가 없어 평일 07~10시, 17~21시로 추정)에 우회전,도착 직전에만 쓴다.
+  // 가로변 버스차로(맨 오른쪽)는 출퇴근 시간(게임 시간대 아침,저녁. 요일,구간별 시간은 자료가 없어 평일 07~10시, 17~21시로 추정)에 우회전,도착 직전에만 쓴다. 토, 일, 공휴일(lib/shop-hours.js dayType)에는 가로변 버스차로 시간제가 쉬어 일반 차로처럼 쓴다.
   let BL = null;
   fetch(new URL('../data/bus-lane-roads.json', import.meta.url)).then(r => r.json()).then(j => { const R = globalThis.__game?.manifest?.mapRoads; if (!R || R.length === j.n) BL = j.v; }, () => {});
   const busOf = e => (BL && e.ri >= 0 && e.ri < BL.length ? +BL[e.ri] : 0);
-  const busRush = () => { const t = globalThis.__game?.env?.tod; return t === 'morning' || t === 'sunset'; };
+  const busRush = () => { const t = globalThis.__game?.env?.tod; return (t === 'morning' || t === 'sunset') && dayType() === 'wd'; }; // 가로변 버스차로는 평일만 (토, 일, 공휴일은 일반 차로)
   // 차로 l 이 버스차로라 못 쓰면 옆 일반 차로로. turnR: 우회전,도착 직전이라 가로변 버스차로를 써도 된다.
   function busFit(e, l, turnR) {
     const n = X.laneCount(e), b = busOf(e);
