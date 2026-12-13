@@ -146,9 +146,9 @@ function snapStop(st, edges, edgeBuckets, e0) {
       const id = ids[i];
       if (id < e0) continue;
       const e = edges[id];
-      if (e.L < 25 || e.dead) continue;
-      const radius = Mmin(20,e.w*.5+9), reach = e.L*.5+radius;
-      if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach) continue;
+      const reach = e.L*.5+20;
+      if (Mabs(x-e.mx)>reach || Mabs(z-e.mz)>reach || e.L<25 || e.dead) continue;
+      const radius = Mmin(20,e.w*.5+9);
       const P = e.pts;
       for (let j=0; j+3<P.length; j+=2) {
         const dx = P[j+2]-P[j], dz = P[j+3]-P[j+1];
@@ -161,6 +161,52 @@ function snapStop(st, edges, edgeBuckets, e0) {
     }
   }
   return be && [be,bs];
+}
+
+// Directed Dijkstra, capped at 4 km. Share the search code across streamed
+// graph rebuilds, but keep distances and visit stamps local to each plan.
+function busPath(a, b, heap) {
+  const { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
+  if (a === b) return [];
+  const stamp = ++heap.stamp;
+  seen[a.v - base] = stamp; dist[a.v - base] = 0;
+  let count = 1;
+  costs[0] = 0; ids[0] = a.v;
+  while (count) {
+    const d = costs[0], u = ids[0];
+    if (u === b.u) {
+      const o = [];
+      for (let n = u; n !== a.v; ) { const e = edges[prev[n - base]]; o.push(e); n = e.u; }
+      return o.reverse();
+    }
+    const last = costs[--count], idLast = ids[count];
+    let i = 0;
+    while (2 * i + 1 < count) {
+      let child = 2 * i + 1;
+      if (child + 1 < count && costs[child + 1] < costs[child]) child++;
+      if (last <= costs[child]) break;
+      costs[i] = costs[child]; ids[i] = ids[child]; i = child;
+    }
+    costs[i] = last; ids[i] = idLast;
+    if (d > dist[u - base]) continue;
+    const next = nodes[u]?.[3];
+    if (!next) continue;
+    for (let k = 0; k < next.length; k++) {
+      const id = next[k];
+      const e = edges[id]; if (!e || e.dead || id < e0) continue;
+      const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
+      if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
+      seen[v] = stamp; dist[v] = nd; prev[v] = id;
+      let j = count++;
+      while (j) {
+        const parent = (j - 1) >> 1;
+        if (costs[parent] <= nd) break;
+        costs[j] = costs[parent]; ids[j] = ids[parent]; j = parent;
+      }
+      costs[j] = nd; ids[j] = e.v;
+    }
+  }
+  return null;
 }
 
 export function planRegionalBuses(graph, e0, xs) {
@@ -200,48 +246,8 @@ export function planRegionalBuses(graph, e0, xs) {
   // heap stores numbers in parallel so relaxing a road does not allocate a pair.
   const size = nodes.length - base, dist = new Float64Array(size), prev = new Int32Array(size);
   const seen = new Uint32Array(size), costs = new Float64Array(edges.length-e0+1), ids = new Int32Array(costs.length);
-  let stamp = 0;
-  const path = (a, b) => {
-    if (a === b) return [];
-    stamp++;
-    seen[a.v - base] = stamp; dist[a.v - base] = 0;
-    let count = 1;
-    costs[0] = 0; ids[0] = a.v;
-    while (count) {
-      const d = costs[0], u = ids[0];
-      if (u === b.u) {
-        const o = [];
-        for (let n = u; n !== a.v; ) { const e = edges[prev[n - base]]; o.push(e); n = e.u; }
-        return o.reverse();
-      }
-      const last = costs[--count], idLast = ids[count];
-      let i = 0;
-      while (2 * i + 1 < count) {
-        let child = 2 * i + 1;
-        if (child + 1 < count && costs[child + 1] < costs[child]) child++;
-        if (last <= costs[child]) break;
-        costs[i] = costs[child]; ids[i] = ids[child]; i = child;
-      }
-      costs[i] = last; ids[i] = idLast;
-      if (d > dist[u - base]) continue;
-      const next = nodes[u]?.[3];
-      for (let k = 0; k < next?.length; k++) {
-        const id = next[k];
-        const e = edges[id]; if (!e || e.dead || id < e0) continue;
-        const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
-        if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
-        seen[v] = stamp; dist[v] = nd; prev[v] = id;
-        let j = count++;
-        while (j) {
-          const parent = (j - 1) >> 1;
-          if (costs[parent] <= nd) break;
-          costs[j] = costs[parent]; ids[j] = ids[parent]; j = parent;
-        }
-        costs[j] = nd; ids[j] = e.v;
-      }
-    }
-    return null;
-  };
+  const heap = { seen, dist, prev, costs, ids, base, edges, nodes, e0, stamp: 0 };
+  const path = (a,b) => busPath(a,b,heap);
   // a stop with no directed path from the previous kept stop (one-way pairs, a stop on a dead-end spur, the path cap) is skipped
   // instead of dropping the whole route
   const addRoute = (no, list, est) => {
