@@ -4,7 +4,7 @@
 const TJS = 'https://cdn.jsdelivr.net/npm/@huggingface/transformers@4.3.2/+esm';
 let gen = null, cur = '', busy = Promise.resolve();
 
-const clean = s => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/g, '').replace(/\s+/g, ' ').trim();
+const clean = s => String(s || '').replace(/<think>[\s\S]*?(<\/think>|$)/gi, '').replace(/[\u2013\u2014\u00B7]/g, ',').replace(/\s+/g, ' ').trim();
 
 async function load(model) {
   if (gen && cur === model) return;
@@ -27,9 +27,12 @@ async function load(model) {
   cur = model;
 }
 
-async function chat({ messages, max_tokens = 140, temperature = .6 }) {
+async function chat({ messages, max_tokens = 140, temperature = .6 } = {}) {
+  if (!gen) throw Error('not_loaded');
+  const maxNew = Number.isFinite(max_tokens) ? Math.max(16, Math.min(200, Math.floor(max_tokens))) : 140;
+  const temp = Number.isFinite(temperature) ? Math.max(.1, Math.min(1.5, temperature)) : .6;
   const out = await gen(messages, {
-    max_new_tokens: Math.min(200, max_tokens), do_sample: true, temperature: Math.max(.1, temperature), top_p: .9,
+    max_new_tokens: maxNew, do_sample: true, temperature: temp, top_p: .9,
     repetition_penalty: 1.1, tokenizer_encode_kwargs: { enable_thinking: false },
   });
   const g = out?.[0]?.generated_text;
