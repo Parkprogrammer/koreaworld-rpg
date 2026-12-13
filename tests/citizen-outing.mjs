@@ -67,6 +67,19 @@ for (const bad of [{at:99},{at:NaN},{origin:origin+1},{action:'__proto__'},{id:'
   assert.equal(m.apply({...arrival,action:'walk',...bad}),null);
 assert.equal(m.apply({...arrival,action:'walk'}).next,'walk');
 const saved = JSON.parse(JSON.stringify(m.snapshot()));
+// Another neighbor's greeting can reach the same resident between trips.
+// Saving or spending that wave must not erase the route, or vice versa.
+const shared = structuredClone(saved);
+shared.people[0].cheer = {place:'마포구',at:100,tie:'friend'};
+const bothMemories = citizenMemory(shared);
+const wave = {type:'waveBack',id,place:'마포구',at:60100};
+assert.equal(bothMemories.apply(wave).tie,'friend');
+assert.equal(selectedStop(route,bothMemories.recall(id).outing).kind,'walk');
+bothMemories.apply({...arrival,at:60200,kind:'walk',place:route.walk.label});
+const resumed = citizenMemory(bothMemories.snapshot());
+assert.equal(resumed.recall(id).outing.visited,route.walk.label);
+assert.equal(resumed.recall(id).cheer.waved,true);
+assert.equal(resumed.apply({...wave,at:60300}),null);
 const again = citizenMemory(saved);
 assert.equal(selectedStop(route,again.recall(id).outing).label,route.walk.label);
 assert.equal(again.apply({...arrival,kind:'walk',place:route.walk.label}).first,false);
