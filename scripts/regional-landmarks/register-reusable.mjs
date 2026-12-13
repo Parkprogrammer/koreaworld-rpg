@@ -107,9 +107,12 @@ function main() {
     }
   }
 
+  const stringifyPreserveNegZero = (obj, space) =>
+    JSON.stringify(obj, (_k, v) => (Object.is(v, -0) ? '__NEG_ZERO__' : v), space).replaceAll('"__NEG_ZERO__"', '-0');
+
   fs.writeFileSync(path.join(ROOT, 'public/data/world-static.json'), JSON.stringify(ws, null, 2) + '\n');
   // Strictly 1-line JSON for landmarks-meta.json (required by T3.01:landmarks-meta-one-line)
-  fs.writeFileSync(path.join(ROOT, 'public/data/landmarks-meta.json'), JSON.stringify(lm));
+  fs.writeFileSync(path.join(ROOT, 'public/data/landmarks-meta.json'), stringifyPreserveNegZero(lm));
   fs.writeFileSync(path.join(ROOT, 'public/data/landmark-tree-clear.json'), JSON.stringify(tc, null, 2) + '\n');
   fs.writeFileSync(path.join(ROOT, 'public/i18n/en.json'), JSON.stringify(en, null, 2) + '\n');
   fs.writeFileSync(path.join(ROOT, 'package.json'), JSON.stringify(pkg, null, 2) + '\n');
