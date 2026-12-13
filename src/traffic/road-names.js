@@ -65,6 +65,26 @@ export function pickRoadName(R, x, z, yaw, maxD = 45) {
   return { ko: nm[0], en: nm[1], num, inc: vx * ax + vz * az > 0 };
 }
 
+// [BLDG-B] forward-direction plate (앞쪽 방향용 도로명판, a plate type of the Korean road name sign rules: the road continuing ahead).
+// Regional fallback when no named road crosses the arm: the nearest named road within maxD m running across the arm (along the approach,
+// align <= 0.45), so a junction whose side road has no name in the data (OSM: unnamed minor roads and paths by Gangneung station,
+// gpu-a shots-1214-p) names the road the signal stands on rather than showing no plate. { ko, en, num: 0, inc, ahead: 1 } or null
+export function pickRoadAhead(R, x, z, yaw, maxD = 30) {
+  if (!R) return null;
+  const ax = Math.cos(yaw), az = -Math.sin(yaw), gx = Math.floor(x / CELL), gz = Math.floor(z / CELL), S = R.segs;
+  let best = -1, bestD = maxD;
+  for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) for (const s of R.grid.get((gx + dx) * 65536 + gz + dz) || []) {
+    if (R.skip?.[S[s * 6 + 4]]) continue;
+    const o = s * 6, x0 = S[o], z0 = S[o + 1], vx = S[o + 2] - x0, vz = S[o + 3] - z0, L2 = vx * vx + vz * vz, L = Math.sqrt(L2);
+    if (!(L > 0) || Math.abs(vx * ax + vz * az) / L > 0.45) continue;
+    const t = Math.max(0, Math.min(1, ((x - x0) * vx + (z - z0) * vz) / L2)), d = Math.hypot(x - x0 - vx * t, z - z0 - vz * t);
+    if (d < bestD) { bestD = d; best = s; }
+  }
+  if (best < 0) return null;
+  const o = best * 6, nm = R.names[S[o + 4]];
+  return { ko: nm[0], en: nm[1], num: 0, inc: true, ahead: 1 };
+}
+
 // 표시용 번호 쌍: 기초번호는 왼쪽 홀수,오른쪽 짝수라 교차점의 짝수 번호를 기준으로 양쪽 방향 번호를 냅니다.
 export function signNumbers(r) {
   if (!r?.num) return null;

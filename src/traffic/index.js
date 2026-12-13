@@ -16,7 +16,7 @@ import { warmHidden } from '../zero-hitch.js';
 import { assetUrl, pointInPoly, fmt, segProj } from '../streamer.js';
 import { loadTransitPoints, TRANSIT_KIND } from '../transit-points.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { parseRoadNames, pickRoadName, signNumbers } from './road-names.js';
+import { parseRoadNames, pickRoadName, pickRoadAhead, signNumbers } from './road-names.js';
 import { CHUNK_SIZE } from '../chunk-format.js';
 import { wanted, honk, siren, lifeText } from './street-life.js';
 import { createBreakables } from './breakables.js';
@@ -1970,7 +1970,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         // nothing: the fallback below picks the nearest of the 64 Seoul arterials at any distance, and its fixed cell can hold a name
         // drawn earlier in Seoul (gpu-a 1213-t: Daegu Beomeo showed 남부순환로, Gwangju Sangmu 관악로28길)
         const reg = !manifest.chunks?.[`${Mfloor(mx / CHUNK_SIZE)},${Mfloor(mz / CHUNK_SIZE)}`];
-        const rn = reg ? pickRoadName(streamer?.korea?.roadNamesAt?.(mx, mz) || null, mx, mz, yaw) : roadNames ? pickRoadName(rnAt(mx, mz), mx, mz, yaw) : null;
+        //   With no named road across the arm, the road ahead (road-names.js pickRoadAhead, a forward-direction plate)
+        const kR = reg ? streamer?.korea?.roadNamesAt?.(mx, mz) || null : null;
+        const rn = reg ? pickRoadName(kR, mx, mz, yaw) || pickRoadAhead(kR, mx, mz, yaw) : roadNames ? pickRoadName(rnAt(mx, mz), mx, mz, yaw) : null;
         let hide = false;
         if (rn) {
           const nums = !reg && rnAt(mx, mz).numbers ? signNumbers(rn) : null;

@@ -77,6 +77,21 @@ export const LATE_PED = 0.35;
 // fronts (strolls after dinner, the busiest time 19 to 22; weekend afternoons). Not measured
 // PROM_MIX: the outdoor mix a promenade chain counts with (the chunk's own mix from its residents is lower on a beach front), estimated
 export const PROM_D = [-1.2, 0.4], PROM_PIECE = 120, PROM_STEP = 3, PROM_V = 0.5, PROM_MIX = 1.6;
+// [BLDG-B] Sea walk attractions visited all day (gpu-a shots-1214-p: the Odongdo causeway, Yeosu, had 0 citizens around at 13:00 on a
+// Friday and walkers only in the evening; a beach front is busiest after dinner, but a walk out to a tourist island is walked all day).
+// On the promenade chains within an attraction's radius (full weight, fading over ATTR_FADE m) the hour weight is the larger of the
+// promenade curve and ATTR_DAY (x ATTR_WE on a weekend). [name, lat, lon, radius m]: Odongdo from the causeway's land end to the island
+// (src/korea-stream.js PED_WAYS 61958321). ESTIMATED shape and size (no visitor counts).
+export const ATTR_WALKS = [['Odongdo', 34.7440, 127.7600, 600]];
+export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 5, 5, 4.5, 3.5, 2.5, 1.5, 1.2, 1, 1], ATTR_WE = 1.2, ATTR_FADE = 300;
+// the attraction weight (0..1) at world (x, z); O: the manifest origin
+export function attrW(x, z, O) {
+  let w = 0;
+  for (const [, la, lo, r] of ATTR_WALKS) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  return w > 0 ? w : 0;
+}
+// the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
+export const promHourW = (h, we, aw = 0) => { const i = ((Math.floor(h) % 24) + 24) % 24, p = (we ? PROM_WE : PROM_WD)[i]; return aw > 0 ? Math.max(p, p + (ATTR_DAY[i] * (we ? ATTR_WE : 1) - p) * aw) : p; };
 export const PROM_WD = [1, 1, 1, 1, 1, 1, 1.2, 1.2, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.6, 2.2, 3, 3.4, 2.6, 1.8, 1.2];
 export const PROM_WE = [1, 1, 1, 1, 1, 1, 1.2, 1.3, 1.3, 1.4, 1.6, 1.8, 1.9, 2, 2.1, 2.1, 2.1, 2.2, 2.6, 3.2, 3.4, 2.8, 2, 1.4];
 // lines: [{ P: [[x, z]...], water }] (props/promenades.js linesOf, without the rivers); cs: the chunk size; ok(x, z): a walkable point;

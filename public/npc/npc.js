@@ -569,7 +569,9 @@ export function createNpcManager(
     // the chunk (its own residents) and x the promenade hour multiplier (regional-crowd.js PROM_WD, PROM_WE) at the real hour
     const promW = (net, ws, tot) => {
       if (!promM || !net.chs.some(c => c.pr)) return [ws, tot];
-      const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24] * max(1, promM.PROM_MIX / max(.05, cm));
+      // [BLDG-B] x the attraction day curve on sea walks visited all day (regional-crowd.js ATTR_WALKS, promHourW; net.aw once per net)
+      if (net.aw === undefined) net.aw = promM.attrW && manifest?.origin ? promM.attrW(mid(net.tx), mid(net.tz), manifest.origin) : 0;
+      const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (promM.promHourW ? promM.promHourW(h, wkEnd, net.aw) : (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24]) * max(1, promM.PROM_MIX / max(.05, cm));
       const w = ws.map((v, i) => (net.chs[i].pr ? v * k : v));
       return [w, w.reduce((a, b) => a + b, 0)];
     };
