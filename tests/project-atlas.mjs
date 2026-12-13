@@ -1,0 +1,77 @@
+// Run after python3 scripts/project-atlas/render.py. No browser or network required.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+
+const read = file => readFileSync(new URL('../' + file, import.meta.url));
+const json = file => JSON.parse(read(file));
+const hero = new Map(json('public/data/world-static.json').heroLandmarks.map(m => [m.id, m]));
+const models = json('public/data/landmarks-meta.json').meta
+  .map(m => m.inline ? m : { ...hero.get(m.id), ...m })
+  .sort((a, b) => b.lat - a.lat || a.lon - b.lon);
+assert.equal(new Set(models.map(m => m.id)).size, models.length);
+const translations = { ...json('public/i18n/en.json'), ...json('scripts/project-atlas/labels.json') };
+const names = new Set(), duplicates = new Set();
+for (const { name } of models) {
+  if (names.has(name)) duplicates.add(name);
+  names.add(name);
+}
+const script = read('public/project/atlas.js').toString();
+const [, en, ko] = script.match(/const names = english \? (.+) : (.+);/);
+const columns = Number(script.match(/const cols = (\d+);/)[1]);
+const rows = Math.ceil(models.length / columns);
+for (const [english, labels] of [[true, JSON.parse(en)], [false, JSON.parse(ko)]]) {
+  const translate = text => english ? translations[text] : text;
+  assert.equal(labels.length, models.length, 'Publish one tile for each placed model');
+  assert.equal(new Set(labels).size, models.length, 'Disambiguate same-name sites');
+  models.forEach(({ name, gu, id }, i) => {
+    const district = duplicates.has(name) ? ' (' + translate(gu) + ')' : '';
+    assert.equal(labels[i], translate(name) + district, id);
+    if (english) assert.doesNotMatch(labels[i], /[가-힣]|undefined/, id);
+  });
+  // Exercise the actual component, including setup order and the last partial row.
+  const sheet = {
+    clientWidth: columns, clientHeight: rows,
+    setAttribute(k, v) { this[k] = v; },
+    getBoundingClientRect() { return { left: 0, top: 0, width: columns, height: rows }; },
+  };
+  const parts = { '#sheet': sheet, '#sample': { style: {} }, '#mark': { style: {} },
+    '#lens': { style: {}, offsetWidth: 4, offsetHeight: 4 }, strong: {} };
+  const document = { documentElement: { lang: english ? 'en' : 'ko' }, currentScript: { src: 'atlas.js' } };
+  class HTMLElement {
+    attachShadow() { return { querySelector: sel => parts[sel] }; }
+  }
+  const customElements = { define(tag, Component) { new Component().connectedCallback(); } };
+  runInNewContext(script, { document, HTMLElement, customElements });
+  assert.equal(sheet['aria-valuetext'], labels[0]);
+  const key = key => sheet.onkeydown({ key, preventDefault() {}, stopPropagation() {} });
+  key('End');
+  assert.equal(sheet['aria-valuetext'], labels.at(-1));
+  key('ArrowUp');
+  assert.equal(sheet['aria-valuetext'], labels.at(-1 - columns));
+  const hover = i => sheet.onpointermove({ pointerType: 'mouse', clientX: i % columns + .5, clientY: Math.floor(i / columns) + .5 });
+  hover(labels.length - 1);
+  assert.equal(parts.strong.textContent, labels.at(-1));
+  hover(labels.length);
+  assert.ok(parts['#lens'].hidden, 'End of grid must not show an unrelated model');
+}
+
+const version = createHash('sha256').update(script);
+for (const [file, size] of [['landmarks-full', 160], ['landmarks', 60]]) {
+  const image = read('public/project/img/' + file + '.webp');
+  version.update(image);
+  // Canvas WebP uses VP8X with a color profile or a plain VP8 frame.
+  const extended = image.toString('ascii', 12, 16) === 'VP8X';
+  const width = extended ? image.readUIntLE(24, 3) + 1 : image.readUInt16LE(26) & 0x3fff;
+  const height = extended ? image.readUIntLE(27, 3) + 1 : image.readUInt16LE(28) & 0x3fff;
+  assert.deepEqual([width, height], [columns * size, rows * size], file);
+}
+const stamp = version.digest('hex').slice(0, 12);
+for (const file of ['index.html', 'tour.html']) {
+  const html = read('public/project/' + file).toString();
+  const counts = Array.from(html.matchAll(/ data-atlas-count>(\d+)/g), m => Number(m[1]));
+  assert.deepEqual(counts, Array(3).fill(models.length), file);
+  assert.ok(html.includes('atlas.js?v=' + stamp), 'Refresh the atlas version in ' + file);
+}
+console.log('Atlas verified', models.length, 'models,', columns, 'x', rows, 'tiles, EN and KO');

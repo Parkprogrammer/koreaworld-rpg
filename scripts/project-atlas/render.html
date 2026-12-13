@@ -11,48 +11,98 @@ const scene=new T.Scene(),cam=new T.OrthographicCamera(-1,1,1,-1,.01,10000)
 const sun=new T.DirectionalLight(0xffeee1,2.4)
 sun.position.set(-4,7,4)
 scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
+const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
+// Look towards the detailed sides of the plaza and stream frontage models.
+const views={'the-plaza-seoul':[.38,.57,-1],'donga-media-center':[-.52,.57,.85],'youngpoong-jonggak':[-.6,.57,.8]}
+// Aisles with continuous roofs and paved plazas already have a clear silhouette.
+const wholeStreets=new Set(['gwangjang-street','mangwon-street','ddp-street','seoul-station-street','lotte-mall-street','coex-street'])
+// Roadside fittings can span over a kilometre. Frame a real cluster of stalls,
+// lamps or signs instead of shrinking every post to a fraction of one pixel.
+function streetDetail(bounds,pts) {
+ const bins=new Map()
+ for(let i=0;i<pts.length;i+=2){
+   const x=pts[i],y=pts[i+1]
+   const key=Math.floor((x-bounds.min.x)/4)+','+Math.floor((y-bounds.min.y)/4)
+   if(!bins.has(key))bins.set(key,{x:0,y:0,n:0})
+   const bin=bins.get(key)
+   bin.x+=x;bin.y+=y;bin.n++
+ }
+ const focus=Array.from(bins.values()).reduce((a,b)=>a.n>b.n?a:b)
+ const x=focus.x/focus.n,y=focus.y/focus.n
+ const detail=new T.Box2(),p=new T.Vector2()
+ for(let i=0;i<pts.length;i+=2){
+   if(Math.abs(x-pts[i])<=5 && Math.abs(y-pts[i+1])<=5)
+     detail.expandByPoint(p.set(pts[i],pts[i+1]))
+ }
+ return detail
+}
+// Keep tiles square and the overall plate near 4:3 as the registry grows.
+const cols=Math.round(Math.sqrt(ordered.length*4/3)),rows=Math.ceil(ordered.length/cols)
 const out=document.createElement('canvas'),u=160
-out.width=27*u;out.height=20*u
+out.width=cols*u;out.height=rows*u
 const ctx=out.getContext('2d')
 ctx.fillStyle='#f6f4ee';ctx.fillRect(0,0,out.width,out.height)
 ctx.imageSmoothingQuality='high'
-const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 window.run=async()=>{
-if (ordered.length !== 532) throw Error("Update atlas grid dimensions and publication counts before changing the 532-model snapshot")
-const names=[]
+if(!ordered.length || ordered.some(m=>!m.name || !Number.isFinite(m.lat) || !Number.isFinite(m.lon)))
+ throw Error('Every atlas model needs a name and a placement')
 for(const [idx,m] of ordered.entries()){
  try{
  const obj=m.glb?(await loader.loadAsync('/'+m.glb)).scene:await make(m.id)
  obj.traverse(a=>{if(a.isMesh)for(const mat of [a.material].flat()){mat.metalness=.08;mat.roughness=.85;mat.side=T.DoubleSide}})
  scene.add(obj)
  const box=new T.Box3().setFromObject(obj,true),c=box.getCenter(new T.Vector3())
- cam.position.copy(c).add(new T.Vector3(.65,.57,1).normalize().multiplyScalar(2200))
+ const view=views[m.id]||[.65,.57,1]
+ sun.position.set(-4,7,4*Math.sign(view[2]))
+ cam.position.copy(c).add(new T.Vector3(...view).normalize().multiplyScalar(2200))
  cam.lookAt(c);cam.updateMatrixWorld()
- let b=new T.Box3(),v=new T.Vector3()
+ let b=new T.Box2(),v=new T.Vector3()
+ const street=m.id.endsWith('-street')&&!wholeStreets.has(m.id)?[]:null
  obj.traverse(a=>{if(!a.isMesh)return
  const pos=a.geometry.attributes.position,M=new T.Matrix4().multiplyMatrices(cam.matrixWorldInverse,a.matrixWorld)
- for(let k=0;k<pos.count;k++)b.expandByPoint(v.fromBufferAttribute(pos,k).applyMatrix4(M))
+ for(let k=0;k<pos.count;k++){
+   v.fromBufferAttribute(pos,k).applyMatrix4(M)
+   b.expandByPoint(v)
+   street?.push(v.x,v.y)
+ }
  })
+ if(street)b=streetDetail(b,street)
  let h=Math.max(b.max.x-b.min.x,b.max.y-b.min.y)*.57
  if(!(h>0))throw Error('bad bbox')
- let q=b.getCenter(v)
+ let q=b.getCenter(new T.Vector2())
  cam.left=q.x-h;cam.right=q.x+h;cam.top=q.y+h;cam.bottom=q.y-h
  cam.updateProjectionMatrix()
  r.render(scene,cam)
- const x=idx%27*u,y=Math.floor(idx/27)*u
+ const x=idx%cols*u,y=Math.floor(idx/cols)*u
  ctx.save()
  ctx.shadowColor='#15233636';ctx.shadowBlur=5;ctx.shadowOffsetY=4
- ctx.drawImage(r.domElement,x,y,u,u)
+ const inset=street?10:0
+ ctx.drawImage(r.domElement,x+inset,y+inset,u-2*inset,u-2*inset)
  ctx.restore()
- names.push(m.name||m.id)
  scene.remove(obj)
  obj.traverse(a=>{if(a.isMesh){a.geometry.dispose();for(const mat of [a.material].flat()){mat.map?.dispose();mat.dispose()}}})
  if(idx%50===0)console.log(idx,m.id)
  }catch(e){throw Error(m.id+" "+e.message)}
 }
-ctx.fillStyle='#142537';ctx.font='bold 66px Arial';ctx.textAlign='right';ctx.fillText('KO-OP    /    KOREA     +     532 LANDMARKS',out.width-38,out.height-54,7.7*u)
-const tmp=document.createElement('canvas');tmp.width=1620;tmp.height=1200
+const spare=cols*rows-ordered.length
+if(spare>=3){
+ ctx.fillStyle='#142537';ctx.font='bold 66px Arial';ctx.textAlign='right'
+ const label=spare>=8?`KO-OP    /    KOREA     +     ${ordered.length} MODELS`:'KO-OP'
+ ctx.fillText(label,out.width-38,out.height-54,(spare-.5)*u)
+}
+const tmp=document.createElement('canvas');tmp.width=cols*60;tmp.height=rows*60
 let t=tmp.getContext('2d');t.imageSmoothingQuality='high';t.drawImage(out,0,0,tmp.width,tmp.height)
-return {names,atlas:out.toDataURL('image/webp',.9),thumb:tmp.toDataURL('image/webp',.88)}
+// Guard against a valid mesh becoming effectively invisible at publication size.
+const pixels=t.getImageData(0,0,tmp.width,tmp.height).data
+for(const [i,m] of ordered.entries()){
+ const left=i%cols*60,top=Math.floor(i/cols)*60
+ let visible=0
+ for(let y=top;y<top+60;y++)for(let x=left;x<left+60;x++){
+   const p=4*(y*tmp.width+x)
+   if(Math.min(pixels[p],pixels[p+1],pixels[p+2])<210)visible++
+ }
+ if(visible<20)throw Error('Indistinct atlas tile: '+m.id)
+}
+return {cols,models:ordered.map(({name,gu})=>({name,gu})),atlas:out.toDataURL('image/webp',.9),thumb:tmp.toDataURL('image/webp',.88)}
 }
 </script>

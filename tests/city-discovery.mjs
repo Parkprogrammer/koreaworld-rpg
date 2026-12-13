@@ -24,6 +24,12 @@ for (const c of CITY_DATA.cities) {
 }
 for (const m of ['부산', '대구', '광주', '대전', '인천', '울산']) assert.ok(CITY_DATA.cities.find(c => c.id === m)?.spots.length >= 3, m + ' needs 3+ spots');
 assert.ok(CITY_DATA.cities.some(c => c.spots.some(s => s[1] === 'r')), 'rail stations used');
+// For a specified county the nearest city can be on the other side of the boundary.
+assert.ok(spotIds.has('충남 부여군/부여 무량사 오층석탑'));
+assert.ok(!spotIds.has('충남 보령시/부여 무량사 오층석탑'));
+assert.ok(!spotIds.has('전남 나주시/함평 구 학다리역 급수탑'));
+assert.ok(!spotIds.has('충남 공주시/청양 서정리 구층석탑'));
+assert.ok(spotIds.has('강원 강릉시/강릉 경포대') && spotIds.has('강원 강릉시/강릉 경포해변'));
 for (const f of ['public/journey/city-data.js', 'public/journey/city-core.js', 'public/journey/city-discovery.js', 'scripts/bake-city-discovery.mjs'])
   assert.ok(!new RegExp('[\\u00b7\\u2013\\u2014]').test(readFileSync(new URL(f, root), 'utf8')), f + ' AI punctuation');
 
