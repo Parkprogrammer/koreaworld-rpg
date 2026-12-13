@@ -33115,6 +33115,28 @@
       "exclusionRadius": 48,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "cheongju-airport-terminal",
+      "name": "청주국제공항 여객터미널",
+      "gu": "충북 청주시",
+      "lat": 36.7166,
+      "lon": 127.4991,
+      "h": 20,
+      "exclusionRadius": 62,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "chuncheon-station",
+      "name": "춘천역 역사",
+      "gu": "강원 춘천시",
+      "lat": 37.8851,
+      "lon": 127.717,
+      "h": 20,
+      "exclusionRadius": 44,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33830,7 +33852,9 @@
     "ulsan-bridge-observatory": 140,
     "jeonju-station-hanok": 36,
     "l7-hongdae": 21.48,
-    "lg-palace-hongdae": 20.28
+    "lg-palace-hongdae": 20.28,
+    "cheongju-airport-terminal": 58,
+    "chuncheon-station": 78
   },
   "jumpSpots": [
     [
