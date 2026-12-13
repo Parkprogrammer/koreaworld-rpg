@@ -16,6 +16,7 @@ import {
   splitBbox,
   buildWfsUrl,
   convertWfsGeoJsonToHdMap,
+  mergeHdMapOutputs,
 } from '../scripts/lib/vworld-hdmap.js';
 import { fetchWfsTile, parseCliArgs, runFetchJob } from '../scripts/fetch-vworld-hdmap.mjs';
 import { wgs84ToLocal } from '../scripts/lib/ngii-hdmap.js';
@@ -331,6 +332,41 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
   assert.equal(hdmap.layers.speedBumps[0].id, 'SB01');
 }
 
+// Missing elevation must not flatten an elevated structure or change its range.
+{
+  const feature = (id, coords) => ({ type: 'Feature', id, geometry: { type: 'LineString', coordinates: coords } });
+  const a = [126.96, 37.52], b = [126.97, 37.53];
+  const two = feature('xy', [a, [...b, null]]);
+  const onlyXY = convertWfsGeoJsonToHdMap({ links: [two] });
+  assert.equal(onlyXY.stats.elevRange, null);
+  assert.equal(onlyXY.layers.links[0].elevRange, null);
+  assert.equal(onlyXY.elevationComplete, false);
+  assert.equal(onlyXY.stats.missingZ, 2);
+  const partial = convertWfsGeoJsonToHdMap({ links: [feature('mixed', [a, [...b, 8.2]])], surfaceMarks: [two] });
+  assert.equal(partial.layers.links[0].pts[0][1], null);
+  assert.equal(partial.layers.surfaceMarks[0].center[1], null);
+  assert.deepEqual(partial.stats.elevRange, { min: 8.2, max: 8.2 });
+  const sea = convertWfsGeoJsonToHdMap({ links: [feature('z', [[...a, 0], [...b, 8]])] });
+  assert.equal(sea.elevationComplete, true);
+  assert.deepEqual(sea.layers.links[0].elevRange, [0, 8]);
+  assert.equal(convertWfsGeoJsonToHdMap().measured, false);
+  const resumed = mergeHdMapOutputs(mergeHdMapOutputs(onlyXY, onlyXY), sea);
+  assert.equal(resumed.stats.missingZ, 2);
+  assert.equal(resumed.elevationComplete, false);
+  assert.deepEqual(resumed.stats.elevRange, { min: 0, max: 8 });
+  const tile = text => fetchWfsTile({
+    typename: 'links', bbox: [37.51, 126.95, 37.52, 126.96], key: 'test', retries: 0,
+    fetchImpl: async (_, options) => {
+      assert.equal(options.redirect, 'error');
+      assert.equal(options.headers.Referer, 'http://localhost:5199/');
+      return { ok: true, text: async () => text };
+    },
+  });
+  await assert.rejects(tile(''), /Empty/);
+  await assert.rejects(tile('{"status":"ERROR"}'), /feature collection/);
+  assert.deepEqual((await tile('{"type":"FeatureCollection","features":[]}')).features, []);
+}
+
 // 5. CLI arg parsing + fetchWfsTile secret redaction on error
 {
   const parsed = parseCliArgs([
@@ -440,6 +476,18 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
     const reloadedCp = loadCheckpoint(cpPath);
     assert.equal(isTileCompleted(reloadedCp, 'busan', 'links', 3), true);
     assert.equal(reloadedCp.completed['busan:links:3'].count, 12);
+
+    // A service failure or empty response must not replace an earlier download.
+    const previous = path.join(tmpDir, 'existing.json');
+    fs.writeFileSync(previous, 'previous');
+    const sample = parseCliArgs(['--bbox=37.516,126.956,37.52,126.96', '--layers=links', '--out=' + previous]);
+    for (const status of [503, 200]) {
+      await assert.rejects(runFetchJob(sample, {
+        key: 'test', retries: 0, log() {}, warn() {},
+        fetchImpl: async () => new Response('{"type":"FeatureCollection","features":[]}', { status }),
+      }), status === 503 ? /HTTP 503/ : /No usable features/);
+      assert.equal(fs.readFileSync(previous, 'utf8'), 'previous');
+    }
 
     // End-to-end --max-requests stop + --resume with mock fetchImpl
     const outDir = path.join(tmpDir, 'out');

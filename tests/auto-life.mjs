@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { beginTalk, canTalk } from '../public/npc/npc-life.js';
+import { rememberGreeting } from '../public/npc/npc-ui.js';
 import { createWill, goalKey } from '../public/npc/will.js';
 import { sleepPeriod, syncDay, SECONDS_PER_HOUR } from '../public/npc/daily-life.js';
 // 가게 정기 휴무(lib/shop-hours.js WEEKLY, 일, 월, 화)는 실제 요일 따라 바뀌므로 이 검사는 수요일로 고정
@@ -67,4 +68,59 @@ passer.w = { x: 2, z: 0 }; passer.talkT = 3;
 assert.ok(!interrupted.present([passer]));
 interrupted.release();
 assert.equal(passer.talkT, 3, 'preserve new conversation');
+// A nearby familiar face wins close ties. A passer outside conversational range never wins.
+const self = { uuid: 'me', displayName: 'Ada', plan: [[12, 13, 'social_chat'], [13, 18, 'work_focus']] };
+const actor = (uuid, x) => ({ npc: { uuid, age: 33, displayName: uuid }, x, z: 0, y: 4 });
+const stranger = actor('Sam', 1.5), known = actor('Kim', 1.8), distant = actor('Far', 2.7);
+const affinity = new Map([['Kim', .1], ['Far', 1]]);
+const nearby = [stranger, known, distant];
+const social = await createWill({ g, n: self, affinity, active: () => nearby.filter(a => canTalk(a, player)), secondsPerHour: SECONDS_PER_HOUR });
+const meeting = h => social.choose({ n: self, b: self.plan[0], h, tx: 0, tz: 0 }, { p: player })?.do.talk;
+assert.equal(meeting(12), known);
+known.x = 2.4;
+assert.equal(meeting(12), stranger, 'affinity has a limited effect on distance');
+known.x = 1.8;
+known.xg = 1;
+assert.equal(meeting(12), stranger, 'busy peers stay ineligible');
+known.xg = 0;
+known._crossWalk = true;
+assert.equal(meeting(12), stranger, 'crossing is still in progress after release from the signal');
+known._crossWalk = false;
+
+// Talk takes up to 30 real seconds and washing takes 15, independent of the world clock.
+const wash = h => social.choose({ n: self, b: [12, 13, 'home_rest'], h, tx: 0, tz: 0, done: true }, { p: player, home: player, need: { hyg: 0 } })?.do.fx;
+for (const scale of [SECONDS_PER_HOUR, 3600]) {
+  globalThis.__game.online = scale === 3600 ? { hour: 12 } : null;
+  assert.equal(meeting(13 - 30 / scale), known);
+  assert.equal(meeting(13 - 29 / scale), undefined);
+  assert.equal(wash(13 - 15 / scale), 'wash');
+  assert.equal(wash(13 - 14 / scale), undefined);
+}
+delete globalThis.__game.online;
+
+const entries = [], writes = [];
+const memory = {
+  pAff: affinity, st: { pos: player }, toLL: (x, z) => [37 + x, 127 + z],
+  getMem: peer => { assert.equal(peer, known.npc); return entries; },
+  addMem: (list, ...args) => list.push(args),
+  saveMem: peer => writes.push([peer.uuid, affinity.get(peer.uuid)]),
+};
+const greet = () => beginTalk(known, player, 20, 'Morning!', (peer, line) => {
+  social.talked(peer.uuid);
+  rememberGreeting(memory, self, peer, line);
+});
+const missed = greet();
+assert.equal(missed.finish([stranger]), false);
+assert.equal(meeting(12), known, 'leaving early does not use the conversation cooldown');
+assert.equal(entries.length, 0);
+assert.equal(writes.length, 0);
+const completed = greet();
+assert.equal(completed.finish(nearby), true);
+assert.equal(completed.finish(nearby), false);
+assert.equal(entries.length, 1);
+assert.match(entries[0][0], /Kim.*Ada.*Morning!/);
+assert.deepEqual(entries[0].slice(3, 5), [37, 127]);
+assert.ok(entries[0][5].includes('p'), 'the active body saves this memory');
+assert.deepEqual(writes, [['Kim', .14]]);
+assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succession');
 console.log('auto-life passed');

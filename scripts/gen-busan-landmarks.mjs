@@ -31,19 +31,17 @@ function addQuad(buckets, lit, p0, p1, p2, p3, hex) {
   let nz = e1[0] * e2[1] - e1[1] * e2[0];
   const len = Math.hypot(nx, ny, nz) || 1;
   nx /= len; ny /= len; nz /= len;
-  buckets[lit].push([[p0, p1, p2, p3], [nx, ny, nz], new Color(hex).toArray()]);
+  buckets[lit].push([p3 ? [p0, p1, p2, p3] : [p0, p1, p2], [nx, ny, nz], new Color(hex).toArray()]);
 }
 
 function addCap(buckets, ring, y, hex) {
   const n = ring.length;
   const cx = ring.reduce((s, p) => s + p[0], 0) / n;
   const cz = ring.reduce((s, p) => s + p[1], 0) / n;
-  const c = [cx, y, cz];
-  const col = new Color(hex).toArray();
-  // Fan quads (degenerate 4th vert = c) with +Y normal
+  const rim = ring.map(([x, z], i) => [x, typeof y === 'function' ? y(i) : y, z]);
+  const c = [cx, rim.reduce((s, p) => s + p[1], 0) / n, cz];
   for (let i = 0; i < n; i++) {
-    const a = ring[i], b = ring[(i + 1) % n];
-    buckets[0].push([[[a[0], y, a[1]], [c[0], y, c[1]], [b[0], y, b[1]], [b[0], y, b[1]]], [0, 1, 0], col]);
+    addQuad(buckets, 0, rim[i], c, rim[(i + 1) % n], null, hex);
   }
 }
 
@@ -72,7 +70,8 @@ async function exportBuckets(buckets, names, emissive, outPath, prefix) {
         norm.push(...n);
         color.push(...c);
       }
-      idx.push(k, k + 1, k + 2, k, k + 2, k + 3);
+      idx.push(k, k + 1, k + 2);
+      if (pts.length === 4) idx.push(k, k + 2, k + 3);
     }
     const attr = (array, type = 'VEC3') => doc.createAccessor().setBuffer(buffer).setType(type).setArray(array);
     const mat = doc.createMaterial().setRoughnessFactor(lit ? 0.30 : 0.36).setMetallicFactor(lit ? 0.08 : 0.28);
@@ -138,8 +137,8 @@ async function buildBifc() {
     for (let i = 0; i < r0.length; i++) {
       const j = (i + 1) % r0.length;
       addQuad(buckets, 0, [r0[i][0], y0, r0[i][1]], [r1[i][0], y1, r1[i][1]], [r1[j][0], y1, r1[j][1]], [r0[j][0], y0, r0[j][1]], silver);
-      // 주요 4면(짝수 인덱스)에 야간 사무실 불빛
-      if (i % 2 === 0 && (f * 7 + i * 5) % 9 < 3) {
+      // 주요 4면(홀수 인덱스)에 야간 사무실 불빛
+      if (i % 2 === 1 && (f * 7 + i * 5) % 9 < 3) {
         const wy0 = y0 + 2.0, wy1 = y0 + 6.4;
         const wr0 = offsetRing(ringAt(wy0), 0.18), wr1 = offsetRing(ringAt(wy1), 0.18);
         const seg = (f + i) % 3;
@@ -155,7 +154,7 @@ async function buildBifc() {
 
   // 모서리 은색 수직 리브 (돛단배 형상 강조)
   const rib0 = offsetRing(ringAt(20), 0.28), rib1 = offsetRing(ringAt(274), 0.28);
-  for (let i = 1; i < rib0.length; i += 2) {
+  for (let i = 0; i < rib0.length; i += 2) {
     const j = (i + 1) % rib0.length;
     addQuad(buckets, 0, [rib0[i][0], 20, rib0[i][1]], [rib1[i][0], 274, rib1[i][1]], [rib1[j][0], 274, rib1[j][1]], [rib0[j][0], 20, rib0[j][1]], '#c9d4de');
   }
@@ -163,18 +162,18 @@ async function buildBifc() {
   // 3) 최상부 돛단배 크라운 (274 ~ 289m) + 야간 조명 띠
   const cr0 = ringAt(274);
   const cr1 = chamferRing(13.5, 11.5, 3.2);
+  const roof = i => (i === 0 || i === 1 || i === 7) ? 289 : 284;
   for (let i = 0; i < cr0.length; i++) {
     const j = (i + 1) % cr0.length;
-    const hTop = (i === 0 || i === 1 || i === 7) ? 289.0 : 284.0;
-    const hNext = (j === 0 || j === 1 || j === 7) ? 289.0 : 284.0;
+    const hTop = roof(i), hNext = roof(j);
     addQuad(buckets, 0, [cr0[i][0], 274, cr0[i][1]], [cr1[i][0], hTop, cr1[i][1]], [cr1[j][0], hNext, cr1[j][1]], [cr0[j][0], 274, cr0[j][1]], '#9bb4c7');
     const g0 = offsetRing(cr0, 0.22);
     addQuad(buckets, 1, [g0[i][0], 274.2, g0[i][1]], [g0[i][0], 276.6, g0[i][1]], [g0[j][0], 276.6, g0[j][1]], [g0[j][0], 274.2, g0[j][1]], '#cfe8ff');
   }
-  addCap(buckets, cr1, 284.0, '#788996');
+  addCap(buckets, cr1, roof, '#788996');
 
   await exportBuckets(buckets, ['BusanBIFC_panel', 'BusanBIFC_glow'], [0.68, 0.72, 0.78], 'public/models/heroes/busan-bifc.glb', 'busan-bifc-');
-  console.log('Generated public/models/heroes/busan-bifc.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  console.log('Generated public/models/heroes/busan-bifc.glb', buckets[0].reduce((n, [p]) => n + p.length - 2, 0), '+', buckets[1].length * 2, 'tris');
 }
 
 // 2. 해운대 엘시티 랜드마크타워 (101층, 411.6m, 해운대 해변 초고층 은빛 유리 타워 + 전망대 크라운)
@@ -229,7 +228,7 @@ async function buildHaeundaeLct() {
     for (let i = 0; i < r0.length; i++) {
       const j = (i + 1) % r0.length;
       addQuad(buckets, 0, [r0[i][0], y0, r0[i][1]], [r1[i][0], y1, r1[i][1]], [r1[j][0], y1, r1[j][1]], [r0[j][0], y0, r0[j][1]], silver);
-      if (i % 2 === 0 && (f * 11 + i * 7) % 10 < 3) {
+      if (i % 2 === 1 && (f * 11 + i * 7) % 10 < 3) {
         const wy0 = y0 + 1.9, wy1 = y0 + 6.5;
         const wr0 = offsetRing(ringAt(wy0), 0.18), wr1 = offsetRing(ringAt(wy1), 0.18);
         const seg = (f * 3 + i) % 3;
@@ -245,7 +244,7 @@ async function buildHaeundaeLct() {
 
   // 모서리 은색 수직 리브
   const rib0 = offsetRing(ringAt(26), 0.28), rib1 = offsetRing(ringAt(390), 0.28);
-  for (let i = 1; i < rib0.length; i += 2) {
+  for (let i = 0; i < rib0.length; i += 2) {
     const j = (i + 1) % rib0.length;
     addQuad(buckets, 0, [rib0[i][0], 26, rib0[i][1]], [rib1[i][0], 390, rib1[i][1]], [rib1[j][0], 390, rib1[j][1]], [rib0[j][0], 26, rib0[j][1]], '#d1dbe4');
   }
@@ -266,7 +265,7 @@ async function buildHaeundaeLct() {
   addCap(buckets, cr1, 411.6, '#7a8c99');
 
   await exportBuckets(buckets, ['HaeundaeLCT_panel', 'HaeundaeLCT_glow'], [0.70, 0.72, 0.76], 'public/models/heroes/haeundae-lct.glb', 'haeundae-lct-');
-  console.log('Generated public/models/heroes/haeundae-lct.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  console.log('Generated public/models/heroes/haeundae-lct.glb', buckets[0].reduce((n, [p]) => n + p.length - 2, 0), '+', buckets[1].length * 2, 'tris');
 }
 
 await buildBifc();

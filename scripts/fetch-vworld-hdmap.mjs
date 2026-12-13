@@ -77,7 +77,7 @@ export async function fetchWfsTile({
       // V-World checks the key against the HTTP Referer (the registered service URL); the domain
       // query parameter alone is rejected with INCORRECT_KEY when no Referer is sent (2026-12-13).
       const referer = /^https?:\/\//.test(domain) ? (domain.endsWith('/') ? domain : `${domain}/`) : `http://${domain}/`;
-      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { Referer: referer } });
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'error', headers: { Referer: referer } });
       if (res.status === 429 || res.status >= 500) {
         if (attempt === retries) throw new Error(`HTTP ${res.status}`);
         const retryAfter = Number(res.headers?.get?.('retry-after'));
@@ -93,9 +93,7 @@ export async function fetchWfsTile({
 
       const raw = await res.text();
       const trimmed = raw.trim();
-      if (!trimmed) {
-        return { type: 'FeatureCollection', features: [] };
-      }
+      if (!trimmed) throw new Error('Empty V-World WFS response');
 
       if (trimmed.startsWith('<')) {
         const exc = parseServiceException(trimmed);
@@ -113,7 +111,7 @@ export async function fetchWfsTile({
       if (Array.isArray(json?.features)) {
         return { type: 'FeatureCollection', features: json.features };
       }
-      return { type: 'FeatureCollection', features: [] };
+      throw new Error('Expected a V-World WFS feature collection');
     } catch (err) {
       const safeMsg = redactSecret(err?.message || String(err), key);
       if (attempt === retries) {
@@ -122,7 +120,7 @@ export async function fetchWfsTile({
       await sleep(1000 * (2 ** attempt));
     }
   }
-  return { type: 'FeatureCollection', features: [] };
+  throw new Error('Invalid retry count');
 }
 
 /**
@@ -378,17 +376,12 @@ export async function runFetchJob(cfg, {
           bbox: region.bbox,
           region: { id: region.id, nameKo: region.nameKo, nameEn: region.nameEn },
         });
-        currentHdMap = currentHdMap ? mergeHdMapOutputs(currentHdMap, incoming) : incoming;
-        writeJsonAtomic(regionOutPath, currentHdMap);
+        if (incoming.measured) {
+          currentHdMap = currentHdMap ? mergeHdMapOutputs(currentHdMap, incoming) : incoming;
+          writeJsonAtomic(regionOutPath, currentHdMap);
+        }
         pendingLayerResults = {};
         pendingCount = 0;
-      } else if (!currentHdMap && !stoppedByMaxRequests && !fs.existsSync(regionOutPath)) {
-        // Fresh run with empty results (or all tiles returned 0 features)
-        currentHdMap = convertWfsGeoJsonToHdMap({}, {
-          bbox: region.bbox,
-          region: { id: region.id, nameKo: region.nameKo, nameEn: region.nameEn },
-        });
-        writeJsonAtomic(regionOutPath, currentHdMap);
       }
       if (cfg.splitByRegion || cfg.resume || stoppedByMaxRequests) {
         saveCheckpoint(checkpointPath, checkpoint);
@@ -483,6 +476,10 @@ export async function runFetchJob(cfg, {
 
     const doneNow = countRegionCompleted(checkpoint, region.id, cfg.layers, tiles.length);
     const st = currentHdMap?.stats || null;
+    if (!cfg.splitByRegion && !stoppedByMaxRequests && !currentHdMap?.measured) {
+      throw new Error('No usable features returned. Check the layer names and area. Output not written.');
+    }
+    if (st?.missingZ) warn(`[vworld-hdmap] Missing elevation at ${st.missingZ} vertices. Preserved as null.`);
     if (st && (!stoppedByMaxRequests || doneNow > item.completedRequests)) {
       log(
         `[vworld-hdmap] Saved -> ${regionOutPath} ` +
@@ -498,7 +495,7 @@ export async function runFetchJob(cfg, {
       nameKo: region.nameKo,
       nameEn: region.nameEn,
       bbox: region.bbox,
-      file: cfg.splitByRegion ? `${region.id}.json` : path.basename(regionOutPath),
+      file: !st ? null : cfg.splitByRegion ? `${region.id}.json` : path.basename(regionOutPath),
       tiles: tiles.length,
       totalRequests: item.totalRequests,
       completedRequests: doneNow,
@@ -526,7 +523,7 @@ export async function runFetchJob(cfg, {
       source: 'vworld-wfs-hdmap',
       publisher: '국토지리정보원 (NGII) / V-World WFS',
       license: 'KOGL Type 1',
-      measured: true,
+      measured: allRegions.some(r => r.stats?.elevRange || r.stats?.missingZ),
       updatedAt: new Date().toISOString(),
       preset: cfg.preset || cfg.region || 'custom',
       layers: cfg.layers,

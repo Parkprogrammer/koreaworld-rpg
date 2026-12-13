@@ -215,7 +215,7 @@ export function createMotion(THREE, opt = {}) {
     // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
-    if (mo.fid?.k === 'phone') scale.x = scale.z = scale.y;
+    if (mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
@@ -289,7 +289,22 @@ export function createMotion(THREE, opt = {}) {
     }
     if (mo.fid?.k === 'sleeve' && wL && wR) {
       const t = mo.fid.t, weight = sm(t / .45) * sm((FIDS.sleeve[0] - t) / .5) * mo.idleW;
-      aimHand(wR, wR.getObjectByName('Index3R'), wL.getWorldPosition(_tg).addScaledVector(_Up, .078), weight);
+      // Approximate sleeve radius plus pad thickness in rig metres. Hold the
+      // palm flat and intersect the finger reach sphere with the cuff line.
+      const radius = ins.p?.top?.includes('hoodie') ? .072 : ins.p?.top === 'f-casual-top' ? .054 : .060;
+      const tip = wR.getObjectByName('Middle3R');
+      if (tip && fL) {
+        const cuff = wL.getWorldPosition(_tg);
+        const axis = fL.getWorldPosition(_ax).sub(cuff).normalize();
+        const up = _d.copy(_Up).addScaledVector(axis, -axis.y).normalize();
+        const hand = wR.getWorldPosition(_p1);
+        const reach = tip.getWorldPosition(_p2).distanceTo(hand);
+        cuff.addScaledVector(up, radius * scale.y);
+        const along = _p2.subVectors(hand, cuff).dot(axis);
+        const travel = Math.sqrt(Mx(0, reach * reach - _p2.lengthSq() + along * along));
+        rotW(wR, _d.subVectors(tip.getWorldPosition(_p2), hand).normalize(), -1.42 * weight);
+        aimHand(wR, tip, cuff.addScaledVector(axis, Mx(0, along + travel)), weight);
+      }
     }
     if (scale.x !== sx || scale.z !== sz) {
       scale.x = sx; scale.z = sz;

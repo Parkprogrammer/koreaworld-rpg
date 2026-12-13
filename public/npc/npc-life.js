@@ -17,7 +17,7 @@ const clk = h => { const m = round(h * 60) % 1440; return `${Math.floor(m / 60)}
 
 // 지나가는 사람은 지금 말이 닿는 거리에서만 고른다. 신호 대기, 기존 대화, 다른 층은 제외한다.
 export function canTalk(a, p, partner, coll) {
-  const close = !!a?.npc && !a.ab && !a.xg && !a.kdT && !a.hl && !a.st && !(a.grT > 0 || a.specT > 0)
+  const close = !!a?.npc && !a.ab && !a.xg && !a._crossWalk && !a.kdT && !a.hl && !a.st && !(a.grT > 0 || a.specT > 0)
     && (partner ? a.w === partner : !(a.talkT > 0))
     && hypot(a.x - p.x, a.z - p.z) <= 2.6 && Math.abs((a.y ?? p.y) - p.y) < 1.5;
   if (!close || !coll?.push) return close;
@@ -31,21 +31,31 @@ export function canTalk(a, p, partner, coll) {
 }
 
 // npc.js의 대화 타이머와 시선 대상을 함께 설정한다. 다른 만남이 시작됐다면 건드리지 않는다.
-export function beginTalk(a, p, seconds, line) {
+export function beginTalk(a, p, seconds, line, onFinish) {
   if (!canTalk(a, p)) return null;
   const npc = a.npc;
   a.w = p; a.talkT = seconds + .25; a.say = line;
+  let closed = false;
+  const present = actors => !closed && a.npc === npc && actors.includes(a) && canTalk(a, p, p);
+  const release = () => {
+    if (closed) return;
+    closed = true;
+    if (a.w !== p || a.npc !== npc) return;
+    a.w = null; a.talkT = 0;
+    if (a.say === line) a.say = '';
+  };
   return {
-    present: actors => a.npc === npc && actors.includes(a) && canTalk(a, p, p),
-    release() {
-      if (a.w !== p) return;
-      a.w = null; a.talkT = 0;
-      if (a.say === line) a.say = '';
+    present, release,
+    finish(actors) {
+      const completed = present(actors);
+      release();
+      if (completed) onFinish?.(npc, line);
+      return completed;
     },
   };
 }
 
-export async function create({ g, ui, coll, toast, find, active }) {
+export async function create({ g, ui, coll, toast, find, active, affinity, remember }) {
   const J = await fetch('data/npc/life.json').then(r => r.json()), A = J.ap, st = g.st, keys = g.keys;
   const box = D.createElement('div');
   box.id = 'npc-life';
@@ -72,7 +82,7 @@ export async function create({ g, ui, coll, toast, find, active }) {
     fetch(U('data/city-interact.json')).then(r => r.json()).catch(() => null),
     import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).then(P => P.state(n)?.p?.b5).catch(() => null),
     Promise.resolve(g.ensureQuests?.()).then(q => { wallet = q; }, () => {}),
-  ]).then(([m, cj, b5]) => m.createWill({ g, n, active: () => active().filter(a => canTalk(a, st.pos, null, coll)), secondsPerHour: SECONDS_PER_HOUR, b5: b5 || void 0, ci: cj && { menu: cj.menu || {}, meal: cj.meal || {}, open: cj.open || {}, openDay: cj.openDay || null, minor: cj.minor || null, re: cj.shop.map(([k, re, icon]) => [k, re && new RegExp(re, 'i'), icon]) } })).then(w => (WL = w));
+  ]).then(([m, cj, b5]) => m.createWill({ g, n, affinity, active: () => active().filter(a => canTalk(a, st.pos, null, coll)), secondsPerHour: SECONDS_PER_HOUR, b5: b5 || void 0, ci: cj && { menu: cj.menu || {}, meal: cj.meal || {}, open: cj.open || {}, openDay: cj.openDay || null, minor: cj.minor || null, re: cj.shop.map(([k, re, icon]) => [k, re && new RegExp(re, 'i'), icon]) } })).then(w => (WL = w));
   btn.onclick = () => {
     if (!on) g.mobile?.clearVirtualInputs?.();
     go(!on && !MV.some(k => keys.has(k)));
@@ -207,12 +217,17 @@ export async function create({ g, ui, coll, toast, find, active }) {
     if (D0.talk) {
       const a = D0.talk;
       me.t = 20 + random() * 10;
-      me.chat = beginTalk(a, st.pos, me.t, L(W2.hi[(a.npc.uuid.charCodeAt(1) + ~~c.h) % W2.hi.length]));
+      const line = L(W2.hi[((a.npc.uuid.charCodeAt(1) || 0) + ~~c.h) % W2.hi.length]);
+      me.chat = beginTalk(a, st.pos, me.t, line, peer => {
+        WL.talked(peer.uuid);
+        remember?.(c.n, peer, line);
+        fire('talk', { u: peer.uuid, n: peer.displayName, icon: '💬' });
+      });
       if (!me.chat) return abandon(me);
-      st.lifeChat = true; WL.talked(a.npc.uuid);
+      st.lifeChat = true;
       me.say = fill(L(W2.at.talk), { s: a.npc.displayName }); say(me.say);
       st.camYaw = atan2(a.x - st.pos.x, a.z - st.pos.z) - PI;
-      me.fin = () => { if (a?.npc) { fire('talk', { u: a.npc.uuid, n: a.npc.displayName, icon: '💬' }); } if (me.q.plan) c.fin?.(); };
+      me.fin = () => { if (me.q.plan) c.fin?.(); };
       return;
     }
     if (D0.home && D0.fx) { me.t = 15; me.say = L(W2.at[D0.fx] || W2.at.heal); say(me.say); me.fin = () => fire(D0.fx, { icon: D0.fx === 'wash' ? '🫧' : '🛋️' }); return; }
@@ -228,7 +243,11 @@ export async function create({ g, ui, coll, toast, find, active }) {
     me.cx = me.q.t?.x ?? st.pos.x; me.cz = me.q.t?.z ?? st.pos.z; me.t = 3 + random() * 4;
     me.next = () => { if (task !== me) return; const t = strollPt(me.cx, me.cz, 4, A.wanR || 25); me.ph = 'stay-go'; W.go(t.x, t.z, { r: 2.5 }).then(() => { if (task === me) { me.ph = 'stay'; me.t = 4 + random() * 7; } }); };
   }
-  function done(me) { if (task !== me) return; me.chat?.release(); st.lifeChat = false; me.fin?.(); WL.cur = null; task = null; decT = 0; }
+  function done(me) {
+    if (task !== me) return;
+    if (me.chat && !me.chat.finish(active())) return abandon(me);
+    st.lifeChat = false; me.fin?.(); WL.cur = null; task = null; decT = 0;
+  }
 
   return {
     owns: act => on && /lunch_local|cafe_break|errand_shop|social_chat|exercise_run/.test(act),

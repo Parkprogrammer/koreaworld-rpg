@@ -122,6 +122,10 @@ assert.deepEqual(L3.timeline, L4.timeline, 'server failure falls back to the uti
   S.tick([fa, fb, far], 0.6);
   assert.ok(fa.st && fb.st && fa.wt > 0 && fb.wt > 0, 'family members meet');
   assert.ok(Math.hypot(fb.st.x - fa.x, fb.st.z - fa.z) < 1.2, 'they stand face to face');
+  assert.equal(S.so.log.length, 0, 'the walk to a meeting is not a conversation');
+  assert.equal(S.so.say.length, 0);
+  fb.x = fb.st.x; fb.z = fb.st.z;
+  S.tick([fa, fb, far], .1);
   assert.equal(S.so.n.fam, 1); assert.equal(S.so.say.length, 4); assert.equal(S.so.log.length, 1);
   assert.ok(fa.npc.ties.some(t => t[1] === 'fam') && fa.npc.met[fb.npc.displayName] === 1, 'card data: ties and met');
   assert.ok(!far.st, 'far person keeps walking');

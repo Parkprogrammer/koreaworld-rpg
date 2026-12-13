@@ -266,9 +266,13 @@ function extractPolygonRings(geom) {
 function projectCoord(coord, origin) {
   const lon = Number(coord[0]);
   const lat = Number(coord[1]);
-  const elev = Number.isFinite(Number(coord[2])) ? Number(coord[2]) : 0;
+  if (!Number.isFinite(lon) || !Number.isFinite(lat) || Math.abs(lon) > 180 || Math.abs(lat) > 90) {
+    throw new Error('Expected WGS84 longitude, latitude');
+  }
+  // WFS can return XY even for a layer with 3D source geometry.
+  const elev = Number.isFinite(coord[2]) ? coord[2] : null;
   const [x, y, z] = wgs84ToLocal(lat, lon, elev, origin);
-  return { lon, lat, elev, local: [round3(x), round3(y), round3(z)] };
+  return { lon, lat, elev, local: [round3(x), elev === null ? null : round3(y), round3(z)] };
 }
 
 function featureDedupKey(feature, explicitId, fallbackGeomKey) {
@@ -319,7 +323,9 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
 
   let minZ = Infinity;
   let maxZ = -Infinity;
+  let missingZ = 0;
   const trackZ = elev => {
+    if (elev === null) missingZ++;
     if (Number.isFinite(elev)) {
       if (elev < minZ) minZ = elev;
       if (elev > maxZ) maxZ = elev;
@@ -366,16 +372,18 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
           if (!Array.isArray(coord) || coord.length < 2) continue;
           const proj = projectCoord(coord, origin);
           pts.push(proj.local);
-          if (proj.elev < linkMinZ) linkMinZ = proj.elev;
-          if (proj.elev > linkMaxZ) linkMaxZ = proj.elev;
         }
       }
       if (!pts.length) continue;
       const dedup = featureDedupKey(f, id, `${pts[0].join(',')}|${pts[pts.length - 1].join(',')}`);
       if (seen.has(dedup)) continue;
       seen.add(dedup);
-      trackZ(linkMinZ);
-      trackZ(linkMaxZ);
+      for (const [, y] of pts) {
+        trackZ(y);
+        if (y === null) continue;
+        if (y < linkMinZ) linkMinZ = y;
+        if (y > linkMaxZ) linkMaxZ = y;
+      }
       const roadType = Number(pickAttr(p, 'RoadType', 'road_type') ?? 1) || 1;
       const linkType = Number(pickAttr(p, 'LinkType', 'link_type') ?? 1) || 1;
       const maxSpeed = Number(pickAttr(p, 'MaxSpeed', 'max_speed') ?? 0) || 0;
@@ -391,7 +399,7 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
         length: Number(pickAttr(p, 'Length', 'length') ?? 0) || 0,
         isOverpass: roadType === 5 || roadType === 3 || linkType === 4,
         isUnderpass: roadType === 4 || roadType === 2 || linkType === 5,
-        elevRange: [round3(linkMinZ), round3(linkMaxZ)],
+        elevRange: Number.isFinite(linkMinZ) ? [round3(linkMinZ), round3(linkMaxZ)] : null,
         pts,
       });
     }
@@ -452,14 +460,14 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
           const proj = projectCoord(coord, origin);
           ring.push(proj.local);
           sumX += proj.local[0];
-          sumY += proj.local[1];
+          sumY += proj.local[1] ?? NaN;
           sumZ += proj.local[2];
           cnt++;
         }
         if (ring.length) rings.push(ring);
       }
       if (!cnt) continue;
-      const center = [round3(sumX / cnt), round3(sumY / cnt), round3(sumZ / cnt)];
+      const center = [round3(sumX / cnt), Number.isFinite(sumY) ? round3(sumY / cnt) : null, round3(sumZ / cnt)];
       const dedup = featureDedupKey(f, id, center.join(','));
       if (seen.has(dedup)) continue;
       seen.add(dedup);
@@ -528,14 +536,14 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
           const proj = projectCoord(coord, origin);
           ring.push(proj.local);
           sumX += proj.local[0];
-          sumY += proj.local[1];
+          sumY += proj.local[1] ?? NaN;
           sumZ += proj.local[2];
           cnt++;
         }
         if (ring.length) rings.push(ring);
       }
       if (!cnt) continue;
-      const center = [round3(sumX / cnt), round3(sumY / cnt), round3(sumZ / cnt)];
+      const center = [round3(sumX / cnt), Number.isFinite(sumY) ? round3(sumY / cnt) : null, round3(sumZ / cnt)];
       const dedup = featureDedupKey(f, id, center.join(','));
       if (seen.has(dedup)) continue;
       seen.add(dedup);
@@ -576,13 +584,15 @@ export function convertWfsGeoJsonToHdMap(layerResults = {}, meta = {}) {
     source: 'vworld-wfs-hdmap',
     publisher: '국토지리정보원 (NGII) / V-World WFS',
     license: 'KOGL Type 1',
-    measured: true,
+    measured: Number.isFinite(minZ) || missingZ > 0,
+    elevationComplete: Number.isFinite(minZ) && missingZ === 0,
     crs: 'EPSG:4326',
     origin: { lat: origin.lat, lon: origin.lon, kx: origin.kx, kz: origin.kz },
     ...(meta.region ? { region: meta.region } : {}),
     bbox: meta.bbox || null,
     imported: meta.imported || new Date().toISOString(),
     stats: {
+      missingZ,
       nodes: layers.nodes.length,
       links: layers.links.length,
       lineMarks: layers.lineMarks.length,
@@ -790,26 +800,32 @@ export function mergeHdMapOutputs(existing, incoming) {
   const sidewalks = mergeLayerItems(eLayers.sidewalks, iLayers.sidewalks, 'polygon');
   const speedBumps = mergeLayerItems(eLayers.speedBumps, iLayers.speedBumps, 'polygon');
 
-  let minZ = Infinity;
-  let maxZ = -Infinity;
-  for (const r of [existing.stats?.elevRange, incoming.stats?.elevRange]) {
-    if (r && Number.isFinite(r.min) && Number.isFinite(r.max)) {
-      if (r.min < minZ) minZ = r.min;
-      if (r.max > maxZ) maxZ = r.max;
-    }
+  // Count coordinates after deduplication, excluding derived subsets such as stop lines.
+  let minZ = Infinity, maxZ = -Infinity, missingZ = 0;
+  function visit(pt) {
+    if (!Number.isFinite(pt[1])) { missingZ++; return; }
+    minZ = Math.min(minZ, pt[1]);
+    maxZ = Math.max(maxZ, pt[1]);
+  }
+  for (const list of [nodes, signals]) for (const item of list) visit(item.pos);
+  for (const list of [links, lineMarks]) for (const item of list) item.pts.forEach(visit);
+  for (const list of [surfaceMarks, driveways, sidewalks, speedBumps]) {
+    for (const item of list) for (const ring of item.rings) ring.forEach(visit);
   }
 
   return {
     source: incoming.source || existing.source || 'vworld-wfs-hdmap',
     publisher: incoming.publisher || existing.publisher || '국토지리정보원 (NGII) / V-World WFS',
     license: incoming.license || existing.license || 'KOGL Type 1',
-    measured: true,
+    measured: Number.isFinite(minZ) || missingZ > 0,
+    elevationComplete: Number.isFinite(minZ) && missingZ === 0,
     crs: incoming.crs || existing.crs || 'EPSG:4326',
     origin: incoming.origin || existing.origin,
     ...(incoming.region || existing.region ? { region: incoming.region || existing.region } : {}),
     bbox: incoming.bbox || existing.bbox || null,
     imported: new Date().toISOString(),
     stats: {
+      missingZ,
       nodes: nodes.length,
       links: links.length,
       lineMarks: lineMarks.length,
@@ -838,4 +854,3 @@ export function mergeHdMapOutputs(existing, incoming) {
     },
   };
 }
-

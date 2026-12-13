@@ -1,0 +1,81 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { create } from '../public/npc/npc-sim.js';
+
+const raw = fs.readFileSync('public/data/citizens/capacity.bin');
+const sim = create(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength), { econ: false });
+const J = sim.so.J = JSON.parse(fs.readFileSync('public/data/npc/social.json', 'utf8'));
+let id = 0;
+function pair(distance) {
+  const agent = ++id;
+  return [0, 1].map(replica => ({
+    isCrowd: true, _sj: 1, hs0: agent * 2 + replica, x: replica * distance, y: .1 * replica, z: 0, spd: 1.2,
+    npc: { uuid: agent + ':' + replica, displayName: '김' + replica, sim: { agent, replica } },
+  }));
+}
+const blocked = (distance, properties = {}) => {
+  const [a, b] = pair(distance);
+  Object.assign(b, properties);
+  sim.tick([a, b], .6);
+  assert.ok(!a.st && !b.st && !a.npc.met && !sim.so.say.length);
+};
+blocked(13);
+blocked(1, { y: 3.5 });
+blocked(1, { _crossWalk: true });
+blocked(1, { xg: 1 });
+blocked(4, { spd: .45 });
+blocked(.3);
+sim.o.ok = x => x < 2.1 || x > 2.9;
+blocked(4);
+sim.o.ok = () => true;
+sim.o.coll = { push: (p, r, y) => y > .6 && Math.abs(p.x - .78) < r };
+blocked(1.4);
+delete sim.o.coll;
+
+const [a, b] = pair(4);
+sim.tick([a, b], .6);
+assert.ok(a.st && b.st);
+assert.equal(sim.so.say.length, 0);
+assert.equal(sim.so.log.length, 0);
+assert.ok(!a.npc.met);
+sim.tick([a], .05);
+assert.ok(!a.st && !b.st && !a.wt && !sim.so.log.length, 'interrupted approach releases both');
+sim.tick([a, b], .6);
+while (b.x > b.st.x + .15) {
+  assert.equal(sim.so.say.length, 0);
+  b.x = Math.max(b.x - b.spd * .1, b.st.x);
+  sim.tick([a, b], .1);
+}
+assert.equal(sim.so.say.length, 4);
+assert.equal(a.npc.met[b.npc.displayName], 1);
+assert.ok(a.wt >= sim.so.say[3].t0 - sim.so.t + J.bubble, 'wait through the reply');
+const lines = J.lines.fam;
+const topic = lines.c.indexOf(sim.so.say[2].s);
+assert.ok(topic >= 0);
+assert.equal(sim.so.say[3].s, lines.d[topic]);
+const seat = b.st = { s: 0 };
+sim.tick([a, b], .1);
+assert.ok(!a.st && b.st === seat && sim.so.say.length === 0, 'do not clobber a newer task');
+b.st = b.wt = a.wv = 0;
+sim.tick([b, a], 65);
+assert.ok(!a.st && !b.st, 'same pair, reversed order is still cooling down');
+assert.equal(sim.so.log.length, 1);
+const [c, d] = pair(1.5);
+sim.tick([c, d], .6);
+assert.equal(c.st.x, c.x);
+assert.equal(d.st.x, d.x, 'no step closer when already within speaking distance');
+assert.equal(sim.so.say.length, 4);
+const [e, f] = pair(30);
+e._sj = f._sj = 0;
+f.st = { s: 0 };
+sim.tick([e, f], .6);
+assert.ok(!e._cp && f.x === 30 && f.st, 'a seated person is not reassigned to a companion');
+const [g, h] = pair(30);
+g._sj = h._sj = 0;
+sim.tick([g, h], .6);
+assert.equal(g._cp, h);
+sim.tick([g, h], 14);
+assert.equal(sim.so.say.length, 2);
+sim.tick([g], .1);
+assert.equal(sim.so.say.length, 0, 'no reply after the companion leaves');
+console.log('[PASS] Street meetings wait for arrival, keep matched replies, respect barriers and release interrupted peers');
