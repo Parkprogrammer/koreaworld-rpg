@@ -32939,6 +32939,28 @@
       "exclusionRadius": 46,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "dongdaegu-station-ktx",
+      "name": "동대구역 KTX 역사",
+      "gu": "대구 동구",
+      "lat": 35.8796,
+      "lon": 128.6285,
+      "h": 26,
+      "exclusionRadius": 52,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gwangju-songjeong-station-ktx",
+      "name": "광주송정역 KTX 역사",
+      "gu": "광주 광산구",
+      "lat": 35.1375,
+      "lon": 126.7911,
+      "h": 22,
+      "exclusionRadius": 44,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33630,7 +33652,9 @@
     "posco-tower-songdo": 5,
     "songdo-tri-bowl": 4,
     "busan-station-ktx": 5,
-    "daejeon-korail-towers": 65
+    "daejeon-korail-towers": 65,
+    "dongdaegu-station-ktx": 42,
+    "gwangju-songjeong-station-ktx": 22
   },
   "jumpSpots": [
     [
