@@ -1157,7 +1157,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-B] regional graph helpers live outside the bundle (public/traffic-ext/regional.js, totalJS budget); loaded with the signals
   // [BLDG-A] V64 CF: car-free downtown streets (traffic-ext/car-free.js): their regional edges are flagged e.cf (no car spawns on one or
   //   turns into one; buses keep their routes), no parked cars on them. The graph itself is built as before (same edges and ids)
-  let RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, wetK = 1, jamL = 0, jamK = 0, jamP = false, _jamSp = 0, _jamF = 0;
+  let RX = null, CF = null, FX = null, fxP = null, EM = null, emP = null, wetK = 1, jamL = 0, jamK = 0, jamP = false, jamA = false, _jamSp = 0, _jamF = 0;
   let beams, beamsP;
   const rxUrl = typeof document < 'u' ? new URL('traffic-ext/regional.js', document.baseURI).href : new URL(['..', '..', 'public', 'traffic-ext', 'regional.js'].join('/'), import.meta.url).href;
   // [BLDG-B] 어린이보호구역 30 km/h (도로교통법 제12조): 서울은 붉은 노면과 같은 근사 사각형(public/data/school-zones.json, 학교 면 + 18 m),
@@ -1246,7 +1246,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       a.im.instanceColor.needsUpdate = true;
     }
   };
-  let krB = null, krCS = [], krJC = [], krJB = [], krCo = null, krNR = null, nbOn = false, nbWas = null, bhWas = -1, dayLimit = -1;
+  let krB = null, krCS = [], krJC = [], krJB = [], krJA = [], krCo = null, krNR = null, nbOn = false, nbWas = null, bhWas = -1, dayLimit = -1;
   readySignals.then(() => { L0 = lights.length; lastLightCommit = -2; });
   const trafficHour = npc => {
     const g = globalThis.__game;
@@ -1271,7 +1271,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     krX = px; krZ = pz; krN = n; krW = new Set(W);
     for (let i = E0; i < edges.length; i++) Object.assign(edges[i], { dead: 1, u: N0, v: N0, el: -1, ms: null });
     for (const k of KB) { const a = edgeBuckets.get(k).filter(id => id < E0); a.length ? edgeBuckets.set(k, a) : edgeBuckets.delete(k); }
-    KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = 0;
+    KB.clear(); edges.length = E0; nodes.length = N0; lights.length = L0; krJC.length = krJB.length = krJA.length = 0;
     nodes.push([0, 0, 9, [], -1, N0]);
     if (!n) return regionalBuses();
     const [WR, WO] = RX.noderizeWays(W.map(s => [s.c, s.w, ...s.pts.flat()]), W.map(s => s.o ? '1' : 0)), g = buildRoadGraph(WR, null, null, WO), E1 = edges.length, N1 = nodes.length, by = g.lights.map(() => []), map = [];
@@ -1285,6 +1285,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       e.jw = RX.jamZone ? RX.jamZone(e.mx, e.mz, manifest.origin) : 0;
       e.jc = e.jw && e.el >= 0 && e.L >= 30 && RX.jamCore ? RX.jamCore(e.pts[e.pts.length - 2], e.pts[e.pts.length - 1], manifest.origin) : 0;
       if (e.jc) krJC.push(e);
+      // [BLDG-B] big arterials in the ARTS cities (regional.js jamArterial): slower at the peaks wherever they run; their signal
+      // approaches (e.ja 1) take arterial queue starts (ART_SPAWN)
+      const aw = RX.jamArterial ? RX.jamArterial(e.mx, e.mz, e.c, e.w, manifest.origin) : 0;
+      if (aw > e.jw) e.jw = aw;
+      e.ja = aw && !e.jc && e.el >= 0 && e.L >= 30 ? 1 : 0;
+      if (e.ja) krJA.push(e);
       const k = cellKey(Mfloor(e.mx / 250), Mfloor(e.mz / 250)); (edgeBuckets.get(k) || edgeBuckets.set(k, []).get(k)).push(e.id); KB.add(k); edges.push(e);
     }
     // [BLDG-B] The first regional graph after arrival is built here, after the teleport spawn already ran on an empty graph, and the
@@ -1355,6 +1361,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       for (const e of krJB) if (!e.dead && ok(e)) _candEdges.push(e);
       if (!_candEdges.length) for (const e of krJC) if (!e.dead && ok(e) && signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= 0.45) _candEdges.push(e);
       if (_candEdges.length) { _jamSp = 1; return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * _candEdges.length)]; }
+    }
+    // [BLDG-B] evening and morning rush on the big arterials of the ARTS cities: a share of the respawns starts in the queue of an
+    // arterial signal approach that is red now (regional.js ART_SPAWN)
+    if (jamA && !wantBus && !hw && !zn && krJA.length && (_jamF || hashSeed(salt, 37) < jamL * RX.ART_SPAWN)) {
+      for (const e of krJA) if (!e.dead && ok(e) && signalPhaseState(lights[e.el], simTime, e.ea, _sigOut).veh >= 0.45) _candEdges.push(e);
+      if (_candEdges.length) { _jamSp = 1; return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 89, Mround(pz) + salt * 61) * _candEdges.length)]; }
     }
     // [BLDG-B] regional coaches start on their terminal loops (planRegionalCoaches spawn edges) when one is out of view
     if (hw && krCS.length) { for (const e of krCS) if (!e.dead && ok(e)) _candEdges.push(e); if (_candEdges.length) return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * _candEdges.length)]; }
@@ -2775,6 +2787,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-B] congestion level of the hour for the junction zones (advanceAgentSpeed)
     jamL = krN && RX?.jamLevel ? RX.jamLevel(rushH, wd) : 0;
     jamP = jamL > 0.3 && RX.jamZone(px, pz, manifest.origin) > 0;
+    jamA = jamL > 0.3 && krJA.length > 0 && !!RX.artCity?.(px, pz, manifest.origin);
     // [BLDG-B] riverside cyclists in regional cities (traffic-ext/cyclists.js, loaded on first use)
     if (krN && RX?.cyclists) (cyc ||= RX.cyclists({ THREE, scene, heightAt, unseen, lowSpec, graph, origin: manifest.origin })).update(dt, px, pz, rushH, simTime);
     // [BLDG-A] regional freight zones (traffic-ext/freight.js: container trucks Busan ports to the Gyeongbu, mixers and dumps near sites)
@@ -2814,9 +2827,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // [BLDG-A] V36: a night bus still on a day line moves onto a night line when out of sight (respawn: night-line spawn edge, route pick)
       // an off bus near the player goes too (off agents otherwise leave only beyond 200 m)
       if (nbOn && ag.isBus && ag.active && ag.edge?.kr && (ag.off || !krNR.has(ag.krt)) && !ag.respawn) ag.respawn = 1;
+      // [BLDG-B] a regional bus out of service (the evening timetable thins the fleet) 200 m or more away (the off distance above) goes
+      //   back even in view: off buses left only out of view, and one standing in an evening queue on a Dunsan arterial 247 to 261 m away
+      //   stayed in service at 21:30
+      if (ag.isBus && ag.off && ag.active && ag.edge?.kr && !ag.respawn && d2 > 40000) ag.respawn = 2;
       // [BLDG-B] rush hour queues: with the player near a congestion zone, a car 150 m away off the zone's core approaches is sent back
       // (when out of view) about once a JAM_RECYCLE s at full level, and starts in a queue (pickSpawnEdge, regional.js)
-      if (jamP && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && !ag.edge?.jc && d2 > 22500 && simTime > (ag.jrT || 0)) {
+      if ((jamP || jamA) && ag.active && !ag.respawn && !ag.isBus && !ag.hw && !ag.police && !ag.emg && !ag.fz && !ag.edge?.jc && !ag.edge?.ja && d2 > 22500 && simTime > (ag.jrT || 0)) {
         ag.jrT = simTime + RX.JAM_RECYCLE * 0.5; if (hashSeed(ag.slot, Mfloor(simTime)) < jamL * 0.5) ag.respawn = ag.jrF = 1;
       }
       // 3은 운전 가능한 차로 즉시 교체된 원본 인스턴스다.

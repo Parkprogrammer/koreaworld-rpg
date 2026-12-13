@@ -567,7 +567,42 @@ export const JAMS = [
   ['Seomyeon', 35.15773, 129.05911, 350],
   ['Banwoldang', 35.86551, 128.59342, 350],
   ['Dunsan', 36.35130, 127.38454, 350],
+  // [BLDG-B] evening rush on the big arterials of Ulsan, Changwon and Daejeon (lead request after gpu-a shots-1213-s/t): crossings of
+  // the widest roads (22 to 26 m, c1/c2 in the r_ tiles) at Gongeoptap rotary and Samsan (Ulsan), between Changwon Square and
+  // Sangnam-dong (Changwon) and Seodaejeon (Daejeon)
+  ['Gongeoptap', 35.53274, 129.30948, 350],
+  ['Samsan', 35.53929, 129.33938, 350],
+  ['Changwon', 35.22636, 128.68223, 350],
+  ['Seodaejeon', 36.32247, 127.41252, 350],
 ];
+// [BLDG-B] Arterial congestion in whole cities: in the ARTS city areas the big regional roads (class c1/c2, 14 m or wider) carry the
+// weight ART_JW wherever they run (e.jw is the larger of this and the junction zone weight), so at the peaks the traffic on them is
+// slower and denser everywhere, not only at the named junctions. Their signal approaches (stop line on the edge, 30 m or longer, e.ja)
+// take ART_SPAWN x jamL of the respawns near the player as queue starts, as the junction core approaches do (JAM_SPAWN): standing at
+// the tail of the queue in their lane, brake lights on. City centres and radii and both weights are ESTIMATED.
+export const ARTS = [
+  // [name, lat, lon, radius m]
+  ['Ulsan', 35.5450, 129.3250, 6000],
+  ['Changwon', 35.2350, 128.6650, 6000],
+  ['Daejeon', 36.3450, 127.3950, 7000],
+];
+// ART_JW 0.7 (was 0.5): with the regional arterials taking more of the daytime respawns (src/traffic/index.js scan, 06:00 to 21:00) the
+// noon traffic on them was slower too, and Taehwa-ro at 18:00 was no longer clearly slower (3.5 against 4.3 m/s)
+export const ART_JW = 0.7, ART_SPAWN = 0.4, ART_MIN_W = 14;
+let AZ = null, AO = null;
+// weight of a regional edge of class c and width w with its middle at (x, z): ART_JW in an ARTS city for c1/c2 of ART_MIN_W m or more
+export function jamArterial(x, z, c, w, O) {
+  if (!(c >= 1 && c <= 2) || !(w >= ART_MIN_W)) return 0;
+  if (AO !== O) { AO = O; AZ = ARTS.map(([name, la, lo, r]) => ({ name, x: (lo - O.lon) * O.kx, z: (O.lat - la) * O.kz, r })); }
+  for (const A of AZ) if (Mhypot(A.x - x, A.z - z) < A.r) return ART_JW;
+  return 0;
+}
+// the ARTS city the point is in (its number + 1), 0 outside
+export function artCity(x, z, O) {
+  jamArterial(0, 0, 1, ART_MIN_W, O);
+  for (let i = 0; i < AZ.length; i++) if (Mhypot(AZ[i].x - x, AZ[i].z - z) < AZ[i].r) return i + 1;
+  return 0;
+}
 export const JAM_FADE = 300, JAM_V = 4.5;
 // [BLDG-B] Visible queues (gpu-a shots-1212-x: slower at 08 but the cars were spread out): at the congestion level k = e.jw x jamL,
 // - JAM_SPAWN x jamL of the respawns near a zone start on a signal approach that ends within JAM_CORE of its centre (e.jc), standing
