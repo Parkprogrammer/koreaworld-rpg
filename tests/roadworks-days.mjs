@@ -9,8 +9,11 @@ assert.equal(R.worksDay(false, 'snow'), false, '눈');
 assert.equal(R.worksDay(false, 'haze'), true);
 for (const [wd, want] of [[3, true], [6, true], [0, false]]) { globalThis.__game = { weekday: wd, weather: { mode: 'clear' } }; await new Promise(r => setTimeout(r, 0)); assert.equal(R.worksDay(), want, `weekday ${wd}`); }
 globalThis.__game = { weekday: 3, weather: { mode: 'rain' } }; assert.equal(R.worksDay(), false);
-assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /const on = workHours\(h\) && worksDay\(\);/);
 const F = await import('../public/traffic-ext/freight.js');
 assert.equal(F.wetWx('rain'), true); assert.equal(F.wetWx('snow'), true); assert.equal(F.wetWx('wind'), false);
-assert.match(readFileSync(new URL('../public/traffic-ext/freight.js', import.meta.url), 'utf8'), /z === 'site' \? h >= 7 && h < 19 && !restDay\(\) && !wetWx\(\) && nearSite/);
+assert.match(readFileSync(new URL('../public/traffic-ext/freight.js', import.meta.url), 'utf8'), /z === 'site' \? h >= 7 && h < 19 && !restDay\(\) && !wetWx\(\) && !heatStop\(h\) && nearSite/);
+// 폭염: 35도 이상 14~17시 옥외 작업 중지
+assert.equal(F.heatStop(15, 36), true); assert.equal(F.heatStop(13.5, 36), false); assert.equal(F.heatStop(15, 33), false); assert.equal(F.heatStop(17, 38), false);
+globalThis.__game = { weather: { liveData: { tempC: 35.2 } } }; assert.equal(F.heatStop(14), true);
+assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /const on = workHours\(h\) && worksDay\(\) && !heatStop\(h\);/);
 console.log('roadworks-days OK');

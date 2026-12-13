@@ -32,6 +32,10 @@ const DOWN_FOOD = 140, HOME_FULL = 6000, HOME_SHARE = 0.8;
 let rdT = -1e9, rdW, rdV = false;
 // rain or snow (live or chosen weather): earthworks stop, so no building site trucks (ESTIMATED; road works do the same, roadworks.js)
 export const wetWx = (m = globalThis.__game?.weather?.mode) => m === 'rain' || m === 'snow';
+// heat: at 35 C or more, outdoor work stops from 14:00 to 17:00 (고용노동부 폭염 대응 지침: 폭염경보 수준이면 14~17시 옥외작업 중지 권고).
+// Temperature from weather.liveData.tempC (live, moved to the game hour, or the normal estimate)
+export const HEAT_STOP = { c: 35, h: [14, 17] };
+export const heatStop = (h, t = globalThis.__game?.weather?.liveData?.tempC) => t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1];
 export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만
@@ -124,7 +128,7 @@ export function createFreight({ assetUrl, origin: O, region }) {
     },
     // 이 구역 차종이 지금 플레이어 근처에서 달릴 수 있는가. 항만은 24시간, 레미콘은 공사 시간(7~19시, 소음 규제에 따른 추정)에만
     // 'meal': 칸(slot)마다 고정 순번이 (시간 무게 x 주변 음식 간판 수/300)보다 작은 오토바이만
-    on(z, x, y, h = 12, slot = 0) { return z === 'port' ? inPort(x, y) && (h >= 6 && h < 20 || slot % 3 === 0) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : true; },
+    on(z, x, y, h = 12, slot = 0) { return z === 'port' ? inPort(x, y) && (h >= 6 && h < 20 || slot % 3 === 0) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : true; },
     // 이 간선에서 나타날 수 있는가
     edgeOk(z, e) { return !!e.kr && (z === 'port' ? e.c <= 2 && inPort(e.mx, e.mz, 1000) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : true); },
     inPort, nearSite, nearHub, foodNear, mealW, portTrip, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
