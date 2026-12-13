@@ -81,3 +81,18 @@ export function isOpenAt(k, h, J, t = Date.now(), id = '') {
   if (lb && h >= lb[0] && h < lb[1]) return false;
   return h >= s[0] && h < s[1];
 }
+// 문화가 있는 날(문화체육관광부): 2014년부터 매달 마지막 수요일 17~21시 영화 7,000원. 2026-04 문화가 있는 날을 매주 수요일로 넓히면서
+// 영화 할인은 2026-05부터 매달 둘째, 마지막 수요일 17~21시 성인 10,000원, 청소년 8,000원 (MTN 2026-07-15, 매일신문 2026-04-02 보도).
+// 규칙: [시작일, 주(2 = 둘째, -1 = 마지막), 시각, 값]. __game.weekday로 요일을 정해 둔 점검에서는 끔
+export const CULTURE_DAY = [
+  ['2014-01-01', [-1], [17, 21], { adult: 7000, youth: 7000 }],
+  ['2026-05-01', [2, -1], [17, 21], { adult: 10000, youth: 8000 }],
+];
+export function cultureDay(h, t = Date.now(), g = globalThis.__game?.weekday) {
+  if (Number.isInteger(g)) return null;
+  const k = kstDate(t); if (k.wd !== 3) return null;
+  const R = [...CULTURE_DAY].reverse().find(r => k.key >= r[0]) || null;
+  if (!R || !(h >= R[2][0] && h < R[2][1])) return null;
+  const nth = Math.ceil(k.d / 7), last = k.d + 7 > new Date(Date.UTC(k.y, k.m, 0)).getUTCDate();
+  return R[1].some(w => w === -1 ? last : w === nth) ? R[3] : null;
+}

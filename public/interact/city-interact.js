@@ -1,5 +1,5 @@
 import { hypot } from '../lib/hyp.js';
-import { dayType, hoursFor, isOpenAt, LUNCH, lunchOf, subKind, weeklyOff } from '../lib/shop-hours.js';
+import { cultureDay, dayType, hoursFor, isOpenAt, LUNCH, lunchOf, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
@@ -240,7 +240,8 @@ export async function createCityInteract(g) {
   // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달
   const inSeason = (name, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => { const r = J.season?.[name]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
   // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값)
-  const dayPrice = (name, n) => J.dayPrice?.[name]?.[dayType()] ?? n;
+  // 문화가 있는 날(lib/shop-hours.js cultureDay, J.cultureDay 이름들): 그 수요일 17~21시 영화는 정한 값 (만 18세 이하는 청소년 값)
+  const dayPrice = (name, n) => { const v = J.dayPrice?.[name]?.[dayType()] ?? n, c = J.cultureDay?.items?.includes(name) && cultureDay(hourNow()); return c ? Math.min(v, ageCat() && ageCat() !== 'elder' ? c.youth : c.adult) : v; };
   // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 의원 본인부담, 예방접종 등
   const ageCat = () => { const a = +g.npc?.()?.life?.n?.age; return !(a >= 0) ? null : a < 6 ? 'baby' : a <= 12 ? 'child' : a <= 18 ? 'youth' : a >= 65 ? 'elder' : null; };
   // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지
