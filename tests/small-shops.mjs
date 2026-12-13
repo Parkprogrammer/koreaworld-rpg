@@ -1,7 +1,7 @@
 // 화장품 가게(beauty), 문구점과 생활용품점(stat): 안내 창만 뜨던 흔한 간판(서울 간판 기준 약 650, 470곳)에서 물건 사기. 값과 시간은 추정
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { hoursFor } from '../public/lib/shop-hours.js';
+import { hoursFor, subKind } from '../public/lib/shop-hours.js';
 const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const kindOf = name => J.shop.find(([, re]) => re && new RegExp(re, 'i').test(name))?.[0];
 assert.equal(kindOf('올리브영 신촌점'), 'beauty'); assert.equal(kindOf('미소화장품'), 'beauty');
@@ -133,4 +133,15 @@ console.log('small-shops OK');
   assert.deepEqual(hoursFor('laundry', J, sun, '24시 셀프빨래방@1,2'), [0, 24]);
   assert.equal(hoursFor('mart', J, Date.UTC(2026, 11, 13, 3), '이마트 24시 신촌점@1,2'), null, '대형마트 의무휴업은 그대로');
   console.log('small-shops 24h OK');
+}
+// 네일숍, 피부관리실(nail, byName skin), 반려동물 용품점(pet): 평일 10~21시(추정)
+{
+  delete globalThis.__game;
+  for (const n of ['OO네일', '라라 네일아트', '피부관리실 OO', '바디 왁싱']) assert.equal(kindOf(n), 'nail', n);
+  for (const n of ['OO애견샵', '반려동물 용품 할인점', 'OO펫마트']) assert.equal(kindOf(n), 'pet', n);
+  assert.equal(subKind('nail', J, '피부관리실 OO@1,2'), 'skin');
+  assert.ok(J.menu.nail.length && J.menu.skin.length && J.menu.pet.length);
+  assert.deepEqual(hoursFor('nail', J, Date.UTC(2026, 11, 15, 3)), [10, 21]);
+  for (const r of [...J.menu.nail, ...J.menu.skin, ...J.menu.pet]) assert.ok(en[r[0]], r[0]);
+  console.log('small-shops nail/pet OK');
 }
