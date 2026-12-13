@@ -404,6 +404,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
 }
 
 const sampleHmGrid = (hm, lx, lz) => {
+  if (!hm?.v || !(hm.n >= 2) || !Array.isArray(hm.bounds) || !Number.isFinite(lx) || !Number.isFinite(lz)) return 0;
   const [x0, z0, x1, z1] = hm.bounds, n = hm.n;
   const fx = Mx(0, Mn(1, (lx - x0) / ((x1 - x0) || 1))) * (n - 1), fz = Mx(0, Mn(1, (lz - z0) / ((z1 - z0) || 1))) * (n - 1);
   const ix0 = Mf(fx), ix1 = Mn(n - 1, ix0 + 1), iz0 = Mf(fz), iz1 = Mn(n - 1, iz0 + 1), u = fx - ix0, v = fz - iz0;
@@ -567,6 +568,7 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
     if (hex !== lastFogHex) { lastFogHex = hex; sharedAssets.bldgMat.emissiveIntensity = hex === 0x0b1220 ? .95 : hex === 0xd49c7a ? .38 : hex === 0xc7d2de ? .06 : 0; }
   };
   const activeAt = (wx, wz) => {
+    if (!Number.isFinite(wx) || !Number.isFinite(wz)) return null;
     let best = null, bd = Infinity;
     for (const e of entries) { const d = Mh(wx - e.center.x, wz - e.center.z); if (d <= e.radius && d < bd) { bd = d; best = e.cfg; } }
     return best;
@@ -576,6 +578,7 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
     entries, ready: readyPromise, sharedAssets: getSharedCampusAssets, activeAt, setCutaway,
     litRoads: () => entries.flatMap(e => e.lit || []), get litVersion() { return litVersion; },
     heightAt(wx, wz) {
+      if (!Number.isFinite(wx) || !Number.isFinite(wz)) return null;
       const b = getDemB();
       if (b && wx > b.x0 + 120 && wx < b.x1 - 120 && wz > b.z0 + 120 && wz < b.z1 - 120) return null;
       for (const e of entries) {
@@ -584,8 +587,9 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
       }
       return null;
     },
-    contains: (wx, wz) => entries.some(e => { const hw = e.tx?.hmWorld; return (hw && wx >= hw[0] + 5 && wx <= hw[2] - 5 && wz >= hw[1] + 5 && wz <= hw[3] - 5) || (wx - e.center.x) ** 2 + (wz - e.center.z) ** 2 <= e.radius ** 2; }),
+    contains: (wx, wz) => Number.isFinite(wx) && Number.isFinite(wz) && entries.some(e => { const hw = e.tx?.hmWorld; return (hw && wx >= hw[0] + 5 && wx <= hw[2] - 5 && wz >= hw[1] + 5 && wz <= hw[3] - 5) || (wx - e.center.x) ** 2 + (wz - e.center.z) ** 2 <= e.radius ** 2; }),
     clamp(p) {
+      if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return false;
       const b = getDemB();
       if (b && p.x >= b.x0 + 5 && p.x <= b.x1 - 5 && p.z >= b.z0 + 5 && p.z <= b.z1 - 5) return false;
       for (const e of entries) if ((p.x - e.center.x) ** 2 + (p.z - e.center.z) ** 2 <= e.radius ** 2) {
@@ -596,12 +600,14 @@ function createZoneManager(scene, zones, onStatus, opts = {}) {
       return false;
     },
     async ensureAt(wx, wz) {
+      if (!Number.isFinite(wx) || !Number.isFinite(wz)) return null;
       await readyPromise;
       const t = entries.filter(e => Mh(wx - e.center.x, wz - e.center.z) < e.radius && !e.active).map(loadZone);
       if (t.length) await Promise.all(t);
       return activeAt(wx, wz);
     },
     update(pos) {
+      if (!pos || !Number.isFinite(pos.x) || !Number.isFinite(pos.z)) return;
       syncLight();
       for (const e of entries) {
         const d2 = (pos.x - e.center.x) ** 2 + (pos.z - e.center.z) ** 2;
