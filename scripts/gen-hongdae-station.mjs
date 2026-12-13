@@ -32,7 +32,7 @@ function getRing(b) {
   return { pts, ox, oz };
 }
 
-async function exportBuckets(buckets, names, emissive, outPath) {
+async function exportBuckets(buckets, names, emissive, outPath, { packColors = false } = {}) {
   const doc = new Document();
   const buffer = doc.createBuffer();
   const scene = doc.createScene();
@@ -54,7 +54,8 @@ async function exportBuckets(buckets, names, emissive, outPath) {
     const IndexArr = pos.length / 3 > 65535 ? Uint32Array : Uint16Array;
     const prim = doc.createPrimitive().setMaterial(mat).setIndices(attr(new IndexArr(idx), 'SCALAR'));
     for (const [k, a] of Object.entries({ POSITION: pos, NORMAL: norm, COLOR_0: color })) {
-      prim.setAttribute(k, attr(new Float32Array(a)));
+      const packed = packColors && k === 'COLOR_0';
+      prim.setAttribute(k, packed ? attr(Uint8Array.from(a, v => Math.round(v * 255))).setNormalized(true) : attr(new Float32Array(a)));
     }
     scene.addChild(doc.createNode(names[lit]).setMesh(doc.createMesh().addPrimitive(prim)));
   }
@@ -130,76 +131,75 @@ async function buildL7Hongdae() {
   console.log('Generated public/models/heroes/l7-hongdae.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 
-// 2. LG 팰리스 (양화로 156, 홍대입구역 9번 출구 위, 지상 20층, 71.9m, 따뜻한 베이지 화강석 + 청회색 리본 유리)
+// LG 팰리스. 9번 출구 옆 밝은 석재 기둥과 가로로 열린 점포 앞을 참고.
+// https://commons.wikimedia.org/wiki/File:Hongik-university-station-entrance-9-20181121-083316.jpg
+// 사진은 저층 일부만 보인다. 상층 창 배치와 점등은 기존 추정 16개 층을 기준으로 한다.
 async function buildLgPalaceHongdae() {
   const target = buildings.find(b => Math.abs(b.h - 71.9) < 0.2 && b.pts.length === 48);
   if (!target) throw new Error('LG Palace Hongdae footprint changed');
   const { pts, ox, oz } = getRing(target);
   const buckets = [[], []];
-
-  const stoneA = '#c9beb0', stoneB = '#bbb0a2', stoneCrown = '#d6cdc0';
-  const glass = ['#2d5469', '#36627a', '#24485c'];
-  const podiumPier = '#a89c8c';
-
-  const base = 4.65;
-  const podiumTop = 12.6;
-  const floors = 16;
-  const stride = 3.4;
-  const shaftTop = podiumTop + floors * stride; // 67.0m
-  const crownTop = 69.6; // roof 71.9m (leave space for rooftop sign)
+  const base = 4.65, offices = 12.6, floors = 16, stride = 3.4;
+  const crown = offices + floors * stride, top = 69.6;
+  const stone = '#d5cfc5', shadow = '#928e8b', frame = '#424957';
 
   for (let i = 0; i < pts.length; i++) {
     const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
     const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.5) continue;
+    if (w < .1) continue;
     const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
+    const pt = (a, y, d) => [ax - ox + u * a + v * d, y, az - oz + v * a - u * d];
+    const rect = (l, r, b, t, d, lower, upper = lower, lit = 0) => {
+      const lo = new Color(lower).toArray(), hi = new Color(upper).toArray();
+      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], [lo, hi, hi, lo]]);
     };
+    const front = v < 0 && u > 0, wide = w > 40;
+    rect(-.05, w + .05, base, top, .12, '#aca59d', stone);
+    // 청크의 안쪽으로 접힌 면은 7.5m 이하이고 동쪽 벽 한 칸은 7.86m다.
+    if (w < 7.8) continue;
 
-    const isMajor = w >= 12.0;
-    const bays = Math.max(1, Math.round(w / 5.4)), bw = w / bays;
-
-    // 1) 9번 출구 아케이드 기둥(y=0..base) + 저층 상가 포디엄 (4.65..12.6m)
-    if (isMajor) {
-      rect(0, 0.65, 0, base, 0.24, podiumPier);
-      rect(w - 0.65, w, 0, base, 0.24, podiumPier);
+    // 모서리와 벽 끝만 지면에 닿는다. 상가와 자동 생성되는 출입문 위에서 유리를 시작한다.
+    const bays = Math.round(w / 4.35), pitch = w / bays;
+    rect(.08, w - .08, base, offices - .58, .16, '#343f50', '#8594a0');
+    if (front || wide) {
+      for (const a of [0, w - .76]) {
+        rect(a, a + .76, 0, offices, .24, stone, '#b1aba1');
+        if (front) rect(a, a + .16, 0, offices, .26, shadow, '#615f5f');
+      }
+      rect(.76, w - .76, 8.15, 8.52, .23, frame, '#aeb7ba');
+      if (front) for (let k = 1; k < bays; k++) {
+        const a = k * pitch;
+        rect(a - .105, a + .105, base, offices - .58, .22, frame, '#b1bac1');
+      }
+      rect(.76, w - .76, base, base + .34, .26, frame, '#787781');
+      rect(.83, w - .83, base + .06, base + .16, .28, '#dfd4ba', '#fff4d5', 1);
     }
-    rect(-0.05, w + 0.05, base, podiumTop, 0.14, glass[0]);
-    rect(-0.07, w + 0.07, base, base + 0.52, 0.26, stoneCrown);
-    rect(-0.07, w + 0.07, podiumTop - 0.55, podiumTop + 0.25, 0.27, stoneCrown);
-    if (isMajor) rect(0.6, w - 0.6, base + 0.10, base + 0.24, 0.29, '#f4ddb2', 1);
 
-    // 2) 오피스텔 본체: 따뜻한 베이지 화강석 기둥과 청회색 리본 창 (12.6..67.0m)
-    rect(-0.05, w + 0.05, podiumTop, crownTop, 0.13, isMajor ? glass[i % glass.length] : stoneB);
-    if (isMajor) {
-      for (let k = 0; k <= bays; k++) {
-        const cx = k * bw;
-        const pw = (k === 0 || k === bays) ? 0.58 : 0.26;
-        rect(Math.max(-0.05, cx - pw), Math.min(w + 0.05, cx + pw), podiumTop, crownTop, 0.24, k % 2 ? stoneA : stoneB);
+    // 청회색 창 하나가 다음 층으로 이어지지 않게 매 층의 석재 띠를 남긴다.
+    const margin = w < 11 ? 1.52 : .68;
+    for (let f = 0; f < floors; f++) {
+      const y = offices + f * stride;
+      rect(margin, w - margin, y + .52, y + 2.94, .16, '#293f4f', '#638096');
+      for (let k = 0; k < bays; k++) {
+        const seed = (i * 13 + f * 12 + k * 23 + f * k * 9) % 59;
+        if (seed >= (front ? 6 : wide ? 4 : 2)) continue;
+        const inset = margin + .08;
+        rect(k * pitch + inset, (k + 1) * pitch - inset, y + .64, y + 2.78,
+          .19, seed % 2 ? '#43556a' : '#506374', '#81939c', 1);
       }
-      for (let f = 0; f < floors; f += 2) {
-        const y = podiumTop + f * stride;
-        rect(0.4, w - 0.4, y, y + 0.92, 0.22, f % 4 === 0 ? stoneCrown : stoneA);
-        for (let k = 0; k < bays; k++) {
-          const h = (k * 13 + f * 5 + i * 3) % 15;
-          if (h < 3) {
-            rect(k * bw + 0.36, (k + 1) * bw - 0.36, y + 1.1, y + stride * 1.8, 0.18, h === 0 ? '#dce7f2' : '#efdcb6', 1);
-          }
-        }
-      }
-      // 3) 최상층 석재 파라펫과 야간 코니스 선 (67.0..69.6m)
-      rect(-0.07, w + 0.07, shaftTop, crownTop, 0.26, stoneCrown);
-      rect(0.5, w - 0.5, crownTop - 0.55, crownTop - 0.32, 0.29, '#e8f0fa', 1);
-    } else {
-      rect(-0.05, w + 0.05, shaftTop, crownTop, 0.20, stoneCrown);
+    }
+    for (let k = 1; k < bays; k++) {
+      const a = k * pitch;
+      rect(a - .16, a + .16, offices, crown, .22, '#b1a79b', stone);
+    }
+    if (wide || front) {
+      rect(0, w, offices - .58, offices, .26, shadow, stone);
+      rect(0, w, crown, crown + .6, .26, shadow, stone);
+      rect(.58, w - .58, crown + .18, crown + .33, .28, stone, '#e1e4e4', 1);
     }
   }
 
-  await exportBuckets(buckets, ['LgPalace_panel', 'LgPalace_glow'], [0.66, 0.58, 0.46], 'public/models/heroes/lg-palace-hongdae.glb');
+  await exportBuckets(buckets, ['LgPalace_panel', 'LgPalace_glow'], [0.66, 0.58, 0.46], 'public/models/heroes/lg-palace-hongdae.glb', { packColors: true });
   console.log('Generated public/models/heroes/lg-palace-hongdae.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
 }
 

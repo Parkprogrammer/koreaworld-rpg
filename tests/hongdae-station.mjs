@@ -61,29 +61,34 @@ const l7 = checkHongdaeLandmark({
 });
 const lg = checkHongdaeLandmark({
   id: 'lg-palace-hongdae', name: 'LG 팰리스', enName: 'LG Palace',
-  h: 71.9, ptsLen: 48, maxTris: 2000, maxBytes: 51200, minTopMargin: 2.0
+  h: 71.9, ptsLen: 48, maxTris: 740, maxBytes: 48000, minTopMargin: 2.0
 });
-// 양화로 방향(남동향) 조명을 삼각형 단위로 검사한다. 건물 전체 높이와 예산만 보면
-// 한 창이 두 층을 가로지르거나 최상층 객실이 라운지까지 이어져도 발견하지 못한다.
-async function checkL7Windows() {
-  const doc = await new NodeIO().read('public/models/heroes/l7-hongdae.glb');
-  const bands = new Map(), windows = [], fins = new Set();
+// 양화로 양쪽의 두 건물은 서로 마주 본다. 전체 높이와 예산만 보면 층을 가로지르는 조명을 놓친다.
+async function* streetTriangles(id, facing) {
+  const doc = await new NodeIO().read(`public/models/heroes/${id}.glb`);
   for (const mesh of doc.getRoot().listMeshes()) for (const prim of mesh.listPrimitives()) {
     const lit = prim.getMaterial().getEmissiveFactor().some(c => c > 0);
     const indices = prim.getIndices(), normals = prim.getAttribute('NORMAL'), pos = prim.getAttribute('POSITION');
     for (let i = 0; i < indices.getCount(); i += 3) {
       const [nx, , nz] = normals.getElement(indices.getScalar(i), []);
-      if (nx < .65 || nz < .65) continue;
+      if (nx * facing < .65 || nz * facing < .65) continue;
       const pts = [0, 1, 2].map(k => pos.getElement(indices.getScalar(i + k), []));
       const ys = pts.map(p => p[1]), bottom = Math.min(...ys), top = Math.max(...ys);
       const along = pts.map(([x, , z]) => x * nz - z * nx);
       const width = Math.max(...along) - Math.min(...along);
-      if (!lit && width > 45 && bottom > 20 && bottom < 66 && top - bottom < 1) bands.set(bottom, top);
-      if (!lit) continue;
-      assert.ok(bottom >= 4.65, 'ground level shop doors remain open');
-      if (bottom > 20 && bottom < 66) windows.push({ bottom, top });
-      if (bottom > 66 && top - bottom > 2 && width < .5) fins.add(Math.min(...along));
+      yield { lit, along, width, bottom, top };
     }
+  }
+}
+
+async function checkL7Windows() {
+  const bands = new Map(), windows = [], fins = new Set();
+  for await (const { lit, along, width, bottom, top } of streetTriangles(l7.id, 1)) {
+    if (!lit && width > 45 && bottom > 20 && bottom < 66 && top - bottom < 1) bands.set(bottom, top);
+    if (!lit) continue;
+    assert.ok(bottom >= 4.65, 'ground level shop doors remain open');
+    if (bottom > 20 && bottom < 66) windows.push({ bottom, top });
+    if (bottom > 66 && top - bottom > 2 && width < .5) fins.add(Math.min(...along));
   }
   const levels = [...bands.keys()].sort((a, b) => a - b);
   assert.equal(levels.length, 14, '13 room tiers between podium and lounge');
@@ -96,5 +101,25 @@ async function checkL7Windows() {
   assert.equal(occupied.size, 13, 'all tiers represented at night');
   assert.ok(fins.size >= 12, 'individual light strips across the crown');
 }
+
+async function checkLgWindows() {
+  const glass = new Map(), litWindows = [];
+  for await (const { lit, width, bottom, top } of streetTriangles(lg.id, -1)) {
+    if (bottom < 4.65) assert.ok(!lit && width < .8, 'only narrow piers at shop entrances');
+    if (bottom < 12.5 || bottom >= 67) continue;
+    if (!lit && width > 40) glass.set(bottom, top);
+    if (lit) litWindows.push({ bottom, top });
+  }
+  const levels = [...glass.entries()].sort(([a], [b]) => a - b);
+  assert.equal(levels.length, 16, 'LG Palace should show one glass ribbon per office floor');
+  const occupied = new Set();
+  for (const { bottom, top } of litWindows) {
+    const level = levels.findIndex(([low, high]) => bottom >= low && top <= high);
+    assert.ok(level >= 0 && top - bottom < 3.4, 'lit offices stay inside a single glass ribbon');
+    occupied.add(level);
+  }
+  assert.equal(occupied.size, 16, 'LG Palace lights reach all tiers including corner bays');
+}
+await checkLgWindows();
 await checkL7Windows();
 console.log('[PASS] Hongik Univ Station facades (L7 Hongdae, LG Palace)', l7, lg);

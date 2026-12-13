@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
-import { destinations, selectedStop, outingReplies, outingTurn } from '../public/npc/outing.js';
+import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend } from '../public/npc/outing.js';
 
 const load = name => JSON.parse(readFileSync('public/data/' + name + '.json','utf8'));
 const { heroLandmarks:pins } = load('world-static');
@@ -136,4 +136,87 @@ for (let i=1;i<=MAX_PEOPLE;i++)
 assert.equal(again.recall(id),undefined);
 assert.equal(again.snapshot().arrivals.length,MAX_PEOPLE);
 assert.equal(again.apply(arrival).first,false);
+
+// A friendship gives the player another person to ask. Neither a greeting
+// nor a private conversation with the first guide should tell the second.
+globalThis.__koopLib = {Dist:{SEOUL_HERO_LANDMARKS:pins}};
+const rel = load('npc/routines').rel;
+const named = new Map(citizens.map(n => [n.uuid,{...n,rel:rel[n.uuid]}]));
+const get = u => named.get(u);
+const sender = get(id), friend = get(guides.find(n => n.displayName === '이준엽').uuid);
+const journal = citizenMemory(), own = () => journal.recall(id).outing;
+const ask = () => friendWalk(sender,journal,get,true);
+const other = {type:'outing',id:friend.uuid,origin,at:101};
+assert.ok(journal.apply(arrival).first);
+assert.equal(ask(),undefined);
+const choose = k => {
+  const event = {...arrival,kind:k,pin:route[k].key,place:route[k].label};
+  assert.equal(journal.apply(event).first,false);
+  assert.equal(ask(),undefined);
+  assert.equal(journal.apply({...event,action:'prefer'}).next,k);
+};
+choose('walk');
+const offer = ask();
+assert.equal(offer.friend.uuid,friend.uuid);
+assert.equal(offer.end.label,'연남동 카페 골목');
+assert.equal(friendWalk(friend,journal,get).sender.uuid,id);
+assert.equal(friendWalk(sender,journal,() => ({...friend,rel:[]}),true),undefined);
+assert.equal(friendWalk({...sender,rel:[[friend.uuid,'n']]},journal,get,true),undefined);
+assert.equal(friendWalk(sender,citizenMemory(),get,true),undefined);
+assert.equal(journal.recall(friend.uuid),undefined);
+assert.equal(askFriend('산책이 좋았어요 말고',offer),undefined);
+const invite = askFriend(offer.request,offer);
+assert.deepEqual(invite,askFriend(en['산책이 좋았어요'],offer));
+assert.equal(journal.apply({...other,action:'detour',pin:invite.pin}),null);
+for (const bad of [{start:origin},{origin:origin+1},{at:99},{to:friend.uuid},{pin:origin}])
+  assert.equal(journal.apply({...other,...invite,...bad}),null);
+const show = (m,trip,repeat) => {
+  const out = () => m.recall(friend.uuid).outing;
+  const r = destinations(friend);
+  const stop = selectedStop(r,out());
+  assert.equal(stop.key,trip.pin);
+  const stale = destinations({...friend},pins.filter(p => p.name !== stop.label));
+  assert.equal(selectedStop(stale,out()),stale.first);
+  const enter = {...other,kind:'detour',pin:trip.pin,place:stop.label,action:'arrive'};
+  assert.equal(m.apply({...enter,pin:origin}),null);
+  assert.equal(m.apply(enter).first,false);
+  assert.equal(out().repeat,repeat);
+  assert.equal(m.apply({...other,...trip}),null);
+  const greeting = outingTurn('',true,r,out(),question);
+  assert.ok(en[greeting.line],'the follow-up has an English translation');
+  m.apply({...other,action:greeting.action});
+  assert.deepEqual(m.snapshot().arrivals,[origin]);
+  return greeting.line;
+};
+assert.equal(journal.apply({...other,...invite}).next,'detour');
+const restored = citizenMemory(JSON.parse(JSON.stringify(journal.snapshot())));
+assert.equal(restored.recall(friend.uuid).outing.visited,'');
+assert.match(show(restored,invite,false),/창밖/);
+assert.match(show(journal,invite,false),/창밖/);
+assert.equal(own().favorite,'walk');
+choose('street');
+const streetOffer = ask();
+assert.equal(streetOffer.end.label,'신촌 연세로');
+const trip = askFriend(streetOffer.question,streetOffer);
+assert.equal(journal.apply({...other,...trip}).next,'detour');
+assert.match(show(journal,trip,false),/흥얼/);
+choose('walk');
+assert.equal(journal.apply({...other,...invite}).next,'detour');
+assert.match(show(citizenMemory(journal.snapshot()),invite,true),/또 그 골목/);
+const targets = new Set();
+for (const a of named.values()) {
+  const r = destinations(a);
+  for (const [k,end] of Object.entries(r.later || {})) {
+    if (!a.rel?.some(([u,t]) => t === 'f' && get(u)?.rel?.some(([v,h]) => v === a.uuid && h === 'f') &&
+        destinations(get(u)).first?.key === r.first.key)) continue;
+    for (const start of [r.first,r[k]]) {
+      const d = Math.hypot((end.lat-start.lat)*110950,(end.lon-start.lon)*111320*Math.cos(start.lat*Math.PI/180));
+      assert.ok(d>=100 && d<=1600);
+    }
+    assert.ok(pins.some(p => p.name === end.label && p.lat === end.lat && p.lon === end.lon));
+    targets.add(end.story[0]);
+  }
+}
+for (const expected of ['yeonnamdong-street','sinchon-street','palace-gate-gwanghuimun','kspo-dome','national-palace-museum'])
+  assert.ok(targets.has(expected),expected);
 console.log('[PASS] outings', citizens.length,'guides,',all.size,'first stops,',one,'with another stop,',both,'with both choices');
