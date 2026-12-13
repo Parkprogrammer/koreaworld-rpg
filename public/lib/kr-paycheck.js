@@ -28,3 +28,13 @@ export function takeHome(gross, t = Date.now()) {
   return { net: Math.floor(Math.max(0, g - ins - tax) / 10) * 10, ins: Math.round(ins), tax: Math.round(tax) };
 }
 export const netPay = (gross, t) => takeHome(gross, t).net;
+// 연말정산(2월 월급에 함께): 국세청 2024년 귀속 결과(2026-10 국정감사 제출 자료 보도): 근로자 2,108만 명 가운데 70.5 %가 평균 84만 7천 원 환급,
+// 17.9 %가 평균 117만 1천 원 추가 납부, 나머지는 0. 사람마다 고정된 운(seed)으로 갈래를 고르고, 금액은 월급이 평균(월 361만 원,
+// 2024 평균 총급여 어림)의 몇 배인지로 0.3 ~ 3배 늘이고 줄임 (추정)
+const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return (h ^ h >>> 15) >>> 0; };
+export const YEAR_END = { m: 2, refund: [.705, 847000], pay: [.179, 1171000], avgGross: 3610000 };
+export function yearEnd(gross, seed = '') {
+  if (!(gross > 0)) return 0;
+  const r = (fnv('ye' + seed) % 10000) / 10000, k = Math.min(3, Math.max(.3, gross / YEAR_END.avgGross));
+  return r < YEAR_END.refund[0] ? Math.round(YEAR_END.refund[1] * k / 1000) * 1000 : r < YEAR_END.refund[0] + YEAR_END.pay[0] ? -Math.round(YEAR_END.pay[1] * k / 1000) * 1000 : 0;
+}

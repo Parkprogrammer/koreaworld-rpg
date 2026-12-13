@@ -54,3 +54,10 @@ console.log('kpass ok');
   for (const k of ['kpT', 'kpN', 'kpW', 'kpR', 'kpNo', 'kpNote']) assert.ok(PJ[k], k);
   console.log('kpass phone ok');
 }
+// 폰 지하철 앱 결제도 K-패스 기록(kpRec), 두 경로 모두
+{
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.equal((ph.match(/pay\(res\.fare, T\.subway\)\) \{ kpRec\(res\.fare\);/g) || []).length, 2);
+  assert.match(ph, /KP\.kpassAdd\(ldJ\('seoulworld-rpg\.kpass\.v1', null\)/);
+  console.log('kpass phone subway ok');
+}

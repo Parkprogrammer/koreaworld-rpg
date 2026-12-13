@@ -1,13 +1,16 @@
 // 안전안내문자(재난문자 가운데 가장 낮은 단계, 시도와 시군구가 보냄): 실황 날씨(liveOn)일 때만, 하루 한 번씩.
 // 기준(기상청, 환경부 특보 기준을 지금 값으로 어림, 지속 시간 조건은 뺌, 단순화):
 //  heatX 체감 35 이상(폭염경보), heat 체감 33 이상(폭염주의보): 10~18시
-//  cold 기온 -12 이하(한파주의보 아침 최저 기준), snow 시간당 눈 1 cm 이상(대설, 추정), dust PM2.5 75 이상(초미세먼지 주의보)
+//  cold 기온 -12 이하(한파주의보 아침 최저 기준), snow 시간당 눈 1 cm 이상(대설, 추정), dust PM2.5 75 이상(초미세먼지 주의보),
+//  rain 시간당 비 20 mm 이상(호우주의보 3시간 60 mm를 한 시간 몫으로, 추정), wind 풍속 14 m/s 이상(강풍주의보 육상 기준)
 export const ALERTS = [
   ['heatX', W => W.feelsC >= 35, [10, 18]],
   ['heat', W => W.feelsC >= 33, [10, 18]],
   ['cold', W => W.liveData?.tempC <= -12, [6, 22]],
   ['snow', W => W.liveData?.snowCm >= 1, [0, 24]],
   ['dust', W => W.liveData?.pm25 >= 75, [7, 21]],
+  ['rain', W => W.liveData?.precipMm >= 20, [0, 24]],
+  ['wind', W => W.liveData?.windSpeedMs >= 14, [0, 24]],
 ];
 // 지금 보낼 문자 종류 (sent: 오늘 이미 보낸 종류들). 폭염경보를 보냈으면 주의보는 안 보냄
 export function pickAlerts(W, h, sent = []) {
