@@ -10504,6 +10504,8 @@
   "춘천영업소": "Chuncheon Tollgate",
   "청주영업소": "Cheongju Tollgate",
   "수원신갈영업소": "Suwon Singal Tollgate",
+  "폭염 중대경보 수준, 지금 {s} 체감 {c}도": "Extreme heat warning level, now feels like {c} C in {s}",
+  "체감온도는 실시간 관측값이고, 기상청이 2026년 새로 둔 폭염중대경보 기준(체감온도 38도 이상)에 닿을 만큼 덥습니다. 긴급한 일이 아니면 바깥 작업과 활동을 멈추세요. 게임 속 공사장과 도로 공사도 쉽니다. 특보 여부는 기상청 날씨누리에서 확인하세요.": "The feels-like temperature is a live observation, and it is hot enough to reach the new 2026 KMA extreme heat warning level (feels like 38 C or more). Unless it is urgent, stop outdoor work and activity. Building sites and road works in the game stop too. Check the KMA weather site for actual warnings.",
   "페럼타워": "Ferrum Tower",
   "미래에셋 센터원": "Mirae Asset Center 1",
   "한화빌딩": "Hanwha Headquarters",

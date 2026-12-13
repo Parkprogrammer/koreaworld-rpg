@@ -6,7 +6,7 @@ const ev = JSON.parse(fs.readFileSync(new URL('../public/data/news/events.json',
 const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 const find = k => { let r = null; JSON.stringify(ev, (key, v) => { if (key === k && Array.isArray(v)) r = v; return v; }); return r; };
 // 1. 실황 기온 글: 부산에 있으면 부산 (전에는 어디서나 '지금 서울 기온')
-for (const k of ['wxHeat', 'wxCold', 'wxWind']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\}/, k); assert.ok(en[t[1]], `${k} en`); assert.ok(en[t[2]], `${k} body en`); }
+for (const k of ['wxHeat', 'wxHeatX', 'wxCold', 'wxWind']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\}/, k); assert.ok(en[t[1]], `${k} en`); assert.ok(en[t[2]], `${k} body en`); }
 assert.doesNotMatch(JSON.stringify(ev), /지금 서울 기온/);
 assert.match(src, /s: R0\[0\], w: live \? round\(L\.windSpeedMs\) : ''/);
 // 2. 강풍: 실황일 때만, 기상청 강풍주의보 기준 14 m/s (놀이 바람 모드만으로는 없음)
@@ -24,12 +24,13 @@ assert.match(src, /k = !live \? 'wxHaze' : W\.dustY \? 'wxYellow' : aqGrade\(L\.
 for (const k of ['wxDust', 'wxDustV']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\} PM2\.5 \{a\}, PM10 \{m\}/); assert.ok(en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /에어코리아/); }
 assert.equal(fmt(find('wxDustV')[1], { s: '대구', a: 40, m: 210 }), '미세먼지 매우 나쁨, 지금 대구 PM2.5 40, PM10 210');
 // 5. 전국에 뜨는 날씨 글에는 서울 한 곳(한강) 이야기를 넣지 않음
-for (const k of ['wxHaze', 'wxHeat', 'wxHeatG', 'wxDust', 'wxDustV', 'wxYellow', 'wxWind', 'wxCold', 'wxColdG']) assert.doesNotMatch(find(k).join(' '), /한강/, k);
+for (const k of ['wxHaze', 'wxHeat', 'wxHeatX', 'wxHeatG', 'wxDust', 'wxDustV', 'wxYellow', 'wxWind', 'wxCold', 'wxColdG']) assert.doesNotMatch(find(k).join(' '), /한강/, k);
 // 6. 소식이 없을 때 글도 지금 있는 시도
 assert.equal(ev.t.none, '지금은 조용한 {s}입니다.'); assert.ok(en[ev.t.none]);
 assert.equal((src.match(/ui\.note\(fmt\(T\.none, \{ s: mySido\(\) \|\| '서울' \}\)\)/g) || []).length, 3);
 // 7. 무더위 글의 숫자도 체감온도
-assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != null \? round\(k === 'wxHeat' \? L\.feelsLive \?\? c : c\)/);
+assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != null \? round\(k === 'wxHeat' \|\| k === 'wxHeatX' \? L\.feelsLive \?\? c : c\)/);
+assert.match(src, /k = live && \(L\.feelsLive \?\? c\) >= 38 \? 'wxHeatX' : 'wxHeat'/, '체감 38 이상 폭염중대경보 글');
 // 8. 열대야: 실황 6~9월 밤 25도 이상
 assert.match(src, /else if \(live && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h < 6\) && c >= 25\) k = 'wxTrop';/);
 { const t = find('wxTrop'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.doesNotMatch(t.join(' '), /한강/); }
