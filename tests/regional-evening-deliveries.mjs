@@ -43,6 +43,8 @@ if (fs.existsSync(path.join(ROOT, 'public/korea'))) execFileSync(process.execPat
 
 // 2) hours
 {
+  // 저녁 택배(vanW)는 일요일, 공휴일 쉼(freight.js restDay): 실제 요일 따라 흔들리지 않게 화요일로 고정
+  globalThis.__game = { weekday: 2 };
   const F = createFreight({ assetUrl: p => p, origin: O });
   for (const [h, w] of [[17.5, 0], [18, 0], [18.5, 1], [19.5, 1], [21.5, 1], [22, 0], [23, 0], [15, 0]]) assert.ok(Math.abs(F.eveW(h) - w) < 1e-9, `evening weight at ${h} h: ${F.eveW(h)}`);
   const [hx, hz] = xz(35.234, 129.012); F.update(hx, hz); await new Promise(r => setTimeout(r, 400));
