@@ -13,6 +13,8 @@ let aqGrade = null, uvGrade = null; import(/* @vite-ignore */ U('lib/air-grade.j
 let sunT = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
 let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; }, () => {});
+// 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
+let SA = null; import(/* @vite-ignore */ U('lib/safety-alerts.js')).then(m => { SA = m; }, () => {});
 const hm = h => String(F(h)).padStart(2, '0') + ':' + String(F((h % 1) * 60)).padStart(2, '0');
 const KEY = 'seoulworld-rpg.phone.v1', $ = id => D.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -775,6 +777,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (Date.now() > sv.nextC) { sv.nextC = Date.now() + (24e4 + Math.random() * 24e4); save(); contact(); }
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
     if (tk % 100 === 0) achCheck();
+    if (tk % 300 === 50 && SA) { /* 30초마다 (처음은 폰을 켠 뒤 5초) */
+      const day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), al = sv.al?.d === day ? sv.al : (sv.al = { d: day, k: [] }), h = gameHour() ?? (Date.now() / 36e5 + 9) % 24;
+      const ks = SA.pickAlerts(G.weather, h, al.k), sd = (curReg()?.label || '').split(' ')[0];
+      for (const k of ks) { al.k.push(k); msg(sd ? f('alFrom', { s: sd }) : T.alFromN, T['al_' + k]); toast(T.alT); }
+      if (ks.length) { save(); refresh(); }
+    }
   }, 100);
   tm.textContent = kst();
 

@@ -1,0 +1,24 @@
+// 안전안내문자 (lib/safety-alerts.js, phone.js): 실황일 때만, 기준을 넘으면 그 종류를 하루 한 번
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { pickAlerts, ALERTS } from '../public/lib/safety-alerts.js';
+const W = (o, L = {}) => ({ liveOn: true, feelsC: 20, ...o, liveData: { tempC: 10, ...L } });
+assert.deepEqual(pickAlerts(W({ feelsC: 34 }), 14), ['heat']);
+assert.deepEqual(pickAlerts(W({ feelsC: 36 }), 14), ['heatX'], '경보면 주의보는 안 보냄');
+assert.deepEqual(pickAlerts(W({ feelsC: 34 }), 14, ['heatX']), [], '경보 보낸 날 주의보 없음');
+assert.deepEqual(pickAlerts(W({ feelsC: 34 }), 14, ['heat']), [], '하루 한 번');
+assert.deepEqual(pickAlerts(W({ feelsC: 34 }), 8), [], '10시 전');
+assert.deepEqual(pickAlerts(W({ feelsC: 34, liveOn: false }), 14), [], '실황 아니면 없음 (지어낸 특보 금지)');
+assert.deepEqual(pickAlerts(W({}, { tempC: -13 }), 8), ['cold']);
+assert.deepEqual(pickAlerts(W({}, { tempC: -11 }), 8), []);
+assert.deepEqual(pickAlerts(W({}, { snowCm: 1.2 }), 3), ['snow']);
+assert.deepEqual(pickAlerts(W({}, { pm25: 80 }), 12), ['dust']);
+assert.deepEqual(pickAlerts(W({}, { pm25: 80 }), 22), []);
+assert.deepEqual(pickAlerts(W({}, { tempC: -14, snowCm: 2 }), 9).sort(), ['cold', 'snow']);
+assert.deepEqual(pickAlerts(null, 12), []);
+const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+assert.match(ph, /import\(\/\* @vite-ignore \*\/ U\('lib\/safety-alerts\.js'\)\)/);
+assert.match(ph, /SA\.pickAlerts\(G\.weather, h, al\.k\)/);
+const T = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t;
+for (const [k] of ALERTS) assert.ok(T['al_' + k], k);
+console.log('safety-alerts ok');
