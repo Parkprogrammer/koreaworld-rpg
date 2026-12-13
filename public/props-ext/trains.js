@@ -81,6 +81,10 @@ const BOX = [[.12, .25, .5], [.45, .12, .08], [.4, .42, .44], [.12, .32, .17], [
 // murmur3 마무리 섞기
 const H = (a, b) => { let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0x85ebca77) ^ 0x2545f491) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return ((h ^ (h >>> 16)) >>> 8) / 16777216; };
 
+// 여객 열차 운행 시간(게임 시각 h): 5:00 ~ 0:50, h가 없으면(노드 검사) 늘 운행
+export const PASSENGER_HOURS = [5, 24 + 50 / 60];
+export const passengerOpen = h => { if (!Number.isFinite(h)) return true; const x = h < 3 ? h + 24 : h; return x >= PASSENGER_HOURS[0] && x < PASSENGER_HOURS[1]; };
+
 // 조각들(각 [[x, z, y], ...])을 이어 달리기로: 끝점(0.1 m)이 같고 꺾임 20도 안인 다음 조각 중 가장 곧은 것
 export const DECEL = .8, ACCEL = .5, DWELL = [60, 60, 120];
 // v, v - a dt, v - 2a dt, ... 로 줄이며 tick마다 v dt씩 가서 거리 d에 딱 서는 가장 큰 v: v² + a dt v = 2 a d
@@ -170,11 +174,15 @@ export function createTrains({ THREE, scene }) {
     return [a[0] + (b[0] - a[0]) * f, a[2] + (b[2] - a[2]) * f + .47, a[1] + (b[1] - a[1]) * f];
   };
   const spawn = () => {
+    // 여객 열차(KTX, 무궁화)는 운행 시간에만: 첫차 5시, 막차가 닿는 0:50 무렵까지(코레일 일반적 운행, 추정). 그 사이에는 화물만 다니고,
+    // 여객 차례였던 출발 자리는 비워 둠(null: 다음 출발 간격은 그대로)
+    const g = globalThis.__game, h = g?.clockH?.() ?? g?.hour;
     const C = runs.filter(r => r.L >= 600 && !trains.some(t => t.r === r)); if (!C.length) return false;
     let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + r.L, 0), r = C[0];
     for (const c of C) { w -= c.L; if (w <= 0) { r = c; break; } }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], dir = hypot(a[0] - px, a[1] - pz) >= hypot(b[0] - px, b[1] - pz) ? 1 : -1;
     const u = H(nSp, 7), kind = r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : u < .55 ? 'mugunghwa' : 'freight', sp = SPEC[kind];
+    if (kind !== 'freight' && !passengerOpen(h)) return null;
     let off = 0; const cars = sp.cars.map((c, i) => { const part = c < 0 ? 0 : c, L = LEN[part], o = off + L / 2; off += L + GAP; return { part, flip: c < 0, L, o, col: part === 4 ? BOX[floor(H(nSp, i + 11) * BOX.length)] : null }; });
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
     const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || q.k >= 1)
@@ -187,7 +195,7 @@ export function createTrains({ THREE, scene }) {
     now += dt;
     if (Number.isFinite(px)) {
       trains = trains.filter(t => { const h = at(t.r, t.dir > 0 ? t.u : t.r.L - t.u); return t.u - t.len < t.r.L && hypot(h[0] - px, h[2] - pz) < 3000; });
-      if (trains.length < 3 && now >= nextT && runs.length) { nextT = now + (spawn() ? 15 + 30 * H(nSp, 3) : 5); }
+      if (trains.length < 3 && now >= nextT && runs.length) { nextT = now + (spawn() !== false ? 15 + 30 * H(nSp, 3) : 5); }
     }
     uNight.value = { night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0;
     let n = 0;
