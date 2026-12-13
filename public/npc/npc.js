@@ -1163,7 +1163,7 @@ export function createNpcManager(
         if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
         const rm = rep[curGu], rk = rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
         if (wave && !open && !nc && !hl && social.journal.apply({type:'promise',action:'wave',id:u,place:curGu,at:now})) {
-          a.wv = 2.2; a.gm = simT + 5; a.gl = streetPromise(history.promise);
+          a.wv = 2.2; a.gm = simT + 5; a.gl = streetPromise(history.promise,a.activity);
         } else if (pending && !open && !nc && !hl && social.journal.apply({type:'notice',id:u,place:curGu,at:now})) {
           a.wv = 2.2; a.gm = simT + 5; a.gl = streetIntroduction(tip);
         } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
@@ -1379,7 +1379,9 @@ export function createNpcManager(
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
   // 시민 생활 밀도: NPC 준비와 독립 로드(실패해도 기존 군중 휴리스틱 유지). 도착하면 다음 갱신에 반영
   Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
-    .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, { shareNews:(a,b) => { const at = Date.now(); introduceNeighbour(social.journal,a,b,curGu,at); exchangeNews(social.journal,a,b,at); }, dongs: SEOUL_DONGS, toLL, cam: camera, ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
+    .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, {
+        reunionPicker:weekend => social.journal.reunionPicker(curGu,Date.now(),weekend),
+        shareNews:(a,b) => { const at = Date.now(); introduceNeighbour(social.journal,a,b,curGu,at); exchangeNews(social.journal,a,b,at); }, dongs: SEOUL_DONGS, toLL, cam: camera, ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
     .catch(e => console.warn('[CIT-1] citizen density off:', e.message));
   let pl = null;
   const readyPromise = Promise.all([

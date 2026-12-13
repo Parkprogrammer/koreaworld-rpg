@@ -1,3 +1,4 @@
+import { citizenMemory } from '../public/npc/citizen-memory.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { gunzipSync } from 'node:zlib';
@@ -112,6 +113,50 @@ try {
   assert(!game.retainWalker({_cid:'cr:999,999:1',npc:walker.npc}));
   assert.equal(game.who(x,z,70,12,false,[],used),null);
   game.dispose();
+
+  // Reuse the accepted slot and the existing worker reply. A different player,
+  // an old quarter-hour reply and a reserved walker cannot take another slot.
+  {
+    const at=Date.parse('2026-12-14T12:00:00+09:00'), place='Mapo';
+    let journal=citizenMemory(), calls=0;
+    const target='census:'+(id+2);
+    journal.apply({type:'talk',id:target,place,at:at-60000,comforted:true});
+    const street=create(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),{
+      econ:false,nationsim:false,
+      reunionPicker:weekend=>{calls++;return journal.reunionPicker(place,at,weekend);}
+    });
+    const prep=h=>street.prep([[x,z]],h,false);
+    const slot=reserved=>street.who(x,z,99,12,false,[],reserved)?.npc;
+    prep(12);
+    const msg=requests.at(-1), size=requests.length;
+    assert.equal(calls,0);
+    assert.ok(!JSON.stringify(msg).includes(target));
+    const rows=[id,id+1,id+2].map(id=>({id,age:34,job:'worker',household:id,home:1,work:4,members:1,
+      name:'A',anchors:{home:{label:'A B'},work:{label:'C'}},plan:[],act:'lunch_local'}));
+    worker.onmessage({data:{t:'census',key:msg.key,stats:{total:400000},rows:{[x+','+z]:rows}}});
+    prep(12);
+    const used=new Set();
+    assert.equal(slot(used).uuid,target);
+    assert.equal(slot(used).npc_id,id);
+    assert.equal(slot(used).npc_id,id+1);
+    assert.equal(slot(used),undefined);
+    assert.equal(calls,1);
+    assert.equal(requests.length,size);
+    prep(12);
+    assert.equal(slot(new Set([id+2])).npc_id,id);
+    prep(12.25);
+    assert.equal(slot(new Set()),undefined);
+    assert.equal(street.retainWalker({_cid:'cr:'+x+','+z+':99',npc:{npc_id:id}}),true);
+    const current=requests.at(-1);
+    worker.onmessage({data:{t:'census',key:current.key,stats:{total:400000},rows:{[x+','+z]:rows.slice(0,2)}}});
+    prep(12.25);
+    assert.equal(slot(new Set()).npc_id,id);
+    journal=citizenMemory();
+    prep(12);
+    worker.onmessage({data:{t:'census',key:msg.key,stats:{total:400000},rows:{[x+','+z]:rows}}});
+    assert.equal(slot(new Set()).npc_id,id);
+    street.dispose();
+  }
 } finally {
   if (prev) globalThis.Worker=prev;
   else delete globalThis.Worker;

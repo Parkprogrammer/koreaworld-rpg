@@ -63,12 +63,17 @@ export function promiseHint(q, now) {
   }
 }
 
-export function streetPromise(q) {
+export function streetPromise(q, activity) {
+  if (q.phase === 'agreed') {
+    if (activity === 'lunch_local') return '점심 먹으러 나온 참인데 반가워요! 오늘도?';
+    if (activity === 'commute_transit') return '오가는 길에 또 만났네요! 오늘도?';
+    if (activity === 'errand_shop') return '볼일 보러 나왔다가 딱 만났네요! 오늘도?';
+  }
   return q.phase === 'kept' ? '오늘도 파이팅! 우리 인사 잊지 않았죠?' : '오늘도? 우리 인사 기억나세요?';
 }
 
 // Recognise only complete replies. Questions about a plan never advance it.
-export function promiseTurn(text, greeting, person, at, place, near) {
+export function promiseTurn(text, greeting, person, at, place, near, activity) {
   if (greeting && near && sawGreeting(person,place,at))
     return {line:'두 분이 반갑게 인사하시는 걸 봤어요. 저까지 덩달아 힘이 나더라고요!'};
   if (!person?.visits) return;
@@ -76,7 +81,7 @@ export function promiseTurn(text, greeting, person, at, place, near) {
   const local = near && q?.place === place;
   if (greeting) {
     if (!near || reunion(person,place,at)) return;
-    if (local && state === 'due') return {line:streetPromise(q)};
+    if (local && state === 'due') return {line:streetPromise(q,activity)};
     if (local && state === 'kept') return {line:'오늘도 파이팅! 이젠 얼굴만 봐도 힘이 나네요.'};
     if (nextPromise(person,'offer',place,at))
       return {action:'offer',line:`또 뵙네요! 내일부터 사흘 안에 ${place}에서 만나면 제가 “오늘도?” 할게요. “파이팅!” 하고 받아 주실래요? (“좋아요” / “다음에요”)`};
