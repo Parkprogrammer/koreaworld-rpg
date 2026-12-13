@@ -196,8 +196,11 @@ export async function createCityInteract(g) {
   const dayPrice = (name, n) => J.dayPrice?.[name]?.[dayType()] ?? n;
   // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 의원 본인부담, 예방접종 등
   const ageCat = () => { const a = +g.npc?.()?.life?.n?.age; return !(a >= 0) ? null : a < 6 ? 'baby' : a <= 12 ? 'child' : a <= 18 ? 'youth' : a >= 65 ? 'elder' : null; };
+  // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지
+  const minor = () => { const a = +g.npc?.()?.life?.n?.age; return a >= 0 && a < 19; };
+  const noDrink = name => !(minor() && J.minor?.drinks?.includes(name));
   const agePrice = (name, n) => { const c = ageCat(), v = c && J.agePrice?.[name]?.[c]; return typeof v === 'number' ? v : n; };
-  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name)).map(([name, n0, fx]) => [name, agePrice(name, dayPrice(name, n0)), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  const buy = (k, icon) => (J.menu[k] || []).filter(([name]) => inSeason(name) && noDrink(name)).map(([name, n0, fx]) => [name, agePrice(name, dayPrice(name, n0)), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
   })]);
@@ -387,6 +390,8 @@ export async function createCityInteract(g) {
   const act = {
     shop(c) {
       const k = c.sk, link = naver(c.name, c.x, c.z, k);
+      if (minor() && J.minor?.night && J.minor.nightKinds?.includes(k)) { const hn = hourNow(), [a, b] = J.minor.night; if (hn >= a || hn < b) return show(c.icon + ' ' + c.name, fmt(T.minorNight, { a, b }), [], link); }
+      if (minor() && k === 'pub') return show(c.icon + ' ' + c.name, T.minorPub, [], link);
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
       if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
@@ -396,7 +401,7 @@ export async function createCityInteract(g) {
       // 식당 안: 자리에 앉아 메뉴판에서 고르면 홀 직원이 주문을 받고 음식을 가져온다. 돈은 다 먹고 계산대에서 (한국 식당 대부분이 후불)
       const tab = inside?.tab, board = J.board?.[k];
       if (c.inRoom && meal0 && board && seatAt && inside) return show(c.icon + ' ' + c.name, [T.boardSub, ...(tab.length ? [fmt(T.tabNow, { n: tab.length, w: won(tab.reduce((a, b) => a + b[1], 0)) })] : [])],
-        board.map(([n, pr]) => [n, pr, () => { orderSeat(n, pr, c); return true; }]), link);
+        board.filter(([n]) => noDrink(n)).map(([n, pr]) => [n, pr, () => { orderSeat(n, pr, c); return true; }]), link);
       if (c.inRoom && tab?.length) { const w = tab.reduce((a, b) => a + b[1], 0); return show(c.icon + ' ' + c.name, tab.map(t => t[0] + ' ' + won(t[1])), [[fmt(T.tabPay, { n: tab.length }), w, () => pay(w, fmt(T.tabPaid, { w: won(w) })).then(ok => { if (ok) { tab.length = 0; inside.people?.thank?.(); } return ok; })]], link); }
       const meal = meal0 && [meal0[0], Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100];
       if (meal) return show(c.icon + ' ' + c.name, T.mealSub + (ec ? ', ' + ec : ''), [[meal[0], meal[1], () => pay(meal[1], fmt(T.paid, { i: c.icon, name: c.name, n: meal[1].toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('eat', c.icon), 1500); return ok; })]], link);

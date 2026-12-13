@@ -9608,5 +9608,8 @@
   "카페라떼(대용량)": "Cafe Latte (Large)",
   "겨울 난방비(추정)": "winter heating (est.)",
   "여름 냉방비(추정)": "summer cooling (est.)",
-  "서울 강남권": "Gangnam area, Seoul"
+  "서울 강남권": "Gangnam area, Seoul",
+"🔞 청소년은 {a}시부터 다음 날 {b}시까지 들어갈 수 없어요 (청소년보호법)": "🔞 Under-19s may not enter from {a}:00 to {b}:00 the next day (Youth Protection Act)",
+"🔞 청소년은 술집에 들어갈 수 없어요 (청소년보호법)": "🔞 Under-19s may not enter a bar (Youth Protection Act)",
+"소주": "Soju"
 }
