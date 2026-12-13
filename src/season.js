@@ -3,7 +3,7 @@
 // 확인용: 주소에 ?season=spring|summer|autumn|bare
 export function treeSeason(now = Date.now(), lat = 37.5665) {
   const q = typeof location < 'u' ? new URLSearchParams(location.search).get('season') : null;
-  if (q === 'spring') return { k: 'spring', a: 0 }; if (q === 'summer') return { k: 'summer', a: 0 }; if (q === 'autumn') return { k: 'autumn', a: 1 }; if (q === 'bare') return { k: 'bare', a: 0 };
+  if (q === 'spring' || q === 'blossom') return { k: 'spring', a: 0 }; if (q === 'summer') return { k: 'summer', a: 0 }; if (q === 'autumn') return { k: 'autumn', a: 1 }; if (q === 'bare') return { k: 'bare', a: 0 };
   const k = new Date(now + 9 * 36e5), d = Math.floor((k - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5) + 1; // 1월 1일 = 1
   const s = Number.isFinite(lat) ? Math.max(-6, Math.min(14, Math.round((37.5665 - lat) * 3))) : 0;
   if (d >= 335 + s || d < 95 - s) return { k: 'bare', a: 0 };
@@ -15,3 +15,14 @@ export function treeSeason(now = Date.now(), lat = 37.5665) {
 const SEASON_TINT = { summer: [1, 1, 1], spring: [1.5, 1.25, .8], autumn: [5.3, 1.25, .52], bare: [1.5, .7, 1.5] };
 export const seasonTint = s => { const t = SEASON_TINT[s.k] || SEASON_TINT.summer; if (s.k !== 'autumn') return t; const a = s.a; return t.map(v => 1 + (v - 1) * a); };
 
+// 벚꽃(추정): 왕벚나무는 가로수 가운데 가장 흔한 축이라 활엽 수관의 CHERRY_SHARE를 벚나무로 본다(산림청 가로수 현황 경향, 비율은 추정).
+// 서울 평년 개화 4월 8일 무렵(기상청 벚꽃 관측 평년 경향, 추정), 남쪽일수록 약 3일/도 이르게(treeSeason과 같은 어림).
+// 개화부터 4일에 걸쳐 피고 9일까지 만개, 14일이면 다 진다. 0~1. 확인용 ?season=blossom
+export const CHERRY_SHARE = 0.18, BLOOM_DOY = 98;
+export function cherryBloom(now = Date.now(), lat = 37.5665) {
+  const q = typeof location < 'u' ? new URLSearchParams(location.search).get('season') : null;
+  if (q === 'blossom') return 1; if (q) return 0;
+  const k = new Date(now + 9 * 36e5), d = (k - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5 + 1;
+  const s = Number.isFinite(lat) ? Math.max(-6, Math.min(14, (37.5665 - lat) * 3)) : 0, x = d - (BLOOM_DOY - s);
+  return x < 0 || x >= 14 ? 0 : x < 4 ? x / 4 : x < 9 ? 1 : (14 - x) / 5;
+}
