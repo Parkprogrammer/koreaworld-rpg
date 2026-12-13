@@ -2255,7 +2255,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           else if (lat > lim) {
             // 차도가 좁아져 두 차로가 합쳐지면 현재 옆 차로인 앞차도 미리 따라간다.
             // 왕십리에서 앞차 옆까지 가속한 뒤 차로 수가 줄며 멈춘 배달차 위로 미끄러졌다.
-            if (dot < .92 || o.ref.edge !== ag.edge || ag.lane === o.ref.lane || ag.swT > 0 ||
+            // 같은 차로도 노폭이 바뀌면 두 차의 횡간격이 잠시 벌어진다. 앞차 위치에서 다시 합쳐지는지 본다.
+            if (dot < .92 || o.ref.edge !== ag.edge || ag.swT > 0 ||
                 Mabs(laneOffset(ag.edge, ag.lane, ag.wid, om[0]) - o.ref.lo) > lim) continue;
           }
         } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > ag.wid * 0.5 + pR - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;
