@@ -1,4 +1,4 @@
-// One schedule byte and one current activity byte per resident. A quarter hour
+// Weekday and family-day codes per resident, shared activity lookup. A quarter hour
 // is one tick. Trips occupy the origin and destination halves of the trip.
 export const HOME = 0, WORK = 1, SCHOOL = 2, OUT = 3, LEAVE = 4, ARRIVE = 5, RETURN = 6, BACK = 7, LUNCH = 8;
 const actions = ['home_rest', 'work_focus', 'work_focus', 'errand_shop', 'commute_transit', 'commute_transit', 'commute_transit', 'commute_transit', 'lunch_local'];
@@ -22,23 +22,35 @@ export function schedule(code, day, weekend, vacation) {
   return [[t, HOME], [t + 5, OUT], [evening, HOME], [evening + 4, OUT], [96, HOME]];
 }
 
-export function clock(codes) {
-  if (codes.length !== 400000) throw Error('Invalid census length');
-  const state = new Uint8Array(codes.length);
-  let prev, stats, plans;
+export function clock(bytes) {
+  const total = 400000;
+  if (bytes.length !== 2 * total) throw Error('Invalid census length');
+  // A daily timeline is a pure function of its code. Precount once, then
+  // advance exactly the same population in 256 operations per time step.
+  const sets = [bytes.subarray(0,total), bytes.subarray(total)];
+  const sizes = sets.map(set => {
+    const n = new Uint32Array(256);
+    for (const code of set) n[code]++;
+    return n;
+  });
+  const lookup = new Uint8Array(256);
+  let prev, stats, plans, codes;
   function advance({ day, slot, weekend, vacation }) {
-    const key = [day,slot,weekend,vacation].join('/');
-    if (key === prev) return stats;
-    plans = Array.from({ length: 256 }, (_, c) => schedule(c, day, weekend, vacation));
-    const lookup = Uint8Array.from(plans, rows => rows.find(([end]) => slot < end)[1]);
+    const key = [day,+weekend,+vacation].join('/');
+    if (key === prev && stats.slot === slot) return stats;
+    const index = weekend ? 1 : 0;
+    if (key !== prev) {
+      codes = sets[index];
+      plans = Array.from({ length: 256 }, (_, c) => schedule(c, day, weekend, vacation));
+    }
     const counts = new Uint32Array(actions.length);
-    for (let i = 0; i < state.length; i++) {
-      const a = lookup[codes[i]];
-      state[i] = a;
-      counts[a]++;
+    for (let c = 0; c < plans.length; c++) {
+      const a = plans[c].find(([end]) => slot < end)[1];
+      lookup[c] = a;
+      counts[a] += sizes[index][c];
     }
     prev = key;
-    stats = { total: state.length, day, slot, weekend, vacation, home: counts[HOME], school: counts[SCHOOL],
+    stats = { total, day, slot, weekend, vacation, home: counts[HOME], school: counts[SCHOOL],
       work: counts[WORK], outside: counts[OUT]+counts[LUNCH], transit: counts[4]+counts[5]+counts[6]+counts[7] };
     return stats;
   }
@@ -51,7 +63,7 @@ export function clock(codes) {
       return row;
     });
   }
-  return { state, advance, plan };
+  return { stateAt: index => lookup[codes[index]], advance, plan };
 }
 
 export function decodeTile(buf) {
@@ -73,7 +85,7 @@ export function localRows(tile, meta, sim, requested, result) {
   const t = tile, O = meta.origin;
   const point = (x,z,label) => ({ lat: O.lat-z/O.kz, lon: O.lon+x/O.kx, label });
   for (let i=0; i<t.id.length; i++) {
-    const id = t.id[i], a = sim.state[t.index[i]];
+    const id = t.id[i], a = sim.stateAt(t.index[i]);
     if (!visible[a] || (t.sexage[i]&127)<7) continue;
     const away = atDestination[a];
     const x = Math.floor((away?t.dx:t.x)[i]/500), z = Math.floor((away?t.dz:t.z)[i]/500);

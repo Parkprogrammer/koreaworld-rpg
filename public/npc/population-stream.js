@@ -45,7 +45,13 @@ export function populationStream(send, load = read) {
           if (pending) break;
           localRows(t,meta,sim,chunks,rows);
         }
-        if (!pending) send({t:'census',key:m.key,stats,rows});
+        if (pending) continue;
+        // Put relatives next to one another before the street's visibility cap.
+        // Hash the household to avoid always favouring low NPC identifiers.
+        if (stats.weekend) for (const list of Object.values(rows)) {
+          list.sort((a,b) => Math.imul(a.household,2654435761)-Math.imul(b.household,2654435761));
+        }
+        send({t:'census',key:m.key,stats,rows});
       }
     } catch (e) {
       send({t:'census',error:String(e)});

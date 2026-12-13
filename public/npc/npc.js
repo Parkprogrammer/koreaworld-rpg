@@ -572,7 +572,10 @@ export function createNpcManager(
     refreshN++;
     const low = lastLow = !!isLowSpec?.(), coreCap = low ? 5 : CORE_VIS;
     const h = effH(), wKey = effW(wMode), key = crowdKey(wKey, h), tx0 = floor(px / CS), tz0 = floor(pz / CS), dpOf = a => d2(a.x, a.z, px, pz);
-    if (d2(px, pz, lastPX, lastPZ) > 220 || key !== lastKey) { warmed = false; if (key !== lastKey) { liveAct.clear(); liveCr.clear(); } }
+    if (d2(px, pz, lastPX, lastPZ) > 220 || key !== lastKey) { warmed = false; if (key !== lastKey) {
+        liveAct.clear();
+        for (const [id,a] of liveCr) if (!sim?.retainWalker(a)) liveCr.delete(id);
+      } }
     const [cLat, cLon] = toLL(px, pz, 6), dGu = detectDistrict?.(cLat, cLon)?.name, krR = !dGu && streamer.korea?.detectRegion?.(cLat, cLon);
     curDia = krR ? dialectFor(krR.sido) : null;
     regCur = krR ? regCit.poolAt(krR, citizens, streamer.korea?.regions, streamer.korea?.places) : null;

@@ -41,12 +41,21 @@ export function create(capBuf, o = {}) {
   const W = !o.sync && typeof Worker !== 'undefined' ? (() => { try { return new Worker(new URL('./pop-worker.js', import.meta.url), { type: 'module' }); } catch { return null; } })() : null;
   let censusOn = !!W && !nsOn && o.census !== false;
   let censusKey = '', censusRows = {}, censusStats = null;
+  // Keep the current walker until the worker resolves the next time or area.
+  function retainWalker(a) {
+    if (!censusOn || !a.npc?.npc_id) return false;
+    if (!censusStats) return true;
+    const row = censusRows[a._cid.split(':')[1]]?.find(r => r.id === a.npc.npc_id);
+    if (!row) return false;
+    a.npc.plan = row.plan;
+    a.activity = row.act;
+    return true;
+  }
   function requestCensus(tiles, hour, weekend) {
     const slot = Math.floor(hour * 4) % 96;
     const key = [day, slot, +weekend, ...tiles.map(t => t.join(',')).sort()].join('|');
     if (key === censusKey) return;
     censusKey = key;
-    censusRows = {};
     W.postMessage({t:'census', key, tiles, day, slot, weekend, vacation:isSchoolBreak(dayOfYearMs(day),false)});
   }
   let PS = nsOn || W ? null : mkP(), PSn = null, P = PS, nsList = null, nsH = 12, nsWe = false, wSeoul = false, wReg = null;
@@ -573,7 +582,7 @@ export function create(capBuf, o = {}) {
       .then(r => r.json()).then(j => j[n.uuid] || null);
     return got.then(m => { if (!m?.thought) return; n.sim.mind = m; n.persona += ` 지금 속으로 '${m.thought}' 하고 생각합니다.`; minds.set(n.uuid, m); }, () => {}).then(() => q);
   }
-  const api = { get census() { return censusStats; }, get censusOn() { return censusOn; },
+  const api = { retainWalker, get census() { return censusStats; }, get censusOn() { return censusOn; },
     dispose() { W?.terminate(); censusRows = {}; },
     gen: 0, minds, prep, warm, who, person, tick, region, get P() { return P ||= seoul(); }, get cap() { return (P || seoul())?.cap; }, get seoul() { return seoul(); }, so, dongOf, planOf, chunkLL, stateAt: (i, h, we) => stateAt(P ||= seoul(), i, day, we, h, seg, [0, 0, 0, 0]), get day() { return day; }, get pool() { return lastPool; }, set pin(v) { pin = v; }, get pin() { return pin; }, o, estimated: true,
     get nsim() { return nsList ? { on: true, hour: nsH, weekend: nsWe, chunks: nsList.size, pop: !!P } : null; }, // [NSIM] 콘솔용

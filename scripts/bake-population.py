@@ -57,7 +57,10 @@ role = np.select([data['workplace']>0,data['school']>0,data['age']<7],[1,2,3],0)
 clock = (role*64+data['variant']).astype('u1')
 def write(path,buf):
     (out/path).write_bytes(gzip.compress(buf,compresslevel=3,mtime=0))
-write('clock.bin',clock.tobytes())
+# A separate day-off code lets each household take a walk together.
+# Keep weekday jobs and school starts independent.
+family = ((data['household_id'].astype('uint64') * 2654435761 >> 26) & 63).astype('u1')
+write('clock.bin',clock.tobytes()+family.tobytes())
 # Little-endian columns, in the same order as decodeTile. Coordinates in world metres.
 data['sexage'] = data['age']+128*data['female'].astype('i')
 data['unit'] = data['unit_no']*8+data['count_members']

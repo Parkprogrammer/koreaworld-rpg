@@ -9,7 +9,8 @@ function load(k) {
   return raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength);
 }
 const meta = JSON.parse(new TextDecoder().decode(load('index')));
-const codes = new Uint8Array(load('clock')), sim = clock(codes);
+const bytes = new Uint8Array(load('clock')), sim = clock(bytes);
+const codes = bytes.subarray(0, meta.count), familyDay = bytes.subarray(meta.count);
 assert.equal(meta.count,400000);
 const ids = new Uint32Array(meta.count), households = new Map();
 const refs = new Set();
@@ -26,8 +27,9 @@ for (const k of meta.tiles) {
     }
     assert.equal(ids[j],0);
     ids[j]=id;
-    const family = households.get(h) || {size:t.unit[i]&7,count:0,home:t.home[i]};
+    const family = households.get(h) || {size:t.unit[i]&7,count:0,home:t.home[i],code:familyDay[j]};
     family.count++;
+    assert.equal(family.code,familyDay[j]);
     assert.equal(family.home,t.home[i]);
     households.set(h,family);
     for (const a of [t.mother[i],t.father[i],t.spouse[i]]) if (a) refs.add(a);
@@ -54,7 +56,18 @@ for (let slot=0;slot<96;slot++) {
   const s=sim.advance({day:1,slot,weekend:false,vacation:false});
   times.push(performance.now()-before);
   assert.equal(s.home+s.work+s.outside+s.transit+s.school,400000);
-  if (!slot) assert(sim.state.every(a=>a===HOME));
+  if (!slot) assert(codes.every((_,i)=>sim.stateAt(i)===HOME));
+}
+for (const weekend of [false,true]) {
+  const day=12, slot=50, vacation=false;
+  const expected = Array.from({length:256},(_,c)=>schedule(c,day,weekend,vacation).find(([end])=>end>slot)[1]);
+  const stats = sim.advance({day,slot,weekend,vacation});
+  let atHome=0;
+  for (const [i,c] of (weekend?familyDay:codes).entries()) {
+    assert.equal(sim.stateAt(i),expected[c]);
+    if (expected[c]===HOME) atHome++;
+  }
+  assert.equal(stats.home,atHome);
 }
 let response;
 const stream=populationStream(m=>{response=m;},load);
@@ -91,9 +104,12 @@ try {
     anchors:{home:{label:'A B'},work:{label:'C'}},plan:[],act:'lunch_local'};
   worker.onmessage({data:{t:'census',key:'stale',rows:{}}});
   assert.equal(game.gen,0);
-  worker.onmessage({data:{t:'census',key,rows:{[x+','+z]:[r,{...r,id:id+1}]}}});
+  worker.onmessage({data:{t:'census',key,stats:{total:400000},rows:{[x+','+z]:[r,{...r,id:id+1}]}}});
   const used=new Set([id]);
-  assert.equal(game.who(x,z,80,12,false,[],used).npc.npc_id,id+1);
+  const walker = game.who(x,z,80,12,false,[],used);
+  assert.equal(walker.npc.npc_id,id+1);
+  assert(game.retainWalker({_cid:'cr:'+x+','+z+':80',npc:walker.npc}));
+  assert(!game.retainWalker({_cid:'cr:999,999:1',npc:walker.npc}));
   assert.equal(game.who(x,z,70,12,false,[],used),null);
   game.dispose();
 } finally {
