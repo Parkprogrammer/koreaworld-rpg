@@ -10,19 +10,24 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
   const rim = mk('i', {}, mk('b'), mk('b'), mk('b'));
   const wheel = mk('div', { id: 'mb-wheel', hidden: true }, rim);
   wheel.setAttribute('aria-label', '핸들');
+  wheel.setAttribute('role', 'slider');
+  wheel.setAttribute('aria-valuemin', '-1');
+  wheel.setAttribute('aria-valuemax', '1');
+  wheel.setAttribute('aria-valuenow', '0');
   const pedal = (id, text) => mk('button', { id, type: 'button', className: 'mb-pedal', textContent: text, hidden: true });
   const gas = pedal('mb-gas', '가속'), brake = pedal('mb-brake', '제동/후진');
   root.append(wheel, mode); actions.append(brake, gas);
   const input = { steer: 0, gas: false, brake: false, reverse: false, throttle: 0, brakePressure: 0 };
   let useWheel = true, ground = false, id = null, cx, cy, angle, travel = 0;
   try { useWheel = localStorage.getItem(PREF) !== 'stick'; } catch {}
-  let returnFrom = 0, remaining = 0, locked = false, hubX = null, radius;
+  let returnFrom = 0, remaining = 0, locked = false, hubX = null, radius = 60;
   // Small corrections near straight ahead have finer resolution. The rim stays
   // directly under the thumb even through the dead zone.
   function turn(radians) {
-    travel = clamp(radians, -LOCK, LOCK);
+    travel = clamp(Number.isFinite(radians) ? radians : 0, -LOCK, LOCK);
     const x = Math.max(0, Math.abs(travel) - DEAD) / (LOCK - DEAD);
     input.steer = x ? Math.sign(travel) * x * (.60 + .40 * x) : 0;
+    wheel.setAttribute('aria-valuenow', input.steer.toFixed(2));
     rim.style.transform = travel ? 'rotate(' + travel + 'rad)' : '';
     if (x < .85) locked = false;
     if (!locked && x === 1) { locked = true; buzz(12); }
@@ -38,7 +43,7 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
     if (id !== e.pointerId) return;
     if (hubX !== null) {
       // A grab on the hub converts a horizontal swipe to steering.
-      turn(travel + (e.clientX - hubX) / radius * LOCK); hubX = e.clientX;
+      turn(travel + (e.clientX - hubX) / Math.max(1, radius) * LOCK); hubX = e.clientX;
       return;
     }
     const x = e.clientX - cx, y = e.clientY - cy;
@@ -56,7 +61,7 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
     if (wheel.hidden || id !== null) return;
     e.preventDefault(); e.stopPropagation();
     const r = wheel.getBoundingClientRect();
-    radius = r.width / 2; cx = r.left + radius; cy = r.top + r.height / 2;
+    radius = Math.max(1, (r.width || 0) / 2); cx = r.left + radius; cy = r.top + (r.height || 0) / 2;
     remaining = 0;
     if (Math.hypot(e.clientX - cx, e.clientY - cy) < radius * .32) hubX = e.clientX;
     id = e.pointerId; cap(wheel, id); wheel.classList.add('held'); rotate(e);
@@ -104,7 +109,8 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
   }
   const accel = bindPedal(gas, 'gas', 'throttle', .4, .18);
   const stop = bindPedal(brake, 'brake', 'brakePressure', .7, .08);
-  function clear() { release(false); accel.reset(); stop.reset(); }
+  let tap = null, lastTap = -Infinity;
+  function clear() { tap = null; release(false); accel.reset(); stop.reset(); }
   function update(dt) {
     if (!(dt > 0)) return;
     if (remaining > 0) {
@@ -119,6 +125,7 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
     ground = on;
     const active = on && useWheel;
     mode.hidden = !on; mode.textContent = useWheel ? '스틱' : '핸들';
+    mode.setAttribute('aria-pressed', String(useWheel));
     wheel.hidden = gas.hidden = brake.hidden = !active;
     root.classList.toggle('mb-wheel-mode', active);
     root.classList.toggle('mb-driving', on);
@@ -132,11 +139,11 @@ export function driveControls(st, root, actions, mk, bindHold, cap, buzz, reset,
   }
   // After a cancelled multi-touch gesture some browsers omit the synthetic click.
   // Act on touch release, while preserving keyboard activation and mouse clicks.
-  let tap = null, lastTap = -Infinity;
   mode.onpointerdown = e => {
     if (e.pointerType === 'touch') tap = { id: e.pointerId, x: e.clientX, y: e.clientY };
   };
   mode.onpointercancel = () => { tap = null; };
+  mode.addEventListener('lostpointercapture', () => { tap = null; });
   mode.onpointerup = e => {
     if (tap?.id !== e.pointerId) return;
     e.stopPropagation();

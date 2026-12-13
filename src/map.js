@@ -4,6 +4,16 @@ import { SEOUL_DISTRICTS, SEOUL_DONGS, SEOUL_HERO_LANDMARKS } from './districts.
 
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI } = Math;
 const $ = id => document.getElementById(id), D = document;
+const DEG = PI / 180;
+/** 위도별 경도 축척 비율 (서울 기준 37.5665N 대비 제주 33.3N 약 1.054, 강원 38.5N 약 0.987) */
+export const latLonScale = (originLat, lat) => {
+  const o = Number.isFinite(originLat) ? originLat : 37.5665, a = Number.isFinite(lat) ? Mn(85, Mx(-85, lat)) : o;
+  return Math.cos(a * DEG) / Mx(0.05, Math.cos(o * DEG));
+};
+export const safeMercator = (la, lo) => {
+  const cLa = Number.isFinite(la) ? Mn(85, Mx(-85, la)) : 37.5665, cLo = Number.isFinite(lo) ? Mn(180, Mx(-180, lo)) : 126.978;
+  return [cLo * 111319.4908, Math.log(Math.tan((90 + cLa) * PI / 360)) * 6378137, cLa, cLo];
+};
 
 export function makeMap(manifest, streamer = null, cfg) {
   const { cov: COV, road: ROAD, rw: ROAD_W, cho: CHO, c: C, ext: EU, mb: METRO_B, ord: ORDER, font: FONT, pri: PRI, kc: KC, ico: ICO, kIco: KICO, kKind: KKIND, s: S } = cfg;
@@ -166,18 +176,18 @@ export function makeMap(manifest, streamer = null, cfg) {
   function setScope(next, st = curSt) {
     if (!SCOPES[next]) return;
     scope = next;
-    for (const b of scBtns) b.style.background = C[b.dataset.sc === scope ? 24 : 25];
+    for (const b of scBtns) { const on = b.dataset.sc === scope; b.style.background = C[on ? 24 : 25]; b.setAttribute('aria-pressed', String(on)); }
     if (scope !== S[21] && !krAttached && streamer?.enableKorea) streamer.enableKorea().then(extendKorea);
     if (api.bigOpen) { const dm = dimsOf(SCOPES[scope]); big.width = dm.w; big.height = dm.h; bigX = undefined; api.drawBig(st, true); }
   }
   for (const b of scBtns) b.onclick = e => { e.stopPropagation(); setScope(b.dataset.sc); };
 
   const inp = $(S[4]), chips = $(S[5]), nv = $(S[6]), kk = $(S[7]);
-  const ext = (la, lo, nm = S[9]) => [
-    `${EU[0]}${(lo * 111319.4908).toFixed(2)},${(Math.log(Math.tan((90 + la) * PI / 360)) * 6378137).toFixed(2)}${EU[1]}`,
-    `${EU[2]}${encodeURIComponent(nm)},${la.toFixed(6)},${lo.toFixed(6)}`,
-  ];
-  const syncExt = st => { if (nv && st) [nv.href, kk.href] = ext(O.lat - st.pos.z / O.kz, O.lon + st.pos.x / O.kx); };
+  const ext = (la, lo, nm = S[9]) => {
+    const [mx, my, cLa, cLo] = safeMercator(la, lo);
+    return [`${EU[0]}${mx.toFixed(2)},${my.toFixed(2)}${EU[1]}`, `${EU[2]}${encodeURIComponent(nm)},${cLa.toFixed(6)},${cLo.toFixed(6)}`];
+  };
+  const syncExt = st => { if (nv && st && Number.isFinite(st.pos?.x) && Number.isFinite(st.pos?.z)) [nv.href, kk.href] = ext(O.lat - st.pos.z / O.kz, O.lon + st.pos.x / O.kx); };
   let searchUI = null;
   if (inp && chips) {
     $(S[8]).onclick = () => api.onSearch?.(inp.value.trim());
@@ -213,16 +223,20 @@ export function makeMap(manifest, streamer = null, cfg) {
     bigOpen: false, onPick: null, onSearch: null, onExtend: null, pool, ext, mk, extendKorea, syncCommunity, setScope,
     get scope() { return scope; },
     drawMini(st, _cam = null, force = false) {
+      if (!st?.pos || !Number.isFinite(st.pos.x) || !Number.isFinite(st.pos.z)) return;
       curSt = st;
       if (!krAttached && streamer?.korea) extendKorea(streamer.korea);
       if (api.bigOpen) api.drawBig(st, force);
-      const now = performance.now(), moved = Ma(st.pos.x - lastX) > .35 || Ma(st.pos.z - lastZ) > .35 || Ma(st.yaw - lastY) > .012 || Ma(st.camYaw - lastCY) > .012 || st.mode !== lastM;
+      const R = mini?.width || 0;
+      if (R <= 0 || !mg) return;
+      const yaw = Number.isFinite(st.yaw) ? st.yaw : 0, camYaw = Number.isFinite(st.camYaw) ? st.camYaw : 0;
+      const now = performance.now(), moved = Ma(st.pos.x - lastX) > .35 || Ma(st.pos.z - lastZ) > .35 || Ma(yaw - lastY) > .012 || Ma(camYaw - lastCY) > .012 || st.mode !== lastM;
       if (!force && (!moved || now - lastP < 40) && now - lastP < 250) return;
-      lastP = now; lastX = st.pos.x; lastZ = st.pos.z; lastY = st.yaw; lastCY = st.camYaw; lastM = st.mode;
+      lastP = now; lastX = st.pos.x; lastZ = st.pos.z; lastY = yaw; lastCY = camYaw; lastM = st.mode;
 
-      const R = mini.width, hR = R * .5, radM = st.mode === 'fly' ? 680 : st.mode === 'drive' ? 320 : 185, ppm = hR / radM, wx = st.pos.x, wz = st.pos.z;
+      const hR = R * .5, radM = st.mode === 'fly' ? 680 : st.mode === 'drive' ? 320 : 185, ppm = hR / radM, wx = st.pos.x, wz = st.pos.z;
       // 지도 앱처럼 진행(시선) 방향이 위로 오게 돌리고, 차에서는 앞을 더 보이게 내 위치를 아래로 내린다 (st.miniUp = 북쪽 고정)
-      const ang = st.miniUp ? 0 : st.camYaw, oy = !st.miniUp && st.mode === 'drive' ? hR * .32 : 0, rq = radM * (1 + oy / hR), ca = Math.cos(ang), sa = Math.sin(ang);
+      const ang = st.miniUp ? 0 : camYaw, oy = !st.miniUp && st.mode === 'drive' ? hR * .32 : 0, rq = radM * (1 + oy / hR), ca = Math.cos(ang), sa = Math.sin(ang);
       const pt = (x, z) => { const dx = (x - wx) * ppm, dz = (z - wz) * ppm; return [hR + dx * ca - dz * sa, hR + oy + dx * sa + dz * ca]; };
       mg.setTransform(1, 0, 0, 1, 0, 0); mg.fillStyle = C[0]; mg.fillRect(0, 0, R, R);
       mg.translate(hR, hR + oy); mg.rotate(ang); mg.translate(-hR, -hR);
@@ -274,13 +288,13 @@ export function makeMap(manifest, streamer = null, cfg) {
         const r = _pL[i], lm = r.kind === S[18], [qx, qy] = pt(r.x, r.z);
         txt(mg, r.text, qx, qy, `${lm ? 800 : 700} ${lm ? 20 : 18}${FONT}`, 3.5, C[lm ? 10 : 9], C[lm ? 4 : r.kind === S[19] ? 11 : r.kind === 'peak' ? 12 : 14]);
       }
-      mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - st.yaw + ang);
+      mg.save(); mg.translate(hR, hR + oy); mg.rotate(PI - yaw + ang);
       mg.fillStyle = C[st.mode === 'drive' ? 21 : st.mode === 'fly' ? 22 : 20]; mg.strokeStyle = '#fff'; mg.lineWidth = 3;
       mg.beginPath(); mg.moveTo(0, -16); mg.lineTo(11, 12); mg.lineTo(0, 6); mg.lineTo(-11, 12); mg.closePath(); mg.stroke(); mg.fill(); mg.restore();
       if (!fanG) { fanG = mg.createRadialGradient(0, 0, 0, 0, 0, 120); fanG.addColorStop(0, S[10]); fanG.addColorStop(1, S[11]); }
-      mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - st.camYaw);
+      mg.save(); mg.translate(hR, hR + oy); mg.rotate(ang - camYaw);
       mg.fillStyle = fanG; mg.beginPath(); mg.moveTo(0, 0); mg.arc(0, 0, 120, -PI / 2 - .5, -PI / 2 + .5); mg.closePath(); mg.fill(); mg.restore();
-      const ds = api.dest; if (ds) { let [dx, dz] = pt(ds.x, ds.z); dx -= hR; dz -= hR; const dl = Mh(dx, dz), lim = hR - 14; if (dl > lim) { dx *= lim / dl; dz *= lim / dl; } dot(mg, hR + dx, hR + dz, 9); }
+      const ds = api.dest; if (ds && Number.isFinite(ds.x) && Number.isFinite(ds.z)) { let [dx, dz] = pt(ds.x, ds.z); dx -= hR; dz -= hR; const dl = Mh(dx, dz), lim = Mx(1, hR - 14); if (dl > lim) { dx *= lim / dl; dz *= lim / dl; } dot(mg, hR + dx, hR + dz, 9); }
       mg.fillStyle = C[23]; mg.font = 'bold 24' + FONT; mg.fillText('N', hR + (hR - 20) * sa, hR - (hR - 20) * ca);
     },
     toggleBig(st = curSt) {
@@ -297,7 +311,8 @@ export function makeMap(manifest, streamer = null, cfg) {
     },
     drawBig(st = curSt, force = false) {
       if (st) {
-        curSt = st; const { x, z } = st.pos, { x: cx, z: cz } = st.car.pos;
+        if (!st.pos || !Number.isFinite(st.pos.x) || !Number.isFinite(st.pos.z)) return;
+        curSt = st; const { x, z } = st.pos, { x: cx, z: cz } = st.car?.pos || st.pos;
         if (!force && x === bigX && z === bigZ && cx === bigCX && cz === bigCZ) return;
         bigX = x; bigZ = z; bigCX = cx; bigCZ = cz; syncExt(st);
       } else bigX = undefined;
@@ -306,23 +321,32 @@ export function makeMap(manifest, streamer = null, cfg) {
       bg.drawImage(base.cv, 0, 0);
       if (!st) return;
       const X = x => (x - base.b.x0) * base.s, Z = z => (z - base.b.z0) * base.s;
-      for (const [col, r, p] of [[C[20], scope === S[23] ? 10 : 15, st.pos], [C[21], scope === S[23] ? 6 : 9, st.car.pos]]) {
+      for (const [col, r, p] of [[C[20], scope === S[23] ? 10 : 15, st.pos], [C[21], scope === S[23] ? 6 : 9, st.car?.pos || st.pos]]) {
+        if (!p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) continue;
         bg.fillStyle = col; bg.strokeStyle = '#fff'; bg.lineWidth = 4; bg.beginPath(); bg.arc(X(p.x), Z(p.z), r, 0, 7); bg.fill(); bg.stroke();
       }
-      if (api.dest) dot(bg, X(api.dest.x), Z(api.dest.z), scope === S[23] ? 8 : 13);
+      if (api.dest && Number.isFinite(api.dest.x) && Number.isFinite(api.dest.z)) dot(bg, X(api.dest.x), Z(api.dest.z), scope === S[23] ? 8 : 13);
+    },
+    dispose() {
+      big.removeEventListener('wheel', onWheel);
+      for (const e of bigBases.values()) { e.cv.width = 0; e.cv.height = 0; }
+      bigBases.clear(); rGrid.clear(); lGrid.clear(); fanG = null;
+      if (pickRes) { const r = pickRes; pickRes = null; r(null); }
     },
   };
   wrap.querySelector('.map-x').onclick = () => api.bigOpen && api.toggleBig();
   big.onclick = e => {
-    const r = big.getBoundingClientRect(), dm = dimsOf(SCOPES[scope]);
+    const r = big.getBoundingClientRect(); if (!(r.width > 0 && r.height > 0)) return;
+    const dm = dimsOf(SCOPES[scope]);
     emit((e.clientX - r.left) / r.width * dm.w / dm.s + dm.b.x0, (e.clientY - r.top) / r.height * dm.h / dm.s + dm.b.z0);
   };
   function dot(g, x, y, r) { g.fillStyle = '#ef4444'; g.strokeStyle = '#fff'; g.lineWidth = 3; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(x, y, r * .35, 0, 7); g.fill(); }
-  big.addEventListener('wheel', e => {
+  const onWheel = e => {
     if (!api.bigOpen) return;
     e.preventDefault();
     const next = ORDER[Mn(2, Mx(0, ORDER.indexOf(scope) + (e.deltaY > 0 ? 1 : -1)))];
     if (next !== scope) setScope(next);
-  }, { passive: false });
+  };
+  big.addEventListener('wheel', onWheel, { passive: false });
   return api;
 }
