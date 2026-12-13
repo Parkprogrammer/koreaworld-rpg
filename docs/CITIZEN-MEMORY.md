@@ -24,6 +24,10 @@ Greet an adult within 4.5 m in the same district at least a minute after your la
 
 For the next three calendar days in Korea after you agree, look for a wave and “Ready?” when you run into them in the same district. Reply “Let’s go!” up close and they keep cheering you on there. The special street greeting fires at most once a day. Ask “Our promise” for a reminder or say “Cancel promise” up close to stop. This game mechanic follows real time and leaves the citizen's location and schedule alone.
 
+약속을 지킨 뒤에는 대화 입력란 위에서 “오늘도?”를 눌러 먼저 인사해 보세요. 다음 만남에도 시민은 자기 차례를 기다립니다. “손인사”를 고르면 길에서 조용히 손만 흔듭니다. 다시 응원을 듣고 싶을 땐 “파이팅!”을 고르세요.
+
+After keeping the promise, tap “Ready?” above the chat box to take the lead. Next time they will wait for your cue. Choose “Wave” for a quiet hello on the street, or “Let’s go!” to bring the cheer back.
+
 두 사람이 인사를 주고받을 때 양쪽에서 4.5m 안에 있는 성인 행인 중 가장 가까운 한 명이 그 모습을 기억할 수 있습니다. 아직 대화한 적 없는 행인에게 24시간 안에 그 동네에서 처음 말을 걸어 보세요. 행인의 기억에는 동네와 시각만 남습니다.
 
 When you complete the greeting, one nearby adult you have never spoken to can remember seeing it. Both of you must be within 4.5 m of the bystander. Greet them in that district within 24 hours for their reaction. They remember only the district and time.
@@ -62,9 +66,9 @@ Before accepting a promise event, the server should verify proximity, the citize
 
 | Event | Fields | Effect |
 | --- | --- | --- |
-| talk | id, at, place, greeting, comforted | Record a meeting and optional local reunion without chat text |
+| talk | id, at, place, greeting, comforted, deferCheer | Record a meeting without chat text. Keep the witness reaction until delivered nearby |
 | introduce | id, to, at, place, name, tie | Pass a single recommendation during an encounter |
-| promise | id, at, place, action, to (optional witness) | Offer, agree, decline, wave or answer using only the action code |
+| promise | id, at, place, action, to (optional witness) | Offer, agree, decline, wave, answer or choose lead, quiet or cheer |
 | notice | id, at, place | Acknowledge the first street greeting without counting a chat |
 | seed | id, at, text | Introduce a public story |
 | share | id, to, at, name, text (optional) | Relay a known story with the immediate source |

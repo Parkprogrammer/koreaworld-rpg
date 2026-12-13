@@ -53,17 +53,33 @@ export function recallLine(text, greeting, last, news, now, place) {
   return '';
 }
 
+const offer = ['좋아요!', '다음에요.'], answer = ['파이팅!'];
+const roles = ['오늘도?', '손인사', '파이팅!'], quiet = ['파이팅!', '오늘도?'];
+export function promiseReplies(q,now,place) {
+  if (!q || q.place !== place) return;
+  switch (promiseState(q,now)) {
+    case 'offered': return offer;
+    case 'due': return answer;
+    case 'kept': return q.style === 'quiet' ? quiet : roles;
+  }
+}
+
 export function promiseHint(q, now) {
   switch (promiseState(q,now)) {
     case 'offered': return '우리만의 인사를 정할까요? “좋아요” 또는 “다음에요”라고 답해 주세요.';
     case 'today': return `내일부터 사흘간 ${q.place}에서 “오늘도?” 하면 “파이팅!”`;
     case 'due': return `${q.place}에서 다시 만나면 “오늘도?”에 “파이팅!” 하고 답해 주세요.`;
-    case 'kept': return `${q.place}에서 생긴 우리 인사, “오늘도?” “파이팅!”`;
+    case 'kept':
+      if (q.style === 'quiet') return `${q.place}에선 조용히 손만 흔들어요. 다시 응원하려면 “파이팅!”`;
+      if (q.style === 'lead') return `${q.place}에서 먼저 “오늘도?” 해 주세요. 조용히 반길 땐 “손인사”`;
+      return `${q.place}에서 먼저 “오늘도?” 해 볼까요? 조용히 반길 땐 “손인사”`;
     default: return '';
   }
 }
 
 export function streetPromise(q, activity) {
+  if (q.style === 'quiet') return '';
+  if (q.style === 'lead') return '저 준비됐어요! 오늘도 먼저 해 주실 거죠?';
   if (q.phase === 'agreed') {
     if (activity === 'lunch_local') return '점심 먹으러 나온 참인데 반가워요! 오늘도?';
     if (activity === 'commute_transit') return '오가는 길에 또 만났네요! 오늘도?';
@@ -75,14 +91,18 @@ export function streetPromise(q, activity) {
 // Recognise only complete replies. Questions about a plan never advance it.
 export function promiseTurn(text, greeting, person, at, place, near, activity) {
   if (greeting && near && sawGreeting(person,place,at))
-    return {line:'두 분이 반갑게 인사하시는 걸 봤어요. 저까지 덩달아 힘이 나더라고요!'};
+    return {witness:true,line:'두 분이 반갑게 인사하시는 걸 봤어요. 저까지 덩달아 힘이 나더라고요!'};
   if (!person?.visits) return;
   const q = person.promise, state = promiseState(q,at);
   const local = near && q?.place === place;
   if (greeting) {
     if (!near || reunion(person,place,at)) return;
     if (local && state === 'due') return {line:streetPromise(q,activity)};
-    if (local && state === 'kept') return {line:'오늘도 파이팅! 이젠 얼굴만 봐도 힘이 나네요.'};
+    if (local && state === 'kept') {
+      if (q.style === 'quiet') return {line:'(눈이 마주치자 반갑게 손을 흔든다.)'};
+      if (q.style === 'lead') return {line:'오늘도 제가 받을 차례죠?'};
+      return {line:'오늘도 파이팅! 이젠 얼굴만 봐도 힘이 나네요.'};
+    }
     if (nextPromise(person,'offer',place,at))
       return {action:'offer',line:`또 뵙네요! 내일부터 사흘 안에 ${place}에서 만나면 제가 “오늘도?” 할게요. “파이팅!” 하고 받아 주실래요? (“좋아요” / “다음에요”)`};
     return;
@@ -96,6 +116,17 @@ export function promiseTurn(text, greeting, person, at, place, near, activity) {
   if ((state === 'offered' && /^(다음에요|다음에|아니요|아뇨|no|maybe later)$/.test(reply)) ||
       (/^(약속\s*취소|cancel promise)$/.test(reply) && promiseHint(q,at)))
     return {action:'decline',line:'그럼 편하게 인사해요. 만나서 반가웠어요!'};
-  if (state === 'due' && /^(파이팅|화이팅|fighting|let['’]?s go|you got this)$/.test(reply))
-    return {action:'answer',line:'파이팅! 정말 기억하셨네요. 다음엔 제가 먼저 이렇게 인사할게요!'};
+  const cheer = /^(파이팅|화이팅|fighting|let['’]?s go|you got this)$/.test(reply);
+  if (state === 'due' && cheer)
+    return {action:'answer',line:'파이팅! 기억하셨네요. 다음엔 먼저 “오늘도?” 해 보실래요? “손인사”라고 하시면 손만 흔들게요.'};
+  if (state !== 'kept') return;
+  if (/^(오늘도|ready)$/.test(reply))
+    return q.style === 'lead' ? {line:'파이팅! 기다리고 있었어요.'} :
+      {action:'lead',line:'파이팅! 먼저 해 주시니까 더 좋네요. 다음에도 제가 받을게요.'};
+  if (/^(손\s*인사|wave)$/.test(reply))
+    return q.style === 'quiet' ? {line:'(웃으며 손을 흔들어 준다.)'} :
+      {action:'quiet',line:'그럼 길에선 손만 흔들게요. 다시 소리 내고 싶을 땐 “파이팅!” 해 주세요.'};
+  if (cheer)
+    return q.style === 'cheer' ? {line:'파이팅! 저도 덩달아 힘이 나요.'} :
+      {action:'cheer',line:'파이팅! 다음엔 제가 먼저 응원할게요.'};
 }

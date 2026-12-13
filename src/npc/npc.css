@@ -64,6 +64,7 @@
 }
 .npc-msg {
   max-width: 90%; padding: 9px 12px; border-radius: 12px; font-size: 13px; line-height: 1.5;
+  overflow-wrap: anywhere;
   background: rgba(30, 41, 59, .85); border: 1px solid rgba(148, 163, 184, .18);
 }
 .npc-msg.user {
@@ -212,9 +213,30 @@ body:not(.mb-touch) #hud:has(#hud-me:not([hidden])) { width: 260px; max-width: 2
 #npc-pill kbd { padding: 0 5px; background: rgba(255, 255, 255, .14); color: #93c5fd; font-size: 10.5px; }
 /* 폰에서는 조이스틱 옆이 붐벼 숨기고 메뉴 홈의 "동네 시민" 버튼으로 연다 (사용자 요청). 클릭은 숨긴 채로도 동작 */
 body.mb-touch #npc-pill { display: none !important; }
+@media (max-width: 780px), (max-height: 500px) {
+  .npc-shell { height: min(760px, 94dvh); }
+  .npc-starters { flex-wrap: nowrap; overflow-x: auto; }
+  .npc-starters button { flex: none; padding-block: 8px; }
+  .npc-form input { min-width: 0; font-size: 16px; }
+  .npc-form button { min-height: 42px; }
+}
 @media (max-width: 780px) {
-  .npc-body { grid-template-columns: 1fr; overflow: auto; }
+  .npc-hdr { flex-wrap: wrap; gap: 7px; padding: 10px 13px; }
+  .npc-id { gap: 5px; }
+  .npc-hdr-r { width: 100%; }
+  .npc-hdr-r select { flex: 1; min-width: 0; }
+  /* 대화를 먼저 읽고 아래로 밀어 상황판을 본다. 두 칸을 한 화면에 압축하면 입력을 가린다. */
+  .npc-body { display: block; overflow: auto; }
+  .npc-pane:first-child { min-height: calc(100% - 36px); }
+  .npc-chat { flex: 1 0 168px; }
   .npc-pane + .npc-pane { border-left: 0; border-top: 1px solid rgba(255, 255, 255, .1); }
+}
+@media (max-height: 500px) {
+  .npc-hdr { padding-block: 6px; }
+  .npc-pane:first-child { padding-block: 6px; min-width: 0; overflow-y: auto; }
+  .npc-pane:first-child .npc-bar { flex-wrap: nowrap; overflow-x: auto; flex: none; }
+  .npc-pane:first-child .npc-bar > * { flex: none; }
+  .npc-chat { flex: 1 0 108px; }
 }
 
 .npc-msg.old { opacity: .55; }

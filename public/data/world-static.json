@@ -33180,10 +33180,10 @@
       "id": "gangneung-ktx-station",
       "name": "강릉역 KTX 역사",
       "gu": "강원 강릉시",
-      "lat": 37.7641,
-      "lon": 128.8994,
+      "lat": 37.76441,
+      "lon": 128.899536,
       "h": 22,
-      "exclusionRadius": 56,
+      "exclusionRadius": 36,
       "kr": 1,
       "est": 1
     },

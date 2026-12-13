@@ -1,0 +1,112 @@
+// node tests/citizen-drawer.mjs with Playwright. Render the actual drawer without loading the 3D world.
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { createRequire } from 'node:module';
+import path from 'node:path';
+
+// CI installs Python Playwright for boot-smoke. Use its matching bundled
+// Node driver and browser when there is no standalone Playwright install.
+const require = createRequire(import.meta.url);
+function driver() {
+  try { return require.resolve('playwright'); } catch {
+    return execFileSync(process.env.PYTHON || 'python3', ['-c',
+      "import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / 'driver' / 'package')"
+    ], { encoding:'utf8' }).trim();
+  }
+}
+const { chromium } = require(driver());
+const chrome = '/usr/bin/google-chrome';
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined) });
+try {
+  const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  const errors = [];
+  page.on('pageerror', e => errors.push(e.message));
+  const styles = readFileSync('index.html', 'utf8').match(/<style>([\s\S]*?)<\/style>/)[1];
+  const base = 'http://localhost/';
+  await page.route('**/*', route => {
+    const url = new URL(route.request().url());
+    if (url.origin !== new URL(base).origin) return route.abort();
+    if (url.pathname === '/') return route.fulfill({ contentType: 'text/html', body:
+      `<!doctype html><meta name="viewport" content="width=device-width,initial-scale=1"><style>${styles}</style><body class="mb-touch"><div id="npc-drawer"></div>` });
+    const asset = path.resolve('public', '.' + url.pathname);
+    return asset.startsWith(path.resolve('public') + path.sep) ? route.fulfill({ path: asset }) : route.abort();
+  });
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
+  await page.evaluate(async () => {
+    const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
+    const { citizenMemory } = await import('./npc/citizen-memory.js');
+    const load = file => fetch('data/' + file + '.json').then(r => r.json());
+    const T = await load('npc/templates'), { ui } = T;
+    core.setNpcTemplates(T);
+    const { k: NK, id: NID, t: NT } = (await load('streamer-shaders')).ui.npc;
+    const npc = (await load('npc/seoul-citizens')).citizens.find(n => n.age >= 19 && n.districtShort === '마포구');
+    npc.plan = (await load('npc/routines')).plans[npc.uuid];
+    const here = npc.anchors.home, actor = { npc, x: 1, y: 0, z: 0, activity: 'lunch_local', target: here };
+    const S = { active: [actor], crowd: [], citizens: [npc], curGu: npc.districtShort, lastPX: 0, lastPZ: 0, speedMult: 1 };
+    const drawerEl = document.getElementById('npc-drawer'), el = id => document.getElementById('ni-' + id);
+    const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: citizenMemory() });
+    const noop = () => {};
+    window.at = Date.parse('2026-10-15T12:00:00+09:00');
+    Date.now = () => window.at;
+    const drawer = create({
+      ...core, S, T, ui, NK, NID, NT, social, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap: new Map(), pAff: new Map(),
+      H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
+      cls: (e, k, v) => e.classList.toggle(k, !!v), setOpen: v => drawerEl.classList.toggle('open', S.open = v),
+      getMem: () => memory, getKey: () => '', actIds: () => [npc.uuid], findAg: () => actor, findNpc: () => npc,
+      st: { pos: { x: 0, y: 0, z: 0 } }, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
+      effH: () => 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
+      noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
+      saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
+    });
+    window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.meet(0);
+  });
+  const replies = page.locator('#ni-chat .npc-msg:not(.user)');
+  await replies.first().waitFor();
+  await page.evaluate(() => window.meet(61000));
+  await replies.nth(1).waitFor();
+  assert.match(await replies.last().innerText(), /좋아요/);
+  for (const [width, height] of [[320, 568], [390, 664], [844, 340], [390, 844]]) {
+    await page.setViewportSize({ width, height });
+    const chat = await page.locator('#ni-chat').boundingBox();
+    assert.ok(chat.height >= 100, `${width}x${height}: chat collapsed to ${chat.height}px`);
+    await page.locator('#ni-form button').tap({ trial: true, timeout: 3000 });
+  }
+  async function send(text, answer) {
+    const count = await replies.count();
+    await page.locator('#ni-in').fill(text);
+    await page.locator('#ni-form button').tap();
+    await replies.nth(count).waitFor();
+    assert.match(await replies.last().innerText(), answer);
+  }
+  await send('좋아요', /내일부터/);
+  await page.evaluate(() => window.meet(86400000));
+  await replies.nth(3).waitFor();
+  assert.match(await replies.last().innerText(), /점심.*오늘도/);
+  await send('파이팅!', /손인사/);
+  await send('오늘도?', /파이팅/);
+  await page.evaluate(() => window.meet(86400000));
+  await replies.nth(6).waitFor();
+  assert.match(await replies.last().innerText(), /받을 차례/);
+  // The initial hello and three player replies. No automatic small talk
+  // inserted on the three returns where the neighbour speaks first.
+  assert.equal(await page.locator('#ni-chat .npc-msg.user').count(), 4);
+  const quick = page.locator('#ni-st button');
+  await quick.filter({ hasText: '손인사' }).tap();
+  await replies.nth(7).waitFor();
+  assert.match(await replies.last().innerText(), /손만 흔들/);
+  await page.evaluate(() => window.meet(86400000));
+  await replies.nth(8).waitFor();
+  assert.match(await replies.last().innerText(), /손을 흔든다/);
+  assert.equal(await page.locator('#ni-chat .npc-msg.user').count(), 5);
+  assert.equal(await quick.first().innerText(), '파이팅!');
+  await quick.first().tap();
+  await replies.nth(9).waitFor();
+  assert.match(await replies.last().innerText(), /먼저 응원/);
+  assert.deepEqual(errors, []);
+  console.log('[PASS] citizen drawer: readable messages, touchable form and a remembered greeting');
+} finally {
+  await browser.close();
+}
