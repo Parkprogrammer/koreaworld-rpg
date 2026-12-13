@@ -7,7 +7,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const W = new URL('..', import.meta.url).pathname;
-const { metroWx, METRO_WX } = await import(W + 'public/npc/regional-crowd.js');
+const { metroWx, METRO_WX, metroOpen } = await import(W + 'public/npc/regional-crowd.js');
 const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ~ ${b}`);
 
 near(metroWx(false, 12, null, 7), 1);
@@ -31,5 +31,11 @@ near(metroWx(false, 15, { mode: 'rain', liveOn: true, liveData: { tempC: 34 } },
 
 const src = fs.readFileSync(W + 'public/npc/regional-crowd.js', 'utf8');
 assert.match(src, /wx = metroWx\(ctx\.wkEnd, ctx\.h\)/, 'createMetroFlow uses metroWx');
+assert.match(src, /metroOpen\(ctx\.h, 'down'\)/); assert.match(src, /metroOpen\(ctx\.h, 'up'\)/);
 assert.match(src, /서울교통공사/, 'source cited');
+// 운행 시간: 새벽에는 닫힘, 막차 뒤 올라오는 사람만 0:45까지
+for (const h of [1, 2, 3, 4, 5]) { assert.equal(metroOpen(h, 'down'), 0, `down ${h}`); assert.equal(metroOpen(h, 'up'), 0, `up ${h}`); }
+assert.equal(metroOpen(5.3, 'down'), 1); assert.equal(metroOpen(5.3, 'up'), 0); assert.equal(metroOpen(6, 'up'), 1);
+assert.equal(metroOpen(23.9, 'down'), 1); assert.equal(metroOpen(0.2, 'down'), 0); assert.equal(metroOpen(0.5, 'up'), 1); assert.equal(metroOpen(0.8, 'up'), 0);
+assert.equal(metroOpen(12, 'up'), 1); assert.equal(metroOpen(NaN, 'up'), 1);
 console.log('metro-weather ok');
