@@ -1,4 +1,5 @@
 import { canWave } from './citizen-promise.js';
+import { destinations, selectedStop } from './outing.js';
 import { canStop, sameLevel } from './citizen-ties.js';
 import { streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
@@ -93,11 +94,11 @@ export function createNpcManager(
   })();
 
   // 태우기 목적지: 계획 현재 행의 앵커(비 오면 shelter, 650m까지). 60m 안이면 예전처럼 직장/여가 쪽
-  const destFor = (n, x = st?.pos.x || 0, z = st?.pos.z || 0, m = 0) => {
-    const an = n.anchors, p = !m && an[effW() === NK[26] ? 'shelter' : planAt(n, effH())?.[3]], g = c => [toX(c.lon) - x, toZ(c.lat) - z];
+  const destFor = (n, x = st?.pos.x || 0, z = st?.pos.z || 0) => {
+    const an = n.anchors, p = an[effW() === NK[26] ? 'shelter' : planAt(n, effH())?.[3]], g = c => [toX(c.lon) - x, toZ(c.lat) - z];
     let c = p, [dx, dz] = p ? g(p) : [0, 0], d = hy(dx, dz);
-    if (!p || d < 60) { c = (m ? an.leisure : an.work) || an.shelter; [dx, dz] = g(c); d = hy(dx, dz) || 1; }
-    const r = (c === p ? min(d, 650) : cl(d, m ? 160 : 320, m ? 540 : 650)) / d;
+    if (!p || d < 60) { c = an.work || an.shelter; [dx, dz] = g(c); d = hy(dx, dz) || 1; }
+    const r = (c === p ? min(d, 650) : cl(d, 320, 650)) / d;
     return { x: x + dx * r, z: z + dz * r, l: c.label };
   };
   // 추적 NPC 1명(마지막으로 말 건, 태운 지명 페르소나). 익명 군중은 해당 없음
@@ -114,9 +115,15 @@ export function createNpcManager(
 
   const setNav = (x, m = 0) => {
     const n = x?.npc || x, ag = x?.npc ? x : n && findAg(n.uuid);
+    const route = m && n && destinations(n);
+    const stop = route && selectedStop(route,social.journal.recall(n.uuid)?.outing);
+    if (m && n && !stop) return null;
     if (ride?.ag) ride.ag.ab = 0;
-    if (!n || (!m && isKid(n)) || (ride?.n === n && ride.m === m)) { ride = null; cls(tickerEl, 'show', 0); render(); return null; }
-    const d = !m && ag?.rd || destFor(n, m ? st?.pos.x : ag?.x, m ? st?.pos.z : ag?.z, m); if (!m && ag) ag.hl = 0;
+    if (!n || (!m && isKid(n)) || (ride?.n.uuid === n.uuid && ride.m === m)) { ride = null; cls(tickerEl, 'show', 0); render(); return null; }
+    // A walk ends at the advertised pin, even if we are within 160 m or beyond 540 m.
+    const d = m ? {x:toX(stop.lon), z:toZ(stop.lat), l:stop.label, origin:route.first.key, kind:stop.kind}
+      : ag?.rd || destFor(n,ag?.x,ag?.z);
+    if (!m && ag) ag.hl = 0;
     ride = { m, ag, n, ...d, cd: 0 }; closeDrawer(); m || track(n);
     onToast?.(fmtTpl(m ? ui.rd.sGo : ui.rd.board[n.age >= 65 ? 2 : hashString(n.uuid) & 1], m ? [n.displayName, d.l] : [d.l]));
     return ride;
@@ -567,6 +574,8 @@ export function createNpcManager(
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
+    if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
+    S.outingHost = null;
     social.journal = historyStore.reload();
     social.feed.length = 0;
     social.edges.clear();
@@ -1044,12 +1053,28 @@ export function createNpcManager(
           const hit = nearestChainAt(sidewalks.active(tx0, tz0).flatMap(nt => nt.chs), px, pz, 48), sp = hit && sampleChain(hit[0], hit[1], ra.hs0, [], 0);
           if (sp) Object.assign(ra, sp, { y: null }); else { ra.x = px + 2.4; ra.z = pz + 1.8; ra.pts = [ra.x, ra.z]; ra.vi = 0; ra._tv = -1; }
         }
-        setNav(0); pAff.set(n.uuid, .7); repAdd('h'); deed(n.uuid, 'h', l);
-        const s = ldJ(k0, {}), p = ldJ(k1, {});
-        s.xp = ~~s.xp + (m ? 90 : 120); s.won = ~~s.won + (m ? 5e3 : 8500);
-        (p.xp ||= {})[k2] = max(~~p.xp[k2], s.xp); svJ(k0, s); svJ(k1, p);
-        addMem(getMem(n), fmtTpl(T.soc.mm[5 + m], [l]), Date.now(), .95, ...toLL(px, pz), [l]);
-        injectTopic(m ? RD.sRumor : RD.rumor, 1); onToast?.(fmtTpl(m ? RD.sDone : RD.done[hashString(n.uuid) & 1], m ? [n.displayName, l] : [l]));
+        const at = Date.now();
+        const paid = !m || social.journal.apply({type:'outing',action:'arrive',id:n.uuid,at,
+          place:l,origin:ride.origin,kind:ride.kind})?.first;
+        if (m) S.outingHost = n;
+        setNav(0);
+        if (paid) {
+          pAff.set(n.uuid, max(.7,pAff.get(n.uuid) || 0));
+          if (!m) { repAdd('h'); deed(n.uuid, 'h', l); }
+          const xp = m ? 90 : 120, won = m ? 5000 : 8500;
+          const quests = globalThis.__game?.quests;
+          if (quests?.addXp) quests.addXp(xp,won);
+          else {
+            const s = ldJ(k0, {}), p = ldJ(k1, {});
+            s.xp = ~~s.xp + xp; s.won = ~~s.won + won;
+            (p.xp ||= {})[k2] = max(~~p.xp[k2], s.xp); svJ(k0, s); svJ(k1, p);
+          }
+          addMem(getMem(n), fmtTpl(T.soc.mm[5 + m], [l]), at, .95, ...toLL(px, pz), [l]);
+          saveMem(n);
+          injectTopic(m ? RD.sRumor : RD.rumor, 1, n);
+        }
+        if (m) onToast?.(paid ? fmtTpl(RD.sDone,[n.displayName,l]) : `${l} 도착! 동네 시민에서 ${n.displayName} 씨에게 이야기해 보세요.`);
+        else onToast?.(fmtTpl(RD.done[hashString(n.uuid) & 1],[l]));
       } else { tickerEl.innerHTML = f(m ? 30 : 1, [esc(n.displayName), esc(l), round(d), RD.dirs[round(((atan2(ride.x - px, pz - ride.z) * 57.3 + 360) % 360) / 45) & 7]]); cls(tickerEl, 'show', 1); }
     } else if (ux?.life) ux.lifeStep(dt, px, pz); else cls(tickerEl, 'show', 0);
     // 추적 NPC 1명만 0.5초마다: 계획 행이 바뀌면 목적지 갱신, 실내 행 앵커에 닿으면 사라지고, 다음 실외 행에 그 앵커에서 다시 나온다
@@ -1503,7 +1528,9 @@ export function createNpcManager(
     who: findNpc, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
     chat: async (u, t) => { const n = findNpc(u), m = chatMap.get(u); if (!n) return; sel = n; t ? await sendUtterance(t) : m?.some(x => !x.o) || await sendUtterance(ui.gr, !!m?.length); },
     lm: async o => (await uxP, ux?.lm(o)),
-    liveAs: async (n, q, h) => (await readyPromise, await uxP, ux?.liveAs(n, q, h)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get walkNets() { return [...chunkNets.values()]; }, get rcFlows() { return { ride: regRide, metro: regMet }; },
+    liveAs: async (n, q, h) => (await readyPromise, await uxP, ux?.liveAs(n, q, h)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet }; },
+    // Only report published paths. Cached neighbours can still be missing their crossings.
+    get walkNets() { return sidewalks.active(floor(lastPX / CS), floor(lastPZ / CS)); },
     // [BLDG-B] console: (await __game.ensureNpc()).countInView() -> people placed, in the camera view within 120 m, and why none would show
     countInView() {
       camera.updateMatrixWorld(); const F = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)), V = new THREE.Vector3();
