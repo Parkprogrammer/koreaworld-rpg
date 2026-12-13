@@ -20,7 +20,7 @@ class LandmarkAtlas extends HTMLElement {
         @media(max-width:560px){#lens{width:116px}#sample{width:116px;height:116px}.help{font-size:12px}}
       </style>
       <div id="sheet" tabindex="0" role="slider" aria-label="${text}" aria-valuemin="1" aria-valuemax="531" aria-valuenow="1">
-        <img loading="lazy" decoding="async" src="img/landmarks.webp" width="1620" height="1200" draggable="false" alt="531 landmarks of Korea">
+        <img fetchpriority="low" decoding="async" src="img/landmarks.webp" width="1620" height="1200" draggable="false" alt="531 landmarks of Korea">
         <div id="mark" hidden></div><div id="lens" hidden><div id="sample"></div><strong></strong></div>
       </div>
       <div class="help"><span>${text}</span><a href="img/landmarks-full.webp" target="_blank" rel="noopener">${english?'Full image':'원본 보기'} ↗</a></div>`;
