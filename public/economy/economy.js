@@ -4,6 +4,7 @@
 // from the baked chunk table, busy-ness by hour, day and weather. All shop figures are simulation estimates.
 import * as C from './econ-core.js';
 import { isRestDay } from '../lib/kr-holidays.js';
+import { dayType } from '../lib/shop-hours.js';
 
 const D = document, U = p => new URL(p, D.baseURI).href;
 const EPOCH = Date.parse('2026-11-30T00:00:00+09:00'), KEY = 'seoulworld-rpg.econ.v1';
@@ -94,7 +95,8 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
 
   const wx = () => { const m = G.weather?.mode || ''; return /rain|storm|snow/.test(m) ? 'rain' : ''; };
   function busy(id, g) {
-    const { h, rest, day } = kstNow(), prof = HOURS[id] || HOURS.TRADE;
+    // 시각은 게임 시계(__game.clockH, 가게 문 여닫음, 시민과 같은 시계), 없으면 실제 KST. 쉬는 날은 __game.weekday 고정도 따름
+    const k = kstNow(), gh = G.clockH?.(), h = gh >= 0 ? gh % 24 : k.h, rest = dayType() === 'rest', day = k.day, prof = HOURS[id] || HOURS.TRADE;
     const a = prof[Math.floor(h) % 24], b = prof[(Math.floor(h) + 1) % 24], x = a + (b - a) * (h % 1);
     return x * (rest ? WEEKEND[id] || 1 : 1) * (wx() ? RAIN[id] || 1 : 1) * dayF(day, g, id);
   }
