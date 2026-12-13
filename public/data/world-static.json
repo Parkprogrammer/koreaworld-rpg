@@ -33527,6 +33527,28 @@
       "exclusionRadius": 15,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "ganghwa-jeondeungsa-daeungbojeon",
+      "name": "강화 전등사 대웅보전",
+      "gu": "인천 강화군",
+      "lat": 37.63268,
+      "lon": 126.48406,
+      "h": 10.2,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "pyeongchang-woljeongsa-pagoda",
+      "name": "평창 월정사 팔각구층석탑",
+      "gu": "강원 평창군",
+      "lat": 37.73168,
+      "lon": 128.59247,
+      "h": 15.2,
+      "exclusionRadius": 12,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34281,7 +34303,9 @@
     "yesan-sudeoksa-daeungjeon": 162.64,
     "jeju-samseonghyeol": 58.45,
     "andong-byeongsanseowon-mandaeru": 90.13,
-    "seosan-haemieupseong-jinnammun": 38.5
+    "seosan-haemieupseong-jinnammun": 38.5,
+    "ganghwa-jeondeungsa-daeungbojeon": 148.1,
+    "pyeongchang-woljeongsa-pagoda": 661.99
   },
   "jumpSpots": [
     [
