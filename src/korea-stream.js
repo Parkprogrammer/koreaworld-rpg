@@ -14,6 +14,8 @@ import { MOUNTAIN_DROP, MOUNTAIN_LOWER } from '../public/props/mountain-sites-dr
 export { KOREA_WORLD_BOUNDS };
 export const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 export const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
+export const BUMP_FLAT = [25, 45], BUMP_OFF = [[0, 0], [1e3, 0], [-1e3, 0], [0, 1e3], [0, -1e3], [700, 700], [-700, 700], [700, -700], [-700, -700]];
+export const BUMP_R = 4, BUMP_S = 1, BUMP_H = 10, BUMP_REL = [20, 35], BUMP_M = (2 * BUMP_R + BUMP_S + BUMP_H + 2) * 20, BUMP_MAX = 40, BUMP_COV = new Set([0, 4, 6, 12, 13, 14]);
 export const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3, DEM_PATCHES_URL = 'data/dem-patches.bin', DEM_TIMEOUT_MS = 15e3;
 // [BLDG-D 87] 서울 밖 간판에 '서울' 든 상호 없음(gpu-a shots-1214-u 군산 gs4 '서울약국', 1214-y 목포 ms2,ms4 '서울카페': 서울 상가처럼 읽힘).
 //   도시마다가 아닌 전국 규칙: 지방 청크 간판을 그리는 곳(src/streamer.js signC)이 krSigns로 거름. buildChunk().signs(자료 기록 수 그대로, 자리 근거로 쓰는 층들)는 그대로
@@ -782,7 +784,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     for (let gz = Mf((z0 - 80) / LM); gz <= Mf((z1 + 80) / LM); gz++) for (let gx = Mf((x0 - 80) / LM); gx <= Mf((x1 + 80) / LM); gx++) lcs.push(getLc(gx, gz));
     const sgs = []; if (land) for (let gz = Mf(z0 / LM); gz <= Mf(z1 / LM); gz++) for (let gx = Mf(x0 / LM); gx <= Mf(x1 / LM); gx++) sgs.push(getSg(gx, gz));
     const [dEnt, mvts, sks, rSlots, lcT, sgT] = await Promise.all([
-      Promise.all(tileLoop(x0, z0, x1, z1, zm, (mx, my) => getH16(zm, mx, my, sig).then(v => [`${mx}_${my}`, v]))),
+      // DEM box widened by the bump filter's margin (BUMP_M), so the filter sees the same samples on every tile
+      Promise.all(tileLoop(x0 - BUMP_M, z0 - BUMP_M, x1 + BUMP_M, z1 + BUMP_M, zm, (mx, my) => getH16(zm, mx, my, sig).then(v => [`${mx}_${my}`, v]))),
       land ? mvtBox(x0, z0, x1, z1, sig) : [],
       land ? Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => readSlot(tx * 2 + a, tz * 2 + b))) : [],
       land ? Promise.all([[0, 0], [1, 0], [0, 1], [1, 1]].map(([a, b]) => readRoadSlot(tx * 2 + a, tz * 2 + b))) : [],
@@ -823,6 +826,49 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       // a cell fully inside a hill patch counts as DEM ground (the offline coast easing below must not pull it down to the shore)
       if (dh === null && fw[1] < 1) { noDem[q] = 1; anyNoDem = true; }
       if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && seaNear(wx, wz))) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
+    }
+    // [BLDG-C] Building bumps (gpu-a shots-1215-k: Daegu Dongseongno ds1 63.3 m against 48 to 53 m around, 36 m within 60 m; Gwangju Chungjang-ro
+    // cr2 65.9 m against 52 to 56 m, the road rising like a mound). The terrarium DEM here is SRTM, a radar surface model: dense city blocks read
+    // as 75 to 100 m wide mounds 15 to 35 m high. A grey opening (minimum then maximum over a (2 BUMP_R + 1) sample square, 180 m, then a 60 m box
+    // mean against terraces) removes positive features narrower than that and keeps slopes, valleys and wider hills; it can only lower.
+    // Taken on the global 20 m lattice (the source is 30 m SRTM) with a BUMP_M margin, so neighbouring tiles agree at their seams; running
+    // min and max cost the same for any window (van Herk / Gil-Werman). Only on built ground (BUMP_COV: town, plazas, bare, parking, school
+    // grounds), never forest, parks, town trees, campus greens, wetland or fields (wooded hills, park knolls, tumuli), and at most BUMP_MAX m.
+    // Here only the cut (bumpD) is taken; it is applied after the OSM land use and water passes, so an OSM park or wood (Daegu Dalseong) keeps its hill
+    const bumpD = new Float32Array(n * n);
+    if (dMap.size) {
+      const G = 20, R = BUMP_R, S = BUMP_S, M = 2 * R + S + BUMP_H + 1, N = Mc((n - 1) * cell / G) + 1 + 2 * M, NN = N * N;
+      const E = new Float32Array(NN), T = new Float32Array(NN), Hi = new Float32Array(NN), Lo = new Float32Array(NN), g = new Float32Array(N), h = new Float32Array(N);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const [la, lo] = toLL(x0 + (i - M) * G, z0 + (j - M) * G); E[j * N + i] = sampleH16(dMap, zm, la, lo) ?? Infinity; }
+      // running min or max over [k - r, k + r] along rows (dx) or columns, from block prefix g and suffix h; a missing sample is +inf, never lowering
+      const run = (A, B, mx, dx, r) => { const w = 2 * r + 1, f = mx ? Mx : Mn;
+        for (let l = 0; l < N; l++) { const o = dx ? l * N : l, st = dx ? 1 : N;
+          for (let k = 0; k < N; k++) { const v = A[o + k * st]; g[k] = k % w ? f(g[k - 1], v) : v; }
+          for (let k = N - 1; k >= 0; k--) { const v = A[o + k * st]; h[k] = k === N - 1 || k % w === w - 1 ? v : f(h[k + 1], v); }
+          for (let k = 0; k < N; k++) { const lo = k - r, hi = Mn(N - 1, k + r); B[o + k * st] = lo <= 0 ? g[hi] : f(h[lo], g[hi]); } } };
+      run(E, T, 0, 1, R); run(T, E, 0, 0, R); run(E, T, 1, 1, R); run(T, E, 1, 0, R);
+      const box = (A, B, dx) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { let v = 0, c = 0; for (let k = -S; k <= S; k++) { const a = (dx ? i : j) + k; if (a < 0 || a >= N) continue; v += A[dx ? j * N + a : a * N + i]; c++; } B[j * N + i] = v / c; } };
+      box(E, T, 1); box(T, E, 0);
+      // relief of the opened ground within BUMP_H samples (200 m): over BUMP_REL[0] m it is the flank of a real hill (Mokpo old town spurs under
+      // Yudalsan, whose 2 km overview is flat by the coast), and the cut fades out by BUMP_REL[1] m
+      run(E, T, 1, 1, BUMP_H); run(T, Hi, 1, 0, BUMP_H); run(E, T, 0, 1, BUMP_H); run(T, Lo, 0, 0, BUMP_H);
+      for (let q = 0; q < NN; q++) Hi[q] = Mx(0, Mn(1, (BUMP_REL[1] - Hi[q] + Lo[q]) / (BUMP_REL[1] - BUMP_REL[0])));
+      // Only where the 2 km overview is flat: relief of the overview within 1 km (9 points) under BUMP_FLAT[0] m gives the full cut, fading to none
+      // at BUMP_FLAT[1] m, so hill towns and city hills (Busan Yongdusan, Sanbok-doro, Jeonju) keep their crests. Taken on a global 100 m lattice.
+      const fl = new Map(), flat = (gx, gz) => { const k = gx * 65536 + gz; let w = fl.get(k); if (w === undefined) { let lo = 1e9, hi = -1e9; const x = gx * 100, z = gz * 100;
+        for (const [a, b] of BUMP_OFF) { const h = macroHeightAt(x + a, z + b); lo = Mn(lo, h); hi = Mx(hi, h); }
+        w = Mx(0, Mn(1, (BUMP_FLAT[1] - hi + lo) / (BUMP_FLAT[1] - BUMP_FLAT[0]))); fl.set(k, w); } return w; };
+      // bilinear read of a lattice field at a 10 m cell
+      const at = (A, i, j) => { const u = M + i * cell / G, v = M + j * cell / G, a = Mf(u), b = Mf(v), fu = u - a, fv = v - b, Q = b * N + a;
+        return (A[Q] * (1 - fu) + A[Q + 1] * fu) * (1 - fv) + (A[Q + N] * (1 - fu) + A[Q + N + 1] * fu) * fv; };
+      for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+        const q = j * n + i;
+        if (noDem[q] || cover[q] === 3 || !BUMP_COV.has(cover[q])) continue;
+        const o = at(E, i, j); if (!(o < heights[q])) continue;
+        const u = (x0 + i * cell) / 100, v = (z0 + j * cell) / 100, a = Mf(u), b = Mf(v), fu = u - a, fv = v - b;
+        const w = at(Hi, i, j) * ((flat(a, b) * (1 - fu) + flat(a + 1, b) * fu) * (1 - fv) + (flat(a, b + 1) * (1 - fu) + flat(a + 1, b + 1) * fu) * fv);
+        if (w > 0) bumpD[q] = w * (heights[q] - Mx(0, heights[q] - BUMP_MAX, o));
+      }
     }
     // Same offline case: overview heights left the land 50 m above that sea. Ease no-DEM land down to 2 m over 800 m from the fallback sea,
     // with the distance taken on the global 40 m WorldCover grid (margin 880 m), so neighbouring tiles agree at their seams.
@@ -1023,6 +1069,13 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     }
     // Tidal flats (OSM wetland=tidalflat) lie seaward of the coastline, so they replace open sea water after the water pass.
     for (const m of mvts) for (const z of m.z) if (z.zk === 9) scan(z, (q, wx, wz) => { if (cover[q] === 3 && !inlandW[q] && pip(wx, wz, z.pts)) { cover[q] = 9; heights[q] = .35; } });
+    // Building bump cut (see bumpD above), now on the final cover, scaled by the built share of the 7 x 7 cells around: a large OSM park, wood
+    // or field (Daegu Dalseong) keeps its hill and its edge tapers, while a pocket park inside a cut block follows the ground down (a one-cell
+    // 13 m spike in Mokpo old town otherwise). Water cells are never cut.
+    { const ex = new Float32Array(n * n), t = new Float32Array(n * n);
+      for (let q = 0; q < n * n; q++) ex[q] = inlandW[q] || cover[q] === 3 || !BUMP_COV.has(cover[q]) ? 1 : 0;
+      for (let k = 0; k < 2; k++) { const A = k ? t : ex, B = k ? ex : t; for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { let v = 0, c = 0; for (let d = -3; d <= 3; d++) { const a = (k ? j : i) + d; if (a < 0 || a >= n) continue; v += A[k ? a * n + i : j * n + a]; c++; } B[j * n + i] = v / c; } }
+      for (let q = 0; q < n * n; q++) if (bumpD[q] && !inlandW[q] && cover[q] !== 3) heights[q] -= bumpD[q] * (1 - ex[q]); }
     // Retain low shoreline/dam embankment cells and ease SRTM hillside spikes bordering flat inland lakes
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const q = j * n + i;

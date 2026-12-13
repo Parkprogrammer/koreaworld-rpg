@@ -2,7 +2,8 @@
 // Out-of-bundle module (public/props, outside totalJS): src/street-props-bundle.js loads it by URL on first use, make(L).create(o).
 // Data public/props/skywalks-data.js (scripts/bake-skywalks.mjs): OSM (ODbL) shapes and points only. Everything drawn is generic and
 // estimated (the real deck height, panel sizes, rail and pier spacing are not measured; no names, no marks, no likeness):
-//   deck: the OSM bridge-area outline at level Y = max(ground at the bank end + BANK_UP, highest ground under the deck + CLEAR) m:
+//   deck: the OSM bridge-area outline at level Y = max(highest ground at the bank end and APPROACH m behind it + BANK_UP, highest
+//     ground under the deck + CLEAR) m:
 //     TILE m glass panels (pale teal) over a steel frame tile (darker, its edges show between panels), on a grid along the deck axis (bank
 //     end to viewpoint), tile centres inside the outline and TILE / 2 m from its edges; a steel fascia beam along every edge
 //   rails: every outline edge except those within LAND_CLR m of the bank end: pieces of at most RAIL_SEG m, each a post at its start, a
@@ -15,7 +16,7 @@
 // Two instanced layers (draw calls +2): skywalk-boxes (unit box) and skywalk-round (unit tapered cylinder), regional chunks only, the
 // items in the chunk of the bank end (deck) and of the statue point. No collider, no light. Left out: a panel or pier inside a chunk
 // building; the statue inside a chunk building or on a road
-export const TILE = 1.5, RAIL_H = 1.1, RAIL_SEG = 3, LAND_CLR = 7, BANK_UP = 0.15, CLEAR = 0.6, PIER_STEP = 12, SINK = 0.3;
+export const TILE = 1.5, RAIL_H = 1.1, RAIL_SEG = 3, LAND_CLR = 7, BANK_UP = 0.15, CLEAR = 0.6, PIER_STEP = 12, SINK = 0.3, APPROACH = 20;
 import { SKYWALKS } from './skywalks-data.js';
 
 // the deck's tile grid: [x, z] centres, and the axis frame
@@ -51,7 +52,10 @@ export function make(L) {
       if (inC(lx, lz, tx, tz)) {
         const G = deckGrid(row), yawA = Matan2(G.ux, G.uz);
         let hi = -Infinity; for (const [x, z] of G.tiles) hi = Mmax(hi, H(x, z)); for (let i = 0; i < P.length; i += 2) hi = Mmax(hi, H(P[i], P[i + 1]));
-        const Y = Mmax(H(lx, lz) + BANK_UP, hi + CLEAR); st.y = Y;
+        // the approach: the bank path behind the land end (APPROACH m back along the axis), so the deck starts at the path level,
+        // not at the water's edge (shots-1215-k: at Soyang the land end is at the waterline and the deck lay on the water)
+        let bank = H(lx, lz); for (let d = 2; d <= APPROACH; d += 2) bank = Mmax(bank, H(lx - G.ux * d, lz - G.uz * d));
+        const Y = Mmax(bank + BANK_UP, hi + CLEAR); st.y = Y; st.bank = bank;
         for (const [x, z] of G.tiles) {
           if (inB(x, z)) { st.skipped++; continue; }
           boxes.push({ x, y: Y - 0.025, z, yaw: yawA, s: [TILE - 0.08, 0.05, TILE - 0.08], col: GLASS });
