@@ -71,6 +71,12 @@ now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 0, '대구 73세 도�
 sido = '부산'; age(66); now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 0, '부산 66세 도시철도 무임');
 now += 120 * 6e4; [n] = await paid(bus); assert.ok(n > 0, '부산 66세 버스 유료');
 sido = '대구'; age(69); const n0 = now; now = Date.UTC(2028, 2, 2, 3); [n] = await paid(gate); assert.ok(n > 0, '2028 69세 도시철도 유료');
-age(70); now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 0, '2028 70세 버스 무임'); now = n0 + 600 * 6e4; npcNow = null;
+age(70); now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 0, '2028 70세 버스 무임'); now = n0 + 600 * 6e4;
+// 9. 어린이(6~12세) 무료: 부산 버스, 도시철도, 울산 버스. 대구 어린이는 어린이 요금
+age(9); sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 0, '부산 어린이 버스');
+now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 0, '부산 어린이 도시철도');
+sido = '울산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 0, '울산 어린이 버스');
+sido = '대구'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.age.bus.child, '대구 어린이 요금');
+age(13); sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.ok(n > 0, '부산 청소년 유료'); npcNow = null;
 Date.now = realNow;
 console.log('transit-region-fares OK');
