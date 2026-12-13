@@ -118,6 +118,7 @@ function edgeDistFlat(x, z, P) {
 
 // 점 판정 (간판 등): 원 반경 또는 외곽 다각형 내부/여유 거리 이내
 export function inHeroLandmarkExclusion(ex, x, z, clearance = 0) {
+  if (!ex || !Number.isFinite(x) || !Number.isFinite(z) || !Number.isFinite(clearance)) return false;
   const dx = x - ex.x, dz = z - ex.z;
   if (!ex.poly) return dx * dx + dz * dz <= (ex.r + clearance) ** 2;
   const margin = ex.margin + clearance;
@@ -127,7 +128,9 @@ export function inHeroLandmarkExclusion(ex, x, z, clearance = 0) {
 
 // 건물 판정: 원형은 기존대로 중심점, 다각형은 중심점,건물 꼭짓점,외곽 꼭짓점 상호 포함으로 외벽 관통 건물까지 검출
 export function heroLandmarkHitsBuilding(ex, pts, cx, cz) {
+  if (!ex || !Number.isFinite(cx) || !Number.isFinite(cz)) return false;
   if (!ex.poly) return inHeroLandmarkExclusion(ex, cx, cz);
+  if (!pts || pts.length < 6) return pipFlat(cx, cz, ex.poly);
   if (pipFlat(cx, cz, ex.poly)) return true;
   for (let k = 0; k < pts.length; k += 2) if (pipFlat(pts[k], pts[k + 1], ex.poly)) return true;
   for (let k = 0; k < ex.poly.length; k += 2) if (pipFlat(ex.poly[k], ex.poly[k + 1], pts)) return true;
@@ -149,6 +152,7 @@ function polygonEdgesCross(pts, poly) {
 }
 
 export function overlapsHeroLandmark(ex, cx, cz, pts, x0, z0, x1, z1) {
+  if (!ex || !Number.isFinite(cx) || !Number.isFinite(cz)) return false;
   if (ex.poly && (x1 < ex.x - ex.r || x0 > ex.x + ex.r || z1 < ex.z - ex.r || z0 > ex.z + ex.r)) return false;
   if (heroLandmarkHitsBuilding(ex, pts, cx, cz)) return true;
   // 한옥마을에선 기와지붕 처마가 벽보다 0.6 m 돌출한다 (chunk-worker.js의 rect4).
@@ -206,19 +210,21 @@ function rebuildDistrictPolygons() {
   const rings = districtRings;
   districtPolygons = SEOUL_DISTRICTS.map(district => ({
     district,
-    polygons: rings[district.name].map(encoded => {
-      const [outer, ...holes] = encoded.map(decodeDistrictRing);
+    polygons: (Array.isArray(rings[district.name]) ? rings[district.name] : []).map(encoded => {
+      const [outer, ...holes] = (Array.isArray(encoded) ? encoded : []).map(decodeDistrictRing);
+      if (!outer || outer.length < 6) return null;
       let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
       for (let i = 0; i < outer.length; i += 2) {
         minX = Math.min(minX, outer[i]); maxX = Math.max(maxX, outer[i]);
         minY = Math.min(minY, outer[i + 1]); maxY = Math.max(maxY, outer[i + 1]);
       }
       return { outer, holes, minX, minY, maxX, maxY };
-    }),
+    }).filter(Boolean),
   }));
 }
 
 function districtRingContains(x, y, ring) {
+  if (!ring || ring.length < 6) return false;
   let inside = false;
   for (let i = 0, j = ring.length - 2; i < ring.length; j = i, i += 2) {
     const ax = ring[j], ay = ring[j + 1], bx = ring[i], by = ring[i + 1];
@@ -240,11 +246,13 @@ function detectSeoulDistrictPolygon(lat, lon) {
 }
 
 export function detectSeoulDistrictStrict(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   if (districtPolygons.length) return detectSeoulDistrictPolygon(lat, lon);
   return lat >= 37.425 && lat <= 37.695 && lon >= 126.77 && lon <= 127.18 ? detectSeoulDistrict(lat, lon) : null;
 }
 
 export function detectSeoulDistrict(lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   const hit = detectSeoulDistrictPolygon(lat, lon);
   if (hit) return hit;
   // Preserve nearest-Seoul labeling outside the supplied district coverage.
