@@ -331,21 +331,78 @@ export function create(capBuf, o = {}) {
     if (P.home[a] === P.home[b] && !(mix(Math.min(a * 64 + p.replica, b * 64 + q.replica), Math.max(a * 64 + p.replica, b * 64 + q.replica)) & 3)) return 'nb';
     return 0;
   }
-  const free = (a, t) => !a._cp && !a.st && !(a.wt > 0) && !a.kdT && !(a.wv > 0) && !a.hl && !(a.talkT > 0) && !a.ab && a.activity !== 'exercise_run' && !((a._mt || -1e9) > t - 60);
-  const pickL = (arr, h) => arr[h % arr.length];
-  function meet(a, b, k, J) {
-    const ux = b.x - a.x, uz = b.z - a.z, d = Math.hypot(ux, uz) || 1, bx = a.x + ux / d * 0.95, bz = a.z + uz / d * 0.95;
-    if (o.ok && (!o.ok(bx, bz) || !o.ok((a.x + b.x) / 2, (a.z + b.z) / 2))) return false;
-    const h = mix(a.hs0 | 0, b.hs0 | 0), T = 6.5 + (h & 3), gp = J.gap || 1.9, L = J.lines[k], fill = (x, p) => x.replace('{n}', p.npc.displayName.slice(1)).replace('{g}', a.npc.districtShort || '동네');
-    a.st = { x: a.x, z: a.z, y: a.y, yaw: Math.atan2(ux, uz), s: 1 }; a.wt = T; a.ph = 0; a.wv = 1.4;
-    b.st = { x: bx, z: bz, y: a.y, yaw: Math.atan2(-ux, -uz), s: 1 }; b.wt = T + 1; b.ph = 0;
+  const interrupted = a => a.ab || a.kdT || a.hl || a.xg || a._crossWalk || a.talkT > 0 || a.grT > 0 || a.specT > 0;
+  const free = (a, t) => !a._cp && !a.st && !(a.wt > 0) && !(a.wv > 0) && !interrupted(a) && a.activity !== 'exercise_run' && !((a._mt || -1e9) > t - 60);
+  // The approach uses a short straight walk. Only reserve it on continuous,
+  // unobstructed pavement. Actors further apart can meet as their paths converge.
+  const meetings = [];
+  function clearPath(a, b, d) {
+    if (!Number.isFinite(a.y) || !Number.isFinite(b.y) || Math.abs(a.y - b.y) > .45 + d * .15) return false;
+    const steps = Math.ceil(d / .35);
+    for (let i = 1; i < steps; i++) {
+      const t = i / steps, x = a.x + (b.x - a.x) * t, z = a.z + (b.z - a.z) * t;
+      const y = a.y + (b.y - a.y) * t + .9;
+      if ((o.ok && !o.ok(x, z)) || o.coll?.push({ x, z, y }, .22, y)) return false;
+    }
+    return true;
+  }
+  function meet(a, b, k, d, key) {
+    if (!clearPath(a, b, d)) return false;
+    const ux = (b.x - a.x) / d, uz = (b.z - a.z) / d, gap = d <= 1.65 ? d : 1.1;
+    a.st = { x: a.x, z: a.z, yaw: Math.atan2(ux, uz), s: 1, peer: b };
+    b.st = { x: a.x + ux * gap, z: a.z + uz * gap, yaw: Math.atan2(-ux, -uz), s: 1, peer: a };
+    a.wt = b.wt = 6;
+    a.ph = b.ph = 0;
+    const m = { a, b, k, key, sa: a.st, sb: b.st, na: a.npc, nb: b.npc, until: so.t + 5 };
+    meetings.push(m);
+    if (gap === d) converse(m);
+    return true;
+  }
+  function converse(m) {
+    const { a, b, k } = m, J = so.J, gp = J.gap || 1.9, L = J.lines[k];
+    const h = mix(a.hs0 ^ Math.floor(so.t / 60), b.hs0 | 0);
+    const fill = (x, p) => x.replace('{n}', p.npc.displayName.slice(1)).replace('{g}', a.npc.districtShort || '동네');
+    const duration = .3 + 3 * gp + (J.bubble || 1.9);
+    m.talking = true; m.until = so.t + duration;
+    a.wt = b.wt = duration + .25;
     a._mt = b._mt = so.t;
-    // 넷이 번갈아: 인사, 대답, 이야기, 대답 (말풍선은 J.bubble 초만)
-    [[a, L.a], [b, L.b], [a, L.c], [b, L.d]].forEach(([p, arr], j) => so.say.push({ a: p, s: fill(pickL(arr, h >>> (j * 3)), p === a ? b : a), t0: so.t + 0.3 + j * gp }));
+    a.wv = 1.4;
+    so.cd.set(m.key, so.t + (J.cool || 150));
+    // Select a matched reply for each prompt. A colleague asks about lunch
+    // near midday and about leaving work in the evening (estimated windows).
+    const [intro, topic] = exchange(k, L, h, o.hr?.() ?? 12);
+    [L.a[intro], L.b[intro], L.c[topic], L.d[topic]].forEach((line, j) => {
+      so.say.push({ a: j % 2 ? b : a, s: fill(line, j % 2 ? a : b), t0: so.t + .3 + j * gp, meeting: m });
+    });
     so.n[k]++; so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k, a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
     if (so.log.length > 5000) so.log.shift();
     for (const [p, q] of [[a, b], [b, a]]) { const m = p.npc.met || (p.npc.met = {}); m[q.npc.displayName] = (m[q.npc.displayName] || 0) + 1; }
-    return true;
+  }
+  function exchange(k, L, h, hour) {
+    let intro = h % L.a.length;
+    if (k === 'cow') intro = hour >= 11 && hour < 14 ? 0 : hour >= 17 && hour < 21 ? 1 : 2;
+    return [intro, (h >>> 8) % L.c.length];
+  }
+  function updateMeetings(all) {
+    for (let i = meetings.length - 1; i >= 0; i--) {
+      const m = meetings[i], { a, b, sa, sb } = m;
+      const present = a.st === sa && b.st === sb && a.npc === m.na && b.npc === m.nb &&
+        !interrupted(a) && !interrupted(b) && all.includes(a) && all.includes(b);
+      if (present && so.t < m.until) {
+        const d = Math.hypot(a.x - b.x, a.z - b.z);
+        if (m.talking && d <= 2 && Math.abs(a.y - b.y) < 1) continue;
+        if (!m.talking) {
+          if (Math.hypot(b.x - sb.x, b.z - sb.z) > .15) continue;
+          if (d >= .65 && d <= 1.8 && clearPath(a, b, d)) { converse(m); continue; }
+        }
+      }
+      m.closed = true;
+      for (const [p, seat] of [[a, sa], [b, sb]]) {
+        if (p.st !== seat) continue;
+        p.st = 0; p.wt = 0;
+      }
+      meetings.splice(i, 1);
+    }
   }
   const bubs = [], V = o.cam?.position.clone();
   function bubble(i) {
@@ -354,10 +411,16 @@ export function create(capBuf, o = {}) {
     e.style.cssText = 'position:fixed;left:0;top:0;z-index:25;pointer-events:none;max-width:200px;padding:4px 10px;border-radius:14px;background:#fffffff2;color:#1f2937;font:600 12px system-ui,sans-serif;box-shadow:0 2px 8px #0003;white-space:nowrap;display:none';
     document.body.appendChild(e); return bubs[i] = e;
   }
+  function together(a, b, all) {
+    return a._cp === b && b._cp === a && !interrupted(a) && !interrupted(b) &&
+      Math.hypot(a.x - b.x, a.z - b.z) <= 2.6 && all.includes(a) && all.includes(b);
+  }
   function tick(all, dt) {
     so.t += dt; so.all = all; mindPoll(dt); const J = so.J; if (!J) return;
+    if (meetings.length) updateMeetings(all);
     // 말풍선: J.bubble 초 동안만 머리 위에 띄운다
-    so.say = so.say.filter(q => so.t < q.t0 + (J.bubble || 1.9));
+    so.say = so.say.filter(q => !q.meeting?.closed && so.t < q.t0 + (J.bubble || 1.9) &&
+      (!q.walkWith || together(q.a, q.walkWith, all)));
     let bi = 0;
     for (const q of so.say) {
       if (so.t < q.t0 || !V) continue;
@@ -376,9 +439,9 @@ export function create(capBuf, o = {}) {
     const cp = o.cam?.position, far = a => !cp || (a.x - cp.x) ** 2 + (a.z - cp.z) ** 2 > (J.hideR || 35) ** 2;
     for (const a of L) {
       if (a._sj) continue; a._sj = 1;
-      if (a._cp || !far(a)) continue;
+      if (!free(a, so.t) || !far(a)) continue;
       for (const b of L) {
-        if (b === a || b._cp || !far(b)) continue;
+        if (b === a || !free(b, so.t) || !far(b)) continue;
         const k = tie(a.npc.sim, b.npc.sim); if (!k || k === 'nb' || (mix(a.hs0 | 0, b.hs0 | 0) % 100) / 100 >= (J.walk?.[k] ?? 0)) continue;
         const sd = (b.hs0 & 1 ? 1 : -1) * 0.75;
         Object.assign(b, { pts: a.pts, ch: a.ch, vi: a.vi, d: a.d, ln: a.ln, sw: a.sw, zone: a.zone, x: a.x + Math.cos(a.yaw || 0) * sd, z: a.z - Math.sin(a.yaw || 0) * sd, y: null, _tv: -1, spd: a.spd, activity: a.activity, wt: 0 });
@@ -392,23 +455,31 @@ export function create(capBuf, o = {}) {
       a._wt = so.t + (J.walkTalk || 20) + (a.hs0 % 7);
       if (cp && (a.x - cp.x) ** 2 + (a.z - cp.z) ** 2 > 1600) continue;
       const k = tie(a.npc.sim, b.npc.sim) || 'nb', Lk = J.lines[k], h = mix(a.hs0 | 0, Math.floor(so.t));
-      so.say.push({ a, s: pickL(Lk.c, h), t0: so.t }, { a: b, s: pickL(Lk.d, h >>> 5), t0: so.t + (J.gap || 1.9) });
+      if (!together(a, b, all)) continue;
+      const topic = h % Lk.c.length;
+      so.say.push({ a, walkWith: b, s: Lk.c[topic].replace('{g}', a.npc.districtShort || '동네'), t0: so.t }, { a: b, walkWith: a, s: Lk.d[topic], t0: so.t + (J.gap || 1.9) });
     }
-    so.live = 0; for (const a of L) if (a.st && a._mt > so.t - 12) so.live++;
+    so.live = meetings.length * 2;
     let room = (J.maxMeet || 4) - (so.live >> 1);
-    const R2 = (J.meetR || 11) ** 2;
+    const R2 = Math.min(J.meetR || 11, 4.5) ** 2;
     for (let i = 0; i < L.length; i++) for (let j = i + 1; j < L.length; j++) {
       const a = L[i], b = L[j], k = tie(a.npc.sim, b.npc.sim); if (!k) continue;
       a.npc.ties.push([b.npc.displayName, k]); b.npc.ties.push([a.npc.displayName, k]);
       if (room <= 0 || (a.x - b.x) ** 2 + (a.z - b.z) ** 2 > R2 || !free(a, so.t) || !free(b, so.t)) continue;
-      const key = a.npc.uuid + b.npc.uuid; if (so.cd.get(key) > so.t) continue;
+      const d = Math.hypot(a.x - b.x, a.z - b.z);
+      if (d < .7 || d - 1.1 > 4 * (b.spd ?? 1.2)) continue;
+      const u = a.npc.uuid, v = b.npc.uuid;
+      const key = u < v ? u + '|' + v : v + '|' + u;
+      if (so.cd.get(key) > so.t) continue;
       if (so.cd.size > 4000) for (const [k2, t2] of so.cd) if (t2 < so.t) so.cd.delete(k2);
-      so.cd.set(key, so.t + (J.cool || 150));
+
       // 약속을 잡은 외출은 아는 사람에게 말을 걸기 쉽고 이동 중에는 덜 멈춘다.
       const available = a.activity === 'social_chat' || b.activity === 'social_chat';
       const busy = a.activity === 'commute_transit' || b.activity === 'commute_transit';
       const chance = (J.p[k] ?? .5) * (busy ? .4 : available ? 1.5 : 1);
-      if ((mix(a.hs0 | 0, Math.floor(so.t)) % 1000) / 1000 < chance && meet(a, b, k, J)) room--;
+      if ((mix(a.hs0 | 0, Math.floor(so.t)) % 1000) / 1000 >= chance) so.cd.set(key, so.t + (J.cool || 150));
+      else if (meet(a, b, k, d, key)) room--;
+      else so.cd.set(key, so.t + 2);
     }
   }
   // 시민 상황판(public/npc/npc-board.js): 메뉴의 '시민 상황판' 타일이 숨은 #sim-btn을 누른다

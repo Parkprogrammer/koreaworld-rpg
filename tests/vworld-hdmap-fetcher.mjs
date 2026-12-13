@@ -321,6 +321,36 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
   assert.equal(hdmap.layers.speedBumps[0].id, 'SB01');
 }
 
+// Missing elevation must not flatten an elevated structure or change its range.
+{
+  const feature = (id, coords) => ({ type: 'Feature', id, geometry: { type: 'LineString', coordinates: coords } });
+  const a = [126.96, 37.52], b = [126.97, 37.53];
+  const two = feature('xy', [a, [...b, null]]);
+  const onlyXY = convertWfsGeoJsonToHdMap({ links: [two] });
+  assert.equal(onlyXY.stats.elevRange, null);
+  assert.equal(onlyXY.layers.links[0].elevRange, null);
+  assert.equal(onlyXY.elevationComplete, false);
+  assert.equal(onlyXY.stats.missingZ, 2);
+  const partial = convertWfsGeoJsonToHdMap({ links: [feature('mixed', [a, [...b, 8.2]])], surfaceMarks: [two] });
+  assert.equal(partial.layers.links[0].pts[0][1], null);
+  assert.equal(partial.layers.surfaceMarks[0].center[1], null);
+  assert.deepEqual(partial.stats.elevRange, { min: 8.2, max: 8.2 });
+  const sea = convertWfsGeoJsonToHdMap({ links: [feature('z', [[...a, 0], [...b, 8]])] });
+  assert.equal(sea.elevationComplete, true);
+  assert.deepEqual(sea.layers.links[0].elevRange, [0, 8]);
+  assert.equal(convertWfsGeoJsonToHdMap().measured, false);
+  const tile = text => fetchWfsTile({
+    typename: 'links', bbox: [37.51, 126.95, 37.52, 126.96], key: 'test', retries: 0,
+    fetchImpl: async (_, options) => {
+      assert.equal(options.redirect, 'error');
+      return { ok: true, text: async () => text };
+    },
+  });
+  await assert.rejects(tile(''), /Empty/);
+  await assert.rejects(tile('{"status":"ERROR"}'), /feature collection/);
+  assert.deepEqual((await tile('{"type":"FeatureCollection","features":[]}')).features, []);
+}
+
 // 5. CLI arg parsing + fetchWfsTile secret redaction on error
 {
   const parsed = parseCliArgs([

@@ -88,7 +88,7 @@ export function createPace(g, secondsPerHour) {
   };
 }
 
-export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () => [], secondsPerHour = 3600 }) {
+export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () => [], affinity, secondsPerHour = 3600 }) {
   const [O, C, E, , N] = b5, uuid = n.uuid, seen = new Map(); // 오늘 들른 가게 (x,z 키 -> 게임 시각)
   let cur = null, lastH = -1, scale = secondsPerHour;
   const kc = new Map(); // 오늘 간 가게 종류 횟수
@@ -163,8 +163,16 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
   }
   const talked = new Map(); // 방금 이야기한 사람은 10분 동안 다시 고르지 않는다
   function citizen(p) {
-    let best = null, bd = 70; const now = performance.now();
-    for (const a of active() || []) { if (!a?.npc || a.npc.uuid === uuid || a.ab || unavailable('talk:' + a.npc.uuid) || +a.npc.age < 14 || now - (talked.get(a.npc.uuid) ?? -1e9) < 6e5) continue; const d = hypot(a.x - p.x, a.z - p.z); if (d < bd) { bd = d; best = a; } }
+    let best = null, score = Infinity;
+    const now = performance.now();
+    for (const a of active() || []) {
+      const id = a?.npc?.uuid;
+      if (!id || id === uuid || a.ab || unavailable('talk:' + id) || +a.npc.age < 14 || now - (talked.get(id) ?? -1e9) < 6e5) continue;
+      const d = hypot(a.x - p.x, a.z - p.z);
+      // 비슷한 거리에서만 친한 사람을 먼저 고른다. 실제 대화 가능 거리는 active 쪽에서 거른다.
+      const cost = d - min(.65, max(0, affinity?.get(id) || 0) * 4);
+      if (d < 70 && cost < score) { score = cost; best = a; }
+    }
     return best;
   }
 
@@ -222,7 +230,8 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       if (unavailable(key)) continue;
       if (q.do.talk || q.do.home && q.do.fx) {
         const d = hypot(q.t.x - p.x, q.t.z - p.z);
-        if (walkH(d, q.t.r) + (q.do.talk ? .28 : .17) + walkH(d, 18) > free) continue;
+        // 대화와 집에서의 행동은 실제 초로 진행된다. 시계가 바뀌어도 최대 소요 시간을 확보한다.
+        if (walkH(d, q.t.r) + (q.do.talk ? 30 : 15) / scale + walkH(d, 18) > free + 1e-9) continue;
       }
       if (q.do.stroll && tb < .5) continue;
       if (cur && key === goalKey(cur)) q.u += .15;

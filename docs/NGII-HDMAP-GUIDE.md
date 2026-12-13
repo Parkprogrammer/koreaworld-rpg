@@ -4,9 +4,9 @@
 
 국토지리정보원(NGII) 정밀도로지도를 KO-OP 로컬 3D 좌표(`x, y, z`)와 출처 메타데이터가 포함된 JSON으로 수집, 변환하는 도구입니다. 원본 및 변환 데이터는 로컬 `raw/ngii-hdmap/`에 두고 커밋하지 않습니다 (`raw/`는 `.gitignore`에 포함됨).
 
-## 방법 A. V-World WFS 2.0으로 바로 받기 (한국 PC 권장, 가장 빠름)
+## 방법 A. V-World WFS 지원 여부 확인
 
-국토정보플랫폼 Windows 전용 전송 프로그램 없이 한국 PC에서 V-World WFS API(`https://api.vworld.kr/req/wfs`)로 정밀도로지도 레이어를 GeoJSON으로 바로 받아 KO-OP 스키마로 변환합니다 (`api.vworld.kr`은 해외 서버에서 타임아웃될 수 있어 한국 PC에서 실행하세요).
+먼저 아래 레이어가 대상 구역에서 제공되는지 작은 범위로 시험하세요. 수집기는 `https://api.vworld.kr/req/wfs`에 WFS 1.1.0 GetFeature를 요청합니다. HTTP 503은 키의 유효성이나 레이어 지원 여부를 판정할 수 있는 응답이 아닙니다.
 
 1. `VWORLD_API_KEY` 환경변수 또는 `.env` 파일에 V-World 오픈API 키를 설정합니다 (키는 커밋하거나 로그에 출력하지 않습니다).
 2. 아래 명령으로 원하는 영역과 레이어를 수집합니다:
@@ -30,7 +30,7 @@ npm run fetch-vworld-hdmap -- --bbox=37.492,127.020,37.504,127.036 --layers=link
 - `--out=raw/ngii-hdmap/vworld-hdmap.json`: 출력 JSON 파일 경로
 - `--domain=http://localhost:5199`: V-World 키에 등록된 도메인 (기본값: `VWORLD_DOMAIN` 또는 `http://localhost:5199`)
 
-출력 JSON은 SHP 임포터와 동일한 `ngii-hdmap` 스키마를 따르며 `source: "vworld-wfs-hdmap"`, `license: "KOGL Type 1"`, `measured: true` 출처와 중복 제거된 피처를 담습니다.
+`measured`는 수신한 도형이 있음을 뜻합니다. 누락된 높이는 `null`로 보존합니다. `elevationComplete`가 참인지, `stats.missingZ`와 높이 기준이 적절한지 확인하세요. 결과 전체가 비었거나 응답이 잘못되면 파일을 쓰지 않습니다. 배포 전 각 레이어의 이용 조건을 확인하세요.
 
 ## 방법 B. 국토정보플랫폼 SHP 파일 직접 임포트
 
@@ -66,9 +66,9 @@ node scripts/import-ngii-hdmap.mjs
 
 These tools fetch or convert National Geographic Information Institute (NGII) Precision Road Map data into provenance-tagged JSON using KO-OP local 3D coordinates (`x, y, z`). Keep raw downloads and generated files locally under `raw/ngii-hdmap/` and do not commit them (`raw/` is gitignored).
 
-## Option A. Fetch directly via V-World WFS 2.0 (fastest on a Korean PC)
+## Option A. Check V-World WFS availability
 
-Collect NGII Precision Road Map layers directly as GeoJSON from the V-World WFS API (`https://api.vworld.kr/req/wfs`) without installing the NGII Windows transfer software. Run this from a Korean PC because `api.vworld.kr` often times out from overseas servers.
+Test a small area first to check layer coverage. The fetcher requests WFS 1.1.0 GetFeature from `https://api.vworld.kr/req/wfs`. HTTP 503 leaves both key validity and layer availability undetermined.
 
 1. Set `VWORLD_API_KEY` in your shell environment or `.env` file (never commit or print the key).
 2. Run the fetcher for your target area and layers:
@@ -92,7 +92,7 @@ Options:
 - `--out=raw/ngii-hdmap/vworld-hdmap.json`: output JSON path
 - `--domain=http://localhost:5199`: registered V-World API domain (default: `VWORLD_DOMAIN` or `http://localhost:5199`)
 
-The output follows the exact same `ngii-hdmap` schema with deduplicated features and provenance `source: "vworld-wfs-hdmap"`, `license: "KOGL Type 1"`, `measured: true`.
+`measured` indicates that source geometry was received. Missing elevations remain `null`. Check `elevationComplete`, `stats.missingZ` and the vertical datum. Invalid responses or entirely empty results leave existing files untouched. Verify each layer’s terms before redistributing.
 
 ## Option B. Import NGII vector SHP files directly
 

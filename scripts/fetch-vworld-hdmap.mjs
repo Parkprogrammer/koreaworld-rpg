@@ -56,7 +56,7 @@ export async function fetchWfsTile({
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), redirect: 'error' });
       if (res.status === 429 || res.status >= 500) {
         if (attempt === retries) throw new Error(`HTTP ${res.status}`);
         const retryAfter = Number(res.headers?.get?.('retry-after'));
@@ -72,9 +72,7 @@ export async function fetchWfsTile({
 
       const raw = await res.text();
       const trimmed = raw.trim();
-      if (!trimmed) {
-        return { type: 'FeatureCollection', features: [] };
-      }
+      if (!trimmed) throw new Error('Empty V-World WFS response');
 
       if (trimmed.startsWith('<')) {
         const exc = parseServiceException(trimmed);
@@ -92,7 +90,7 @@ export async function fetchWfsTile({
       if (Array.isArray(json?.features)) {
         return { type: 'FeatureCollection', features: json.features };
       }
-      return { type: 'FeatureCollection', features: [] };
+      throw new Error('Expected a V-World WFS feature collection');
     } catch (err) {
       const safeMsg = redactSecret(err?.message || String(err), key);
       if (attempt === retries) {
@@ -101,7 +99,7 @@ export async function fetchWfsTile({
       await sleep(1000 * (2 ** attempt));
     }
   }
-  return { type: 'FeatureCollection', features: [] };
+  throw new Error('Invalid retry count');
 }
 
 /**
@@ -215,6 +213,8 @@ async function runCli() {
   }
 
   const hdmap = convertWfsGeoJsonToHdMap(layerResults, { bbox: cfg.bbox });
+  if (!hdmap.measured) throw new Error('No usable features returned. Check the layer names and area. Output not written.');
+  if (!hdmap.elevationComplete) console.warn(`[vworld-hdmap] Missing elevation at ${hdmap.stats.missingZ} vertices. Preserved as null.`);
   fs.mkdirSync(path.dirname(cfg.out), { recursive: true });
   fs.writeFileSync(cfg.out, JSON.stringify(hdmap, null, 2));
 
