@@ -19,12 +19,13 @@ export const DUTY = { share: 0.15, h: [9, 21] };
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return (h >>> 0) / 4294967296; };
 export const dutyPharm = (id, t = Date.now()) => !!id && fnv(id + ':' + kstDate(t).key) < DUTY.share;
 
+// 공공도서관은 매주 월요일 휴관으로 둠(수원시 안내: 대부분 월요일, 몇 곳은 금요일, 단순화).
 // 정기 휴무: 동네 가게 일부는 한 주에 하루 쉰다 (업종별 몫 share, 요일 [0 일 .. 6 토, 몫]; 가게 열쇠로 고름, 추정: 업종별 휴무 통계 없음).
 //   식당, 술집은 일, 월요일이 흔하고 미용실은 월, 화요일, 목욕탕은 월요일이 흔하다는 동네 안내를 따른 어림. 수요일부터 토요일은 정기 휴무 없음
 const D_SHOP = [[0, 0.45], [1, 0.4], [2, 0.15]];
 export const WEEKLY = {
-  share: { food: 0.25, noodle: 0.25, meat: 0.2, snack: 0.25, pub: 0.2, cafe: 0.15, bakery: 0.15, hair: 0.5, bath: 0.6, flower: 0.3, book: 0.2, laundry: 0.2, cloth: 0.1 },
-  days: { hair: [[1, 0.45], [2, 0.55]], bath: [[1, 0.7], [2, 0.3]] }, def: D_SHOP,
+  share: { lib: 1, food: 0.25, noodle: 0.25, meat: 0.2, snack: 0.25, pub: 0.2, cafe: 0.15, bakery: 0.15, hair: 0.5, bath: 0.6, flower: 0.3, book: 0.2, laundry: 0.2, cloth: 0.1 },
+  days: { lib: [[1, 1]], hair: [[1, 0.45], [2, 0.55]], bath: [[1, 0.7], [2, 0.3]] }, def: D_SHOP,
 };
 // 그 가게(id)의 정기 휴무 요일(0 ~ 6) 또는 -1
 export function weeklyDay(k, id) {
@@ -61,6 +62,8 @@ export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.w
   if (NIGHT_OFF[k] && id && fnv(id + ':24') < NIGHT_OFF[k].share) return NIGHT_OFF[k].h;
   const m = lunarDay(t) && J?.openDay?.lunar;
   if (m && Object.prototype.hasOwnProperty.call(m, k)) return m[k];
+  const hd = !Number.isInteger(g) && holidayOf(t) && J?.openDay?.hol; // 공휴일에만 따로 쉬는 곳(공공도서관: 일요일은 열고 공휴일은 휴관)
+  if (hd && Object.prototype.hasOwnProperty.call(hd, k)) return hd[k];
   const o = J?.openDay?.[dayType(t, g)];
   if (o && Object.prototype.hasOwnProperty.call(o, k)) return o[k];
   return J?.open?.[k];
