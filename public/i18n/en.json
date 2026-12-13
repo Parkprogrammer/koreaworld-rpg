@@ -10593,5 +10593,9 @@
 "💼 월급이 들어왔어요": "💼 Your salary is in",
 "오늘 월급날이에요. 실수령 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "It is payday. Of the {n} take-home, {s} went to savings and {v} reached your spending account.",
 "🏠 자동이체": "🏠 Auto-debit",
-"이번 달 주거비(월세, 관리비) {v}가 빠져나갔어요.": "This month's housing costs (rent, maintenance fee) of {v} were paid."
+"이번 달 주거비(월세, 관리비) {v}가 빠져나갔어요.": "This month's housing costs (rent, maintenance fee) of {v} were paid.",
+"🏦 연금": "🏦 Pension",
+"👪 생활비": "👪 Living allowance",
+"🏦 이번 달 생활비가 들어왔어요": "🏦 This month's living money is in",
+"이번 달 받는 돈 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "Of the {n} you receive this month, {s} went to savings and {v} reached your spending account."
 }
