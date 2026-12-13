@@ -33137,6 +33137,28 @@
       "exclusionRadius": 44,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "yeosu-expo-big-o",
+      "name": "여수엑스포 빅오",
+      "gu": "전남 여수시",
+      "lat": 34.747,
+      "lon": 127.7524,
+      "h": 47,
+      "exclusionRadius": 24,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "pohang-space-walk",
+      "name": "포항 스페이스 워크",
+      "gu": "경북 포항시",
+      "lat": 36.0655,
+      "lon": 129.3905,
+      "h": 25,
+      "exclusionRadius": 34,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33856,7 +33878,9 @@
     "cheongju-airport-terminal": 58,
     "chuncheon-station": 78,
     "sinchon-dept-store": 27.65,
-    "uplex-sinchon": 28.69
+    "uplex-sinchon": 28.69,
+    "yeosu-expo-big-o": 2,
+    "pohang-space-walk": 55
   },
   "jumpSpots": [
     [
