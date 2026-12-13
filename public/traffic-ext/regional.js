@@ -625,11 +625,16 @@ export const suneungDay = () => suneungCached();
 // as a cap on the cruising speed; police and pursuits are not scaled.
 export const WET_SPEED = { rain: 0.8, snow: 0.8 };
 // 같은 조항의 50/100 감속: 폭우, 폭설, 안개 등으로 가시거리 100 m 이내, 눈이 20 mm 이상 쌓인 경우. 실황(app-ext/weather.js liveData
-// visM, snowDepthM)이 있고 지금 날씨가 실황 그대로일 때만(live). 노면 결빙은 실황 자료가 없어 다루지 않음
-export const HARD_SPEED = { k: 0.5, visM: 100, snowM: 0.02 };
+// visM, snowDepthM)이 있고 지금 날씨가 실황 그대로일 때만(live).
+// 비 그친 뒤: 실황의 마지막 비(liveData.dryH, 0.2 mm 넘은 시각부터 지난 시간)가 WET_AFTER_H 안이면 길이 아직 젖어 20/100(추정: 노면이
+// 마르는 데 걸리는 시간 자료 없음). 노면 결빙: 그 비가 ICE_AFTER_H 안에 내렸고 지금 실제 기온(tempLive)이 0도 이하면 젖은 길이 언다고 보고
+// 50/100(추정: 노면 온도 자료 없음, 기온으로 대신). 쌓인 눈은 내리는 중일 때만(도로는 제설하므로 맑은 날 들판 적설은 안 씀)
+export const HARD_SPEED = { k: 0.5, visM: 100, snowM: 0.02 }, WET_AFTER_H = 1, ICE_AFTER_H = 3;
 export const wetSpeed = (mode, live = null) => {
   if (live && (live.visM != null && live.visM < HARD_SPEED.visM || mode === 'snow' && live.snowDepthM >= HARD_SPEED.snowM)) return HARD_SPEED.k;
-  return WET_SPEED[mode] ?? 1;
+  const dh = live?.dryH, rained = dh != null && dh >= 0;
+  if (rained && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= 0) return HARD_SPEED.k;
+  return WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1);
 };
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함

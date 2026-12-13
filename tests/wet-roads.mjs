@@ -16,4 +16,12 @@ assert.equal(wetSpeed('snow', null), 0.8);
 const wx = fs.readFileSync('public/app-ext/weather.js', 'utf8');
 assert.match(wx, /current=[^&]*visibility,snow_depth&/); assert.match(wx, /get liveOn\(\) \{ return autoMode !== null && mode === autoMode; \}/);
 assert.match(src, /if \(wetK < 1 && !ag\.pursuit && !ag\.sr && !ag\.emg && !ag\.police\) sp \*= wetK;/);
+// 비 그친 뒤 1시간은 젖은 길(20/100), 그 뒤는 그대로. 3시간 안 비에 지금 0도 이하면 언 길(50/100)
+assert.equal(wetSpeed('clear', { dryH: 0.5, tempLive: 8 }), 0.8, '비 그친 지 30분');
+assert.equal(wetSpeed('clear', { dryH: 1.5, tempLive: 8 }), 1, '1시간 반 지나면 마름');
+assert.equal(wetSpeed('clear', { dryH: 2, tempLive: -1 }), 0.5, '비 뒤 영하: 결빙');
+assert.equal(wetSpeed('rain', { dryH: 0, tempLive: 0 }), 0.5, '0도 비: 결빙');
+assert.equal(wetSpeed('clear', { dryH: 4, tempLive: -5 }), 1, '오래전 비는 결빙 아님');
+assert.equal(wetSpeed('clear', { dryH: null, tempLive: -10 }), 1, '마른 추위');
+assert.equal(wetSpeed('clear', { dryH: 0.5 }), 0.8, '기온 모르면 젖은 길만');
 console.log('[PASS] wet and snowy roads: 20/100 slower, fog under 100 m and deep snow 50/100');
