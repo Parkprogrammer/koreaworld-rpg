@@ -58,6 +58,10 @@ Each refresh gives priority to one returning resident. On weekends, members of t
 
 Ask a local for a walking spot and tap Directions. At Hongdae, reopen Nearby citizens. Pick the old railway path in Yeonnam or Hongdae Walking Street. You can tell your neighbor what you liked after just one visit. Try “I loved the walk” and “Back to the first spot.” When you arrive, your neighbor suggests the trail first. You can change your mind after visiting the street. If you come by car or bus, get out and finish on foot.
 
+좋았던 길을 길안내에 그대로 두고 홍대를 떠났다가 돌아와 보세요. 마지막으로 길 이야기를 나눈 뒤 실제 시간으로 1분이 지나면, 홍대입구 표식 120m 안에서 같은 이웃을 걸어서 지나칠 때 먼저 옛 기찻길이나 기타 소리 이야기를 꺼낼 수 있습니다. 가까이 있어도 화면에 말풍선이 떠야 인사한 것으로 기록합니다. 저장 후 다시 열어도 그 이웃은 길을 기억하고, 같은 선택에 대한 인사를 반복하지 않습니다.
+
+Leave your favorite selected and come back to Hongdae. At least a minute of real time after the last outing update, walk past the same neighbor within 120 m of the Hongdae entrance pin. They may mention the old railway or the sound of a guitar. The greeting counts only when their speech bubble appears on screen. Reloading keeps the recommendation and prevents the same greeting from playing twice.
+
 홍대에서 신혜란 씨에게 숲길이 좋았다고 말하고 ‘이준엽 씨에게 묻기’를 눌러 보세요. 친구 이준엽 씨는 연남동 카페 골목을 알려 줍니다. 거리가 더 좋았다고 하면 신촌 연세로를 소개합니다. 두 사람은 각자 추천한 곳을 기억합니다. 소개받은 친구에게는 직접 묻기로 했을 때만 질문이 전달됩니다. 홍대입구, 동대문디자인플라자, 독립문, 올림픽공원에서 같은 장소를 추천하는 친구 사이에 다섯 갈래의 길이 열립니다. 별도 보상은 없습니다.
 
 Tell Shin Hye-ran you liked the forest path and choose to ask her friend Lee Jun-yeop where he goes next. He suggests the cafe alleys in Yeonnam. If you preferred the street, he points you toward Yonsei-ro in Sinchon. Each neighbor remembers their own recommendation. You decide whether to ask the friend. Five walks are available through pairs of friends who recommend the same spot at Hongdae, Dongdaemun Design Plaza, Dongnimmun or Olympic Park. There is no extra reward.
