@@ -1,0 +1,47 @@
+// K-패스 환급(public/lib/kpass.js): 정률형(월 15~60번, 일반 20 %, 청년, 어르신 30 %, 2026-12까지 출퇴근 시차 +30 %p)과
+// 모두의 카드(기준금액 넘는 몫 전액) 중 큰 쪽, 다음 달 첫 승차 때 지갑으로 (city-interact kpRide)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { KPASS, kpassAdd, kpassRefund, kpassCat, peakShift, monthKey } from '../public/lib/kpass.js';
+
+const T0 = Date.UTC(2026, 10, 10, 3), T1 = Date.UTC(2026, 11, 2, 3); // 2026-11-10, 2026-12-02 정오 KST
+assert.equal(monthKey(T0), '2026-11'); assert.equal(monthKey(Date.UTC(2026, 10, 30, 16)), '2026-12', 'KST 자정 넘으면 다음 달');
+assert.equal(kpassCat(25), 'young'); assert.equal(kpassCat(45), 'gen'); assert.equal(kpassCat(70), 'elder'); assert.equal(kpassCat(15), null); assert.equal(kpassCat(NaN), 'gen', '깃들지 않은 나는 일반');
+assert.equal(peakShift(9.5, T0), true); assert.equal(peakShift(12, T0), false); assert.equal(peakShift(5.6, Date.UTC(2027, 0, 5, 3)), false, '2027엔 시차 인센티브 끝(연장 미확인)');
+
+// 서울 일반: 1,550원 20번(낮) -> 31,000 x 20 % = 6,200
+let s = null;
+for (let i = 0; i < 20; i++) s = kpassAdd(s, 1550, 13, '서울', T0).s;
+assert.equal(s.trips.length, 20); assert.equal(s.won, 31000); assert.ok(s.metro);
+assert.deepEqual(kpassRefund(s, 'gen'), { won: 6200, kind: 'rate', n: 20 });
+assert.equal(kpassRefund(s, 'young').won, 9300);
+// 14번이면 정률형 없음, 기준금액도 안 넘어 0
+let s14 = null; for (let i = 0; i < 14; i++) s14 = kpassAdd(s14, 1550, 13, '서울', T0).s;
+assert.equal(kpassRefund(s14, 'gen').won, 0);
+// 출퇴근 시차 10번 + 낮 10번: 15,500 x 50 % + 15,500 x 20 % = 10,850
+let sp = null; for (let i = 0; i < 20; i++) sp = kpassAdd(sp, 1550, i < 10 ? 9.2 : 13, '서울', T0).s;
+assert.equal(kpassRefund(sp, 'gen').won, 10850);
+// 많이 타면 모두의 카드: 80번 x 1,550 = 124,000, 수도권 기준 62,000 넘는 몫 62,000 (정률 60번 x 310 = 18,600보다 큼)
+let sb = null; for (let i = 0; i < 80; i++) sb = kpassAdd(sb, 1550, 13, '서울', T0).s;
+assert.deepEqual(kpassRefund(sb, 'gen'), { won: 62000, kind: 'cap', n: 80 });
+// 지방(부산 1,550 가정)은 기준 55,000
+let sl = null; for (let i = 0; i < 80; i++) sl = kpassAdd(sl, 1550, 13, '부산', T0).s;
+assert.ok(!sl.metro); assert.equal(kpassRefund(sl, 'gen').won, 124000 - 55000);
+assert.equal(kpassRefund(sl, 'young').won, 124000 - 50000);
+// 대상 아님(청소년)
+assert.equal(kpassRefund(s, null).won, 0);
+// 달이 바뀌면 지난달 기록을 done으로 돌려주고 새로 시작
+const r = kpassAdd(s, 1550, 13, '서울', T1);
+assert.equal(r.done, s); assert.equal(r.s.m, '2026-12'); assert.equal(r.s.trips.length, 1);
+assert.equal(kpassAdd(null, 1550, 13, '서울', T1).done, null);
+assert.equal(KPASS.cap.metro.gen, 62000);
+
+// city-interact가 지하철 개찰, 버스 승차 뒤 kpRide를 부르고 문구가 있음
+const ci = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+assert.match(ci, /import \{ kpassAdd, kpassRefund, kpassCat \} from '\.\.\/lib\/kpass\.js'/);
+assert.match(ci, /then\(ok => \{ if \(ok\) \{ kpRide\(sf\);/);
+assert.match(ci, /if \(ok && tr\.toggleBusRide\(\)\) \{ kpRide\(f\);/);
+const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
+const tx = JSON.stringify(J); assert.ok(tx.includes('K-패스 환급'));
+assert.ok(JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'))['🪪 K-패스 환급: 지난달 {k}번 탄 교통비에서 {n}원이 들어왔어요']);
+console.log('kpass ok');
