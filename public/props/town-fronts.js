@@ -15,6 +15,8 @@
 // 낮,밤 = 상가 재질 발광 > 0.8(shop-fronts와 같은 판정), 바뀌면 같은 배치로 다시 그림
 // 올린 뒤에는 캔버스 픽셀을 놓는다(다시 그리지 않는 고정 아틀라스, iOS에서는 캔버스가 GPU 메모리를 따로 잡는다)
 const relCv = t => (t && (t.onUpdate = () => { t.onUpdate = null; if (t.image) t.image.width = t.image.height = 1; }), t);
+// [BLDG-D 91] 제주 가게 앞(public/props/jeju-data.js JEJU_BOX 안 건물 변): 차양색 = JEJU_AWN 4색, 틀 앞 바닥에 현무암 받침(칸 폭 − 0.3, 0.5 m, 벽 앞 0.08 m). 추정
+import { JEJU_AWN, BASALT, jejuBoxXZ } from './jeju-data.js';
 export const WORDS = ['약국', '철물', '식당', '다방', '이용원', '미용실', '상회', '정육점', '양품점', '문구', '사진관', '방앗간', '농약사', '종묘사', '수선', '전파사'];
 // 도심 상가 거리 1층(서면, 동성로, 은행동, 충장로 같은 지방 도심): 워커 상가 띠가 빠져 1층이 맨 벽인 높은 상업 건물 변
 //   대상: 용도 k = 3, 필로티(b.pil),경사 지붕,유리 벽 아님, 높이(옥상 − 벽 앞 지반) 8.5 ~ 80 m, 바깥 1.5/3/4.5/6 m에 등급 1~4 길(읍내 규칙과 같음),
@@ -98,7 +100,8 @@ export function make(L) {
   //   / 'dtx'(넓힌 도심: dt + 골목 변 lane + 밀집 k 2 중층, gpu-a shots-1213-t) / 'strip'(띠 칸 아래 전면만) / 'full'(읍내 + dtx + strip)
   //   / 'kiosk'(넓은 판 가운데 외딴 작은 건물 1층만, gpu-a shots-1213-w) / 'fullk'(full + kiosk)
   //   / 'bigbox'(큰 상자 상가 긴 변만, gpu-a shots-1214-c) / 'fullb'(런타임 층: fullk + bigbox)
-  function* placeSteps({ tx, tz, coll: own, bAt, rd, H, shop, mode = 'town', cover, ter }) {
+  // jeju: 제주 사각 [x0, z0, x1, z1](create가 manifest origin으로 넘김, 없으면 제주 변형 없음)
+  function* placeSteps({ tx, tz, coll: own, bAt, rd, H, shop, mode = 'town', cover, ter, jeju = null }) {
     const out = [], bf = bandFaces(shop);
     let dtEdges = 0, dtCells = 0, dtVacant = 0;
     const clearPlaza = (b, mx, mz, nx, nz) => {
@@ -175,7 +178,9 @@ export function make(L) {
           if (!open) put(0, vac ? 0 : 1, t, 0.065, g + 1.25, [w - 0.32, 2.5, 0.06], SHUT);
           if (dt) dtCells++, vac && dtVacant++;
           // 차양: 깊이 1.1 → 0.6 → 없음
-          const ac = AWN[Mround(hc(4) * 4)], th = 0.35;
+          const jj = jeju && mx >= jeju[0] && mx <= jeju[2] && mz >= jeju[1] && mz <= jeju[3];
+          const ac = jj ? JEJU_AWN[Mround(hc(4) * 3)] : AWN[Mround(hc(4) * 4)], th = 0.35;
+          if (jj) put(0, 0, t, 0.08, g + 0.25, [w - 0.3, 0.5, 0.06], BASALT[Mround(hc(7) * 2)]);
           for (const dp of dt && !bbE && (vac || hc(6) >= 0.3) ? [] : [1.1, 0.6]) {
             const fy = g + 2.75 - dp * Msin(th), ends = [-1, 1].map(e => [ax + ux * (t + e * (w - 0.4) / 2) + nx * (dp + 0.05), az + uz * (t + e * (w - 0.4) / 2) + nz * (dp + 0.05)]);
             if (ends.some(([x, z]) => onCarr(x, z) || inO(b, x, z)) || fy - 0.25 < g + 2.1) continue;
@@ -315,7 +320,7 @@ export function make(L) {
     // 게임 시계가 있으면 낮 유리(ph 2)는 연 시각, 셔터(ph 1)는 닫힌 시각에(public/props/shop-hours.js: 이 층 칸은 60 m 안 가게 칸 수로 도심,읍내 시각,
     //   띠 칸 부품 st는 shop-fronts와 같은 도심 시각), 없으면 예전처럼 낮,밤. 시계 15분 단위가 바뀌면 다시 그림
     // 도심 판정 흔적: 가게 칸 틀(t 0, 높이 2.5 m 알루미늄 틀,셔터,유리; 밤에 여는 칸 포함)과 띠 칸 부품(st)
-    const OZ = o.manifest?.origin ? oldTownZones(o.manifest.origin) : [];
+    const OZ = o.manifest?.origin ? oldTownZones(o.manifest.origin) : [], JB = o.manifest?.origin ? jejuBoxXZ(o.manifest.origin) : null;
     const realSigns = function* ({ tx, tz }, a) {
       const kr = o.streamer?.korea;
       if (!kr?.buildChunk || !a.some(it => it.t === 1)) return a;
@@ -349,7 +354,7 @@ export function make(L) {
     };
     const api = createStreetProps({
       ...o, geometry: buildGeometry(), maxCount: MAX[0], radius: [220, 140], move: 40, target: 'coll', withShop: true, col: true,
-      compute: function* (ctx) { if (!isKr(o, ctx)) return []; const a = yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt }); return yield* realSigns(ctx, OZ.length ? a.filter(it => !OZ.some(q => it.x >= q.x0 && it.x <= q.x1 && it.z >= q.z0 && it.z <= q.z1 && pip(it.x, it.z, q.P))) : a); }, write: () => {}, onRebuild: draw,
+      compute: function* (ctx) { if (!isKr(o, ctx)) return []; const a = yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt, jeju: JB }); return yield* realSigns(ctx, OZ.length ? a.filter(it => !OZ.some(q => it.x >= q.x0 && it.x <= q.x1 && it.z >= q.z0 && it.z <= q.z1 && pip(it.x, it.z, q.P))) : a); }, write: () => {}, onRebuild: draw,
       onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); },
     });
     const up = api.update;
