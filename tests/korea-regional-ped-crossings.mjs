@@ -273,6 +273,25 @@ assert.ok(!visited(guide) && !visited(neighbour));
 assert.deepEqual(wallet(), [0, 90], 'cash is per body, experience is shared');
 start(guide, 1200); arrive();
 assert.deepEqual(wallet(), [5000, 180], 'this body earns its own first visit');
+// A previous visit must not lock Directions if this body is merely above,
+// below or riding past the same map pin.
+const spotButton = control('#ni-spot');
+function checkSpot(mode, y, onGround, arrived, label) {
+  st.mode = mode; st.pos.y = y; st.onGround = onGround;
+  assert.ok(npc.openDrawer(guide.uuid));
+  assert.equal(spotButton.disabled, arrived, label);
+  assert.match(spotButton.textContent, arrived ? /홍대입구 도착/ : /홍대입구 길안내/, label);
+  npc.closeDrawer();
+}
+checkSpot('walk', 0, true, true, 'already at the pin on foot');
+checkSpot('walk', 23, true, false, 'not at the pin upstairs');
+checkSpot('walk', -10, true, false, 'not at the pin underground');
+checkSpot('fly', 1, false, false, 'not grounded');
+checkSpot('drive', 0, true, false, 'still in a car');
+globalThis.__game.traffic = Object.create(T, { riding: { value: { lineNo: '123' } } });
+checkSpot('walk', 1.1, true, false, 'still on a bus');
+globalThis.__game.traffic = T;
+checkSpot('walk', 0, true, true, 'back on foot');
 switchTo('another-walker');
 assert.equal(visited(guide), pathPin.name);
 assert.equal(visited(neighbour), spot.label);
@@ -295,6 +314,13 @@ switchTo('another-walker');
 assert.ok(npc.openDrawer() && listed(neighbour), 'the original guide is still reachable after returning');
 assert.equal(visited(neighbour), spot.label);
 assert.deepEqual(wallet(), [5000, 180]);
+switchTo('no-trip');
+st.mode = 'drive';
+const taxi = npc.startRide(guide);
+st.pos.x = taxi.x; st.pos.z = taxi.z;
+walk(1);
+assert.ok(!npc.ride && !visited(guide), 'dropping off a passenger does not count as a walk');
+assert.deepEqual(wallet(), [8500, 300], 'taxi drop-off still works while driving');
 console.log('[PASS] 4. Hongdae directions, repeated arrivals and body-specific friendships');
 console.log('=== KOREA REGIONAL PED CROSSINGS TESTS PASSED ===');
 process.exit(0);
