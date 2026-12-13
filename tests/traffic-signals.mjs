@@ -374,6 +374,7 @@ try {
     const viewer = new THREE.Vector3(entry.mx + 120, 0, entry.mz + 120);
     const line = entry.L - stopRem(entry) - testAgent.len / 2;
     const offset = (1 - entry.ea) * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
+    const ownOffset = entry.ea * 21 - light[4] + 4 * (light[6] & SIGNAL_FLAG.DIAGONAL ? 55 : 42);
     Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:2, lane:1, cv:null, rtW:0, rw:0});
     testAgent.motion[0] = line - .4;
     testAgent.motion[1] = 0;
@@ -392,6 +393,16 @@ try {
     }
     assert.ok(testAgent.edge === entry && testAgent.motion[0] > line + 1 && testAgent.motion[1] > 1,
       'A stopped right turn must clear the line without repeated stop and go');
+    // Own YELLOW (0.5, 17.0..19.5s) must NOT allow right-turn-on-red even though cross-axis is RED, and must reset rtW.
+    Object.assign(testAgent, {edge:entry, nf:entry, nx:exit, n2e:exit, n2:null, turn:2, lane:1, cv:null, rtW:2, rw:0});
+    testAgent.motion[0] = line - .4;
+    testAgent.motion[1] = 0;
+    testAgent.motion[4] = entry.mx;
+    testAgent.motion[6] = entry.mz;
+    traffic.setSimTime(ownOffset + 17.1);
+    for (let k = 0; k < 60; k++) traffic.update(1/30, viewer, null);
+    assert.ok(testAgent.motion[0] < line && testAgent.motion[1] < 0.1 && testAgent.rtW === 0,
+      'Right-turn-on-red must not trigger on own YELLOW phase and must reset rtW');
   }
 
   // Verify clean dispose() with 0 GPU leaks (geometries, materials, and textures)
