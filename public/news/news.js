@@ -172,6 +172,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     if (mode === 'rain') k = 'wxRain'; else if (mode === 'snow') k = 'wxSnow'; else if (mode === 'haze') k = !live ? 'wxHaze' : aqGrade(L.pm25, L.pm10) >= 3 ? 'wxDustV' : aqGrade(L.pm25, L.pm10) >= 2 ? 'wxDust' : 'wxHaze'; // 실황 미세먼지 나쁨 이상이면 실제 수치 글
     else if ((K.m >= 6 && K.m <= 8) && h >= 12 && h < 18 && (live ? (L.feelsLive ?? c) >= 33 : u01(K.key + 'heat') < .5)) k = 'wxHeat'; // 기상청 폭염 기준은 체감온도 33도 (실황 apparent_temperature, 없으면 기온)
     else if ((K.m === 12 || K.m <= 2) && h >= 5 && h < 10 && (live ? c <= -12 : u01(K.key + 'cold') < .35)) k = 'wxCold';
+    else if (live && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6) && c >= 25) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
     // 강풍: 실황 풍속이 기상청 강풍주의보 기준(육상 14 m/s)에 닿으면 (놀이 날씨 바람 모드만으로는 내지 않음)
     else if (live && L.windSpeedMs >= WIND_WARN) k = 'wxWind';
     wx.gen = wxGen(wx, k);

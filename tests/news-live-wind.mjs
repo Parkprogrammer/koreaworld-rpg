@@ -30,4 +30,7 @@ assert.equal(ev.t.none, '지금은 조용한 {s}입니다.'); assert.ok(en[ev.t.
 assert.equal((src.match(/ui\.note\(fmt\(T\.none, \{ s: mySido\(\) \|\| '서울' \}\)\)/g) || []).length, 3);
 // 7. 무더위 글의 숫자도 체감온도
 assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != null \? round\(k === 'wxHeat' \? L\.feelsLive \?\? c : c\)/);
+// 8. 열대야: 실황 6~9월 밤 25도 이상
+assert.match(src, /else if \(live && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h < 6\) && c >= 25\) k = 'wxTrop';/);
+{ const t = find('wxTrop'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.doesNotMatch(t.join(' '), /한강/); }
 console.log('news-live-wind OK');
