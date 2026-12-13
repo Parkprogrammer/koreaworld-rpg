@@ -8,6 +8,8 @@
 //   front: the footprint edge (10 m or longer) whose outward normal looks most away from the nearest drawn regional track
 //     (public/korea/rw_ tiles), weighted by its length: the side the forecourt is on. For a hall over the tracks (the nearest track
 //     is inside) the edge with the deepest open forecourt (mean depth x length) instead
+//     (V80: of the edges whose 3 m probes mostly meet a road or a building before a drawn track within YARD_PROBE m, when any;
+//     open ground between station tracks is not a forecourt: 익산 east side, 목포 west side)
 //   over: the hall stands over the tracks (a track point inside the footprint): the station-halls.js block starts at OVER_Y m
 //   cov: share of the footprint (3 m grid) inside a building of the national chunk tiles: under COV_MK the module draws the concourse
 //     block itself, otherwise only the dressing (glass front, canopy, roof band, forecourt)
@@ -39,9 +41,11 @@ import { createKoreaStreamer } from '../src/korea-stream.js';
 
 const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/station-halls.json'), OUT = path.join(ROOT, 'public/props-ext/station-halls.json');
 const CHECK = process.argv.includes('--check'), FETCH = process.argv.includes('--fetch');
-export const HALL_R = 250, MIN_A = 300, COV_MK = 0.5, DEPTH_MAX = 35, FRONT_MIN = 10, SNAP_R = 6000, LM_PAD = 5;
+export const HALL_R = 250, MIN_A = 300, COV_MK = 0.5, DEPTH_MAX = 35, FRONT_MIN = 10, SNAP_R = 6000, LM_PAD = 5, YARD_PROBE = 80;
 // [name, lat, lon, line]: OSM railway=station node positions (ODbL)
-export const EXTRA = [['평택', 36.99082, 127.08532, 'Gyeongbu line']];
+// [BLDG-A] V80 + 익산 (node 4090325933; the regional point snapped to a bus stop of that name, away from the station building, way
+//   407012634, layer 1 over the tracks). An EXTRA point replaces a regional point of the same name and is not snapped
+export const EXTRA = [['평택', 36.99082, 127.08532, 'Gyeongbu line'], ['익산', 35.94068, 126.945205, 'Honam line']];
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const toXZ = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz];
 const R = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/nationsim/data/regional_rail.json'), 'utf8'));
@@ -70,8 +74,8 @@ if (FETCH) {
   for (const s of stations) {
     // Nominatim (OSM data) by name, at most one request a second
     const q = s.name.endsWith('역') ? s.name : s.name + '역';
-    const res = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=20&q=' + encodeURIComponent(q), { headers: { 'user-agent': 'seoulworld-rpg-bake' } }).then(r => r.ok ? r.json() : []).catch(() => []);
-    await sleep(1100);
+    const res = s.extra ? [] : await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&countrycodes=kr&limit=20&q=' + encodeURIComponent(q), { headers: { 'user-agent': 'seoulworld-rpg-bake' } }).then(r => r.ok ? r.json() : []).catch(() => []);
+    if (!s.extra) await sleep(1100);
     const near = res.map(r => ({ ...r, d: Math.hypot((+r.lat - s.lat) * M, (+r.lon - s.lon) * M * Math.cos(s.lat * Math.PI / 180)) })).filter(r => r.d < SNAP_R && r.name === q);
     const rank = r => r.category === 'railway' && r.type === 'station' ? 0 : r.type === 'train_station' || r.category === 'public_transport' && r.type === 'station' ? 1 : r.type === 'bus_stop' ? 2 : 9;
     const best = near.filter(r => rank(r) < 9).sort((a, b) => rank(a) - rank(b) || a.d - b.d)[0];
@@ -159,13 +163,27 @@ for (const s of stations) {
     }
     return depth;
   };
+  // yard side (V80, bldg-d probe at 익산): the share of 3 m probes from edge i that meet a drawn track before a road or another
+  // building within YARD_PROBE m; open ground between station tracks reads as a deep forecourt otherwise
+  const yardOf = i => {
+    const [ax, az, bx, bz, FL, nx, nz] = edgeOut(i); let k = 0, m = 0;
+    for (let t = 1.5; t < FL - 1; t += 3, m++) {
+      const sx = ax + (bx - ax) * t / FL, sz = az + (bz - az) * t / FL;
+      for (let d = 1; d <= YARD_PROBE; d++) { const x = sx + nx * d, z = sz + nz * d; if (onTrack(x, z)) { k++; break; } if (RD.some(([p, rw]) => { for (let q = 0; q + 3 < p.length; q += 2) if (segD(x, z, p[q], p[q + 1], p[q + 2], p[q + 3]) < rw / 2 + 1) return true; return false; }) || B.some(b => pip(x, z, b) && !pip(x - nx * 2, z - nz * 2, P))) break; }
+    }
+    return m ? k / m : 0;
+  };
   // front: outward normal (counter-clockwise in x, z with z south: outward = (dz, -dx) / L) most away from the track, times length
   let fi = -1, fs0 = -Infinity;
+  // over the tracks: edges facing the yard (half or more of the probes meet a track first) only when no other edge of FRONT_MIN is left
+  const town = (over || elev) ? Array.from({ length: n }, (_, i) => Math.hypot(P[2 * ((i + 1) % n)] - P[2 * i], P[2 * ((i + 1) % n) + 1] - P[2 * i + 1]) >= FRONT_MIN && yardOf(i) < 0.5) : [];
+  const anyTown = town.some(Boolean);
   const away = tx ? [w.cx - tx[0], w.cz - tx[1]] : [0, 0], aL = Math.hypot(...away) || 1;
   for (let i = 0; i < n; i++) {
     const ax = P[2 * i], az = P[2 * i + 1], bx = P[2 * ((i + 1) % n)], bz = P[2 * ((i + 1) % n) + 1], L = Math.hypot(bx - ax, bz - az); if (L < FRONT_MIN) continue;
     const nx = (bz - az) / L, nz = -(bx - ax) / L, mx = (ax + bx) / 2 + nx * 0.5, mz = (az + bz) / 2 + nz * 0.5;
     // over the tracks the nearest track is inside: the edge with the deepest open forecourt (mean depth x length) instead
+    if (anyTown && !town[i]) continue;
     const o = pip(mx, mz, P) ? -1 : 1, sc = over || elev ? L * (depthOf(i).reduce((a, v) => a + v, 0) / Math.max(1, Math.floor((L - 2.5) / 3) + 1)) : tx ? L * ((nx * away[0] + nz * away[1]) * o / aL) : L;
     if (sc > fs0) { fs0 = sc; fi = i; }
   }
