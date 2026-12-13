@@ -54,8 +54,13 @@ export function martOff(k, t = Date.now(), g = globalThis.__game?.weekday) {
   if (!MART_OFF.kinds.includes(k) || Number.isInteger(g)) return false;
   const d = kstDate(t); return d.wd === MART_OFF.wd && MART_OFF.weeks.includes(Math.ceil(d.d / 7));
 }
+// 이름에 '24시'(24h)나 '무인'이 든 가게는 날마다 24시간 (간판에 그렇게 써 붙인 가게: 24시 동물의료센터, 24시 빨래방, 무인 아이스크림 할인점 등).
+// 관공서, 도서관은 빼고, 대형마트(영업시간 제한 0~10시와 의무휴업, 법)는 빼고 그대로
+export const ALL_DAY = /24시|24h|무인(?!민원)/i;
+const ALL_DAY_NOT = ['civic', 'lib', 'martBig'];
 export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.weekday) {
   k = subKind(k, J, id);
+  if (id && ALL_DAY.test(id.split('@')[0]) && !ALL_DAY_NOT.includes(k)) return [0, 24];
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
   if (martOff(k, t, g)) return null;

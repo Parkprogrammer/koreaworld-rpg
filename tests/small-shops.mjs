@@ -103,3 +103,34 @@ console.log('small-shops OK');
   assert.ok(en[J.t.realtyRent] && en[J.t.realtyAsk]);
   console.log('small-shops realty OK');
 }
+// 설날, 추석 당일: 동네 가게(안경원, 과일 가게, 정육점, 휴대폰 매장, 부동산, 자전거, 세차장, 동물병원, 한의원, 치과)는 쉼 (추정)
+{
+  delete globalThis.__game;
+  const chuseok = Date.UTC(2027, 8, 15, 3); // 2027 추석 9/15(수)
+  for (const k of ['optic', 'grocer', 'butcher', 'mobile', 'realty', 'cycle', 'carwash', 'vet']) assert.equal(hoursFor(k, J, chuseok), null, k);
+  assert.equal(hoursFor('hosp', J, chuseok, '서울치과의원@1,2'), null);
+  assert.deepEqual(hoursFor('optic', J, Date.UTC(2027, 8, 8, 3)), [10, 21], '평일');
+  console.log('small-shops lunar OK');
+}
+// 학원, 교습소(acad): 수강 상담에서 2025 사교육비 조사 값, 평일 13~22시, 토 10~18시, 일 휴무(추정)
+{
+  const src = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+  for (const n of ['OO수학학원', '피아노교습소', '영어어학원']) assert.equal(kindOf(n), 'acad', n);
+  assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
+  assert.match(src, /if \(k === 'acad'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\.acadAsk, null/);
+  assert.match(J.t.acadCost, /51만.*63만.*79만/);
+  assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
+  assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
+  console.log('small-shops acad OK');
+}
+// 이름에 24시, 무인이 든 가게는 날마다 24시간 (관공서, 도서관, 대형마트 제외)
+{
+  delete globalThis.__game;
+  const sun = Date.UTC(2026, 11, 20, 3);
+  assert.deepEqual(hoursFor('vet', J, sun, '24시 더파크동물의료센터@1,2'), [0, 24], '24시 동물병원은 일요일에도');
+  assert.equal(hoursFor('vet', J, sun, '행복동물병원@1,2'), null);
+  assert.deepEqual(hoursFor('icecream', J, Date.UTC(2026, 11, 15, 18), '무인 아이스크림 할인점@1,2'), [0, 24]);
+  assert.deepEqual(hoursFor('laundry', J, sun, '24시 셀프빨래방@1,2'), [0, 24]);
+  assert.equal(hoursFor('mart', J, Date.UTC(2026, 11, 13, 3), '이마트 24시 신촌점@1,2'), null, '대형마트 의무휴업은 그대로');
+  console.log('small-shops 24h OK');
+}
