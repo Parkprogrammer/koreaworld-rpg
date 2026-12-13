@@ -156,3 +156,9 @@ console.log('small-shops OK');
   assert.match(J.t.dojoCost, /추정/); assert.ok(en[J.t.dojoCost] && en[J.t.dojoAsk] && en[J.shop.find(r => r[0] === 'dojo')[3]]);
   console.log('small-shops dojo OK');
 }
+// 드라이 크리닝 가게는 세탁소(laundry). 컴퓨터, 실내, 에어컨 크리닝(청소 업체)은 아님
+{
+  for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
+  for (const n of ['대성컴퓨터크리닝', '상상실내크리닝', '한마음에어컨클리닝']) assert.notEqual(kindOf(n), 'laundry', n);
+  console.log('small-shops cleaning OK');
+}
