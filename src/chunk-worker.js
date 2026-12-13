@@ -844,7 +844,9 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     for (let j = fi(hcz0, gZ0), j1 = fi(hcz0 + 500, gZ0); j <= j1; j++) for (let i = fi(hcx0, gX0), i1 = fi(hcx0 + 500, gX0); i <= i1; i++) {
       const gx = gX0 + i * cell, gz = gZ0 + j * cell, cv = ht(gx, gz, 1);
       if (!(rnd(i, j) < PROFILE[4][cv] * (isNear ? 1 : .4))) continue;
-      const x = gx + (rnd(j, i) - .5) * 9, z = gz + (rnd(i + 7, j) - .5) * 9;
+      // [BLDG-C] jitter ±7 m (was ±4.5 m inside the 10 m cell): trees cross cell borders, so a forest slope no longer reads as a planted grid (gpu-a shots-1215-j
+      // Hwangnyeongsan, Yudalsan); same count and the same skip rules. Shrubs, rocks and grass tufts under them: public/props/hill-cover.js
+      const x = gx + (rnd(j, i) - .5) * 14, z = gz + (rnd(i + 7, j) - .5) * 14;
       // 수관이 차도에 걸리지 않게: 소나무 원뿔 밑면 0.28h, 느티,은행 구 0.38h (streamer-shaders tGeo)
       const f1 = cv == 1, pine = f1 && rnd(i + 1, j) < .55, th = (f1 ? 10 : 6.5) + rnd(i, j + 1) * (f1 ? 8 : 5), cr = max(2, th * (pine ? .28 : .38));
       if (x < hcx0 || x >= hcx0 + 500 || z < hcz0 || z >= hcz0 + 500 || hitC(I.treeClear, x, z) || onRoad(x, z, cr) || haloHit(x, z, cr) || hitsBldg(x, z)) continue;
