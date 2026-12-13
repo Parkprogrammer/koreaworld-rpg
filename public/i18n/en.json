@@ -10783,5 +10783,9 @@
 "건강원": "Health juice shop",
 "양파즙 (30포)": "Onion extract (30 packs)",
 "배도라지즙 (30포)": "Pear and bellflower extract (30 packs)",
-"⛽ 휘발유 약 {l} L를 넣었어요 (리터당 {p}원, {r} 평균). 주유기 노즐을 제자리에 걸어 주세요": "⛽ You put in about {l} L of gasoline ({p} won per liter, {r} average). Please hang the nozzle back up"
+"⛽ 휘발유 약 {l} L를 넣었어요 (리터당 {p}원, {r} 평균). 주유기 노즐을 제자리에 걸어 주세요": "⛽ You put in about {l} L of gasoline ({p} won per liter, {r} average). Please hang the nozzle back up",
+"여행 상담": "Ask about trips",
+"여행 상담 받기 (무료)": "Get travel advice (free)",
+"패키지 값은 출발 날짜와 인원에 따라 달라요. 여권 남은 기간이 6개월 넘어야 들여보내는 나라가 많으니 먼저 확인하고, 계약 전에 취소 수수료와 여행자보험을 챙기세요": "Package prices depend on the departure date and group size. Many countries only admit passports with more than six months left, so check that first, and look at the cancellation fee and travel insurance before you sign",
+"여행사": "Travel agency"
 }
