@@ -85,6 +85,17 @@ export function resTax(regionId, m, head = true) {
   if (m !== RES_TAX.m || !head) return 0;
   return -(regionId === 'seoul' || regionId === 'gangnam' ? RES_TAX.seoul : RES_TAX.other);
 }
+// 아동수당(아동수당법, 보건복지부): 아이 한 명 월 10만 원, 매달 25일. 나이 상한(미만): 2018-09 6세, 2019-09 7세, 2022-04 8세,
+//   2026 9세(4월에 1~3월 소급), 그 뒤 해마다 1세씩 2030 13세 미만(뉴시스 2026-04-23, 2027년부터는 예정). 비수도권 +5,000원
+//   (인구감소지역 우대 1만, 특별 2만 원은 시군 표가 없어 뺌, 단순화). 부모급여(2024~): 0세 월 100만, 1세 50만 원(아동수당과 함께)
+export const CHILD_ALLOW = { won: 100000, under: [['2018-09', 6], ['2019-09', 7], ['2022-04', 8], ['2026-01', 9], ['2027-01', 10], ['2028-01', 11], ['2029-01', 12], ['2030-01', 13]], nonCap: 5000, cap: ['seoul', 'gangnam', 'gyeonggi', 'incheon'], parent: [1000000, 500000] };
+/** 아이 나이 childAge(만), 사는 곳 regionId, 그 달 키 'YYYY-MM'일 때 한 달 아동수당 + 부모급여(원) */
+export function childAllow(childAge, regionId, ym) {
+  if (!(childAge >= 0)) return 0;
+  const C = CHILD_ALLOW, u = [...C.under].reverse().find(r => ym >= r[0])?.[1] ?? 0;
+  const a = childAge < u ? C.won + (C.cap.includes(regionId) ? 0 : C.nonCap) : 0;
+  return a + (C.parent[childAge] || 0);
+}
 export const PROP_TAX = { months: [7, 9], seoulHalf: 497000 };
 export function propTax(housingType, rentIdx = 1, seed = '', m) {
   if (!PROP_TAX.months.includes(m) || !/자가/.test(String(housingType || ''))) return 0;
