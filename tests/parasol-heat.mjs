@@ -40,12 +40,16 @@ console.log('parasol-heat OK');
 { const { snowPlay } = await import('../public/npc/npc-places.js');
   assert.equal(snowPlay('snow', null), true); assert.equal(snowPlay('clear', { snowCover: 1 }), true);
   assert.equal(snowPlay('clear', { snowCover: .5 }), false); assert.equal(snowPlay('clear', {}), false); assert.equal(snowPlay('rain', null), false);
+  const { harshTemp, HARSH_T } = await import('../public/npc/npc-places.js');
+  assert.deepEqual(HARSH_T, { hot: 33, cold: -12 });
+  assert.equal(harshTemp({ feelsC: 34 }), true); assert.equal(harshTemp({ feelsC: 30, liveData: { tempC: 36 } }), false, 'feels first');
+  assert.equal(harshTemp({ liveData: { tempC: -13 } }), true); assert.equal(harshTemp({ feelsC: 5 }), false); assert.equal(harshTemp(null), false);
   const npS = fs.readFileSync(new URL('../public/npc/npc-places.js', import.meta.url), 'utf8');
   assert.match(npS, /if \(snowPlay\(wx\(\)\) && h >= 7 && h < 18 && PG\)/);
   // 눈 오는 중엔 거리 공연, 벤치 모임 쉼; 눈 놀이 날엔 운동장 축구 대신 눈사람(같은 운동장에 겹치지 않게)
-  assert.match(npS, /snowing = wx\(\) === 'snow', sPlay = snowPlay\(wx\(\)\)/);
-  assert.match(npS, /if \(!rain && !snowing && inW\(h, we \? K\.buskWe : K\.busk\)\)/);
-  assert.match(npS, /if \(!rain && !snowing && inW\(h, \[K\.circle\]\)\)/);
-  assert.match(npS, /if \(PG && !rain && !sPlay && inW\(h, \[we \? K\.fbWe : K\.fb\]\)\)/); }
+  assert.match(npS, /stayIn = wx\(\) === 'snow' \|\| harshTemp\(\), sPlay = snowPlay\(wx\(\)\), hT = harshTemp\(\)/);
+  assert.match(npS, /if \(!rain && !stayIn && inW\(h, we \? K\.buskWe : K\.busk\)\)/);
+  assert.match(npS, /if \(!rain && !stayIn && inW\(h, \[K\.circle\]\)\)/);
+  assert.match(npS, /if \(PG && !rain && !sPlay && !hT && inW\(h, \[we \? K\.fbWe : K\.fb\]\)\)/); }
 console.log('umbrella share OK');
 }
