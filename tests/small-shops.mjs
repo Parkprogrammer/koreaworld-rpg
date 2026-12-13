@@ -162,3 +162,13 @@ console.log('small-shops OK');
   for (const n of ['대성컴퓨터크리닝', '상상실내크리닝', '한마음에어컨클리닝']) assert.notEqual(kindOf(n), 'laundry', n);
   console.log('small-shops cleaning OK');
 }
+// 철물점(hard): 평일 8~20, 토 8~18, 일요일, 공휴일 쉼 (추정). 철물마트는 대형마트 아님
+{
+  delete globalThis.__game;
+  for (const n of ['OO철물', '대성철물점', '한양공구마트', 'OO철물마트']) assert.equal(kindOf(n), 'hard', n);
+  assert.deepEqual(hoursFor('hard', J, Date.UTC(2026, 11, 15, 3)), [8, 20]);
+  assert.deepEqual(hoursFor('hard', J, Date.UTC(2026, 11, 19, 3)), [8, 18]);
+  assert.equal(hoursFor('hard', J, Date.UTC(2026, 11, 20, 3)), null);
+  for (const r of J.menu.hard) assert.ok(en[r[0]], r[0]);
+  console.log('small-shops hardware OK');
+}
