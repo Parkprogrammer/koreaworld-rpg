@@ -312,14 +312,16 @@ export function create(capBuf, o = {}) {
     };
     return {npc,grp,ar:arOf(age,female,grp),act};
   }
-  function who(tx, tz, s, hour, weekend, pool) {
+  function who(tx, tz, s, hour, weekend, pool, reserved) {
     if (nsList) { if (pool) lastPool = pool; const l = nsList.get(tx + ',' + tz); return l?.length ? nsPerson(l[s % l.length], Math.floor(s / l.length), nsH, pool) : null; } // [NSIM]
     if (censusOn) {
       if (pin && !pin.out && P && pin.c === P.idx.get(tx+','+tz)) {
         pin.out = 1;
         return person(pin.i, pin.k, hour, weekend, pool, pin.act === ACT.TRANSIT);
       }
-      const r = censusRows[tx+','+tz]?.[s];
+      const rows = censusRows[tx+','+tz];
+      const r = reserved ? rows?.find(p => !reserved.has(p.id)) : rows?.[s];
+      if (r && reserved) reserved.add(r.id);
       return r ? resident(r) : null;
     }
     if (!P) return null;

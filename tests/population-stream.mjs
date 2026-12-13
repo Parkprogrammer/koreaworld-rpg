@@ -70,3 +70,33 @@ assert.equal(response.key,'away');
 assert.deepEqual(response.rows,{});
 times.sort((a,b)=>a-b);
 console.log('Population',ids.length,'households',households.size,'median/p95 ms',times[48],times[91]);
+
+// A slot can have a high original index even if all earlier sidewalk placements failed.
+const {create} = await import('../public/npc/npc-sim.js');
+const raw = readFileSync(new URL('../public/data/citizens/capacity.bin',import.meta.url));
+const prev = globalThis.Worker;
+const requests = [];
+let worker;
+globalThis.Worker = class {
+  constructor() { worker=this; }
+  postMessage(m) { requests.push(m); }
+  terminate() {}
+};
+try {
+  const game=create(raw.buffer.slice(raw.byteOffset,raw.byteOffset+raw.byteLength),{econ:false,nationsim:false});
+  game.prep([[x,z]],12,false);
+  assert.equal(requests.length,1);
+  const {key}=requests[0];
+  const r={id,age:32,female:false,job:'worker',household:7,home:1,work:4,members:1,name:'A',
+    anchors:{home:{label:'A B'},work:{label:'C'}},plan:[],act:'lunch_local'};
+  worker.onmessage({data:{t:'census',key:'stale',rows:{}}});
+  assert.equal(game.gen,0);
+  worker.onmessage({data:{t:'census',key,rows:{[x+','+z]:[r,{...r,id:id+1}]}}});
+  const used=new Set([id]);
+  assert.equal(game.who(x,z,80,12,false,[],used).npc.npc_id,id+1);
+  assert.equal(game.who(x,z,70,12,false,[],used),null);
+  game.dispose();
+} finally {
+  if (prev) globalThis.Worker=prev;
+  else delete globalThis.Worker;
+}
