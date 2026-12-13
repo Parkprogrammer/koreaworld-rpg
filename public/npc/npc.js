@@ -1284,10 +1284,11 @@ export function createNpcManager(
       // promenade lines for the beach walks; the chunk nets built before they came are built again (chunkNets cleared)
       // [BLDG-B] and the hill park trails (props/hill-walks.json, regional-crowd.js HILL_WALKS)
       // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw]) => {
+      // [BLDG-B] and the city river walks (props/river-walks.json: promenade chains)
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json', 'props/village-walks.json', 'props/river-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw, vw, rw]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
-        promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}) })));
+        promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 })), ...(vw?.walks || []), ...(rw?.walks || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}), ...(b.plain ? { plain: 1 } : {}) })));
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
