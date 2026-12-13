@@ -51,5 +51,12 @@ const eta = text();
 assert.match(eta, /101번/); assert.match(eta, /303번/); assert.match(eta, /404번/); assert.doesNotMatch(eta, /202번/, '지나간 버스');
 assert.equal((eta.match(/101번/g) || []).length, 1, '노선마다 한 줄'); assert.match(eta, /101번[^|]*\(100m\)/, '가장 가까운 101번(100 m)');
 tr.agents = [];
+// 7. 지하철 거리 추가운임(J.fare.dist): 내린 역으로 옮겨지면(한 번에 1 km 넘게) 탄 곳과의 직선거리 x 1.25가 운임 거리
+const ride = async (dx, steps = 1) => { now += 120 * 6e4; st.pos.set(0, 0, 0); tick(1); const w0 = won; await gate(); tick(1); for (let i = 1; i <= steps; i++) { st.pos.set(dx * i / steps, 0, 0); tick(1); } await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0)); return w0 - won - J.fare.subway; };
+assert.equal(await ride(6000), 0, '7.5 km: 기본 거리 안');
+assert.equal(await ride(24000), 400, '30 km: 5 km마다 100원 x 4');
+assert.equal(await ride(48000), 1000, '60 km: 50 km까지 800원 + 8 km마다 200원');
+assert.equal(await ride(3000, 40), 0, '걸어서 옮겨 간 것은 타고 간 것이 아님');
+st.pos.set(0, 0, 0);
 Date.now = realNow;
 console.log('transit-transfer OK');

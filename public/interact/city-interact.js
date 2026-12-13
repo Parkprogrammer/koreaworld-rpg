@@ -40,6 +40,14 @@ export async function createCityInteract(g) {
     return dt >= 0 && dt <= win && xfer.k < X.max ? { n: Math.max(0, f - xfer.paid), k: xfer.k + 1, m: Math.round(dt / 6e4), base: Math.max(f, xfer.paid) } : { n: f, k: 0, base: f };
   };
   const xferSay = x => x.k ? fmt(T.xferOn, { k: x.k, m: x.m }) : '';
+  // 도시철도 거리비례 추가운임(J.fare.dist): 운임 거리 km에 대해 기본 거리를 넘은 몫을 구간마다 add원. 하차 때 냄
+  const distExtra = (km, add = 100, D = J.fare.dist) => {
+    if (!D || !(km > D.base)) return 0;
+    let n = 0, from = D.base;
+    for (const [to, step] of D.steps) { if (km <= from) break; n += Math.ceil((Math.min(km, to) - from) / step); from = to; }
+    return n * add;
+  };
+  let subIn = null; // 지하철을 탄 곳 { x, z, t, add }: 10분 안에 한 번에 1 km 넘게 옮겨져(내린 역으로 타고 감) 탄 곳에서 1.5 km 넘으면 거리 추가운임
   const pay = async (n, okMsg, active) => {
     const q = await g.quests();
     if (active && !active()) return false;
@@ -469,7 +477,7 @@ export async function createCityInteract(g) {
       // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화
       const af = ageFare('subway'), ez = !af && h < J.earlyH, xs = xferOf(af ? af.n : ez ? J.fare.early.subway : J.fare.subway), sf = xs.n;
       return show('🚇 ' + fmt(T.subway, { s }), xferSay(xs) || (af ? af.say : ez ? T.early : ''), [
-        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { xfer = { t: Date.now(), paid: xs.base, k: xs.k }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
+        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { xfer = { t: Date.now(), paid: xs.base, k: xs.k }; subIn = { x: st.pos.x, z: st.pos.z, t: Date.now(), add: !af ? J.fare.dist?.add?.adult : af.n === 0 ? 0 : af.n === J.fare.age?.subway?.child ? J.fare.dist?.add?.child : J.fare.dist?.add?.youth }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
         ['🛗 ' + T.esc, null, () => { g.subway()?.interactAtEntrance?.(st.pos); }],
         ...buy('vend', '🥤').map(r => ['🥤 ' + T.vend + ': ' + r[0], r[1], r[2]]),
         atm(),
@@ -719,7 +727,8 @@ export async function createCityInteract(g) {
       if (inside && st.mode !== 'walk') exit();
       // 안전장치: 실내가 아닌데 그리기가 실내에 묶여 있거나 카메라가 실내 층만 보면 바깥으로 되돌린다
       if (!inside && !entering) { const GR = window.__game?.renderer; if (GR?.render?.__ci && baseRender) GR.render = baseRender; if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; } }
-      if ((scanT -= dt) <= 0) { scanT = 0.15; scan(); const rd = !!g.traffic?.()?.riding; if (rideOn && !rd && busLeg) { xfer = { ...busLeg, t: Date.now() }; busLeg = null; } rideOn = rd; if (open && !inside && openAt && hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) > 40) close(); }
+      if ((scanT -= dt) <= 0) { scanT = 0.15; scan();
+        if (subIn) { const d = hypot(st.pos.x - subIn.x, st.pos.z - subIn.z), j = hypot(st.pos.x - (subIn.lx ?? subIn.x), st.pos.z - (subIn.lz ?? subIn.z)); subIn.lx = st.pos.x; subIn.lz = st.pos.z; if (Date.now() - subIn.t > 6e5) subIn = null; else if (j > 1000 && d > 1500) { const km = d / 1000 * (J.fare.dist?.k || 1), n = distExtra(km, subIn.add); subIn = null; if (n > 0) pay(n, fmt(T.subExtra, { n: n.toLocaleString(), km: Math.round(km) })); } } const rd = !!g.traffic?.()?.riding; if (rideOn && !rd && busLeg) { xfer = { ...busLeg, t: Date.now() }; busLeg = null; } rideOn = rd; if (open && !inside && openAt && hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) > 40) close(); }
       if (seatAt) pose();
       if (boostT > 0 && (boostT -= dt) <= 0) st.walkMul = 1;
       if (waitBus) {
