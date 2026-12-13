@@ -476,10 +476,16 @@ export async function createCityInteract(g) {
       ]);
     },
     bus(c) {
-      const tr = g.traffic(), rows = [], seen = new Set();
-      for (const ag of tr?.agents || []) if (ag.active && ag.isBus && !seen.has(ag.lineNo)) {
-        const d = hypot(ag.motion[4] - c.x, ag.motion[6] - c.z);
-        if (d < 900) { seen.add(ag.lineNo); rows.push([d, fmt(globalThis.__i18n?.tr?.(T.busEta) ?? T.busEta, { no: ag.showNo ?? ag.lineNo, name: ag.showName ?? ag.lineName, m: Math.max(1, Math.round(d / 4.5 / 60)), d: Math.round(d) })]); } // 틀을 먼저 번역하고 채운다. 정류장 정차 포함 평균 약 16 km/h (단순화)
+      const tr = g.traffic(), rows = [];
+      // 노선마다 이 정류장으로 다가오는 가장 가까운 버스 (지나가서 멀어지는 버스는 뺀다: 진행 방향 motion[7], [8]과 정류장 쪽의 내적. 30 m 안은 정차 중으로 봄)
+      const near = new Map();
+      for (const ag of tr?.agents || []) if (ag.active && ag.isBus) {
+        const M = ag.motion, dx = c.x - M[4], dz = c.z - M[6], d = hypot(dx, dz);
+        if (d >= 900 || d > 30 && dx * M[7] + dz * M[8] < 0) continue;
+        const o = near.get(ag.lineNo); if (!o || d < o[0]) near.set(ag.lineNo, [d, ag]);
+      }
+      for (const [d, ag] of near.values()) {
+        { rows.push([d, fmt(globalThis.__i18n?.tr?.(T.busEta) ?? T.busEta, { no: ag.showNo ?? ag.lineNo, name: ag.showName ?? ag.lineName, m: Math.max(1, Math.round(d / 4.5 / 60)), d: Math.round(d) })]); } // 틀을 먼저 번역하고 채운다. 정류장 정차 포함 평균 약 16 km/h (단순화)
       }
       rows.sort((a, b) => a[0] - b[0]);
       // 서울 시내버스는 대략 04:00 첫차, 00:30~01:00 막차. 그 사이에는 심야버스(N, 교통카드 2,500원)만 다닌다.

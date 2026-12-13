@@ -43,5 +43,13 @@ now += 61 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.busNight, '밤에
 globalThis.__game.hour = 12;
 now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway); for (let i = 1; i <= 4; i++) { now += 6e4; [n] = await paid(i % 2 ? bus : gate); assert.equal(n, 0, `환승 ${i}`); }
 now += 6e4; [n] = await paid(gate); assert.equal(n, J.fare.subway, '5번째 환승은 없음');
+// 6. 정류장 도착 안내: 다가오는 버스만, 노선마다 가장 가까운 한 대 (지나간 버스는 빼고, 30 m 안은 정차 중)
+const bus0 = (no, x, z, tx, tz) => ({ active: true, isBus: true, lineNo: no, showNo: no, showName: '시청', motion: [0, 0, 0, 0, x, 0, z, tx, tz] });
+tr.agents = [bus0('101', -300, 0, 1, 0), bus0('101', -100, 0, 1, 0), bus0('202', 200, 0, 1, 0), bus0('303', 20, 0, 1, 0), bus0('404', 0, 600, 0, -1)];
+await ci.run({ kind: 'bus', s: { name: '시청앞' }, x: 0, z: 0 });
+const eta = text();
+assert.match(eta, /101번/); assert.match(eta, /303번/); assert.match(eta, /404번/); assert.doesNotMatch(eta, /202번/, '지나간 버스');
+assert.equal((eta.match(/101번/g) || []).length, 1, '노선마다 한 줄'); assert.match(eta, /101번[^|]*\(100m\)/, '가장 가까운 101번(100 m)');
+tr.agents = [];
 Date.now = realNow;
 console.log('transit-transfer OK');
