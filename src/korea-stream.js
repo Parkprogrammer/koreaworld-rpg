@@ -7,10 +7,11 @@ import {
 } from './chunk-format.js';
 import { pointInPoly as pip, segProj, sampleTri, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
 import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, overlapsHeroLandmark } from './districts.js';
+import { decodeDemPatches, patchHeight } from './dem-patches.js';
 export { KOREA_WORLD_BOUNDS };
 export const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 export const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
-export const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3;
+export const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3, DEM_PATCHES_URL = 'data/dem-patches.bin', DEM_TIMEOUT_MS = 15e3;
 // [BLDG-D 87] 서울 밖 간판에 '서울' 든 상호 없음(gpu-a shots-1214-u 군산 gs4 '서울약국', 1214-y 목포 ms2,ms4 '서울카페': 서울 상가처럼 읽힘).
 //   도시마다가 아닌 전국 규칙: 지방 청크 간판을 그리는 곳(src/streamer.js signC)이 krSigns로 거름. buildChunk().signs(자료 기록 수 그대로, 자리 근거로 쓰는 층들)는 그대로
 export const NO_SEOUL_SIGN = /서울/;
@@ -236,6 +237,41 @@ export function folkGround(n, cell, x0, z0, cover, exs) {
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const q = j * n + i, c = cover[q];
       if ((c === 0 || c === 6) && pip(x0 + i * cell, z0 + j * cell, e.poly)) { cover[q] = 12; k++; }
+    }
+  }
+  return k;
+}
+// Folk village lanes (gpu-a shots-1215-c Hahoe hh0, hh2, hh4: asphalt carriageways with curbs and tactile-paved sidewalks between the
+// thatched houses, and cars driving through): minor and service roads (4, 5) whose segment midpoints lie 60 % or more inside the
+// folk-village hero exclusions become pedestrian ways (6): no sidewalk, curb or carriageway markings in the worker, no car spawns,
+// and public/props/hanok-lanes.js still lays its packed-earth lane slab over them (grades 4 to 6). Bridges keep their class.
+// Copies the changed records (road slots are cached). Returns the count.
+export function folkLanes(roads, exs) {
+  const polys = (exs || []).filter(e => e?.poly && FOLK_GROUND.test(e.id)); if (!polys.length) return 0;
+  let k = 0;
+  for (let i = 0; i < roads.length; i++) {
+    const r = roads[i], P = r?.pts; if (!r || (r.c !== 4 && r.c !== 5) || r.flags & RFLAG_BRIDGE || !P || P.length < 4) continue;
+    let n = 0, inn = 0;
+    for (let j = 0; j + 3 < P.length; j += 2) {
+      const mx = (P[j] + P[j + 2]) * .5, mz = (P[j + 1] + P[j + 3]) * .5; n++;
+      if (polys.some(e => Ma(mx - e.x) <= e.r && Ma(mz - e.z) <= e.r && pip(mx, mz, e.poly))) inn++;
+    }
+    if (n && inn >= .6 * n) { roads[i] = { ...r, c: 6 }; k++; }
+  }
+  return k;
+}
+// Folk village yards drawn as earth (gpu-a shots-1215-c Hahoe hh0, hh2, hh4: "grey paved plaza" on the bare-earth cells folkGround made):
+// the terrain shader (streamer-shaders.json terrain, tFd = clamp((r - b - .12) * 7)) draws cover 12 (r - b .14) about 86 % as urban paving,
+// cover 4 (packed school-ground earth, r - b .26) as earth. After folkGround, every 12 cell inside the folk-village exclusions becomes 4.
+// Same world-position cells on every tile, fast or full. Returns the cells changed.
+export function folkYards(n, cell, x0, z0, cover, exs) {
+  let k = 0;
+  for (const e of exs || []) {
+    if (!e?.poly || !FOLK_GROUND.test(e.id)) continue;
+    const i0 = Mx(0, Mf((e.x - e.r - x0) / cell)), i1 = Mn(n - 1, Mc((e.x + e.r - x0) / cell)), j0 = Mx(0, Mf((e.z - e.r - z0) / cell)), j1 = Mn(n - 1, Mc((e.z + e.r - z0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * n + i;
+      if (cover[q] === 12 && pip(x0 + i * cell, z0 + j * cell, e.poly)) { cover[q] = 4; k++; }
     }
   }
   return k;
@@ -628,11 +664,16 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
   // streamer treats it as a fast tile and builds it again after DEM_RETRY_MS (doubling per miss, up to DEM_RETRY_MAX), clean builds clear it.
   // 404 tiles (cached null: no data there) are not misses.
   const demMiss = new Map(), demCanRead = () => !!urls[1] && typeof createImageBitmap !== 'undefined' && !!getCtx();
+  // Baked DEM patches around named hills (src/dem-patches.js): fetched once, when a tile misses its DEM a second time in a row
+  let dpP = null;
+  const demPatches = () => dpP ||= fetch(assetUrl(DEM_PATCHES_URL)).then(r => (r.ok ? r.arrayBuffer() : null)).then(decodeDemPatches).catch(() => []);
   const demWait = (tx, tz) => { const m = demMiss.get(`${tx},${tz}`); return !!m && Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1)); };
   const getH16 = (z, mx, my, sig) => cached(demC, demI, `${z}/${mx}/${my}`, async () => {
     try {
       const ctx = getCtx(); if (!ctx || typeof createImageBitmap > 'u' || !urls[1]) return null;
-      const res = await fetchR(`${urls[1]}${z}/${mx}/${my}.png`, sig, 220);
+      // a request that never answers (stalled network) times out into a recorded miss instead of holding the tile unbuilt
+      const AS = globalThis.AbortSignal, to = AS?.timeout ? AS.timeout(DEM_TIMEOUT_MS) : null, s2 = sig && to && AS.any ? AS.any([sig, to]) : sig || to;
+      const res = await fetchR(`${urls[1]}${z}/${mx}/${my}.png`, s2, 220);
       if (!res.ok) return res.status === 404 ? lruS(demC, `${z}/${mx}/${my}`, null, 96) : null;
       const bmp = await createImageBitmap(await res.blob());
       ctx.clearRect(0, 0, 256, 256); ctx.drawImage(bmp, 0, 0); bmp.close?.();
@@ -762,16 +803,22 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       return best;
     };
     const hasL = new Uint8Array(n * n), lcW = new Uint8Array(n * n);
+    // a tile that already missed its DEM (blocked network, not one failed request: that usually recovers on the DEM_RETRY_MS rebuild)
+    const missedBefore = demMiss.has(`${tx},${tz}`);
     { const mk = `${tx},${tz}`, miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
       if (miss) demMiss.set(mk, { t: Date.now(), n: (demMiss.get(mk)?.n || 0) + 1 }); else demMiss.delete(mk); }
     const dMap = new Map(dEnt.filter(([, v]) => v)), heights = new Float32Array(n * n), cover = new Uint8Array(n * n);
+    // No DEM sample on a tile that missed before: a baked hill patch where there is one (feathered into the overview at its edge), else the overview
+    const pats = missedBefore && dEnt.some(([, v]) => !v) ? await demPatches() : null;
+    const fbW = (x, z) => { const m = macroHeightAt(x, z), p = pats?.length ? patchHeight(pats, x, z) : null; return p ? [p[0] * p[1] + m * (1 - p[1]), p[1]] : [m, 0]; };
     // Without a DEM sample the height is the 2 km overview mean (about 50 to 90 m at Busan Jagalchi), which says nothing about a harbour:
     // there a 2 km sea cell within 4 km lets WorldCover water stand in for the sea instead of the h < 4 test.
     const noDem = new Uint8Array(n * n); let anyNoDem = false;
     const seaN = new Map(), seaNear = (wx, wz) => { const k = Mr(wx / 2000) * 4096 + Mr(wz / 2000); let v = seaN.get(k); if (v === undefined) { v = false; for (let b = -2; b <= 2 && !v; b++) for (let a = -2; a <= 2; a++) if (macroCoverAt(wx + a * 2000, wz + b * 2000) === 3) { v = true; break; } seaN.set(k, v); } return v; };
     for (let j = 0; j < n; j++) for (let i = 0, wz = z0 + j * cell; i < n; i++) {
-      const wx = x0 + i * cell, q = j * n + i, [la, lo] = toLL(wx, wz), dh = sampleH16(dMap, zm, la, lo), h = dh ?? macroHeightAt(wx, wz), mc = macroCoverAt(wx, wz);
-      if (dh === null) { noDem[q] = 1; anyNoDem = true; }
+      const wx = x0 + i * cell, q = j * n + i, [la, lo] = toLL(wx, wz), dh = sampleH16(dMap, zm, la, lo), fw = dh === null ? fbW(wx, wz) : null, h = dh ?? fw[0], mc = macroCoverAt(wx, wz);
+      // a cell fully inside a hill patch counts as DEM ground (the offline coast easing below must not pull it down to the shore)
+      if (dh === null && fw[1] < 1) { noDem[q] = 1; anyNoDem = true; }
       if (h <= .12 && mc === 3) cover[q] = 3; else { heights[q] = Mx(0, h); /* no OSM map tiles (offline, blocked): WorldCover water near sea level stands in for the sea */ const l = lcAt(wx, wz); if (l === 13) { lcW[q] = 1; if (!mvts.length && seaFb && (h < 4 || dh === null && seaNear(wx, wz))) { cover[q] = 3; heights[q] = 0; continue; } } cover[q] = l < 13 ? (hasL[q] = 1, l) : mc === 3 ? 2 : mc; }
     }
     // Same offline case: overview heights left the land 50 m above that sea. Ease no-DEM land down to 2 m over 800 m from the fallback sea,
@@ -869,13 +916,13 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
           const px = or.x0 + sx * gx, pz = or.z0 + sz * gy;
           if (!pip(px, pz, or.pts) || hitP(w.h, px, pz)) continue;
           const [la, lo] = toLL(px, pz), dh = sampleH16(dMap, zm, la, lo);
-          if (dh !== null) ds.push(dh); else fb.push(macroHeightAt(px, pz));
+          if (dh !== null) ds.push(dh); else fb.push(fbW(px, pz)[0]);
         }
         if (!ds.length) {
           const P = or.pts, step = Mx(2, (P.length >> 5) & ~1);
           for (let k = 0; k < P.length; k += step) {
             const [la, lo] = toLL(P[k], P[k + 1]), dh = sampleH16(dMap, zm, la, lo);
-            if (dh !== null) ds.push(dh); else fb.push(macroHeightAt(P[k], P[k + 1]));
+            if (dh !== null) ds.push(dh); else fb.push(fbW(P[k], P[k + 1])[0]);
           }
         }
       }
@@ -1070,6 +1117,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     }
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
     folkGround(n, cell, x0, z0, cover, heroEx());
+    folkYards(n, cell, x0, z0, cover, heroEx());
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
     const tx0 = tx * TERRAIN_TILE_SIZE, tz0 = tz * TERRAIN_TILE_SIZE, tx1 = tx0 + TERRAIN_TILE_SIZE, tz1 = tz0 + TERRAIN_TILE_SIZE;
     const lPos = [], lIdx = [];
@@ -1210,6 +1258,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     };
     for (const s of sk?.signs || []) addSign(s[0], s[1], s[3], s[4]);
     for (const m of mvts) for (const [px, pz, cat, nm] of m.p) addSign(px, pz, cat, nm);
+    folkLanes(roads, heroEx());
     return lruS(chC, `${tx},${tz}`, { raw: encodeChunk(tx, tz, bCands, await nodeRoads(roads)), signs }, 96);
   });
 
