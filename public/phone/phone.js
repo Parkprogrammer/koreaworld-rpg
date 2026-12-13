@@ -437,7 +437,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const [la, lo] = llNow(), q = `latitude=${la}&longitude=${lo}&timezone=Asia%2FSeoul`;
     const [a, b] = await Promise.all([
       fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&forecast_hours=24`).then(r => r.ok ? r.json() : null),
-      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5,ozone`).then(r => r.ok ? r.json() : null).catch(() => null),
     ]);
     return a?.hourly ? { ...a, air: b?.current } : null;
   });
@@ -446,6 +446,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   // 오늘 최고 자외선 지수와 기상청 단계(lib/air-grade.js uvGrade). 값이 없으면 줄을 뺀다
   const uvRow = v => !Number.isFinite(v) || !uvGrade ? '' : (g => arr('🧴 ' + T.uv, `<b style="color:${J.uvC[g]}">${esc(J.uvG[g])}</b> ${R(v)}`))(uvGrade(v));
+  // 오존: 환경부 1시간 등급(좋음 ~0.030, 보통 ~0.090, 나쁨 ~0.150 ppm)을 25도 기준 ㎍/㎥(1 ppm = 1,963)로 나눠 고르고 ppm으로 보인다
+  const o3Row = v => !Number.isFinite(v) ? '' : (i => (g => arr(T.o3, `<b style="color:${J.pmC[g]}">${J.pmL[g]}</b> ${(v / 1963).toFixed(3)} ppm`))(i < 0 ? 3 : i))([59, 177, 295].findIndex(c => v <= c));
   const fcView = () => {
     const F0 = fc(); if (F0 === undefined) return card(T.fcT, m(T.loading)); if (!F0) return note(T.fcNo);
     const hr = F0.hourly, dl = F0.daily, a = F0.air, wd = T.wd;
@@ -454,7 +456,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const ds = dl.time.map((t, i) => { const a1 = (dl.temperature_2m_min[i] - lo) / (hi - lo || 1) * 100, b1 = (dl.temperature_2m_max[i] - lo) / (hi - lo || 1) * 100;
       return `<div class=dr><span class=dn>${i ? wd[new Date(t + 'T12:00:00+09:00').getUTCDay()] : T.today}</span><span>${wIc(dl.weather_code[i])}</span><small class=pp>${dl.precipitation_probability_max[i] ? dl.precipitation_probability_max[i] + '%' : ''}</small><small>${R(dl.temperature_2m_min[i])}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(dl.temperature_2m_max[i])}°</b></div>`; }).join('');
     return card(T.fcH, `<div class=hrs>${hs}</div>`) + card(T.fcD, ds)
-      + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75]))) : '')
+      + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75])) + o3Row(a.ozone)) : '')
       + card(T.sun, arr('🌅 ' + T.sunrise, dl.sunrise[0].slice(11)) + arr('🌇 ' + T.sunset, dl.sunset[0].slice(11)) + uvRow(dl.uv_index_max?.[0])) + note(T.fcSrc);
   };
 
