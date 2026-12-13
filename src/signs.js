@@ -200,14 +200,14 @@ function makeSignMaterial(tex, cols, rows, em = .08, depthUv = [.032, .118]) {
  *  - 3D 입체 문자 및 아이콘: alpha=1.0
  */
 export function drawChannelSignCell(g, ox, oy, spec) {
-  const text = String(spec?.text || '').trim();
+  const text = String(spec?.text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
   const style = spec?.style === 'bar' || spec?.style === 'halo' ? spec.style : 'panel';
   const cat = spec?.cat ?? 0;
   const bg = spec?.bg || (style === 'halo' ? HALO_BG[0] : BG[0]);
   const lt = style === 'panel' && bg === '#ece6da';
   const accent = spec?.accent || (cat === 2 ? '#12b886' : cat ? '#7aa2c8' : '#d4a359');
   const face = spec?.face || (style === 'halo' ? '#f4e8ce' : lt ? '#16523a' : '#f8f6f0');
-  const aspect = clamp(+(spec?.aspect || 3.8), 2.3, 4.8);
+  const aspect = clamp(Number.isFinite(+spec?.aspect) ? +spec.aspect : 3.8, 2.3, 4.8);
   const sx = clamp((CW / CH) / aspect, .85, 1.48);
 
   g.clearRect?.(ox, oy, CW, CH);
@@ -279,7 +279,7 @@ export function* planSignsGen(shops, ctx) {
   if (!gBlds?.length || !pip) return [];
 
   const maxN = ctx.maxSigns || MAX_N, H = ctx.heightAt, grid = new Map(), fGrid = new Map(), shopByB = new Map();
-  const real = (shops || []).map(s => [s[0], s[1], s[2] || 0, s[3] ?? 5, s[4]]).filter(s => s[4]);
+  const real = (shops || []).map(s => [s[0], s[1], s[2] || 0, s[3] ?? 5, String(s[4] ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim()]).filter(s => Number.isFinite(s[0]) && Number.isFinite(s[1]) && s[4]);
   const putG = (m, k, v) => { let a = m.get(k); if (!a) m.set(k, a = []); a.push(v); };
   for (const b of gBlds) for (let gx = b.x0 >> 5, gx1 = b.x1 >> 5; gx <= gx1; gx++) for (let gz = b.z0 >> 5, gz1 = b.z1 >> 5; gz <= gz1; gz++) putG(grid, gx * 65536 + gz, b);
   const hitB = (x, z, excl = null, minT = -1e9) => {
@@ -290,6 +290,7 @@ export function* planSignsGen(shops, ctx) {
   const faces = [];
   const pushF = (ax, az, bx, bz, y0, st, nx, nz, own, isShop) => {
     const dx = bx - ax, dz = bz - az, L = Mhy(dx, dz), eT = own.top - (own.ridge ? own.ridge[4] : 0), yT = Mmin(st - .08, eT - .45);
+    if (!Number.isFinite(L) || L < .05) return;
     if (eT >= st - .1 && yT - y0 >= (isShop ? 1.6 : 2.4)) {
       const f = [ax, az, y0, st, yT, eT, nx, nz, dx / L, dz / L, L, own, isShop, null, null, null];
       faces.push(f);
@@ -579,7 +580,9 @@ function bakeVertical(B, it, atlas) {
   // box는 (법선 n', 반폭 축 r'=(n'z,-n'x))로 그리므로 n'=외벽 접선, r'=±외벽 법선이 됩니다
   box(B, cx - tx * (th * .5 - .02), cz - tz * (th * .5 - .02), tx, tz, .31, yB, yT, th - .02, bgC, lin(bg, .45), .5);
   quad(B, cx, cz, -tx, -tz, th * .5, -.31, .31, yB, yT, _su, bgC, .5); // 뒷면(box는 5면만 그림)
-  const chars = [...name], g = Mmin(.4, (vh - .3) / chars.length), q = g / .78;
+  const chars = [...name];
+  if (!chars.length) return;
+  const g = Mmin(.4, (vh - .3) / chars.length), q = g / .78;
   for (const [sx, sz, d] of [[tx, tz, th * .5 + .004], [-tx, -tz, th * .5 + .004]]) {
     for (let k = 0; k < chars.length; k++) {
       const s = atlas.glyph(chars[k]), yc = yT - .15 - g * (k + .5);
@@ -597,6 +600,7 @@ function bakeWindow(B, it, atlas, S) {
   const chars = [...name], slots = chars.map(ch => atlas.glyph(ch));
   let adv = 0;
   for (const sl of slots) adv += atlas.adv(sl);
+  if (!chars.length || !(adv > 0)) return;
   const lh = Mmin(h * .82, hw * 1.8 / adv), q = lh / .78, faceC = lin(S.face);
   let pen = -adv * lh * .5;
   for (let k = 0; k < chars.length; k++) {
@@ -639,6 +643,7 @@ export function bakeGlyphSign(B, it, atlas) {
   const chars = [...name], slots = chars.map(ch => atlas.glyph(ch));
   let lh = h * (bar ? .74 : .6), adv = 0;
   for (const s of slots) adv += atlas.adv(s);
+  if (!chars.length || !(adv > 0)) return;
   const avail = x1 - x0;
   let sx = 1;
   if (adv * lh > avail) { sx = Mmax(.62, avail / (adv * lh)); if (adv * lh * sx > avail) lh = avail / (adv * sx); }
@@ -758,10 +763,10 @@ function makeSignTexture(canvas) {
 }
 
 export function createChannelSign(spec = {}) {
-  const width = Mmax(.8, +(spec.width ?? 2.8));
-  const height = Mmax(.35, +(spec.height ?? .76));
-  const depth = clamp(+(spec.depth ?? .16), .06, .30);
-  const em = +(spec.em ?? .08);
+  const width = Mmax(.8, Number.isFinite(+spec.width) ? +spec.width : 2.8);
+  const height = Mmax(.35, Number.isFinite(+spec.height) ? +spec.height : .76);
+  const depth = clamp(Number.isFinite(+spec.depth) ? +spec.depth : .16, .06, .30);
+  const em = Number.isFinite(+spec.em) ? +spec.em : .08;
   const style = spec.style === 'panel' || spec.style === 'halo' ? spec.style : 'bar';
   const canvas = document.createElement('canvas');
   canvas.width = CW; canvas.height = CH;
