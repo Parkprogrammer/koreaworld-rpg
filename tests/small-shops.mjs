@@ -189,3 +189,16 @@ console.log('small-shops OK');
   assert.equal(hoursFor('nail', J, chu, 'OO피부관리@1,2'), null, 'skin');
   console.log('small-shops lunar2 OK');
 }
+// 공공심야약국(NIGHT_PHARM): 약국 0.8 %는 날마다 새벽 1시(25)까지, 쉬는 날에도
+{
+  delete globalThis.__game;
+  const { NIGHT_PHARM, isOpenAt } = await import('../public/lib/shop-hours.js');
+  const ids = [...Array(5000)].map((_, i) => `약국${i}@${i},${i * 7}`), wd = Date.UTC(2026, 11, 16, 3), sun = Date.UTC(2026, 11, 20, 3);
+  const late = ids.filter(id => hoursFor('pharm', J, wd, id)?.[1] === 25);
+  assert.ok(late.length > 20 && late.length < 70, 'share ' + late.length);
+  assert.ok(late.every(id => hoursFor('pharm', J, sun, id)?.[1] === 25), '일요일에도');
+  assert.ok(isOpenAt('pharm', 0.5, J, wd, late[0]), '0시 반 열림');
+  assert.ok(!isOpenAt('pharm', 0.5, J, wd, ids.find(id => !late.includes(id))), '보통 약국 0시 반 닫힘');
+  assert.equal(NIGHT_PHARM.end, 25);
+  console.log('small-shops night pharm OK', late.length);
+}
