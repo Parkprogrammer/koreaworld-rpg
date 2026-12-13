@@ -33395,6 +33395,28 @@
       "exclusionRadius": 18,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "yeongju-buseoksa-muryangsujeon",
+      "name": "영주 부석사 무량수전",
+      "gu": "경북 영주시",
+      "lat": 36.9987,
+      "lon": 128.68755,
+      "h": 11.2,
+      "exclusionRadius": 15,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "hapcheon-haeinsa-janggyeong",
+      "name": "합천 해인사 장경판전",
+      "gu": "경남 합천군",
+      "lat": 35.80212,
+      "lon": 128.09815,
+      "h": 8.5,
+      "exclusionRadius": 24,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34137,7 +34159,9 @@
     "gyeongju-bunhwangsa-pagoda": 62.02,
     "gyeongju-donggung-wolji": 55.17,
     "iksan-mireuksa-pagoda": 38,
-    "gongju-gongsanseong-geumseoru": 54
+    "gongju-gongsanseong-geumseoru": 54,
+    "yeongju-buseoksa-muryangsujeon": 490.48,
+    "hapcheon-haeinsa-janggyeong": 653.03
   },
   "jumpSpots": [
     [
