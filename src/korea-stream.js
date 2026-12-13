@@ -10,6 +10,7 @@ import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion,
 export { KOREA_WORLD_BOUNDS };
 export const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 export const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
+export const DEM_RETRY_MS = 10e3, DEM_RETRY_MAX = 120e3;
 
 const { min: Mn, max: Mx, floor: Mf, ceil: Mc, round: Mr, abs: Ma, hypot: Mh, PI, atan, exp, log, tan, cos, sin } = Math;
 const TD = new TextDecoder();
@@ -599,6 +600,14 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     return out;
   };
 
+  // [BLDG-C] DEM misses (gpu-a shots-1214-y, Mokpo Yudalsan 34.7880,126.3780: ground 15 to 18 m, the 2 km overview mean, on a 199 m DEM hill;
+  // every spot of that shot read the overview, so all its terrarium requests failed). A failed request (network error, a non-404 status
+  // after the retry) is not cached, but the tile built on the overview was, and it stayed flat for the whole visit. Each tile built while
+  // a DEM tile it needed failed is recorded here (where DEM can be read at all: a 2D canvas, createImageBitmap and the tile URL); the
+  // streamer treats it as a fast tile and builds it again after DEM_RETRY_MS (doubling per miss, up to DEM_RETRY_MAX), clean builds clear it.
+  // 404 tiles (cached null: no data there) are not misses.
+  const demMiss = new Map(), demCanRead = () => !!urls[1] && typeof createImageBitmap !== 'undefined' && !!getCtx();
+  const demWait = (tx, tz) => { const m = demMiss.get(`${tx},${tz}`); return !!m && Date.now() < m.t + Mn(DEM_RETRY_MAX, DEM_RETRY_MS * 2 ** (m.n - 1)); };
   const getH16 = (z, mx, my, sig) => cached(demC, demI, `${z}/${mx}/${my}`, async () => {
     try {
       const ctx = getCtx(); if (!ctx || typeof createImageBitmap > 'u' || !urls[1]) return null;
@@ -732,6 +741,8 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       return best;
     };
     const hasL = new Uint8Array(n * n), lcW = new Uint8Array(n * n);
+    { const mk = `${tx},${tz}`, miss = demCanRead() && dEnt.some(([k, v]) => !v && !demC.has(`${zm}/${k.replace('_', '/')}`));
+      if (miss) demMiss.set(mk, { t: Date.now(), n: (demMiss.get(mk)?.n || 0) + 1 }); else demMiss.delete(mk); }
     const dMap = new Map(dEnt.filter(([, v]) => v)), heights = new Float32Array(n * n), cover = new Uint8Array(n * n);
     // Without a DEM sample the height is the 2 km overview mean (about 50 to 90 m at Busan Jagalchi), which says nothing about a harbour:
     // there a 2 km sea cell within 4 km lets WorldCover water stand in for the sea instead of the h < 4 test.
@@ -1227,5 +1238,6 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
     getLakeData: (tx, tz) => lruG(lakeC, `${tx},${tz}`) || null,
     roadNamesAt, get nameRev() { return nameRev; },
     hasLakeEntry: (tx, tz) => lakeC.has(`${tx},${tz}`),
+    demMissed: (tx, tz) => demMiss.has(`${tx},${tz}`), demWait,
   };
 }

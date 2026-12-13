@@ -573,7 +573,8 @@ export function createNpcManager(
       // [BLDG-B] x the attraction day curve on sea walks visited all day (regional-crowd.js ATTR_WALKS, promHourW; net.aw once per net)
       if (net.aw === undefined) net.aw = promM.attrW && manifest?.origin ? promM.attrW(mid(net.tx), mid(net.tz), manifest.origin) : 0;
       const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (promM.promHourW ? promM.promHourW(h, wkEnd, net.aw) : (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24]) * max(1, promM.PROM_MIX / max(.05, cm));
-      const w = ws.map((v, i) => (net.chs[i].pr ? v * k : v));
+      // [BLDG-B] x HILL_K on a hill park trail (regional-crowd.js HILL_WALKS)
+      const w = ws.map((v, i) => (net.chs[i].pr ? v * k * (net.chs[i].hill ? promM.HILL_K || 1 : 1) : v));
       return [w, w.reduce((a, b) => a + b, 0)];
     };
     const rc = krR ? regCrowd()?.at(px, pz, h, new Date(Date.now() + 9 * 36e5).getUTCDate(), weekday(), breakNow(true)) : null, fh = rc ? 12.5 : h;
@@ -1272,10 +1273,11 @@ export function createNpcManager(
       if (disposed) return;
       regC = m.createRegionalCrowd(d.MARKET_DATA, (la, lo) => [toX(lo), toZ(la)]); lastKey = '';
       // promenade lines for the beach walks; the chunk nets built before they came are built again (chunkNets cleared)
-      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf]) => {
+      // [BLDG-B] and the hill park trails (props/hill-walks.json, regional-crowd.js HILL_WALKS)
+      if (m.promChains) Promise.all(['props/promenades.json', 'props/seafronts.json', 'props/hill-walks.json'].map(p => getJ(p).catch(() => null))).then(([pr, sf, hw]) => {
         if (disposed) return;
         const pairs = a => { const o = []; for (let i = 0; i + 1 < a.length; i += 2) o.push([a[i], a[i + 1]]); return o; };
-        promL = [...(pr?.beaches || []), ...(sf?.fronts || [])].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i] })));
+        promL = [...(pr?.beaches || []), ...(sf?.fronts || []), ...(hw?.walks || []).map(b => ({ ...b, hill: 1 }))].flatMap(b => b.paths.map((q, i) => ({ P: pairs(q), water: b.water[i], ...(b.hill ? { hill: 1 } : {}) })));
         promM = m; nJob = null; chunkNets.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;

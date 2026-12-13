@@ -83,11 +83,21 @@ export const PROM_D = [-1.2, 0.4], PROM_PIECE = 120, PROM_STEP = 3, PROM_V = 0.5
 // promenade curve and ATTR_DAY (x ATTR_WE on a weekend). [name, lat, lon, radius m]: Odongdo from the causeway's land end to the island
 // (src/korea-stream.js PED_WAYS 61958321). ESTIMATED shape and size (no visitor counts).
 export const ATTR_WALKS = [['Odongdo', 34.7440, 127.7600, 600]];
+// [BLDG-B] city hill parks walked on their trails (gpu-a shots-1214-y, Mokpo Yudalsan foot yd0/yd1/yd4 near 34.7880,126.3780: 0 to 1
+// citizens within 80 m at 20 h). The trails are OSM foot paths and steps that the regional road data mostly lacks; public/props/
+// hill-walks.json carries them (scripts/bake-hill-walks.mjs) and npc.js walks them as promenade chains (promChains, pr). attrW counts a
+// HILL_WALKS circle as ATTR_WALKS: hikers by day, the promenade curve in the evening. [name, lat, lon, radius m]: ESTIMATED circle
+// round the park's trails; the same circles as the bake's.
+export const HILL_WALKS = [['Yudalsan', 34.7905, 126.3745, 700]];
+// HILL_K: x on the weight of a trail chain (c.hill, from a hill-walks.json line). A chunk of hill park has few residents and its trails
+// are short pieces, so at the promenade weight its share came to about 7 walkers over the 500 m chunk at 20 h (1 within 80 m).
+// ESTIMATED (no visitor counts)
+export const HILL_K = 3;
 export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 5, 5, 4.5, 3.5, 2.5, 1.5, 1.2, 1, 1], ATTR_WE = 1.2, ATTR_FADE = 300;
 // the attraction weight (0..1) at world (x, z); O: the manifest origin
 export function attrW(x, z, O) {
   let w = 0;
-  for (const [, la, lo, r] of ATTR_WALKS) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  for (const [, la, lo, r] of [...ATTR_WALKS, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
   return w > 0 ? w : 0;
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
@@ -107,7 +117,8 @@ export function promChains(lines, tx, tz, cs, ok, y) {
           const m = cur.length >> 2 << 1, mx = cur[m], mz = cur[m + 1];
           if (Math.floor(mx / cs) === tx && Math.floor(mz / cs) === tz) {
             const u = [0]; for (let i = 2; i < cur.length; i += 2) u.push(u.at(-1) + Math.hypot(cur[i] - cur[i - 2], cur[i + 1] - cur[i - 1]));
-            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz });
+            // [BLDG-B] hill: a trail of public/props/hill-walks.json (HILL_K)
+            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}) });
           }
         }
         cur = []; cl = 0;

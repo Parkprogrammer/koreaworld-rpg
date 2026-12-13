@@ -1,0 +1,59 @@
+#!/usr/bin/env node
+// [BLDG-B] City hill park trail lines (public/props/hill-walks.json): npc.js walks them as promenade chains (public/npc/regional-crowd.js
+//   promChains, HILL_WALKS) and public/props/promenades.js lights them (lamps only, kind 'hill': no rails or benches). ESTIMATED lines.
+// Input: raw/osm/hill-walks-korea.json (scripts/fetch-osm-hill-walks.mjs, OSM ODbL foot paths and steps), the national road and
+//   building tiles (scripts/lib/korea-cells.mjs cellOf). Gap why: the regional road data has few of a hill park's trails (Yudalsan:
+//   none within 150 m of yd1), so its trails had no walkers and no lamps (gpu-a shots-1214-y).
+// Lines: each OSM way (longest first) sampled every STEP m; a sample is dropped when it is outside the area circle, inside a building,
+//   1 m or less from a carriageway (class <= 5, bridges aside), or within DUP m of a sample already taken (overlapping ways); the
+//   line is cut there. Runs of MINLEN m or more are kept, simplified at SIMP m. water: +1 for every line (props on the right of the way, the lane offsets of
+//   promChains are about the line). Lamp and walker spots: the rules of promenades.js and npc.js at run time.
+//   node scripts/bake-hill-walks.mjs [--check]   (skipped without the raw file)
+import fs from 'node:fs';
+import path from 'node:path';
+import { xz, cellOf, inPoly, segD } from './lib/korea-cells.mjs';
+
+const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/hill-walks-korea.json'), OUT = path.join(ROOT, 'public/props/hill-walks.json'), CHECK = process.argv.includes('--check');
+if (!fs.existsSync(RAW)) { console.log('[hill-walks] no raw/osm/hill-walks-korea.json (skipped)'); process.exit(0); }
+const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
+const STEP = 4, DUP = 3, MINLEN = 20, r1 = v => Math.round(v * 10) / 10;
+const cells = new Map(), cellAt = (x, z) => { const tx = Math.floor(x / 500), tz = Math.floor(z / 500), k = tx + ',' + tz; if (!cells.has(k)) cells.set(k, cellOf(tx, tz)); return cells.get(k); };
+const blocked = (x, z) => {
+  for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+    const c = cellAt(x + a * 40, z + b * 40);
+    if (c.b.some(P => inPoly(x, z, P))) return true;
+    for (const [hw, Q, rc, br] of c.r) if (rc <= 5 && !br) for (let i = 0; i + 3 < Q.length; i += 2) if (segD(x, z, Q[i], Q[i + 1], Q[i + 2], Q[i + 3]) < hw + 1) return true;
+  }
+  return false;
+};
+// Douglas-Peucker at SIMP m (the samples of a straight stretch collapse to its ends)
+const SIMP = 0.5, simp = P => { if (P.length < 3) return P; const keep = new Uint8Array(P.length); keep[0] = keep[P.length - 1] = 1; const st = [[0, P.length - 1]];
+  while (st.length) { const [i, j] = st.pop(); let m = -1, d = SIMP; for (let k = i + 1; k < j; k++) { const v = segD(P[k][0], P[k][1], P[i][0], P[i][1], P[j][0], P[j][1]); if (v > d) { d = v; m = k; } } if (m > 0) { keep[m] = 1; st.push([i, m], [m, j]); } }
+  return P.filter((p, i) => keep[i]); };
+const len = g => g.slice(1).reduce((a, q, i) => a + Math.hypot(q[0] - g[i][0], q[1] - g[i][1]), 0);
+const walks = [], st = {};
+for (const [id, la, lo, rad] of J.areas) {
+  const [cx, cz] = xz(lo, la), taken = new Map(), tk = (x, z) => Math.floor(x / 8) + ',' + Math.floor(z / 8);
+  const near = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [px, pz] of taken.get((Math.floor(x / 8) + a) + ',' + (Math.floor(z / 8) + b)) || []) if (Math.hypot(px - x, pz - z) < DUP) return true; return false; };
+  const ways = J.walks.map(w => ({ ...w, P: w.g.map(([o, a]) => xz(o, a)) })).sort((p, q) => len(q.P) - len(p.P) || (p.id < q.id ? -1 : 1));
+  const paths = [], s0 = { ways: ways.length, cut: 0 };
+  for (const w of ways) {
+    let run = [];
+    const flush = () => { if (run.length >= 2 && len(run) >= MINLEN) paths.push(simp(run).flatMap(([x, z]) => [r1(x), r1(z)])); run = []; };
+    const smp = [];
+    for (let i = 1; i < w.P.length; i++) {
+      const [ax, az] = w.P[i - 1], [bx, bz] = w.P[i], L = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(L / STEP));
+      for (let k = i === 1 ? 0 : 1; k <= n; k++) smp.push([ax + (bx - ax) * k / n, az + (bz - az) * k / n]);
+    }
+    const ok = smp.map(([x, z]) => Math.hypot(x - cx, z - cz) <= rad && !blocked(x, z) && !near(x, z));
+    smp.forEach((p, i) => { if (ok[i]) run.push(p); else { s0.cut++; flush(); } });
+    flush();
+    for (const [x, z] of smp.filter((p, i) => ok[i])) { const k = tk(x, z); (taken.get(k) || taken.set(k, []).get(k)).push([x, z]); }
+  }
+  walks.push({ id: 'hill-' + id, paths, water: paths.map(() => 1) });
+  st[id] = { ...s0, lines: paths.length, m: Math.round(paths.reduce((a, p) => { let l = 0; for (let i = 2; i + 1 < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return a + l; }, 0)) };
+}
+const out = JSON.stringify({ version: 1, estimated: true, source: 'OpenStreetMap contributors (ODbL), ' + (J.timestamp || ''), walks });
+console.log('[hill-walks]', JSON.stringify(st));
+if (CHECK) { const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (cur !== out) { console.log('[hill-walks] hill-walks.json differs from the bake'); process.exit(1); } console.log('[hill-walks] check ok'); }
+else { fs.writeFileSync(OUT, out); console.log('[hill-walks] ->', path.relative(ROOT, OUT), out.length, 'bytes'); }
