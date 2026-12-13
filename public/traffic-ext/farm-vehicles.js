@@ -6,6 +6,16 @@
 // THREE here is src/three-ns.js (picked exports, no InstancedBufferAttribute): a BufferAttribute flagged as instanced is the same thing to the renderer
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, cos, atan2, floor, min, max, PI } = Math;
+// 농사철: 움직이는 트랙터 비율을 달마다(1~12월). 봄 밭갈이와 모내기(4~6월), 가을 수확(9~11월)에 가장 많고 한겨울은 드묾. 비, 눈이
+// 오면 밭일을 쉼. 추정 비율(농작업 일정의 일반적인 철, 달별 농기계 운행 자료 없음). __game.month(1~12)로 고정 가능
+export const FARM_MONTH = [0.15, 0.15, 0.5, 0.9, 1, 0.8, 0.5, 0.5, 0.8, 1, 0.8, 0.3];
+export function farmWork(mon, mode) {
+  if (mode === 'rain' || mode === 'snow') return 0;
+  return FARM_MONTH[((mon - 1) % 12 + 12) % 12] ?? 1;
+}
+const kstMonth = () => new Date(Date.now() + 9 * 3600e3).getUTCMonth() + 1;
+// 경로마다 고정된 몫(ph 0..96 황금비 섞기): 철 비율 f보다 작으면 그 경로 트랙터가 나옴
+export const farmPick = ph => (ph * 0.6180339887) % 1;
 
 // 상자(가운데 x, 바닥 y, 가운데 z, 크기, 색, 부분)
 function box(G, x, y, z, sx, sy, sz, col, part) {
@@ -116,8 +126,10 @@ export function createFarmVehicles({ THREE, scene, assetUrl }) {
     const put = (x, y, z, yaw, k, h) => { Q.setFromAxisAngle(Y, yaw); V.set(x, y, z); M.compose(V, Q, Sc); mesh.setMatrixAt(n, M); kindA.setX(n, k); const c = COL[k][h & 3]; mesh.instanceColor.setXYZ(n, c[0], c[1], c[2]); n++; };
     for (const [, x, z, yaw, k, i, y] of parked) put(x, y, z, yaw, k, i * 7 + floor(x));
     let nm = 0;
-    // 낮에만 움직이는 트랙터
-    if (tod !== 'night') for (const r of movers) {
+    // 낮에만 움직이는 트랙터, 농사철 비율(farmWork)만큼
+    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode);
+    if (tod !== 'night' && fw > 0) for (const r of movers) {
+      if (farmPick(r.ph) >= fw) continue;
       const [x, z, yaw] = along(r, t0), y = ground(x, z); if (y === null || hypot(x - P.x, z - P.z) > 900) continue;
       put(x, y + sin(t0 * 9 + r.ph) * 0.015, z, yaw, 0, r.ph); nm++;
     }

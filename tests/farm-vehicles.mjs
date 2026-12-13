@@ -45,7 +45,7 @@ globalThis.fetch = async url => {
 };
 const r0 = routes.find(q => q.length > 20), [px, pz] = r0[Math.floor(r0.length / 2)];
 let terrain = false;
-globalThis.__game = { streamer: { hasTerrainAt: () => terrain }, heightAt: () => 12, coverAt: () => 0 };
+globalThis.__game = { month: 5, streamer: { hasTerrainAt: () => terrain }, heightAt: () => 12, coverAt: () => 0 };
 const scene = new THREE.Scene(), { createHanWater } = await import('../public/hanriver/han-water.js'), hw = createHanWater({ THREE, scene, assetUrl: p => p });
 for (let k = 0; k < 30 && !globalThis.__game.farmVehicles; k++) await new Promise(r => setTimeout(r, 20));
 const fv = globalThis.__game.farmVehicles; assert.ok(fv, 'farm vehicles loaded through han-water.js');
