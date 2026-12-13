@@ -6,13 +6,44 @@ const LS = 'seoulworld-rpg.share.v1';
 const TAG = '#KOOP';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
-const en = () => !!window.__i18n?.on;
+const en = () => typeof window !== 'undefined' && !!window.__i18n?.on;
 // 이미지에 굽는 글자와 올릴 문구는 화면 번역(DOM)을 거치지 않으므로 언어를 직접 고른다
 const L = () => en()
   ? { sub: 'Korea built from open public data, in your browser' }
   : { sub: '공공데이터로 만든 대한민국 오픈월드, 브라우저에서 바로' };
 
+export function clampStars(n) {
+  const v = Math.round(Number(n));
+  return Number.isFinite(v) ? Math.max(0, Math.min(5, v)) : 0;
+}
+
+export function composeDims(sw, sh) {
+  const w0 = Number.isFinite(sw) && sw > 0 ? sw : 1200;
+  const h0 = Number.isFinite(sh) && sh > 0 ? sh : 675;
+  const W = Math.max(1, Math.min(1600, Math.round(w0)));
+  const H = Math.max(1, Math.round(h0 * W / w0));
+  return { W, H };
+}
+
+export function buildShareUrl(baseUrl = URL0, { lat, lon, label } = {}) {
+  const base = typeof baseUrl === 'string' && baseUrl ? baseUrl : URL0;
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return base;
+  const clat = Math.max(-85, Math.min(85, lat));
+  const clon = Math.max(-180, Math.min(180, lon));
+  try {
+    const u = new URL(base);
+    u.searchParams.set('lat', clat.toFixed(5));
+    u.searchParams.set('lon', clon.toFixed(5));
+    const clean = typeof label === 'string' ? label.replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 80) : '';
+    if (clean) u.searchParams.set('label', clean);
+    return u.toString();
+  } catch {
+    return base;
+  }
+}
+
 let el = null;
+let activeClose = null;
 
 function css() {
   if (document.getElementById('koop-share-css')) return;
@@ -48,18 +79,20 @@ function lines(ctx, text, maxW, maxL) {
 
 // 화면 사진 아래에 띠를 붙여 장소, 별점, 후기, 게임 주소를 굽는다
 function compose(src, { where, review, stars, withText }) {
-  const W = Math.min(1600, src.width), H = Math.round(src.height * W / src.width), l = L();
+  const { W, H } = composeDims(src?.width, src?.height), l = L();
   const s = W / 1200, pad = 36 * s, band = withText ? Math.round((review ? 210 : 140) * s) : Math.round(92 * s);
+  const stCount = clampStars(stars);
   const c = document.createElement('canvas'); c.width = W; c.height = H + band;
   const g = c.getContext('2d');
-  g.drawImage(src, 0, 0, W, H);
+  if (src && src.width > 0 && src.height > 0) g.drawImage(src, 0, 0, W, H);
+  else { g.fillStyle = '#0f172a'; g.fillRect(0, 0, W, H); }
   g.fillStyle = '#0b1019'; g.fillRect(0, H, W, band);
   const F = (w, px) => `${w} ${Math.round(px * s)}px system-ui, "Noto Sans KR", "Apple SD Gothic Neo", sans-serif`;
   let y = H + pad;
   g.textBaseline = 'top';
   if (withText) {
     g.fillStyle = '#fbbf24'; g.font = F(700, 26);
-    const st = stars ? '★'.repeat(stars) + '☆'.repeat(5 - stars) : '';
+    const st = stCount ? '★'.repeat(stCount) + '☆'.repeat(5 - stCount) : '';
     const place = where ? '\u{1F4CD} ' + where : '';
     g.fillText(st, pad, y); const sw = st ? g.measureText(st + '  ').width : 0;
     g.fillStyle = '#e2e8f0'; g.font = F(600, 24); g.fillText(place, pad + sw, y + 2 * s);
@@ -77,17 +110,19 @@ function compose(src, { where, review, stars, withText }) {
   return c;
 }
 
-export function openShare({ shot, where = '', toast = () => {}, onClose } = {}) {
+export function openShare({ shot, where = '', lat, lon, toast = () => {}, onClose } = {}) {
   if (!shot) return;
+  activeClose?.();
   css(); el?.remove();
   const D = document, saved = (() => { try { return JSON.parse(localStorage.getItem(LS)) || {}; } catch { return {}; } })();
-  let stars = saved.stars || 0, blob = null, url = '', withText = saved.wt !== 0, busy = 0;
+  const shareUrl = buildShareUrl(URL0, { lat, lon, label: where });
+  let stars = clampStars(saved.stars), blob = null, url = '', withText = saved.wt !== 0, busy = 0, closed = false;
   const name = 'KO-OP_' + new Date().toISOString().slice(0, 19).replace(/[-:T]/g, '') + '.png';
-  el = D.createElement('div'); el.id = 'koop-share'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', '공유하기');
+  el = D.createElement('div'); el.id = 'koop-share'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-modal', 'true'); el.setAttribute('aria-label', '공유하기');
   el.innerHTML = `<div class="ks-box"><button class="ks-x" data-a="x" aria-label="닫기">✕</button><h3>\u{1F517} 이 장면 공유하기</h3>
 <img alt="공유할 사진 미리보기">
 <textarea maxlength="120" placeholder="한 줄 후기를 남겨 보세요 (선택, 120자)"></textarea>
-<div class="ks-row ks-stars" aria-label="별점">${[1, 2, 3, 4, 5].map(i => `<button data-s="${i}" aria-label="${i}">★</button>`).join('')}
+<div class="ks-row ks-stars" aria-label="별점">${[1, 2, 3, 4, 5].map(i => `<button data-s="${i}" aria-label="${i}" aria-pressed="false">★</button>`).join('')}
 <label style="margin-left:auto"><input type="checkbox" data-a="wt"${withText ? ' checked' : ''}> 사진에 후기와 장소 넣기</label></div>
 <div class="ks-row ks-act">
 <button class="pri" data-a="share">\u{1F4E4} 공유하기</button><button data-a="xcom">X에 올리기</button><button data-a="threads">Threads에 올리기</button>
@@ -96,29 +131,45 @@ export function openShare({ shot, where = '', toast = () => {}, onClose } = {}) 
   D.body.appendChild(el);
   const img = el.querySelector('img'), ta = el.querySelector('textarea');
   ta.value = saved.last || '';
-  const paintStars = () => el.querySelectorAll('[data-s]').forEach(b => b.classList.toggle('on', +b.dataset.s <= stars));
+  const paintStars = () => el.querySelectorAll('[data-s]').forEach(b => {
+    const on = +b.dataset.s <= stars;
+    b.classList.toggle('on', on);
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  });
   const text = () => {
     const r = ta.value.trim(), st = stars ? '★'.repeat(stars) + ' ' : '';
     const head = r ? st + r : (en() ? st + 'Walking around Korea rebuilt from open public data' : st + '공공데이터로 다시 만든 대한민국을 걸어 다니는 중');
     return head + (where ? '\n\u{1F4CD} ' + where : '') + '\n' + TAG;
   };
   const render = () => new Promise(res => {
-    compose(shot, { where, review: ta.value.trim(), stars, withText }).toBlob(b => {
-      blob = b; if (url) URL.revokeObjectURL(url); url = b ? URL.createObjectURL(b) : ''; img.src = url; res(b);
+    const c = compose(shot, { where, review: ta.value.trim(), stars, withText });
+    c.toBlob(b => {
+      if (closed) { c.width = c.height = 0; res(null); return; }
+      blob = b; if (url) URL.revokeObjectURL(url); url = b ? URL.createObjectURL(b) : ''; img.src = url;
+      c.width = c.height = 0; res(b);
     }, 'image/png');
   });
   let tm = 0; const later = () => { clearTimeout(tm); tm = setTimeout(render, 250); };
   const remember = () => { try { localStorage.setItem(LS, JSON.stringify({ stars, wt: withText ? 1 : 0, last: ta.value.trim(), n: (saved.n || 0) + 1 })); } catch {} };
   const download = () => { const a = D.createElement('a'); a.href = url; a.download = name; a.click(); };
-  const copy = async () => { try { await navigator.clipboard.writeText(text() + '\n' + URL0); return 1; } catch { return 0; } };
-  const close = () => { clearTimeout(tm); el?.remove(); el = null; if (url) setTimeout(() => URL.revokeObjectURL(url), 4e3); D.removeEventListener('keydown', onKey, true); onClose?.(); };
+  const copy = async () => { try { await navigator.clipboard.writeText(text() + '\n' + shareUrl); return 1; } catch { return 0; } };
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    if (activeClose === close) activeClose = null;
+    clearTimeout(tm); el?.remove(); el = null;
+    const oldUrl = url; url = '';
+    if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 4e3);
+    D.removeEventListener('keydown', onKey, true); onClose?.();
+  };
+  activeClose = close;
   const onKey = e => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } else if (e.target === ta) e.stopPropagation(); };
   D.addEventListener('keydown', onKey, true);
   ta.addEventListener('keydown', e => e.stopPropagation());
   ta.addEventListener('input', later);
   el.addEventListener('click', async e => {
     if (e.target === el) return close();
-    const sb = e.target.closest('[data-s]'); if (sb) { stars = +sb.dataset.s === stars ? 0 : +sb.dataset.s; paintStars(); return later(); }
+    const sb = e.target.closest('[data-s]'); if (sb) { stars = +sb.dataset.s === stars ? 0 : clampStars(sb.dataset.s); paintStars(); return later(); }
     const a = e.target.closest('[data-a]')?.dataset.a; if (!a || busy) return;
     if (a === 'x') return close();
     if (a === 'wt') { withText = e.target.checked; return later(); }
@@ -128,12 +179,12 @@ export function openShare({ shot, where = '', toast = () => {}, onClose } = {}) 
       if (!blob) return toast('사진을 만들지 못했습니다');
       if (a === 'share') {
         const f = new File([blob], name, { type: 'image/png' });
-        if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], text: text() + '\n' + URL0 }).catch(() => {}); return; }
+        if (navigator.canShare?.({ files: [f] })) { await navigator.share({ files: [f], text: text() + '\n' + shareUrl }).catch(() => {}); return; }
         download(); toast(await copy() ? '사진을 저장하고 문구를 복사했습니다. 올릴 곳에 붙여 넣으세요' : '사진을 저장했습니다');
       } else if (a === 'xcom' || a === 'threads') {
         download(); await copy();
         const q = encodeURIComponent(text());
-        open(a === 'xcom' ? `https://x.com/intent/post?text=${q}&url=${encodeURIComponent(URL0)}` : `https://www.threads.net/intent/post?text=${encodeURIComponent(text() + '\n' + URL0)}`, '_blank', 'noopener');
+        open(a === 'xcom' ? `https://x.com/intent/post?text=${q}&url=${encodeURIComponent(shareUrl)}` : `https://www.threads.net/intent/post?text=${encodeURIComponent(text() + '\n' + shareUrl)}`, '_blank', 'noopener');
         toast('사진을 저장했습니다. 새 창의 글에 사진을 붙여 올리세요');
       } else if (a === 'save') { download(); toast('\u{1F4F8} ' + name + ' 저장'); }
       else if (a === 'copy') toast(await copy() ? '문구를 복사했습니다' : '복사하지 못했습니다');
@@ -144,5 +195,5 @@ export function openShare({ shot, where = '', toast = () => {}, onClose } = {}) 
     } finally { busy = 0; }
   });
   paintStars(); render();
-  return { close, text, compose: () => compose(shot, { where, review: ta.value.trim(), stars, withText }) };
+  return { close, text, url: shareUrl, compose: () => compose(shot, { where, review: ta.value.trim(), stars, withText }) };
 }

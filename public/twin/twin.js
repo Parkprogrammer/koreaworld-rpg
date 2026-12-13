@@ -24,8 +24,8 @@ const TYPE_L = { 'held-out': ['맞추지 않은 자료로 검증', 'held out'], 
 
 let srcP = null, valP = null;
 const getJ = u => fetch(U(u)).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
-const sources = () => (srcP ||= getJ('data/twin/sources.json'));
-const validation = () => (valP ||= getJ('data/twin/validation.json'));
+const sources = () => (srcP ||= getJ('data/twin/sources.json').catch(e => { srcP = null; throw e; }));
+const validation = () => (valP ||= getJ('data/twin/validation.json').catch(e => { valP = null; throw e; }));
 
 export function createTwin(G = G0()) {
   if (!D.querySelector('link[data-twin]')) { const css = D.createElement('link'); css.rel = 'stylesheet'; css.href = U('twin/twin.css'); css.dataset.twin = '1'; D.head.appendChild(css); }
@@ -36,8 +36,18 @@ export function createTwin(G = G0()) {
   D.body.appendChild(win);
 
   const origin = () => G?.manifest?.origin || { lat: 37.5665, lon: 126.978, kx: 88237.38, kz: 110950 };
-  const pos = () => G?.st?.pos ? { x: G.st.pos.x, z: G.st.pos.z } : { x: 0, z: 0 };
-  const llAt = (x, z) => { const O = origin(); return [O.lat - z / O.kz, O.lon + x / O.kx]; };
+  const pos = () => {
+    const p = G?.st?.pos;
+    return { x: Number.isFinite(p?.x) ? p.x : 0, z: Number.isFinite(p?.z) ? p.z : 0 };
+  };
+  const llAt = (x, z) => {
+    const O = origin();
+    const kx = Number.isFinite(O.kx) && O.kx !== 0 ? O.kx : 88237.38;
+    const kz = Number.isFinite(O.kz) && O.kz !== 0 ? O.kz : 110950;
+    const lat = (Number.isFinite(O.lat) ? O.lat : 37.5665) - (Number.isFinite(z) ? z : 0) / kz;
+    const lon = (Number.isFinite(O.lon) ? O.lon : 126.978) + (Number.isFinite(x) ? x : 0) / kx;
+    return [Math.max(-85, Math.min(85, lat)), Math.max(-180, Math.min(180, lon))];
+  };
   const here = () => { const p = pos(); return llAt(p.x, p.z); };
 
   // ---- live data ----
@@ -98,7 +108,14 @@ export function createTwin(G = G0()) {
   function loadChunk(tx, tz) {
     const k = tx + ',' + tz, meta = G?.manifest?.chunks?.[k];
     if (!meta) return Promise.resolve(null);
-    if (!chunkCache.has(k)) { chunkCache.set(k, fetch(chunkUrl(meta.file)).then(r => { if (!r.ok) throw new Error('chunk ' + r.status); return r.arrayBuffer(); }).then(core.decodeChunk)); if (chunkCache.size > 6) chunkCache.delete(chunkCache.keys().next().value); }
+    if (!chunkCache.has(k)) {
+      const p = fetch(chunkUrl(meta.file))
+        .then(r => { if (!r.ok) throw new Error('chunk ' + r.status); return r.arrayBuffer(); })
+        .then(core.decodeChunk)
+        .catch(e => { chunkCache.delete(k); throw e; });
+      chunkCache.set(k, p);
+      if (chunkCache.size > 6) chunkCache.delete(chunkCache.keys().next().value);
+    }
     return chunkCache.get(k);
   }
   async function pickHere() {
@@ -126,8 +143,8 @@ export function createTwin(G = G0()) {
   function highlight(b) {
     const THREE = G?.THREE, scene = G?.scene;
     if (hl) { scene?.remove(hl); hl.geometry.dispose(); hl.material.dispose(); hl = null; }
-    if (!b || !THREE || !scene) return;
-    const p = b.pts, n = p.length / 2, arr = new Float32Array(n * 6);
+    if (!b?.pts || b.pts.length < 4 || !THREE || !scene) return;
+    const p = b.pts, n = Math.floor(p.length / 2), arr = new Float32Array(n * 6);
     let gy = 0; try { gy = G.heightAt?.(p[0], p[1]) ?? 0; } catch {}
     for (let i = 0; i < n; i++) for (let k = 0; k < 2; k++) { const o = (i * 2 + k) * 3; arr[o] = p[i * 2]; arr[o + 1] = gy + (k ? b.h + 0.4 : 0.3); arr[o + 2] = p[i * 2 + 1]; }
     const idx = []; for (let i = 0; i < n; i++) { const j = (i + 1) % n; idx.push(i * 2, j * 2, i * 2 + 1, j * 2 + 1, i * 2, i * 2 + 1); }
@@ -305,17 +322,30 @@ export function createTwin(G = G0()) {
     else if (a === 'valjson') validation().then(v => download('koop-twin-validation.json', v));
   });
   // Re-render in the other language when the player switches it.
-  new MutationObserver(() => open && render()).observe(D.documentElement, { attributes: true, attributeFilter: ['lang'] });
-  addEventListener('keydown', e => {
+  const langObs = new MutationObserver(() => open && render());
+  langObs.observe(D.documentElement, { attributes: true, attributeFilter: ['lang'] });
+  const onKey = e => {
     if (D.activeElement && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName) && D.activeElement.type !== 'checkbox') return;
     if (e.code === 'KeyT' && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); e.stopImmediatePropagation(); if (!e.repeat) open ? hide() : show(); }
     else if (open && e.code === 'Escape') { e.stopImmediatePropagation(); hide(); }
-  }, true);
-  D.addEventListener('click', e => { if (e.target.closest?.('[data-sim="twin"]')) setTimeout(() => show(), 0); }, true);
+  };
+  const onDocClick = e => { if (e.target.closest?.('[data-sim="twin"]')) setTimeout(() => show(), 0); };
+  addEventListener('keydown', onKey, true);
+  D.addEventListener('click', onDocClick, true);
   G?.ensureUi?.().then(u => { u.addBusy?.(() => open); u.addHelp?.('🛰️ 디지털 트윈', [['실제 날씨, 대기질, 해 위치와 맞추기, 건물 출처, 공식 통계 검증', 'Shift+T']]); }, () => {});
 
+  function dispose() {
+    hide();
+    clearInterval(autoT); autoT = 0;
+    langObs.disconnect();
+    removeEventListener('keydown', onKey, true);
+    D.removeEventListener('click', onDocClick, true);
+    chunkCache.clear();
+    win.remove();
+  }
+
   const api = {
-    open: show, close: hide, get isOpen() { return open; },
+    open: show, close: hide, dispose, get isOpen() { return open; },
     live, sun: sunNow, syncSky, autoSync, here: refreshHere, exportChunk, validation, sources, core,
   };
   if (G) G.twin = api;
