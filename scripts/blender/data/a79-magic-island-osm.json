@@ -9,13 +9,15 @@
  "provenance": {
   "source": "OpenStreetMap contributors (ODbL 1.0), Overpass API query 2026-12-11, bbox 37.5068,127.0975,37.5112,127.1030",
   "ways": {
+   "southVillage": "w714737953, OSM South Korea extract 2026-12-13",
    "bridgeDeck": "w714737993 man_made=bridge",
    "bridgeLine": "w72098102 매직아일랜드 연결다리",
    "monorail": "w351408690 월드모노레일 bridge=yes layer=2"
   },
-  "excluded": "w714737953 castle footprint (A46 magic-castle hero); n13686835406 혜성특급 (indoor coaster, no outdoor geometry evidence)"
+  "excluded": "w714737958 castle footprint (A46 magic-castle hero); n13686835406 혜성특급 (indoor coaster, no outdoor geometry evidence)"
  },
- "estimated": "Building heights, ride heights/frames, Atlantis track path, bridge deck and monorail beam heights are NOT in OSM; generator values are visual estimates (approxDims).",
+ "estimated": "Building heights, ride heights/frames, Atlantis dome, bridge deck and monorail beam heights are NOT in OSM; generator values are visual estimates (approxDims).",
+ "southVillage": [[15.17, 81.23], [20.67, 91.0], [22.73, 89.85], [25.6, 94.95], [35.35, 89.49], [38.33, 94.78], [52.19, 87.03], [51.11, 85.1], [55.1, 82.68], [50.64, 75.61], [61.21, 69.47], [55.9, 60.02], [49.41, 63.64], [45.81, 57.24], [18.07, 72.75], [21.0, 77.96]],
  "buildings": [
   {
    "osm": "w714737954",

@@ -1,8 +1,8 @@
 {
- "generated": "2026-12-13T13:43:35.016Z",
+ "generated": "2026-12-13T14:29:38.457Z",
  "source": "public/chunks",
  "chunks": 2624,
- "buildings": 660526,
+ "buildings": 660524,
  "roads": 193158,
  "signs": 386436,
  "buildingOverlap": 0,
@@ -1539,7 +1539,7 @@
     ]
    },
    {
-    "building": 619211,
+    "building": 619209,
     "chunk": "25,19",
     "roadChunk": "25,19",
     "roadIdx": 32,
@@ -1551,7 +1551,7 @@
     ]
    },
    {
-    "building": 619382,
+    "building": 619380,
     "chunk": "26,20",
     "roadChunk": "26,20",
     "roadIdx": 72,
@@ -1563,7 +1563,7 @@
     ]
    },
    {
-    "building": 626177,
+    "building": 626175,
     "chunk": "28,14",
     "roadChunk": "29,14",
     "roadIdx": 0,
@@ -1575,7 +1575,7 @@
     ]
    },
    {
-    "building": 626177,
+    "building": 626175,
     "chunk": "28,14",
     "roadChunk": "29,14",
     "roadIdx": 1,
@@ -1587,7 +1587,7 @@
     ]
    },
    {
-    "building": 626177,
+    "building": 626175,
     "chunk": "28,14",
     "roadChunk": "29,14",
     "roadIdx": 12,
@@ -1599,7 +1599,7 @@
     ]
    },
    {
-    "building": 639384,
+    "building": 639382,
     "chunk": "24,4",
     "roadChunk": "24,4",
     "roadIdx": 3,
@@ -1611,7 +1611,7 @@
     ]
    },
    {
-    "building": 649222,
+    "building": 649220,
     "chunk": "30,-1",
     "roadChunk": "30,-1",
     "roadIdx": 15,
@@ -1623,7 +1623,7 @@
     ]
    },
    {
-    "building": 649426,
+    "building": 649424,
     "chunk": "30,0",
     "roadChunk": "30,0",
     "roadIdx": 39,

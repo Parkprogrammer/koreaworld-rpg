@@ -2,12 +2,12 @@
 scripts/blender/gen_a46_magic_castle.py -- Blender 4.0.2 Headless Hero Landmark Generator (MIT License)
 
 A46 Songpa-gu Jamsil Lotte World Magic Island Magic Castle
-(송파구 잠실 롯데월드 매직아일랜드 매직캐슬, 37.508502, 127.100283)
+(송파구 잠실 롯데월드 매직아일랜드 매직캐슬, 37.5088896, 127.1000098)
 Zero-JS GLB Hero Asset (`public/models/heroes/magic-castle.glb`) loaded via A25 GLTFLoader (`+0 B JS`),
 paired with `farShapes["magic-castle"]` in `public/data/landmarks-meta.json` (`far: true`, `+0` DC).
 
-Architecture (local Three.js frame rotated by ry = +0.5236 rad matching exact OSM footprint
-c_21_12 #34 on Seokchon Lake West Lake artificial island; -Z faces NNW toward Lotte World Adventure
+Architecture (local Three.js frame rotated by ry = +0.5236 rad facing the OSM bridge approach
+w714737958 on Seokchon Lake West Lake artificial island; -Z faces NNW toward Lotte World Adventure
 bridge and Lotte World Tower, +Z faces SSE overlooking Seokchon Lake):
   - Deep Rusticated Granite Seawall Foundation & Terrace Plinth (y = -6.20..+2.10 m):
       Extends down to y = -6.20 m (below Seokchon Lake water level) so zero floating on sloped island
