@@ -2116,7 +2116,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
             if (dot < .92 || o.ref.edge !== ag.edge || ag.lane === o.ref.lane || ag.swT > 0 ||
                 Mabs(laneOffset(ag.edge, ag.lane, ag.wid, om[0]) - o.ref.lo) > lim) continue;
           }
-        } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > (ag.wid + PCB.wid) * 0.5 - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;
+        } else if (lat > lim || along > look + o.r || o.kind === 3 && (-Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz < -0.5 && lat > ag.wid * 0.5 + pR - 0.4 || aheadOfPlayer(x, z, tx, tz) || ag.blockT > 5 && lat > ag.wid * 0.5 + 1.3)) continue;
         // (마주 오는 플레이어 차가 옆 차로로 비켜 있으면 막힌 것으로 보지 않는다: 서서 기다리다 그쪽으로 비켜 가며 들이받았다.)
         // (플레이어 차 때문에 5초 넘게 섰는데 그 차가 내 앞길 정면이 아니라 옆으로 비켜 있으면 붙어서 지나간다. 서로 기다리는 고리를 푼다.)
         // [BLDG-B] tighter standing gap in a congestion zone at rush hour (regional.js JAM_GAP)
@@ -2381,7 +2381,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // 추월 시간이 끝나도 원래 차로가 차 있으면 빈틈이 생길 때까지 복귀를 미룬다.
       if (ag.swT <= 0 && ag.lane > 0 && !laneFree(ag, e, ag.lane)) ag.swT = 0.25;
       const out = Mabs(ag.lo - laneOffset(e, ag.lane, ag.wid, m[0])) > 1.6;
-      sp = Mmin(Mmax(sp, ag._who >= 0 && ag._whoV < 0.8 ? (out ? 4 : 0.35) : sp), 7);
+      sp = Mmin(Mmax(sp, ag._who >= 0 && ag._whoV < 0.8 && !(ag._who === 3 && ag._whoH) ? (out ? 4 : 0.35) : sp), 7);
     }
     // 차끼리는 절대 겹치지 않는다. 오래 막힌 차(교착)는 플레이어에게서 멀면 다른 곳에 다시 나타난다.
     // 서로 막는 고리(막은 차도 차에 막혀 있음)는 번호 큰 차를 치우고, 그냥 오래 막힌 차는 멀리 있을 때만 치운다.

@@ -53,13 +53,13 @@ try {
   assert.ok(!ims['traffic-light-poles'].visible && traffic.root.getObjectByName('traffic-light-poles-lo')?.visible, 'signal poles drawn through the in-view copy');
   assert.deepEqual(Object.keys(ims).sort(), expectIms, `Expected ${expectIms.length} instanced meshes`);
 
-  // 2) 4-color Seoul bus livery verification (Blue/Red on blueBus, Green/Yellow on greenBus)
+  // 2) Shared city-bus red/blue livery verification (alternating 0x165cc7 / 0xd42930 per commit 81991bfd5)
   const col = new THREE.Color();
   const hexAt = (im, i) => { im.getColorAt(i, col); return col.getHex(); };
-  assert.equal(hexAt(ims['traffic-blueBus'], 0), 0x1d56c4, 'Blue 간선 bus livery');
-  assert.equal(hexAt(ims['traffic-blueBus'], 4), 0xd92b2b, 'Red 광역 bus livery');
-  assert.equal(hexAt(ims['traffic-greenBus'], 0), 0x249642, 'Green 지선 bus livery');
-  assert.equal(hexAt(ims['traffic-greenBus'], 5), 0xf0b200, 'Yellow 순환 bus livery');
+  assert.equal(hexAt(ims['traffic-blueBus'], 0), 0x165cc7, 'Blue bus livery (even slot)');
+  assert.equal(hexAt(ims['traffic-blueBus'], 1), 0xd42930, 'Red bus livery (odd slot)');
+  assert.equal(hexAt(ims['traffic-greenBus'], 0), 0xd42930, 'Red bus livery on greenBus (even slot)');
+  assert.equal(hexAt(ims['traffic-greenBus'], 1), 0x165cc7, 'Blue bus livery on greenBus (odd slot)');
 
   // 3) Bus geometry augmented with LED board + 2 headlights + 2 taillights (5 boxes * 24 verts = +120 verts)
   const busVerts = ims['traffic-blueBus'].geometry.attributes.position.count;
