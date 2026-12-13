@@ -107,6 +107,11 @@ export function createLazy(A) {
   // a prop box on the view line (heading h, as shotClear) within SHOT_FRONT m in front of the eye
   const SHOT_FRONT = 4;
   const shotFront = (L, x, z, h) => { const fx = Ms(h), fz = -Mc(h); for (let d = .5; d <= SHOT_FRONT; d += .5) { const px = x + fx * d, pz = z + fz * d; if (L.some(b => px > b[0] && px < b[3] && pz > b[2] && pz < b[5])) return true; } return false; };
+  // [BLDG-A] V75 on a rail track or next to a viaduct pier (gpu-a shots-1214-q Daejeon 36.3313,127.4348 on the tracks, 36.33178,127.43411
+  //   under the piers 1 m away): drawn track points and piers of public/props-ext/railways.js (scene.userData.railNear, sign-extras.js)
+  //   within SHOT_RAIL m (a track's bed is 2.3 m to each side of its centre)
+  const SHOT_RAIL = 3;
+  const shotRail = (x, z) => { const R = scene.userData.railNear; return !!R && (!!R.track(x, z, SHOT_RAIL) || R.piers(x, z, SHOT_RAIL).length > 0); };
   const shotClear = (x, z, eye, h, p = 0, fov = 65) => {
     const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect), tp = Mtan(p);
     for (let k = -2; k <= 2; k++) {
@@ -233,6 +238,17 @@ export function createLazy(A) {
       const PL = shotProps(x, z, heightAt(x, z) + eye);
       if (shotStruct(PL, x, z) || shotFront(PL, x, z, ph.h)) {
         const ok = (px, pz) => !shotStruct(PL, px, pz) && !shotFront(PL, px, pz, ph.h) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
+        let free = null;
+        for (let r = 1; r <= 30 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
+          const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
+          if (ok(px, pz)) { free = { x: px, z: pz }; break; }
+        }
+        if (free) { movedOut += Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); settled = await settle(); }
+      }
+      // [BLDG-A] V75 on a track or by a pier: rings of 1 m out to 30 m, clear of tracks, piers, props, trunks, stalls and walls
+      if (shotRail(x, z)) {
+        const PR = shotProps(x, z, heightAt(x, z) + eye);
+        const ok = (px, pz) => !shotRail(px, pz) && !shotStruct(PR, px, pz) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
         let free = null;
         for (let r = 1; r <= 30 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
           const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;

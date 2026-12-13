@@ -253,6 +253,11 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     }
     return out;
   };
+  // [BLDG-A] V75 drawn track and pier spots for the shot spawn clearance (src/lazy-entry.js): every drawn segment's points (5 m apart near,
+  //   10 m far) in 20 m cells, and the piers [x, z] (Seoul and regional, bridged station gaps too); rebuilt with the mesh
+  let tG = new Map(), pierL = [];
+  const tCell = (G, x, z, v) => { const k = Math.floor(x / 20) + ',' + Math.floor(z / 20); (G.get(k) || G.set(k, []).get(k)).push(v); };
+  const gridNear = (G, x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of G.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) return s; return null; };
   const kG = new Map(), kNear = (x, z, r) => { let b = null, bd = r * r; for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of kG.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) { const d = (s[0] - x) ** 2 + (s[1] - z) ** 2; if (d < bd) { bd = d; b = s; } } return b; };
   const gnd = (x, z, y) => { const h = heightAt(x, z); return Number.isFinite(h) ? h : y; };
   const clear = () => {
@@ -270,6 +275,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
     const newProbes = [], newTrk = [], newPlat = []; kG.clear();
+    const nTG = new Map(), nPier = [];
     const P = [], N = [], C = [], A = [], I = [], W = [];
     // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
     const SL = [], slR = low ? SLEEPER_R_LOW : SLEEPER_R;
@@ -347,6 +353,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
         // 긴 조각(서울 밖은 최대 3 km)도 32 칸마다 시간을 보고 넘치면 다음 프레임으로
         if (!(i & 31) && performance.now() - sliceT > 3) yield;
         const a = S[i], b = S[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L;
+        if (a[3] != 3 && b[3] != 3) { const n = Math.max(1, Math.ceil(L / 2.5)); for (let k = 0; k < n; k++) { const f = k / n; tCell(nTG, a[0] + dx * f, a[1] + dz * f, [a[0] + dx * f, a[1] + dz * f, a[2] + (b[2] - a[2]) * f]); } }
         if (a[3] == 3 || b[3] == 3) continue; // 차량기지,역 구내처럼 여러 선로가 한 차도를 함께 건너는 곳: 실제론 지하,고가차도라 차도 위엔 그리지 않음
         const O = (s, o, dy) => [s[0] + nx * o, s[2] + dy, s[1] + nz * o];
         const road = a[3] == 2 && b[3] == 2, br = a[3] == 1 || b[3] == 1, top = road ? .05 : .3;
@@ -394,7 +401,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
           // 교각
           const g0 = gnd(a[0], a[1], a[2]);
           if (a[2] - g0 > 3 && a[4] - lastPier >= 25 && (!p.approach || approachPier(a[0],a[1]))) {
-            lastPier = a[4];
+            lastPier = a[4]; nPier.push([a[0], a[1]]);
             const col = (o0, o1, d0, d1, y0, y1, c) => {
               const ux = dx / L, uz = dz / L, Q = (o, d, y) => [a[0] + nx * o + ux * d, y, a[1] + nz * o + uz * d];
               quad(Q(o0, d0, y0), Q(o1, d0, y0), Q(o1, d0, y1), Q(o0, d0, y1), c); quad(Q(o1, d1, y0), Q(o0, d1, y0), Q(o0, d1, y1), Q(o1, d1, y1), c);
@@ -498,7 +505,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     yield; const fN = new Float32Array(N), fC = new Uint8Array(C);
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
-    clear(); probes = newProbes;
+    clear(); probes = newProbes; tG = nTG; pierL = nPier;
     if (newTrk.length && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
     trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); });
     if (I.length) {
@@ -538,6 +545,10 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     get bridged() { return { n: nBridged, pieces: bridgedPts }; },
     // [BLDG-A] V72 the sleeper mesh (null when no regional track is near)
     get sleepers() { return sleepers; },
+    // [BLDG-A] V75 a drawn track point [x, z, y] within r m of (x, z) (points 2.5 m apart along drawn segments), or null
+    trackNear(x, z, r) { return gridNear(tG, x, z, r); },
+    // [BLDG-A] V75 drawn piers [x, z] within r m of (x, z)
+    piersNear(x, z, r) { return pierL.filter(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r); },
     update(px, pz) {
       lp = [px, pz]; TR?.setPlayer(px, pz);
       if (!D) return;
