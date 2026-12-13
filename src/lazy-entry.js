@@ -3,7 +3,7 @@ import * as FleetModels from './fleet/models.js';
 import { loadFleetPack, loadFleetFull } from './fleet/models.js';
 import { steerRoad } from './fleet/handling.js';
 import { fleetBrake, fleetNight } from './fleet/exterior.js';
-import { createRooftopProps } from './props/rooftop-props.js';
+import { createRooftopProps, loadRooftopProps } from './props/rooftop-props.js';
 import { createAllStreetProps } from './street-props-bundle.js';
 import { createSubwaySystem, loadSubwayMeta } from './subway.js';
 import './npc/npc.css';
@@ -17,7 +17,6 @@ import { createSearchManager, parseExternalMapInput } from './search/index.js';
 import { createTrafficManager, loadTrafficPack } from './traffic/index.js';
 import { createStreetlights } from './props/streetlights.js';
 import { createBusStops } from './props/bus-stops.js';
-import { createMountainDecks } from './props/mountain-decks.js';
 import * as THREE from './three-ns.js';
 import './community.css';
 import { fmt, segProj, getSh, mkEl, ldJ, svJ, makeGeo, colGeo, assetUrl, n3, lruG, heightAt as sHeightAt, sampleTri, bounds, nightUniform, axes } from './streamer.js';
@@ -35,6 +34,7 @@ export { createKoreaStreamer } from './korea-stream.js';
 const APP_DEPS = {
   zones: () => ({ THREE, GLTFLoader, mergeGeometries, heightAt: sHeightAt, sampleTri, assetUrl, bounds, nightUniform, disposeObject3D, warmObj, dropCpu, loadGlbGeometries, earcut }),
   weather: () => ({ THREE, SEOUL_ORIGIN: Dist.SEOUL_ORIGIN }),
+  decks: () => ({ THREE, GLTFLoader, assetUrl }),
   fleet: () => ({ THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, getFleetMeta: FleetModels.getFleetMeta, disposeObject3D, getSh, axes, fmt, makeGeo, lifeText }),
 }, appExtP = {};
 const appExt = n => (appExtP[n] ||= import(/* @vite-ignore */ new URL(`app-ext/${n}.js`, document.baseURI).href).then(m => m.default(APP_DEPS[n]())));
@@ -174,6 +174,8 @@ export function createLazy(A) {
       onToggleCar: () => toggleCar(), onActionG: triggerActionG, onToast: toast,
     })),
     rooftops: async () => {
+      // 번들 밖 본체: 산악 데크(app-ext/decks.js), 옥상 소품과 안내표지판(app-ext/rooftops.js, guide-signs.js; 자료 받기는 src/props 쪽)
+      const [{ createMountainDecks }] = await Promise.all([appExt('decks'), loadRooftopProps()]);
       R.rooftops = createRooftopProps(base); R.mountainDecks = createMountainDecks(base);
       await Promise.all([R.rooftops.readyPromise, R.mountainDecks.readyPromise]);
       R.rooftops.update(1, st.pos, env.tod); R.mountainDecks.update(1, st.pos, env.tod); return R.rooftops;
