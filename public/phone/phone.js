@@ -56,9 +56,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   let ECO = null;
   import(U('lib/kr-life-economy.js')).then(m => { ECO = m; refresh(); }, () => {});
   // 나이별 지하철 요금: 개찰구와 같은 표(city-interact.json fare.age)와 계산(lib/age-fare.js). 깃든 시민 나이로
-  let AF = null, AGE = null;
+  let AF = null, AGE = null, CIJ = null, SH = null;
   import(U('lib/age-fare.js')).then(m => { AF = m; }, () => {});
-  fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(j => { AGE = j.fare?.age || null; }, () => {});
+  import(U('lib/shop-hours.js')).then(m => { SH = m; }, () => {});
+  fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(j => { CIJ = j; AGE = j.fare?.age || null; }, () => {});
+  // 배달 앱: 지금 문 연 가게만 (가게에 들어갈 때와 같은 분류와 영업시간, lib/shop-hours.js isOpenAt). 표를 아직 못 읽었으면 모두
+  const openNow = x => { if (!SH || !CIJ) return true; const k = CIJ.shop.find(([, re]) => re && new RegExp(re, 'i').test(x.name))?.[0] || 'food'; return SH.isOpenAt(k, gameHour() ?? 12, CIJ, Date.now(), x.name + '@' + Math.round(x.x) + ',' + Math.round(x.z)); };
   const curReg = () => {
     if (!ECO) return null;
     const r = ECO.detectRegion($('where')?.textContent || '');
@@ -567,7 +570,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
           }, 'k');
         }).join('')) + note(f('foodNote', { f: won(tip) }));
       }
-      const fs = near(S.filter(x => x.c === 0), 12, 1500), tip0 = ECO && r ? ECO.calcDeliveryTip(800, r) : 3000;
+      const fs = near(S.filter(x => x.c === 0 && openNow(x)), 12, 1500), tip0 = ECO && r ? ECO.calcDeliveryTip(800, r) : 3000;
       return (fs.map(([d, x]) => { const [, e, kind] = menuOf(x.name); return row(e, x.name, `${kind}, ${dir(x)}${T.dirSfx}`, dist(d), () => { pick = x; refresh(); }); }).join('') || card(T.noShop, '')) + note(f('foodNote', { f: won(tip0) }));
     }],
     home: [() => {
