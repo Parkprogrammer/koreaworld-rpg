@@ -61,6 +61,7 @@ export function createWalking(
   const getRoofProgress = () => ({ roofs: (roofStamps ??= ldS(LSK[0])), titles: (roofTitles ??= ldS(LSK[4])), hopBest: loadHop(), tankN: (stores[LSK[2]] ||= ldS(LSK[2], 1)).length });
 
   function updateWalk(dt) {
+    dt = Mn(.1, Mx(0, Number(dt) || 0)); if (!dt) return;
     const person = getPerson();
     if (fleet.paraOpen) {
       const y0 = P.y;
@@ -86,10 +87,10 @@ export function createWalking(
     coll.push(P, .35, P.y + .5);
     const terrain = heightAt(P.x, P.z), road = coll.roadAt(P.x, P.z, P.y + .85, P.y);
     const deck = Mx(road, surfaceAt(P.x, P.z, P.y, 1.2)), roof = P.y > terrain + 1 ? coll.roofAt(P.x, P.z, P.y) : -Infinity;
-    const g = Mx(roof, deck), wasAir = !st.onGround;
+    const rawG = Mx(roof, deck), g = Number.isFinite(rawG) ? rawG : P.y, wasAir = !st.onGround;
     coyoteT = st.onGround ? .12 : Mx(0, coyoteT - dt);
     if (keys.has('Space') && (st.onGround || coyoteT > 0)) {
-      st.vy = g === roof && (coll.lastRoof?.tank || coll.lastRoof?.gw) ? 10 : coll.roofAt(P.x, P.z, P.y + 3.6) > P.y + .5 && coll.lastRoof.ledge ? 12 : 7;
+      st.vy = g === roof && (coll.lastRoof?.tank || coll.lastRoof?.gw) ? 10 : coll.roofAt(P.x, P.z, P.y + 3.6) > P.y + .5 && coll.lastRoof?.ledge ? 12 : 7;
       st.onGround = false; coyoteT = 0;
     }
     const pY = P.y; st.vy -= 20 * dt; P.y += st.vy * dt;
