@@ -486,6 +486,12 @@
    "전시 보기"
   ],
   [
+   "worship",
+   "교회|성당|사찰",
+   "🛐",
+   "둘러보기"
+  ],
+  [
    "dojo",
    "태권도|합기도|검도|유도관|주짓수|킥복싱|복싱|무에타이|격투기|(?<!다목적|국민|시민|구민|학생|종합)체육관(?!.*식당)",
    "🥋",
@@ -1147,6 +1153,10 @@
    ["대학교병원", "er"], ["대학병원", "er"], ["종합병원", "er"], ["의료원", "er"], ["응급", "er"]]
  },
  "open": {
+  "worship": [
+   6,
+   21
+  ],
   "studio": [
    10,
    20
@@ -1351,7 +1361,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1467,6 +1477,10 @@
   "acadAsk": "수강 상담 받기 (무료)",
   "acadCost": "사교육을 받는 학생의 한 달 사교육비는 평균 초등 51만, 중등 63만, 고등 79만 원이에요 (2025 초중고 사교육비 조사)",
   "dojoAsk": "수강 상담 받기 (무료)",
+  "worAsk": "안내 보기",
+  "worChurch": "주일 예배는 대개 일요일 오전 11시쯤이고, 수요일 저녁 예배를 하는 곳도 많아요. 시간은 교회마다 달라요",
+  "worCath": "주일 미사는 토요일 저녁 특전 미사와 일요일 오전에 있고, 평일 미사도 있어요. 시간은 성당마다 달라요",
+  "worTemple": "누구나 들어가 볼 수 있어요. 법당에 들어갈 때는 신발을 벗고, 조용히 둘러보세요",
   "proAsk": "무료 안내 듣기",
   "proTax": "종합소득세는 다음 해 5월에, 부가가치세는 1월과 7월에 신고해요. 월급만 받는다면 회사 연말정산으로 끝나요",
   "proReg": "부동산과 법인 등기를 맡아요. 전세나 월세 계약을 했다면 전입신고와 확정일자를 바로 받아 두세요",
@@ -1697,12 +1711,16 @@
   "sunset": 18,
   "night": 22
  },
+ "worshipAdvice": {
+   "note": "종교 시설 안내: 이름 조각 -> 문구 키(T). 흔한 모습을 적은 것이고 곳마다 다름",
+   "rows": [["성당", "worCath"], ["사찰", "worTemple"], ["교회", "worChurch"]]
+  },
  "proAdvice": {
    "note": "전문 사무소 안내: 이름 조각 -> 문구 키 (T). 종합소득세 5월, 부가세 1월 7월 신고(국세청), 전입신고와 확정일자(주택임대차보호법 3조, 3조의2), 임금채권 3년(근로기준법 49조), 대한법률구조공단 132",
    "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
   },
  "byCat": [["스튜디오", 4, "photo"], ["살롱", 4, "hair"], ["뷰티|스킨|에스테|피부", 4, "nail"], ["^(?!.*(유치원|어린이집|대학|고시원|고시텔|센터|협회|협동조합|포럼|도서관|교회|성당)).", 3, "acad"]],
- "notFood": ["gallery"],
+ "notFood": ["gallery", "worship"],
  "drive": [
   "fuel",
   "car",
@@ -1748,6 +1766,7 @@
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",
+  "worship": "교회나 성당",
   "conv": "편의점",
   "mart": "마트",
   "civic": "행정복지센터",

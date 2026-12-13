@@ -195,7 +195,7 @@ console.log('small-shops OK');
   const { weeklyDay } = await import('../public/lib/shop-hours.js');
   for (const n of ['갤러리나우', 'OO미술관', '옛생활박물관']) assert.equal(kindOf(n), 'gallery', n);
   for (const n of ['갤러리카페', '미술관옆돈가스', '쭈꾸미술관', '규수방웨딩갤러리', '갤러리아백화점']) assert.notEqual(kindOf(n), 'gallery', n);
-  assert.deepEqual(J.notFood, ['gallery']);
+  assert.ok(J.notFood.includes('gallery'));
   assert.deepEqual(hoursFor('gallery', J, Date.UTC(2026, 11, 20, 3), 'x'), [10, 18], '일요일 엶');
   const ds = [...Array(2000)].map((_, i) => weeklyDay('gallery', 'g' + i)), mon = ds.filter(d => d === 1).length / ds.length;
   assert.ok(mon > 0.6 && mon < 0.76 && ds.every(d => d === -1 || d === 0 || d === 1), 'mon ' + mon);
@@ -238,6 +238,17 @@ console.log('small-shops OK');
   const c4 = n => J.byCat.find(([w, c]) => c === 4 && new RegExp(w).test(n))?.[2];
   assert.equal(c4('라온살롱'), 'hair'); assert.equal(c4('구삼뷰티'), 'nail'); assert.equal(subKind('nail', J, '엘림스킨케어'), 'skin');
   console.log('small-shops cat4 OK');
+}
+// 교회, 성당, 사찰(worship): 6~21시 날마다, 이름에 맞는 안내(J.worshipAdvice), 음식점 간판은 식당(J.notFood)
+{
+  delete globalThis.__game;
+  for (const n of ['OO교회', 'OO동성당', 'OO사찰']) assert.equal(kindOf(n), 'worship', n);
+  assert.ok(J.notFood.includes('worship'));
+  assert.deepEqual(hoursFor('worship', J, Date.UTC(2026, 11, 20, 3), 'x'), [6, 21], '일요일');
+  const pick = n => J.worshipAdvice.rows.find(([w]) => new RegExp(w).test(n))?.[1];
+  assert.equal(pick('OO동성당'), 'worCath'); assert.equal(pick('OO교회'), 'worChurch');
+  for (const k of ['worChurch', 'worCath', 'worTemple']) assert.ok(en[J.t[k]], k);
+  console.log('small-shops worship OK');
 }
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {

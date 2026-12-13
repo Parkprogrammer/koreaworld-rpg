@@ -545,6 +545,7 @@ export async function createCityInteract(g) {
       // 태권도, 합기도 같은 도장도 같은 상담 (수강료는 추정)
       if (k === 'lotto') return lottoShop(c, link);
       if (k === 'jobs') return dayLabor(c, link);
+      if (k === 'worship') { const r = J.worshipAdvice.rows.find(([w]) => new RegExp(w).test(c.name)); return show(c.icon + ' ' + c.name, '', [[T.worAsk, null, () => { g.toast(T[r?.[1] || 'worChurch']); return true; }]], link); } // 교회, 성당, 사찰: 흔한 예배, 미사 때와 둘러보는 예절
       if (k === 'pro') { const r = J.proAdvice.rows.find(([w]) => new RegExp(w).test(c.name)); return show(c.icon + ' ' + c.name, '', [[T.proAsk, null, () => { g.toast(T[r?.[1] || 'proLaw']); return true; }]], link); } // 세무, 법무, 노무, 변호사 사무소: 이름에 맞는 안내 한 줄
       if (k === 'gallery') return show(c.icon + ' ' + c.name, '', [[T.galleryAsk, null, () => { g.toast(T.gallerySee); return true; }]], link); // 화랑, 박물관: 대개 무료, 월요일 휴관이 많음(WEEKLY)
       if (k === 'acad' || k === 'dojo' || k === 'travel' || k === 'pcfix') return show(c.icon + ' ' + c.name, '', [[T[k + 'Ask'], null, () => { g.toast(T[k + 'Cost']); return true; }]], link);
