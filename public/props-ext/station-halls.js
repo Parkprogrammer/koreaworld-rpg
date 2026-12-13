@@ -47,7 +47,7 @@ export function triangulate(F) {
   return out;
 }
 export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
-  const P = [], C = [], I = [], colls = [];
+  const P = [], C = [], I = [], colls = [], probes = [];
   const quad = (a, b, c, d, col) => { const o = P.length / 3; P.push(...a, ...b, ...c, ...d); for (let k = 0; k < 4; k++) C.push(...col); I.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   // an upright box: centre (x, z), y0 to y1, half sizes along u (ux, uz) and across
   const box = (x, z, y0, y1, hu, hv, ux, uz, col) => {
@@ -86,6 +86,7 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
     for (let i = 0; i < n; i++) { const [ax, az, bx, bz, , nx, nz] = edge(i); quad([ax + nx * .15, top - .8, az + nz * .15], [bx + nx * .15, top - .8, bz + nz * .15], [bx + nx * .15, top + .3, bz + nz * .15], [ax + nx * .15, top + .3, az + nz * .15], C_ROOF); }
     // front: glass band and mullions, canopy, columns, board
     const [ax, az, bx, bz, L, nx, nz] = edge(fi), ux = (bx - ax) / L, uz = (bz - az) / L, gf = H((ax + bx) / 2 + nx * 2, (az + bz) / 2 + nz * 2);
+    probes.push([(ax + bx) / 2 + nx * 2, (az + bz) / 2 + nz * 2, gf], [cx, cz, H(cx, cz)]);
     const gy0 = Math.max(gf + 1, mk && over ? yb : gf + 1), gy1 = under ? top - .5 : top - 1.5;
     if (gy1 > gy0 + 1) {
       quad([ax + nx * .12, gy0, az + nz * .12], [bx + nx * .12, gy0, bz + nz * .12], [bx + nx * .12, gy1, bz + nz * .12], [ax + nx * .12, gy1, az + nz * .12], C_GLASS);
@@ -133,10 +134,19 @@ export function buildHalls(THREE, halls, px, pz, heightAt, r = R) {
       for (let o = .2; o < dd - .01; o += 5) { const o1 = Math.min(dd, o + 5); quad(pt(t0, o), pt(t0, o1), pt(t1, o1), pt(t1, o), col); }
     });
   }
-  return { P, C, I, colls };
+  return { P, C, I, colls, probes };
+}
+// [BLDG-C] gpu-a shots-1215-b Yeosu Expo (ex0 90 deg, 34.7530,127.7460): the canopy, station board and columns floated about 17 m over
+//   the forecourt (board at y 28.5 to 30.1 over ground 5): the hall was built while heightAt still gave the coarse terrain (about 22.5 m
+//   there) and was only rebuilt after a 250 m move. The build keeps the ground it used at each hall (front edge point and centre); every
+//   PROBE_MS the update samples them again and rebuilds when one moved more than PROBE_DY m (the near terrain arrived)
+export const PROBE_MS = 2000, PROBE_DY = 0.5;
+export function groundMoved(probes, heightAt) {
+  for (const [x, z, h] of probes || []) { const y = heightAt(x, z), g = Number.isFinite(y) ? y : 0; if (Math.abs(g - h) > PROBE_DY) return true; }
+  return false;
 }
 export function createStationHalls({ THREE }, scene, heightAt) {
-  let D = null, mesh = null, key = '', dead = 0, colls = [], retryAt = 0;
+  let D = null, mesh = null, key = '', dead = 0, colls = [], retryAt = 0, probes = [], probeAt = 0;
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .8, metalness: .05, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
   const coll = () => window.__game?.streamer?.collider;
   const clear = () => {
@@ -149,17 +159,19 @@ export function createStationHalls({ THREE }, scene, heightAt) {
     update(px, pz) {
       if (!D || dead) return;
       // a failed build keeps the old key, so it is tried again (at most every RETRY_MS)
-      const k = Math.round(px / 250) + ',' + Math.round(pz / 250); if (k === key || performance.now() < retryAt) return;
+      const k = Math.round(px / 250) + ',' + Math.round(pz / 250), now = performance.now();
+      if (k === key && now >= probeAt) { probeAt = now + PROBE_MS; if (groundMoved(probes, heightAt)) key = ''; }
+      if (k === key || now < retryAt) return;
       clear();
       let b; try { b = buildHalls(THREE, D.s, px, pz, heightAt); } catch (e) { retryAt = performance.now() + RETRY_MS; console.warn('[station-halls] build failed, retrying', e?.message || e); return; }
-      key = k;
+      key = k; probeAt = now + PROBE_MS;
       if (b.I.length) {
         const g = new THREE.BufferGeometry();
         g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
         g.setIndex(b.I); g.computeVertexNormals(); g.computeBoundingSphere();
         mesh = new THREE.Mesh(g, mat); mesh.name = 'station-halls'; mesh.receiveShadow = true; scene.add(mesh);
       }
-      colls = b.colls; if (colls.length) coll()?.addExtra(colls);
+      colls = b.colls; probes = b.probes; if (colls.length) coll()?.addExtra(colls);
     },
     dispose() { dead = 1; clearInterval(timer); clear(); mat.dispose(); },
   };

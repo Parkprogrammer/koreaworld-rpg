@@ -22,7 +22,16 @@ export const TERM_CR = 250, TERM_MUL = 1.8, TERM_CAP = 14;
 // weekend) and VISIT_CAP more people are allowed in view, like a market day: visitors between the car and bus parks and the gate.
 // [name, lat, lon, r m, open, close]: entrance from OSM (tourism=attraction node 11233673838, ODbL); r covers the parks along the
 // approach; hours and curve ESTIMATED (typical opening hours, the busiest time late morning to mid afternoon; no visitor counts by hour)
+// [BLDG-B] dayN, nightN (optional 7th, 8th): walkers each 500 m chunk net inside the circle gets at least (npc.js), where the lanes are
+// too thin for the lift above to reach one: dayN at the VISIT_HOUR peak while open (scaled by the curve), nightN from closing to
+// VISIT_NIGHT_END (residents and overnight guests out at dusk). Hahoe folk village, Andong (gpu-a shots-1215-a hh0 to hh4 near
+// 36.5390,128.5180: 0 people at 13 and 20 h; the lane chains came to 0.3 walkers a chunk): middle at the Samsindang tree (OSM node
+// 13778683701, ODbL), r over the village; hours, dayN, nightN ESTIMATED (typical opening hours; a lived-in village with guest houses;
+// dayN 40: 7.5 km of lanes over about 4 chunk nets, so about 3 walkers per 80 m circle at the peak, the in-view cap still bounding)
 export const VISIT_SITES = [['Suncheonman', 34.8852, 127.5103, 420, 8, 19]];
+// the sites added after Suncheonman (tests/regional-visit-sites.mjs pins VISIT_SITES)
+export const VISIT_SITES_MORE = [['Hahoe', 36.5394, 128.5175, 450, 9, 18, 40, 3]];
+export const VISIT_NIGHT_END = 22;
 export const VISIT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.6, 2.2, 2.8, 3.2, 3.2, 3.2, 3.2, 3, 2.6, 2.1, 1.6, 1, 1, 1, 1, 1], VISIT_WE = 1.4, VISIT_CAP = 16;
 // PED_SHARE_WE: the weekend street curve (Saturday and Sunday; PED_SHARE is a weekday). ESTIMATED, from pulse.json gus: the seoulsim
 // weekend living population by district and hour (fitted to Seoul Open Data OA-15439, weekend shape median 0.96). People away from
@@ -125,8 +134,8 @@ export function promChains(lines, tx, tz, cs, ok, y) {
           const m = cur.length >> 2 << 1, mx = cur[m], mz = cur[m + 1];
           if (Math.floor(mx / cs) === tx && Math.floor(mz / cs) === tz) {
             const u = [0]; for (let i = 2; i < cur.length; i += 2) u.push(u.at(-1) + Math.hypot(cur[i] - cur[i - 2], cur[i + 1] - cur[i - 1]));
-            // [BLDG-B] hill: a trail of public/props/hill-walks.json (HILL_K)
-            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}) });
+            // [BLDG-B] hill: a trail of public/props/hill-walks.json (HILL_K); plain: a village lane of village-walks.json (no promenade weight)
+            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}) });
           }
         }
         cur = []; cl = 0;
@@ -162,7 +171,7 @@ export function createRegionalCrowd(data, toXZ) {
   // the station lists are fetched in a page only (taxi-demand load); until then only the downtowns count
   const TD = createTaxiDemand(toXZ);
   if (typeof document !== 'undefined') TD.load(new URL('../traffic-ext/taxi-demand.js', import.meta.url));
-  const vs = VISIT_SITES.map(([name, la, lo, r, o, c]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r, o, c }; });
+  const vs = [...VISIT_SITES, ...VISIT_SITES_MORE].map(([name, la, lo, r, o, c, dn = 0, nn = 0]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r, o, c, dn, nn }; });
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
   const hours = data?.hours || [8, 16];
@@ -189,7 +198,17 @@ export function createRegionalCrowd(data, toXZ) {
     return { f, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
       cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0)) };
   }
-  return { at, markets: mk };
+  // [BLDG-B] the least walkers a chunk net at (x, z) gets at hour h (VISIT_SITES dayN, nightN); 0 outside the sites
+  function floorAt(x, z, h, we = false) {
+    const hh = ((h % 24) + 24) % 24; let n = 0;
+    for (const q of vs) {
+      if (!(q.dn || q.nn) || Math.hypot(q.x - x, q.z - z) >= q.r) continue;
+      const v = hh >= q.o && hh < q.c ? Math.round(q.dn * byHour(VISIT_HOUR, h) / Math.max(...VISIT_HOUR) * (we ? VISIT_WE : 1)) : hh >= q.c && hh < VISIT_NIGHT_END ? q.nn : 0;
+      n = Math.max(n, v);
+    }
+    return n;
+  }
+  return { at, floorAt, markets: mk };
 }
 
 // Regional building capacity for the crowd size (public/korea/cp_{gx}_{gz}.bin, scripts/bake-korea-capacity.mjs: 500 m chunks, the same

@@ -14,6 +14,10 @@
 //    <= 5 (street lamps), 8 m or more from the lines river-parks.js and promenades.js light themselves (their data), 3+ buildings within 250 m.
 //    Stations every 25 m of the world projection of each segment on its own direction (the same spots when a way is split at a chunk
 //    edge), left of the way at half width + 0.7 m: pole 0.12 x 4.2 m, arm 0.8 m, head; pool 8 x 6 m.
+//    [BLDG-B] Village lanes: inside a VILLAGE_LAMPS circle the lanes (class 4 to 7) get low lamps (pole 3 m, arm 0.5 m) at the same
+//    stations, with no ground, street or building rule (the village has no street lamps; its lanes are the only ways). Hahoe folk
+//    village, Andong (gpu-a shots-1215-a hh0 to hh4 near 36.5390,128.5180: 0 lamps within 80 m, pitch dark at 20 h). ESTIMATED: low
+//    lane lamps as in Korean folk villages; positions from the rule, no lamp data.
 // All lamps 16 m or more apart; a lamp is dropped if its foot is in a building or 0.3 m from a road (the head may hang over a path).
 // Meshes: unit boxes open-lamps (Lambert + instanceColor, DC +1); at night heads open-lamp-heads and pools open-lamp-pools (the street
 // lamp pool material, shared like promenades.js, DC +2 at night only). No collider. Outside the bundle (public/props, outside totalJS):
@@ -32,6 +36,8 @@ export function make(L) {
   const C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000;
   const CLR = 7, XCLR = 9, BYCLR = 10, MINL = 40, SP = 26, PSP = 25, GAP = 16;
   const RAIL_CLR = 15, DOOR_R = 45, LOT_CLR = 12;
+  // [name, lat, lon, radius m] (see 2. above; the same circle as npc/regional-crowd.js VISIT_SITES Hahoe)
+  const VILLAGE_LAMPS = [['Hahoe', 36.5394, 128.5175, 450]];
   const hard = k => k === 0 || k === 6 || k === 14 || k >= 16, park = k => k === 2 || k === 5 || k === 15;
   // [BLDG-B] a KTX station circle keeps its doors (4th: [[x, z]], the forecourt; see placeSteps rails); a station or market car park site
   //   (lot-gates.json) keeps the points of its lots (5th: gate, stalls, lanes in and out; see placeSteps LOT_CLR)
@@ -53,7 +59,7 @@ export function make(L) {
   //   record placeSteps.last = { plaza: n, path: n, lamps: [{ x, z, k }], clumps: [{ x, z, cells }] }
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
-  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null }) {
+  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null, O = null }) {
     const out = [], rec = { plaza: 0, path: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
@@ -190,9 +196,13 @@ export function make(L) {
     }
     const street = (x, z) => (RG.get(rk(Mfloor(x / RC), Mfloor(z / RC))) || []).some(([ax, az, bx, bz, hw]) => { const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz, t = l2 ? Mmax(0, Mmin(1, ((x - ax) * vx + (z - az) * vz) / l2)) : 0; return Mhypot(x - ax - vx * t, z - az - vz * t) < hw + RD; });
     const inX = (x, z) => { const i = Mfloor((x - x0) / G), j = Mfloor((z - z0) / G); return i < 0 || j < 0 || i >= n || j >= n || X[j * n + i]; };
+    // [BLDG-B] VILLAGE_LAMPS circles in world metres (O: the manifest origin; none without one)
+    const vil = O ? VILLAGE_LAMPS.map(([, la, lo, rr]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz, rr]) : [];
+    const inVil = (x, z) => vil.some(([vx, vz, vr]) => Mhypot(x - vx, z - vz) <= vr);
     let k = 0;
     for (const r of roads) {
-      if ((r.c !== 6 && r.c !== 7) || r.bridge || !(r.pts?.length > 1)) continue;
+      const vl = vil.length && r.c >= 4 && r.c <= 7 && r.pts?.length > 1 && r.pts.some(([x, z]) => inVil(x, z));
+      if (((r.c !== 6 && r.c !== 7) && !vl) || r.bridge || !(r.pts?.length > 1)) continue;
       if (++k % 16 === 0) yield;
       const off = r.w / 2 + 0.7;
       for (let i = 1; i < r.pts.length; i++) {
@@ -203,6 +213,8 @@ export function make(L) {
           if (Mfloor(px / C0) !== tx || Mfloor(pz / C0) !== tz) continue;
           // left of the way, arm back over it
           const x = px - dz * off, z = pz + dx * off;
+          if (vl && inVil(px, pz)) { if (!inX(x, z) && cover(x, z) !== 3) lamp(x, z, dz, -dx, 3, 0.5, 0.1, 'path'); continue; }
+          if (r.c !== 6 && r.c !== 7) continue;
           if (!park(cover(px, pz)) || !park(cover(x, z)) || street(px, pz) || inX(x, z) || cover(x, z) === 3 || lit?.(px, pz, 8) || bN(px, pz, 250) < 3) continue;
           lamp(x, z, dz, -dx, 4.2, 0.8, 0.12, 'path');
         }
@@ -266,7 +278,7 @@ export function make(L) {
         // the lit lines (about 250 KB) are fetched on the first regional chunk
         if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json')]).then(a => { litF = litOf(a); });
         while (!ex || !parks || !litF || rails === undefined) yield;
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails });
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails, O: o.manifest?.origin });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },

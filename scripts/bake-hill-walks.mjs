@@ -8,13 +8,17 @@
 //   1 m or less from a carriageway (class <= 5, bridges aside), or within DUP m of a sample already taken (overlapping ways); the
 //   line is cut there. Runs of MINLEN m or more are kept, simplified at SIMP m. water: +1 for every line (props on the right of the way, the lane offsets of
 //   promChains are about the line). Lamp and walker spots: the rules of promenades.js and npc.js at run time.
-//   node scripts/bake-hill-walks.mjs [--check]   (skipped without the raw file)
+//   node scripts/bake-hill-walks.mjs [--check] [--set village]   (skipped without the raw file)
+// [BLDG-B] --set village: raw/osm/village-walks-korea.json -> public/props/village-walks.json, the lanes of a folk village (Hahoe).
+//   The lanes are the walks there (the village has no pavements, so npc.js made no chains on them), so samples are not cut at
+//   carriageways; ids village-*, plain: 1 (npc.js walks them as plain chains, with the VISIT_SITES floor; no promenade lamps).
 import fs from 'node:fs';
 import path from 'node:path';
 import { xz, cellOf, inPoly, segD } from './lib/korea-cells.mjs';
 
-const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, 'raw/osm/hill-walks-korea.json'), OUT = path.join(ROOT, 'public/props/hill-walks.json'), CHECK = process.argv.includes('--check');
-if (!fs.existsSync(RAW)) { console.log('[hill-walks] no raw/osm/hill-walks-korea.json (skipped)'); process.exit(0); }
+const VIL = process.argv.includes('--set') && process.argv[process.argv.indexOf('--set') + 1] === 'village', NAME = VIL ? 'village-walks' : 'hill-walks';
+const ROOT = path.resolve(import.meta.dirname, '..'), RAW = path.join(ROOT, `raw/osm/${NAME}-korea.json`), OUT = path.join(ROOT, `public/props/${NAME}.json`), CHECK = process.argv.includes('--check');
+if (!fs.existsSync(RAW)) { console.log(`[hill-walks] no raw/osm/${NAME}-korea.json (skipped)`); process.exit(0); }
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
 const STEP = 4, DUP = 3, MINLEN = 20, r1 = v => Math.round(v * 10) / 10;
 const cells = new Map(), cellAt = (x, z) => { const tx = Math.floor(x / 500), tz = Math.floor(z / 500), k = tx + ',' + tz; if (!cells.has(k)) cells.set(k, cellOf(tx, tz)); return cells.get(k); };
@@ -22,7 +26,7 @@ const blocked = (x, z) => {
   for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
     const c = cellAt(x + a * 40, z + b * 40);
     if (c.b.some(P => inPoly(x, z, P))) return true;
-    for (const [hw, Q, rc, br] of c.r) if (rc <= 5 && !br) for (let i = 0; i + 3 < Q.length; i += 2) if (segD(x, z, Q[i], Q[i + 1], Q[i + 2], Q[i + 3]) < hw + 1) return true;
+    if (!VIL) for (const [hw, Q, rc, br] of c.r) if (rc <= 5 && !br) for (let i = 0; i + 3 < Q.length; i += 2) if (segD(x, z, Q[i], Q[i + 1], Q[i + 2], Q[i + 3]) < hw + 1) return true;
   }
   return false;
 };
@@ -50,10 +54,10 @@ for (const [id, la, lo, rad] of J.areas) {
     flush();
     for (const [x, z] of smp.filter((p, i) => ok[i])) { const k = tk(x, z); (taken.get(k) || taken.set(k, []).get(k)).push([x, z]); }
   }
-  walks.push({ id: 'hill-' + id, paths, water: paths.map(() => 1) });
+  walks.push(VIL ? { id: 'village-' + id, paths, water: paths.map(() => 1), plain: 1 } : { id: 'hill-' + id, paths, water: paths.map(() => 1) });
   st[id] = { ...s0, lines: paths.length, m: Math.round(paths.reduce((a, p) => { let l = 0; for (let i = 2; i + 1 < p.length; i += 2) l += Math.hypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); return a + l; }, 0)) };
 }
 const out = JSON.stringify({ version: 1, estimated: true, source: 'OpenStreetMap contributors (ODbL), ' + (J.timestamp || ''), walks });
-console.log('[hill-walks]', JSON.stringify(st));
-if (CHECK) { const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (cur !== out) { console.log('[hill-walks] hill-walks.json differs from the bake'); process.exit(1); } console.log('[hill-walks] check ok'); }
-else { fs.writeFileSync(OUT, out); console.log('[hill-walks] ->', path.relative(ROOT, OUT), out.length, 'bytes'); }
+console.log('[' + NAME + ']', JSON.stringify(st));
+if (CHECK) { const cur = fs.existsSync(OUT) ? fs.readFileSync(OUT, 'utf8') : ''; if (cur !== out) { console.log(`[${NAME}] ${NAME}.json differs from the bake`); process.exit(1); } console.log(`[${NAME}] check ok`); }
+else { fs.writeFileSync(OUT, out); console.log(`[${NAME}] ->`, path.relative(ROOT, OUT), out.length, 'bytes'); }
