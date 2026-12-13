@@ -459,8 +459,18 @@ export function rankBoost(x, z, stations, now) {
   for (const S of stations || []) { if ((S.x - x) ** 2 + (S.z - z) ** 2 > RANK_KTX_R * RANK_KTX_R) continue; for (const [t] of S.arr) { const a = now - t; if (a >= 0 && a < RANK_KTX_T) b = Mmax(b, 1 - a / RANK_KTX_T); } }
   return b;
 }
-// gap to the next fare: 40 to 90 s, with boost b (0 to 1) down to 6 to 14 s
-const rankGap = (b, u) => (40 + u * 50) * (1 - b) + (4 + u * 6) * b;
+// 날씨와 택시: 서울 택시 리포트(서울시, 2021) 비 오는 날 택시 이용 평일 -6.2%, 주말 -8.6%, 운행 택시 평일 -2.1%, 주말 -4.1%;
+// 폭염 이용 평일 +0.3%, 주말 +4.3%. 서울 수치를 지방에 그대로 씀(추정). d: 승차장 손님 배율(손님 사이 간격을 나눔), s: 다니는 택시 몫
+// 폭염은 실황 6~9월 그날 최고 33도 이상(metroWx와 같은 어림)
+export const TAXI_WX = { rain: { d: [0.938, 0.914], s: [0.979, 0.959] }, heat: { d: [1.003, 1.043] } };
+export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date().getMonth() + 1) {
+  const i = wd === 0 || wd === 6 ? 1 : 0, o = { d: 1, s: 1 }, L = W?.liveData;
+  if (W?.mode === 'rain') { o.d = TAXI_WX.rain.d[i]; o.s = TAXI_WX.rain.s[i]; }
+  if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
+  return o;
+}
+// gap to the next fare: 40 to 90 s, with boost b (0 to 1) down to 6 to 14 s; d: the weather's fare factor (taxiWx)
+const rankGap = (b, u, d = 1) => ((40 + u * 50) * (1 - b) + (4 + u * 6) * b) / d;
 const rh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Mfloor(s); };
 export function createTaxiRanks() {
   const state = new Map();
@@ -493,11 +503,12 @@ export function createTaxiRanks() {
   function frame(dt, now, ctx) {
     // stations and clock: ctx.ktx / ctx.pnow in tests, else the scene's (ktx-stations.js stamps arrivals with performance.now() s)
     const kxS = ctx.ktx ? ctx.ktx() : globalThis.__game?.scene?.userData?.kxS, pn = ctx.pnow ? ctx.pnow() : performance.now() / 1e3;
+    const dW = taxiWx(undefined, undefined, nightH === nightH ? nightH : 12).d;
     for (const r of ranks) {
       const S = state.get(r.key), H = slots[r.mem[0]], T0 = slots[r.mem.at(-1)], B = Math.max(kxS?.length ? rankBoost(H.x, H.z, kxS, pn) : 0, NIGHT_RANK * (nightAt(H.x, H.z).wn || 0), demandAt(H.x, H.z).rank);
       if (!S.next) S.next = now + 20 + rh(H.x, H.z) * 50;
       // a train just came in: a long wait for the next fare is cut short
-      if (B > 0 && S.ph === 0 && S.next > now + rankGap(B, 1)) S.next = now + rankGap(B, rh(H.x + now, H.z));
+      if (B > 0 && S.ph === 0 && S.next > now + rankGap(B, 1, dW)) S.next = now + rankGap(B, rh(H.x + now, H.z), dW);
       if (S.ph === 0 && now > S.next) {
         // a citizen for the head taxi: kerb side = right of its heading
         const dx = H.x - r.fz * 1.6, dz = H.z + r.fx * 1.6, a = ctx.nearCitizen(dx, dz, B > 0 ? 60 : 35);
@@ -521,7 +532,7 @@ export function createTaxiRanks() {
         if (c?.active) ctx.stopIfOn(c);
         const parked = c && Mhypot(c.motion[4] - T0.x, c.motion[6] - T0.z) < 4 && c.motion[1] < 0.3;
         if (parked) { ctx.park(c); stats.driveIns++; }
-        if (parked || now > S.t + 40 * (1 - B * .8) && !c && ctx.unseen(T0.x, T0.z)) { S.cap = null; S.ph = 0; S.next = now + rankGap(B, rh(H.x + now, H.z)); stats.joins++; dirty = true; }
+        if (parked || now > S.t + 40 * (1 - B * .8) && !c && ctx.unseen(T0.x, T0.z)) { S.cap = null; S.ph = 0; S.next = now + rankGap(B, rh(H.x + now, H.z), dW); stats.joins++; dirty = true; }
       }
     }
     if (!dirty) return;
