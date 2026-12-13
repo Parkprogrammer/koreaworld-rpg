@@ -56,7 +56,10 @@ export async function fetchWfsTile({
 
   for (let attempt = 0; attempt <= retries; attempt++) {
     try {
-      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs) });
+      // V-World checks the key against the HTTP Referer (the registered service URL); the domain
+      // query parameter alone is rejected with INCORRECT_KEY when no Referer is sent (2026-12-13).
+      const referer = /^https?:\/\//.test(domain) ? (domain.endsWith('/') ? domain : `${domain}/`) : `http://${domain}/`;
+      const res = await fetchImpl(url, { signal: AbortSignal.timeout(timeoutMs), headers: { Referer: referer } });
       if (res.status === 429 || res.status >= 500) {
         if (attempt === retries) throw new Error(`HTTP ${res.status}`);
         const retryAfter = Number(res.headers?.get?.('retry-after'));

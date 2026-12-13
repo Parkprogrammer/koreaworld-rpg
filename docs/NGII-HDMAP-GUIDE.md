@@ -9,6 +9,8 @@
 국토정보플랫폼 Windows 전용 전송 프로그램 없이 한국 PC에서 V-World WFS API(`https://api.vworld.kr/req/wfs`)로 정밀도로지도 레이어를 GeoJSON으로 바로 받아 KO-OP 스키마로 변환합니다 (`api.vworld.kr`은 해외 서버에서 타임아웃될 수 있어 한국 PC에서 실행하세요).
 
 1. `VWORLD_API_KEY` 환경변수 또는 `.env` 파일에 V-World 오픈API 키를 설정합니다 (키는 커밋하거나 로그에 출력하지 않습니다).
+   - V-World는 키를 HTTP Referer(키에 등록한 서비스 URL)로 확인합니다. Referer 없이 보내면 `domain` 값이 맞아도 `INCORRECT_KEY`가 납니다. 수집기는 `--domain`(또는 `VWORLD_DOMAIN`) 값을 Referer로 함께 보내므로, 키에 등록한 URL과 같게 두세요.
+   - 클라우드(해외) 서버에서는 `api.vworld.kr` 접속이 막힐 수 있습니다. 한국 PC의 브라우저나 Node에서 받으세요.
 2. 아래 명령으로 원하는 영역과 레이어를 수집합니다:
 
 ```bash
@@ -71,6 +73,8 @@ These tools fetch or convert National Geographic Information Institute (NGII) Pr
 Collect NGII Precision Road Map layers directly as GeoJSON from the V-World WFS API (`https://api.vworld.kr/req/wfs`) without installing the NGII Windows transfer software. Run this from a Korean PC because `api.vworld.kr` often times out from overseas servers.
 
 1. Set `VWORLD_API_KEY` in your shell environment or `.env` file (never commit or print the key).
+   - V-World validates the key against the HTTP Referer (the service URL registered with the key). Without a Referer it answers `INCORRECT_KEY` even when `domain` is right. The fetcher sends `--domain` (or `VWORLD_DOMAIN`) as the Referer, so set it to the URL registered with your key.
+   - Cloud servers abroad may be blocked from `api.vworld.kr`. Fetch from a Korean PC (browser or Node).
 2. Run the fetcher for your target area and layers:
 
 ```bash
