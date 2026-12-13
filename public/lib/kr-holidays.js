@@ -128,6 +128,9 @@ const inBreak = (md, L) => L.some(([a, b]) => md >= a && md <= b);
 export function isSchoolBreak(t = Date.now(), uni = false) {
   const k = kstDate(t); return inBreak(pad(k.m) + pad(k.d), uni ? BREAKS.uni : BREAKS.school);
 }
+// 여름 휴가철 특별교통대책 기간 (국토교통부, 2026은 7/25 ~ 8/10, 해마다 며칠씩 다름: 다른 해도 같은 날짜로 추정)
+export const SUMMER_PEAK = ['0725', '0810'];
+export function summerPeak(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d); return md >= SUMMER_PEAK[0] && md <= SUMMER_PEAK[1]; }
 // 수업이 있는 날: 쉬는 날이 아니고 방학도 아님
 export const isSchoolDay = (t = Date.now(), uni = false) => !isRestDay(t) && !isSchoolBreak(t, uni);
 // 그해 day-of-year(0 = 1월 1일, 게임 시민 시뮬레이션의 day) -> 그날 정오 KST ms

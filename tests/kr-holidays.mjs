@@ -94,3 +94,12 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
   assert.match(src('public/npc/will.js'), /import \{ daysToPay \} from '\.\.\/lib\/kr-holidays\.js'/);
   console.log('ok 6: 월급날 (쉬는 날이면 앞당김), 지갑과 자동 생활');
 }
+// 여름 휴가철 특별교통대책 기간 (summerPeak) 과 고속버스 증회 (intercity SUMMER_EXTRA)
+{
+  const H = await import('../public/lib/kr-holidays.js'), I = await import('../public/traffic-ext/intercity.js');
+  const at = s => Date.parse(s + 'T12:00:00+09:00');
+  assert.equal(H.summerPeak(at('2026-07-24')), false); assert.equal(H.summerPeak(at('2026-07-25')), true);
+  assert.equal(H.summerPeak(at('2026-08-10')), true); assert.equal(H.summerPeak(at('2026-08-11')), false);
+  assert.equal(I.SUMMER_EXTRA, 1.11);
+  console.log('[PASS] summer peak');
+}

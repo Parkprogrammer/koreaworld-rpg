@@ -17,6 +17,6 @@ console.log('[PASS] Seollal and Chuseok city roads');
 // 명절 특별수송: 고속버스 운행 약 10% 늘림 (intercity.js LUNAR_EXTRA)
 {
   const ic = fs.readFileSync('public/traffic-ext/intercity.js', 'utf8'), { LUNAR_EXTRA } = await import('../public/traffic-ext/intercity.js');
-  assert.equal(LUNAR_EXTRA, 1.1); assert.match(ic, /j = Math\.floor\(\(now \+ d\.ph\) \* extraNow\(\) \/ d\.H\)/); assert.match(ic, /lunarPhase\(t\) \? LUNAR_EXTRA : 1/);
+  assert.equal(LUNAR_EXTRA, 1.1); assert.match(ic, /j = Math\.floor\(\(now \+ d\.ph\) \* extraNow\(\) \/ d\.H\)/); assert.match(ic, /lunarPhase\(t\) \? LUNAR_EXTRA : summerPeak\(t\) \? SUMMER_EXTRA : 1/);
   console.log('[PASS] extra express coaches over the lunar holidays');
 }
