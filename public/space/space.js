@@ -4,10 +4,22 @@
 // 청크 스트리밍 기준점을 세상 밖으로 옮겨 지형, 건물 지오메트리를 돌려준다. 귀환하면 내릴 곳에서 다시 불러온다.
 // 거리와 크기는 보기 좋게 줄였다. 행성 위치는 오늘 날짜의 평균 경도로 둔 원 궤도 근사(J2000 궤도 요소)이고,
 // 지구 자전은 그리니치 항성시로 돌려 낮과 밤이 실제 시각과 맞는다. 지구 해안선은 Natural Earth(퍼블릭 도메인).
-const D = document, M = Math, PI = M.PI, RAD = PI / 180, J2000 = 946728e6;
+const D = globalThis.document, M = Math, PI = M.PI, RAD = PI / 180, J2000 = 946728e6;
 const NARO = [34.4319, 127.5347]; // 나로우주센터 (전남 고흥 외나로도), 발사대 위치는 근사
 const KOREA = [36.4, 127.9];
-let G = null, T = null, mode = 0, pad = null, S = null, spaceP = null, ui = null, keysOff = false;
+export const clampSpaceDt = dt => (Number.isFinite(dt) ? M.min(.1, M.max(0, dt)) : 0);
+export const earthGmstRad = d => (((280.46061837 + 360.98564736629 * (Number.isFinite(d) ? d : 0)) % 360 + 360) % 360) * RAD;
+export const koreaSurfaceDir = (lat = KOREA[0], lon = KOREA[1]) => {
+  const la = (Number.isFinite(lat) ? lat : KOREA[0]) * RAD, lo = (Number.isFinite(lon) ? lon : KOREA[1]) * RAD;
+  return [M.cos(la) * M.cos(lo), M.sin(la), -M.cos(la) * M.sin(lo)];
+};
+export const orbitPosition = (R, L0, n, d) => {
+  const d0 = Number.isFinite(d) ? d : 0, r0 = Number.isFinite(R) ? R : 0;
+  if (!r0) return [0, 0, 0];
+  const L = ((Number.isFinite(L0) ? L0 : 0) + (Number.isFinite(n) ? n : 0) * (d0 / 36525)) * RAD;
+  return [M.cos(L) * r0, 0, -M.sin(L) * r0];
+};
+let G = null, T = null, mode = 0, pad = null, S = null, spaceP = null, ui = null, keysOff = false, nearTimer = 0, onResize = null;
 const kd = new Set(), mouse = { dx: 0, dy: 0, drag: false };
 const sm = (a, b, x) => { const t = M.min(1, M.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const ease = x => (x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2);
@@ -147,6 +159,7 @@ function emit(x, y, z, vx, vy, vz, life, t) {
   const i = pad.sp = (pad.sp + 1) % pad.N; pad.pos.set([x, y, z], i * 3); pad.vel.set([vx, vy, vz], i * 3); pad.age[i * 2] = t; pad.age[i * 2 + 1] = life;
 }
 function stepSmoke(dt) {
+  dt = clampSpaceDt(dt);
   const { pos, vel, N } = pad, k = M.max(0, 1 - dt * .9);
   for (let i = 0; i < N * 3; i += 3) { if (pos[i + 1] < -1e4) continue; pos[i] += vel[i] * dt; pos[i + 1] += vel[i + 1] * dt; pos[i + 2] += vel[i + 2] * dt; vel[i] *= k; vel[i + 2] *= k; vel[i + 1] = vel[i + 1] * k + 1.5 * dt; }
   pad.smoke.geometry.attributes.position.needsUpdate = true; pad.smoke.geometry.attributes.ag.needsUpdate = true;
@@ -183,10 +196,11 @@ const onUp = () => { mouse.drag = false; };
 let tch = null;
 const onTS = e => { if (mode && e.target === G.renderer.domElement && e.touches.length === 1) tch = [e.touches[0].clientX, e.touches[0].clientY]; };
 const onTM = e => { if (!tch || !mode) return; const t = e.touches[0]; mouse.dx += (t.clientX - tch[0]) * 1.6; mouse.dy += (t.clientY - tch[1]) * 1.6; tch = [t.clientX, t.clientY]; };
+const onTE = () => { tch = null; };
 function bindInput(on) {
   const f = on ? addEventListener : removeEventListener;
   f('keydown', onKey, true); f('keyup', onKey, true); f('mousemove', onMove); f('mousedown', onDown); f('mouseup', onUp);
-  f('touchstart', onTS, { passive: true }); f('touchmove', onTM, { passive: true }); f('touchend', () => { tch = null; });
+  f('touchstart', onTS, { passive: true }); f('touchmove', onTM, { passive: true }); f('touchend', onTE);
   kd.clear(); G.keys?.clear?.();
 }
 
@@ -226,6 +240,7 @@ function abort() {
 }
 const _v = { a: null, b: null, c: null };
 function launchFrame(dt) {
+  dt = clampSpaceDt(dt);
   const L = launch, cam = G.camera, r = pad.rocket; L.t += dt; const t = L.t;
   const V = _v.a ||= new T.Vector3(), Q = _v.b ||= new T.Vector3(), U = _v.c ||= new T.Vector3();
   const cd = D.getElementById('sp-cd');
@@ -385,10 +400,10 @@ const RATES = [[0, '멈춤'], [1 / 24, '1시간/초'], [1, '1일/초'], [10, '10
 function setRate(i) { S.ri = (i + RATES.length) % RATES.length; D.querySelectorAll('#sp-bar [data-r]').forEach(b => b.classList.toggle('on', +b.dataset.r === S.ri)); }
 const _s = {};
 function placeBodies() {
-  const d = S.d, cy = d / 36525, E = S.by.earth;
+  const d = Number.isFinite(S.d) ? S.d : 0, E = S.by.earth;
   for (const b of S.bodies) {
-    if (b.R) { const L = (b.L0 + b.n * cy) * RAD; b.pos.set(M.cos(L) * b.R, 0, -M.sin(L) * b.R); }
-    if (b.id === 'earth') b.mesh.rotation.y = ((280.46061837 + 360.98564736629 * d) % 360) * RAD; // 그리니치 항성시
+    if (b.R) { const [ox, oy, oz] = orbitPosition(b.R, b.L0, b.n, d); b.pos.set(ox, oy, oz); }
+    if (b.id === 'earth') b.mesh.rotation.y = earthGmstRad(d); // 그리니치 항성시
     else if (b.day) b.mesh.rotation.y = ((d * 24 / b.day) % 1) * PI * 2;
   }
   const Lm = (218.316 + 13.176396 * d) * RAD, mo = S.by.moon;
@@ -397,8 +412,8 @@ function placeBodies() {
   S.dn.position.set(mo.pos.x + M.cos(da) * dr * .2, mo.pos.y + M.sin(da) * dr, mo.pos.z + M.cos(da) * dr);
   for (const b of S.bodies) b.mesh.material.uniforms.uT.value = S.t;
   E.axis.updateMatrixWorld(true);
-  const la = KOREA[0] * RAD, lo = KOREA[1] * RAD;
-  S.kp.set(M.cos(la) * M.cos(lo), M.sin(la), -M.cos(la) * M.sin(lo)).applyMatrix4(E.mesh.matrixWorld);
+  const [kx, ky, kz] = koreaSurfaceDir(KOREA[0], KOREA[1]);
+  S.kp.set(kx, ky, kz).applyMatrix4(E.mesh.matrixWorld);
 }
 
 // ---------- 우주에 들어가기, 날기 ----------
@@ -440,6 +455,7 @@ function warpTarget(b, out) {
   return out.copy(b.pos).addScaledVector(dir, b.r * (b.id === 'sun' ? 3.2 : b.id === 'saturn' ? 4.6 : 3.4));
 }
 function spaceFrame(dt) {
+  dt = clampSpaceDt(dt);
   S.t += dt; S.d += RATES[S.ri][0] * dt; placeBodies();
   const ship = S.ship, P = ship.position, fwd = _s.f ||= new T.Vector3(), rt = _s.r ||= new T.Vector3(), up = _s.u ||= new T.Vector3(), tg = _s.t ||= new T.Vector3();
   // 시선
@@ -510,7 +526,7 @@ function hud(near, nd, dt) {
     if (ok && hideBehind) {
       const c = hideBehind.pos, r = hideBehind.r;
       if (p.distanceTo(c) < r * 1.01) ok = toB.subVectors(p, c).dot(v.copy(cp).sub(p)) > 0; // 표면의 점: 보이는 반구에 있나
-      else { v.subVectors(p, cp); const L = v.length(); v.divideScalar(L); const t = toB.subVectors(c, cp).dot(v); ok = t < 0 || t > L || toB.lengthSq() - t * t > r * r; } // 천체 뒤에 가렸나
+      else { v.subVectors(p, cp); const L = v.length(); if (L > 1e-6) { v.divideScalar(L); const t = toB.subVectors(c, cp).dot(v); ok = t < 0 || t > L || toB.lengthSq() - t * t > r * r; } } // 천체 뒤에 가렸나
     }
     if (!ok) { e.style.display = 'none'; return; }
     v.copy(p); v.y += r; v.project(S.cam); e.style.display = ''; e.style.left = ((v.x + 1) * w / 2) + 'px'; e.style.top = ((1 - v.y) * h / 2) + 'px';
@@ -543,6 +559,7 @@ function startHome(x, z) {
   (async () => { try { await G.streamer.ensureInitial(x, z); await G.teleport(x, z); } catch (e) { console.warn('[space] home', e); } S.re.ok = true; })();
 }
 function reentry(dt) {
+  dt = clampSpaceDt(dt);
   const R = S.re; if (!R.go) return;
   R.t += dt; const E = S.by.earth, f = M.min(1, R.t / 3.2), tg = _w.k ||= new T.Vector3();
   tg.subVectors(S.kp, E.pos).normalize(); tg.multiplyScalar(E.r * 1.02).add(E.pos);
@@ -567,10 +584,41 @@ function finishHome() {
   toast('🌏 지구로 돌아왔습니다');
 }
 
+export function disposeSpaceScene(sceneObj) {
+  if (!sceneObj?.scene) return;
+  const geos = new Set(), mats = new Set(), texs = new Set();
+  sceneObj.scene.traverse(o => {
+    if (o.geometry) geos.add(o.geometry);
+    if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
+      if (!m) return;
+      mats.add(m);
+      if (m.map) texs.add(m.map);
+      if (m.uniforms?.uMap?.value) texs.add(m.uniforms.uMap.value);
+    });
+  });
+  if (sceneObj.land) texs.add(sceneObj.land);
+  geos.forEach(x => x.dispose?.());
+  texs.forEach(x => x.dispose?.());
+  mats.forEach(x => x.dispose?.());
+}
+
+export function disposeSpace() {
+  if (nearTimer) { clearInterval(nearTimer); nearTimer = 0; }
+  if (onResize) { removeEventListener('resize', onResize); onResize = null; }
+  if (mode) { mode = 0; if (typeof window !== 'undefined') window.__loopHook = null; bindInput(false); }
+  ['sp-btn', 'sp-cd', 'sp-veil', 'sp-hud', 'sp-list', 'sp-bar', 'sp-labels', 'sp-thr', 'sp-home'].forEach(rmEl);
+  D?.body?.classList?.remove('sp-on', 'sp-hide', 'sp-pick');
+  dropPad();
+  if (S) { disposeSpaceScene(S); S = null; spaceP = null; }
+  if (G?.space) G.space = null;
+  G = null;
+}
+
 export function init(g) {
   if (G) return; G = g; T = g.THREE;
   const s = D.createElement('style'); s.textContent = CSS + 'body.sp-hide #sp-hud,body.sp-hide #sp-list,body.sp-hide #sp-bar,body.sp-hide #sp-labels{display:none}'; D.head.appendChild(s);
-  addEventListener('resize', () => { if (S) { S.cam.aspect = innerWidth / innerHeight; S.cam.updateProjectionMatrix(); } });
-  setInterval(nearTick, 1000); nearTick();
-  g.space = { L: launch, go, home: () => homeMenu(), get mode() { return mode; }, get S() { return S; }, warp: id => S && warpTo(S.by[id]) };
+  onResize = () => { if (S) { S.cam.aspect = innerWidth / innerHeight; S.cam.updateProjectionMatrix(); } };
+  addEventListener('resize', onResize);
+  nearTimer = setInterval(nearTick, 1000); nearTick();
+  g.space = { L: launch, go, home: () => homeMenu(), get mode() { return mode; }, get S() { return S; }, warp: id => S && warpTo(S.by[id]), dispose: disposeSpace };
 }

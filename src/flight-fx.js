@@ -52,12 +52,14 @@ export function createFlightFx(THREE, scene) {
   return {
     // on: 비행 중, v: 속도 벡터, P: 위치, skimY: 물 위를 스치면 수면 높이(아니면 null), max: 최고 속도. 소닉붐이 터지면 true.
     update(dt, on, P, v, skimY, max, night) {
-      const sp = v.length(); let boomed = false;
+      dt = Mn(.1, Mx(0, Number.isFinite(dt) ? dt : 0));
+      if (!P || !v || !Number.isFinite(P.x + P.y + P.z + v.x + v.y + v.z)) return false;
+      const sp = v.length(), max0 = Number.isFinite(max) && max > 0 ? max : 278; let boomed = false;
       boomCd -= dt;
       if (on && !bBuf && !pp) pp = setTimeout(() => { try { prep(1); } catch {} }, 0);
       // 물보라
-      if (on && skimY != null && sp > 12) {
-        dir.copy(v).setY(0).normalize();
+      if (on && skimY != null && Number.isFinite(skimY) && sp > 12) {
+        dir.copy(v).setY(0); if (dir.lengthSq() > 1e-6) dir.normalize(); else dir.set(0, 0, 1);
         for (let k = Mn(14, sp * dt * 2.5 + 1 | 0); k-- > 0;) {
           const i = next, j = i * 3; next = (next + 1) % N; life[i] = .7 + Rn() * .5;
           pos[j] = P.x - dir.x * 1.5 + (Rn() - .5) * 2; pos[j + 1] = skimY + .2; pos[j + 2] = P.z - dir.z * 1.5 + (Rn() - .5) * 2;
@@ -74,7 +76,7 @@ export function createFlightFx(THREE, scene) {
       spray.visible = alive > 0; if (alive) geo.attributes.position.needsUpdate = true;
       // 베이퍼 콘과 소닉붐
       if (sp > 1) dir.copy(v).normalize();
-      const hot = on && sp > max * .97 && sp < 430; // 베이퍼 콘은 음속 근처(천음속)에서만
+      const hot = on && sp > max0 * .97 && sp < 430; // 베이퍼 콘은 음속 근처(천음속)에서만
       if (hot && vap < .05 && boomCd <= 0) { boomCd = 5; ring0(P, false); shake = 1; boom(); boomed = true; }
       vap += ((hot ? 1 : 0) - vap) * Mn(1, dt * (hot ? 4 : 2.5));
       cone.visible = vap > .02;
@@ -84,7 +86,7 @@ export function createFlightFx(THREE, scene) {
       }
       ring.visible = ringT < .9 && ring.material.opacity > .005 || ringT < .05;
       if (ring.visible) {
-        ringT += dt; rC.copy(P).y += 1.1; if (!ringUp) rC.addScaledVector(dir, 8); /* 카메라(뒤 12m)에서 떨어진 앞쪽에 퍼져야 화면을 덮지 않는다 */ const t = ringT / .9, R = (ringUp ? 1.5 : 3) + (ringUp ? 14 : 26) * (1 - (1 - t) * (1 - t));
+        ringT += dt; rC.copy(P).y += 1.1; if (!ringUp) rC.addScaledVector(dir, 8); /* 카메라(뒤 12m)에서 떨어진 앞쪽에 퍼져야 화면을 덮지 않는다 */ const t = Mn(1, ringT / .9), R = (ringUp ? 1.5 : 3) + (ringUp ? 14 : 26) * (1 - (1 - t) * (1 - t));
         for (let i = 0; i < M; i++) {
           const a = ra[i * 2], r = R * ra[i * 2 + 1], c = Math.cos(a) * r, s2 = Math.sin(a) * r, j = i * 3;
           rp[j] = rC.x + rU.x * c + rV.x * s2; rp[j + 1] = rC.y + rU.y * c + rV.y * s2 + t * 3; rp[j + 2] = rC.z + rU.z * c + rV.z * s2;
@@ -122,9 +124,19 @@ export function createFlightFx(THREE, scene) {
       return boomed;
     },
     // 변신(슈트 입기, 벗기): 몸 둘레로 퍼지는 빛 고리
-    burst(P) { ring0(P, true); },
+    burst(P) { if (P && Number.isFinite(P.x + P.y + P.z)) ring0(P, true); },
     // 카메라 위치를 정한 뒤 호출: 소닉붐 직후 흔들림
-    shakeCam(cam) { if (shake > 0) { const a = shake * shake * .9; cam.position.x += (Rn() - .5) * a; cam.position.y += (Rn() - .5) * a; cam.position.z += (Rn() - .5) * a; } },
+    shakeCam(cam) { if (shake > 0 && cam?.position) { const a = shake * shake * .9; cam.position.x += (Rn() - .5) * a; cam.position.y += (Rn() - .5) * a; cam.position.z += (Rn() - .5) * a; } },
+    dispose() {
+      if (pp) { clearTimeout(pp); pp = 0; }
+      for (const o of [spray, cone, ring, trail]) {
+        scene.remove(o);
+        o.geometry?.dispose?.();
+        o.material?.map?.dispose?.();
+        o.material?.alphaMap?.dispose?.();
+        o.material?.dispose?.();
+      }
+    },
   };
 }
 
