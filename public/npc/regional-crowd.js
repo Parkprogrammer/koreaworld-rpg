@@ -16,6 +16,14 @@ export const MKT_R = 260, MKT_MUL = 1.8, MKT_CAP = 18, CROWD_FLOOR = 4;
 // an intercity bus terminal (traffic-ext/terminals.js, approximate place) in service hours: travellers about, like a market day:
 // walking crowd x TERM_MUL within TERM_CR of it and TERM_CAP more people in view (the boarding queues borrow from this crowd)
 export const TERM_CR = 250, TERM_MUL = 1.8, TERM_CAP = 14;
+// [BLDG-B] visitor sites outside the towns (gpu-a shots-1214-z, Suncheonman wetland entrance wl0 to wl3 near 34.8870,127.5090: 0 people
+// within 80 m, 2 to 11 in view, while cars drive). A rural chunk has few residents, so the street crowd there is the floor. While the
+// site is open (in-game hour in [open, close)), the walking crowd within r of its entrance is x VISIT_HOUR by hour (x VISIT_WE on a
+// weekend) and VISIT_CAP more people are allowed in view, like a market day: visitors between the car and bus parks and the gate.
+// [name, lat, lon, r m, open, close]: entrance from OSM (tourism=attraction node 11233673838, ODbL); r covers the parks along the
+// approach; hours and curve ESTIMATED (typical opening hours, the busiest time late morning to mid afternoon; no visitor counts by hour)
+export const VISIT_SITES = [['Suncheonman', 34.8852, 127.5103, 420, 8, 19]];
+export const VISIT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.6, 2.2, 2.8, 3.2, 3.2, 3.2, 3.2, 3, 2.6, 2.1, 1.6, 1, 1, 1, 1, 1], VISIT_WE = 1.4, VISIT_CAP = 16;
 // PED_SHARE_WE: the weekend street curve (Saturday and Sunday; PED_SHARE is a weekday). ESTIMATED, from pulse.json gus: the seoulsim
 // weekend living population by district and hour (fitted to Seoul Open Data OA-15439, weekend shape median 0.96). People away from
 // their 03:00 district, summed over the 25 districts and halved (each move counted once), is the share of people out and about; smoothed
@@ -154,6 +162,7 @@ export function createRegionalCrowd(data, toXZ) {
   // the station lists are fetched in a page only (taxi-demand load); until then only the downtowns count
   const TD = createTaxiDemand(toXZ);
   if (typeof document !== 'undefined') TD.load(new URL('../traffic-ext/taxi-demand.js', import.meta.url));
+  const vs = VISIT_SITES.map(([name, la, lo, r, o, c]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r, o, c }; });
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
   const hours = data?.hours || [8, 16];
@@ -171,12 +180,14 @@ export function createRegionalCrowd(data, toXZ) {
     if (h >= hours[0] && h < hours[1]) for (const q of mk) if (q.ds.includes(day % 10) && Math.hypot(q.x - x, q.z - z) < MKT_R) { m = q; break; }
     const t = termOpen(h) ? tm.find(q => Math.hypot(q.x - x, q.z - z) < TERM_CR) : null;
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
-    const f = p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1);
+    // [BLDG-B] an open visitor site in reach (VISIT_SITES)
+    const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
+    const f = p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, late: lw, market: m?.name || null, terminal: t?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
-      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0)) };
+    return { f, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0)) };
   }
   return { at, markets: mk };
 }

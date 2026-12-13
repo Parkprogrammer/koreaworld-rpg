@@ -111,6 +111,8 @@ HANOK_VILLAGE = {'kr-hanok-jeonju': ('전주 한옥마을', '전북 전주시'),
                  'hanok-bukchon': ('북촌 한옥마을', '서울 종로구')}
 # 마을별 한옥 전환 높이 상한: 하회마을은 다층 현대 건물이 없는 보존 마을이라 매크로 기본 높이(10.5 m 등 추정치)도 모두 한옥으로
 VILLAGE_MAXH = {'kr-hanok-hahoe': 99.0, 'hanok-bukchon': 5.5}  # 북촌: 서울 건물 자료 높이로 단층만
+# 민속 마을: 궁궐 부속채 대신 민가(초가, 기와 민가, gen_palaces.py minga)로 짓는 마을. 하회는 양반 기와집과 초가가 섞인 민속 마을(추정 비례)
+FOLK_VILLAGE = ('kr-hanok-hahoe',)
 for _k in REG:
     _v = next((v for p, v in HANOK_VILLAGE.items() if _k.startswith(p + '-')), None)
     if _v: PALACES[_k] = (f'{_v[0]} {_k.rsplit("-", 1)[1]}구역', _v[1])
@@ -424,6 +426,8 @@ def build(pid, heroes, report):
         out = [r for r in out if EX.contains(Polygon([(x + cx, z + cz) for x, z in r['poly']]).buffer(0).centroid)]
     if site.get('plain') or village:
         for r in out: r['plain'] = True
+    if pid.startswith(tuple(p + '-' for p in FOLK_VILLAGE)):
+        for r in out: r['folk'] = True
     lat = O['lat'] - cz / O['kz']
     lon = O['lon'] + cx / O['kx']
     report[pid] = {'n': len(out), 'extra': extra, 'keepOut': len(keep_out), 'walls': len(walls), 'skipHero': skipped['hero'], 'skipModern': skipped['modern'],
