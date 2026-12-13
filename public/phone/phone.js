@@ -792,6 +792,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (tk % 300 === 50 && BD && HD && data.q) { /* 깃든 채로 월급날(lib/kr-holidays.js isPayDay)을 맞으면 그날 한 번 월급(실수령에서 저축 몫 뺀 것, 2월은 연말정산 포함)이 지갑에. 떠나 있던 사이는 body.js settleWallet이 맡음 */
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
       const crossed = lastPay?.u === me?.uuid && lastPay.day !== day; lastPay = me?.uuid ? { u: me.uuid, day } : null; /* 깃든 채로 자정을 넘긴 그 순간만 (새로 깃든 몸, 돌아온 몸은 walletOf, settleWallet이 이미 셈) */
+      if (crossed && day.endsWith('-01') && (sv.rent ||= {})[me.uuid] !== day) { /* 매달 1일 주거비(월세, 관리비) 자동이체: body.js monthOf C x housingShare, 통장에 있는 만큼만 */
+        const mo = BD.monthOf(me, Date.now()), v = Math.min(R(mo.C * mo.housingShare / 100) * 100, data.q.state?.won ?? 0); sv.rent[me.uuid] = day; save();
+        if (v > 0 && data.q.addWon(-v) !== false) msg(T.rentFrom, f('rentOut', { v: won(v) }));
+      }
       if (crossed && HD.isPayDay() && (sv.paid ||= {})[me.uuid] !== day) { const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); if (mo.gross > 0) { const v = R((mo.net - mo.save + (mo.ye || 0)) / 100) * 100; if (v > 0 && data.q.addWon(v) !== false) { msg(T.payFrom, f('payIn', { v: won(v), n: won(R(mo.net / 100) * 100), s: won(R(mo.save / 100) * 100) })); toast(T.payT); } } }
     }
     if (tk % 300 === 50) { /* 12월인데 올해 국가건강검진(city-interact J.checkup, 병원 메뉴)을 안 받은 대상자면 안내 문자 한 번 (연말 검진 몰림) */

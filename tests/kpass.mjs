@@ -83,3 +83,11 @@ console.log('kpass ok');
   assert.match(ph, /const v = R\(\(mo\.net - mo\.save \+ \(mo\.ye \|\| 0\)\) \/ 100\) \* 100;/);
   console.log('payday live ok');
 }
+{
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.match(ph, /if \(crossed && day\.endsWith\('-01'\) && \(sv\.rent \|\|= \{\}\)\[me\.uuid\] !== day\)/);
+  assert.match(ph, /v = Math\.min\(R\(mo\.C \* mo\.housingShare \/ 100\) \* 100, data\.q\.state\?\.won \?\? 0\)/);
+  const body = fs.readFileSync(new URL('../public/god/body.js', import.meta.url), 'utf8');
+  assert.match(body, /\(d === 1 \? C \* housingShare : 0\)/, 'settleWallet과 같은 몫');
+  console.log('rent live ok');
+}
