@@ -194,6 +194,22 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     assert.ok(Math.hypot(A.x - B.x, A.z - B.z) > .5 && Math.abs(K2.x - K1.x - .2) < 1e-9, 'pedestrians separate, guardian pair kept');
   }
   {
+    // Opposite sides of zero touch across cells. A distant cell with the
+    // same packed key must have no effect on either local pair.
+    const walkers = [-.1, .1, 32767.9, 32768.1].map((x,i) => ({
+      x, y:0, z:-32768, yaw:0, npc:{uuid:'neighbour'+i}
+    }));
+    const separate = structuredClone(walkers);
+    for (let i=0;i<10;i++) {
+      pl.props(walkers,false);
+      pl.props(separate.slice(0,2),false);
+      pl.props(separate.slice(2),false);
+    }
+    assert.deepEqual(walkers,separate);
+    assert.ok(walkers[1].x-walkers[0].x > .59);
+    assert.ok(walkers[3].x-walkers[2].x > .59);
+  }
+  {
     // 12월 자선냄비: 1~24일 낮, 봉사자(손짓)와 냄비, 멈춘 사람
     const [sl, so] = PL.sa[0], sx = toX(so), sz = toZ(sl), sa = (h = 15) => pl.ex(sx, sz, h, false, false).filter(x => x.i.startsWith('sa:'));
     const r = sa(), ring = r.find(x => x.i.endsWith(':0'));

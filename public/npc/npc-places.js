@@ -7,6 +7,9 @@ import { lunarPhase } from '../lib/kr-holidays.js';
 //   ex : 걷지 않고 서 있는 사람 (초등학교 앞 하교 마중 보호자와 아이 / 노점, 라면 가판 뒤 상인 / 벤치 앞에서 이야기하는 어르신 2~3명 / 홍대, 신촌 거리 공연자와 관객)
 // 데이터: public/data/npc/places.json (scripts/bake-npc-places.mjs). 시간대 규칙은 추정이다.
 const { floor, PI, sin, cos, atan2, max, min } = Math;
+// Pack two 1 m cell coordinates into a small integer. Cells 32,768 m
+// apart can share a bucket, but the exact distance check rejects those pairs.
+const cellKey = (x, z) => ((x & 32767) << 15) | (z & 32767);
 const inW = (h, ws) => ws.some(([a, b]) => h >= a && h < b);
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
 
@@ -92,7 +95,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   };
   const seats = new Map(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let pr = null;
-  const sgM = new Map(), NO = [], sgP = []; // sgP: 칸 배열 재사용(프레임마다 새 배열을 만들지 않게)
+  const sg = new Map(), NO = [], sgP = []; // sgP: 칸 배열 재사용(프레임마다 새 배열을 만들지 않게)
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
   const merge = parts => {
     const pos = [], nor = [], cl = [];
@@ -308,14 +311,16 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
         // 1 m 칸 열쇠는 숫자로 (문자열 열쇠는 사람마다 프레임마다 10개씩 만들어 갱신 시간의 큰 몫이었다). 칸,순서는 그대로
-        const sg = sgM.clear() || sgM, ck = (fx, fz) => (fx + 524288) * 1048576 + fz + 524288; let pI = 0;
-        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) { const k = ck(floor(a.x), floor(a.z)); let c = sg.get(k); if (!c) { c = sgP[pI++] ||= []; c.length = 0; sg.set(k, c); } c.push(a); }
+        sg.clear(); let pI = 0;
+        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) { const k = cellKey(floor(a.x), floor(a.z)); let c = sg.get(k); if (!c) { c = sgP[pI++] ||= []; c.length = 0; sg.set(k, c); } c.push(a); }
         for (const a of all) {
           // 횡단 대기자는 뒤에서 밀어도 차도로 밀려나지 않는다.
           if (a.ab || a.xg || a.sit || a.kdT > 0 || a.y == null) continue;
-          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sg.get(ck(floor(a.x) + i, floor(a.z) + j)) || NO) {
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sg.get(cellKey(floor(a.x) + i, floor(a.z) + j)) || NO) {
             if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
-            const dx = a.x - b.x, dz = a.z - b.z, d = hypot(dx, dz); if (d >= .6) continue;
+            const dx = a.x - b.x, dz = a.z - b.z;
+            if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;
+            const d = hypot(dx, dz); if (d >= .6) continue;
             let ux = d > 1e-3 ? dx / d : sin(a.yaw + PI / 2), uz = d > 1e-3 ? dz / d : cos(a.yaw + PI / 2);
             const m = (.6 - d) * .3 * (a.wt > 9 ? .2 : 1);
             // [BLDG-B] someone waiting at the kerb to cross (xg, target a._tx/_tz across the road) is not pushed forward: a queue
@@ -331,8 +336,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       }
       const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
       const bK = breathK(globalThis.__game?.weather?.liveData?.tempC), bT = performance.now() / 1e3; pr.br.material.uniforms.uK.value = bK;
+      const gear = rain || ps || sn || bK > 0 || K.mask > 0;
       for (const a of all || []) {
         if (a.y == null || a.kdT > 0 || a.ab) continue;
+        // In mild weather most pedestrians have no props or breath to draw.
+        if (!gear && a.activity !== 'dog_walk' && !a._cid?.startsWith('dl:') &&
+            !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
           const c = K.dlC[q % K.dlC.length], P = a.pts, sy2 = atan2(P[2] - P[0], P[3] - P[1]) + PI / 2;
