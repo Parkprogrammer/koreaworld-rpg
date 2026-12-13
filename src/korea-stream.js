@@ -8,6 +8,9 @@ import {
 import { pointInPoly as pip, segProj, sampleTri, lruG, lruCap, buildOvMesh, ovSeg, mkCv, KOREA_WORLD_BOUNDS } from './streamer.js';
 import { detectSeoulDistrictStrict, SEOUL_HERO_LANDMARKS, heroLandmarkExclusion, overlapsHeroLandmark } from './districts.js';
 import { decodeDemPatches, patchHeight } from './dem-patches.js';
+// [BLDG-A] V90 mountain sites (public/props/mountain-sites-drop.js, scripts/bake-mountain-sites.mjs: OSM points, 0.6 KB): pavilion boxes left out
+//   (public/props/mountain-sites.js draws the pavilions), tall boxes by summit transmitter masts made low equipment houses
+import { MOUNTAIN_DROP, MOUNTAIN_LOWER } from '../public/props/mountain-sites-drop.js';
 export { KOREA_WORLD_BOUNDS };
 export const KOREA_ATLAS_URL = 'data/korea-atlas.json';
 export const KOREA_OVERVIEW_URL = 'data/korea-overview.bin';
@@ -1247,6 +1250,18 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       for (let k = 0; k < P.length; k += 2) { x0 = Mn(x0, P[k]); x1 = Mx(x1, P[k]); z0 = Mn(z0, P[k + 1]); z1 = Mx(z1, P[k + 1]); mx += P[k]; mz += P[k + 1]; }
       mx /= P.length / 2; mz /= P.length / 2;
       if (hx.some(e => overlapsHeroLandmark(e, mx, mz, P, x0, z0, x1, z1))) bCands.splice(i, 1);
+    }
+    // [BLDG-A] V90 gpu-a shots-1215-j Busan Hwangnyeongsan: a 36.5 m commercial box (glass by the procedural rule) stood by the summit
+    //   broadcast masts with the slope cutting its walls; Mokpo Yudalsan gazebos were plain boxes. A box holding a drop point is left out;
+    //   a box whose middle is within r m of a mast and taller than h becomes an h m equipment house (kind 4, not glass, estimated height)
+    const mdp = MOUNTAIN_DROP.filter(([x, z]) => x > cx0 - 60 && x < cx1 + 60 && z > cz0 - 60 && z < cz1 + 60), mlw = MOUNTAIN_LOWER.filter(([x, z, r]) => x + r > cx0 && x - r < cx1 && z + r > cz0 && z - r < cz1);
+    if (mdp.length || mlw.length) for (let i = bCands.length; i--;) {
+      const b = bCands[i], P = b.pts; let mx = 0, mz = 0;
+      for (let k = 0; k < P.length; k += 2) { mx += P[k]; mz += P[k + 1]; }
+      mx /= P.length / 2; mz /= P.length / 2;
+      if (mdp.some(([x, z]) => pip(x, z, P))) { bCands.splice(i, 1); continue; }
+      const lw = mlw.find(([x, z, r, h]) => Math.hypot(mx - x, mz - z) < r && b.h > h);
+      if (lw) { b.h = lw[3]; b.k = 4; b.hEst = 1; b.flags &= ~BFLAG_GLASS; }
     }
     // OSM 기독교 예배소(교회,성당) 점이 든 주거,공공 건물(전국 자료엔 종교시설이 k 4)은 종교 k 5로: 옥상 첨탑,십자가(civic-props)와 종교 외벽색. 상가(k 3) 안 교회는 상가 그대로
     for (const m of mvts) for (const p of m.p) if (p[4]) { const b = bCands.find(o => (o.k === 4 || o.k === 2 || o.k === 7 || !o.k) && o.h >= 6 && o.h <= 30 && pip(p[0], p[1], o.pts)); if (b) b.k = 5; }
