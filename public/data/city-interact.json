@@ -349,7 +349,7 @@
   ],
   [
    "hosp",
-   "병원|의원|한의원|치과|클리닉|내과|외과|소아과|안과|이비인후과|피부과|산부인과|비뇨|의학과|소아청소년|건강의학|통증의학|(?<!시)신경과|보건소|메디컬\\s?센터|의료재단",
+   "병원|의원|한의원|치과|클리닉|내과|외과|소아과|안과|이비인후과|피부과|산부인과|비뇨|의학과|소아청소년|건강의학|통증의학|(?<!시)신경과|정신과|마취통증|의료원$|보건소|메디컬\\s?센터|의료재단",
    "🏥",
    "진료 받기"
   ],
@@ -478,6 +478,12 @@
    "열쇠(?!.*(카페|커피))|도어락|번호키",
    "🔑",
    "열쇠 맡기기"
+  ],
+  [
+   "anma",
+   "안마원|안마시술|지압원",
+   "💆",
+   "안마 받기"
   ],
   [
    "vape",
@@ -740,6 +746,9 @@
   "cycle": [
    ["바람 넣기 (무료)", 0],
    ["자전거 튜브 바꾸기", 10000]
+  ],
+  "anma": [
+   ["안마 (1시간)", 60000, "heal"]
   ],
   "vape": [
    ["전자담배 액상 (30 ml)", 25000],
@@ -1281,6 +1290,7 @@
   "furn": [10, 20],
   "elec": [10, 20],
   "vape": [11, 22],
+  "anma": [10, 22],
   "realty": [9, 19],
   "acad": [13, 22],
   "nail": [10, 21],
@@ -1421,7 +1431,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "elec": null, "vape": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "elec": null, "vape": null, "anma": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1809,9 +1819,10 @@
    "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
   },
  "byCat": [["스튜디오", 4, "photo"], ["살롱", 4, "hair"], ["광택|덴트|카케어|디테일링", 4, "carwash"], ["모터스|자동차|썬팅|선팅|틴팅", 4, "car"], ["사진|포토", 4, "photo"], ["뷰티|스킨|에스테|피부", 4, "nail"], ["^(?!.*(유치원|어린이집|대학|고시원|고시텔|센터|협회|협동조합|포럼|도서관|교회|성당)).", 3, "acad"]],
+ "anmaShop": { "note": "안마원, 안마시술소: 안마사 자격은 시각장애인만 받을 수 있음(의료법 82조). 매일 10~22시, 명절 당일 쉼, 1시간 6만 원은 흔한 값 어림(추정)" },
  "vapeShop": { "note": "전자담배 가게: 매일 11~22시, 명절 당일 쉼, 값은 흔한 값 어림(추정). 만 19세 미만에게는 팔지 않음(청소년보호법 유해물건)" },
  "keyShop": { "note": "열쇠 가게: 매일 9~21시(이름에 24시가 있으면 24시간), 명절 당일 쉼. 열쇠 복사 4천 원, 잠긴 문 출장 5만 원은 흔한 값 어림(추정)" },
- "notFood": ["vape", "elec", "furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
+ "notFood": ["anma", "vape", "elec", "furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
  "drive": [
   "fuel",
   "car",
@@ -1859,6 +1870,7 @@
   "furn": "가구점",
   "elec": "가전 가게",
   "vape": "전자담배 가게",
+  "anma": "안마원",
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",

@@ -250,6 +250,16 @@ console.log('small-shops OK');
   assert.ok(J.menu.vape.every(([n]) => en[n]) && en[J.t.minorVape] && en[J.near.vape] && J.notFood.includes('vape'));
   console.log('small-shops vape OK');
 }
+
+// 안마원(anma, 의료법 82조 시각장애인 안마사): 매일 10~22시(추정). 정신건강의학과, 마취통증의학과, 의료원은 병원
+{
+  for (const n of ['튼튼안마원', '해동힐링안마원', 'OO안마시술소']) assert.equal(kindOf(n), 'anma', n);
+  for (const n of ['세종신경정신과', '발산마곡올바른마취통증', '서울특별시서울의료원']) assert.equal(kindOf(n), 'hosp', n);
+  assert.deepEqual(hoursFor('anma', J, Date.UTC(2026, 11, 20, 3)), [10, 22]);
+  assert.match(J.anmaShop.note, /의료법 82조/);
+  assert.ok(J.menu.anma.every(([n]) => en[n]) && en[J.near.anma] && en[J.shop.find(r => r[0] === 'anma')[3]] && J.notFood.includes('anma'));
+  console.log('small-shops anma OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
