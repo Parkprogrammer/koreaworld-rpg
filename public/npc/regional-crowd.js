@@ -38,7 +38,11 @@ export const VISIT_SITES = [['Suncheonman', 34.8852, 127.5103, 420, 8, 19]];
 //   nightN 36 (evening walkers by the river until VISIT_NIGHT_END). High because the garden's 20 km of walks spread a chunk net's
 //   walkers over the whole 500 m chunk and npc.js takes the candidates within 245 m nearest first: at 32 / 12, 1 to 3 within 80 m of
 //   th0 and th1 (the people-in-view cap still bounds the total). ESTIMATED
-export const VISIT_SITES_MORE = [['Hahoe', 36.5394, 128.5175, 450, 9, 18, 40, 3], ['Seomun market', 35.8694, 128.5805, 400, 9, 19, 24, 0], ['Taehwa garden', 35.5485, 129.2975, 700, 9, 19, 96, 36]];
+export const VISIT_SITES_MORE = [['Hahoe', 36.5394, 128.5175, 450, 9, 18, 40, 3], ['Seomun market', 35.8694, 128.5805, 400, 9, 19, 24, 0], ['Taehwa garden', 35.5485, 129.2975, 700, 9, 19, 96, 36],
+  // [BLDG-B] Daejeon Eunhaeng-dong (lead request 2026-12-13, with PED_WALKS_EXTRA): the street and the mall exits on Jungang-ro by its north
+  //   end; shops 10 to 19 h at dayN 48, then the evening crowd nightN 64 to VISIT_NIGHT_END (only 35 to 48 people were placed against an
+  //   in-view cap of 58 with the street chains alone). ESTIMATED
+  ['Eunhaeng-dong', 36.3285, 127.4283, 400, 10, 19, 48, 160]];
 export const VISIT_NIGHT_END = 22;
 export const VISIT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.6, 2.2, 2.8, 3.2, 3.2, 3.2, 3.2, 3, 2.6, 2.1, 1.6, 1, 1, 1, 1, 1], VISIT_WE = 1.4, VISIT_CAP = 16;
 // PED_SHARE_WE: the weekend street curve (Saturday and Sunday; PED_SHARE is a weekday). ESTIMATED, from pulse.json gus: the seoulsim
@@ -142,7 +146,12 @@ export const PED_WALKS = [['Seongan-gil', 36.6355, 127.4885, 550]];
 export const PED_WALKS_MORE = [['Dongseong-ro', 35.8693, 128.5955, 450, [0, 1]]];
 // [BLDG-B] and the streets after those (looked up by name; same entries): Gwangju Chungjang-ro (gpu-a shots-1215-g), whose lines are the
 // rows of public/traffic-ext/car-free-more.json (npc.js and shop-fronts.js pass car-free.json's rows and those together)
-export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]]];
+export const PED_WALKS_EXTRA = [['Chungjang-ro', 35.1500, 126.9140, 550, [0]],
+  // [BLDG-B] Daejeon Eunhaeng-dong (lead request 2026-12-13; 36.3280,127.4270: 2 to 6 people within 80 m on the street at 20 h, none
+  // walking down it): the OSM pedestrian ways of car-free.json (Jungang-ro 164beon-gil, the Euneungjeongi street, and the lanes east
+  // of it toward Daejeon station) and car-free-more.json wMore. The circle holds the street (36.3271 to 36.3294, 127.4277 to 127.4290)
+  // and the east lanes (to 127.4325). ESTIMATED
+  ['Eunhaeng-dong', 36.3290, 127.4300, 450, [0]]];
 const pedAll = () => [...PED_WALKS.map(q => [...q, [0]]), ...PED_WALKS_MORE, ...PED_WALKS_EXTRA];
 // and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
 export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;

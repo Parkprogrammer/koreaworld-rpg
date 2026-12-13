@@ -22,7 +22,7 @@ assert.equal(SWAY_K, 4e-4);
 // 4. 셰이더: 인스턴스 나무만, 0.3 위부터, 가로수(tree0, tree1)와 Mid 숲(far) 재질에 붙고 uWind는 날씨로 갱신
 assert.match(SWAY_GLSL, /#ifdef USE_INSTANCING/); assert.match(SWAY_GLSL, /transformed\.y-\.3/);
 const src = fs.readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8');
-assert.match(src, /\[mats\.tree0, mats\.tree1\]\.forEach\(m => hookM\(m, UI\.hk2\[0\] \+ '-sway'[^\n]*swayV\(s\)/);
+assert.match(src, /\[mats\.tree0, mats\.tree1\]\.forEach\(\(m, i\) => hookM\(m, UI\.hk2\[0\] \+ \(i \? '-sway-bl' : '-sway'\)[^\n]*swayV\(s, i === 1\)/);
 assert.match(src, /mats\.far = hookM\([^\n]*'far-tree-sway', swayV\)/);
 assert.match(src, /windSync\(globalThis\.__game\?\.weather\);/);
 assert.match(src, /SWAY_U\.uSwayT\.value = now \* \.001/);
@@ -45,6 +45,6 @@ assert.match(src, /uWave: SWAY_U\.uWave/); assert.match(src, /waveLake\(SH\.lake
 const hr = fs.readFileSync(new URL('../src/hanriver.js', import.meta.url), 'utf8');
 assert.match(hr, /uWave: SWAY_U\.uWave/); assert.match(hr, /waveHan\(_hanWater\.f\)/);
 // 8. 나무 위 눈: 바닥과 같은 uSnow, 위를 보는 면만, 최대 50%
-assert.match(src, /uSnow: _px\.uSnow/); assert.match(src, /\['color_fragment', SNOW_F\]/); assert.match(src, /SWAY_GLSL \+ '\\n' \+ SNOW_V/);
+assert.match(src, /uSnow: _px\.uSnow/); assert.match(src, /\['color_fragment', SNOW_F \+ \(bl \? BLOOM_F : ''\)\]/); assert.match(src, /SWAY_GLSL \+ '\\n' \+ SNOW_V/);
 assert.match(SNOW_V, /instanceMatrix\)\*objectNormal/); assert.match(SNOW_F, /uSnow\*\.5\*smoothstep\(\.4,\.95,vSnUp\)/);
 console.log('tree-wind OK', top(10).toFixed(4));

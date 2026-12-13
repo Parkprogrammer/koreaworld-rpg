@@ -20,7 +20,7 @@ export const JUKDO = { id: 'pohang-jukdo', lat: 36.03523, lon: 129.36826, r: 200
 //   골목이 시장 건물(1 ~ 5지구) 안이라 아케이드 칸이 0 -> halls: 원 + HALL_PAD m 안 큰 상업 건물(k 3, 또는 원 안 큰 건물이 산업 k 6으로 든 시장 동, 바닥 상자 HALL_A m² 이상, 높이 4 ~ 35 m) 변마다 시장 앞면
 //   (BAY m마다 열린 가게(짙은 안) / 셔터, 바랜 천 차양 + 앞 띠, 열린 가게 앞 보도 좌판), 큰길 쪽 가장 긴 변에 이름 판. 문은 market-gates.js가 이미 그려 gates: false
 export const SEOMUN = { id: 'daegu-seomun', lat: 35.86943, lon: 128.57991, r: 170 };
-export const HALL_A = 1200, HALL_PAD = 40, BAY = 3.2;
+export const HALL_A = 1200, HALL_PAD = 40, BAY = 3.2, TOP_H = 12;
 // [BLDG-D 90] 울산 성남동 젊음의거리(gpu-a shots-1215-h sn0 ~ sn4: 원도심 상가 아케이드,젊음의 거리가 없음, 일반 상가,노면 주차장): 원 = ulsan-sites-data.js SEONGNAM.circle
 //   (상가 면 둘,젊음의거리 선을 덮음). 지붕은 이 층이 그림(roofs 참, MARKETS에 없음). clip: 상가 면(OSM landuse=retail) 안이거나 젊음의거리 선 arcPad m 안 항목만
 import { SEONGNAM as SEONGNAM_DATA } from './ulsan-sites-data.js';
@@ -110,6 +110,13 @@ export function make(L, A, site = SOKCHO, opt = {}) {
         out.push({ t: 1, x: wx + nx * 0.15, y, z: wz + nz * 0.15, yaw, s: [W, 1.8, 0.25], col: BOARD });
         out.push({ t: 2, x: wx + nx * 0.29, y, z: wz + nz * 0.29, yaw: Matan2(nx, nz), s: [W * 0.85, 1.4, 1] });
         rec.boards++;
+        // [BLDG-D 92] gpu-a shots-1215-k sm: 시장 건물이 사무 빌딩처럼 읽힘 -> TOP_H m 넘는 건물은 옥상 2.2 m 아래 큰 이름 판(폭 ≤ 22 m, 2.8 m)도
+        if (h > TOP_H) {
+          const WT = Mmin(22, len - 2), yt = g + h - 2.2;
+          out.push({ t: 1, x: wx + nx * 0.15, y: yt, z: wz + nz * 0.15, yaw, s: [WT, 2.8, 0.25], col: BOARD });
+          out.push({ t: 2, x: wx + nx * 0.29, y: yt, z: wz + nz * 0.29, yaw: Matan2(nx, nz), s: [WT * 0.85, 2.2, 1] });
+          rec.boards++;
+        }
       }
     }
   }

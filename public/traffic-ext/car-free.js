@@ -16,6 +16,7 @@
 //   keep their order
 // [BLDG-B] + more pedestrian shopping streets (public/traffic-ext/car-free-more.json, scripts/bake-car-free-more.mjs: Gwangju
 //   Chungjang-ro from ped-streets-data.js; gpu-a shots-1215-g), indexed with the village lanes
+//   and its wMore rows (Daejeon Eunhaeng-dong's pieces away from car-free.json's lines: the lane at the street's east end)
 // [BLDG-B] + garden parks (public/props/park-walks.json areas, scripts/bake-hill-walks.mjs --set park: Taehwagang National Garden,
 //   Ulsan, OSM relation 11313014; gpu-a shots-1215-h th0 to th4: 3 to 20 cars drove the garden's lanes, a 2-lane road across the
 //   lawn at th2): the national tiles carry the garden's own lanes as class 3 and 4 roads. An edge of class above the area's keep (2)
@@ -34,7 +35,7 @@ const lineIndex = rows => {
   return { S, segsAt: (x, z) => G.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || [] };
 };
 export function createCarFree(data, yards = null, village = null, more = null, parks = null) {
-  const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w), VL = lineIndex([...(village?.walks || []).flatMap(w => w.paths.map(p => [2, ...p])), ...(more?.w || [])]);
+  const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w), VL = lineIndex([...(village?.walks || []).flatMap(w => w.paths.map(p => [2, ...p])), ...(more?.w || []), ...(more?.wMore || [])]);
   const segD = (x, z, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L)); return Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); };
   // within m of any car-free line
   const near = (x, z, m) => segsAt(x, z).some(i => segD(x, z, S[i]) < m) || VL.segsAt(x, z).some(i => segD(x, z, VL.S[i]) < m);
