@@ -267,7 +267,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         } }
       // 12월 1~24일 자선냄비(K.sa 시간): 큰 역 앞 보도에 종을 흔드는 봉사자 1명(손짓)과 빨간 냄비(소품), 3분마다 바뀌는 0~2명이 멈춰 서서 넣는다
       const dn = now();
-      if (dn.getMonth() === 11 && dn.getDate() <= 24 && inW(h, [K.sa])) for (const [la, lo] of P.sa || []) {
+      if ((k => k.getUTCMonth() === 11 && k.getUTCDate() <= 24)(new Date(+dn + 9 * 36e5)) && /* 한국 날짜 */ inW(h, [K.sa])) for (const [la, lo] of P.sa || []) {
         const x0 = toX(lo), z0 = toZ(la); if (hypot(x0 - px, z0 - pz) > K.saR) continue;
         const id = 'sa:' + la, sl = floor(h * 20), nd = hs(id + sl) % 3;
         grp(out, id, [x0, z0], 2 + nd, (k, u) => k ? [[1, 8, 0, 3, 7, 5][(u + sl) % 6], ((k & 1) - .5) * .9, -1.4, 0, { ac: 'errand_shop', ph: 0 }] : [[0, 1, 2][u % 3], 0, 0, PI, { ac: 'work_focus', wv: 1e9 }]);

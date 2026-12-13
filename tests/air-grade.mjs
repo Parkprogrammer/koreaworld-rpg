@@ -34,4 +34,6 @@ assert.equal(J.t.sunRS, '일출 {r}, 일몰 {s}'); assert.ok(en[J.t.sunRS]);
   assert.match(ph, /uvRow\(dl\.uv_index_max\?\.\[0\]\)/); }
 // 황사면 날씨 앱에 한 줄 (weather.dustY, 추정 표시)
 assert.match(ph, /\$\{w\.dustY \? note\(T\.yDust\) : ''\}/); assert.match(J.t.yDust, /황사/); assert.match(J.t.yDust, /추정/); assert.ok(en[J.t.yDust]);
+// 실황 가시거리가 10 km 아래면 한 줄 (안개, 먼지, 비)
+assert.match(ph, /w\.liveOn && L\.visM > 0 && L\.visM < 1e4 \? note\(f\('visKm'/); assert.ok(en[J.t.visKm]); assert.match(J.t.visKm, /\{v\} km/);
 console.log('air-grade OK');
