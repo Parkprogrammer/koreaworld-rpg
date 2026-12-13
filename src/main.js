@@ -652,6 +652,7 @@ function stepWorld(dt, fdt, live) {
   if (live) univOnline.update(dt); quests?.update(dt); R.npc?.update(dt, P, env.tod, weather.mode);
 }
 
+// The loading overlay hands off to this loop once, after the citizen is ready.
 const warmFrames = firstFrames(renderer.getContext());
 let lastF = 0, worldFrames = 0;
 function loop(now) {

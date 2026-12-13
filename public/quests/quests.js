@@ -296,6 +296,8 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.viewCard) { const v = cd.viewCard(P.x, P.z); addCard(v.got, v.title, v.desc, v.go ? [['🏔️ 다음 전망 지점으로', () => { toggle(false); v.go(); }]] : []); }
         if (cd.quizCard) { const v = cd.quizCard(); addCard(v.got, v.title, v.desc, v.btns); }
         if (cd.passCard) { const v = cd.passCard(); addCard(v.got, v.title, v.desc, []); }
+        // 팽이치기: 지방 도시 광장,인도와 얼음판, 도시마다 가장 오래 돈 팽이
+        if (cd.topCard) { const v = cd.topCard(); addCard(v.got, v.title, v.desc, []); }
         if (cd.festCard) { const f = cd.festCard(P.x, P.z); addCard(f.got, f.title, f.desc, f.go ? [['🎉 지금 축제로', () => { toggle(false); f.go(); }]] : []); }
         if (cd.marketCard) { const m = cd.marketCard(P.x, P.z); addCard(m.got, m.title, m.desc + (m.haggle || ''), m.go ? [['🧺 가장 가까운 장으로', () => { toggle(false); m.go(); }]] : []); }
         // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차

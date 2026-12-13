@@ -311,12 +311,28 @@ export function minorRoadsFill(base, mvts, tx, tz) {
   }
   // footways get a wider margin: OSM sidewalks drawn beside a road would double the worker's own sidewalk strip
   const cov = (x, z, hw, m) => (G.get(gk(x, z)) || []).some(s => segProj(x, z, s[0], s[1], s[2], s[3])[3] < (s[4] + hw + m) ** 2);
+  // [BLDG-B] new towns the road-name map has not caught up with (Cheonan-Asan station, Tangjeong 2026-12-13: 9 official roads within 300 m,
+  // OSM 51 arterial ways): where OSM's class 1..4 length in this chunk reaches 1.6x the official length and its arterials (class 1..3)
+  // 1 km, OSM arterials are filled too, 6 m clear of official roads and only for 30 m runs. Established centres measure 0.3..1.4x.
+  const L = P => { let s = 0; for (let i = 2; i < P.length; i += 2) s += Mh(P[i] - P[i - 2], P[i + 1] - P[i - 1]); return s; };
+  let oL = 0, mL = 0, aL = 0;
+  for (const r of base) oL += L(r.pts);
   for (const m of mvts) for (const r of m.r) {
-    if (r.c < 4 || r.c > 7) continue;
-    const P = r.pts, hw = r.w * .5, mg = r.c > 5 ? 4.5 : 1.5;
+    if (r.c < 1 || r.c > 4) continue;
+    for (let i = 0, P = r.pts; i + 3 < P.length; i += 2) {
+      const mx = (P[i] + P[i + 2]) * .5, mz = (P[i + 1] + P[i + 3]) * .5, sk = `${r.c}:${Mr(mx * 2)},${Mr(mz * 2)}`;
+      if (Mf(mx / CHUNK_SIZE) !== tx || Mf(mz / CHUNK_SIZE) !== tz || seen.has(sk)) continue;
+      seen.add(sk); const l = Mh(P[i + 2] - P[i], P[i + 3] - P[i + 1]); mL += l; if (r.c <= 3) aL += l;
+    }
+  }
+  seen.clear();
+  const art = mL >= oL * 1.6 && aL >= 1000;
+  for (const m of mvts) for (const r of m.r) {
+    if (r.c < (art ? 1 : 4) || r.c > 7) continue;
+    const P = r.pts, hw = r.w * .5, mg = r.c > 5 ? 4.5 : r.c < 4 ? 6 : 1.5;
     let run = null, last = null;
     const flush = () => {
-      if (run?.length >= 4) { let L = 0; for (let i = 2; i < run.length; i += 2) L += Mh(run[i] - run[i - 2], run[i + 1] - run[i - 1]); if (L >= 6) out.push({ c: r.c, w: r.w, flags: r.fl, pts: run }); }
+      if (run?.length >= 4 && L(run) >= (r.c < 4 ? 30 : 6)) out.push({ c: r.c, w: r.w, flags: r.fl, pts: run });
       run = null;
     };
     for (let i = 0; i + 3 < P.length; i += 2) {
@@ -333,6 +349,31 @@ export function minorRoadsFill(base, mvts, tx, tz) {
     flush();
   }
   return out;
+}
+
+// [BLDG-B] satellite stall-line parking (cover 16..31) on a road: a lot aisle or a lane the classifier read as striped lot painted stall
+// bars across the lane, read as crosswalk stripes through the lot (gpu-a shots-1214-s, Pyeongtaek 36.9910,127.0850: a 10 m strip of
+// cover 25 along 120 m of an OSM service way). Cells touching a road (middle within half width + half a cell, lines: [[pts, w], ...])
+// become plain asphalt lot (14); stall rows off the aisle keep their lines. Within 15 m of a road a striped cell left with fewer than
+// 2 striped side neighbours goes too (the sliver beside the lane); lots elsewhere are not touched.
+export function clearLaneStalls(cover, n, cell, x0, z0, lines) {
+  const nearS = new Uint8Array(n * n), isS = c => c >= 16 && c <= 31, x1 = x0 + n * cell, z1 = z0 + n * cell;
+  for (const [P, w] of lines) for (let k = 0; k + 3 < P.length; k += 2) {
+    const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3], e = w * .5 + cell * .5, f = w * .5 + 15;
+    if (Mx(ax, bx) < x0 - f || Mn(ax, bx) > x1 + f || Mx(az, bz) < z0 - f || Mn(az, bz) > z1 + f) continue;
+    const i0 = Mx(0, Mf((Mn(ax, bx) - f - x0) / cell)), i1 = Mn(n - 1, Mc((Mx(ax, bx) + f - x0) / cell));
+    const j0 = Mx(0, Mf((Mn(az, bz) - f - z0) / cell)), j1 = Mn(n - 1, Mc((Mx(az, bz) + f - z0) / cell));
+    for (let jj = j0; jj <= j1; jj++) for (let ii = i0; ii <= i1; ii++) {
+      const q = jj * n + ii; if (!isS(cover[q])) continue;
+      const d2 = segProj(x0 + ii * cell, z0 + jj * cell, ax, az, bx, bz)[3];
+      if (d2 <= e * e) cover[q] = 14; else if (d2 <= f * f) nearS[q] = 1;
+    }
+  }
+  for (let jj = 0; jj < n; jj++) for (let ii = 0; ii < n; ii++) {
+    const q = jj * n + ii;
+    if (nearS[q] && isS(cover[q]) && (ii > 0 && isS(cover[q - 1])) + (ii < n - 1 && isS(cover[q + 1])) + (jj > 0 && isS(cover[q - n])) + (jj < n - 1 && isS(cover[q + n])) < 2) cover[q] = 14;
+  }
+  return cover;
 }
 
 // [BLDG-B] Regional chunk roads cross without a shared vertex (Juso lines), so chunk-worker painted crosswalk pads and stop lines only at
@@ -962,6 +1003,10 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         }
       }
     }
+    // [BLDG-B] stall lines off roads (clearLaneStalls above): official and OSM roads of class 1..6, not bridges
+    { const L = []; for (const rs of rSlots) if (rs) for (const r of rs) if (!(r.flags & RFLAG_BRIDGE) && r.c >= 1) L.push([r.pts, r.w]);
+      for (const m of mvts) for (const r of m.r) if (!(r.fl & RFLAG_BRIDGE) && r.c >= 1 && r.c <= 6) L.push([r.pts, r.w]);
+      clearLaneStalls(cover, n, cell, x0, z0, L); }
     // Offline WorldCover river cells also clear for roads and buildings stored in the 12 neighbouring 500 m slots (a road can cross into this tile from them).
     if (lcRiv.some(v => v)) {
       const ring = []; for (let b = -1; b <= 2; b++) for (let a = -1; a <= 2; a++) if (a < 0 || a > 1 || b < 0 || b > 1) ring.push([tx * 2 + a, tz * 2 + b]);

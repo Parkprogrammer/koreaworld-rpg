@@ -20,6 +20,7 @@
 // src/street-props-bundle.js loads it on first use, make(L).create(o).
 import { make as makeGrounds } from './apt-grounds.js';
 import { make as makeLots } from './apt-lots.js';
+import { nearLantern } from './block-yards.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, mergeParts, run } = L;
   const { max: Mmax, min: Mmin, floor: Mfloor, hypot: Mhypot, atan2: Matan2, abs: Mabs, cos: Mcos, sin: Msin, PI } = Math;
@@ -30,8 +31,11 @@ export function make(L) {
   // block-yards.js values (its yard rule is repeated to leave its yards to it)
   const C0 = 500, G = 2, PAD = 40, CORE = 9, WIDE = 3, MINC = 60, TALL = 20, TR = 200, TA = 4000;
   const CLR = 7, XCLR = 9, BYCLR = 10, MINL = 40, SP = 26, PSP = 25, GAP = 16;
+  const RAIL_CLR = 15, DOOR_R = 45, LOT_CLR = 12;
   const hard = k => k === 0 || k === 6 || k === 14 || k >= 16, park = k => k === 2 || k === 5 || k === 15;
-  const exOf = ([ktx, lots, rest]) => [...(ktx?.s || []).map(q => [q[1], q[2], 300]), ...(lots?.sites || []).map(q => [q[2], q[3], 300]), ...(rest?.sites || []).map(q => [q.o[0], q.o[1], 250])];
+  // [BLDG-B] a KTX station circle keeps its doors (4th: [[x, z]], the forecourt; see placeSteps rails); a station or market car park site
+  //   (lot-gates.json) keeps the points of its lots (5th: gate, stalls, lanes in and out; see placeSteps LOT_CLR)
+  const exOf = ([ktx, lots, rest]) => [...(ktx?.s || []).map(q => [q[1], q[2], 300, (q[3] || []).map(d => [d[0], d[1]])]), ...(lots?.sites || []).map((q, i) => [q[2], q[3], 300, null, (lots.lots || []).filter(l => l[1] === i).flatMap(l => [l[3], ...(l[6] || []), ...(l[7] || []), ...(l[8] || [])].filter(p => p?.length >= 2).map(p => [p[0], p[1]]))]), ...(rest?.sites || []).map(q => [q.o[0], q.o[1], 250])];
   // small parks (small-parks-data.js SMALL_PARKS) -> [[x0, z0, x1, z1, ring]] (block-yards.js parksOf)
   const parksOf = data => (data || []).map(([x, z, , , , Gp = []]) => { const r = []; for (let i = 0; i + 1 < Gp.length; i += 2) r.push(x + Gp[i] / 10, z + Gp[i + 1] / 10); let a0 = Infinity, a1 = -Infinity, b0 = Infinity, b1 = -Infinity; for (let i = 0; i < r.length; i += 2) { a0 = Mmin(a0, r[i]); a1 = Mmax(a1, r[i]); b0 = Mmin(b0, r[i + 1]); b1 = Mmax(b1, r[i + 1]); } return [a0, b0, a1, b1, r]; });
   // lit lines [river-parks.json, bike-paths.json, seafronts.json, promenades.json] -> (x, z, d) => near a line (50 m grid of segments)
@@ -49,7 +53,7 @@ export function make(L) {
   //   record placeSteps.last = { plaza: n, path: n, lamps: [{ x, z, k }], clumps: [{ x, z, cells }] }
   // ex = [[x, z, r]] (station, lot, rest area circles), parks = small park rings, mk = apt-lots circles [{ x, z, r }]
   // lit(x, z, d): within d m of a line another layer lights (river-parks.js paths, promenades.js river, sea front and beach lines)
-  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null }) {
+  function* placeSteps({ tx, tz, coll: own = [], blds, bAt, rd, H, cover, roads = [], ex = [], parks = [], mk = [], lit = null, rails = null }) {
     const out = [], rec = { plaza: 0, path: 0, lamps: [], clumps: [] };
     placeSteps.last = rec;
     if (!cover) return out;
@@ -57,10 +61,13 @@ export function make(L) {
     const x0 = tx * C0 - PAD, z0 = tz * C0 - PAD, n = (C0 + 2 * PAD) / G, N = n * n;
     const cx_ = i => x0 + (i % n + 0.5) * G, cz_ = i => z0 + (Mfloor(i / n) + 0.5) * G;
     // BM building cells; FW walkway cells (class 6 to 9 way, 0.5 m); K: 0 blocked (building, class <= 5 road), 1 cover 0, 2 other hard cover, 3 anything else
+    // [BLDG-B] in a KTX station circle (doors given, rails known) bare ground (cover 12, WorldCover bare) counts as paving: the station
+    //   forecourts come out bare there (Daejeon station plaza 36.33288,127.43309: paving cut up by bare patches, no clump of 7 m clear cells)
+    const KC = rails ? ex.filter(e => e[3]?.length) : [], inKtx = (x, z) => KC.some(([a, b, r]) => (x - a) ** 2 + (z - b) ** 2 < r * r);
     const K = new Uint8Array(N), BM = new Uint8Array(N), FW = new Uint8Array(N);
     for (let j = 0; j < n; j++) {
       if (j % 16 === 0) yield;
-      for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * G, z = z0 + (j + 0.5) * G; const q = j * n + i; if (inB(x, z)) { BM[q] = 1; continue; } if (rd(x, z, 0.5, 5, 0, 1)) continue; if (rd(x, z, 0.5, 9, 6, 1)) FW[q] = 1; const k = cover(x, z); K[q] = k === 0 ? 1 : hard(k) ? 2 : 3; }
+      for (let i = 0; i < n; i++) { const x = x0 + (i + 0.5) * G, z = z0 + (j + 0.5) * G; const q = j * n + i; if (inB(x, z)) { BM[q] = 1; continue; } if (rd(x, z, 0.5, 5, 0, 1)) continue; if (rd(x, z, 0.5, 9, 6, 1)) FW[q] = 1; const k = cover(x, z); K[q] = k === 0 || k === 12 && inKtx(x, z) ? 1 : hard(k) ? 2 : 3; }
     }
     // chamfer distance (m) to the nearest cell where open(q) is false (2 / 2.83, as block-yards.js)
     const DG = G * Math.SQRT2;
@@ -87,7 +94,25 @@ export function make(L) {
     for (const it of yield* AL.placeSteps({ tx, tz, coll: own, bAt, rd, H, roads, mk })) box(X, it);
     for (const [a0, b0, a1, b1, ring] of parks) if (a1 + 3 > x0 && a0 - 3 < x0 + n * G && b1 + 3 > z0 && b0 - 3 < z0 + n * G) for (const M of [X, BX]) mark(M, a0 - 3, b0 - 3, a1 + 3, b1 + 3, (x, z) => [[0, 0], [3, 0], [-3, 0], [0, 3], [0, -3]].some(([a, b]) => pip(x + a, z + b, ring)));
     const circ = (M, ex0, ez0, r) => { if (ex0 + r > x0 && ex0 - r < x0 + n * G && ez0 + r > z0 && ez0 - r < z0 + n * G) mark(M, ex0 - r, ez0 - r, ex0 + r, ez0 + r, (x, z) => (x - ex0) ** 2 + (z - ez0) ** 2 < r * r); };
-    for (const [a, b, r] of ex) { circ(X, a, b, r); circ(BX, a, b, r); }
+    // [BLDG-B] a KTX station circle (doors given) with the rail lines known (rails: [[ax, az, bx, bz]], public/korea/rw tiles): only the
+    //   ground within RAIL_CLR m of a track and within DOOR_R m of a door (ktx-forecourts.js) is left out, so the station plazas get lamps
+    //   (gpu-a shots-1214-q: Daejeon station plaza 36.33288,127.43309 had no lamp within 80 m at 20 h; the 300 m circle left out all of it)
+    //   while the track yards stay dark (cover 0 like the plaza). Block-yards still leaves the whole circle (BX).
+    //   A car park site (lot points given) leaves out only the ground within LOT_CLR m of its lots' gate, stalls and lanes (the lot-gates
+    //   layer's own things), not its 300 m circle (the same plaza lay 73 m from the Daejeon station site).
+    for (const [a, b, r, doors, lp] of ex) {
+      circ(BX, a, b, r);
+      if (lp?.length) { if (a + r > x0 && a - r < x0 + n * G && b + r > z0 && b - r < z0 + n * G) for (const [px, pz] of lp) circ(X, px, pz, LOT_CLR); continue; }
+      if (!doors?.length || !rails) { circ(X, a, b, r); continue; }
+      if (!(a + r > x0 && a - r < x0 + n * G && b + r > z0 && b - r < z0 + n * G)) continue;
+      for (const [dx, dz] of doors) circ(X, dx, dz, DOOR_R);
+      for (const [ax, az, bx, bz] of rails) {
+        if (Mmax(ax, bx) + RAIL_CLR < x0 || Mmin(ax, bx) - RAIL_CLR > x0 + n * G || Mmax(az, bz) + RAIL_CLR < z0 || Mmin(az, bz) - RAIL_CLR > z0 + n * G) continue;
+        if (Mhypot((ax + bx) / 2 - a, (az + bz) / 2 - b) > r + 400) continue;
+        const vx = bx - ax, vz = bz - az, l2 = vx * vx + vz * vz || 1;
+        mark(X, Mmin(ax, bx) - RAIL_CLR, Mmin(az, bz) - RAIL_CLR, Mmax(ax, bx) + RAIL_CLR, Mmax(az, bz) + RAIL_CLR, (x, z) => { const t = Mmax(0, Mmin(1, ((x - ax) * vx + (z - az) * vz) / l2)); return Mhypot(x - ax - vx * t, z - az - vz * t) < RAIL_CLR; });
+      }
+    }
     for (const m of mk) circ(BX, m.x, m.z, m.r);
     yield;
     const own0 = q => Mfloor(cx_(q) / C0) === tx && Mfloor(cz_(q) / C0) === tz;
@@ -120,7 +145,8 @@ export function make(L) {
     // one lamp: pole, arm toward (ax, az), head (lh); dropped if the foot is in a building or on a road, or the head in a building
     const lamp = (x, z, ax, az, ht, arm, w, k) => {
       const hx = x + ax * arm, hz = z + az * arm;
-      if (!free(x, z, 0.3) || inB(hx, hz) || !clear(x, z)) return false;
+      // [BLDG-B] none by the palace lanterns either (block-yards.js nearLantern)
+      if (!free(x, z, 0.3) || inB(hx, hz) || !clear(x, z) || nearLantern(x, z)) return false;
       const g = H(x, z), yaw = Matan2(ax, az);
       out.push({ x, y: g + ht / 2, z, yaw, s: [w, ht, w], col: POLE, k });
       out.push({ x: x + ax * arm / 2, y: g + ht - 0.05, z: z + az * arm / 2, yaw, s: [0.08, 0.08, arm], col: POLE, k });
@@ -199,9 +225,20 @@ export function make(L) {
     let ex = o.openLampsEx || null, parks = o.openLampsParks || null, litF = o.openLampsLit || null, litP = null;
     const get = u => fetch(new URL(u, import.meta.url)).then(r => (r.ok ? r.json() : null)).catch(() => null);
     if (!parks) import('./small-parks-data.js').then(m => { parks = parksOf(m.SMALL_PARKS); }).catch(() => { parks = []; });
+    let rails = o.openLampsRails === undefined ? undefined : o.openLampsRails;
     if (!ex) {
       Promise.all([get('../props-ext/ktx-stations.json'), get('../data/lot-gates.json'), get('./rest-areas.json')]).then(a => { ex = exOf(a); });
     }
+    // [BLDG-B] the rail lines round the KTX stations (public/korea/rw_{gx}_{gz}.json, 16 km tiles; tracks [cls, deltas x10]); null when a
+    //   tile fails (the whole station circle is then left out as before)
+    if (rails === undefined) get('../props-ext/ktx-stations.json').then(async k => {
+      const S = (k?.s || []).map(q => [q[1], q[2]]), T = [...new Set(S.map(([x, z]) => Mfloor(x / 16000) + '_' + Mfloor(z / 16000)))], out = [];
+      for (const t of T) {
+        const j = await get('../korea/rw_' + t + '.json'); if (!j) { rails = null; return; }
+        for (const [, a] of j.t || []) { let x = 0, z = 0, px = null, pz = null; for (let i = 0; i + 2 < a.length; i += 3) { x += a[i]; z += a[i + 1]; const X = x / 10, Z = z / 10; if (px !== null && S.some(([sx, sz]) => Mhypot(X - sx, Z - sz) < 800)) out.push([px, pz, X, Z]); px = X; pz = Z; } }
+      }
+      rails = out;
+    });
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const hm = new THREE.MeshLambertMaterial({ color: new THREE.Color(...HEAD), emissive: new THREE.Color(...LED), emissiveIntensity: 0 });
     const hg = new THREE.BoxGeometry(0.42, 0.16, 0.28);
@@ -228,8 +265,8 @@ export function make(L) {
         if (!isKr(o, ctx)) return [];
         // the lit lines (about 250 KB) are fetched on the first regional chunk
         if (!litF) litP ||= Promise.all([get('./river-parks.json'), get('../traffic-ext/bike-paths.json'), get('./seafronts.json'), get('./promenades.json')]).then(a => { litF = litOf(a); });
-        while (!ex || !parks || !litF) yield;
-        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF });
+        while (!ex || !parks || !litF || rails === undefined) yield;
+        return yield* placeSteps({ ...ctx, cover: o.coverAt, ex, parks, mk, lit: litF, rails });
       },
       write: (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(...it.s))); m.setColorAt(i, C.setRGB(...it.col)); },
       onRebuild: placed => { lit = placed.filter(it => it.lh); dirty = true; },

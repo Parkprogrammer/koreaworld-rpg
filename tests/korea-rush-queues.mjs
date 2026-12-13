@@ -94,7 +94,7 @@ for (const h of [13, 8]) {
     for (const [e, arr] of byEdge) {
       if (arr.filter(a => e.L - a.motion[0] < 45).length >= 3) bunch++;
       if (arr.length < 2) continue;
-      arr.sort((p, q) => q.motion[0] - p.motion[0]);
+      arr.sort((p, q) => p.lane - q.lane || q.motion[0] - p.motion[0]);
       let run = 1;
       for (let i = 1; i < arr.length; i++) {
         const g = arr[i - 1].motion[0] - arr[i].motion[0] - (arr[i - 1].len + arr[i].len) * 0.5;

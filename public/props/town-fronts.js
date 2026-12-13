@@ -49,6 +49,8 @@ export function isDowntownEdgeX(b, hh, mx, mz, bf, hash) {
 // 도심 가게 간판 낱말(WORDS 번호): 약국, 식당, 미용실, 문구, 사진관, 수선(읍내 옛 업종 방앗간,농약사 등은 뺌)
 const DT_WORDS = [0, 2, 5, 9, 10, 14];
 import { make as makeShopFronts } from './shop-fronts.js';
+// 원도심 구역(public/props/old-town.js: 목포,군산): 그 안은 old-town 근대 입면 껍질이 1층 가게 창까지 그려 이 층(일반 가게 띠,간판 낱말) 항목을 뺌
+import { oldTownZones } from './old-town.js';
 import { clockHour, closesAt, closingTimes, shopKey, isOpen } from './shop-hours.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, hash, isBldg, mergeParts, warm, run } = L;
@@ -297,6 +299,7 @@ export function make(L) {
     // 게임 시계가 있으면 낮 유리(ph 2)는 연 시각, 셔터(ph 1)는 닫힌 시각에(public/props/shop-hours.js: 이 층 칸은 60 m 안 가게 칸 수로 도심,읍내 시각,
     //   띠 칸 부품 st는 shop-fronts와 같은 도심 시각), 없으면 예전처럼 낮,밤. 시계 15분 단위가 바뀌면 다시 그림
     // 도심 판정 흔적: 가게 칸 틀(t 0, 높이 2.5 m 알루미늄 틀,셔터,유리; 밤에 여는 칸 포함)과 띠 칸 부품(st)
+    const OZ = o.manifest?.origin ? oldTownZones(o.manifest.origin) : [];
     const DENSE_PICK = it => it.t === 0 && (it.st || Math.abs(it.s[1] - 2.5) < 1e-9);
     let hb = -1;
     const hbNow = () => { const h = clockHour(); return h === null ? -1 : Mfloor(h * 4); };
@@ -320,7 +323,7 @@ export function make(L) {
     };
     const api = createStreetProps({
       ...o, geometry: buildGeometry(), maxCount: MAX[0], radius: [220, 140], move: 40, target: 'coll', withShop: true, col: true,
-      compute: function* (ctx) { return isKr(o, ctx) ? yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt }) : []; }, write: () => {}, onRebuild: draw,
+      compute: function* (ctx) { if (!isKr(o, ctx)) return []; const a = yield* placeSteps({ ...ctx, mode: 'fullb', cover: o.coverAt }); return OZ.length ? a.filter(it => !OZ.some(q => it.x >= q.x0 && it.x <= q.x1 && it.z >= q.z0 && it.z <= q.z1 && pip(it.x, it.z, q.P))) : a; }, write: () => {}, onRebuild: draw,
       onDispose: () => { o.scene.remove(txt); txt.dispose(); txt.geometry.dispose(); txt.material.map.dispose(); txt.material.dispose(); },
     });
     const up = api.update;
