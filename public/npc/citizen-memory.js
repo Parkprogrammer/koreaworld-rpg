@@ -1,5 +1,5 @@
 import { canWave, nextPromise, restorePromise } from './citizen-promise.js';
-import { canStop, sameLevel, introductionTie, tipKind } from './citizen-ties.js';
+import { canStop, sameLevel, introductionTie, tipKind, closeTie } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
 export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
@@ -21,6 +21,27 @@ function trail(o) {
 export function reunion(p, place, at) {
   return !!place && p?.kindness?.place === place && !p.kindness.ready &&
     at - p.last >= 60000 && at >= p.kindness.at && at < p.kindness.until;
+}
+
+// One follow-up per promise, even after a save or a newer story arrives.
+export function pendingNewsReply(p, place, at) {
+  if (!p?.visits || !p.news?.length || !place || at - p.last < 60000) return;
+  return p.news?.findLast(r => r.hold?.place === place && !r.hold.reported &&
+    at - r.hold.at >= 60000 && at < r.until);
+}
+
+function restoreNews(r) {
+  const {text,origin,hops,until,at,from,via,path} = r;
+  const out = {text,origin,hops,until,at};
+  if (!hops) return out;
+  if (valid(from)) out.from = from;
+  if (typeof via === 'string') out.via = brief(via);
+  if (path) out.path = path;
+  if (closeTie(r.tie)) out.tie = r.tie;
+  const h = r.hold;
+  if (valid(h?.place) && Number.isSafeInteger(h.at) && h.at >= at && h.at < until)
+    out.hold = {place:brief(h.place),at:h.at,reported:h.reported === true};
+  return out;
 }
 
 export function citizenMemory(snapshot, changed = () => {}) {
@@ -58,7 +79,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
       const news = p.news.filter(r => valid(r?.text) && Number.isFinite(r.until) &&
         valid(r.origin) && Number.isFinite(r.at) &&
         (!r.path || (Array.isArray(r.path) && r.path.length === r.hops && r.path.every(valid))) &&
-        Number.isInteger(r.hops) && r.hops >= 0 && r.hops <= MAX_HOPS).slice(-3);
+        Number.isInteger(r.hops) && r.hops >= 0 && r.hops <= MAX_HOPS).slice(-3).map(restoreNews);
       const row = { id:p.id, visits:p.visits >>> 0, place:brief(p.place), previous:brief(p.previous), last:+p.last || 0, news };
       const k = p.kindness, tip = p.tip;
       if (valid(k?.place) && Number.isFinite(k.at) && k.until === k.at + TTL)
@@ -85,11 +106,21 @@ export function citizenMemory(snapshot, changed = () => {}) {
     changed();
   }
   function heard(id, now, text) {
-    return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
+    return people.get(id)?.news.findLast(r => r.at <= now && r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, received }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
+    if (type === 'rumour') {
+      if (!valid(place) || !Number.isSafeInteger(at) || at < p?.last) return null;
+      const report = action === 'report';
+      if (!report && action !== 'hold') return null;
+      const r = report ? pendingNewsReply(p,place,at) : heard(id,at);
+      if (!r?.hops || r.origin !== origin || r.at !== received || (!report && r.hold)) return null;
+      const hold = report ? {...r.hold,reported:true} : {place:brief(place),at,reported:false};
+      save(id,{news:p.news.map(n => n === r ? {...n,hold} : n)});
+      return hold;
+    }
     if (type === 'outing') {
       if (!stopKey(origin) || !Number.isSafeInteger(at) || at < p?.outing?.at) return null;
       if (action === 'arrive') {
@@ -167,17 +198,28 @@ export function citizenMemory(snapshot, changed = () => {}) {
     if (type === 'seed') {
       text = brief(text).trim();
       if (!text || heard(id,at,text)) return null;
-      latest = r = { text, origin:id, hops:0, until:at+TTL, at };
+      r = { text, origin:id, hops:0, until:at+TTL, at };
     } else if (type === 'share') {
       if (!valid(to) || id === to) return null;
       const src = heard(id,at,text);
-      if (!src || src.hops >= MAX_HOPS || src.at > at || src.origin === to ||
+      if (!src || src.hold || src.hops >= MAX_HOPS || src.origin === to ||
           src.path?.includes(to) || heard(to,at,src.text)) return null;
-      r = { ...src, from:id, via:brief(name), at, hops:src.hops+1, path:[...(src.path || []),id] };
+      r = {text:src.text,origin:src.origin,until:src.until,from:id,via:brief(name),at,
+        hops:src.hops+1,path:[...(src.path || []),id]};
+      if (closeTie(tie)) r.tie = tie;
       id = to;
     } else return null;
     const previous = people.get(id)?.news.filter(x => x.until > at) || [];
-    save(id,{ news:[...previous.slice(-2),r] });
+    // Do not evict an unexpired promise and then pass on the same story again.
+    // If all three slots are protected, decline new stories until one expires.
+    if (previous.length === 3) {
+      const free = previous.findIndex(n => !n.hold);
+      if (free < 0) return null;
+      previous.splice(free,1);
+    }
+    if (type === 'seed') latest = r;
+    previous.push(r);
+    save(id,{news:previous});
     return r;
   }
   return {
@@ -197,7 +239,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
 
 // Remember a social connection, never the speaker's name, ID or words.
 function witnessed(place,at,tie) {
-  return tie === 'fam' || tie === 'friend' || tie === 'colleague' ? {place,at,tie} : {place,at};
+  return closeTie(tie) ? {place,at,tie} : {place,at};
 }
 
 function canWitness(p,at) {
@@ -229,6 +271,7 @@ function reunionPicker(people, place, at, weekend) {
     let rank;
     if (canWave(q,place,at)) rank = q.phase === 'agreed' ? 0 : 3;
     else if (reunion(p,place,at)) rank = 1;
+    else if (pendingNewsReply(p,place,at)) rank = 2;
     else if ((!p.cheer?.waved && sawGreeting(p,place,at)) || (tip && !tip.noticed && !p.visits &&
         tip.place === place && tip.at <= at && at < tip.until)) rank = 2;
     else continue;
@@ -287,8 +330,10 @@ export function greetingWitness(memory, actors, speaker, player, at) {
 
 // Only invoked at an actual meeting. Prefer a new story, never repeat it on a loop.
 export function exchangeNews(memory, a, b, at) {
+  if (!memory.active(at)) return null;
   for (const [speaker,listener] of [[a,b],[b,a]]) {
-    const r = memory.apply({type:'share',id:speaker.uuid,to:listener.uuid,name:speaker.displayName,at});
+    const r = memory.apply({type:'share',id:speaker.uuid,to:listener.uuid,name:speaker.displayName,at,
+      tie:introductionTie(speaker,listener)});
     if (r) return {speaker,listener,r};
   }
   return null;

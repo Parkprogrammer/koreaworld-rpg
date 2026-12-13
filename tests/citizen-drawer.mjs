@@ -65,6 +65,12 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
     });
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.shareNews = () => {
+      const friend = {...npc,uuid:'neighbour',rel:[[npc.uuid,'f',.8]]};
+      social.injectTopic(friend,'주말 장터',{now:++window.at});
+      social.stepSocialTick({agents:[{...actor,npc:friend,x:actor.x+1},actor],now:1,wallNow:++window.at,rng:()=>0});
+      drawer.openDrawer(npc.uuid);
+    };
     window.arrive = (kind,atPin = false) => {
       const route = destinations(npc);
       if (atPin) Object.assign(pos,{x:toX(route[kind].lon),z:toZ(route[kind].lat)});
@@ -182,8 +188,23 @@ try {
   await replies.nth(23).waitFor();
   assert.match(await replies.last().innerText(),/손인사/);
   assert.equal(await quick.first().innerText(),'오늘도?');
+  await page.evaluate(() => window.shareNews());
+  await quick.filter({hasText:'이 소문, 믿으세요?'}).tap({timeout:3000});
+  await replies.nth(24).waitFor();
+  assert.match(await replies.last().innerText(), /친구.*확인/);
+  const hold = quick.filter({hasText:'옮기지 말아 주세요'});
+  await hold.tap();
+  await replies.nth(25).waitFor();
+  assert.match(await replies.last().innerText(), /주말 장터.*옮기지/);
+  assert.equal(await hold.count(),0);
+  await page.evaluate(() => window.meet(61000));
+  await replies.nth(26).waitFor();
+  assert.match(await replies.last().innerText(), /주말 장터.*안 옮겼어요/);
+  await page.evaluate(() => window.meet(61000));
+  await replies.nth(27).waitFor();
+  assert.match(await replies.last().innerText(), /파이팅/);
   assert.deepEqual(errors, []);
-  console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, returning with a passenger');
+  console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, passenger and rumour follow-up');
 
   // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
   await page.goto(base);
@@ -215,6 +236,27 @@ try {
   await card.waitFor({ state:'hidden',timeout:2000 });
   assert.deepEqual(errors, []);
   console.log('[PASS] mobile arrival: tip and wish clearance, touch scroll and final choice');
+
+  // The menu that polls for busy windows can still be loading on the first frame.
+  await page.goto(base);
+  await page.route('**/god/descend.js', r => r.fulfill({ contentType:'text/javascript', body:'export function play() {}' }));
+  await page.evaluate(async () => {
+    document.body.innerHTML = '<div id="mb-root"><div id="mb-stick"></div><div id="mb-actions"></div><div id="mb-ctx"></div></div><div id="npc-life-btn"></div><div id="life-pill"></div>';
+    const home = {lat:0,lon:0,label:'Home'};
+    const n = {uuid:'start',age:30,displayName:'Jin',plan:[[0,24,'home_rest','home']],anchors:{home}};
+    const npc = {who:() => n,liveAs:p => { npc.life = p && {n:p}; }};
+    const game = {ensureNpc:() => npc,ensureUi:() => new Promise(() => {}),
+      manifest:{origin:{...home,kx:1,kz:1}},st:{pos:{x:0,z:0}}};
+    await (await import('./npc/npc-spawn.js')).run(game,{...home,u:n.uuid,h:12,hd:0});
+  });
+  const controls = page.locator('#mb-stick,#mb-actions,#mb-ctx,#npc-life-btn,#life-pill');
+  const visibility = () => controls.evaluateAll(els => els.map(e => getComputedStyle(e).visibility));
+  assert.deepEqual(await visibility(),Array(5).fill('hidden'));
+  await page.locator('#koop-me button').last().tap({timeout:3000});
+  await page.locator('#koop-bd').waitFor({state:'detached',timeout:2000});
+  assert.deepEqual(await visibility(),Array(5).fill('visible'));
+  assert.deepEqual(errors, []);
+  console.log('[PASS] first citizen choice hides and restores controls before menu boot');
 } finally {
   await browser.close();
 }

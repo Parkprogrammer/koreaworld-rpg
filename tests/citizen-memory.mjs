@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise } from '../public/npc/memory-lines.js';
+import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
 const j = citizenMemory();
@@ -80,6 +80,71 @@ const worker=person(13,{workplace_id:85});
 const neighbour=person(14,{home_building_id:91});
 const pupil=person(15,{school_id:'S1'}), schoolmate=person(16,{school_id:'S1'});
 const colleague={...b,rel:[[a.uuid,'c',.75]]}, friend={...c,rel:[[a.uuid,'f',.75]]};
+{
+  const ask = r => rumourTurn('Do you believe this rumor?',r,true).line;
+  const seed = (m,n) => m.apply({type:'seed',id:n.uuid,text,at:100});
+  for (const [from,to,word] of [[speaker,family,'식구'],[speaker,worker,'더 알아보고'],
+    [pupil,schoolmate,'더 알아보고'],[a,colleague,'같이 일'],[a,friend,'친구']]) {
+    const m = citizenMemory();
+    seed(m,from);
+    const r = exchangeNews(m,from,to,101).r;
+    assert.ok(ask(r).includes(word));
+    assert.equal(ask(citizenMemory(m.snapshot()).heard(to.uuid,101)),ask(r));
+    const second = exchangeNews(m,to,d,102).r;
+    assert.match(ask(second),/건너들은/);
+    assert.equal(second.tie,undefined,'a trusted source does not confer friendship on a stranger');
+  }
+  function meet(m,from,to,roll) {
+    const engine = new SocialEngine({journal:m});
+    engine.getEdge(from,to).affinity = 0;
+    const agents = [from,to].map((npc,x) => ({npc,x,z:0}));
+    engine.stepSocialTick({agents,now:1,wallNow:110,rng:()=>roll});
+    return m.heard(to.uuid,110);
+  }
+  const m = citizenMemory();
+  seed(m,a);
+  assert.equal(meet(m,a,friend,0).tie,'friend');
+  const other = citizenMemory();
+  seed(other,a);
+  exchangeNews(other,a,c,101);
+  assert.equal(meet(other,c,d,.50),undefined);
+  assert.equal(meet(m,friend,d,.50).hops,2);
+  assert.equal(meet(m,d,e,.40),undefined);
+  const id = friend.uuid;
+  const hold = {type:'rumour',action:'hold',id,place,at:110,origin:a.uuid,received:110};
+  m.apply({type:'talk',id,place,at:110});
+  assert.equal(m.apply({...hold,received:109}),null);
+  assert.equal(m.apply({...hold,origin:b.uuid}),null);
+  assert.equal(m.apply({...hold,action:'report'}),null);
+  assert.ok(m.apply({...hold,text:'private'}));
+  assert.equal(m.apply(hold),null);
+  const saved = JSON.stringify(m.snapshot());
+  assert.ok(!saved.includes('private'));
+  const restored = citizenMemory(JSON.parse(saved));
+  assert.equal(meet(restored,friend,e,0),undefined);
+  assert.equal(exchangeNews(restored,friend,e,111),null);
+  assert.ok(exchangeNews(restored,d,e,111),'another branch of the story stays live');
+  const report = {...hold,action:'report',at:60110};
+  const now = report.at;
+  assert.equal(restored.apply({...report,place:'Jongno'}),null);
+  assert.equal(restored.apply({...report,at:now-1}),null);
+  assert.equal(restored.apply({...report,at:100+TTL}),null);
+  assert.equal(restored.reunionPicker(place,now)([{id:2}],new Set()).id,2);
+  restored.apply({type:'seed',id,text:'Another story',at:130});
+  assert.equal(exchangeNews(restored,friend,b,140).r.text,'Another story');
+  const greet = near => promiseTurn('',true,restored.recall(id),now,place,near);
+  assert.equal(greet(false),undefined);
+  assert.ok(greet(true).line.includes(text));
+  assert.equal(restored.apply(report).reported,true);
+  assert.equal(citizenMemory(restored.snapshot()).apply(report),null);
+  assert.equal(restored.reunionPicker(place,now),null);
+  assert.equal(greet(true).action,'offer');
+  for (let i = 0; i < 4; i++) restored.apply({type:'seed',id,text:'New '+i,at:now+i});
+  assert.equal(restored.recall(id).news.length,3);
+  assert.ok(restored.heard(id,now+4,text).hold.reported);
+  assert.equal(restored.apply({type:'share',id,to:b.uuid,text,at:now+4}),null);
+  assert.equal(restored.heard(id,100+TTL,text),undefined);
+}
 const prepare = n => {
   const m=citizenMemory();
   m.apply({...start,id:n.uuid});
