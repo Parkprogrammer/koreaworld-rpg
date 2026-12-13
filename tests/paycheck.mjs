@@ -1,0 +1,30 @@
+// 월급 실수령 (public/lib/kr-paycheck.js takeHome: 4대 보험 근로자 몫 + 간이세액표 소득세, 그 날 요율) 과 body.js 배선
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { takeHome, incomeTax, ratesAt, NP_CAP, netPay } from '../public/lib/kr-paycheck.js';
+
+const d26 = Date.parse('2026-12-13T12:00:00+09:00'), d27 = Date.parse('2027-03-02T12:00:00+09:00');
+// 1. 요율: 2027년부터 국민연금 5%, 장기요양 0.4997%
+assert.equal(ratesAt(d26).np, .0475); assert.equal(ratesAt(d27).np, .05); assert.equal(ratesAt(Date.parse('2026-12-31T23:59:00+09:00')).np, .0475);
+// 2. 간이세액표 예시 값 그대로, 사이는 곧게
+assert.equal(incomeTax(3e6), 61110); assert.equal(incomeTax(5e6), 224580); assert.equal(incomeTax(1e6), 0);
+assert.ok(incomeTax(3.5e6) > 61110 && incomeTax(3.5e6) < 132250);
+// 3. 300만 원(2026): 보험 291,522 + 세금 67,221 -> 약 264만 원 (88%)
+const p3 = takeHome(3e6, d26);
+assert.equal(p3.ins, 291522); assert.equal(p3.tax, 67221); assert.equal(p3.net, 2641250);
+// 4. 실수령 비율은 월급이 오를수록 줄고(누진), 2027이 조금 적다
+const r = g => netPay(g, d26) / g; assert.ok(r(2e6) > r(3e6) && r(3e6) > r(5e6) && r(5e6) > r(1e7));
+assert.ok(r(2e6) > .88 && r(2e6) < .9 && r(5e6) > .84 && r(5e6) < .86 && r(1e7) > .7 && r(1e7) < .8, 'ratios');
+assert.ok(netPay(3e6, d27) < netPay(3e6, d26));
+// 5. 국민연금 상한
+assert.equal(takeHome(2e7, d26).ins - takeHome(1.9e7, d26).ins, Math.round(1e6 * (.03595 + .004724 + .009)), 'pension capped at ' + NP_CAP);
+assert.equal(takeHome(0).net, 0); assert.equal(takeHome(-5).net, 0);
+// 6. 몸의 지갑이 씀 (평균 0.85 대신)
+const body = fs.readFileSync(new URL('../public/god/body.js', import.meta.url), 'utf8');
+assert.match(body, /import \{ netPay \} from '\.\.\/lib\/kr-paycheck\.js';/);
+assert.match(body, /net = job \? netPay\(payOf\(n\) \* 1e4, now \?\? Date\.now\(\)\) : payOf\(n\) \* 1e4;/);
+assert.doesNotMatch(body.replace(/TAKE = 0\.85/, ''), /\* TAKE\b/);
+const { monthOf } = await import('../public/god/body.js');
+const m = monthOf({ uuid: 'x', age: 41, occupation: '사무원', family_type: '혼자 거주' }, d26);
+assert.ok(m.net > 0 && m.net % 10 === 0);
+console.log('paycheck OK');

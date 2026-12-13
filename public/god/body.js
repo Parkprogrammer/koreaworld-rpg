@@ -8,6 +8,7 @@
 //   설계와 불변식: docs/GOD-BODY.md
 import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
+import { netPay } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -113,7 +114,8 @@ export function payOf(n) {
   return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : 60) : PAY.find(p => age < p[0])[1]);
 }
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
-// 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 세전의 0.85로 본다.
+// 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay
+// (4대 보험과 간이세액표 소득세, 그 날 요율). TAKE는 예전 평균 어림(0.85), 다른 모듈 호환용
 // 월급날은 lib/kr-holidays.js payDay: 25일, 쉬는 날이면 그 전 평일 (PAYDAY는 기준일)
 export const PAYDAY = PAY_DOM, APC = 0.69, HOUSING = 0.13, TAKE = 0.85; // 월급날(흔한 날, 추정), 소비성향, 생활비 중 주거비 몫(매달 1일 자동이체, 추정)
 const kd = t => { const d = new Date(t + 9 * 36e5); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate() }; };
@@ -130,7 +132,7 @@ export function spouseOf(n, fam = familyOf(n)) {
   const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = earns(n);
   /* 내가 일하지 않으면 배우자는 거의 일한다(외벌이 가구의 벌이), 내가 일하면 맞벌이 확률 */
   const work = me ? (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000 < p : true;
-  return { work, net: work ? PAY.find(q => age < q[0])[1] * 1e4 * TAKE * (me ? 0.8 : 1) : 0 };
+  return { work, net: work ? netPay(PAY.find(q => age < q[0])[1] * 1e4 * (me ? 0.8 : 1)) : 0 };
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
  *  배우자가 있으면 두 사람 벌이의 비율로 (외벌이면 버는 사람이 거의 다, 벌지 않는 쪽은 용돈만큼) */
@@ -138,12 +140,12 @@ export function shareOf(n, fam = familyOf(n), net) {
   const ks = fam.map(f => f.k), age = +n.age || 35;
   if (!ks.length) return 1;
   if ((ks.includes('mo') || ks.includes('fa')) && age < 40) return 0.25;
-  if (ks.includes('sp')) { const s = spouseOf(n, fam), m = net ?? payOf(n) * 1e4 * (earns(n) ? TAKE : 1); return Math.min(0.95, Math.max(0.1, m / (m + (s?.net || 0)))); }
+  if (ks.includes('sp')) { const s = spouseOf(n, fam), m = net ?? (earns(n) ? netPay(payOf(n) * 1e4) : payOf(n) * 1e4); return Math.min(0.95, Math.max(0.1, m / (m + (s?.net || 0)))); }
   return 0.85;
 }
 /** 한 달 돈의 흐름(원, 모형 추정): 실수령, 이 몸이 쓰는 생활비(지역 물가, 계절 광열비 반영), 저축. 배우자 벌이(sp)도 함께 */
 export function monthOf(n, now = null) {
-  const job = earns(n), net = payOf(n) * 1e4 * (job ? TAKE : 1);
+  const job = earns(n), net = job ? netPay(payOf(n) * 1e4, now ?? Date.now()) : payOf(n) * 1e4;
   const fam = familyOf(n), sp = spouseOf(n, fam);
   const place = n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
   const reg = detectRegion(place);
