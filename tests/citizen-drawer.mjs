@@ -34,7 +34,7 @@ try {
   });
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
-  await page.evaluate(async () => {
+  const setupDrawer = async ({id,at} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
@@ -45,16 +45,20 @@ try {
     const { k: NK, id: NID, t: NT } = (await load('streamer-shaders')).ui.npc;
     const {citizens} = await load('npc/seoul-citizens'), {plans,rel} = await load('npc/routines');
     const friends = ['신혜란','이준엽'].map(name => citizens.find(n => n.displayName === name && n.districtShort === '마포구'));
-    const [npc,friend] = friends;
+    const [npc,friend] = id ? [citizens.find(n => n.uuid === id),friends[1]] : friends;
+    if (!friends.includes(npc)) friends.push(npc);
     for (const n of friends) Object.assign(n,{plan:plans[n.uuid],rel:rel[n.uuid]});
     const here = npc.anchors.home, actor = { npc, x: 1, y: 0, z: 0, activity: 'lunch_local', target: here };
     const toX = lon => (lon - here.lon)*88100, toZ = lat => (here.lat - lat)*111000;
     const pos = { x:0, y:0, z:0 };
     const S = { active: [actor], crowd: [], citizens: friends, curGu: npc.districtShort, lastPX: 0, lastPZ: 0, speedMult: 1 };
     const drawerEl = document.getElementById('npc-drawer'), el = id => document.getElementById('ni-' + id);
-    const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: citizenMemory() });
+    const { memoryStorage } = await import('./npc/memory-storage.js');
+    const store = memoryStorage('drawer-test',k => JSON.parse(localStorage.getItem(k)),
+      (k,v) => localStorage.setItem(k,JSON.stringify(v)));
+    const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: store.reload() });
     const noop = () => {};
-    window.at = Date.parse('2026-10-15T12:00:00+09:00');
+    window.at = at || Date.parse('2026-10-15T12:00:00+09:00');
     Date.now = () => window.at;
     const drawer = create({
       ...core, S, T, ui, NK, NID, NT, social, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap: new Map(), pAff: new Map(),
@@ -105,8 +109,12 @@ try {
       window.at += 86400000;
       window.arrive('street');
     };
+    const favorite = social.journal.recall(npc.uuid)?.outing?.favorite;
     window.meet(0);
-  });
+    return {id:npc.uuid,favorite,neighbour:citizens.find(n => n !== npc && n !== friend &&
+      n.anchors.leisure.label === '홍대입구').uuid};
+  };
+  const guide = await page.evaluate(setupDrawer);
   const replies = page.locator('#ni-chat .npc-msg:not(.user)');
   await replies.first().waitFor();
   assert.match(await page.locator('#ni-st button').first().innerText(), /산책길/);
@@ -195,6 +203,11 @@ try {
   assert.match(await replies.last().innerText(),/바로 여기.*홍대 걷고싶은거리/);
   await page.evaluate(() => window.reopenTaxi());
   assert.match(await page.locator('#ni-ride').innerText(), /동행 그만하기/);
+  // Save before the synthetic next-day journal replaces this one.
+  const savedAt = await page.evaluate(() => {
+    dispatchEvent(new Event('koop:body-save'));
+    return window.at;
+  });
   await page.evaluate(() => window.dueToday());
   await replies.nth(22).waitFor();
   assert.match(await replies.last().innerText(),/기타.*오늘도\?/);
@@ -239,6 +252,15 @@ try {
   await page.evaluate(() => window.arrive('first'));
   await replies.filter({hasText:'전에 좋다고 하신 연남동 경의선숲길'}).last().waitFor();
   await page.locator('#ni-spot').filter({hasText:'연남동 경의선숲길'}).waitFor();
+  assert.deepEqual(errors, []);
+  // Start two fresh documents with the same storage and different real citizen IDs.
+  for (const id of [guide.id,guide.neighbour]) {
+    await page.reload();
+    const restored = await page.evaluate(setupDrawer,{id,at:savedAt+61000});
+    await replies.first().waitFor({timeout:3000});
+    assert.equal(restored.favorite,id === guide.id ? 'walk' : undefined);
+    assert.match(await spot.innerText(),id === guide.id ? /연남동 경의선숲길/ : /홍대입구/);
+  }
   assert.deepEqual(errors, []);
   console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, passenger and rumour follow-up');
 

@@ -19,7 +19,12 @@ function trail(o) {
     t.detour = {kind:d.kind,start:d.start,pin:d.pin};
   if (stopKey(o?.walkEnd)) t.walkEnd = o.walkEnd;
   if (stopKey(o?.streetEnd)) t.streetEnd = o.streetEnd;
+  if (t.favorite && o.greeted === true) t.greeted = true;
   return t;
+}
+
+export function canWelcome(o, at) {
+  return !!o?.favorite && !o.greeted && !o.fresh && o.next === o.favorite && at - o.at >= 60000;
 }
 
 // One thank-you can reach one neighbour, only after a local reunion.
@@ -155,15 +160,24 @@ export function citizenMemory(snapshot, changed = () => {}) {
         const repeat = kind === 'first' ? !!prior?.visited : stopKey(pin) && t[key] === pin;
         if (kind === 'detour') t[key] = pin;
         if (branch(kind) && stopKey(pin)) {
-          if (!repeat && t.favorite === kind) delete t.favorite;
+          if (!repeat && t.favorite === kind) { delete t.favorite; delete t.greeted; }
           t[kind] = pin;
         }
         save(id,{outing:{origin,visited:brief(place),next:kind,at,fresh:true,repeat,...t}});
         return {first};
       }
-      if (action === 'prefer') {
-        if (p?.outing?.origin !== origin || !branch(kind) || !stopKey(pin) || p.outing[kind] !== pin) return null;
-        save(id,{outing:{...p.outing,favorite:kind,next:kind,at,fresh:false}});
+      if (action === 'prefer' || action === 'welcome') {
+        const o = p?.outing;
+        if (o?.origin !== origin || !branch(kind) || !stopKey(pin) || o[kind] !== pin) return null;
+        if (action === 'welcome') {
+          if (!canWelcome(o,at) || o.favorite !== kind) return null;
+          // Seeing the guide again does not redirect a trip or reorder recent guides.
+          save(id,{outing:{...o,greeted:true}});
+          return {greeted:true};
+        }
+        const outing = {...o,favorite:kind,next:kind,at,fresh:false};
+        if (o.favorite !== kind) delete outing.greeted;
+        save(id,{outing});
         return {next:kind};
       }
       if (p?.outing?.origin !== origin || (action !== 'notice' && !routeKind(action))) return null;

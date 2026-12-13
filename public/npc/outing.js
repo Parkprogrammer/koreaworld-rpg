@@ -159,6 +159,16 @@ export function directionLabel(route,o,text) {
   const p = k ? route[k] : text === '친구가 알려 준 곳으로' && continuation(route,o);
   if (p) return `${p.label} 쪽으로`;
 }
+// Reuse only the guide's current map pins. Do not look up landmarks in a frame.
+export function outingWelcome(route,o,distance) {
+  if (route?.first?.label !== '홍대입구' || !(distance <= 120)) return;
+  const stop = favorite(route,o);
+  if (!stop || selectedStop(route,o) !== stop) return;
+  const line = stop.label === '연남동 경의선숲길' ? '오늘도 연남동 옛 기찻길 따라 걸으실래요?' :
+    stop.label === '홍대 걷고싶은거리' ? '오늘도 걷고싶은거리로 기타 소리 들으러 가세요?' : '';
+  if (line) return {line,event:{type:'outing',action:'welcome',origin:o.origin,kind:stop.kind,pin:stop.key}};
+}
+
 export function outingReplies(route,o) {
   if (!o || route.first?.key !== o.origin) return [];
   const current = selectedStop(route,o);
