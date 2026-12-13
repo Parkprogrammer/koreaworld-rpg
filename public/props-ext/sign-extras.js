@@ -131,6 +131,11 @@ export function createTowerNames(deps, scene, heightAt) {
   import('./metro-entrances.js').then(m => { if (!dead) me = m.createMetroEntrances(deps, scene, heightAt); }, () => {});
   // [BLDG-B] regional KTX station arrivals (ktx-stations.js) watch the regional trains that railways.js runs
   scene.userData.trainsApi = () => rw?.trains;
+  // [BLDG-A] V75 drawn track and pier spots for the shot spawn clearance (src/lazy-entry.js)
+  scene.userData.railNear = { track: (x, z, r) => rw?.trackNear?.(x, z, r) || null, piers: (x, z, r) => rw?.piersNear?.(x, z, r) || [] };
+  // [BLDG-A] V75 regional KTX station halls (station-halls.js, station-halls.json; it follows the player by itself)
+  let sh = null;
+  import('./station-halls.js').then(m => { if (!dead) sh = m.createStationHalls(deps, scene, heightAt); }, () => {});
   import('./ktx-stations.js').then(m => { if (!dead) kt = m.createKtxStations(deps, scene, heightAt); }, () => {});
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
@@ -139,7 +144,7 @@ export function createTowerNames(deps, scene, heightAt) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
-  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); ln?.dispose(); me?.dispose(); kt?.dispose(); scene.userData.trainsApi = null; } };
+  }, dispose() { cancelAnimationFrame(raf); q = []; dead = 1; a.dispose(); sh?.dispose(); delete scene.userData.railNear; pw?.dispose(); bb?.dispose(); rw?.dispose(); ks?.dispose(); ex?.dispose(); rs?.dispose(); hb?.dispose(); ss?.dispose(); lg?.dispose(); pe?.dispose(); ln?.dispose(); me?.dispose(); kt?.dispose(); scene.userData.trainsApi = null; } };
 }
 function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   let D = [], mesh = null, key = '', raf = 0;

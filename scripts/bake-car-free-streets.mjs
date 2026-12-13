@@ -5,7 +5,10 @@
 // Dongseong-ro, both OSM living_street, are tile class 1 with half width 13 and 4 m, so regional traffic queued through the shopping
 // street and the camera stood among the cars). The runtime cuts these spans out of the regional traffic graph and keeps parked cars off
 // them. Which streets count as car-free is an estimate: every OSM pedestrian or living street inside a circle, whatever its access tags.
-// Input: raw/osm/car-free-korea.json (Overpass, fetched with --fetch; raw/ is not in git). Output rows [kind (0 pedestrian, 1 living
+// [BLDG-A] V73 adds Cheongju Seongan-gil and Chuncheon Myeongdong (gpu-a shots-1214-l: 4-lane traffic and parked cars on the shopping
+// streets) and fetches with the OSM API v0.6 map call, one bbox per zone (the Overpass mirrors answered with error pages; overpass-api.de
+// is not to be used from this machine).
+// Input: raw/osm/car-free-korea.json (OSM API, fetched with --fetch; raw/ is not in git). Output rows [kind (0 pedestrian, 1 living
 // street), x0, z0, x1, z1, ...] in world metres (manifest origin), 0.1 m.
 // Usage: node scripts/bake-car-free-streets.mjs [--fetch] [--check]   (no raw and no --fetch: nothing to do)
 import fs from 'node:fs';
@@ -21,23 +24,38 @@ export const ZONES = [
   ['gwangju-chungjang', 35.1480, 126.9165, 900],
   ['daejeon-eunhaeng', 36.3285, 127.4275, 900],
   ['ulsan-seongnam', 35.5545, 129.3215, 700],
+  // V73: Seongan-ro and Jungang-ro pedestrian streets and their side lanes; Myeongdong-gil and Geumgang-ro 62beon-gil
+  ['cheongju-seongan', 36.6355, 127.4885, 550],
+  ['chuncheon-myeongdong', 37.8788, 127.7268, 450],
 ];
 const O = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).origin;
 const toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O.lat) * O.kz];
 if (FETCH) {
-  const box = ([, la, lo, r]) => { const dla = r / 111000, dlo = r / (111000 * Math.cos(la * Math.PI / 180)); return `${(la - dla).toFixed(5)},${(lo - dlo).toFixed(5)},${(la + dla).toFixed(5)},${(lo + dlo).toFixed(5)}`; };
-  const q = `[out:json][timeout:120];(${ZONES.map(z => `way["highway"~"^(pedestrian|living_street)$"](${box(z)});`).join('')});out tags geom;`;
-  // Overpass answers 502/504 when busy: up to 4 tries, 20 s apart
-  let r = null;
-  for (let t = 0; t < 4 && !r?.ok; t++) {
-    if (t) await new Promise(f => setTimeout(f, 20000));
-    r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded', 'user-agent': 'seoulworld-rpg-bake' }, body: 'data=' + encodeURIComponent(q) }).catch(() => null);
-  }
-  if (!r?.ok) throw new Error('overpass ' + r?.status);
-  const j = await r.json();
+  // one OSM API map call per zone box (all nodes of the returned ways come with it); a box the API refuses (too many nodes) is split
+  //   in four. Up to 3 tries a call, 10 s apart, 2 s between calls
+  const W = new Map(), sleep = ms => new Promise(f => setTimeout(f, ms));
+  const getMap = async (b, depth = 0) => {
+    let r = null;
+    for (let t = 0; t < 3 && !r?.ok; t++) {
+      if (t) await sleep(10000);
+      r = await fetch('https://api.openstreetmap.org/api/0.6/map?bbox=' + b.map(v => v.toFixed(5)).join(','), { headers: { 'user-agent': 'seoulworld-rpg-bake' } }).catch(() => null);
+      if (r?.status === 400 && depth < 3) { const [w, so, e, n] = b, mx = (w + e) / 2, my = (so + n) / 2; for (const q of [[w, so, mx, my], [mx, so, e, my], [w, my, mx, n], [mx, my, e, n]]) await getMap(q, depth + 1); return; }
+    }
+    if (!r?.ok) throw new Error('osm api ' + r?.status);
+    const x = await r.text(), N = new Map();
+    for (const m of x.matchAll(/<node id="(\d+)"[^>]*?lat="([-\d.]+)" lon="([-\d.]+)"/g)) N.set(m[1], [+m[2], +m[3]]);
+    for (const m of x.matchAll(/<way id="(\d+)"[^>]*>([\s\S]*?)<\/way>/g)) {
+      const tg = Object.fromEntries([...m[2].matchAll(/<tag k="([^"]+)" v="([^"]*)"/g)].map(a => [a[1], a[2]]));
+      if (!/^(pedestrian|living_street)$/.test(tg.highway || '') || W.has(+m[1])) continue;
+      const g = [...m[2].matchAll(/<nd ref="(\d+)"/g)].map(a => N.get(a[1]));
+      if (g.every(Boolean)) W.set(+m[1], { id: +m[1], hw: tg.highway, area: tg.area === 'yes', g: g.map(([la, lo]) => [la, lo]) });
+    }
+    await sleep(2000);
+  };
+  for (const z of ZONES) { const [, la, lo, r] = z, dla = r / 111000, dlo = r / (111000 * Math.cos(la * Math.PI / 180)); await getMap([lo - dlo, la - dla, lo + dlo, la + dla]); }
   fs.mkdirSync(path.dirname(RAW), { recursive: true });
-  fs.writeFileSync(RAW, JSON.stringify({ src: 'OpenStreetMap contributors (ODbL), Overpass ' + new Date().toISOString().slice(0, 10), ways: j.elements.filter(e => e.type === 'way').map(e => ({ id: e.id, hw: e.tags.highway, area: e.tags.area === 'yes', g: e.geometry.map(p => [p.lat, p.lon]) })) }));
-  console.log(`[car-free] fetched ${j.elements.length} ways`);
+  fs.writeFileSync(RAW, JSON.stringify({ src: 'OpenStreetMap contributors (ODbL), OSM API ' + new Date().toISOString().slice(0, 10), ways: [...W.values()] }));
+  console.log(`[car-free] fetched ${W.size} ways`);
 }
 if (!fs.existsSync(RAW)) { console.log('[car-free] raw/osm/car-free-korea.json missing (skipped; --fetch to get it)'); process.exit(0); }
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
