@@ -28,3 +28,17 @@ console.log('small-shops OK');
   for (const [n] of J.menu.icecream) assert.ok(en[n], n);
   console.log('small-shops names OK');
 }
+// 스터디카페, 독서실: 커피 메뉴(cafe) 대신 이용권, 24시간 (서울 간판 약 990곳, 값 추정)
+{
+  assert.equal(kindOf('열공스터디카페'), 'study'); assert.equal(kindOf('명문독서실'), 'study'); assert.equal(kindOf('동네카페'), 'cafe');
+  assert.equal(hoursFor('study', J, Date.UTC(2026, 11, 15, 3)), undefined);
+  for (const [n] of J.menu.study) assert.ok(en[n], n);
+  console.log('small-shops study OK');
+}
+// 정육점, 축산(butcher): 고깃집(meat) 메뉴 대신 고기 사기 (서울 간판 약 1,300곳, 값 추정), 정육식당은 그대로 고깃집
+{
+  assert.equal(kindOf('대박정육점'), 'butcher'); assert.equal(kindOf('한우축산'), 'butcher'); assert.equal(kindOf('마장정육식당'), 'meat');
+  assert.deepEqual(hoursFor('butcher', J, Date.UTC(2026, 11, 15, 3)), [9, 21]);
+  for (const [n] of J.menu.butcher) assert.ok(en[n], n);
+  console.log('small-shops butcher OK');
+}
