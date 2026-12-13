@@ -5,8 +5,8 @@
 import { holidayOf, kstDate } from './kr-holidays.js';
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
-export function dayType(t = Date.now()) {
-  const g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd;
+export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
+  const w = Number.isInteger(g) ? g : kstDate(t).wd;
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';
   return w === 6 ? 'sat' : 'wd';
 }
@@ -34,20 +34,19 @@ export function weeklyDay(k, id) {
   return -1;
 }
 // 오늘(실제 KST 요일, __game.weekday가 있으면 그 요일) 정기 휴무인가
-export function weeklyOff(k, id, t = Date.now()) {
+export function weeklyOff(k, id, t = Date.now(), g = globalThis.__game?.weekday) {
   const d = weeklyDay(k, id); if (d < 0) return false;
-  const g = globalThis.__game?.weekday;
   return d === (Number.isInteger(g) ? g : kstDate(t).wd);
 }
 
 // 그날의 영업 [시작, 끝] (끝이 24를 넘으면 다음 날 새벽까지), 정해진 시간이 없으면 undefined, 쉬는 날이면 null. id(가게 열쇠)를 주면
 // 쉬는 날의 당번 약국은 DUTY.h에 열고, 정기 휴무 가게는 null
-export function hoursFor(k, J, t = Date.now(), id = '') {
-  if (k === 'pharm' && id && dayType(t) === 'rest' && dutyPharm(id, t)) return DUTY.h;
-  if (weeklyOff(k, id, t)) return null;
+export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.weekday) {
+  if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
+  if (weeklyOff(k, id, t, g)) return null;
   const m = lunarDay(t) && J?.openDay?.lunar;
   if (m && Object.prototype.hasOwnProperty.call(m, k)) return m[k];
-  const o = J?.openDay?.[dayType(t)];
+  const o = J?.openDay?.[dayType(t, g)];
   if (o && Object.prototype.hasOwnProperty.call(o, k)) return o[k];
   return J?.open?.[k];
 }
@@ -64,8 +63,14 @@ export function lunchOf(k, t = Date.now(), id = '') {
 export function isOpenAt(k, h, J, t = Date.now(), id = '') {
   const s = hoursFor(k, J, t, id);
   if (s === undefined) return true;
+  // 자정을 넘는 영업은 전날 문을 연 가게만 이어 간다. 오늘의 휴무는 오늘 시작할 영업에 적용한다.
+  if (h + 24 < J?.open?.[k]?.[1]) {
+    const g = globalThis.__game?.weekday;
+    const prev = hoursFor(k, J, t - 864e5, id, Number.isInteger(g) ? (g + 6) % 7 : undefined);
+    if (h + 24 < prev?.[1]) return true;
+  }
   if (s === null) return false;
   const lb = lunchOf(k, t, id);
   if (lb && h >= lb[0] && h < lb[1]) return false;
-  return (h >= s[0] && h < s[1]) || h + 24 < s[1];
+  return h >= s[0] && h < s[1];
 }
