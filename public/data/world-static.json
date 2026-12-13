@@ -33417,6 +33417,28 @@
       "exclusionRadius": 24,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gangneung-ojukheon",
+      "name": "강릉 오죽헌",
+      "gu": "강원 강릉시",
+      "lat": 37.77914,
+      "lon": 128.87942,
+      "h": 7.8,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "yeosu-jinnamgwan",
+      "name": "여수 진남관",
+      "gu": "전남 여수시",
+      "lat": 34.74265,
+      "lon": 127.73517,
+      "h": 14,
+      "exclusionRadius": 30,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34161,7 +34183,9 @@
     "iksan-mireuksa-pagoda": 38,
     "gongju-gongsanseong-geumseoru": 54,
     "yeongju-buseoksa-muryangsujeon": 490.48,
-    "hapcheon-haeinsa-janggyeong": 653.03
+    "hapcheon-haeinsa-janggyeong": 653.03,
+    "gangneung-ojukheon": 14,
+    "yeosu-jinnamgwan": 31.48
   },
   "jumpSpots": [
     [
