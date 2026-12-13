@@ -4,6 +4,7 @@
 //   국민연금 기준소득월액은 해마다 7월 고시 상하한 안에서 (2025-07~2026-06 40만~637만, 2026-07~2027-06 41만~659만 원; 다음 고시는 아직 반영 안 함).
 // 근로소득세: 국세청 근로소득 간이세액표(부양가족 1명) 예시 값을 이어 씀(200만 19,520, 300만 61,110, 400만 132,250, 500만 224,580원).
 //   500만 원 위는 누진 기울기를 늘려 어림(추정). 부양가족, 비과세 수당, 연말정산은 따지지 않음
+import { LUNAR, payDay } from './kr-holidays.js';
 const RATES = [
   { from: '2026-01-01', np: .0475, hi: .03595, ltc: .004724, ei: .009 },
   { from: '2027-01-01', np: .05, hi: .03595, ltc: .004997, ei: .009 },
@@ -37,4 +38,23 @@ export function yearEnd(gross, seed = '') {
   if (!(gross > 0)) return 0;
   const r = (fnv('ye' + seed) % 10000) / 10000, k = Math.min(3, Math.max(.3, gross / YEAR_END.avgGross));
   return r < YEAR_END.refund[0] ? Math.round(YEAR_END.refund[1] * k / 1000) * 1000 : r < YEAR_END.refund[0] + YEAR_END.pay[0] ? -Math.round(YEAR_END.pay[1] * k / 1000) * 1000 : 0;
+}
+// 명절 상여금(설날, 추석 앞 월급날에 함께): 경총 2026 추석 휴무 실태조사(5인 이상 601곳, 2026-09-17)로 61 %의 회사가 지급,
+// 중소기업중앙회 2026 추석자금 수요조사(2026-09-17)로 정액이면 1인 평균 66만 5천 원, 정률이면 기본급의 37.7 %.
+// 회사(사람마다 고정된 운)가 줄지, 정액인지 정률인지를 정하고(반반, 추정), 정률은 세전 월급에 곱함(기본급과 수당 구분 안 함, 단순화).
+// 세금과 보험을 떼고 90 %가 들어온다고 어림(추정). 명절 날짜보다 늦지 않은 마지막 월급날에 준다
+export const HOL_BONUS = { share: .61, fixed: 665000, rate: .377, fixedShare: .5, netK: .9 };
+const holMonth = (y, i) => { const md = LUNAR[y]?.[i]; if (!md) return null; let hm = +md.slice(0, 2), hy = y; const hd = +md.slice(2); if (payDay(hy, hm) > hd) { hm--; if (!hm) { hm = 12; hy--; } } return hy * 100 + hm; };
+/** 이 달(y, m 1 ~ 12) 월급날에 받는 명절 상여(원, 실수령 어림)와 명절 이름. 없으면 { won: 0, kind: '' } */
+export function holBonus(gross, seed = '', y, m) {
+  const no = { won: 0, kind: '' };
+  if (!(gross > 0)) return no;
+  let kind = '';
+  for (const yy of [y, y + 1]) for (const [i, nm] of [[0, '설날'], [1, '추석']]) if (holMonth(yy, i) === y * 100 + m) kind = nm;
+  if (!kind) return no;
+  const r = fnv('hb' + seed) % 10000 / 10000;
+  if (r >= HOL_BONUS.share) return no;
+  const fixed = fnv('hbk' + seed) % 2 === 0;
+  const g = fixed ? HOL_BONUS.fixed : gross * HOL_BONUS.rate;
+  return { won: Math.round(g * HOL_BONUS.netK / 1000) * 1000, kind };
 }

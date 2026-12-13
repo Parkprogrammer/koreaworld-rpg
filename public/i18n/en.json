@@ -10597,5 +10597,7 @@
 "🏦 연금": "🏦 Pension",
 "👪 생활비": "👪 Living allowance",
 "🏦 이번 달 생활비가 들어왔어요": "🏦 This month's living money is in",
-"이번 달 받는 돈 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "Of the {n} you receive this month, {s} went to savings and {v} reached your spending account."
+"이번 달 받는 돈 {n} 가운데 저축 {s}를 빼고 {v}이 생활비 통장에 들어왔어요.": "Of the {n} you receive this month, {s} went to savings and {v} reached your spending account.",
+"이번 달 월급날에는 설날 상여금 {v}도 들어와요 (회사마다 다름, 추정).": "This payday also brings a Lunar New Year bonus of {v} (varies by company, estimate).",
+"이번 달 월급날에는 추석 상여금 {v}도 들어와요 (회사마다 다름, 추정).": "This payday also brings a Chuseok bonus of {v} (varies by company, estimate)."
 }
