@@ -568,7 +568,13 @@ export const weekdayNow = () => weekday();
 // rainfall or snow depth here, so rain and snow take the 20/100 rule (game weather modes; haze and wind keep the limit). Drivers follow it
 // as a cap on the cruising speed; police and pursuits are not scaled.
 export const WET_SPEED = { rain: 0.8, snow: 0.8 };
-export const wetSpeed = mode => WET_SPEED[mode] ?? 1;
+// 같은 조항의 50/100 감속: 폭우, 폭설, 안개 등으로 가시거리 100 m 이내, 눈이 20 mm 이상 쌓인 경우. 실황(app-ext/weather.js liveData
+// visM, snowDepthM)이 있고 지금 날씨가 실황 그대로일 때만(live). 노면 결빙은 실황 자료가 없어 다루지 않음
+export const HARD_SPEED = { k: 0.5, visM: 100, snowM: 0.02 };
+export const wetSpeed = (mode, live = null) => {
+  if (live && (live.visM != null && live.visM < HARD_SPEED.visM || mode === 'snow' && live.snowDepthM >= HARD_SPEED.snowM)) return HARD_SPEED.k;
+  return WET_SPEED[mode] ?? 1;
+};
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };
