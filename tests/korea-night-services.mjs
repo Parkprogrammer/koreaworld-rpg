@@ -33,6 +33,9 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
   // approach itself, independently of which roads the regional fleet picks.
   const service = createNightServices({ THREE, scene:new THREE.Scene() });
   for (const [kind, c, work, limit] of [['garbage',2,3,GV], ['sweeper',3,2,SV]]) {
+    assert.equal(service.entrySpeed(kind, work, 6), limit, 'new service vehicle already on its route');
+    assert.equal(service.entrySpeed(kind, work, 1), 1, 'preserve a slower start');
+    assert.equal(service.entrySpeed(kind, c, 6), 6, 'transfer road speed stays unchanged');
     const road = { c, L:80 };
     const a = { ns:{kind,gd:30}, len:6, motion:[0,5,0], nf:road, nx:{c:work} };
     const speed = (s, v=12) => service.speed(a,road,s,v,1/30,0);

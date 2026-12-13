@@ -1664,6 +1664,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-B] a coach placed on a city road starts within the 14 m/s city cap (advanceAgentSpeed), not at 0.6 or 0.8 of its expressway
     // speed (it showed 14.6 m/s on city roads after a respawn; on busy weekdays the cars ahead hid it)
     if (ag.hw && e.c) m[1] = Mmin(m[1], 14);
+    if (e.kr && NS?.entrySpeed && (ag.kind === 'garbage' || ag.kind === 'sweeper')) m[1] = NS.entrySpeed(ag.kind, e.c, m[1]);
     if (e.ring) m[1] = Mmin(m[1], ringSpeed(e));
     // 생성 프레임에는 주행 갱신을 건너뛰므로 처음부터 혼잡 구간의 속도를 지킨다.
     const jam = congestion(ag, e);
@@ -2402,6 +2403,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const PCB = { len: 4.8, wid: 2 };
   // 비켜 갈 쪽(왼쪽 1~6 m, 앞 45 m)에 마주 오는 차(플레이어 차 포함)가 없나
   function oncomingFree(ag) {
+    // A kerbside stop can fill the entire alley. Even with no oncoming
+    // traffic, the passing car's leftmost legal centre must clear the truck.
+    const lead = ag._who === 0 && ag._wr;
+    if (lead?.ns && lead.edge === ag.edge && lead.motion[2] > 0 &&
+        lead.lo - laneMin(ag.edge, ag.wid, lead.motion[0]) < (lead.wid + ag.wid) * .5 + .2) return false;
     const m = ag.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
     for (let d = 0; d <= 40; d += OB) for (const o of obGrid.get(obKey(Mfloor((x + tx * d) / OB), Mfloor((z + tz * d) / OB))) || []) {
       if (o.kind === 3 ? -Msin(st.car.yaw) * tx - Mcos(st.car.yaw) * tz > -0.5 : o.kind !== 0 || o.ref === ag || o.ref.motion[7] * tx + o.ref.motion[8] * tz > -0.5) continue;

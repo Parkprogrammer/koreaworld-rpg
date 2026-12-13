@@ -84,8 +84,11 @@ export function createNightServices({ THREE, scene }) {
     }
     return C.length ? C[Math.floor(rh(seed, C.length) * C.length)] : null;
   }
+  const workSpeed = kind => kind === 'sweeper' ? (plow ? PLOW_V : heat ? SPRAY_V : SV) : GV;
   return {
     stats,
+    // A respawn skips the speed controller for one frame.
+    entrySpeed(kind, c, v) { return works(kind, c) ? Math.min(v, workSpeed(kind)) : v; },
     on: kind => (kind === 'garbage' ? onG : onS),
     update(dt, now, px, pz, h, ctx) {
       plow = snowDuty(); heat = !plow && heatDuty(h); onG = inHours(h, GARBAGE_H) && collectDay(); onS = plow || heat || inHours(h, SWEEP_H);
@@ -132,13 +135,13 @@ export function createNightServices({ THREE, scene }) {
         // Approach the first working street at collection speed. Allow for
         // the front overhang and speed controller lag (0.12 s, estimated).
         if (ag.nf !== e || !ag.nx || !works(r.kind, ag.nx.c)) return sp;
-        const target = r.kind === 'sweeper' ? (plow ? PLOW_V : heat ? SPRAY_V : SV) : GV;
+        const target = workSpeed(r.kind);
         const distance = Math.max(0, e.L - s - ag.len * .5 - m[1] * .12);
         return Math.min(sp, Math.sqrt(target * target + 2 * 2.2 * distance));
       }
       ag.kb = now + 1;
-      if (r.kind === 'sweeper') return Math.min(sp, plow ? PLOW_V : heat ? SPRAY_V : SV);
-      sp = Math.min(sp, GV);
+      sp = Math.min(sp, workSpeed(r.kind));
+      if (r.kind === 'sweeper') return sp;
       r.gd -= m[1] * dt;
       if (r.gd <= 0 && m[1] > 0.5 && s > 8 && e.L - s > 12) {
         r.gd = GAP[0] + rh(ag.slot, Math.floor(now)) * (GAP[1] - GAP[0]);
