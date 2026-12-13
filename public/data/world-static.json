@@ -2018,8 +2018,8 @@
       "id": "magic-castle",
       "name": "잠실 롯데월드 매직아일랜드 매직캐슬",
       "gu": "송파구",
-      "lat": 37.508502,
-      "lon": 127.100283,
+      "lat": 37.508889581793596,
+      "lon": 127.10000983041218,
       "h": 42,
       "exclusionRadius": 24,
       "exclusionOutline": [
@@ -35069,6 +35069,79 @@
       "exclusionRadius": 16,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "everland",
+      "name": "에버랜드 T익스프레스",
+      "gu": "경기 용인시",
+      "lat": 37.29,
+      "lon": 127.2025,
+      "h": 58,
+      "exclusionRadius": 90,
+      "exclusionOutline": [
+        [
+          56,
+          9
+        ],
+        [
+          82,
+          7
+        ],
+        [
+          84,
+          26
+        ],
+        [
+          59,
+          27
+        ]
+      ],
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "everland-carousel",
+      "name": "에버랜드 회전목마",
+      "gu": "경기 용인시",
+      "lat": 37.29173894,
+      "lon": 127.19956869,
+      "h": 13.37,
+      "exclusionRadius": 12.62,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gyeongju-carousel",
+      "name": "경주월드 페기의 캐로셀",
+      "gu": "경주시",
+      "lat": 35.83617241,
+      "lon": 129.28159019,
+      "h": 7.11,
+      "exclusionRadius": 7.18,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "seoulland-shot-drop",
+      "name": "서울랜드 샷드롭",
+      "gu": "경기 과천시",
+      "lat": 37.43583938,
+      "lon": 127.0205754,
+      "h": 52,
+      "exclusionRadius": 6.32,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "seoulland-carousel",
+      "name": "서울랜드 빅회전목마",
+      "gu": "경기 과천시",
+      "lat": 37.43283087,
+      "lon": 127.02002585,
+      "h": 8.32,
+      "exclusionRadius": 8.23,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -35350,7 +35423,7 @@
     "gvalley-gasan": 13.27,
     "platform-changdong61": 28.64,
     "mangwoo-space": 122.06,
-    "magic-castle": 15.66,
+    "magic-castle": 15.39,
     "cheonggye-spring": 39.59,
     "mmca-seoul": 46.4,
     "sejong-center": 40.7,
@@ -35946,7 +36019,14 @@
     "jeongdong-legation-tower": 49.03,
     "sindorim-techno-mart": 14.3,
     "dcube-city": 11.2,
-    "sogong-lotte": 46.26
+    "sogong-lotte": 46.26,
+    "magic-island": 11.6,
+    "everland": 120.93,
+    "gyeongju-world": 107,
+    "everland-carousel": 119.04,
+    "gyeongju-carousel": 103.63,
+    "seoulland-shot-drop": 92.21,
+    "seoulland-carousel": 77.73
   },
   "jumpSpots": [
     [
@@ -36084,6 +36164,34 @@
       126.98111659296777,
       37.5658150067598,
       2.8786
+    ],
+    [
+      "서울랜드",
+      null,
+      127.0171444,
+      37.4337555,
+      -1.5616
+    ],
+    [
+      "경주월드",
+      null,
+      129.2838255,
+      35.8359547,
+      1.1712
+    ],
+    [
+      "에버랜드",
+      null,
+      127.2044006,
+      37.2952427,
+      2.0433
+    ],
+    [
+      "롯데월드",
+      null,
+      127.1000684,
+      37.5094383,
+      3.0568
     ]
   ],
   "avatarUi": {

@@ -6,21 +6,12 @@ A79 Songpa-gu Jamsil Lotte World Magic Island theme park + Magic Island connecti
 Output: public/models/heroes/magic-island.glb, loaded through the A25 GLTFLoader path (+0 B JS).
 The A46 Magic Castle (public/models/heroes/magic-castle.glb) is a separate hero and is NOT rebuilt here.
 
-Evidence (scripts/blender/data/a79-magic-island-osm.json, OpenStreetMap contributors, ODbL 1.0):
-  - 18 island building footprints (OSM ways), exact outlines in the island-centre local frame
-  - 11 ride positions (OSM attraction=amusement_ride nodes: Gyro Drop, Atlantis, Gyro Swing, Gyro Spin x2,
-    Bungee Drop x2, swing carousel, Fantasy Dream x2, kids ride)
-  - Connecting bridge deck outline (w714737993 man_made=bridge) and centre line (w72098102)
-  - World Monorail viaduct path (w351408690 bridge=yes layer=2)
-Estimated (not in OSM, flagged approxDims in landmarks-meta): building heights from footprint area,
-ride heights and frame shapes, Atlantis track path, bridge deck height, monorail beam height.
+Aerial photo and map sources: contributions/assets/magic-island.json.
+The connected walkway is an exterior structure. The game continues to
+provide ground, shops and ride plinths from the existing c_21_12 chunk.
+Heights and decorative elements are estimates in metres above the 11.6 m DEM origin.
 
-Local frame = Three.js (x east, y up, z south), origin = island centre (37.5091780, 127.0998863).
-Materials (5 merged meshes, vertex colours, no textures):
-  1. Park_Facade_Pastel   2. Park_Roof_Trim   3. Ride_Steel   4. Night_Glow_Warm   5. Night_Glow_Color
-
-Usage:
-  blender --background --factory-startup --python-exit-code 1 --python scripts/blender/gen_a79_magic_island.py
+Build: blender --background --factory-startup --python-exit-code 1 --python scripts/blender/gen_a79_magic_island.py
 """
 import json
 import math
@@ -33,18 +24,6 @@ DATA = os.path.join(HERE, "data", "a79-magic-island-osm.json")
 OUT_DIR = os.path.abspath(os.path.join(HERE, "..", "..", "public", "models", "heroes"))
 os.makedirs(OUT_DIR, exist_ok=True)
 OUT_GLB = os.path.join(OUT_DIR, "magic-island.glb")
-
-# ── Estimated dimensions (visual estimates, not surveyed) ──────────────────────
-GROUND_SKIRT = -3.0        # bases extend below grade so nothing floats on the island slope
-BRIDGE_DECK_Y = 6.0        # connecting bridge walking surface (road clearance estimate)
-BRIDGE_DECK_T = 1.1
-MONORAIL_Y = 7.2           # monorail beam top (layer=2 above the bridge)
-GYRO_DROP_H = 70.0         # drop tower height (commonly reported figure; estimate)
-GYRO_SWING_H = 22.0
-GYRO_SPIN_H = 14.0
-BUNGEE_H = 18.0
-CAROUSEL_H = 11.0
-
 
 def srgb_to_linear(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
@@ -59,9 +38,6 @@ def to_b(lx, ly, lz):
     return (lx, -lz, ly)
 
 
-# Palette: pastel theme-park facades around the castle's ivory and royal blue
-PASTELS = [0xf3d9c4, 0xf6e7b5, 0xd6e8d0, 0xcfe0ef, 0xf1cfd8, 0xe9dcf2, 0xf7f1e6]
-ROOF_COLS = [0x255da8, 0xc8553d, 0x2f8f83, 0x7a4fa0, 0xd9a13b]
 TRIM = 0xf8f4ec
 SKIRT = 0x8b8478
 STEEL = 0xd8dde3
@@ -104,7 +80,7 @@ class BucketBuilder:
         t = [self._v(p, r1) for p in ((x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1))]
         for i in range(4):
             j = (i + 1) % 4
-            self._face([b[i], b[j], t[j], t[i]])
+            self._face([b[j], b[i], t[i], t[j]])
         if cap_top:
             self._face([t[3], t[2], t[1], t[0]])
 
@@ -133,7 +109,10 @@ class BucketBuilder:
         L = math.hypot(dx, dz)
         if L < 1e-4 and abs(dy) < 1e-4:
             return
-        sx, sz = (-dz / L * w * 0.5, dx / L * w * 0.5) if L > 1e-4 else (w * 0.5, 0.0)
+        if L < 1e-4:
+            self.box(p0[0], min(p0[1],p1[1]), p0[2], w, abs(dy), h, hex_c, shade)
+            return
+        sx, sz = (-dz / L * w * 0.5, dx / L * w * 0.5)
         hh = h * 0.5
         c0, c1 = (*hex_rgb(hex_c, shade * 0.92), 1.0), (*hex_rgb(hex_c, shade * 1.05), 1.0)
         ring = lambda p, c: [self._v((p[0] + a * sx, p[1] + b * hh, p[2] + a * sz), c) for a, b in ((-1, -1), (1, -1), (1, 1), (-1, 1))]
@@ -187,162 +166,163 @@ class BucketBuilder:
         return obj
 
 
-def poly_area(pts):
-    n = len(pts)
-    return abs(sum(pts[i][0] * pts[(i + 1) % n][1] - pts[(i + 1) % n][0] * pts[i][1] for i in range(n))) * 0.5
+# The streamed chunk provides individual park shells and ride plinths.
+# Anchor each mechanism at its own grade, not the very low bridge DEM cell.
+def seats(x, z, y, radius, count, steel, glow):
+    for k in range(count):
+        a = 2*math.pi*k/count
+        u, v = math.cos(a), math.sin(a)
+        px, pz = x+u*radius, z+v*radius
+        steel.beam((px-.4*v, y, pz+.4*u), (px+.4*v, y, pz-.4*u), .82, .34, 0xd28b32)
+        steel.beam((px-.35*u-.4*v, y+.62, pz-.35*v+.4*u),
+                   (px-.35*u+.4*v, y+.62, pz-.35*v-.4*u), .28, 1.15, 0x354658)
+        if k % 2 == 0:
+            glow.box(px, y-.28, pz, .3, .13, .3, DAY_LAMP)
 
 
-def centroid(pts):
-    return sum(p[0] for p in pts) / len(pts), sum(p[1] for p in pts) / len(pts)
+def rides(data, facade, roof, steel, glow, color):
+    # The names occur multiple times in OSM, often once at the queue and
+    # once at the mechanism. Use one mapped position per visible machine.
+    pos = {r["osm"]: r["pos"] for r in data["rides"]}
+    x, z = pos["n2676374361"]
+    steel.frustum(x, 5, z, 5.8, 5.4, 4.3, STEEL_DARK, segs=20)
+    steel.frustum(x, 9, z, 1.65, 1.42, 62, TRIM, segs=12)
+    for k in range(6):
+        a = math.pi*k/3
+        u, v = math.cos(a), math.sin(a)
+        steel.beam((x+1.65*u, 9.1, z+1.65*v), (x+1.46*u, 71, z+1.46*v), .21, .20, STEEL_DARK)
+    for k in range(11):
+        steel.frustum(x, 10+k*5.5, z, 1.75, 1.74, .23, STEEL_DARK, cap_top=False)
+    roof.frustum(x, 9.2, z, 5.4, 5.4, .72, 0xe4a12f, segs=24)
+    seats(x, z, 10.02, 4.89, 28, steel, glow)
+    steel.frustum(x, 70.2, z, 1.7, 3.3, .86, STEEL_DARK, segs=16)
+    roof.frustum(x, 71, z, 3.3, 3.3, 3.6, TRIM, segs=16)
+    color.frustum(x, 74.6, z, 3.35, 3.35, .28, 0xb3ddff, segs=16)
+    steel.frustum(x, 74.88, z, 3.33, 2.5, .32, STEEL_DARK, segs=16)
+    steel.box(x, 75.2, z, .15, 2.54, .15, RAIL_RED)
+    glow.box(x, 77.74, z, .25, .26, .25, RAIL_RED)
+
+    x, z = pos["n6002107497"]
+    for side in (-1, 1):
+        for end in (-1, 1):
+            steel.beam((x+side*7, -.5, z+end*6), (x+side*2.1, 25.7, z), 1.10, 1.3, TRIM)
+        steel.beam((x+side*7, 4, z-6), (x+side*7, 4, z+6), .75, .75, STEEL_DARK)
+        roof.frustum(x+side*2, 24.2, z, 1.5, 1.5, 2.3, 0xb89463, segs=12)
+    steel.beam((x-3, 25.6, z), (x+3, 25.6, z), 1.6, 1.5, STEEL_DARK)
+    steel.frustum(x, 7, z, 1.8, .77, 18.6, STEEL)
+    steel.frustum(x, 4.8, z, 5.5, 5.5, 1.3, STEEL_DARK, segs=24)
+    roof.frustum(x, 6.1, z, 4.5, 1.32, 2.6, TRIM, segs=24)
+    seats(x, z, 6.36, 5.3, 30, steel, glow)
+
+    x, z = pos["n11266772128"]
+    steel.box(x, .1, z, 2, 31, 2, TRIM)
+    for u in (-1, 1):
+        for v in (-1, 1):
+            steel.box(x+u, .1, z+v, .21, 31, .21, 0x745e52)
+    steel.box(x, 30.8, z, 2.72, .7, 2.72, STEEL_DARK)
+    roof.frustum(x, 5.7, z, 3.36, 3.36, 1, 0x965434)
+    seats(x, z, 6.7, 3, 16, steel, glow)
+
+    x, z = pos["n11266772108"]
+    steel.frustum(x, 0, z, 1.2, .82, 15.2, STEEL_DARK)
+    roof.frustum(x, 14, z, 5.78, 5.78, 1.32, 0x3d7353, segs=20)
+    roof.frustum(x, 15.32, z, 5.78, 1.07, 2.28, 0x6f9d6c, segs=20)
+    for k in range(16):
+        a = math.pi*k/8
+        px, pz = x+4.92*math.cos(a), z+4.92*math.sin(a)
+        steel.box(px, 8.5, pz, .09, 5.5, .09, STEEL)
+        roof.box(px, 8.4, pz, .89, .45, .79, 0xb96342)
+        glow.box(px, 14, pz, .5, .21, .5, DAY_LAMP)
+
+    # The eastern spinning platform moves on a pair of curved golden rails.
+    x, z = pos["n13686835405"]
+    for lane in (-1.6, 1.6):
+        prev = None
+        for k in range(-12, 13):
+            t = k*1.47
+            p = (x+lane-.29*t, 8.8+.022*t*t, z+t)
+            if prev:
+                roof.beam(prev, p, .5, .56, 0xe7a428)
+            prev = p
+            if k % 4 == 0:
+                steel.box(p[0], -1, p[2], .52, p[1]+1, .52, 0xbe822c)
+                steel.beam((p[0], 2, p[2]+(3 if k < 0 else -3)), p, .25, .27, 0xc98320)
+    roof.frustum(x, 9, z, 5, 5, .93, 0xbc563e, segs=24)
+    steel.frustum(x, 9.93, z, 3.6, 1.9, 1.27, 0xffc353)
+    seats(x, z, 10, 4.65, 24, steel, glow)
+
+    # The western station shell is already streamed. Add its ribbed dome
+    # and four lantern turrets, without inventing a circular coaster track.
+    x, z = pos["n4681289893"]
+    facade.frustum(x, 7, z, 9.5, 9.5, 9.6, 0xb6a07b, segs=24)
+    roof.frustum(x, 16.6, z, 9.8, 9.8, .73, TRIM, segs=24)
+    roof.frustum(x, 17.33, z, 9.45, 8, 3.57, 0x778783, segs=24)
+    roof.frustum(x, 20.9, z, 8, 4.1, 3.8, 0x8b9f98, segs=24)
+    roof.frustum(x, 24.7, z, 4.1, 1.7, .63, 0x8b9f98, segs=24)
+    glow.frustum(x, 25.33, z, 1.69, .65, 1.07, 0xffd681)
+    for k in range(16):
+        u, v = math.cos(k*math.pi/8), math.sin(k*math.pi/8)
+        a, b, c = [(x+u*r, h, z+v*r) for r,h in [(9.49,17.3), (8.05,20.9), (4.12,24.73)]]
+        roof.beam(a, b, .23, .25, 0xc5b389)
+        roof.beam(b, c, .23, .25, 0xc5b389)
+        if k%4 == 0:
+            px, pz = x+9.3*u,z+9.3*v
+            facade.frustum(px, 7, pz, 2.1, 2.1, 12, TRIM)
+            roof.frustum(px, 19, pz, 2.45, .46, 3, 0x617c7d)
 
 
-def inset(pts, d):
-    cx, cz = centroid(pts)
-    out = []
-    for x, z in pts:
-        vx, vz = x - cx, z - cz
-        L = math.hypot(vx, vz) or 1.0
-        k = max(0.0, (L - d) / L)
-        out.append([cx + vx * k, cz + vz * k])
-    return out
+def village(data, facade, roof, glow):
+    pts = data['southVillage']
+    facade.extrude(pts, -3.0, 11.2, 0xeac9a7, 0x918a82)
+    for (x,z),(u,v) in zip(pts,pts[1:]+pts[:1]):
+        L=math.hypot(u-x,v-z)
+        dx,dz=(u-x)/L,(v-z)/L
+        pt=lambda t,h,d: (x+dx*t-dz*d,h,z+dz*t+dx*d)
+        n=max(1,round(L/5))
+        for j in range(n):
+            l,r=j*L/n,(j+1)*L/n
+            facade.beam(pt(l,7,.07),pt(r,7,.07),.26,.26,0x73513e)
+            facade.box(*pt(l,1,.08),.25,10,.25,0x77594a)
+            for y in (4.5,8.2):
+                glow.beam(pt(l+.77,y,.08),pt(r-.77,y,.08),.1,1.68,DAY_WINDOW)
+            if L > 6:
+                a,b,c=pt(l,11.15,.27),pt(r,11.15,.27),pt((l+r)/2,14.5,.27)
+                roof.quad(a,c,pt((l+r)/2,14.5,-3),pt(l,11.15,-3),0x549dcc)
+                roof.quad(c,b,pt(r,11.15,-3),pt((l+r)/2,14.5,-3),0x427da9)
+                facade._face([facade._v(p,(*hex_rgb(0xf6ddc9),1)) for p in (a,c,b)])
 
 
-# ── Island buildings: real OSM footprints, estimated heights ─────────────────
-def build_buildings(data, facade, roof, glow):
-    for i, b in enumerate(data["buildings"]):
-        pts = b["pts"]
-        a = poly_area(pts)
-        h = 4.5 if a < 40 else 7.0 if a < 200 else 9.0 if a < 600 else 11.0  # estimate by footprint
-        col, rc = PASTELS[i % len(PASTELS)], ROOF_COLS[i % len(ROOF_COLS)]
-        facade.extrude(pts, GROUND_SKIRT, 0.0, SKIRT, SKIRT, cap_top=False)
-        facade.extrude(pts, 0.0, h, col, TRIM)
-        roof.extrude(inset(pts, 0.25), h, h + 0.9, rc, rc)            # coloured parapet / roof band
-        roof.extrude(inset(pts, 0.05), 3.0, 3.35, TRIM, TRIM)          # string course at shopfront height
-        if a >= 40:  # warm shopfront glass band (glows at night)
-            glow.extrude(inset(pts, -0.06), 0.6, 2.6, 0xffd9a0, 0xffd9a0, cap_top=False)
-
-
-# ── Rides (positions from OSM nodes; frames and heights estimated) ───────────
-def ride_gyro_drop(x, z, steel, roof, glow, color):
-    steel.box(x, GROUND_SKIRT, z, 8.0, 3.0 - GROUND_SKIRT, 8.0, STEEL_DARK)          # base plinth
-    steel.box(x, 0.0, z, 3.2, GYRO_DROP_H, 3.2, STEEL)                               # tower shaft
-    for k in range(1, int(GYRO_DROP_H // 6)):
-        steel.box(x, k * 6.0, z, 3.6, 0.35, 3.6, STEEL_DARK)                         # lattice rings
-    roof.frustum(x, GYRO_DROP_H, z, 2.6, 0.6, 3.5, 0x255da8, segs=8)                # crown cap
-    steel.frustum(x, 2.0, z, 5.2, 5.2, 1.4, RAIL_RED, segs=16)                       # gondola ring at load height
-    color.frustum(x, GYRO_DROP_H - 2.0, z, 2.0, 2.0, 0.6, 0x7fd0ff, segs=8)        # crown light ring
-
-
-def ride_gyro_swing(x, z, steel, roof, glow, color):
-    for sx in (-6.0, 6.0):  # A-frame legs
-        steel.beam((x + sx, 0.0, z - 5.0), (x + sx * 0.25, GYRO_SWING_H, z), 1.2, 1.2, STEEL)
-        steel.beam((x + sx, 0.0, z + 5.0), (x + sx * 0.25, GYRO_SWING_H, z), 1.2, 1.2, STEEL)
-    steel.beam((x - 2.0, GYRO_SWING_H, z), (x + 2.0, GYRO_SWING_H, z), 1.6, 1.6, STEEL_DARK)
-    steel.beam((x, GYRO_SWING_H, z), (x, 4.0, z), 1.0, 1.0, STEEL)                    # pendulum arm (rest)
-    steel.frustum(x, 2.2, z, 4.0, 4.0, 1.2, RAIL_RED, segs=16)                         # gondola disc
-    color.frustum(x, GYRO_SWING_H + 0.8, z, 1.1, 1.1, 0.5, 0xff9de0, segs=8)
-
-
-def ride_gyro_spin(x, z, steel, roof, glow, color):
-    steel.frustum(x, 0.0, z, 3.0, 1.6, 3.0, STEEL_DARK, segs=12)
-    steel.box(x, 3.0, z, 1.6, GYRO_SPIN_H - 3.0, 1.6, STEEL)
-    steel.beam((x - 5.0, GYRO_SPIN_H - 2.0, z), (x + 5.0, GYRO_SPIN_H - 2.0, z), 1.0, 1.0, STEEL)
-    steel.frustum(x + 5.0, GYRO_SPIN_H - 5.0, z, 3.0, 3.0, 1.0, RAIL_RED, segs=12)
-    color.frustum(x, GYRO_SPIN_H, z, 1.2, 0.0, 1.2, 0xffd36e, segs=8)
-
-
-def ride_bungee(x, z, steel, roof, glow, color):
-    steel.box(x, 0.0, z, 4.5, 1.2, 4.5, STEEL_DARK)
-    steel.box(x, 1.2, z, 1.4, BUNGEE_H, 1.4, STEEL)
-    roof.frustum(x, BUNGEE_H + 1.2, z, 1.6, 0.0, 2.2, 0xc8553d, segs=8)
-    steel.frustum(x, 2.0, z, 2.8, 2.8, 0.8, RAIL_RED, segs=12)
-    color.frustum(x, BUNGEE_H, z, 0.9, 0.9, 0.4, 0x9dffb0, segs=8)
-
-
-def ride_carousel(x, z, steel, roof, glow, color, r=7.0, h=CAROUSEL_H):
-    steel.frustum(x, 0.0, z, r, r, 0.8, STEEL_DARK, segs=20)                           # platform
-    steel.frustum(x, 0.8, z, 0.8, 0.8, h - 3.0, STEEL, segs=10)                        # centre column
-    roof.frustum(x, h - 2.2, z, r + 0.6, 0.0, 3.6, 0xd9a13b, segs=20)                  # conical canopy
-    for k in range(12):                                                                # hanging seats / horses
-        a = 2 * math.pi * k / 12
-        sx, sz = x + math.cos(a) * (r - 1.2), z + math.sin(a) * (r - 1.2)
-        steel.beam((sx, 1.4, sz), (sx, h - 2.4, sz), 0.12, 0.12, STEEL)
-        steel.box(sx, 1.0, sz, 0.8, 0.9, 0.8, PASTELS[k % len(PASTELS)])
-    color.frustum(x, h - 2.3, z, r + 0.7, r + 0.7, 0.35, 0xffe28a, segs=20, cap_top=False)
-
-
-def ride_kids(x, z, steel, roof, glow, color):
-    ride_carousel(x, z, steel, roof, glow, color, r=4.0, h=6.0)
-
-
-def ride_atlantis(x, z, steel, roof, glow, color):
-    # Station building at the OSM node; track circuit is an ESTIMATED loop (OSM has no track geometry)
-    steel.box(x, GROUND_SKIRT, z, 22.0, 8.0 - GROUND_SKIRT, 9.0, 0xe7d8bd)
-    roof.box(x, 8.0, z, 23.0, 1.0, 10.0, 0x2f8f83)
-    pts = []
-    for k in range(48):
-        t = 2 * math.pi * k / 48
-        px = x - 18.0 + 22.0 * math.cos(t)
-        pz = z + 13.0 * math.sin(t)
-        py = 3.0 + 9.0 * max(0.0, math.sin(t * 2.0)) + 6.0 * max(0.0, math.cos(t + 0.6))
-        pts.append((px, py, pz))
-    for k in range(len(pts)):
-        p0, p1 = pts[k], pts[(k + 1) % len(pts)]
-        for off in (-0.55, 0.55):
-            dx, dz = p1[0] - p0[0], p1[2] - p0[2]
-            L = math.hypot(dx, dz) or 1.0
-            ox, oz = -dz / L * off, dx / L * off
-            steel.beam((p0[0] + ox, p0[1], p0[2] + oz), (p1[0] + ox, p1[1], p1[2] + oz), 0.22, 0.22, RAIL_RED)
-        if k % 3 == 0:
-            steel.beam((p0[0], 0.0, p0[2]), (p0[0], p0[1] - 0.2, p0[2]), 0.45, 0.45, STEEL)
-    glow.box(x, 1.0, z - 4.6, 18.0, 2.0, 0.15, 0xffd9a0)
-
-
-RIDES = {
-    "gyro-drop": ride_gyro_drop, "gyro-swing": ride_gyro_swing, "gyro-spin": ride_gyro_spin,
-    "bungee-drop": ride_bungee, "swing-carousel": ride_carousel, "fantasy-dream": ride_carousel,
-    "kids-ride": ride_kids, "atlantis": ride_atlantis,
-}
-
-
-# ── Connecting bridge (OSM deck outline) and monorail viaduct (OSM path) ─────
-def build_bridge(data, facade, roof, steel, glow):
-    deck = data["bridgeDeck"]
-    facade.extrude(deck, BRIDGE_DECK_Y - BRIDGE_DECK_T, BRIDGE_DECK_Y, DECK, DECK)
-    line = data["bridgeLine"]
-    # piers and lamp posts along the centre line, every ~16 m
-    acc = 0.0
-    for i in range(len(line) - 1):
-        (x0, z0), (x1, z1) = line[i], line[i + 1]
-        L = math.hypot(x1 - x0, z1 - z0)
-        n = max(1, int(L // 16))
-        for k in range(n + 1):
-            t = k / n
-            x, z = x0 + (x1 - x0) * t, z0 + (z1 - z0) * t
-            steel.frustum(x, GROUND_SKIRT, z, 0.9, 0.8, BRIDGE_DECK_Y - BRIDGE_DECK_T - GROUND_SKIRT, STEEL_DARK, segs=10)
-            sx, sz = -(z1 - z0) / L * 3.6, (x1 - x0) / L * 3.6
-            for s in (-1, 1):
-                steel.box(x + sx * s, BRIDGE_DECK_Y, z + sz * s, 0.18, 4.0, 0.18, STEEL_DARK)
-                glow.box(x + sx * s, BRIDGE_DECK_Y + 4.0, z + sz * s, 0.5, 0.35, 0.5, 0xfff0c8)
-        acc += L
-    # railings on the deck edge
-    n = len(deck)
-    for i in range(n):
-        x0, z0 = deck[i]
-        x1, z1 = deck[(i + 1) % n]
-        roof.beam((x0, BRIDGE_DECK_Y + 1.05, z0), (x1, BRIDGE_DECK_Y + 1.05, z1), 0.12, 0.12, TRIM)
-        steel.beam((x0, BRIDGE_DECK_Y + 0.5, z0), (x1, BRIDGE_DECK_Y + 0.5, z1), 0.05, 1.0, GLASS_RAIL)
-
-
-def build_monorail(data, steel, color):
-    path = data["monorail"]
-    for i in range(len(path) - 1):
-        (x0, z0), (x1, z1) = path[i], path[i + 1]
-        steel.beam((x0, MONORAIL_Y - 0.6, z0), (x1, MONORAIL_Y - 0.6, z1), 0.9, 1.2, STEEL)
-        if i % 3 == 0:
-            steel.box(x0, GROUND_SKIRT, z0, 0.9, MONORAIL_Y - 1.2 - GROUND_SKIRT, 0.9, STEEL_DARK)
-        if i % 4 == 0:
-            color.beam((x0, MONORAIL_Y - 1.25, z0), (x1, MONORAIL_Y - 1.25, z1), 0.95, 0.08, 0x7fd0ff)
+def bridge(data, facade, roof, steel, glow, color):
+    # Hold 10.9 local metres under the deck over the road, then descend
+    # towards the castle terrace. Keep both ends free of transverse rails.
+    deck=data['bridgeDeck']
+    grade=lambda z: 12-min(1,max(0,(z+68)/82))*6.0
+    for ring in (deck,):
+        top=[facade._v((x,grade(z),z),(*hex_rgb(DECK),1)) for x,z in ring]
+        facade._face(top)
+        for i,((x,z),(u,v)) in enumerate(zip(ring,ring[1:]+ring[:1])):
+            h,H=grade(z),grade(v)
+            facade.quad((x,h,z),(x,h-1.1,z),(u,H-1.1,v),(u,H,v),TRIM)
+            if i in (17,18,35,36):
+                continue
+            steel.beam((x,h+.48,z),(u,H+.48,v),.13,.96,GLASS_RAIL)
+            roof.beam((x,h+1.02,z),(u,H+1.02,v),.23,.17,TRIM)
+    for k in [6,13,23,29]:
+        x,z=deck[k]
+        h=grade(z)
+        facade.frustum(x,-5,z,1.32,1.29,h+10.3,TRIM)
+        glow.frustum(x,h+3.56,z,1.45,1.45,1.7,DAY_LAMP)
+        roof.frustum(x,h+5.26,z,2.02,.12,4.1,0x397cb6)
+        roof.frustum(x,h+9.36,z,.25,.1,.96,0xe7bb68)
+    path=data['monorail']
+    for j,((x,z),(u,v)) in enumerate(zip(path,path[1:])):
+        steel.beam((x,16.79,z),(u,16.79,v),.91,1.11,0xa3b6bc)
+        roof.beam((x,17.39,z),(u,17.39,v),1.02,.16,0x77c9d6)
+        if j%3==0 and z > -65:
+            steel.box(x,-5,z,1.04,21.4,1.04,STEEL)
+            steel.box(x,15.41,z,1.52,.86,1.52,TRIM)
+        if j%5==0:
+            color.box(x,16.09,z,.54,.24,.54,0xa7e5ff)
 
 
 def main():
@@ -351,16 +331,13 @@ def main():
         data = json.load(f)
     facade = BucketBuilder("Park_Facade_Pastel", roughness=0.78, metallic=0.02)
     roof = BucketBuilder("Park_Roof_Trim", roughness=0.55, metallic=0.06)
-    steel = BucketBuilder("Ride_Steel", roughness=0.38, metallic=0.70)
+    steel = BucketBuilder("Ride_Steel", roughness=0.38, metallic=0.23)
     glow = BucketBuilder("Night_Glow_Warm", roughness=0.30, metallic=0.0, emissive_rgb=(1.0, 0.80, 0.48), emissive_strength=1.7)
     color = BucketBuilder("Night_Glow_Color", roughness=0.25, metallic=0.0, emissive_rgb=(0.55, 0.85, 1.0), emissive_strength=2.0)
 
-    build_buildings(data, facade, roof, glow)
-    for r in data["rides"]:
-        RIDES[r["kind"]](r["pos"][0], r["pos"][1], steel, roof, glow, color)
-    build_bridge(data, facade, roof, steel, glow)
-    build_monorail(data, steel, color)
-
+    village(data, facade, roof, glow)
+    rides(data, facade, roof, steel, glow, color)
+    bridge(data, facade, roof, steel, glow, color)
     objs = [b.to_object() for b in (facade, roof, steel, glow, color)]
     tris = sum(len(o.data.polygons) for o in objs)
     print(f"[magic-island] {len(objs)} meshes, {tris} tris")
