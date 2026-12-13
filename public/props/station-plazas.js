@@ -19,7 +19,14 @@ export const STATIONS = [
   // gpu-a shots-1214-t: 신경주(gj3 넓은 포장 마당에 전봇대뿐), 울산(us1,us3 빈 포장판에 전봇대, 가로등 1 ~ 2개; us4 나무 벌판 밤 0개). 기준점 = bldg-a 역 건물 가운데
   { id: 'singyeongju', lat: 35.79840, lon: 129.13895, R: 230, PAVE: 160 },
   { id: 'ulsan', lat: 35.55146, lon: 129.13835, R: 180, PAVE: 110 },
+  // [BLDG-D 86] gpu-a shots-1214-u 익산 ik3,ik4: 역 동쪽 앞(역 건물 동쪽 면과 큰길 사이, ik3 쪽 시내) 빈 땅이 block-yards 노면 주차 칸.
+  //   ex: 이 반경(m) 안은 block-yards 마당,칸을 놓지 않음(public/props/block-yards.js가 exOf에 더함, 이 줄에만 있음). 땅 위 선로 칸은 rails로 뺌
+  //   서쪽(ik4)은 선로 여러 줄 역 구내와 OSM 주차장 덮개(실제 주차장) 사이 좁은 띠라 광장 없음(선로 사이 섬 포장이 됨)
+  //   los: 기준점에서 칸 가운데까지 곧은 선이 역 건물,앞마당 띠(hallsMask)를 지나면 그 칸 없음(역 건물 너머 서쪽 선로 구내 섬 포장을 막음; 기준점이 역 건물 안인 줄엔 쓰지 않음)
+  { id: 'iksan', lat: 35.94009, lon: 126.94683, R: 80, PAVE: 80, ex: 75, los: true },
 ];
+// RAIL_C: 칸 가운데에서 땅 위 선로 마디까지 이보다 가까우면 칸 없음(3.4 m + 칸 반대각선 1.6 m)
+export const RAIL_C = 5, RAIL_WAIT = 4000;
 export const CELL = 4, STRIP = 6, PLANT = 4, LAMP = 6, WALK = 10, ROAD_PAD = 1.2, FRONT = 6, GLOW = 2.4, NEAR_ON = 2000, NEAR_OFF = 3000;
 export const USE = [0, 2, 6, 11, 12, 15];
 // 잔디 길(4)은 숲(1)도 지남(나무 벌판에 불 켜진 길)
@@ -56,13 +63,16 @@ export function make(L) {
     });
   };
   // 반환 [{ x, y, z, yaw, s, col } 상자 | { ..., lh: 1 } 등 머리 | { x, y, z, tree: [0, 크기, yaw] } 나무], 기록 placeSteps.last = { cells, paved, strips, walks, planters, benches, lamps }
-  function placeSteps({ tx, tz, bAt, rd, H, cover, st, halls = [] }) {
+  // rails(x0, z0, x1, z1) = [[ax, az, bx, bz], ...] 땅 위 선로 마디(block-yards와 같은 꼴, 런타임 scene.userData.railNear.segs), 없으면 선로 검사 없음
+  function placeSteps({ tx, tz, bAt, rd, H, cover, st, halls = [], rails = null }) {
     const out = [], rec = { cells: 0, paved: 0, strips: 0, walks: 0, planters: 0, benches: 0, lamps: 0 };
     const X0 = tx * 500, Z0 = tz * 500, I0 = Mfloor(X0 / CELL), J0 = Mfloor(Z0 / CELL), N = 500 / CELL;
     const S = st.filter(s => s.x + s.R > X0 && s.x - s.R < X0 + 500 && s.z + s.R > Z0 && s.z - s.R < Z0 + 500);
     if (!S.length) { placeSteps.last = rec; return out; }
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const inHall = hallsMask(halls);
+    const RS = rails ? (rails(X0 - CELL, Z0 - CELL, X0 + 500 + CELL, Z0 + 500 + CELL) || []) : [];
+    const onRail = (x, z) => RS.some(([ax, az, bx, bz]) => { const dx = bx - ax, dz = bz - az, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz) < RAIL_C; });
     // 점 소품(등,화분,의자) 자리: FRONT m 고리(8방향)와 그 반 고리가 모두 건물 밖(건물 앞 block-yards 앞마당 소품 몫을 비움)
     const RING = Array.from({ length: 8 }, (_, k) => [Math.cos(k * PI / 4), Math.sin(k * PI / 4)]);
     const open = (x, z) => !inB(x, z) && RING.every(([a, b]) => !inB(x + a * FRONT, z + b * FRONT) && !inB(x + a * FRONT / 2, z + b * FRONT / 2));
@@ -80,6 +90,8 @@ export function make(L) {
         const cv = cover ? cover(x, z) : 0;
         if (!(d <= s.PAVE ? USE : WALK_USE).includes(cv)) break;
         if (rd(x, z, ROAD_PAD, 9, 0, true)) break;
+        if (RS.length && onRail(x, z)) break;
+        if (s.los) { const n = Mfloor(d / 2); let hit = false; for (let q = 1; q < n && !hit; q++) hit = inHall(s.x + (x - s.x) * q / n, s.z + (z - s.z) * q / n); if (hit) break; }
         if ([[0, 0], [-2, -2], [2, -2], [-2, 2], [2, 2]].some(([a, b]) => inHall(x + a, z + b))) break;
         if ([[0, 0], [-2, -2], [2, -2], [-2, 2], [2, 2], [0, -2], [0, 2], [-2, 0], [2, 0]].some(([a, b]) => inB(x + a, z + b))) break;
         v = d <= s.PAVE ? 1 : 2;
@@ -174,6 +186,8 @@ export function make(L) {
     const heads = new THREE.InstancedMesh(hg, hm, LMAX);
     heads.name = 'station-plaza-lamps'; heads.count = 0; heads.visible = false; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heads);
     let freeT = [], lit = [], dirty = false, src = null, sig = '', hid = new Set(), halls = null;
+    // 땅 위 선로(railways.js scene.userData.railNear, version 0 = 안 채움): 처음 RAIL_WAIT ms까지만 기다림(block-yards와 같음)
+    const t0r = performance.now(), railQ = () => { const r = scene?.userData?.railNear; return r?.version > 0 ? (a, b, c, d) => r.segs(a, b, c, d) : null; };
     // 역 건물,앞마당(bldg-a): 받기 전엔 compute가 기다림, 없거나 못 받으면 빈 목록
     (async () => { try { const r = await fetch(new URL('../props-ext/station-halls.json', import.meta.url)); const j = r?.ok ? await r.json() : null; halls = Array.isArray(j?.s) ? j.s : []; } catch { halls = []; } })();
     // 나무: 바뀔 때마다 이전 묶음 해제 후 한 번 addTrees(small-parks.js와 같음)
@@ -193,7 +207,7 @@ export function make(L) {
     const wr = (it, i, m) => { m.setMatrixAt(i, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw || 0), it.lh || it.tree || hid.has(it.g) ? Sv.set(1e-4, 1e-4, 1e-4) : Sv.set(...it.s))); m.setColorAt(i, C.setRGB(...(it.col || LAMPC))); };
     const api = createStreetProps({
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 6000, radius: [600, 380], move: 60, target: 'coll', col: true,
-      compute: function* (ctx) { while (!halls) yield; return isKr(o, ctx.tx, ctx.tz) ? placeSteps({ ...ctx, cover: o.coverAt, st, halls }) : []; },
+      compute: function* (ctx) { while (!halls) yield; if (!isKr(o, ctx.tx, ctx.tz)) return []; while (!railQ() && performance.now() - t0r < RAIL_WAIT) yield; return placeSteps({ ...ctx, cover: o.coverAt, st, halls, rails: railQ() }); },
       write: (it, i, m) => wr(it, i, m),
       onRebuild: () => { sig = ''; },
       onDispose: () => { for (const f of freeT) f(); freeT = []; scene.remove(heads); heads.dispose(); hg.dispose(); hm.dispose(); },
