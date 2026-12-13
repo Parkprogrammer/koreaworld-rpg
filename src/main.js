@@ -624,16 +624,21 @@ function stepWorld(dt, fdt, live) {
   if (live) univOnline.update(dt); quests?.update(dt); R.npc?.update(dt, P, env.tod, weather.mode);
 }
 
+const loadEl = $(HP[16]);
 let lastF = 0;
-(function loop(now) {
+function loop(now) {
   requestAnimationFrame(loop);
+  // 로딩 덮개(#loading)가 화면 전체를 가리고 있는 동안엔 3D 렌더와 월드 틱을 돌리지 않는다.
+  // SwiftShader 등 소프트웨어 GPU에서 시작 버튼 클릭 전에 숨겨진 프레임을 계속 그리다 클릭이 30초 넘게 밀리던 문제를 막는다.
+  if (loadEl && loadEl.style.display !== 'none') { clock._t = performance.now(); return; }
   if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
   stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); renderer.render(scene, camera); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
-})();
+}
+requestAnimationFrame(loop);
 
 const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo, 8); };
 const G = {
