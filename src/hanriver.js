@@ -5,6 +5,7 @@ import * as THREE from './three-ns.js';
 import { dropCpu } from './zero-hitch.js';
 import { jamsilSide, jamsilEntryDrop, bridgeSurfaceAt, inTurnGap, turnGaps, offsetAt, HAN_BRIDGE_PROFILES, deckYAt, setHanBridgePacked, HAN_RIVER_URL } from './han-geo.js';
 import { warmHidden } from './zero-hitch.js';
+import { SWAY_U, waveHan } from './tree-wind.js';
 
 // 스파인,교량 27개 원천 좌표,지형 접합 packed 프로파일은 public/data/han-river.json (scripts/build-han-bridges.mjs 생성,
 // 원천은 노드 전용 src/han-bridges-src.js), main.js가 매니페스트와 병렬로 받아 setHanRiverData()로 주입
@@ -93,14 +94,14 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   }
   const waterMat = new THREE.ShaderMaterial({
     uniforms: {
-      uF: { value: new THREE.Vector3(0, 0.85, 0) },
+      uF: { value: new THREE.Vector3(0, 0.85, 0) }, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
       uL: { value: new THREE.Vector3(0.3, 0.7, 0.5).normalize() },
       uC: { value: HAN_PAL },
       uA: { value: new Float32Array(brA) }, uB: { value: new Float32Array(brB) }, uP: { value: new Float32Array(brC) },
     },
     defines: { NB: litN },
     vertexShader: _hanWater?.v || 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-    fragmentShader: _hanWater?.f || 'void main(){gl_FragColor=vec4(.18,.38,.52,.94);}',
+    fragmentShader: _hanWater?.f ? waveHan(_hanWater.f) : 'void main(){gl_FragColor=vec4(.18,.38,.52,.94);}',
     transparent: true, depthWrite: false,
   });
   const riverMesh = new THREE.Mesh(mkGeo(rPos, rIdx, 0, 0, rUv), waterMat); riverMesh.renderOrder = 1; riverMesh.name = 'han-water'; group.add(riverMesh);

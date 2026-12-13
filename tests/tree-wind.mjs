@@ -1,7 +1,7 @@
 // 나무 흔들림(src/tree-wind.js): 실황 바람의 풍속, 풍향으로 잎 덩어리 휨 벡터, 셰이더 연결
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { swayWindMs, treeWind, SWAY_K, SWAY_GLSL, SWAY_GLSL_M } from '../src/tree-wind.js';
+import { swayWindMs, treeWind, SWAY_K, SWAY_GLSL, SWAY_GLSL_M, SWAY_U, waveK, waveLake, waveHan, windSync } from '../src/tree-wind.js';
 
 // 1. 풍속: 실황이면 실황 값, 아니면 고른 날씨(바람 12 m/s), 기본 3.6
 assert.equal(swayWindMs({ liveOn: true, mode: 'wind', liveData: { windSpeedMs: 2 } }), 2, '실황이 고른 날씨보다 먼저');
@@ -24,11 +24,24 @@ assert.match(SWAY_GLSL, /#ifdef USE_INSTANCING/); assert.match(SWAY_GLSL, /trans
 const src = fs.readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8');
 assert.match(src, /\[mats\.tree0, mats\.tree1\]\.forEach\(m => hookM\(m, UI\.hk2\[0\] \+ '-sway'[^\n]*swayV\(s\)/);
 assert.match(src, /mats\.far = hookM\([^\n]*'far-tree-sway', swayV\)/);
-assert.match(src, /treeWind\(globalThis\.__game\?\.weather, SWAY_U\.uWind\.value\)/);
+assert.match(src, /windSync\(globalThis\.__game\?\.weather\);/);
 assert.match(src, /SWAY_U\.uSwayT\.value = now \* \.001/);
 // 5. 인도 가로수(sidewalk-props 공용 재질)도 잎(aKind 4)만, 미터 단위 8 m 모형 기준
 const sp = fs.readFileSync(new URL('../src/props/sidewalk-props.js', import.meta.url), 'utf8');
 assert.match(sp, /Object\.assign\(shader\.uniforms, SWAY_U\)/); assert.match(sp, /\$\{SWAY_GLSL_M\}`\);/);
 assert.match(SWAY_GLSL_M, /abs\(aKind-4\.\)<\.5/); assert.match(SWAY_GLSL_M, /transformed\.y\/8\./);
 assert.match(sp, /const K = \{[^}]*leaf: 4 \}/); assert.match(sp, /const TREE_BASE_H = 8;/);
+// 6. 물결: 평년 기본 3.6 m/s에서 1(예전 모습), 잔잔하면 거울에 가깝게, 10 m/s 넘으면 2에서 멈춤
+assert.ok(Math.abs(waveK({ liveOn: true, liveData: { windSpeedMs: 3.6 } }) - 1) < .01);
+assert.equal(waveK({ liveOn: true, liveData: { windSpeedMs: 0 } }), .45);
+assert.equal(waveK({ liveOn: true, liveData: { windSpeedMs: 15 } }), 2);
+windSync({ liveOn: true, liveData: { windSpeedMs: 10, windDirDeg: 270 } }); assert.ok(SWAY_U.uWave.value > 1.9 && SWAY_U.uWind.value[0] > 0);
+// 7. 물 셰이더(streamer-shaders.json)의 찾는 줄이 그대로 있어 배율이 실제로 들어간다 (강, 호수, 바다는 lake, 한강은 hanWater)
+const SH = JSON.parse(fs.readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url), 'utf8'));
+const lk = waveLake(SH.lake[1]), hn = waveHan(SH.hanWater.f);
+assert.match(lk, /uniform float uWave;/); assert.match(lk, /g\.x\*\.44\*uWave/);
+assert.match(hn, /^uniform float uWave;/); assert.match(hn, /g\.x\*\.16\*uWave/);
+assert.match(src, /uWave: SWAY_U\.uWave/); assert.match(src, /waveLake\(SH\.lake\[1\]\)/);
+const hr = fs.readFileSync(new URL('../src/hanriver.js', import.meta.url), 'utf8');
+assert.match(hr, /uWave: SWAY_U\.uWave/); assert.match(hr, /waveHan\(_hanWater\.f\)/);
 console.log('tree-wind OK', top(10).toFixed(4));

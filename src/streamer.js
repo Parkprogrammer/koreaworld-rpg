@@ -25,7 +25,7 @@ import { loadWorkerData } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
 import { treeSeason, seasonTint } from './season.js';
-import { treeWind, SWAY_GLSL, SWAY_U, SWAY_HEAD } from './tree-wind.js';
+import { windSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
 const ASSET_BASE = (import.meta.env?.VITE_ASSET_BASE_URL || '').replace(/\/+$/, '');
 export const assetUrl = p => (!p || /^https?:\/\//i.test(p) ? p : ASSET_BASE ? ASSET_BASE + '/' + String(p).replace(/^\/+/, '') : String(p).replace(/^\/+/, ''));
@@ -204,14 +204,14 @@ export function makeLakeGeo(pk) {
 
 const mkLakeMat = () => new THREE.ShaderMaterial({
   uniforms: {
-    uTime: _px.uTime, uNight: _px.uNight, uSkyTint: _px.uSkyTint, uHC: { value: HAN_PAL },
+    uTime: _px.uTime, uNight: _px.uNight, uSkyTint: _px.uSkyTint, uHC: { value: HAN_PAL }, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
     uSunDir: { value: new THREE.Vector3(.3, .85, .4).normalize() },
     uSunCol: { value: new THREE.Color(0xfff5e4) },
     uFogCol: { value: new THREE.Color(0xc8ddf0) },
     uFogNear: { value: 2200 }, uFogFar: { value: 11500 },
   },
   vertexShader: SH?.lake?.[0] || 'void main(){gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-  fragmentShader: SH?.lake?.[1] || 'void main(){gl_FragColor=vec4(.06,.22,.32,.95);}',
+  fragmentShader: SH?.lake?.[1] ? waveLake(SH.lake[1]) : 'void main(){gl_FragColor=vec4(.06,.22,.32,.95);}',
   transparent: true, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2,
 });
 
@@ -1507,7 +1507,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     collider.warm(2, pos.x, pos.z);
     // 창 불 점등률: 게임 시계(__game.clockH)가 있으면 시각 곡선(windowRatesForHour: 업무 층은 21시 넘어 꺼지고 주거는 23시부터 잠듦)을 2초마다,
     //   없으면 하늘 시간대 프리셋(setTod) 그대로
-    if (--winT <= 0) { winT = 120; treeWind(globalThis.__game?.weather, SWAY_U.uWind.value); const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow()); }
+    if (--winT <= 0) { winT = 120; windSync(globalThis.__game?.weather); const h = globalThis.__game?.clockH?.(); if (h >= 0) _px.uWindowRates.value = windowRatesForHour(h, restDayNow()); }
     syncBv(pos.x, pos.z);
     if (szA.length && Mh(pos.x - szX, pos.z - szZ) > 60) { szX = pos.x; szZ = pos.z; const u = _px.uSZ.value.fill(0); szA.map(z => [Mh(z[0] - szX, z[1] - szZ), z]).sort((a, b) => a[0] - b[0]).slice(0, 12).forEach(([, z], i) => u.set(z, i * 8)); }
     if (lCam) lCam.updateMatrixWorld(), treeFill(lCam);

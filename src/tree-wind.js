@@ -17,7 +17,7 @@ export function treeWind(W, out = [0, 0]) {
 // 인스턴스 나무(모형 높이 0~1)의 꼭짓점: 0.3 위부터 제곱으로 휘고, 나무마다 다른 위상으로 0.65~1배 사이를 오간다.
 // 인스턴스 행렬은 y축 회전과 가로 w, 세로 h 축척: 세계 휨 D = uWind * f * w 를 모형 좌표로 되돌리면 (transpose(M) D).xz / w^2
 // 셰이더 공용 값: uWind(세계 휨 벡터), uSwayT(초). streamer가 2초마다(바람), 프레임마다(시각) 채운다
-export const SWAY_U = { uWind: { value: new Float32Array(2) }, uSwayT: { value: 0 } };
+export const SWAY_U = { uWind: { value: new Float32Array(2) }, uSwayT: { value: 0 }, uWave: { value: 1 } };
 export const SWAY_HEAD = 'uniform vec2 uWind;uniform float uSwayT;';
 const PHASE = '(.825+.175*sin(uSwayT*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17))';
 export const SWAY_GLSL = '#ifdef USE_INSTANCING\n{float sy=max(transformed.y-.3,0.),w2=max(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),1e-4);vec3 iw=vec3(uWind.x,0.,uWind.y)*(.825+.175*sin(uSwayT*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17));transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy*inversesqrt(w2);}\n#endif\n';
@@ -26,3 +26,12 @@ export const SWAY_GLSL_M = `#ifdef USE_INSTANCING
 if(abs(aKind-4.)<.5){float sy=max(transformed.y/8.-.3,0.);vec3 iw=vec3(uWind.x,0.,uWind.y)*8.*${PHASE};transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy;}
 #endif
 `;
+// 물결 거칠기: 강, 호수, 바다 물 셰이더의 법선 기울기 배율. 잔잔하면(1 m/s 아래) 거울처럼, 바람이 셀수록 잔물결이 거칠어진다
+// (보퍼트 1~2 잔물결, 4 작은 파도, 5~6 흰 물마루). 평년 기본 풍속 3.6 m/s에서 1(예전 모습), 10 m/s 넘으면 2에서 멈춤(추정)
+export const WAVE_MIN = .45, WAVE_PER_MS = .153, WAVE_MAX = 2;
+export const waveK = W => Math.min(WAVE_MAX, WAVE_MIN + WAVE_PER_MS * Math.min(SWAY_MAX_MS, swayWindMs(W)));
+// 물 셰이더(streamer-shaders.json lake, hanWater f)에 배율을 넣는다. 찾는 줄이 없으면 그대로(예전 물)
+export const waveLake = f => f.replace('uniform float uTime,', 'uniform float uWave;uniform float uTime,').replace('vec3(g.x*.44,1.,g.y*.44)', 'vec3(g.x*.44*uWave,1.,g.y*.44*uWave)');
+export const waveHan = f => 'uniform float uWave;\n' + f.replace('vec3(g.x*.16,1.,g.y*.16)', 'vec3(g.x*.16*uWave,1.,g.y*.16*uWave)');
+// 2초마다: 나무 휨, 물결
+export function windSync(W) { treeWind(W, SWAY_U.uWind.value); SWAY_U.uWave.value = waveK(W); }
