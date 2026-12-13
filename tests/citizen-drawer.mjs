@@ -38,6 +38,8 @@ try {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
+    window.__koopLib = { Dist: { SEOUL_HERO_LANDMARKS: (await load('world-static')).heroLandmarks } };
+    const { destinations } = await import('./npc/outing.js');
     const T = await load('npc/templates'), { ui } = T;
     core.setNpcTemplates(T);
     const { k: NK, id: NID, t: NT } = (await load('streamer-shaders')).ui.npc;
@@ -61,10 +63,22 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
     });
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.arrive = kind => {
+      const route = destinations(npc);
+      social.journal.apply({type:'outing', id:npc.uuid, action:'arrive', at:++window.at,
+        origin:route.first.key, kind, place:route[kind].label});
+      S.outingHost = npc;
+      drawer.openDrawer();
+    };
+    window.reopenTaxi = () => {
+      S.ride = {m:0,n:npc,l:here.label};
+      drawer.openDrawer(npc.uuid);
+    };
     window.meet(0);
   });
   const replies = page.locator('#ni-chat .npc-msg:not(.user)');
   await replies.first().waitFor();
+  assert.match(await page.locator('#ni-st button').first().innerText(), /산책길/);
   await page.evaluate(() => window.meet(61000));
   await replies.nth(1).waitFor();
   assert.match(await replies.last().innerText(), /좋아요/);
@@ -105,8 +119,37 @@ try {
   await quick.first().tap();
   await replies.nth(9).waitFor();
   assert.match(await replies.last().innerText(), /먼저 응원/);
+  // Ask this same neighbour for a place. A quick return within a minute
+  // must still open the new conversation without erasing our greeting.
+  const spot = page.locator('#ni-spot');
+  await quick.filter({hasText:'산책길'}).tap();
+  await replies.nth(10).waitFor();
+  assert.match(await replies.last().innerText(), /홍대입구/);
+  assert.match(await spot.innerText(), /홍대입구/);
+  await page.evaluate(() => window.arrive('first'));
+  await replies.nth(11).waitFor();
+  assert.match(await replies.last().innerText(), /연남동 경의선숲길.*홍대 걷고싶은거리/);
+  await quick.filter({hasText:'산책할래요'}).tap();
+  await replies.nth(12).waitFor();
+  assert.match(await spot.innerText(), /연남동 경의선숲길/);
+  await page.evaluate(() => window.arrive('walk'));
+  await replies.nth(13).waitFor();
+  assert.match(await replies.last().innerText(), /기차/);
+  await send('다녀왔어요', /오늘 대화/);
+  await page.setViewportSize({ width:320, height:568 });
+  await quick.filter({hasText:'거리 구경할래요'}).tap();
+  await replies.nth(15).waitFor();
+  assert.match(await spot.innerText(), /홍대 걷고싶은거리/);
+  await page.evaluate(() => window.arrive('street'));
+  await replies.nth(16).waitFor();
+  assert.match(await replies.last().innerText(), /기타/);
+  await quick.filter({hasText:'처음 추천한 곳으로'}).tap();
+  await replies.nth(17).waitFor();
+  assert.match(await spot.innerText(), /홍대입구/);
+  await page.evaluate(() => window.reopenTaxi());
+  assert.match(await page.locator('#ni-ride').innerText(), /동행 그만하기/);
   assert.deepEqual(errors, []);
-  console.log('[PASS] citizen drawer: readable messages, touchable form and a remembered greeting');
+  console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, returning with a passenger');
 
   // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
   await page.goto(base);

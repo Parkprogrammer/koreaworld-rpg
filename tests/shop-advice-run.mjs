@@ -20,7 +20,9 @@ const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json'
 const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw: 0 };
 const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
-const ci = await createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => null, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [] }), streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }) });
+let worker = null;
+const openPanel = () => createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [] }), streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }) });
+const ci = await openPanel();
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
 assert.match(await press({ sk: 'realty', name: '신촌부동산', cat: 4, icon: '🏠' }), /약 64만 원/);
@@ -79,6 +81,10 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
 // 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
 {
   const L = J.dayLabor, got = []; wallet.addWon = n => { got.push(n); };
+  const realNow = Date.now, mem = new Map();
+  let now = Date.UTC(2026,11,15,21); // Wednesday at 06:00 in Korea
+  Date.now = () => now;
+  globalThis.localStorage = {getItem:k => mem.get(k) ?? null,setItem:(k,v) => mem.set(k,v)};
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
   assert.equal(all('ci-row').length, 1, '낮에는 나가기 없음');
   await all('ci-row')[0].onclick(); assert.equal(toasts.at(-1), J.t.jobsEarly);
@@ -87,6 +93,42 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const rows = all('ci-row'); assert.equal(rows.length, 2); await rows[1].onclick();
   const n = Math.floor((L.wage - Math.round(L.wage * L.fee) - Math.round(L.wage * L.ei)) / 10) * 10;
   assert.deepEqual(got, [n]); assert.equal(n, 153310); assert.match(toasts.at(-1), /153,310원/);
+  const offer = async (panel = ci) => {
+    await panel.run({kind:'shop',x:1,z:1,d:1,r:5,sk:'jobs',name:'다른인력사무소',cat:5,icon:'👷'});
+    return all('ci-row');
+  };
+  globalThis.__game.online = {hour:6};
+  const reloaded = await openPanel();
+  for (const panel of [ci,reloaded]) {
+    const again = await offer(panel);
+    assert.equal(again.length,1);
+    await again[0].onclick();
+    assert.equal(toasts.at(-1),J.t.jobsPaid);
+  }
+  assert.deepEqual(got,[n]);
+  now += 86400000;
+  const early = await offer();
+  globalThis.__game.hour = 7.5;
+  await early[1].onclick();
+  assert.deepEqual(got,[n],'stale offer at closing time');
+  globalThis.__game.hour = 6;
+  wallet.addWon = () => false;
+  await (await offer())[1].onclick();
+  assert.equal(toasts.at(-1),J.t.jobsRetry);
+  wallet.addWon = v => { got.push(v); };
+  await (await offer())[1].onclick();
+  assert.deepEqual(got,[n,n],'next morning and retry after a failed payment');
+  delete globalThis.__game.online;
+  delete globalThis.__game.hour;
+  worker = {life:{n:{uuid:'resident',age:29},done:new Set()},simH:6};
+  await (await offer())[1].onclick();
+  assert.equal((await offer()).length,1);
+  worker.life.done = new Set();
+  await (await offer())[1].onclick();
+  assert.deepEqual(got,[n,n,n,n],'a new solo routine day permits another shift');
+  worker = null;
+  Date.now = realNow;
+  delete globalThis.localStorage;
   globalThis.__game.hour = 14; wallet.addWon = () => {};
 }
 console.log('shop-advice-run OK');
