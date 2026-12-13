@@ -33,6 +33,10 @@ function makeSnowTex() {
 const DUST_BAD = { pm25: 36, pm10: 81 };
 const dustBad = a => (a?.pm25 ?? -1) >= DUST_BAD.pm25 || (a?.pm10 ?? -1) >= DUST_BAD.pm10;
 const fogCode = c => c === 45 || c === 48;
+// 흐린 날(비, 눈 없이 구름만): 실황 전운량(cloud_cover %)이 CLOUD_OVC.from 넘으면 하늘을 흐리게(구름 덮개, 햇빛 줄임, 그림자 옅게).
+// 100%(온 하늘이 구름)에서 비 오는 날의 0.75배까지(추정: 구름 두께, 높이 자료 없음). 맑음, 바람 모드일 때만(뿌연 날, 비, 눈은 제 모습)
+const CLOUD_OVC = { from: 30, max: .75 };
+const cloudOvc = pct => typeof pct === 'number' && pct > CLOUD_OVC.from ? CLOUD_OVC.max * Math.min(1, (pct - CLOUD_OVC.from) / (100 - CLOUD_OVC.from)) : 0;
 function liveMode(cur, c = cur?.weather_code ?? 0, wind = cur?.wind_speed_10m ?? 0, air = null) {
   return (cur?.snowfall || 0) > 0 || (c >= 71 && c <= 77) || c === 85 || c === 86 ? 'snow'
     : (cur?.rain || 0) > 0 || (c >= 51 && c <= 67) || (c >= 80 && c <= 82) || c >= 95 ? 'rain'
@@ -61,7 +65,7 @@ function normalTempC(now = Date.now(), h = null, lat = 37.5665) {
 }
 
 function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, onToast = null, autoFetch = false }) {
-  let nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0;
+  let cloudO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
 
@@ -138,7 +142,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
       const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
-      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
       const js = await res.json(), cur = js?.current;
       if (!cur || typeof cur !== 'object') throw 0;
@@ -152,7 +156,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       liveData.windDirDeg = n(cur.wind_direction_10m, liveData.windDirDeg);
       liveData.weatherCode = n(cur.weather_code, liveData.weatherCode);
       // 가시거리(m)와 쌓인 눈(m): 교통 감속(traffic-ext/regional.js wetSpeed, 도로교통법 시행규칙 19조)에 씀. 없으면 null
-      liveData.visM = typeof cur.visibility === 'number' ? cur.visibility : null; liveData.snowDepthM = typeof cur.snow_depth === 'number' ? cur.snow_depth : null;
+      liveData.visM = typeof cur.visibility === 'number' ? cur.visibility : null; liveData.cloudPct = typeof cur.cloud_cover === 'number' ? cur.cloud_cover : null; liveData.snowDepthM = typeof cur.snow_depth === 'number' ? cur.snow_depth : null;
       liveData.updatedAt = Date.now();
       const c = liveData.weatherCode;
       const air = (await aq)?.current, num = v => (typeof v === 'number' ? v : null);
@@ -188,6 +192,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
     wetCover = autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
+    { const t = autoMode !== null && mode === autoMode && (mode === 'clear' || mode === 'wind') ? cloudOvc(liveData.cloudPct) : 0; cloudO += (t - cloudO) * Math.min(1, dt * .5); if (Math.abs(t - cloudO) < 1e-3) cloudO = t; } // 천천히 흐려지고 갬
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
     const fog = scene.fog;
@@ -250,7 +255,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get wetCover() { return wetCover; },
+    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,

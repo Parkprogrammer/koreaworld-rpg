@@ -14,7 +14,7 @@ assert.equal(wetSpeed('snow', { visM: 2000, snowDepthM: 0.03 }), 0.5); assert.eq
 assert.equal(wetSpeed('clear', { visM: null, snowDepthM: 0.05 }), 1, 'old snow on a clear day: not the snowfall rule');
 assert.equal(wetSpeed('snow', null), 0.8);
 const wx = fs.readFileSync('public/app-ext/weather.js', 'utf8');
-assert.match(wx, /current=[^&]*visibility,snow_depth&/); assert.match(wx, /get liveOn\(\) \{ return autoMode !== null && mode === autoMode; \}/);
+assert.match(wx, /current=[^&]*visibility,snow_depth[,&]/); assert.match(wx, /get liveOn\(\) \{ return autoMode !== null && mode === autoMode; \}/);
 assert.match(src, /if \(wetK < 1 && !ag\.pursuit && !ag\.sr && !ag\.emg && !ag\.police\) sp \*= wetK;/);
 // 비 그친 뒤 1시간은 젖은 길(20/100), 그 뒤는 그대로. 3시간 안 비에 지금 0도 이하면 언 길(50/100)
 assert.equal(wetSpeed('clear', { dryH: 0.5, tempLive: 8 }), 0.8, '비 그친 지 30분');
