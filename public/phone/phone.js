@@ -11,6 +11,8 @@ const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqr
 let aqGrade = null, uvGrade = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; }, () => {});
 // 일출, 일몰(lib/sun-times.js, 그 자리 그 날 실제 해, NOAA 근사): 받기 전에는 없음
 let sunT = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; }, () => {});
+// K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
+let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; }, () => {});
 const hm = h => String(F(h)).padStart(2, '0') + ':' + String(F((h % 1) * 60)).padStart(2, '0');
 const KEY = 'seoulworld-rpg.phone.v1', $ = id => D.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -608,6 +610,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const s = Q.stats(), tr = curReg()?.transit;
       return `<div class=card>${m(T.bal)}<div style="font-size:30px;font-weight:800;letter-spacing:-.03em">${won(Q.state.won)}</div>${m(f('lv', { l: 1 + F(sqrt(s.xp / 80)), x: s.xp.toLocaleString() }))}</div>`
         + card(T.rec, arr(T.gu, s.visitedDistricts + ' / 25') + arr(T.photos, s.photosTaken) + arr(T.jobN, Object.values(s.jobsDone).reduce((a, b) => a + b, 0) + T.times))
+        + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const c = KP.kpassCat(+npc?.life?.n?.age), r = KP.kpassRefund(k, c); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
         + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(tr?.sub ?? FA.sub), b: won(tr?.bus ?? FA.bus), k: won(FA.bike), t: won(tr?.taxiBase ?? FA.taxi) }));
     }],
     smap: [() => {

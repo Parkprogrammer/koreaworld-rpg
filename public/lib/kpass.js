@@ -1,0 +1,38 @@
+// K-패스(전국 대중교통비 환급, 국토교통부, 2024-05 시작; 2026-01부터 '모두의 카드' 정액 환급 같이)
+// 한 달 동안 교통카드로 낸 시내버스, 도시철도 요금에서 다음 달에 돌려준다. 시스템이 정률형과 정액형(모두의 카드) 가운데 큰 쪽을 준다.
+//  정률형: 월 15번 이상 탔을 때 60번까지 낸 요금의 일정 비율. 일반 20 %, 청년(만 19~34세), 어르신(만 65세 이상) 30 %.
+//    출퇴근 시차 이용(05:30~06:30, 09:00~10:00, 16:00~17:00, 19:00~20:00)은 2026-12까지 30 %p 더 (카드고릴라 2026-11-30 정리, 대한민국 정책브리핑).
+//  정액형 일반 모두의 카드: 한 달 이용금액이 기준금액을 넘으면 넘는 몫을 모두 돌려줌. 수도권 62,000(청년, 어르신 55,000), 일반 지방권 55,000(50,000).
+//    우대, 특별지원지역(인구감소 시군)은 더 낮지만 시군 표가 없어 지방은 모두 일반 지방권으로 봄 (단순화). 플러스형(GTX 등)은 뺌.
+//  다자녀, 저소득 비율은 깃든 시민 자료에 없어 쓰지 않음. 만 18세 이하는 대상 아님(청소년 요금 따로)으로 봄 (단순화).
+//  실제 환급은 다음 달 카드사 마일리지, 청구 할인으로 들어오지만 게임은 다음 달 첫 승차 때 지갑에 넣는다 (단순화).
+export const KPASS = {
+  minTrips: 15, maxTrips: 60,
+  rate: { gen: .2, young: .3, elder: .3 },
+  peak: { add: .3, until: '2026-12-31', h: [[5.5, 6.5], [9, 10], [16, 17], [19, 20]] },
+  cap: { metro: { gen: 62000, young: 55000, elder: 55000 }, local: { gen: 55000, young: 50000, elder: 50000 } },
+  metroSido: ['서울', '인천', '경기'],
+};
+const kst = t => { const d = new Date(t + 9 * 36e5); return { m: d.getUTCFullYear() + '-' + String(d.getUTCMonth() + 1).padStart(2, '0'), day: d.toISOString().slice(0, 10) }; };
+export const monthKey = (t = Date.now()) => kst(t).m;
+// 나이 -> 환급 구분 (null이면 대상 아님)
+export const kpassCat = age => !(age >= 19) ? (age >= 0 ? null : 'gen') : age <= 34 ? 'young' : age >= 65 ? 'elder' : 'gen';
+// 출퇴근 시차 시간(게임 시각 h)이고 그 날짜에 아직 운영 중이면 참
+export const peakShift = (h, t = Date.now()) => kst(t).day <= KPASS.peak.until && KPASS.peak.h.some(([a, b]) => h >= a && h < b);
+// 한 번 탄 것을 더한다. s: { m, trips: [[원, 시차?]...], won, metro }. 달이 바뀌었으면 { done: 지난달 s }를 돌려준다
+export function kpassAdd(s, won, h, sido, t = Date.now()) {
+  const m = monthKey(t); let done = null;
+  if (!s || s.m !== m) { if (s?.trips?.length) done = s; s = { m, trips: [], won: 0, metro: false }; }
+  if (won > 0) { if (s.trips.length < 200) s.trips.push([won, peakShift(h, t) ? 1 : 0]); s.won += won; }
+  if (KPASS.metroSido.includes(sido)) s.metro = true;
+  return { s, done };
+}
+// 지난달 환급 금액 { won, kind: 'rate'|'cap'|null, n }
+export function kpassRefund(s, cat) {
+  if (!s || !cat || !s.trips?.length) return { won: 0, kind: null, n: s?.trips?.length || 0 };
+  const n = s.trips.length, base = KPASS.rate[cat] ?? KPASS.rate.gen;
+  const rate = n >= KPASS.minTrips ? s.trips.slice(0, KPASS.maxTrips).reduce((a, [w, p]) => a + w * (base + (p ? KPASS.peak.add : 0)), 0) : 0;
+  const capW = (s.metro ? KPASS.cap.metro : KPASS.cap.local)[cat] ?? KPASS.cap.local.gen, cap = Math.max(0, s.won - capW);
+  const r = Math.max(rate, cap), won = Math.floor(r / 10) * 10;
+  return { won, kind: won <= 0 ? null : cap > rate ? 'cap' : 'rate', n };
+}

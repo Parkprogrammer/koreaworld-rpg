@@ -1,6 +1,7 @@
 import { hypot } from '../lib/hyp.js';
 import { dayType, hoursFor, isOpenAt, LUNCH, lunchOf, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
+import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
@@ -60,6 +61,16 @@ export async function createCityInteract(g) {
     let n = 0, from = D.base;
     for (const [to, step] of D.steps) { if (km <= from) break; n += Math.ceil((Math.min(km, to) - from) / step); from = to; }
     return n * add;
+  };
+  // K-패스(lib/kpass.js): 탄 요금을 이달 기록에 더하고, 달이 바뀐 첫 승차 때 지난달 환급(정률형, 모두의 카드 중 큰 쪽)을 지갑에 넣는다
+  const KP_KEY = 'seoulworld-rpg.kpass.v1';
+  const kpRide = async n => {
+    let s0 = null; try { s0 = JSON.parse(localStorage.getItem(KP_KEY)); } catch {}
+    const { s, done } = kpassAdd(s0, n, hourNow(), regionSido(st.pos) ?? '서울');
+    try { localStorage.setItem(KP_KEY, JSON.stringify(s)); } catch {}
+    if (!done) return;
+    const r = kpassRefund(done, kpassCat(+g.npc?.()?.life?.n?.age)), q = await g.quests();
+    if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
   let subIn = null; // 지하철을 탄 곳 { x, z, t, add }: 10분 안에 한 번에 1 km 넘게 옮겨져(내린 역으로 타고 감) 탄 곳에서 1.5 km 넘으면 거리 추가운임
   const pay = async (n, okMsg, active) => {
@@ -494,7 +505,7 @@ export async function createCityInteract(g) {
       // 지방 도시철도는 그 시도 요금 (조조할인은 수도권 제도라 뺌)
       const rf = transitFare('subway', st.pos), af = ageFare('subway'), ez = !af && rf == null && h < J.earlyH, xs = xferOf(af ? af.n : ez ? J.fare.early.subway : rf ?? J.fare.subway), sf = xs.n;
       return show('🚇 ' + fmt(T.subway, { s }), xferSay(xs) || (af ? af.say : ez ? T.early : ''), [
-        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { xfer = { t: Date.now(), paid: xs.base, k: xs.k }; subIn = { x: st.pos.x, z: st.pos.z, t: Date.now(), add: rf != null ? 0 : !af ? J.fare.dist?.add?.adult : af.n === 0 ? 0 : af.n === J.fare.age?.subway?.child ? J.fare.dist?.add?.child : J.fare.dist?.add?.youth }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
+        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { kpRide(sf); xfer = { t: Date.now(), paid: xs.base, k: xs.k }; subIn = { x: st.pos.x, z: st.pos.z, t: Date.now(), add: rf != null ? 0 : !af ? J.fare.dist?.add?.adult : af.n === 0 ? 0 : af.n === J.fare.age?.subway?.child ? J.fare.dist?.add?.child : J.fare.dist?.add?.youth }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
         ['🛗 ' + T.esc, null, () => { g.subway()?.interactAtEntrance?.(st.pos); }],
         ...buy('vend', '🥤').map(r => ['🥤 ' + T.vend + ': ' + r[0], r[1], r[2]]),
         atm(),
@@ -752,7 +763,7 @@ export async function createCityInteract(g) {
       if (waitBus) {
         const tr = g.traffic();
         if (hypot(st.pos.x - waitBus.x, st.pos.z - waitBus.z) > 3 || st.mode !== 'walk') waitBus = null;
-        else if (tr?.nearestBus?.(st.pos, 16)) { const f = waitBus.f ?? J.fare.bus, xs = waitBus.xs; waitBus = null; pay(f).then(ok => { if (ok && tr.toggleBusRide()) { busLeg = xs ? { paid: xs.base, k: xs.k } : null; g.toast(fmt(T.busBoard, { n: f.toLocaleString() })); } }); }
+        else if (tr?.nearestBus?.(st.pos, 16)) { const f = waitBus.f ?? J.fare.bus, xs = waitBus.xs; waitBus = null; pay(f).then(ok => { if (ok && tr.toggleBusRide()) { kpRide(f); busLeg = xs ? { paid: xs.base, k: xs.k } : null; g.toast(fmt(T.busBoard, { n: f.toLocaleString() })); } }); }
       }
       if (crossL) {
         const p = st.pos, L = crossL;
