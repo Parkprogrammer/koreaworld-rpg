@@ -17,7 +17,7 @@ export function treeWind(W, out = [0, 0]) {
 // 인스턴스 나무(모형 높이 0~1)의 꼭짓점: 0.3 위부터 제곱으로 휘고, 나무마다 다른 위상으로 0.65~1배 사이를 오간다.
 // 인스턴스 행렬은 y축 회전과 가로 w, 세로 h 축척: 세계 휨 D = uWind * f * w 를 모형 좌표로 되돌리면 (transpose(M) D).xz / w^2
 // 셰이더 공용 값: uWind(세계 휨 벡터), uSwayT(초). streamer가 2초마다(바람), 프레임마다(시각) 채운다
-export const SWAY_U = { uWind: { value: new Float32Array(2) }, uSwayT: { value: 0 }, uWave: { value: 1 }, uBloom: { value: 0 }, uChShare: { value: .18 } };
+export const SWAY_U = { uWind: { value: new Float32Array(2) }, uSwayT: { value: 0 }, uWave: { value: 1 }, uBloom: { value: 0 }, uChShare: { value: .18 }, uAut: { value: 0 } };
 export const SWAY_HEAD = 'uniform vec2 uWind;uniform float uSwayT;';
 const PHASE = '(.825+.175*sin(uSwayT*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17))';
 export const SWAY_GLSL = '#ifdef USE_INSTANCING\n{float sy=max(transformed.y-.3,0.),w2=max(dot(instanceMatrix[0].xyz,instanceMatrix[0].xyz),1e-4);vec3 iw=vec3(uWind.x,0.,uWind.y)*(.825+.175*sin(uSwayT*2.5+instanceMatrix[3].x*.21+instanceMatrix[3].z*.17));transformed.xz+=(transpose(mat3(instanceMatrix))*iw).xz*sy*sy*inversesqrt(w2);}\n#endif\n';
@@ -41,4 +41,5 @@ export const SNOW_F = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uS
 export function windSync(W) { treeWind(W, SWAY_U.uWind.value); SWAY_U.uWave.value = waveK(W); }
 // 벚꽃 (season.js cherryBloom): 활엽 수관 가운데 자리 해시가 uChShare 아래인 나무만 연분홍으로. 가지 끝 꽃이라 윗면, 옆면 모두 (단순화)
 export const BLOOM_V = '#ifdef USE_INSTANCING\nvCh=fract(sin(dot(instanceMatrix[3].xz,vec2(12.9898,78.233)))*43758.5453);\n#else\nvCh=1.;\n#endif\n';
-export const BLOOM_F = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.84,.89)*1.1,uBloom*.88*step(vCh,uChShare));';
+// 가을에는 같은 벚나무가 붉은 주황으로 물든다(은행, 느티 금빛과 섞여 한 가지 색이 아니게, uAut = treeSeason 단풍 짙기)
+export const BLOOM_F = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.84,.89)*1.1,uBloom*.88*step(vCh,uChShare));diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.78,.26,.12),uAut*.8*step(vCh,uChShare));';
