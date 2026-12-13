@@ -174,6 +174,7 @@ const mkP = ([k, def, af, nf, ff, nn, ef, s0, ep], ens) => {
   });
 };
 
+const warmFrames = firstFrames(renderer.getContext());
 const clock = { elapsedTime: 0, _t: performance.now(), getDelta() { const n = performance.now(), d = (n - this._t) * 1e-3; this._t = n; this.elapsedTime += d; return d; } };
 const autoFly = createAutoFly(coll, heightAt), flightFx = createFlightFx(THREE, scene);
 let skimY = null, skimT = 0;
@@ -393,7 +394,7 @@ async function teleport(x, z) {
   st.tpFrom = [P.x, P.z, performance.now()]; // 출발점: public/journey 철도 여행 카드
   if (st.mode === 'drive') setMode('walk');
   fleet.stowParachute(true);
-  if (Mh(x - P.x, z - P.z) > 1800) streamer.preempt(x, z);
+  if (Mh(x - P.x, z - P.z) > 1800) { warmFrames.rearm(6); streamer.preempt(x, z); }
   const snapY = () => { const y = surfaceAt(P.x, P.z); coll.push(P, .4, y + .5); P.y = surfaceAt(P.x, P.z) + (st.mode === 'fly' ? 40 : 0); };
   P.set(x, 0, z); snapY(); st.vy = 0; velVec.set(0, 0, 0); syncP();
   streamer.update(P, null, true, camera); zones.update(P); traffic.onTeleport(P); quests?.onTeleport?.(P); subway.refreshHeights?.(P);
@@ -653,11 +654,18 @@ function stepWorld(dt, fdt, live) {
 }
 
 // The loading overlay hands off to this loop once, after the citizen is ready.
-const warmFrames = firstFrames(renderer.getContext());
-let lastF = 0, worldFrames = 0;
+let lastF = 0, worldFrames = 0, contextLost = false;
+function resumeFrames(n) {
+  clock._t = performance.now();
+  lastF = frames = fpsT = 0;
+  warmFrames.rearm(n);
+}
+D.addEventListener('visibilitychange', () => { if (!D.hidden) resumeFrames(3); });
+canvas.addEventListener('webglcontextlost', () => { contextLost = true; warmFrames.contextLost(); });
+canvas.addEventListener('webglcontextrestored', () => { contextLost = false; resumeFrames(12); });
 function loop(now) {
   requestAnimationFrame(loop);
-  if (!warmFrames.ready()) return;
+  if (D.hidden || contextLost || !warmFrames.ready()) return;
   if (st.fpsCap && now - lastF < 1e3 / st.fpsCap - 3) return; lastF = now; // 배터리 절약: 프레임 제한
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)

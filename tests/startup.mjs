@@ -64,4 +64,26 @@ for (let i = 0; i < 100; i++) {
 }
 assert.equal(created, 12);
 assert.equal(freed, created);
+queue.rearm(3);
+status = gl.TIMEOUT_EXPIRED;
+queue.submitted();
+for (let i = 0; i < 30; i++) {
+  queue.rearm(6);
+  queue.submitted();
+  assert.equal(queue.ready(), false);
+}
+assert.equal(created, 13);
+status = 2;
+for (let i = 0; i < 20; i++) {
+  assert.ok(queue.ready());
+  queue.submitted();
+}
+assert.equal(created, 19);
+assert.equal(freed, created);
+queue.rearm(3);
+queue.submitted();
+queue.contextLost();
+status = gl.TIMEOUT_EXPIRED;
+assert.ok(queue.ready());
+assert.equal(freed, 19);
 console.log('[PASS] First city frame, citizen handoff, fallback, nonblocking GPU sync and context loss');

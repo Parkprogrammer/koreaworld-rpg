@@ -569,13 +569,22 @@ export const pickY = (b, y, c = Infinity) => {
 
 export class ChunkCollider {
   constructor() {
-    this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map(); this._gn = new Map();
+    this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
     this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._rh = {};
     this._l = []; this._bg = new WeakMap(); this._h = { nx: 0, nz: 0, b: null }; this.extra = []; this.propObstacles = null; this.lastRoof = null;
   }
   _nk(k) { const c = k.indexOf(','); return cKey(+k.slice(0, c), +k.slice(c + 1)); }
   setChunk(key, list) {
-    const nk = this._nk(key); this._gn.delete(nk);
+    const nk = this._nk(key);
+    // 실제 외곽을 쓴다. 청크 경계를 넘는 건물도 반대편에서 충돌해야 한다.
+    if (list?.length >= 48) {
+      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+      for (const b of list) {
+        x0 = Mn(x0, b.x0); x1 = Mx(x1, b.x1);
+        z0 = Mn(z0, b.z0); z1 = Mx(z1, b.z1);
+      }
+      this._bg.set(list, { n: list.length, f: list[0], l: list[list.length - 1], x0, z0, x1, z1 });
+    }
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
   setRoad(key, pk) {
@@ -687,9 +696,13 @@ export class ChunkCollider {
     if (list.length < 48 || r > 3) return list;
     let G = this._bg.get(list);
     if (!G || G.n !== list.length || G.f !== list[0] || G.l !== list[list.length - 1]) {
-      G = { n: list.length, f: list[0], l: list[list.length - 1], m: new Map() };
-      for (const b of list) for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = G.m.get(k); a ? a.push(b) : G.m.set(k, [b]); }
+      G = { n: list.length, f: list[0], l: list[list.length - 1] };
       this._bg.set(list, G);
+    }
+    if (G.x0 !== undefined && (p.x < G.x0 - r || p.x > G.x1 + r || p.z < G.z0 - r || p.z > G.z1 + r)) return NOB;
+    if (!G.m) {
+      G.m = new Map();
+      for (const b of list) for (let i = Mf((b.x0 - 8) / 32), i1 = Mf((b.x1 + 8) / 32); i <= i1; i++) for (let j = Mf((b.z0 - 8) / 32), j1 = Mf((b.z1 + 8) / 32); j <= j1; j++) { const k = bcK(i, j), a = G.m.get(k); a ? a.push(b) : G.m.set(k, [b]); }
     }
     return G.m.get(bcK(Mf(p.x / 32), Mf(p.z / 32))) || NOB;
   }
@@ -701,13 +714,14 @@ export class ChunkCollider {
     const k0 = lists.length;
     n3((dx, dz) => {
       const nk = cKey(tx + dx, tz + dz);
-      let l = gOnly ? this._gn.get(nk) : this._n.get(nk);
-      if (gOnly && !l) { const raw = this._n.get(nk); if (raw) this._gn.set(nk, l = raw.filter(b => b.bx === undefined)); }
+      const l = this._n.get(nk);
       if (l) lists.push(l);
     });
     for (let it = 0; it < 3; it++) {
       let moved = false;
       for (let li = 0; li < lists.length; li++) for (const b0 of li && li < k0 ? lists[li] : this._bc(lists[li], p, r)) {
+        // 지붕 소품을 제외하는 보행 검사도 같은 격자를 공유한다.
+        if (gOnly && li >= k0 && b0.bx !== undefined) continue;
         if (underground && b0.bx == null && b0.rt == null) continue;
         if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || y > b0.top || b0.ledge || b0.bx !== undefined && y < (b0.rt ?? b0.top - 3) || y > slopeTop(b0, p.x, p.z)) continue;
         for (const b of quadsOf(b0)) {
@@ -748,13 +762,12 @@ export class ChunkCollider {
     const k0 = lists.length;
     for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) { // n3과 같은 순서, 호출마다 클로저를 만들지 않게
       const nk = cKey(tx + dx, tz + dz);
-      let l = this._gn.get(nk);
-      if (!l) { const raw = this._n.get(nk); if (raw) this._gn.set(nk, l = raw.filter(b => b.bx === undefined)); }
+      const l = this._n.get(nk);
       if (l) lists.push(l);
     }
     let hit = false;
     out: for (let li = 0; li < lists.length; li++) for (const b0 of li && li < k0 ? lists[li] : this._bc(lists[li], p, r)) {
-      if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || b0.ledge || b0.bx !== undefined && (b0.rt ?? b0.top - 3) > -Infinity) continue;
+      if (p.x < b0.x0 - r || p.x > b0.x1 + r || p.z < b0.z0 - r || p.z > b0.z1 + r || b0.ledge || b0.bx !== undefined && (li >= k0 || (b0.rt ?? b0.top - 3) > -Infinity)) continue;
       for (const b of quadsOf(b0)) {
         const P = b.pts, n = P.length / 2;
         if (pointInPoly(p.x, p.z, P)) { hit = true; break out; }
@@ -768,7 +781,7 @@ export class ChunkCollider {
   roofAt(x, z, y, step = .6) {
     const tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), q0 = { x, z }; let best = -Infinity; this.lastRoof = null;
     n3((dx, dz) => {
-      for (const b of this._bc(this._n.get(cKey(tx + dx, tz + dz)) || [], q0, 0)) {
+      for (const b of this._bc(this._n.get(cKey(tx + dx, tz + dz)) || NOB, q0, 0)) {
         if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1 || b.ledge && (y === Infinity || y + step < b.lb)) continue;
         const top = b.ledge ? Mn(b.top, b.lb + Mf((y + step - b.lb) / b.ledge) * b.ledge) : slopeTop(b, x, z);
         if (top > y + step || top <= best || b.in && y < Infinity) continue;
