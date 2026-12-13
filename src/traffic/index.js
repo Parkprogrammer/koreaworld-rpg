@@ -851,6 +851,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-A] V70 share of terminal coach bays holding a coach by game hour (estimated: no bay data; overnight coaches stand in the yard,
   //   the bays fill for the morning and evening departure peaks, thin out late)
   const TERM_BAY = [0.4, 0.4, 0.4, 0.4, 0.45, 0.6, 0.85, 0.9, 0.85, 0.7, 0.65, 0.65, 0.7, 0.65, 0.65, 0.7, 0.8, 0.9, 0.9, 0.8, 0.7, 0.6, 0.5, 0.45];
+  // [BLDG-A] V92 harbour truck lanes (public/props/jeju-harbour.js '#trucks', k 6 truck, k 10 delivery van) and terminal taxi rank
+  //   stalls ('#rank', k 9): share holding a vehicle by game hour (estimated: no queue data; trucks gather for the morning arrivals and
+  //   the evening mainland sailings, a few stand overnight; the rank is fullest by day and in the evening arrivals)
+  const FERRY_Q = [0.2, 0.15, 0.15, 0.15, 0.2, 0.35, 0.55, 0.6, 0.5, 0.4, 0.35, 0.35, 0.4, 0.4, 0.45, 0.55, 0.7, 0.8, 0.8, 0.7, 0.55, 0.4, 0.3, 0.25];
+  const TAXI_Q = [0.25, 0.2, 0.15, 0.15, 0.15, 0.25, 0.45, 0.6, 0.7, 0.75, 0.75, 0.75, 0.7, 0.7, 0.75, 0.75, 0.8, 0.85, 0.85, 0.8, 0.7, 0.55, 0.45, 0.35];
+  const STALL_Q = { 6: FERRY_Q, 9: TAXI_Q, 10: FERRY_Q, 11: TERM_BAY };
   let pkSX = NaN, pkSZ = NaN; const PK_CLR = 9, pkClr = (x, z) => (x - pkSX) ** 2 + (z - pkSZ) ** 2 < PK_CLR * PK_CLR;
   // [BLDG-A] V80 no parked vehicle on a drawn regional track bed (gpu-a shots-1214-u Iksan: cars standing on the station tracks): within
   //   PK_BED m of a track point of public/props-ext/railways.js (scene.userData.railNear, bed 2.3 m either side + half a car)
@@ -2740,7 +2746,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (AS) for (const arr of AS.values()) for (const s of arr) {
       // [BLDG-A] V70 terminal coach bays (block-yards '#bays', k 11): a coach stands in a bay by a stable per-bay hash under TERM_BAY[hour]
       if ((s.x - px) ** 2 + (s.z - pz) ** 2 < 28900 && pkBed(s.x, s.z)) continue;
-      if (s.k === 11) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < 28900 && hashSeed(Mround(s.x * 4) + 5, Mround(s.z * 4) + 9) < TERM_BAY[Mfloor(hr) % 24 | 0]) best[11].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); continue; }
+      // [BLDG-A] V92 the same for the harbour truck lanes (k 6, 10) and taxi ranks (k 9), by their own hour share (STALL_Q)
+      const sq = STALL_Q[s.k];
+      if (sq) { const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d < 28900 && hashSeed(Mround(s.x * 4) + 5, Mround(s.z * 4) + 9) < sq[Mfloor(hr) % 24 | 0]) best[s.k].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); continue; }
       const d = (s.x - px) ** 2 + (s.z - pz) ** 2; if (d >= 28900 || pkClr(s.x, s.z) || hashSeed(Mround(s.x * 4), Mround(s.z * 4)) >= (pkN ? 0.85 : 0.35)) continue;
       const u = hashSeed(Mround(s.z * 4) + 7, Mround(s.x * 4) + 3), j = u < 0.3 ? 0 : u < 0.45 ? 1 : u < 0.6 ? 2 : u < 0.75 ? 3 : u < 0.9 ? 4 : 5;
       best[j].push([unseen(s.x, s.z, px, pz) ? d * 4 : d, s.x, s.z, s.yaw, s.y]); pkAN++;
