@@ -228,8 +228,13 @@ export function weekEvents(B, st, t) {
 }
 
 // Policy timeline: [{ week, patch }] sorted by week. Returns the policy in force at `week`.
+// 이미 고시된 법정 변경(날짜, 바꿀 값). 구운 날(B.bakedAt) 뒤 그 날짜가 든 다음 주부터 적용하고, 플레이어(정부)가 바꾼 값이 이긴다.
+//   2027 최저임금 시간급 10,700원 (고용노동부 고시 2026-08-05, 2027-01-01 시행)
+export const LAW = Object.freeze([{ date: '2027-01-01', patch: { minWage: 10700 } }]);
+export const lawWeek = (B, date) => Math.ceil((Date.parse(date + 'T00:00:00+09:00') - Date.parse((B.bakedAt || '2026-11-30') + 'T00:00:00+09:00')) / WEEK_MS);
 export function policyAt(B, timeline, week) {
   let p = { ...DEFAULT_POLICY, ...B.policy0 };
+  for (const e of LAW) if (lawWeek(B, e.date) <= week) p = { ...p, ...e.patch };
   for (const e of timeline || []) if (e.week <= week) p = { ...p, ...e.patch };
   return p;
 }
