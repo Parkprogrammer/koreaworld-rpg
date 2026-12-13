@@ -13,8 +13,13 @@
 // 번들 밖 모듈(public/props, totalJS 밖): public/props/market-arcades.js create가 같이 만듦(그 placeSteps,buildVault를 넘겨 받음, 서로 import 없음)
 import { make as makeGates } from './market-gates.js';
 export const SOKCHO = { id: 'sokcho-jungang', lat: 38.2045, lon: 128.5896, r: 130 };
+// [BLDG-D 87] 포항 죽도시장(gpu-a shots-1214-v jd0 ~ jd4: 아케이드 지붕만, 좌판,수산물 가게,문 없음): 같은 층을 이 원으로 한 번 더(market-arcades.js create가 만듦)
+//   원 = market-arcades.js MARKETS 'pohang-jukdo'와 같음(OSM marketplace way 172241993 둘레, ODbL). 지붕,철골은 그 목록이 이미 그려 roofs: false(좌판 자리 계산에만 씀)
+export const JUKDO = { id: 'pohang-jukdo', lat: 36.03523, lon: 129.36826, r: 200 };
 export const LABEL = '중앙시장', STALL_SPAN = 4.2, STALL_P = 0.8, GATES = 5, GATE_GAP = 40;
-export function make(L, A) {
+// site: 시장 원(기본 속초), opt: { roofs(지붕,철골 그림, 기본 참), label(문 이름 판 글), name(메시 이름 앞말, 기본 'sokcho-market') }
+export function make(L, A, site = SOKCHO, opt = {}) {
+  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market';
   const { THREE, createStreetProps, pip, isBldg, mergeParts, warm, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, sin: Msin, cos: Mcos, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
@@ -23,7 +28,7 @@ export function make(L, A) {
   const GOODS = [[0.88, 0.92, 0.95], [0.62, 0.66, 0.7], [0.72, 0.36, 0.12], [0.34, 0.56, 0.22]].map(lin);
   const G = makeGates(L);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
-  const circleOf = O => ({ id: SOKCHO.id, x: (SOKCHO.lon - O.lon) * O.kx, z: -(SOKCHO.lat - O.lat) * O.kz, r: SOKCHO.r });
+  const circleOf = O => ({ id: site.id, x: (site.lon - O.lon) * O.kx, z: -(site.lat - O.lat) * O.kz, r: site.r });
   const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Mmax(0, Mmin(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Mhypot(x - ax - t * dx, z - az - t * dz); };
   // 어귀 문 목록 [[x, z, yaw(시장 안쪽), 골목 반폭, 0]] (이 청크 문만)
   const gatesOf = ({ tx, tz, roads = [] }, m) => {
@@ -55,8 +60,8 @@ export function make(L, A) {
     const arc = yield* A.placeSteps({ ...ctx, mk: [m] });
     rec.lanes = A.placeSteps.last?.lanes || [];
     for (const it of arc) {
-      if (it.t) { out.push({ ...it, t: 1, col: STEEL }); continue; }
-      out.push(it);
+      if (it.t) { if (ROOFS) out.push({ ...it, t: 1, col: STEEL }); continue; }
+      if (ROOFS) out.push(it);
       rec.cells++;
       const span = it.s[0];
       if (span < STALL_SPAN) continue;
@@ -84,7 +89,7 @@ export function make(L, A) {
     cv.width = 256; cv.height = 64;
     c.fillStyle = '#fff'; c.textAlign = 'center'; c.textBaseline = 'middle';
     c.font = 'bold 46px "Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
-    c.fillText(LABEL, 128, 34, 236);
+    c.fillText(LBL, 128, 34, 236);
     const t = new THREE.CanvasTexture(cv);
     t.onUpdate = () => { t.onUpdate = null; if (t.image) t.image.width = t.image.height = 1; };
     return t;
@@ -93,9 +98,9 @@ export function make(L, A) {
   const create = o => {
     const M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), QR = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), RX = new THREE.Vector3(1, 0, 0), FZ = new THREE.Vector3(0, 0, 1), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const box = new THREE.InstancedMesh(mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), new THREE.MeshLambertMaterial(), MAX[1]);
-    box.name = 'sokcho-market'; box.count = 0; box.visible = false; box.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(box); warm(box);
+    box.name = NM; box.count = 0; box.visible = false; box.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(box); warm(box);
     const txt = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshLambertMaterial({ map: atlas(), alphaTest: 0.5, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -8 }), MAX[2]);
-    txt.name = 'sokcho-market-text'; txt.count = 0; txt.visible = false; txt.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(txt); warm(txt);
+    txt.name = NM + '-text'; txt.count = 0; txt.visible = false; txt.instanceMatrix.setUsage(THREE.DynamicDrawUsage); o.scene.add(txt); warm(txt);
     const O = o.manifest?.origin, m = O ? circleOf(O) : null;
     let all;
     const near = (tx, tz) => m && m.x + m.r + 60 >= tx * 500 && m.x - m.r - 60 <= tx * 500 + 500 && m.z + m.r + 60 >= tz * 500 && m.z - m.r - 60 <= tz * 500 + 500;
@@ -118,7 +123,7 @@ export function make(L, A) {
       },
       onDispose: () => { for (const mm of [box, txt]) { o.scene.remove(mm); mm.dispose(); mm.geometry.dispose(); mm.material.map?.dispose(); mm.material.dispose(); } },
     });
-    api.mesh.name = 'sokcho-market-roof';
+    api.mesh.name = NM + '-roof';
     api.meshes = all = [api.mesh, box, txt];
     const tm = txt.material, up = api.update;
     tm.emissive.setRGB(...NIGHTC);
