@@ -32917,6 +32917,28 @@
       "exclusionRadius": 28,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "daejeon-hanbit-tower",
+      "name": "대전 한빛탑",
+      "gu": "대전 유성구",
+      "lat": 36.3766,
+      "lon": 127.3881,
+      "h": 93,
+      "exclusionRadius": 16,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "daegu-83-tower",
+      "name": "대구 83타워",
+      "gu": "대구 달서구",
+      "lat": 35.8533,
+      "lon": 128.5666,
+      "h": 202,
+      "exclusionRadius": 20,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33606,7 +33628,9 @@
     "palace-hanok-bukchon-3": 50.59,
     "palace-hanok-bukchon-4": 41.62,
     "busan-bifc": 5,
-    "haeundae-lct": 6
+    "haeundae-lct": 6,
+    "daejeon-hanbit-tower": 46,
+    "daegu-83-tower": 104
   },
   "jumpSpots": [
     [
