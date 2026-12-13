@@ -119,6 +119,17 @@ export function createLazy(A) {
   const SHOT_DECK = 8, SHOT_VIEW = 6;
   const shotDeck = (x, z) => !!scene.userData.railNear?.deck?.(x, z, SHOT_DECK);
   const shotView = (x, z, eye, h) => { const y = heightAt(x, z) + eye; for (const a of [h - .35, h, h + .35]) { const fx = Ms(a), fz = -Mc(a); for (let d = .5; d <= SHOT_VIEW; d += .5) if (coll.roofAt(x + fx * d, z + fz * d, Infinity) > y) return true; } return false; };
+  // [BLDG-A] V83 a drawn rail platform over the spot or a platform side in the view (gpu-a shots-1214-y Mokpo ms3 34.7915,126.3872:
+  //   the eye 8 cm under the top of a platform drawn 1.8 m over the ground, its slab and yellow edge lines read as a car park ceiling,
+  //   its side as a grey wall): railNear.slab of public/props-ext/railways.js ([platform top, roof top] or null). Over the spot: a top more
+  //   than SHOT_SLAB m over the ground or a roof; ahead within SHOT_VIEW m: a top over the eye (the view's middle and 20 degrees either side)
+  const SHOT_SLAB = .3;
+  const shotSlab = (x, z, eye, h) => {
+    const S = scene.userData.railNear?.slab; if (!S) return false;
+    const g = heightAt(x, z), o = S(x, z); if (o && (o[0] > g + SHOT_SLAB || o[1] > 0)) return true;
+    const y = g + eye; for (const a of [h - .35, h, h + .35]) { const fx = Ms(a), fz = -Mc(a); for (let d = .5; d <= SHOT_VIEW; d += .5) { const q = S(x + fx * d, z + fz * d); if (q && q[0] > y) return true; } }
+    return false;
+  };
   const shotClear = (x, z, eye, h, p = 0, fov = 65) => {
     const y = heightAt(x, z) + eye, hf = Matan(Mtan(fov * PI / 360) * camera.aspect), tp = Mtan(p);
     for (let k = -2; k <= 2; k++) {
@@ -301,6 +312,17 @@ export function createLazy(A) {
         const ok = (px, pz) => !shotNear(PN, px, pz, eye, ph.h, fov) && !shotDeck(px, pz) && !shotView(px, pz, eye, ph.h) && !shotRail(px, pz) && !shotStruct(PN, px, pz) && !shotFront(PN, px, pz, ph.h) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
         let free = null;
         for (let r = 1; r <= 30 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
+          const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
+          if (ok(px, pz)) { free = { x: px, z: pz }; break; }
+        }
+        if (free) { movedOut += Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); settled = await settle(); }
+      }
+      // [BLDG-A] V83 in, under or facing a drawn rail platform: rings of 1 m out to 60 m, clear of it and of every rule above
+      if (shotSlab(x, z, eye, ph.h)) {
+        const PS = shotProps(x, z, heightAt(x, z) + eye);
+        const ok = (px, pz) => !shotSlab(px, pz, eye, ph.h) && !shotNear(PS, px, pz, eye, ph.h, fov) && !shotDeck(px, pz) && !shotView(px, pz, eye, ph.h) && !shotRail(px, pz) && !shotStruct(PS, px, pz) && !shotFront(PS, px, pz, ph.h) && !shotTrunk(px, pz) && !shotLot(px, pz) && !shotBlocked(px, pz, eye) && shotClear(px, pz, eye, ph.h, ph.p, fov);
+        let free = null;
+        for (let r = 1; r <= 60 && !free; r += 1) for (let i = 0, n = Mx(8, Mr(r * 3.2)); i < n; i++) {
           const a = i / n * PI * 2, px = x + Mc(a) * r, pz = z + Ms(a) * r;
           if (ok(px, pz)) { free = { x: px, z: pz }; break; }
         }

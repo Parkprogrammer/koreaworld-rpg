@@ -256,7 +256,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   // [BLDG-A] V75 drawn track and pier spots for the shot spawn clearance (src/lazy-entry.js): every drawn segment's points (5 m apart near,
   //   10 m far) in 20 m cells, and the piers [x, z] (Seoul and regional, bridged station gaps too); rebuilt with the mesh
   // [BLDG-A] V80 sG: ground track segments [ax, az, bx, bz] (states 0 and 2) by 20 m cell; gridVer counts rebuilds
-  let tG = new Map(), pierL = [], sG = new Map(), gridVer = 0;
+  let tG = new Map(), pierL = [], sG = new Map(), gridVer = 0, slabL = [];
   const tCell = (G, x, z, v) => { const k = Math.floor(x / 20) + ',' + Math.floor(z / 20); (G.get(k) || G.set(k, []).get(k)).push(v); };
   // [BLDG-A] V77 track points are [x, z, rail y, bridge 0 or 1]; br: only bridge points
   const gridNear = (G, x, z, r, br = 0) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const s of G.get((Math.floor(x / 20) + i) + ',' + (Math.floor(z / 20) + j)) || []) if ((!br || s[3]) && (s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) return s; return null; };
@@ -277,7 +277,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
     const newProbes = [], newTrk = [], newPlat = []; kG.clear();
-    const nTG = new Map(), nPier = [], nSG = new Map();
+    const nTG = new Map(), nPier = [], nSG = new Map(), nSlab = [];
     const P = [], N = [], C = [], A = [], I = [], W = [];
     // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
     const SL = [], slR = low ? SLEEPER_R_LOW : SLEEPER_R;
@@ -432,6 +432,8 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     function platform(pp, tri, y10, em, cov, elev) {
       const n = pp.length / 2, X = i => pp[i * 2] / 10, Z = i => pp[i * 2 + 1] / 10, Y = y10 / 10;
       if ((X(0) - px) ** 2 + (Z(0) - pz) ** 2 > R * R) return;
+      // [BLDG-A] V83 the drawn slab for slabAt: outline, platform top and the roof top when covered
+      { const f = pp.map(v => v / 10), xs = f.filter((_, i) => !(i & 1)), zs = f.filter((_, i) => i & 1); nSlab.push({ f, x0: Math.min(...xs), x1: Math.max(...xs), z0: Math.min(...zs), z1: Math.max(...zs), y: Y, roof: cov ? Y + 3.85 : 0 }); }
       const tri3 = (ia, ib, ic, y, col) => { const o = P.length / 3; for (const i of [ia, ib, ic]) { P.push(X(i), y, Z(i)); N.push(0, 1, 0); C.push(col[0] * 255, col[1] * 255, col[2] * 255); A.push(0, 9); } I.push(o, o + 1, o + 2); };
       for (let t = 0; t < tri.length; t += 3) tri3(tri[t], tri[t + 1], tri[t + 2], Y, C_PLAT);
       for (let i = 0; i < n; i++) {
@@ -508,7 +510,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     yield; const fN = new Float32Array(N), fC = new Uint8Array(C);
     yield; const fA = new Float32Array(A), fI = P.length / 3 > 65535 ? new Uint32Array(I) : new Uint16Array(I);
     yield;
-    clear(); probes = newProbes; tG = nTG; pierL = nPier; sG = nSG; gridVer++;
+    clear(); probes = newProbes; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++;
     if (newTrk.length && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
     trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); });
     if (I.length) {
@@ -556,6 +558,16 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     //   to (x1, z1); version: a new number each time the near track is rebuilt (the player moved on), for layers that cache by it
     segs(x0, z0, x1, z1) { const out = new Set(); for (let gx = Math.floor(x0 / 20); gx <= Math.floor(x1 / 20); gx++) for (let gz = Math.floor(z0 / 20); gz <= Math.floor(z1 / 20); gz++) for (const s of sG.get(gx + ',' + gz) || []) out.add(s); return [...out]; },
     get version() { return gridVer; },
+    // [BLDG-A] V83 drawn platforms over (x, z): [highest platform top, highest roof top (0 when none)], or null outside every platform
+    slabAt(x, z) {
+      let o = null;
+      for (const b of slabL) {
+        if (x < b.x0 || x > b.x1 || z < b.z0 || z > b.z1) continue;
+        const f = b.f; let c = false; for (let i = 0, j = f.length - 2; i < f.length; j = i, i += 2) if ((f[i + 1] > z) !== (f[j + 1] > z) && x < (f[j] - f[i]) * (z - f[i + 1]) / (f[j + 1] - f[i + 1]) + f[i]) c = !c;
+        if (c) o = o ? [Math.max(o[0], b.y), Math.max(o[1], b.roof)] : [b.y, b.roof];
+      }
+      return o;
+    },
     // [BLDG-A] V75 drawn piers [x, z] within r m of (x, z)
     piersNear(x, z, r) { return pierL.filter(p => (p[0] - x) ** 2 + (p[1] - z) ** 2 < r * r); },
     update(px, pz) {
