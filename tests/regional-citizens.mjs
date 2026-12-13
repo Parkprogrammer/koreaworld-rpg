@@ -168,8 +168,14 @@ assert.ok(npc.includes('for (const npc of regCur ? regCur.pool : citizens) {'));
 assert.ok(npc.includes('citizens.find(c => c.uuid === u) || regCit.find(u);'));
 assert.ok(npc.includes('fitLook(e.a, (regCur?.pool || citizens)['));
 assert.ok(nui.includes('const loc = poolFor(st?.pos.x || 0, st?.pos.z || 0, S.curGu)[1];'), 'drawer list from poolFor');
-const iR = nui.indexOf('res.reply = regionText(n, res.reply);'), iM = nui.indexOf('addMem(ms, f(17, [text, res.reply');
-assert.ok(iR > 0 && iR < iM && nui.indexOf('d: dl ? dialectHtml(dl, hashString(n.uuid))') > iM);
+// Keep recalled places intact. Localise generated replies before saving them.
+// A neighbour's own opening line has no player utterance to prepend.
+const iR = nui.indexOf('res.reply = reply || regionText(n, res.reply);');
+const iM = nui.indexOf('addMem(ms, initiated ? res.reply : f(17, [text, res.reply');
+const iG = nui.indexOf('if (initiated) msgs.push({ t: res.reply, g });');
+assert.ok(iR > 0 && iR < iM, 'regional fallback is applied before saving either kind of reply');
+assert.ok(iG > iM && nui.indexOf('d: dl ? dialectHtml(dl, hashString(n.uuid))') > iG,
+  'the neighbour opens directly and the ordinary first greeting keeps the dialect');
 for (const s of [rd('public/npc/regional-citizen.js'), npc, nui]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 
 console.log(`[PASS] regional citizens: Busan (${eb.gu}) and Gwangju (${eg.gu}) get their own ${SC.length} citizens (common names, unique per region; home district, home/work/leisure/stop from the region's atlas places and bus terminals, within 12 km; no Seoul text or hobbies); drawer fields, direction buttons and ${'tier-0'} replies free of Seoul names ('서울' becomes the city); dialect kept; npc.js crowd/drawer/findNpc and npc-ui wiring`);
