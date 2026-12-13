@@ -36,6 +36,10 @@ export const LUNAR_EXTRA = 1.1;
 // 여름 휴가철 특별교통대책 기간(kr-holidays summerPeak): 버스, 철도 운행 평시 대비 11% 늘림 (국토교통부 하계 휴가철 특별교통대책 발표)
 export const SUMMER_EXTRA = 1.11;
 export const SERVICE = [5.5, 23.5], SERVICE_S = (SERVICE[1] - SERVICE[0]) * 3600;
+// 심야 고속버스(심야 할증 노선): 막차 뒤 23:30부터 2:00까지 큰 노선에 띄엄띄엄 다닌다. 낮 출발의 NIGHT_SHARE 몫만(서울 경부선
+// 부산행 심야 출발이 낮 시간당 출발의 약 3분의 1인 것을 어림, 추정). 출발 자리마다 고정된 몫으로 고름
+export const NIGHT_SVC = [23.5, 2], NIGHT_SHARE = 0.3;
+export const nightCoach = h => Number.isFinite(h) && (h >= NIGHT_SVC[0] || h < NIGHT_SVC[1]);
 const COS = 0.35, WAIT = 60, ENTRY_R = 650;
 const hs = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
@@ -85,8 +89,9 @@ export function createIntercity({ origin }) {
     const out = [];
     for (let k = 0; k < D.length; k++) {
       const d = D[k], j = Math.floor((now + d.ph) * extraNow() / d.H);
-      if (!on(hour) || !d.entry) { d.last = j; d.wait.length = 0; continue; }
-      if (d.last === d.last && j > d.last) { stats.departures++; if (d.wait.length < 2) d.wait.push(now); }
+      const nt = !on(hour) && nightCoach(hour);
+      if (!(on(hour) || nt) || !d.entry) { d.last = j; d.wait.length = 0; continue; }
+      if (d.last === d.last && j > d.last && (!nt || ((j * 0.6180339887 + k * 0.1234) % 1) < NIGHT_SHARE)) { stats.departures++; if (d.wait.length < 2) d.wait.push(now); }
       d.last = j;
       while (d.wait.length && now - d.wait[0] > WAIT) { d.wait.shift(); stats.waits++; }
       if (d.wait.length) out.push({ k, to: [d.bx, d.bz], name: CITIES[d.f][1] + ' - ' + CITIES[d.t][1] });
