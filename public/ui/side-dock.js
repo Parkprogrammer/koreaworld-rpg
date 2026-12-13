@@ -2,12 +2,20 @@
 // 폰에서는 카드를 훨씬 작게 줄이고, 긴 장면 글은 세 줄만 보이다가 누르면 펼친다.
 // 카드 코드는 건드리지 않는다: body에 붙는 카드를 MutationObserver로 보고 처음 나타날 때 한 번 손잡이를 단다.
 // 번들 밖 모듈. index.html 권능 스크립트가 시작 뒤 한 번 불러온다. 프레임 코드 없음.
-const D = document, KEY = 'seoulworld-rpg.dock.v1';
+const D = globalThis.document, KEY = 'seoulworld-rpg.dock.v1';
 // 카드 id -> 위치 묶음 (같은 묶음은 같은 자리를 쓴다)
 const CARDS = { 'god-vg': 'q', 'god-q': 'q', 'god-me-peek': 'q', 'city-quiz': 'q', 'god-wish': 'w' };
 let S = {}; try { S = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
 const sv = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch {} };
-const cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const cl = (v, a, b) => Math.max(a, Math.min(Math.max(a, b), v));
+
+/** 좁은 화면(모바일)에서도 카드가 화면 밖이나 음수 좌표로 밀리지 않도록 안전하게 클램프한다 */
+export function clampDockPos(x, y, cardW, cardH, viewW, viewH) {
+  const vw = Math.max(1, Number.isFinite(viewW) ? viewW : 390), vh = Math.max(1, Number.isFinite(viewH) ? viewH : 844);
+  const cw = Math.max(0, Number.isFinite(cardW) ? cardW : 0), ch = Math.max(0, Number.isFinite(cardH) ? cardH : 0);
+  const nx = Number.isFinite(x) ? x : 4, ny = Number.isFinite(y) ? y : 4;
+  return [cl(nx, 4, vw - cw - 4), cl(ny, 4, vh - Math.min(ch, vh * .6) - 4)];
+}
 
 const CSS = `.sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing;transition:none!important;box-shadow:0 0 0 2px #a78bfa,0 12px 30px #000a!important}
 .sd-on .sd-grip{position:absolute;top:3px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffffff38;pointer-events:none}
@@ -31,7 +39,7 @@ body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}`;
 
 function place(el, g) {
   const p = S[g]; if (!p) return;
-  const r = el.getBoundingClientRect(), x = cl(p[0] * innerWidth, 4, innerWidth - r.width - 4), y = cl(p[1] * innerHeight, 4, innerHeight - Math.min(r.height, innerHeight * .6) - 4);
+  const r = el.getBoundingClientRect(), [x, y] = clampDockPos(p[0] * innerWidth, p[1] * innerHeight, r.width, r.height, innerWidth, innerHeight);
   for (const [k, v] of [['left', x + 'px'], ['top', y + 'px'], ['right', 'auto'], ['bottom', 'auto'], ['transform', 'none'], ['translate', 'none'], ['scale', 'none']]) el.style.setProperty(k, v, 'important');
 }
 
@@ -47,6 +55,11 @@ const SEL = Object.keys(CARDS).map(k => '#' + k).join(',');
 // 끌기: window 캡처 단계에서 받는다 (다른 터치 처리가 전파를 멈춰도 카드 끌기는 동작하도록).
 // 손가락은 touch 이벤트(좌표가 확실함), 마우스와 펜은 pointer 이벤트로 받는다.
 let drag = null;
+function cancelDrag() {
+  if (!drag) return;
+  drag.el.classList.remove('sd-drag');
+  drag = null;
+}
 function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };
@@ -57,20 +70,20 @@ function move(e, x, y, id) {
   if (!d.moved && Math.hypot(dx, dy) < 7) return;
   if (!d.moved) { d.moved = true; d.el.classList.add('sd-drag'); }
   if (e.cancelable) e.preventDefault(); e.stopImmediatePropagation(); // 화면 둘러보기(터치 시점)로 넘어가지 않게
-  const r = d.el.getBoundingClientRect(), nx = cl(d.ox + dx, 4, innerWidth - r.width - 4), ny = cl(d.oy + dy, 4, innerHeight - 40);
+  const r = d.el.getBoundingClientRect(), [nx, ny] = clampDockPos(d.ox + dx, d.oy + dy, r.width, 40, innerWidth, innerHeight);
   for (const [k, v] of [['left', nx + 'px'], ['top', ny + 'px'], ['right', 'auto'], ['bottom', 'auto'], ['transform', 'none'], ['translate', 'none'], ['scale', 'none']]) d.el.style.setProperty(k, v, 'important');
 }
 function up(e, id) {
   const d = drag; if (!d || id !== d.id) return; drag = null;
   if (!d.moved) return;
   d.el.classList.remove('sd-drag'); e.stopImmediatePropagation();
-  const r = d.el.getBoundingClientRect(); S[d.g] = [r.left / innerWidth, r.top / innerHeight]; sv();
+  const r = d.el.getBoundingClientRect(); S[d.g] = [r.left / Math.max(1, innerWidth), r.top / Math.max(1, innerHeight)]; sv();
   // 끌기가 끝난 뒤 따라오는 누르기(click)는 버튼을 누른 것으로 치지 않는다
   const kill = c => { c.stopImmediatePropagation(); c.preventDefault(); }; addEventListener('click', kill, { capture: true, once: true }); setTimeout(() => removeEventListener('click', kill, true), 120);
 }
 function bindDrag() {
   const o = { capture: true, passive: false }, T = e => e.changedTouches[0];
-  addEventListener('touchstart', e => { if (!drag) { const t = T(e); down(e.target, t.clientX, t.clientY, 't' + t.identifier); } }, o);
+  addEventListener('touchstart', e => { if (!drag) { const t = T(e); if (t) down(e.target, t.clientX, t.clientY, 't' + t.identifier); } }, o);
   addEventListener('touchmove', e => { for (const t of e.changedTouches) move(e, t.clientX, t.clientY, 't' + t.identifier); }, o);
   const te = e => { for (const t of e.changedTouches) up(e, 't' + t.identifier); };
   addEventListener('touchend', te, o); addEventListener('touchcancel', te, o);
@@ -78,6 +91,8 @@ function bindDrag() {
   addEventListener('pointermove', e => { if (e.pointerType !== 'touch') move(e, e.clientX, e.clientY, 'p' + e.pointerId); }, o);
   const pe = e => { if (e.pointerType !== 'touch') up(e, 'p' + e.pointerId); };
   addEventListener('pointerup', pe, true); addEventListener('pointercancel', pe, true);
+  addEventListener('blur', cancelDrag); addEventListener('pagehide', cancelDrag);
+  D.addEventListener('visibilitychange', () => { if (D.hidden) cancelDrag(); });
 }
 
 export function start() {
