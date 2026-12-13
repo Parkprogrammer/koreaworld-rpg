@@ -257,6 +257,15 @@ console.log('small-shops OK');
   for (const k of ['grocer', 'flower']) assert.ok(J.notFood.includes(k), k);
   console.log('small-shops market2 OK');
 }
+// 큰 병원(byName er): 따로 메뉴, 경증 응급실 본인부담 90 %(2024-09), 검진과 독감 접종은 그대로
+{
+  assert.equal(subKind('hosp', J, 'OO대학교병원'), 'er');
+  const m = Object.fromEntries(J.menu.er.map(([n, v]) => [n, v]));
+  assert.ok(Object.keys(m).some(n => /응급실.*90 %/.test(n) && m[n] >= 130000 && m[n] <= 220000));
+  assert.ok(m[J.checkup.name] === 0 && J.menu.er.every(([n]) => en[n]));
+  assert.match(J.erInfo.note, /2024-09-13/);
+  console.log('small-shops er OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
