@@ -73,3 +73,13 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('법무사합동사무소'), 'civic'); assert.equal(kindOf('신촌동사무소'), 'civic');
   console.log('small-shops names4 OK');
 }
+// 실내 체육(sport): 탁구장, 스크린골프(golf), 볼링장(bowl), 클라이밍(climb). 값과 시간은 추정
+{
+  const { subKind } = await import('../public/lib/shop-hours.js');
+  for (const n of ['OO탁구장', '골프존파크 신촌점', '스타볼링장', '더클라이밍 연남']) assert.equal(kindOf(n), 'sport', n);
+  assert.equal(subKind('sport', J, '골프존파크 신촌점@1,2'), 'golf'); assert.equal(subKind('sport', J, '스타볼링장@1,2'), 'bowl');
+  assert.equal(subKind('sport', J, 'OO탁구장@1,2'), 'sport');
+  assert.deepEqual(hoursFor('sport', J, Date.UTC(2026, 11, 15, 3), '골프존파크 신촌점@1,2'), [8, 26]);
+  for (const k of ['sport', 'golf', 'bowl', 'climb']) for (const [n] of J.menu[k]) assert.ok(en[n], n);
+  console.log('small-shops sport OK');
+}
