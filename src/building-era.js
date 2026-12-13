@@ -52,18 +52,19 @@ export function encodeEraTable(rows) {
 export function decodeEraTable(buf) {
   const M = new Map();
   if (!buf || buf.byteLength < 12) return M;
-  const dv = new DataView(buf);
+  const ab = ArrayBuffer.isView(buf) ? buf.buffer : buf, off = ArrayBuffer.isView(buf) ? buf.byteOffset : 0, bl = buf.byteLength;
+  const dv = new DataView(ab, off, bl);
   if (dv.getUint32(0, true) !== ERA_MAGIC || dv.getUint16(4, true) !== ERA_VERSION) return M;
   const n = dv.getUint16(6, true), H = 12;
   let o = H + 8 * n;
-  if (o + dv.getUint32(8, true) !== buf.byteLength) return M;
+  if (o + dv.getUint32(8, true) !== bl) return M;
   for (let i = 0; i < n; i++) {
     const t = H + i * 8, len = dv.getUint16(t + 4, true);
-    if (o + len > buf.byteLength) return new Map();
-    M.set(dv.getInt16(t, true) + ',' + dv.getInt16(t + 2, true), new Uint8Array(buf, o, len));
+    if (o + len > bl) return new Map();
+    M.set(dv.getInt16(t, true) + ',' + dv.getInt16(t + 2, true), new Uint8Array(ab, off + o, len));
     o += len;
   }
-  return o === buf.byteLength ? M : new Map();
+  return o === bl ? M : new Map();
 }
 
 // 청크 건물 수와 맞을 때만 그 청크의 바이트 배열

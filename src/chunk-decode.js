@@ -41,7 +41,7 @@ export const procGlass = (flags, k, h, r2) => !!(flags & BFLAG_GLASS) || (k === 
 // 준공연도 연대 외벽(src/building-era.js 코덱, scripts/bake-building-eras.mjs 굽기). 워커 번들 예산(tests/perf-budget.mjs) 때문에 짧게 쓴다
 export const eraPalette = (T, c, k) => {
   const g = T && c ? T[6][k] : -1, e = c & 7;
-  return g >= 0 ? (c >> 3 & 7) == 1 && g != 1 ? T[5] : e ? T[e - 1][g] : null : null;
+  return g >= 0 ? (c >> 3 & 7) == 1 && g != 1 ? T[5] : e && e < 6 ? T[e - 1][g] : null : null;
 };
 
 // 1984년 이전(연대 1,2) 건물엔 절차적 커튼월 유리를 씌우지 않는다(국내 커튼월 사무 건물은 1980년대 중반 이후 일반화, 추정 규칙)
@@ -58,57 +58,55 @@ export function chunkOrigin(tx, tz) {
 /**
  * 청크 디코더 (Web Worker 내 초고속 파싱)
  */
+const dvOf = (b, tag, fn) => { try { return fn(new DataView(b.buffer || b, b.byteOffset, b.byteLength)); } catch { throw new Error(tag); } };
+
 export function decodeChunk(buf) {
-  const dv = new DataView(buf);
-  let o = 4;
-  const u16 = () => dv.getUint16((o += 2) - 2, true), i16 = () => dv.getInt16((o += 2) - 2, true), u8 = () => dv.getUint8(o++);
-  // 'SEO2'(빌드가 dist에서 바꿔 둠, scripts/pack-chunks-v2.mjs): 꼭짓점이 Int16 대신 앞 점과의 차이를 지그재그 가변 길이 정수로 담는다
-  // 'SEO3': 그에 더해 항목 머리 6바이트를 바이트 자리별 면(plane)으로 모아 앞에 두고, 항목 첫 점은 앞 항목 첫 점과의 차이
-  const m = dv.getUint32(0, true), v = m >>> 24, v2 = (v | 1) == 51, v3 = v == 51;
-  if ((m ^ CHUNK_MAGIC) & (v2 ? 0xffffff : -1)) throw new Error('chunk');
-  const version = u16(), tx = i16(), tz = i16(), bCount = u16(), rCount = u16(), n = bCount + rCount;
-  o += 6;
-  if (v3) o += 6 * n;
-  let k = -1, f = 0;
-  const h8 = () => v3 ? dv.getUint8(20 + f++ * n + k) : u8(), h16 = () => h8() | h8() << 8;
-  const [ox, oz] = chunkOrigin(tx, tz), invQ = 1 / QUANT, f0 = [0, 0];
-  const vd = () => { let z = 0, s = 1, c; do z += ((c = u8()) & 127) * s, s *= 128; while (c & 128); return z >> 1 ^ -(z & 1); };
-  const rdPts = () => {
-    const c = h16() * 2, pts = new Float32Array(c), a = [0, 0];
-    for (let j = 0; j < c; j++) {
-      pts[j] = (j & 1 ? oz : ox) + (v2 ? a[j & 1] += vd() + (j < 2 ? f0[j] : 0) : i16()) * invQ;
-      if (v3 && j == 1) f0[0] = a[0], f0[1] = a[1];
-    }
-    return pts;
-  };
-  return {
-    version, tx, tz,
-    // kind byte bit 7 = BK_HEST (height estimated, no surveyed floors/height), bits 0..6 = kind
-    buildings: Array.from({ length: bCount }, (_, q) => (k++, f = 0, { h: h16() * .1, k: (q = h8()) & 127, hEst: q >> 7, flags: h8(), pts: rdPts() })),
-    roads: Array.from({ length: rCount }, () => (k++, f = 0, { c: h8(), flags: h8(), w: h16() * .1, pts: rdPts() })),
-  };
+  return dvOf(buf, 'chunk', dv => {
+    let o = 4;
+    const u16 = () => dv.getUint16((o += 2) - 2, true), i16 = () => dv.getInt16((o += 2) - 2, true), u8 = () => dv.getUint8(o++);
+    // 'SEO2'(빌드가 dist에서 바꿔 둠, scripts/pack-chunks-v2.mjs): 꼭짓점이 Int16 대신 앞 점과의 차이를 지그재그 가변 길이 정수로 담는다
+    // 'SEO3': 그에 더해 항목 머리 6바이트를 바이트 자리별 면(plane)으로 모아 앞에 두고, 항목 첫 점은 앞 항목 첫 점과의 차이
+    const m = dv.getUint32(0, true), v = m >>> 24, v2 = (v | 1) == 51, v3 = v == 51;
+    if ((m ^ CHUNK_MAGIC) & (v2 ? 0xffffff : -1)) throw 0;
+    const version = u16(), tx = i16(), tz = i16(), bCount = u16(), rCount = u16(), n = bCount + rCount;
+    o += 6;
+    if (v3) o += 6 * n;
+    let k = -1, f = 0;
+    const h8 = () => v3 ? dv.getUint8(20 + f++ * n + k) : u8(), h16 = () => h8() | h8() << 8;
+    const [ox, oz] = chunkOrigin(tx, tz), f0 = [0, 0];
+    const vd = () => { let z = 0, s = 1, c; do if ((z += ((c = u8()) & 127) * s, s *= 128) > 1e11) throw 0; while (c & 128); return z >> 1 ^ -(z & 1); };
+    const rdPts = () => {
+      const c = h16() * 2, pts = new Float32Array(c), a = [0, 0];
+      for (let j = 0; j < c; j++) {
+        pts[j] = (j & 1 ? oz : ox) + (v2 ? a[j & 1] += vd() + (j < 2 ? f0[j] : 0) : i16()) / QUANT;
+        if (v3 && j == 1) f0[0] = a[0], f0[1] = a[1];
+      }
+      return pts;
+    };
+    return {
+      version, tx, tz,
+      // kind byte bit 7 = BK_HEST (height estimated, no surveyed floors/height), bits 0..6 = kind
+      buildings: Array.from({ length: bCount }, (_, q) => (k++, f = 0, { h: h16() * .1, k: (q = h8()) & 127, hEst: q >> 7, flags: h8(), pts: rdPts() })),
+      roads: Array.from({ length: rCount }, () => (k++, f = 0, { c: h8(), flags: h8(), w: h16() * .1, pts: rdPts() })),
+    };
+  });
 }
 
 export const TERRAIN_TILE_SIZE = 1000;
 export const DEM_MAGIC = 0x4d454448;          // 'HDEM'
 export const DEM_OVERVIEW_MAGIC = 0x4f454448; // 'HDEO'
 
-function asDataView(buf) {
-  return ArrayBuffer.isView(buf)
-    ? new DataView(buf.buffer, buf.byteOffset, buf.byteLength)
-    : new DataView(buf);
-}
-
 // DEM 타일,개요 공용: 같은 검사,같은 오류 문구(k: 'tile'/'overview', m: ''/' overview'), 헤더 H바이트 뒤 높이(Int16/QUANT),피복(복사본), 워커 번들 절감, 값 동일
 // 마지막 바이트가 '2'인 형식(빌드가 dist에서 바꿈, scripts/pack-chunks-v2.mjs): 높이가 왼쪽(행 첫 칸은 위) 값과의 차이이고 아래, 위 바이트를 따로 모았다
 export function demBody(buf, H, magic, lenOf, r) {
-  const dv = asDataView(buf), u16 = o => dv.getUint16(o, true), i16 = o => dv.getInt16(o, true), m = dv.getUint32(0, true), v2 = m >>> 24 == 50;
-  const len = dv.byteLength >= H ? lenOf(u16) : -1;
-  if (len < 0 || (m ^ magic) & (v2 ? 0xffffff : -1) || u16(4) !== CHUNK_VERSION || dv.byteLength < H + len * 3) throw new Error('DEM');
-  const heights = new Float32Array(len), q = new Int16Array(len), B = new Uint8Array(dv.buffer, dv.byteOffset);
-  r = r(u16);
-  for (let i = 0; i < len; i++) q[i] = v2 ? (B[H + i] | B[H + len + i] << 8) + (i && q[i % r ? i - 1 : i - r]) : i16(H + i * 2), heights[i] = q[i] / QUANT;
-  return [dv, heights, B.slice(H + len * 2, H + len * 3), u16, i16];
+  return dvOf(buf, 'DEM', dv => {
+    const u16 = o => dv.getUint16(o, true), i16 = o => dv.getInt16(o, true), m = dv.getUint32(0, true), v2 = m >>> 24 == 50, len = lenOf(u16);
+    if ((m ^ magic) & (v2 ? 0xffffff : -1) || u16(4) !== CHUNK_VERSION || dv.byteLength < H + len * 3) throw 0;
+    const heights = new Float32Array(len), q = new Int16Array(len), B = new Uint8Array(dv.buffer, dv.byteOffset);
+    r = r(u16);
+    for (let i = 0; i < len; i++) q[i] = v2 ? (B[H + i] | B[H + len + i] << 8) + (i && q[i % r ? i - 1 : i - r]) : i16(H + i * 2), heights[i] = q[i] / QUANT;
+    return [dv, heights, B.slice(H + len * 2, H + len * 3), u16, i16];
+  });
 }
 // 물가 격자 대각선 맞춤: 10m 격자 사각형을 늘 같은 대각선으로 자르면, 비스듬히 흐르는 하천(신림천,도림천 등)의
 // 둑이 삼각형 톱니로 보입니다. 물,뭍 꼭짓점이 섞인 칸만 높이 차가 작은 대각선(같은 쪽끼리 잇는 선)으로 잘라

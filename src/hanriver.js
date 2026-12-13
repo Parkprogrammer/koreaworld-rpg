@@ -389,17 +389,19 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
   let deckTex = null;
   if (typeof document !== 'undefined') {
     const cv = document.createElement('canvas'); cv.width = 256; cv.height = 256;
-    const g = cv.getContext('2d');
-    // 아스팔트는 지상 청크 도로와 같은 톤(접속부 이음새 제거), 차선은 서울 일반도로 규격에 가깝게 6 m 칠,14 m 띄움(텍스처 v 1 = 20 m)
-    for (const [c, w, xs] of [['#fff', 8, [0]], ['#a9abb3', 120, [8]], ['#34383f', 100, [18]], ['#6c6f78', 1, [17, 118]], ['#d9dbe0', 1, [20, 116]], ['#e3b23a', 1, [66, 69]]]) { g.fillStyle = c; xs.forEach(a => g.fillRect(a, 0, w, 256)); }
-    g.fillStyle = '#d9dbe0'; for (const a of [34, 50, 85, 101]) g.fillRect(a, 40, 1, 77);
-    // A second 120 px strip for Hangang Bridge, four lanes per direction.
-    g.drawImage(cv,0,0,128,256,128,0,128,256);
-    g.fillStyle = '#34383f'; g.fillRect(150,0,92,256);
-    g.fillStyle = '#e3b23a'; for (const a of [189,202]) g.fillRect(a,0,1,256);
-    g.fillStyle = '#d9dbe0'; for (const a of [160,170,180,211,221,231]) g.fillRect(a,40,1,77);
-    deckTex = new THREE.CanvasTexture(cv);
-    deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.colorSpace = THREE.SRGBColorSpace; deckTex.anisotropy = 4;
+    const g = cv.getContext?.('2d');
+    if (g) {
+      // 아스팔트는 지상 청크 도로와 같은 톤(접속부 이음새 제거), 차선은 서울 일반도로 규격에 가깝게 6 m 칠,14 m 띄움(텍스처 v 1 = 20 m)
+      for (const [c, w, xs] of [['#fff', 8, [0]], ['#a9abb3', 120, [8]], ['#34383f', 100, [18]], ['#6c6f78', 1, [17, 118]], ['#d9dbe0', 1, [20, 116]], ['#e3b23a', 1, [66, 69]]]) { g.fillStyle = c; xs.forEach(a => g.fillRect(a, 0, w, 256)); }
+      g.fillStyle = '#d9dbe0'; for (const a of [34, 50, 85, 101]) g.fillRect(a, 40, 1, 77);
+      // A second 120 px strip for Hangang Bridge, four lanes per direction.
+      g.drawImage(cv,0,0,128,256,128,0,128,256);
+      g.fillStyle = '#34383f'; g.fillRect(150,0,92,256);
+      g.fillStyle = '#e3b23a'; for (const a of [189,202]) g.fillRect(a,0,1,256);
+      g.fillStyle = '#d9dbe0'; for (const a of [160,170,180,211,221,231]) g.fillRect(a,40,1,77);
+      deckTex = new THREE.CanvasTexture(cv);
+      deckTex.wrapS = deckTex.wrapT = THREE.RepeatWrapping; deckTex.colorSpace = THREE.SRGBColorSpace; deckTex.anisotropy = 4;
+    }
   }
 
   const deckMat = new THREE.MeshStandardMaterial({ map: deckTex, vertexColors: true, roughness: 0.94, metalness: 0.02, envMapIntensity: 0.25 }); // 청크 도로 mats.road와 같은 반사(r .94, mt .02, ev .25)
@@ -430,8 +432,10 @@ export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
       scene.remove(group);
     },
     update(elapsed, sunDir, todId, lowSpec = false) {
+      if (disposed) return;
+      const t = Number.isFinite(elapsed) ? elapsed : 0;
       const u = waterMat.uniforms, night = todId === 'night', dusk = todId === 'sunset', lv = lowSpec ? 0 : night ? 1 : dusk ? 0.55 : 0;
-      u.uF.value.set(elapsed, dusk ? 1.85 : night ? 0.6 : 1.05, lv); fountainMat.uniforms.uT.value = elapsed;
+      u.uF.value.set(t, dusk ? 1.85 : night ? 0.6 : 1.05, lv); fountainMat.uniforms.uT.value = t;
       if (lightMesh) { lightMesh.visible = lv > 0; lightMat.color.setScalar(night ? 1 : 0.72); }
       if (fountainMesh) { fountainMesh.visible = lv > 0; fountainMat.uniforms.uA.value = night ? 0.86 : 0.56; }
       if (sunDir) u.uL.value.copy(sunDir);
