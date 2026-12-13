@@ -4,7 +4,7 @@
 //      (not water), not in a building, clear of carriageways (half width + 2 m), outside Seoul chunks, within 4.5 km of the port point;
 //      bands keep 10 m+ from every lane (stacks never in a vehicle's way)
 //   2. runtime at Busan New Port: by day straddle carriers, yard trucks and forklifts drive the lanes (all three kinds, on a lane, moving),
-//      container stacks stand in the bands; at night no vehicles, stacks stay; far from the ports nothing is drawn
+//      container stacks stand in the bands; at night most vehicles still run (24 h port, YARD_NIGHT), none in a live gale, stacks stay; far from the ports nothing is drawn
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,8 +61,9 @@ assert.ok(hy.stacks >= 200, `container stacks (${hy.stacks})`);
   assert.equal(far, 0, `${far} containers off a band`); console.log(`[info] containers within ${maxD.toFixed(0)} m (nearest bands first)`); }
 await tick('noon', 5); const Bp = where(); let moved = 0; for (let i = 0; i < Math.min(A.length, Bp.length); i++) if (Math.hypot(A[i][0] - Bp[i][0], A[i][1] - Bp[i][1]) > 1) moved++;
 assert.ok(moved >= A.length * 0.5, `vehicles move (${moved}/${A.length})`);
-const stacksDay = hy.stacks; await tick('night'); assert.equal(hy.mesh.count, 0, 'no vehicles at night'); assert.equal(hy.stacks, stacksDay, 'stacks stay at night');
+const stacksDay = hy.stacks; await tick('night'); const nN = hy.mesh.count; assert.ok(nN >= A.length * 0.6 && nN < A.length, `24 h port: most vehicles at night (${nN}/${A.length})`); assert.equal(hy.stacks, stacksDay, 'stacks stay at night');
+  globalThis.__game.weather = { liveOn: true, liveData: { windSpeedMs: 15 } }; await tick('noon'); assert.equal(hy.mesh.count, 0, 'gale: yard stops'); delete globalThis.__game.weather;
 P.set(cx + 30000, 0, cz - 30000); await tick('noon'); assert.equal(hy.mesh.count + hy.stacks, 0, 'nothing far from the ports');
 hw.dispose();
-console.log(`[PASS] harbour yards: ${nl} lanes and ${nb} container bands at Busan New Port and Gwangyang, ${n} points on built ground clear of buildings and roads; by day ${A.length} yard vehicles of three kinds move along the lanes among ${stacksDay} containers, none at night`);
+console.log(`[PASS] harbour yards: ${nl} lanes and ${nb} container bands at Busan New Port and Gwangyang, ${n} points on built ground clear of buildings and roads; by day ${A.length} yard vehicles of three kinds move along the lanes among ${stacksDay} containers, ${nN} at night`);
 process.exit(0);
