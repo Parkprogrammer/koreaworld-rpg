@@ -1,5 +1,5 @@
 import { nextPromise, promiseState } from './citizen-promise.js';
-import { reunion } from './citizen-memory.js';
+import { reunion, sawGreeting } from './citizen-memory.js';
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
   if (!news) return '';
@@ -69,6 +69,8 @@ export function streetPromise(q) {
 
 // Recognise only complete replies. Questions about a plan never advance it.
 export function promiseTurn(text, greeting, person, at, place, near) {
+  if (greeting && near && sawGreeting(person,place,at))
+    return {line:'두 분이 반갑게 인사하시는 걸 봤어요. 저까지 덩달아 힘이 나더라고요!'};
   if (!person?.visits) return;
   const q = person.promise, state = promiseState(q,at);
   const local = near && q?.place === place;

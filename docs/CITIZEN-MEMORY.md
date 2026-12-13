@@ -24,6 +24,10 @@ Greet an adult within 4.5 m in the same district at least a minute after your la
 
 For the next three calendar days in Korea after you agree, look for a wave and “Ready?” when you run into them in the same district. Reply “Let’s go!” up close and they keep cheering you on there. The special street greeting fires at most once a day. Ask “Our promise” for a reminder or say “Cancel promise” up close to stop. This game mechanic follows real time and leaves the citizen's location and schedule alone.
 
+두 사람이 인사를 주고받을 때 양쪽에서 4.5m 안에 있는 성인 행인 중 가장 가까운 한 명이 그 모습을 기억할 수 있습니다. 아직 대화한 적 없는 행인에게 24시간 안에 그 동네에서 처음 말을 걸어 보세요. 행인의 기억에는 동네와 시각만 남습니다.
+
+When you complete the greeting, one nearby adult you have never spoken to can remember seeing it. Both of you must be within 4.5 m of the bystander. Greet them in that district within 24 hours for their reaction. They remember only the district and time.
+
 ## 저장과 한도 / Storage and limits
 
 - 현재 플레이하는 인물마다 브라우저에 최근 192명의 기록을 저장합니다. 대화와 소문 수신 모두 기록을 갱신합니다. 기존 채팅 기록은 별도로 관리합니다.
@@ -42,15 +46,15 @@ Create one citizenMemory instance per identity. Apply events in order with epoch
 
 A server should derive the tie from the two citizen IDs at the meeting. The stored category is fam for family, colleague or friend for explicit links, sch for school, cow for a shared workplace building and nb for everyone else, including older saves. Each player has their own greeting state.
 
-약속 사건을 서버에서 받으면 해당 인물과 시민의 거리, 나이와 동네를 확인합니다. 답변 원문 없이 동작, 시각, 동네로 약속과 인사 여부를 재현합니다.
+약속 사건을 서버에서 받으면 해당 인물과 시민의 거리, 나이와 동네를 확인합니다. 서버가 목격자를 고르고 인물 ID와 동작, 시각, 동네로 약속과 인사 여부를 재현합니다.
 
-Before accepting a promise event, the server should verify proximity, the citizen's age and the district. Replay needs only the action code, timestamp, district and citizen ID.
+Before accepting a promise event, the server should verify proximity, the citizen's age and the district. The server selects the witness. Replay needs only the action code, timestamp, district and citizen IDs.
 
 | Event | Fields | Effect |
 | --- | --- | --- |
 | talk | id, at, place, greeting, comforted | Record a meeting and optional local reunion without chat text |
 | introduce | id, to, at, place, name, tie | Pass a single recommendation during an encounter |
-| promise | id, at, place, action | Offer, agree, decline, wave or answer using only the action code |
+| promise | id, at, place, action, to (optional witness) | Offer, agree, decline, wave or answer using only the action code |
 | notice | id, at, place | Acknowledge the first street greeting without counting a chat |
 | seed | id, at, text | Introduce a public story |
 | share | id, to, at, name, text (optional) | Relay a known story with the immediate source |

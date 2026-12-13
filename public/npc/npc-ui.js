@@ -1,3 +1,4 @@
+import { greetingWitness } from './citizen-memory.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
@@ -300,8 +301,9 @@ export function create(X) {
     const news = journal.heard(n.uuid,now);
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || news ? { name: news?.text || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
     const history = journal.recall(n.uuid);
-    const actor = history?.visits && n.age >= 19 && findAg(n.uuid);
-    const near = actor && !actor.ab && st?.pos && d2(actor.x,actor.z,st.pos.x,st.pos.z) < 4.5;
+    const actor = (history?.visits || history?.cheer) && n.age >= 19 && findAg(n.uuid);
+    const near = actor && !actor.ab && st?.pos &&
+      Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5;
     const turn = promiseTurn(text,text === ui.gr,history,now,district,near);
     const answer = turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
@@ -314,9 +316,14 @@ export function create(X) {
     if (thanks) res.reply += ' ' + thanks;
     // 지방 시민이면 대답 속 '서울' 을 그 도시로(regional-citizen.js), 기억에도 그대로
     const recall = !res.injectionDetected && si !== 'pol' && answer;
-    const accepted = recall && (!turn?.action ||
-      journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district}));
-    res.reply = accepted ? answer : regionText(n, res.reply);
+    let reply = recall;
+    if (recall && turn?.action) {
+      const to = turn.action === 'answer'
+        ? greetingWitness(journal,S.active.concat(S.crowd.filter(a => a.npc?.npc_id)),actor,st.pos,now)
+        : undefined;
+      if (!journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district,to})) reply = '';
+    }
+    res.reply = reply || regionText(n, res.reply);
     journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
       greeting:text === ui.gr,comforted:!!district && thanks !== null});
     hvr[0]++; hvr[1] += !cp.compliant; pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
