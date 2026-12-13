@@ -4,15 +4,17 @@
 //    출퇴근 시차 이용(05:30~06:30, 09:00~10:00, 16:00~17:00, 19:00~20:00)은 2026-12까지 30 %p 더 (카드고릴라 2026-11-30 정리, 대한민국 정책브리핑).
 //  정액형 일반 모두의 카드: 한 달 이용금액이 기준금액을 넘으면 넘는 몫을 모두 돌려줌. 수도권 62,000(청년, 어르신 55,000), 일반 지방권 55,000(50,000).
 //    우대, 특별지원지역(인구감소 시군)은 더 낮지만 시군 표가 없어 지방은 모두 일반 지방권으로 봄 (단순화). 플러스형(GTX 등)은 뺌.
-//  다자녀, 저소득 비율은 깃든 시민 자료에 없어 쓰지 않음. 만 18세 이하는 대상 아님(청소년 요금 따로)으로 봄 (단순화).
+//  다자녀, 저소득 비율은 깃든 시민 자료에 없어 쓰지 않음. 만 12세 이하는 대상 아님.
+//  청소년(만 13~18세)은 2026-12-01부터 일반과 같은 정률 20 %, 정액 기준금액 (카드고릴라 2026-12 정리).
 //  서울 기후동행패스(2026-09-01부터 기후동행카드를 바꿈, 서울시 미디어허브 Q&A): 서울시민은 모두의 카드 위에 청년 나이를 만 39세까지 넓힘.
 //    깃든 시민의 주소 대신 그달 서울에서 한 번이라도 탔으면 서울시민으로 봄 (단순화). 따릉이 연계는 아직 없음.
 //  실제 환급은 다음 달 카드사 마일리지, 청구 할인으로 들어오지만 게임은 다음 달 첫 승차 때 지갑에 넣는다 (단순화).
 export const KPASS = {
   minTrips: 15, maxTrips: 60,
-  rate: { gen: .2, young: .3, elder: .3 },
+  rate: { gen: .2, young: .3, elder: .3, teen: .2 },
+  teenFrom: '2026-12',
   peak: { add: .3, until: '2026-12-31', h: [[5.5, 6.5], [9, 10], [16, 17], [19, 20]] },
-  cap: { metro: { gen: 62000, young: 55000, elder: 55000 }, local: { gen: 55000, young: 50000, elder: 50000 } },
+  cap: { metro: { gen: 62000, young: 55000, elder: 55000, teen: 62000 }, local: { gen: 55000, young: 50000, elder: 50000, teen: 55000 } },
   metroSido: ['서울', '인천', '경기'],
   seoulPass: { from: '2026-09', youngMax: 39 },
 };
@@ -20,7 +22,7 @@ const kst = t => { const d = new Date(t + 9 * 36e5); return { m: d.getUTCFullYea
 export const monthKey = (t = Date.now()) => kst(t).m;
 // 나이 -> 환급 구분 (null이면 대상 아님)
 // s(그달 기록)를 주면 서울 기후동행패스 청년 나이(만 39세까지)도 본다
-export const kpassCat = (age, s) => !(age >= 19) ? (age >= 0 ? null : 'gen') : age <= (s?.seoul && s.m >= KPASS.seoulPass.from ? KPASS.seoulPass.youngMax : 34) ? 'young' : age >= 65 ? 'elder' : 'gen';
+export const kpassCat = (age, s) => !(age >= 19) ? (age >= 13 ? ((s?.m ?? monthKey()) >= KPASS.teenFrom ? 'teen' : null) : age >= 0 ? null : 'gen') : age <= (s?.seoul && s.m >= KPASS.seoulPass.from ? KPASS.seoulPass.youngMax : 34) ? 'young' : age >= 65 ? 'elder' : 'gen';
 // 출퇴근 시차 시간(게임 시각 h)이고 그 날짜에 아직 운영 중이면 참
 export const peakShift = (h, t = Date.now()) => kst(t).day <= KPASS.peak.until && KPASS.peak.h.some(([a, b]) => h >= a && h < b);
 // 한 번 탄 것을 더한다. s: { m, trips: [[원, 시차?]...], won, metro }. 달이 바뀌었으면 { done: 지난달 s }를 돌려준다

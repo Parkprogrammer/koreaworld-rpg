@@ -6,7 +6,9 @@ import { KPASS, kpassAdd, kpassRefund, kpassCat, peakShift, monthKey } from '../
 
 const T0 = Date.UTC(2026, 10, 10, 3), T1 = Date.UTC(2026, 11, 2, 3); // 2026-11-10, 2026-12-02 정오 KST
 assert.equal(monthKey(T0), '2026-11'); assert.equal(monthKey(Date.UTC(2026, 10, 30, 16)), '2026-12', 'KST 자정 넘으면 다음 달');
-assert.equal(kpassCat(25), 'young'); assert.equal(kpassCat(45), 'gen'); assert.equal(kpassCat(70), 'elder'); assert.equal(kpassCat(15), null); assert.equal(kpassCat(NaN), 'gen', '깃들지 않은 나는 일반');
+assert.equal(kpassCat(25), 'young'); assert.equal(kpassCat(45), 'gen'); assert.equal(kpassCat(70), 'elder'); assert.equal(kpassCat(15, { m: '2026-11' }), null); assert.equal(kpassCat(15, { m: '2026-12' }), 'teen', '청소년 2026-12부터'); assert.equal(kpassCat(10, { m: '2027-01' }), null); assert.equal(kpassCat(NaN), 'gen', '깃들지 않은 나는 일반');
+// 청소년 정률 20 %, 수도권 기준금액 62,000
+{ const t = kpassAdd(null, 0, 12, '서울', Date.UTC(2026, 11, 10, 3)).s; for (let i = 0; i < 20; i++) t.trips.push([1000, 0]); t.won = 20000; assert.equal(kpassRefund(t, 'teen').won, 4000); }
 // 서울 기후동행패스(2026-09~): 그달 서울에서 탔으면 만 39세까지 청년, 그 전 달이나 지방만 탄 달은 34세까지
 {
   const sep = Date.UTC(2026, 8, 10, 3), aug = Date.UTC(2026, 7, 10, 3);
