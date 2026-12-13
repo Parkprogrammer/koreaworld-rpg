@@ -219,6 +219,23 @@ const ZK_COV = { 1: 1, 2: 2, 4: 5, 8: 8, 9: 9, 10: 10, 21: 11 };
 //   the same water on their drawn shared edge (the halo inputs differ between tiles; tests/korea-offline-rivers.mjs, Gapcheon seam), and
 //   every vote reads only this tile's drawn cells.
 export const SMOOTH_FLOOD = new Set([2, 8, 12]), SMOOTH_EDGE = 5;
+// Folk villages (Andong Hahoe, gpu-a shots-1215-a): inside the village hero exclusions (palace-kr-hanok-hahoe-N, the folk-house GLBs of
+// scripts/blender/gen_palaces.py minga) paved town ground (0, built-up WorldCover and the 6 m building stamp) and stone plaza (6) read as
+// city paving between thatched houses; they become bare packed earth (12). Fields, gardens, trees and water stay. Estimated, not surveyed.
+// Same cells from world position on both tiles of a seam and on fast tiles (no change when the full tile lands). Returns the cells changed.
+export const FOLK_GROUND = /^palace-kr-hanok-hahoe-\d+$/;
+export function folkGround(n, cell, x0, z0, cover, exs) {
+  let k = 0;
+  for (const e of exs || []) {
+    if (!e?.poly || !FOLK_GROUND.test(e.id)) continue;
+    const i0 = Mx(0, Mf((e.x - e.r - x0) / cell)), i1 = Mn(n - 1, Mc((e.x + e.r - x0) / cell)), j0 = Mx(0, Mf((e.z - e.r - z0) / cell)), j1 = Mn(n - 1, Mc((e.z + e.r - z0) / cell));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const q = j * n + i, c = cover[q];
+      if ((c === 0 || c === 6) && pip(x0 + i * cell, z0 + j * cell, e.poly)) { cover[q] = 12; k++; }
+    }
+  }
+  return k;
+}
 export function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
   const N = n * n, R = new Uint8Array(N);
   for (let q = 0; q < N; q++) R[q] = cover[q] === 3 && inlandW[q] && lakeYG[q] < -1e8 ? 1 : 0;
@@ -1048,6 +1065,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
       carveStreams(n, cell, x0, z0, cover, heights, hPre, inlandW, lakeYG, rw);
     }
     shoreSand(n, cover, heights, inlandW, lakeYG, bltM, lcW);
+    folkGround(n, cell, x0, z0, cover, heroEx());
     // Build clipped flat polygonal reflective lake water mesh for this 1km terrain tile (1 Draw Call)
     const tx0 = tx * TERRAIN_TILE_SIZE, tz0 = tz * TERRAIN_TILE_SIZE, tx1 = tx0 + TERRAIN_TILE_SIZE, tz1 = tz0 + TERRAIN_TILE_SIZE;
     const lPos = [], lIdx = [];

@@ -3,9 +3,10 @@
 - heroLandmarks: palace-<id> 항목 (exclusionPoly = 궁역 경계, audit-conflicts --fix가 안쪽 일반 청크 건물을 지운다)
 - landmarks-meta.json meta: glb, 충돌(coll, 로컬 다각형), 근거리 반경, 야간 발광, approxDims(높이 추정)
 - farShapes: 큰 전각 몸체 상자 + 지붕 사각뿔대 (원거리 LOD 실루엣, 공유 배치 1회 그리기)
-사용: python3 scripts/palaces/apply_palace_meta.py
+사용: python3 scripts/palaces/apply_palace_meta.py [id 접두 ...]
+  접두를 주면(예: kr-hanok-hahoe-) 그 구역만 다시 쓰고 다른 궁역 항목, 수목 원은 그대로 둔다(build/palaces에 그 구역만 있어도 됨)
 """
-import json, math, os
+import json, math, os, sys
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BUILD = os.path.join(ROOT, 'build/palaces')
@@ -111,14 +112,19 @@ def tree_circles(pid, d, label):
     return out
 
 
+# 접두 모드(명령줄 id 접두): 이 접두 구역만 다시 쓴다
+ONLY = tuple(a for a in sys.argv[1:] if not a.startswith('-'))
+
+
 def merge_keep_order(old, new, key, pre='palace-'):
-    """기존 순서 유지: palace- 항목은 제자리에서 바꾸고(없어진 것은 빼고), 새 항목은 마지막 palace- 항목 뒤에 넣는다."""
+    """기존 순서 유지: palace- 항목은 제자리에서 바꾸고(없어진 것은 빼고, 접두 모드면 접두 밖 항목은 그대로), 새 항목은 마지막 palace- 항목 뒤에 넣는다."""
     nk = {key(n): n for n in new}
     seen, out, last = set(), [], -1
     for o in old:
         k = key(o)
         if not k.startswith(pre): out.append(o); continue
         if k in nk: out.append(nk[k]); seen.add(k); last = len(out) - 1
+        elif ONLY and not k[len(pre):].startswith(ONLY): out.append(o); last = len(out) - 1
     add = [n for n in new if key(n) not in seen]
     return out[:last + 1] + add + out[last + 1:] if last >= 0 else out + add
 
@@ -126,13 +132,16 @@ def merge_keep_order(old, new, key, pre='palace-'):
 def main():
     ws = json.load(open(WS_PATH))
     lm = json.load(open(LM_PATH))
-    heroes = [h for h in ws['heroLandmarks'] if not h['id'].startswith('palace-')]
-    metas = [m for m in lm['meta'] if not m['id'].startswith('palace-')]
-    far = {k: v for k, v in lm['farShapes'].items() if not k.startswith('palace-')}
-    dem = {k: v for k, v in ws['landmarkDemY'].items() if not k.startswith('palace-')}
+    keep = lambda k: not k.startswith('palace-') or bool(ONLY) and not k[len('palace-'):].startswith(ONLY)  # 접두 모드: 접두 밖 궁역은 그대로
+    heroes = [h for h in ws['heroLandmarks'] if keep(h['id'])]
+    metas = [m for m in lm['meta'] if keep(m['id'])]
+    far = {k: v for k, v in lm['farShapes'].items() if keep(k)}
+    dem = {k: v for k, v in ws['landmarkDemY'].items() if keep(k)}
     tc = json.load(open(TC_PATH))
-    circles = [c for c in tc['circles'] if not str(c[3] if len(c) > 3 else '').startswith(TC_TAG)]
+    redo = {n for p, (n, _) in NAMES.items() if not ONLY or p.startswith(ONLY)}
+    circles = [c for c in tc['circles'] if not (str(c[3] if len(c) > 3 else '').startswith(TC_TAG) and (not ONLY or str(c[3])[len(TC_TAG):] in redo))]
     for pid, (name, gu) in NAMES.items():
+        if ONLY and not pid.startswith(ONLY): continue
         bp, mp = os.path.join(BUILD, pid + '.json'), os.path.join(BUILD, pid + '.meta.json')
         if not (os.path.exists(bp) and os.path.exists(mp) and os.path.exists(os.path.join(ROOT, f'public/models/heroes/palace-{pid}.glb'))):
             print('skip', pid); continue
