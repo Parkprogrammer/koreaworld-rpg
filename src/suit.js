@@ -175,13 +175,27 @@ export function makeSuit() {
 
 // 0 = 꺼짐, 1 = 최대. 날 때 등 불꽃 길이,빛
 export function setThrust(g, k, t = 0) {
-  const u = g.userData;
+  const u = g?.userData;
   if (!u?.flames) return;
+  const k0 = Number.isFinite(k) ? Math.max(0, Math.min(1, k)) : 0;
+  const t0 = Number.isFinite(t) ? t : 0;
   for (let i = 0; i < u.flames.length; i++) {
     const f = u.flames[i];
-    f.visible = k > 0.02;
-    const L = (0.25 + k * 1.3) * (0.9 + 0.1 * Math.sin(t * 40 + f.position.x * 50));
-    f.scale.set(0.71 + k * 0.29, L, 0.71 + k * 0.29);
+    f.visible = k0 > 0.02;
+    const L = (0.25 + k0 * 1.3) * (0.9 + 0.1 * Math.sin(t0 * 40 + f.position.x * 50));
+    f.scale.set(0.71 + k0 * 0.29, L, 0.71 + k0 * 0.29);
   }
-  u.light.intensity = k * 2.8;
+  if (u.light) u.light.intensity = k0 * 2.8;
+}
+
+export function disposeSuit(g) {
+  if (!g) return;
+  const geos = new Set(), mats = new Set();
+  g.traverse(o => {
+    if (o.geometry) geos.add(o.geometry);
+    if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => m && mats.add(m));
+  });
+  geos.forEach(x => x.dispose?.());
+  mats.forEach(m => { m.map?.dispose?.(); m.dispose?.(); });
+  g.parent?.remove(g);
 }
