@@ -87,8 +87,13 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   Date.now = () => now;
   globalThis.localStorage = {getItem:k => mem.get(k) ?? null,setItem:(k,v) => mem.set(k,v)};
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
-  assert.equal(all('ci-row').length, 1, '낮에는 나가기 없음');
+  // 처음이면 나가기 대신 건설업 기초안전보건교육(낮에도 받을 수 있음)
+  assert.deepEqual(all('ci-row').map(r => r.children[0].textContent), [J.t.jobsAsk, J.t.jobsEduGo], '낮에는 나가기 없음');
   await all('ci-row')[0].onclick(); assert.equal(toasts.at(-1), J.t.jobsEarly);
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
+  await all('ci-row')[1].onclick(); assert.equal(toasts.at(-1), J.t.jobsEduDone, '처음엔 안전교육'); assert.deepEqual(got, []);
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
+  assert.equal(all('ci-row').length, 1, '이수증이 있어도 낮에는 나가기 없음');
   globalThis.__game.hour = 6;
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'jobs', name: 'OO직업소개소', cat: 5, icon: '👷' });
   const rows = all('ci-row'); assert.equal(rows.length, 2); await rows[1].onclick();

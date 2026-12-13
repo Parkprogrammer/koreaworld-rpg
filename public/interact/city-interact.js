@@ -321,6 +321,7 @@ export async function createCityInteract(g) {
     }};
   }
   // 인력사무소(J.dayLabor): 새벽에 일감을 받아 현장에서 하루 일하면 노임에서 소개 수수료와 고용보험을 떼고 지갑에, 시계는 일 끝 시각으로
+  const EDU_KEY = 'seoulworld-rpg.safety-edu.v1', eduOk = () => { try { return localStorage.getItem(EDU_KEY) === '1'; } catch { return true; } };
   const dayLabor = (c, link) => {
     const L = J.dayLabor, offer = shift();
     const f = Math.round(L.wage * L.fee), e = Math.round(L.wage * L.ei), n = Math.floor((L.wage - f - e) / 10) * 10;
@@ -332,8 +333,10 @@ export async function createCityInteract(g) {
       return h >= L.h[0] && h < L.h[1] ? null : T.jobsEarly;
     };
     const why = reason(offer,hourNow());
-    const rows = [[T.jobsAsk, null, () => { g.toast(why || T.jobsEarly); return true; }]];
-    if (!why) rows.push([fmt(globalThis.__i18n?.tr?.(T.jobsGo) ?? T.jobsGo, { n: n.toLocaleString() }), null, async () => {
+    const rows = [[T.jobsAsk, null, () => { g.toast(why || (eduOk() ? T.jobsEarly : T.jobsEdu)); return true; }]];
+    // 처음이면 건설업 기초안전보건교육(4시간)을 먼저: 이수증은 이 기기에 남김
+    if (!eduOk() && !(+offer.life?.n?.age < L.minAge)) rows.push([T.jobsEduGo, null, () => { try { localStorage.setItem(EDU_KEY, '1'); } catch {} g.npc?.()?.advClock?.(L.eduMin); g.toast(T.jobsEduDone); return true; }]);
+    else if (!why) rows.push([fmt(globalThis.__i18n?.tr?.(T.jobsGo) ?? T.jobsGo, { n: n.toLocaleString() }), null, async () => {
       const q = await g.quests(), work = shift(), h = hourNow();
       if (work.life !== offer.life || work.day !== offer.day) return true;
       const blocked = reason(work,h);
