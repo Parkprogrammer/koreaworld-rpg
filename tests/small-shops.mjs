@@ -59,3 +59,11 @@ console.log('small-shops OK');
   assert.equal(kindOf('교보문고 광화문점'), 'book'); assert.equal(kindOf('한길서점'), 'book'); assert.equal(kindOf('동네책방'), 'book');
   console.log('small-shops names2 OK');
 }
+// 이름 겹침: 세탁편의점은 세탁소, 스파게티 가게와 옷 가게 스파오는 목욕탕 아님, 호텔런드리는 세탁소
+{
+  assert.equal(kindOf('크린세탁편의점'), 'laundry'); assert.equal(kindOf('GS25 신촌점'), 'conv'); assert.equal(kindOf('행복편의점'), 'conv');
+  for (const n of ['스파게티스토리', '스파오 명동점']) assert.notEqual(kindOf(n), 'bath', n);
+  assert.equal(kindOf('해수사우나'), 'bath'); assert.equal(kindOf('도심스파'), 'bath');
+  assert.equal(kindOf('호텔런드리'), 'laundry');
+  console.log('small-shops names3 OK');
+}
