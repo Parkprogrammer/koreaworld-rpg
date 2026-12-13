@@ -240,6 +240,16 @@ console.log('small-shops OK');
   assert.match(J.t.elecCost, /소비자분쟁해결기준/); assert.ok(en[J.t.elecCost] && en[J.t.elecAsk] && en[J.near.elec] && en[J.shop.find(r => r[0] === 'elec')[3]] && J.notFood.includes('elec'));
   console.log('small-shops elec OK');
 }
+
+// 전자담배 가게(vape): 매일 11~22시, 명절 당일 쉼(추정), 만 19세 미만에게는 안 팜(청소년보호법)
+{
+  for (const n of ['베이프전자담배', 'OO전자담배 신촌점']) assert.equal(kindOf(n), 'vape', n);
+  assert.deepEqual(hoursFor('vape', J, Date.UTC(2026, 11, 20, 3)), [11, 22]);
+  assert.equal(J.openDay.lunar.vape, null);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /if \(minor\(\) && k === 'vape'\) return show\(c\.icon \+ ' ' \+ c\.name, T\.minorVape, \[\], link\);/);
+  assert.ok(J.menu.vape.every(([n]) => en[n]) && en[J.t.minorVape] && en[J.near.vape] && J.notFood.includes('vape'));
+  console.log('small-shops vape OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;

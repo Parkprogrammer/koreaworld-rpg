@@ -480,6 +480,12 @@
    "열쇠 맡기기"
   ],
   [
+   "vape",
+   "전자담배|베이프",
+   "💨",
+   "물건 보기"
+  ],
+  [
    "elec",
    "가전|(?<!안)전자(?!담배|부품|공학|자동화|출입)|에어컨|전파사",
    "📺",
@@ -734,6 +740,10 @@
   "cycle": [
    ["바람 넣기 (무료)", 0],
    ["자전거 튜브 바꾸기", 10000]
+  ],
+  "vape": [
+   ["전자담배 액상 (30 ml)", 25000],
+   ["일회용 전자담배", 12000]
   ],
   "key": [
    ["열쇠 복사", 4000],
@@ -1270,6 +1280,7 @@
   "key": [9, 21],
   "furn": [10, 20],
   "elec": [10, 20],
+  "vape": [11, 22],
   "realty": [9, 19],
   "acad": [13, 22],
   "nail": [10, 21],
@@ -1410,7 +1421,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "elec": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "elec": null, "vape": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1567,6 +1578,7 @@
   "jobsRain": "비나 눈이 오는 날은 현장이 쉬어서 일감이 없어요",
   "jobsMinor": "만 18세가 안 되면 건설 현장 일은 소개하지 않아요",
   "jobsDone": "👷 현장에서 하루 일하고 {n}원을 받았어요 (노임 {w}원에서 소개 수수료 {f}원, 고용보험 {e}원을 뗌)",
+  "minorVape": "만 19세가 안 된 사람에게는 전자담배와 액상을 팔지 않아요 (청소년보호법)",
   "elecAsk": "고장과 헌 가전 묻기 (무료)",
   "elecCost": "품질보증기간 안에 저절로 난 고장은 무상 수리가 원칙이에요(소비자분쟁해결기준, 보통 1년). 헌 냉장고, 세탁기, 에어컨 같은 큰 가전은 폐가전 무상 방문수거를 예약하면 돈 들이지 않고 내놓을 수 있어요",
   "furnAsk": "배송과 헌 가구 묻기 (무료)",
@@ -1797,8 +1809,9 @@
    "rows": [["세무|회계", "proTax"], ["법무사", "proReg"], ["노무", "proLabor"], ["변호사|법률|법무법인", "proLaw"]]
   },
  "byCat": [["스튜디오", 4, "photo"], ["살롱", 4, "hair"], ["광택|덴트|카케어|디테일링", 4, "carwash"], ["모터스|자동차|썬팅|선팅|틴팅", 4, "car"], ["사진|포토", 4, "photo"], ["뷰티|스킨|에스테|피부", 4, "nail"], ["^(?!.*(유치원|어린이집|대학|고시원|고시텔|센터|협회|협동조합|포럼|도서관|교회|성당)).", 3, "acad"]],
+ "vapeShop": { "note": "전자담배 가게: 매일 11~22시, 명절 당일 쉼, 값은 흔한 값 어림(추정). 만 19세 미만에게는 팔지 않음(청소년보호법 유해물건)" },
  "keyShop": { "note": "열쇠 가게: 매일 9~21시(이름에 24시가 있으면 24시간), 명절 당일 쉼. 열쇠 복사 4천 원, 잠긴 문 출장 5만 원은 흔한 값 어림(추정)" },
- "notFood": ["elec", "furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
+ "notFood": ["vape", "elec", "furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
  "drive": [
   "fuel",
   "car",
@@ -1845,6 +1858,7 @@
   "key": "열쇠 가게",
   "furn": "가구점",
   "elec": "가전 가게",
+  "vape": "전자담배 가게",
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",

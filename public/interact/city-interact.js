@@ -532,6 +532,7 @@ export async function createCityInteract(g) {
       if (minor() && J.minor?.night && J.minor.nightKinds?.includes(k)) { const hn = hourNow(), [a, b] = J.minor.night; if (hn >= a || hn < b) return show(c.icon + ' ' + c.name, fmt(T.minorNight, { a, b }), [], link); }
       if (minor() && k === 'pub') return show(c.icon + ' ' + c.name, T.minorPub, [], link);
       if (minor() && k === 'stay') return show(c.icon + ' ' + c.name, T.minorStay, [], link);
+      if (minor() && k === 'vape') return show(c.icon + ' ' + c.name, T.minorVape, [], link);
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
       if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
