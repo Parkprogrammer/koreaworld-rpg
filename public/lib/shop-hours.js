@@ -41,7 +41,10 @@ export function weeklyOff(k, id, t = Date.now(), g = globalThis.__game?.weekday)
 
 // 그날의 영업 [시작, 끝] (끝이 24를 넘으면 다음 날 새벽까지), 정해진 시간이 없으면 undefined, 쉬는 날이면 null. id(가게 열쇠)를 주면
 // 쉬는 날의 당번 약국은 DUTY.h에 열고, 정기 휴무 가게는 null
+// 같은 간판 분류 안에서 시간이 다른 곳 (J.byName: 분류 -> [[이름 조각, 시간 분류]]): 은행 분류의 우체국은 우편 창구 시간(post)
+export const subKind = (k, J, id = '') => (id && J?.byName?.[k]?.find(([w]) => id.split('@')[0].includes(w))?.[1]) || k;
 export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.weekday) {
+  k = subKind(k, J, id);
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
   const m = lunarDay(t) && J?.openDay?.lunar;

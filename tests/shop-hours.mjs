@@ -155,3 +155,12 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(ci.indexOf("if (minor() && k === 'pub')") < ci.indexOf('if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);'), 'checked before entering');
   console.log('[PASS] youth protection');
 }
+// 우체국: 은행 간판 분류지만 우편 창구 평일 9~18시, 토, 일 휴무 (J.byName)
+{
+  const wed = Date.parse('2027-03-03T03:00:00Z'), sat = Date.parse('2027-03-06T03:00:00Z');
+  assert.ok(isOpenAt('bank', 17, J, wed, '서울중앙우체국@10,20') && !isOpenAt('bank', 17, J, wed, '하나은행@10,20'), 'post office open at 17:00, bank closed');
+  assert.ok(!isOpenAt('bank', 18.5, J, wed, '서울중앙우체국@10,20') && !isOpenAt('bank', 11, J, sat, '서울중앙우체국@10,20'));
+  assert.ok(isOpenAt('bank', 11, J, wed, '하나은행@10,20') && !isOpenAt('bank', 17, J, wed, 'ATM@1,2'));
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const ok = J\.open\[subKind\(k, J, c\.name\)\] \|\| J\.open\[k\]/);
+  console.log('[PASS] post office hours');
+}
