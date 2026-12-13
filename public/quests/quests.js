@@ -12,18 +12,22 @@ const { hypot: Mh, floor: Mf, round: Mr, random: Mrnd, abs: Ma, atan2: Mat, sin:
 const paint = (raw, r, g, b) => colGeo(raw, r, g, b, 1);
 const mergeM = (parts, mat) => { const g = mergeGeometries(parts); parts.forEach(p => p.dispose()); return { m: Object.assign(new THREE.Mesh(g, mat), { visible: false }), g, mat }; };
 
-// 실내 상점의 배달 수령지는 건물 바깥의 검색 도착점이다. 점포 원본과 이름은 유지한다.
-// 워커가 아직 이웃 청크를 불러오지 않았어도 같은 좌표를 쓰도록 퀘스트 목록에 저장한 건물 외곽을 쓴다.
-function pickupPoint([x, z], areas) {
+// 수령과 배달 모두 지도의 보행 출입구를 쓴다. 이웃 청크를 불러오기 전에도 판정할 수 있게
+// 퀘스트 목록의 외곽을 쓴다. 배달 건물은 이름과 위치가 모두 맞아야 한다.
+function deliveryPoint([x, z], areas, buildingName) {
   for (const [name, pts] of areas || []) {
-    let inside = false;
+    if (buildingName !== undefined && name !== buildingName) continue;
+    let inside = false, x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
     for (let i = 0, j = pts.length - 2; i < pts.length; j = i, i += 2) {
       const a = pts[i + 1], b = pts[j + 1];
       if ((a > z) !== (b > z) && x < pts[i] + (pts[j] - pts[i]) * (z - a) / (b - a)) inside = !inside;
+      x0 = Mn(x0, pts[i]); x1 = Mx(x1, pts[i]); z0 = Mn(z0, a); z1 = Mx(z1, a);
     }
     if (!inside) continue;
-    const pin = globalThis.__jumpSpots?.find(p => p[0] === name);
-    if (pin && Number.isFinite(pin[1]) && Number.isFinite(pin[2])) return { x: pin[1], z: pin[2], entrance: true };
+    // 같은 이름의 다른 지점은 제외하고 외곽 바로 옆 보도까지 허용한다.
+    const pin = globalThis.__jumpSpots?.find(([label, px, pz]) => label === name &&
+      Number.isFinite(px) && Number.isFinite(pz) && px >= x0 - 30 && px <= x1 + 30 && pz >= z0 - 30 && pz <= z1 + 30);
+    if (pin) return { x: pin[1], z: pin[2], entrance: { yaw: pin[3] } };
   }
   return { x, z };
 }
@@ -112,7 +116,11 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   hudEl.onclick = e => {
     const a = e.target?.dataset?.qact; if (!a || !actM) return;
     if (a === 'go') {
-      const offset = actM.entrance && actM.phase === QI[18] ? 0 : 12;
+      const entrance = actM.phase === QI[18] ? actM.entrance : actM.toEntrance;
+      const offset = entrance ? 0 : 12;
+      if (st.mode === 'walk' && Number.isFinite(entrance?.yaw)) {
+        st.camYaw = entrance.yaw; st.camPitch = -.04; st.yaw = st.camYaw - PI;
+      }
       teleport(actM.x + offset, actM.z + offset); onToast?.(fmt(QT.go, { t: actM.targetName }));
     }
     else if (a === 'snap') capturePhoto(); else if (a === 'tm') toggleTimeMachineEra();
@@ -152,14 +160,15 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
           const rows = await fetch(assetUrl('chunks/' + meta.sFile)).then(r => (r.ok ? r.json() : null));
           if (rows?.length) {
             const s = pkA(rows);
-            shop = { name: s[4] || QF.shop, ...pickupPoint(s, Q.pickupAreas?.[meta.sFile]) };
+            shop = { name: s[4] || QF.shop, ...deliveryPoint(s, Q.pickupAreas?.[meta.sFile]) };
           }
         } catch {}
       }
       if (!shop) { const p = pkA(pool); shop = p ? { name: p.name + Q.shopSfx, x: p.x, z: p.z } : { name: QF.shopArea, x: P.x + 80, z: P.z + 60 }; }
       const nm = (manifest.namedBuildings || []).filter(b => { const d = Mh(b[0] - shop.x, b[1] - shop.z); return d >= 380 && d <= 1600; }), db = pkA(nm);
-      const dst = db ? { name: db[3], x: db[0], z: db[1] } : pkA(pool) || { name: QF.p1, x: shop.x + 420, z: shop.z + 240 };
-      return activate({ kind, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * 1.1), startedAt: performance.now() }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
+      const destTile = db && manifest.chunks?.[`${Mf(db[0] / 500)},${Mf(db[1] / 500)}`];
+      const dst = db ? { name: db[3], ...deliveryPoint(db, Q.pickupAreas?.[destTile?.sFile], db[3]) } : pkA(pool) || { name: QF.p1, x: shop.x + 420, z: shop.z + 240 };
+      return activate({ kind, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, toEntrance: dst.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * 1.1), startedAt: performance.now() }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
     }
     if (kind === QI[16]) {
       const stops = traffic?.graph?.busStops || []; let sA = stops[0], sB = stops[Mn(1, stops.length - 1)];

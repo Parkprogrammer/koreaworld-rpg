@@ -35091,7 +35091,10 @@
     "jinju-jinjuseong-chokseoknu": 32.75,
     "gangbyeon-techno-mart": 24,
     "asem-tower": 24.96,
-    "jeongdong-legation-tower": 49.03
+    "jeongdong-legation-tower": 49.03,
+    "sindorim-techno-mart": 14.3,
+    "dcube-city": 11.2,
+    "sogong-lotte": 46.26
   },
   "jumpSpots": [
     [
@@ -35208,6 +35211,27 @@
       126.97160815114974,
       37.567960117169896,
       0.233
+    ],
+    [
+      "신도림테크노마트",
+      null,
+      126.89083739449057,
+      37.50777985579089,
+      1.74275
+    ],
+    [
+      "디큐브시티 타워동",
+      null,
+      126.89013474443966,
+      37.50923095989184,
+      2.20367
+    ],
+    [
+      "롯데호텔 및 백화점 본관동",
+      null,
+      126.98111659296777,
+      37.5658150067598,
+      2.8786
     ]
   ],
   "avatarUi": {

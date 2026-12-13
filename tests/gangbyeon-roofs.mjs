@@ -13,7 +13,8 @@ const json = p => JSON.parse(fs.readFileSync('public/' + p));
 const file = p => new Uint8Array(fs.readFileSync('public/chunks/' + p + '.bin')).buffer;
 const id = 'gangbyeon-techno-mart', tower = 'jeongdong-legation-tower';
 const meta = json('data/landmarks-meta.json');
-meta.meta = meta.meta.filter(m => m.id === id || m.id === tower || m.id === 'asem-tower');
+const sindorim = 'sindorim-techno-mart', dcube = 'dcube-city', lotte = 'sogong-lotte';
+meta.meta = meta.meta.filter(m => [id, tower, 'asem-tower', sindorim, dcube, lotte].includes(m.id));
 const source = file('c_20_6'), manifest = json('chunks/manifest.json');
 const { buildings, roads } = decodeChunk(source);
 assert.equal(buildings.length, 200);
@@ -26,12 +27,33 @@ assert.equal(manifest.chunks['20,6'].s, 245);
 const sha = createHash('sha256').update(new Uint8Array(source)).digest('hex');
 assert.equal(json('data/arch-map/index.json').chunks['c_20_6.bin'].chunkSha256, sha);
 assert.equal(fs.readFileSync('public/data/arch-inst/20_6.bin').toString('hex', 16, 48), sha);
-const blocks = decodeHLOD(file('hlod')).filter(b => Math.hypot(b.cx - 10375, b.cz - 3401) < 100);
+const skyline = decodeHLOD(file('hlod'));
+const blocks = skyline.filter(b => Math.hypot(b.cx - 10375, b.cz - 3401) < 100);
 assert.equal(blocks.length, 1);
 assert.equal(blocks[0].h, 43.5);
 assert.ok(!json('data/tower-names.json').some(row =>
   row[7] === '테크노마트' && Math.hypot(row[0] - 10375, row[1] - 3401) < 100 ||
   row[7] === '아셈타워' && Math.hypot(row[0] - 7217, row[1] - 5942) < 60));
+
+// Only the low floors remain in the streamed buildings and the global HLOD.
+// Keep their real shop footprints and the architecture instance order intact.
+const arch = json('data/arch-map/index.json').chunks;
+for (const [key, index, n, h, x, z] of [
+  ['-16_13', 16, 28, 56, -7753, 6590], ['-16_12', 42, 119, 40, -7790, 6388],
+  ['0_0', 19, 67, 19, 307, 132], ['0_0', 17, 6, 56.5, 323, 187]
+]) {
+  const source = file('c_' + key), { buildings } = decodeChunk(source);
+  const b = buildings[index];
+  assert.equal(b.pts.length, n * 2);
+  assert.equal(b.h, h);
+  assert.ok(b.hEst);
+  assert.equal(manifest.chunks[key.replace('_', ',')].maxH, Math.round(Math.max(...buildings.map(b => b.h))));
+  const sha = createHash('sha256').update(new Uint8Array(source)).digest('hex');
+  assert.equal(arch['c_' + key + '.bin'].chunkSha256, sha);
+  assert.equal(fs.readFileSync('public/data/arch-inst/' + key + '.bin').toString('hex', 16, 48), sha);
+  assert.deepEqual(skyline.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1).map(b => b.h), [h]);
+}
+assert.ok(!json('data/tower-names.json').some(r => r[7] === '서부금융센터' && Math.hypot(r[0] + 7753, r[1] - 6590) < 100));
 
 const { fetch, document } = globalThis;
 globalThis.fetch = async () => Response.json(meta);
@@ -71,21 +93,37 @@ try {
     assert.equal(!!coll.push(p, .6, y), y < mall.y + 188.7, 'crown side at ' + y);
   }
   // Include neighbours with buildings that straddle tile boundaries.
-  for (const [i, j] of [[20, 7], [14, 11], [14, 12], [-2, -1], [-1, -1]]) {
+  for (const [i, j] of [[20, 7], [14, 11], [14, 12], [-2, -1], [-1, -1], [-16, 13], [-16, 12], [0, 0], [0, -1]]) {
     const a = Math.floor(i / 2), b = Math.floor(j / 2);
     const c = a + (i & 1 ? 1 : -1), d = b + (j & 1 ? 1 : -1);
     const neighbour = load(i, j, { demBuf: tile(a, b), extraDemBufs: [tile(c, b), tile(a, d), tile(c, d)] });
     coll.setChunk(i + ',' + j, neighbour.coll);
   }
+  for (const [key, x, z, h] of [
+    [sindorim, -7737, 6523, 181.72], [dcube, -7788, 6380, 189.48],
+    [dcube, -7831, 6428, 56.48], [lotte, 220, 136, 138], [lotte, 300, 120, 130],
+    [lotte, 292, 120, 135], [lotte, 346, 145, 56.5]
+  ]) {
+    const model = lm.get(key);
+    assert.equal(roof(x, z), model.y + h, key + ' roof at ' + [x, z] + ' was ' + roof(x, z));
+    assert.ok(!coll.push({ x, z }, .35, model.y + h + .5), key + ' on roof');
+    assert.ok(coll.push({ x, z }, .35, model.y + h - .5), key + ' wall');
+    model.farMesh.geometry.computeBoundingBox();
+    assert.ok(model.farMesh.geometry.boundingBox.max.y >= model.h - 6, key + ' far silhouette');
+  }
   const { jumpSpots } = json('data/world-static.json');
   const origin = manifest.origin;
-  for (const [name, model] of [['강변테크노마트', mall], ['아셈타워', lm.get('asem-tower')], ['서울 구 러시아 공사관', spire]]) {
+  for (const [name, model, target] of [
+    ['강변테크노마트', mall, [10375, 3477]], ['아셈타워', lm.get('asem-tower')], ['서울 구 러시아 공사관', spire],
+    ['신도림테크노마트', lm.get(sindorim), [-7737, 6523]], ['디큐브시티 타워동', lm.get(dcube), [-7787, 6379]],
+    ['롯데호텔 및 백화점 본관동', lm.get(lotte), [261, 128]]
+  ]) {
     const pins = jumpSpots.filter(s => s[0] === name);
     assert.equal(pins.length, 1, name);
     const [, , lon, lat, yaw] = pins[0];
     const x = (lon - origin.lon) * origin.kx, z = (origin.lat - lat) * origin.kz;
     assert.ok(Math.hypot(x - model.x, z - model.z) < 100, name + ' close enough to see');
-    const aim = model === mall ? [10375, 3477] : [model.x, model.z];
+    const aim = target || [model.x, model.z];
     assert.ok(Math.abs(Math.atan2(x - aim[0], z - aim[1]) - yaw) < .01, name + ' facing entrance');
     for (const r of [0, 1.5, 3, 4]) for (let k = 0; k < (r ? 16 : 1); k++) {
       const p = { x: x + r * Math.cos(k * Math.PI / 8), z: z + r * Math.sin(k * Math.PI / 8) };
