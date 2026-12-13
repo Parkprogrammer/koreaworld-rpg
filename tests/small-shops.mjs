@@ -205,7 +205,7 @@ console.log('small-shops OK');
 // 세무, 법무, 노무, 변호사 사무소(pro): 평일 9~18시, 이름에 맞는 안내(J.proAdvice)
 {
   delete globalThis.__game;
-  for (const n of ['OO세무회계', 'OO법무사사무소', 'OO노무법인', '법무법인OO']) assert.equal(kindOf(n), 'pro', n);
+  for (const n of ['OO세무회계', 'OO법무사사무소', 'OO노무법인', '법무법인OO', 'C&S세무법인', '마포세무서']) assert.equal(kindOf(n), 'pro', n);
   assert.equal(hoursFor('pro', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
   const pick = n => J.proAdvice.rows.find(([w]) => new RegExp(w).test(n))?.[1];
   assert.equal(pick('OO세무회계'), 'proTax'); assert.equal(pick('OO법무사사무소'), 'proReg'); assert.equal(pick('OO노무법인'), 'proLabor'); assert.equal(pick('법무법인OO'), 'proLaw');
