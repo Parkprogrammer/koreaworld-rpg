@@ -36,8 +36,13 @@ export const wetWx = (m = globalThis.__game?.weather?.mode, cover = globalThis._
 // heat: at 35 C or more, outdoor work stops from 14:00 to 17:00 (고용노동부 폭염 대응 지침: 폭염경보 수준이면 14~17시 옥외작업 중지 권고).
 // Temperature: the feels-like weather.feelsC (the guideline reads 체감온도; the game-hour tempC plus the live apparent minus air gap), else
 // weather.liveData.tempC (live, moved to the game hour, or the normal estimate)
-export const HEAT_STOP = { c: 35, h: [14, 17] };
-export const heatStop = (h, t = globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC) => t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1];
+// 체감 38 C or more (폭염중대경보, 2026 신설): all outdoor work stops except emergencies (고용노동부 2026-05 발표).
+// Cold (한파주의보 수준, 체감 -12 C or less): construction and street-cleaning crews start at 09:00 instead of 06:00 (고용노동부 한파 대책
+// 2025-11: 작업시간대 06시 -> 09시 조정), so no site trucks or road works before COLD_SHIFT.h (the current temperature stands in for the
+// warning, ESTIMATED)
+export const HEAT_STOP = { c: 35, h: [14, 17], all: 38 }, COLD_SHIFT = { c: -12, h: 9 };
+const feels = () => globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC;
+export const heatStop = (h, t = feels()) => t >= HEAT_STOP.all || t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1] || t <= COLD_SHIFT.c && h < COLD_SHIFT.h;
 export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만
