@@ -33,4 +33,7 @@ assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != n
 // 8. 열대야: 실황 6~9월 밤 25도 이상
 assert.match(src, /else if \(live && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h < 6\) && c >= 25\) k = 'wxTrop';/);
 { const t = find('wxTrop'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.doesNotMatch(t.join(' '), /한강/); }
+// 9. 실황 강한 비, 많은 눈: 실제 값 글, 놀이 비, 눈은 예전 글. 같은 줄의 뿌연 날 분기가 살아 있어야 함
+assert.match(src, /k = live && L\.precipMm >= 15 \? 'wxRainL' : 'wxRain'; else if \(mode === 'snow'\) k = live && L\.snowCm >= 1 \? 'wxSnowL' : 'wxSnow'; \/\*[^*]*\*\/ else if \(mode === 'haze'\)/);
+for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k); assert.match(t[1], /지금 \{s\}/); }
 console.log('news-live-wind OK');
