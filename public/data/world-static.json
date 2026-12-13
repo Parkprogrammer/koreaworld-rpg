@@ -32983,6 +32983,28 @@
       "exclusionRadius": 42,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "busan-station-ktx",
+      "name": "부산역 KTX 역사",
+      "gu": "부산 동구",
+      "lat": 35.1152,
+      "lon": 129.0422,
+      "h": 28,
+      "exclusionRadius": 48,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "daejeon-korail-towers",
+      "name": "대전역 철도기관사옥",
+      "gu": "대전 동구",
+      "lat": 36.3324,
+      "lon": 127.4345,
+      "h": 150,
+      "exclusionRadius": 46,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33684,7 +33706,9 @@
     "posco-tower-songdo": 5,
     "songdo-tri-bowl": 4,
     "busan-cinema-center": 5,
-    "gwangju-acc": 52
+    "gwangju-acc": 52,
+    "busan-station-ktx": 5,
+    "daejeon-korail-towers": 65
   },
   "jumpSpots": [
     [
