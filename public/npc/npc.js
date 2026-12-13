@@ -13,7 +13,8 @@ import {
 } from './core.js';
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
-import { breakNow, lunarPhase } from '../lib/kr-holidays.js';
+import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
+import { suneungPlan } from './suneung-plan.js';
 import { pedestrianFlow, pedestrianLink, pedestrianRoute } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
@@ -928,11 +929,12 @@ export function createNpcManager(
     }
   }
   // 쉬는 날(토, 일, 공휴일, 대체공휴일)에는 굽힌 휴일 계획(routines.json plansRest)을 쓴다. 날이 바뀌면 다시 고른다 (__game.weekday로 고정 가능)
-  let restOn = null, restT = 0;
+  let restOn = null, snOn = false, restT = 0;
   function restSync(force) {
-    const wd = weekday(), on = wd === 0 || wd === 6;
-    if (!force && on === restOn) return;
-    restOn = on; for (const c of citizens) if (c.planW) c.plan = on && c.planR || c.planW;
+    // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
+    const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
+    if (!force && on === restOn && sn === snOn) return;
+    restOn = on; snOn = sn; for (const c of citizens) if (c.planW) c.plan = on ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
   }
   function update(dt, playerPos, tod = NK[24], wMode = NK[25]) {
     if (disposed || !ready || !slots.size) return;
