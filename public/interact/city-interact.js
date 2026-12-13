@@ -299,14 +299,46 @@ export async function createCityInteract(g) {
     const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z, done = () => { if (inside === r) effect('eat', c.icon); };
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
   }
+  // 혼자 사는 시민의 일과 묶음은 자정에 바뀐다. 멀티나 고정 시각에서는
+  // 현실의 한국 날짜를 쓰고, 창을 다시 열어도 오늘 일한 시민을 기억한다.
+  const shifts = new WeakSet(), payKey = 'seoulworld-rpg.workday.v1';
+  let paidToday;
+  function shift() {
+    const life = g.npc?.()?.life;
+    if (life?.done && globalThis.__game?.hour == null)
+      return {life,day:life.done,paid:shifts.has(life.done),record:() => shifts.add(life.done)};
+    const day = Math.floor((Date.now() + 9 * 36e5) / 864e5), id = life?.n?.uuid || 'me';
+    if (paidToday?.day !== day) paidToday = {day,ids:[]};
+    try {
+      const saved = JSON.parse(localStorage.getItem(payKey));
+      if (saved?.day === day && Array.isArray(saved.ids)) paidToday = saved;
+    } catch {}
+    return {life,day,paid:paidToday.ids.includes(id),record:() => {
+      paidToday.ids.push(id);
+      try { localStorage.setItem(payKey,JSON.stringify(paidToday)); } catch {}
+    }};
+  }
   // 인력사무소(J.dayLabor): 새벽에 일감을 받아 현장에서 하루 일하면 노임에서 소개 수수료와 고용보험을 떼고 지갑에, 시계는 일 끝 시각으로
   const dayLabor = (c, link) => {
-    const L = J.dayLabor, h = hourNow(), age = +g.npc?.()?.life?.n?.age, wx = g.weather?.()?.mode;
+    const L = J.dayLabor, offer = shift();
     const f = Math.round(L.wage * L.fee), e = Math.round(L.wage * L.ei), n = Math.floor((L.wage - f - e) / 10) * 10;
-    const why = age >= 0 && age < L.minAge ? T.jobsMinor : /rain|storm|snow/.test(wx || '') ? T.jobsRain : !(h >= L.h[0] && h < L.h[1]) ? T.jobsEarly : null;
+    const reason = (work,h) => {
+      const age = +work.life?.n?.age;
+      if (work.paid) return T.jobsPaid;
+      if (age >= 0 && age < L.minAge) return T.jobsMinor;
+      if (/rain|storm|snow/.test(g.weather?.()?.mode || '')) return T.jobsRain;
+      return h >= L.h[0] && h < L.h[1] ? null : T.jobsEarly;
+    };
+    const why = reason(offer,hourNow());
     const rows = [[T.jobsAsk, null, () => { g.toast(why || T.jobsEarly); return true; }]];
     if (!why) rows.push([fmt(globalThis.__i18n?.tr?.(T.jobsGo) ?? T.jobsGo, { n: n.toLocaleString() }), null, async () => {
-      const q = await g.quests(); q.addWon?.(n); g.npc?.()?.advClock?.(Math.round((L.back - h) * 60));
+      const q = await g.quests(), work = shift(), h = hourNow();
+      if (work.life !== offer.life || work.day !== offer.day) return true;
+      const blocked = reason(work,h);
+      if (blocked) { g.toast(blocked); return true; }
+      if (!q?.addWon || q.addWon(n) === false) { g.toast(T.jobsRetry); return true; }
+      work.record();
+      g.npc?.()?.advClock?.(Math.round((L.back - h) * 60));
       g.toast(fmt(globalThis.__i18n?.tr?.(T.jobsDone) ?? T.jobsDone, { n: n.toLocaleString(), w: L.wage.toLocaleString(), f: f.toLocaleString(), e: e.toLocaleString() })); return true;
     }]);
     return show(c.icon + ' ' + c.name, '', rows, link);
