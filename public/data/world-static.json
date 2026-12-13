@@ -32895,6 +32895,28 @@
       ],
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "busan-bifc",
+      "name": "부산국제금융센터",
+      "gu": "부산 남구",
+      "lat": 35.1476,
+      "lon": 129.0653,
+      "h": 289,
+      "exclusionRadius": 26,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "haeundae-lct",
+      "name": "해운대 엘시티 랜드마크타워",
+      "gu": "부산 해운대구",
+      "lat": 35.1613,
+      "lon": 129.1695,
+      "h": 411.6,
+      "exclusionRadius": 28,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -33588,7 +33610,9 @@
     "palace-hanok-bukchon-1": 60.4,
     "palace-hanok-bukchon-2": 58.33,
     "palace-hanok-bukchon-3": 50.59,
-    "palace-hanok-bukchon-4": 41.62
+    "palace-hanok-bukchon-4": 41.62,
+    "busan-bifc": 5,
+    "haeundae-lct": 6
   },
   "jumpSpots": [
     [
