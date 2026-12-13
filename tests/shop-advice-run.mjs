@@ -31,6 +31,21 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'realty', name: '역삼
 assert.equal(await press({ sk: 'acad', name: 'OO수학학원', cat: 3, icon: '✏️' }), J.t.acadCost);
 assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋' }), J.t.dojoCost);
 assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '🧳' }), J.t.travelCost);
+// 상담형 새 가게(수요일 14시): 누르면 그 가게 안내 한 줄
+for (const [sk, name, cat] of [['pcfix', 'OO컴퓨터수리', 4], ['interior', 'OO인테리어', 5], ['furn', 'OO가구', 1], ['elec', 'OO전자', 1], ['counsel', 'OO심리상담센터', 2], ['aid', 'OO보청기', 1], ['rentcar', 'OO렌트카', 5]])
+  assert.equal(await press({ sk, name, cat, icon: '🏪' }), J.t[sk + 'Cost'], sk);
+for (const [name, key] of [['OO건축사사무소', 'proArch'], ['OO행정사사무소', 'proAdmin'], ['OO특허사무소', 'proPatent']])
+  assert.equal(await press({ sk: 'pro', name, cat: 5, icon: '💼' }), J.t[key], name);
+// 물건 파는 새 가게: 메뉴 줄이 보임(인쇄소, 열쇠, 오토바이, 전자담배), 전자담배는 만 19세 미만에게 안 팜
+for (const [sk, name, menu] of [['print', 'OO인쇄', 'print'], ['key', 'OO열쇠', 'key'], ['cycle', 'OO오토바이', 'moto'], ['vape', 'OO전자담배', 'vape']]) {
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk, name, cat: 1, icon: '🏪', inRoom: true });
+  const txt = all('ci-row').map(r => r.children[0].textContent).join(' | ');
+  for (const [n] of J.menu[menu]) assert.ok(txt.includes(n), sk + ' ' + n);
+}
+{ const w0 = worker; worker = { life: { n: { age: 16 } } };
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'vape', name: 'OO전자담배', cat: 1, icon: '🏪', inRoom: true });
+  assert.ok(!all('ci-row').some(r => r.children[0].textContent.includes(J.menu.vape[0][0])), '청소년');
+  worker = w0; }
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'mobile', name: 'OO모바일', cat: 1, icon: '📱', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.mobileAsk).onclick(); assert.equal(toasts.at(-1), J.t.mobileTip);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'cycle', name: 'OO자전거', cat: 1, icon: '🚲', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.cycleAsk).onclick(); assert.equal(toasts.at(-1), J.t.cycleTip);
 await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'car', name: 'OO카센터', cat: 4, icon: '🔧', inRoom: true }); await all('ci-row').find(r => r.children[0].textContent === J.t.carAsk).onclick(); assert.equal(toasts.at(-1), J.t.carTip);

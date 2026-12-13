@@ -119,7 +119,7 @@ console.log('small-shops OK');
   for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
   for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid' \|\| k === 'rentcar'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -166,7 +166,7 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid' \|\| k === 'rentcar'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
@@ -250,6 +250,54 @@ console.log('small-shops OK');
   assert.ok(J.menu.vape.every(([n]) => en[n]) && en[J.t.minorVape] && en[J.near.vape] && J.notFood.includes('vape'));
   console.log('small-shops vape OK');
 }
+
+// 안마원(anma, 의료법 82조 시각장애인 안마사): 매일 10~22시(추정). 정신건강의학과, 마취통증의학과, 의료원은 병원
+{
+  for (const n of ['튼튼안마원', '해동힐링안마원', 'OO안마시술소']) assert.equal(kindOf(n), 'anma', n);
+  for (const n of ['세종신경정신과', '발산마곡올바른마취통증', '서울특별시서울의료원']) assert.equal(kindOf(n), 'hosp', n);
+  assert.deepEqual(hoursFor('anma', J, Date.UTC(2026, 11, 20, 3)), [10, 22]);
+  assert.match(J.anmaShop.note, /의료법 82조/);
+  assert.ok(J.menu.anma.every(([n]) => en[n]) && en[J.near.anma] && en[J.shop.find(r => r[0] === 'anma')[3]] && J.notFood.includes('anma'));
+  console.log('small-shops anma OK');
+}
+
+// 상담센터(counsel): 심리상담, 아동 발달, 언어치료. 평일 10~20, 토 10~17시, 일 공휴일 쉼(추정). 바우처와 109 안내
+{
+  for (const n of ['화인심리상담센터', '하늘발달상담센터', 'OO언어치료실']) assert.equal(kindOf(n), 'counsel', n);
+  for (const n of ['부동산분쟁상담센터', '깊은생각상담센터학원', '인정영양상담센터']) assert.notEqual(kindOf(n), 'counsel', n);
+  assert.deepEqual(hoursFor('counsel', J, Date.UTC(2026, 11, 19, 3)), [10, 17], '토요일');
+  assert.equal(hoursFor('counsel', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.match(J.t.counselCost, /109/); assert.ok(en[J.t.counselCost] && en[J.t.counselAsk] && en[J.near.counsel] && en[J.shop.find(r => r[0] === 'counsel')[3]] && J.notFood.includes('counsel'));
+  console.log('small-shops counsel OK');
+}
+
+// 의료기, 보청기 가게(aid): 평일 9~18, 토 9~13시, 일 공휴일 쉼(추정). 보청기 건강보험 기준액 131만 원, 90 %, 5년
+{
+  for (const n of ['남일의료기', '닥터오의료기기보청기', 'OO보청기 센터']) assert.equal(kindOf(n), 'aid', n);
+  assert.deepEqual(hoursFor('aid', J, Date.UTC(2026, 11, 19, 3)), [9, 13], '토요일');
+  assert.equal(hoursFor('aid', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.match(J.t.aidCost, /131만 원/); assert.ok(en[J.t.aidCost] && en[J.t.aidAsk] && en[J.near.aid] && en[J.shop.find(r => r[0] === 'aid')[3]] && J.notFood.includes('aid'));
+  console.log('small-shops aid OK');
+}
+
+// 인쇄소, 복사집(print): 평일 9~19, 토 10~15시, 일 공휴일 쉼(추정). 'OO복사'로 끝나는 절 이름은 뺌
+{
+  for (const n of ['정문인쇄', '송파복사집', '실사출력센터']) assert.equal(kindOf(n), 'print', n);
+  for (const n of ['경복사', '한국실사출력인쇄공업협']) assert.notEqual(kindOf(n), 'print', n);
+  assert.deepEqual(hoursFor('print', J, Date.UTC(2026, 11, 19, 3)), [10, 15], '토요일');
+  assert.equal(hoursFor('print', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.ok(J.menu.print.every(([n]) => en[n]) && en[J.near.print] && en[J.shop.find(r => r[0] === 'print')[3]] && J.notFood.includes('print'));
+  console.log('small-shops print OK');
+}
+
+// 렌터카 업체(rentcar): 매일 8~20시(추정), 상담형(등록 업체, 약관 보험, 소비자원)
+{
+  for (const n of ['포세이돈렌트카', '한강렌터카', '초이스렌트카천호영업소']) assert.equal(kindOf(n), 'rentcar', n);
+  assert.notEqual(kindOf('청호나이스렌탈'), 'rentcar');
+  assert.deepEqual(hoursFor('rentcar', J, Date.UTC(2026, 11, 20, 3)), [8, 20]);
+  assert.match(J.t.rentcarCost, /28조/); assert.ok(en[J.t.rentcarCost] && en[J.t.rentcarAsk] && en[J.near.rentcar] && en[J.shop.find(r => r[0] === 'rentcar')[3]] && J.notFood.includes('rentcar'));
+  console.log('small-shops rentcar OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
@@ -279,7 +327,9 @@ console.log('small-shops OK');
   assert.equal(hoursFor('pro', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
   const pick = n => J.proAdvice.rows.find(([w]) => new RegExp(w).test(n))?.[1];
   assert.equal(pick('OO세무회계'), 'proTax'); assert.equal(pick('OO법무사사무소'), 'proReg'); assert.equal(pick('OO노무법인'), 'proLabor'); assert.equal(pick('법무법인OO'), 'proLaw');
-  for (const k of ['proTax', 'proReg', 'proLabor', 'proLaw']) assert.ok(en[J.t[k]], k);
+  for (const n of ['OO건축사사무소', 'OO행정사사무소', 'OO특허법률사무소']) assert.equal(kindOf(n), 'pro', n);
+  assert.equal(pick('OO건축사사무소'), 'proArch'); assert.equal(pick('OO행정사사무소'), 'proAdmin'); assert.equal(pick('OO특허법률사무소'), 'proPatent');
+  for (const k of ['proTax', 'proReg', 'proLabor', 'proLaw', 'proArch', 'proAdmin', 'proPatent']) assert.ok(en[J.t[k]], k);
   console.log('small-shops pro OK');
 }
 // 사진관(photo 안의 studio): 이름의 사진관, 스튜디오. 생활 서비스(cat 4) 'OO스튜디오'는 J.byCat으로 사진관. 증명, 여권 사진, 평일 10~20 토 10~18 일 쉼
