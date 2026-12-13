@@ -6,6 +6,7 @@ const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, at
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
 const SHADE_MONTHS = [5, 9], shadeOn = m => m >= SHADE_MONTHS[0] && m <= SHADE_MONTHS[1];
+const SHADE_WIND = 7, shadeWindy = W => W?.mode === 'storm' || !!W?.liveOn && W.liveData?.windSpeedMs >= SHADE_WIND;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const d2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
 const segD = (x, z, a, b, c, d) => {
@@ -277,8 +278,10 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
       }
       // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 접어 둠: 접힌 모습 모델이 없어 접은 철엔 숨김(단순화, 기둥 충돌은 그대로). __game.month(1~12)로 고정 가능
-      const gm = globalThis.__game?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
-      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shadeOn(gm))));
+      // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
+      const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
+      const shOpen = shadeOn(gm) && !shadeWindy(W);
+      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shOpen)));
       coll.propObstacles = low ? null : obstacles;
     },
     dispose() {

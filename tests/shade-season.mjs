@@ -8,8 +8,15 @@ const shadeOn = new Function(line.replace(/^const /, 'const ') + '\nreturn shade
 for (let m = 1; m <= 12; m++) assert.equal(shadeOn(m), m >= 5 && m <= 9, `달 ${m}`);
 // 매 프레임 보임 설정에서 그늘막 메시만 철을 봄
 assert.match(src, /shI = meta\.files\.indexOf\('seoul-crosswalk-shade'\)/);
-assert.match(src, /m\.visible = !low && m\.count > 0 && \(i != shI \|\| shadeOn\(gm\)\)/);
-assert.match(src, /__game\?\.month \?\? new Date\(Date\.now\(\) \+ 9 \* 36e5\)\.getUTCMonth\(\) \+ 1/);
+assert.match(src, /m\.visible = !low && m\.count > 0 && \(i != shI \|\| shOpen\)/);
+assert.match(src, /shOpen = shadeOn\(gm\) && !shadeWindy\(W\)/);
+const wl = src.match(/^const SHADE_WIND = .*$/m)?.[0];
+const shadeWindy = new Function(wl + '\nreturn shadeWindy;')();
+assert.ok(!shadeWindy({ mode: 'clear', liveOn: true, liveData: { windSpeedMs: 4 } }), '약한 바람은 폄');
+assert.ok(shadeWindy({ mode: 'clear', liveOn: true, liveData: { windSpeedMs: 9 } }), '센 바람은 접음');
+assert.ok(!shadeWindy({ mode: 'clear', liveOn: false, liveData: { windSpeedMs: 9 } }), '실황 아닐 땐 기본 풍속값을 안 봄');
+assert.ok(shadeWindy({ mode: 'storm' }) && !shadeWindy(undefined), '고른 폭풍');
+assert.match(src, /G\?\.month \?\? new Date\(Date\.now\(\) \+ 9 \* 36e5\)\.getUTCMonth\(\) \+ 1/);
 // 상호작용은 보이는 메시만 고르므로 접힌 철엔 그늘막 쉬기가 없음
 const ci = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
 assert.match(ci, /if \(!m\?\.visible \|\| !m\.count\) continue;/);
