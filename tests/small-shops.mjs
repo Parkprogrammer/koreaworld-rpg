@@ -192,6 +192,16 @@ console.log('small-shops OK');
   assert.ok(J.notFood.includes('interior'));
   console.log('small-shops interior OK');
 }
+
+// 오토바이 가게: 간판 분류는 자전거 가게(cycle), 시간과 메뉴는 moto (매일 9~19시, 명절 당일 쉼, 추정)
+{
+  for (const n of ['에이스오토바이', '두바퀴모터사이클', '푸조스쿠터강북']) { assert.equal(kindOf(n), 'cycle', n); assert.equal(subKind('cycle', J, n), 'moto', n); }
+  assert.equal(subKind('cycle', J, '삼천리자전거'), 'cycle');
+  assert.deepEqual(hoursFor('cycle', J, Date.UTC(2026, 11, 16, 3), '대성오토바이'), [9, 19], '수요일');
+  assert.deepEqual(hoursFor('cycle', J, Date.UTC(2026, 11, 20, 3), '대성오토바이'), [9, 19], '일요일'); assert.equal(J.openDay.lunar.moto, null);
+  assert.ok(J.menu.moto.length >= 2 && J.menu.moto.every(([n]) => en[n]));
+  console.log('small-shops moto OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
