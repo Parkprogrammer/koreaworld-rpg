@@ -16,7 +16,7 @@ let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; 
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
 let SA = null; import(/* @vite-ignore */ U('lib/safety-alerts.js')).then(m => { SA = m; }, () => {});
 // 깃든 몸의 다음 월급날(lib/kr-holidays.js daysToPay)과 이번 달 실수령(god/body.js monthOf, 모형 추정)
-let HD = null, BD = null; import(/* @vite-ignore */ U('lib/kr-holidays.js')).then(m => { HD = m; }, () => {}); import(/* @vite-ignore */ U('god/body.js')).then(m => { BD = m; }, () => {});
+let HD = null, BD = null, lastPay = null; import(/* @vite-ignore */ U('lib/kr-holidays.js')).then(m => { HD = m; }, () => {}); import(/* @vite-ignore */ U('god/body.js')).then(m => { BD = m; }, () => {});
 const hm = h => String(F(h)).padStart(2, '0') + ':' + String(F((h % 1) * 60)).padStart(2, '0');
 const KEY = 'seoulworld-rpg.phone.v1', $ = id => D.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
@@ -789,6 +789,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (Date.now() > sv.nextF) { sv.nextF = Date.now() + (72e4 + Math.random() * 78e4); save(); famText(); }
     if (tk % 100 === 0) achCheck();
     if (tk % 300 === 50) kpRec(0); /* 지난달 K-패스 환급: 다음 달에 타지 않아도 들어온다 */
+    if (tk % 300 === 50 && BD && HD && data.q) { /* 깃든 채로 월급날(lib/kr-holidays.js isPayDay)을 맞으면 그날 한 번 월급(실수령에서 저축 몫 뺀 것, 2월은 연말정산 포함)이 지갑에. 떠나 있던 사이는 body.js settleWallet이 맡음 */
+      const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, day = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);
+      const crossed = lastPay?.u === me?.uuid && lastPay.day !== day; lastPay = me?.uuid ? { u: me.uuid, day } : null; /* 깃든 채로 자정을 넘긴 그 순간만 (새로 깃든 몸, 돌아온 몸은 walletOf, settleWallet이 이미 셈) */
+      if (crossed && HD.isPayDay() && (sv.paid ||= {})[me.uuid] !== day) { const mo = BD.monthOf(me, Date.now()); sv.paid[me.uuid] = day; save(); if (mo.gross > 0) { const v = R((mo.net - mo.save + (mo.ye || 0)) / 100) * 100; if (v > 0 && data.q.addWon(v) !== false) { msg(T.payFrom, f('payIn', { v: won(v), n: won(R(mo.net / 100) * 100), s: won(R(mo.save / 100) * 100) })); toast(T.payT); } } }
+    }
     if (tk % 300 === 50) { /* 12월인데 올해 국가건강검진(city-interact J.checkup, 병원 메뉴)을 안 받은 대상자면 안내 문자 한 번 (연말 검진 몰림) */
       const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, d = new Date(Date.now() + 9 * 36e5), y = d.getUTCFullYear(), a = +me?.age, ck = ldJ('seoulworld-rpg.checkup.v1', {}) || {};
       if (d.getUTCMonth() === 11 && a >= 20 && (y - a) % 2 === y % 2 && ck[me.uuid] !== y && (sv.ckN ||= {})[me.uuid] !== y) { sv.ckN[me.uuid] = y; msg(T.ckFrom, T.ckRemind); save(); }

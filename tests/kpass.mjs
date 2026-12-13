@@ -76,3 +76,10 @@ console.log('kpass ok');
   assert.ok(JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t.payNext);
   console.log('pay next ok');
 }
+{
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.match(ph, /const crossed = lastPay\?\.u === me\?\.uuid && lastPay\.day !== day;/);
+  assert.match(ph, /if \(crossed && HD\.isPayDay\(\) && \(sv\.paid \|\|= \{\}\)\[me\.uuid\] !== day\)/);
+  assert.match(ph, /const v = R\(\(mo\.net - mo\.save \+ \(mo\.ye \|\| 0\)\) \/ 100\) \* 100;/);
+  console.log('payday live ok');
+}
