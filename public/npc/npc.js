@@ -1,3 +1,4 @@
+import { streetIntroduction } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, introduceNeighbour, localPair } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
@@ -1154,8 +1155,14 @@ export function createNpcManager(
           if (!dd[3]) { dd[3] = 1; svJ(deedKey, deeds); } a.gm = simT + 5; a.gl = fmtTpl(dl[a.hs0 % dl.length], [dd[1]]);
           if (dd[0] === 'x' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); } else { a.wv = 2.2; pAff.set(u, min(1, max(af, .12) + .02)); }
         } else {
+        const history = social.journal.recall(u), tip = history?.tip;
+        const pending = tip && !history.visits && !tip.noticed && tip.place === curGu && tip.until > now;
+        // Let a conversation finish before the first wave. Reuse the existing proximity timer.
+        if (pending && (open || nc || hl)) a.gw = simT + 3;
         const rm = rep[curGu], rk = rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
-        if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
+        if (pending && !open && !nc && !hl && social.journal.apply({type:'notice',id:u,place:curGu,at:now})) {
+          a.wv = 2.2; a.gm = simT + 5; a.gl = streetIntroduction(tip);
+        } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
         else if (af > .1 || cm?.length) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
         }
       }

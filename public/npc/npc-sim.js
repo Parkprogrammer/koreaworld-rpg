@@ -2,6 +2,7 @@
 // 전국 표본의 일과는 워커가 계산한다. 주변 사람만 상세 객체로 만든다.
 // 서버 모드, 동기 시험, 자료 로드 실패와 기존 연구 상황판에는 이전 인구 모형을 유지한다.
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm } from './citizen-sim.js';
+import { censusTie } from './citizen-ties.js';
 import { planOutings } from './daily-life.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
 // 시민 일과에 학교 방학 달력 (day = 올해 day-of-year, 아래 prep): 방학인 날 학생과 아이는 등교하지 않는다
@@ -381,13 +382,7 @@ export function create(capBuf, o = {}) {
   const kidR = ro => ro === ROLE.STUDENT || ro === ROLE.CHILD;
   function tie(p, q) {
     const a = p.agent, b = q.agent;
-    if (p.pop === 'census' || q.pop === 'census') {
-      if (p.pop !== q.pop || a === b) return 0;
-      if (p.household_id === q.household_id) return 'fam';
-      if (p.school_id && p.school_id === q.school_id) return 'sch';
-      if (p.workplace_id && p.workplace_id === q.workplace_id) return 'cow';
-      return p.home_building_id === q.home_building_id ? 'nb' : 0;
-    }
+    if (p.pop === 'census' || q.pop === 'census') return censusTie(p,q);
     if (p.nsim || q.nsim) return p.nsim && q.nsim && a === b && p.replica >> 1 === q.replica >> 1 ? 'fam' : 0; // [NSIM] 서버 시민은 집, 일터를 모른다: 가족만
     if ((p.pop || '') !== (q.pop || '') || (p.pop || '') !== (P?.tag || '')) return 0; // 서울 시민과 다른 지역 시민은 서로 모른다
     if (a === b && p.replica >> 1 === q.replica >> 1) return 'fam';

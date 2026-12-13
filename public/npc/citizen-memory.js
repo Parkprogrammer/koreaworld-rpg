@@ -1,3 +1,4 @@
+import { introductionTie, tipKind } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
 export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
@@ -48,7 +49,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
       if (valid(k?.place) && Number.isFinite(k.at) && k.until === k.at + TTL)
         row.kindness = { place:brief(k.place), at:k.at, until:k.until, ready:Number.isFinite(k.ready) ? k.ready : 0 };
       if (valid(tip?.via) && valid(tip.from) && valid(tip.place) && Number.isFinite(tip.at) && Number.isFinite(tip.until))
-        row.tip = { place:brief(tip.place), via:brief(tip.via), from:tip.from, at:tip.at, until:tip.until };
+        row.tip = { place:brief(tip.place), via:brief(tip.via), from:tip.from, at:tip.at, until:tip.until, tie:tipKind(tip.tie), noticed:tip.noticed === true };
       retain(row);
       for (const r of news) if (!latest || r.until > latest.until) latest = r;
     }
@@ -61,7 +62,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, tie }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
     if (type === 'talk') {
@@ -76,11 +77,17 @@ export function citizenMemory(snapshot, changed = () => {}) {
       save(id,{ ...patch, previous:previous || '', visits:(p?.visits || 0) + Number(visit), last:at, place:brief(place) });
       return null;
     }
+    if (type === 'notice') {
+      const tip = p?.tip;
+      if (!tip || p.visits || tip.noticed || tip.place !== place || at < tip.at || at >= tip.until) return null;
+      save(id,{tip:{...tip,noticed:true}});
+      return tip;
+    }
     if (type === 'introduce') {
       if (!valid(to) || id === to || !valid(name) || !ready(id,place,at)) return null;
       const listener = people.get(to);
       if (listener?.visits || listener?.tip?.until > at) return null;
-      const tip = { place, via:brief(name), from:id, at, until:p.kindness.until };
+      const tip = { place, via:brief(name), from:id, at, until:p.kindness.until, tie:tipKind(tie), noticed:false };
       const {kindness, ...source} = p;
       retain(source);
       save(to,{ tip });
@@ -122,8 +129,10 @@ export function exchangeNews(memory, a, b, at) {
 export function introduceNeighbour(memory, a, b, place, at) {
   if (!place || !a || !b) return;
   const speaker = memory.ready(a.uuid,place,at) ? a : memory.ready(b.uuid,place,at) ? b : null;
-  if (speaker) return memory.apply({type:'introduce',id:speaker.uuid,to:speaker === a ? b.uuid : a.uuid,
-    name:speaker.displayName,place,at});
+  if (!speaker) return;
+  const listener = speaker === a ? b : a;
+  return memory.apply({type:'introduce',id:speaker.uuid,to:listener.uuid,
+    name:speaker.displayName,place,at,tie:introductionTie(speaker,listener)});
 }
 
 // One linear pass for a speaker and one for a listener, only on a social tick.
@@ -132,15 +141,22 @@ export function localPair(memory, actors, place, at, range) {
   const free = a => !a.ab && a.npc && !(a.talkT > 0) && a.activity !== 'home_rest';
   const speaker = actors.find(a => free(a) && memory.ready(a.npc.uuid,place,at));
   if (!speaker) return null;
-  let best, limit = range * range;
+  let best, priority = -1, distance = Infinity;
+  const limit = range * range;
   for (const a of actors) {
     if (!free(a) || a.npc.uuid === speaker.npc.uuid) continue;
     const d = (speaker.x-a.x)**2 + (speaker.z-a.z)**2;
     if (!(d <= limit)) continue;
     const p = memory.recall(a.npc.uuid);
     if (p?.visits || p?.tip?.until > at) continue;
+    // Only compare ties after the distance check. A close connection beats a
+    // stranger, but never extends the meeting radius or overrides a cooldown.
+    const tie = introductionTie(speaker.npc,a.npc);
+    const score = tie === 'fam' ? 3 : tie === 'colleague' || tie === 'friend' ? 2 : tie === 'nb' ? 0 : 1;
+    if (score < priority || (score === priority && d >= distance)) continue;
     best = a;
-    limit = d;
+    priority = score;
+    distance = d;
   }
   return best ? [speaker,best] : null;
 }
