@@ -2,6 +2,7 @@ import { hypot } from '../lib/hyp.js';
 import { cultureDay, dayType, hoursFor, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
+import { ageFareOf } from '../lib/age-fare.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
@@ -31,13 +32,9 @@ export async function createCityInteract(g) {
   // 나이별 교통카드 요금 (J.fare.age): 깃든 시민의 나이로 어린이(6~12), 청소년(13~18), 만 65세 이상 도시철도 무임(노인복지법), 만 6세 미만 무료.
   //   깃들지 않은 나의 캐릭터는 어른 요금. 돌려줌 { n, say } 또는 null(어른 요금)
   const ageFare = kind => {
-    const a = +g.npc?.()?.life?.n?.age, A = J.fare.age;
-    if (!(a >= 0) || !A) return null;
-    // 시도별 어르신 무임 나이(A.region[시도][버스|지하철] = [[해, 나이]...], 그해 이하 마지막 값). 표 없으면 도시철도 65세(전국), 버스는 유료
-    const K = kind === 'busNight' ? 'bus' : kind, RS = A.region?.[regionSido(st.pos)], R = RS?.[K], y = new Date(Date.now() + 9 * 36e5).getUTCFullYear();
-    const eAge = R ? (R.filter(([yy]) => yy <= y).at(-1) ?? R[0])[1] : A[kind]?.elder === 0 ? 65 : Infinity;
-    const free = a < 6 || a >= eAge || a <= 12 && !!RS?.childFree?.includes(K), cat = free ? 'free' : a <= 12 ? 'child' : a <= 18 ? 'youth' : null, n = free ? 0 : A[kind]?.[cat];
-    return cat && n != null ? { n, say: fmt(globalThis.__i18n?.tr?.(T['fare_' + cat]) ?? T['fare_' + cat], { n: n.toLocaleString() }) } : null; // 틀을 먼저 번역하고 채운다
+    // 계산은 lib/age-fare.js (휴대폰 지하철 앱과 같은 표, 시도별 어르신 무임 나이와 어린이 무료 포함)
+    const r = ageFareOf(J.fare.age, kind, g.npc?.()?.life?.n?.age, regionSido(st.pos));
+    return r ? { n: r.n, say: fmt(globalThis.__i18n?.tr?.(T['fare_' + r.cat]) ?? T['fare_' + r.cat], { n: r.n.toLocaleString() }) } : null; // 틀을 먼저 번역하고 채운다
   };
   // 택시 요금표: 서울(J.fare)이 기본, 지방 도시(교통이 지방 모드일 때)는 그 시도 값(J.taxiRegion[시도])으로 덮음
   const regionSido = p => {

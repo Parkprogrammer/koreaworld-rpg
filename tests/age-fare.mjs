@@ -1,0 +1,22 @@
+// 나이별 교통카드 요금 공용 계산(lib/age-fare.js): 개찰구(city-interact)와 휴대폰 지하철 앱이 같은 표를 쓴다
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { ageFareOf } from '../public/lib/age-fare.js';
+const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8')), A = J.fare.age;
+const t26 = Date.UTC(2026, 11, 13, 3);
+assert.equal(ageFareOf(A, 'subway', NaN, '서울', t26), null, '나이 모르면 어른');
+assert.equal(ageFareOf(A, 'subway', 40, '서울', t26), null);
+assert.deepEqual(ageFareOf(A, 'subway', 4, '서울', t26), { cat: 'free', n: 0 });
+assert.deepEqual(ageFareOf(A, 'subway', 9, '서울', t26), { cat: 'child', n: A.subway.child });
+assert.deepEqual(ageFareOf(A, 'subway', 16, '서울', t26), { cat: 'youth', n: A.subway.youth });
+assert.deepEqual(ageFareOf(A, 'subway', 66, '서울', t26), { cat: 'free', n: 0 });
+assert.equal(ageFareOf(A, 'bus', 70, '서울', t26), null, '서울 버스는 어르신도 유료');
+assert.equal(ageFareOf(A, 'subway', 66, '대구', t26), null, '대구 2026 도시철도 68세부터');
+assert.deepEqual(ageFareOf(A, 'bus', 72, '대구', t26), { cat: 'free', n: 0 });
+assert.deepEqual(ageFareOf(A, 'subway', 9, '부산', t26), { cat: 'free', n: 0 });
+assert.deepEqual(ageFareOf(A, 'busNight', 15, '서울', t26), { cat: 'youth', n: 1600 });
+const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+assert.match(ph, /import\(U\('lib\/age-fare\.js'\)\)/);
+assert.equal((ph.match(/res = subFareAge\(km\)/g) || []).length, 2, '두 지하철 결제 길 모두');
+assert.match(fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'), /import \{ ageFareOf \} from '\.\.\/lib\/age-fare\.js';/);
+console.log('age-fare ok');

@@ -55,6 +55,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const st = G.st, P = st.pos, O = G.manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat) * O.kz];
   let ECO = null;
   import(U('lib/kr-life-economy.js')).then(m => { ECO = m; refresh(); }, () => {});
+  // 나이별 지하철 요금: 개찰구와 같은 표(city-interact.json fare.age)와 계산(lib/age-fare.js). 깃든 시민 나이로
+  let AF = null, AGE = null;
+  import(U('lib/age-fare.js')).then(m => { AF = m; }, () => {});
+  fetch(new URL('data/city-interact.json', D.baseURI)).then(r => r.json()).then(j => { AGE = j.fare?.age || null; }, () => {});
   const curReg = () => {
     if (!ECO) return null;
     const r = ECO.detectRegion($('where')?.textContent || '');
@@ -370,6 +374,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const fare = FA.sub + X(0, ceil((N(km, 50) - 10) / 5)) * 100 + X(0, ceil((km - 50) / 8)) * 100;
     return { fare, base: FA.sub, distFare: fare - FA.sub, transfer: false, early: false, saved: 0, nextTap: null };
   };
+  // 깃든 시민 나이로 지하철 요금(lib/age-fare.js, 개찰구와 같은 표): 어린이, 청소년은 거리 추가운임도 50, 80 % (서울 표), 무임이면 0. 환승 할인은 뺌(단순화)
+  const subFareAge = km => {
+    const me = (typeof G.npc === 'function' ? G.npc() : G.npc)?.life?.n, af = AF && AGE && me ? AF.ageFareOf(AGE, 'subway', me.age, (curReg()?.label || '서울').split(' ')[0]) : null, r0 = subFare(km);
+    return af ? { ...r0, fare: af.n === 0 ? 0 : af.n + Math.round((r0.distFare || 0) * (af.cat === 'child' ? .5 : .8) / 10) * 10, transfer: false, early: false, nextTap: null } : r0;
+  };
   const subPayMsg = (a, b, res) => {
     const tag = res.transfer ? T.transferTag : res.early ? T.earlyTag : '';
     return f('subPay', { a, b, f: won(res.fare) }) + (tag ? ' (' + tag + ')' : '');
@@ -378,7 +387,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const [[d0, n0] = []] = near(S.list, 1), s2 = S.list.find(x => x.s.id === t.id) || S.list.find(x => x.name === t.name); if (!s2 || !n0) return;
     if (d0 >= 80) { toast(f('subFar', { n: n0.name })); return setNav(stnNav(n0)); }
     if (s2 === n0) return toast(T.subHere);
-    const km = H(s2.x - n0.x, s2.z - n0.z) * 1.2 / 1e3, res = subFare(km);
+    const km = H(s2.x - n0.x, s2.z - n0.z) * 1.2 / 1e3, res = subFareAge(km);
     if (res.fare === 0 || pay(res.fare, T.subway)) { kpRec(res.fare); if (res.nextTap) { sv.lastTap = res.nextTap; save(); } close(); S.rideTo(s2.s); msg(T.card, subPayMsg(n0.name, s2.name, res)); }
   };
   // 영어 화면: 역 이름 하나만 있는 글자(낙성대, 이수)는 이름으로 알아보지 못해 한국어로 남으므로 '역'을 붙여 로마자로 바꾼 뒤 떼어 낸다
@@ -482,7 +491,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const S = data.sub; if (!S) return '';
       const qq = norm(q), [[d0, n0]] = near(S.list, 1);
       return S.list.filter(s => match(s.name, qq)).map(s => [dd(s), s]).sort((a, b) => a[0] - b[0]).map(([d, s]) => {
-        const km = H(s.x - n0.x, s.z - n0.z) * 1.2 / 1e3, res = subFare(km);
+        const km = H(s.x - n0.x, s.z - n0.z) * 1.2 / 1e3, res = subFareAge(km);
         return row(s.s.lines.map(l => lnB(l, S.lines)).join(''), s.name + T.stnSfx, s.s.gu, d0 < 80 ? won(res.fare) : dist(d), () => {
           if (d0 >= 80) { toast(f('subFar', { n: n0.name })); return setNav(stnNav(n0)); }
           if (s === n0) return toast(T.subHere);

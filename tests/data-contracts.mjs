@@ -41,8 +41,6 @@ const buildConsumers = {
   'ddareungi-parks.json': ['scripts/bake-bike-parks.mjs'],
   'hanriver-parks.json': ['scripts/bake-bike-parks.mjs'],
   'seoul-parks.json': ['scripts/bake-bike-parks.mjs', 'scripts/import-nemotron-personas.mjs'],
-  // 번들 밖 런타임 모듈(E 키 도시 상호작용, JS 가드 밖 지연 로드)
-  'city-interact.json': ['public/interact/city-interact.js'],
   // 디지털 트윈 패널(번들 밖, public/twin): 출처 목록은 손으로, 검증표는 scripts/build-twin-validation.mjs 가 굽는다
   'twin/sources.json': ['public/twin/twin.js'],
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
@@ -97,6 +95,8 @@ const buildConsumers = {
 };
 for (const [file, paths] of Object.entries(buildConsumers)) for (const path of paths) assert.ok(read(path).toString().includes(`${file}'`), `${path} must read data/${file}`);
 const consumers = {
+  // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
+  'city-interact.json': ['public/phone/phone.js'],
   'arch-shaders.json': ['src/arch-instancing.js'],
   'avatar-meta.json': ['public/avatar/avatar.js'],
   'building-archetypes.json': ['src/arch-instancing.js'],

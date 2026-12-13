@@ -130,7 +130,8 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   const A = J.fare.age, ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
   assert.deepEqual([A.subway.child, A.subway.youth, A.subway.elder, A.bus.child, A.bus.youth, A.bus.elder], [550, 900, 0, 550, 900, undefined]);
   for (const k of ['fare_free', 'fare_child', 'fare_youth']) assert.ok(J.t[k], k);
-  assert.match(ci, /A\[kind\]\?\.elder === 0 \? 65 : Infinity;\n    const free = a < 6 \|\| a >= eAge/);
+  assert.match(ci, /const r = ageFareOf\(J\.fare\.age, kind, g\.npc\?\.\(\)\?\.life\?\.n\?\.age, regionSido\(st\.pos\)\)/);
+  { const lib = fs.readFileSync('public/lib/age-fare.js', 'utf8'); assert.match(lib, /A\[kind\]\?\.elder === 0 \? 65 : Infinity;\n  const free = a < 6 \|\| a >= eAge/); }
   assert.match(ci, /af = ageFare\('subway'\), ez = !af && rf == null && h < J\.earlyH, xs = xferOf\(af \? af\.n/);
   assert.match(ci, /af = ageFare\(nt \? 'busNight' : 'bus'\)/);
   assert.match(ci, /const f = waitBus\.f \?\? J\.fare\.bus[;,]/, 'a free ride is not charged the adult fare');
