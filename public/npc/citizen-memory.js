@@ -51,8 +51,10 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.kindness = { place:brief(k.place), at:k.at, until:k.until, ready:Number.isFinite(k.ready) ? k.ready : 0 };
       if (valid(tip?.via) && valid(tip.from) && valid(tip.place) && Number.isFinite(tip.at) && Number.isFinite(tip.until))
         row.tip = { place:brief(tip.place), via:brief(tip.via), from:tip.from, at:tip.at, until:tip.until, tie:tipKind(tip.tie), noticed:tip.noticed === true };
-      if (valid(p.cheer?.place) && Number.isSafeInteger(p.cheer.at))
-        row.cheer = {place:brief(p.cheer.place),at:p.cheer.at};
+      if (valid(p.cheer?.place) && Number.isSafeInteger(p.cheer.at)) {
+        row.cheer = witnessed(brief(p.cheer.place),p.cheer.at,p.cheer.tie);
+        if (p.cheer.waved === true) row.cheer.waved = true;
+      }
       const promise = restorePromise(p.promise);
       if (promise) row.promise = promise;
       retain(row);
@@ -76,7 +78,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
       // Only the successful answer can mark an onlooker. Replays cannot add another.
       if (action === 'answer' && valid(to) && to !== id && canWitness(people.get(to),at)) {
         retain({...p,promise});
-        save(to,{cheer:{place,at}});
+        save(to,{cheer:witnessed(place,at,tie)});
       } else save(id,{promise});
       return promise;
     }
@@ -92,6 +94,12 @@ export function citizenMemory(snapshot, changed = () => {}) {
         patch.kindness = { ...p.kindness, ready:at };
       save(id,{ ...patch, previous:previous || '', visits:(p?.visits || 0) + Number(visit), last:at, place:brief(place) });
       return null;
+    }
+    if (type === 'waveBack') {
+      if (!canWaveBack(p,place,at)) return null;
+      const cheer = {...p.cheer,waved:true};
+      save(id,{cheer});
+      return cheer;
     }
     if (type === 'notice') {
       const tip = p?.tip;
@@ -133,6 +141,11 @@ export function citizenMemory(snapshot, changed = () => {}) {
   };
 }
 
+// Remember a social connection, never the speaker's name, ID or words.
+function witnessed(place,at,tie) {
+  return tie === 'fam' || tie === 'friend' || tie === 'colleague' ? {place,at,tie} : {place,at};
+}
+
 function canWitness(p,at) {
   return !p?.visits && !(p?.tip?.until > at) && (!p?.cheer || p.cheer.at + TTL <= at);
 }
@@ -140,6 +153,12 @@ function canWitness(p,at) {
 export function sawGreeting(p,place,at) {
   const w = p?.cheer;
   return !!w && !(p.tip?.until > at) && w.place === place && at >= w.at && at < w.at + TTL;
+}
+
+// Give the bystander a turn on a later visit. A chat can still explain
+// the wave, even after the player has saved and returned.
+export function canWaveBack(p,place,at) {
+  return sawGreeting(p,place,at) && !p.cheer.waved && at - p.cheer.at >= 60000;
 }
 
 // One choice per street refresh, made only after a sidewalk position is free.
@@ -156,7 +175,7 @@ function reunionPicker(people, place, at, weekend) {
     let rank;
     if (canWave(q,place,at)) rank = q.phase === 'agreed' ? 0 : 3;
     else if (reunion(p,place,at)) rank = 1;
-    else if (sawGreeting(p,place,at) || (tip && !tip.noticed && !p.visits &&
+    else if ((!p.cheer?.waved && sawGreeting(p,place,at)) || (tip && !tip.noticed && !p.visits &&
         tip.place === place && tip.at <= at && at < tip.until)) rank = 2;
     else continue;
     (ranks ||= new Map()).set(id,rank);

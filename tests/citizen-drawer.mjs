@@ -107,6 +107,37 @@ try {
   assert.match(await replies.last().innerText(), /먼저 응원/);
   assert.deepEqual(errors, []);
   console.log('[PASS] citizen drawer: readable messages, touchable form and a remembered greeting');
+
+  // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
+  await page.goto(base);
+  await page.setViewportSize({ width:390, height:664 });
+  await page.addStyleTag({ path:'src/mobile-touch.css' });
+  await page.evaluate(async () => {
+    document.body.classList.add('mb-port');
+    document.body.innerHTML = '<div id="toast" style="height:105px">Tip</div>';
+    document.getElementById('toast').style.opacity = 1;
+    (await import('./ui/side-dock.js')).start();
+    const n = { uuid:'arrival', displayName:'Soyeon', age:25, plan:[], anchors:{} };
+    window.__game = { ensureNpc:() => ({life:{n}}) };
+    await (await import('./god/vignette.js')).start(n,12);
+    document.querySelector('#god-wish.min').style.height = '54px';
+  });
+  const card = page.locator('#god-vg.on');
+  await card.locator('.sd-grip').waitFor();
+  const box = await card.boundingBox(), tip = await page.locator('#toast').boundingBox(), wish = await page.locator('#god-wish').boundingBox();
+  assert.ok(box.y >= tip.y + tip.height && box.y + box.height <= wish.y, JSON.stringify({box,tip,wish}));
+  const touch = await page.context().newCDPSession(page);
+  for (let i = 0; i <= 6; i++) {
+    await touch.send('Input.dispatchTouchEvent', { type:i ? 'touchMove' : 'touchStart',
+      touchPoints:[{x:box.x + 40,y:box.y + box.height - 10 - i * 16}] });
+  }
+  await touch.send('Input.dispatchTouchEvent', {type:'touchEnd',touchPoints:[]});
+  await page.waitForFunction(() => document.querySelector('#god-vg')?.scrollTop > 0,null,{timeout:2000});
+  assert.equal((await card.boundingBox()).y,box.y,'scrolling moved the card');
+  await card.locator('button.s').tap({ timeout:3000 });
+  await card.waitFor({ state:'hidden',timeout:2000 });
+  assert.deepEqual(errors, []);
+  console.log('[PASS] mobile arrival: tip and wish clearance, touch scroll and final choice');
 } finally {
   await browser.close();
 }

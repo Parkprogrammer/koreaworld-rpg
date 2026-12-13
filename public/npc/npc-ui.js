@@ -1,5 +1,5 @@
 import { greetingWitness, sawGreeting } from './citizen-memory.js';
-import { canStop, sameLevel } from './citizen-ties.js';
+import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
@@ -338,7 +338,9 @@ export function create(X) {
       const to = turn.action === 'answer'
         ? greetingWitness(journal,S.active.concat(S.crowd.filter(a => a.npc?.npc_id)),actor,st.pos,now)
         : undefined;
-      if (!journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district,to})) reply = '';
+      const witness = to && findAg(to)?.npc;
+      const tie = witness && introductionTie(n,witness);
+      if (!journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district,to,tie})) reply = '';
     }
     res.reply = reply || regionText(n, res.reply);
     journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,

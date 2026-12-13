@@ -8,6 +8,14 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
   const at = (x, z) => live.find(n => n.tx === x && n.tz === z && current(n));
   const active = (x, z) => live.filter(n => near(n, x, z) && current(n));
 
+  // Keep the first tile private until its junctions are complete. The same
+  // generator can work through both stages between two very slow renders.
+  function* firstTile(task, geometry) {
+    const net = yield* geometry;
+    task.nets = [net];
+    return yield* link(task.nets);
+  }
+
   function schedule(radius) {
     for (const [k, n] of cache) if (!near(n, cx, cz, radius) || !current(n)) cache.delete(k);
     const ready = [];
@@ -31,7 +39,11 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
         (distance > 2 || !live.length || ready.some(n => n.tx === cx && n.tz === cz && !live.includes(n)))) {
       return { nets: ready, steps: link(ready) };
     }
-    if (best) return { ...best, steps: build(best.tx, best.tz, best.k, best.pk) };
+    if (best) {
+      const geometry = build(best.tx, best.tz, best.k, best.pk);
+      best.steps = !ready.length && distance <= 2 ? firstTile(best, geometry) : geometry;
+      return best;
+    }
     idle = true;
     return null;
   }
@@ -58,10 +70,18 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
   // outside a simulation tick. A normal frame rate needs no extra work.
   function continueBoot(task) {
     task.timer = null;
+    task.posted = false;
     if (task !== job || task.result.done || globalThis.document?.hidden !== false) return;
     if (task.nets ? !task.nets.every(current) : !current(task)) return;
-    if (now() - task.lastFrame >= 50) advance(task, now() + 1);
-    if (!task.result.done) task.timer = setTimeout(continueBoot, 50, task);
+    // Only continue across a stalled frame. Background tasks yield to input
+    // and rendering without waiting for a throttled timer between slices.
+    const stalled = now() - task.lastFrame >= 50;
+    if (stalled) advance(task, now() + 1);
+    if (task.result.done) return;
+    if (stalled && globalThis.scheduler?.postTask) {
+      task.posted = true;
+      globalThis.scheduler.postTask(() => continueBoot(task), { priority: 'background' });
+    } else task.timer = setTimeout(continueBoot, stalled ? 8 : 50, task);
   }
 
   function tick(x, z, low) {
@@ -87,7 +107,7 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
     if (!job.result.done) {
       if (!live.length && globalThis.document?.hidden === false) {
         job.lastFrame = now();
-        job.timer ??= setTimeout(continueBoot, 50, job);
+        if (!job.posted) job.timer ??= setTimeout(continueBoot, 50, job);
       }
       return changed;
     }
@@ -96,6 +116,7 @@ export function sidewalkQueue(cache, road, build, link, now = () => performance.
       // Keep the old graph usable throughout linking. Publish in one pass
       // without replacing the chain objects held by moving citizens.
       for (const [chain, edges] of step.value) Object.assign(chain, edges);
+      if (job.k) cache.set(job.k, job.nets[0]);
       live = job.nets;
       dirty = false;
       changed = true;

@@ -21,8 +21,25 @@ const CSS = `.sd-on{touch-action:none;cursor:grab}.sd-on.sd-drag{cursor:grabbing
 .sd-on .sd-grip{position:absolute;top:3px;left:50%;width:26px;height:3px;margin-left:-13px;border-radius:2px;background:#ffffff38;pointer-events:none}
 body.mb-touch #god-vg,body.mb-touch #god-q,body.mb-touch #god-me-peek,body.mb-touch #city-quiz{width:min(206px,54vw)!important;padding:8px 9px 7px!important;font-size:11px!important;line-height:1.4!important;border-radius:11px!important;max-height:none!important}
 body.mb-touch #god-vg{max-height:calc(100vh - 460px)!important;max-height:calc(100dvh - 460px)!important;overflow:auto!important}body.mb-land #god-vg{max-height:calc(100vh - 185px)!important;max-height:calc(100dvh - 185px)!important}
-/* 세로 화면의 뉴스 배지 아래에 카드 윗변을 맞추고 조작부 위에 아랫변을 유지한다. */
-body.mb-port:has(#nw-pill:not([hidden])) #god-vg{top:calc(180px + var(--mb-t,0px));max-height:max(96px,calc(100dvh - 504px - var(--mb-t,0px)))!important}
+/* 세로 화면에서 줄바꿈된 안내문과 소원 사이만 쓴다. 앵커를 못 읽을 때는 여러 줄의 여백을 잡는다. */
+body.mb-touch.mb-port #god-vg{
+  --vg-top:calc(var(--mb-t,0px) + max(var(--vg-head,150px),var(--vg-tip,0px)));
+  --vg-bottom:calc(env(safe-area-inset-bottom,0px) + max(var(--vg-foot,310px),var(--vg-wish,0px)));
+  touch-action:pan-y;overscroll-behavior:contain;
+  top:var(--vg-top);
+  max-height:max(36px,calc(100dvh - var(--vg-top) - var(--vg-bottom)))!important
+}
+body.mb-port #god-vg .sd-grip{pointer-events:auto;touch-action:none}
+body.mb-port #god-vg .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
+body.mb-port:has(#nw-pill:not([hidden])) #god-vg{--vg-head:180px;--vg-foot:324px}
+body.mb-port:has(#toast[style*="opacity: 1"]) #god-vg{--vg-tip:calc(180px + var(--mb-wanted,0px))}
+body.mb-port:has(#god-wish.min) #god-vg{--vg-wish:346px}
+@supports (max-height:anchor-size(height)){
+  body.mb-port #toast{anchor-name:--vg-toast}
+  body.mb-port #god-wish.min{anchor-name:--vg-chip}
+  body.mb-port:has(#toast[style*="opacity: 1"]) #god-vg{--vg-tip:calc(58px + var(--mb-wanted,0px) + anchor-size(--vg-toast height,114px) + 8px)}
+  body.mb-port:has(#god-wish.min) #god-vg{--vg-wish:calc(274px + anchor-size(--vg-chip height,64px) + 8px)}
+}
 body.mb-touch #god-vg .k,body.mb-touch #god-q small,body.mb-touch #city-quiz .qz-k{font-size:9.5px!important}
 body.mb-touch #god-vg .m,body.mb-touch #god-vg .bk,body.mb-touch #god-vg .w{font-size:9.5px!important;margin-top:2px!important;padding:3px 6px!important}
 body.mb-touch #god-vg .w{display:none!important}body.mb-touch #god-vg .m{padding:0!important;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
@@ -62,6 +79,9 @@ function cancelDrag() {
 }
 function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
+  // 세로 폰에서 선택지가 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
+  if (id[0] === 't' && el.id === 'god-vg' && D.body.classList.contains('mb-port') &&
+      !target.closest('.sd-grip') && el.scrollHeight > el.clientHeight) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };
 }
 function move(e, x, y, id) {

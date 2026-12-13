@@ -17,6 +17,15 @@ export function introductionLine(tip) {
     default: return `${tip.via} 씨가 얘기하던 분이시죠? 남의 이야기를 참 잘 들어 주신다고요.`;
   }
 }
+export function witnessLine(cheer) {
+  switch (cheer.tie) {
+    case 'fam': return '우리 식구랑 인사하셨죠? 반가워요!';
+    case 'friend': return '제 친구랑 인사하셨죠? 반가워요!';
+    case 'colleague': return '제 동료랑 인사하셨죠? 반가워요!';
+    default: return '오늘은 제가 먼저! 파이팅!';
+  }
+}
+
 export function streetIntroduction(tip) {
   return `혹시 ${tip.via} 씨가 말씀하신 분이세요?`;
 }
