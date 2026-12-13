@@ -171,3 +171,10 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(!isOpenAt('bath', 3, J, sun, '행복목욕탕@1,1') && isOpenAt('laundry', 2, J, sun, '24시 코인빨래방@3,3') && !isOpenAt('laundry', 12, J, sun, '세탁소@3,3'));
   console.log('[PASS] 24 h bathhouses and coin laundries');
 }
+// 대학병원, 종합병원, 의료원: 응급실 24시간 (점심시간, 휴일 없음), 동네 의원은 그대로
+{
+  const sun = Date.parse('2027-03-07T03:00:00Z'), wed = Date.parse('2027-03-03T03:00:00Z');
+  for (const n of ['한국대학교병원', '시립의료원', '바른종합병원']) assert.ok(isOpenAt('hosp', 3, J, sun, n + '@5,5') && isOpenAt('hosp', 13.5, J, wed, n + '@5,5'), n);
+  assert.ok(!isOpenAt('hosp', 3, J, wed, '튼튼내과의원@5,5') && !isOpenAt('hosp', 13.5, J, wed, '튼튼내과의원@5,5'));
+  console.log('[PASS] 24 h emergency rooms');
+}

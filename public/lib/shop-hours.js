@@ -73,7 +73,7 @@ export function isOpenAt(k, h, J, t = Date.now(), id = '') {
     if (h + 24 < prev?.[1]) return true;
   }
   if (s === null) return false;
-  const lb = lunchOf(k, t, id);
+  const lb = lunchOf(subKind(k, J, id), t, id);
   if (lb && h >= lb[0] && h < lb[1]) return false;
   return h >= s[0] && h < s[1];
 }
