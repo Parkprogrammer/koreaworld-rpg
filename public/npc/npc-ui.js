@@ -281,7 +281,7 @@ export function create(X) {
     .then(([m, j, py]) => (PY = py, SJ = j, SY = m.create(j, { now: effH, findAg, hobby: n => npkTrait(n)[0], ak: k => ui.ak[k] || k, tie: k => ui.tie?.[k] || k, psy: py ? n => py.state(n) : void 0 })), () => null);
   // 말벗: 외롭거나 고립된 시민과 진짜로 이야기를 나누면(인사 말고) 하루 한 번 그 시민의 외로움이 풀리고, 3일째에는 단골 이웃이 된다
   function comfort(n, lv) {
-    const k = PY && !isKid(n) ? PY.comfort(n) : 0; if (!k) return '';
+    const k = PY && !isKid(n) ? PY.comfort(n) : 0; if (!k) return null;
     const s = PY.state(n), U = SJ.ui || {};
     onToast?.(fmtTpl(k === 2 ? U.friend : s.p.lonely ? U.comfort : U.visit, [n.displayName, s.r.visits]));
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'jeong', u: n.uuid, n: n.displayName } })); // 나의 생활: 정을 나눴어요
@@ -297,18 +297,20 @@ export function create(X) {
     if (journal !== social.journal || S.disposed) return;
     const news = journal.heard(n.uuid,now);
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || news ? { name: news?.text || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
-    const answer = recallLine(text, text === ui.gr, journal.recall(n.uuid), news, now);
+    const answer = recallLine(text, text === ui.gr, journal.recall(n.uuid), news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const res = await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, { ...c, setting: ir.setting, event: evObj, met, ak: ui.ak[c.activity] || c.activity, plan: n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '), who: life && fmtTpl(ui.lv.who, [life.n.displayName, life.n.age, occOf(life.n), life.n.districtShort]), lt: met && ldJ(KEY + '.mem', {})[n.uuid]?.c?.findLast(m => m.r && m.t !== ui.gr)?.t?.slice(0, 18), lf: sy?.factText(n, sc) }, ms.retrieve(mkO(31, [text, Date.now(), c.lat, c.lon, 4])), text]));
     if (S.disposed || journal !== social.journal) return;
     const { honorific: h, compliance: cp } = res;
     if (res.tierUsed === 'tier0' && !res.injectionDetected) res.reply = si ? sy.tell(n, sc, si, h.level) : vary(n, c, text, h.level, res.reply);
     else if (sy?.pol(res.reply)) res.reply = sy.tell(n, sc, 'day', h.level);
-    if (text !== ui.gr && sy) { const th = comfort(n, h.level); if (th) res.reply += ' ' + th; }
+    const thanks = text !== ui.gr && sy && !res.injectionDetected && si !== 'pol' ? comfort(n, h.level) : null;
+    if (thanks) res.reply += ' ' + thanks;
     // 지방 시민이면 대답 속 '서울' 을 그 도시로(regional-citizen.js), 기억에도 그대로
     const recall = !res.injectionDetected && si !== 'pol' && answer;
     res.reply = recall || regionText(n, res.reply);
-    journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel});
+    journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,
+      greeting:text === ui.gr,comforted:!!district && thanks !== null});
     hvr[0]++; hvr[1] += !cp.compliant; pAff.set(n.uuid, cl((pAff.get(n.uuid) || 0) + .04, 0, 1));
     addMem(ms, f(17, [text, res.reply.split(/(?<=[.!?])/)[0]]), Date.now(), .86, c.lat, c.lon, [c.placeLabel, h.level, 'p']);
     // 첫 인사에 경상,전라,충청 도시면 그 고장 말씨 한 줄과 영어 풀이(시민마다 같은 줄, dialect.js)

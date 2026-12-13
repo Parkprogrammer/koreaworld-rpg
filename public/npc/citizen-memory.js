@@ -4,9 +4,38 @@ export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
 const brief = s => typeof s === 'string' ? s.slice(0, 64) : '';
 const valid = id => typeof id === 'string' && id.length > 0 && id.length <= 128;
 
+// One thank-you can reach one neighbour, only after a local reunion.
+export function reunion(p, place, at) {
+  return !!place && p?.kindness?.place === place && !p.kindness.ready &&
+    at - p.last >= 60000 && at >= p.kindness.at && at < p.kindness.until;
+}
+
 export function citizenMemory(snapshot, changed = () => {}) {
   const people = new Map();
+  const waiting = new Set();
   let latest = null;
+  function retain(p) {
+    people.delete(p.id);
+    people.set(p.id,p);
+    if (p.kindness?.ready) waiting.add(p.id);
+    else waiting.delete(p.id);
+    if (people.size > MAX_PEOPLE) {
+      const oldest = people.keys().next().value;
+      waiting.delete(oldest);
+      people.delete(oldest);
+    }
+  }
+  function ready(id, place, at) {
+    const k = people.get(id)?.kindness;
+    return k?.ready && k.place === place && k.ready <= at && k.until > at;
+  }
+  function hasLocal(place, at) {
+    for (const id of waiting) {
+      if (ready(id, place, at)) return true;
+      if (people.get(id).kindness.until <= at) waiting.delete(id);
+    }
+    return false;
+  }
   if (snapshot?.version === 1 && Array.isArray(snapshot.people)) {
     for (const p of snapshot.people.slice(-MAX_PEOPLE)) {
       if (!valid(p?.id) || !Array.isArray(p.news)) continue;
@@ -14,29 +43,48 @@ export function citizenMemory(snapshot, changed = () => {}) {
         valid(r.origin) && Number.isFinite(r.at) &&
         (!r.path || (Array.isArray(r.path) && r.path.length === r.hops && r.path.every(valid))) &&
         Number.isInteger(r.hops) && r.hops >= 0 && r.hops <= MAX_HOPS).slice(-3);
-      people.set(p.id, { id:p.id, visits:p.visits >>> 0, place:brief(p.place), previous:brief(p.previous), last:+p.last || 0, news });
+      const row = { id:p.id, visits:p.visits >>> 0, place:brief(p.place), previous:brief(p.previous), last:+p.last || 0, news };
+      const k = p.kindness, tip = p.tip;
+      if (valid(k?.place) && Number.isFinite(k.at) && k.until === k.at + TTL)
+        row.kindness = { place:brief(k.place), at:k.at, until:k.until, ready:Number.isFinite(k.ready) ? k.ready : 0 };
+      if (valid(tip?.via) && valid(tip.from) && valid(tip.place) && Number.isFinite(tip.at) && Number.isFinite(tip.until))
+        row.tip = { place:brief(tip.place), via:brief(tip.via), from:tip.from, at:tip.at, until:tip.until };
+      retain(row);
       for (const r of news) if (!latest || r.until > latest.until) latest = r;
     }
   }
   function save(id, patch) {
     const p = { id, visits:0, last:0, place:'', previous:'', news:[], ...people.get(id), ...patch };
-    people.delete(id);
-    people.set(id,p);
-    if (people.size > MAX_PEOPLE) people.delete(people.keys().next().value);
+    retain(p);
     changed();
   }
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
     if (type === 'talk') {
       if (p?.last >= at) return null;
       const visit = !p?.last || at-p.last >= 60000;
       const previous = visit ? p?.place : p?.previous;
-      save(id,{ previous:previous || '', visits:(p?.visits || 0) + Number(visit), last:at, place:brief(place) });
+      const patch = {};
+      if (comforted && valid(place))
+        patch.kindness = { place:brief(place), at, until:at+TTL, ready:0 };
+      else if (greeting && reunion(p,place,at))
+        patch.kindness = { ...p.kindness, ready:at };
+      save(id,{ ...patch, previous:previous || '', visits:(p?.visits || 0) + Number(visit), last:at, place:brief(place) });
       return null;
+    }
+    if (type === 'introduce') {
+      if (!valid(to) || id === to || !valid(name) || !ready(id,place,at)) return null;
+      const listener = people.get(to);
+      if (listener?.visits || listener?.tip?.until > at) return null;
+      const tip = { place, via:brief(name), from:id, at, until:p.kindness.until };
+      const {kindness, ...source} = p;
+      retain(source);
+      save(to,{ tip });
+      return tip;
     }
     let r;
     if (type === 'seed') {
@@ -56,7 +104,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
     return r;
   }
   return {
-    apply, heard, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
+    apply, heard, hasLocal, ready, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
     snapshot:() => ({ version:1, people:[...people.values()] }),
   };
 }
@@ -68,4 +116,31 @@ export function exchangeNews(memory, a, b, at) {
     if (r) return {speaker,listener,r};
   }
   return null;
+}
+
+// Called only for an established conversation in the player's current district.
+export function introduceNeighbour(memory, a, b, place, at) {
+  if (!place || !a || !b) return;
+  const speaker = memory.ready(a.uuid,place,at) ? a : memory.ready(b.uuid,place,at) ? b : null;
+  if (speaker) return memory.apply({type:'introduce',id:speaker.uuid,to:speaker === a ? b.uuid : a.uuid,
+    name:speaker.displayName,place,at});
+}
+
+// One linear pass for a speaker and one for a listener, only on a social tick.
+// Proximity proposes a pair. The normal encounter rules still decide if they talk.
+export function localPair(memory, actors, place, at, range) {
+  const free = a => !a.ab && a.npc && !(a.talkT > 0) && a.activity !== 'home_rest';
+  const speaker = actors.find(a => free(a) && memory.ready(a.npc.uuid,place,at));
+  if (!speaker) return null;
+  let best, limit = range * range;
+  for (const a of actors) {
+    if (!free(a) || a.npc.uuid === speaker.npc.uuid) continue;
+    const d = (speaker.x-a.x)**2 + (speaker.z-a.z)**2;
+    if (!(d <= limit)) continue;
+    const p = memory.recall(a.npc.uuid);
+    if (p?.visits || p?.tip?.until > at) continue;
+    best = a;
+    limit = d;
+  }
+  return best ? [speaker,best] : null;
 }

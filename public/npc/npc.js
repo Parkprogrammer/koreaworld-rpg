@@ -1,5 +1,5 @@
 import { memoryStorage } from './memory-storage.js';
-import { exchangeNews } from './citizen-memory.js';
+import { exchangeNews, introduceNeighbour, localPair } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace } from './pace.js';
 import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
@@ -123,10 +123,12 @@ export function createNpcManager(
     if (!ready) return [];
     // Existing encounter pass, with at most four extra pedestrians. Prioritize
     // a carrier so a shared story can cross between census and named actors.
-    const nearby = [];
-    const topic = social.activeTopic;
-    if (topic) for (const a of crowd) {
-      if (a.npc?.npc_id && !a.ab && social.hasTopic(a.npc.uuid,topic)) {
+    const topic = social.activeTopic, at = Date.now(), journal = social.journal;
+    const local = journal.hasLocal(curGu,at);
+    const pair = local && localPair(journal,active.concat(crowd.filter(a => a.npc?.npc_id)),curGu,at,maxDistM);
+    const nearby = pair || [];
+    if (topic && !pair) for (const a of crowd) {
+      if (a.npc?.npc_id && !a.ab && social.hasTopic(a.npc.uuid,topic,at)) {
         nearby.push(a);
         if (nearby.length === 2) break;
       }
@@ -135,10 +137,11 @@ export function createNpcManager(
       if (a.npc?.npc_id && !a.ab && !nearby.includes(a)) nearby.push(a);
       if (nearby.length === 4) break;
     }
-    const actors = nearby.length ? nearby.concat(active) : active;
+    const actors = nearby.length ? nearby.concat(pair ? active.filter(a => !nearby.includes(a)) : active) : active;
     if (actors.length < 2) return [];
-    const { encounters } = social.stepSocialTick({ ...mkO(28, [actors, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: Date.now() });
+    const { encounters } = social.stepSocialTick({ ...mkO(28, [actors, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: at });
     for (const e of encounters) {
+      if (local) introduceNeighbour(journal,e.sp.npc,e.li.npc,curGu,at);
       e.sp.talkT = e.li.talkT = 5.4; e.sp.w = e.li; e.li.w = e.sp;
       e.sp.say = e.reply.length > 36 ? e.reply.slice(0, 35) + '…' : e.reply; e.li.say = '';
     }
@@ -559,7 +562,7 @@ export function createNpcManager(
     const o = deeds[u], now = Date.now(); if (!u || (k === 'b' && o && o[0] !== 'b' && now - o[2] < 6e8)) return;
     deeds[u] = [k, l, now]; const ks = Object.keys(deeds); if (ks.length > 200) for (const x of ks.sort((a, b) => deeds[a][2] - deeds[b][2]).slice(0, ks.length - 200)) delete deeds[x]; svJ(deedKey, deeds);
   };
-  addEventListener('koop:act', e => { if (e.detail?.fx === 'jeong') { repAdd('j'); deed(e.detail.u, 'j'); } });
+  addEventListener('koop:act', e => { if (e.detail?.fx === 'jeong') { deed(e.detail.u, 'j'); } });
   const seenKey = KEY + '.seen', seen = ldJ(seenKey, {});
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
@@ -1365,7 +1368,7 @@ export function createNpcManager(
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
   // 시민 생활 밀도: NPC 준비와 독립 로드(실패해도 기존 군중 휴리스틱 유지). 도착하면 다음 갱신에 반영
   Promise.all([getJ('data/citizens/capacity.bin', 'arrayBuffer'), getJ('data/citizens/curves.json')])
-    .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, { shareNews:(a,b) => exchangeNews(social.journal,a,b,Date.now()), dongs: SEOUL_DONGS, toLL, cam: camera, ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
+    .then(([b, c]) => { if (!disposed) { dens = createCitizenDensity(b, c); lastKey = ''; } return import(/* @vite-ignore */ new URL('npc/npc-sim.js', D.baseURI).href).then(m => { if (!disposed) { sim = m.create(b, { shareNews:(a,b) => { const at = Date.now(); introduceNeighbour(social.journal,a,b,curGu,at); exchangeNews(social.journal,a,b,at); }, dongs: SEOUL_DONGS, toLL, cam: camera, ok: swOk, coll, hr: effH, ux: () => ux, ts: onToast }); lastKey = ''; } }); })
     .catch(e => console.warn('[CIT-1] citizen density off:', e.message));
   let pl = null;
   const readyPromise = Promise.all([
