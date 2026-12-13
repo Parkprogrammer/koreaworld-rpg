@@ -181,3 +181,11 @@ console.log('small-shops OK');
   for (const r of J.menu.tonic) assert.ok(en[r[0]], r[0]);
   console.log('small-shops tonic OK');
 }
+// 설날, 추석 당일 닫는 동네 가게(R218~R230 새 종류와 학원, 세탁소)
+{
+  delete globalThis.__game;
+  const chu = Date.UTC(2027, 8, 15, 3); // 2027 추석 9/15(수)
+  for (const k of ['nail', 'pet', 'lotto', 'hard', 'tonic', 'dojo', 'acad', 'laundry']) assert.equal(hoursFor(k, J, chu), null, k);
+  assert.equal(hoursFor('nail', J, chu, 'OO피부관리@1,2'), null, 'skin');
+  console.log('small-shops lunar2 OK');
+}
