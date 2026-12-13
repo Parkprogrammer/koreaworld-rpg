@@ -164,3 +164,10 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const ok = J\.open\[subKind\(k, J, c\.name\)\] \|\| J\.open\[k\]/);
   console.log('[PASS] post office hours');
 }
+// 찜질방, 셀프 빨래방: 24시간, 일요일에도, 정기 휴무 없음 (목욕탕, 세탁소와 다름)
+{
+  const sun = Date.parse('2027-03-07T03:00:00Z'), ids = Array.from({ length: 300 }, (_, i) => '찜질방' + i + '@' + i + ',1');
+  assert.ok(ids.every(id => isOpenAt('bath', 3, J, sun, id) && isOpenAt('bath', 3, J, Date.parse('2027-03-08T03:00:00Z'), id)), '24 h every day, no weekly day off');
+  assert.ok(!isOpenAt('bath', 3, J, sun, '행복목욕탕@1,1') && isOpenAt('laundry', 2, J, sun, '24시 코인빨래방@3,3') && !isOpenAt('laundry', 12, J, sun, '세탁소@3,3'));
+  console.log('[PASS] 24 h bathhouses and coin laundries');
+}
