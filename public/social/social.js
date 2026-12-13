@@ -132,7 +132,7 @@ export async function createSocial(G = window.__game) {
     const l = data.lonely, s = S.lonely, site = l.sites[s.k - 1];
     return `<div class=sc-card><h3>홀로 사는 어르신의 고립</h3><p>시뮬레이션 일주일 동안 가족 밖의 누구와도 반복해서 만나지 않은 홀몸 어르신을 셉니다. 고독사 위험의 출발점입니다.</p>
       <div class=sc-kv><span>65세 이상 홀몸</span><b>${num(l.base.alone)}명</b><span>바깥 관계 없음</span><b class=sc-bad>${num(l.base.isolated)}명 (${pc(l.base.isolated / l.base.alone)})</b><span>그중 경로당 10분 밖</span><b>${num(l.base.unreached)}명</b><span>서울 AI 안부확인 대상</span><b>${num(l.facts.checkIn)}가구</b></div>
-      <div class=sc-bars>${l.base.tieHist.map((v, i) => `<div><i style="height:${(v / Math.max(...l.base.tieHist) * 100).toFixed(0)}%"></i><small>${i === 4 ? '4+' : i}</small></div>`).join('')}</div><p class=sc-note>바깥 관계 수별 홀몸 어르신 분포</p></div>
+      <div class=sc-bars>${l.base.tieHist.map((v, i) => `<div><i style="height:${(v / Math.max(1, ...l.base.tieHist) * 100).toFixed(0)}%"></i><small>${i === 4 ? '4+' : i}</small></div>`).join('')}</div><p class=sc-note>바깥 관계 수별 홀몸 어르신 분포</p></div>
       ${hereCard('lonely')}${mapCard('lonely')}
       <div class=sc-card><h4>해결책 시험</h4>
       ${slider('lonely.k', '🏠 동네 어르신 모임 거점 새로 열기', l.sites.length, s.k, '곳')}
@@ -173,7 +173,7 @@ export async function createSocial(G = window.__game) {
     const rents = m.gu.map((g, i) => [data.gus[i], g]).filter(([, g]) => g.rentM).sort((a, b) => b[1].rent - a[1].rent);
     return `<div class=sc-card><h3>출퇴근 시간과 집값</h3><p>가상 직장인 ${num(m.base.workers)}명의 집과 직장 사이를 문에서 문까지 잽니다.</p>
       <div class=sc-kv><span>출근 편도 평균 (모형)</span><b>${m.base.mean}분</b><span>편도 1시간 넘는 사람</span><b class=sc-bad>${num(m.base.long)}명 (${pc(m.base.longShare)})</b><span>하루 출퇴근에 쓰는 시간 합</span><b>${num(m.base.hoursDay)}시간</b></div>
-      <div class=sc-bars>${m.base.hist.map((v, i) => `<div><i style="height:${(v / Math.max(...m.base.hist) * 100).toFixed(0)}%"></i><small>${i === 7 ? '70+' : i * 10}</small></div>`).join('')}</div><p class=sc-note>출근 편도 시간(분)별 직장인 수</p></div>
+      <div class=sc-bars>${m.base.hist.map((v, i) => `<div><i style="height:${(v / Math.max(1, ...m.base.hist) * 100).toFixed(0)}%"></i><small>${i === 7 ? '70+' : i * 10}</small></div>`).join('')}</div><p class=sc-note>출근 편도 시간(분)별 직장인 수</p></div>
       ${hereCard('commute')}${mapCard('commute')}
       <div class=sc-card><h4>해결책 시험</h4>
       ${slider('commute.k', `🏢 일자리 가까이 새 아파트 (${num(m.base.newHomes)}가구씩)`, m.sites.length, s.k, '곳')}
@@ -202,7 +202,7 @@ export async function createSocial(G = window.__game) {
     const b = K.base, s = S.korea, site = K.sites[s.k - 1];
     const rows = K.units.map(u => ({ name: u[0], sido: u[1], ll: [u[2], u[3]], pop: u[4], o65: u[6], idx: u[7], cls: u[8], r45: u[9], hosp: u[10], hMin: u[11] }));
     const worst = [...rows].sort((a, b2) => a.idx - b2.idx).slice(0, 8);
-    const me = (() => { const p = G?.st?.pos; if (!p) return null; const lat = O.lat - p.z / O.kz, lon = O.lon + p.x / O.kx; let best = null, bd = Infinity; for (const u of rows) { const d = (u.ll[0] - lat) ** 2 + ((u.ll[1] - lon) * 0.8) ** 2; if (d < bd) { bd = d; best = u; } } return bd < 0.04 ? best : null; })();
+    const me = (() => { const p = G?.st?.pos; if (!p) return null; const lat = O.lat - p.z / O.kz, lon = O.lon + p.x / O.kx; let best = null, bd = Infinity; for (const u of rows) { const d = (u.ll[0] - lat) ** 2 + ((u.ll[1] - lon) * 0.8) ** 2; if (d < bd) { bd = d; best = u; } } return bd < 0.12 ? best : null; })();
     return `<div class=sc-card><h3>전국: 지역 소멸과 병원 거리</h3><p>전국 ${b.units}개 시군구의 주민등록 연령 자료(2026년 11월)로 20~39세 여성 수를 65세 이상 수로 나눈 소멸위험지수를 계산합니다.</p>
       <div class=sc-kv><span>소멸 위험 (0.5 미만)</span><b class=sc-bad>${b.risk}곳</b><span>그중 고위험 (0.2 미만)</span><b class=sc-bad>${b.high}곳</b><span>지도에 병원이 없는 시군구</span><b>${b.noHosp}곳</b><span>65세 이상의 병원까지 평균 (추정)</span><b>${b.meanMin65}분</b></div></div>
       ${me ? `<div class="sc-card sc-here"><small>지금 있는 곳 (${esc(me.sido)} ${esc(me.name)})</small><p>소멸위험지수 <b>${me.idx}</b> (${KCLS[me.cls][1]}), 65세 이상 ${pc(me.o65 / me.pop)}, 2045년 인구 약 ${pc(me.r45)} (시도 추정), 병원까지 약 ${me.hMin < 0 ? '배편' : me.hMin + '분'}</p></div>` : ''}
@@ -272,9 +272,9 @@ export async function createSocial(G = window.__game) {
   function placeBeacons() {
     const T = G?.THREE, sc = G?.scene; if (!T || !sc) return;
     clearBeacons();
-    const all = ['ems', 'heat', 'lonely', 'kids', 'care', 'commute', 'flood'].flatMap(t => sitesOf(t).map(s => [t, s]));
+    const all = ['ems', 'heat', 'lonely', 'kids', 'care', 'commute', 'flood', ...(K ? ['korea'] : [])].flatMap(t => sitesOf(t).map(s => [t, s]));
     if (!all.length) return;
-    const col = { ems: 0xef4444, heat: 0xf59e0b, lonely: 0xa855f7, kids: 0x22c55e, care: 0xf472b6, commute: 0x38bdf8, flood: 0x2563eb };
+    const col = { ems: 0xef4444, heat: 0xf59e0b, lonely: 0xa855f7, kids: 0x22c55e, care: 0xf472b6, commute: 0x38bdf8, flood: 0x2563eb, korea: 0x10b981 };
     const geo = new T.CylinderGeometry(3, 3, 160, 10, 1, true); geo.translate(0, 80, 0);
     const mat = new T.MeshBasicMaterial({ transparent: true, opacity: 0.38, depthWrite: false, side: T.DoubleSide, fog: false });
     beam = new T.InstancedMesh(geo, mat, all.length); beam.name = 'social-beacons'; beam.frustumCulled = false;
@@ -304,7 +304,7 @@ export async function createSocial(G = window.__game) {
 
   const api = {
     open: show, close: hide, get isOpen() { return open; }, data,
-    at: () => { const k = here(); return k < 0 ? null : { gu: data.gus[cells[k][2]], emsMin: data.ems.cell.arr[k], heatUncovered: data.heat.cell.unc[k], isolated: data.lonely.cell.iso[k], kidsUncovered: data.kids.cell.unc[k], publicSeatsPerChild: data.care.cell.aPub[k] / 100, commuteMin: data.commute.cell.min[k], floodExposed: data.flood.cell.expo[k] }; },
+    at: () => { const k = here(); return k < 0 ? null : { gu: data.gus[cells[k][2]], emsMin: data.ems.cell.arr[k], heatUncovered: data.heat.cell.unc[k], isolated: data.lonely.cell.iso[k], kidsUncovered: data.kids.cell.unc[k], publicSeatsPerChild: data.care.cell.kids[k] ? data.care.cell.aPub[k] / 100 : null, commuteMin: data.commute.cell.min[k], floodLow: data.flood.cell.low[k], floodExposed: data.flood.cell.expo[k] }; },
     korea: loadKorea,
     // 위도 경도의 500m 칸 사실 (시민 이야기, 타임머신 등 다른 모듈용). 서울 밖이면 null
     near: (lat, lon) => { const [x, z] = toXZ(lat, lon), k = cellIdx.get(Math.floor(x / 500) + ',' + Math.floor(z / 500)); if (k === undefined) return null;
