@@ -724,6 +724,66 @@ export const RAMP_W = 10, RAMP_MAIN_W = 18, RAMP_DOT = 0.5, RAMP_MIN_L = 25, RAM
 export const isOnRamp = (e, f) => e.c === 1 && e.w <= RAMP_W && e.L >= RAMP_MIN_L && f.c === 1 && f.w >= RAMP_MAIN_W && f.u === e.v && f.v !== e.u && e.dx1 * f.dx0 + e.dz1 * f.dz0 > RAMP_DOT;
 // seconds between two cars let onto the expressway from one on-ramp at congestion level L (0: no hold)
 export const rampHead = L => (L > 0.3 ? RAMP_HEAD * L : 0);
+// [BLDG-B] Airport approach traffic (lead request 2026-12-13: Jeju airport arrival roads and the rental-car flow). The approach roads are
+// the routes cars take to and from the terminal: on the regional graph (class 3 or lower), the shortest-path tree into the nodes within
+// AIR_T m of the terminal (e.ap 1, arrivals coming in) and the tree out of them (e.ap 2, leaving), out to AIR_R m of driving (airRoutes;
+// the terminal's own curb roads are service ways, not in the graph). While the player is within the airport's radius + AIR_NEAR m,
+// AIR_SPAWN x the hour's flight level (AIR_HOUR: first flights about 06:30, last arrivals about 22:30, peaks mid-morning and early
+// evening) of the respawns start on an approach edge (src/traffic/index.js pickSpawnEdge), so the roads into and out of the airport
+// carry the flow. [name, terminal lat, lon (OSM way 75615560, ODbL), radius m, rental-car house lat, lon (OSM way 289858854, the shuttle
+// hub by the terminal)]. Shape, levels and shares ESTIMATED (no traffic counts)
+export const AIRPORTS = [['Jeju airport', 33.50657, 126.49233, 1800, 33.50468, 126.49197]];
+export const AIR_HOUR = [0, 0, 0, 0, 0, 0, 0.3, 0.7, 1, 1, 1, 0.9, 0.8, 0.8, 0.8, 0.8, 0.9, 1, 1, 0.9, 0.8, 0.6, 0.4, 0.1];
+export const AIR_SPAWN = 0.35, AIR_T = 400, AIR_R = 1800, AIR_NEAR = 600;
+let AP = null, APO = null;
+const airPts = O => { if (APO !== O) { APO = O; AP = AIRPORTS.map(([name, la, lo, r, hla, hlo]) => ({ name, x: (lo - O.lon) * O.kx, z: (O.lat - la) * O.kz, r, hx: (hlo - O.lon) * O.kx, hz: (O.lat - hla) * O.kz })); } return AP; };
+// the flight level of hour h (0..1, linear between the hour values)
+export const airLevel = h => { if (!Number.isFinite(h)) return 0; const t = ((h % 24) + 24) % 24, i = Math.floor(t), f = t - i; return AIR_HOUR[i] * (1 - f) + AIR_HOUR[(i + 1) % 24] * f; };
+// the player is near an airport (its radius + AIR_NEAR)
+export const airportNear = (x, z, O) => airPts(O).some(A => Mhypot(A.x - x, A.z - z) < A.r + AIR_NEAR);
+// marks e.ap on the edges [e0..] of a graph (edges { u, v, c, L, pts, dead }): 1 on the shortest-path tree into the terminal nodes,
+// 2 on the tree out of them (class 3 or lower, AIR_R m of driving); returns the marked edges
+export function airRoutes(edges, e0, O) {
+  const out = [];
+  for (const A of airPts(O)) {
+    const E = [];
+    for (let i = e0; i < edges.length; i++) { const e = edges[i]; if (!e.dead && e.c <= 3 && e.L > 0 && Mhypot(e.mx - A.x, e.mz - A.z) < A.r + AIR_R) E.push(e); }
+    const end = (e, b) => { const n = e.pts.length; return b ? [e.pts[n - 2], e.pts[n - 1]] : [e.pts[0], e.pts[1]]; };
+    const T = new Set(); for (const e of E) { for (const b of [0, 1]) { const [x, z] = end(e, b); if (Mhypot(x - A.x, z - A.z) < AIR_T) T.add(b ? e.v : e.u); } }
+    if (!T.size) continue;
+    const mk = new Map();
+    for (const [way, mark] of [[1, 1], [0, 2]]) {
+      // way 1: into the terminal (search edges backwards from v to u); 0: out of it. Each node keeps the edge of its shortest route.
+      const adj = new Map(); for (const e of E) { const k = way ? e.v : e.u; (adj.get(k) || adj.set(k, []).get(k)).push(e); }
+      const dist = new Map(), par = new Map(), Q = [...T].map(n => [0, n]); for (const n of T) dist.set(n, 0);
+      while (Q.length) {
+        let bi = 0; for (let i = 1; i < Q.length; i++) if (Q[i][0] < Q[bi][0]) bi = i;
+        const [d, n] = Q[bi]; Q[bi] = Q[Q.length - 1]; Q.pop();
+        if (d > dist.get(n)) continue;
+        for (const e of adj.get(n) || []) { const m = way ? e.u : e.v, nd = d + e.L; if (nd <= AIR_R && nd < (dist.get(m) ?? Infinity)) { dist.set(m, nd); par.set(m, e); Q.push([nd, m]); } }
+      }
+      for (const e of par.values()) if (!mk.has(e)) mk.set(e, mark);
+    }
+    for (const [e, m] of mk) { e.ap = m; out.push(e); }
+  }
+  return out;
+}
+// [BLDG-B] Rental cars: on Jeju most visitors drive a rental car from the airport (rental-car house, the company lots along the airport's
+// south side). A private car (sedan, hatchback, SUV) that respawns at (x, z) takes a rental body colour (RENT_COLS: the white, pearl and
+// silver of the big rental fleets; no marks, no company names) with the share rentalShare(x, z): RENT_HUB within RENT_HUB_R m of the
+// rental-car house, fading to RENT_CITY by RENT_HUB_R + RENT_FADE m, RENT_CITY inside the RENT_ZONES circle, none outside. ESTIMATED shares
+// (rental cars are often quoted at about a third of the cars on the island's roads)
+export const RENT_ZONES = [['Jeju city', 33.4990, 126.5150, 7000]];
+export const RENT_COLS = [0xf4f5f4, 0xeeefe9, 0xf7f6f0, 0xc8cbcf, 0xb4b8bd, 0xdfe1e2];
+export const RENT_HUB = 0.6, RENT_CITY = 0.3, RENT_HUB_R = 1500, RENT_FADE = 1500;
+let RZ = null, RZO = null;
+export function rentalShare(x, z, O) {
+  if (RZO !== O) { RZO = O; RZ = RENT_ZONES.map(([name, la, lo, r]) => ({ name, x: (lo - O.lon) * O.kx, z: (O.lat - la) * O.kz, r })); }
+  if (!RZ.some(Z => Mhypot(Z.x - x, Z.z - z) < Z.r)) return 0;
+  let s = RENT_CITY;
+  for (const A of airPts(O)) { const d = Mhypot(A.hx - x, A.hz - z); s = Mmax(s, d <= RENT_HUB_R ? RENT_HUB : RENT_HUB - (RENT_HUB - RENT_CITY) * Mmin(1, (d - RENT_HUB_R) / RENT_FADE)); }
+  return s;
+}
 export const JAM_FADE = 300, JAM_V = 4.5;
 // [BLDG-B] Visible queues (gpu-a shots-1212-x: slower at 08 but the cars were spread out): at the congestion level k = e.jw x jamL,
 // - JAM_SPAWN x jamL of the respawns near a zone start on a signal approach that ends within JAM_CORE of its centre (e.jc), standing
