@@ -58,3 +58,12 @@ export function holBonus(gross, seed = '', y, m) {
   const g = fixed ? HOL_BONUS.fixed : gross * HOL_BONUS.rate;
   return { won: Math.round(g * HOL_BONUS.netK / 1000) * 1000, kind };
 }
+// 근로장려금(정기분, 8월 말 지급; 국세청 2026-08-27 204만 가구, 가구당 약 110만 원): 가구 유형별 연 총급여 구간 [점증 끝, 평탄 끝, 상한, 최대(만 원)].
+// 국세청 기준 단독 2,200만 원 미만 최대 165만, 홑벌이 3,200만 미만 285만, 맞벌이 4,400만 미만 330만. 재산 요건과 지난해 소득 기준은 따지지 않음(단순화)
+export const EITC = { m: 8, single: [400, 900, 2200, 165], one: [700, 1400, 3200, 285], dual: [800, 1700, 4400, 330] };
+/** 연 총급여(만 원)와 가구 유형(single, one, dual)으로 근로장려금(원) */
+export function eitc(yearMan, kind = 'single') {
+  const E = EITC[kind]; if (!E || !(yearMan > 0) || yearMan >= E[2]) return 0;
+  const [a, b, c, mx] = E, v = yearMan < a ? yearMan * mx / a : yearMan < b ? mx : mx - (yearMan - b) * mx / (c - b);
+  return Math.round(v * 1e4 / 1000) * 1000;
+}
