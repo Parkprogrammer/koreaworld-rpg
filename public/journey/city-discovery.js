@@ -2266,11 +2266,13 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   mtBox.addEventListener?.('click', e => { const b = e?.target?.closest?.('[data-meteor]') || (e?.target?.dataset?.meteor ? e.target : null); if (b) meteorAct(b.dataset?.meteor); });
   const mtOvc = () => { try { const s = G.scene.children.find(o => o.material?.uniforms?.uOvc); return s ? s.material.uniforms.uOvc.value : 0; } catch { return 0; } };
   // 지금 여기 하늘: { amt(night-sky), rate(hourlyRate), lp }
+  // weather read guarded like the other checks (a throwing weather getter must not fail the meteor check: tests/journey-game-shape)
   function mtSky(x, z, now) {
-    const sk = skyAmount({ tod: G?.env?.tod, weather: G?.weather?.mode, ovc: mtOvc(), x, z, sources: mtSrc });
+    let wx = null; try { wx = G?.weather?.mode ?? null; } catch {}
+    const sk = skyAmount({ tod: G?.env?.tod, weather: wx, ovc: mtOvc(), x, z, sources: mtSrc });
     if (!(sk.amt > 0)) return { amt: 0, rate: null };
     const [la, lo] = mtLL(x, z), lp = lightPollution(x, z, mtSrc);
-    return { amt: sk.amt, lp, rate: hourlyRate(now, la, lo, limitMag(now, lo, lp, G?.weather?.mode === 'haze')) };
+    return { amt: sk.amt, lp, rate: hourlyRate(now, la, lo, limitMag(now, lo, lp, wx === 'haze')) };
   }
   function mtDrop() {
     if (mtRaf) globalThis.cancelAnimationFrame?.(mtRaf); mtRaf = 0;
