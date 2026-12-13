@@ -156,6 +156,11 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   worker.life.done = new Set();
   await (await offer())[1].onclick();
   assert.deepEqual(got,[n,n,n,n],'a new solo routine day permits another shift');
+  // 폭염 날(체감 33도 이상): 일당은 같고 2시간마다 20분 쉰 안내가 뒤따름
+  worker.life.done = new Set(); wxNow = { mode: 'clear', feelsC: 34 };
+  await (await offer())[1].onclick();
+  assert.equal(toasts.at(-1), J.t.jobsHeat); assert.match(toasts.at(-2), /153,310원/); assert.equal(got.length, 5);
+  wxNow = { mode: 'clear' };
   worker = null;
   Date.now = realNow;
   delete globalThis.localStorage;
