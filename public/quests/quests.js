@@ -304,6 +304,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
         if (cd.tuhoCard) { const v = cd.tuhoCard(); addCard(v.got, v.title, v.desc, []); }
         // 별똥별 소원: 맑은 밤 하늘 보기, 유성우마다 첫 소원
         if (cd.meteorCard) { const v = cd.meteorCard(); addCard(v.got, v.title, v.desc, []); }
+        if (cd.bellCard) { const v = cd.bellCard(); addCard(v.got, v.title, v.desc, []); }
         if (cd.festCard) { const f = cd.festCard(P.x, P.z); addCard(f.got, f.title, f.desc, f.go ? [['🎉 지금 축제로', () => { toggle(false); f.go(); }]] : []); }
         if (cd.marketCard) { const m = cd.marketCard(P.x, P.z); addCard(m.got, m.title, m.desc + (m.haggle || ''), m.go ? [['🧺 가장 가까운 장으로', () => { toggle(false); m.go(); }]] : []); }
         // 광역시 기차 순례: 하루 안에 기차로 광역시 5곳, 오늘 진행과 다음 기차

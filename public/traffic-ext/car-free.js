@@ -14,6 +14,8 @@
 //   ODbL ways of the village circle, scripts/bake-hill-walks.mjs --set village, the village's own access road included) count as
 //   car-free lines by the same rule (half the edge along a line; no parked car within PARK m). Indexed apart, so the downtown lines
 //   keep their order
+// [BLDG-B] + more pedestrian shopping streets (public/traffic-ext/car-free-more.json, scripts/bake-car-free-more.mjs: Gwangju
+//   Chungjang-ro from ped-streets-data.js; gpu-a shots-1215-g), indexed with the village lanes
 export const NEAR = 6, PIECE = 8, PARK = 7, COS = Math.cos(Math.PI / 6);
 const CELL = 50;
 const lineIndex = rows => {
@@ -25,8 +27,8 @@ const lineIndex = rows => {
   }
   return { S, segsAt: (x, z) => G.get(Math.floor(x / CELL) + ',' + Math.floor(z / CELL)) || [] };
 };
-export function createCarFree(data, yards = null, village = null) {
-  const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w), VL = lineIndex((village?.walks || []).flatMap(w => w.paths.map(p => [2, ...p])));
+export function createCarFree(data, yards = null, village = null, more = null) {
+  const { S, segsAt } = lineIndex(data?.w), Y = lineIndex(yards?.w), VL = lineIndex([...(village?.walks || []).flatMap(w => w.paths.map(p => [2, ...p])), ...(more?.w || [])]);
   const segD = (x, z, s) => { const dx = s[2] - s[0], dz = s[3] - s[1], L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - s[0]) * dx + (z - s[1]) * dz) / L)); return Math.hypot(x - s[0] - dx * t, z - s[1] - dz * t); };
   // within m of any car-free line
   const near = (x, z, m) => segsAt(x, z).some(i => segD(x, z, S[i]) < m) || VL.segsAt(x, z).some(i => segD(x, z, VL.S[i]) < m);
@@ -61,8 +63,8 @@ export function createCarFree(data, yards = null, village = null) {
 }
 // the data next to this module (browser: fetch; node tests: the file)
 export async function loadCarFree() {
-  const u = new URL('car-free.json', import.meta.url), uy = new URL('rail-yards.json', import.meta.url), uv = new URL('../props/village-walks.json', import.meta.url);
-  if (u.protocol === 'file:') { const fs = await import('node:fs'), rj = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null); return createCarFree(JSON.parse(fs.readFileSync(u, 'utf8')), rj(uy), rj(uv)); }
+  const u = new URL('car-free.json', import.meta.url), uy = new URL('rail-yards.json', import.meta.url), uv = new URL('../props/village-walks.json', import.meta.url), um = new URL('car-free-more.json', import.meta.url);
+  if (u.protocol === 'file:') { const fs = await import('node:fs'), rj = f => (fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : null); return createCarFree(JSON.parse(fs.readFileSync(u, 'utf8')), rj(uy), rj(uv), rj(um)); }
   const get = v => fetch(v).then(r => (r.ok ? r.json() : null), () => null);
-  const [a, b, c] = await Promise.all([get(u), get(uy), get(uv)]); return createCarFree(a, b, c);
+  const [a, b, c, d] = await Promise.all([get(u), get(uy), get(uv), get(um)]); return createCarFree(a, b, c, d);
 }
