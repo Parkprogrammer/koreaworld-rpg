@@ -10104,5 +10104,7 @@
 "실수령은 세전 {g}에서 4대 보험 {a}, 소득세 {t}를 뺀 값.": "Take-home is {g} before tax minus {a} social insurance and {t} income tax.",
 "무더위 주의, 지금 {s} 체감 {c}도": "Heat warning, {s} feels like {c} degrees now",
 "체감온도는 실시간 관측값(기온, 습도, 바람)이고, 기상청 폭염주의보 기준(체감온도 33도 이상 이틀)에 닿을 만큼 덥습니다. 특보 여부는 기상청 날씨누리에서 확인하세요. 게임 속 횡단보도 그늘막과 무더위 쉼터가 열렸습니다.": "The feels-like temperature is a live observation (air temperature, humidity and wind) and hot enough to meet the KMA heat advisory threshold (feels like 33 degrees or more for two days). Check KMA Weather Nuri for actual warnings. In the game, crosswalk shade umbrellas and cooling shelters are open.",
-"휴대폰 개통을 축하해요! 교통비로 쓰라고 30,000원을 넣어 드렸어요. 지도로 길을 찾고 지하철, 버스, 공공자전거, 택시로 전국을 돌아다녀 보세요.": "Congrats on your new phone! We added 30,000 won for transit. Find your way with Map and get around the country by subway, bus, public bike and taxi."
+"휴대폰 개통을 축하해요! 교통비로 쓰라고 30,000원을 넣어 드렸어요. 지도로 길을 찾고 지하철, 버스, 공공자전거, 택시로 전국을 돌아다녀 보세요.": "Congrats on your new phone! We added 30,000 won for transit. Find your way with Map and get around the country by subway, bus, public bike and taxi.",
+"열대야, 지금 {s} 밤 기온 {c}도": "Tropical night, {s} is {c} degrees now",
+"기온은 실시간 관측값이고, 기상청 열대야 기준(밤 최저기온 25도 이상)에 닿을 만큼 밤이 덥습니다. 물을 자주 마시고 실내 온도를 26도 안팎으로 맞추세요.": "The temperature is a live observation and warm enough to meet the KMA tropical night threshold (night low of 25 degrees or more). Drink water often and keep indoor rooms around 26 degrees."
 }
