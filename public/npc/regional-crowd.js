@@ -40,9 +40,14 @@ export const VISIT_SITES = [['Suncheonman', 34.8852, 127.5103, 420, 8, 19]];
 //   th0 and th1 (the people-in-view cap still bounds the total). ESTIMATED
 export const VISIT_SITES_MORE = [['Hahoe', 36.5394, 128.5175, 450, 9, 18, 40, 3], ['Seomun market', 35.8694, 128.5805, 400, 9, 19, 24, 0], ['Taehwa garden', 35.5485, 129.2975, 700, 9, 19, 96, 36],
   // [BLDG-B] Daejeon Eunhaeng-dong (lead request 2026-12-13, with PED_WALKS_EXTRA): the street and the mall exits on Jungang-ro by its north
-  //   end; shops 10 to 19 h at dayN 48, then the evening crowd nightN 64 to VISIT_NIGHT_END (only 35 to 48 people were placed against an
+  //   end; shops 10 to 19 h at dayN 48, then the evening crowd nightN 160 to VISIT_NIGHT_END (only 35 to 48 people were placed against an
   //   in-view cap of 58 with the street chains alone). ESTIMATED
-  ['Eunhaeng-dong', 36.3285, 127.4283, 400, 10, 19, 48, 160]];
+  ['Eunhaeng-dong', 36.3285, 127.4283, 400, 10, 19, 48, 160],
+  // [BLDG-B] Suwon Haenggung-dong cafe streets (lead request 2026-12-13, with WALL_WALKS): the lanes inside the wall between the Haenggung
+  //   and Hwaseomun (no car-free ways there, so the street nets); cafes 11 to 18 h at dayN 40, the evening crowd nightN 120 to
+  //   VISIT_NIGHT_END (8 to 12 people placed against an in-view cap of 19 to 28 before). ESTIMATED circle (OSM maps 34 cafes, restaurants
+  //   and bars between the wall and the Haenggung, scattered)
+  ['Haenggung-dong', 37.2845, 127.0125, 350, 11, 18, 40, 120]];
 export const VISIT_NIGHT_END = 22;
 export const VISIT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.6, 2.2, 2.8, 3.2, 3.2, 3.2, 3.2, 3, 2.6, 2.1, 1.6, 1, 1, 1, 1, 1], VISIT_WE = 1.4, VISIT_CAP = 16;
 // PED_SHARE_WE: the weekend street curve (Saturday and Sunday; PED_SHARE is a weekday). ESTIMATED, from pulse.json gus: the seoulsim
@@ -132,6 +137,20 @@ export const PARK_WALKS = [['Taehwa garden', 35.5480, 129.2980, 450]];
 // are short pieces, so at the promenade weight its share came to about 7 walkers over the 500 m chunk at 20 h (1 within 80 m).
 // ESTIMATED (no visitor counts)
 export const HILL_K = 3;
+// [BLDG-B] city walls walked on top (lead request 2026-12-13, Suwon Hwaseong 37.2870,127.0110 to 37.2880,127.0200: nobody on the wall).
+// public/props-ext/wall-walks.json (scripts/bake-wall-walks.mjs) holds the walkway middle lines measured in the wall GLBs, with their
+// heights; wallLines makes them promenade lines (wall 1, the heights in Y), walked in WALL_D lanes about the middle (the walkway is about
+// 2 m wide). Their chains carry wy (the walkway height at each point) and npc.js keeps the walkers at it. attrW counts a WALL_WALKS circle
+// as ATTR_WALKS (visitors by day, the promenade curve in the evening) and WALL_K is x on a wall chain's weight, as HILL_K (at 3 the wall
+// took every walker in view by Janganmun at 14 h and left the streets below empty). [name, lat, lon, radius m]: the whole ring (37.2772 to 37.2893, 127.0087 to 127.0253).
+// ESTIMATED (no visitor counts)
+export const WALL_WALKS = [['Hwaseong', 37.2832, 127.0170, 950]], WALL_D = [-0.45, 0.45], WALL_K = 1;
+// wall-walks.json -> promenade lines [{ P, Y, water: 1, wall: 1 }]
+export function wallLines(j) {
+  const out = [];
+  for (const w of j?.walls || []) for (const q of w.lines || []) { const P = [], Y = []; for (let i = 0; i + 2 < q.length; i += 3) { P.push([q[i], q[i + 1]]); Y.push(q[i + 2]); } if (P.length > 1) out.push({ P, Y, water: 1, wall: 1 }); }
+  return out;
+}
 // [BLDG-B] more sea and river walks visited all day (ATTR_WALKS pinned by tests/regional-plates-day-walks.mjs): the Soyanggang Skywalk,
 // Chuncheon (OSM viewpoint node 9706460617, ODbL), on the river walk of public/props/river-walks.json (lead request 2026-12-13,
 // 37.8950,127.7200: 0 people at every hour). ESTIMATED radius, the ATTR_DAY curve
@@ -169,7 +188,7 @@ export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 
 // the attraction weight (0..1) at world (x, z); O: the manifest origin
 export function attrW(x, z, O) {
   let w = 0;
-  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...PED_WALKS_MORE, ...PED_WALKS_EXTRA, ...HILL_WALKS, ...PARK_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...PED_WALKS_MORE, ...PED_WALKS_EXTRA, ...HILL_WALKS, ...PARK_WALKS, ...WALL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
   return w > 0 ? w : 0;
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
@@ -182,18 +201,19 @@ export function promChains(lines, tx, tz, cs, ok, y) {
   const out = [], x0 = tx * cs - 200, x1 = (tx + 1) * cs + 200, z0 = tz * cs - 200, z1 = (tz + 1) * cs + 200;
   for (const ln of lines) {
     if (!ln.P.some(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)) continue;
-    for (const d of ln.beach ? [...PROM_D, ...SAND_D] : PROM_D) {
-      let cur = [], cl = 0, s = 0, nx0 = 0;
+    // [BLDG-B] a wall line (ln.Y): WALL_D lanes, cy the walkway height at each point (chain wy)
+    for (const d of ln.Y ? WALL_D : ln.beach ? [...PROM_D, ...SAND_D] : PROM_D) {
+      let cur = [], cl = 0, s = 0, nx0 = 0, cy = [];
       const flush = () => {
         if (cur.length >= 6 && cl >= 11) {
           const m = cur.length >> 2 << 1, mx = cur[m], mz = cur[m + 1];
           if (Math.floor(mx / cs) === tx && Math.floor(mz / cs) === tz) {
             const u = [0]; for (let i = 2; i < cur.length; i += 2) u.push(u.at(-1) + Math.hypot(cur[i] - cur[i - 2], cur[i + 1] - cur[i - 1]));
             // [BLDG-B] hill: a trail of public/props/hill-walks.json (HILL_K); plain: a village lane of village-walks.json (no promenade weight)
-            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}), ...(ln.beach && d > 1 ? { sand: 1 } : {}) });
+            out.push({ p: cur, u, l: u.at(-1), y0: ln.Y ? cy[0] : y(cur[0], cur[1]), y1: ln.Y ? cy.at(-1) : y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}), ...(ln.beach && d > 1 ? { sand: 1 } : {}), ...(ln.Y ? { wall: 1, wy: cy } : {}) });
           }
         }
-        cur = []; cl = 0;
+        cur = []; cl = 0; cy = [];
       };
       for (let i = 1; i < ln.P.length; i++) {
         const [ax, az] = ln.P[i - 1], [bx, bz] = ln.P[i], L = Math.hypot(bx - ax, bz - az);
@@ -205,7 +225,8 @@ export function promChains(lines, tx, tz, cs, ok, y) {
           if (!ok(px, pz)) { flush(); continue; }
           if (cur.length) cl += Math.hypot(px - cur.at(-2), pz - cur.at(-1));
           cur.push(px, pz);
-          if (cl >= PROM_PIECE) { const ex = cur.at(-2), ez = cur.at(-1); flush(); cur.push(ex, ez); }
+          if (ln.Y) cy.push(ln.Y[i - 1] + (ln.Y[i] - ln.Y[i - 1]) * Math.min(1, Math.max(0, t / L)));
+          if (cl >= PROM_PIECE) { const ex = cur.at(-2), ez = cur.at(-1), ey = cy.at(-1); flush(); cur.push(ex, ez); if (ln.Y) cy.push(ey); }
         }
         s += L;
       }
