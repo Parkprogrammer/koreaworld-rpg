@@ -77,6 +77,8 @@ assert.deepEqual(bad, [], 'romanised Korean UI words in English:\n' + bad.slice(
 const { ['도장 {0}/{1}']: _drop, ...noKey } = DICT;
 assert.ok((await check(noKey)).some(b => b.startsWith('도장 {0}/{1} > Dojang 12/12')), 'the test catches the reported bug');
 const tr = await mkTr(DICT);
+const { near } = JSON.parse(rd('public/data/city-interact.json'));
+assert.equal(tr(near.dojo), 'Martial arts school', 'a nearby school and a travel stamp use separate keys');
 assert.equal(tr('도장 2/5'), 'Stamps 2/5');
 assert.equal(tr('<span>도장 2/5</span>'.replace(/<[^>]+>/g, '')), 'Stamps 2/5');
 // 글 전체를 위한 키가 '!' 나 ', ' 로 나눠 짧은 틀('🏆 {0}!')에 먹히던 것(i18n.js find0): 전체 키가 먼저

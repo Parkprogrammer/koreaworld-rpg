@@ -5,6 +5,8 @@ import { canStop, sameLevel, introductionTie, tipKind } from './citizen-ties.js'
 export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
 const brief = s => typeof s === 'string' ? s.slice(0, 64) : '';
 const valid = id => typeof id === 'string' && id.length > 0 && id.length <= 128;
+const stopKey = v => Number.isSafeInteger(v) && v > 0;
+const routeKind = k => k === 'first' || k === 'walk' || k === 'street';
 
 // One thank-you can reach one neighbour, only after a local reunion.
 export function reunion(p, place, at) {
@@ -14,6 +16,9 @@ export function reunion(p, place, at) {
 
 export function citizenMemory(snapshot, changed = () => {}) {
   const people = new Map();
+  // Compact per-body ledger, independent of the eviction order of the people.
+  const arrivals = new Set(snapshot?.version === 1 && Array.isArray(snapshot.arrivals) ?
+    snapshot.arrivals.slice(0,MAX_PEOPLE).filter(stopKey) : []);
   const waiting = new Set();
   let latest = null;
   function retain(p) {
@@ -55,6 +60,9 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.cheer = {place:brief(p.cheer.place),at:p.cheer.at};
       const promise = restorePromise(p.promise);
       if (promise) row.promise = promise;
+      const o = p.outing;
+      if (stopKey(o?.origin) && valid(o.visited) && routeKind(o.next) && Number.isSafeInteger(o.at))
+        row.outing = {origin:o.origin,visited:brief(o.visited),next:o.next,at:o.at,fresh:o.fresh === true};
       retain(row);
       for (const r of news) if (!latest || r.until > latest.until) latest = r;
     }
@@ -67,9 +75,23 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
+    if (type === 'outing') {
+      if (!stopKey(origin) || !Number.isSafeInteger(at) || at < p?.outing?.at) return null;
+      if (action === 'arrive') {
+        if (!valid(place) || !routeKind(kind)) return null;
+        const first = kind === 'first' && !arrivals.has(origin) && arrivals.size < MAX_PEOPLE;
+        if (first) arrivals.add(origin);
+        save(id,{outing:{origin,visited:brief(place),next:kind,at,fresh:true}});
+        return {first};
+      }
+      if (p?.outing?.origin !== origin || (action !== 'notice' && !routeKind(action))) return null;
+      const next = action === 'notice' ? p.outing.next : action;
+      save(id,{outing:{...p.outing,next,at,fresh:false}});
+      return {next};
+    }
     if (type === 'promise') {
       const promise = nextPromise(p,action,place,at);
       if (!promise) return null;
@@ -129,7 +151,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   return {
     apply, heard, hasLocal, ready, recall:id => people.get(id), active:now => latest?.until > now ? latest.text : null,
     reunionPicker:(place,at,weekend) => reunionPicker(people.values(),place,at,weekend),
-    snapshot:() => ({ version:1, people:[...people.values()] }),
+    snapshot:() => ({ version:1, people:[...people.values()],arrivals:[...arrivals] }),
   };
 }
 
