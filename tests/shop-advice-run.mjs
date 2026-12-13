@@ -30,6 +30,7 @@ assert.equal(await press({ sk: 'dojo', name: 'OO태권도', cat: 3, icon: '🥋'
 assert.equal(await press({ sk: 'travel', name: 'OO여행사', cat: 5, icon: '🧳' }), J.t.travelCost);
 assert.equal(await press({ sk: 'gallery', name: '갤러리나우', cat: 1, icon: '🖼️' }), J.t.gallerySee);
 assert.equal(await press({ sk: 'pro', name: 'OO노무법인', cat: 5, icon: '💼' }), J.t.proLabor);
+await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성스튜디오', cat: 4, icon: '📸', inRoom: true }); assert.match(all('ci-row').map(r => r.children.map(c => c.textContent).join(' ')).join(' | '), /증명사진/);
 // 문 닫은 날 안내: 대형마트 둘째 일요일(2026-12-13), 도서관 월요일(12-14), 동네 마트는 엶
 {
   const realNow = Date.now, text = () => all('ci-sub').map(e => e.textContent).join(' | ');

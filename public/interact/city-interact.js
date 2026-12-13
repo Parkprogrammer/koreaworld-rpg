@@ -118,6 +118,7 @@ export async function createCityInteract(g) {
         if (d > (drive ? 14 : 5) || s[2] > g.st.pos.y + 7) continue;
         let [kind, re, icon, verb] = shopRe.find(([, re]) => !re || re.test(s[3]));
         if (s[4] === 0 && J.notFood?.includes(kind)) [kind, re, icon, verb] = shopRe.at(-1); // 음식점 간판(cat 0)인데 이름만 갤러리 같은 곳은 식당
+        if (!re) { const bc = J.byCat?.find(([w, c]) => c === s[4] && s[3].includes(w)); if (bc) [kind, re, icon, verb] = shopRe.find(r => r[0] === bc[2]); } // 이름만으로 모르면 분류(cat)와 함께: 생활 서비스 'OO스튜디오'는 사진관
         if (drive && !J.drive.includes(kind)) continue;
         const k = re || s[4] === 0 ? kind : 'info';
         out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], cat: s[4], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });

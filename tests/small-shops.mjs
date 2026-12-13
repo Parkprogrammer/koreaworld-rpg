@@ -212,6 +212,17 @@ console.log('small-shops OK');
   for (const k of ['proTax', 'proReg', 'proLabor', 'proLaw']) assert.ok(en[J.t[k]], k);
   console.log('small-shops pro OK');
 }
+// 사진관(photo 안의 studio): 이름의 사진관, 스튜디오. 생활 서비스(cat 4) 'OO스튜디오'는 J.byCat으로 사진관. 증명, 여권 사진, 평일 10~20 토 10~18 일 쉼
+{
+  delete globalThis.__game;
+  assert.equal(subKind('photo', J, 'OO사진관'), 'studio'); assert.equal(subKind('photo', J, '인생네컷 OO점'), 'photo');
+  assert.deepEqual(J.byCat, [['스튜디오', 4, 'photo']]);
+  assert.deepEqual(hoursFor('photo', J, Date.UTC(2026, 11, 19, 3), '명성스튜디오'), [10, 18], '토요일');
+  assert.equal(hoursFor('photo', J, Date.UTC(2026, 11, 20, 3), '명성스튜디오'), null, '일요일');
+  assert.ok(J.menu.studio.every(([n]) => en[n]));
+  assert.ok(readFileSync('public/interact/city-interact.js', 'utf8').includes('J.byCat?.find(([w, c]) => c === s[4] && s[3].includes(w))'));
+  console.log('small-shops studio OK');
+}
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
 {
   for (const n of ['현대크리닝', '노블레스명품크리닝', '월드크리닝흑석']) assert.equal(kindOf(n), 'laundry', n);
