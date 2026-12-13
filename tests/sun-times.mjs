@@ -34,3 +34,12 @@ console.log('sun-times OK');
   assert.match(readFileSync(new URL('../public/traffic-ext/cyclists-city.js', import.meta.url), 'utf8'), /dayRide\(hour, O && sunTimes\(/);
 }
 console.log('sun-times cyclists OK');
+// 6. 날씨: 비 0.35 (고양 공공자전거 연구), 눈 0.2, 강풍 0.5 (추정), 맑음 1
+{
+  const CY = await import('../public/traffic-ext/cyclists-city.js');
+  assert.equal(CY.rideWx('rain'), 0.35); assert.equal(CY.rideWx('snow'), 0.2); assert.equal(CY.rideWx('wind'), 0.5); assert.equal(CY.rideWx('clear'), 1); assert.equal(CY.rideWx('haze'), 1);
+  globalThis.__game = { weather: { mode: 'rain' } }; assert.equal(CY.rideWx(), 0.35); delete globalThis.__game;
+  assert.match(readFileSync(new URL('../public/traffic-ext/cyclists.js', import.meta.url), 'utf8'), /pedDensity\(hour\)\) \* rideWx\(\)/);
+  assert.match(readFileSync(new URL('../public/traffic-ext/cyclists-city.js', import.meta.url), 'utf8'), /pedDensity\(hour\)\) \* rideWx\(\)/);
+}
+console.log('sun-times weather OK');

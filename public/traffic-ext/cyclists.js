@@ -6,6 +6,11 @@
 // pedDensity: evening and lunch peaks, nobody in the small hours). Riders keep to the right of the path, 4 to 6.5 m/s, and are
 // placed and taken away only out of view (ctx.unseen) or more than 700 m from the player.
 import { pedDensity } from '../npc/regional-crowd.js';
+// weather (0..1): rain 0.35 (about two thirds fewer rides on rainy days, Goyang public bike study, Lee, Jeong and Shin 2016,
+// J. Korean Soc. Transp. 34(5), members at the commute hours), snow 0.2 and strong wind 0.5 (ESTIMATED; the same study cuts rides
+// for winds of 7 m/s or more). Mode from __game.weather (live or chosen), clear and haze 1
+export const RIDE_WX = { rain: 0.35, snow: 0.2, wind: 0.5 };
+export const rideWx = (m = globalThis.__game?.weather?.mode) => RIDE_WX[m] ?? 1;
 
 const NEAR = 900, FAR = 700, SPAWN_MIN = 160, SPAWN_MAX = 600;
 const hs = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -82,7 +87,7 @@ export function createCyclists(data, ctx) {
     stats.near = nearPaths ? 1 : 0;
     if (!nearPaths && !riders.some(r => r.on)) { if (mesh) mesh.visible = false; stats.riding = 0; return; }
     ensureMesh(); mesh.visible = true;
-    const want = Math.round(N * Math.min(1, pedDensity(hour)));
+    const want = Math.round(N * Math.min(1, pedDensity(hour)) * rideWx()); // 비, 눈, 강풍이면 덜 탄다 (RIDE_WX)
     let riding = 0;
     for (const r of riders) {
       if (r.on) {
