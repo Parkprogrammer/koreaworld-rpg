@@ -589,6 +589,17 @@ export class ChunkCollider {
     if (x === x && q.length) { let bi = 0, bd = Infinity; for (let i = 0; i < q.length; i++) { const tx = Math.round(q[i] / 65536), tz = q[i] - tx * 65536, d = (tx * CHUNK_SIZE + CHUNK_SIZE / 2 - x) ** 2 + (tz * CHUNK_SIZE + CHUNK_SIZE / 2 - z) ** 2; if (d < bd) bd = d, bi = i; } if (bi) q.unshift(q.splice(bi, 1)[0]); if (bd < (CHUNK_SIZE * .5 + 250) ** 2 * 2) end += 4; }
     while (this._wq.length && performance.now() < end) { const nk = this._wq[0]; if (this._g.has(nk) || !this._p.has(nk) || this._rb(nk, end)) this._wq.shift(); }
   }
+  warmAt(x, z, ms = .35) {
+    const end = performance.now() + ms, tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), lx = x - tx * CHUNK_SIZE, lz = z - tz * CHUNK_SIZE;
+    for (let dx = lx < 28 ? -1 : 0, x1 = lx > CHUNK_SIZE - 28 ? 1 : 0; dx <= x1; dx++)
+      for (let dz = lz < 28 ? -1 : 0, z1 = lz > CHUNK_SIZE - 28 ? 1 : 0; dz <= z1; dz++) {
+        const nk = cKey(tx + dx, tz + dz);
+        if (!this._g.has(nk) && this._p.has(nk)) {
+          if (!this._rb(nk, end) || performance.now() > end) return false;
+        }
+      }
+    return true;
+  }
   _rg(nk) { const g = this._g.get(nk); return g !== undefined ? g : this._p.has(nk) ? (this._rb(nk, Infinity), this._g.get(nk)) : null; }
   _rb(nk, end) {
     const pk = this._p.get(nk); let st = this._pg.get(nk);
@@ -596,7 +607,7 @@ export class ChunkCollider {
     const g = st.g, P = pk.pos, N = pk.norm, I = pk.idx, D = pk.detail;
     const h2 = (u, v) => (P[u] - P[v]) ** 2 + (P[u + 2] - P[v + 2]) ** 2, vE = (u, v) => h2(u, v) < .04 && Ma(P[u + 1] - P[v + 1]) > .44;
     for (let i = st.i; i < I.length; i += 3) {
-      if (!(i % 768) && i > st.i && performance.now() > end) { st.i = i; return false; }
+      if (!(i % 192) && i > st.i && performance.now() > end) { st.i = i; return false; }
       const i0 = I[i], a = i0 * 3, b = I[i + 1] * 3, c = I[i + 2] * 3, det = D ? D[i0] : 0;
       const ny = (N[a + 1] + N[b + 1] + N[c + 1]) / 3, y0 = Mn(P[a + 1], P[b + 1], P[c + 1]), y1 = Mx(P[a + 1], P[b + 1], P[c + 1]);
       const d0 = h2(a, b), d1 = h2(b, c), d2 = h2(c, a);

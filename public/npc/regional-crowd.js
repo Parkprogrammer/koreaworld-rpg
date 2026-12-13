@@ -235,7 +235,7 @@ const skey = (e, dir, s) => e.id * 4 + (dir > 0 ? 0 : 2) + (s > 0 ? 0 : 1);
 // per graph: the walkable regional edges by node, and the caches of offset lines and walkable stretches
 const gIx = new WeakMap();
 // The frame budget is checked between yields, including on the first graph build and snap.
-const HOME_BATCH = 256;
+const HOME_BATCH = 64;
 function* gBuild(graph) {
   let o = gIx.get(graph);
   if (o?.done) return o;
@@ -259,7 +259,7 @@ function trims(G, e) {
   return [t(e.u), t(e.v)];
 }
 // the walker's line along edge e travelling dir (1: u to v) on side s (1 or -1 of the travel direction), trimmed at the nodes: flat points
-function offLine(G, e, dir, s, ok) {
+function* offLineGen(G, e, dir, s, ok, warm) {
   const k = skey(e, dir, s); let o = G.off.get(k);
   if (!o) {
     const P = e.pts, n = P.length >> 1, lane = e.c >= HOME_CLASS, d = lane ? e.w * HOME_LANE : HOME_OFF + e.w / 2, [tu, tv] = trims(G, e);
@@ -281,13 +281,18 @@ function offLine(G, e, dir, s, ok) {
       D.push([C[j][0], C[j][1], tx, tz]);
     }
     o = [];
+    let di = 0;
     for (const [cx, cz, tx, tz] of D) {
+      if (di) yield;
+      di++;
       // the walkable spot nearest the offset d (side s): pavement first, then open ground (a lane: anything not under a roof); open
       // ground within 2 m ends the search
       let x = cx - tz * d * s, z = cz + tx * d * s, best = 9;
       if (ok) for (let k = 0; k <= HOME_ADAPT * 2 && best > 0 && !(best === 1 && k > 4); k++) {
         const dd = d + (k & 1 ? 1 : -1) * Math.ceil(k / 2); if (dd < (lane ? 0 : e.w / 2 - HOME_ADAPT) || dd < 0) continue;
-        const qx = cx - tz * dd * s, qz = cz + tx * dd * s, q = ok(qx, qz), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
+        const qx = cx - tz * dd * s, qz = cz + tx * dd * s;
+        if (warm) while (!warm(qx, qz)) yield;
+        const q = ok(qx, qz), r = lane ? (q >= 0 ? 0 : 9) : q === 2 ? 0 : q === 0 ? 1 : 9;
         if (r < best) { best = r; x = qx; z = qz; }
       }
       if (!o.length || Math.hypot(x - o[o.length - 2], z - o[o.length - 1]) > 0.3) o.push(x, z);
@@ -297,15 +302,20 @@ function offLine(G, e, dir, s, ok) {
   }
   return o;
 }
+function offLine(G, e, dir, s, ok) { const it = offLineGen(G, e, dir, s, ok); let r; while (!(r = it.next()).done); return r.value; }
 // a line walkable (see above), kept by key; lane: the carriageway allowed
-function walkOk(G, k, pts, ok, lit, lane) {
+function* walkOkGen(G, k, pts, ok, lit, lane, warm) {
   let v = G.line.get(k);
   if (v === undefined) {
-    v = true; let run = 0, rx = 0, rz = 0, roof = 0;
+    v = true; let run = 0, rx = 0, rz = 0, roof = 0, sc = 0;
     outer: for (let i = 2; i < pts.length; i += 2) {
       const ax = pts[i - 2], az = pts[i - 1], L = Math.hypot(pts[i] - ax, pts[i + 1] - az), n = Math.max(1, Math.ceil(L / HOME_STEP));
       for (let t = i === 2 ? 0 : 1; t <= n; t++) {
-        const x = ax + (pts[i] - ax) * t / n, z = az + (pts[i + 1] - az) * t / n, q = ok(x, z);
+        if (sc && (sc & 1) === 0) yield;
+        sc++;
+        const x = ax + (pts[i] - ax) * t / n, z = az + (pts[i + 1] - az) * t / n;
+        if (warm) while (!warm(x, z)) yield;
+        const q = ok(x, z);
         if (q === -2) { v = false; break outer; }
         if (q === -1) { roof += L / n; if (roof > HOME_ROOF) { v = false; break outer; } continue; }
         roof = 0;
@@ -320,10 +330,11 @@ function walkOk(G, k, pts, ok, lit, lane) {
   }
   return v;
 }
+function walkOk(G, k, pts, ok, lit, lane) { const it = walkOkGen(G, k, pts, ok, lit, lane); let r; while (!(r = it.next()).done); return r.value; }
 // the way home from (x, z): { pts (flat x, z), e (the lane edge), dir, s, g: [x, z] } or null. homeSearch yields after each state
 // and after each line it builds or checks (homeward runs it HOME_MS a frame), homePath runs it through
 export function homePath(graph, x, z, hk, ok, lit) { const it = homeSearch(graph, x, z, hk, ok, lit); let r; while (!(r = it.next()).done); return r.value; }
-export function* homeSearch(graph, x, z, hk, ok, lit) {
+export function* homeSearch(graph, x, z, hk, ok, lit, warm) {
   if (!graph?.edges || !ok) return null;
   const G = yield* gBuild(graph);
   // the nearest points of the HOME_SNAP_N nearest walkable edges within HOME_SNAP, with the walker's side of each (relative to u to v)
@@ -361,9 +372,9 @@ export function* homeSearch(graph, x, z, hk, ok, lit) {
     const sA = e0.cumLen ? e0.cumLen[bi] + (e0.cumLen[bi + 1] - e0.cumLen[bi]) * bt : e0.L / 2;
     for (const dir of [1, -1]) {
       yield;
-      const s = side * dir, ln = offLine(G, e0, dir, s, ok), n2 = ln.length >> 1, v0 = Math.max(0, Math.min(n2 - 1, dir > 0 ? bi + 1 : n2 - 1 - bi));
+      const s = side * dir, ln = yield* offLineGen(G, e0, dir, s, ok, warm), n2 = ln.length >> 1, v0 = Math.max(0, Math.min(n2 - 1, dir > 0 ? bi + 1 : n2 - 1 - bi));
       yield;
-      if (!walkOk(G, 'w' + skey(e0, dir, s), ln, ok, lit, e0.c >= HOME_CLASS) || !walkOk(G, 's' + x.toFixed(1) + ',' + z.toFixed(1) + ':' + skey(e0, dir, s), [x, z, ln[v0 * 2], ln[v0 * 2 + 1]], ok, lit)) continue;
+      if (!(yield* walkOkGen(G, 'w' + skey(e0, dir, s), ln, ok, lit, e0.c >= HOME_CLASS, warm)) || !(yield* walkOkGen(G, 's' + x.toFixed(1) + ',' + z.toFixed(1) + ':' + skey(e0, dir, s), [x, z, ln[v0 * 2], ln[v0 * 2 + 1]], ok, lit, false, warm))) continue;
       if (goals.has(e0)) { found.push([-1, e0, dir, s, v0]); continue; }
       go(e0, dir, s, d0 + (dir > 0 ? e0.L - sA : sA), -1, v0);
     }
@@ -375,16 +386,16 @@ export function* homeSearch(graph, x, z, hk, ok, lit) {
     if (c > cost.get(k)) continue;
     n++;
     yield;
-    const [e, dir, s] = st.get(k), ln = offLine(G, e, dir, s, ok), ex = ln[ln.length - 2], ez = ln[ln.length - 1], node = dir > 0 ? e.v : e.u, nb = G.at.get(node) || [];
+    const [e, dir, s] = st.get(k), ln = yield* offLineGen(G, e, dir, s, ok, warm), ex = ln[ln.length - 2], ez = ln[ln.length - 1], node = dir > 0 ? e.v : e.u, nb = G.at.get(node) || [];
     for (const e2 of nb) {
       // no turning back on the same edge unless it is a dead end
       if (e2 === e && nb.length > 1) continue;
       const dir2 = e2.u === node ? 1 : -1;
       for (const s2 of [s, -s]) {
-        const l2 = offLine(G, e2, dir2, s2, ok), k2 = skey(e2, dir2, s2), lk = [ex, ez, l2[0], l2[1]], c2 = c + Math.hypot(lk[2] - ex, lk[3] - ez);
+        const l2 = yield* offLineGen(G, e2, dir2, s2, ok, warm), k2 = skey(e2, dir2, s2), lk = [ex, ez, l2[0], l2[1]], c2 = c + Math.hypot(lk[2] - ex, lk[3] - ez);
         yield;
-        if (!walkOk(G, 'l' + k + ':' + k2, lk, ok, lit)) continue;
-        if (!walkOk(G, 'w' + k2, l2, ok, lit, e2.c >= HOME_CLASS)) continue;
+        if (!(yield* walkOkGen(G, 'l' + k + ':' + k2, lk, ok, lit, false, warm))) continue;
+        if (!(yield* walkOkGen(G, 'w' + k2, l2, ok, lit, e2.c >= HOME_CLASS, warm))) continue;
         if (goals.has(e2)) { if (!found.some(f => f[1] === e2)) found.push([k, e2, dir2, s2, 0]); continue; }
         go(e2, dir2, s2, c2 + e2.L, k);
       }
@@ -395,9 +406,9 @@ export function* homeSearch(graph, x, z, hk, ok, lit) {
   for (let k = kf; k >= 0; k = prev.get(k)) seq.unshift([...st.get(k), sv.get(k)]);
   const pts = [x, z], add = (P, from = 0, to = P.length >> 1) => { for (let i = from; i < to; i++) { const x2 = P[i * 2], z2 = P[i * 2 + 1]; if (Math.hypot(x2 - pts[pts.length - 2], z2 - pts[pts.length - 1]) > 0.3) pts.push(x2, z2); } };
   // the start edge from the first vertex past the walker, the others whole
-  for (const [e, dir, s, v0] of seq) add(offLine(G, e, dir, s, ok), v0 ?? 0);
+  for (const [e, dir, s, v0] of seq) add(yield* offLineGen(G, e, dir, s, ok, warm), v0 ?? 0);
   // the lane to its middle vertex (from its start, or from past the walker when the start edge is a lane)
-  const lg = offLine(G, eg, dg, sg, ok), half = Math.max(1, lg.length >> 2);
+  const lg = yield* offLineGen(G, eg, dg, sg, ok, warm), half = Math.max(1, lg.length >> 2);
   add(lg, gv, Math.max(gv, half) + 1);
   return { pts, e: eg, dir: dg, s: sg, g: [pts[pts.length - 2], pts[pts.length - 1]] };
 }
@@ -422,8 +433,8 @@ export function homeOn(graph, w, hk, ok, lit) {
   Object.assign(w, { e, dir, s });
   return out;
 }
-// ctx with the flow's env (npc.js rcEnv: h, wkEnd, graph, ok, lit) filled in where ctx has none
-const withEnv = (ctx, ev) => (ev ? { ...ctx, h: ctx.h ?? ev.h, wkEnd: ctx.wkEnd ?? ev.wkEnd, graph: ctx.graph || ev.graph, ok: ctx.ok || ev.ok, lit: ctx.lit || ev.lit } : ctx);
+// ctx with the flow's env (npc.js rcEnv: h, wkEnd, graph, ok, lit, warm) filled in where ctx has none
+const withEnv = (ctx, ev) => (ev ? { ...ctx, h: ctx.h ?? ev.h, wkEnd: ctx.wkEnd ?? ev.wkEnd, graph: ctx.graph || ev.graph, ok: ctx.ok || ev.ok, lit: ctx.lit || ev.lit, warm: ctx.warm || ev.warm } : ctx);
 // the homeward walkers of one flow: start (at the end of the first walk) and finish (hidden indoors when out of view)
 // the frame's search budget, shared by the flows (keyed by the frame time)
 let hmNow = NaN, hmLeft = 0;
@@ -442,7 +453,7 @@ function homeward(stats) {
       if (L.length + Q.length >= this.cap) { stats.homeCap = (stats.homeCap || 0) + 1; return false; }
       // homeTry: walks home tried; homeNo: no way found; homeLate: the short walk ended first
       stats.homeTry = (stats.homeTry || 0) + 1;
-      Q.push({ a, it: homeSearch(ctx.graph(), x, z, hk >>> 10, ctx.ok, ctx.lit), hk });
+      Q.push({ a, it: homeSearch(ctx.graph(), x, z, hk >>> 10, ctx.ok, ctx.lit, ctx.warm), hk });
       return true;
     },
     // the searches (HOME_MS a frame); a way found turns its walker (still on walkers) onto it. At the end of the way: hidden there once
