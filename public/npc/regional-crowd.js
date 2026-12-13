@@ -102,6 +102,11 @@ export const LATE_PED = 0.35;
 // fronts (strolls after dinner, the busiest time 19 to 22; weekend afternoons). Not measured
 // PROM_MIX: the outdoor mix a promenade chain counts with (the chunk's own mix from its residents is lower on a beach front), estimated
 export const PROM_D = [-1.2, 0.4], PROM_PIECE = 120, PROM_STEP = 3, PROM_V = 0.5, PROM_MIX = 1.6;
+// [BLDG-B] evening strollers on the sand (lead request after gpu-a 1215: Gwangalli, Yeongildae, Haeundae at 20 h read as black slabs, nobody
+// on the sand): a beach line (ln.beach, the promenades.json beaches) also gets lanes SAND_D m to the sea side, on the sand (the sand runs
+// 44 to 86 m from the line to the water at the median, 20 m at the narrowest, WorldCover 40 m cells), cut where the walkable check says
+// water. Their pieces carry sand 1. Same hour curve as the promenade. ESTIMATED distances
+export const SAND_D = [10, 20];
 // [BLDG-B] Sea walk attractions visited all day (gpu-a shots-1214-p: the Odongdo causeway, Yeosu, had 0 citizens around at 13:00 on a
 // Friday and walkers only in the evening; a beach front is busiest after dinner, but a walk out to a tourist island is walked all day).
 // On the promenade chains within an attraction's radius (full weight, fading over ATTR_FADE m) the hour weight is the larger of the
@@ -168,7 +173,7 @@ export function promChains(lines, tx, tz, cs, ok, y) {
   const out = [], x0 = tx * cs - 200, x1 = (tx + 1) * cs + 200, z0 = tz * cs - 200, z1 = (tz + 1) * cs + 200;
   for (const ln of lines) {
     if (!ln.P.some(([x, z]) => x >= x0 && x <= x1 && z >= z0 && z <= z1)) continue;
-    for (const d of PROM_D) {
+    for (const d of ln.beach ? [...PROM_D, ...SAND_D] : PROM_D) {
       let cur = [], cl = 0, s = 0, nx0 = 0;
       const flush = () => {
         if (cur.length >= 6 && cl >= 11) {
@@ -176,7 +181,7 @@ export function promChains(lines, tx, tz, cs, ok, y) {
           if (Math.floor(mx / cs) === tx && Math.floor(mz / cs) === tz) {
             const u = [0]; for (let i = 2; i < cur.length; i += 2) u.push(u.at(-1) + Math.hypot(cur[i] - cur[i - 2], cur[i + 1] - cur[i - 1]));
             // [BLDG-B] hill: a trail of public/props/hill-walks.json (HILL_K); plain: a village lane of village-walks.json (no promenade weight)
-            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}) });
+            out.push({ p: cur, u, l: u.at(-1), y0: y(cur[0], cur[1]), y1: y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}), ...(ln.beach && d > 1 ? { sand: 1 } : {}) });
           }
         }
         cur = []; cl = 0;

@@ -18,6 +18,11 @@
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o); 자료 둘은 이 모듈 URL 기준으로 받음(받기 전엔 빈 층)
 // [BLDG-B] 도시 산 공원 산책로(목포 유달산): public/props/hill-walks.json(scripts/bake-hill-walks.mjs, OSM 보행 길,계단), kind 'hill'은 가로등만(난간,의자 없음).
 //   gpu-a shots-1214-y yd0/yd1/yd4(34.7880,126.3780 근처) 20시 가로등 0~5개. 선은 맨 뒤에 붙여 다른 선의 번호(표본 열쇠)는 그대로. 가로등 자리는 추정
+// [BLDG-B] 해변 모래 투광등(gpu-a 1215 리드 요청: 광안리,영일대,해운대 20시 모래사장이 검은 판): 해변 선(kind 'beach')만, s = FLOOD/2 + FLOOD k마다
+//   물 쪽 d = +DF(난간 2.6m 바깥, 모래 끝)에 높은 기둥(0.2 × FH m), 물 쪽 팔 1.4m, 투광 머리(fh 표시, 물 쪽을 봄). 밤 층이 따로
+//   promenade-flood-heads(머리 발광, 길 가로등 LED × GLOW)와 promenade-sand-pools(길 가로등 웅덩이 재질, 모래 위 중심 d = +DFP,
+//   해변 방향 FPX × 물 쪽 FPZ m 반지름, 둘레 8점이 가운데와 FTOL m 안이 될 때까지 줄임)를 그림(밤에만, DC +2). 기존 가로등,웅덩이는 그대로.
+//   생략: 기둥,팔,웅덩이 가운데가 건물,차도 안(물 칸 검사는 다른 해변 소품처럼 안 함). 자리,높이,간격 추정(해수욕장 야간 조명 일반 모습, 실측 아님)
 import { make as makeWalls } from './sea-walls.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, run, mergeParts } = L;
@@ -26,6 +31,8 @@ export function make(L) {
   const RAIL = lin([0.32, 0.36, 0.34]), WOOD = lin([0.56, 0.4, 0.25]), IRON = lin([0.2, 0.21, 0.22]), POLE = lin([0.45, 0.47, 0.5]), HEAD = lin([0.96, 0.93, 0.82]);
   const isKr = (o, { tx, tz }) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const POST = 2.5, GAPE = 60, GAPW = 4, BENCH = 45, LAMP = 30, DR = 2.6, DB = 1.6, DL = -2.2, C0 = 500;
+  // [BLDG-B] beach floodlights (see the head comment)
+  const FLOOD = 40, DF = 3.4, FH = 9, DFP = 13, FPX = 13, FPZ = 10, FTOL = 0.5;
   // 선 목록 [{ id, kind, P: [[x, z]...], water }]
   const linesOf = (prom, bike, sea, hill, river) => {
     const out = [], pairs = p => { const o = []; for (let i = 0; i + 1 < p.length; i += 2) o.push([p[i], p[i + 1]]); return o; };
@@ -47,7 +54,7 @@ export function make(L) {
   // 전국 산책로 표본을 처음에 한꺼번에 만들면 서울에서도 힙 2.5 MB를 잡아, 청크를 처음 물을 때 그 청크 것만 만든다.
   // 선마다 예전과 같은 걸음(새 walker, 기둥, 의자, 가로등 순)으로 훑고 그 청크 열쇠만 남기므로 결과가 같다. 최근 청크 48개만 든다
   const samplesOf = lines => {
-    const M = Math.abs(DR) + Math.abs(DB) + Math.abs(DL) + 1;
+    const M = Math.abs(DR) + Math.abs(DB) + Math.abs(DL) + DF + 1;
     const bb = lines.map(ln => { let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity; for (const [x, z] of ln.P) { x0 = Mmin(x0, x); x1 = Mmax(x1, x); z0 = Mmin(z0, z); z1 = Mmax(z1, z); } return [x0 - M, z0 - M, x1 + M, z1 + M]; });
     // 선 하나를 예전 순서대로 훑으며 표본마다 put(o)
     const scan = (ln, li, put) => {
@@ -57,6 +64,7 @@ export function make(L) {
       if (ln.kind !== 'hill' && ln.kind !== 'rwalk') for (let s = 0; s <= w.len + 1e-6; s += POST) if (s % GAPE >= GAPW) at(s, DR, 'post');
       if (ln.kind !== 'hill' && ln.kind !== 'rwalk') for (let s = BENCH / 2; s <= w.len; s += BENCH) at(s, DB, 'bench');
       for (let s = 0; s <= w.len; s += LAMP) at(s, DL, 'lamp');
+      if (ln.kind === 'beach') for (let s = FLOOD / 2; s <= w.len; s += FLOOD) at(s, DF, 'flood');
     };
     const ck = o => Mfloor(o.x / C0) + ',' + Mfloor(o.z / C0), pk = o => o.line + ':' + o.s.toFixed(2);
     const cache = new Map();
@@ -88,7 +96,7 @@ export function make(L) {
   };
   // 반환 [{ x, y(가운데), z, yaw, s, col }], 기록 placeSteps.last = { posts, rails, benches, lamps, lines(이 청크에 소품 있는 선 id) }
   function* placeSteps({ tx, tz, bAt, rd, H, samples, cover }) {
-    const out = [], S = samples.get(tx + ',' + tz) || [], stat = { posts: 0, rails: 0, benches: 0, lamps: 0, lines: new Set() };
+    const out = [], S = samples.get(tx + ',' + tz) || [], stat = { posts: 0, rails: 0, benches: 0, lamps: 0, floods: 0, lines: new Set() };
     const ok = (x, z) => !rd(x, z, 0.3, 5) && !bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const box = (x, y, z, yaw, s, col, lh) => out.push(lh ? { x, y, z, yaw, s, col, lh } : { x, y, z, yaw, s, col });
     // 강 선 표본: 선 위 점이나 소품 자리가 지형 물 칸(cover 3)이면 생략(shots-1212-z 2: 태화강 중류 둑길 추정선이 215 m 물속, 난간,가로등,의자가 강 가운데 섰음). 해변 선은 그대로(방파제 난간)
@@ -96,6 +104,20 @@ export function make(L) {
     let n = 0;
     for (const p of S) {
       if (++n % 256 === 0) yield;
+      // [BLDG-B] beach floodlight: pole, arm and pool middle (on the sand) out of buildings and roads. No water check, as for the
+      //   other beach props (the line is 3 m inland of the sand's edge, so the pole is on the sand; on narrow sand the pool reaches the
+      //   shallows)
+      if (p.k === 'flood') {
+        const px = p.x + p.nx * (DFP - DF), pz = p.z + p.nz * (DFP - DF);
+        if (![[0, 0], [1.4, 0]].every(([d, t]) => { const x = p.x + p.nx * d + p.tx * t, z = p.z + p.nz * d + p.tz * t; return ok(x, z); }) || !ok(px, pz)) continue;
+        const g = H(p.x, p.z), yawT = Matan2(-p.tz, p.tx);
+        stat.lines.add(p.line);
+        box(p.x, g + FH / 2, p.z, yawT, [0.2, FH, 0.2], POLE);
+        box(p.x + p.nx * 0.7, g + FH - 0.1, p.z + p.nz * 0.7, yawT + Math.PI / 2, [0.1, 0.1, 1.4], POLE);
+        out.push({ x: p.x + p.nx * 1.35, y: g + FH - 0.3, z: p.z + p.nz * 1.35, yaw: yawT, s: [0.6, 0.22, 0.4], col: HEAD, fh: 1, px, pz });
+        stat.floods++;
+        continue;
+      }
       // 소품 부분 자리(의자 등판,다리, 가로등 팔,머리)도 모두 건물,차도 밖일 때만
       const parts = p.k === 'bench' ? [[0, 0], [-0.22, 0], [0, -0.65], [0, 0.65]] : p.k === 'lamp' ? [[0, 0], [0.5, 0], [0.95, 0]] : [[0, 0]];
       if (wet(p) || !parts.every(([d, t]) => { const x = p.x + p.nx * d + p.tx * t, z = p.z + p.nz * d + p.tz * t; return ok(x, z) && !(p.river && cover?.(x, z) === 3); })) continue;
@@ -128,13 +150,13 @@ export function make(L) {
     placeSteps.last = { ...stat, lines: [...stat.lines] };
     return out;
   }
-  const MAX = 9000, LMAX = 600, LED = [1, 0.82, 0.64], GLOW = 9, PX = 8, PZ = 6, LIFT = 0.29;
+  const MAX = 9000, LMAX = 600, LED = [1, 0.82, 0.64], GLOW = 9, PX = 8, PZ = 6, LIFT = 0.29, FMAX = 200;
   const RING = Array.from({ length: 8 }, (_, i) => [Math.cos(i * Math.PI / 4), Math.sin(i * Math.PI / 4)]);
   // 웅덩이 행렬 자리 { x, y, z, yaw, k } 또는 null: 둘레 땅이 평평할 때까지 줄여 봄
-  const poolAt = (H, it) => {
-    const g = H(it.x, it.z), c = Math.cos(it.yaw), s = Math.sin(it.yaw);
+  const poolAt = (H, it, X = it.x, Z = it.z, AX = PX, AZ = PZ, tol = 0.35) => {
+    const g = H(X, Z), c = Math.cos(it.yaw), s = Math.sin(it.yaw);
     for (const k of [1, 0.8, 0.6, 0.45]) {
-      if (RING.every(([u, v]) => { const lx = u * PX * k, lz = v * PZ * k; return Math.abs(H(it.x + lx * c + lz * s, it.z - lx * s + lz * c) - g) <= 0.35; })) return { x: it.x, y: g + LIFT, z: it.z, yaw: it.yaw, k };
+      if (RING.every(([u, v]) => { const lx = u * AX * k, lz = v * AZ * k; return Math.abs(H(X + lx * c + lz * s, Z - lx * s + lz * c) - g) <= tol; })) return { x: X, y: g + LIFT, z: Z, yaw: it.yaw, k };
     }
     return null;
   };
@@ -146,6 +168,10 @@ export function make(L) {
     const hg = new THREE.BoxGeometry(0.42, 0.16, 0.28);
     const heads = new THREE.InstancedMesh(hg, hm, LMAX);
     heads.name = 'promenade-lamp-heads'; heads.count = 0; heads.visible = false; heads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(heads);
+    // [BLDG-B] beach floodlight heads and their sand pools (own meshes, the lamp heads and pools above stay one per promenade lamp)
+    const fg = new THREE.BoxGeometry(0.62, 0.24, 0.42), fheads = new THREE.InstancedMesh(fg, hm, FMAX);
+    fheads.name = 'promenade-flood-heads'; fheads.count = 0; fheads.visible = false; fheads.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(fheads);
+    let spools = null, fl = [];
     const pg = new THREE.PlaneGeometry(2, 2).rotateX(-Math.PI / 2);
     pg.deleteAttribute('uv'); pg.deleteAttribute('normal');
     let pools = null, src = null, lit = [], dirty = false;
@@ -159,14 +185,23 @@ export function make(L) {
         for (const it of lit) { const p = pools.count < LMAX && H && poolAt(H, it); if (p) pools.setMatrixAt(pools.count++, M4.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(PX * p.k, 1, PZ * p.k))); }
         pools.instanceMatrix.needsUpdate = true; pools.computeBoundingSphere();
       }
+      fheads.count = 0;
+      for (const it of fl) { if (fheads.count >= FMAX) break; fheads.setMatrixAt(fheads.count++, M4.compose(V.set(it.x, it.y, it.z), Q.setFromAxisAngle(UP, it.yaw), S.set(1, 1, 1))); }
+      fheads.instanceMatrix.needsUpdate = true; fheads.computeBoundingSphere();
+      if (spools) {
+        spools.count = 0;
+        for (const it of fl) { const p = spools.count < FMAX && H && poolAt(H, it, it.px, it.pz, FPX, FPZ, FTOL); if (p) spools.setMatrixAt(spools.count++, M4.compose(V.set(p.x, p.y, p.z), Q.setFromAxisAngle(UP, p.yaw), S.set(FPX * p.k, 1, FPZ * p.k))); }
+        spools.instanceMatrix.needsUpdate = true; spools.computeBoundingSphere();
+      }
       dirty = false;
     };
     return {
-      heads, get pools() { return pools; },
-      set(placed) { lit = placed.filter(it => it.lh); dirty = true; },
+      heads, get pools() { return pools; }, fheads, get spools() { return spools; },
+      set(placed) { lit = placed.filter(it => it.lh); fl = placed.filter(it => it.fh); dirty = true; },
       update() {
         if (!src) {
           src = scene.getObjectByName?.('streetlight-pools') || null;
+          if (src?.material) { spools = new THREE.InstancedMesh(pg, src.material, FMAX); spools.name = 'promenade-sand-pools'; spools.count = 0; spools.visible = false; spools.renderOrder = src.renderOrder; spools.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(spools); }
           if (src?.material) { pools = new THREE.InstancedMesh(pg, src.material, LMAX); pools.name = 'promenade-light-pools'; pools.count = 0; pools.visible = false; pools.renderOrder = src.renderOrder; pools.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(pools); dirty = true; }
         }
         const gl = glow();
@@ -174,8 +209,10 @@ export function make(L) {
         hm.emissiveIntensity = GLOW * gl;
         heads.visible = heads.count > 0 && gl > 0.01;
         if (pools) pools.visible = pools.count > 0 && gl > 0.01;
+        fheads.visible = fheads.count > 0 && gl > 0.01;
+        if (spools) spools.visible = spools.count > 0 && gl > 0.01;
       },
-      dispose() { scene.remove(heads); hg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } pg.dispose(); },
+      dispose() { scene.remove(heads); scene.remove(fheads); hg.dispose(); fg.dispose(); hm.dispose(); if (pools) { scene.remove(pools); pools.dispose?.(); } if (spools) { scene.remove(spools); spools.dispose?.(); } pg.dispose(); },
     };
   };
   const create = (o, data) => {

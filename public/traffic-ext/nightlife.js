@@ -47,6 +47,17 @@ export const NIGHT_SPOTS = [
   ['Gunsan', 35.9835, 126.7150, 400],
   ['Yeosu', 34.7613, 127.6664, 400],
   ['Chuncheon', 37.8795, 127.7288, 400],
+  // [BLDG-B] Jeju city (lead request 2026-12-13: evening crowds in the old town and Nohyeong-dong). The capacity rule above (cp_ tiles,
+  // 3 x 3 retail + leisure): the old town's best chunk within 1.2 km of Gwandeokjeong has its middle at 33.5133,126.5262 (Dongmun market,
+  // Chilseong-ro, Jungang-ro; 3 x 3 sum 14970, retail 3067), here a little west toward Chilseong-ro; Shin-Jeju's at 33.4864,126.4880
+  // (sum 20474, retail 3656, Yeon-dong), here between that and the Nohyeong junction so both are inside. ESTIMATED middles and radii
+  ['Jeju old town', 33.5130, 126.5250, 450],
+  ['Nohyeong-dong', 33.4860, 126.4850, 550],
+  // [BLDG-B] Busan's evening beach fronts (lead request after gpu-a 1215: Gwangalli and Haeundae at 20 h read as black slabs, few strollers;
+  // Yeongildae above is already one). Middles on the beach front between the promenade line (public/props/promenades.json) and the
+  // street behind it (Gwangalli: the line's middle 35.15371,129.11940; Haeundae: the line by 35.15881,129.16028 and Gunam-ro). ESTIMATED
+  ['Gwangalli', 35.1540, 129.1190, 500],
+  ['Haeundae', 35.1600, 129.1600, 500],
 ];
 // fades to nothing NIGHT_FADE m beyond the full radius
 // [BLDG-B] EVE_W: the other evenings (Sunday to Thursday) at a lower level, as a share of the night weight (ESTIMATED: half way to the
