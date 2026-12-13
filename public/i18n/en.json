@@ -10092,5 +10092,9 @@
   "진주 진주성 촉석루와 남강공원": "Jinju Jinjuseong Chokseoknu & Namgang Park",
   "경남 진주시": "Jinju, Gyeongnam",
   "메뉴판 가격은 서울 평균값에 이 지역 외식 물가 비(추정)를 곱한 예시예요. 다 먹고 계산대에서 계산해요": "Board prices are Seoul averages scaled by this region's dining price ratio (estimated). Pay at the counter after you eat",
-"체감 {t}°": "Feels like {t}°"
+"체감 {t}°": "Feels like {t}°",
+"미세먼지 나쁨, 지금 {s} PM2.5 {a}, PM10 {m}": "Fine dust bad, now in {s}: PM2.5 {a}, PM10 {m}",
+"농도는 실시간 모형값(Open-Meteo)이고 환경부 예보 등급으로 나쁨입니다. 실제 예보와 경보는 에어코리아에서 확인하세요. 오래 밖에 있을 때는 마스크를 쓰세요.": "Levels are live model values (Open-Meteo), graded bad on the Ministry of Environment forecast scale. Check AirKorea for real forecasts and alerts. Wear a mask if you stay outside long.",
+"미세먼지 매우 나쁨, 지금 {s} PM2.5 {a}, PM10 {m}": "Fine dust very bad, now in {s}: PM2.5 {a}, PM10 {m}",
+"농도는 실시간 모형값(Open-Meteo)이고 환경부 예보 등급으로 매우 나쁨입니다. 실제 예보와 경보는 에어코리아에서 확인하세요. 바깥 활동을 줄이고 마스크를 쓰세요.": "Levels are live model values (Open-Meteo), graded very bad on the Ministry of Environment forecast scale. Check AirKorea for real forecasts and alerts. Spend less time outside and wear a mask."
 }
