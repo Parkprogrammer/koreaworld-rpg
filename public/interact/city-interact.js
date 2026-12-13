@@ -246,6 +246,7 @@ export async function createCityInteract(g) {
   // 요일마다 다른 업종(은행, 의원, 약국 등)은 lib/shop-hours.js가 openDay에서 고른다
   const isOpen = (k, c) => isOpenAt(k, hourNow(), J, Date.now(), c ? c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z) : '');
   // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달
+  const wxOk = name => { const w = J.wxItem?.[name]; return !Array.isArray(w) || w.includes(g.weather?.()?.mode); }; // 날씨 따라 내놓는 물건(J.wxItem): 비, 눈 오는 날 일회용 우산
   const inSeason = (name, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => { const r = J.season?.[name]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
   // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값)
   // 문화가 있는 날(lib/shop-hours.js cultureDay, J.cultureDay 이름들): 그 수요일 17~21시 영화는 정한 값 (만 18세 이하는 청소년 값)
@@ -290,7 +291,7 @@ export async function createCityInteract(g) {
   const svcWon = (k, n) => { const r = J.svcRegion?.kinds?.includes(k) ? MEAL_BY[regionSido(st.pos)] ?? 1 : 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
   // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
   const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
-  const buy = (k, icon, id = '') => (J.menu[k] || []).filter(([name]) => inSeason(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
+  const buy = (k, icon, id = '') => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
     if (ok) checkDone(name);
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;

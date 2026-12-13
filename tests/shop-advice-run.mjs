@@ -21,7 +21,8 @@ const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw
 const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
-const openPanel = () => createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [] }), streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }) });
+let wxNow = { mode: 'clear' };
+const openPanel = () => createCityInteract({ THREE, st, keys: new Set(), camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [] }), streamer: { nearestRoad: () => null }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
 const ci = await openPanel();
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
@@ -172,6 +173,11 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const w0 = worker; worker = { life: { n: { age: 10 } } };
   assert.ok(!(await rowsAt('OO편의점', y)).includes(med), '만 12세 미만');
   worker = w0;
+  // 날씨 따라 내놓는 물건(J.wxItem): 일회용 우산은 비, 눈 올 때만
+  assert.ok(!(await rowsAt('OO편의점', y)).includes('일회용 우산'), '맑은 날');
+  wxNow = { mode: 'rain' }; assert.ok((await rowsAt('OO편의점', y)).includes('일회용 우산'), '비');
+  wxNow = { mode: 'snow' }; assert.ok((await rowsAt('OO편의점', y)).includes('일회용 우산'), '눈');
+  wxNow = { mode: 'clear' };
 }
 console.log('shop-advice-run OK');
 process.exit(0);

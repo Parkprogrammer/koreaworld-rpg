@@ -153,7 +153,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.deepEqual(M.night, [22, 9]); assert.deepEqual(M.nightKinds, ['pc', 'kara']);
   assert.ok(J.t.minorNight.includes('{a}') && J.t.minorPub);
   assert.match(ci, /const minor = \(\) => \{ const a = \+g\.npc\?\.\(\)\?\.life\?\.n\?\.age; return a >= 0 && a < 19; \};/);
-  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && noDrink\(name\) && checkOk\(name\) && otcOk\(name, id\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\)\)/);
+  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && wxOk\(name\) && noDrink\(name\) && checkOk\(name\) && otcOk\(name, id\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\)\)/);
   assert.ok(ci.indexOf("if (minor() && k === 'pub')") < ci.indexOf('if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);'), 'checked before entering');
   console.log('[PASS] youth protection');
 }
