@@ -172,3 +172,12 @@ console.log('small-shops OK');
   for (const r of J.menu.hard) assert.ok(en[r[0]], r[0]);
   console.log('small-shops hardware OK');
 }
+// 건강원(tonic): 즙 30포 묶음(값 추정), 평일과 토 9~19, 일요일 쉼(추정). 흑염소 간판은 대개 식당이라 뺌
+{
+  delete globalThis.__game;
+  for (const n of ['OO건강원', '참배즙', '장수건강원']) assert.equal(kindOf(n), 'tonic', n);
+  assert.deepEqual(hoursFor('tonic', J, Date.UTC(2026, 11, 15, 3)), [9, 19]);
+  assert.equal(hoursFor('tonic', J, Date.UTC(2026, 11, 20, 3)), null);
+  for (const r of J.menu.tonic) assert.ok(en[r[0]], r[0]);
+  console.log('small-shops tonic OK');
+}
