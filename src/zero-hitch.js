@@ -114,7 +114,8 @@ export function createZeroHitch({ renderer, scene, camera }) {
         const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, fog: false }));
         s.scale.set(r.w * 52e-5, r.h * 52e-5, 1);
         s.position.set(r.p.x, hAt(r.p.x, r.p.z) + (r.p.kind === 'place' ? 60 : r.p.kind === 'peak' ? 25 : 30), r.p.z);
-        s.renderOrder = 5; s.userData = r.p; s.visible = false;
+        // display-only: no raycast (a ray without a camera, e.g. a console probe with Raycaster.set, throws on any Sprite, hidden ones too)
+        s.renderOrder = 5; s.userData = r.p; s.visible = false; s.raycast = () => {};
         scene.add(s); labels.push(s);
       }
     }

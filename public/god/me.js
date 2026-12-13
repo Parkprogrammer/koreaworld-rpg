@@ -282,7 +282,7 @@ function sprite(THREE, text, bg, s) {
   x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.fillText(text, 12, 22);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
   const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, fog: false, alphaTest: .5 }));
-  sp.scale.set(c.width * s, 42 * s, 1); sp.renderOrder = 5; return sp;
+  sp.scale.set(c.width * s, 42 * s, 1); sp.renderOrder = 5; sp.raycast = () => {}; return sp;
 }
 const dropSprite = sp => { if (!sp) return; sp.removeFromParent(); sp.material.map.dispose(); sp.material.dispose(); };
 function dropTwin() {

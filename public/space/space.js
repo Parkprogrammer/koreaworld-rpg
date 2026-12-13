@@ -332,7 +332,7 @@ function buildSpace() {
     }
     const by = Object.fromEntries(bodies.map(b => [b.id, b]));
     // 태양 빛무리 (스프라이트 2장, 톤매핑 없이 가산)
-    const gl = (sc, tex) => { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true })); s.scale.setScalar(sc); scene.add(s); return s; };
+    const gl = (sc, tex) => { const s = new T.Sprite(new T.SpriteMaterial({ map: tex, blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true })); s.scale.setScalar(sc); s.raycast = () => {}; scene.add(s); return s; };
     gl(70 * 6, glowTex([[0, '#fff6dcff'], [.25, '#ffcf7099'], [.6, '#ff8a2a22'], [1, '#ff6a0000']])); gl(70 * 22, glowTex([[0, '#ffb45a30'], [.5, '#ff7a2a0c'], [1, '#00000000']]));
     // 토성 고리
     const sat = by.saturn, rg = new T.BufferGeometry(), rp = [], ru = [], ri = [], SEG = 128;
@@ -376,7 +376,7 @@ function buildSpace() {
     const shipM = new T.Mesh(merge(stage2Parts()), new T.MeshStandardMaterial({ vertexColors: true, roughness: .45, metalness: .15 }));
     shipM.geometry.translate(0, -31, 0); shipM.rotation.x = -PI / 2; shipM.scale.setScalar(.022);
     const ship = new T.Group(), jet = new T.Sprite(new T.SpriteMaterial({ map: glowTex([[0, '#fff2d0ff'], [.3, '#ff9a3aaa'], [1, '#ff500000']]), blending: T.AdditiveBlending, depthWrite: false, toneMapped: false, transparent: true }));
-    jet.position.z = .16; ship.add(shipM, jet); scene.add(ship);
+    jet.position.z = .16; jet.raycast = () => {}; ship.add(shipM, jet); scene.add(ship);
     S = { scene, cam, bodies, by, stars, ship, jet, dn, land, d: 0, ri: 1, yaw: 0, pitch: 0, vel: new T.Vector3(), q: new T.Quaternion(), auto: null, follow: null, rel: new T.Vector3(), ready: true, kp: new T.Vector3(), camP: new T.Vector3(), t: 0 };
     return S;
   });

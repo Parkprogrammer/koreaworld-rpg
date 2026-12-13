@@ -64,7 +64,7 @@ export function play(G, name) {
     const pillarG = new THREE.CylinderGeometry(9, 1.6, H, 24, 1, true); pillarG.translate(0, H / 2, 0);
     const pillar = new THREE.Mesh(pillarG, pillarM); pillar.position.set(P.x, base, P.z); pillar.renderOrder = 999; pillar.frustumCulled = false;
     const tex = glowTex(THREE), orbM = new THREE.SpriteMaterial({ map: tex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false });
-    const orb = new THREE.Sprite(orbM); orb.renderOrder = 1000;
+    const orb = new THREE.Sprite(orbM); orb.renderOrder = 1000; orb.raycast = () => {};
     const ringG = new THREE.CylinderGeometry(1, 1, .7, 64, 1, true); // 게임 THREE 묶음에 RingGeometry가 없어 낮은 빛의 띠로 퍼진다
     const ringM = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(ringG, ringM); ring.position.set(P.x, base + 1.35, P.z); ring.renderOrder = 1000;

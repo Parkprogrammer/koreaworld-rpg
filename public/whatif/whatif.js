@@ -125,7 +125,7 @@ export function createWhatIf(G = window.__game) {
     c.fillStyle = '#fff'; c.font = 'bold 54px Pretendard Variable, system-ui, sans-serif'; c.textAlign = 'center'; c.fillText(text, 256, 74);
     c.fillStyle = '#c4b5fd'; c.font = '34px Pretendard Variable, system-ui, sans-serif'; c.fillText(sub, 256, 126);
     const tx = new T.CanvasTexture(cv); tx.colorSpace = T.SRGBColorSpace;
-    const sp = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, fog: false })); sp.scale.set(11, 3.4, 1); return sp;
+    const sp = new T.Sprite(new T.SpriteMaterial({ map: tx, transparent: true, depthWrite: false, fog: false })); sp.scale.set(11, 3.4, 1); sp.raycast = () => {}; return sp;
   }
   function facility(T, kind, mat) {
     const g = new T.Group(), add = (geo, x, y, z) => { const m = new T.Mesh(geo, mat); m.position.set(x, y, z); g.add(m); return m; };

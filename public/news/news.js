@@ -307,7 +307,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     for (let i = 0; i < 5; i++) {
       const cv = D.createElement('canvas'); cv.width = 256; cv.height = 96;
       const tex = new THREE.CanvasTexture(cv), mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true, sizeAttenuation: false });
-      const sp = new THREE.Sprite(mat); sp.renderOrder = 998; sp.visible = false; sp.scale.set(.2, .075, 1); sp.name = 'news-marker'; sp.frustumCulled = false;
+      const sp = new THREE.Sprite(mat); sp.renderOrder = 998; sp.visible = false; sp.scale.set(.2, .075, 1); sp.name = 'news-marker'; sp.frustumCulled = false; sp.raycast = () => {};
       G.scene.add(sp); marks.push({ sp, cv, tex, id: '' });
     }
     // 거리뷰 대조 촬영 중에는 숨긴다
@@ -341,7 +341,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     for (const m of [cone, bar, lamp]) { m.count = 0; m.frustumCulled = false; m.name = 'news-closure'; G.scene.add(m); }
     const smk = []; const cv = D.createElement('canvas'); cv.width = cv.height = 64; const c = cv.getContext('2d'), gr = c.createRadialGradient(32, 32, 2, 32, 32, 30); gr.addColorStop(0, 'rgba(90,90,90,.85)'); gr.addColorStop(1, 'rgba(90,90,90,0)'); c.fillStyle = gr; c.fillRect(0, 0, 64, 64);
     const smat = new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(cv), transparent: true, depthWrite: false });
-    for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(smat.clone()); sp.visible = false; sp.name = 'news-smoke'; G.scene.add(sp); smk.push(sp); }
+    for (let i = 0; i < 8; i++) { const sp = new THREE.Sprite(smat.clone()); sp.visible = false; sp.name = 'news-smoke'; sp.raycast = () => {}; G.scene.add(sp); smk.push(sp); }
     return { cone, bar, lamp, lm, smk, fire: null };
   } catch (e) { console.warn('[news] closures off', e.message); return null; } })();
   const _o = THREE && new THREE.Object3D();

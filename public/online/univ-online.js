@@ -106,7 +106,7 @@ export function createOnline(g) {
   };
   const sprite = (text, bg, s = .0011) => {
     const [t, w] = labelTex(text, bg), sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, sizeAttenuation: false, fog: false, alphaTest: .5 }));   // 지명 라벨(zero-hitch)과 같은 설정: depthTest를 끄면 이 렌더 경로에서 안 보인다
-    sp.scale.set(w * s, 42 * s, 1); sp.renderOrder = 5; return sp;
+    sp.scale.set(w * s, 42 * s, 1); sp.renderOrder = 5; sp.raycast = () => {}; return sp;
   };
   const dropSprite = sp => { if (!sp) return; sp.removeFromParent(); sp.material.map.dispose(); sp.material.dispose(); };
   const dispose = o => o?.traverse(m => { m.geometry?.dispose?.(); for (const mt of [].concat(m.material || [])) { mt.map?.dispose(); mt.dispose(); } });
