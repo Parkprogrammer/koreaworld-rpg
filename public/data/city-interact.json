@@ -1160,6 +1160,17 @@
    "lib": null
   },
   "lunar": { "martBig": null,
+   "optic": null,
+   "grocer": null,
+   "side": null,
+   "butcher": null,
+   "mobile": null,
+   "realty": null,
+   "cycle": null,
+   "carwash": null,
+   "vet": null,
+   "kmed": null,
+   "dent": null,
    "food": null, "noodle": null, "meat": null, "snack": null, "hair": null, "cloth": null, "book": null, "flower": null, "pub": null, "chicken": [16, 24], "bakery": [9, 18], "cafe": [10, 20] } },
  "taxiSpeed": { "note": "택시 타는 데 걸리는 시간의 도로 속도(km/h): 서울시 2024 차량 통행속도(평일 22.0, 휴일 24.1, 평일 출근 7~9시 22.8, 퇴근 18~20시 19.9). 토요일은 휴일 값, 지방 도시도 서울 값(단순화)", "wd": 22.0, "rest": 24.1, "peak": [[7, 9, 22.8], [18, 20, 19.9]] },
  "taxi": [

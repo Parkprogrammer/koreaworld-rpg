@@ -103,3 +103,12 @@ console.log('small-shops OK');
   assert.ok(en[J.t.realtyRent] && en[J.t.realtyAsk]);
   console.log('small-shops realty OK');
 }
+// 설날, 추석 당일: 동네 가게(안경원, 과일 가게, 정육점, 휴대폰 매장, 부동산, 자전거, 세차장, 동물병원, 한의원, 치과)는 쉼 (추정)
+{
+  delete globalThis.__game;
+  const chuseok = Date.UTC(2027, 8, 15, 3); // 2027 추석 9/15(수)
+  for (const k of ['optic', 'grocer', 'butcher', 'mobile', 'realty', 'cycle', 'carwash', 'vet']) assert.equal(hoursFor(k, J, chuseok), null, k);
+  assert.equal(hoursFor('hosp', J, chuseok, '서울치과의원@1,2'), null);
+  assert.deepEqual(hoursFor('optic', J, Date.UTC(2027, 8, 8, 3)), [10, 21], '평일');
+  console.log('small-shops lunar OK');
+}
