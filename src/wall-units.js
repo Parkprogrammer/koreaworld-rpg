@@ -117,7 +117,11 @@ export const createWallUnits = o => {
       const ex = it.x - x, ez = it.z - z;
       if (Mabs(ex * nx + ez * nz) < 1.2 && Mabs(ex * nz - ez * nx) < hw + .5 && it.y < yT + .15 && it.y + .65 > yB - .15) { hide = 1; break; }
     }
-    m.setMatrixAt(i, M4.makeRotationY(it.yaw).setPosition(it.x, it.y, it.z).scale(V3.setScalar(hide ? 0 : 1)));
+    const s = it.s;
+    M4.makeRotationY(it.yaw).setPosition(it.x, it.y, it.z);
+    if (hide) M4.scale(V3.setScalar(0));
+    else if (s) M4.scale(V3.set(s[0], s[1], s[2]));
+    m.setMatrixAt(i, M4);
   };
   const api = createStreetProps({ // o = { scene, heightAt, streamer, coll, isLowSpec } 그대로 공용부에
     ...o, geometry: buildUnitGeometry(), maxCount: 4800, // 방범창 몫(장면 최대 약 600개 관측)까지 2배
@@ -127,8 +131,13 @@ export const createWallUnits = o => {
   }), up = api.update;
   let rev = 0, w = api.mesh, dead, mine;
   // CC0 실외기 메시로 교체(실패,노드 검사에선 절차 상자 유지). 절차 상자는 createStreetProps 정리가 한 번 지운다(여기서 또 지우면 두 번)
-  loadGlbGeometries(assetUrl('models/wall-ac-unit-polyhaven.glb')).then(l => { const g = Object.values(l)[0]; if (g && !dead) w.geometry = mine = buildUnitGeometry(g); }, () => {});
-  const dp = api.dispose; api.dispose = e => { dead = 1; dp(e); mine?.dispose(); };
+  loadGlbGeometries(assetUrl('models/wall-ac-unit-polyhaven.glb')).then(l => {
+    const geos = Object.values(l), g = geos[0];
+    if (dead) { geos.forEach(x => x.dispose()); return; }
+    for (let k = 1; k < geos.length; k++) geos[k].dispose();
+    if (g) w.geometry = mine = buildUnitGeometry(g);
+  }, () => {});
+  const dp = api.dispose; api.dispose = e => { dead = 1; dp(e); if (mine) { mine.dispose(); mine = null; } };
   // 간판 메시가 새로 붙으면(배치는 그대로) 이미 놓인 실외기만 다시 검사
   api.update = (dt, p) => { up(dt, p); const r = o.streamer.signRev; if (r !== rev && api.items.length) { rev = r; api.items.forEach((it, i) => wr(it, i, w)); w.instanceMatrix.needsUpdate = true; } };
   return api;
