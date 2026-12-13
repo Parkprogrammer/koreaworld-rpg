@@ -10,13 +10,17 @@ Give a citizen a topic, let them meet someone and ask each "Who told you?" The o
 
 After a citizen appreciates your company, greet them again in the same district at least a minute later. They can mention your kindness to one person they meet there who has never spoken with you. Ask the neighbour who told them. This model expires 24 real hours after the original conversation. No private dialogue or emotional state is shared.
 
+소개를 받은 시민은 같은 동네에서 플레이어가 4.5m 안으로 다가오면 처음 한 번 손을 흔들며 말을 겁니다. "두 분은 무슨 사이예요?"라고 물으면 소개해 준 사람과의 관계를 설명합니다. 대화 거리 안에서는 같은 가구의 가족, 친구나 직장 동료, 학교나 근무 건물이 같은 사람, 그 밖의 이웃 순으로 소개할 상대를 고릅니다. 순위는 게임용 추정입니다. 같은 건물에 산다는 이유만으로 가족이라고 하거나 같은 곳에서 일한다는 이유만으로 같은 회사라고 하지는 않습니다.
+
+A new acquaintance can wave once within 4.5 m in the district where they heard about you. Ask "How do you know each other?" to learn about the connection. Within conversation range, the model favours household members, then explicit friends or colleagues, then people sharing a school or workplace building, then other neighbours. Only the relationship category is added to the introduction. A shared building alone cannot establish family ties or a common employer.
+
 ## 저장과 한도 / Storage and limits
 
 - 현재 플레이하는 인물마다 브라우저에 최근 192명의 기록을 저장합니다. 대화와 소문 수신 모두 기록을 갱신합니다. 기존 채팅 기록은 별도로 관리합니다.
 - 시민마다 최근 소문 3개를 유지합니다. 최초 등록 후 실제 시간 24시간, 최대 세 번까지 전달합니다. 전달 경로에 있는 시민에게 되돌려 보내지 않습니다.
-- 주변 시민의 기존 대화 기회를 사용합니다. 소문이 있을 때만 기존 만남 검사에 표본 시민을 최대 4명 더 넣습니다. 멀리 있는 40만 명의 관계를 매 프레임 검색하지 않습니다.
+- 주변 시민의 기존 대화 기회를 사용합니다. 소문이나 소개할 사람이 있을 때만 기존 만남 검사에 표본 시민을 최대 4명 더 넣습니다. 멀리 있는 40만 명의 관계를 매 프레임 검색하지 않습니다.
 
-Each playable identity keeps 192 recently updated citizens in browser storage. Private chat history stays separate. A citizen holds three stories for up to 24 real hours from the original seed. Each path stops after three transfers and cannot revisit a previous speaker. Existing local encounters drive diffusion. While a topic is active the encounter pass considers up to four additional census pedestrians.
+Each playable identity keeps 192 recently updated citizens in browser storage. Private chat history stays separate. A citizen holds three stories for up to 24 real hours from the original seed. Each path stops after three transfers and cannot revisit a previous speaker. Existing local encounters drive diffusion. While a topic or introduction is active the encounter pass considers up to four additional census pedestrians.
 
 ## 서버 이전 / Server migration
 
@@ -24,10 +28,15 @@ public/npc/citizen-memory.js 에서 플레이어별로 상태를 만듭니다. �
 
 Create one citizenMemory instance per identity. Apply events in order with epoch milliseconds in at and stable citizen UUIDs in id and to. Persist snapshot() and restore with citizenMemory(snapshot). A future server must validate identity, meetings and public text, assign timestamps and order events before replication. The current browser implementation does not sync across players.
 
+서버에서는 두 시민의 ID로 소개 당시의 관계를 결정합니다. 이전 저장 파일에 관계가 없으면 일반 이웃으로 처리합니다. 인사 여부는 플레이어별로 저장합니다.
+
+A server should derive the tie from the two citizen IDs at the meeting. The stored category is fam for family, colleague or friend for explicit links, sch for school, cow for a shared workplace building and nb for everyone else, including older saves. Each player has their own greeting state.
+
 | Event | Fields | Effect |
 | --- | --- | --- |
 | talk | id, at, place, greeting, comforted | Record a meeting and optional local reunion without chat text |
-| introduce | id, to, at, place, name | Pass a single recommendation during an encounter |
+| introduce | id, to, at, place, name, tie | Pass a single recommendation during an encounter |
+| notice | id, at, place | Acknowledge the first street greeting without counting a chat |
 | seed | id, at, text | Introduce a public story |
 | share | id, to, at, name, text (optional) | Relay a known story with the immediate source |
 
