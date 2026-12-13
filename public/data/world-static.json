@@ -33549,6 +33549,28 @@
       "exclusionRadius": 12,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "yeongju-sosuseowon",
+      "name": "영주 소수서원 강학당",
+      "gu": "경북 영주시",
+      "lat": 36.92555,
+      "lon": 128.57993,
+      "h": 8.2,
+      "exclusionRadius": 16,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gyeongju-seokguram",
+      "name": "경주 석굴암 석굴 전실",
+      "gu": "경북 경주시",
+      "lat": 35.79497,
+      "lon": 129.34925,
+      "h": 10.6,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34305,7 +34327,9 @@
     "andong-byeongsanseowon-mandaeru": 90.13,
     "seosan-haemieupseong-jinnammun": 38.5,
     "ganghwa-jeondeungsa-daeungbojeon": 148.1,
-    "pyeongchang-woljeongsa-pagoda": 661.99
+    "pyeongchang-woljeongsa-pagoda": 661.99,
+    "yeongju-sosuseowon": 236.17,
+    "gyeongju-seokguram": 584.56
   },
   "jumpSpots": [
     [
