@@ -15,13 +15,15 @@ const u01 = s => hs(s) / 4294967296;
 // id 는 종류, KST 날짜, 시도, gen: 같은 날씨가 이어지는 동안은 구가 바뀌어도 같은 id(뉴스 띠는 id 마다 한 번)
 export const wxGen = (st, k) => { if (k !== st.k) { st.k = k; if (k) st.gen = (st.gen || 0) + 1; } return st.gen || 0; };
 export const wxId = (k, day, sd, gen) => `${k}:${day}:${sd}:${gen}`;
-const esc = s => String(s ?? '').replace(/[&<>"]/g, c => `&#${c.charCodeAt(0)};`);
+export const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const esc = escHtml;
 const fmt = (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const H = 36e5, DAY = 864e5, KST = 9 * H;
 
 // KST 날짜 정보: 자정(KST) 기준 ms, 연, 월, 일, 요일, 'MMDD'
 export function kstDay(t) {
-  const d = new Date(t + KST), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, dd = d.getUTCDate();
+  const ts = Number.isFinite(t) ? t : Date.now();
+  const d = new Date(ts + KST), y = d.getUTCFullYear(), m = d.getUTCMonth() + 1, dd = d.getUTCDate();
   const t0 = Date.UTC(y, m - 1, dd) - KST;
   return { t0, y, m, d: dd, dow: d.getUTCDay(), md: String(m).padStart(2, '0') + String(dd).padStart(2, '0'), key: y + '-' + m + '-' + dd };
 }
@@ -131,7 +133,8 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
 
 // 지금 시각 자치구 체류 인구 (천 명), 시뮬레이션 값과 관측 값. 분 단위로 선형 보간
 export function pulseAt(PU, t, weekend) {
-  const d = new Date(t + KST), hf = d.getUTCHours() + d.getUTCMinutes() / 60, h0 = floor(hf), h1 = (h0 + 1) % 24, w = hf - h0;
+  const ts = Number.isFinite(t) ? t : Date.now();
+  const d = new Date(ts + KST), hf = d.getUTCHours() + d.getUTCMinutes() / 60, h0 = floor(hf), h1 = (h0 + 1) % 24, w = hf - h0;
   return PU.gus.map(g => { const s = weekend ? g.we : g.wd, o = weekend ? g.oe : g.ow; return { n: g.n, sim: s[h0] * (1 - w) + s[h1] * w, obs: o[h0] * (1 - w) + o[h1] * w, night: s[3] }; });
 }
 
@@ -141,7 +144,8 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   if (KR) KR._pulses = (await Promise.all((KR.pulses || []).map(id => getJ('data/news/pulse-' + id + '.json').catch(() => null)))).filter(q => q?.sd);
   D.head.appendChild(Object.assign(D.createElement('link'), { rel: 'stylesheet', href: U('news/news.css') }));
   const T = J.t, st = G.st, P = st.pos, qp = new URLSearchParams(location.search);
-  let tOff = qp.get('newsT') ? Date.parse(qp.get('newsT') + '+09:00') - Date.now() : 0;
+  const parsedNewsT = qp.get('newsT') ? Date.parse(qp.get('newsT') + '+09:00') : NaN;
+  let tOff = Number.isFinite(parsedNewsT) ? parsedNewsT - Date.now() : 0;
   const now = () => Date.now() + tOff;
   const sv = (() => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } })();
   sv.log ||= []; sv.seen ||= {};
@@ -297,7 +301,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     if (best?.k === 'wx') { if (hereWx.has(id)) { here.classList.remove('on'); return; } hereWx.add(id); }
     here.classList.toggle('on', !!best); if (!best) return;
     const tags = [best.crowd > 1.2 && `${T.crowdUp} ${best.crowd.toFixed(1)}x`, best.jam > .3 && `${T.jamUp} ${round(best.jam * 60)}%`].filter(Boolean);
-    here.innerHTML = `<small>${T.here}</small><b>${best.e} ${esc(best.n)}</b><span>${esc(best.b)}</span>${tags.length ? `<div>${tags.map(s => `<em>${s}</em>`).join('')}</div>` : ''}`;
+    here.innerHTML = `<small>${T.here}</small><b>${esc(best.e)} ${esc(best.n)}</b><span>${esc(best.b)}</span>${tags.length ? `<div>${tags.map(s => `<em>${esc(s)}</em>`).join('')}</div>` : ''}`;
   }
 
   // 멀리서 보이는 행사 표지 (스프라이트, 6km 안 가까운 것 최대 5개)
@@ -414,7 +418,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const tabs = [T.now, KR?.t.nat || '', T.pulseTab, T.feed, T.cal].filter(Boolean), t = now(), tb = KR ? tab : tab && tab + 1;
     let h = `<div class="nw-tabs">${tabs.map((l, i) => `<button class="${i === tab ? 'on' : ''}" data-k=${ui.A(() => { tab = i; ui.refresh(); })}>${l}</button>`).join('')}</div><p class=nw-fic>${T.fic || ''}</p>`;
     const go = e => () => ui.setNav({ name: e.n, x: e.x, z: e.z });
-    const card = e => { const d = e.x != null ? hypot(e.x - P.x, e.z - P.z) : null; return `<div class="card nw-c k-${e.k}"><h4>${e.e} ${esc(e.n)}</h4><span class=m>${esc(e.b)}</span><div class=nw-meta>${e.sd ? e.sd + ', ' : ''}${e.t - e.s >= DAY - 6e4 ? T.allDay : hhmm(e.s) + ' ~ ' + (e.live ? '' : hhmm(e.t))}${d != null ? ', ' + fmt(T.far, { d: dist(d) }) : ''}${e.sim ? ', SeoulSim' : ''}</div>${d != null && d > (e.r || 0) ? ui.btn('🧭 ' + T.go, go(e), 'k') : ''}</div>`; };
+    const card = e => { const d = e.x != null ? hypot(e.x - P.x, e.z - P.z) : null; return `<div class="card nw-c k-${esc(e.k)}"><h4>${esc(e.e)} ${esc(e.n)}</h4><span class=m>${esc(e.b)}</span><div class=nw-meta>${e.sd ? esc(e.sd) + ', ' : ''}${e.t - e.s >= DAY - 6e4 ? T.allDay : hhmm(e.s) + ' ~ ' + (e.live ? '' : hhmm(e.t))}${d != null ? ', ' + fmt(T.far, { d: dist(d) }) : ''}${e.sim ? ', SeoulSim' : ''}</div>${d != null && d > (e.r || 0) ? ui.btn('🧭 ' + T.go, go(e), 'k') : ''}</div>`; };
     if (tb === 1) {
       // 전국: 시도별 진행 중 사건 수, 지금 있는 시도가 맨 위. 누르면 펼침
       const all = active(), me = mySido(), nOf = sd => all.filter(e => e.sd === sd && !e.minor).length, sds = Object.keys(KR.sido).sort((a, b) => (b === me) - (a === me) || nOf(b) - nOf(a));
@@ -429,21 +433,21 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
       const list = active().filter(worth).sort((a, b) => pri(b) - pri(a)).slice(0, 6);
       h += list.length ? list.map(card).join('') : ui.note(T.none);
     } else if (tb === 2) {
-      const K = kstDay(t), we = isRestDay(t), pz = pulseAt(PU, t, we), tot = pz.reduce((s, g) => s + g.sim, 0), nt = pz.reduce((s, g) => s + g.night, 0);
-      const hr = new Date(t + KST).getUTCHours(), mx = max(...pz.map(g => max(g.sim, g.obs)));
+      const K = kstDay(t), we = isRestDay(t), pz = pulseAt(PU, t, we), tot = pz.reduce((s, g) => s + g.sim, 0), nt = pz.reduce((s, g) => s + g.night, 0) || 1;
+      const hr = new Date(t + KST).getUTCHours(), mx = max(1, ...pz.map(g => max(g.sim, g.obs)));
       h += `<div class=card><h4>📊 ${fmt(T.now2, { h: hr, n: round(tot / 10), p: (tot >= nt ? '+' : '') + round((tot / nt - 1) * 100) + '%' })}</h4>`
         + `<svg class=nw-sp viewBox="0 0 240 48">${[['wd', '#60a5fa'], ['we', '#f472b6']].map(([k, c]) => { const s = PU.gus.reduce((a, g) => a.map((v, i) => v + g[k][i]), Array(24).fill(0)), m2 = max(...s), m1 = min(...s); return `<polyline fill=none stroke="${c}" stroke-width=2 points="${s.map((v, i) => `${i * 10.4},${44 - (v - m1) / (m2 - m1 || 1) * 40}`).join(' ')}"/>`; }).join('')}<line x1="${hr * 10.4}" x2="${hr * 10.4}" y1=0 y2=48 stroke="#facc15" stroke-dasharray="3 2"/></svg>`
         + '<div class=nw-lg><span style="color:#60a5fa">평일</span> <span style="color:#f472b6">주말</span></div></div>';
-      h += `<h4 style="margin:12px 2px 6px">${T.topGu}</h4><div class=nw-bars>` + pz.map((g, i) => [g, i]).sort((a, b) => b[0].sim / b[0].night - a[0].sim / a[0].night).slice(0, 8).map(([g]) => `<div><span>${g.n}</span><b>${lineBar(g.sim, g.obs, mx)}</b><em>${round(g.sim)}k ${g.sim >= g.night ? '+' : ''}${round((g.sim / g.night - 1) * 100)}%</em></div>`).join('') + '</div>';
+      h += `<h4 style="margin:12px 2px 6px">${T.topGu}</h4><div class=nw-bars>` + pz.map((g, i) => [g, i]).sort((a, b) => b[0].sim / (b[0].night || 1) - a[0].sim / (a[0].night || 1)).slice(0, 8).map(([g]) => { const gn = g.night || 1; return `<div><span>${esc(g.n)}</span><b>${lineBar(g.sim, g.obs, mx)}</b><em>${round(g.sim)}k ${g.sim >= gn ? '+' : ''}${round((g.sim / gn - 1) * 100)}%</em></div>`; }).join('') + '</div>';
       const fl = active().filter(e => e.od);
       h += `<h4 style="margin:12px 2px 6px">${T.flows}</h4>` + (fl.length ? fl : PU.od.slice(0, 3).map(od => ({ od }))).map(e => { const [a, b, v] = e.od; return ui.row('🚗', PU.gus[a].n + ' → ' + PU.gus[b].n, fmt(T.flowN, { n: round(v / 1e4) }), e.jam ? round(e.jam * 60) + '%' : '', e.x != null ? go(e) : () => {}); }).join('');
       h += ui.note(T.pulseNote);
     } else if (tb === 3) {
       const list = [...today().filter(e => e.s <= t && !e.minor && local(e)), ...sv.log.filter(l => l.s > t - DAY)].sort((a, b) => b.s - a.s);
-      h += list.length ? list.map(e => `<div class="card nw-c"><h4>${e.e} ${esc(e.n)}</h4><span class=m>${esc(e.b)}</span><div class=nw-meta>${hhmm(e.s)}</div></div>`).join('') : ui.note(T.none);
+      h += list.length ? list.map(e => `<div class="card nw-c"><h4>${esc(e.e)} ${esc(e.n)}</h4><span class=m>${esc(e.b)}</span><div class=nw-meta>${hhmm(e.s)}</div></div>`).join('') : ui.note(T.none);
       const mk = today().filter(e => e.minor && e.sd === mySido()); if (mk.length) h += ui.note('🛒 ' + mk.map(e => `<span>${esc(e.n)}</span>`).join(', '));
     } else {
-      h += upcoming().map(e => ui.row(e.e, e.n, (e.sd && e.sd !== '서울' ? e.sd + ', ' : '') + esc(e.b), fmt(T.dday, { n: e.dd }), e.x != null ? go(e) : () => {})).join('') || ui.note(T.none);
+      h += upcoming().map(e => ui.row(esc(e.e), esc(e.n), (e.sd && e.sd !== '서울' ? esc(e.sd) + ', ' : '') + esc(e.b), fmt(T.dday, { n: e.dd }), e.x != null ? go(e) : () => {})).join('') || ui.note(T.none);
     }
     return h;
   }
@@ -499,8 +503,98 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
       if (posted.length > 40) posted.splice(0, posted.length - 40);
       aT = 0; return e;
     },
-    setTime(iso) { tOff = iso == null ? 0 : Date.parse(iso + '+09:00') - Date.now(); dKey = ''; aT = 0; },
+    setTime(iso) {
+      if (iso == null) { tOff = 0; }
+      else { const p = Date.parse(iso + '+09:00'); if (Number.isFinite(p)) tOff = p - Date.now(); }
+      dKey = ''; aT = 0;
+    },
   };
   G.news = api;
   return api;
+}
+
+// 전국 17개 시도 계절,교통,물가,생활 시뮬레이션 단신 (모형 추정, 실존 정치인 이름 없음)
+// 각 항목: [분류, 아이콘, 국문 제목, 국문 요약, 영문 제목, 영문 요약]
+export const NATIONWIDE_BULLETINS = {
+  서울: [
+    ['transit', '🚇', '서울 출퇴근 도시철도 혼잡 (시뮬레이션)', '도심과 강남권 환승역 중심으로 출퇴근 시간대 승객이 몰리는 모형 추정입니다.', 'Seoul rush-hour metro crowding (simulation)', 'Model estimate showing peak transfer congestion across central and Gangnam corridors.'],
+    ['price', '🛒', '서울 전통시장 제철 장바구니 동향 (시뮬레이션)', '제철 농수산물 출하량에 따라 동네 시장 체감 물가가 소폭 변동하는 모형 추정입니다.', 'Seoul local market seasonal prices (simulation)', 'Model estimate of modest seasonal price shifts at neighborhood markets.'],
+  ],
+  부산: [
+    ['life', '🌊', '부산 해안 산책로 방문객 증가 (시뮬레이션)', '해운대와 광안리 일대 바닷바람이 잦아들며 산책 인파가 늘어난 모형 추정입니다.', 'Busan coastal promenade visitors rise (simulation)', 'Model estimate of busier coastal walks around Haeundae and Gwangalli.'],
+    ['transit', '🚆', '부산 도시철도 환승 구간 혼잡 (시뮬레이션)', '서면과 부산역 일대 출퇴근 시간대 이용객이 집중되는 모형 추정입니다.', 'Busan metro interchange busy (simulation)', 'Model estimate of peak passenger volume around Seomyeon and Busan Station.'],
+  ],
+  대구: [
+    ['life', '🏙️', '대구 동성로와 전통시장 저녁 활기 (시뮬레이션)', '저녁 무렵 도심 상권과 서문시장 일대 보행량이 늘어나는 모형 추정입니다.', 'Daegu downtown and market lively (simulation)', 'Model estimate of higher evening foot traffic around Dongseong-ro and Seomun Market.'],
+    ['transit', '🚌', '대구 도심 간선도로 통행량 증가 (시뮬레이션)', '출퇴근 시간대 달구벌대로 주요 교차로가 서행하는 모형 추정입니다.', 'Daegu arterial road slowdown (simulation)', 'Model estimate of slower peak-hour speeds along Dalgubeol-daero intersections.'],
+  ],
+  인천: [
+    ['transit', '✈️', '인천 공항철도와 연안 교통 흐름 (시뮬레이션)', '공항 방면 이동과 송도 출퇴근 수요가 겹치는 모형 추정입니다.', 'Incheon airport rail and coastal traffic (simulation)', 'Model estimate of overlapping airport travel and Songdo commuter flows.'],
+  ],
+  광주: [
+    ['life', '🎨', '광주 도심 문화공간 관람객 증가 (시뮬레이션)', '충장로와 문화전당 일대에 주말 나들이객이 모이는 모형 추정입니다.', 'Gwangju cultural district visitors (simulation)', 'Model estimate of weekend visitors gathering around Chungjang-ro and the cultural center.'],
+  ],
+  대전: [
+    ['transit', '🚄', '대전역과 유성 방면 통행량 집중 (시뮬레이션)', '철도 환승객과 연구단지 출퇴근 차량이 겹치는 모형 추정입니다.', 'Daejeon Station and Yuseong corridor busy (simulation)', 'Model estimate of overlapping rail transfers and Yuseong commuter traffic.'],
+  ],
+  울산: [
+    ['life', '🌿', '울산 태화강 산책로 이용객 증가 (시뮬레이션)', '맑은 날 강변 산책과 자전거 이용이 늘어나는 모형 추정입니다.', 'Ulsan Taehwagang trail activity up (simulation)', 'Model estimate of increased riverside walking and cycling on clear days.'],
+  ],
+  세종: [
+    ['transit', '🚌', '세종 간선급행버스 출퇴근 이용 증가 (시뮬레이션)', '청사 일대와 주거지 사이 출퇴근 시간대 배차 수요가 높은 모형 추정입니다.', 'Sejong BRT commuter demand up (simulation)', 'Model estimate of high peak-hour BRT demand between residential areas and offices.'],
+  ],
+  경기: [
+    ['transit', '🚌', '경기 광역버스 출근 시간대 혼잡 (시뮬레이션)', '수도권 주요 신도시에서 서울 방면 광역버스 대기 줄이 길어지는 모형 추정입니다.', 'Gyeonggi express bus morning demand (simulation)', 'Model estimate of longer morning queues on regional commuter bus routes.'],
+  ],
+  강원: [
+    ['life', '⛰️', '강원 동해안과 산간 나들이 차량 증가 (시뮬레이션)', '주말 영동 방면과 강릉, 속초 해안도로 통행량이 늘어나는 모형 추정입니다.', 'Gangwon coastal and mountain visitors (simulation)', 'Model estimate of higher weekend traffic along coastal roads toward Gangneung and Sokcho.'],
+  ],
+  충북: [
+    ['price', '🍎', '충북 지역 농산물 장터 활기 (시뮬레이션)', '제철 과일과 채소 출하가 이어지며 지역 장터가 붐비는 모형 추정입니다.', 'Chungbuk regional produce market active (simulation)', 'Model estimate of brisk seasonal fruit and vegetable trading at local markets.'],
+  ],
+  충남: [
+    ['life', '🌅', '충남 서해안 해변 방문객 증가 (시뮬레이션)', '주말 해 질 녘 서해안 도로와 포구 일대에 방문객이 늘어나는 모형 추정입니다.', 'Chungnam west coast sunset visitors (simulation)', 'Model estimate of more weekend visitors along west coast roads and ports.'],
+  ],
+  전북: [
+    ['life', '🏘️', '전북 전통 골목길 산책객 증가 (시뮬레이션)', '전주 도심 골목과 전통시장 일대 주말 방문객이 늘어난 모형 추정입니다.', 'Jeonbuk traditional alley visitors up (simulation)', 'Model estimate of busy weekend alleys and traditional markets in Jeonju.'],
+  ],
+  전남: [
+    ['price', '🐟', '전남 남해안 수산물 직거래 활기 (시뮬레이션)', '여수와 목포 연안 포구 시장에 제철 수산물이 공급되는 모형 추정입니다.', 'Jeonnam southern coast seafood market active (simulation)', 'Model estimate of steady seasonal seafood supply at Yeosu and Mokpo port markets.'],
+  ],
+  경북: [
+    ['life', '🏛️', '경북 역사 지구 주말 방문객 증가 (시뮬레이션)', '경주와 안동 일대 산책로와 관광 안내 구간이 붐비는 모형 추정입니다.', 'Gyeongbuk heritage district visitors (simulation)', 'Model estimate of busier weekend walking routes in Gyeongju and Andong.'],
+  ],
+  경남: [
+    ['transit', '🌉', '경남 창원, 통영 연안 도로 통행량 증가 (시뮬레이션)', '공단 출퇴근과 해안 나들이 차량이 겹치는 모형 추정입니다.', 'Gyeongnam coastal road traffic up (simulation)', 'Model estimate of overlapping commuter and coastal leisure traffic around Changwon and Tongyeong.'],
+  ],
+  제주: [
+    ['life', '🍊', '제주 공항과 해안도로 이동량 증가 (시뮬레이션)', '제주국제공항 진입로와 해안 순환 구간 통행이 늘어나는 모형 추정입니다.', 'Jeju Airport and coastal road traffic up (simulation)', 'Model estimate of busier traffic on Jeju Airport approaches and coastal loop roads.'],
+  ],
+};
+
+/** 전국 17개 시도 결정적 시뮬레이션 단신 생성 (서울 편중 없음, 모형 추정 표시) */
+export function nationwideBulletins(t, { sido = '' } = {}) {
+  const K = kstDay(t);
+  const sds = sido && NATIONWIDE_BULLETINS[sido] ? [sido] : Object.keys(NATIONWIDE_BULLETINS);
+  const out = [];
+  for (const sd of sds) {
+    const pool = NATIONWIDE_BULLETINS[sd];
+    const row = pool[hs(K.key + ':nb:' + sd) % pool.length];
+    out.push({
+      id: `nb:${sd}:${K.key}`,
+      k: row[0],
+      e: row[1],
+      n: row[2],
+      b: row[3],
+      nEn: row[4],
+      bEn: row[5],
+      sd,
+      s: K.t0 + 7 * H,
+      t: K.t0 + 22 * H,
+      p: 1,
+      sim: 1,
+      estimated: true,
+    });
+  }
+  return out;
 }
