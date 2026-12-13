@@ -28,4 +28,6 @@ for (const k of ['wxHaze', 'wxHeat', 'wxHeatG', 'wxDust', 'wxDustV', 'wxWind', '
 // 6. 소식이 없을 때 글도 지금 있는 시도
 assert.equal(ev.t.none, '지금은 조용한 {s}입니다.'); assert.ok(en[ev.t.none]);
 assert.equal((src.match(/ui\.note\(fmt\(T\.none, \{ s: mySido\(\) \|\| '서울' \}\)\)/g) || []).length, 3);
+// 7. 무더위 글의 숫자도 체감온도
+assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != null \? round\(k === 'wxHeat' \? L\.feelsLive \?\? c : c\)/);
 console.log('news-live-wind OK');

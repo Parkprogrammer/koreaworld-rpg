@@ -179,7 +179,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const R0 = region(), inSeoul = R0[0] === '서울', tx = (!live && T[k + 'G']) || T[k], spots = k !== 'wxRain' && k !== 'wxSnow' ? null : !inSeoul ? [[R0[0] + ' ' + R0[1], 0, 0]] : k === 'wxRain' ? J.flood : J.icy;
     if (wx.cur?.wk === k && wx.cur.rg === R0[1]) return wx.cur;
     const sp = spots?.[hs(K.key + k) % spots.length];
-    const v = { p: sp?.[0] || '', c: c != null ? round(c) : (k === 'wxHeat' ? 33 : -12), s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', m: live ? round(L.pm10 ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
+    const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', m: live ? round(L.pm10 ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
     const [x, z] = !sp ? [] : inSeoul ? toXZ(sp[1], sp[2]) : [R0[2], R0[3]];
     return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' ? .8 : k === 'wxHeat' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : 1, p: 3, live: 1 });
   }

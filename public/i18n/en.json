@@ -10100,5 +10100,7 @@
 "{n} 연휴를 맞아 고향으로 떠나는 차량이 몰렸습니다. 대도시 도심은 평소보다 한산합니다.": "Cars heading to hometowns for the {n} holiday have crowded the roads. City centres are quieter than usual.",
 "집으로 돌아오는 차량이 늘어 고속도로 요금소와 대도시 진입로가 붐빕니다.": "More cars are heading home, and expressway toll plazas and city entry roads are busy.",
 "지금은 조용한 {s}입니다.": "{s} is quiet right now.",
-"실수령은 세전 {g}에서 4대 보험 {a}, 소득세 {t}를 뺀 값.": "Take-home is {g} before tax minus {a} social insurance and {t} income tax."
+"실수령은 세전 {g}에서 4대 보험 {a}, 소득세 {t}를 뺀 값.": "Take-home is {g} before tax minus {a} social insurance and {t} income tax.",
+"무더위 주의, 지금 {s} 체감 {c}도": "Heat warning, {s} feels like {c} degrees now",
+"체감온도는 실시간 관측값(기온, 습도, 바람)이고, 기상청 폭염주의보 기준(체감온도 33도 이상 이틀)에 닿을 만큼 덥습니다. 특보 여부는 기상청 날씨누리에서 확인하세요. 게임 속 횡단보도 그늘막과 무더위 쉼터가 열렸습니다.": "The feels-like temperature is a live observation (air temperature, humidity and wind) and hot enough to meet the KMA heat advisory threshold (feels like 33 degrees or more for two days). Check KMA Weather Nuri for actual warnings. In the game, crosswalk shade umbrellas and cooling shelters are open."
 }
