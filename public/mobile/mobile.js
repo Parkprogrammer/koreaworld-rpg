@@ -184,12 +184,12 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
   const [setLeftStick, updL] = mkStick(L, LEl, LKnob, 36, 24, syncKeys, () => { if (LEl.classList.contains('mb-float')) resetFloat(); });
   stickZone.onpointerdown = e => {
     if (!enabled || L.id !== null) return;
-    const w = LEl.offsetWidth || 118;
-    LEl.style.left = Mx(8, e.clientX - w / 2) + 'px'; LEl.style.top = Mx(8, e.clientY - w / 2) + 'px'; LEl.style.bottom = 'auto';
+    const w = LEl.offsetWidth || 118, maxL = Mx(8, (innerWidth || 390) - w - 8), maxT = Mx(8, (innerHeight || 640) - w - 8);
+    LEl.style.left = Mn(maxL, Mx(8, e.clientX - w / 2)) + 'px'; LEl.style.top = Mn(maxT, Mx(8, e.clientY - w / 2)) + 'px'; LEl.style.bottom = 'auto';
     LEl.classList.add('mb-float'); L.id = e.pointerId; cap(LEl, e.pointerId); updL(e);
   };
 
-  const applyLookDelta = (dx, dy) => { if (!st) return; const k = st.sens || 1; st.camYaw -= dx * .0046 * k; st.camPitch = Mn(1.45, Mx(-.6, st.camPitch + dy * .0038 * k * (st.invY ? -1 : 1))); st.lastMouse = performance.now(); };
+  const applyLookDelta = (dx, dy) => { if (!st || !Number.isFinite(dx) || !Number.isFinite(dy)) return; const k = st.sens || 1; st.camYaw -= dx * .0046 * k; st.camPitch = Mn(1.45, Mx(-.6, st.camPitch + dy * .0038 * k * (st.invY ? -1 : 1))); st.lastMouse = performance.now(); };
   // 손가락 수가 바뀌면 현재 위치에서 새로 시작한다. 확대 뒤 한 손가락만 남아도 즉시 시점을 돌릴 수 있다.
   const resetLook = () => {
     lookDrag = null; pinchDist = 0;
@@ -224,7 +224,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     const b = D.body, land = enabled && innerWidth > innerHeight && innerHeight <= 560;
     b.classList.toggle('mb-touch', enabled); b.classList.toggle('mb-land', land); b.classList.toggle('mb-port', enabled && !land && innerHeight >= innerWidth);
     rootEl.classList.toggle('active', enabled);
-    if (topBtn) { topBtn.textContent = enabled ? '📱 터치 ON' : '📱 터치'; topBtn.style.background = enabled ? 'rgba(37,99,235,.85)' : ''; }
+    if (topBtn) { topBtn.textContent = enabled ? '📱 터치 ON' : '📱 터치'; topBtn.style.background = enabled ? 'rgba(37,99,235,.85)' : ''; topBtn.setAttribute('aria-pressed', String(enabled)); }
   };
 
   function refreshContextLabels() {
@@ -289,7 +289,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     if (e.type === 'touchcancel' || vKeys.size > Number(running) || L.id !== null || drive.held || pinch.size || runTap || boostHeld || jumpHeld || descendHeld) clearVirtualInputs();
   };
   addEventListener('touchend', onTE, true); addEventListener('touchcancel', onTE, true);
-  addEventListener('resize', syncClasses); addEventListener('blur', clearVirtualInputs); D.addEventListener('visibilitychange', onVis);
+  addEventListener('resize', syncClasses); addEventListener('blur', clearVirtualInputs); addEventListener('pagehide', clearVirtualInputs); D.addEventListener('visibilitychange', onVis);
   cq.addEventListener?.('change', onCq); topBtn?.addEventListener('click', onTop);
   if (forceLow) applyLowSpecSafeguard('query-lowspec', true);
   if (enabled) setEnabled(true, true); else syncClasses();
@@ -299,7 +299,7 @@ export function createMobileTouch({ renderer, sun, env, st, keys, vehicles, subw
     dispose() {
       if (disposed) return; disposed = true; adoptMo?.disconnect(); clearVirtualInputs(); drive.show(false); style.remove();
       removeEventListener('touchend', onTE, true); removeEventListener('touchcancel', onTE, true);
-      removeEventListener('resize', syncClasses); removeEventListener('blur', clearVirtualInputs); D.removeEventListener('visibilitychange', onVis);
+      removeEventListener('resize', syncClasses); removeEventListener('blur', clearVirtualInputs); removeEventListener('pagehide', clearVirtualInputs); D.removeEventListener('visibilitychange', onVis);
       cq.removeEventListener?.('change', onCq); topBtn?.removeEventListener('click', onTop);
       D.body.classList.remove('mb-touch', 'mb-land', 'mb-port'); rootEl.remove();
     },
