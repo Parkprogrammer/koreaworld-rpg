@@ -1064,7 +1064,7 @@ export function createNpcManager(
     let bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
     const pvS = dt > 0 && hy(px - pvX, pz - pvZ) < 5 ? hy(px - pvX, pz - pvZ) / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
-    const wxm = weather?.mode, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxV = (isR ? 1.1 : wxm === 'snow' ? .9 : 1) * (late ? .94 : 1);
+    const wxm = weather?.mode, icy = !!weather?.icy, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxV = (isR ? 1.1 : wxm === 'snow' ? .9 : 1) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
 
     for (const a of all) {
@@ -1133,7 +1133,7 @@ export function createNpcManager(
         if (rem > .34) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           const speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
-            streetPace(a, dt, wxm === 'snow' || isR, walking && dp < 2.6, lx, lz);
+            streetPace(a, dt, wxm === 'snow' || isR || icy, walking && dp < 2.6, lx, lz);
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt);
           if (steer) {
             lx = steer.fx; lz = steer.fz;

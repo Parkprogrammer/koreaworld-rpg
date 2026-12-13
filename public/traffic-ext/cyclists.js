@@ -10,7 +10,8 @@ import { pedDensity } from '../npc/regional-crowd.js';
 // J. Korean Soc. Transp. 34(5), members at the commute hours), snow 0.2 and strong wind 0.5 (ESTIMATED; the same study cuts rides
 // for winds of 7 m/s or more). Mode from __game.weather (live or chosen), clear and haze 1
 export const RIDE_WX = { rain: 0.35, snow: 0.2, wind: 0.5 };
-export const rideWx = (m = globalThis.__game?.weather?.mode) => RIDE_WX[m] ?? 1;
+// 언 길(weather.icy: 영하에 젖은 땅이나 쌓인 눈)은 눈 오는 날과 같이 (추정)
+export const rideWx = (m = globalThis.__game?.weather?.mode, icy = !!globalThis.__game?.weather?.icy) => RIDE_WX[m] ?? (icy ? RIDE_WX.snow : 1);
 // temperature (0..1): fewer rides in the heat (the same study: rides fall above 29 C) and the cold. 1 from 5 to 28 C, down to 0.6 at
 // 34 C and to 0.4 at -10 C, linear (ESTIMATED shape). Temperature from weather.liveData.tempC (game hour), none: 1
 // fine dust: Seoul bike sharing trips fall about 0.8% per 1 ug/m3 of PM2.5 (all seasons, negative binomial model; Seasonal Impacts of
