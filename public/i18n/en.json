@@ -10555,5 +10555,7 @@
 "한파특보가 발효 중입니다. 외출할 때 옷을 겹쳐 입고, 수도 계량기와 배관 동파에 주의하세요.": "Cold wave advisory in effect. Dress in layers when going out and protect water meters and pipes from freezing.",
 "많은 눈이 내리고 있습니다. 눈길 미끄럼에 주의하고 되도록 대중교통을 이용하세요. 내 집 앞 눈은 함께 치워 주세요.": "Heavy snow is falling. Watch for slippery roads, use public transport where you can, and help clear the snow in front of your home.",
 "초미세먼지 주의보 수준입니다. 바깥 활동을 줄이고, 나갈 때는 보건용 마스크를 쓰세요.": "Fine dust is at advisory level. Spend less time outside and wear a KF mask when you go out.",
-"지난달 {k}번 탄 교통비에서 {n}이 환급됐어요": "{n} refunded from last month's {k} rides"
+"지난달 {k}번 탄 교통비에서 {n}이 환급됐어요": "{n} refunded from last month's {k} rides",
+"이번 달 월급날에는 연말정산 환급 {v}도 들어와요.": "This month's payday also brings a year-end tax refund of {v}.",
+"이번 달 월급날에는 연말정산 추가 납부 {v}가 빠져요.": "This month's payday also takes an extra year-end tax payment of {v}."
 }

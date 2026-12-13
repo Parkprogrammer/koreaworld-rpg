@@ -8,7 +8,7 @@
 //   설계와 불변식: docs/GOD-BODY.md
 import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
-import { netPay, takeHome } from '../lib/kr-paycheck.js';
+import { netPay, takeHome, yearEnd, YEAR_END } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
 // 몸에 붙는 저장 키: '*' 는 값 전체, 배열은 그 객체의 필드만 (나머지 필드는 신 것)
 export const SCOPE = {
@@ -156,7 +156,9 @@ export function monthOf(n, now = null) {
   const rawC = (hhSpend(fam.length + 1) * reg.costIdx + util.extraWon) * share;
   const C = Math.min(net * (job ? APC : 0.95), rawC);
   const housingShare = housingShareOf(reg, n.housing_type);
-  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0 };
+  // 2월이면 이번 달 월급날 연말정산(환급 +, 추가 납부 -, 해마다 다른 운). 일하는 사람만
+  const ye = job && month === YEAR_END.m ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(now).y) : 0;
+  return { net, C, save: net - C, sp, region: reg.label, costIdx: reg.costIdx, housingShare, util, gross: pc ? gross : 0, ins: pc?.ins || 0, tax: pc?.tax || 0, ye };
 }
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
 export function walletOf(n, now = Date.now()) {
@@ -168,16 +170,16 @@ export function walletOf(n, now = Date.now()) {
  * 1일에 주거비, 월급날(25일, 쉬는 날이면 앞당김)에 실수령 월급이 들어오고 그중 저축 몫은 바로 빠진다. 바닥나면 더 쓰지 않는다(카드 결제는 다루지 않음).
  */
 export function settleWallet(n, won, h, now = Date.now()) {
-  const { net, C, save, housingShare } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
-  let w = w0, inc = 0, sav = 0, out = 0, pay = 0;
+  const { net, C, save, housingShare, gross } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
+  let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0;
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (isPayDay(t)) { w += net - save; inc += net; sav += save; pay++; }
+    if (isPayDay(t)) { const y = kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0; w += net - save + y; inc += net + y; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
     let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;
-  return { w: R(w), inc: R(inc), save: R(sav), out: R(out), pay, days: h / 24 };
+  return { w: R(w), inc: R(inc), save: R(sav), out: R(out), pay, days: h / 24, ye: R(ye) };
 }
 // 함께 사는 가족 (가구 유형 문자열에서, 이름 없이 폰에 저장된 호칭으로). 데이터에 가구원 개인은 없으므로 추정이다
 const FAM = [[/배우자/, 'sp'], [/자녀/, 'ch'], [/손자녀/, 'gc'], [/어머니|편부모|부모/, 'mo'], [/아버지|부모/, 'fa'], [/형제자매/, 'sb'], [/친인척/, 'rl']];
