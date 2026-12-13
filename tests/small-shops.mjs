@@ -12,3 +12,10 @@ assert.deepEqual(hoursFor('stat', J, Date.UTC(2026, 11, 15, 3)), [9, 21]);
 const en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url)));
 for (const k of ['beauty', 'stat']) for (const [n, p] of J.menu[k]) assert.ok(en[n] && p > 0, n);
 console.log('small-shops OK');
+// 휴대폰 매장(mobile): 서울 간판 약 690곳
+{
+  assert.equal(kindOf('신촌휴대폰'), 'mobile'); assert.equal(kindOf('SK텔레콤 신촌점'), 'mobile'); assert.equal(kindOf('폰마트 홍대점'), 'mobile');
+  assert.deepEqual(hoursFor('mobile', J, Date.UTC(2026, 11, 15, 3)), [10, 21]);
+  for (const [n, p] of J.menu.mobile) assert.ok(en[n] && p > 0, n);
+  console.log('small-shops mobile OK');
+}
