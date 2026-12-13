@@ -1,11 +1,23 @@
 // node tests/citizen-drawer.mjs with Playwright. Render the actual drawer without loading the 3D world.
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 
-const { chromium } = createRequire(import.meta.url)('playwright');
-const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH });
+// CI installs Python Playwright for boot-smoke. Use its matching bundled
+// Node driver and browser when there is no standalone Playwright install.
+const require = createRequire(import.meta.url);
+function driver() {
+  try { return require.resolve('playwright'); } catch {
+    return execFileSync(process.env.PYTHON || 'python3', ['-c',
+      "import pathlib, playwright; print(pathlib.Path(playwright.__file__).parent / 'driver' / 'package')"
+    ], { encoding:'utf8' }).trim();
+  }
+}
+const { chromium } = require(driver());
+const chrome = '/usr/bin/google-chrome';
+const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH || (existsSync(chrome) ? chrome : undefined) });
 try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const errors = [];
