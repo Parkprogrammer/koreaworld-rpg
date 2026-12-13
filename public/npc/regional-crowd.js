@@ -114,11 +114,29 @@ export const HILL_K = 3;
 // Chuncheon (OSM viewpoint node 9706460617, ODbL), on the river walk of public/props/river-walks.json (lead request 2026-12-13,
 // 37.8950,127.7200: 0 people at every hour). ESTIMATED radius, the ATTR_DAY curve
 export const ATTR_WALKS_MORE = [['Soyanggang Skywalk', 37.8946, 127.7235, 450]];
+// [BLDG-B] pedestrian shopping streets walked as promenades (gpu-a shots-1215-d Cheongju Seongan-gil sa0 to sa4: the in-view cap reached,
+// but 1 to 12 people within 80 m, none down the middle of the street): the OSM pedestrian ways (kind 0) of public/traffic-ext/car-free.json
+// inside a circle become promenade chains down the street (pedLines; npc.js lets them run on the carriageway, which no car uses), with
+// the attraction day curve (attrW) over the promenade evening curve. [name, lat, lon, radius m] (the V73 car-free zone). ESTIMATED
+export const PED_WALKS = [['Seongan-gil', 36.6355, 127.4885, 550]];
+// and PED_CAP more people in view inside the circle while the shops are open (PED_OPEN to PED_CLOSE h; at() ped). ESTIMATED
+export const PED_CAP = 16, PED_OPEN = 10, PED_CLOSE = 22;
+// rows [kind, x0, z0, x1, z1, ...] of car-free.json -> promenade lines [{ P, water: 1, ped: 1 }] of the pedestrian ways with a point in a
+// PED_WALKS circle (O: the manifest origin)
+export function pedLines(rows, O) {
+  const C = PED_WALKS.map(([, la, lo, r]) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz, r]), out = [];
+  for (const r of rows || []) {
+    if (r[0] !== 0) continue;
+    const P = []; for (let i = 1; i + 1 < r.length; i += 2) P.push([r[i], r[i + 1]]);
+    if (P.some(([x, z]) => C.some(([cx, cz, cr]) => Math.hypot(x - cx, z - cz) <= cr))) out.push({ P, water: 1, ped: 1 });
+  }
+  return out;
+}
 export const ATTR_DAY = [1, 1, 1, 1, 1, 1, 1.2, 1.5, 2.5, 3.5, 4.5, 5, 5, 5, 5, 5, 5, 4.5, 3.5, 2.5, 1.5, 1.2, 1, 1], ATTR_WE = 1.2, ATTR_FADE = 300;
 // the attraction weight (0..1) at world (x, z); O: the manifest origin
 export function attrW(x, z, O) {
   let w = 0;
-  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
+  for (const [, la, lo, r] of [...ATTR_WALKS, ...ATTR_WALKS_MORE, ...PED_WALKS, ...HILL_WALKS]) { const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z); w = Math.max(w, d <= r ? 1 : 1 - (d - r) / ATTR_FADE); }
   return w > 0 ? w : 0;
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
@@ -175,6 +193,7 @@ export function createRegionalCrowd(data, toXZ) {
   // the station lists are fetched in a page only (taxi-demand load); until then only the downtowns count
   const TD = createTaxiDemand(toXZ);
   if (typeof document !== 'undefined') TD.load(new URL('../traffic-ext/taxi-demand.js', import.meta.url));
+  const pw = PED_WALKS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const vs = [...VISIT_SITES, ...VISIT_SITES_MORE].map(([name, la, lo, r, o, c, dn = 0, nn = 0]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r, o, c, dn, nn }; });
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
@@ -195,12 +214,14 @@ export function createRegionalCrowd(data, toXZ) {
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)
     const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
+    // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS)
+    const ps = hh >= PED_OPEN && hh < PED_CLOSE ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
     const f = p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
-      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0)) };
+    return { f, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0)) };
   }
   // [BLDG-B] the least walkers a chunk net at (x, z) gets at hour h (VISIT_SITES dayN, nightN); 0 outside the sites
   function floorAt(x, z, h, we = false) {
