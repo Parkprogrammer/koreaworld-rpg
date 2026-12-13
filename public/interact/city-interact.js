@@ -333,6 +333,7 @@ export async function createCityInteract(g) {
       if (work.paid) return T.jobsPaid;
       if (age >= 0 && age < L.minAge) return T.jobsMinor;
       if (/rain|storm|snow/.test(g.weather?.()?.mode || '')) return T.jobsRain;
+      if (g.weather?.()?.feelsC >= L.heatRest[3]) return T.jobsHeatStop; /* 체감 38도 이상(폭염중대경보 수준)은 바깥 공사를 멈춤: traffic-ext/freight.js HEAT_STOP.all과 같은 값 */
       return h >= L.h[0] && h < L.h[1] ? null : T.jobsEarly;
     };
     const why = reason(offer,hourNow());

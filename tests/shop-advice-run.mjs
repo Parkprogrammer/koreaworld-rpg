@@ -160,6 +160,10 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   worker.life.done = new Set(); wxNow = { mode: 'clear', feelsC: 34 };
   await (await offer())[1].onclick();
   assert.equal(toasts.at(-1), J.t.jobsHeat); assert.match(toasts.at(-2), /153,310원/); assert.equal(got.length, 5);
+  // 체감 38도 이상: 일감 없음(공사장 트럭 HEAT_STOP.all과 같은 값)
+  worker.life.done = new Set(); wxNow = { mode: 'clear', feelsC: 39 };
+  assert.equal((await offer()).length, 1); await (await offer())[0].onclick(); assert.equal(toasts.at(-1), J.t.jobsHeatStop); assert.equal(got.length, 5);
+  { const { HEAT_STOP } = await import('../public/traffic-ext/freight.js'); assert.equal(J.dayLabor.heatRest[3], HEAT_STOP.all); }
   wxNow = { mode: 'clear' };
   worker = null;
   Date.now = realNow;
