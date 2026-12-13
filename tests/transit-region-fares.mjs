@@ -78,5 +78,14 @@ now += 120 * 6e4; [n] = await paid(gate); assert.equal(n, 0, '부산 어린이 �
 sido = '울산'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, 0, '울산 어린이 버스');
 sido = '대구'; now += 120 * 6e4; [n] = await paid(bus); assert.equal(n, J.fare.age.bus.child, '대구 어린이 요금');
 age(13); sido = '부산'; now += 120 * 6e4; [n] = await paid(bus); assert.ok(n > 0, '부산 청소년 유료'); npcNow = null;
+// 10. 부산 도시철도 2구간(J.fare.distRegion): 탄 곳에서 운임 거리 10 km 넘게 옮겨지면 내릴 때 200원 더. 대구는 단일 요금
+{
+  const ride = async (sd, dx) => { sido = sd; now += 120 * 6e4; st.pos.set(0, 0, 0); tick(1); const w0 = won; await gate(); tick(1); st.pos.set(dx, 0, 0); tick(1); await new Promise(r => setTimeout(r, 0)); await new Promise(r => setTimeout(r, 0)); st.pos.set(0, 0, 0); return w0 - won; };
+  tr.regional = true; npcNow = null;
+  assert.equal(await ride('부산', 6000), 1600, '부산 7.5 km 1구간');
+  assert.equal(await ride('부산', 12000), 1800, '부산 15 km 2구간');
+  assert.equal(await ride('대구', 12000), 1500, '대구 단일 요금');
+  npcNow = { life: { n: { age: 9 } } }; assert.equal(await ride('부산', 12000), 0, '부산 어린이 무료'); npcNow = null;
+}
 Date.now = realNow;
 console.log('transit-region-fares OK');

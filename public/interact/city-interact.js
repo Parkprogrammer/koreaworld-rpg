@@ -550,10 +550,10 @@ export async function createCityInteract(g) {
       // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
       if (h >= h1 - 24 && h < h0) return show('🚇 ' + fmt(T.subway, { s }), fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }), [atm()]);
       // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화
-      // 지방 도시철도는 그 시도 요금 (조조할인은 수도권 제도라 뺌)
+      // 지방 도시철도는 그 시도 요금 (조조할인은 수도권 제도라 뺌), 구간 요금이 있는 곳(J.fare.distRegion)은 내릴 때 2구간 차액
       const rf = transitFare('subway', st.pos), af = ageFare('subway'), ez = !af && rf == null && h < J.earlyH, xs = xferOf(af ? af.n : ez ? J.fare.early.subway : rf ?? J.fare.subway), sf = xs.n;
       return show('🚇 ' + fmt(T.subway, { s }), xferSay(xs) || (af ? af.say : ez ? T.early : ''), [
-        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { kpRide(sf); xfer = { t: Date.now(), paid: xs.base, k: xs.k }; subIn = { x: st.pos.x, z: st.pos.z, t: Date.now(), add: rf != null ? 0 : !af ? J.fare.dist?.add?.adult : af.n === 0 ? 0 : af.n === J.fare.age?.subway?.child ? J.fare.dist?.add?.child : J.fare.dist?.add?.youth }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
+        ['💳 ' + T.tm, sf, () => pay(sf, fmt(T.gate, { n: sf.toLocaleString(), s })).then(ok => { if (ok) { kpRide(sf); xfer = { t: Date.now(), paid: xs.base, k: xs.k }; const DD = rf != null ? J.fare.distRegion?.[regionSido(st.pos)] : J.fare.dist; subIn = { x: st.pos.x, z: st.pos.z, t: Date.now(), D: DD, add: !DD ? 0 : !af ? DD.add?.adult : af.n === 0 ? 0 : af.n === J.fare.age?.subway?.child ? DD.add?.child : DD.add?.youth }; setTimeout(() => g.subway()?.toggleModal?.(true), 300); } return ok; })],
         ['🛗 ' + T.esc, null, () => { g.subway()?.interactAtEntrance?.(st.pos); }],
         ...buy('vend', '🥤').map(r => ['🥤 ' + T.vend + ': ' + r[0], r[1], r[2]]),
         atm(),
@@ -805,7 +805,7 @@ export async function createCityInteract(g) {
       // 안전장치: 실내가 아닌데 그리기가 실내에 묶여 있거나 카메라가 실내 층만 보면 바깥으로 되돌린다
       if (!inside && !entering) { const GR = window.__game?.renderer; if (GR?.render?.__ci && baseRender) GR.render = baseRender; if (baseMask != null) { g.camera.layers.mask = baseMask; baseMask = baseRender = null; } }
       if ((scanT -= dt) <= 0) { scanT = 0.15; scan();
-        if (subIn) { const d = hypot(st.pos.x - subIn.x, st.pos.z - subIn.z), j = hypot(st.pos.x - (subIn.lx ?? subIn.x), st.pos.z - (subIn.lz ?? subIn.z)); subIn.lx = st.pos.x; subIn.lz = st.pos.z; if (Date.now() - subIn.t > 6e5) subIn = null; else if (j > 1000 && d > 1500) { const km = d / 1000 * (J.fare.dist?.k || 1), n = distExtra(km, subIn.add); subIn = null; if (n > 0) pay(n, fmt(T.subExtra, { n: n.toLocaleString(), km: Math.round(km) })); } } const rd = !!g.traffic?.()?.riding; if (rideOn && !rd && busLeg) { xfer = { ...busLeg, t: Date.now() }; busLeg = null; } rideOn = rd; if (open && !inside && openAt && hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) > 40) close(); }
+        if (subIn) { const d = hypot(st.pos.x - subIn.x, st.pos.z - subIn.z), j = hypot(st.pos.x - (subIn.lx ?? subIn.x), st.pos.z - (subIn.lz ?? subIn.z)); subIn.lx = st.pos.x; subIn.lz = st.pos.z; if (Date.now() - subIn.t > 6e5) subIn = null; else if (j > 1000 && d > 1500) { const km = d / 1000 * (J.fare.dist?.k || 1), n = distExtra(km, subIn.add, subIn.D || undefined); subIn = null; if (n > 0) pay(n, fmt(T.subExtra, { n: n.toLocaleString(), km: Math.round(km) })); } } const rd = !!g.traffic?.()?.riding; if (rideOn && !rd && busLeg) { xfer = { ...busLeg, t: Date.now() }; busLeg = null; } rideOn = rd; if (open && !inside && openAt && hypot(st.pos.x - openAt[0], st.pos.z - openAt[1]) > 40) close(); }
       if (seatAt) pose();
       if (boostT > 0 && (boostT -= dt) <= 0) st.walkMul = 1;
       if (waitBus) {
