@@ -216,11 +216,13 @@ console.log('small-shops OK');
 {
   delete globalThis.__game;
   assert.equal(subKind('photo', J, 'OO사진관'), 'studio'); assert.equal(subKind('photo', J, '인생네컷 OO점'), 'photo');
-  assert.deepEqual(J.byCat, [['스튜디오', 4, 'photo']]);
+  assert.deepEqual(J.byCat[0], ['스튜디오', 4, 'photo']);
+  const cat3 = n => J.byCat.find(([w, c]) => c === 3 && new RegExp(w).test(n))?.[2];
+  assert.equal(cat3('김쌤고등수학'), 'acad'); assert.equal(cat3('우일유치원'), undefined); assert.equal(cat3('시립화곡청소년센터'), undefined); // 교육 분류 이름 모를 간판은 학원
   assert.deepEqual(hoursFor('photo', J, Date.UTC(2026, 11, 19, 3), '명성스튜디오'), [10, 18], '토요일');
   assert.equal(hoursFor('photo', J, Date.UTC(2026, 11, 20, 3), '명성스튜디오'), null, '일요일');
   assert.ok(J.menu.studio.every(([n]) => en[n]));
-  assert.ok(readFileSync('public/interact/city-interact.js', 'utf8').includes('J.byCat?.find(([w, c]) => c === s[4] && s[3].includes(w))'));
+  assert.ok(readFileSync('public/interact/city-interact.js', 'utf8').includes('catRe.find(([w, c]) => c === s[4] && w.test(s[3]))'));
   console.log('small-shops studio OK');
 }
 // 드라이 크리닝 가게는 세탁소(laundry). 'OO컴퓨터크리닝'도 옛 세탁소 이름. 실내, 에어컨 크리닝(청소 업체)은 아님
