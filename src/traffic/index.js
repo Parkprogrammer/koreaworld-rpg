@@ -462,6 +462,9 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   // [BLDG-B] opt.arms (regional graphs only): count a junction's arms over incoming edges too. OSM dual carriageways come one way
   // (Tangjeong by Cheonan-Asan station, 2026-12-13), so their junction nodes have 2 outgoing edges and never took a light.
   // An incoming edge is an arm pointing back along it; arms within 25 degrees are one arm. Seoul's graph does not pass opt.
+  // Only nodes with a one-way arm in (no edge back to where it came from) and a two-way side road use this; the others keep the
+  // out-edge rule, so junctions of one-way carriageways only (Busan New Port's container roads, tests/regional-port-freight.mjs)
+  // get the lights they had before.
   const inL = opt?.arms ? nodes.map(() => []) : null;
   if (inL) for (const e of edges) inL[e.v].push(e);
   const armsCross = n => {
@@ -474,7 +477,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   };
   for (const n of nodes) {
     if (n.ring || n[2] > 2 || inCampus(n[0], n[1])) continue;
-    if (inL) { if (n[3].length && armsCross(n)) { candNodes.push(n); pushMap(candGrid, kF(n[0], n[1], 40), n); } continue; }
+    if (inL && n[3].length && inL[n[5]].some(e => !n[3].some(id => edges[id].v === e.u)) && n[3].some(id => inL[n[5]].some(e => e.u === edges[id].v))) { if (armsCross(n)) { candNodes.push(n); pushMap(candGrid, kF(n[0], n[1], 40), n); } continue; }
     if (n[3].length < 3) continue;
     let md = 1, e0 = edges[n[3][0]];
     for (let i = 1; i < n[3].length; i++) md = Mmin(md, Mabs(e0.dx0 * edges[n[3][i]].dx0 + e0.dz0 * edges[n[3][i]].dz0));
