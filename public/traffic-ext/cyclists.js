@@ -11,6 +11,9 @@ import { pedDensity } from '../npc/regional-crowd.js';
 // for winds of 7 m/s or more). Mode from __game.weather (live or chosen), clear and haze 1
 export const RIDE_WX = { rain: 0.35, snow: 0.2, wind: 0.5 };
 export const rideWx = (m = globalThis.__game?.weather?.mode) => RIDE_WX[m] ?? 1;
+// temperature (0..1): fewer rides in the heat (the same study: rides fall above 29 C) and the cold. 1 from 5 to 28 C, down to 0.6 at
+// 34 C and to 0.4 at -10 C, linear (ESTIMATED shape). Temperature from weather.liveData.tempC (game hour), none: 1
+export const rideTemp = (t = globalThis.__game?.weather?.liveData?.tempC) => !Number.isFinite(t) ? 1 : t > 28 ? Math.max(0.6, 1 - (t - 28) / 15) : t < 5 ? Math.max(0.4, 1 - (5 - t) / 25) : 1;
 
 const NEAR = 900, FAR = 700, SPAWN_MIN = 160, SPAWN_MAX = 600;
 const hs = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -87,7 +90,7 @@ export function createCyclists(data, ctx) {
     stats.near = nearPaths ? 1 : 0;
     if (!nearPaths && !riders.some(r => r.on)) { if (mesh) mesh.visible = false; stats.riding = 0; return; }
     ensureMesh(); mesh.visible = true;
-    const want = Math.round(N * Math.min(1, pedDensity(hour)) * rideWx()); // 비, 눈, 강풍이면 덜 탄다 (RIDE_WX)
+    const want = Math.round(N * Math.min(1, pedDensity(hour)) * rideWx() * rideTemp()); // 비, 눈, 강풍이면 덜 탄다 (RIDE_WX)
     let riding = 0;
     for (const r of riders) {
       if (r.on) {

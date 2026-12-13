@@ -42,4 +42,10 @@ console.log('sun-times cyclists OK');
   assert.match(readFileSync(new URL('../public/traffic-ext/cyclists.js', import.meta.url), 'utf8'), /pedDensity\(hour\)\) \* rideWx\(\)/);
   assert.match(readFileSync(new URL('../public/traffic-ext/cyclists-city.js', import.meta.url), 'utf8'), /pedDensity\(hour\)\) \* rideWx\(\)/);
 }
+{
+  const CY = await import('../public/traffic-ext/cyclists-city.js');
+  assert.equal(CY.rideTemp(20), 1); assert.equal(CY.rideTemp(5), 1); assert.equal(CY.rideTemp(28), 1);
+  assert.ok(Math.abs(CY.rideTemp(34) - 0.6) < 1e-9); assert.equal(CY.rideTemp(40), 0.6); assert.ok(Math.abs(CY.rideTemp(-10) - 0.4) < 1e-9); assert.equal(CY.rideTemp(undefined), 1);
+  assert.match(readFileSync(new URL('../public/traffic-ext/cyclists.js', import.meta.url), 'utf8'), /rideWx\(\) \* rideTemp\(\)/);
+}
 console.log('sun-times weather OK');
