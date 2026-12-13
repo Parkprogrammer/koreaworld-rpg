@@ -1,5 +1,5 @@
-// 수업 시간에는 아이가 거리에 드묾(public/npc/core.js inClass, setSchoolDay, KIDS_AT_SCHOOL; npc.js가 생활 요일과 방학으로 알려 줌)
-// Run: node tests/kids-in-class.mjs
+// 날 종류에 따른 거리 시민 구성(public/npc/core.js): 수업 시간에는 아이가 드묾(inClass, setSchoolDay, KIDS_AT_SCHOOL), 쉬는 날에는 정장 직장인이 드묾(setRestDay, OFFICE_REST)
+// Run: node tests/crowd-day-kinds.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const C = await import('../public/npc/core.js');
@@ -15,6 +15,11 @@ assert.equal(on16, off16, 'after school same as a day off'); assert.equal(on8, k
 assert.equal(C.inClass(9.5), true); assert.equal(C.inClass(13.6), false); assert.equal(C.inClass(8.9), false);
 const r = C.expandMultiGenRoster([], { todHour: 11, weather: 'clear', limit: 20 }); assert.ok(Array.isArray(r));
 C.setSchoolDay(() => false); assert.equal(C.inClass(10), false);
+// 쉬는 날 직장인(arGrp 0)
+const office = C.getNpcTemplates().ar.filter((k, i) => +'001123344'[i] === 0), ow = h => { const w = C.getDistrictCrowdWeights('중구', h, 'clear', ''); return office.reduce((t, k) => t + w[k], 0); };
+C.setRestDay(() => false); const wdO = ow(12); C.setRestDay(() => true); const reO = ow(12); C.setRestDay(() => false);
+assert.ok(wdO > 0 && reO <= wdO * 0.4, `office workers at noon: weekday ${wdO}, rest day ${reO}`);
 const src = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
 assert.match(src, /setSchoolDay\(\(\) => \{ const w = weekday\(\); return w >= 1 && w <= 5 && !breakNow\(\); \}\)/);
-console.log(`[PASS] kids in class: street kids weight at 11:00 ${on11} on a school day vs ${off11} on a day off; 16:00 ${on16}`);
+assert.match(src, /setRestDay\(\(\) => \{ const w = weekday\(\); return w === 0 \|\| w === 6; \}\)/);
+console.log(`[PASS] kids in class, office workers on rest days ${reO} vs ${wdO}: street kids weight at 11:00 ${on11} on a school day vs ${off11} on a day off; 16:00 ${on16}`);

@@ -10,7 +10,7 @@ import {
   setNpcTemplates, fmtTpl, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
   expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, spkTp,
   getArchetypeCadence, realHs, realSpd, stepWalkPhase, pickCrowdArchetype, stepNeighborGreeting, planAt, getDistrictCrowdWeights, stepTrack,
-  setSchoolDay, inClass,
+  setSchoolDay, setRestDay, inClass,
 } from './core.js';
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
@@ -517,6 +517,8 @@ export function createNpcManager(
   const outF = (h, kr) => tempCrowd(weather?.liveData?.tempC, h) * (WXF[weather?.mode] ?? 1) * lunarF(kr);
   // 수업 시간에는 아이가 거리에 드묾 (core.js inClass): 학교 가는 날 = 생활 요일 월~금이고 초중고 방학 아님
   setSchoolDay(() => { const w = weekday(); return w >= 1 && w <= 5 && !breakNow(); });
+  // 쉬는 날에는 정장 직장인이 드묾 (core.js OFFICE_REST); crowdKey에 weekday()가 있어 날이 바뀌면 다시 고름
+  setRestDay(() => { const w = weekday(); return w === 0 || w === 6; });
   const crowdKey = (wKey, h) => `${wKey}:${~~(h * 2)}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}`;
   // [BLDG-B] crowd rebuild count, read by tests/perf-guard-regional.mjs (an every-frame rebuild shows as one per frame)
   let refreshN = 0;
