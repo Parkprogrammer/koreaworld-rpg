@@ -14,7 +14,9 @@
 //   길 가로등과 같은 밤 모습: 웅덩이는 길 가로등 웅덩이 메시(streetlight-pools)의 재질을 그대로 같이 씀(같은 셰이더, 같은 uGlow 해질녘 0.6,밤 1 곡선),
 //   머리 발광 = 길 가로등 등 부분 발광과 같은 세기(TM led × 9 × uGlow). 웅덩이 크기는 보행 가로등이라 길 등(7.5 × 10m)보다 작게 산책로 방향 8m × 가로 6m,
 //   등 머리 아래 중심, 둘레 8점 땅 높이가 가운데와 0.35m 넘게 다르면 줄여 보고(0.8, 0.6, 0.45배) 안 되면 생략
+// 바닷가 호안(public/props/sea-walls.js, gpu-a shots-1214-k 여수 2)도 이 층이 같이 만듦(번들 그대로): 선 자료를 받은 뒤, 산책로,바닷가 선 4 m 표본을 피할 자리로 넘김
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o); 자료 둘은 이 모듈 URL 기준으로 받음(받기 전엔 빈 층)
+import { make as makeWalls } from './sea-walls.js';
 export function make(L) {
   const { THREE, createStreetProps, pip, isBldg, run, mergeParts } = L;
   const { hypot: Mhypot, atan2: Matan2, floor: Mfloor, min: Mmin, max: Mmax } = Math;
@@ -172,7 +174,7 @@ export function make(L) {
     };
   };
   const create = (o, data) => {
-    let inner = null, dead = false, loading = !data;
+    let inner = null, dead = false, loading = !data, walls = null;
     const night = nightLayer(o);
     const build = (prom, bike, sea) => {
       if (dead || inner) return;
@@ -184,6 +186,10 @@ export function make(L) {
       });
       inner.mesh.name = 'promenades';
       inner.lines = lines;
+      // 호안: 선을 4 m마다 표본(이 근처엔 호안 안 둠)
+      const avoid = [];
+      for (const ln of lines) for (let k = 1; k < ln.P.length; k++) { const [ax, az] = ln.P[k - 1], [bx, bz] = ln.P[k], n = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 4)); for (let q = 0; q <= n; q++) avoid.push([ax + (bx - ax) * q / n, az + (bz - az) * q / n]); }
+      if (o.coverAt) walls = makeWalls(L).create(o, { avoid, quays: data?.quays });
     };
     if (data) build(data.prom, data.bike, data.sea);
     else {
@@ -192,8 +198,8 @@ export function make(L) {
     }
     return {
       get items() { return inner?.items || []; }, get busy() { return loading || !!inner?.busy; }, get mesh() { return inner?.mesh; }, get lines() { return inner?.lines || []; },
-      get night() { return night; },
-      update(t, p) { inner?.update(t, p); night.update(); }, dispose() { dead = true; inner?.dispose(); night.dispose(); },
+      get night() { return night; }, get walls() { return walls; },
+      update(t, p) { inner?.update(t, p); night.update(); walls?.update(t, p); }, dispose() { dead = true; inner?.dispose(); night.dispose(); walls?.dispose(); },
     };
   };
   return { linesOf, samplesOf, placeSteps, place: o => run(placeSteps(o)), create };
