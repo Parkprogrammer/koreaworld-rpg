@@ -21,6 +21,7 @@ import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-
 import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
+import { sidewalkQueue } from './sidewalk-queue.js';
 import { pedestrianFlow, pedestrianLink, pedestrianRoute } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
@@ -51,7 +52,7 @@ export function createNpcManager(
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
   let cMat, boneTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
-  let lastPX = 1e9, lastPZ = 1e9, lastKey = '', lastSig = -1, warmed = false, recheckT = 0, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
+  let lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
   let regCur = null;
@@ -197,42 +198,29 @@ export function createNpcManager(
     return swOk(x, z, 2) ? [x, z] : [g.x - sin(g.yaw) * .95, g.z - cos(g.yaw) * .95];
   };
 
-  function getChunkNet(tx, tz) {
-    const k = `${tx},${tz}`, pk = hRd(tx, tz);
-    if (!pk || !coll.sidewalkAt) return chunkNets.delete(k), null;
-    const hit = chunkNets.get(k); if (hit?.pk === pk) return hit;
-    if (nJob?.k === k) nJob = null;
-    const g = netSteps(tx, tz, k, pk); let r;
-    while (!(r = g.next()).done);
-    return r.value;
-  }
-  // 청크 보행 길망 만들기는 한 번에 30 ms쯤 걸려(번화가), 둘레 5 x 5 청크 중 아직 없는 것을 프레임당 2 ms씩 미리 만들어 둔다.
-  // 같은 함수(netSteps)를 나눠 돌릴 뿐이라 결과는 그 자리에서 만든 것과 같다. 다 되었을 때 도로 자료가 바뀌었으면 버린다
-  let nJob = null;
-  function warmNets(px, pz, low) {
-    if (!coll.sidewalkAt) return;
-    if (!nJob) {
-      const cx = floor(px / CS), cz = floor(pz / CS); let best = null, bd = 9;
-      const radius = low ? 1 : 2;
-      for (let dx = -radius; dx <= radius; dx++) for (let dz = -radius; dz <= radius; dz++) {
-        const tx = cx + dx, tz = cz + dz, k = `${tx},${tz}`, pk = hRd(tx, tz), d = dx * dx + dz * dz;
-        if (pk && chunkNets.get(k)?.pk !== pk && d < bd) { bd = d; best = [tx, tz, k, pk]; }
-      }
-      if (!best) return;
-      nJob = { k: best[2], pk: best[3], tx: best[0], tz: best[1], g: netSteps(best[0], best[1], best[2], best[3], 1) };
+  const sidewalks = sidewalkQueue(chunkNets, hRd, netSteps, connectNets);
+  function* netSteps(tx, tz, k, pk) {
+    // A border sample may touch the adjoining road grid. Avoid building it
+    // synchronously in the first sidewalk query.
+    if (coll.warmAt) for (let z = tz - 1; z <= tz + 1; z++) for (let x = tx - 1; x <= tx + 1; x++) {
+      while (coll.warmAt(mid(x), mid(z), .4) === false) yield;
+      yield;
     }
-    const t0 = performance.now(); let r;
-    while (!(r = nJob.g.next()).done) if (performance.now() - t0 > (low ? 1 : 2)) return;
-    const j = nJob; nJob = null;
-    if (hRd(j.tx, j.tz) === j.pk && chunkNets.get(j.k)?.pk !== j.pk) { chunkNets.set(j.k, r.value); if (low) lastSig = -1; }
-  }
-  function* netSteps(tx, tz, k, pk, slow) {
     const bldgs = [], xLo = tx * CS - 80, xHi = (tx + 1) * CS + 80, zLo = tz * CS - 80, zHi = (tz + 1) * CS + 80;
-    n3((dx, dz) => { for (const b of coll.byChunk?.get(`${tx + dx},${tz + dz}`) || []) if (b.bx === undefined) bldgs.push(b); });
+    for (let z = tz - 1; z <= tz + 1; z++) for (let x = tx - 1; x <= tx + 1; x++) {
+      for (const b of coll.byChunk?.get(`${x},${z}`) || []) if (b.bx === undefined) bldgs.push(b);
+      yield;
+    }
     for (const b of coll.extra || []) if (b.x1 >= xLo && b.x0 <= xHi && b.z1 >= zLo && b.z0 <= zHi) bldgs.push(b);
     // 75 m 격자: 구간마다 수천 동을 다 훑지 않고 주변 칸만 본다(원래 순서로 정렬해 결과는 같다)
     const BG = new Map(), bS = new Int32Array(bldgs.length), bc = v => floor(v / 75); let bSt = 0;
-    bldgs.forEach((b, i) => { for (let gx = bc(b.x0); gx <= bc(b.x1); gx++) for (let gz = bc(b.z0); gz <= bc(b.z1); gz++) { const q = gx * 65536 + gz, a = BG.get(q); a ? a.push(i) : BG.set(q, [i]); } });
+    for (let i = 0; i < bldgs.length; i++) {
+      if (!(i & 127)) yield;
+      const b = bldgs[i];
+      for (let gx = bc(b.x0); gx <= bc(b.x1); gx++) for (let gz = bc(b.z0); gz <= bc(b.z1); gz++) {
+        const q = gx * 65536 + gz, a = BG.get(q); a ? a.push(i) : BG.set(q, [i]);
+      }
+    }
     const near = [];
     const chs = [];
     // [BLDG-B] regional pavement has gaps at every lane mouth and driveway (no pavement or carriageway there: kind 0), and a chain was
@@ -241,10 +229,10 @@ export function createNpcManager(
     // to GAP_MAX m when the pavement comes back and the line over the gap has no roof or water (sideOk any)
     const reg = !manifest.chunks?.[k], GAP_MAX = 12;
     let gap = 0;
-    if (slow) yield;
+    yield;
     let nW = 0;
     for (const w of Array.from(streamer.roadWaysAround?.(mid(tx), mid(tz), 10) || [])) {
-      if (slow) yield;
+      yield;
       // 골목(5), 보행로(6): 보도 없이 길 전체가 보행 공간 (명동 같은 보행가). 길 가운데 양쪽 두 줄, 번화가(상업, 역세권)에서만
       if (w.c < 1 || w.c > 6 || w.bridge || w.ys || !(w.pts?.length > 1)) continue;
       const pw = w.c > 4, P = w.pts, hw = w.w * .5, cands = pw ? [[hw * .4, .2]] : w.c <= 1 ? [[hw + 1.9, .46], [hw + .9, .18]] : w.c <= 3 ? [[hw + 1.45, .34], [hw + .9, .18]] : [[hw + .9, .18]];
@@ -288,10 +276,10 @@ export function createNpcManager(
           raw = []; rLen = 0;
         };
         for (let i = 0; i + 1 < P.length; i++) {
-          if (slow && !(++nW & 1)) yield;
           const [x0, z0] = P[i], [x1, z1] = P[i + 1], segL = d2(x1, z1, x0, z0); if (segL < .4) continue;
           const ux = (x1 - x0) / segL, uz = (z1 - z0) / segL, nx = uz * s, nz = -ux * s, stp = max(1, round(segL / 4.2));
           for (let j = raw.length ? 1 : 0; j <= stp; j++) {
+            if (!(++nW & 15)) yield;
             const t = j / stp, bx = x0 + (x1 - x0) * t, bz = z0 + (z1 - z0) * t;
             let vx = 0, vz = 0, sy = -1e9, lw = 0;
             for (const [off, w2] of cands) {
@@ -323,9 +311,7 @@ export function createNpcManager(
       // [BLDG-B] wall tops (wallL): on the wall, so no ground check; the chain's wy holds the walkway height (wallY)
       if (wallL?.length) for (const c of promM.promChains(wallL, tx, tz, CS, () => true, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 2, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
     }
-    const net = { tx, tz, pk, chs, ls: '' };
-    if (!slow) chunkNets.set(k, net);
-    return net;
+    return { tx, tz, pk, chs };
   }
 
   const pairC = new WeakMap();
@@ -364,13 +350,17 @@ export function createNpcManager(
     }
     return p >= XL_PAD * (n - 1);
   };
-  function longCross(all) {
+  function* longCross(all, edges) {
+    let steps = 0;
     const Q = [], G = new Map(), gk = (x, z) => floor(x / XL_MAX) * 65536 + floor(z / XL_MAX);
-    for (const c of all) if (!manifest.chunks?.[`${c.tx},${c.tz}`]) for (const e of [0, 1]) if (padEnd(c, e)) {
+    for (const c of all) if (!manifest.chunks?.[`${c.tx},${c.tz}`]) for (const e of [0, 1]) {
+      if (!(++steps & 7)) yield;
+      if (!padEnd(c, e)) continue;
       const q = [c, e, e ? c.p.at(-2) : c.p[0], e ? c.p.at(-1) : c.p[1], e ? c.y1 : c.y0], k = gk(q[2], q[3]);
       Q.push(q); const a = G.get(k); a ? a.push(Q.length - 1) : G.set(k, [Q.length - 1]);
     }
     for (let i = 0; i < Q.length; i++) {
+      if (!(i & 15)) yield;
       const [A, ea, ax, az, ay] = Q[i], cj = [];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(gk(ax + a * XL_MAX, az + b * XL_MAX)) || []) if (j > i) cj.push(j);
       for (const j of cj.sort((p, q) => p - q)) {
@@ -379,7 +369,7 @@ export function createNpcManager(
         let pm = pairX.get(A), ok = pm?.get(B)?.[ea * 2 + eb];
         if (ok === undefined) { if (!pm) pairX.set(A, pm = new Map()); const r = pm.get(B) || [], v = xOk(ax, az, bx, bz, d); r[ea * 2 + eb] = v; pm.set(B, r); ok = v; }
         if (!ok) continue;
-        const la = ea ? A.n1 : A.n0, lb = eb ? B.n1 : B.n0;
+        const la = edges.get(A)[ea ? 'n1' : 'n0'], lb = edges.get(B)[eb ? 'n1' : 'n0'];
         if (la.length < 5) la.push([B, eb, true]);
         if (lb.length < 5) lb.push([A, ea, true]);
       }
@@ -410,13 +400,18 @@ export function createNpcManager(
   // regional end gets a hop (c.hp0, c.hp1): the nearest vertex of another chain within SX_MAX m that a walkable line reaches (pavement,
   // pad, carriageway or open ground such as a corner apron or a junction box the collider leaves as ground; no roof or water),
   // [chain, vertex, crossing: carriageway on the line]. advanceWay takes it instead of turning back
-  function deadHops(all) {
+  function* deadHops(all, edges) {
+    let steps = 0;
     const V = new Map(), gk = (x, z) => floor(x / SX_MAX) * 65536 + floor(z / SX_MAX);
-    for (const c of all) for (let i = 0; i < c.p.length; i += 2) { const k = gk(c.p[i], c.p[i + 1]), a = V.get(k); a ? a.push(c, i >> 1) : V.set(k, [c, i >> 1]); }
+    for (const c of all) for (let i = 0; i < c.p.length; i += 2) {
+      if (!(++steps & 127)) yield;
+      const k = gk(c.p[i], c.p[i + 1]), a = V.get(k); a ? a.push(c, i >> 1) : V.set(k, [c, i >> 1]);
+    }
     for (const c of all) {
+      if (!(++steps & 15)) yield;
       if (manifest.chunks?.[`${c.tx},${c.tz}`]) continue;
       for (const e of [0, 1]) {
-        if ((e ? c.n1 : c.n0).length) continue;
+        if (edges.get(c)[e ? 'n1' : 'n0'].length) continue;
         const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1], y = e ? c.y1 : c.y0, cand = [];
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
           const L = V.get(gk(x + a * SX_MAX, z + b * SX_MAX)) || [];
@@ -428,23 +423,26 @@ export function createNpcManager(
         cand.sort((p, q) => p[0] - q[0]);
         let hp = null;
         for (const [d, B, vi, bx, bz] of cand.slice(0, 6)) { const v = d < .5 ? 1 : sideOk(x, z, bx, bz, d, 1); if (v) { hp = [B, vi, v > 1]; break; } }
-        c[e ? 'hp1' : 'hp0'] = hp;
+        edges.get(c)[e ? 'hp1' : 'hp0'] = hp;
       }
     }
   }
-  function sideCross(all) {
+  function* sideCross(all, edges) {
+    let steps = 0;
     const Q = [], G = new Map(), gk = (x, z) => floor(x / SX_MAX) * 65536 + floor(z / SX_MAX);
     for (const c of all) if (!manifest.chunks?.[`${c.tx},${c.tz}`]) for (const e of [0, 1]) {
+      if (!(++steps & 127)) yield;
       const q = [c, e, e ? c.p.at(-2) : c.p[0], e ? c.p.at(-1) : c.p[1], e ? c.y1 : c.y0], k = gk(q[2], q[3]);
       Q.push(q); const a = G.get(k); a ? a.push(Q.length - 1) : G.set(k, [Q.length - 1]);
     }
     for (let i = 0; i < Q.length; i++) {
-      const [A, ea, ax, az, ay] = Q[i], la = ea ? A.n1 : A.n0;
+      if (!(i & 15)) yield;
+      const [A, ea, ax, az, ay] = Q[i], la = edges.get(A)[ea ? 'n1' : 'n0'];
       if (la.length >= 4) continue;
       const cj = [];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(gk(ax + a * SX_MAX, az + b * SX_MAX)) || []) if (j > i) cj.push(j);
       for (const j of cj.sort((p, q) => p - q)) {
-        const [B, eb, bx, bz, by] = Q[j], d = d2(ax, az, bx, bz), lb = eb ? B.n1 : B.n0;
+        const [B, eb, bx, bz, by] = Q[j], d = d2(ax, az, bx, bz), lb = edges.get(B)[eb ? 'n1' : 'n0'];
         if (A === B || d <= 4.8 || d > SX_MAX || la.length >= 4 || lb.length >= 4 || la.some(l => l[0] === B && l[1] === eb)) continue;
         let pm = pairS.get(A), ok = pm?.get(B)?.[ea * 2 + eb];
         if (ok === undefined) { if (!pm) pairS.set(A, pm = new Map()); const r = pm.get(B) || [], v = lvlOk(ax, az, ay, bx, bz, by, 1) && sideOk(ax, az, bx, bz, d); r[ea * 2 + eb] = v; pm.set(B, r); ok = v; }
@@ -453,24 +451,24 @@ export function createNpcManager(
       }
     }
   }
-  function activeNets(tx0, tz0, incremental = false) {
-    for (const [k, n] of chunkNets) if (!hRd(n.tx, n.tz) || abs(n.tx - tx0) > 2 || abs(n.tz - tz0) > 2) chunkNets.delete(k);
-    // 저사양에서는 warmNets가 프레임별로 완성한 길망만 쓴다.
-    const nets = []; n3((dx, dz) => {
-      const tx = tx0 + dx, tz = tz0 + dz;
-      const n = incremental ? chunkNets.get(`${tx},${tz}`) : getChunkNet(tx, tz);
-      if (n && (!incremental || n.pk === hRd(tx, tz))) nets.push(n);
-    });
-    const ls = nets.map(n => `${n.tx},${n.tz}`).join('|');
-    if (nets.some(n => n.ls !== ls)) {
-      const all = nets.flatMap(n => n.chs); for (const c of all) { c.n0.length = c.n1.length = 0; c.hp0 = c.hp1 = null; }
-      // 끝점 19m 칸 격자로 이을 후보만 본다(모든 쌍 비교는 사슬이 수천 개인 번화가에서 끊김). 순서(j 오름차순)는 그대로.
-      const EG = new Map(), ek = (x, z) => floor(x / 19) * 65536 + floor(z / 19);
-      all.forEach((c, i) => { for (const e of [0, 1]) { const k = ek(e ? c.p.at(-2) : c.p[0], e ? c.p.at(-1) : c.p[1]), a = EG.get(k); a ? a.push(i) : EG.set(k, [i]); } });
-      for (let i = 0; i < all.length; i++) {
-        const cj = new Set(), pi = all[i].p;
-        for (const e of [0, 1]) { const x = e ? pi.at(-2) : pi[0], z = e ? pi.at(-1) : pi[1]; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of EG.get(ek(x + a * 19, z + b * 19)) || []) if (j > i) cj.add(j); }
-        for (const j of [...cj].sort((p, q) => p - q)) {
+  function* connectNets(nets) {
+    const all = nets.flatMap(n => n.chs), edges = new Map();
+    // 끝점 19m 칸 격자로 이을 후보만 본다(모든 쌍 비교는 사슬이 수천 개인 번화가에서 끊김). 순서(j 오름차순)는 그대로.
+    const EG = new Map(), ek = (x, z) => floor(x / 19) * 65536 + floor(z / 19);
+    for (let i = 0; i < all.length; i++) {
+      if (!(i & 63)) yield;
+      const c = all[i];
+      edges.set(c, { n0: [], n1: [], hp0: null, hp1: null });
+      for (const e of [0, 1]) {
+        const k = ek(e ? c.p.at(-2) : c.p[0], e ? c.p.at(-1) : c.p[1]), a = EG.get(k);
+        a ? a.push(i) : EG.set(k, [i]);
+      }
+    }
+    for (let i = 0; i < all.length; i++) {
+      if (!(i & 7)) yield;
+      const cj = new Set(), pi = all[i].p;
+      for (const e of [0, 1]) { const x = e ? pi.at(-2) : pi[0], z = e ? pi.at(-1) : pi[1]; for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of EG.get(ek(x + a * 19, z + b * 19)) || []) if (j > i) cj.add(j); }
+      for (const j of [...cj].sort((p, q) => p - q)) {
         const A = all[i], B = all[j], pa = A.p, pb = B.p;
         // 두 사슬 끝을 이을 수 있는지(지붕,물,보도 표본 검사)는 사슬 짝마다 한 번만 재고 기억한다. 청크를 넘을 때마다 9개 청크 사슬을
         // 모두 다시 이으면서 같은 검사를 되풀이해 한 번에 10 ~ 40 ms 걸렸다. 사슬은 청크 길망을 새로 만들면 새 객체라 기억도 새로 잰다
@@ -490,17 +488,18 @@ export function createNpcManager(
           pm.set(B, lk);
         }
         for (let q = 0; q < lk.length; q += 3) {
-          const ea = lk[q], eb = lk[q + 1], cr = lk[q + 2], la = ea ? A.n1 : A.n0, lb = eb ? B.n1 : B.n0;
+          const ea = lk[q], eb = lk[q + 1], cr = lk[q + 2], la = edges.get(A)[ea ? 'n1' : 'n0'], lb = edges.get(B)[eb ? 'n1' : 'n0'];
           if (la.length < 4) la.push([B, eb, cr]);
           if (lb.length < 4) lb.push([A, ea, cr]);
         }
-      } }
-      longCross(all);
-      sideCross(all);
-      deadHops(all);
-      for (const n of nets) n.ls = ls;
+      }
     }
-    return nets;
+    if (all.some(regCh)) {
+      yield* longCross(all, edges);
+      yield* sideCross(all, edges);
+      yield* deadHops(all, edges);
+    }
+    return edges;
   }
 
   function nearestChainAt(chains, wx, wz, maxR) {
@@ -533,8 +532,6 @@ export function createNpcManager(
     return placed.every(q => d2(q[0], q[1], x, z) >= gap)
       ? { ch, pts: P, vi: d > 0 ? si + 1 : si, d, ln, x, z, sw: ui.sw[ch.c] || .23, yaw: atan2(ux, uz), zone: ch.zn, _tv: -1 } : null;
   }
-
-  const roadSigAt = (tx0, tz0) => { let s = 0, bit = 1; n3((dx, dz) => { if (hRd(tx0 + dx, tz0 + dz)) s |= bit; bit <<= 1; }); return s; };
 
   // crowd key: weather, half hour, sim generation and weekday (Friday and Saturday nights lift the regional downtown crowd,
   // traffic-ext/nightlife.js). One function for refreshActive and update: [BLDG-B] update kept the key without the weekday, so the two
@@ -630,7 +627,7 @@ export function createNpcManager(
     if (rc) n3((dx, dz) => regCap?.need(tx0 + dx, tz0 + dz));
     curGu = krR ? krR.sigungu : poolFor(px, pz, dGu)[0];
     modeLbl = T.sp.mk[wKey === 'rain' ? 'rain' : T.sp.win.find(([a, b]) => h >= a && h <= b)?.[2]] || T.sp.mk.default;
-    const nets = activeNets(tx0, tz0, low), allChains = nets.flatMap(n => n.chs), cold = !warmed, minD = cold ? 7 : 38;
+    const nets = sidewalks.active(tx0, tz0), allChains = nets.flatMap(n => n.chs), cold = !warmed, minD = cold ? 7 : 38;
     // 청크 야외 추정 인원(건물 수용력 × 시간대 곡선) → 군중 배율. 데이터 없으면 1(기존과 동일)
     const tF = outF(h, !!krR), wkEnd = isWeekend(), mixAt = net => (dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, rc ? fh : h, wkEnd)) : 1) * (pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? rc.f : 1) * tF;
     // 군중 아키타입: 기존 구,시각,구역 가중치 × (0.5 + 2.5 × 생활 모형 묶음 비율). 기존 가중 0(예: 밤 아동)은 그대로 0
@@ -644,11 +641,17 @@ export function createNpcManager(
       for (let i = 0; i < ws.length; i++) if ((r -= ws[i]) < 0) return arKeys[i];
       return arKeys[arKeys.length - 1];
     };
-    // 저사양에서는 도로가 준비된 뒤에도 보행 길망을 여러 프레임에 나눠 만든다.
     // 첫 길망을 기다리는 동안 최초 배치의 7 m 반경을 소진하지 않는다.
-    if (hRd(tx0, tz0) && (!low || allChains.length)) warmed = true;
-    lastSig = roadSigAt(tx0, tz0); lastPX = px; lastPZ = pz; lastKey = key;
+    if (hRd(tx0, tz0) && allChains.length) warmed = true;
+    lastPX = px; lastPZ = pz; lastKey = key;
 
+    // Start the worker alongside geometry. Keep the same local request as
+    // each path becomes ready, so new tiles do not restart the census.
+    if (sim?.censusOn) {
+      const tiles = [];
+      n3((dx, dz) => tiles.push([tx0 + dx, tz0 + dz]));
+      sim.prep(tiles, h, wkEnd);
+    }
     if (!allChains.length) {
       active = ride?.ag?.ab ? [ride.ag] : []; crowd = []; liveAct.clear(); liveCr.clear();
       if (ride?.ag?.ab) liveAct.set(ride.n.uuid, ride.ag);
@@ -746,7 +749,7 @@ export function createNpcManager(
 
     const cr = [], arKeys = [...slots.keys()], cands = [];
     // 군중은 생활 시뮬레이션 속 사람(public/npc/npc-sim.js): 집, 직장, 하루 일과를 가진 시민이 지금 밖에 나와 있는 만큼 선다
-    sim?.prep(nets.map(n => [n.tx, n.tz]), h, wkEnd);
+    if (sim && !sim.censusOn) sim.prep(nets.map(n => [n.tx, n.tz]), h, wkEnd);
     lastDem = []; lastRej = [0, 0, 0];
     for (const net of nets) {
       if (!net.chs.length || !arKeys.length) continue;
@@ -860,7 +863,8 @@ export function createNpcManager(
   function navDone(a) {
     const np = a._np; a._np = null; a.xg = 0;
     let best = null, bd = 30, bi = 0;
-    for (const net of [chunkNets.get(`${floor(a.x / CS)},${floor(a.z / CS)}`)]) for (const ch of net?.chs || []) { const P = ch.p; for (let i = 0; i < P.length; i += 2) { const d = d2(P[i], P[i + 1], a.x, a.z); if (d < bd) { bd = d; best = ch; bi = i >> 1; } } }
+    const net = sidewalks.at(floor(a.x / CS), floor(a.z / CS));
+    for (const ch of net?.chs || []) { const P = ch.p; for (let i = 0; i < P.length; i += 2) { const d = d2(P[i], P[i + 1], a.x, a.z); if (d < bd) { bd = d; best = ch; bi = i >> 1; } } }
     const ch = best || np?.ch; if (!ch?.p) return;
     a.ch = ch; a.pts = ch.p; a.zone = ch.zn ?? a.zone; a.vi = best ? bi : 0; a.d = a.vi > 0 && (a.hs0 & 1) ? -1 : 1; a._tv = -1;
   }
@@ -1016,9 +1020,9 @@ export function createNpcManager(
     const sp = sunPhase(h, oLat - pz / kz, oLon + px / kx); // 시민 불빛: 그 날 실제 해 진 뒤 밤, 지기 1시간 전부터 저녁
     uN.value = tod === 'night' || sp === 'night' ? 1 : tod === 'sunset' || sp === 'sunset' ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
-    warmNets(px, pz, low);
+    const routesChanged = coll.sidewalkAt && sidewalks.tick(tx0, tz0, low);
     sim?.warm(tx0, tz0, isWeekend());
-    if (((recheckT += dt) > .35 && roadSigAt(tx0, tz0) !== lastSig) || low !== lastLow || key !== lastKey || d2(px, pz, lastPX, lastPZ) > 55) { recheckT = 0; refreshActive(px, pz, tod, wMode); }
+    if (routesChanged || low !== lastLow || key !== lastKey || d2(px, pz, lastPX, lastPZ) > 55) refreshActive(px, pz, tod, wMode);
     simT += dt; socClk += sdt; if (bubCd > 0) bubCd = max(0, bubCd - dt);
     if ((socAcc += sdt) >= 3.2) { socAcc = 0; stepSocialNow(); }
     if ((evAcc += dt) >= .8 && active.length) {
@@ -1037,7 +1041,7 @@ export function createNpcManager(
       if (d <= (m ? 38 : 32)) {
         const [k0, k1, k2] = RD.sk;
         if (!m && ra) {
-          const hit = nearestChainAt(activeNets(tx0, tz0).flatMap(nt => nt.chs), px, pz, 48), sp = hit && sampleChain(hit[0], hit[1], ra.hs0, [], 0);
+          const hit = nearestChainAt(sidewalks.active(tx0, tz0).flatMap(nt => nt.chs), px, pz, 48), sp = hit && sampleChain(hit[0], hit[1], ra.hs0, [], 0);
           if (sp) Object.assign(ra, sp, { y: null }); else { ra.x = px + 2.4; ra.z = pz + 1.8; ra.pts = [ra.x, ra.z]; ra.vi = 0; ra._tv = -1; }
         }
         setNav(0); pAff.set(n.uuid, .7); repAdd('h'); deed(n.uuid, 'h', l);
@@ -1328,7 +1332,8 @@ export function createNpcManager(
     [cMat, boneTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = uB.value = null;
     [promptEl, tickerEl, drawerEl, bub, pillEl].forEach(x => x.remove());
     active.length = crowd.length = social.feed.length = 0;
-    [memMap, chatMap, pAff, social.edges, social.topics, social._cd, chunkNets, liveAct, liveCr].forEach(m => m.clear());
+    sidewalks.clear();
+    [memMap, chatMap, pAff, social.edges, social.topics, social._cd, liveAct, liveCr].forEach(m => m.clear());
   }
 
   // 배포본 walk-bones.bin(scripts/pack-chunks-v2.mjs): 프레임(240칸) 차이를 지그재그로, 낮은 바이트 뒤에 높은 바이트
@@ -1347,6 +1352,7 @@ export function createNpcManager(
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
   let rFt = -1;
   const ridersUnseen = (x, z) => {
+    if (!camera) return false; // No view to confirm a safe off-screen reposition.
     if (rFt !== simT) { rFt = simT; camera.updateMatrixWorld(); rF.setFromProjectionMatrix(rM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)); }
     return hy(x - camera.position.x, z - camera.position.z) > 70 || !rF.containsPoint(rV.set(x, camera.position.y, z));
   };
@@ -1373,7 +1379,7 @@ export function createNpcManager(
         pedL = m.pedLines && manifest?.origin ? [...m.pedLines(cf?.w, manifest.origin), ...m.pedLines(cfm?.w, manifest.origin), ...m.pedLines(cfm?.wMore, manifest.origin), ...gWalks] : null;
         // [BLDG-B] the walkway on top of the city walls (props-ext/wall-walks.json, regional-crowd.js wallLines)
         wallL = m.wallLines ? m.wallLines(wwj) : null;
-        promM = m; nJob = null; chunkNets.clear(); lastKey = '';
+        promM = m; sidewalks.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
       regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
