@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { getWorkerBridges, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
+import { getWorkerBridges, HAN_BRIDGE_PROFILES, offsetAt } from '../src/han-geo.js';
 import { setHanRiverData, deckHeightAt as hanDeckHeightAt } from '../src/hanriver.js';
 globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a); // [6c7b890f] 워커가 전역 postMessage 직접 호출
 
@@ -21,15 +21,37 @@ setHanRiverData({...hanData, rail: undefined});
 assert.equal(HAN_BRIDGE_PROFILES.length, 27, 'Expected 27 Han River bridges');
 assert.equal(HAN_BRIDGE_PROFILES.reduce((a, b) => a + b.decks.length, 0), 29, 'Expected 29 Han River decks');
 
-// Test all 27 bridges / 29 decks + Banpo/Jamsu double-deck isolation
-for (const b of HAN_BRIDGE_PROFILES) {
-  for (let di = 0; di < b.decks.length; di++) {
-    const d = b.decks[di], s = (d.sa + d.sb) * 0.5;
-    const x = b.x1 + b.ux * s, z = b.z1 + b.uz * s;
-    const y = hanDeckHeightAt(x, z, d.D, 2.8);
-    assert.ok(Math.abs(y - d.D) < 0.01, `Han bridge deck mismatch: got ${y}, expected ${d.D}`);
+// Query the curved centreline. D is the nominal height of a flat span.
+// Graded spans must agree with the recorded heights and linear interpolation.
+function checkDeck(bi, di, s, expected) {
+  const b = HAN_BRIDGE_PROFILES[bi], lateral = offsetAt(b.curve, s);
+  const x = b.x1 + b.ux * s - b.uz * lateral;
+  const z = b.z1 + b.uz * s + b.ux * lateral;
+  const y = hanDeckHeightAt(x, z, expected, 2.8);
+  assert.ok(Math.abs(y - expected) < 0.01,
+    `Han bridge ${bi} deck ${di} at ${s} m: got ${y}, expected ${expected}`);
+}
+for (const [bi, b] of HAN_BRIDGE_PROFILES.entries()) {
+  for (const [di, d] of b.decks.entries()) {
+    const mid = (d.sa + d.sb) / 2;
+    if (!d.grade) {
+      checkDeck(bi, di, mid, d.D);
+      continue;
+    }
+    assert.ok(d.grade[0][0] <= mid && mid <= d.grade.at(-1)[0]);
+    for (let k = 1; k < d.grade.length; k++) {
+      const [a, ya] = d.grade[k - 1], [b, yb] = d.grade[k];
+      assert.ok(b > a, 'ascending grade stations');
+      if (k > 1) checkDeck(bi, di, a, ya);
+      checkDeck(bi, di, (a + b) / 2, (ya + yb) / 2);
+      if (a <= mid && mid < b) checkDeck(bi, di, mid, ya + (yb - ya) * (mid - a) / (b - a));
+    }
   }
 }
+// Pin the Mapo crown independently so a lost grade cannot silently fall back to 21.7 m.
+checkDeck(8, 0, 600, 21.77);
+checkDeck(8, 0, 675, 21.715);
+checkDeck(8, 0, 750, 21.66);
 setHanRiverData(hanData);
 for (const i of [1,6,10,20]) {
   assert.ok(hanData.rail[i].length >= 2);

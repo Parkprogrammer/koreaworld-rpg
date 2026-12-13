@@ -1,4 +1,4 @@
-"""Build the former Bulguksa station house in meters. Use --review for GLB review views."""
+"""Build the former Bulguksa station house in meters. Use --verify for rays, --review for views."""
 
 import math
 import sys
@@ -27,19 +27,51 @@ COLORS = {
     "timber": (.24, .21, .17),
     "rafter_ends": (.71, .67, .57),
     "joinery": (.34, .20, .084),
-    "glazing": (.068, .085, .083),
+    "glazing": (.045, .071, .073),
+    "transom": (.104, .154, .165),
+    "reveal": (.072, .054, .041),
     "closure": (.25, .27, .27),
 }
 
 
+# Bake the full palette into one opaque draw. A slight darkening beneath
+# the eaves retains the recesses at ground level with shadows disabled.
+VERTICES, FACES, SHADES = [], [], []
+
+
 def mesh(name, vertices, faces, material):
-    data = bpy.data.meshes.new(name)
-    data.from_pydata(vertices, [], faces)
+    base = len(VERTICES)
+    VERTICES.extend(vertices)
+    FACES.extend(tuple(base + i for i in f) for f in faces)
+    for x, y, z in vertices:
+        shade = 1
+        if material in ("siding", "timber", "joinery", "mortar") and z < EAVE:
+            shade -= .36 * max(0, min(1, (z-2.9)/.95))
+            shade -= .20 * max(0, min(1, (.55-z)/.6))
+        if name == "roof soffit":
+            shade *= .46
+        SHADES.append(tuple(shade*c for c in COLORS[material]) + (1,))
+
+
+def export():
+    data = bpy.data.meshes.new(ASSET)
+    data.from_pydata(VERTICES, [], FACES)
     data.update()
-    obj = bpy.data.objects.new(name, data)
+    assert not data.validate()
+    obj = bpy.data.objects.new(ASSET, data)
     bpy.context.collection.objects.link(obj)
-    obj.data.materials.append(bpy.data.materials[material])
-    return obj
+    layer = data.color_attributes.new(name="Surface", type="BYTE_COLOR", domain="POINT")
+    for point, rgba in zip(layer.data, SHADES, strict=True):
+        point.color = rgba
+    material = bpy.data.materials.new("Station surfaces")
+    material.use_nodes = True
+    shader = material.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = .88
+    node = material.node_tree.nodes.new("ShaderNodeVertexColor")
+    node.layer_name = layer.name
+    material.node_tree.links.new(node.outputs["Color"], shader.inputs["Base Color"])
+    data.materials.append(material)
+    bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", export_yup=True)
 
 
 def box(name, center, size, material):
@@ -51,7 +83,7 @@ def box(name, center, size, material):
     return mesh(name, vertices, faces, material)
 
 
-def tube(name, start, end, radius, end_radius, material, sides=12):
+def tube(name, start, end, radius, end_radius, material, sides=12, end_grain=False):
     start, end = Vector(start), Vector(end)
     axis = (end - start).normalized()
     u = axis.cross(Vector((1, 0, 0))) if abs(axis.x) < .9 else axis.cross(Vector((0, 1, 0)))
@@ -61,7 +93,13 @@ def tube(name, start, end, radius, end_radius, material, sides=12):
         center + r * (math.cos(i * math.tau / sides) * u + math.sin(i * math.tau / sides) * v)
         for center, r in ((start, radius), (end, end_radius)) for i in range(sides)
     ]
-    faces = [tuple(reversed(range(sides))), tuple(range(sides, 2*sides))]
+    # The wall hides the inboard ends. A single painted disk caps the
+    # exposed end instead of two intersecting closed cylinders per rafter.
+    if end_grain:
+        mesh("rafter disk", vertices[sides:], [tuple(range(sides))], "rafter_ends")
+        faces = []
+    else:
+        faces = [tuple(reversed(range(sides))), tuple(range(sides, 2*sides))]
     faces.extend((i, (i+1)%sides, (i+1)%sides+sides, i+sides) for i in range(sides))
     return mesh(name, vertices, faces, material)
 
@@ -69,8 +107,8 @@ def tube(name, start, end, radius, end_radius, material, sides=12):
 def roof_surface(name, eave_start, eave_end, ridge_start, ridge_end, z_low, z_high, channels):
     """Loft a concave tile slope with repeated raised rolls from its eave to its ridge."""
     vertices = []
-    rows = 5
-    steps = max(1, channels * 4)
+    rows = 4 if channels else 1
+    steps = max(1, channels * 2)
     for row in range(rows + 1):
         t = row / rows
         slope = .36*t + .64*t*t
@@ -106,16 +144,12 @@ def main_roof():
             x = i * .345
             z = EAVE - .15 + .16 * (abs(x)/a)**6
             tube("long eave rafter", (x*.95, side*4.7, z+.10),
-                 (x, side*(b-.09), z), .072, .072, "timber", 6)
-            tube("long eave end grain", (x, side*(b-.093), z),
-                 (x, side*(b-.077), z), .074, .074, "rafter_ends", 8)
+                 (x, side*(b-.077), z), .072, .072, "timber", 6, end_grain=True)
         for i in range(-18, 19):
             y = i*.34
             z = EAVE - .15 + .16*(abs(y)/b)**6
-            tube("end eave rafter", (side*10.7, y*.94, z+.1), (side*(a-.08), y, z),
-                 .072, .072, "timber", 6)
-            tube("end eave end grain", (side*(a-.085), y, z), (side*(a-.069), y, z),
-                 .074, .074, "rafter_ends", 8)
+            tube("end eave rafter", (side*10.7, y*.94, z+.1), (side*(a-.069), y, z),
+                 .072, .072, "timber", 6, end_grain=True)
         for depth_side in (-1, 1):
             for i in range(8):
                 def hip_point(t):
@@ -148,16 +182,33 @@ def glazed_opening(x, y, z, width, height, side, rails=1, closed=False, on_end=F
             size = (size[1], size[0], size[2])
         box(label, center, size, material)
 
-    panel("recessed opening", x, .06, z, width, .11, height, "glazing")
+    panel("shadow reveal", x, .045, z, width+.19, .082, height+.20, "reveal")
+    if not closed:
+        panel("recessed opening", x, .068, z, width, .11, height, "glazing")
+        if rails:
+            pane = height/(rails+1)
+            panel("upper reflection", x, .125, z+(height-pane)/2, width-.08,
+                  .014, pane-.06, "transom")
+        panel("sill drip", x, .185, z-height/2-.064, width+.22, .23, .064, "timber")
     for edge in (-1, 1):
         panel("jamb", x + edge*width/2, .13, z, .10, .16, height+.10, "joinery")
         panel("head or sill", x, .13, z + edge*height/2, width, .16, .10, "joinery")
-    for i in range(1, rails+1):
-        panel("sash rail", x, .13, z-height/2 + height*i/(rails+1), width, .12, .068, "joinery")
-    if width > 1.15 and not closed:
-        panel("sash mullion", x, .12, z, .073, .09, height, "joinery")
     if closed:
+        # The former station is closed. Keep its boarded entrance behind
+        # the frame and below a narrow transom, clear of the shelter posts.
+        top = z + height/2
         panel("closed entrance infill", x, .125, z-.17, width-.09, .06, height-.37, "closure")
+        panel("entry transom", x, .096, top-.18, width-.08, .065, .32, "transom")
+        panel("entry rail", x, .15, top-.34, width, .15, .084, "joinery")
+        panel("entry meeting stile", x, .164, z, .065, .075, height, "timber")
+        for side_sign in (-1, 1):
+            panel("transom division", x+side_sign*width*.25, .155, top-.18,
+                  .043, .066, .31, "joinery")
+    else:
+        for i in range(1, rails+1):
+            panel("sash rail", x, .15, z-height/2 + height*i/(rails+1), width, .12, .068, "joinery")
+        if width > 1.15:
+            panel("sash mullion", x, .145, z, .073, .09, height, "joinery")
 
 
 def canopy(side, center, width, wall, edge, z_low, posts, tiled):
@@ -169,11 +220,16 @@ def canopy(side, center, width, wall, edge, z_low, posts, tiled):
     for i in range(round(width/.42)):
         x = left+.19+i*.42
         tube("canopy rafter", (x,side*wall,z_low+.40),
-             (x,side*(edge+.015),z_low-.13), .073,.073,"rafter_ends",8)
+             (x,side*(edge+.015),z_low-.13), .073,.073,"timber",8,end_grain=True)
     for x in posts:
         y = side*(edge-.42)
-        tube("round stone post foot", (x,y,.035), (x,y,.17), .27,.25,"mortar")
-        tube("tapered wood post", (x,y,.17),(x,y,z_low-.21), .191,.153,"timber",16)
+        # The forecourt rises about 0.55 m above the DEM sample at center.
+        # Carry the foundation into the grade, keeping both canopies level.
+        foot = .72 if side < 0 else -.065
+        tube("round stone post foot", (x,y,-.68), (x,y,foot-.04), .27,.25,"mortar")
+        tube("stone cap", (x,y,foot-.04), (x,y,foot), .25,.218,"mortar")
+        tube("tapered wood post", (x,y,foot),(x,y,z_low-.21), .191,.153,"timber",16)
+        box("post saddle", (x,y,z_low-.38), (.34,.34,.09), "joinery")
         box("post head block", (x,y,z_low-.24), (.43,.40,.22), "timber")
         box("canopy return beam", (x,(y+side*wall)/2,z_low-.21),
             (.20,abs(y-side*wall),.19), "timber")
@@ -182,15 +238,10 @@ def canopy(side, center, width, wall, edge, z_low, posts, tiled):
 def build():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = "METRIC"
-    for name, color in COLORS.items():
-        material = bpy.data.materials.new(name)
-        material.diffuse_color = (*color, 1)
-        material.use_nodes = True
-        shader = material.node_tree.nodes.get("Principled BSDF")
-        shader.inputs["Base Color"].default_value = (*color, 1)
-        shader.inputs["Roughness"].default_value = .88
-
-    box("station plinth", (0,0,.28), (21.8,9.85,.56), "mortar")
+    VERTICES.clear()
+    FACES.clear()
+    SHADES.clear()
+    box("station plinth", (0,0,-.06), (21.8,9.85,1.24), "mortar")
     box("station shell", (0,0,2.24), (21.65,9.72,3.41), "siding")
     box("eaves wall plate", (0,0,3.96), (21.95,10.0,.22), "timber")
     box("roof soffit", (0,0,4.00), (25.15,12.95,.12), "timber")
@@ -207,7 +258,7 @@ def build():
             (-2.7,2.1,.77,2.08,2), (0,2.10,1.72,2.08,1), (9.15,2.13,.86,2.12,2)):
         glazed_opening(x, -4.90, z, width, height, -1, rails)
     glazed_opening(5.45,-4.90,1.46,1.69,2.69,-1,1,closed=True)
-    box("entry threshold",(5.45,-5.00,.095),(1.91,.31,.19),"mortar")
+    box("entry threshold",(5.45,-5.05,-.075),(1.91,.43,1.21),"mortar")
     for x, width in ((-8.8,.90),(-5.0,1.75),(-1.5,1.34),(2.4,1.65),(5.2,1.64),(8.5,1.27)):
         glazed_opening(x,4.90,2.05,width,2.20,1)
     glazed_opening(-3.0,4.91,1.42,1.52,2.61,1,closed=True)
@@ -218,18 +269,12 @@ def build():
     main_roof()
     canopy(-1,5.75,8.15,4.80,7.04,3.79,(3.36,7.92),True)
     canopy(1,-2.65,15.7,4.86,7.04,3.47,(-9.6,-2.9,4.58),False)
-    box("platform threshold", (-2.65,5.95,.038), (15.7,2.18,.076), "mortar")
-
-    bpy.ops.object.select_all(action="DESELECT")
-    for material in COLORS:
-        group = [obj for obj in bpy.context.scene.objects if obj.data.materials[0].name == material]
-        for obj in group:
-            obj.select_set(True)
-        bpy.context.view_layer.objects.active = group[0]
-        bpy.ops.object.join()
-        group[0].name = material
-        bpy.ops.object.select_all(action="DESELECT")
-    bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", export_yup=True)
+    # The gridded platform-side grade drops 0.23 to 0.38 m. A shallow
+    # landing keeps pedestrians on the slab instead of knee-deep in it.
+    box("platform landing", (-2.65,5.95,-.45), (15.7,2.18,.46), "mortar")
+    box("platform threshold", (-3.0,5.05,-.052), (1.78,.42,.34), "mortar")
+    box("platform step", (-3.0,5.36,-.144), (1.88,.30,.15), "mortar")
+    export()
 
 
 def review():
@@ -239,19 +284,21 @@ def review():
     vertices = [obj.matrix_world @ v.co for obj in scene.objects for v in obj.data.vertices]
     low = [min(v[i] for v in vertices) for i in range(3)]
     high = [max(v[i] for v in vertices) for i in range(3)]
-    assert abs(low[2]) < .001 and 6.9 < high[2] < 7.1, (low, high)
+    assert abs(low[2]+.68) < .001 and 6.9 < high[2] < 7.1, (low, high)
     assert abs(low[0]+high[0]) < .001 and abs(low[1]+high[1]) < .08, (low, high)
     assert 25.4 < high[0]-low[0] < 25.7 and 14.0 < high[1]-low[1] < 14.3, (low, high)
     print("Reimported bounds in Blender X/Y/Z", low, high)
 
     depsgraph = bpy.context.evaluated_depsgraph_get()
     for x in (3.36, 7.92):
-        for z, expected_radius in ((.30,.19),(3.35,.16)):
+        for z, expected_radius in ((.80,.19),(3.35,.16)):
             hit, point, *_ = scene.ray_cast(depsgraph, (x,-8,z), (0,1,0), distance=2)
             assert hit and abs(point.y + 6.62 + expected_radius) < .017, (x,z,point)
     hit, *_ = scene.ray_cast(depsgraph, (5.45,-8,1.60), (0,1,0), distance=1.6)
     assert not hit, "Forecourt post bay must stay clear"
 
+    if "--review" not in sys.argv:
+        return
     bpy.ops.object.camera_add()
     camera = bpy.context.object
     scene.camera = camera
@@ -286,5 +333,5 @@ def review():
 
 if __name__ == "__main__":
     build()
-    if "--review" in sys.argv:
+    if "--review" in sys.argv or "--verify" in sys.argv:
         review()

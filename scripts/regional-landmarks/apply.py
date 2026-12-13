@@ -22,8 +22,12 @@ def upsert(arr, item):
             return
     arr.append(item)
 
-# The mapped pavilion is aligned to its measured map footprint, not the heritage pin.
-src = [e for e in src if e['id'] != 'jeju-gwandeokjeong']
+# Preserve fitted outlines, hand-aligned facades and custom collision volumes.
+# Automatic estimates must not overwrite them when other models are added.
+fitted = {h['id'] for h in ws['heroLandmarks'] if h.get('exclusionOutline') or h.get('exclusionPoly')}
+fitted.update(m['id'] for m in lm['meta'] if m.get('inline'))
+fitted.add('jeju-gwandeokjeong')
+src = [e for e in src if e['id'] not in fitted]
 replace = {TAG + e['name'] for e in src}
 tc['circles'] = [c for c in tc['circles'] if len(c) < 4 or c[3] not in replace]
 for e in src:

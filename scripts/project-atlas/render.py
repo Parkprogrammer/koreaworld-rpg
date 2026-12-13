@@ -1,9 +1,11 @@
 """Run with python3 scripts/project-atlas/render.py after npm ci and Playwright Chromium setup.
 
-Render the 532-model project snapshot in registry order by latitude. The two
-WebPs and the labels must be replaced together. No game server is needed.
+Render all placed landmark models north to south. The two WebPs, labels and
+publication counts are regenerated together. No game server is needed.
 """
 import base64
+from collections import Counter
+from hashlib import sha256
 import json
 import re
 from pathlib import Path
@@ -48,18 +50,44 @@ with sync_playwright() as pw:
     data = page.evaluate('run()')
     browser.close()
 
-names = data['names']
-assert len(names) == 532 and all(names)
+models = data['models']
+assert len(models) == len(json.loads((ROOT / 'public/data/landmarks-meta.json').read_text())['meta'])
 script = PROJECT / 'atlas.js'
 translations = json.loads((ROOT / 'public/i18n/en.json').read_text())
 translations.update(json.loads((HERE / 'labels.json').read_text()))
-english = [translations[n] for n in names]
+counts = Counter(m['name'] for m in models)
+names, english = [], []
+for model in models:
+    name = model['name']
+    label = translations[name]
+    if counts[name] > 1:
+        district = model['gu']
+        name += f' ({district})'
+        label += f' ({translations[district]})'
+    names.append(name)
+    english.append(label)
+assert len(set(names)) == len(set(english)) == len(models), 'Ambiguous atlas labels'
 encode = lambda values: json.dumps(values, ensure_ascii=False, separators=(',', ':'))
 labels = 'english ? ' + encode(english) + ' : ' + encode(names)
 
 updated, count = re.subn(r'const names = .*?;\n', lambda _: 'const names = ' + labels + ';\n', script.read_text())
 assert count == 1
+updated, count = re.subn(r'const cols = \d+;', f"const cols = {data['cols']};", updated)
+assert count == 1
+outputs = {script: updated.encode()}
 for key, name in [('atlas', 'landmarks-full'), ('thumb', 'landmarks')]:
     assert data[key].startswith('data:image/webp;base64,')
-    (PROJECT / 'img' / (name + '.webp')).write_bytes(base64.b64decode(data[key].split(',')[1]))
-script.write_text(updated)
+    outputs[PROJECT / 'img' / (name + '.webp')] = base64.b64decode(data[key].split(',')[1])
+
+# Version the script and both WebPs together. A single insertion shifts later tiles.
+version = sha256(b''.join(outputs.values())).hexdigest()[:12]
+for page in [PROJECT / 'index.html', PROJECT / 'tour.html']:
+    html, count = re.subn(r'(?<= data-atlas-count>)\d+', str(len(models)), page.read_text())
+    assert count == 3
+    html, count = re.subn(r'atlas\.js\?v=[a-f0-9]+', 'atlas.js?v=' + version, html)
+    assert count == 1
+    outputs[page] = html.encode()
+
+for path, content in outputs.items():
+    path.write_bytes(content)
+print(f"Published {len(models)} models, {data['cols']} columns ({version})")
