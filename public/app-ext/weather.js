@@ -128,7 +128,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
       const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
-      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
+      const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
       const cur = (await res.json())?.current;
       if (!cur || typeof cur !== 'object') throw 0;
@@ -138,6 +138,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       liveData.windSpeedMs = Math.max(.8, n(cur.wind_speed_10m, liveData.windSpeedMs));
       liveData.windDirDeg = n(cur.wind_direction_10m, liveData.windDirDeg);
       liveData.weatherCode = n(cur.weather_code, liveData.weatherCode);
+      // 가시거리(m)와 쌓인 눈(m): 교통 감속(traffic-ext/regional.js wetSpeed, 도로교통법 시행규칙 19조)에 씀. 없으면 null
+      liveData.visM = typeof cur.visibility === 'number' ? cur.visibility : null; liveData.snowDepthM = typeof cur.snow_depth === 'number' ? cur.snow_depth : null;
       liveData.updatedAt = Date.now();
       const c = liveData.weatherCode;
       const air = (await aq)?.current, num = v => (typeof v === 'number' ? v : null);
@@ -228,7 +230,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
 
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
-    get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; },
+    get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
     get wet() { return wet; }, get snow() { return snow; },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },

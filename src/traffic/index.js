@@ -2351,7 +2351,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     jamK = congestion(ag, e);
     if (jamK) sp = RX.jamSpeed(sp, jamK);
     if (e.kr && e.c <= 2 && tolls?.active && !ag.pursuit && !ag.sr && !ag.emg) sp = tolls.limit(sp, m);
-    // [BLDG-B] rain and snow: 20/100 slower (traffic-ext/regional.js wetSpeed, Road Traffic Act rule 19)
+    // [BLDG-B] rain and snow: 20/100 slower, live visibility under 100 m or 20 mm of snow: 50/100 (traffic-ext/regional.js wetSpeed, Road Traffic Act rule 19)
     if (wetK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= wetK;
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
@@ -2824,7 +2824,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     // [BLDG-B] Seollal and Chuseok holidays: emptier city roads (traffic-ext/regional.js lunarRoads, estimated)
     if (RX?.lunarRoads) dn *= RX.lunarRoads(krN > 0);
-    wetK = RX?.wetSpeed ? RX.wetSpeed(globalThis.__game?.weather?.mode) : 1;
+    { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.liveOn ? W.liveData : null) : 1; }
     // [BLDG-A] V36 regional night buses: 23:00 to 05:00 only the night lines (krNR) and RX.NIGHT_BUS_N buses run
     nbOn = krN > 0 && !!krNR?.size && !!RX?.nightBus?.(rushH);
     // line numbers follow the service: buses already on a night line when it starts or ends, or when the night lines are planned again
