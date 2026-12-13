@@ -1,8 +1,6 @@
 // 거리의 시민을 생활 시뮬레이션 속 사람으로 (번들 밖 모듈, src/npc/index.js가 불러온다).
-// public/npc/citizen-sim.js의 도시 인구 모형(집, 직장이나 학교, 하루 일과)을 브라우저에서 6만 명 규모로 만들고,
-// 지금 이 청크 밖에 나와 있는 사람만 골라 군중 자리에 세운다. 한 모형 시민은 실제 약 150명을 대표하므로
-// 같은 일과(집, 직장, 출발 시각)를 가진 여러 사람으로 펼친다(대표 시민 확장). 이름, 나이, 가구는 시드에서 결정적이다.
-// 그래서 같은 시각 같은 거리에 다시 오면 같은 사람이 같은 이유로 걷고 있다. 나이, 성별, 이름 분포는 추정치다.
+// 전국 표본의 일과는 워커가 계산한다. 주변 사람만 상세 객체로 만든다.
+// 서버 모드, 동기 시험, 자료 로드 실패와 기존 연구 상황판에는 이전 인구 모형을 유지한다.
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm } from './citizen-sim.js';
 import { planOutings } from './daily-life.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
@@ -41,18 +39,51 @@ export function create(capBuf, o = {}) {
   // 브라우저에서는 인구를 워커(pop-worker.js)가 만든다: 메인 스레드는 받기만 한다(서울 6만 명 약 50 ms, 지역 약 60 ms가 화면 밖으로).
   // 워커가 없는 곳(node 시험)에서는 전처럼 바로 만든다
   const W = !o.sync && typeof Worker !== 'undefined' ? (() => { try { return new Worker(new URL('./pop-worker.js', import.meta.url), { type: 'module' }); } catch { return null; } })() : null;
+  let censusOn = !!W && !nsOn && o.census !== false;
+  let censusKey = '', censusRows = {}, censusStats = null;
+  // Keep the current walker until the worker resolves the next time or area.
+  function retainWalker(a) {
+    if (!censusOn || !a.npc?.npc_id) return false;
+    if (!censusStats) return true;
+    const row = censusRows[a._cid.split(':')[1]]?.find(r => r.id === a.npc.npc_id);
+    if (!row) return false;
+    a.npc.plan = row.plan;
+    a.activity = row.act;
+    return true;
+  }
+  function requestCensus(tiles, hour, weekend) {
+    const slot = Math.floor(hour * 4) % 96;
+    const key = [day, slot, +weekend, ...tiles.map(t => t.join(',')).sort()].join('|');
+    if (key === censusKey) return;
+    censusKey = key;
+    W.postMessage({t:'census', key, tiles, day, slot, weekend, vacation:isSchoolBreak(dayOfYearMs(day),false)});
+  }
   let PS = nsOn || W ? null : mkP(), PSn = null, P = PS, nsList = null, nsH = 12, nsWe = false, wSeoul = false, wReg = null;
   const seoul = () => PS || (W ? (askSeoul(), null) : (PS = mkP()));
-  function useS() { if (PSn) { PS = PSn; PSn = null; wK = ''; bump(); } }
+  function useS() { if (PSn) { PS = PSn; PSn = null; wK = ''; bump(); if (openBoard) { openBoard = false; btn.onclick(); } } }
   function askSeoul() { if (!wSeoul) { wSeoul = true; W.postMessage({ t: 'seoul', buf: capBuf.slice(0), count: o.count || 60000 }); } }
   if (W) {
     W.onmessage = ({ data: m }) => {
+      if (m.t === 'census') {
+        if (m.error) {
+          console.warn('Population fallback', m.error);
+          censusOn = false;
+          censusRows = {};
+          censusStats = null;
+          askSeoul();
+        } else if (m.key === censusKey) {
+          censusRows = m.rows;
+          censusStats = m.stats;
+          bump();
+        }
+        return;
+      }
       if (m.t === 'seoul' && m.P) { PSn = m.P; setTimeout(useS, 4e3); } // 주변 일과를 미리 계산한 뒤(warm) 쓴다, 늦어도 4초 뒤
       if (m.t === 'ps') psGot(m.i, m.rows);
       if (m.t === 'region') { if (m.nat) KR = { nat: m.nat }; if (wReg === m.k) wReg = null; if (m.P) { regC = { k: m.k, P: m.P }; bump(); } else regC = { k: m.k, P: null }; }
     };
     W.onerror = e => console.warn('pop-worker', e.message);
-    if (!nsOn) askSeoul();
+    if (!nsOn && !censusOn) askSeoul();
   }
   const chunkLL = c => o.toLL((P.cap.tx[c] + 0.5) * 500, (P.cap.tz[c] + 0.5) * 500, 5);
   const dongMemo = new Map(), dongOf = (c, ll) => {
@@ -139,6 +170,7 @@ export function create(capBuf, o = {}) {
   function prep(tiles, hour, weekend) {
     day = today();
     const F = feed(); if (F && nsPrep(F, tiles)) return; nsList = null; // [NSIM]
+    if (censusOn) return requestCensus(tiles, hour, weekend);
     if (!seoul()) return; // 서울 인구가 워커에서 오는 중
     const P0 = P; let ch = tiles.map(([x, z]) => PS.idx.get(x + ',' + z)).filter(c => c !== undefined); P = PS;
     if (!ch.length && tiles.length) { const m = tiles[tiles.length >> 1], R = region(m[0], m[1]); if (R) { P = R.P; ch = tiles.map(([x, z]) => P.idx.get(x + ',' + z)).filter(c => c !== undefined && P.cap.res[c] + P.cap.jobs[c] > 0); } }
@@ -273,8 +305,34 @@ export function create(capBuf, o = {}) {
    * 군중 자리 s에 설 사람. voice: 같은 동네의 실제 페르소나(대화 말투, 취향만 빌린다). pool: 구 페르소나 목록.
    * 반환: { npc, grp, act } 또는 null(모형 시민이 없으면 기존 군중 그대로)
    */
-  function who(tx, tz, s, hour, weekend, pool) {
+  function resident(r) {
+    const {id,name,age,female,school,anchors,plan,act} = r;
+    const role = school ? (age<13 ? ROLE.CHILD : ROLE.STUDENT) : r.work ? ROLE.WORKER : age>=65 ? ROLE.RETIREE : ROLE.HOMEMAKER;
+    const grp = school ? (age<13 ? 3 : 1) : r.work ? 0 : 4;
+    const job = school ? JOB[ROLE.STUDENT] : r.job;
+    const home = anchors.home.label, work = school || r.work ? anchors.work.label : '';
+    const npc = {
+      uuid:'census:'+id, npc_id:id, displayName:name, age, sex:female?'여자':'남자', occupation:job,
+      districtShort:home.split(' ')[1], family_type:r.members+'인 가구',
+      persona:name+' ('+age+') '+home+' / '+(school ? work : job), plan, anchors, rel:[],
+      sim:{agent:id, replica:0, pop:'census', role, home, work, estimated:true,
+        household_id:r.household, unit_no:r.unit, spouse_id:r.spouse||null, mother_id:r.mother||null,
+        father_id:r.father||null, home_building_id:r.home, workplace_id:r.work||null, school_id:school||null}
+    };
+    return {npc,grp,ar:arOf(age,female,grp),act};
+  }
+  function who(tx, tz, s, hour, weekend, pool, reserved) {
     if (nsList) { if (pool) lastPool = pool; const l = nsList.get(tx + ',' + tz); return l?.length ? nsPerson(l[s % l.length], Math.floor(s / l.length), nsH, pool) : null; } // [NSIM]
+    if (censusOn) {
+      if (pin && !pin.out && P && pin.c === P.idx.get(tx+','+tz)) {
+        pin.out = 1;
+        return person(pin.i, pin.k, hour, weekend, pool, pin.act === ACT.TRANSIT);
+      }
+      const rows = censusRows[tx+','+tz];
+      const r = reserved ? rows?.find(p => !reserved.has(p.id)) : rows?.[s];
+      if (r && reserved) reserved.add(r.id);
+      return r ? resident(r) : null;
+    }
     if (!P) return null;
     const c = P.idx.get(tx + ',' + tz), list = c !== undefined && byChunk.get(c);
     if (pool) lastPool = pool;
@@ -323,6 +381,13 @@ export function create(capBuf, o = {}) {
   const kidR = ro => ro === ROLE.STUDENT || ro === ROLE.CHILD;
   function tie(p, q) {
     const a = p.agent, b = q.agent;
+    if (p.pop === 'census' || q.pop === 'census') {
+      if (p.pop !== q.pop || a === b) return 0;
+      if (p.household_id === q.household_id) return 'fam';
+      if (p.school_id && p.school_id === q.school_id) return 'sch';
+      if (p.workplace_id && p.workplace_id === q.workplace_id) return 'cow';
+      return p.home_building_id === q.home_building_id ? 'nb' : 0;
+    }
     if (p.nsim || q.nsim) return p.nsim && q.nsim && a === b && p.replica >> 1 === q.replica >> 1 ? 'fam' : 0; // [NSIM] 서버 시민은 집, 일터를 모른다: 가족만
     if ((p.pop || '') !== (q.pop || '') || (p.pop || '') !== (P?.tag || '')) return 0; // 서울 시민과 다른 지역 시민은 서로 모른다
     if (a === b && p.replica >> 1 === q.replica >> 1) return 'fam';
@@ -485,7 +550,11 @@ export function create(capBuf, o = {}) {
   // 시민 상황판(public/npc/npc-board.js): 메뉴의 '시민 상황판' 타일이 숨은 #sim-btn을 누른다
   let board = null;
   const btn = typeof document === 'undefined' ? {} : document.getElementById('sim-btn') || document.body.appendChild(Object.assign(document.createElement('button'), { id: 'sim-btn', hidden: true, type: 'button' }));
-  btn.onclick = () => api.P && import('./npc-board.js').then(m => (board ||= m.create(api)).toggle());
+  let openBoard = false;
+  btn.onclick = () => {
+    if (!api.P) { openBoard = true; return; }
+    return import('./npc-board.js').then(m => (board ||= m.create(api)).toggle());
+  };
   // 콘솔 연구용: __seoulsim.so.log (만남 기록), __seoulsim.so.n (관계별 횟수)
   // ===== 마음 층 서버 (선택, research/seoulsim/society/mind-service.mjs) =====
   // ?minds=<http 주소> 또는 localStorage 'minds'일 때만 켠다. 10초마다 화면의 모형 시민(id, 이름, 나이, 직업, 활동, 장소)을 보내면
@@ -513,7 +582,9 @@ export function create(capBuf, o = {}) {
       .then(r => r.json()).then(j => j[n.uuid] || null);
     return got.then(m => { if (!m?.thought) return; n.sim.mind = m; n.persona += ` 지금 속으로 '${m.thought}' 하고 생각합니다.`; minds.set(n.uuid, m); }, () => {}).then(() => q);
   }
-  const api = { gen: 0, minds, prep, warm, who, person, tick, region, get P() { return P ||= seoul(); }, get cap() { return (P || seoul())?.cap; }, get seoul() { return seoul(); }, so, dongOf, planOf, chunkLL, stateAt: (i, h, we) => stateAt(P ||= seoul(), i, day, we, h, seg, [0, 0, 0, 0]), get day() { return day; }, get pool() { return lastPool; }, set pin(v) { pin = v; }, get pin() { return pin; }, o, estimated: true,
+  const api = { retainWalker, get census() { return censusStats; }, get censusOn() { return censusOn; },
+    dispose() { W?.terminate(); censusRows = {}; },
+    gen: 0, minds, prep, warm, who, person, tick, region, get P() { return P ||= seoul(); }, get cap() { return (P || seoul())?.cap; }, get seoul() { return seoul(); }, so, dongOf, planOf, chunkLL, stateAt: (i, h, we) => stateAt(P ||= seoul(), i, day, we, h, seg, [0, 0, 0, 0]), get day() { return day; }, get pool() { return lastPool; }, set pin(v) { pin = v; }, get pin() { return pin; }, o, estimated: true,
     get nsim() { return nsList ? { on: true, hour: nsH, weekend: nsWe, chunks: nsList.size, pop: !!P } : null; }, // [NSIM] 콘솔용
     // [NSIM] 클릭, 대화용: 서버 시민 id의 k번째 대표 사람(피드의 최신 구간에서, 부를 때만 계산). 피드가 없거나 모르는 id면 null
     nsAgent(id, k = 0) { const g = feed()?.agent?.(id); return g ? nsPerson(g, k, feed().clock?.().hour ?? nsH, lastPool) : null; },

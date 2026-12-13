@@ -6,6 +6,9 @@
 import { createPopulation, decodeCapacity } from './citizen-sim.js';
 import { buildKR, decodeKCap, tilesFor, regionPopulation } from './region-pop.js';
 
+import { populationStream } from './population-stream.js';
+const census = populationStream(m => self.postMessage(m));
+
 let PS = null, KR = null, krP = null, natSent = false;
 const kc = new Map(), getJ = u => fetch(new URL(u, import.meta.url)).then(r => r.json());
 const loadKR = () => krP ||= Promise.all([getJ('../data/gov/korea-gov.json'), getJ('../data/economy/national.json'), getJ('../data/korea-demography.json'), getJ('../data/npc/korea-capacity.json').catch(() => null)])
@@ -20,6 +23,7 @@ const tile = async k => {
 };
 
 self.onmessage = async ({ data: m }) => {
+  if (m.t === 'census') return census(m);
   try {
     if (m.t === 'ps') { const r = await fetch(new URL(`../korea/ps/${m.i}.json`, import.meta.url)); self.postMessage({ t: 'ps', i: m.i, rows: r.ok ? await r.json() : null }); return; } // 전국 페르소나 조각 (npc-sim personaFor)
     if (m.t === 'seoul') { PS = createPopulation(decodeCapacity(m.buf), { count: m.count, seed: 2026 }); self.postMessage({ t: 'seoul', P: PS }); return; }
