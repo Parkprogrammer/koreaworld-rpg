@@ -885,8 +885,8 @@ const NPARK_SITES = [
     enName: 'Bukhansan National Park Ui Visitor Center',
     gu: '서울 강북구',
     enGu: 'Gangbuk-gu, Seoul',
-    lat: 37.66120,
-    lon: 127.00720,
+    lat: 37.66295,
+    lon: 127.00770,
     ry: -0.92,
     scale: 1.00,
   },
@@ -1267,7 +1267,8 @@ async function main() {
   // 3) Validate clearance (>= 250 m from all existing heroLandmarks and from each other) and build placement entries.
   const landmarks = [];
   const siteSummary = [];
-  const existingIds = new Set(existingHeroes.map(h => h.id));
+  const ownIds = new Set(NPARK_SITES.map(s => s.id));
+  const existingIds = new Set(existingHeroes.filter(h => !ownIds.has(h.id)).map(h => h.id));
 
   for (let i = 0; i < NPARK_SITES.length; i++) {
     const s = NPARK_SITES[i];
