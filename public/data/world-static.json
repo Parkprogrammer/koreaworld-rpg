@@ -20204,7 +20204,7 @@
       "gu": "경북 안동시",
       "lat": 36.540125,
       "lon": 128.519941,
-      "h": 14.0,
+      "h": 14,
       "exclusionRadius": 205,
       "exclusionPoly": [
         [
@@ -33351,6 +33351,28 @@
       "exclusionRadius": 13,
       "kr": 1,
       "est": 1
+    },
+    {
+      "id": "gyeongju-bunhwangsa-pagoda",
+      "name": "경주 분황사 모전석탑",
+      "gu": "경북 경주시",
+      "lat": 35.84083,
+      "lon": 129.23358,
+      "h": 9.3,
+      "exclusionRadius": 14,
+      "kr": 1,
+      "est": 1
+    },
+    {
+      "id": "gyeongju-donggung-wolji",
+      "name": "경주 동궁과 월지 임해전",
+      "gu": "경북 경주시",
+      "lat": 35.83474,
+      "lon": 129.22656,
+      "h": 11.5,
+      "exclusionRadius": 18,
+      "kr": 1,
+      "est": 1
     }
   ],
   "photoSpots": [
@@ -34089,7 +34111,9 @@
     "tongyeong-cablecar-station": 38,
     "ls-yongsan-tower": 16.7,
     "yongsan-prugio-summit": 18.69,
-    "jeju-gwandeokjeong": 11
+    "jeju-gwandeokjeong": 11,
+    "gyeongju-bunhwangsa-pagoda": 62.02,
+    "gyeongju-donggung-wolji": 55.17
   },
   "jumpSpots": [
     [
