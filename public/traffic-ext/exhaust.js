@@ -50,7 +50,7 @@ export function exhaust(T, root, low, uNight) {
       let n = 0;
       for (let i = 0; i < agents.length; i++) {
         const a = agents[i], m = a.motion;
-        if (!a.active || a.wid < 1 || electric(a)) continue;
+        if (!a.active || a.wid < .6 || electric(a)) continue; // 125cc 스쿠터(폭 .74)도
         const d = (m[4] - x) ** 2 + (m[6] - z) ** 2;
         if (d >= range2 || n === cars && d >= dist[n - 1]) continue;
         let j = Math.min(n, cars - 1);
@@ -60,16 +60,16 @@ export function exhaust(T, root, low, uNight) {
       }
       let c = 0;
       for (let i = 0; i < n; i++) {
-        const a = near[i], m = a.motion, v = Math.abs(m[1]) || 0, side = a.isBus ? 0 : -.38 * a.wid * .5;
+        const a = near[i], m = a.motion, v = Math.abs(m[1]) || 0, bike = a.wid < 1, side = a.isBus || bike ? 0 : -.38 * a.wid * .5, sz = bike ? .6 : 1;
         for (let p = 0; p < P; p++) {
           // each puff cycles 0..1: leaves the pipe, drifts back (further when moving), rises and swells, then fades
           const ph = (uTime.value * (.9 + .04 * v) + p / P + a.slot * .37) % 1;
-          pose.position.set(m[4], m[5] + (a.isBus ? .5 : .32), m[6]);
+          pose.position.set(m[4], m[5] + (a.isBus ? .5 : bike ? .3 : .32), m[6]);
           pose.rotation.set(m[10], m[9], 0, 'YXZ');
           pose.translateZ(-a.len * .5 - .15 - ph * (.8 + .35 * Math.min(v, 12)));
           pose.translateX(side);
           pose.position.y += ph * .7;
-          pose.scale.setScalar(.35 + ph * (1.2 + .6 * k));
+          pose.scale.setScalar((.35 + ph * (1.2 + .6 * k)) * sz);
           pose.updateMatrix();
           mesh.setMatrixAt(c, pose.matrix); mesh.setColorAt(c++, col.setRGB(ph, 0, 0)); // phase rides in instanceColor.r
         }

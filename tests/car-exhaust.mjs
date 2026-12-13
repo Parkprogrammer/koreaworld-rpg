@@ -23,6 +23,8 @@ assert.ok(mesh.visible && mesh.count === 6);
 // 김은 차 뒤(진행 방향 +Z의 반대)에
 const mat = new THREE.Matrix4(), p = new THREE.Vector3();
 for (let i = 0; i < mesh.count; i++) { mesh.getMatrixAt(i, mat); p.setFromMatrixPosition(mat); assert.ok(p.z < -2.2, `뒤쪽 ${p.z}`); }
+// 125cc 스쿠터(폭 .74)도 작은 김
+{ const r2 = new THREE.Group(), X2 = exhaust(THREE, r2, false, uNight), sc = { ...car(9, 4, 'meal'), wid: .74, len: 1.9 }; X2.update(.1, [sc], 0, 0, -3); assert.equal(X2.stats.cars, 1, '스쿠터'); X2.dispose(); }
 assert.equal(exhaust(THREE, new THREE.Group(), true, uNight).update(.1, agents, 0, 0, -10), undefined);
 X.dispose(); assert.equal(root.children.length, 0);
 // 교통이 게임 시각 기온으로 부르고 6도 밑에서만 모듈을 받음

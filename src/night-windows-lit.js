@@ -20,10 +20,13 @@ export const restRates = r => [r[0], r[1], +Math.min(r[2], 0.05 + r[2] * 0.22).t
 // 이르면 당긴다(14~20시 다 옮기고 22시까지 줄여 0, 최대 -1.5 ~ +2시간). 업무 층은 근무 시각이라 그대로 (추정)
 export const SET_REF = 18;
 const at = h => { let a = CURVE[0], b = CURVE[CURVE.length - 1]; for (let i = 1; i < CURVE.length; i++) if (h <= CURVE[i][0]) { a = CURVE[i - 1]; b = CURVE[i]; break; } const t = b[0] > a[0] ? (h - a[0]) / (b[0] - a[0]) : 0; return [1, 2, 3, 4].map(k => a[k] + (b[k] - a[k]) * t); };
-export function windowRatesForHour(hour, weekend = false, set = NaN) {
+// 아침 집 불(4~10시)은 날이 밝으면 덜 켬: 해 뜬 지 30분 넘으면 RISE_LIT 몫만 (깨어 있는 집이라도 창 밝기만으로 충분, 추정)
+export const RISE_LIT = .4;
+export function windowRatesForHour(hour, weekend = false, set = NaN, rise = NaN) {
   const h = ((Number(hour) || 0) % 24 + 24) % 24;
   let [rb, rs, of, rt] = at(h);
   if (Number.isFinite(set)) { const d = Math.max(-1.5, Math.min(2, set - SET_REF)), w = h >= 14 && h <= 20 ? 1 : h > 20 && h < 22 ? (22 - h) / 2 : 0; if (w) { const e = at(h - d * w); rb = e[0]; rs = e[1]; rt = e[3]; } }
+  if (Number.isFinite(rise) && h >= 4 && h < 10) { const lt = Math.max(0, Math.min(1, h - rise - .5)), k = 1 - (1 - RISE_LIT) * lt; rb *= k; rs *= k; }
   if (weekend) {
     of = Math.min(of, 0.05 + of * 0.22); // 주말 오피스 대부분 소등(당직,관리 층만 일부 잔류)
     if (h >= 5.5 && h <= 8.5) rb *= 0.6; // 주말 이른 아침 주거 점등 완만
