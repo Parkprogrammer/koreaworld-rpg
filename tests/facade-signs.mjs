@@ -259,6 +259,15 @@ for (const c of builtChunks) {
   const orphanShops = [[80, 80, 0, 0, '공중부양금지카페'], [-50, -50, 100, 1, '허공편의점']];
   assert.equal(planChunkSigns(orphanShops, { shop: null, blds: [narrowBld], heightAt: () => 0, pip }).length, 0, 'orphan POIs far from walls must be dropped (0 floating signs)');
   assert.equal(buildSignChunkMesh(orphanShops, () => 0, 0.08, null), null, 'missing facade context must never spawn floating signs');
+  // 7*z + yaw was identical for these two signs, reusing a wall
+  // 40 m away. The opposite shop must use its own building.
+  const other = { ...narrowBld, z0: 40, z1: 50, pts: [0, 40, 5, 40, 5, 50, 0, 50] };
+  const pair = planChunkSigns([[2.5, 9, 0, 0, 'A'], [2.5, 49, -280, 0, 'B']],
+    { shop: null, blds: [narrowBld, other], heightAt: () => 0, pip });
+  for (const [i, b] of [narrowBld, other].entries()) {
+    const sign = pair.find(s => s[8] === 'AB'[i] && s[6] < 5);
+    assert.equal(sign?.[0][11], b);
+  }
   // 5m 좁은 상가 외벽에 2개 실제 상가 → 1층 + 2층 스택, 겹침 0
   const narrowShop = {
     pos: new Float32Array([0, 0, 10, 5, 0, 10, 5, 4.2, 10, 0, 4.2, 10]),

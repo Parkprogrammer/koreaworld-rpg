@@ -9,6 +9,7 @@ export const loadQuestMeta = () => (qP ||= fetch('data/quests-catalog.json').the
 export const setPhotoSpots = (list, qs) => (PHOTO = Array.isArray(list) ? list : [], qs && (QSTAT = qs), PHOTO);
 
 const { hypot: Mh, floor: Mf, round: Mr, random: Mrnd, abs: Ma, atan2: Mat, sin: Ms, sqrt: Msq, max: Mx, min: Mn, PI } = Math, D = document, _c = new THREE.Color(), nK = o => Object.keys(o).length;
+const escapeLabel = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const paint = (raw, r, g, b) => colGeo(raw, r, g, b, 1);
 const mergeM = (parts, mat) => { const g = mergeGeometries(parts); parts.forEach(p => p.dispose()); return { m: Object.assign(new THREE.Mesh(g, mat), { visible: false }), g, mat }; };
 
@@ -42,6 +43,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
 
   const obj = (v, fb = {}) => v && typeof v === 'object' ? v : fb, sv = obj(ldJ(SKEY));
   const state = { xp: +sv.xp || 0, won: +sv.won || 0, visited: obj(sv.visited), jobsDone: obj(sv.jobsDone, { taxi: 0, delivery: 0, bus: 0 }), photos: obj(sv.photos), gates: obj(sv.gates) };
+  // A shop can ask for one favour on the way back. Keep just the latest
+  // trip with the player's quest history, independent of a citizen's wallet.
+  const shopKey = o => [o.x, o.z, o.shop].join(',');
+  if (typeof sv.lastMeal === 'string') state.lastMeal = sv.lastMeal;
+  const offer = sv.returnTrip;
+  if (typeof offer?.shop === 'string' && offer.shop && typeof offer.file === 'string' &&
+      [offer.x, offer.z, offer.atX, offer.atZ].every(Number.isFinite)) state.returnTrip = offer;
   const thumbs = new Map(), save = () => svJ(SKEY, state);
   // 레벨과 경험치, 탐험 기록은 신의 것이고 돈(won)은 지금 깃든 몸의 지갑이다 (public/god/body.js)
   addEventListener('koop:body-save', save);
@@ -104,7 +112,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     let btns = ab('go', QB.go);
     const desc = {
       [QI[15]]: () => fmt(pk ? QH.taxiPickup : QH.taxiDrop, { from: m.fromName, to: m.toName, dir, dist, fare: fa }),
-      [QI[14]]: () => fmt(pk ? QH.delPickup : QH.delDrop, { shop: m.shopName, to: m.toName, dir, dist, fare: fa }),
+      [QI[14]]: () => fmt(pk ? QH.delPickup : QH.delDrop, { shop: escapeLabel(m.shopName), to: escapeLabel(m.toName), dir, dist, fare: fa }),
       [QI[16]]: () => fmt(QH.busDesc, { r: traffic?.riding ? fmt(QH.busRide, { line: traffic.riding.showNo ?? traffic.riding.lineNo }) : fleet?.currentId === QI[25] ? QH.busShuttle : QH.busHint, hit: m.stopsHit, t: m.targetName, dir, dist }),
       [QI[17]]: () => (btns += ab('snap', QB.snap), fmt(QH.photo, { t: m.targetName, dir, dist })),
       [QI[13]]: () => (btns += ab('tm', tmOn ? QB.tmOn : QB.tmOff), fmt(QH.tm, { t: m.targetName, dir, dist })),
@@ -121,6 +129,7 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
       if (st.mode === 'walk' && Number.isFinite(entrance?.yaw)) {
         st.camYaw = entrance.yaw; st.camPitch = -.04; st.yaw = st.camYaw - PI;
       }
+      if (actM.kind === QI[14] && actM.phase === QI[19]) actM.skipStep = true;
       teleport(actM.x + offset, actM.z + offset); onToast?.(fmt(QT.go, { t: actM.targetName }));
     }
     else if (a === 'snap') capturePhoto(); else if (a === 'tm') toggleTimeMachineEra();
@@ -145,30 +154,117 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     for (const p of pool) if (p !== a) { const d = Mh(p.x - a.x, p.z - a.z); if (d >= mn && d <= mx && Ma(d - 950) < bd) { bd = Ma(d - 950); b = p; } }
     return [a, b];
   };
-  const activate = (m, msg) => { actM = m; upMark(); upHud(true); if (open) toggle(false); if (msg) onToast?.(msg); return actM; };
+  let request = 0;
+  const activate = (m, msg) => { request++; actM = m; upMark(); upHud(true); if (open) toggle(false); if (msg) onToast?.(msg); return actM; };
 
-  async function startJob(kind) {
+  const nearDrop = o => o && Mh(P.x - o.atX, P.z - o.atZ) <= 85;
+  const canReturn = o => !actM && o === state.returnTrip && nearDrop(o);
+  function checkReturn(o) {
+    if (canReturn(o)) return true;
+    if (!actM && o && o === state.returnTrip) {
+      if (open) renderModal();
+      onToast?.('배달지 근처에서만 부탁을 받을 수 있어요.');
+    }
+    return false;
+  }
+  function withdraw() {
+    delete state.returnTrip; save();
+    if (open) renderModal();
+  }
+  async function loadShops(file) {
+    try {
+      const r = await fetch(assetUrl('chunks/' + file));
+      if (r.ok) {
+        const rows = await r.json();
+        if (Array.isArray(rows)) return rows;
+      }
+    } catch {}
+  }
+  async function startJob(kind, returning = false) {
+    const back = returning === true ? state.returnTrip : returning;
+    if (returning && !checkReturn(back)) return;
+    const token = ++request;
+
     if (kind === QI[15]) {
       const [a, b] = pickPair(500, 2200);
       return activate({ kind, phase: QI[18], title: QTI.taxi, fromName: a.name, toName: b.name, targetName: a.name, x: a.x, z: a.z, toX: b.x, toZ: b.z, fare: 4800 + Mr(Mh(b.x - a.x, b.z - a.z) * 1.4) }, fmt(QT.taxiStart, { from: a.name, to: b.name }));
     }
     if (kind === QI[14]) {
-      const tx = Mf(P.x / 500), tz = Mf(P.z / 500); let shop = null;
-      for (let dx = -1; dx <= 1 && !shop; dx++) for (let dz = -1; dz <= 1 && !shop; dz++) {
-        const meta = manifest.chunks?.[`${tx + dx},${tz + dz}`]; if (!meta?.sFile) continue;
-        try {
-          const rows = await fetch(assetUrl('chunks/' + meta.sFile)).then(r => (r.ok ? r.json() : null));
-          if (rows?.length) {
-            const s = pkA(rows);
-            shop = { name: s[4] || QF.shop, ...deliveryPoint(s, Q.pickupAreas?.[meta.sFile]) };
+      let home, originRows;
+      if (back) {
+        // Revalidate a saved request against current shops, never navigate
+        // to a stale sign or two shops with the same name on different blocks.
+        const file = manifest.chunks?.[Mf(back.x / 500) + ',' + Mf(back.z / 500)]?.sFile;
+        originRows = file && file === back.file ? await loadShops(file) : [];
+        if (token !== request) return;
+        if (!originRows) return onToast?.('가게 정보를 불러오지 못했어요. 다시 시도해 주세요.');
+        const s = originRows.find(a => a?.[0] === back.x && a[1] === back.z && a[4] === back.shop && a[3] !== 6);
+        if (!s) {
+          withdraw();
+          return onToast?.('가게에서 부탁을 거뒀어요. 다른 주문을 받을 수 있어요.');
+        }
+        home = { name: s[4], ...deliveryPoint(s, Q.pickupAreas?.[file]) };
+      }
+      // Start on this block. If it has no stores, try the closest tile
+      // boundary first. Avoid downloading eight more lists in a busy area.
+      const x = back ? back.atX : P.x, z = back ? back.atZ : P.z, tx = Mf(x / 500), tz = Mf(z / 500), tiles = [];
+      for (let i = tx - 1; i <= tx + 1; i++) for (let j = tz - 1; j <= tz + 1; j++) {
+        const file = manifest.chunks?.[i + ',' + j]?.sFile;
+        if (file) tiles.push({ file, distance: i === tx && j === tz ? -1 :
+          Mh(Mx(0, Ma(x - i * 500 - 250) - 250), Mx(0, Ma(z - j * 500 - 250) - 250)) });
+      }
+      let shop, snack, missing = false;
+      for (const { file, distance } of tiles.sort((a, b) => a.distance - b.distance)) {
+        if (back && distance > 160) break;
+        const rows = file === back?.file ? originRows : await loadShops(file);
+        if (token !== request) return;
+        if (!rows) missing = true;
+        if (!rows?.length) continue;
+        // Rank by the walkable collection point, not by the interior sign.
+        // At a shared door vary the shop without sending the player away.
+        const areas = Q.pickupAreas?.[file], local = [], here = [];
+        let best = Infinity;
+        for (const s of rows) {
+          if (!Number.isFinite(s?.[0]) || !Number.isFinite(s[1])) continue;
+          const point = deliveryPoint(s, areas);
+          const d = Mh(point.x - x, point.z - z);
+          if (back) {
+            if (d > 160 || !s[4] || Mh(point.x - home.x, point.z - home.z) < 200) continue;
+            // Food-service data includes study rooms. If no restaurant is
+            // available nearby, allow a convenience-store meal instead.
+            if (s[3] === 1 && /^(GS25|CU\b|세븐일레븐|이마트24)|편의점/i.test(s[4]) &&
+                (!snack || d < snack.d)) snack = { name: s[4], ...point, d };
+            if (s[3] !== 0 || /스터디|무인|독서실/.test(s[4])) continue;
           }
-        } catch {}
+          if (d < best) best = d;
+          if (d <= 10 && point.entrance) here.push([s, point]);
+          else if (d <= best + 35) local.push([s, point, d]);
+        }
+        if (!Number.isFinite(best)) continue;
+        const [s, point] = pkA(here.length ? here : local.filter(a => a[2] <= best + 35));
+        shop = { name: s[4] || QF.shop, ...point };
+        if (!back && s[4] && s[3] !== 6) shop.from = { shop: s[4], x: s[0], z: s[1], file };
+        break;
+      }
+      if (back && !checkReturn(back)) return;
+      shop ||= snack;
+      if (back && !shop) {
+        if (missing) return onToast?.('가게 정보를 불러오지 못했어요. 다시 시도해 주세요.');
+        // Only a confirmed empty search retires a request, never a network failure.
+        withdraw();
+        return onToast?.('근처에 수령할 음식이 없어요. 다른 주문을 받을 수 있어요.');
       }
       if (!shop) { const p = pkA(pool); shop = p ? { name: p.name + Q.shopSfx, x: p.x, z: p.z } : { name: QF.shopArea, x: P.x + 80, z: P.z + 60 }; }
-      const nm = (manifest.namedBuildings || []).filter(b => { const d = Mh(b[0] - shop.x, b[1] - shop.z); return d >= 380 && d <= 1600; }), db = pkA(nm);
+      const nm = !home && (manifest.namedBuildings || []).filter(b => { const d = Mh(b[0] - shop.x, b[1] - shop.z); return d >= 380 && d <= 1600; }), db = nm && pkA(nm);
       const destTile = db && manifest.chunks?.[`${Mf(db[0] / 500)},${Mf(db[1] / 500)}`];
-      const dst = db ? { name: db[3], ...deliveryPoint(db, Q.pickupAreas?.[destTile?.sFile], db[3]) } : pkA(pool) || { name: QF.p1, x: shop.x + 420, z: shop.z + 240 };
-      return activate({ kind, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, toEntrance: dst.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * 1.1), startedAt: performance.now() }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
+      const dst = home || (db ? { name: db[3], ...deliveryPoint(db, Q.pickupAreas?.[destTile?.sFile], db[3]) } : pkA(pool) || { name: QF.p1, x: shop.x + 420, z: shop.z + 240 });
+      // First favour, a familiar counter, or an occasional new shop. The
+      // pattern is stable across reloads and rerolling the same job.
+      const from = shop.from;
+      const trip = from && db && destTile?.sFile && (!state.lastMeal || state.lastMeal === shopKey(from) ||
+        (Mr(from.x * 10) + Mr(from.z * 10) + from.shop.length + (state.jobsDone.delivery || 0)) % 3 === 0)
+        ? { ...from, atX: dst.x, atZ: dst.z } : null;
+      return activate({ kind, trip, back: !!back, phase: QI[18], title: QTI.delivery, shopName: shop.name, toName: dst.name, targetName: shop.name, entrance: shop.entrance, toEntrance: dst.entrance, x: shop.x, z: shop.z, toX: dst.x, toZ: dst.z, fare: 4200 + Mr(Mh(dst.x - shop.x, dst.z - shop.z) * 1.1) }, fmt(QT.delStart, { shop: shop.name, to: dst.name }));
     }
     if (kind === QI[16]) {
       const stops = traffic?.graph?.busStops || []; let sA = stops[0], sB = stops[Mn(1, stops.length - 1)];
@@ -199,15 +295,42 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     elap += dt;
     if (bcn.m.visible) { const gy = heightAt(bcn.m.position.x, bcn.m.position.z); bcn.m.rotation.y += dt * 1.8; bcn.m.position.y = gy + .15 + Ms(elap * 3) * .35; if (gateM.m.visible) gateM.m.position.y = gy; }
     if ((chkT += dt) >= .45) { chkT = 0; visitDistrictAt(P.x, P.z); }
-    if (!actM || (hudT += dt) < .22) return; hudT = 0;
+    if (!actM || (hudT += dt) < .22) return;
+    const stepTime = hudT; hudT = 0;
     const m = actM, d = Mh(m.x - P.x, m.z - P.z);
     if (m.kind === QI[15] || m.kind === QI[14]) {
       const isT = m.kind === QI[15];
-      if (m.phase === QI[18] && d <= (isT ? 26 : 24)) { m.phase = QI[19]; m.targetName = m.toName; m.x = m.toX; m.z = m.toZ; upMark(); onToast?.(fmt(isT ? QT.taxiPick : QT.delPick, { to: m.toName })); }
-      else if (m.phase === QI[19] && d <= 26) {
-        const xp = isT ? 200 + (st.mode === QI[26] ? 80 : 0) : 180 + (performance.now() - m.startedAt < 9e4 ? 60 : 0);
+      if (m.phase === QI[18] && d <= (isT ? 26 : 24)) {
+        m.phase = QI[19]; m.targetName = m.toName; m.x = m.toX; m.z = m.toZ; upMark();
+        if (!isT) {
+          m.closest = Mh(m.x - P.x, m.z - P.z);
+          m.route = Mx(0, m.closest - 26);
+          m.carried = 0; m.px = P.x; m.pz = P.z;
+        }
+        const text = isT ? QT.taxiPick : m.route ? '🛵 {to}까지 80% 이상 직접 이동하면 +60 XP' : QT.delPick;
+        onToast?.(fmt(text, { to: m.toName }));
+      } else if (m.phase === QI[19]) {
+        if (!isT) {
+          // Count only new ground toward the delivery radius. A detour or
+          // walking slowly costs nothing. A jump skips that part permanently.
+          const left = Mn(m.closest, Mx(d, 26));
+          if (!m.skipStep && Mh(P.x - m.px, P.z - m.pz) <= 100 * stepTime + 2)
+            m.carried += m.closest - left;
+          m.closest = left; m.px = P.x; m.pz = P.z; m.skipStep = false;
+        }
+        if (d > 26) { upHud(); return; }
+        const xp = isT ? 200 + (st.mode === QI[26] ? 80 : 0) : 180 + (m.route > 0 && m.carried >= .8 * m.route ? 60 : 0);
         state.jobsDone[m.kind] = (state.jobsDone[m.kind] || 0) + 1;
-        doneM(xp, m.fare, fmt(isT ? QT.taxiDone : QT.delDone, { fare: m.fare.toLocaleString(), xp }));
+        const regular = m.back && state.lastMeal === shopKey(state.returnTrip);
+        if (!isT) {
+          if (m.back) state.lastMeal = shopKey(state.returnTrip);
+          if (m.trip) state.returnTrip = m.trip;
+          else delete state.returnTrip;
+        }
+        const message = isT ? QT.taxiDone : regular ? '“또 와 주셨네요! 덕분에 오늘도 제때 먹겠어요.” ₩{fare} + {xp} XP'
+          : m.back ? '“혼자 가게 보느라 끼니를 놓칠 뻔했어요. 고마워요!” ₩{fare} + {xp} XP'
+          : m.trip ? '배달 완료! ₩{fare} + {xp} XP. 알바 앱에 가게의 부탁이 왔어요.' : QT.delDone;
+        doneM(xp, m.fare, fmt(message, { fare: m.fare.toLocaleString(), xp }), !isT && open);
       }
     } else if (m.kind === QI[16]) {
       if (traffic?.riding || (st.mode === QI[26] && fleet?.currentId === QI[25])) m.busDist += Mh(P.x - m.lastX, P.z - m.lastZ);
@@ -232,7 +355,16 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
     statsEl.textContent = fmt(Q.statsTpl, { lv: 1 + Mf(Msq(state.xp / 80)), xp: state.xp.toLocaleString(), won: state.won.toLocaleString(), v: nK(state.visited), r: nK(roofs), h: hopBest > 1 ? fmt(Q.comboTpl, { h: hopBest }) : '', t: tankN ? fmt(Q.tankTpl, { t: tankN }) : '', p: nK(state.photos), pn: photos.length, g: nK(state.gates) });
     const cs = window.__game?.cities?.summary(); cityStat.textContent = cs?.cities ? `🧭 도착 도장 ${cs.cities}/${cs.total}, 완성 ${cs.complete}` : '';
     tabBtns.forEach(b => b.classList.toggle(QI[27], b.dataset.qtab === tab)); bodyEl.replaceChildren();
-    if (tab === QI[22]) for (const [id, t, desc, btn] of QSTAT.jobs || []) addCard(0, fmt(Q.jobDone, { t, n: state.jobsDone[id] || 0 }), desc, [[btn, () => startJob(id)]]);
+    if (tab === QI[22]) for (const [id, t, desc, btn] of QSTAT.jobs || []) {
+      const back = state.returnTrip, actions = [[btn, () => startJob(id)]];
+      let detail = desc;
+      if (id === QI[14] && canReturn(back)) {
+        const name = escapeLabel(back.shop);
+        detail = fmt('{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”', { shop: name });
+        actions.push(['돌아가는 길 배달', () => startJob(id, back)]);
+      }
+      addCard(0, fmt(Q.jobDone, { t, n: state.jobsDone[id] || 0 }), detail, actions);
+    }
     else if (tab === QI[20]) for (const d of dists) {
       const g = !!state.visited[d.code], tag = d.status === 'enriched' ? QC.enriched : d.lm ? QC.spec + d.lm : QC.ready;
       addCard(g, `${g ? '✅' : '⬜'} ${d.name} (${d.en})`, tag + (roofs[d.name] ? fmt(QC.roofDone, { h: roofs[d.name] }) : QC.roofNone) + (titles[d.name] ? ' 👑' : ''), [[QB.go, async () => { toggle(false); await teleport(d.tx, d.tz); visitDistrictAt(d.tx, d.tz); onToast?.(fmt(Q.warpToast, { n: d.name, l: d.lm ? ', ' + d.lm : '' })); }]]);
@@ -385,12 +517,13 @@ export function createQuestManager({ scene, manifest, st, fleet, traffic, zones,
   visitDistrictAt(st.pos.x, st.pos.z);
 
   return {
+    get returnOffer() { return canReturn(state.returnTrip) ? { name: state.returnTrip.shop } : null; },
     get open() { return open; }, get activeMission() { return actM; }, get timeMachineOn() { return tmOn; },
     // 번들 밖 다른 모듈(public/journey 지방 도시 도장)이 주는 XP,원
     addXp: (xp, won = 0) => xp > 0 && won >= 0 && (reward(xp, won), upHud(true), open && renderModal(), true),
     state, toggle, startJob, addWon: w => state.won + w >= 0 && (state.won += w, save(), upHud(true), true), startPhoto, capturePhoto, startTimeMachine, toggleTimeMachineEra, visitDistrictAt, update,
     onTeleport: pos => { visitDistrictAt(pos.x, pos.z); upMark(); upHud(true); },
     stats: () => ({ xp: state.xp, won: state.won, visitedDistricts: nK(state.visited), photosTaken: nK(state.photos), gatesVisited: nK(state.gates), jobsDone: { ...state.jobsDone }, activeKind: actM?.kind || null, timeMachineOn: tmOn }),
-    dispose: () => { D.body.classList.remove(QI[10]); scene.remove(root); [bcn.g, bcn.mat, gateM.g, gateM.mat].forEach(o => o.dispose()); hudEl.remove(); modalEl.remove(); },
+    dispose: () => { request++; D.body.classList.remove(QI[10]); scene.remove(root); [bcn.g, bcn.mat, gateM.g, gateM.mat].forEach(o => o.dispose()); hudEl.remove(); modalEl.remove(); },
   };
 }

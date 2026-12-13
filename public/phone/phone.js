@@ -569,9 +569,15 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       + `${h4(T.vol)}<input type=range min=0 max=1 step=.05 value=${vol} id=ph-vol style="padding:0;height:24px">` + note(T.musicNote)],
     job: [() => {
       const Q = quests(); if (!Q) return wait;
-      const a = Q.activeMission, dn = Q.state.jobsDone || {};
+      const a = Q.activeMission, dn = Q.state.jobsDone || {}, back = !a && Q.returnOffer;
       return (a ? card(f('doing', { n: esc(a.title || '') }), m(`${esc(a.targetName || '')}, ${dist(dd(a))}`) + btn(T.navTo, () => setNav({ name: a.targetName, x: a.x, z: a.z }))) : '')
-        + T.jobs.map(([k, t, d, b, c]) => card(t, m(d + f('done', { n: dn[k] || 0 })) + btn(b, shut(() => Q.startJob(k)), c))).join('');
+        + T.jobs.map(([k, t, d, b, c]) => {
+          const offer = k === 'delivery' && back;
+          const message = offer ? f('returnRequest', { shop: esc(offer.name) }) : d;
+          const follow = offer ? btn(T.returnDelivery, shut(() => Q.startJob(k, true)), c) : '';
+          return card(t, m(message) + m(f('done', { n: dn[k] || 0 })) + follow
+            + btn(b, shut(() => Q.startJob(k)), offer ? 'k' : c));
+        }).join('');
     }],
     cam: [() => {
       quests(); const a = data.q?.activeMission;

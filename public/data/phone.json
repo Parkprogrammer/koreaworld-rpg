@@ -241,6 +241,8 @@
   "garage": "🚘 차고에서 차 고르기 (V)",
   "taxiNote": "{r} 중형택시 요금 추정: 기본 {f} ({bm}km), 이후 {sm}m마다 100원, 심야 할증 20~{np}% (직선거리의 1.3배로 추정)",
   "doing": "📌 진행 중: {n}",
+  "returnRequest": "{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”",
+  "returnDelivery": "돌아가는 길 배달",
   "jobs": [
    [
     "taxi",

@@ -10504,6 +10504,19 @@
   "춘천영업소": "Chuncheon Tollgate",
   "청주영업소": "Cheongju Tollgate",
   "수원신갈영업소": "Suwon Singal Tollgate",
-"폭염 중대경보 수준, 지금 {s} 체감 {c}도": "Extreme heat warning level, now feels like {c} C in {s}",
-"체감온도는 실시간 관측값이고, 기상청이 2026년 새로 둔 폭염중대경보 기준(체감온도 38도 이상)에 닿을 만큼 덥습니다. 긴급한 일이 아니면 바깥 작업과 활동을 멈추세요. 게임 속 공사장과 도로 공사도 쉽니다. 특보 여부는 기상청 날씨누리에서 확인하세요.": "The feels-like temperature is a live observation, and it is hot enough to reach the new 2026 KMA extreme heat warning level (feels like 38 C or more). Unless it is urgent, stop outdoor work and activity. Building sites and road works in the game stop too. Check the KMA weather site for actual warnings."
+  "폭염 중대경보 수준, 지금 {s} 체감 {c}도": "Extreme heat warning level, now feels like {c} C in {s}",
+  "체감온도는 실시간 관측값이고, 기상청이 2026년 새로 둔 폭염중대경보 기준(체감온도 38도 이상)에 닿을 만큼 덥습니다. 긴급한 일이 아니면 바깥 작업과 활동을 멈추세요. 게임 속 공사장과 도로 공사도 쉽니다. 특보 여부는 기상청 날씨누리에서 확인하세요.": "The feels-like temperature is a live observation, and it is hot enough to reach the new 2026 KMA extreme heat warning level (feels like 38 C or more). Unless it is urgent, stop outdoor work and activity. Building sites and road works in the game stop too. Check the KMA weather site for actual warnings.",
+  "페럼타워": "Ferrum Tower",
+  "미래에셋 센터원": "Mirae Asset Center 1",
+  "한화빌딩": "Hanwha Headquarters",
+  "가게 정보를 불러오지 못했어요. 다시 시도해 주세요.": "Couldn’t load the shop. Try again.",
+  "가게에서 부탁을 거뒀어요. 다른 주문을 받을 수 있어요.": "The shop withdrew its request. You can take another order.",
+  "근처에 수령할 음식이 없어요. 다른 주문을 받을 수 있어요.": "No meal pickup nearby. You can take another order.",
+  "“혼자 가게 보느라 끼니를 놓칠 뻔했어요. 고마워요!” ₩{fare} + {xp} XP": "“I’m here on my own. I’d have missed my meal. Thanks!” ₩{fare} + {xp} XP",
+  "배달 완료! ₩{fare} + {xp} XP. 알바 앱에 가게의 부탁이 왔어요.": "Delivered! ₩{fare} + {xp} XP. The shop has a request in the Jobs app.",
+  "{shop}에서 온 부탁 “돌아오실 때 제 식사도 좀 받아다 주실래요?”": "{shop} asks, “Could you pick up my meal on your way back?”",
+  "돌아가는 길 배달": "Return delivery",
+  "“또 와 주셨네요! 덕분에 오늘도 제때 먹겠어요.” ₩{fare} + {xp} XP": "“You came back! I’ll get to eat on time again. Thanks!” ₩{fare} + {xp} XP",
+  "배달지 근처에서만 부탁을 받을 수 있어요.": "Return to the drop-off to accept this request.",
+  "🛵 {to}까지 80% 이상 직접 이동하면 +60 XP": "🛵 Cover 80% of the way to {to} without fast travel for +60 XP"
 }

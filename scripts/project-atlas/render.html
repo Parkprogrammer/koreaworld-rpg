@@ -18,6 +18,7 @@ const views={
  'the-plaza-seoul':[.38,.57,-1], 'donga-media-center':[-.52,.57,.85], 'youngpoong-jonggak':[-.6,.57,.8],
  'gangbyeon-techno-mart':[-.85,.42,.56], 'asem-tower':[.72,.31,-1], 'jeongdong-legation-tower':[.53,.30,1],
  'sindorim-techno-mart':[1,.55,-.56], 'dcube-city':[1,.29,.65], 'sogong-lotte':[.76,.40,-1],
+ 'ferrum-tower':[-1.25,.5,1], 'center-one':[.42,.28,-1], 'hanwha-hq':[.66,.16,-1],
  'everland':[.45,.4,-1], 'gyeongju-world':[.2,.62,-1], 'magic-island':[.42,.7,-1]
 }
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
@@ -26,18 +27,23 @@ const podiums={
  'gangbyeon-techno-mart':{chunk:'20_6',x:10375,z:3401,parts:[[96,10352.5,3454.9,43.5]]},
  'sindorim-techno-mart':{chunk:'-16_13',x:-7753,z:6590,parts:[[16,-7709.4,6528,56]]},
  'dcube-city':{chunk:'-16_12',x:-7800,z:6400,parts:[[42,-7829.7,6365.9,40]]},
- 'sogong-lotte':{chunk:'0_0',x:267,z:128,parts:[[19,364.8,180.3,19],[17,357.1,228.3,56.5]]}
+ 'sogong-lotte':{chunk:'0_0',x:267,z:128,parts:[[19,364.8,180.3,19],[17,357.1,228.3,56.5]]},
+ 'ferrum-tower':{chunk:'1_-1',x:525,z:-72,parts:[[329,556.6,-41.3,19]]},
+ 'center-one':{chunk:'1_-1',x:630,z:-86,parts:[[330,587.9,-118.8,18]]},
+ // The chunk still carries the full-height tower. Only expose its shop level
+ // here so its flat walls cannot show through the recessed upper glazing.
+ 'hanwha-hq':{chunk:'1_-1',x:753,z:-115,parts:[[332,716.7,-98.3,118.4,4.8]]}
 }
 async function addPodiums(obj,{chunk,x,z,parts}){
  const response=await fetch('/chunks/c_'+chunk+'.bin')
  const {buildings}=decodeChunk(await response.arrayBuffer())
- for(const [index,startX,startZ,height] of parts){
+ for(const [index,startX,startZ,height,visibleHeight=height] of parts){
   const b=buildings[index]
   if(!b||b.h!==height||Math.hypot(b.pts[0]-startX,b.pts[1]-startZ)>.02)
     throw Error('Shop podium changed in '+chunk+' at '+index)
   const points=[]
   for(let i=0;i<b.pts.length;i+=2)points.push(new T.Vector2(b.pts[i]-x,z-b.pts[i+1]))
-  const geometry=new T.ExtrudeGeometry(new T.Shape(points),{depth:b.h,bevelEnabled:false})
+  const geometry=new T.ExtrudeGeometry(new T.Shape(points),{depth:visibleHeight,bevelEnabled:false})
   geometry.rotateX(-Math.PI/2)
   obj.add(new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x89949c})))
  }
