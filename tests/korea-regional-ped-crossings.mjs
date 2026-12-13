@@ -6,6 +6,7 @@
 //     only over crosswalk pad and pavement (mostly pad), outside the Seoul manifest
 //  2. Wednesday 18:00, 4 min: citizens cross at the signal junctions; a crossing under a light starts only while that light shows walk
 //     for its direction, and on red people stand at the kerb (none moves 0.6 m toward the far side) and some wait
+//  3. a controlled walk past the player: keep a promised greeting until the crossing is clear
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -158,5 +159,32 @@ assert.ok(waited.length >= 1 && redStand > 0, `people wait for the walk light ($
 // (waiters may shuffle apart at the kerb; none steps over 0.6 m toward the far side on red)
 assert.equal(redMove, 0, 'people stand at the kerb on red');
 console.log('[PASS] 2. wait on red, cross on green');
+
+// A short, synthetic crossing isolates the greeting from traffic and crowd steering.
+// The pedestrian must wait on red, keep walking on green, then wave on the pavement.
+const id = 'crossing-neighbour', place = npc.activeGu, journal = npc.social.journal;
+const at = Date.now() - 36 * 3600000;
+journal.apply({ type:'talk', id, place, at:at-60000 });
+journal.apply({ type:'promise', action:'offer', id, place, at });
+assert.equal(journal.apply({ type:'promise', action:'agree', id, place, at:at+1 })?.phase, 'agreed');
+const walker = {
+  npc:{ uuid:id, age:28, displayName:'민', districtShort:place }, arch:npc.crowd[0].arch, isCrowd:true,
+  x:X+1, y:0, z:Z, pts:[X+1,Z,X+3,Z,X+8,Z], vi:1, d:1, xg:1, activity:'walk',
+  spd:1.2, spd0:1.2, hs:1, hs0:1, hM:1.7, yaw:0, p:0, c:0x879cac, sw:.23,
+};
+npc.active.length = npc.crowd.length = 0;
+npc.crowd.push(walker);
+let green = false;
+npc.pedGo = () => green;
+const walk = n => { for (let k=0; k<n; k++) npc.update(1/60, st.pos, env.tod, 'clear'); };
+walk(30);
+assert.equal(walker.x, X+1, 'red light');
+green = true;
+walk(60);
+assert.ok(walker.x > X+1.6 && walker._crossWalk, 'green light starts the walk without a greeting pause');
+assert.equal(journal.recall(id).promise.wave, 0, 'the daily greeting was not spent in the road');
+walk(90);
+assert.ok(!walker._crossWalk && walker.wv > 0 && journal.recall(id).promise.wave > at, 'the greeting still happens after crossing');
+console.log('[PASS] 3. a promised greeting waits until the far pavement');
 console.log('=== KOREA REGIONAL PED CROSSINGS TESTS PASSED ===');
 process.exit(0);

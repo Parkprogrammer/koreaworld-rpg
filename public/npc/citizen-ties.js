@@ -1,3 +1,13 @@
+// Waiting for a walk signal and crossing on green are separate movement states.
+export const canStop = a => !(a.ab || a.kdT || a.xg || a._crossWalk);
+
+// Same slope allowance as the pavement approach. Planar simulations omit y.
+export function sameLevel(a,b) {
+  if (a.y == null || b.y == null) return true;
+  const rise = Math.abs(a.y - b.y);
+  return rise <= .45 || rise <= .45 + .15 * Math.hypot(a.x-b.x,a.z-b.z);
+}
+
 // IDs are from the synthetic census. A shared building does not identify a household or employer.
 export function censusTie(a, b) {
   if (a?.pop !== 'census' || b?.pop !== 'census' || a.agent === b.agent) return 0;

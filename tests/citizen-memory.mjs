@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, streetIntroduction, promiseTurn, promiseHint, streetPromise } from '../public/npc/memory-lines.js';
-import { SocialEngine } from '../public/npc/core.js';
+import { recallLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise } from '../public/npc/memory-lines.js';
+import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
 const j = citizenMemory();
 const [a,b,c,d,e] = ['Min','Jun','Sun','Yu','Ha'].map((displayName,i) => ({
@@ -88,6 +88,22 @@ const prepare = n => {
 };
 const positions=[speaker,neighbour,worker,family].map((npc,x)=>({npc,x,z:0}));
 const waiting=prepare(speaker);
+// The social tick can pick a different pair from the shortlist. Both paths,
+// including the lighter passing wave, must leave a pedestrian free to cross.
+for (const state of [{y:12},{xg:1},{_crossWalk:true},{ab:1},{kdT:2},{y:.55}]) {
+  const actors = [a,colleague,c].map((npc,x) => ({npc,x,y:0,z:0,gu:place}));
+  Object.assign(actors[1],state);
+  const target = state.y === .55 ? 1 : 2;
+  const m = prepare(a);
+  assert.equal(localPair(m,actors,place,60101,4.5)[1],actors[target]);
+  const e = new SocialEngine({journal:m}).stepSocialTick({
+    agents:actors,natural3d:1,now:5,wallNow:60101,rng:()=>0
+  }).encounters[0];
+  assert.equal(e.li,actors[target]);
+  assert.equal(stepNeighborGreeting(actors,6,1/60),1);
+  assert.equal(actors[0].grW,actors[target]);
+  assert.equal(greetingWitness(m,actors,actors[0],{x:0,y:0,z:0},60101),actors[target].npc.uuid);
+}
 assert.equal(localPair(waiting,positions,place,60102,3)[1].npc,family);
 assert.equal(localPair(waiting,positions,place,60102,2)[1].npc,worker);
 assert.equal(localPair(waiting,positions,place,60102,1)[1].npc,neighbour);
@@ -195,6 +211,31 @@ assert.equal(j.recall('p0'),undefined);
   assert.equal(line('Let’s go!',midnight+1).action,'answer');
   assert.equal(plan(line('파이팅!',midnight+1).action,midnight+1).phase,'kept');
   assert.equal(plan('answer',midnight+2),null);
+  const kept = book.snapshot();
+  assert.equal(plan('lead',midnight),null);
+  assert.equal(line('오늘도?',midnight+2,false),undefined);
+  assert.equal(line('손인사',midnight+2,true,'Jongno'),undefined);
+  assert.equal(line('오늘도 바빠요?',midnight+2),undefined);
+  assert.equal(promiseReplies(record().promise,midnight+2,'Jongno'),undefined);
+  assert.equal(plan(line('Ready?',midnight+2).action,midnight+2).style,'lead');
+  assert.equal(plan('wave',midnight+3),null);
+  book = citizenMemory(JSON.parse(JSON.stringify(book.snapshot())));
+  assert.match(streetPromise(plan('wave',midnight+TTL)),/먼저/);
+  assert.match(line('',midnight+TTL).line,/받을 차례/);
+  assert.match(line('오늘도?',midnight+TTL+1).line,/파이팅/);
+  assert.equal(plan('lead',midnight+TTL+2),null);
+  const wave = line('Wave',midnight+TTL+3);
+  assert.equal(wave.action,line('손인사',midnight+TTL+3).action);
+  assert.equal(plan(wave.action,midnight+TTL+3).style,'quiet');
+  book = citizenMemory(JSON.parse(JSON.stringify(book.snapshot())));
+  assert.equal(streetPromise(plan('wave',midnight+2*TTL)),'');
+  assert.match(line('',midnight+2*TTL).line,/손을 흔/);
+  const [resume] = promiseReplies(record().promise,midnight+2*TTL,place);
+  assert.equal(plan(line(resume,midnight+2*TTL+1).action,midnight+2*TTL+1).style,'cheer');
+  assert.match(streetPromise(plan('wave',midnight+3*TTL)),/파이팅/);
+  assert.equal(book.snapshot().people.length,1);
+  book = citizenMemory(kept);
+  assert.equal(record().promise.style,undefined);
   assert.match(streetPromise(plan('wave',midnight+4*TTL)),/파이팅/);
   assert.equal(book.active(midnight),null);
   assert.equal(book.hasLocal(place,midnight),false);
@@ -219,6 +260,14 @@ assert.equal(j.recall('p0'),undefined);
   assert.equal(book.apply({...answered,to:c.uuid}),null);
   assert.equal(book.recall(c.uuid),undefined);
   assert.equal(choose(other,neighbour),c.uuid);
+  // An unrelated introduction cannot override the first greeting, even if
+  // the player opens this person's chat from the list while still far away.
+  book.apply({type:'talk',id:d.uuid,at:midnight-60000,place,comforted:true});
+  book.apply({type:'talk',id:d.uuid,at:midnight,place,greeting:true});
+  const source = {npc:d,x:1,y:0,z:0};
+  assert.equal(localPair(book,[source,neighbour,other],place,midnight+1,4.5)[1],other);
+  assert.equal(introduceNeighbour(book,d,b,place,midnight+1),null);
+  assert.ok(introduceNeighbour(book,d,c,place,midnight+1));
   book = citizenMemory(JSON.parse(JSON.stringify(book.snapshot())));
   const witness = book.recall(to);
   assert.deepEqual(witness.cheer,{at:midnight,place});
@@ -226,6 +275,9 @@ assert.equal(j.recall('p0'),undefined);
   assert.equal(promiseTurn('',true,witness,midnight,place,false),undefined);
   assert.equal(promiseTurn('',true,witness,midnight+TTL,place,true),undefined);
   assert.match(promiseTurn('',true,witness,midnight+1,place,true).line,/덩달아/);
+  book.apply({type:'talk',id:to,place,at:midnight+1,greeting:true,deferCheer:true});
+  book = citizenMemory(JSON.parse(JSON.stringify(book.snapshot())));
+  assert.equal(promiseTurn('',true,book.recall(to),midnight+2,place,true).witness,true);
   book.apply({type:'talk',id:to,place,at:midnight+2,greeting:true});
   assert.equal(book.recall(to).cheer,undefined);
   assert.equal(book.active(midnight+3),null);
