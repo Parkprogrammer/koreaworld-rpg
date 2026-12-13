@@ -3,7 +3,7 @@
 const { THREE, GLTFLoader, lruG, mkEl, ldJ, svJ, makeGeo, getSh } = globalThis.__koopLib;
 import { buildHeadAcc, buildBackAcc, critique, improve, generate, seoulLooks } from './avatar-style.js';
 import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepCitizenMotion, restoreGrip } from './avatar-motion.js';
-import { collection, tailor, trimFor } from './collection.js';
+import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
 const { WIDTH } = LK;
 
@@ -513,14 +513,14 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     out.face = cl(raw.face, UI.faces, 1); out.brow = cl(raw.brow, UI.brows, 0); out.mouth = cl(raw.mouth, UI.mouths, 1); out.cheek = cl(raw.cheek, UI.cheeks, 1);
     const SA = AM.style.acc, hx = x => typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x);
     out.acc = {};
-    for (const [k, v] of Object.entries(raw.acc || {})) if (SA[k] && Array.isArray(v) && SA[k].items.some(it => it[0] === v[0])) out.acc[k] = [v[0], hx(v[1]) ? v[1].toLowerCase() : SA[k].items.find(it => it[0] === v[0])[2]];
+    for (const [k, v] of Object.entries(raw.acc || {})) if (Object.hasOwn(SA, k) && Array.isArray(v) && SA[k].items.some(it => it[0] === v[0])) out.acc[k] = [v[0], hx(v[1]) ? v[1].toLowerCase() : SA[k].items.find(it => it[0] === v[0])[2]];
     const ci = v => Number.isInteger(v) && v >= -2 && v <= 2 ? v : 0; out.ht = ci(raw.ht); out.hs = ci(raw.hs); out.bw = ci(raw.bw); out.bd = Number.isInteger(raw.bd) && raw.bd >= 0 && raw.bd <= 4 ? raw.bd : 0;
     if (Number.isFinite(raw.heightM) && raw.heightM >= .8 && raw.heightM <= 2.3) {
       out.heightM = raw.heightM;
       out.ht = Mx(-2, Mn(2, Mr((LK.heightScale(out) - 1) / .04)));
     }
     out.fs = Number.isInteger(raw.fs) && raw.fs >= 0 && raw.fs < AM.style.faceShape.length ? raw.fs : 1; out.ns = Number.isInteger(raw.ns) && raw.ns >= 0 && raw.ns < AM.style.noseShape.length ? raw.ns : 1;
-    for (const k of COLORS) { const x = raw.colors?.[k] ?? (raw.preset && base.id === raw.preset ? base.colors?.[k] : null); if (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)) out.colors[k] = x.toLowerCase(); }
+    for (const k of COLORS) { const x = raw.colors?.[k] ?? (raw.version !== 2 && raw.preset && base.id === raw.preset ? base.colors?.[k] : null); if (typeof x === 'string' && /^#[0-9a-f]{6}$/i.test(x)) out.colors[k] = x.toLowerCase(); }
     return out;
   }
 
@@ -547,6 +547,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           v.fromBufferAttribute(pos, ix ? ix.getX(k) : k); if (M) v.applyMatrix4(M); v.sub(mid);
           const X = v.dot(s.rt) / s.d, Y = v.dot(s.u) / s.d, Z = v.dot(s.f) / s.d;
           if (sk) { e.sx0 = Mn(e.sx0, X); e.sx1 = Mx(e.sx1, X); e.sz0 = Mn(e.sz0, Z); e.sz1 = Mx(e.sz1, Z); }
+          // Only hair beside the ear can push out the pads. Keep bangs,
+          // ponytails and the wider crown out of this local measurement.
+          if (!sk && Y > -.74 && Y < .04 && Z > -1.42 && Z < -.44) e.ear = Mx(e.ear || 0, Ma(X));
           if (Y > .3 && pts.length < 4500) pts.push(X, Y, Z);
           if (Y > -.3) { e.x0 = Mn(e.x0, X); e.x1 = Mx(e.x1, X); e.y1 = Mx(e.y1, Y); e.z0 = Mn(e.z0, Z); e.z1 = Mx(e.z1, Z); }
         }
@@ -841,7 +844,19 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const g = Mx(0, GL.indexOf(p.acc?.glasses?.[0] || null)), bd = Mn(4, Mx(0, p.bd | 0));
     return 'v' + B36[(p.body === 'f' ? 5 : 0) + Mn(4, Mx(0, (p.bw | 0) + 2))] + PARTS.map(s => B36[Mn(35, Mx(0, slotIds(s).indexOf(p[s])))]).join('') + ['skin', 'hair', 'top', 'bottom'].map(k => cq(p.colors?.[k])).join('') + B36[Mn(35, Mx(0, p.face | 0))] + B36[g * 5 + bd];
   }
+  // Publish runs every frame. Repack only after wear replaces the profile.
+  let sentProfile, sentToken;
+  function onlineToken() {
+    if (!prof) return '';
+    if (prof !== sentProfile) {
+      sentToken = collectionToken(prof, cq) || tok(prof);
+      sentProfile = prof;
+    }
+    return sentToken;
+  }
   function untok(t) {
+    if (typeof t !== 'string') return null;
+    if (t[0] === 'w' && order.length) return readCollectionToken(t, dq);
     if (!/^v[0-9a-z]{15}$/.test(t || '') || !order.length) return null;
     const i = k => B36.indexOf(t[k]), bb = i(1), p = { body: bb >= 5 ? 'f' : 'm', bw: bb % 5 - 2, colors: {}, acc: {} };
     PARTS.forEach((s, k) => { const L = slotIds(s); p[s] = L[i(2 + k)] ?? L[0]; });
@@ -1047,11 +1062,16 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       const legacy = irisAliases.includes(draft.face);
       const iris = legacy ? '#' + UI.eyeCfg[draft.face].iris.toString(16).padStart(6, '0') : null;
       const shape = legacy ? 1 : draft.face;
+      const palette = irisAliases.map(i => '#' + UI.eyeCfg[i].iris.toString(16).padStart(6, '0'));
+      const selectEyes = (face, color) => {
+        const alias = face === 1 && irisAliases[palette.indexOf(color)];
+        setD({ ...draft, face: alias || face, irisColor: alias ? null : color });
+      };
       const eyes = mk('div', 'aw-gallery aw-eyes');
       eyes.setAttribute('role', 'group');
       eyes.setAttribute('aria-label', '눈매');
       for (const face of eyeChoices) {
-        const card = btn('aw-cover', UI.faces[face], eyes, shape === face, () => setD({ ...draft, face, irisColor: draft.irisColor || iris }));
+        const card = btn('aw-cover', UI.faces[face], eyes, shape === face, () => { if (shape !== face) selectEyes(face, draft.irisColor || iris); });
         thumbnail(card, eyeChoices.indexOf(face), 5, 4);
       }
       if (shape) {
@@ -1062,13 +1082,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         adjust('eyeTilt', '눈꼬리');
         if (UI.eyeCfg[shape] || shape === 6) {
           adjust('irisSize', '홍채 크기');
-          const palette = irisAliases.map(i => '#' + UI.eyeCfg[i].iris.toString(16).padStart(6, '0'));
           swRow('눈동자 색', draft.irisColor || iris, [...palette, '#a36a38', '#6d4932', '#787f99', '#9565ae'],
-            irisColor => {
-              // Retain the original three colour IDs in shared looks when possible.
-              const alias = shape === 1 && irisAliases[palette.indexOf(irisColor)];
-              setD({ ...draft, face: alias || shape, irisColor: alias ? null : irisColor });
-            }, true);
+            irisColor => selectEyes(shape, irisColor), true);
         }
         btn(AVC[2], '눈 설정 초기화', bodyEl, null, () => setD({ ...draft, ...eyeSettings({}), face: shape }));
       }
@@ -1440,7 +1455,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     get parts() { return order.map(id => { const p = parts.get(id); return { id, body: p.body, slot: p.slot, label: lbl(p) }; }); },
     get clip() { return act?.cl || null; },
     setShadowCast(v) { shCast = !!v; for (const x of act?.pc || []) x.m.castShadow = shCast; },
-    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: () => motion.sit(),
+    ensureReady, apply, makeDouble, toggleWardrobe, wave: () => { waveT = 1.6; }, encode, tok, onlineToken, untok, update, set motion(v) { motion.force = v; }, critiqueMotion: () => motion.critique(act), critiqueFace: () => act?.fm?.userData.face?.gap() ?? null, blinkNow() { bl.p = -1; bl.t = 0; bl.n = 1; }, get fidgets() { return motion.fidgets; }, sit: () => motion.sit(),
     dispose() {
       closeW(true); dispInst(act); act = null;
       for (const l of hairC.values()) for (const it of l) it.geo.dispose(); hairC.clear();

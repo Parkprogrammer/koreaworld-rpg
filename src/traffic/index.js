@@ -248,6 +248,7 @@ export function viaductEdges(s, id = -1) {
 // 횡가속도 2 m/s²를 가정한 추정 속도, 최대 30 km/h.
 const ringSpeed = e => Mmin(8.33, Msqrt(2 * e.ring));
 export function turnOf(e, n) {
+  if (e.slipRight != null && n?.id === e.slipRight) return 2;
   if (e.ring && n) return n.ring ? 0 : 2;
   const r = n ? n.dx0 * -e.dz1 + n.dz0 * e.dx1 : 0;
   return r > 0.4 ? 2 : r < -0.4 || (e.u >= 0 && n?.v === e.u) ? 1 : 0;
@@ -429,6 +430,19 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW) {
     // 신호 하나를 공유하는 짧은 분기 안에 정차 차량이 나타나면 직진 차로를 막는다.
     if (c.ow && c.L < c.w * 1.5 && sn > .8 && nodes[e.v][3].length > 1) c.forkFrom = e.id;
     if (e.sep) {
+      // 서울대입구 동쪽처럼 시작 각도가 작은 우회전 전용 분기다.
+      // 본선과 거의 나란해도 출구가 오른쪽으로 휘면 진입 전부터 끝 차로를 쓴다.
+      if (e.w >= 14 && c.ow && c.w < e.w && c.L < 90 && d > .91 && sn > .1 && sn <= .4 &&
+          e.dx1 * c.dz1 - e.dz1 * c.dx1 > .45 && nodes[e.v][3].length === 2) {
+        const ids = nodes[e.v][3], main = edges[ids[0] === id ? ids[1] : ids[0]];
+        if (main.sep && e.dx1 * main.dx0 + e.dz1 * main.dz0 > .99) {
+          e.slipRight = id;
+          // 바로 옆의 진출로까지 하나의 넓은 차도로 측정되는 짧은 본선이다.
+          // 분리 폭이 반폭에도 못 미치면 두 도로가 겹치는 쪽에서 진출로 반폭의
+          // 절반(추정)을 비워 대기 중인 버스의 뒤쪽이 진출 차로를 가리지 않게 한다.
+          if (main.sep < main.w * .5 && main.L < c.L) main.slipLimit = main.w * .5 - c.w * .25;
+        }
+      }
       // 두 축이 30도 이내로 나란히 붙는 구간에 한정한다(추정).
       // 일반 교차로까지 좁히면 광화문처럼 대기 줄이 교차로를 막는다.
       if (!c.ow && !c.sep && !c.ys && d < -0.866 && sn < -0.18) e.forkEnd = Mmin(e.forkEnd ?? 1, -sn);
@@ -1435,7 +1449,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // s(간선 위 거리)를 주면 그 지점의 실제 차도 폭, 없으면 간선 대표값. 양방향 도로는 지도 선과 그려진 차도 중심이
   // 어긋난 곳이 있어 실제 양쪽 보도 사이 가운데를 중앙선으로 본다.
   // 짝 없는 일방로는 청크 도로선(차도 중심)과 3m 안에서 맞춘 선이라 오른쪽도 w/2+1m를 넘지 않는다(합류부 옆 램프까지 재는 것 방지).
-  const laneRight = (e, s) => Mmin(e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
+  const laneRight = (e, s) => Mmin(e.slipLimit ?? 1e9, e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
   const laneLeft = (e, s) => (s >= 0 && e.clA ? curbAt(e.clA, e, s) : e.cl || e.w * 0.5);
   const laneSpan = (e, s, L = laneLeft(e, s)) => {
     if (e.ys) return -e.w * 0.5;
@@ -1459,17 +1473,22 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   };
   // 다음 간선 차로: 직진은 타던 차로를 이어 가고(새로 나타날 때만 무작위), 회전 직후는 돈 쪽 가장자리 차로.
   const _lp = new Float64Array(8);
-  const laneP = (ag, e, s, lane) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); const l = laneOffset(e, lane, ag.wid, s); _lp[6] = _lp[0] - _lp[3] * l; _lp[7] = _lp[1] + _lp[2] * l; };
+  const laneP = (ag, e, s, lane, l = laneOffset(e, lane, ag.wid, s)) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); _lp[6] = _lp[0] - _lp[3] * l; _lp[7] = _lp[1] + _lp[2] * l; };
   // 넓은 일방도로 자체가 왼쪽으로 꺾이면 모든 차량을 안쪽 한 차로로 모으지 않는다.
   const wideLeft = (e, n) => e.ow && n.ow && e.w >= 16 && n.w >= 16 && nodes[e.v][3].length === 1 &&
     e.dx1 * n.dx0 + e.dz1 * n.dz0 < .25;
+  // 폭이 비슷한 일방도로가 오른쪽으로 굽는 곳은 출구가 하나뿐이다.
+  // 차량을 모두 끝 차로로 보내면 옆 차로의 차체를 가로지른다.
+  const rightBend = (e, n) => e.ow && (n.ow || n.sep) && e.w >= 10 && n.w >= 10 &&
+    (n.ow ? e.w === n.w : Mabs(e.w - n.w) <= 1.5) && !e.ring && !n.ring && nodes[e.v][3].length === 1 &&
+    e.dx1 * n.dx0 + e.dz1 * n.dz0 > -.25 && e.dx1 * n.dz0 - e.dz1 * n.dx0 > .45;
   function pickLane(ag, e, keep, from = ag.edge) {
     const n = laneCount(e);
     if (n === 1) return 0;
     // 사이렌을 켜도 폭이 같은 일방통행 본선이 분리도로로 이어지는 순간에 차로를 건너뛰지 않는다.
     if (ag.sr && keep && !ag.turn && from.ow && e.sep && from.w === e.w && from.dx1 * e.dx0 + from.dz1 * e.dz0 > .99 && ag.lane < n) return ag.lane;
     if (ag.pursuit || ag.sr) return 0;
-    if (keep && ag.turn === 1 && wideLeft(from, e)) return Mmin(n - 1, ag.lane);
+    if (keep && (ag.turn === 1 && wideLeft(from, e) || ag.turn === 2 && rightBend(from, e))) return Mmin(n - 1, ag.lane);
     if (keep && ag.turn) return ag.turn === 2 ? n - 1 : 0;
     if (ag.isBus || ag.kind === 'truck' || ag.fz || ag.kind === 'delivery') return n - 1;
     if (keep) return Mmin(n - 1, ag.lane);
@@ -2076,7 +2095,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           // 둘 다 밖이면 만나는 점에 먼저 닿는 차, 같으면 번호 작은 차. 우선이면 무시, 아니면 그 점 앞에서 선다.
           if (crossing) along = Mmax(0.31, Mmin(along, ag.edge.L - m[0] - ag.edge.sr * 0.85 + o.ref.len * 0.5 + 0.6));
           else if (leaving) along = Mmax(0.31, along - 1);
-          else if (dot < 0.92 && Mabs(cr) > 0.3) {
+          // 같은 차로에서 먼저 굽은 길에 들어간 차는 옆에서 끼어드는 차가 아니다.
+          // 앞차가 회전 중이어도 차간 거리를 지킨다.
+          else if (o.ref.cv && ag.lane === o.ref.lane && ag.nx?.sep && rightBend(ag.edge, ag.nx) &&
+              (o.ref.edge === ag.edge && o.ref.nx === ag.nx && om[0] > m[0] || o.ref.edge === ag.nx)) {
+            along = Mmin(along, (o.ref.edge === ag.edge ? 0 : ag.edge.L) + om[0] - m[0]);
+          } else if (dot < 0.92 && Mabs(cr) > 0.3) {
             const a = (dx * oz - dz * ox) / cr, b = (dx * tz - dz * tx) / cr, bt = ag.bt ?? 1e9, obt = o.ref.bt ?? 1e9;
             if (b < -o.ref.len * 0.5 - ag.wid || a > look + 4 || a < -ag.len) continue;
             const ta = a / Mmax(m[1], 1), tb = b / Mmax(om[1], 1);
@@ -2298,7 +2322,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       ag.otT = o && !ag.turn && n > 1 && rem > 50 && o.lane === ag.lane && (om[2] > 0 || om[1] > 1 && om[1] < ag.maxSpeed * 0.55) ? ag.otT + dt : Mmax(0, ag.otT - dt * 0.5);
       if (ag.otT > 2 && ag.otE !== e) ag.otE = e, ag.otL = ag.lane > 0 ? ag.lane - 1 : ag.lane + 1, ag.otT = 0;
       if (ag.otE === e && (ag.turn || ag.lane === ag.otL || rem < 30)) ag.otE = null;
-      let want = y || ag.hl?.a ? n - 1 : ag.turn === 2 ? n - 1 : ag.turn === 1 ? (ag.nx && wideLeft(e, ag.nx) ? ag.lane : 0) : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : ag.lane;
+      // 분리도로 합류는 먼저 오른쪽 빈틈을 찾고, 진입 때까지 확보한 차로를 유지한다.
+      const follow = ag.nx && (ag.turn === 1 && wideLeft(e, ag.nx) || ag.turn === 2 && ag.nx.ow && rightBend(e, ag.nx));
+      let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : ag.lane;
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
       if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) { ag.sig = want > ag.lane ? 2 : 1; if ((ag.sigT += dt) > 1.2 && laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) ag.lane += want > ag.lane ? 1 : -1, ag.sigT = 0; }
@@ -2309,6 +2335,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (!ag.pursuit) {
       // 이 간선 끝의 신호, 또는 짧은 간선이라 정지선이 다음 간선(30m 안 짧은 간선 뒤면 그다음 간선)에 걸린 신호
       for (let pass = 0; pass < 3; pass++) { const x = pass ? (rem < 60 ? pass > 1 ? ag.nx && ag.n2 : ag.nx : null) : e, base = pass ? e.L + (pass > 1 && x ? ag.nx.L : 0) : 0; if (x && x.el >= 0 && !inBox(x)) {
+        // 정지선을 통과한 뒤 같은 교차로 안의 짧은 연결로에 중복된 신호로 다시 세우지 않는다.
+        // 다음 교차로, 또는 아직 정지선을 지나지 않은 차량은 계속 검사한다.
+        if (pass && e.sep && x.sep && x.el === e.el && ag.bx === e.el && x.L <= Mmax(26, lights[x.el][7] + 10)) continue;
         const d = base + x.L - stopRem(x) - m[0] - hl, sp0 = sp;
         if (!base && d < 0 && ag.bx !== x.el) { ag.bx = x.el; ag.bt = simTime + ag.slot * 1e-4; }
         // 정차 완료는 이 간선을 떠날 때까지 유지한다. 출발 직후 속도가 올라도 다시 1.5초씩 멈추지 않는다.
@@ -2383,11 +2412,13 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (near && !e.cr) curbOf(e);
     // 버스는 정류장 40m 앞부터 연석 쪽으로 붙어 선다.
     const sK = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0, l0 = sK > 0 && m[0] > sK - 40 && m[0] < sK + 8 || ag.kb > simTime || ag.hl && ag.hl.s - m[0] < 40 ? Mmin(laneRight(e, m[0] - ag.len * 0.5), laneRight(e, m[0]), laneRight(e, m[0] + ag.len * 0.5)) - ag.wid * 0.5 - 0.3 : laneOffset(e, ag.lane, ag.wid, m[0]), lt = ag.swT > 0 ? Mmin(l0, Mmax(laneMin(e, ag.wid, m[0]), l0 - 2.8)) : l0;
+    // 합류 직전까지 차로를 옮기고 있다면 횡속도를 제한하고 현재 위치에서 회전을 시작한다.
+    const merging = ag.turn === 2 && ag.nx?.sep && rightBend(e, ag.nx);
     const lo0 = ag.lo;
     // 승객에게 접근하는 택시는 목표 차로가 멀어도 아래의 횡속도 제한으로만 옮긴다.
     if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) ag.lo = lt;
     // 호출 종료 후 3초 동안에도 횡속도 제한을 유지한다.
-    else if (!ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
+    else if (!merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
     if (dt) { const r = dt * (ag.swT > 0 ? 1.2 : Mmin(1.8, 0.3 + m[1] * 0.35)); ag.lo += Mmax(-r, Mmin(r, lt - ag.lo)); }
     { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
     let tx = _sampleOut[2], tz = _sampleOut[3];
@@ -2402,10 +2433,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // 차로를 바꾸는 순간 뒤차 쪽으로 건너뛰지 않도록 회전 구간을 늘린다.
       const tight = dot <= -.5 && dot > -.8 && e.ow && n.sep && ag.turn === 2 && !e.ring && !n.ring && e.L >= 40 && n.L >= 40;
       // 거의 직진이어도 분리도로에서 양방향 도로로 나가면 차로 중심이 옆으로 이동한다.
-      const join = dot >= .97 && e.forkEnd && !n.ow && !n.sep && ag.lane > 0;
+      const join = dot >= .97 && (e.forkEnd && !n.ow && !n.sep && ag.lane > 0 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
       const R = Mmin(tight || ag.turn === 1 && wideLeft(e, n) ? 18 : 9, e.L * 0.45, n.L * 0.45);
       if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane); const ax = _lp[6], az = _lp[7];
+        laneP(ag, e, e.L - R, ag.lane, merging ? lo : undefined); const ax = _lp[6], az = _lp[7];
         laneP(ag, n, R, pickLane(ag, n, 1)); const qx = _lp[6], qz = _lp[7], det = e.dx1 * n.dz0 - e.dz1 * n.dx0;
         const u = Mabs(det) > 0.05 ? ((qx - ax) * n.dz0 - (qz - az) * n.dx0) / det : -1, ok = !join && u > 0 && u < 3 * R;
         ag.cv = [ax, az, ok ? ax + e.dx1 * u : (ax + qx) / 2, ok ? az + e.dz1 * u : (az + qz) / 2, qx, qz, R, 0];
@@ -2876,6 +2907,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     next: e => (AG.motion[5] = st?.car?.pos?.y || 0, chooseNextEdge(AG, e)), turnOf, laneCount, sample: sampleEdgeAt, inBox, stopRem,
     laneOff: (e, l, w, s) => (e.cr || e.ys || curbOf(e), laneOffset(e, l, w, s)),
     sig: (L, ea) => signalPhaseState(L, simTime, ea, _sigOut).veh,
+    crossClear: (L, ea) => signalPhaseState(L, simTime, 1 - ea, _sigOut).veh === SIGNAL_VEH.RED && !_sigOut.ped && !phaseFlash,
     obs: (x, z, r, f) => {
       for (let i = Mfloor((x - r) / OB); i <= Mfloor((x + r) / OB); i++) for (let j = Mfloor((z - r) / OB); j <= Mfloor((z + r) / OB); j++) for (const o of obGrid.get(obKey(i, j)) || []) f(o);
       // 골목,갓길 주차 차량(장애물 격자에 없다)도 멈춘 차로 본다

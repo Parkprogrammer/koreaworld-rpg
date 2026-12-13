@@ -6,7 +6,7 @@ import * as THREE from 'three';
 import { setFleetSpecs } from '../src/fleet/specs.js';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack as loadFleetTrafficPack } from '../src/fleet/models.js';
-import { createTrafficManager } from '../src/traffic/index.js';
+import { createTrafficManager, turnOf } from '../src/traffic/index.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import '../scripts/lib/world-static.mjs';
@@ -443,6 +443,95 @@ try {
     console.log('Seongsu ambulance', {spacing,jump});
     assert.ok(patrol.active && medic.active && medic.sr && patrol.edge===divided && medic.edge===divided);
     assert.ok(patrol.lane===0 && medic.lane===2 && spacing>=0 && jump<.65);
+
+    // 홍대입구의 버스와 SUV, 건대입구의 세 차가 나란히 같은 출구로 돈다.
+    // 모든 차를 끝 차로로 보내면 안쪽 차의 회전 궤적이 바깥쪽 차를 관통한다.
+    for (const name of ['홍대입구','건대입구']) {
+      const hong=name==='홍대입구', stop=manifest.places.find(q=>q.name===name);
+      st.pos.set(stop.x,0,stop.z);
+      loadSpot(st.pos.x,st.pos.z);
+      traffic.onTeleport(st.pos);
+      for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+      const start=hong?road(-4560,832,-4575,863):road(8194,2884,8172,2941);
+      const end=hong?road(-4575,863,-4610,891):road(8172,2941,8156,2934);
+      const rows=hong?[
+        ['blueBus',3,2,3.10,[23.98,3.79,0,5,-4573.23,0,852.24,-.44,.90]],
+        ['suv',1,1,-.43,[19.63,13.44,0,5,-4568.17,0,849.85,-.44,.90]],
+      ]:[
+        ['suv_mid',4,1,-1.65625,[50.65,7.87,0,5,8177.31,0,2931.85,-.36,.933],310.2004],
+        ['sedan',3,2,1.90625,[48.50,8.43,0,5,8174.76,0,2928.56,-.36,.933],310.8003],
+        ['taxi',6,3,5.46875,[48.01,4.92,0,5,8171.61,0,2926.82,-.36,.933],310.6339],
+      ];
+      const turning=rows.map(([kind,slot,lane,lo,motion,bt])=>{
+        const q=place(kind,slot,start,end,lane,lo,2,motion);
+        if (bt!=null) { q.bx=start.el; q.bt=bt; }
+        return q;
+      });
+      const passed=new Set();
+      let minGap=Infinity, maxStep=0, off=0;
+      for (let k=0;k<180 && passed.size<turning.length;k++) {
+        const prev=turning.map(q=>[q.motion[4],q.motion[6]]);
+        traffic.setSimTime((hong?150:300)+((hong?161:341)+k)/30);
+        traffic.update(1/30,st.pos,null);
+        for (const [i,q] of turning.entries()) {
+          assert.ok(q.active);
+          const m=q.motion;
+          maxStep=Math.max(maxStep,Math.hypot(m[4]-prev[i][0],m[6]-prev[i][1]));
+          off+=outsideCorners(q);
+          for (let j=0;j<i;j++) minGap=Math.min(minGap,measure(q,turning[j]));
+          if (q.edge===end && !passed.has(q)) {
+            assert.equal(q.lane,rows[i][2]);
+            passed.add(q);
+          }
+        }
+      }
+      console.log(name, {minGap,maxStep,off,passed:passed.size});
+      assert.ok(minGap>=0 && maxStep<.8 && off===0 && passed.size===turning.length);
+    }
+
+    // 서울대입구 서쪽 직진. 같은 신호가 붙은 짧은 연결로의 정지선은
+    // 첫 정지선 뒤에 있다. 진입 전에는 적색에 서고 진입한 차는 빠져나간다.
+    const snu=manifest.places.find(q=>q.name==='서울대입구');
+    st.pos.set(snu.x,0,snu.z);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    const westIn=road(-2272,9458,-2232,9469), link=road(-2232,9469,-2224,9472), eastOut=road(-2224,9472,-2198,9481);
+    assert.ok(westIn.el>=0 && westIn.el===link.el);
+    for (const entered of [false,true]) {
+      const car=place('suv_mid',0,westIn,link,2,1.95,0,entered?
+        [32.6,3.72,0,5,-2241,0,9470,.9648,.2652]:[14,6,0,5,-2259,0,9464,.9648,.2652]);
+      car.n2e=link;
+      car.n2=eastOut;
+      if (entered) { car.bx=westIn.el; car.bt=190.5; }
+      for (let k=0;k<150 && car.edge!==eastOut;k++) {
+        traffic.setSimTime(210+k/30);
+        traffic.update(1/30,st.pos,null);
+      }
+      console.log('SNU west', {entered,edge:car.edge.id,s:car.motion[0],speed:car.motion[1]});
+      assert.ok(car.active);
+      if (entered) assert.ok(car.edge===eastOut);
+      else assert.ok(car.edge===westIn && car.motion[0]>20 && car.motion[0]<28 && car.motion[1]<.3);
+      car.active=false;
+    }
+
+    // 동쪽에서 진입한 택시가 완만한 우회전 분기를 직진으로 오인하면
+    // 1차로에서 빠지면서 본선에 대기 중인 다른 택시를 가로지른다.
+    const eastIn=road(-1961,9579,-2174,9474), slip=road(-2174,9474,-2207,9427);
+    const westbound=road(-2174,9474,-2219,9455), nextWest=road(-2219,9455,-2227,9453);
+    const queued=place('taxi',5,westbound,nextWest,2,6.80,0,[2.90,10.83,0,5,-2174.03,0,9466.61,-.92,-.39]);
+    const leaving=place('taxi',9,eastIn,slip,0,-5.34,turnOf(eastIn,slip),[92.24,16.3,0,5,-2046.09,0,9543.01,-.90,-.44]);
+    let smallest=Infinity, entryStep=0;
+    for (let k=0;k<348;k++) {
+      const m=leaving.motion, x=m[4],z=m[6];
+      traffic.setSimTime(114+k/30);
+      traffic.update(1/30,st.pos,null);
+      smallest=Math.min(smallest,measure(leaving,queued));
+      if (leaving.edge===slip && m[0]<12) entryStep=Math.max(entryStep,Math.hypot(x-m[4],z-m[6]));
+    }
+    console.log('SNU east', {smallest,entryStep,progress:leaving.motion[0]});
+    assert.ok(queued.active && queued.edge===westbound && queued.motion[1]<.3);
+    assert.ok(leaving.active && leaving.edge===slip && leaving.motion[0]>35 && smallest>=0 && entryStep<.9);
   }
 } finally {
   globalThis.fetch = origFetch;

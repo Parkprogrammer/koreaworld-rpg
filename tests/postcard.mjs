@@ -64,12 +64,29 @@ const toasts = [];
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast: m => toasts.push(m), toXZ, G });
 assert.equal(kds.length, 0, 'no key listener away from a spot');
-poll();
+// 두류공원은 연날리기 장소이기도 하다. CI 실행 시각에 상관없이 엽서만 가능한 새벽과 두 키가 함께 쓰이는 낮을 모두 확인한다.
+const pollAtKst = (hour, minute = 0) => {
+  const clock = Date.now;
+  Date.now = () => Date.UTC(2026, 11, 12, hour - 9, minute);
+  try { poll(); } finally { Date.now = clock; }
+};
+pollAtKst(6, 59);
 const kd = kds.find(([f, cap]) => cap === true && /KeyP/.test(String(f)))?.[0];
 assert.ok(kd && kds.length === 1, 'Shift+P listener (capture phase) only while at a photo spot or summit');
 const key = (code, o = {}) => { const e = { code, shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, prevented: 0, stopped: 0, preventDefault() { e.prevented++; }, stopImmediatePropagation() { e.stopped++; }, ...o }; kd(e); return e; };
 // 폴: 사진 명소에 오면 알림 한 번
-assert.ok(toasts.includes('📮 두류공원: Shift+P 엽서 저장')); const nT = toasts.length; poll(); assert.equal(toasts.length, nT, 'hint once');
+assert.ok(toasts.includes('📮 두류공원: Shift+P 엽서 저장')); const nT = toasts.length; pollAtKst(6, 59); assert.equal(toasts.length, nT, 'hint once');
+// 오전 7시부터 연날리기 키가 추가돼도 엽서 키는 중복 등록되거나 다른 활동에 가로채이지 않는다.
+pollAtKst(7);
+assert.equal(kds.length, 2, 'postcard and kite shortcuts coexist during the day');
+const kiteKd = kds.find(([f]) => f !== kd)?.[0];
+assert.ok(kiteKd && kds.some(([f, cap]) => f === kd && cap === true));
+const claims = code => [...globalThis.__keyClaims].some(f => f({ type: 'keydown', code, shiftKey: true }));
+assert.ok(claims('KeyN') && !claims('KeyP'), 'kite claims Shift+N only');
+kiteKd({ type: 'keydown', code: 'KeyP', shiftKey: true, preventDefault: () => assert.fail('kite intercepted Shift+P') });
+pollAtKst(17, 59);
+assert.equal(kds.length, 2, 'polling does not duplicate either shortcut');
+assert.equal(toasts.length, nT, 'no duplicate postcard hint when the kite shortcut appears');
 // 다른 키는 그대로
 for (const e of [key('KeyP'), key('KeyP', { shiftKey: true, ctrlKey: true }), key('KeyO', { shiftKey: true })]) assert.equal(e.stopped, 0);
 st.mode = 'drive'; assert.equal(key('KeyP', { shiftKey: true }).stopped, 0, 'driving: Shift+P stays the car neon (carjack)'); st.mode = 'walk';
@@ -85,8 +102,11 @@ assert.ok(pcalls.some(c => c[0] === 'fillText' && c[1] === '📸 두류공원') 
 assert.equal(toasts.at(-1), '📮 엽서 저장: 두류공원');
 assert.equal(JSON.parse(mem.get('koreaCityStamps')).post['p:대구/두류공원'] ?? Object.values(JSON.parse(mem.get('koreaCityStamps')).post)[0], 1);
 assert.equal(key('KeyP', { shiftKey: true, repeat: true }).stopped, 1); assert.equal(anchors.length, 1, 'held key: no repeat');
-// 아무 곳도 아니면 안내만
-st.pos.x += 5000; poll(); assert.equal(kds.length, 0, 'listener removed after leaving');
+// 저녁에는 연날리기만 끝나고 사진 장소를 벗어나야 엽서 키도 사라진다.
+pollAtKst(18);
+assert.deepEqual(kds, [[kd, true]], 'only the original postcard listener remains at dusk');
+assert.ok(!claims('KeyN'), 'kite key released');
+st.pos.x += 5000; pollAtKst(18); assert.equal(kds.length, 0, 'listener removed after leaving');
 cd.makePostcard();
 assert.equal(toasts.at(-1), '📮 엽서는 사진 명소나 정상 전망 꼭대기에서 Shift+P'); assert.equal(anchors.length, 1);
 // 정상 전망 꼭대기(한라산, 구운 둘레 높이로): 🏔️

@@ -47,7 +47,8 @@ try {
       const data = async name => (await fetch('data/' + name + '.json')).json();
       const sh = await data('streamer-shaders');
       globalThis.__koopLib = {
-        THREE: T, GLTFLoader, getSh: () => sh, lruG: (m, k) => m.get(k), ldJ: (key, fallback) => fallback, svJ() {},
+        THREE: T, GLTFLoader, getSh: () => sh, lruG: (m, k) => m.get(k), ldJ: (key, fallback) => JSON.parse(localStorage.getItem(key)) ?? fallback,
+        svJ(key, value) { localStorage.setItem(key, JSON.stringify(value)); },
         mkEl(t, o, p) { const e = Object.assign(document.createElement(t), o); p?.appendChild(e); return e; },
         makeGeo(pk) {
           const g = new T.BufferGeometry();
@@ -242,6 +243,18 @@ try {
     const [undo, redo] = document.querySelectorAll('.aw-history');
     if (await edit(undo) !== initial || await edit(redo) !== changed) throw Error('outfit history');
     for (let i = 0; i < looks.length; i++) await edit(document.querySelectorAll('.aw-gallery .aw-cover')[i]);
+    await mgr.apply({ ...mgr.profile, face: 12, irisColor: null, eyeGap: 2 }, false);
+    document.querySelectorAll('.aw-tab')[1].click();
+    const eyeCard = i => document.querySelectorAll('.aw-eyes .aw-cover')[i];
+    await edit(eyeCard(0));
+    if (mgr.profile.face !== 12) throw Error('active eye lost blue iris');
+    await edit(eyeCard(1)); await edit(eyeCard(0));
+    if (mgr.profile.face !== 12 || mgr.profile.eyeGap !== 2) throw Error('legacy eye colour or gap lost');
+    document.querySelector('.aw-tab').click();
+    const saved = JSON.stringify(mgr.profile);
+    document.querySelector('.aw-save').click();
+    await edit(document.querySelector('.aw-gallery .aw-cover'));
+    if (await edit(document.querySelector('.aw-look button')) !== saved) throw Error('saved look changed');
     document.querySelector('.aw-palette[aria-pressed="false"]').click();
     while (mgr.status === 'loading') await new Promise(requestAnimationFrame);
     checkStudio();

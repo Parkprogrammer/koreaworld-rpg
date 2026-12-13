@@ -1,3 +1,4 @@
+import { hourSeconds } from './daily-life.js';
 // 시민의 의지 (번들 밖 모듈, npc-life.js가 자동 생활에서 쓴다)
 //   무엇을 할지: 효용 기반 욕구 AI(needs-based utility AI, Mark 2009)에 하루 계획(routines.json, Generative Agents식 계획)과
 //   성격 5요인(psyche.js b5 z점수)을 얹는다. 몇 초마다 할 일 후보에 점수를 매겨 가장 높은 것을 고르고,
@@ -78,7 +79,7 @@ export function createPace(g, secondsPerHour) {
       return change(true);
     }
     const walk = route.remaining / (1.4 * (st.walkMul || 1));
-    const slack = (c.b[1] - c.h) * secondsPerHour - walk;
+    const slack = (c.b[1] - c.h) * hourSeconds(secondsPerHour) - walk;
     const limit = harsh ? -8 : 4;
     if (running) return change(held < 3 || (energy >= (harsh ? 40 : 30) && (exercise || slack < limit + 14)));
     return change(held >= 1.5 && route.remaining >= 17 && effort < 3 + energy * .09 &&
@@ -88,14 +89,14 @@ export function createPace(g, secondsPerHour) {
 
 export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () => [], secondsPerHour = 3600 }) {
   const [O, C, E, , N] = b5, uuid = n.uuid, seen = new Map(); // 오늘 들른 가게 (x,z 키 -> 게임 시각)
-  let cur = null, lastH = -1;
+  let cur = null, lastH = -1, scale = secondsPerHour;
   const kc = new Map(); // 오늘 간 가게 종류 횟수
   const aff = k => (jit(uuid, 'k' + k) - .5) * .5 + (k === 'kara' || k === 'pc' ? .2 * E : 0) + (k === 'book' || k === 'cinema' || k === 'photo' ? .2 * O : 0) + (k === 'conv' ? .1 * N : 0);
   // 월급날(25일)까지 남은 날 (한국 시각). 하루 몫 = 지갑 / 남은 날
   const daysToPay = () => { const d = new Date(Date.now() + 9 * 3600e3).getUTCDate(); return d < 25 ? 25 - d : 25 + 30 - d; };
   // 일과 예측만 돌릴 때는 실제 시간, npc-life는 게임 시계(한 시간에 90초)를 전달한다.
   // 보도 우회(추정 15%)와 실제 걷기 배율을 반영하고 입구 반경은 걷는 거리에서 뺀다.
-  const walkH = (d, r = 4.5) => max(0, d - r) * 1.15 / (g.st?.bike ? 6.5 : 1.4 * (g.st?.walkMul || 1)) / secondsPerHour;
+  const walkH = (d, r = 4.5) => max(0, d - r) * 1.15 / (g.st?.bike ? 6.5 : 1.4 * (g.st?.walkMul || 1)) / scale;
   const blocked = new Map();
   const unavailable = key => (blocked.get(key) || 0) > performance.now();
   const failed = q => {
@@ -168,6 +169,7 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
    * 돌려줌: { k(종류), u(점수), why(이유 문구 키), t:{x,z,r}, do(도착 뒤 할 일) } 또는 null
    */
   function choose(c, s) {
+    scale = hourSeconds(secondsPerHour); // 후보 가게마다 시간을 다시 묻지 않는다.
     const { b, h } = c, p = s.p, act = b[2], obA = OBLIG.test(act), ob = obA && !c.done, late = max(0, min(1, (h - b[0]) / max(.25, b[1] - b[0]))), cand = [];
     if (h < lastH - 12) { seen.clear(); kc.clear(); } lastH = h; // 새 날
     if (c.sleeping) {

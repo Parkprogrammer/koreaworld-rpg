@@ -1,16 +1,16 @@
-import { SECONDS_PER_HOUR } from './daily-life.js';
+import { hourSeconds } from './daily-life.js';
 
 // 목적지 확인은 기존 일과 갱신(초당 한 번)에만 한다. 45m는 실내 입장 반경.
 // 남은 출퇴근 시간과 도보 이동 시간을 비교한다.
 export function schedulePace(a, row, hour, distance) {
   a._jog = row?.[2] === 'exercise_run';
-  const left = row?.[1] - hour, remaining = distance - 45;
+  const scale = hourSeconds(), left = row?.[1] - hour, remaining = distance - 45;
   const commute = row?.[2] === 'commute_transit' && left > 0 && remaining > 0 && distance < 700;
-  const late = commute && left < .3 && remaining > left * SECONDS_PER_HOUR * a.spd;
+  const late = commute && left < .3 && remaining > left * scale * a.spd;
   // 모형의 학교와 직장 일정은 모두 work_focus다. 시작 시점에 아직
   // 밖에 있으면 일부는 잠깐 서두른다. 만남 장소에 닿은 뒤에는 재촉하지 않는다.
   const due = row?.[2] === 'social_chat' || (row?.[2] === 'work_focus' && row[3] === 'work');
-  const elapsed = (hour - row?.[0]) * SECONDS_PER_HOUR;
+  const elapsed = (hour - row?.[0]) * scale;
   const hurry = due && !a._at && remaining > 14 && distance < 700 && left > 0 &&
     elapsed >= 0 && elapsed < 6 + (a.hs0 >>> 8) % 4 && (a.hs0 >>> 16) % 100 < (a.npc?.age < 20 ? 22 : 12);
   a._rush = hurry || !!(late && (a._rush ? remaining > 6 : remaining > 14 && left * 60 < 8 + (a.hs0 % 7)));

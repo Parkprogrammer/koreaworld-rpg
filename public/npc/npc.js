@@ -1,3 +1,4 @@
+import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace } from './pace.js';
 import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
 import { hypot as hy } from '../lib/hyp.js';
@@ -66,7 +67,7 @@ export function createNpcManager(
   addEventListener('keydown', onKey, true);
 
   const el = id => drawerEl.querySelector('#ni-' + id), H = (id, s) => { const x = el(id); if (x) x.innerHTML = s; }, f = (i, v) => fmtTpl(ui.f[i], v);
-  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => (+globalThis.__game?.hour >= 0 ? +globalThis.__game.hour % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5));
+  const todOf = () => env?.tod || NK[24], effW = w => (rainShock || (w ?? weather?.mode) === NK[26] ? NK[26] : NK[25]), effH = () => { const h = globalThis.__game?.hour; return h >= 0 ? h % 24 : simClockH ?? (ui?.th[todOf()] ?? 12.5); };
   const actIds = () => active.map(a => a.npc.uuid), noOcc = n => n.occupation === NID[12], occOf = n => (noOcc(n) ? ui.rd.res : n.occupation);
   const findAg = u => active.find(a => a.npc.uuid === u), findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u);
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
@@ -138,7 +139,7 @@ export function createNpcManager(
     get ride() { return ride; },
     get simClockH() { return simClockH; }, set simClockH(v) { simClockH = v; },
     get rainShock() { return rainShock; }, set rainShock(v) { rainShock = v; },
-    get speedMult() { return speedMult; }, set speedMult(v) { speedMult = v; },
+    get speedMult() { return onlineHour() == null ? speedMult : 1; }, set speedMult(v) { speedMult = v; },
     get open() { return open; }, get active() { return active; }, get crowd() { return crowd; }, get citizens() { return citizens; }, get nearest() { return nearest; }, get curGu() { return curGu; }, get modeLbl() { return modeLbl; }, get lastPX() { return lastPX; }, get lastPZ() { return lastPZ; }, get disposed() { return disposed; },
   };
   const render = (...a) => ux?.render(...a), injectTopic = (...a) => ux?.injectTopic(...a);
@@ -933,8 +934,8 @@ export function createNpcManager(
       finishDraw(low);
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false); if (!ride) cls(tickerEl, 'show', 0); return;
     }
-    const sdt = dt * speedMult, walking = !st || st.mode === 'walk', RD = ui.rd;
-    if (speedMult > 1) simClockH = (effH() + sdt / 120) % 24;
+    const mult = S.speedMult, sdt = dt * mult, walking = !st || st.mode === 'walk', RD = ui.rd;
+    if (mult > 1) simClockH = (effH() + sdt / 120) % 24;
     const { x: px, z: pz } = playerPos, wKey = effW(wMode), h = effH(), key = crowdKey(wKey, h), py = heightAt(px, pz), tx0 = floor(px / CS), tz0 = floor(pz / CS);
     uN.value = tod === 'night' || h >= 19.5 ? 1 : tod === 'sunset' || h >= 17.5 ? .35 : 0;
     uT.value = performance.now() / 1e3 % 1e4;
@@ -1367,9 +1368,9 @@ export function createNpcManager(
       const hidden = !ready ? 'not ready (models loading)' : !slots.size ? 'no citizen models' : !ride && st?.mode === 'fly' && st.pos && st.pos.y - heightAt(st.pos.x, st.pos.z) > 40 ? 'fly mode: citizens hidden' : !ride && abs(st?.car?.speed || 0) > 24 ? 'driving fast: citizens hidden' : '';
       const nets = [...chunkNets.values()].map(n => n.chs.length);
       return { lowSpec: !!isLowSpec?.(), shelters: regShel && { ...regShel.stats, waiting: regShel.waiting, pool: regShel.pool, perCall: regShel.stats.perCall.slice(-20) }, terminals: regTerm && { ...regTerm.stats, queues: regTerm.queues, pool: regTerm.pool, bays: scene.userData.tb?.length | 0 }, ktx: regKtx && { ...regKtx.stats, pool: regKtx.pool, walking: regKtx.walking, doors: scene.userData.kx?.length | 0, arrivals: (scene.userData.kxS || []).map(S => [S.name, S.arr.length]) }, metro: regMet && { ...regMet.stats, pool: regMet.pool, walking: regMet.walking, entrancesPlaced: scene.userData.mx?.length | 0 }, busRiders: regRide && { ...regRide.stats, perCall: regRide.stats.perCall.slice(-12), pool: regRide.pool, walking: regRide.walking }, inView: all.filter(vis).length, active: active.length, crowd: crowd.length, hour: +effH().toFixed(2), place: curGu, regional: lastRc, walkNets: nets.length, walkChains: nets.reduce((a, b) => a + b, 0), crowdWanted: Math.round(lastDem.reduce((a, d) => a + d, 0)), cands: lastCands, rejected: { noSpot: lastRej[0], tooNear: lastRej[1], tooFar: lastRej[2] }, minD: warmed ? 38 : 7, hidden: hidden || (!nets.some(Boolean) ? 'no walking paths here (sidewalks not built yet?)' : null) };
-    }, get simH() { return ux?.life ? simClockH : null; },
+    }, get simH() { return onlineHour() ?? (ux?.life ? simClockH : null); },
     // 탈것(택시 등)이 걸린 시간만큼 깃든 시민의 일과 시계를 앞당긴다 (분). 깃들지 않았으면 아무것도 안 한다
-    advClock(m) { if (ux?.life && Number.isFinite(simClockH) && m > 0) simClockH = (simClockH + m / 60) % 24; },
+    advClock(m) { if (ux?.life) advanceLife(S, m); },
     startRide: x => setNav(x, 0), startSpot: x => setNav(x, 1), sendUtterance, injectTopic, stepSocialNow, update, dispose,
   };
 }

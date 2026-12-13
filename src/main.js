@@ -3,13 +3,14 @@ import * as THREE from './three-ns.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import {
   assetUrl, initTerrainOverview, heightAt, sampleTerrainPair, coverAt, buildTerrainOverview,
-  createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, mkEl, svJ, axes, pickY,
+  createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, mkEl, ldJ, svJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { makeSuit, setThrust, capsuleGeo } from './suit.js';
 import { buildHanRiverSystem, HAN_BRIDGES } from './hanriver.js';
+import { sessionTime } from './session-time.js';
 import { createUnivOnline } from './univ-online.js';
 import { createZeroHitch } from './zero-hitch.js';
 import { getJ, loadSeoulBootData } from './seoul-boot.js';
@@ -124,17 +125,21 @@ const { labels, atlasTextures: labelAtlasTextures } = zeroHitch.createPlaceLabel
 const skins = { suit: makeSuit(), casual: makePerson() }; skins.suit.name = skins.casual.name = 'player';
 let person = skins.casual, avatar = null, photo = null; scene.add(person);
 const getPerson = () => person;
-function setSkinMode(mode, silent = false) {
-  const wc = mode === 'casual' || mode === 'avatar', next = wc ? skins.casual : skins.suit;
+const suitCine = createSuitUp(() => avatar?.profile ?? ldJ(LSK[7]));
+function changeSkin(next) {
+  if (next === skins.suit) suitCine.fit(next);
   if (next !== person) { next.position.copy(person.position); next.quaternion.copy(person.quaternion); next.visible = person.visible; scene.remove(person); scene.add(person = next); }
+}
+function setSkinMode(mode, silent = false) {
+  const wc = mode === 'casual' || mode === 'avatar';
+  changeSkin(wc ? skins.casual : skins.suit);
   if (wc) avatar?.ensureReady();
   if (!silent) toast(T[+(person !== skins.suit)]);
   return person === skins.suit ? 'suit' : 'avatar';
 }
 // 스카이 슈트는 탈것처럼: 평소엔 사람(아바타), 비행(G, K)을 시작하면 변신하고 비행을 끝내면 사람으로 돌아온다.
 function suitUp(on) {
-  const next = on ? skins.suit : skins.casual;
-  if (next !== person) { next.position.copy(person.position); next.quaternion.copy(person.quaternion); next.visible = person.visible; scene.remove(person); scene.add(person = next); }
+  changeSkin(on ? skins.suit : skins.casual);
   if (!on) try { if (!isCL || localStorage.getItem(LSK[7])) avatar?.ensureReady(); } catch {}
 }
 const swapSkin = () => triggerActionG();
@@ -250,10 +255,9 @@ if (isCL) void ensureMobile();
 
 // G는 어디서나 비행. 역 승강장 보기는 역 안내(클릭, 터치)나 E 메뉴에서
 // 걷다가 G(K, 모바일 변신 버튼): 2초 변신 시네마틱 뒤 이륙. 연출 중 다시 누르거나 아무 키, 클릭이면 건너뛴다.
-const suitCine = createSuitUp();
 function startSuitCine() {
   fleet.stowParachute(true); st.modeAt = performance.now();
-  suitCine.start(skins.suit, person, scene, person.position, st.yaw, () => { setMode('fly'); st.flyVel.y = 24; });
+  suitCine.start(skins.suit, person, scene, person.position, st.yaw, () => { suitCine.launch(st.camDist); setMode('fly', true); st.flyVel.y = 24; });
   toast(tch() ? '🦾 변신! (화면을 누르면 건너뛰기)' : '🦾 변신! (아무 키나 누르면 건너뛰기)');
 }
 const triggerActionG = () => { if (suitCine.on) return suitCine.skip(); if (st.mode === 'walk' && !traffic.riding) return startSuitCine(); setMode(st.mode === 'fly' ? 'walk' : 'fly'); };
@@ -339,7 +343,7 @@ function toastNext(cut) {
 }
 
 const kHint = D.querySelector('#keys .k-hint'), kHint0 = kHint?.innerHTML;
-function setMode(m) {
+function setMode(m, launching = false) {
   if (m === st.mode) return;
   st.modeAt = performance.now(); // 성격 질문 카드(public/god/me.js)가 모드를 바꾼 뒤 20초 쉬고, 떠 있던 카드는 닫는다
   if (autoFly.on) stopAF();
@@ -353,7 +357,7 @@ function setMode(m) {
     if (m !== 'drive' && Ma(camera.fov - 65) > 1e-3) { camera.fov = 65; upCam(); }
   }
   if (STALE.test(toastCur)) { clearTimeout(toastT); toastNext(1); } // 변신이 끝나면 '건너뛰기' 안내는 바로 내린다
-  if (m === 'fly') { suitUp(true); flightFx.burst(P); st.flyVel.set(0, 0, 0); P.y += 3; st.camDist = Mx(st.camDist, 12); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
+  if (m === 'fly') { suitUp(true); flightFx.burst(P); st.flyVel.set(0, 0, 0); if (!launching) P.y += 3; st.camDist = Mx(st.camDist, 12); const ft = tch() ? UI.tc[1] : T[3]; toast('🦾 슈트 변신! ' + (window.__i18n?.tr(ft) ?? ft).replace(/^\S+ /, '')); } // 영어 화면: 키가 이모지까지 맞아야 하므로 떼기 전에 번역
   else if (st.mode === 'fly') { suitUp(false); flightFx.burst(P); }
   if (m === 'walk') { st.camDist = 7; if (st.onGround) st.vy = 0; if (bailed) fleet.deployParachute(person, true); else if (st.mode === 'fly') toast('🚶 변신 해제, 다시 걷기'); }
   if (m === 'drive') {
@@ -513,11 +517,12 @@ function updateCamera(dt) {
   if (Ma(camera.fov - tf) > .02) { camera.fov += (tf - camera.fov) * Mn(1, dt * (drv ? 4.5 : 7)); upCam(); }
   else if (camera.fov !== tf) { camera.fov = tf; upCam(); }
   if (vistaT > 0) { vistaT = UI.mvK.some(k => keys.has(k)) ? 0 : vistaT - dt; st.camYaw += dt * PI / 3; }
-  const tgt = tmp.copy(P), rawY = P.y + (st.mode === 'drive' ? 1.8 : 1.6);
+  const tgt = tmp.copy(P), rawY = P.y + (st.mode === 'drive' ? 1.8 : suitCine.focusY);
   tgt.y = camSY = drv && Number.isFinite(camSY) && Ma(rawY - camSY) < 12 ? camSY + (rawY - camSY) * Mn(1, dt * 11) : rawY;
-  const d = st.camDist, cp = Mc(st.camPitch);
+  const d = suitCine.distance(st, dt), cp = Mc(st.camPitch);
   camera.position.set(tgt.x + Ms(st.camYaw) * cp * d, tgt.y + Ms(st.camPitch) * d, tgt.z + Mc(st.camYaw) * cp * d);
   camera.position.y = Mx(camera.position.y, surfaceAt(camera.position.x, camera.position.z, P.y, 1.5) + .8, st.camFloor ?? -1e9);
+  if (drv) R.tunnels?.fitCamera?.(camera.position, tgt, sampleTerrainPair);
   camera.lookAt(tgt); _camFwd.set(tgt.x - camera.position.x, 0, tgt.z - camera.position.z);
   sky.position.set(camera.position.x, 0, camera.position.z); upSun(P.x, P.y, P.z); upFog(camera.position.y - heightAt(camera.position.x, camera.position.z));
 }
@@ -601,9 +606,10 @@ stBtn.onclick = () => {
   else { let o = 0; try { o = localStorage.getItem('seoulworld-rpg:hi25'); localStorage.setItem('seoulworld-rpg:hi25', 1); } catch {} if (!o) toast(tch() ? UI.tc[4] : T[8]); } // 환영 알림은 처음 한 번만
 };
 
-let fpsT = 0, frames = 0; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
+let fpsT = 0, frames = 0, syncTime; univOnline = createUnivOnline({ scene, st, onToast: toast, deps: { makePerson, makeSuit, camera, keys, teleport: safeTeleport, vehicleModel: id => ensureFleet().then(f => f.model(id)), isAircraft: () => fleet.isAircraft, heightAt, getPerson, setMode, map, nearestRoad: (x, z, r) => streamer.nearestRoad(x, z, r) } });
 
 function stepWorld(dt, fdt, live) {
+  syncTime?.();
   if (suitCine.on) { suitCine.update(dt, st); dt *= .3; } // 변신 중 세상은 슬로모션
   mobile.update(dt, fdt);
   if (st.mode === 'walk' && !traffic.riding && !suitCine.on) updateWalk(dt); else if (st.mode === 'fly') updateFly(dt);
@@ -642,5 +648,6 @@ Object.defineProperty(G, 'interact', { get: () => R.interact });
 const pFbs = [landmarks, fleet, avatar, traffic, weather, subway, quests, mobile, zones];
 UI.prx.forEach(([k], i) => Object.defineProperty(G, k, { get: () => R[k] || pFbs[i] }));
 UI.gK.forEach(k => Object.defineProperty(G, k, { get: () => R[k] }));
+syncTime = sessionTime(G);
 window.__game = G;
 G.loadCities = ensureCity; // 퀘스트 창 '전국 도시' 탭이 같은 것(safeTeleport)을 씀

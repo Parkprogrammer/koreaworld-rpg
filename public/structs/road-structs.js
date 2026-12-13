@@ -1,3 +1,4 @@
+import { insidePoint, portalRamp } from './tunnel-ends.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
 // (scripts/build-road-structures.mjs가 굽는 public/data/road-structures.bin)
 // Vite 번들 밖 모듈(public/structs): init에 데이터가 있을 때만 워커가 URL로 불러온다.
@@ -34,11 +35,15 @@ export function mk(I, b, h) {
   }
   // 평지 입구의 산악 터널: 입구에서 덮개가 땅에 묻히는 곳까지는 열린 진입로(type 3)가 그린다. 진입로 땅쪽 끝은 터널 끝점과 같은 자리
   // (scripts/fix-tunnel-cover.mjs). 터널 입구벽과 속은 진입로 안쪽 끝부터
-  for (const it of items) if (it.t == 2) it.op = [it.P[0], it.P.at(-1)].map(p => { const r = items.find(r => r.t == 3 && r.P.at(-1)[0] == p[0] && r.P.at(-1)[1] == p[1]); return r ? plen(r.P) : 0; });
+  for (const it of items) if (it.t == 2) it.op = [it.P[0], it.P.at(-1)].map((p, end) => {
+    const r = portalRamp(items, p, insidePoint(it.P, end));
+    return r ? plen(r.P) : 0;
+  });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const f = (ch, ...X) => build(items, ch, X);
-  f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.x = loop;
+  f.barriers = barriers;
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.x = loop;
   return f;
 }
 
@@ -247,7 +252,6 @@ function build(items, ch, [B, ways]) {
   curW = []; curIn = inCh; // 방음벽(type 6)은 그리지 않는다
   const vv = VETO[ch.tx + ',' + ch.tz]; curV = null;
   if (vv) { curV = new Set(); for (let i = 0; i < vv.length; i += 2) curV.add(vv[i] + ',' + vv[i + 1]); }
-  if (near) medianBarriers(B, ways, inCh);
   if (!mine.length || !near && mine.every(it => it.t != 2)) return;
   // 워커는 roadSegs를 ways.filter로 만든다: 이 청크의 ways 배열에서만 상판,계단 길을 덧붙여 돌려준다(본 루프가 평면 띠로 다시 그리지 않게 ways에는 넣지 않음)
   if (near) ways.filter = f => [...ways, ...out].filter(f);
@@ -518,10 +522,47 @@ function build(items, ch, [B, ways]) {
 // 고속도로,도시고속도로(c 0, 땅 위) 양쪽 끝 콘크리트 방호벽 (뉴저지형 단면, 높이 1 m: 국내 고속도로 방호울타리 SB 등급 형태를 본뜬 추정치)
 // 2 m 간격 표본마다, 다른 차도(진출입로, 교차로, 나란한 반대편 차도 포함)가 닿는 곳은 끊어 출입구를 연다
 const JB = [[-.3, 0], [-.24, .26], [-.09, 1], [.09, 1], [.24, .26], [.3, 0]];
-export function medianBarriers(B, ways, inCh) {
+// 이웃 교량은 그리지 않고 기존 워커의 종단면 계산만 공유한다. 방호벽과
+// 겹친 교량만 3m 간격으로 계산하고, 같은 청크에서는 렌더에 쓴 상판을 그대로 본다.
+function barriers(B, ways, nbHit, ramps, profileFor, grid25, eAt) {
+  if (!ways.some(r => r.c === 0 && !r.b)) return;
+  const [add, at] = grid25();
+  for (const r of ramps) {
+    if (!(r.flags & 128)) continue; // RFLAG_EXPLICIT
+    const q = r.pts, pad = r.w * .5 + 1.2;
+    for (let i = 2; i < q.length; i += 2)
+      add(q[i-2], q[i-1], q[i], q[i+1], [q[i-2], q[i-1], q[i], q[i+1], r], pad);
+  }
+  function rampProfile(r) {
+    const q = r.pts, path = [[q[0], q[1]]];
+    for (let i = 2; i < q.length; i += 2) {
+      const a = path.at(-1), b = [q[i], q[i+1]], n = ceil(dir(a,b)[2] / 3);
+      for (let j = 1; j < n; j++) path.push([a[0]+(b[0]-a[0])*j/n, a[1]+(b[1]-a[1])*j/n]);
+      path.push(b);
+    }
+    const l = r.flags >> 5 & 3; // RFLAG_LAYER_MASK
+    const ys = profileFor({c:r.c, f:r.flags, x:true, l, dh:l === 3 ? 0 : TB[17][1][l]}, path)?.[0];
+    return {path, ys};
+  }
+  function joins(x, z, p, nx, nz, hw) {
+    if (nbHit(x, z, 1.2, [p[0], p[1], nz, -nx, hw])) return true;
+    const near = y => y != null && abs(y - ht(x,z)) < 1.65;
+    for (const s of eAt(x,z)) if (near(deckAt(x,z,1.2,...s))) return true;
+    for (const [ax,az,bx,bz,r] of at(x,z)) {
+      if (deckAt(x,z,1.2,ax,az,bx,bz,0,0,r.w/2) == null) continue;
+      const {path,ys} = r.profile ||= rampProfile(r);
+      if (!ys) return true;
+      for (let i=1; i<path.length; i++)
+        if (near(deckAt(x,z,1.2,...path[i-1], ...path[i], ys[i-1], ys[i], r.w/2))) return true;
+    }
+    return false;
+  }
+  medianBarriers(B, ways, curIn, joins);
+}
+export function medianBarriers(B, ways, inCh, joins) {
   const hw0 = ways.filter(r => r.c == 0 && !r.b && !r.ys && r.pts.length > 1);
   if (!hw0.length) return;
-  const others = ways.filter(r => r.c <= 7 && !r.b && !r.ys && r.pts.length > 1);
+  const others = ways.filter(r => r.c <= 7 && !r.ys && r.pts.length > 1);
   for (const q of others) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const [x, z] of q.pts) { x0 = min(x0, x); x1 = max(x1, x); z0 = min(z0, z); z1 = max(z1, z); } const e = q.w * .5 + 1.3; q.bb = [x0 - e, z0 - e, x1 + e, z1 + e]; }
   const col = TB[15].map(v => v * 1.08);
   for (const r of hw0) {
@@ -536,7 +577,8 @@ export function medianBarriers(B, ways, inCh) {
         const [nx, nz] = segN(Q, i), x = Q[i][0] + nx * o, z = Q[i][1] + nz * o;
         // 나란한 고속도로 차도(반대편 차도, 같은 길 이어진 조각)는 방호벽이 그 차선 안에 들 때만 끊는다
         // 한강 교량 접속부는 others에 없는 독립 노면이다. 폭 전체에서 차단벽을 끊는다.
-        const open = !inCh(Q[i]) || bridges.some(b => {
+        // 이웃 청크와 낮은 교량 끝도 실제 차로 폭만큼 비운다.
+        const open = !inCh(Q[i]) || joins?.(x, z, Q[i], nx, nz, hw) || bridges.some(b => {
           const dx = x - b.x1, dz = z - b.z1, s = dx * b.ux + dz * b.uz;
           if (s < b.sA - 4 || s > b.sB + 4 || abs(dz*b.ux - dx*b.uz - (b.off?.[Math.round(s)] || 0)) > b.w*.5 + 2) return false;
           const dy = s < b.sa ? b.yA + (b.D-b.yA)*max(0,s-b.sA)/max(1,b.sa-b.sA)
@@ -586,6 +628,22 @@ function prism(B, x, z, ux, uz, y, Q, L, c) {
     const sh = c.map(v => v * (s > 0 ? .86 : .7)), vs = Q.map(([o, yy]) => B.v(x + ux * h * s + nx * o, y + yy, z + uz * h * s + nz * o, ux * s, 0, uz * s, sh, -1, o, yy));
     for (let i = 1; i + 1 < vs.length; i++) s > 0 ? B.q(vs[0], vs[i], vs[i + 1], vs[i + 1]) : B.q(vs[0], vs[i + 1], vs[i], vs[i]);
   }
+}
+// 난간과 교각은 같은 격자에서 상판까지 최단거리와 해당 위치의 높이를 검사한다.
+function deckAt(x, z, pad, ax, az, bx, bz, ya, yb, hw) {
+  const dx = bx-ax, dz = bz-az;
+  const t = max(0,min(1, ((x-ax)*dx + (z-az)*dz)/(dx*dx+dz*dz || 1)));
+  if (hypot(x-ax-t*dx,z-az-t*dz) < hw + pad) return ya + t*(yb-ya);
+}
+function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
+  piers(B, P, ys, w, (x, z, y, ux, uz) => {
+    for (const s of eAt(x,z)) if (s[7] !== wi) {
+      const h = deckAt(x,z,1.6,...s);
+      if (h != null && h <= y + 2.6) return true;
+    }
+    const h = hanHit ? hanHit(x,z,ux,uz,3) : null;
+    return h != null && h <= y + 2.6;
+  }, onGround);
 }
 function piers(B, P, ys, w, openFn, onGround) {
   if (curW.length) deckWalls(B, P, ys, w);

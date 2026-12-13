@@ -104,3 +104,64 @@ assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
 cj.setFp(true); step(); st.mode = 'walk'; step();
 assert.ok(old.visible && !root.getObjectByName('driver-cabin').visible);
 console.log('[PASS] driver view, steering and view transitions for', count, 'road vehicles');
+
+// A single citizen double should last through the seat, fall, recovery and chase.
+// Shared meshes can still be in use by the player and must never be traversed for disposal.
+cj.setFp(false);
+globalThis.dispatchEvent = () => {};
+const game = window.__game, pending = [], clips = [];
+let released = 0;
+game.avatar = { makeDouble: profile => new Promise(resolve => {
+  const obj = new THREE.Group();
+  const head = new THREE.Group(); head.name = 'Head'; head.position.y = 1.5; obj.add(head);
+  const shared = new THREE.BoxGeometry();
+  shared.addEventListener('dispose', () => assert.fail('disposed a shared avatar buffer'));
+  obj.add(new THREE.Mesh(shared, new THREE.MeshBasicMaterial()));
+  pending.push({ profile, obj, ready: () => resolve({ obj, step(dt, speed, key, pose) {
+    clips.push({ speed, key, ...pose });
+  }, dispose() { released++; } }) });
+}) };
+fleet.selectVehicle = id => { fleet.currentId = id; };
+const driver = () => scene.getObjectByName('carjack-driver');
+const advance = count => { for (let i = 0; i < count; i++) cj.update(.05); };
+const start = async () => {
+  st.mode = 'walk'; st.seat = null; st.pos.set(3, 0, -1.55); st.car.pos.set(60, 0, 60);
+  agent.active = true; agent.police = true; agent.respawn = 0;
+  assert.ok(cj.f());
+  await new Promise(r => setImmediate(r));
+  assert.ok(pending.length);
+  return pending.shift();
+};
+await import('../public/avatar/look.js');
+const late = await start();
+advance(5);
+assert.ok(driver());
+st.mode = 'fly'; advance(1);
+late.ready(); await Promise.resolve(); await Promise.resolve();
+assert.ok(!driver() && !late.obj.parent && released === 1, 'interrupted entry leaked a model');
+const active = await start();
+active.ready(); await Promise.resolve(); await Promise.resolve();
+assert.equal(active.profile.colors.top, '#283e60');
+assert.ok(active.profile.head && active.profile.face);
+advance(5);
+assert.equal(driver().children[0], active.obj);
+assert.ok(clips.some(p => p.driverSeat === 1));
+for (let i = 0; i < 31; i++) {
+  advance(1);
+  if (driver().rotation.x < -1) {
+    const head = active.obj.getObjectByName('Head').getWorldPosition(v);
+    assert.ok(Math.abs(head.z - st.car.pos.z) > agent.wid / 2, 'fallen head inside vehicle');
+    assert.ok(head.y >= 0);
+  }
+}
+assert.ok(clips.some(p => p.driverSeat > 0 && p.driverSeat < 1));
+advance(36);
+assert.equal(st.mode, 'drive');
+assert.ok(clips.some(p => p.knock > 0), 'stops at window');
+st.car.pos.x += 14;
+advance(15);
+assert.ok(clips.some(p => p.speed > 2.6 && p.driverSeat === 0), 'runs after a moving car');
+assert.equal(driver().children[0], active.obj);
+advance(360);
+assert.ok(!driver() && released === 2, 'driver released exactly once');
+console.log('[PASS] shared driver rig, cancellation, fall, pursuit and release');

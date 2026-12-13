@@ -1,4 +1,8 @@
 {
+  "함께하기에서는 한국 시간과 같은 속도로 흘러요": "Multiplayer follows real time in Korea.",
+  "서울교를 건너 영등포로 달려 보세요. 서로 다른 지도 구역에서 만든 길이 만나도 차로 한가운데 방호벽이 서지 않게 했습니다. 서울교와 여의2교 등 8구간에서 차량이 옆으로 밀린 지점이 2,714곳 중 242곳에서 0곳으로 줄었습니다. 이 수치는 차체 충돌 검사에서 얻은 표본입니다.": "Cross Seoul Bridge toward Yeongdeungpo. Where road sections from different map tiles meet, the game now leaves a gap in the barrier for connecting lanes. Across eight sections including Seoul Bridge and Yeoui 2 Bridge, the number of samples where a barrier pushed a vehicle sideways fell from 242 to zero out of 2,714 collision probes.",
+  "산복터널로 들어가거나 난곡터널 위 주택가를 지나 보세요. 같은 위치에서도 지상과 터널 안의 차는 서로 다른 길을 달립니다. 지형 자료가 있는 차도 입구 293곳을 1m 간격으로 검사했을 때 진입을 놓친 곳은 91곳에서 0곳으로 줄었습니다. 입구의 노면과 경로를 확인한 결과입니다.": "Drive into Sanbok Tunnel or through the neighborhood above Nangok Tunnel. Cars on the surface and underground now follow separate roads at the same coordinates. We sampled the road surface and route at one-meter intervals across 293 road entrances with terrain data. Missed entries fell from 91 to zero.",
+  "서울대입구역 사거리에서 직진 차로와 우회전 차로가 갈라지는 곳을 지켜보세요. 이미 통과한 신호에 차들이 다시 멈추던 문제를 고쳤습니다. 게임 속 6분 주행 검사에서 교차로 진입 후 가장 긴 정지가 38.5초에서 3초로 줄었습니다. 차로 폭은 추정값입니다.": "Watch where the right-turn lane splits from through traffic at Seoul National University Station. Cars used to stop twice for the same light. In a six-minute simulation, the longest stop after entering the junction fell from 38.5 seconds to 3 seconds. Lane widths are estimates.",
   "연희 캠퍼스": "Varsity",
   "한남 갤러리": "Gallery",
   "서촌 산책": "Breton",

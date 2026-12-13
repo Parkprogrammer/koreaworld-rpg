@@ -186,6 +186,52 @@ const PAGE = () => {
   W.__uo.iv = setInterval(W.__uo.scan, 1000);
 };
 
+// 무작위 시민과 별개로 긴 영어 소원을 고정해 좁은 폰에서 내용과 조작을 확인한다.
+async function checkWish(ctx) {
+  const p = await ctx.newPage();
+  try {
+    const testUrl = new URL('wish-layout-check', url).href;
+    await p.route(testUrl, r => r.fulfill({ contentType: 'text/html', body: '<meta name="viewport" content="width=device-width,initial-scale=1"><style>*{box-sizing:border-box}</style>' }));
+    await p.route('**/data/god/wishes.json', async r => {
+      const j = await (await r.fetch()).json();
+      j.w.test = j.w.fine.filter(w => w.fx?.length === 1 && w.fx[0] === 'flash');
+      await r.fulfill({ json: j });
+    });
+    await p.goto(testUrl);
+    const title = await p.evaluate(async () => {
+      // Use the runtime dictionary reader, including hashed keys in the production build.
+      await import('./i18n/i18n.js');
+      await window.__i18n.enable();
+      document.body.className = 'mb-touch mb-port';
+      (await import('./ui/side-dock.js')).start();
+      const n = { uuid: 'test', age: 20, anchors: {} };
+      return (await import('./god/wish.js')).start({ sit: 'test', n, npc: { life: { n } }, v: { n: 'Soyeon' }, fill: s => s.replace('{n}', 'Soyeon') });
+    });
+    if (!title || !/[a-z]/i.test(title)) throw new Error('missing English photo wish');
+    const chip = p.locator('#god-wish .chip'), hide = p.locator('#god-wish .hd');
+    for (const [width, height] of [[390, 664], [320, 568], [568, 320]]) {
+      await p.setViewportSize({ width, height });
+      await p.evaluate(() => { document.body.className = 'mb-touch ' + (innerWidth > innerHeight ? 'mb-land' : 'mb-port'); });
+      const fits = await chip.evaluate((e, t) => {
+        const r = e.getBoundingClientRect();
+        return e.matches('button[aria-expanded=false]') && e.textContent.includes(t) && r.height >= 24 &&
+          r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight &&
+          e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 1;
+      }, title);
+      if (!fits) throw new Error('unreadable wish button at ' + width);
+      await chip.tap();
+      if (!await hide.isVisible() || !await p.locator('#god-wish .wm').evaluate((e, t) =>
+        e.textContent.includes(t) && e.querySelector('span[translate=no]').getBoundingClientRect().top >= document.querySelector('#god-wish .hd').getBoundingClientRect().bottom, title))
+        throw new Error('obscured wish at ' + width);
+      await hide.tap();
+      await chip.press('Enter');
+      if (!await hide.evaluate(e => document.activeElement === e)) throw new Error('wish lost focus on open');
+      await p.keyboard.press('Escape');
+      if (!await chip.evaluate(e => document.activeElement === e)) throw new Error('wish lost focus on close');
+    }
+  } finally { await p.close(); }
+}
+
 // 깃든 상태 검사 (8차): 짧게, 깃든 화면만
 async function runPoss(pw, vp) {
   const [w, h, touch] = VPS[vp];
@@ -198,6 +244,7 @@ async function runPoss(pw, vp) {
   await p.route('https://cdn.jsdelivr.net/**', r => r.fulfill({ status: 200, body: '', contentType: 'text/css' }));
   const res = { vp, samples: [] };
   try {
+    if (vp === 'sport') await checkWish(ctx);
     await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
     await p.evaluate(() => document.getElementById('start').click());

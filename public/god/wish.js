@@ -22,7 +22,13 @@ body.mb-touch.mb-land #god-wish{bottom:calc(env(safe-area-inset-bottom,0px) + 22
 #god-wish{padding-right:30px}#god-wish .hd{pointer-events:auto;cursor:pointer;position:absolute;top:3px;right:3px;width:24px;height:24px;border:0;border-radius:8px;background:#ffffff14;color:#e9d5ff;font:800 14px/24px system-ui,sans-serif;padding:0}
 #god-wish .hd:hover{background:#ffffff2a}#god-wish .wm:empty,#god-wish .ws:empty{display:none}#god-wish .wm:not(:empty)+.ws{margin-top:5px;padding-top:4px;border-top:1px solid #ffffff1f}
 #god-wish .sw{display:flex;gap:5px;align-items:baseline;line-height:1.35}#god-wish .sw b{font-weight:400;width:1.2em;text-align:center}#god-wish .sw em{margin-left:auto;padding-left:6px;white-space:nowrap}#god-wish .sw.ok{color:#86efac}
-#god-wish .chip{display:none}#god-wish.min{padding:4px 10px;cursor:pointer;pointer-events:auto}#god-wish.min>:not(.chip){display:none}#god-wish.min .chip{display:block;font-weight:700;color:#fde68a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#god-wish.min{max-width:min(260px,46vw);border-radius:99px}
+#god-wish{overflow-wrap:anywhere}
+#god-wish .chip{display:none}#god-wish.min{max-width:min(260px,46vw);padding:4px 10px;cursor:pointer;pointer-events:auto}
+#god-wish.min>:not(.chip){display:none}
+#god-wish.min .chip{position:relative;display:block;width:100%;min-height:24px;padding:0 14px 0 0;border:0;background:none;cursor:pointer;font:inherit;font-weight:700;text-align:left;color:#fde68a;white-space:normal}
+#god-wish .chip::after{content:"";position:absolute;top:50%;right:1px;width:5px;height:5px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(-45deg)}
+#god-wish button:focus-visible{outline:2px solid #fde68a;outline-offset:2px}
+body.mb-touch #god-wish:not(.min) .wm>small:first-child,body.mb-touch #god-wish:not(.min) .wm:empty+.ws>small:first-child{padding-right:25px;min-height:28px}
 body.mb-touch #god-wish .hd{width:28px;height:28px;line-height:28px}
 /* 8차: 낮은 가로 화면에서 펼친 소원은 왼쪽 줄에 자리가 없어 화면 위로 잘렸다. 위치판 아래 가운데에 펼친다 */
 body.mb-touch.mb-land #god-wish:not(.min){left:50%;bottom:auto;top:calc(56px + var(--mb-t,0px));transform:translateX(-50%);max-width:min(300px,38vw);max-height:calc(100vh - 70px);max-height:calc(100dvh - 70px);overflow:auto}`;
@@ -99,15 +105,27 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   // 소원 상자: 큰 소원(오늘의 소원, 하나)과 작은 소원(지금 몸 상태에서 생기는 것, small-wish.js). 둘 다 선택이고, 접어 둘 수 있다(s.wh, 다음에도 접힌 채)
   if (!D.getElementById('god-wish-css')) { const st = D.createElement('style'); st.id = 'god-wish-css'; st.textContent = CSS; D.head.appendChild(st); }
   const el = D.createElement('div'); el.id = 'god-wish'; el.setAttribute('role', 'status');
-  el.innerHTML = `<button type="button" class="hd" aria-label="${esc(L(J.ui.hide))}" title="${esc(L(J.ui.hide))}">▾</button><div class="wm"></div><div class="ws"></div><span class="chip"></span>`;
+  el.innerHTML = `<button type="button" class="hd" aria-label="${esc(L(J.ui.hide))}" title="${esc(L(J.ui.hide))}">▾</button><div class="wm" id="wish-main"></div><div class="ws" id="wish-small"></div><button type="button" class="chip" aria-controls="wish-main wish-small"></button>`;
   D.body.appendChild(el);
   const wm = el.querySelector('.wm'), chip = el.querySelector('.chip');
   const box = { el, wm };
   let SM = null, big = 0;
   const upChip = () => { const c = big + (SM?.count() || 0); chip.textContent = `⭐ ${L(J.ui.chip)}${c ? ' ' + c : ''}${box.t && big ? ': ' + box.t : ''}`; if (!c && !wm.innerHTML && !el.querySelector('.ws').innerHTML) el.style.display = 'none'; else el.style.display = ''; };
-  const setMin = m => { el.classList.toggle('min', !!m); s.wh = m ? 1 : 0; god().sv(); upChip(); };
-  // 기본은 한 줄 칩으로 접혀 있다(화면을 가리지 않게). 데스크톱에서 펼쳐 둔 사람만 다음에도 펼친 채, 폰은 늘 접힌 채 시작
+  const hide = el.querySelector('.hd');
+  const setMin = m => {
+    const focused = el.contains(D.activeElement);
+    el.classList.toggle('min', !!m);
+    chip.setAttribute('aria-expanded', String(!m));
+    s.wh = m ? 1 : 0; god().sv(); upChip();
+    if (focused) (m ? chip : hide).focus({ preventScroll: true });
+  };
+  // 기본은 작은 버튼으로 접혀 있다(화면을 가리지 않게). 데스크톱에서 펼쳐 둔 사람만 다음에도 펼친 채, 폰은 늘 접힌 채 시작
   if (s.wh !== 0 || D.body.classList.contains('mb-touch')) el.classList.add('min');
+  chip.setAttribute('aria-expanded', String(!el.classList.contains('min')));
+  el.addEventListener('keydown', e => {
+    if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
+    if (e.key === 'Escape' && !el.classList.contains('min')) { e.stopPropagation(); setMin(1); }
+  });
   el.addEventListener('click', e => { if (e.target.closest('.hd')) { e.stopPropagation(); setMin(1); } else if (el.classList.contains('min')) { e.stopPropagation(); setMin(0); } }, true);
   SM = await import(U('god/small-wish.js')).then(m => m.mount(el.querySelector('.ws'), J, n, () => upChip())).catch(() => null);
   box.SM = SM; box.upChip = upChip;
@@ -126,8 +144,16 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   if (G()) G().wishAt = Number.isFinite(at?.x) ? at : null; // 택시 행선지 (interact/city-interact.js taxi)
   G()?.ensureQuests?.().then(q => { me.won0 = q.state.won; }, () => {});
   const dirOf = (x, z, p) => L(J.ui.dirs[Math.round(((Math.atan2(x - p.x, p.z - z) * 57.3 + 360) % 360) / 45) & 7]);
-  let sub0 = '';
-  const show = sub => { sub0 = sub; if (me.done) return; wm.innerHTML = `<small><span>${esc(fill(L(J.ui.k), v))}</span></small><span translate="no">${esc(text)}</span>${sub ? `<em>${sub}</em>` : ''}<button type="button" class="au${me.au ? ' on' : ''}">${esc(L(me.au ? J.ui.autoOff : J.ui.auto))}</button>${me.au?.m ? `<em>${esc(me.au.m)}</em>` : me.note ? `<em>${esc(me.note)}</em>` : ''}`; };
+  // 거리나 남은 시간이 바뀔 때만 새로 그리고 키보드로 고른 버튼을 유지한다.
+  let sub0 = '', lastHtml = '';
+  const show = sub => {
+    sub0 = sub; if (me.done) return;
+    const html = `<small><span>${esc(fill(L(J.ui.k), v))}</span></small><span translate="no">${esc(text)}</span>${sub ? `<em>${sub}</em>` : ''}<button type="button" class="au${me.au ? ' on' : ''}">${esc(L(me.au ? J.ui.autoOff : J.ui.auto))}</button>${me.au?.m ? `<em>${esc(me.au.m)}</em>` : me.note ? `<em>${esc(me.note)}</em>` : ''}`;
+    if (html === lastHtml) return;
+    const focused = wm.contains(D.activeElement);
+    wm.innerHTML = lastHtml = html;
+    if (focused) wm.querySelector('.au').focus({ preventScroll: true });
+  };
   const note = t => { me.note = L(t); clearTimeout(me.nt); me.nt = setTimeout(() => { me.note = ''; show(sub0); }, 4000); show(sub0); };
   const anyPh = w.k === 'act' && w.fx?.length === 1 && w.fx[0] === 'flash'; // 사진 소원: 정해진 곳 없이 어디서든 (사진 모드로 한 장)
   show(anyPh ? esc(L(J.ui.anyPhoto)) : '');
