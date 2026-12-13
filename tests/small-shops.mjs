@@ -119,7 +119,7 @@ console.log('small-shops OK');
   for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
   for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -166,7 +166,7 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
@@ -259,6 +259,16 @@ console.log('small-shops OK');
   assert.match(J.anmaShop.note, /의료법 82조/);
   assert.ok(J.menu.anma.every(([n]) => en[n]) && en[J.near.anma] && en[J.shop.find(r => r[0] === 'anma')[3]] && J.notFood.includes('anma'));
   console.log('small-shops anma OK');
+}
+
+// 상담센터(counsel): 심리상담, 아동 발달, 언어치료. 평일 10~20, 토 10~17시, 일 공휴일 쉼(추정). 바우처와 109 안내
+{
+  for (const n of ['화인심리상담센터', '하늘발달상담센터', 'OO언어치료실']) assert.equal(kindOf(n), 'counsel', n);
+  for (const n of ['부동산분쟁상담센터', '깊은생각상담센터학원', '인정영양상담센터']) assert.notEqual(kindOf(n), 'counsel', n);
+  assert.deepEqual(hoursFor('counsel', J, Date.UTC(2026, 11, 19, 3)), [10, 17], '토요일');
+  assert.equal(hoursFor('counsel', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.match(J.t.counselCost, /109/); assert.ok(en[J.t.counselCost] && en[J.t.counselAsk] && en[J.near.counsel] && en[J.shop.find(r => r[0] === 'counsel')[3]] && J.notFood.includes('counsel'));
+  console.log('small-shops counsel OK');
 }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
