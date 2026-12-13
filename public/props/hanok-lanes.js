@@ -27,7 +27,7 @@ const HQS = [...HERO_QUARTERS, ...GYEONGJU_HERO_QUARTERS];
 export const SHOP_D = 8, SHOP_W = 4.2;
 // 흙길 구역(골목 바닥을 자갈 대신 다진 흙색으로): 민속 마을 하회
 export const DIRT_Q = new Set(['hahoe']);
-export const GATE_A = 30, LANT = 15;
+export const GATE_A = 30, LANT = 15, FROW = 0.7;
 // 경주 고분, 포항 영일대(public/props/heritage-sites.js)도 이 층이 같이 만듦(번들 그대로)
 import { make as makeHeritage } from './heritage-sites.js';
 // 원도심 근대 입면(public/props/old-town.js, gpu-a shots-1214-k 목포 3)도 이 층이 같이 만듦(번들 그대로)
@@ -42,7 +42,7 @@ export function make(L) {
   // src/worker-tables.js ROAD_Y
   const RY = [0.115, 0.110, 0.105, 0.100, 0.095, 0.090, 0.075, 0.065, 0.060];
   // 먹기와색 = public/props/hanok-roofs.js GIWA
-  const GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
+  const CROP = lin([0.3, 0.42, 0.17]), GLASS = lin([0.36, 0.31, 0.24]), SIGNC = lin([0.8, 0.68, 0.5]), LANTC = lin([0.86, 0.3, 0.2]), GRAVEL = lin([0.64, 0.6, 0.53]), DIRT = lin([0.47, 0.39, 0.28]), STONE = lin([0.58, 0.55, 0.5]), GIWA = lin([0.196, 0.212, 0.235]), TIMBER = lin([0.42, 0.27, 0.16]), DOOR = lin([0.35, 0.22, 0.13]);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const quartersOf = O => QUARTERS.map(([id, la, lo, r]) => ({ id, x: (lo - O.lon) * O.kx, z: -(la - O.lat) * O.kz, r }));
   const quarterAt = (Q, x, z) => Q.find(q => Mhypot(x - q.x, z - q.z) <= q.r) || null;
@@ -66,7 +66,7 @@ export function make(L) {
   };
   // 반환 [{ x, y, z, yaw, s, col, p }], 기록 placeSteps.last = { lanes, gravel, walls, gates, gateAt: [[x, z]], quarters: Set }
   // hero = heroesOf 결과(히어로 구역 모드: Q 대신 hero.Q, 집 = 히어로 다각형 + 배제 밖 워커 건물, 등롱 st.lanterns)
-  function* placeSteps({ tx, tz, bAt, rd, H, roads = [], coll = [], Q, hero = null, shops = null }) {
+  function* placeSteps({ tx, tz, bAt, rd, H, roads = [], coll = [], Q, hero = null, shops = null, cover = null }) {
     const out = [], st = { lanes: 0, gravel: 0, walls: 0, gates: 0, gateAt: [], quarters: new Set(), ...(hero ? { lanterns: 0 } : {}), ...(hero && shops ? { shops: 0, shopAt: [] } : {}) };
     const x0 = tx * 500, z0 = tz * 500;
     if (hero) Q = hero.Q;
@@ -79,7 +79,7 @@ export function make(L) {
     const inB = hero ? (x, z) => inH(x, z) || bAt(x, z).some(o => isBldg(o) && !exOf(o) && pip(x, z, o.pts)) : (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
     const lanes = [];
     const box = (x, y, z, yaw, s, col, p) => out.push(p ? { x, y, z, yaw, s, col, p } : { x, y, z, yaw, s, col });
-    const walls = [];
+    const walls = [], capAt = new Set();
     let n = 0;
     for (const r of roads) {
       if (r.c < 4 || r.c > 6 || r.w > 6 || r.bridge || !(r.pts?.length > 1)) continue;
@@ -104,6 +104,16 @@ export function make(L) {
           // 하회(민속 마을, gpu-a shots-1215-a)는 다진 흙길 색, 다른 마을은 자갈
           box(cx, (y0 + y1) / 2 - 0.15, cz, yaw, [r.w, 0.3, s1 - s0 + 0.2], (DIRT_Q.has(q.id) ? DIRT : GRAVEL).map(v => v * t), -Matan2(y1 - y0, s1 - s0));
           st.gravel++;
+        }
+        // 흙길 마을(하회) 꺾인 곳,만나는 곳 덮개: 토막 판은 길 폭만큼 곧게 놓여 꺾임 바깥 쐐기와 길이 만나는 자리에 워커 보행로(등급 6, 회색 보도
+        // 블록 색) 판이 남았음(gpu-a shots-1215-k 하회 hh0 90도, hh2 180도, hh4 0도,270도). 토막 시작점(꼭짓점)마다 (폭 + 0.3) 정사각 흙판,
+        // 이 토막 방향(꺾인 곳 바깥 모서리가 판 모서리에 듦: 45도 돌린 판은 직각 꺾임 바깥 모서리를 못 덮음), 같은 자리(0.5 m 칸) 한 번, 이 청크 꼭짓점만, 큰길 위 없음. 길 끝점은 마지막 토막이 덮음
+        if (DIRT_Q.has(q.id)) for (const [vx, vz, last] of i === r.pts.length - 1 ? [[ax, az, 0], [bx, bz, 1]] : [[ax, az, 0]]) {
+          if (Mfloor(vx / 500) !== tx || Mfloor(vz / 500) !== tz || rd(vx, vz, 0, 3)) continue;
+          const key = Mround(vx * 2) * 65536 + Mround(vz * 2); if (capAt.has(key)) continue; capAt.add(key);
+          const cw = r.w + 0.3, ch = Mmax(H(vx, vz), H(vx + nx * hw, vz + nz * hw), H(vx - nx * hw, vz - nz * hw), H(vx + ux * hw, vz + uz * hw), H(vx - ux * hw, vz - uz * hw)) + ry;
+          box(vx, ch - 0.15, vz, yaw, [cw, 0.3, cw], DIRT.map(v => v * (0.94 + 0.12 * hash(Mround(vx * 2), Mround(vz * 2)))));
+          st.gravel++; st.caps = (st.caps || 0) + 1;
         }
         // 돌담 조각(양쪽)
         const kw = Mceil(l / 4);
@@ -220,6 +230,23 @@ export function make(L) {
         { const sd = hash(Mround(cx * 3), Mround(cz * 3)) < 0.5 ? -1 : 1, a = sd * (w / 2 - 0.1); bx(a, 0.3, g + 2.35, [0.5, 0.05, 0.05], TIMBER); const [x, z] = at(a, 0.5); lantern(x, z, yaw, g, g + 2.1); }
       }
     }
+    // 흙길 마을(하회) 밭 이랑: 마을 안 OSM 밭(지형 cover 11)이 테 없는 짙은 회녹색 판으로만 보였음(gpu-a shots-1215-k 하회 hh1 90도, hh1 동쪽
+    // 110 ~ 200 m). 10 m 밭 칸마다 이랑 셋(폭 FROW m, 높이 0.22 m, 길이 9.4 m, 작물 초록 × 칸 해시), 이랑 방향은 50 m 칸마다 해시로 동서 또는
+    // 남북(+ 0 ~ 0.2 rad), 칸 가운데가 이 청크, 흙길 구역, 건물 밖, 길(등급 ≤ 7) 1 m 밖. 작물 꼴,방향은 추정(실측 아님)
+    if (cover && !hero) for (let gz = z0 + 5; gz < z0 + 500; gz += 10) for (let gx = x0 + 5; gx < x0 + 500; gx += 10) {
+      if (cover(gx, gz) !== 11) continue;
+      const q = quarterAt(Q, gx, gz); if (!q || !DIRT_Q.has(q.id)) continue;
+      if (inB(gx, gz) || rd(gx, gz, 1, 7)) continue;
+      if (++n % 64 === 0) yield;
+      const bh = hash(Mfloor(gx / 50), Mfloor(gz / 50)), yaw = (bh < 0.5 ? 0 : PI / 2) + 0.2 * hash(Mfloor(gz / 50), Mfloor(gx / 50)), ux = Math.sin(yaw), uz = Math.cos(yaw);
+      for (const k of [-1, 0, 1]) {
+        const x = gx + uz * k * 3.2, z = gz - ux * k * 3.2;
+        if (inB(x, z) || rd(x, z, 0.5, 7)) continue;
+        const t = 0.88 + 0.24 * hash(Mround(x * 2), Mround(z * 2));
+        box(x, H(x, z) + 0.06, z, yaw, [FROW, 0.22, 9.4], CROP.map(v => v * t));
+        st.rows = (st.rows || 0) + 1;
+      }
+    }
     placeSteps.last = st;
     return out;
   }
@@ -273,6 +300,7 @@ export function make(L) {
       ...o, geometry: mergeParts([[new THREE.BoxGeometry(1, 1, 1), [1, 1, 1]]]), maxCount: 12000, radius: [380, 240], move: 60, target: 'coll', col: true,
       compute: function* (ctx) {
         if (!isKr(o, ctx.tx, ctx.tz)) return [];
+        ctx = { ...ctx, cover: o.coverAt };
         if (!touchesHero(ctx.tx, ctx.tz)) return yield* placeSteps({ ...ctx, Q });
         loadHero();
         while (hero === undefined) yield;
