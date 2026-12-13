@@ -202,6 +202,14 @@ console.log('small-shops OK');
   assert.ok(J.menu.moto.length >= 2 && J.menu.moto.every(([n]) => en[n]));
   console.log('small-shops moto OK');
 }
+
+// 동네 슈퍼('OO슈퍼', 'OO미니슈퍼')는 마트, 건어물과 젓갈 가게는 반찬,청과 가게(grocer)
+{
+  for (const n of ['동아슈퍼', '천호미니슈퍼', '한양슈퍼 본점']) assert.equal(kindOf(n), 'mart', n);
+  for (const n of ['펫슈퍼', '슈퍼맨치킨']) assert.notEqual(kindOf(n), 'mart', n);
+  for (const n of ['중부건어물', '강경젓갈']) assert.equal(kindOf(n), 'grocer', n);
+  console.log('small-shops super OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
