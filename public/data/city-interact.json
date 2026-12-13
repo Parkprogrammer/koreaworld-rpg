@@ -480,6 +480,12 @@
    "열쇠 맡기기"
   ],
   [
+   "furn",
+   "가구(?!.*(공방|카페|커피|공장))|침대|소파|씽크|싱크대",
+   "🛋️",
+   "가구 보기"
+  ],
+  [
    "interior",
    "인테리어(?!.*(카페|커피|소품))|지물포|도배|장판",
    "🪚",
@@ -1256,6 +1262,7 @@
   "cycle": [10, 20],
   "moto": [9, 19],
   "key": [9, 21],
+  "furn": [10, 20],
   "realty": [9, 19],
   "acad": [13, 22],
   "nail": [10, 21],
@@ -1396,7 +1403,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1553,8 +1560,8 @@
   "jobsRain": "비나 눈이 오는 날은 현장이 쉬어서 일감이 없어요",
   "jobsMinor": "만 18세가 안 되면 건설 현장 일은 소개하지 않아요",
   "jobsDone": "👷 현장에서 하루 일하고 {n}원을 받았어요 (노임 {w}원에서 소개 수수료 {f}원, 고용보험 {e}원을 뗌)",
-  "interiorAsk": "공사 견적 묻기 (무료)",
-  "interiorCost": "견적은 집을 직접 재 본 뒤에 나와요. 공사비가 1,500만 원 이상이면 실내건축공사업으로 등록한 업체만 맡을 수 있으니(건설산업기본법 시행령 8조) 등록증을 보고, 하자보수 기간을 계약서에 적어 두세요",
+  "furnAsk": "배송과 헌 가구 묻기 (무료)",
+  "furnCost": "배송과 설치 날짜, 사다리차 값을 계약 전에 물어보세요. 헌 가구는 그냥 내놓으면 안 되고 대형폐기물로 신고해 수수료를 내야 가져가요(값은 시군구마다 달라요)",
   "interiorAsk": "공사 견적 묻기 (무료)",
   "interiorCost": "견적은 집을 직접 재 본 뒤에 나와요. 공사비가 1,500만 원 이상이면 실내건축공사업으로 등록한 업체만 맡을 수 있으니(건설산업기본법 시행령 8조) 등록증을 보고, 하자보수 기간을 계약서에 적어 두세요",
   "pcfixAsk": "수리 견적 묻기 (무료)",
@@ -1782,7 +1789,7 @@
   },
  "byCat": [["스튜디오", 4, "photo"], ["살롱", 4, "hair"], ["광택|덴트|카케어|디테일링", 4, "carwash"], ["모터스|자동차|썬팅|선팅|틴팅", 4, "car"], ["사진|포토", 4, "photo"], ["뷰티|스킨|에스테|피부", 4, "nail"], ["^(?!.*(유치원|어린이집|대학|고시원|고시텔|센터|협회|협동조합|포럼|도서관|교회|성당)).", 3, "acad"]],
  "keyShop": { "note": "열쇠 가게: 매일 9~21시(이름에 24시가 있으면 24시간), 명절 당일 쉼. 열쇠 복사 4천 원, 잠긴 문 출장 5만 원은 흔한 값 어림(추정)" },
- "notFood": ["key", "interior", "gallery", "worship", "grocer", "flower"],
+ "notFood": ["furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
  "drive": [
   "fuel",
   "car",
@@ -1827,6 +1834,7 @@
   "pcfix": "컴퓨터 수리점",
   "interior": "인테리어 업체",
   "key": "열쇠 가게",
+  "furn": "가구점",
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",

@@ -10910,5 +10910,9 @@
 "열쇠 맡기기": "Key service",
 "열쇠 가게": "Locksmith",
 "열쇠 복사": "Copy a key",
-"잠긴 문 열어 주기 (출장)": "Unlock a door (call-out)"
+"잠긴 문 열어 주기 (출장)": "Unlock a door (call-out)",
+"가구 보기": "Browse furniture",
+"가구점": "Furniture store",
+"배송과 헌 가구 묻기 (무료)": "Ask about delivery and old furniture (free)",
+"배송과 설치 날짜, 사다리차 값을 계약 전에 물어보세요. 헌 가구는 그냥 내놓으면 안 되고 대형폐기물로 신고해 수수료를 내야 가져가요(값은 시군구마다 달라요)": "Ask about delivery and installation dates and the ladder truck fee before you sign. Old furniture cannot just be left out: report it as bulky waste and pay a fee to have it collected (the fee differs by city and district)"
 }
