@@ -958,17 +958,58 @@ export function createCarjack(g) {
   }
 
   // ---- 경찰 따돌림 보상: 수배가 단계별로 식어서 풀리면(체포가 아니면) 현금 ----
-  let wPrev = 0, wMax = 0;
-  function stepWanted() {
-    const w = tr()?.wanted; if (!w) return;
-    const L = w.level;
-    if (L > 0) wMax = max(wMax, L);
-    if (wPrev > 0 && L === 0) {
-      const cop = agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 14);
-      if (!(wPrev > 1 || cop) && wMax) { const won = wMax * 8000; G().quests?.addWon?.(won); save.escapes = (save.escapes || 0) + 1; store(); toast(`🚨 경찰을 따돌렸습니다! 최고 ★${wMax}, +${won.toLocaleString()}원`); }
-      wMax = 0;
+  // One standard citizen rig per stop. The simulation can finish even when
+  // the avatar files are offline, and late loads release their shared rig.
+  let officer = null;
+  function stepOfficer(w, dt) {
+    const ag = w?.patrol, m = ag?.motion;
+    if (officer && (officer.ag !== ag || !ag?.active || !m || st.mode === 'fly')) {
+      releaseCitizen(officer); officer = null;
     }
-    wPrev = L;
+    if (!m || !ag.active || st.mode === 'fly') return;
+    if (!officer) {
+      const o = new THREE.Group();
+      o.name = 'patrol-officer';
+      const dx = P.x - m[4], dz = P.z - m[6];
+      const side = dx * m[8] - dz * m[7] < 0 ? -1 : 1;
+      const along = (dx * m[7] + dz * m[8] < 0 ? -1 : 1) * (ag.len || 4.6) * .5;
+      const across = side * ((ag.wid || 1.9) * .5 + .47);
+      o.position.set(m[4] + m[7] * along + m[8] * across, m[5], m[6] + m[8] * along - m[7] * across);
+      o.rotation.y = atan2(P.x - o.position.x, P.z - o.position.z);
+      officer = { ag, o, origin:o.position.clone(), pose:{}, speed:0 };
+      loadCitizen(officer, 'patrol-' + ag.slot, '#283e60');
+    }
+    const n = officer, o = n.o;
+    if (!n.d) return;
+    if (!o.parent) G().scene.add(o);
+    const p = o.position, target = w.held ? n.origin : P;
+    const dx = target.x - p.x, dz = target.z - p.z, d = hypot(dx, dz);
+    const padding = w.held ? 0 : st.mode === 'drive' ? 3 : 1.45;
+    const step = min(max(0, d - padding), 2.15 * dt);
+    if (d > .05) o.rotation.y = face(o.rotation.y, atan2(dx, dz), 1 - exp(-12 * dt));
+    if (step > 0) {
+      const x = p.x, z = p.z;
+      p.x += dx * step / d; p.z += dz * step / d;
+      const y = ground(p);
+      if (!Number.isFinite(y) || abs(y - p.y) > .55 || g.coll?.push?.(p,.29,y+.5) || pushProps(p,.29,y)) {
+        p.x = x; p.z = z;
+      } else p.y = y;
+      n.speed = hypot(x-p.x,z-p.z)/dt;
+    } else n.speed = 0;
+    n.pose.yaw = o.rotation.y;
+    n.pose.talkT = !n.speed && !w.held ? 1 : 0;
+    n.d.step(dt, n.speed, undefined, n.pose);
+  }
+  function stepWanted() {
+    const w = tr()?.wanted;
+    if (officer || w?.patrol) stepOfficer(w, lastDt);
+    const peak = w?.takeEscape?.();
+    if (peak) {
+      const won = peak * 8000;
+      G().quests?.addWon?.(won); save.escapes = (save.escapes || 0) + 1; store();
+      toast(`🚨 경찰을 따돌렸습니다! 최고 ★${peak}, +${won.toLocaleString()}원`);
+    }
+    if (w?.held && st.mode === 'drive' && !exitA) { C.speed = 0; exitCar(); }
   }
 
   // ---- 도색소 (운전 중 P): 3,000원에 차 색을 바꾸고, 근처에 경찰이 없으면 수배를 지운다 ----
@@ -990,7 +1031,7 @@ export function createCarjack(g) {
       F.root.traverse(o => { if (o.isMesh && !cockpit?.grp.getObjectById(o.id) && o.material?.color?.getHex?.() === old && !Array.isArray(o.material)) { if (!o.material._cjOwn) { o.material = o.material.clone(); o.material._cjOwn = 1; } o.material.color.setHex(col); } });
     }
     const w = tr()?.wanted, cop = agents().some(a => a.police && a.active && hypot(a.motion[4] - P.x, a.motion[6] - P.z) < 150);
-    if (w?.level && !cop) { w.clear(); wMax = 0; wPrev = 0; toast('🎨 새 색으로 도색! 경찰이 차를 못 알아봅니다 (-3,000원)'); }
+    if (w?.level && !cop) { w.clear(); toast('🎨 새 색으로 도색! 경찰이 차를 못 알아봅니다 (-3,000원)'); }
     else toast('🎨 새 색으로 도색했습니다 (-3,000원)');
   }
 
@@ -1146,7 +1187,7 @@ export function createCarjack(g) {
 
   // F 키, 모바일 차 버튼: 근처 차를 빼앗거나 내리면 true (main.js toggleCar가 먼저 부름)
   function f() {
-    if (jack || exitA) return true;
+    if (jack || exitA || tr()?.wanted?.held) return true;
     if (st.mode === 'drive') return exitCar();
     const ag = nearest(); if (!ag || !fl()?.selectVehicle) return false;
     begin(ag); return true;
@@ -1171,7 +1212,7 @@ export function createCarjack(g) {
       stepCoast(lastDt); stepNpc(lastDt);
       if (st.mode !== 'drive' && station >= 0) radioOn(-1);
       if ((scanT -= dt) <= 0) {
-        scanT = 0.15; near = st.mode === 'walk' && !st.seat ? nearest() : null;
+        scanT = 0.15; near = st.mode === 'walk' && !st.seat && !tr()?.wanted?.held ? nearest() : null;
         prompt.style.display = near ? 'block' : 'none';
         if (near) prompt.textContent = (D.body.classList.contains('mb-touch') ? '' : 'F  ') + (near.police ? T.takeCop : T.take); // 터치: 키 글자 없이
       }

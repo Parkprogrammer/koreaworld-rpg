@@ -1,0 +1,95 @@
+// Separate the streamed shopping floors from the narrower upper storeys of
+// each landmark. The GLB generators document the evidence for the estimates.
+// Keep original indices, shop coordinates, street edges, outline and centroid.
+// A fixed 7-column table gets packed for boot, so store pickup polygons only
+// in the lazy quest catalogue. All inputs may also be the previous outputs.
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { decodeChunk, encodeChunk, decodeHLOD, encodeHLOD } from '../src/chunk-format.js';
+
+const read = file => readFileSync(new URL('../public/' + file, import.meta.url));
+const json = file => JSON.parse(read(file));
+const digest = data => createHash('sha256').update(data).digest();
+const manifest = json('chunks/manifest.json');
+const catalog = json('data/quests-catalog.json');
+const index = json('data/arch-map/index.json');
+const bytes = read(manifest.hlod.file);
+const blocks = decodeHLOD(new Uint8Array(bytes).buffer);
+const pack = () => Buffer.from(encodeHLOD(blocks));
+assert.ok(pack().equals(bytes), 'HLOD format changed');
+const outputs = {};
+const sites = [
+  { key: '20,6', i: 96, name: '강변테크노마트', start: [10352.5, 3454.9], count: 61,
+    centre: [10375, 3401], pin: [10375, 3477], old: 188.7, roof: 43.5, top: 188.7,
+    mass: { w: 113, d: 100, r: 173, g: 171, b: 164 } },
+  { key: '-16,13', i: 16, name: '신도림테크노마트', start: [-7709.4, 6528], count: 28,
+    centre: [-7753, 6590], old: 180, roof: 56, top: 182 },
+  { key: '-16,12', i: 42, name: '디큐브시티 타워동', start: [-7829.7, 6365.9], count: 119,
+    centre: [-7790, 6388], old: 190, roof: 40, top: 189 },
+  { key: '0,0', i: 19, name: '롯데호텔 및 백화점 본관동', start: [364.8, 180.3], count: 67,
+    centre: [307, 132], old: 150.2, roof: 19, top: 138, mass: { w: 120, d: 71 } },
+  { key: '0,0', i: 17, name: '롯데호텔 및 백화점 부속건물', start: [357.1, 228.3], count: 6,
+    centre: [323, 187], old: 105.5, roof: 56.5, top: 56.5, annex: true }
+];
+const pickupAreas = catalog.pickupAreas ||= {};
+for (const key of new Set(sites.map(s => s.key))) {
+  const item = manifest.chunks[key], { file, sFile } = item;
+  const source = read('chunks/' + file);
+  const { tx, tz, roads, buildings } = decodeChunk(source);
+  const chunkBytes = () => Buffer.from(encodeChunk(tx, tz, buildings, roads));
+  assert.equal(tx + ',' + tz, key);
+  assert.ok(chunkBytes().equals(source), 'chunk format changed');
+  const sha = digest(source);
+  const archive = 'data/arch-inst/' + tx + '_' + tz + '.bin';
+  const inst = read(archive);
+  assert.equal(index.chunks[file].chunkSha256, sha.toString('hex'));
+  assert.ok(inst.subarray(16, 48).equals(sha));
+  assert.equal(inst.readUInt16LE(14), buildings.length);
+  for (const s of sites.filter(v => v.key === key)) {
+    const b = buildings[s.i];
+    assert.equal(b.pts.length, s.count * 2);
+    assert.ok(Math.hypot(b.pts[0] - s.start[0], b.pts[1] - s.start[1]) < .02);
+    assert.ok(Math.abs(b.h - s.old) < .01 || Math.abs(b.h - s.roof) < .01);
+    b.h = s.roof;
+    b.hEst = 1;
+    const [x, z] = s.centre;
+    const pin = manifest.namedBuildings.find(p => p[3] === s.name);
+    assert.ok(pin && Math.hypot(pin[0] - x, pin[1] - z) < 110);
+    if (s.pin) [pin[0], pin[1]] = s.pin;
+    pin[2] = Math.round(s.top);
+    const near = blocks.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1);
+    assert.equal(near.length, 1);
+    Object.assign(near[0], { h: s.roof }, s.mass);
+    if (!s.annex) {
+      assert.equal(sFile, 's_' + tx + '_' + tz + '.json');
+      const areas = (pickupAreas[sFile] || []).filter(([name]) => name !== s.name);
+      areas.push([s.name, Array.from(b.pts, v => Math.round(v * 10) / 10)]);
+      pickupAreas[sFile] = areas;
+    }
+  }
+  const corrected = chunkBytes(), nextSha = digest(corrected);
+  nextSha.copy(inst, 16);
+  index.chunks[file].chunkSha256 = nextSha.toString('hex');
+  item.maxH = Math.round(Math.max(...buildings.map(b => b.h)));
+  outputs['chunks/' + file] = corrected;
+  outputs[archive] = inst;
+}
+// The old rooftop name boards were generated at the single-block heights.
+const names = json('data/tower-names.json').filter(row =>
+  !(row[7] === '테크노마트' && Math.hypot(row[0] - 10375, row[1] - 3401) < 100) &&
+  !(row[7] === '서부금융센터' && Math.hypot(row[0] + 7753, row[1] - 6590) < 100) &&
+  !(row[7] === '아셈타워' && Math.hypot(row[0] - 7217, row[1] - 5942) < 60));
+Object.assign(outputs, {
+  [manifest.hlod.file]: pack(),
+  'chunks/manifest.json': JSON.stringify(manifest),
+  'data/quests-catalog.json': JSON.stringify(catalog),
+  'data/arch-map/index.json': JSON.stringify(index),
+  'data/tower-names.json': JSON.stringify(names) + '\n'
+});
+for (const [path, data] of Object.entries(outputs)) {
+  if (read(path).equals(Buffer.from(data))) continue;
+  assert.ok(!process.argv.includes('--check'), 'stale file ' + path);
+  writeFileSync(new URL('../public/' + path, import.meta.url), data);
+}
+console.log('Landmark podiums', sites.length, 'in', Object.keys(pickupAreas).length, 'shopping areas');

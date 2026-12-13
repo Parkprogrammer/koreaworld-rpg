@@ -1,6 +1,7 @@
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
 import { warmObj } from '../zero-hitch.js';
+import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
 import { SEOUL_ORIGIN, SEOUL_HERO_LANDMARKS, GOCHEOK_DOME_FOOTPRINT, GOCHEOK_DOME_PLINTH_SCALE, LANDMARK_DEM_Y } from '../districts.js';
 
@@ -1045,9 +1046,11 @@ function buildLandmarkFootprints(lm, gy) {
   const { id, x, z, h } = lm;
   if (lm.coll) {
     const ry = lm.ry || 0;
-    return lm.coll.map(c => Array.isArray(c)
+    const surfaces = lm.coll.map(c => Array.isArray(c)
       ? rotPolyFootprint(x, z, c[0], c[1], c[2], c[3], c[5] ?? ry, gy + (c[4] ?? h))
       : localPolyFootprint(x, z, c.pts, c.ry ?? ry, gy + (c.h ?? h)));
+    if (lm.walkableRoof) for (const fp of surfaces) fp.walkableRoof = true;
+    return surfaces;
   }
   if (HANYANG_GATE_SPECS[id]) return buildHanyangGateFootprints(x, z, gy, HANYANG_GATE_SPECS[id]);
   if (id === 'dokripmun') {
@@ -1432,6 +1435,7 @@ export function createLandmarkManager({
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.clear();
+    if (e.ride) e.carriage = null;
     e.fit = null;
     e.fitMs = null;
     e.nearGroup.visible = false;
@@ -1492,6 +1496,7 @@ export function createLandmarkManager({
             }
             o.castShadow = o.receiveShadow = !glow;
             e.nearGroup.add(o);
+            if (e.ride && o.name === 'Ride') e.carriage = o;
           }
           e.glbMats = gMats;
           syncGlb(e);
@@ -1645,6 +1650,7 @@ export function createLandmarkManager({
       }
 
       e.nearGroup.visible = showNear && inView;
+      if (e.nearGroup.visible && e.carriage) updateParkRide(e.carriage, e.ride, elapsed);
       if (e.farMesh) {
         e.farMesh.visible = isFar && inView;
       }

@@ -2550,6 +2550,18 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         ag.honkCd = 5 + (ag.slot % 4); honk(Mhypot(m[4] - pursueX, m[6] - pursueZ));
       }
     } else ag.blockT = 0;
+    // A passing patrol needs an actual stop, even with no lead vehicle in its lane.
+    if (ag.police && (!wanted.patrol || wanted.patrol === ag)) {
+      if (wanted.held) sp = 0;
+      else if (ag.pursuit && settle && Mabs(m[5] - pursueY) < 2.4) {
+        const dx = pursueX - m[4], dz = pursueZ - m[6], ahead = dx * m[7] + dz * m[8];
+        if (dx * dx + dz * dz < 81) {
+          if (clearApproach(m)) sp = 0;
+        } else if (ahead > 0 && ahead < 48 && Mabs(dx * m[8] - dz * m[7]) < 7.5) {
+          sp = Mmin(sp, Msqrt(13 * Mmax(0, ahead - 4)));
+        }
+      }
+    }
     ag.brk = sp < m[1] - 0.4 || m[1] < 0.3;
     m[1] += (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
     if (m[1] < 0.05 && sp === 0) m[1] = 0;
@@ -2665,7 +2677,19 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   }
 
   // 플레이어 차와 AI 차의 충돌: 서로 겹치면 플레이어 차를 밀어내고 속도를 잃게 한다. AI 차는 잠시 서서 경적을 울린다.
-  let ramCd = 0, chaseD = Infinity;
+  let ramCd = 0, settle = false, pursueY = 0;
+  // Keep the two decks of an interchange separate. Probe only on contact,
+  // using the same solid walls as the walking controller.
+  const probe = { x: 0, z: 0 };
+  function clearApproach(m) {
+    if (!coll?.push) return true;
+    for (let i = 1; i < 10; i++) {
+      probe.x = m[4] + (pursueX - m[4]) * i / 10;
+      probe.z = m[6] + (pursueZ - m[6]) * i / 10;
+      if (coll.push(probe, .29, m[5] + (pursueY - m[5]) * i / 10 + .5)) return false;
+    }
+    return true;
+  }
   function collidePlayerCar(ag, car) {
     const m = ag.motion, c = car.pos, tx = m[7], tz = m[8];
     if (Mabs(c.y - m[5]) > 2.5) return;
@@ -2824,7 +2848,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     curbBudget = 40;
     uNight.value = todN();
     if (playerPos) setFarLod(st?.mode === 'fly' && playerPos.y - heightAt(playerPos.x, playerPos.z) > 60, playerPos.x, playerPos.z);
-    if (!edges.length || !playerPos || (st?.mode === 'fly' && st.flyVel?.lengthSq?.() > 784)) return playerPos && syncHi(playerPos.x, playerPos.z);
+    if (!edges.length || !playerPos || (st?.mode === 'fly' && st.flyVel?.lengthSq?.() > 784)) {
+      wanted.interrupt();
+      return playerPos && syncHi(playerPos.x, playerPos.z);
+    }
     simTime += dt; ramCd -= dt; if (npc) npc.pedGo = pedGo; if (tpFresh) tpFresh--;
     const px = playerPos.x, py = playerPos.y, pz = playerPos.z;
     pursueX = px; pursueZ = pz;
@@ -2889,7 +2916,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (car && !apP) apLoad();
     if (APM?.on) { if (car) APM.update(dt); else APM.set(false); } else APM?.idle();
     respawnBudget = 6;
-    chaseD = Infinity;
+    pursueY = py;
+    settle = !!lvl && (drive ? Mabs(car.speed) < 1.6 && !car.raceMode : st?.mode === 'walk' && st.onGround !== false && !st.seat && !ridingAgent);
+    let stopped = null, nearestStop = 9, chaseD = Infinity;
     // 시간대별 교통량: 밤에는 승용차 58%, 낮에는 84%, 출퇴근(아침,노을)에는 전부. 끄는 차는 멀리 있을 때만 사라진다.
     let dn = TM.todDens?.[globalThis.__game?.env?.tod] ?? 1;
     // [BLDG-B] Seoul on Saturdays, Sundays and public holidays: the same weekend road curve as the regional cities (RX.RUSH_SHARE_WE,
@@ -3018,10 +3047,6 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         }
       }
       if (!ag.active || !ag.edge) continue;
-      if (ag.police) {
-        const d = Msqrt(d2);
-        if (ag.pursuit) chaseD = Mmin(chaseD, d);
-      }
       m[3] = Mmax(0, m[3] - dt);
       if (m[2] > 0) { m[2] = Mmax(0, m[2] - dt); m[1] = 0; if (!m[2]) ag.sig = 0; writeInstanceMatrix(ag); }
       else {
@@ -3047,6 +3072,14 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         ag._fd = d2 > 62500; updateAgentPose(ag, d2 < 810000, dt);
       }
       if (ag.isBus) displays.update(ag.bi, shNo(ag), shName(ag));
+      if (ag.pursuit && ag.active && !ag.off && Mabs(m[5] - py) < 2.4) {
+        const d = Mhypot(m[4] - px, m[6] - pz);
+        chaseD = Mmin(chaseD, d);
+        if (settle && m[1] < .6 && m[2] <= 0 && d < 9 && (d < nearestStop || ag === wanted.patrol) &&
+            (!stopped || stopped !== wanted.patrol) && clearApproach(m)) {
+          stopped = ag; nearestStop = d;
+        }
+      }
       const sv = (ag.sig && simTime * 1.5 % 1 < 0.5 ? ag.sig : 0) + (ag.brk || m[2] > 0 && ag.sig !== 3 ? 4 : 0) + (ag.sr || ag.pursuit ? (simTime * 3 % 1 < 0.5 ? 8 : 16) : 0);
       // 소수부 = 바퀴 위상(간 거리 / 바퀴 둘레)
       if (m[1] > 0) ag.wp = ((ag.wp || 0) + m[1] * dt / (6.283 * (ag.im.hi?.[1].wR || ag.im.wR))) % 1;
@@ -3059,14 +3092,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     for (const im of meshList) if (im.sigU) im.sigU = 0, im.geometry.attributes.aSig.needsUpdate = true;
     // [BLDG-B] regional buses at a stop: kerb-side doorways (traffic-ext/regional.js busDoors)
     RX?.busDoors(THREE, scene, krN ? agents : null);
-    // 수배: 추격 순찰차가 가까우면 냉각이 멈추고, 플레이어가 거의 멈춘 채 붙잡히면 체포
-    wanted.tick(dt, chaseD < 120);
-    breakables.update(dt, px, pz);
-    const still = drive ? Mabs(st.car.speed) < 1.6 : st?.mode === 'walk';
-    if (lvl && wanted.busting(dt, chaseD < 9 && still) > 3) {
-      if (car) car.speed = 0;
-      wanted.clear(lifeText('busted'));
+    if (wanted.tick(dt, chaseD < 120, stopped) && car) {
+      APM?.set(false);
+      car.speed = 0;
     }
+    breakables.update(dt, px, pz);
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;
     syncHi(px, pz);
     if (uNight.value > .05 && !beamsP) beamsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'headlamps.js')).then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight); }, () => {});
@@ -3124,7 +3154,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   return {
     siren,
     root, graph, agents, parked, wanted, update, pedLight, pedGo, get restStops() { return RST; }, get lotGates() { return LG; }, autopilot, get autopiloting() { return !!APM?.on; }, get apm() { return APM; }, breakables, setBreakableLayers: l => breakables.setLayers(l), nearestBus, toggleBusRide, readySignals, readySignalGlb, readyBusStops, readyRoadNames, readyIntersections,
-    onTeleport(pos) { ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
+    onTeleport(pos) { wanted.interrupt(); ridingAgent = null; lastLightPx = NaN; pkSX = pos.x; pkSZ = pos.z; pkX = NaN; refreshRegional(pos.x, pos.z); initSpawn(pos.x, pos.z); },
     // 간선 끝 신호의 차량 신호값(SIGNAL_VEH), 신호 없으면 -1, 화살표가 있으면 음수 아닌 값에 +2
     tlS,
     vehOf(e) { const L = lights[e?.el]; return L ? signalPhaseState(L, simTime, e.ea, _sigOut).veh + ((L[6] ?? 1) & 1) * 2 : -1; },

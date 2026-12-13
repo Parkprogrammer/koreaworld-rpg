@@ -1,0 +1,13 @@
+{
+  "id": "magic-island",
+  "kind": "landmark",
+  "name": "Lotte World Magic Island (롯데월드 매직아일랜드)",
+  "files": ["models/heroes/magic-island.glb"],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [127.0998863, 37.509178],
+  "notes": "Blender exterior generated from scripts/blender/gen_a79_magic_island.py and the separately attributed OpenStreetMap data in scripts/blender/data/a79-magic-island-osm.json (OpenStreetMap contributors, ODbL). Visual checks against https://commons.wikimedia.org/wiki/File:Lotte_World_seen_from_Lotte_World_Tower.jpg and https://commons.wikimedia.org/wiki/File:Lotte_World_day_view_4_(cropped).jpg place the separate castle hero at the inland approach of bridge 72098102 (building 714737958, 127.10000983 E 37.50888958 N) and blue roof shops on 714737953. Both OSM ways are unnamed. The use of each footprint is a visual inference. One mechanism per observed outdoor ride, including the curved yellow rail at the east and a dome over the streamed western station. The track of the water coaster, underground rides and duplicate attraction points are omitted. The bridge is visual only to avoid blocking road traffic below. Rides are static. Dimensions, seats, trims and lighting are estimated. No photos, logos or lettering are embedded."
+}

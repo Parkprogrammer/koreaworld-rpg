@@ -4,6 +4,7 @@ import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
 import {make,meta} from '/procedural.mjs'
+import {decodeChunk} from '/src/chunk-decode.js'
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true})
 r.setSize(240,240)
@@ -12,8 +13,35 @@ const sun=new T.DirectionalLight(0xffeee1,2.4)
 sun.position.set(-4,7,4)
 scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
-// Look towards the detailed sides of the plaza and stream frontage models.
-const views={'the-plaza-seoul':[.38,.57,-1],'donga-media-center':[-.52,.57,.85],'youngpoong-jonggak':[-.6,.57,.8]}
+// Look towards the detailed facades of the original models.
+const views={
+ 'the-plaza-seoul':[.38,.57,-1], 'donga-media-center':[-.52,.57,.85], 'youngpoong-jonggak':[-.6,.57,.8],
+ 'gangbyeon-techno-mart':[-.85,.42,.56], 'asem-tower':[.72,.31,-1], 'jeongdong-legation-tower':[.53,.30,1],
+ 'sindorim-techno-mart':[1,.55,-.56], 'dcube-city':[1,.29,.65], 'sogong-lotte':[.76,.40,-1],
+ 'everland':[.45,.4,-1], 'gyeongju-world':[.2,.62,-1], 'magic-island':[.42,.7,-1]
+}
+// These GLBs wrap shopping floors drawn by the street chunk. Translate their
+// outlines to the generator's local origin, which need not be the mall centre.
+const podiums={
+ 'gangbyeon-techno-mart':{chunk:'20_6',x:10375,z:3401,parts:[[96,10352.5,3454.9,43.5]]},
+ 'sindorim-techno-mart':{chunk:'-16_13',x:-7753,z:6590,parts:[[16,-7709.4,6528,56]]},
+ 'dcube-city':{chunk:'-16_12',x:-7800,z:6400,parts:[[42,-7829.7,6365.9,40]]},
+ 'sogong-lotte':{chunk:'0_0',x:267,z:128,parts:[[19,364.8,180.3,19],[17,357.1,228.3,56.5]]}
+}
+async function addPodiums(obj,{chunk,x,z,parts}){
+ const response=await fetch('/chunks/c_'+chunk+'.bin')
+ const {buildings}=decodeChunk(await response.arrayBuffer())
+ for(const [index,startX,startZ,height] of parts){
+  const b=buildings[index]
+  if(!b||b.h!==height||Math.hypot(b.pts[0]-startX,b.pts[1]-startZ)>.02)
+    throw Error('Shop podium changed in '+chunk+' at '+index)
+  const points=[]
+  for(let i=0;i<b.pts.length;i+=2)points.push(new T.Vector2(b.pts[i]-x,z-b.pts[i+1]))
+  const geometry=new T.ExtrudeGeometry(new T.Shape(points),{depth:b.h,bevelEnabled:false})
+  geometry.rotateX(-Math.PI/2)
+  obj.add(new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x89949c})))
+ }
+}
 // Aisles with continuous roofs and paved plazas already have a clear silhouette.
 const wholeStreets=new Set(['gwangjang-street','mangwon-street','ddp-street','seoul-station-street','lotte-mall-street','coex-street'])
 // Roadside fittings can span over a kilometre. Frame a real cluster of stalls,
@@ -49,6 +77,7 @@ if(!ordered.length || ordered.some(m=>!m.name || !Number.isFinite(m.lat) || !Num
 for(const [idx,m] of ordered.entries()){
  try{
  const obj=m.glb?(await loader.loadAsync('/'+m.glb)).scene:await make(m.id)
+ if(podiums[m.id])await addPodiums(obj,podiums[m.id])
  obj.traverse(a=>{if(a.isMesh)for(const mat of [a.material].flat()){mat.metalness=.08;mat.roughness=.85;mat.side=T.DoubleSide}})
  scene.add(obj)
  const box=new T.Box3().setFromObject(obj,true),c=box.getCenter(new T.Vector3())
@@ -87,7 +116,7 @@ for(const [idx,m] of ordered.entries()){
 const spare=cols*rows-ordered.length
 if(spare>=3){
  ctx.fillStyle='#142537';ctx.font='bold 66px Arial';ctx.textAlign='right'
- const label=spare>=8?`KO-OP    /    KOREA     +     ${ordered.length} MODELS`:'KO-OP'
+ const label=spare>=8?`KO-OP    /    KOREA     +     ${ordered.length} SITES`:'KO-OP'
  ctx.fillText(label,out.width-38,out.height-54,(spare-.5)*u)
 }
 const tmp=document.createElement('canvas');tmp.width=cols*60;tmp.height=rows*60

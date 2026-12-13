@@ -4,7 +4,9 @@
 // 같은 이름(사진 명소이자 전망 지점)은 한 곳. 순서는 한 바퀴 길이가 가장 짧은 고리(5곳 이하라 모든 순서를 봄), 중심에서 가까운 곳이 출발.
 // 투어를 고르면 다음 정류장을 지도 목적지로, 정류장 REACH_M 안에 들면 도착(순서와 상관없이), 모두 돌면 완주
 export const TOUR_KM = 12, MIN_STOPS = 3, MAX_STOPS = 5, REACH_M = 120;
-const KIND = { v: '🏔️', p: '📸', f: '🍲', l: '📍' };
+const KIND = { v: '🏔️', p: '📸', f: '🍲', l: '📍', h: '🏛️' };
+// The station houses are heritage visits, never passenger stops or transfers.
+const OLD_STATIONS = new Set(['대구 구 동촌역사', '경주 구 불국사역사']);
 
 const kmBetween = (la1, lo1, la2, lo2) => Math.hypot((la1 - la2) * 111.0, (lo1 - lo2) * 111.0 * Math.cos(la1 * Math.PI / 180));
 
@@ -19,7 +21,7 @@ export function buildTours(src, toXZ) {
     for (const [name, , la, lo] of src.photo.find(p => p.id === c.id)?.spots || []) add('v', name, 'p', la, lo);
     for (const [name, , vla, vlo] of src.views) { const t = src.tops?.[name]; if (t === null) continue; add('v', name, 'v', t ? t[0] : vla, t ? t[1] : vlo); }
     for (const [name, , la, lo] of src.food.find(f => f.id === c.id)?.spots || []) add('f', name, 'f', la, lo);
-    for (const [name, kind, la, lo] of c.spots) if (kind === 'l' || kind === 'p') add('l', name, 'l', la, lo);
+    for (const [name, kind, la, lo] of c.spots) if (kind === 'l' || kind === 'p') add('l', name, OLD_STATIONS.has(name) ? 'h' : 'l', la, lo);
     for (const g of Object.values(groups)) g.sort((a, b) => a.d - b.d);
     const pick = [];
     for (let round = 0; pick.length < MAX_STOPS && round < MAX_STOPS; round++)
@@ -44,16 +46,38 @@ function shortestLoop(stops) {
   return best;
 }
 
+// Numeric indices alone are ambiguous after a route changes. The two routes
+// below changed before saves recorded stop names. Prefer the live order unless
+// discovery stamps support the old order more strongly.
+const BEFORE_STATIONS = {
+  대구: ['동인동 찜갈비 골목', '칠성시장', '서문시장', '두류공원'],
+  광주: ['사직공원', '대인시장', '말바우시장', '광주 국립아시아문화전당', '남광주시장'],
+};
+function resume(t, active, saved) {
+  if (!t || !Array.isArray(active?.got)) return null;
+  const order = t.stops.map(s => s.name);
+  const indices = [...new Set(active.got.filter(i => Number.isInteger(i) && i >= 0 && i < MAX_STOPS))];
+  let previous = Array.isArray(active.order) ? active.order : order;
+  const old = BEFORE_STATIONS[t.id];
+  if (previous === order && old && indices.every(i => i < old.length)) {
+    const stamped = name => saved.spots?.[t.id + '/' + name] || saved.food?.[t.id + '/' + name] || saved.photo?.[t.id + ':' + name];
+    const matches = names => indices.filter(i => stamped(names[i])).length;
+    if (matches(old) > matches(order)) previous = old;
+  }
+  const got = [...new Set(indices.map(i => order.indexOf(previous[i])).filter(i => i >= 0))];
+  return got.length === order.length ? null : { id: t.id, order, got };
+}
+
 export function createTourCore(tours, saved) {
   if (!saved.tour || typeof saved.tour !== 'object' || Array.isArray(saved.tour)) saved.tour = {};
   const S = saved.tour;
   if (!S.done || typeof S.done !== 'object') S.done = {};
   const byId = id => tours.find(t => t.id === id) || null;
-  let act = S.active && byId(S.active.id) ? S.active : null;
+  let act = S.active = resume(byId(S.active?.id), S.active, saved);
   const active = () => (act ? byId(act.id) : null);
   function start(id) {
     const t = byId(id); if (!t) return null;
-    act = S.active = { id, got: [] };
+    act = S.active = { id, order: t.stops.map(s => s.name), got: [] };
     return t;
   }
   function stop() { act = S.active = null; }
