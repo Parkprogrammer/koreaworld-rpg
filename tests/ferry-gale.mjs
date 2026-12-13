@@ -15,4 +15,10 @@ assert.equal(F.fogHold({ liveOn: true, liveData: { visM: 800 } }), true);
 assert.equal(F.fogHold({ liveOn: true, liveData: { visM: 5000 } }), false);
 assert.equal(F.fogHold({ liveOn: true, liveData: { visM: null }, foggy: true }), true, '안개 코드');
 assert.equal(F.fogHold({ liveOn: false, liveData: { visM: 300 }, foggy: false }), false, '고른 날씨는 실황 안 봄');
+// 운항 시각: 게임 시계 먼저, 다음 __game.hour, 없으면 한국 시각
+assert.equal(F.ferryHour({ clockH: () => 23.5, hour: 12 }), 23.5);
+assert.equal(F.ferryHour({ hour: 12 }), 12);
+assert.equal(F.ferryHour({ clockH: () => undefined, hour: 26 }), 2);
+assert.equal(F.ferryHour(null, Date.UTC(2026, 11, 13, 15, 30)), .5, 'UTC 15:30 = KST 0:30');
+assert.match(readFileSync(new URL('../public/traffic-ext/ferries.js', import.meta.url), 'utf8'), /const hour = \(\) => ferryHour\(G\(\)\);/);
 console.log('ferry-gale OK');

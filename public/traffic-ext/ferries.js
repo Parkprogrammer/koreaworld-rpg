@@ -26,6 +26,8 @@ export const inService = h => Number.isFinite(h) && h >= SERVICE[0] && h < SERVI
 // or more at sea). The live wind (weather.liveData.windSpeedMs) is the 10 m wind over land at the player's 0.1 degree cell, weaker
 // than at sea: GALE_LAND 11 m/s stands in for the warning (ESTIMATED). A chosen 'wind' weather holds them too. Calm or no data: they sail
 export const GALE_LAND = 11;
+// 운항 시각은 게임 시계(__game.clockH: 시민의 하루, 미니맵 시계)를 따른다. 없으면 __game.hour, 그것도 없으면 한국 시각(브라우저 시간대가 아니라)
+export function ferryHour(g = globalThis.__game, now = Date.now()) { const c = +g?.clockH?.(); if (c >= 0) return c % 24; const h = +g?.hour; return h >= 0 ? h % 24 : (now / 36e5 + 9) % 24; }
 export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND : W.mode === 'wind');
 // 짙은 안개: 항만 해상교통관제(VTS)는 시정거리 1 km 미만이면 선박 운항을 통제한다(연안항로 해무관측망 연구, 2023). 실황 가시거리
 // (liveData.visM, 육지 관측)가 FOG_VIS 아래거나 실황 안개(weather.foggy)면 출항하지 않음. 고른 날씨에는 안개가 없어 그대로
@@ -150,7 +152,7 @@ export function createFerries({ THREE, scene, assetUrl }) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), Yax = new THREE.Vector3(0, 1, 0);
   const G = () => globalThis.__game;
   const ground = (x, z) => { const g = G(); return g?.streamer?.hasTerrainAt?.(x, z) && g.heightAt ? g.heightAt(x, z) : null; };
-  const hour = () => { const h = +G()?.hour; return h >= 0 ? h % 24 : new Date().getHours() + new Date().getMinutes() / 60; };
+  const hour = () => ferryHour(G());
   let clock = 0, nc = 0;
   const putCar = (x, y, z, yaw, seed) => {
     if (nc >= 120 || y == null) return;
