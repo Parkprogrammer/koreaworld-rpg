@@ -119,7 +119,7 @@ console.log('small-shops OK');
   for (const n of ['OO공부방', '라라피아노', '보라미술', '쇼팽피아노교습']) assert.equal(kindOf(n), 'acad', n); // 학원 간판에서 '학원'을 뺀 이름들
   for (const n of ['중고피아노매입', '피아노바', '수피아노래바']) assert.notEqual(kindOf(n), 'acad', n);
   assert.notEqual(kindOf('제빵학원'), 'acad'); assert.notEqual(kindOf('OO운전학원'), 'acad');
-  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
+  assert.match(src, /if \(k === 'acad' \|\| k === 'dojo' \|\| k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid'\) return show\(c\.icon \+ ' ' \+ c\.name, '', \[\[T\[k \+ 'Ask'\], null/);
   assert.match(J.t.acadCost, /51만.*63만.*79만/);
   assert.deepEqual(hoursFor('acad', J, Date.UTC(2026, 11, 15, 3)), [13, 22]); assert.equal(hoursFor('acad', J, Date.UTC(2026, 11, 20, 3)), null);
   assert.ok(en[J.t.acadCost] && en[J.t.acadAsk]);
@@ -166,7 +166,7 @@ console.log('small-shops OK');
   assert.notEqual(kindOf('투어 카페'), 'travel');
   assert.deepEqual(hoursFor('travel', J, Date.UTC(2026, 11, 15, 3)), [9, 18]);
   assert.equal(hoursFor('travel', J, Date.UTC(2026, 11, 19, 3)), null, '토요일');
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel'\) return show/);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /k === 'travel' \|\| k === 'pcfix' \|\| k === 'interior' \|\| k === 'furn' \|\| k === 'elec' \|\| k === 'counsel' \|\| k === 'aid'\) return show/);
   assert.ok(en[J.t.travelCost] && en[J.t.travelAsk] && en[J.shop.find(r => r[0] === 'travel')[3]]);
   console.log('small-shops travel OK');
 }
@@ -269,6 +269,15 @@ console.log('small-shops OK');
   assert.equal(hoursFor('counsel', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
   assert.match(J.t.counselCost, /109/); assert.ok(en[J.t.counselCost] && en[J.t.counselAsk] && en[J.near.counsel] && en[J.shop.find(r => r[0] === 'counsel')[3]] && J.notFood.includes('counsel'));
   console.log('small-shops counsel OK');
+}
+
+// 의료기, 보청기 가게(aid): 평일 9~18, 토 9~13시, 일 공휴일 쉼(추정). 보청기 건강보험 기준액 131만 원, 90 %, 5년
+{
+  for (const n of ['남일의료기', '닥터오의료기기보청기', 'OO보청기 센터']) assert.equal(kindOf(n), 'aid', n);
+  assert.deepEqual(hoursFor('aid', J, Date.UTC(2026, 11, 19, 3)), [9, 13], '토요일');
+  assert.equal(hoursFor('aid', J, Date.UTC(2026, 11, 20, 3)), null, '일요일');
+  assert.match(J.t.aidCost, /131만 원/); assert.ok(en[J.t.aidCost] && en[J.t.aidAsk] && en[J.near.aid] && en[J.shop.find(r => r[0] === 'aid')[3]] && J.notFood.includes('aid'));
+  console.log('small-shops aid OK');
 }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {

@@ -480,6 +480,12 @@
    "열쇠 맡기기"
   ],
   [
+   "aid",
+   "보청기|의료기|보장구|휠체어",
+   "🦻",
+   "보조기기 묻기"
+  ],
+  [
    "counsel",
    "^(?!.*(부동산|영양|민원|학원|교육상담|라이프)).*(심리상담|상담센터|심리센터|발달센터|언어치료|놀이치료|미술치료)",
    "🫶",
@@ -1298,6 +1304,7 @@
   "vape": [11, 22],
   "anma": [10, 22],
   "counsel": [10, 20],
+  "aid": [9, 18],
   "realty": [9, 19],
   "acad": [13, 22],
   "nail": [10, 21],
@@ -1415,6 +1422,7 @@
    "pcfix": [10, 18],
    "interior": [9, 15],
    "counsel": [10, 17],
+   "aid": [9, 13],
    "studio": [10, 18],
    "pro": null,
    "jobs": [4.5, 18],
@@ -1432,6 +1440,7 @@
    "pcfix": null,
    "interior": null,
    "counsel": null,
+   "aid": null,
    "studio": null,
    "pro": null,
    "jobs": null,
@@ -1440,7 +1449,7 @@
    "bank": null, "post": null, "hosp": null, "pharm": null, "laundry": null, "hair": [10, 19] }, "hol": {
    "lib": null
   },
-  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "elec": null, "vape": null, "anma": null, "counsel": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
+  "lunar": { "martBig": null, "nail": null, "skin": null, "pet": null, "lotto": null, "hard": null, "tonic": null, "dojo": null, "travel": null, "pcfix": null, "interior": null, "key": null, "furn": null, "elec": null, "vape": null, "anma": null, "counsel": null, "aid": null, "jobs": null, "gallery": null, "pro": null, "studio": null, "worship": null, "acad": null, "laundry": null,
    "optic": null,
    "grocer": null,
    "side": null,
@@ -1598,6 +1607,8 @@
   "jobsMinor": "만 18세가 안 되면 건설 현장 일은 소개하지 않아요",
   "jobsDone": "👷 현장에서 하루 일하고 {n}원을 받았어요 (노임 {w}원에서 소개 수수료 {f}원, 고용보험 {e}원을 뗌)",
   "minorVape": "만 19세가 안 된 사람에게는 전자담배와 액상을 팔지 않아요 (청소년보호법)",
+  "aidAsk": "보청기 지원 묻기 (무료)",
+  "aidCost": "청각장애로 등록한 사람은 보청기를 건강보험으로 지원받아요. 기준액 131만 원 안에서 90 %(기초생활수급자, 차상위는 전액), 5년에 한 번이에요. 휠체어 같은 다른 보조기기도 장애 등록이면 급여가 돼요",
   "counselAsk": "상담 받는 길 묻기 (무료)",
   "counselCost": "상담비는 곳마다 달라요. 마음이 힘든 사람은 정신건강 심리상담 바우처(전국민 마음투자 지원사업)로 상담 8번을 지원받을 수 있어요(소득에 따라 본인부담). 급할 때는 국번 없이 109(자살예방상담, 24시간)로 전화하세요",
   "elecAsk": "고장과 헌 가전 묻기 (무료)",
@@ -1833,7 +1844,7 @@
  "anmaShop": { "note": "안마원, 안마시술소: 안마사 자격은 시각장애인만 받을 수 있음(의료법 82조). 매일 10~22시, 명절 당일 쉼, 1시간 6만 원은 흔한 값 어림(추정)" },
  "vapeShop": { "note": "전자담배 가게: 매일 11~22시, 명절 당일 쉼, 값은 흔한 값 어림(추정). 만 19세 미만에게는 팔지 않음(청소년보호법 유해물건)" },
  "keyShop": { "note": "열쇠 가게: 매일 9~21시(이름에 24시가 있으면 24시간), 명절 당일 쉼. 열쇠 복사 4천 원, 잠긴 문 출장 5만 원은 흔한 값 어림(추정)" },
- "notFood": ["counsel", "anma", "vape", "elec", "furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
+ "notFood": ["aid", "counsel", "anma", "vape", "elec", "furn", "key", "interior", "gallery", "worship", "grocer", "flower"],
  "drive": [
   "fuel",
   "car",
@@ -1883,6 +1894,7 @@
   "vape": "전자담배 가게",
   "anma": "안마원",
   "counsel": "상담센터",
+  "aid": "의료기 가게",
   "jobs": "인력사무소",
   "gallery": "전시장",
   "pro": "전문 사무소",
