@@ -12,6 +12,8 @@
 import { make as makeSokcho } from './sokcho-market.js';
 // 포항 죽도시장 원(같은 층 두 번째 자리)
 import { JUKDO } from './sokcho-market.js';
+// 대구 서문시장 원(같은 층 세 번째 자리, 시장 건물 앞면)
+import { SEOMUN } from './sokcho-market.js';
 export const MARKETS = [
   ['daegu-seomun', 35.86943, 128.57991, 170],
   ['jeonju-nambu', 35.8124, 127.1468, 140],
@@ -151,6 +153,17 @@ export function make(L) {
     };
     Object.defineProperty(api, 'jukdo', { get: () => jk });
     api.dispose = () => { dp2(); jk?.dispose(); jk = null; };
+    // [BLDG-D 89] 대구 서문시장 건물 앞면,좌판,이름 판(같은 층, halls: true, 지붕은 MARKETS 'daegu-seomun', 문은 market-gates.js): 같은 NEAR_ON,NEAR_OFF
+    const SMM = makeSokcho(L, { placeSteps, buildVault }, SEOMUN, { roofs: false, label: '서문시장', name: 'seomun-market', halls: true, gates: false }), smc = O ? SMM.circleOf(O) : null, up3 = api.update, dp3 = api.dispose;
+    let sm = null;
+    api.update = (t, p) => {
+      up3(t, p);
+      const d = smc && p ? Mhypot(p.x - smc.x, p.z - smc.z) : Infinity;
+      if (!sm && d < NEAR_ON) sm = SMM.create(o); else if (sm && d > NEAR_OFF) { sm.dispose(); sm = null; }
+      sm?.update(t, p);
+    };
+    Object.defineProperty(api, 'seomun', { get: () => sm });
+    api.dispose = () => { dp3(); sm?.dispose(); sm = null; };
     return api;
   };
   return { circlesOf, placeSteps, place: o => run(placeSteps(o)), buildVault, create };

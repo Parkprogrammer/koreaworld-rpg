@@ -16,16 +16,24 @@ export const SOKCHO = { id: 'sokcho-jungang', lat: 38.2045, lon: 128.5896, r: 13
 // [BLDG-D 87] 포항 죽도시장(gpu-a shots-1214-v jd0 ~ jd4: 아케이드 지붕만, 좌판,수산물 가게,문 없음): 같은 층을 이 원으로 한 번 더(market-arcades.js create가 만듦)
 //   원 = market-arcades.js MARKETS 'pohang-jukdo'와 같음(OSM marketplace way 172241993 둘레, ODbL). 지붕,철골은 그 목록이 이미 그려 roofs: false(좌판 자리 계산에만 씀)
 export const JUKDO = { id: 'pohang-jukdo', lat: 36.03523, lon: 129.36826, r: 200 };
+// [BLDG-D 89] 대구 서문시장(gpu-a shots-1215-f sm0 ~ sm4: 시장 건물,아케이드,좌판,차양이 어디에도 없고 사무 빌딩처럼 읽힘): 원 = market-arcades MARKETS 'daegu-seomun'.
+//   골목이 시장 건물(1 ~ 5지구) 안이라 아케이드 칸이 0 -> halls: 원 + HALL_PAD m 안 큰 상업 건물(k 3, 또는 원 안 큰 건물이 산업 k 6으로 든 시장 동, 바닥 상자 HALL_A m² 이상, 높이 4 ~ 35 m) 변마다 시장 앞면
+//   (BAY m마다 열린 가게(짙은 안) / 셔터, 바랜 천 차양 + 앞 띠, 열린 가게 앞 보도 좌판), 큰길 쪽 가장 긴 변에 이름 판. 문은 market-gates.js가 이미 그려 gates: false
+export const SEOMUN = { id: 'daegu-seomun', lat: 35.86943, lon: 128.57991, r: 170 };
+export const HALL_A = 1200, HALL_PAD = 40, BAY = 3.2;
 export const LABEL = '중앙시장', STALL_SPAN = 4.2, STALL_P = 0.8, GATES = 5, GATE_GAP = 40;
-// site: 시장 원(기본 속초), opt: { roofs(지붕,철골 그림, 기본 참), label(문 이름 판 글), name(메시 이름 앞말, 기본 'sokcho-market') }
+// site: 시장 원(기본 속초), opt: { roofs(지붕,철골 그림, 기본 참), label(문 이름 판 글), name(메시 이름 앞말, 기본 'sokcho-market'), halls(시장 건물 앞면, 기본 거짓), gates(어귀 문, 기본 참) }
 export function make(L, A, site = SOKCHO, opt = {}) {
-  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market';
+  const ROOFS = opt.roofs !== false, LBL = opt.label || LABEL, NM = opt.name || 'sokcho-market', HALLS = !!opt.halls, GATES_ON = opt.gates !== false;
   const { THREE, createStreetProps, pip, isBldg, mergeParts, warm, hash, run } = L;
   const { max: Mmax, min: Mmin, hypot: Mhypot, atan2: Matan2, floor: Mfloor, sin: Msin, cos: Mcos, PI } = Math;
   const lin = c => c.map(v => v ** 2.2);
   const STEEL = lin([0.42, 0.44, 0.46]);
   const CRATE = [[0.2, 0.38, 0.68], [0.7, 0.18, 0.14], [0.55, 0.55, 0.55], [0.52, 0.38, 0.22]].map(lin);
   const GOODS = [[0.88, 0.92, 0.95], [0.62, 0.66, 0.7], [0.72, 0.36, 0.12], [0.34, 0.56, 0.22]].map(lin);
+  // 시장 건물 앞면 색: 열린 가게 안(짙음), 셔터, 바랜 천 차양 6색, 이름 판 바탕
+  const INNER = lin([0.1, 0.09, 0.08]), SHUT = lin([0.7, 0.71, 0.7]), BOARD = lin([0.12, 0.24, 0.45]);
+  const AWN = [[0.62, 0.2, 0.16], [0.18, 0.36, 0.6], [0.24, 0.5, 0.3], [0.85, 0.7, 0.2], [0.82, 0.45, 0.16], [0.8, 0.8, 0.76]].map(lin);
   const G = makeGates(L);
   const isKr = (o, tx, tz) => !!o.manifest?.chunks && !o.manifest.chunks[tx + ',' + tz];
   const circleOf = O => ({ id: site.id, x: (site.lon - O.lon) * O.kx, z: -(site.lat - O.lat) * O.kz, r: site.r });
@@ -53,7 +61,54 @@ export function make(L, A, site = SOKCHO, opt = {}) {
     for (const c of cand) if (out.length < GATES && out.every(g => Mhypot(g[0] - c.g[0], g[1] - c.g[1]) >= GATE_GAP)) out.push(c.g);
     return out;
   };
-  // 반환 [{ t: 0 지붕 / 1 상자 / 2 이름 판, x, y, z, yaw, s, col, pt, rl }], 기록 placeSteps.last = { lanes, cells, stalls, gates }
+  // 시장 건물 앞면(opt.halls): 이 청크 충돌 건물 중 시장 건물마다 변을 따라 가게 칸,차양,좌판, 큰길 쪽 가장 긴 변에 이름 판(t 2 글 + t 1 바탕)
+  function halls({ tx, tz, coll = [], rd, H, m }, out, rec, inB) {
+    rec.halls = 0; rec.bays = 0; rec.hallStalls = 0; rec.boards = 0;
+    for (const b of coll) {
+      if (b.bx !== undefined || b.tank || b.ledge || !isBldg(b) || (b.k !== 3 && b.k !== 6) || !(b.pts?.length >= 6)) continue;
+      const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2;
+      if (Mfloor(cx / 500) !== tx || Mfloor(cz / 500) !== tz || (b.x1 - b.x0) * (b.z1 - b.z0) < HALL_A || Mhypot(cx - m.x, cz - m.z) > m.r + HALL_PAD) continue;
+      const h = b.top - H(cx, cz);
+      if (h < 4 || h > 35) continue;
+      rec.halls++;
+      const P = b.pts, n = P.length >> 1;
+      let best = null;
+      for (let i = 0; i < n; i++) {
+        const j = (i + 1) % n, ax = P[2 * i], az = P[2 * i + 1], dx = P[2 * j] - ax, dz = P[2 * j + 1] - az, len = Mhypot(dx, dz);
+        if (len < 6) continue;
+        const ex = dx / len, ez = dz / len;
+        let nx = ez, nz = -ex;
+        if (pip(ax + dx / 2 + nx * 0.5, az + dz / 2 + nz * 0.5, P)) { nx = -nx; nz = -nz; }
+        const yaw = Matan2(-ez, ex);
+        if ((!best || len > best.len) && rd(ax + dx / 2 + nx * 4, az + dz / 2 + nz * 4, 0, 9)) best = { ax, az, ex, ez, nx, nz, len, yaw };
+        for (let s = 0.8 + BAY / 2; s + BAY / 2 <= len - 0.8; s += BAY) {
+          const wx = ax + ex * s, wz = az + ez * s;
+          if (inB(wx + nx * 0.6, wz + nz * 0.6)) continue;
+          const g = H(wx + nx * 0.6, wz + nz * 0.6), open = hash(wx * 0.41, wz * 0.73) < 0.65, k = Mfloor(hash(wx * 1.7, wz * 0.3) * AWN.length) % AWN.length;
+          out.push({ t: 1, x: wx + nx * 0.04, y: g + 1.3, z: wz + nz * 0.04, yaw, s: [BAY - 0.2, 2.6, 0.04], col: open ? INNER : SHUT });
+          rec.bays++;
+          if (!rd(wx + nx * 1.4, wz + nz * 1.4, 0, 5) && !inB(wx + nx * 1.4, wz + nz * 1.4)) {
+            out.push({ t: 1, x: wx + nx * 0.7, y: g + 2.95, z: wz + nz * 0.7, yaw, s: [BAY - 0.1, 0.06, 1.3], col: AWN[k] });
+            out.push({ t: 1, x: wx + nx * 1.34, y: g + 2.78, z: wz + nz * 1.34, yaw, s: [BAY - 0.1, 0.3, 0.03], col: AWN[k] });
+          }
+          if (!open || hash(wz * 0.9, wx * 1.1) >= 0.7) continue;
+          const px = wx + nx * 1.0, pz = wz + nz * 1.0;
+          if (![[1.2, 0.35], [-1.2, 0.35], [1.2, -0.35], [-1.2, -0.35]].every(([a, c]) => { const qx = px + ex * a + nx * c, qz = pz + ez * a + nz * c; return !inB(qx, qz) && !rd(qx, qz, 0, 5); })) continue;
+          const kc = Mfloor(hash(px, pz) * 4) & 3, kg = Mfloor(hash(pz * 1.3, px * 0.7) * 4) & 3;
+          out.push({ t: 1, x: px, y: g + 0.35, z: pz, yaw, s: [2.4, 0.7, 0.7], col: CRATE[kc] });
+          out.push({ t: 1, x: px, y: g + 0.76, z: pz, yaw, s: [2.2, 0.12, 0.6], col: GOODS[kg] });
+          rec.hallStalls++;
+        }
+      }
+      if (best) {
+        const { ax, az, ex, ez, nx, nz, len, yaw } = best, s = len / 2, wx = ax + ex * s, wz = az + ez * s, g = H(wx + nx, wz + nz), W = Mmin(14, len - 2), y = g + Mmin(h - 1.4, 7.5);
+        out.push({ t: 1, x: wx + nx * 0.15, y, z: wz + nz * 0.15, yaw, s: [W, 1.8, 0.25], col: BOARD });
+        out.push({ t: 2, x: wx + nx * 0.29, y, z: wz + nz * 0.29, yaw: Matan2(nx, nz), s: [W * 0.85, 1.4, 1] });
+        rec.boards++;
+      }
+    }
+  }
+  // 반환 [{ t: 0 지붕 / 1 상자 / 2 이름 판, x, y, z, yaw, s, col, pt, rl }], 기록 placeSteps.last = { lanes, cells, stalls, gates, (halls 켜면) halls, bays, hallStalls, boards }
   function* placeSteps(ctx) {
     const { bAt, rd, H, m } = ctx, out = [], rec = { lanes: [], cells: 0, stalls: 0, gates: [] };
     const inB = (x, z) => bAt(x, z).some(o => isBldg(o) && pip(x, z, o.pts));
@@ -78,9 +133,10 @@ export function make(L, A, site = SOKCHO, opt = {}) {
       }
     }
     yield;
-    const list = gatesOf(ctx, m);
+    if (HALLS) halls(ctx, out, rec, inB);
+    const list = GATES_ON ? gatesOf(ctx, m) : [];
     for (const it of G.placeGates(ctx, list)) out.push(it.t ? { ...it, t: 2 } : { ...it, t: 1 });
-    rec.gates = (G.placeGates.last || []).map(g => ({ x: g.x, z: g.z, W: g.W, b: g.b }));
+    rec.gates = GATES_ON ? (G.placeGates.last || []).map(g => ({ x: g.x, z: g.z, W: g.W, b: g.b })) : [];
     placeSteps.last = rec;
     return out;
   }
