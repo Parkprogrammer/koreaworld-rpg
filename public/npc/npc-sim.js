@@ -41,7 +41,7 @@ export function create(capBuf, o = {}) {
   // 워커가 없는 곳(node 시험)에서는 전처럼 바로 만든다
   const W = !o.sync && typeof Worker !== 'undefined' ? (() => { try { return new Worker(new URL('./pop-worker.js', import.meta.url), { type: 'module' }); } catch { return null; } })() : null;
   let censusOn = !!W && !nsOn && o.census !== false;
-  let censusKey = '', censusRows = {}, censusStats = null;
+  let censusKey = '', loadedKey = '', censusRows = {}, censusStats = null, pickReunion;
   // Keep the current walker until the worker resolves the next time or area.
   function retainWalker(a) {
     if (!censusOn || !a.npc?.npc_id) return false;
@@ -55,6 +55,7 @@ export function create(capBuf, o = {}) {
   function requestCensus(tiles, hour, weekend) {
     const slot = Math.floor(hour * 4) % 96;
     const key = [day, slot, +weekend, ...tiles.map(t => t.join(',')).sort()].join('|');
+    pickReunion = undefined; // A new set of vacancies, even if the worker data is unchanged.
     if (key === censusKey) return;
     censusKey = key;
     W.postMessage({t:'census', key, tiles, day, slot, weekend, vacation:isSchoolBreak(dayOfYearMs(day),false)});
@@ -73,6 +74,7 @@ export function create(capBuf, o = {}) {
           censusStats = null;
           askSeoul();
         } else if (m.key === censusKey) {
+          loadedKey = m.key;
           censusRows = m.rows;
           censusStats = m.stats;
           bump();
@@ -329,8 +331,16 @@ export function create(capBuf, o = {}) {
         pin.out = 1;
         return person(pin.i, pin.k, hour, weekend, pool, pin.act === ACT.TRANSIT);
       }
+      // Existing walkers may finish the transition, but never fill a new
+      // slot from a schedule for a different hour or neighbourhood.
+      if (loadedKey !== censusKey) return null;
       const rows = censusRows[tx+','+tz];
-      const r = reserved ? rows?.find(p => !reserved.has(p.id)) : rows?.[s];
+      let r;
+      if (reserved && rows?.length && o.reunionPicker) {
+        if (pickReunion === undefined) pickReunion = o.reunionPicker(weekend);
+        r = pickReunion?.(rows,reserved);
+      }
+      r ||= reserved ? rows?.find(p => !reserved.has(p.id)) : rows?.[s];
       if (r && reserved) reserved.add(r.id);
       return r ? resident(r) : null;
     }
