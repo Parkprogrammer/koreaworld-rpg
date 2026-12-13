@@ -518,7 +518,7 @@ export function createNpcManager(
   const lunarF = kr => { const t = Date.now(); if (t - lpT > 5e3) { lpT = t; lpV = lunarPhase(t); } return (kr ? [1, 1, .85] : [1, .9, .65])[lpV]; };
   // 미세먼지 나쁨 이상(박무, 실황 PM2.5 36 또는 PM10 81 이상)엔 바깥 활동을 줄이라는 권고대로 나들이가 조금 준다 (0.9, 추정)
   const WXF = { snow: .75, haze: .9 };
-  const outF = (h, kr) => tempCrowd(weather?.liveData?.tempC, h) * (WXF[weather?.mode] ?? 1) * lunarF(kr);
+  const outF = (h, kr) => tempCrowd(weather?.feelsC ?? weather?.liveData?.tempC, h) * (WXF[weather?.mode] ?? 1) * lunarF(kr);
   // 수업 시간에는 아이가 거리에 드묾 (core.js inClass): 학교 가는 날 = 생활 요일 월~금이고 초중고 방학 아님
   setSchoolDay(() => { const w = weekday(); return w >= 1 && w <= 5 && !breakNow(); });
   // 쉬는 날에는 정장 직장인이 드묾 (core.js OFFICE_REST); crowdKey에 weekday()가 있어 날이 바뀌면 다시 고름

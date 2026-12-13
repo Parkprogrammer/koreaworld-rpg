@@ -20,3 +20,17 @@ NOW.v = { ...NOW.v }; delete NOW.v.apparent_temperature; await W.syncLiveWeather
 const fv = fs.readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', import.meta.url), 'utf8');
 assert.match(fv, /g\.weather\.feelsC \?\? g\.weather\.liveData\?\.tempC/);
 console.log('feels-heat OK');
+
+// 거리 시민(tempCrowd)과 자전거(rideTemp)도 체감온도
+{
+  const { rideTemp } = await import('../public/traffic-ext/cyclists.js');
+  const g0 = globalThis.__game;
+  globalThis.__game = { weather: { feelsC: -12, liveData: { tempC: -2 } } };
+  assert.ok(rideTemp() < rideTemp(-2), 'wind chill keeps riders home');
+  globalThis.__game = { weather: { liveData: { tempC: 20 } } };
+  assert.equal(rideTemp(), 1, 'no feels value falls back to tempC');
+  globalThis.__game = g0;
+  const npc = (await import('node:fs')).readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
+  assert.match(npc, /tempCrowd\(weather\?\.feelsC \?\? weather\?\.liveData\?\.tempC, h\)/);
+  console.log('feels-heat crowd OK');
+}
