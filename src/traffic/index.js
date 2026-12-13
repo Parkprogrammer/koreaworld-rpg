@@ -1727,6 +1727,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   };
   // [BLDG-B] regional night services (traffic-ext/night-services.js): garbage trucks on local streets 02:00 to 05:00, sweepers on the
   // arterials 04:30 to 07:00. place: start an agent standing at e, s (out of sight)
+  let xh = null, xhP = null;
   let NS = null, nsP = null, nsX = 0, nsZ = 0;
   const nsCtx = {
     edgesNear: (x, z, r) => { const out = []; eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => { const e = edges[id]; if (e?.kr) out.push(e); }, Mceil(r / 250)); return out; },
@@ -3109,6 +3110,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     syncHi(px, pz);
     if (uNight.value > .05 && !beamsP) beamsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'headlamps.js')).then(m => { if (!disposed) beams = m.headlamps(THREE, root, lowSpec, uNight); }, () => {});
     beams?.update(agents, px, pz);
+    // 추운 날 배기 김(traffic-ext/exhaust.js, 기온은 게임 시각 기온)
+    const xT = globalThis.__game?.weather?.liveData?.tempC;
+    if (xT < 6 && !lowSpec && !xhP) xhP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'exhaust.js')).then(m => { if (!disposed) xh = m.exhaust(THREE, root, lowSpec, uNight); }, () => {});
+    xh?.update(dt, agents, px, pz, xT);
     const wq = wheelQ.pop(); if (wq) { wq.hi[1] = wq.hiIM.material = wheelMat(glbVehMat, wq.hi[0], wq.name); warmHidden(wq.hiIM); }
   }
 
@@ -3178,7 +3183,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // seq, i, e, s, loop: the regional route order (planRegionalBuses), the bus's place in it, its edge and distance along it, where the route
     // goes on after its last edge (journey/bus-ride-core.js lists the next stops from these; null seq off regional routes)
     get riding() { const a = ridingAgent, r = a?.edge?.kr ? a.kro || krR[a.krt] : null; return a ? { lineNo: a.lineNo, lineName: a.lineName, showNo: shNo(a), showName: shName(a), seq: r?.seq || null, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop | 0 } : null; },
-    get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get terminals() { return TB; }, get regional() { return krN > 0; },
+    get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get exhaust() { return xh; }, get terminals() { return TB; }, get regional() { return krN > 0; },
     // [BLDG-A] regional freight zones (traffic-ext/freight.js), null until loaded: tests read zone state (meal hubs, rural)
     get freightZones() { return FX; },
     stats() {
@@ -3194,7 +3199,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     },
     dispose() {
       HD?.dispose();
-      disposed = true; beams?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables.dispose(); cyc?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
+      disposed = true; beams?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables.dispose(); cyc?.dispose(); xh?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
       const ms = [...meshList, poleMesh, lampMesh, signMesh];
       for (const o of [...ms, ...new Set([...ms.map(m => m.geometry), ...meshList.flatMap(m => [m.lo?.[0], m.hi?.[0], m.hi?.[1], m.hiIM, m.rIM, m.rIM?.geometry, m.rIM?.material]).filter(Boolean)]), poleR, busG, trafficMat, signalPoleMat, lampMat, glbLensMat, signMat, signTex]) o.dispose();
       displays.tex.dispose();
