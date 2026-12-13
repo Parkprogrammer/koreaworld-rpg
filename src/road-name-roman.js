@@ -24,14 +24,19 @@ export function romanizeKo(s) {
     const prev = i ? syl(ch[i - 1]) : null, next = syl(ch[i + 1] || '');
     let ini = INI[a[0]];
     if (prev && prev[2]) {
-      const pk = FIN[prev[2]][2];
+      const pf = prev[2], pk = FIN[pf][2];
       if (a[0] === 5) ini = pk === 'l' || pk === 'n' ? 'l' : 'n'; // ㄹ: ㄴ/ㄹ 뒤 l, 그 외 받침 뒤 n
+      else if (a[0] === 2 && pk === 'l') ini = 'l'; // ㄹ + ㄴ 유음화 (별내 -> byeollae, 설날 -> seollal)
       else if (a[0] === 11) ini = ''; // 연음은 앞 받침에서 처리
+      else if ((pf === 27 || pf === 6 || pf === 15) && (a[0] === 0 || a[0] === 3 || a[0] === 12)) ini = a[0] === 0 ? 'k' : a[0] === 3 ? 't' : 'ch'; // ㅎ/ㄶ/ㅀ + ㄱ/ㄷ/ㅈ 거센소리되기
     }
     let fin = '';
     if (a[2]) {
       const f = FIN[a[2]], ni = next ? next[0] : -1;
-      if (ni === 11) fin = f[1];
+      if (ni === 11) {
+        if (next[1] === 20 && (a[2] === 7 || a[2] === 25)) fin = a[2] === 7 ? 'j' : 'ch'; // ㄷ/ㅌ + 이 구개음화
+        else fin = f[1];
+      } else if (a[2] === 27 && (ni === 0 || ni === 3 || ni === 12)) fin = '';
       else if (ni === 2 || ni === 6) fin = f[2] === 'k' ? 'ng' : f[2] === 't' ? 'n' : f[2] === 'p' ? 'm' : f[2] === 'l' ? 'l' : f[0];
       else if (ni === 5) fin = f[2] === 'k' ? 'ng' : f[2] === 'p' ? 'm' : f[2] === 't' ? 'n' : f[2] === 'n' || f[2] === 'l' ? 'l' : f[0];
       else fin = f[0];
@@ -43,17 +48,40 @@ export function romanizeKo(s) {
 
 const cap = s => s ? s[0].toUpperCase() + s.slice(1) : s;
 const SUF = [['대로', '-daero'], ['로', '-ro'], ['길', '-gil']];
-const TAIL = [['도시고속도로', ' Urban Expressway'], ['고속도로', ' Expressway'], ['대교', ' Bridge'], ['고가차도', ' Overpass'], ['지하차도', ' Underpass'], ['터널', ' Tunnel']];
+const TAIL = [
+  ['도시고속도로', ' Urban Expressway'],
+  ['고속도로', ' Expressway'],
+  ['고가차도', ' Overpass'],
+  ['지하차도', ' Underpass'],
+  ['나들목', ' IC'],
+  ['분기점', ' JC'],
+  ['로터리', ' Rotary'],
+  ['사거리', ' Intersection'],
+  ['오거리', ' Five-way Intersection'],
+  ['삼거리', ' Junction'],
+  ['육거리', ' Six-way Intersection'],
+  ['교차로', ' Intersection'],
+  ['대교', ' Bridge'],
+  ['터널', ' Tunnel'],
+];
+
+const DAE_RO = /(?:해운대|경희대|고려대|연세대|서강대|한양대|부산대|경북대|전남대|충남대|충북대|전북대|강원대|제주대|홍대|건대|서울대)로$/;
 
 function base(s) {
+  const ic = s.match(/^(.+?)(IC|JC)$/i);
+  if (ic && ic[1]) return `${cap(romanizeKo(ic[1]))} ${ic[2].toUpperCase()}`;
   for (const [k, e] of TAIL) if (s.endsWith(k) && s.length > k.length) return cap(romanizeKo(s.slice(0, -k.length))) + e;
+  if (s.endsWith('교') && s.length > 1 && !s.endsWith('학교')) return cap(romanizeKo(s.slice(0, -1))) + ' Bridge';
+  if (DAE_RO.test(s)) return cap(romanizeKo(s.slice(0, -1))) + '-ro';
   for (const [k, e] of SUF) if (s.endsWith(k) && s.length > k.length) return cap(romanizeKo(s.slice(0, -k.length))) + e;
   return cap(romanizeKo(s));
 }
 
 export function romanizeRoadName(name) {
   const s = String(name || '').replace(/\s+/g, '');
-  const m = s.match(/^(.+?(?:대로|로|길))(\d+)([가-힣])?(?:번)?(길|로)$/);
-  if (m) return `${base(m[1])} ${m[2]}${m[3] ? romanizeKo(m[3]) : ''}-${m[4] === '로' ? 'ro' : 'gil'}`;
+  const m = s.match(/^(.+?(?:대로|로|길))(\d+)([가-힣])?(번)?(길|로)$/);
+  if (m) return `${base(m[1])} ${m[2]}${m[3] ? romanizeKo(m[3]) : ''}${m[4] ? 'beon' : ''}-${m[5] === '로' ? 'ro' : 'gil'}`;
+  const n = s.match(/^([가-힣]+)(\d+)([가-힣])?(번)?(길|로)$/);
+  if (n) return `${cap(romanizeKo(n[1]))} ${n[2]}${n[3] ? romanizeKo(n[3]) : ''}${n[4] ? 'beon' : ''}-${n[5] === '로' ? 'ro' : 'gil'}`;
   return base(s);
 }

@@ -132,16 +132,22 @@ function hAt(g, id) {
   }
   return h;
 }
-// 횡단보도와 교차로 자료 (한 번만 받는다)
+// 횡단보도와 교차로 자료 (한 번만 받는다. 서울 25개구 범위 안에서만 적용)
+const SEOUL_NAV_R = 26000;
 let XW = null;
-const xwData = () => XW ||= Promise.all([
-  fetch(new URL('data/seoul-crossings.bin', document.baseURI)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
-  fetch(new URL('data/intersections.json', document.baseURI)).then(r => r.ok ? r.json() : null).catch(() => null),
-]).then(([b, ij]) => {
-  const xw = [], d = b && new DataView(b);
-  for (let i = 0, n = d ? d.getUint32(6, true) : 0; i < n; i++) { const q = 10 + i * 14; xw.push([d.getInt32(q, true) / 10, d.getInt32(q + 4, true) / 10, d.getInt16(q + 8, true) / 1e4, d.getInt16(q + 10, true) / 1e4, d.getUint8(q + 12) / 10]); }
-  return { xw, ix: (ij?.rows || []).map(r => [r[2], r[3]]) };
-});
+const xwData = () => XW ||= (typeof document === 'undefined' || !document.baseURI
+  ? Promise.resolve({ xw: [], ix: [] })
+  : Promise.all([
+      fetch(new URL('data/seoul-crossings.bin', document.baseURI)).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+      fetch(new URL('data/intersections.json', document.baseURI)).then(r => r.ok ? r.json() : null).catch(() => null),
+    ]).then(([b, ij]) => {
+      const xw = [], d = b && b.byteLength >= 10 ? new DataView(b) : null;
+      for (let i = 0, n = d ? d.getUint32(6, true) : 0; i < n && 10 + (i + 1) * 14 <= b.byteLength; i++) {
+        const q = 10 + i * 14;
+        xw.push([d.getInt32(q, true) / 10, d.getInt32(q + 4, true) / 10, d.getInt16(q + 8, true) / 1e4, d.getInt16(q + 10, true) / 1e4, d.getUint8(q + 12) / 10]);
+      }
+      return { xw, ix: (ij?.rows || []).map(r => [r[2], r[3]]) };
+    }));
 // 거리 마당(2번 훑기, 1과 1.414): mask 칸까지의 거리(m)
 // 거리 마당 두 개를 한 번에(2번 훑기, 정수 5와 7 = 1과 1.4 칸, 255에서 멈춤): A = 차도가 아닌 칸까지, B = 보도까지. 단위는 칸/5
 function chamfer2(g, kind) {
@@ -166,11 +172,14 @@ async function costLayer(g) {
   const { nx, nz, C, kind } = g, N = nx * nz, cost = new Uint8Array(N), KQ = KC.map(v => Math.round(v * 20));
   const [dNon, dSw] = chamfer2(g, kind), q1 = 3.2 * 5 / C, q2 = 8 * 5 / C;
   for (let i = 0; i < N; i++) cost[i] = kind[i] === 1 ? (dNon[i] <= q1 && dSw[i] > q2 ? 27 : KQ[1]) : KQ[kind[i]];
-  const X = await xwData(), x1 = g.x0 + (nx - 1) * C, z1 = g.z0 + (nz - 1) * C;
+  g.cost = cost;
+  const x1 = g.x0 + (nx - 1) * C, z1 = g.z0 + (nz - 1) * C;
+  // 서울 밖 지방 도시(부산, 대구, 대전, 광주, 제주 등)에서는 서울 전용 횡단보도,교차로 파일을 읽지 않는다 (그려진 det 2 횡단보도 판은 전국 공통으로 작동)
+  if (x1 < -SEOUL_NAV_R || g.x0 > SEOUL_NAV_R || z1 < -SEOUL_NAV_R || g.z0 > SEOUL_NAV_R) return;
+  const X = await xwData();
   const paint = (cx, cz, R, f) => { for (let j = max(0, floor((cz - R - g.z0) / C)), j1 = min(nz - 1, ceil((cz + R - g.z0) / C)); j <= j1; j++) for (let i = max(0, floor((cx - R - g.x0) / C)), i1 = min(nx - 1, ceil((cx + R - g.x0) / C)); i <= i1; i++) { const k = j * nx + i; if (kind[k] === 1) f(k, g.x0 + i * C - cx, g.z0 + j * C - cz); } };
   for (const [cx, cz] of X.ix) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, 28, (k, dx, dz) => { const r = hypot(dx, dz); if (r >= 6 && r <= 28) cost[k] = min(cost[k], 44); });
   for (const [cx, cz, ux, uz, hw] of X.xw) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, hw + 4, (k, dx, dz) => { const a = dx * ux + dz * uz, b = abs(dx * uz - dz * ux); if (abs(a) <= hw + 1.5 && b <= 2.2) { cost[k] = 21; kind[k] = 3; } });
-  g.cost = cost;
 }
 export const cellOf = (g, x, z) => { const i = Math.round((x - g.x0) / g.C), j = Math.round((z - g.z0) / g.C); return i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : j * g.nx + i; };
 const free = (g, id) => id >= 0 && (hAt(g, id), !g.blk[id]);
@@ -547,3 +556,120 @@ export function walker(G, wo = {}) {
   };
 }
 export const _q = () => ({ n: TQ.length, p: pumping, tiles: TILES.size }); // 시험용
+
+// 전국 경로 안내, 예상 소요 시간(ETA), 한국어/영어 회전 안내
+// 모형 추정치: 도보 4.5 km/h, 자전거 15 km/h, 도심 주행 30 km/h (안전속도 5030 및 혼잡 반영), 간선도로 50 km/h, 고속도로 95 km/h
+export const SPEED_KMH = { walk: 4.5, bike: 15, urban: 30, drive: 30, arterial: 50, expressway: 95 };
+export const SIGNAL_DELAY_SEC = { walk: 25, bike: 20, urban: 35, drive: 35, arterial: 25, expressway: 0 };
+export const SIGNAL_SPACING_M = { walk: 250, bike: 350, urban: 450, drive: 450, arterial: 900, expressway: Infinity };
+
+export function formatDistance(m) {
+  const d = max(0, Number(m) || 0);
+  if (d >= 1000) {
+    const km = d >= 10000 ? String(Math.round(d / 1000)) : (Math.round(d / 100) / 10).toFixed(1);
+    return { ko: `${km}km`, en: `${km} km` };
+  }
+  const r = d >= 50 ? Math.round(d / 10) * 10 : Math.round(d);
+  return { ko: `${r}m`, en: `${r} m` };
+}
+
+export function formatDuration(sec) {
+  const s = max(0, Number(sec) || 0);
+  if (s < 45) return { ko: '1분 미만', en: 'under 1 min' };
+  const totalMin = Math.round(s / 60), h = floor(totalMin / 60), m = totalMin % 60;
+  if (!h) return { ko: `약 ${m}분`, en: `about ${m} min` };
+  if (!m) return { ko: `약 ${h}시간`, en: `about ${h} hr` };
+  return { ko: `약 ${h}시간 ${m}분`, en: `about ${h} hr ${m} min` };
+}
+
+/** 모형 추정 예상 소요 시간(ETA) 계산 */
+export function estimateEta(distanceM, opts = {}) {
+  const mode = opts.mode && SPEED_KMH[opts.mode] ? opts.mode : 'walk';
+  const d = max(0, Number(distanceM) || 0);
+  const speedKmh = opts.speedKmh > 0 ? opts.speedKmh : SPEED_KMH[mode];
+  const travelSec = d / (speedKmh / 3.6);
+  const spacing = SIGNAL_SPACING_M[mode];
+  const signalCount = opts.signals != null ? max(0, floor(opts.signals)) : (isFinite(spacing) ? floor(d / spacing) : 0);
+  const signalDelaySec = signalCount * (opts.signalDelaySec ?? SIGNAL_DELAY_SEC[mode]) + max(0, opts.tollgates || 0) * 15;
+  const totalSec = travelSec + signalDelaySec;
+  const dur = formatDuration(totalSec);
+  return { mode, distanceM: d, speedKmh, signalCount, travelSec, signalDelaySec, totalSec, minutes: Math.round(totalSec / 60), ko: dur.ko, en: dur.en, estimated: true };
+}
+
+const TURN_LABEL = {
+  depart: ['출발', 'Start'],
+  straight: ['직진', 'Continue straight'],
+  'slight-right': ['오른쪽 방향', 'Bear right'],
+  right: ['우회전', 'Turn right'],
+  'slight-left': ['왼쪽 방향', 'Bear left'],
+  left: ['좌회전', 'Turn left'],
+  uturn: ['유턴', 'Make a U-turn'],
+  arrive: ['도착', 'Arrive'],
+};
+
+function classifyTurn(deg) {
+  const a = abs(deg);
+  if (a < 22) return 'straight';
+  if (a >= 135) return 'uturn';
+  if (deg > 0) return a < 60 ? 'slight-right' : 'right';
+  return a < 60 ? 'slight-left' : 'left';
+}
+
+function formatStepText(action, distM, roadKo, roadEn) {
+  const fd = formatDistance(distM), [ak, ae] = TURN_LABEL[action] || TURN_LABEL.straight;
+  if (action === 'depart') {
+    const rk = roadKo ? `${roadKo} 방면 ` : '', re = roadEn ? ` toward ${roadEn}` : '';
+    return { ko: `${rk}${fd.ko} 직진`, en: `Head straight${re} for ${fd.en}` };
+  }
+  const rk = roadKo ? `${roadKo} 방면 ` : '', re = roadEn ? ` onto ${roadEn}` : '';
+  return { ko: `${rk}${ak} 후 ${fd.ko} 이동`, en: `${ae}${re} and continue ${fd.en}` };
+}
+
+/** 경로 점 목록([[x, z], ...], +x 동쪽, -z 북쪽)을 한국어/영어 회전 안내 단계로 정리한다 */
+export function buildTurnByTurn(pts, opts = {}) {
+  const clean = [];
+  for (const p of pts || []) {
+    if (!p || !isFinite(p[0]) || !isFinite(p[1])) continue;
+    const prev = clean[clean.length - 1];
+    if (!prev || hypot(p[0] - prev[0], p[1] - prev[1]) >= 0.5) clean.push([p[0], p[1]]);
+  }
+  if (clean.length < 2) return [];
+  const roads = opts.roadNames || [], roadsEn = opts.roadNamesEn || [];
+  const legs = [];
+  for (let i = 0; i < clean.length - 1; i++) {
+    const dx = clean[i + 1][0] - clean[i][0], dz = clean[i + 1][1] - clean[i][1], len = hypot(dx, dz);
+    legs.push({ dx, dz, len, pos: clean[i], roadKo: roads[i] || '', roadEn: roadsEn[i] || roads[i] || '' });
+  }
+  const steps = [];
+  for (let i = 0; i < legs.length; i++) {
+    const L = legs[i];
+    if (i === 0) {
+      steps.push({ action: 'depart', angleDeg: 0, distanceM: L.len, roadName: L.roadKo, roadNameEn: L.roadEn, pos: L.pos });
+      continue;
+    }
+    const P = legs[i - 1];
+    // 월드 좌표(+x 동, -z 북): 2D 외적(P.dx * L.dz - P.dz * L.dx) > 0 이면 우회전, < 0 이면 좌회전
+    const cross = P.dx * L.dz - P.dz * L.dx, dot = P.dx * L.dx + P.dz * L.dz;
+    const angleDeg = atan2(cross, dot) * 180 / PI, action = classifyTurn(angleDeg);
+    const prevStep = steps[steps.length - 1];
+    if (action === 'straight' && (!L.roadKo || L.roadKo === prevStep.roadName)) {
+      prevStep.distanceM += L.len;
+    } else {
+      steps.push({ action, angleDeg: Math.round(angleDeg), distanceM: L.len, roadName: L.roadKo, roadNameEn: L.roadEn, pos: L.pos });
+    }
+  }
+  const out = steps.map(s => {
+    const txt = formatStepText(s.action, s.distanceM, s.roadName, s.roadNameEn);
+    return { ...s, distanceM: Math.round(s.distanceM), ko: txt.ko, en: txt.en };
+  });
+  const dstKo = opts.destination || '목적지', dstEn = opts.destinationEn || opts.destination || 'destination';
+  out.push({ action: 'arrive', angleDeg: 0, distanceM: 0, roadName: '', roadNameEn: '', pos: clean[clean.length - 1], ko: `${dstKo} 도착`, en: `Arrive at ${dstEn}` });
+  return out;
+}
+
+/** 전국 경로 요약: 총 거리 + 모형 추정 ETA + 회전 안내 */
+export function routeSummary(pts, opts = {}) {
+  let distanceM = 0;
+  for (let i = 1; i < (pts || []).length; i++) distanceM += hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+  return { distanceM: Math.round(distanceM), distance: formatDistance(distanceM), eta: estimateEta(distanceM, opts), steps: buildTurnByTurn(pts, opts), estimated: true };
+}
