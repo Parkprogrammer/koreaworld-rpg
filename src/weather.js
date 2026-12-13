@@ -3,4 +3,4 @@
 import * as THREE from './three-ns.js';
 import { SEOUL_ORIGIN } from './districts.js';
 import make from '../public/app-ext/weather.js';
-export const { WEATHER_MODES, WEATHER_LABELS, DUST_BAD, dustBad, liveMode, normalTempC, createWeatherSystem } = make({ THREE, SEOUL_ORIGIN });
+export const { WEATHER_MODES, WEATHER_LABELS, DUST_BAD, dustBad, liveMode, normalTempC, liveTempAt, createWeatherSystem } = make({ THREE, SEOUL_ORIGIN });

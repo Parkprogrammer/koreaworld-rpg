@@ -11,7 +11,7 @@ const MODS = { zones: 'src/zones.js', weather: 'src/weather.js', fleet: 'src/fle
 // 옮기기 전 내보내던 이름(origin/main 0b9a7e924 기준)
 const BEFORE = {
   zones: ['createZoneManager'],
-  weather: ['DUST_BAD', 'WEATHER_LABELS', 'WEATHER_MODES', 'createWeatherSystem', 'dustBad', 'liveMode', 'normalTempC'],
+  weather: ['DUST_BAD', 'WEATHER_LABELS', 'WEATHER_MODES', 'createWeatherSystem', 'dustBad', 'liveMode', 'liveTempAt', 'normalTempC'],
   fleet: ['FLEET_ORDER', 'FleetSpecs', 'createFleetManager', 'loadFleetFull', 'loadFleetPack', 'setFleetSpecs'],
 };
 

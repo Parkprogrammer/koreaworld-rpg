@@ -44,6 +44,13 @@ function liveMode(cur, c = cur?.weather_code ?? 0, wind = cur?.wind_speed_10m ??
 // 위도(lat)를 주면 겨울 남부 해안,제주가 더 따뜻한 경향(겨울 위도 1도당 약 1.8도, 여름 약 0.2도)을 어림해 더한다. 실측이 아닌 평년 추정이다.
 const SEOUL_NORMAL_C = [-1.9, .7, 6.1, 12.6, 18.2, 22.4, 25.3, 26.1, 21.6, 14.8, 7.2, .4];
 // h: 하루 중 시각. 게임 시계(__game.clockH, 깃든 시민의 일과 시계나 하늘 시간대)를 주면 그것으로, 없으면 실제 한국 시각. 날짜는 실제 날짜
+// 하루 기온 곡선(평년 추정과 같은 꼴: 15시 최고, 3시 최저, 진폭 4.2도). 실황은 실제 시각 값이라 게임 시계가 다르면 이 곡선의 차이만큼 옮긴다
+const DIURNAL = h => 4.2 * Math.cos((h - 15) / 24 * 2 * Math.PI);
+const kstH = (t = Date.now()) => ((t / 36e5 + 9) % 24 + 24) % 24;
+function liveTempAt(raw, gh = globalThis.__game?.clockH?.(), now = Date.now()) {
+  if (!Number.isFinite(raw)) return raw;
+  return gh >= 0 ? Math.round((raw + DIURNAL(gh) - DIURNAL(kstH(now))) * 10) / 10 : raw;
+}
 function normalTempC(now = Date.now(), h = null, lat = 37.5665) {
   const k = new Date(now + 9 * 36e5), m = k.getUTCMonth(), d = (k.getUTCDate() - 1) / new Date(Date.UTC(k.getUTCFullYear(), m + 1, 0)).getUTCDate() - .5;
   const a = SEOUL_NORMAL_C[m], b = SEOUL_NORMAL_C[(m + (d < 0 ? 11 : 1)) % 12], mean = a + (b - a) * Math.abs(d);
@@ -136,7 +143,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       if (!cur || typeof cur !== 'object') throw 0;
       liveData.source = 'open-meteo'; liveData.live = true; liveData.lat = la; liveData.lon = lo;
       const n = (v, d) => typeof v === 'number' ? v : d;
-      liveData.tempC = n(cur.temperature_2m, liveData.tempC);
+      liveData.tempLive = n(cur.temperature_2m, liveData.tempLive ?? liveData.tempC); liveData.tempC = liveTempAt(liveData.tempLive); liveData.liveAt = Date.now();
       liveData.windSpeedMs = Math.max(.8, n(cur.wind_speed_10m, liveData.windSpeedMs));
       liveData.windDirDeg = n(cur.wind_direction_10m, liveData.windDirDeg);
       liveData.weatherCode = n(cur.weather_code, liveData.weatherCode);
@@ -169,7 +176,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
 
   function update(dt, focusPos, todId = 'noon') {
     elapsed += dt;
-    if (!liveData.live && (nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
@@ -240,5 +247,5 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     dispose() { sync(1, 0, 0); scene.remove(root); [lineGeo, lineMat, snowGeo, snowTex, snowMat].forEach(d => d.dispose()); },
   };
 }
-return { WEATHER_MODES, WEATHER_LABELS, DUST_BAD, dustBad, liveMode, normalTempC, createWeatherSystem };
+return { WEATHER_MODES, WEATHER_LABELS, DUST_BAD, dustBad, liveMode, normalTempC, liveTempAt, createWeatherSystem };
 }
