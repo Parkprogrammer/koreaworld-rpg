@@ -6,7 +6,7 @@
 //   멀리서 보이는 행사 표지, 그 안에 들어가면 '지금 여기' 카드. 화면 위 뉴스 띠와 폰 뉴스 앱으로 알린다.
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
-import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf } from '../lib/kr-holidays.js';
+import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae } from '../lib/kr-holidays.js';
 import { aqGrade } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
@@ -23,6 +23,7 @@ export const escHtml = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.char
 const esc = escHtml;
 const fmt = (s, v = {}) => String(s).replace(/\{(\w+)\}/g, (_, k) => v[k] ?? '');
 const H = 36e5, DAY = 864e5, KST = 9 * H;
+const SARI_SD = ['인천', '경기', '충남', '전북', '전남']; // 갯벌이 넓은 서해 시도(7물때식)
 
 // KST 날짜 정보: 자정(KST) 기준 ms, 연, 월, 일, 요일, 'MMDD'
 export function kstDay(t) {
@@ -120,6 +121,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 벚꽃 만개, 단풍 절정(lib/tree-season.js treePeak, 길가 나무 색과 같은 계산): 그 시도 대표 좌표 위도로 그날이면 소식 한 건 (남쪽부터 북쪽으로 올라감)
   if (KR && T.bloomPeak && T.foliagePeak) for (const [sd, c] of Object.entries(KR.sido || {})) { const pk = treePeak(K.t0 + 12 * H, c[0]), tx = pk === 'bloom' ? T.bloomPeak : pk === 'foliage' ? T.foliagePeak : null; if (tx) add({ k: 'bloom', id: 'bloom:' + pk + sd + ':' + K.key, e: tx[0], n: fmt(tx[1], { s: sd }), b: fmt(tx[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
   // 평년 장마 시작, 끝 무렵(lib/kr-holidays.js monsoonOf): 제주, 남부, 중부 순으로 시도마다 그날 한 건
+  // 서해안 사리(7물때식 6~8물, 음력 15~17일과 30~2일 무렵): 갯벌이 넓은 서해 시도에 고립 조심 한 건
+  { const mt = mulTtae(K.t0 + 12 * H, true); if (T.sari && typeof mt === 'number' && mt >= 6 && mt <= 8) for (const sd of SARI_SD) add({ k: 'sari', id: 'sari:' + sd + ':' + K.key, e: T.sari[0], n: fmt(T.sari[1], { s: sd }), b: fmt(T.sari[2], { n: mt }), s: at(5), t: at(20), p: 1, sd }); }
   if (KR && T.monsoon) for (const sd of Object.keys(KR.sido || {})) { const m = monsoonOf(K.t0 + 12 * H, sd); if (m === 'start' || m === 'end') add({ k: 'monsoon', id: 'monsoon:' + m + sd + ':' + K.key, e: T.monsoon[0], n: fmt(T.monsoon[1][m], { s: sd }), b: fmt(T.monsoon[2][m], { s: sd }), s: at(6), t: at(22), p: 1, sd }); }
   // 삼복(초복, 중복, 말복, lib/kr-holidays.js bokOf): 그날 전국 소식 한 건
   { const b = bokOf(K.t0 + 12 * H); if (b && T.bok) add({ k: 'bok', e: T.bok[0], n: T.bok[1][b], b: T.bok[2], s: at(6), t: at(22), p: 1 }); }

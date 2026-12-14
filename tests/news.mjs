@@ -112,3 +112,8 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const m = s => kv(s).filter(e => e.k === 'monsoon');
   assert.deepEqual(m('2027-06-19T09:00').map(e => e.sd), ['제주'], 'jeju first'); assert.ok(m('2027-06-23T09:00').some(e => e.sd === '부산') && !m('2027-06-23T09:00').some(e => e.sd === '서울'));
   assert.ok(m('2027-06-25T09:00').some(e => e.sd === '서울' && /장마철 들어서요/.test(e.n))); assert.ok(m('2027-07-26T09:00').some(e => e.sd === '서울' && /끝나 가요/.test(e.n))); assert.equal(m('2027-07-01T09:00').length, 0); console.log('news monsoon ok'); }
+// 서해안 사리 물때(7물때식 6~8물): 인천, 경기, 충남, 전북, 전남에 갯벌 고립 조심 한 건씩, 조금 날은 없음 (2026-12-24 음력 16일 7물, 12-16 음력 8일 조금)
+{ const s = d => kv(d).filter(e => e.k === 'sari');
+  assert.deepEqual(s('2026-12-24T09:00').map(e => e.sd), ['인천', '경기', '충남', '전북', '전남']); assert.match(s('2026-12-24T09:00')[0].b, /물때 7물/);
+  assert.equal(s('2026-12-16T09:00').length, 0); assert.ok(!s('2026-12-24T09:00').some(e => e.sd === '부산'));
+  const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')), t = JSON.parse(fs.readFileSync('public/data/news/events.json', 'utf8')).t?.sari ?? J.t?.sari; assert.ok(!t || (en[t[1]] && en[t[2]])); console.log('news sari ok'); }
