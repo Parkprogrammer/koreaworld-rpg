@@ -105,6 +105,8 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const pl = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: { getObjectByName: n => objs[n], add: m => added.push(m), remove() {} }, ar: AR, THREE, ok: (x, z) => (x * 7 + z * 3) % 5 < 2.5, now: () => day, wx: () => wxv, pg: () => ({ '0,0': [[250, 250, .3, 40, -25], [251, 250, 1, 40, 25], [252, 250, 2, 30, 20], [253, 250, 0, 45, -30]] }) });
   const [sl, so] = PL.st[0], sx = toX(so), sz = toZ(sl);
   assert.ok(pl.mul(sx, sz, 8, false) > 1.5 && pl.mul(sx + 4000, sz + 4000, 8, false) >= 1 && pl.mul(sx, sz, 8, true) < 1.5, 'rush multiplier at stations on weekdays only');
+  { const W0 = globalThis.__game, m = (g, h0) => { globalThis.__game = { ...(W0 || {}), ...g }; const v = pl.mul(sx, sz, h0, false); globalThis.__game = W0; return v; };
+    assert.ok(m({ suneung: true }, 7.2) < m({ suneung: false }, 7.2) && m({ suneung: true }, 10) > m({ suneung: false }, 10), 'suneung day: station morning rush an hour later'); }
   const e = PL.sc.find(r => r[2] === 0), ex = toX(e[1]), ez = toZ(e[0]);
   const kidsAt = (g, X = ex, Z = ez, h0 = 8.2) => { const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), ...g }; const n = Array.from({ length: 200 }, (_, i) => pl.ar(X, Z, h0, false, i * 97, 'residential')).filter(a => a === AR[5] || a === AR[6]).length; globalThis.__game = W0; return n; };
   const kids = kidsAt({ schoolBreak: false });

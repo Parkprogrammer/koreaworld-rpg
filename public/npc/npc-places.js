@@ -62,7 +62,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   //   휴업이라 고등학교 앞도 없다(교육부 수능 시행 계획, 재학생 휴업). 5초마다 한 번 다시 본다(near가 학교마다 부름)
   let soT = -1e9, soK = '', soB = false, soS = false;
   const schOff = lv => { const n = Date.now(), g = globalThis.__game, k = g ? g.weekday + ':' + g.schoolBreak + ':' + g.suneung : ''; if (Math.abs(n - soT) > 5000 || k !== soK) { soT = n; soK = k; soB = breakNow(); soS = suneungNow(); } return soB || (lv === 2 && soS); };
-  const rush = (h, we) => !we && inW(h, K.rush), sch = (h, we) => p => !we && p[2] >= 0 && inW(h, K.school[p[2]]) && !schOff(p[2]);
+  // 역 출퇴근 인파(K.rush): 수능일 아침은 관공서와 많은 회사가 10시 출근이라 한 시간 늦게(npc/suneung-plan.js와 같은 1시간)
+  const rush = (h, we) => !we && inW(h < 12 && (schOff(-1), soS) ? h - 1 : h, K.rush), sch = (h, we) => p => !we && p[2] >= 0 && inW(h, K.school[p[2]]) && !schOff(p[2]);
   // [BLDG-B] the named meshes (benches, vending machines, bus stops) are looked up once and kept while they are still in the scene: a
   // whole-scene name search per call, several calls per frame, was about 2 % of the world step (perf check 1212). A missing or
   // removed mesh is searched again on the next call.
