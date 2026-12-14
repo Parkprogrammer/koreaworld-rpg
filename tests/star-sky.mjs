@@ -1,0 +1,35 @@
+// 밤하늘 별(public/lib/star-sky.js): 별 자리, 도시 빛에 따른 맨눈 한계 등급, 달빛
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { skyRot, skySqm, nelm, cityGlow, lstDeg, createStarSky } from '../public/lib/star-sky.js';
+import * as THREE from 'three';
+const data = JSON.parse(readFileSync(new URL('../public/data/stars-bsc5.json', import.meta.url)));
+const R = Math.PI / 180;
+const toGame = (m, ra, de) => { const v = [Math.cos(de * R) * Math.cos(ra * R), Math.cos(de * R) * Math.sin(ra * R), Math.sin(de * R)]; return [0, 1, 2].map(i => m[i * 3] * v[0] + m[i * 3 + 1] * v[1] + m[i * 3 + 2] * v[2]); };
+const altAz = g => ({ alt: Math.asin(g[1]) / R, az: ((Math.atan2(g[0], -g[2]) / R) + 360) % 360 });
+// 1. 북극성(RA 37.95, Dec 89.26): 서울에서 고도가 위도와 같고 북쪽
+const at = Date.UTC(2026, 11, 24, 12, 0); // 21시 KST
+const p = altAz(toGame(skyRot(at, 37.5665, 126.978), 37.95, 89.26));
+assert.ok(Math.abs(p.alt - 37.57) < 1, 'polaris alt ' + p.alt); assert.ok(p.az < 2 || p.az > 358, 'polaris az ' + p.az);
+// 2. 시리우스: 표준 식(시간각)과 같은 고도, 방위
+const ra = 101.29, de = -16.72, H = (lstDeg(at, 126.978) - ra) * R, la = 37.5665 * R;
+const alt = Math.asin(Math.sin(de * R) * Math.sin(la) + Math.cos(de * R) * Math.cos(la) * Math.cos(H)) / R;
+const az = (Math.atan2(-Math.sin(H) * Math.cos(de * R), Math.sin(de * R) * Math.cos(la) - Math.cos(de * R) * Math.sin(la) * Math.cos(H)) / R + 360) % 360;
+const s = altAz(toGame(skyRot(at, 37.5665, 126.978), ra, de));
+assert.ok(Math.abs(s.alt - alt) < .01 && Math.abs(s.az - az) < .01, JSON.stringify({ s, alt, az }));
+assert.ok(alt > 0 && az > 90 && az < 180, '12월 밤 9시 시리우스는 남동쪽 하늘 ' + alt + ' ' + az);
+// 3. 하늘 밝기: 서울 도심 < 대전 < 영양(먼 산골), 한계 등급 서울 약 3, 산골 6 이상
+const seoul = nelm(skySqm(37.5665, 126.978)), dj = nelm(skySqm(36.3504, 127.3845)), dark = nelm(skySqm(36.66, 129.15));
+assert.ok(seoul > 2.3 && seoul < 3.5, 'seoul ' + seoul); assert.ok(dj > seoul + .5 && dj < 5, 'daejeon ' + dj); assert.ok(dark > 5.8, 'yeongyang ' + dark);
+assert.equal(cityGlow(NaN, 1), 0);
+// 4. 보름달이 높이 뜨면 산골에서도 별이 줄고, 박명(해 -10도)이면 더 줄어듦
+const full = nelm(skySqm(36.66, 129.15, { up: true, alt: 60, frac: 1 })), tw = nelm(skySqm(36.66, 129.15, null, -10));
+assert.ok(full < dark - .8 && full > 4, 'full moon ' + full); assert.ok(tw < full, 'twilight ' + tw);
+// 5. 그리기: 별 수, 보이는 별 수가 도시에서 적음, 구름이면 k 0
+const sky = createStarSky(THREE, data); assert.equal(sky.points.geometry.attributes.position.count, data.s.length / 4);
+sky.set({ at, lat: 37.5665, lon: 126.978, k: 1 }); const nS = sky.info.seen;
+sky.set({ at, lat: 36.66, lon: 129.15, k: 1 }); const nD = sky.info.seen;
+assert.ok(nS < 120 && nD > 1500, JSON.stringify({ nS, nD }));
+sky.frame({ position: new THREE.Vector3(5, 6, 7) }); assert.equal(sky.points.matrixWorld.elements[12], 5);
+sky.set(null); assert.equal(sky.points.visible, false); sky.dispose();
+console.log('star-sky OK', { seoul: +seoul.toFixed(2), dj: +dj.toFixed(2), dark: +dark.toFixed(2), full: +full.toFixed(2), nS, nD });

@@ -77,6 +77,6 @@ export function nightMoon(lat, lon, t = Date.now(), h = 20.2) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
   if (!Number.isFinite(h)) h = 20.2;
   const at = atKst(t, h < 6 && (t + 9 * 36e5) % 864e5 >= 12 * 36e5 ? h + 24 : h), m = moonPosition(at, lat, lon), f = moonFraction(at), up = m.alt > 3, s = sunPosition(at, lat, lon);
-  return { up, alt: m.alt, az: m.az, frac: f, sunAlt: s.alt, sunAz: s.az, k: +(up ? .4 + .6 * f : .4).toFixed(3),
+  return { up, alt: m.alt, az: m.az, frac: f, sunAlt: s.alt, sunAz: s.az, at: +at, k: +(up ? .4 + .6 * f : .4).toFixed(3),
     lightPhi: up ? +(90 - Math.min(70, Math.max(12, m.alt))).toFixed(2) : null, theta: up ? +(((180 - m.az) % 360 + 360) % 360).toFixed(2) : null };
 }
