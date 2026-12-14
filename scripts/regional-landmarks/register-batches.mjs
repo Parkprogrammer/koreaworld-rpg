@@ -728,15 +728,45 @@ export function registerBatches({
     }
   }
 
+  const stringifyPreserveNegZero = (obj, space) =>
+    JSON.stringify(obj, (_k, v) => (Object.is(v, -0) ? '__NEG_ZERO__' : v), space)
+      .replaceAll('"__NEG_ZERO__"', '-0');
+
   // Write with exact byte-level formats verified against existing repository files:
   // - world-static.json: 2-space pretty JSON WITH trailing LF
   fs.writeFileSync(wsPath, JSON.stringify(ws, null, 2) + '\n', 'utf8');
-  // - landmarks-meta.json: 1-line minified JSON WITHOUT trailing LF
-  fs.writeFileSync(lmPath, JSON.stringify(lm), 'utf8');
+  // - landmarks-meta.json: 1-line minified JSON WITHOUT trailing LF (preserve -0 for strict deepEqual)
+  fs.writeFileSync(lmPath, stringifyPreserveNegZero(lm), 'utf8');
   // - landmark-tree-clear.json: 2-space pretty JSON WITHOUT trailing LF
   fs.writeFileSync(tcPath, JSON.stringify(tc, null, 2), 'utf8');
   // - en.json: 2-space pretty JSON WITH trailing LF
   fs.writeFileSync(enPath, JSON.stringify(en, null, 2) + '\n', 'utf8');
+
+  // Wire batch testFile into package.json test:oss when package.json exists in rootDir
+  // (isolated synthetic test roots in tests/heritage-park-kit.mjs omit package.json).
+  const pkgPath = path.join(rootDir, 'package.json');
+  if (isRegularFile(pkgPath)) {
+    const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
+    if (pkg?.scripts && typeof pkg.scripts['test:oss'] === 'string') {
+      const existingCmds = new Set(pkg.scripts['test:oss'].split(/\s*&&\s*/).map(s => s.trim()).filter(Boolean));
+      let pkgDirty = false;
+      for (const { doc } of validation.batches) {
+        if (typeof doc.testFile === 'string' && doc.testFile.trim()) {
+          const cmd = `node ${doc.testFile.trim()}`;
+          if (!existingCmds.has(cmd)) {
+            pkg.scripts['test:oss'] = pkg.scripts['test:oss'].trim()
+              ? `${pkg.scripts['test:oss']} && ${cmd}`
+              : cmd;
+            existingCmds.add(cmd);
+            pkgDirty = true;
+          }
+        }
+      }
+      if (pkgDirty) {
+        fs.writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n', 'utf8');
+      }
+    }
+  }
 
   return { ...validation, written: true, upserted };
 }

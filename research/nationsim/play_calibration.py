@@ -136,12 +136,27 @@ def _extract_metrics(rec: dict) -> dict[str, float | None]:
     }
 
 
-def mrp_poststratify(records: Iterable[dict], prior_strength: float = 8.0,
-                     strata_weights: dict[tuple[int, int], float] | None = None) -> dict:
-    """Compute KOSIS-MRP debiased behavioral estimates with Empirical-Bayes cell shrinkage.
+def _trimmed_mean(vals: list[float], q: float) -> float:
+    if not vals:
+        return 0.0
+    if q <= 0.0 or len(vals) < 4:
+        return float(np.mean(vals))
+    arr = np.sort(np.asarray(vals, dtype=np.float64))
+    k = int(np.floor(q * arr.size))
+    if 2 * k >= arr.size:
+        return float(np.median(arr))
+    return float(np.mean(arr[k : arr.size - k]))
 
-    Even under severe gamer demographic skew (e.g., 75% young males), post-stratifying
-    shrunk cell means onto official KOSIS age x sex population weights recovers unbiased
+
+def mrp_poststratify(records: Iterable[dict], prior_strength: float = 8.0,
+                     strata_weights: dict[tuple[int, int], float] | None = None,
+                     trim_q: float = 0.20, mad_cap_k: float | None = 2.5) -> dict:
+    """Compute KOSIS-MRP debiased behavioral estimates with Empirical-Bayes cell shrinkage,
+    per-stratum trimmed means, and optional Huber/MAD cross-stratum Sybil capping.
+
+    Even under severe gamer demographic skew (e.g., 75% young males) or worst-case
+    targeted elderly-stratum Sybil poisoning, post-stratifying trimmed & MAD-capped
+    shrunk cell means onto official KOSIS age x sex population weights recovers robust
     national behavioral targets.
     """
     weights = strata_weights or KOSIS_STRATA_WEIGHTS
@@ -176,7 +191,7 @@ def mrp_poststratify(records: Iterable[dict], prior_strength: float = 8.0,
             if val is not None:
                 all_vals[m].append(val)
 
-    # Hierarchical Empirical-Bayes cell shrinkage + KOSIS post-stratification
+    # Hierarchical Empirical-Bayes cell shrinkage + trimming + MAD cap + KOSIS post-stratification
     mrp_est: dict[str, float] = {}
     naive_est: dict[str, float] = {}
     eff_n: dict[str, int] = {}
@@ -188,13 +203,30 @@ def mrp_poststratify(records: Iterable[dict], prior_strength: float = 8.0,
         eff_n[m] = len(vals_all)
         naive_est[m] = float(np.mean(vals_all)) if vals_all else prior
 
-        # Pool cells with EB shrinkage: theta_c = (n_c * ybar_c + tau * prior) / (n_c + tau)
-        # Note: prior_strength scales shrinkage so sparse cells borrow strength from national prior
+        # Cross-stratum robust median & MAD to neutralize targeted sparse-stratum Sybil attacks
+        pop_means = [
+            _trimmed_mean(obs, trim_q)
+            for obs in cell_vals[m].values()
+            if len(obs) >= 4
+        ]
+        if mad_cap_k is not None and len(pop_means) >= 3:
+            med_st = float(np.median(pop_means))
+            mad_st = float(np.median(np.abs(np.asarray(pop_means) - med_st))) + 0.03
+        else:
+            med_st = prior
+            mad_st = None
+
         acc = 0.0
         for cell, w in weights.items():
             obs = cell_vals[m].get(cell, [])
             nc = len(obs)
-            cell_mean = (float(np.sum(obs)) + prior_strength * prior) / (nc + prior_strength)
+            if nc == 0:
+                cell_mean = prior
+            else:
+                raw_c = _trimmed_mean(obs, trim_q)
+                if mad_st is not None and mad_cap_k is not None:
+                    raw_c = float(np.clip(raw_c, med_st - mad_cap_k * mad_st, med_st + mad_cap_k * mad_st))
+                cell_mean = (nc * raw_c + prior_strength * prior) / (nc + prior_strength)
             acc += (w / w_sum) * cell_mean
         mrp_est[m] = float(acc)
 
