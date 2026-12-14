@@ -140,28 +140,12 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
   const fcC = (st, x, z, y) => [x, z, Ms(y) * (x - st.x) + Mc(y) * (z - st.z) > 0 ? y + PI : y];
   function snapSt(st, useC) {
     sxV++;
-    if (st.exits?.length) return setEx(st, ...exXZ(st.exits[0]));
-    const segs = st._ns.slice(); if (useC && streamer?.roadSegsAround) segs.push(...streamer.roadSegsAround(st.x, st.z, 85, 5));
+    const mapped = st._exit, x = st._rx, z = st._rz;
+    const segs = st._ns.slice();
+    if (useC && streamer?.roadSegsAround) segs.push(...streamer.roadSegsAround(x, z, 85, 5));
+    if (mapped && !segs.length) return setEx(st, ...mapped);
     if (!segs.length) { st.exitX = st.x + 5; st.exitZ = st.z + 3; st.exitYaw = 0; st.totemX = st.x + 2.4; st.totemZ = st.z - .4; st.spawnX = st.exitX; st.spawnZ = st.exitZ - 3.2; return; }
-    const near = []; for (const sg of segs) { const q = ptSeg(st.x, st.z, sg.ax, sg.az, sg.bx, sg.bz); if (q.d < 75) near.push({ ...q, w: sg.w, c: sg.c }); }
-    near.sort((a, b) => a.d - b.d);
     const bld = [];
-    if (useC && streamer?.collider?.byChunk) {
-      const sx = Mf(st.x / 500), sz = Mf(st.z / 500);
-      n3((dx, dz) => {
-        for (const b of streamer.collider.byChunk.get(`${sx + dx},${sz + dz}`) || [])
-          if (b.x1 >= st.x - 80 && b.x0 <= st.x + 80 && b.z1 >= st.z - 80 && b.z0 <= st.z + 80) bld.push(...quadsOf(b));
-      });
-    }
-    const cands = [];
-    for (let i = 0; i < Mn(8, near.length); i++) {
-      const sg = near[i], nx = -sg.dz, nz = sg.dx, y = Mat(sg.dx, sg.dz);
-      for (const sd of [1, -1]) for (const ex of M.extra) for (const al of M.along)
-        cands.push(fcC(st, sg.cx + nx * sd * (sg.w * .5 + ex) + sg.dx * al, sg.cz + nz * sd * (sg.w * .5 + ex) + sg.dz * al, y));
-    }
-    const bY = near[0] ? Mat(near[0].dx, near[0].dz) : 0;
-    for (let r = 8; r <= 48; r += 4) for (let a = 0; a < 16; a++) cands.push(fcC(st, st.x + Mc(a * PI / 8) * r, st.z + Ms(a * PI / 8) * r, bY));
-    cands.sort((a, b) => Mh(a[0] - st.x, a[1] - st.z) - Mh(b[0] - st.x, b[1] - st.z));
     const clr = ([cx, cz, yaw]) => {
       const dx = Ms(yaw), dz = Mc(yaw), rx = dz, rz = -dx, tx = cx - dx * 3.8, tz = cz - dz * 3.8;
       const rP = M.rPts.map(([a, b, p]) => [cx + dx * a + rx * b, cz + dz * a + rz * b, p]);
@@ -174,6 +158,36 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       }
       return true;
     };
+    // A mapped canopy can be part of its own building footprint. Preserve its exact location
+    // if the road is clear. Only displaced candidates need a new building clearance check.
+    if (mapped && clr(mapped)) return setEx(st, ...mapped);
+    if (useC && streamer?.collider?.byChunk) {
+      const sx = Mf(x / 500), sz = Mf(z / 500);
+      n3((dx, dz) => {
+        for (const b of streamer.collider.byChunk.get(`${sx + dx},${sz + dz}`) || [])
+          if (b.x1 >= x - 80 && b.x0 <= x + 80 && b.z1 >= z - 80 && b.z0 <= z + 80) bld.push(...quadsOf(b));
+      });
+    }
+    if (mapped) {
+      // Keep the exit number and bearing. Try the shortest offsets first, moving the sign
+      // and arrival point with the canopy, without rewriting the source coordinates.
+      for (let r = .5; r <= 48; r += .5) for (let i = 0; i < 16; i++) {
+        const p = [x + r * Mc(i * PI / 8), z + r * Ms(i * PI / 8), mapped[2]];
+        if (clr(p)) return setEx(st, ...p);
+      }
+      return setEx(st, ...mapped);
+    }
+    const near = []; for (const sg of segs) { const q = ptSeg(st.x, st.z, sg.ax, sg.az, sg.bx, sg.bz); if (q.d < 75) near.push({ ...q, w: sg.w, c: sg.c }); }
+    near.sort((a, b) => a.d - b.d);
+    const cands = [];
+    for (let i = 0; i < Mn(8, near.length); i++) {
+      const sg = near[i], nx = -sg.dz, nz = sg.dx, y = Mat(sg.dx, sg.dz);
+      for (const sd of [1, -1]) for (const ex of M.extra) for (const al of M.along)
+        cands.push(fcC(st, sg.cx + nx * sd * (sg.w * .5 + ex) + sg.dx * al, sg.cz + nz * sd * (sg.w * .5 + ex) + sg.dz * al, y));
+    }
+    const bY = near[0] ? Mat(near[0].dx, near[0].dz) : 0;
+    for (let r = 8; r <= 48; r += 4) for (let a = 0; a < 16; a++) cands.push(fcC(st, st.x + Mc(a * PI / 8) * r, st.z + Ms(a * PI / 8) * r, bY));
+    cands.sort((a, b) => Mh(a[0] - st.x, a[1] - st.z) - Mh(b[0] - st.x, b[1] - st.z));
     setEx(st, ...(cands.find(clr) || cands[0] || [st.x + 5, st.z + 3, 0]));
   }
   // 추가 출구는 플레이어 900 m 안의 것만 인스턴스 앞쪽 칸에 모아 그린다(전 역 약 1천 개, 멀리 있는 것은 그리지 않음)
@@ -209,15 +223,20 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
 
   function projectAll(no = O) {
     O = no || SEOUL_ORIGIN; sxV++;
-    for (const s of stations) { s.x = (s.lon - O.lon) * O.kx; s.z = -(s.lat - O.lat) * O.kz; s._cs = 0; s._ns.length = 0; }
+    for (const s of stations) {
+      s.x = (s.lon - O.lon) * O.kx; s.z = -(s.lat - O.lat) * O.kz; s._cs = 0; s._ns.length = 0;
+      // Some main exits are more than a block from the station centre.
+      s._exit = s.exits?.length ? exXZ(s.exits[0]) : null;
+      s._rx = s._exit?.[0] ?? s.x; s._rz = s._exit?.[1] ?? s.z;
+    }
     for (const r of mapRoads || []) {
       const c = r[0], w = r[1]; if (c > 4 || c === 8 || r.length < 6) continue;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (let i = 2; i + 1 < r.length; i += 2) { x0 = Mn(x0, r[i]); x1 = Mx(x1, r[i]); z0 = Mn(z0, r[i + 1]); z1 = Mx(z1, r[i + 1]); }
-      for (const s of stations) if (s.x >= x0 - 105 && s.x <= x1 + 105 && s.z >= z0 - 105 && s.z <= z1 + 105)
+      for (const s of stations) if (s._rx >= x0 - 105 && s._rx <= x1 + 105 && s._rz >= z0 - 105 && s._rz <= z1 + 105)
         for (let i = 2; i + 3 < r.length; i += 2) {
           const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3];
-          if (Mn(ax, bx) <= s.x + 95 && Mx(ax, bx) >= s.x - 95 && Mn(az, bz) <= s.z + 95 && Mx(az, bz) >= s.z - 95) s._ns.push({ c, w, ax, az, bx, bz });
+          if (Mn(ax, bx) <= s._rx + 95 && Mx(ax, bx) >= s._rx - 95 && Mn(az, bz) <= s._rz + 95 && Mx(az, bz) >= s._rz - 95) s._ns.push({ c, w, ax, az, bx, bz });
         }
     }
     for (const s of stations) { snapSt(s, 0); s.y = hAt(s.exitX, s.exitZ); s.totemY = hAt(s.totemX, s.totemZ, s.y); upInst(s); }
