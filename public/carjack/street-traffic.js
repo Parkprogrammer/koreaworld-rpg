@@ -2,6 +2,7 @@ import { hypot } from '../lib/hyp.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dayType } from '../lib/shop-hours.js';
+import { curveKmh, edgeRadius } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
@@ -27,7 +28,7 @@ export function createStreetTraffic() {
       for (const e of E) {
         if (e.kr || !(e.ri < j.n)) continue;
         const k = parseInt(j.v[e.ri], 36) * 10;
-        if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; }
+        if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; const vc = curveKmh(edgeRadius(e.pts)) / 3.6; if (vc < e.vl) e.vc = vc; }
       }
       limSt = 2;
     }, () => {});
@@ -47,7 +48,8 @@ export function createStreetTraffic() {
       const m = ag.motion, e = ag.edge, c = Math.min(4, Math.max(0, e.c | 0));
       ag._b ??= ag.maxSpeed;
       // 제한속도가 있으면 그 언저리(차마다 1~2 m/s 차이, 위로는 1.5 m/s까지: 고속버스 maxSpeed 22가 115 km/h를 내지 않게)로 달린다
-      let v = (e.vl || FREE[c]) + min(1.5, (ag._b - 13) * 0.5);
+      // 굽은 길은 곡선 속도(e.vc, traffic-ext/regional.js curveKmh)까지
+      let v = min(e.vl || FREE[c], e.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5);
       // 지방 고속도로(법정 100)에서 대형 화물, 특수, 건설기계는 80 km/h (도로교통법 시행규칙 제19조 1항 3호)
       if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }

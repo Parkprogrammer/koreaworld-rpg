@@ -930,7 +930,8 @@ export const LEGAL_KMH = { hw: 100, open2: 80, open: 60, town: 50 }, LIMIT_TOWN 
 export const legalKmh = (c, w, ow, town) => c === 0 ? LEGAL_KMH.hw : c > 2 ? 0 : town ? LEGAL_KMH.town : (ow ? w >= 6.5 : w >= LIMIT_W2) ? LEGAL_KMH.open2 : LEGAL_KMH.open;
 // 굽은 길: 도로의 구조, 시설 기준에 관한 규칙 최소 곡선반경 식 R = V^2 / (127 (i + f))에 편경사 i 0.06, 횡방향 마찰 f 0.14를 넣으면
 //   V = 5.04 sqrt(R) km/h(CURVE_KMH_K, 추정: 길마다 편경사 자료 없음). 산길 국도, 나들목 램프(반경 50 m면 36 km/h)가 법정 속도로 달리지 않게
-//   간선에서 가장 급한 곳(EDGE_CHORD m 현 둘의 방향 차, 반경 CURVE_MIN_R 아래는 자름)으로 그 간선 전체 제한을 낮춘다.
+//   간선에서 가장 급한 곳(EDGE_CHORD m 현 둘의 방향 차, 반경 CURVE_MIN_R 아래는 자름)으로 그 간선의 곡선 속도 e.vc(m/s, 법정 제한보다 낮을 때만;
+//   제한속도 표시는 e.vl 그대로). 서울 간선도 carjack/street-traffic.js loadLimits가 같은 식으로 붙인다.
 export const CURVE_KMH_K = 5.04, EDGE_CHORD = 25, CURVE_MIN_R = 30;
 export const curveKmh = R => CURVE_KMH_K * Math.sqrt(Math.max(CURVE_MIN_R, R));
 export function edgeRadius(p) {
@@ -953,7 +954,8 @@ export function edgeLimits(edges, from = 0) {
     const e = edges[i]; if (!e || e.dead || e.c > 2) continue;
     const ci = Mfloor(e.mx / C), cj = Mfloor(e.mz / C); let km = 0;
     for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) km += g.get(key(ci + a, cj + b)) || 0;
-    e.vl = Math.min(legalKmh(e.c, e.w || 0, e.ow, km >= LIMIT_TOWN), curveKmh(edgeRadius(e.pts))) / 3.6; e.vo = false; n++;
+    e.vl = legalKmh(e.c, e.w || 0, e.ow, km >= LIMIT_TOWN) / 3.6; e.vo = false; n++;
+    const vc = curveKmh(edgeRadius(e.pts)) / 3.6; e.vc = vc < e.vl ? vc : 0;
   }
   return n;
 }

@@ -31,7 +31,7 @@ await T.readySignals; T.update(1/30, st.pos, null, null);
 const { legalKmh, edgeLimits, LEGAL_KMH, edgeRadius, curveKmh } = await import('../public/traffic-ext/regional.js');
 { const pts = []; for (let k = 0; k <= 30; k++) { const a = k * 5 / 50; pts.push(50 * Math.sin(a), 50 * (1 - Math.cos(a))); }
   assert.ok(Math.abs(edgeRadius(pts) - 50) < 2 && Math.abs(curveKmh(50) - 35.6) < 0.5, 'a 50 m ramp curve: 36 km/h (5.04 sqrt(R))');
-  const e = [{ c: 1, w: 8, L: 150, mx: 0, mz: 0, pts }]; edgeLimits(e); assert.ok(Math.abs(e[0].vl * 3.6 - 35.5) < 1, 'the curve caps the open-road 60'); }
+  const e = [{ c: 1, w: 8, L: 150, mx: 0, mz: 0, pts }]; edgeLimits(e); assert.ok(Math.abs(e[0].vc * 3.6 - 35.5) < 1 && Math.round(e[0].vl * 3.6) === 60, 'the curve speed below the open-road 60 (the sign still says 60)'); }
 assert.equal(legalKmh(0, 20, 0, true), 100, 'expressway');
 assert.equal(legalKmh(1, 16, 0, false), 80, 'four-lane national road in the open');
 assert.equal(legalKmh(1, 8, 0, false), 60, 'two-lane national road in the open');
@@ -81,6 +81,7 @@ console.log(`[info] cars in the expressway's first lane: ${(LN.z / LN.n * 100).t
 assert.ok(LN.z / LN.n < 0.15, 'the first lane is for overtaking');
 console.log('[PASS] 5. cars keep out of the overtaking lane');
 const stSrc = fs.readFileSync('public/carjack/street-traffic.js', 'utf8');
+assert.match(stSrc, /let v = min\(e\.vl \|\| FREE\[c\], e\.vc \|\| 1e9\)/, 'cars take curves at the curve speed');
 assert.match(stSrc, /else if \(e\.kr\) \{[^}]*\}\s*else if \(rush && c <= 2\)/, 'regional roads skip the Seoul rush waves and noon slowdown (regional.js jam model does it by place)');
 console.log('[PASS] 6. regional congestion comes from regional.js only');
 process.exit(0);
