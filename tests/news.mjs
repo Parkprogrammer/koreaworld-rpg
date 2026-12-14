@@ -168,3 +168,6 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   globalThis.__game = { weather: { climWeek: (t, n) => Array.from({ length: n }, () => ({ hi: 5, lo: -3 })) } }; let a = g(); assert.equal(a.length, 1); assert.ok(a[0].ro && !a[0].crowd);
   globalThis.__game = { weather: { climWeek: (t, n) => Array.from({ length: n }, () => ({ hi: -1, lo: -12 })) } }; a = g(); assert.ok(a[0].crowd > 2 && !a[0].ro); delete globalThis.__game;
   assert.ok(g()[0].crowd > 2, 'no weather: as scheduled'); console.log('ice fest OK'); }
+{ const cnt = {}; for (let d = 1; d <= 31; d++) for (const e of kv('2027-05-' + String(d).padStart(2, '0') + 'T12:00').filter(e => /^uni:/.test(e.id))) cnt[e.id.split(':')[1]] = (cnt[e.id.split(':')[1]] || 0) + 1;
+  assert.equal(Object.keys(cnt).length, KR.uni.st.length); for (const v of Object.values(cnt)) assert.equal(v, KR.uni.len);
+  assert.equal(kv('2027-05-08T12:00').filter(e => /^uni:/.test(e.id)).length, 0); assert.equal(kv('2027-06-01T12:00').filter(e => /^uni:/.test(e.id)).length, 0); console.log('uni fests OK', JSON.stringify(cnt).length); }
