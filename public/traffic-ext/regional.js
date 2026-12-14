@@ -898,10 +898,28 @@ const suneungCached = () => { const t = Date.now(); if (Math.abs(t - snT) > 5e3 
 //   큰길은 차가 더 많다)로 더한 값이 ROADK_FULL km면 1, 그 아래는 1.5제곱으로 줄인다(시골 길은 길도 적고 길마다 차도 적다: 도시 간선과 시골
 //   국도의 하루 교통량은 열 배 넘게 차이). ROADK_MIN 아래로는 안 내린다. 모양과 값은 추정(길 등급별 교통량 자료 없음)
 export const ROADK_R = 500, ROADK_W = [6, 1.5, 1, 1, 0.6], ROADK_FULL = 25, ROADK_MIN = 0.03;
-export function placeK(edges, px, pz) {
+// 길 양만 보면 큰 아파트 단지(지도에 단지 안 길이 적다)가 시골처럼 낮게 나온다(점검: 일산 0.31). 시군구 인구 밀도(public/data/gov/korea-gov.json,
+//   통계청 인구와 면적)로 바닥을 둔다: POPK_FULL 명/km²면 1, 그 아래는 비례(추정). 군(보성 55명/km²)은 거의 0이라 길 양 그대로, 고양 3,969면 0.5.
+//   시군구는 age-fare.js sggOf처럼 중심점 거리를 면적 제곱근으로 나눈 값이 가장 작은 곳. O(manifest.origin)를 줄 때만 쓰고, 1 km 칸 캐시.
+export const POPK_FULL = 8000;
+export const popK = dens => Math.max(0, Math.min(1, dens / POPK_FULL));
+let govU = null, govAsk = 0;
+const pkC = new Map();
+function popAt(px, pz, O) {
+  if (!govAsk) { govAsk = 1; Promise.resolve().then(() => fetch(new URL('../data/gov/korea-gov.json', import.meta.url).href)).then(r => (r.ok ? r.json() : null)).then(j => { govU = j?.units?.filter(u => u.pop > 0 && u.area > 0) || null; }).catch(() => {}); }
+  if (!govU) return 0;
+  const k = Mfloor(px / 1000) + ',' + Mfloor(pz / 1000); let v = pkC.get(k);
+  if (v === undefined) {
+    const la = O.lat - pz / O.kz, lo = O.lon + px / O.kx; let b = null, bd = Infinity;
+    for (const u of govU) { const q = Mhypot(u.lat - la, (u.lon - lo) * 0.81) / Msqrt(u.area); if (q < bd) { bd = q; b = u; } }
+    v = b ? popK(b.pop / b.area) : 0; if (pkC.size > 4096) pkC.clear(); pkC.set(k, v);
+  }
+  return v;
+}
+export function placeK(edges, px, pz, O) {
   let km = 0;
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
-  return Math.max(ROADK_MIN, Math.min(1, (km / ROADK_FULL) ** 1.5));
+  return Math.max(ROADK_MIN, Math.min(1, Math.max((km / ROADK_FULL) ** 1.5, O ? popAt(px, pz, O) : 0)));
 }
 // 길 등급별 법정 속도(도로교통법 시행규칙 제19조): 지방 길에는 제한속도 자료가 없어 차가 등급별 자유 속도(carjack/street-traffic.js FREE)로
 //   달렸다: 읍내 큰길도 68 km/h, 고속도로는 80 km/h 근처. 고속도로(c 0) 100, 시가지 밖 국도, 지방도(c 1, 2) 편도 2차로 이상 80, 1차로 60,

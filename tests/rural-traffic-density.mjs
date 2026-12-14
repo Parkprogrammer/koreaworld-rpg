@@ -1,6 +1,6 @@
 // 지방 차 무리가 자리의 길 양을 따른다 (public/traffic-ext/regional.js placeK, src/traffic/index.js plK): 반경 500 m 길이 적은 시골에서는
 // 차가 적고 도시는 그대로. 예전: 보성 시골 3.3 km 길에 차 56대(17대/km, 경찰차 4대 포함), 서면 41.9 km에 61대(1.46대/km).
-// 시골 버스도 같은 몫으로 줄고 배차가 늘어난다(regional.js busesOut, busHeadway k).
+// 시골 버스도 같은 몫으로 줄고 배차가 늘어난다(regional.js busesOut, busHeadway k). 큰 아파트 단지는 시군구 인구 밀도가 바닥(popK).
 // Run: node tests/rural-traffic-density.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -28,7 +28,13 @@ const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: tr
 const T = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
 await T.readySignals; T.update(1/30, st.pos, null, null);
 
-const { placeK, busesOut, busHeadway } = await import('../public/traffic-ext/regional.js');
+const { placeK, busesOut, busHeadway, popK } = await import('../public/traffic-ext/regional.js');
+// 아파트 단지: 길이 적어도 시군구 인구 밀도가 바닥(korea-gov.json). 고양 3,969명/km² -> 0.5, 보성 55 -> 0.007
+assert.equal(popK(8000), 1); assert.equal(popK(4000), 0.5); assert.ok(popK(55) < 0.01);
+{ const xy = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz]; placeK([], ...xy(37.6682, 126.7654), O); await new Promise(r => setTimeout(r, 300));
+  const il = placeK([], ...xy(37.6682, 126.7654), O), bs = placeK([], ...xy(34.80, 127.13), O);
+  console.log(`[info] floor by population density: Ilsan ${il.toFixed(2)}, Boseong ${bs.toFixed(2)}`);
+  assert.ok(il > 0.45 && il < 0.55 && bs < 0.05, 'Goyang apartments keep half the traffic, Boseong stays rural'); }
 // 시골 버스: 같은 자리 몫으로 줄고 보이는 배차는 늘어난다 (180분까지)
 assert.equal(busesOut(12, 10, 3), 12); assert.equal(busesOut(12, 10, 3, 0.4), 5); assert.equal(busesOut(12, 10, 3, 0.03), 1);
 assert.equal(busHeadway(15, 10, 3), 15); assert.equal(busHeadway(15, 10, 3, 0.4), 38); assert.equal(busHeadway(15, 10, 3, 0.03), 180);
