@@ -17,6 +17,13 @@ export const CLIM_ST = [
   ['gwangju', 35.17, 126.89, [10.1, 8.2, 8.8, 8.9, 9.0, 10.2, 15.1, 15.0, 9.6, 6.8, 8.8, 10.2]],
   ['jeju', 33.51, 126.53, [12.2, 10.2, 10.3, 9.4, 9.8, 11.7, 11.8, 13.2, 11.2, 6.7, 9.8, 11.5]],
 ];
+// 봄 황사 평년 날수(1991~2020, 대전 관측 기준 충남권: 3월 2.1, 4월 2.4, 5월 1.4일, 기상청 대전지방기상청 2026 봄철 전망). 다른 달과
+//   다른 지역도 이 표(추정). 황사 날은 비가 오지 않는 동안 하루 종일 누런 박무(haze, 날짜 해시라 전국 같은 날)
+export const DUST_DAYS = [0, 0, 2.1, 2.4, 1.4, 0, 0, 0, 0, 0, 0, 0];
+export function climDust(t = Date.now()) {
+  const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), m = k.getUTCMonth(), p = DUST_DAYS[m] / new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return p > 0 && (fnv('cd' + y + '-' + (m + 1) + '-' + k.getUTCDate()) % 10000) / 10000 < p;
+}
 // 위도, 경도에서 가장 가까운 관측소의 월별 강수일수 표
 export function climDays(la = 37.57, lo = 126.97) {
   let best = RAIN_DAYS, bd = Infinity;
@@ -31,11 +38,11 @@ export function rainBlock(t = Date.now(), DAYS = RAIN_DAYS) {
   if ((fnv('cr' + key) % 10000) / 10000 >= p) return null;
   const s = 3 + (fnv('cs' + key) % 16), L = 4 + (fnv('cl' + key) % 8); return [s, s + L];
 }
-// 지금(KST) 평년 날씨 모드: 'rain' | 'snow' | 'clear'. tNorm = 그 자리 평년 기온(도). 자정을 넘는 덩어리는 전날 것을 이어 봄
+// 지금(KST) 평년 날씨 모드: 'rain' | 'snow' | 'haze'(봄 황사) | 'clear'. tNorm = 그 자리 평년 기온(도). 자정을 넘는 덩어리는 전날 것을 이어 봄
 export function climateMode(t = Date.now(), tNorm = 10, DAYS = RAIN_DAYS) {
   const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1];
   const wet = on(rainBlock(t, DAYS), h) || on(rainBlock(t - 864e5, DAYS), h + 24);
-  return wet ? (tNorm < 1 ? 'snow' : 'rain') : 'clear';
+  return wet ? (tNorm < 1 ? 'snow' : 'rain') : climDust(t) ? 'haze' : 'clear';
 }
 // 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 0.5 cm 쌓이고(약한 눈, 추정),
 //   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
@@ -343,7 +350,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData); }, get flash() { return flash; },
+    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData) || climOn && mode === 'haze'; }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
     // 실황 체감이 없으면(오프라인 평년 기온이나 체감 값 빠짐) 기상청 겨울철 체감온도 식(JAG/TI): 기온 10도 이하, 바람 4.8 km/h 이상일 때만
     get feelsC() { const L = liveData; return L.live && L.feelsLive != null && L.tempLive != null ? L.tempC + (L.feelsLive - L.tempLive) : windChill(L.tempC, L.windSpeedMs); },
