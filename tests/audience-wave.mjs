@@ -48,6 +48,14 @@ for (const hz of [15, 30, 60, 120]) for (const side of [-2, 2]) {
   assert.match(host.gl, /다 같이/);
 }
 
+for (const [from, to, together] of [[-2, .8, true], [0, 2, true], [-.2, .2, false], [3, .5, false]]) {
+  const { stand, jump } = scene(30);
+  stand(from);
+  jump(from);
+  stand(to);
+  assert.equal(new Set(jump(to).values()).size === 1, together);
+}
+
 {
   const { stand, jump, fans } = scene();
   fans[2].npc.age = 65;
