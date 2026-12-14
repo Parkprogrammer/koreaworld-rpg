@@ -20,4 +20,11 @@ assert.equal(ds('2027-04-01T09:00').length, 0, '4월');
 assert.equal(ds('2026-11-30T09:00').length, 0, '11월');
 assert.ok(!J.dustSeason.sd.includes('강원') && !J.dustSeason.sd.includes('제주'));
 const T = J.t.dseason; assert.ok(en[T[1]] && en[T[2]], 'en');
+// 독감 유행주의보(J.flu, 병원 카드와 같은 기간): 기간 안 월요일에만 전국 소식 한 건
+{ const CI = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8'));
+  assert.equal(J.flu.from, CI.flu.from); assert.equal(J.flu.until, CI.flu.until);
+  const fl = s => dayEvents(at(s), J, PU, []).filter(e => e.k === 'flu');
+  assert.equal(fl('2026-12-14T09:00').length, 1, '월요일'); assert.equal(fl('2026-12-15T09:00').length, 0, '화요일');
+  assert.equal(fl('2026-09-07T09:00').length, 0, '발령 전 월요일'); assert.equal(fl('2027-05-03T09:00').length, 0, '기간 뒤');
+  assert.ok(!fl('2026-12-14T09:00')[0].sd, '전국'); assert.ok(en[J.t.flu[1]] && en[J.t.flu[2]]); }
 console.log('dust-season OK');

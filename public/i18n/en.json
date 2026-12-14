@@ -11000,5 +11000,7 @@
 "미세먼지 계절관리제, 5등급 차 운행 제한": "Seasonal fine dust controls: grade-5 vehicles restricted",
 "3월까지 평일 오전 6시부터 오후 9시까지 배출가스 5등급 차는 {s}에서 다닐 수 없습니다. 걸리면 하루 과태료 10만 원입니다(긴급차, 장애인 차, 저공해 조치 차는 빼고).": "Until March, emission grade-5 vehicles may not drive in {s} on weekdays from 6 am to 9 pm. The fine is 100,000 won a day (emergency vehicles, vehicles for disabled people and retrofitted vehicles are exempt).",
 "독감 유행주의보 묻기": "Ask about the flu advisory",
-"인플루엔자 유행주의보가 발령 중이에요(2026년 9월 11일부터). 아이, 임신부, 65세 이상, 만성질환자는 열이나 기침이 나면 일찍 진료받으세요. 이 기간엔 고위험군이 검사 없이도 건강보험으로 항바이러스제를 받을 수 있어요": "An influenza epidemic advisory is in effect (since 11 September 2026). Children, pregnant women, people 65 and over and people with chronic illness should see a doctor early if they get a fever or cough. During the advisory, high-risk patients can get antivirals covered by health insurance without a test"
+"인플루엔자 유행주의보가 발령 중이에요(2026년 9월 11일부터). 아이, 임신부, 65세 이상, 만성질환자는 열이나 기침이 나면 일찍 진료받으세요. 이 기간엔 고위험군이 검사 없이도 건강보험으로 항바이러스제를 받을 수 있어요": "An influenza epidemic advisory is in effect (since 11 September 2026). Children, pregnant women, people 65 and over and people with chronic illness should see a doctor early if they get a fever or cough. During the advisory, high-risk patients can get antivirals covered by health insurance without a test",
+"인플루엔자 유행주의보 계속": "Influenza advisory continues",
+"질병관리청이 {d}부터 유행주의보를 내렸습니다. 열과 기침이 나면 마스크를 쓰고, 아이와 어르신, 만성질환자는 일찍 진료받으세요. 아직 접종하지 않았다면 예방접종을 받으세요.": "The disease agency has had an epidemic advisory in place since {d}. Wear a mask if you have a fever and cough; children, older people and people with chronic illness should see a doctor early. Get vaccinated if you have not yet."
 }
