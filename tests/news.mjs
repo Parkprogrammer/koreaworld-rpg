@@ -183,3 +183,5 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   assert.ok(wet.every((e, i) => e.wet && !e.ro && e.crowd < dry[i].crowd && e.crowd > 1.8)); console.log('wet football OK', wet[0].crowd); }
 { const S = () => kv('2027-04-05T12:00').filter(e => /^fest:(yeouido|seokchon)/.test(e.id)), dry = S(); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const wet = S(); delete globalThis.__game;
   assert.ok(dry.length && wet.every((e, i) => e.wet && e.crowd < dry[i].crowd)); console.log('wet seoul fests OK', dry.length); }
+// 잠실: 서울 고정 일정(events.json ballpark)과 전국 프로야구(korea.json ball)가 겹쳐 두 번 붐비지 않게
+{ const d = '2027-06-10T12:00'; assert.equal(kv(d).filter(e => /^fest:ballpark/.test(e.id)).length, 0); assert.ok(ev(d).some(e => /^fest:ballpark/.test(e.id)), 'Seoul only: the fixed schedule stays'); console.log('jamsil once OK'); }
