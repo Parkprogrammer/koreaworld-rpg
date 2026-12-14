@@ -175,7 +175,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); }
       return;
     }
-    const DR = { noon: [15, 90], morning: [8, 35] }[curP?.id]; /* 아침 프리셋도 같은 고도 묶음(presetSun과 같은 8~35도) */
+    const DR = { noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (TOD_PRESETS[todIndex]?.phi ?? 82)] }[curP?.id]; /* 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지 해가 내려감 */
     if (disposed || !DR || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
     const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh, DR[0], DR[1]); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;

@@ -11,7 +11,7 @@ assert.equal(daySun(37.57, 126.98, t, 17).alt, 15, 'kept at 15 degrees or higher
 const j = daySun(37.57, 126.98, Date.parse('2027-06-21T12:00:00+09:00'), 12.5); assert.ok(j.alt > 70, 'summer noon high ' + j.alt);
 assert.equal(daySun(NaN, 1, t, 12), null);
 const src = fs.readFileSync('src/environment.js', 'utf8');
-assert.match(src, /const DR = \{ noon: \[15, 90\], morning: \[8, 35\] \}\[curP\?\.id\]/); assert.match(src, /if \(disposed \|\| !DR \|\| !sunAt\?\.real/); assert.match(src, /sunCheck\(\); \} sunDrift\(dt\);/); assert.match(src, /envSky\.material\.uniforms\.sunPosition\.value\.copy\(sunDir\)/);
+assert.match(src, /const DR = \{ noon: \[15, 90\], morning: \[8, 35\], sunset: \[2, 90 - \(TOD_PRESETS\[todIndex\]\?\.phi \?\? 82\)\] \}\[curP\?\.id\]/); assert.match(src, /if \(disposed \|\| !DR \|\| !sunAt\?\.real/); assert.match(src, /sunCheck\(\); \} sunDrift\(dt\);/); assert.match(src, /envSky\.material\.uniforms\.sunPosition\.value\.copy\(sunDir\)/);
 // 아침 프리셋: 8~35도로 묶고 시각 따라 방위가 옮겨 감, 8.3시는 presetSun 아침과 같음
 { const m = presetSun('morning', 37.57, 126.98, t), d = daySun(37.57, 126.98, t, 8.3, 8, 35); assert.ok(Math.abs(m.theta - d.theta) < .05 && Math.abs(m.phi - d.phi) < .05);
   assert.ok(daySun(37.57, 126.98, t, 9.5, 8, 35).az > d.az); assert.equal(daySun(37.57, 126.98, Date.parse('2027-06-21T12:00:00+09:00'), 11, 8, 35).alt, 35); }
@@ -20,4 +20,6 @@ assert.match(src, /const DR = \{ noon: \[15, 90\], morning: \[8, 35\] \}\[curP\?
   const late = nightMoon(37.57, 126.98, ev, 23.5); assert.ok(late.az !== a0.az);
   const dawn = nightMoon(37.57, 126.98, ev, 3), next = nightMoon(37.57, 126.98, Date.parse('2026-12-25T03:00:00+09:00'), 3); assert.equal(dawn.az, next.az);
   assert.match(src, /if \(m\.up !== sunAt\.moon\.up\) \{ applyTod\(todIndex\); return; \}/); assert.match(src, /nightMoon\(ll\[0\], ll\[1\], Date\.now\(\), globalThis\.__game\?\.clockH\?\.\(\)\)/); }
+// 노을: 프리셋 고도 8도에서 해가 지는 때 2도까지 내려가고 방위는 서남서로 옮겨 감
+{ const a = daySun(37.57, 126.98, t, 16.2, 2, 8), b = daySun(37.57, 126.98, t, 17.4, 2, 8); assert.equal(a.alt, 8); assert.equal(b.alt, 2); assert.ok(b.az > a.az); }
 console.log('sun-drift OK');
