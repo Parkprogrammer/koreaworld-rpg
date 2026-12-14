@@ -65,3 +65,20 @@ for (const [y, mastRadius] of [[176, 3.95], [192, 2.95], [208, 1.95]]) {
 assert.ok(Math.abs(Math.max(...glow.map(p => p.y)) - 236.7) < 1e-4, 'beacon height');
 assert.equal(Math.max(...metal.map(p => p.y)), 236);
 console.log('Namsan Tower OK', triangles, 'triangles,', buckets.length, 'materials');
+
+// Probe the generated pavilion footing against the actual summit slope.
+const { heightAt } = await import('../scripts/bake-props.mjs');
+const { SEOUL_ORIGIN: origin } = await import('../src/districts.js');
+const tower = SEOUL_TOP15_META.find(m => m.id === id);
+const x = (tower.lon-origin.lon)*origin.kx, z = (origin.lat-tower.lat)*origin.kz;
+const base = heightAt(x,z), footing = new Set();
+const stone = A.b.stone.pos;
+for (let i = 0; i < stone.length; i += 3) {
+  const [u,y,v] = stone.slice(i,i+3);
+  if (Math.abs(Math.hypot(u+24,v-18)-10.4)>.01) continue;
+  assert.ok(base+y < heightAt(x+u,z+v), 'pavilion foundation above terrain');
+  footing.add([u,v].join());
+}
+assert.equal(footing.size,8);
+assert.equal(tower.coll.at(-1).pts.length,8);
+assert.ok(triangles <= 6368,'keep within the previous actual geometry cost');
