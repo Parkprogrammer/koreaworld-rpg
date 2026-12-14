@@ -49,7 +49,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 9) 하루 기온 폭: 4월 중순(서울 평년 9.9도)이 7월 중순(6.7도)보다 크고, 비 오는 동안(damp .5) 절반
 { const sw = (mo, dmp = 1) => normalTempC(Date.UTC(2027, mo, 15, 6), 15, 37.5665, dmp) - normalTempC(Date.UTC(2027, mo, 15, 6), 3, 37.5665, dmp);
   assert.ok(Math.abs(sw(3) - 9.9) < .6, 'april ' + sw(3)); assert.ok(Math.abs(sw(6) - 6.7) < .6, 'july ' + sw(6)); assert.ok(Math.abs(sw(3, .5) - sw(3) / 2) < .2, 'rain halves');
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && \(mode === 'rain' \|\| mode === 'snow'\) \? WET_DAMP : 1, /); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && \(mode === 'rain' \|\| mode === 'snow'\) \? WET_DAMP : climOn \? skyAmp\(/); }
 // 10) 바람: 한 해 평균 2.3 m/s 근처, 3월이 9월보다 셈, 오후가 새벽보다 셈, 겨울 북서; 평년 날씨가 맡을 때만 liveData 바람을 바꿈(소스)
 { const avg = WIND_MS.reduce((a, b) => a + b, 0) / 12; assert.ok(Math.abs(avg - 2.3) < .1, 'annual ' + avg);
   const day = mo => Date.UTC(2027, mo, 15, 3); let sum = 0; for (let h = 0; h < 24; h++) sum += climWind(day(3), h).s; assert.ok(Math.abs(sum / 24 - WIND_MS[3]) < .15, 'daily mean ' + sum / 24);
@@ -94,3 +94,9 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
   const [mj, sj] = sd(0), [ma, sa] = sd(7); assert.ok(Math.abs(mj) < 1 && Math.abs(ma) < .6, [mj, ma].join()); assert.ok(sj > sa * 1.6 && sj > 2 && sa > .9, [sj, sa].join());
   const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(climAnom(t) - climAnom(t + D)) < 3, '하루 사이 급변 없음');
   assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\)/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
+// 15) 맑은 날 일교차 크고 흐린 날 작음(skyAmp): 한 달 평균은 1 가까이, 0.6~1.4
+{ const { skyAmp, climSky } = await import('../public/app-ext/weather.js'); let s = 0, n = 0, lo = 9, hi = 0, cl = null, ov = null;
+  for (let d = 1; d <= 28; d++) for (let y = 2020; y < 2030; y++) { const t = Date.UTC(y, 0, d, 3), a = skyAmp(t, 37.57, 126.97); s += a; n++; lo = Math.min(lo, a); hi = Math.max(hi, a); const c = climSky(t, 37.57, 126.97); if (c < 25) cl = a; if (c > 75) ov = a; }
+  assert.ok(Math.abs(s / n - 1) < .05 && lo >= .6 && hi <= 1.4, [s / n, lo, hi].join()); assert.ok(cl > 1.15 && ov < .85, [cl, ov].join());
+  const t = Date.UTC(2027, 0, 10, 3), A = skyAmp(t, 37.57, 126.97); assert.ok(Math.abs(normalTempC(t, 15, 37.57, A, 126.97) - normalTempC(t, 3, 37.57, A, 126.97) - A * (normalTempC(t, 15, 37.57, 1, 126.97) - normalTempC(t, 3, 37.57, 1, 126.97))) < .25);
+  console.log('sky amp OK', (s / n).toFixed(3), cl, ov); }
