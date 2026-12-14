@@ -9,5 +9,9 @@ assert.match(src, /gh = G\.clockH\?\.\(\), h = gh >= 0 \? gh % 24 : k\.h, dt = d
 assert.match(src, /sat \? \(SAT\[id\] \|\| 1\) \* \(h >= 13 \? SAT_PM\[id\] \?\? 1 : 1\)/); assert.match(src, /SAT_PM = \{ HEALTH: \.15 \}/);
 assert.match(src, /import \{ dayType \} from '\.\.\/lib\/shop-hours\.js';/);
 // 설날, 추석 당일 가게 붐빔 크게 줆
-assert.match(src, /\* \(lunarPhase\(\) === 2 \? LUNAR_DAY\[id\] \?\? 1 : 1\)/); assert.match(src, /import \{ isRestDay, lunarPhase \} from '\.\.\/lib\/kr-holidays\.js';/);
+assert.match(src, /\* \(lunarPhase\(\) === 2 \? LUNAR_DAY\[id\] \?\? 1 : 1\)/); assert.match(src, /import \{ bokOf, isRestDay, lunarPhase \} from '\.\.\/lib\/kr-holidays\.js';/);
+// 복날, 12월 송년회 철 저녁: 가게 안 손님 배율(city-interact.json crowd)과 같은 값
+{ const J = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8')).crowd;
+  assert.match(src, new RegExp('BOK_BUSY = \\{ FOOD: ' + J.bok.food + ' \\}')); assert.match(src, new RegExp('YEAR_END_BUSY = \\{ FOOD: ' + J.yearEnd.meat + ', ARTS: ' + J.yearEnd.kara + ' \\}'));
+  assert.match(src, /\* seasonBusy\(id, h, rest\) \*/); }
 console.log('[PASS] economy-game-clock');

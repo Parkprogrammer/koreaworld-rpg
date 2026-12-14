@@ -3,7 +3,7 @@
 // advanced by the real calendar week so every player sees the same economy. Micro: revenue of each real storefront
 // from the baked chunk table, busy-ness by hour, day and weather. All shop figures are simulation estimates.
 import * as C from './econ-core.js';
-import { isRestDay, lunarPhase } from '../lib/kr-holidays.js';
+import { bokOf, isRestDay, lunarPhase } from '../lib/kr-holidays.js';
 import { dayType } from '../lib/shop-hours.js';
 
 const D = document, U = p => new URL(p, D.baseURI).href;
@@ -27,9 +27,16 @@ const HOURS = {
   RE: [0, 0, 0, 0, 0, 0, 0, 0, .1, .5, .8, .9, .7, .9, 1, .95, .85, .7, .3, .1, 0, 0, 0, 0],
 };
 const WEEKEND = { FOOD: 1.1, TRADE: 1.2, HEALTH: .45, EDU: .7, ARTS: 1.35, PERS: 1.15, RE: .6 };
-// 토요일(dayType 'sat'): 일요일, 공휴일(WEEKEND)과 따로. 의원은 토요일 오전만 여는 곳이 많아 13시 뒤 SAT_PM(추정), 다른 업종은 주말 배율에 가깝게(추정)
 // 설날, 추석 당일(lunarPhase 2): 동네 식당, 가게, 의원 대부분이 쉬어 붐빔이 크게 줆(lib/shop-hours openDay.lunar와 같은 흐름, 추정); 연휴 앞뒤 날(1)은 쉬는 날 배율만
 export const LUNAR_DAY = { FOOD: .35, TRADE: .45, HEALTH: .05, EDU: .1, ARTS: .8, PERS: .15, RE: .05 };
+// 철 배율(가게 안 손님 city-interact.json crowd.bok, crowd.yearEnd와 같은 값, 추정): 복날 음식 1.15, 12월 송년회 철 저녁(17시부터, 일요일과 공휴일 빼고) 음식 1.1, 노래방 같은 여가 1.1
+export const BOK_BUSY = { FOOD: 1.15 }, YEAR_END_BUSY = { FOOD: 1.1, ARTS: 1.1 };
+export const seasonBusy = (id, h, rest, t = Date.now(), fixed = Number.isInteger(globalThis.__game?.weekday)) => {
+  if (fixed) return 1;
+  const m = new Date(t + 9 * 36e5).getUTCMonth() + 1;
+  return (bokOf(t) ? BOK_BUSY[id] ?? 1 : 1) * (m === 12 && !rest && h >= 17 ? YEAR_END_BUSY[id] ?? 1 : 1);
+};
+// 토요일(dayType 'sat'): 일요일, 공휴일(WEEKEND)과 따로. 의원은 토요일 오전만 여는 곳이 많아 13시 뒤 SAT_PM(추정), 다른 업종은 주말 배율에 가깝게(추정)
 export const SAT = { FOOD: 1.1, TRADE: 1.2, HEALTH: 1.1, EDU: .8, ARTS: 1.3, PERS: 1.2, RE: .7 }, SAT_PM = { HEALTH: .15 };
 const RAIN = { FOOD: .86, TRADE: .9, HEALTH: .95, EDU: 1, ARTS: 1.08, PERS: .9, RE: .85 };
 // 행사(news.js 소식의 경기, 축제) 가까이: 그 자리 행사 인파 배율 v(도시 전체 배율 빼고)의 (v - 1)에 업종 몫을 곱해 더함(음식, 편의점 같은 소매가 붐빔, 추정)
@@ -105,7 +112,7 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     // 시각은 게임 시계(__game.clockH, 가게 문 여닫음, 시민과 같은 시계), 없으면 실제 KST. 쉬는 날은 __game.weekday 고정도 따름
     const k = kstNow(), gh = G.clockH?.(), h = gh >= 0 ? gh % 24 : k.h, dt = dayType(), rest = dt === 'rest', sat = dt === 'sat', day = k.day, prof = HOURS[id] || HOURS.TRADE;
     const a = prof[Math.floor(h) % 24], b = prof[(Math.floor(h) + 1) % 24], x = a + (b - a) * (h % 1);
-    return x * (rest ? WEEKEND[id] || 1 : sat ? (SAT[id] || 1) * (h >= 13 ? SAT_PM[id] ?? 1 : 1) : 1) * (wx() ? RAIN[id] || 1 : 1) * (lunarPhase() === 2 ? LUNAR_DAY[id] ?? 1 : 1) * dayF(day, g, id) * (Number.isFinite(px) ? eventBusy(id, G.news?.crowd?.(px, pz, 1)) : 1);
+    return x * (rest ? WEEKEND[id] || 1 : sat ? (SAT[id] || 1) * (h >= 13 ? SAT_PM[id] ?? 1 : 1) : 1) * (wx() ? RAIN[id] || 1 : 1) * (lunarPhase() === 2 ? LUNAR_DAY[id] ?? 1 : 1) * seasonBusy(id, h, rest) * dayF(day, g, id) * (Number.isFinite(px) ? eventBusy(id, G.news?.crowd?.(px, pz, 1)) : 1);
   }
   const guOf = (x, z) => { const d = guAt?.(x, z); return d && gIx.has(d.code) ? gIx.get(d.code) : -1; };
 
