@@ -314,6 +314,9 @@ console.log('small-shops OK');
   assert.deepEqual(J.season['얼음컵'], [5, 9]); assert.ok(J.menu.conv.some(([n]) => n === '얼음컵') && en['얼음컵']);
   console.log('small-shops summer menu OK');
 }
+
+// 약국과 편의점 보건용 마스크(미세먼지, 독감 철): 늘 판다
+{ for (const k of ['pharm', 'conv']) assert.ok(J.menu[k].some(([n]) => n === '마스크 5매'), k); assert.ok(en['마스크 5매']); console.log('small-shops mask OK'); }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
