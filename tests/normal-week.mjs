@@ -32,3 +32,10 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
 { const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.57, 126.98); for (const d of wk) if (d.wet) { assert.ok(d.from >= 3 && d.to > d.from && d.to - d.from <= 11); } else assert.equal(d.from, null);
   const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')); assert.ok(J.t.fcSimRain.includes('{s}') && J.t.fcSimSnow.includes('{e}'));
   assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /f\(nd\[0\]\.snow \? 'fcSimSnow' : 'fcSimRain', \{ s: nd\[0\]\.from, e: nd\[0\]\.to % 24 \}\)/); console.log('clim week hours OK'); }
+// 평년 날씨 주간의 눈발(fl): 비 덩어리 날엔 없고, 겨울에 가끔, 여름엔 없음. 휴대폰은 눈 아이콘과 오늘 눈발 시각 한 줄
+{ const w = W.climWeek(Date.parse('2027-01-01T03:00Z'), 90, 37.57, 126.98), s = W.climWeek(Date.parse('2027-07-01T03:00Z'), 60, 37.57, 126.98);
+  assert.ok(w.every(d => !(d.wet && d.fl))); assert.ok(w.filter(d => d.fl).length >= 3, 'winter flurries ' + w.filter(d => d.fl).length); assert.ok(s.every(d => !d.fl));
+  for (const d of w.filter(d => d.fl)) assert.ok(d.fl[0] >= 7 && d.fl[1] <= 20);
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  assert.ok(J.t.fcSimFlurry.includes('{s}') && en[J.t.fcSimFlurry]); assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /nd\[0\]\.fl && T\.fcSimFlurry \? note\(f\('fcSimFlurry', \{ s: nd\[0\]\.fl\[0\], e: nd\[0\]\.fl\[1\] \}\)\)/);
+  console.log('flurry week OK', w.filter(d => d.fl).length); }
