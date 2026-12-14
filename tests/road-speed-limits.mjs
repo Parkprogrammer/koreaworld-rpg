@@ -1,0 +1,64 @@
+// 길 등급 법정 속도 (public/traffic-ext/regional.js legalKmh, edgeLimits; src/traffic/index.js 도로망 만들 때, carjack/street-traffic.js flow): 지방 차는 모두
+// 등급별 자유 속도(carjack/street-traffic.js FREE)로 달려 고속도로 80, 읍내 큰길 68 km/h 근처였다. 도로교통법 시행규칙 제19조:
+// 고속도로 100, 시가지 밖 국도 60~80, 시가지 50 (e.vl, 운전 중 제한속도 표시도).
+// Run: node tests/road-speed-limits.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
+import { createKoreaStreamer } from '../src/korea-stream.js';
+import { setTrafficMeta } from '../src/props/streetlights.js';
+import { loadTrafficPack } from '../src/fleet/models.js';
+import { createTrafficManager } from '../src/traffic/index.js';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+const ROOT = process.cwd();
+const manifest = JSON.parse(fs.readFileSync('public/chunks/manifest.json', 'utf8')), O = manifest.origin;
+globalThis.fetch = async url => { const u = String(url), s = u.startsWith('file:') ? '' : u.replace(/^\.?\//, ''), fp = u.startsWith('file:') ? new URL(u).pathname : path.join(ROOT, 'public', s); if (!s.includes('../') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; } return { ok: false, status: 404 }; };
+const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p }); await kr.readyP;
+const loaded = new Map(); let cc = 1;
+const streamer = { get committedCount() { return cc; }, *roadWaysAround(x, z, r) { const x0 = Math.floor((x - r) / CHUNK_SIZE), x1 = Math.floor((x + r) / CHUNK_SIZE), z0 = Math.floor((z - r) / CHUNK_SIZE), z1 = Math.floor((z + r) / CHUNK_SIZE); for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) yield* (loaded.get(tx + ',' + tz) || []); }, roadSegsAround: () => [] };
+const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => -Infinity, kindAt: () => 1, push: () => null };
+setTrafficMeta(JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8'))); await loadTrafficPack('models/traffic-pack.fmb');
+const ws = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8'));
+globalThis.__game = { env: { tod: 'noon' }, hour: 12, weekday: 3 };
+const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: true };
+const T = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
+await T.readySignals; T.update(1/30, st.pos, null, null);
+
+const { legalKmh, edgeLimits, LEGAL_KMH } = await import('../public/traffic-ext/regional.js');
+assert.equal(legalKmh(0, 20, 0, true), 100, 'expressway');
+assert.equal(legalKmh(1, 16, 0, false), 80, 'four-lane national road in the open');
+assert.equal(legalKmh(1, 8, 0, false), 60, 'two-lane national road in the open');
+assert.equal(legalKmh(2, 8, 1, false), 80, 'one-way carriageway of two lanes');
+assert.equal(legalKmh(1, 16, 0, true), 50, 'in town: safe speed 5030');
+assert.equal(legalKmh(4, 6, 0, false), 0, 'back roads keep the free speed');
+const fake = [{ c: 1, w: 8, L: 500, mx: 0, mz: 0 }, { c: 0, w: 20, L: 500, mx: 100, mz: 0 }, { c: 4, w: 5, L: 100, mx: 0, mz: 50 }];
+edgeLimits(fake); assert.ok(Math.round(fake[0].vl * 3.6) === 60 && Math.round(fake[1].vl * 3.6) === 100 && fake[2].vl === undefined && fake[0].vo === false, 'open road 60, expressway 100');
+const town = [{ c: 1, w: 8, L: 500, mx: 0, mz: 0 }]; for (let i = 0; i < 40; i++) town.push({ c: 4, w: 5, L: 300, mx: (i % 5) * 60, mz: (i / 5 | 0) * 60 });
+edgeLimits(town); assert.equal(Math.round(town[0].vl * 3.6), 50, 'a road in town: 50');
+console.log('[PASS] 1. legal limits by road class and place');
+// 게임처럼 거리 교통(carjack/street-traffic.js flow)이 차 속도를 길 제한속도에 맞춘다
+globalThis.window = globalThis; globalThis.document = { baseURI: 'file://' + ROOT + '/public/' };
+const { createStreetTraffic } = await import('../public/carjack/street-traffic.js');
+const ST = createStreetTraffic(); globalThis.__game.traffic = T; globalThis.__game.st = st;
+const [la, lo] = [36.80, 127.17], X = (lo - O.lon) * O.kx, Z = (O.lat - la) * O.kz, ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE);
+loaded.clear();
+for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); loaded.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; })); }
+cc++; st.pos.set(X, 0, Z); T.onTeleport(st.pos);
+const S = {};
+for (let k = 0; k < 30 * 90; k++) { T.update(1 / 30, st.pos, null, null); ST.update(1 / 30); if (k % 60 === 0) await new Promise(r => setTimeout(r, 5));
+  if (k > 30 * 30 && k % 15 === 0) for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) { const c = a.edge.c, s = (S[c] ||= { n: 0, v: 0, mx: 0 }); s.n++; s.v += a.motion[1]; s.mx = Math.max(s.mx, a.motion[1]); } }
+const km = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) km[e.c] = (km[e.c] || 0) + e.L / 1000;
+const c0 = S[0];
+assert.ok(c0 && c0.n > 300, 'cars on the expressway');
+const mean = c0.v / c0.n * 3.6, mx = c0.mx * 3.6;
+console.log(`[info] Gyeongbu near Cheonan: expressway mean ${mean.toFixed(1)} km/h, max ${mx.toFixed(1)} `);
+assert.ok(mean > 63 && mx > 95 && mx <= LEGAL_KMH.hw * 1.15, 'expressway traffic up to the legal 100 km/h (was mean 58.8, max 84.8; flow slows big roads at noon)');
+let town50 = 0, open = 0; for (const e of T.graph.edges) if (e && e.kr && !e.dead && e.vl) { const k = Math.round(e.vl * 3.6); if (k === 50) town50 += e.L; else if (k < 100) open += e.L; }
+console.log(`[info] limits here: town 50 ${(town50 / 1000).toFixed(1)} km, open road 60/80 ${(open / 1000).toFixed(1)} km`);
+assert.ok(town50 > 5000, 'Cheonan streets keep 50');
+console.log('[PASS] 2. expressway cars drive at expressway speed');
+process.exit(0);

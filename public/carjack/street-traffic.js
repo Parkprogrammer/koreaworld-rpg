@@ -24,7 +24,7 @@ export function createStreetTraffic() {
     fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => {
       if (roadSig(R.slice(0, j.n)) !== j.sig) return console.warn('[speed-limits] map roads changed, rerun scripts/build-speed-limits.mjs');
       for (const e of E) {
-        if (!(e.ri < j.n)) continue;
+        if (e.kr || !(e.ri < j.n)) continue;
         const k = parseInt(j.v[e.ri], 36) * 10;
         if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; }
       }
@@ -297,14 +297,16 @@ export function createStreetTraffic() {
     }, () => {});
   }
   // 운전 중 제한속도 표지(속도계 위): 차 위치에서 가장 가까운 간선(30 m 안)의 제한속도. OSM 값이 아니면 '추정'을 붙인다.
-  let bEl = null, bT = 0, bG = null, bK = '';
+  let bEl = null, bT = 0, bG = null, bN = 0, bK = '';
   function limBadge(tr, P, dt) {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
     if (st?.mode !== 'drive' || !st.car?.pos) { if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
-    if (!bG) { bG = new Map(); for (const e of tr.graph.edges) if (e.vl && !e.ys) for (let i = 0; i + 3 < e.pts.length; i += 2) { const q = floor(e.pts[i] / 40) * 4096 + floor(e.pts[i + 1] / 40); let a = bG.get(q); if (!a) bG.set(q, a = []); a.push(e, i); } }
+    // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
+    if (bG && bN !== tr.graph.edges.length) bG = null;
+    if (!bG) { bN = tr.graph.edges.length; bG = new Map(); for (const e of tr.graph.edges) if (e.vl && !e.ys) for (let i = 0; i + 3 < e.pts.length; i += 2) { const q = floor(e.pts[i] / 40) * 4096 + floor(e.pts[i + 1] / 40); let a = bG.get(q); if (!a) bG.set(q, a = []); a.push(e, i); } }
     let bd = 900, be = null;
     for (let gx = floor(P.x / 40) - 1; gx <= floor(P.x / 40) + 1; gx++) for (let gz = floor(P.z / 40) - 1; gz <= floor(P.z / 40) + 1; gz++) {
       const a = bG.get(gx * 4096 + gz);
@@ -323,13 +325,13 @@ export function createStreetTraffic() {
       bEl.innerHTML = '<div style="width:44px;height:44px;margin:0 auto;border-radius:50%;background:#fff;border:5px solid #d62828;box-sizing:border-box;color:#111;font-size:17px;line-height:34px;font-variant-numeric:tabular-nums;letter-spacing:-.04em"></div><small style="display:block;margin-top:3px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)"></small>';
       document.body.appendChild(bEl);
     }
-    const kmh = be ? Math.round(be.vl * 3.6) : 0, key = kmh + (be?.vo ? 'o' : 'e');
+    const kmh = be ? Math.round(be.vl * 3.6) : 0, key = kmh + (be?.vo ? 'o' : be?.kr ? 'k' : 'e');
     bEl.style.display = kmh ? '' : 'none';
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
     bEl.lastChild.textContent = be.vo ? '제한속도' : '제한속도 추정';
-    bEl.title = be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
+    bEl.title = be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
   }
   return {
     get limit() { return { loaded: limSt === 2, shown: bK }; },

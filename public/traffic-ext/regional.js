@@ -903,6 +903,25 @@ export function placeK(edges, px, pz) {
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
   return Math.max(ROADK_MIN, Math.min(1, (km / ROADK_FULL) ** 1.5));
 }
+// 길 등급별 법정 속도(도로교통법 시행규칙 제19조): 지방 길에는 제한속도 자료가 없어 차가 등급별 자유 속도(carjack/street-traffic.js FREE)로
+//   달렸다: 읍내 큰길도 68 km/h, 고속도로는 80 km/h 근처. 고속도로(c 0) 100, 시가지 밖 국도, 지방도(c 1, 2) 편도 2차로 이상 80, 1차로 60,
+//   시가지(주거, 상업, 공업지역: 안전속도 5030의 50). 시가지는 길 칸(250 m)과 둘레 8칸의 c 1~4 길이를 ROADK_W로 더해 LIMIT_TOWN km 넘는 곳
+//   (추정: 용도지역 자료 없음). 편도 2차로는 너비로 가름(양방향 LIMIT_W2 m, 일방 6.5 m 이상, 추정). 이면도로(c 3, 4)는 그대로 FREE.
+//   서울처럼 e.vl(m/s), e.vo false(추정)를 붙이면 flow가 그 언저리로 달리게 하고, 운전 중 제한속도 표시, 자율주행(autopilot lim)도 같이 쓴다.
+export const LEGAL_KMH = { hw: 100, open2: 80, open: 60, town: 50 }, LIMIT_TOWN = 6, LIMIT_CELL = 250, LIMIT_W2 = 13;
+export const legalKmh = (c, w, ow, town) => c === 0 ? LEGAL_KMH.hw : c > 2 ? 0 : town ? LEGAL_KMH.town : (ow ? w >= 6.5 : w >= LIMIT_W2) ? LEGAL_KMH.open2 : LEGAL_KMH.open;
+export function edgeLimits(edges, from = 0) {
+  const g = new Map(), key = (i, j) => (i + 32768) * 65536 + j + 32768, C = LIMIT_CELL;
+  for (let i = from; i < edges.length; i++) { const e = edges[i]; if (!e || e.dead || !e.c) continue; const k = key(Mfloor(e.mx / C), Mfloor(e.mz / C)); g.set(k, (g.get(k) || 0) + e.L / 1000 * (ROADK_W[e.c] ?? 0.6)); }
+  let n = 0;
+  for (let i = from; i < edges.length; i++) {
+    const e = edges[i]; if (!e || e.dead || e.c > 2) continue;
+    const ci = Mfloor(e.mx / C), cj = Mfloor(e.mz / C); let km = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) km += g.get(key(ci + a, cj + b)) || 0;
+    e.vl = legalKmh(e.c, e.w || 0, e.ow, km >= LIMIT_TOWN) / 3.6; e.vo = false; n++;
+  }
+  return n;
+}
 export function rushDensity(h, wd, sn = suneungCached()) {
   if (!Number.isFinite(h)) return 1;
   const T = wd === 0 || wd === 6 ? RUSH_SHARE_WE : RUSH_SHARE;
