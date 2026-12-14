@@ -4,6 +4,7 @@
 // Draw call 1: 트랙터와 트럭을 한 기하에 넣고(꼭짓점 aPart 0 트랙터, 1 트럭) 인스턴스 종류(iKind)와 다른 쪽은 꼭짓점 셰이더가 한 점으로 접는다.
 // 지형 타일이 받아진 곳(streamer.hasTerrainAt)만, 세운 차는 350 m 안 가까운 64대, 움직이는 트랙터는 낮에만 900 m 안 8대(3.3 m/s, 끝에서 15초 쉼).
 // THREE here is src/three-ns.js (picked exports, no InstancedBufferAttribute): a BufferAttribute flagged as instanced is the same thing to the renderer
+import { lunarPhase } from '../lib/kr-holidays.js';
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, cos, atan2, floor, min, max, PI } = Math;
 // 농사철: 움직이는 트랙터 비율을 달마다(1~12월). 봄 밭갈이와 모내기(4~6월), 가을 수확(9~11월)에 가장 많고 한겨울은 드묾. 비, 눈이
@@ -15,6 +16,9 @@ export const FARM_HEAT = { c: 33, h: [12, 17] };
 // 겨울(12~2월)에도 따뜻한 곳은 월동 채소(무, 양배추, 마늘 밭) 일이 있음: 그 자리 평년 하루 평균 기온 mean이 주어지면 그 달 비율을
 //   mean x WINTER_PER_C(최대 WINTER_MAX)까지 올림. 제주 1월(6도) 약 0.45, 부산(3.6도) 약 0.27, 서울(영하)은 그대로 0.15(추정)
 export const WINTER_PER_C = .075, WINTER_MAX = .6;
+// 명절: 설, 추석 연휴 앞뒤 날(lunarPhase 1)은 차례 준비와 귀성으로 밭일이 줄고(FARM_HOL[1]), 당일(2)은 차례, 성묘로 쉼(추정, 명절 농작업 자료 없음)
+export const FARM_HOL = [1, .6, 0];
+export const farmHol = () => FARM_HOL[lunarPhase()] ?? 1;
 export function farmWork(mon, mode, h = NaN, t = NaN, mean = NaN) {
   if (mode === 'rain' || mode === 'snow') return 0;
   if (t >= FARM_HEAT.c && h >= FARM_HEAT.h[0] && h < FARM_HEAT.h[1]) return 0;
@@ -137,7 +141,7 @@ export function createFarmVehicles({ THREE, scene, assetUrl }) {
     for (const [, x, z, yaw, k, i, y] of parked) put(x, y, z, yaw, k, i * 7 + floor(x));
     let nm = 0;
     // 낮에만 움직이는 트랙터, 농사철 비율(farmWork)만큼
-    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode, g?.clockH?.() ?? g?.hour, g?.weather?.liveOn || g?.weather?.climOn ? g.weather.feelsC ?? g.weather.liveData?.tempC : NaN, normMean(g)); // 폭염 기준은 체감온도, 겨울 월동 채소는 평년 기온
+    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode, g?.clockH?.() ?? g?.hour, g?.weather?.liveOn || g?.weather?.climOn ? g.weather.feelsC ?? g.weather.liveData?.tempC : NaN, normMean(g)) * farmHol(); // 폭염 기준은 체감온도, 겨울 월동 채소는 평년 기온
     if (tod !== 'night' && fw > 0) for (const r of movers) {
       if (farmPick(r.ph) >= fw) continue;
       const [x, z, yaw] = along(r, t0), y = ground(x, z); if (y === null || hypot(x - P.x, z - P.z) > 900) continue;
