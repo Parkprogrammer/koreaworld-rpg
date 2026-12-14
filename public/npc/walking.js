@@ -157,12 +157,13 @@ export function sidewalkCourtesy(onPavement) {
 
 // Match the steps of one neighbour on the same pavement. Distances and
 // response times are game estimates. Steering always owns the route.
-export function rainWalk(paved) {
+export function rainWalk(paved, remembers = () => false) {
+  let familiar = false, waitUntil = 0, ease = 0;
   let actor, metres = 0, cover = 0, lastStep = 0, nextInvite = 0;
   const canopy = {};
   function reset() {
     if (actor) actor.sharedCanopy = null;
-    actor = null; metres = cover = 0;
+    actor = null; familiar = false; metres = cover = ease = 0;
   }
   // A neighbour can stay loaded while the player changes bodies. A rain
   // greeting from the previous relationship must not follow the new one.
@@ -170,6 +171,7 @@ export function rainWalk(paved) {
     reset();
     nextInvite = 0;
     for (const a of nearby) {
+      a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;
       a.gl = '';
       a.gw = a.gm = a.courtesyUntil = a.rainUntil = 0;
@@ -188,7 +190,9 @@ export function rainWalk(paved) {
     actor.sharedCanopy = canopy;
   }
   function pace(a, speed, forward) {
-    if (actor !== a || !cover || forward < .7 || forward > 2 || !canStop(a)) return speed;
+    if (actor !== a || forward < .7 || forward > 2 || !canStop(a)) return speed;
+    // A familiar neighbour briefly yields room for a walker half a step back.
+    if (ease) return min(speed, max(speed * .65, forward - ease));
     return speed + (max(speed * .65, min(speed * 1.25, forward)) - speed) * cover;
   }
 
@@ -201,7 +205,7 @@ export function rainWalk(paved) {
     const ax = a.x - a._walk.x, az = a.z - a._walk.z;
     const stride = sqrt(ax * ax + az * az), move = sqrt(dx * dx + dz * dz);
     const gap2 = x * x + z * z;
-    if (gap2 > 2.4 ** 2 || move > 2.3 * dt || stride > 2.3 * dt) return reset();
+    if (gap2 > 2.4 ** 2 || !paved(a.x,a.z) || !paved(p.x,p.z) || move > 2.3 * dt || stride > 2.3 * dt) return reset();
     // No distance for pausing, bumping into someone, following behind, or
     // walking the other way. Allow a brief hesitation at a path vertex.
     if (stride < .45 * dt || move < .45 * dt) {
@@ -211,11 +215,16 @@ export function rainWalk(paved) {
     const forward = (ax * dx + az * dz) / stride;
     if (forward < .82 * move) return reset();
     if (!actor) {
-      if ((a.gm > now && a.gm !== a.rainUntil) || !paved(a.x,a.z) || !paved(p.x,p.z)) return;
+      if (a.gm > now && a.gm !== a.rainUntil) return;
+      familiar = remembers(a.npc.uuid);
+      waitUntil = now + 2;
       actor = a;
     }
     lastStep = now;
     const across = abs(x * az - z * ax) / stride;
+    const behind = -(x * ax + z * az) / stride;
+    ease = familiar && now < waitUntil && across >= .56 && across <= 1.1 &&
+      behind > .35 && behind < 1.35 && cover < 1 ? min(.3, behind - .35) : 0;
     const beside = across >= .56 && gap2 <= 1.28 ** 2 && abs(x * ax + z * az) <= .72 * stride;
     const before = metres;
     if (beside) {
@@ -228,7 +237,10 @@ export function rainWalk(paved) {
       return 'invite';
     }
   }
-  return { step, pace, place, reset, changeBody, get actor() { return actor; }, get cover() { return cover; } };
+  function partner(nearest, people) {
+    return cover && people.includes(actor) ? actor : nearest;
+  }
+  return { step, pace, place, reset, changeBody, partner, get actor() { return actor; }, get cover() { return cover; } };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,

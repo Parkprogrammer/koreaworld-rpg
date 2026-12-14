@@ -104,7 +104,7 @@ export function createNpcManager(
   };
   // 추적 NPC 1명(마지막으로 말 건, 태운 지명 페르소나). 익명 군중은 해당 없음
   const paved = (x,z) => coll.kindAt?.(x,z) === 2;
-  const courtesy = sidewalkCourtesy(paved), umbrella = rainWalk(paved);
+  const courtesy = sidewalkCourtesy(paved), umbrella = rainWalk(paved, id => sharedRain(id, Date.now()));
   const flow = pedestrianFlow((x, z, a) => {
     const sy = swA(x, z, 2);
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8;
@@ -1292,8 +1292,9 @@ export function createNpcManager(
             if (outing) a.gw = simT + .25;
             welcome = witness ? {line:witnessLine(history.cheer),event:{type:'waveBack',place:curGu}} : outing;
           }
-        } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && sharedRain(u,now)) {
+        } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && !(a.rainHeard & (isR ? 1 : 2)) && sharedRain(u,now)) {
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
+          a.rainGreeting = a.gm;
           a.gl = isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
         } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
         else if (!silent && (af > .1 || cm?.length)) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
@@ -1433,14 +1434,15 @@ export function createNpcManager(
       }
     }
     if (isR && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && bestA.npc?.uuid !== ux?.life?.n.uuid) {
-      const action = umbrella.step(bestA,playerPos,dxP,dzP,simT,dt);
+      const companion = umbrella.partner(bestA,all);
+      const action = umbrella.step(companion,playerPos,dxP,dzP,simT,dt);
       umbrella.place(playerPos);
-      if (action === 'together') rememberWalk(bestA);
-      const promise = action && social.journal.recall(bestA.npc.uuid)?.promise;
+      if (action === 'together') rememberWalk(companion);
+      const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
       if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
-          (!(bestA.gm > simT) || bestA.gm === bestA.rainUntil)) {
-        bestA.gl = action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' : '빗소리 들으며 걸으니 좋네요.';
-        bestA.rainUntil = bestA.courtesyUntil = bestA.gm = simT + 2.5;
+          (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
+        companion.gl = action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' : '빗소리 들으며 걸으니 좋네요.';
+        companion.rainUntil = companion.courtesyUntil = companion.gm = simT + 2.5;
       }
     } else if (umbrella.actor) umbrella.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
@@ -1456,6 +1458,9 @@ export function createNpcManager(
       if (visibleEvent && social.journal.apply({...visibleEvent,id:bubA.npc.uuid,at:Date.now()})) {
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;
       }
+      // A competing line must not consume a neighbour's first recollection.
+      if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl)
+        bubA.rainHeard |= isR ? 1 : 2;
       if (!bubA.hl && bubU !== bubA.npc.uuid) { bubU = bubA.npc.uuid; bubCd = 25; }
       if (bub._line !== bubA._bt) bub.textContent = bub._line = bubA._bt;
       bub._u = bubA.npc.uuid;

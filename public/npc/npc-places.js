@@ -376,13 +376,15 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.sit && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         const shared = rain && a.sharedCanopy;
-        if ((rain && (q >>> 5) % 100 < ub || sun || shared || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && nu < 96) {
+        if ((rain && (q >>> 5) % 100 < ub || sun || shared || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
           if (shared) {
             const span = 1 + .55 * shared.weight;
             m4.makeScale(span,1,span).setPosition(shared.x,shared.y,shared.z);
           } else m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12);
-          pr.u.setMatrixAt(nu, m4);
-          pr.u.setColorAt(nu++, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
+          // Keep the shared umbrella visible even when the instance pool is full.
+          const slot = nu < 96 ? nu++ : 95;
+          pr.u.setMatrixAt(slot, m4);
+          pr.u.setColorAt(slot, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
         }
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
         if (a.activity === 'dog_walk' && nd < 24) {

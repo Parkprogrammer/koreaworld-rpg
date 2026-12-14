@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { rainWalk } from '../public/npc/walking.js';
 
-function street(hz = 60, pavement = () => true) {
-  const pair = rainWalk(pavement), dt = 1 / hz;
+function street(hz = 60, pavement = () => true, remembers) {
+  const pair = rainWalk(pavement, remembers), dt = 1 / hz;
   const a = {x:0, y:4, z:0, yaw:Math.PI/2, npc:{age:35,uuid:'rain-a'}, _walk:{}};
   const p = {x:0, y:4, z:.9};
   let time = 0;
@@ -70,13 +70,38 @@ for (const change of ['reset','other','reload','pause']) {
 {
   const {a,pair,walk} = street();
   walk(1);
-  Object.assign(a,{gm:3, rainUntil:3, courtesyUntil:3, gw:90, gl:'rain'});
+  Object.assign(a,{gm:3, rainHeard:3, rainUntil:3, courtesyUntil:3, gw:90, gl:'rain'});
   const other = {gm:5, rainUntil:2, gl:'newer greeting'};
   pair.changeBody([a,other]);
   assert.equal(a.sharedCanopy,null);
   assert.equal(a.gl,'');
   assert.equal(a.gw,0);
+  assert.equal(a.rainHeard,0);
   assert.equal(other.gl,'newer greeting');
   assert.deepEqual(walk(2.2),['invite']);
+}
+
+// Same walking speeds on both visits. Only a previous companion waits for us.
+for (const hz of [15,30,60,120]) {
+  let known = false, lookups = 0;
+  const remembers = id => { lookups++; return known && id === 'rain-a'; };
+  const first = street(hz,undefined,remembers);
+  first.p.x = -.9;
+  assert.deepEqual(first.walk(5),['invite']);
+  const side = street(hz,undefined,remembers);
+  known = side.walk(4).includes('together');
+  const again = street(hz,undefined,remembers);
+  again.p.x = -.9;
+  lookups = 0;
+  assert.deepEqual(again.walk(4),['invite','together']);
+  assert.equal(lookups,1);
+  const passer = {};
+  assert.equal(again.pair.partner(passer,[passer,again.a]),again.a);
+  assert.equal(again.pair.partner(passer,[passer]),passer);
+}
+{
+  const {walk,pair} = street(30,x => x < 2);
+  assert.deepEqual(walk(4),['invite']);
+  assert.equal(pair.cover,0);
 }
 console.log('[PASS] Shared umbrella requires actual side-by-side motion, 15/30/60/120 Hz');
