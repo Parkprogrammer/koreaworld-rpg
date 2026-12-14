@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { normalTempC } from '../src/weather.js';
-import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, WIND_MS, climWind, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
+import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, WIND_MS, climWind, RH_MONTH, climRH, heatFeel, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
 const D = 864e5, t0 = Date.parse('2027-01-01T12:00:00+09:00');
 let n = 0, jan = 0, jul = 0; const yrs = 6;
 for (let d = 0; d < 365 * yrs; d++) { const t = t0 + d * D, b = rainBlock(t), m = new Date(t + 9 * 36e5).getUTCMonth(); if (b) { n++; if (m === 0) jan++; if (m === 6) jul++; assert.ok(b[0] >= 3 && b[0] <= 18 && b[1] - b[0] >= 4 && b[1] - b[0] <= 11, String(b)); } }
@@ -56,6 +56,11 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   assert.ok(climWind(day(2), 14).s > climWind(day(8), 14).s); assert.ok(climWind(day(0), 14.5).s > 2 * climWind(day(0), 3).s); assert.equal(climWind(day(0)).d, 315);
   assert.ok(climWind(day(0), 12, true).s > climWind(day(0), 12).s);
   assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow'\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; \}/); }
+// 11) 습도와 여름 체감: 7월 평균 습도가 가장 높고, 오후가 새벽보다 낮고, 비 오면 90 이상; 기상청 여름 식은 습하면 기온보다 높고 건조하면 낮음
+{ assert.equal(Math.max(...RH_MONTH), RH_MONTH[6]); const d = Date.UTC(2027, 6, 15, 3);
+  assert.ok(climRH(d, 15) < climRH(d, 4)); assert.ok(climRH(d, 15, true) >= 90);
+  assert.ok(heatFeel(33, 80) > 35 && heatFeel(33, 80) < 38, '33 80 ' + heatFeel(33, 80)); assert.ok(heatFeel(30, 30) < 30, 'dry ' + heatFeel(30, 30)); assert.ok(heatFeel(33, 80) > heatFeel(33, 50));
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /mo >= 4 && mo <= 8 \? Math\.round\(heatFeel\(L\.tempC, climRH\(/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');

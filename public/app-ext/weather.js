@@ -74,6 +74,18 @@ export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = R
   }
   csK = ck; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
 }
+// 평년 상대습도(%): 서울 1991~2020 월평균(기상청). 하루 중 15시에 가장 낮고 새벽에 높음(+-12%p, 추정), 비 눈 오는 동안 90% 이상(추정)
+export const RH_MONTH = [56.2, 54.6, 54.6, 54.8, 59.7, 65.7, 76.2, 73.5, 66.4, 61.8, 60.4, 57.8];
+export function climRH(t = Date.now(), h = null, wet = false) {
+  const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
+  const v = RH_MONTH[m] - 12 * Math.cos((h - 15) / 24 * 2 * Math.PI); return Math.round(Math.min(100, Math.max(wet ? 90 : 0, v)));
+}
+// 여름철(5~9월) 체감온도(기상청, 2022-06-02 바뀐 식): 습구온도 Tw는 Stull(2011) 추정식
+export function heatFeel(ta, rh) {
+  if (!Number.isFinite(ta) || !Number.isFinite(rh)) return ta; const A = Math.atan;
+  const tw = ta * A(.151977 * Math.sqrt(rh + 8.313659)) + A(ta + rh) - A(rh - 1.67633) + .00391838 * rh ** 1.5 * A(.023101 * rh) - 4.686035;
+  return -.2442 + .55399 * tw + .45535 * ta - .0022 * tw * tw + .00278 * tw * ta + 3;
+}
 export default function make(__lib) {
 const { THREE, SEOUL_ORIGIN } = __lib;
 
@@ -373,7 +385,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData) || climOn && mode === 'haze'; }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
     // 실황 체감이 없으면(오프라인 평년 기온이나 체감 값 빠짐) 기상청 겨울철 체감온도 식(JAG/TI): 기온 10도 이하, 바람 4.8 km/h 이상일 때만
-    get feelsC() { const L = liveData; return L.live && L.feelsLive != null && L.tempLive != null ? L.tempC + (L.feelsLive - L.tempLive) : windChill(L.tempC, L.windSpeedMs); },
+    get feelsC() { const L = liveData; if (L.live && L.feelsLive != null && L.tempLive != null) return L.tempC + (L.feelsLive - L.tempLive); const now = Date.now(), mo = new Date(now + 9 * 36e5).getUTCMonth(); return mo >= 4 && mo <= 8 ? Math.round(heatFeel(L.tempC, climRH(now, globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow')) * 10) / 10 : windChill(L.tempC, L.windSpeedMs); }, /* 실황 없으면 여름엔 평년 습도로 기상청 여름 체감, 겨울엔 바람 체감 */
     // 언 땅(추정): 실황 그대로이고 지금 실제 기온이 0도 이하인데 땅이 젖어 있거나(비 그친 뒤) 눈이 쌓여 있음. 시민은 뛰지 않고 자전거는 눈 오는 날처럼 덜 탐
     get climOn() { return climOn; }, get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
