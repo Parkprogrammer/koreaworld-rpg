@@ -22,7 +22,7 @@ await self.onmessage({data:{
 }});
 assert.equal(msg.type, 'ready');
 const loaded = new Map(), coll = new ChunkCollider();
-for (let tx=-8; tx<=-6; tx++) for (let tz=10; tz<=11; tz++) {
+function load(tx,tz) {
   const key = tx + ',' + tz;
   self.onmessage({data:{type:'build', id:tx, key, lod:'near', buffer:read('chunks/c_'+tx+'_'+tz+'.bin'),
     demBuf:read('chunks/height_'+Math.floor(tx/2)+'_'+Math.floor(tz/2)+'.bin')}});
@@ -31,6 +31,7 @@ for (let tx=-8; tx<=-6; tx++) for (let tz=10; tz<=11; tz++) {
   coll.setRoad(key, msg.road);
   coll.setChunk(key, msg.coll);
 }
+for (let tx=-8; tx<=-6; tx++) for (let tz=10; tz<=11; tz++) load(tx,tz);
 const deck = createDeckSampler(loaded, () => loaded.size);
 let n = 0, maxStep = 0, maxError = 0;
 for (const [sx, sz, ex, ez] of [[-3590,5608,-3348,5636], [-3228,5616,-2943,5455]]) {
@@ -73,4 +74,38 @@ for (const [tx,tz] of [[0,0],[-8,11],[19,-1]]) {
   assert.equal(sample(x,z,12),12);
   assert.equal(sample(x,z),19);
   assert.equal(sample(x,z,4),-Infinity);
+}
+
+// Two short Gangbyeonbuk-ro spans carried almost the entire height
+// adjustment. Drive both outer lane centres through each shared vertex.
+for (const [tx,tz] of [[-7,5],[-5,8],[-5,9]]) load(tx,tz);
+const roads = [...loaded.values()].flatMap(c=>c.rs).filter(r=>r.ys);
+const matches = (p,x,z) => Math.hypot(p[0]-x,p[1]-z)<.1;
+for (const [x,z,count,target] of [[-2173.4,4511,2,15.85],[-3468.3,2930.6,3,18.63]]) {
+  const adjacent=roads.filter(r=>matches(r.pts[0],x,z)||matches(r.pts.at(-1),x,z));
+  assert.equal(adjacent.length,count);
+  let grade=0, branch=0, deviation=0, seam=0, blocked=0, samples=0, drift=0;
+  for (const {pts,ys,w} of adjacent) {
+    seam=Math.max(seam,Math.abs(ys[matches(pts[0],x,z)?0:ys.length-1]-target));
+    for (let i=1;i<pts.length;i++) {
+      const [ax,az]=pts[i-1], dx=pts[i][0]-ax, dz=pts[i][1]-az;
+      const length=Math.hypot(dx,dz), slope=Math.abs(ys[i]-ys[i-1])/length;
+      if (w<10) branch=Math.max(branch,slope);
+      else grade=Math.max(grade,slope);
+      const steps=Math.ceil(length);
+      for (let j=0;j<steps;j++) for (const d of [1.875,-1.875]) {
+        const t=(j+.5)/steps, u=ax+dx*t-dz*d/length, v=az+dz*t+dx*d/length;
+        const y=ys[i-1]+t*(ys[i]-ys[i-1]);
+        drift=Math.max(drift,Math.abs(deck(u,v,y,2.8,dx/length,dz/length,1.5)-y));
+        samples++;
+        deviation=Math.max(deviation,Math.abs(coll.roadAt(u,v,y+2.8,y)-y));
+        if (coll.push({x:u,z:v},1.7,y+.6)) blocked++;
+      }
+    }
+  }
+  console.log('Gangbyeonbuk-ro',x,{grade,branch,deviation,seam,blocked,samples,drift});
+  assert.ok(samples>=440 && seam<.001, 'joint coverage and elevation');
+  assert.ok(grade<.01 && branch<.09, 'through lanes and descending feeder grades');
+  assert.ok(deviation<.06 && drift<.15, 'lane surface and vehicle sampler');
+  assert.equal(blocked,0,'no wall catches a vehicle at the split');
 }
