@@ -70,7 +70,7 @@ for (const c of built) {
     if (a.ph && b.ph && a.ph !== b.ph) continue;
     // 탁자 세트,오토바이는 반경 원, 진열대는 벽 앞 상자(가운데 0.5m 앞)
     const pa = a.t === 1 ? [a.x + Math.sin(a.yaw) * 0.5, a.z + Math.cos(a.yaw) * 0.5] : [a.x, a.z], pb = b.t === 1 ? [b.x + Math.sin(b.yaw) * 0.5, b.z + Math.cos(b.yaw) * 0.5] : [b.x, b.z];
-    if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < (a.t === 3 && b.t === 3 ? 0.8 : R[kindOf(a)] + R[kindOf(b)] - 0.5)) selfOv++;
+    if (Math.hypot(pa[0] - pb[0], pa[1] - pb[1]) < (R[kindOf(a)] + R[kindOf(b)] - (a.t === 3 && b.t === 3 ? 0 : 0.5))) selfOv++;
   }
   const boards = sb.placeBoards(ctx);
   for (const it of floor) for (const b of boards) if (Math.hypot(b.x - it.x, b.z - it.z) < 0.9) boardOv++;
@@ -92,6 +92,21 @@ const G = sf.buildShopFrontGeometries();
 const tris = G.map(g => (g.index ? g.index.count : g.attributes.position.count) / 3);
 assert.ok(tris.every(t => t > 0 && t <= 300), `triangles ${tris.join('/')}`);
 
+// Use the actual merged scooter, including the wheel tread and luggage, to
+// check the clearance reserved by the placement code at every heading.
+{
+  const { position, normal, bikePart } = G[3].attributes;
+  const tires = [Infinity, Infinity];
+  for (let i = 0; i < position.count; i++) {
+    const x = position.getX(i), y = position.getY(i), z = position.getZ(i);
+    assert.ok(Math.hypot(x,z) < R.bike && y >= -1e-6, 'parked scooter fits its space');
+    assert.ok(new THREE.Vector3().fromBufferAttribute(normal, i).lengthSq() > .99, 'no degenerate normals');
+    if (bikePart.getX(i) === 1) tires[+(z > 0)] = Math.min(tires[+(z > 0)], y);
+  }
+  assert.ok(tires.every(y => Math.abs(y) < 1e-6), 'both tires touch the ground');
+  assert.ok(position.count <= 272, 'vertex budget of the original street scooter');
+}
+
 // 런타임: c_0_0, 밤 → 낮 전환
 const { c, coll } = ctxs[0], cx = c.tx * 500, cz = c.tz * 500;
 const shopMat = new THREE.MeshBasicMaterial(), roadMat = new THREE.MeshBasicMaterial(), grp = new THREE.Group();
@@ -104,6 +119,7 @@ const scene = new THREE.Scene(), layer = sf.createShopFronts({ scene, streamer, 
 const p = { x: cx + 250, y: 0, z: cz + 250 };
 for (let f = 0; f < 3000 && !layer.items.length; f++) { layer.update(1 / 60, p); await new Promise(r => setImmediate(r)); }
 assert.equal(scene.children.length, 4, 'four InstancedMeshes');
+assert.equal(layer.meshes[3].instanceMatrix.count, 800, 'parked scooter pool unchanged');
 const nightC = layer.meshes.map(m => m.count);
 shopMat.emissiveIntensity = 0.04;
 layer.update(1 / 60, p);
@@ -115,4 +131,37 @@ assert.equal(dayC[3], nightC[3], 'bikes unchanged by day');
 assert.ok(dayC[1] <= ph[2] && nightC[1] + nightC[2] <= ph[1], 'phase items only in their phase');
 layer.dispose();
 assert.equal(scene.children.length, 0, 'dispose');
+
+// The rider climbs a driveway. The scooter stays on the sloped pavement.
+{
+  const { create } = await import('../public/npc/npc-places.js');
+  const old = globalThis.__game;
+  const layer = await create({
+    getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')),
+    toX: x => x, toZ: z => z, ar: [], scene, THREE,
+  });
+  try {
+    let calls = 0;
+    globalThis.__game = { surfaceAt: x => { calls++; return 2 + .07 * x; } };
+    const rider = { x: 0, y: 2, z: 0, yaw: 0, _cid: 'dl:0', pts: [0,0,0,4] };
+    layer.props([rider], false);
+    const scooter = scene.children.find(m => m.geometry.attributes.bikePart);
+    assert.ok(scooter && scooter.count === 1 && scooter.instanceMatrix.count === 8);
+    const a = new THREE.Matrix4(), b = new THREE.Matrix4();
+    scooter.getMatrixAt(0, a);
+    rider.y = 3.2; rider.z = 4;
+    layer.props([rider], false);
+    scooter.getMatrixAt(0, b);
+    assert.ok(a.equals(b), 'the rider cannot lift the parked scooter');
+    assert.equal(calls, 2, 'wheel contact is sampled once per delivery route');
+    for (const z of [-.66,.655]) {
+      const p = new THREE.Vector3(0,0,z).applyMatrix4(b);
+      assert.ok(Math.abs(p.y - (2 + .07 * p.x)) < 1e-5, 'both wheels rest on the slope');
+    }
+  } finally {
+    globalThis.__game = old;
+    layer.dispose();
+  }
+  assert.equal(scene.children.length, 0);
+}
 console.log(`[PASS] shop-fronts ${JSON.stringify(stats)} place ${ms.toFixed(0)}ms | tris ${tris.join('/')} | runtime c_0_0 r180 night ${nightC.join('/')} day ${dayC.join('/')}`);

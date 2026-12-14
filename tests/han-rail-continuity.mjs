@@ -6,7 +6,7 @@ import { SEOUL_ORIGIN } from '../src/districts.js';
 import { readFileSync, readdirSync } from 'node:fs';
 import { airportRun, tileApproach, spans } from '../public/props-ext/han-tracks.js';
 import { heightAt } from '../scripts/bake-props.mjs';
-import { HAN_BRIDGE_PROFILES, bends, offsetAt, bridgeCeilAt, bridgeSurfaceAt } from '../src/han-geo.js';
+import { HAN_BRIDGE_PROFILES, bends, offsetAt, bridgeCeilAt, bridgeSurfaceAt, deckYAt } from '../src/han-geo.js';
 import { HAN_RIVER as river } from '../scripts/lib/han-river.mjs';
 
 const key = ([x,z]) => x+','+z;
@@ -118,6 +118,30 @@ for (const [id,paths] of Object.entries(river.rail)) for (const path of paths) {
       probes++;
     }
   }
+}
+// A buried rail can still be hit by a ray starting just above it. At
+// Dongho look down from above the raised median and check the FIRST hit.
+{
+  const b=HAN_BRIDGE_PROFILES[15], d=b.decks[0];
+  const at=([x,z])=>(x-b.x1)*b.ux+(z-b.z1)*b.uz;
+  let hidden=0, count=0;
+  for (const path of river.rail[15]) {
+    for (const [lo,hi] of [[d.sA-8,d.sa],[d.sb,d.sB+8]]) for (let s=lo+.5;s<hi;s++) {
+      const j=path.findIndex(p=>at(p)>s);
+      const a=path[j-1], e=path[j], t=(s-at(a))/(at(e)-at(a));
+      const dx=e[0]-a[0], dz=e[1]-a[1], len=Math.hypot(dx,dz);
+      const h=a[2]+(e[2]-a[2])*t+.47;
+      const deck=deckYAt(d,Math.max(d.sA,Math.min(d.sB,s)));
+      for (const k of [-.7175,.7175]) {
+        ray.ray.origin.set(a[0]+dx*t-dz*k/len,deck+.8,a[1]+dz*t+dx*k/len);
+        const hit=ray.intersectObjects(targets,false)[0];
+        if (!hit || Math.abs(hit.point.y-h)>.008 || h<deck+.55) hidden++;
+        count++;
+      }
+    }
+  }
+  console.log('Dongho hidden rail heads',hidden,'of',count);
+  assert.equal(hidden,0);
 }
 // Cast upwards from a line 7 carriage roof to catch a truss or pier
 // penetrating the line even when the mathematical deck has clearance.

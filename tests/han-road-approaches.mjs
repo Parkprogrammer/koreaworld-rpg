@@ -487,3 +487,68 @@ for (const [bi,tiles,lanes] of [
   assert.ok(peak<.16 && clear>=4.5 && seen.every(n=>n>=45),name+' '+JSON.stringify({peak,clear,seen}));
   console.log('PASS',name,'lanes',lanes.length*2,'peak step',peak.toFixed(3),'lower samples',count,'clearance',clear.toFixed(2));
 }
+
+// Dongho Bridge is elevated at both ends. Sample both outside lanes while
+// carrying the previous wheel height through the seams. The perpendicular
+// roads must also remain drivable below the slab.
+{
+  const bridge=HAN_BRIDGE_PROFILES[15], {x1,z1,ux,uz}=bridge, deck=bridge.decks[0];
+  const station=(x,z)=>(x-x1)*ux+(z-z1)*uz, lateral=(x,z)=>(z-z1)*ux-(x-x1)*uz;
+  const world=new ChunkCollider(), segments=[];
+  for (const [tx,tz] of [[7,5],[7,6],[7,7],[8,7]]) {
+    const key=tx+','+tz, tile=(u,v)=>read('chunks/height_'+u+'_'+v+'.bin');
+    const a=tx>>1,b=tz>>1,i=a+(tx&1?1:-1),j=b+(tz&1?1:-1);
+    self.onmessage({data:{type:'build',id:tx,key,lod:'near',buffer:read('chunks/c_'+tx+'_'+tz+'.bin'),
+      demBuf:tile(a,b),extraDemBufs:[tile(i,b),tile(a,j),tile(i,j)]}});
+    assert.equal(res.type,'built');
+    world.setRoad(key,res.road,res.roadSegs);
+    if (key==='7,6') {
+      // This carriageway is owned two rows of collision cells beyond the
+      // usual search radius. Removing its owner must discard the surface.
+      const x=x1+ux*1080-uz*13, z=z1+uz*1080+ux*13;
+      assert.ok(!world.roadReady(x,z));
+      assert.ok(world.warmAt(x,z,Infinity) && world.roadReady(x,z));
+      assert.ok(world.roadAt(x,z,30,28)>25);
+      world.setRoad(key,null);
+      assert.ok(world.roadAt(x,z,30,28)<25);
+      world.setRoad(key,res.road,res.roadSegs);
+    }
+    world.setChunk(key,res.coll);
+    segments.push(...res.roadSegs.filter(r=>r.ys));
+  }
+  let seams=0, under=0, peak=0, minRoom=Infinity;
+  for (const [u,v,x,z] of [[4148.1,4003.9,4044.6,3807.8],[4167,3997.3,4066.4,3795.5],
+    [3520.1,2824.8,3578.1,2927.4],[3512.3,2864.2,3549.1,2929.1],[3549.1,2929.1,3555.4,2940.2]]) {
+    const has=([a,b],i,j)=>Math.hypot(a-i,b-j)<.2;
+    const r=segments.find(s=>s.w===11 && (has(s.pts[0],u,v)&&has(s.pts.at(-1),x,z) || has(s.pts[0],x,z)&&has(s.pts.at(-1),u,v)));
+    assert.ok(r,'missing Dongho approach '+[u,v]);
+    for (let i=1;i<r.pts.length;i++) {
+      const [a,b]=r.pts[i-1], dx=r.pts[i][0]-a, dz=r.pts[i][1]-b, l=Math.hypot(dx,dz);
+      peak=Math.max(peak,Math.abs(r.ys[i]-r.ys[i-1])/l);
+    }
+  }
+  for (const sign of [-1,1]) for (const offset of [9.5,15.5]) {
+    let y;
+    for (let i=-10;i<=1090;i++) {
+      const x=x1+ux*i-uz*sign*offset,z=z1+uz*i+ux*sign*offset;
+      const h=world.roadAt(x,z,(y ?? 30)+1.4,y ?? 30);
+      assert.ok(Number.isFinite(h) && (y==null || Math.abs(y-h)<.12),'Dongho joint '+[i,sign,offset,y,h]);
+      assert.ok(!world.push({x,z},1.7,h+.6),'Dongho through lane '+[i,sign,offset]);
+      y=h;
+      seams++;
+    }
+  }
+  for (const r of segments.filter(s=>s.w===12.5 && s.c===0)) for (let i=1;i<r.pts.length;i++) {
+    const [a,b]=r.pts[i-1],dx=r.pts[i][0]-a,dz=r.pts[i][1]-b,l=Math.hypot(dx,dz),n=Math.ceil(l);
+    for (let j=0;j<n;j++) for (const off of [-3.85,0,3.85]) {
+      const x=a+dx*j/n-dz/l*off,z=b+dz*j/n+dx/l*off,s=station(x,z);
+      if (s<980 || s>1044 || Math.abs(lateral(x,z))>18) continue;
+      const y=r.ys[i-1]+(r.ys[i]-r.ys[i-1])*j/n;
+      minRoom=Math.min(minRoom,bridgeSurfaceAt(x,z,0)-deck.t-y);
+      assert.ok(Math.abs(world.roadAt(x,z,y+1.6,y)-y)<.15 && !world.push({x,z},1.7,y+.6),'lower road '+[x,z,y]);
+      under++;
+    }
+  }
+  assert.ok(peak<.07 && under>200 && minRoom>5.5,JSON.stringify({peak,under,minRoom}));
+  console.log('PASS Dongho approach seams',seams,'peak grade',peak.toFixed(3),'underpass',under,'clearance',minRoom.toFixed(2));
+}

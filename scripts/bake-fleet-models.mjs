@@ -225,6 +225,7 @@ const trafficSpecs = [
   ['scooter_125', 'cub'],
   // 2026-12-12 'firetruck' 종류: 셔틀버스 몸통 대신 전용 소방차(finish "tr": 교통 셰이더 경광등 색), 밤 전조등,미등,경광등 감사(V29)
   ['firetruck', 'tr'],
+  ['scooter_125', 'rider'], // Shared only by moving traffic slots, never baked onto parked bikes.
 ];
 for (const [id, finish] of trafficSpecs) {
   const key = id + ':' + (finish ?? 'default');

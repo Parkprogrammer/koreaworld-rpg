@@ -207,6 +207,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   for (const r of ch.roads) {
     const pts = [], f = r.flags;
     for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]);
+    SM?.curve?.(r, pts, isNear);
     let parts = [pts];
     if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x?.(pts)) {
       const m = r.c > 4 ? 2 : 0; let run = []; parts = [];
@@ -682,7 +683,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     if (exp ? (isLow ? tot >= 6 : tot >= 4 || c0 || c1) : (tot >= 22 || c0 || c1)) {
       const g = P.map(p => ht(...p)), d0 = P.map(p => datumAt(...p)), dy = isLow ? RY[c] : RY[0], wf = isLow ? 5.05 : 8.05;
       // 램프 끝 높이 상한(public/data/deck-ends.json, scripts/build-deck-ends.mjs): 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기
-      const deckH = isLow ? .45 : min(r.dh || .45, ((E[0] ?? E[1] ?? 99) + (E[1] ?? E[0] ?? 99)) * .5);
+      const deckH = isLow ? .45 : min(r.dh || .45, SM?.cap?.(E,tot,maskHan) ?? 99);
       const eh = endC.map(([on, hy], e) => {
         const i = e ? last : 0, bh = E[e] ?? brE[sk(P[i])]?.[1] ?? deckH;
         return !on || isLow ? 0 : hy != null ? max(0, hy - d0[i] - dy) : bh;
@@ -700,8 +701,9 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         const on = endC[e][0];
         ys[i] = max((on && !isLow ? d0[i] : g[i]) + dy + eh[e], on && ht(...P[i], 1) == 3 ? wf : -INF);
       });
+      if (!isLow) SM?.g?.(ys,dist,g,maskHan && P);
       if (tot) smoothDeck(ys, dist, tot, isLow);
-      SM?.h?.(P,ys);
+      SM?.h?.(P,ys,r);
       return [ys, endC, isLow];
     }
   }
@@ -795,7 +797,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   for (const [P, ys, w, lowBr, wi, rCol, rCode] of elevList) {
     ribbon(P, w, ys, rCol, rCode);
     const hw = w * .5, bw = hw * .64, d1 = lowBr ? -.58 : -1.38;
-    extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], TB[8]);
+    extrude(P, ys, [[hw, 0], [hw, -.48], [bw, d1], [-bw, d1], [-hw, -.48], [-hw, 0]], ways[wi].g || TB[8]);
     // 난간,방음벽은 그리지 않는다 (차로를 막거나 꼬이는 버그가 잦아 빼기로 함)
     if (!isNear || lowBr) continue;
     SM?.piers?.(roadB, P, ys, w, wi, eAt, maskHan && hanHit, onGround); // 교각: 입체 구조물 모듈(public/structs)

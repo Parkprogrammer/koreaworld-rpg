@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { quadFlip, quadH } from '../src/chunk-decode.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
-import { setHanBridgePacked, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
+import { setHanBridgePacked, getWorkerBridges } from '../src/han-geo.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CH = path.join(ROOT, 'public/chunks');
@@ -22,7 +22,8 @@ const O = manifest.origin, toXZ = (la, lo) => [(lo - O.lon) * O.kx, -(la - O.lat
 const OV = decodeTerrainOverview(ab(path.join(ROOT, 'public', manifest.terrain.overview)));
 const hanData = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/han-river.json'), 'utf8'));
 setHanBridgePacked(hanData.packed);
-const hanBridges = HAN_BRIDGE_PROFILES.map(b => { const d = b.decks[0]; return { ...b, nx: -b.uz, nz: b.ux, sA: d.sA, sB: d.sB, sa: d.sa, sb: d.sb, D: d.D, yA: d.yA, yB: d.yB }; });
+// Include deck bounds, grades and rail-only tags so the Han masking matches the game.
+const hanBridges = getWorkerBridges();
 
 // 런타임 지형 메시(streamer buildTerrainTileMesh)와 같은 높이: whOf + quadFlip 삼각형
 const tiles = new Map();

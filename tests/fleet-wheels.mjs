@@ -40,7 +40,7 @@ for (const [id, r] of Object.entries(radii)) {
     for (let i = 0; i < a.length; i += 3) if (changed(a[i]) || changed(a[i + 1]) || changed(a[i + 2])) n += 3;
     return n;
   };
-  const perWheel = indices[id] || 480;
+  const perWheel = id === 'scooter_125' ? 3864 : indices[id] || 480;
   assert.equal(moved(), 0, id);
   blocked = true;
   car.speed = 3;
@@ -49,7 +49,7 @@ for (const [id, r] of Object.entries(radii)) {
   blocked = false;
   car.speed = 3;
   step();
-  assert.equal(moved(), perWheel * (id === 'firetruck' ? 6 : 4), id + ' rolling');
+  assert.equal(moved(), perWheel * (id === 'scooter_125' ? 2 : id === 'firetruck' ? 6 : 4), id + ' rolling');
   const angle = -car.pos.z / r;
   assert.ok(angle > 0);
   for (let i = 0; i < p.count; i++) if (changed(i)) {
@@ -66,7 +66,7 @@ for (const [id, r] of Object.entries(radii)) {
   car.speed = 0;
   step('KeyA');
   assert.ok(car.steer > 0);
-  assert.equal(moved(), perWheel * 2, id + ' steering');
+  assert.equal(moved(), perWheel * (id === 'scooter_125' ? 1 : 2), id + ' steering');
   for (let i = 0; i < p.count; i++) if (changed(i)) {
     const dz = p.getZ(i) - front;
     assert.ok(Math.abs(dz) <= r + .001);
@@ -79,4 +79,44 @@ for (const [id, r] of Object.entries(radii)) {
   assert.ok(body(fleet.root).attributes.position.array.every((v, i) => v === p.array[i]));
 }
 fleet.dispose();
+// Measure tread clearance from the actual transformed triangles on the terrain,
+// a raised street and a bridge, then test that both turns lean inward.
+for (const elevation of [0,.15,4]) for (const grade of [0,.08]) {
+  const surfaceAt = (x,z) => elevation + x*grade;
+  const bike = {pos:new T.Vector3(),yaw:0}, v = new T.Vector3();
+  const f = createFleetManager({scene:new T.Scene(), st:{mode:'drive',pos:new T.Vector3(),car:bike},
+    coll:{push:()=>null}, heightAt:x=>x*grade, surfaceAt, clampWorld:()=>{}});
+  f.selectVehicle('scooter_125',true);
+  bike.yaw = Math.PI/2;
+  const mesh = f.root.getObjectByName('body'), p = mesh.geometry.attributes.position;
+  assert.ok(mesh.geometry.index.count <= 6000*3);
+  assert.ok(mesh.geometry.attributes.aCoat.array.includes(1), 'painted body');
+  const drive = (speed, keys) => { bike.speed=speed; f.update(1/30,keys,v); };
+  const straight=new Set();
+  for (let frame=0; frame<60; frame++) {
+    drive(5,straight);
+    if (frame<15) continue;
+    mesh.updateWorldMatrix(true,false);
+    const gap=[Infinity,Infinity];
+    for (let j=0; j<p.count; j++) if (p.getY(j)<.03) {
+      const axle=+(p.getZ(j)>0);
+      v.fromBufferAttribute(p,j).applyMatrix4(mesh.matrixWorld);
+      gap[axle]=Math.min(gap[axle],v.y-surfaceAt(v.x,v.z));
+    }
+    for (const dy of gap) assert.ok(dy>=-.001 && dy<.012, 'tread contact: '+dy);
+  }
+  if (!grade && !elevation) for (const speed of [12,-6]) for (const side of ['KeyA','KeyD']) {
+    const turn=new Set([side]);
+    for(let i=0;i<30;i++) drive(speed,turn);
+    const right=new T.Vector3(Math.cos(bike.yaw),0,-Math.sin(bike.yaw));
+    const roll=new T.Vector3(0,1,0).applyQuaternion(f.root.quaternion).dot(right);
+    const last=v.clone();
+    drive(speed,turn);
+    const lateral=v.clone().sub(last).dot(right);
+    assert.ok(Math.abs(roll)>.05 && roll*lateral>0,side+' lean into curve at '+speed);
+    for(let i=0;i<30;i++) drive(0,turn);
+    assert.ok(Math.abs(bike.roll)<.001, 'upright at rest');
+  }
+  f.dispose();
+}
 console.log('Fleet wheels OK', Object.keys(radii).length);
