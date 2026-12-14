@@ -547,7 +547,7 @@ export async function createCityInteract(g) {
       const mk = MEAL_BY[regionSido(st.pos)] ?? 1, mealWon = n => mk === 1 ? n : Math.max(500, Math.round(n * mk / 100) * 100); // 지방 외식 물가 (추정)
       const tab = inside?.tab, board = J.board?.[k] && J.board[k].map(([n, pr, ...r]) => [n, mealWon(pr), ...r]);
       if (c.inRoom && meal0 && board && seatAt && inside) return show(c.icon + ' ' + c.name, [mk === 1 ? T.boardSub : T.boardSubKr, ...(tab.length ? [fmt(T.tabNow, { n: tab.length, w: won(tab.reduce((a, b) => a + b[1], 0)) })] : [])],
-        board.filter(([n]) => noDrink(n)).map(([n, pr]) => [n, pr, () => { orderSeat(n, pr, c); return true; }]), link);
+        board.filter(([n]) => noDrink(n) && inSeason(n)).map(([n, pr]) => [n, pr, () => { orderSeat(n, pr, c); return true; }]), link);
       if (c.inRoom && tab?.length) { const w = tab.reduce((a, b) => a + b[1], 0); return show(c.icon + ' ' + c.name, tab.map(t => t[0] + ' ' + won(t[1])), [[fmt(T.tabPay, { n: tab.length }), w, () => pay(w, fmt(T.tabPaid, { w: won(w) })).then(ok => { if (ok) { tab.length = 0; inside.people?.thank?.(); } return ok; })]], link); }
       const meal = meal0 && [meal0[0], mealWon(Math.round(meal0[1] * (E?.px?.('FOOD') || 1) / 100) * 100)];
       if (meal) return show(c.icon + ' ' + c.name, T.mealSub + (ec ? ', ' + ec : ''), [[meal[0], meal[1], () => pay(meal[1], fmt(T.paid, { i: c.icon, name: c.name, n: meal[1].toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('eat', c.icon), 1500); return ok; })]], link);

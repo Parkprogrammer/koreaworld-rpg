@@ -107,7 +107,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
 {
   const inS = (r, m) => r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1];
   const names = J.menu.street.map(r => r[0]);
-  const allN = Object.values(J.menu).flat().map(r => r[0]); /* 철 메뉴는 노점 말고 병원(독감 예방접종)에도 */
+  const allN = [...Object.values(J.menu), ...Object.entries(J.board).filter(([k]) => Array.isArray(J.board[k])).map(([, v]) => v)].flat().map(r => r[0]); /* 철 메뉴는 노점 말고 병원(독감 예방접종), 식당 메뉴판(콩국수)에도 */
   for (const [n, r] of Object.entries(J.season)) { if (n === 'note') continue; assert.ok(allN.includes(n), n); assert.ok(r.length === 2 && r.every(v => v >= 1 && v <= 12)); }
   const sold = m => names.filter(n => !Array.isArray(J.season[n]) || inS(J.season[n], m));
   assert.ok(sold(1).includes('붕어빵 3개') && sold(1).includes('군고구마') && !sold(1).includes('찐 옥수수'));
@@ -153,7 +153,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.deepEqual(M.night, [22, 9]); assert.deepEqual(M.nightKinds, ['pc', 'kara']);
   assert.ok(J.t.minorNight.includes('{a}') && J.t.minorPub);
   assert.match(ci, /const minor = \(\) => \{ const a = \+g\.npc\?\.\(\)\?\.life\?\.n\?\.age; return a >= 0 && a < 19; \};/);
-  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && wxOk\(name\) && noDrink\(name\) && checkOk\(name\) && otcOk\(name, id\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\)\)/);
+  assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && wxOk\(name\) && noDrink\(name\) && checkOk\(name\) && otcOk\(name, id\)\)/); assert.match(ci, /board\.filter\(\(\[n\]\) => noDrink\(n\) && inSeason\(n\)\)/);
   assert.ok(ci.indexOf("if (minor() && k === 'pub')") < ci.indexOf('if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);'), 'checked before entering');
   console.log('[PASS] youth protection');
 }

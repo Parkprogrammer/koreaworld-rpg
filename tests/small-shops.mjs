@@ -305,6 +305,14 @@ console.log('small-shops OK');
   for (const n of ['제설용 염화칼슘 (25 kg)', '수도 계량기 보온재']) assert.ok(J.menu.hard.some(([m]) => m === n) && en[n], n);
   console.log('small-shops hard winter OK');
 }
+
+// 여름 철 메뉴: 국숫집 콩국수 6~8월(식당 메뉴판도 inSeason), 카페 팥빙수 5~9월
+{
+  assert.deepEqual(J.season['콩국수'], [6, 8]); assert.deepEqual(J.season['팥빙수'], [5, 9]);
+  assert.ok(J.board.noodle.some(([n]) => n === '콩국수') && J.menu.cafe.some(([n]) => n === '팥빙수') && en['콩국수'] && en['팥빙수']);
+  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /board\.filter\(\(\[n\]\) => noDrink\(n\) && inSeason\(n\)\)/);
+  console.log('small-shops summer menu OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
