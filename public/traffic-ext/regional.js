@@ -1,5 +1,5 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
-import { lunarPhase, suneungNow } from '../lib/kr-holidays.js';
+import { lunarPhase, suneungNow, summerPeak } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
@@ -690,6 +690,10 @@ export const wetSpeed = (mode, live = null) => {
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
 export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
 export const snowRoads = (wd = weekday(), mode = globalThis.__game?.weather?.mode) => mode !== 'snow' ? 1 : wd === 0 || wd === 6 ? SNOW_ROADS.we : SNOW_ROADS.wd;
+// 여름 휴가 절정(kr-holidays summerPeak 7/25~8/10) 시내 교통량: 서울시 2018 주간 교통량(만 대) 6월 평균 307에서 8월 1주 286, 2주 292로
+//   줄어든 비의 평균 약 0.94(내손안에서울 2019-07-25). 지방 도시도 같은 비(단순화). __game.weekday로 요일을 정한 점검에서는 __game.summer가 있을 때만
+export const SUMMER_ROADS = 0.94;
+export const summerRoads = (now = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.summer : summerPeak(now)) ? SUMMER_ROADS : 1;
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };
