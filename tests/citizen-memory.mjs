@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
-import { introductionTie } from '../public/npc/citizen-ties.js';
+import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
 import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
@@ -488,5 +488,22 @@ assert.equal(j.recall('p0'),undefined);
   close.apply({type:'talk',id:'census:9',place,at:now,comforted:true});
   assert.equal(close.reunionPicker(place,now+59999,false),null);
   assert.equal(close.reunionPicker(place,now+60000,false)([{id:9}],new Set()).id,9);
+}
+// Only the affected, nearby pedestrian can receive this check-in, and only once.
+{
+  const hit = {id:a.uuid, hit:50, stamp:8500, before:.1, after:.09};
+  const actor = {npc:a, bkT:50, x:1, y:3, z:1}, p = {x:2,y:3,z:1};
+  assert.ok(canApologize(hit,actor,p,56.9));
+  for (const t of [49,57]) assert.ok(!canApologize(hit,actor,p,t));
+  for (const change of [{npc:b},{npc:{...a,age:18}},{bkT:51},{xg:1},{_crossWalk:true},
+    {hl:1},{ab:1},{sit:1},{y:6},{x:7}])
+    assert.ok(!canApologize(hit,{...actor,...change},p,51));
+  assert.ok(!canApologize(null,actor,p,51));
+  const old = ['b','',hit.stamp], reply = settleBump(hit,old,.09);
+  assert.deepEqual(reply,{affinity:.1,record:['b','sorry',hit.stamp]});
+  assert.equal(old[1],'');
+  for (const held of [reply.record,['b','',hit.stamp+1],['j','',hit.stamp],['x','',hit.stamp],undefined])
+    assert.deepEqual(settleBump(hit,held,.15),{affinity:.15,record:null});
+  assert.equal(settleBump({...hit,before:0,after:0},old,0).affinity,0);
 }
 console.log('Citizen memory, rumour relay, storage and bounds passed');

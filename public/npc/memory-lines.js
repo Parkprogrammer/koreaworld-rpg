@@ -186,3 +186,16 @@ export function promiseTurn(text, greeting, person, at, place, near, activity) {
     return q.style === 'cheer' ? {line:'파이팅! 저도 덩달아 힘이 나요.'} :
       {action:'cheer',line:'파이팅! 다음엔 제가 먼저 응원할게요.'};
 }
+
+// A short spoken reply, never the player's chat history.
+export function apologyLine(activity, familiar, rain) {
+  if (familiar) return '난 괜찮아요. 우리 천천히 가요.';
+  if (rain) return '괜찮아요. 빗길 조심하세요.';
+  if (activity === 'commute_transit') return '괜찮아요! 저도 좀 급했어요.';
+  return '괜찮아요. 물어봐 줘서 고마워요.';
+}
+
+export const apologyGreetings = [
+  '아, 그때 괜찮냐고 물어보신 분!',
+  '지난번에 사과해 줘서 고마웠어요.'
+];

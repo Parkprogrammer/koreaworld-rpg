@@ -245,3 +245,18 @@ body.mb-touch #npc-pill { display: none !important; }
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#ui-coach, #god-vg, #npc-life, #god-wish:not(.min)) { visibility: hidden !important; }
 body.mb-touch.mb-land:has(#hud.xp #hud-me:not([hidden])) :is(#god-wish, #npc-life-btn, #life-pill) { visibility: hidden !important; }
 body.mb-touch:has(#hud.xp #hud-me:not([hidden])) :is(#toast, #god-wake, #god-q, #seoul-metro-prompt, .nw-here, .gov-chip) { top: var(--hudb, calc(104px + var(--mb-t))) !important; }
+
+/* Keep both actions reachable when the person is beside a station entrance. */
+body:not(.mb-touch):has(#npc-prompt[style*="block"]) #seoul-metro-prompt { bottom: 128px; }
+body:not(.mb-touch):has(#npc-prompt[style*="block"]):has(#seoul-metro-prompt[style*="block"]) .nw-here { bottom: 174px; }
+#npc-prompt.apology { border-color: #6ee7cc; background: #073b38f2; }
+#npc-prompt.apology span { color: #a7f3df; }
+#npc-prompt.apology kbd { background: #107769; }
+body:has(.ci-prompt[style*="block"]) #npc-prompt kbd, body.mb-touch #npc-prompt kbd { display: none; }
+body.mb-port #npc-prompt {
+  box-sizing: border-box; bottom: calc(178px + var(--mb-b)); left: 94px; right: 66px; margin: auto; width: fit-content;
+  max-width: calc(100vw - 160px); transform: none; padding: 7px 10px; font-size: 12px; overflow: hidden; text-overflow: ellipsis;
+}
+body.mb-port #npc-prompt.apology b { display: inline-block; max-width: calc(100% - 72px); vertical-align: bottom; overflow: hidden; text-overflow: ellipsis; }
+body.mb-port:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(232px + var(--mb-b)); }
+body.mb-land:has(.ci-prompt[style*="block"]) #npc-prompt { bottom: calc(124px + var(--mb-b)); }
