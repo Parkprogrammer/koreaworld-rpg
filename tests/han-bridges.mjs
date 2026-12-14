@@ -45,6 +45,19 @@ for (const b of HAN_BRIDGE_PROFILES) {
       const [ex, ez] = P(sEnd), endGap = deckYAt(d, sEnd) - H(ex, ez);
       const [fx, fz] = P(sEnd + dir * 8), footGap = deckYAt(d, sEnd + dir * 8) - H(fx, fz);
       if (d.abutA && dir === 1 || d.abutB && dir === -1) { fails.push(`${b.name} 교대 처리(접지 실패)`); continue; }
+      // The through lanes at Dongho are carried over both riverbank roads.
+      // A2 at the south and north joints, plus the central truss track.
+      if (b.name==='동호대교') {
+        const z = dir===1 ? 28.91 : 29.19;
+        assert.equal(sEnd,dir===1 ? 40 : 1044);
+        assert.ok(endGap>8 && footGap>7);
+        for (const s of [sEnd, sEnd+dir*8]) assert.ok(Math.abs(deckYAt(d,s)-z)<.2);
+        for (const line of HAN_RIVER.rail[15]) {
+          for (const [, , h] of line.slice(1,-1)) assert.ok(Math.abs(h-.15-d.D)<.01);
+        }
+        joined++;
+        continue;
+      }
       if (b.name==='원효대교' && dir===-1) {
         assert.ok(endGap>6 && footGap>6);
         assert.equal(sEnd,1380);

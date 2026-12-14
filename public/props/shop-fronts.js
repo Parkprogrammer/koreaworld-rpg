@@ -1,3 +1,4 @@
+import { parkedScooter, scooterPaint } from './parked-scooter.js';
 import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 // 상가 1층 앞: 셔터(밤에 닫힌 가게), 유리 출입문, 낮 진열대, 밤 플라스틱 탁자,의자(식당,편의점 앞), 배달 오토바이. 절차적 추정(실측 아님: 업종,영업시간,설비 데이터 없음)
 // 번들 밖 모듈(public/props, totalJS 밖): src/street-props-bundle.js가 처음 쓸 때 URL로 받아 make(L).create(o), 노드 검사는 src/shop-fronts.js가 같은 L로 묶음
@@ -71,8 +72,11 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         }
         // 배달 오토바이(식당): 문 반대쪽, 벽과 나란히 벽 앞 0.75m(1.8 × 0.7m), 칸이 좁으면 탁자 있을 때 생략
         if (kind === 1 && !vac && h(9) < 0.4 && (w >= 3.6 || !tables)) for (let i = 0, m = 1 + (h(10) < 0.35); i < m; i++) {
-          const a = -side * (w / 2 - 1.1 - i * 0.9);
-          if ((y = free(t, a - 0.45, a + 0.45, 0.2, 1.3)) !== y || !room(a, 0.75, 0.45)) continue;
+          // The long axis follows the shop wall. Reserve the whole bike, keeping
+          // both ends clear of the door even when the second bike is present.
+          if (w < 3.45 + i * 1.95) continue;
+          const a = -side * (w / 2 - 1.1 - i * 1.95);
+          if ((y = free(t, a - 0.95, a + 0.95, 0.31, 1.19)) !== y || !room(a, 0.75, 0.95)) continue;
           at(a, 0.75, y, { t: 3, ph: 0, yaw: yaw + Math.PI / 2 + (h(11 + i) - 0.5) * 0.2, col: BIKE[Mround(h(13 + i) * 3)], r: 200 });
         }
       }
@@ -97,12 +101,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     // 2: 플라스틱 탁자(0.7m 각, 높이 0.72) + 의자 4(앉음판 0.42m 각 높이 0.42, 등판 0.4m, 앞뒤 다리 판), 흰색(instanceColor로 색)
     const chair = (x, z, ry) => [bx(0.42, 0.04, 0.42, 0, 0.4, 0), bx(0.42, 0.42, 0.04, 0, 0.44, -0.19), bx(0.38, 0.4, 0.03, 0, 0, 0.18), bx(0.38, 0.4, 0.03, 0, 0, -0.18)].map(g => [g.rotateY(ry).translate(x, 0, z), ONE]);
     const set = [[bx(0.7, 0.03, 0.7, 0, 0.7, 0), ONE], [bx(0.6, 0.7, 0.03), ONE], [bx(0.03, 0.7, 0.6), ONE], ...chair(0, 0.62, 0), ...chair(0, -0.62, Math.PI), ...chair(0.62, 0, Math.PI / 2), ...chair(-0.62, 0, -Math.PI / 2)];
-    // 3: 배달 오토바이(길이 1.8m, 로컬 +Z = 앞): 바퀴 2, 발판, 앞 가림판, 안장, 핸들, 뒤 배달 상자(흰)
-    const tyre = lin([0.06, 0.06, 0.06]), white = lin([0.88, 0.88, 0.86]);
-    const wheel = z => new THREE.CylinderGeometry(0.22, 0.22, 0.1, 10).rotateZ(Math.PI / 2).translate(0, 0.22, z);
-    const bike = [[wheel(0.62), tyre], [wheel(-0.62), tyre], [bx(0.3, 0.12, 0.8, 0, 0.3, 0), ONE], [bx(0.36, 0.7, 0.12, 0, 0.3, 0.5).rotateX(-0.25).translate(0, 0.15, 0.04), ONE],
-      [bx(0.32, 0.25, 0.6, 0, 0.45, -0.3), ONE], [bx(0.3, 0.08, 0.55, 0, 0.72, -0.25), tyre], [bx(0.6, 0.04, 0.04, 0, 1.05, 0.55), alu], [bx(0.45, 0.42, 0.42, 0, 0.78, -0.62), white]];
-    return [mergeParts([...house, ...mirror(door)]), mergeParts([...shut, ...mirror(stand)]), mergeParts(set), mergeParts(bike)];
+    return [mergeParts([...house, ...mirror(door)]), mergeParts([...shut, ...mirror(stand)]), mergeParts(set), parkedScooter(THREE)];
   }
 
   const MAX = [3000, 2000, 800, 800];
@@ -114,6 +113,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     const G = buildGeometries(), M4 = new THREE.Matrix4(), Q = new THREE.Quaternion(), UP = new THREE.Vector3(0, 1, 0), V = new THREE.Vector3(), S = new THREE.Vector3(), C = new THREE.Color();
     const extra = G.slice(1).map((g, i) => {
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), MAX[i + 1]);
+      if (i === 2) scooterPaint(m.material);
       m.count = 0; m.receiveShadow = true; m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.setColorAt(0, C.set(1, 1, 1));
       o.scene.add(m); warm(m);
       return m;

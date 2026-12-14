@@ -3,7 +3,7 @@
 // 워커는 명시 교량 조각마다 따로 높이를 잡아, 땅에서 시작하는 램프가 한 조각(수십 m) 안에서 층 높이(6.5 m 이상)까지
 // 솟고 다음 조각에서 꺾였다(가양동 2026-12-12 제보, 경사 20 ~ 30%). 여기서는 청크 전체의 명시 교량 조각(c <= 5, 낮은 다리 제외)을
 // 끝점으로 이은 그래프에서, 땅에 닿는 끝(CONT 비트 없는 끝)부터 줄기를 따라 잰 거리 d로 끝 높이를 G x d로 묶는다.
-// 워커(src/chunk-worker.js)는 이 값을 이음 끝 높이와 조각 상판 높이(두 끝 평균)의 상한으로 쓰고, 램프 길이는 140 m까지.
+// 워커(src/chunk-worker.js)는 이 값을 이음 끝 높이와 조각 상판 높이(public/structs/overpass-grades.js)의 상한으로 쓰고, 램프 길이는 140 m까지.
 //   node scripts/build-deck-ends.mjs [--check]
 import fs from 'node:fs';
 import path from 'node:path';

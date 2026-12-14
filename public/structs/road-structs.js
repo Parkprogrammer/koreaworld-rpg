@@ -1,3 +1,5 @@
+import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
+import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
 import { insidePoint, portalRamp } from './tunnel-ends.js';
 // 워커 전용 입체 도로 구조물: 보행 육교 상판, 계단, 산악 터널 입구, 지하차도 진입로(옹벽)와 상자형 입구
@@ -43,6 +45,8 @@ export function mk(I, b, h) {
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
   const f = (ch, ...X) => build(items, ch, X);
+  f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
+  f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
   // Code bit 8 covers both expressways on the ground and bridge decks.
   // The worker emits elevated ribbons only after the barrier pass.
   let deckStart;
@@ -62,7 +66,7 @@ export function mk(I, b, h) {
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
     }
   };
-  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.x = loop;
+  f.piers = buildPiers; f.p = piers; f.e = k => DECK[k]; f.h = southOverpass; f.cap = deckCap; f.x = P => loop(P) || han[15] && donghoArm(P);
   return f;
 }
 
@@ -106,14 +110,20 @@ function nodeulStation([x,z]) {
 }
 const nodeulJoint = ([x,z]) => abs(x+1985)<4 && abs(z-5832)<4;
 function nodeulApproach(P,Y) {
+  // Rejoin the western end over the full remaining run. A 24 m blend to a
+  // newly raised span makes a dip just before the two directions overlap.
+  const west = nodeulStation(P[0]) < -272 ? 0 : P.length - 1;
+  const start = nodeulStation(P[west]), y = Y[west];
   for (let i=0;i<P.length;i++) {
     const s=nodeulStation(P[i]);
-    if (s< -272) continue;
+    if (s< -272) {
+      Y[i] = y + (nodeulWest[0][1]-y)*(s-start)/(-272-start);
+      continue;
+    }
     for (let j=1;j<nodeulWest.length;j++) {
       const [a,u]=nodeulWest[j-1], [b,v]=nodeulWest[j];
       if (s>b) continue;
-      const blend=min(1,(s+272)/24);
-      Y[i]+=blend*(u+(v-u)*(s-a)/(b-a)-Y[i]);
+      Y[i]=u+(v-u)*(s-a)/(b-a);
       break;
     }
   }
@@ -245,7 +255,9 @@ function riverJoins(P,Y) {
 // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
 // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
 // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
-function southOverpass(P, Y) {
+function southOverpass(P, Y, r) {
+  if (han[15] && donghoGrade(P,Y,han[15])) return;
+  if (sadangGrade(P, Y, r, ht, TB[5][0])) return;
   if (P[0][0]>-1080 && P[0][0]<-900 && P[0][1]>=5100 && P[0][1]<5230) ichonGrade(P,Y);
   if (P[0][0]>-3320 && P[0][0]<-1980 && riverJoins(P,Y)) return;
   if (P[0][0]>7300 && P[0][0]<8200) return cheongdam(P,Y);

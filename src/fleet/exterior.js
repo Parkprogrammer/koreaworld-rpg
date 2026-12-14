@@ -21,7 +21,7 @@ export function finishCar(m, g, id, part) {
       r > .018 && r < .105 && v > 1.55 * r && b > 1.19 * v && b < 1.6 * v)) kind[i] = 2;
     else if (z > end && y < 1.1 && v > .58 && (b > .73 && b > r * (car ? 1.22 : 1.18) || id === 'firetruck' && b > .94 && r < .91 || id === 'roadster' && z > 2.27 && b > r * 1.1)) kind[i] = 3;
     else if (z < -end && y > .52 && y < 1.3 && r > .25 && v < .065 && b > v * .58) kind[i] = 4;
-    else if (car && Math.max(r, v, b) > (part ? .09 : .68)) kind[i] = 1;
+    else if ((car || id === 'scooter_125') && Math.max(r, v, b) > (part ? .09 : .68)) kind[i] = 1;
   }
   g.setAttribute('aCoat', new BufferAttribute(kind, 1));
   // 플레이어 모델은 원래 재질을 버스 등과 공유한다. 교통 모델은 차종별 바퀴 유니폼을 가진 복제본이다.
