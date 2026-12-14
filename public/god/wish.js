@@ -28,6 +28,13 @@ body.mb-touch.mb-land #god-wish{bottom:calc(env(safe-area-inset-bottom,0px) + 22
 #god-wish.min .chip{position:relative;display:block;width:100%;min-height:24px;padding:0 14px 0 0;border:0;background:none;cursor:pointer;font:inherit;font-weight:700;text-align:left;color:#fde68a;white-space:normal}
 #god-wish .chip::after{content:"";position:absolute;top:50%;right:1px;width:5px;height:5px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(-45deg)}
 #god-wish button:focus-visible{outline:2px solid #fde68a;outline-offset:2px}
+#god-wish .duo{display:block;pointer-events:auto;cursor:pointer;font:inherit;background:#164649;color:#b2fff0;border:1px solid #6eedce66;border-radius:9px;padding:5px 8px;margin-top:5px;min-height:32px}
+#god-wish .duo:active,#god-wish .duo[aria-busy]{background:#276662;opacity:.7}
+#god-wish.min{display:flex;align-items:center;gap:5px}
+#god-wish.min .duo{display:block;flex:none;margin:0;padding:3px 6px;line-height:1.25}
+#god-wish.min .duo::before{content:"";display:block;margin:2px auto;width:14px;height:10px;border:1.5px solid;border-radius:3px;background:radial-gradient(circle,currentColor 2px,transparent 3px)}
+#god-wish.min .chip{min-width:0}
+#god-wish:not(.min) .duo>span:first-child,#god-wish.min .duo>span+span{display:none}
 body.mb-touch #god-wish:not(.min) .wm>small:first-child,body.mb-touch #god-wish:not(.min) .wm:empty+.ws>small:first-child{padding-right:25px;min-height:28px}
 body.mb-touch #god-wish .hd{width:28px;height:28px;line-height:28px}
 /* 8차: 낮은 가로 화면에서 펼친 소원은 왼쪽 줄에 자리가 없어 화면 위로 잘렸다. 위치판 아래 가운데에 펼친다 */
@@ -109,11 +116,18 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   D.body.appendChild(el);
   const wm = el.querySelector('.wm'), chip = el.querySelector('.chip');
   const box = { el, wm };
+  // 한 사람의 소원과 같은 자리를 쓴다. 사진과 보관함은 열 때만 불러온다.
+  const duo = D.createElement('button');
+  duo.type = 'button'; duo.className = 'duo'; duo.title = L('동네 두 컷');
+  duo.setAttribute('aria-label', duo.title);
+  duo.innerHTML = `<span>${esc(L('두 컷'))}</span><span>${esc(L('동네 두 컷'))}</span>`;
+  el.appendChild(duo);
   let SM = null, big = 0;
-  const upChip = () => { const c = big + (SM?.count() || 0); chip.textContent = `⭐ ${L(J.ui.chip)}${c ? ' ' + c : ''}${box.t && big ? ': ' + box.t : ''}`; if (!c && !wm.innerHTML && !el.querySelector('.ws').innerHTML) el.style.display = 'none'; else el.style.display = ''; };
+  const upChip = () => { const c = big + (SM?.count() || 0); chip.textContent = `⭐ ${L(J.ui.chip)}${c ? ' ' + c : ''}${box.t && big ? ': ' + box.t : ''}`; };
   const hide = el.querySelector('.hd');
   const setMin = m => {
     const focused = el.contains(D.activeElement);
+    if (m) box.photos?.close();
     el.classList.toggle('min', !!m);
     chip.setAttribute('aria-expanded', String(!m));
     s.wh = m ? 1 : 0; god().sv(); upChip();
@@ -126,7 +140,22 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     if (e.key === ' ' || e.key === 'Enter') e.stopPropagation();
     if (e.key === 'Escape' && !el.classList.contains('min')) { e.stopPropagation(); setMin(1); }
   });
-  el.addEventListener('click', e => { if (e.target.closest('.hd')) { e.stopPropagation(); setMin(1); } else if (el.classList.contains('min')) { e.stopPropagation(); setMin(0); } }, true);
+  duo.onclick = async e => {
+    e.stopPropagation();
+    if (duo.hasAttribute('aria-busy')) return;
+    duo.setAttribute('aria-busy', 'true');
+    try {
+      const mod = await import(U('god/two-views.js'));
+      if (!el.isConnected || npc.life?.n !== n) return;
+      box.photos ||= mod.mount({ el, n, npc, sit, L, esc });
+      el.classList.remove('min');
+      chip.setAttribute('aria-expanded', 'true');
+      hide.focus({ preventScroll: true });
+      await box.photos.open();
+    } catch { G()?.toast?.(L('사진기를 열지 못했어요. 다시 눌러 주세요.')); }
+    finally { duo.removeAttribute('aria-busy'); }
+  };
+  el.addEventListener('click', e => { if (e.target.closest('.duo')) return; if (e.target.closest('.hd')) { e.stopPropagation(); setMin(1); } else if (el.classList.contains('min')) { e.stopPropagation(); setMin(0); } }, true);
   SM = await import(U('god/small-wish.js')).then(m => m.mount(el.querySelector('.ws'), J, n, () => upChip())).catch(() => null);
   box.SM = SM; box.upChip = upChip;
   if (s.w[n.uuid] === day()) return smallOnly(box, npc, n); // 오늘 이 사람의 큰 소원은 이미 들어줌: 작은 소원만
@@ -191,8 +220,8 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   };
   const auStart = async () => {
     const g = G(); if (!g?.st) return;
+    if (anyPh) return duo.click();
     if (g.st.mode === 'drive' || g.st.mode === 'fly') g.setMode?.('walk'); // 차나 하늘에서 누르면 내려서 걷는다
-    if (anyPh) return note(J.ui.anyPhoto);
     if (g.st.mode !== 'walk') return note(J.ui.autoWait);
     if (w.k === 'act' && !w.fx.includes('talk') && !me.ci) {
       const cj = await fetch(U('data/city-interact.json')).then(r => r.json()).catch(() => null);
@@ -337,7 +366,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     const life = npc.life; if (!life || life.n !== n) return stop();
     if (D.hidden) return;
     const p = G()?.st?.pos; if (!p) return;
-    SM?.tick(p);
+    SM?.tick(p); box.photos?.tick();
     if (me.done) return;
     if (w.k === 'earn') {
       G()?.ensureQuests?.().then(Q => { if (me.won0 == null) me.won0 = Q.state.won; const left = w.v - (Q.state.won - me.won0); left <= 0 ? finish() : show(esc(fill(L(J.ui.earn), { m: left.toLocaleString() }))); }, () => {});
@@ -355,9 +384,10 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
 }
 
 // 큰 소원 없이 작은 소원만 있을 때: 1초 점검과 정리만 둔다
-function smallOnly({ el, SM, upChip }, npc, n) {
+function smallOnly(box, npc, n) {
+  const { el, SM, upChip } = box;
   if (!SM) { el.remove(); return null; }
-  const tm = setInterval(() => { if (npc.life?.n !== n) return stop(); if (!D.hidden) SM.tick(G()?.st?.pos); }, 1000);
+  const tm = setInterval(() => { if (npc.life?.n !== n) return stop(); if (!D.hidden) { SM.tick(G()?.st?.pos); box.photos?.tick(); } }, 1000);
   cur = { stop() { clearInterval(tm); SM.stop(); el.remove(); } };
   upChip();
   return null;

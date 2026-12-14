@@ -251,7 +251,73 @@ async function checkWish(ctx) {
       await p.keyboard.press('Escape');
       if (!await chip.evaluate(e => document.activeElement === e)) throw new Error('wish lost focus on close');
     }
+    await checkTwoViews(p);
   } finally { await p.close(); }
+}
+
+// 같은 사진 소원으로 첫 촬영, 시점 전환, 선택, 주민별 복원까지. 색이 다른 두 프레임으로 빈 캔버스도 잡는다.
+async function checkTwoViews(p) {
+  await p.evaluate(() => {
+    const c = document.createElement('canvas'); c.width = 180; c.height = 320;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#f00'; ctx.fillRect(0, 0, c.width, c.height);
+    const g = window.__game = { st: { pos: { x: 0, z: 0 }, camYaw: 0, mode: 'walk' }, renderer: { domElement: c }, worldFrames: 0, flashes: 0 };
+    addEventListener('koop:act', e => { if (e.detail.fx === 'flash') g.flashes++; });
+    const frame = () => { g.worldFrames++; requestAnimationFrame(frame); }; frame();
+  });
+  const launch = p.locator('#god-wish .duo'), snap = p.locator('.film [data-do=snap]');
+  await launch.tap(); await snap.tap();
+  await p.waitForSelector('#god-wish.ok .film .thumb');
+  await snap.tap();
+  await p.waitForFunction(() => document.querySelector('.film .note')?.textContent.includes('angle'));
+  if (await p.evaluate(() => window.__game.flashes !== 1)) throw new Error('duplicate photo counted');
+  await p.evaluate(() => {
+    const g = window.__game, ctx = g.renderer.domElement.getContext('2d');
+    g.st.camYaw = Math.PI; ctx.fillStyle = '#00f'; ctx.fillRect(0, 0, 180, 320);
+  });
+  await snap.tap(); await p.locator('.film [data-do="1"]').tap();
+  await p.waitForFunction(() => document.querySelector('.film .note')?.textContent.includes('8'));
+  for (const [width, height] of [[390, 664], [320, 568], [568, 320], [1280, 720]]) {
+    await p.setViewportSize({ width, height });
+    const fits = await p.evaluate(() => {
+      document.body.className = innerWidth > 900 ? '' : 'mb-touch ' + (innerWidth > innerHeight ? 'mb-land' : 'mb-port');
+      return [...document.querySelectorAll('#god-wish .hd,.film button,.film canvas')].every(e => {
+        const r = e.getBoundingClientRect();
+        return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+      });
+    });
+    if (!fits) throw new Error('two views clipped at ' + width);
+  }
+  for (const id of ['other', 'test']) {
+    await p.evaluate(async uuid => {
+      const n = { uuid, age: 20, anchors: {} };
+      await (await import('./god/wish.js')).start({ sit: 'test', n, npc: { life: { n } }, v: {}, fill: s => s });
+    }, id);
+    await launch.tap();
+    if (id === 'other') await snap.waitFor();
+    else {
+      await p.waitForSelector('.film .fav canvas');
+      const ok = await p.evaluate(() => {
+        const images = [...document.querySelectorAll('.film canvas')];
+        const pixel = c => c.getContext('2d').getImageData(100, 100, 1, 1).data;
+        return window.__game.flashes === 2 && images.length === 2 && pixel(images[0])[0] > 240 &&
+          pixel(images[1])[2] > 240 && images[1].parentNode.classList.contains('fav');
+      });
+      if (!ok) throw new Error('lost photo pair or pick');
+      await p.locator('.film [data-do=past]').tap();
+      await p.evaluate(() => {
+        const ctx = window.__game.renderer.domElement.getContext('2d');
+        ctx.fillStyle = '#0f0'; ctx.fillRect(0, 0, 180, 320);
+      });
+      await snap.tap();
+      await p.locator('.film [data-do="0"]').tap();
+      await p.waitForFunction(() => document.querySelector('.film .note')?.textContent.includes('8'));
+      if (!await p.evaluate(() => {
+        const [old, fresh] = [...document.querySelectorAll('.film canvas')].map(c => c.getContext('2d').getImageData(120, 120, 1, 1).data);
+        return old[2] > 240 && fresh[1] > 240 && window.__game.flashes === 3;
+      })) throw new Error('reunion did not keep the chosen frame');
+    }
+  }
 }
 
 // 깃든 상태 검사 (8차): 짧게, 깃든 화면만
