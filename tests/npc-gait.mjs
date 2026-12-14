@@ -71,6 +71,18 @@ for (const body of ['m', 'f']) {
       }
     }
   }
+  for (const side of [-1,1]) {
+    const top = new THREE.Vector3(.44 * side,2.16,0).applyQuaternion(rot).add(pos);
+    const citizen = {gaitMode:1,yaw:1.7,sharedCanopy:{...top,weight:1}};
+    const grip = top.clone(); grip.y -= .77;
+    let worst = 0;
+    for (let i = 0; i < 60; i++) {
+      stepCitizenMotion(THREE, ins, 1/60, 1.4, undefined, citizen);
+      const gap = Math.min(...pb.slice(12).map(wrist => wrist.getWorldPosition(foot).distanceTo(grip)));
+      worst = Math.max(worst,gap);
+    }
+    assert.ok(worst < .035, 'the nearer wrist follows the shaft through a walk cycle');
+  }
 }
 console.log('npc-gait ok: 9 crowd rigs at 30/60/120 Hz, both close avatar rigs');
 

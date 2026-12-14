@@ -155,6 +155,94 @@ export function sidewalkCourtesy(onPavement) {
   return { frame, scale, reset };
 }
 
+// Match the steps of one neighbour on the same pavement. Distances and
+// response times are game estimates. Steering always owns the route.
+export function rainWalk(paved, remembers = () => false) {
+  let familiar = false, waitUntil = 0, ease = 0;
+  let actor, metres = 0, cover = 0, lastStep = 0, nextInvite = 0;
+  const canopy = {};
+  function reset() {
+    if (actor) actor.sharedCanopy = null;
+    actor = null; familiar = false; metres = cover = ease = 0;
+  }
+  // A neighbour can stay loaded while the player changes bodies. A rain
+  // greeting from the previous relationship must not follow the new one.
+  function changeBody(nearby) {
+    reset();
+    nextInvite = 0;
+    for (const a of nearby) {
+      a.rainHeard = a.rainGreeting = 0;
+      if (!a.rainUntil || a.gm !== a.rainUntil) continue;
+      a.gl = '';
+      a.gw = a.gm = a.courtesyUntil = a.rainUntil = 0;
+    }
+  }
+  // The hand and canopy use the same world-space anchor. Keep the shaft
+  // vertical, with room over both heads as the walkers come together.
+  function place(p) {
+    if (!cover) return;
+    const x = actor.x + Math.cos(actor.yaw) * .12, z = actor.z - Math.sin(actor.yaw) * .12;
+    const y = actor.y + (actor.hM || 1.6) + .3;
+    canopy.x = x + ((actor.x + p.x) * .5 - x) * cover;
+    canopy.z = z + ((actor.z + p.z) * .5 - z) * cover;
+    canopy.y = y + (max(y,p.y + 2.08) + .08 - y) * cover;
+    canopy.weight = cover;
+    actor.sharedCanopy = canopy;
+  }
+  function pace(a, speed, forward) {
+    if (actor !== a || forward < .7 || forward > 2 || !canStop(a)) return speed;
+    // A familiar neighbour briefly yields room for a walker half a step back.
+    if (ease) return min(speed, max(speed * .65, forward - ease));
+    return speed + (max(speed * .65, min(speed * 1.25, forward)) - speed) * cover;
+  }
+
+  function step(a, p, dx, dz, now, dt) {
+    if (actor !== a) reset();
+    if (!a || !a._walk || !a.npc?.uuid || !(a.npc.age >= 19) || !sameLevel(a,p) || !canStop(a) ||
+        a.ab || a.sit || a.st || a._escort || a.cmp || a._cp || a._rd || a.hl || a.wv > 0 ||
+        a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.bkT > now - 7 || a.activity === 'dog_walk') return reset();
+    const x = p.x - a.x, z = p.z - a.z;
+    const ax = a.x - a._walk.x, az = a.z - a._walk.z;
+    const stride = sqrt(ax * ax + az * az), move = sqrt(dx * dx + dz * dz);
+    const gap2 = x * x + z * z;
+    if (gap2 > 2.4 ** 2 || !paved(a.x,a.z) || !paved(p.x,p.z) || move > 2.3 * dt || stride > 2.3 * dt) return reset();
+    // No distance for pausing, bumping into someone, following behind, or
+    // walking the other way. Allow a brief hesitation at a path vertex.
+    if (stride < .45 * dt || move < .45 * dt) {
+      if (now - lastStep > .3 || gap2 > 1.35 ** 2) reset();
+      return;
+    }
+    const forward = (ax * dx + az * dz) / stride;
+    if (forward < .82 * move) return reset();
+    if (!actor) {
+      if (a.gm > now && a.gm !== a.rainUntil) return;
+      familiar = remembers(a.npc.uuid);
+      waitUntil = now + 2;
+      actor = a;
+    }
+    lastStep = now;
+    const across = abs(x * az - z * ax) / stride;
+    const behind = -(x * ax + z * az) / stride;
+    ease = familiar && now < waitUntil && across >= .56 && across <= 1.1 &&
+      behind > .35 && behind < 1.35 && cover < 1 ? min(.3, behind - .35) : 0;
+    const beside = across >= .56 && gap2 <= 1.28 ** 2 && abs(x * ax + z * az) <= .72 * stride;
+    const before = metres;
+    if (beside) {
+      metres += min(stride, forward);
+      cover = min(1, metres / .55);
+      if (before < 4 && metres >= 4) return 'together';
+    } else if (cover) return reset();
+    if (!before && now >= nextInvite && !(a.gm > now)) {
+      nextInvite = now + 14;
+      return 'invite';
+    }
+  }
+  function partner(nearest, people) {
+    return cover && people.includes(actor) ? actor : nearest;
+  }
+  return { step, pace, place, reset, changeBody, partner, get actor() { return actor; }, get cover() { return cover; } };
+}
+
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,
 // 횡단 중인 시민은 신호가 바뀌어도 길 한가운데에서 다시 서지 않는다.
 // gates[i]는 꼭짓점 i로 향할 때 검사할 신호 중심과 횡단 방향이다.

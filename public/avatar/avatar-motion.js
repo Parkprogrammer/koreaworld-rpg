@@ -179,6 +179,28 @@ export function createMotion(THREE, opt = {}) {
     if (_ax.lengthSq() > 1e-6) rotW(wrist, _ax.normalize(), _d.angleTo(target) * weight);
   };
 
+  // Reach for the shared umbrella with the nearer arm. Solve the elbow
+  // triangle in world space so the walk clip can keep swinging the other arm.
+  function holdUmbrella(ins, canopy) {
+    const [left,right,el,er] = ins.pb, wl = ins.pb[12], wr = ins.pb[13];
+    if (!left || !right || !el || !er || !wl || !wr) return;
+    const { start, dir, bend } = ins.rainArm ||= {start:V3(), dir:V3(), bend:V3()};
+    const goal = _tg.set(canopy.x, canopy.y - .77, canopy.z);
+    const useLeft = left.getWorldPosition(_p1).distanceToSquared(goal) < right.getWorldPosition(_p2).distanceToSquared(goal);
+    const upper = useLeft ? left : right, elbow = useLeft ? el : er, wrist = useLeft ? wl : wr;
+    upper.getWorldPosition(start);
+    const hi = elbow.getWorldPosition(_p1).distanceTo(start), lo = wrist.getWorldPosition(_p2).distanceTo(_p1);
+    const d = dir.subVectors(goal,start).length();
+    if (d < .001) return;
+    dir.multiplyScalar(1 / d);
+    const along = Mn(hi, Mx(-hi, (hi * hi - lo * lo + d * d) / (2 * d)));
+    bend.copy(_Fw).multiplyScalar(-.6).sub(_Up);
+    bend.addScaledVector(dir,-bend.dot(dir)).normalize();
+    bend.multiplyScalar(Math.sqrt(Mx(0,hi * hi - along * along))).addScaledVector(dir,along).add(start);
+    aimHand(upper,elbow,bend,canopy.weight);
+    aimHand(elbow,wrist,goal,canopy.weight);
+  }
+
   function overlay(ins, citizen) {
     const [aL, aR, fL, fR, uL, uR, lL, lR, to, hd, ftL, ftR, wL, wR] = ins.pb;
     for (const f of [ftL, ftR]) if (f) f.matrixAutoUpdate = true;
@@ -235,6 +257,7 @@ export function createMotion(THREE, opt = {}) {
       _ax.crossVectors(_d, _tg); if (_ax.lengthSq() < 1e-4) _ax.crossVectors(_d, _Up);
       if (_ax.lengthSq() > 1e-6) rotW(l, _ax.normalize(), Mn(e, _d.angleTo(_tg)));
     });
+    if (citizen?.sharedCanopy) holdUmbrella(ins,citizen.sharedCanopy);
     if (mo.fid?.k === 'phone' && wL && mo.idleW > .05) {
       const t = mo.fid.t, lift = sm(t * 4) * sm((FIDS.phone[0] - t) * 4) * mo.idleW;
       if (lift > .01) {
