@@ -20,8 +20,9 @@ assert.match(ph, /aqGrade \? esc\(J\.aqG\[aqGrade\(L\.pm25, L\.pm10\)\]\) \+ ': 
 assert.deepEqual(J.aqG, ['좋음', '보통', '나쁨', '매우 나쁨']); for (const k of J.aqG) assert.ok(en[k], k);
 // 날씨 앱 일출, 일몰 (lib/sun-times.js, 플레이어 자리)
 assert.match(ph, /import\(\/\* @vite-ignore \*\/ U\('lib\/sun-times\.js'\)\)\.then\(m => \{ sunT = m\.sunTimes; \}/);
-assert.match(ph, /sunT\(O\.lat - P\.z \/ O\.kz, O\.lon \+ P\.x \/ O\.kx\)/);
+assert.ok(ph.includes('s = sunT(la, lo)') && ph.includes('(O.lat - P.z / O.kz, O.lon + P.x / O.kx)'), 'sun times at the player position');
 assert.equal(J.t.sunRS, '일출 {r}, 일몰 {s}'); assert.ok(en[J.t.sunRS]);
+assert.equal(J.t.sunNy, '🌅 새해 첫 해돋이: 1월 1일 {r}'); assert.ok(en[J.t.sunNy]); assert.ok(fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8').includes("md === '12-31' || md === '01-01' ? note(f('sunNy'"));
 // 자외선 지수 단계 (기상청 생활기상지수: 낮음 0~2, 보통 3~5, 높음 6~7, 매우 높음 8~10, 위험 11 이상)
 { const { uvGrade, UV_CUT } = await import('../public/lib/air-grade.js');
   assert.deepEqual(UV_CUT, [2, 5, 7, 10]);
