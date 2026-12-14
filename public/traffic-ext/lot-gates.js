@@ -33,6 +33,7 @@
 // draw call +1 only near a lot),
 // rebuilt when the lots near the player change or the ground under them does (terrain loading).
 import { poseAt, foot, sat } from './rest-stops.js';
+import { lunarEve, lunarPhase } from '../lib/kr-holidays.js';
 import { SLOT, staticSlots } from './fuel-stations.js';
 
 const { floor: Mfloor, hypot: Mhypot, min: Mmin, max: Mmax, sqrt: Msqrt, sin: Msin, cos: Mcos, atan2: Matan2 } = Math;
@@ -56,6 +57,12 @@ const rh = (a, b, c = 0) => { const s = Msin(a * 127.1 + b * 311.7 + c * 74.7) *
 export const DAWN_KINDS = [6, 4, 6, 6, 4, 6], DAWN_DWELL = [240, 600], DAWN_GAP = [40, 160], DAWN_OFF = 0.05;
 export const SHARE_DAWN = [0, 0, 0, 0.02, 0.6, 1, 1, 0.7, 0.2, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 export const dawnAt = h => { const a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return SHARE_DAWN[i] * (1 - f) + SHARE_DAWN[(i + 1) % 24] * f; };
+// 명절(추정): 설날, 추석 앞 사흘(lunarEve) 시장은 장보기로 LOT_EVE.market배, 주유소 LOT_EVE.fuel배(귀성 앞 기름 넣기); 당일(lunarPhase 2)
+// 시장은 거의 쉬어 LOT_DAY.market(새벽 물건 내림도 없음); 연휴(lunarPhase 1, 2) KTX 역은 귀성, 귀경으로 LOT_HOL.station배. 요일을 고정한 점검에선 1
+export const LOT_EVE = { market: 1.5, fuel: 1.2 }, LOT_DAY = { market: 0.1 }, LOT_HOL = { station: 1.3 };
+const LD = new Map(); let LDk = '';
+export const lotDay = (kind, t = Date.now()) => { const key = Mfloor(t / 6e4) + ':' + globalThis.__game?.weekday; if (key !== LDk) { LDk = key; LD.clear(); } if (LD.has(kind)) return LD.get(kind); const v = lotDay0(kind, t); LD.set(kind, v); return v; };
+const lotDay0 = (kind, t) => { const lp = lunarPhase(t), k = kind === 'market' || kind === 'fuel' ? kind : 'station'; return (lunarEve(t) ? LOT_EVE[k] ?? 1 : 1) * (lp === 2 ? LOT_DAY[k] ?? 1 : 1) * (lp ? LOT_HOL[k] ?? 1 : 1); };
 export const shareAt = (kind, h) => { const T = kind === 'market' ? SHARE_MK : kind === 'fuel' ? SHARE_FU : SHARE_ST, a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return T[i] * (1 - f) + T[(i + 1) % 24] * f; };
 
 // a lot from a public/data/lot-gates.json row: gate g0, aisle direction w, its left l, stalls with side and depth, kerb lanes
@@ -194,8 +201,8 @@ export function createLotGates(data, opts = {}) {
     if (lot.kind === 'market') for (let d = 0, nd = Mmin(DAWN_KINDS.length, Mfloor(lot.stalls.length / ACTORS_PER_STALL)); d < nd; d++) A0.push({ lot, lg: true, dawn: true, j: DAWN_KINDS[d], k: n + d, st: 'away', next: 0, way: null, s: 0, v: 0, L: 0, stall: null, x: 0, z: 0, yaw: 0, n: 0, show: false, im: null, i: -1, foot: null });
     const Lr = { lot, A: A0, take: new Set() };
     // steady state: parked with the chance its visits fill (dwell / (dwell + gap)), by a hash
-    const sh = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), fill = lot.through ? (FUEL_DWELL[0] + FUEL_DWELL[1]) / (FUEL_DWELL[0] + FUEL_DWELL[1] + (FUEL_GAP[0] + FUEL_GAP[1]) / sh) : (DWELL[0] + DWELL[1]) / (DWELL[0] + DWELL[1] + GAP[0] + GAP[1]);
-    const shD = dawnAt(hour), fillD = shD < DAWN_OFF ? 0 : (DAWN_DWELL[0] + DAWN_DWELL[1]) / (DAWN_DWELL[0] + DAWN_DWELL[1] + (DAWN_GAP[0] + DAWN_GAP[1]) / shD);
+    const ld = lotDay(lot.kind), sh = Mmax(SHARE_MIN, shareAt(lot.kind, hour) * ld), fill = lot.through ? (FUEL_DWELL[0] + FUEL_DWELL[1]) / (FUEL_DWELL[0] + FUEL_DWELL[1] + (FUEL_GAP[0] + FUEL_GAP[1]) / sh) : (DWELL[0] + DWELL[1]) / (DWELL[0] + DWELL[1] + GAP[0] + GAP[1]);
+    const shD = dawnAt(hour) * (lot.kind === 'market' ? Mmin(1, ld) : 1), fillD = shD < DAWN_OFF ? 0 : (DAWN_DWELL[0] + DAWN_DWELL[1]) / (DAWN_DWELL[0] + DAWN_DWELL[1] + (DAWN_GAP[0] + DAWN_GAP[1]) / shD);
     for (const a of A0) {
       const sa = a.dawn ? Mmax(SHARE_MIN, shD) : sh, fa = a.dawn ? fillD : fill * (lot.through ? 1 : Mmin(1, sh * 3));
       if (rh(lot.id % 1e6, a.k, 3) < fa && park(Lr, a, now, rh(lot.id % 1e6, a.k, 4), sa)) { a.st = 'parked'; a.show = true; stats.placed++; if (a.dawn) stats.dawnPlaced++; }
@@ -291,7 +298,7 @@ export function createLotGates(data, opts = {}) {
     // the ground under the lines changed (terrain tiles arrived): build them again, checked every 2 s
     if (lineMesh && heightAt && now - lineT > 2) { lineT = now; const gy = groundKey(); if (gy.some((y, i) => Math.abs(y - lineGY[i]) > 0.05)) buildLines(); }
     for (const Lr of lots.values()) {
-      const lot = Lr.lot, sh0 = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), f = lot.through, shD = dawnAt(hour);
+      const lot = Lr.lot, ld = lotDay(lot.kind), sh0 = Mmax(SHARE_MIN, shareAt(lot.kind, hour) * ld), f = lot.through, shD = dawnAt(hour) * (lot.kind === 'market' ? Mmin(1, ld) : 1);
       // a fuel lot traces its kerb lanes once the roads are there (every 5 s until it has them)
       if (f && (!lot.wIn && now - lot.tr > 5 || lot.short && now - lot.tr > FUEL_RETRACE)) { lot.tr = now; traceFuel(lot, ctx); }
       for (const a of Lr.A) {
