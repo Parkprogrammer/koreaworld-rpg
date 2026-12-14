@@ -19,6 +19,10 @@ const CSS = `
 #god-wish .film .thumb{flex:none;width:44px;border:2px solid #fff9ea}
 #god-wish .film .note{color:#b8d6d0;font-size:10px}
 @media(max-height:660px){#god-wish .film .pair{max-width:124px;margin:auto}}
+@media(min-width:740px) and (max-height:460px){
+  body.mb-land #god-wish .film .pair{float:left;width:41%;margin:0 8px 0 0}
+  body.mb-land #god-wish .film p{margin-top:0}
+}
 `;
 
 // 카메라를 돌리는 것만으로도 끝낼 수 있다. 큰 이동은 다른 동네로 보고 다시 찍도록 한다.

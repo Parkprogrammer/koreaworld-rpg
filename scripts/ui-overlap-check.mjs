@@ -277,13 +277,15 @@ async function checkTwoViews(p) {
   });
   await snap.tap(); await p.locator('.film [data-do="1"]').tap();
   await p.waitForFunction(() => document.querySelector('.film .note')?.textContent.includes('8'));
-  for (const [width, height] of [[390, 664], [320, 568], [568, 320], [1280, 720]]) {
+  for (const [width, height] of [[390, 664], [320, 568], [568, 320], [844, 340], [1280, 720]]) {
     await p.setViewportSize({ width, height });
     const fits = await p.evaluate(() => {
       document.body.className = innerWidth > 900 ? '' : 'mb-touch ' + (innerWidth > innerHeight ? 'mb-land' : 'mb-port');
       return [...document.querySelectorAll('#god-wish .hd,.film button,.film canvas')].every(e => {
         const r = e.getBoundingClientRect();
-        return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth;
+        const box = document.getElementById('god-wish').getBoundingClientRect();
+        return r.width > 0 && r.top >= 0 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth &&
+          r.top >= box.top && r.bottom <= box.bottom;
       });
     });
     if (!fits) throw new Error('two views clipped at ' + width);
