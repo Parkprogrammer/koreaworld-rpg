@@ -28,3 +28,7 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
   const jul = W.climWeek(Date.parse('2027-07-01T03:00Z'), 31, 37.57, 126.98); assert.ok(!jul.some(d => d.snow)); assert.ok(jul.filter(d => d.wet).length > 8);
   const ph = readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
   assert.match(ph, /if \(W\.climOn && W\.climWeek && T\.fcSim\) return simView\(W\);/); assert.ok(J.t.fcSim && J.t.fcSimSrc); console.log('clim week OK', wet); }
+// 오늘 비 시각(from, to: rainBlock 시), 휴대폰 줄
+{ const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.57, 126.98); for (const d of wk) if (d.wet) { assert.ok(d.from >= 3 && d.to > d.from && d.to - d.from <= 11); } else assert.equal(d.from, null);
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')); assert.ok(J.t.fcSimRain.includes('{s}') && J.t.fcSimSnow.includes('{e}'));
+  assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /f\(nd\[0\]\.snow \? 'fcSimSnow' : 'fcSimRain', \{ s: nd\[0\]\.from, e: nd\[0\]\.to % 24 \}\)/); console.log('clim week hours OK'); }
