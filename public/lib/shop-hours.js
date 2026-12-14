@@ -15,7 +15,8 @@ export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
 export function crowdDayMul(k, C, t = Date.now(), g = globalThis.__game?.weekday) {
   const D = C?.dayMul?.[k]; if (!Array.isArray(D)) return 1;
   const dt = dayType(t, g), w = Number.isInteger(g) ? g : kstDate(t).wd;
-  return D[dt === 'rest' ? 3 : dt === 'sat' ? 2 : w === 5 ? 1 : 0] ?? 1;
+  const ye = C.yearEnd, m = kstDate(t).m, y = ye && m === 12 && dt !== 'rest' ? ye[k] ?? 1 : 1; // 12월 송년회 철(crowd.yearEnd, 일요일과 공휴일 빼고, 추정)
+  return (D[dt === 'rest' ? 3 : dt === 'sat' ? 2 : w === 5 ? 1 : 0] ?? 1) * y;
 }
 // 설날, 추석 당일(전날, 다음 날은 아님): 동네 식당, 가게 대부분이 문을 닫는 날. openDay.lunar가 rest 위에 더 닫는다 (추정)
 export const lunarDay = (t = Date.now()) => !Number.isInteger(globalThis.__game?.weekday) && /(^|, )(설날|추석)(,|$)/.test(holidayOf(t)?.name || '');

@@ -206,5 +206,8 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   for (const [k, v] of Object.entries(C.dayMul)) if (k !== 'note') { assert.ok(C[k], 'curve for ' + k); assert.equal(v.length, 4); }
   const sp = fs.readFileSync('public/interact/shop-people.js', 'utf8'), ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
   assert.match(sp, /v \* dayMul/); assert.match(ci, /dayMul: crowdDayMul\(/);
+  const nov = Date.parse('2026-11-18T20:00:00+09:00');
+  assert.ok(Math.abs(m('pub', 3) - crowdDayMul('pub', C, nov, 3) * C.yearEnd.pub) < 1e-9, 'december year-end parties');
+  assert.equal(crowdDayMul('cafe', C, wed, 3), crowdDayMul('cafe', C, nov, 3), 'cafes unchanged in december');
   console.log('[PASS] shop crowd by day of week');
 }
