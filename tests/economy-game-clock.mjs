@@ -14,4 +14,5 @@ assert.match(src, /\* \(lunarPhase\(\) === 2 \? LUNAR_DAY\[id\] \?\? 1 : 1\)/); 
 { const J = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8')).crowd;
   assert.match(src, new RegExp('BOK_BUSY = \\{ FOOD: ' + J.bok.food + ' \\}')); assert.match(src, new RegExp('YEAR_END_BUSY = \\{ FOOD: ' + J.yearEnd.meat + ', ARTS: ' + J.yearEnd.kara + ' \\}'));
   assert.match(src, /\* seasonBusy\(id, h, rest\) \*/); }
+assert.match(src, /const f = dayF\(day, g, id\) \* dm\(id\);/); /* 날마다 상권 소식도 토요일, 명절 배율 */
 console.log('[PASS] economy-game-clock');

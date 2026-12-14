@@ -90,9 +90,10 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   const SHOP = B.sectors.map((id, s) => (B.shopSector[s] ? id : null)).filter(Boolean);
   const dayF = (day, g, id) => 1 + 0.07 * C.gauss('day', day, g, id) + 0.03 * C.gauss('day', day, id);
   function dailyNews() {
-    const { day, rest } = kstNow(); if (sv.newsDay === day) return; sv.newsDay = day; save();
+    const { day } = kstNow(); if (sv.newsDay === day) return; sv.newsDay = day; save();
+    const dt = dayType(), lp = lunarPhase() === 2, dm = id => (dt === 'rest' ? WEEKEND[id] : dt === 'sat' ? SAT[id] : 1) * (lp ? LUNAR_DAY[id] : 1); /* 가게 붐빔(busy)과 같은 요일, 명절 배율 */
     let best = null;
-    for (let g = 0; g < B.gus.length; g++) for (const id of ['FOOD', 'TRADE', 'ARTS', 'PERS']) { const f = dayF(day, g, id) * (rest ? WEEKEND[id] : 1); if (!best || Math.abs(f - 1) > Math.abs(best[2] - 1)) best = [g, id, f]; }
+    for (let g = 0; g < B.gus.length; g++) for (const id of ['FOOD', 'TRADE', 'ARTS', 'PERS']) { const f = dayF(day, g, id) * dm(id); if (!best || Math.abs(f - 1) > Math.abs(best[2] - 1)) best = [g, id, f]; }
     if (!best) return;
     const [g, id, f] = best, v = (f - 1) * 100;
     emit({ id: `d${day}-${g}-${id}`, week: wk, t: Date.now(), type: 'crowd', gu: B.gus[g], guName: B.guNames[g], sector: B.short[SX[id]], value: R(v * 10) / 10, text: `오늘 ${B.guNames[g]} ${B.short[SX[id]]} 상권 손님이 평소보다 ${Math.abs(v).toFixed(0)}% ${v > 0 ? '많습니다' : '적습니다'}.` });
