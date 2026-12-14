@@ -171,3 +171,10 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const cnt = {}; for (let d = 1; d <= 31; d++) for (const e of kv('2027-05-' + String(d).padStart(2, '0') + 'T12:00').filter(e => /^uni:/.test(e.id))) cnt[e.id.split(':')[1]] = (cnt[e.id.split(':')[1]] || 0) + 1;
   assert.equal(Object.keys(cnt).length, KR.uni.st.length); for (const v of Object.values(cnt)) assert.equal(v, KR.uni.len);
   assert.equal(kv('2027-05-08T12:00').filter(e => /^uni:/.test(e.id)).length, 0); assert.equal(kv('2027-06-01T12:00').filter(e => /^uni:/.test(e.id)).length, 0); console.log('uni fests OK', JSON.stringify(cnt).length); }
+// 바깥 축제 비: 평년 날씨 모형이 행사 시간에 비를 내면 인파, 정체 FEST_WET 몫(취소는 아님)
+{ const U = s => kv(s).filter(e => /^uni:/.test(e.id)), day = '2027-05-' + [...Array(20)].map((_, i) => String(10 + i)).find(d => U('2027-05-' + d + 'T12:00').length) + 'T12:00';
+  const dry = U(day); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 18, to: 22 }] } }; const wet = U(day);
+  globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 2, to: 6 }] } }; const morn = U(day); delete globalThis.__game;
+  assert.ok(dry.length && wet.every((e, i) => e.wet && e.crowd < dry[i].crowd && e.crowd > 1 && !e.ro), 'rain thins the crowd'); assert.ok(morn.every((e, i) => !e.wet && e.crowd === dry[i].crowd), 'rain before the fest: no change');
+  globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const jw = kv('2027-03-28T12:00').filter(e => /jinhae/.test(e.id)); delete globalThis.__game;
+  const jd = kv('2027-03-28T12:00').filter(e => /jinhae/.test(e.id)); assert.ok(jw.length && jw[0].crowd < jd[0].crowd && jw[0].wet); console.log('wet fests OK', dry[0].crowd, wet[0].crowd); }

@@ -154,8 +154,11 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
 // 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈은 하루 5 cm 이상(대설주의보 기준, 관측소 눈 깊이 배율 곱한 모형 cm). 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
 export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && (d.cm ?? d.mm * 5) >= 5 : null;
 // 얼음 축제를 여는 지난 이레 평균 기온 문턱(도, 추정: 지난 이레가 영상이면 얼음이 녹아 사람 무게를 견디는 두께를 잃음)
+export const FEST_WET = .5;
 export const ICE_FEST_C = 0; /* 모형에서 1월 축제 날의 약 9%가 미뤄짐 */
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
+  /* 바깥 축제(지역 축제, 대학 축제): 평년 날씨 모형(climWeek)에서 그 자리 그날 행사 시간에 비나 눈이 오면 인파, 정체가 FEST_WET 몫으로(추정) */
+  const CWf = globalThis.__game?.weather?.climWeek, wetK = (la, lo, h0, h1) => { const d = CWf ? CWf(at(12), 1, la, lo, NaN)[0] : null; return d?.wet && d.from < h1 && d.to > h0 ? FEST_WET : 1; }, festC = (c, k) => c == null ? c : 1 + (c - 1) * k;
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;
     if (f.bloom && bloomAt(K.t0 + 12 * H, f.at[0], f.at[1]) < .5) continue; /* 벚꽃 축제: 그 위도 평년 벚꽃이 반 넘게 핀 날만(lib/tree-season, 추정) */
@@ -163,7 +166,8 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
       if (wk?.length && wk.reduce((a, d) => a + (d.hi + d.lo) / 2, 0) / wk.length > ICE_FEST_C) { const tx = KR.t.festIce; add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: tx[0], n: fmt(tx[1], { m: f.n }), b: tx[2], s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, p: 1, sd: f.sd, ro: 1, minor: 1 }); continue; } }
     if (f.dow && !f.dow.includes(K.dow)) continue;
     if (f.nth && !(String(K.m).padStart(2, '0') === f.nth[1] && floor((K.d - 1) / 7) + 1 === f.nth[0])) continue;
-    add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: f.crowd, jam: f.jam, p: 2, sd: f.sd, ...(f.fk ? { fk: f.fk } : {}) }); /* fk: 시민 글 묶음(phone-feed n[fk]) */
+    const wk = wetK(f.at[0], f.at[1], f.h[0], f.h[1]);
+    add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: festC(f.crowd, wk), jam: f.jam == null ? f.jam : f.jam * wk, p: 2, sd: f.sd, ...(wk < 1 ? { wet: 1 } : {}), ...(f.fk ? { fk: f.fk } : {}) }); /* fk: 시민 글 묶음(phone-feed n[fk]) */
   }
   const M = KR.mkt;
   for (const [nm, sd, la, lo, ds] of KR.o5) if (ds.includes(K.d % 10)) add({ k: 'mkt', id: 'o5:' + nm + ':' + K.key, e: M.e, n: fmt(M.n, { m: nm }), b: M.b, s: at(M.h[0]), t: at(M.h[1]), ...pt(la, lo), r: M.r, crowd: M.crowd + (hOff != null && hOff < 0 ? .4 : 0), p: 1, minor: 1, sd });
@@ -185,7 +189,7 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
       add({ k: 'hall', id: 'hall:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1), t: at(h0 + 3), ...pt(la, lo), r: 450, crowd: 1.7, jam: .2, p: 1, sd }); } } }
   { const U = KR.uni, T0 = KR.t?.uni; if (U && T0 && K.md >= U.win[0] && K.md <= U.win[1]) { /* 봄 대학 축제(추정): 학교마다 창 안 날짜 해시로 시작, U.len일 */
     const w0 = Date.UTC(K.y, +U.win[0].slice(0, 2) - 1, +U.win[0].slice(2)), span = round((Date.UTC(K.y, +U.win[1].slice(0, 2) - 1, +U.win[1].slice(2)) - w0) / 864e5) + 1 - U.len, di = round((Date.UTC(K.y, K.m - 1, K.d) - w0) / 864e5);
-    for (const [nm, sd, la, lo] of U.st) { const s0 = hs(K.y + ':uni:' + nm) % (span + 1); if (di >= s0 && di < s0 + U.len) add({ k: 'fest', fk: 'uni', id: 'uni:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm }), s: at(16), t: at(23.5), ...pt(la, lo), r: 500, crowd: 2.3, jam: .3, p: 1, sd }); } } }
+    for (const [nm, sd, la, lo] of U.st) { const s0 = hs(K.y + ':uni:' + nm) % (span + 1); if (di >= s0 && di < s0 + U.len) { const wk = wetK(la, lo, 16, 23.5); add({ k: 'fest', fk: 'uni', id: 'uni:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm }), s: at(16), t: at(23.5), ...pt(la, lo), r: 500, crowd: festC(2.3, wk), jam: .3 * wk, p: 1, sd, ...(wk < 1 ? { wet: 1 } : {}) }); } } } }
   { const Bc = KR.beach, T0 = KR.t?.beach, TR = KR.t?.beachRain; if (Bc && T0 && K.md >= Bc.season[0] && K.md <= Bc.season[1]) { /* 해수욕장 개장 기간(추정): 쉬는 날 붐빔과 길 막힘, 평일 작게, 평년 날씨 모형에서 낮에 비면 한산 */
     const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H), CWs = globalThis.__game?.weather?.climWeek;
     for (const [nm, sd, la, lo] of Bc.st) { const d = CWs ? CWs(at(12), 1, la, lo, NaN)[0] : null, wet = !!d?.wet && d.from < 17 && d.to > 10;
