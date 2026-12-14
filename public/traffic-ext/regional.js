@@ -680,11 +680,16 @@ export const WET_SPEED = { rain: 0.8, snow: 0.8 };
 // 마르는 데 걸리는 시간 자료 없음). 노면 결빙: 그 비가 ICE_AFTER_H 안에 내렸고 지금 실제 기온(tempLive)이 0도 이하면 젖은 길이 언다고 보고
 // 50/100(추정: 노면 온도 자료 없음, 기온으로 대신). 쌓인 눈은 내리는 중일 때만(도로는 제설하므로 맑은 날 들판 적설은 안 씀)
 export const HARD_SPEED = { k: 0.5, visM: 100, snowM: 0.02 }, WET_AFTER_H = 1, ICE_AFTER_H = 3;
-export const wetSpeed = (mode, live = null) => {
+// 안개: 법정 50/100(가시거리 100 m 이내) 밖에서도 운전자는 스스로 줄임. 자유로 안개일 측정(김솔람, 임성한 2017, 한국ITS학회논문지
+//   16권 4호): 가시거리 500~1,000 m 약 4%, 100~200 m 5~15% 감속. FOG_SPEED [가시거리 m, 배율]; 가시거리를 모르는 짙은 안개(평년 날씨 새벽 안개,
+//   실황 코드 45, 48에 가시거리 없음)는 100~200 m 값(추정)
+export const FOG_SPEED = [[200, .9], [1000, .96]], FOG_UNKNOWN = .9;
+export const fogSpeed = (visM, foggy = false) => { if (visM != null) { for (const [v, k] of FOG_SPEED) if (visM < v) return k; return 1; } return foggy ? FOG_UNKNOWN : 1; };
+export const wetSpeed = (mode, live = null, foggy = false) => {
   if (live && (live.visM != null && live.visM < HARD_SPEED.visM || mode === 'snow' && live.snowDepthM >= HARD_SPEED.snowM)) return HARD_SPEED.k;
   const dh = live?.dryH, rained = dh != null && dh >= 0;
   if (rained && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= 0) return HARD_SPEED.k;
-  return WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1);
+  return Math.min(WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1), fogSpeed(live?.visM ?? null, foggy));
 };
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
