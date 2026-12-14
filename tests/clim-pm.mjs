@@ -3,7 +3,7 @@
 // 평년 날씨(climOn)면 자전거(ridePm), 시민 마음(psyche dust), 바깥 모임(airGrade)이 이 값을 본다.
 // Run: node tests/clim-pm.mjs
 import assert from 'node:assert/strict';
-import { climPm, climDust, PM_MONTH } from '../public/app-ext/weather.js';
+import { climPm, climDust, climPmBad, climateMode, RAIN_DAYS, PM_MONTH } from '../public/app-ext/weather.js';
 import { ridePm } from '../public/traffic-ext/cyclists.js';
 import { airGrade } from '../public/npc/npc-places.js';
 
@@ -19,6 +19,9 @@ assert.ok(climPm(t, 37.57, true).pm25 < climPm(t, 37.57).pm25, 'rain washes');
 assert.equal(climPm(t, 37.57).pm25, climPm(t + 3600e3, 37.57).pm25, 'same day');
 let dd = null; for (let d = 0; d < 400 && !dd; d++) { const u = Date.parse('2027-03-01T12:00:00+09:00') + d * 864e5; if (climDust(u)) dd = u; }
 assert.ok(dd && climPm(dd, 37.57).pm10 >= 160, 'yellow dust PM10');
+// 나쁨 날은 평년 날씨 하늘도 뿌옇게(haze): 비가 안 오는 시각에만
+{ let hz = 0, bd = 0; for (let d = 0; d < 365 * 3; d++) { const u = Date.parse('2027-01-01T13:00:00+09:00') + d * 864e5; if (!climPmBad(u)) continue; bd++; if (climateMode(u, 10, RAIN_DAYS) === 'haze') hz++; else assert.notEqual(climateMode(u, 10, RAIN_DAYS), 'clear', 'bad air day is not clear'); }
+  assert.ok(bd > 10 && hz / bd > .7, `haze on bad days ${hz}/${bd}`); }
 // 쓰는 쪽: 평년 날씨면 값을 봄, 고른 날씨(둘 다 아님)면 그대로
 const W = on => ({ ...on, liveData: { pm25: 50, pm10: 90 } });
 assert.ok(ridePm(W({ climOn: true })) < 1); assert.equal(ridePm(W({})), 1);

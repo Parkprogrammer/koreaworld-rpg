@@ -68,6 +68,8 @@ export function climPm(t = Date.now(), la = 37.57, wet = false) {
   const pm25 = Math.round(PM_MONTH[m] * Math.exp(PM_SD * z - PM_SD * PM_SD / 2) * PM_LAT(la) * (wet ? PM_WET : 1));
   return { pm25, pm10: Math.max(Math.round(pm25 * PM10_K), climDust(t) && !wet ? PM_DUST10 : 0) };
 }
+// 평년 날씨의 미세먼지 나쁨 날(마른 날 PM2.5 36 이상, 환경부 등급): 하늘이 뿌옇게(haze, 흰 박무; 누런 하늘은 황사 날만)
+export const climPmBad = (t = Date.now(), la = 37.57) => climPm(t, la).pm25 >= 36; /* DUST_BAD.pm25와 같음(그 표는 아래에 있어 모듈 시작 때 못 씀) */
 // 위도, 경도에서 가장 가까운 관측소의 월별 강수일수 표
 export function climMm(la = 37.57, lo = 126.97) { const d = climDays(la, lo); return CLIM_ST.find(c => c[3] === d)?.[4] || RAIN_MM; } /* climDays와 같은 관측소의 월 강수량 */
 export function climDays(la = 37.57, lo = 126.97) {
@@ -145,7 +147,7 @@ export function wetAt(t = Date.now(), DAYS = RAIN_DAYS) { const h = ((t + 9 * 36
 export function climateMode(t = Date.now(), tNorm = 10, DAYS = RAIN_DAYS) {
   const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1];
   const wet = wetAt(t, DAYS);
-  return wet ? (tNorm < snowT(DAYS) ? 'snow' : 'rain') : tNorm < flurryT(DAYS) && on(flurryBlock(t, DAYS), h) ? 'snow' : climDust(t) || climFog(t, DAYS) ? 'haze' : 'clear'; /* 안개도 haze(짙은 안개 표시는 climTick이 climFog로) */
+  return wet ? (tNorm < snowT(DAYS) ? 'snow' : 'rain') : tNorm < flurryT(DAYS) && on(flurryBlock(t, DAYS), h) ? 'snow' : climDust(t) || climFog(t, DAYS) || climPmBad(t, stLat(DAYS)) ? 'haze' : 'clear'; /* 안개, 미세먼지 나쁨도 haze(짙은 안개 표시는 climTick이 climFog로) */
 }
 // 평년 날씨 구름(%): 비, 눈 덩어리 3시간 앞부터 짙어지고(40 -> 95%) 그친 뒤 2시간 동안 걷힘(90 -> 40%). 그 밖은 null(맑음). 모양은 추정
 export function climCloud(t = Date.now(), DAYS = RAIN_DAYS) {
@@ -586,7 +588,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
     get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, /* 하늘 말(맑음일 때 구름 양으로, 기상청 하늘상태: 0~5할 맑음, 6~8할 구름많음, 9~10할 흐림). 실황은 cloud_cover, 평년 날씨는 climSkyCloud(추정) */ get skyLabel() { if (mode === 'haze' && foggy) return SKY_LABELS.fog; /* 짙은 안개(실황 코드 45, 48 또는 평년 새벽 안개) */ if (mode !== 'clear') return WEATHER_LABELS[mode]; const c = autoMode !== null && mode === autoMode ? liveData.cloudPct : climOn ? climSkyCloud(Date.now(), climDays(hereLL[0], hereLL[1]), hereLL[0], hereLL[1]) : null; return c >= 85 ? SKY_LABELS.ovc : c > 55 ? SKY_LABELS.mc : WEATHER_LABELS.clear; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
-    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData) || climOn && mode === 'haze'; }, get flash() { return flash; },
+    get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData) || climOn && mode === 'haze' && climDust(); }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
     // 실황 체감이 없으면(오프라인 평년 기온이나 체감 값 빠짐) 기상청 겨울철 체감온도 식(JAG/TI): 기온 10도 이하, 바람 4.8 km/h 이상일 때만
     get feelsC() { const L = liveData; if (L.live && L.feelsLive != null && L.tempLive != null) return L.tempC + (L.feelsLive - L.tempLive); const now = Date.now(), mo = new Date(now + 9 * 36e5).getUTCMonth(); return mo >= 4 && mo <= 8 ? Math.round(heatFeel(L.tempC, climRH(now, globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1])) * 10) / 10 : windChill(L.tempC, L.windSpeedMs); }, /* 실황 없으면 여름엔 평년 습도로 기상청 여름 체감, 겨울엔 바람 체감 */
