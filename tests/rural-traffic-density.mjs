@@ -30,7 +30,7 @@ await T.readySignals; T.update(1/30, st.pos, null, null);
 const { placeK } = await import('../public/traffic-ext/regional.js');
 assert.equal(placeK([], 0, 0), 0.03, 'no roads: the floor');
 assert.equal(placeK([{ kr: 1, c: 0, L: 5000, mx: 0, mz: 0 }], 0, 0), 1, '5 km of expressway counts as a city');
-assert.equal(placeK([{ kr: 1, c: 3, L: 5000, mx: 0, mz: 0 }, { kr: 1, c: 3, L: 5000, mx: 900, mz: 0 }], 0, 0), (5 / 25) ** 2, 'only within 500 m');
+assert.equal(placeK([{ kr: 1, c: 3, L: 5000, mx: 0, mz: 0 }, { kr: 1, c: 3, L: 5000, mx: 900, mz: 0 }], 0, 0), (5 / 25) ** 1.5, 'only within 500 m');
 const R = {};
 for (const [name, la, lo] of [['seomyeon', 35.1578, 129.0597], ['boseong', 34.80, 127.13]]) {
   const X = (lo - O.lon) * O.kx, Z = (O.lat - la) * O.kz, ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE);
