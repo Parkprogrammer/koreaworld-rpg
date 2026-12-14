@@ -629,6 +629,18 @@ export const pickY = (b, y, c = Infinity) => {
   return dy <= 1.4 ? (db <= 1.4 ? Mx(b, y) : y) : db <= 1.4 ? b : dy < db + (y > b ? .3001 : -.3) ? y : b;
 };
 
+// Use actual footprints, including those that cross a chunk boundary.
+function* chunkBounds(list, sliced) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let i = 0; i < list.length; i++) {
+    const b = list[i];
+    x0 = Mn(x0, b.x0); x1 = Mx(x1, b.x1);
+    z0 = Mn(z0, b.z0); z1 = Mx(z1, b.z1);
+    if (sliced && (i & 127) === 127) yield;
+  }
+  return { n: list.length, f: list[0], l: list[list.length - 1], x0, z0, x1, z1 };
+}
+
 export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
@@ -637,17 +649,9 @@ export class ChunkCollider {
     this._l = []; this._bg = new WeakMap(); this._h = { nx: 0, nz: 0, b: null }; this.extra = []; this.propObstacles = null; this.lastRoof = null;
   }
   _nk(k) { const c = k.indexOf(','); return cKey(+k.slice(0, c), +k.slice(c + 1)); }
-  setChunk(key, list) {
+  setChunk(key, list, bounds) {
     const nk = this._nk(key);
-    // 실제 외곽을 쓴다. 청크 경계를 넘는 건물도 반대편에서 충돌해야 한다.
-    if (list?.length >= 48) {
-      let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-      for (const b of list) {
-        x0 = Mn(x0, b.x0); x1 = Mx(x1, b.x1);
-        z0 = Mn(z0, b.z0); z1 = Mx(z1, b.z1);
-      }
-      this._bg.set(list, { n: list.length, f: list[0], l: list[list.length - 1], x0, z0, x1, z1 });
-    }
+    if (list?.length >= 48) this._bg.set(list, bounds || chunkBounds(list, false).next().value);
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
   setRoad(key, pk, roads) {
@@ -1251,6 +1255,10 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       if (sliced && sp) yield;
       yield* add('road', mats.road, 0, sn);
       if (sliced && built.road) yield;
+      if (sliced && near && built.coll?.length >= 48) {
+        built.bounds = yield* chunkBounds(built.coll, true);
+        yield;
+      }
       if (built.trees0Mats || built.trees1Mats) {
         const tk = (built.tx * 31 + built.tz * 17) & 1 ? 'gink' : 'zelk';
         for (let [sl, m, arr, rs] of [['pineC', mats.tree0, built.trees0Mats, sh], ['pineT', mats.trunk, built.trees0Mats, false], [tk + 'C', mats.tree1, built.trees1Mats, sh], [tk + 'T', mats.trunk, built.trees1Mats, false]]) {
@@ -1414,7 +1422,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     if (defD) pDets++;
     loaded.set(k, { key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
-    hlod?.setChunkMasked(m.tx, m.tz, true); collider.setChunk(k, lod === 'near' ? b.coll || [] : null); collider.setRoad(k, b.road, b.roadSegs);
+    hlod?.setChunkMasked(m.tx, m.tz, true); collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs);
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;
@@ -1461,7 +1469,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const fast = budget > 0 && isFast(), canS = (budget <= 0 || (lSpd <= 28 && lAlt <= 160)) && signQ.size > 0, canD = !fast && pDets > 0;
     if (!cmtQ.length && !canS && !canD && !pDisp.length) { P[0] = lCmt = 0; return 0; }
     const t0 = performance.now(); let cmt = 0, sw = false, sa = false, nearC = false, fB = 0, preparing = false;
-    const deadline = budget > 0 ? t0 + budget * .65 : Infinity;
+    // Leave time for the last slice, scene swap, road index and eviction on a fast approach.
+    const deadline = budget > 0 ? t0 + budget * (fast ? .25 : .65) : Infinity;
     while (cmtQ.length) {
       if (cmt > 0 && budget > 0 && (nearC || fast || performance.now() - t0 >= budget * .32)) break;
       let bi = 0, bs = Infinity;
