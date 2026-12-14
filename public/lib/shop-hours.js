@@ -9,8 +9,10 @@ import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony, summerP
 //   7/25~8/10)에는 S.summer 배(서울시 2018 휴가 절정 주 보조간선 26.5, 주간선 30.6 km/h, 9월 보통 주 23.3, 25.7의 비 1.165). 택시(개찰구, 휴대폰)가 같이 씀
 //   평일 가운데 월요일 아침 7~9시는 S.monAm 배, 명절 연휴 앞 평일(lunarEve)은 하루 내내 S.lunEve 배(서울시 2014 통행속도: 월 아침 24.9, 화~금 26.3~26.8 km/h;
 //   2014 추석 연휴 앞 금요일 22.1, 한 해 평균 25.7 km/h, 내손안에서울). __game.weekday로 요일을 정하면 그 요일로
+//   금요일은 S.fri [낮, 17~20시] 배, 토요일과 일요일(공휴일) S.wkEnd [토, 일] 배, 달마다 S.month 배(서울시 2016 통행속도: 금 23.1, 월~금 평균 23.54;
+//   금 17~19시 19.3, 평일 평균 20.26; 토 24.1, 일 27.3; 1월 25.1 가장 빠르고 11월 23.6 가장 느림, 한 해 24.2 km/h)
 export function roadKmh(S, h, t = Date.now()) { if (!S) return 22; const dt = dayType(t), g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd; let v = dt !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
-  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
+  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
   const w = Number.isInteger(g) ? g : kstDate(t).wd;
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';

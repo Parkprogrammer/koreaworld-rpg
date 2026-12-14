@@ -13,10 +13,10 @@ const T0 = Date.parse('2027-03-10T03:00Z'), at = wd => { globalThis.__game = { w
 assert.equal(at(3)(19), 19.9, '평일 퇴근');
 assert.equal(at(3)(8), 22.8, '평일 출근');
 assert.equal(at(3)(14), 22.0, '평일 낮');
-assert.equal(at(0)(19), 24.1, '일요일');
-assert.equal(at(6)(8), 24.1, '토요일');
+assert.equal(at(0)(19), 25.5, '일요일(24.1 x 1.06)');
+assert.equal(at(6)(8), 22.7, '토요일(24.1 x 0.94)');
 // 여름 휴가 절정(7/25~8/10)엔 시내 도로가 빠름(서울시 2018, 1.165배)
-globalThis.__game = { weekday: 3 }; assert.equal(S.summer, 1.165); assert.equal(roadKmh(S, 14, Date.parse('2027-08-02T03:00Z')), 25.6); assert.equal(roadKmh(S, 14, Date.parse('2027-08-20T03:00Z')), 22);
+globalThis.__game = { weekday: 3 }; assert.equal(S.summer, 1.165); assert.equal(roadKmh(S, 14, Date.parse('2027-08-02T03:00Z')), Math.round(22 * 1.165 * S.month[7] * 10) / 10); assert.equal(roadKmh(S, 14, Date.parse('2027-08-19T03:00Z')), Math.round(22 * S.month[7] * 10) / 10);
 // 걸리는 시간에 쓰임: 10 km 평일 퇴근 34분, 일요일 29분
 assert.match(src, /const t = Math\.round\(4 \+ m \/ 1e3 \/ taxiKmh\(h\) \* 60\);/);
 const t = (k, m = 1e4) => Math.round(4 + m / 1e3 / k * 60);
@@ -32,4 +32,7 @@ console.log('taxi-speed OK');
 // 월요일 아침은 더 느림(0.94), 명절 연휴 앞 평일은 하루 내내 0.86 (서울시 2014)
 { globalThis.__game = {}; const mon = Date.parse('2027-03-08T00:00Z'), tue = Date.parse('2027-03-09T00:00Z');
   assert.equal(roadKmh(S, 8, mon), Math.round(22.8 * .94 * 10) / 10); assert.equal(roadKmh(S, 8, tue), 22.8); assert.equal(roadKmh(S, 14, mon), 22);
-  const eve = Date.parse('2027-09-13T03:00Z'); /* 2027 추석 9/15, 연휴 9/14~16: 9/13 월요일은 연휴 앞 평일 */ assert.equal(roadKmh(S, 14, eve), Math.round(22 * .86 * 10) / 10); console.log('mon/eve speed OK'); }
+  const eve = Date.parse('2027-09-13T03:00Z'); /* 2027 추석 9/15, 연휴 9/14~16: 9/13 월요일은 연휴 앞 평일 */ assert.equal(roadKmh(S, 14, eve), Math.round(22 * .86 * S.month[8] * 10) / 10); console.log('mon/eve speed OK'); }
+// 금요일(낮 0.98, 17~20시 0.95), 달마다(1월 빠르고 11월 느림), 서울시 2016
+{ globalThis.__game = {}; const fri = Date.parse('2027-03-12T03:00Z'); assert.equal(roadKmh(S, 14, fri), Math.round(22 * .98 * 10) / 10); assert.equal(roadKmh(S, 19, fri), Math.round(19.9 * .95 * 10) / 10);
+  assert.ok(roadKmh(S, 14, Date.parse('2027-01-13T03:00Z')) > roadKmh(S, 14, Date.parse('2027-11-10T03:00Z'))); assert.equal(S.month.length, 12); console.log('fri/month speed OK'); }
