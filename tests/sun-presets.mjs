@@ -31,5 +31,5 @@ assert.ok(moonFraction(new Date('2026-12-09T05:52:00Z')) < .02 && moonFraction(n
 const fm = nightMoon(...SEOUL, t('2026-12-24')), nm = nightMoon(...SEOUL, t('2026-12-09'));
 assert.ok(fm.up && fm.k > .95 && fm.lightPhi >= 20 && fm.lightPhi <= 78, 'full moon up and bright');
 assert.equal(nm.k, .4); assert.equal(nightMoon(NaN, 127), null);
-assert.match(env, /nightMoon\(ll\[0\], ll\[1\]\)/); assert.match(env, /if \(p\.moonK\) sun\.intensity \*= p\.moonK;/); assert.match(env, /d2r\(p\.lightTheta \?\? p\.theta\)/);
+assert.match(env, /nightMoon\(ll\[0\], ll\[1\], Date\.now\(\), globalThis\.__game\?\.clockH\?\.\(\)\)/); assert.match(env, /if \(p\.moonK\) sun\.intensity \*= p\.moonK;/); assert.match(env, /d2r\(p\.lightTheta \?\? p\.theta\)/);
 console.log('[PASS] sun presets follow the real sun by date and latitude');

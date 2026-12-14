@@ -72,9 +72,11 @@ export function moonFraction(date) {
   return (1 + Math.cos(inc)) / 2;
 }
 // 밤 프리셋(20:12, regional.js TOD_HOUR와 같은 시각)의 달빛: 달이 떠 있으면 그 방향(고도 12~70도로 묶음), 밝기 k = 0.4 + 0.6 x 밝은 비율. 달이 지평선 아래면 프리셋 방향에 0.4
-export function nightMoon(lat, lon, t = Date.now()) {
+//   h를 주면 그 시각(게임 시계)의 달. 0~6시는 그 밤이 시작된 날 저녁에 이어지는 새벽으로 봄(다음 날 h시)
+export function nightMoon(lat, lon, t = Date.now(), h = 20.2) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  const at = atKst(t, 20.2), m = moonPosition(at, lat, lon), f = moonFraction(at), up = m.alt > 3;
+  if (!Number.isFinite(h)) h = 20.2;
+  const at = atKst(t, h < 6 && (t + 9 * 36e5) % 864e5 >= 12 * 36e5 ? h + 24 : h), m = moonPosition(at, lat, lon), f = moonFraction(at), up = m.alt > 3;
   return { up, alt: m.alt, az: m.az, frac: f, k: +(up ? .4 + .6 * f : .4).toFixed(3),
     lightPhi: up ? +(90 - Math.min(70, Math.max(12, m.alt))).toFixed(2) : null, theta: up ? +(((180 - m.az) % 360 + 360) % 360).toFixed(2) : null };
 }

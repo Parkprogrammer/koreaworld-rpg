@@ -103,7 +103,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 오늘 날짜와 플레이어 위치의 실제 해 방향 (src/sun-pos.js). 위치를 모르면 프리셋 값
     let ll = null; try { ll = here?.(); } catch { /* 아직 위치 없음 */ }
     // 밤에는 오늘 20:12의 달(src/sun-pos.js nightMoon): 떠 있으면 달빛이 그 방향에서, 밝기는 달의 밝은 비율 따라(그믐 0.4, 보름 1)
-    const rs = ll && presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1]) : null;
+    const rs = ll && presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
     const p = rs ? { ...p0, phi: rs.phi, theta: rs.theta } : mn ? { ...p0, lightPhi: mn.lightPhi ?? p0.lightPhi, lightTheta: mn.theta ?? p0.theta, moonK: mn.k } : p0;
     sunAt = { lat: ll?.[0], lon: ll?.[1], day: Math.floor((Date.now() + 9 * 36e5) / 864e5), real: !!(rs || mn), alt: rs?.alt, az: rs?.az, moon: mn };
     sunDir.setFromSphericalCoords(1, d2r(p.phi), d2r(p.theta));
@@ -167,6 +167,14 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   let driftT = 0;
   function sunDrift(dt) {
     if ((driftT += dt) < 3) return; driftT = 0;
+    // 밤: 게임 시각의 달(nightMoon h). 뜨고 지는 때만 프리셋을 다시 깔고(밝기가 바뀜), 떠 있는 동안은 달빛 방향만 옮김
+    if (!disposed && curP?.id === 'night' && sunAt?.moon && Number.isFinite(sunAt.lat)) {
+      const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
+      const m = nightMoon(sunAt.lat, sunAt.lon, Date.now(), gh); if (!m) return;
+      if (m.up !== sunAt.moon.up) { applyTod(todIndex); return; }
+      if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); }
+      return;
+    }
     const DR = { noon: [15, 90], morning: [8, 35] }[curP?.id]; /* 아침 프리셋도 같은 고도 묶음(presetSun과 같은 8~35도) */
     if (disposed || !DR || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
