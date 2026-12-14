@@ -1640,6 +1640,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (keep && ag.turn) return ag.turn === 2 ? n - 1 : 0;
     if (usesKerbLane(ag)) return n - 1;
     if (keep) return Mmin(n - 1, ag.lane);
+    // 지방 고속도로: 1차로는 앞지르기 차로, 고속버스 같은 대형 승합은 오른쪽 차로(도로교통법 시행규칙 제16조 별표 9)
+    if (e.kr && !e.c && n > 1) return ag.hw ? n - 1 : 1 + Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.id) * (n - 1));
     return Mmin(n - 1, Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.id) * n));
   }
 
@@ -2548,7 +2550,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (ag.otE === e && (ag.turn || ag.lane === ag.otL || rem < 30)) ag.otE = null;
       // 분리도로 합류는 먼저 오른쪽 빈틈을 찾고, 진입 때까지 확보한 차로를 유지한다.
       const follow = ag.nx && (ag.turn === 1 && wideLeft(e, ag.nx) || ag.turn === 2 && ag.nx.ow && rightBend(e, ag.nx));
-      let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : ag.lane;
+      let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
       if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) { ag.sig = want > ag.lane ? 2 : 1; if ((ag.sigT += dt) > 1.2 && laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) ag.lane += want > ag.lane ? 1 : -1, ag.sigT = 0; }

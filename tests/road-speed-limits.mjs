@@ -48,9 +48,9 @@ const [la, lo] = [36.80, 127.17], X = (lo - O.lon) * O.kx, Z = (O.lat - la) * O.
 loaded.clear();
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); loaded.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; })); }
 cc++; st.pos.set(X, 0, Z); T.onTeleport(st.pos);
-const S = {}, HV = new Set(['truck', 'container', 'mixer', 'dump', 'tow']); let hv = 0, hw = 0, tw = 0; const KC = {}; const TW = new Set(['delivery', 'meal', 'moto']);
+const S = {}, HV = new Set(['truck', 'container', 'mixer', 'dump', 'tow']); let hv = 0, hw = 0, tw = 0; const KC = {}, LN = { n: 0, z: 0 }; const TW = new Set(['delivery', 'meal', 'moto']);
 for (let k = 0; k < 30 * 90; k++) { T.update(1 / 30, st.pos, null, null); ST.update(1 / 30); if (k % 60 === 0) await new Promise(r => setTimeout(r, 5));
-  if (k > 30 * 30 && k % 15 === 0) for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) { if (!a.edge.c && HV.has(a.kind)) hv = Math.max(hv, a.motion[1]); if (!a.edge.c && a.hw) hw = Math.max(hw, a.motion[1]); if (!a.edge.c && TW.has(a.kind)) tw++; if (!a.edge.c) KC[a.kind] = (KC[a.kind] || 0) + 1; const c = a.edge.c, s = (S[c] ||= { n: 0, v: 0, mx: 0 }); s.n++; s.v += a.motion[1]; s.mx = Math.max(s.mx, a.motion[1]); } }
+  if (k > 30 * 30 && k % 15 === 0) for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) { if (!a.edge.c && HV.has(a.kind)) hv = Math.max(hv, a.motion[1]); if (!a.edge.c && a.hw) hw = Math.max(hw, a.motion[1]); if (!a.edge.c && TW.has(a.kind)) tw++; if (!a.edge.c && !a.isBus && !a.hw && !a.fz && !a.police && !a.emg) { LN.n++; if (a.lane === 0) LN.z++; } if (!a.edge.c) KC[a.kind] = (KC[a.kind] || 0) + 1; const c = a.edge.c, s = (S[c] ||= { n: 0, v: 0, mx: 0 }); s.n++; s.v += a.motion[1]; s.mx = Math.max(s.mx, a.motion[1]); } }
 const km = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) km[e.c] = (km[e.c] || 0) + e.L / 1000;
 { const L = {}, K = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) L[e.c] = (L[e.c] || 0) + e.L / 1000; for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) K[a.edge.c] = (K[a.edge.c] || 0) + 1;
   const d = c => (K[c] || 0) / L[c], all = Object.values(KC).reduce((a, b) => a + b, 0), co = (KC.coach || 0) / all;
@@ -74,7 +74,10 @@ console.log('[PASS] 3. lorries keep 80, coaches about 100');
 console.log(`[info] two-wheeler samples on the expressway: ${tw} (was 279)`);
 assert.equal(tw, 0, 'no scooters on the expressway (Road Traffic Act art. 63)');
 console.log('[PASS] 4. scooters keep off the expressway');
+console.log(`[info] cars in the expressway's first lane: ${(LN.z / LN.n * 100).toFixed(0)} % of ${LN.n} samples`);
+assert.ok(LN.z / LN.n < 0.15, 'the first lane is for overtaking');
+console.log('[PASS] 5. cars keep out of the overtaking lane');
 const stSrc = fs.readFileSync('public/carjack/street-traffic.js', 'utf8');
 assert.match(stSrc, /else if \(e\.kr\) \{[^}]*\}\s*else if \(rush && c <= 2\)/, 'regional roads skip the Seoul rush waves and noon slowdown (regional.js jam model does it by place)');
-console.log('[PASS] 5. regional congestion comes from regional.js only');
+console.log('[PASS] 6. regional congestion comes from regional.js only');
 process.exit(0);
