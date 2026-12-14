@@ -28,7 +28,8 @@ assert.ok(streamer.includes("['worldpos_vertex', SH.misc.gl[5]]"));
 assert.ok(streamer.includes('meta.kr') && !streamer.includes('uStreetCenter'));
 assert.ok(road.color_fragment.includes('seed=mod(floor(cell),1024.)'));
 assert.ok(sh.terrain[1].includes('vTrL.xz*vec2(.5,-.5)') && sh.terrain[1].includes('uF*(1.-tAs)'));
-assert.ok(sh.wall[1][1].includes('dot(vR01L.xz,stAxis)') && sh.wall[1][1].includes('stBase<2.1&&wWm<.99'));
+assert.ok(sh.wall[1][1].includes('dot(vR01L.xz,stAxis)') && sh.wall[1][1].includes('wD>.5&&wWm<.99&&uExterior>.5'));
+assert.ok(sh.wall[1][1].includes('stBase<3.6') && sh.wall[1][1].includes('mod(floor(q.x),2048.)'));
 for (const x of [-39443.84, 183635.64, 451216.84, -2213.88]) {
   for (const scale of [.125, .25, .5, 1.25]) {
     const anchor = Math.round(x / 8192) * 8192;

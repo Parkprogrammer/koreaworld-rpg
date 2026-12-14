@@ -51,7 +51,7 @@ assert.equal((streamer.match(/new THREE\.Mesh\(/g) || []).length, 6, 'streamer.j
 //    plus the wall hook samplers must stay well under the WebGL2 minimum of 16 texture units
 const wallCommon = hook('wall', 'common');
 const hookSamplers = (wallCommon.match(/uniform sampler2D ([^;]+);/g) || []).flatMap(s => s.replace('uniform sampler2D ', '').replace(';', '').split(','));
-assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At', 'tStreetWear']);
+assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At', 'tExterior']);
 assert.ok(6 + hookSamplers.length <= 13, 'wall fragment texture units <= 13 of 16');
 
 // 5. Shader contract: local precision safe coordinates, flag guarded, night windows and weather untouched
