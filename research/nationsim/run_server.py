@@ -76,6 +76,10 @@ def build_args(argv=None):
     ap.add_argument("--travel", choices=("line", "table"), default="line",
                     help="trip durations: straight line (default) or the road and subway table (travel.py); with "
                          "--paths and table, subway trips go underground between stations")
+    ap.add_argument("--personas", default="",
+                    help="load grounded KO-Personas Parquet dataset ('10pct', '51m', or directory path) instead of synthetic draws")
+    ap.add_argument("--play-calib", default="",
+                    help="path to opt-in koop.playdata.v1 JSON/JSONL file or folder for KOSIS-MRP archetype calibration")
     return ap.parse_args(argv)
 
 
@@ -87,11 +91,17 @@ def make_hub(a) -> TileHub:
         det = getattr(a, "detail", "none")
         R = regions.load_korea(calib=None if getattr(a, "calib", "none") == "none" else a.calib,
                                **({} if det == "none" else {"detail": det}))
-    pop = population.build(R, a.agents, a.seed)
+    if getattr(a, "personas", ""):
+        pop = population.load_ko_personas(a.personas, R, n=a.agents if a.agents > 0 else None, seed=a.seed)
+    else:
+        pop = population.build(R, a.agents, a.seed)
     brain = None
     if a.llm_cache:
         from nationsim.archetypes import LLMArchetypeBrain
         brain = LLMArchetypeBrain(cache_path=a.llm_cache, read_only=True)
+    if getattr(a, "play_calib", ""):
+        from nationsim.play_calibration import load_play_calibration
+        brain = load_play_calibration(a.play_calib, base_brain=brain)
     clock = WorldClock(origin_utc_ms=a.origin_utc_ms)
     eng = Engine(pop, Backend(a.backend, a.device), brain=brain, clock=clock, t_start=clock.now().game_s,
                  travel=getattr(a, "travel", "line"))

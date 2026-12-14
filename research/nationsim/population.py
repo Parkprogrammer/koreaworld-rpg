@@ -250,3 +250,122 @@ def build(regions: Regions, n: int, seed: int = 2026, od: np.ndarray | None = No
     if "calib" in regions.meta:
         meta["calib"] = regions.meta["calib"]["name"]
     return Population(seed=seed, estimated=True, meta=meta, **arrays)
+
+
+_AGE_CUTS = np.array([10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70], dtype=np.int16)
+
+
+def resolve_ko_personas_dir(spec: str) -> "Path":
+    """Resolve '10pct', '51m', or an explicit path to a KO-Personas Parquet directory."""
+    from pathlib import Path
+    from .regions import REPO
+
+    if spec in ("10pct", "ko-personas-10pct"):
+        p = REPO / "data/ko-personas-10pct"
+    elif spec in ("51m", "full", "ko-personas-51m"):
+        p = REPO / "data/ko-personas-51m"
+    else:
+        p = Path(spec)
+    if not (p / "core_demographics.parquet").exists():
+        raise FileNotFoundError(f"KO-Personas dataset not found at {p}")
+    return p
+
+
+def load_ko_personas(spec: str, regions: Regions, n: int | None = None, seed: int = 2026) -> Population:
+    """Load grounded Korean agents from KO-Personas-10pct (5.12M) or KO-Personas-Full-51M (51.2M).
+
+    Reads only the columns needed for NationSim kinematics from core_demographics.parquet,
+    spatial_kinship_od.parquet, and psyche_behavior.parquet via PyArrow. When n is given and
+    smaller than the dataset size, draws a deterministic seeded subsample of size n.
+    """
+    import json
+    import pyarrow.parquet as pq
+    from .regions import to_xz
+
+    data_dir = resolve_ko_personas_dir(spec)
+    dicts = json.loads((data_dir / "dictionaries.json").read_text("utf8"))
+    pf_core = pq.ParquetFile(data_dir / "core_demographics.parquet")
+    total_rows = int(pf_core.metadata.num_rows)
+
+    take_idx: np.ndarray | None = None
+    if n is not None and 0 < n < total_rows:
+        rng = np.random.default_rng(seed)
+        take_idx = np.sort(rng.choice(total_rows, size=n, replace=False).astype(np.int64))
+        target_n = int(n)
+    else:
+        target_n = total_rows
+
+    def _read_cols(fname: str, cols: list[str]) -> dict[str, np.ndarray]:
+        tbl = pq.read_table(data_dir / fname, columns=cols)
+        if take_idx is not None:
+            tbl = tbl.take(take_idx)
+        return {c: tbl[c].to_numpy(zero_copy_only=False) for c in cols}
+
+    core = _read_cols("core_demographics.parquet", ["agent_id", "age", "lfp_status", "ksco7_id"])
+    spat = _read_cols("spatial_kinship_od.parquet", ["home_lon", "home_lat", "work_lon", "work_lat"])
+    psy = _read_cols("psyche_behavior.parquet", ["lifestyle_archetype"])
+
+    hx, hz = to_xz(spat["home_lat"].astype(np.float64), spat["home_lon"].astype(np.float64))
+    wx, wz = to_xz(spat["work_lat"].astype(np.float64), spat["work_lon"].astype(np.float64))
+
+    age_raw = core["age"].astype(np.int16)
+    lfp = core["lfp_status"].astype(np.uint8)
+    ksco7 = core["ksco7_id"].astype(np.uint8)
+    age_band = np.searchsorted(_AGE_CUTS, age_raw, side="right").astype(np.uint8)
+
+    role = np.full(target_n, HOMEMAKER, dtype=np.uint8)
+    role[age_raw >= 65] = RETIREE
+    emp = lfp == 1
+    role[emp] = WORKER
+    role[emp & ((ksco7 == 5) | (ksco7 == 6))] = SELF_EMPLOYED
+    role[(age_raw >= 10) & ((age_raw < 19) | ((age_raw <= 24) & (lfp == 0)))] = STUDENT
+    role[age_raw < 10] = CHILD
+
+    # Keep retirees, homemakers, and any agent without an assigned workplace/school anchored at home
+    stay = (role == RETIREE) | (role == HOMEMAKER) | ~np.isfinite(wx) | ~np.isfinite(wz)
+    wx = np.where(stay, hx, wx)
+    wz = np.where(stay, hz, wz)
+
+    variant = (psy["lifestyle_archetype"].astype(np.uint8) % N_VARIANTS).astype(np.uint8)
+    arch = (role * N_VARIANTS + variant).astype(np.uint8)
+
+    # Assign nearest NationSim region in chunks to cap temporary memory
+    reg = np.empty(target_n, dtype=np.int16)
+    rx = regions.x.astype(np.float64)
+    rz = regions.z.astype(np.float64)
+    chunk = 250_000
+    for s in range(0, target_n, chunk):
+        e = min(target_n, s + chunk)
+        d2 = (hx[s:e, None] - rx[None, :]) ** 2 + (hz[s:e, None] - rz[None, :]) ** 2
+        reg[s:e] = np.argmin(d2, axis=1).astype(np.int16)
+
+    people = 51_217_221.0
+    meta = {
+        "regions": len(regions),
+        "people_represented": people,
+        "agent_scale": people / max(target_n, 1),
+        "estimated_regions": 0,
+        "roles": np.bincount(role, minlength=6).tolist(),
+        "worker_role_id": WORKER,
+        "placement": "ko_personas_parquet",
+        "source": dicts.get("schema", data_dir.name),
+        "ko_personas": {
+            "dir": str(data_dir),
+            "total_rows": total_rows,
+            "agent_ids": core["agent_id"].astype(np.int64),
+        },
+    }
+    return Population(
+        seed=seed,
+        home_x=hx.astype(np.float32),
+        home_z=hz.astype(np.float32),
+        work_x=wx.astype(np.float32),
+        work_z=wz.astype(np.float32),
+        region=reg,
+        age=age_band,
+        role=role,
+        arch=arch,
+        estimated=False,
+        meta=meta,
+    )
+
