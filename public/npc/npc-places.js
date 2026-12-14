@@ -1,3 +1,4 @@
+import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
 import { breakNow, lunarEve, lunarPhase } from '../lib/kr-holidays.js';
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
@@ -95,6 +96,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   };
   const seats = new Map(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let pr = null;
+  const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
   const sg = new Map(), NO = [], sgP = []; // sgP: 칸 배열 재사용(프레임마다 새 배열을 만들지 않게)
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
   const merge = parts => {
@@ -125,7 +127,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     const S = THREE.SphereGeometry, ms = mk(merge([[new B(.11, .07, .03), 0, 0, 0, 1]]), 120), sm = mk(merge([[new S(.42, 10, 8), 0, .4, 0, 1], [new S(.28, 10, 8), 0, 1.02, 0, 1], [new C(.02, .045, .16, 6).rotateX(PI / 2), 0, 1.04, .3, .9]]), 8);
     // 배달 기사 장비: 헬멧(원점 = 머리 위) + 등 배달 상자. 오토바이: 바퀴 둘, 발판, 앞 기둥과 핸들, 안장, 뒤 상자 (원점 = 바닥, +z 앞)
     const rk = mk(merge([[new S(.15, 10, 8), 0, 0, 0, 1], [new B(.36, .34, .3), 0, -.62, -.27, 1.1]]), 8);
-    const sc = mk(merge([[new C(.2, .2, .1, 12).rotateZ(PI / 2), 0, .2, .55, .15], [new C(.2, .2, .1, 12).rotateZ(PI / 2), 0, .2, -.55, .15], [new B(.3, .12, .8), 0, .3, 0, 1], [new B(.12, .7, .12), 0, .7, .5, 1], [new B(.6, .05, .05), 0, 1.05, .5, .3], [new B(.32, .14, .5), 0, .66, -.25, .35], [new B(.42, .38, .38), 0, .92, -.55, 1.1]]), 8);
+    const sc = mk(parkedScooter(THREE), 8);
+    scooterPaint(sc.material);
     const kt = mk(merge([...[0, 2.09, 4.19].map(a => [new C(.015, .015, .95, 4), Math.sin(a) * .22, .47, Math.cos(a) * .22, .2]), [new C(.2, .17, .28, 12), 0, .78, 0, 1], [new B(.34, .2, .03), 0, 1.06, 0, 1.15]]), 8);
     // 입김: 부드러운 공(원점 = 공 가운데), 인스턴스 색 r에 내쉼 진행(0..1)을 실어 셰이더가 흐리게
     const br = new THREE.InstancedMesh(new S(.5, 8, 6), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uK: { value: 0 } },
@@ -349,9 +352,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
             !a._cid?.startsWith('sn:') && !a._cid?.startsWith('sa:')) continue;
         const sy = Math.sin(a.yaw), cy = Math.cos(a.yaw), q = hs(a._cid || a.npc?.uuid || 'x');
         if (nr < 8 && a._cid?.startsWith('dl:') && a.pts?.length === 4) {
-          const c = K.dlC[q % K.dlC.length], P = a.pts, sy2 = atan2(P[2] - P[0], P[3] - P[1]) + PI / 2;
+          const c = K.dlC[q % K.dlC.length], P = a.pts;
           m4.makeRotationY(a.yaw).setPosition(a.x, a.y + (a.hM || 1.7) * .97, a.z); pr.rk.setMatrixAt(nr, m4); pr.rk.setColorAt(nr, col.setHex(c));
-          m4.makeRotationY(sy2).setPosition(P[0] + Math.sin(sy2 - PI / 2) * -.9, a.y, P[1] + Math.cos(sy2 - PI / 2) * -.9); pr.sc.setMatrixAt(nr, m4); pr.sc.setColorAt(nr++, col.setHex(c));
+          if (!parked.has(P)) parked.set(P, parkingPose(THREE, P, a.y, globalThis.__game?.surfaceAt));
+          pr.sc.setMatrixAt(nr, parked.get(P)); pr.sc.setColorAt(nr++, col.setHex(c));
           continue;
         }
         // 마스크는 끔 (2026-12-11 사용자: 걷는 동작에서 얼굴에 안 붙고 떠 보임, 아이는 눈을 가림). 머리 본을 따라가게 만들기 전까지 0
