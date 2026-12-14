@@ -154,7 +154,7 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
 // 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈은 하루 5 cm 이상(대설주의보 기준, 관측소 눈 깊이 배율 곱한 모형 cm). 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
 export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && (d.cm ?? d.mm * 5) >= 5 : null;
 // 얼음 축제를 여는 지난 이레 평균 기온 문턱(도, 추정: 지난 이레가 영상이면 얼음이 녹아 사람 무게를 견디는 두께를 잃음)
-export const FEST_WET = .5;
+export const FEST_WET = .5, FOOT_WET = .8; /* 비 오는 날 바깥 축제, 프로축구 인파 몫(추정) */
 export const ICE_FEST_C = 0; /* 모형에서 1월 축제 날의 약 9%가 미뤄짐 */
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   /* 바깥 축제(지역 축제, 대학 축제): 평년 날씨 모형(climWeek)에서 그 자리 그날 행사 시간에 비나 눈이 오면 인파, 정체가 FEST_WET 몫으로(추정) */
@@ -182,7 +182,8 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
       else add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3.5), ...pt(la, lo), r: 700, crowd: post ? 2.9 : 2.6, jam: .45, p: 1, sd, ...(post ? { post: 1 } : {}) }); } } }
   { const F = KR.foot, T0 = KR.t?.foot; if (F && T0 && K.md >= F.season[0] && K.md <= F.season[1] && (K.dow === 0 || K.dow === 6) && hOff !== -1 && hOff !== 0) { /* 프로축구 주말 홈 경기(추정) */
     for (const [nm, sd, la, lo, pr] of F.st) if (u01(K.key + ':kl:' + nm) < pr) { const h0 = K.m >= 6 && K.m <= 8 ? 19 : [14, 16.5, 19][hs(K.key + ':klh:' + nm) % 3], hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
-      add({ k: 'foot', id: 'kl:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3), ...pt(la, lo), r: 700, crowd: 2.2, jam: .35, p: 1, sd }); } } }
+      const wk = wetK(la, lo, h0 - 1, h0 + 2) < 1 ? FOOT_WET : 1; /* 축구는 비에도 열리고 관중만 줆 */
+      add({ k: 'foot', id: 'kl:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3), ...pt(la, lo), r: 700, crowd: festC(2.2, wk), jam: .35 * wk, p: 1, sd, ...(wk < 1 ? { wet: 1 } : {}) }); } } }
   { const Hl = KR.hall; if (Hl && KR.t?.hallB && (K.md >= Hl.season[0] || K.md <= Hl.season[1]) && hOff !== -1 && hOff !== 0) { /* 겨울 실내 프로 경기(농구, 배구, 추정): 해를 넘는 시즌 */
     const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
     for (const [nm, sd, la, lo, pr, g] of Hl.st) if (u01(K.key + ':hall:' + nm) < pr) { const T0 = KR.t['hall' + g], h0 = rest ? [14, 16][hs(K.key + ':hh:' + nm) % 2] : 19, hm = h0 + ':00';

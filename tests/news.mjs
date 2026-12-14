@@ -178,3 +178,6 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   assert.ok(dry.length && wet.every((e, i) => e.wet && e.crowd < dry[i].crowd && e.crowd > 1 && !e.ro), 'rain thins the crowd'); assert.ok(morn.every((e, i) => !e.wet && e.crowd === dry[i].crowd), 'rain before the fest: no change');
   globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const jw = kv('2027-03-28T12:00').filter(e => /jinhae/.test(e.id)); delete globalThis.__game;
   const jd = kv('2027-03-28T12:00').filter(e => /jinhae/.test(e.id)); assert.ok(jw.length && jw[0].crowd < jd[0].crowd && jw[0].wet); console.log('wet fests OK', dry[0].crowd, wet[0].crowd); }
+{ const F = s => kv(s).filter(e => e.k === 'foot'); let d0; for (let d = 1; d < 30 && !d0; d++) { const s = '2027-06-' + String(d).padStart(2, '0') + 'T12:00'; if (F(s).length) d0 = s; }
+  const dry = F(d0); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const wet = F(d0); delete globalThis.__game;
+  assert.ok(wet.every((e, i) => e.wet && !e.ro && e.crowd < dry[i].crowd && e.crowd > 1.8)); console.log('wet football OK', wet[0].crowd); }
