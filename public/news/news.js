@@ -451,7 +451,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   function upcoming() {
     const out = [], t = now();
     for (let k = 1; k <= 45 && out.length < 10; k++) {
-      const evs = dayEvents(t + k * DAY, J, PU, MK, toXZ, KR).filter(e => e.k === 'hol' || e.k === 'fest' || e.k === 'bok' || e.k === 'boreum'); /* 공휴일, 축제, 복날, 정월대보름 */
+      const evs = dayEvents(t + k * DAY, J, PU, MK, toXZ, KR).filter(e => e.k === 'hol' || e.k === 'fest' || e.k === 'bok' || e.k === 'boreum' || e.k === 'suneung'); /* 공휴일, 축제, 복날, 정월대보름, 수능 */
       const seen = new Set(out.map(o => o.n));
       for (const e of evs) if (!seen.has(e.n) && out.length < 10) out.push({ ...e, dd: k });
     }
