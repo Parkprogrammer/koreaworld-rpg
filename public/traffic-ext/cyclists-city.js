@@ -2,7 +2,8 @@
 // - River park paths: the cycle (k 0) and shared (k 2) paths of the riverside parks along the Taehwa, Geumho, Yeongsan and Gapcheon
 //   (public/props/river-parks.json, scripts/bake-river-parks.mjs: OSM where mapped, else estimated), ridden on their surface (drawn 0.05 m
 //   over the highest ground across them), keeping 0.6 m right of the line.
-// - City streets in the cities known for cycling (public bike schemes and cycle lanes in Sejong, Daejeon and Changwon): riders on the
+// - City streets in the cities known for cycling (public bike schemes and cycle lanes in Sejong, Daejeon and Changwon), and every
+//   province at its own share of trips by bike (BIKE_SHARE, national travel survey 2021, Sejong = 1): riders on the
 //   regional street graph near the player (classes 2 to 4, not expressways or trunk roads), at the right kerb of the road (half width
 //   less 0.7 m), going on at each junction along the straightest street ahead. They do not stop at signals; cars do not see them (the
 //   kerb line is outside the car lanes).
@@ -34,13 +35,21 @@ export function dayRide(h, sun) {
   const a = sun ? Math.max(6, sun.rise - 1) : 6, b = sun ? Math.min(19, sun.set + 1) : 19;
   return h < a || h >= b + 2 ? 0 : h < a + 1 ? h - a : h <= b ? 1 : 1 - (h - b) / 2;
 }
-// street level at a point: the strongest cycling city in reach
-export function cityLevel(x, z, O) {
+// 시도별 자전거 통행 분담률(%, 국가교통조사 2021, 국회도서관 지방정책정보 자료집의 '시도별 통행수단별 분담률' 표, 전국 1.53).
+// 세종(2.57)을 길 몫 1로 놓은 비가 그 시도 어디서나 길 자전거 몫이다(시도 평균이라 도시와 시골 차이는 없음, 단순화). 세 도시 원(BIKE_CITIES)이
+// 더 크면 그것. 시도는 korea-atlas 짧은 이름(ctx.sido)
+export const BIKE_SHARE = { 서울: 1.83, 부산: 1.30, 대구: 1.30, 인천: 1.66, 광주: 0.97, 대전: 1.85, 울산: 1.59, 세종: 2.57, 경기: 1.38, 강원: 1.45, 충북: 1.78, 충남: 1.62, 전북: 1.95, 전남: 1.24, 경북: 1.59, 경남: 1.38, 제주: 0.24 };
+export const BIKE_REF = 2.57;
+export const sidoLevel = sido => Math.min(1, (BIKE_SHARE[sido] ?? 0) / BIKE_REF);
+// street level at a point: the strongest cycling city in reach, or the province's share
+export function cityLevel(x, z, O, sido = null) {
   let best = 0, name = null;
   for (const [n, la, lo, r, lv] of BIKE_CITIES) {
     const d = Math.hypot((lo - O.lon) * O.kx - x, (O.lat - la) * O.kz - z), w = lv * (d <= r ? 1 : Math.max(0, 1 - (d - r) / CITY_FADE));
     if (w > best) { best = w; name = n; }
   }
+  const sl = sido ? sidoLevel(sido) : 0;
+  if (sl > best) { best = sl; name = sido; }
   return { w: best, name };
 }
 
@@ -116,8 +125,11 @@ export function createCityCyclists(parks, ctx) {
     for (const n of out) { if (n.v === e.u) { back = n; continue; } const c = e.dx1 * n.dx0 + e.dz1 * n.dz0; if (c > bd) { bd = c; best = n; } }
     return best || back;
   }
+  // 시도: 1 km 칸마다 한 번 (ctx.sido(x, z), 없으면 null)
+  let sdK = '', sd = null;
+  const sidoAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); if (k !== sdK) { sdK = k; sd = ctx.sido?.(x, z) ?? null; } return sd; };
   function update(dt, px, pz, hour, now) {
-    const nearPark = paths.some(pa => nearBox(pa, px, pz, NEAR)), C = ctx.origin ? cityLevel(px, pz, ctx.origin) : { w: 0, name: null };
+    const nearPark = paths.some(pa => nearBox(pa, px, pz, NEAR)), C = ctx.origin ? cityLevel(px, pz, ctx.origin, sidoAt(px, pz)) : { w: 0, name: null };
     const O = ctx.origin, day = dayRide(hour, O && sunTimes(O.lat - pz / O.kz, O.lon + px / O.kx)) * Math.min(1, pedDensity(hour)) * rideWx() * rideTemp() * ridePm();
     const share = Math.min(1, (nearPark ? PARK_SHARE : 0) + C.w * 0.75), want = Math.round(N * day * share);
     stats.city = C.name; stats.want = want;

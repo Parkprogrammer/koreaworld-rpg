@@ -903,13 +903,15 @@ export function rushDensity(h, wd, sn = suneungCached()) {
 // ctx: { THREE, scene, heightAt, unseen, lowSpec }. update(dt, px, pz, hour, now) until loaded does nothing.
 // [BLDG-B] and a second pool (traffic-ext/cyclists-city.js) on the river park cycle paths (public/props/river-parks.json) and on city
 // streets in Sejong, Daejeon and Changwon, by daytime; ctx also carries graph and origin for it. stats.city is that pool's.
+// 지방 좌표의 시도(korea-atlas 짧은 이름): 게임의 국토 스트리머 detectRegion(가장 가까운 시군구 중심), 없으면 null
+const sidoOf = ctx => (x, z) => { const O = ctx.origin; return O ? globalThis.__game?.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
 export function cyclists(ctx) {
   let C = null, CC = null;
   const dataUrl = new URL('./bike-paths.json', import.meta.url).href, parkUrl = new URL('../props/river-parks.json', import.meta.url).href;
   const ready = Promise.all([import('./cyclists.js'), fetch(dataUrl).then(r => (r.ok ? r.json() : null))])
     .then(([m, d]) => { if (d) C = m.createCyclists(d, ctx); return C; }).catch(() => null);
   const readyCity = Promise.all([import('./cyclists-city.js'), fetch(parkUrl).then(r => (r.ok ? r.json() : null)).catch(() => null)])
-    .then(([m, d]) => (CC = m.createCityCyclists(d, ctx))).catch(() => null);
+    .then(([m, d]) => (CC = m.createCityCyclists(d, { ...ctx, sido: ctx.sido ?? sidoOf(ctx) }))).catch(() => null);
   return {
     ready, readyCity,
     update: (dt, px, pz, h, now) => { C?.update(dt, px, pz, h, now); CC?.update(dt, px, pz, h, now); },
