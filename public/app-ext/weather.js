@@ -59,11 +59,23 @@ export function rainBlock(t = Date.now(), DAYS = RAIN_DAYS) {
   if ((fnv('cr' + key) % 10000) / 10000 >= p) return null;
   const s = 3 + (fnv('cs' + key) % 16), L = 4 + (fnv('cl' + key) % 8); return [s, s + L];
 }
+// 평년 날씨 눈발(추정): 강수량이 잡히지 않을 만큼 잠깐 흩날리는 눈. 기상청 눈일수는 눈이 조금이라도 관측된 날이라 강수일수보다 많고(서해안,
+//   영동, 제주는 바다를 건너온 눈구름) 비 덩어리만으로는 서울 눈일수가 10일 남짓이었음. 11~3월 비 덩어리 없는 날 관측소별 확률 FLURRY로
+//   7~18시에 한두 시간, 그 시각 기온이 FLURRY_T 2도 아래일 때만 눈(지상 2도 안팎까지는 눈이 섞여 내림)(쌓임 FLURRY_MM cm/h). 확률은 모형 눈일수가 기상청 신평년 눈일수(서울 24.0, 강릉 19.5,
+//   대전 28.9, 광주 28.4, 부산 4.2, 대구 11.3, 제주 18.2일; 2021-03-25 보도자료)에 가깝도록 맞춘 값, 춘천은 서울 값(추정). 제주는 낮 기온이 2도 아래로 잘 안 내려가 모형이 적게 냄(약 3일, 단순화)
+export const FLURRY = { seoul: .25, busan: .03, daegu: .13, gangneung: .5, gwangju: .75, jeju: .6, daejeon: .45, chuncheon: .25 }, FLURRY_MM = .1, FLURRY_T = 2;
+export function flurryBlock(t = Date.now(), DAYS = RAIN_DAYS) {
+  const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (m > 2 && m < 10) return null;
+  const q = FLURRY[CLIM_ST.find(c => c[3] === DAYS)?.[0]] || 0, key = k.toISOString().slice(0, 10); if (!q || rainBlock(t, DAYS)) return null;
+  let h = fnv('fl' + key); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); h = (h ^ (h >>> 16)) >>> 0;
+  if (h / 4294967296 >= q) return null; const s = 7 + (fnv('fs' + key) % 11); return [s, s + 1 + (fnv('fz' + key) % 2)];
+}
 // 지금(KST) 평년 날씨 모드: 'rain' | 'snow' | 'haze'(봄 황사) | 'clear'. tNorm = 그 자리 평년 기온(도). 자정을 넘는 덩어리는 전날 것을 이어 봄
+export function wetAt(t = Date.now(), DAYS = RAIN_DAYS) { const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1]; return on(rainBlock(t, DAYS), h) || on(rainBlock(t - 864e5, DAYS), h + 24); } /* 비 덩어리 안(자정 넘는 전날 것 포함) */
 export function climateMode(t = Date.now(), tNorm = 10, DAYS = RAIN_DAYS) {
   const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1];
-  const wet = on(rainBlock(t, DAYS), h) || on(rainBlock(t - 864e5, DAYS), h + 24);
-  return wet ? (tNorm < 1 ? 'snow' : 'rain') : climDust(t) ? 'haze' : 'clear';
+  const wet = wetAt(t, DAYS);
+  return wet ? (tNorm < 1 ? 'snow' : 'rain') : tNorm < FLURRY_T && on(flurryBlock(t, DAYS), h) ? 'snow' : climDust(t) ? 'haze' : 'clear';
 }
 // 평년 날씨 구름(%): 비, 눈 덩어리 3시간 앞부터 짙어지고(40 -> 95%) 그친 뒤 2시간 동안 걷힘(90 -> 40%). 그 밖은 null(맑음). 모양은 추정
 export function climCloud(t = Date.now(), DAYS = RAIN_DAYS) {
@@ -134,7 +146,7 @@ export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = R
   let cm = 0, dryH = null;
   for (let i = 71; i >= 0; i--) {
     const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T, DAYS);
-    if (m === 'snow') cm += climRainMm(tt, DAYS, MM); else if (T > 0) cm = Math.max(0, cm - .1 * T);
+    if (m === 'snow') cm += wetAt(tt, DAYS) ? climRainMm(tt, DAYS, MM) : FLURRY_MM; /* 눈발은 거의 안 쌓임 */ else if (T > 0) cm = Math.max(0, cm - .1 * T);
     if (m === 'rain') dryH = 0; else if (dryH != null) dryH++;
   }
   csK = ck; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
@@ -402,7 +414,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if (mode === 'rain' && (autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 || climThunder(climOn, liveData.precipMm)) && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
-    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y, climOn && mode !== 'rain' && mode !== 'snow' ? dryUp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; const cd = climDays(hereLL[0], hereLL[1]), cr = climRainMm(Date.now(), cd, climMm(hereLL[0], hereLL[1])); liveData.precipMm = mode === 'rain' ? cr : null; liveData.snowCm = mode === 'snow' ? cr : null; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y, climOn && mode !== 'rain' && mode !== 'snow' ? dryUp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; const cd = climDays(hereLL[0], hereLL[1]), cr = climRainMm(Date.now(), cd, climMm(hereLL[0], hereLL[1])); liveData.precipMm = mode === 'rain' ? cr : null; liveData.snowCm = mode === 'snow' ? (wetAt(Date.now(), cd) ? cr : FLURRY_MM) : null; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
