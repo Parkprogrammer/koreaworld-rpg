@@ -75,7 +75,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
 { const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y, climOn && mode !== 'rain' && mode !== 'snow' \? dryUp\(Date\.now\(\), .+?\)\) : 1\) \+ \(climOn \? climAnom\(\) : 0\);/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y, climOn && mode !== 'rain' && mode !== 'snow' \? dryUp\(Date\.now\(\), .+?\)\) : 1\) \+ \(climOn \? climAnom\(\) \+ wetShift\(Date\.now\(\), .+?\)\)\) : 0\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
@@ -93,7 +93,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
 { const { climAnom } = await import('../public/app-ext/weather.js'); const D = 864e5, sd = (m0) => { let s = 0, s2 = 0, n = 0; for (let y = 2020; y < 2030; y++) for (let d = 0; d < 28; d++) { const v = climAnom(Date.UTC(y, m0, 1 + d, 3)); s += v; s2 += v * v; n++; } return [s / n, Math.sqrt(s2 / n - (s / n) ** 2)]; };
   const [mj, sj] = sd(0), [ma, sa] = sd(7); assert.ok(Math.abs(mj) < 1 && Math.abs(ma) < .6, [mj, ma].join()); assert.ok(sj > sa * 1.6 && sj > 2 && sa > .9, [sj, sa].join());
   const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(climAnom(t) - climAnom(t + D)) < 3, '하루 사이 급변 없음');
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /: 1\) \+ \(climOn \? climAnom\(\) : 0\)/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /: 1\) \+ \(climOn \? climAnom\(\) \+ wetShift\(/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
 // 15) 맑은 날 일교차 크고 흐린 날 작음(skyAmp): 한 달 평균은 1 가까이, 0.6~1.4
 { const { skyAmp, climSky } = await import('../public/app-ext/weather.js'); let s = 0, n = 0, lo = 9, hi = 0, cl = null, ov = null;
   for (let d = 1; d <= 28; d++) for (let y = 2020; y < 2030; y++) { const t = Date.UTC(y, 0, d, 3), a = skyAmp(t, 37.57, 126.97); s += a; n++; lo = Math.min(lo, a); hi = Math.max(hi, a); const c = climSky(t, 37.57, 126.97); if (c < 25) cl = a; if (c > 75) ov = a; }
@@ -162,3 +162,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.75, 128.89, NaN); assert.ok(wk.every(d => d.cm === 0 || d.wet && d.snow));
   const ps = (la, lo) => { let c = 0; for (let y = 2025; y < 2033; y++) c += W.climWeek(Date.parse(y + '-01-01T03:00Z'), 365, la, lo, NaN).filter(d => d.cm >= 5).length; return c / 8; };
   const gn = ps(37.75, 128.89), se = ps(37.57, 126.97); assert.ok(gn > se && gn >= 2 && se <= 3, 'heavy snow days ' + gn + ' ' + se); console.log('snow depth OK', gn, se); }
+// 26) 여름 비 날 서늘, 마른 날 더움(wetShift): 6~9월만, 그달 평균은 0(비 날 비율로)
+{ const { wetShift, climDays: cdz, WET_COOL } = await import('../public/app-ext/weather.js'); const t = Date.UTC(2027, 6, 15, 3), p = cdz(37.57, 126.98)[6] / 31;
+  assert.equal(wetShift(Date.UTC(2027, 0, 15, 3), 37.57, 126.98, true), 0); assert.equal(wetShift(t, 37.57, 126.98, true), -WET_COOL);
+  assert.ok(Math.abs(p * wetShift(t, 37.57, 126.98, true) + (1 - p) * wetShift(t, 37.57, 126.98, false)) < 1e-9); console.log('wet shift OK'); }
