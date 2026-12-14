@@ -45,6 +45,10 @@ export const dlvStop = (W = globalThis.__game?.weather) => W?.mode === 'snow' ||
 export const HEAT_STOP = { c: 35, h: [14, 17], all: 38 }, COLD_SHIFT = { c: -12, h: 9 };
 const feels = () => globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC;
 export const heatStop = (h, t = feels()) => t >= HEAT_STOP.all || t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1] || t <= COLD_SHIFT.c && h < COLD_SHIFT.h;
+// 택배 쉬는 날(8월 14일, 고용노동부와 택배업계가 2020년부터 해마다; 우체국 소포위탁배달원도 쉼, SBS Biz 2026-08-11): 저녁 택배 차 없음.
+//   요일을 정해 둔 점검(__game.weekday)에서는 아님
+export const PARCEL_OFF = ['0814'];
+export const parcelOff = (t = Date.now()) => restDay() || (!Number.isInteger(globalThis.__game?.weekday) && PARCEL_OFF.includes(new Date(t + 9 * 36e5).toISOString().slice(5, 10).replace('-', '')));
 export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만
@@ -90,7 +94,7 @@ export function createFreight({ assetUrl, origin: O, region }) {
   // a meal bike may go on this road: near a restaurant hub, or by evening near a home cell
   const mealRoad = (x, z) => nearHub(x, z, 400) || homeI > 0 && nearHome(x, z, 300);
   // box vans and 1 t trucks: share multiplier by evening near homes (1 elsewhere)
-  const vanW = (kind, h) => (kind === 'kcar_box' || kind === 'truck') && !restDay() ? 1 + 1.5 * homeAt(h) : 1;
+  const vanW = (kind, h) => (kind === 'kcar_box' || kind === 'truck') && !parcelOff() ? 1 + 1.5 * homeAt(h) : 1;
   // [BLDG-A] V51 container truck trips: terminals [x, z] and exit ICs [x, z] (public/data/port-freight.json), loaded once
   let TERM = [], ICS = [], pfP = null;
   const loadPort = () => pfP ??= fetch(assetUrl('data/port-freight.json')).then(r => (r.ok ? r.json() : null)).then(j => {

@@ -2,7 +2,7 @@
 // parcel rounds (box vans, 1 t trucks), meal delivery bikes still run; Saturdays work as weekdays.
 // Run: node tests/freight-days.mjs
 import assert from 'node:assert/strict';
-import { createFreight, restDay } from '../public/traffic-ext/freight.js';
+import { createFreight, parcelOff, restDay } from '../public/traffic-ext/freight.js';
 
 const F = createFreight({ assetUrl: p => new URL('../public/' + p, import.meta.url).href, origin: { lat: 37.5665, lon: 126.978, kx: 88200, kz: 111000 }, region: () => null });
 const day = wd => { globalThis.__game = { weekday: wd }; return restDay(); };
@@ -23,4 +23,8 @@ assert.equal(restDay(), true); Date.now = () => Date.parse('2026-12-24T10:00:00+
 // cached for 5 s unless __game.weekday changes: force a fresh read
 globalThis.__game = { weekday: 4 }; restDay(); delete globalThis.__game.weekday; assert.equal(restDay(), false);
 Date.now = realNow;
+// 택배 쉬는 날 8월 14일(평일): 택배 차 저녁 몫 없음, 공사장은 그대로
+{ const R1 = Date.now; globalThis.__game = {}; Date.now = () => Date.parse('2027-08-13T10:00:00+09:00'); assert.equal(parcelOff(), false);
+  Date.now = () => Date.parse('2027-08-14T10:00:00+09:00'); globalThis.__game = { weekday: 6 }; restDay(); globalThis.__game = {}; assert.equal(parcelOff(Date.now()), true); assert.equal(restDay(), false, 'sites work on 8/14 (Saturday 2027)');
+  globalThis.__game = { weekday: 3 }; assert.equal(parcelOff(Date.parse('2027-08-14T10:00:00+09:00')), false, 'fixed weekday'); Date.now = R1; globalThis.__game = {}; }
 console.log('[PASS] freight by day: Sundays and holidays without building site trucks and parcel rounds');
