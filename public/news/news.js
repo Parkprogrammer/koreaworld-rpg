@@ -287,10 +287,10 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   // 세계 반영 1: 보행 인파 배율 (npc-places.js mul이 곱한다), 행사장 관객 (npc-places.js ex가 사람으로 만든다)
   let act = [], aT = 0;
   const actNow = () => { const t = performance.now(); if (t - aT > 1500) { act = active(); aT = t; } return act; };
-  const crowd = (x, z) => {
+  const crowd = (x, z, ev) => { /* ev: 행사 인파만(도시 전체 배율 e.city 빼고, 도시철도 출입구가 씀) */
     let m = 1;
     for (const e of actNow()) {
-      if (e.city && (!e.reg || hypot(e.x - x, e.z - z) < e.r)) m *= e.city;
+      if (e.city && !ev && (!e.reg || hypot(e.x - x, e.z - z) < e.r)) m *= e.city;
       if (e.crowd && e.x != null) { const d = hypot(e.x - x, e.z - z); if (d < e.r) { const s = 1 - d / e.r; m *= 1 + (e.crowd - 1) * min(1, s * 1.6); } }
     }
     return min(3.2, max(.4, m));

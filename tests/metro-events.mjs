@@ -1,0 +1,29 @@
+// 행사 가까운 도시철도 출입구: news.js 소식의 행사 인파(crowd)만큼 드나드는 사람이 늘어남(도시 전체 배율 e.city는 빼고, METRO_EV 캡).
+// Run: node tests/metro-events.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const W = new URL('..', import.meta.url).pathname;
+const { createMetroFlow, metroEvent, METRO_EV } = await import(W + 'public/npc/regional-crowd.js');
+
+// 1) metroEvent: 소식 없으면 1, 배율 그대로, 캡, 1 아래(도시 배율이 줄여도)는 1
+{
+  const m = { mx: 10, mz: 20 }, seen = [];
+  const N = v => ({ crowd: (x, z, ev) => { seen.push([x, z, ev]); return v; } });
+  assert.equal(metroEvent(m, undefined), 1); assert.equal(metroEvent(m, {}), 1);
+  assert.equal(metroEvent(m, N(2.6)), 2.6); assert.equal(metroEvent(m, N(9)), METRO_EV); assert.equal(metroEvent(m, N(.6)), 1); assert.equal(metroEvent(m, N(NaN)), 1);
+  assert.deepEqual(seen[0], [10, 20, 1], 'asks for event crowds only at the mouth');
+}
+// 2) 흐름: 행사 배율 2.5면 2분 동안 올라오고 내려가는 사람이 늘어남
+function run(v) {
+  const prev = globalThis.__game; globalThis.__game = v ? { news: { crowd: () => v } } : {};
+  const crowd = []; for (let i = 0; i < 200; i++) crowd.push({ x: -300 - i, z: 40, y: 0, yaw: 0, pts: [0, 0, 1, 0], vi: 0, d: 1, wt: 0, ab: 0, st: 0 });
+  const mx = [{ x: 0, z: 5, yaw: 0, mx: 2.6, mz: 0, y: 0 }], ctx = { unseen: () => true, px: 0, pz: 0, h: 20, wkEnd: true };
+  const F = createMetroFlow(); for (let t = 0; t < 300; t += .5) { F.frame(.5, t, mx, crowd, ctx); for (const a of crowd) if (a.st?.h) a.ab = 1; }
+  globalThis.__game = prev; return F.stats.up;
+}
+const base = run(0), ev = run(2.5);
+assert.ok(ev > base * 2, `event night: ${ev} up vs ${base}`);
+// 3) news.js crowd(x, z, ev)가 e.city를 빼는지
+const src = fs.readFileSync(W + 'public/news/news.js', 'utf8');
+assert.match(src, /const crowd = \(x, z, ev\) =>/); assert.match(src, /if \(e\.city && !ev && /);
+console.log(`metro events OK: up ${base} -> ${ev} in 5 min at an event`);

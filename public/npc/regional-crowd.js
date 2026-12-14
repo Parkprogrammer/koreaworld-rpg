@@ -735,6 +735,10 @@ export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date
   }
   return f;
 }
+// 행사(야구, 축구, 실내 경기, 축제, 해수욕장, 대학 축제 등 news.js 소식의 crowd)가 열리는 곳 가까운 출입구는 그 시간 동안 드나드는 사람이
+// 행사 인파 배율만큼 늘어난다(경기 앞뒤로 역이 붐빔, 배율은 소식의 보행 인파 배율을 그대로 씀, 추정). 도시 전체 배율(e.city)은 빼고, 위 METRO_EV 캡
+export const METRO_EV = 3;
+export const metroEvent = (m, N = globalThis.__game?.news) => { const v = N?.crowd?.(m.mx, m.mz, 1); return Number.isFinite(v) ? Math.min(METRO_EV, Math.max(1, v)) : 1; };
 export const metroRate = (h, wkEnd) => METRO_PEAK * pedDensity(h) * (!wkEnd && ((h >= 7 && h < 9) || (h >= 17.5 && h < 19.5)) ? 1 : METRO_OFF);
 // [BLDG-B] the way up in the evening: on weekdays people keep coming home after the commute peak, so up to METRO_EVE (21:30) the way
 // up keeps the full rate (the way down stays metroRate); estimated
@@ -762,7 +766,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : i ? r0 : rU) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
