@@ -73,3 +73,7 @@ console.log('air-grade OK');
   const ph = fs4.readFileSync('public/phone/phone.js', 'utf8'); a.match(ph, /snowCode\?\.\(hr\.weather_code\[rs\.i\]\)/);
   const PJ = JSON.parse(fs4.readFileSync('public/data/phone.json', 'utf8')), T = PJ.t || PJ; a.ok(T.fcSnow && T.fcSnowNow);
   console.log('snow hint ok'); }
+// 해돋이 하늘(평년 날씨 모형, 추정): 1월 1일 climWeek 구름 70% 넘거나 9시 전 비면 가려짐 글, 아니면 잘 보임 글
+{ const J2 = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en2 = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  for (const k of ['sunNyC', 'sunNyS']) { assert.ok(J2.t[k] && en2[J2.t[k]], k); assert.match(J2.t[k], /추정/); }
+  assert.ok(fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8').includes("note(T[cw.wet && cw.from < 9 || cw.c >= 70 ? 'sunNyC' : 'sunNyS'])")); console.log('new year sky OK'); }
