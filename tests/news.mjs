@@ -127,3 +127,7 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   assert.ok(n > 80 && n < 160, 'games in June ' + n); assert.ok(jam >= 20, 'jamsil ' + jam);
   const wd = g('2027-06-09T12:00')[0]; assert.equal((wd.s - Date.parse('2027-06-09T00:00+09:00')) / 36e5, 17); assert.ok(wd.crowd > 2 && wd.x != null && wd.sd);
   const su = g('2027-06-13T12:00')[0]; assert.equal((su.s - Date.parse('2027-06-13T00:00+09:00')) / 36e5, 12.5); console.log('baseball news OK', n); }
+// 우천 취소: 평년 날씨 모형(climWeek)이 경기 시간에 비를 내면 돔 아닌 구장은 취소 소식(붐빔 없음), 돔은 그대로
+{ globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 15, to: 23 }] } };
+  const a = kv('2027-06-09T12:00').filter(e => e.k === 'ball'); assert.ok(a.length > 0); for (const e of a) assert.equal(!!e.ro, !e.n.includes('돔'), e.n); assert.ok(a.filter(e => e.ro).every(e => !e.crowd));
+  globalThis.__game = { weather: { climWeek: () => [{ wet: false }] } }; assert.ok(kv('2027-06-10T12:00').filter(e => e.k === 'ball').every(e => !e.ro)); delete globalThis.__game; console.log('rain-out OK'); }
