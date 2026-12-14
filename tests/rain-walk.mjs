@@ -1,0 +1,70 @@
+import assert from 'node:assert/strict';
+import { rainWalk } from '../public/npc/walking.js';
+
+function street(hz = 60, pavement = () => true) {
+  const pair = rainWalk(pavement), dt = 1 / hz;
+  const a = {x:0, y:4, z:0, yaw:Math.PI/2, npc:{age:35,uuid:'rain-a'}, _walk:{}};
+  const p = {x:0, y:4, z:.9};
+  let time = 0;
+  function walk(seconds, speed = 1.4, walker = a) {
+    const events = [];
+    for (let i = 0; i < Math.round(seconds * hz); i++) {
+      const v = pair.pace(walker, 1.65, speed);
+      walker._walk.x = walker.x;
+      walker._walk.z = walker.z;
+      walker.x += v * dt;
+      p.x += speed * dt;
+      const event = pair.step(walker, p, speed * dt, 0, time += dt, dt);
+      pair.place(p);
+      if (event) events.push(event);
+    }
+    return events;
+  }
+  return {a,p,pair,walk};
+}
+
+for (const hz of [15,30,60,120]) {
+  const {a,p,pair,walk} = street(hz);
+  assert.deepEqual(walk(2.7), ['invite']);
+  assert.equal(pair.cover, 1);
+  assert.ok(a.sharedCanopy.y > a.y+2 && a.sharedCanopy.weight===1);
+  assert.ok(Math.abs(a.sharedCanopy.x-(a.x+p.x)/2)<1e-8);
+  assert.ok(Math.abs(a.sharedCanopy.z-(a.z+p.z)/2)<1e-8);
+  assert.equal(pair.pace(a,1.65,1.4), 1.4);
+  assert.deepEqual(walk(.4), ['together']);
+  assert.deepEqual(walk(5), []);
+  assert.ok(Math.abs(p.x-a.x)<.2);
+  p.z = 1.8;
+  walk(.1);
+  assert.equal(pair.cover, 0);
+  assert.equal(a.sharedCanopy,null);
+  assert.equal(pair.pace(a,1.65,1.4), 1.65);
+}
+
+for (const flag of [{xg:1}, {_crossWalk:true}, {kdT:2}, {sit:1}, {y:7}, {ab:1}, {hl:1},
+  {talkT:1}, {grT:1}, {bkT:0}, {_escort:true}, {npc:{uuid:'child',age:12}}]) {
+  const {a,pair,walk} = street();
+  Object.assign(a,flag);
+  assert.deepEqual(walk(4), []);
+  assert.equal(pair.cover,0);
+}
+for (const speed of [-1.4,0,5,100]) assert.deepEqual(street().walk(4,speed), []);
+assert.deepEqual(street(30,()=>false).walk(4), []);
+{
+  const {p,walk,pair} = street();
+  p.z = 0; p.x = -1;
+  assert.ok(!walk(4).includes('together'));
+  assert.equal(pair.cover,0);
+}
+// A partial walk is local to one pair. Changing body, rain ending, a new
+// person or even a newly streamed instance of the same citizen starts over.
+for (const change of ['reset','other','reload','pause']) {
+  const {a,pair,p,walk} = street();
+  walk(2);
+  if (change==='reset') pair.reset();
+  if (change==='pause') walk(.4,0);
+  const b = change==='other' ? {...a,npc:{uuid:'rain-b',age:29}} : change==='reload' ? {...a} : a;
+  p.x = b.x;
+  assert.ok(!walk(1.5,1.4,b).includes('together'));
+}
+console.log('[PASS] Shared umbrella requires actual side-by-side motion, 15/30/60/120 Hz');
