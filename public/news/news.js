@@ -10,7 +10,7 @@ import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, 
 import { aqGrade } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
-import { treePeak } from '../lib/tree-season.js';
+import { treePeak, bloomAt } from '../lib/tree-season.js';
 const D = globalThis.document, { hypot, floor, min, max, sin, cos, PI, round, atan2 } = Math;
 const KEY = 'seoulworld-rpg.news';
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
@@ -156,6 +156,7 @@ export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;
+    if (f.bloom && bloomAt(K.t0 + 12 * H, f.at[0]) < .5) continue; /* 벚꽃 축제: 그 위도 평년 벚꽃이 반 넘게 핀 날만(lib/tree-season, 추정) */
     if (f.dow && !f.dow.includes(K.dow)) continue;
     if (f.nth && !(String(K.m).padStart(2, '0') === f.nth[1] && floor((K.d - 1) / 7) + 1 === f.nth[0])) continue;
     add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: f.crowd, jam: f.jam, p: 2, sd: f.sd, ...(f.fk ? { fk: f.fk } : {}) }); /* fk: 시민 글 묶음(phone-feed n[fk]) */

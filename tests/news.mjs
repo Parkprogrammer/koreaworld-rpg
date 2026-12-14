@@ -159,3 +159,7 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   assert.equal(sat.length, 10); assert.ok(sat.every(e => e.crowd === 2.2 && e.jam > .4 && e.x != null && !e.minor)); assert.ok(g('2027-07-14T12:00').every(e => e.crowd < 2 && e.minor));
   assert.equal(g('2027-06-26T12:00').length, 0); assert.equal(g('2027-09-04T12:00').length, 0);
   globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 11, to: 15 }] } }; assert.ok(g('2027-07-24T12:00').every(e => e.ro && !e.crowd)); delete globalThis.__game; assert.match(fs.readFileSync('public/phone/feed.js', 'utf8'), /filter\(e => e\?\.n && !e\.minor && !e\.ro\)/); console.log('beach OK'); }
+// 벚꽃 축제(fest bloom: 그 위도 bloomAt 0.5 이상, 추정; 진해 군항제는 정해진 날짜): 하동이 경주보다 먼저(여의도는 서울 events.json, 진해는 정해진 날짜), 각 축제 한 해 7~12일, 2월과 5월은 없음
+{ const days = id => { const out = []; for (let d = 0; d < 80; d++) { const t = Date.parse('2027-03-01T03:00Z') + d * 864e5, ds = new Date(t + 9 * 36e5).toISOString().slice(0, 10) + 'T12:00'; if (kv(ds).some(e => e.id.startsWith('fest:' + id + ':'))) out.push(d); } return out; };
+  const gj = days('gyeongju-blossom'), hd = days('hadong-blossom'); for (const a of [gj, hd]) assert.ok(a.length >= 7 && a.length <= 12, 'bloom days ' + a.length);
+  assert.ok(hd[0] < gj[0], 'south first ' + hd[0] + ' ' + gj[0]); assert.equal(kv('2027-02-20T12:00').filter(e => /blossom/.test(e.id)).length, 0); assert.equal(kv('2027-05-20T12:00').filter(e => /blossom/.test(e.id)).length, 0); console.log('blossom fests OK', hd[0], gj[0]); }
