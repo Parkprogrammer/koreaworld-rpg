@@ -79,7 +79,7 @@ for (let d = 1; d <= 30; d++) ty += kv(`2027-09-${String(d).padStart(2, '0')}T12
 assert.ok(wxN > 20 && wxN < 200, 'july regional alerts ' + wxN);
 assert.ok(ty <= 6, 'typhoon days in September ' + ty);
 assert.ok(!kv('2027-07-10T12:00').some(e => e.reg && e.sd === '서울'), 'Seoul alerts come from live weather only');
-assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'rules' || e.k === 'bok' || e.k === 'boreum' || e.k === 'parcel' || e.k === 'suneung' || e.k === 'bankday' || e.k === 'cult' || e.k === 'summer'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
+assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'memorial' || e.k === 'rules' || e.k === 'bok' || e.k === 'boreum' || e.k === 'parcel' || e.k === 'suneung' || e.k === 'bankday' || e.k === 'cult' || e.k === 'summer'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
 const tk = fs.readFileSync('public/data/news/korea.json', 'utf8');
 for (const c of [0x2014, 0x2013, 0xb7]) assert.ok(!tk.includes(String.fromCharCode(c)), 'korea.json punctuation');
 console.log('korea news ok:', jinhae.length, 'events on 2027-03-28,', wxN, 'regional alerts in July,', ty, 'typhoon days in Sept 2027');
@@ -119,3 +119,4 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')), t = JSON.parse(fs.readFileSync('public/data/news/events.json', 'utf8')).t?.sari ?? J.t?.sari; assert.ok(!t || (en[t[1]] && en[t[2]])); console.log('news sari ok'); }
 // 여름 휴가 절정 첫 사흘(7/25~27) 전국 소식 summer, 그 뒤는 없음
 { const a = kv('2027-07-26T09:00').filter(e => e.k === 'summer'), b = kv('2027-08-01T09:00').filter(e => e.k === 'summer'); assert.equal(a.length, 1); assert.equal(b.length, 0); console.log('summer news OK'); }
+{ const a = kv('2027-06-06T09:00').filter(e => e.k === 'memorial'), b = kv('2027-06-07T09:00').filter(e => e.k === 'memorial'); assert.equal(a.length, 1); assert.equal(b.length, 0); assert.ok(!a[0].sd); assert.ok(a[0].t - a[0].s <= 5 * 36e5); console.log('memorial news OK'); }
