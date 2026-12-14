@@ -104,4 +104,26 @@ for (const hz of [15,30,60,120]) {
   assert.deepEqual(walk(4),['invite']);
   assert.equal(pair.cover,0);
 }
+
+// At a reunion the player can choose to wait. The pause earns no distance.
+for (const hz of [15,30,60,120]) {
+  for (const pause of [false,true]) {
+    const {a,p,pair,walk} = street(hz,undefined,() => true);
+    p.x = .9;
+    a.gm = a.rainUntil = 3;
+    assert.deepEqual(walk(.4,1.65),['wait']);
+    if (!pause) {
+      assert.deepEqual(walk(4,1.65),[]);
+      assert.equal(pair.cover,0);
+      continue;
+    }
+    assert.deepEqual(walk(.4,0),[]);
+    assert.equal(pair.cover,0);
+    assert.deepEqual(walk(2,1.65),[]);
+    assert.deepEqual(walk(.6,1.65),['together']);
+    assert.equal(pair.waited,true);
+    pair.reset();
+    assert.equal(pair.waited,false);
+  }
+}
 console.log('[PASS] Shared umbrella requires actual side-by-side motion, 15/30/60/120 Hz');

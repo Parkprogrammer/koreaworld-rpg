@@ -33,7 +33,7 @@
 // Row: [name, cx, cz, footprint [x, z, ...], front edge index, h, est, over, cov, depth [...], ch, cols, OSM way id, elev, landmark id or 0]
 // Input raw/osm/station-halls.json (OSM API v0.6 map call per station, 600 m box, and the Nominatim snap, --fetch; raw/ is not in git;
 // Overpass not used).
-// Usage: node scripts/bake-station-halls.mjs [--fetch] [--check]
+// Usage: node scripts/bake-station-halls.mjs [--fetch | --landmarks-only] [--check]
 import fs from 'node:fs';
 import path from 'node:path';
 import { decodeChunk, CHUNK_SIZE } from '../src/chunk-format.js';
@@ -59,6 +59,30 @@ for (const l of R.lines) if (l.kind === 'ktx') for (const i of l.stations) {
 }
 for (const [name, lat, lon, , way] of EXTRA) { const [x, z] = toXZ(lat, lon); ST.set(name, { name, lat, lon, x, z, extra: 1, way }); }
 const stations = [...ST.values()].sort((a, b) => a.name < b.name ? -1 : 1);
+
+// Match regional landmarks against the same rounded footprints stored in the game.
+const LM = (JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks || []).filter(l => l.kr).map(l => [...toXZ(l.lat, l.lon), l.exclusionRadius || 52, l.id]);
+const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length / 2 - 1; i < P.length / 2; j = i++) { const xi = P[2 * i], zi = P[2 * i + 1], xj = P[2 * j], zj = P[2 * j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
+const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
+const segAny = (P, x, z) => { let m = Infinity; for (let i = 0, n = P.length / 2; i < n; i++) { const j = (i + 1) % n; m = Math.min(m, segD(x, z, P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1])); } return m; };
+const landmarkAt = P => LM.find(([lx, lz, lr]) => pip(lx, lz, P) || segAny(P, lx, lz) < lr + LM_PAD);
+
+// Regional landmark additions do not require another OSM download.
+if (process.argv.includes('--landmarks-only')) {
+  if (FETCH) throw Error('Choose either --fetch or --landmarks-only');
+  const data = JSON.parse(fs.readFileSync(OUT, 'utf8'));
+  let changed = 0;
+  for (const row of data.s) {
+    const id = landmarkAt(row[3])?.[3] || 0;
+    if (row[14] === id) continue;
+    console.log('[station-halls]', row[0], row[14], '->', id);
+    row[14] = id;
+    changed++;
+  }
+  if (!CHECK && changed) fs.writeFileSync(OUT, JSON.stringify(data) + '\n');
+  console.log('[station-halls] landmark changes:', changed, 'of', data.s.length);
+  process.exit(CHECK && changed ? 1 : 0);
+}
 
 if (FETCH) {
   const sleep = ms => new Promise(f => setTimeout(f, ms)), out = {};
@@ -99,8 +123,6 @@ if (FETCH) {
 if (!fs.existsSync(RAW)) { console.log('[station-halls] raw/osm/station-halls.json missing (skipped; --fetch to get it)'); process.exit(0); }
 const J = JSON.parse(fs.readFileSync(RAW, 'utf8'));
 for (const s of stations) { const q = J.snap?.[s.name]; if (q) { s.lat = q[0]; s.lon = q[1]; [s.x, s.z] = toXZ(q[0], q[1]); } }
-// regional hero landmarks [x, z, exclusion radius, id]
-const LM = (JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8')).heroLandmarks || []).filter(l => l.kr).map(l => [...toXZ(l.lat, l.lon), l.exclusionRadius || 52, l.id]);
 
 // national chunk tiles and rail tiles, as the runtime sees them
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
@@ -121,11 +143,8 @@ const tracksNear = (x, z, r) => {
   }
   return out;
 };
-const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length / 2 - 1; i < P.length / 2; j = i++) { const xi = P[2 * i], zi = P[2 * i + 1], xj = P[2 * j], zj = P[2 * j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const areaOf = P => { let a = 0; for (let i = 0, j = P.length / 2 - 1; i < P.length / 2; j = i++) a += P[2 * j] * P[2 * i + 1] - P[2 * i] * P[2 * j + 1]; return a / 2; };
-const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L)); return Math.hypot(x - ax - dx * t, z - az - dz * t); };
 const r1 = v => Math.round(v * 10) / 10;
-const segAny = (P, x, z) => { let m = Infinity; for (let i = 0, n = P.length / 2; i < n; i++) { const j = (i + 1) % n; m = Math.min(m, segD(x, z, P[2 * i], P[2 * i + 1], P[2 * j], P[2 * j + 1])); } return m; };
 const rows = [], skipped = [], lmOf = [];
 for (const s of stations) {
   const W = (J.st[s.name] || []).map(w => {
@@ -137,7 +156,7 @@ for (const s of stations) {
   }).filter(w => w.P.length >= 6 && w.A >= MIN_A && Math.hypot(w.cx - s.x, w.cz - s.z) < HALL_R).sort((a, b) => b.A - a.A || a.id - b.id);
   if (!W.length) { skipped.push(s.name); continue; }
   const w = W[0], P = w.P, n = P.length / 2;
-  const lm = LM.find(([lx, lz, lr]) => pip(lx, lz, P) || segAny(P, lx, lz) < lr + LM_PAD);
+  const lm = landmarkAt(P.map(r1));
   if (lm) lmOf.push(s.name + ' (' + lm[3] + ')');
   // tracks: nearest drawn track point to the centroid (300 m), any inside the footprint
   const T = tracksNear(w.cx, w.cz, 300); let tx = null, td = Infinity;

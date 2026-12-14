@@ -2,7 +2,7 @@
 // block-yards kept off the forecourts, and the shot's viaduct and facing-wall rules (gpu-a shots-1214-s: Cheonan-Asan 36.7940,127.1040
 // has no station building under its elevated tracks and piers over the spawn; Pyeongtaek station forecourt 36.9910,127.0850 reads as a
 // parking lot and the spawn ends 1 m from the station wall). Harness of tests/regional-block-yards.mjs (copied) for the real chunks.
-//  1. station-halls.json: 천안아산 under a viaduct (elev 5+, not over, drawn by the module); 평택 (EXTRA) with its north-east forecourt;
+//  1. station-halls.json: 천안아산 under a viaduct (elev 5+, fallback hall); 평택 (EXTRA) with its north-east forecourt;
 //     평택지제 snapped to the real Jije station; a hall whose footprint a regional hero landmark reaches carries its id (r[14]): 부산역, 대전역
 //  2. buildHalls 천안아산: a solid collider (no walk-under) topped at ground + elev - UNDER_GAP, nothing drawn above the pier caps (rails - 3 m)
 //  3. forecourt stops at 평택: taxi pole and bus shelter bench outside the footprint, inside the forecourt band; none at 강릉
@@ -11,6 +11,7 @@
 //     to a spot with a clear view; shotDeck on the drawn viaduct at Cheonan-Asan (railways.js at the real rw tiles), move-out off the deck
 // Run: node tests/regional-station-halls-v77.mjs
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -82,7 +83,10 @@ const band = (r, pad = 0) => { const f = front(r), D = Math.min(30, Math.max(...
   const LM = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8')).heroLandmarks.filter(l => l.kr);
   for (const r of J.s) for (const l of LM) { const [lx, lz] = toXZ(l.lat, l.lon); if (pipA(lx, lz, r[3])) assert.equal(r[14], l.id, `${r[0]} marked with landmark ${l.id}`); }
   assert.ok(LM.some(l => l.id === row('부산역')?.[14]) && LM.some(l => l.id === row('대전역')?.[14]), 'Busan and Daejeon halls marked with their landmarks');
-  assert.ok(!row('천안아산')[14] && !row('평택')[14], 'Cheonan-Asan and Pyeongtaek drawn');
+  assert.equal(ca[14], 'station-ktx-cheonan-asan');
+  assert.equal(row('김천구미')[14], 'station-ktx-gimcheon-gumi');
+  assert.equal(pt[14], 0, 'Pyeongtaek uses its regular hall');
+  execFileSync(process.execPath, ['scripts/bake-station-halls.mjs', '--landmarks-only', '--check'], { stdio: 'inherit' });
   console.log(`[info] 천안아산 elev ${ca[13]} m, cov ${ca[8]}; 평택 forecourt up to ${Math.max(...pt[9])} m; 평택지제 ${Math.hypot(jj[1] - jx, jj[2] - jz).toFixed(0)} m from the OSM station; ${J.s.length} halls`);
   console.log('[PASS] 1. station-halls.json: viaduct hall, Pyeongtaek, Jije snapped, landmark stations skipped');
 }
@@ -161,17 +165,29 @@ const band = (r, pad = 0) => { const f = front(r), D = Math.min(30, Math.max(...
 }
 // 6) runtime: halls marked with a landmark the game has are left out; without landmark data all are drawn
 {
-  const WS = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8')), cnt = async ws => {
-    const ex = []; globalThis.window = globalThis; const r = row('대전역'), pos = { x: r[1], z: r[2] };
+  const WS = JSON.parse(fs.readFileSync('public/data/world-static.json', 'utf8')), cnt = async (ws, name) => {
+    const ex = []; globalThis.window = globalThis; const r = row(name), pos = { x: r[1], z: r[2] };
     globalThis.__game = { st: { pos }, streamer: { collider: { extra: ex, addExtra(l) { ex.push(...l); } } } };
     const f0 = globalThis.fetch; globalThis.fetch = async u => ({ ok: true, json: async () => String(u).includes('world-static') ? ws : J });
     const sc = new THREE.Scene(), sh = SH.createStationHalls({ THREE }, sc, () => 40);
-    for (let k = 0; k < 30; k++) await new Promise(res => setTimeout(res, 100));
-    const n = ex.length; sh.dispose(); globalThis.fetch = f0; return n;
+    await new Promise(res => setImmediate(res));
+    sh.update(pos.x, pos.z);
+    const mesh = sc.getObjectByName('station-halls');
+    const triangles = (mesh?.geometry.index.count || 0) / 3;
+    const colliders = ex.length;
+    sh.dispose(); globalThis.fetch = f0;
+    assert.equal(sc.getObjectByName('station-halls'),undefined);
+    return {triangles,colliders};
   };
-  const withLm = await cnt(WS), without = await cnt({});
-  console.log(`[info] at Daejeon: ${withLm} hall colliders with world-static landmarks, ${without} without`);
-  assert.equal(withLm, 0, 'Daejeon hall left to its landmark'); assert.ok(without >= 1, 'drawn without landmark data');
+  for (const name of ['천안아산','익산']) {
+    const live = await cnt(WS,name);
+    assert.ok(live.triangles && live.colliders, name + ' retains the mapped hall under the compact model');
+    assert.deepEqual(live,await cnt({},name));
+  }
+  for (const name of ['대전역', '울산']) {
+    assert.deepEqual(await cnt(WS, name), {triangles:0,colliders:0}, name + ' left to its landmark');
+    assert.ok((await cnt({}, name)).triangles > 0, name + ' drawn without landmark data');
+  }
   console.log('[PASS] 6. runtime leaves landmark stations to their landmarks');
 }
 console.log('=== REGIONAL STATION HALLS V77 TESTS PASSED ===');

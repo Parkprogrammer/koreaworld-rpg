@@ -184,11 +184,36 @@ export function createMotion(THREE, opt = {}) {
   function holdUmbrella(ins, canopy) {
     const [left,right,el,er] = ins.pb, wl = ins.pb[12], wr = ins.pb[13];
     if (!left || !right || !el || !er || !wl || !wr) return;
-    const { start, dir, bend } = ins.rainArm ||= {start:V3(), dir:V3(), bend:V3()};
+    const arm = ins.rainArm ||= {start:V3(), dir:V3(), bend:V3(), hand:new THREE.Quaternion()};
+    const { start, dir, bend, hand } = arm;
     const goal = _tg.set(canopy.x, canopy.y - .77, canopy.z);
     const useLeft = left.getWorldPosition(_p1).distanceToSquared(goal) < right.getWorldPosition(_p2).distanceToSquared(goal);
     const upper = useLeft ? left : right, elbow = useLeft ? el : er, wrist = useLeft ? wl : wr;
+    // Wrist bind axes in both avatar rigs: +Y toward the knuckles, -Z
+    // toward the palm. Hold the shaft inside the fingers, thumb side up.
+    const side = useLeft ? 'L' : 'R', s = useLeft ? 1 : -1;
+    const fingers = arm[side] ||= [];
+    if (!fingers.length) {
+      const bind = (name, joint, x, y, z) => {
+        const b = wrist.getObjectByName(name + joint + side);
+        if (b?.children[0]) fingers.push([b,b.quaternion.clone(),V3(x*s,y,z)]);
+      };
+      for (const [name,x] of [['Index',.024],['Middle',0],['Ring',-.027],['Pinky',-.05]]) {
+        bind(name,2,x,.14,-.044);
+        bind(name,3,x,.11,-.047);
+      }
+      bind('Thumb',1,.038,.094,-.036);
+      bind('Thumb',2,.017,.112,-.052);
+    }
+    // Set the desired palm orientation in world space. The grip is just
+    // proximal to the metacarpal heads (147 to 152 mm on the middle ray).
     upper.getWorldPosition(start);
+    const reach = Mn(1, Mx(0, (Ma(_p1.subVectors(goal,start).dot(_Rt)) - .30) * 5));
+    dir.copy(_Rt).multiplyScalar(s*(.78 + reach*.21)).addScaledVector(_Fw,.626 - reach*.55).normalize();
+    bend.copy(_Up).multiplyScalar(s);
+    hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
+    wrist.getWorldScale(_p1);
+    goal.sub(_p2.set(0,.123*_p1.y,-.029*_p1.z).applyQuaternion(hand));
     const hi = elbow.getWorldPosition(_p1).distanceTo(start), lo = wrist.getWorldPosition(_p2).distanceTo(_p1);
     const d = dir.subVectors(goal,start).length();
     if (d < .001) return;
@@ -199,6 +224,13 @@ export function createMotion(THREE, opt = {}) {
     bend.multiplyScalar(Math.sqrt(Mx(0,hi * hi - along * along))).addScaledVector(dir,along).add(start);
     aimHand(upper,elbow,bend,canopy.weight);
     aimHand(elbow,wrist,goal,canopy.weight);
+    wrist.parent.getWorldQuaternion(_pq);
+    wrist.quaternion.slerp(hand.premultiply(_pq.invert()),canopy.weight);
+    arm.active = fingers;
+    for (const [b,saved,point] of fingers) {
+      saved.copy(b.quaternion);
+      aimHand(b,b.children[0],wrist.localToWorld(_tg.copy(point)),canopy.weight);
+    }
   }
 
   function overlay(ins, citizen) {
@@ -258,7 +290,7 @@ export function createMotion(THREE, opt = {}) {
       if (_ax.lengthSq() > 1e-6) rotW(l, _ax.normalize(), Mn(e, _d.angleTo(_tg)));
     });
     if (citizen?.sharedCanopy) holdUmbrella(ins,citizen.sharedCanopy);
-    if (mo.fid?.k === 'phone' && wL && mo.idleW > .05) {
+    if (!citizen?.sharedCanopy && mo.fid?.k === 'phone' && wL && mo.idleW > .05) {
       const t = mo.fid.t, lift = sm(t * 4) * sm((FIDS.phone[0] - t) * 4) * mo.idleW;
       if (lift > .01) {
         const phone = ins.phone ||= makePhone(THREE, ins.w);
@@ -310,7 +342,7 @@ export function createMotion(THREE, opt = {}) {
         }
       }
     }
-    if (mo.fid?.k === 'sleeve' && wL && wR) {
+    if (!citizen?.sharedCanopy && mo.fid?.k === 'sleeve' && wL && wR) {
       const t = mo.fid.t, weight = sm(t / .45) * sm((FIDS.sleeve[0] - t) / .5) * mo.idleW;
       // Approximate sleeve radius plus pad thickness in rig metres. Hold the
       // palm flat and intersect the finger reach sphere with the cuff line.
@@ -452,6 +484,10 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
 }
 
 export function restoreGrip(ins) {
+  if (ins.rainArm?.active) {
+    for (const [joint,saved] of ins.rainArm.active) joint.quaternion.copy(saved);
+    ins.rainArm.active = null;
+  }
   if (ins.phone?.visible && ins.grip) for (const [joint, saved] of ins.grip) joint.quaternion.copy(saved);
 }
 

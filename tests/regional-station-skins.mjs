@@ -1,7 +1,7 @@
 // [BLDG-D] gpu-a shots-1214-t 신경주 gj0,gj1(역 자리에 200 m 넘는 붉은 벽돌 6층 일반 건물, 1층 간판 띠), 울산 us0(철로 따라 긴 회색 3층 일반 건물),
 //   gj3,us1,us3(넓은 빈 포장판에 전봇대뿐), us4(나무 벌판 밤 가로등 0) 검사 (node tests/regional-station-skins.mjs)
 //   public/props/station-skins.js(bldg-a station-halls.json cov ≥ 0.5 역의 청크 건물 껍질), public/props/station-plazas.js 신경주,울산 광장. 둘 다 small-parks.js create가 만듦
-//  1. hallsOf: 신경주,울산 들어감, 랜드마크 역(r[14] 또는 예전 자료 이름 SKIP), cov < 0.5 역(천안아산)은 빠짐
+//  1. hallsOf: 전용 모델이 있는 신경주, 울산은 빠짐. 랜드마크 열이 없는 예전 자료에서는 두 역의 외벽을 검사
 //  2. 껍질: 이 청크들에서 입힌 건물 = 신경주,울산 청크 건물 둘(각 그 역 가운데를 품음), 벽 판 = 그 건물 변마다 하나(변 바깥 OUT, 건물 밖, 지반 − 0.2 ~ top, 벽에서 0.01 ~ 0.09 m),
 //     유리 띠는 벽에서 0.09 ~ 0.1 m(bldg-a 소품 0.1 m 이상과 안 겹침), 꼭대기 − 0.8 아래, 결정적
 //  3. 광장: gj3,us1,us3 40 m 안 판 10+, 60 m 안 등 1+, us4(숲) 80 m 안 잔디 길과 등, 칸 판이 역 건물,앞마당 밖(실제 자료)
@@ -21,6 +21,9 @@ const O = manifest.origin, toXZ = (lat, lon) => [(lon - O.lon) * O.kx, -(lat - O
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const SPOTS = [['gj0', 35.7980, 129.1390], ['gj3', 35.7985, 129.1402], ['us1', 35.5518, 129.1372], ['us3', 35.5515, 129.1392], ['us4', 35.5505, 129.1368]].map(([id, la, lo]) => { const [x, z] = toXZ(la, lo); return [id, x, z, Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE)]; });
 const SITES = SPOTS.map(([id, , , tx, tz]) => [id, tx, tz]);
+const ROWS = JSON.parse(fs.readFileSync('public/props-ext/station-halls.json', 'utf8')).s;
+const cheongju = ROWS.find(r => r[0] === '청주');
+const cjx = Math.floor(cheongju[1] / CHUNK_SIZE), cjz = Math.floor(cheongju[2] / CHUNK_SIZE);
 const origFetch = globalThis.fetch;
 globalThis.fetch = async url => { const s = String(url);
   if (s.endsWith('korea-overview.bin')) { const b = fs.readFileSync('public/data/korea-overview.bin'); return { ok: true, arrayBuffer: async () => ab(b) }; }
@@ -30,6 +33,7 @@ globalThis.fetch = async url => { const s = String(url);
 const raws = new Map();
 try {
   const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p, seoulOv: null, seoulTilesByNum: new Map() }); await kr.readyP;
+  raws.set(cjx + ',' + cjz, { tx: cjx, tz: cjz, buf: (await kr.buildChunk(cjx, cjz)).raw });
   for (const [, TX, TZ] of SITES) for (let dx = -1; dx <= 1; dx++) for (let dz = -1; dz <= 1; dz++) { const k = (TX + dx) + ',' + (TZ + dz); assert.ok(!manifest.chunks[k]); if (!raws.has(k)) raws.set(k, { tx: TX + dx, tz: TZ + dz, buf: (await kr.buildChunk(TX + dx, TZ + dz)).raw }); }
 } finally { globalThis.fetch = origFetch; }
 let last, rr; const ready = new Promise(r => { rr = r; });
@@ -58,16 +62,27 @@ for (const [, , , TX, TZ] of SPOTS) for (let a = Math.floor((TX * 500 - 60) / 10
 globalThis.fetch = f1;
 const cover = (x, z) => { const t = TT.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)); return t ? t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)] : 0; };
 const Hh = (x, z) => { const t = TT.get(Math.floor(x / 1000) + ',' + Math.floor(z / 1000)); const fx = (x - t.x0) / t.cell, fz = (z - t.z0) / t.cell, i = Math.floor(fx), j = Math.floor(fz), u = fx - i, v = fz - j, g = (a, b) => t.heights[b * t.n + a]; return (g(i, j) * (1 - u) + g(i + 1, j) * u) * (1 - v) + (g(i, j + 1) * (1 - u) + g(i + 1, j + 1) * u) * v; };
-const ROWS = JSON.parse(fs.readFileSync('public/props-ext/station-halls.json', 'utf8')).s;
 const SKM = await import('../public/props/station-skins.js'), SK = SKM.make(L), SPM = await import('../public/props/station-plazas.js'), SP = SPM.make(L), stn = SP.stationsOf(O);
 // 1
-const halls = SK.hallsOf(ROWS), names = halls.map(h => h.name);
-assert.ok(names.includes('신경주') && names.includes('울산') && !names.includes('천안아산') && !names.some(n => SKM.SKIP.includes(n)), `skin halls ${names}`);
+const current = SK.hallsOf(ROWS), names = current.map(h => h.name);
+assert.ok(names.includes('평택') && names.includes('청주') && !names.includes('천안아산') && !names.some(n => SKM.SKIP.includes(n)), `skin halls ${names}`);
+for (const name of ['신경주', '울산']) {
+  assert.ok(ROWS.find(r => r[0] === name)?.[14], name + ' has a dedicated landmark');
+  assert.ok(!names.includes(name), name + ' should not receive a duplicate facade');
+}
 assert.ok(ROWS.filter(r => r[14]).every(r => !names.includes(r[0])) && SK.hallsOf([['x', 0, 0, [0, 0, 10, 0, 10, 10], 0, 9, 1, 0, 1, [], 0, [], 1, 0, 'some-landmark']]).length === 0 && SK.hallsOf(undefined).length === 0, 'landmark rows skipped');
 // 2
 const segD = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(x - ax - t * dx, z - az - t * dz); };
+// Exercise the original geometry and night lighting with the supported V75 row format.
+const legacy = ROWS.map(r => r.slice(0, 14)), halls = SK.hallsOf(legacy);
 const skinned = [], tot = { edges: 0, bands: 0 };
 for (const c of built.values()) {
+  const live = SK.place({ coll: c.coll, H: () => 0, halls: current });
+  if (c.tx === cjx && c.tz === cjz) {
+    assert.ok(SK.placeSteps.last.halls.includes('청주') && live.some(it => it.t === 0) && live.some(it => it.t === 1), 'Cheongju gets walls and glass on the actual chunk');
+    continue;
+  }
+  assert.deepEqual(live, [], 'no overlay on the dedicated station models');
   // 이 시험의 워커는 평평한 가짜 고도 격자로 지어 충돌 건물 top이 지반 0 기준(런타임은 절대 높이, H = heightAt): 껍질은 H = 0으로 잼
   const ctx = { coll: c.coll, H: () => 0, halls }, out = SK.place(ctx), rec = { ...SK.placeSteps.last };
   assert.deepEqual(SK.place(ctx), out, 'deterministic');
@@ -108,7 +123,7 @@ const streamer = { root: { children: [] }, mats: { shop: new THREE.MeshBasicMate
 const scene = new THREE.Scene(), pm = new THREE.ShaderMaterial({ uniforms: { uGlow: { value: 0 } } }), src = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), pm);
 src.name = 'streetlight-pools'; scene.add(src);
 const f0 = globalThis.fetch;
-globalThis.fetch = async url => String(url).endsWith('station-halls.json') ? { ok: true, json: async () => ({ s: ROWS }) } : f0(url);
+globalThis.fetch = async url => String(url).endsWith('station-halls.json') ? { ok: true, json: async () => ({ s: legacy }) } : f0(url);
 const SPK = (await import('../public/props/small-parks.js')).make(L);
 // heightAt = 0: 이 시험 워커 충돌 건물 top이 지반 0 기준(위 2와 같음)
 const layer = SPK.create({ scene, streamer, coll: cc, isLowSpec: () => false, heightAt: () => 0, coverAt: cover, manifest: { origin: O, chunks: {} } }, []);
