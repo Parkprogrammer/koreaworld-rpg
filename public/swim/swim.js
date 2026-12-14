@@ -135,7 +135,7 @@ export function createSwim({ G, toast, THREE }) {
     const lat = O ? O.lat - z / O.kz : 37.5665, lon = O ? O.lon + x / O.kx : 126.978;
     const month = G.season?.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1);
     const W = G.weather ?? globalThis.__game?.weather, nd = W?.normalDays?.(Date.now() - RIVER_LAG_D * 864e5, 1, lat, lon)?.[0];
-    return estimateWaterTempC({ lat, lon, month, isHanRiver: han, airMean: nd ? (nd.lo + nd.hi) / 2 : NaN, iced: !han && W?.lakeIce >= .3, sst: W?.liveData?.live && typeof W.liveData.sst === 'number' ? W.liveData.sst : NaN });
+    return estimateWaterTempC({ lat, lon, month, isHanRiver: han, airMean: nd ? (nd.lo + nd.hi) / 2 + (W.anomAvg?.(RIVER_LAG_D) || 0) : NaN, /* 평년 날씨면 그동안 치우침 평균도 */ iced: !han && W?.lakeIce >= .3, sst: W?.liveData?.live && typeof W.liveData.sst === 'number' ? W.liveData.sst : NaN });
   };
   const stop = () => { on = false; climb = null; st.swimP = null; st.camFloor = undefined; };
   const dispose = () => {
