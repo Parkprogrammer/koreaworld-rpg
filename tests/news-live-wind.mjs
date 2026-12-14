@@ -20,7 +20,7 @@ const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.u
 assert.match(wx, /current=[^&]*apparent_temperature/); assert.match(wx, /liveData\.feelsLive = typeof cur\.apparent_temperature === 'number'/);
 // 4. 실황 미세먼지 나쁨, 매우 나쁨(lib/air-grade.js, 환경부 등급)이면 실제 수치 글, 놀이 뿌연 날은 예전 글
 assert.match(src, /import \{ aqGrade \} from '\.\.\/lib\/air-grade\.js';/);
-assert.match(src, /k = !live \? 'wxHaze' : W\.dustY \? 'wxYellow' : aqGrade\(L\.pm25, L\.pm10\) >= 3 \? 'wxDustV' : aqGrade\(L\.pm25, L\.pm10\) >= 2 \? 'wxDust' : 'wxHaze';/);
+assert.match(src, /k = !live && !W\.climOn \? 'wxHaze' : W\.dustY \? 'wxYellow' : aqGrade\(L\.pm25, L\.pm10\) >= 3 \? 'wxDustV' : aqGrade\(L\.pm25, L\.pm10\) >= 2 \? 'wxDust' : 'wxHaze';/);
 for (const k of ['wxDust', 'wxDustV']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\} PM2\.5 \{a\}, PM10 \{m\}/); assert.ok(en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /에어코리아/); }
 assert.equal(fmt(find('wxDustV')[1], { s: '대구', a: 40, m: 210 }), '미세먼지 매우 나쁨, 지금 대구 PM2.5 40, PM10 210');
 // 5. 전국에 뜨는 날씨 글에는 서울 한 곳(한강) 이야기를 넣지 않음
@@ -33,7 +33,7 @@ assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != n
 assert.match(src, /k = live && \(L\.feelsLive \?\? c\) >= 38 \? 'wxHeatX' : 'wxHeat'/, '체감 38 이상 폭염중대경보 글');
 // 8. 열대야: 실황 6~9월 밤 25도 이상
 assert.match(src, /else if \(\(live \? c : W\?\.climOn \? L\.tempC : null\) >= 25 && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h < 6\)\) k = 'wxTrop';/);
-for (const k of ['wxTropG', 'wxIcyG', 'wxDryG']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /추정/); assert.doesNotMatch(t.join(' '), /\{[a-z]\}/, k + ': 평년 글에는 실황 숫자 자리 없음'); }
+for (const k of ['wxTropG', 'wxIcyG', 'wxDryG', 'wxDustG', 'wxDustVG', 'wxYellowG']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /추정/); assert.doesNotMatch(t.join(' '), /\{[a-z]\}/, k + ': 평년 글에는 실황 숫자 자리 없음'); }
 { const t = find('wxTrop'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.doesNotMatch(t.join(' '), /한강/); }
 // 9. 실황 강한 비, 많은 눈: 실제 값 글, 놀이 비, 눈은 예전 글. 같은 줄의 뿌연 날 분기가 살아 있어야 함
 assert.match(src, /k = live && L\.precipMm >= 15 \? 'wxRainL' : 'wxRain'; else if \(mode === 'snow'\) k = live && L\.snowCm >= 1 \? 'wxSnowL' : 'wxSnow'; \/\*[^*]*\*\/ else if \(mode === 'haze'[ )]/);
@@ -76,4 +76,6 @@ console.log('news-live-wind OK');
   assert.match(src, /Math\.abs\(W\.anomC\) >= 7 && h >= 9 && h < 21 && T\.wxAnomUp\) k = W\.anomC > 0 \? 'wxAnomUp' : 'wxAnomDn';/); console.log('wxAnom OK'); }
 // 짙은 안개(W.foggy: 실황 코드 45, 48 또는 평년 새벽 안개): 뿌연 공기(wxHaze) 대신 안개 글, 평년이면 G 글(추정 표시)
 { for (const k of ['wxFog', 'wxFogG']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k + ' en'); } assert.match(find('wxFogG')[2], /추정/);
-  assert.match(src, /else if \(mode === 'haze' && W\.foggy && T\.wxFog\) k = 'wxFog';/); assert.ok(src.indexOf("k = 'wxFog'") < src.indexOf("k = !live ? 'wxHaze'")); console.log('fog news OK'); }
+  assert.match(src, /else if \(mode === 'haze' && W\.foggy && T\.wxFog\) k = 'wxFog';/); assert.ok(src.indexOf("k = 'wxFog'") < src.indexOf("k = !live && !W.climOn ? 'wxHaze'")); console.log('fog news OK'); }
+// 평년 날씨(climOn)의 미세먼지 나쁨, 황사 날도 등급 소식(G 글, 숫자 없음)
+assert.ok(src.includes("else if (mode === 'haze') k = !live && !W.climOn ? 'wxHaze' :")); console.log('news clim dust ok');
