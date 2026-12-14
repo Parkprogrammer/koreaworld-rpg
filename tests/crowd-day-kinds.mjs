@@ -23,3 +23,8 @@ const src = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'u
 assert.match(src, /setSchoolDay\(\(\) => \{ const w = weekday\(\); return w >= 1 && w <= 5 && !breakNow\(\); \}\)/);
 assert.match(src, /setRestDay\(\(\) => \{ const w = weekday\(\); return w === 0 \|\| w === 6; \}\)/);
 console.log(`[PASS] kids in class, office workers on rest days ${reO} vs ${wdO}: street kids weight at 11:00 ${on11} on a school day vs ${off11} on a day off; 16:00 ${on16}`);
+// 어린이날: 낮 아이 비중 KIDS_DAY배, 밤은 그대로; npc.js가 한국 날짜 05-05로 알려 주고 crowdKey에 넣음
+{ C.setSchoolDay(() => false); const k0 = kw(14), n0 = kw(22); C.setKidsDay(() => true); const k1 = kw(14), n1 = kw(22); C.setKidsDay(() => false);
+  assert.ok(k1 > k0 * 1.4, `Children's Day kids ${k1} vs ${k0}`); assert.equal(n1, n0, 'night unchanged');
+  assert.match(src, /setKidsDay\(\(\) => !Number\.isInteger\(globalThis\.__game\?\.weekday\) && new Date\(Date\.now\(\) \+ 9 \* 36e5\)\.toISOString\(\)\.slice\(5, 10\) === '05-05'\)/);
+  assert.match(src, /\$\{kidsDay\(\) \? ':k' : ''\}`;/); console.log('[PASS] Children\'s Day kids', k0, k1); }

@@ -21,7 +21,7 @@ import {
   setNpcTemplates, fmtTpl, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
   expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, spkTp,
   getArchetypeCadence, realHs, realSpd, stepWalkPhase, pickCrowdArchetype, stepNeighborGreeting, planAt, getDistrictCrowdWeights, stepTrack,
-  setSchoolDay, setRestDay, inClass,
+  setSchoolDay, setRestDay, setKidsDay, kidsDay, inClass,
 } from './core.js';
 import { createCitizenDensity, crowdMix, isWeekend, tempCrowd } from './citizen-density.js';
 import { weekday } from '../traffic-ext/nightlife.js';
@@ -570,7 +570,8 @@ export function createNpcManager(
   setSchoolDay(() => { const w = weekday(); return w >= 1 && w <= 5 && !breakNow(); });
   // 쉬는 날에는 정장 직장인이 드묾 (core.js OFFICE_REST); crowdKey에 weekday()가 있어 날이 바뀌면 다시 고름
   setRestDay(() => { const w = weekday(); return w === 0 || w === 6; });
-  const crowdKey = (wKey, h) => `${wKey}:${~~(h * (sim?.censusOn ? 4 : 2))}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}`;
+  setKidsDay(() => !Number.isInteger(globalThis.__game?.weekday) && new Date(Date.now() + 9 * 36e5).toISOString().slice(5, 10) === '05-05'); /* 어린이날(한국 날짜, 요일 고정 점검에선 아님) */
+  const crowdKey = (wKey, h) => `${wKey}:${~~(h * (sim?.censusOn ? 4 : 2))}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}${kidsDay() ? ':k' : ''}`;
   // [BLDG-B] crowd rebuild count, read by tests/perf-guard-regional.mjs (an every-frame rebuild shows as one per frame)
   let refreshN = 0;
   // 지방 말씨(npc/dialect.js): 경상,전라,충청 도시에서 가까운 어른 시민의 짧은 인사 말풍선과 대화창 인사 한 줄. 군중을 다시 짤 때 지역으로 정함
