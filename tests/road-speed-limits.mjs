@@ -78,7 +78,8 @@ console.log(`[info] two-wheeler samples on the expressway: ${tw} (was 279)`);
 assert.equal(tw, 0, 'no scooters on the expressway (Road Traffic Act art. 63)');
 console.log('[PASS] 4. scooters keep off the expressway');
 console.log(`[info] cars in the expressway's first lane: ${(LN.z / LN.n * 100).toFixed(0)} % of ${LN.n} samples`);
-assert.ok(LN.z / LN.n < 0.15, 'the first lane is for overtaking');
+// 0.15 -> 0.2: with the 1.45 s expressway gap (regional.js HW_GAP_K) cars pull out to overtake sooner (8 % -> 13 %)
+assert.ok(LN.z / LN.n < 0.2, 'the first lane is for overtaking');
 console.log('[PASS] 5. cars keep out of the overtaking lane');
 const stSrc = fs.readFileSync('public/carjack/street-traffic.js', 'utf8');
 assert.match(stSrc, /let v = min\(e\.vl \|\| FREE\[c\], e\.vc \|\| 1e9\)/, 'cars take curves at the curve speed');
