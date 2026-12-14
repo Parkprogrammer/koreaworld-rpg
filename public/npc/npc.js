@@ -655,7 +655,9 @@ export function createNpcManager(
       if (net.aw === undefined) net.aw = promM.attrW && manifest?.origin ? promM.attrW(mid(net.tx), mid(net.tz), manifest.origin) : 0;
       const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (promM.promHourW ? promM.promHourW(h, wkEnd, net.aw) : (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24]) * max(1, promM.PROM_MIX / max(.05, cm));
       // [BLDG-B] x HILL_K on a hill park trail (regional-crowd.js HILL_WALKS), x WALL_K on a wall top (WALL_WALKS)
-      const w = ws.map((v, i) => (net.chs[i].pr ? v * k * (net.chs[i].hill ? promM.HILL_K || 1 : net.chs[i].wall ? promM.WALL_K || 1 : 1) : v));
+      // [BLDG-B] x the beach season on the beach front and sand chains (regional-crowd.js promSeason; hills, walls and sea walks keep 1)
+      const sz = promM.promSeason ? [promM.promSeason(false), promM.promSeason(true)] : [1, 1];
+      const w = ws.map((v, i) => { const c = net.chs[i]; return c.pr ? v * k * (c.hill ? promM.HILL_K || 1 : c.wall ? promM.WALL_K || 1 : 1) * (c.hill || c.wall || !(c.beach || c.sand) ? 1 : sz[c.sand ? 1 : 0]) : v; });
       return [w, w.reduce((a, b) => a + b, 0)];
     };
     const rc = krR ? regCrowd()?.at(px, pz, h, new Date(Date.now() + 9 * 36e5).getUTCDate(), weekday(), breakNow(true)) : null, fh = rc ? 12.5 : h;
