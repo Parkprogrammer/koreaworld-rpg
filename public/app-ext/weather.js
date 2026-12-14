@@ -63,6 +63,11 @@ export function climCloud(t = Date.now(), DAYS = RAIN_DAYS) {
     const v = h >= s - 3 && h < s ? 40 + 55 * (1 - (s - h) / 3) : h >= e && h < e + 2 ? 90 - 25 * (h - e) : null; if (v != null) c = Math.max(c ?? 0, v); }
   return c == null ? null : Math.round(c);
 }
+// 평년 하늘 구름(%, 비 없는 날도): 서울 1991~2020 가조율(일조 가능 시간 대비 %, 기상청, 영문 위키 기후표)로 그달 평균 구름을 100 - 가조율로 보고,
+//   날마다 해시로 +-40%를 흔듦(KST 날짜, 전국 같은 날). 7월 평균 73%(장마 흐림), 10월 43%. 비 앞뒤 climCloud가 더 짙으면 그쪽. 다른 지역도 이 표(추정)
+export const SUN_PCT = [52.3, 53.6, 51.0, 51.9, 48.4, 41.2, 26.8, 36.2, 47.2, 57.1, 50.2, 51.1];
+export function climSky(t = Date.now()) { const k = new Date(t + 9 * 36e5), u = (h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; })(fnv('sky' + k.toISOString().slice(0, 10))) / 4294967296; return Math.round(Math.max(0, Math.min(100, 100 - SUN_PCT[k.getUTCMonth()] + (u - .5) * 80))); }
+export const climSkyCloud = (t = Date.now(), DAYS = RAIN_DAYS) => Math.max(climCloud(t, DAYS) ?? 0, climSky(t));
 // 평년 바람: 서울 1991~2020 연평균 2.3 m/s, 가장 센 3, 4월 2.7, 가장 약한 9월 1.9(기상청, 다른 달은 그 사이를 이은 추정).
 //   하루 중 오후 2~3시에 가장 세고(1.4배) 새벽에 약함(0.65배, 낮 혼합층, 추정). 방향은 겨울 북서, 여름 남서, 봄 가을 서(추정).
 //   비, 눈 덩어리 동안 1.3배(추정). 다른 지역도 이 표
@@ -359,7 +364,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
     wetCover = cg ? (mode !== 'snow' && cg.dryH != null ? .8 * Math.max(0, 1 - cg.dryH / 3) : 0) : autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
-    { const t = autoMode !== null && mode === autoMode && (mode === 'clear' || mode === 'wind') ? cloudOvc(liveData.cloudPct) : climOn && mode === 'clear' ? cloudOvc(climCloud(Date.now(), cD)) : 0; cloudO += (t - cloudO) * Math.min(1, dt * .5); if (Math.abs(t - cloudO) < 1e-3) cloudO = t; } // 천천히 흐려지고 갬
+    { const t = autoMode !== null && mode === autoMode && (mode === 'clear' || mode === 'wind') ? cloudOvc(liveData.cloudPct) : climOn && mode === 'clear' ? cloudOvc(climSkyCloud(Date.now(), cD)) : 0; cloudO += (t - cloudO) * Math.min(1, dt * .5); if (Math.abs(t - cloudO) < 1e-3) cloudO = t; } // 천천히 흐려지고 갬
     { const lv = autoMode !== null && mode === autoMode, t = mode !== 'haze' || foggy ? 0 : lv && dustBad(liveData) ? dustLevel(liveData) : .45; dustO += (t - dustO) * Math.min(1, dt * .5); if (Math.abs(t - dustO) < 1e-3) dustO = t; } /* 먼지 하늘: 실황이면 그 값, 고른 박무는 0.45 */
     sync(Math.min(1, dt * 1.4));
     const cx = focusPos ? focusPos.x : 0, cy = focusPos ? focusPos.y : 20, cz = focusPos ? focusPos.z : 0;
