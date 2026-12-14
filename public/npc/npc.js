@@ -24,7 +24,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, rainGreetingBit } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -579,7 +579,8 @@ export function createNpcManager(
     return now;
   };
   // Only a completed walk writes to the same body-scoped memory as conversations.
-  const sharedRain = (id, now) => saved[id]?.m?.some(e => e[5]?.includes('umbrella') && now - e[1] < 864e5);
+  const sharedRain = (id, now) => recentRain(saved[id]?.m, now);
+  const stroll = rainWalk(paved, () => true, true);
   function rememberWalk(a) {
     const n = a.npc, now = Date.now(), life = ux?.life;
     if (sharedRain(n.uuid,now) || life?.um?.has(n.uuid)) return;
@@ -615,7 +616,7 @@ export function createNpcManager(
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
     busSeats?.reset();
-    contact = null; offering = false; courtesy.reset(); umbrella.changeBody(active.concat(crowd));
+    contact = null; offering = false; courtesy.reset(); stroll.reset(); umbrella.changeBody(active.concat(crowd));
     show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
     closeDrawer();
@@ -1085,7 +1086,7 @@ export function createNpcManager(
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
-      contact = null; offering = false; courtesy.reset(); umbrella.reset();
+      contact = null; offering = false; courtesy.reset(); umbrella.reset(); stroll.reset();
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
       if (ride && !guestOnly) directions(playerPos.x, playerPos.z, d2(ride.x, ride.z, playerPos.x, playerPos.z));
@@ -1223,6 +1224,10 @@ export function createNpcManager(
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
     let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
+    const clearWalk = !isR && wMode === NK[25] && weather?.mode !== 'snow';
+    const pair = isR ? umbrella : stroll;
+    if (!isR && umbrella.actor) umbrella.reset();
+    if (!clearWalk && stroll.actor) stroll.reset();
     const dxP = px - pvX, dzP = pz - pvZ, moved = hy(dxP,dzP);
     const canPass = walking && !open && !ride && !st?.bike && !st?.inCar && st?.onGround !== false &&
       !globalThis.__game?.traffic?.riding && dt > 0 && dt <= .15 && moved <= 2.5 * dt;
@@ -1277,6 +1282,7 @@ export function createNpcManager(
         const wave = canWave(history?.promise,curGu,now);
         if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
+        const rainBit = !silent && rainGreetingBit(sharedRain(u,now),isR,clearWalk,a,toX,toZ);
         const rm = rep[curGu], rk = !silent && rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
@@ -1297,10 +1303,11 @@ export function createNpcManager(
             if (outing) a.gw = simT + .25;
             welcome = witness ? {line:witnessLine(history.cheer),event:{type:'waveBack',place:curGu}} : outing;
           }
-        } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && !(a.rainHeard & (isR ? 1 : 2)) && sharedRain(u,now)) {
+        } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && rainBit && !(a.rainHeard & rainBit)) {
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
           a.rainGreeting = a.gm;
-          a.gl = isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
+          a.rainBit = rainBit;
+          a.gl = rainBit === 4 ? '여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.' : isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
         } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
         else if (!silent && (af > .1 || cm?.length)) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
         }
@@ -1335,8 +1342,8 @@ export function createNpcManager(
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
             streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
-          if (isR && canPass && umbrella.actor === a)
-            speed = umbrella.pace(a, speed, (dxP * lx + dzP * lz) / dt);
+          if (canPass && pair.actor === a)
+            speed = pair.pace(a, speed, (dxP * lx + dzP * lz) / dt);
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
@@ -1438,20 +1445,21 @@ export function createNpcManager(
         }
       }
     }
-    if (isR && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && bestA.npc?.uuid !== ux?.life?.n.uuid) {
-      const companion = umbrella.partner(bestA,all);
-      const action = umbrella.step(companion,playerPos,dxP,dzP,simT,dt);
-      umbrella.place(playerPos);
+    if ((isR || clearWalk && (stroll.actor || bestA?.strollUntil > simT)) && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && bestA.npc?.uuid !== ux?.life?.n.uuid) {
+      const companion = pair.partner(bestA,all);
+      const action = pair.step(companion,playerPos,dxP,dzP,simT,dt);
+      if (isR) umbrella.place(playerPos);
       if (action === 'together') rememberWalk(companion);
       const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
       if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
           (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
-        companion.gl = action === 'wait' ? '잠깐만 기다려 주세요. 같이 가요.' :
+        companion.gl = action === 'stroll' ? '그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.' :
+          action === 'wait' ? '잠깐만 기다려 주세요. 같이 가요.' :
           action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' :
           umbrella.waited ? '기다려 줘서 고마워요. 어깨 젖지 않게 이쪽으로 와요.' : '빗소리 들으며 걸으니 좋네요.';
         companion.rainUntil = companion.courtesyUntil = companion.gm = simT + 2.5;
       }
-    } else if (umbrella.actor) umbrella.reset();
+    } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
     // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
@@ -1466,8 +1474,10 @@ export function createNpcManager(
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;
       }
       // A competing line must not consume a neighbour's first recollection.
-      if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl)
-        bubA.rainHeard |= isR ? 1 : 2;
+      if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl) {
+        if (clearWalk && bubA.rainBit === 4 && !(bubA.rainHeard & 4)) bubA.strollUntil = simT + 6;
+        bubA.rainHeard |= bubA.rainBit;
+      }
       if (!bubA.hl && bubU !== bubA.npc.uuid) { bubU = bubA.npc.uuid; bubCd = 25; }
       if (bub._line !== bubA._bt) bub.textContent = bub._line = bubA._bt;
       bub._u = bubA.npc.uuid;
