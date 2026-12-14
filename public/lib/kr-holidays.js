@@ -1,4 +1,5 @@
-// 대한민국 공휴일 달력 (전국 공통, 번들 밖, 의존 없음). 시민 일과, 거리 인파, 등하교, 학원, 밤거리, 뉴스가 같은 달력을 본다.
+import { termDay } from './sun-times.js';
+// 대한민국 공휴일 달력 (전국 공통, 번들 밖, lib/sun-times.js 절기만 씀). 시민 일과, 거리 인파, 등하교, 학원, 밤거리, 뉴스가 같은 달력을 본다.
 // 근거: 공휴일에 관한 법률과 관공서의 공휴일에 관한 규정(2026년 개정으로 노동절 5/1, 제헌절 7/17이 공휴일, 둘 다 대체공휴일 적용).
 // 대체공휴일 규칙: 설날, 추석 연휴는 일요일이나 다른 공휴일과 겹칠 때, 어린이날, 삼일절, 노동절, 제헌절, 광복절, 개천절, 한글날,
 //   부처님오신날, 성탄절은 토요일, 일요일이나 다른 공휴일과 겹칠 때 그다음 첫 평일이 쉬는 날. 신정, 현충일은 대체하지 않는다.
@@ -140,15 +141,16 @@ export function summerPeak(t = Date.now()) { const k = kstDate(t), md = pad(k.m)
 // 정월대보름(음력 1월 15일): 설날(LUNAR[y][0]) 14일 뒤. 부럼 깨기, 오곡밥, 달집태우기
 export function daeboreum(y) { const s = LUNAR[y]?.[0]; if (!s) return null; const t = new Date(Date.UTC(y, +s.slice(0, 2) - 1, +s.slice(2) + 14)); return pad(t.getUTCMonth() + 1) + pad(t.getUTCDate()); }
 export const isDaeboreum = (t = Date.now()) => { const k = kstDate(t); return daeboreum(k.y) === pad(k.m) + pad(k.d); };
-// 삼복: 초복은 하지(6/21) 뒤 셋째 경일(庚日), 중복은 넷째 경일, 말복은 입추 뒤 첫 경일. 경일은 열흘마다 (2026-07-15 경일 기준).
-//   입추는 해마다 8월 7일이나 8일(천문연구원 절기, BOK_IPCHU). 2026~2028은 한국천문연구원 달력과 같음, 2029~2030은 같은 셈(추정)
-export const BOK_IPCHU = { 2025: 7, 2026: 7, 2027: 8, 2028: 7, 2029: 7, 2030: 7 };
-const GYEONG0 = Date.UTC(2026, 6, 15) / DAY, isGyeong = (y, m, d) => (((Date.UTC(y, m - 1, d) / DAY - GYEONG0) % 10) + 10) % 10 === 0;
+// 삼복: 초복은 하지 뒤 셋째 경일(庚日), 중복은 넷째 경일, 말복은 입추 뒤 첫 경일. 경일은 열흘마다 (2026-07-15 경일 기준).
+//   하지, 입추 날짜는 lib/sun-times.js termDay(태양 황경). 2026~2028은 한국천문연구원 달력과 같음(시험), 그 밖의 해는 같은 셈(추정)
+const GYEONG0 = Date.UTC(2026, 6, 15) / DAY, isGyeong = (y, m, d) => (((Date.UTC(y, m - 1, d) / DAY - GYEONG0) % 10) + 10) % 10 === 0, BOK = new Map();
 export function boknal(y) {
-  const g = [], out = {}; for (let d = 21; g.length < 4; d++) if (isGyeong(y, 6, d)) g.push(d);
+  if (BOK.has(y)) return BOK.get(y);
+  const hj = +(termDay(y, '하지') || '0621').slice(2), ic = +(termDay(y, '입추') || '0807').slice(2);
+  const g = [], out = {}; for (let d = hj; g.length < 4; d++) if (isGyeong(y, 6, d)) g.push(d);
   const day = n => { const t = new Date(Date.UTC(y, 5, n)); return pad(t.getUTCMonth() + 1) + pad(t.getUTCDate()); };
-  out.cho = day(g[2]); out.jung = day(g[3]); for (let d = BOK_IPCHU[y] || 7; ; d++) if (isGyeong(y, 8, d)) { out.mal = '08' + pad(d); break; }
-  return out;
+  out.cho = day(g[2]); out.jung = day(g[3]); for (let d = ic; ; d++) if (isGyeong(y, 8, d)) { out.mal = '08' + pad(d); break; }
+  BOK.set(y, out); return out;
 }
 // 오늘(KST)이 복날이면 'cho' | 'jung' | 'mal', 아니면 null
 export function bokOf(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d), b = boknal(k.y); return Object.keys(b).find(x => b[x] === md) || null; }
