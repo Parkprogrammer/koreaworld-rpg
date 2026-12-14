@@ -1,7 +1,7 @@
 // 밤하늘 별(public/lib/star-sky.js): 별 자리, 도시 빛에 따른 맨눈 한계 등급, 달빛
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { skyRot, skySqm, nelm, cityGlow, lstDeg, createStarSky } from '../public/lib/star-sky.js';
+import { skyRot, skySqm, nelm, cityGlow, lstDeg, createStarSky, planetsAt } from '../public/lib/star-sky.js';
 import * as THREE from 'three';
 const data = JSON.parse(readFileSync(new URL('../public/data/stars-bsc5.json', import.meta.url)));
 const R = Math.PI / 180;
@@ -26,10 +26,20 @@ assert.equal(cityGlow(NaN, 1), 0);
 const full = nelm(skySqm(36.66, 129.15, { up: true, alt: 60, frac: 1 })), tw = nelm(skySqm(36.66, 129.15, null, -10));
 assert.ok(full < dark - .8 && full > 4, 'full moon ' + full); assert.ok(tw < full, 'twilight ' + tw);
 // 5. 그리기: 별 수, 보이는 별 수가 도시에서 적음, 구름이면 k 0
-const sky = createStarSky(THREE, data); assert.equal(sky.points.geometry.attributes.position.count, data.s.length / 4);
+const sky = createStarSky(THREE, data); assert.equal(sky.points.geometry.attributes.position.count, data.s.length / 4 + 5);
 sky.set({ at, lat: 37.5665, lon: 126.978, k: 1 }); const nS = sky.info.seen;
 sky.set({ at, lat: 36.66, lon: 129.15, k: 1 }); const nD = sky.info.seen;
 assert.ok(nS < 120 && nD > 1500, JSON.stringify({ nS, nD }));
 sky.frame({ position: new THREE.Vector3(5, 6, 7) }); assert.equal(sky.points.matrixWorld.elements[12], 5);
 sky.set(null); assert.equal(sky.points.visible, false); sky.dispose();
-console.log('star-sky OK', { seoul: +seoul.toFixed(2), dj: +dj.toFixed(2), dark: +dark.toFixed(2), full: +full.toFixed(2), nS, nD });
+// 6. 행성: 충(해 반대편) 날짜에 이각 약 180도, 금성은 47도 넘게 떨어지지 않음, 밝기 어림
+const el = (d, nm) => planetsAt(Date.parse(d)).find(q => q.name === nm);
+assert.ok(el('2026-01-10T12:00Z', '목성').elong > 175, '목성 충 ' + el('2026-01-10T12:00Z', '목성').elong);
+assert.ok(el('2025-09-21T12:00Z', '토성').elong > 175, '토성 충');
+const ma = el('2027-02-19T12:00Z', '화성'); assert.ok(ma.elong > 170 && ma.mag < -.8 && ma.mag > -1.6, '화성 충 ' + JSON.stringify(ma));
+for (let d = 0; d < 600; d += 20) { const v = planetsAt(Date.UTC(2026, 0, 1) + d * 864e5).find(q => q.name === '금성'); assert.ok(v.elong < 48 && v.mag < -3.5 && v.mag > -5, JSON.stringify(v)); }
+const ju = el('2026-01-10T12:00Z', '목성'); assert.ok(ju.mag < -2.4 && ju.mag > -2.9, '목성 밝기 ' + ju.mag);
+// 목성 충 때 적경 약 7시간 20분, 적위 약 +22도(쌍둥이자리)
+const jra = (Math.atan2(ju.v[1], ju.v[0]) / R + 360) % 360 / 15, jde = Math.asin(ju.v[2]) / R;
+assert.ok(Math.abs(jra - 7.33) < .3 && Math.abs(jde - 22.2) < 1.5, '목성 자리 ' + jra + ' ' + jde);
+console.log('star-sky OK', { ju: [+jra.toFixed(2), +jde.toFixed(1), ju.mag], seoul: +seoul.toFixed(2), dj: +dj.toFixed(2), dark: +dark.toFixed(2), full: +full.toFixed(2), nS, nD });

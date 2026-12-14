@@ -45,10 +45,38 @@ export function skyRot(at, lat, lon) {
   // Xh = X c + Y s, Yh = -X s + Y c (시간각 회전), 동 = Yh, 북 = Z cl - Xh sl, 위 = Z sl + Xh cl
   return [-s, c, 0, c * cl, s * cl, sl, c * sl, s * sl, -cl];
 }
+// 맨눈 행성 다섯: JPL 근사 궤도 요소(Standish, 1800~2050년 표, J2000 황도) [a, e, I, L, 근일점 경도, 승교점 경도] + 세기당 변화
+// 밝기는 5 log(r 거리) + 위상각 i 다항식(Mallama, Hilton 2018 꼴, 토성 고리 기울기 뺌, 추정). 별과 같은 J2000 적도 좌표로 돌림
+export const PLANETS = [
+  ['수성', [.38709927, .20563593, 7.00497902, 252.2503235, 77.45779628, 48.33076593], [3.7e-7, 1.906e-5, -.00594749, 149472.67411175, .16047689, -.12534081], [-.613, .06328, -.0016336, 3.3644e-5, -3.4265e-7, 1.6893e-9, -3.0334e-12], [.9, .85, .8]],
+  ['금성', [.72333566, .00677672, 3.39467605, 181.9790995, 131.60246718, 76.67984255], [3.9e-6, -4.107e-5, -7.889e-4, 58517.81538729, .00268329, -.27769418], [-4.384, -.001044, 3.687e-4, -2.814e-6, 8.938e-9], [1, .98, .9]],
+  ['지구', [1.00000261, .01671123, -1.531e-5, 100.46457166, 102.93768193, 0], [5.62e-6, -4.392e-5, -.01294668, 35999.37244981, .32327364, 0]],
+  ['화성', [1.52371034, .0933941, 1.84969142, -4.55343205, -23.94362959, 49.55953891], [1.847e-5, 7.882e-5, -.00813131, 19140.30268499, .44441088, -.29257343], [-1.601, .02267, -1.302e-4], [1, .62, .42]],
+  ['목성', [5.202887, .04838624, 1.30439695, 34.39644051, 14.72847983, 100.47390909], [-1.1607e-4, -1.3253e-4, -.00183714, 3034.74612775, .21252668, .20469106], [-9.395, -3.7e-4, 6.16e-4], [1, .95, .86]],
+  ['토성', [9.53667594, .05386179, 2.48599187, 49.95424423, 92.59887831, 113.66242448], [-.0012506, -5.0991e-4, .00193609, 1222.49362201, -.41897216, -.28867794], [-8.914, .026], [1, .9, .7]],
+];
+const EPS = 23.43928 * R;
+function helio(el, T) {
+  const [a, e, I, L, wb, O] = el[1].map((v, i) => v + el[2][i] * T), w = wb - O;
+  let M = ((L - wb) % 360 + 540) % 360 - 180, E = M * R + e * Math.sin(M * R);
+  for (let i = 0; i < 6; i++) E -= (E - e * Math.sin(E) - M * R) / (1 - e * Math.cos(E));
+  const x = a * (Math.cos(E) - e), y = a * Math.sqrt(1 - e * e) * Math.sin(E), cw = Math.cos(w * R), sw = Math.sin(w * R), cO = Math.cos(O * R), sO = Math.sin(O * R), cI = Math.cos(I * R), sI = Math.sin(I * R);
+  return [(cw * cO - sw * sO * cI) * x + (-sw * cO - cw * sO * cI) * y, (cw * sO + sw * cO * cI) * x + (-sw * sO + cw * cO * cI) * y, sw * sI * x + cw * sI * y];
+}
+// 행성 위치(J2000 적도 단위 벡터), 등급, 해와 떨어진 각(도). at: ms
+export function planetsAt(at) {
+  const T = (at / 864e5 + 2440587.5 - 2451545) / 36525, eh = helio(PLANETS[2], T);
+  return PLANETS.filter(p => p[3]).map(p => {
+    const h = helio(p, T), g = [h[0] - eh[0], h[1] - eh[1], h[2] - eh[2]], r = Math.hypot(...h), d = Math.hypot(...g), re = Math.hypot(...eh);
+    const ph = Math.acos(Math.max(-1, Math.min(1, (r * r + d * d - re * re) / (2 * r * d)))) / R, el = Math.acos(Math.max(-1, Math.min(1, -(g[0] * eh[0] + g[1] * eh[1] + g[2] * eh[2]) / (d * re)))) / R;
+    const q = [g[0] / d, (g[1] * Math.cos(EPS) - g[2] * Math.sin(EPS)) / d, (g[1] * Math.sin(EPS) + g[2] * Math.cos(EPS)) / d];
+    return { name: p[0], v: q, mag: +(5 * l10(r * d) + p[3].reduce((a, c, k) => a + c * ph ** k, 0)).toFixed(2), elong: +el.toFixed(1), color: p[4] };
+  });
+}
 export const STAR_R = 14000;
 export function createStarSky(THREE, data) {
-  const s = data?.s || [], n = s.length >> 2, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mag = new Float32Array(n);
-  for (let i = 0; i < n; i++) {
+  const s = data?.s || [], n0 = s.length >> 2, NP = 5, n = n0 + NP, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mag = new Float32Array(n).fill(99);
+  for (let i = 0; i < n0; i++) {
     const ra = s[i * 4] * R, de = s[i * 4 + 1] * R; pos.set([Math.cos(de) * Math.cos(ra), Math.cos(de) * Math.sin(ra), Math.sin(de)], i * 3);
     mag[i] = s[i * 4 + 2]; col.set(starColor(s[i * 4 + 3] * 100), i * 3);
   }
@@ -57,13 +85,13 @@ export function createStarSky(THREE, data) {
   const uN = { value: 0 }, uK = { value: 0 }, uPx = { value: 1 };
   const mat = new THREE.ShaderMaterial({
     uniforms: { uN, uK, uPx }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, vertexColors: true,
-    vertexShader: 'attribute float aV;uniform float uN,uK,uPx;varying vec3 vC;varying float vA;void main(){float d=uN-aV;vA=clamp((d+.2)/1.2,0.,1.)*uK;vC=color;gl_PointSize=(1.4+clamp(d,0.,5.)*.5)*uPx;gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    vertexShader: 'attribute float aV;uniform float uN,uK,uPx;varying vec3 vC;varying float vA;void main(){float d=uN-aV;vA=clamp((d+.2)/1.2,0.,1.)*uK;vC=color;gl_PointSize=(1.4+clamp(d,0.,7.)*.5)*uPx;gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'varying vec3 vC;varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(vC*vA*smoothstep(1.,.25,r),1.);}',
   });
   const points = new THREE.Points(g, mat);
   points.name = 'star-sky'; points.renderOrder = 1000; points.frustumCulled = false; points.visible = false; points.matrixAutoUpdate = false;
   const rot = new THREE.Matrix4();
-  let on = false, info = null;
+  let on = false, info = null, planets = [];
   return {
     points,
     // o: { at(ms), lat, lon, moon(nightMoon), sunAlt, k(구름, 먼지 가림 0~1) } 또는 null(숨김)
@@ -72,10 +100,15 @@ export function createStarSky(THREE, data) {
       const sq = skySqm(o.lat, o.lon, o.moon, o.sunAlt), m = skyRot(o.at, o.lat, o.lon);
       uN.value = nelm(sq); uK.value = Math.max(0, Math.min(1, o.k ?? 1));
       rot.set(m[0] * STAR_R, m[1] * STAR_R, m[2] * STAR_R, 0, m[3] * STAR_R, m[4] * STAR_R, m[5] * STAR_R, 0, m[6] * STAR_R, m[7] * STAR_R, m[8] * STAR_R, 0, 0, 0, 0, 1);
-      info = { sqm: +sq.toFixed(2), nelm: +uN.value.toFixed(2), k: +uK.value.toFixed(2), seen: mag.reduce((c, v) => c + (v < uN.value - .2 ? 1 : 0), 0) };
+      // 행성은 날마다 움직이므로 set 때마다 자리, 밝기, 색을 다시(해 12도 안은 햇빛에 묻혀 숨김)
+      const pl = planetsAt(o.at), A = g.attributes;
+      pl.forEach((q, j) => { const i = n0 + j; pos.set(q.v, i * 3); col.set(q.color, i * 3); mag[i] = q.elong < 12 ? 99 : q.mag; });
+      A.position.needsUpdate = A.color.needsUpdate = A.aV.needsUpdate = true;
+      planets = pl.map(q => ({ name: q.name, mag: q.mag, elong: q.elong }));
+      info = { sqm: +sq.toFixed(2), nelm: +uN.value.toFixed(2), k: +uK.value.toFixed(2), seen: mag.reduce((c, v) => c + (v < uN.value - .2 ? 1 : 0), 0), planets: pl.filter((q, j) => mag[n0 + j] < uN.value - .2).map(q => q.name) };
     },
     setK(k) { uK.value = Math.max(0, Math.min(1, k)); if (info) info.k = +uK.value.toFixed(2); },
-    get on() { return on; }, get info() { return info; },
+    get on() { return on; }, get info() { return info; }, get planets() { return planets; },
     frame(camera, px = 1) {
       if (!on) return; uPx.value = px;
       points.matrix.copy(rot).setPosition(camera.position); points.matrixWorld.copy(points.matrix);
