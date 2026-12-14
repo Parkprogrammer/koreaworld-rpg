@@ -6,7 +6,7 @@
 //   멀리서 보이는 행사 표지, 그 안에 들어가면 '지금 여기' 카드. 화면 위 뉴스 띠와 폰 뉴스 앱으로 알린다.
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
-import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae } from '../lib/kr-holidays.js';
+import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae, summerPeak } from '../lib/kr-holidays.js';
 import { aqGrade } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
@@ -130,6 +130,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   { const b = bokOf(K.t0 + 12 * H); if (b && T.bok) add({ k: 'bok', e: T.bok[0], n: T.bok[1][b], b: T.bok[2], s: at(6), t: at(22), p: 1 }); }
   // 정월대보름(lib/kr-holidays.js isDaeboreum): 그날 전국 소식 한 건 (밤 보름달)
   if (T.boreum && isDaeboreum(K.t0 + 12 * H)) add({ k: 'boreum', e: T.boreum[0], n: T.boreum[1], b: T.boreum[2], s: at(6), t: at(24), p: 1 });
+  // 여름 휴가 절정(lib/kr-holidays.js summerPeak 7/25~8/10) 첫 사흘: 전국 소식 한 건 (시내 한산, 고속도로와 고속버스 붐빔: traffic-ext regional summerRoads, intercity SUMMER_EXTRA)
+  if (T.summerPk && summerPeak(K.t0 + 12 * H) && !summerPeak(K.t0 + 12 * H - 3 * DAY)) add({ k: 'summer', e: T.summerPk[0], n: T.summerPk[1], b: T.summerPk[2], s: at(6), t: at(22), p: 1 });
   // 대학수학능력시험 날(lib/kr-holidays.js SUNEUNG): 전국 소식 한 건 (출근 10시, 듣기 평가 때 비행기 이착륙 통제)
   if (T.suneung && isSuneung(K.t0 + 12 * H)) add({ k: 'suneung', e: T.suneung[0], n: T.suneung[1], b: T.suneung[2], s: at(5), t: at(18), p: 1 });
   // 택배 쉬는 날(8월 14일, traffic-ext/freight.js PARCEL_OFF와 같은 날): 12~14일 전국 안내 한 건
