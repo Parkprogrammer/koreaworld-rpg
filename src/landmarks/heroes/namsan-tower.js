@@ -1,18 +1,50 @@
 // [SENTINEL-08] 히어로 랜드마크 근접 지연 로드 빌더, namsan-tower (src/landmarks/index.js에서 무변경 이전)
 
 export function buildNamsanTower(A) {
-  // 남산 팔각광장 다단 기단 (-8m 급경사 스커트) + 전망 테라스
-  A.frustum('stone', 0, -8, 0, 30, 30, 27, 27, 11, 8, 0, 0xc4beb2, 0, 0, true, false);
-  A.frustum('glass', 0, 3, 0, 22, 22, 20.5, 20.5, 11.5, 8, 0, 0x88a4c0, 3.0, 3.8);
-  A.box('stone', 0, 14.5, 0, 37, 1.8, 37, 0, 0xd8d2c6);
-  A.box('glow', 0, 14.2, 0, 37.4, 0.45, 37.4, 0, 0xffe0a3);
-  // 팔각정 (광장 서남측, 화강석 기단 + 8주홍 기둥 + 곡선 팔각 기와지붕)
-  A.frustum('stone', -24, 1.5, 18, 9.4, 9.4, 9.0, 9.0, 1.8, 8, 0, 0xd4cec2);
-  for (let i = 0; i < 8; i++) {
-    const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-    A.frustum('heritage', -24 + Math.cos(a) * 7.2, 3.3, 18 + Math.sin(a) * 7.2, 0.42, 0.42, 0.38, 0.38, 4.4, 6, 0, 0x9b2c20, 0, 0, false, false);
+  // 정상부 치수와 색은 추정. 유리층 바깥에 층별 차양과 세로 창살을 둔다.
+  const tau = 2 * Math.PI;
+  const tier = (mat, y, h, r, top, color, x = 0, z = 0, cap = false) =>
+    A.frustum(mat, x, y, z, r, r, top, top, h, 8, 0, color, 0, 0, cap, false);
+  tier('stone', -8, 10.6, 30, 27, 0x9b9991, 0, 0, true);
+  tier('metal', 2.6, .4, 27.3, 27.3, 0x525b5e, 0, 0, true);
+  tier('glass', 3, 11.5, 22, 22, 0x527083);
+  for (const y of [6.65, 10.5, 14.15]) {
+    tier('metal', y, .35, 22.1, 22.8, 0x445255, 0, 0, y < 14);
+    tier('glow', y + .22, .08, 22.72, 22.85, 0xffdda0);
   }
-  A.koreanRoof(-24, 7.6, 18, 19, 19, 4.8, 0, 0x363b42, 0x265844, 0x525a64);
+  tier('stone', 14.5, .9, 22.8, 22.8, 0xd7d4c9, 0, 0, true);
+  for (let i = 0; i < 16; i++) {
+    const a = i * tau / 16, r = (i % 2 ? 22 : 22 * Math.cos(Math.PI / 8)) + .04;
+    const x = r * Math.cos(a), z = r * Math.sin(a);
+    A.beam('metal', x, 3, z, x, 14.5, z, .105, 0xc2c5bd);
+  }
+
+  // 팔각정. 타워와 공유하는 기준면 아래로 산비탈을 따라 돌축대를 묻는다.
+  const base = (mat, y, h, r, top, col, cap) => tier(mat, y, h, r, top, col, -24, 18, cap);
+  base('stone', -9, 10.5, 10.4, 9.35, 0x898680, true);
+  base('stone', 1.5, .45, 9.6, 9.6, 0xd9d4c8, true);
+  base('stone', 1.95, .4, 9.1, 9.1, 0xafa99a, true);
+  base('stone', 2.35, .38, 8.7, 8.7, 0xddd7c9, true);
+  const corner = (i, r, y) => [-24 + r * Math.cos(i * tau / 16), y, 18 + r * Math.sin(i * tau / 16)];
+  for (let i = 1; i < 16; i += 2) {
+    const [x, , z] = corner(i, 6.8, 0);
+    A.frustum('heritage', x, 2.73, z, .43, .43, .34, .34, 4.3, 6, 0, 0x9b3628, 0, 0, false, false);
+  }
+  A.frustum('heritage', -24, 6.75, 18, 7.3, 7.3, 7.7, 7.7, .35, 8, 0, 0x84291f, 0, 0, false, true);
+  base('heritage', 7.1, .42, 7.7, 9.7, 0x276050);
+  // 모서리 쪽으로 들린 처마와 가운데가 완만한 기와 곡면.
+  const roof = [[9.7,7.52,0],[9.7,7.73,.28],[7.4,8.05,.26],[4,9.3,.15],[.36,11.86,0]];
+  const tile = (i, j) => {
+    const [r,y,lift] = roof[j];
+    return corner(i, r * (i % 2 ? 1 : .924), y + (i % 2 ? lift : 0));
+  };
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 4; j++) {
+    A.b.heritage.pushQuad(...tile(i+1,j), ...tile(i,j), ...tile(i,j+1), ...tile(i+1,j+1),
+      ...A.rgb(j ? 0x38454c : 0xc39d63, i % 2 ? .87 : 1), 1, .5);
+  }
+  for (let i = 1; i < 16; i += 2) for (let j = 1; j < 4; j++)
+    A.beam('heritage', ...tile(i,j), ...tile(i,j+1), .115, 0x56616a);
+  base('heritage', 11.8, .95, .49, .13, 0x313b3e, true);
 
   // 전체 높이 236.7m. 각 층 높이, 반경, 송신 설비 배열과 조명 색은 외관 추정.
   const white = 0xeae9e5, steel = 0x98a6b2, red = 0xbc3236, ice = 0x58bcff;
@@ -25,7 +57,7 @@ export function buildNamsanTower(A) {
 
   // 테라스(상단 15.4m)에 닿는 샤프트와 하부 보강 리브
   ring('stone', 15, 119, 6.8, 5.3, white);
-  band(15.4, 2.4, 7.5);
+  band(15.4, 2.4, 7.5, white, 24);
   ring('metal', 134, 6, 5.3, 15.5, 0xc6d0d9);
   for (let i = 0; i < 16; i++) {
     const a = i * Math.PI / 8;
@@ -42,7 +74,7 @@ export function buildNamsanTower(A) {
     band(y, 0.55, 10.6, steel, 24);
     ring('metal', y - 1.1, 1.1, 6.4, 10.3, 0x697685, false, 24);
   }
-  band(45, 0.32, 7.34, steel, 24);
+  band(45, 0.32, 7.34, steel, 16);
   for (let i = 0; i < 16; i++) {
     const a = i * Math.PI / 8;
     bar(at(a, 39.5, 7.2), at(a, 51, 7.2), 0.12, steel);
@@ -89,8 +121,19 @@ export function buildNamsanTower(A) {
   }
   ring('stone', 162, 2, 13.4, 13.2, white);
   ring('metal', 169, 2, 13.8, 9, steel);
-  band(171, 1, 9);
+  ring('metal', 171, 1, 9, 9, white, true, 16);
 
+  // 가는 철탑 트러스는 삼각 단면으로 만들어 네 면 중 하나의 비용을 절약한다.
+  const strut = (p, q, r, color) => {
+    const x=q[0]-p[0], y=q[1]-p[1], z=q[2]-p[2], h=Math.hypot(x,z), len=Math.hypot(h,y);
+    const ux=-z/h, uz=x/h;
+    const edge = (v, i) => {
+      const a=i*tau/3, c=r*Math.cos(a), t=r*Math.sin(a)/len;
+      return [v[0]+c*ux+t*y*uz, v[1]-t*h, v[2]+c*uz-t*y*ux];
+    };
+    for (let i=0;i<3;i++) A.b.metal.pushQuad(...edge(p,i),...edge(p,i+1),...edge(q,i+1),...edge(q,i),
+      ...A.rgb(color,.95), r, len/4);
+  };
   // 사각 철탑과 가로보. 중간 작업대마다 송신 패널을 외곽에 부착.
   for (let i = 0; i < 12; i++) {
     const y = 172 + i * 4, r = 4.2 - i * 0.25;
@@ -99,10 +142,10 @@ export function buildNamsanTower(A) {
       const a = (j + 0.5) * Math.PI / 2, b = a + Math.PI / 2;
       const p = at(a, y, r), q = at(b, y, r);
       const u = at(a, y + 4, r - 0.25), v = at(b, y + 4, r - 0.25);
-      bar(p, u, 0.24, color);
-      bar(u, v, 0.14, color);
-      bar(p, v, 0.12, color);
-      bar(q, u, 0.12, color);
+      strut(p, u, 0.24, color);
+      strut(u, v, 0.14, color);
+      strut(p, v, 0.12, color);
+      strut(q, u, 0.12, color);
     }
     if (i % 4 === 1) {
       band(y, 0.7, r + 1.65, steel, 12);
