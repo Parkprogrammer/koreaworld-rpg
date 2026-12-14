@@ -55,7 +55,6 @@ export function createNpcManager(
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
   let cMat, boneTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
-  const audience = createAudienceWave();
   let lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
@@ -67,6 +66,7 @@ export function createNpcManager(
   const batches = [], slots = new Map(), guMap = new Map(), guC = [], subPts = [], hubPts = [], chunkNets = new Map(), liveAct = new Map(), liveCr = new Map();
   const historyStore = memoryStorage(KEY + '.citizen-memory',ldJ,svJ);
   const social = new SocialEngine({journal:historyStore.reload()}), memMap = new Map(), chatMap = new Map(), pAff = new Map(), hvr = [0, 0];
+  const audience = createAudienceWave(() => social.journal);
   let guests = [], guestOnly = false; const hide = new Set(); let nearAv = null, nearP = null;
   const o3 = new THREE.Object3D(), tmpCol = new THREE.Color(), accCol = new THREE.Color(), tmpV = new THREE.Vector3();
   o3.rotation.order = 'YXZ';
@@ -1503,6 +1503,7 @@ export function createNpcManager(
 
     show(bub, bubA);
     if (bubA) {
+      if (bubA.buskLine && bubA.buskLine === bubA.gm && bubA._bt === bubA.gl) bubA.buskSeen = simT;
       // Spend the one-time reply only when the actual bubble is visible.
       if (visibleEvent && social.journal.apply({...visibleEvent,id:bubA.npc.uuid,at:Date.now()})) {
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;

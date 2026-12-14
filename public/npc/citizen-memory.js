@@ -143,6 +143,8 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.seat = {at:p.seat.at, thanked:p.seat.thanked === true};
         if (p.seat.guided === true) row.seat.guided = true;
       }
+      if (valid(p.freeze?.place) && Number.isSafeInteger(p.freeze.at) && p.freeze.at >= 0)
+        row.freeze = {place:brief(p.freeze.place), at:p.freeze.at};
       const promise = restorePromise(p.promise);
       if (promise) row.promise = promise;
       const o = p.outing;
@@ -180,6 +182,12 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, start, received, ref, here }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
+    if (type === 'freezeWin') {
+      if (!valid(place) || !Number.isSafeInteger(at) || at < 0 || at < p?.last || at <= p?.freeze?.at) return null;
+      const freeze = {place:brief(place), at};
+      save(id,{freeze});
+      return freeze;
+    }
     if (type === 'guideSeat') {
       if (!p?.seat || p.seat.at !== ref || p.seat.guided || p.seat.thanked ||
           !Number.isSafeInteger(at) || at < ref || at < p.last) return null;
