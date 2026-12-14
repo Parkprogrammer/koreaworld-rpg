@@ -565,16 +565,16 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const S = shops(); if (S === undefined) return wait;
       const r = curReg(), sp = pr => (ECO && r ? ECO.scaleMealPrice(pr, r) : pr);
       if (pick) {
-        const [, e, kind, items] = menuOf(pick.name), d = dd(pick), tip = ECO && r ? ECO.calcDeliveryTip(d, r) : 3000;
+        const [, e, kind, items] = menuOf(pick.name), d = dd(pick), wm = G.weather?.mode, dw = ECO?.DELIV_WX?.[wm], tip = ECO && r ? ECO.calcDeliveryTip(d, r, wm) : 3000;
         return btn(T.back, () => { pick = null; refresh(); }, 'k') + card(`${e} ${esc(pick.name)} ${m(`${kind}, ${dist(d)}`)}`, items.map(([nm, rawPr]) => {
           const pr = sp(rawPr);
           return btn(f('order', { m: esc(nm), p: won(pr) }), () => {
             if (order) return toast(T.busyOrder); if (!pay(pr + tip, T.food)) return;
-            order = { s: pick.name, m: nm, p: pr + tip, t: performance.now() + N(180, 35 + d / 9) * 1e3 }; pick = null; refresh();
+            order = { s: pick.name, m: nm, p: pr + tip, t: performance.now() + N(180, 35 + d / 9) * (dw?.slow || 1) * 1e3 }; pick = null; refresh();
           }, 'k');
-        }).join('')) + note(f('foodNote', { f: won(tip) }));
+        }).join('')) + note(f('foodNote', { f: won(tip) })) + (dw ? note(f('foodWx', { f: won(dw.tip) })) : '');
       }
-      const fs = near(S.filter(x => x.c === 0 && openNow(x)), 12, 1500), tip0 = ECO && r ? ECO.calcDeliveryTip(800, r) : 3000;
+      const fs = near(S.filter(x => x.c === 0 && openNow(x)), 12, 1500), tip0 = ECO && r ? ECO.calcDeliveryTip(800, r, G.weather?.mode) : 3000;
       return (fs.map(([d, x]) => { const [, e, kind] = menuOf(x.name); return row(e, x.name, `${kind}, ${dir(x)}${T.dirSfx}`, dist(d), () => { pick = x; refresh(); }); }).join('') || card(T.noShop, '')) + note(f('foodNote', { f: won(tip0) }));
     }],
     home: [() => {

@@ -13,4 +13,11 @@ assert.equal(isOpenAt(kindOf('행복식당'), 12, J, t, '행복식당@1,2'), tru
 const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
 assert.match(ph, /near\(S\.filter\(x => x\.c === 0 && openNow\(x\)\), 12, 1500\)/);
 assert.match(ph, /SH\.isOpenAt\(k, gameHour\(\) \?\? 12, CIJ, Date\.now\(\)/);
+// 비, 눈 오는 날 배달: 기상 할증(DELIV_WX.tip)이 배달팁에 붙고 도착이 늦다(slow)
+{ const E = await import('../public/lib/kr-life-economy.js');
+  assert.equal(E.calcDeliveryTip(800, E.REGIONS.seoul, 'rain') - E.calcDeliveryTip(800, E.REGIONS.seoul), E.DELIV_WX.rain.tip);
+  assert.ok(E.DELIV_WX.snow.tip > E.DELIV_WX.rain.tip && E.DELIV_WX.snow.slow > E.DELIV_WX.rain.slow);
+  assert.equal(E.calcDeliveryTip(800, E.REGIONS.seoul, 'clear'), E.calcDeliveryTip(800, E.REGIONS.seoul));
+  assert.match(ph, /ECO\.calcDeliveryTip\(d, r, wm\)/); assert.match(ph, /\* \(dw\?\.slow \|\| 1\) \* 1e3/);
+  const PJ = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')); assert.ok(PJ.t?.foodWx || PJ.foodWx, 'foodWx text'); }
 console.log('delivery-open ok');

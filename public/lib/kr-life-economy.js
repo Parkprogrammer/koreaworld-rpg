@@ -289,11 +289,13 @@ export function scaleMealPrice(baseWon, region = REGIONS.seoul) {
 }
 
 /** 거리 및 지역 기반 배달팁 추정 (500원 단위) */
-export function calcDeliveryTip(distM = 800, region = REGIONS.seoul) {
+/** 비, 눈 오는 날 배달: 가게, 플랫폼이 붙이는 기상 할증(500~1,500원이 흔함)과 늦어지는 배달 시간 배율 (추정) */
+export const DELIV_WX = { rain: { tip: 1000, slow: 1.3 }, snow: { tip: 1500, slow: 1.6 } };
+export function calcDeliveryTip(distM = 800, region = REGIONS.seoul, wx = '') {
   const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
   const d = Math.max(0, +distM || 0);
   const base = d < 500 ? 2000 : d < 1500 ? 3000 : 4000;
-  return Math.max(1500, Math.round(base * (reg.mealIdx || 1) / 500) * 500);
+  return Math.max(1500, Math.round(base * (reg.mealIdx || 1) / 500) * 500) + (DELIV_WX[wx]?.tip || 0);
 }
 
 /** 지역별 게임용 부동산 보증금 추정 (1,000원 단위) */
