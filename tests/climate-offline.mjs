@@ -4,7 +4,7 @@
 //  3) weather.js: liveTick 끝에 climTick, 실황이 있으면 손 뗌, 맑음이거나 지난 평년 모드일 때만 바꿈(소스)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
+import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
 const D = 864e5, t0 = Date.parse('2027-01-01T12:00:00+09:00');
 let n = 0, jan = 0, jul = 0; const yrs = 6;
 for (let d = 0; d < 365 * yrs; d++) { const t = t0 + d * D, b = rainBlock(t), m = new Date(t + 9 * 36e5).getUTCMonth(); if (b) { n++; if (m === 0) jan++; if (m === 6) jul++; assert.ok(b[0] >= 3 && b[0] <= 18 && b[1] - b[0] >= 4 && b[1] - b[0] <= 11, String(b)); } }
@@ -37,6 +37,14 @@ assert.match(src, /finally\(\(\) => \{ liveBusy = false; climTick\(p\); \}\)/); 
     for (let h = 0; h < 24; h++) { const tt = day + (h + .5) * 36e5; if (!rainBlock(tt) && !rainBlock(tt - D)) { assert.equal(climateMode(tt, 12), 'haze'); seen = true; break; } } }
   const want = DUST_DAYS.reduce((a, b) => a + b, 0); assert.equal(other, 0); assert.ok(seen); assert.ok(Math.abs(sp / Y - want) < 1.5, `dust days ${sp / Y} vs ${want}`); }
 assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /yellowDust\(liveData\) \|\| climOn && mode === 'haze'/);
+// 8) 구름: 비 덩어리 1시간 앞은 짙고(70% 넘음), 그친 1시간 뒤는 걷히는 중, 4시간 앞이나 비 없는 날 한낮은 null; 소스는 평년 맑음일 때 climCloud
+{ let d = 0, b; const day0 = x => Date.parse(new Date(x + 9 * 36e5).toISOString().slice(0, 10) + 'T00:00:00+09:00');
+  while (!(b = rainBlock(t0 + d * D)) || b[0] < 6 || b[1] > 20 || rainBlock(t0 + (d - 1) * D) || rainBlock(t0 + (d + 1) * D)) d++;
+  const day = day0(t0 + d * D);
+  assert.ok(climCloud(day + (b[0] - 1) * 36e5) > 70, 'dark before rain'); assert.equal(climCloud(day + (b[0] - 4) * 36e5), null);
+  const af = climCloud(day + (b[1] + 1) * 36e5); assert.ok(af > 40 && af < 90, 'clearing ' + af);
+  d = 0; while (rainBlock(t0 + d * D) || rainBlock(t0 + (d - 1) * D) || rainBlock(t0 + (d + 1) * D)) d++; assert.equal(climCloud(day0(t0 + d * D) + 12 * 36e5), null); }
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mode === 'clear' \? cloudOvc\(climCloud\(Date\.now\(\), cD\)\)/);
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
