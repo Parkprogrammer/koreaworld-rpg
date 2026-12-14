@@ -169,6 +169,9 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
       const d = !dome && CWb ? CWb(at(12), 1, la, lo, NaN)[0] : null, ro = !!d?.wet && d.from < h0 + 3 && d.to > h0 - 1, R0 = KR.t.ballRain;
       if (ro && R0) add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: R0[0], n: fmt(R0[1], { m: nm }), b: fmt(R0[2], { m: nm }), s: at(h0 - 3), t: at(h0 + 1), ...pt(la, lo), r: 700, p: 1, sd, ro: 1 });
       else add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3.5), ...pt(la, lo), r: 700, crowd: 2.6, jam: .45, p: 1, sd }); } } }
+  { const F = KR.foot, T0 = KR.t?.foot; if (F && T0 && K.md >= F.season[0] && K.md <= F.season[1] && (K.dow === 0 || K.dow === 6) && hOff !== -1 && hOff !== 0) { /* 프로축구 주말 홈 경기(추정) */
+    for (const [nm, sd, la, lo, pr] of F.st) if (u01(K.key + ':kl:' + nm) < pr) { const h0 = K.m >= 6 && K.m <= 8 ? 19 : [14, 16.5, 19][hs(K.key + ':klh:' + nm) % 3], hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
+      add({ k: 'foot', id: 'kl:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3), ...pt(la, lo), r: 700, crowd: 2.2, jam: .35, p: 1, sd }); } } }
   const W = KR.hw, hw = (list, tx, s, e, jam, tag) => list.forEach(([n, la, lo, sd], i) => add({ k: 'jam', id: 'hw:' + tag + i + ':' + K.key, e: tx[0], n: fmt(tx[1], { n }), b: fmt(tx[2], { n }), s: at(s), t: at(e), ...pt(la, lo), r: 3000, jam: jam * (.85 + .15 * u01(K.key + tag + i)), p: tag === 'o' || tag === 'i' ? 3 : 2, sd, hw: 1 }));
   if (hOff === -2 || hOff === -1) hw(W.out, W.tOut, 6, 23, hOff === -1 ? .95 : .8, 'o');
   if (hOff === 0) { hw(W.out.slice(0, 2), W.tOut, 7, 13, .6, 'o'); hw(W.out.slice(0, 2), W.tIn, 14, 23, .7, 'i'); }

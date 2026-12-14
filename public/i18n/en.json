@@ -11720,5 +11720,7 @@
 "{m} 프로야구 경기": "Pro baseball game at {m}",
 "오늘 {h}에 {m}에서 프로야구 경기가 열립니다. 경기 전후로 구장 둘레 길과 대중교통이 붐비고, 비가 오면 취소될 수 있어요(돔구장 빼고).": "A pro baseball game starts at {m} today at {h}. Streets and transit around the ballpark get crowded before and after the game, and rain can cancel it (except at the dome).",
 "{m} 프로야구 우천 취소": "Pro baseball at {m} rained out",
-"{m} 경기가 비 때문에 취소됐습니다. 구장 둘레는 한산하고, 표는 예매처에서 자동으로 환불됩니다.": "Today's game at {m} was called off because of rain. The streets around the ballpark are quiet, and tickets are refunded automatically by the seller."
+"{m} 경기가 비 때문에 취소됐습니다. 구장 둘레는 한산하고, 표는 예매처에서 자동으로 환불됩니다.": "Today's game at {m} was called off because of rain. The streets around the ballpark are quiet, and tickets are refunded automatically by the seller.",
+"{m} 프로축구 경기": "Pro football match at {m}",
+"오늘 {h}에 {m}에서 프로축구 경기가 열립니다. 경기 앞뒤로 경기장 둘레 길과 대중교통이 붐빕니다.": "A pro football match kicks off at {m} today at {h}. Streets and transit around the stadium get crowded before and after the match."
 }
