@@ -65,7 +65,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
     if (f.m && !(K.m >= f.m[0] && K.m <= f.m[1])) continue;
     if (f.dow && !f.dow.includes(K.dow)) continue;
     if (f.nth && !(String(K.m).padStart(2, '0') === f.nth[1] && floor((K.d - 1) / 7) + 1 === f.nth[0])) continue;
-    add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: f.crowd, jam: f.jam, p: 2, ...(f.path ? { run: f.path.map(([la, lo]) => { const q = pt(la, lo); return [q.x, q.z]; }) } : {}) });
+    const wk = /^(ballpark|marathon)$/.test(f.id) ? 1 : festWet(at, f.at[0], f.at[1], f.h[0], f.h[1]); /* 서울 바깥 축제도 비 오면 인파 줄임(경기장, 마라톤은 그대로) */
+    add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: festC(f.crowd, wk), jam: f.jam == null ? f.jam : f.jam * wk, p: 2, ...(wk < 1 ? { wet: 1 } : {}), ...(f.path ? { run: f.path.map(([la, lo]) => { const q = pt(la, lo); return [q.x, q.z]; }) } : {}) });
   }
   // 장날: 시장마다 주 1회 (요일은 이름 해시, 명절 앞 3일은 위에서 매일)
   if (!out.some(e => e.k === 'mkt')) for (const mk of MK) if (hs(mk.id) % 7 === K.dow) add({ k: 'mkt', id: 'mkt:' + mk.id + ':' + K.key, e: J.market.e, n: fmt(J.market.n, { m: mk.name }), b: fmt(J.market.b, { m: mk.name }).split('.')[0] + '.', s: at(J.market.h[0]), t: at(J.market.h[1]), ...pt(mk.c[0], mk.c[1]), r: J.market.r, crowd: J.market.crowd, p: 1, minor: 1 });
@@ -156,9 +157,10 @@ export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 
 // 얼음 축제를 여는 지난 이레 평균 기온 문턱(도, 추정: 지난 이레가 영상이면 얼음이 녹아 사람 무게를 견디는 두께를 잃음)
 export const FEST_WET = .5, FOOT_WET = .8; /* 비 오는 날 바깥 축제, 프로축구 인파 몫(추정) */
 export const ICE_FEST_C = 0; /* 모형에서 1월 축제 날의 약 9%가 미뤄짐 */
+const festWet = (at, la, lo, h0, h1) => { const CW = globalThis.__game?.weather?.climWeek, d = CW ? CW(at(12), 1, la, lo, NaN)[0] : null; return d?.wet && d.from < h1 && d.to > h0 ? FEST_WET : 1; }, festC = (c, k) => c == null ? c : 1 + (c - 1) * k;
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   /* 바깥 축제(지역 축제, 대학 축제): 평년 날씨 모형(climWeek)에서 그 자리 그날 행사 시간에 비나 눈이 오면 인파, 정체가 FEST_WET 몫으로(추정) */
-  const CWf = globalThis.__game?.weather?.climWeek, wetK = (la, lo, h0, h1) => { const d = CWf ? CWf(at(12), 1, la, lo, NaN)[0] : null; return d?.wet && d.from < h1 && d.to > h0 ? FEST_WET : 1; }, festC = (c, k) => c == null ? c : 1 + (c - 1) * k;
+  const wetK = (la, lo, h0, h1) => festWet(at, la, lo, h0, h1);
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;
     if (f.bloom && bloomAt(K.t0 + 12 * H, f.at[0], f.at[1]) < .5) continue; /* 벚꽃 축제: 그 위도 평년 벚꽃이 반 넘게 핀 날만(lib/tree-season, 추정) */

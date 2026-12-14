@@ -181,3 +181,5 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const F = s => kv(s).filter(e => e.k === 'foot'); let d0; for (let d = 1; d < 30 && !d0; d++) { const s = '2027-06-' + String(d).padStart(2, '0') + 'T12:00'; if (F(s).length) d0 = s; }
   const dry = F(d0); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const wet = F(d0); delete globalThis.__game;
   assert.ok(wet.every((e, i) => e.wet && !e.ro && e.crowd < dry[i].crowd && e.crowd > 1.8)); console.log('wet football OK', wet[0].crowd); }
+{ const S = () => kv('2027-04-05T12:00').filter(e => /^fest:(yeouido|seokchon)/.test(e.id)), dry = S(); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const wet = S(); delete globalThis.__game;
+  assert.ok(dry.length && wet.every((e, i) => e.wet && e.crowd < dry[i].crowd)); console.log('wet seoul fests OK', dry.length); }
