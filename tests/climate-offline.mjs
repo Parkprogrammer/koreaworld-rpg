@@ -45,7 +45,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /yellowDust\(
   assert.ok(climCloud(day + (b[0] - 1) * 36e5) > 70, 'dark before rain'); assert.equal(climCloud(day + (b[0] - 4) * 36e5), null);
   const af = climCloud(day + (b[1] + 1) * 36e5); assert.ok(af > 40 && af < 90, 'clearing ' + af);
   d = 0; while (rainBlock(t0 + d * D) || rainBlock(t0 + (d - 1) * D) || rainBlock(t0 + (d + 1) * D)) d++; assert.equal(climCloud(day0(t0 + d * D) + 12 * 36e5), null); }
-assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mode === 'clear' \? cloudOvc\(climSkyCloud\(Date\.now\(\), cD\)\)/);
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mode === 'clear' \? cloudOvc\(climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\)\)/);
 // 9) 하루 기온 폭: 4월 중순(서울 평년 9.9도)이 7월 중순(6.7도)보다 크고, 비 오는 동안(damp .5) 절반
 { const sw = (mo, dmp = 1) => normalTempC(Date.UTC(2027, mo, 15, 6), 15, 37.5665, dmp) - normalTempC(Date.UTC(2027, mo, 15, 6), 3, 37.5665, dmp);
   assert.ok(Math.abs(sw(3) - 9.9) < .6, 'april ' + sw(3)); assert.ok(Math.abs(sw(6) - 6.7) < .6, 'july ' + sw(6)); assert.ok(Math.abs(sw(3, .5) - sw(3) / 2) < .2, 'rain halves');
@@ -77,7 +77,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
   const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
-assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
+assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
 // 9) 비 없는 날도 평년 가조율로 구름(climSky): 7월 평균이 10월보다 훨씬 흐림, 0~100, climSkyCloud는 비 앞 짙은 구름과 큰 값
 { const { climSky, climSkyCloud, SUN_PCT } = await import('../public/app-ext/weather.js'); const avg = m => { let s = 0; for (let d = 1; d <= 28; d++) s += climSky(Date.UTC(2026, m - 1, d, 3)); return s / 28; };
@@ -85,4 +85,7 @@ console.log('[PASS] offline climate weather: rain days by month, rain or snow in
   for (let d = 0; d < 60; d++) { const v = climSky(Date.UTC(2026, 0, 1 + d, 3)); assert.ok(v >= 0 && v <= 100); }
   assert.ok(climSkyCloud(Date.UTC(2026, 6, 10, 3)) >= climSky(Date.UTC(2026, 6, 10, 3))); console.log('clim sky OK', Math.round(j), Math.round(o)); }
 // 10) 평년 날씨 서리도 구름 40% 아래(맑은 새벽)일 때만
-assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cloudPct < 40 \|\| climOn && climSkyCloud\(Date\.now\(\), cD\) < 40\) && mode === 'clear'/);
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cloudPct < 40 \|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear'/);
+// 11) 지역 가조율(SUN_ST): 제주 1월은 서울보다 훨씬 흐리고 강릉 1월은 더 맑음
+{ const { sunPct, climSky } = await import('../public/app-ext/weather.js'); assert.ok(sunPct(0, 33.5, 126.53) < 30 && sunPct(0, 37.75, 128.89) > 57, [sunPct(0, 33.5, 126.53), sunPct(0, 37.75, 128.89)].join());
+  const t = Date.UTC(2027, 0, 10, 3); assert.ok(climSky(t, 33.5, 126.53) > climSky(t, 37.75, 128.89) + 20); console.log('sun stations OK'); }
