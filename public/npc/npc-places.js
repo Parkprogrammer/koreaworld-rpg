@@ -188,8 +188,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         const id = 'vd:' + nm + i, q = hs(id), yaw = atan2(e[o + 8], e[o + 10]) + dy;
         out.push({ i: id, a: ar[[4, 8, 7, 1][q % 4]], x: e[o + 12] + e[o] * ox + e[o + 8] * oz, z: e[o + 14] + e[o + 2] * ox + e[o + 10] * oz, y: yaw, ac: 'work_focus', ph: 0 });
       });
+      // 추운 날(체감 3도 아래)엔 어르신이 경로당, 집 안에 머물러 바깥 모임이 1/3로 준다 (추정)
+      const ccCold = (globalThis.__game?.weather?.feelsC ?? 99) < 3 ? 9 : 3;
       if (!rain && !stayIn && inW(h, [K.circle])) for (const [nm] of P.bn) inst(nm, px, pz, K.circleR, (e, o, i) => {
-        const id = 'cc:' + nm + i, q = hs(id); if (q % 3) return;
+        const id = 'cc:' + nm + i, q = hs(id); if (q % ccCold) return;
         const fx = e[o + 8], fz = e[o + 10], n = 2 + (q >>> 3) % 2, cx = e[o + 12] + fx * 2.3, cz = e[o + 14] + fz * 2.3;
         for (let k = 0; k < n; k++) {
           const a = (q % 628) / 100 + k * 2 * PI / n, x = cx + sin(a) * .8, z = cz + cos(a) * .8;

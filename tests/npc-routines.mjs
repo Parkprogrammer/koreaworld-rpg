@@ -134,6 +134,12 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   }
   assert.ok(Array.from({ length: 200 }, (_, i) => pl.ar(ex + 9e5, ez, 8.2, false, i * 97, 'park')).some(a => a === AR[7] || a === AR[8]));
   const xs = pl.ex(0, 0, 12, false);
+  { // 추운 날 벤치 앞 어르신 모임은 1/3로 (벤치 60개로 셈)
+    const B = mk(60, Array.from({ length: 60 }, (_, k) => [(k % 8) * 6, Math.floor(k / 8) * 6]));
+    const plB = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: { getObjectByName: n => n === 'park-bench-lamp' ? B : null, add() {}, remove() {} }, ar: AR, THREE, ok: () => true, now: () => day, wx: () => '' });
+    const cc = () => plB.ex(20, 20, 12, false).filter(x => x.i.startsWith('cc:') && x.i.endsWith(':0')).length, warm = cc(); const W0 = globalThis.__game;
+    globalThis.__game = { ...(W0 || {}), weather: { feelsC: -2 } }; const cold = cc(); globalThis.__game = W0;
+    assert.ok(warm > 0 && cold < warm, 'fewer bench circles in the cold: ' + warm + ' -> ' + cold); }
   assert.ok(xs.some(x => x.i.startsWith('vd:') && x.ac === 'work_focus') && pl.ex(0, 0, 23, false).every(x => !x.i.startsWith('vd:')), 'vendors only in business hours');
   { const d0 = day; day = new Date('2027-09-15T12:00:00+09:00'); assert.ok(pl.ex(0, 0, 12, false).every(x => !x.i.startsWith('vd:')), 'no street vendors on Chuseok day');
     day = new Date('2027-09-14T12:00:00+09:00'); assert.ok(pl.ex(0, 0, 12, false).some(x => x.i.startsWith('vd:')), 'vendors on the eve'); day = d0; }
