@@ -4,6 +4,7 @@
 //  3) weather.js: liveTick 끝에 climTick, 실황이 있으면 손 뗌, 맑음이거나 지난 평년 모드일 때만 바꿈(소스)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { normalTempC } from '../src/weather.js';
 import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
 const D = 864e5, t0 = Date.parse('2027-01-01T12:00:00+09:00');
 let n = 0, jan = 0, jul = 0; const yrs = 6;
@@ -45,6 +46,10 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /yellowDust\(
   const af = climCloud(day + (b[1] + 1) * 36e5); assert.ok(af > 40 && af < 90, 'clearing ' + af);
   d = 0; while (rainBlock(t0 + d * D) || rainBlock(t0 + (d - 1) * D) || rainBlock(t0 + (d + 1) * D)) d++; assert.equal(climCloud(day0(t0 + d * D) + 12 * 36e5), null); }
 assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mode === 'clear' \? cloudOvc\(climCloud\(Date\.now\(\), cD\)\)/);
+// 9) 하루 기온 폭: 4월 중순(서울 평년 9.9도)이 7월 중순(6.7도)보다 크고, 비 오는 동안(damp .5) 절반
+{ const sw = (mo, dmp = 1) => normalTempC(Date.UTC(2027, mo, 15, 6), 15, 37.5665, dmp) - normalTempC(Date.UTC(2027, mo, 15, 6), 3, 37.5665, dmp);
+  assert.ok(Math.abs(sw(3) - 9.9) < .6, 'april ' + sw(3)); assert.ok(Math.abs(sw(6) - 6.7) < .6, 'july ' + sw(6)); assert.ok(Math.abs(sw(3, .5) - sw(3) / 2) < .2, 'rain halves');
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && \(mode === 'rain' \|\| mode === 'snow'\) \? WET_DAMP : 1\)/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');

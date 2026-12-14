@@ -113,9 +113,11 @@ function liveMode(cur, c = cur?.weather_code ?? 0, wind = cur?.wind_speed_10m ??
 }
 
 // 실황을 못 받을 때(오프라인, 막힌 망) 쓰는 기온: 기상청 서울(108) 기후평년값 1991~2020 월평균기온을 달 가운데 날끼리 이어
-// 오늘 날짜의 평년 평균을 만들고, 하루 중 기온 변화는 연평균 일교차(최고 17.4, 최저 8.9)의 반 4.2도를 15시 최고로 둔 코사인으로 더한다.
+// 오늘 날짜의 평년 평균을 만들고, 하루 중 기온 변화는 그 달 평균 일교차의 반(SEOUL_AMP_C)을 15시 최고로 둔 코사인으로 더한다.
 // 위도(lat)를 주면 겨울 남부 해안,제주가 더 따뜻한 경향(겨울 위도 1도당 약 1.8도, 여름 약 0.2도)을 어림해 더한다. 실측이 아닌 평년 추정이다.
 const SEOUL_NORMAL_C = [-1.9, .7, 6.1, 12.6, 18.2, 22.4, 25.3, 26.1, 21.6, 14.8, 7.2, .4];
+// 하루 기온 폭의 반: 서울 1991~2020 월평균 최고와 최저의 차 / 2 (봄 10도 넘게 벌어지고, 장마철 7월은 6.7도). damp는 비, 눈 오는 날 줄이는 비(추정)
+const SEOUL_AMP_C = [3.8, 4.15, 4.55, 4.95, 5.05, 4.45, 3.35, 3.55, 4.25, 4.8, 4.2, 3.8];
 // h: 하루 중 시각. 게임 시계(__game.clockH, 깃든 시민의 일과 시계나 하늘 시간대)를 주면 그것으로, 없으면 실제 한국 시각. 날짜는 실제 날짜
 // 하루 기온 곡선(평년 추정과 같은 꼴: 15시 최고, 3시 최저, 진폭 4.2도). 실황은 실제 시각 값이라 게임 시계가 다르면 이 곡선의 차이만큼 옮긴다
 const DIURNAL = h => 4.2 * Math.cos((h - 15) / 24 * 2 * Math.PI);
@@ -127,13 +129,13 @@ function liveTempAt(raw, gh = globalThis.__game?.clockH?.(), now = Date.now()) {
 // 기상청 겨울철 체감온도(JAG/TI 식, 10월~4월 제공): 13.12 + 0.6215T - 11.37V^0.16 + 0.3965V^0.16 T (V는 10 m 높이 풍속 km/h).
 // 기온 10도 넘거나 바람 4.8 km/h(1.33 m/s) 밑이면 기온 그대로. 습도가 없어 여름 체감(열지수)은 셈하지 않음.
 const windChill = (t, ms) => { if (!Number.isFinite(t) || !Number.isFinite(ms)) return t; const v = ms * 3.6; if (t > 10 || v < 4.8) return t; const p = v ** .16; return Math.min(t, 13.12 + .6215 * t - 11.37 * p + .3965 * p * t); };
-function normalTempC(now = Date.now(), h = null, lat = 37.5665) {
+function normalTempC(now = Date.now(), h = null, lat = 37.5665, damp = 1) {
   const k = new Date(now + 9 * 36e5), m = k.getUTCMonth(), d = (k.getUTCDate() - 1) / new Date(Date.UTC(k.getUTCFullYear(), m + 1, 0)).getUTCDate() - .5;
-  const a = SEOUL_NORMAL_C[m], b = SEOUL_NORMAL_C[(m + (d < 0 ? 11 : 1)) % 12], mean = a + (b - a) * Math.abs(d);
+  const a = SEOUL_NORMAL_C[m], b = SEOUL_NORMAL_C[(m + (d < 0 ? 11 : 1)) % 12], mean = a + (b - a) * Math.abs(d), mb = (m + (d < 0 ? 11 : 1)) % 12, amp = SEOUL_AMP_C[m] + (SEOUL_AMP_C[mb] - SEOUL_AMP_C[m]) * Math.abs(d);
   const dLat = Number.isFinite(lat) ? Math.max(-2, Math.min(5, 37.5665 - lat)) : 0;
   const latAdj = dLat ? dLat * (1 + .8 * Math.cos((m + d) / 12 * 2 * Math.PI)) : 0;
   if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
-  return Math.round((mean + latAdj + 4.2 * Math.cos((h - 15) / 24 * 2 * Math.PI)) * 10) / 10;
+  return Math.round((mean + latAdj + amp * damp * Math.cos((h - 15) / 24 * 2 * Math.PI)) * 10) / 10;
 }
 
 function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, onToast = null, autoFetch = false }) {
@@ -260,6 +262,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   }
   // 실황을 못 받으면 평년 날씨(climateMode, 가까운 관측소 강수일수): 맑음이거나 지난번 평년 날씨 그대로일 때만 바꾸고(고른 날씨는
   //   덮지 않음), 실황이 들어오면 손 뗌. liveOn은 참이 되지 않는다(실황 값이 아님)
+  const WET_DAMP = .5; /* 비, 눈 오는 동안 하루 기온 폭 절반(구름이 낮 볕과 밤 복사 냉각을 막음, 추정) */
   let climM = null, climOn = false; /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
@@ -272,7 +275,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if (mode === 'rain' && autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
-    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : 1); } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
