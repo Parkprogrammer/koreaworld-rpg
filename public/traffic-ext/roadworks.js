@@ -146,7 +146,7 @@ export function excavator(G, x, y, z, yaw) {
 const STRAIGHT = Math.cos(20 * Math.PI / 180), BACK = 400, AHEAD = 400, JUNC_R = 7, SLIDE = 150;
 // ctx: { edgesNear(x, z, r), out(e) (edges leaving e's end node), laneCount(e), laneOff(e, lane, s), kerbOff(e, s), at(e, s, off) -> [x, z],
 //   yAt(e, x, z), agentsOn(e), unseen(x, z) }
-const okEdge = (e, ctx) => e && e.kr && !e.dead && !e.ys && !e.rw && e.c >= 2 && e.c <= 4 && ctx.laneCount(e) >= 2;
+const okEdge = (e, ctx) => e && (ctx.ok ? ctx.ok(e) : e.kr) && !e.dead && !e.ys && !e.rw && e.c >= 2 && e.c <= 4 && ctx.laneCount(e) >= 2;
 function straightNext(e, ctx) {
   let best = null, bd = STRAIGHT;
   for (const c of ctx.out(e)) { if (c === e || c.v === e.u || c.c !== e.c || !okEdge(c, ctx) || ctx.laneCount(c) !== ctx.laneCount(e)) continue; const d = e.dx1 * c.dx0 + e.dz1 * c.dz0; if (d > bd) { bd = d; best = c; } }

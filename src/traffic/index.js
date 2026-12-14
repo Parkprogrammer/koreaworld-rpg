@@ -1738,7 +1738,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // rank's way (within its half width + 6 m), at the rank head
   let rkPX = 0, rkPZ = 0;
   // [BLDG-B] regional road works (traffic-ext/roadworks.js): kerb-lane closures with cones near construction sites; cars merge in
-  let RW = null, rwP = null, rwX = 0, rwZ = 0;
+  let RW = null, rwP = null, rwX = 0, rwZ = 0, FXs = null, fxsP = null; /* FXs: 서울에서 공사장 자리만 읽는 freight(차종 규칙은 안 씀) */
   // [BLDG-B] regional school runs (traffic-ext/school-runs.js): school vans and parents' cars stop at the school gates on weekday mornings
   // and afternoons. launch: a school van (or a car in use) out of sight 200 m away starts at path[0], s and drives the path to the gate
   // [BLDG-B] a start point on an edge is free when no active car on it is within the two half lengths plus 4 m (a run launched on top of a car
@@ -1775,7 +1775,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     place: (ag, e, s) => { if (!freeAt(e, s, ag.len) || spawnAgent(ag, nsX, nsZ, 1, null, 0, [e, s]) === false) return false; ag.motion[1] = 2; ag.kb = 0; return true; },
   };
   const rwCtx = {
-    edgesNear: (x, z, r) => { const out = []; eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => { const e = edges[id]; if (e?.kr) out.push(e); }, Mceil(r / 250)); return out; },
+    edgesNear: (x, z, r) => { const out = []; eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => { const e = edges[id]; if (e && (krN > 0 ? e.kr : !e.kr)) out.push(e); }, Mceil(r / 250)); return out; },
+    ok: e => (krN > 0 ? !!e.kr : !e.kr), /* 서울 길도(지방 도로망이 없을 때) */
     out: e => (nodes[e.v]?.[3] || []).map(id => edges[id]).filter(Boolean), laneCount, laneOff: (e, l, s) => laneOffset(e, l, 1.9, s), kerbOff: (e, s) => laneRight(e, s),
     at: (e, s, o) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); return [_lp[0] - _lp[3] * o, _lp[1] + _lp[2] * o]; },
     yAt: (e, x, z) => surfY(e, x, z), agentsOn: e => agents.filter(a => a.active && a.edge === e), unseen: (x, z) => unseen(x, z, rwX, rwZ),
@@ -3066,8 +3067,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // [BLDG-A] regional freight zones (traffic-ext/freight.js: container trucks Busan ports to the Gyeongbu, mixers and dumps near sites)
     if (krN && !fxP) fxP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'freight.js')).then(m => { FX = m.createFreight({ assetUrl, origin: manifest.origin, region: (la, lo) => streamer?.korea?.detectRegion?.(la, lo) }); }, () => {});
     FX?.update(px, pz);
-    if (krN && FX && !rwP) rwP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'roadworks.js')).then(m => { RW = m.createRoadworks({ THREE, scene }); }, () => {});
-    if (RW) { rwX = px; rwZ = pz; RW.update(dt, px, pz, rushH, FX.sites, rwCtx); }
+    // 서울 도로 공사(지방과 같은 규칙: 공사장 옆 큰길 바깥 차로 막기, 평일 낮, 비 눈 쉼, 겨울 굴착 금지): 공사장 자리는 같은 site-veh 타일
+    if (!krN && !fxsP && manifest?.origin) fxsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'freight.js')).then(m => { FXs = m.createFreight({ assetUrl, origin: manifest.origin, region: () => null }); }, () => {});
+    if (!krN) FXs?.update(px, pz);
+    const fxW = krN ? FX : FXs;
+    if (fxW && !rwP) rwP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'roadworks.js')).then(m => { RW = m.createRoadworks({ THREE, scene }); }, () => {});
+    if (RW && fxW) { rwX = px; rwZ = pz; RW.update(dt, px, pz, rushH === rushH ? rushH : trafficHour(npc), fxW.sites, rwCtx); }
     if (krN && !srP) srP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'school-runs.js')).then(m => { SR = m.createSchoolRuns(); srM = m; }, () => {});
     if (SR && krN) { srX = px; srZ = pz; SR.update(dt, simTime, px, pz, rushH, srCtx); }
     // 서울도 같은 쓸기, 제설(눈), 물청소(폭염) 차(서울시 도로 청소 차량 운영, 시각과 몫은 지방과 같은 추정)
