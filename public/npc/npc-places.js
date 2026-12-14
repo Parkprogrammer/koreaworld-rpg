@@ -381,7 +381,17 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.sit && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
-        if ((rain && (q >>> 5) % 100 < ub || sun || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && nu < 96) { m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12); pr.u.setMatrixAt(nu, m4); pr.u.setColorAt(nu++, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length])); }
+        const shared = rain && a.sharedCanopy;
+        if ((rain && (q >>> 5) % 100 < ub || sun || shared || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
+          if (shared) {
+            const span = 1 + .55 * shared.weight;
+            m4.makeScale(span,1,span).setPosition(shared.x,shared.y,shared.z);
+          } else m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12);
+          // Keep the shared umbrella visible even when the instance pool is full.
+          const slot = nu < 96 ? nu++ : 95;
+          pr.u.setMatrixAt(slot, m4);
+          pr.u.setColorAt(slot, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
+        }
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
         if (a.activity === 'dog_walk' && nd < 24) {
           const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;

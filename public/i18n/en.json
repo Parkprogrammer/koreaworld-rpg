@@ -1,4 +1,8 @@
 {
+  "오늘도 우산 같이 쓸까요?": "Share an umbrella again?",
+  "같이 우산 쓰고 걷던 날 기억나요?": "Remember our rainy walk?",
+  "우산 같이 써요. 옆으로 오세요.": "Come share my umbrella.",
+  "빗소리 들으며 걸으니 좋네요.": "I love the sound of rain.",
   "아, 비켜 주셔서 고마워요.": "Oh, thanks for making room.",
   "먼저 가세요.": "After you.",
   "괜찮아요! 저도 좀 급했어요.": "I'm okay! I was in a rush too.",
@@ -1045,7 +1049,7 @@
   "☀️ 정오": "☀️ Noon",
   "☀️ 정오 (맑은 서울)": "☀️ Noon (clear Seoul)",
   "☀️ 해": "☀️ Sun",
-  "☂ {0} 씨에게 우산을 씌워 줬어요. 호감이 올랐어요 (+15 XP)": "☂ You shared your umbrella with {0}. They like you more (+15 XP)",
+  "☂ {0} 씨와 한 우산을 쓰고 걸었어요 (+15 XP)": "☂ You walked with {0} under one umbrella (+15 XP)",
   "☂️ 비 피함,": "☂️ Sheltered from rain,",
   "☃️ 눈 피함,": "☃️ Sheltered from snow,",
   "★ 서울": "★ Seoul",
@@ -2768,7 +2772,7 @@
   "비 많이 오는 날은 걱정돼요. 이 동네 낮은 데는 물이 잘 차거든요.": "I worry on heavy rain days. The low parts of this neighborhood flood easily.",
   "비 오네. 우산 챙기길 잘했다.": "It's raining. Glad I brought an umbrella.",
   "비 오는 날": "Rainy day",
-  "비 오는 날 플레이어가 우산을 씌워 줌": "The player shares an umbrella on a rainy day",
+  "비 오는 날 함께 우산을 쓰고 걸었다.": "We walked together under one umbrella in the rain.",
   "비 오는 날엔 {0} 골목이 금방 물바다가 되더라고요. 발 조심하세요.": "On rainy days the {0} alleys flood fast. Watch your step.",
   "비 피하기": "Get out of the rain",
   "비 피하는 중": "Sheltering from rain",
@@ -11403,5 +11407,12 @@
 "부양가족 공제 챙긴 덕에 환급 조금 받음": "Got a small refund thanks to the dependent deduction",
 "4월 월급에서 건보료 정산분이 빠졌다": "The health insurance settlement came out of my April pay",
 "작년에 월급 올랐다고 건보료를 더 내네": "Paying more health insurance because my pay went up last year",
-"건보료 정산 환급 들어옴, 작은 행운": "Health insurance settlement refund came in, a small win"
+"건보료 정산 환급 들어옴, 작은 행운": "Health insurance settlement refund came in, a small win",
+"평년 날씨 (실황을 못 받아 서울 평년 강수일수로 비, 눈을 정함, 추정)": "Climate normal weather (no live data: rain and snow follow Seoul normal rain days, estimated)",
+"체감 {t}° (추정)": "Feels like {t}° (estimate)",
+"습도 {v}%": "Humidity {v}%",
+"습도 {v}% (평년 추정)": "Humidity {v}% (climate normal estimate)",
+"평년 날씨 (실황을 못 받아 가까운 관측소 평년값으로 비, 눈, 바람, 습도를 정함, 추정)": "Climate normal weather (no live data: rain, snow, wind and humidity follow the nearest station normals, estimated)",
+"공기가 메말랐어요, 지금 {s} 습도 {h}%": "The air is very dry, humidity in {s} is {h}% now",
+"산과 들, 주택가 모두 작은 불씨도 번지기 쉽습니다. 산에 갈 때 라이터를 두고 가고, 논밭 태우기와 쓰레기 태우기는 하지 마세요. 습도는 실시간 모형값(Open-Meteo)이고, 건조주의보(실효습도 35% 이하)와는 다를 수 있습니다.": "Small sparks spread easily in hills, fields and neighborhoods. Leave lighters at home when hiking, and do not burn fields or trash. Humidity is a live model value (Open-Meteo) and may differ from an official dry weather advisory (effective humidity 35% or less)."
 }

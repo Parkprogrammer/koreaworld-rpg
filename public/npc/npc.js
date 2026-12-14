@@ -24,7 +24,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -113,7 +113,8 @@ export function createNpcManager(
     return { x: x + dx * r, z: z + dz * r, l: c.label };
   };
   // 추적 NPC 1명(마지막으로 말 건, 태운 지명 페르소나). 익명 군중은 해당 없음
-  const courtesy = sidewalkCourtesy((x,z) => coll.kindAt?.(x,z) === 2);
+  const paved = (x,z) => coll.kindAt?.(x,z) === 2;
+  const courtesy = sidewalkCourtesy(paved), umbrella = rainWalk(paved, id => sharedRain(id, Date.now()));
   const flow = pedestrianFlow((x, z, a) => {
     const sy = swA(x, z, 2);
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8;
@@ -587,6 +588,20 @@ export function createNpcManager(
     deeds[u] = [k, l, now]; const ks = Object.keys(deeds); if (ks.length > 200) for (const x of ks.sort((a, b) => deeds[a][2] - deeds[b][2]).slice(0, ks.length - 200)) delete deeds[x]; svJ(deedKey, deeds);
     return now;
   };
+  // Only a completed walk writes to the same body-scoped memory as conversations.
+  const sharedRain = (id, now) => saved[id]?.m?.some(e => e[5]?.includes('umbrella') && now - e[1] < 864e5);
+  function rememberWalk(a) {
+    const n = a.npc, now = Date.now(), life = ux?.life;
+    if (sharedRain(n.uuid,now) || life?.um?.has(n.uuid)) return;
+    addMem(getMem(n), ui.lv.umem, now, .85, ...toLL(a.x,a.z), ['p','umbrella']);
+    pAff.set(n.uuid, min(1, (pAff.get(n.uuid) || 0) + .15));
+    saveMem(n);
+    if (life) {
+      (life.um ||= new Set()).add(n.uuid);
+      globalThis.__game?.ensureQuests?.().then(q => q?.addXp?.(15,0), () => {});
+      onToast?.(fmtTpl(ui.lv.um,[n.displayName]));
+    }
+  }
   function apologize() {
     const a = nearest, hit = contact;
     contact = null; offering = false;
@@ -609,7 +624,8 @@ export function createNpcManager(
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
-    contact = null; offering = false; courtesy.reset(); show(promptEl,0);
+    contact = null; offering = false; courtesy.reset(); umbrella.changeBody(active.concat(crowd));
+    show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
     closeDrawer();
     sel = null;
@@ -1078,7 +1094,7 @@ export function createNpcManager(
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
-      contact = null; offering = false; courtesy.reset();
+      contact = null; offering = false; courtesy.reset(); umbrella.reset();
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
       if (ride && !guestOnly) directions(playerPos.x, playerPos.z, d2(ride.x, ride.z, playerPos.x, playerPos.z));
@@ -1286,6 +1302,10 @@ export function createNpcManager(
             if (outing) a.gw = simT + .25;
             welcome = witness ? {line:witnessLine(history.cheer),event:{type:'waveBack',place:curGu}} : outing;
           }
+        } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && !(a.rainHeard & (isR ? 1 : 2)) && sharedRain(u,now)) {
+          a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
+          a.rainGreeting = a.gm;
+          a.gl = isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
         } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
         else if (!silent && (af > .1 || cm?.length)) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
         }
@@ -1318,8 +1338,10 @@ export function createNpcManager(
       else if (!ps && (rw ? rem > 2.1 : g ? rem > .35 : nV > 1)) {
         if (rem > .34) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
-          const speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
+          let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
             streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
+          if (isR && canPass && umbrella.actor === a)
+            speed = umbrella.pace(a, speed, (dxP * lx + dzP * lz) / dt);
           const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
@@ -1430,6 +1452,18 @@ export function createNpcManager(
         }
       }
     }
+    if (isR && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && bestA.npc?.uuid !== ux?.life?.n.uuid) {
+      const companion = umbrella.partner(bestA,all);
+      const action = umbrella.step(companion,playerPos,dxP,dzP,simT,dt);
+      umbrella.place(playerPos);
+      if (action === 'together') rememberWalk(companion);
+      const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
+      if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
+          (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
+        companion.gl = action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' : '빗소리 들으며 걸으니 좋네요.';
+        companion.rainUntil = companion.courtesyUntil = companion.gm = simT + 2.5;
+      }
+    } else if (umbrella.actor) umbrella.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
     // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
@@ -1443,6 +1477,9 @@ export function createNpcManager(
       if (visibleEvent && social.journal.apply({...visibleEvent,id:bubA.npc.uuid,at:Date.now()})) {
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;
       }
+      // A competing line must not consume a neighbour's first recollection.
+      if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl)
+        bubA.rainHeard |= isR ? 1 : 2;
       if (!bubA.hl && bubU !== bubA.npc.uuid) { bubU = bubA.npc.uuid; bubCd = 25; }
       if (bub._line !== bubA._bt) bub.textContent = bub._line = bubA._bt;
       bub._u = bubA.npc.uuid;
@@ -1473,7 +1510,7 @@ export function createNpcManager(
         promptEl.innerHTML = lastPrompt = label;
       }
     }
-    syncPill(true); pl?.props(all, wKey === NK[26]); sim?.tick(all, dt);
+    syncPill(true); pl?.props(all, isR); sim?.tick(all, dt);
   }
 
   function dispose() {
