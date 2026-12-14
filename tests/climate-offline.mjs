@@ -62,7 +62,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   assert.ok(heatFeel(33, 80) > 35 && heatFeel(33, 80) < 38, '33 80 ' + heatFeel(33, 80)); assert.ok(heatFeel(30, 30) < 30, 'dry ' + heatFeel(30, 30)); assert.ok(heatFeel(33, 80) > heatFeel(33, 50));
   assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /mo >= 4 && mo <= 8 \? Math\.round\(heatFeel\(L\.tempC, climRH\(/); }
 // 12) 관측소 섞은 평년 기온(경도를 줄 때): 각 관측소 자리 하루 평균이 그 달 평년(0.6도 안), 강릉 겨울이 같은 위도 서울보다 2도 넘게 따뜻, 대구 8월 한낮이 서울보다 더움; 경도 없으면 예전 위도 모형
-{ const day = (mo, la, lo) => { let s = 0; for (let h = 0; h < 24; h++) s += normalTempC(Date.UTC(2027, mo, 15, 0), h, la, 1, lo); return s / 24; };
+{ const day = (mo, la, lo) => { let s = 0; for (let d = 1; d <= 31; d += 2) for (let h = 0; h < 24; h++) s += normalTempC(Date.UTC(2027, mo, d, 0), h, la, 1, lo); return s / 24 / 16; }; /* 그 달 하루 평균(R494부터 달 가운데 날 값이 아니라 달 평균이 평년과 맞음) */
   for (const [n, la, lo, mean] of TEMP_ST) for (const mo of [0, 7]) assert.ok(Math.abs(day(mo, la, lo) - mean[mo]) < .6, `${n} ${mo} ${day(mo, la, lo)} vs ${mean[mo]}`);
   assert.ok(day(0, 37.75, 128.89) > day(0, 37.57, 126.98) + 2); assert.ok(normalTempC(Date.UTC(2027, 7, 15, 6), 15, 35.87, 1, 128.6) > normalTempC(Date.UTC(2027, 7, 15, 6), 15, 37.57, 1, 126.98));
   assert.equal(normalTempC(Date.UTC(2027, 0, 15, 6), 15, 35.1), normalTempC(Date.UTC(2027, 0, 15, 6), 15, 35.1, 1, NaN));
@@ -132,7 +132,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
 // 23) 평년 최고, 최저와 폭염(R475): 15시 값이 관측소 평년 최고, 3시 값이 평년 최저(0.8도 안, 관측소 섞임)이고 하루 평균은 평년, 평년 날씨 여름 몇 해에
 //   폭염일(최고 33도 이상)이 서울, 대구 모두 나오고 대구가 더 많음(기상청 신평년 서울 8.7일, 대구 27.0일; 모형은 그보다 적게 나옴, 추정)
 { const { TEMP_ST: TS } = await import('../public/app-ext/weather.js');
-  for (const [n, la, lo, , hi, lw] of TS) for (const mo of [0, 7]) { const t = Date.UTC(2027, mo, 15, 0); assert.ok(Math.abs(normalTempC(t, 15, la, 1, lo) - hi[mo]) < .8, `${n} ${mo} max`); assert.ok(Math.abs(normalTempC(t, 3, la, 1, lo) - lw[mo]) < .8, `${n} ${mo} min`); }
+  for (const [n, la, lo, , hi, lw] of TS) for (const mo of [0, 7]) { const av = h => { let s = 0; for (let d = 1; d <= 31; d += 2) s += normalTempC(Date.UTC(2027, mo, d, 0), h, la, 1, lo); return s / 16; }; /* 달 평균 최고, 최저 */ assert.ok(Math.abs(av(15) - hi[mo]) < .8, `${n} ${mo} max ${av(15)}`); assert.ok(Math.abs(av(3) - lw[mo]) < .8, `${n} ${mo} min ${av(3)}`); }
   const { createWeatherSystem } = await import('../src/weather.js'); const THREE = await import('../src/three-ns.js');
   globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
   const W = createWeatherSystem({ scene: new THREE.Scene() }), hw = (la, lo) => { let c = 0; for (let y = 2025; y < 2031; y++) c += W.climWeek(Date.parse(y + '-05-01T03:00Z'), 153, la, lo, NaN).filter(d => d.hi >= 33).length; return c / 6; };
@@ -173,3 +173,8 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   assert.ok(wt); assert.equal(climateMode(wt, 3, JD), 'snow'); assert.equal(climateMode(wt, 5, JD), 'rain');
   let days = 0; for (let d = 0; d < 365 * 2; d++) { const t0 = Date.UTC(2027, 0, 1, -9) + d * 864e5; let sn = false; for (let h = 0; h < 24 && !sn; h++) { const t = t0 + h * 36e5 + 18e5; if (climateMode(t, normalTempC(t, h + .5, 33.51, 1, 126.53) + climAnom(t), JD) === 'snow') sn = true; } days += sn; }
   assert.ok(days / 2 >= 10 && days / 2 <= 26, 'jeju snow days ' + days / 2); console.log('jeju sea snow OK', days / 2); }
+// 28) 달 평균 보존(mp): 평년 곡선의 한 달 하루 평균이 그 달 평년 평균과 서울 0.1도, 관측소 0.25도 안(관측소 섞임, 꼭대기 달 8월, 1월도)
+{ for (const [n, la, lo, mean] of [['seoul', 37.5665, 126.97, [-1.9, .7, 6.1, 12.6, 18.2, 22.4, 25.3, 26.1, 21.6, 14.8, 7.2, .4]], ...TEMP_ST.filter(s => s[0] === 'busan' || s[0] === 'daegu').map(s => [s[0], s[1], s[2], s[3]])])
+    for (const m of [0, 7]) { let s = 0, k = 0; const nd = new Date(Date.UTC(2027, m + 1, 0)).getUTCDate(); for (let d = 1; d <= nd; d++) for (let h = 0; h < 24; h += 3) { s += normalTempC(Date.UTC(2027, m, d, h - 9), h, la, 1, n === 'seoul' ? NaN : lo); k++; }
+      assert.ok(Math.abs(s / k - mean[m]) < (n === 'seoul' ? .1 : .25), n + ' ' + (m + 1) + '월 ' + (s / k).toFixed(2) + ' / ' + mean[m]); }
+  console.log('month mean kept OK'); }
