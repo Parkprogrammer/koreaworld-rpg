@@ -186,7 +186,12 @@ const MDAY = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 // 여름(6~9월) 비 날과 마른 날의 기온 차(도, 추정): 비 오는 날은 하루 내내 서늘하고 마른 날은 그만큼 더움(그달 비 날 비율 p로 평균은 평년 그대로).
 //   1도는 모형 폭염일이 신평년(서울 8.7, 광주 15.6, 대전 12.1일)에 가까워지는 값(서울 5.9 -> 9.9일). 비 날은 그날 비 덩어리가 있는 날
 export const WET_COOL = 1;
-export function wetShift(t = Date.now(), lat = NaN, lon = NaN, wet = false) { const m = new Date(t + 9 * 36e5).getUTCMonth(); if (m < 5 || m > 8) return 0; const p = Math.min(.6, (Number.isFinite(lat) ? climDays(lat, lon) : RAIN_DAYS)[m] / MDAY[m]); return wet ? -WET_COOL : WET_COOL * p / (1 - p); }
+// 여름 치우침의 지역 폭(추정): 영동(강릉)은 서풍이 산을 넘어 내려오는 날(푄) 크게 덥고 동풍 날 서늘해 여름 날마다 기온 폭이 크고, 대구 분지도 큼.
+//   전국 같은 치우침(climAnom)에 (k - 1)배를 더함. k는 신평년 폭염일, 열대야(기상청 2021-03-25: 강릉 12.7/13.3, 대구 27/17.4일)에 가까워지게 고른 값(강릉 1.7: 6/6 -> 10/15일, 대구 1.2: 열대야 13.8 -> 16.3일;
+//   대구 폭염이 모자란 것은 폭이 아니라 분지의 한낮 평균 문제라 그대로)
+export const SUMMER_ANOM_K = [[37.75, 128.89, 1.7], [35.88, 128.62, 1.2]];
+export const summerK = (lat, lon) => { let k = 1; for (const [la, lo, v] of SUMMER_ANOM_K) { const d = Math.hypot(lat - la, (lon - lo) * .82); if (d < .45) k = Math.max(k, 1 + (v - 1) * Math.min(1, (.45 - d) / .25)); } return k; };
+export function wetShift(t = Date.now(), lat = NaN, lon = NaN, wet = false) { const m = new Date(t + 9 * 36e5).getUTCMonth(); if (m < 5 || m > 8) return 0; const p = Math.min(.6, (Number.isFinite(lat) ? climDays(lat, lon) : RAIN_DAYS)[m] / MDAY[m]), k = Number.isFinite(lat) ? summerK(lat, lon) : 1; return (wet ? -WET_COOL : WET_COOL * p / (1 - p)) + (k > 1 ? (k - 1) * climAnom(t) : 0); }
 export const climSkyCloud = (t = Date.now(), DAYS = RAIN_DAYS, lat = NaN, lon = NaN) => Math.max(climCloud(t, DAYS) ?? 0, climSky(t, lat, lon));
 // 평년 날씨의 날마다 기온 치우침(도, 추정): 사흘 간격 마디마다 날짜 해시로 정규 분포 비슷한 값(고른 값 셋의 합, -3~3)을 두고 코사인으로 이어(며칠씩 이어지는
 //   추위, 더위; 이으면 흩어짐이 0.866배로 줄어 1.155배로 되돌림), 달별 폭
