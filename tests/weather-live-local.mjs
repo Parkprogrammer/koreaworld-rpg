@@ -116,3 +116,7 @@ console.log('ok 4: 코드 -> 모드, 문구');
   assert.equal(estimateWaterTempC({ lat: 37.53, lon: 126.97, isHanRiver: true, sst: 14.2, month: 8 }).estimated, true, '강은 바다 수온 안 씀');
   const fs = await import('node:fs'); assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /w\.liveOn && typeof L\.sst === 'number' && T\.sst/);
   console.log('sea temp OK'); }
+// 평년과의 차(weather.anomC): 실황 기온 - 이 시각 평년(실황 격자 자리)
+{ const a = W.anomC; assert.equal(typeof a, 'number'); const { normalTempC } = await import('../src/weather.js'); const L = W.liveData;
+  assert.ok(Math.abs(a - (L.tempLive - normalTempC(Date.now(), null, +L.lat, 1, +L.lon, L.elevM ?? NaN))) < .11, 'anom ' + a);
+  const fs = await import('node:fs'); assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /Math\.abs\(w\.anomC\) >= 2 && T\.anomUp \? note\(f\(w\.anomC > 0 \? 'anomUp' : 'anomDn'/); console.log('anom OK', a); }
