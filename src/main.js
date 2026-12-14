@@ -54,7 +54,9 @@ sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
 // 폰은 mobile.js가 곧 그림자를 끈다. 처음부터 꺼 두어 그림자 켠 셰이더 수십 개를 만들었다 버리는 시작 멈춤을 없앤다.
 if (/[?&](touch|lowspec)=1/.test(location.search) || !/[?&]touch=0/.test(location.search) && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) renderer.shadowMap.enabled = sun.castShadow = false;
 Object.assign(sun.shadow.camera, { left: -140, right: 140, top: 140, bottom: -140, near: 10, far: 900 });
-sun.shadow.bias = -.00025; sun.shadow.normalBias = .14; scene.add(hemi, sun, sun.target);
+// Keep the shadow close to the foot of signs and walls at street level.
+sun.shadow.radius = 1.3;
+sun.shadow.bias = -.00016; sun.shadow.normalBias = .105; scene.add(hemi, sun, sun.target);
 
 const bootT0 = performance.now();
 const step = async (m, v) => { $('lmsg').textContent = m; setP(v); await nextFrame(); };
@@ -496,7 +498,7 @@ function endShot() { photo = null; if (Ma(camera.fov - 65) > 1e-3) { camera.fov 
 let shS = 0;
 const upSun = (x, y, z) => {
   const g = heightAt(x, z), alt = Mx(0, y - g), S = Mn(760, 140 + Mr(alt * 1.4 / 40) * 40), c = sun.shadow.camera;
-  if (S !== shS) { shS = S; c.left = c.bottom = -S; c.right = c.top = S; c.far = 900 + 2 * S; c.updateProjectionMatrix(); sun.shadow.normalBias = .14 * Mx(1, S / 280); }
+  if (S !== shS) { shS = S; c.left = c.bottom = -S; c.right = c.top = S; c.far = 900 + 2 * S; c.updateProjectionMatrix(); sun.shadow.normalBias = .105 * Mx(1, S / 280); }
   const fl = Mh(_camFwd.x, _camFwd.z) || 1, off = S * .5, tx = 2 * S / sun.shadow.mapSize.width, sn = v => Mr(v / tx) * tx;
   const sx = sn(x + _camFwd.x / fl * off), sy = sn(alt > 25 ? g : y), sz = sn(z + _camFwd.z / fl * off), sd = 600 + S;
   sun.target.position.set(sx, sy, sz); sun.position.set(sx + sunDir.x * sd, sy + sunDir.y * sd, sz + sunDir.z * sd);

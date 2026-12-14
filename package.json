@@ -93,6 +93,7 @@
     "@gltf-transform/cli": "^4.5.1",
     "@gltf-transform/core": "^4.5.1",
     "@gltf-transform/extensions": "^4.5.1",
-    "gltfpack": "^0.24.0"
+    "gltfpack": "^0.24.0",
+    "sharp": "^0.35.6"
   }
 }

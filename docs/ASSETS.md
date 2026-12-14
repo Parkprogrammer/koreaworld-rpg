@@ -4,6 +4,20 @@ New model or texture? See [CONTRIBUTING-ASSETS.md](CONTRIBUTING-ASSETS.md) for b
 
 ## Textures (`public/textures/`)
 
+### Street finishes / 도로와 건물 표면
+
+Seoul and regional chunks share three linear WebP maps. Finishes and prop locations are illustrative. All six sources are [Free Game 3D Assets, CC0](https://3d.freegameui.net/license). For a rebuild, put the original eight PNGs in one directory with their download names, then run `node scripts/textures/build-street-surfaces.mjs <directory>`. The script checks each SHA-256 before packing.
+
+서울과 전국 청크에 같은 선형 WebP 세 장을 사용합니다. 재질과 소품 배치는 현장 실측이 아닌 예시입니다. 아래 CC0 원본 PNG 여덟 장을 파일명 그대로 한 폴더에 저장한 뒤 위 명령을 실행하면 해시를 확인하고 다시 생성합니다.
+
+| File / 파일 | Red / 빨강 | Green / 초록 | Blue / 파랑 |
+| --- | --- | --- | --- |
+| `street_grain.webp` | [Asphalt](https://3d.freegameui.net/materials/asphalt-weathered-neutral) | [Pavers](https://3d.freegameui.net/materials/ground-interlocking-paver) | [Concrete](https://3d.freegameui.net/materials/ground-concrete-broom-finish) |
+| `street_pbr.webp` | Asphalt normal X | Asphalt normal Y | Asphalt roughness variation |
+| `street_wear.webp` | [Crack repair](https://3d.freegameui.net/decals/asphalt-crack-sealant-patch) | [Worn pavement](https://3d.freegameui.net/decals/asphalt-wear-crack-oil) | [Wall staining](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
+
+### Other textures / 기타 텍스처
+
 Photographic PBR maps come from [Poly Haven](https://polyhaven.com) (CC0-1.0), resized to 512 px WebP: `brushed_concrete` (wall), `brick_wall_04` (shop), `asphalt_02` (road), `rectangular_facade_tiles` (glass), `grey_roof_tiles` (giwa roof), `granite_tile_03` (plinth), `granite_tile` (sidewalk), `japanese_zelkova_bark` (tree bark). Albedo and night glow for building walls are drawn procedurally in the browser.
 
 Ordinary buildings (wall shader, `scripts/patches/facade-pbr.mjs`, built by `scripts/textures/build-facade-pbr.py`, records in `contributions/assets/facade-*.json`), all Poly Haven CC0-1.0:

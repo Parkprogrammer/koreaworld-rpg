@@ -505,7 +505,12 @@ const loadPbr = (rel, srgb, ry = 1) => new Promise(res => {
   img.onerror = () => fin(null); img.src = assetUrl(rel);
 });
 
-const _px = { uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: { value: 0 }, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uLn: { value: null }, uLnO: { value: new Float32Array(4) }, uR01O: { value: new THREE.Vector3() } };
+// Shared by Seoul and regional terrain, walls and street chunks. Every layer can fall back independently.
+const street = {
+  tStreetGrain: { value: null }, uStreetGrain: { value: 0 },
+  tStreetWear: { value: null }, uStreetWear: { value: 0 }
+};
+const _px = { ...street, uTime: { value: 0 }, uNight: { value: 0 }, uFacadeFill: { value: 0 }, uSkyTint: { value: new THREE.Color(0x7bb2e2) }, uWindowRates: { value: WINDOW_LIGHT_RATES.noon }, uWet: { value: 0 }, uSnow: SNOW_U, uHo: { value: new Float32Array(128) }, uSZ: { value: new Float32Array(96) }, uLn: { value: null }, uLnO: { value: new Float32Array(4) }, uR01O: { value: new THREE.Vector3() } };
 // uR01O: 8192 m grid anchor near the camera. Fine world-space detail (wall, roof, road, terrain, ground, shop) reads world position minus this
 // (vR01L, v*L in wvV, vGdW) with an exact anchor phase (r03 in data/streamer-shaders.json), so float precision holds 300 km from the Seoul origin.
 const cl01 = v => (v > 0 ? (v < 1 ? v : 1) : 0);
@@ -1011,7 +1016,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   for (const [mk, ck, ui, vp, vh, fk, t4] of UI.hk) hookM(mats[mk], ck, s => {
     Object.assign(s.uniforms, uS[ui], _px);
     s.vertexShader = vp === 'r01v' ? pFrag(s.vertexShader, SH?.misc?.r01v) : wvV(s.vertexShader, vp, vh || undefined);
-    if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], [SH.misc.gl[6], SH.misc.gl[5]]]);
+    if (vh === 'rd') s.vertexShader = pFrag(s.vertexShader, [['common', SH.misc.gl[4]], ['worldpos_vertex', SH.misc.gl[5]]]);
     s.fragmentShader = pFrag(s.fragmentShader, SH?.[fk]); if (t4) t45Uv(s);
   });
   // 잎 덩어리는 바람에 휘고 흔들린다 (tree-wind.js, uWind는 2초마다 실황 바람에서)
@@ -1023,6 +1028,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
 
   const pbrTexs = [pTex, lTex]; pbrTexs.forEach(t => zeroHitch?.initTexture?.(t));
   const pbrP = Promise.all(UI.pbr.map(n => loadPbr(`textures/${n}.webp`, n.endsWith('o'), n[0] === 'b' ? 2.5 : 1))).then(L => {
+    // The road reuses the standard material's two existing reads. Terrain shares its grain.
+    const grain = L[UI.pbr.indexOf('street_grain')], wear = L[UI.pbr.indexOf('street_wear')];
+    street.tStreetGrain.value = grain;
+    street.uStreetGrain.value = grain ? 1 : 0;
+    street.tStreetWear.value = wear;
+    street.uStreetWear.value = wear ? 1 : 0;
+    if (wear) pbrTexs.push(wear);
     const r0 = [r01W, r01R], bd = (m, sl, t) => t && (m[sl] = t, m.needsUpdate = true, pbrTexs.push(t));
     for (const [ri, fl, ak, nk, ia, in2] of UI.pbrB) { const a = L[ia], n = L[in2], u = r0[ri]; a && n ? (u[ak].value = a, u[nk].value = n, u[fl].value = 1, pbrTexs.push(a, n)) : (a?.dispose(), n?.dispose()); }
     for (const [mk, sl, i] of UI.pbrM) bd(mats[mk], sl, L[i]);
