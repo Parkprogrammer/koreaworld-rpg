@@ -230,7 +230,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   }
   // 실황을 못 받으면 평년 날씨(lib/climate.js climateMode, 서울 강수일수): 맑음이거나 지난번 평년 날씨 그대로일 때만 바꾸고(고른 날씨는
   //   덮지 않음), 실황이 들어오면 손 뗌. liveOn은 참이 되지 않는다(실황 값이 아님)
-  let climM = null;
+  let climM = null, climOn = false; /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
     const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0]));
@@ -246,12 +246,13 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
-    const cg = climM !== null && mode === climM && !liveData.live ? climGround(Date.now(), ms => normalTempC(ms, null, curOrigin.lat)) : null;
+    climOn = climM !== null && mode === climM && !liveData.live;
+    const cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, curOrigin.lat)) : null;
     const sd = cg ? cg.cm / 100 : liveData.snowDepthM;
     snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
     // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
     { const gh = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour, t = liveData.tempC;
-      frost = autoMode !== null && mode === autoMode && mode === 'clear' && liveData.live && liveData.cloudPct != null && liveData.cloudPct < 40 && t <= 0 && gh >= 4.5 && gh < 9.5
+      frost = (autoMode !== null && mode === autoMode && liveData.live && liveData.cloudPct != null && liveData.cloudPct < 40 || climOn) && mode === 'clear' && t <= 0 && gh >= 4.5 && gh < 9.5
         ? FROST * Math.min(1, (gh - 4.5) / 1.5, (9.5 - gh) / 3.5) * Math.min(1, -t / 3 + .4) : 0; }
     // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
@@ -330,7 +331,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 실황 체감이 없으면(오프라인 평년 기온이나 체감 값 빠짐) 기상청 겨울철 체감온도 식(JAG/TI): 기온 10도 이하, 바람 4.8 km/h 이상일 때만
     get feelsC() { const L = liveData; return L.live && L.feelsLive != null && L.tempLive != null ? L.tempC + (L.feelsLive - L.tempLive) : windChill(L.tempC, L.windSpeedMs); },
     // 언 땅(추정): 실황 그대로이고 지금 실제 기온이 0도 이하인데 땅이 젖어 있거나(비 그친 뒤) 눈이 쌓여 있음. 시민은 뛰지 않고 자전거는 눈 오는 날처럼 덜 탐
-    get icy() { return autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 && (wetCover > 0 || snowCover > 0); },
+    get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,
