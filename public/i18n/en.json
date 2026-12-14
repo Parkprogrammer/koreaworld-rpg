@@ -11614,5 +11614,9 @@
 "평년보다 한참 따뜻하대, 옷을 뭘 입어야 할지 모르겠다": "Way warmer than normal apparently, no idea what to wear",
 "갑자기 이렇게 추워지다니, 평년보다 한참 춥대": "Suddenly so cold, way below normal they say",
 "오늘 유난히 춥다, 장갑 챙길 걸": "Unusually cold today, should have brought gloves",
-"날씨 앱 보니 평년보다 훨씬 낮네, 다들 감기 조심": "Weather app says it is much colder than normal, everyone watch out for colds"
+"날씨 앱 보니 평년보다 훨씬 낮네, 다들 감기 조심": "Weather app says it is much colder than normal, everyone watch out for colds",
+"이맘때답지 않게 포근, 지금 {s} 평년보다 {d}도 높아": "Unseasonably mild, {s} is {d}° above normal now",
+"평년보다 추운 날, 지금 {s} 평년보다 {d}도 낮아": "Colder than normal, {s} is {d}° below normal now",
+"실황 기온(모형값)과 이 시각 평년 기온(기상청 1991~2020 관측소 평년을 위치와 높이로 섞은 추정)의 차입니다. 겉옷 두께를 가볍게 해도 아침저녁 일교차는 남아 있어요.": "The gap between the live temperature (a model value) and the normal for this hour (KMA 1991-2020 station normals blended by position and altitude, an estimate). You can wear a lighter coat, but mornings and evenings are still cool.",
+"실황 기온(모형값)과 이 시각 평년 기온(기상청 1991~2020 관측소 평년을 위치와 높이로 섞은 추정)의 차입니다. 갑자기 추워진 날은 체온 관리와 수도 계량기 동파에 신경 쓰세요.": "The gap between the live temperature (a model value) and the normal for this hour (KMA 1991-2020 station normals blended by position and altitude, an estimate). On a sudden cold day keep warm and protect water meters from freezing."
 }

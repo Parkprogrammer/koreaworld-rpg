@@ -68,3 +68,6 @@ console.log('news-live-wind OK');
 { const t = find('wxSea'); assert.ok(t && en[t[1]] && en[t[2]], 'wxSea en'); assert.doesNotMatch(t.join(' '), /한강/);
   assert.equal(fmt(t[1], { s: '제주', g: '3.6' }), '풍랑 주의, 지금 제주 앞바다 물결 3.6 m');
   assert.match(src, /else if \(live && L\.waveM > 3\) k = 'wxSea';/); assert.match(src, /g: live && typeof L\.waveM === 'number' \? L\.waveM\.toFixed\(1\) : ''/); console.log('wxSea OK'); }
+// 평년보다 7도 넘게 다름(weather.anomC): wxAnomUp, wxAnomDn
+{ for (const k of ['wxAnomUp', 'wxAnomDn']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k); assert.match(t[1], /지금 \{s\} 평년보다 \{d\}도/); assert.doesNotMatch(t.join(' '), /한강/); }
+  assert.match(src, /Math\.abs\(W\.anomC\) >= 7 && h >= 9 && h < 21 && T\.wxAnomUp\) k = W\.anomC > 0 \? 'wxAnomUp' : 'wxAnomDn';/); console.log('wxAnom OK'); }
