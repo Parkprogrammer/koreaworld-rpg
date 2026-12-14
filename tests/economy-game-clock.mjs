@@ -8,4 +8,6 @@ assert.match(src, /gh = G\.clockH\?\.\(\), h = gh >= 0 \? gh % 24 : k\.h, dt = d
 // 토요일은 일요일과 따로(SAT), 의원은 토요일 13시 뒤 거의 닫힘(SAT_PM)
 assert.match(src, /sat \? \(SAT\[id\] \|\| 1\) \* \(h >= 13 \? SAT_PM\[id\] \?\? 1 : 1\)/); assert.match(src, /SAT_PM = \{ HEALTH: \.15 \}/);
 assert.match(src, /import \{ dayType \} from '\.\.\/lib\/shop-hours\.js';/);
+// 설날, 추석 당일 가게 붐빔 크게 줆
+assert.match(src, /\* \(lunarPhase\(\) === 2 \? LUNAR_DAY\[id\] \?\? 1 : 1\)/); assert.match(src, /import \{ isRestDay, lunarPhase \} from '\.\.\/lib\/kr-holidays\.js';/);
 console.log('[PASS] economy-game-clock');
