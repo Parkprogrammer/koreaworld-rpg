@@ -26,3 +26,6 @@ console.log('lake-ice OK', { se1, ch1, bs1 });
   assert.equal(estimateWaterTempC({ lat: 37.9, lon: 127.74, iced: true }).tempC, .5);
   assert.equal(estimateWaterTempC({ lat: 35.158, lon: 129.16, month: 8, iced: true, airMean: 0 }).body, 'south_sea', '바다는 그대로');
   console.log('river temp OK', { aug, jan }); }
+// 평년 날씨(climOn)면 지난 닷새 치우침 평균만큼 얼음이 더하거나 덜함
+{ const { climAnomAvg, climAnom } = await import('../public/app-ext/weather.js'); const t = Date.UTC(2027, 0, 15, 3); let s = 0; for (let i = 0; i < 5; i++) s += climAnom(t - i * 864e5);
+  assert.equal(climAnomAvg(t), Math.round(s / 5 * 10) / 10); assert.match(readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'), /\+ \(climOn \? climAnomAvg\(\) : 0\);/); console.log('lake ice anom OK'); }
