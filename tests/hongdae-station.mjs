@@ -76,7 +76,7 @@ async function* streetTriangles(id, facing) {
       const ys = pts.map(p => p[1]), bottom = Math.min(...ys), top = Math.max(...ys);
       const along = pts.map(([x, , z]) => x * nz - z * nx);
       const width = Math.max(...along) - Math.min(...along);
-      yield { lit, along, width, bottom, top };
+      yield { lit, along, width, bottom, top, pts };
     }
   }
 }
@@ -104,13 +104,31 @@ async function checkL7Windows() {
 
 async function checkLgWindows() {
   const glass = new Map(), litWindows = [];
-  for await (const { lit, width, bottom, top } of streetTriangles(lg.id, -1)) {
+  // From the Yanghwa-ro wall's western end, the two 2F signs occupy
+  // 15.31 to 21.73 m. The nearer channel rails sit 3 cm off the wall.
+  const asset = meta.find(m => m.id === lg.id);
+  const ox = (asset.lon - origin.lon) * origin.kx, oz = (origin.lat - asset.lat) * origin.kz;
+  const w = Math.hypot(31.5, 29.6), u = 31.5 / w, v = -29.6 / w;
+  let panels = 0;
+  for await (const { lit, width, bottom, top, pts } of streetTriangles(lg.id, -1)) {
+    if (bottom < 7.27 && top > 6.55) {
+      const rel = pts.map(([x, , z]) => [x + ox + 4839.2, z + oz - 1155.5]);
+      const offset = rel.map(([x, z]) => u * x + v * z);
+      if (Math.min(...offset) < 21.73 && Math.max(...offset) > 15.31) {
+        const depth = Math.max(...rel.map(([x, z]) => v * x - u * z));
+        if (depth > 0) {
+          panels++;
+          assert.ok(depth < .028, 'LG Palace 2F glass covers the projecting sign rails');
+        }
+      }
+    }
     if (bottom < 4.65) assert.ok(!lit && width < .8, 'only narrow piers at shop entrances');
     if (bottom < 12.5 || bottom >= 67) continue;
     if (!lit && width > 40) glass.set(bottom, top);
     if (lit) litWindows.push({ bottom, top });
   }
   const levels = [...glass.entries()].sort(([a], [b]) => a - b);
+  assert.ok(panels >= 4, 'wall and glazing remain behind both signs');
   assert.equal(levels.length, 16, 'LG Palace should show one glass ribbon per office floor');
   const occupied = new Set();
   for (const { bottom, top } of litWindows) {

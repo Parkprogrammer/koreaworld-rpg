@@ -35,6 +35,41 @@ const detours = new Map([
     '체조경기장까지 걸으셨네요! 전 그 앞을 지날 때면 첫 공연을 보러 가던 날이 생각나요.',
     '체조경기장에 또 가셨군요. 같은 길도 공연이 있는 날과 없는 날이 참 다르죠?']]
 ]);
+// What the original guide remembers after the player chooses to tell them.
+const returns = {
+  'yeonnamdong-street': {
+    name:'카페 골목',
+    reply:'창가에서 숲길을 바라보는 것도 좋겠네요. 다음엔 카페 골목에서 시작해 보실래요?',
+    back:'창밖으로 보이던 길을 직접 걸어 볼까요? 옛 기찻길 쪽으로 길안내를 바꿨어요.',
+    finish:'아까는 창가에서 길을 보셨잖아요. 지금은 누군가의 창밖 풍경이 되셨겠네요.',
+    hello:'오늘은 창가에서 시작해 볼까요, 옛 기찻길에서 시작해 볼까요?'
+  },
+  'sinchon-street': {
+    name:'연세로',
+    reply:'전 늘 홍대에서 마지막 곡까지 듣고 집에 갔어요. 신촌에서 출발하면 첫 곡을 들을 수도 있겠네요.',
+    back:'연세로에서 흥얼거리던 곡을 홍대에서도 들을 수 있을까요? 기타 소리 나던 거리로 안내할게요.',
+    finish:'신촌에서 여기까지 한 곡으로는 모자라죠? 전 이제 기타 소리가 나면 그 길부터 생각날 것 같아요.',
+    hello:'오늘은 연세로에서 흥얼거리던 그 노래 들으러 가세요?'
+  },
+  'palace-gate-gwanghuimun': {
+    name:'광희문',
+    reply:'성돌을 먼저 보고 나면 DDP의 은빛 조각들이 달리 보이겠어요. 광희문에서 시작해 볼까요?',
+    back:'성돌 사이 이음새를 기억해 두세요. 이제 DDP 광장으로 가서 비교해 봐요.',
+    finish:'광희문 돌 사이로 난 선이 여기선 은빛으로 이어지죠. 두 곳을 한 번에 보길 잘했네요.'
+  },
+  'national-palace-museum': {
+    name:'고궁박물관',
+    reply:'궁궐 지붕을 눈에 담고 서촌으로 돌아오는 길도 좋겠어요. 박물관에서 출발해 볼까요?',
+    back:'이번엔 작은 집들의 처마를 찾아볼 차례네요. 서촌 골목으로 안내할게요.',
+    finish:'궁궐을 보고 나니 서촌의 처마는 손에 닿을 듯 가깝죠? 제일 좋아하는 차이예요.'
+  },
+  'kspo-dome': {
+    name:'체조경기장',
+    reply:'공연이 끝나고도 한참 노래가 맴돌던 기억이 나요. 다음엔 경기장에서부터 걸어 볼까요?',
+    back:'공연이 끝나면 제가 걷던 길이에요. 세계평화의문 쪽으로 안내할게요.',
+    finish:'경기장에서 여기까지 걷고 나면 꼭 앙코르 한 곡 더 들은 기분이었어요.'
+  }
+};
 function crossesHan(a,b) {
   const spine = globalThis.__game?.hanRiver?.spine, o = globalThis.__game?.manifest?.origin;
   if (!spine || !o) return false;
@@ -91,7 +126,8 @@ export function destinations(n, pins = globalThis.__koopLib?.Dist?.SEOUL_HERO_LA
       };
       if (!usable(end) || !end.name || !close(first) || !close(start) ||
           Object.values(choices).some(a => key(a) === key(end)) || (usable(home) && key(end) === key(home))) continue;
-      (route.later ||= {})[k] = {...pin(end,'detour'),story};
+      (route.later ||= {})[k] = {...pin(end,'detour'),story,
+        reverse:{...pin(end,'reverse'),...returns[end.id]}};
     }
   }
   cache.set(n,{pins,anchors:n.anchors,spine,route});
@@ -102,8 +138,15 @@ function continuation(route,o) {
   const d = o?.detour, p = route.later?.[d?.kind];
   if (p && o.origin === route.first.key && route[d.kind].key === d.start && p.key === d.pin) return p;
 }
-export const selectedStop = (route,o) =>
-  (o && o.origin === route.first?.key && (o.next === 'detour' ? continuation(route,o) : route[o.next])) || route.first;
+export function reverseStart(route,o) {
+  const k = o?.favorite, p = route.later?.[k]?.reverse;
+  if (p && o[k+'Shared'] === p.key && favorite(route,o)) return p;
+}
+export function selectedStop(route,o) {
+  if (!o || o.origin !== route.first?.key) return route.first;
+  if (o.next === 'reverse') return reverseStart(route,o) || route.first;
+  return (o.next === 'detour' ? continuation(route,o) : route[o.next]) || route.first;
+}
 
 // Only the sender sees the friend's name. Choosing the button explicitly
 // brings up the other chat. Never infer a friendship from two nearby pins.
@@ -125,9 +168,36 @@ export function friendWalk(n,journal,find,outgoing = false) {
   }
 }
 
+// Never guess the guide from distance or a matching favorite. The same
+// person may have several friends who like exactly the same place.
+export function walkStory(n,journal,find) {
+  const mine = journal.recall(n.uuid)?.outing;
+  if (!mine || (!mine.sent && !mine.detour?.reached)) return;
+  for (const [id,tie] of n.rel || []) {
+    if (tie !== 'f' || id === n.uuid) continue;
+    const peer = find(id);
+    if (!peer?.rel?.some(([u,k]) => u === n.uuid && k === 'f')) continue;
+    const theirs = journal.recall(id)?.outing;
+    if (!theirs || mine.origin !== theirs.origin) continue;
+    const here = mine.sent && mine.sent === theirs.detour?.ref;
+    const [guide,source,a,b] = here ? [n,peer,mine,theirs] : [peer,n,theirs,mine];
+    const d = b.detour;
+    if (!d?.reached || a.sent !== d.ref || a.fresh || a.favorite !== d.kind ||
+        b[d.kind+'End'] !== d.pin || a[d.kind+'Shared'] === d.pin) continue;
+    const route = destinations(guide), end = route.later?.[d.kind]?.reverse;
+    if (!end || end.key !== d.pin || favorite(route,a)?.key !== d.start ||
+        !continuation(destinations(source),b)) continue;
+    return {friend:guide,sender:source,kind:d.kind,start:d.start,end,ref:d.ref,
+      label:here ? `${end.name} 얘기하기` : `${guide.displayName} 씨에게 전하기`,
+      request:`${source.displayName} 씨가 알려 준 ${end.label}까지 걸어 봤어요.`};
+  }
+}
+
 export function askFriend(text,offer) {
   if (!offer) return;
   const {sender,kind,start,end} = offer;
+  if (offer.ref) return text === offer.request ?
+    {line:end.reply,action:'share',kind,start,to:sender.uuid,pin:end.key,ref:offer.ref} : undefined;
   if (text !== offer.request && text !== offer.question && !liked[kind].test(text.trim().replace(/[.!?~。！？]+$/u,''))) return;
   return {line:end.story[1],action:'askFriend',kind,start,to:sender.uuid,pin:end.key};
 }
@@ -164,8 +234,9 @@ export function outingWelcome(route,o,distance) {
   if (route?.first?.label !== '홍대입구' || !(distance <= 120)) return;
   const stop = favorite(route,o);
   if (!stop || selectedStop(route,o) !== stop) return;
-  const line = stop.label === '연남동 경의선숲길' ? '오늘도 연남동 옛 기찻길 따라 걸으실래요?' :
-    stop.label === '홍대 걷고싶은거리' ? '오늘도 걷고싶은거리로 기타 소리 들으러 가세요?' : '';
+  const line = reverseStart(route,o)?.hello ||
+    (stop.label === '연남동 경의선숲길' ? '오늘도 연남동 옛 기찻길 따라 걸으실래요?' :
+    stop.label === '홍대 걷고싶은거리' ? '오늘도 걷고싶은거리로 기타 소리 들으러 가세요?' : '');
   if (line) return {line,event:{type:'outing',action:'welcome',origin:o.origin,kind:stop.kind,pin:stop.key}};
 }
 
@@ -180,6 +251,15 @@ export function outingReplies(route,o) {
   return [...reactions.map(k => likes[k]), ...(extra && extra !== current ? ['친구가 알려 준 곳으로'] : []),
     ...kinds.filter(k => route[k] && current?.kind !== k).map(k => choices[k])];
 }
+export function reverseWalk(route,o,alreadyHere) {
+  const p = reverseStart(route,o);
+  if (!p || o.returning || o.next === 'reverse') return;
+  const kind = o.favorite;
+  return {line:alreadyHere ? p.back :
+    `${p.label}에서 출발해 ${route[kind].label} 쪽으로 걸어 봐요. 먼저 출발지로 안내할게요.`,
+    action:'reverse',kind,start:route[kind].key,pin:p.key,here:alreadyHere};
+}
+
 export function outingTurn(text, greeting, route, o, question, atStop = false) {
   const t = text.trim().replace(/[.!?~。！？]+$/u,'').trim();
   const stop = selectedStop(route,o);
@@ -202,6 +282,10 @@ export function outingTurn(text, greeting, route, o, question, atStop = false) {
     if (!o.fresh) return {line:`${o.visited} 얘기죠? 다음에 그쪽을 지나면 오늘 대화가 생각날 것 같아요.`};
     if (extra && stop === extra && extra.label === o.visited)
       return {line:extra.story[o.repeat ? 3 : 2],action:'notice'};
+    if (stop?.kind === 'reverse' && o.visited === stop.label && fav)
+      return {line:stop.back,action:'notice',kind:fav.kind,pin:fav.key};
+    const back = o.returning && reverseStart(route,o);
+    if (back && stop === fav && o.visited === fav.label) return {line:back.finish,action:'notice'};
     let line;
     if (o.next === 'first' && fav)
       return {line:`${o.visited}에 다시 오셨네요. 전에 좋다고 하신 ${fav.label} 쪽으로 걸어 볼까요?`,

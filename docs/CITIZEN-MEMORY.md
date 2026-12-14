@@ -66,6 +66,10 @@ Leave your favorite selected and come back to Hongdae. At least a minute of real
 
 Tell Shin Hye-ran you liked the forest path and choose to ask her friend Lee Jun-yeop where he goes next. He suggests the cafe alleys in Yeonnam. If you preferred the street, he points you toward Yonsei-ro in Sinchon. Each neighbor remembers their own recommendation. You decide whether to ask the friend. Five walks are available through pairs of friends who recommend the same spot at Hongdae, Dongdaemun Design Plaza, Dongnimmun or Olympic Park. There is no extra reward.
 
+카페 골목에 다녀온 뒤 이준엽 씨와 대화할 때 ‘신혜란 씨에게 전하기’를 누르거나, 신혜란 씨에게 직접 ‘카페 골목 얘기하기’를 골라 보세요. 방문했다는 이야기를 직접 전해야 ‘카페 골목부터 걸을래요’가 열립니다. 골목에서 대화창을 다시 열면 숲길로 돌아가는 길을 알려 줍니다. 이미 골목에 있다면 바로 숲길을 안내합니다. 두 이웃의 소개는 플레이 중인 인물의 기기에 번호로 연결해 둡니다. 이전 저장에서 소개한 사람을 확인할 수 없으면 소식을 전하는 선택지는 뜨지 않습니다.
+
+After visiting the cafe alley, choose “Tell Shin Hye-ran about the walk” in Lee’s chat or talk about the alley with Shin directly. Only then can you choose to start at the cafe alley. Open the conversation there to get directions back to the forest path. If you are already there, the return directions appear immediately. A number in the current character’s local save links the two sides of an introduction. If an older save cannot identify the original guide, the option to tell them stays hidden.
+
 표식까지 거리는 직선으로 표시합니다. 150m 안에서 이미 불러온 보도가 도착 범위까지 이어지면 ‘보도’ 화살표가 다음 굽이를 가리킵니다. 그 밖에는 목적지 방향만 표시합니다. 횡단할 곳은 직접 확인해 주세요. 지면이나 보도에서 걸어서 38m 안으로 들어오면 도착이 기록됩니다. 집과 같은 위치이거나 임시로 만든 공원은 추천에서 제외합니다. 다음 산책길과 거리는 첫 장소에서 직선 100m 이상 1.6km 이내의 지도 표식 중에서만 고릅니다. 조건에 맞는 장소가 없으면 선택지가 생기지 않습니다.
 
 Distance is measured in a straight line. Within 150 m, a “Sidewalk” arrow can point around the next bend if a loaded pavement leads into the arrival area. Otherwise the arrow points at the destination. Choose crossings yourself. Arrival requires being on foot within 38 m at ground or sidewalk level. Home aliases and generated park placeholders are excluded. Follow-up choices depend on mapped places 100 to 1,600 m from the first pin in a straight line. Walking distance will vary.

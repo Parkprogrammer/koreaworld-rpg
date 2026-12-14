@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
-import { destinations, selectedStop, outingWelcome, outingReplies, outingTurn, friendWalk, askFriend } from '../public/npc/outing.js';
+import { destinations, selectedStop, outingWelcome, outingReplies, outingTurn, friendWalk, askFriend,
+  walkStory, reverseStart, reverseWalk } from '../public/npc/outing.js';
 
 const load = name => JSON.parse(readFileSync('public/data/' + name + '.json','utf8'));
 const { heroLandmarks:pins } = load('world-static');
@@ -212,7 +213,77 @@ const show = (m,trip,repeat) => {
 assert.equal(journal.apply({...other,...invite}).next,'detour');
 const restored = citizenMemory(JSON.parse(JSON.stringify(journal.snapshot())));
 assert.equal(restored.recall(friend.uuid).outing.visited,'');
+assert.equal(walkStory(sender,restored,get),undefined);
+assert.equal(walkStory(friend,restored,get),undefined);
 assert.match(show(restored,invite,false),/창밖/);
+// A player can tell the guide on arrival or later. Reload on either leg.
+const reload = j => citizenMemory(JSON.parse(JSON.stringify(j.snapshot())));
+for (const here of [true,false]) {
+  let j = reload(restored);
+  const history = () => j.recall(id).outing;
+  const story = walkStory(friend,j,get);
+  assert.equal(story.friend.uuid,id);
+  assert.equal(walkStory(sender,j,get).label,'카페 골목 얘기하기');
+  assert.equal(walkStory(friend,j,()=>null),undefined);
+  assert.equal(reverseStart(route,history()),undefined);
+  const event = {type:'outing',id,origin,at:102,...askFriend(story.request,story)};
+  for (const bad of [{ref:0},{pin:origin},{at:99},{to:id},{start:origin},{kind:'street'}])
+    assert.equal(j.apply({...event,...bad}),null);
+  assert.equal(j.apply(event).next,'walk');
+  assert.equal(j.apply(event),null);
+  assert.equal(walkStory(friend,j,get),undefined);
+  assert.match(outingWelcome(route,history(),50).line,/창가/);
+  const back = reverseWalk(route,history(),here);
+  const base = {type:'outing',id,origin,at:103};
+  assert.equal(j.apply({...base,...back,pin:origin}),null);
+  assert.equal(j.apply({...base,...back}).next,here?'walk':'reverse');
+  j = reload(j);
+  if (!here) {
+    const start = selectedStop(route,history());
+    assert.equal(start.key,invite.pin);
+    const missing = destinations({...sender},pins.filter(p => p.name !== start.label));
+    assert.equal(selectedStop(missing,history()),missing.first);
+    const arrive = {...base,action:'arrive',kind:'reverse',place:start.label,pin:start.key};
+    assert.equal(j.apply({...arrive,pin:origin}),null);
+    assert.equal(j.apply(arrive).first,false);
+    const line = outingTurn('',true,route,history(),question);
+    assert.match(line.line,/옛 기찻길/);
+    assert.equal(j.apply({...base,...line}).next,'walk');
+  }
+  j = reload(j);
+  assert.equal(selectedStop(route,history()),route.walk);
+  assert.equal(reverseWalk(route,history(),true),undefined);
+  assert.equal(j.apply({...base,...back}),null);
+  assert.equal(j.apply({...base,action:'arrive',kind:'walk',pin:route.walk.key,place:route.walk.label}).first,false);
+  const finish = outingTurn('',true,route,history(),question);
+  assert.match(finish.line,/누군가의 창밖/);
+  assert.ok(en[finish.line]);
+  j.apply({...base,...finish});
+  assert.ok(reverseWalk(route,history(),false));
+  assert.deepEqual(j.snapshot().arrivals,[origin]);
+}
+
+// Two DDP guides know the same neighbor. Only the introducer hears back.
+{
+  const byName = s => [...named.values()].find(p => p.displayName === s && p.anchors.leisure.label.includes('DDP'));
+  const a = byName('오성전'), b = byName('최오성'), c = byName('황희건');
+  const r = destinations(b), j = citizenMemory();
+  const evt = {type:'outing',origin:r.first.key,at:200,kind:'street',pin:r.street.key,place:r.street.label};
+  for (const n of [a,b]) {
+    j.apply({...evt,id:n.uuid,action:'arrive'});
+    j.apply({...evt,id:n.uuid,action:'prefer'});
+  }
+  const offer = friendWalk(b,j,get,true);
+  assert.equal(offer.friend.uuid,c.uuid);
+  assert.ok(j.apply({...evt,id:c.uuid,...askFriend(offer.request,offer)}));
+  assert.ok(j.apply({...evt,id:c.uuid,action:'arrive',kind:'detour',place:offer.end.label,pin:offer.end.key}));
+  assert.equal(walkStory(c,reload(j),get).friend.uuid,b.uuid);
+  assert.equal(walkStory(a,j,get),undefined);
+  const bad = structuredClone(j.snapshot());
+  bad.people.find(p => p.id === a.uuid).outing.sent = j.recall(b.uuid).outing.sent;
+  assert.equal(walkStory(c,citizenMemory(bad),get),undefined);
+  assert.equal(walkStory(c,citizenMemory({...bad,people:bad.people.filter(p=>p.id===c.uuid)}),get),undefined);
+}
 assert.match(show(journal,invite,false),/창밖/);
 assert.equal(own().favorite,'walk');
 choose('street');
@@ -236,6 +307,7 @@ for (const a of named.values()) {
     }
     assert.ok(pins.some(p => p.name === end.label && p.lat === end.lat && p.lon === end.lon));
     targets.add(end.story[0]);
+    for (const line of [end.reverse.reply,end.reverse.back,end.reverse.finish]) assert.ok(line && en[line]);
   }
 }
 for (const expected of ['yeonnamdong-street','sinchon-street','palace-gate-gwanghuimun','kspo-dome','national-palace-museum'])

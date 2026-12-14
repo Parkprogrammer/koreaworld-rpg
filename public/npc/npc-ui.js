@@ -1,7 +1,8 @@
 import { greetingWitness, sawGreeting } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { canStop, sameLevel, introductionTie } from './citizen-ties.js';
-import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel } from './outing.js';
+import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
+  walkStory, reverseStart, reverseWalk } from './outing.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
@@ -104,12 +105,19 @@ export function create(X) {
         if (offer && !away.includes(offer.question)) away.unshift(offer.question);
         const ask = invite && `${invite.friend.displayName} 씨에게 묻기`;
         if (ask) away.unshift(ask);
+        const story = !onS && walkStory(n,lastJournal,findNpc);
+        const back = !outing?.returning && outing?.next !== 'reverse' && reverseStart(route,outing);
+        const reverse = back && `${back.name}부터 걸을래요`;
+        if (reverse) away.unshift(reverse);
+        if (story) away.unshift(story.label);
         const starters = options && (promiseState(promise,now) !== 'kept' || promise.at >= outing?.at)
           ? [...options, ...away] : [...away, ...(options || [])];
         if (rumour) starters.push(...rumour);
         if (stop && !onS) starters.push(RD.sAsk);
         starters.push(...ui.st);
         H('st', starters.map(s => {
+          if (s === story?.label) return `<button type="button" data-walk-story="${story.ref}">${esc(s)}</button>`;
+          if (s === reverse) return `<button type="button" data-walk-back="${back.key}">${esc(s)}</button>`;
           if (s === ask) return `<button type="button" data-walk-friend>${esc(s)}</button>`;
           if (s === offer?.question) return `<button type="button" data-walk-here>${esc(s)}</button>`;
           const label = directionLabel(route,outing,s);
@@ -147,6 +155,16 @@ export function create(X) {
     () => { S.rainShock = !S.rainShock; st?.pos && refreshActive(st.pos.x, st.pos.z, todOf(), effW()); onToast?.(f(5, [S.rainShock ? 'ON' : 'OFF'])); render(); },
     () => { if (onlineHour() != null) return; S.speedMult = S.speedMult < 10 ? 10 : S.speedMult < 60 ? 60 : 1; S.simClockH = S.speedMult > 1 ? effH() : null; render(); }];
   drawerEl.onclick = ({ target: t }) => {
+    if (t.dataset?.walkStory && S.sel) {
+      const story = walkStory(S.sel,social.journal,findNpc);
+      if (story && story.ref === Number(t.dataset.walkStory)) openDrawer(story.friend.uuid,story);
+      return;
+    }
+    if (t.dataset?.walkBack && S.sel) {
+      const back = reverseStart(destinations(S.sel),social.journal.recall(S.sel.uuid)?.outing);
+      if (back && back.key === Number(t.dataset.walkBack)) void sendUtterance(`${back.name}부터 걸을래요`);
+      return;
+    }
     if (t.dataset?.walkTo) return void sendUtterance(t.dataset.walkTo);
     if (t.hasAttribute?.('data-walk-here') && S.sel) {
       const offer = friendWalk(S.sel,social.journal,findNpc);
@@ -356,13 +374,18 @@ export function create(X) {
     const news = journal.heard(n.uuid,now);
     const actor = (history?.visits || history?.cheer || news?.hops) && nearbyAdult(n);
     const route = destinations(n);
+    const back = text !== ui.gr && reverseStart(route,history?.outing);
+    const story = !invite && text.endsWith('얘기하기') && walkStory(n,journal,findNpc);
     const trip = invite ? askFriend(text,invite) :
+      story && story.friend.uuid === n.uuid && text === story.label ? askFriend(story.request,story) :
+      back && text === `${back.name}부터 걸을래요` ? reverseWalk(route,history.outing,atWalkingStop(distanceTo(back))) :
       outingTurn(text,text === ui.gr,route,history?.outing,ui.rd.sAsk,
         atStop(selectedStop(route,history?.outing),route,history?.outing)) ||
       (text !== ui.gr && askFriend(text,friendWalk(n,journal,findNpc)));
-    if (trip && trip.action !== 'notice') {
+    if (trip && trip.action !== 'notice' && trip.action !== 'share') {
       const next = trip.kind || trip.action;
       const d = distanceTo(trip.action === 'askFriend' ? route.later[trip.kind] :
+        trip.action === 'reverse' && !trip.here ? back :
         next === 'detour' ? selectedStop(route,{...history.outing,next}) :
         next ? route[next] : selectedStop(route,history?.outing));
       if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
@@ -395,14 +418,14 @@ export function create(X) {
     let reply = recall;
     if (recall && trip?.action) {
       if (!journal.apply({type:'outing',id:n.uuid,at:now,action:trip.action,origin:route.first.key,
-          kind:trip.kind,pin:trip.pin,start:trip.start,to:trip.to})) reply = '';
+          kind:trip.kind,pin:trip.pin,start:trip.start,to:trip.to,ref:trip.ref,here:trip.here})) reply = '';
       else {
         if (trip.action === 'prefer') {
           const intro = friendWalk(n,journal,findNpc,true);
           if (intro) reply += ` 그다음 길은 제 친구 ${intro.friend.displayName} 씨에게도 물어보세요.`;
         }
-        if (trip.action === 'askFriend') S.outingHost = n;
-        if (S.ride?.m && S.ride.n.uuid === n.uuid && trip.action !== 'notice') setNav(0);
+        if (trip.action === 'askFriend' || trip.action === 'share') S.outingHost = n;
+        if (S.ride?.m && S.ride.n.uuid === n.uuid && trip.action !== 'notice' && trip.action !== 'share') setNav(0);
       }
     } else if (recall && turn?.rumour) {
       const r = turn.news;

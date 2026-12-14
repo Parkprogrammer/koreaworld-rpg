@@ -37,7 +37,7 @@ globalThis.document ??= {
   }),
 };
 
-// chunk-worker.js 인프로세스 부팅 및 4개 실제 서울 청크 빌드
+// chunk-worker.js 인프로세스 부팅 및 실제 서울 청크 빌드
 let lastMsg = null;
 let readyResolve = null;
 const ready = new Promise(r => { readyResolve = r; });
@@ -60,6 +60,7 @@ try {
     { tx: 0, tz: 0, label: 'Myeongdong/CityHall', minReal: 40, expectFallbackOnly: false },
     { tx: 1, tz: 0, label: 'Myeongdong', minReal: 45, expectFallbackOnly: false },
     { tx: 7, tz: 12, label: 'Gangnam/Teheran', minReal: 45, expectFallbackOnly: false },
+    { tx: -10, tz: 2, label: 'Hongdae/Exit9', minReal: 1000, expectFallbackOnly: false },
     { tx: -22, tz: 14, label: 'NoSFile-Commercial', minReal: 0, expectFallbackOnly: true },
   ]) {
     const bin = fs.readFileSync(`public/chunks/c_${c.tx}_${c.tz}.bin`);
@@ -189,10 +190,35 @@ for (const c of builtChunks) {
   assert.equal(pos.length, nvAll * 3, `${c.label}: unexpected vertex count`);
   assert.equal(mesh.geometry.index.count, niAll, `${c.label}: unexpected index count`);
   for (const k of ['color', 'uv', 'aSgEm']) assert.equal(mesh.geometry.attributes[k].count, nvAll, `${c.label}: ${k} count`);
+  const lg = c.tx === -10 && gBlds.find(b => pip(-4813.4, 1153.2, b.pts));
+  if (c.tx === -10) {
+    assert.ok(lg, 'LG Palace footprint');
+    const tenants = shops.filter(s => pip(s[0], s[1], lg.pts)).map(s => s[4]).sort();
+    assert.equal(tenants.length, 11);
+    assert.deepEqual(placed.filter(it => it[0][11] === lg && it[6] < 5).map(it => it[8]).sort(), tenants);
+    const targets = mesh.userData.signInfo.filter(s => tenants.includes(s[3]));
+    for (const name of tenants) assert.ok(targets.some(s => s[3] === name), 'missing interaction target ' + name);
+  }
+  let medical = 0, pharmacies = 0;
+  const finishes = new Set();
   let v0 = 0;
   for (let i = 0; i < placed.length; i++) {
     const f = placed[i][0], [nv] = countSignVerts([placed[i]]);
     const ax = f[0], az = f[1], nx = f[6], nz = f[7];
+    // A pharmacy cross consists of two solid, lit quads, independent of
+    // the number of text glyphs and the sign's frame or backplate.
+    if (placed[i][6] === 1 && placed[i][7] === 2) {
+      const { aSgEm, uv, color } = mesh.geometry.attributes, name = placed[i][8];
+      let lit = 0;
+      for (let q = v0; q < v0 + nv; q += 4)
+        if (aSgEm.getX(q) === 1 && uv.getX(q) === uv.getX(q + 1)) lit++;
+      assert.equal(lit, name.includes('약국') ? 2 : 0, name);
+      if (f[11] === lg) {
+        medical++;
+        if (lit) pharmacies++;
+        finishes.add(color.array.slice(v0 * 3, v0 * 3 + 3).join());
+      }
+    }
     let fronts = 0;
     for (let v = v0; v < v0 + nv; v++) {
       const p = v * 3, sd = (pos[p] - ax) * nx + (pos[p + 2] - az) * nz;
@@ -222,6 +248,11 @@ for (const c of builtChunks) {
   }
 
   // 7) createSignChunkTask 분할 빌드 동등성 + dispose 무누수 검증 (지연 step-0 계획 포함)
+  if (lg) {
+    assert.equal(medical, 6);
+    assert.equal(pharmacies, 3);
+    assert.ok(finishes.size >= 3, 'clinic and pharmacy panels should not all match');
+  }
   const task = createSignChunkTask(shops, () => 0, 0.08, ctx);
   assert.ok(task && task.total === 0);
   // 계획도 시간 예산(deadline 0)으로 나뉘어 여러 step에 걸쳐 끝남
@@ -318,6 +349,11 @@ for (const c of builtChunks) {
   assert.equal(panelCross.length, 2, 'pharmacy cross (cat=2) must be extruded at alpha=1.0');
   const panelText = panelOps.find(o => o.op === 'text');
   assert.ok(panelText && panelText.a === 1, 'panel style text must be drawn at alpha=1.0');
+  for (const style of ['panel', 'halo', 'bar']) {
+    const clinic = recordCell({ text: '치과의원', style, cat: 2 });
+    assert.equal(clinic.filter(o => o.op === 'rect' && o.a === 1).length, 0);
+    assert.equal(clinic.find(o => o.op === 'text').x, 192);
+  }
 
   // Style C ('halo'): 코너 메타(a=0.85 > 0.72) + 어두운 패널(a=0.55) + 입체 문자(a=1.0)
   const haloOps = recordCell({ text: '을지로로스터스', style: 'halo', cat: 0, bg: '#1f242c' });

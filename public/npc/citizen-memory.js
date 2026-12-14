@@ -6,7 +6,7 @@ export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
 const brief = s => typeof s === 'string' ? s.slice(0, 64) : '';
 const valid = id => typeof id === 'string' && id.length > 0 && id.length <= 128;
 const stopKey = v => Number.isSafeInteger(v) && v > 0;
-const routeKind = k => k === 'first' || k === 'walk' || k === 'street' || k === 'detour';
+const routeKind = k => k === 'first' || k === 'walk' || k === 'street' || k === 'detour' || k === 'reverse';
 const branch = k => k === 'walk' || k === 'street';
 // Remember actual pins. A data update can replace the nearest walk or street.
 function trail(o) {
@@ -15,11 +15,22 @@ function trail(o) {
   if (stopKey(o?.street)) t.street = o.street;
   if (branch(o?.favorite) && t[o.favorite]) t.favorite = o.favorite;
   const d = o?.detour;
-  if (branch(d?.kind) && stopKey(d.pin) && stopKey(d.start) && d.start !== d.pin)
+  if (branch(d?.kind) && stopKey(d.pin) && stopKey(d.start) && d.start !== d.pin) {
     t.detour = {kind:d.kind,start:d.start,pin:d.pin};
+    if (stopKey(d.ref)) {
+      t.detour.ref = d.ref;
+      if (d.reached && o[d.kind+'End'] === d.pin) t.detour.reached = true;
+    }
+  }
+  if (stopKey(o?.sent)) t.sent = o.sent;
+  for (const kind of ['walk','street']) {
+    const pin = o?.[kind+'Shared'];
+    if (t[kind] && stopKey(pin) && pin !== t[kind] && pin !== o.origin) t[kind+'Shared'] = pin;
+  }
   if (stopKey(o?.walkEnd)) t.walkEnd = o.walkEnd;
   if (stopKey(o?.streetEnd)) t.streetEnd = o.streetEnd;
   if (t.favorite && o.greeted === true) t.greeted = true;
+  if (o?.returning === true && t.favorite && o.next === t.favorite && t[t.favorite+'Shared']) t.returning = true;
   return t;
 }
 
@@ -60,7 +71,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   const arrivals = new Set(snapshot?.version === 1 && Array.isArray(snapshot.arrivals) ?
     snapshot.arrivals.slice(0,MAX_PEOPLE).filter(stopKey) : []);
   const waiting = new Set();
-  let latest = null;
+  let latest = null, referral = 0;
   function retain(p) {
     people.delete(p.id);
     people.set(p.id,p);
@@ -84,6 +95,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
     return false;
   }
   if (snapshot?.version === 1 && Array.isArray(snapshot.people)) {
+    const sent = new Map(), picked = new Map();
     for (const p of snapshot.people.slice(-MAX_PEOPLE)) {
       if (!valid(p?.id) || !Array.isArray(p.news)) continue;
       const news = p.news.filter(r => valid(r?.text) && Number.isFinite(r.until) &&
@@ -107,12 +119,23 @@ export function citizenMemory(snapshot, changed = () => {}) {
         const t = trail(o);
         // A friend can give directions before our first outing with them.
         if ((valid(o.visited) || (t.detour && o.visited === '' && !o.fresh)) &&
-            (o.next !== 'detour' || t.detour))
+            (o.next !== 'detour' || t.detour) &&
+            (o.next !== 'reverse' || (t.favorite && t[t.favorite+'Shared'])))
           row.outing = {origin:o.origin,visited:brief(o.visited),next:o.next,at:o.at,
             fresh:o.fresh === true,repeat:o.repeat === true,...t};
+        if (row.outing) {
+          const a = t.sent, b = t.detour?.ref;
+          if (a) sent.set(a,(sent.get(a) || 0)+1);
+          if (b) picked.set(b,(picked.get(b) || 0)+1);
+          referral = Math.max(referral,a || 0,b || 0);
+        }
       }
       retain(row);
       for (const r of news) if (!latest || r.until > latest.until) latest = r;
+    }
+    // Truncated or inconsistent saves must not link the wrong two guides.
+    for (const {outing:o} of people.values()) {
+      if (o?.sent && (sent.get(o.sent) !== 1 || picked.get(o.sent) !== 1)) delete o.sent;
     }
   }
   function save(id, patch) {
@@ -123,7 +146,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.at <= now && r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, start, received }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, start, received, ref, here }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
     if (type === 'rumour') {
@@ -146,20 +169,43 @@ export function citizenMemory(snapshot, changed = () => {}) {
         if (to === id || !branch(kind) || !stopKey(pin) || !stopKey(start) ||
             !other || other.origin !== origin || other.favorite !== kind || other[kind] !== start ||
             at < other.at || prior?.fresh || pin === origin || pin === start || prior?.detour?.pin === pin) return null;
-        const detour = {kind,start,pin};
-        save(id,{outing:{...prior,origin,visited:prior?.visited || '',next:'detour',at,fresh:false,detour}});
+        // Two friends may recommend the same place. Match the introduction
+        // across a reload without copying a name, contact ID or chat line.
+        if (!Number.isSafeInteger(referral + 1)) return null;
+        const detour = {kind,start,pin,ref:++referral};
+        const guide = people.get(to);
+        retain({...guide,outing:{...other,sent:detour.ref}});
+        save(id,{outing:{...prior,origin,visited:prior?.visited || '',next:'detour',at,fresh:false,returning:false,detour}});
         return {next:'detour'};
+      }
+      if (action === 'share') {
+        const other = people.get(to)?.outing, d = other?.detour;
+        if (id === to || !branch(kind) || !ref || prior?.sent !== ref || d?.ref !== ref ||
+            prior.fresh || prior.favorite !== kind || prior[kind] !== start || prior[kind+'Shared'] === pin ||
+            other.origin !== origin || other.at > at || d.kind !== kind || d.start !== start ||
+            d.pin !== pin || !d.reached || other[kind+'End'] !== pin) return null;
+        const outing = {...prior,[kind+'Shared']:pin,at};
+        delete outing.sent;
+        delete outing.greeted;
+        save(id,{outing});
+        return {next:outing.next};
       }
       if (action === 'arrive') {
         if (!valid(place) || !routeKind(kind)) return null;
         if (kind === 'detour' && (prior?.next !== kind || prior.detour?.pin !== pin)) return null;
+        if (kind === 'reverse' && (prior?.next !== kind || prior[prior.favorite+'Shared'] !== pin)) return null;
         const first = kind === 'first' && !arrivals.has(origin) && arrivals.size < MAX_PEOPLE;
         if (first) arrivals.add(origin);
         const t = trail(prior);
+        if (t.returning && (kind !== t.favorite || pin !== t[kind])) delete t.returning;
         const key = kind === 'detour' ? t.detour.kind+'End' : kind;
         const repeat = kind === 'first' ? !!prior?.visited : stopKey(pin) && t[key] === pin;
-        if (kind === 'detour') t[key] = pin;
+        if (kind === 'detour') {
+          t[key] = pin;
+          if (t.detour.ref) t.detour.reached = true;
+        }
         if (branch(kind) && stopKey(pin)) {
+          if (!repeat) delete t[kind+'Shared'];
           if (!repeat && t.favorite === kind) { delete t.favorite; delete t.greeted; }
           t[kind] = pin;
         }
@@ -176,16 +222,22 @@ export function citizenMemory(snapshot, changed = () => {}) {
           return {greeted:true};
         }
         const outing = {...o,favorite:kind,next:kind,at,fresh:false};
+        delete outing.returning;
         if (o.favorite !== kind) delete outing.greeted;
         save(id,{outing});
         return {next:kind};
       }
       if (p?.outing?.origin !== origin || (action !== 'notice' && !routeKind(action))) return null;
       if (action === 'detour' && (!prior.detour || prior.detour.pin !== pin)) return null;
+      if (action === 'reverse' && (prior.returning || prior.next === action || !branch(kind) || prior.favorite !== kind ||
+          !stopKey(pin) || prior[kind+'Shared'] !== pin || prior[kind] !== start)) return null;
       let next = action === 'notice' ? p.outing.next : action;
+      const returning = (action === 'reverse' && here === true) ||
+        (action === 'notice' && next === 'reverse' && prior.fresh && prior.favorite === kind && prior[kind] === pin);
+      if (returning) next = kind;
       if (action === 'notice' && next === 'first' && branch(kind) &&
           p.outing.favorite === kind && p.outing[kind] === pin) next = kind;
-      save(id,{outing:{...p.outing,next,at,fresh:false}});
+      save(id,{outing:{...p.outing,next,at,fresh:false,returning}});
       return {next};
     }
     if (type === 'promise') {
