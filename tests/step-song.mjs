@@ -92,17 +92,20 @@ for (const hidden of [true,false]) {
 function visit({person = npc, visible = true, venue = place, leave = false, now = event.at} = {}) {
   const heard = [], lines = new Set();
   const show = createAudienceWave(()=>restored,()=>now,n=>heard.push(n));
-  const host = {x:0,y:0,z:0,yaw:0,npc:person}, fans = [{},{}];
+  const host = {x:0,y:0,z:0,yaw:0,npc:person}, fans = Array.from({length:5},()=>({}));
   show.cast({id:venue,host,fans,sin:0,cos:1});
   for (let i = 1; i <= 180; i++) {
     const t = i/30;
     show.step(t,1/30,{x:0,y:0,z:leave && t > 2.4 ? 15 : 6},{onGround:true},true);
     if (host.gm > t && visible) { host.buskSeen = t; lines.add(host.gl); }
   }
-  return {heard,lines:[...lines]};
+  return {heard,lines:[...lines],host,fans};
 }
 const replay = visit();
 assert.deepEqual(replay.heard,event.notes);
+assert.ok(replay.host.nodAt > 0);
+assert.deepEqual(replay.fans.map(a => !!(a.wv > 0 && a.nodAt > 0)),[false,false,true,true,true]);
+assert.ok(visit({visible:false}).fans.every(a => !a.wv));
 assert.deepEqual(replay.lines.slice(1,5),['♪ G','♪ G A','♪ G A G','♪ G A G E']);
 assert.match(replay.lines.at(-1),/재대결/);
 assert.deepEqual(visit({leave:true}).heard,[3]);

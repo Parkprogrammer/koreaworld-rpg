@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import * as T from 'three';
+import { footShade } from '../public/npc/foot-shade.js';
+
+const scene = new T.Scene(), sun = new T.DirectionalLight();
+scene.add(sun);
+sun.position.set(10,15,0);
+const shade = footShade(T,scene), mesh = scene.getObjectByName('pedestrian-contact');
+const geo = mesh.geometry, mat = mesh.material;
+const {position:xyz,color} = geo.attributes;
+const actor = {x:1,z:-2,_gy:6,hM:1.7}, player = {x:0,y:4,z:0};
+const list = [actor,{...actor,ab:true},{...actor,kdT:1},{...actor,x:18},{...actor,_gy:null}];
+assert.ok(!mesh.visible && !mesh.castShadow && !mat.depthWrite && mat.depthTest);
+assert.equal(mat.map.image.data[3],0);
+shade.update(list,player,true,false,0);
+assert.ok(mesh.visible);
+assert.equal(geo.drawRange.count,24);
+assert.ok((xyz.getX(12)+xyz.getX(14))/2 < actor.x);
+const opacity = color.getW(8), base = xyz.getY(8);
+sun.position.x = -10;
+shade.update(list,player,true,false,0);
+assert.ok((xyz.getX(12)+xyz.getX(14))/2 > actor.x);
+// Lift the listener only. Footprint stays on the paving and softens.
+actor.buskLift = .1;
+actor._gy += actor.buskLift;
+shade.update(list,player,true,false,0);
+assert.equal(xyz.getY(8),base);
+assert.ok(color.getW(8) < opacity);
+for (const [night,cloud] of [[true,0],[false,1]]) {
+  shade.update(list,player,false,night,cloud);
+  assert.equal(geo.drawRange.count,6);
+}
+const crowd = Array(150).fill(actor);
+shade.update(crowd,player,true,false,0);
+assert.equal(geo.drawRange.count,24*12);
+shade.update(crowd,player,true,true,0);
+assert.equal(geo.drawRange.count,24*6);
+assert.equal(geo.attributes.position,xyz);
+assert.equal(geo.attributes.color,color);
+sun.castShadow = true;
+shade.update(list,player,true,false,0);
+assert.ok(!mesh.visible);
+sun.castShadow = false;
+shade.update([],player,false,false,0);
+assert.ok(!mesh.visible);
+let freed = 0;
+for (const obj of [mat,mat.map,geo]) obj.addEventListener('dispose',()=>freed++);
+shade.dispose();
+assert.equal(freed,3);
+assert.equal(scene.children.length,1);
+console.log('[PASS] Low detail foot contacts: direction, lift, night, weather, visibility, budget and cleanup');

@@ -1,3 +1,4 @@
+import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
 import { canWave } from './citizen-promise.js';
@@ -69,7 +70,7 @@ export function createNpcManager(
   const social = new SocialEngine({journal:historyStore.reload()}), memMap = new Map(), chatMap = new Map(), pAff = new Map(), hvr = [0, 0];
   const audience = createAudienceWave(() => social.journal);
   const gateX = toX(gate.lon), gateZ = toZ(gate.lat) - 3.8;
-  let song = null;
+  let song = null, shade;
   function endSong() { song?.cancel(); song = null; }
   let guests = [], guestOnly = false; const hide = new Set(); let nearAv = null, nearP = null;
   const o3 = new THREE.Object3D(), tmpCol = new THREE.Color(), accCol = new THREE.Color(), tmpV = new THREE.Vector3();
@@ -1119,6 +1120,7 @@ export function createNpcManager(
       for (const s of slots.values()) { s.n = s.c.k = 0; }
       if (audience.active) audience.reset();
       if (song) endSong();
+      shade?.hide();
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
@@ -1523,6 +1525,11 @@ export function createNpcManager(
     if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
     // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
     //   { x, y, z, yaw, mode: 'sit'|'walk'|'stand', p(걸음 위상), age, sex, id, kid } 를 받아 같은 인스턴스 메시에 그린다. 생각, 경로, 사회 활동은 없다.
+    if ((low || env?.quality === 'low') && !flyH) {
+      const feetDown = walking && st?.onGround && !st.bike && !st.inCar && !st.seat && !globalThis.__game?.traffic?.riding;
+      (shade ||= footShade(THREE,scene)).update(all,playerPos,feetDown,tod === 'night',
+        isR || wxm === 'snow' ? 1 : weather?.cloudO || 0);
+    } else shade?.hide();
     drawGuests(dt);
     finishDraw(low);
 
@@ -1593,6 +1600,7 @@ export function createNpcManager(
   }
 
   function dispose() {
+    shade?.dispose();
     busSeats?.reset();
     disposed = true; ready = false; sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }

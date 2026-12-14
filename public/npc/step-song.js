@@ -76,6 +76,7 @@ export function stepSong(actor, win, start, journal, sound = chime, clock = Date
     pitch = Math.max(0, Math.min(4, pitch + (Math.abs(d - radius) < .12 ? 0 : d < radius ? 1 : -1)));
     radius = d;
     notes.push(pitch);
+    if (notes.length % 2) actor.nodAt = t;
     actor.gl = phrase(notes) + ' _'.repeat(4 - notes.length);
     sound(pitch);
     if (notes.length === 4) {

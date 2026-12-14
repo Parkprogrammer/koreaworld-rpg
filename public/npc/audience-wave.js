@@ -54,7 +54,16 @@ export function createAudienceWave(journal, clock = Date.now, sound = chime) {
       if (jump || !close || host.gm !== host.buskLine || now > opening.end) opening = null;
       else if (now >= opening.next && now - host.buskSeen < .4) {
         const song = opening;
-        sound(song.notes[song.index++]);
+        // Conduct on the downbeats. A listener answers from the low to
+        // the high end of the arc, using the same poses on both LODs.
+        const degree = song.notes[song.index++];
+        if (song.index % 2) host.nodAt = now;
+        const fan = fans[Math.round(degree * (fans.length - 1) / 4)];
+        if (!fan.ab && !fan.st && !fan.sit && !(fan.kdT > 0 || fan.talkT > 0)) {
+          fan.nodAt = now;
+          fan.wv = Math.max(fan.wv || 0, .75);
+        }
+        sound(degree);
         song.next = now + .48;
         say(host, phrase(song.notes.slice(0, song.index)), now, 1.35);
         if (song.index === 4) opening = null;
