@@ -12,11 +12,17 @@ export const FARM_MONTH = [0.15, 0.15, 0.5, 0.9, 1, 0.8, 0.5, 0.5, 0.8, 1, 0.8, 
 // 폭염: 농림축산식품부 행동요령 '가장 무더운 낮 시간대(12시~17시)에는 농작업을 자제'. 실황 기온(게임 시각 값)이 폭염 기준 33도 이상이고
 // 12~17시면 트랙터가 서 있음
 export const FARM_HEAT = { c: 33, h: [12, 17] };
-export function farmWork(mon, mode, h = NaN, t = NaN) {
+// 겨울(12~2월)에도 따뜻한 곳은 월동 채소(무, 양배추, 마늘 밭) 일이 있음: 그 자리 평년 하루 평균 기온 mean이 주어지면 그 달 비율을
+//   mean x WINTER_PER_C(최대 WINTER_MAX)까지 올림. 제주 1월(6도) 약 0.45, 부산(3.6도) 약 0.27, 서울(영하)은 그대로 0.15(추정)
+export const WINTER_PER_C = .075, WINTER_MAX = .6;
+export function farmWork(mon, mode, h = NaN, t = NaN, mean = NaN) {
   if (mode === 'rain' || mode === 'snow') return 0;
   if (t >= FARM_HEAT.c && h >= FARM_HEAT.h[0] && h < FARM_HEAT.h[1]) return 0;
-  return FARM_MONTH[((mon - 1) % 12 + 12) % 12] ?? 1;
+  const i = ((mon - 1) % 12 + 12) % 12, b = FARM_MONTH[i] ?? 1;
+  return (i === 11 || i <= 1) && Number.isFinite(mean) ? max(b, min(WINTER_MAX, mean * WINTER_PER_C)) : b;
 }
+// 그 자리 평년 하루 평균(weather.normalDays). 달을 고정한 시험(__game.month)에선 쓰지 않음
+const normMean = g => { if (g?.month != null) return NaN; const d = g?.weather?.normalDays?.(Date.now(), 1)?.[0]; return d ? (d.lo + d.hi) / 2 : NaN; };
 const kstMonth = () => new Date(Date.now() + 9 * 3600e3).getUTCMonth() + 1;
 // 경로마다 고정된 몫(ph 0..96 황금비 섞기): 철 비율 f보다 작으면 그 경로 트랙터가 나옴
 export const farmPick = ph => (ph * 0.6180339887) % 1;
@@ -131,7 +137,7 @@ export function createFarmVehicles({ THREE, scene, assetUrl }) {
     for (const [, x, z, yaw, k, i, y] of parked) put(x, y, z, yaw, k, i * 7 + floor(x));
     let nm = 0;
     // 낮에만 움직이는 트랙터, 농사철 비율(farmWork)만큼
-    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode, g?.clockH?.() ?? g?.hour, g?.weather?.liveOn ? g.weather.feelsC ?? g.weather.liveData?.tempC : NaN); // 폭염 기준은 체감온도
+    const g = globalThis.__game, fw = farmWork(g?.month ?? kstMonth(), g?.weather?.mode, g?.clockH?.() ?? g?.hour, g?.weather?.liveOn || g?.weather?.climOn ? g.weather.feelsC ?? g.weather.liveData?.tempC : NaN, normMean(g)); // 폭염 기준은 체감온도, 겨울 월동 채소는 평년 기온
     if (tod !== 'night' && fw > 0) for (const r of movers) {
       if (farmPick(r.ph) >= fw) continue;
       const [x, z, yaw] = along(r, t0), y = ground(x, z); if (y === null || hypot(x - P.x, z - P.z) > 900) continue;

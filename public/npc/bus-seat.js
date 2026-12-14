@@ -19,9 +19,14 @@ export function createBusSeats({ trip, journal, self, now = Date.now }) {
     if (current?.ride === ride && current.rider === rider) return current;
     const choice = { ride, rider, name:rider.name, offer() {
       // Recheck the button's passenger, even between two half-second UI polls.
-      if (view() !== choice || !journal().apply({type:'seat',id:rider.id,at:now()})) return false;
+      if (view() !== choice) return false;
+      const log = journal(), ref = now();
+      if (!log.apply({type:'seat',id:rider.id,at:ref})) return false;
       arrivals.delete(bus);
-      given = { ride, name:rider.name };
+      given = { ride, name:rider.name, guided() {
+        if (given === this && log === journal())
+          log.apply({type:'guideSeat',id:rider.id,at:now(),ref});
+      }};
       return true;
     }};
     current = choice;

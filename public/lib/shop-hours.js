@@ -2,9 +2,20 @@
 // 공휴일(lib/kr-holidays.js)에 바뀌는 업종만. null이면 그날 쉰다. 은행은 토, 일, 공휴일 휴무, 의원은 토요일 오전만, 약국은
 // 일요일과 공휴일 대부분 휴무, 다만 공공심야, 휴일지킴이 약국처럼 날마다 돌아가며 문을 여는 당번 약국이 있다(DUTY). 시각은 게임 시각, 날짜는 실제 KST 날짜.
 // openDay.lunar: 설날, 추석 당일에만 더 바뀌는 업종 (동네 식당, 미용실, 옷가게 등은 쉬고 치킨, 빵집, 카페는 짧게; 편의점, PC방은 그대로, 추정).
-import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony } from './kr-holidays.js';
+import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony, summerPeak } from './kr-holidays.js';
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
+// 시내 도로 속도(km/h, city-interact.json taxiSpeed): 쉬는 날이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균. 여름 휴가 절정(kr-holidays summerPeak,
+//   7/25~8/10)에는 S.summer 배(서울시 2018 휴가 절정 주 보조간선 26.5, 주간선 30.6 km/h, 9월 보통 주 23.3, 25.7의 비 1.165). 택시(개찰구, 휴대폰)가 같이 씀
+//   평일 가운데 월요일 아침 7~9시는 S.monAm 배, 명절 연휴 앞 평일(lunarEve)은 하루 내내 S.lunEve 배(서울시 2014 통행속도: 월 아침 24.9, 화~금 26.3~26.8 km/h;
+//   2014 추석 연휴 앞 금요일 22.1, 한 해 평균 25.7 km/h, 내손안에서울). __game.weekday로 요일을 정하면 그 요일로
+//   금요일은 S.fri [낮, 17~20시] 배, 토요일과 일요일(공휴일) S.wkEnd [토, 일] 배, 달마다 S.month 배(서울시 2016 통행속도: 금 23.1, 월~금 평균 23.54;
+//   금 17~19시 19.3, 평일 평균 20.26; 토 24.1, 일 27.3; 1월 25.1 가장 빠르고 11월 23.6 가장 느림, 한 해 24.2 km/h)
+//   비 오는 동안(게임 날씨 rain) S.rain [기울기, 상수 km/h]: 맑은 날 속도 x 0.852 + 1.75 (모문기, 이승주 2017 대한토목학회논문집 37(5), 단속류 도시부 도로 전 시간대 회귀)
+//   core(출발이나 도착이 서울 도심, 사대문 안 S.coreBox)면 S.core 배(서울시 2016 도심 19.0, 전체 24.2 km/h)
+export const inCore = (S, la, lo) => { const b = S?.coreBox; return !!b && la >= b[0] && la <= b[1] && lo >= b[2] && lo <= b[3]; };
+export function roadKmh(S, h, t = Date.now(), core = false) { if (!S) return 22; const dt = dayType(t), g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd; let v = dt !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
+  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; if (S.rain && globalThis.__game?.weather?.mode === 'rain') v = v * S.rain[0] + S.rain[1]; if (core && S.core) v *= S.core; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
   const w = Number.isInteger(g) ? g : kstDate(t).wd;
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';

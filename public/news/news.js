@@ -6,7 +6,7 @@
 //   멀리서 보이는 행사 표지, 그 안에 들어가면 '지금 여기' 카드. 화면 위 뉴스 띠와 폰 뉴스 앱으로 알린다.
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
-import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae } from '../lib/kr-holidays.js';
+import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae, summerPeak } from '../lib/kr-holidays.js';
 import { aqGrade } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
@@ -119,6 +119,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     for (const R of J.newRules?.rows || []) { const g = dd(ds) - dd(R.from); if (T.newRules && g >= 0 && g < 7) add({ k: 'rules', e: T.newRules[0], n: fmt(T.newRules[1], { y: +R.from.slice(0, 4) }), b: fmt(T.newRules[2], { w: R.wage.toLocaleString(), np: R.np }), s: at(6), t: at(23), p: 1 }); } }
   // 벚꽃 만개, 단풍 절정(lib/tree-season.js treePeak, 길가 나무 색과 같은 계산): 그 시도 대표 좌표 위도로 그날이면 소식 한 건 (남쪽부터 북쪽으로 올라감)
+  /* 김장 적기(weather.kimjang, 시도 중심 평년 기온 추정): 시작하는 날 그 시도 소식 */
+  { const W = globalThis.__game?.weather; if (KR && T.kimjang && W?.kimjang) for (const [sd, c] of Object.entries(KR.sido || {})) { const kj = W.kimjang(K.t0 + 12 * H, c[0], c[1]); if (kj && Math.abs(kj.start - (K.t0 + 12 * H)) < 6 * H) add({ k: 'kimjang', id: 'kimjang:' + sd + ':' + K.key, e: T.kimjang[0], n: fmt(T.kimjang[1], { s: sd }), b: fmt(T.kimjang[2], { s: sd }), s: at(7), t: at(20), p: 1, sd }); } }
   if (KR && T.bloomPeak && T.foliagePeak) for (const [sd, c] of Object.entries(KR.sido || {})) { const pk = treePeak(K.t0 + 12 * H, c[0]), tx = pk === 'bloom' ? T.bloomPeak : pk === 'foliage' ? T.foliagePeak : null; if (tx) add({ k: 'bloom', id: 'bloom:' + pk + sd + ':' + K.key, e: tx[0], n: fmt(tx[1], { s: sd }), b: fmt(tx[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
   // 평년 장마 시작, 끝 무렵(lib/kr-holidays.js monsoonOf): 제주, 남부, 중부 순으로 시도마다 그날 한 건
   // 서해안 사리(7물때식 6~8물, 음력 15~17일과 30~2일 무렵): 갯벌이 넓은 서해 시도에 고립 조심 한 건
@@ -128,6 +130,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   { const b = bokOf(K.t0 + 12 * H); if (b && T.bok) add({ k: 'bok', e: T.bok[0], n: T.bok[1][b], b: T.bok[2], s: at(6), t: at(22), p: 1 }); }
   // 정월대보름(lib/kr-holidays.js isDaeboreum): 그날 전국 소식 한 건 (밤 보름달)
   if (T.boreum && isDaeboreum(K.t0 + 12 * H)) add({ k: 'boreum', e: T.boreum[0], n: T.boreum[1], b: T.boreum[2], s: at(6), t: at(24), p: 1 });
+  // 여름 휴가 절정(lib/kr-holidays.js summerPeak 7/25~8/10) 첫 사흘: 전국 소식 한 건 (시내 한산, 고속도로와 고속버스 붐빔: traffic-ext regional summerRoads, intercity SUMMER_EXTRA)
+  if (T.summerPk && summerPeak(K.t0 + 12 * H) && !summerPeak(K.t0 + 12 * H - 3 * DAY)) add({ k: 'summer', e: T.summerPk[0], n: T.summerPk[1], b: T.summerPk[2], s: at(6), t: at(22), p: 1 });
   // 대학수학능력시험 날(lib/kr-holidays.js SUNEUNG): 전국 소식 한 건 (출근 10시, 듣기 평가 때 비행기 이착륙 통제)
   if (T.suneung && isSuneung(K.t0 + 12 * H)) add({ k: 'suneung', e: T.suneung[0], n: T.suneung[1], b: T.suneung[2], s: at(5), t: at(18), p: 1 });
   // 택배 쉬는 날(8월 14일, traffic-ext/freight.js PARCEL_OFF와 같은 날): 12~14일 전국 안내 한 건
@@ -135,6 +139,7 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 은행 연말연시(lib/shop-hours.js bankDay): 12월 30~31일엔 31일 휴무 안내, 새해 첫 영업일엔 10시 개점 안내 (전국)
   { const b31 = K.m === 12 && K.d >= 30, bl = K.m === 1 && bankDay(K.t0 + 12 * H, null) === 'late'; if (T.bankEnd && (b31 || bl)) { const tx = bl ? T.bankNew : T.bankEnd; add({ k: 'bankday', e: tx[0], n: tx[1], b: tx[2], s: at(6), t: at(18), p: 1 }); } }
   // 12월 30~31일: 31일 밤 도시철도 막차 연장(1월 1일 02:00 무렵) 안내 한 건, 전국 (city-interact.json subwayNye와 같은 일)
+  if (T.memorial && K.m === 6 && K.d === 6) add({ k: 'memorial', e: T.memorial[0], n: T.memorial[1], b: T.memorial[2], s: at(6), t: at(10, 30), p: 2 }); /* 현충일 오전 10시 전국 1분 추념 사이렌(국가보훈부) */
   if (T.nyeMetro && K.m === 12 && K.d >= 30) add({ k: 'nye', e: T.nyeMetro[0], n: T.nyeMetro[1], b: T.nyeMetro[2], s: at(7), t: at(26), p: 1 });
   // 연말연시 음주운전 특별단속(J.dui) 기간의 금요일: 전국 일제 단속 소식 한 건 (저녁부터 다음 날 아침까지)
   { const U = J.dui, ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'); if (U && T.dui && K.dow === 5 && ds >= U.from && ds <= U.until) add({ k: 'dui', e: T.dui[0], n: T.dui[1], b: T.dui[2], s: at(17), t: at(30), p: 1 }); }
@@ -145,6 +150,9 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
 }
 
 // 서울 밖 전국: 지역 축제, 오일장(실제 장날 끝자리), 명절,주말 고속도로 정체, 대도시 출퇴근 정체, 시도별 계절 특보
+// 놀이용 지역 특보를 평년 날씨 모형(app-ext/weather.js climWeek, 그 시도 대표 좌표의 그날)으로: 폭염 최고 33도(체감 대신 기온, 추정),
+// 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈은 하루 5 cm 이상(대설주의보 기준, 관측소 눈 깊이 배율 곱한 모형 cm). 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
+export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && (d.cm ?? d.mm * 5) >= 5 : null;
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;
@@ -154,6 +162,22 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   }
   const M = KR.mkt;
   for (const [nm, sd, la, lo, ds] of KR.o5) if (ds.includes(K.d % 10)) add({ k: 'mkt', id: 'o5:' + nm + ':' + K.key, e: M.e, n: fmt(M.n, { m: nm }), b: M.b, s: at(M.h[0]), t: at(M.h[1]), ...pt(la, lo), r: M.r, crowd: M.crowd + (hOff != null && hOff < 0 ? .4 : 0), p: 1, minor: 1, sd });
+  { const B = KR.ball, PS = B?.post, post = !!PS && KR.t?.ballPost && K.md >= PS[0] && K.md <= PS[1], T0 = post ? KR.t.ballPost : KR.t?.ball; /* 10월 가을야구(포스트시즌, 추정): 경기 있는 날(PS[2]) 구장 한 곳, 요일 무관, 매진 */
+  if (B && T0 && (post ? u01(K.key + ':kbops') < PS[2] : K.md >= B.season[0] && K.md <= B.season[1] && K.dow !== 1 && hOff !== -1 && hOff !== 0)) { /* 프로야구 홈 경기(추정): 월요일, 설 추석 전날과 당일 없음 */
+    const rest = K.dow === 0 || isRestDay(K.t0 + 12 * H) && K.dow !== 6, sum = K.m === 7 || K.m === 8, h0 = post ? (rest || K.dow === 6 ? 14 : 18.5) : rest ? (sum ? 18 : 14) : K.dow === 6 ? (sum ? 18 : 17) : 18.5, hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
+    const CWb = globalThis.__game?.weather?.climWeek; /* 평년 날씨 모형에서 경기 시간에 비가 오면 우천 취소(돔 빼고) */
+    const pw = B.st.reduce((a, x) => a + x[4], 0), pu = u01(K.key + ':kbopk') * pw; let acc = 0; /* 가을야구 구장: 구장 비중 pr로 하루 한 곳 */
+    for (const [nm, sd, la, lo, pr, dome] of B.st) if (post ? (acc < pu && (acc += pr) >= pu) : u01(K.key + ':kbo:' + nm) < pr) {
+      const d = !dome && CWb ? CWb(at(12), 1, la, lo, NaN)[0] : null, ro = !!d?.wet && d.from < h0 + 3 && d.to > h0 - 1, R0 = KR.t.ballRain;
+      if (ro && R0) add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: R0[0], n: fmt(R0[1], { m: nm }), b: fmt(R0[2], { m: nm }), s: at(h0 - 3), t: at(h0 + 1), ...pt(la, lo), r: 700, p: 1, sd, ro: 1 });
+      else add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3.5), ...pt(la, lo), r: 700, crowd: post ? 2.9 : 2.6, jam: .45, p: 1, sd, ...(post ? { post: 1 } : {}) }); } } }
+  { const F = KR.foot, T0 = KR.t?.foot; if (F && T0 && K.md >= F.season[0] && K.md <= F.season[1] && (K.dow === 0 || K.dow === 6) && hOff !== -1 && hOff !== 0) { /* 프로축구 주말 홈 경기(추정) */
+    for (const [nm, sd, la, lo, pr] of F.st) if (u01(K.key + ':kl:' + nm) < pr) { const h0 = K.m >= 6 && K.m <= 8 ? 19 : [14, 16.5, 19][hs(K.key + ':klh:' + nm) % 3], hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
+      add({ k: 'foot', id: 'kl:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3), ...pt(la, lo), r: 700, crowd: 2.2, jam: .35, p: 1, sd }); } } }
+  { const Hl = KR.hall; if (Hl && KR.t?.hallB && (K.md >= Hl.season[0] || K.md <= Hl.season[1]) && hOff !== -1 && hOff !== 0) { /* 겨울 실내 프로 경기(농구, 배구, 추정): 해를 넘는 시즌 */
+    const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
+    for (const [nm, sd, la, lo, pr, g] of Hl.st) if (u01(K.key + ':hall:' + nm) < pr) { const T0 = KR.t['hall' + g], h0 = rest ? [14, 16][hs(K.key + ':hh:' + nm) % 2] : 19, hm = h0 + ':00';
+      add({ k: 'hall', id: 'hall:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1), t: at(h0 + 3), ...pt(la, lo), r: 450, crowd: 1.7, jam: .2, p: 1, sd }); } } }
   const W = KR.hw, hw = (list, tx, s, e, jam, tag) => list.forEach(([n, la, lo, sd], i) => add({ k: 'jam', id: 'hw:' + tag + i + ':' + K.key, e: tx[0], n: fmt(tx[1], { n }), b: fmt(tx[2], { n }), s: at(s), t: at(e), ...pt(la, lo), r: 3000, jam: jam * (.85 + .15 * u01(K.key + tag + i)), p: tag === 'o' || tag === 'i' ? 3 : 2, sd, hw: 1 }));
   if (hOff === -2 || hOff === -1) hw(W.out, W.tOut, 6, 23, hOff === -1 ? .95 : .8, 'o');
   if (hOff === 0) { hw(W.out.slice(0, 2), W.tOut, 7, 13, .6, 'o'); hw(W.out.slice(0, 2), W.tIn, 14, 23, .7, 'i'); }
@@ -164,12 +188,14 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
     add({ k: 'jam', id: 'cj:' + n + h + ':' + K.key, e: tx[0], n: fmt(tx[1], { n }), b: fmt(tx[2], { n, p: round(sev * 60) + '%' }), s: at(h, floor(u01(K.key + 'cm' + n + h) * 20)), t: at(h + 1, 20), ...pt(la, lo), r: 1500, jam: sev, p: 1, sd });
   }
   // 특보: 규칙마다 달과 시도가 맞으면 확률. 태풍은 그날 한 번 정해 목록 전체에 (서울은 실제 날씨 상태에서 따로)
+  const CW = globalThis.__game?.weather?.climWeek;
   KR.wx.forEach(([k, e, ms, sds, pr, tn, tb, jam], ri) => {
     if (!ms.includes(K.m)) return;
     const all = k === 'typhoon' && u01(K.key + ':ty') < pr;
     for (const sd of sds) {
-      if (sd === '서울' || !(all || (k !== 'typhoon' && u01(K.key + ':wx:' + ri + sd) < pr))) continue;
-      const c = KR.sido[sd], s0 = k === 'heat' ? 11 : k === 'cold' ? 4 : 3 + floor(u01(K.key + 'ws' + ri + sd) * 10), dur = k === 'heat' ? 8 : k === 'cold' ? 7 : 6 + floor(u01(K.key + 'wd' + ri + sd) * 10);
+      const c = KR.sido[sd], cd = CW && k !== 'typhoon' ? CW(at(12), 1, c[0], c[1], NaN)[0] : null, cw = climWarn(k, cd); /* 평년 모형 판정(있으면 확률 대신) */
+      if (sd === '서울' || !(cw ?? (all || (k !== 'typhoon' && u01(K.key + ':wx:' + ri + sd) < pr)))) continue;
+      const s0 = cw && cd.from != null ? min(23, floor(cd.from)) : k === 'heat' ? 11 : k === 'cold' ? 4 : 3 + floor(u01(K.key + 'ws' + ri + sd) * 10), dur = cw && cd.from != null ? max(2, cd.to - cd.from) : k === 'heat' ? 8 : k === 'cold' ? 7 : 6 + floor(u01(K.key + 'wd' + ri + sd) * 10);
       add({ k: 'wx', id: 'kwx:' + k + sd + ':' + K.key, wk: k, e, n: fmt(tn, { s: sd }), b: fmt(tb, { s: sd }), s: at(s0), t: at(min(24, s0 + dur)), ...pt(c[0], c[1]), r: 45000, jam, city: k === 'heat' || k === 'dust' || k === 'cold' ? .8 : .7, p: k === 'typhoon' ? 3 : 2, sd, reg: 1 });
     }
   });
@@ -212,31 +238,33 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const W = G.weather, mode = W?.mode, L = W?.liveData, t = now(), K = kstDay(t), h = new Date(t + KST).getUTCHours();
     const live = !!L?.live, c = live ? L.tempLive ?? L.tempC : null; // 실황(플레이어가 있는 곳)일 때만 실제 기온 (게임 시각으로 옮기기 전 값)
     let k = null;
-    if (mode === 'rain') k = live && L.precipMm >= 15 ? 'wxRainL' : 'wxRain'; else if (mode === 'snow') k = live && L.snowCm >= 1 ? 'wxSnowL' : 'wxSnow'; /* 실황 강한 비(기상청 15 mm/h 이상), 시간당 1 cm 넘는 눈이면 실제 값 글 */ else if (mode === 'haze') k = !live ? 'wxHaze' : W.dustY ? 'wxYellow' : aqGrade(L.pm25, L.pm10) >= 3 ? 'wxDustV' : aqGrade(L.pm25, L.pm10) >= 2 ? 'wxDust' : 'wxHaze'; // 실황 미세먼지 나쁨 이상이면 실제 수치 글
-    else if ((K.m >= 6 && K.m <= 8) && h >= 12 && h < 18 && (live ? (L.feelsLive ?? c) >= 33 : u01(K.key + 'heat') < .5)) k = live && (L.feelsLive ?? c) >= 38 ? 'wxHeatX' : 'wxHeat'; // 기상청 폭염 기준은 체감온도 33도, 38도 이상은 폭염중대경보(2026 신설) (실황 apparent_temperature, 없으면 기온)
-    else if ((K.m === 12 || K.m <= 2) && h >= 5 && h < 10 && (live ? c <= -12 : u01(K.key + 'cold') < .35)) k = 'wxCold';
-    else if (live && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6) && c >= 25) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
+    if (mode === 'rain') k = live && L.precipMm >= 15 ? 'wxRainL' : 'wxRain'; else if (mode === 'snow') k = live && L.snowCm >= 1 ? 'wxSnowL' : 'wxSnow'; /* 실황 강한 비(기상청 15 mm/h 이상), 시간당 1 cm 넘는 눈이면 실제 값 글 */ else if (mode === 'haze' && W.foggy && T.wxFog) k = 'wxFog'; /* 짙은 안개(실황 코드 45, 48 또는 평년 새벽 안개) */ else if (mode === 'haze') k = !live ? 'wxHaze' : W.dustY ? 'wxYellow' : aqGrade(L.pm25, L.pm10) >= 3 ? 'wxDustV' : aqGrade(L.pm25, L.pm10) >= 2 ? 'wxDust' : 'wxHaze'; // 실황 미세먼지 나쁨 이상이면 실제 수치 글
+    else if ((K.m >= 6 && K.m <= 8) && h >= 12 && h < 18 && (live ? (L.feelsLive ?? c) >= 33 : W?.climOn ? W.feelsC >= 33 : u01(K.key + 'heat') < .5)) k = live && (L.feelsLive ?? c) >= 38 ? 'wxHeatX' : 'wxHeat'; // 기상청 폭염 기준은 체감온도 33도, 38도 이상은 폭염중대경보(2026 신설) (실황 apparent_temperature, 없으면 기온)
+    else if ((K.m === 12 || K.m <= 2) && h >= 5 && h < 10 && (live ? c <= -12 : W?.climOn ? L.tempC <= -12 : u01(K.key + 'cold') < .35)) k = 'wxCold';
+    else if ((live ? c : W?.climOn ? L.tempC : null) >= 25 && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6)) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
     // 강풍: 실황 풍속이 기상청 강풍주의보 기준(육상 14 m/s)에 닿으면 (놀이 날씨 바람 모드만으로는 내지 않음)
     else if (live && L.windSpeedMs >= WIND_WARN) k = 'wxWind';
+    else if (live && L.waveM > 3) k = 'wxSea'; /* 풍랑: 실황 바다 유의 파고 3 m 넘음(풍랑주의보 기준, Open-Meteo Marine 격자, 내륙은 값 없음) */
     else if (live && L.o3 >= 236 && h >= 11 && h < 18) k = 'wxOzone';
-    else if (live && W.icy && h >= 5 && h < 10) k = 'wxIcy';
-    else if (live && L.rhLive != null && L.rhLive <= DRY_RH && (K.m <= 5 || K.m >= 10) && h >= 10 && h < 18 && T.wxDry) k = 'wxDry'; /* 메마른 낮: 실황 습도 30% 이하, 가을부터 봄(산불 조심 기간 11~5월 무렵), 실효습도가 아닌 지금 습도라 추정 */ /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
+    else if ((live || W?.climOn) && W.icy && h >= 5 && h < 10) k = 'wxIcy';
+    else if ((live ? L.rhLive : W?.climOn ? W.rh : null) <= DRY_RH && (live ? L.rhLive != null : W?.climOn) && (K.m <= 5 || K.m >= 10) && h >= 10 && h < 18 && T.wxDry) k = 'wxDry'; /* 메마른 낮: 실황 습도 30% 이하, 가을부터 봄(산불 조심 기간 11~5월 무렵), 실효습도가 아닌 지금 습도라 추정 */ /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
+    else if (live && typeof W.anomC === 'number' && Math.abs(W.anomC) >= 7 && h >= 9 && h < 21 && T.wxAnomUp) k = W.anomC > 0 ? 'wxAnomUp' : 'wxAnomDn'; /* 이 시각 평년(추정)보다 7도 넘게 높거나 낮음 */
     // 첫눈: 실황 눈이 이 겨울(7월부터 이듬해 6월) 그 시도에서 처음 온 날은 '첫눈' 글 (sv.fs에 시도마다 날짜를 적음). 많은 눈(wxSnowL)은 그대로
     // 첫 영하: 다른 날씨 글이 없는 아침(5~10시), 실황 기온이 이 겨울 그 시도에서 처음 0도 아래로 내려간 날 (sv.fs에 'ice:' 붙여 적음)
-    if (!k && live && c != null && c < 0 && h >= 5 && h < 10 && T.wxFirstIce) { const sk = 'ice:' + (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirstIce'; }
-    if (k === 'wxSnow' && live && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirst'; }
+    if (!k && (live ? c != null && c < 0 : W?.climOn && L.tempC < 0) && h >= 5 && h < 10 && T.wxFirstIce) { /* 평년 날씨면 모형 기온으로(글은 wxFirstIceG) */ const sk = 'ice:' + (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirstIce'; }
+    if (k === 'wxSnow' && (live || W?.climOn) && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirst'; }
     wx.gen = wxGen(wx, k);
     if (!k) return (wx.cur = null);
     const R0 = region(), inSeoul = R0[0] === '서울', tx = (!live && T[k + 'G']) || T[k], spots = !/^wx(Rain|Snow|First)/.test(k) ? null : !inSeoul ? [[R0[0] + ' ' + R0[1], 0, 0]] : k.startsWith('wxRain') ? J.flood : J.icy;
     if (wx.cur?.wk === k && wx.cur.rg === R0[1]) return wx.cur;
     const sp = spots?.[hs(K.key + k) % spots.length];
-    const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '', h: live ? round(L.rhLive ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
+    const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '', g: live && typeof L.waveM === 'number' ? L.waveM.toFixed(1) : '', d: live && typeof W.anomC === 'number' ? Math.abs(W.anomC).toFixed(1) : '', h: live ? round(L.rhLive ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
     const [x, z] = !sp ? [] : inSeoul ? toXZ(sp[1], sp[2]) : [R0[2], R0[3]];
-    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' ? .9 : k === 'wxDry' ? .95 : k === 'wxFirstIce' ? .95 : 1, p: 3, live: 1 });
+    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' || k === 'wxFog' ? .9 : k === 'wxDry' ? .95 : k === 'wxFirstIce' ? .95 : 1, p: 3, live: 1 });
   }
   // 실황(그 자리 실제 날씨)을 받은 곳에서는 그 시도의 놀이용 지역 특보(korea.json wx 확률)를 내지 않음: 실제로는 맑은데 폭염,호우 특보가
   // 뜨는 엇갈림을 막는다. 그 시도 특보는 weatherEvent(실황)가 맡고, 다른 시도 특보는 그대로
-  const fakeHere = e => e.reg === 1 && e.k === 'wx' && !!G.weather?.liveData?.live && e.sd === mySido();
+  const fakeHere = e => e.reg === 1 && e.k === 'wx' && !!(G.weather?.liveData?.live || G.weather?.climOn) && e.sd === mySido(); /* 평년 날씨(climOn)가 하늘을 맡을 때도 그 시도 특보는 weatherEvent(평년 모형 값)가 맡음 */
   const active = () => { const t = now(), a = today().filter(e => e.s <= t && t < e.t && !fakeHere(e)), w = weatherEvent(); if (w) a.push(w); for (const p of posted) if (p.t > t && p.x != null) a.push(p); return a; };
   const posted = [], dup = new Map();
 

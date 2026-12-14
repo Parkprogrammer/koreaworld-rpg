@@ -157,13 +157,41 @@ export function sidewalkCourtesy(onPavement) {
 
 // Stored coordinates are rounded to four decimal places. A 30 m radius
 // represents a short stretch of pavement, not an exact shop or doorway.
-export function recentRain(entries, now) {
+function recentWalk(entries, now, tag, duration) {
   if (!Array.isArray(entries)) return;
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
-    if (Number.isFinite(e?.[1]) && now >= e[1] && now - e[1] < 864e5 &&
-        Array.isArray(e[5]) && e[5].includes('umbrella')) return e;
+    if (Number.isFinite(e?.[1]) && now >= e[1] && now - e[1] < duration &&
+        Array.isArray(e[5]) && e[5].includes(tag)) return e;
   }
+}
+
+export const recentRain = (entries, now) => recentWalk(entries, now, 'umbrella', 864e5);
+export const recentStroll = (entries, now) => recentWalk(entries, now, 'stroll', 7 * 864e5);
+
+// A familiar face offers one more walk on a different street. The seven
+// days and 150 m separation are game rules, independent of district borders.
+export const OTHER_STREET = 8, SHARED_STREET = 16;
+export const isWalkOffer = bit => bit === 4 || bit === OTHER_STREET || bit === SHARED_STREET;
+export function walkGreeting(record, now, rainy, clear, a, toX, toZ) {
+  if (!record) return 0;
+  const rain = recentRain(record.m,now);
+  if (clear && !rainy) {
+    const walk = recentStroll(record.m,now);
+    // Only a completed second walk leaves a place memory. Let the encounter
+    // settle for an hour, even after a reload. Newer outings take priority.
+    const shared = recentWalk(record.m,now,'sharedStreet',7 * 864e5);
+    if (shared && (!walk || shared[1] >= walk[1]) && (!rain || shared[1] >= rain[1])) {
+      if (now - shared[1] < 36e5 || record.sharedSeen >= shared[1] ||
+          !Number.isFinite(shared[3]) || !Number.isFinite(shared[4])) return 0;
+      return Math.hypot(a.x - toX(shared[4]), a.z - toZ(shared[3])) <= 30 ? SHARED_STREET : 0;
+    }
+    if (walk && (!rain || walk[1] >= rain[1])) {
+      if (record.strollSeen >= walk[1] || !Number.isFinite(walk[3]) || !Number.isFinite(walk[4])) return 0;
+      return Math.hypot(a.x - toX(walk[4]), a.z - toZ(walk[3])) >= 150 ? OTHER_STREET : 0;
+    }
+  }
+  return rainGreetingBit(rain,rainy,clear,a,toX,toZ);
 }
 
 export function rainGreetingBit(memory, rainy, clear, a, toX, toZ) {
@@ -181,6 +209,20 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   let familiar = false, waitUntil = 0, ease = 0;
   let actor, metres = 0, cover = 0, lastStep = 0, nextInvite = 0;
   const canopy = {};
+  // Count only consecutive visible walking frames. A passing glimpse must
+  // not spend a one-time invitation, even when the player later reloads.
+  let invited = null, reader = null, readTime = 0, lastRead = -1;
+  function readOffer(a, now, dt) {
+    if (a !== reader || Math.abs(now - lastRead - dt) > 1e-5) readTime = 0;
+    reader = a;
+    lastRead = now;
+    readTime += dt;
+    if (readTime < .45 || (a.rainHeard & a.rainBit)) return false;
+    invited = a;
+    a.strollUntil = now + 6;
+    a.rainHeard |= a.rainBit;
+    return true;
+  }
   function reset() {
     if (actor) actor.sharedCanopy = null;
     actor = null; asked = waited = familiar = false; metres = cover = ease = 0;
@@ -190,6 +232,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   function changeBody(nearby) {
     reset();
     nextInvite = 0;
+    invited = reader = null;
     for (const a of nearby) {
       a.strollUntil = a.rainBit = a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;
@@ -212,6 +255,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   function pace(a, speed, forward) {
     if (actor !== a || forward < .7 || forward > 2 || !canStop(a)) return speed;
     // A familiar neighbour briefly yields room for a walker half a step back.
+    if (ease < 0) return max(speed, min(speed * 1.25, 2, forward - ease));
     if (ease) return min(speed, max(speed * .65, forward - ease));
     return speed + (max(speed * .65, min(speed * 1.25, forward)) - speed) * cover;
   }
@@ -251,6 +295,11 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     const behind = -(x * ax + z * az) / stride;
     ease = familiar && now < waitUntil && across >= .56 && across <= 1.1 &&
       behind > .35 && behind < 1.35 && cover < 1 ? min(.3, behind - .35) : 0;
+    // This friend can also catch up half a step, without running or
+    // leaving their own route. Ignore anyone ahead in single file.
+    if (dry && (a.rainBit === OTHER_STREET || a.rainBit === SHARED_STREET) && now < waitUntil && cover < 1 &&
+        across >= .56 && across <= 1.1 && behind < -.35 && behind > -1.35)
+      ease = max(-.3, behind + .35);
     const beside = across >= .56 && gap2 <= 1.28 ** 2 && abs(x * ax + z * az) <= .72 * stride;
     const before = metres;
     if (beside) {
@@ -274,10 +323,16 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
       return 'invite';
     }
   }
-  function partner(nearest, people) {
+  function partner(nearest, people, now) {
+    if (dry) {
+      if (cover && people.includes(actor)) return actor;
+      // A closer passer-by can still be the talk target.
+      if (!(invited?.strollUntil > now) || !people.includes(invited)) invited = null;
+      return invited;
+    }
     return (cover || asked && lastStep < waitUntil) && people.includes(actor) ? actor : nearest;
   }
-  return { step, pace, place, reset, changeBody, partner, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
+  return { step, pace, place, reset, changeBody, partner, readOffer, get pending() { return invited || actor; }, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,

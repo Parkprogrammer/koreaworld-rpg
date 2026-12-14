@@ -79,7 +79,7 @@ for (let d = 1; d <= 30; d++) ty += kv(`2027-09-${String(d).padStart(2, '0')}T12
 assert.ok(wxN > 20 && wxN < 200, 'july regional alerts ' + wxN);
 assert.ok(ty <= 6, 'typhoon days in September ' + ty);
 assert.ok(!kv('2027-07-10T12:00').some(e => e.reg && e.sd === '서울'), 'Seoul alerts come from live weather only');
-assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'rules' || e.k === 'bok' || e.k === 'boreum' || e.k === 'parcel' || e.k === 'suneung' || e.k === 'bankday' || e.k === 'cult'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
+assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'memorial' || e.k === 'rules' || e.k === 'bok' || e.k === 'boreum' || e.k === 'parcel' || e.k === 'suneung' || e.k === 'bankday' || e.k === 'cult' || e.k === 'summer'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
 const tk = fs.readFileSync('public/data/news/korea.json', 'utf8');
 for (const c of [0x2014, 0x2013, 0xb7]) assert.ok(!tk.includes(String.fromCharCode(c)), 'korea.json punctuation');
 console.log('korea news ok:', jinhae.length, 'events on 2027-03-28,', wxN, 'regional alerts in July,', ty, 'typhoon days in Sept 2027');
@@ -117,3 +117,29 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   assert.deepEqual(s('2026-12-24T09:00').map(e => e.sd), ['인천', '경기', '충남', '전북', '전남']); assert.match(s('2026-12-24T09:00')[0].b, /물때 7물/);
   assert.equal(s('2026-12-16T09:00').length, 0); assert.ok(!s('2026-12-24T09:00').some(e => e.sd === '부산'));
   const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')), t = JSON.parse(fs.readFileSync('public/data/news/events.json', 'utf8')).t?.sari ?? J.t?.sari; assert.ok(!t || (en[t[1]] && en[t[2]])); console.log('news sari ok'); }
+// 여름 휴가 절정 첫 사흘(7/25~27) 전국 소식 summer, 그 뒤는 없음
+{ const a = kv('2027-07-26T09:00').filter(e => e.k === 'summer'), b = kv('2027-08-01T09:00').filter(e => e.k === 'summer'); assert.equal(a.length, 1); assert.equal(b.length, 0); console.log('summer news OK'); }
+{ const a = kv('2027-06-06T09:00').filter(e => e.k === 'memorial'), b = kv('2027-06-07T09:00').filter(e => e.k === 'memorial'); assert.equal(a.length, 1); assert.equal(b.length, 0); assert.ok(!a[0].sd); assert.ok(a[0].t - a[0].s <= 5 * 36e5); console.log('memorial news OK'); }
+// 프로야구 홈 경기(korea.json ball, 추정): 시즌 안 화~일만, 잠실은 거의 매일, 평일 18:30 시작이면 17시부터, 시즌 밖과 월요일은 없음
+{ const g = s => kv(s).filter(e => e.k === 'ball');
+  assert.equal(g('2027-06-07T12:00').length, 0, '월요일'); assert.equal(g('2027-12-08T12:00').length, 0, '시즌 밖');
+  let n = 0, jam = 0; for (let d = 1; d <= 30; d++) { const ds = `2027-06-${String(d).padStart(2, '0')}T12:00`, a = g(ds); if (new Date(Date.parse(ds + '+09:00')).getUTCDay() === 1) continue; n += a.length; jam += a.some(e => e.n.includes('잠실')); }
+  assert.ok(n > 80 && n < 160, 'games in June ' + n); assert.ok(jam >= 20, 'jamsil ' + jam);
+  const wd = g('2027-06-09T12:00')[0]; assert.equal((wd.s - Date.parse('2027-06-09T00:00+09:00')) / 36e5, 17); assert.ok(wd.crowd > 2 && wd.x != null && wd.sd);
+  const su = g('2027-06-13T12:00')[0]; assert.equal((su.s - Date.parse('2027-06-13T00:00+09:00')) / 36e5, 12.5); console.log('baseball news OK', n); }
+// 가을야구(korea.json ball.post, 추정): 10월 4~31일 하루 많아야 한 경기(월요일도), 경기 있는 날 15~30일, 매진 붐빔 2.9, 11월은 없음
+{ const g = s => kv(s).filter(e => e.k === 'ball'); let days = 0;
+  for (let d = 1; d <= 31; d++) { const a = g(`2027-10-${String(d).padStart(2, '0')}T12:00`); assert.ok(a.length <= 1, 'one game ' + d); if (d < 4) assert.equal(a.filter(e => e.post).length, 0); if (a.length && d >= 4) { days++; assert.ok(a[0].post && (a[0].crowd === 2.9 || a[0].ro)); } }
+  assert.ok(days >= 15 && days <= 30, 'postseason days ' + days); assert.equal(g('2027-11-10T12:00').length, 0); console.log('postseason OK', days); }
+// 우천 취소: 평년 날씨 모형(climWeek)이 경기 시간에 비를 내면 돔 아닌 구장은 취소 소식(붐빔 없음), 돔은 그대로
+{ globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 15, to: 23 }] } };
+  const a = kv('2027-06-09T12:00').filter(e => e.k === 'ball'); assert.ok(a.length > 0); for (const e of a) assert.equal(!!e.ro, !e.n.includes('돔'), e.n); assert.ok(a.filter(e => e.ro).every(e => !e.crowd));
+  globalThis.__game = { weather: { climWeek: () => [{ wet: false }] } }; assert.ok(kv('2027-06-10T12:00').filter(e => e.k === 'ball').every(e => !e.ro)); delete globalThis.__game; console.log('rain-out OK'); }
+// 프로축구(korea.json foot, 추정): 3~11월 토, 일만, 여름은 19시
+{ const g = s => kv(s).filter(e => e.k === 'foot'); assert.equal(g('2027-06-09T12:00').length, 0, '평일'); assert.equal(g('2027-12-11T12:00').length, 0, '시즌 밖');
+  let n = 0; for (const d of ['2027-04-03', '2027-04-04', '2027-04-10', '2027-04-11', '2027-04-17', '2027-04-18']) n += g(d + 'T12:00').length; assert.ok(n >= 8 && n <= 35, 'april weekend matches ' + n);
+  for (const e of g('2027-07-10T12:00')) assert.equal((e.s - Date.parse('2027-07-10T00:00+09:00')) / 36e5, 17.5); console.log('football news OK', n); }
+{ const PF = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')), EN = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['ball', 'foot', 'hall']) { assert.ok(PF.n[k]?.length >= 3, k); for (const x of PF.n[k]) assert.ok(EN[x], x); } console.log('sports feed OK'); }
+// 겨울 실내 프로 경기(korea.json hall): 10월 중순~4월 초(해 넘김), 여름엔 없음, 평일 19시
+{ const g = s => kv(s).filter(e => e.k === 'hall'); assert.equal(g('2027-07-14T12:00').length, 0); let n = 0; for (let d = 6; d <= 12; d++) n += g(`2027-01-${String(d).padStart(2, '0')}T12:00`).length; assert.ok(n >= 10 && n <= 45, 'winter week ' + n);
+  for (const e of g('2027-01-13T12:00')) assert.equal((e.s - Date.parse('2027-01-13T00:00+09:00')) / 36e5, 18); assert.ok(g('2027-01-13T12:00').some(e => /농구|배구/.test(e.n))); console.log('indoor leagues OK', n); }

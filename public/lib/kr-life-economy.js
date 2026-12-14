@@ -179,28 +179,41 @@ export function detectRegion(placeOrCoord) {
 
 /**
  * 계절 광열비 추가분(원/월, 모형 추정):
- * - 난방(10~4월): 한 해 난방 추가분 33만 원(2.3인, 예전 12~2월 11만 원 x 3달과 같은 합)을 서울 평년 기온(1991~2020,
- *   기상청)의 달별 난방도일(18도 기준, 달 평균 기온으로 어림) 비로 나눔. 1월 약 7.8만, 3월 4.7만, 4월 2.1만, 11월 4.1만 원
- * - 여름(7, 8월): 에어컨 전기요금 누진 구간 반영 냉방비
+ * - 난방: 한 해 난방 추가분 33만 원(2.3인, 서울 기준)을 서울 평년 기온(1991~2020, 기상청)의 달별 난방도일(18도 기준,
+ *   달 평균 기온으로 어림) 비로 나눔. 서울 1월 약 7.8만, 3월 4.7만, 4월 2.1만, 11월 4.1만 원. 다른 지역은 가까운 관측소
+ *   평년(REG_TEMP)의 그 달 난방도일을 서울 한 해 합에 대어 셈(제주 1월은 서울의 약 60 %, 춘천은 약 120 %)
+ * - 여름(7, 8월): 에어컨 전기요금 누진 구간 반영 냉방비 7.5만 원(서울)을 그 지역 냉방도일(22도 기준, 달 평균) 비로(0.6~1.5배)
  * - 5, 6, 9월: 기본 생활비에 포함되어 추가분 0
  */
 // 서울 달 평균 기온 평년값(기상청 1991~2020, app-ext/weather.js SEOUL_NORMAL_C와 같음)과 18도 기준 난방도일
 const SEOUL_NORMAL_C = [-1.9, .7, 6.1, 12.6, 18.2, 22.4, 25.3, 26.1, 21.6, 14.8, 7.2, .4];
 const MDAYS = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const HDD = SEOUL_NORMAL_C.map((t, i) => Math.max(0, 18 - t) * MDAYS[i]);
+// 지역 달 평균 기온 평년(기상청 1991~2020, app-ext/weather.js TEMP_ST와 같은 값)과 지역별 관측소(가장 가깝거나 인구가 많은 쪽, 추정)
+export const ST_MEAN = {
+  busan: [3.6, 5.4, 9.1, 13.8, 17.9, 21.0, 24.4, 26.1, 22.6, 17.9, 11.9, 5.8],
+  daegu: [1.1, 3.5, 8.4, 14.5, 19.7, 23.4, 26.3, 26.7, 22.1, 16.2, 9.4, 3.0],
+  gwangju: [1.0, 2.9, 7.5, 13.4, 18.7, 22.7, 25.9, 26.5, 22.2, 16.1, 9.6, 3.2],
+  jeju: [6.1, 6.8, 9.8, 14.2, 18.3, 21.7, 26.2, 27.2, 23.3, 18.6, 13.3, 8.3],
+  chuncheon: [-4.1, -1.0, 5.0, 11.7, 17.6, 22.2, 24.9, 25.0, 19.8, 12.7, 5.3, -2.0],
+  daejeon: [-1.0, 1.4, 6.6, 13.0, 18.5, 22.7, 25.5, 26.0, 21.2, 14.6, 7.7, 1.0],
+};
+export const REG_ST = { busan: 'busan', ulsan: 'busan', gyeongnam: 'busan', daegu: 'daegu', gyeongbuk: 'daegu', gwangju: 'gwangju', jeonnam: 'gwangju', jeonbuk: 'gwangju', jeju: 'jeju', gangwon: 'chuncheon', daejeon: 'daejeon', sejong: 'daejeon', chungnam: 'daejeon', chungbuk: 'daejeon' };
+const regTemp = id => ST_MEAN[REG_ST[id]] || SEOUL_NORMAL_C;
+const CDD = T => T.map((t, i) => Math.max(0, t - 22) * MDAYS[i]), CDD_SEOUL = CDD(SEOUL_NORMAL_C);
 const HDD_SUM = HDD.reduce((a, b) => a + b, 0), HEAT_YEAR = 330000;
 export function seasonalUtility(month1to12, regionId = 'national', hhSize = 2.3) {
   const m = +month1to12;
   const reg = REGIONS[regionId] || REGIONS.national;
   const scale = (Math.max(1, hhSize) / 2.3) ** 0.55;
+  const T = regTemp(reg.id || regionId);
   if (m === 7 || m === 8) {
-    const cf = reg.climate === 'warm' ? 1.10 : 1.0;
+    const cf = Math.min(1.5, Math.max(.6, CDD(T)[m - 1] / CDD_SEOUL[m - 1]));
     return { extraWon: Math.round(75000 * scale * cf / 1000) * 1000, season: 'summer', label: '여름 냉방비(추정)' };
   }
-  const hdd = HDD[m - 1] || 0;
+  const hdd = m >= 1 && m <= 12 ? Math.max(0, 18 - T[m - 1]) * MDAYS[m - 1] : 0;
   if (hdd > 0) {
-    const cf = reg.climate === 'cold' ? 1.18 : reg.climate === 'warm' ? 0.82 : 1.0;
-    const won = Math.round(HEAT_YEAR * hdd / HDD_SUM * scale * cf / 1000) * 1000;
+    const won = Math.round(HEAT_YEAR * hdd / HDD_SUM * scale / 1000) * 1000;
     if (won > 0) return { extraWon: won, season: m === 12 || m <= 2 ? 'winter' : 'heat', label: '난방비(추정)' };
   }
   return { extraWon: 0, season: 'mild', label: '' };

@@ -13,6 +13,7 @@ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, `${a} ~ ${b}`);
 near(metroWx(false, 12, null, 7), 1);
 near(metroWx(true, 12, { mode: 'clear' }, 7), 1);
 near(metroWx(false, 8, { mode: 'rain' }, 3), METRO_WX.rain[0]);
+near(metroWx(false, 8, { mode: 'snow' }, 1), 1.099); near(metroWx(true, 14, { mode: 'snow' }, 1), 1.099); // 폭설 날 대중교통 +9.9%
 near(metroWx(true, 8, { mode: 'rain' }, 3), METRO_WX.rain[1]);
 assert.ok(METRO_WX.rain[0] < 1 && METRO_WX.rain[1] < METRO_WX.rain[0], 'weekends react more');
 

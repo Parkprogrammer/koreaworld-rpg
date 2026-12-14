@@ -13,7 +13,7 @@ const O = { lat: 37.5665, lon: 126.978, kx: 88200, kz: 111000 };
 const at = (la, lo) => new THREE.Vector3((lo - O.lon) * O.kx, 0, (O.lat - la) * O.kz);
 const calls = [], NOW = { v: { rain: 0, snowfall: 0, weather_code: 0, temperature_2m: 3, wind_speed_10m: 2, wind_direction_10m: 0 } };
 const AIR = { v: { pm2_5: 12, pm10: 30 } };
-globalThis.fetch = async url => { if (/air-quality/.test(url)) return { ok: true, json: async () => ({ current: AIR.v }) }; calls.push(String(url)); return { ok: true, json: async () => ({ current: NOW.v }) }; };
+globalThis.fetch = async url => { if (/marine-api/.test(url)) return { ok: true, json: async () => ({ current: { sea_surface_temperature: 14.2, wave_height: .6 } }) }; if (/air-quality/.test(url)) return { ok: true, json: async () => ({ current: AIR.v }) }; calls.push(String(url)); return { ok: true, json: async () => ({ current: NOW.v }) }; };
 const flush = () => new Promise(r => setTimeout(r, 0));
 
 const scene = new THREE.Scene();
@@ -109,3 +109,14 @@ assert.equal(frame().far, noon.fogFar);
 console.log('ok 6: dust preserves ridge contrast, rain, snow and sea fog retain distinct ranges');
 W.dispose();
 console.log('ok 4: 코드 -> 모드, 문구');
+// 바다 수온, 파고(Open-Meteo Marine): liveData.sst, waveM, 헤엄 수온(swim.js estimateWaterTempC sst)
+{ assert.equal(W.liveData.sst, 14.2); assert.equal(W.liveData.waveM, .6);
+  const { estimateWaterTempC } = await import('../public/swim/swim.js');
+  assert.deepEqual(estimateWaterTempC({ lat: 35.158, lon: 129.16, month: 8, sst: 14.2 }), { body: 'south_sea', month: 8, tempC: 14.2, estimated: false });
+  assert.equal(estimateWaterTempC({ lat: 37.53, lon: 126.97, isHanRiver: true, sst: 14.2, month: 8 }).estimated, true, '강은 바다 수온 안 씀');
+  const fs = await import('node:fs'); assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /w\.liveOn && typeof L\.sst === 'number' && T\.sst/);
+  console.log('sea temp OK'); }
+// 평년과의 차(weather.anomC): 실황 기온 - 이 시각 평년(실황 격자 자리)
+{ const a = W.anomC; assert.equal(typeof a, 'number'); const { normalTempC } = await import('../src/weather.js'); const L = W.liveData;
+  assert.ok(Math.abs(a - (L.tempLive - normalTempC(Date.now(), null, +L.lat, 1, +L.lon, L.elevM ?? NaN))) < .11, 'anom ' + a);
+  const fs = await import('node:fs'); assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /Math\.abs\(w\.anomC\) >= 2 && T\.anomUp \? note\(f\(w\.anomC > 0 \? 'anomUp' : 'anomDn'/); console.log('anom OK', a); }

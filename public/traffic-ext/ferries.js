@@ -28,11 +28,13 @@ export const inService = h => Number.isFinite(h) && h >= SERVICE[0] && h < SERVI
 export const GALE_LAND = 11;
 // 운항 시각은 게임 시계(__game.clockH: 시민의 하루, 미니맵 시계)를 따른다. 없으면 __game.hour, 그것도 없으면 한국 시각(브라우저 시간대가 아니라)
 export function ferryHour(g = globalThis.__game, now = Date.now()) { const c = +g?.clockH?.(); if (c >= 0) return c % 24; const h = +g?.hour; return h >= 0 ? h % 24 : (now / 36e5 + 9) % 24; }
-export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND : W.mode === 'wind');
+// 실황 바다 유의 파고(weather.liveData.waveM, Open-Meteo Marine)가 풍랑주의보 기준 3 m(WAVE_HOLD)를 넘어도 묶임
+export const WAVE_HOLD = 3;
+export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND || W.liveData?.waveM > WAVE_HOLD : W.mode === 'wind');
 // 짙은 안개: 항만 해상교통관제(VTS)는 시정거리 1 km 미만이면 선박 운항을 통제한다(연안항로 해무관측망 연구, 2023). 실황 가시거리
 // (liveData.visM, 육지 관측)가 FOG_VIS 아래거나 실황 안개(weather.foggy)면 출항하지 않음. 고른 날씨에는 안개가 없어 그대로
 export const FOG_VIS = 1000;
-export const fogHold = (W = globalThis.__game?.weather) => !!W?.liveOn && (W.liveData?.visM != null && W.liveData.visM < FOG_VIS || !!W.foggy);
+export const fogHold = (W = globalThis.__game?.weather) => !!W?.liveOn && (W.liveData?.visM != null && W.liveData.visM < FOG_VIS || !!W.foggy) || !!W?.climOn && !!W.foggy; /* 평년 날씨(climOn)의 새벽 안개도 */
 // cars per sailing from a quay by hour: full at the commute peaks, three quarters by day, under half early and late; island end x 0.6
 export const carsPerTrip = (h, island = false) => max(1, Math.round(DECK * (h >= 7 && h < 9.5 || h >= 16.5 && h < 19 ? 1 : h >= 9.5 && h < 16.5 ? 0.75 : 0.45) * (island ? 0.6 : 1)));
 

@@ -824,8 +824,8 @@ with sync_playwright() as p:
         const mobileQuestClickOk = !g.quests?.toggle?.(false);
         g.mobile.setEnabled(prevTouch, true);
 
-        // [SENTINEL-06] 지하철 50개역 지상 캐노피,폴대 차도/중앙버스차로 무침범 스냅 검증
-        window.__perfMark?.("SENTINEL-06 지하철 50개역 지상 캐노피폴대 차도/중앙버스차로 무침범 스냅 검증");
+        // [SENTINEL-06] 지하철 전 역의 주 출구 캐노피와 표지판이 차도를 침범하지 않는지 확인
+        window.__perfMark?.("SENTINEL-06 지하철 주 출구와 표지판 도로 이격 검증");
         const ptSegD = (px, pz, ax, az, bx, bz) => {
           const dx = bx - ax, dz = bz - az, L = dx * dx + dz * dz;
           const t = L ? Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / L)) : 0;
@@ -834,8 +834,9 @@ with sync_playwright() as p:
         let subwayRoadViolations = 0;
         const mapRoads = g.manifest.mapRoads || [];
         for (const s of g.subway?.stations || []) {
-          for (const r of mapRoads) {
-            const c = r[0], w = r[1];
+          if (![s.exitX, s.exitZ, s.totemX, s.totemZ].every(Number.isFinite)) throw Error('Invalid subway exit: ' + s.id);
+          for (let j = 0; j < mapRoads.length; j++) {
+            const r = mapRoads[j], c = r[0], w = g.manifest.mapW?.[j] || r[1];
             if (c > 4 || c === 8 || r.length < 6) continue;
             for (let i = 2; i + 3 < r.length; i += 2) {
               const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3];
@@ -927,18 +928,27 @@ with sync_playwright() as p:
         const lmStatsLotte = g.landmarks?.stats?.() || {};
         g.endShot();
 
+        // Match the 5 m/s sprint in src/walking.js and travel the full approach distance on both sides.
+        const runThroughGate = async (gate, bearing, approach) => {
+          const dx = -Math.sin(bearing), dz = Math.cos(bearing);
+          g.setMode('walk');
+          await g.teleport(gate.x + approach * dx, gate.z + approach * dz);
+          g.st.camYaw = -bearing;
+          g.keys.add('ShiftLeft');
+          g.keys.add('KeyW');
+          try {
+            g.tick(Math.ceil(2 * approach / 5 * 60), 1/60);
+          } finally {
+            g.keys.delete('KeyW');
+            g.keys.delete('ShiftLeft');
+          }
+          return (g.st.pos.x - gate.x) * dx + (g.st.pos.z - gate.z) * dz;
+        };
         let gwanghwamunWalked = false;
         const gwLm = g.landmarks?.get?.('gwanghwamun');
         if (gwLm) {
-          g.setMode('walk');
-          await g.teleport(gwLm.x, gwLm.z + 10);
-          g.st.camYaw = 0;
-          g.keys.add('ShiftLeft');
-          g.keys.add('KeyW');
-          g.tick(160, 1/60);
-          g.keys.delete('KeyW');
-          g.keys.delete('ShiftLeft');
-          gwanghwamunWalked = g.st.pos.z < gwLm.z - 6 && Math.abs(g.st.pos.x - gwLm.x) < 2.2;
+          const offset = await runThroughGate(gwLm, 0, 10);
+          gwanghwamunWalked = offset < -6 && Math.abs(g.st.pos.x - gwLm.x) < 2.2;
         }
 
         const gateChecks = [];
@@ -961,16 +971,9 @@ with sync_playwright() as p:
           const visible = gate.nearGroup.visible;
           g.endShot();
 
-          g.setMode('walk');
           const approach = id === 'peace-gate' ? 22 : 8;
-          await g.teleport(gate.x + approach * dx, gate.z + approach * dz);
-          g.st.camYaw = -bearing;
-          g.keys.add('ShiftLeft');
-          g.keys.add('KeyW');
-          g.tick(id === 'peace-gate' ? 300 : 130, 1/60);
-          g.keys.delete('KeyW');
-          g.keys.delete('ShiftLeft');
-          const walked = (g.st.pos.x - gate.x) * dx + (g.st.pos.z - gate.z) * dz < -(approach - 1.5);
+          const offset = await runThroughGate(gate, bearing, approach);
+          const walked = offset < -(approach - 1.5);
           gateChecks.push({ id, calls, visible, shared, meshes: meshes.length, buckets, walked });
         }
 
@@ -1218,8 +1221,8 @@ try {
   assert.equal(report.subwayRoadViolations, 0, `SENTINEL-06 subway canopy/totem road violations: ${report.subwayRoadViolations}`);
   assert.equal(report.cityHallChunkRoadViolations, 0, `SENTINEL-06 City Hall chunk road violations: ${report.cityHallChunkRoadViolations}`);
   assert.deepEqual(report.hudOverlaps, [], `SENTINEL-07 960x540 HUD UI overlaps: ${report.hudOverlaps.join(', ')}`);
-  assert.ok(report.whereCityHall.includes('중구') && /동$/.test(report.whereCityHall), `SENTINEL-07 City Hall HUD where invalid: ${report.whereCityHall}`);
-  assert.ok(report.whereGangnam.includes('강남구') && /동$/.test(report.whereGangnam), `SENTINEL-07 Gangnam HUD where invalid: ${report.whereGangnam}`);
+  assert.equal(report.whereCityHall, '소공동, 중구, 서울', 'SENTINEL-07 City Hall HUD location');
+  assert.equal(report.whereGangnam, '역삼동, 강남구, 서울', 'SENTINEL-07 Gangnam HUD location');
   assert.ok(report.bigMapOpened && report.bigMapClosed, 'SENTINEL-07 big map toggle failed');
   assert.ok(report.vehCycleVisible && report.mobileVehSwitched && report.mobileQuestClickOk, 'T28 mobile touch controls/bindings check failed');
   console.log('[PASS] Headless Chromium WebGL + Web Worker Streaming:');
@@ -1235,7 +1238,7 @@ try {
     `leg${j + 1} ${l.meters}m@${l.kmh}km/h cpuMax=${l.maxCommitCpuMs}ms (wallMax=${l.maxCommitMs}ms, ${l.spikes.length} spikes: ` +
     `${l.spikes.map(sp => `${sp.wallMs}->${sp.attributedMs}${sp.gcMs ? ' gc' + sp.gcMs : ''}`).join('/') || '-'}) p95=${l.p95CommitMs}ms ` +
     `commits=${l.commits} upMax=${(l.maxUploadBytes / 1048576).toFixed(2)}MB deferred=${l.deferredByBytes} disposed=${l.disposedItems}`).join(', ')).join(' | ')}`);
-  console.log(`  subwaySnap:  50 stations roadViolations=${report.subwayRoadViolations}, CityHall chunkViolations=${report.cityHallChunkRoadViolations}`);
+  console.log(`  subwaySnap:  ${report.subwayStations} stations roadViolations=${report.subwayRoadViolations}, CityHall chunkViolations=${report.cityHallChunkRoadViolations}`);
   console.log(`  hud960x540:  0 overlaps, where=(${report.whereCityHall} / ${report.whereGangnam}), bigMap OK`);
   console.log(`  terrainDEM:  loaded=${report.stats.terrainLoaded}/${report.stats.terrainTotal} (cached=${report.stats.terrainCached}, commitQ=${report.stats.commitQueueLen})`);
   console.log(`  preempt:     peakInFlight=${report.peakInFlight}/${report.maxAllowedInFlight}, postSettle inFlight=${report.postPreempt.inFlight}, CityHall near=${report.postPreempt.near}, aborted=${report.postPreempt.abortedFetches}`);

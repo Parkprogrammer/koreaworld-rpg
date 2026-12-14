@@ -156,6 +156,10 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     globalThis.__game = { ...(W0 || {}), weather: { feelsC: -4 } }; const cWd = bk(false), cWe = bk(true); globalThis.__game = W0;
     assert.ok(warm > 2 && cWd === 0 && cWe > 0 && cWe < warm, 'below freezing: weekend buskers only, smaller crowd: ' + warm + ' ' + cWd + ' ' + cWe); }
   const [bl, bo] = PL.bk[0], bks = pl.ex(toX(bo), toZ(bl), 19, false, false).filter(x => x.i.startsWith('bk:'));
+  const small = pl.ex(toX(bo), toZ(bl), 19, false, false, true).filter(x => x.stage);
+  assert.deepEqual(small.map(x => [x.i, x.x, x.z]), [0, 1, 3, 6, 8].map(i => [bks[i].i, bks[i].x, bks[i].z]),
+    'smaller audience retains original identities and both ends of the arc');
+  assert.ok(small.every(x => x.stage === small[0].stage && x.stage.count === 4));
   assert.ok(bks.length === PL.k.buskN + 1 && bks[0].wv > 0 && bks.some(x => x.ph) && !pl.ex(toX(bo), toZ(bl), 11, false, false).some(x => x.i.startsWith('bk:')) && pl.ex(toX(bo), toZ(bl), 15, false, true).some(x => x.i.startsWith('bk:')), 'Hongdae busker evenings, weekend afternoons');
   const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /crash = \{ x: a\.x/); assert.match(src9, /a\.wv > 0 \? -3/);
   const [nl, no] = PL.nt[0], nx = toX(no), nz = toZ(nl);
@@ -171,6 +175,20 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     globalThis.__game.weather = { feelsC: 35 }; assert.ok(!Array.from({ length: 300 }, (_, i) => pl.act(hx, hz, 19, i * 977)).some(Boolean), 'no joggers in a heat wave'); delete globalThis.__game; }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'dog_walk', npc: { uuid: 'a' } }, { x: 3, y: 0, z: 0, yaw: 1, hM: 1.6, activity: 'cafe_break', npc: { uuid: 'b' } }], true);
   const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 8 && added[7].name === 'npc-breath' && added[7].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
+  {
+    const walkers = Array.from({length:97}, (_,i)=>({x:i*2,y:0,z:0,yaw:.4,hM:1.7,p:.2,npc:{uuid:'u'+i}}));
+    walkers[96].sharedCanopy = {x:192,y:2,z:.4,weight:1};
+    pl.props(walkers,true);
+    assert.equal(um.count,96);
+    assert.ok(!walkers[95].soloCanopy && !walkers[96].soloCanopy, 'shared umbrella takes last slot');
+    assert.ok(um.geometry.index.count <= 3*160);
+    const matrix = new THREE.Matrix4();
+    um.getMatrixAt(0,matrix);
+    const held = walkers[0].soloCanopy;
+    assert.ok(held && Math.hypot(held.x-matrix.elements[12],held.y-matrix.elements[13],held.z-matrix.elements[14]) < 1e-5);
+    pl.props(walkers,false);
+    assert.ok(!walkers.some(a=>a.soloCanopy), 'release a dry crowd');
+  }
   {
     // 운동장 축구: 평일 방과 후, 주말 낮, 비 오면 없음. 뛰는 사람은 2점 경로, 골키퍼 2명
     const fb = (h, we, rain = false) => pl.ex(250, 250, h, rain, we).filter(x => x.i.startsWith('fb:'));

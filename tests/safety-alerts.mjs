@@ -54,3 +54,7 @@ console.log('safety-alerts icy ok');
 // 휴대폰 날씨 앱 지금 날씨 카드: weather.icy면 살얼음 줄
 { const ph3 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.match(ph3, /\$\{w\.icy \? note\(T\.icyNow\) : ''\}/); assert.ok(T.icyNow);
   const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.icyNow]); console.log('safety-alerts phone icy ok'); }
+// 풍랑: 실황 파고 3 m 넘으면 sea 문자, 여객선 묶임(ferries.js gale)
+{ const W = { liveOn: true, liveData: { waveM: 3.4, windSpeedMs: 6 } }; assert.deepEqual(pickAlerts(W, 10), ['sea']); assert.deepEqual(pickAlerts({ liveOn: true, liveData: { waveM: 2 } }, 10), []);
+  const { gale } = await import('../public/traffic-ext/ferries.js'); assert.equal(gale(W), true); assert.equal(gale({ liveOn: true, liveData: { waveM: 1, windSpeedMs: 6 } }), false);
+  const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_sea]); console.log('sea alert OK'); }

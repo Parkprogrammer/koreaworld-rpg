@@ -39,8 +39,15 @@ const TEMP_RANGE = {
   river: [2.5, 25.0],
 };
 
-export function estimateWaterTempC({ lat = 37.56, lon = 126.98, month = 7, isHanRiver = false, kind = '' } = {}) {
+// 강, 호수는 그 자리 평년 기온을 쓸 수 있으면 그쪽(airMean: 보름 전 평년 하루 평균, 민물 수온은 기온을 2주쯤 늦게 따라감):
+//   수온 = 0.9 x airMean + 2, 1도 아래로 안 내려감, 얼음(iced) 밑은 0.5도. 서울 8월 약 25, 1월 약 1~2, 춘천은 더 찬 쪽(추정)
+export const RIVER_K = .9, RIVER_B = 2, RIVER_LAG_D = 15;
+// 바다는 실황 바다 수온(sst, Open-Meteo Marine, 플레이어 자리 격자)이 있으면 그 값(estimated: false)
+export function estimateWaterTempC({ lat = 37.56, lon = 126.98, month = 7, isHanRiver = false, kind = '', airMean = NaN, iced = false, sst = NaN } = {}) {
   const body = classifyWaterBody({ lat, lon, isHanRiver, kind });
+  if (body !== 'river' && Number.isFinite(sst)) return { body, month, tempC: Math.round(sst * 10) / 10, estimated: false };
+  if (body === 'river' && iced) return { body, month, tempC: .5, estimated: true };
+  if (body === 'river' && Number.isFinite(airMean)) return { body, month, tempC: Math.round(Mx(1, RIVER_K * airMean + RIVER_B) * 10) / 10, estimated: true };
   const [loT, hiT] = TEMP_RANGE[body] || TEMP_RANGE.river;
   const m = Number.isFinite(month) ? (((Math.floor(month) - 1) % 12) + 12) % 12 + 1 : 7;
   // 한국 연안,하천 최저 수온은 2월, 최고 수온은 8월 부근
@@ -127,7 +134,8 @@ export function createSwim({ G, toast, THREE }) {
     const O = G.origin || G.manifest?.origin;
     const lat = O ? O.lat - z / O.kz : 37.5665, lon = O ? O.lon + x / O.kx : 126.978;
     const month = G.season?.month || (new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1);
-    return estimateWaterTempC({ lat, lon, month, isHanRiver: han });
+    const W = G.weather ?? globalThis.__game?.weather, nd = W?.normalDays?.(Date.now() - RIVER_LAG_D * 864e5, 1, lat, lon)?.[0];
+    return estimateWaterTempC({ lat, lon, month, isHanRiver: han, airMean: nd ? (nd.lo + nd.hi) / 2 + (W.anomAvg?.(RIVER_LAG_D) || 0) : NaN, /* 평년 날씨면 그동안 치우침 평균도 */ iced: !han && W?.lakeIce >= .3, sst: W?.liveData?.live && typeof W.liveData.sst === 'number' ? W.liveData.sst : NaN });
   };
   const stop = () => { on = false; climb = null; st.swimP = null; st.camFloor = undefined; };
   const dispose = () => {

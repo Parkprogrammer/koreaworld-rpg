@@ -6,10 +6,10 @@ import { wetSpeed } from '../public/traffic-ext/regional.js';
 assert.equal(wetSpeed('rain'), 0.8); assert.equal(wetSpeed('snow'), 0.8);
 for (const m of ['clear', 'haze', 'wind', undefined]) assert.equal(wetSpeed(m), 1, String(m));
 const src = fs.readFileSync('src/traffic/index.js', 'utf8');
-assert.match(src, /wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, W\?\.liveOn \? W\.liveData : null\) : 1;/);
+assert.match(src, /wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, W\?\.climRoad \|\| \(W\?\.liveOn \? W\.liveData : null\), !!W\?\.foggy\) : 1;/);
 // 50/100: 실황 가시거리 100 m 이내(안개, 폭우, 폭설) 또는 눈 20 mm 이상 쌓임. 실황 아닌 날씨(권능으로 바꾼 하늘)에는 안 씀
 assert.equal(wetSpeed('haze', { visM: 80 }), 0.5); assert.equal(wetSpeed('rain', { visM: 60, snowDepthM: null }), 0.5);
-assert.equal(wetSpeed('haze', { visM: 900 }), 1); assert.equal(wetSpeed('rain', { visM: 3000 }), 0.8);
+assert.equal(wetSpeed('haze', { visM: 900 }), 0.96); /* 1 km 아래 안개는 4% (fogSpeed) */ assert.equal(wetSpeed('rain', { visM: 3000 }), 0.8);
 assert.equal(wetSpeed('snow', { visM: 2000, snowDepthM: 0.03 }), 0.5); assert.equal(wetSpeed('snow', { visM: 2000, snowDepthM: 0.01 }), 0.8);
 assert.equal(wetSpeed('clear', { visM: null, snowDepthM: 0.05 }), 1, 'old snow on a clear day: not the snowfall rule');
 assert.equal(wetSpeed('snow', null), 0.8);
@@ -25,3 +25,8 @@ assert.equal(wetSpeed('clear', { dryH: 4, tempLive: -5 }), 1, '오래전 비는 
 assert.equal(wetSpeed('clear', { dryH: null, tempLive: -10 }), 1, '마른 추위');
 assert.equal(wetSpeed('clear', { dryH: 0.5 }), 0.8, '기온 모르면 젖은 길만');
 console.log('[PASS] wet and snowy roads: 20/100 slower, fog under 100 m and deep snow 50/100');
+// 안개(fogSpeed, 김솔람 임성한 2017): 가시거리 100 m 아래 법정 50/100, 100~200 m 0.9, 200~1,000 m 0.96, 1 km 넘으면 그대로, 가시거리 모르는 짙은 안개 0.9
+{ const R = await import('../public/traffic-ext/regional.js');
+  assert.equal(R.wetSpeed('haze', { visM: 80 }), .5); assert.equal(R.wetSpeed('haze', { visM: 150 }), .9); assert.equal(R.wetSpeed('haze', { visM: 600 }), .96); assert.equal(R.wetSpeed('haze', { visM: 5000 }), 1);
+  assert.equal(R.wetSpeed('haze', null, true), .9); assert.equal(R.wetSpeed('haze', null, false), 1); assert.equal(R.wetSpeed('rain', { visM: 600 }), .8); assert.equal(R.wetSpeed('clear', {}, true), .9);
+  console.log('fog speed OK'); }

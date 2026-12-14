@@ -1,5 +1,5 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
-import { lunarPhase, suneungNow } from '../lib/kr-holidays.js';
+import { lunarPhase, suneungNow, summerPeak } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
@@ -550,7 +550,7 @@ export const TAXI_WX = { rain: { d: [0.938, 0.914], s: [0.979, 0.959] }, heat: {
 export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wd === 0 || wd === 6 ? 1 : 0, o = { d: 1, s: 1 }, L = W?.liveData;
   if (W?.mode === 'rain') { o.d = TAXI_WX.rain.d[i]; o.s = TAXI_WX.rain.s[i]; }
-  if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
+  if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
   return o;
 }
 // gap to the next fare: 40 to 90 s, with boost b (0 to 1) down to 6 to 14 s; d: the weather's fare factor (taxiWx)
@@ -680,16 +680,25 @@ export const WET_SPEED = { rain: 0.8, snow: 0.8 };
 // 마르는 데 걸리는 시간 자료 없음). 노면 결빙: 그 비가 ICE_AFTER_H 안에 내렸고 지금 실제 기온(tempLive)이 0도 이하면 젖은 길이 언다고 보고
 // 50/100(추정: 노면 온도 자료 없음, 기온으로 대신). 쌓인 눈은 내리는 중일 때만(도로는 제설하므로 맑은 날 들판 적설은 안 씀)
 export const HARD_SPEED = { k: 0.5, visM: 100, snowM: 0.02 }, WET_AFTER_H = 1, ICE_AFTER_H = 3;
-export const wetSpeed = (mode, live = null) => {
+// 안개: 법정 50/100(가시거리 100 m 이내) 밖에서도 운전자는 스스로 줄임. 자유로 안개일 측정(김솔람, 임성한 2017, 한국ITS학회논문지
+//   16권 4호): 가시거리 500~1,000 m 약 4%, 100~200 m 5~15% 감속. FOG_SPEED [가시거리 m, 배율]; 가시거리를 모르는 짙은 안개(평년 날씨 새벽 안개,
+//   실황 코드 45, 48에 가시거리 없음)는 100~200 m 값(추정)
+export const FOG_SPEED = [[200, .9], [1000, .96]], FOG_UNKNOWN = .9;
+export const fogSpeed = (visM, foggy = false) => { if (visM != null) { for (const [v, k] of FOG_SPEED) if (visM < v) return k; return 1; } return foggy ? FOG_UNKNOWN : 1; };
+export const wetSpeed = (mode, live = null, foggy = false) => {
   if (live && (live.visM != null && live.visM < HARD_SPEED.visM || mode === 'snow' && live.snowDepthM >= HARD_SPEED.snowM)) return HARD_SPEED.k;
   const dh = live?.dryH, rained = dh != null && dh >= 0;
   if (rained && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= 0) return HARD_SPEED.k;
-  return WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1);
+  return Math.min(WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1), fogSpeed(live?.visM ?? null, foggy));
 };
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
 export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
 export const snowRoads = (wd = weekday(), mode = globalThis.__game?.weather?.mode) => mode !== 'snow' ? 1 : wd === 0 || wd === 6 ? SNOW_ROADS.we : SNOW_ROADS.wd;
+// 여름 휴가 절정(kr-holidays summerPeak 7/25~8/10) 시내 교통량: 서울시 2018 주간 교통량(만 대) 6월 평균 307에서 8월 1주 286, 2주 292로
+//   줄어든 비의 평균 약 0.94(내손안에서울 2019-07-25). 지방 도시도 같은 비(단순화). __game.weekday로 요일을 정한 점검에서는 __game.summer가 있을 때만
+export const SUMMER_ROADS = 0.94;
+export const summerRoads = (now = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.summer : summerPeak(now)) ? SUMMER_ROADS : 1;
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };

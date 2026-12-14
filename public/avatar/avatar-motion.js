@@ -186,7 +186,16 @@ export function createMotion(THREE, opt = {}) {
     if (!left || !right || !el || !er || !wl || !wr) return;
     const arm = ins.rainArm ||= {start:V3(), dir:V3(), bend:V3(), hand:new THREE.Quaternion()};
     const { start, dir, bend, hand } = arm;
+    // Solve in an unstretched rig. Body width scales X and Z together, but
+    // world-space rotations through a nonuniform parent skew the wrist.
+    const root = ins.w, width = root.scale.x, ratio = root.scale.y / width;
     const goal = _tg.set(canopy.x, canopy.y - .77, canopy.z);
+    if (ratio !== 1) {
+      root.getWorldPosition(_p1);
+      goal.x = _p1.x + (goal.x - _p1.x) * ratio;
+      goal.z = _p1.z + (goal.z - _p1.z) * ratio;
+      root.scale.x = root.scale.z = root.scale.y;
+    }
     const useLeft = left.getWorldPosition(_p1).distanceToSquared(goal) < right.getWorldPosition(_p2).distanceToSquared(goal);
     const upper = useLeft ? left : right, elbow = useLeft ? el : er, wrist = useLeft ? wl : wr;
     // Wrist bind axes in both avatar rigs: +Y toward the knuckles, -Z
@@ -209,14 +218,15 @@ export function createMotion(THREE, opt = {}) {
     // proximal to the metacarpal heads (147 to 152 mm on the middle ray).
     upper.getWorldPosition(start);
     const reach = Mn(1, Mx(0, (Ma(_p1.subVectors(goal,start).dot(_Rt)) - .30) * 5));
-    dir.copy(_Rt).multiplyScalar(s*(.78 + reach*.21)).addScaledVector(_Fw,.626 - reach*.55).normalize();
+    if (canopy.solo) dir.copy(_Fw).multiplyScalar(.96).addScaledVector(_Rt,s*.28);
+    else dir.copy(_Rt).multiplyScalar(s*(.78 + reach*.21)).addScaledVector(_Fw,.626 - reach*.55).normalize();
     bend.copy(_Up).multiplyScalar(s);
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
     wrist.getWorldScale(_p1);
     goal.sub(_p2.set(0,.123*_p1.y,-.029*_p1.z).applyQuaternion(hand));
     const hi = elbow.getWorldPosition(_p1).distanceTo(start), lo = wrist.getWorldPosition(_p2).distanceTo(_p1);
     const d = dir.subVectors(goal,start).length();
-    if (d < .001) return;
+    if (d < .001) { root.scale.x = root.scale.z = width; return; }
     dir.multiplyScalar(1 / d);
     const along = Mn(hi, Mx(-hi, (hi * hi - lo * lo + d * d) / (2 * d)));
     bend.copy(_Fw).multiplyScalar(-.6).sub(_Up);
@@ -231,6 +241,7 @@ export function createMotion(THREE, opt = {}) {
       saved.copy(b.quaternion);
       aimHand(b,b.children[0],wrist.localToWorld(_tg.copy(point)),canopy.weight);
     }
+    root.scale.x = root.scale.z = width;
   }
 
   function overlay(ins, citizen) {
@@ -289,8 +300,9 @@ export function createMotion(THREE, opt = {}) {
       _ax.crossVectors(_d, _tg); if (_ax.lengthSq() < 1e-4) _ax.crossVectors(_d, _Up);
       if (_ax.lengthSq() > 1e-6) rotW(l, _ax.normalize(), Mn(e, _d.angleTo(_tg)));
     });
-    if (citizen?.sharedCanopy) holdUmbrella(ins,citizen.sharedCanopy);
-    if (!citizen?.sharedCanopy && mo.fid?.k === 'phone' && wL && mo.idleW > .05) {
+    const canopy = citizen?.sharedCanopy || citizen?.soloCanopy;
+    if (canopy) holdUmbrella(ins,canopy);
+    if (!canopy && mo.fid?.k === 'phone' && wL && mo.idleW > .05) {
       const t = mo.fid.t, lift = sm(t * 4) * sm((FIDS.phone[0] - t) * 4) * mo.idleW;
       if (lift > .01) {
         const phone = ins.phone ||= makePhone(THREE, ins.w);
@@ -342,7 +354,7 @@ export function createMotion(THREE, opt = {}) {
         }
       }
     }
-    if (!citizen?.sharedCanopy && mo.fid?.k === 'sleeve' && wL && wR) {
+    if (!canopy && mo.fid?.k === 'sleeve' && wL && wR) {
       const t = mo.fid.t, weight = sm(t / .45) * sm((FIDS.sleeve[0] - t) / .5) * mo.idleW;
       // Approximate sleeve radius plus pad thickness in rig metres. Hold the
       // palm flat and intersect the finger reach sphere with the cuff line.

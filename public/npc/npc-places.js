@@ -21,7 +21,7 @@ export const breathK = t => !(t < BREATH[0]) ? 0 : min(1, (BREATH[0] - t) / (BRE
 // 한여름 맑은 한낮 양산 (data/npc/places.json k.psol, 추정): 체감온도(weather.feelsC, 없으면 기온) t도 이상, 게임 시각 h 안, 비, 눈, 안개 아니고 구름 적음
 // 비 올 때 우산 쓴 사람 몫(%): 실황 강수량이 적으면 덜 쓴다 (이슬비 0.3 mm/h 아래 55%, 1 mm/h 아래 80%, 그 위 다, 추정). 실황이 아니면 다
 export function umbShare(W = globalThis.__game?.weather) {
-  const mm = W?.liveOn && W.mode === 'rain' ? W.liveData?.precipMm : null;
+  const mm = (W?.liveOn || W?.climOn) && W.mode === 'rain' ? W.liveData?.precipMm : null; /* 평년 날씨면 climRainMm(추정) */
   return typeof mm !== 'number' ? 100 : mm < .3 ? 55 : mm < 1 ? 80 : 100;
 }
 // 눈사람 놀이: 눈이 오는 중이거나, 실황으로 눈이 3 cm 넘게 쌓여 있으면(weather.snowCover 1, 그친 뒤 맑은 날도) 운동장에서 (추정: 뭉칠 만한 눈 깊이)
@@ -101,6 +101,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   };
   const seats = new Map(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let pr = null;
+  const grips = [];
   const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
   const sg = new Map(), NO = [], sgP = []; // sgP: 칸 배열 재사용(프레임마다 새 배열을 만들지 않게)
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
@@ -121,8 +122,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), n);
       m.count = 0; m.frustumCulled = false; m.castShadow = true; m.setColorAt(0, col.setHex(0xffffff)); scene.add(m); return m;
     };
-    // 우산: 꼭짓점이 위인 덮개(원뿔대) + 손잡이 대 (원점 = 덮개 꼭대기)
-    const u = mk(merge([[new C(.03, .56, .2, 10, 1, true), 0, -.1, 0, 1], [new C(.012, .012, .82, 5), 0, -.41, 0, .15]]), 96);
+    // Baked panel mesh. Use the same slot and transform for the shaft and grasp.
+    const {p,c,i} = K.umbrellaMesh, cloth = new THREE.BufferGeometry();
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(p,3));
+    cloth.setAttribute('color', new THREE.Float32BufferAttribute(c.flatMap(v=>[v/100,v/100,v/100]),3));
+    cloth.setIndex(i); cloth.scale(.001,.001,.001); cloth.computeVertexNormals();
+    const u = mk(cloth,96);
     u.material.side = THREE.DoubleSide;
     // 강아지: 몸통, 머리, 주둥이, 귀 대신 꼬리, 다리 4개 (원점 = 발바닥 가운데, +z 앞)
     const L = .17, d = mk(merge([[new B(.17, .15, .4), 0, .27, 0, 1], [new B(.14, .14, .15), 0, .38, .24, 1], [new B(.08, .07, .09), 0, .35, .34, .8], [new B(.03, .03, .14), 0, .34, -.24, 1],
@@ -178,7 +183,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       if (zone === 'park' && inW(h, K.park) && u < K.parkAr) return ar[7 + g];
       return null;
     },
-    ex(px, pz, h, rain, we) {
+    ex(px, pz, h, rain, we, low = false) {
       // 눈 오는 중이나 폭염, 한파 체감(stayIn): 거리 공연, 벤치 어르신 모임은 쉼. 눈 놀이 날(snowPlay: 눈 오거나 3 cm 넘게 쌓임): 운동장은 축구 대신 눈사람
       const aG = airGrade(), out = [], stayIn = wx() === 'snow' || harshTemp() || aG >= 3, sPlay = snowPlay(wx()), hT = harshTemp() || aG >= 2; /* 폭염, 한파 체감, 미세먼지에도 공연, 모임, 축구 쉼 */
       // 거리 공연: 저녁(주말은 오후부터), 비 오지 않을 때. 공연자는 손짓(wv), 관객은 반원으로 서서 보고 일부는 휴대폰으로 찍는다.
@@ -186,10 +191,15 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const bkCold = (globalThis.__game?.weather?.feelsC ?? 99) < 0, bkN = bkCold ? Math.ceil(K.buskN / 2) : K.buskN;
       if (!rain && !stayIn && inW(h, we ? K.buskWe : K.busk)) for (const [la, lo, yw] of P.bk) {
         const bx = toX(lo), bz = toZ(la); if (hypot(bx - px, bz - pz) > 160) continue;
-        const id = 'bk:' + la; if (bkCold && !we) continue; out.push({ i: id, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
-        for (let k = 0; k < bkN; k++) {
+        const id = 'bk:' + la; if (bkCold && !we) continue;
+        const count = low ? min(4, bkN) : bkN;
+        const stage = { id, sin: sin(yw), cos: cos(yw), fans: [], count };
+        out.push({ i: id, stage, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
+        // Keep both ends of the same arc, with the same IDs, on smaller devices.
+        for (let j = 0; j < count; j++) {
+          const k = Math.round(j * (bkN - 1) / (count - 1 || 1));
           const q = hs(id + k), a = yw + (k / (bkN - 1 || 1) - .5) * 2.3, r = 3.4 + (q % 9) * .12, x = bx + sin(a) * r, z = bz + cos(a) * r;
-          out.push({ i: id + ':' + k, a: ar[[0, 1, 2, 3, 3, 2, 5, 7][q % 8]], x, z, y: atan2(bx - x, bz - z), ac: 'social_chat', ph: q % 3 === 0 });
+          out.push({ i: id + ':' + k, stage, a: ar[[0, 1, 2, 3, 3, 2, 5, 7][q % 8]], x, z, y: atan2(bx - x, bz - z), ac: 'social_chat', ph: q % 3 === 0 });
         }
       }
       // 설날, 추석 당일(lunarPhase 2)은 노점 상인과 전통시장 흥정 장면 없음 (대부분 당일 문을 닫음, 추정; 가게 셔터 lib/shop-hours.js openDay.lunar와 같은 날)
@@ -250,7 +260,8 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       });
       // 시장 흥정: 9시~19시 반, 시장 앞 보도에 상인(일하는 사람, 할머니)과 손님이 마주 서서 손짓한다. 2~4쌍, 비 오면 1쌍.
       // 설날, 추석 앞 사흘(lunarEve)은 제수 장보기로 두 쌍 더 (비 와도 2쌍, 추정)
-      const mkEve = lunarEve(+now()) ? 2 : 0;
+      // 그 동네 김장 적기(weather.kimjang().on: 평년 하루 평균 5도 아래로 내려간 날부터 14일, 추정)엔 배추, 무, 고춧가루 장보기로 한 쌍 더
+      const mkEve = lunarEve(+now()) ? 2 : globalThis.__game?.weather?.kimjang?.()?.on ? 1 : 0;
       if (!lunarOff && inW(h, [K.mkH])) around(SG.mk, px, pz, K.mkR, p => {
         const id = 'mk:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id), n = (rain ? 1 : 2 + q % 3) + mkEve;
         grp(out, id, p, n * 2, (k, u) => { const j = k >> 1, sx = (j - (n - 1) / 2) * 2.6, v = k & 1; return v ? [[1, 8, 7, 3, 1][u % 5], sx, -.75, 0, { ac: 'errand_shop', wv: u % 3 ? 1e9 : 0 }] : [[4, 8, 4, 7][u % 4], sx, .25, PI, { ac: 'work_focus', wv: u % 2 ? 1e9 : 0 }]; });
@@ -355,8 +366,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       }
       const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
       const bK = breathK(globalThis.__game?.weather?.liveData?.tempC), bT = performance.now() / 1e3; pr.br.material.uniforms.uK.value = bK;
+      let lastHolder;
       const gear = rain || ps || sn || bK > 0 || K.mask > 0;
       for (const a of all || []) {
+        a.soloCanopy = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
         if (!gear && a.activity !== 'dog_walk' && !a._cid?.startsWith('dl:') &&
@@ -380,8 +393,19 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           if (shared) {
             const span = 1 + .55 * shared.weight;
             m4.makeScale(span,1,span).setPosition(shared.x,shared.y,shared.z);
-          } else m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12);
+          } else {
+            const grip = grips[nu] ||= {weight:1, solo:true};
+            const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
+            const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
+            grip.x = a.x + cy * side + sy * forward;
+            grip.z = a.z - sy * side + cy * forward;
+            grip.y = (a._gy ?? a.y) + (a.hM || 1.6) * (a.sit ? .72 : 1) + .39 + beat[1];
+            m4.makeRotationY(a.yaw).setPosition(grip.x,grip.y,grip.z);
+            a.soloCanopy = grip;
+            lastHolder = a;
+          }
           // Keep the shared umbrella visible even when the instance pool is full.
+          if (nu === 96 && lastHolder) lastHolder.soloCanopy = null;
           const slot = nu < 96 ? nu++ : 95;
           pr.u.setMatrixAt(slot, m4);
           pr.u.setColorAt(slot, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));

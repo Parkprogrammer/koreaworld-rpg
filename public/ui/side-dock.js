@@ -56,6 +56,7 @@ body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}
 body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
 /* 낮은 가로 화면에서는 알림을 양쪽 조작부 사이, 탑승 버튼 아래의 첫 안내 자리로 보낸다. */
 @media(min-width:740px) and (max-height:420px){
+  body.mb-land:has(#npc-life-btn):has(#hud.xp) #toast,
   body.mb-land:has(#npc-life-btn):not(:has(#hud.xp)) :is(#toast,.nw-here){
     top:auto!important;bottom:calc(4px + var(--mb-b,0px))!important;left:calc(144px + var(--mb-l,0px))!important;
     max-width:min(420px,calc(100vw - 426px - var(--mb-l,0px) - var(--mb-r,0px)))!important;

@@ -14,3 +14,6 @@ export const SWING_CUT = 10;
 export const daySwing = (lo, hi, cut = SWING_CUT) => Number.isFinite(lo) && Number.isFinite(hi) && hi - lo >= cut ? Math.round(hi - lo) : 0;
 // WMO 날씨 코드가 눈인가 (71~77 눈, 85~86 소낙눈)
 export const snowCode = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
+// 맑은 날 낮 최고 자외선 지수(추정): 그날 남중 고도의 태양 천정각 코사인 mu로 UVI = 12.5 x mu^2.42 (Madronich 2007 맑은 하늘 어림, 오존 평균).
+// 적위는 23.44 x sin(2pi(날-81)/365) 어림. 서울 6월 약 11, 12월 약 2. 구름 낀 날은 더 낮다
+export const uvClear = (lat = 37.57, t = Date.now()) => { const k = new Date(t + 9 * 36e5), doy = (Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5 + 1, dec = 23.44 * Math.sin(2 * Math.PI * (doy - 81) / 365), mu = Math.cos(Math.abs(lat - dec) * Math.PI / 180); return Math.round(12.5 * Math.max(0, mu) ** 2.42 * 10) / 10; };

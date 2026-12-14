@@ -48,3 +48,8 @@ console.log('feels-heat OK');
     assert.match(rd('../public/phone/feed.js'), /\(dd === '1224' \|\| dd === '1225'\) && 'xmas', \(dd === '1231' \|\| dd === '0101'\) && 'ny'/); }
   console.log('feels-heat phone OK');
 }
+// 평년보다 5도 넘게 다르면 시민 글(anomUp, anomDn)
+{ const fs3 = (await import('node:fs')).default, F = JSON.parse(fs3.readFileSync('public/data/phone-feed.json', 'utf8')).sz; assert.ok(F.anomUp?.length >= 2 && F.anomDn?.length >= 2);
+  assert.match(fs3.readFileSync('public/phone/feed.js', 'utf8'), /\(W\?\.liveOn \|\| W\?\.climOn\) && W\.anomC >= 5 && 'anomUp', \(W\?\.liveOn \|\| W\?\.climOn\) && W\.anomC <= -5 && 'anomDn'/); console.log('anom feed OK'); }
+// 여름 휴가 절정 시민 글(summerPk)
+{ const fs4 = (await import('node:fs')).default; assert.ok(JSON.parse(fs4.readFileSync('public/data/phone-feed.json', 'utf8')).sz.summerPk?.length >= 2); assert.match(fs4.readFileSync('public/phone/feed.js', 'utf8'), /HO\?\.summerPeak\?\.\(now\) && 'summerPk'/); console.log('summer feed OK'); }
