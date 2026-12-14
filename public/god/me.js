@@ -26,6 +26,21 @@ const LINES = {
   A: [['도와드릴 일 없어요?', '좋은 하루 보내세요'], ['내 갈 길 가요', '할 말은 해야죠']],
   N: [['괜찮겠죠? 좀 걱정돼요', '오늘 별일 없어야 할 텐데'], ['뭐 어떻게든 되겠죠', '천천히 해도 괜찮아요']],
 };
+const CORR_LINES = {
+  rain: {
+    shelter: '비 오네요, 얼른 지하철이나 실내로 들어가야겠어요',
+    cafe: '비 오는 날엔 근처 카페에서 잠깐 쉬어요',
+    walk: '이 정도 비는 우산 쓰고 걸을 만해요',
+  },
+  social: {
+    talk: '반가워요! 이 동네 자주 오세요?',
+    quiet: '조용히 산책하는 시간이 제일 편해요',
+  },
+  spend: {
+    generous: '동네 가게에 들러서 뭐라도 하나 나누고 싶어요',
+    frugal: '오늘 지출은 꼭 필요한 것만 챙기려고요',
+  },
+};
 const ME_LINE = '나는 당신의 성격을 닮은 분신이에요';
 const AGE = [24, 35, 45, 55, 66];
 
@@ -61,6 +76,8 @@ const CSS = `#god-me{position:fixed;inset:0;z-index:60;display:grid;place-items:
 #god-me .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}#god-me button{all:unset;cursor:pointer;padding:8px 12px;border-radius:10px;background:#ffffff14;color:#f8fafc;font-weight:700;font-size:12.5px}
 #god-me button:hover{background:#ffffff26}#god-me button.y{background:#7c3aed}#god-me button.y:hover{background:#8b5cf6}#god-me label{display:flex;gap:6px;align-items:center;font-size:12px;color:#94a3b8;cursor:pointer}
 #god-me .qz{display:grid;gap:6px}#god-me .qz[hidden]{display:none}#god-me .qi{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:12px}#god-me .qi div{display:flex;gap:3px}#god-me .qi button{padding:3px 8px;font-size:11.5px}#god-me .qi button.on{background:#7c3aed}
+#god-me .al{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:12px;color:#cbd5e1;margin-top:4px}
+#god-me .pre{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#090d14;border:1px solid #ffffff1a;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbd5e1;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word}#god-me .pre[hidden]{display:none}
 #god-me-peek,#god-q{position:fixed;right:14px;top:calc(46% + 120px);z-index:45;width:min(272px,42vw);padding:9px 11px 8px;border-radius:12px;background:linear-gradient(165deg,#221a35e8,#0e131ceb);border:1px solid #fbbf2444;color:#e5e7eb;font:500 12px/1.45 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s;overflow:hidden}
 #god-q{top:46%;transform:translateY(-50%);border-color:#c4b5fd2b}#god-me-peek.on,#god-q.on{opacity:1}#god-me-peek small,#god-q small{color:#fbbf24;font-weight:800;font-size:10.5px}#god-me-peek b{color:#fff}#god-me-peek p{margin:2px 0 0;color:#94a3b8;font-size:11px}
 #god-q p{margin:4px 0 6px;color:#f1f5f9;font-size:12.5px}#god-q .c{display:flex;gap:4px}#god-q button,#god-me-peek button{all:unset;cursor:pointer;padding:3px 0;flex:1;text-align:center;border-radius:7px;background:#ffffff14;color:#fff;font-weight:800;font-size:11.5px}
@@ -195,10 +212,11 @@ export function phoneRender(ui) {
 /** 나의 성격 리포트 창 */
 export async function report() {
   style(); D.getElementById('god-me')?.remove();
-  const { est, log, nItems, nSjt } = await stats(), g = god(), b = B(), demo = b.demo ||= {};
+  const { est, log, nItems, nSjt } = await stats(), g = god(), b = B(), demo = b.demo ||= {}, corr = b.corr ||= {};
   const band = demo.band ?? 1, pr = P ? predict(P, est, { band, alone: demo.alone, sx: demo.sx }) : null;
   const tw = g.s.m, traces = Object.values(g.s.t || {}).sort((x, y) => (x[0] < y[0] ? 1 : -1)).slice(0, 5);
   const relAll = est.rel.reduce((a, v) => a + v, 0) / 5, hrs = log?.hours || 0;
+  const sciOn = !!g.s.sci;
   const el = D.createElement('div'); el.id = 'god-me'; el.setAttribute('role', 'dialog');
   const trait = (k, i) => {
     const p = est.pct[i], lo = est.lo[i], hi = est.hi[i], t = TR[k];
@@ -207,6 +225,7 @@ export async function report() {
   };
   const row = (name, v, f, unit = '') => `<span>${esc(name)}</span><b>${f(v.m)}${unit} <small>(${f(v.lo)}~${f(v.hi)}${unit}, <span>같은 조건 평균</span> ${f(v.base)}${unit})</small></b>`;
   const pc = x => Math.round(x * 100), f1 = x => x.toFixed(1);
+  const optSel = (key, cur, opts) => `<select data-c="${key}">${opts.map(([v, t]) => `<option value="${v}" ${(cur || 'auto') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
   el.innerHTML = `<div class="pn"><h3>🪞 나의 성격 리포트</h3><div class="sb">성격 5요인 모형 추정 (진단이나 심리 검사가 아닙니다)</div>`
     + `<div class="ev"><span><span>문항</span> <b>${nItems}</b>/${b.full ? 50 : 20}</span><span><span>장면 선택</span> <b>${nSjt}</b></span><span><span>플레이 기록</span> <b>${hrs.toFixed(1)}</b><span>시간</span>${hrs < 1 / 3 ? ' <span>(20분 뒤부터 반영)</span>' : ''}</span><span><span>추정 확신도</span> <b>${Math.round(relAll * 100)}%</b></span></div>`
     + `<h4>성격 5요인 (백분위, 흰 막대가 추정값, 색 띠가 80% 구간)</h4>${T5.map(trait).join('')}`
@@ -218,9 +237,18 @@ export async function report() {
       + `<select data-d="sx"><option value="">성별 선택 안 함</option><option value="0" ${demo.sx === 0 ? 'selected' : ''}>남</option><option value="1" ${demo.sx === 1 ? 'selected' : ''}>여</option></select>`
       + `<label><input type="checkbox" data-d="alone" ${demo.alone ? 'checked' : ''}> <span>혼자 산다</span></label></div>`
       + `<div class="pr">${row('삶의 만족 (0~10)', pr.ls, f1)}${row('외로움을 자주 느낄 확률', pr.lonely, pc, '%')}${row('사회적 고립 확률', pr.iso, pc, '%')}${row('스트레스를 많이 느낄 확률', pr.stress, pc, '%')}${row('대부분의 사람을 믿을 확률', pr.trust, pc, '%')}</div>` : '')
+    + `<h4>분신 NPC 행동 교정 (내 분신이 정말 나다운가?)</h4>`
+    + `<div class="al">`
+    + `<span>비 오는 날 행동</span>${optSel('rain', corr.rain, [['auto', '자동 (성격 추정)'], ['shelter', '지하철이나 실내로 피하기'], ['cafe', '근처 카페 들르기'], ['walk', '우산 쓰고 그냥 걷기']])}`
+    + `<span>거리에서 마주칠 때</span>${optSel('social', corr.social, [['auto', '자동 (성격 추정)'], ['talk', '먼저 반갑게 말 걸기'], ['quiet', '눈인사만 하고 조용히 걷기']])}`
+    + `<span>동네 소비와 나눔</span>${optSel('spend', corr.spend, [['auto', '자동 (성격 추정)'], ['generous', '자주 들르고 나누기'], ['frugal', '계획적으로 아껴 쓰기']])}`
+    + `</div>`
     + (traces.length ? `<h4>당신이 남긴 흔적</h4><ul translate="no">${traces.map(t => `<li>${esc(t[1])}</li>`).join('')}</ul>` : '')
     + `<div class="bt"><button type="button" class="y" data-b="copy">${tw ? '🧍 분신을 지금 자리로 옮기기' : '🧍 나를 NPC로 복사하기'}</button>${tw ? '<button type="button" data-b="del">분신 지우기</button>' : ''}<button type="button" data-b="reset">기록 지우기</button><button type="button" data-b="x">닫기</button></div>`
     + `<div class="bt"><label><input type="checkbox" data-q ${g.s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 계속 받기</span></label></div>`
+    + `<h4>시민과학 연구 참여 (선택, 기본 꺼짐)</h4>`
+    + `<div class="bt" style="margin-top:4px"><label><input type="checkbox" data-sci ${sciOn ? 'checked' : ''}> <span>익명 플레이 행동 요약 기록 켜기 (개인식별정보 없음, 500m 단위 집계)</span></label></div>`
+    + (sciOn ? `<div class="bt" style="margin-top:6px"><button type="button" data-b="sciprev">🔍 <span>익명 요약 미리보기</span></button><button type="button" class="y" data-b="sciexp">📥 <span>익명 요약 JSON 내보내기</span></button></div><pre class="pre" hidden></pre>` : '')
     + `<div class="nt">방법: Mini-IPIP 20문항(Donnellan 외 2006, 공개 문항, 비공식 한국어 번역), 깃든 하루 장면 선택을 상황판단 문항으로 채점(Mussel 외 2018), 플레이 행동 지표(Yee 외 2011, Azucar 외 2018)를 베이즈 갱신으로 합칩니다. 행동 지표와 문항 규준은 가정치이며, 합성 플레이어 검증에서 장면 30번이면 실제 값과 상관 약 0.6, 문항 20개를 더하면 약 0.85입니다. 예측은 성격과 조건만 넣은 모형 추정이며 실제 삶을 예측하지 않습니다. 기록은 이 브라우저에만 남습니다.</div></div>`;
   D.body.appendChild(el);
   let open = true;
@@ -230,16 +258,45 @@ export async function report() {
   const kd = e => { if (e.code === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); close(); } };
   addEventListener('keydown', kd, true);
   const redo = () => { close(); report(); };
+  const makeSciPayload = async () => {
+    const mod = await import(U('god/playlog.js'));
+    return mod.buildPlayDataPayload({ est, demo, corr, optIn: !!g.s.sci, log });
+  };
   el.onclick = e => {
     if (e.target === el) return close();
     const bt = e.target.closest('[data-b]'), a = bt?.dataset.b; if (!a) return;
     if (a === 'copy') { close(); place(); } else if (a === 'del') { close(); removeTwin(); } else if (a === 'quiz') quiz(el.querySelector('.qz'), redo);
-    else if (a === 'reset') { if (bt.dataset.sure) { delete b.it; delete b.sjt; g.sv(); import(U('god/playlog.js')).then(m => m.reset()).finally(redo); } else { bt.dataset.sure = 1; bt.textContent = tr('한 번 더 누르면 지웁니다'); } }
+    else if (a === 'sciprev') {
+      const box = el.querySelector('.pre'); if (!box) return;
+      if (!box.hidden) { box.hidden = true; return; }
+      makeSciPayload().then(p => { box.textContent = JSON.stringify(p, null, 2); box.hidden = false; }).catch(() => {});
+    }
+    else if (a === 'sciexp') {
+      makeSciPayload().then(p => {
+        const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob), lk = D.createElement('a');
+        lk.href = url; lk.download = `koop-playdata-v1-${day()}.json`; lk.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+        flash('📥 익명 행동 요약 JSON을 저장했어요 (개인식별정보 없음)');
+      }).catch(() => {});
+    }
+    else if (a === 'reset') { if (bt.dataset.sure) { delete b.it; delete b.sjt; delete b.corr; g.sv(); import(U('god/playlog.js')).then(m => m.reset()).finally(redo); } else { bt.dataset.sure = 1; bt.textContent = tr('한 번 더 누르면 지웁니다'); } }
     else close();
   };
   el.onchange = e => {
     const t = e.target;
     if (t.matches('[data-q]')) { g.s.q = t.checked ? 1 : 0; g.sv(); return; }
+    if (t.matches('[data-sci]')) { g.s.sci = t.checked ? 1 : 0; g.sv(); redo(); return; }
+    const ck = t.dataset.c;
+    if (ck) {
+      const prev = corr[ck] || 'auto', next = t.value;
+      corr[ck] = next;
+      const hist = corr.history ||= [];
+      if (prev !== next) { hist.push([ck, prev, next, day()]); if (hist.length > 40) hist.splice(0, hist.length - 40); }
+      g.sv();
+      if (g.s.m) { g.s.m.corr = { rain: corr.rain || 'auto', social: corr.social || 'auto', spend: corr.spend || 'auto' }; g.sv(); dropTwin(); boot(); }
+      return;
+    }
     const d = t.dataset.d; if (!d) return;
     if (d === 'band') demo.band = +t.value; else if (d === 'sx') { if (t.value === '') delete demo.sx; else demo.sx = +t.value; } else if (d === 'alone') demo.alone = t.checked;
     // 나이와 성별을 알면 사전분포에 문헌의 나이, 성별 평균 이동을 쓴다 (psyche.json b5)
@@ -264,11 +321,15 @@ function quiz(box, done) {
 // ---- 나의 분신: 플레이어를 닮은 NPC 하나. 추정된 성격대로 걷고, 쉬고, 말을 건다 ----
 let tw = null, chk = 0;
 
-/** 지금 서 있는 자리에 분신을 둔다 (이미 있으면 옮긴다). 그때의 성격 추정값을 함께 저장한다 */
+/** 지금 서 있는 자리에 분신을 둔다 (이미 있으면 옮긴다). 그때의 성격 추정값과 행동 교정값을 함께 저장한다 */
 export async function place() {
   const g = G(), s = god().s; if (!g?.st?.pos) return;
-  const { est } = await stats();
-  s.m = { x: +g.st.pos.x.toFixed(1), z: +g.st.pos.z.toFixed(1), b5: est.mu.map(v => +v.toFixed(2)), d: day() }; god().sv();
+  const { est } = await stats(), corr = B().corr || {};
+  s.m = {
+    x: +g.st.pos.x.toFixed(1), z: +g.st.pos.z.toFixed(1), b5: est.mu.map(v => +v.toFixed(2)), d: day(),
+    corr: { rain: corr.rain || 'auto', social: corr.social || 'auto', spend: corr.spend || 'auto' },
+  };
+  god().sv();
   dropTwin(); boot();
   flash('🧍 나의 분신이 이 자리에 생겼어요. 당신의 성격대로 이 근처에서 지냅니다');
 }
@@ -311,25 +372,37 @@ async function dress() {
 export function boot() {
   const s = god().s.m, g = G(); if (!s || !g?.scene || !g.THREE) return;
   if (!tw) {
-    const THREE = g.THREE, b5 = s.b5 || [0, 0, 0, 0, 0], [O, C, E, , N] = b5;
+    const THREE = g.THREE, b5 = s.b5 || [0, 0, 0, 0, 0], [O, C, E, , N] = b5, corr = s.corr || B().corr || {};
     const top = T5.map((k, i) => [k, b5[i]]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
     const root = new THREE.Group(); root.name = 'me-twin';
     // 아바타를 받는 동안(또는 못 받으면) 잠깐 쓰는 간단한 몸. 아바타가 오면 바로 치운다
     const person = g.makePerson ? g.makePerson() : null;
     if (person) { person.visible = false; person.traverse(m => { if (m.isMesh) { m.castShadow = false; m.material = m.material.clone(); } }); root.add(person); }
     const label = sprite(THREE, `🧍 ${tr('나의 분신')}, ${tr(TR[top[0]][0])} ${tr(top[1] >= 0 ? '높음' : '낮음')}`, 'rgba(91,33,182,.85)', .0011); label.position.y = 2.25; root.add(label);
-    // 성격이 움직임에: 외향과 성실은 빠르게, 정서 민감은 오래 쉬고 가까이 머문다, 개방은 더 멀리, 외향은 말이 잦다.
-    // 걷는 속도 기준 1.3 m/s(Bohannon and Andrews 2011 성인 평균 1.34), 성격 차이는 모형 추정
-    const speed = Math.min(1.6, Math.max(.95, 1.3 + .12 * E + .08 * C - .06 * N)), rest = [Math.max(.8, 3 - E + .8 * N), Math.max(2.5, 8 - 1.5 * E + 1.5 * N)];
-    const range = Math.max(3, 6 + 2.5 * O - 1.2 * N), talk = Math.max(9e3, 22e3 - 7e3 * E), greet = Math.max(3, 6 + 2 * E);
-    tw = { root, person, av: null, look: null, label, bub: null, bubT: 0, b5, speed, rest, range, talk, greet, x: s.x, z: s.z, tx: s.x, tz: s.z, yaw: 0, phase: 0, wait: 1, last: 0, said: 0, near: false, s, raf: 0, sp: 0 };
+    // 성격과 플레이어 행동 교정이 움직임에 반영된다
+    let speed = Math.min(1.6, Math.max(.95, 1.3 + .12 * E + .08 * C - .06 * N));
+    const rest = [Math.max(.8, 3 - E + .8 * N), Math.max(2.5, 8 - 1.5 * E + 1.5 * N)];
+    let range = Math.max(3, 6 + 2.5 * O - 1.2 * N);
+    let talk = Math.max(9e3, 22e3 - 7e3 * E);
+    let greet = Math.max(3, 6 + 2 * E);
+    if (corr.social === 'talk') { talk = Math.max(7e3, talk * .7); greet = Math.min(10, greet + 2.5); }
+    else if (corr.social === 'quiet') { talk = Math.min(35e3, talk * 1.5); greet = Math.max(2.5, greet - 2); }
+    if (corr.rain === 'walk') range *= 1.15;
+    else if (corr.rain === 'shelter') speed = Math.min(1.65, speed + .08);
+    tw = { root, person, av: null, look: null, label, bub: null, bubT: 0, b5, corr, speed, rest, range, talk, greet, x: s.x, z: s.z, tx: s.x, tz: s.z, yaw: 0, phase: 0, wait: 1, last: 0, said: 0, near: false, s, raf: 0, sp: 0 };
     setTimeout(() => { if (tw?.person && !tw.av) tw.person.visible = true; }, 6e3);
   }
   if (!chk) chk = setInterval(watch, 1000);
   watch();
 }
-// 성격 점수 크기에 비례해 그 특성의 한마디를 고른다
+// 성격 점수 크기와 플레이어 교정 규칙, 날씨를 반영해 분신의 한마디를 고른다
 function line() {
+  const corr = tw?.corr || {}, wx = G()?.weather?.mode || '';
+  if ((wx === 'rain' || wx === 'snow') && corr.rain && CORR_LINES.rain[corr.rain]) return CORR_LINES.rain[corr.rain];
+  if (Math.random() < .35) {
+    if (corr.social && CORR_LINES.social[corr.social]) return CORR_LINES.social[corr.social];
+    if (corr.spend && CORR_LINES.spend[corr.spend]) return CORR_LINES.spend[corr.spend];
+  }
   const w = tw.b5.map(Math.abs), sum = w.reduce((a, v) => a + v, 0) + 1e-6; let r = Math.random() * sum, i = 0;
   while (i < 4 && (r -= w[i]) > 0) i++;
   const set = LINES[T5[i]][tw.b5[i] >= 0 ? 0 : 1]; return set[Math.random() * set.length | 0];

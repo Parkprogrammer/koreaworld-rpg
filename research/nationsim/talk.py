@@ -198,7 +198,7 @@ def agent_info(engine, regions, i: int) -> dict | None:
     f = min(1.0, max(0.0, (t_now - t0a) / max(t1a - t0a, 1e-6)))
     hx, hz, wx, wz = (float(v[i]) for v in (p.home_x, p.home_z, p.work_x, p.work_z))
     reg = int(p.region[i])
-    return {
+    out = {
         "id": i, "archetype": {"id": arch, "name": f"{ROLES[role_of_archetype(arch)]}/{VARIANTS[arch % N_VARIANTS]}",
                                "role": ROLES[role_of_archetype(arch)], "variant": VARIANTS[arch % N_VARIANTS]},
         "role": ROLES[int(p.role[i])], "age_band": {"band": age, "label": AGE_BANDS[age]},
@@ -214,5 +214,82 @@ def agent_info(engine, regions, i: int) -> dict | None:
                 "from": [float(s["fx"]), float(s["fz"])], "to": [float(s["tx"]), float(s["tz"])],
                 "x": float(s["fx"]) + (float(s["tx"]) - float(s["fx"])) * f,
                 "z": float(s["fz"]) + (float(s["tz"]) - float(s["fz"])) * f},
-        "game_s": t_now, "estimated": True,
+        "game_s": t_now, "estimated": bool(getattr(p, "estimated", True)),
     }
+    kp = _ko_persona_card(p.meta.get("ko_personas"), i)
+    if kp is not None:
+        out["ko_persona"] = kp
+    return out
+
+
+_KP_DICTS: dict[str, dict] = {}
+
+
+def _ko_persona_card(kp_meta: dict | None, i: int) -> dict | None:
+    """Lazy single-agent profile lookup from KO-Personas Parquet (computed only on conversation request)."""
+    if not kp_meta or "dir" not in kp_meta:
+        return None
+    try:
+        import json
+        from pathlib import Path
+        import duckdb
+
+        dpath = Path(kp_meta["dir"])
+        key = str(dpath)
+        dicts = _KP_DICTS.get(key)
+        if dicts is None:
+            dicts = json.loads((dpath / "dictionaries.json").read_text("utf8"))
+            _KP_DICTS[key] = dicts
+        aids = kp_meta.get("agent_ids")
+        aid = int(aids[i]) if aids is not None else int(i)
+        con = duckdb.connect()
+        row = con.execute(
+            f"""
+            SELECT c.age, c.sex, c.sido_id, c.sigungu_id, c.marital_id, c.edu_id,
+                   c.lfp_status, c.ksco7_id, c.ksic_id, c.surname_id, c.given_name_id,
+                   e.income_decile, e.housing_tenure, e.mpc,
+                   p.b5_O, p.b5_C, p.b5_E, p.b5_A, p.b5_N,
+                   p.speech_register_base, p.weather_shelter_elast, p.hobby_mask
+            FROM '{dpath / 'core_demographics.parquet'}' c
+            JOIN '{dpath / 'economy_finance.parquet'}' e USING (agent_id)
+            JOIN '{dpath / 'psyche_behavior.parquet'}' p USING (agent_id)
+            WHERE c.agent_id = {aid}
+            LIMIT 1
+            """
+        ).fetchone()
+        if not row:
+            return None
+        (age, sx, sido_id, sgg_id, mar_id, edu_id, lfp_id, k7_id, ksic_id,
+         sur_id, giv_id, inc_dec, ten_id, mpc, o, c_, e_, a_, n_, reg_id, w_el, hmask) = row
+        sur = dicts["surnames"][int(sur_id)] if int(sur_id) < len(dicts["surnames"]) else "김"
+        if sur == "기타":
+            sur = "김"
+        giv = dicts["given_names"][int(giv_id)] if int(giv_id) < len(dicts["given_names"]) else "민수"
+        hobbies = [dicts["hobby_tags_32bit"][b] for b in range(32) if int(hmask) & (1 << b)]
+        ksco_raw = dicts["ksco7"][int(k7_id)]
+        ksco = ksco_raw.split("_", 1)[1] if "_" in ksco_raw else ksco_raw
+        reg_raw = dicts["speech_register"][int(reg_id)]
+        reg_lbl = reg_raw.split("_", 1)[1] if "_" in reg_raw else reg_raw
+        return {
+            "agent_id": aid,
+            "name": f"{sur}{giv}",
+            "age": int(age),
+            "sex": dicts["sex"][int(sx)],
+            "province": dicts["provinces"][int(sido_id)],
+            "district": dicts["districts"][int(sgg_id)] if int(sgg_id) < len(dicts["districts"]) else "",
+            "marital": dicts["marital"][int(mar_id)],
+            "education": dicts["education"][int(edu_id)],
+            "lfp": dicts["lfp_status"][int(lfp_id)],
+            "ksco7": ksco,
+            "ksic16": dicts["ksic16_kr"][int(ksic_id)] if int(lfp_id) == 1 else "",
+            "income_decile": int(inc_dec),
+            "housing_tenure": dicts["housing_tenure"][int(ten_id)],
+            "mpc": round(float(mpc), 3),
+            "weather_shelter_elast": round(float(w_el), 3),
+            "speech_register": reg_lbl,
+            "hobbies": hobbies[:4],
+            "big5": [round(float(x), 2) for x in (o, c_, e_, a_, n_)],
+        }
+    except Exception:
+        return None
+
