@@ -75,7 +75,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
 { const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\);/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
@@ -89,3 +89,8 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
 // 11) 지역 가조율(SUN_ST): 제주 1월은 서울보다 훨씬 흐리고 강릉 1월은 더 맑음
 { const { sunPct, climSky } = await import('../public/app-ext/weather.js'); assert.ok(sunPct(0, 33.5, 126.53) < 30 && sunPct(0, 37.75, 128.89) > 57, [sunPct(0, 33.5, 126.53), sunPct(0, 37.75, 128.89)].join());
   const t = Date.UTC(2027, 0, 10, 3); assert.ok(climSky(t, 33.5, 126.53) > climSky(t, 37.75, 128.89) + 20); console.log('sun stations OK'); }
+// 12) 평년 날씨 기온 치우침(climAnom): 며칠씩 이어지고, 겨울이 여름보다 폭이 큼, 평균은 0 가까이
+{ const { climAnom } = await import('../public/app-ext/weather.js'); const D = 864e5, sd = (m0) => { let s = 0, s2 = 0, n = 0; for (let y = 2020; y < 2030; y++) for (let d = 0; d < 28; d++) { const v = climAnom(Date.UTC(y, m0, 1 + d, 3)); s += v; s2 += v * v; n++; } return [s / n, Math.sqrt(s2 / n - (s / n) ** 2)]; };
+  const [mj, sj] = sd(0), [ma, sa] = sd(7); assert.ok(Math.abs(mj) < 1 && Math.abs(ma) < .6, [mj, ma].join()); assert.ok(sj > sa * 1.6 && sj > 2 && sa > .9, [sj, sa].join());
+  const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(climAnom(t) - climAnom(t + D)) < 3, '하루 사이 급변 없음');
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\)/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
