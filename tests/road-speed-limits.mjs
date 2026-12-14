@@ -55,7 +55,7 @@ const km = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) km[e.c] 
 { const L = {}, K = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) L[e.c] = (L[e.c] || 0) + e.L / 1000; for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) K[a.edge.c] = (K[a.edge.c] || 0) + 1;
   const d = c => (K[c] || 0) / L[c], all = Object.values(KC).reduce((a, b) => a + b, 0), co = (KC.coach || 0) / all;
   console.log(`[info] cars per km: expressway ${d(0).toFixed(2)}, c3 ${d(3).toFixed(2)}, c4 ${d(4).toFixed(2)} (was 0.87, 0.16, 0.37); coaches ${(co * 100).toFixed(0)} % of expressway traffic (was 34)`);
-  assert.ok(d(0) > 1.5 && d(0) > 5 * d(4) && co < 0.25, 'the expressway carries the most cars per km, coaches a smaller share');
+  assert.ok(d(0) > 1.5 && d(0) > 5 * d(4) && co < 0.18, 'the expressway carries the most cars per km, coaches a smaller share (Gyeongbu 2015: buses 4.7 %)');
   const lorry = ['container', 'truck', 'kcar_box', 'mixer', 'dump'].reduce((a, k) => a + (KC[k] || 0), 0) / all; const pol = ((KC.police || 0) + (KC.ambulance || 0) + (KC.firetruck || 0)) / all; console.log(`[info] police and emergency ${(pol * 100).toFixed(0)} % of expressway traffic (was 16)`); assert.ok(pol < 0.1, 'few police cars and ambulances among expressway traffic');
   console.log(`[info] lorries ${(lorry * 100).toFixed(0)} % of expressway traffic, container rigs ${KC.container || 0} samples (was 13 %, none)`);
   assert.ok(lorry > 0.18 && KC.container > 0, 'long-haul lorries on the expressway (all roads: 25 % lorries)'); }
