@@ -8,12 +8,21 @@ import { DIALECTS, dialectFor } from '../public/npc/dialect.js';
 const rd = p => readFileSync(new URL('../' + p, import.meta.url), 'utf8');
 const npc = rd('public/npc/npc.js'), T = JSON.parse(rd('public/data/npc/templates.json')), rc = T.ui.rc;
 
-// 1. 군중 시민: 인사(a.gm) 말고는 말풍선 없음(예전 if (!cr) 블록과 같음), 혼잣말 줄은 npc-dialect 가 고정한 모양 그대로
+// 1. 군중 시민의 혼잣말은 숨기고 인사, 재회, 표본 시민의 대화를 표시한다.
 const lines = npc.split('\n');
 const amb = lines.find(l => l.includes('const amb = ')), bt = lines.find(l => l.includes('const bt = '));
 assert.ok(amb.startsWith('        const amb = !quietMode && '), 'ambient line as pinned by npc-dialect');
 assert.ok(bt.endsWith(": cr ? '' : amb);"), 'crowd citizens still have no ambient bubble');
-assert.ok(npc.includes('if (!cr || a.gm > simT) {'), 'crowd citizens show their greeting bubble');
+// Exercise the actual guard, including the other reasons to show a line.
+const guard = lines.slice(0,lines.indexOf(amb)).findLast(line => line.trimStart().startsWith('if (!cr ||'));
+assert.ok(guard, 'missing crowd bubble guard');
+const visible = new Function('cr','welcome','a','simT','nc',guard + ' return true; } return false;');
+assert.equal(visible(true,null,{gm:11},10,false),true,'a greeting is visible');
+assert.equal(visible(true,null,{gm:10},10,false),false,'expired greetings stay silent');
+assert.equal(visible(true,null,{},10,false),false,'no crowd monologue');
+assert.equal(visible(true,{}, {},10,false),true,'a returning guide can greet the player');
+assert.equal(visible(true,null,{npc:{npc_id:31}},10,true),true,'a census speaker can reply');
+assert.equal(visible(false,null,{},10,false),true,'named citizens keep ambient lines');
 
 // 2. 길 인사(greetFor): 실제 코드를 잘라 돌림
 const i = npc.indexOf('  const greetFor = '), j = npc.indexOf('\n  };\n', i) + 5;
@@ -56,4 +65,4 @@ const en = JSON.parse(rd('public/i18n/en.json'));
 for (const l of allD) assert.ok(en[l], 'English gloss for ' + l);
 assert.ok(!/[\u00b7\u2013\u2014]/.test(npc));
 
-console.log(`[PASS] npc dialect greetings: crowd stays silent except greetings (moved from the pinned ambient line to the bubble pick); in Busan about half of adult street greetings (${nD}/${bAd.length}) and half of adult citizen-to-citizen greetings use the local dialect line; kids, rain and Seoul keep the standard lines; Gwangju and Daejeon get theirs; English glosses exist`);
+console.log(`[PASS] npc dialect greetings: crowd ambient lines stay silent, greetings and replies are visible; in Busan about half of adult street greetings (${nD}/${bAd.length}) and half of adult citizen-to-citizen greetings use the local dialect line; kids, rain and Seoul keep the standard lines; Gwangju and Daejeon get theirs; English glosses exist`);
