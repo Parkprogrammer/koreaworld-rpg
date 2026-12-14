@@ -1,5 +1,6 @@
 export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
+import { lunarPhase } from '../lib/kr-holidays.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
@@ -96,6 +97,8 @@ export const UNI_SPOTS = [
 // markets by the hour: from opening (08) busy by 10, busiest 10 to 13, thinning to the close (16); x MKT_WE on a weekend market day.
 // Terminals: Friday 15 to 21 (going home for the weekend) and Sunday 13 to 20 (coming back) x TERM_PEAK, Saturday morning x 1.2 (out).
 export const MKT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.4, 1.7, 2, 2, 2, 2, 1.8, 1.5, 1.3, 1, 1, 1, 1, 1, 1, 1], MKT_WE = 1.15, TERM_PEAK = 1.35;
+// 설, 추석 연휴(lunarPhase 1, 2)는 귀성, 귀경으로 터미널이 하루 내내 TERM_HOL배(KTX 역 ktx-stations.js KTX_HOL과 같은 값, 추정)
+export const TERM_HOL = 1.6;
 export const PLACE_CAP = 0.3;
 // [BLDG-B] late fares on any night (traffic-ext/taxi-demand.js: the downtowns from 23:00, the stations round the last trains, the KTX
 // stations from 22:00): the walking crowd is lifted toward LATE_PED of the 18:00 peak by the demand weight (time x place), people off the
@@ -280,7 +283,7 @@ export function createRegionalCrowd(data, toXZ) {
     let m = null;
     if (h >= hours[0] && h < hours[1]) for (const q of mk) if (q.ds.includes(day % 10) && Math.hypot(q.x - x, q.z - z) < MKT_R) { m = q; break; }
     const t = termOpen(h) ? tm.find(q => Math.hypot(q.x - x, q.z - z) < TERM_CR) : null;
-    const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
+    const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : lunarPhase() ? TERM_HOL : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)
     const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:

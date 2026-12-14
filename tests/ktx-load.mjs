@@ -13,3 +13,6 @@ assert.equal(ktxLoad(at('2027-03-12T18:00'), { clockH: () => 18, weekday: 3 }), 
 const st = { name: 'S', x: 0, z: 0, arr: [] }, r = { L: 100, D: [0, 100], pts: [[0, 0], [100, 0]] };
 detectArrivals([st], [{ kind: 'ktx', u: 10, dir: 1, r }], 0, new Map(), KTX_PEAK); assert.equal(st.arr[0][1], Math.round(ARR_N.ktx * KTX_PEAK));
 console.log('ktx load OK');
+// 버스 터미널도 명절 연휴 같은 배율
+{ const fs = await import('node:fs'), src = fs.readFileSync(new URL('../public/npc/regional-crowd.js', import.meta.url), 'utf8'), { TERM_HOL } = await import(new URL('../public/npc/regional-crowd.js', import.meta.url).href);
+  assert.equal(TERM_HOL, KTX_HOL); assert.match(src, /tp = !t \? 1 : lunarPhase\(\) \? TERM_HOL :/); console.log('terminal holiday OK'); }
