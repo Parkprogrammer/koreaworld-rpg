@@ -36,39 +36,92 @@ const X = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] 
 const NV = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
 const mkGeo = (p, ix, n, c, u) => {
   const g = new THREE.BufferGeometry();
-  [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['uv', u, 2]].forEach(([k, v, s]) => v && g.setAttribute(k, new THREE.Float32BufferAttribute(v, s)));
-  g.setIndex(ix); if (!n && !c && !u) g.computeVertexNormals(); g.computeBoundingSphere(); return dropCpu(g); // 정적 한강 메시, 업로드 뒤 CPU 사본 해제
+  for (const [k, v, s] of [['position', p, 3], ['normal', n, 3], ['color', c, 3], ['uv', u, 2]]) {
+    if (v) g.setAttribute(k, new THREE.BufferAttribute(v instanceof Float32Array ? v : new Float32Array(v), s));
+  }
+  g.setIndex(ArrayBuffer.isView(ix) ? new THREE.BufferAttribute(ix, 1) : ix);
+  if (!n && !c && !u) g.computeVertexNormals();
+  g.computeBoundingSphere();
+  return dropCpu(g); // 정적 한강 메시, 업로드 뒤 CPU 사본 해제
 };
 
 // 경량 직접 버퍼 빌더, [quad, prism(균일/테이퍼 공용), toGeo]
 const Q4 = [[-1, 1], [1, 1], [1, -1], [-1, -1]], NG = v => [-v[0], -v[1], -v[2]];
 function mkBuf(hasUv, hasN) {
-  let p = [], n = hasN ? [] : 0, c = [], u = hasUv ? [] : 0, ix = [];
+  // Stream quads into fixed-size pages. A single copy packs the final
+  // attributes without growing several large JS arrays at startup.
+  const size = 8192, pages = []; // vertices, always a multiple of four
+  let count = 0, p, n, c, u;
   const q = (A, B, C, D, col, h, uv) => {
-    let N = NV(X([B[0] - A[0], B[1] - A[1], B[2] - A[2]], [D[0] - A[0], D[1] - A[1], D[2] - A[2]])), Q = [A, B, C, D], U = uv;
-    if (h && N[0] * h[0] + N[1] * h[1] + N[2] * h[2] < 0) {
-      Q = [A, D, C, B]; N = NG(N);
-      if (uv) U = [uv[0], uv[1], uv[6], uv[7], uv[4], uv[5], uv[2], uv[3]];
+    const i0 = count % size;
+    if (!i0) {
+      p = new Float32Array(size * 3); c = new Float32Array(size * 3);
+      n = hasN && new Float32Array(size * 3); u = hasUv && new Float32Array(size * 2);
+      pages.push({ p, n, c, u });
     }
-    const r = ((col >> 16) & 255) / 255, g = ((col >> 8) & 255) / 255, b = (col & 255) / 255, o = p.length / 3;
+    const bx = B[0] - A[0], by = B[1] - A[1], bz = B[2] - A[2];
+    const dx = D[0] - A[0], dy = D[1] - A[1], dz = D[2] - A[2];
+    let nx = by * dz - bz * dy, ny = bz * dx - bx * dz, nz = bx * dy - by * dx;
+    const len = Math.hypot(nx, ny, nz) || 1;
+    nx /= len; ny /= len; nz /= len;
+    const flip = h && nx * h[0] + ny * h[1] + nz * h[2] < 0;
+    if (flip) { nx = -nx; ny = -ny; nz = -nz; }
+    const r = ((col >> 16) & 255) / 255, g = ((col >> 8) & 255) / 255, b = (col & 255) / 255;
     for (let i = 0; i < 4; i++) {
-      p.push(...Q[i]); c.push(r, g, b);
-      if (n) n.push(...N);
-      if (u) u.push(U ? U[i * 2] : 4 / 512, U ? U[i * 2 + 1] : 0.025);
+      const j = flip ? (4 - i) & 3 : i, k = (i0 + i) * 3;
+      const v = j === 0 ? A : j === 1 ? B : j === 2 ? C : D;
+      p[k] = v[0]; p[k + 1] = v[1]; p[k + 2] = v[2];
+      c[k] = r; c[k + 1] = g; c[k + 2] = b;
+      if (n) { n[k] = nx; n[k + 1] = ny; n[k + 2] = nz; }
+      if (u) {
+        const t = (i0 + i) * 2;
+        u[t] = uv ? uv[j * 2] : 4 / 512;
+        u[t + 1] = uv ? uv[j * 2 + 1] : .025;
+      }
     }
-    ix.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    count += 4;
+  };
+  // A prism is emitted synchronously. Reuse the eight temporary corners.
+  const a = Q4.map(() => [0, 0, 0]), b = Q4.map(() => [0, 0, 0]);
+  const corners = (out, P, w, h, R, U) => {
+    for (let i = 0; i < 4; i++) {
+      const rw = w * .5 * Q4[i][0], uh = h * .5 * Q4[i][1];
+      for (let j = 0; j < 3; j++) out[i][j] = P[j] + R[j] * rw + U[j] * uh;
+    }
   };
   const pr = (P0, P1, w0, h0, col, caps, up, w1 = w0, h1 = h0) => {
     const dv = [P1[0] - P0[0], P1[1] - P0[1], P1[2] - P0[2]], L = Math.hypot(...dv);
     if (L < 1e-4) return;
     const T = [dv[0] / L, dv[1] / L, dv[2] / L], R = NV(X(T, up || (Math.abs(T[1]) > 0.96 ? [1, 0, 0] : [0, 1, 0]))), U = X(R, T);
-    const rg = (P, hw, hh) => Q4.map(([a, b]) => [P[0] + R[0] * hw * a + U[0] * hh * b, P[1] + R[1] * hw * a + U[1] * hh * b, P[2] + R[2] * hw * a + U[2] * hh * b]);
-    const a = rg(P0, w0 * 0.5, h0 * 0.5), b = rg(P1, w1 * 0.5, h1 * 0.5), H = [U, R, NG(U), NG(R)];
+    corners(a, P0, w0, h0, R, U);
+    corners(b, P1, w1, h1, R, U);
+    const H = [U, R, NG(U), NG(R)];
     for (let i = 0; i < 4; i++) q(a[i], b[i], b[(i + 1) & 3], a[(i + 1) & 3], col, H[i]);
     if (caps) { q(a[0], a[1], a[2], a[3], col, NG(T)); q(b[0], b[3], b[2], b[1], col, T); }
   };
-  // 끝 인자로 배열 참조를 끊는다: 빌드 뒤 반환 객체의 클로저가 이 배열들을 붙잡아 힙에 약 20MB가 남던 것을 해제
-  return [q, pr, () => p.length ? mkGeo(p, ix, n, c, u, p = ix = n = c = u = 0) : null];
+  const packed = (key, stride = 3) => {
+    const out = new Float32Array(count * stride);
+    let offset = 0;
+    for (const page of pages) {
+      out.set(page[key].subarray(0, out.length - offset), offset);
+      offset += size * stride;
+    }
+    return out;
+  };
+  return [q, pr, () => {
+    if (!count) return null;
+    // Three reserves index 65535 for primitive restart.
+    const Index = count >= 65536 ? Uint32Array : Uint16Array;
+    const ix = new Index(count / 4 * 6);
+    for (let i = 0, j = 0; i < count; i += 4) {
+      ix[j++] = i; ix[j++] = i + 1; ix[j++] = i + 2;
+      ix[j++] = i; ix[j++] = i + 2; ix[j++] = i + 3;
+    }
+    const geo = mkGeo(packed('p'), ix, hasN && packed('n'), packed('c'), hasUv && packed('u', 2));
+    pages.length = count = 0;
+    p = n = c = u = null;
+    return geo;
+  }];
 }
 
 export function buildHanRiverSystem(scene, origin, waterY = 3.55) {
