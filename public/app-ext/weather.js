@@ -9,6 +9,10 @@
 //   지역: 관측소 여덟(1991~2020 평년 강수일수 0.1 mm 이상, 기상청) 중 가장 가까운 곳의 표. 같은 날 해시 하나를 각 관측소 확률과 견주어
 //   비구름이 전국에 함께 지나가는 날이 많다(겨울 서해안 광주, 제주는 눈비 날이 서울의 1.5~2배, 대구 부산은 적음). 가장 가까운 관측소로 나눈 것은 추정
 export const RAIN_DAYS = [6.1, 5.8, 7.0, 8.4, 8.6, 9.9, 16.3, 14.7, 9.1, 6.1, 8.8, 7.8];
+// 평년 비 세기(mm/h, 추정): 서울 1991~2020 월 강수량(영문 위키 기후표, 기상청)을 그달 강수일수(RAIN_DAYS)와 덩어리 평균 7.5시간으로 나눠
+//   비 오는 시간 평균 세기(1월 0.4, 7월 3.4 mm/h)로 보고, 날마다 해시로 로그 정규(RAIN_DAY_SD, 평균 1) 흔듦: 장마철 큰비와 겨울 이슬비. 지역은 서울 값(단순화)
+export const RAIN_MM = [16.8, 28.2, 36.9, 72.9, 103.6, 129.5, 414.4, 348.2, 141.5, 52.2, 51.1, 22.6], RAIN_DAY_SD = .8;
+export function climRainMm(t = Date.now()) { const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('rm' + k.toISOString().slice(0, 10) + j); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return Math.round(RAIN_MM[m] / RAIN_DAYS[m] / 7.5 * Math.exp(RAIN_DAY_SD * 2 * z - RAIN_DAY_SD * RAIN_DAY_SD / 2) * 10) / 10; }
 export const CLIM_ST = [
   ['seoul', 37.57, 126.97, RAIN_DAYS],
   ['busan', 35.10, 129.03, [5.4, 5.9, 8.3, 9.2, 9.1, 10.4, 13.6, 11.9, 9.2, 5.3, 6.0, 4.7]],
@@ -381,7 +385,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if (mode === 'rain' && autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
-    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; liveData.precipMm = mode === 'rain' ? climRainMm() : null; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
@@ -444,7 +448,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
         pts[p] = ox; pts[p + 1] = oy; pts[p + 2] = oz;
       }
       lPA.needsUpdate = lCA.needsUpdate = true;
-      lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && autoMode !== null && mode === autoMode ? rainK(liveData.precipMm) : 1)));
+      lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && (autoMode !== null && mode === autoMode || climOn) ? rainK(liveData.precipMm) : 1)));
     } else if (mode === 'snow') {
       snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode ? snowK(liveData.snowCm) : 1)));
       snowMat.opacity = todId === 'night' ? .52 : .88;

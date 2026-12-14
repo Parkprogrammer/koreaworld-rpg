@@ -21,7 +21,7 @@ export const breathK = t => !(t < BREATH[0]) ? 0 : min(1, (BREATH[0] - t) / (BRE
 // 한여름 맑은 한낮 양산 (data/npc/places.json k.psol, 추정): 체감온도(weather.feelsC, 없으면 기온) t도 이상, 게임 시각 h 안, 비, 눈, 안개 아니고 구름 적음
 // 비 올 때 우산 쓴 사람 몫(%): 실황 강수량이 적으면 덜 쓴다 (이슬비 0.3 mm/h 아래 55%, 1 mm/h 아래 80%, 그 위 다, 추정). 실황이 아니면 다
 export function umbShare(W = globalThis.__game?.weather) {
-  const mm = W?.liveOn && W.mode === 'rain' ? W.liveData?.precipMm : null;
+  const mm = (W?.liveOn || W?.climOn) && W.mode === 'rain' ? W.liveData?.precipMm : null; /* 평년 날씨면 climRainMm(추정) */
   return typeof mm !== 'number' ? 100 : mm < .3 ? 55 : mm < 1 ? 80 : 100;
 }
 // 눈사람 놀이: 눈이 오는 중이거나, 실황으로 눈이 3 cm 넘게 쌓여 있으면(weather.snowCover 1, 그친 뒤 맑은 날도) 운동장에서 (추정: 뭉칠 만한 눈 깊이)

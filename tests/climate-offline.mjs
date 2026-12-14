@@ -55,7 +55,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   const day = mo => Date.UTC(2027, mo, 15, 3); let sum = 0; for (let h = 0; h < 24; h++) sum += climWind(day(3), h).s; assert.ok(Math.abs(sum / 24 - WIND_MS[3]) < .15, 'daily mean ' + sum / 24);
   assert.ok(climWind(day(2), 14).s > climWind(day(8), 14).s); assert.ok(climWind(day(0), 14.5).s > 2 * climWind(day(0), 3).s); assert.equal(climWind(day(0)).d, 315);
   assert.ok(climWind(day(0), 12, true).s > climWind(day(0), 12).s);
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow', true\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; \}/); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow', true\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; liveData\.precipMm = mode === 'rain' \? climRainMm\(\) : null; \}/); }
 // 11) 습도와 여름 체감: 7월 평균 습도가 가장 높고, 오후가 새벽보다 낮고, 비 오면 90 이상; 기상청 여름 식은 습하면 기온보다 높고 건조하면 낮음
 { assert.equal(Math.max(...RH_MONTH), RH_MONTH[6]); const d = Date.UTC(2027, 6, 15, 3);
   assert.ok(climRH(d, 15) < climRH(d, 4)); assert.ok(climRH(d, 15, true) >= 90);
@@ -116,3 +116,8 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
   for (let y = 2020; y < 2030; y++) for (let d = 1; d <= 31; d++) { const t = Date.UTC(y, 0, d, 3), z = winterZ(t); if (Math.abs(z) < .5) continue; const i = z < 0 ? 0 : 1; c[i][0] += climSky(t, 37.57, 126.97); c[i][1] += windDay(t); c[i][2]++; }
   const cold = c[0].map(v => v / c[0][2]), warm = c[1].map(v => v / c[1][2]); assert.ok(cold[0] < warm[0] - 5 && cold[1] > warm[1], [cold, warm].join('|'));
   assert.equal(winterZ(Date.UTC(2027, 6, 10, 3)), 0); console.log('winter z OK', cold.map(v => v.toFixed(2)).join(), warm.map(v => v.toFixed(2)).join()); }
+// 19) 평년 비 세기(climRainMm): 7월 평균이 1월의 5배 넘고, 날마다 흔들림(큰비 날 있음), 빗줄기 수와 우산도 이 값으로
+{ const { climRainMm, RAIN_MM } = await import('../public/app-ext/weather.js'); const avg = m => { let s = 0, mx = 0; for (let y = 2020; y < 2030; y++) for (let d = 1; d <= 28; d++) { const v = climRainMm(Date.UTC(y, m, d, 3)); s += v; mx = Math.max(mx, v); } return [s / 280, mx]; };
+  const [j, jm] = avg(0), [l, lm] = avg(6); assert.ok(l > j * 5 && l > 2.5 && l < 4.5 && j < .6 && lm > 10, [j, l, lm].join()); assert.equal(RAIN_MM.length, 12);
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /rain && \(autoMode !== null && mode === autoMode \|\| climOn\) \? rainK\(liveData\.precipMm\)/);
+  assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /const mm = \(W\?\.liveOn \|\| W\?\.climOn\) && W\.mode === 'rain'/); console.log('clim rain mm OK', j.toFixed(2), l.toFixed(2), lm); }
