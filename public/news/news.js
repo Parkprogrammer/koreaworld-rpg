@@ -162,13 +162,15 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   }
   const M = KR.mkt;
   for (const [nm, sd, la, lo, ds] of KR.o5) if (ds.includes(K.d % 10)) add({ k: 'mkt', id: 'o5:' + nm + ':' + K.key, e: M.e, n: fmt(M.n, { m: nm }), b: M.b, s: at(M.h[0]), t: at(M.h[1]), ...pt(la, lo), r: M.r, crowd: M.crowd + (hOff != null && hOff < 0 ? .4 : 0), p: 1, minor: 1, sd });
-  { const B = KR.ball, T0 = KR.t?.ball; if (B && T0 && K.md >= B.season[0] && K.md <= B.season[1] && K.dow !== 1 && hOff !== -1 && hOff !== 0) { /* 프로야구 홈 경기(추정): 월요일, 설 추석 전날과 당일 없음 */
-    const rest = K.dow === 0 || isRestDay(K.t0 + 12 * H) && K.dow !== 6, sum = K.m === 7 || K.m === 8, h0 = rest ? (sum ? 18 : 14) : K.dow === 6 ? (sum ? 18 : 17) : 18.5, hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
+  { const B = KR.ball, PS = B?.post, post = !!PS && KR.t?.ballPost && K.md >= PS[0] && K.md <= PS[1], T0 = post ? KR.t.ballPost : KR.t?.ball; /* 10월 가을야구(포스트시즌, 추정): 경기 있는 날(PS[2]) 구장 한 곳, 요일 무관, 매진 */
+  if (B && T0 && (post ? u01(K.key + ':kbops') < PS[2] : K.md >= B.season[0] && K.md <= B.season[1] && K.dow !== 1 && hOff !== -1 && hOff !== 0)) { /* 프로야구 홈 경기(추정): 월요일, 설 추석 전날과 당일 없음 */
+    const rest = K.dow === 0 || isRestDay(K.t0 + 12 * H) && K.dow !== 6, sum = K.m === 7 || K.m === 8, h0 = post ? (rest || K.dow === 6 ? 14 : 18.5) : rest ? (sum ? 18 : 14) : K.dow === 6 ? (sum ? 18 : 17) : 18.5, hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
     const CWb = globalThis.__game?.weather?.climWeek; /* 평년 날씨 모형에서 경기 시간에 비가 오면 우천 취소(돔 빼고) */
-    for (const [nm, sd, la, lo, pr, dome] of B.st) if (u01(K.key + ':kbo:' + nm) < pr) {
+    const pw = B.st.reduce((a, x) => a + x[4], 0), pu = u01(K.key + ':kbopk') * pw; let acc = 0; /* 가을야구 구장: 구장 비중 pr로 하루 한 곳 */
+    for (const [nm, sd, la, lo, pr, dome] of B.st) if (post ? (acc < pu && (acc += pr) >= pu) : u01(K.key + ':kbo:' + nm) < pr) {
       const d = !dome && CWb ? CWb(at(12), 1, la, lo, NaN)[0] : null, ro = !!d?.wet && d.from < h0 + 3 && d.to > h0 - 1, R0 = KR.t.ballRain;
       if (ro && R0) add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: R0[0], n: fmt(R0[1], { m: nm }), b: fmt(R0[2], { m: nm }), s: at(h0 - 3), t: at(h0 + 1), ...pt(la, lo), r: 700, p: 1, sd, ro: 1 });
-      else add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3.5), ...pt(la, lo), r: 700, crowd: 2.6, jam: .45, p: 1, sd }); } } }
+      else add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3.5), ...pt(la, lo), r: 700, crowd: post ? 2.9 : 2.6, jam: .45, p: 1, sd, ...(post ? { post: 1 } : {}) }); } } }
   { const F = KR.foot, T0 = KR.t?.foot; if (F && T0 && K.md >= F.season[0] && K.md <= F.season[1] && (K.dow === 0 || K.dow === 6) && hOff !== -1 && hOff !== 0) { /* 프로축구 주말 홈 경기(추정) */
     for (const [nm, sd, la, lo, pr] of F.st) if (u01(K.key + ':kl:' + nm) < pr) { const h0 = K.m >= 6 && K.m <= 8 ? 19 : [14, 16.5, 19][hs(K.key + ':klh:' + nm) % 3], hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
       add({ k: 'foot', id: 'kl:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3), ...pt(la, lo), r: 700, crowd: 2.2, jam: .35, p: 1, sd }); } } }
