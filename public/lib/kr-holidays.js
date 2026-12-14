@@ -137,6 +137,18 @@ export function isSchoolBreak(t = Date.now(), uni = false) {
 // 여름 휴가철 특별교통대책 기간 (국토교통부, 2026은 7/25 ~ 8/10, 해마다 며칠씩 다름: 다른 해도 같은 날짜로 추정)
 export const SUMMER_PEAK = ['0725', '0810'];
 export function summerPeak(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d); return md >= SUMMER_PEAK[0] && md <= SUMMER_PEAK[1]; }
+// 삼복: 초복은 하지(6/21) 뒤 셋째 경일(庚日), 중복은 넷째 경일, 말복은 입추 뒤 첫 경일. 경일은 열흘마다 (2026-07-15 경일 기준).
+//   입추는 해마다 8월 7일이나 8일(천문연구원 절기, BOK_IPCHU). 2026~2028은 한국천문연구원 달력과 같음, 2029~2030은 같은 셈(추정)
+export const BOK_IPCHU = { 2025: 7, 2026: 7, 2027: 8, 2028: 7, 2029: 7, 2030: 7 };
+const GYEONG0 = Date.UTC(2026, 6, 15) / DAY, isGyeong = (y, m, d) => (((Date.UTC(y, m - 1, d) / DAY - GYEONG0) % 10) + 10) % 10 === 0;
+export function boknal(y) {
+  const g = [], out = {}; for (let d = 21; g.length < 4; d++) if (isGyeong(y, 6, d)) g.push(d);
+  const day = n => { const t = new Date(Date.UTC(y, 5, n)); return pad(t.getUTCMonth() + 1) + pad(t.getUTCDate()); };
+  out.cho = day(g[2]); out.jung = day(g[3]); for (let d = BOK_IPCHU[y] || 7; ; d++) if (isGyeong(y, 8, d)) { out.mal = '08' + pad(d); break; }
+  return out;
+}
+// 오늘(KST)이 복날이면 'cho' | 'jung' | 'mal', 아니면 null
+export function bokOf(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d), b = boknal(k.y); return Object.keys(b).find(x => b[x] === md) || null; }
 // 대학수학능력시험일 (교육부 시행 계획 발표: 2026학년도 2025-11-13, 2027학년도 2026-11-19, 2028학년도 2027-11-18). 그날은 관공서와
 // 많은 기업이 10시 출근(교육부, 인사혁신처 협조 요청)이라 아침 출근 흐름이 늦어진다
 export const SUNEUNG = ['2025-11-13', '2026-11-19', '2027-11-18'];

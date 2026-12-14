@@ -6,7 +6,7 @@
 //   멀리서 보이는 행사 표지, 그 안에 들어가면 '지금 여기' 카드. 화면 위 뉴스 띠와 폰 뉴스 앱으로 알린다.
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
-import { LUNAR, holidayOf, isRestDay } from '../lib/kr-holidays.js';
+import { LUNAR, bokOf, holidayOf, isRestDay } from '../lib/kr-holidays.js';
 import { aqGrade } from '../lib/air-grade.js';
 import { cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
@@ -116,6 +116,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 새해 달라지는 것(J.newRules [{from, wage, np}]): 시행일부터 7일 동안 전국 소식 한 건. 숫자는 economy/econ-core.js LAW, lib/kr-paycheck.js RATES와 같은 값 (tests/news.mjs가 맞춰 봄)
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     for (const R of J.newRules?.rows || []) { const g = dd(ds) - dd(R.from); if (T.newRules && g >= 0 && g < 7) add({ k: 'rules', e: T.newRules[0], n: fmt(T.newRules[1], { y: +R.from.slice(0, 4) }), b: fmt(T.newRules[2], { w: R.wage.toLocaleString(), np: R.np }), s: at(6), t: at(23), p: 1 }); } }
+  // 삼복(초복, 중복, 말복, lib/kr-holidays.js bokOf): 그날 전국 소식 한 건
+  { const b = bokOf(K.t0 + 12 * H); if (b && T.bok) add({ k: 'bok', e: T.bok[0], n: T.bok[1][b], b: T.bok[2], s: at(6), t: at(22), p: 1 }); }
   // 12월 30~31일: 31일 밤 도시철도 막차 연장(1월 1일 02:00 무렵) 안내 한 건, 전국 (city-interact.json subwayNye와 같은 일)
   if (T.nyeMetro && K.m === 12 && K.d >= 30) add({ k: 'nye', e: T.nyeMetro[0], n: T.nyeMetro[1], b: T.nyeMetro[2], s: at(7), t: at(26), p: 1 });
   // 연말연시 음주운전 특별단속(J.dui) 기간의 금요일: 전국 일제 단속 소식 한 건 (저녁부터 다음 날 아침까지)

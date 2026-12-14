@@ -79,7 +79,7 @@ for (let d = 1; d <= 30; d++) ty += kv(`2027-09-${String(d).padStart(2, '0')}T12
 assert.ok(wxN > 20 && wxN < 200, 'july regional alerts ' + wxN);
 assert.ok(ty <= 6, 'typhoon days in September ' + ty);
 assert.ok(!kv('2027-07-10T12:00').some(e => e.reg && e.sd === '서울'), 'Seoul alerts come from live weather only');
-assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'rules' || e.k === 'cult'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
+assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'rules' || e.k === 'bok' || e.k === 'cult'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
 const tk = fs.readFileSync('public/data/news/korea.json', 'utf8');
 for (const c of [0x2014, 0x2013, 0xb7]) assert.ok(!tk.includes(String.fromCharCode(c)), 'korea.json punctuation');
 console.log('korea news ok:', jinhae.length, 'events on 2027-03-28,', wxN, 'regional alerts in July,', ty, 'typhoon days in Sept 2027');
@@ -97,3 +97,7 @@ console.log('regional pulse hook ok');
   const { LAW } = await import('../public/economy/econ-core.js'), { ratesAt } = await import('../public/lib/kr-paycheck.js');
   for (const R of J.newRules.rows) { assert.equal(LAW.find(l => l.date === R.from)?.patch.minWage, R.wage, 'wage = LAW'); assert.equal(Math.round(ratesAt(Date.parse(R.from + 'T03:00:00Z')).np * 2 * 1000) / 10, R.np, 'np = RATES'); }
   console.log('news rules ok'); }
+
+{ const b = kv('2026-07-15T09:00').filter(e => e.k === 'bok'); assert.equal(b.length, 1); assert.equal(b[0].n, '오늘은 초복'); assert.equal(kv('2026-08-14T09:00').find(e => e.k === 'bok')?.n, '오늘은 말복'); assert.equal(kv('2026-07-16T09:00').filter(e => e.k === 'bok').length, 0);
+  const { boknal } = await import('../public/lib/kr-holidays.js'); assert.deepEqual(boknal(2026), { cho: '0715', jung: '0725', mal: '0814' }); assert.deepEqual(boknal(2027), { cho: '0720', jung: '0730', mal: '0809' }); assert.deepEqual(boknal(2028), { cho: '0714', jung: '0724', mal: '0813' });
+  console.log('news bok ok'); }
