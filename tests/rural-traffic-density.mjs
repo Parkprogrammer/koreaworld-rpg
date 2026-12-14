@@ -1,5 +1,6 @@
 // 지방 차 무리가 자리의 길 양을 따른다 (public/traffic-ext/regional.js placeK, src/traffic/index.js plK): 반경 500 m 길이 적은 시골에서는
 // 차가 적고 도시는 그대로. 예전: 보성 시골 3.3 km 길에 차 56대(17대/km, 경찰차 4대 포함), 서면 41.9 km에 61대(1.46대/km).
+// 시골 버스도 같은 몫으로 줄고 배차가 늘어난다(regional.js busesOut, busHeadway k).
 // Run: node tests/rural-traffic-density.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +28,10 @@ const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: tr
 const T = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
 await T.readySignals; T.update(1/30, st.pos, null, null);
 
-const { placeK } = await import('../public/traffic-ext/regional.js');
+const { placeK, busesOut, busHeadway } = await import('../public/traffic-ext/regional.js');
+// 시골 버스: 같은 자리 몫으로 줄고 보이는 배차는 늘어난다 (180분까지)
+assert.equal(busesOut(12, 10, 3), 12); assert.equal(busesOut(12, 10, 3, 0.4), 5); assert.equal(busesOut(12, 10, 3, 0.03), 1);
+assert.equal(busHeadway(15, 10, 3), 15); assert.equal(busHeadway(15, 10, 3, 0.4), 38); assert.equal(busHeadway(15, 10, 3, 0.03), 180);
 assert.equal(placeK([], 0, 0), 0.03, 'no roads: the floor');
 assert.equal(placeK([{ kr: 1, c: 0, L: 5000, mx: 0, mz: 0 }], 0, 0), 1, '5 km of expressway counts as a city');
 assert.equal(placeK([{ kr: 1, c: 3, L: 5000, mx: 0, mz: 0 }, { kr: 1, c: 3, L: 5000, mx: 900, mz: 0 }], 0, 0), (5 / 25) ** 1.5, 'only within 500 m');

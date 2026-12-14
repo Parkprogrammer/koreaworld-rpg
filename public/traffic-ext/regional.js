@@ -397,10 +397,12 @@ export function setDayRoster(fleet, count, rider, nearby) {
 export const BUS_WE = { 6: 0.9, 0: 0.8 };
 // share of the day fleet out at hour h (0 on night service hours and before FIRST_BUS); without wd the weekday service, as before
 export const busShare = (h, wd) => { const a = ((h % 24) + 24) % 24; return a < FIRST_BUS || a >= NIGHT_BUS_H[0] ? 0 : BUS_SHARE[Math.floor(a)] * (BUS_WE[wd] ?? 1); };
-// day buses out of n at hour h (at least 1 while the day service runs)
-export const busesOut = (n, h, wd) => { const s = busShare(h, wd); return s > 0 ? Math.max(1, Math.round(n * s)) : 0; };
+// day buses out of n at hour h (at least 1 while the day service runs). k: 자리 몫(placeK, 시골일수록 작다): 농어촌 버스는 도시 버스보다
+//   훨씬 드물게 온다(군 지역 노선은 한두 시간에 한 대도 흔함). 같은 몫으로 줄이고 보이는 배차도 늘린다(HW_MAX 분까지, 추정)
+export const HW_MAX = 180;
+export const busesOut = (n, h, wd, k = 1) => { const s = busShare(h, wd); return s > 0 ? Math.max(1, Math.round(n * s * k)) : 0; };
 // shown headway (minutes) of a route with planned headway hw at hour h
-export const busHeadway = (hw, h, wd) => { const s = busShare(h, wd); return s > 0 ? Math.round(hw / s) : hw; };
+export const busHeadway = (hw, h, wd, k = 1) => { const s = busShare(h, wd) * k; return s > 0 ? Math.min(Math.max(hw, HW_MAX), Math.round(hw / s)) : hw; };
 let NB = false;
 export const nightBus = h => (NB = h >= NIGHT_BUS_H[0] || h < NIGHT_BUS_H[1]);
 export function nightRoutes(routes) {
