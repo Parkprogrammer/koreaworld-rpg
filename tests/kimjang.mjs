@@ -1,0 +1,19 @@
+// 김장 적기(weather.kimjang): 그 자리 평년 하루 평균 기온이 처음 5도 아래로 내려가는 날(기상청 기준 4도, 최저 0도를 평년값으로 어림), 휴대폰 날씨 줄
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import * as THREE from '../src/three-ns.js';
+import { createWeatherSystem } from '../src/weather.js';
+globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
+const W = createWeatherSystem({ scene: new THREE.Scene() });
+const t = Date.parse('2026-11-20T03:00Z'), md = (la, lo) => { const k = W.kimjang(t, la, lo); return k && k.m * 100 + k.d; };
+const se = md(37.57, 126.98), ch = md(37.9, 127.74), gj = md(35.16, 126.85), bs = md(35.18, 129.07);
+assert.ok(se >= 1120 && se <= 1205, 'seoul 11월 하순~12월 초 ' + se); assert.ok(ch < se, '춘천이 더 이름');
+assert.ok(gj >= 1205 && gj <= 1220, '광주 12월 중순 ' + gj); assert.ok(bs >= 1215 && bs <= 1231, '부산 12월 하순 ' + bs);
+assert.equal(W.kimjang(t, 33.5, 126.53), null, '제주 평지는 평년 5도 아래로 안 내려감');
+// 같은 겨울: 1월에 물으면 지난 11월 기준, on은 시작부터 14일
+const k = W.kimjang(Date.parse('2026-11-26T03:00Z'), 37.57, 126.98); assert.equal(k.on, true);
+assert.equal(W.kimjang(Date.parse('2027-01-05T03:00Z'), 37.57, 126.98).m, 11);
+assert.equal(W.kimjang(Date.parse('2026-11-20T03:00Z'), 37.57, 126.98).soon, true);
+const ph = readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), pj = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
+assert.match(ph, /w\.kimjang\?\.\(\)/); assert.ok(pj.t.kimjang && pj.t.kimjangOn);
+console.log('kimjang OK', { se, ch, gj, bs });
