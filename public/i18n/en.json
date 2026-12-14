@@ -1,7 +1,10 @@
 {
   "우산을 같이 썼던 길에서 다시 나란히 걸었다.": "We walked side by side again on the street where we shared an umbrella.",
   "여기서도 만나네요. 같이 걸을까요? 제가 맞출게요.": "Fancy seeing you here! Walk together? I'll match your pace.",
-  "이젠 옆에서 걷는 소리만 들어도 알겠어요.": "I'd know those footsteps anywhere now.",
+  "이 길에 오면 그 발소리부터 찾겠어요.": "I'll listen for your footsteps whenever I'm here.",
+  "다른 길에서 우연히 만나 다시 발을 맞춰 걸었다.": "We crossed paths on another street and fell into step again.",
+  "이 길 기억나요? 옆자리 비워 뒀어요.": "Remember this stretch? There's room beside me.",
+  "오늘은 말 안 해도 발이 딱 맞네요.": "Right in step today, without a word.",
   "여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.": "We shared an umbrella here. Walk with me again?",
   "그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.": "All I heard that day was rain. Today our footsteps are in sync.",
   "잠깐만 기다려 주세요. 같이 가요.": "Wait for me! Let's walk together.",
@@ -11625,5 +11628,10 @@
 "📅 이번 주 (평년 날씨 모형, 추정)": "📅 This week (climate-normal weather model, estimate)",
 "실황을 못 받는 동안 게임이 쓰는 평년 날씨 모형이 낼 날씨예요. 가까운 관측소 평년값에 날마다 흔들림을 더한 추정이라 실제 예보가 아니에요.": "This is the weather the game’s climate-normal model will produce while live data is unavailable. It is an estimate from nearby station normals with day-to-day variation, not a real forecast.",
 "🌧️ 오늘 {s}시쯤부터 {e}시쯤까지 비 (모형 추정)": "🌧️ Rain today from about {s}:00 to {e}:00 (model estimate)",
-"🌨️ 오늘 {s}시쯤부터 {e}시쯤까지 눈 (모형 추정)": "🌨️ Snow today from about {s}:00 to {e}:00 (model estimate)"
+"🌨️ 오늘 {s}시쯤부터 {e}시쯤까지 눈 (모형 추정)": "🌨️ Snow today from about {s}:00 to {e}:00 (model estimate)",
+"⛅ 구름많음": "⛅ Mostly cloudy",
+"☁️ 흐림": "☁️ Overcast",
+"휴가철이라 출근길 도로가 한산하다": "It is holiday season, so the roads on the way to work are quiet",
+"사무실 절반이 휴가 가서 조용하네": "Half the office is on holiday, so it is so quiet",
+"고속도로는 꽉 막혔다는데 시내는 오히려 뻥 뚫렸어": "They say the expressways are jammed, but the city roads are wide open"
 }

@@ -20,6 +20,8 @@ run(30); assert.ok(Math.abs(W.cloudO - .75) < 1e-3, `다 흐림 ${W.cloudO}`);
 // 2. 구름 65%면 그 반쯤, 30% 이하면 맑게
 const at = async pct => { NOW.v = { ...NOW.v, cloud_cover: pct }; await W.syncLiveWeather(globalThis.fetch, [37.5, 127]); run(30); return W.cloudO; };
 assert.ok(Math.abs(await at(65) - .375) < 1e-3); assert.equal(await at(20), 0);
+// 2b. 하늘 말(skyLabel, 기상청 하늘상태): 20% 맑음, 70% 구름많음, 100% 흐림; 비 같은 다른 모드는 그 모드 말
+assert.equal(W.skyLabel, W.labels.clear); await at(70); assert.equal(W.skyLabel, '⛅ 구름많음'); await at(95); assert.equal(W.skyLabel, '☁️ 흐림');
 // 3. 플레이어가 날씨를 다른 것으로 바꿔 두면 실황 구름은 쓰지 않는다 (실황과 같은 모드를 고르면 실황 그대로로 봄, snowCover와 같은 약속)
 await at(100); W.setWeather('rain', true); run(30); assert.equal(W.cloudO, 0, '고른 비');
 W.setWeather('haze', true); run(30); assert.equal(W.cloudO, 0, '고른 뿌연 날');

@@ -1,5 +1,5 @@
 import { hypot } from '../lib/hyp.js';
-import { crowdDayMul, cultureDay, dayType, hoursFor, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
+import { crowdDayMul, cultureDay, dayType, hoursFor, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf } from '../lib/age-fare.js';
@@ -245,7 +245,7 @@ export async function createCityInteract(g) {
   // 게임 시각: 디버그 __game.hour, 시민 시계(npc simH, 생활 모드), 없으면 하늘 단계(todH). 교통과 시민이 쓰는 순서와 같다
   const hourNow = () => { const h = +globalThis.__game?.hour; return h >= 0 ? h % 24 : g.npc?.()?.simH ?? J.todH[g.env.tod] ?? 12; };
   // 택시 도로 속도(km/h): 쉬는 날(토, 일, 공휴일)이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균 (J.taxiSpeed)
-  const taxiKmh = h => { const S = J.taxiSpeed; if (!S) return 22; if (dayType() !== 'wd') return S.rest; return S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd; };
+  const taxiKmh = h => roadKmh(J.taxiSpeed, h); /* lib/shop-hours.js roadKmh: 휴일, 출퇴근, 여름 휴가 절정 */
   // 요일마다 다른 업종(은행, 의원, 약국 등)은 lib/shop-hours.js가 openDay에서 고른다
   const isOpen = (k, c) => isOpenAt(k, hourNow(), J, Date.now(), c ? c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z) : '');
   // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달

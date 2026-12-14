@@ -100,6 +100,22 @@ for (const body of ['m', 'f']) {
     restoreGrip(ins);
     for (const [b,q] of held) assert.ok(b.quaternion.equals(q), 'release hand before next clip');
   }
+  const beats = JSON.parse(fs.readFileSync('public/data/npc/places.json')).k.umbrellaStride;
+  assert.equal(beats.length,48);
+  for (const width of [.82,1.2]) for (const side of [-1,1]) {
+    const scale = w.scale.set(width,1,width).clone();
+    const middle = m.getObjectByName('Middle3' + (side > 0 ? 'L' : 'R'));
+    for (const [x,y,z] of beats) {
+      const top = new THREE.Vector3(.21*side+x,2.09+y,.34+z).applyQuaternion(rot).add(pos);
+      const soloCanopy = {...top,weight:1,solo:true};
+      stepCitizenMotion(THREE,ins,1/48,1.4,undefined,{gaitMode:1,yaw:1.7,soloCanopy});
+      assert.ok(w.scale.equals(scale), 'restore body proportions');
+      middle.getWorldPosition(foot);
+      assert.ok(foot.distanceTo(top.setY(top.y-.77)) < .03, 'grip follows the full solo stride');
+    }
+    stepCitizenMotion(THREE,ins,1/48,1.4,undefined,{gaitMode:1,yaw:1.7});
+    assert.equal(ins.rainArm.active,null);
+  }
 }
 console.log('npc-gait ok: 9 crowd rigs at 30/60/120 Hz, both close avatar rigs');
 

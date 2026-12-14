@@ -16,3 +16,8 @@ assert.ok(Math.abs(sn / cl - SNOW_ROADS.wd) < 1e-9, `rest stops ${sn} vs ${cl}`)
 const tr = fs.readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8');
 assert.match(tr, /if \(RX\?\.snowRoads\) dn \*= RX\.snowRoads\(\);/, 'traffic density');
 console.log('[PASS] snow days: fewer cars and rest stop visits');
+// 여름 휴가 절정(7/25~8/10) 시내 교통량 0.94(서울시 2018 주간 교통량), 요일 고정 점검에선 __game.summer일 때만
+{ const { summerRoads, SUMMER_ROADS } = await import('../public/traffic-ext/regional.js');
+  assert.equal(summerRoads(Date.parse('2027-08-02T03:00Z'), {}), SUMMER_ROADS); assert.equal(summerRoads(Date.parse('2027-08-20T03:00Z'), {}), 1);
+  assert.equal(summerRoads(Date.parse('2027-08-02T03:00Z'), { weekday: 3 }), 1); assert.equal(summerRoads(Date.now(), { weekday: 3, summer: true }), SUMMER_ROADS);
+  assert.match(tr, /if \(RX\?\.summerRoads\) dn \*= RX\.summerRoads\(\);/); console.log('summer roads OK'); }

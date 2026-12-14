@@ -34,6 +34,7 @@ try {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   for (const [gesture, time, varied = false] of [
+    ['umbrella', .55, true], ['umbrella', .95, true],
     ['phone', 1.25], ['phone', 1.8], ['phone', 5.4],
     // Include first contact on both swipes. The idle clip shifts the wrist
     // between swipes even when the peak pose still reaches the screen.
@@ -71,15 +72,28 @@ try {
       const light = new T.DirectionalLight(0xfff8e8, 1.85);
       light.position.set(4, 6, 6);
       scene.add(new T.HemisphereLight(0xffffff, 0xd7ced0, 1.8), light);
+      const wet = gesture === 'umbrella';
+      const people = [];
+      if (wet) {
+        camera.left = -2.48; camera.right = 2.48;
+        camera.top = .89; camera.bottom = -.89; camera.position.y = 1.45;
+        camera.updateProjectionMatrix();
+      }
       let count = 0;
       for (const [i, arch] of ['kr-youth-m', 'kr-office-f', 'kr-office-m', 'kr-youth-f'].entries()) {
         const p = look.archAvatar({ uuid: 'preset' + i, age: 27 }, arch);
         const shape = varied ? { bw:[2, -2, -1, 1][i], ht:[1, 2, -2, -1][i] } : { bw:0 };
         const d = await mgr.makeDouble({ ...p, acc: {}, face: 1, brow: 1, mouth: 1, fs: 1, ...shape, bd: 0 });
         scene.add(d.obj);
-        d.obj.position.x = (i - 1.5) * .81;
+        d.obj.position.x = (i - 1.5) * (wet ? 1.21 : .81);
         d.obj.rotation.y = [.1, -1.35, 1.3, -.35][i];
         const a = { yaw: 0, hdY: 0, gaitMode: 0, pq: .3, gesture };
+        if (wet) {
+          const height = new T.Box3().setFromObject(d.obj, true).getSize(new T.Vector3()).y;
+          people.push({ d, a: { ...a, gesture:'none', gaitMode:1, x:d.obj.position.x, y:0, z:0,
+            yaw:d.obj.rotation.y, p:time%1, hM:height, npc:{uuid:'rain'+i,age:27} } });
+          continue;
+        }
         for (let j = 0; j < Math.round(time * 60); j++) d.step(1 / 60, 0, undefined, a);
         let phone;
         d.obj.traverseVisible(o => {
@@ -114,6 +128,25 @@ try {
           if (!Number.isFinite(holdGap) || Math.abs(holdGap) > .003) throw Error(arch + ' thumb/glass gap ' + holdGap + ' at ' + time);
           const gap = -.0046 - nearest;
           if (!Number.isFinite(gap) || gap < -.003 || gap > .005) throw Error(arch + ' finger/glass gap ' + gap + ' at ' + time);
+        }
+      }
+      if (wet) {
+        const {create} = await import('/npc/npc-places.js');
+        const places = await create({ getJ:async path=>(await fetch(path)).json(), toX:x=>x, toZ:z=>z,
+          scene, ar:{}, THREE:T, ok:()=>true, wx:()=> 'rain' });
+        const actors = people.map(p=>p.a), finger = new T.Vector3();
+        for (let j=1; j<=Math.round(time*60); j++) {
+          for (const a of actors) a.p = j/60;
+          places.props(actors,true);
+          for (const {d,a} of people) {
+            d.step(1/60,1.4,undefined,a);
+            const grip = a.soloCanopy;
+            const nearest = Math.min(...['L','R'].map(side=>{
+              d.obj.getObjectByName('Middle3'+side).getWorldPosition(finger);
+              return Math.hypot(finger.x-grip.x,finger.z-grip.z,finger.y-grip.y+.77);
+            }));
+            if (!(nearest < .03)) throw Error(a.npc.uuid+' finger to grip '+nearest+' at frame '+j);
+          }
         }
       }
       renderer.render(scene, camera);

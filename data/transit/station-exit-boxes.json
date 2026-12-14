@@ -1,5 +1,5 @@
 {
- "source": "public/chunks building footprints (exit canopies stored as 8.5 m default-height boxes), detection rule in scripts/build-station-exits.mjs",
+ "source": "public/chunks building footprints (exit canopies stored as 8.5 m default-height boxes), detection rule in scripts/build-station-exits.mjs; Hyehwa 3 and 4 match OSM subway entrances within 2 m of two 3.5 m high canopy footprints",
  "estimate": "positions are footprint centers; exit numbers and facing are estimates",
  "stations": {
   "ov-076": [
@@ -215,6 +215,28 @@
     "yaw": 197.7,
     "L": 10.1,
     "W": 3.9
+   }
+  ],
+  "ov-123": [
+   {
+    "f": "c_4_-4",
+    "i": 0,
+    "cx": 2103.6,
+    "cz": -1648.1,
+    "yaw": 184.7,
+    "L": 11.6,
+    "W": 4,
+    "ref": "3"
+   },
+   {
+    "f": "c_4_-4",
+    "i": 646,
+    "cx": 2058.5,
+    "cz": -1894.4,
+    "yaw": 233,
+    "L": 11.3,
+    "W": 3.5,
+    "ref": "4"
    }
   ]
  }

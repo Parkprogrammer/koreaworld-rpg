@@ -705,13 +705,12 @@ try {
   for (let i = 0; i < PROMOTED.length; i++) assert.ok(meshes[i], `InstancedMesh ${PROMOTED[i].file} must exist`);
 
   // Check + Batch 2..13 sites live
-  const checkSite = (id, keys) => {
+  const checkSite = (id, keys, frames = 60) => {
     const site = community.find(s => s.id === id);
     assert.ok(site, `site ${id} missing`);
-    // A site change rebuilds after 0.75 s. A single 1 s frame is clamped to
-    // 0.25 s and can leave both meshes and collisions at the previous site.
+    // Use real frame intervals. Also exercise the first frame after a teleport.
     const pos = { x: toX(site.c[1]), z: toZ(site.c[0]) };
-    for (let frame = 0; frame < 60; frame++) props.update(1 / 60, pos, 'night');
+    for (let frame = 0; frame < frames; frame++) props.update(1 / 60, pos, 'night');
     for (const k of keys) {
       const p = PROMOTED.find(x => x.key === k);
       const m = scene.getObjectByName(p.file);
@@ -733,6 +732,11 @@ try {
   checkSite('seoul-forest', ['f', 'p', 'j', 'y', 'z', 'B', 'D', 'L', 'T', 'M', 'Q', 'N', 'Y', 'J', 'S5', 'S6', 'B6', 'T6', 'P6', 'N7', 'P7', 'D7', 'W8', 'V0', 'T0', 'R1', 'B2', 'M2', 'K3', 'R3', 'W4', 'P4']);
   checkSite('cheonggyecheon', ['z', 'B', 'D', 'L', 'N', 'S5', 'T6', 'D7', 'R8', 'T0', 'B2', 'M2', 'K3', 'P4']);
   checkSite('yangjaecheon', ['y', 'z', 'B', 'D', 'L', 'S5', 'T6', 'D7', 'T0', 'R1', 'B2', 'M2', 'R3', 'P4']);
+
+  // A one-frame jump must replace the previous district's collision set too.
+  checkSite('namsan-trail', ['d'], 1);
+  const [prevLat,prevLon] = community.find(s => s.id === 'yangjaecheon').y[0];
+  assert.ok(!coll.push({x:toX(prevLon),z:toZ(prevLat)}, .3, .5), 'stale park collision after teleport');
 
   // Low-spec mode must hide all 106 meshes (0 DC) and clear obstacles
   low = true;

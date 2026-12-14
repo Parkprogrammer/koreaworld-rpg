@@ -101,6 +101,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   };
   const seats = new Map(), m4 = new THREE.Matrix4(), col = new THREE.Color();
   let pr = null;
+  const grips = [];
   const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
   const sg = new Uint16Array(128 * 128), sgP = [[]]; // 0 is the shared empty bucket.
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
@@ -121,8 +122,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const m = new THREE.InstancedMesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }), n);
       m.count = 0; m.frustumCulled = false; m.castShadow = true; m.setColorAt(0, col.setHex(0xffffff)); scene.add(m); return m;
     };
-    // 우산: 꼭짓점이 위인 덮개(원뿔대) + 손잡이 대 (원점 = 덮개 꼭대기)
-    const u = mk(merge([[new C(.03, .56, .2, 10, 1, true), 0, -.1, 0, 1], [new C(.012, .012, .82, 5), 0, -.41, 0, .15]]), 96);
+    // Baked panel mesh. Use the same slot and transform for the shaft and grasp.
+    const {p,c,i} = K.umbrellaMesh, cloth = new THREE.BufferGeometry();
+    cloth.setAttribute('position', new THREE.Float32BufferAttribute(p,3));
+    cloth.setAttribute('color', new THREE.Float32BufferAttribute(c.flatMap(v=>[v/100,v/100,v/100]),3));
+    cloth.setIndex(i); cloth.scale(.001,.001,.001); cloth.computeVertexNormals();
+    const u = mk(cloth,96);
     u.material.side = THREE.DoubleSide;
     // 강아지: 몸통, 머리, 주둥이, 귀 대신 꼬리, 다리 4개 (원점 = 발바닥 가운데, +z 앞)
     const L = .17, d = mk(merge([[new B(.17, .15, .4), 0, .27, 0, 1], [new B(.14, .14, .15), 0, .38, .24, 1], [new B(.08, .07, .09), 0, .35, .34, .8], [new B(.03, .03, .14), 0, .34, -.24, 1],
@@ -367,8 +372,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       }
       const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
       const bK = breathK(globalThis.__game?.weather?.liveData?.tempC), bT = performance.now() / 1e3; pr.br.material.uniforms.uK.value = bK;
+      let lastHolder;
       const gear = rain || ps || sn || bK > 0 || K.mask > 0;
       for (const a of all || []) {
+        a.soloCanopy = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
         if (!gear && a.activity !== 'dog_walk' && !a._cid?.startsWith('dl:') &&
@@ -392,8 +399,19 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           if (shared) {
             const span = 1 + .55 * shared.weight;
             m4.makeScale(span,1,span).setPosition(shared.x,shared.y,shared.z);
-          } else m4.makeRotationY(a.yaw).setPosition(a.x + cy * .12, a.y + (a.hM || 1.6) * (a.sit ? .72 : 1) + .3, a.z - sy * .12);
+          } else {
+            const grip = grips[nu] ||= {weight:1, solo:true};
+            const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
+            const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
+            grip.x = a.x + cy * side + sy * forward;
+            grip.z = a.z - sy * side + cy * forward;
+            grip.y = (a._gy ?? a.y) + (a.hM || 1.6) * (a.sit ? .72 : 1) + .39 + beat[1];
+            m4.makeRotationY(a.yaw).setPosition(grip.x,grip.y,grip.z);
+            a.soloCanopy = grip;
+            lastHolder = a;
+          }
           // Keep the shared umbrella visible even when the instance pool is full.
+          if (nu === 96 && lastHolder) lastHolder.soloCanopy = null;
           const slot = nu < 96 ? nu++ : 95;
           pr.u.setMatrixAt(slot, m4);
           pr.u.setColorAt(slot, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));

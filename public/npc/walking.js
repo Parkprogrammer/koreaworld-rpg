@@ -176,12 +176,21 @@ export const recentStroll = (entries, now) => recentWalk(entries, now, 'stroll',
 
 // A familiar face offers one more walk on a different street. The seven
 // days and 150 m separation are game rules, independent of district borders.
-export const OTHER_STREET = 8;
+export const OTHER_STREET = 8, SHARED_STREET = 16;
+export const isWalkOffer = bit => bit === 4 || bit === OTHER_STREET || bit === SHARED_STREET;
 export function walkGreeting(record, now, rainy, clear, a, toX, toZ) {
   if (!record) return 0;
   const rain = recentRain(record.m,now);
   if (clear && !rainy) {
     const walk = recentStroll(record.m,now);
+    // Only a completed second walk leaves a place memory. Let the encounter
+    // settle for an hour, even after a reload. Newer outings take priority.
+    const shared = recentWalk(record.m,now,'sharedStreet',7 * 864e5);
+    if (shared && (!walk || shared[1] >= walk[1]) && (!rain || shared[1] >= rain[1])) {
+      if (now - shared[1] < 36e5 || record.sharedSeen >= shared[1] ||
+          !Number.isFinite(shared[3]) || !Number.isFinite(shared[4])) return 0;
+      return Math.hypot(a.x - toX(shared[4]), a.z - toZ(shared[3])) <= 30 ? SHARED_STREET : 0;
+    }
     if (walk && (!rain || walk[1] >= rain[1])) {
       if (record.strollSeen >= walk[1] || !Number.isFinite(walk[3]) || !Number.isFinite(walk[4])) return 0;
       return Math.hypot(a.x - toX(walk[4]), a.z - toZ(walk[3])) >= 150 ? OTHER_STREET : 0;
@@ -293,7 +302,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
       behind > .35 && behind < 1.35 && cover < 1 ? min(.3, behind - .35) : 0;
     // This friend can also catch up half a step, without running or
     // leaving their own route. Ignore anyone ahead in single file.
-    if (dry && a.rainBit === OTHER_STREET && now < waitUntil && cover < 1 &&
+    if (dry && (a.rainBit === OTHER_STREET || a.rainBit === SHARED_STREET) && now < waitUntil && cover < 1 &&
         across >= .56 && across <= 1.1 && behind < -.35 && behind > -1.35)
       ease = max(-.3, behind + .35);
     const beside = across >= .56 && gap2 <= 1.28 ** 2 && abs(x * ax + z * az) <= .72 * stride;
