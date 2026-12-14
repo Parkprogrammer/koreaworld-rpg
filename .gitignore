@@ -1,6 +1,8 @@
 node_modules
 dist/
 raw/
+hdmap-raw/
+KO-OP-NGII-*.zip
 public/snu/
 .env
 .env.*
