@@ -39,3 +39,9 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
   const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
   assert.ok(J.t.fcSimFlurry.includes('{s}') && en[J.t.fcSimFlurry]); assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /nd\[0\]\.fl && T\.fcSimFlurry \? note\(f\('fcSimFlurry', \{ s: nd\[0\]\.fl\[0\], e: nd\[0\]\.fl\[1\] \}\)\)/);
   console.log('flurry week OK', w.filter(d => d.fl).length); }
+// 평년 주간 새벽 안개(fg): 가을(10~11월) 61일에 몇 번, 비 덩어리가 안개 사이 시작하는 날은 없음, 휴대폰 오늘 줄
+{ const w = W.climWeek(Date.parse('2027-10-01T03:00Z'), 61, 37.57, 126.98); assert.ok(w.filter(d => d.fg).length >= 2, 'autumn fog ' + w.filter(d => d.fg).length);
+  for (const d of w.filter(d => d.fg)) { assert.equal(d.fg[0], 4); assert.ok(d.fg[1] >= 8 && d.fg[1] <= 10); assert.ok(!(d.wet && d.from < d.fg[1])); }
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  assert.ok(J.t.fcSimFog.includes('{e}') && en[J.t.fcSimFog]); assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /nd\[0\]\.fg && T\.fcSimFog \? note\(f\('fcSimFog', \{ e: nd\[0\]\.fg\[1\] \}\)\)/);
+  console.log('fog week OK', w.filter(d => d.fg).length); }

@@ -11740,5 +11740,6 @@
 "{s} 짙은 안개, 앞이 잘 안 보여요": "Dense fog in {s}, hard to see ahead",
 "안개로 가시거리가 짧습니다. 차는 전조등을 켜고 속도를 줄이세요. 짙은 안개면 여객선이 출항하지 못할 수 있습니다.": "Fog is cutting visibility. Drivers should turn on headlights and slow down. In dense fog, ferries may not sail.",
 "게임 날씨: 새벽 짙은 안개": "Game weather: dense morning fog",
-"평년 날씨 모형(추정)에서 새벽 안개가 꼈습니다. 차는 전조등을 켜고 천천히 다니세요. 실제 기상 정보가 아닙니다.": "The climate-normal weather model (estimate) has brought dense morning fog. Drive slowly with headlights on. This is not real weather information."
+"평년 날씨 모형(추정)에서 새벽 안개가 꼈습니다. 차는 전조등을 켜고 천천히 다니세요. 실제 기상 정보가 아닙니다.": "The climate-normal weather model (estimate) has brought dense morning fog. Drive slowly with headlights on. This is not real weather information.",
+"🌫️ 오늘 새벽부터 {e}시쯤까지 안개 (모형 추정)": "🌫️ Fog today from before dawn until about {e}:00 (model estimate)"
 }
