@@ -164,6 +164,11 @@ const colleague={...b,rel:[[a.uuid,'c',.75]]}, friend={...c,rel:[[a.uuid,'f',.75
   assert.equal(m.apply(msg),null);
   assert.ok(m.apply(choice));
   assert.equal(m.apply(choice),null);
+  for (const words of ['아직은 옮기지 말아 주세요', "Please don't pass it on yet"]) {
+    const story = m.heard(id,choice.at,text);
+    assert.equal(rumourTurn(words,story,false).rumour,undefined);
+    assert.equal(rumourTurn(words,story,place).rumour,'cancelOne');
+  }
   assert.ok(m.apply({...choice,action:'cancelOne',at:62001}));
   assert.equal(m.apply(msg),null);
   assert.equal(m.apply(choice),null,'an older grant cannot undo a cancellation');

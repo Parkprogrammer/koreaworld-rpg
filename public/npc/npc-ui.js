@@ -438,7 +438,7 @@ export function create(X) {
       const r = turn.news;
       if (S.curGu !== district || !nearbyAdult(n) || !journal.apply({type:'rumour',action:turn.rumour,
         id:n.uuid,at:now,place:district,origin:r.origin,received:r.at}))
-        reply = choice ? '지금은 부탁을 바꿀 수 없어요. 가까이서 다시 확인해 주세요.' : '';
+        reply = (choice || turn.rumour === 'cancelOne') ? '지금은 부탁을 바꿀 수 없어요. 가까이서 다시 확인해 주세요.' : '';
     } else if (recall && turn?.action) {
       const to = turn.action === 'answer'
         ? greetingWitness(journal,S.active.concat(S.crowd.filter(a => a.npc?.npc_id)),actor,st.pos,now)

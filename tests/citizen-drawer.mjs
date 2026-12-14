@@ -237,9 +237,14 @@ try {
   await quick.filter({hasText:'주말 장터” 전달 취소'}).tap({timeout:3000});
   await replies.nth(28).waitFor();
   assert.match(await replies.last().innerText(),/아직 전하지/);
+  await page.evaluate(() => { window.at++; });
+  await grant.tap();
+  await replies.nth(29).waitFor();
+  await page.evaluate(() => { window.at++; });
+  await send('아직은 옮기지 말아 주세요', /아직 전하지/);
   assert.equal(await grant.count(),1);
   await page.evaluate(() => window.meet(61000));
-  await replies.nth(29).waitFor();
+  await replies.nth(31).waitFor();
   assert.match(await replies.last().innerText(), /파이팅/);
   const originalPin = await spot.innerText();
   assert.match(originalPin,/홍대 걷고싶은거리/); // the outing on the day of the promise

@@ -39,6 +39,7 @@ export function rumourTurn(text, news, near) {
     return {line:opinion(news)};
   if (t !== hold && t !== "please don't pass it on yet") return;
   if (!near) return {line:'가까이 오시면 조용히 얘기해요.'};
+  if (news.hold?.one === 'allowed') return discretionChoice(news);
   if (news.hold?.one === 'sent' || news.hold?.one === 'received') return {line:memoryLine(news)};
   if (news.hold) return {line:'네, 그 얘기는 아직 저만 알고 있을게요.'};
   return {rumour:'hold',news,line:`그러죠. “${news.text}” 얘기는 더 옮기지 않을게요.`};
