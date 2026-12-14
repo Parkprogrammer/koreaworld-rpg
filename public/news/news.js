@@ -178,6 +178,9 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
     const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
     for (const [nm, sd, la, lo, pr, g] of Hl.st) if (u01(K.key + ':hall:' + nm) < pr) { const T0 = KR.t['hall' + g], h0 = rest ? [14, 16][hs(K.key + ':hh:' + nm) % 2] : 19, hm = h0 + ':00';
       add({ k: 'hall', id: 'hall:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1), t: at(h0 + 3), ...pt(la, lo), r: 450, crowd: 1.7, jam: .2, p: 1, sd }); } } }
+  { const Sk = KR.ski, T0 = KR.t?.ski; if (Sk && T0 && (K.md >= Sk.season[0] || K.md <= Sk.season[1]) && hOff !== -1 && hOff !== 0) { /* 겨울 스키장(추정): 쉬는 날 붐비고 가는 길 막힘, 평일은 작게 */
+    const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
+    for (const [nm, sd, la, lo] of Sk.st) add({ k: 'ski', id: 'ski:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm }), s: at(8), t: at(rest ? 17 : 22), ...pt(la, lo), r: 600, crowd: rest ? 2 : 1.4, jam: rest ? .6 : .2, p: 1, sd, ...(rest ? {} : { minor: 1 }) }); } }
   const W = KR.hw, hw = (list, tx, s, e, jam, tag) => list.forEach(([n, la, lo, sd], i) => add({ k: 'jam', id: 'hw:' + tag + i + ':' + K.key, e: tx[0], n: fmt(tx[1], { n }), b: fmt(tx[2], { n }), s: at(s), t: at(e), ...pt(la, lo), r: 3000, jam: jam * (.85 + .15 * u01(K.key + tag + i)), p: tag === 'o' || tag === 'i' ? 3 : 2, sd, hw: 1 }));
   if (hOff === -2 || hOff === -1) hw(W.out, W.tOut, 6, 23, hOff === -1 ? .95 : .8, 'o');
   if (hOff === 0) { hw(W.out.slice(0, 2), W.tOut, 7, 13, .6, 'o'); hw(W.out.slice(0, 2), W.tIn, 14, 23, .7, 'i'); }
