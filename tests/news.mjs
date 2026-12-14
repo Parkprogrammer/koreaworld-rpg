@@ -104,3 +104,4 @@ console.log('regional pulse hook ok');
 
 { const { daeboreum } = await import('../public/lib/kr-holidays.js'); assert.equal(daeboreum(2026), '0303'); assert.equal(daeboreum(2027), '0221'); assert.equal(daeboreum(2028), '0210');
   assert.equal(kv('2027-02-21T09:00').filter(e => e.k === 'boreum').length, 1); assert.equal(kv('2027-02-20T09:00').filter(e => e.k === 'boreum').length, 0); console.log('news boreum ok'); }
+assert.ok(fs.readFileSync(new URL('../public/news/news.js', import.meta.url), 'utf8').includes("e.k === 'hol' || e.k === 'fest' || e.k === 'bok' || e.k === 'boreum'"), 'upcoming tab lists dog days and daeboreum');
