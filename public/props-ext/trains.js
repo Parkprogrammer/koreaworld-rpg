@@ -125,6 +125,26 @@ export function minRadius(pts, D, L, W = 400, st = 200) {
   }
   return best;
 }
+// 곡선 속도 제한: 철도의 건설기준에 관한 규정 곡선반경 R >= 11.8 V^2 / (C + Cd)에 최대 캔트 C 160 mm, 부족 캔트 Cd 100 mm를 넣으면
+//   V <= 4.69 sqrt(R) km/h (CURVE_K, 추정: 선로마다 실제 캔트 자료 없음). 반경 466 m 경부선 곡선은 101 km/h라 KTX(151)가 줄인다.
+//   curveLimits: run을 따라 CURVE_STEP m마다 m/s 제한(앞뒤 400 m 현으로 잰 반경). 열차는 앞을 보고 DECEL로 미리 줄인다.
+export const CURVE_K = 4.69, CURVE_STEP = 100;
+export function curveLimits(pts, D, L, W = 400) {
+  const at = s => { s = Math.max(0, Math.min(L, s)); let i = 1; while (i < pts.length - 1 && D[i] < s) i++; const f = (s - D[i - 1]) / ((D[i] - D[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]; };
+  const n = Math.floor(L / CURVE_STEP) + 1, out = new Float32Array(n);
+  for (let k = 0; k < n; k++) {
+    const s0 = k * CURVE_STEP, a = at(s0 - W), b = at(s0), c = at(s0 + W), l1 = Math.hypot(b[0] - a[0], b[1] - a[1]), l2 = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    if (l1 < 50 || l2 < 50) { out[k] = 1e3; continue; }
+    let d = Math.abs(Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0])); if (d > Math.PI) d = 2 * Math.PI - d;
+    out[k] = CURVE_K * Math.sqrt((l1 + l2) / 2 / Math.max(1e-6, d)) / 3.6;
+  }
+  return out;
+}
+const curveV = t => {
+  const A = t.r.vl; if (!A) return Infinity; let m = Infinity; const look = t.v * t.v / (2 * DECEL) + CURVE_STEP;
+  for (let d = 0; d <= look; d += CURVE_STEP / 10) { const s = t.u + d; if (s > t.r.L) break; const l = A[Math.min(A.length - 1, Math.floor((t.dir > 0 ? s : t.r.L - s) / CURVE_STEP))]; m = Math.min(m, Math.sqrt(l * l + 2 * DECEL * d)); }
+  return m;
+};
 export function buildRuns(segs, minLen = 600) {
   const key = p => round(p[0] * 10) + ',' + round(p[1] * 10), E = new Map(), used = new Uint8Array(segs.length), runs = [];
   segs.forEach((s, i) => { if (s.length < 2) { used[i] = 1; return; } for (const end of [0, 1]) { const k = key(end ? s[s.length - 1] : s[0]); (E.get(k) || E.set(k, []).get(k)).push([i, end]); } });
@@ -151,7 +171,7 @@ export function buildRuns(segs, minLen = 600) {
       const ax = P[k], az = P[k + 1], bx = P[k + 2], bz = P[k + 3], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = max(0, min(1, ((m[0] - ax) * dx + (m[1] - az) * dz) / l2));
       if (hypot(m[0] - ax - dx * t, m[1] - az - dz * t) < 6000 && Math.abs(ux * dx + uz * dz) / Math.sqrt(l2) > .7) ktx = true;
     }
-    runs.push({ pts, D, L, ktx, hs: ktx && L >= 1500 && minRadius(pts, D, L) >= HS_R });
+    runs.push({ pts, D, L, ktx, hs: ktx && L >= 1500 && minRadius(pts, D, L) >= HS_R, vl: curveLimits(pts, D, L) });
   }
   return runs;
 }
@@ -201,7 +221,7 @@ export function createTrains({ THREE, scene }) {
     const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || q.k >= 1)
       .map(q => ({ q, U: (dir > 0 ? q.s : r.L - q.s) + lt / 2 })).filter(o => o.U - lt > 10 && o.U < r.L - 10).sort((a, b) => a.U - b.U);
     const vm = r.hs ? HS_V : sp.v, v0 = plan.length ? min(vm, brakeV(plan[0].U, .1)) : vm;
-    trains.push({ r, dir, u: 0, v: v0, vmax: vm, kind, cars, len: off, plan, pi: 0, dwell: 0 });
+    const tn = { r, dir, u: 0, v: v0, vmax: vm, kind, cars, len: off, plan, pi: 0, dwell: 0 }; tn.v = min(v0, curveV(tn)); trains.push(tn);
     stats.spawned[kind]++; return true;
   };
   const tick = dt => {
@@ -218,6 +238,7 @@ export function createTrains({ THREE, scene }) {
         const o = t.plan[t.pi];
         // 제동 곡선 아래로(tick마다 a dt씩 줄여 남은 거리 d에 딱 서는 속도), 한 번에 a dt보다 세게 줄이지 않음
         let v = min(t.vmax, t.v + ACCEL * dt); if (o) v = max(min(v, brakeV(o.U - t.u, dt)), t.v - DECEL * dt);
+        v = max(min(v, curveV(t)), min(v, t.v - DECEL * dt)); /* 곡선 제한(curveLimits) */
         t.v = max(0, v); t.u += t.v * dt;
         if (o && (t.u >= o.U - 1e-4 || (t.v < .02 && o.U - t.u < .002))) {
           // 자리에 맞춤(마지막 걸음 몫만큼 덜 감, 1 mm 안); 속도는 다음 tick에 0(한 tick에 a dt보다 세게 줄이지 않게)

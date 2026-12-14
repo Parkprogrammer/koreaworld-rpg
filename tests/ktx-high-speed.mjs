@@ -1,6 +1,7 @@
 // 고속선 KTX (public/props-ext/trains.js minRadius, HS_R, HS_V): KTX 회랑 run 가운데 곡선 반경 7,000 m 이상인 고속선에는 KTX만,
 //   최고 300 km/h. 예전엔 모든 KTX가 42 m/s(151 km/h)였고 고속선에 무궁화, 화물도 다녔다. 천안아산(고속선) 곡선 반경 15,800~65,800 m,
 //   천안역(경부선) 466~3,520 m, 동해(영동선) 485~696 m.
+//   기존선 곡선 제한 4.69 sqrt(R) km/h (curveLimits, 철도의 건설기준에 관한 규정 식, 최대 캔트 가정): 천안 경부선 반경 466 m에서 101 km/h.
 // Run: node tests/ktx-high-speed.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -24,7 +25,7 @@ const hAt = (x, z) => 40 + 0.01 * x - 0.006 * z;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
-const { minRadius, HS_R, HS_V } = await import('../public/props-ext/trains.js');
+const { minRadius, HS_R, HS_V, CURVE_K, CURVE_STEP } = await import('../public/props-ext/trains.js');
 { const pts = [], D = []; for (let k = 0; k <= 40; k++) { const a = k * 100 / 1000; pts.push([1000 * Math.sin(a), 1000 * (1 - Math.cos(a)), 0]); D.push(k * 100); }
   const R = minRadius(pts, D, 4000); assert.ok(Math.abs(R - 1000) < 30, `a 1 km circle measures ${R.toFixed(0)} m`);
   const P2 = [[0, 0, 0], [5000, 0, 0]]; assert.equal(minRadius(P2, [0, 5000], 5000), 400 / 1e-6, 'a straight line'); }
@@ -47,4 +48,10 @@ for (let f = 0; f < 6000; f++) { TR.tick(0.1); for (const t of TR.trains) { if (
 console.log(`[info] Cheonan-Asan 10 min: on the high-speed line ${onHs.ktx} KTX samples, ${onHs.other} other, top speed ${(vmax * 3.6).toFixed(0)} km/h`);
 assert.ok(onHs.ktx > 0 && onHs.other === 0 && vmax * 3.6 > 250 && vmax <= HS_V + 1e-6, 'only KTX on the high-speed line, up to 300 km/h');
 console.log('[PASS] 3. KTX at 300 km/h on the high-speed line');
+// 4) 기존선 곡선 제한: 천안 경부선(반경 466 m)에서 열차 머리가 그 자리 제한(4.69 sqrt(R) km/h)을 넘지 않음
+{ const T2 = B.trains; T2.reset(); let over = 0, n = 0, slow = Infinity, ktxTop = 0;
+  for (let f = 0; f < 6000; f++) { T2.tick(0.1); for (const t of T2.trains) { const A = t.r.vl, s = t.dir > 0 ? t.u : t.r.L - t.u; if (!A || s < 0 || s > t.r.L) continue; const l = A[Math.min(A.length - 1, Math.floor(s / CURVE_STEP))]; n++; slow = Math.min(slow, l); if (t.v > l + 0.6) over++; if (t.kind === 'ktx') ktxTop = Math.max(ktxTop, t.v); } }
+  console.log(`[info] Cheonan (Gyeongbu line) 10 min: ${n} samples, tightest limit ${(slow * 3.6).toFixed(0)} km/h, over the limit ${over}, KTX top ${(ktxTop * 3.6).toFixed(0)} km/h`);
+  assert.ok(n > 0 && over === 0 && slow * 3.6 < 120, 'trains slow for the curves'); }
+console.log('[PASS] 4. curve speed limits on the old lines');
 process.exit(0);
