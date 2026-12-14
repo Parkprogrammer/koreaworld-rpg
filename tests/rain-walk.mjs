@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET } from '../public/npc/walking.js';
+import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, isWalkOffer } from '../public/npc/walking.js';
 
 function street(hz = 60, pavement = () => true, remembers, dry) {
   const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
@@ -182,13 +182,31 @@ for (const hz of [15,30,60,120]) {
   assert.equal(bit(200,t-10),2);
   record.strollSeen=t+1;
   assert.equal(bit(200,t+2),0);
+  // Reading the invitation alone leaves no next-day greeting. Finishing
+  // the walk leaves one, on the second street only, even after a reload.
+  const nextDay = t + 864e5;
+  assert.equal(bit(270,nextDay),0);
+  const shared = ['together',t+5,.8,35,129.003,['p','sharedStreet']];
+  record.m.push(shared);
+  assert.equal(bit(270,t+36e5),0);
+  assert.equal(bit(270,t+36e5+5),SHARED_STREET);
+  assert.equal(bit(241,nextDay),SHARED_STREET);
+  assert.equal(bit(301,nextDay),0);
+  assert.equal(bit(0,nextDay),0);
+  assert.equal(bit(270,nextDay,true,false),0);
+  assert.equal(bit(270,nextDay,false,false),0);
+  assert.equal(bit(270,t+7*864e5+5),0);
+  record.m = [shared];
+  assert.ok(isWalkOffer(bit(270,nextDay)));
+  record.sharedSeen = nextDay;
+  assert.equal(bit(270,nextDay+1),0);
   record.m.push([...rain.slice(0,1),t+2,...rain.slice(2)]);
   assert.equal(bit(10,t+3),4);
 }
-for (const hz of [15,30,60,120]) {
+for (const bit of [OTHER_STREET,SHARED_STREET]) for (const hz of [15,30,60,120]) {
   const {a,p,pair,walk} = street(hz,undefined,()=>true,true);
   p.x = .9;
-  a.rainBit = OTHER_STREET;
+  a.rainBit = bit;
   const passer = {x:p.x, z:p.z+.77}, people = [passer,a];
   const dt = 1/hz;
   let now = -1;

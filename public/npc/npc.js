@@ -25,7 +25,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, OTHER_STREET } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -170,7 +170,7 @@ export function createNpcManager(
   const memKey = KEY + '.mem', saved = ldJ(memKey, {});
   const saveMem = n => {
     const ms = memMap.get(n.uuid); if (!ms) return;
-    saved[n.uuid] = { strollSeen: saved[n.uuid]?.strollSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
+    saved[n.uuid] = { strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
     for (const u of Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(40)) delete saved[u];
     svJ(memKey, saved);
   };
@@ -1301,7 +1301,7 @@ export function createNpcManager(
         if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
         const rainBit = !silent && walkGreeting(saved[u],now,isR,clearWalk,a,toX,toZ);
-        if ((rainBit === 4 || rainBit === OTHER_STREET) && !(a.rainHeard & rainBit) && (open || nc || hl)) a.gw = simT + 3;
+        if (isWalkOffer(rainBit) && !(a.rainHeard & rainBit) && (open || nc || hl)) a.gw = simT + 3;
         const rm = rep[curGu], rk = !silent && rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
@@ -1325,10 +1325,11 @@ export function createNpcManager(
           }
         } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && rainBit && !(a.rainHeard & rainBit)) {
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
-          if (rainBit === 4 || rainBit === OTHER_STREET) a.gw = simT + 12;
+          if (isWalkOffer(rainBit)) a.gw = simT + 12;
           a.rainGreeting = a.gm;
           a.rainBit = rainBit;
-          a.gl = rainBit === OTHER_STREET ? '여기서도 만나네요. 같이 걸을까요? 제가 맞출게요.' :
+          a.gl = rainBit === SHARED_STREET ? '이 길 기억나요? 옆자리 비워 뒀어요.' :
+            rainBit === OTHER_STREET ? '여기서도 만나네요. 같이 걸을까요? 제가 맞출게요.' :
             rainBit === 4 ? '여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.' : isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
         } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
         else if (!silent && (af > .1 || cm?.length)) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
@@ -1473,16 +1474,18 @@ export function createNpcManager(
       const action = pair.step(companion,playerPos,dxP,dzP,simT,dt);
       if (isR) umbrella.place(playerPos);
       if (action === 'together') rememberWalk(companion);
-      if (action === 'stroll' && companion.rainBit === 4) {
+      if (action === 'stroll' && (companion.rainBit === 4 || companion.rainBit === OTHER_STREET)) {
         const n = companion.npc;
-        addMem(getMem(n), '우산을 같이 썼던 길에서 다시 나란히 걸었다.', Date.now(), .8,
-          ...toLL(companion.x,companion.z), ['p','stroll']);
+        const second = companion.rainBit === OTHER_STREET;
+        addMem(getMem(n), second ? '다른 길에서 우연히 만나 다시 발을 맞춰 걸었다.' : '우산을 같이 썼던 길에서 다시 나란히 걸었다.', Date.now(), .8,
+          ...toLL(companion.x,companion.z), ['p',second ? 'sharedStreet' : 'stroll']);
         saveMem(n);
       }
       const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
       if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
           (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
-        companion.gl = action === 'stroll' && companion.rainBit === OTHER_STREET ? '이젠 옆에서 걷는 소리만 들어도 알겠어요.' :
+        companion.gl = action === 'stroll' && companion.rainBit === SHARED_STREET ? '오늘은 말 안 해도 발이 딱 맞네요.' :
+          action === 'stroll' && companion.rainBit === OTHER_STREET ? '이 길에 오면 그 발소리부터 찾겠어요.' :
           action === 'stroll' ? '그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.' :
           action === 'wait' ? '잠깐만 기다려 주세요. 같이 가요.' :
           action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' :
@@ -1491,6 +1494,7 @@ export function createNpcManager(
       }
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
+    pl?.props(all, isR);
     if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
     // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
     //   { x, y, z, yaw, mode: 'sit'|'walk'|'stand', p(걸음 위상), age, sex, id, kid } 를 받아 같은 인스턴스 메시에 그린다. 생각, 경로, 사회 활동은 없다.
@@ -1506,13 +1510,13 @@ export function createNpcManager(
       // A competing line must not consume a neighbour's first recollection.
       if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl) {
         const bit = bubA.rainBit;
-        if (bit !== 4 && bit !== OTHER_STREET) bubA.rainHeard |= bit;
+        if (!isWalkOffer(bit)) bubA.rainHeard |= bit;
         else if (clearWalk && canPass && pl && !ux?.life?.sleeping && bubA.npc.uuid !== ux?.life?.n.uuid &&
             stroll.readOffer(bubA,simT,dt)) {
           bubA.gw = simT + 90;
           const record = saved[bubA.npc.uuid];
-          if (bit === OTHER_STREET && record) {
-            record.strollSeen = Date.now();
+          if ((bit === OTHER_STREET || bit === SHARED_STREET) && record) {
+            record[bit === SHARED_STREET ? 'sharedSeen' : 'strollSeen'] = Date.now();
             svJ(memKey,saved);
           }
         }
@@ -1547,7 +1551,7 @@ export function createNpcManager(
         promptEl.innerHTML = lastPrompt = label;
       }
     }
-    syncPill(true); pl?.props(all, isR); sim?.tick(all, dt);
+    syncPill(true); sim?.tick(all, dt);
   }
 
   function dispose() {
