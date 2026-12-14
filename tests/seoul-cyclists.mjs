@@ -3,6 +3,7 @@
 //  1. 여의도 한강공원: 저녁 6시에 자전거가 다니고 새벽 3시에는 없다, 비 오면 준다
 //  2. 보이는 자리에서 새로 나타나거나 사라지지 않는다 (길 끝에서 이어진 길로 가거나 돌아선다)
 //  3. 서울 교통(src/traffic/index.js)이 이 길을 읽어 stats().cyclistsSeoul로 자전거를 낸다
+//  4. 서울 길 자전거(cyclists-city.js seoulCyclists, 시도 몫 서울): 시청 앞 낮에 길가 자전거
 // Run: node tests/seoul-cyclists.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -91,4 +92,11 @@ step(900);
 const cs = T.stats().cyclistsSeoul;
 assert.ok(cs && cs.riding > 0, 'Seoul traffic runs the Han park riders ' + JSON.stringify(cs));
 console.log(`[PASS] 3. Seoul traffic: ${cs.riding} riders near Yeouido at 17:00`);
+// 4. 서울 길 자전거: 서울 몫(1.83 / 2.57), 서울 그래프 간선, 그 밖 길(c 1, 2)의 길가
+const [GX, GZ] = toXZ(37.5665, 126.978); st.pos.set(GX, 0, GZ); T.onTeleport(st.pos); globalThis.__game.hour = 10;
+step(30 * 120);
+const cc = T.stats().cyclistsSeoul.city;
+console.log('[info] City Hall 10:00 street riders', JSON.stringify(cc));
+assert.ok(cc.city === '서울' && cc.want > 0 && cc.street > 0, 'street riders in Seoul');
+console.log(`[PASS] 4. Seoul street riders: ${cc.street} at City Hall 10:00 (want ${cc.want})`);
 process.exit(0);

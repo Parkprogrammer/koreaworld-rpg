@@ -53,7 +53,7 @@ export function cityLevel(x, z, O, sido = null) {
   return { w: best, name };
 }
 
-// parks: river-parks.json; ctx: { THREE, scene, heightAt, unseen, lowSpec, graph: { edges, nodes, edgeBuckets }, origin }
+// parks: river-parks.json; ctx: { THREE, scene, heightAt, unseen, lowSpec, graph: { edges, nodes, edgeBuckets }, origin, sido?(x, z), okEdge?(e) }
 export function createCityCyclists(parks, ctx) {
   const { THREE } = ctx, N = ctx.lowSpec ? 4 : 8;
   const paths = [];
@@ -71,7 +71,7 @@ export function createCityCyclists(parks, ctx) {
   // point [x, z, dx, dz] at s on a flat [x, z, ...] line with cumulative lengths
   const at = (p, cum, s) => { let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; } const t = (s - cum[lo]) / ((cum[hi] - cum[lo]) || 1), a = lo * 2, b = hi * 2; return [p[a] + (p[b] - p[a]) * t, p[a + 1] + (p[b + 1] - p[a + 1]) * t, p[b] - p[a], p[b + 1] - p[a + 1]]; };
   const nearBox = (pa, px, pz, r) => px > pa.box[0] - r && px < pa.box[1] + r && pz > pa.box[2] - r && pz < pa.box[3] + r;
-  const okEdge = e => e && e.kr && !e.dead && e.c >= 2 && e.c <= 4 && e.L > 8;
+  const okEdge = ctx.okEdge || (e => e && e.kr && !e.dead && e.c >= 2 && e.c <= 4 && e.L > 8);
   const G = () => ctx.graph;
   // street edges with a middle 160 to 600 m from the player
   function streetEdges(px, pz) {
@@ -141,7 +141,7 @@ export function createCityCyclists(parks, ctx) {
     for (const r of riders) {
       if (r.on) {
         if (r.kind === 'park') { r.s += r.dir * r.v * dt; if (r.s < 0 || r.s > r.path.L) r.on = false; }
-        else { r.s += r.v * dt; while (r.on && r.s > r.e.L) { const n = nextEdge(r.e); if (!n) r.on = false; else { r.s -= r.e.L; r.e = n; } } if (r.on && (r.e.dead || !r.e.kr)) r.on = false; }
+        else { r.s += r.v * dt; while (r.on && r.s > r.e.L) { const n = nextEdge(r.e); if (!n) r.on = false; else { r.s -= r.e.L; r.e = n; } } if (r.on && !okEdge(r.e)) r.on = false; }
         if (r.on) { const [x, , z] = pose(r), d = Math.hypot(x - px, z - pz); if (d > FAR || r.i >= want && ctx.unseen(x, z, px, pz) && d > SPAWN_MIN) r.on = false; }
       }
       if (!r.on && r.i < want) {
@@ -158,4 +158,17 @@ export function createCityCyclists(parks, ctx) {
   }
   function dispose() { if (mesh) { ctx.scene?.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh = null; } }
   return { update, dispose, stats, riders, paths, pose };
+}
+
+// 서울: 한강공원 자전거길(cyclists.js, bike-paths-seoul.json)과 서울 길 자전거(이 파일: 시도 몫 서울 1.83 / 2.57, 서울 그래프는
+// c 0 고속, 1 간선, 2 그 밖이라 1, 2). ctx는 createCityCyclists와 같고, update(dt, px, pz, 게임 시각, now)
+export function seoulCyclists(ctx) {
+  let A = null, gone = false;
+  import('./cyclists.js').then(m => fetch(new URL('./bike-paths-seoul.json', import.meta.url).href).then(r => (r.ok ? r.json() : null)).then(d => { if (d && !gone) A = m.createCyclists(d, ctx); })).catch(() => {});
+  const B = createCityCyclists(null, { ...ctx, sido: () => '서울', okEdge: e => e && !e.kr && !e.dead && e.c >= 1 && e.c <= 2 && e.L > 8 });
+  return {
+    update: (dt, px, pz, h, now) => { A?.update(dt, px, pz, h, now); B.update(dt, px, pz, h, now); },
+    get stats() { return { ...(A?.stats || { riding: 0 }), city: B.stats }; }, get inner() { return A; }, get city() { return B; },
+    dispose: () => { gone = true; A?.dispose(); B.dispose(); },
+  };
 }

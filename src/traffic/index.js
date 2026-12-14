@@ -3068,10 +3068,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     airL = krAP.length && RX.airportNear?.(px, pz, manifest.origin) ? RX.airLevel(rushH) : 0;
     // [BLDG-B] riverside cyclists in regional cities (traffic-ext/cyclists.js, loaded on first use)
     if (krN && RX?.cyclists) (cyc ||= RX.cyclists({ THREE, scene, heightAt, unseen, lowSpec, graph, origin: manifest.origin })).update(dt, px, pz, rushH, simTime);
-    // 서울 한강공원 자전거길(traffic-ext/bike-paths-seoul.json, OSM 길): 지방 강변과 같은 자전거 모형과 규칙(시간, 날씨, 기온, 미세먼지), 게임 시각
-    if (!krN && !cycSP) cycSP = Promise.all([import(/* @vite-ignore */ rxUrl.replace('regional.js', 'cyclists.js')), Promise.resolve().then(() => fetch(rxUrl.replace('regional.js', 'bike-paths-seoul.json'))).then(r => (r.ok ? r.json() : null))])
-      .then(([m, d]) => { if (d && !disposed) cycS = m.createCyclists(d, { THREE, scene, heightAt, unseen, lowSpec }); }, () => {});
-    if (cycS) { if (krN) { if (cycS.stats.riding) cycS.update(dt, 1e9, 1e9, 12, simTime); } else cycS.update(dt, px, pz, trafficHour(npc), simTime); }
+    // 서울 자전거: 한강공원 자전거길(OSM 길)과 길 자전거(서울 몫), 지방과 같은 모형과 규칙, 게임 시각 (traffic-ext/cyclists-city.js seoulCyclists)
+    if (!krN && !cycSP) cycSP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'cyclists-city.js')).then(m => { if (!disposed) cycS = m.seoulCyclists({ THREE, scene, heightAt, unseen, lowSpec, graph, origin: manifest.origin }); }, () => {});
+    if (cycS) { if (krN) { if (cycS.stats.riding || cycS.stats.city.riding) cycS.update(dt, 1e9, 1e9, 12, simTime); } else cycS.update(dt, px, pz, trafficHour(npc), simTime); }
     // [BLDG-A] regional freight zones (traffic-ext/freight.js: container trucks Busan ports to the Gyeongbu, mixers and dumps near sites)
     if (krN && !fxP) fxP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'freight.js')).then(m => { FX = m.createFreight({ assetUrl, origin: manifest.origin, region: (la, lo) => streamer?.korea?.detectRegion?.(la, lo) }); }, () => {});
     FX?.update(px, pz);
