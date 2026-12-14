@@ -11412,5 +11412,7 @@
 "체감 {t}° (추정)": "Feels like {t}° (estimate)",
 "습도 {v}%": "Humidity {v}%",
 "습도 {v}% (평년 추정)": "Humidity {v}% (climate normal estimate)",
-"평년 날씨 (실황을 못 받아 가까운 관측소 평년값으로 비, 눈, 바람, 습도를 정함, 추정)": "Climate normal weather (no live data: rain, snow, wind and humidity follow the nearest station normals, estimated)"
+"평년 날씨 (실황을 못 받아 가까운 관측소 평년값으로 비, 눈, 바람, 습도를 정함, 추정)": "Climate normal weather (no live data: rain, snow, wind and humidity follow the nearest station normals, estimated)",
+"공기가 메말랐어요, 지금 {s} 습도 {h}%": "The air is very dry, humidity in {s} is {h}% now",
+"산과 들, 주택가 모두 작은 불씨도 번지기 쉽습니다. 산에 갈 때 라이터를 두고 가고, 논밭 태우기와 쓰레기 태우기는 하지 마세요. 습도는 실시간 모형값(Open-Meteo)이고, 건조주의보(실효습도 35% 이하)와는 다를 수 있습니다.": "Small sparks spread easily in hills, fields and neighborhoods. Leave lighters at home when hiking, and do not burn fields or trash. Humidity is a live model value (Open-Meteo) and may differ from an official dry weather advisory (effective humidity 35% or less)."
 }
