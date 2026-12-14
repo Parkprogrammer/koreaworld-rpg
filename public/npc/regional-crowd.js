@@ -738,7 +738,8 @@ export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date
 // 행사(야구, 축구, 실내 경기, 축제, 해수욕장, 대학 축제 등 news.js 소식의 crowd)가 열리는 곳 가까운 출입구는 그 시간 동안 드나드는 사람이
 // 행사 인파 배율만큼 늘어난다(경기 앞뒤로 역이 붐빔, 배율은 소식의 보행 인파 배율을 그대로 씀, 추정). 도시 전체 배율(e.city)은 빼고, 위 METRO_EV 캡
 export const METRO_EV = 3;
-export const metroEvent = (m, N = globalThis.__game?.news) => { const v = N?.crowd?.(m.mx, m.mz, 1); return Number.isFinite(v) ? Math.min(METRO_EV, Math.max(1, v)) : 1; };
+export const evCrowd = (x, z, N = globalThis.__game?.news) => { const v = N?.crowd?.(x, z, 1); return Number.isFinite(v) ? Math.min(METRO_EV, Math.max(1, v)) : 1; };
+export const metroEvent = (m, N) => evCrowd(m.mx, m.mz, N);
 export const metroRate = (h, wkEnd) => METRO_PEAK * pedDensity(h) * (!wkEnd && ((h >= 7 && h < 9) || (h >= 17.5 && h < 19.5)) ? 1 : METRO_OFF);
 // [BLDG-B] the way up in the evening: on weekdays people keep coming home after the commute peak, so up to METRO_EVE (21:30) the way
 // up keeps the full rate (the way down stays metroRate); estimated
@@ -946,7 +947,8 @@ export function createTerminalFlow() {
 //  give up: a waiter left WAIT_LONG s walks off 25 m along the pavement.
 // Same borrowing as the bus riders (saveRb / restoreRb). Estimated behaviour (no ridership or stop-level demand data).
 export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOOR = 16, WAIT_LONG = 240, WAIT_HOLD = 60, WAIT_HOLDBUS = 8;
-export const waitTarget = (h, hk, we = false) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+// ev: 행사 인파 배율(evCrowd, 경기 끝나고 가까운 정류장에 줄이 길어짐, 추정), 줄은 여전히 WAIT_MAX까지
+export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
 export function createShelterWait() {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
@@ -975,7 +977,7 @@ export function createShelterWait() {
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = waitTarget(h, q.hk, !!ctx.we);
+      const want = waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];

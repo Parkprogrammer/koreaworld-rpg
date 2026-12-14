@@ -27,3 +27,8 @@ assert.ok(ev > base * 2, `event night: ${ev} up vs ${base}`);
 const src = fs.readFileSync(W + 'public/news/news.js', 'utf8');
 assert.match(src, /const crowd = \(x, z, ev\) =>/); assert.match(src, /if \(e\.city && !ev && /);
 console.log(`metro events OK: up ${base} -> ${ev} in 5 min at an event`);
+// 4) 버스 정류장 줄: 행사 배율이면 더 길게(WAIT_MAX까지)
+{ const { waitTarget, WAIT_MAX, evCrowd } = await import(W + 'public/npc/regional-crowd.js');
+  let a = 0, b = 0; for (let hk = 0; hk < 200; hk++) { a += waitTarget(21, hk * 7919, true); b += waitTarget(21, hk * 7919, true, 2.5); assert.ok(waitTarget(21, hk * 7919, true, 9) <= WAIT_MAX); }
+  assert.ok(b > a * 1.5, `shelter lines at an event ${b} vs ${a}`); assert.equal(evCrowd(0, 0, { crowd: () => 2 }), 2);
+  assert.match(fs.readFileSync(W + 'public/npc/regional-crowd.js', 'utf8'), /waitTarget\(h, q\.hk, !!ctx\.we, evCrowd\(q\.x, q\.z\)\)/); console.log('shelter lines OK', a, b); }
