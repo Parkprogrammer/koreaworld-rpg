@@ -8,6 +8,19 @@ export function wheelRig(model) {
   const base = mesh.geometry.attributes, p = base.position, wheels = [];
   // 소방차의 뒤 두 축, 스쿠터 한 바퀴의 좌우 절반은 원통이 겹쳐 다음 구간 직전에서 끊는다.
   let end = p.count;
+  if (axle.rimIndices) {
+    // The scooter has two single crowned tyres. FMB2 can cyclically reorder each
+    // triangle, but the packed vertices stay in first-use order, one wheel at a time.
+    const ix = mesh.geometry.index.array;
+    let last = -1;
+    for (const z of [axle.rear, axle.front]) {
+      const start = last + 1, offset = wheels.length * axle.rimIndices;
+      for (let k = offset; k < offset + axle.rimIndices; k++) last = Math.max(last, ix[k]);
+      wheels.push({ i: start * 3, end: (last + 1) * 3, r: axle.radius, x: 0, z });
+    }
+    wheels.reverse();
+    end = 0;
+  }
   for (let i = end - 4; i >= 0; i--) {
     const r = p.getY(i);
     if (r < .2 || r > .55 || r !== p.getY(i + 3)) continue;

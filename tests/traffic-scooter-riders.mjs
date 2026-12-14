@@ -1,0 +1,82 @@
+// Real FMB scooter batches, including the reserved delivery parking slots.
+// Place them explicitly so a red light, an empty slot and a camera turn are deterministic.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as T from 'three';
+import { createTrafficManager, setFleetSpecs } from '../src/traffic/index.js';
+import { loadTrafficPack } from '../src/fleet/models.js';
+import { setTrafficMeta } from '../src/props/streetlights.js';
+import { WORLD_STATIC } from '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+
+const read = file => fs.readFileSync(new URL('../public/' + file, import.meta.url));
+globalThis.fetch = async url => {
+  try { return new Response(read(String(url))); }
+  catch { return new Response('', { status: 404 }); }
+};
+setTrafficMeta(JSON.parse(read('data/traffic-meta.json')));
+setFleetSpecs(WORLD_STATIC.fleetSpecs);
+const pack = await loadTrafficPack('models/traffic-pack.fmb');
+const scene = new T.Scene(), camera = new T.PerspectiveCamera(60, 1, .1, 500);
+const options = { scene, manifest: JSON.parse(read('chunks/manifest.json')), heightAt: () => 0, coverAt: () => 0,
+  coll: { roadAt: () => 0, push: () => null }, busLines: WORLD_STATIC.busLines,
+  st: { mode: 'walk', pos: new T.Vector3(), yaw: 0, vy: 0, onGround: true } };
+globalThis.__game = { env: { tod: 'night' }, hour: 22, camera };
+const key = 'scooter_125:rider', id = pack.models[key];
+assert.ok(Number.isInteger(id), 'separate rider must ship in the traffic pack');
+// While the full garage pack loads, create() shows the first traffic model for this id.
+const placeholder = Object.keys(pack.models).find(k => k.startsWith('scooter_125:'));
+assert.match(placeholder, /^scooter_125:(dlv|cub)$/, 'the garage preview needs the scooter body');
+delete pack.models[key];
+const legacy = createTrafficManager(options);
+assert.equal(legacy.root.getObjectByName('scooter-riders'), undefined, 'older packs have no separate rider');
+legacy.dispose();
+pack.models[key] = id;
+
+for (const low of [false, true]) {
+  const traffic = createTrafficManager({ ...options, isLowSpec: () => low });
+  const get = kind => traffic.agents.find(a => a.kind === kind).im;
+  const [delivery, meal, rural] = ['delivery', 'meal', 'moto'].map(get);
+  const batch = traffic.root.getObjectsByProperty('name', 'scooter-riders');
+  assert.equal(batch.length, 1);
+  const [riders] = batch;
+  const moving = traffic.agents.filter(a => a.model === 'scooter_125' && !a.c0);
+  assert.equal(riders.instanceMatrix.count, moving.length, 'no capacity spent on unused slots');
+  assert.equal(riders.instanceColor, null, 'box colour must not dye the rider');
+  const disposed = [];
+  for (const o of [riders, riders.geometry, riders.material]) o.addEventListener('dispose', () => disposed.push(o));
+  traffic.update(1 / 30, options.st.pos);
+  for (const im of [delivery, meal, rural]) im.instanceMatrix.array.fill(0);
+  const put = (im, slot, z) => im.setMatrixAt(slot, new T.Matrix4().makeRotationFromEuler(
+    new T.Euler(.08, z / 10, -.12)).setPosition(0, .75, z));
+  const check = (toward, expected) => {
+    camera.lookAt(0, 0, toward);
+    camera.updateMatrixWorld();
+    scene.onBeforeRender(null, scene, camera);
+    assert.equal(riders.count, expected.length);
+    for (const [im, slot] of expected) {
+      const coords = (obj, i) => obj.instanceMatrix.array.subarray(i * 16, i * 16 + 16);
+      const matrix = coords(im, slot);
+      const n = im.rIM.sigA.subarray(0, im.rIM.count).findIndex(s => Math.floor(s / 32) === slot);
+      assert.ok(n >= 0, 'corresponding scooter drawn');
+      assert.deepEqual(coords(im.rIM, n), matrix);
+      assert.ok(expected.some((_, i) => coords(riders, i).every((v, j) => v === matrix[j])), 'rider follows pitch, yaw and roll');
+    }
+  };
+  if (!low) put(delivery, delivery.pk0, -60); // only a parked bike in front
+  check(-1, []);
+  assert.equal(delivery.rIM.count, low ? 0 : 1);
+  put(delivery, 2, -40);
+  put(meal, 3, -50);
+  put(rural, 1, 45);
+  check(-1, [[delivery, 2], [meal, 3]]);
+  check(-1, [[delivery, 2], [meal, 3]]); // stopped, still mounted
+  check(1, [[rural, 1]]);
+  rural.setMatrixAt(1, new T.Matrix4().makeScale(0, 0, 0));
+  check(1, []);
+  delivery.rIM.visible = false;
+  check(-1, [[meal, 3]]);
+  traffic.dispose();
+  assert.equal(new Set(disposed).size, 3);
+}
+console.log('[PASS] one scooter rider batch follows visible road slots, parked scooters stay empty');

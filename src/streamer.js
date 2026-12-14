@@ -580,6 +580,8 @@ function collectDisp(root, out) {
 // bcK: 32 m 칸 열쇠를 작은 정수(Smi) 범위로(15비트씩, 1,048 km마다 겹치지만 건물 상자 검사로 걸러져 결과 같음). 큰 수 열쇠는 조회마다 힙 숫자를 만들었다
 const bcK = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff), NOB = [];
 const cKey = (tx, tz) => tx * 65536 + tz, RCELL = 20, rcKey = (x, z) => x * 131072 + z;
+// 경계를 넘는 램프의 바깥 차로까지 두 칸을 온전히 조회한다. 예열과 주행에 같은 범위를 쓴다.
+const ROAD_REACH = 2 * RCELL;
 function slopeTop(b, x, z) {
   const r = b.ridge; if (!r) return b.top;
   const dx = r[2] - r[0], dz = r[3] - r[1], L = Mh(dx, dz) || 1, ux = dx / L, uz = dz / L, qx = x - r[0], qz = z - r[1], a = qx * ux + qz * uz;
@@ -606,6 +608,7 @@ export const pickY = (b, y, c = Infinity) => {
 export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
+    this._overhang = new Map(); this._cells = new Map();
     this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._rh = {};
     this._l = []; this._bg = new WeakMap(); this._h = { nx: 0, nz: 0, b: null }; this.extra = []; this.propObstacles = null; this.lastRoof = null;
   }
@@ -623,9 +626,45 @@ export class ChunkCollider {
     }
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
-  setRoad(key, pk) {
+  setRoad(key, pk, roads) {
     const nk = this._nk(key); this._g.delete(nk); this._pg.delete(nk);
     if (pk?.idx?.length) { this._p.set(nk, pk); this._wq.push(nk); } else this._p.delete(nk);
+    // 일부 진입로는 원본 청크에서 수백 m 튀어나온다. 먼 차로의 20 m 칸만
+    // 도로를 소유한 청크에 연결한다. 교체나 퇴출 때 같은 칸에서 이전 참조를 뺀다.
+    const old = this._cells.get(nk);
+    if (old) {
+      for (const cell of old) {
+        const owners = this._overhang.get(cell);
+        owners.delete(nk);
+        if (!owners.size) this._overhang.delete(cell);
+      }
+      this._cells.delete(nk);
+    }
+    if (!pk?.idx?.length || !roads) return;
+    const tx = Math.round(nk/65536), tz = nk-tx*65536;
+    const x0 = tx*CHUNK_SIZE-ROAD_REACH, z0 = tz*CHUNK_SIZE-ROAD_REACH;
+    const x1 = x0+CHUNK_SIZE+2*ROAD_REACH, z1 = z0+CHUNK_SIZE+2*ROAD_REACH;
+    let cells;
+    for (const r of roads) if (r.ys && r.c<=4) {
+      const pad = r.w*.5+3;
+      for (let j=1; j<r.pts.length; j++) {
+        const a=r.pts[j-1], b=r.pts[j];
+        const l=Mn(a[0],b[0])-pad, h=Mx(a[0],b[0])+pad, t=Mn(a[1],b[1])-pad, u=Mx(a[1],b[1])+pad;
+        if (l>=x0 && h<x1 && t>=z0 && u<z1) continue;
+        for (let x=Mf(l/RCELL); x<=Mf(h/RCELL); x++) for (let z=Mf(t/RCELL); z<=Mf(u/RCELL); z++) {
+          if (x*RCELL>=x0 && x*RCELL<x1 && z*RCELL>=z0 && z*RCELL<z1) continue;
+          (cells ??= new Set()).add(rcKey(x,z));
+        }
+      }
+    }
+    if (cells) {
+      this._cells.set(nk,cells);
+      for (const cell of cells) {
+        let owners=this._overhang.get(cell);
+        if (!owners) this._overhang.set(cell,owners=new Set());
+        owners.add(nk);
+      }
+    }
   }
   // 도로 충돌 격자는 처음 물을 때 청크 하나를 통째로 만들어 수십 ms 걸렸다. 붙은 청크부터 프레임마다 조금씩(warm) 미리 만들고,
   // 다 안 된 청크를 물으면 이어서 끝까지 만든다(결과 같음)
@@ -636,14 +675,16 @@ export class ChunkCollider {
     while (this._wq.length && performance.now() < end) { const nk = this._wq[0]; if (this._g.has(nk) || !this._p.has(nk) || this._rb(nk, end)) this._wq.shift(); }
   }
   warmAt(x, z, ms = .35) {
-    const end = performance.now() + ms, tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), lx = x - tx * CHUNK_SIZE, lz = z - tz * CHUNK_SIZE;
-    for (let dx = lx < 28 ? -1 : 0, x1 = lx > CHUNK_SIZE - 28 ? 1 : 0; dx <= x1; dx++)
-      for (let dz = lz < 28 ? -1 : 0, z1 = lz > CHUNK_SIZE - 28 ? 1 : 0; dz <= z1; dz++) {
-        const nk = cKey(tx + dx, tz + dz);
+    const end = performance.now() + ms;
+    for (let tx = Mf((x - ROAD_REACH) / CHUNK_SIZE), x1 = Mf((x + ROAD_REACH) / CHUNK_SIZE); tx <= x1; tx++)
+      for (let tz = Mf((z - ROAD_REACH) / CHUNK_SIZE), z1 = Mf((z + ROAD_REACH) / CHUNK_SIZE); tz <= z1; tz++) {
+        const nk = cKey(tx, tz);
         if (!this._g.has(nk) && this._p.has(nk)) {
           if (!this._rb(nk, end) || performance.now() > end) return false;
         }
       }
+    const extra = this._overhang.get(rcKey(Mf(x/RCELL),Mf(z/RCELL)));
+    if (extra) for (const nk of extra) if (!this._g.has(nk) && !this._rb(nk,end)) return false;
     return true;
   }
   _rg(nk) { const g = this._g.get(nk); return g !== undefined ? g : this._p.has(nk) ? (this._rb(nk, Infinity), this._g.get(nk)) : null; }
@@ -674,27 +715,34 @@ export class ChunkCollider {
   }
   hasRoad(tx, tz) { return this._p.get(cKey(tx, tz)) || null; }
   // 반경 r 안의 도로 충돌 격자가 다 만들어졌는지. 아니면 그 청크를 warm 줄 맨 앞으로 당긴다(물으면 한 번에 만들어 수십 ms 걸리므로 급하지 않은 쪽은 기다린다)
-  roadReady(x, z, r = 40) {
+  roadReady(x, z, r = ROAD_REACH) {
     let ok = true;
     for (let tx = Mf((x - r) / CHUNK_SIZE), x1 = Mf((x + r) / CHUNK_SIZE); tx <= x1; tx++)
       for (let tz = Mf((z - r) / CHUNK_SIZE), z1 = Mf((z + r) / CHUNK_SIZE); tz <= z1; tz++) {
         const nk = cKey(tx, tz);
         if (this._p.has(nk) && !this._g.has(nk)) { ok = false; const i = this._wq.indexOf(nk); if (i > 0) this._wq.splice(i, 1), this._wq.unshift(nk); else if (i < 0) this._wq.unshift(nk); }
       }
+    const extra = this._overhang.get(rcKey(Mf(x/RCELL),Mf(z/RCELL)));
+    if (extra) for (const nk of extra) if (!this._g.has(nk)) return false;
     return ok;
   }
-  _owner(tx, tz, ck) {
-    const cl = this._rg(cKey(tx, tz))?.get(ck);
+  _owner(nk, ck) {
+    const cl = this._rg(nk)?.get(ck);
     if (cl && !this._c.includes(cl)) this._c.push(cl);
   }
   _rc(x, z) {
-    const out = this._c, tx = Mf(x / CHUNK_SIZE), tz = Mf(z / CHUNK_SIZE), lx = x - tx * CHUNK_SIZE, lz = z - tz * CHUNK_SIZE, ck = rcKey(Mf(x / RCELL), Mf(z / RCELL));
+    const out = this._c, ck = rcKey(Mf(x / RCELL), Mf(z / RCELL));
     out.length = 0;
-    for (let dx = lx < 28 ? -1 : 0, x1 = lx > CHUNK_SIZE - 28 ? 1 : 0; dx <= x1; dx++)
-      for (let dz = lz < 28 ? -1 : 0, z1 = lz > CHUNK_SIZE - 28 ? 1 : 0; dz <= z1; dz++) { const cl = this._rg(cKey(tx + dx, tz + dz))?.get(ck); if (cl) out.push(cl); }
+    for (let tx = Mf((x - ROAD_REACH) / CHUNK_SIZE), x1 = Mf((x + ROAD_REACH) / CHUNK_SIZE); tx <= x1; tx++)
+      for (let tz = Mf((z - ROAD_REACH) / CHUNK_SIZE), z1 = Mf((z + ROAD_REACH) / CHUNK_SIZE); tz <= z1; tz++) {
+        const cl = this._rg(cKey(tx, tz))?.get(ck);
+        if (cl) out.push(cl);
+      }
+    const extra = this._overhang.get(ck);
+    if (extra) for (const nk of extra) this._owner(nk,ck);
     // 능동로 고가와 노량진 올림픽대로는 원본 청크 밖으로 수백 m 이어진다.
-    if (x>7430 && x<8200 && z>3070 && z<4010) for (let i=x<7770 ? 7 : 6;i<=7;i++) this._owner(15,i,ck);
-    if (x>-4070 && x<-2950 && z>5430 && z<5720) this._owner(-8,11,ck);
+    if (x>7430 && x<8200 && z>3070 && z<4010) for (let i=x<7770 ? 7 : 6;i<=7;i++) this._owner(cKey(15,i),ck);
+    if (x>-4070 && x<-2950 && z>5430 && z<5720) this._owner(cKey(-8,11),ck);
     return out;
   }
   _sc(x, z, fn) { for (const cl of this._rc(x, z)) for (let i = 0, P = cl.p, S = cl.s; i < S.length; i += 3) { const y = triHitY(P, S[i], S[i + 1], S[i + 2], x, z); if (y === y) fn(y, cl, S[i]); } }
@@ -1345,7 +1393,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     if (defD) pDets++;
     loaded.set(k, { key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
-    hlod?.setChunkMasked(m.tx, m.tz, true); collider.setChunk(k, lod === 'near' ? b.coll || [] : null); collider.setRoad(k, b.road);
+    hlod?.setChunkMasked(m.tx, m.tz, true); collider.setChunk(k, lod === 'near' ? b.coll || [] : null); collider.setRoad(k, b.road, b.roadSegs);
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;

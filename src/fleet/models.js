@@ -91,8 +91,9 @@ export const create = id => {
   const root = cache.get(id) || cache.set(id, buildNode(fleetPack.models[id], fleetPack)).get(id);
   return root.clone(true);
 };
-export const parkedGeometry = (id, fin) => {
+export const parkedGeometry = (id, fin, optional = false) => {
   const k = id + ':' + (fin ?? 'default');
+  if (optional && trafficPack?.models?.[k] == null) return null;
   return parkedC.get(k) || parkedC.set(k, trafficPack.getGeo(trafficPack.models[k])).get(k);
 };
 

@@ -2,6 +2,7 @@
 // Station values below describe the silhouette from tail to nose in half-lengths.
 import * as THREE from 'three';
 import { FleetSpecs as specs } from '../../../src/fleet/specs.js';
+import { scooter } from './scooter.js';
 import * as FleetRoadster from './roadster.js';
 import { passenger, intake, valance } from './passenger.js';
 import * as FleetDetails from './details.js';
@@ -112,7 +113,6 @@ function human(s,x,y,z,i,bike){
   }
 }
 function seatOrder(id,n,i){
-  if(id==="scooter_125")return [0,i?-.32:.13];
   if(i===0||i===1)return [i?-1:1,0];
   if(id==="truck_1t")return [0,0];
   if(id==="shuttle")return [i%2?-1:1,Math.ceil((i-1)/2)];
@@ -124,7 +124,6 @@ function seatList(id,spec,H,W,L){
   return Array.from({length:n},(_,i)=>{
     const [side,row]=seatOrder(id,n,i);
     if(id==="roadster")return [side*W*.46,.29,-.005*L];
-    if(id==="scooter_125")return [0,i?.83:.77,row];
     if(id==="shuttle")return [side*.56,.89, i===0?L-.8:i===1?L-2.15:L-1.62-row*.73];
     const front=id==="truck_1t"?.52:id==="roadster_open"?-.09:.135;
     const floor=id==="truck_1t"?.67:id==="roadster_open"?.29:H*.32;
@@ -721,71 +720,10 @@ function shuttle(g,spec){
   part(g,"shuttle-interior",interior);
   return slots;
 }
-function scooter(g,spec,finish){
-  g.userData.wheelContact={front:.655,rear:-.66,track:0};
-  // finish "dlv": 배달 스쿠터(교통 전용 변형): 뒤 짐받이 위 배달통, 흰 차체라 인스턴스 색이 통,차체 색이 된다
-  // finish "cub" (2026-12-12): 지방 읍,면의 오래된 125cc 출퇴근,농사용 오토바이(교통 전용 일반 모델): 짙은 빨강 차체, 굵은 철제 뒤 짐받이와 플라스틱 상자,
-  // 앞 철망 바구니, 앉은 사람. 인스턴스 색은 사람까지 물들이므로 색을 구워 넣고 흰색(무색)으로 그린다. 상표,글자 없음
-  // cub 차체 0x8e2a14: 파랑 성분이 초록의 0.6배 아래라 교통 셰이더 미등 색 판별(r > 3g, b > 0.6g)에 걸리지 않는다
-  const dl=finish==="dlv",cub=finish==="cub",s=shape(),col=dl?0xf2f4f7:cub?0x8e2a14:finish??0xe6e8e6;
-  const pod=(paint,rows)=>{
-    const sections=rows.map(([z,w,y,h])=>[[-w*.64,y,z],[-w,y+h*.44,z],[-w*.8,y+h*.85,z],[0,y+h,z],[w*.8,y+h*.85,z],[w,y+h*.44,z],[w*.64,y,z]]);
-    loft(s,paint,sections);
-  };
-  for(const z of [-.66,.655]){
-    for(const side of [-1,1])wheel(s,side*.036,.252,z,.252,.08,side,"scooter_125");
-  }
-  pod(col,[[-.89,.10,.47,.18],[-.64,.216,.40,.31],[-.23,.221,.30,.39],[.04,.17,.22,.21],[.38,.20,.23,.26],[.55,.185,.40,.43],[.69,.13,.58,.24]]);
-  pod(trim,[[-.77,.12,.73,.07],[-.56,.184,.76,.092],[-.32,.193,.71,.096],[-.18,.171,.66,.10],[.07,.14,.67,.075]]);
-  pod(col,[[.33,.22,.43,.54],[.52,.239,.49,.53],[.69,.18,.63,.32],[.75,.08,.68,.17]]);
-  pod(glass,[[.42,.15,.96,.155],[.57,.17,.91,.084]]);
-  for(const side of [-1,1]){
-    const panel=(color,p)=>{const v=p.map(([x,y,z])=>[side*x,y,z]);for(let j=1;j<v.length-1;j++)tri(s,color,v[0],v[j],v[j+1]);};
-    panel(col,[[.17,.80,.65],[.241,.78,.53],[.237,.59,.36],[.18,.41,.12],[.164,.56,.42]]);
-    panel(trim,[[.183,.535,.39],[.168,.33,.26],[.169,.29,-.24],[.188,.37,-.28]]);
-    beam(s,0x34383d,[side*.18,.342,.22],[side*.20,.35,-.24],.044);
-    // The 125cc scooter's pair of swept lamp buckets is proud of the front cowl, with a
-    // dark rim around each reflector, a divided projector and a two-stroke DRL.
-    const nose=(x,y,d=0)=>[x,y,.808-.148*(x/.23)**2+d];
-    const lens=(color,coords,d)=>panel(color,coords.map(([x,y])=>nose(x,y,d)));
-    const brow=[[.014,.803],[.055,.852],[.130,.891],[.222,.918],[.210,.853],[.148,.778],[.045,.748]];
-    lens(0x202c36,brow,.002);
-    lens(0x758a9b,[[.030,.803],[.073,.842],[.154,.865],[.198,.883],[.176,.829],[.122,.791],[.053,.769]],.012);
-    lens(0x31404c,[[.071,.824],[.108,.838],[.148,.84],[.137,.804],[.086,.79]],.017);
-    lens(0xc2d4df,[[.083,.818],[.108,.830],[.131,.827],[.121,.807],[.094,.799]],.020);
-    const strip=(a,b,w,color)=>{
-      const v=nose(a[0],a[1],.029),q=nose(b[0],b[1],.029);
-      v[0]*=side;q[0]*=side;beam(s,color,v,q,w);
-    };
-    strip([.022,.807],[.070,.856],.019,lamp);
-    strip([.070,.856],[.197,.897],.018,lamp);
-    strip([.052,.759],[.127,.783],.011,0xafc9d9);
-    beam(s,chrome,[side*.081,.26,.65],[side*.084,.74,.48],.048);
-    beam(s,trim,[side*.075,.95,.44],[side*.31,1.02,.34],.04);
-    beam(s,trim,[side*.24,1.0,.36],[side*.31,1.12,.44],.018);
-    box(s,trim,side*.33,1.13,.45,.105,.054,.051);
-
-    beam(s,red,[side*.016,.63,-.90],[side*.14,.64,-.83],.035);
-  }
-  beam(s,0x64686c,[-.121,.25,-.67],[-.123,.40,-.19],.156);
-  beam(s,trim,[.147,.44,-.78],[.15,.31,-.38],.102);
-  beam(s,chrome,[.156,.45,-.75],[.161,.366,-.52],.073);
-  pod(0x34383e,[[-.87,.077,.30,.075],[-.39,.085,.25,.14],[-.25,.04,.29,.065]]);
-  if(cub){
-    const steel=0x2e3236;
-    box(s,steel,0,.80,-.70,.44,.035,.50);
-    for(const side of [-1,1]){beam(s,steel,[side*.20,.80,-.47],[side*.15,.56,-.76],.03);beam(s,steel,[side*.21,.815,-.95],[side*.21,.815,-.46],.024);beam(s,steel,[side*.21,.815,-.95],[0,.815,-.95],.024);}
-    box(s,0x3f6e46,0,.975,-.71,.40,.32,.40);box(s,0x2c5233,0,1.14,-.71,.42,.025,.42);
-    box(s,0x50565c,0,.99,.72,.30,.17,.22);box(s,0x3a3e42,0,1.08,.72,.32,.02,.24);
-    human(s,0,.77,.13,2,true);
-  }
-  if(dl){box(s,0x3a3e42,0,.83,-.74,.32,.04,.36);for(const side of [-1,1])beam(s,0x3a3e42,[side*.14,.83,-.58],[side*.13,.62,-.78],.025);box(s,col,0,1.05,-.76,.44,.40,.42);box(s,trim,0,1.26,-.76,.46,.03,.44);box(s,0xe9d36a,0,1.06,-.972,.30,.08,.006);}
-  part(g,"body",s);return seatList("scooter_125",spec,spec.height,spec.width/2,spec.length/2);
-}
 // Smooth small changes of panel curvature while retaining the stamped creases. Shared
 // vertices are grouped once per vehicle; frames and narrow lamp strips keep sharp normals.
 function paintNormals(model){
-  const threshold=Math.cos(Math.PI/5.6);
+  const threshold=Math.cos(Math.PI/(model.name==="scooter_125" ? 4.5 : 5.6));
   for(const part of model.children){
     const g=part.geometry;if(!g?.attributes.normal||!g.attributes.color)continue;
     const pos=g.attributes.position,norm=g.attributes.normal,rgb=g.attributes.color,pool=new Map();
@@ -1002,7 +940,7 @@ function template(id,finish){
   let slots;
   if(id==="shuttle"&&finish==="coach")slots=coach(root);
   else if(id==="shuttle")slots=shuttle(root,spec,finish);
-  else if(id==="scooter_125")slots=scooter(root,spec,finish);
+  else if(id==="scooter_125")slots=scooter(root,finish,{shape,part,tri,quad});
   else if(finish==="dump")slots=siteDump(root);
   else if(finish==="excav")slots=siteExcav(root);
   else if(finish==="container")slots=containerTruck(root);

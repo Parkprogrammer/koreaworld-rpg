@@ -876,7 +876,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   let LG = null, lgP = null, lgPX = 0, lgPZ = 0;
   const SCHOOL_LIV = [0xf5c400, 0x2b2e33, 1];
   const hagwonNear = (x, z) => { if (!pkHG) return false; const X = Mfloor(x / 1000), Z = Mfloor(z / 1000); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const h of pkHG.get((X + a) + ',' + (Z + b)) || []) if ((h[0] - x) ** 2 + (h[1] - z) ** 2 < 22500) return true; return false; };
-  let busOrd = 0;
+  let busOrd = 0, riderCap = 0;
   const icLate = [];
   for (const [k, model, fin, cnt, isBus, busCat, pal0, vmax] of TM.agentSpec || []) {
     // [BLDG-A] regional freight kinds: zone and size from TM.freightSpec (scripts/patches/freight-agents.mjs)
@@ -889,6 +889,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     im.geometry.setAttribute('aSig', new InstancedBufferAttribute(im.sigA = new Float32Array(tot).fill(16 / 2048), 1));
     im.geometry.setAttribute('aHid', new InstancedBufferAttribute(im.hidA = new Float32Array(tot), 1));
     const cap = isBus || !lowSpec ? cnt : Mmax(1, Mceil(cnt * 0.5)), pal = pal0 === 'body' ? CAR_PALETTE : pal0;
+    im.riderSlots = model === 'scooter_125' ? cap : 0;
+    riderCap += im.riderSlots;
     im.count = cap < cnt || pk < 0 ? cap : tot;
     if (pk >= 0) { pkIM[pk] = im; im.pk0 = cnt; for (let i = cnt; i < tot; i++) setM(im, i, 0, -9999, 0, 0, 0, _zeroScale); }
     // 그리는 것은 im.rIM(같은 정점 버퍼 공유): 매 프레임 살아 있고 시야(여유 각) 안이며 고정밀로 옮겨지지 않은 차만 앞에서부터 채운다.
@@ -930,6 +932,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
   }
   agents.push(...icLate);
+  // 운전자만 묶어 인스턴스로 그린다. 배달통 색이 옷에 섞이지 않고, 주차와 탈취에는 빈 차체만 남는다.
+  // 이전 교통 팩은 지방 오토바이에 운전자가 붙어 있고 별도 운전자 모델이 없다.
+  const riderGeo = riderCap && parkedGeometry('scooter_125', 'rider', true);
+  const riders = riderGeo && makeIM(riderGeo.clone(), trafficMat.clone(), riderCap, 'scooter-riders', 1);
+  if (riders) riders.count = 0;
   // [BLDG-B] city bus agents (bi 0 .. busN - 1): the regional day service preserves nearby trips when thinning
   const cityBuses = agents.filter(a => a.isBus && !a.c0), busN = cityBuses.length;
 
@@ -1125,8 +1132,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         else { second = a; d2 = d; }
       }
     }
+    if (riders) riders.count = 0;
     for (const im of meshList) {
       const h = im.hiIM, r = im.rIM, M = im.instanceMatrix.array, C = im.instanceColor?.array, HC = h?.instanceColor?.array, RM = r.instanceMatrix.array, RC = r.instanceColor?.array;
+      const slots = riders && r.visible ? im.riderSlots : 0;
       if (C && !RC) r.setColorAt(0, _col.setHex(0xffffff));
       let j = lowSpec && h ? h.count : 0, n = 0;
       for (let i = 0; i < im.count; i++) {
@@ -1143,6 +1152,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           if (C && HC) HC[j * 3] = C[i * 3], HC[j * 3 + 1] = C[i * 3 + 1], HC[j * 3 + 2] = C[i * 3 + 2];
           h.sigA[j++] = im.sigA[i] + 32 * (i + (lowSpec ? r.geometry.busRows[0] : 0));
         } else {
+          // 원래 칸 i로 주차 차량을 뺀다. 정차 중에도 경사와 기울기는 차체와 같아야 한다.
+          if (i < slots) {
+            im.getMatrixAt(i, _m4);
+            riders.setMatrixAt(riders.count++, _m4);
+          }
           for (let k = 0; k < 16; k++) RM[n * 16 + k] = M[o + k];
           if (C) { const RC2 = r.instanceColor.array; RC2[n * 3] = C[i * 3]; RC2[n * 3 + 1] = C[i * 3 + 1]; RC2[n * 3 + 2] = C[i * 3 + 2]; }
           r.sigA[n++] = im.sigA[i] + 32 * i;
@@ -1151,6 +1165,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       r.count = n; r.instanceMatrix.needsUpdate = true; r.geometry.attributes.aSig.needsUpdate = true; if (C) r.instanceColor.needsUpdate = true;
       if (h && (j || h.count)) { h.count = j; h.instanceMatrix.needsUpdate = true; h.geometry.attributes.aSig.needsUpdate = true; if (HC) h.instanceColor.needsUpdate = true; }
     }
+    if (riders?.count) riders.instanceMatrix.needsUpdate = true;
     const PM = poleMesh.instanceMatrix.array, QM = poleR.instanceMatrix.array;
     let n = 0;
     for (let i = 0; i < poleMesh.count; i++) {
@@ -3208,6 +3223,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       HD?.dispose();
       disposed = true; beams?.dispose(); ridingAgent = null; scene.remove(root); scene.onBeforeRender = sceneBR; siren(); breakables.dispose(); cyc?.dispose(); xh?.dispose(); RW?.dispose(); LG?.dispose?.(); SR?.dispose(); NS?.dispose(); TB?.dispose(scene);
       const ms = [...meshList, poleMesh, lampMesh, signMesh];
+      if (riders) { riders.dispose(); riders.geometry.dispose(); riders.material.dispose(); }
       for (const o of [...ms, ...new Set([...ms.map(m => m.geometry), ...meshList.flatMap(m => [m.lo?.[0], m.hi?.[0], m.hi?.[1], m.hiIM, m.rIM, m.rIM?.geometry, m.rIM?.material]).filter(Boolean)]), poleR, busG, trafficMat, signalPoleMat, lampMat, glbLensMat, signMat, signTex]) o.dispose();
       displays.tex.dispose();
       glbVehMat?.dispose();

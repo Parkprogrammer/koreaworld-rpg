@@ -177,11 +177,13 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const rx = cos(c.yaw), rz = -sin(c.yaw), hC = sAt(c.pos.x, c.pos.z, cy, 3.2);
     const wy = (dx, dz) => { const h = sAt(c.pos.x + dx, c.pos.z + dz, cy, 3.2); return abs(h - hC) > 2.4 ? hC : max(hC - .35, h); };
     const hF = wy(fx * halfL, fz * halfL), hB = wy(-fx * halfL, -fz * halfL), hL = wy(-rx * halfW, -rz * halfW), hR = wy(rx * halfW, rz * halfW);
-    const tgtY = max(hC, (hF + hB + hL + hR) * .25) + (hC > heightAt(c.pos.x, c.pos.z) + .35 ? .02 : .09);
+    const tgtY = max(hC, (hF + hB + hL + hR) * .25) + (spec.kind === 'moto' ? .008 : hC > heightAt(c.pos.x, c.pos.z) + .35 ? .02 : .09);
     if (tgtY >= c.pos.y || c.pos.y - tgtY <= .35) { c.pos.y = tgtY; c.vy = 0; }
     else { c.vy = max(-45, (c.vy || 0) - 22 * dt); if ((c.pos.y += c.vy * dt) <= tgtY) { c.pos.y = tgtY; c.vy = 0; } }
     velVec.set(mx * c.speed, c.vy || 0, mz * c.speed);
-    const damp = min(1, dt * 11), lean = spec.kind === 'moto' ? clamp(-c.steer * (c.speed / 24) * .65, -.45, .45) : clamp(-c.steer * min(1, spd / 34) * .055 - c.drift * .08, -.09, .09);
+    // A single-track vehicle leans into the curve. The sign of the lateral
+    // acceleration follows steer even when the rider is backing up.
+    const damp = min(1, dt * 11), lean = spec.kind === 'moto' ? clamp(c.steer * (spd / 24) * .65, -.45, .45) : clamp(-c.steer * min(1, spd / 34) * .055 - c.drift * .08, -.09, .09);
     const loadPitch = manual && spd > 1 ? (acc * .019 - brk * .036) * min(1, spd / 4) : 0;
     const slopePitch = atan2(hF - hB, halfL * 2), slopeRoll = atan2(hR - hL, halfW * 2);
     c.pitch += (slopePitch + loadPitch - c.pitch) * damp;
