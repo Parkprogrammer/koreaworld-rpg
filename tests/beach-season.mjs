@@ -18,4 +18,10 @@ const src = fs.readFileSync(new URL('../public/npc/regional-crowd.js', import.me
 assert.match(src, /\.\.\.\(ln\.beach \? \{ beach: 1 \} : \{\}\), \.\.\.\(ln\.beach && d > 1 \? \{ sand: 1 \} : \{\}\)/);
 const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8');
 assert.match(npc, /c\.hill \|\| c\.wall \|\| !\(c\.beach \|\| c\.sand\) \? 1 : sz\[c\.sand \? 1 : 0\]/);
+// 단풍, 벚꽃철 산길과 성곽길(hillSeason): 서울 위도 11월 초 단풍 주말 1.6, 평일 1.2, 그 밖 1, 요일 고정 점검 1
+{ const at = s => Date.parse(s + 'T12:00:00+09:00'); globalThis.__game = {};
+  assert.equal(M.hillSeason(37.57, true, at('2026-11-08')), 1.6); assert.equal(M.hillSeason(37.57, false, at('2026-11-09')), 1.2); assert.equal(M.hillSeason(37.57, true, at('2026-12-13')), 1);
+  assert.equal(M.hillSeason(35.1, true, at('2026-11-08')), 1, 'Busan foliage comes later'); assert.ok(M.hillSeason(35.1, true, at('2026-11-17')) > 1);
+  globalThis.__game = { weekday: 6 }; assert.equal(M.hillSeason(37.57, true, at('2026-11-08')), 1); globalThis.__game = {}; }
+assert.match(npc, /c\.hill \? \(promM\.HILL_K \|\| 1\) \* hz : c\.wall \? \(promM\.WALL_K \|\| 1\) \* hz : 1/);
 console.log('[PASS] beach season: busiest in August, quiet sand in winter, neutral in fixed-weekday checks');

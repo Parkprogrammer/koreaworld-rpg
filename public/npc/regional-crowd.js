@@ -1,3 +1,4 @@
+import { treePeak } from '../lib/tree-season.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
@@ -137,6 +138,10 @@ export const PARK_WALKS = [['Taehwa garden', 35.5480, 129.2980, 450]];
 // are short pieces, so at the promenade weight its share came to about 7 walkers over the 500 m chunk at 20 h (1 within 80 m).
 // ESTIMATED (no visitor counts)
 export const HILL_K = 3;
+// [BLDG-B] 단풍 절정과 벚꽃 만개 무렵(lib/tree-season.js treePeak, 그 위도의 날짜)에는 산 공원 길과 성곽 길에 나들이객이 는다:
+//   단풍 주말 x1.6 평일 x1.2, 벚꽃 x1.3 (추정, 산 공원 날짜별 방문 자료 없음). 요일을 정해 둔 점검(__game.weekday)에서는 1
+export const HILL_SEASON = { foliage: [1.2, 1.6], bloom: [1.3, 1.3] };
+export const hillSeason = (lat, we, t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday) || !Number.isFinite(lat)) return 1; const p = treePeak(t, lat); return p ? HILL_SEASON[p][we ? 1 : 0] : 1; };
 // [BLDG-B] city walls walked on top (lead request 2026-12-13, Suwon Hwaseong 37.2870,127.0110 to 37.2880,127.0200: nobody on the wall).
 // public/props-ext/wall-walks.json (scripts/bake-wall-walks.mjs) holds the walkway middle lines measured in the wall GLBs, with their
 // heights; wallLines makes them promenade lines (wall 1, the heights in Y), walked in WALL_D lanes about the middle (the walkway is about
