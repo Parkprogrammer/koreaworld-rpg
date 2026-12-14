@@ -10990,5 +10990,6 @@
 "한파라 현장 일은 9시에 시작했어요. 몸을 녹일 쉼터에서 기다렸다가 들어갔어요 (한파 작업시간 조정)": "Because of the cold wave, site work started at 9. The crew waited in a warm shelter before going in (cold-weather shift change)",
 "기온이 영하로 내려가 도로와 인도에 살얼음이 생길 수 있습니다. 차는 속도를 줄이고 거리를 넓히며, 걸을 때는 미끄러지지 않게 조심하세요.": "Temperatures have dropped below freezing and black ice may form on roads and pavements. Drivers should slow down and keep more distance, and walkers should take care not to slip.",
 "출근길 살얼음 주의, 지금 {s} 기온 {c}도": "Black ice on the morning commute, now {c}°C in {s}",
-"밤사이 젖은 길이 얼어 도로와 인도가 미끄럽습니다. 차는 속도를 줄이고, 걸을 때는 보폭을 줄이세요. 기온은 실시간 모형값(Open-Meteo)입니다.": "Wet roads froze overnight and roads and pavements are slippery. Drivers should slow down and walkers should take shorter steps. The temperature is a real-time model value (Open-Meteo)."
+"밤사이 젖은 길이 얼어 도로와 인도가 미끄럽습니다. 차는 속도를 줄이고, 걸을 때는 보폭을 줄이세요. 기온은 실시간 모형값(Open-Meteo)입니다.": "Wet roads froze overnight and roads and pavements are slippery. Drivers should slow down and walkers should take shorter steps. The temperature is a real-time model value (Open-Meteo).",
+"🧊 길이 얼어 미끄러워요 (영하, 젖은 길이나 쌓인 눈)": "🧊 Icy and slippery (below freezing, wet roads or settled snow)"
 }

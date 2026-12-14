@@ -51,3 +51,6 @@ assert.deepEqual(pickAlerts(W({ icy: true }), 14), [], '낮');
 assert.deepEqual(pickAlerts(W({ icy: false }), 7), []);
 assert.ok(T.al_icy); { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_icy]); }
 console.log('safety-alerts icy ok');
+// 휴대폰 날씨 앱 지금 날씨 카드: weather.icy면 살얼음 줄
+{ const ph3 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.match(ph3, /\$\{w\.icy \? note\(T\.icyNow\) : ''\}/); assert.ok(T.icyNow);
+  const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.icyNow]); console.log('safety-alerts phone icy ok'); }
