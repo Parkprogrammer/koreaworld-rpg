@@ -34,4 +34,9 @@ const T = J.t.dseason; assert.ok(en[T[1]] && en[T[2]], 'en');
   assert.equal(tx('2027-01-20T09:00').length, 2, '부가세와 연말정산'); assert.equal(tx('2027-01-26T09:00').length, 1, '부가세 끝');
   assert.equal(tx('2027-05-31T09:00').length, 1, '종합소득세'); assert.equal(tx('2027-04-10T09:00').length, 0, '4월 없음');
   for (const [k] of J.taxCal.rows) { const t = J.t['tax_' + k]; assert.ok(t && en[t[1]] && en[t[2]], k); } }
+// 바뀌는 택시 요금 소식(REGIONS transit.next): 충북 2026-12-19, 앞 7일부터 뒤 6일까지, 그 시도만
+{ const fr = s => dayEvents(at(s), J, PU, []).filter(e => e.k === 'fare');
+  assert.equal(fr('2026-12-11T09:00').length, 0); const a = fr('2026-12-12T09:00'); assert.equal(a.length, 1); assert.equal(a[0].sd, '충북'); assert.match(a[0].b, /4,000원에서 4,700원/);
+  assert.match(fr('2026-12-20T09:00')[0].b, /전에는 4,000원/); assert.equal(fr('2026-12-26T09:00').length, 0);
+  for (const i of [1, 2, 3]) assert.ok(en[J.t.fareTaxi[i]], 'en ' + i); }
 console.log('dust-season OK');

@@ -11060,5 +11060,8 @@
 "☂️ 지금 강수확률 {p}%예요. 우산을 챙기세요": "☂️ {p}% chance of rain now. Take an umbrella",
 "🧥 오늘 일교차가 {d}도로 커요. 아침저녁엔 겉옷을 챙기세요": "🧥 Today the temperature swings by {d} degrees. Bring a jacket for the morning and evening",
 "☃️ {h}시 무렵 눈 소식(강수확률 {p}%). 길이 미끄러우니 차보다 대중교통을 타세요": "☃️ Snow expected around {h}:00 ({p}% chance). Roads get slippery, so take public transport rather than driving",
-"☃️ 지금 눈 소식(강수확률 {p}%). 길이 미끄러우니 차보다 대중교통을 타세요": "☃️ Snow now ({p}% chance). Roads get slippery, so take public transport rather than driving"
+"☃️ 지금 눈 소식(강수확률 {p}%). 길이 미끄러우니 차보다 대중교통을 타세요": "☃️ Snow now ({p}% chance). Roads get slippery, so take public transport rather than driving",
+"{s} 택시 기본요금 {a}원": "{s} taxi base fare {a} won",
+"{mo}월 {dd}일부터 {s} 중형택시 기본요금이 {o}원에서 {a}원으로 오릅니다. 거리 요금은 {m} m마다 100원입니다.": "From {mo}/{dd}, the {s} mid-size taxi base fare rises from {o} to {a} won. The distance fare is 100 won per {m} m.",
+"{mo}월 {dd}일부터 {s} 중형택시 기본요금이 {a}원입니다(전에는 {o}원). 거리 요금은 {m} m마다 100원입니다.": "Since {mo}/{dd}, the {s} mid-size taxi base fare is {a} won (was {o} won). The distance fare is 100 won per {m} m."
 }
