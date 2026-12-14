@@ -19,6 +19,7 @@ export function promiseState(q, at) {
   return days === 0 ? 'today' : days <= 3 ? 'due' : 'expired';
 }
 
+export const canInvite = (q, at) => promiseState(q,at) === 'declined' && day(at) > day(q.at);
 export function canWave(q, place, at) {
   if (!q || q.place !== place || day(q.wave) >= day(at)) return false;
   const state = promiseState(q,at);
@@ -35,6 +36,9 @@ export function nextPromise(person, action, place, at) {
     return restorePromise({phase:'offered',at,place});
   }
   if (!q || place !== q.place || at < q.wave) return;
+  // A refusal stays silent unless the player takes the initiative on a later day.
+  if (action === 'invite' && canInvite(q,at))
+    return {place,phase:'agreed',at,wave:0};
   if (action === 'wave' && canWave(q,place,at)) return {...q,wave:at};
   if (action === 'agree' && state === 'offered') return {...q,phase:'agreed',at};
   if (action === 'decline' && ['offered','today','due','kept'].includes(state))
