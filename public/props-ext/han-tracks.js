@@ -137,13 +137,21 @@ export function spans(packed, bends, offsetAt) {
     [18, null, [[7793.6,3974.6,20.5],[7797.4,3975.9,20.3]], 0],
   ]) {
     const [, , x,z,u,v] = packed[id];
-    const [y, start, ground, a,b] = packed[id].slice(id===18 ? 15 : 8);
+    const [y, start, ground, a,b, stop, bank] = packed[id].slice(id===18 ? 15 : 8);
     lines[id] = north.map((end,i) => {
       const pt = (s,h) => {
         const l = offsetAt(bends[id],s)+(i?2:-2);
         return [x+s*u-v*l, z+s*v+u*l, h-.3];
       };
       const mid = (bends[id]||[]).filter(([s])=>s>a && s<b).map(([s])=>pt(s,y+lift));
+      // Dongho's asphalt lips extend 8 m past each end. Stay on the
+      // raised track bed until clear of both lips before descending
+      // to the two original rail tiles. Heights between ties are estimates.
+      if (id===15) return [
+        south[i], pt(start-8,ground+lift), pt(start,ground+lift),
+        pt(a,y+lift), ...mid, pt(b,y+lift),
+        pt(stop,bank+lift), pt(stop+8,bank+lift), end
+      ];
       return [south?.[i] || pt(start,ground), pt(a,y+lift), ...mid, pt(b,y+lift), end];
     });
   }

@@ -53,7 +53,10 @@ for (const b of HAN_BRIDGE_PROFILES) {
         assert.ok(endGap>8 && footGap>7);
         for (const s of [sEnd, sEnd+dir*8]) assert.ok(Math.abs(deckYAt(d,s)-z)<.2);
         for (const line of HAN_RIVER.rail[15]) {
-          for (const [, , h] of line.slice(1,-1)) assert.ok(Math.abs(h-.15-d.D)<.01);
+          for (const [x,z,h] of line.slice(1,-1)) {
+            const s=(x-b.x1)*b.ux+(z-b.z1)*b.uz;
+            assert.ok(Math.abs(h-.15-deckYAt(d,Math.min(d.sB,Math.max(d.sA,s))))<.01);
+          }
         }
         joined++;
         continue;
