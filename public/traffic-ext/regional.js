@@ -963,6 +963,10 @@ export function edgeLimits(edges, from = 0) {
 //   (점검: 경부 천안 근처 고속도로 0.87대/km, 고속버스가 고속도로 차의 34 %). 하루 교통량(국토교통부 도로교통량 통계 2025): 고속국도 52,888,
 //   지방도 5,910대/일, 전국 차종은 승용 73 %, 화물 25 %, 버스 1.8 %. 고속도로 간선은 km당 HW_SPAWN번 후보에 넣는다(추정, 천안에서 맞춤: 경부고속도로 2015 차종 승용 69, 버스 4.7, 화물 26 %에 가깝게 고속버스 13 %).
 export const HW_SPAWN = 28;
+// 고속도로 앞차 간격: 도로용량편람(국토교통부) 고속도로 기본구간 용량 2,200 승용차/시/차로면 차두시간 3600/2200 = 1.64 s이고,
+// 차 길이 약 5 m를 100 km/h에서 빼면 앞차 꽁무니까지 약 1.45 s. 따라오는 차는 간격 1 m마다 HW_GAP_K m/s까지만 낸다(1 / 1.45, 추정 단순화).
+// 시내 길은 그대로(index.js 1.15).
+export const HW_GAP_K = 0.69;
 export function rushDensity(h, wd, sn = suneungCached()) {
   if (!Number.isFinite(h)) return 1;
   const T = wd === 0 || wd === 6 ? RUSH_SHARE_WE : RUSH_SHARE;
