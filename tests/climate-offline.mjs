@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { normalTempC } from '../src/weather.js';
-import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, WIND_MS, climWind, RH_MONTH, climRH, heatFeel, TEMP_ST, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
+import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, WIND_MS, climWind, RH_MONTH, climRH, heatFeel, TEMP_ST, RH_ST, rhMean, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
 const D = 864e5, t0 = Date.parse('2027-01-01T12:00:00+09:00');
 let n = 0, jan = 0, jul = 0; const yrs = 6;
 for (let d = 0; d < 365 * yrs; d++) { const t = t0 + d * D, b = rainBlock(t), m = new Date(t + 9 * 36e5).getUTCMonth(); if (b) { n++; if (m === 0) jan++; if (m === 6) jul++; assert.ok(b[0] >= 3 && b[0] <= 18 && b[1] - b[0] >= 4 && b[1] - b[0] <= 11, String(b)); } }
@@ -67,6 +67,11 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   assert.ok(day(0, 37.75, 128.89) > day(0, 37.57, 126.98) + 2); assert.ok(normalTempC(Date.UTC(2027, 7, 15, 6), 15, 35.87, 1, 128.6) > normalTempC(Date.UTC(2027, 7, 15, 6), 15, 37.57, 1, 126.98));
   assert.equal(normalTempC(Date.UTC(2027, 0, 15, 6), 15, 35.1), normalTempC(Date.UTC(2027, 0, 15, 6), 15, 35.1, 1, NaN));
   const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo\)/); assert.match(src, /normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\]\)/); }
+// 13) 관측소별 습도: 그 자리면 그 관측소 값에 가깝고(2%p 안), 1월 제주가 강릉보다 습함; 좌표 없으면 서울 표; 날씨 객체는 마지막 플레이어 자리(hereLL)로
+{ for (const [la, lo, R] of RH_ST) assert.ok(Math.abs(rhMean(0, la, lo) - R[0]) < 2.5, `${la} ${rhMean(0, la, lo)} vs ${R[0]}`);
+  assert.ok(rhMean(0, 33.51, 126.53) > rhMean(0, 37.75, 128.89) + 10); assert.equal(rhMean(5), RH_MONTH[5]);
+  assert.ok(climRH(Date.UTC(2027, 0, 15, 6), 15, false, 33.51, 126.53) > climRH(Date.UTC(2027, 0, 15, 6), 15, false, 37.75, 128.89));
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /const cP = hereLL = focusPos/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
