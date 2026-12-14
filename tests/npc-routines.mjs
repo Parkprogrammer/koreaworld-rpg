@@ -156,6 +156,10 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     globalThis.__game = { ...(W0 || {}), weather: { feelsC: -4 } }; const cWd = bk(false), cWe = bk(true); globalThis.__game = W0;
     assert.ok(warm > 2 && cWd === 0 && cWe > 0 && cWe < warm, 'below freezing: weekend buskers only, smaller crowd: ' + warm + ' ' + cWd + ' ' + cWe); }
   const [bl, bo] = PL.bk[0], bks = pl.ex(toX(bo), toZ(bl), 19, false, false).filter(x => x.i.startsWith('bk:'));
+  const small = pl.ex(toX(bo), toZ(bl), 19, false, false, true).filter(x => x.stage);
+  assert.deepEqual(small.map(x => [x.i, x.x, x.z]), [0, 1, 3, 6, 8].map(i => [bks[i].i, bks[i].x, bks[i].z]),
+    'smaller audience retains original identities and both ends of the arc');
+  assert.ok(small.every(x => x.stage === small[0].stage && x.stage.count === 4));
   assert.ok(bks.length === PL.k.buskN + 1 && bks[0].wv > 0 && bks.some(x => x.ph) && !pl.ex(toX(bo), toZ(bl), 11, false, false).some(x => x.i.startsWith('bk:')) && pl.ex(toX(bo), toZ(bl), 15, false, true).some(x => x.i.startsWith('bk:')), 'Hongdae busker evenings, weekend afternoons');
   const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /crash = \{ x: a\.x/); assert.match(src9, /a\.wv > 0 \? -3/);
   const [nl, no] = PL.nt[0], nx = toX(no), nz = toZ(nl);
