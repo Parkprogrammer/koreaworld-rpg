@@ -11304,5 +11304,9 @@
   "집에서 보자더니 또 만났네.": "So much for seeing you at home!",
   "그러게, 너도 이쪽으로 왔어?": "You came this way too?",
   "응, 큰길은 좀 시끄럽잖아.": "Yeah, the main road is noisy.",
-  "나도 그래서 이 길이 좋아.": "That’s why I like this way too."
+  "나도 그래서 이 길이 좋아.": "That’s why I like this way too.",
+"31일은 은행 휴무": "Banks are closed on the 31st",
+"12월 31일은 은행이 문을 열지 않습니다(증시 폐장일). 창구 일은 30일까지 보세요. ATM과 인터넷 뱅킹은 쓸 수 있어요.": "Banks do not open on December 31 (the stock market is also closed). Finish counter business by the 30th. ATMs and online banking still work.",
+"오늘 은행은 10시에 문 열어요": "Banks open at 10 today",
+"새해 첫 영업일이라 은행이 평소보다 한 시간 늦은 오전 10시에 문을 엽니다.": "It is the first business day of the year, so banks open an hour later than usual, at 10 a.m."
 }
