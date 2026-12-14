@@ -105,7 +105,7 @@ export function createStarSky(THREE, data) {
       pl.forEach((q, j) => { const i = n0 + j; pos.set(q.v, i * 3); col.set(q.color, i * 3); mag[i] = q.elong < 12 ? 99 : q.mag; });
       A.position.needsUpdate = A.color.needsUpdate = A.aV.needsUpdate = true;
       planets = pl.map(q => ({ name: q.name, mag: q.mag, elong: q.elong }));
-      info = { sqm: +sq.toFixed(2), nelm: +uN.value.toFixed(2), k: +uK.value.toFixed(2), seen: mag.reduce((c, v) => c + (v < uN.value - .2 ? 1 : 0), 0), planets: pl.filter((q, j) => mag[n0 + j] < uN.value - .2).map(q => q.name) };
+      info = { sqm: +sq.toFixed(2), nelm: +uN.value.toFixed(2), k: +uK.value.toFixed(2), seen: mag.reduce((c, v) => c + (v < uN.value - .2 ? 1 : 0), 0), planets: pl.filter((q, j) => mag[n0 + j] < uN.value - .2 && m[3] * q.v[0] + m[4] * q.v[1] + m[5] * q.v[2] > .035).map(q => q.name) }; // 행성은 지금 지평선 2도 위에 뜬 것만
     },
     setK(k) { uK.value = Math.max(0, Math.min(1, k)); if (info) info.k = +uK.value.toFixed(2); },
     get on() { return on; }, get info() { return info; }, get planets() { return planets; },
