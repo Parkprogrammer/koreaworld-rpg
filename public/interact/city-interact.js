@@ -1,6 +1,6 @@
 import { hypot } from '../lib/hyp.js';
 import { crowdDayMul, cultureDay, dayType, hoursFor, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
-import { REGIONS } from '../lib/kr-life-economy.js';
+import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf } from '../lib/age-fare.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
@@ -46,12 +46,12 @@ export async function createCityInteract(g) {
   const taxiFare = p => {
     const S = { base: J.fare.taxiBase, baseM: J.fare.taxiBaseM, stepM: J.fare.taxiStepM, night: J.fare.night };
     const sd = regionSido(p);
-    return sd ? { ...S, ...(J.taxiRegion?.[sd] || ecoTaxi(ECO_BY[sd]) || {}) } : S;
+    return sd ? { ...S, ...(J.taxiRegion?.[sd] || ecoTaxi(transitAt(ECO_BY[sd])) || {}) } : S;
   };
   // 131 날씨 안내의 지역 이름: 지금 있는 시도(지도 시도 경계), 서울 안이나 모르면 서울 (날씨도 실황은 그 자리 값)
   const hereSido = () => { try { const [la, lo] = g.toLL(st.pos.x, st.pos.z); return g.streamer?.korea?.detectRegion?.(la, lo)?.sido || '서울'; } catch { return '서울'; } };
   // 지방 도시의 시내버스, 도시철도 어른 카드 요금 (J.transitRegion[시도]). 서울 모드나 표에 없는 도는 null (서울 값을 씀)
-  const transitFare = (kind, p) => { const sd = regionSido(p); return J.transitRegion?.[sd]?.[kind] ?? ECO_BY[sd]?.[kind === 'bus' ? 'bus' : 'sub'] ?? null; };
+  const transitFare = (kind, p) => { const sd = regionSido(p); return J.transitRegion?.[sd]?.[kind] ?? transitAt(ECO_BY[sd])?.[kind === 'bus' ? 'bus' : 'sub'] ?? null; };
   // 통합환승할인 (J.fare.xfer): 버스에서 내린 시각(지하철은 순간 이동이라 개찰 시각)부터 실제 시간 30분(21~07시 60분) 안에 다시 타면 기본운임 차액만, 4번까지
   let xfer = null, rideOn = false, busLeg = null;
   const xferOf = f => {

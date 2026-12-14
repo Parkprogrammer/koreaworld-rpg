@@ -71,7 +71,8 @@ export const REGIONS = {
   chungbuk: {
     id: 'chungbuk', label: '충북', platePrefix: '충북',
     costIdx: 0.84, mealIdx: 0.88, rentIdx: 0.62, housingShare: 0.105, climate: 'cold',
-    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 127, taxiStep: 100, nightPeak: 1.2 },
+    // next: 바뀌는 요금(from 한국 날짜부터 덮어씀). 충북 중형택시 4,000 -> 4,700원, 거리 단위 127 -> 125 m (아이뉴스24 2026-11-24, 12월 19일쯤 시행 예정이라 날짜는 추정)
+    transit: { sub: 1500, bus: 1400, earlyPct: 0, taxiBase: 4000, taxiBaseM: 1800, taxiStepM: 127, taxiStep: 100, nightPeak: 1.2, next: { from: '2026-12-19', taxiBase: 4700, taxiStepM: 125 } },
     lat: 36.8731, lon: 127.8599,
   },
   chungnam: {
@@ -221,9 +222,14 @@ export function housingShareOf(region, housingType = '') {
  * 한국 대중교통 요금 + 수도권, 광역시 통합환승할인 + 조조할인(06:30 이전 20%, 수도권) 계산 (추정).
  * prevTap: { mode, base, atMs, count }
  */
+/** 요금표 transit에 바뀌는 요금(next { from: 'YYYY-MM-DD', ...값 })이 있고 그날(한국 날짜)이 지났으면 덮어쓴 표 */
+export function transitAt(tr, t = Date.now()) {
+  const nx = tr?.next; if (!nx?.from) return tr;
+  return new Date(t + 9 * 36e5).toISOString().slice(0, 10) >= nx.from ? { ...tr, ...nx } : tr;
+}
 export function calcTransitFare({ mode = 'sub', km = 0, region = REGIONS.seoul, hour = null, prevTap = null, nowMs = Date.now() } = {}) {
   const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
-  const tr = reg.transit || REGIONS.seoul.transit;
+  const tr = transitAt(reg.transit || REGIONS.seoul.transit, nowMs);
   const rawBase = mode === 'bus' ? tr.bus : tr.sub;
   const early = Number.isFinite(hour) && hour >= 4 && hour < 6.5 && tr.earlyPct > 0;
   const base = early ? Math.round(rawBase * (1 - tr.earlyPct) / 10) * 10 : rawBase;
@@ -262,7 +268,7 @@ export function calcTransitFare({ mode = 'sub', km = 0, region = REGIONS.seoul, 
  */
 export function calcTaxiFare({ distM = 0, region = REGIONS.seoul, hour = null, isNight = false } = {}) {
   const reg = typeof region === 'string' ? (REGIONS[region] || REGIONS.seoul) : (region || REGIONS.seoul);
-  const tr = reg.transit || REGIONS.seoul.transit;
+  const tr = transitAt(reg.transit || REGIONS.seoul.transit);
   const roadM = Math.max(0, +distM || 0) * 1.3;
   const extraSteps = Math.max(0, Math.ceil((roadM - tr.taxiBaseM) / tr.taxiStepM));
   const raw = tr.taxiBase + extraSteps * tr.taxiStep;

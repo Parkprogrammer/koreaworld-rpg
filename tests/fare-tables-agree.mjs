@@ -27,5 +27,9 @@ assert.equal(sub('seoul', 30), J.fare.subway + 400); assert.equal(sub('incheon',
 assert.equal(sub('busan', 30), 1600, '부산 30 km도 기본'); assert.equal(sub('daejeon', 30), 1550);
 // 표에 없는 비수도권 도는 길 위(city-interact.js)에서도 같은 생활 경제 모형 값
 const ci = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
-assert.match(ci, /J\.taxiRegion\?\.\[sd\] \|\| ecoTaxi\(ECO_BY\[sd\]\)/); assert.match(ci, /\?\? ECO_BY\[sd\]\?\.\[kind === 'bus' \? 'bus' : 'sub'\]/);
+assert.match(ci, /J\.taxiRegion\?\.\[sd\] \|\| ecoTaxi\(transitAt\(ECO_BY\[sd\]\)\)/); assert.match(ci, /\?\? transitAt\(ECO_BY\[sd\]\)\?\.\[kind === 'bus' \? 'bus' : 'sub'\]/);
+// 바뀌는 요금(transit.next): 충북 택시 2026-12-19부터 4,700원 (그 전 날은 4,000원)
+{ const { transitAt } = await import('../public/lib/kr-life-economy.js'), cb = REGIONS.chungbuk.transit;
+  assert.equal(transitAt(cb, Date.parse('2026-12-18T12:00:00+09:00')).taxiBase, 4000); assert.equal(transitAt(cb, Date.parse('2026-12-19T00:30:00+09:00')).taxiBase, 4700);
+  assert.equal(transitAt(cb, Date.parse('2027-01-05T12:00:00+09:00')).taxiStepM, 125); assert.equal(transitAt(REGIONS.busan.transit), REGIONS.busan.transit); }
 console.log('fare-tables-agree OK', n);
