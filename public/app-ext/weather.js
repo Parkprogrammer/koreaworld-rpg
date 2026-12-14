@@ -218,7 +218,7 @@ export default function make(__lib) {
 const { THREE, SEOUL_ORIGIN } = __lib;
 
 const WEATHER_MODES = ['clear', 'haze', 'rain', 'snow', 'wind'];
-const SKY_LABELS = { mc: '⛅ 구름많음', ovc: '☁️ 흐림' };
+const SKY_LABELS = { mc: '⛅ 구름많음', ovc: '☁️ 흐림', fog: '🌫️ 안개' };
 const WEATHER_LABELS = {
   clear: '☀️ 맑음',
   haze: '🌫️ 박무,미세먼지 (시정 감쇠)',
@@ -539,7 +539,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
 
   return {
     root, modes: WEATHER_MODES, labels: WEATHER_LABELS,
-    get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, /* 하늘 말(맑음일 때 구름 양으로, 기상청 하늘상태: 0~5할 맑음, 6~8할 구름많음, 9~10할 흐림). 실황은 cloud_cover, 평년 날씨는 climSkyCloud(추정) */ get skyLabel() { if (mode !== 'clear') return WEATHER_LABELS[mode]; const c = autoMode !== null && mode === autoMode ? liveData.cloudPct : climOn ? climSkyCloud(Date.now(), climDays(hereLL[0], hereLL[1]), hereLL[0], hereLL[1]) : null; return c >= 85 ? SKY_LABELS.ovc : c > 55 ? SKY_LABELS.mc : WEATHER_LABELS.clear; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
+    get mode() { return mode; }, get label() { return WEATHER_LABELS[mode]; }, /* 하늘 말(맑음일 때 구름 양으로, 기상청 하늘상태: 0~5할 맑음, 6~8할 구름많음, 9~10할 흐림). 실황은 cloud_cover, 평년 날씨는 climSkyCloud(추정) */ get skyLabel() { if (mode === 'haze' && foggy) return SKY_LABELS.fog; /* 짙은 안개(실황 코드 45, 48 또는 평년 새벽 안개) */ if (mode !== 'clear') return WEATHER_LABELS[mode]; const c = autoMode !== null && mode === autoMode ? liveData.cloudPct : climOn ? climSkyCloud(Date.now(), climDays(hereLL[0], hereLL[1]), hereLL[0], hereLL[1]) : null; return c >= 85 ? SKY_LABELS.ovc : c > 55 ? SKY_LABELS.mc : WEATHER_LABELS.clear; }, get liveData() { return liveData; }, get liveOn() { return autoMode !== null && mode === autoMode; },
     get wet() { return wet; }, get foggy() { return foggy && mode === 'haze'; }, get snow() { return snow; }, get snowCover() { return snowCover; }, get frost() { return frost; }, get wetCover() { return wetCover; }, get cloudO() { return cloudO; }, get dust() { return dustO; }, get dustY() { return autoMode !== null && mode === autoMode && yellowDust(liveData) || climOn && mode === 'haze'; }, get flash() { return flash; },
     // 체감온도(게임 시각): 게임 시각 기온(tempC)에 실황 체감과 기온의 차를 더함. 실황 체감이 없으면 기온. 폭염 기준(체감 33, 35도)을 보는 곳이 씀
     // 실황 체감이 없으면(오프라인 평년 기온이나 체감 값 빠짐) 기상청 겨울철 체감온도 식(JAG/TI): 기온 10도 이하, 바람 4.8 km/h 이상일 때만

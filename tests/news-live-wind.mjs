@@ -36,7 +36,7 @@ assert.match(src, /else if \(\(live \? c : W\?\.climOn \? L\.tempC : null\) >= 2
 for (const k of ['wxTropG', 'wxIcyG', 'wxDryG']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /추정/); assert.doesNotMatch(t.join(' '), /\{[a-z]\}/, k + ': 평년 글에는 실황 숫자 자리 없음'); }
 { const t = find('wxTrop'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.doesNotMatch(t.join(' '), /한강/); }
 // 9. 실황 강한 비, 많은 눈: 실제 값 글, 놀이 비, 눈은 예전 글. 같은 줄의 뿌연 날 분기가 살아 있어야 함
-assert.match(src, /k = live && L\.precipMm >= 15 \? 'wxRainL' : 'wxRain'; else if \(mode === 'snow'\) k = live && L\.snowCm >= 1 \? 'wxSnowL' : 'wxSnow'; \/\*[^*]*\*\/ else if \(mode === 'haze'\)/);
+assert.match(src, /k = live && L\.precipMm >= 15 \? 'wxRainL' : 'wxRain'; else if \(mode === 'snow'\) k = live && L\.snowCm >= 1 \? 'wxSnowL' : 'wxSnow'; \/\*[^*]*\*\/ else if \(mode === 'haze'[ )]/);
 for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k); assert.match(t[1], /지금 \{s\}/); }
 // 10. 황사(weather.dustY: 실황 PM10 나쁨 이상, PM2.5/PM10 0.35 아래)면 황사 글이 먼저
 { const t = find('wxYellow'); assert.ok(t && en[t[1]] && en[t[2]], 'wxYellow en'); assert.match(t[1], /지금 \{s\} PM10 \{m\}/); assert.match(t[2], /추정/);
@@ -74,3 +74,6 @@ console.log('news-live-wind OK');
 // 평년보다 7도 넘게 다름(weather.anomC): wxAnomUp, wxAnomDn
 { for (const k of ['wxAnomUp', 'wxAnomDn']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k); assert.match(t[1], /지금 \{s\} 평년보다 \{d\}도/); assert.doesNotMatch(t.join(' '), /한강/); }
   assert.match(src, /Math\.abs\(W\.anomC\) >= 7 && h >= 9 && h < 21 && T\.wxAnomUp\) k = W\.anomC > 0 \? 'wxAnomUp' : 'wxAnomDn';/); console.log('wxAnom OK'); }
+// 짙은 안개(W.foggy: 실황 코드 45, 48 또는 평년 새벽 안개): 뿌연 공기(wxHaze) 대신 안개 글, 평년이면 G 글(추정 표시)
+{ for (const k of ['wxFog', 'wxFogG']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k + ' en'); } assert.match(find('wxFogG')[2], /추정/);
+  assert.match(src, /else if \(mode === 'haze' && W\.foggy && T\.wxFog\) k = 'wxFog';/); assert.ok(src.indexOf("k = 'wxFog'") < src.indexOf("k = !live ? 'wxHaze'")); console.log('fog news OK'); }

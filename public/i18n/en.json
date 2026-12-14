@@ -11735,5 +11735,10 @@
 "오늘 {h}에 {m}에서 프로배구 경기가 열립니다. 경기 앞뒤로 체육관 둘레 길과 정류장이 붐빕니다.": "A pro volleyball match starts at {m} today at {h}. Streets and bus stops around the arena get crowded before and after the match.",
 "오늘 저녁 농구 보러 체육관 간다": "Off to the gym tonight to watch basketball",
 "배구 직관 왔는데 서브 소리가 생각보다 크다": "At a volleyball game live, the serves are louder than I expected",
-"경기 끝나고 체육관 앞 주차장 빠져나가는 데만 20분": "Took 20 minutes just to get out of the arena car park after the game"
+"경기 끝나고 체육관 앞 주차장 빠져나가는 데만 20분": "Took 20 minutes just to get out of the arena car park after the game",
+"🌫️ 안개": "🌫️ Fog",
+"{s} 짙은 안개, 앞이 잘 안 보여요": "Dense fog in {s}, hard to see ahead",
+"안개로 가시거리가 짧습니다. 차는 전조등을 켜고 속도를 줄이세요. 짙은 안개면 여객선이 출항하지 못할 수 있습니다.": "Fog is cutting visibility. Drivers should turn on headlights and slow down. In dense fog, ferries may not sail.",
+"게임 날씨: 새벽 짙은 안개": "Game weather: dense morning fog",
+"평년 날씨 모형(추정)에서 새벽 안개가 꼈습니다. 차는 전조등을 켜고 천천히 다니세요. 실제 기상 정보가 아닙니다.": "The climate-normal weather model (estimate) has brought dense morning fog. Drive slowly with headlights on. This is not real weather information."
 }
