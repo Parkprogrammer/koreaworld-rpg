@@ -104,11 +104,17 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 미세먼지 계절관리제(12~3월 평일, J.dustSeason): 5등급 차 운행 제한 시도마다 한 건 (그 시도에 있을 때만 보임)
   { const S = J.dustSeason; if (S && T.dseason && (K.m >= 12 || K.m <= 3) && !isRestDay(K.t0 + 12 * H)) for (const sd of S.sd) add({ k: 'dseason', e: T.dseason[0], n: T.dseason[1], b: fmt(T.dseason[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
   // 전국 세금 달력(J.taxCal): 신고, 납부 기간 안이면 전국 소식 한 건씩
-  { const C = J.taxCal; if (C) for (const [k, m, d0, d1] of C.rows) { const tt = T['tax_' + k]; if (tt && K.m === m && K.d >= d0 && K.d <= d1) add({ k: 'tax', e: tt[0], n: tt[1], b: fmt(tt[2], { e: d1 }), s: at(8), t: at(20), p: 1 }); } }
+  // 끝 날이 토요일이나 공휴일, 일요일이면 다음 평일까지 (국세기본법 5조, 지방세기본법 25조)
+  { const C = J.taxCal; if (C) for (const [k, m, d0, d1] of C.rows) { const tt = T['tax_' + k]; if (!tt) continue;
+      let e = Date.UTC(K.y, m - 1, d1, 3); while (isRestDay(e) || new Date(e).getUTCDay() === 6) e += 864e5;
+      const s0 = Date.UTC(K.y, m - 1, d0, 3), now = Date.UTC(K.y, K.m - 1, K.d, 3), ed = new Date(e);
+      if (now >= s0 && now <= e) add({ k: 'tax', e: tt[0], n: tt[1], b: fmt(tt[2], { mo: ed.getUTCMonth() + 1, e: ed.getUTCDate() }), s: at(8), t: at(20), p: 1 }); } }
   // 바뀌는 택시 요금(lib/kr-life-economy.js REGIONS transit.next): 시행 7일 전부터 6일 뒤까지 그 시도 소식 한 건 (휴대폰 택시, 길 위 택시가 같은 날 바뀜)
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     if (T.fareTaxi) for (const R of Object.values(REGIONS)) { const tr = R.transit, nx = tr?.next; if (!nx?.from || !nx.taxiBase) continue; const g = dd(ds) - dd(nx.from); if (g < -7 || g > 6) continue;
       add({ k: 'fare', e: T.fareTaxi[0], n: fmt(T.fareTaxi[1], { s: R.label, a: nx.taxiBase.toLocaleString() }), b: fmt(T.fareTaxi[g < 0 ? 2 : 3], { s: R.label, mo: +nx.from.slice(5, 7), dd: +nx.from.slice(8, 10), o: tr.taxiBase.toLocaleString(), a: nx.taxiBase.toLocaleString(), m: nx.taxiStepM || tr.taxiStepM }), s: at(7), t: at(22), p: 1, sd: R.label }); } }
+  // 연말연시 음주운전 특별단속(J.dui) 기간의 금요일: 전국 일제 단속 소식 한 건 (저녁부터 다음 날 아침까지)
+  { const U = J.dui, ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'); if (U && T.dui && K.dow === 5 && ds >= U.from && ds <= U.until) add({ k: 'dui', e: T.dui[0], n: T.dui[1], b: T.dui[2], s: at(17), t: at(30), p: 1 }); }
   // 인플루엔자 유행주의보 기간(J.flu)의 월요일: 전국 소식 한 건
   { const F = J.flu, ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'); if (F && T.flu && K.dow === 1 && ds >= F.from && ds <= F.until) add({ k: 'flu', e: T.flu[0], n: T.flu[1], b: fmt(T.flu[2], { d: F.from }), s: at(8), t: at(20), p: 1 }); }
   if (KR) koreaDay(K, at, add, pt, KR, hOff, hNm, off);

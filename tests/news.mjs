@@ -79,7 +79,7 @@ for (let d = 1; d <= 30; d++) ty += kv(`2027-09-${String(d).padStart(2, '0')}T12
 assert.ok(wxN > 20 && wxN < 200, 'july regional alerts ' + wxN);
 assert.ok(ty <= 6, 'typhoon days in September ' + ty);
 assert.ok(!kv('2027-07-10T12:00').some(e => e.reg && e.sd === '서울'), 'Seoul alerts come from live weather only');
-assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'cult'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
+assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'cult'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
 const tk = fs.readFileSync('public/data/news/korea.json', 'utf8');
 for (const c of [0x2014, 0x2013, 0xb7]) assert.ok(!tk.includes(String.fromCharCode(c)), 'korea.json punctuation');
 console.log('korea news ok:', jinhae.length, 'events on 2027-03-28,', wxN, 'regional alerts in July,', ty, 'typhoon days in Sept 2027');

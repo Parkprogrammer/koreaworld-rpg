@@ -7,7 +7,7 @@ assert.ok(J.menu.hosp.some(([n, p]) => n === J.checkup.name && p === 0));
 const ci = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
 assert.match(ci, /return \(yNow\(\) - a\) % 2 === yNow\(\) % 2 && d\?\.\[g\.npc\?\.\(\)\?\.life\?\.n\?\.uuid\] !== yNow\(\);/);
 assert.match(ci, /filter\(\(\[name\]\) => inSeason\(name\) && wxOk\(name\) && noDrink\(name\) && checkOk\(name\) && otcOk\(name, id\)\)/);
-assert.match(ci, /if \(ok\) checkDone\(name\);/);
+assert.match(ci, /if \(ok\) \{ checkDone\(name\); drank\(name\); \}/);
 // 2026년(짝수 해): 1990년생(36세) 대상, 1991년생(35세) 아님
 const elig = (y, a) => (y - a) % 2 === y % 2;
 assert.equal(elig(2026, 36), true); assert.equal(elig(2026, 35), false); assert.equal(elig(2027, 36), true);

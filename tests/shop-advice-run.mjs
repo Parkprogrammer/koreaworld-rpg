@@ -214,5 +214,19 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const cin = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'cinema', name: 'OO시네마', cat: 5, icon: '🎬', inRoom: true };
   globalThis.__game.hour = 9; await ci.run(cin); assert.match(txt(), /11,000/, '조조');
   globalThis.__game.hour = 14; await ci.run(cin); assert.match(txt(), /14,000/, '주중'); assert.doesNotMatch(txt(), /11,000/); }
+// 날짜 철: 크리스마스 케이크는 12/15~25에만 빵집에
+{ const names = () => all('ci-row').map(r => r.children[0]?.textContent), bk = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'bakery', name: 'OO베이커리', cat: 0, icon: '🥐', inRoom: true }, R0 = Date.now;
+  Date.now = () => Date.parse('2026-12-20T05:00:00Z'); await ci.run(bk); assert.ok(names().includes('크리스마스 케이크'), 'cake in season: ' + names().join('|'));
+  Date.now = () => Date.parse('2026-12-27T05:00:00Z'); await ci.run(bk); assert.ok(!names().includes('크리스마스 케이크') && names().includes('단팥빵'), 'no cake after Christmas'); Date.now = R0; }
+// 명절 선물세트(['L', -21, -1]): 2027 설날(2/7) 13일 전엔 편의점에, 3월엔 없음, 2026 추석(9/25) 열흘 전엔 있음
+{ const names = () => all('ci-row').map(r => r.children[0]?.textContent), cv = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'conv', name: 'OO편의점', cat: 1, icon: '🏪', inRoom: true }, R0 = Date.now, G = '명절 선물세트 (햄, 식용유)';
+  Date.now = () => Date.parse('2027-01-25T05:00:00Z'); await ci.run(cv); assert.ok(names().includes(G), 'gift set before seollal');
+  Date.now = () => Date.parse('2027-03-03T05:00:00Z'); await ci.run(cv); assert.ok(!names().includes(G), 'none in March');
+  Date.now = () => Date.parse('2026-09-15T05:00:00Z'); await ci.run(cv); assert.ok(names().includes(G), 'gift set before chuseok'); Date.now = R0; }
+// 술 마신 뒤 운전 경고(J.dui): 캔맥주를 사고 차를 몰면 2초 안에 한 번 알림
+{ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'ramen', name: 'OO라면', cat: 0, icon: '🍜', inRoom: true });
+  const row = all('ci-row').find(r => r.children[0]?.textContent === '캔맥주'); assert.ok(row, 'beer row: ' + all('ci-row').map(r => r.children[0]?.textContent).join('|'));
+  await row.onclick(); st.mode = 'drive'; await new Promise(r => setTimeout(r, 2300)); assert.ok(toasts.includes(J.t.duiWarn), 'drink-drive warning');
+  const n = toasts.filter(t => t === J.t.duiWarn).length; await new Promise(r => setTimeout(r, 2100)); assert.equal(toasts.filter(t => t === J.t.duiWarn).length, n, 'once'); st.mode = 'walk'; }
 console.log('shop-advice-run OK');
 process.exit(0);
