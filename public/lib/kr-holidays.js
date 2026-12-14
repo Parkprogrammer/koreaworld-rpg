@@ -137,6 +137,9 @@ export function isSchoolBreak(t = Date.now(), uni = false) {
 // 여름 휴가철 특별교통대책 기간 (국토교통부, 2026은 7/25 ~ 8/10, 해마다 며칠씩 다름: 다른 해도 같은 날짜로 추정)
 export const SUMMER_PEAK = ['0725', '0810'];
 export function summerPeak(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d); return md >= SUMMER_PEAK[0] && md <= SUMMER_PEAK[1]; }
+// 정월대보름(음력 1월 15일): 설날(LUNAR[y][0]) 14일 뒤. 부럼 깨기, 오곡밥, 달집태우기
+export function daeboreum(y) { const s = LUNAR[y]?.[0]; if (!s) return null; const t = new Date(Date.UTC(y, +s.slice(0, 2) - 1, +s.slice(2) + 14)); return pad(t.getUTCMonth() + 1) + pad(t.getUTCDate()); }
+export const isDaeboreum = (t = Date.now()) => { const k = kstDate(t); return daeboreum(k.y) === pad(k.m) + pad(k.d); };
 // 삼복: 초복은 하지(6/21) 뒤 셋째 경일(庚日), 중복은 넷째 경일, 말복은 입추 뒤 첫 경일. 경일은 열흘마다 (2026-07-15 경일 기준).
 //   입추는 해마다 8월 7일이나 8일(천문연구원 절기, BOK_IPCHU). 2026~2028은 한국천문연구원 달력과 같음, 2029~2030은 같은 셈(추정)
 export const BOK_IPCHU = { 2025: 7, 2026: 7, 2027: 8, 2028: 7, 2029: 7, 2030: 7 };

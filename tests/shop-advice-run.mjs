@@ -223,6 +223,10 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   Date.now = () => Date.parse('2027-01-25T05:00:00Z'); await ci.run(cv); assert.ok(names().includes(G), 'gift set before seollal');
   Date.now = () => Date.parse('2027-03-03T05:00:00Z'); await ci.run(cv); assert.ok(!names().includes(G), 'none in March');
   Date.now = () => Date.parse('2026-09-15T05:00:00Z'); await ci.run(cv); assert.ok(names().includes(G), 'gift set before chuseok'); Date.now = R0; }
+// 부럼 견과(['L', 10, 14, 0]): 설날 뒤 10~14일(정월대보름 앞)에만, 추석 뒤 같은 날에는 없음
+{ const names = () => all('ci-row').map(r => r.children[0]?.textContent), cv = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'grocer', name: 'OO청과', cat: 1, icon: '🍎', inRoom: true }, R0 = Date.now, G = '부럼 견과 (땅콩, 호두)';
+  Date.now = () => Date.parse('2027-02-19T05:00:00Z'); await ci.run(cv); assert.ok(names().some(n => n?.includes(G)), 'bureom before daeboreum');
+  Date.now = () => Date.parse('2026-10-07T05:00:00Z'); await ci.run(cv); assert.ok(!names().some(n => n?.includes(G)), 'not after chuseok'); Date.now = R0; }
 // 술 마신 뒤 운전 경고(J.dui): 캔맥주를 사고 차를 몰면 2초 안에 한 번 알림
 { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'ramen', name: 'OO라면', cat: 0, icon: '🍜', inRoom: true });
   const row = all('ci-row').find(r => r.children[0]?.textContent === '캔맥주'); assert.ok(row, 'beer row: ' + all('ci-row').map(r => r.children[0]?.textContent).join('|'));
