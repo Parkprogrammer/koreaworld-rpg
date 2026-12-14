@@ -33,6 +33,13 @@ export function presetSun(id, lat, lon, t = Date.now(), alt0 = 8) {
   return null;
 }
 // KST(UTC+9, 135E 기준) 실제 남중 시각(시): 경도 차((135 - lon) / 15)와 균시차 포함 (서울 약 12.5시, 부산 약 12.4시)
+// 낮(정오 프리셋) 동안 게임 시각 h(KST)의 실제 해: 시간이 가면 해가 동쪽에서 서쪽으로 옮겨 가고 그림자가 돈다. 정오 프리셋 빛과
+//   어울리게 고도는 minAlt 아래로 내리지 않는다(단순화). 반환은 presetSun과 같은 꼴
+export function daySun(lat, lon, t = Date.now(), h = 12.5, minAlt = 15, maxAlt = 90) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(h)) return null;
+  const s = sunPosition(atKst(t, h), lat, lon), alt = Math.min(maxAlt, Math.max(minAlt, s.alt));
+  return { phi: +(90 - alt).toFixed(2), theta: +(((180 - s.az) % 360 + 360) % 360).toFixed(2), alt, az: s.az };
+}
 export function solarNoonKst(lon, t = Date.now()) {
   if (!Number.isFinite(lon)) return null;
   const d = atKst(t, 12).valueOf() / DAY - 0.5 + J1970 - J2000, M = RAD * (357.5291 + 0.98560028 * d);
@@ -65,9 +72,11 @@ export function moonFraction(date) {
   return (1 + Math.cos(inc)) / 2;
 }
 // 밤 프리셋(20:12, regional.js TOD_HOUR와 같은 시각)의 달빛: 달이 떠 있으면 그 방향(고도 12~70도로 묶음), 밝기 k = 0.4 + 0.6 x 밝은 비율. 달이 지평선 아래면 프리셋 방향에 0.4
-export function nightMoon(lat, lon, t = Date.now()) {
+//   h를 주면 그 시각(게임 시계)의 달. 0~6시는 그 밤이 시작된 날 저녁에 이어지는 새벽으로 봄(다음 날 h시)
+export function nightMoon(lat, lon, t = Date.now(), h = 20.2) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return null;
-  const at = atKst(t, 20.2), m = moonPosition(at, lat, lon), f = moonFraction(at), up = m.alt > 3;
-  return { up, alt: m.alt, az: m.az, frac: f, k: +(up ? .4 + .6 * f : .4).toFixed(3),
+  if (!Number.isFinite(h)) h = 20.2;
+  const at = atKst(t, h < 6 && (t + 9 * 36e5) % 864e5 >= 12 * 36e5 ? h + 24 : h), m = moonPosition(at, lat, lon), f = moonFraction(at), up = m.alt > 3, s = sunPosition(at, lat, lon);
+  return { up, alt: m.alt, az: m.az, frac: f, sunAlt: s.alt, sunAz: s.az, at: +at, k: +(up ? .4 + .6 * f : .4).toFixed(3),
     lightPhi: up ? +(90 - Math.min(70, Math.max(12, m.alt))).toFixed(2) : null, theta: up ? +(((180 - m.az) % 360 + 360) % 360).toFixed(2) : null };
 }

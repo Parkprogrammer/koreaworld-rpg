@@ -188,7 +188,11 @@ export function createStationHalls({ THREE }, scene, heightAt) {
   const timer = setInterval(() => { const p = window.__game?.st?.pos; if (p) api.update(p.x, p.z); }, 500);
   // [BLDG-A] V77 a hall whose row names a regional hero landmark (r[14]) is left out while the game has that landmark
   //   (../data/world-static.json heroLandmarks, a file the game already loads); without landmark data every hall is drawn
+  // Shared station models only replace facade dressing. Where no chunk building
+  // spans the tracks, keep the mapped hall and its walk-under collision shape.
+  const keepHall = (r, ids) => !ids.has(r[14]) ||
+    (r[8] < COV_MK && /^station-(ktx|city|branch)-/.test(r[14]));
   const lmIds = fetch(new URL('../data/world-static.json', import.meta.url)).then(r => r.json()).then(j => new Set((j?.heroLandmarks || []).map(l => l.id)), () => new Set());
-  Promise.all([fetch(new URL('station-halls.json', import.meta.url)).then(r => r.json()), lmIds]).then(([j, L]) => { if (!dead) { D = { ...j, s: j.s.filter(r => !(r[14] && L.has(r[14]))) }; key = ''; } }, () => {});
+  Promise.all([fetch(new URL('station-halls.json', import.meta.url)).then(r => r.json()), lmIds]).then(([j, L]) => { if (!dead) { D = { ...j, s: j.s.filter(r => keepHall(r, L)) }; key = ''; } }, () => {});
   return api;
 }

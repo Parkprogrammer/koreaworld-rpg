@@ -29,5 +29,16 @@ assert.ok(sh.fragmentShader.indexOf('*uSgT,sgN*uSgA') < sh.fragmentShader.indexO
 
 // streamer 2초 갱신이 플레이어 위도의 철로 땅(sgSync)과 활엽 가로수 재질 색을 바꾼다
 const src = readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8');
-assert.match(src, /ts = treeSeason\(Date\.now\(\), la\);[^\n]*sgSync\(ts\); const tt = seasonTint\(ts\); mats\.tree1\.color\.setRGB/);
+assert.match(src, /ts = treeSeason\(Date\.now\(\), la, gy\);[^\n]*sgSync\(ts\); const tt = seasonTint\(ts\); mats\.tree1\.color\.setRGB/);
 console.log('[PASS] season tint follows player latitude (terrain uniforms, roadside tree colour)');
+// 높이: 같은 위도라도 산 위는 봄이 늦고 단풍, 낙엽이 이르다(100 m에 약 3.3일, Hopkins 추정)
+{
+  const { treeSeason: TS, cherryBloom: CB, ALT_DAYS } = await import('../src/season.js');
+  const at = (m, d) => Date.UTC(2026, m - 1, d, 3);
+  assert.equal(TS(at(10, 20), 35.3, 50).k, 'summer'); assert.equal(TS(at(10, 20), 35.3, 1500).k, 'autumn', '지리산 높은 곳은 10월 20일에 단풍');
+  assert.equal(TS(at(11, 20), 37.5665, 1500).k, 'bare'); assert.equal(TS(at(11, 20), 37.5665, 50).k, 'autumn');
+  assert.equal(TS(at(4, 10), 37.5665, 800).k, 'bare', '800 m는 4월 10일에도 잎이 없음');
+  assert.ok(CB(at(4, 14), 37.5665, 50) > 0 && CB(at(4, 14), 37.5665, 600) === 0, '산 위 벚꽃은 늦게');
+  assert.deepEqual(TS(at(10, 20), 35.3), TS(at(10, 20), 35.3, NaN)); assert.ok(Math.abs(ALT_DAYS - .033) < 1e-9);
+  console.log('season altitude ok');
+}

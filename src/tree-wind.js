@@ -39,6 +39,11 @@ export const waveHan = f => 'uniform float uWave;\n' + f.replace('vec3(g.x*.16,1
 export const SNOW_U = { value: 0 };
 export const SNOW_V = '#ifdef USE_INSTANCING\nvSnUp=normalize(mat3(modelMatrix)*(mat3(instanceMatrix)*objectNormal)).y;\n#else\nvSnUp=normalize(mat3(modelMatrix)*objectNormal).y;\n#endif\n';
 export const SNOW_F = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uSnow*.5*smoothstep(.4,.95,vSnUp));';
+// 높은 산 겨울 눈(streamer SG_U.uSnowL: 눈 덮인 해발, 세기): 그 높이 위 나무 꼭대기도 하얗게(땅 눈과 같은 높이, 내리는 눈이 있으면 그쪽이 덮음)
+// 선언 줄을 새로 넣지 않고 기존 문장 뒤에 붙임(빌드가 GLSL 문자열 앞뒤 줄바꿈을 지워 #endif#ifdef가 됨)
+const SNY_I = 'vSnUp=normalize(mat3(modelMatrix)*(mat3(instanceMatrix)*objectNormal)).y;', SNY_N = 'vSnUp=normalize(mat3(modelMatrix)*objectNormal).y;';
+export const SNOW_LF = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uSnowL.y*.6*smoothstep(uSnowL.x,uSnowL.x+150.,vSnY)*smoothstep(.4,.95,vSnUp)*(1.-uSnow));';
+export const snowLineTrees = s => { s.vertexShader = s.vertexShader.replace('varying float vSnUp;', 'varying float vSnUp;varying float vSnY;').replace(SNY_I, SNY_I + 'vSnY=(modelMatrix*instanceMatrix*vec4(0.,0.,0.,1.)).y;').replace(SNY_N, SNY_N + 'vSnY=(modelMatrix*vec4(0.,0.,0.,1.)).y;'); s.fragmentShader = s.fragmentShader.replace('varying float vSnUp;', 'varying float vSnUp;varying float vSnY;uniform vec2 uSnowL;').replace(SNOW_F, SNOW_F + SNOW_LF); return s; };
 // 2초마다: 나무 휨, 물결
 export function windSync(W) { treeWind(W, SWAY_U.uWind.value); SWAY_U.uWave.value = waveK(W); }
 // 벚꽃 (season.js cherryBloom): 활엽 수관 가운데 자리 해시가 uChShare 아래인 나무만 연분홍으로. 가지 끝 꽃이라 윗면, 옆면 모두 (단순화)

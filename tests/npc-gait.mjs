@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { idleCue, stepGait, writeFade, blendPoses } from '../public/npc/gait.js';
 import { getArchetypeCadence } from '../public/npc/core.js';
-import { PB, bindAnkles, stepCitizenMotion } from '../public/avatar/avatar-motion.js';
+import { PB, bindAnkles, stepCitizenMotion, restoreGrip } from '../public/avatar/avatar-motion.js';
 import { create } from '../public/npc/npc-geo.js';
 
 const tpl = JSON.parse(fs.readFileSync('public/data/npc/templates.json'));
@@ -71,17 +71,34 @@ for (const body of ['m', 'f']) {
       }
     }
   }
-  for (const side of [-1,1]) {
-    const top = new THREE.Vector3(.44 * side,2.16,0).applyQuaternion(rot).add(pos);
+  for (const side of [-1,1]) for (const offset of [.28,.44,.635]) {
+    const top = new THREE.Vector3(offset * side,2.16,0).applyQuaternion(rot).add(pos);
     const citizen = {gaitMode:1,yaw:1.7,sharedCanopy:{...top,weight:1}};
     const grip = top.clone(); grip.y -= .77;
-    let worst = 0;
+    const wrist = pb[side > 0 ? 12 : 13], suffix = side > 0 ? 'L' : 'R';
+    const joints = ['Thumb','Index','Middle','Ring','Pinky'].map(name => wrist.getObjectByName(name+'3'+suffix));
+    const palm = new THREE.Vector3(), target = new THREE.Vector3();
+    let worst = 0, fingerGap = 0;
     for (let i = 0; i < 60; i++) {
       stepCitizenMotion(THREE, ins, 1/60, 1.4, undefined, citizen);
-      const gap = Math.min(...pb.slice(12).map(wrist => wrist.getWorldPosition(foot).distanceTo(grip)));
-      worst = Math.max(worst,gap);
+      // The shaft is held 24 to 29 mm behind the middle knuckle along
+      // the hand, not through the wrist joint. Keep the same wrist tolerance.
+      wrist.getWorldPosition(foot);
+      wrist.localToWorld(palm.set(0,.123,-.029));
+      target.subVectors(grip,palm).add(foot);
+      worst = Math.max(worst,foot.distanceTo(target));
+      for (const joint of joints) {
+        joint.getWorldPosition(foot);
+        fingerGap = Math.max(fingerGap,Math.hypot(foot.x-grip.x,foot.z-grip.z));
+        assert.ok(foot.y < top.y && foot.y > top.y-.83, 'finger at shaft height');
+      }
     }
     assert.ok(worst < .035, 'the nearer wrist follows the shaft through a walk cycle');
+    assert.ok(fingerGap < .03, 'the thumb and fingers close around the shaft');
+    const held = ins.rainArm.active;
+    assert.ok(held.some(([b,q]) => b.quaternion.angleTo(q) > .3));
+    restoreGrip(ins);
+    for (const [b,q] of held) assert.ok(b.quaternion.equals(q), 'release hand before next clip');
   }
 }
 console.log('npc-gait ok: 9 crowd rigs at 30/60/120 Hz, both close avatar rigs');

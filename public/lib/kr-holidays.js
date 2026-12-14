@@ -174,6 +174,12 @@ export function lunarDate(t = Date.now()) {
   let m = 1, leap = false; for (let j = nmK(s) + 1; j <= k; j++) { if (noZhongqi(j) && !leap) leap = true; else { m++; leap = false; } }
   return { m, d, leap };
 }
+// 물때: 음력 날짜로 세는 조석 단계(바다타임 물때 안내). 서해는 7물때식, 동해 남해는 8물때식. 'J' 조금(조차 가장 작음), 'M' 무시(서해, 조금 다음 날).
+//   음력 1~15일과 16~30일이 같은 차례. 사리(조차 가장 큼)는 대개 서해 7~8물, 남해 동해 7~8물 무렵
+export const TIDE_8 = [8, 9, 10, 11, 12, 13, 14, 'J', 1, 2, 3, 4, 5, 6, 7], TIDE_7 = [7, 8, 9, 10, 11, 12, 13, 'J', 'M', 1, 2, 3, 4, 5, 6];
+// 서해 쪽(경기, 인천, 충남, 전북, 전남 서쪽 바다): 위도 34.5도 위, 경도 126.95도 서쪽으로 어림(추정)
+export const tideWest = (lat, lon) => Number.isFinite(lat) && Number.isFinite(lon) && lat >= 34.5 && lon < 126.95;
+export function mulTtae(t = Date.now(), west = false) { return (west ? TIDE_7 : TIDE_8)[(lunarDay(t) - 1) % 15]; }
 // 손 없는 날: 음력 끝자리 9, 0인 날(9, 10, 19, 20, 29, 30일). 이사, 혼례 날로 많이 고른다(이사 업체 예약과 요금이 몰림)
 export const sonEomneun = (t = Date.now()) => { const l = lunarDay(t); return l % 10 === 9 || l % 10 === 0; };
 // 장마 평년(1991~2020 기상청 평년값): 제주 6/19~7/20, 남부 6/23~7/24, 중부 6/25~7/26. 해마다 실제 시작, 끝은 열흘 넘게

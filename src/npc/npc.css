@@ -199,6 +199,15 @@ body:not(.mb-touch) #hud:has(#hud-me:not([hidden])) { width: 260px; max-width: 2
   border: 1px solid rgba(148, 163, 184, .34); box-shadow: 0 4px 14px rgba(0, 0, 0, .38);
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto;
 }
+/* Keep a moving speech bubble above the thought and wish area and clear
+   of the right action column. The transform uses the bubble's own size. */
+body.mb-port .npc-bub {
+  --bub-top: calc(126px + var(--mb-t, 0px));
+  --bub-right: calc(68px + var(--mb-r, 0px));
+  --bub-bottom: calc(380px + var(--mb-b, 0px));
+  box-sizing: border-box; max-width: min(230px, 100vw - var(--bub-right) - 8px);
+  white-space: normal; overflow-wrap: anywhere;
+}
 /* Bring the first-visit guide back as soon as the short reply disappears. */
 body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden; }
 .npc-bub.hail { border-color: rgba(16, 185, 129, .62); color: #d1fae5; background: rgba(6, 36, 28, .86); }

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
-import { rainWalk } from '../public/npc/walking.js';
+import { rainWalk, recentRain, rainGreetingBit } from '../public/npc/walking.js';
 
-function street(hz = 60, pavement = () => true, remembers) {
-  const pair = rainWalk(pavement, remembers), dt = 1 / hz;
+function street(hz = 60, pavement = () => true, remembers, dry) {
+  const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
   const a = {x:0, y:4, z:0, yaw:Math.PI/2, npc:{age:35,uuid:'rain-a'}, _walk:{}};
   const p = {x:0, y:4, z:.9};
   let time = 0;
@@ -104,4 +104,62 @@ for (const hz of [15,30,60,120]) {
   assert.deepEqual(walk(4),['invite']);
   assert.equal(pair.cover,0);
 }
-console.log('[PASS] Shared umbrella requires actual side-by-side motion, 15/30/60/120 Hz');
+
+// At a reunion the player can choose to wait. The pause earns no distance.
+for (const hz of [15,30,60,120]) {
+  for (const pause of [false,true]) {
+    const {a,p,pair,walk} = street(hz,undefined,() => true);
+    p.x = .9;
+    a.gm = a.rainUntil = 3;
+    assert.deepEqual(walk(.4,1.65),['wait']);
+    if (!pause) {
+      assert.deepEqual(walk(4,1.65),[]);
+      assert.equal(pair.cover,0);
+      continue;
+    }
+    assert.deepEqual(walk(.4,0),[]);
+    assert.equal(pair.cover,0);
+    assert.deepEqual(walk(2,1.65),[]);
+    assert.deepEqual(walk(.6,1.65),['together']);
+    assert.equal(pair.waited,true);
+    pair.reset();
+    assert.equal(pair.waited,false);
+  }
+}
+// A place is a short stretch of pavement. The same memory on another
+// street still gives a greeting but never invites an invisible umbrella.
+{
+  const now = 100000000;
+  const record = ['rain',now-1000,.85,35.1565,129.059,['p','umbrella']];
+  const memory = recentRain(JSON.parse(JSON.stringify([record,['chat',now,.8,null,null,['p']]])),now);
+  const x = lon => (lon-129)*90000, z = lat => (36-lat)*111000;
+  const greet = (d,rain=false,clear=true,m=memory) =>
+    rainGreetingBit(m,rain,clear,{x:x(record[4])+d,z:z(record[3])},x,z);
+  assert.equal(greet(30),4);
+  assert.equal(greet(31),2);
+  assert.equal(greet(1,true,false),1);
+  assert.equal(greet(1,false,false),2);
+  assert.equal(greet(1,false,true,[0,0,0,null,null]),2);
+  assert.equal(recentRain([record],record[1]+864e5),undefined);
+  assert.equal(recentRain([record],record[1]-1),undefined);
+  assert.equal(recentRain([],now),undefined);
+}
+for (const hz of [15,30,60,120]) {
+  const {a,p,pair,walk} = street(hz,undefined,()=>true,true);
+  assert.deepEqual(walk(.5,1.65),[]); // no visible offer
+  a.strollUntil = 6;
+  p.z = 1.8;
+  assert.deepEqual(walk(1,1.65),[]); // ignore it
+  p.z = .9;
+  assert.deepEqual(walk(2),[]);
+  assert.equal(pair.pace(a,1.65,1.4),1.4);
+  assert.deepEqual(walk(3),['stroll']);
+  assert.ok(!a.sharedCanopy);
+  assert.equal(a.strollUntil,0);
+  pair.reset();
+  assert.deepEqual(walk(4),[]);
+  a.strollUntil = 30;
+  pair.changeBody([a]);
+  assert.equal(a.strollUntil,0);
+}
+console.log('[PASS] Shared umbrella and dry return walk, 15/30/60/120 Hz');

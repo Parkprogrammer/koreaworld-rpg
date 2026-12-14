@@ -189,12 +189,15 @@ const PAGE = () => {
 
 // A fixed transit prompt also exercises the controls when a random spawn is far from a station.
 async function checkTransitPrompt(ctx) {
+  const { fmtTpl } = await import('../public/npc/core.js');
+  const bubble = JSON.parse(fs.readFileSync('public/data/npc/templates.json', 'utf8')).ui.f[31];
   const p = await ctx.newPage();
   try {
     await p.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
       <body class="mb-touch mb-port"><div id="mb-root" class="active"><div id="mb-actions">
       ${['car', 'fly', 'boost', 'jump'].map(k => '<button class="mb-act-btn" id="mb-btn-' + k + '">' + k + '</button>').join('')}
       </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>
+      <button class="npc-bub hail" style="display:block">🚕 Anyone who can give me a ride toward Gangnam Terminal?</button>
       <button id="npc-prompt" class="apology" style="display:block"><kbd>E</kbd><b>Shin Hyeran</b> <span>Apologize</span></button>`);
     await p.addStyleTag({ path: 'src/npc/npc.css' });
     await p.addStyleTag({ path: 'src/mobile-touch.css' });
@@ -212,6 +215,18 @@ async function checkTransitPrompt(ctx) {
           b.querySelector('span').getBoundingClientRect().right < r.right;
       });
       if (!clear) throw new Error('unreadable apology by transit at ' + width);
+      // A hail can enter at either screen edge while the player has a thought
+      // (top 297 on a 664 px screen) and the right action column is open.
+      for (const x of [16, width - 16]) {
+        const readable = await p.evaluate(transform => {
+          const b = document.querySelector('.npc-bub');
+          b.style.transform = transform;
+          const r = b.getBoundingClientRect();
+          return r.left >= 4 && r.right <= innerWidth - 64 && r.top >= 120 && r.bottom <= innerHeight - 370 &&
+            b.scrollWidth <= b.clientWidth && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2) === b;
+        }, fmtTpl(bubble, [x, height / 2]));
+        if (!readable) throw new Error('unreadable taxi hail at ' + width + ', x ' + x);
+      }
     }
     await p.setViewportSize({ width: 960, height: 540 });
     await p.addStyleTag({ path: 'src/subway.css' });

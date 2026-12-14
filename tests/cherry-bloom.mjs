@@ -20,7 +20,7 @@ assert.ok('uBloom' in SWAY_U && 'uChShare' in SWAY_U);
 assert.match(BLOOM_V, /instanceMatrix\[3\]\.xz/); assert.match(BLOOM_F, /uBloom\*\.88\*step\(vCh,uChShare\)/);
 const st = fs.readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8');
 assert.match(st, /hookM\(m, UI\.hk2\[0\] \+ \(i \? '-sway-bl' : '-sway'\), s => \{[^}]*swayV\(s, i === 1\)/);
-assert.match(st, /SWAY_U\.uBloom\.value = cherryBloom\(Date\.now\(\), la\); SWAY_U\.uAut\.value = ts\.k === 'autumn' \? ts\.a : 0;/);
+assert.match(st, /SWAY_U\.uBloom\.value = cherryBloom\(Date\.now\(\), la, gy\); SWAY_U\.uAut\.value = ts\.k === 'autumn' \? ts\.a : 0;/);
 // 5. 가을: 같은 벚나무가 붉은 주황 (나머지는 금빛 그대로)
 assert.ok('uAut' in SWAY_U); assert.match(BLOOM_F, /uAut\*\.8\*step\(vCh,uChShare\)/); assert.match(st, /uniform float uBloom,uChShare,uAut;/);
 console.log('cherry-bloom OK');

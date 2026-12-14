@@ -1,3 +1,4 @@
+export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
@@ -689,7 +690,10 @@ export function createBusRiders() {
         walkers.push({ a, t: now, end: [r.pts[4], r.pts[5]] });
         hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3]);
       }
-      for (const a of c.board) if (a._rd === 1 && a.ab) { a._rd = 3; c.nb++; stats.board++; pool.push({ a, t: now }); }
+      for (const a of c.board) if (a._rd === 1 && a.ab) {
+        a._rd = 3; c.nb++; stats.board++; pool.push({ a, t: now });
+        api.onBoard?.(ag, a.npc);
+      }
       if (!dw) {
         // doors closed: anyone still walking to the door stays at the stop; riders not yet out stay aboard (hidden, back to the pool)
         for (const a of c.board) if (a._rd === 1) { a.st = 0; a.wt = a._rb ? a._rb.wt : 0; a._rb = null; a._rd = 0; }
@@ -997,7 +1001,14 @@ export function createShelterWait() {
           if (a) { c.t = 1.1; c.s++; a._rd = 11; a._bus = ag; a.st = { x: c.door[0], z: c.door[1], y: a.y, yaw: c.yaw, s: 1, h: 1 }; a.wt = 20; }
         }
         let walking = 0;
-        for (let i = q.line.length - 1; i >= 0; i--) { const a = q.line[i]; if (a._rd === 11 && a._bus === ag) { if (a.ab) { q.line.splice(i, 1); a._rd = 12; a._bus = null; c.n++; stats.boarded++; pool.push({ a, t: now }); } else walking++; } }
+        for (let i = q.line.length - 1; i >= 0; i--) {
+          const a = q.line[i];
+          if (a._rd !== 11 || a._bus !== ag) continue;
+          if (!a.ab) { walking++; continue; }
+          q.line.splice(i, 1); a._rd = 12; a._bus = null; c.n++; stats.boarded++;
+          pool.push({ a, t: now });
+          api.onBoard?.(ag, a.npc);
+        }
         // the driver waits for someone walking up to the door, up to WAIT_HOLDBUS s (motion m[2] = stop time left, m[3] = no new stop
         // until it runs out, kept past m[2] so the bus does not call again where it stands)
         if (walking && m[2] < 1.5 && c.h < WAIT_HOLDBUS) { c.h += 1.5 - m[2]; m[2] = 1.5; m[3] = Math.max(m[3], m[2] + 4); }
@@ -1024,5 +1035,6 @@ export function createShelterWait() {
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 30) { a.ab = 1; walkers.splice(i, 1); pool.push({ a, t: now }); } }
     for (let i = pool.length - 1; i >= 0; i--) { const p = pool[i], r = p.a._rb; if (now - p.t > WAIT_HOLD && (!r || ctx.unseen(r.x, r.z))) { restoreRb(p.a); pool.splice(i, 1); } }
   }
-  return { frame, stats, get waiting() { return [...S.values()].map(q => q.line.length); }, get pool() { return pool.length; }, get walking() { return walkers.length + [...S.values()].reduce((n, q) => n + q.line.length, 0); }, get spots() { return [...S.values()]; } };
+  const api = { frame, stats, get waiting() { return [...S.values()].map(q => q.line.length); }, get pool() { return pool.length; }, get walking() { return walkers.length + [...S.values()].reduce((n, q) => n + q.line.length, 0); }, get spots() { return [...S.values()]; } };
+  return api;
 }

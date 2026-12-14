@@ -117,3 +117,12 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
   for (const [y, a] of Object.entries(LUNAR)) { assert.deepEqual(lunarDate(md(y, a[0])), { m: 1, d: 1, leap: false }); assert.deepEqual(lunarDate(md(y, a[1])), { m: 8, d: 15, leap: false }, 'chuseok ' + y); assert.deepEqual(lunarDate(md(y, a[2])), { m: 4, d: 8, leap: false }, 'buddha ' + y); }
   assert.deepEqual(lunarDate(at('2025-07-25')), { m: 6, d: 1, leap: true }, '2025 leap 6th month'); assert.deepEqual(lunarDate(at('2026-12-17')), { m: 11, d: 9, leap: false }); assert.deepEqual(lunarDate(at('2026-12-08')), { m: 10, d: 30, leap: false });
   assert.deepEqual(lunarDate(at('2027-02-06')), { m: 12, d: 30, leap: false }, 'eve of seollal 2027'); console.log('lunar date ok'); }
+// 물때: 서해 7물때식, 동해 남해 8물때식(음력 날짜). 음력 8, 23일 조금, 서해는 그다음 날 무시; 휴대폰 날씨 카드 물때 줄
+{ const { mulTtae, tideWest, lunarDay } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  const byLd = ld => { let t = at('2026-12-09'); while (lunarDay(t) !== ld) t += 864e5; return t; };
+  assert.equal(lunarDay(at('2026-12-09')), 1); assert.equal(mulTtae(at('2026-12-09'), true), 7); assert.equal(mulTtae(at('2026-12-09'), false), 8);
+  assert.equal(mulTtae(byLd(8), true), 'J'); assert.equal(mulTtae(byLd(8)), 'J'); assert.equal(mulTtae(byLd(9), true), 'M'); assert.equal(mulTtae(byLd(9)), 1);
+  assert.equal(mulTtae(byLd(15), true), 6); assert.equal(mulTtae(byLd(15)), 7); assert.equal(mulTtae(byLd(16), true), 7); assert.equal(mulTtae(byLd(23)), 'J');
+  assert.ok(tideWest(37.45, 126.6) && tideWest(36.3, 126.5) && tideWest(34.8, 126.38)); assert.ok(!tideWest(35.1, 129.03) && !tideWest(37.75, 128.9) && !tideWest(33.5, 126.5) && !tideWest(NaN, 1));
+  assert.match(fs.readFileSync('public/phone/phone.js', 'utf8'), /HD\?\.mulTtae\?\.\(Date\.now\(\), HD\.tideWest\?\.\(la, lo\)\)/);
+  const P = JSON.parse(fs.readFileSync('public/data/phone.json', 'utf8')).t; assert.ok(P.tideN && P.tideJ && P.tideM); console.log('tide day ok'); }

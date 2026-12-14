@@ -160,15 +160,35 @@ export function sidewalkCourtesy(onPavement) {
   return { frame, scale, reset };
 }
 
+// Stored coordinates are rounded to four decimal places. A 30 m radius
+// represents a short stretch of pavement, not an exact shop or doorway.
+export function recentRain(entries, now) {
+  if (!Array.isArray(entries)) return;
+  for (let i = entries.length - 1; i >= 0; i--) {
+    const e = entries[i];
+    if (Number.isFinite(e?.[1]) && now >= e[1] && now - e[1] < 864e5 &&
+        Array.isArray(e[5]) && e[5].includes('umbrella')) return e;
+  }
+}
+
+export function rainGreetingBit(memory, rainy, clear, a, toX, toZ) {
+  if (!memory) return 0;
+  if (rainy) return 1;
+  if (clear && Number.isFinite(memory[3]) && Number.isFinite(memory[4]) &&
+      Math.hypot(a.x - toX(memory[4]), a.z - toZ(memory[3])) <= 30) return 4;
+  return 2;
+}
+
 // Match the steps of one neighbour on the same pavement. Distances and
 // response times are game estimates. Steering always owns the route.
-export function rainWalk(paved, remembers = () => false) {
+export function rainWalk(paved, remembers = () => false, dry = false) {
+  let asked = false, waited = false;
   let familiar = false, waitUntil = 0, ease = 0;
   let actor, metres = 0, cover = 0, lastStep = 0, nextInvite = 0;
   const canopy = {};
   function reset() {
     if (actor) actor.sharedCanopy = null;
-    actor = null; familiar = false; metres = cover = ease = 0;
+    actor = null; asked = waited = familiar = false; metres = cover = ease = 0;
   }
   // A neighbour can stay loaded while the player changes bodies. A rain
   // greeting from the previous relationship must not follow the new one.
@@ -176,7 +196,7 @@ export function rainWalk(paved, remembers = () => false) {
     reset();
     nextInvite = 0;
     for (const a of nearby) {
-      a.rainHeard = a.rainGreeting = 0;
+      a.strollUntil = a.rainBit = a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;
       a.gl = '';
       a.gw = a.gm = a.courtesyUntil = a.rainUntil = 0;
@@ -185,7 +205,7 @@ export function rainWalk(paved, remembers = () => false) {
   // The hand and canopy use the same world-space anchor. Keep the shaft
   // vertical, with room over both heads as the walkers come together.
   function place(p) {
-    if (!cover) return;
+    if (dry || !cover) return;
     const x = actor.x + Math.cos(actor.yaw) * .12, z = actor.z - Math.sin(actor.yaw) * .12;
     const y = actor.y + (actor.hM || 1.6) + .3;
     canopy.x = x + ((actor.x + p.x) * .5 - x) * cover;
@@ -203,6 +223,7 @@ export function rainWalk(paved, remembers = () => false) {
 
   function step(a, p, dx, dz, now, dt) {
     if (actor !== a) reset();
+    if (dry && !cover && !(a?.strollUntil > now)) return reset();
     if (!a || !a._walk || !a.npc?.uuid || !(a.npc.age >= 19) || !sameLevel(a,p) || !canStop(a) ||
         a.ab || a.sit || a.st || a._escort || a.cmp || a._cp || a._rd || a.hl || a.wv > 0 ||
         a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.bkT > now - 7 || a.activity === 'dog_walk') return reset();
@@ -214,7 +235,12 @@ export function rainWalk(paved, remembers = () => false) {
     // No distance for pausing, bumping into someone, following behind, or
     // walking the other way. Allow a brief hesitation at a path vertex.
     if (stride < .45 * dt || move < .45 * dt) {
-      if (now - lastStep > .3 || gap2 > 1.35 ** 2) reset();
+      // A returning companion can catch up during a brief voluntary stop.
+      // Never count the stop as part of the four metres together.
+      if (asked && !cover && now < waitUntil && move < .15 * dt && stride >= .45 * dt &&
+          gap2 <= 1.55 ** 2 && now - lastStep <= 1) {
+        if (now - lastStep >= .2) waited = true;
+      } else if (now - lastStep > .3 || gap2 > 1.35 ** 2) reset();
       return;
     }
     const forward = (ax * dx + az * dz) / stride;
@@ -235,17 +261,28 @@ export function rainWalk(paved, remembers = () => false) {
     if (beside) {
       metres += min(stride, forward);
       cover = min(1, metres / .55);
-      if (before < 4 && metres >= 4) return 'together';
+      if (before < 4 && metres >= 4) {
+        if (dry) a.strollUntil = 0;
+        return dry ? 'stroll' : 'together';
+      }
     } else if (cover) return reset();
+    if (dry) return;
+    if (!before && familiar && now < waitUntil && now >= nextInvite &&
+        behind < -.72 && behind >= -1.35 && across >= .56 && across <= 1.1 &&
+        (!(a.gm > now) || a.gm === a.rainUntil)) {
+      asked = true;
+      nextInvite = now + 14;
+      return 'wait';
+    }
     if (!before && now >= nextInvite && !(a.gm > now)) {
       nextInvite = now + 14;
       return 'invite';
     }
   }
   function partner(nearest, people) {
-    return cover && people.includes(actor) ? actor : nearest;
+    return (cover || asked && lastStep < waitUntil) && people.includes(actor) ? actor : nearest;
   }
-  return { step, pace, place, reset, changeBody, partner, get actor() { return actor; }, get cover() { return cover; } };
+  return { step, pace, place, reset, changeBody, partner, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,

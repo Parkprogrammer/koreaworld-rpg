@@ -21,7 +21,7 @@ assert.ok(Math.abs(n / yrs - want) < 12, `rain days a year ${n / yrs} vs ${want}
   const cold = climGround(after, () => -5); assert.ok(Math.abs(cold.cm - .5 * L) < .51 + .5 * 24 * 3, 'snow piles up ' + cold.cm); assert.ok(cold.cm >= .5 * L - .01, 'at least this block ' + cold.cm + ' ' + L);
   const warm = climGround(after + 36e5 * 2, () => 8); assert.notEqual(climGround(after + 36e5 * 2, () => -9, 'north').cm, warm.cm, 'cache keyed by place'); assert.ok(warm.cm < cold.cm, 'melts when warm'); assert.ok(warm.dryH >= 2 && warm.dryH <= 4, 'dry hours ' + warm.dryH); }
 const src = fs.readFileSync('public/app-ext/weather.js', 'utf8');
-assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo\), cLa \+ ':' \+ cLo \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\]\), climDays\(p\[0\], p\[1\]\)\)/);
+assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\), climDays\(p\[0\], p\[1\]\)\)/);
 assert.match(src, /finally\(\(\) => \{ liveBusy = false; climTick\(p\); \}\)/); assert.match(src, /if \(liveData\.live\) \{ climM = null; return; \}/); assert.match(src, /climM === null \? mode === 'clear' : mode === climM/);
 // 6) 지역 표: 가까운 관측소(제주시, 광주, 부산, 강릉, 대구, 서울); 같은 날 해시라 대구에 비 오는 1월 날은 서울도 비; 제주 1월 비 날이 서울보다 많음
 { const at = (la, lo) => CLIM_ST.find(c => c[3] === climDays(la, lo))[0];
@@ -66,12 +66,16 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   for (const [n, la, lo, mean] of TEMP_ST) for (const mo of [0, 7]) assert.ok(Math.abs(day(mo, la, lo) - mean[mo]) < .6, `${n} ${mo} ${day(mo, la, lo)} vs ${mean[mo]}`);
   assert.ok(day(0, 37.75, 128.89) > day(0, 37.57, 126.98) + 2); assert.ok(normalTempC(Date.UTC(2027, 7, 15, 6), 15, 35.87, 1, 128.6) > normalTempC(Date.UTC(2027, 7, 15, 6), 15, 37.57, 1, 126.98));
   assert.equal(normalTempC(Date.UTC(2027, 0, 15, 6), 15, 35.1), normalTempC(Date.UTC(2027, 0, 15, 6), 15, 35.1, 1, NaN));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo\)/); assert.match(src, /normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\]\)/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8');  assert.match(src, /normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\)/); }
 // 13) 관측소별 습도: 그 자리면 그 관측소 값에 가깝고(2%p 안), 1월 제주가 강릉보다 습함; 좌표 없으면 서울 표; 날씨 객체는 마지막 플레이어 자리(hereLL)로
 { for (const [la, lo, R] of RH_ST) assert.ok(Math.abs(rhMean(0, la, lo) - R[0]) < 2.5, `${la} ${rhMean(0, la, lo)} vs ${R[0]}`);
   assert.ok(rhMean(0, 33.51, 126.53) > rhMean(0, 37.75, 128.89) + 10); assert.equal(rhMean(5), RH_MONTH[5]);
   assert.ok(climRH(Date.UTC(2027, 0, 15, 6), 15, false, 33.51, 126.53) > climRH(Date.UTC(2027, 0, 15, 6), 15, false, 37.75, 128.89));
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /const cP = hereLL = focusPos/); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /cP = hereLL = focusPos/); }
+// 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
+{ const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
+  assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');

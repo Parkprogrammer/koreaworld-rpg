@@ -99,6 +99,7 @@ If you also use the map and terrain data, please credit the original providers l
   - School and pitch ground: contains modified Copernicus Sentinel data 2024 to 2025 (Sentinel-2 L2A)
   - Materials, the outdoor AC unit model and characters: Poly Haven (CC0-1.0), Quaternius (CC0-1.0)
   - Citizen population traits: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
+  - Night sky stars: Yale Bright Star Catalog 5th ed. (Hoffleit and Warren 1991, NASA ADC and SAO public distribution), V 5.5 and brighter
   - Places and facilities: Overture Maps places and base themes (CDLA-Permissive-2.0, ODbL-1.0 for parts derived from OSM)
   - Subway stations and lines: Wikidata (CC0-1.0), OpenStreetMap (ODbL-1.0)
   - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
@@ -207,6 +208,7 @@ npm run dev            # http://localhost:5199
   - 학교,운동장 지면: Copernicus Sentinel-2 L2A 2024~2025 위성 영상을 분류해 사용 (contains modified Copernicus Sentinel data)
   - 재질, 실외기 모델, 캐릭터: Poly Haven (CC0-1.0), Quaternius (CC0-1.0)
   - 시민 인구 특성: NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
+  - 밤하늘 별: Yale Bright Star Catalog 5판 (Hoffleit, Warren 1991, NASA ADC와 SAO 공개 배포), 5.5등급까지
   - 장소, 시설: Overture Maps places와 base 테마 (CDLA-Permissive-2.0, OSM 유래 부분은 ODbL-1.0)
   - 지하철역과 노선: Wikidata (CC0-1.0), OpenStreetMap (ODbL-1.0)
   - 도로 이름: 행정안전부 도로명주소 전자지도 (공공누리 제1유형)

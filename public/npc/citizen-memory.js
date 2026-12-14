@@ -34,6 +34,10 @@ function trail(o) {
   return t;
 }
 
+export function canThankForSeat(seat, at) {
+  return !!seat && !seat.thanked && at - seat.at >= 30000 && at - seat.at < 7 * TTL;
+}
+
 export function canWelcome(o, at) {
   return !!o?.favorite && !o.greeted && !o.fresh && o.next === o.favorite && at - o.at >= 60000;
 }
@@ -135,6 +139,8 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.cheer = witnessed(brief(p.cheer.place),p.cheer.at,p.cheer.tie);
         if (p.cheer.waved === true) row.cheer.waved = true;
       }
+      if (Number.isSafeInteger(p.seat?.at) && p.seat.at >= 0)
+        row.seat = {at:p.seat.at, thanked:p.seat.thanked === true};
       const promise = restorePromise(p.promise);
       if (promise) row.promise = promise;
       const o = p.outing;
@@ -172,6 +178,14 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, start, received, ref, here }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
+    if (type === 'seat' || type === 'thankSeat') {
+      if (!Number.isSafeInteger(at) || at < 0 || at < p?.last) return null;
+      const thanks = type === 'thankSeat';
+      if (thanks ? !canThankForSeat(p?.seat,at) : at <= p?.seat?.at) return null;
+      const seat = {at:thanks ? p.seat.at : at, thanked:thanks};
+      save(id,{seat});
+      return seat;
+    }
     if (type === 'rumour') {
       if (!valid(place) || !Number.isSafeInteger(at) || at < p?.last) return null;
       if (action === 'allowOne' || action === 'cancelOne') {
