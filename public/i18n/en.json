@@ -11393,5 +11393,9 @@
   "울산 북구": "Buk-gu, Ulsan",
   "포항경주공항 여객터미널": "Pohang-Gyeongju Airport Terminal",
   "양양국제공항 여객터미널": "Yangyang International Airport Terminal",
-  "사천공항 여객터미널": "Sacheon Airport Terminal"
+  "사천공항 여객터미널": "Sacheon Airport Terminal",
+"건강보험료 정산 환급 {v}도 들어왔어요.": "A health insurance settlement refund of {v} came in too.",
+"건강보험료 정산 추가분 {v}는 빠졌어요 (열 달 나눠 냄).": "{v} of extra health insurance settlement was taken out (paid over ten months).",
+"이번 달 월급날에는 건강보험료 정산 환급 {v}도 들어와요.": "This payday a health insurance settlement refund of {v} comes in too.",
+"이번 달 월급날에는 건강보험료 정산 추가분 {v}가 빠져요 (4월부터 열 달).": "This payday {v} of extra health insurance settlement is taken out (ten months from April)."
 }

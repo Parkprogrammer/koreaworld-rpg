@@ -26,7 +26,7 @@ const none = monthOf({ uuid: 'e3', age: 70, occupation: '은퇴', household_type
 assert.equal(none.ei, 0, 'no job');
 // 8월 월급날(2026-08-25 화)을 지나는 정산에 들어감
 const s = settleWallet(old, 5e5, 48, Date.UTC(2026, 7, 26, 3));
-assert.ok(s.pay === 1 && s.ye >= aug.ei + aug.rt, JSON.stringify(s)); // 8월 월급날엔 주민세(rt, 음수)도 함께
+assert.ok(s.pay === 1 && s.ye >= aug.ei + aug.rt + aug.hi, JSON.stringify(s)); // 8월 월급날엔 주민세(rt, 음수)도 함께
 // 폰, 화면, 영어
 assert.ok(fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8').includes('(mo.ei || 0)'));
 assert.ok(fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8').includes('T.bodyEi'));
@@ -36,6 +36,6 @@ console.log('eitc ok', aug.ei);
 // 폰 월급 문자: 월급 밖 몫(연말정산, 명절 상여, 근로장려금)은 한 줄씩 따로
 {
   const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), P = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
-  assert.match(ph, /for \(const \[k, t\] of \[\['ye', 'payYe'\], \['hb', mo\.hbKind === '설날' \? 'payHbSeol' : 'payHbChu'\], \['ei', 'payEi'\], \['pt', 'payPt'\], \['rt', 'payRt'\], \['ca', 'payCa'\]\]\) if \(mo\[k\]\) msg\(T\.payFrom/);
-  for (const k of ['payYe', 'payYeOut', 'payHbSeol', 'payHbChu', 'payEi']) assert.ok(en[P.t[k]], k);
+  assert.match(ph, /for \(const \[k, t\] of \[\['ye', 'payYe'\], \['hi', 'payHi'\], \['hb', mo\.hbKind === '설날' \? 'payHbSeol' : 'payHbChu'\], \['ei', 'payEi'\], \['pt', 'payPt'\], \['rt', 'payRt'\], \['ca', 'payCa'\]\]\) if \(mo\[k\]\) msg\(T\.payFrom/);
+  for (const k of ['payYe', 'payYeOut', 'payHi', 'payHiOut', 'payHbSeol', 'payHbChu', 'payEi']) assert.ok(en[P.t[k]], k);
 }

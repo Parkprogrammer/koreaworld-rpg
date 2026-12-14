@@ -26,8 +26,8 @@ const mo = monthOf(n, Date.UTC(2026, 8, 10, 3));
 assert.ok(mo.hb > 0 && mo.hbKind === '추석', JSON.stringify({ hb: mo.hb, k: mo.hbKind }));
 assert.equal(monthOf(n, Date.UTC(2026, 9, 10, 3)).hb, 0);
 const a = settleWallet(n, 1e6, 48, Date.UTC(2026, 8, 24, 3)), b = settleWallet(n, 1e6, 48, Date.UTC(2026, 9, 24, 3));
-assert.ok(a.pay === 1 && a.ye === mo.hb, 'settle ' + JSON.stringify(a));
-assert.ok(b.pay === 1 && b.ye === 0, 'settle oct ' + JSON.stringify(b));
+assert.ok(a.pay === 1 && a.ye === mo.hb + mo.hi, 'settle ' + JSON.stringify(a));
+assert.ok(b.pay === 1 && b.ye === monthOf(n, Date.UTC(2026, 9, 24, 3)).hi, 'settle oct ' + JSON.stringify(b));
 // 화면, 폰, 영어
 const ui = fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8'), ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
 assert.ok(ui.includes('T.bodyHbSeol') && ph.includes('(mo.hb || 0)'));
