@@ -23,16 +23,16 @@ export function climateMode(t = Date.now(), tNorm = 10) {
 }
 // 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 0.5 cm 쌓이고(약한 눈, 추정),
 //   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
-let csK = -1, csV = null;
-export function climGround(t = Date.now(), tempAt = () => 10) {
-  const k = Math.floor(t / 36e5); if (k === csK && csV) return csV;
+let csK = '', csV = null;
+export function climGround(t = Date.now(), tempAt = () => 10, tag = '') {
+  const k = Math.floor(t / 36e5), ck = k + ':' + tag; if (ck === csK && csV) return csV;
   let cm = 0, dryH = null;
   for (let i = 71; i >= 0; i--) {
     const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T);
     if (m === 'snow') cm += .5; else if (T > 0) cm = Math.max(0, cm - .1 * T);
     if (m === 'rain') dryH = 0; else if (dryH != null) dryH++;
   }
-  csK = k; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
+  csK = ck; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
 }
 export default function make(__lib) {
 const { THREE, SEOUL_ORIGIN } = __lib;
@@ -247,7 +247,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
     climOn = climM !== null && mode === climM && !liveData.live;
-    const cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, curOrigin.lat)) : null;
+    const cLa = Math.round((focusPos ? llOf(focusPos)[0] : curOrigin.lat) * 2) / 2, cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, cLa), cLa) : null; /* 그 자리 위도(0.5도 칸)의 평년 기온으로 */
     const sd = cg ? cg.cm / 100 : liveData.snowDepthM;
     snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
     // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
