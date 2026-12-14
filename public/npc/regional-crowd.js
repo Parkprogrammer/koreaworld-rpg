@@ -723,10 +723,12 @@ export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
 // 날씨: 서울교통공사 2025년 승차 분석(2026-06 보도) 비 오는 날(하루 10 mm 이상) 평일 -3.5%, 주말 -5.6%; 폭염(6~9월 최고 33도 이상)
 // 평일 -3.5%, 주말 -5.4%. 비는 날씨 모드 rain, 폭염은 실황 기온에서 그날 최고를 어림(일교차 반폭 4.2도, weather.js DIURNAL과 같음, 추정).
 // 서울 자료를 지방 도시철도에 그대로 씀(추정)
-export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33 };
+// 눈: 서울 대중교통 카드 자료(2016~17) 폭설 날 대중교통 이용 평상시보다 약 9.9% 늘어남(차를 두고 나옴, 대한토목학회논문집 39(6) 2019). 날씨 모드 snow면
+//   평일, 주말 같은 값(추정). 한파는 그 연구에서 유의하지 않아 넣지 않음
+export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33, snow: [1.099, 1.099] };
 export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wkEnd ? 1 : 0, L = W?.liveData;
-  let f = W?.mode === 'rain' ? METRO_WX.rain[i] : 1;
+  let f = W?.mode === 'rain' ? METRO_WX.rain[i] : W?.mode === 'snow' ? METRO_WX.snow[i] : 1;
   if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) {
     const hi = L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI);
     if (hi >= METRO_WX.hot) f *= METRO_WX.heat[i];
