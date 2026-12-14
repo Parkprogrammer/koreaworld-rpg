@@ -25,3 +25,7 @@ assert.match(npc, /c\.hill \|\| c\.wall \|\| !\(c\.beach \|\| c\.sand\) \? 1 : s
   globalThis.__game = { weekday: 6 }; assert.equal(M.hillSeason(37.57, true, at('2026-11-08')), 1); globalThis.__game = {}; }
 assert.match(npc, /c\.hill \? \(promM\.HILL_K \|\| 1\) \* hz : c\.wall \? \(promM\.WALL_K \|\| 1\) \* hz : 1/);
 console.log('[PASS] beach season: busiest in August, quiet sand in winter, neutral in fixed-weekday checks');
+// 산길 철(hillSeason)도 경도를 주면 벚꽃 지역 차: 강릉(평년 개화 4/4)은 서울보다 먼저 만개 철
+{ const R = await import('../public/npc/regional-crowd.js'); let gn = null, se = null;
+  for (let d = 85; d < 120 && (gn == null || se == null); d++) { const t = Date.UTC(2027, 0, d, 3); if (gn == null && R.hillSeason(37.75, true, t, 128.89) > 1) gn = d; if (se == null && R.hillSeason(37.57, true, t, 126.97) > 1) se = d; }
+  assert.ok(gn < se, 'gangneung ' + gn + ' seoul ' + se); assert.match((await import('node:fs')).readFileSync('public/npc/npc.js', 'utf8'), /promM\.hillSeason\(cLat, wkEnd, Date\.now\(\), cLon\)/); console.log('hill season lon OK', gn, se); }
