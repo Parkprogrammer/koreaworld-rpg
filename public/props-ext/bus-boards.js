@@ -10,6 +10,7 @@ const rc = r => /^(9\d{3}|M|P)/.test(r) ? [1, .3, .22] : /^N/.test(r) ? [.5, .8,
 
 export function createBusBoards({ atlas, line, legendMesh }, scene) {
   let J = null, asked = 0, T = {}, TT = new Map(), lp = null, api = null, mesh = null, key = '', host = null, t0 = 0;
+  let pending = 0, disposed = false, lastX = Infinity, lastZ = Infinity;
   const uv = [0, 0, 0, 0];
   const clear = () => { mesh?.removeFromParent(); mesh?.geometry.dispose(); mesh = null; };
   const near = (x, z) => {
@@ -22,19 +23,38 @@ export function createBusBoards({ atlas, line, legendMesh }, scene) {
     return best;
   };
   // update는 소품을 다시 놓을 때만 불리므로 데이터가 오면 마지막 자리로 한 번 더 부른다
-  const again = () => { key = ''; t0 = 0; if (lp) api.update(lp[0], lp[1]); };
+  const track = (response, apply) => {
+    pending++;
+    response.then(r => r.json()).then(data => {
+      if (disposed) return;
+      apply(data);
+      key = null; t0 = -Infinity;
+      if (lp) api.update(lp[0], lp[1]);
+    }, () => {}).finally(() => pending--);
+  };
   return api = {
+    get busy() { return pending > 0; },
     update(px, pz) {
+      if (disposed) return;
       lp = [px, pz];
-      const now = performance.now(); if (now - t0 < 700) return; t0 = now;
       host ||= scene.getObjectByName('bus-stops');
-      if (!host?.count) return;
-      if (!asked) { asked = 1; fetch(new URL('data/bus-boards.json', document.baseURI)).then(r => r.json()).then(j => { J = j; again(); }, () => {}); }
+      if (!host?.count) { key = null; lastX = Infinity; clear(); return; }
+      // A distant teleport replaces every shelter, even within the normal refresh interval.
+      const now = performance.now();
+      if (now - t0 < 700 && Math.hypot(px - lastX, pz - lastZ) < 220) return;
+      t0 = now; lastX = px; lastZ = pz;
+      if (!asked) {
+        asked = 1;
+        track(fetch(new URL('data/bus-boards.json', document.baseURI)), j => { J = j; });
+      }
       if (!J) return;
       // 4 km 타일 중 근처(3x3)만 받고, 멀어진 타일은 버린다
       const gx = Math.floor(px / 4000), gz = Math.floor(pz / 4000), want = new Set();
       for (let i = 0; i < (J.s || []).length; i += 2) if (Math.abs(J.s[i] - gx) <= 1 && Math.abs(J.s[i + 1] - gz) <= 1) want.add(J.s[i] + '_' + J.s[i + 1]);
-      for (const k of want) if (!TT.has(k)) { TT.set(k, null); fetch(new URL(`busb/b_${k}.json`, document.baseURI)).then(r => r.json()).then(o => { TT.set(k, o); Object.assign(T, o); again(); }, () => {}); }
+      for (const k of want) if (!TT.has(k)) {
+        TT.set(k, null);
+        track(fetch(new URL(`busb/b_${k}.json`, document.baseURI)), o => { TT.set(k, o); Object.assign(T, o); });
+      }
       for (const [k, o] of TT) if (!want.has(k) && o) { TT.delete(k); for (const c in o) delete T[c]; }
       const e = host.instanceMatrix.array, ids = [];
       for (let i = 0; i < host.count; i++) if ((e[i * 16 + 12] - px) ** 2 + (e[i * 16 + 14] - pz) ** 2 < 48400) ids.push(i);
@@ -69,6 +89,6 @@ export function createBusBoards({ atlas, line, legendMesh }, scene) {
       mesh.geometry.attributes.color.array.set(C.slice(0, P.length));
       scene.add(mesh);
     },
-    dispose() { clear(); J = null; },
+    dispose() { disposed = true; clear(); J = null; },
   };
 }
