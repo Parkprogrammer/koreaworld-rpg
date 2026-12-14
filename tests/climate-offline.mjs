@@ -21,7 +21,7 @@ assert.ok(Math.abs(n / yrs - want) < 12, `rain days a year ${n / yrs} vs ${want}
   const cold = climGround(after, () => -5); assert.ok(Math.abs(cold.cm - .5 * L) < .51 + .5 * 24 * 3, 'snow piles up ' + cold.cm); assert.ok(cold.cm > 0, 'this block piles snow ' + cold.cm + ' ' + L); /* 세기는 날마다 흔들리고 관측소 눈 깊이 배율(SNOW_K)이 곱해짐 */
   const warm = climGround(after + 36e5 * 2, () => 8); assert.notEqual(climGround(after + 36e5 * 2, () => -9, 'north').cm, warm.cm, 'cache keyed by place'); assert.ok(warm.cm < cold.cm, 'melts when warm'); assert.ok(warm.dryH >= 2 && warm.dryH <= 4, 'dry hours ' + warm.dryH); }
 const src = fs.readFileSync('public/app-ext/weather.js', 'utf8');
-assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\) \+ climAnom\(\), climDays\(p\[0\], p\[1\]\)\)/);
+assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /D = climDays\(p\[0\], p\[1\]\), want = climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\) \+ climAnom\(\), D\)/);
 assert.match(src, /finally\(\(\) => \{ liveBusy = false; climTick\(p\); \}\)/); assert.match(src, /if \(liveData\.live\) \{ climM = null; return; \}/); assert.match(src, /climM === null \? mode === 'clear' : mode === climM/);
 // 6) 지역 표: 가까운 관측소(제주시, 광주, 부산, 강릉, 대구, 서울); 같은 날 해시라 대구에 비 오는 1월 날은 서울도 비; 제주 1월 비 날이 서울보다 많음
 { const at = (la, lo) => CLIM_ST.find(c => c[3] === climDays(la, lo))[0];
@@ -184,3 +184,11 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   const v = d => monthAt(monthNodes(RH_MONTH), Date.UTC(2027, 6, d, 3)); assert.ok(Math.abs(monthAt(monthNodes(RH_MONTH), Date.UTC(2027, 5, 30, 14, 59)) - monthAt(monthNodes(RH_MONTH), Date.UTC(2027, 5, 30, 15, 1))) < 2);
   let s = 0; for (let d = 1; d <= 31; d++) s += v(d); assert.ok(Math.abs(s / 31 - RH_MONTH[6]) < .5, 'july rh ' + s / 31);
   const w1 = climWind(Date.UTC(2027, 7, 31, 14, 59), 12).s, w2 = climWind(Date.UTC(2027, 7, 31, 15, 1), 12).s; assert.ok(Math.abs(w1 - w2) <= .1, 'wind ' + w1 + ' ' + w2); console.log('smooth rh wind OK'); }
+// 30) 평년 안개(climFog, FOG_DAYS 대전): 한 해 안개 날 12~20일(평년 15.9), 4시 전과 10시 뒤에는 없음, 안개 시각 climateMode는 haze(비 덩어리면 비), 곳마다 다른 날
+{ const { climFog, FOG_DAYS } = await import('../public/app-ext/weather.js'); const SD = climDays(37.57, 126.98), BD = climDays(35.10, 129.03); let days = 0, late = 0, same = 0, bd = 0;
+  for (let d = 0; d < 365 * 4; d++) { const t0 = Date.UTC(2027, 0, 1, -9) + d * 864e5, f = climFog(t0 + 6 * 36e5, SD), g = climFog(t0 + 6 * 36e5, BD); days += f; bd += g; same += f && g;
+    if (climFog(t0 + 3 * 36e5, SD) || climFog(t0 + 10.5 * 36e5, SD)) late++;
+    if (f) { const mo = climateMode(t0 + 6 * 36e5, 10, SD); assert.ok(mo === 'haze' || mo === 'rain' || mo === 'snow', mo); } }
+  const want = FOG_DAYS.reduce((a, b) => a + b, 0); assert.ok(Math.abs(days / 4 - want) < 4, 'fog days ' + days / 4); assert.equal(late, 0); assert.ok(same < days / 2, 'same days ' + same);
+  const W = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(W, /climFog\(Date\.now\(\), D\); \/\* 평년 안개/); assert.match(W, /setWeather\(want, true, false, fg\)/);
+  assert.match(fs.readFileSync('public/traffic-ext/ferries.js', 'utf8'), /W\?\.climOn && !!W\.foggy/); console.log('clim fog OK', days / 4, bd / 4); }

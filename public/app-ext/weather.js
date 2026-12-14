@@ -40,6 +40,14 @@ export const TEMP_ST = [
 // 봄 황사 평년 날수(1991~2020, 대전 관측 기준 충남권: 3월 2.1, 4월 2.4, 5월 1.4일, 기상청 대전지방기상청 2026 봄철 전망). 다른 달과
 //   다른 지역도 이 표(추정). 황사 날은 비가 오지 않는 동안 하루 종일 누런 박무(haze, 날짜 해시라 전국 같은 날)
 export const DUST_DAYS = [0, 0, 2.1, 2.4, 1.4, 0, 0, 0, 0, 0, 0, 0];
+// 평년 안개 날수(1991~2020, 대전 133 지점 월별, 기상청 대전지방기상청 신기후평년값 보고서; 한 해 15.9일). 다른 지역도 이 표(추정).
+//   안개 날은 새벽에 끼어 해 뜬 뒤 걷히는 복사 안개로 봄: 4시부터 8~10시까지(추정). 날짜와 관측소 해시라 곳마다 다른 날. 비 오는 동안은 비
+export const FOG_DAYS = [1.4, 1.6, 1.1, .6, .8, .7, .4, .7, 1.6, 2.7, 2.5, 1.8];
+export function climFog(t = Date.now(), DAYS = RAIN_DAYS) {
+  const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), m = k.getUTCMonth(), h = k.getUTCHours() + k.getUTCMinutes() / 60, p = FOG_DAYS[m] / new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const key = (CLIM_ST.find(c => c[3] === DAYS)?.[0] || 'x') + y + '-' + (m + 1) + '-' + k.getUTCDate();
+  if (h < 4 || (fnv('fg' + key) % 10000) / 10000 >= p) return false; return h < 8 + (fnv('fe' + key) % 3);
+}
 export function climDust(t = Date.now()) {
   const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), m = k.getUTCMonth(), p = DUST_DAYS[m] / new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   return p > 0 && (fnv('cd' + y + '-' + (m + 1) + '-' + k.getUTCDate()) % 10000) / 10000 < p;
@@ -86,7 +94,7 @@ export function wetAt(t = Date.now(), DAYS = RAIN_DAYS) { const h = ((t + 9 * 36
 export function climateMode(t = Date.now(), tNorm = 10, DAYS = RAIN_DAYS) {
   const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1];
   const wet = wetAt(t, DAYS);
-  return wet ? (tNorm < snowT(DAYS) ? 'snow' : 'rain') : tNorm < flurryT(DAYS) && on(flurryBlock(t, DAYS), h) ? 'snow' : climDust(t) ? 'haze' : 'clear';
+  return wet ? (tNorm < snowT(DAYS) ? 'snow' : 'rain') : tNorm < flurryT(DAYS) && on(flurryBlock(t, DAYS), h) ? 'snow' : climDust(t) || climFog(t, DAYS) ? 'haze' : 'clear'; /* 안개도 haze(짙은 안개 표시는 climTick이 climFog로) */
 }
 // 평년 날씨 구름(%): 비, 눈 덩어리 3시간 앞부터 짙어지고(40 -> 95%) 그친 뒤 2시간 동안 걷힘(90 -> 40%). 그 밖은 null(맑음). 모양은 추정
 export function climCloud(t = Date.now(), DAYS = RAIN_DAYS) {
@@ -436,8 +444,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let climM = null, climOn = false, hereLL = [NaN, NaN], hereY = NaN; /* hereY: 플레이어 높이(m, 100 m 단위).  hereLL: 마지막 update의 플레이어 위도, 경도 */ /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
-    const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0], 1, p[1], hereY) + climAnom(), climDays(p[0], p[1])); /* 눈, 비 가름도 그날 치우침(climAnom)을 더한 기온으로 */
-    if (climM === null ? mode === 'clear' : mode === climM) { if (want !== mode) setWeather(want, true, false); climM = want; }
+    const D = climDays(p[0], p[1]), want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0], 1, p[1], hereY) + climAnom(), D); /* 눈, 비 가름도 그날 치우침(climAnom)을 더한 기온으로 */
+    const fg = want === 'haze' && !climDust() && climFog(Date.now(), D); /* 평년 안개: 짙은 안개로 */
+    if (climM === null ? mode === 'clear' : mode === climM) { if (want !== mode || (want === 'haze' && foggy !== fg)) setWeather(want, true, false, fg); climM = want; }
   }
   if (liveOn) liveTick(null, true);
 
