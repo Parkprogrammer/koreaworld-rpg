@@ -6,7 +6,7 @@ import { wetSpeed } from '../public/traffic-ext/regional.js';
 assert.equal(wetSpeed('rain'), 0.8); assert.equal(wetSpeed('snow'), 0.8);
 for (const m of ['clear', 'haze', 'wind', undefined]) assert.equal(wetSpeed(m), 1, String(m));
 const src = fs.readFileSync('src/traffic/index.js', 'utf8');
-assert.match(src, /wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, W\?\.liveOn \? W\.liveData : null\) : 1;/);
+assert.match(src, /wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, W\?\.climRoad \|\| \(W\?\.liveOn \? W\.liveData : null\)\) : 1;/);
 // 50/100: 실황 가시거리 100 m 이내(안개, 폭우, 폭설) 또는 눈 20 mm 이상 쌓임. 실황 아닌 날씨(권능으로 바꾼 하늘)에는 안 씀
 assert.equal(wetSpeed('haze', { visM: 80 }), 0.5); assert.equal(wetSpeed('rain', { visM: 60, snowDepthM: null }), 0.5);
 assert.equal(wetSpeed('haze', { visM: 900 }), 1); assert.equal(wetSpeed('rain', { visM: 3000 }), 0.8);
