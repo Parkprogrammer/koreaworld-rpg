@@ -70,6 +70,56 @@ near.dispose(); queue.shift()(); await Promise.resolve();
 assert.equal(disposed, 3); assert.equal(scene.children.length, 0);
 console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces.size, 'face combinations, same-frame swap and disposal');
 
+// Move away before the module arrives. The next citizen should be ready
+// to build immediately, without the network-error retry delay.
+{
+  const built = [], drawn = [];
+  let ready;
+  const mgr = { makeDouble(profile) {
+    built.push(profile);
+    return { obj:new THREE.Group(), step(dt,speed,clip,a) { drawn.push(a._idx); }, dispose() {} };
+  } };
+  globalThis.__game = { ensureAvatar: () => new Promise(resolve => { ready = resolve; }) };
+  const fast = createNearAvatars({ scene, THREE, slots:new Map([['person',{m:{setMatrixAt(){}}}]]) });
+  const actors = [7,6,5,4,3,2,2,1,19,20].map((x,i) => ({
+    x,z:0,_gy:1,yaw:0,arch:'person',_idx:i,npc:citizens[i],avatar:citizenAvatar(citizens[i]),
+  }));
+  actors[7] = { ...actors[7], npc:actors[4].npc, avatar:actors[4].avatar };
+  fast.step(.016,actors,0,0);
+  fast.step(.016,actors,100,0);
+  ready(mgr); await Promise.resolve();
+  assert.equal(fast.built,0);
+  assert.equal(built.length,0);
+  let needed, failLoad;
+  globalThis.__game.avatar = { makeDouble(profile, { stillNeeded }) {
+    needed = stillNeeded;
+    return new Promise((resolve, reject) => { failLoad = reject; });
+  } };
+  fast.step(.016,actors,0,0);
+  fast.hideAll();
+  assert.equal(needed(),false);
+  failLoad(new Error('previous location')); await Promise.resolve();
+  assert.equal(fast.built,0);
+  globalThis.__game.avatar = mgr;
+  const frame = async (selected,low) => {
+    drawn.length = 0;
+    fast.step(.016,actors,0,0,selected,low);
+    await Promise.resolve();
+  };
+  for (let i = 0; i < 7; i++) await frame();
+  assert.deepEqual(drawn,[7,5,6,3,2,1], 'stable ties, one detailed model per UUID');
+  await frame(actors[8].npc.uuid);
+  await frame(actors[8].npc.uuid);
+  assert.deepEqual(drawn,[8,7,5,6,3,2]);
+  await frame(null,true);
+  assert.deepEqual(drawn,[7]);
+  assert.equal(fast.count,1);
+  assert.equal(built.length,7);
+  fast.hideAll();
+  assert.equal(fast.count,0);
+  fast.dispose();
+}
+
 // Use the actual avatar manager and all nine sets of GLBs. Only DOM, file loading and GPU rendering are stubbed.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGeo, getSh, lruG } from '../src/streamer.js';
@@ -77,8 +127,10 @@ const element = () => ({ style: {}, classList: { toggle() {} }, querySelector: e
 globalThis.document = { getElementById: element, body: element(), head: element(), createElement: element };
 const read = p => fs.readFileSync(new URL('../public/' + p, import.meta.url));
 globalThis.fetch = async p => new Response(read(p));
+let loads = 0;
 class FileLoader extends GLTFLoader {
   async loadAsync(p) {
+    loads++;
     const b = read(p);
     return this.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.length), '');
   }
@@ -90,6 +142,19 @@ AV.setAvatarUi(ui);
 const skins = { casual: new THREE.Group() }, mgr = AV.createAvatarManager({ st: {}, skins });
 assert.ok(await mgr.ensureReady());
 const defaultProfile = mgr.profile;
+// A new body needs fresh GLBs. Lose the slot during that load, then
+// return to the same citizen and reuse every downloaded part.
+{
+  const other = citizenAvatar(citizens[0],defaultProfile.body === 'm' ? 'kr-office-f' : 'kr-office-m');
+  const before = loads;
+  const cancelled = await mgr.makeDouble(other, { stillNeeded:() => loads === before });
+  assert.ok(loads > before);
+  assert.equal(cancelled,null);
+  const cached = loads;
+  const back = await mgr.makeDouble(other);
+  assert.equal(loads,cached);
+  back.dispose();
+}
 const boneScale = root => root.getObjectByName('Head').scale.toArray();
 assert.deepEqual(boneScale(skins.casual.children.at(-1)), [1, 1, 1]);
 for (const hs of [-2, 0, 2]) {
