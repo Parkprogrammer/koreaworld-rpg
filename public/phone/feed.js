@@ -135,7 +135,7 @@ export async function create(G) {
       for (let i = 0; i < Math.min(2, ks.length); i++) { const k = ks[i], j = b - i * 7, c = cs[hs('z' + j + k) % cs.length]; out.push({ id: 'z' + k + j, c, sit: sitOf(c), at: Math.min(now - 2e4, j * SLOT + hs('zt' + j) % SLOT), t: fill(pick(Z[k], 'z' + k + j), vars(c)), tag: '' }); } }
     // 2) 오늘의 도시 소식에 대한 시민 글
     for (const e of (G.news?.active || []).filter(e => e?.n && !e.minor).slice(0, 3)) {
-      const c = cs[hs('n' + e.id) % cs.length], pool = J.n[e.k] || J.n.def;
+      const c = cs[hs('n' + e.id) % cs.length], pool = J.n[e.fk] || J.n[e.k] || J.n.def;
       if (!pool?.length) continue;
       out.push({ id: 'n' + e.id, c, sit: sitOf(c), at: Math.min(now - 6e4, e.s || now - 6e5), t: fill(pick(pool, e.id), { ...vars(c), e: e.n }), tag: e.n });
     }
