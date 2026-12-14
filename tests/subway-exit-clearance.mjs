@@ -47,7 +47,7 @@ console.log('main exits',system.stations.length,'moved',moved.length,'max',Math.
 // The actual Near worker includes class 5 roads absent from the overview.
 const chunkOf = await createRealChunkReader();
 // Hapjeong checks the opposite case. There the original exit sits in a building.
-for (const name of ['시청','화랑대','서울대입구','합정']) {
+for (const name of ['시청','화랑대','서울대입구','합정','혜화','도봉산','불암산']) {
   const s = system.stations.find(a=>a.name===name);
   const x = s._rx, z = s._rz;
   const segs = [];
@@ -66,7 +66,15 @@ for (const name of ['시청','화랑대','서울대입구','합정']) {
   system.refreshHeights();
   assert.ok(s._cs);
   console.log(name, Math.hypot(x-s.exitX,z-s.exitZ));
-  if (name === '화랑대') assert.equal(Math.hypot(x-s.exitX,z-s.exitZ), 0, name);
+  if (name === '화랑대' || name === '혜화') assert.equal(Math.hypot(x-s.exitX,z-s.exitZ), 0, name);
+  if (name === '혜화') {
+    for (const ref of ['3','4']) {
+      const [lat,lon] = s.exits.find(e => e[3] === ref);
+      const ex = (lon-origin.lon)*origin.kx, ez = (origin.lat-lat)*origin.kz;
+      for (const blocks of streamer.collider.byChunk.values()) for (const block of blocks)
+        for (const b of quadsOf(block)) assert.ok(!pip(ex,ez,b.pts), name+' '+ref+' blocked by building');
+    }
+  }
   for(const blocks of streamer.collider.byChunk.values()) for(const block of blocks) for(const b of quadsOf(block)) {
     for(const [u,v] of [[s.exitX,s.exitZ],[s.totemX,s.totemZ],[s.spawnX,s.spawnZ]]) assert.ok(!pip(u,v,b.pts), name+" inside building");
   }

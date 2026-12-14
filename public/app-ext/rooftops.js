@@ -270,9 +270,12 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         // frame (dtSum only resets on a rebuild, so it stayed past 0.75 between rebuilds; perf check 1212: about 5 % of the world step).
         // A change is seen within 0.75 s; a rebuild for new chunks or a move counts first, so lastA is current
         let av = lastA; avT += sdt;
-        const mv = Mhypot(p.x - lastX, p.z - lastZ) > 140;
-        if (dtSum > .75 && (avT > .75 || c != lastC || mv)) { avT = 0; let sgN = 0; for (const g of streamer.root?.children || []) for (const o of g.children) o.userData.spots && sgN++; av = sgN * 7 + (scene.getObjectByName('bus-stops')?.count || 0) + (scene.getObjectByName('seoul-metro-network') ? 1000 : 0); }
-        if (dtSum > .75 && (c != lastC || av != lastA || mv)) {
+        const moved = Mhypot(p.x - lastX, p.z - lastZ), mv = moved > 140;
+        // A teleport changes both visible props and their collision grid.
+        // Start the destination batch now, but let an active batch finish.
+        const due = dtSum > .75 || (moved > 550 && !gen);
+        if (due && (avT > .75 || c != lastC || mv)) { avT = 0; let sgN = 0; for (const g of streamer.root?.children || []) for (const o of g.children) o.userData.spots && sgN++; av = sgN * 7 + (scene.getObjectByName('bus-stops')?.count || 0) + (scene.getObjectByName('seoul-metro-network') ? 1000 : 0); }
+        if (due && (c != lastC || av != lastA || mv)) {
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
         uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
