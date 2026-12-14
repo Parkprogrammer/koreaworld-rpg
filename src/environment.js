@@ -103,7 +103,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 오늘 날짜와 플레이어 위치의 실제 해 방향 (src/sun-pos.js). 위치를 모르면 프리셋 값
     let ll = null; try { ll = here?.(); } catch { /* 아직 위치 없음 */ }
     // 밤에는 오늘 20:12의 달(src/sun-pos.js nightMoon): 떠 있으면 달빛이 그 방향에서, 밝기는 달의 밝은 비율 따라(그믐 0.4, 보름 1)
-    const rs = ll && presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
+    const gh0 = globalThis.__game?.clockH?.(), dr0 = driftRange(p0), rs = ll && (dr0 && gh0 >= 0 ? daySun(ll[0], ll[1], Date.now(), gh0, dr0[0], dr0[1]) : presetSun(p0.id, ll[0], ll[1], Date.now(), 90 - p0.phi)), mn = ll && p0.id === 'night' ? nightMoon(ll[0], ll[1], Date.now(), globalThis.__game?.clockH?.()) : null;
     const p = rs ? { ...p0, phi: rs.phi, theta: rs.theta } : mn ? { ...p0, lightPhi: mn.lightPhi ?? p0.lightPhi, lightTheta: mn.theta ?? p0.theta, moonK: mn.k } : p0;
     sunAt = { lat: ll?.[0], lon: ll?.[1], day: Math.floor((Date.now() + 9 * 36e5) / 864e5), real: !!(rs || mn), alt: rs?.alt, az: rs?.az, moon: mn };
     sunDir.setFromSphericalCoords(1, d2r(p.phi), d2r(p.theta));
@@ -131,7 +131,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     // 낮 그림자 대비: 하늘광,환경광이 햇빛의 절반 가까이라 건물 그림자가 거의 안 보였다(그늘/양지 선형 휘도 약 0.65).
     // 해가 높을 때(고도 15~40도 이상)만 주변광을 줄이고 햇빛,노출을 올려 맑은 날 서울처럼 그늘이 또렷하게(약 0.35).
     // 아침,노을은 해가 낮아 길 전체가 그늘이라 그대로 둔다(줄이면 거리가 검게 가라앉음).
-    const dk = (1 - (p.nightFactor || 0)) * Math.min(1, Math.max(0, (90 - (p.lightPhi ?? p.phi) - 15) / 25));
+    const dk = dkOf(p); dkNow = dk;
     // 반대로 낮은 해의 아침엔 길이 통째로 그늘이라 하늘 채움광을 1.6배로(그늘진 아스팔트가 검갈색으로 가라앉지 않게). 노을,밤 제외.
     const nf = p.nightFactor || 0, lk = nf < .3 ? 1 + .6 * (1 - dk) : nf < .6 ? 1.35 : 1; // 노을(nightFactor .3~.6): 그늘진 거리가 검갈색으로 가라앉아 1.35배
     hemi.intensity *= (1 - .45 * dk) * lk; scene.environmentIntensity *= (1 - .45 * dk) * lk;
@@ -164,7 +164,11 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   // 낮(정오 프리셋) 동안 3초마다 게임 시각의 실제 해로 방향만 옮김(src/sun-pos.js daySun): 오전엔 남동, 오후엔 남서에서 비추고 그림자가 돈다.
   //   0.3도 넘게 바뀔 때만 고치고, 빛 세기와 반사(환경맵)는 프리셋 값 그대로(다시 굽지 않음)
-  let driftT = 0;
+  let driftT = 0, dkNow = 0;
+  // 게임 시각 따라 해를 옮기는 프리셋과 고도 묶음: 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지
+  const driftRange = p => ({ noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (p?.phi ?? 82)] })[p?.id];
+  // 그림자 대비(해 고도 15~40도에서 0~1, 밤 0)
+  const dkOf = p => (1 - (p.nightFactor || 0)) * Math.min(1, Math.max(0, (90 - (p.lightPhi ?? p.phi) - 15) / 25));
   function sunDrift(dt) {
     if ((driftT += dt) < 3) return; driftT = 0;
     // 밤: 게임 시각의 달(nightMoon h). 뜨고 지는 때만 프리셋을 다시 깔고(밝기가 바뀜), 떠 있는 동안은 달빛 방향만 옮김
@@ -175,11 +179,13 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); }
       return;
     }
-    const DR = { noon: [15, 90], morning: [8, 35], sunset: [2, 90 - (TOD_PRESETS[todIndex]?.phi ?? 82)] }[curP?.id]; /* 아침은 presetSun과 같은 8~35도, 노을은 프리셋 고도(골든아워 8도)에서 2도까지 해가 내려감 */
+    const DR = driftRange(TOD_PRESETS[todIndex]?.id === curP?.id ? TOD_PRESETS[todIndex] : null);
     if (disposed || !DR || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
     const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh, DR[0], DR[1]); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
+    // 해 고도가 바뀌어 그림자 대비가 0.1 넘게 달라지면(겨울 오후 해가 낮아짐) 프리셋을 그 시각 해로 다시 깔아 빛 세기도 맞춤(가끔, 환경맵도 다시 구움)
+    if (Math.abs(dkOf({ ...curP, phi: s.phi }) - dkNow) > .1) { applyTod(todIndex); return; }
     sunDir.setFromSphericalCoords(1, d2r(s.phi), d2r(s.theta));
     sky.material.uniforms.sunPosition.value.copy(sunDir); envSky.material.uniforms.sunPosition.value.copy(sunDir);
   }
