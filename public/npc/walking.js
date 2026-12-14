@@ -200,6 +200,20 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   let familiar = false, waitUntil = 0, ease = 0;
   let actor, metres = 0, cover = 0, lastStep = 0, nextInvite = 0;
   const canopy = {};
+  // Count only consecutive visible walking frames. A passing glimpse must
+  // not spend a one-time invitation, even when the player later reloads.
+  let invited = null, reader = null, readTime = 0, lastRead = -1;
+  function readOffer(a, now, dt) {
+    if (a !== reader || Math.abs(now - lastRead - dt) > 1e-5) readTime = 0;
+    reader = a;
+    lastRead = now;
+    readTime += dt;
+    if (readTime < .45 || (a.rainHeard & a.rainBit)) return false;
+    invited = a;
+    a.strollUntil = now + 6;
+    a.rainHeard |= a.rainBit;
+    return true;
+  }
   function reset() {
     if (actor) actor.sharedCanopy = null;
     actor = null; asked = waited = familiar = false; metres = cover = ease = 0;
@@ -209,6 +223,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   function changeBody(nearby) {
     reset();
     nextInvite = 0;
+    invited = reader = null;
     for (const a of nearby) {
       a.strollUntil = a.rainBit = a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;
@@ -299,10 +314,16 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
       return 'invite';
     }
   }
-  function partner(nearest, people) {
+  function partner(nearest, people, now) {
+    if (dry) {
+      if (cover && people.includes(actor)) return actor;
+      // A closer passer-by can still be the talk target.
+      if (!(invited?.strollUntil > now) || !people.includes(invited)) invited = null;
+      return invited;
+    }
     return (cover || asked && lastStep < waitUntil) && people.includes(actor) ? actor : nearest;
   }
-  return { step, pace, place, reset, changeBody, partner, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
+  return { step, pace, place, reset, changeBody, partner, readOffer, get pending() { return invited || actor; }, get waited() { return waited; }, get actor() { return actor; }, get cover() { return cover; } };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,

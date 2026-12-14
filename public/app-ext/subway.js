@@ -55,7 +55,7 @@ function makeBadgeTex() {
   return cTex(cv);
 }
 
-function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
+function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerrainPair, mapRoads = null, mapW = null, streamer = null, onTeleport, onToast, stationsRaw = [] }) {
   let O = origin || SEOUL_ORIGIN;
   const SUB = getSh().ui.sub, SI = SUB.id, M = META, { geo: MG, sh: SH, banner: MB } = M, hAt = (x, z, fb = 0) => (heightAt ? heightAt(x, z) : fb);
   const root = Object.assign(new THREE.Group(), { name: SI[13] }); scene.add(root);
@@ -151,11 +151,11 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     const probes = yaw => M.rPts.map(([a,b,p]) => [Ms(yaw)*a+Mc(yaw)*b,Mc(yaw)*a-Ms(yaw)*b,p]);
     const fixed = mapped && probes(mapped[2]);
     const bld = [];
-    const clr = ([cx, cz, yaw]) => {
+    const clr = ([cx, cz, yaw], useLaneWidth = false) => {
       const dx = Ms(yaw), dz = Mc(yaw), rx = dz, rz = -dx, tx = cx - dx * 3.8, tz = cz - dz * 3.8;
       const rP = fixed || probes(yaw);
       for (const s of roads) for (const [px,pz,pad] of rP)
-        if (segProj(cx+px,cz+pz,s.ax,s.az,s.bx,s.bz)[3] < (s.w * .5 + pad) ** 2) return false;
+        if (segProj(cx+px,cz+pz,s.ax,s.az,s.bx,s.bz)[3] < ((useLaneWidth ? s.laneW || s.w : s.w) * .5 + pad) ** 2) return false;
       if (!bld.length) return true;
       const bP = M.bPts.map(([a, b]) => [cx + dx * a + rx * b, cz + dz * a + rz * b]);
       for (const b of bld) {
@@ -186,6 +186,10 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
           const p = [x + r * Mc(angle), z + r * Ms(angle), mapped[2]];
           if (clr(p)) return setEx(st, ...p);
         }
+        // Prefer the conservative map width near the entrance. Before moving across a
+        // street, recheck the original point with traffic's one-way widths. Near
+        // worker segments keep their own widths and buildings still veto this retry.
+        if (r === 6 && mapW && clr(mapped, true)) return setEx(st, ...mapped);
       }
       // A failed refinement must not put the exit back in a mapped road.
       if (!useC) setEx(st, ...mapped);
@@ -202,7 +206,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     const bY = near[0] ? Mat(near[0].dx, near[0].dz) : 0;
     for (let r = 8; r <= 48; r += 4) for (let a = 0; a < 16; a++) cands.push(fcC(st, st.x + Mc(a * PI / 8) * r, st.z + Ms(a * PI / 8) * r, bY));
     cands.sort((a, b) => Mh(a[0] - st.x, a[1] - st.z) - Mh(b[0] - st.x, b[1] - st.z));
-    setEx(st, ...(cands.find(clr) || cands[0] || [st.x + 5, st.z + 3, 0]));
+    setEx(st, ...(cands.find(p => clr(p)) || cands[0] || [st.x + 5, st.z + 3, 0]));
   }
   // 추가 출구는 플레이어 900 m 안의 것만 인스턴스 앞쪽 칸에 모아 그린다(전 역 약 1천 개, 멀리 있는 것은 그리지 않음)
   let xN = [], xP = null, SL = stations, XB = NS;
@@ -243,14 +247,14 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
       s._exit = s.exits?.length ? exXZ(s.exits[0]) : null;
       s._rx = s._exit?.[0] ?? s.x; s._rz = s._exit?.[1] ?? s.z;
     }
-    for (const r of mapRoads || []) {
-      const c = r[0], w = r[1]; if (c > 4 || c === 8 || r.length < 6) continue;
+    for (let j = 0; j < (mapRoads?.length || 0); j++) {
+      const r = mapRoads[j], c = r[0], w = r[1]; if (c > 4 || c === 8 || r.length < 6) continue;
       let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
       for (let i = 2; i + 1 < r.length; i += 2) { x0 = Mn(x0, r[i]); x1 = Mx(x1, r[i]); z0 = Mn(z0, r[i + 1]); z1 = Mx(z1, r[i + 1]); }
       for (const s of stations) if (s._rx >= x0 - 105 && s._rx <= x1 + 105 && s._rz >= z0 - 105 && s._rz <= z1 + 105)
         for (let i = 2; i + 3 < r.length; i += 2) {
           const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3];
-          if (Mn(ax, bx) <= s._rx + 95 && Mx(ax, bx) >= s._rx - 95 && Mn(az, bz) <= s._rz + 95 && Mx(az, bz) >= s._rz - 95) s._ns.push({ c, w, ax, az, bx, bz });
+          if (Mn(ax, bx) <= s._rx + 95 && Mx(ax, bx) >= s._rx - 95 && Mn(az, bz) <= s._rz + 95 && Mx(az, bz) >= s._rz - 95) s._ns.push({ c, w, ax, az, bx, bz, laneW: mapW?.[j] });
         }
     }
     for (const s of stations) { snapSt(s, 0); s.y = hAt(s.exitX, s.exitZ); s.totemY = hAt(s.totemX, s.totemZ, s.y); upInst(s); }

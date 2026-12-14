@@ -189,11 +189,33 @@ for (const hz of [15,30,60,120]) {
   const {a,p,pair,walk} = street(hz,undefined,()=>true,true);
   p.x = .9;
   a.rainBit = OTHER_STREET;
-  a.strollUntil = 6;
+  const passer = {x:p.x, z:p.z+.77}, people = [passer,a];
+  const dt = 1/hz;
+  let now = -1;
+  for (let i = 0; i < Math.floor(.3*hz); i++)
+    assert.equal(pair.readOffer(a,now+=dt,dt),false);
+  assert.equal(pair.partner(passer,people,now),null);
+  assert.ok(!a.rainHeard);
+  now += .1;
+  let reads = 0;
+  for (let i = 0; i < Math.ceil(.6*hz); i++) {
+    if (pair.readOffer(a,now+=dt,dt)) reads++;
+    if (i < .35*hz) assert.ok(!a.rainHeard);
+  }
+  assert.equal(reads,1);
+  assert.equal(pair.partner(passer,people,now),a);
   assert.deepEqual(walk(4,1.65),['stroll']);
   assert.ok(Math.abs(p.x-a.x)<.72 && !a.sharedCanopy);
   assert.deepEqual(walk(3,1.65),[]);
   pair.reset();
   assert.deepEqual(walk(4,1.65),[]);
+}
+for (const reason of ['despawn','switch','timeout']) {
+  const {a,pair} = street(30,undefined,()=>true,true);
+  a.rainBit = 4;
+  for (let i=1;i<=16;i++) pair.readOffer(a,i/30,1/30);
+  assert.equal(pair.partner(null,[a],1),a);
+  if (reason === 'switch') pair.changeBody([a]);
+  assert.equal(pair.partner(null,reason === 'despawn' ? [] : [a],reason === 'timeout' ? 7 : 1),null);
 }
 console.log('[PASS] Shared umbrella and dry return walk, 15/30/60/120 Hz');

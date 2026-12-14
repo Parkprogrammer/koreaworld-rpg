@@ -9,7 +9,7 @@ import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import make from '../public/app-ext/subway.js';
 
 const json = file => JSON.parse(fs.readFileSync('public/' + file));
-const { origin, mapRoads } = json('chunks/manifest.json');
+const { origin, mapRoads, mapW } = json('chunks/manifest.json');
 const stationsRaw = json('data/subway-stations.json');
 const M = json('data/subway-meta.json');
 const mkEl = () => ({style:{}, querySelector:mkEl, appendChild(){}, remove(){}});
@@ -20,24 +20,24 @@ const metro = make({THREE,mergeGeometries,SEOUL_ORIGIN:origin,pip,quadsOf,fmt,se
 await metro.loadSubwayMeta();
 const scene = new THREE.Scene(), streamer = {};
 const original = JSON.stringify(stationsRaw);
-const system = metro.createSubwaySystem({scene,stationsRaw,origin,mapRoads,streamer});
+const system = metro.createSubwaySystem({scene,stationsRaw,origin,mapRoads,mapW,streamer});
 const moved = [], bad = [];
 for (const s of system.stations) {
   const ex = s.exits?.[0];
   if (!ex) continue;
   const d = Math.hypot(s.exitX-(ex[1]-origin.lon)*origin.kx,s.exitZ+(ex[0]-origin.lat)*origin.kz);
-  assert.ok(Number.isFinite(d) && d<=24.001, s.name);
-  assert.ok(s.name === '화랑대' || d <= 6, s.name);
+  assert.ok(Number.isFinite(d) && d <= 6, s.name);
+  if (s.name === '화랑대') assert.equal(d, 0, s.name);
   assert.equal(s.exitYaw, ex[2]*Math.PI/180);
   for(const [x,z,f] of [[s.totemX,s.totemZ,3.8],[s.spawnX,s.spawnZ,3.2]]) {
     assert.ok(Math.hypot(x-s.exitX+Math.sin(s.exitYaw)*f,z-s.exitZ+Math.cos(s.exitYaw)*f)<1e-7);
   }
   if(d>.01) moved.push([s.name,d]);
-  for (const r of mapRoads) if (r[0]<=4) for (let i=2;i+3<r.length;i+=2) {
+  for (const [j,r] of mapRoads.entries()) if (r[0]<=4) for (let i=2;i+3<r.length;i+=2) {
     const ax=r[i],az=r[i+1],bx=r[i+2],bz=r[i+3];
     if (Math.min(ax,bx)>s.exitX+60||Math.max(ax,bx)<s.exitX-60||Math.min(az,bz)>s.exitZ+60||Math.max(az,bz)<s.exitZ-60) continue;
     for (const [x,z,pad] of [[s.exitX,s.exitZ,1.8],[s.totemX,s.totemZ,1.5],[s.spawnX,s.spawnZ,.5]]) {
-      if(Math.sqrt(segProj(x,z,ax,az,bx,bz)[3])<r[1]/2+pad) bad.push(s.name);
+      if(Math.sqrt(segProj(x,z,ax,az,bx,bz)[3])<(mapW[j] || r[1])/2+pad) bad.push(s.name);
     }
   }
 }
@@ -46,7 +46,8 @@ assert.equal(JSON.stringify(stationsRaw),original);
 console.log('main exits',system.stations.length,'moved',moved.length,'max',Math.max(...moved.map(r=>r[1])));
 // The actual Near worker includes class 5 roads absent from the overview.
 const chunkOf = await createRealChunkReader();
-for (const name of ['시청','화랑대','서울대입구']) {
+// Hapjeong checks the opposite case. There the original exit sits in a building.
+for (const name of ['시청','화랑대','서울대입구','합정']) {
   const s = system.stations.find(a=>a.name===name);
   const x = s._rx, z = s._rz;
   const segs = [];
@@ -65,7 +66,8 @@ for (const name of ['시청','화랑대','서울대입구']) {
   system.refreshHeights();
   assert.ok(s._cs);
   console.log(name, Math.hypot(x-s.exitX,z-s.exitZ));
-  if (s.exitX !== x || s.exitZ !== z) for(const blocks of streamer.collider.byChunk.values()) for(const block of blocks) for(const b of quadsOf(block)) {
+  if (name === '화랑대') assert.equal(Math.hypot(x-s.exitX,z-s.exitZ), 0, name);
+  for(const blocks of streamer.collider.byChunk.values()) for(const block of blocks) for(const b of quadsOf(block)) {
     for(const [u,v] of [[s.exitX,s.exitZ],[s.totemX,s.totemZ],[s.spawnX,s.spawnZ]]) assert.ok(!pip(u,v,b.pts), name+" inside building");
   }
   for(const g of segs) for(const [a,b,p] of [[s.exitX,s.exitZ,1.8],[s.totemX,s.totemZ,1.5],[s.spawnX,s.spawnZ,.5]])
