@@ -59,12 +59,14 @@ for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t
 console.log('news-live-wind OK');
 // 10. 첫눈: 실황 눈이 그 겨울 그 시도에서 처음 온 날만 (sv.fs), 많은 눈은 그대로
 { const t = find('wxFirst'); assert.ok(t && en[t[1]] && en[t[2]], 'wxFirst en'); assert.match(t[1], /지금 \{s\}/);
-  assert.ok(src.includes("if (k === 'wxSnow' && live && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0];"));
+  assert.ok(src.includes("if (k === 'wxSnow' && (live || W?.climOn) && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0];"));
   assert.ok(src.includes("if (sv.fs[sk] === K.key) k = 'wxFirst';")); assert.ok(src.includes('!/^wx(Rain|Snow|First)/.test(k)'));
   console.log('news first snow ok'); }
 // 11. 첫 영하: 다른 날씨 글이 없는 실황 아침에 그 겨울 그 시도 처음 0도 아래
 { const t = find('wxFirstIce'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.match(t[2], /\{c\}도/);
-  assert.ok(src.includes("if (!k && live && c != null && c < 0 && h >= 5 && h < 10 && T.wxFirstIce) { const sk = 'ice:'")); console.log('news first ice ok'); }
+  assert.ok(src.includes("if (!k && (live ? c != null && c < 0 : W?.climOn && L.tempC < 0) && h >= 5 && h < 10 && T.wxFirstIce) {"));
+  /* 평년 날씨(climOn)에서도 첫 영하, 첫눈: 첫 영하는 숫자 없는 G 글 */ const g = find('wxFirstIceG'); assert.ok(g && en[g[1]] && en[g[2]]); assert.doesNotMatch(g.join(' '), /\{c\}/); assert.match(g[2], /추정/);
+  assert.ok(src.includes("if (k === 'wxSnow' && (live || W?.climOn) && T.wxFirst) {")); console.log('news first ice ok'); }
 // 풍랑(실황 파고 3 m 넘음): 강풍 다음 차례
 { const t = find('wxSea'); assert.ok(t && en[t[1]] && en[t[2]], 'wxSea en'); assert.doesNotMatch(t.join(' '), /한강/);
   assert.equal(fmt(t[1], { s: '제주', g: '3.6' }), '풍랑 주의, 지금 제주 앞바다 물결 3.6 m');
