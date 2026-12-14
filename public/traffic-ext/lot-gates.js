@@ -268,13 +268,22 @@ export function createLotGates(data, opts = {}) {
     if (lineLots().map(L => L.id).join(',') !== lineKey) buildLines();
     return out;
   }
-  // a traffic car's footprint (ctx.cars: [{ x, z, yaw, len, wid }])
-  const carFoot = c => { const fx = Msin(c.yaw), fz = Mcos(c.yaw), hl = c.len / 2, hw = c.wid / 2; return [[hl, hw], [hl, -hw], [-hl, -hw], [-hl, hw]].map(([l, w]) => [c.x + fx * l + fz * w, c.z + fz * l - fx * w]); };
+  // Sweep the front edge forward for crossing traffic, keeping the rear where it is.
+  const carFoot = (c, ahead) => {
+    const fx = Msin(c.yaw), fz = Mcos(c.yaw), hl = c.len / 2, hw = c.wid / 2;
+    return [[hl + ahead, hw], [hl + ahead, -hw], [-hl, -hw], [-hl, hw]].map(([l, w]) => [c.x + fx * l + fz * w, c.z + fz * l - fx * w]);
+  };
   // the front of a's way over d m touches a traffic car (0.4 m clearance)
   function trafficAhead(a, d, ctx) {
     const C = ctx.cars?.(a.x, a.z, d + 12) || []; if (!C.length) return false;
     const F = []; for (let t = a.s + 1; t <= Mmin(a.L, a.s + d); t += 1.5) F.push(foot(poseAt(a.way, t), a.j));
-    return C.some(c => { const Q = carFoot(c); return F.some(P => sat(P, Q, -0.4)); });
+    return C.some(c => {
+      // At a junction, start braking before the crossing car reaches the kerb lane.
+      // Estimate up to 1.35 s of travel, capped at 16 m to avoid blocking on distant traffic.
+      const ahead = Math.abs(Msin(c.yaw - a.yaw)) > 0.4 ? Mmin(16, (c.speed || 0) * 1.35) : 0;
+      const Q = carFoot(c, ahead);
+      return F.some(P => sat(P, Q, -0.4));
+    });
   }
   // the lane where a departure joins is clear: no traffic car in that lane (within LANE_LAT of the lane line through the join pose
   // way.join, heading the same way) from GAP_BACK m behind the join point to 8 m ahead of it. [BLDG-A] V59 (gpu-a shots-1213-p 2: gateWaits 577, held 812 frames in
