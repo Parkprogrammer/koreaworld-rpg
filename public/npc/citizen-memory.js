@@ -51,6 +51,22 @@ export function pendingNewsReply(p, place, at) {
     at - r.hold.at >= 60000 && at < r.until);
 }
 
+// Offer only the story that was discussed in this district. A later
+// headline must not inherit permission for an earlier one.
+export function privateStory(p,place,at,allowedOnly = false) {
+  if (!place || !p?.news?.length) return;
+  let candidate;
+  for (const r of p.news) {
+    const h = r.hold;
+    if (!h?.reported || h.place !== place || r.hops >= MAX_HOPS || at >= r.until ||
+        at < (h.changedAt ?? h.at + 60000)) continue;
+    // An outstanding grant must always be available for cancellation.
+    if (h.one === 'allowed') return r;
+    if (!allowedOnly && (!h.one || h.one === 'cancelled')) candidate = r;
+  }
+  return candidate;
+}
+
 function restoreNews(r) {
   const {text,origin,hops,until,at,from,via,path} = r;
   const out = {text,origin,hops,until,at};
@@ -62,6 +78,13 @@ function restoreNews(r) {
   const h = r.hold;
   if (valid(h?.place) && Number.isSafeInteger(h.at) && h.at >= at && h.at < until)
     out.hold = {place:brief(h.place),at:h.at,reported:h.reported === true};
+  if (out.hold?.reported) {
+    if (Number.isSafeInteger(h.changedAt) && h.changedAt >= h.at + 60000 && h.changedAt < until)
+      out.hold.changedAt = h.changedAt;
+    // Unknown or malformed permissions stay closed. Older saves have no grant.
+    if (h.one) out.hold.one = out.hold.changedAt && ['allowed','cancelled','sent'].includes(h.one)
+      ? h.one : 'received';
+  }
   return out;
 }
 
@@ -151,11 +174,19 @@ export function citizenMemory(snapshot, changed = () => {}) {
     const p = people.get(id);
     if (type === 'rumour') {
       if (!valid(place) || !Number.isSafeInteger(at) || at < p?.last) return null;
+      if (action === 'allowOne' || action === 'cancelOne') {
+        const r = privateStory(p,place,at);
+        if (!r || r.origin !== origin || r.at !== received || (r.hold.one && at <= r.hold.changedAt) ||
+            (action === 'cancelOne') !== (r.hold.one === 'allowed')) return null;
+        const hold = {...r.hold,one:action === 'allowOne' ? 'allowed' : 'cancelled',changedAt:at};
+        save(id,{news:p.news.map(n => n === r ? {...n,hold} : n)});
+        return hold;
+      }
       const report = action === 'report';
       if (!report && action !== 'hold') return null;
       const r = report ? pendingNewsReply(p,place,at) : heard(id,at);
       if (!r?.hops || r.origin !== origin || r.at !== received || (!report && r.hold)) return null;
-      const hold = report ? {...r.hold,reported:true} : {place:brief(place),at,reported:false};
+      const hold = report ? {...r.hold,reported:true,changedAt:at} : {place:brief(place),at,reported:false};
       save(id,{news:p.news.map(n => n === r ? {...n,hold} : n)});
       return hold;
     }
@@ -285,18 +316,24 @@ export function citizenMemory(snapshot, changed = () => {}) {
       save(to,{ tip });
       return tip;
     }
-    let r;
+    let r, confidential;
     if (type === 'seed') {
       text = brief(text).trim();
       if (!text || heard(id,at,text)) return null;
       r = { text, origin:id, hops:0, until:at+TTL, at };
-    } else if (type === 'share') {
+    } else if (type === 'share' || type === 'confide') {
       if (!valid(to) || id === to) return null;
-      const src = heard(id,at,text);
-      if (!src || src.hold || src.hops >= MAX_HOPS || src.origin === to ||
+      if (type === 'confide') {
+        confidential = privateStory(p,place,at,true);
+        if (!confidential || !closeTie(tie) || !Number.isSafeInteger(at) ||
+            confidential.origin !== origin || confidential.at !== received) return null;
+      }
+      const src = confidential || heard(id,at,text);
+      if (!src || (!confidential && src.hold) || src.hops >= MAX_HOPS || src.origin === to ||
           src.path?.includes(to) || heard(to,at,src.text)) return null;
       r = {text:src.text,origin:src.origin,until:src.until,from:id,via:brief(name),at,
         hops:src.hops+1,path:[...(src.path || []),id]};
+      if (confidential) r.hold = {place,at,reported:true,one:'received'};
       if (closeTie(tie)) r.tie = tie;
       id = to;
     } else return null;
@@ -309,6 +346,12 @@ export function citizenMemory(snapshot, changed = () => {}) {
       previous.splice(free,1);
     }
     if (type === 'seed') latest = r;
+    // Spend a grant only after checking the listener's capacity and path.
+    // Retain the sender first so a full journal cannot evict the promise.
+    if (confidential) {
+      const hold = {...confidential.hold,one:'sent',changedAt:at};
+      retain({...p,news:p.news.map(n => n === confidential ? {...n,hold} : n)});
+    }
     previous.push(r);
     save(id,{news:previous});
     return r;
@@ -428,6 +471,22 @@ export function exchangeNews(memory, a, b, at) {
     if (r) return {speaker,listener,r};
   }
   return null;
+}
+
+// Called only for a real encounter. No extra pairing pass, public line or feed entry.
+export function confideOnce(memory,a,b,place,at) {
+  if (!place || !(a.npc?.age >= 19 && b.npc?.age >= 19) || !canStop(a) || !canStop(b) ||
+      !sameLevel(a,b) || !((a.x-b.x)**2 + (a.z-b.z)**2 < 4.5**2)) return;
+  for (const speaker of [a.npc,b.npc]) {
+    const story = privateStory(memory.recall(speaker.uuid),place,at,true);
+    if (!story) continue;
+    const listener = speaker === a.npc ? b.npc : a.npc;
+    const tie = introductionTie(speaker,listener);
+    if (!closeTie(tie)) continue;
+    const sent = memory.apply({type:'confide',id:speaker.uuid,to:listener.uuid,name:speaker.displayName,
+      tie,at,place,origin:story.origin,received:story.at});
+    if (sent) return sent;
+  }
 }
 
 // Called only for an established conversation in the player's current district.

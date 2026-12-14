@@ -3,10 +3,21 @@ import { reunion, sawGreeting, pendingNewsReply } from './citizen-memory.js';
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
   if (!news) return '';
+  if (news.hold?.one === 'received')
+    return `${news.via} 씨가 “${news.text}” 얘기를 저한테만 귀띔해 주셨어요. 저도 더 옮기지 않을게요.`;
+  if (news.hold?.one === 'sent')
+    return `“${news.text}” 얘기는 약속대로 딱 한 사람에게만 전했어요. 누구인지는 비밀이에요.`;
   return news.hops
     ? `${news.via} 씨한테 들었어요. “${news.text}”라는 얘기요.`
     : `제가 처음 꺼낸 얘기예요. “${news.text}” 말이에요.`;
 }
+export function discretionChoice(news) {
+  if (news.hold.one === 'allowed') return {news,rumour:'cancelOne',
+    label:`“${news.text}” 전달 취소`,line:'아직 전하지 않았어요. 다시 우리끼리만 알고 있어요.'};
+  return {news,rumour:'allowOne',label:`“${news.text}” 한 분에게만`,
+    line:'이 동네에서 믿는 사람을 만나면 딱 한 분께만 귀띔할게요. 그분도 비밀을 지켜 주실 거예요.'};
+}
+
 const ask = '이 소문, 믿으세요?', hold = '아직은 옮기지 말아 주세요';
 const discuss = [ask,hold], asked = [ask];
 export function rumourReplies(news, near) {
@@ -28,6 +39,8 @@ export function rumourTurn(text, news, near) {
     return {line:opinion(news)};
   if (t !== hold && t !== "please don't pass it on yet") return;
   if (!near) return {line:'가까이 오시면 조용히 얘기해요.'};
+  if (news.hold?.one === 'allowed') return discretionChoice(news);
+  if (news.hold?.one === 'sent' || news.hold?.one === 'received') return {line:memoryLine(news)};
   if (news.hold) return {line:'네, 그 얘기는 아직 저만 알고 있을게요.'};
   return {rumour:'hold',news,line:`그러죠. “${news.text}” 얘기는 더 옮기지 않을게요.`};
 }
@@ -126,7 +139,12 @@ export function streetPromise(q, activity) {
 export function promiseTurn(text, greeting, person, at, place, near, activity) {
   if (greeting && near && sawGreeting(person,place,at))
     return {witness:true,line:'두 분이 반갑게 인사하시는 걸 봤어요. 저까지 덩달아 힘이 나더라고요!'};
-  if (!person?.visits) return;
+  if (!person?.visits) {
+    const secret = greeting && near && person?.news?.findLast(r => r.hold?.one === 'received' &&
+      r.hold.place === place && r.at <= at && at < r.until);
+    if (secret) return {line:memoryLine(secret)};
+    return;
+  }
   const q = person.promise, state = promiseState(q,at);
   const local = near && q?.place === place;
   if (greeting) {

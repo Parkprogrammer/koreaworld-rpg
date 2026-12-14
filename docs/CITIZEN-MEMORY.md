@@ -10,9 +10,13 @@ Give a citizen a topic, let them meet someone and ask each "Who told you?" The o
 
 “아직은 옮기지 말아 주세요”를 누르면 그 시민은 이 이야기를 더 전하지 않습니다. 다른 사람에게 이미 퍼진 이야기는 계속 돌 수 있습니다. 마지막 대화에서 1분 이상 지난 뒤 같은 구에서 다시 만나면 부탁을 지켰다고 한 번 말합니다. 조용한 손인사를 정했다면 그 약속을 먼저 지킵니다.
 
+그 시민이 약속을 지켰다고 말한 뒤에는 소식 제목 옆의 “한 분에게만”을 고를 수 있어요. 같은 구에서 그 시민이 믿는 성인 가족, 친구, 동료와 가까이서 대화할 때 그중 한 명만 들을 수 있습니다. 전하기 전에는 “전달 취소”로 마음을 바꿀 수 있어요. 전해 들은 사람은 더 옮기지 않습니다. 어느 쪽과도 대화창에서 소문의 출처를 확인할 수 있어요. 원래 소식의 전달 횟수와 만료 시각은 그대로입니다.
+
 Within 4.5 m of an adult who heard a rumour, choose “Do you believe this rumor?” Their answer reflects the source and how far the story travelled. For chance encounters, hearing a story from family, a friend or a colleague adds 10 percentage points to the chance of retelling it. Each extra intermediary subtracts 10 points. These are gameplay estimates. The game does not verify the story.
 
 Choose “Please don't pass it on yet” to stop this neighbour from repeating the story. Others who already know it may still talk. Meet again in the same district at least a minute after your last conversation to hear how they kept their word. A quiet greeting takes priority.
+
+After they tell you they kept their word, choose “Tell one person” beside the story. A nearby conversation in the same district can pass it to one trusted adult family member, friend or colleague. Choose “Keep it between us” before then to cancel. The listener keeps it in confidence. Ask either person about the rumour in chat. The original expiry and three-hop limit still apply.
 
 ## 좋은 인상이 퍼지는 순간 / A local introduction
 
@@ -108,6 +112,11 @@ Before accepting a promise event, the server should verify proximity, the citize
 | notice | id, at, place | Acknowledge the first street greeting without counting a chat |
 | seed | id, at, text | Introduce a public story |
 | share | id, to, at, name, tie, text (optional) | Relay a known story with the immediate source and their relationship to the listener |
-| rumour | id, at, place, origin, received, action | Use the original speaker ID and receipt time to hold one story or report the promise once on reunion |
+| rumour | id, at, place, origin, received, action | Bind hold, report, allowOne or cancelOne to a specific story |
+| confide | id, to, name, tie, at, place, origin, received | Spend a grant only after the listener accepts the story. Resolve the text from the sender's existing entry |
 
-검사 / Test with `node tests/citizen-memory.mjs`.
+한 사람에게 전할 때는 서버가 실제로 대화하는 성인 두 사람의 관계와 거리(4.5m 미만), 높이, 구역을 확인해야 합니다. 전달은 두 사람의 기억에 함께 기록하며 공개 대화 목록에는 내용을 넣지 않습니다.
+
+For a confidential delivery, verify the adults' relationship, active conversation, district, distance under 4.5 m and ground level on the server. Save both records together and keep the contents out of the public feed.
+
+검사 / Test with `node tests/citizen-memory.mjs` and `node tests/citizen-drawer.mjs`.
