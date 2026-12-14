@@ -10,8 +10,9 @@
 //   비구름이 전국에 함께 지나가는 날이 많다(겨울 서해안 광주, 제주는 눈비 날이 서울의 1.5~2배, 대구 부산은 적음). 가장 가까운 관측소로 나눈 것은 추정
 export const RAIN_DAYS = [6.1, 5.8, 7.0, 8.4, 8.6, 9.9, 16.3, 14.7, 9.1, 6.1, 8.8, 7.8];
 // 평년 비 세기(mm/h, 추정): 서울 1991~2020 월 강수량(영문 위키 기후표, 기상청)을 그달 강수일수(RAIN_DAYS)와 덩어리 평균 7.5시간으로 나눠
-//   비 오는 시간 평균 세기(서울 1월 0.4, 7월 3.4 mm/h)로 보고, 날마다 해시로 로그 정규(RAIN_DAY_SD, 평균 1) 흔듦: 장마철 큰비와 겨울 이슬비. 지역은 가까운 관측소(CLIM_ST 다섯째, climMm)의 강수량과 강수일수
-export const RAIN_MM = [16.8, 28.2, 36.9, 72.9, 103.6, 129.5, 414.4, 348.2, 141.5, 52.2, 51.1, 22.6], RAIN_DAY_SD = .8;
+//   비 오는 시간 평균 세기(서울 1월 0.4, 7월 3.4 mm/h)로 보고, 날마다 해시로 로그 정규(RAIN_DAY_SD 1.2, 평균 1) 흔듦: 장마철 큰비와 겨울 이슬비. 1.2는 하루 100 mm 넘는 호우일이 기상청 신평년(서울 1.9,
+//   부산 2.2, 강릉 1.5, 대구 0.7일; 2021-03-25 보도자료)과 비슷하게 나오는 값(모형 추정, 0.8이면 서울 0.6일). 지역은 가까운 관측소(CLIM_ST 다섯째, climMm)의 강수량과 강수일수
+export const RAIN_MM = [16.8, 28.2, 36.9, 72.9, 103.6, 129.5, 414.4, 348.2, 141.5, 52.2, 51.1, 22.6], RAIN_DAY_SD = 1.2;
 export function climRainMm(t = Date.now(), DAYS = RAIN_DAYS, MM = RAIN_MM) { const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('rm' + k.toISOString().slice(0, 10) + j); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return Math.round(MM[m] / DAYS[m] / 7.5 * Math.exp(RAIN_DAY_SD * 2 * z - RAIN_DAY_SD * RAIN_DAY_SD / 2) * 10) / 10; }
 // 평년 날씨 뇌우(추정): 6~9월 평년 비 세기가 THUNDER_MM mm/h 이상인 날(여름 소나기성 큰비)은 번개. 서울 7월 비 오는 날의 약 13%
 export const THUNDER_MM = 6;
