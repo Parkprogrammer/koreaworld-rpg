@@ -135,3 +135,4 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const g = s => kv(s).filter(e => e.k === 'foot'); assert.equal(g('2027-06-09T12:00').length, 0, '평일'); assert.equal(g('2027-12-11T12:00').length, 0, '시즌 밖');
   let n = 0; for (const d of ['2027-04-03', '2027-04-04', '2027-04-10', '2027-04-11', '2027-04-17', '2027-04-18']) n += g(d + 'T12:00').length; assert.ok(n >= 8 && n <= 35, 'april weekend matches ' + n);
   for (const e of g('2027-07-10T12:00')) assert.equal((e.s - Date.parse('2027-07-10T00:00+09:00')) / 36e5, 17.5); console.log('football news OK', n); }
+{ const PF = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')), EN = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['ball', 'foot']) { assert.ok(PF.n[k]?.length >= 3, k); for (const x of PF.n[k]) assert.ok(EN[x], x); } console.log('sports feed OK'); }
