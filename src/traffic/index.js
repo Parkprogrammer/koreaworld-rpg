@@ -1,6 +1,7 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
 import roundabouts from './roundabouts.json' with { type: 'json' };
 import { busDisplay } from './bus-display.js';
+import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors } from './bus-call.js';
 import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
 import { finishCar } from '../fleet/exterior.js';
@@ -1625,6 +1626,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const rightBend = (e, n) => e.ow && (n.ow || n.sep) && e.w >= 10 && n.w >= 10 &&
     (n.ow ? e.w === n.w : Mabs(e.w - n.w) <= 1.5) && !e.ring && !n.ring && nodes[e.v][3].length === 1 &&
     e.dx1 * n.dx0 + e.dz1 * n.dz0 > -.25 && e.dx1 * n.dz0 - e.dz1 * n.dx0 > .45;
+  const usesKerbLane = ag => ag.isBus || ag.kind === 'truck' || ag.fz || ag.kind === 'delivery';
   function pickLane(ag, e, keep, from = ag.edge) {
     const n = laneCount(e);
     if (n === 1) return 0;
@@ -1633,7 +1635,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (ag.pursuit || ag.sr) return 0;
     if (keep && (ag.turn === 1 && wideLeft(from, e) || ag.turn === 2 && rightBend(from, e))) return Mmin(n - 1, ag.lane);
     if (keep && ag.turn) return ag.turn === 2 ? n - 1 : 0;
-    if (ag.isBus || ag.kind === 'truck' || ag.fz || ag.kind === 'delivery') return n - 1;
+    if (usesKerbLane(ag)) return n - 1;
     if (keep) return Mmin(n - 1, ag.lane);
     return Mmin(n - 1, Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.id) * n));
   }
@@ -1655,6 +1657,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   };
   const congestion = (ag, e) => e.jw && jamL && !ag.pursuit && !ag.sr ? e.jw * jamL : 0;
   function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null) {
+    if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; }
     dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; perfN.spawns++;
     _jamF = ag.jrF; ag.jrF = 0;
     // [BLDG-A] V53 evening parcel rounds near Busan and Daegu homes: most box vans and 1 t trucks start on a residential street (zone 'home')
@@ -1709,7 +1712,16 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (jq) {
       const tailOf = (E, ln) => { let t = (E.el >= 0 ? Mmax(0, E.L - stopRem(E) - ag.len * 0.5 - 0.5) : E.jr ? E.L - RX.RAMP_STOP - ag.len * 0.5 : E.L - 1) + ag.len * 0.5 + 1.6 - RX.JAM_GAP; for (const o of agents) if (o !== ag && o.active && o.edge === E && o.lane === ln) t = Mmin(t, o.motion[0] - o.len * 0.5); return t - 1.6 + RX.JAM_GAP - ag.len * 0.5; };
       let s0 = tailOf(e, ag.lane);
-      if (e.jb) { const n = laneCount(e); s0 = -Infinity; for (let ln = Mmax(0, n - 2); ln < n; ln++) { const t = tailOf(e, ln); if (t > s0 + 0.5) { s0 = t; ag.lane = ln; } } }
+      // Keep the lane picked for kerbside service. A shorter line one lane in
+      // would put the driver in the middle of a queue before a service stop.
+      if (e.jb && !usesKerbLane(ag)) {
+        const n = laneCount(e);
+        s0 = -Infinity;
+        for (let ln = Mmax(0, n - 2); ln < n; ln++) {
+          const t = tailOf(e, ln);
+          if (t > s0 + 0.5) { s0 = t; ag.lane = ln; }
+        }
+      }
       const up = e.jup;
       if (s0 <= ag.len && up && !up.dead && !up.rw && !e.rw) { const ln = Mmin(ag.lane, laneCount(up) - 1), t = tailOf(up, ln); if (t > ag.len && ok2(up, px, pz)) { qe = up; s0 = t; ag.lane = ln; ag.edge = up; ag.lo = NaN; } }
       if (s0 > ag.len) { m[0] = s0; m[1] = 0; } else if (tries) return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
@@ -2172,7 +2184,21 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     let best = null, bd = maxDist;
     for (const ag of agents) if (ag.active && ag.isBus) {
       const d = Mhypot(ag.motion[4] - pos.x, ag.motion[6] - pos.z);
-      if (d < bd) { bd = d; best = { agent: ag, dist: d, lineNo: ag.lineNo, lineName: ag.lineName, showNo: shNo(ag), showName: shName(ag), headwayMin: ag.headwayMin }; }
+      const held = ag.waitUntil > simTime && ag.motion[2] > 0 && d < WAVE_RADIUS && d < maxDist;
+      if (held || d < bd) { bd = d; best = { agent: ag, dist: d, lineNo: ag.lineNo, lineName: ag.lineName, showNo: shNo(ag), showName: shName(ag), headwayMin: ag.headwayMin }; }
+      if (held) break;
+    }
+    if (best && !ridingAgent && canWaveToBus(st, best.agent, simTime)) {
+      // The phone card can still be open when a vehicle departs or is recycled.
+      const bus = best.agent, at = bus.doorAt;
+      best.wave = () => {
+        if (ridingAgent || bus.doorAt !== at || !waveToBus(st, bus, simTime)) {
+          onToast?.('지금은 손을 들 수 없어요. 버스 위치를 다시 확인하세요.');
+          return;
+        }
+        globalThis.__game?.avatar?.wave?.();
+        onToast?.(fmt('🚌 {no}번 기사님이 기다려요. 가까이 가서 탑승하세요.', { no: shNo(bus) }));
+      };
     }
     return best;
   }
@@ -2188,9 +2214,15 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       return false;
     }
     if (forceOff || st.mode !== 'walk') return false;
-    const hit = nearestBus(st.pos, 16);
-    if (!hit) { const far = nearestBus(st.pos, 600); onToast?.(far ? fmt(T.near, { no: far.showNo, name: far.showName, dist: Mround(far.dist), hw: far.headwayMin }) : T.none); return false; }
-    ridingAgent = hit.agent; ridingAgent.kro = ridingAgent.edge?.kr ? krR[ridingAgent.krt] || null : null; onRideChange?.(true); onToast?.(fmt(T.board, { no: shNo(ridingAgent), name: shName(ridingAgent) }));
+    const hit = nearestBus(st.pos, 600);
+    if (!hit || hit.dist >= BOARD_RADIUS) {
+      if (hit?.wave) hit.wave();
+      else onToast?.(hit ? fmt(T.near, { no: hit.showNo, name: hit.showName, dist: Mround(hit.dist), hw: hit.headwayMin }) : T.none);
+      return false;
+    }
+    ridingAgent = hit.agent;
+    if (ridingAgent.waitUntil) ridingAgent.waitUntil = -1;
+    ridingAgent.kro = ridingAgent.edge?.kr ? krR[ridingAgent.krt] || null : null; onRideChange?.(true); onToast?.(fmt(T.board, { no: shNo(ridingAgent), name: shName(ridingAgent) }));
     return true;
   }
 
@@ -2470,7 +2502,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
     if (sS > 0 && m[3] <= 0) {
       const s = sS - m[0];
-      if (s >= 0 && s < 18) { if (s < 1.8) { m[2] = e.kr && RX ? (ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3; m[3] = e.kr ? m[2] + 4 : 28; m[1] = sp = 0; if (ag === ridingAgent) onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) })); } else sp = Mmin(sp, Mmax(2.5, s * 0.6)); }
+      if (s >= 0 && s < 18) { if (s < 1.8) { if (ag.isBus) ag.doorAt = simTime; m[2] = e.kr && RX ? (ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3; m[3] = e.kr ? m[2] + 4 : 28; m[1] = sp = 0; if (ag === ridingAgent) onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) })); } else sp = Mmin(sp, Mmax(2.5, s * 0.6)); }
     }
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
@@ -3090,7 +3122,12 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       }
       if (!ag.active || !ag.edge) continue;
       m[3] = Mmax(0, m[3] - dt);
-      if (m[2] > 0) { m[2] = Mmax(0, m[2] - dt); m[1] = 0; if (!m[2]) ag.sig = 0; writeInstanceMatrix(ag); }
+      if (m[2] > 0) {
+        if (ag.isBus) stepBusDoors(ag, dt, simTime);
+        else m[2] = Mmax(0, m[2] - dt);
+        m[1] = 0; if (!m[2]) ag.sig = 0;
+        writeInstanceMatrix(ag);
+      }
       else {
         const e = edge;
         advanceAgentSpeed(ag, e, dt);
@@ -3133,7 +3170,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     for (const im of meshList) if (im.sigU) im.sigU = 0, im.geometry.attributes.aSig.needsUpdate = true;
     // [BLDG-B] regional buses at a stop: kerb-side doorways (traffic-ext/regional.js busDoors)
-    RX?.busDoors(THREE, scene, krN ? agents : null);
+    RX?.busDoors(THREE, scene, krN ? agents : null, simTime);
     if (wanted.tick(dt, chaseD < 120, stopped) && car) {
       APM?.set(false);
       car.speed = 0;

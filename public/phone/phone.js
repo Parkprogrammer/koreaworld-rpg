@@ -512,7 +512,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       const RB = rBus(); if (RB === undefined) return wait;
       const OB = RB ? null : osmStops(); if (OB === undefined) return wait; if (!RB && !OB) return card('🚌', m(T.noData));
       const lv = G.traffic.nearestBus?.(P, 700), now = TC ? TC.seoulMin() : 0, h = F(now / 60), seen = new Set();
-      const live = lv ? card(f('liveBus', { n: esc(lv.showNo ?? lv.lineNo) }), m(`${esc(lv.showName ?? lv.lineName)}, ${dist(lv.dist)}`) + btn(T.busRide, shut(() => G.traffic.toggleBusRide()), '', lv.dist > 16) + (lv.dist > 16 ? note(T.busNear) : '')) : '';
+      const live = lv ? card(f('liveBus', { n: esc(lv.showNo ?? lv.lineNo) }), m(`${esc(lv.showName ?? lv.lineName)}, ${dist(lv.dist)}`) +
+        (lv.wave ? btn(T.busWave, shut(lv.wave)) : btn(T.busRide, shut(() => G.traffic.toggleBusRide()), '', lv.dist >= 16)) +
+        (lv.dist >= 16 ? note(lv.wave ? T.busWaveHint : T.busNear) : '')) : '';
       const badge = (no, c) => `<span class=ln style="background:${J.busC[c] || '#64748b'}">${esc(no)}</span>`;
       const numSort = (a, b) => (parseInt(a.replace(/\D/g, '')) || 1e9) - (parseInt(b.replace(/\D/g, '')) || 1e9) || a.localeCompare(b);
       const stopCard = (d, s, body) => card(`🚏 ${esc(s.name)}${s.ars ? ' ' + m(esc(s.ars)) : ''} ${m(`${dist(d)}, ${dir(s)}${T.dirSfx}`)}`, body + btn(T.navTo, () => setNav(s), 'k'));
