@@ -42,4 +42,9 @@ const ju = el('2026-01-10T12:00Z', '목성'); assert.ok(ju.mag < -2.4 && ju.mag 
 // 목성 충 때 적경 약 7시간 20분, 적위 약 +22도(쌍둥이자리)
 const jra = (Math.atan2(ju.v[1], ju.v[0]) / R + 360) % 360 / 15, jde = Math.asin(ju.v[2]) / R;
 assert.ok(Math.abs(jra - 7.33) < .3 && Math.abs(jde - 22.2) < 1.5, '목성 자리 ' + jra + ' ' + jde);
+// 7. 밤 지평선 도시 빛 번짐(environment uCitySkyglow): cityGlow 로그 눈금(서울 1, 대전 .87 남짓, 영양 .2 아래)
+const env = readFileSync(new URL('../src/environment.js', import.meta.url), 'utf8');
+assert.match(env, /skyglow\.value = \+\(p\.nightFactor === 1\) && glowAt\(\)/); assert.match(env, /Math\.log10\(1 \+ starMod\.cityGlow\(sunAt\.lat, sunAt\.lon\)\) \/ 2/);
+const gk = (a, o) => Math.min(1, Math.log10(1 + cityGlow(a, o)) / 2);
+assert.equal(gk(37.5665, 126.978), 1); assert.ok(gk(36.3504, 127.3845) > .8 && gk(36.3504, 127.3845) < 1); assert.ok(gk(36.66, 129.15) < .2);
 console.log('star-sky OK', { ju: [+jra.toFixed(2), +jde.toFixed(1), ju.mag], seoul: +seoul.toFixed(2), dj: +dj.toFixed(2), dark: +dark.toFixed(2), full: +full.toFixed(2), nS, nD });

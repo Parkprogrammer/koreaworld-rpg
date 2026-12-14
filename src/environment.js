@@ -91,13 +91,15 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   envScene.add(envSky, envGround, envNightDome);
   const moon = createMoonDisc(); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
   // 밤하늘 별(public/lib/star-sky.js, 처음 밤이 될 때 불러옴): 게임 시각과 위치의 실제 별자리, 도시 빛, 달빛, 구름 따라 보이는 별만
-  let stars = null, starsP = null;
+  let stars = null, starsP = null, starMod = null;
+  // 밤 하늘 지평선 도시 빛(uCitySkyglow): 서울, 광역시 도심 1, 먼 산골 0 쪽으로(star-sky cityGlow, 자연 하늘 대비 100배면 1, 추정). 불러오기 전엔 1
+  const glowAt = () => starMod && Number.isFinite(sunAt?.lat) ? Math.min(1, Math.max(0, Math.log10(1 + starMod.cityGlow(sunAt.lat, sunAt.lon)) / 2)) : 1;
   const starK = () => (1 - ocv) ** 2 * (1 - .7 * dsv);
   const starSet = (m = sunAt?.moon) => stars?.set(curP?.id === 'night' && m && Number.isFinite(sunAt?.lat) ? { at: m.at, lat: sunAt.lat, lon: sunAt.lon, moon: m, sunAlt: m.sunAlt, k: starK() } : null);
   function starLoad() {
     if (starsP || typeof document === 'undefined') return;
     starsP = Promise.all([import(/* @vite-ignore */ new URL('lib/star-sky.js', document.baseURI).href), fetch(new URL('data/stars-bsc5.json', document.baseURI)).then(r => r.json())])
-      .then(([m, d]) => { if (disposed) return; stars = m.createStarSky(THREE, d); scene.add(stars.points); starSet(); }).catch(() => {});
+      .then(([m, d]) => { if (disposed) return; starMod = m; if (skyglow.value) skyglow.value = glowAt(); stars = m.createStarSky(THREE, d); scene.add(stars.points); starSet(); }).catch(() => {});
   }
   const probeSize = () => QO[qualityIdx] === 'ultra' ? 256 : 128;
   function refreshProbe() {
@@ -123,7 +125,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     esu.sunPosition.value.copy(su.sunPosition.value);
     if (su.cloudCoverage) esu.cloudCoverage.value = su.cloudCoverage.value = ({ noon: .32, sunset: .42, night: .25, morning: .3 })[p.id] ?? .4;
     for (const [k, v] of [['turbidity', p.turbidity], ['rayleigh', p.rayleigh], ['mieCoefficient', g[8] || p.mie], ['mieDirectionalG', p.mieG ?? defMieG]]) esu[k].value = su[k].value = v;
-    skyglow.value = +(p.nightFactor === 1);
+    skyglow.value = +(p.nightFactor === 1) && glowAt();
     hAmt.value = g[9] || 0;
     envGroundMat.color.setHex(p.envGround);
     envNightDome.visible = p.nightFactor > .5;
@@ -321,7 +323,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     sampleFps: dpr.sample, get quality() { return QO[qualityIdx]; },
     syncLandmarks: () => { landmarks?.setTod?.(curP || TOD_PRESETS[todIndex]); landmarks?.setCutaway?.(cutaway); },
     get tod() { return TOD_PRESETS[todIndex].id; },
-    get sun() { return sunAt; }, get stars() { return stars?.info ?? null; },
+    get sun() { return sunAt; }, get stars() { return stars?.info ?? null; }, get skyglow() { return skyglow.value; },
     get fogNear() { return TOD_PRESETS[todIndex].fogNear; },
     get fogFar() { return TOD_PRESETS[todIndex].fogFar; },
     get perf() { return refreshPerf(); },
