@@ -412,7 +412,7 @@ let doorIM = null;
 // doorway from the floor line (0.45 m; the side skirt ends 0.30 to 0.34 m up) to 2.3 m, 1.2 cm thick, its centre 0.8 cm outside the flank of
 // the shuttle model both share (|x| 1.25 m bus, 1.22 m coach; gpu-a 1211-f: a 6 cm thick board 3 cm out, down to 0.35 m, read as a plank)
 const DOOR_H = 1.85, DOOR_Y = 0.45, DOOR_W = 1.1, DOOR_OPEN = 0.7, DOOR_T = 0.012, FLANK_BUS = 1.25, FLANK_COACH = 1.22;
-export function busDoors(T, scene, agents) {
+export function busDoors(T, scene, agents, now = Infinity) {
   if (!agents) { if (doorIM) doorIM.count = 0; return; }
   if (!doorIM) {
     doorIM = new T.InstancedMesh(new T.BoxGeometry(1, 1, 1), new T.MeshLambertMaterial({ color: 0x16191d }), 64);
@@ -423,7 +423,10 @@ export function busDoors(T, scene, agents) {
   for (const a of agents) {
     const m = a.motion;
     if (!(a.isBus || a.hw) || !a.active || !a.edge?.kr || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
-    const f = Mmin(1, (a._dw - m[2]) / DOOR_OPEN, m[2] / DOOR_OPEN);
+    // A passenger can flag a bus as the doors are closing. The driver
+    // keeps them open without restarting the scheduled boarding clock.
+    const left = a.waitUntil > now ? Mmax(m[2], a.waitUntil - now) : m[2];
+    const f = Mmin(1, (a._dw - m[2]) / DOOR_OPEN, left / DOOR_OPEN);
     if (f <= 0.02) continue;
     // forward (m[7], m[8]) = (sin yaw, cos yaw), right of travel (-cos, sin); box: x across the bus, y up, z along it
     const fx = m[7], fz = m[8], rx = -fz, rz = fx, hw = (a.hw ? FLANK_COACH : FLANK_BUS) + 0.008, w = DOOR_W * f;
