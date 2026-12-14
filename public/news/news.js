@@ -104,7 +104,11 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 미세먼지 계절관리제(12~3월 평일, J.dustSeason): 5등급 차 운행 제한 시도마다 한 건 (그 시도에 있을 때만 보임)
   { const S = J.dustSeason; if (S && T.dseason && (K.m >= 12 || K.m <= 3) && !isRestDay(K.t0 + 12 * H)) for (const sd of S.sd) add({ k: 'dseason', e: T.dseason[0], n: T.dseason[1], b: fmt(T.dseason[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
   // 전국 세금 달력(J.taxCal): 신고, 납부 기간 안이면 전국 소식 한 건씩
-  { const C = J.taxCal; if (C) for (const [k, m, d0, d1] of C.rows) { const tt = T['tax_' + k]; if (tt && K.m === m && K.d >= d0 && K.d <= d1) add({ k: 'tax', e: tt[0], n: tt[1], b: fmt(tt[2], { e: d1 }), s: at(8), t: at(20), p: 1 }); } }
+  // 끝 날이 토요일이나 공휴일, 일요일이면 다음 평일까지 (국세기본법 5조, 지방세기본법 25조)
+  { const C = J.taxCal; if (C) for (const [k, m, d0, d1] of C.rows) { const tt = T['tax_' + k]; if (!tt) continue;
+      let e = Date.UTC(K.y, m - 1, d1, 3); while (isRestDay(e) || new Date(e).getUTCDay() === 6) e += 864e5;
+      const s0 = Date.UTC(K.y, m - 1, d0, 3), now = Date.UTC(K.y, K.m - 1, K.d, 3), ed = new Date(e);
+      if (now >= s0 && now <= e) add({ k: 'tax', e: tt[0], n: tt[1], b: fmt(tt[2], { mo: ed.getUTCMonth() + 1, e: ed.getUTCDate() }), s: at(8), t: at(20), p: 1 }); } }
   // 바뀌는 택시 요금(lib/kr-life-economy.js REGIONS transit.next): 시행 7일 전부터 6일 뒤까지 그 시도 소식 한 건 (휴대폰 택시, 길 위 택시가 같은 날 바뀜)
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     if (T.fareTaxi) for (const R of Object.values(REGIONS)) { const tr = R.transit, nx = tr?.next; if (!nx?.from || !nx.taxiBase) continue; const g = dd(ds) - dd(nx.from); if (g < -7 || g > 6) continue;

@@ -30,9 +30,13 @@ const T = J.t.dseason; assert.ok(en[T[1]] && en[T[2]], 'en');
 // 전국 세금 달력(J.taxCal): 기간 안 날마다 전국 소식, 끝 날이 본문에
 { const tx = s => dayEvents(at(s), J, PU, []).filter(e => e.k === 'tax');
   assert.equal(tx('2026-12-15T09:00').length, 0, '자동차세 전'); assert.equal(tx('2026-12-16T09:00').length, 1, '자동차세 첫 날');
-  assert.ok(/31/.test(tx('2026-12-31T09:00')[0].b) && !tx('2026-12-31T09:00')[0].sd, '끝 날, 전국');
+  assert.ok(/12월 31일/.test(tx('2026-12-31T09:00')[0].b) && !tx('2026-12-31T09:00')[0].sd, '끝 날, 전국');
   assert.equal(tx('2027-01-20T09:00').length, 2, '부가세와 연말정산'); assert.equal(tx('2027-01-26T09:00').length, 1, '부가세 끝');
   assert.equal(tx('2027-05-31T09:00').length, 1, '종합소득세'); assert.equal(tx('2027-04-10T09:00').length, 0, '4월 없음');
+  // 끝 날이 주말이면 다음 평일: 2027-07-25(일) 부가세 -> 7월 26일, 2027-01-31(일) 연말정산 줄은 2월 1일까지
+  const vat = s => tx(s).filter(e => e.n === J.t.tax_vat[1]);
+  assert.equal(vat('2027-07-26T09:00').length, 1, '부가세 미뤄진 끝'); assert.match(vat('2027-07-20T09:00')[0].b, /7월 26일/);
+  assert.equal(vat('2027-07-27T09:00').length, 0);
   for (const [k] of J.taxCal.rows) { const t = J.t['tax_' + k]; assert.ok(t && en[t[1]] && en[t[2]], k); } }
 // 바뀌는 택시 요금 소식(REGIONS transit.next): 충북 2026-12-19, 앞 7일부터 뒤 6일까지, 그 시도만
 { const fr = s => dayEvents(at(s), J, PU, []).filter(e => e.k === 'fare');
