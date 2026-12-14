@@ -119,6 +119,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     for (const R of J.newRules?.rows || []) { const g = dd(ds) - dd(R.from); if (T.newRules && g >= 0 && g < 7) add({ k: 'rules', e: T.newRules[0], n: fmt(T.newRules[1], { y: +R.from.slice(0, 4) }), b: fmt(T.newRules[2], { w: R.wage.toLocaleString(), np: R.np }), s: at(6), t: at(23), p: 1 }); } }
   // 벚꽃 만개, 단풍 절정(lib/tree-season.js treePeak, 길가 나무 색과 같은 계산): 그 시도 대표 좌표 위도로 그날이면 소식 한 건 (남쪽부터 북쪽으로 올라감)
+  /* 김장 적기(weather.kimjang, 시도 중심 평년 기온 추정): 시작하는 날 그 시도 소식 */
+  { const W = globalThis.__game?.weather; if (KR && T.kimjang && W?.kimjang) for (const [sd, c] of Object.entries(KR.sido || {})) { const kj = W.kimjang(K.t0 + 12 * H, c[0], c[1]); if (kj && Math.abs(kj.start - (K.t0 + 12 * H)) < 6 * H) add({ k: 'kimjang', id: 'kimjang:' + sd + ':' + K.key, e: T.kimjang[0], n: fmt(T.kimjang[1], { s: sd }), b: fmt(T.kimjang[2], { s: sd }), s: at(7), t: at(20), p: 1, sd }); } }
   if (KR && T.bloomPeak && T.foliagePeak) for (const [sd, c] of Object.entries(KR.sido || {})) { const pk = treePeak(K.t0 + 12 * H, c[0]), tx = pk === 'bloom' ? T.bloomPeak : pk === 'foliage' ? T.foliagePeak : null; if (tx) add({ k: 'bloom', id: 'bloom:' + pk + sd + ':' + K.key, e: tx[0], n: fmt(tx[1], { s: sd }), b: fmt(tx[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
   // 평년 장마 시작, 끝 무렵(lib/kr-holidays.js monsoonOf): 제주, 남부, 중부 순으로 시도마다 그날 한 건
   // 서해안 사리(7물때식 6~8물, 음력 15~17일과 30~2일 무렵): 갯벌이 넓은 서해 시도에 고립 조심 한 건

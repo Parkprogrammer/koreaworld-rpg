@@ -11579,5 +11579,7 @@
 "🌌 구름에 가려 별이 안 보임": "🌌 Clouds hide the stars",
 "🏔 이맘때 산은 해발 {m} m 위로 눈 (평년 기온 추정)": "🏔 This time of year, mountains are snowy above {m} m (estimate from normal temperatures)",
 "🥬 이 동네 김장 적기는 평년 {md} 무렵부터 (평년 기온 추정)": "🥬 Kimchi-making season here usually starts around {md} (estimate from normal temperatures)",
-"🥬 지금이 이 동네 김장 적기 ({md}부터, 평년 기온 추정)": "🥬 It is kimchi-making season here now (from {md}, estimate from normal temperatures)"
+"🥬 지금이 이 동네 김장 적기 ({md}부터, 평년 기온 추정)": "🥬 It is kimchi-making season here now (from {md}, estimate from normal temperatures)",
+"{s} 김장 적기 시작": "Kimchi-making season starts in {s}",
+"오늘부터 {s}는 평년 김장 적기입니다. 하루 평균 기온이 4도 아래로 내려가는 무렵이라 배추 절이기 좋아요. 시장과 마트에 절임배추, 고춧가루 손님이 늘어요(평년 기온 추정).": "From today {s} is in its usual kimchi-making season. The daily mean temperature drops below about 4 degrees, good for salting cabbage. Markets and marts see more shoppers for salted cabbage and chili powder (estimate from normal temperatures)."
 }
