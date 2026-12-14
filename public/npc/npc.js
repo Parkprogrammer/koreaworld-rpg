@@ -1,3 +1,4 @@
+import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
 import { canWave } from './citizen-promise.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
@@ -67,6 +68,9 @@ export function createNpcManager(
   const historyStore = memoryStorage(KEY + '.citizen-memory',ldJ,svJ);
   const social = new SocialEngine({journal:historyStore.reload()}), memMap = new Map(), chatMap = new Map(), pAff = new Map(), hvr = [0, 0];
   const audience = createAudienceWave(() => social.journal);
+  const gateX = toX(gate.lon), gateZ = toZ(gate.lat) - 3.8;
+  let song = null;
+  function endSong() { song?.cancel(); song = null; }
   let guests = [], guestOnly = false; const hide = new Set(); let nearAv = null, nearP = null;
   const o3 = new THREE.Object3D(), tmpCol = new THREE.Color(), accCol = new THREE.Color(), tmpV = new THREE.Vector3();
   o3.rotation.order = 'YXZ';
@@ -618,6 +622,7 @@ export function createNpcManager(
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
     audience.reset();
+    endSong();
     busSeats?.reset();
     contact = null; offering = false; courtesy.reset(); stroll.changeBody(active.concat(crowd)); umbrella.changeBody([]);
     show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
@@ -729,9 +734,24 @@ export function createNpcManager(
     };
     if (ride?.ag) { next.push(ride.ag); byId.set(ride.n.uuid, ride.ag); liveAct.set(ride.n.uuid, ride.ag); placed.push([ride.ag.x, ride.ag.z]); }
 
+    // Only a scheduled, previously met artist can take a named slot here.
+    // Reuse the actor across refreshes so a half-played tune is not lost.
+    const atGate = d2(px,pz,gateX,gateZ) < 110 && wKey !== NK[26] && weather?.mode !== 'snow';
     for (const npc of regCur ? regCur.pool : citizens) {
       const tk = trk?.n === npc; if (tk && trk.in || atHome(npc, h)) continue;
       const sw = swFor(npc, h, wKey, NK[27], npc.districtShort), tg = tk && trk.ex || sw.target, ax = toX(tg.lon), az = toZ(tg.lat);
+      if (atGate && sw.activity === 'park_leisure' && !tk && !hide.has(npc.uuid) &&
+          npc.uuid !== ux?.life?.n?.uuid && !byId.has(npc.uuid) && next.length < coreCap &&
+          parkArtist(npc, social.journal.recall(npc.uuid)?.freeze, Date.now()) &&
+          rfA(gateX,gateZ) <= -1e8 && coverAt(gateX,gateZ) !== 3) {
+        const prev = liveAct.get(npc.uuid);
+        const artist = prev?.rehearsal ? prev : mkA(pickCitizenArchetype(npc), hashString(npc.uuid),
+          {pts:[gateX,gateZ], vi:0, d:1, x:gateX, z:gateZ, yaw:0, _tv:-1},
+          {...sw, npc, rehearsal:true, wt:1e9, placeLabel:sw.target.label});
+        if (prev === artist) placed.push([artist.x,artist.z]);
+        liveAct.set(npc.uuid,artist); byId.set(npc.uuid,artist); next.push(artist);
+        continue;
+      }
       if (d2(ax, az, px, pz) > 235) continue;
       const hit = nearestChainAt(allChains, ax, az, 125); if (!hit) continue;
       candMap.set(npc.uuid, { npc, ...sw, zone: hit[0].zn, placeLabel: sw.target.label, _c: hit[0], _f: cl(hit[1] + ((hashString(npc.uuid) % 41) - 20) / max(35, hit[0].l), .06, .94), _p: tk || npc.fam ? 3 : 2 }); /* 깃든 몸의 가족(family.js)은 찾아가면 만날 수 있게 앞에 */
@@ -766,7 +786,7 @@ export function createNpcManager(
     for (const r of roster) {
       if (next.length >= coreCap || byId.has(r.npc.uuid)) continue;
       const prev = liveAct.get(r.npc.uuid);
-      if (prev && dpOf(prev) <= 215) {
+      if (prev && !prev.rehearsal && dpOf(prev) <= 215) {
         prev.spawnTag = r.spawnTag; prev.weight = r.weight; prev.target = r.target; [prev.lat, prev.lon] = toLL(prev.x, prev.z, 5);
         placed.push([prev.x, prev.z]); byId.set(r.npc.uuid, prev); next.push(prev);
       }
@@ -790,7 +810,7 @@ export function createNpcManager(
     }
     // 관계(routines.json rel): 같은 활동 시간인 친구, 동료, 이웃 한 명이 옆에서 함께 걷는다. 표: templates.json cw
     for (const ld of [...next]) {
-      const ok = !ld.cmp && !isKid(ld.npc) && T.cw[ld.activity], [u] = ok && ld.npc.rel?.find(([u, k]) => ok.includes(k) && !byId.has(u) && planAt(findNpc(u), h)?.[2] === ld.activity) || [];
+      const ok = !ld.rehearsal && !ld.cmp && !isKid(ld.npc) && T.cw[ld.activity], [u] = ok && ld.npc.rel?.find(([u, k]) => ok.includes(k) && !byId.has(u) && planAt(findNpc(u), h)?.[2] === ld.activity) || [];
       if (!u || next.length >= coreCap) continue;
       const R = findNpc(u), pv = liveAct.get(u), ks = hashString(u) & 1 ? 1.7 : -1.7, [x, z] = kidXY(ld, ks);
       const ag = pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
@@ -1098,6 +1118,7 @@ export function createNpcManager(
     if ((!ride || ride.m) && (guestOnly || st?.mode === 'fly' && (playerPos.y || 0) - heightAt(playerPos.x, playerPos.z) > 40 || abs(car?.speed || 0) > 24)) { // guestOnly: 가게 안처럼 바깥이 안 보일 때는 손님만
       for (const s of slots.values()) { s.n = s.c.k = 0; }
       if (audience.active) audience.reset();
+      if (song) endSong();
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
@@ -1323,6 +1344,10 @@ export function createNpcManager(
             if (outing) a.gw = simT + .25;
             welcome = witness ? {line:witnessLine(history.cheer),event:{type:'waveBack',place:curGu}} : outing;
           }
+        } else if (!silent && a.rehearsal && !song && !history?.freeze?.tune && parkArtist(a.npc, history?.freeze, now)) {
+          a.gw = simT + .25;
+          if (canPass && !isR && weather?.mode !== 'snow' && !st?.seat && !nc && !hl && !gr && !spc && !(a.gm > simT))
+            welcome = {line:songOffer, event:{type:'songOffer', win:history.freeze}};
         } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && rainBit && !(a.rainHeard & rainBit)) {
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
           if (isWalkOffer(rainBit)) a.gw = simT + 12;
@@ -1501,11 +1526,23 @@ export function createNpcManager(
     drawGuests(dt);
     finishDraw(low);
 
+    if (song) {
+      const a = song.actor;
+      if (!canPass || isR || weather?.mode === 'snow' || !active.includes(a) || !canStop(a) ||
+          !sameLevel(a,playerPos) || st?.seat || a.st || a.talkT > 0 || a.hl) endSong();
+      else {
+        const visible = bubA === a && a._bt === a.gl;
+        if (!song.step(simT, dt, playerPos, moved, visible)) song = null;
+        if (visible) a._bt = a.gl;
+      }
+    }
     show(bub, bubA);
     if (bubA) {
       if (bubA.buskLine && bubA.buskLine === bubA.gm && bubA._bt === bubA.gl) bubA.buskSeen = simT;
       // Spend the one-time reply only when the actual bubble is visible.
-      if (visibleEvent && social.journal.apply({...visibleEvent,id:bubA.npc.uuid,at:Date.now()})) {
+      if (visibleEvent?.type === 'songOffer') {
+        song = stepSong(bubA, visibleEvent.win, simT, social.journal);
+      } else if (visibleEvent && social.journal.apply({...visibleEvent,id:bubA.npc.uuid,at:Date.now()})) {
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;
       }
       // A competing line must not consume a neighbour's first recollection.

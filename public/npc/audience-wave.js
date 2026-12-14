@@ -1,9 +1,12 @@
+import { chime, parkArtist, phrase } from './step-song.js';
+
 // One local show, driven by the simulation clock in seconds. The audience is
 // ordered along the semicircle, from the performer's right to their left.
-export function createAudienceWave(journal, clock = Date.now) {
-  let game;
+export function createAudienceWave(journal, clock = Date.now, sound = chime) {
+  let game, opening;
   let stage, grounded = 0, takeoff, start, again, invite, encore;
   function reset() {
+    opening = null;
     game?.cancel();
     game = null;
     grounded = 0;
@@ -47,6 +50,16 @@ export function createAudienceWave(journal, clock = Date.now) {
       game.cancel();
       game = null;
     }
+    if (opening) {
+      if (jump || !close || host.gm !== host.buskLine || now > opening.end) opening = null;
+      else if (now >= opening.next && now - host.buskSeen < .4) {
+        const song = opening;
+        sound(song.notes[song.index++]);
+        song.next = now + .48;
+        say(host, phrase(song.notes.slice(0, song.index)), now, 1.35);
+        if (song.index === 4) opening = null;
+      }
+    }
     if (now >= again && jump) {
       // Cross the midpoint and travel at least a stride in total. A jump
       // from dead centre can be answered from either end.
@@ -59,10 +72,16 @@ export function createAudienceWave(journal, clock = Date.now) {
       say(host, encore ? '이번엔 다 같이!' : '파도 끝나면 반대편에서 한 번 더!', now, encore ? 2 : 6);
     } else if (standing && grounded >= .25 && !(host.gm > now) &&
                (now >= invite || (encore && now - start >= 3.1))) {
+      const firstVisit = !invite;
       invite = now + 60;
       const at = clock(), win = journal?.().recall(host.npc?.uuid)?.freeze;
       const rematch = !encore && win?.place === stage.id && at >= win.at && at - win.at < 7 * DAY;
-      if (encore || rematch) {
+      if (firstVisit && rematch && win.tune) {
+        host.buskSeen = -Infinity;
+        opening = {notes:win.tune, index:0, next:now + 1.8, end:now + 7};
+        say(host, '오늘 첫 곡은 우리 발걸음이에요!', now, 6);
+        invite = now + 4.5;
+      } else if (encore || rematch) {
         game = freezeGame(stage, now, at, rematch, say, journal, clock);
         encore = false;
       } else say(host, '여기서 뛰면 파도가 시작돼요!', now, 6);
@@ -110,7 +129,9 @@ function freezeGame(stage, now, at, rematch, say, journal, clock) {
     host.yaw = yaw;
     say(host, text, t, 4);
     if (cheering) {
-      journal?.().apply({type:'freezeWin', id, place:stage.id, at:clock()});
+      const saved = journal?.().apply({type:'freezeWin', id, place:stage.id, at:clock()});
+      if (saved && parkArtist(host.npc, saved, saved.at))
+        say(host, '제가 졌어요! 아침 8시, 올림픽공원 세계평화의문에서 봐요.', t, 6);
       for (const a of cheering)
         if (!a.ab && !a.sit && !a.st && !(a.kdT > 0 || a.talkT > 0)) a.wv = 1.6;
     }
