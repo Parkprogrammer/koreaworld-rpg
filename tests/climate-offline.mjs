@@ -192,3 +192,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   const want = FOG_DAYS.reduce((a, b) => a + b, 0); assert.ok(Math.abs(days / 4 - want) < 4, 'fog days ' + days / 4); assert.equal(late, 0); assert.ok(same < days / 2, 'same days ' + same);
   const W = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(W, /climFog\(Date\.now\(\), D\); \/\* 평년 안개/); assert.match(W, /setWeather\(want, true, false, fg\)/);
   assert.match(fs.readFileSync('public/traffic-ext/ferries.js', 'utf8'), /W\?\.climOn && !!W\.foggy/); console.log('clim fog OK', days / 4, bd / 4); }
+// 31) 하루 비 확률도 매끄럽게(rainBlock): 6월 하순 열흘과 7월 초순 열흘의 비 날 비율 차이가 두 달 평균 차이보다 작고, 7월 한 달 비 날은 평년 근처(여러 해)
+{ const D = RAIN_DAYS; let a = 0, b = 0, j = 0; const Y = 30;
+  for (let y = 2025; y < 2025 + Y; y++) { for (let d = 21; d <= 30; d++) a += !!rainBlock(Date.UTC(y, 5, d, 3), D); for (let d = 1; d <= 10; d++) b += !!rainBlock(Date.UTC(y, 6, d, 3), D); for (let d = 1; d <= 31; d++) j += !!rainBlock(Date.UTC(y, 6, d, 3), D); }
+  const jump = (b - a) / 10 / Y, step = D[6] / 31 - D[5] / 30; assert.ok(jump < step * .8, 'jump ' + jump + ' step ' + step); assert.ok(Math.abs(j / Y - D[6]) < 1.5, 'july ' + j / Y + ' ' + D[6]); console.log('smooth rain OK', jump.toFixed(3), step.toFixed(3)); }

@@ -62,9 +62,17 @@ export function climDays(la = 37.57, lo = 126.97) {
 }
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // 그 KST 날의 비 덩어리 [시작 시, 끝 시] 또는 null
+// 달마다 하나인 평년값을 날짜 따라 매끄럽게(추정): 달 가운데 날 값을 곧게 이으면 꼭대기 달(8월, 1월)의 한 달 평균이 평년보다 덜 나오므로
+//   잇는 마디 값을 조금 밖으로 밀어 이은 선의 달 평균이 평년 그대로 되게 함(monthNodes: 달 평균 = (앞 달 + 6 x 이 달 + 다음 달) / 8 을 되풀이로 풂).
+//   monthPos(t) = [이 달, 이은 이웃 달, 이웃 쪽 비율 0~0.5]. 달 첫날 자정에 값이 뛰지 않음(습도 7월 1일 10 %p, 바람 9월 1일)
+export const monthNodes = a => { let v = a.slice(); for (let i = 0; i < 40; i++) v = v.map((x, m) => x + a[m] - (v[(m + 11) % 12] + 6 * x + v[(m + 1) % 12]) / 8); return v; };
+export function monthPos(t = Date.now()) { const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(), d = (k.getUTCDate() - 1) / new Date(Date.UTC(k.getUTCFullYear(), m + 1, 0)).getUTCDate() - .5; return [m, (m + (d < 0 ? 11 : 1)) % 12, Math.abs(d)]; }
+export const monthAt = (N, t = Date.now()) => { const [m, mb, ad] = monthPos(t); return N[m] + (N[mb] - N[m]) * ad; };
+const RAIN_N = new WeakMap();
 export function rainBlock(t = Date.now(), DAYS = RAIN_DAYS) {
   const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), m = k.getUTCMonth(), key = y + '-' + (m + 1) + '-' + k.getUTCDate();
-  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), p = DAYS[m] / days;
+  let N = RAIN_N.get(DAYS); if (!N) RAIN_N.set(DAYS, N = monthNodes(DAYS.map((d, i) => d / [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][i])));
+  const p = Math.max(0, monthAt(N, t)); /* 하루 비 확률도 날짜 따라 매끄럽게(6월 30일에서 7월 1일로 뛰지 않음, 달 기댓값은 평년) */
   if ((fnv('cr' + key) % 10000) / 10000 >= p) return null;
   const s = 3 + (fnv('cs' + key) % 16), L = 4 + (fnv('cl' + key) % 8); return [s, s + L];
 }
@@ -147,12 +155,6 @@ export function climAnomAvg(t = Date.now(), n = 5) { let s = 0; for (let i = 0; 
 export const CLIM_SD = [3.5, 3.3, 2.8, 2.4, 2.0, 1.9, 1.9, 1.9, 2.0, 2.4, 2.9, 3.4];
 const nodeV = n => { let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('an' + n + (j ? ':' + j : '')); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return z * 2 * 1.155; };
 export function climAnom(t = Date.now()) { const k = new Date(t + 9 * 36e5), d = (t + 9 * 36e5) / 864e5 / 3, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.round((nodeV(n) * (1 - f) + nodeV(n + 1) * f) * CLIM_SD[k.getUTCMonth()] * 10) / 10; }
-// 달마다 하나인 평년값을 날짜 따라 매끄럽게(추정): 달 가운데 날 값을 곧게 이으면 꼭대기 달(8월, 1월)의 한 달 평균이 평년보다 덜 나오므로
-//   잇는 마디 값을 조금 밖으로 밀어 이은 선의 달 평균이 평년 그대로 되게 함(monthNodes: 달 평균 = (앞 달 + 6 x 이 달 + 다음 달) / 8 을 되풀이로 풂).
-//   monthPos(t) = [이 달, 이은 이웃 달, 이웃 쪽 비율 0~0.5]. 달 첫날 자정에 값이 뛰지 않음(습도 7월 1일 10 %p, 바람 9월 1일)
-export const monthNodes = a => { let v = a.slice(); for (let i = 0; i < 40; i++) v = v.map((x, m) => x + a[m] - (v[(m + 11) % 12] + 6 * x + v[(m + 1) % 12]) / 8); return v; };
-export function monthPos(t = Date.now()) { const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(), d = (k.getUTCDate() - 1) / new Date(Date.UTC(k.getUTCFullYear(), m + 1, 0)).getUTCDate() - .5; return [m, (m + (d < 0 ? 11 : 1)) % 12, Math.abs(d)]; }
-export const monthAt = (N, t = Date.now()) => { const [m, mb, ad] = monthPos(t); return N[m] + (N[mb] - N[m]) * ad; };
 // 평년 바람: 서울 1991~2020 연평균 2.3 m/s, 가장 센 3, 4월 2.7, 가장 약한 9월 1.9(기상청, 다른 달은 그 사이를 이은 추정).
 //   하루 중 오후 2~3시에 가장 세고(1.4배) 새벽에 약함(0.65배, 낮 혼합층, 추정). 방향은 겨울 북서, 여름 남서, 봄 가을 서(추정).
 //   비, 눈 덩어리 동안 1.3배(추정). 다른 지역도 이 표
