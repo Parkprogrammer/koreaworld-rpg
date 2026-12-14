@@ -167,9 +167,10 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   let driftT = 0;
   function sunDrift(dt) {
     if ((driftT += dt) < 3) return; driftT = 0;
-    if (disposed || curP?.id !== 'noon' || !sunAt?.real || curP.lightPhi !== undefined) return;
+    const DR = { noon: [15, 90], morning: [8, 35] }[curP?.id]; /* 아침 프리셋도 같은 고도 묶음(presetSun과 같은 8~35도) */
+    if (disposed || !DR || !sunAt?.real || curP.lightPhi !== undefined) return;
     const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
-    const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
+    const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh, DR[0], DR[1]); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
     sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
     sunDir.setFromSphericalCoords(1, d2r(s.phi), d2r(s.theta));
     sky.material.uniforms.sunPosition.value.copy(sunDir); envSky.material.uniforms.sunPosition.value.copy(sunDir);
