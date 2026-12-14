@@ -50,4 +50,4 @@ console.log('feels-heat OK');
 }
 // 평년보다 5도 넘게 다르면 시민 글(anomUp, anomDn)
 { const fs3 = (await import('node:fs')).default, F = JSON.parse(fs3.readFileSync('public/data/phone-feed.json', 'utf8')).sz; assert.ok(F.anomUp?.length >= 2 && F.anomDn?.length >= 2);
-  assert.match(fs3.readFileSync('public/phone/feed.js', 'utf8'), /W\?\.liveOn && W\.anomC >= 5 && 'anomUp', W\?\.liveOn && W\.anomC <= -5 && 'anomDn'/); console.log('anom feed OK'); }
+  assert.match(fs3.readFileSync('public/phone/feed.js', 'utf8'), /\(W\?\.liveOn \|\| W\?\.climOn\) && W\.anomC >= 5 && 'anomUp', \(W\?\.liveOn \|\| W\?\.climOn\) && W\.anomC <= -5 && 'anomDn'/); console.log('anom feed OK'); }

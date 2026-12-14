@@ -21,3 +21,6 @@ assert.match(readFileSync(new URL('../src/traffic/index.js', import.meta.url), '
 assert.match(readFileSync(new URL('../public/avatar/look.js', import.meta.url), 'utf8'), /W\?\.liveOn \|\| W\?\.climOn \? W\.feelsC : null/);
 assert.match(readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', import.meta.url), 'utf8'), /g\?\.weather\?\.liveOn \|\| g\?\.weather\?\.climOn \? g\.weather\.feelsC/);
 console.log('[PASS] clim-natural: climate weather drives wet and icy roads, heat effects and clothing');
+// 4) 평년 날씨에서도 평년과의 차(anomC: 그날 치우침, 맑은 날 일교차), 시민 글도
+assert.match(W, /get anomC\(\) \{ const L = liveData; if \(climOn && Number\.isFinite\(L\.tempC\)\)/);
+console.log('[PASS] clim-natural anomC');
