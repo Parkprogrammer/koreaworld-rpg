@@ -18,3 +18,6 @@ assert.ok(u6 >= 10 && u6 <= 12.5, '6월 ' + u6); assert.ok(u12 >= 1.5 && u12 <= 
 const ph = readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
 assert.match(ph, /if \(!F0\) return note\(T\.fcNo\) \+ normView\(\);/); assert.ok(J.t.fcNorm && J.t.fcNormSrc && J.t.uvClear);
 console.log('normal-week OK', d0, jul, { u6, u12 });
+// 평년 하늘 구름(climSky)으로 아이콘: c 0~100
+{ const d = W.normalDays(Date.parse('2026-07-01T03:00Z'), 7, 37.57, 126.98); assert.ok(d.every(x => x.c >= 0 && x.c <= 100));
+  assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /d\.c >= 70 \? '☁️' : d\.c >= 35 \? '⛅' : '☀️'/); }
