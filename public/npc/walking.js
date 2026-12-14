@@ -3,23 +3,28 @@ import { canStop, sameLevel } from './citizen-ties.js';
 // 보행의 거리, 시간은 게임 추정값이다. 한 프레임의 시작 위치를 모두 저장한 뒤
 // 같은 표본으로 서로의 최단 접근을 계산한다. 먼저 움직인 시민에게 유리하지 않게 한다.
 const { abs, min, max, floor, sqrt, ceil } = Math;
-const cell = (x, z) => floor(x / 4) * 1048576 + floor(z / 4);
+// Wrap 4 m cells into a fixed grid. The 4 m distance check in steer removes
+// aliases, including pedestrians on opposite sides of the wrapped grid.
+const cell = (x, z) => ((x & 63) << 6) | (z & 63);
 
 export function pedestrianFlow(canStep) {
-  const heads = new Map();
+  const heads = new Array(64 * 64).fill(null), used = [];
   let prevDt = 0;
   function frame(people, dt) {
-    heads.clear();
+    // Most cells are empty even on a busy street.
+    for (const k of used) heads[k] = null;
+    used.length = 0;
     for (const a of people) {
       if (a.ab) continue;
       const w = a._walk ??= { x: a.x, z: a.z };
-      const dx = a.x - w.x, dz = a.z - w.z, k = cell(a.x, a.z);
+      const dx = a.x - w.x, dz = a.z - w.z, k = cell(floor(a.x / 4), floor(a.z / 4));
       const inv = prevDt > 0 && dx * dx + dz * dz <= 36 * prevDt * prevDt ? 1 / prevDt : 0;
       w.vx = dx * inv; w.vz = dz * inv;
       w.x = a.x; w.z = a.z; w.y = a.y;
       w.headingX = w.intentX; w.headingZ = w.intentZ;
       w.intentX = w.intentZ = 0;
-      w.next = heads.get(k); heads.set(k, w);
+      if (!heads[k]) used.push(k);
+      w.next = heads[k]; heads[k] = w;
     }
     prevDt = dt;
   }
@@ -27,11 +32,11 @@ export function pedestrianFlow(canStep) {
   // 정면에서는 우측 통행, 이미 엇갈렸으면 가까운 쪽으로 통과한다.
   // 보도 밖으로 밀리거나 걸음을 멈춘 사람에게 다가가면 속도를 줄인다.
   function steer(a, fx, fz, speed, dt) {
-    const me = a._walk, k = cell(me.x, me.z);
+    const me = a._walk, x = floor(me.x / 4), z = floor(me.z / 4);
     me.intentX = fx; me.intentZ = fz;
     let turn = 0, brake = 1, offset = 0, facing = false, stopped = null;
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-      for (let q = heads.get(k + i * 1048576 + j); q; q = q.next) {
+      for (let q = heads[cell(x + i, z + j)]; q; q = q.next) {
         if (q === me || q.y != null && me.y != null && abs(q.y - me.y) > 1.5) continue;
         const dx = q.x - me.x, dz = q.z - me.z, ahead = dx * fx + dz * fz;
         if (ahead <= 0 || dx * dx + dz * dz > 16) continue;
