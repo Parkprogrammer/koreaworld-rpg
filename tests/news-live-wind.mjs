@@ -51,3 +51,8 @@ for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t
   assert.equal(fmt(t[1], { s: '강원', c: -3 }), '출근길 살얼음 주의, 지금 강원 기온 -3도');
   assert.match(src, /else if \(live && W\.icy && h >= 5 && h < 10\) k = 'wxIcy';/); }
 console.log('news-live-wind OK');
+// 10. 첫눈: 실황 눈이 그 겨울 그 시도에서 처음 온 날만 (sv.fs), 많은 눈은 그대로
+{ const t = find('wxFirst'); assert.ok(t && en[t[1]] && en[t[2]], 'wxFirst en'); assert.match(t[1], /지금 \{s\}/);
+  assert.ok(src.includes("if (k === 'wxSnow' && live && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0];"));
+  assert.ok(src.includes("if (sv.fs[sk] === K.key) k = 'wxFirst';")); assert.ok(src.includes('!/^wx(Rain|Snow|First)/.test(k)'));
+  console.log('news first snow ok'); }
