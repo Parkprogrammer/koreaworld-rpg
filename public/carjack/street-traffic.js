@@ -54,6 +54,8 @@ export function createStreetTraffic() {
       if (ag.isBus) v = min(v, 16);
       if (ag.kind === 'garbage') v = c >= 2 ? 2.8 : min(v, 11);
       if (night) v *= 1.08;
+      // 지방 길(e.kr)의 막힘은 regional.js(jamZone, jamArterial: 큰 도시 교차로, 간선, 시각별)가 자리에 맞게 한다: 시골 국도에 출퇴근 파동, 한낮 감속을 겹치지 않음
+      else if (e.kr) { /* regional congestion only */ }
       else if (rush && c <= 2) {
         const ph = (m[4] * m[7] + m[6] * m[8]) * 0.035 + clock * 0.18 + (m[7] > 0 ? 0 : 1.7), w = 0.5 + 0.5 * sin(ph);
         v = c <= 1 ? 2.5 + (v * 0.6 - 2.5) * w * w : v * (0.55 + 0.25 * w);

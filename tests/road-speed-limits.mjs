@@ -56,7 +56,7 @@ const c0 = S[0];
 assert.ok(c0 && c0.n > 300, 'cars on the expressway');
 const mean = c0.v / c0.n * 3.6, mx = c0.mx * 3.6;
 console.log(`[info] Gyeongbu near Cheonan: expressway mean ${mean.toFixed(1)} km/h, max ${mx.toFixed(1)} `);
-assert.ok(mean > 63 && mx > 85 && mx <= LEGAL_KMH.hw * 1.15, 'expressway traffic up to the legal 100 km/h (was mean 58.8, max 84.8; flow slows big roads at noon)');
+assert.ok(mean > 70 && mx > 95 && mx <= LEGAL_KMH.hw * 1.15, 'expressway traffic up to the legal 100 km/h (was mean 58.8, max 84.8; the Seoul noon and rush slowdowns no longer apply on regional roads)');
 let town50 = 0, open = 0; for (const e of T.graph.edges) if (e && e.kr && !e.dead && e.vl) { const k = Math.round(e.vl * 3.6); if (k === 50) town50 += e.L; else if (k < 100) open += e.L; }
 console.log(`[info] limits here: town 50 ${(town50 / 1000).toFixed(1)} km, open road 60/80 ${(open / 1000).toFixed(1)} km`);
 assert.ok(town50 > 5000, 'Cheonan streets keep 50');
@@ -64,4 +64,7 @@ console.log('[PASS] 2. expressway cars drive at expressway speed');
 console.log(`[info] fastest lorry ${(hv * 3.6).toFixed(1)} km/h, fastest coach ${(hw * 3.6).toFixed(1)} km/h`);
 assert.ok(hv * 3.6 <= 80.5 && hw * 3.6 <= 106, 'lorries 80 on the expressway, coaches not over 105');
 console.log('[PASS] 3. lorries keep 80, coaches about 100');
+const stSrc = fs.readFileSync('public/carjack/street-traffic.js', 'utf8');
+assert.match(stSrc, /else if \(e\.kr\) \{[^}]*\}\s*else if \(rush && c <= 2\)/, 'regional roads skip the Seoul rush waves and noon slowdown (regional.js jam model does it by place)');
+console.log('[PASS] 4. regional congestion comes from regional.js only');
 process.exit(0);
