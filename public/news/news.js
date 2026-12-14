@@ -150,8 +150,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
 
 // 서울 밖 전국: 지역 축제, 오일장(실제 장날 끝자리), 명절,주말 고속도로 정체, 대도시 출퇴근 정체, 시도별 계절 특보
 // 놀이용 지역 특보를 평년 날씨 모형(app-ext/weather.js climWeek, 그 시도 대표 좌표의 그날)으로: 폭염 최고 33도(체감 대신 기온, 추정),
-// 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈 시간당 1 cm(물 1 mm) 이상. 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
-export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && d.mm >= 1 : null;
+// 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈은 하루 5 cm 이상(대설주의보 기준, 관측소 눈 깊이 배율 곱한 모형 cm). 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
+export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && (d.cm ?? d.mm * 5) >= 5 : null;
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;

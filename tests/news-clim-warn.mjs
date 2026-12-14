@@ -10,7 +10,7 @@ import { dayEvents, climWarn } from '../public/news/news.js';
 assert.equal(climWarn('heat', { hi: 34 }), true); assert.equal(climWarn('heat', { hi: 31 }), false);
 assert.equal(climWarn('cold', { lo: -13 }), true); assert.equal(climWarn('cold', { lo: -8 }), false);
 assert.equal(climWarn('rain', { wet: true, snow: false, mm: 20 }), true); assert.equal(climWarn('rain', { wet: true, snow: false, mm: 3 }), false);
-assert.equal(climWarn('snow', { wet: true, snow: true, mm: 2 }), true); assert.equal(climWarn('rain', { wet: true, snow: true, mm: 20 }), false);
+assert.equal(climWarn('snow', { wet: true, snow: true, mm: 2, cm: 8 }), true); assert.equal(climWarn('snow', { wet: true, snow: true, mm: 2, cm: 3 }), false); assert.equal(climWarn('rain', { wet: true, snow: true, mm: 20 }), false);
 assert.equal(climWarn('typhoon', { hi: 40 }), null); assert.equal(climWarn('dust', {}), null); assert.equal(climWarn('heat', null), null);
 
 const J = JSON.parse(fs.readFileSync('public/data/news/events.json', 'utf8'));
