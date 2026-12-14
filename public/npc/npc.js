@@ -1441,7 +1441,9 @@ export function createNpcManager(
       const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
       if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
           (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
-        companion.gl = action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' : '빗소리 들으며 걸으니 좋네요.';
+        companion.gl = action === 'wait' ? '잠깐만 기다려 주세요. 같이 가요.' :
+          action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' :
+          umbrella.waited ? '기다려 줘서 고마워요. 어깨 젖지 않게 이쪽으로 와요.' : '빗소리 들으며 걸으니 좋네요.';
         companion.rainUntil = companion.courtesyUntil = companion.gm = simT + 2.5;
       }
     } else if (umbrella.actor) umbrella.reset();
