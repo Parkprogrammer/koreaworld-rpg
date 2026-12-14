@@ -111,3 +111,8 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
   assert.ok(diff > 0, 'anom changes some rain/snow');
   const a = climGround(Date.UTC(2027, 0, 20, 3), ms => normalTempC(ms, null, 37.5, 1, 127, 50), 'x0'), b = climGround(Date.UTC(2027, 0, 20, 3), ms => normalTempC(ms, null, 37.5, 1, 127, 50) + climAnom(ms), 'x1');
   assert.ok(Number.isFinite(a.cm) && Number.isFinite(b.cm)); console.log('anom snow/rain OK', diff); }
+// 18) 겨울 한파 날은 맑고 바람 셈(winterZ): 1월 추운 날 구름 평균이 포근한 날보다 낮고 바람은 셈, 여름은 영향 없음
+{ const { winterZ, climSky, windDay, climAnom } = await import('../public/app-ext/weather.js'); const c = [[0, 0, 0], [0, 0, 0]];
+  for (let y = 2020; y < 2030; y++) for (let d = 1; d <= 31; d++) { const t = Date.UTC(y, 0, d, 3), z = winterZ(t); if (Math.abs(z) < .5) continue; const i = z < 0 ? 0 : 1; c[i][0] += climSky(t, 37.57, 126.97); c[i][1] += windDay(t); c[i][2]++; }
+  const cold = c[0].map(v => v / c[0][2]), warm = c[1].map(v => v / c[1][2]); assert.ok(cold[0] < warm[0] - 5 && cold[1] > warm[1], [cold, warm].join('|'));
+  assert.equal(winterZ(Date.UTC(2027, 6, 10, 3)), 0); console.log('winter z OK', cold.map(v => v.toFixed(2)).join(), warm.map(v => v.toFixed(2)).join()); }

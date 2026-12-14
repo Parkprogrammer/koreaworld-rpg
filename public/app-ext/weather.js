@@ -81,13 +81,17 @@ export function sunPct(m, lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return SUN_PCT[m];
   let w = 0, v = 0; for (const [la, lo, S] of SUN_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * S[m]; } return v / w;
 }
-export function climSky(t = Date.now(), lat = NaN, lon = NaN) { const k = new Date(t + 9 * 36e5), u = (h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; })(fnv('sky' + k.toISOString().slice(0, 10))) / 4294967296; return Math.round(Math.max(0, Math.min(100, 100 - sunPct(k.getUTCMonth(), lat, lon) + (u - .5) * 80))); }
+export function climSky(t = Date.now(), lat = NaN, lon = NaN) { const k = new Date(t + 9 * 36e5), u = (h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; })(fnv('sky' + k.toISOString().slice(0, 10))) / 4294967296; return Math.round(Math.max(0, Math.min(100, 100 - sunPct(k.getUTCMonth(), lat, lon) + (u - .5) * 80 + WINTER_SKY * winterZ(t)))); }
 // 평년 날씨 맑은 날, 흐린 날의 일교차(배율, 추정): 구름이 낮 볕과 밤 복사 냉각을 함께 막아 흐린 날은 일교차가 줄고 맑은 날은 커짐(Dai, Trenberth, Karl 1999
 //   J. Climate 12, 2451). 그달 평균 구름(100 - 가조율)보다 1%p 맑을 때마다 0.8% 크게 해 한 달 평균 일교차는 평년 그대로, 0.6~1.4로 자름
 export function skyAmp(t = Date.now(), lat = NaN, lon = NaN) { const m = new Date(t + 9 * 36e5).getUTCMonth(); return Math.max(.6, Math.min(1.4, 1 + .008 * (100 - sunPct(m, lat, lon) - climSky(t, lat, lon)))); }
 export const climSkyCloud = (t = Date.now(), DAYS = RAIN_DAYS, lat = NaN, lon = NaN) => Math.max(climCloud(t, DAYS) ?? 0, climSky(t, lat, lon));
 // 평년 날씨의 날마다 기온 치우침(도, 추정): 사흘 간격 마디마다 날짜 해시로 -1.7~1.7 값을 두고 코사인으로 이어(며칠씩 이어지는 추위, 더위), 달별 폭
 //   CLIM_SD(겨울 3.5, 여름 1.6도: 하루 평균 기온 편차의 흔한 크기, 추정)를 곱함. 전국 같은 날(큰 기압계). 평년 그대로면 여름 한낮이 33도에 닿지 않아 폭염이 없었음
+// 겨울(12~2월) 한파는 시베리아 고기압이 내려와 맑고 바람이 세며, 포근한 날은 흐린 날이 많음(삼한사온, 추정): 치우침 z(=climAnom/CLIM_SD)
+//   한 단위에 구름 WINTER_SKY %p, 바람 세기 WINTER_WIND 배. z 평균이 0이라 한 달 평균 구름, 바람은 그대로
+export const WINTER_SKY = 10, WINTER_WIND = .15;
+export function winterZ(t = Date.now()) { const m = new Date(t + 9 * 36e5).getUTCMonth(); return m === 11 || m <= 1 ? climAnom(t) / CLIM_SD[m] : 0; }
 export const CLIM_SD = [3.5, 3.3, 2.8, 2.4, 2.0, 1.7, 1.6, 1.6, 1.9, 2.4, 2.9, 3.4];
 const nodeV = n => { let h = fnv('an' + n); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (((h ^ (h >>> 16)) >>> 0) / 4294967296 * 2 - 1) * 1.73; };
 export function climAnom(t = Date.now()) { const k = new Date(t + 9 * 36e5), d = (t + 9 * 36e5) / 864e5 / 3, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.round((nodeV(n) * (1 - f) + nodeV(n + 1) * f) * CLIM_SD[k.getUTCMonth()] * 10) / 10; }
@@ -100,7 +104,7 @@ export const WIND_DIR = [315, 315, 290, 270, 250, 225, 225, 225, 270, 290, 315, 
 //   exp(WIND_DAY_SD z - SD^2/2)(로그 정규, 평균 1). 하루 평균 풍속의 날마다 변동(변동 계수 약 0.35, 추정). 전국 같은 날(큰 기압계)
 export const WIND_DAY_SD = .35;
 const windNode = n => { let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('wd' + n + ':' + j); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return z * 2; };
-export function windDay(t = Date.now()) { const d = (t + 9 * 36e5) / 864e5 / 2, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.exp(WIND_DAY_SD * (windNode(n) * (1 - f) + windNode(n + 1) * f) - WIND_DAY_SD * WIND_DAY_SD / 2); }
+export function windDay(t = Date.now()) { const d = (t + 9 * 36e5) / 864e5 / 2, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.exp(WIND_DAY_SD * (windNode(n) * (1 - f) + windNode(n + 1) * f) - WIND_DAY_SD * WIND_DAY_SD / 2) * Math.max(.5, 1 - WINTER_WIND * winterZ(t)); }
 export function climWind(t = Date.now(), h = null, wet = false, daily = false) {
   const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
   const f = (1.025 + .375 * Math.cos((h - 14.5) / 24 * 2 * Math.PI)) * (daily ? windDay(t) : 1);
