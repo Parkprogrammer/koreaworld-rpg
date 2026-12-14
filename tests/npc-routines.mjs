@@ -217,12 +217,12 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     assert.ok(walkers[3].x-walkers[2].x > .59);
   }
   {
-    // 12월 자선냄비: 1~24일 낮, 봉사자(손짓)와 냄비, 멈춘 사람
+    // 12월 자선냄비: 1~31일 낮, 봉사자(손짓)와 냄비, 멈춘 사람
     const [sl, so] = PL.sa[0], sx = toX(so), sz = toZ(sl), sa = (h = 15) => pl.ex(sx, sz, h, false, false).filter(x => x.i.startsWith('sa:'));
     const r = sa(), ring = r.find(x => x.i.endsWith(':0'));
     assert.ok(ring && ring.wv > 0 && r.length >= 1 && !sa(23).length, 'bell ringer in December daytime');
     pl.props(r.map(x => ({ ...x, yaw: x.y, y: 0, _cid: x.i, activity: x.ac })), false); assert.ok(kt.count === 1 && kt.visible, 'kettle prop');
-    day = new Date(2026, 11, 26); assert.ok(!sa().length, 'none after Christmas Eve'); day = new Date(2026, 11, 10);
+    day = new Date(2026, 11, 30); assert.ok(sa().length, 'still on Dec 30'); day = new Date(2027, 0, 2); assert.ok(!sa().length, 'none in January'); day = new Date(2026, 11, 10);
   }
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'park_leisure', npc: { uuid: 'a' } }], false); assert.ok(um.count === 0 && !dg.visible); pl.dispose();
   const st = pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }); assert.ok(st && st.k === 'park-bench-lamp1' && !pl.seat({ x: 0, z: 0, activity: 'exercise_run' }), 'nearest bench for resting citizens');
