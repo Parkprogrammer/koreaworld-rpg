@@ -2501,7 +2501,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (wetK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= wetK;
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
-    if (sS > 0 && m[3] <= 0) {
+    const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
+      ? TB.approach(ag, e) : Infinity;
+    if (sS > 0 && m[3] <= 0 && bayCap === Infinity) {
       const s = sS - m[0];
       if (s >= 0 && s < 18) { if (s < 1.8) { if (ag.isBus) ag.doorAt = simTime; m[2] = e.kr && RX ? (ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3; m[3] = e.kr ? m[2] + 4 : 28; m[1] = sp = 0; if (ag === ridingAgent) onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) })); } else sp = Mmin(sp, Mmax(2.5, s * 0.6)); }
     }
@@ -2637,6 +2639,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         }
       }
     }
+    if (bayCap < sp) sp = bayCap;
     ag.brk = sp < m[1] - 0.4 || m[1] < 0.3;
     m[1] += (sp - m[1]) * Mmin(1, dt * (sp < m[1] ? 12 : 5.5));
     if (m[1] < 0.05 && sp === 0) m[1] = 0;

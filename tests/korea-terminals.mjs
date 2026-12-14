@@ -101,7 +101,7 @@ const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.positi
 const npc = createNpcManager(scene, camera, () => null, manifest, () => 0, () => 0, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {});
 await npc.readyPromise;
 
-import { TERMINALS, SERVICE, ALIGHT, inService, nextSlot, standFor, terminalStops, pointAt } from '../public/traffic-ext/terminals.js';
+import { createTerminals, TERMINALS, SERVICE, ALIGHT, inService, nextSlot, standFor, terminalStops, pointAt } from '../public/traffic-ext/terminals.js';
 // 1) pure parts
 {
   assert.ok(!inService(5.4) && inService(5.5) && inService(23.4) && !inService(23.5) && !inService(2), 'service 05:30 to 23:30');
@@ -112,6 +112,31 @@ import { TERMINALS, SERVICE, ALIGHT, inService, nextSlot, standFor, terminalStop
   for (const [i, st] of S.entries()) { assert.ok(/(시외|고속|종합|공용|버스)\s*터미널/.test(st.name) && !/화물|여객|사거리|공항|구터미널/.test(st.name), 'planner takes the name'); assert.ok(Math.abs(O.lat - st.z / O.kz - TERMINALS[i].lat) < 1e-9); }
   const [px, pz, fx, fz] = pointAt({ pts: [0, 0, 10, 0, 10, 10] }, 15); assert.ok(Math.abs(px - 10) < 1e-9 && Math.abs(pz - 5) < 1e-9 && Math.abs(fz - 1) < 1e-9 && Math.abs(fx) < 1e-9);
   console.log('[PASS] 1. service hours, slots, stand = alight then the next slot, terminal stops');
+}
+// A replan or a second coach in the next lane must not take over boarding.
+// Even once the doors close, leave room for both half lengths and the gap.
+{
+  const tb = createTerminals();
+  const e = { ts: 30, tn: TERMINALS[0].n, pts: [0, 0, 100, 0] };
+  const coach = (s, len) => ({ active: true, spawnN: 1, edge: e, len, maxSpeed: 22, motion: [s, 0, 0, 0, s, 0, 0, 1, 0] });
+  const first = coach(29, 12), second = coach(16.5, 10);
+  tb.plan([e], 0);
+  const bay = tb.bays.get(e);
+  assert.equal(tb.approach(first, e), Infinity);
+  const until = 36 + tb.dwell(first, e, 36);
+  tb.plan([e], 0);
+  assert.equal(tb.bays.get(e), bay);
+  assert.equal(tb.approach(second, e), 0);
+  tb.update(until, 10, 0, 0);
+  assert.equal(tb.stats.departures, 1);
+  assert.equal(tb.approach(second, e), 0);
+  assert.equal(tb.approach(first, e), first.maxSpeed);
+  first.motion[0] += 4;
+  assert.ok(tb.approach(second, e) > 0 && tb.approach(second, e) < Infinity);
+  first.motion[0] = 43;
+  assert.equal(tb.approach(second, e), Infinity);
+  first.motion[0] = 29; first.spawnN++;
+  assert.equal(tb.approach(second, e), Infinity);
 }
 const frames = async (n) => { for (let k = 0; k < n; k++) { npc.update(1 / 30, st.pos, env.tod, 'clear'); T.update(1 / 30, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
 for (let i = 0; i < 10; i++) { await frames(30); await new Promise(r => setTimeout(r, 20)); }
@@ -129,7 +154,11 @@ for (let i = 0; i < 10; i++) { await frames(30); await new Promise(r => setTimeo
   const roadD = (x, z) => { const P = bay.e.pts; let best = 1e9; for (let j = 0; j + 3 < P.length; j += 2) { const ax = P[j], az = P[j + 1], bx = P[j + 2], bz = P[j + 3], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z)); } return best; };
   let maxQ = 0, offRoad = true, qSeen = 0, coachSeen = 0;
   for (let k = 0; k < 8 * 60; k++) {
+    const standing = bay.coach;
     await frames(30);
+    if (standing && standing.ag.spawnN === standing.n && standing.ag.active && standing.ag.edge === bay.e &&
+        T.getSignalState().simTime < standing.until)
+      assert.equal(bay.coach === standing, true, 'coach retains its bay until departure');
     const q = npc.crowd.filter(a => a._rd === 6 && a.st && !a.ab && Math.hypot(a.x - a.st.x, a.z - a.st.z) < 0.2);
     qSeen = Math.max(qSeen, q.length);
     for (const a of q) if (roadD(a.x, a.z) < (bay.e.w || 7) / 2 + 0.5) offRoad = false;
