@@ -226,7 +226,8 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /mkEve = lunarEve\(/);
   // 복날 배율(crowd.bok): 2026-07-15 초복 치킨집 1.4, 다음 날은 1
   { const { crowdDayMul: cdm } = await import('../public/lib/shop-hours.js'), CJ = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8')).crowd, C0 = { bok: CJ.bok };
-    assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), null), 1.4); assert.equal(cdm('chicken', C0, Date.parse('2026-07-16T03:00:00Z'), null), 1); assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), 3), 1, 'fixed weekday'); }
+    assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), null), 1.4); assert.equal(cdm('chicken', C0, Date.parse('2026-07-16T03:00:00Z'), null), 1); assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), 3), 1, 'fixed weekday');
+    assert.equal(cdm('flower', { ceremony: CJ.ceremony }, Date.parse('2027-03-02T03:00:00Z'), null), 1.5, 'entrance ceremony flowers'); assert.equal(cdm('flower', { ceremony: CJ.ceremony }, Date.parse('2027-03-04T03:00:00Z'), null), 1); }
   // 기념일 배율(crowd.dateMul): 어버이날 꽃집, 크리스마스 이브 빵집
   assert.equal(crowdDayMul('flower', C, D('2027-05-07')), 1.8); assert.equal(crowdDayMul('flower', C, D('2027-05-20')), 1);
   assert.equal(crowdDayMul('bakery', C, D('2026-12-24')), 1.7);

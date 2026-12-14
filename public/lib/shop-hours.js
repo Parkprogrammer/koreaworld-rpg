@@ -2,7 +2,7 @@
 // 공휴일(lib/kr-holidays.js)에 바뀌는 업종만. null이면 그날 쉰다. 은행은 토, 일, 공휴일 휴무, 의원은 토요일 오전만, 약국은
 // 일요일과 공휴일 대부분 휴무, 다만 공공심야, 휴일지킴이 약국처럼 날마다 돌아가며 문을 여는 당번 약국이 있다(DUTY). 시각은 게임 시각, 날짜는 실제 KST 날짜.
 // openDay.lunar: 설날, 추석 당일에만 더 바뀌는 업종 (동네 식당, 미용실, 옷가게 등은 쉬고 치킨, 빵집, 카페는 짧게; 편의점, PC방은 그대로, 추정).
-import { bokOf, holidayOf, kstDate, lunarEve } from './kr-holidays.js';
+import { bokOf, holidayOf, kstDate, lunarEve, schoolCeremony } from './kr-holidays.js';
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
@@ -13,7 +13,7 @@ export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
 // 가게 손님 요일 배율(city-interact.json crowd.dayMul: 업종 -> [평일, 금요일, 토요일, 일요일과 공휴일], 추정): 술집, 노래방은 금토 밤,
 // 카페, PC방은 주말에 붐빈다. 시간대 곡선(crowd 업종 값)에 곱한다. 없으면 1
 export function crowdDayMul(k, C, t = Date.now(), g = globalThis.__game?.weekday) {
-  const D = C?.dayMul?.[k], le = (C?.lunarEve?.[k] && lunarEve(t, g) ? C.lunarEve[k] : 1) * dateMul(k, C, t) * (C?.bok?.[k] && !Number.isInteger(g) && bokOf(t) ? C.bok[k] : 1); // 설날, 추석 앞 사흘 장보기(crowd.lunarEve), 기념일(crowd.dateMul), 복날(crowd.bok, 치킨, 삼계탕), 추정
+  const D = C?.dayMul?.[k], le = (C?.lunarEve?.[k] && lunarEve(t, g) ? C.lunarEve[k] : 1) * dateMul(k, C, t) * (C?.bok?.[k] && !Number.isInteger(g) && bokOf(t) ? C.bok[k] : 1) * (C?.ceremony?.[k] && !Number.isInteger(g) && schoolCeremony(t, {}) ? C.ceremony[k] : 1); // 설날, 추석 앞 사흘 장보기(crowd.lunarEve), 기념일(crowd.dateMul), 복날(crowd.bok, 치킨, 삼계탕), 추정
   if (!Array.isArray(D)) return le;
   const dt = dayType(t, g), w = Number.isInteger(g) ? g : kstDate(t).wd;
   const ye = C.yearEnd, m = kstDate(t).m, y = ye && m === 12 && dt !== 'rest' ? ye[k] ?? 1 : 1; // 12월 송년회 철(crowd.yearEnd, 일요일과 공휴일 빼고, 추정)
