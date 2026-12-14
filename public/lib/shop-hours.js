@@ -10,6 +10,13 @@ export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';
   return w === 6 ? 'sat' : 'wd';
 }
+// 가게 손님 요일 배율(city-interact.json crowd.dayMul: 업종 -> [평일, 금요일, 토요일, 일요일과 공휴일], 추정): 술집, 노래방은 금토 밤,
+// 카페, PC방은 주말에 붐빈다. 시간대 곡선(crowd 업종 값)에 곱한다. 없으면 1
+export function crowdDayMul(k, C, t = Date.now(), g = globalThis.__game?.weekday) {
+  const D = C?.dayMul?.[k]; if (!Array.isArray(D)) return 1;
+  const dt = dayType(t, g), w = Number.isInteger(g) ? g : kstDate(t).wd;
+  return D[dt === 'rest' ? 3 : dt === 'sat' ? 2 : w === 5 ? 1 : 0] ?? 1;
+}
 // 설날, 추석 당일(전날, 다음 날은 아님): 동네 식당, 가게 대부분이 문을 닫는 날. openDay.lunar가 rest 위에 더 닫는다 (추정)
 export const lunarDay = (t = Date.now()) => !Number.isInteger(globalThis.__game?.weekday) && /(^|, )(설날|추석)(,|$)/.test(holidayOf(t)?.name || '');
 

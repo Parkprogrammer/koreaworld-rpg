@@ -8,7 +8,7 @@ const h32 = t => { let x = 2166136261; for (let i = 0; i < t.length; i++) x = Ma
 const ang = a => atan2(sin(a), cos(a));
 let FM = null;
 
-export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low }) {
+export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1 }) {
   const C = J.crowd || {}, curve = C[sk] || C[kind] || C.def || [[0, 24, 0.3]], stayR = (C.stay || {})[sk] || (C.stay || {})[kind] || [120, 300];
   const ageW = (C.age || {})[sk] || (C.age || {})[kind];
   const party = (C.party || {})[sk] || (C.party || {})[kind] || [1];
@@ -113,7 +113,7 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
   const server = pass && add(pickCit(c => { const a = +c.age || 40; return a >= 19 && a <= 66 ? 1 : 0; }, name + ':server'), { x: pass[0], z: pass[1], yaw: 0, role: 'server', st: 'work', q: { col: staffCol }, p: { base: 0 } });
 
   // 손님 무리: 같은 탁자의 빈자리에 1~4명
-  const occ = h => { for (const [a, b, v] of curve) if (h >= a && h < b) return v; return 0; };
+  const occ = h => { for (const [a, b, v] of curve) if (h >= a && h < b) return min(0.95, v * dayMul); return 0; }; // dayMul: 요일 배율 (lib/shop-hours.js crowdDayMul)
   const pickN = () => { let r = random(), s = 0; for (let i = 0; i < party.length; i++) if ((s += party[i]) >= r) return i + 1; return 1; };
   function freeTable(n) {
     const tbs = [...groups.values()].filter(t => t.every(s => !s.who) && t.length >= n);

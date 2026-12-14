@@ -3,7 +3,7 @@
 // Run: node tests/shop-hours.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { dayType, hoursFor, isOpenAt } from '../public/lib/shop-hours.js';
+import { crowdDayMul, dayType, hoursFor, isOpenAt } from '../public/lib/shop-hours.js';
 
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const at = s => Date.parse(s + 'T12:00:00+09:00');
@@ -194,4 +194,17 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.deepEqual(J.subwayH, [5.5, 25]); assert.deepEqual(J.subwayHWe, [5.5, 24]);
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /\[h0, h1\] = regionSido\(st\.pos\) && J\.subwayHKr \? J\.subwayHKr\.h : dayType\(\) === 'wd' \? J\.subwayH : J\.subwayHWe \|\| J\.subwayH/);
   console.log('[PASS] weekend last subway at midnight');
+}
+// 가게 손님 요일 배율(crowd.dayMul): 술집은 금요일 > 평일 > 일요일, 표 없는 업종은 1, 손님 곡선 쪽 연결
+{
+  const C = J.crowd, wed = Date.parse('2026-12-16T12:00:00+09:00');
+  const m = (k, g) => crowdDayMul(k, C, wed, g);
+  assert.ok(m('pub', 5) > m('pub', 3) && m('pub', 3) > m('pub', 0), 'pub fri > wed > sun');
+  assert.ok(m('cafe', 6) > m('cafe', 3) && m('hosp', 6) > m('hosp', 3), 'weekend cafe, saturday clinic');
+  assert.equal(m('conv', 3), 1, 'no table');
+  assert.equal(crowdDayMul('pub', C, Date.parse('2026-12-25T20:00:00+09:00')), C.dayMul.pub[3], 'christmas is a rest day');
+  for (const [k, v] of Object.entries(C.dayMul)) if (k !== 'note') { assert.ok(C[k], 'curve for ' + k); assert.equal(v.length, 4); }
+  const sp = fs.readFileSync('public/interact/shop-people.js', 'utf8'), ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
+  assert.match(sp, /v \* dayMul/); assert.match(ci, /dayMul: crowdDayMul\(/);
+  console.log('[PASS] shop crowd by day of week');
 }
