@@ -248,7 +248,8 @@ export async function createCityInteract(g) {
   // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달
   const fluOn = (t = Date.now()) => { const F = J.flu, d = new Date(t + 9 * 36e5).toISOString().slice(0, 10); return !!F && d >= F.from && d <= F.until; };
   const wxOk = name => { const w = J.wxItem?.[name]; return !Array.isArray(w) || w.includes(g.weather?.()?.mode); }; // 날씨 따라 내놓는 물건(J.wxItem): 비, 눈 오는 날 일회용 우산
-  const inSeason = (name, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => { const r = J.season?.[name]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
+  // 철 값은 [처음 달, 마지막 달] 또는 날짜 ['MMDD', 'MMDD'] (크리스마스 케이크, 빼빼로처럼 며칠만 파는 것)
+  const inSeason = (name, t = Date.now()) => { const r = J.season?.[name]; if (!Array.isArray(r)) return true; const d = new Date(t + 9 * 36e5), m = typeof r[0] === 'string' ? String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') : d.getUTCMonth() + 1; return r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]; };
   // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값). 시각 값(J.timePrice: 이름 -> [[시작, 끝, 값]]): 조조 할인
   // 문화가 있는 날(lib/shop-hours.js cultureDay, J.cultureDay 이름들): 그 수요일 17~21시 영화는 정한 값 (만 18세 이하는 청소년 값)
   const dayPrice = (name, n) => { const h = hourNow(), tp = J.timePrice?.[name]?.find(([a, b]) => h >= a && h < b), v = Math.min(J.dayPrice?.[name]?.[dayType()] ?? n, tp ? tp[2] : Infinity), c = J.cultureDay?.items?.includes(name) && cultureDay(hourNow()); return c ? Math.min(v, ageCat() && ageCat() !== 'elder' ? c.youth : c.adult) : v; };
