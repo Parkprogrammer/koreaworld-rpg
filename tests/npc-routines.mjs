@@ -106,8 +106,14 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   const [sl, so] = PL.st[0], sx = toX(so), sz = toZ(sl);
   assert.ok(pl.mul(sx, sz, 8, false) > 1.5 && pl.mul(sx + 4000, sz + 4000, 8, false) >= 1 && pl.mul(sx, sz, 8, true) < 1.5, 'rush multiplier at stations on weekdays only');
   const e = PL.sc.find(r => r[2] === 0), ex = toX(e[1]), ez = toZ(e[0]);
-  const kids = Array.from({ length: 200 }, (_, i) => pl.ar(ex, ez, 8.2, false, i * 97, 'residential')).filter(a => a === AR[5] || a === AR[6]).length;
+  const kidsAt = (g, X = ex, Z = ez, h0 = 8.2) => { const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), ...g }; const n = Array.from({ length: 200 }, (_, i) => pl.ar(X, Z, h0, false, i * 97, 'residential')).filter(a => a === AR[5] || a === AR[6]).length; globalThis.__game = W0; return n; };
+  const kids = kidsAt({ schoolBreak: false });
   assert.ok(kids > 60, 'kids near an elementary school at 8:12 on a weekday: ' + kids);
+  // 방학에는 등교 인파 없음, 수능일엔 고등학교 앞만 없음(초등학교는 그대로)
+  assert.ok(kidsAt({ schoolBreak: true }) < kids / 2, 'no school arrival crowd in vacation: ' + kidsAt({ schoolBreak: true }));
+  assert.ok(kidsAt({ schoolBreak: false, suneung: true }) > 60, 'elementary schools open on suneung day');
+  { const hs = PL.sc.find(r => r[2] === 2), hx = toX(hs[1]), hz = toZ(hs[0]), mul = g => { const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), ...g }; const v = pl.mul(hx, hz, 7.7, false); globalThis.__game = W0; return v; };
+    assert.ok(mul({ schoolBreak: false, suneung: false }) > mul({ schoolBreak: false, suneung: true }), 'high school arrival crowd gone on suneung day'); }
   {
     const pk = h => PL.sc.filter(r => !r[2]).slice(0, 40).flatMap(r => pl.ex(toX(r[1]), toZ(r[0]), h, false, false)).filter(x => x.i.startsWith('pk:'));
     const p14 = pk(14), p15 = pk(15.3);

@@ -1,6 +1,6 @@
 import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
-import { breakNow, lunarEve, lunarPhase, schoolCeremony } from '../lib/kr-holidays.js';
+import { breakNow, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
 //   ar : 새로 나오는 군중의 모습 (학교 앞 아이, 학생 / 역 앞 직장인 / 공원 어르신), 확률은 places.json k
@@ -58,7 +58,11 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     }
     return best;
   };
-  const rush = (h, we) => !we && inW(h, K.rush), sch = (h, we) => p => !we && p[2] >= 0 && inW(h, K.school[p[2]]);
+  // 학교 앞 등하교 인파(K.school, 학교급 p[2]: 0 초 1 중 2 고): 방학(breakNow)에는 없고, 수능일(suneungNow)에는 고등학교가 시험장이나
+  //   휴업이라 고등학교 앞도 없다(교육부 수능 시행 계획, 재학생 휴업). 5초마다 한 번 다시 본다(near가 학교마다 부름)
+  let soT = -1e9, soK = '', soB = false, soS = false;
+  const schOff = lv => { const n = Date.now(), g = globalThis.__game, k = g ? g.weekday + ':' + g.schoolBreak + ':' + g.suneung : ''; if (Math.abs(n - soT) > 5000 || k !== soK) { soT = n; soK = k; soB = breakNow(); soS = suneungNow(); } return soB || (lv === 2 && soS); };
+  const rush = (h, we) => !we && inW(h, K.rush), sch = (h, we) => p => !we && p[2] >= 0 && inW(h, K.school[p[2]]) && !schOff(p[2]);
   // [BLDG-B] the named meshes (benches, vending machines, bus stops) are looked up once and kept while they are still in the scene: a
   // whole-scene name search per call, several calls per frame, was about 2 % of the world step (perf check 1212). A missing or
   // removed mesh is searched again on the next call.
