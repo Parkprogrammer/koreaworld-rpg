@@ -2,7 +2,7 @@
 import * as THREE from './three-ns.js';
 import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { presetSun, nightMoon } from './sun-pos.js';
+import { presetSun, nightMoon, daySun } from './sun-pos.js';
 
 let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
@@ -162,6 +162,18 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     if (Math.floor((Date.now() + 9 * 36e5) / 864e5) !== sunAt.day || !Number.isFinite(sunAt.lat) || !Number.isFinite(sunAt.lon) || Math.abs(ll[0] - sunAt.lat) > .3 || Math.abs(ll[1] - sunAt.lon) > .3) applyTod(todIndex);
   }
 
+  // 낮(정오 프리셋) 동안 3초마다 게임 시각의 실제 해로 방향만 옮김(src/sun-pos.js daySun): 오전엔 남동, 오후엔 남서에서 비추고 그림자가 돈다.
+  //   0.3도 넘게 바뀔 때만 고치고, 빛 세기와 반사(환경맵)는 프리셋 값 그대로(다시 굽지 않음)
+  let driftT = 0;
+  function sunDrift(dt) {
+    if ((driftT += dt) < 3) return; driftT = 0;
+    if (disposed || curP?.id !== 'noon' || !sunAt?.real || curP.lightPhi !== undefined) return;
+    const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
+    const s = daySun(sunAt.lat, sunAt.lon, Date.now(), gh); if (!s || (Math.abs(s.alt - (sunAt.alt ?? 0)) < .3 && Math.abs((((s.az - (sunAt.az ?? 0)) % 360) + 540) % 360 - 180) < .3)) return;
+    sunAt.alt = s.alt; sunAt.az = s.az; sunAt.h = gh;
+    sunDir.setFromSphericalCoords(1, d2r(s.phi), d2r(s.theta));
+    sky.material.uniforms.sunPosition.value.copy(sunDir); envSky.material.uniforms.sunPosition.value.copy(sunDir);
+  }
   // 비,눈 오는 날 흐린 하늘: 구름 덮개,탁도를 올리고 햇빛을 줄이고 하늘 채움광을 늘려 그림자를 지우고, 안개를 같은 밝기의 회색으로.
   // 반사(환경맵)도 회색 하늘로 다시 굽는다(젖은 도로가 맑은 하늘을 비추지 않게). 값은 applyTod가 잡은 기준(B)에서만 계산해 누적되지 않는다.
   // 먼지 하늘(d 0~1, weather.dust; y 황사면 참): 하늘 탁도를 올리고 햇빛을 줄이고 안개를 회갈색(황사는 누런 흙빛)으로 (추정: 색은 사진 어림)
@@ -247,7 +259,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   function recordFrame(dt) {
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
-    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } // 시작 때 위치가 아직 없으면 2초마다
+    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
     lastHud = now;
     if (perfVis && hudEl) {

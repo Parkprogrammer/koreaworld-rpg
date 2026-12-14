@@ -33,6 +33,13 @@ export function presetSun(id, lat, lon, t = Date.now(), alt0 = 8) {
   return null;
 }
 // KST(UTC+9, 135E 기준) 실제 남중 시각(시): 경도 차((135 - lon) / 15)와 균시차 포함 (서울 약 12.5시, 부산 약 12.4시)
+// 낮(정오 프리셋) 동안 게임 시각 h(KST)의 실제 해: 시간이 가면 해가 동쪽에서 서쪽으로 옮겨 가고 그림자가 돈다. 정오 프리셋 빛과
+//   어울리게 고도는 minAlt 아래로 내리지 않는다(단순화). 반환은 presetSun과 같은 꼴
+export function daySun(lat, lon, t = Date.now(), h = 12.5, minAlt = 15) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon) || !Number.isFinite(h)) return null;
+  const s = sunPosition(atKst(t, h), lat, lon), alt = Math.max(minAlt, s.alt);
+  return { phi: +(90 - alt).toFixed(2), theta: +(((180 - s.az) % 360 + 360) % 360).toFixed(2), alt, az: s.az };
+}
 export function solarNoonKst(lon, t = Date.now()) {
   if (!Number.isFinite(lon)) return null;
   const d = atKst(t, 12).valueOf() / DAY - 0.5 + J1970 - J2000, M = RAD * (357.5291 + 0.98560028 * d);
