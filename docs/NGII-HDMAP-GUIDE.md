@@ -6,7 +6,7 @@
 
 ## 게임에 적용한 범위
 
-원본은 국토지리정보원 정밀도로지도, 브이월드 WFS, 공공누리 제1유형입니다. [수집 브랜치](https://github.com/yj-yu/koreaworld-rpg/tree/data-hdmap-raw/hdmap-raw)와 [게임에 사용한 파일별 SHA-256 및 구역별 집계](../public/data/hd/sources.json)를 따로 관리합니다. 집계는 중복 제거와 변환을 마친 후보 수입니다. 겹치는 지역은 먼저 읽은 자료에 귀속합니다. 링크와 차선 수의 단위는 원본 객체를 단순화한 선분입니다.
+원본은 국토지리정보원 정밀도로지도, 브이월드 WFS, 공공누리 제1유형입니다. 원본은 외부에 보관하고 저장소에서는 [게임에 사용한 파일별 SHA-256 및 구역별 집계](../public/data/hd/sources.json)를 관리합니다. 집계는 중복 제거와 변환을 마친 후보 수입니다. 겹치는 지역은 먼저 읽은 자료에 귀속합니다. 링크와 차선 수의 단위는 원본 객체를 단순화한 선분입니다.
 
 | 자료 | 적용 방법 | 남는 한계 |
 | --- | --- | --- |
@@ -20,11 +20,11 @@
 
 ### 재현
 
-저장소 루트에서 실행합니다. 정밀지도 원본을 이미 별도 폴더에 받았다면 첫 두 줄은 생략합니다.
+저장소 루트에서 실행합니다. 보관본을 사용할 때는 ZIP 파일 9개를 같은 빈 폴더에 풉니다. 재수집한 경우에도 원본과 압축 파일은 저장소 밖이나 무시되는 로컬 폴더에 보관합니다.
 
 ```sh
 mkdir -p raw/ngii-hdmap
-git archive origin/data-hdmap-raw:hdmap-raw | tar -x -C raw/ngii-hdmap
+for part in 01 02 03 04 05 06 07 08 09; do unzip "$HOME/Downloads/KO-OP-NGII-20261213-$part.zip" -d raw/ngii-hdmap; done
 node --max-old-space-size=5400 scripts/build-hd-roads.mjs raw/ngii-hdmap public/data/hd
 node scripts/audit-hangang-hd.mjs
 node tests/hd-roads.mjs && node tests/hd-paint.mjs && node tests/hd-traffic.mjs
@@ -161,6 +161,8 @@ node scripts/import-ngii-hdmap.mjs
 # NGII Precision Road Map (HD Map) Fetch and Import Guide
 
 These tools fetch or convert National Geographic Information Institute (NGII) Precision Road Map data into provenance-tagged JSON using KO-OP local 3D coordinates (`x, y, z`). Keep raw downloads and generated files locally under `raw/ngii-hdmap/` and do not commit them (`raw/` is gitignored).
+
+To reproduce the processed data from the archived snapshot, extract all nine KO-OP-NGII ZIP files into the same empty `raw/ngii-hdmap/` directory. The build reads the local files and writes game tiles to `public/data/hd/`. Keep the source archives outside version control.
 
 ## Option A. Check V-World WFS availability
 
