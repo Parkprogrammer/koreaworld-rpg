@@ -11486,5 +11486,8 @@
 "🌊 물때 조금 (밀물 썰물 차가 가장 작은 날)": "🌊 Neap tide (smallest tidal range)",
 "🌊 물때 무시 (조금 다음 날)": "🌊 Day after neap tide",
 "{s} 서해안 사리 물때, 갯벌 고립 조심": "Spring tide on the {s} west coast, beware of being cut off on the mudflats",
-"오늘은 물때 {n}물로 밀물 썰물 차가 큰 날입니다. 갯벌에 들어가면 밀물이 생각보다 빨리 차오르니 물때표의 만조 시각을 확인하고 일찍 나오세요. 물때는 음력 날짜로 센 값(7물때식)이라 실제 조석 예보와 다를 수 있습니다.": "Today is tide day {n}, with a large gap between high and low water. On the mudflats the tide comes in faster than you think, so check the high tide time and come out early. The tide day is counted from the lunar date (7-day system) and may differ from the official tide forecast."
+"오늘은 물때 {n}물로 밀물 썰물 차가 큰 날입니다. 갯벌에 들어가면 밀물이 생각보다 빨리 차오르니 물때표의 만조 시각을 확인하고 일찍 나오세요. 물때는 음력 날짜로 센 값(7물때식)이라 실제 조석 예보와 다를 수 있습니다.": "Today is tide day {n}, with a large gap between high and low water. On the mudflats the tide comes in faster than you think, so check the high tide time and come out early. The tide day is counted from the lunar date (7-day system) and may differ from the official tide forecast.",
+"오늘 사리라 물이 쫙 빠졌네, 바지락 캐러 가요": "Spring tide today, the water went way out, off to dig clams",
+"갯벌 들어갈 땐 만조 시각부터 확인": "Before going onto the mudflats, check the high tide time first",
+"물 들어오는 속도 진짜 빨라요, 일찍 나왔어요": "The tide comes in really fast, I got out early"
 }
