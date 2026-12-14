@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { crowdDayMul, dayType, hoursFor, isOpenAt } from '../public/lib/shop-hours.js';
+import { lunarEve } from '../public/lib/kr-holidays.js';
 
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const at = s => Date.parse(s + 'T12:00:00+09:00');
@@ -210,4 +211,12 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(Math.abs(m('pub', 3) - crowdDayMul('pub', C, nov, 3) * C.yearEnd.pub) < 1e-9, 'december year-end parties');
   assert.equal(crowdDayMul('cafe', C, wed, 3), crowdDayMul('cafe', C, nov, 3), 'cafes unchanged in december');
   console.log('[PASS] shop crowd by day of week');
+  // 설날, 추석 앞 사흘 장보기: 2027 설날 2월 7일 -> 2월 4~6일, 당일과 그 전 주는 아님. 빵집(방에 들어갈 수 있는 가게)은 배율, 시장 흥정 장면은 두 쌍 더
+  const D = s => Date.parse(s + 'T11:00:00+09:00');
+  assert.ok(lunarEve(D('2027-02-04')) && lunarEve(D('2027-02-06')) && !lunarEve(D('2027-02-03')) && !lunarEve(D('2027-02-07')), 'seollal eve');
+  assert.ok(lunarEve(D('2026-09-24')) && !lunarEve(D('2026-09-25')), 'chuseok 2026-09-25');
+  assert.ok(!lunarEve(D('2027-02-05'), 3), 'fixed weekday tests off');
+  assert.equal(crowdDayMul('bakery', C, D('2027-02-05')), C.lunarEve.bakery, 'bakery before seollal');
+  assert.equal(crowdDayMul('bakery', C, D('2027-02-12')), 1);
+  assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /mkEve = lunarEve\(/);
 }

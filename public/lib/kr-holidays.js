@@ -107,6 +107,12 @@ export function lunarPhase(t = Date.now()) {
   const n = holidayOf(t)?.name || '';
   return /^(설날|추석)$/.test(n) ? 2 : /설날|추석/.test(n) ? 1 : 0;
 }
+// 설날, 추석 당일 앞 1~3일인가: 장보기 철 (요일을 고정한 점검에서는 false)
+export function lunarEve(t = Date.now(), g = globalThis.__game?.weekday) {
+  if (Number.isInteger(g)) return false;
+  for (let n = 1; n <= 3; n++) if (/^(설날|추석)$/.test(holidayOf(t + n * DAY)?.name || '')) return true;
+  return false;
+}
 export function lifeWeekday(t = Date.now()) {
   const k = kstDate(t), rest = isRestDay(t), next = isRestDay(t + DAY);
   if (k.wd === 0 || k.wd === 6) return k.wd;
