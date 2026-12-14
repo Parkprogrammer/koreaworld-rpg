@@ -26,6 +26,7 @@ const a = profile(P, d), b = profile(P, d);
 assert.deepEqual(a, b);
 assert.ok(a.ls >= 0 && a.ls <= 10 && a.free >= 0 && a.jeong >= 0 && a.jeong <= 100 && a.nunchi >= 0 && a.nunchi <= 100);
 const t1 = today(P, a, 12345, { day: 20261211 }), t2 = today(P, a, 12345, { day: 20261211 }), t3 = today(P, a, 12345, { day: 20261212 });
+{ const h = today(P, a, 12345, { day: 20261211, heat: true }), d = today(P, a, 12345, { day: 20261211, dust: true }); assert.ok(h.pa < t1.pa && h.na > t1.na, 'heat lowers positive and raises negative affect'); assert.ok(d.pa < t1.pa && d.na === t1.na, 'dust lowers positive affect'); assert.ok(P.sources.L10 && P.sources.L11); }
 assert.deepEqual(t1, t2); assert.ok(t1.pa !== t3.pa || t1.na !== t3.na, 'mood changes by day');
 assert.ok(P.emoji.includes(t1.emoji));
 
