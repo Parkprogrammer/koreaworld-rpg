@@ -16,8 +16,9 @@ export const rideWx = (m = globalThis.__game?.weather?.mode, icy = !!globalThis.
 // 34 C and to 0.4 at -10 C, linear (ESTIMATED shape). Temperature from weather.liveData.tempC (game hour), none: 1
 // fine dust: Seoul bike sharing trips fall about 0.8% per 1 ug/m3 of PM2.5 (all seasons, negative binomial model; Seasonal Impacts of
 // Particulate Matter Levels on Bike Sharing in Seoul, IJERPH 2020), here exp(-0.008 x (PM2.5 - 15)) from 15 ug/m3 up, at least 0.5.
-// Only with live air data while the weather is the live one (weather.liveOn, liveData.pm25), else 1
-export const ridePm = (W = globalThis.__game?.weather) => { const p = W?.liveOn ? W.liveData?.pm25 : null; return Number.isFinite(p) && p > 15 ? Math.max(0.5, Math.exp(-0.008 * (p - 15))) : 1; };
+// With live air data while the weather is the live one (weather.liveOn, liveData.pm25) or the climate estimate (weather.climOn,
+// app-ext/weather.js climPm), else 1
+export const ridePm = (W = globalThis.__game?.weather) => { const p = W?.liveOn || W?.climOn ? W.liveData?.pm25 : null; return Number.isFinite(p) && p > 15 ? Math.max(0.5, Math.exp(-0.008 * (p - 15))) : 1; };
 // 기온은 실황 체감온도(weather.feelsC, 바람과 습도 반영), 없으면 tempC
 export const rideTemp = (t = globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC) => !Number.isFinite(t) ? 1 : t > 28 ? Math.max(0.6, 1 - (t - 28) / 15) : t < 5 ? Math.max(0.4, 1 - (5 - t) / 25) : 1;
 
