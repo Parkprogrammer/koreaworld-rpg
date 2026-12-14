@@ -187,3 +187,7 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const d = '2027-06-10T12:00'; assert.equal(kv(d).filter(e => /^fest:ballpark/.test(e.id)).length, 0); assert.ok(ev(d).some(e => /^fest:ballpark/.test(e.id)), 'Seoul only: the fixed schedule stays'); console.log('jamsil once OK'); }
 // 설, 추석 연휴 사흘 고속도로 통행료 면제 소식(2027 설날 2월 7일: 6~8일)
 { const tf = s => ev(s).filter(e => e.k === 'toll').length; assert.deepEqual(['2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09'].map(d => tf(d + 'T12:00')), [0, 1, 1, 1, 0]); console.log('toll-free OK'); }
+// 태풍 특보 날(평년 모형 ty >= TY_WARN): 바깥 축제, 대학 축제, 프로축구가 소식에서 빠짐
+{ const pick = s => kv(s).filter(e => /^(uni:|kl:|fest:(yeouido|seokchon|jinhae))/.test(e.id)).length, days = ['2027-04-05', '2027-03-28', '2027-05-15', '2027-05-16', '2027-05-22', '2027-06-05', '2027-06-06'].map(d => d + 'T12:00');
+  const dry = days.reduce((a, d) => a + pick(d), 0); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24, ty: .5 }] } }; const ty = days.reduce((a, d) => a + pick(d), 0); delete globalThis.__game;
+  assert.ok(dry > 3 && ty === 0, `typhoon days: ${dry} -> ${ty}`); console.log('typhoon cancels OK', dry); }
