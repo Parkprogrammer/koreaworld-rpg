@@ -1,4 +1,4 @@
-import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE } from '../traffic-ext/nightlife.js';
+import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
 // [BLDG-B] Regional citizens by hour, and five-day market crowds (outside Seoul only; npc.js uses it when korea.detectRegion hits).
@@ -261,7 +261,7 @@ export function createRegionalCrowd(data, toXZ) {
     const we = isWeekendDay(wd), dw = near(dn, x, z), uw = near(un, x, z);
     const uv = we ? byHour(UNI_WE, h) : uniBreak ? (byHour(UNI_WD, h) + byHour(UNI_WE, h)) / 2 : byHour(UNI_WD, h);
     const mul = 1 + (byHour(we ? DOWN_WE : DOWN_WD, h) - 1) * dw.w + (uv - 1) * uw.w;
-    const b = pedDensity(h, we) * mul, n = wd == null ? { w: 0, name: null } : NL.at(x, z, h, wd), p0 = b + Math.max(0, NIGHT_PED - b) * n.w, lw = TD.at(x, z, h).w, p = p0 + Math.max(0, LATE_PED - p0) * lw;
+    const b = pedDensity(h, we) * mul, n = wd == null ? { w: 0, name: null } : NL.at(x, z, h, wd), p0 = b + Math.max(0, NIGHT_PED * (n.w ? nightEve() : 1) - b) * n.w, lw = TD.at(x, z, h).w, p = p0 + Math.max(0, LATE_PED - p0) * lw;
     let m = null;
     if (h >= hours[0] && h < hours[1]) for (const q of mk) if (q.ds.includes(day % 10) && Math.hypot(q.x - x, q.z - z) < MKT_R) { m = q; break; }
     const t = termOpen(h) ? tm.find(q => Math.hypot(q.x - x, q.z - z) < TERM_CR) : null;
