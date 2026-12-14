@@ -120,3 +120,10 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 // 여름 휴가 절정 첫 사흘(7/25~27) 전국 소식 summer, 그 뒤는 없음
 { const a = kv('2027-07-26T09:00').filter(e => e.k === 'summer'), b = kv('2027-08-01T09:00').filter(e => e.k === 'summer'); assert.equal(a.length, 1); assert.equal(b.length, 0); console.log('summer news OK'); }
 { const a = kv('2027-06-06T09:00').filter(e => e.k === 'memorial'), b = kv('2027-06-07T09:00').filter(e => e.k === 'memorial'); assert.equal(a.length, 1); assert.equal(b.length, 0); assert.ok(!a[0].sd); assert.ok(a[0].t - a[0].s <= 5 * 36e5); console.log('memorial news OK'); }
+// 프로야구 홈 경기(korea.json ball, 추정): 시즌 안 화~일만, 잠실은 거의 매일, 평일 18:30 시작이면 17시부터, 시즌 밖과 월요일은 없음
+{ const g = s => kv(s).filter(e => e.k === 'ball');
+  assert.equal(g('2027-06-07T12:00').length, 0, '월요일'); assert.equal(g('2027-12-08T12:00').length, 0, '시즌 밖');
+  let n = 0, jam = 0; for (let d = 1; d <= 30; d++) { const ds = `2027-06-${String(d).padStart(2, '0')}T12:00`, a = g(ds); if (new Date(Date.parse(ds + '+09:00')).getUTCDay() === 1) continue; n += a.length; jam += a.some(e => e.n.includes('잠실')); }
+  assert.ok(n > 80 && n < 160, 'games in June ' + n); assert.ok(jam >= 20, 'jamsil ' + jam);
+  const wd = g('2027-06-09T12:00')[0]; assert.equal((wd.s - Date.parse('2027-06-09T00:00+09:00')) / 36e5, 17); assert.ok(wd.crowd > 2 && wd.x != null && wd.sd);
+  const su = g('2027-06-13T12:00')[0]; assert.equal((su.s - Date.parse('2027-06-13T00:00+09:00')) / 36e5, 12.5); console.log('baseball news OK', n); }

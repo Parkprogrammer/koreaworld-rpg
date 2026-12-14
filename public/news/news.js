@@ -162,6 +162,9 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   }
   const M = KR.mkt;
   for (const [nm, sd, la, lo, ds] of KR.o5) if (ds.includes(K.d % 10)) add({ k: 'mkt', id: 'o5:' + nm + ':' + K.key, e: M.e, n: fmt(M.n, { m: nm }), b: M.b, s: at(M.h[0]), t: at(M.h[1]), ...pt(la, lo), r: M.r, crowd: M.crowd + (hOff != null && hOff < 0 ? .4 : 0), p: 1, minor: 1, sd });
+  { const B = KR.ball, T0 = KR.t?.ball; if (B && T0 && K.md >= B.season[0] && K.md <= B.season[1] && K.dow !== 1 && hOff !== -1 && hOff !== 0) { /* 프로야구 홈 경기(추정): 월요일, 설 추석 전날과 당일 없음 */
+    const rest = K.dow === 0 || isRestDay(K.t0 + 12 * H) && K.dow !== 6, sum = K.m === 7 || K.m === 8, h0 = rest ? (sum ? 18 : 14) : K.dow === 6 ? (sum ? 18 : 17) : 18.5, hm = floor(h0) + ':' + (h0 % 1 ? '30' : '00');
+    for (const [nm, sd, la, lo, pr] of B.st) if (u01(K.key + ':kbo:' + nm) < pr) add({ k: 'ball', id: 'kbo:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1.5), t: at(h0 + 3.5), ...pt(la, lo), r: 700, crowd: 2.6, jam: .45, p: 1, sd }); } }
   const W = KR.hw, hw = (list, tx, s, e, jam, tag) => list.forEach(([n, la, lo, sd], i) => add({ k: 'jam', id: 'hw:' + tag + i + ':' + K.key, e: tx[0], n: fmt(tx[1], { n }), b: fmt(tx[2], { n }), s: at(s), t: at(e), ...pt(la, lo), r: 3000, jam: jam * (.85 + .15 * u01(K.key + tag + i)), p: tag === 'o' || tag === 'i' ? 3 : 2, sd, hw: 1 }));
   if (hOff === -2 || hOff === -1) hw(W.out, W.tOut, 6, 23, hOff === -1 ? .95 : .8, 'o');
   if (hOff === 0) { hw(W.out.slice(0, 2), W.tOut, 7, 13, .6, 'o'); hw(W.out.slice(0, 2), W.tIn, 14, 23, .7, 'i'); }
