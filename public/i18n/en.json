@@ -11592,5 +11592,6 @@
 "🧊 이 동네 호수, 저수지가 얼기 시작할 무렵이에요. 얼음 위에는 올라가지 마세요 (평년 기온 추정)": "🧊 Lakes and reservoirs around here are starting to freeze. Do not step onto the ice (estimate from normal temperatures)",
 "🌊 가까운 바다 수온 {t}°": "🌊 Nearby sea temperature {t}°",
 "🌊 가까운 바다 수온 {t}°, 물결 높이 {h} m": "🌊 Nearby sea temperature {t}°, waves {h} m",
-"Open-Meteo 바다 (수온, 파고 모형)": "Open-Meteo marine (sea temperature, wave height models)"
+"Open-Meteo 바다 (수온, 파고 모형)": "Open-Meteo marine (sea temperature, wave height models)",
+"바다 물결이 높습니다(3 m 넘음). 해안가, 방파제, 갯바위에 가까이 가지 말고 여객선 운항 여부를 확인하세요.": "High seas (waves over 3 m). Stay away from the shore, breakwaters and sea rocks, and check whether ferries are running."
 }
