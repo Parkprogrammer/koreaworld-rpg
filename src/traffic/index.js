@@ -1659,6 +1659,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     return null;
   };
   const congestion = (ag, e) => e.jw && jamL && !ag.pursuit && !ag.sr ? e.jw * jamL : 0;
+  // 이륜차(배달, 시골 오토바이: scooter_125)는 고속도로에 못 들어간다(도로교통법 제63조)
+  const noHw = (ag, e) => e.kr && !e.c && (ag.kind === 'delivery' || ag.kind === 'meal' || ag.kind === 'moto');
   function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null) {
     if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; }
     dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; perfN.spawns++;
@@ -1667,7 +1669,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const hs = vanEve > 0 && !ag.fz && (ag.kind === 'kcar_box' || ag.kind === 'truck') && hashSeed(salt, 11) < 0.9 * vanEve;
     const e = at ? at[0] : ag.off ? null : ag.ic ? icStart(ag, px, pz) : (hs && pickSpawnEdge(px, pz, false, salt, ring, false, 'home')) || pickSpawnEdge(px, pz, ag.isBus, salt, ring, ag.hw, ag.fz);
     if (!e) { ag.active = false; ag.edge = null; return writeInstanceMatrix(ag); }
-    if (tries && !at && e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el)
+    if (tries && !at && (e.forkFrom != null && e.el >= 0 && edges[e.forkFrom].el === e.el || noHw(ag, e)))
       return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);
     const m = ag.motion;
     if (ag.isBus) { if (e.kr) { ag.krt = krPick(e, ag); ag.kri = krR[ag.krt]?.seq?.indexOf(e) ?? -1; } busLine(ag, e); }
@@ -2025,7 +2027,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (!ag.isBus && !cur.cf) for (const eid of nd[3]) if (edges[eid].cf) nOpen--;
     for (const eid of nd[3]) {
       const c = edges[eid];
-      if (c.v === cur.u && nOpen > 1 && !ag.pursuit || ok && !ok(c) || c.cf && !cur.cf && !ag.isBus) continue;
+      if (c.v === cur.u && nOpen > 1 && !ag.pursuit || ok && !ok(c) || c.cf && !cur.cf && !ag.isBus || nOpen > 1 && noHw(ag, c)) continue;
       let sc = cur.dx1 * c.dx0 + cur.dz1 * c.dz0 + (ag.isBus ? (c.b ? 1.8 : -1.5) : ag.hw ? (c.c ? -2 : 2) : ag.fz === 'rural' ? (c.c >= 4 ? 2 : -2) : c.c <= 3 ? 0.35 : 0) + (hashSeed(c.id, ag.slot + Mfloor(simTime)) - 0.5) * 0.55;
       // [BLDG-B] intercity coach: the edge heading most towards its destination city
       if (ag.ic) { const k = c.pts.length, hx = c.pts[k - 2] - c.pts[0], hz = c.pts[k - 1] - c.pts[1], tx = ag.icX - c.pts[0], tz = ag.icZ - c.pts[1]; sc += 1.5 * (hx * tx + hz * tz) / ((Mhypot(hx, hz) || 1) * (Mhypot(tx, tz) || 1)); }
