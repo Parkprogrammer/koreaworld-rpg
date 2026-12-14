@@ -145,6 +145,12 @@ const curveV = t => {
   for (let d = 0; d <= look; d += CURVE_STEP / 10) { const s = t.u + d; if (s > t.r.L) break; const l = A[Math.min(A.length - 1, Math.floor((t.dir > 0 ? s : t.r.L - s) / CURVE_STEP))]; m = Math.min(m, Math.sqrt(l * l + 2 * DECEL * d)); }
   return m;
 };
+// 열차 수: run(선로 한 가닥)마다 한 시간에 지나가는 열차(양방향 합, 추정). 고속선 6(경부고속선 평택~오송 2017 하루 176회, 편도 기준 선로용량
+//   190회: 하루 18시간에 편도 약 10회를 여러 고속선의 평균으로 줄임), KTX 회랑 기존선 4.5(여객과 화물), 그 밖 2(영동선 같은 지선). 예전엔 15~45초마다
+//   아무 run에서나 나와 3 km 안에 늘 3편 가까이 있었다. 출발 간격 = 1 / (run 비율 합), 고를 run도 그 비율로.
+//   광역전철역(정거장 종류 0)이 있는 run은 metro 6(동해선 광역전철 15~30분 간격, 열차 모양은 무궁화로 대신).
+export const TRAINS_H = { hs: 6, ktx: 4.5, metro: 6, line: 2 };
+export const rateOf = r => (r.hs ? TRAINS_H.hs : r.ktx ? TRAINS_H.ktx : r.stops?.some(q => q.k === 0) ? TRAINS_H.metro : TRAINS_H.line) / 3600;
 export function buildRuns(segs, minLen = 600) {
   const key = p => round(p[0] * 10) + ',' + round(p[1] * 10), E = new Map(), used = new Uint8Array(segs.length), runs = [];
   segs.forEach((s, i) => { if (s.length < 2) { used[i] = 1; return; } for (const end of [0, 1]) { const k = key(end ? s[s.length - 1] : s[0]); (E.get(k) || E.set(k, []).get(k)).push([i, end]); } });
@@ -211,10 +217,10 @@ export function createTrains({ THREE, scene }) {
     // 여객 차례였던 출발 자리는 비워 둠(null: 다음 출발 간격은 그대로)
     const g = globalThis.__game, h = g?.clockH?.() ?? g?.hour;
     const C = runs.filter(r => r.L >= 600 && !trains.some(t => t.r === r)); if (!C.length) return false;
-    let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + r.L, 0), r = C[0];
-    for (const c of C) { w -= c.L; if (w <= 0) { r = c; break; } }
+    let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + rateOf(r), 0), r = C[0];
+    for (const c of C) { w -= rateOf(c); if (w <= 0) { r = c; break; } }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], dir = hypot(a[0] - px, a[1] - pz) >= hypot(b[0] - px, b[1] - pz) ? 1 : -1;
-    const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : u < .55 ? 'mugunghwa' : 'freight', sp = SPEC[kind];
+    const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : u < (rateOf(r) * 3600 === TRAINS_H.metro ? .85 : .55) ? 'mugunghwa' : 'freight', sp = SPEC[kind];
     if (kind !== 'freight' && !passengerOpen(h)) return null;
     let off = 0; const cars = sp.cars.map((c, i) => { const part = c < 0 ? 0 : c, L = LEN[part], o = off + L / 2; off += L + GAP; return { part, flip: c < 0, L, o, col: part === 4 ? BOX[floor(H(nSp, i + 11) * BOX.length)] : null }; });
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
@@ -228,7 +234,7 @@ export function createTrains({ THREE, scene }) {
     now += dt;
     if (Number.isFinite(px)) {
       trains = trains.filter(t => { const h = at(t.r, t.dir > 0 ? t.u : t.r.L - t.u); return t.u - t.len < t.r.L && hypot(h[0] - px, h[2] - pz) < 3000; });
-      if (trains.length < 3 && now >= nextT && runs.length) { nextT = now + (spawn() !== false ? 15 + 30 * H(nSp, 3) : 5); }
+      if (trains.length < 3 && now >= nextT && runs.length) { const R = runs.reduce((t, r) => t + (r.L >= 600 ? rateOf(r) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
     }
     uNight.value = { night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0;
     let n = 0;

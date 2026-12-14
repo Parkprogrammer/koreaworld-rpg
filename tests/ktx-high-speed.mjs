@@ -25,7 +25,9 @@ const hAt = (x, z) => 40 + 0.01 * x - 0.006 * z;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
-const { minRadius, HS_R, HS_V, CURVE_K, CURVE_STEP } = await import('../public/props-ext/trains.js');
+const { minRadius, HS_R, HS_V, CURVE_K, CURVE_STEP, rateOf } = await import('../public/props-ext/trains.js');
+// 열차 수(run마다 한 시간 양방향 합, 경부고속선 평택~오송 2017 하루 176회 등으로 추정): 고속선 6, KTX 회랑 기존선 4.5, 광역전철 6, 그 밖 2
+assert.deepEqual([{ hs: 1, ktx: 1 }, { ktx: 1 }, { stops: [{ k: 0 }] }, {}].map(r => Math.round(rateOf(r) * 3600 * 10) / 10), [6, 4.5, 6, 2]);
 { const pts = [], D = []; for (let k = 0; k <= 40; k++) { const a = k * 100 / 1000; pts.push([1000 * Math.sin(a), 1000 * (1 - Math.cos(a)), 0]); D.push(k * 100); }
   const R = minRadius(pts, D, 4000); assert.ok(Math.abs(R - 1000) < 30, `a 1 km circle measures ${R.toFixed(0)} m`);
   const P2 = [[0, 0, 0], [5000, 0, 0]]; assert.equal(minRadius(P2, [0, 5000], 5000), 400 / 1e-6, 'a straight line'); }
@@ -47,6 +49,8 @@ const TR = A.trains; TR.reset(); let vmax = 0, onHs = { ktx: 0, other: 0 };
 for (let f = 0; f < 6000; f++) { TR.tick(0.1); for (const t of TR.trains) { if (t.r.hs) { onHs[t.kind === 'ktx' ? 'ktx' : 'other']++; vmax = Math.max(vmax, t.v); } } }
 console.log(`[info] Cheonan-Asan 10 min: on the high-speed line ${onHs.ktx} KTX samples, ${onHs.other} other, top speed ${(vmax * 3.6).toFixed(0)} km/h`);
 assert.ok(onHs.ktx > 0 && onHs.other === 0 && vmax * 3.6 > 250 && vmax <= HS_V + 1e-6, 'only KTX on the high-speed line, up to 300 km/h');
+const sp = TR.stats.spawned; console.log(`[info] trains in 10 min near Cheonan-Asan: ${JSON.stringify(sp)} (was a train every 15 to 45 s)`);
+assert.ok(sp.ktx + sp.mugunghwa + sp.freight <= 20, 'a realistic number of trains');
 console.log('[PASS] 3. KTX at 300 km/h on the high-speed line');
 // 4) 기존선 곡선 제한: 천안 경부선(반경 466 m)에서 열차 머리가 그 자리 제한(4.69 sqrt(R) km/h)을 넘지 않음
 { const T2 = B.trains; T2.reset(); let over = 0, n = 0, slow = Infinity, ktxTop = 0;
