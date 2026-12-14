@@ -3,6 +3,7 @@ import * as THREE from './three-ns.js';
 import { SkyProbe } from './sky-probe.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
+import { createMoonDisc } from './moon-disc.js';
 
 let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
@@ -88,6 +89,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const envNightDome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), envNightMat);
   envNightDome.visible = false;
   envScene.add(envSky, envGround, envNightDome);
+  const moon = createMoonDisc(); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
   const probeSize = () => QO[qualityIdx] === 'ultra' ? 256 : 128;
   function refreshProbe() {
     envRT?.dispose();
@@ -148,6 +150,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       streamer.setSignGlow?.(p.shopGlow * 1.15);
     }
     curP = p; streamer?.setTod?.(p); landmarks?.setTod?.(p);
+    moon.set(p0.id === 'night' ? mn : null, 1 - ocv);
     B = { sun: sun.intensity, hemi: hemi.intensity, env: scene.environmentIntensity, exp: renderer.toneMappingExposure, fog: scene.fog.color.clone(),
       cc: su.cloudCoverage?.value ?? 0, tb: su.turbidity.value, rl: su.rayleigh.value };
     // 시간대가 바뀌면 날씨까지 반영한 하늘로 한 번만 굽는다.
@@ -176,7 +179,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
       const gh = globalThis.__game?.clockH?.(); if (!(gh >= 0)) return;
       const m = nightMoon(sunAt.lat, sunAt.lon, Date.now(), gh); if (!m) return;
       if (m.up !== sunAt.moon.up) { applyTod(todIndex); return; }
-      if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); }
+      if (m.up && (Math.abs(m.lightPhi - (sunAt.moon.lightPhi ?? 0)) >= .3 || Math.abs(m.theta - (sunAt.moon.theta ?? 0)) >= .3)) { sunAt.moon = m; sunDir.setFromSphericalCoords(1, d2r(m.lightPhi), d2r(m.theta)); moon.set(m, 1 - ocv); }
       return;
     }
     const DR = driftRange(TOD_PRESETS[todIndex]?.id === curP?.id ? TOD_PRESETS[todIndex] : null);
@@ -198,7 +201,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
     o = Math.min(1, Math.max(0, +o || 0)); d = Math.min(1, Math.max(0, +d || 0)); y = !!y;
     const same = (a, b) => Math.abs(a - b) < 2e-3 && (a !== 0 || b === 0);
     if (!B || disposed || (!force && same(o, ocv) && same(d, dsv) && y === dsy)) return;
-    ocv = o; ovc.value = o; dsv = d; dsy = y;
+    ocv = o; ovc.value = o; dsv = d; dsy = y; if (moon.on) moon.set(sunAt?.moon, 1 - o); /* 구름이 덮으면 달도 흐려짐 */
     const su = sky.material.uniforms, esu = envSky.material.uniforms, mx = (a, b) => a + (b - a) * o;
     for (const u of [su, esu]) {
       if (u.cloudCoverage) u.cloudCoverage.value = mx(B.cc, .93);
@@ -274,7 +277,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   function recordFrame(dt) {
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
-    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); // 시작 때 위치가 아직 없으면 2초마다
+    if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
     lastHud = now;
     if (perfVis && hudEl) {
@@ -289,7 +292,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   function dispose() {
     if (disposed) return; disposed = true;
     if (envRT) { if (scene.environment === envRT.texture) scene.environment = null; envRT.dispose(); envRT = null; }
-    pmrem.dispose();
+    pmrem.dispose(); scene.remove(moon.mesh); moon.dispose();
     envScene.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); });
   }
 
