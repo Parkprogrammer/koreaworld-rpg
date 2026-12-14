@@ -8,7 +8,7 @@ const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb;
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
 const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqrt, PI } = Math;
 // 미세먼지 등급(lib/air-grade.js, 환경부 예보 기준): 받기 전에는 등급 없이 수치만
-let aqGrade = null, uvGrade = null, rainSoon = null, daySwing = null, snowCode = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; rainSoon = m.rainSoon; daySwing = m.daySwing; snowCode = m.snowCode; }, () => {});
+let aqGrade = null, uvGrade = null, rainSoon = null, daySwing = null, snowCode = null, uvClear = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; uvClear = m.uvClear; rainSoon = m.rainSoon; daySwing = m.daySwing; snowCode = m.snowCode; }, () => {});
 // 일출, 일몰(lib/sun-times.js, 그 자리 그 날 실제 해, NOAA 근사): 받기 전에는 없음
 let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; sunTerm = m.solarTerm; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
@@ -448,8 +448,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const uvRow = v => !Number.isFinite(v) || !uvGrade ? '' : (g => arr('🧴 ' + T.uv, `<b style="color:${J.uvC[g]}">${esc(J.uvG[g])}</b> ${R(v)}`))(uvGrade(v));
   // 오존: 환경부 1시간 등급(좋음 ~0.030, 보통 ~0.090, 나쁨 ~0.150 ppm)을 25도 기준 ㎍/㎥(1 ppm = 1,963)로 나눠 고르고 ppm으로 보인다
   const o3Row = v => !Number.isFinite(v) ? '' : (i => (g => arr(T.o3, `<b style="color:${J.pmC[g]}">${J.pmL[g]}</b> ${(v / 1963).toFixed(3)} ppm`))(i < 0 ? 3 : i))([59, 177, 295].findIndex(c => v <= c));
+  // 예보를 못 받으면 그 자리 평년 주간(weather.normalDays: 평년 최저, 최고, 그 달 강수일수로 비 올 확률)과 해 시각, 맑은 날 자외선(추정)
+  const normView = () => { const W = G.weather, nd = W?.normalDays?.(Date.now(), 7); if (!nd?.length) return ''; const [la] = llNow().map(Number), wd = T.wd, lo = Math.min(...nd.map(d => d.lo)), hi = Math.max(...nd.map(d => d.hi)), st = sunT?.(la, Number(llNow()[1])), hm = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round(h % 1 * 60) % 60).padStart(2, '0');
+    const ds = nd.map((d, i) => { const a1 = (d.lo - lo) / (hi - lo || 1) * 100, b1 = (d.hi - lo) / (hi - lo || 1) * 100; return `<div class=dr><span class=dn>${i ? wd[new Date(d.t + 9 * 36e5).getUTCDay()] : T.today}</span><span>${d.p >= 40 ? ((d.lo + d.hi) / 2 <= 1 ? '🌨️' : '🌦️') : '⛅'}</span><small class=pp>${d.p}%</small><small>${R(d.lo)}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(d.hi)}°</b></div>`; }).join('');
+    return card(T.fcNorm, ds) + (st ? card(T.sun, arr('🌅 ' + T.sunrise, hm(st.rise)) + arr('🌇 ' + T.sunset, hm(st.set)) + (uvClear ? uvRow(uvClear(la)).replace('</b>', '</b> <small>' + esc(T.uvClear) + '</small>') : '')) : '') + note(T.fcNormSrc); };
   const fcView = () => {
-    const F0 = fc(); if (F0 === undefined) return card(T.fcT, m(T.loading)); if (!F0) return note(T.fcNo);
+    const F0 = fc(); if (F0 === undefined) return card(T.fcT, m(T.loading)); if (!F0) return note(T.fcNo) + normView();
     const hr = F0.hourly, dl = F0.daily, a = F0.air, wd = T.wd;
     const hs = hr.time.map((t, i) => `<div><small>${i ? +t.slice(11, 13) + T.hr : T.now}</small><span>${wIc(hr.weather_code[i], hr.is_day[i])}</span><b>${R(hr.temperature_2m[i])}°</b><small class=pp>${hr.precipitation_probability[i] ? hr.precipitation_probability[i] + '%' : ''}</small></div>`).join('');
     const lo = Math.min(...dl.temperature_2m_min), hi = Math.max(...dl.temperature_2m_max);
