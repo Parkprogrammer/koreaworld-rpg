@@ -79,30 +79,54 @@ export function make(L) {
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (let i = 0; i < c.poly.length; i += 2) { x0 = Math.min(x0, c.poly[i]); x1 = Math.max(x1, c.poly[i]); z0 = Math.min(z0, c.poly[i + 1]); z1 = Math.max(z1, c.poly[i + 1]); }
       if (x1 < cx - R || x0 > cx + R || z1 < cz - R || z0 > cz + R || !isKr(ctx.manifest, (x0 + x1) / 2, (z0 + z1) / 2)) continue;
-      const near = roads.filter(r => r.pts?.length > 1 && r.c <= 7 && r.pts.some(([x, z]) => x > x0 - 30 && x < x1 + 30 && z > z0 - 30 && z < z1 + 30));
-      const blds = (args.blds || []).filter(b => b.pts && b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1);
+      // 후보마다 캠퍼스 전체를 훑지 않도록 도로의 이격 폭과 건물 윤곽이 닿는 32 m 칸만 색인한다.
+      const col = x => Mfloor((x - x0) / 32), row = z => Mfloor((z - z0) / 32);
+      const width = col(x1) + 1, last = row(z1), lanes = [], buildings = [];
+      const index = (grid, item, left, top, right, bottom) => {
+        const endX = Math.min(width - 1, col(right)), endZ = Math.min(last, row(bottom));
+        for (let j = Math.max(0, row(top)); j <= endZ; j++)
+          for (let i = Math.max(0, col(left)); i <= endX; i++) (grid[j * width + i] ||= []).push(item);
+      };
+      let work = 0;
+      for (const b of args.blds || []) {
+        if (++work % 128 === 0) yield;
+        if (b.pts && b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1)
+          index(buildings, b, b.x0, b.z0, b.x1, b.z1);
+      }
       const G = new Map(), gk = (x, z) => Mfloor(x / 4) + ',' + Mfloor(z / 4), taken = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [px, pz] of G.get((Mfloor(x / 4) + a) + ',' + (Mfloor(z / 4) + b)) || []) if (Mhypot(px - x, pz - z) < 4) return true; return false; };
       const mark = (x, z) => { const k = gk(x, z); (G.get(k) || G.set(k, []).get(k)).push([x, z]); };
       for (const t of list) if (t.x > x0 - 8 && t.x < x1 + 8 && t.z > z0 - 8 && t.z < z1 + 8) mark(t.x, t.z);
       const inField = (x, z) => c.fields.some(([fx, fz, ux, uz, hl, hw]) => { const dx = x - fx, dz = z - fz; return Math.abs(dx * ux + dz * uz) < hl + 2 && Math.abs(-dx * uz + dz * ux) < hw + 2; });
       // 캠퍼스 안길(campus-data roads: [폭, 종류, 추정, x, z, ...]) 모두 = 피할 길에도 넣음
       const CR = c.roads.map(r => { const pts = []; for (let i = 3; i < r.length; i += 2) pts.push([r[i], r[i + 1]]); return { w: r[0], pts }; });
-      near.push(...CR);
+      for (const group of [roads, CR]) for (const r of group) {
+        if (group === roads && !(r.c <= 7 && r.pts?.length > 1)) continue;
+        const pad = r.w / 2 + 1;
+        for (let i = 1; i < r.pts.length; i++) {
+          if (++work % 128 === 0) yield;
+          const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i];
+          const left = Math.min(ax, bx) - pad, right = Math.max(ax, bx) + pad;
+          const top = Math.min(az, bz) - pad, bottom = Math.max(az, bz) + pad;
+          if (right < x0 || left > x1 || bottom < z0 || top > z1) continue;
+          index(lanes, { ax, az, bx, bz, pad }, left, top, right, bottom);
+        }
+      }
       for (const r of CR) {
         const k = hash(r.pts[0][0] * 0.91 + 17, r.pts[0][1] * 1.13 - 9) < 0.45 ? 0 : 1, hw = r.w / 2;
         for (let i = 1; i < r.pts.length; i++) {
           const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], l = Mhypot(bx - ax, bz - az);
           if (l < 6) continue;
-          yield;
           const ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.max(1, Math.round((l - 4) / 12));
           for (let j = 0; j <= n; j++) {
+            if (j % 4 === 0) yield;
             const t = 2 + (l - 4) * j / n;
             for (const e of [1, -1]) {
               const x = ax + ux * t - uz * e * (hw + 1.8), z = az + uz * t + ux * e * (hw + 1.8);
               if (Mhypot(x - cx, z - cz) > R || !pipF(x, z, c.poly) || taken(x, z) || inField(x, z)) continue;
               if (c.gate && Mhypot(x - c.gate[0], z - c.gate[1]) < 10) continue;
-              if (near.some(q => q.pts.some((p, m) => m && segD(x, z, q.pts[m - 1][0], q.pts[m - 1][1], p[0], p[1]) < q.w / 2 + 1))) continue;
-              if (blds.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pipF(x, z, b.pts))) continue;
+              const cell = row(z) * width + col(x);
+              if (lanes[cell]?.some(q => segD(x, z, q.ax, q.az, q.bx, q.bz) < q.pad)) continue;
+              if (buildings[cell]?.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pipF(x, z, b.pts))) continue;
               const h1 = hash(x * 3.1 + 7, z * 2.3 - 1), y = args.heightAt ? args.heightAt(x, z) : 0;
               if (!Number.isFinite(y)) continue;
               out.push({ x, y, z, c: 5, k, h: 8.5 + h1 * 2.5, rot: h1 * 2 * Math.PI, campus: c.id });
