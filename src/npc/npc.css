@@ -199,6 +199,8 @@ body:not(.mb-touch) #hud:has(#hud-me:not([hidden])) { width: 260px; max-width: 2
   border: 1px solid rgba(148, 163, 184, .34); box-shadow: 0 4px 14px rgba(0, 0, 0, .38);
   cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: auto;
 }
+/* Bring the first-visit guide back as soon as the short reply disappears. */
+body:has(.npc-bub.courtesy[style*="block"]) #ui-coach.open { visibility: hidden; }
 .npc-bub.hail { border-color: rgba(16, 185, 129, .62); color: #d1fae5; background: rgba(6, 36, 28, .86); }
 .npc-bub::after {
   content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px;
