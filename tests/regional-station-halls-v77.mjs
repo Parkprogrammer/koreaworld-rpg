@@ -172,11 +172,21 @@ const band = (r, pad = 0) => { const f = front(r), D = Math.min(30, Math.max(...
     const sc = new THREE.Scene(), sh = SH.createStationHalls({ THREE }, sc, () => 40);
     await new Promise(res => setImmediate(res));
     sh.update(pos.x, pos.z);
-    const n = ex.length; sh.dispose(); globalThis.fetch = f0; return n;
+    const mesh = sc.getObjectByName('station-halls');
+    const triangles = (mesh?.geometry.index.count || 0) / 3;
+    const colliders = ex.length;
+    sh.dispose(); globalThis.fetch = f0;
+    assert.equal(sc.getObjectByName('station-halls'),undefined);
+    return {triangles,colliders};
   };
-  for (const name of ['대전역', '천안아산']) {
-    assert.equal(await cnt(WS, name), 0, name + ' left to its landmark');
-    assert.ok(await cnt({}, name) >= 1, name + ' drawn without landmark data');
+  for (const name of ['천안아산','익산']) {
+    const live = await cnt(WS,name);
+    assert.ok(live.triangles && live.colliders, name + ' retains the mapped hall under the compact model');
+    assert.deepEqual(live,await cnt({},name));
+  }
+  for (const name of ['대전역', '울산']) {
+    assert.deepEqual(await cnt(WS, name), {triangles:0,colliders:0}, name + ' left to its landmark');
+    assert.ok((await cnt({}, name)).triangles > 0, name + ' drawn without landmark data');
   }
   console.log('[PASS] 6. runtime leaves landmark stations to their landmarks');
 }
