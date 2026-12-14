@@ -29,7 +29,7 @@ console.log('age-fare ok');
   assert.equal(ageFareOf(A, 'bus', 9, '경남', t27).cat, 'child', '시군구 모르면 시도 표만'); console.log('city child free OK'); }
 // 시군 버스 전면 무료(fare.age.freeBus)와 시군 어림(sggOf, korea-gov.json 중심점과 면적)
 { const { sggOf, freeBusAt } = await import('../public/lib/age-fare.js'); const U = JSON.parse((await import('node:fs')).readFileSync(new URL('../public/data/gov/korea-gov.json', import.meta.url), 'utf8')).units, FB = A.freeBus;
-  assert.equal(sggOf(U, 36.4328, 129.06), '청송군'); assert.equal(sggOf(U, 38.07, 128.17), '인제군'); assert.equal(sggOf(U, 38.106, 127.708), '화천군'); assert.equal(sggOf(U, 36.586, 128.186), '문경시');
+  assert.equal(sggOf(U, 36.4328, 129.06), '청송군'); assert.equal(sggOf(U, 38.07, 128.17), '인제군'); assert.equal(sggOf(U, 38.106, 127.708), '화천군'); assert.equal(sggOf(U, 36.586, 128.186), '문경시'); assert.equal(sggOf(U, 35.2819, 127.2919), '곡성군'); assert.equal(sggOf(U, 34.311, 126.755), '완도군'); assert.equal(freeBusAt(FB, '곡성군', Date.parse('2025-12-20T03:00Z')), false); assert.equal(freeBusAt(FB, '곡성군', Date.parse('2026-01-02T03:00Z')), true);
   assert.equal(freeBusAt(FB, '청송군', Date.parse('2026-12-20T03:00Z')), true); assert.equal(freeBusAt(FB, '인제군', Date.parse('2026-12-20T03:00Z')), false); assert.equal(freeBusAt(FB, '인제군', Date.parse('2027-01-02T03:00Z')), true);
   assert.equal(freeBusAt(FB, '수원시', Date.parse('2027-01-02T03:00Z')), false); assert.equal(freeBusAt(FB, null), false); for (const k of Object.keys(FB)) if (k !== 'note') assert.ok(U.some(u => u.name === k), k);
   const src = (await import('node:fs')).readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'); assert.match(src, /fb = freeBusAt\(J\.fare\.age\.freeBus, regionSgg\(st\.pos\)\)/); console.log('free bus counties OK'); }
