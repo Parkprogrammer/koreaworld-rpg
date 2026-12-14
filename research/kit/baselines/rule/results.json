@@ -3,7 +3,7 @@
  "protocol": 1,
  "agent": "rule",
  "quick": false,
- "gitCommit": "97c04430cf4bff899fb52c375fd251ac6cf6f9e2",
+ "gitCommit": "833629688a036fa43c752c4d3758423446f8ec71",
  "node": "v22.23.5",
  "inputs": {
   "public/data/citizens/capacity.bin": "fb34d72c2289d2b634efdc61a63cec847b9ea1b466ada7fffde343670b4b2dd8",
@@ -486,11 +486,11 @@
      "n": 3
     },
     "timeUse.sleepHours10plus": {
-     "mean": 8.2887,
-     "sd": 0.1002,
+     "mean": 8.2878,
+     "sd": 0.0999,
      "ci95": [
       8.0397,
-      8.5377
+      8.5359
      ],
      "n": 3
     },
@@ -504,11 +504,11 @@
      "n": 3
     },
     "timeUse.sleepAbsError": {
-     "mean": 0.2687,
-     "sd": 0.1002,
+     "mean": 0.2678,
+     "sd": 0.0999,
      "ci95": [
       0.0197,
-      0.5177
+      0.5159
      ],
      "n": 3
     },
@@ -522,56 +522,56 @@
      "n": 3
     },
     "timeUse.outOfHomeLeisureHours": {
-     "mean": 0.8023,
-     "sd": 0.1236,
+     "mean": 0.8117,
+     "sd": 0.1155,
      "ci95": [
-      0.4954,
-      1.1093
+      0.5248,
+      1.0986
      ],
      "n": 3
     },
     "needs.meanMotive": {
-     "mean": 0.6139,
+     "mean": 0.614,
      "sd": 0.0109,
      "ci95": [
-      0.5868,
-      0.6411
+      0.5869,
+      0.641
      ],
      "n": 3
     },
     "needs.crisisShare": {
-     "mean": 0.0438,
-     "sd": 0.0022,
+     "mean": 0.0439,
+     "sd": 0.0023,
      "ci95": [
-      0.0383,
-      0.0492
+      0.0381,
+      0.0496
      ],
      "n": 3
     },
     "social.interactionsPerAgent": {
-     "mean": 2.93,
-     "sd": 0.2425,
+     "mean": 2.9167,
+     "sd": 0.257,
      "ci95": [
-      2.3276,
-      3.5324
+      2.2783,
+      3.5551
      ],
      "n": 3
     },
     "social.positiveShare": {
-     "mean": 0.657,
-     "sd": 0.0303,
+     "mean": 0.6566,
+     "sd": 0.031,
      "ci95": [
-      0.5818,
-      0.7322
+      0.5796,
+      0.7336
      ],
      "n": 3
     },
     "compliance.calls": {
-     "mean": 1719.6667,
-     "sd": 77.861,
+     "mean": 1718.3333,
+     "sd": 78.7676,
      "ci95": [
-      1526.2336,
-      1913.0997
+      1522.648,
+      1914.0187
      ],
      "n": 3
     },
@@ -608,23 +608,23 @@
      "seed": 1,
      "agents": 100,
      "timeUse": {
-      "sleepHours10plus": 8.3179,
+      "sleepHours10plus": 8.3152,
       "sleepTarget": 8.02,
-      "sleepAbsError": 0.2979,
+      "sleepAbsError": 0.2952,
       "distinctActions": 16,
-      "outOfHomeLeisureHours": 0.732
+      "outOfHomeLeisureHours": 0.747
      },
      "needs": {
       "meanMotive": 0.612,
-      "crisisShare": 0.0455
+      "crisisShare": 0.0458
      },
      "social": {
-      "interactionsPerAgent": 2.89,
-      "positiveShare": 0.6228
+      "interactionsPerAgent": 2.88,
+      "positiveShare": 0.6215
      },
      "compliance": {
       "validShare": null,
-      "calls": 1733,
+      "calls": 1731,
       "used": 0,
       "invalid": 0,
       "errors": 0
@@ -664,19 +664,19 @@
       "sleepTarget": 8.02,
       "sleepAbsError": 0.1571,
       "distinctActions": 16,
-      "outOfHomeLeisureHours": 0.73
+      "outOfHomeLeisureHours": 0.743
      },
      "needs": {
-      "meanMotive": 0.6041,
+      "meanMotive": 0.6042,
       "crisisShare": 0.0445
      },
      "social": {
-      "interactionsPerAgent": 2.71,
+      "interactionsPerAgent": 2.68,
       "positiveShare": 0.6679
      },
      "compliance": {
       "validShare": null,
-      "calls": 1636,
+      "calls": 1634,
       "used": 0,
       "invalid": 0,
       "errors": 0
@@ -686,10 +686,10 @@
    "agentCalls": [
     {
      "decide": {
-      "calls": 1733,
+      "calls": 1731,
       "used": 0,
       "invalid": 0,
-      "declined": 1733,
+      "declined": 1731,
       "errors": 0
      }
     },
@@ -704,10 +704,10 @@
     },
     {
      "decide": {
-      "calls": 1636,
+      "calls": 1634,
       "used": 0,
       "invalid": 0,
-      "declined": 1636,
+      "declined": 1634,
       "errors": 0
      }
     }
@@ -717,13 +717,13 @@
  "agentSeconds": {
   "society": [
    0.01,
-   0,
-   0
+   0.01,
+   0.01
   ],
   "daily": [
-   0,
-   0,
-   0
+   0.01,
+   0.01,
+   0.01
   ]
  }
 }

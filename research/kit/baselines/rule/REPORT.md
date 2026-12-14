@@ -1,6 +1,6 @@
 # Research kit run: rule
 
-Kit 0.1.0, protocol 1, commit 97c04430cf.
+Kit 0.1.0, protocol 1, commit 833629688a.
 All people in this run are synthetic. Metrics describe the simulated society; only sleep hours has a real world target.
 
 ## Track society (3a8d310106ab, seeds 1, 2, 3)
@@ -23,9 +23,9 @@ All people in this run are synthetic. Metrics describe the simulated society; on
 
 | Metric | Mean | 95% interval | How to read |
 |---|---:|---|---|
-| timeUse.sleepHours10plus | 8.2887 | 8.0397 to 8.5377 | sleep hours, people aged 10+ |
-| timeUse.sleepAbsError | 0.2687 | 0.0197 to 0.5177 | lower is better: absolute gap to the measured 2024 Time Use Survey mean (8.02 h, nationwide, 10+) |
+| timeUse.sleepHours10plus | 8.2878 | 8.0397 to 8.5359 | sleep hours, people aged 10+ |
+| timeUse.sleepAbsError | 0.2678 | 0.0197 to 0.5159 | lower is better: absolute gap to the measured 2024 Time Use Survey mean (8.02 h, nationwide, 10+) |
 | timeUse.distinctActions | 16 | 16 to 16 | distinct actions used in the day |
-| needs.crisisShare | 0.0438 | 0.0383 to 0.0492 | lower is better: share of person steps with a need below 15 percent |
-| social.interactionsPerAgent | 2.93 | 2.3276 to 3.5324 | social actions per person |
-| social.positiveShare | 0.657 | 0.5818 to 0.7322 | share of social actions that went well |
+| needs.crisisShare | 0.0439 | 0.0381 to 0.0496 | lower is better: share of person steps with a need below 15 percent |
+| social.interactionsPerAgent | 2.9167 | 2.2783 to 3.5551 | social actions per person |
+| social.positiveShare | 0.6566 | 0.5796 to 0.7336 | share of social actions that went well |

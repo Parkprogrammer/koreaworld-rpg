@@ -442,9 +442,9 @@
     {
      "name": "수면 시간 (10세 이상)",
      "en": "Sleep hours (age 10+)",
-     "sim": 8.2887,
+     "sim": 8.2878,
      "lo": 8.0397,
-     "hi": 8.5377,
+     "hi": 8.5359,
      "target": 8.02,
      "unit": "hours",
      "type": "emergent",
@@ -455,16 +455,16 @@
   }
  ],
  "coverage": {
-  "buildings": 660526,
+  "buildings": 660524,
   "roads": 193158,
-  "heightEstimated": 91017,
+  "heightEstimated": 91023,
   "heightSurveyedShare": 0.8622,
-  "kindDefaultOrCommercial": 132290,
+  "kindDefaultOrCommercial": 132289,
   "sourceBuildings": {
    "vworld": 682298,
    "overtureGapFill": 18369,
    "droppedConflicts": {
-    "campusOrLandmark": 667,
+    "campusOrLandmark": 669,
     "roadCenterline": 4920,
     "buildingOverlap": 3271
    }
