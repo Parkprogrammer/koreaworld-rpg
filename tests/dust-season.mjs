@@ -27,4 +27,11 @@ const T = J.t.dseason; assert.ok(en[T[1]] && en[T[2]], 'en');
   assert.equal(fl('2026-12-14T09:00').length, 1, '월요일'); assert.equal(fl('2026-12-15T09:00').length, 0, '화요일');
   assert.equal(fl('2026-09-07T09:00').length, 0, '발령 전 월요일'); assert.equal(fl('2027-05-03T09:00').length, 0, '기간 뒤');
   assert.ok(!fl('2026-12-14T09:00')[0].sd, '전국'); assert.ok(en[J.t.flu[1]] && en[J.t.flu[2]]); }
+// 전국 세금 달력(J.taxCal): 기간 안 날마다 전국 소식, 끝 날이 본문에
+{ const tx = s => dayEvents(at(s), J, PU, []).filter(e => e.k === 'tax');
+  assert.equal(tx('2026-12-15T09:00').length, 0, '자동차세 전'); assert.equal(tx('2026-12-16T09:00').length, 1, '자동차세 첫 날');
+  assert.ok(/31/.test(tx('2026-12-31T09:00')[0].b) && !tx('2026-12-31T09:00')[0].sd, '끝 날, 전국');
+  assert.equal(tx('2027-01-20T09:00').length, 2, '부가세와 연말정산'); assert.equal(tx('2027-01-26T09:00').length, 1, '부가세 끝');
+  assert.equal(tx('2027-05-31T09:00').length, 1, '종합소득세'); assert.equal(tx('2027-04-10T09:00').length, 0, '4월 없음');
+  for (const [k] of J.taxCal.rows) { const t = J.t['tax_' + k]; assert.ok(t && en[t[1]] && en[t[2]], k); } }
 console.log('dust-season OK');
