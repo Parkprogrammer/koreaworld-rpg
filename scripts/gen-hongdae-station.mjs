@@ -154,22 +154,29 @@ async function buildLgPalaceHongdae() {
       buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], [lo, hi, hi, lo]]);
     };
     const front = v < 0 && u > 0, wide = w > 40;
-    rect(-.05, w + .05, base, top, .12, '#aca59d', stone);
+    // 양화로 쪽 2층 채널 간판 레일은 청크 벽에서 3cm 앞에 있다.
+    // 그 층만 유리와 창틀을 뒤로 물려 간판이 유리와 겹치지 않게 한다.
+    const signed = front && wide, transom = 8.15;
+    if (signed) rect(-.05, w + .05, base, transom, .007, '#aca59d', '#aea79f');
+    rect(-.05, w + .05, signed ? transom : base, top, .12, '#aca59d', stone);
     // 청크의 안쪽으로 접힌 면은 7.5m 이하이고 동쪽 벽 한 칸은 7.86m다.
     if (w < 7.8) continue;
 
     // 모서리와 벽 끝만 지면에 닿는다. 상가와 자동 생성되는 출입문 위에서 유리를 시작한다.
     const bays = Math.round(w / 4.35), pitch = w / bays;
-    rect(.08, w - .08, base, offices - .58, .16, '#343f50', '#8594a0');
+    if (signed) rect(.08, w - .08, base, transom, .015, '#343f50', '#63727e');
+    rect(.08, w - .08, signed ? transom : base, offices - .58, .16, signed ? '#63727e' : '#343f50', '#8594a0');
     if (front || wide) {
       for (const a of [0, w - .76]) {
         rect(a, a + .76, 0, offices, .24, stone, '#b1aba1');
         if (front) rect(a, a + .16, 0, offices, .26, shadow, '#615f5f');
       }
-      rect(.76, w - .76, 8.15, 8.52, .23, frame, '#aeb7ba');
+      rect(.76, w - .76, transom, 8.52, .23, frame, '#aeb7ba');
       if (front) for (let k = 1; k < bays; k++) {
         const a = k * pitch;
-        rect(a - .105, a + .105, base, offices - .58, .22, frame, '#b1bac1');
+        const rail = signed && a > 15 && a < 22;
+        if (rail) rect(a - .105, a + .105, base, transom, .023, frame, '#838b95');
+        rect(a - .105, a + .105, rail ? transom : base, offices - .58, .22, rail ? '#838b95' : frame, '#b1bac1');
       }
       rect(.76, w - .76, base, base + .34, .26, frame, '#787781');
       rect(.83, w - .83, base + .06, base + .16, .28, '#dfd4ba', '#fff4d5', 1);

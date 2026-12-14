@@ -13,6 +13,8 @@ const { min: Mmin, max: Mmax, floor: Mfl, round: Mrd, abs: Mabs } = Math, Mhy = 
 const BG = ['#232830', '#4a2e1f', '#6d2626', '#1d3150', '#2c4257', '#1c4a38', '#ece6da'];
 const HALO_BG = ['#1c2129', '#342218', '#182840', '#16382c', '#461d22'];
 const CAT = ['012', '345', '65', '34', '04', '01'];
+// 업종 2에는 치과, 병원, 발달센터도 있다. 상호에 약국이 명시된 곳만 약국 표식을 쓴다.
+const pharmacy = (cat, name) => cat === 2 && name.includes('약국');
 const FONT_FAM = '"Noto Sans KR","Noto Sans CJK KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif';
 
 const COLS = 8, CW = 384, CH = 96, MAX_N = 1200, VPS = 20, IPS = 30;
@@ -202,10 +204,10 @@ function makeSignMaterial(tex, cols, rows, em = .08, depthUv = [.032, .118]) {
 export function drawChannelSignCell(g, ox, oy, spec) {
   const text = String(spec?.text ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
   const style = spec?.style === 'bar' || spec?.style === 'halo' ? spec.style : 'panel';
-  const cat = spec?.cat ?? 0;
+  const cat = spec?.cat ?? 0, rx = pharmacy(cat, text);
   const bg = spec?.bg || (style === 'halo' ? HALO_BG[0] : BG[0]);
   const lt = style === 'panel' && bg === '#ece6da';
-  const accent = spec?.accent || (cat === 2 ? '#12b886' : cat ? '#7aa2c8' : '#d4a359');
+  const accent = spec?.accent || (rx ? '#12b886' : cat ? '#7aa2c8' : '#d4a359');
   const face = spec?.face || (style === 'halo' ? '#f4e8ce' : lt ? '#16523a' : '#f8f6f0');
   const aspect = clamp(Number.isFinite(+spec?.aspect) ? +spec.aspect : 3.8, 2.3, 4.8);
   const sx = clamp((CW / CH) / aspect, .85, 1.48);
@@ -214,7 +216,7 @@ export function drawChannelSignCell(g, ox, oy, spec) {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
 
-  const tx = ox + (cat === 2 ? 216 : 192), mw = cat === 2 ? 270 : 312;
+  const tx = ox + (rx ? 216 : 192), mw = rx ? 270 : 312;
   const fs = text.length <= 4 ? (style === 'bar' ? 50 : 46) : text.length <= 7 ? 40 : 33;
   g.font = `700 ${fs}px ${FONT_FAM}`;
 
@@ -222,7 +224,7 @@ export function drawChannelSignCell(g, ox, oy, spec) {
     // 텍스트 실폭에 딱 맞춘 2줄 가로 찬넬 스틸 레일(alpha=0.35 → 셰이더에서 외벽 투과와 분리)
     const rawW = g.measureText?.(text)?.width || (text.length * fs * .78);
     const drawnW = Mmin(mw, rawW * sx);
-    const rL = Mmax(ox + 20, Mmin(cat === 2 ? ox + 30 : tx - drawnW * .5 - 12, tx - 52));
+    const rL = Mmax(ox + 20, Mmin(rx ? ox + 30 : tx - drawnW * .5 - 12, tx - 52));
     const rR = Mmin(ox + CW - 20, Mmax(tx + drawnW * .5 + 12, tx + 52));
     g.globalAlpha = .35;
     g.fillStyle = '#202630';
@@ -244,7 +246,7 @@ export function drawChannelSignCell(g, ox, oy, spec) {
 
   // 3D 입체 채널 문자 + 약국 십자 아이콘(alpha = 1.0 → GPU 3D 돌출)
   g.globalAlpha = 1;
-  if (cat === 2) {
+  if (rx) {
     g.fillStyle = style === 'halo' ? '#e7d7b4' : '#12c086';
     g.fillRect(ox + 34, oy + 43, 28, 10);
     g.fillRect(ox + 43, oy + 34, 10, 28);
@@ -539,20 +541,25 @@ function signStyle(it) {
   if (br) { const lt = parseInt(br[0].slice(1, 3), 16) > 200; return { style: 'panel', bg: br[0], face: br[1], lt, accent: br[1], aspect: (hw * 2) / Mmax(.3, yT - yB) }; }
   const h = hashStr(name), sm = h % 12, cleanWall = !f[12] || fl >= 2;
   const style = cleanWall ? (sm < 9 ? 'bar' : sm < 11 ? 'halo' : 'panel') : (sm < 8 ? 'panel' : 'halo');
-  const cg = CAT[cat] || CAT[5];
-  const bg = style === 'halo' ? HALO_BG[h % HALO_BG.length] : BG[+cg[h % cg.length]];
+  // 추정 외장. 같은 업종에서 간판 형태와 판 색깔이 같이 반복되지 않도록 다른 비트를 쓴다.
+  const rx = pharmacy(cat, name);
+  const cg = cat === 2 && !rx ? '034' : CAT[cat] || CAT[5];
+  const tone = cat === 2 ? h >>> 8 : h;
+  const bg = style === 'halo' ? HALO_BG[tone % HALO_BG.length] : BG[+cg[tone % cg.length]];
   const lt = style === 'panel' && bg === '#ece6da';
   const face = style === 'halo' ? '#f4e8ce' : lt ? '#16523a' : style === 'bar' ? (cat === 2 ? '#eefaf4' : (h & 8) ? '#faf3e2' : '#f8f6f0') : '#f8f6f0';
-  return { style, bg, face, lt, accent: cat === 2 ? '#12b886' : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
+  return { style, bg, face, lt, accent: rx ? '#12b886' : cat ? '#7aa2c8' : '#d4a359', aspect: (hw * 2) / Mmax(.3, yT - yB) };
 }
 
 export function countSignVerts(items, atlas) {
   let v = 0, i = 0;
   for (const it of items) {
-    const n = [...it[8]].filter(ch => ch !== ' ').length, bar = signStyle(it).style === 'bar';
+    const n = [...it[8]].filter(ch => ch !== ' ').length;
     if (it[6] === 5) { v += 24 + n * 8; i += 36 + n * 12; if (atlas) for (const ch of it[8]) atlas.glyph(ch); continue; }
-    if (signStyle(it).style === 'win') { v += 4 + n * 4; i += 6 + n * 6; if (atlas) for (const ch of it[8]) atlas.glyph(ch); continue; }
-    v += (bar ? 8 : 24) + n * 12 + (it[7] === 2 ? 8 : 0); i += (bar ? 12 : 36) + n * 18 + (it[7] === 2 ? 12 : 0);
+    const { style } = signStyle(it);
+    if (style === 'win') { v += 4 + n * 4; i += 6 + n * 6; if (atlas) for (const ch of it[8]) atlas.glyph(ch); continue; }
+    const quads = (style === 'bar' ? 2 : 6) + n * 3 + (pharmacy(it[7], it[8]) ? 2 : 0);
+    v += quads * 4; i += quads * 6;
     if (atlas) for (const ch of it[8]) atlas.glyph(ch);
   }
   return [v, i];
@@ -661,9 +668,9 @@ export function bakeGlyphSign(B, it, atlas) {
     // 하단 포인트 띠
     quad(B, cx, cz, nx, nz, frontD + .004, -hw * .86, hw * .86, yB + h * .1, yB + h * .14, _su, lin(S.accent), .3);
   }
-  // 2) 약국,병원 십자
+  // 2) 약국 십자
   let x0 = -hw * .88, x1 = hw * .88;
-  if (cat === 2) {
+  if (pharmacy(cat, name)) {
     const cs = h * .5, ccx = x0 + cs * .6, cC = lin(halo ? '#e7d7b4' : '#12c086'), d = frontD + .03;
     quad(B, cx, cz, nx, nz, d, ccx - cs * .5, ccx + cs * .5, ym - cs * .16, ym + cs * .16, _su, cC, 1);
     quad(B, cx, cz, nx, nz, d + .001, ccx - cs * .16, ccx + cs * .16, ym - cs * .5, ym + cs * .5, _su, cC, 1);

@@ -73,6 +73,7 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
     });
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.meetFriend = () => drawer.openDrawer(friend.uuid);
     window.followFriend = () => {
       const r = destinations(friend), p = r.later.walk;
       social.journal = citizenMemory(JSON.parse(JSON.stringify(social.journal.snapshot())));
@@ -247,11 +248,29 @@ try {
   await replies.filter({hasText:'카페 골목까지'}).waitFor();
   assert.match(await spot.innerText(),/카페 골목 도착/);
   assert.ok(await spot.isDisabled());
+  const tell = quick.filter({hasText:'신혜란 씨에게 전하기'});
+  assert.equal(await tell.count(),1);
   await page.evaluate(() => window.meet(61000));
   assert.equal(await spot.innerText(),originalPin);
+  assert.equal(await quick.filter({hasText:'카페 골목 얘기하기'}).count(),1);
   await page.evaluate(() => window.arrive('first'));
   await replies.filter({hasText:'전에 좋다고 하신 연남동 경의선숲길'}).last().waitFor();
   await page.locator('#ni-spot').filter({hasText:'연남동 경의선숲길'}).waitFor();
+  const reverse = quick.filter({hasText:'카페 골목부터 걸을래요'});
+  assert.equal(await reverse.count(),0);
+  await page.evaluate(() => window.meetFriend());
+  await tell.tap({timeout:3000});
+  await replies.filter({hasText:'창가에서 숲길'}).waitFor({timeout:3000});
+  assert.match(await page.locator('#ni-pick option:checked').innerText(),/신혜란/);
+  assert.equal(await quick.filter({hasText:'카페 골목 얘기하기'}).count(),0);
+  // The player is still at the cafe. Start toward the path immediately.
+  await reverse.tap({timeout:3000});
+  await replies.filter({hasText:'창밖으로 보이던 길'}).waitFor({timeout:3000});
+  assert.match(await spot.innerText(),/연남동 경의선숲길.*길안내/);
+  assert.equal(await reverse.count(),0);
+  await page.evaluate(() => window.arrive('walk',true));
+  await replies.filter({hasText:'누군가의 창밖'}).waitFor({timeout:3000});
+  assert.equal(await reverse.count(),1);
   assert.deepEqual(errors, []);
   // Start two fresh documents with the same storage and different real citizen IDs.
   for (const id of [guide.id,guide.neighbour]) {
