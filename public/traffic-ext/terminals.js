@@ -47,19 +47,35 @@ export function createTerminals() {
     stops: terminalStops,
     // after each regional plan: bays from the terminal stop edges (e.ts > 0)
     plan(edges, e0) {
+      // New nearby bus lines can trigger a replan during boarding.
+      const previous = new Map(bays);
       bays.clear();
       for (let i = e0; i < edges.length; i++) {
         const e = edges[i]; if (e.dead || !(e.ts > 0)) continue;
         const t = meta(e.tn), [x, z, fx, fz] = pointAt(e, e.ts), rx = -fz, rz = fx, out = (e.w || 7) / 2 + 1.8;
+        const old = previous.get(e);
+        if (old && old.name === e.tn && old.cx === x && old.cz === z) { bays.set(e, old); continue; }
         bays.set(e, { e, name: e.tn, hw: t?.hw || 90, p: ph(e.tn || ''), cx: x, cz: z, x: x + fx * 4.5 + rx * out, z: z + fz * 4.5 + rz * out, fx, fz, rx, rz, coach: null, tLeft: 0, left: -1 });
       }
       stats.bays = bays.size;
+    },
+    // A single kerb has one boarding queue. Keep a following coach behind
+    // the first even if the passing logic chose another lane on approach.
+    // At the departure slot the doors close, but the body still occupies
+    // the bay until it actually pulls away.
+    approach(ag, e) {
+      const b = bays.get(e), c = b?.coach || b?.clearing, lead = c?.ag;
+      if (!lead || !lead.active || lead.edge !== e || lead.spawnN !== c.n) return Infinity;
+      if (lead === ag) return ag.maxSpeed; // already served, even if held at the exit
+      if (!b.coach && lead.motion[0] - e.ts >= (lead.len + ag.len) * .5 + 1.5) return Infinity;
+      const gap = lead.motion[0] - ag.motion[0] - (lead.len + ag.len) * .5 - 1.5;
+      return gap < .1 ? 0 : gap * .8;
     },
     // coach dwell at its terminal stop (index.js, in place of busDwell's 20 to 30 s)
     dwell(ag, e, now) {
       const b = bays.get(e), d = b ? standFor(now, b.hw, b.p) : 20 + ((e.id * 13 + ag.slot * 7) % 11);
       ag._dw = d;
-      if (b) { b.coach = { ag, t0: now, until: now + d, n: ag.spawnN }; stats.stands++; stats.maxStand = Math.max(stats.maxStand, d); }
+      if (b) { b.clearing = null; b.coach = { ag, t0: now, until: now + d, n: ag.spawnN }; stats.stands++; stats.maxStand = Math.max(stats.maxStand, d); }
       return d;
     },
     update(now, h, px, pz, scene) {
@@ -69,7 +85,7 @@ export function createTerminals() {
         const c = b.coach;
         if (c && (now >= c.until || !c.ag.active || c.ag.edge !== b.e || c.ag.spawnN !== c.n)) {
           if (now >= c.until - 0.5 && c.ag.active) { stats.departures++; const r = ((c.until - b.p) % b.hw + b.hw) % b.hw; if (r < 0.01 || r > b.hw - 0.01) stats.onSlot++; }
-          b.coach = null;
+          b.clearing = c; b.coach = null;
         }
         b.tLeft = nextSlot(now, b.hw, b.p) - now; b.left = b.coach ? b.coach.until - now : -1; b.arr = b.coach ? now - b.coach.t0 : -1;
         // the standing coach's door (one door ahead of the front axle, kerb side) on the pavement edge, from where it really stands
