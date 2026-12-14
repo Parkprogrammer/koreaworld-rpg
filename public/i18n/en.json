@@ -11743,5 +11743,14 @@
 "평년 날씨 모형(추정)에서 새벽 안개가 꼈습니다. 차는 전조등을 켜고 천천히 다니세요. 실제 기상 정보가 아닙니다.": "The climate-normal weather model (estimate) has brought dense morning fog. Drive slowly with headlights on. This is not real weather information.",
 "🌫️ 오늘 새벽부터 {e}시쯤까지 안개 (모형 추정)": "🌫️ Fog today from before dawn until about {e}:00 (model estimate)",
 "{m} 가을야구 경기": "{m}: postseason baseball",
-"오늘 {h}에 {m}에서 포스트시즌 경기가 열려 표가 다 팔렸습니다. 경기 전후로 구장 둘레 길과 대중교통이 붐빕니다. 일정과 구장은 놀이용 추정입니다.": "A sold-out postseason game is on at {m} today at {h}. Streets and transit around the ballpark will be busy before and after. The schedule and ballpark are an in-game estimate."
+"오늘 {h}에 {m}에서 포스트시즌 경기가 열려 표가 다 팔렸습니다. 경기 전후로 구장 둘레 길과 대중교통이 붐빕니다. 일정과 구장은 놀이용 추정입니다.": "A sold-out postseason game is on at {m} today at {h}. Streets and transit around the ballpark will be busy before and after. The schedule and ballpark are an in-game estimate.",
+"강릉 경포 새해 해맞이": "New Year sunrise at Gyeongpo, Gangneung",
+"정동진 새해 해맞이": "New Year sunrise at Jeongdongjin",
+"포항 호미곶 새해 해맞이": "New Year sunrise at Homigot, Pohang",
+"울산 간절곶 새해 해맞이": "New Year sunrise at Ganjeolgot, Ulsan",
+"부산 해운대 새해 해맞이": "New Year sunrise at Haeundae, Busan",
+"제주 성산일출봉 새해 해맞이": "New Year sunrise at Seongsan Ilchulbong, Jeju",
+"서울 아차산 새해 해맞이": "New Year sunrise on Achasan, Seoul",
+"새해 첫 해를 보려는 사람들로 새벽부터 붐빕니다. 둘레 길이 막히니 대중교통을 이용하세요.": "Crowds have been gathering since before dawn to see the first sunrise of the year. Roads nearby are jammed, so take public transit.",
+"새해 첫 해를 보려는 사람들로 새벽 산길이 붐빕니다. 어두우니 손전등을 챙기세요.": "Mountain trails are crowded before dawn with people out to see the first sunrise of the year. Bring a torch for the dark."
 }

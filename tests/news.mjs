@@ -143,3 +143,7 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 // 겨울 실내 프로 경기(korea.json hall): 10월 중순~4월 초(해 넘김), 여름엔 없음, 평일 19시
 { const g = s => kv(s).filter(e => e.k === 'hall'); assert.equal(g('2027-07-14T12:00').length, 0); let n = 0; for (let d = 6; d <= 12; d++) n += g(`2027-01-${String(d).padStart(2, '0')}T12:00`).length; assert.ok(n >= 10 && n <= 45, 'winter week ' + n);
   for (const e of g('2027-01-13T12:00')) assert.equal((e.s - Date.parse('2027-01-13T00:00+09:00')) / 36e5, 18); assert.ok(g('2027-01-13T12:00').some(e => /농구|배구/.test(e.n))); console.log('indoor leagues OK', n); }
+// 새해 해맞이(korea.json fest sunrise-*, 추정): 1월 1일 5~9시 동해안, 제주, 서울 산 일곱 곳, 1월 2일은 없음
+{ const g = s => kv(s).filter(e => e.k === 'fest' && e.id.startsWith('fest:sunrise-'));
+  const a = g('2027-01-01T06:30'); assert.equal(a.length, 7, 'sunrise spots ' + a.length); for (const e of a) { assert.equal((e.s - Date.parse('2027-01-01T00:00+09:00')) / 36e5, 5); assert.ok(e.crowd >= 2 && e.x != null && e.sd); }
+  assert.equal(g('2027-01-02T06:30').length, 0); console.log('new year sunrise OK'); }
