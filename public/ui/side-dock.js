@@ -52,7 +52,17 @@ body.mb-touch #god-q .f{justify-content:flex-end!important;margin-top:2px!import
 body.mb-touch #city-quiz .qz-o{gap:3px!important}body.mb-touch #city-quiz .qz-o button{padding:4px 7px!important;font-size:10.5px!important}
 body.mb-touch #god-wish{font-size:10.5px!important;padding:4px 9px!important;max-width:48vw!important}
 /* 낮은 가로 화면의 소원은 오른쪽 장면 카드 앞에서 줄바꿈한다. */
-body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}`;
+body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}
+body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
+/* 낮은 가로 화면에서는 알림을 양쪽 조작부 사이, 탑승 버튼 아래의 첫 안내 자리로 보낸다. */
+@media(min-width:740px) and (max-height:420px){
+  body.mb-land:has(#npc-life-btn):not(:has(#hud.xp)) :is(#toast,.nw-here){
+    top:auto!important;bottom:calc(4px + var(--mb-b,0px))!important;left:calc(144px + var(--mb-l,0px))!important;
+    max-width:min(420px,calc(100vw - 426px - var(--mb-l,0px) - var(--mb-r,0px)))!important;
+    font-size:12px;line-height:1.28;padding:5px 10px
+  }
+  body.mb-land:has(#npc-life-btn):has(#toast[style*="opacity: 1"]) #ui-coach{visibility:hidden!important}
+}`;
 
 function place(el, g) {
   const p = S[g]; if (!p) return;
@@ -79,8 +89,9 @@ function cancelDrag() {
 }
 function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
-  // 세로 폰에서 선택지가 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
-  if (id[0] === 't' && el.id === 'god-vg' && D.body.classList.contains('mb-port') &&
+  // 폰에서 선택지나 소원이 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
+  if (id[0] === 't' && ((el.id === 'god-vg' && D.body.classList.contains('mb-port')) ||
+      (el.id === 'god-wish' && D.body.classList.contains('mb-land'))) &&
       !target.closest('.sd-grip') && el.scrollHeight > el.clientHeight) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };
 }

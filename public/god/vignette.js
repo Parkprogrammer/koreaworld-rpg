@@ -27,6 +27,9 @@ background:linear-gradient(165deg,#221a35e8,#0e131ceb);color:#e5e7eb;box-shadow:
 #god-vg .f{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:5px;font-size:10.5px;color:#64748b}#god-vg .f label{display:flex;gap:4px;align-items:center;cursor:pointer;color:#94a3b8}#god-vg .f input{margin:0;accent-color:#a78bfa}
 #god-vg .tb{position:absolute;left:0;bottom:0;height:2px;width:100%;background:#a78bfa;transform-origin:left;animation:god-vg-t var(--d,14s) linear forwards}@keyframes god-vg-t{to{transform:scaleX(0)}}
 body.mb-touch #god-vg .h{display:none}body.photo-mode #god-vg{display:none}
+/* PC는 시계와 미니맵 위, 메뉴 아래에 맞춘다. */
+body:not(.mb-touch) #god-vg{--map-space:272px;top:auto;bottom:var(--map-space);max-height:calc(100dvh - var(--map-space) - 64px);overflow:auto;transform:none}
+@media(max-width:1120px),(max-height:600px){body:not(.mb-touch) #god-vg{--map-space:212px}}
 /* 폰: 아래쪽 이동 스틱, 버튼 묶음, 기분 표시줄과 캐릭터를 덮지 않게 위치판 바로 아래, 오른쪽 버튼 줄 왼쪽에 작게 */
 body.mb-touch #god-vg{left:auto;right:calc(64px + var(--mb-r,0px));width:min(250px,62vw);bottom:auto;top:calc(150px + var(--mb-t,0px));transform:translateX(8px);padding:9px 10px 8px;max-height:calc(100vh - 460px);max-height:calc(100dvh - 460px);min-height:0;overflow:auto;font-size:11.5px}
 body.mb-touch #god-vg.on{transform:none}body.mb-touch #god-vg .t{font-size:12px}
