@@ -137,4 +137,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
   const W = createWeatherSystem({ scene: new THREE.Scene() }), hw = (la, lo) => { let c = 0; for (let y = 2025; y < 2031; y++) c += W.climWeek(Date.parse(y + '-05-01T03:00Z'), 153, la, lo, NaN).filter(d => d.hi >= 33).length; return c / 6; };
   const se = hw(37.57, 126.97), dg = hw(35.88, 128.62); assert.ok(se >= 3 && se <= 15, 'seoul heat days ' + se); assert.ok(dg > se && dg >= 8 && dg <= 35, 'daegu heat days ' + dg);
-  console.log('heat days OK', se.toFixed(1), dg.toFixed(1)); }
+  // 한파(아침 최저 -12도 이하): 서울이 한 해 한 번 넘게, 부산은 거의 없음(신평년 서울 3.1, 부산 0.1일; 모형은 적게, 추정)
+  const cw = (la, lo) => { let c = 0; for (let y = 2025; y < 2031; y++) c += W.climWeek(Date.parse(y + '-01-01T03:00Z'), 365, la, lo, NaN).filter(d => d.lo <= -12).length; return c / 6; };
+  const sc = cw(37.57, 126.97), bc = cw(35.10, 129.03); assert.ok(sc >= .5 && sc <= 6 && bc <= .3, 'cold days ' + sc + ' ' + bc);
+  console.log('heat days OK', se.toFixed(1), dg.toFixed(1), 'cold', sc.toFixed(1)); }

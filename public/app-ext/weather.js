@@ -99,15 +99,16 @@ export function skyAmp(t = Date.now(), lat = NaN, lon = NaN) { const m = new Dat
 export function dryUp(t = Date.now(), lat = NaN, lon = NaN) { const m = new Date(t + 9 * 36e5).getUTCMonth(), p = Math.min(.6, (Number.isFinite(lat) ? climDays(lat, lon) : RAIN_DAYS)[m] / MDAY[m]); return (1 - p * .5) / (1 - p); }
 const MDAY = [31, 28.25, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
 export const climSkyCloud = (t = Date.now(), DAYS = RAIN_DAYS, lat = NaN, lon = NaN) => Math.max(climCloud(t, DAYS) ?? 0, climSky(t, lat, lon));
-// 평년 날씨의 날마다 기온 치우침(도, 추정): 사흘 간격 마디마다 날짜 해시로 -1.7~1.7 값을 두고 코사인으로 이어(며칠씩 이어지는 추위, 더위), 달별 폭
+// 평년 날씨의 날마다 기온 치우침(도, 추정): 사흘 간격 마디마다 날짜 해시로 정규 분포 비슷한 값(고른 값 셋의 합, -3~3)을 두고 코사인으로 이어(며칠씩 이어지는
+//   추위, 더위; 이으면 흩어짐이 0.866배로 줄어 1.155배로 되돌림), 달별 폭
 //   CLIM_SD(겨울 3.5, 여름 1.6도: 하루 평균 기온 편차의 흔한 크기, 추정)를 곱함. 전국 같은 날(큰 기압계). 평년 그대로면 여름 한낮이 33도에 닿지 않아 폭염이 없었음
 // 겨울(12~2월) 한파는 시베리아 고기압이 내려와 맑고 바람이 세며, 포근한 날은 흐린 날이 많음(삼한사온, 추정): 치우침 z(=climAnom/CLIM_SD)
 //   한 단위에 구름 WINTER_SKY %p, 바람 세기 WINTER_WIND 배. z 평균이 0이라 한 달 평균 구름, 바람은 그대로
 export const WINTER_SKY = 10, WINTER_WIND = .15;
 export function winterZ(t = Date.now()) { const m = new Date(t + 9 * 36e5).getUTCMonth(); return m === 11 || m <= 1 ? climAnom(t) / CLIM_SD[m] : 0; }
 export function climAnomAvg(t = Date.now(), n = 5) { let s = 0; for (let i = 0; i < n; i++) s += climAnom(t - i * 864e5); return Math.round(s / n * 10) / 10; } /* 지난 n일 치우침 평균(오늘 포함) */
-export const CLIM_SD = [3.5, 3.3, 2.8, 2.4, 2.0, 2.2, 2.2, 2.2, 2.2, 2.4, 2.9, 3.4];
-const nodeV = n => { let h = fnv('an' + n); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (((h ^ (h >>> 16)) >>> 0) / 4294967296 * 2 - 1) * 1.73; };
+export const CLIM_SD = [3.5, 3.3, 2.8, 2.4, 2.0, 1.9, 1.9, 1.9, 2.0, 2.4, 2.9, 3.4];
+const nodeV = n => { let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('an' + n + (j ? ':' + j : '')); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return z * 2 * 1.155; };
 export function climAnom(t = Date.now()) { const k = new Date(t + 9 * 36e5), d = (t + 9 * 36e5) / 864e5 / 3, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.round((nodeV(n) * (1 - f) + nodeV(n + 1) * f) * CLIM_SD[k.getUTCMonth()] * 10) / 10; }
 // 평년 바람: 서울 1991~2020 연평균 2.3 m/s, 가장 센 3, 4월 2.7, 가장 약한 9월 1.9(기상청, 다른 달은 그 사이를 이은 추정).
 //   하루 중 오후 2~3시에 가장 세고(1.4배) 새벽에 약함(0.65배, 낮 혼합층, 추정). 방향은 겨울 북서, 여름 남서, 봄 가을 서(추정).
