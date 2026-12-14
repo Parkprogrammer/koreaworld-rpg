@@ -316,6 +316,11 @@ console.log('small-shops OK');
 }
 
 // 약국과 편의점 보건용 마스크(미세먼지, 독감 철): 늘 판다
+// 과일, 김장 철: 수박 6~8월, 딸기 12~5월, 절임배추 11~12월 (청과 가게)
+{ const sold = m => J.menu.grocer.map(r => r[0]).filter(n => { const r = J.season[n]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); });
+  assert.ok(sold(7).includes('수박 한 통') && !sold(7).includes('딸기 한 팩 (500 g)') && !sold(7).includes('절임배추 (20 kg)'));
+  assert.ok(sold(12).includes('딸기 한 팩 (500 g)') && sold(12).includes('절임배추 (20 kg)') && !sold(12).includes('수박 한 통'));
+  for (const n of ['수박 한 통', '딸기 한 팩 (500 g)', '절임배추 (20 kg)']) assert.ok(en[n], n); console.log('small-shops fruit season OK'); }
 { for (const k of ['pharm', 'conv']) assert.ok(J.menu[k].some(([n]) => n === '마스크 5매'), k); assert.ok(en['마스크 5매']); console.log('small-shops mask OK'); }
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
