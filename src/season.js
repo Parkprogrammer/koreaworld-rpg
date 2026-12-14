@@ -23,10 +23,14 @@ export const seasonTint = s => { const t = SEASON_TINT[s.k] || SEASON_TINT.summe
 //   광주 3/31, 전주 4/3, 대전 4/4, 강릉 4/4, 청주 4/6, 서울 4/8, 춘천 4/11; 웨더아이 2026 봄꽃 자료)을 서울 기준 위도 직선에 맞춘 값(전엔 3일/도).
 // 개화부터 4일에 걸쳐 피고 9일까지 만개, 14일이면 다 진다. 0~1. 확인용 ?season=blossom
 export const CHERRY_SHARE = 0.18, BLOOM_DOY = 98, BLOOM_LAT = 3.7;
-export function cherryBloom(now = Date.now(), lat = 37.5665, y = NaN) {
+// (public/lib/tree-season.js와 같은 표) 위도 직선에서 벗어난 만큼(일, 이르면 +): 평년 개화일 열 곳의 남은 차(대구 분지 3.8일, 강릉 바닷가 4.7일 이르고 춘천 내륙 1.8일 늦음).
+//   경도를 주면 거리 제곱 역수로 섞음(BLOOM_ST, 추정), 안 주면 위도 직선만
+export const BLOOM_ST = [[33.25, 126.57, -1.0], [35.1, 129.03, 1.9], [35.88, 128.62, 3.8], [35.17, 126.89, -0.9], [35.82, 127.15, -1.5], [36.37, 127.37, -0.4], [36.64, 127.44, -1.4], [37.75, 128.89, 4.7], [37.9, 127.74, -1.8], [37.57, 126.97, 0]];
+export function bloomRes(lat, lon) { if (!Number.isFinite(lat) || !Number.isFinite(lon)) return 0; let w = 0, v = 0; for (const [a, b, r] of BLOOM_ST) { const q = 1 / ((lat - a) ** 2 + ((lon - b) * .82) ** 2 + .05); w += q; v += q * r; } return v / w; }
+export function cherryBloom(now = Date.now(), lat = 37.5665, y = NaN, lon = NaN) {
   const q = typeof location < 'u' ? new URLSearchParams(location.search).get('season') : null;
   if (q === 'blossom') return 1; if (q) return 0;
   const k = new Date(now + 9 * 36e5), d = (k - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5 + 1;
-  const s = (Number.isFinite(lat) ? Math.max(-6, Math.min(17, (37.5665 - lat) * BLOOM_LAT)) : 0) - altS(y), x = d - (BLOOM_DOY - s);
+  const s = (Number.isFinite(lat) ? Math.max(-6, Math.min(17, (37.5665 - lat) * BLOOM_LAT)) : 0) + bloomRes(lat, lon) - altS(y), x = d - (BLOOM_DOY - s);
   return x < 0 || x >= 14 ? 0 : x < 4 ? x / 4 : x < 9 ? 1 : (14 - x) / 5;
 }

@@ -121,7 +121,7 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 벚꽃 만개, 단풍 절정(lib/tree-season.js treePeak, 길가 나무 색과 같은 계산): 그 시도 대표 좌표 위도로 그날이면 소식 한 건 (남쪽부터 북쪽으로 올라감)
   /* 김장 적기(weather.kimjang, 시도 중심 평년 기온 추정): 시작하는 날 그 시도 소식 */
   { const W = globalThis.__game?.weather; if (KR && T.kimjang && W?.kimjang) for (const [sd, c] of Object.entries(KR.sido || {})) { const kj = W.kimjang(K.t0 + 12 * H, c[0], c[1]); if (kj && Math.abs(kj.start - (K.t0 + 12 * H)) < 6 * H) add({ k: 'kimjang', id: 'kimjang:' + sd + ':' + K.key, e: T.kimjang[0], n: fmt(T.kimjang[1], { s: sd }), b: fmt(T.kimjang[2], { s: sd }), s: at(7), t: at(20), p: 1, sd }); } }
-  if (KR && T.bloomPeak && T.foliagePeak) for (const [sd, c] of Object.entries(KR.sido || {})) { const pk = treePeak(K.t0 + 12 * H, c[0]), tx = pk === 'bloom' ? T.bloomPeak : pk === 'foliage' ? T.foliagePeak : null; if (tx) add({ k: 'bloom', id: 'bloom:' + pk + sd + ':' + K.key, e: tx[0], n: fmt(tx[1], { s: sd }), b: fmt(tx[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
+  if (KR && T.bloomPeak && T.foliagePeak) for (const [sd, c] of Object.entries(KR.sido || {})) { const pk = treePeak(K.t0 + 12 * H, c[0], c[1]), tx = pk === 'bloom' ? T.bloomPeak : pk === 'foliage' ? T.foliagePeak : null; if (tx) add({ k: 'bloom', id: 'bloom:' + pk + sd + ':' + K.key, e: tx[0], n: fmt(tx[1], { s: sd }), b: fmt(tx[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
   // 평년 장마 시작, 끝 무렵(lib/kr-holidays.js monsoonOf): 제주, 남부, 중부 순으로 시도마다 그날 한 건
   // 서해안 사리(7물때식 6~8물, 음력 15~17일과 30~2일 무렵): 갯벌이 넓은 서해 시도에 고립 조심 한 건
   { const mt = mulTtae(K.t0 + 12 * H, true); if (T.sari && typeof mt === 'number' && mt >= 6 && mt <= 8) for (const sd of SARI_SD) add({ k: 'sari', id: 'sari:' + sd + ':' + K.key, e: T.sari[0], n: fmt(T.sari[1], { s: sd }), b: fmt(T.sari[2], { n: mt }), s: at(5), t: at(20), p: 1, sd }); }
@@ -158,7 +158,7 @@ export const ICE_FEST_C = 0; /* 모형에서 1월 축제 날의 약 9%가 미뤄
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;
-    if (f.bloom && bloomAt(K.t0 + 12 * H, f.at[0]) < .5) continue; /* 벚꽃 축제: 그 위도 평년 벚꽃이 반 넘게 핀 날만(lib/tree-season, 추정) */
+    if (f.bloom && bloomAt(K.t0 + 12 * H, f.at[0], f.at[1]) < .5) continue; /* 벚꽃 축제: 그 위도 평년 벚꽃이 반 넘게 핀 날만(lib/tree-season, 추정) */
     if (f.ice && KR.t?.festIce) { const CWi = globalThis.__game?.weather?.climWeek, wk = CWi ? CWi(at(12) - 7 * 864e5, 7, f.at[0], f.at[1], NaN) : null; /* 얼음 축제: 평년 날씨 모형의 지난 이레 평균 기온이 ICE_FEST_C 넘으면 얼음이 덜 얼어 미뤄짐(추정) */
       if (wk?.length && wk.reduce((a, d) => a + (d.hi + d.lo) / 2, 0) / wk.length > ICE_FEST_C) { const tx = KR.t.festIce; add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: tx[0], n: fmt(tx[1], { m: f.n }), b: tx[2], s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, p: 1, sd: f.sd, ro: 1, minor: 1 }); continue; } }
     if (f.dow && !f.dow.includes(K.dow)) continue;
