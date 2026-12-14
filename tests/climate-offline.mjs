@@ -4,7 +4,7 @@
 //  3) weather.js: liveTick 끝에 climTick, 실황이 있으면 손 뗌, 맑음이거나 지난 평년 모드일 때만 바꿈(소스)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { RAIN_DAYS, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
+import { RAIN_DAYS, CLIM_ST, climDays, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
 const D = 864e5, t0 = Date.parse('2027-01-01T12:00:00+09:00');
 let n = 0, jan = 0, jul = 0; const yrs = 6;
 for (let d = 0; d < 365 * yrs; d++) { const t = t0 + d * D, b = rainBlock(t), m = new Date(t + 9 * 36e5).getUTCMonth(); if (b) { n++; if (m === 0) jan++; if (m === 6) jul++; assert.ok(b[0] >= 3 && b[0] <= 18 && b[1] - b[0] >= 4 && b[1] - b[0] <= 11, String(b)); } }
@@ -20,8 +20,16 @@ assert.ok(Math.abs(n / yrs - want) < 12, `rain days a year ${n / yrs} vs ${want}
   const cold = climGround(after, () => -5); assert.ok(Math.abs(cold.cm - .5 * L) < .51 + .5 * 24 * 3, 'snow piles up ' + cold.cm); assert.ok(cold.cm >= .5 * L - .01, 'at least this block ' + cold.cm + ' ' + L);
   const warm = climGround(after + 36e5 * 2, () => 8); assert.notEqual(climGround(after + 36e5 * 2, () => -9, 'north').cm, warm.cm, 'cache keyed by place'); assert.ok(warm.cm < cold.cm, 'melts when warm'); assert.ok(warm.dryH >= 2 && warm.dryH <= 4, 'dry hours ' + warm.dryH); }
 const src = fs.readFileSync('public/app-ext/weather.js', 'utf8');
-assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa\), cLa\)/);
+assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa\), cLa \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\]\), climDays\(p\[0\], p\[1\]\)\)/);
 assert.match(src, /finally\(\(\) => \{ liveBusy = false; climTick\(p\); \}\)/); assert.match(src, /if \(liveData\.live\) \{ climM = null; return; \}/); assert.match(src, /climM === null \? mode === 'clear' : mode === climM/);
+// 6) 지역 표: 가까운 관측소(제주시, 광주, 부산, 강릉, 대구, 서울); 같은 날 해시라 대구에 비 오는 1월 날은 서울도 비; 제주 1월 비 날이 서울보다 많음
+{ const at = (la, lo) => CLIM_ST.find(c => c[3] === climDays(la, lo))[0];
+  assert.equal(at(33.5, 126.5), 'jeju'); assert.equal(at(35.16, 126.85), 'gwangju'); assert.equal(at(35.18, 129.07), 'busan'); assert.equal(at(37.8, 128.9), 'gangneung');
+  assert.equal(at(35.87, 128.6), 'daegu'); assert.equal(at(37.45, 126.7), 'seoul'); assert.equal(climDays(), RAIN_DAYS);
+  const J = climDays(33.5, 126.5), G = climDays(35.87, 128.6); let js = 0, ss = 0;
+  for (let d = 0; d < 365 * yrs; d++) { const t = t0 + d * D, m = new Date(t + 9 * 36e5).getUTCMonth(); if (m !== 0) continue;
+    if (rainBlock(t, J)) js++; if (rainBlock(t)) ss++; if (rainBlock(t, G)) assert.ok(rainBlock(t), 'daegu rain day is a seoul rain day'); }
+  assert.ok(js > ss * 1.4, `jeju january ${js} seoul ${ss}`); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');

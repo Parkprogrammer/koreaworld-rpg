@@ -5,30 +5,46 @@
 //   날씨를 바꿔 두었으면 실황은 그 위에 덮지 않고 값(기온, 바람)만 고친다.
 // 실황을 받지 못할 때(오프라인, 접속 실패) 쓰는 평년 날씨. 서울 1991~2020 기후평년값의 월별 강수일수(기상청, 연 108.8일)를
 //   그 달 날수로 나눈 확률로 그날이 비 오는 날인지 정하고(날짜 해시라 누구에게나 같은 날), 비 오는 날은 하루 중 한 덩어리(4~11시간,
-//   시작 3~18시)에만 내린다. 평년 기온(그 위도)이 1도 아래면 눈. 다른 지역도 서울 표를 씀, 시간 모양은 추정
+//   시작 3~18시)에만 내린다. 평년 기온(그 위도)이 1도 아래면 눈. 시간 모양은 추정
+//   지역: 관측소 여섯(1991~2020 평년 강수일수 0.1 mm 이상, 기상청) 중 가장 가까운 곳의 표. 같은 날 해시 하나를 각 관측소 확률과 견주어
+//   비구름이 전국에 함께 지나가는 날이 많다(겨울 서해안 광주, 제주는 눈비 날이 서울의 1.5~2배, 대구 부산은 적음). 가장 가까운 관측소로 나눈 것은 추정
 export const RAIN_DAYS = [6.1, 5.8, 7.0, 8.4, 8.6, 9.9, 16.3, 14.7, 9.1, 6.1, 8.8, 7.8];
+export const CLIM_ST = [
+  ['seoul', 37.57, 126.97, RAIN_DAYS],
+  ['busan', 35.10, 129.03, [5.4, 5.9, 8.3, 9.2, 9.1, 10.4, 13.6, 11.9, 9.2, 5.3, 6.0, 4.7]],
+  ['daegu', 35.88, 128.62, [4.5, 4.7, 7.1, 8.2, 8.8, 9.4, 13.9, 13.4, 9.3, 5.2, 5.1, 4.4]],
+  ['gangneung', 37.75, 128.89, [6.2, 5.7, 8.8, 8.9, 9.1, 10.8, 16.0, 16.4, 11.8, 7.8, 7.3, 4.6]],
+  ['gwangju', 35.17, 126.89, [10.1, 8.2, 8.8, 8.9, 9.0, 10.2, 15.1, 15.0, 9.6, 6.8, 8.8, 10.2]],
+  ['jeju', 33.51, 126.53, [12.2, 10.2, 10.3, 9.4, 9.8, 11.7, 11.8, 13.2, 11.2, 6.7, 9.8, 11.5]],
+];
+// 위도, 경도에서 가장 가까운 관측소의 월별 강수일수 표
+export function climDays(la = 37.57, lo = 126.97) {
+  let best = RAIN_DAYS, bd = Infinity;
+  for (const [, a, o, d] of CLIM_ST) { const e = (la - a) ** 2 + ((lo - o) * .82) ** 2; if (e < bd) { bd = e; best = d; } }
+  return best;
+}
 const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
 // 그 KST 날의 비 덩어리 [시작 시, 끝 시] 또는 null
-export function rainBlock(t = Date.now()) {
+export function rainBlock(t = Date.now(), DAYS = RAIN_DAYS) {
   const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), m = k.getUTCMonth(), key = y + '-' + (m + 1) + '-' + k.getUTCDate();
-  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), p = RAIN_DAYS[m] / days;
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), p = DAYS[m] / days;
   if ((fnv('cr' + key) % 10000) / 10000 >= p) return null;
   const s = 3 + (fnv('cs' + key) % 16), L = 4 + (fnv('cl' + key) % 8); return [s, s + L];
 }
 // 지금(KST) 평년 날씨 모드: 'rain' | 'snow' | 'clear'. tNorm = 그 자리 평년 기온(도). 자정을 넘는 덩어리는 전날 것을 이어 봄
-export function climateMode(t = Date.now(), tNorm = 10) {
+export function climateMode(t = Date.now(), tNorm = 10, DAYS = RAIN_DAYS) {
   const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1];
-  const wet = on(rainBlock(t), h) || on(rainBlock(t - 864e5), h + 24);
+  const wet = on(rainBlock(t, DAYS), h) || on(rainBlock(t - 864e5, DAYS), h + 24);
   return wet ? (tNorm < 1 ? 'snow' : 'rain') : 'clear';
 }
 // 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 0.5 cm 쌓이고(약한 눈, 추정),
 //   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
 let csK = '', csV = null;
-export function climGround(t = Date.now(), tempAt = () => 10, tag = '') {
+export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = RAIN_DAYS) {
   const k = Math.floor(t / 36e5), ck = k + ':' + tag; if (ck === csK && csV) return csV;
   let cm = 0, dryH = null;
   for (let i = 71; i >= 0; i--) {
-    const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T);
+    const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T, DAYS);
     if (m === 'snow') cm += .5; else if (T > 0) cm = Math.max(0, cm - .1 * T);
     if (m === 'rain') dryH = 0; else if (dryH != null) dryH++;
   }
@@ -228,12 +244,12 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     liveBusy = true; liveAt = p; liveT = Date.now();
     return syncLiveWeather(globalThis.fetch, p).finally(() => { liveBusy = false; climTick(p); });
   }
-  // 실황을 못 받으면 평년 날씨(lib/climate.js climateMode, 서울 강수일수): 맑음이거나 지난번 평년 날씨 그대로일 때만 바꾸고(고른 날씨는
+  // 실황을 못 받으면 평년 날씨(climateMode, 가까운 관측소 강수일수): 맑음이거나 지난번 평년 날씨 그대로일 때만 바꾸고(고른 날씨는
   //   덮지 않음), 실황이 들어오면 손 뗌. liveOn은 참이 되지 않는다(실황 값이 아님)
   let climM = null, climOn = false; /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
-    const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0]));
+    const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0]), climDays(p[0], p[1]));
     if (climM === null ? mode === 'clear' : mode === climM) { if (want !== mode) setWeather(want, true, false); climM = want; }
   }
   if (liveOn) liveTick(null, true);
@@ -247,7 +263,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
     climOn = climM !== null && mode === climM && !liveData.live;
-    const cLa = Math.round((focusPos ? llOf(focusPos)[0] : curOrigin.lat) * 2) / 2, cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, cLa), cLa) : null; /* 그 자리 위도(0.5도 칸)의 평년 기온으로 */
+    const cP = focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon], cLa = Math.round(cP[0] * 2) / 2, cD = climDays(cP[0], cP[1]);
+    const cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, cLa), cLa + ':' + CLIM_ST.findIndex(c => c[3] === cD), cD) : null; /* 그 자리 위도(0.5도 칸)의 평년 기온과 가까운 관측소 강수일수로 */
     const sd = cg ? cg.cm / 100 : liveData.snowDepthM;
     snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
     // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
