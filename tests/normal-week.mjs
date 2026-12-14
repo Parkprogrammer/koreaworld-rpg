@@ -45,3 +45,7 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
   const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
   assert.ok(J.t.fcSimFog.includes('{e}') && en[J.t.fcSimFog]); assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /nd\[0\]\.fg && T\.fcSimFog \? note\(f\('fcSimFog', \{ e: nd\[0\]\.fg\[1\] \}\)\)/);
   console.log('fog week OK', w.filter(d => d.fg).length); }
+// 태풍(climWeek ty): 휴대폰 주간 예보에 🌀와 안내 줄
+{ const src = readFileSync("public/phone/phone.js", "utf8"), P = JSON.parse(readFileSync("public/data/phone.json", "utf8"));
+  if (!/\$\{d\.ty >= \.3 \? '🌀' :/.test(src) || !/nd\[0\]\.ty >= \.3 && T\.fcSimTy \? note\(T\.fcSimTy\)/.test(src) || !P.t?.fcSimTy && !JSON.stringify(P).includes('fcSimTy')) throw Error('typhoon forecast line');
+  console.log('typhoon forecast OK'); }
