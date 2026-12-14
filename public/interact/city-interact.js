@@ -2,7 +2,7 @@ import { hypot } from '../lib/hyp.js';
 import { crowdDayMul, cultureDay, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
-import { ageFareOf } from '../lib/age-fare.js';
+import { ageFareOf, freeBusAt, sggOf } from '../lib/age-fare.js';
 import { LUNAR } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
@@ -40,7 +40,9 @@ export async function createCityInteract(g) {
     return r ? { n: r.n, say: fmt(globalThis.__i18n?.tr?.(T['fare_' + r.cat]) ?? T['fare_' + r.cat], { n: r.n.toLocaleString() }) } : null; // 틀을 먼저 번역하고 채운다
   };
   // 택시 요금표: 서울(J.fare)이 기본, 지방 도시(교통이 지방 모드일 때)는 그 시도 값(J.taxiRegion[시도])으로 덮음
-  const regionSgg = p => { if (!g.traffic?.()?.regional) return null; const [la, lo] = g.toLL(p.x, p.z); return g.streamer?.korea?.detectRegion?.(la, lo)?.sigungu ?? null; }; /* 시군구(가장 가까운 중심점) */
+  /* 시군구: 전국 시군 중심점과 면적(data/gov/korea-gov.json, 처음 지방에서 필요할 때 한 번 받음, lib/age-fare.js sggOf), 받기 전에는 korea-stream 지역 중심점 */
+  let SGU = null, sguL = false;
+  const regionSgg = p => { if (!g.traffic?.()?.regional) return null; const [la, lo] = g.toLL(p.x, p.z); if (!SGU && !sguL) { sguL = true; fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { SGU = j.units; }, () => {}); } return SGU ? sggOf(SGU, la, lo) : g.streamer?.korea?.detectRegion?.(la, lo)?.sigungu ?? null; };
   const regionSido = p => {
     if (!g.traffic?.()?.regional) return null;
     const [la, lo] = g.toLL(p.x, p.z);
@@ -659,8 +661,8 @@ export async function createCityInteract(g) {
       // 서울 시내버스는 대략 04:00 첫차, 00:30~01:00 막차. 그 사이에는 심야버스(N, 교통카드 2,500원)만 다닌다.
       // 단순화: 교통 시뮬은 노선을 바꾸지 않으므로 이 시간에는 도착 목록 대신 안내를 보이고 심야 요금을 받는다
       // 지방 도시는 그 시도 시내버스 카드 요금 (서울 심야 N버스, 조조할인은 수도권 제도라 뺌)
-      const rf = transitFare('bus', st.pos), h = hourNow(), [n0, n1] = J.busNightH, nt = rf == null && h >= n0 && h < n1, af = ageFare(nt ? 'busNight' : 'bus'), ez = !af && !nt && rf == null && h >= n1 && h < J.earlyH, xs = xferOf(af ? af.n : nt ? J.fare.busNight : ez ? J.fare.early.bus : rf ?? J.fare.bus), fare = xs.n;
-      const sub = nt ? [T.busNight, af?.say, xferSay(xs)].filter(Boolean) : [xferSay(xs), af?.say, ez && T.early, ...(rows.length ? rows.slice(0, 4).map(r => r[1]) : [T.busNone])].filter(Boolean); // 줄마다 따로
+      const rf = transitFare('bus', st.pos), h = hourNow(), [n0, n1] = J.busNightH, nt = rf == null && h >= n0 && h < n1, af = ageFare(nt ? 'busNight' : 'bus'), ez = !af && !nt && rf == null && h >= n1 && h < J.earlyH, fb = freeBusAt(J.fare.age.freeBus, regionSgg(st.pos)), xs = xferOf(fb ? 0 : af ? af.n : nt ? J.fare.busNight : ez ? J.fare.early.bus : rf ?? J.fare.bus), fare = xs.n; /* fb: 시군 버스 전면 무료(fare.age.freeBus) */
+      const sub = nt ? [T.busNight, af?.say, xferSay(xs)].filter(Boolean) : [fb && T.busFree, xferSay(xs), !fb && af?.say, ez && T.early, ...(rows.length ? rows.slice(0, 4).map(r => r[1]) : [T.busNone])].filter(Boolean); // 줄마다 따로
       return show('🚏 ' + fmt(T.busStop, { s: c.s.name }), sub, [['🚌 ' + fmt(T.busWait, { n: fare.toLocaleString() }), null, () => { waitBus = { x: st.pos.x, z: st.pos.z, f: fare, xs }; g.toast(T.busWaiting); }]]);
     },
     taxi() {

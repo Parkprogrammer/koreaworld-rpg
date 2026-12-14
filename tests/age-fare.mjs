@@ -18,7 +18,7 @@ assert.deepEqual(ageFareOf(A, 'busNight', 15, '서울', t26), { cat: 'youth', n:
 const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
 assert.match(ph, /import\(U\('lib\/age-fare\.js'\)\)/);
 assert.equal((ph.match(/res = subFareAge\(km\)/g) || []).length, 2, '두 지하철 결제 길 모두');
-assert.match(fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'), /import \{ ageFareOf \} from '\.\.\/lib\/age-fare\.js';/);
+assert.match(fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'), /import \{ ageFareOf, freeBusAt, sggOf \} from '\.\.\/lib\/age-fare\.js';/);
 console.log('age-fare ok');
 // 시군구 어린이 무료(A.city): 창원시 2027-01-01부터 시내버스, 그 전이나 지하철, 다른 시군구는 아님
 { const t27 = Date.parse('2027-01-02T03:00Z'), t26b = Date.parse('2026-12-20T03:00Z');
@@ -27,3 +27,9 @@ console.log('age-fare ok');
   assert.equal(ageFareOf(A, 'bus', 9, '경남', t27, '김해시').cat, 'child');
   assert.equal(ageFareOf(A, 'bus', 14, '경남', t27, '창원시 마산합포구').cat, 'youth');
   assert.equal(ageFareOf(A, 'bus', 9, '경남', t27).cat, 'child', '시군구 모르면 시도 표만'); console.log('city child free OK'); }
+// 시군 버스 전면 무료(fare.age.freeBus)와 시군 어림(sggOf, korea-gov.json 중심점과 면적)
+{ const { sggOf, freeBusAt } = await import('../public/lib/age-fare.js'); const U = JSON.parse((await import('node:fs')).readFileSync(new URL('../public/data/gov/korea-gov.json', import.meta.url), 'utf8')).units, FB = A.freeBus;
+  assert.equal(sggOf(U, 36.4328, 129.06), '청송군'); assert.equal(sggOf(U, 38.07, 128.17), '인제군'); assert.equal(sggOf(U, 38.106, 127.708), '화천군'); assert.equal(sggOf(U, 36.586, 128.186), '문경시');
+  assert.equal(freeBusAt(FB, '청송군', Date.parse('2026-12-20T03:00Z')), true); assert.equal(freeBusAt(FB, '인제군', Date.parse('2026-12-20T03:00Z')), false); assert.equal(freeBusAt(FB, '인제군', Date.parse('2027-01-02T03:00Z')), true);
+  assert.equal(freeBusAt(FB, '수원시', Date.parse('2027-01-02T03:00Z')), false); assert.equal(freeBusAt(FB, null), false); for (const k of Object.keys(FB)) if (k !== 'note') assert.ok(U.some(u => u.name === k), k);
+  const src = (await import('node:fs')).readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'); assert.match(src, /fb = freeBusAt\(J\.fare\.age\.freeBus, regionSgg\(st\.pos\)\)/); console.log('free bus counties OK'); }
