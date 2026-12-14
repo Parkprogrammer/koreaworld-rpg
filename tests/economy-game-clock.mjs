@@ -4,6 +4,8 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const src = fs.readFileSync('public/economy/economy.js', 'utf8');
-assert.match(src, /gh = G\.clockH\?\.\(\), h = gh >= 0 \? gh % 24 : k\.h, rest = dayType\(\) === 'rest'/);
+assert.match(src, /gh = G\.clockH\?\.\(\), h = gh >= 0 \? gh % 24 : k\.h, dt = dayType\(\), rest = dt === 'rest', sat = dt === 'sat'/);
+// 토요일은 일요일과 따로(SAT), 의원은 토요일 13시 뒤 거의 닫힘(SAT_PM)
+assert.match(src, /sat \? \(SAT\[id\] \|\| 1\) \* \(h >= 13 \? SAT_PM\[id\] \?\? 1 : 1\)/); assert.match(src, /SAT_PM = \{ HEALTH: \.15 \}/);
 assert.match(src, /import \{ dayType \} from '\.\.\/lib\/shop-hours\.js';/);
 console.log('[PASS] economy-game-clock');
