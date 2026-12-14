@@ -220,6 +220,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     else if (live && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6) && c >= 25) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
     // 강풍: 실황 풍속이 기상청 강풍주의보 기준(육상 14 m/s)에 닿으면 (놀이 날씨 바람 모드만으로는 내지 않음)
     else if (live && L.windSpeedMs >= WIND_WARN) k = 'wxWind';
+    else if (live && L.waveM > 3) k = 'wxSea'; /* 풍랑: 실황 바다 유의 파고 3 m 넘음(풍랑주의보 기준, Open-Meteo Marine 격자, 내륙은 값 없음) */
     else if (live && L.o3 >= 236 && h >= 11 && h < 18) k = 'wxOzone';
     else if (live && W.icy && h >= 5 && h < 10) k = 'wxIcy';
     else if (live && L.rhLive != null && L.rhLive <= DRY_RH && (K.m <= 5 || K.m >= 10) && h >= 10 && h < 18 && T.wxDry) k = 'wxDry'; /* 메마른 낮: 실황 습도 30% 이하, 가을부터 봄(산불 조심 기간 11~5월 무렵), 실효습도가 아닌 지금 습도라 추정 */ /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
@@ -232,7 +233,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const R0 = region(), inSeoul = R0[0] === '서울', tx = (!live && T[k + 'G']) || T[k], spots = !/^wx(Rain|Snow|First)/.test(k) ? null : !inSeoul ? [[R0[0] + ' ' + R0[1], 0, 0]] : k.startsWith('wxRain') ? J.flood : J.icy;
     if (wx.cur?.wk === k && wx.cur.rg === R0[1]) return wx.cur;
     const sp = spots?.[hs(K.key + k) % spots.length];
-    const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '', h: live ? round(L.rhLive ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
+    const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '', g: live && typeof L.waveM === 'number' ? L.waveM.toFixed(1) : '', h: live ? round(L.rhLive ?? 0) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
     const [x, z] = !sp ? [] : inSeoul ? toXZ(sp[1], sp[2]) : [R0[2], R0[3]];
     return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' ? .9 : k === 'wxDry' ? .95 : k === 'wxFirstIce' ? .95 : 1, p: 3, live: 1 });
   }

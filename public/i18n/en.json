@@ -11595,5 +11595,8 @@
 "🧊 이 동네 호수, 저수지가 얼기 시작할 무렵이에요. 얼음 위에는 올라가지 마세요 (평년 기온 추정)": "🧊 Lakes and reservoirs around here are starting to freeze. Do not step onto the ice (estimate from normal temperatures)",
 "🌊 가까운 바다 수온 {t}°": "🌊 Nearby sea temperature {t}°",
 "🌊 가까운 바다 수온 {t}°, 물결 높이 {h} m": "🌊 Nearby sea temperature {t}°, waves {h} m",
-"Open-Meteo 바다 (수온, 파고 모형)": "Open-Meteo marine (sea temperature, wave height models)"
+"Open-Meteo 바다 (수온, 파고 모형)": "Open-Meteo marine (sea temperature, wave height models)",
+"바다 물결이 높습니다(3 m 넘음). 해안가, 방파제, 갯바위에 가까이 가지 말고 여객선 운항 여부를 확인하세요.": "High seas (waves over 3 m). Stay away from the shore, breakwaters and sea rocks, and check whether ferries are running.",
+"풍랑 주의, 지금 {s} 앞바다 물결 {g} m": "High seas, waves off {s} now {g} m",
+"물결 높이는 실시간 모형값(Open-Meteo Marine)이고 풍랑주의보 기준(유의 파고 3 m)을 넘었습니다. 실제 특보는 기상청에서 확인하세요. 연안 여객선이 묶이고 해안가와 방파제는 위험합니다.": "Wave height is a live model value (Open-Meteo Marine) above the high seas advisory level (significant wave height 3 m). Check the Korea Meteorological Administration for actual warnings. Coastal ferries are held and the shore and breakwaters are dangerous."
 }
