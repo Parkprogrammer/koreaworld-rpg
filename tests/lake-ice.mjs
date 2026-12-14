@@ -17,3 +17,12 @@ console.log('lake-ice OK', { se1, ch1, bs1 });
 // 휴대폰 날씨: 얼음 0.3 넘으면 얼음 위 올라가지 말라는 줄
 { const ph = readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
   assert.match(ph, /w\.lakeIce >= \.3 && T\.lakeIce \? note\(T\.lakeIce\)/); assert.ok(J.t.lakeIce); }
+// 민물 수온(swim.js estimateWaterTempC airMean, iced): 평년 기온을 늦게 따라감, 언 호수 밑 0.5도
+{ const { estimateWaterTempC, RIVER_LAG_D } = await import('../public/swim/swim.js');
+  const mean = (iso, la, lo) => { const d = W.normalDays(Date.parse(iso) - RIVER_LAG_D * 864e5, 1, la, lo)[0]; return (d.lo + d.hi) / 2; };
+  const aug = estimateWaterTempC({ lat: 37.53, lon: 126.97, isHanRiver: true, airMean: mean('2026-08-15T03:00Z', 37.53, 126.97) }).tempC;
+  const jan = estimateWaterTempC({ lat: 37.53, lon: 126.97, isHanRiver: true, airMean: mean('2027-01-20T03:00Z', 37.53, 126.97) }).tempC;
+  assert.ok(aug >= 23 && aug <= 27, 'han 8월 ' + aug); assert.ok(jan >= 1 && jan <= 3, 'han 1월 ' + jan);
+  assert.equal(estimateWaterTempC({ lat: 37.9, lon: 127.74, iced: true }).tempC, .5);
+  assert.equal(estimateWaterTempC({ lat: 35.158, lon: 129.16, month: 8, iced: true, airMean: 0 }).body, 'south_sea', '바다는 그대로');
+  console.log('river temp OK', { aug, jan }); }
