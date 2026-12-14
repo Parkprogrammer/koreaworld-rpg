@@ -11321,5 +11321,8 @@
 "비 그친 틈에 얼른 장 보고 왔다": "Ran out for groceries while the rain paused",
 "손 없는 날이라 아파트 앞에 이삿짐 차가 줄 서 있다": "A lucky moving day, so moving trucks are lined up outside the apartments",
 "오늘 이사인데 사다리차 예약 겨우 잡았다": "Moving today, barely got a ladder truck booked",
-"손 없는 날이라 이사 비용이 더 나왔다": "Moving cost more since it is a lucky day"
+"손 없는 날이라 이사 비용이 더 나왔다": "Moving cost more since it is a lucky day",
+"🌙 음력 {m}월 {d}일": "🌙 Lunar calendar: month {m}, day {d}",
+"🌙 음력 윤{m}월 {d}일": "🌙 Lunar calendar: leap month {m}, day {d}",
+", 손 없는 날": ", a lucky moving day (son eomneun nal)"
 }

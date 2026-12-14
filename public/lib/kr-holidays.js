@@ -1,4 +1,4 @@
-import { termDay } from './sun-times.js';
+import { sunLon, termDay } from './sun-times.js';
 // 대한민국 공휴일 달력 (전국 공통, 번들 밖, lib/sun-times.js 절기만 씀). 시민 일과, 거리 인파, 등하교, 학원, 밤거리, 뉴스가 같은 달력을 본다.
 // 근거: 공휴일에 관한 법률과 관공서의 공휴일에 관한 규정(2026년 개정으로 노동절 5/1, 제헌절 7/17이 공휴일, 둘 다 대체공휴일 적용).
 // 대체공휴일 규칙: 설날, 추석 연휴는 일요일이나 다른 공휴일과 겹칠 때, 어린이날, 삼일절, 노동절, 제헌절, 광복절, 개천절, 한글날,
@@ -164,7 +164,16 @@ export function newMoon(k) {
   const t = (J - 2440587.5) * 864e5 - 69e3; NM.set(k, t); return t; // TT에서 UT로(델타T 약 69초)
 }
 const kDay = t => Math.floor((t + 9 * 36e5) / 864e5);
-export function lunarDay(t = Date.now()) { const d = kDay(t); let k = Math.floor((t / 864e5 / 365.2425 - 30) * 12.3685) + 1; while (kDay(newMoon(k)) > d) k--; return d - kDay(newMoon(k)) + 1; }
+const nmK = t => { const d = kDay(t); let k = Math.floor((t / 864e5 / 365.2425 - 30) * 12.3685) + 1; while (kDay(newMoon(k)) > d) k--; return k; };
+export function lunarDay(t = Date.now()) { return kDay(t) - kDay(newMoon(nmK(t))) + 1; }
+// 음력 달: 설(LUNAR 표의 1월 1일)부터 센다. 중기(태양 황경 30도의 배수)가 들지 않은 달은 윤달(앞 달 번호). 표 밖의 해는 m null
+const noZhongqi = k => { const a = kDay(newMoon(k)) * 864e5 - 9 * 36e5, b = kDay(newMoon(k + 1)) * 864e5 - 9 * 36e5; return Math.floor(sunLon(a) / 30) === Math.floor(sunLon(b) / 30); };
+export function lunarDate(t = Date.now()) {
+  const k = nmK(t), d = kDay(t) - kDay(newMoon(k)) + 1, y = kstDate(t).y, seol = yy => LUNAR[yy] && Date.parse(`${yy}-${LUNAR[yy][0].slice(0, 2)}-${LUNAR[yy][0].slice(2)}T12:00:00+09:00`);
+  let s = seol(y); if (s && s > t + 12 * 36e5) s = seol(y - 1); if (!s) return { m: null, d, leap: false };
+  let m = 1, leap = false; for (let j = nmK(s) + 1; j <= k; j++) { if (noZhongqi(j) && !leap) leap = true; else { m++; leap = false; } }
+  return { m, d, leap };
+}
 // 손 없는 날: 음력 끝자리 9, 0인 날(9, 10, 19, 20, 29, 30일). 이사, 혼례 날로 많이 고른다(이사 업체 예약과 요금이 몰림)
 export const sonEomneun = (t = Date.now()) => { const l = lunarDay(t); return l % 10 === 9 || l % 10 === 0; };
 // 장마 평년(1991~2020 기상청 평년값): 제주 6/19~7/20, 남부 6/23~7/24, 중부 6/25~7/26. 해마다 실제 시작, 끝은 열흘 넘게
