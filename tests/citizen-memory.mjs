@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { citizenMemory, greetingWitness, exchangeNews, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
+import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { introductionTie } from '../public/npc/citizen-ties.js';
 import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
@@ -144,6 +144,70 @@ const colleague={...b,rel:[[a.uuid,'c',.75]]}, friend={...c,rel:[[a.uuid,'f',.75
   assert.ok(restored.heard(id,now+4,text).hold.reported);
   assert.equal(restored.apply({type:'share',id,to:b.uuid,text,at:now+4}),null);
   assert.equal(restored.heard(id,100+TTL,text),undefined);
+}
+// One local exception to a promise. The player chooses after the reunion,
+// then the next qualifying encounter spends the grant atomically.
+{
+  const id = b.uuid, packet = {id,place,origin:a.uuid,received:120};
+  const choice = {type:'rumour',...packet,action:'allowOne',at:62000};
+  const msg = {type:'confide',...packet,to:c.uuid,name:b.displayName,tie:'friend',at:63000};
+  const m = citizenMemory();
+  m.apply({type:'seed',id:a.uuid,text,at:100});
+  exchangeNews(m,a,b,120);
+  m.apply({type:'talk',id,place,at:121});
+  m.apply({type:'rumour',...packet,action:'hold',at:122});
+  assert.equal(m.apply(choice),null);
+  assert.ok(m.apply({...choice,action:'report',at:61000}));
+  assert.equal(m.apply({...choice,at:60999}),null);
+  assert.equal(m.apply({...choice,place:'Jongno'}),null);
+  assert.equal(m.apply({...choice,received:119}),null);
+  assert.equal(m.apply(msg),null);
+  assert.ok(m.apply(choice));
+  assert.equal(m.apply(choice),null);
+  assert.ok(m.apply({...choice,action:'cancelOne',at:62001}));
+  assert.equal(m.apply(msg),null);
+  assert.equal(m.apply(choice),null,'an older grant cannot undo a cancellation');
+  m.apply({type:'seed',id,text:'Another headline',at:62002});
+  assert.ok(m.apply({...choice,at:62003}));
+  const saved = JSON.stringify(m.snapshot());
+  const load = () => citizenMemory(JSON.parse(saved));
+  const r = load();
+  assert.equal(r.apply({...msg,tie:'cow'}),null);
+  assert.equal(r.apply({...msg,place:'Jongno'}),null);
+  assert.equal(r.apply({...msg,to:a.uuid}),null);
+  assert.equal(r.apply({...msg,at:100+TTL}),null);
+  assert.equal(r.apply({...msg,origin:c.uuid}),null);
+  assert.equal(r.apply({...msg,type:'share',text}),null);
+  const actor = {npc:b,x:0,y:0,z:0};
+  const peer = {npc:{...c,rel:[[id,'f',.8]]},x:2,y:0,z:0};
+  for (const patch of [{x:5},{y:4},{xg:1},{npc:c},{npc:{...peer.npc,age:17}}])
+    assert.equal(confideOnce(r,actor,{...peer,...patch},place,msg.at),undefined);
+  assert.equal(r.heard(c.uuid,msg.at),undefined);
+  const sent = confideOnce(r,peer,actor,place,msg.at);
+  assert.equal(sent.hold.one,'received');
+  assert.equal(sent.hops,2);
+  assert.equal(sent.until,100+TTL);
+  assert.equal(sent.text,text,'the permission is pinned to a single story');
+  assert.match(promiseTurn('',true,r.recall(c.uuid),msg.at,place,true).line,/귀띔/);
+  assert.equal(promiseTurn('',true,r.recall(c.uuid),msg.at,place,false),undefined);
+  assert.equal(r.heard(d.uuid,msg.at),undefined);
+  const again = citizenMemory(JSON.parse(JSON.stringify(r.snapshot())));
+  assert.equal(again.heard(id,msg.at,text).hold.one,'sent');
+  assert.deepEqual(again.heard(c.uuid,msg.at),sent);
+  assert.equal(again.apply({...msg,to:d.uuid}),null);
+  assert.equal(again.apply({...choice,at:64000}),null);
+  assert.equal(again.apply({type:'share',id:c.uuid,to:d.uuid,at:64000}),null);
+  assert.equal(again.apply({...choice,id:c.uuid,received:msg.at,at:130000}),null);
+  // A full inbox with three promises must leave the grant available.
+  const full = load();
+  for (let i=0;i<3;i++) {
+    const origin = 'other'+i, at = 300+i;
+    full.apply({type:'seed',id:origin,text:'other'+i,at});
+    full.apply({type:'share',id:origin,to:c.uuid,at});
+    full.apply({type:'rumour',id:c.uuid,action:'hold',origin,place,received:at,at});
+  }
+  assert.equal(full.apply(msg),null);
+  assert.ok(full.apply({...msg,to:d.uuid}));
 }
 const prepare = n => {
   const m=citizenMemory();

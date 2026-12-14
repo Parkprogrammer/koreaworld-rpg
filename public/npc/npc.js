@@ -4,7 +4,7 @@ import { outingGuide } from './outing-path.js';
 import { canStop, sameLevel } from './citizen-ties.js';
 import { streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
-import { exchangeNews, introduceNeighbour, localPair, canWaveBack, canWelcome } from './citizen-memory.js';
+import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace } from './pace.js';
 import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
@@ -153,6 +153,7 @@ export function createNpcManager(
     if (actors.length < 2) return [];
     const { encounters } = social.stepSocialTick({ ...mkO(28, [actors, socClk, effH(), effW(), maxDistM, cooldownSec, getMem, 1, 1]), wallNow: at });
     for (const e of encounters) {
+      if (topic && !e.diffused) confideOnce(journal,e.sp,e.li,curGu,at);
       if (local) introduceNeighbour(journal,e.sp.npc,e.li.npc,curGu,at);
       e.sp.talkT = e.li.talkT = 5.4; e.sp.w = e.li; e.li.w = e.sp;
       e.sp.say = e.reply.length > 36 ? e.reply.slice(0, 35) + '…' : e.reply; e.li.say = '';
