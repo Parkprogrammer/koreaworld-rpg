@@ -66,7 +66,7 @@ export function today(P, p, id, c = {}) {
   const pa = cl(F.pa + K.paE * E + K.paN * N + K.paLs * (p.ls - 6.4) + (K.paInc || 0) * li + (c.rain ? K.rain : 0) + (c.heat ? K.heat || 0 : 0) + (c.dust ? K.dust || 0 : 0) + (c.weekend ? K.weekend : 0) + (c.relief ? K.relief : 0) + K.dayPa * e1, 0, 10);
   const na = cl(F.na + K.naN * N + (K.naInc || 0) * li + K.naStress * p.stress + K.naLonely * lonelyNow + (c.heat ? K.naHeat || 0 : 0) + (c.relief ? -K.relief : 0) + K.dayNa * e2, 0, 10);
   const v = pa - na, mood = v >= 4.5 ? 3 : v >= 2.5 ? 2 : v >= 0.5 ? 1 : 0;
-  const sit = lonelyNow && na >= F.na - 0.3 ? 'lonely' : c.relief && p.lonely ? 'relief' : p.stress && na >= F.na ? 'st_' + p.src : p.timePoor && na >= F.na - 0.5 ? 'busy' : p.ls >= 8 ? 'good' : p.ls <= 4.5 ? 'low' : mood >= 2 ? 'fine' : 'ok';
+  const sit = lonelyNow && na >= F.na - 0.3 ? 'lonely' : c.relief && p.lonely ? 'relief' : p.stress && na >= F.na ? 'st_' + p.src : c.heat && pa < F.pa ? 'hot' : c.dust && pa < F.pa ? 'dusty' : p.timePoor && na >= F.na - 0.5 ? 'busy' : p.ls >= 8 ? 'good' : p.ls <= 4.5 ? 'low' : mood >= 2 ? 'fine' : 'ok';
   return { pa: Math.round(pa * 10) / 10, na: Math.round(na * 10) / 10, mood, emoji: P.emoji[mood], sit };
 }
 
