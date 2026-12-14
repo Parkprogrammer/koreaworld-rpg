@@ -166,11 +166,12 @@ try {
   assert.ok(loadedSignals >= 6500, `Expected >= 6500 fused signals, got ${loadedSignals}`);
   assert.equal(loadedGlb, true, 'Expected seoul-signal.glb loaded');
 
-  // Verify exact 8 InstancedMeshes (+1 DC for traffic-road-signs: 3 signal Draw Calls total for all 120 poles + lenses + signs)
+  // One rider batch is shared by all scooters. The signal draw budget stays at three.
   const ims = {};
   // 차종마다 자료용 IM(그리지 않음, visible false)과 그리는 IM(-lo)이 짝이라, 그려지는 것만 센다
   traffic.root.traverse(o => { if (o.isInstancedMesh && o.visible !== false) ims[o.name] = o; });
-  assert.equal(Object.keys(ims).length, trafficMeta.agentSpec.length + 3, 'Must keep one IM per vehicle kind + 3 signal Draw Calls (poles + lenses + road-signs)');
+  assert.ok(ims['scooter-riders'], 'shared scooter rider batch');
+  assert.equal(Object.keys(ims).length, trafficMeta.agentSpec.length + 1 + 3, 'one IM per vehicle kind, riders, and 3 signal draw calls');
   assert.equal(ims['traffic-light-poles-lo'].instanceMatrix.count, 120, 'MAX_HEADS must be 120');
   assert.equal(ims['traffic-road-signs'].instanceMatrix.count, 168, 'Road signs: 120 heads + 48 intersection-name plates in the same mesh');
 

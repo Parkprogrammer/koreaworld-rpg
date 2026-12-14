@@ -708,7 +708,9 @@ try {
   const checkSite = (id, keys) => {
     const site = community.find(s => s.id === id);
     assert.ok(site, `site ${id} missing`);
-    props.update(1, { x: toX(site.c[1]), z: toZ(site.c[0]) }, 'night');
+    // The prop streamer caps elapsed time at 0.25 s and rebuilds after 0.75 s.
+    const pos = { x: toX(site.c[1]), z: toZ(site.c[0]) };
+    for (let frame = 0; frame < 4; frame++) props.update(.25, pos, 'night');
     for (const k of keys) {
       const p = PROMOTED.find(x => x.key === k);
       const m = scene.getObjectByName(p.file);

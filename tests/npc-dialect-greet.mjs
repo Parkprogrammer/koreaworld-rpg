@@ -13,7 +13,12 @@ const lines = npc.split('\n');
 const amb = lines.find(l => l.includes('const amb = ')), bt = lines.find(l => l.includes('const bt = '));
 assert.ok(amb.startsWith('        const amb = !quietMode && '), 'ambient line as pinned by npc-dialect');
 assert.ok(bt.endsWith(": cr ? '' : amb);"), 'crowd citizens still have no ambient bubble');
-assert.ok(npc.includes('if (!cr || a.gm > simT) {'), 'crowd citizens show their greeting bubble');
+const guard = npc.match(/if \((!cr \|\| [^\n]*a\.gm > simT[^\n]*)\) \{/);
+assert.ok(guard, 'crowd bubble guard');
+const show = new Function('cr', 'welcome', 'a', 'simT', 'nc', `return !!(${guard[1]});`);
+assert.ok(show(true, null, { gm: 11 }, 10, false), 'crowd citizens show their greeting bubble');
+assert.ok(!show(true, null, { gm: 10 }, 10, false), 'the greeting expires');
+assert.ok(bt.includes('a.gm > simT && dp < 12 ? a.gl :'), 'show the greeting line nearby');
 
 // 2. 길 인사(greetFor): 실제 코드를 잘라 돌림
 const i = npc.indexOf('  const greetFor = '), j = npc.indexOf('\n  };\n', i) + 5;

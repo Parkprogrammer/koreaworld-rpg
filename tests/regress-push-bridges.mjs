@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';
 import { buildHanRiverSystem, HAN_RIVER_URL, setHanRiverData } from '../src/hanriver.js';
-import { offsetAt, bridgeSurfaceAt, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
+import { offsetAt, deckYAt, bridgeSurfaceAt, HAN_BRIDGE_PROFILES } from '../src/han-geo.js';
 import { SEOUL_ORIGIN } from '../src/districts.js';
 
 const data = JSON.parse(readFileSync(new URL('../public/' + HAN_RIVER_URL, import.meta.url), 'utf8'));
@@ -22,7 +22,9 @@ for (const [id,bridge] of HAN_BRIDGE_PROFILES.entries()) {
   }
   const l = offsetAt(bridge.curve,s);
   const y = bridgeSurfaceAt(bridge.x1 + s * bridge.ux - l*bridge.uz, bridge.z1 + s * bridge.uz + l*bridge.ux, 0);
-  assert.equal(y, deck.D, 'the bridge midpoint must expose the upper deck surface');
+  // A graded span can slope through the midpoint. Its nominal deck height only applies on flat sections.
+  if (deck.grade) assert.ok(Math.abs(y - deckYAt(deck, s)) < .001, `graded bridge ${id} midpoint`);
+  else assert.equal(y, deck.D, 'the bridge midpoint must expose the upper deck surface');
 }
 
 const scene = new THREE.Scene();

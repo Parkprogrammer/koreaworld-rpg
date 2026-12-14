@@ -1,7 +1,7 @@
 // V39 regional emergency vehicles: livery and night light bars (the harness of tests/regional-emergency.mjs, copied; dispatch timing is tested there)
 //   1) police door badge (public/data/fleet-meta.json markings, scripts/patches/police-badge.mjs): generic white star on a blue shield, no
 //      eagle and no Taegeuk roundel (an agency-like emblem); src/fleet/models.js skips the roundel when markings.roundel is 0
-//   2) Busan Seomyeon at 22:00 for 8 min: police patrol cars, ambulances and fire engines run with the same national colours as in Seoul
+//   2) Busan Seomyeon at 22:00 for 20 min: police patrol cars, ambulances and fire engines run with the same national colours as in Seoul
 //      (regional recolouring touches only taxis and buses); every emergency run blinks its light bar (sigA bits 8 / 16 alternate, 3 Hz)
 //      at night like Seoul's; patrol cars not chasing keep the bar dark
 //      (a run's first frame or two can be dark: the run starts after that frame's light bar write)
@@ -51,7 +51,7 @@ async function run(la, lo, secs, hour, regional = true) {
   }
   const streamer = { get committedCount() { return 1; }, *roadWaysAround(x, z, r) { for (const [k, v] of full) { const [a, b] = k.split(',').map(Number); if (Math.abs((a + .5) * CHUNK_SIZE - x) < r + CHUNK_SIZE && Math.abs((b + .5) * CHUNK_SIZE - z) < r + CHUNK_SIZE) yield* v; } }, roadSegsAround: () => [] };
   const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => -Infinity, kindAt: () => 1, push: () => null };
-  globalThis.__game = { env: { tod: hour >= 20 || hour < 6 ? 'night' : 'noon' }, hour };
+  globalThis.__game = { env: { tod: hour >= 20 || hour < 6 ? 'night' : 'noon' }, hour, weekday: 3 };
   const st = { pos: new THREE.Vector3(X, 0, Z), mode: 'walk', yaw: 0, vy: 0, onGround: true }, scene = new THREE.Scene();
   const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
   await T.readySignals;
@@ -73,9 +73,11 @@ async function run(la, lo, secs, hour, regional = true) {
   return out;
 }
 
-const R = await run(35.1578, 129.0597, 480, 22);
+// Calls are spaced 3 to 5 minutes apart. The first dispatch can be a fire engine.
+const minutes = 20;
+const R = await run(35.1578, 129.0597, minutes * 60, 22);
 const runs = [...R.runs.values()], kinds = new Set(runs.map(r => r.kind)), agg = R.T.agents.filter(a => a.emg || a.police);
-console.log(`[info] Seomyeon 22:00, 8 min: up to ${R.police} patrol cars on regional roads; ${runs.length} lit runs (${runs.map(r => `${r.kind} ${r.b8}/${r.b16} of ${r.n}`).join(', ')}); dark patrol samples ${R.dark}, lit ${R.darkBad}`);
+console.log(`[info] Seomyeon 22:00, ${minutes} min: up to ${R.police} patrol cars on regional roads; ${runs.length} lit runs (${runs.map(r => `${r.kind} ${r.b8}/${r.b16} of ${r.n}`).join(', ')}); dark patrol samples ${R.dark}, lit ${R.darkBad}`);
 assert.ok(R.police >= 1, 'patrol cars run in the regional city');
 assert.ok(runs.length >= 1 && kinds.has('ambulance'), 'ambulance runs with lights');
 for (const r of runs) assert.ok(r.n >= 10 && r.b8 > r.n * 0.3 && r.b16 > r.n * 0.3 && r.b8 + r.b16 >= r.n - 2, `${r.kind}: light bar blinks (${r.b8} / ${r.b16} of ${r.n})`);

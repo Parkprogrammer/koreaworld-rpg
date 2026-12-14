@@ -14,7 +14,7 @@ const src = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'u
 const def = src.match(/const crowdKey = \(wKey, h\) => `([^`]*)`;/);
 assert.ok(def, 'crowdKey defined once as an arrow over (wKey, h)');
 assert.equal((src.match(/const crowdKey = /g) || []).length, 1);
-assert.equal(def[1], '${wKey}:${~~(h * 2)}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}', 'weather, half hour, sim generation, weekday, temperature crowd factor, class time');
+assert.equal(def[1], '${wKey}:${~~(h * (sim?.censusOn ? 4 : 2))}:${sim?.gen | 0}:${weekday()}:${Math.round(outF(h) * 20)}:${inClass(h) ? 1 : 0}', 'weather, time slot, sim generation, weekday, temperature crowd factor, class time');
 console.log('[PASS] 1. one crowd key function: weather, half hour, sim generation, weekday');
 
 // 2) both users go through it, and no hand-built copy is left
@@ -22,12 +22,16 @@ const body = name => { const i = src.indexOf(`function ${name}(`); assert.ok(i >
 const ra = body('refreshActive'), up = body('update');
 assert.match(ra, /key = crowdKey\(wKey, h\)/); assert.match(ra, /lastKey = key/);
 assert.match(up, /key = crowdKey\(wKey, h\)/); assert.match(up, /key !== lastKey[^\n]*refreshActive\(/);
-assert.equal((src.match(/\$\{~~\(h \* 2\)\}/g) || []).length, 1, 'the half-hour key is built in crowdKey only');
+assert.equal((src.match(/\$\{~~\(h \* (?:2|\(sim\?\.censusOn \? 4 : 2\))\)\}/g) || []).length, 1, 'the time slot is built in crowdKey only');
 console.log('[PASS] 2. refreshActive stores and update compares the same key; no other copy');
 
 // 3) the key itself, evaluated from the source
-const mk = (gen, wd, tf = 1, cls = false) => new Function('sim', 'weekday', 'outF', 'inClass', `return (wKey, h) => \`${def[1]}\`;`)({ gen }, () => wd, () => tf, () => cls);
+const mk = (gen, wd, tf = 1, cls = false, censusOn = false) => new Function('sim', 'weekday', 'outF', 'inClass', `return (wKey, h) => \`${def[1]}\`;`)({ gen, censusOn }, () => wd, () => tf, () => cls);
 const k = mk(2, 5);
+const census = mk(2, 5, 1, false, true);
+assert.equal(census('clear', 8.0), census('clear', 8.24), 'same census quarter hour');
+assert.notEqual(census('clear', 8.24), census('clear', 8.25), 'next census quarter hour');
+assert.notEqual(k('clear', 8.2), mk(3, 5)('clear', 8.2), 'new generation');
 assert.equal(k('clear', 8.2), k('clear', 8.4), 'same half hour');
 assert.notEqual(k('clear', 8.2), k('clear', 8.6), 'next half hour');
 assert.notEqual(k('clear', 22), mk(2, 6)('clear', 22), 'weekday');
