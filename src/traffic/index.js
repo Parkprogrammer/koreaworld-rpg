@@ -2998,7 +2998,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     //   Saturday nightlife night compares with dnT, so the two taxi boosts multiply)
     const dnW = k => ((krN || sNight) && RX?.nightShare && dn > 0 ? RX.nightShare(k, dn) / dn : 1) * (krN && FX?.vanW ? FX.vanW(k, rushH) : 1);
     // [BLDG-A] V53 evening parcel rounds: box vans and 1 t trucks run in vanW times their share near Busan and Daegu homes (dnW)
-    vanEve = krN && FX?.homeAt ? FX.homeAt(rushH) : 0;
+    vanEve = krN && FX?.homeAt ? Mmax(FX.homeAt(rushH), FX.moveAt?.(rushH) || 0) : 0; // and moving-day trucks by day (freight.js moveAt)
     // [BLDG-A] V65 when the evening rounds start (or the home data arrives after a teleport, which placed every car before FX loaded),
     //   the box vans and 1 t trucks out of view are placed again, so most of them start on a residential street near homes (spawnAgent)
     if (vanEve > 0 && !(vanWas > 0)) for (let i = 0; i < agents.length; i++) { const a = agents[i]; if ((a.kind === 'kcar_box' || a.kind === 'truck') && !a.fz && a !== ridingAgent && (!a.active || unseen(a.motion[4], a.motion[6], px, pz))) spawnAgent(a, px, pz, i + 1 + Mfloor(simTime)); }

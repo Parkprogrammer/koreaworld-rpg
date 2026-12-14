@@ -154,6 +154,19 @@ export function boknal(y) {
 }
 // 오늘(KST)이 복날이면 'cho' | 'jung' | 'mal', 아니면 null
 export function bokOf(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d), b = boknal(k.y); return Object.keys(b).find(x => b[x] === md) || null; }
+// 음력 날짜(일): 삭(新月) 시각은 Meeus, Astronomical Algorithms 49장 식(주요 보정항, 오차 1분 안팎), 한국 음력은 KST 날짜 기준이라
+//   삭이 든 KST 날이 초하루. 2025~2030 설(1일), 부처님오신날(8일), 추석(15일)과 같음(시험). 윤달 여부는 셈하지 않는다
+const DR = Math.PI / 180, NM = new Map();
+export function newMoon(k) {
+  if (NM.has(k)) return NM.get(k);
+  const T = k / 1236.85, s = Math.sin, E = 1 - 0.002516 * T - 0.0000074 * T * T, M = (2.5534 + 29.1053567 * k) * DR, Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * DR, F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * DR, O = (124.7746 - 1.56375588 * k) * DR;
+  const J = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T - 0.4072 * s(Mp) + 0.17241 * E * s(M) + 0.01608 * s(2 * Mp) + 0.01039 * s(2 * F) + 0.00739 * E * s(Mp - M) - 0.00514 * E * s(Mp + M) + 0.00208 * E * E * s(2 * M) - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M) - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F) - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(O) - 0.00007 * s(Mp + 2 * M) + 0.00004 * s(2 * Mp - 2 * F) + 0.00004 * s(3 * M) + 0.00003 * s(Mp + M - 2 * F) + 0.00003 * s(2 * Mp + 2 * F) - 0.00003 * s(Mp + M + 2 * F) + 0.00003 * s(Mp - M + 2 * F) - 0.00002 * s(Mp - M - 2 * F) - 0.00002 * s(3 * Mp + M) + 0.00002 * s(4 * Mp);
+  const t = (J - 2440587.5) * 864e5 - 69e3; NM.set(k, t); return t; // TT에서 UT로(델타T 약 69초)
+}
+const kDay = t => Math.floor((t + 9 * 36e5) / 864e5);
+export function lunarDay(t = Date.now()) { const d = kDay(t); let k = Math.floor((t / 864e5 / 365.2425 - 30) * 12.3685) + 1; while (kDay(newMoon(k)) > d) k--; return d - kDay(newMoon(k)) + 1; }
+// 손 없는 날: 음력 끝자리 9, 0인 날(9, 10, 19, 20, 29, 30일). 이사, 혼례 날로 많이 고른다(이사 업체 예약과 요금이 몰림)
+export const sonEomneun = (t = Date.now()) => { const l = lunarDay(t); return l % 10 === 9 || l % 10 === 0; };
 // 장마 평년(1991~2020 기상청 평년값): 제주 6/19~7/20, 남부 6/23~7/24, 중부 6/25~7/26. 해마다 실제 시작, 끝은 열흘 넘게
 //   달라서 이것은 평년 기준 추정. 남부는 부산, 대구, 광주, 울산, 전북, 전남, 경북, 경남. 위도로 물으면 34도 아래 제주, 36.1도 아래 남부(추정)
 export const MONSOON = { jeju: ['0619', '0720'], south: ['0623', '0724'], central: ['0625', '0726'] };

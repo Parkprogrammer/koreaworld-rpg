@@ -109,3 +109,7 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
 { const { monsoonOf, monsoonZone } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
   assert.equal(monsoonZone('제주'), 'jeju'); assert.equal(monsoonZone('경북'), 'south'); assert.equal(monsoonZone('대전'), 'central'); assert.equal(monsoonZone(37.5), 'central'); assert.equal(monsoonZone(35.1), 'south'); assert.equal(monsoonZone(NaN), null);
   assert.equal(monsoonOf(at('2027-06-25'), '서울'), 'start'); assert.equal(monsoonOf(at('2027-07-10'), '서울'), 'on'); assert.equal(monsoonOf(at('2027-07-26'), '서울'), 'end'); assert.equal(monsoonOf(at('2027-07-27'), '서울'), null); assert.equal(monsoonOf(at('2027-07-22'), '제주'), null); console.log('monsoon ok'); }
+{ const { lunarDay, sonEomneun, LUNAR } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  for (const [y, a] of Object.entries(LUNAR)) assert.deepEqual(a.map(md => lunarDay(at(`${y}-${md.slice(0, 2)}-${md.slice(2)}`))), [1, 15, 8], 'seollal, chuseok, buddha day ' + y);
+  const son = []; for (let d = 1; d <= 31; d++) if (sonEomneun(at('2026-12-' + String(d).padStart(2, '0')))) son.push(d);
+  assert.deepEqual(son, [7, 8, 17, 18, 27, 28], 'December 2026 son-eomneun days (almanac)'); console.log('lunar day ok'); }
