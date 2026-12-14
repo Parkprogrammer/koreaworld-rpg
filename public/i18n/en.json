@@ -11058,5 +11058,7 @@
 "비나 눈이 와서 기상 할증 {f}이 배달팁에 들어 있고, 배달이 평소보다 늦어요": "Rain or snow: a weather surcharge of {f} is in the delivery tip, and delivery takes longer than usual",
 "☂️ {h}시쯤 강수확률 {p}%예요. 나갈 때 우산을 챙기세요": "☂️ {p}% chance of rain around {h}:00. Take an umbrella when you go out",
 "☂️ 지금 강수확률 {p}%예요. 우산을 챙기세요": "☂️ {p}% chance of rain now. Take an umbrella",
-"🧥 오늘 일교차가 {d}도로 커요. 아침저녁엔 겉옷을 챙기세요": "🧥 Today the temperature swings by {d} degrees. Bring a jacket for the morning and evening"
+"🧥 오늘 일교차가 {d}도로 커요. 아침저녁엔 겉옷을 챙기세요": "🧥 Today the temperature swings by {d} degrees. Bring a jacket for the morning and evening",
+"☃️ {h}시 무렵 눈 소식(강수확률 {p}%). 길이 미끄러우니 차보다 대중교통을 타세요": "☃️ Snow expected around {h}:00 ({p}% chance). Roads get slippery, so take public transport rather than driving",
+"☃️ 지금 눈 소식(강수확률 {p}%). 길이 미끄러우니 차보다 대중교통을 타세요": "☃️ Snow now ({p}% chance). Roads get slippery, so take public transport rather than driving"
 }

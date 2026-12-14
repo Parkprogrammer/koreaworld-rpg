@@ -66,3 +66,9 @@ console.log('air-grade OK');
   a.equal(daySwing(-3, 5), 0); a.equal(daySwing(2, 12.4), 10); a.equal(daySwing(undefined, 12), 0);
   a.match(fs3.readFileSync('public/phone/phone.js', 'utf8'), /daySwing\?\.\(dl\.temperature_2m_min\[0\], dl\.temperature_2m_max\[0\]\)/);
   console.log('day swing hint ok'); }
+// 눈 코드 snowCode: 눈이면 우산 대신 눈 알림
+{ const { snowCode } = await import('../public/lib/air-grade.js'); const a = (await import('node:assert/strict')).default, fs4 = (await import('node:fs')).default;
+  a.ok(snowCode(71) && snowCode(75) && snowCode(86) && !snowCode(61) && !snowCode(3));
+  const ph = fs4.readFileSync('public/phone/phone.js', 'utf8'); a.match(ph, /snowCode\?\.\(hr\.weather_code\[rs\.i\]\)/);
+  const PJ = JSON.parse(fs4.readFileSync('public/data/phone.json', 'utf8')), T = PJ.t || PJ; a.ok(T.fcSnow && T.fcSnowNow);
+  console.log('snow hint ok'); }
