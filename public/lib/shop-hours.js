@@ -31,6 +31,9 @@ export function crowdDayMul(k, C, t = Date.now(), g = globalThis.__game?.weekday
   return (D[dt === 'rest' ? 3 : dt === 'sat' ? 2 : w === 5 ? 1 : 0] ?? 1) * y * le;
 }
 
+// 행사 가까운 가게 손님 배율(crowd.event: 업종 -> 최대 배율): v는 그 자리 행사 인파 배율(__game.news.crowd(x, z, 1)), 1 + (v - 1) / 2 (추정)
+export function eventMul(k, C, v) { const E = C?.event?.[k]; return Number.isFinite(E) && Number.isFinite(v) && v > 1 ? Math.min(E, 1 + (v - 1) / 2) : 1; }
+
 // 기념일 손님 배율(crowd.dateMul: 업종 -> [['MMDD', 'MMDD', 배율]]): 어버이날 꽃집, 크리스마스 이브 빵집 등 (한국 날짜, 추정)
 export function dateMul(k, C, t = Date.now()) {
   const R = C?.dateMul?.[k]; if (!Array.isArray(R)) return 1;

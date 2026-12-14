@@ -39,3 +39,8 @@ console.log(`metro events OK: up ${base} -> ${ev} in 5 min at an event`);
   const a = TD.at(0, 0, 15); globalThis.__game = { news: { crowd: () => 2.5 } }; const b = TD.at(0, 0, 15); globalThis.__game = prev;
   assert.equal(a.taxi, 0); assert.equal(b.taxi, EVENT_TAXI); assert.equal(b.rank, EVENT_RANK); assert.equal(b.w, a.w); assert.equal(b.why, 'event');
   assert.equal(eventW(0, 0, { crowd: () => 1.75 }), .5); assert.equal(eventW(0, 0, { crowd: () => .7 }), 0); console.log('event taxis OK'); }
+// 6) 가게 안 손님: 행사 가까이 치킨, 호프 붐빔(crowd.event, eventMul), city-interact가 들어간 자리 소식 배율로 곱함
+{ const { eventMul } = await import(W + 'public/lib/shop-hours.js'), J = JSON.parse(fs.readFileSync(W + 'public/data/city-interact.json', 'utf8'));
+  assert.equal(eventMul('chicken', J.crowd, 2.6), 1.6); assert.equal(eventMul('chicken', J.crowd, 1.4), 1.2); assert.equal(eventMul('bank', J.crowd, 3), 1); assert.equal(eventMul('pub', J.crowd, undefined), 1); assert.equal(eventMul('pub', J.crowd, .8), 1);
+  assert.match(fs.readFileSync(W + 'public/interact/city-interact.js', 'utf8'), /\* eventMul\(J\.crowd\?\.event\?\.\[c\.sk\] \? c\.sk : kind, J\.crowd, \(window\.__game \|\| g\)\.news\?\.crowd\?\.\(ent\.x, ent\.z, 1\)\)/);
+  for (const k of Object.keys(J.crowd.event)) if (k !== 'note') assert.ok(J.rooms[k] || Object.values(J.rooms).includes(k), 'enterable kind ' + k); console.log('event shops OK'); }
