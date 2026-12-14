@@ -294,7 +294,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       if (Array.isArray(hr?.time) && Array.isArray(hr.rain)) for (let i = hr.time.length - 1; i >= 0; i--) { const t = Date.parse(hr.time[i] + 'Z'); if (t <= Date.now() && hr.rain[i] >= .2) { liveData.dryH = (Date.now() - t) / 36e5; break; } }
       liveData.source = 'open-meteo'; liveData.live = true; liveData.lat = la; liveData.lon = lo;
       const n = (v, d) => typeof v === 'number' ? v : d;
-      liveData.tempLive = n(cur.temperature_2m, liveData.tempLive ?? liveData.tempC); liveData.tempC = liveTempAt(liveData.tempLive); liveData.liveAt = Date.now();
+      liveData.elevM = typeof js.elevation === 'number' ? js.elevation : null; /* 실황 값이 맞춰진 격자 높이(m) */
+      liveData.tempLive = n(cur.temperature_2m, liveData.tempLive ?? liveData.tempC); liveData.tempC = Math.round((liveTempAt(liveData.tempLive) - liveLapse(hereY)) * 10) / 10; liveData.liveAt = Date.now();
       liveData.windSpeedMs = Math.max(.8, n(cur.wind_speed_10m, liveData.windSpeedMs));
       liveData.windDirDeg = n(cur.wind_direction_10m, liveData.windDirDeg);
       liveData.weatherCode = n(cur.weather_code, liveData.weatherCode);
@@ -327,6 +328,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   // 실황을 못 받으면 평년 날씨(climateMode, 가까운 관측소 강수일수): 맑음이거나 지난번 평년 날씨 그대로일 때만 바꾸고(고른 날씨는
   //   덮지 않음), 실황이 들어오면 손 뗌. liveOn은 참이 되지 않는다(실황 값이 아님)
   const WET_DAMP = .5; /* 비, 눈 오는 동안 하루 기온 폭 절반(구름이 낮 볕과 밤 복사 냉각을 막음, 추정) */
+  // 실황 기온은 받은 격자 높이(Open-Meteo elevation) 기온이라, 플레이어가 그보다 높으면(산 위) 표준 감률만큼 낮춤, 낮으면 높임(추정)
+  const liveLapse = y => Number.isFinite(y) && Number.isFinite(liveData.elevM) ? LAPSE * (Math.max(0, Math.min(3000, y)) - liveData.elevM) : 0;
   let climM = null, climOn = false, hereLL = [NaN, NaN], hereY = NaN; /* hereY: 플레이어 높이(m, 100 m 단위).  hereLL: 마지막 update의 플레이어 위도, 경도 */ /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
@@ -339,7 +342,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if (mode === 'rain' && autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
-    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow'); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow'); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
