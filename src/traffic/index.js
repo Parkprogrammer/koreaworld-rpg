@@ -1250,8 +1250,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // [BLDG-B] 어린이보호구역 30 km/h (도로교통법 제12조): 서울은 붉은 노면과 같은 근사 사각형(public/data/school-zones.json, 학교 면 + 18 m),
   // 반폭 8 m 미만 차도이고 간선 표본의 30% 넘게 들면 구역. 지방은 school-runs.js가 학교 앞 길(정문까지 260 m)에 e.szR을 단다. 모두 추정 경계
   const SZ_V = 30 / 3.6, szG = new Map(), _szp = [0, 0, 0, 0];
-  let szV = 0, szN = 0;
+  let szV = 0, szN = 0, szA = [];
   fetch(assetUrl('data/school-zones.json')).then(r => (r.ok ? r.json() : null)).then(a => {
+    szA = a || [];
     for (const z of a || []) { const r = Mhypot(z[4], z[5]); for (let gx = Mfloor((z[0] - r) / 250); gx <= Mfloor((z[0] + r) / 250); gx++) for (let gz = Mfloor((z[1] - r) / 250); gz <= Mfloor((z[1] + r) / 250); gz++) { const k = gx + ',' + gz; (szG.get(k) || szG.set(k, []).get(k)).push(z); } }
     szV++;
   }, () => {});
@@ -1750,7 +1751,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const SR_CARS = new Set(['sedan', 'sedan_l', 'suv', 'suv_mid', 'hatch', 'kcar_box']);
   const srCtx = {
     get scene() { return scene; },
-    edgesNear: (x, z, r) => { const out = []; eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => { const e = edges[id]; if (e?.kr) out.push(e); }, Mceil(r / 250)); return out; },
+    edgesNear: (x, z, r) => { const out = []; eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => { const e = edges[id]; if (e && !e.kr === !krN) out.push(e); }, Mceil(r / 250)); return out; },
+    ok: e => !e.kr === !krN, get minC() { return krN ? 2 : 1; },
+    // 서울 학교: 어린이보호구역 사각형(학교 면 + 18 m)에서 학교 면, 1.5 km 안
+    get yards() { return krN ? null : () => szA.filter(q => Mabs(q[0] - srX) < 1500 && Mabs(q[1] - srZ) < 1500).map(q => ({ x: q[0], z: q[1], ux: q[2], uz: q[3], Lx: Mmax(10, 2 * q[4] - 36), D: Mmax(10, 2 * q[5] - 36) })); },
     laneCount, laneOff: (e, l, s) => laneOffset(e, l, 1.9, s),
     at: (e, s, o) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); return [_lp[0] - _lp[3] * o, _lp[1] + _lp[2] * o]; },
     unseen: (x, z) => unseen(x, z, srX, srZ),
@@ -3077,8 +3081,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const fxW = krN ? FX : FXs;
     if (fxW && !rwP) rwP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'roadworks.js')).then(m => { RW = m.createRoadworks({ THREE, scene }); }, () => {});
     if (RW && fxW) { rwX = px; rwZ = pz; RW.update(dt, px, pz, rushH === rushH ? rushH : trafficHour(npc), fxW.sites, rwCtx); }
-    if (krN && !srP) srP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'school-runs.js')).then(m => { SR = m.createSchoolRuns(); srM = m; }, () => {});
-    if (SR && krN) { srX = px; srZ = pz; SR.update(dt, simTime, px, pz, rushH, srCtx); }
+    if (!srP) srP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'school-runs.js')).then(m => { SR = m.createSchoolRuns(); srM = m; }, () => {});
+    if (SR) { srX = px; srZ = pz; SR.update(dt, simTime, px, pz, rushH === rushH ? rushH : trafficHour(npc), srCtx); } /* 서울은 어린이보호구역 학교 */
     // 서울도 같은 쓸기, 제설(눈), 물청소(폭염) 차(서울시 도로 청소 차량 운영, 시각과 몫은 지방과 같은 추정)
     if (!nsP) nsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'night-services.js')).then(m => { NS = m.createNightServices({ THREE, scene }); }, () => {});
     if (NS) { nsX = px; nsZ = pz; NS.update(dt, simTime, px, pz, rushH === rushH ? rushH : trafficHour(npc), nsCtx); } /* 서울은 rushH가 없어 게임 시각 */
