@@ -1563,7 +1563,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // 반대 연석이 그대로인데 옆길에서만 한 차로 이상 튀고 다시 좁아지면
       // 갈림길을 지나서부터 실제 넓어진 폭으로 차츰 옮긴다.
       else if (k >= 2 && R[k] > cap && R[k]-p > 4 && R[k]-q >= 2 && q > p &&
-               Mabs(R[k-2]-p) <= .5 && Mabs(Lf[k]-Lf[k-1]) <= .5 && Mabs(Lf[k]-Lf[k+1]) <= .5) R[k] = p;
+               Mabs(R[k-2]-p) <= .5 && Mabs(Lf[k]-Lf[k-1]) <= .5 && Mabs(Lf[k]-Lf[k+1]) <= .5) R[k] = p + (q-p) * .15;
     }
     // 오른쪽 연석 15m 표본 하나만 튀는 값(버스베이,횡단보도 섬 등으로 한 번만 잘못 잰 곳)은 앞뒤 값의 중간값으로 바꾼다.
     for (const A of [R]) for (let k = 1; k < N; k++) { const p = A[k - 1], q = A[k + 1], v = A[k]; if (Mabs(p - q) < 2 && Mabs(v - p) > 4 && Mabs(v - q) > 4) A[k] = (p + q) * 0.5; }
