@@ -84,6 +84,7 @@ export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.w
   if (k === 'pharm' && id && dayType(t, g) === 'rest' && dutyPharm(id, t)) return DUTY.h;
   if (weeklyOff(k, id, t, g)) return null;
   if (martOff(k, t, g)) return null;
+  if (k === 'bank') { const b = bankDay(t, g); if (b === 'closed') return null; if (b === 'late') { const o = J?.open?.bank; return o ? [BANK_DAY.late, o[1]] : o; } }
   if (NIGHT_OFF[k] && id && fnv(id + ':24') < NIGHT_OFF[k].share) return NIGHT_OFF[k].h;
   const m = lunarDay(t) && J?.openDay?.lunar;
   if (m && Object.prototype.hasOwnProperty.call(m, k)) return m[k];
@@ -92,6 +93,17 @@ export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.w
   const o = J?.openDay?.[dayType(t, g)];
   if (o && Object.prototype.hasOwnProperty.call(o, k)) return o[k];
   return J?.open?.[k];
+}
+// 은행 연말연시: 12월 31일은 은행 휴무(증시 폐장일, 은행 결산), 새해 첫 영업일은 1시간 늦게 10시에 연다 (은행연합회 안내, 해마다 같음).
+//   요일을 정해 둔 점검(__game.weekday)에서는 보지 않음
+export const BANK_DAY = { closed: '1231', late: 10 };
+export function bankDay(t = Date.now(), g = globalThis.__game?.weekday) {
+  if (Number.isInteger(g)) return null;
+  const k = kstDate(t), md = String(k.m).padStart(2, '0') + String(k.d).padStart(2, '0');
+  if (md === BANK_DAY.closed) return 'closed';
+  if (k.m !== 1 || k.d > 8 || dayType(t, g) !== 'wd') return null;
+  for (let d = 2; d < k.d; d++) if (dayType(Date.UTC(k.y, 0, d, 3), g) === 'wd') return null; // 앞에 이미 영업일이 있었음
+  return k.d >= 2 ? 'late' : null;
 }
 // 점심시간: 동네 의원은 평일 13~14시에 진료를 쉰다 (흔한 안내, 추정; 토요일 오전 진료에는 없음)
 export const LUNCH = { hosp: [13, 14] };
