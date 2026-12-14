@@ -77,7 +77,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
   const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
-assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
+assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
 // 9) 비 없는 날도 평년 가조율로 구름(climSky): 7월 평균이 10월보다 훨씬 흐림, 0~100, climSkyCloud는 비 앞 짙은 구름과 큰 값
 { const { climSky, climSkyCloud, SUN_PCT } = await import('../public/app-ext/weather.js'); const avg = m => { let s = 0; for (let d = 1; d <= 28; d++) s += climSky(Date.UTC(2026, m - 1, d, 3)); return s / 28; };
