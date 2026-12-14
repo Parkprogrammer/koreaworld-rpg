@@ -12,8 +12,10 @@ import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony, summerP
 //   금요일은 S.fri [낮, 17~20시] 배, 토요일과 일요일(공휴일) S.wkEnd [토, 일] 배, 달마다 S.month 배(서울시 2016 통행속도: 금 23.1, 월~금 평균 23.54;
 //   금 17~19시 19.3, 평일 평균 20.26; 토 24.1, 일 27.3; 1월 25.1 가장 빠르고 11월 23.6 가장 느림, 한 해 24.2 km/h)
 //   비 오는 동안(게임 날씨 rain) S.rain [기울기, 상수 km/h]: 맑은 날 속도 x 0.852 + 1.75 (모문기, 이승주 2017 대한토목학회논문집 37(5), 단속류 도시부 도로 전 시간대 회귀)
-export function roadKmh(S, h, t = Date.now()) { if (!S) return 22; const dt = dayType(t), g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd; let v = dt !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
-  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; if (S.rain && globalThis.__game?.weather?.mode === 'rain') v = v * S.rain[0] + S.rain[1]; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
+//   core(출발이나 도착이 서울 도심, 사대문 안 S.coreBox)면 S.core 배(서울시 2016 도심 19.0, 전체 24.2 km/h)
+export const inCore = (S, la, lo) => { const b = S?.coreBox; return !!b && la >= b[0] && la <= b[1] && lo >= b[2] && lo <= b[3]; };
+export function roadKmh(S, h, t = Date.now(), core = false) { if (!S) return 22; const dt = dayType(t), g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd; let v = dt !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
+  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; if (S.rain && globalThis.__game?.weather?.mode === 'rain') v = v * S.rain[0] + S.rain[1]; if (core && S.core) v *= S.core; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
   const w = Number.isInteger(g) ? g : kstDate(t).wd;
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';
