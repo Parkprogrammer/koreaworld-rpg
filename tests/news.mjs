@@ -163,3 +163,8 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const days = id => { const out = []; for (let d = 0; d < 80; d++) { const t = Date.parse('2027-03-01T03:00Z') + d * 864e5, ds = new Date(t + 9 * 36e5).toISOString().slice(0, 10) + 'T12:00'; if (kv(ds).some(e => e.id.startsWith('fest:' + id + ':'))) out.push(d); } return out; };
   const gj = days('gyeongju-blossom'), hd = days('hadong-blossom'); for (const a of [gj, hd]) assert.ok(a.length >= 7 && a.length <= 12, 'bloom days ' + a.length);
   assert.ok(hd[0] < gj[0], 'south first ' + hd[0] + ' ' + gj[0]); assert.equal(kv('2027-02-20T12:00').filter(e => /blossom/.test(e.id)).length, 0); assert.equal(kv('2027-05-20T12:00').filter(e => /blossom/.test(e.id)).length, 0); console.log('blossom fests OK', hd[0], gj[0]); }
+// 얼음 축제(fest ice): 평년 날씨 모형 지난 이레 평균이 ICE_FEST_C 넘으면 미뤄짐 소식(붐빔 없음), 추우면 그대로
+{ const g = () => kv('2027-01-15T12:00').filter(e => e.id.startsWith('fest:hwacheon-ice:'));
+  globalThis.__game = { weather: { climWeek: (t, n) => Array.from({ length: n }, () => ({ hi: 5, lo: -3 })) } }; let a = g(); assert.equal(a.length, 1); assert.ok(a[0].ro && !a[0].crowd);
+  globalThis.__game = { weather: { climWeek: (t, n) => Array.from({ length: n }, () => ({ hi: -1, lo: -12 })) } }; a = g(); assert.ok(a[0].crowd > 2 && !a[0].ro); delete globalThis.__game;
+  assert.ok(g()[0].crowd > 2, 'no weather: as scheduled'); console.log('ice fest OK'); }
