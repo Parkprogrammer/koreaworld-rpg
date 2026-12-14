@@ -49,3 +49,7 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
 { const src = readFileSync("public/phone/phone.js", "utf8"), P = JSON.parse(readFileSync("public/data/phone.json", "utf8"));
   if (!/\$\{d\.ty >= \.3 \? '🌀' :/.test(src) || !/nd\[0\]\.ty >= \.3 && T\.fcSimTy \? note\(T\.fcSimTy\)/.test(src) || !P.t?.fcSimTy && !JSON.stringify(P).includes('fcSimTy')) throw Error('typhoon forecast line');
   console.log('typhoon forecast OK'); }
+// 평년 미세먼지(weather.js climPm): 휴대폰 평년 주간 화면에 추정 미세먼지 카드
+{ const src = readFileSync("public/phone/phone.js", "utf8"), P = JSON.parse(readFileSync("public/data/phone.json", "utf8"));
+  if (!/T\.airSim && W\.liveData\?\.pm25 != null \? card\(T\.airSim,/.test(src) || !JSON.stringify(P).includes('"airSim"')) throw Error('climate air card');
+  console.log('climate air card OK'); }
