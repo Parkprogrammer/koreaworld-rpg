@@ -359,6 +359,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   const WET_DAMP = .5; /* 비, 눈 오는 동안 하루 기온 폭 절반(구름이 낮 볕과 밤 복사 냉각을 막음, 추정) */
   // 실황 기온은 받은 격자 높이(Open-Meteo elevation) 기온이라, 플레이어가 그보다 높으면(산 위) 표준 감률만큼 낮춤, 낮으면 높임(추정)
   const liveLapse = y => Number.isFinite(y) && Number.isFinite(liveData.elevM) ? LAPSE * (Math.max(0, Math.min(3000, y)) - liveData.elevM) : 0;
+  const climRd = { dryH: null, snowDepthM: 0, tempLive: null }; /* 평년 날씨의 길 상태(교통 wetSpeed가 실황 liveData 대신 읽음): 마지막 평년 비 뒤 시간, 쌓인 눈(m), 게임 시각 기온 */
   let climM = null, climOn = false, hereLL = [NaN, NaN], hereY = NaN; /* hereY: 플레이어 높이(m, 100 m 단위).  hereLL: 마지막 update의 플레이어 위도, 경도 */ /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
@@ -379,6 +380,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const cY = hereY = Math.round((focusPos?.y ?? NaN) / 100) * 100, cP = hereLL = focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon], cLa = Math.round(cP[0] * 2) / 2, cLo = Math.round(cP[1] * 2) / 2, cD = climDays(cP[0], cP[1]);
     const cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, cLa, 1, cLo, cY), cLa + ':' + cLo + ':' + cY + ':' + CLIM_ST.findIndex(c => c[3] === cD), cD) : null; /* 그 자리 위도(0.5도 칸)의 평년 기온과 가까운 관측소 강수일수로 */
     const sd = cg ? cg.cm / 100 : liveData.snowDepthM;
+    if (cg) { climRd.dryH = cg.dryH; climRd.snowDepthM = cg.cm / 100; climRd.tempLive = liveData.tempC; }
     snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
     // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
     { const gh = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour, t = liveData.tempC;
@@ -466,7 +468,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     /* 평년 주간(추정, 실황 예보를 못 받을 때): 오늘부터 n일 그 자리 평년 최저(3시), 최고(15시, 높이 뺀 관측소 섞음)와 가까운 관측소의 그 달 강수일수로 비 올 확률(%, 5 단위) */ normalDays(t = Date.now(), n = 7, la = hereLL[0], lo = hereLL[1], y = hereY) { if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } const D = climDays(la, lo), out = []; for (let i = 0; i < n; i++) { const ti = t + i * 864e5, k = new Date(ti + 9 * 36e5), mo = k.getUTCMonth(), ml = new Date(Date.UTC(k.getUTCFullYear(), mo + 1, 0)).getUTCDate(); out.push({ t: ti, lo: normalTempC(ti, 3, la, 1, lo, y), hi: normalTempC(ti, 15, la, 1, lo, y), p: Math.round(D[mo] / ml * 20) * 5, c: climSky(ti, la, lo) }); } return out; },
     /* 호수, 저수지 얼음(0~1, 추정): 그 자리 그날 평년 하루 평균 기온(높이 뺀 관측소 섞음)이 0도에서 -3도로 내려가는 동안 얼음 조각이 넓어짐. 서울 1월 약 0.8, 춘천 1월 1, 대전 1월 약 0.3, 광주 부산 제주 0. 실황 기온이 8도 넘으면 0(포근한 날). 한강 본류는 흐르는 큰 물이라 쓰지 않음 */ get lakeIce() { let [la, lo] = hereLL; if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } if (liveData.live && liveData.tempLive > 8) return 0; const m = normalTempC(Date.now(), null, la, 0, lo, hereY); return Math.max(0, Math.min(1, -m / 3)); },
     /* 실황 기온과 이 시각 평년 기온(실황 격자 자리, 격자 높이 elevM, 관측소 섞음)의 차(도, 소수 한 자리). 실황 없으면 null. 평년 쪽은 추정 */ get anomC() { const L = liveData; if (!L.live || typeof L.tempLive !== 'number' || !Number.isFinite(L.lat)) return null; return Math.round((L.tempLive - normalTempC(Date.now(), null, +L.lat, 1, +L.lon, L.elevM ?? NaN)) * 10) / 10; },
-    get climOn() { return climOn; }, get rh() { const L = liveData; return L.live && L.rhLive != null ? L.rhLive : climRH(Date.now(), globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1]); }, /* 상대습도(%): 실황, 없으면 평년 추정 */ get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
+    get climOn() { return climOn; }, get climRoad() { return climOn ? climRd : null; }, get rh() { const L = liveData; return L.live && L.rhLive != null ? L.rhLive : climRH(Date.now(), globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1]); }, /* 상대습도(%): 실황, 없으면 평년 추정 */ get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,

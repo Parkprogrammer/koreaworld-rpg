@@ -729,7 +729,7 @@ export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33, snow:
 export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wkEnd ? 1 : 0, L = W?.liveData;
   let f = W?.mode === 'rain' ? METRO_WX.rain[i] : W?.mode === 'snow' ? METRO_WX.snow[i] : 1;
-  if (W?.liveOn && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) {
+  if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) { // 실황, 또는 실황이 없을 때 평년 날씨(climOn, 날마다 치우침 포함) 기온
     const hi = L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI);
     if (hi >= METRO_WX.hot) f *= METRO_WX.heat[i];
   }
