@@ -1,3 +1,4 @@
+import { bondGreeting, inviteOnFoot } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
@@ -27,7 +28,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -175,7 +176,7 @@ export function createNpcManager(
   const memKey = KEY + '.mem', saved = ldJ(memKey, {});
   const saveMem = n => {
     const ms = memMap.get(n.uuid); if (!ms) return;
-    saved[n.uuid] = { strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
+    saved[n.uuid] = { bond: saved[n.uuid]?.bond, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
     for (const u of Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(40)) delete saved[u];
     svJ(memKey, saved);
   };
@@ -622,6 +623,12 @@ export function createNpcManager(
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
+    for (const a of active.concat(crowd)) {
+      if (a.bondLeave || a.gm === a.bondUntil && a.bondUntil) {
+        a.gw = a.bondLeave = 0;
+        if (a.gm === a.bondUntil) a.gm = a.wv = 0;
+      }
+    }
     audience.reset();
     endSong();
     busSeats?.reset();
@@ -1304,14 +1311,21 @@ export function createNpcManager(
         a.st = { x: crash.x + sin(an) * r, z: crash.z + cos(an) * r, y: a.y, yaw: an + Math.PI, s: 1 }; a.wt = 9 + a.hs0 % 7; a.ph = !(a.hs0 % 3); deed(a.npc?.uuid, 'w');
       }
       let welcome;
+      // Do not greet someone who is still standing in the conversation.
+      if (a.bondLeave && dp > 9) a.gw = a.bondLeave = 0;
       // 아는 시민(호감 .1 이상이거나 대화한 적 있음)은 길에서 먼저 알아보고 잠깐 서서 손 흔들며 인사한다. 인사마다 호감이 조금 오른다.
       // 단골 얼굴: 대화하지 않아도 20분 넘게 간격을 두고 세 번 마주친 시민은 얼굴을 익혀 먼저 아는 척한다 (seen, localStorage)
-      if (walking && dp < 4.5 && !(a.gw > simT) && a.npc && canStop(a) && sameLevel(a,playerPos)) {
+      if (walking && dp < 4.5 && !(a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
         a.gw = simT + 90; const u = a.npc.uuid, cm = chatMap.get(u), sn = seen[u] || (seen[u] = [0, 0]), now = Date.now(); let af = pAff.get(u) || 0, fr = 0;
         if (now - sn[1] > 12e5) { sn[0]++; sn[1] = now; svSeen(); if (sn[0] === 3 && af <= .1) { pAff.set(u, af = .12); fr = 1; } }
         const dd = deeds[u], dl = dd && now - dd[2] < 2.6e9 &&
           (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
-        if (dl && (!dd[3] || (a.hs0 + (simT | 0)) % 2 === 0)) {
+        const bond = (!cr || u?.startsWith('census:')) && saved[u]?.bond;
+        const hello = bond && bondGreeting(bond,now,curGu);
+        if (hello?.quiet) {
+          // Leave room to make amends. No friendly wave or free affinity.
+          a.gw = simT + 3;
+        } else if (dl && (!dd[3] || (a.hs0 + (simT | 0)) % 2 === 0)) {
           if (!dd[3]) { dd[3] = 1; svJ(deedKey, deeds); } a.gm = simT + 5; a.gl = fmtTpl(dl[a.hs0 % dl.length], [dd[1]]);
           if (dd[0] === 'x' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); }
           else if (dd[0] === 'b') { if (dd[1] === 'sorry') a.wv = 1.5; }
@@ -1350,6 +1364,13 @@ export function createNpcManager(
           a.gw = simT + .25;
           if (canPass && !isR && weather?.mode !== 'snow' && !st?.seat && !nc && !hl && !gr && !spc && !(a.gm > simT))
             welcome = {line:songOffer, event:{type:'songOffer', win:history.freeze}};
+        } else if (hello && !silent) {
+          a.gw = simT + .25;
+          if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT)) {
+            const offer = clearWalk && canPass && pl && !ux?.life?.sleeping &&
+              a.npc.uuid !== ux?.life?.n.uuid && canJoinWalk(a,playerPos,simT,paved) && inviteOnFoot(hello);
+            welcome = offer || hello;
+          }
         } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && rainBit && !(a.rainHeard & rainBit)) {
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
           if (isWalkOffer(rainBit)) a.gw = simT + 12;
@@ -1508,10 +1529,20 @@ export function createNpcManager(
           ...toLL(companion.x,companion.z), ['p',second ? 'sharedStreet' : 'stroll']);
         saveMem(n);
       }
+      if (action === 'stroll' && companion.rainBit === FRIEND_STREET) {
+        const b = saved[companion.npc.uuid]?.bond;
+        if (b && b.revision === companion.bondRevision) {
+          b.walked = true;
+          b.greeted = false;
+          companion.bondLeave = true;
+          svJ(memKey,saved);
+        }
+      }
       const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
       if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
           (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
-        companion.gl = action === 'stroll' && companion.rainBit === SHARED_STREET ? '오늘은 말 안 해도 발이 딱 맞네요.' :
+        companion.gl = action === 'stroll' && companion.rainBit === FRIEND_STREET ? '어느새 발소리가 하나가 됐네요!' :
+          action === 'stroll' && companion.rainBit === SHARED_STREET ? '오늘은 말 안 해도 발이 딱 맞네요.' :
           action === 'stroll' && companion.rainBit === OTHER_STREET ? '이 길에 오면 그 발소리부터 찾겠어요.' :
           action === 'stroll' ? '그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.' :
           action === 'wait' ? '잠깐만 기다려 주세요. 같이 가요.' :
@@ -1547,7 +1578,19 @@ export function createNpcManager(
     if (bubA) {
       if (bubA.buskLine && bubA.buskLine === bubA.gm && bubA._bt === bubA.gl) bubA.buskSeen = simT;
       // Spend the one-time reply only when the actual bubble is visible.
-      if (visibleEvent?.type === 'songOffer') {
+      if (visibleEvent?.type === 'bondGreeting') {
+        bubA.gl = bubA._bt; bubA.gw = simT + 90; bubA.gm = bubA.bondUntil = simT + 4;
+        if (visibleEvent.walk) {
+          bubA.rainGreeting = bubA.rainUntil = bubA.gm;
+          bubA.rainBit = FRIEND_STREET;
+          bubA.rainHeard &= ~FRIEND_STREET;
+          bubA.bondRevision = visibleEvent.bond.revision;
+          bubA.nodAt = simT;
+        } else if (visibleEvent.wave) bubA.wv = 2.2;
+        else bubA.nodAt = simT;
+        visibleEvent.bond.greeted = true;
+        svJ(memKey,saved);
+      } else if (visibleEvent?.type === 'songOffer') {
         song = stepSong(bubA, visibleEvent.win, simT, social.journal);
       } else if (visibleEvent && social.journal.apply({...visibleEvent,id:bubA.npc.uuid,at:Date.now()})) {
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;
@@ -1685,7 +1728,7 @@ export function createNpcManager(
     import(/* @vite-ignore */ new URL('npc/npc-places.js', D.baseURI).href).then(m => m.create({ getJ, toX, toZ, scene, ar: T.ar, THREE, ok: (x, z) => { const q = { x, z }; return swOk(x, z) && !coll.push(q, .45); }, pg: () => manifest.playgrounds, wx: () => weather?.mode, bl: (x, z) => coll.byChunk?.get(floor(x / CS) + ',' + floor(z / CS)) })).then(x => { pl = x; lastKey = ''; }, e => console.warn('[places] off', e.message)); ui = tpl.ui;
     uxP = import(/* @vite-ignore */ new URL('npc/npc-ui.js', D.baseURI).href).then(m => ux = m.create({
       S, T, coll, ui, social, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
-      hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap,
+      hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap, bondBook:saved,
       pAff, actIds, findAg, findNpc, noOcc, occOf, todOf, effW, effH, destFor, swFor, setNav, track, closeDrawer, setOpen, bump,
       stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, atWalkingStop, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia: () => curDia,
     }), e => console.warn('[npc-ui] off', e.message));

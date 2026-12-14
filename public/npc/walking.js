@@ -171,8 +171,8 @@ export const recentStroll = (entries, now) => recentWalk(entries, now, 'stroll',
 
 // A familiar face offers one more walk on a different street. The seven
 // days and 150 m separation are game rules, independent of district borders.
-export const OTHER_STREET = 8, SHARED_STREET = 16;
-export const isWalkOffer = bit => bit === 4 || bit === OTHER_STREET || bit === SHARED_STREET;
+export const OTHER_STREET = 8, SHARED_STREET = 16, FRIEND_STREET = 32;
+export const isWalkOffer = bit => bit === 4 || bit === OTHER_STREET || bit === SHARED_STREET || bit === FRIEND_STREET;
 export function walkGreeting(record, now, rainy, clear, a, toX, toZ) {
   if (!record) return 0;
   const rain = recentRain(record.m,now);
@@ -200,6 +200,18 @@ export function rainGreetingBit(memory, rainy, clear, a, toX, toZ) {
   if (clear && Number.isFinite(memory[3]) && Number.isFinite(memory[4]) &&
       Math.hypot(a.x - toX(memory[4]), a.z - toZ(memory[3])) <= 30) return 4;
   return 2;
+}
+
+function canPair(a,p,now) {
+  if (!a?._walk || !a.npc?.uuid || !(a.npc.age >= 19) || !sameLevel(a,p) || !canStop(a)) return false;
+  return !(a.sit || a.st || a._escort || a.cmp || a._cp || a._rd || a.hl || a.wv > 0 ||
+    a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.bkT > now - 7 || a.activity === 'dog_walk');
+}
+
+// A real conversation can lead directly to a walk, even without earlier rain.
+// Leave routes, right of way and the player's walking speed untouched.
+export function canJoinWalk(a,p,now,paved) {
+  return canPair(a,p,now) && !(a.wt > 0) && paved(a.x,a.z) && paved(p.x,p.z);
 }
 
 // Match the steps of one neighbour on the same pavement. Distances and
@@ -263,9 +275,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   function step(a, p, dx, dz, now, dt) {
     if (actor !== a) reset();
     if (dry && !cover && !(a?.strollUntil > now)) return reset();
-    if (!a || !a._walk || !a.npc?.uuid || !(a.npc.age >= 19) || !sameLevel(a,p) || !canStop(a) ||
-        a.ab || a.sit || a.st || a._escort || a.cmp || a._cp || a._rd || a.hl || a.wv > 0 ||
-        a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.bkT > now - 7 || a.activity === 'dog_walk') return reset();
+    if (!canPair(a,p,now)) return reset();
     const x = p.x - a.x, z = p.z - a.z;
     const ax = a.x - a._walk.x, az = a.z - a._walk.z;
     const stride = sqrt(ax * ax + az * az), move = sqrt(dx * dx + dz * dz);
@@ -297,7 +307,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
       behind > .35 && behind < 1.35 && cover < 1 ? min(.3, behind - .35) : 0;
     // This friend can also catch up half a step, without running or
     // leaving their own route. Ignore anyone ahead in single file.
-    if (dry && (a.rainBit === OTHER_STREET || a.rainBit === SHARED_STREET) && now < waitUntil && cover < 1 &&
+    if (dry && isWalkOffer(a.rainBit) && a.rainBit !== 4 && now < waitUntil && cover < 1 &&
         across >= .56 && across <= 1.1 && behind < -.35 && behind > -1.35)
       ease = max(-.3, behind + .35);
     const beside = across >= .56 && gap2 <= 1.28 ** 2 && abs(x * ax + z * az) <= .72 * stride;

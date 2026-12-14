@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, isWalkOffer } from '../public/npc/walking.js';
+import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
 
 function street(hz = 60, pavement = () => true, remembers, dry) {
   const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
@@ -203,7 +203,14 @@ for (const hz of [15,30,60,120]) {
   record.m.push([...rain.slice(0,1),t+2,...rain.slice(2)]);
   assert.equal(bit(10,t+3),4);
 }
-for (const bit of [OTHER_STREET,SHARED_STREET]) for (const hz of [15,30,60,120]) {
+{
+  const {a,p} = street();
+  assert.ok(canJoinWalk(a,p,1,()=>true));
+  assert.ok(!canJoinWalk(a,p,1,()=>false));
+  for (const key of ['_crossWalk','sit','st','wt','cmp','hl','talkT','grT','wv','kdT'])
+    assert.ok(!canJoinWalk({...a,[key]:1},p,1,()=>true));
+}
+for (const bit of [OTHER_STREET,SHARED_STREET,FRIEND_STREET]) for (const hz of [15,30,60,120]) {
   const {a,p,pair,walk} = street(hz,undefined,()=>true,true);
   p.x = .9;
   a.rainBit = bit;
