@@ -29,3 +29,7 @@ console.log('taxi-speed OK');
   assert.match(ph, /if \(min\) \(typeof G\.npc === 'function' \? G\.npc\(\) : G\.npc\)\?\.advClock\?\.\(min\)/);
   console.log('taxi-speed phone ok');
 }
+// 월요일 아침은 더 느림(0.94), 명절 연휴 앞 평일은 하루 내내 0.86 (서울시 2014)
+{ globalThis.__game = {}; const mon = Date.parse('2027-03-08T00:00Z'), tue = Date.parse('2027-03-09T00:00Z');
+  assert.equal(roadKmh(S, 8, mon), Math.round(22.8 * .94 * 10) / 10); assert.equal(roadKmh(S, 8, tue), 22.8); assert.equal(roadKmh(S, 14, mon), 22);
+  const eve = Date.parse('2027-09-13T03:00Z'); /* 2027 추석 9/15, 연휴 9/14~16: 9/13 월요일은 연휴 앞 평일 */ assert.equal(roadKmh(S, 14, eve), Math.round(22 * .86 * 10) / 10); console.log('mon/eve speed OK'); }
