@@ -11608,5 +11608,11 @@
 "풍랑 주의, 지금 {s} 앞바다 물결 {g} m": "High seas, waves off {s} now {g} m",
 "물결 높이는 실시간 모형값(Open-Meteo Marine)이고 풍랑주의보 기준(유의 파고 3 m)을 넘었습니다. 실제 특보는 기상청에서 확인하세요. 연안 여객선이 묶이고 해안가와 방파제는 위험합니다.": "Wave height is a live model value (Open-Meteo Marine) above the high seas advisory level (significant wave height 3 m). Check the Korea Meteorological Administration for actual warnings. Coastal ferries are held and the shore and breakwaters are dangerous.",
 "🌡️ 이 시각 평년보다 {d}도 높아요 (평년은 추정)": "🌡️ {d}° warmer than normal for this time (normal is an estimate)",
-"🌡️ 이 시각 평년보다 {d}도 낮아요 (평년은 추정)": "🌡️ {d}° colder than normal for this time (normal is an estimate)"
+"🌡️ 이 시각 평년보다 {d}도 낮아요 (평년은 추정)": "🌡️ {d}° colder than normal for this time (normal is an estimate)",
+"이맘때치고 너무 포근해서 겉옷을 벗고 다녔다": "So mild for this time of year that I walked around without my coat",
+"날씨가 계절을 잊었나 봐, 오늘 엄청 따뜻하다": "The weather forgot what season it is, so warm today",
+"평년보다 한참 따뜻하대, 옷을 뭘 입어야 할지 모르겠다": "Way warmer than normal apparently, no idea what to wear",
+"갑자기 이렇게 추워지다니, 평년보다 한참 춥대": "Suddenly so cold, way below normal they say",
+"오늘 유난히 춥다, 장갑 챙길 걸": "Unusually cold today, should have brought gloves",
+"날씨 앱 보니 평년보다 훨씬 낮네, 다들 감기 조심": "Weather app says it is much colder than normal, everyone watch out for colds"
 }
