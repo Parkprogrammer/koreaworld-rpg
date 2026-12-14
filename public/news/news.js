@@ -149,6 +149,9 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
 }
 
 // 서울 밖 전국: 지역 축제, 오일장(실제 장날 끝자리), 명절,주말 고속도로 정체, 대도시 출퇴근 정체, 시도별 계절 특보
+// 놀이용 지역 특보를 평년 날씨 모형(app-ext/weather.js climWeek, 그 시도 대표 좌표의 그날)으로: 폭염 최고 33도(체감 대신 기온, 추정),
+// 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈 시간당 1 cm(물 1 mm) 이상. 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
+export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && d.mm >= 1 : null;
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   for (const f of KR.fest) {
     if (f.d && !(f.d[0] <= f.d[1] ? K.md >= f.d[0] && K.md <= f.d[1] : K.md >= f.d[0] || K.md <= f.d[1])) continue;
@@ -168,12 +171,14 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
     add({ k: 'jam', id: 'cj:' + n + h + ':' + K.key, e: tx[0], n: fmt(tx[1], { n }), b: fmt(tx[2], { n, p: round(sev * 60) + '%' }), s: at(h, floor(u01(K.key + 'cm' + n + h) * 20)), t: at(h + 1, 20), ...pt(la, lo), r: 1500, jam: sev, p: 1, sd });
   }
   // 특보: 규칙마다 달과 시도가 맞으면 확률. 태풍은 그날 한 번 정해 목록 전체에 (서울은 실제 날씨 상태에서 따로)
+  const CW = globalThis.__game?.weather?.climWeek;
   KR.wx.forEach(([k, e, ms, sds, pr, tn, tb, jam], ri) => {
     if (!ms.includes(K.m)) return;
     const all = k === 'typhoon' && u01(K.key + ':ty') < pr;
     for (const sd of sds) {
-      if (sd === '서울' || !(all || (k !== 'typhoon' && u01(K.key + ':wx:' + ri + sd) < pr))) continue;
-      const c = KR.sido[sd], s0 = k === 'heat' ? 11 : k === 'cold' ? 4 : 3 + floor(u01(K.key + 'ws' + ri + sd) * 10), dur = k === 'heat' ? 8 : k === 'cold' ? 7 : 6 + floor(u01(K.key + 'wd' + ri + sd) * 10);
+      const c = KR.sido[sd], cd = CW && k !== 'typhoon' ? CW(at(12), 1, c[0], c[1], NaN)[0] : null, cw = climWarn(k, cd); /* 평년 모형 판정(있으면 확률 대신) */
+      if (sd === '서울' || !(cw ?? (all || (k !== 'typhoon' && u01(K.key + ':wx:' + ri + sd) < pr)))) continue;
+      const s0 = cw && cd.from != null ? min(23, floor(cd.from)) : k === 'heat' ? 11 : k === 'cold' ? 4 : 3 + floor(u01(K.key + 'ws' + ri + sd) * 10), dur = cw && cd.from != null ? max(2, cd.to - cd.from) : k === 'heat' ? 8 : k === 'cold' ? 7 : 6 + floor(u01(K.key + 'wd' + ri + sd) * 10);
       add({ k: 'wx', id: 'kwx:' + k + sd + ':' + K.key, wk: k, e, n: fmt(tn, { s: sd }), b: fmt(tb, { s: sd }), s: at(s0), t: at(min(24, s0 + dur)), ...pt(c[0], c[1]), r: 45000, jam, city: k === 'heat' || k === 'dust' || k === 'cold' ? .8 : .7, p: k === 'typhoon' ? 3 : 2, sd, reg: 1 });
     }
   });

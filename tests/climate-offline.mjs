@@ -75,7 +75,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
 { const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y, climOn && mode !== 'rain' && mode !== 'snow' \? dryUp\(Date\.now\(\), .+?\)\) : 1\) \+ \(climOn \? climAnom\(\) : 0\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
@@ -93,7 +93,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
 { const { climAnom } = await import('../public/app-ext/weather.js'); const D = 864e5, sd = (m0) => { let s = 0, s2 = 0, n = 0; for (let y = 2020; y < 2030; y++) for (let d = 0; d < 28; d++) { const v = climAnom(Date.UTC(y, m0, 1 + d, 3)); s += v; s2 += v * v; n++; } return [s / n, Math.sqrt(s2 / n - (s / n) ** 2)]; };
   const [mj, sj] = sd(0), [ma, sa] = sd(7); assert.ok(Math.abs(mj) < 1 && Math.abs(ma) < .6, [mj, ma].join()); assert.ok(sj > sa * 1.6 && sj > 2 && sa > .9, [sj, sa].join());
   const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(climAnom(t) - climAnom(t + D)) < 3, '하루 사이 급변 없음');
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\)/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /: 1\) \+ \(climOn \? climAnom\(\) : 0\)/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
 // 15) 맑은 날 일교차 크고 흐린 날 작음(skyAmp): 한 달 평균은 1 가까이, 0.6~1.4
 { const { skyAmp, climSky } = await import('../public/app-ext/weather.js'); let s = 0, n = 0, lo = 9, hi = 0, cl = null, ov = null;
   for (let d = 1; d <= 28; d++) for (let y = 2020; y < 2030; y++) { const t = Date.UTC(y, 0, d, 3), a = skyAmp(t, 37.57, 126.97); s += a; n++; lo = Math.min(lo, a); hi = Math.max(hi, a); const c = climSky(t, 37.57, 126.97); if (c < 25) cl = a; if (c > 75) ov = a; }
@@ -129,3 +129,12 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
   const at = (m, la, lo) => { let s = 0; for (let d = 1; d <= 28; d++) s += climRainMm(Date.UTC(2027, m, d, 3), climDays(la, lo), climMm(la, lo)); return s / 28; };
   assert.ok(at(3, 35.1, 129.03) > at(3, 37.57, 126.97) * 1.4); assert.ok(at(8, 37.75, 128.89) > at(8, 37.57, 126.97) * 1.1); assert.ok(at(6, 35.88, 128.62) < at(6, 37.57, 126.97));
   assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /cr = climRainMm\(Date\.now\(\), cd, climMm\(hereLL\[0\], hereLL\[1\]\)\)/); console.log('regional rain mm OK'); }
+// 23) 평년 최고, 최저와 폭염(R475): 15시 값이 관측소 평년 최고, 3시 값이 평년 최저(0.8도 안, 관측소 섞임)이고 하루 평균은 평년, 평년 날씨 여름 몇 해에
+//   폭염일(최고 33도 이상)이 서울, 대구 모두 나오고 대구가 더 많음(기상청 신평년 서울 8.7일, 대구 27.0일; 모형은 그보다 적게 나옴, 추정)
+{ const { TEMP_ST: TS } = await import('../public/app-ext/weather.js');
+  for (const [n, la, lo, , hi, lw] of TS) for (const mo of [0, 7]) { const t = Date.UTC(2027, mo, 15, 0); assert.ok(Math.abs(normalTempC(t, 15, la, 1, lo) - hi[mo]) < .8, `${n} ${mo} max`); assert.ok(Math.abs(normalTempC(t, 3, la, 1, lo) - lw[mo]) < .8, `${n} ${mo} min`); }
+  const { createWeatherSystem } = await import('../src/weather.js'); const THREE = await import('../src/three-ns.js');
+  globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
+  const W = createWeatherSystem({ scene: new THREE.Scene() }), hw = (la, lo) => { let c = 0; for (let y = 2025; y < 2031; y++) c += W.climWeek(Date.parse(y + '-05-01T03:00Z'), 153, la, lo, NaN).filter(d => d.hi >= 33).length; return c / 6; };
+  const se = hw(37.57, 126.97), dg = hw(35.88, 128.62); assert.ok(se >= 3 && se <= 15, 'seoul heat days ' + se); assert.ok(dg > se && dg >= 8 && dg <= 35, 'daegu heat days ' + dg);
+  console.log('heat days OK', se.toFixed(1), dg.toFixed(1)); }
