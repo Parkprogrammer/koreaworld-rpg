@@ -4,7 +4,7 @@ import { outingGuide } from './outing-path.js';
 import { canStop, sameLevel, canApologize, settleBump } from './citizen-ties.js';
 import { apologyGreetings, apologyLine, streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
-import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome } from './citizen-memory.js';
+import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace } from './pace.js';
 import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
@@ -614,6 +614,7 @@ export function createNpcManager(
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
+    busSeats?.reset();
     contact = null; offering = false; courtesy.reset(); umbrella.changeBody(active.concat(crowd));
     show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
@@ -1284,6 +1285,10 @@ export function createNpcManager(
           a.wv = 2.2; a.gm = simT + 5; a.gl = streetPromise(history.promise,a.activity);
         } else if (pending && !open && !nc && !hl && social.journal.apply({type:'notice',id:u,place:curGu,at:now})) {
           a.wv = 2.2; a.gm = simT + 5; a.gl = streetIntroduction(tip);
+        } else if (!silent && canThankForSeat(history?.seat,now) && !globalThis.__game?.traffic?.riding) {
+          a.gw = simT + .25;
+          if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT))
+            welcome = {line:'아, 버스에서 자리 양보해 주신 분이죠?',event:{type:'thankSeat'}};
         } else if (witness || outing) {
           // Retry if the listener is busy or another bubble wins the screen.
           a.gw = simT + 3;
@@ -1497,6 +1502,7 @@ export function createNpcManager(
   }
 
   function dispose() {
+    busSeats?.reset();
     disposed = true; ready = false; sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
@@ -1518,6 +1524,7 @@ export function createNpcManager(
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing
   let promM = null, promL = null, pedL = null, wallL = null;
+  let busSeats;
   let regC = null, regP = null, lastRc = null, regCap = null, lastDem = [], lastRej = [0, 0, 0], lastCands = 0, regRide = null, regMet = null, regKtx = null, regTerm = null, regShel = null, shelL = [], shelV = '';
   // a rider may appear or vanish only where the player does not see it: outside the view or 70 m away
   const rF = new THREE.Frustum(), rM = new THREE.Matrix4(), rV = new THREE.Vector3();
@@ -1553,6 +1560,12 @@ export function createNpcManager(
         promM = m; sidewalks.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
+      busSeats = m.createBusSeats({
+        trip:() => globalThis.__game?.traffic?.busTrip,
+        journal:() => social.journal, self:() => ux?.life?.n?.uuid
+      });
+      regRide.onBoard = busSeats.board;
+      if (regShel) regShel.onBoard = busSeats.board;
       regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
     })
     .catch(e => console.warn('[npc] regional crowd off', e.message)), null);
@@ -1637,6 +1650,7 @@ export function createNpcManager(
   });
 
   return {
+    get busSeat() { return busSeats?.view(); },
     readyPromise, social, get refreshCount() { return refreshN; }, get terminalFlow() { return regTerm; }, get shelterWait() { return regShel; },
     get open() { return open; }, get nearAv() { return nearAv; }, get citizens() { return citizens; }, get rest() { return restOn; }, hide, get active() { return active; }, get crowd() { return crowd; },
     get activeGu() { return curGu; }, get quietMode() { return quietMode; }, get nearest() { return nearest; }, get ride() { return ride; },

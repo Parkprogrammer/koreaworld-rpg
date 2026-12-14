@@ -1066,7 +1066,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const _candEdges = [], _sampleOut = new Float64Array(6), terrainPair = new Float64Array(4);
   const headL = new Array(MAX_HEADS), headA = new Uint8Array(MAX_HEADS), headHide = new Uint8Array(MAX_HEADS), headSign = new Uint8Array(MAX_HEADS), headPose = new Float32Array(MAX_HEADS * 4);
   const _sigOut = { veh: 1, ped: 0 }, _probe = { x: 0, z: 0 }, _nearLights = [];
-  let simTime = 0, ridingAgent = null, lightRefreshT = 0, lastLightPx = NaN, lastLightPz = NaN, lastLightCommit = -1, lastLightNight = -1, activeHeadCount = 0, realSignalsLoaded = 0;
+  let simTime = 0, ridingAgent = null, busTrip = null, lightRefreshT = 0, lastLightPx = NaN, lastLightPz = NaN, lastLightCommit = -1, lastLightNight = -1, activeHeadCount = 0, realSignalsLoaded = 0;
 
   const readySignalGlb = loadGlbGeometries(assetUrl('models/seoul-signal.glb')).then(glb => {
     if (disposed || !glb?.Structure || !glb?.Lenses) return glb && Object.values(glb).forEach(g => g.dispose()), false;
@@ -2221,6 +2221,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       return false;
     }
     ridingAgent = hit.agent;
+    busTrip = { bus:ridingAgent, spawn:ridingAgent.spawnN };
     if (ridingAgent.waitUntil) ridingAgent.waitUntil = -1;
     ridingAgent.kro = ridingAgent.edge?.kr ? krR[ridingAgent.krt] || null : null; onRideChange?.(true); onToast?.(fmt(T.board, { no: shNo(ridingAgent), name: shName(ridingAgent) }));
     return true;
@@ -3252,6 +3253,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     },
     // seq, i, e, s, loop: the regional route order (planRegionalBuses), the bus's place in it, its edge and distance along it, where the route
     // goes on after its last edge (journey/bus-ride-core.js lists the next stops from these; null seq off regional routes)
+    get busTrip() { return ridingAgent ? busTrip : null; },
     get riding() { const a = ridingAgent, r = a?.edge?.kr ? a.kro || krR[a.krt] : null; return a ? { lineNo: a.lineNo, lineName: a.lineName, showNo: shNo(a), showName: shName(a), seq: r?.seq || null, i: a.kri, e: a.edge, s: a.motion[0], loop: r?.loop | 0 } : null; },
     get roadworks() { return RW; }, get schoolRuns() { return SR; }, get nightServices() { return NS; }, get exhaust() { return xh; }, get terminals() { return TB; }, get regional() { return krN > 0; },
     // [BLDG-A] regional freight zones (traffic-ext/freight.js), null until loaded: tests read zone state (meal hubs, rural)
