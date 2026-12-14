@@ -255,6 +255,14 @@ export function promChains(lines, tx, tz, cs, ok, y) {
 }
 const spotW = (s, x, z) => { const d = Math.hypot(s.x - x, s.z - z); return d <= s.r ? 1 : Math.max(0, 1 - (d - s.r) / NIGHT_FADE); };
 
+// 시도별 걷기 통행 분담률(%, 국가교통조사 2021, 행정안전부 '자전거 이용 현황' 2023의 '시도별 통행수단별 분담률' 표 보행 열, 전국 31.41):
+// 거리 인구는 건물 수용력(region-pop)이 정하고, 그 가운데 걸어 다니는 몫을 전국 대비 비(WALK_K, 0.55~1.4)로 곱한다. 제주 0.58(차로 다님),
+// 세종 1.34. 시도 평균이라 도시와 시골 차이는 없다(단순화). 시도는 게임의 국토 스트리머(__game.manifest.origin, streamer.korea.detectRegion), 모르면 1
+export const WALK_SHARE = { 서울: 33.99, 부산: 32.44, 대구: 34.60, 인천: 29.90, 광주: 31.33, 대전: 32.69, 울산: 31.71, 세종: 42.22, 경기: 26.81, 강원: 31.38, 충북: 32.08, 충남: 31.89, 전북: 33.88, 전남: 34.70, 경북: 31.96, 경남: 34.49, 제주: 18.16 };
+export const WALK_NAT = 31.41;
+export const walkK = sido => (WALK_SHARE[sido] ? Math.min(1.4, Math.max(0.55, WALK_SHARE[sido] / WALK_NAT)) : 1);
+const sidoXZ = (x, z) => { const g = globalThis.__game, O = g?.manifest?.origin; return O ? g.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
+
 // markets: [name, sido, lat, lon, [day digits]] as MARKET_DATA.markets; toXZ(lat, lon) -> [x, z]; day = KST day of month
 // Friday and Saturday nights in the regional downtowns (traffic-ext/nightlife.js): the walking crowd is lifted toward NIGHT_PED of
 // the 18:00 peak, by the night weight (time x place), until 01:00
@@ -270,6 +278,9 @@ export function createRegionalCrowd(data, toXZ) {
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
   const hours = data?.hours || [8, 16];
+  // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
+  const wkC = new Map(), sidoAt = data?.sido || sidoXZ;
+  const wkAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); let v = wkC.get(k); if (v === undefined) { if (wkC.size > 4096) wkC.clear(); const sd = sidoAt(x, z); v = sd ? walkK(sd) : 1; if (sd) wkC.set(k, v); } return v; };
   // f: multiplier on the regional walking crowd; cap(base): people allowed in view; market: the open market in reach, if any
   // wd: weekday (0 Sunday .. 6 Saturday) for the weekend curve, the night lift and the terminal peaks; npc.js passes the real one
   // (nightlife.js weekday()), callers without it get a weekday with no night lift
@@ -289,11 +300,11 @@ export function createRegionalCrowd(data, toXZ) {
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
     //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
     const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
-    const f = p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
+    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
       cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0)) };
   }
   // [BLDG-B] the least walkers a chunk net at (x, z) gets at hour h (VISIT_SITES dayN, nightN); 0 outside the sites
