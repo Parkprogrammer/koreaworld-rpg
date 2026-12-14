@@ -166,3 +166,10 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
 { const { wetShift, climDays: cdz, WET_COOL } = await import('../public/app-ext/weather.js'); const t = Date.UTC(2027, 6, 15, 3), p = cdz(37.57, 126.98)[6] / 31;
   assert.equal(wetShift(Date.UTC(2027, 0, 15, 3), 37.57, 126.98, true), 0); assert.equal(wetShift(t, 37.57, 126.98, true), -WET_COOL);
   assert.ok(Math.abs(p * wetShift(t, 37.57, 126.98, true) + (1 - p) * wetShift(t, 37.57, 126.98, false)) < 1e-9); console.log('wet shift OK'); }
+// 27) 제주 해기차 눈(SEA_SNOW): 제주는 비 덩어리, 눈발 문턱이 올라가 3도 비도 눈, 서울은 그대로. 제주 눈 온 날이 한 해 10~26일(신평년 18.2)
+{ const { SEA_SNOW, snowT, flurryT, FLURRY_T, climAnom } = await import('../public/app-ext/weather.js'); const JD = climDays(33.51, 126.53), SD = climDays(37.57, 126.98);
+  assert.equal(snowT(JD), 1 + SEA_SNOW.jeju); assert.equal(flurryT(JD), FLURRY_T + SEA_SNOW.jeju); assert.equal(snowT(SD), 1); assert.equal(flurryT(SD), FLURRY_T);
+  let wt = 0; for (let d = 0; d < 400 && !wt; d++) { const t0 = Date.UTC(2027, 0, 1, -9) + d * 864e5, b = rainBlock(t0, JD); if (b && new Date(t0 + 9 * 36e5).getUTCMonth() < 2) wt = t0 + (b[0] + .5) * 36e5; }
+  assert.ok(wt); assert.equal(climateMode(wt, 3, JD), 'snow'); assert.equal(climateMode(wt, 5, JD), 'rain');
+  let days = 0; for (let d = 0; d < 365 * 2; d++) { const t0 = Date.UTC(2027, 0, 1, -9) + d * 864e5; let sn = false; for (let h = 0; h < 24 && !sn; h++) { const t = t0 + h * 36e5 + 18e5; if (climateMode(t, normalTempC(t, h + .5, 33.51, 1, 126.53) + climAnom(t), JD) === 'snow') sn = true; } days += sn; }
+  assert.ok(days / 2 >= 10 && days / 2 <= 26, 'jeju snow days ' + days / 2); console.log('jeju sea snow OK', days / 2); }
