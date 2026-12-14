@@ -249,9 +249,9 @@ export async function createCityInteract(g) {
   const fluOn = (t = Date.now()) => { const F = J.flu, d = new Date(t + 9 * 36e5).toISOString().slice(0, 10); return !!F && d >= F.from && d <= F.until; };
   const wxOk = name => { const w = J.wxItem?.[name]; return !Array.isArray(w) || w.includes(g.weather?.()?.mode); }; // 날씨 따라 내놓는 물건(J.wxItem): 비, 눈 오는 날 일회용 우산
   const inSeason = (name, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) => { const r = J.season?.[name]; return !Array.isArray(r) || (r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]); };
-  // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값)
+  // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값). 시각 값(J.timePrice: 이름 -> [[시작, 끝, 값]]): 조조 할인
   // 문화가 있는 날(lib/shop-hours.js cultureDay, J.cultureDay 이름들): 그 수요일 17~21시 영화는 정한 값 (만 18세 이하는 청소년 값)
-  const dayPrice = (name, n) => { const v = J.dayPrice?.[name]?.[dayType()] ?? n, c = J.cultureDay?.items?.includes(name) && cultureDay(hourNow()); return c ? Math.min(v, ageCat() && ageCat() !== 'elder' ? c.youth : c.adult) : v; };
+  const dayPrice = (name, n) => { const h = hourNow(), tp = J.timePrice?.[name]?.find(([a, b]) => h >= a && h < b), v = Math.min(J.dayPrice?.[name]?.[dayType()] ?? n, tp ? tp[2] : Infinity), c = J.cultureDay?.items?.includes(name) && cultureDay(hourNow()); return c ? Math.min(v, ageCat() && ageCat() !== 'elder' ? c.youth : c.adult) : v; };
   // 나이 값(J.agePrice: 이름 -> { baby 만 6세 미만, child 6~12, youth 13~18, elder 65 이상 }): 깃든 시민의 나이. 의원 본인부담, 예방접종 등
   const ageCat = () => { const a = +g.npc?.()?.life?.n?.age; return !(a >= 0) ? null : a < 6 ? 'baby' : a <= 12 ? 'child' : a <= 18 ? 'youth' : a >= 65 ? 'elder' : null; };
   // 청소년보호법 (만 19세 미만, 깃든 시민의 나이): 술은 팔지 않고(J.minor.drinks), PC방, 노래방은 22시부터 9시까지 출입 금지

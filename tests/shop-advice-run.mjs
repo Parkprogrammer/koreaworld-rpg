@@ -209,5 +209,10 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   Date.now = () => Date.UTC(2026, 7, 19, 3); assert.ok(!(await rowsOf()).some(r => r.children[0].textContent === J.t.fluAsk), '발령 전');
   Date.now = realNow;
 }
+// 조조(J.timePrice): 9시 영화 관람권은 11,000원, 14시 수요일은 주중 14,000원
+{ const txt = () => all('ci-row').map(r => r.children.map(c => c.textContent).join(' ')).join(' | ');
+  const cin = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'cinema', name: 'OO시네마', cat: 5, icon: '🎬', inRoom: true };
+  globalThis.__game.hour = 9; await ci.run(cin); assert.match(txt(), /11,000/, '조조');
+  globalThis.__game.hour = 14; await ci.run(cin); assert.match(txt(), /14,000/, '주중'); assert.doesNotMatch(txt(), /11,000/); }
 console.log('shop-advice-run OK');
 process.exit(0);

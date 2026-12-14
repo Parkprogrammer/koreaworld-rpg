@@ -123,7 +123,9 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.equal(tk[1], 15000); assert.equal(J.dayPrice['영화 관람권'].wd, 14000);
   const price = t => J.dayPrice['영화 관람권'][dayType(t)] ?? tk[1];
   assert.equal(price(Date.parse('2027-03-03T03:00:00Z')), 14000); assert.equal(price(Date.parse('2027-03-06T03:00:00Z')), 15000); assert.equal(price(Date.parse('2027-03-01T03:00:00Z')), 15000, '3/1 holiday');
-  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const dayPrice = \(name, n\) => \{ const v = J\.dayPrice\?\.\[name\]\?\.\[dayType\(\)\] \?\? n,/);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const dayPrice = \(name, n\) => \{ const h = hourNow\(\), tp = J\.timePrice\?\.\[name\]\?\.find\(\(\[a, b\]\) => h >= a && h < b\), v = Math\.min\(J\.dayPrice\?\.\[name\]\?\.\[dayType\(\)\] \?\? n, tp \? tp\[2\] : Infinity\),/);
+  // 조조(10시 전): 요일 값보다 싸다
+  const mt = J.timePrice['영화 관람권']; assert.ok(mt[0][1] === 10 && mt[0][2] < J.dayPrice['영화 관람권'].wd);
   console.log('[PASS] cinema weekday price');
 }
 // 나이별 교통카드 요금: 어린이 550원, 청소년 900원, 만 65세 이상 도시철도 무임, 만 6세 미만 무료 (J.fare.age, 깃든 시민의 나이)
