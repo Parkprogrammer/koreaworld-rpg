@@ -6,7 +6,7 @@ const { abs: Mabs, max: Mmax, min: Mmin, hypot: Mhypot, sin: Msin, cos: Mcos, at
 
 // 그늘막 펴는 달(KST): 서울시 폭염 대책 기간 5/15~9/30을 달 단위로 5~9월(추정)
 const SHADE_MONTHS = [5, 9], shadeOn = m => m >= SHADE_MONTHS[0] && m <= SHADE_MONTHS[1];
-const SHADE_WIND = 7, shadeWindy = W => W?.mode === 'storm' || !!W?.liveOn && W.liveData?.windSpeedMs >= SHADE_WIND;
+const SHADE_WIND = 7, shadeWindy = W => W?.mode === 'storm' || !!(W?.liveOn || W?.climOn) && W.liveData?.windSpeedMs >= SHADE_WIND;
 const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
 const d2 = (a, b, c, d) => (a - c) ** 2 + (b - d) ** 2;
 const segD = (x, z, a, b, c, d) => {
