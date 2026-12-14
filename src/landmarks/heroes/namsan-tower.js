@@ -5,6 +5,16 @@ export function buildNamsanTower(A) {
   const tau = 2 * Math.PI;
   const tier = (mat, y, h, r, top, color, x = 0, z = 0, cap = false) =>
     A.frustum(mat, x, y, z, r, r, top, top, h, 8, 0, color, 0, 0, cap, false);
+  // 근접 모델을 만들 때만 접지부와 처마 아래 간접광 감소를 정점색으로 근사한다.
+  // 다른 건물과 버킷을 공유해도 이 광장의 새 정점만 바꾼다.
+  const { stone, heritage } = A.b;
+  const stoneStart = stone.pos.length, postStart = heritage.pos.length;
+  function shade({ pos, col }, start, light) {
+    for (let i = start; i < pos.length; i += 3) {
+      const f = light(pos[i], pos[i+1], pos[i+2]);
+      col[i] *= f; col[i+1] *= f; col[i+2] *= f;
+    }
+  }
   tier('stone', -8, 10.6, 30, 27, 0x9b9991, 0, 0, true);
   tier('metal', 2.6, .4, 27.3, 27.3, 0x525b5e, 0, 0, true);
   tier('glass', 3, 11.5, 22, 22, 0x527083);
@@ -30,6 +40,12 @@ export function buildNamsanTower(A) {
     const [x, , z] = corner(i, 6.8, 0);
     A.frustum('heritage', x, 2.73, z, .43, .43, .34, .34, 4.3, 6, 0, 0x9b3628, 0, 0, false, false);
   }
+  shade(stone, stoneStart, (x, y, z) => {
+    if (y < 0) return .43; // 두 축대의 묻힌 끝에서 윗단으로 갈수록 밝아진다.
+    if (x === -24 && z === 18) return .56; // 팔각정 바닥 중앙
+    return 1;
+  });
+  shade(heritage, postStart, (x, y) => y > 6 ? .48 : 1);
   A.frustum('heritage', -24, 6.75, 18, 7.3, 7.3, 7.7, 7.7, .35, 8, 0, 0x84291f, 0, 0, false, true);
   base('heritage', 7.1, .42, 7.7, 9.7, 0x276050);
   // 모서리 쪽으로 들린 처마와 가운데가 완만한 기와 곡면.

@@ -406,6 +406,8 @@ export function create(capBuf, o = {}) {
   // The approach uses a short straight walk. Only reserve it on continuous,
   // unobstructed pavement. Actors further apart can meet as their paths converge.
   const meetings = [];
+  // A short-lived follow-up belongs to this pair, never their display names or actor objects.
+  const recent = new Map();
   function clearPath(a, b, d) {
     if (!Number.isFinite(a.y) || !Number.isFinite(b.y) || Math.abs(a.y - b.y) > .45 + d * .15) return false;
     const steps = Math.ceil(d / .35);
@@ -442,8 +444,12 @@ export function create(capBuf, o = {}) {
     // near midday and about leaving work in the evening (estimated windows).
     o.shareNews?.(a.npc,b.npc);
     const [intro, topic] = exchange(k, L, h, o.hr?.() ?? 12);
-    [L.a[intro], L.b[intro], L.c[topic], L.d[topic]].forEach((line, j) => {
-      so.say.push({ a: j % 2 ? b : a, s: fill(line, j % 2 ? a : b), t0: so.t + .3 + j * gp, meeting: m });
+    const last = recent.get(m.key);
+    const follow = last && last.until > so.t && k === 'fam' && L.again?.[last.topic];
+    const [first, second] = follow && last.speaker === b.npc.uuid ? [b,a] : [a,b];
+    if (L.again && !follow) m.topic = topic;
+    (follow || [L.a[intro], L.b[intro], L.c[topic], L.d[topic]]).forEach((line, j) => {
+      so.say.push({ a: j % 2 ? second : first, s: fill(line, j % 2 ? first : second), t0: so.t + .3 + j * gp, meeting: m });
     });
     so.n[k]++; so.log.push([new Date().toISOString(), (o.hr?.() ?? 12).toFixed(2), a.npc.uuid, a.npc.displayName, b.npc.uuid, b.npc.displayName, k, a.npc.districtShort || '', Math.round(a.x), Math.round(a.z)]);
     if (so.log.length > 5000) so.log.shift();
@@ -465,6 +471,13 @@ export function create(capBuf, o = {}) {
         if (!m.talking) {
           if (Math.hypot(b.x - sb.x, b.z - sb.z) > .15) continue;
           if (d >= .65 && d <= 1.8 && clearPath(a, b, d)) { converse(m); continue; }
+        }
+      }
+      if (present && m.talking && so.t >= m.until && Math.hypot(a.x-b.x,a.z-b.z) <= 2 && Math.abs(a.y-b.y) < 1) {
+        recent.delete(m.key);
+        if (m.topic != null) {
+          if (recent.size >= 128) recent.delete(recent.keys().next().value);
+          recent.set(m.key, {speaker:m.na.uuid, topic:m.topic, until:so.t + 600});
         }
       }
       m.closed = true;

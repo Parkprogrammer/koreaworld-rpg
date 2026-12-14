@@ -79,3 +79,21 @@ assert.equal(sim.so.say.length, 2);
 sim.tick([g], .1);
 assert.equal(sim.so.say.length, 0, 'no reply after the companion leaves');
 console.log('[PASS] Street meetings wait for arrival, keep matched replies, respect barriers and release interrupted peers');
+
+// Reuse the actual simulator and its Korean lines, with the actors in reverse order.
+for (const mode of ['complete','interrupted','expired','other']) {
+  const [p,q] = pair(1.5);
+  sim.tick([p,q],.6);
+  const initial = sim.so.say.map(s => s.s);
+  const follow = lines.again[lines.c.indexOf(initial[2])];
+  assert.equal(follow.length,4);
+  for (let i=0;i<86;i++) sim.tick(mode === 'interrupted' ? [p] : [p,q],.1);
+  sim.tick([],mode === 'expired' ? 610 : 143.4);
+  p.wv = q.wv = 0;
+  if (mode === 'other') q.npc = {...q.npc,uuid:'different'};
+  sim.tick([q,p],.6);
+  if (mode === 'complete') {
+    assert.deepEqual(sim.so.say.map(s => s.s),follow);
+    assert.deepEqual(sim.so.say.map(s => s.a.npc.uuid),[p,q,p,q].map(s => s.npc.uuid));
+  } else assert.ok(lines.b.includes(sim.so.say[1].s),mode);
+}
