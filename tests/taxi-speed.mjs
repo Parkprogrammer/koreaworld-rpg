@@ -36,3 +36,6 @@ console.log('taxi-speed OK');
 // 금요일(낮 0.98, 17~20시 0.95), 달마다(1월 빠르고 11월 느림), 서울시 2016
 { globalThis.__game = {}; const fri = Date.parse('2027-03-12T03:00Z'); assert.equal(roadKmh(S, 14, fri), Math.round(22 * .98 * 10) / 10); assert.equal(roadKmh(S, 19, fri), Math.round(19.9 * .95 * 10) / 10);
   assert.ok(roadKmh(S, 14, Date.parse('2027-01-13T03:00Z')) > roadKmh(S, 14, Date.parse('2027-11-10T03:00Z'))); assert.equal(S.month.length, 12); console.log('fri/month speed OK'); }
+// 비 오는 동안: 맑은 날 x 0.852 + 1.75 km/h (모문기, 이승주 2017)
+{ const wed = Date.parse('2027-03-10T03:00Z'); globalThis.__game = { weather: { mode: 'rain' } }; assert.equal(roadKmh(S, 14, wed), Math.round((22 * .852 + 1.75) * 10) / 10);
+  globalThis.__game = { weather: { mode: 'clear' } }; assert.equal(roadKmh(S, 14, wed), 22); console.log('rain speed OK'); }
