@@ -891,6 +891,16 @@ export const SUNEUNG_H = [5.5, 9.5, 8.5, 11];
 export const suneungH = h => { const [a, b, c, d] = SUNEUNG_H; return h <= a || h >= d ? h : h < b ? a + (h - a) * (c - a) / (b - a) : c + (h - b) * (d - c) / (d - b); };
 let snT = -1e9, snV = false;
 const suneungCached = () => { const t = Date.now(); if (Math.abs(t - snT) > 5e3 || typeof globalThis.__game?.suneung === 'boolean') { snT = t; snV = suneungNow(t); } return snV; };
+// 자리에 따른 차 몫(0..1): 지방 차 무리는 수가 정해져 있어 길이 적은 시골에서는 몇 km 안 되는 길에 도시만큼 차가 몰렸다
+//   (점검: 반경 500 m 안 서면 41.9 km에 1.46대/km, 보성 시골 3.3 km에 17대/km). 반경 ROADK_R m 안 길이를 등급 무게(ROADK_W: 고속도로와
+//   큰길은 차가 더 많다)로 더한 값이 ROADK_FULL km면 1, 그 아래는 제곱으로 줄인다(시골 길은 길도 적고 길마다 차도 적다: 도시 간선과 시골
+//   국도의 하루 교통량은 열 배 넘게 차이). ROADK_MIN 아래로는 안 내린다. 모양과 값은 추정(길 등급별 교통량 자료 없음)
+export const ROADK_R = 500, ROADK_W = [6, 1.5, 1, 1, 0.6], ROADK_FULL = 25, ROADK_MIN = 0.03;
+export function placeK(edges, px, pz) {
+  let km = 0;
+  for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
+  return Math.max(ROADK_MIN, Math.min(1, (km / ROADK_FULL) ** 2));
+}
 export function rushDensity(h, wd, sn = suneungCached()) {
   if (!Number.isFinite(h)) return 1;
   const T = wd === 0 || wd === 6 ? RUSH_SHARE_WE : RUSH_SHARE;
