@@ -134,16 +134,19 @@ try {
         const {create} = await import('/npc/npc-places.js');
         const places = await create({ getJ:async path=>(await fetch(path)).json(), toX:x=>x, toZ:z=>z,
           scene, ar:{}, THREE:T, ok:()=>true, wx:()=> 'rain' });
-        places.props(people.map(p=>p.a),true);
-        for (const {d,a} of people) {
-          for (let j = 0; j < Math.round(time*60); j++) d.step(1/60,1.4,undefined,a);
-          const grip = a.soloCanopy;
-          const finger = new T.Vector3();
-          const nearest = Math.min(...['L','R'].map(side=>{
-            d.obj.getObjectByName('Middle3'+side).getWorldPosition(finger);
-            return Math.hypot(finger.x-grip.x,finger.z-grip.z,finger.y-grip.y+.77);
-          }));
-          if (!(nearest < .03)) throw Error(a.npc.uuid+' finger to grip '+nearest);
+        const actors = people.map(p=>p.a), finger = new T.Vector3();
+        for (let j=1; j<=Math.round(time*60); j++) {
+          for (const a of actors) a.p = j/60;
+          places.props(actors,true);
+          for (const {d,a} of people) {
+            d.step(1/60,1.4,undefined,a);
+            const grip = a.soloCanopy;
+            const nearest = Math.min(...['L','R'].map(side=>{
+              d.obj.getObjectByName('Middle3'+side).getWorldPosition(finger);
+              return Math.hypot(finger.x-grip.x,finger.z-grip.z,finger.y-grip.y+.77);
+            }));
+            if (!(nearest < .03)) throw Error(a.npc.uuid+' finger to grip '+nearest+' at frame '+j);
+          }
         }
       }
       renderer.render(scene, camera);

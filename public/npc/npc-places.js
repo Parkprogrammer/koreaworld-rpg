@@ -396,7 +396,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           } else {
             const grip = grips[nu] ||= {weight:1, solo:true};
             const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
-            const side = (q & 1 ? .21 : -.21) + beat[0], forward = .28 + beat[2];
+            const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
             grip.x = a.x + cy * side + sy * forward;
             grip.z = a.z - sy * side + cy * forward;
             grip.y = (a._gy ?? a.y) + (a.hM || 1.6) * (a.sit ? .72 : 1) + .39 + beat[1];

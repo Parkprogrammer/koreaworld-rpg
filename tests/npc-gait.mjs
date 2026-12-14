@@ -106,7 +106,7 @@ for (const body of ['m', 'f']) {
     const scale = w.scale.set(width,1,width).clone();
     const middle = m.getObjectByName('Middle3' + (side > 0 ? 'L' : 'R'));
     for (const [x,y,z] of beats) {
-      const top = new THREE.Vector3(.21*side+x,2.09+y,.28+z).applyQuaternion(rot).add(pos);
+      const top = new THREE.Vector3(.21*side+x,2.09+y,.34+z).applyQuaternion(rot).add(pos);
       const soloCanopy = {...top,weight:1,solo:true};
       stepCitizenMotion(THREE,ins,1/48,1.4,undefined,{gaitMode:1,yaw:1.7,soloCanopy});
       assert.ok(w.scale.equals(scale), 'restore body proportions');
