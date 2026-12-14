@@ -147,3 +147,6 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const g = s => kv(s).filter(e => e.k === 'fest' && e.id.startsWith('fest:sunrise-'));
   const a = g('2027-01-01T06:30'); assert.equal(a.length, 7, 'sunrise spots ' + a.length); for (const e of a) { assert.equal(e.fk, 'sunrise'); assert.equal((e.s - Date.parse('2027-01-01T00:00+09:00')) / 36e5, 5); assert.ok(e.crowd >= 2 && e.x != null && e.sd); }
   assert.equal(g('2027-01-02T06:30').length, 0); console.log('new year sunrise OK'); }
+// 제야의 종(korea.json fest bell-*, 추정): 12월 31일 22시부터 부산, 대구, 광주(서울 보신각은 events.json)
+{ const a = kv('2027-12-31T22:30').filter(e => e.k === 'fest' && /^fest:bell-/.test(e.id)); assert.equal(a.length, 3, 'bells ' + a.length); for (const e of a) assert.ok(e.sd && e.x != null && e.crowd > 2);
+  assert.equal(kv('2027-12-30T22:30').filter(e => /^fest:bell-/.test(e.id)).length, 0); console.log('new year bells OK'); }
