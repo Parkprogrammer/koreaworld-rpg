@@ -1294,7 +1294,8 @@ export function createNpcManager(
         } else if (!silent && canThankForSeat(history?.seat,now) && !globalThis.__game?.traffic?.riding) {
           a.gw = simT + .25;
           if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT))
-            welcome = {line:'아, 버스에서 자리 양보해 주신 분이죠?',event:{type:'thankSeat'}};
+            welcome = {line:history.seat.guided ? '그때 제가 내릴 곳 알려 드렸죠? 자리 고마웠어요.' :
+              '아, 버스에서 자리 양보해 주신 분이죠?',event:{type:'thankSeat'}};
         } else if (witness || outing) {
           // Retry if the listener is busy or another bubble wins the screen.
           a.gw = simT + 3;

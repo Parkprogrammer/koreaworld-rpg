@@ -24,7 +24,7 @@ export const stopName = raw => placeName(raw) || STOP_KIND.find(([re]) => re.tes
 // r: traffic.riding 의 { seq, i, e, s, loop }: 노선 가장자리 차례, 지금 가장자리의 차례 번호, 지금 가장자리, 가장자리 위 거리(m), 끝 다음 이어질 차례
 // 돌려줌: [{ name, d }] 앞으로 설 정류장(지금 가장자리에서 이미 지난 정류장은 빼고, 끝까지 가면 loop 부터 다시).
 // 이미 보인 이름과 같은 정류장은 건너뜀(일반 말 '공공시설' 이 두 줄 잇따라 보였음, gpu-a shots-1213-l): 서로 다른 이름 n 곳
-export function nextStops(r, n = NEXT_N) {
+export function nextStops(r, n = NEXT_N, withRoute = false) {
   const S = r?.seq;
   if (!Array.isArray(S) || !S.length || !r.e) return [];
   let i = S[r.i] === r.e ? r.i : S.indexOf(r.e);
@@ -34,11 +34,41 @@ export function nextStops(r, n = NEXT_N) {
   for (let k = 0; k <= S.length && out.length < n; k++) {
     const e = S[i];
     // 지금 가장자리의 정류장은 아직 앞에 있을 때만(2 m 넘게 남음)
-    if (e && e.stopS >= 0 && e.sn && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) { seen.add(e); const name = stopName(e.sn); if (!names.has(name)) { names.add(name); out.push({ name, d: Math.max(0, Math.round(acc + e.stopS)) }); } }
+    if (e && e.stopS >= 0 && e.sn && !(k === 0 && e.stopS <= s0 + 2) && !seen.has(e)) {
+      seen.add(e);
+      const name = stopName(e.sn);
+      if (!names.has(name)) {
+        names.add(name);
+        const stop = { name, d: Math.max(0, Math.round(acc + e.stopS)) };
+        // Generic labels recur. The precise kerb, not its label or row,
+        // identifies a stop even if streaming rebuilds the route array.
+        if (withRoute) Object.assign(stop, { edge:e, at:e.stopS, raw:e.sn });
+        out.push(stop);
+      }
+    }
     acc += e?.L || 0;
     i = i + 1 < S.length ? i + 1 : (r.loop | 0);
   }
   return out;
+}
+
+// Only an explicit request on this ride can lead to an automatic exit.
+// nextStops drops the current stop 2 m early, before the doors actually open.
+export function dropState(stop, r, trip, ahead) {
+  const bus = trip?.bus;
+  if (!bus?.active || bus.spawnN !== trip.spawn || bus.off || bus.respawn ||
+      !r?.seq || stop.edge.dead || stop.edge.stopS !== stop.at || stop.edge.sn !== stop.raw ||
+      bus.edge !== r.e) return 'lost';
+  if (r.e === stop.edge) {
+    if (r.s > stop.at + 2) return 'lost';
+    if (Math.abs(stop.at - r.s) <= 2) {
+      if (bus.doorAt != null && bus.motion[2] > 0 && Math.abs(bus.motion[1]) < .3) return 'open';
+      return r.s <= stop.at ? 'near' : 'lost';
+    }
+  }
+  const next = ahead.find(s => s.edge === stop.edge);
+  if (!next) return 'lost';
+  return next.d <= 60 ? 'near' : 'waiting';
 }
 
 // 탈 때마다 한 번 교통카드 도장: saved.busFare = { 도시: 찍은 횟수 }. riding 이 없다가 생기거나 노선이 바뀌면 새로 탄 것
