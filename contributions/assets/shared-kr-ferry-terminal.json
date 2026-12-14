@@ -1,0 +1,18 @@
+{
+  "id": "shared-kr-ferry-terminal",
+  "kind": "landmark",
+  "name": "Korean Coastal Passenger Ferry Terminal Archetype (한국 연안여객터미널 아키타입)",
+  "files": [
+    "models/heroes/shared-kr-ferry-terminal.glb"
+  ],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    129.0488,
+    35.1157
+  ],
+  "notes": "Original CC0-1.0 reusable procedural GLB representing major Korean coastal passenger ferry terminals with curved wave-wing coastal roof, two-story glazed departure concourse, elevated sea-facing boarding skybridge arm, coastal clock and harbor signal pylon, sheltered drop-off portico, quay bollards, and warm evening illumination (est, approxFacade, approxDims)."
+}
