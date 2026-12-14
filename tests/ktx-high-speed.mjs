@@ -25,13 +25,15 @@ const hAt = (x, z) => 40 + 0.01 * x - 0.006 * z;
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 
-const { minRadius, HS_R, HS_V, CURVE_K, CURVE_STEP, rateOf } = await import('../public/props-ext/trains.js');
+const { minRadius, HS_R, HS_V, CURVE_K, CURVE_STEP, rateOf, hsWx } = await import('../public/props-ext/trains.js');
 // 열차 수(run마다 한 시간 양방향 합, 경부고속선 평택~오송 2017 하루 176회 등으로 추정): 고속선 6, KTX 회랑 기존선 4.5, 광역전철 6, 그 밖 2
 assert.deepEqual([{ hs: 1, ktx: 1 }, { ktx: 1 }, { stops: [{ k: 0 }] }, {}].map(r => Math.round(rateOf(r) * 3600 * 10) / 10), [6, 4.5, 6, 2]);
 { const pts = [], D = []; for (let k = 0; k <= 40; k++) { const a = k * 100 / 1000; pts.push([1000 * Math.sin(a), 1000 * (1 - Math.cos(a)), 0]); D.push(k * 100); }
   const R = minRadius(pts, D, 4000); assert.ok(Math.abs(R - 1000) < 30, `a 1 km circle measures ${R.toFixed(0)} m`);
   const P2 = [[0, 0, 0], [5000, 0, 0]]; assert.equal(minRadius(P2, [0, 5000], 5000), 400 / 1e-6, 'a straight line'); }
-console.log('[PASS] 1. curve radius along a run');
+assert.equal(hsWx(null), HS_V); assert.equal(Math.round(hsWx({ mode: 'snow', snowCover: 0 }) * 3.6), 230); assert.equal(Math.round(hsWx({ mode: 'snow', snowCover: 1 }) * 3.6), 170);
+assert.equal(Math.round(hsWx({ mode: 'clear', liveOn: true, liveData: { windSpeedMs: 16 } }) * 3.6), 170); assert.equal(hsWx({ mode: 'rain', liveOn: true, liveData: { windSpeedMs: 5 } }), HS_V);
+console.log('[PASS] 1. curve radius along a run; KTX slows to 230 in snow, 170 in deep snow or a gale');
 async function load(la, lo) {
   const px = (lo - O.lon) * O.kx, pz = (O.lat - la) * O.kz, scene = new THREE.Scene(); globalThis.__game = { env: { tod: 'noon' }, hour: 12 };
   rafOn = true; const rw = createRailways({ THREE }, scene, hAt);

@@ -116,6 +116,14 @@ export function findStops(runs, plats = [], stations = RAIL_STATIONS) {
 //   고속선으로 본다. 고속선에는 KTX만 다니고(무궁화, 화물은 기존선) 최고 300 km/h(HS_V m/s, KTX 영업 최고 속도). 기존선 KTX는 그대로 42 m/s.
 //   반경은 400 m 현 둘의 방향 차(200 m 간격)로 잰다.
 export const HS_R = 7000, HS_V = 83;
+// 눈, 강풍 서행: 코레일은 폭설과 강풍 구간 고속선 KTX를 시속 170~230 km로 줄인다(2023-01 한파 폭설 보도). 눈이 오면 230(HS_SNOW), 눈이 오면서
+//   쌓였거나(snowCover 1, 약 3 cm 넘게) 강풍(실황 또는 평년 풍속 14 m/s, 배와 같은 기준)이면 170(HS_HARD). 기준은 추정(공개 기준 없음).
+export const HS_SNOW = 230 / 3.6, HS_HARD = 170 / 3.6;
+export function hsWx(W = globalThis.__game?.weather) {
+  if (!W) return HS_V;
+  const wind = (W.liveOn || W.climOn) && W.liveData?.windSpeedMs >= 14 || W.mode === 'wind', snow = W.mode === 'snow';
+  return snow && ((W.snowCover ?? 0) >= 1 || wind) || wind ? HS_HARD : snow ? HS_SNOW : HS_V;
+}
 export function minRadius(pts, D, L, W = 400, st = 200) {
   const at = s => { let i = 1; while (i < pts.length - 1 && D[i] < s) i++; const f = (s - D[i - 1]) / ((D[i] - D[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]; };
   let best = Infinity;
@@ -226,7 +234,7 @@ export function createTrains({ THREE, scene }) {
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
     const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || q.k >= 1)
       .map(q => ({ q, U: (dir > 0 ? q.s : r.L - q.s) + lt / 2 })).filter(o => o.U - lt > 10 && o.U < r.L - 10).sort((a, b) => a.U - b.U);
-    const vm = r.hs ? HS_V : sp.v, v0 = plan.length ? min(vm, brakeV(plan[0].U, .1)) : vm;
+    const vm = r.hs ? hsWx() : sp.v, v0 = plan.length ? min(vm, brakeV(plan[0].U, .1)) : vm;
     const tn = { r, dir, u: 0, v: v0, vmax: vm, kind, cars, len: off, plan, pi: 0, dwell: 0 }; tn.v = min(v0, curveV(tn)); trains.push(tn);
     stats.spawned[kind]++; return true;
   };
