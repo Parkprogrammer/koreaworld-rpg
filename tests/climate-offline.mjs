@@ -55,7 +55,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   const day = mo => Date.UTC(2027, mo, 15, 3); let sum = 0; for (let h = 0; h < 24; h++) sum += climWind(day(3), h).s; assert.ok(Math.abs(sum / 24 - WIND_MS[3]) < .15, 'daily mean ' + sum / 24);
   assert.ok(climWind(day(2), 14).s > climWind(day(8), 14).s); assert.ok(climWind(day(0), 14.5).s > 2 * climWind(day(0), 3).s); assert.equal(climWind(day(0)).d, 315);
   assert.ok(climWind(day(0), 12, true).s > climWind(day(0), 12).s);
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow', true\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; liveData\.precipMm = mode === 'rain' \? climRainMm\(\) : null; liveData\.snowCm = mode === 'snow' \? climRainMm\(\) : null; \}/); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow', true\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; const cd = climDays\(hereLL\[0\], hereLL\[1\]\), cr = climRainMm\(Date\.now\(\), cd, climMm\(hereLL\[0\], hereLL\[1\]\)\); liveData\.precipMm = mode === 'rain' \? cr : null; liveData\.snowCm = mode === 'snow' \? cr : null; \}/); }
 // 11) 습도와 여름 체감: 7월 평균 습도가 가장 높고, 오후가 새벽보다 낮고, 비 오면 90 이상; 기상청 여름 식은 습하면 기온보다 높고 건조하면 낮음
 { assert.equal(Math.max(...RH_MONTH), RH_MONTH[6]); const d = Date.UTC(2027, 6, 15, 3);
   assert.ok(climRH(d, 15) < climRH(d, 4)); assert.ok(climRH(d, 15, true) >= 90);
@@ -122,5 +122,10 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
   const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /rain && \(autoMode !== null && mode === autoMode \|\| climOn\) \? rainK\(liveData\.precipMm\)/);
   assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /const mm = \(W\?\.liveOn \|\| W\?\.climOn\) && W\.mode === 'rain'/); console.log('clim rain mm OK', j.toFixed(2), l.toFixed(2), lm); }
 // 20) 평년 눈 쌓임도 그날 세기로(climRainMm cm/h), 눈송이 수도
-assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(m === 'snow'\) cm \+= climRainMm\(tt\); else/);
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(m === 'snow'\) cm \+= climRainMm\(tt, DAYS, MM\); else/);
 assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !== null && mode === autoMode \|\| climOn \? snowK\(liveData\.snowCm\)/);
+// 21) 지역 비 세기(CLIM_ST 다섯째 월 강수량): 부산 4월은 서울보다 세고, 강릉 9월 큰비, 대구 7월은 서울보다 약함
+{ const { climMm, climRainMm, climDays, CLIM_ST } = await import('../public/app-ext/weather.js'); for (const c of CLIM_ST) assert.equal(c[4]?.length, 12, c[0]);
+  const at = (m, la, lo) => { let s = 0; for (let d = 1; d <= 28; d++) s += climRainMm(Date.UTC(2027, m, d, 3), climDays(la, lo), climMm(la, lo)); return s / 28; };
+  assert.ok(at(3, 35.1, 129.03) > at(3, 37.57, 126.97) * 1.4); assert.ok(at(8, 37.75, 128.89) > at(8, 37.57, 126.97) * 1.1); assert.ok(at(6, 35.88, 128.62) < at(6, 37.57, 126.97));
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /cr = climRainMm\(Date\.now\(\), cd, climMm\(hereLL\[0\], hereLL\[1\]\)\)/); console.log('regional rain mm OK'); }
