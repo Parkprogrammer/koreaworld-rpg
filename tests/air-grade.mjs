@@ -53,3 +53,11 @@ assert.match(ph, /w\.liveOn && L\.visM > 0 && L\.visM < 1e4 \? note\(f\('visKm'/
   assert.match(src, /hT = harshTemp\(\) \|\| aG >= 2/, '나쁨: 축구 쉼');
 }
 console.log('air-grade OK');
+// 우산 알림 rainSoon: 12시간 안 처음 60 % 이상 칸
+{ const { rainSoon, RAIN_CUT } = await import('../public/lib/air-grade.js');
+  const assert2 = (await import('node:assert/strict')).default, fs2 = (await import('node:fs')).default;
+  assert2.equal(RAIN_CUT, 60); assert2.equal(rainSoon([10, 30, 50]), null);
+  assert2.deepEqual(rainSoon([0, 20, 60, 90]), { i: 2, p: 60 }); assert2.deepEqual(rainSoon([70]), { i: 0, p: 70 });
+  assert2.equal(rainSoon(Array(12).fill(0).concat([90])), null, '12시간 뒤는 안 봄');
+  const ph = fs2.readFileSync('public/phone/phone.js', 'utf8'); assert2.match(ph, /rainSoon\?\.\(hr\.precipitation_probability\)/);
+  console.log('rain umbrella hint ok'); }

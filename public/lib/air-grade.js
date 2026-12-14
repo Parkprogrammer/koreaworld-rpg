@@ -6,3 +6,6 @@ export const aqGrade = (pm25, pm10) => Math.max(0, at(pm25, AQ_CUT.pm25), at(pm1
 // 자외선 지수 단계 (기상청 생활기상지수, WHO 기준과 같음): 0 낮음(0~2), 1 보통(3~5), 2 높음(6~7), 3 매우 높음(8~10), 4 위험(11 이상)
 export const UV_CUT = [2, 5, 7, 10];
 export const uvGrade = v => at(v, UV_CUT);
+// 우산 알림: 앞으로 n시간 시간별 강수확률 가운데 처음으로 cut(기상청이 비 예보로 쓰는 60 %) 이상인 칸 { i, p } 또는 null
+export const RAIN_CUT = 60;
+export const rainSoon = (probs, n = 12, cut = RAIN_CUT) => { const a = probs || []; for (let i = 0; i < Math.min(n, a.length); i++) if (a[i] >= cut) return { i, p: a[i] }; return null; };

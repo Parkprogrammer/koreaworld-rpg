@@ -8,7 +8,7 @@ const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb;
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
 const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqrt, PI } = Math;
 // 미세먼지 등급(lib/air-grade.js, 환경부 예보 기준): 받기 전에는 등급 없이 수치만
-let aqGrade = null, uvGrade = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; }, () => {});
+let aqGrade = null, uvGrade = null, rainSoon = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; rainSoon = m.rainSoon; }, () => {});
 // 일출, 일몰(lib/sun-times.js, 그 자리 그 날 실제 해, NOAA 근사): 받기 전에는 없음
 let sunT = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
@@ -455,7 +455,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const lo = Math.min(...dl.temperature_2m_min), hi = Math.max(...dl.temperature_2m_max);
     const ds = dl.time.map((t, i) => { const a1 = (dl.temperature_2m_min[i] - lo) / (hi - lo || 1) * 100, b1 = (dl.temperature_2m_max[i] - lo) / (hi - lo || 1) * 100;
       return `<div class=dr><span class=dn>${i ? wd[new Date(t + 'T12:00:00+09:00').getUTCDay()] : T.today}</span><span>${wIc(dl.weather_code[i])}</span><small class=pp>${dl.precipitation_probability_max[i] ? dl.precipitation_probability_max[i] + '%' : ''}</small><small>${R(dl.temperature_2m_min[i])}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(dl.temperature_2m_max[i])}°</b></div>`; }).join('');
-    return card(T.fcH, `<div class=hrs>${hs}</div>`) + card(T.fcD, ds)
+    const rs = rainSoon?.(hr.precipitation_probability); /* 12시간 안 강수확률 60 % 이상이면 우산 알림 (lib/air-grade.js rainSoon) */
+    return (rs ? note(rs.i ? f('fcUmb', { h: +hr.time[rs.i].slice(11, 13), p: rs.p }) : f('fcUmbNow', { p: rs.p })) : '') + card(T.fcH, `<div class=hrs>${hs}</div>`) + card(T.fcD, ds)
       + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75])) + o3Row(a.ozone)) : '')
       + card(T.sun, arr('🌅 ' + T.sunrise, dl.sunrise[0].slice(11)) + arr('🌇 ' + T.sunset, dl.sunset[0].slice(11)) + uvRow(dl.uv_index_max?.[0])) + note(T.fcSrc);
   };

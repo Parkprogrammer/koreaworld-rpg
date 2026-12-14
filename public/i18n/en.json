@@ -11048,5 +11048,7 @@
 "{e}일까지 토지분 재산세와 주택분 나머지 절반을 내야 합니다. 위택스나 은행 앱에서 낼 수 있습니다.": "Pay the land property tax and the other half of the housing tax by day {e} of this month. Pay on Wetax or a bank app.",
 "주민세(개인분) 납부 기간": "Resident tax (individual) period",
 "8월 1일에 이 고장에 주소를 둔 세대주는 {e}일까지 주민세를 내야 합니다. 대부분 1만 원 안팎입니다.": "Heads of household registered here on August 1 must pay resident tax by day {e} of this month. It is usually around 10,000 won.",
-"비나 눈이 와서 기상 할증 {f}이 배달팁에 들어 있고, 배달이 평소보다 늦어요": "Rain or snow: a weather surcharge of {f} is in the delivery tip, and delivery takes longer than usual"
+"비나 눈이 와서 기상 할증 {f}이 배달팁에 들어 있고, 배달이 평소보다 늦어요": "Rain or snow: a weather surcharge of {f} is in the delivery tip, and delivery takes longer than usual",
+"☂️ {h}시쯤 강수확률 {p}%예요. 나갈 때 우산을 챙기세요": "☂️ {p}% chance of rain around {h}:00. Take an umbrella when you go out",
+"☂️ 지금 강수확률 {p}%예요. 우산을 챙기세요": "☂️ {p}% chance of rain now. Take an umbrella"
 }
