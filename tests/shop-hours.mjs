@@ -230,4 +230,5 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   // 기념일 배율(crowd.dateMul): 어버이날 꽃집, 크리스마스 이브 빵집
   assert.equal(crowdDayMul('flower', C, D('2027-05-07')), 1.8); assert.equal(crowdDayMul('flower', C, D('2027-05-20')), 1);
   assert.equal(crowdDayMul('bakery', C, D('2026-12-24')), 1.7);
+  assert.equal(crowdDayMul('chicken', { dateMul: C.dateMul }, D('2026-12-24')), 1.3); assert.equal(crowdDayMul('pub', { dateMul: C.dateMul }, D('2026-12-31')), 1.3); assert.equal(crowdDayMul('pub', { dateMul: C.dateMul }, D('2026-12-25')), 1);
 }
