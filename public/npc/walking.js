@@ -157,13 +157,32 @@ export function sidewalkCourtesy(onPavement) {
 
 // Stored coordinates are rounded to four decimal places. A 30 m radius
 // represents a short stretch of pavement, not an exact shop or doorway.
-export function recentRain(entries, now) {
+function recentWalk(entries, now, tag, duration) {
   if (!Array.isArray(entries)) return;
   for (let i = entries.length - 1; i >= 0; i--) {
     const e = entries[i];
-    if (Number.isFinite(e?.[1]) && now >= e[1] && now - e[1] < 864e5 &&
-        Array.isArray(e[5]) && e[5].includes('umbrella')) return e;
+    if (Number.isFinite(e?.[1]) && now >= e[1] && now - e[1] < duration &&
+        Array.isArray(e[5]) && e[5].includes(tag)) return e;
   }
+}
+
+export const recentRain = (entries, now) => recentWalk(entries, now, 'umbrella', 864e5);
+export const recentStroll = (entries, now) => recentWalk(entries, now, 'stroll', 7 * 864e5);
+
+// A familiar face offers one more walk on a different street. The seven
+// days and 150 m separation are game rules, independent of district borders.
+export const OTHER_STREET = 8;
+export function walkGreeting(record, now, rainy, clear, a, toX, toZ) {
+  if (!record) return 0;
+  const rain = recentRain(record.m,now);
+  if (clear && !rainy) {
+    const walk = recentStroll(record.m,now);
+    if (walk && (!rain || walk[1] >= rain[1])) {
+      if (record.strollSeen >= walk[1] || !Number.isFinite(walk[3]) || !Number.isFinite(walk[4])) return 0;
+      return Math.hypot(a.x - toX(walk[4]), a.z - toZ(walk[3])) >= 150 ? OTHER_STREET : 0;
+    }
+  }
+  return rainGreetingBit(rain,rainy,clear,a,toX,toZ);
 }
 
 export function rainGreetingBit(memory, rainy, clear, a, toX, toZ) {
@@ -212,6 +231,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
   function pace(a, speed, forward) {
     if (actor !== a || forward < .7 || forward > 2 || !canStop(a)) return speed;
     // A familiar neighbour briefly yields room for a walker half a step back.
+    if (ease < 0) return max(speed, min(speed * 1.25, 2, forward - ease));
     if (ease) return min(speed, max(speed * .65, forward - ease));
     return speed + (max(speed * .65, min(speed * 1.25, forward)) - speed) * cover;
   }
@@ -251,6 +271,11 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     const behind = -(x * ax + z * az) / stride;
     ease = familiar && now < waitUntil && across >= .56 && across <= 1.1 &&
       behind > .35 && behind < 1.35 && cover < 1 ? min(.3, behind - .35) : 0;
+    // This friend can also catch up half a step, without running or
+    // leaving their own route. Ignore anyone ahead in single file.
+    if (dry && a.rainBit === OTHER_STREET && now < waitUntil && cover < 1 &&
+        across >= .56 && across <= 1.1 && behind < -.35 && behind > -1.35)
+      ease = max(-.3, behind + .35);
     const beside = across >= .56 && gap2 <= 1.28 ** 2 && abs(x * ax + z * az) <= .72 * stride;
     const before = metres;
     if (beside) {

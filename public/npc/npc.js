@@ -24,7 +24,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, rainGreetingBit } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, OTHER_STREET } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -168,7 +168,7 @@ export function createNpcManager(
   const memKey = KEY + '.mem', saved = ldJ(memKey, {});
   const saveMem = n => {
     const ms = memMap.get(n.uuid); if (!ms) return;
-    saved[n.uuid] = { m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
+    saved[n.uuid] = { strollSeen: saved[n.uuid]?.strollSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
     for (const u of Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(40)) delete saved[u];
     svJ(memKey, saved);
   };
@@ -1282,7 +1282,7 @@ export function createNpcManager(
         const wave = canWave(history?.promise,curGu,now);
         if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
-        const rainBit = !silent && rainGreetingBit(sharedRain(u,now),isR,clearWalk,a,toX,toZ);
+        const rainBit = !silent && walkGreeting(saved[u],now,isR,clearWalk,a,toX,toZ);
         const rm = rep[curGu], rk = !silent && rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
@@ -1307,7 +1307,8 @@ export function createNpcManager(
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
           a.rainGreeting = a.gm;
           a.rainBit = rainBit;
-          a.gl = rainBit === 4 ? '여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.' : isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
+          a.gl = rainBit === OTHER_STREET ? '여기서도 만나네요. 같이 걸을까요? 제가 맞출게요.' :
+            rainBit === 4 ? '여기서 우산 같이 썼죠? 오늘도 나란히 걸어요.' : isR ? '오늘도 우산 같이 쓸까요?' : '같이 우산 쓰고 걷던 날 기억나요?';
         } else if (rk) { a.gm = simT + 4; a.gl = rk[a.hs0 % rk.length]; if (rm.k !== 'x') a.wv = 2; }
         else if (!silent && (af > .1 || cm?.length)) { a.wv = 2.2; a.gm = simT + 5; a.gl = fr ? ui.rc?.f?.[a.hs0 % 2] : greetFor(a, af, cm, h, isR); pAff.set(u, min(1, af + .02)); saveMem(a.npc); }
         }
@@ -1450,10 +1451,17 @@ export function createNpcManager(
       const action = pair.step(companion,playerPos,dxP,dzP,simT,dt);
       if (isR) umbrella.place(playerPos);
       if (action === 'together') rememberWalk(companion);
+      if (action === 'stroll' && companion.rainBit === 4) {
+        const n = companion.npc;
+        addMem(getMem(n), '우산을 같이 썼던 길에서 다시 나란히 걸었다.', Date.now(), .8,
+          ...toLL(companion.x,companion.z), ['p','stroll']);
+        saveMem(n);
+      }
       const promise = action && social.journal.recall(companion.npc.uuid)?.promise;
       if (action && !(promise?.style === 'quiet' && promise.place === curGu) &&
           (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
-        companion.gl = action === 'stroll' ? '그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.' :
+        companion.gl = action === 'stroll' && companion.rainBit === OTHER_STREET ? '이젠 옆에서 걷는 소리만 들어도 알겠어요.' :
+          action === 'stroll' ? '그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.' :
           action === 'wait' ? '잠깐만 기다려 주세요. 같이 가요.' :
           action === 'invite' ? '우산 같이 써요. 옆으로 오세요.' :
           umbrella.waited ? '기다려 줘서 고마워요. 어깨 젖지 않게 이쪽으로 와요.' : '빗소리 들으며 걸으니 좋네요.';
@@ -1475,7 +1483,15 @@ export function createNpcManager(
       }
       // A competing line must not consume a neighbour's first recollection.
       if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl) {
-        if (clearWalk && bubA.rainBit === 4 && !(bubA.rainHeard & 4)) bubA.strollUntil = simT + 6;
+        const bit = bubA.rainBit;
+        if (clearWalk && (bit === 4 || bit === OTHER_STREET) && !(bubA.rainHeard & bit)) {
+          bubA.strollUntil = simT + 6;
+          const record = saved[bubA.npc.uuid];
+          if (bit === OTHER_STREET && record) {
+            record.strollSeen = Date.now();
+            svJ(memKey,saved);
+          }
+        }
         bubA.rainHeard |= bubA.rainBit;
       }
       if (!bubA.hl && bubU !== bubA.npc.uuid) { bubU = bubA.npc.uuid; bubCd = 25; }
