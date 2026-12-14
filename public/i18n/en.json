@@ -11728,5 +11728,9 @@
 "야구 끝나는 시간엔 구장 앞 택시 잡기 진짜 힘들어": "Getting a taxi outside the ballpark when the game ends is really hard",
 "주말엔 축구 보러 경기장 간다": "Going to the stadium to watch football this weekend",
 "오늘 축구 직관, 응원가 벌써 귀에 맴돔": "Watching the football match live today, the chants are already stuck in my head",
-"경기 끝나고 경기장 앞 버스 정류장 줄이 끝이 없네": "After the match the line at the bus stop outside the stadium never ends"
+"경기 끝나고 경기장 앞 버스 정류장 줄이 끝이 없네": "After the match the line at the bus stop outside the stadium never ends",
+"{m} 프로농구 경기": "Pro basketball game at {m}",
+"오늘 {h}에 {m}에서 프로농구 경기가 열립니다. 경기 앞뒤로 체육관 둘레 길과 정류장이 붐빕니다.": "A pro basketball game tips off at {m} today at {h}. Streets and bus stops around the arena get crowded before and after the game.",
+"{m} 프로배구 경기": "Pro volleyball match at {m}",
+"오늘 {h}에 {m}에서 프로배구 경기가 열립니다. 경기 앞뒤로 체육관 둘레 길과 정류장이 붐빕니다.": "A pro volleyball match starts at {m} today at {h}. Streets and bus stops around the arena get crowded before and after the match."
 }
