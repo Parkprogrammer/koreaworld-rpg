@@ -114,7 +114,7 @@ export function climWind(t = Date.now(), h = null, wet = false, daily = false) {
   const f = (1.025 + .375 * Math.cos((h - 14.5) / 24 * 2 * Math.PI)) * (daily ? windDay(t) : 1);
   return { s: Math.round(WIND_MS[m] * f * (wet ? 1.3 : 1) * 10) / 10, d: WIND_DIR[m] };
 }
-// 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 0.5 cm 쌓이고(약한 눈, 추정),
+// 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 그날 평년 비 세기(climRainMm, 물 1 mm = 눈 1 cm, 추정)만큼 쌓이고,
 //   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
 let csK = '', csV = null;
 export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = RAIN_DAYS) {
@@ -122,7 +122,7 @@ export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = R
   let cm = 0, dryH = null;
   for (let i = 71; i >= 0; i--) {
     const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T, DAYS);
-    if (m === 'snow') cm += .5; else if (T > 0) cm = Math.max(0, cm - .1 * T);
+    if (m === 'snow') cm += climRainMm(tt); else if (T > 0) cm = Math.max(0, cm - .1 * T);
     if (m === 'rain') dryH = 0; else if (dryH != null) dryH++;
   }
   csK = ck; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
@@ -385,7 +385,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     elapsed += dt;
     if (mode === 'rain' && autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
-    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; liveData.precipMm = mode === 'rain' ? climRainMm() : null; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; liveData.precipMm = mode === 'rain' ? climRainMm() : null; liveData.snowCm = mode === 'snow' ? climRainMm() : null; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
@@ -450,7 +450,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       lPA.needsUpdate = lCA.needsUpdate = true;
       lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && (autoMode !== null && mode === autoMode || climOn) ? rainK(liveData.precipMm) : 1)));
     } else if (mode === 'snow') {
-      snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode ? snowK(liveData.snowCm) : 1)));
+      snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode || climOn ? snowK(liveData.snowCm) : 1)));
       snowMat.opacity = todId === 'night' ? .52 : .88;
       getWindVector(cx, cy + 15, cz, _cw);
       for (let i = 0; i < N; i++) {
