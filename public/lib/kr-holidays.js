@@ -167,6 +167,16 @@ export function suneungNow(t = Date.now()) {
 }
 // 수업이 있는 날: 쉬는 날이 아니고 방학도 아님
 export const isSchoolDay = (t = Date.now(), uni = false) => !isRestDay(t) && !isSchoolBreak(t, uni);
+// 초중고 졸업식, 입학식 날 (추정): 졸업식은 겨울방학(BREAKS.school 둘째 칸) 시작 앞 마지막 이틀 수업일(요즘 많은 학교가 1월 초 학년말에 졸업식),
+//   입학식은 3월 2일부터 첫 수업일. 'grad' | 'entr' | null. __game.ceremony('grad'/'entr'/null)가 있으면 그것, 요일을 정해 둔 점검에서는 null
+const schoolDay = t => { const w = kstDate(t).wd; return w > 0 && w < 6 && !holidayOf(t); };
+export function schoolCeremony(t = Date.now(), g = globalThis.__game) {
+  if (g && 'ceremony' in g) return g.ceremony; if (Number.isInteger(g?.weekday)) return null;
+  const k = kstDate(t), d0 = Date.UTC(k.y, k.m - 1, k.d, 3), bs = BREAKS.school[1][0], ws = Date.UTC(k.y, +bs.slice(0, 2) - 1, +bs.slice(2), 3);
+  let n = 0; for (let x = ws - DAY; n < 2 && x > ws - 10 * DAY; x -= DAY) if (schoolDay(x)) { n++; if (x === d0) return 'grad'; }
+  for (let x = Date.UTC(k.y, 2, 2, 3); x < Date.UTC(k.y, 2, 10, 3); x += DAY) if (schoolDay(x)) return x === d0 ? 'entr' : null;
+  return null;
+}
 // 그해 day-of-year(0 = 1월 1일, 게임 시민 시뮬레이션의 day) -> 그날 정오 KST ms
 export const dayOfYearMs = (doy, y = kstDate().y) => Date.UTC(y, 0, 1 + doy, 3);
 // 지금 방학인가: __game.schoolBreak(true/false)가 있으면 그것, __game.weekday로 요일을 정해 둔 점검에서는 방학 아님

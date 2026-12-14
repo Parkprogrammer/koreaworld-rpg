@@ -115,6 +115,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     { const pr = PL.sc.filter(r => !r[2]).slice(0, 40).flatMap(r => pl.ex(toX(r[1]), toZ(r[0]), 14, true, false)).filter(x => x.i.startsWith('pk:'));
       assert.ok(pr.length > 6, 'pickup in rain too: ' + pr.length);
       const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), schoolBreak: true }; assert.ok(!pk(14).length, 'no pickup in school vacation'); globalThis.__game = W0; }
+    { const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), ceremony: 'grad' }; const c = pk(10.5); globalThis.__game = W0; assert.ok(c.length > p14.length, 'graduation families at school gates: ' + c.length + ' vs ' + p14.length); assert.ok(!pk(10.5).length, 'none without ceremony'); }
     assert.ok(p15.filter(x => x.a === AR[5] || x.a === AR[6]).length > p14.filter(x => x.a === AR[5] || x.a === AR[6]).length && p15.some(x => x.wv), 'more kids join parents later, some wave');
   }
   {

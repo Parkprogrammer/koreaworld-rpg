@@ -1,6 +1,6 @@
 import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
-import { breakNow, lunarEve, lunarPhase } from '../lib/kr-holidays.js';
+import { breakNow, lunarEve, lunarPhase, schoolCeremony } from '../lib/kr-holidays.js';
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
 //   ar : 새로 나오는 군중의 모습 (학교 앞 아이, 학생 / 역 앞 직장인 / 공원 어르신), 확률은 places.json k
@@ -214,10 +214,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 하교 마중: 평일 초등학교 하교 시간(K.pick), 학교에서 가장 가까운 보도에 보호자 3~7명이 학교 쪽을 보고 기다린다.
       // 시간이 지나면 아이가 하나둘 나와 보호자 옆에서 손을 흔든다. 보호자는 엄마, 아빠, 조부모, 일하다 온 사람
       // 방학(lib/kr-holidays.js breakNow, 학교 달력 추정)에는 하교가 없다. 비 오는 날은 오히려 마중 나오는 보호자가 많아 비에도 그대로 둔다(우산은 npc 우산 규칙)
-      if (!we && !breakNow() && inW(h, [K.pick])) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [sx, sz, t] of grid.get(floor(px / G + i) + ',' + floor(pz / G + j)) || []) {
+      // 졸업식, 입학식 날(lib/kr-holidays.js schoolCeremony, 추정) 10~12시 반: 학교 셋 중 넷에 가까이 가족 6~11명이 모이고 아이가 많이 나와 있다 (같은 자리 규칙)
+      const cer = !we && h >= 10 && h < 12.5 && schoolCeremony();
+      if (cer || (!we && !breakNow() && inW(h, [K.pick]))) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [sx, sz, t] of grid.get(floor(px / G + i) + ',' + floor(pz / G + j)) || []) {
         if (t || hypot(sx - px, sz - pz) > K.pickR) continue;
-        const id = 'pk:' + (sx | 0) + ',' + (sz | 0), q = hs(id), g = gate(sx, sz); if (!g || q % 5 > 2) continue;
-        const n = 3 + q % 5, fy = atan2(sx - g[0], sz - g[1]), used = [], free = (x, z) => ok(x, z) && used.every(([a, b]) => hypot(a - x, b - z) > .75) && used.push([x, z]), fr = (h - K.pick[0]) / (K.pick[1] - K.pick[0]);
+        const id = 'pk:' + (sx | 0) + ',' + (sz | 0), q = hs(id), g = gate(sx, sz); if (!g || q % 5 > (cer ? 3 : 2)) continue;
+        const n = cer ? 6 + q % 6 : 3 + q % 5, fy = atan2(sx - g[0], sz - g[1]), used = [], free = (x, z) => ok(x, z) && used.every(([a, b]) => hypot(a - x, b - z) > .75) && used.push([x, z]), fr = cer ? .6 : (h - K.pick[0]) / (K.pick[1] - K.pick[0]);
         for (let k = 0; k < n; k++) {
           // 보도 폭이 좁으니 기본 자리(학교 반대편 반원)가 보도가 아니면 옆, 뒤, 가까운 자리를 차례로 본다
           const u = hs(id + k), a0 = fy + PI + (k / max(1, n - 1) - .5) * 1.9, r0 = 1.6 + (u % 7) * .2;

@@ -103,3 +103,6 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
   assert.equal(I.SUMMER_EXTRA, 1.11);
   console.log('[PASS] summer peak');
 }
+{ const { schoolCeremony } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  assert.equal(schoolCeremony(at('2027-01-04'), {}), 'grad'); assert.equal(schoolCeremony(at('2027-03-02'), {}), 'entr'); assert.equal(schoolCeremony(at('2026-03-03'), {}), 'entr', '3/2 substitute holiday in 2026');
+  assert.equal(schoolCeremony(at('2026-03-02'), {}), null); assert.equal(schoolCeremony(at('2027-03-02'), { weekday: 2 }), null); assert.equal(schoolCeremony(at('2027-05-02'), { ceremony: 'grad' }), 'grad'); console.log('school ceremony ok'); }
