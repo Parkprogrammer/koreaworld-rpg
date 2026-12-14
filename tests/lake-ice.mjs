@@ -14,3 +14,6 @@ const SH = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json
 for (const k of ['uniform float uWave,uIce;', 'float ic=uIce>0.', 'uWave*(1.-ic)', 'col=mix(col,iC,ic);float fg=']) assert.ok(f.includes(k), '셰이더 치환 ' + k);
 assert.match(readFileSync(new URL('../src/streamer.js', import.meta.url), 'utf8'), /uIce: SWAY_U\.uIce/);
 console.log('lake-ice OK', { se1, ch1, bs1 });
+// 휴대폰 날씨: 얼음 0.3 넘으면 얼음 위 올라가지 말라는 줄
+{ const ph = readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
+  assert.match(ph, /w\.lakeIce >= \.3 && T\.lakeIce \? note\(T\.lakeIce\)/); assert.ok(J.t.lakeIce); }

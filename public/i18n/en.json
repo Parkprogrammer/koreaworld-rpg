@@ -11578,8 +11578,8 @@
 "🪐 지금 뜬 행성:": "🪐 Planets up now:",
 "🌌 구름에 가려 별이 안 보임": "🌌 Clouds hide the stars",
 "🏔 이맘때 산은 해발 {m} m 위로 눈 (평년 기온 추정)": "🏔 This time of year, mountains are snowy above {m} m (estimate from normal temperatures)",
-"🥬 이 동네 김장 적기는 평년 {md} 무렵부터 (평년 기온 추정)": "🥬 Kimchi-making season here usually starts around {md} (estimate from normal temperatures)",
-"🥬 지금이 이 동네 김장 적기 ({md}부터, 평년 기온 추정)": "🥬 It is kimchi-making season here now (from {md}, estimate from normal temperatures)",
+"🥬 이 동네 김장 적기는 평년 {m}월 {d}일 무렵부터 (평년 기온 추정)": "🥬 Kimchi-making season here usually starts around {m}/{d} (estimate from normal temperatures)",
+"🥬 지금이 이 동네 김장 적기 ({m}월 {d}일부터, 평년 기온 추정)": "🥬 It is kimchi-making season here now (from {m}/{d}, estimate from normal temperatures)",
 "{s} 김장 적기 시작": "Kimchi-making season starts in {s}",
 "오늘부터 {s}는 평년 김장 적기입니다. 하루 평균 기온이 4도 아래로 내려가는 무렵이라 배추 절이기 좋아요. 시장과 마트에 절임배추, 고춧가루 손님이 늘어요(평년 기온 추정).": "From today {s} is in its usual kimchi-making season. The daily mean temperature drops below about 4 degrees, good for salting cabbage. Markets and marts see more shoppers for salted cabbage and chili powder (estimate from normal temperatures).",
 "주말에 부모님 댁 가서 배추 절이기로 했다": "Going to my parents' place this weekend to salt the cabbages",
@@ -11588,5 +11588,6 @@
 "마트에 배추랑 무가 산처럼 쌓여 있다": "Cabbages and radishes are piled up like mountains at the mart",
 "📅 평년 주간 (추정)": "📅 Normal week (estimate)",
 "실시간 예보 대신 그 자리 평년값(기상청 1991~2020 관측소 평년을 위치와 높이로 섞음)으로 어림했어요. 비 올 확률은 그 달 강수일수 비율이고, 자외선은 맑은 날 낮 최고 추정이에요.": "Live forecast unavailable, so this is estimated from climate normals here (KMA 1991-2020 station normals blended by position and altitude). Rain chance is the share of rainy days in the month, and UV is an estimated clear-sky midday peak.",
-"(맑은 날)": "(clear sky)"
+"(맑은 날)": "(clear sky)",
+"🧊 이 동네 호수, 저수지가 얼기 시작할 무렵이에요. 얼음 위에는 올라가지 마세요 (평년 기온 추정)": "🧊 Lakes and reservoirs around here are starting to freeze. Do not step onto the ice (estimate from normal temperatures)"
 }
