@@ -61,6 +61,11 @@ export const moveDay = (t = Date.now()) => {
   const k = new Date(t + 9 * 36e5), wd = k.getUTCDay(), last = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth() + 1, 0)).getUTCDate();
   return (mvV = Math.min(1, (sonEomneun(t) ? MOVE_DAY.son : 0) + (wd === 6 ? MOVE_DAY.sat : wd === 0 ? MOVE_DAY.sun : 0) + (k.getUTCDate() > last - 3 ? MOVE_DAY.end : 0)));
 };
+// 항만 밖 고속도로 화물: 컨테이너 트레일러('port' 차)는 항만 근처가 아니면 지방 고속도로(c 0)만 달리는 장거리 화물차가 된다. 고속도로 차종은
+//   승용차뿐이라 화물이 거의 없었다(전국 차종 구성 화물 25 %, 국토교통부 도로교통량 통계 2025). 낮(6~22시)은 모두, 밤과 쉬는 날은 칸 셋 중 하나만
+//   (추정: 고속도로 화물차 시간대 자료 없음), 명절 당일은 쉼. HAUL_PORT_R m 안이면 항만 왕복(portTrip)을 그대로.
+export const HAUL_PORT_R = 5000;
+export const haulOn = (h, slot = 0) => lunarPhase() !== 2 && (h >= 6 && h < 22 && !restDay() || slot % 3 === 0);
 export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만
@@ -122,7 +127,7 @@ export function createFreight({ assetUrl, origin: O, region }) {
   //   its target it turns round.
   const ahead = (p, x, z, hx, hz) => (p[0] - x) * hx + (p[1] - z) * hz > 0;
   const portTrip = (ag, x, z, hx = 0, hz = 0) => {
-    if (!TERM.length || !ICS.length) return null;
+    if (!TERM.length || !ICS.length || !inPort(x, z, HAUL_PORT_R)) return ag.pT = null;
     let t = ag.pT;
     if (t && (t[0] - x) ** 2 + (t[1] - z) ** 2 > 2.5e5) return t;
     const n = ag.pN = (ag.pN || 0) + 1, hd = !t && (hx || hz), t0 = nearestK(TERM, x, z, 1)[0];
@@ -155,9 +160,9 @@ export function createFreight({ assetUrl, origin: O, region }) {
     },
     // 이 구역 차종이 지금 플레이어 근처에서 달릴 수 있는가. 항만은 24시간, 레미콘은 공사 시간(7~19시, 소음 규제에 따른 추정)에만
     // 'meal': 칸(slot)마다 고정 순번이 (시간 무게 x 주변 음식 간판 수/300)보다 작은 오토바이만
-    on(z, x, y, h = 12, slot = 0) { return z === 'port' ? inPort(x, y) && lunarPhase() !== 2 && (h >= 6 && h < 20 || slot % 3 === 0) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? !dlvStop() && (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : true; },
+    on(z, x, y, h = 12, slot = 0) { return z === 'port' ? (inPort(x, y) ? lunarPhase() !== 2 && (h >= 6 && h < 20 || slot % 3 === 0) : haulOn(h, slot)) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? !dlvStop() && (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : true; },
     // 이 간선에서 나타날 수 있는가
-    edgeOk(z, e) { return !!e.kr && (z === 'port' ? e.c <= 2 && inPort(e.mx, e.mz, 1000) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : true); },
+    edgeOk(z, e) { return !!e.kr && (z === 'port' ? (inPort(e.mx, e.mz, 1000) ? e.c <= 2 : !e.c) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : true); },
     inPort, nearSite, nearHub, foodNear, mealW, portTrip, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, moveAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
   };
 }

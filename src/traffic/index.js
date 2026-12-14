@@ -2040,7 +2040,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (vanEve > 0 && (ag.kind === 'kcar_box' || ag.kind === 'truck') && c.kr) { if (c.c >= 3 && FX?.nearHome?.(c.mx, c.mz, 150)) sc += 2 * vanEve; else if (c.c <= 2 && cur.kr && cur.c >= 3 && FX?.nearHome?.(cur.mx, cur.mz, 150)) sc -= vanEve; }
       // [BLDG-A] V51 container truck: keeps to regional c 0..2 roads and takes the edge heading most towards its trip target
       if (ag.fz === 'port') {
-        sc += c.kr && c.c <= 2 ? 1 : -4;
+        sc += c.kr && c.c <= (pT ? 2 : 0) ? 1 : -4; /* 항만 밖은 고속도로 화물(freight.js haulOn) */
         if (pT) { const k = c.pts.length, hx = c.pts[k - 2] - c.pts[0], hz = c.pts[k - 1] - c.pts[1], tx = pT[0] - c.pts[0], tz = pT[1] - c.pts[1]; sc += 1.5 * (hx * tx + hz * tz) / ((Mhypot(hx, hz) || 1) * (Mhypot(tx, tz) || 1)); }
       }
       if (ag.pursuit) {
@@ -3146,7 +3146,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           // [BLDG-B] an agent whose spawn found no edge (e.g. a regional express coach far from any expressway) waits 1 s before the next
           // try: it retried every frame, each try a spawn edge search, and used up the frame's respawn budget (perf guard 1212)
           if (!ag.active && ag.spT > simTime) continue;
-          if (respawnBudget-- > 0) { spawnAgent(ag, px, pz, i + 1 + Mfloor(simTime), ag.pursuit ? PURSUIT_R : undefined); if (!ag.active) ag.spT = simTime + 1; }
+          if (respawnBudget-- > 0) { spawnAgent(ag, px, pz, i + 1 + Mfloor(simTime), ag.pursuit ? PURSUIT_R : undefined); if (!ag.active) ag.spT = simTime + (ag.fz ? 6 : 1); }
           else if (ag.active) { dropHail(ag); ag.active = false; ag.edge = null; writeInstanceMatrix(ag); }
           continue;
         }
@@ -3174,7 +3174,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           // [BLDG-A] V42 a downtown tow truck or enforcement car about to leave the downtown streets (a c0/c1 road, or 400 m from a restaurant hub) starts again downtown when out of view
           if (ag.fz === 'down' && (next.c < 2 || !FX?.nearHub(next.mx, next.mz, 400)) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); continue; }
           // [BLDG-A] V51 a container truck about to leave the regional c 0..2 roads of the port corridors starts again in them when out of view
-          if (ag.fz === 'port' && (!next.kr || next.c > 2 || !FX?.inPort(next.mx, next.mz, 1000)) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); continue; }
+          if (ag.fz === 'port' && !FX?.edgeOk('port', next) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); continue; }
           if (ag.turn && !ag.pursuit && !ag.sr && next.v !== e.u && laneCount(e) > 1) tlS[0]++, tlS[1] += !laneFits(e, ag.turn, ag.lane, laneCount(e));
           if (ag.hl?.a) ag.hl.s -= e.L;
           m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; if (ag.cv) ag.cv[7] = 1;
