@@ -37,3 +37,12 @@ for (const [y, m, kind] of [[2027, 7, 'heat'], [2027, 8, 'heat'], [2027, 7, 'rai
 // 한여름 남부 폭염 특보 날이 아주 드물지도, 매일도 아님 (대구 폭염일수 평년 한 해 약 25일, 추정 범위 넓게)
 assert.ok(heat > 0 && heat < days * .8, `heat ${heat}/${days}`);
 console.log(`news clim warn OK (heat ${heat}/${days}, rain ${rainN}, snow ${snowN}, cold ${coldN})`);
+// 태풍: 평년 모형(climTyphoon)이 정함. 2028년 첫 태풍(6월) 무렵 제주에 특보, 서울에는 없고, 태풍 없는 날은 없음
+{ const { typhoons } = await import('../public/app-ext/weather.js'), e = typhoons(2028)[0], d0 = new Date(e.t0 + 9 * 36e5);
+  assert.equal(climWarn('typhoon', { ty: .4 }), true); assert.equal(climWarn('typhoon', { ty: .1 }), false);
+  const tyOn = t => dayEvents(t, J, PU, MK, undefined, KR).filter(x => x.k === 'wx' && x.wk === 'typhoon');
+  const near = [0, 1].flatMap(i => tyOn(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate() + i, 3)));
+  assert.ok(near.some(x => x.sd === '제주'), 'Jeju warned: ' + near.map(x => x.sd)); assert.ok(!near.some(x => x.sd === '서울'));
+  assert.equal(tyOn(Date.parse('2028-06-01T12:00+09:00')).length, 0, 'no typhoon, no warning');
+  const wk = W.climWeek(Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth(), d0.getUTCDate(), 3), 2, 33.5, 126.53, NaN); assert.ok(wk.some(d => d.ty >= .3 && d.wet), 'climWeek carries the typhoon');
+  console.log('typhoon warn OK', near.map(x => x.sd).join(' ')); }

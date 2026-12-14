@@ -155,7 +155,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
 // 서울 밖 전국: 지역 축제, 오일장(실제 장날 끝자리), 명절,주말 고속도로 정체, 대도시 출퇴근 정체, 시도별 계절 특보
 // 놀이용 지역 특보를 평년 날씨 모형(app-ext/weather.js climWeek, 그 시도 대표 좌표의 그날)으로: 폭염 최고 33도(체감 대신 기온, 추정),
 // 한파 최저 -12도, 비 시간당 8 mm(모형 세기는 몇 시간 평균이라 15 mm 봉우리가 드묾, 추정), 눈은 하루 5 cm 이상(대설주의보 기준, 관측소 눈 깊이 배율 곱한 모형 cm). 모형에 없는 것(태풍, 황사, 산불)은 null이라 예전 확률 그대로
-export const climWarn = (k, d) => !d ? null : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && (d.cm ?? d.mm * 5) >= 5 : null;
+export const TY_WARN = .3; /* 평년 모형 태풍 세기(0~1, app-ext/weather.js climTyphoon) 이 값부터 태풍 특보(추정) */
+export const climWarn = (k, d) => !d ? null : k === 'typhoon' ? (d.ty == null ? null : d.ty >= TY_WARN) : k === 'heat' ? d.hi >= 33 : k === 'cold' ? d.lo <= -12 : k === 'rain' ? d.wet && !d.snow && d.mm >= 8 : k === 'snow' ? d.snow && (d.cm ?? d.mm * 5) >= 5 : null;
 // 얼음 축제를 여는 지난 이레 평균 기온 문턱(도, 추정: 지난 이레가 영상이면 얼음이 녹아 사람 무게를 견디는 두께를 잃음)
 export const FEST_WET = .5, FOOT_WET = .8; /* 비 오는 날 바깥 축제, 프로축구 인파 몫(추정) */
 export const ICE_FEST_C = 0; /* 모형에서 1월 축제 날의 약 9%가 미뤄짐 */
@@ -215,12 +216,13 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   // 특보: 규칙마다 달과 시도가 맞으면 확률. 태풍은 그날 한 번 정해 목록 전체에 (서울은 실제 날씨 상태에서 따로)
   const CW = globalThis.__game?.weather?.climWeek;
   KR.wx.forEach(([k, e, ms, sds, pr, tn, tb, jam], ri) => {
-    if (!ms.includes(K.m)) return;
+    const tyM = k === 'typhoon' && CW; /* 평년 모형이 있으면 태풍은 모형이 정함(6~10월, 모든 시도, 남쪽부터) */
+    if (!tyM && !ms.includes(K.m)) return;
     const all = k === 'typhoon' && u01(K.key + ':ty') < pr;
-    for (const sd of sds) {
-      const c = KR.sido[sd], cd = CW && k !== 'typhoon' ? CW(at(12), 1, c[0], c[1], NaN)[0] : null, cw = climWarn(k, cd); /* 평년 모형 판정(있으면 확률 대신) */
+    for (const sd of tyM ? Object.keys(KR.sido) : sds) {
+      const c = KR.sido[sd], cd = CW ? CW(at(12), 1, c[0], c[1], NaN)[0] : null, cw = climWarn(k, cd); /* 평년 모형 판정(있으면 확률 대신) */
       if (sd === '서울' || !(cw ?? (all || (k !== 'typhoon' && u01(K.key + ':wx:' + ri + sd) < pr)))) continue;
-      const s0 = cw && cd.from != null ? min(23, floor(cd.from)) : k === 'heat' ? 11 : k === 'cold' ? 4 : 3 + floor(u01(K.key + 'ws' + ri + sd) * 10), dur = cw && cd.from != null ? max(2, cd.to - cd.from) : k === 'heat' ? 8 : k === 'cold' ? 7 : 6 + floor(u01(K.key + 'wd' + ri + sd) * 10);
+      const s0 = cw && k === 'typhoon' && cd.tyFrom != null ? cd.tyFrom : cw && cd.from != null ? min(23, floor(cd.from)) : k === 'heat' ? 11 : k === 'cold' ? 4 : 3 + floor(u01(K.key + 'ws' + ri + sd) * 10), dur = cw && k === 'typhoon' && cd.tyFrom != null ? max(2, cd.tyTo - cd.tyFrom) : cw && cd.from != null ? max(2, cd.to - cd.from) : k === 'heat' ? 8 : k === 'cold' ? 7 : 6 + floor(u01(K.key + 'wd' + ri + sd) * 10);
       add({ k: 'wx', id: 'kwx:' + k + sd + ':' + K.key, wk: k, e, n: fmt(tn, { s: sd }), b: fmt(tb, { s: sd }), s: at(s0), t: at(min(24, s0 + dur)), ...pt(c[0], c[1]), r: 45000, jam, city: k === 'heat' || k === 'dust' || k === 'cold' ? .8 : .7, p: k === 'typhoon' ? 3 : 2, sd, reg: 1 });
     }
   });
