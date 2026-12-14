@@ -11589,5 +11589,8 @@
 "📅 평년 주간 (추정)": "📅 Normal week (estimate)",
 "실시간 예보 대신 그 자리 평년값(기상청 1991~2020 관측소 평년을 위치와 높이로 섞음)으로 어림했어요. 비 올 확률은 그 달 강수일수 비율이고, 자외선은 맑은 날 낮 최고 추정이에요.": "Live forecast unavailable, so this is estimated from climate normals here (KMA 1991-2020 station normals blended by position and altitude). Rain chance is the share of rainy days in the month, and UV is an estimated clear-sky midday peak.",
 "(맑은 날)": "(clear sky)",
-"🧊 이 동네 호수, 저수지가 얼기 시작할 무렵이에요. 얼음 위에는 올라가지 마세요 (평년 기온 추정)": "🧊 Lakes and reservoirs around here are starting to freeze. Do not step onto the ice (estimate from normal temperatures)"
+"🧊 이 동네 호수, 저수지가 얼기 시작할 무렵이에요. 얼음 위에는 올라가지 마세요 (평년 기온 추정)": "🧊 Lakes and reservoirs around here are starting to freeze. Do not step onto the ice (estimate from normal temperatures)",
+"🌊 가까운 바다 수온 {t}°": "🌊 Nearby sea temperature {t}°",
+"🌊 가까운 바다 수온 {t}°, 물결 높이 {h} m": "🌊 Nearby sea temperature {t}°, waves {h} m",
+"Open-Meteo 바다 (수온, 파고 모형)": "Open-Meteo marine (sea temperature, wave height models)"
 }
