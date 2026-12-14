@@ -39,7 +39,10 @@ export function solarTerm(t = Date.now()) {
   return a === b ? null : TERMS[b % 24];
 }
 // 그 해 어떤 절기의 한국 날짜 'MMDD' (없으면 null)
+const TD = new Map();
 export function termDay(y, name) {
-  for (let ms = Date.UTC(y, 0, 1, 3); ms < Date.UTC(y + 1, 0, 1); ms += 864e5) if (solarTerm(ms) === name) { const d = new Date(ms + 9 * 36e5); return String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); }
-  return null;
+  const k = y + name; if (TD.has(k)) return TD.get(k);
+  let r = null;
+  for (let ms = Date.UTC(y, 0, 1, 3); ms < Date.UTC(y + 1, 0, 1); ms += 864e5) if (solarTerm(ms) === name) { const d = new Date(ms + 9 * 36e5); r = String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); break; }
+  TD.set(k, r); return r;
 }

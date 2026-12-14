@@ -4,6 +4,7 @@ import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf } from '../lib/age-fare.js';
 import { LUNAR } from '../lib/kr-holidays.js';
+import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
@@ -251,7 +252,9 @@ export async function createCityInteract(g) {
   const wxOk = name => { const w = J.wxItem?.[name]; return !Array.isArray(w) || w.includes(g.weather?.()?.mode); }; // 날씨 따라 내놓는 물건(J.wxItem): 비, 눈 오는 날 일회용 우산
   // 철 값은 [처음 달, 마지막 달], 날짜 ['MMDD', 'MMDD'] (크리스마스 케이크처럼 며칠만 파는 것), 또는 ['L', 앞 날, 뒤 날, 명절 번호]: 설날이나 추석(lib/kr-holidays.js LUNAR)에서 며칠 (명절 선물세트). 번호 0이면 설날만 (정월대보름은 설날 + 14일)
   const lunarNear = (t, a, b, i) => { const d = new Date(t + 9 * 36e5), y = d.getUTCFullYear(), now = Date.UTC(y, d.getUTCMonth(), d.getUTCDate()); return [y, y + 1].some(Y => (LUNAR[Y] || []).slice(i == null ? 0 : i, i == null ? 2 : i + 1).some(md => { const g = (now - Date.UTC(Y, +md.slice(0, 2) - 1, +md.slice(2))) / 864e5; return g >= a && g <= b; })); };
-  const inSeason = (name, t = Date.now()) => { const r = J.season?.[name]; if (!Array.isArray(r)) return true; if (r[0] === 'L') return lunarNear(t, r[1], r[2], r[3]); const d = new Date(t + 9 * 36e5), m = typeof r[0] === 'string' ? String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') : d.getUTCMonth() + 1; return r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]; };
+  // ['T', 절기, 앞 날, 뒤 날]: 그 해 절기(lib/sun-times.js termDay, 태양 황경) 날짜에서 며칠 (동지 팥죽)
+  const termNear = (t, n, a, b) => { const d = new Date(t + 9 * 36e5), y = d.getUTCFullYear(), md = termDay(y, n); if (!md) return false; const g = (Date.UTC(y, d.getUTCMonth(), d.getUTCDate()) - Date.UTC(y, +md.slice(0, 2) - 1, +md.slice(2))) / 864e5; return g >= a && g <= b; };
+  const inSeason = (name, t = Date.now()) => { const r = J.season?.[name]; if (!Array.isArray(r)) return true; if (r[0] === 'L') return lunarNear(t, r[1], r[2], r[3]); if (r[0] === 'T') return termNear(t, r[1], r[2], r[3]); const d = new Date(t + 9 * 36e5), m = typeof r[0] === 'string' ? String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0') : d.getUTCMonth() + 1; return r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1]; };
   // 요일 값(J.dayPrice: 이름 -> { wd|sat|rest: 값 }): 영화 관람권은 주중이 1,000원 싸다 (lib/shop-hours.js dayType, 없으면 menu 값). 시각 값(J.timePrice: 이름 -> [[시작, 끝, 값]]): 조조 할인
   // 문화가 있는 날(lib/shop-hours.js cultureDay, J.cultureDay 이름들): 그 수요일 17~21시 영화는 정한 값 (만 18세 이하는 청소년 값)
   const dayPrice = (name, n) => { const h = hourNow(), tp = J.timePrice?.[name]?.find(([a, b]) => h >= a && h < b), v = Math.min(J.dayPrice?.[name]?.[dayType()] ?? n, tp ? tp[2] : Infinity), c = J.cultureDay?.items?.includes(name) && cultureDay(hourNow()); return c ? Math.min(v, ageCat() && ageCat() !== 'elder' ? c.youth : c.adult) : v; };
