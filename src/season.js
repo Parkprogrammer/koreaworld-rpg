@@ -1,11 +1,14 @@
 // 활엽 가로수(느티, 은행, 버즘)의 철: 서울 기준 한국 시각 날짜로. 잎 나기 4/5~4/25 연두, 단풍 10/15~11/25 (11/5 무렵 가장 짙음),
 // 12/1~4/4 잎 없음. 위도(lat)를 주면 남쪽일수록 봄이 약 3일/도 이르고 단풍,낙엽이 늦어지는 평년 경향을 어림해 반영한다(추정). 소나무는 늘 푸르다.
 // 확인용: 주소에 ?season=spring|summer|autumn|bare
-export function treeSeason(now = Date.now(), lat = 37.5665) {
+// 높이(y, 해발 m)를 주면 높은 곳일수록 봄이 늦고 단풍, 낙엽이 이르다: 100 m에 약 3.3일(Hopkins 생물기후 법칙 400피트 4일, 추정), 50 m 기준, 2 km에서 멈춤
+export const ALT_DAYS = .033;
+const altS = y => Number.isFinite(y) ? (Math.min(2000, Math.max(50, y)) - 50) * ALT_DAYS : 0;
+export function treeSeason(now = Date.now(), lat = 37.5665, y = NaN) {
   const q = typeof location < 'u' ? new URLSearchParams(location.search).get('season') : null;
   if (q === 'spring' || q === 'blossom') return { k: 'spring', a: 0 }; if (q === 'summer') return { k: 'summer', a: 0 }; if (q === 'autumn') return { k: 'autumn', a: 1 }; if (q === 'bare') return { k: 'bare', a: 0 };
   const k = new Date(now + 9 * 36e5), d = Math.floor((k - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5) + 1; // 1월 1일 = 1
-  const s = Number.isFinite(lat) ? Math.max(-6, Math.min(14, Math.round((37.5665 - lat) * 3))) : 0;
+  const s = (Number.isFinite(lat) ? Math.max(-6, Math.min(14, Math.round((37.5665 - lat) * 3))) : 0) - Math.round(altS(y));
   if (d >= 335 + s || d < 95 - s) return { k: 'bare', a: 0 };
   if (d < 115 - s) return { k: 'spring', a: 0 };
   if (d < 288 + s) return { k: 'summer', a: 0 };
@@ -19,10 +22,10 @@ export const seasonTint = s => { const t = SEASON_TINT[s.k] || SEASON_TINT.summe
 // 서울 평년 개화 4월 8일 무렵(기상청 벚꽃 관측 평년 경향, 추정), 남쪽일수록 약 3일/도 이르게(treeSeason과 같은 어림).
 // 개화부터 4일에 걸쳐 피고 9일까지 만개, 14일이면 다 진다. 0~1. 확인용 ?season=blossom
 export const CHERRY_SHARE = 0.18, BLOOM_DOY = 98;
-export function cherryBloom(now = Date.now(), lat = 37.5665) {
+export function cherryBloom(now = Date.now(), lat = 37.5665, y = NaN) {
   const q = typeof location < 'u' ? new URLSearchParams(location.search).get('season') : null;
   if (q === 'blossom') return 1; if (q) return 0;
   const k = new Date(now + 9 * 36e5), d = (k - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5 + 1;
-  const s = Number.isFinite(lat) ? Math.max(-6, Math.min(14, (37.5665 - lat) * 3)) : 0, x = d - (BLOOM_DOY - s);
+  const s = (Number.isFinite(lat) ? Math.max(-6, Math.min(14, (37.5665 - lat) * 3)) : 0) - altS(y), x = d - (BLOOM_DOY - s);
   return x < 0 || x >= 14 ? 0 : x < 4 ? x / 4 : x < 9 ? 1 : (14 - x) / 5;
 }
