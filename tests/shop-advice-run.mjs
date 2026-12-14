@@ -214,5 +214,10 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const cin = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'cinema', name: 'OO시네마', cat: 5, icon: '🎬', inRoom: true };
   globalThis.__game.hour = 9; await ci.run(cin); assert.match(txt(), /11,000/, '조조');
   globalThis.__game.hour = 14; await ci.run(cin); assert.match(txt(), /14,000/, '주중'); assert.doesNotMatch(txt(), /11,000/); }
+// 술 마신 뒤 운전 경고(J.dui): 캔맥주를 사고 차를 몰면 2초 안에 한 번 알림
+{ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'ramen', name: 'OO라면', cat: 0, icon: '🍜', inRoom: true });
+  const row = all('ci-row').find(r => r.children[0]?.textContent === '캔맥주'); assert.ok(row, 'beer row: ' + all('ci-row').map(r => r.children[0]?.textContent).join('|'));
+  await row.onclick(); st.mode = 'drive'; await new Promise(r => setTimeout(r, 2300)); assert.ok(toasts.includes(J.t.duiWarn), 'drink-drive warning');
+  const n = toasts.filter(t => t === J.t.duiWarn).length; await new Promise(r => setTimeout(r, 2100)); assert.equal(toasts.filter(t => t === J.t.duiWarn).length, n, 'once'); st.mode = 'walk'; }
 console.log('shop-advice-run OK');
 process.exit(0);

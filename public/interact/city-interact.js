@@ -293,15 +293,20 @@ export async function createCityInteract(g) {
   // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
   const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
   const buy = (k, icon, id = '') => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() })).then(ok => {
-    if (ok) checkDone(name);
+    if (ok) { checkDone(name); drank(name); }
     if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
     return ok;
   })]);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   // 자리에서 주문: 장부(tab)에 적고, 홀 직원이 와서 받아 가고 조리 뒤 가져온다(직원이 없는 가게는 잠시 뒤). 음식이 오면 먹기 효과(생활 욕구)
+  // 술 마신 뒤 운전(도로교통법 44조, 혈중알코올농도 0.03 % 이상 운전 금지): 마신 뒤 J.dui.ms(실제 5분, 게임 약 3시간, 추정) 안에 차를 몰면 한 번 경고
+  let drankAt = 0, duiWarned = false;
+  const drank = name => { if (J.minor?.drinks?.includes(name)) { drankAt = Date.now(); duiWarned = false; } };
+  const duiCheck = () => { if (drankAt && !duiWarned && st.mode === 'drive' && Date.now() - drankAt < (J.dui?.ms ?? 3e5)) { duiWarned = true; g.toast(T.duiWarn); } };
+  setInterval(duiCheck, 2000)?.unref?.();
   function orderSeat(n, pr, c) {
     const r = inside; if (!r || !seatAt) return;
-    r.tab.push([n, pr]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
+    drank(n); r.tab.push([n, pr]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
     const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z, done = () => { if (inside === r) effect('eat', c.icon); };
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
   }
