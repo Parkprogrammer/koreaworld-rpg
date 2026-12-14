@@ -28,6 +28,9 @@ const HOURS = {
 };
 const WEEKEND = { FOOD: 1.1, TRADE: 1.2, HEALTH: .45, EDU: .7, ARTS: 1.35, PERS: 1.15, RE: .6 };
 const RAIN = { FOOD: .86, TRADE: .9, HEALTH: .95, EDU: 1, ARTS: 1.08, PERS: .9, RE: .85 };
+// 행사(news.js 소식의 경기, 축제) 가까이: 그 자리 행사 인파 배율 v(도시 전체 배율 빼고)의 (v - 1)에 업종 몫을 곱해 더함(음식, 편의점 같은 소매가 붐빔, 추정)
+export const EVENT_BUSY = { FOOD: .5, TRADE: .3, ARTS: .2 };
+export const eventBusy = (id, v) => Number.isFinite(v) && v > 1 && EVENT_BUSY[id] ? 1 + (v - 1) * EVENT_BUSY[id] : 1;
 const ICON = { FOOD: '🍜', TRADE: '🛍️', HEALTH: '💊', EDU: '📚', ARTS: '🎳', PERS: '💇', RE: '🏠', FIN: '🏦', PRO: '💼', CON: '🔨', BIZ: '🧹', ICT: '💻', TRANS: '🚚', MFG: '🏭', PUB: '🏛️', UTIL: '⚡' };
 
 export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, region: regionAt }) {
@@ -94,11 +97,11 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   const ready = () => (chunks instanceof Map ? chunks : (loadChunks(), null));
 
   const wx = () => { const m = G.weather?.mode || ''; return /rain|storm|snow/.test(m) ? 'rain' : ''; };
-  function busy(id, g) {
+  function busy(id, g, px, pz) {
     // 시각은 게임 시계(__game.clockH, 가게 문 여닫음, 시민과 같은 시계), 없으면 실제 KST. 쉬는 날은 __game.weekday 고정도 따름
     const k = kstNow(), gh = G.clockH?.(), h = gh >= 0 ? gh % 24 : k.h, rest = dayType() === 'rest', day = k.day, prof = HOURS[id] || HOURS.TRADE;
     const a = prof[Math.floor(h) % 24], b = prof[(Math.floor(h) + 1) % 24], x = a + (b - a) * (h % 1);
-    return x * (rest ? WEEKEND[id] || 1 : 1) * (wx() ? RAIN[id] || 1 : 1) * dayF(day, g, id);
+    return x * (rest ? WEEKEND[id] || 1 : 1) * (wx() ? RAIN[id] || 1 : 1) * dayF(day, g, id) * (Number.isFinite(px) ? eventBusy(id, G.news?.crowd?.(px, pz, 1)) : 1);
   }
   const guOf = (x, z) => { const d = guAt?.(x, z); return d && gIx.has(d.code) ? gIx.get(d.code) : -1; };
 
@@ -112,7 +115,7 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     const rev = e.u[s] * pull * demandIdx, Rt = B.ratio[s];
     const base = B.D0[i] / Math.max(1, B.O0[i] || 1);
     const fixed = base * (Rt.rent * st.Rcom[g] + Rt.labor * 0.5 * st.w[s]) * (B.O0[i] ? 1 : 0.5) - (C.policyAt(B, sv.tl, wk).smallBizSubsidy || 0) * 12;
-    const profit = rev * (1 - Rt.varRatio) - fixed, bz = HOURS[id] ? busy(id, g) : null;
+    const profit = rev * (1 - Rt.varRatio) - fixed, bz = HOURS[id] ? busy(id, g, c.x, c.z) : null;
     return { sector: id, sectorName: B.short[s], icon: ICON[id], gu: B.guNames[g], revMonth: rev / 12, profitMonth: profit / 12, margin: profit / Math.max(1, rev), vsAvg: (pull - 1) * 100, busy: bz, busyLabel: bz == null ? '' : bz < 0.25 ? '한산' : bz < 0.6 ? '보통' : bz < 0.9 ? '붐빔' : '아주 붐빔', est: true };
   }
   const shopLine = c => { const a = shop(c); if (!a) return ''; return `${a.busyLabel ? '지금 ' + a.busyLabel + ', ' : ''}월 매출 추정 ${man(a.revMonth)}`; };

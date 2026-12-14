@@ -44,3 +44,8 @@ console.log(`metro events OK: up ${base} -> ${ev} in 5 min at an event`);
   assert.equal(eventMul('chicken', J.crowd, 2.6), 1.6); assert.equal(eventMul('chicken', J.crowd, 1.4), 1.2); assert.equal(eventMul('bank', J.crowd, 3), 1); assert.equal(eventMul('pub', J.crowd, undefined), 1); assert.equal(eventMul('pub', J.crowd, .8), 1);
   assert.match(fs.readFileSync(W + 'public/interact/city-interact.js', 'utf8'), /\* eventMul\(J\.crowd\?\.event\?\.\[c\.sk\] \? c\.sk : kind, J\.crowd, \(window\.__game \|\| g\)\.news\?\.crowd\?\.\(ent\.x, ent\.z, 1\)\)/);
   for (const k of Object.keys(J.crowd.event)) if (k !== 'note') assert.ok(J.rooms[k] || Object.values(J.rooms).includes(k), 'enterable kind ' + k); console.log('event shops OK'); }
+// 7) 경제 앱 가게 붐빔(economy.js busy): 행사 가까이 음식, 소매가 더 붐빔(그 가게 자리의 소식 배율)
+{ const src = fs.readFileSync(W + 'public/economy/economy.js', 'utf8');
+  const EB = Function(src.match(/export const EVENT_BUSY = [^\n]+/)[0].replace('export ', '') + '\n' + src.match(/export const eventBusy = [^\n]+/)[0].replace('export ', '') + '\nreturn eventBusy;')();
+  assert.equal(EB('FOOD', 2.6), 1.8); assert.equal(EB('HEALTH', 2.6), 1); assert.equal(EB('FOOD', undefined), 1); assert.equal(EB('FOOD', .8), 1);
+  assert.match(src, /busy\(id, g, c\.x, c\.z\)/); assert.match(src, /eventBusy\(id, G\.news\?\.crowd\?\.\(px, pz, 1\)\)/); console.log('event busy OK'); }
