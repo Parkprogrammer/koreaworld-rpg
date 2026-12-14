@@ -202,5 +202,12 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   wxNow = { mode: 'clear', feelsC: -14 }; await (await civicRows()).find(r => r.children[0].textContent === J.t.civicColdAsk).onclick(); assert.equal(toasts.at(-1), J.t.civicCold);
   wxNow = { mode: 'clear' };
 }
+// 독감 유행주의보 기간(J.flu)에는 병원 카드에 안내 줄, 기간 밖에는 없음
+{
+  const realNow = Date.now, rowsOf = async () => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'hosp', name: 'OO내과의원', cat: 2, icon: '🏥', inRoom: true }); return all('ci-row'); };
+  Date.now = () => Date.UTC(2026, 11, 15, 3); await (await rowsOf()).find(r => r.children[0].textContent === J.t.fluAsk).onclick(); assert.equal(toasts.at(-1), J.t.fluTip);
+  Date.now = () => Date.UTC(2026, 7, 19, 3); assert.ok(!(await rowsOf()).some(r => r.children[0].textContent === J.t.fluAsk), '발령 전');
+  Date.now = realNow;
+}
 console.log('shop-advice-run OK');
 process.exit(0);

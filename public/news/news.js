@@ -100,6 +100,10 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   for (const e of out) if (!(e.k === 'hol' && e.city && e.x == null)) e.sd ||= '서울';
   // 문화가 있는 날(전국, lib/shop-hours.js cultureDay): 그 수요일 저녁 영화 할인 (시도 없음 = 전국 소식). 요일 고정 점검에서는 없음
   { const c = T.cult && cultureDay(18, K.t0 + 12 * H); if (c) add({ k: 'cult', e: T.cult[0], n: T.cult[1], b: fmt(T.cult[2], { a: c.adult.toLocaleString(), y: c.youth.toLocaleString() }), s: at(12), t: at(21), p: 2 }); }
+  // 미세먼지 계절관리제(12~3월 평일, J.dustSeason): 5등급 차 운행 제한 시도마다 한 건 (그 시도에 있을 때만 보임)
+  { const S = J.dustSeason; if (S && T.dseason && (K.m >= 12 || K.m <= 3) && !isRestDay(K.t0 + 12 * H)) for (const sd of S.sd) add({ k: 'dseason', e: T.dseason[0], n: T.dseason[1], b: fmt(T.dseason[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
+  // 인플루엔자 유행주의보 기간(J.flu)의 월요일: 전국 소식 한 건
+  { const F = J.flu, ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'); if (F && T.flu && K.dow === 1 && ds >= F.from && ds <= F.until) add({ k: 'flu', e: T.flu[0], n: T.flu[1], b: fmt(T.flu[2], { d: F.from }), s: at(8), t: at(20), p: 1 }); }
   if (KR) koreaDay(K, at, add, pt, KR, hOff, hNm, off);
   return out.sort((a, b) => a.s - b.s);
 }
