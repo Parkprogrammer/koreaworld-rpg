@@ -17,6 +17,8 @@ assert.equal(farmWork(7, 'clear', 14, 32), FARM_MONTH[6]); assert.equal(farmWork
 const ph = Array.from({ length: 97 }, (_, i) => i);
 for (const f of [0.15, 0.5, 0.8]) { const k = ph.filter(p => farmPick(p) < f).length / 97; assert.ok(Math.abs(k - f) < 0.06, `${f}: ${k}`); }
 const src = fs.readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', import.meta.url), 'utf8');
-assert.match(src, /fw = farmWork\(g\?\.month \?\? kstMonth\(\), g\?\.weather\?\.mode, g\?\.clockH\?\.\(\) \?\? g\?\.hour, g\?\.weather\?\.liveOn \? g\.weather\.feelsC \?\? g\.weather\.liveData\?\.tempC : NaN\)/);
+assert.match(src, /fw = farmWork\(g\?\.month \?\? kstMonth\(\), g\?\.weather\?\.mode, g\?\.clockH\?\.\(\) \?\? g\?\.hour, g\?\.weather\?\.liveOn \? g\.weather\.feelsC \?\? g\.weather\.liveData\?\.tempC : NaN, normMean\(g\)\)/);
+{ const { farmWork } = await import('../public/traffic-ext/farm-vehicles.js');
+  assert.ok(Math.abs(farmWork(1, 'clear', 10, NaN, 6.1) - .4575) < 1e-9, '제주 1월'); assert.equal(farmWork(1, 'clear', 10, NaN, -2), .15, '서울 1월'); assert.equal(farmWork(5, 'clear', 10, NaN, 20), 1, '5월은 표 그대로'); assert.equal(farmWork(1, 'snow', 10, NaN, 6), 0); }
 assert.match(src, /if \(farmPick\(r\.ph\) >= fw\) continue;/);
 console.log('[PASS] farm season: tractors by month and weather');
