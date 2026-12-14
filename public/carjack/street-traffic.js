@@ -13,6 +13,7 @@ export function createStreetTraffic() {
   let sepEdges = null, uDone = 0, uTry = 0, uSeen = 0;
   // 도로 등급별 자유 속도(m/s): 도시고속도로(강변북로,올림픽대로 등) 80, 간선 70, 주간선 55, 보조 47, 이면 36 km/h 정도(추정).
   const FREE = [22, 19, 15.5, 13, 10];
+  const HEAVY = new Set(['truck', 'container', 'mixer', 'dump', 'tow', 'crane', 'excav', 'garbage', 'sweeper']), HEAVY_V = 80 / 3.6;
   // 도로별 제한속도(data/speed-limits.json, scripts/build-speed-limits.mjs): OSM maxspeed(Overture)가 있는 도로는 그 값, 없으면 이어진 도로 값이나
   // 서울 안전속도 5030(간선 50, 학교 앞 이면도로 30) 추정. 지도 도로 목록이 같을 때만(sig) 간선에 e.vl(m/s), e.vo(OSM 실측 여부)를 붙인다.
   let limSt = 0;
@@ -45,8 +46,10 @@ export function createStreetTraffic() {
       if (!ag.active || !ag.edge || ag.emg || ag.police && !ag._ps) continue;
       const m = ag.motion, e = ag.edge, c = Math.min(4, Math.max(0, e.c | 0));
       ag._b ??= ag.maxSpeed;
-      // 제한속도가 있으면 그 언저리(차마다 1~2 m/s 차이)로 달린다
-      let v = (e.vl || FREE[c]) + (ag._b - 13) * 0.5;
+      // 제한속도가 있으면 그 언저리(차마다 1~2 m/s 차이, 위로는 1.5 m/s까지: 고속버스 maxSpeed 22가 115 km/h를 내지 않게)로 달린다
+      let v = (e.vl || FREE[c]) + min(1.5, (ag._b - 13) * 0.5);
+      // 지방 고속도로(법정 100)에서 대형 화물, 특수, 건설기계는 80 km/h (도로교통법 시행규칙 제19조 1항 3호)
+      if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }
       if (ag.isBus) v = min(v, 16);
       if (ag.kind === 'garbage') v = c >= 2 ? 2.8 : min(v, 11);
