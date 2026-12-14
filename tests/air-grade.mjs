@@ -61,3 +61,8 @@ console.log('air-grade OK');
   assert2.equal(rainSoon(Array(12).fill(0).concat([90])), null, '12시간 뒤는 안 봄');
   const ph = fs2.readFileSync('public/phone/phone.js', 'utf8'); assert2.match(ph, /rainSoon\?\.\(hr\.precipitation_probability\)/);
   console.log('rain umbrella hint ok'); }
+// 큰 일교차 daySwing: 10도 이상이면 그 차
+{ const { daySwing } = await import('../public/lib/air-grade.js'); const a = (await import('node:assert/strict')).default, fs3 = (await import('node:fs')).default;
+  a.equal(daySwing(-3, 5), 0); a.equal(daySwing(2, 12.4), 10); a.equal(daySwing(undefined, 12), 0);
+  a.match(fs3.readFileSync('public/phone/phone.js', 'utf8'), /daySwing\?\.\(dl\.temperature_2m_min\[0\], dl\.temperature_2m_max\[0\]\)/);
+  console.log('day swing hint ok'); }

@@ -9,3 +9,6 @@ export const uvGrade = v => at(v, UV_CUT);
 // 우산 알림: 앞으로 n시간 시간별 강수확률 가운데 처음으로 cut(기상청이 비 예보로 쓰는 60 %) 이상인 칸 { i, p } 또는 null
 export const RAIN_CUT = 60;
 export const rainSoon = (probs, n = 12, cut = RAIN_CUT) => { const a = probs || []; for (let i = 0; i < Math.min(n, a.length); i++) if (a[i] >= cut) return { i, p: a[i] }; return null; };
+// 큰 일교차: 오늘 최고 - 최저가 cut(기상청 예보 문구가 흔히 쓰는 10도) 이상이면 그 차(반올림), 아니면 0
+export const SWING_CUT = 10;
+export const daySwing = (lo, hi, cut = SWING_CUT) => Number.isFinite(lo) && Number.isFinite(hi) && hi - lo >= cut ? Math.round(hi - lo) : 0;
