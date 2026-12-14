@@ -178,3 +178,9 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !==
     for (const m of [0, 7]) { let s = 0, k = 0; const nd = new Date(Date.UTC(2027, m + 1, 0)).getUTCDate(); for (let d = 1; d <= nd; d++) for (let h = 0; h < 24; h += 3) { s += normalTempC(Date.UTC(2027, m, d, h - 9), h, la, 1, n === 'seoul' ? NaN : lo); k++; }
       assert.ok(Math.abs(s / k - mean[m]) < (n === 'seoul' ? .1 : .25), n + ' ' + (m + 1) + '월 ' + (s / k).toFixed(2) + ' / ' + mean[m]); }
   console.log('month mean kept OK'); }
+// 29) 평년 습도, 바람도 날짜 따라 매끄럽게(monthAt): 6월 30일 밤과 7월 1일 새벽 사이 습도가 2 %p 넘게 뛰지 않고, 7월 한 달 평균은 평년(0.5 %p 안)
+{ const { monthAt, monthNodes } = await import('../public/app-ext/weather.js');
+  const a = climRH(Date.UTC(2027, 5, 30, 14, 59), 0), b = climRH(Date.UTC(2027, 5, 30, 15, 1), 0); assert.ok(Math.abs(a - b) <= 1, 'rh jump ' + a + ' ' + b);
+  const v = d => monthAt(monthNodes(RH_MONTH), Date.UTC(2027, 6, d, 3)); assert.ok(Math.abs(monthAt(monthNodes(RH_MONTH), Date.UTC(2027, 5, 30, 14, 59)) - monthAt(monthNodes(RH_MONTH), Date.UTC(2027, 5, 30, 15, 1))) < 2);
+  let s = 0; for (let d = 1; d <= 31; d++) s += v(d); assert.ok(Math.abs(s / 31 - RH_MONTH[6]) < .5, 'july rh ' + s / 31);
+  const w1 = climWind(Date.UTC(2027, 7, 31, 14, 59), 12).s, w2 = climWind(Date.UTC(2027, 7, 31, 15, 1), 12).s; assert.ok(Math.abs(w1 - w2) <= .1, 'wind ' + w1 + ' ' + w2); console.log('smooth rh wind OK'); }

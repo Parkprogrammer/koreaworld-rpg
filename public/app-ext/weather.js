@@ -138,11 +138,18 @@ export function climAnomAvg(t = Date.now(), n = 5) { let s = 0; for (let i = 0; 
 export const CLIM_SD = [3.5, 3.3, 2.8, 2.4, 2.0, 1.9, 1.9, 1.9, 2.0, 2.4, 2.9, 3.4];
 const nodeV = n => { let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('an' + n + (j ? ':' + j : '')); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return z * 2 * 1.155; };
 export function climAnom(t = Date.now()) { const k = new Date(t + 9 * 36e5), d = (t + 9 * 36e5) / 864e5 / 3, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.round((nodeV(n) * (1 - f) + nodeV(n + 1) * f) * CLIM_SD[k.getUTCMonth()] * 10) / 10; }
+// 달마다 하나인 평년값을 날짜 따라 매끄럽게(추정): 달 가운데 날 값을 곧게 이으면 꼭대기 달(8월, 1월)의 한 달 평균이 평년보다 덜 나오므로
+//   잇는 마디 값을 조금 밖으로 밀어 이은 선의 달 평균이 평년 그대로 되게 함(monthNodes: 달 평균 = (앞 달 + 6 x 이 달 + 다음 달) / 8 을 되풀이로 풂).
+//   monthPos(t) = [이 달, 이은 이웃 달, 이웃 쪽 비율 0~0.5]. 달 첫날 자정에 값이 뛰지 않음(습도 7월 1일 10 %p, 바람 9월 1일)
+export const monthNodes = a => { let v = a.slice(); for (let i = 0; i < 40; i++) v = v.map((x, m) => x + a[m] - (v[(m + 11) % 12] + 6 * x + v[(m + 1) % 12]) / 8); return v; };
+export function monthPos(t = Date.now()) { const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(), d = (k.getUTCDate() - 1) / new Date(Date.UTC(k.getUTCFullYear(), m + 1, 0)).getUTCDate() - .5; return [m, (m + (d < 0 ? 11 : 1)) % 12, Math.abs(d)]; }
+export const monthAt = (N, t = Date.now()) => { const [m, mb, ad] = monthPos(t); return N[m] + (N[mb] - N[m]) * ad; };
 // 평년 바람: 서울 1991~2020 연평균 2.3 m/s, 가장 센 3, 4월 2.7, 가장 약한 9월 1.9(기상청, 다른 달은 그 사이를 이은 추정).
 //   하루 중 오후 2~3시에 가장 세고(1.4배) 새벽에 약함(0.65배, 낮 혼합층, 추정). 방향은 겨울 북서, 여름 남서, 봄 가을 서(추정).
 //   비, 눈 덩어리 동안 1.3배(추정). 다른 지역도 이 표
 export const WIND_MS = [2.4, 2.6, 2.7, 2.7, 2.5, 2.2, 2.2, 2.1, 1.9, 2.0, 2.3, 2.4];
 export const WIND_DIR = [315, 315, 290, 270, 250, 225, 225, 225, 270, 290, 315, 315];
+const WIND_N = monthNodes(WIND_MS);
 // 날마다 바람 세기(배율, 추정): 이틀 간격 마디마다 날짜 해시로 정규 분포 비슷한 값(-1.7~1.7 고른 값 셋 평균의 비례)을 두고 코사인으로 이어
 //   exp(WIND_DAY_SD z - SD^2/2)(로그 정규, 평균 1). 하루 평균 풍속의 날마다 변동(변동 계수 약 0.35, 추정). 전국 같은 날(큰 기압계)
 export const WIND_DAY_SD = .35;
@@ -151,7 +158,7 @@ export function windDay(t = Date.now()) { const d = (t + 9 * 36e5) / 864e5 / 2, 
 export function climWind(t = Date.now(), h = null, wet = false, daily = false) {
   const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
   const f = (1.025 + .375 * Math.cos((h - 14.5) / 24 * 2 * Math.PI)) * (daily ? windDay(t) : 1);
-  return { s: Math.round(WIND_MS[m] * f * (wet ? 1.3 : 1) * 10) / 10, d: WIND_DIR[m] };
+  return { s: Math.round(monthAt(WIND_N, t) * f * (wet ? 1.3 : 1) * 10) / 10, d: WIND_DIR[m] };
 }
 // 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 그날 평년 비 세기(climRainMm, 물 1 mm = 눈 1 cm, 추정)만큼 쌓이고,
 //   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
@@ -183,9 +190,15 @@ export function rhMean(m, lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return RH_MONTH[m];
   let w = 0, v = 0; for (const [la, lo, R] of RH_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * R[m]; } return v / w;
 }
+const RH_N = RH_ST.map(([la, lo, R]) => [la, lo, monthNodes(R)]), RH_MONTH_N = monthNodes(RH_MONTH);
+// 그 날짜의 평년 습도(매끄럽게 이은 값, 달 평균은 rhMean과 같음)
+function rhDay(t, lat, lon) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return monthAt(RH_MONTH_N, t);
+  let w = 0, v = 0; for (const [la, lo, R] of RH_N) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * monthAt(R, t); } return v / w;
+}
 export function climRH(t = Date.now(), h = null, wet = false, lat = NaN, lon = NaN) {
-  const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
-  const v = rhMean(m, lat, lon) - 12 * Math.cos((h - 15) / 24 * 2 * Math.PI); return Math.round(Math.min(100, Math.max(wet ? 90 : 0, v)));
+  const k = new Date(t + 9 * 36e5); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
+  const v = rhDay(t, lat, lon) - 12 * Math.cos((h - 15) / 24 * 2 * Math.PI); return Math.round(Math.min(100, Math.max(wet ? 90 : 0, v)));
 }
 // 여름철(5~9월) 체감온도(기상청, 2022-06-02 바뀐 식): 습구온도 Tw는 Stull(2011) 추정식
 export function heatFeel(ta, rh) {
@@ -266,9 +279,8 @@ const windChill = (t, ms) => { if (!Number.isFinite(t) || !Number.isFinite(ms)) 
 // 위도만 본 서울 모형의 월평균(그 달 가운데 날)
 const latMean = (m, lat) => { const dL = Math.max(-2, Math.min(5, 37.5665 - lat)); return SEOUL_NORMAL_C[m] + dL * (1 + .8 * Math.cos(m / 12 * 2 * Math.PI)); };
 // 관측소마다 위도 모형과의 차(동해안 겨울 푄과 바다, 대구 분지 여름 더위, 대전 내륙 겨울 추위)와 하루 폭의 반. 경도를 주면 거리 제곱 역수로 섞음(추정)
-// 달 가운데 날 값을 곧게 이으면 꼭대기 달(8월, 1월)의 한 달 평균이 평년보다 0.3~0.5도 덜 나와(여름 밤 최저가 평년보다 낮아 열대야가 모자람)
-//   잇는 마디 값을 조금 밖으로 밀어 이은 선의 달 평균이 평년 그대로 되게 함(mp: 달 평균 = (앞 달 + 6 x 이 달 + 다음 달) / 8 을 되풀이로 풂)
-const mp = a => { let v = a.slice(); for (let i = 0; i < 40; i++) v = v.map((x, m) => x + a[m] - (v[(m + 11) % 12] + 6 * x + v[(m + 1) % 12]) / 8); return v; };
+// 평년 기온도 monthNodes로 이음(곧게 이으면 꼭대기 달 평균이 0.3~0.5도 덜 나와 여름 밤 최저가 낮고 열대야가 모자랐음)
+const mp = monthNodes;
 const ST_ANOM = TEMP_ST.map(([, la, lo, mean, hi, lo2]) => [la, lo, mp(mean.map((v, m) => v - latMean(m, la))), mp(hi.map((v, m) => (v - lo2[m]) / 2)), mp(hi.map((v, m) => (v + lo2[m]) / 2 - mean[m]))]);
 const SN_NODE = mp(SEOUL_NORMAL_C), AMP_NODE = mp(SEOUL_AMP_C), MID_NODE = mp(SEOUL_MID_C);
 ST_ANOM.push([37.57, 126.97, SEOUL_NORMAL_C.map(() => 0), AMP_NODE, MID_NODE]);
