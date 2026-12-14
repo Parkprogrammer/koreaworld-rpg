@@ -193,7 +193,7 @@ export function createLazy(A) {
     weather: async () => { const { createWeatherSystem } = await appExt('weather'); return (R.weather = createWeatherSystem({ scene, origin: O, streamer, onToast: toast, autoFetch: true })); },
     subway: async () => {
       const [, stationsRaw] = await Promise.all([loadSubwayMeta(), getSubway()]);
-      R.subway = createSubwaySystem({ scene, origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, streamer, onTeleport: (x, z) => { const km = Mh(x - st.pos.x, z - st.pos.z) / 1e3; teleport(x, z); if (km > .3) R.npc?.advClock?.(Math.round(5 + km * 1.2 / 32 * 60)); }, onToast: toast, stationsRaw }); // 지하철로 간 만큼 깃든 시민 시계: 기다리고 걷는 5분 + 선로 거리(직선 x 1.2) / 표정속도 32 km/h (추정)
+      R.subway = createSubwaySystem({ scene, origin: O, heightAt, sampleTerrainPair, mapRoads: manifest.mapRoads, mapW: manifest.mapW, streamer, onTeleport: (x, z) => { const km = Mh(x - st.pos.x, z - st.pos.z) / 1e3; teleport(x, z); if (km > .3) R.npc?.advClock?.(Math.round(5 + km * 1.2 / 32 * 60)); }, onToast: toast, stationsRaw }); // 지하철로 간 만큼 깃든 시민 시계: 기다리고 걷는 5분 + 선로 거리(직선 x 1.2) / 표정속도 32 km/h (추정)
       mergeSubwayStations(R.subway.stations); return R.subway;
     },
     quests: async () => {

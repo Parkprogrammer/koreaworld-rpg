@@ -616,7 +616,7 @@ export function createNpcManager(
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
     busSeats?.reset();
-    contact = null; offering = false; courtesy.reset(); stroll.reset(); umbrella.changeBody(active.concat(crowd));
+    contact = null; offering = false; courtesy.reset(); stroll.changeBody(active.concat(crowd)); umbrella.changeBody([]);
     show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
     closeDrawer();
@@ -1283,6 +1283,7 @@ export function createNpcManager(
         if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
         const rainBit = !silent && walkGreeting(saved[u],now,isR,clearWalk,a,toX,toZ);
+        if ((rainBit === 4 || rainBit === OTHER_STREET) && !(a.rainHeard & rainBit) && (open || nc || hl)) a.gw = simT + 3;
         const rm = rep[curGu], rk = !silent && rm && Date.now() - rm.t < 2.6e8 && !(af > .1 || cm?.length) && a.hs0 % 10 < 2 && ui.rc?.g?.[rm.k];
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
@@ -1306,6 +1307,7 @@ export function createNpcManager(
           }
         } else if (!silent && !open && !nc && !hl && !gr && !spc && !rw && rainBit && !(a.rainHeard & rainBit)) {
           a.rainUntil = a.courtesyUntil = a.gm = simT + 3.2;
+          if (rainBit === 4 || rainBit === OTHER_STREET) a.gw = simT + 12;
           a.rainGreeting = a.gm;
           a.rainBit = rainBit;
           a.gl = rainBit === OTHER_STREET ? '여기서도 만나네요. 같이 걸을까요? 제가 맞출게요.' :
@@ -1447,8 +1449,8 @@ export function createNpcManager(
         }
       }
     }
-    if ((isR || clearWalk && (stroll.actor || bestA?.strollUntil > simT)) && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && bestA.npc?.uuid !== ux?.life?.n.uuid) {
-      const companion = pair.partner(bestA,all);
+    if ((isR || clearWalk && stroll.pending) && canPass && pl && !ux?.life?.sleeping && bestD < 2.6 && (!isR || bestA.npc?.uuid !== ux?.life?.n.uuid)) {
+      const companion = pair.partner(bestA,all,simT);
       const action = pair.step(companion,playerPos,dxP,dzP,simT,dt);
       if (isR) umbrella.place(playerPos);
       if (action === 'together') rememberWalk(companion);
@@ -1485,15 +1487,16 @@ export function createNpcManager(
       // A competing line must not consume a neighbour's first recollection.
       if (bubA.rainGreeting === bubA.gm && bubA.gm > simT && bubA._bt === bubA.gl) {
         const bit = bubA.rainBit;
-        if (clearWalk && (bit === 4 || bit === OTHER_STREET) && !(bubA.rainHeard & bit)) {
-          bubA.strollUntil = simT + 6;
+        if (bit !== 4 && bit !== OTHER_STREET) bubA.rainHeard |= bit;
+        else if (clearWalk && canPass && pl && !ux?.life?.sleeping && bubA.npc.uuid !== ux?.life?.n.uuid &&
+            stroll.readOffer(bubA,simT,dt)) {
+          bubA.gw = simT + 90;
           const record = saved[bubA.npc.uuid];
           if (bit === OTHER_STREET && record) {
             record.strollSeen = Date.now();
             svJ(memKey,saved);
           }
         }
-        bubA.rainHeard |= bubA.rainBit;
       }
       if (!bubA.hl && bubU !== bubA.npc.uuid) { bubU = bubA.npc.uuid; bubCd = 25; }
       if (bub._line !== bubA._bt) bub.textContent = bub._line = bubA._bt;
