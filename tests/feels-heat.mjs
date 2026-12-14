@@ -42,5 +42,9 @@ console.log('feels-heat OK');
   assert.match(ph, /\(w\.liveOn \|\| !L\.live\) && w\.feelsC != null && L\.tempC != null && Math\.abs\(w\.feelsC - L\.tempC\) >= 1 \? m\('<br>' \+ f\(w\.liveOn \? 'feels'/);
   assert.equal(J.t.feels, '체감 {t}°'); assert.ok(en[J.t.feels], 'feels english');
   assert.match(rd('../public/phone/feed.js'), /t = W\?\.feelsC \?\? W\?\.liveData\?\.tempC/);
+  { const F = JSON.parse(rd('../public/data/phone-feed.json')).sz; assert.ok(F.xmas?.length >= 2 && F.ny?.length >= 2, 'xmas, ny feed');
+    assert.ok(F.seol?.length >= 2 && F.chu?.length >= 2 && F.lunEve?.length >= 2, 'lunar feed');
+    assert.match(rd('../public/phone/feed.js'), /\/설날\/\.test\(hn\) && 'seol', \/추석\/\.test\(hn\) && 'chu', HO\?\.lunarEve\?\.\(now, null\) && 'lunEve'/);
+    assert.match(rd('../public/phone/feed.js'), /\(dd === '1224' \|\| dd === '1225'\) && 'xmas', \(dd === '1231' \|\| dd === '0101'\) && 'ny'/); }
   console.log('feels-heat phone OK');
 }

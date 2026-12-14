@@ -107,7 +107,7 @@ export function regionalFeedPosts({ sido = '전국', weather = 'clear', now = Da
 }
 
 export async function create(G) {
-  const [J, PY] = await Promise.all([fetch(U('data/phone-feed.json')).then(r => r.json()), import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null)]);
+  const [J, PY, HO] = await Promise.all([fetch(U('data/phone-feed.json')).then(r => r.json()), import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).catch(() => null), import(U('lib/kr-holidays.js')).catch(() => null)]);
   let sv = {}; try { sv = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch {}
   sv.c ||= {}; sv.l ||= {};
   const save = () => { for (const k of ['c', 'l']) { const ks = Object.keys(sv[k]); if (ks.length > 300) for (const x of ks.slice(0, ks.length - 300)) delete sv[k][x]; } try { localStorage.setItem(KEY, JSON.stringify(sv)); } catch {} };
@@ -129,8 +129,9 @@ export async function create(G) {
       out.push({ id: 's' + k, c, sit, at: Math.min(now - 3e4, k * SLOT + hs('t' + k) % SLOT), t: fill(pick(pool, 'p' + k), vars(c)), tag: hs('g' + k) % 2 ? c.anchors.leisure?.label : '' });
     }
     // 1-1) 날씨와 철: 지금 기온(실황 체감온도 feelsC, 없으면 기온 또는 평년 추정), 비, 눈, 이번 달에 맞는 시민 글 두 개 (public/data/phone-feed.json sz)
-    { const W = G.weather, t = W?.feelsC ?? W?.liveData?.tempC, md = W?.mode, mo = new Date(now + 9 * 36e5).getUTCMonth() + 1, Z = J.sz || {};
-      const ks = [md === 'snow' && 'snow', md === 'rain' && 'rain', t < 0 && 'freeze', t < 5 && 'cold', t > 30 && 'hot', 'm' + mo, mo === 8 && 'm7', mo === 11 && 'm10'].filter(k => k && Z[k]?.length);
+    { const W = G.weather, t = W?.feelsC ?? W?.liveData?.tempC, md = W?.mode, mo = new Date(now + 9 * 36e5).getUTCMonth() + 1, dd = new Date(now + 9 * 36e5).toISOString().slice(5, 10).replace('-', ''), Z = J.sz || {};
+      const hn = HO?.holidayOf?.(now)?.name || '';
+      const ks = [/설날/.test(hn) && 'seol', /추석/.test(hn) && 'chu', HO?.lunarEve?.(now, null) && 'lunEve', (dd === '1224' || dd === '1225') && 'xmas', (dd === '1231' || dd === '0101') && 'ny', md === 'snow' && 'snow', md === 'rain' && 'rain', t < 0 && 'freeze', t < 5 && 'cold', t > 30 && 'hot', 'm' + mo, mo === 8 && 'm7', mo === 11 && 'm10'].filter(k => k && Z[k]?.length);
       for (let i = 0; i < Math.min(2, ks.length); i++) { const k = ks[i], j = b - i * 7, c = cs[hs('z' + j + k) % cs.length]; out.push({ id: 'z' + k + j, c, sit: sitOf(c), at: Math.min(now - 2e4, j * SLOT + hs('zt' + j) % SLOT), t: fill(pick(Z[k], 'z' + k + j), vars(c)), tag: '' }); } }
     // 2) 오늘의 도시 소식에 대한 시민 글
     for (const e of (G.news?.active || []).filter(e => e?.n && !e.minor).slice(0, 3)) {

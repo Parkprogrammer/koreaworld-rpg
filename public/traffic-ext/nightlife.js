@@ -64,6 +64,10 @@ export const NIGHT_SPOTS = [
 // Friday crowd, half the taxis), see eveTime
 export const EVE_W = 0.5;
 export const NIGHT_FADE = 350, NIGHT_PED = 1.4, NIGHT_TAXI = 1, NIGHT_RANK = 0.6;
+// 크리스마스 이브, 섣달그믐 밤: 번화가 인파가 보통 금요일 밤보다 많다 (해마다 경찰 인파 관리 대상, 배율은 추정). 새벽 6시 전은 전날 밤으로 본다.
+// 요일을 고정한 점검(__game.weekday)에서는 1
+export const NIGHT_EVE = { '1224': 1.3, '1231': 1.3 };
+export const nightEve = (t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday)) return 1; const d = new Date(t + 3 * 36e5); return NIGHT_EVE[String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0')] || 1; };
 export const kstDay = (t = Date.now()) => new Date(t + 9 * 36e5).getUTCDay();
 // 공휴일은 주말처럼 (다음 날도 쉬면 토요일, 아니면 일요일), 쉬는 날 앞 평일은 금요일처럼 본다 (lib/kr-holidays.js lifeWeekday)
 export const weekday = () => { const w = globalThis.__game?.weekday; return Number.isInteger(w) ? w : lifeWeekday(); };
