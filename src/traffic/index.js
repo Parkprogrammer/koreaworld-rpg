@@ -1625,6 +1625,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const rightBend = (e, n) => e.ow && (n.ow || n.sep) && e.w >= 10 && n.w >= 10 &&
     (n.ow ? e.w === n.w : Mabs(e.w - n.w) <= 1.5) && !e.ring && !n.ring && nodes[e.v][3].length === 1 &&
     e.dx1 * n.dx0 + e.dz1 * n.dz0 > -.25 && e.dx1 * n.dz0 - e.dz1 * n.dx0 > .45;
+  const usesKerbLane = ag => ag.isBus || ag.kind === 'truck' || ag.fz || ag.kind === 'delivery';
   function pickLane(ag, e, keep, from = ag.edge) {
     const n = laneCount(e);
     if (n === 1) return 0;
@@ -1633,7 +1634,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (ag.pursuit || ag.sr) return 0;
     if (keep && (ag.turn === 1 && wideLeft(from, e) || ag.turn === 2 && rightBend(from, e))) return Mmin(n - 1, ag.lane);
     if (keep && ag.turn) return ag.turn === 2 ? n - 1 : 0;
-    if (ag.isBus || ag.kind === 'truck' || ag.fz || ag.kind === 'delivery') return n - 1;
+    if (usesKerbLane(ag)) return n - 1;
     if (keep) return Mmin(n - 1, ag.lane);
     return Mmin(n - 1, Mfloor(hashSeed(ag.slot * 31 + ag.kind.length, e.id) * n));
   }
@@ -1709,7 +1710,16 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (jq) {
       const tailOf = (E, ln) => { let t = (E.el >= 0 ? Mmax(0, E.L - stopRem(E) - ag.len * 0.5 - 0.5) : E.jr ? E.L - RX.RAMP_STOP - ag.len * 0.5 : E.L - 1) + ag.len * 0.5 + 1.6 - RX.JAM_GAP; for (const o of agents) if (o !== ag && o.active && o.edge === E && o.lane === ln) t = Mmin(t, o.motion[0] - o.len * 0.5); return t - 1.6 + RX.JAM_GAP - ag.len * 0.5; };
       let s0 = tailOf(e, ag.lane);
-      if (e.jb) { const n = laneCount(e); s0 = -Infinity; for (let ln = Mmax(0, n - 2); ln < n; ln++) { const t = tailOf(e, ln); if (t > s0 + 0.5) { s0 = t; ag.lane = ln; } } }
+      // Keep the lane picked for kerbside service. A shorter line one lane in
+      // would put the driver in the middle of a queue before a service stop.
+      if (e.jb && !usesKerbLane(ag)) {
+        const n = laneCount(e);
+        s0 = -Infinity;
+        for (let ln = Mmax(0, n - 2); ln < n; ln++) {
+          const t = tailOf(e, ln);
+          if (t > s0 + 0.5) { s0 = t; ag.lane = ln; }
+        }
+      }
       const up = e.jup;
       if (s0 <= ag.len && up && !up.dead && !up.rw && !e.rw) { const ln = Mmin(ag.lane, laneCount(up) - 1), t = tailOf(up, ln); if (t > ag.len && ok2(up, px, pz)) { qe = up; s0 = t; ag.lane = ln; ag.edge = up; ag.lo = NaN; } }
       if (s0 > ag.len) { m[0] = s0; m[1] = 0; } else if (tries) return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1);

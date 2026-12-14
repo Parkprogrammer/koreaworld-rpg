@@ -95,11 +95,25 @@ function chains() {
   return out;
 }
 const res = {}, JC = T.graph.edges.filter(e => e.kr && !e.dead && e.jc);
+// Watch only the first frame of each queue start. A later turn can legitimately
+// take the driver into an inside lane. These undivided 26 m approaches have
+// four lanes in each direction in the offline road model.
+const freight = T.agents.filter(a => a.kind === 'truck' || a.kind === 'delivery');
+const starts = new Map(freight.map(a => [a, a.spawnN]));
+let kerbStarts = 0;
 for (const h of [13, 8]) {
   globalThis.__game = { hour: h, weekday: 3 };
   let samples = 0, maxSum = 0, five = 0, spillCars = 0, spillN = 0, overlap = 0;
   for (let k = 0; k < 120 * 30; k++) {
     frame(); if (k % 30 === 0) await new Promise(r => setTimeout(r, 1));
+    for (const a of freight) {
+      if (starts.get(a) === a.spawnN) continue;
+      starts.set(a, a.spawnN);
+      const e = a.edge;
+      if (h !== 8 || !a.active || !e?.jb || e.w !== 26 || e.ow || e.sep || e.nl || a.motion[1] !== 0) continue;
+      assert.equal(a.lane, 3, 'a truck or delivery driver joins the kerb lane even if the next line is shorter');
+      kerbStarts++;
+    }
     if (k < 60 * 30 || k % 30) continue;
     samples++;
     const C = chains(); let mx = 0;
@@ -122,5 +136,7 @@ assert.ok(res[8].spill >= 24 && res[8].spill > res[13].spill * 2, `queues spill 
 console.log(`[PASS] 2. spill back at 08:00: ${res[8].spill.toFixed(1)} cars on the street before a core approach`);
 assert.equal(res[8].overlap, 0, 'no overlapping cars at 08');
 console.log(`[PASS] 3. no overlapping cars at 08:00 (13:00, no queue starts: ${res[13].overlap})`);
+assert.ok(kerbStarts > 0, 'observed kerbside queue starts');
+console.log(`[PASS] 4. ${kerbStarts} freight queue starts in the kerb lane`);
 console.log('=== KOREA RUSH QUEUE DEPTH TESTS PASSED ===');
 process.exit(0);
