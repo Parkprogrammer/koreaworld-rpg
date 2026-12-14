@@ -8,7 +8,7 @@
 // Generic and estimated: the hours, how many runs and the stop times are guesses (no school or traffic data); the gate is the nearest
 // road, not a mapped entrance.
 import { weekday } from './nightlife.js';
-import { breakNow } from '../lib/kr-holidays.js';
+import { breakNow, suneungNow } from '../lib/kr-holidays.js';
 export { weekday }; // 공휴일을 반영한 생활 요일 (src/traffic 학원 시간대도 이것을 쓴다)
 export const GATE_R = 60, BACK = 260, NEAR = 700, VAN_DWELL = [25, 45], CAR_DWELL = [10, 25];
 // runs a minute per gate at the peak of each window (estimated): vans and parents' cars
@@ -20,6 +20,11 @@ export function schoolTime(h, wd) {
   const tri = (a, b, c, d) => (h <= a || h >= d ? 0 : h < b ? (h - a) / (b - a) : h <= c ? 1 : (d - h) / (d - c));
   return Math.max(tri(7.5, 7 + 50 / 60, 8.5, 8 + 50 / 60), tri(15.5, 15 + 50 / 60, 16.5, 16 + 50 / 60));
 }
+// 수능일 수험생 태워다 주기: 입실 마감 8:10(교육부 수능 시행 계획)까지 시험장 학교 앞에 부모 차가 몰린다. 시험장은 전국 1,300곳 남짓으로
+//   학교 열 곳 중 한 곳 꼴이라 학교마다 해시로 SN_SITE 몫만 시험장으로 본다. 차 몫(SN_CAR, 분당)과 시간 모양은 추정
+export const SN_SITE = 0.12, SN_CAR = 4;
+export function suneungRun(h) { if (!Number.isFinite(h)) return 0; const a = 6.5, b = 7.2, c = 7.9, d = 8 + 10 / 60; return h <= a || h >= d ? 0 : h < b ? (h - a) / (b - a) : h <= c ? 1 : (d - h) / (d - c); }
+export const snSite = k => rh(k.length * 31 + 7, [...k].reduce((s, ch) => s * 31 + ch.charCodeAt(0) | 0, 0)) < SN_SITE;
 // yards from the school-yards mesh: the dirt plates (box scale Lx 50 to 80 by D 28 to 40) -> [{ x, z, Lx, D, ux, uz }]
 export function yardsFromMesh(im) {
   const out = [];
@@ -91,7 +96,8 @@ export function createSchoolRuns() {
     update(dt, now, px, pz, h, ctx) {
       cx = ctx;
       const w = breakNow() ? 0 : schoolTime(h, weekday()); // 방학에는 등하교 차가 없다 (lib/kr-holidays.js 추정 방학)
-      stats.w = w;
+      const sn = suneungNow() ? suneungRun(h) : 0; // 수능일 아침 시험장 앞 부모 차
+      stats.w = w; stats.sn = sn;
       // gates from the yards drawn now (every 2 s; the props rebuild as the player moves)
       if ((yt -= dt) <= 0) {
         yt = 2;
@@ -108,13 +114,14 @@ export function createSchoolRuns() {
         for (const k of gates.keys()) if (!keep.has(k)) gates.delete(k);
         stats.gates = gates.size;
       }
-      on = w > 0 && [...gates.values()].some(g => Math.hypot(g.x - px, g.z - pz) < 1500);
-      if (!w) return;
+      on = (w > 0 || sn > 0) && [...gates.values()].some(g => Math.hypot(g.x - px, g.z - pz) < 1500 && (w > 0 || snSite(g.k)));
+      if (!w && !sn) return;
       for (const g of gates.values()) {
         if (Math.hypot(g.x - px, g.z - pz) > NEAR) continue;
+        const gs = sn > 0 && snSite(g.k) ? SN_CAR * sn : 0; if (!w && !gs) continue;
         // runs come at the window's rate, spread by a per-gate hash (accumulated, one launch at a time)
         let a = acc.get(g.k) || [rh(g.k.length, Math.round(g.x)), rh(Math.round(g.z), 7)];
-        a = [a[0] + VAN_RATE * w * dt / 60, a[1] + CAR_RATE * w * dt / 60];
+        a = [a[0] + VAN_RATE * w * dt / 60, a[1] + (CAR_RATE * w + gs) * dt / 60];
         for (const [i, kind] of [[0, 'van'], [1, 'car']]) {
           if (a[i] < 1) continue;
           const path = pathTo(g, ctx), st = startOn(path, g, ctx);
