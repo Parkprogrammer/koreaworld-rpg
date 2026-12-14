@@ -139,7 +139,7 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const g = s => kv(s).filter(e => e.k === 'foot'); assert.equal(g('2027-06-09T12:00').length, 0, '평일'); assert.equal(g('2027-12-11T12:00').length, 0, '시즌 밖');
   let n = 0; for (const d of ['2027-04-03', '2027-04-04', '2027-04-10', '2027-04-11', '2027-04-17', '2027-04-18']) n += g(d + 'T12:00').length; assert.ok(n >= 8 && n <= 35, 'april weekend matches ' + n);
   for (const e of g('2027-07-10T12:00')) assert.equal((e.s - Date.parse('2027-07-10T00:00+09:00')) / 36e5, 17.5); console.log('football news OK', n); }
-{ const PF = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')), EN = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['ball', 'foot', 'hall', 'sunrise', 'ski']) { assert.ok(PF.n[k]?.length >= 3, k); for (const x of PF.n[k]) assert.ok(EN[x], x); } console.log('sports feed OK'); }
+{ const PF = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')), EN = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['ball', 'foot', 'hall', 'sunrise', 'ski', 'beach']) { assert.ok(PF.n[k]?.length >= 3, k); for (const x of PF.n[k]) assert.ok(EN[x], x); } console.log('sports feed OK'); }
 // 겨울 실내 프로 경기(korea.json hall): 10월 중순~4월 초(해 넘김), 여름엔 없음, 평일 19시
 { const g = s => kv(s).filter(e => e.k === 'hall'); assert.equal(g('2027-07-14T12:00').length, 0); let n = 0; for (let d = 6; d <= 12; d++) n += g(`2027-01-${String(d).padStart(2, '0')}T12:00`).length; assert.ok(n >= 10 && n <= 45, 'winter week ' + n);
   for (const e of g('2027-01-13T12:00')) assert.equal((e.s - Date.parse('2027-01-13T00:00+09:00')) / 36e5, 18); assert.ok(g('2027-01-13T12:00').some(e => /농구|배구/.test(e.n))); console.log('indoor leagues OK', n); }
@@ -154,3 +154,8 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const g = s => kv(s).filter(e => e.k === 'ski'); const sat = g('2027-01-09T10:00'), wed = g('2027-01-13T10:00');
   assert.equal(sat.length, 9); assert.ok(sat.every(e => e.crowd === 2 && e.jam > .5 && e.x != null && !e.minor)); assert.ok(wed.every(e => e.crowd < 2 && e.minor));
   assert.equal(g('2027-07-10T10:00').length, 0); assert.equal(g('2027-03-20T10:00').length, 0); assert.equal(g('2027-02-07T10:00').length, 0, '설날'); console.log('ski OK'); }
+// 해수욕장(korea.json beach, 추정): 7~8월 열 곳, 쉬는 날 붐빔 2.2와 길 막힘, 평일 작게, 평년 날씨 모형 낮 비면 한산(붐빔 없음), 6월과 9월은 없음
+{ const g = s => kv(s).filter(e => e.k === 'beach'); const sat = g('2027-07-17T12:00');
+  assert.equal(sat.length, 10); assert.ok(sat.every(e => e.crowd === 2.2 && e.jam > .4 && e.x != null && !e.minor)); assert.ok(g('2027-07-14T12:00').every(e => e.crowd < 2 && e.minor));
+  assert.equal(g('2027-06-26T12:00').length, 0); assert.equal(g('2027-09-04T12:00').length, 0);
+  globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 11, to: 15 }] } }; assert.ok(g('2027-07-24T12:00').every(e => e.ro && !e.crowd)); delete globalThis.__game; assert.match(fs.readFileSync('public/phone/feed.js', 'utf8'), /filter\(e => e\?\.n && !e\.minor && !e\.ro\)/); console.log('beach OK'); }

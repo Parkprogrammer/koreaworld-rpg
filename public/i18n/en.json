@@ -11923,5 +11923,12 @@
 "오늘 설질 좋다, 하루 종일 탈 듯": "Snow's great today, going to ride all day",
 "스키장 다녀오는 길 고속도로 꽉 막힘": "Motorway home from the slopes is completely jammed",
 "파도가 높아 바다 입수가 통제되는 날이에요. 물가로 나오세요": "Waves are high and the sea is closed to swimmers today. Head back to shore.",
-"지금은 해수욕장 안전요원이 없는 때예요(보통 7~8월 9~18시). 조심하세요": "No beach lifeguards on duty right now (usually July to August, 9:00 to 18:00). Take care."
+"지금은 해수욕장 안전요원이 없는 때예요(보통 7~8월 9~18시). 조심하세요": "No beach lifeguards on duty right now (usually July to August, 9:00 to 18:00). Take care.",
+"{m} 피서객 붐빔": "{m} packed with holidaymakers",
+"{m}에 피서객이 몰렸습니다. 주말에는 바닷가 길과 주차장이 막히니 대중교통을 이용하세요.": "Holidaymakers are crowding {m}. Beach roads and car parks jam up at weekends, so take public transit.",
+"{m} 비로 한산": "{m} quiet in the rain",
+"비가 와서 {m} 일대가 한산합니다. 낙뢰나 높은 파도가 있으면 입수가 통제될 수 있어요.": "Rain has left {m} quiet. Swimming may be closed if there is lightning or high waves.",
+"바다 왔는데 파라솔 자리가 하나도 없다": "Made it to the beach and there's not a single parasol spot left",
+"물 아직 차가운데 애들은 신났음": "The water's still cold but the kids are thrilled",
+"해수욕장 주차장 들어가는 데만 40분": "40 minutes just to get into the beach car park"
 }

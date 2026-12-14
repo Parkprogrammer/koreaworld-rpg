@@ -178,6 +178,11 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
     const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
     for (const [nm, sd, la, lo, pr, g] of Hl.st) if (u01(K.key + ':hall:' + nm) < pr) { const T0 = KR.t['hall' + g], h0 = rest ? [14, 16][hs(K.key + ':hh:' + nm) % 2] : 19, hm = h0 + ':00';
       add({ k: 'hall', id: 'hall:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm, h: hm }), s: at(h0 - 1), t: at(h0 + 3), ...pt(la, lo), r: 450, crowd: 1.7, jam: .2, p: 1, sd }); } } }
+  { const Bc = KR.beach, T0 = KR.t?.beach, TR = KR.t?.beachRain; if (Bc && T0 && K.md >= Bc.season[0] && K.md <= Bc.season[1]) { /* 해수욕장 개장 기간(추정): 쉬는 날 붐빔과 길 막힘, 평일 작게, 평년 날씨 모형에서 낮에 비면 한산 */
+    const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H), CWs = globalThis.__game?.weather?.climWeek;
+    for (const [nm, sd, la, lo] of Bc.st) { const d = CWs ? CWs(at(12), 1, la, lo, NaN)[0] : null, wet = !!d?.wet && d.from < 17 && d.to > 10;
+      if (wet && TR) add({ k: 'beach', id: 'beach:' + nm + ':' + K.key, e: TR[0], n: fmt(TR[1], { m: nm }), b: fmt(TR[2], { m: nm }), s: at(9), t: at(19), ...pt(la, lo), r: 600, p: 1, sd, minor: 1, ro: 1 });
+      else add({ k: 'beach', id: 'beach:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm }), s: at(9), t: at(19), ...pt(la, lo), r: 600, crowd: rest ? 2.2 : 1.4, jam: rest ? .5 : .15, p: 1, sd, ...(rest ? {} : { minor: 1 }) }); } } }
   { const Sk = KR.ski, T0 = KR.t?.ski; if (Sk && T0 && (K.md >= Sk.season[0] || K.md <= Sk.season[1]) && hOff !== -1 && hOff !== 0) { /* 겨울 스키장(추정): 쉬는 날 붐비고 가는 길 막힘, 평일은 작게 */
     const rest = K.dow === 0 || K.dow === 6 || isRestDay(K.t0 + 12 * H);
     for (const [nm, sd, la, lo] of Sk.st) add({ k: 'ski', id: 'ski:' + nm + ':' + K.key, e: T0[0], n: fmt(T0[1], { m: nm }), b: fmt(T0[2], { m: nm }), s: at(8), t: at(rest ? 17 : 22), ...pt(la, lo), r: 600, crowd: rest ? 2 : 1.4, jam: rest ? .6 : .2, p: 1, sd, ...(rest ? {} : { minor: 1 }) }); } }
