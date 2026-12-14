@@ -84,3 +84,5 @@ console.log('[PASS] offline climate weather: rain days by month, rain or snow in
   const j = avg(7), o = avg(10); assert.ok(j > 60 && o < 55 && j - o > 15, 'jul ' + j + ' oct ' + o); assert.equal(SUN_PCT.length, 12);
   for (let d = 0; d < 60; d++) { const v = climSky(Date.UTC(2026, 0, 1 + d, 3)); assert.ok(v >= 0 && v <= 100); }
   assert.ok(climSkyCloud(Date.UTC(2026, 6, 10, 3)) >= climSky(Date.UTC(2026, 6, 10, 3))); console.log('clim sky OK', Math.round(j), Math.round(o)); }
+// 10) 평년 날씨 서리도 구름 40% 아래(맑은 새벽)일 때만
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cloudPct < 40 \|\| climOn && climSkyCloud\(Date\.now\(\), cD\) < 40\) && mode === 'clear'/);

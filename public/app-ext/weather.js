@@ -359,7 +359,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
     // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
     { const gh = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour, t = liveData.tempC;
-      frost = (autoMode !== null && mode === autoMode && liveData.live && liveData.cloudPct != null && liveData.cloudPct < 40 || climOn) && mode === 'clear' && t <= 0 && gh >= 4.5 && gh < 9.5
+      frost = (autoMode !== null && mode === autoMode && liveData.live && liveData.cloudPct != null && liveData.cloudPct < 40 || climOn && climSkyCloud(Date.now(), cD) < 40) && mode === 'clear' && t <= 0 && gh >= 4.5 && gh < 9.5
         ? FROST * Math.min(1, (gh - 4.5) / 1.5, (9.5 - gh) / 3.5) * Math.min(1, -t / 3 + .4) : 0; }
     // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
