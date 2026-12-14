@@ -74,6 +74,9 @@ export function planetsAt(at) {
   });
 }
 export const STAR_R = 14000;
+// 맑은 밤 대기 소광 계수(등급/공기량, 시골 맑은 날 약 0.2~0.3, 추정)
+export const EXT_K = .25;
+export const extinct = (alt, k = EXT_K) => alt < 2 ? Infinity : k * (1 / Math.sin(Math.max(2, alt) * R) - 1);
 export function createStarSky(THREE, data) {
   const s = data?.s || [], n0 = s.length >> 2, NP = 5, n = n0 + NP, pos = new Float32Array(n * 3), col = new Float32Array(n * 3), mag = new Float32Array(n).fill(99);
   for (let i = 0; i < n0; i++) {
@@ -82,10 +85,11 @@ export function createStarSky(THREE, data) {
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aV', new THREE.BufferAttribute(mag, 1));
-  const uN = { value: 0 }, uK = { value: 0 }, uPx = { value: 1 };
+  const uN = { value: 0 }, uK = { value: 0 }, uPx = { value: 1 }, uT = { value: 0 };
   const mat = new THREE.ShaderMaterial({
-    uniforms: { uN, uK, uPx }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, vertexColors: true,
-    vertexShader: 'attribute float aV;uniform float uN,uK,uPx;varying vec3 vC;varying float vA;void main(){float d=uN-aV;vA=clamp((d+.2)/1.2,0.,1.)*uK;vC=color;gl_PointSize=(1.4+clamp(d,0.,7.)*.5)*uPx;gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+    uniforms: { uN, uK, uPx, uT }, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, vertexColors: true,
+    // 대기 소광: 지평선 쪽은 공기를 많이 지나 흐려짐(EXT_K 등급 x (공기량 - 1), 공기량 1/sin(고도), 고도 2도 아래 숨김). 반짝임은 지평선 쪽일수록 크게(추정)
+    vertexShader: 'attribute float aV;uniform float uN,uK,uPx,uT;varying vec3 vC;varying float vA;void main(){float al=normalize(mat3(modelMatrix)*position).y,X=1./max(al,.035),d=uN-aV-' + EXT_K + '*(X-1.);float tw=1.+min(.45,.06*X)*sin(uT*(9.+fract(aV*37.1)*7.)+aV*91.7);vA=clamp((d+.2)/1.2,0.,1.)*uK*tw*step(.035,al);vC=color;gl_PointSize=(1.4+clamp(d,0.,7.)*.5)*uPx;gl_Position=vA<.01?vec4(2.,2.,2.,1.):projectionMatrix*modelViewMatrix*vec4(position,1.);}',
     fragmentShader: 'varying vec3 vC;varying float vA;void main(){float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;gl_FragColor=vec4(vC*vA*smoothstep(1.,.25,r),1.);}',
   });
   const points = new THREE.Points(g, mat);
@@ -105,12 +109,12 @@ export function createStarSky(THREE, data) {
       pl.forEach((q, j) => { const i = n0 + j; pos.set(q.v, i * 3); col.set(q.color, i * 3); mag[i] = q.elong < 12 ? 99 : q.mag; });
       A.position.needsUpdate = A.color.needsUpdate = A.aV.needsUpdate = true;
       planets = pl.map(q => ({ name: q.name, mag: q.mag, elong: q.elong }));
-      info = { sqm: +sq.toFixed(2), nelm: +uN.value.toFixed(2), k: +uK.value.toFixed(2), seen: mag.reduce((c, v) => c + (v < uN.value - .2 ? 1 : 0), 0), planets: pl.filter((q, j) => mag[n0 + j] < uN.value - .2 && m[3] * q.v[0] + m[4] * q.v[1] + m[5] * q.v[2] > .035).map(q => q.name) }; // 행성은 지금 지평선 2도 위에 뜬 것만
+      info = { sqm: +sq.toFixed(2), nelm: +uN.value.toFixed(2), k: +uK.value.toFixed(2), seen: mag.reduce((c, v) => c + (v < uN.value - .2 ? 1 : 0), 0), planets: pl.filter((q, j) => mag[n0 + j] + extinct(Math.asin(Math.max(-1, Math.min(1, m[3] * q.v[0] + m[4] * q.v[1] + m[5] * q.v[2]))) / R) < uN.value - .2).map(q => q.name) }; // 행성은 지금 지평선 2도 위에, 대기 소광까지 셈
     },
     setK(k) { uK.value = Math.max(0, Math.min(1, k)); if (info) info.k = +uK.value.toFixed(2); },
     get on() { return on; }, get info() { return info; }, get planets() { return planets; },
     frame(camera, px = 1) {
-      if (!on) return; uPx.value = px;
+      if (!on) return; uPx.value = px; uT.value = (typeof performance < 'u' ? performance.now() : Date.now()) * .001 % 1e4;
       points.matrix.copy(rot).setPosition(camera.position); points.matrixWorld.copy(points.matrix);
     },
     dispose() { g.dispose(); mat.dispose(); },

@@ -1,7 +1,7 @@
 // 밤하늘 별(public/lib/star-sky.js): 별 자리, 도시 빛에 따른 맨눈 한계 등급, 달빛
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { skyRot, skySqm, nelm, cityGlow, lstDeg, createStarSky, planetsAt } from '../public/lib/star-sky.js';
+import { skyRot, skySqm, nelm, cityGlow, lstDeg, createStarSky, planetsAt, extinct, EXT_K } from '../public/lib/star-sky.js';
 import * as THREE from 'three';
 const data = JSON.parse(readFileSync(new URL('../public/data/stars-bsc5.json', import.meta.url)));
 const R = Math.PI / 180;
@@ -47,4 +47,7 @@ const env = readFileSync(new URL('../src/environment.js', import.meta.url), 'utf
 assert.match(env, /skyglow\.value = \+\(p\.nightFactor === 1\) && glowAt\(\)/); assert.match(env, /Math\.log10\(1 \+ starMod\.cityGlow\(sunAt\.lat, sunAt\.lon\)\) \/ 2/);
 const gk = (a, o) => Math.min(1, Math.log10(1 + cityGlow(a, o)) / 2);
 assert.equal(gk(37.5665, 126.978), 1); assert.ok(gk(36.3504, 127.3845) > .8 && gk(36.3504, 127.3845) < 1); assert.ok(gk(36.66, 129.15) < .2);
+// 8. 대기 소광: 천정 0, 고도 30도 1공기량 더(.25), 10도 약 1.2등급, 2도 아래 안 보임; 셰이더도 같은 식
+assert.equal(+extinct(90).toFixed(6), 0); assert.ok(Math.abs(extinct(30) - EXT_K) < 1e-9); assert.ok(extinct(10) > 1 && extinct(10) < 1.3); assert.equal(extinct(1), Infinity);
+const vs = createStarSky(THREE, data).points.material.vertexShader; assert.match(vs, /X=1\.\/max\(al,\.035\)/); assert.match(vs, new RegExp('aV-' + EXT_K + '\\*\\(X-1\\.\\)'));
 console.log('star-sky OK', { ju: [+jra.toFixed(2), +jde.toFixed(1), ju.mag], seoul: +seoul.toFixed(2), dj: +dj.toFixed(2), dark: +dark.toFixed(2), full: +full.toFixed(2), nS, nD });
