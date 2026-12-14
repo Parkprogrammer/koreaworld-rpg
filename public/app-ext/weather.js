@@ -21,6 +21,19 @@ export function climateMode(t = Date.now(), tNorm = 10) {
   const wet = on(rainBlock(t), h) || on(rainBlock(t - 864e5), h + 24);
   return wet ? (tNorm < 1 ? 'snow' : 'rain') : 'clear';
 }
+// 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 0.5 cm 쌓이고(약한 눈, 추정),
+//   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
+let csK = -1, csV = null;
+export function climGround(t = Date.now(), tempAt = () => 10) {
+  const k = Math.floor(t / 36e5); if (k === csK && csV) return csV;
+  let cm = 0, dryH = null;
+  for (let i = 71; i >= 0; i--) {
+    const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T);
+    if (m === 'snow') cm += .5; else if (T > 0) cm = Math.max(0, cm - .1 * T);
+    if (m === 'rain') dryH = 0; else if (dryH != null) dryH++;
+  }
+  csK = k; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
+}
 export default function make(__lib) {
 const { THREE, SEOUL_ORIGIN } = __lib;
 
@@ -232,15 +245,17 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? liveTempAt(liveData.tempLive, gh) : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat); } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
-    const sd = liveData.snowDepthM;
-    snowCover = autoMode !== null && mode === autoMode && sd >= .005 ? Math.min(1, sd / .03) : 0;
+    // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
+    const cg = climM !== null && mode === climM && !liveData.live ? climGround(Date.now(), ms => normalTempC(ms, null, curOrigin.lat)) : null;
+    const sd = cg ? cg.cm / 100 : liveData.snowDepthM;
+    snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
     // 서리: 실황 맑은(구름 40% 아래) 아침, 게임 시각 기온이 0도 이하면 4.5~9.5시 땅과 지붕이 옅게 하얗다(최대 FROST, 6시 가장 짙고 해 뜬 뒤 녹음, 추정)
     { const gh = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour, t = liveData.tempC;
       frost = autoMode !== null && mode === autoMode && mode === 'clear' && liveData.live && liveData.cloudPct != null && liveData.cloudPct < 40 && t <= 0 && gh >= 4.5 && gh < 9.5
         ? FROST * Math.min(1, (gh - 4.5) / 1.5, (9.5 - gh) / 3.5) * Math.min(1, -t / 3 + .4) : 0; }
     // 젖은 땅: 비가 그친 뒤 3시간에 걸쳐 마름 (처음 0.8, 추정: 기온, 햇볕, 바람을 따로 보지 않음)
     const dh = liveData.dryH != null ? liveData.dryH + (Date.now() - (liveData.updatedAt || Date.now())) / 36e5 : null;
-    wetCover = autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
+    wetCover = cg ? (mode !== 'snow' && cg.dryH != null ? .8 * Math.max(0, 1 - cg.dryH / 3) : 0) : autoMode !== null && mode === autoMode && mode !== 'snow' && dh != null ? .8 * Math.max(0, 1 - dh / 3) : 0;
     { const t = autoMode !== null && mode === autoMode && (mode === 'clear' || mode === 'wind') ? cloudOvc(liveData.cloudPct) : 0; cloudO += (t - cloudO) * Math.min(1, dt * .5); if (Math.abs(t - cloudO) < 1e-3) cloudO = t; } // 천천히 흐려지고 갬
     { const lv = autoMode !== null && mode === autoMode, t = mode !== 'haze' || foggy ? 0 : lv && dustBad(liveData) ? dustLevel(liveData) : .45; dustO += (t - dustO) * Math.min(1, dt * .5); if (Math.abs(t - dustO) < 1e-3) dustO = t; } /* 먼지 하늘: 실황이면 그 값, 고른 박무는 0.45 */
     sync(Math.min(1, dt * 1.4));
