@@ -21,7 +21,7 @@ assert.ok(Math.abs(n / yrs - want) < 12, `rain days a year ${n / yrs} vs ${want}
   const cold = climGround(after, () => -5); assert.ok(Math.abs(cold.cm - .5 * L) < .51 + .5 * 24 * 3, 'snow piles up ' + cold.cm); assert.ok(cold.cm >= .5 * L - .01, 'at least this block ' + cold.cm + ' ' + L);
   const warm = climGround(after + 36e5 * 2, () => 8); assert.notEqual(climGround(after + 36e5 * 2, () => -9, 'north').cm, warm.cm, 'cache keyed by place'); assert.ok(warm.cm < cold.cm, 'melts when warm'); assert.ok(warm.dryH >= 2 && warm.dryH <= 4, 'dry hours ' + warm.dryH); }
 const src = fs.readFileSync('public/app-ext/weather.js', 'utf8');
-assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\), climDays\(p\[0\], p\[1\]\)\)/);
+assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\) \+ climAnom\(\), climDays\(p\[0\], p\[1\]\)\)/);
 assert.match(src, /finally\(\(\) => \{ liveBusy = false; climTick\(p\); \}\)/); assert.match(src, /if \(liveData\.live\) \{ climM = null; return; \}/); assert.match(src, /climM === null \? mode === 'clear' : mode === climM/);
 // 6) 지역 표: 가까운 관측소(제주시, 광주, 부산, 강릉, 대구, 서울); 같은 날 해시라 대구에 비 오는 1월 날은 서울도 비; 제주 1월 비 날이 서울보다 많음
 { const at = (la, lo) => CLIM_ST.find(c => c[3] === climDays(la, lo))[0];
@@ -75,7 +75,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
 { const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
@@ -105,3 +105,9 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
   const m = s / n, cv = Math.sqrt(s2 / n - m * m) / m; assert.ok(Math.abs(m - 1) < .05 && cv > .25 && cv < .45, [m, cv].join());
   const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(windDay(t) - windDay(t + 864e5 / 4)) < .3); assert.equal(climWind(t, 14).s, climWind(t + 864e5 * 2, 14).s, 'daily 없으면 그대로');
   assert.match(fs.readFileSync('public/app-ext/rooftops.js', 'utf8'), /!!\(W\?\.liveOn \|\| W\?\.climOn\) && W\.liveData\?\.windSpeedMs >= SHADE_WIND/); console.log('wind day OK', m.toFixed(3), cv.toFixed(3)); }
+// 17) 눈, 비 가름과 평년 눈 쌓임도 그날 치우침(climAnom)을 더한 기온으로: 서울 12월, 3월은 해마다 눈 날과 비 날이 섞임
+{ const { climAnom, climateMode, climGround } = await import('../public/app-ext/weather.js'); let diff = 0;
+  for (let d = 0; d < 400; d++) { const t = Date.UTC(2020, 11, 1, 3) + d * 864e5 * 3.3; const T0 = normalTempC(t, null, 37.57, 1, 126.97); if (climateMode(t, T0) !== climateMode(t, T0 + climAnom(t))) diff++; }
+  assert.ok(diff > 0, 'anom changes some rain/snow');
+  const a = climGround(Date.UTC(2027, 0, 20, 3), ms => normalTempC(ms, null, 37.5, 1, 127, 50), 'x0'), b = climGround(Date.UTC(2027, 0, 20, 3), ms => normalTempC(ms, null, 37.5, 1, 127, 50) + climAnom(ms), 'x1');
+  assert.ok(Number.isFinite(a.cm) && Number.isFinite(b.cm)); console.log('anom snow/rain OK', diff); }
