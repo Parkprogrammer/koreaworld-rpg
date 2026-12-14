@@ -79,10 +79,16 @@ const bus = () => T.agents.filter(a => a.isBus && a.active && a.edge?.kr && !a.o
 const run = async (h, s) => { globalThis.__game.hour = h; for (let k = 0; k < s * 10; k++) { if (k % 100 === 99) st.yaw += Math.PI; frame(); if (k % 50 === 0) await new Promise(r => setTimeout(r, 0)); } return bus(); };
 const ride = (B, tag) => {
   const b = B[0], P = { x: b.motion[4], z: b.motion[6] };
-  toasts.length = 0; st.mode = 'walk'; st.pos.set(P.x + 300, 0, P.z); T.toggleBusRide();
+  // Another line can be right beside a point 300 m from the first bus.
+  // Stand 300 m east of the easternmost active bus for the approach toast.
+  const east = T.agents.filter(a => a.isBus && a.active).reduce((a, b) => a.motion[4] > b.motion[4] ? a : b);
+  toasts.length = 0; st.mode = 'walk'; st.pos.set(east.motion[4] + 300, 0, east.motion[6]);
+  assert.equal(T.toggleBusRide(), false, `${tag}: approach does not board`);
+  assert.equal(T.riding, null);
+  assert.ok(toasts[0]?.includes(east.showNo ?? east.lineNo) && toasts[0].includes('300m'), `${tag}: approach shows the nearby route and distance`);
   st.pos.set(P.x, 0, P.z); assert.equal(T.toggleBusRide(), true, `${tag}: boards`);
   const r = T.riding; assert.ok(r && r.showNo === b.showNo && EST.test(r.lineNo + r.lineName) && !EST.test(r.showNo + r.showName), `${tag}: riding shows the clean label, keeps the data label`);
-  T.toggleBusRide(); st.pos.set(X, 0, Z);
+  assert.equal(T.toggleBusRide(), false, `${tag}: alights`); assert.equal(T.riding, null); st.pos.set(X, 0, Z);
   assert.ok(toasts.length >= 3 && toasts.every(t => !EST.test(t)), `${tag}: toasts ${JSON.stringify(toasts)}`);
   return toasts.slice();
 };
