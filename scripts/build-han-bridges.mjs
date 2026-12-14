@@ -300,6 +300,12 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   if (name === '한강대교') Object.assign(decks[0], {
     sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });
+  // Dongho: both abutments continue above the expressways. Approximate
+  // the through lanes of A2239B144018..21 and A2238C850003/4/40/41
+  // by a level truss and short tie-ins, retaining the two rail anchors.
+  if (name === '동호대교') Object.assign(decks[0], {
+    D:29.3, yA:29, yB:29.1, gA:.3/40, gB:.2/28, viaductA:true, viaductB:true
+  });
   // Cheongdam north continues onto viaducts, not the DEM. OSM ways
   // 46709876/565664982 (layer 2) above 787102145/787102146 (layer 1).
   // Estimated rise to the two rail tile anchors at s=1026 (bases 20.3,
