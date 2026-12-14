@@ -298,6 +298,13 @@ console.log('small-shops OK');
   assert.match(J.t.rentcarCost, /28조/); assert.ok(en[J.t.rentcarCost] && en[J.t.rentcarAsk] && en[J.near.rentcar] && en[J.shop.find(r => r[0] === 'rentcar')[3]] && J.notFood.includes('rentcar'));
   console.log('small-shops rentcar OK');
 }
+
+// 철물점 겨울 물건: 염화칼슘 11~3월, 수도 계량기 보온재 11~2월 (season)
+{
+  assert.deepEqual(J.season['제설용 염화칼슘 (25 kg)'], [11, 3]); assert.deepEqual(J.season['수도 계량기 보온재'], [11, 2]);
+  for (const n of ['제설용 염화칼슘 (25 kg)', '수도 계량기 보온재']) assert.ok(J.menu.hard.some(([m]) => m === n) && en[n], n);
+  console.log('small-shops hard winter OK');
+}
 // 인력사무소(jobs): 새벽 4시 반~18시, 토요일도, 일 공휴일 쉼(추정)
 {
   delete globalThis.__game;
