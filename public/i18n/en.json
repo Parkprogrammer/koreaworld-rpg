@@ -11618,5 +11618,7 @@
 "이맘때답지 않게 포근, 지금 {s} 평년보다 {d}도 높아": "Unseasonably mild, {s} is {d}° above normal now",
 "평년보다 추운 날, 지금 {s} 평년보다 {d}도 낮아": "Colder than normal, {s} is {d}° below normal now",
 "실황 기온(모형값)과 이 시각 평년 기온(기상청 1991~2020 관측소 평년을 위치와 높이로 섞은 추정)의 차입니다. 겉옷 두께를 가볍게 해도 아침저녁 일교차는 남아 있어요.": "The gap between the live temperature (a model value) and the normal for this hour (KMA 1991-2020 station normals blended by position and altitude, an estimate). You can wear a lighter coat, but mornings and evenings are still cool.",
-"실황 기온(모형값)과 이 시각 평년 기온(기상청 1991~2020 관측소 평년을 위치와 높이로 섞은 추정)의 차입니다. 갑자기 추워진 날은 체온 관리와 수도 계량기 동파에 신경 쓰세요.": "The gap between the live temperature (a model value) and the normal for this hour (KMA 1991-2020 station normals blended by position and altitude, an estimate). On a sudden cold day keep warm and protect water meters from freezing."
+"실황 기온(모형값)과 이 시각 평년 기온(기상청 1991~2020 관측소 평년을 위치와 높이로 섞은 추정)의 차입니다. 갑자기 추워진 날은 체온 관리와 수도 계량기 동파에 신경 쓰세요.": "The gap between the live temperature (a model value) and the normal for this hour (KMA 1991-2020 station normals blended by position and altitude, an estimate). On a sudden cold day keep warm and protect water meters from freezing.",
+"📅 이번 주 (평년 날씨 모형, 추정)": "📅 This week (climate-normal weather model, estimate)",
+"실황을 못 받는 동안 게임이 쓰는 평년 날씨 모형이 낼 날씨예요. 가까운 관측소 평년값에 날마다 흔들림을 더한 추정이라 실제 예보가 아니에요.": "This is the weather the game’s climate-normal model will produce while live data is unavailable. It is an estimate from nearby station normals with day-to-day variation, not a real forecast."
 }
