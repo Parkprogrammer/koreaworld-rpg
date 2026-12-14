@@ -299,7 +299,7 @@ export function create(X) {
     const fin = () => { if (life?.done !== today || today.has(k)) return; life.done.add(k); pay(40, 2e3, n, fmtTpl(L.mem, [an.label, ak]), an.lat, an.lon); onToast?.(fmtTpl(L.done, [ak, an.label])); };
     lx?.step(dt, { n, b, an, tx, tz, d, h, online: life.online, sleeping: life.sleeping, done: life.done.has(k), fin, rain: effW() === NK[26], adv: m => advanceLife(S, m) });
     if (d <= 45 && !life.done.has(k) && !lx?.owns?.(b[2])) fin(); // 자동 생활이 맡은 일(점심, 커피, 장보기, 수다)은 그 일을 마쳐야 끝난다
-    // 작은 사건: 출근,업무 블록 절반이 지나도 멀면 직장 전화, 자유 시간엔 가까운 이웃의 심부름 부탁, 비 오면 옆 사람에게 우산.
+    // 작은 사건: 출근,업무 블록 절반이 지나도 멀면 직장 전화, 자유 시간엔 가까운 이웃의 심부름 부탁.
     if (/comm|work/.test(b[2]) && !life.done.has(k) && life.lw !== k && h - b[0] > (b[1] - b[0]) * .5 && d > 300) { life.lw = k; onToast?.(fmtTpl(L.late, [an.label])); }
     const q = life.q, nb = S.active.find(a => a.npc !== n && !isKid(a.npc) && d2(a.x, a.z, px, pz) < 12), nr = nb && d2(nb.x, nb.z, px, pz);
     if (!q && (life.qT = (life.qT || 0) + dt) > 100 && !/comm|work|home/.test(b[2]) && nr && nr < 12) {
@@ -308,9 +308,6 @@ export function create(X) {
       life.qT = 0;
     }
     if (q && d2(q.x, q.z, px, pz) <= 30) { life.q = null; pAff.set(q.m.uuid, cl((pAff.get(q.m.uuid) || 0) + .2, 0, 1)); pay(60, 3e3, q.m, fmtTpl(L.qmem, [q.l])); onToast?.(fmtTpl(L.qdone, [q.m.displayName])); }
-    if (effW() === NK[26] && nr && nr < 2.6 && !(life.um ||= new Set()).has(nb.npc.uuid)) {
-      const m = nb.npc; life.um.add(m.uuid); pAff.set(m.uuid, cl((pAff.get(m.uuid) || 0) + .15, 0, 1)); pay(15, 0, m, L.umem); onToast?.(fmtTpl(L.um, [m.displayName]));
-    }
     // 8차: 화면 아래 띠(#npc-ticker)는 폰에서 조이스틱과 버튼을 덮어 없앴다. 같은 내용은 장소 카드(#hud) 안 한 줄로 옮긴다
     //   (장소 카드를 눌러 펼칠 때만). 0.5초마다, 글이 바뀔 때만 고친다
     if ((life.hT = (life.hT || 0) - dt) > 0) return; life.hT = .5;
