@@ -159,6 +159,7 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     const f16 = fb(16, false), run = f16.filter(x => x.pts);
     assert.ok(run.length >= 6 && run.every(x => x.ac === 'exercise_run' && x.pts.length === 4 && x.pts.every(Number.isFinite) && Math.hypot(x.pts[0] - 250, x.pts[1] - 250) < 46) && f16.filter(x => !x.pts).length % 2 === 0 && f16.some(x => !x.pts), 'school field football after class: ' + f16.length);
     assert.ok(!fb(11, false).length && !fb(16, false, true).length, 'no football in class time or rain');
+    { const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), schoolBreak: true }; assert.ok(fb(11, false).length, 'vacation weekday football from morning'); globalThis.__game = W0; }
   }
   {
     // 마스크는 꺼 둠(얼굴에서 떠 보임), 눈 오면 일부 우산과 운동장 눈사람

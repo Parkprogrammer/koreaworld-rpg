@@ -253,7 +253,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 학교 운동장 축구 (manifest.playgrounds [중심 x, z, 주축 각, 반길이, 조회대 쪽 반폭]): 평일 방과 후, 주말 낮에 비 오지 않으면
       // 운동장 셋 중 둘(주말 둘 중 하나)에서 6~12명이 축을 따라 앞뒤로 뛰고(달리기 동작, 2점 경로를 오감), 양쪽 골대 앞에 골키퍼가 선다. 주말엔 청년도 섞인다
       const PG = pgF();
-      if (PG && !rain && !sPlay && !hT && inW(h, [we ? K.fbWe : K.fb])) for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [mx, mz, t, L, g] of PG[(floor(px / 500) + i) + ',' + (floor(pz / 500) + j)] || []) {
+      if (PG && !rain && !sPlay && !hT && inW(h, [we || breakNow() ? K.fbWe : K.fb])) /* 방학 평일은 주말처럼 낮부터 */ for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [mx, mz, t, L, g] of PG[(floor(px / 500) + i) + ',' + (floor(pz / 500) + j)] || []) {
         if (hypot(mx - px, mz - pz) > K.fbR || L < 14) continue;
         const id = 'fb:' + (mx | 0) + ',' + (mz | 0), q = hs(id); if (q % (we ? 2 : 3) > (we ? 0 : 1)) continue;
         const ux = cos(t), uz = sin(t), W = max(4, Math.abs(g)), at = (a, b) => [mx + a * ux - b * uz, mz + a * uz + b * ux], n = 6 + q % 7;
