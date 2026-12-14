@@ -11311,5 +11311,12 @@
 "새해 첫 영업일이라 은행이 평소보다 한 시간 늦은 오전 10시에 문을 엽니다.": "It is the first business day of the year, so banks open an hour later than usual, at 10 a.m.",
 "관공서와 많은 회사가 오전 10시에 출근하고 은행도 10시에 열어 아침길을 수험생에게 비워 둡니다. 영어 듣기 평가(13시 10분~13시 35분)에는 비행기 이착륙이 멈추니 시험장 주변에서는 경적과 소음을 삼가 주세요.": "Public offices and many companies start at 10 a.m. and banks also open at 10, keeping the morning roads clear for test takers. Flights stop taking off and landing during the English listening test (13:10 to 13:35), so please avoid horns and noise near test sites.",
 "지금 {s} 올겨울 첫 영하": "First below-zero morning of the winter now in {s}",
-"{s} 아침 기온이 {c}도로 이번 겨울 처음 0도 아래로 내려갔습니다. 수도 계량기와 화분을 챙기고 그늘진 길은 미끄러울 수 있어요.": "The morning temperature in {s} fell to {c} degrees, below zero for the first time this winter. Protect water meters and potted plants, and watch for slippery shaded paths."
+"{s} 아침 기온이 {c}도로 이번 겨울 처음 0도 아래로 내려갔습니다. 수도 계량기와 화분을 챙기고 그늘진 길은 미끄러울 수 있어요.": "The morning temperature in {s} fell to {c} degrees, below zero for the first time this winter. Protect water meters and potted plants, and watch for slippery shaded paths.",
+"{s} 장마철 들어서요": "Rainy season begins in {s}",
+"{s} 장마철 끝나 가요": "Rainy season winds down in {s}",
+"오늘은 {s} 평년 장마 시작일입니다. 한 달쯤 비 오는 날이 잦고 한 번에 많이 올 수 있어요. 우산을 챙기고 계곡, 하천변은 조심하세요(해마다 시작일이 달라 평년 기준 추정).": "Today is the usual start of the monsoon (jangma) in {s}. For about a month rain comes often and can be heavy at once. Carry an umbrella and take care near valleys and riverbanks (start dates vary each year, so this is an estimate from the climate normal).",
+"오늘은 {s} 평년 장마 끝나는 날입니다. 장마가 물러나면 무더위와 열대야가 이어지기 쉬워요(해마다 다르니 평년 기준 추정).": "Today is the usual end of the monsoon in {s}. Once it moves away, hot days and tropical nights tend to follow (it varies each year, so this is an estimate from the climate normal).",
+"장마철이라 우산을 매일 들고 다닌다": "Rainy season, so I carry an umbrella every day",
+"빨래가 안 말라서 방에 제습기 돌리는 중": "Laundry will not dry, running the dehumidifier in my room",
+"비 그친 틈에 얼른 장 보고 왔다": "Ran out for groceries while the rain paused"
 }

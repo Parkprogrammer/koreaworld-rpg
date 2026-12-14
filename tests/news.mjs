@@ -109,3 +109,6 @@ assert.ok(fs.readFileSync(new URL('../public/news/news.js', import.meta.url), 'u
 { assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'suneung').length, 1); assert.equal(kv('2026-11-20T09:00').filter(e => e.k === 'suneung').length, 0); console.log('news suneung ok'); }
 { assert.equal(kv('2026-12-30T09:00').filter(e => e.k === 'bankday').length, 1); assert.ok(kv('2027-01-04T09:00').some(e => e.k === 'bankday' && /10시/.test(e.n))); assert.equal(kv('2027-01-05T09:00').filter(e => e.k === 'bankday').length, 0); console.log('news bankday ok'); }
 assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 'suneung day bank hours are in the suneung notice, not the new year one');
+{ const m = s => kv(s).filter(e => e.k === 'monsoon');
+  assert.deepEqual(m('2027-06-19T09:00').map(e => e.sd), ['제주'], 'jeju first'); assert.ok(m('2027-06-23T09:00').some(e => e.sd === '부산') && !m('2027-06-23T09:00').some(e => e.sd === '서울'));
+  assert.ok(m('2027-06-25T09:00').some(e => e.sd === '서울' && /장마철 들어서요/.test(e.n))); assert.ok(m('2027-07-26T09:00').some(e => e.sd === '서울' && /끝나 가요/.test(e.n))); assert.equal(m('2027-07-01T09:00').length, 0); console.log('news monsoon ok'); }

@@ -106,3 +106,6 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
 { const { schoolCeremony } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
   assert.equal(schoolCeremony(at('2027-01-04'), {}), 'grad'); assert.equal(schoolCeremony(at('2027-03-02'), {}), 'entr'); assert.equal(schoolCeremony(at('2026-03-03'), {}), 'entr', '3/2 substitute holiday in 2026');
   assert.equal(schoolCeremony(at('2026-03-02'), {}), null); assert.equal(schoolCeremony(at('2027-03-02'), { weekday: 2 }), null); assert.equal(schoolCeremony(at('2027-05-02'), { ceremony: 'grad' }), 'grad'); console.log('school ceremony ok'); }
+{ const { monsoonOf, monsoonZone } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  assert.equal(monsoonZone('제주'), 'jeju'); assert.equal(monsoonZone('경북'), 'south'); assert.equal(monsoonZone('대전'), 'central'); assert.equal(monsoonZone(37.5), 'central'); assert.equal(monsoonZone(35.1), 'south'); assert.equal(monsoonZone(NaN), null);
+  assert.equal(monsoonOf(at('2027-06-25'), '서울'), 'start'); assert.equal(monsoonOf(at('2027-07-10'), '서울'), 'on'); assert.equal(monsoonOf(at('2027-07-26'), '서울'), 'end'); assert.equal(monsoonOf(at('2027-07-27'), '서울'), null); assert.equal(monsoonOf(at('2027-07-22'), '제주'), null); console.log('monsoon ok'); }

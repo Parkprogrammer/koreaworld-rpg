@@ -154,6 +154,13 @@ export function boknal(y) {
 }
 // 오늘(KST)이 복날이면 'cho' | 'jung' | 'mal', 아니면 null
 export function bokOf(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d), b = boknal(k.y); return Object.keys(b).find(x => b[x] === md) || null; }
+// 장마 평년(1991~2020 기상청 평년값): 제주 6/19~7/20, 남부 6/23~7/24, 중부 6/25~7/26. 해마다 실제 시작, 끝은 열흘 넘게
+//   달라서 이것은 평년 기준 추정. 남부는 부산, 대구, 광주, 울산, 전북, 전남, 경북, 경남. 위도로 물으면 34도 아래 제주, 36.1도 아래 남부(추정)
+export const MONSOON = { jeju: ['0619', '0720'], south: ['0623', '0724'], central: ['0625', '0726'] };
+const MON_SOUTH = /^(부산|대구|광주|울산|전북|전남|경북|경남)/;
+export const monsoonZone = s => typeof s === 'number' ? (Number.isFinite(s) ? (s < 34 ? 'jeju' : s < 36.1 ? 'south' : 'central') : null) : !s ? null : s === '제주' ? 'jeju' : MON_SOUTH.test(s) ? 'south' : 'central';
+// 그날(KST)이 그 지역 평년 장마의 시작날 'start', 끝날 'end', 그 사이 'on', 아니면 null
+export function monsoonOf(t = Date.now(), s) { const z = monsoonZone(s); if (!z) return null; const k = kstDate(t), md = pad(k.m) + pad(k.d), [a, b] = MONSOON[z]; return md === a ? 'start' : md === b ? 'end' : md > a && md < b ? 'on' : null; }
 // 대학수학능력시험일 (교육부 시행 계획 발표: 2026학년도 2025-11-13, 2027학년도 2026-11-19, 2028학년도 2027-11-18). 그날은 관공서와
 // 많은 기업이 10시 출근(교육부, 인사혁신처 협조 요청)이라 아침 출근 흐름이 늦어진다
 export const SUNEUNG = ['2025-11-13', '2026-11-19', '2027-11-18'];
