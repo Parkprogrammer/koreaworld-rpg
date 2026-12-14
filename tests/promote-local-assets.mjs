@@ -708,9 +708,10 @@ try {
   const checkSite = (id, keys) => {
     const site = community.find(s => s.id === id);
     assert.ok(site, `site ${id} missing`);
-    // The prop streamer caps elapsed time at 0.25 s and rebuilds after 0.75 s.
+    // A site change rebuilds after 0.75 s. A single 1 s frame is clamped to
+    // 0.25 s and can leave both meshes and collisions at the previous site.
     const pos = { x: toX(site.c[1]), z: toZ(site.c[0]) };
-    for (let frame = 0; frame < 4; frame++) props.update(.25, pos, 'night');
+    for (let frame = 0; frame < 60; frame++) props.update(1 / 60, pos, 'night');
     for (const k of keys) {
       const p = PROMOTED.find(x => x.key === k);
       const m = scene.getObjectByName(p.file);

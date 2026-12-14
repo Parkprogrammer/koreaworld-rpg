@@ -21,7 +21,7 @@ assert.ok(Math.abs(n / yrs - want) < 12, `rain days a year ${n / yrs} vs ${want}
   const cold = climGround(after, () => -5); assert.ok(Math.abs(cold.cm - .5 * L) < .51 + .5 * 24 * 3, 'snow piles up ' + cold.cm); assert.ok(cold.cm >= .5 * L - .01, 'at least this block ' + cold.cm + ' ' + L);
   const warm = climGround(after + 36e5 * 2, () => 8); assert.notEqual(climGround(after + 36e5 * 2, () => -9, 'north').cm, warm.cm, 'cache keyed by place'); assert.ok(warm.cm < cold.cm, 'melts when warm'); assert.ok(warm.dryH >= 2 && warm.dryH <= 4, 'dry hours ' + warm.dryH); }
 const src = fs.readFileSync('public/app-ext/weather.js', 'utf8');
-assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\), climDays\(p\[0\], p\[1\]\)\)/);
+assert.match(src, /climOn = climM !== null && mode === climM && !liveData\.live;/); assert.match(src, /cg = climOn \? climGround\(Date\.now\(\), ms => normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\), cLa \+ ':' \+ cLo \+ ':' \+ cY \+ ':' \+ CLIM_ST\.findIndex\(c => c\[3\] === cD\), cD\)/); assert.match(src, /climateMode\(Date\.now\(\), normalTempC\(Date\.now\(\), null, p\[0\], 1, p\[1\], hereY\) \+ climAnom\(\), climDays\(p\[0\], p\[1\]\)\)/);
 assert.match(src, /finally\(\(\) => \{ liveBusy = false; climTick\(p\); \}\)/); assert.match(src, /if \(liveData\.live\) \{ climM = null; return; \}/); assert.match(src, /climM === null \? mode === 'clear' : mode === climM/);
 // 6) 지역 표: 가까운 관측소(제주시, 광주, 부산, 강릉, 대구, 서울); 같은 날 해시라 대구에 비 오는 1월 날은 서울도 비; 제주 1월 비 날이 서울보다 많음
 { const at = (la, lo) => CLIM_ST.find(c => c[3] === climDays(la, lo))[0];
@@ -55,7 +55,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
   const day = mo => Date.UTC(2027, mo, 15, 3); let sum = 0; for (let h = 0; h < 24; h++) sum += climWind(day(3), h).s; assert.ok(Math.abs(sum / 24 - WIND_MS[3]) < .15, 'daily mean ' + sum / 24);
   assert.ok(climWind(day(2), 14).s > climWind(day(8), 14).s); assert.ok(climWind(day(0), 14.5).s > 2 * climWind(day(0), 3).s); assert.equal(climWind(day(0)).d, 315);
   assert.ok(climWind(day(0), 12, true).s > climWind(day(0), 12).s);
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow'\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; \}/); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow', true\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; const cd = climDays\(hereLL\[0\], hereLL\[1\]\), cr = climRainMm\(Date\.now\(\), cd, climMm\(hereLL\[0\], hereLL\[1\]\)\); liveData\.precipMm = mode === 'rain' \? cr : null; liveData\.snowCm = mode === 'snow' \? cr : null; \}/); }
 // 11) 습도와 여름 체감: 7월 평균 습도가 가장 높고, 오후가 새벽보다 낮고, 비 오면 90 이상; 기상청 여름 식은 습하면 기온보다 높고 건조하면 낮음
 { assert.equal(Math.max(...RH_MONTH), RH_MONTH[6]); const d = Date.UTC(2027, 6, 15, 3);
   assert.ok(climRH(d, 15) < climRH(d, 4)); assert.ok(climRH(d, 15, true) >= 90);
@@ -75,7 +75,7 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
 { const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\) \+ climAnom\(ms\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
@@ -100,3 +100,32 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cl
   assert.ok(Math.abs(s / n - 1) < .05 && lo >= .6 && hi <= 1.4, [s / n, lo, hi].join()); assert.ok(cl > 1.15 && ov < .85, [cl, ov].join());
   const t = Date.UTC(2027, 0, 10, 3), A = skyAmp(t, 37.57, 126.97); assert.ok(Math.abs(normalTempC(t, 15, 37.57, A, 126.97) - normalTempC(t, 3, 37.57, A, 126.97) - A * (normalTempC(t, 15, 37.57, 1, 126.97) - normalTempC(t, 3, 37.57, 1, 126.97))) < .25);
   console.log('sky amp OK', (s / n).toFixed(3), cl, ov); }
+// 16) 날마다 바람 세기(windDay): 평균 1 가까이, 변동 계수 0.25~0.45, 하루 사이 급변 없음; 지붕 그늘막도 평년 바람으로 접힘
+{ const { windDay, climWind } = await import('../public/app-ext/weather.js'); let s = 0, s2 = 0, n = 0; for (let d = 0; d < 3650; d++) { const v = windDay(Date.UTC(2020, 0, 1 + d, 3)); s += v; s2 += v * v; n++; }
+  const m = s / n, cv = Math.sqrt(s2 / n - m * m) / m; assert.ok(Math.abs(m - 1) < .05 && cv > .25 && cv < .45, [m, cv].join());
+  const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(windDay(t) - windDay(t + 864e5 / 4)) < .3); assert.equal(climWind(t, 14).s, climWind(t + 864e5 * 2, 14).s, 'daily 없으면 그대로');
+  assert.match(fs.readFileSync('public/app-ext/rooftops.js', 'utf8'), /!!\(W\?\.liveOn \|\| W\?\.climOn\) && W\.liveData\?\.windSpeedMs >= SHADE_WIND/); console.log('wind day OK', m.toFixed(3), cv.toFixed(3)); }
+// 17) 눈, 비 가름과 평년 눈 쌓임도 그날 치우침(climAnom)을 더한 기온으로: 서울 12월, 3월은 해마다 눈 날과 비 날이 섞임
+{ const { climAnom, climateMode, climGround } = await import('../public/app-ext/weather.js'); let diff = 0;
+  for (let d = 0; d < 400; d++) { const t = Date.UTC(2020, 11, 1, 3) + d * 864e5 * 3.3; const T0 = normalTempC(t, null, 37.57, 1, 126.97); if (climateMode(t, T0) !== climateMode(t, T0 + climAnom(t))) diff++; }
+  assert.ok(diff > 0, 'anom changes some rain/snow');
+  const a = climGround(Date.UTC(2027, 0, 20, 3), ms => normalTempC(ms, null, 37.5, 1, 127, 50), 'x0'), b = climGround(Date.UTC(2027, 0, 20, 3), ms => normalTempC(ms, null, 37.5, 1, 127, 50) + climAnom(ms), 'x1');
+  assert.ok(Number.isFinite(a.cm) && Number.isFinite(b.cm)); console.log('anom snow/rain OK', diff); }
+// 18) 겨울 한파 날은 맑고 바람 셈(winterZ): 1월 추운 날 구름 평균이 포근한 날보다 낮고 바람은 셈, 여름은 영향 없음
+{ const { winterZ, climSky, windDay, climAnom } = await import('../public/app-ext/weather.js'); const c = [[0, 0, 0], [0, 0, 0]];
+  for (let y = 2020; y < 2030; y++) for (let d = 1; d <= 31; d++) { const t = Date.UTC(y, 0, d, 3), z = winterZ(t); if (Math.abs(z) < .5) continue; const i = z < 0 ? 0 : 1; c[i][0] += climSky(t, 37.57, 126.97); c[i][1] += windDay(t); c[i][2]++; }
+  const cold = c[0].map(v => v / c[0][2]), warm = c[1].map(v => v / c[1][2]); assert.ok(cold[0] < warm[0] - 5 && cold[1] > warm[1], [cold, warm].join('|'));
+  assert.equal(winterZ(Date.UTC(2027, 6, 10, 3)), 0); console.log('winter z OK', cold.map(v => v.toFixed(2)).join(), warm.map(v => v.toFixed(2)).join()); }
+// 19) 평년 비 세기(climRainMm): 7월 평균이 1월의 5배 넘고, 날마다 흔들림(큰비 날 있음), 빗줄기 수와 우산도 이 값으로
+{ const { climRainMm, RAIN_MM } = await import('../public/app-ext/weather.js'); const avg = m => { let s = 0, mx = 0; for (let y = 2020; y < 2030; y++) for (let d = 1; d <= 28; d++) { const v = climRainMm(Date.UTC(y, m, d, 3)); s += v; mx = Math.max(mx, v); } return [s / 280, mx]; };
+  const [j, jm] = avg(0), [l, lm] = avg(6); assert.ok(l > j * 5 && l > 2.5 && l < 4.5 && j < .6 && lm > 10, [j, l, lm].join()); assert.equal(RAIN_MM.length, 12);
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /rain && \(autoMode !== null && mode === autoMode \|\| climOn\) \? rainK\(liveData\.precipMm\)/);
+  assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /const mm = \(W\?\.liveOn \|\| W\?\.climOn\) && W\.mode === 'rain'/); console.log('clim rain mm OK', j.toFixed(2), l.toFixed(2), lm); }
+// 20) 평년 눈 쌓임도 그날 세기로(climRainMm cm/h), 눈송이 수도
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(m === 'snow'\) cm \+= climRainMm\(tt, DAYS, MM\); else/);
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /autoMode !== null && mode === autoMode \|\| climOn \? snowK\(liveData\.snowCm\)/);
+// 21) 지역 비 세기(CLIM_ST 다섯째 월 강수량): 부산 4월은 서울보다 세고, 강릉 9월 큰비, 대구 7월은 서울보다 약함
+{ const { climMm, climRainMm, climDays, CLIM_ST } = await import('../public/app-ext/weather.js'); for (const c of CLIM_ST) assert.equal(c[4]?.length, 12, c[0]);
+  const at = (m, la, lo) => { let s = 0; for (let d = 1; d <= 28; d++) s += climRainMm(Date.UTC(2027, m, d, 3), climDays(la, lo), climMm(la, lo)); return s / 28; };
+  assert.ok(at(3, 35.1, 129.03) > at(3, 37.57, 126.97) * 1.4); assert.ok(at(8, 37.75, 128.89) > at(8, 37.57, 126.97) * 1.1); assert.ok(at(6, 35.88, 128.62) < at(6, 37.57, 126.97));
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /cr = climRainMm\(Date\.now\(\), cd, climMm\(hereLL\[0\], hereLL\[1\]\)\)/); console.log('regional rain mm OK'); }

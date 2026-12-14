@@ -32,3 +32,7 @@ const step = f => { if (hemi.intensity !== flashI) flashB = hemi.intensity; flas
 step(0); step(1); assert.equal(hemi.intensity, 5.2); step(0); assert.equal(hemi.intensity, 1.3);
 step(1); hemi.intensity = .4; step(0); assert.equal(hemi.intensity, .4, 'environment change during a flash wins');
 console.log('live-lightning OK');
+// 5. 평년 날씨(climOn) 여름 큰비(6 mm/h 이상)도 번개, 겨울이나 약한 비는 없음
+{ const { climThunder, THUNDER_MM } = await import('../public/app-ext/weather.js'); const jul = Date.UTC(2027, 6, 10, 3), jan = Date.UTC(2027, 0, 10, 3);
+  assert.equal(climThunder(true, THUNDER_MM, jul), true); assert.equal(climThunder(true, 3, jul), false); assert.equal(climThunder(true, 9, jan), false); assert.equal(climThunder(false, 9, jul), false);
+  assert.match(fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'), /liveData\.weatherCode >= 95 \|\| climThunder\(climOn, liveData\.precipMm\)\) && !noFlash\(\)/); console.log('clim thunder OK'); }

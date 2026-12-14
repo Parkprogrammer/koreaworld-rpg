@@ -21,7 +21,7 @@ export const breathK = t => !(t < BREATH[0]) ? 0 : min(1, (BREATH[0] - t) / (BRE
 // 한여름 맑은 한낮 양산 (data/npc/places.json k.psol, 추정): 체감온도(weather.feelsC, 없으면 기온) t도 이상, 게임 시각 h 안, 비, 눈, 안개 아니고 구름 적음
 // 비 올 때 우산 쓴 사람 몫(%): 실황 강수량이 적으면 덜 쓴다 (이슬비 0.3 mm/h 아래 55%, 1 mm/h 아래 80%, 그 위 다, 추정). 실황이 아니면 다
 export function umbShare(W = globalThis.__game?.weather) {
-  const mm = W?.liveOn && W.mode === 'rain' ? W.liveData?.precipMm : null;
+  const mm = (W?.liveOn || W?.climOn) && W.mode === 'rain' ? W.liveData?.precipMm : null; /* 평년 날씨면 climRainMm(추정) */
   return typeof mm !== 'number' ? 100 : mm < .3 ? 55 : mm < 1 ? 80 : 100;
 }
 // 눈사람 놀이: 눈이 오는 중이거나, 실황으로 눈이 3 cm 넘게 쌓여 있으면(weather.snowCover 1, 그친 뒤 맑은 날도) 운동장에서 (추정: 뭉칠 만한 눈 깊이)
@@ -178,7 +178,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       if (zone === 'park' && inW(h, K.park) && u < K.parkAr) return ar[7 + g];
       return null;
     },
-    ex(px, pz, h, rain, we) {
+    ex(px, pz, h, rain, we, low = false) {
       // 눈 오는 중이나 폭염, 한파 체감(stayIn): 거리 공연, 벤치 어르신 모임은 쉼. 눈 놀이 날(snowPlay: 눈 오거나 3 cm 넘게 쌓임): 운동장은 축구 대신 눈사람
       const aG = airGrade(), out = [], stayIn = wx() === 'snow' || harshTemp() || aG >= 3, sPlay = snowPlay(wx()), hT = harshTemp() || aG >= 2; /* 폭염, 한파 체감, 미세먼지에도 공연, 모임, 축구 쉼 */
       // 거리 공연: 저녁(주말은 오후부터), 비 오지 않을 때. 공연자는 손짓(wv), 관객은 반원으로 서서 보고 일부는 휴대폰으로 찍는다.
@@ -186,10 +186,15 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const bkCold = (globalThis.__game?.weather?.feelsC ?? 99) < 0, bkN = bkCold ? Math.ceil(K.buskN / 2) : K.buskN;
       if (!rain && !stayIn && inW(h, we ? K.buskWe : K.busk)) for (const [la, lo, yw] of P.bk) {
         const bx = toX(lo), bz = toZ(la); if (hypot(bx - px, bz - pz) > 160) continue;
-        const id = 'bk:' + la; if (bkCold && !we) continue; out.push({ i: id, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
-        for (let k = 0; k < bkN; k++) {
+        const id = 'bk:' + la; if (bkCold && !we) continue;
+        const count = low ? min(4, bkN) : bkN;
+        const stage = { id, sin: sin(yw), cos: cos(yw), fans: [], count };
+        out.push({ i: id, stage, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
+        // Keep both ends of the same arc, with the same IDs, on smaller devices.
+        for (let j = 0; j < count; j++) {
+          const k = Math.round(j * (bkN - 1) / (count - 1 || 1));
           const q = hs(id + k), a = yw + (k / (bkN - 1 || 1) - .5) * 2.3, r = 3.4 + (q % 9) * .12, x = bx + sin(a) * r, z = bz + cos(a) * r;
-          out.push({ i: id + ':' + k, a: ar[[0, 1, 2, 3, 3, 2, 5, 7][q % 8]], x, z, y: atan2(bx - x, bz - z), ac: 'social_chat', ph: q % 3 === 0 });
+          out.push({ i: id + ':' + k, stage, a: ar[[0, 1, 2, 3, 3, 2, 5, 7][q % 8]], x, z, y: atan2(bx - x, bz - z), ac: 'social_chat', ph: q % 3 === 0 });
         }
       }
       // 설날, 추석 당일(lunarPhase 2)은 노점 상인과 전통시장 흥정 장면 없음 (대부분 당일 문을 닫음, 추정; 가게 셔터 lib/shop-hours.js openDay.lunar와 같은 날)

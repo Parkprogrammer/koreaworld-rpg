@@ -9,15 +9,22 @@
 //   지역: 관측소 여덟(1991~2020 평년 강수일수 0.1 mm 이상, 기상청) 중 가장 가까운 곳의 표. 같은 날 해시 하나를 각 관측소 확률과 견주어
 //   비구름이 전국에 함께 지나가는 날이 많다(겨울 서해안 광주, 제주는 눈비 날이 서울의 1.5~2배, 대구 부산은 적음). 가장 가까운 관측소로 나눈 것은 추정
 export const RAIN_DAYS = [6.1, 5.8, 7.0, 8.4, 8.6, 9.9, 16.3, 14.7, 9.1, 6.1, 8.8, 7.8];
+// 평년 비 세기(mm/h, 추정): 서울 1991~2020 월 강수량(영문 위키 기후표, 기상청)을 그달 강수일수(RAIN_DAYS)와 덩어리 평균 7.5시간으로 나눠
+//   비 오는 시간 평균 세기(서울 1월 0.4, 7월 3.4 mm/h)로 보고, 날마다 해시로 로그 정규(RAIN_DAY_SD, 평균 1) 흔듦: 장마철 큰비와 겨울 이슬비. 지역은 가까운 관측소(CLIM_ST 다섯째, climMm)의 강수량과 강수일수
+export const RAIN_MM = [16.8, 28.2, 36.9, 72.9, 103.6, 129.5, 414.4, 348.2, 141.5, 52.2, 51.1, 22.6], RAIN_DAY_SD = .8;
+export function climRainMm(t = Date.now(), DAYS = RAIN_DAYS, MM = RAIN_MM) { const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('rm' + k.toISOString().slice(0, 10) + j); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return Math.round(MM[m] / DAYS[m] / 7.5 * Math.exp(RAIN_DAY_SD * 2 * z - RAIN_DAY_SD * RAIN_DAY_SD / 2) * 10) / 10; }
+// 평년 날씨 뇌우(추정): 6~9월 평년 비 세기가 THUNDER_MM mm/h 이상인 날(여름 소나기성 큰비)은 번개. 서울 7월 비 오는 날의 약 13%
+export const THUNDER_MM = 6;
+export function climThunder(on, mm, t = Date.now()) { const m = new Date(t + 9 * 36e5).getUTCMonth(); return !!on && m >= 5 && m <= 8 && mm >= THUNDER_MM; }
 export const CLIM_ST = [
-  ['seoul', 37.57, 126.97, RAIN_DAYS],
-  ['busan', 35.10, 129.03, [5.4, 5.9, 8.3, 9.2, 9.1, 10.4, 13.6, 11.9, 9.2, 5.3, 6.0, 4.7]],
-  ['daegu', 35.88, 128.62, [4.5, 4.7, 7.1, 8.2, 8.8, 9.4, 13.9, 13.4, 9.3, 5.2, 5.1, 4.4]],
-  ['gangneung', 37.75, 128.89, [6.2, 5.7, 8.8, 8.9, 9.1, 10.8, 16.0, 16.4, 11.8, 7.8, 7.3, 4.6]],
-  ['gwangju', 35.17, 126.89, [10.1, 8.2, 8.8, 8.9, 9.0, 10.2, 15.1, 15.0, 9.6, 6.8, 8.8, 10.2]],
-  ['jeju', 33.51, 126.53, [12.2, 10.2, 10.3, 9.4, 9.8, 11.7, 11.8, 13.2, 11.2, 6.7, 9.8, 11.5]],
-  ['daejeon', 36.37, 127.37, [8.0, 7.0, 8.3, 8.3, 8.2, 9.9, 16.4, 14.8, 9.1, 6.1, 8.5, 9.3]],
-  ['chuncheon', 37.90, 127.74, [6.2, 5.9, 7.3, 8.3, 9.1, 9.9, 15.6, 14.0, 8.3, 6.0, 8.0, 7.5]],
+  ['seoul', 37.57, 126.97, RAIN_DAYS, RAIN_MM], /* 다섯째: 월 강수량 mm(같은 표) */
+  ['busan', 35.10, 129.03, [5.4, 5.9, 8.3, 9.2, 9.1, 10.4, 13.6, 11.9, 9.2, 5.3, 6.0, 4.7], [34.5, 49.6, 89.7, 140.9, 155.9, 188.4, 326.8, 266.5, 160.6, 79.6, 50.4, 33.8]],
+  ['daegu', 35.88, 128.62, [4.5, 4.7, 7.1, 8.2, 8.8, 9.4, 13.9, 13.4, 9.3, 5.2, 5.1, 4.4], [18.6, 25.4, 49.0, 70.6, 77.9, 129.2, 223.9, 245.3, 142.4, 50.1, 29.7, 18.7]],
+  ['gangneung', 37.75, 128.89, [6.2, 5.7, 8.8, 8.9, 9.1, 10.8, 16.0, 16.4, 11.8, 7.8, 7.3, 4.6], [47.9, 48.0, 65.1, 81.9, 79.2, 118.5, 250.2, 292.9, 229.3, 113.9, 81.1, 36.9]],
+  ['gwangju', 35.17, 126.89, [10.1, 8.2, 8.8, 8.9, 9.0, 10.2, 15.1, 15.0, 9.6, 6.8, 8.8, 10.2], [32.6, 43.6, 61.9, 86.6, 91.4, 152.6, 294.2, 326.4, 145.0, 59.0, 50.2, 37.1]],
+  ['jeju', 33.51, 126.53, [12.2, 10.2, 10.3, 9.4, 9.8, 11.7, 11.8, 13.2, 11.2, 6.7, 9.8, 11.5], [67.5, 57.2, 90.6, 89.7, 95.6, 171.2, 210.2, 272.3, 227.8, 95.1, 69.5, 55.6]],
+  ['daejeon', 36.37, 127.37, [8.0, 7.0, 8.3, 8.3, 8.2, 9.9, 16.4, 14.8, 9.1, 6.1, 8.5, 9.3], [25.5, 37.2, 51.6, 81.6, 91.8, 167.3, 306.9, 299.8, 152.5, 59.3, 48.0, 29.7]],
+  ['chuncheon', 37.90, 127.74, [6.2, 5.9, 7.3, 8.3, 9.1, 9.9, 15.6, 14.0, 8.3, 6.0, 8.0, 7.5], [18.6, 27.6, 33.5, 71.5, 99.4, 122.9, 398.2, 319.9, 128.1, 49.3, 48.3, 24.2]],
 ];
 // 관측소 평년 기온(1991~2020, 기상청; 영문 위키 기후표). 높이는 보지 않음(산간은 실제보다 따뜻하게 나옴, 추정): [이름, 위도, 경도, 월평균, 월평균 최고, 월평균 최저]. 서울은 위도 모형의 기준이라 뺌
 export const TEMP_ST = [
@@ -37,6 +44,7 @@ export function climDust(t = Date.now()) {
   return p > 0 && (fnv('cd' + y + '-' + (m + 1) + '-' + k.getUTCDate()) % 10000) / 10000 < p;
 }
 // 위도, 경도에서 가장 가까운 관측소의 월별 강수일수 표
+export function climMm(la = 37.57, lo = 126.97) { const d = climDays(la, lo); return CLIM_ST.find(c => c[3] === d)?.[4] || RAIN_MM; } /* climDays와 같은 관측소의 월 강수량 */
 export function climDays(la = 37.57, lo = 126.97) {
   let best = RAIN_DAYS, bd = Infinity;
   for (const [, a, o, d] of CLIM_ST) { const e = (la - a) ** 2 + ((lo - o) * .82) ** 2; if (e < bd) { bd = e; best = d; } }
@@ -81,13 +89,18 @@ export function sunPct(m, lat, lon) {
   if (!Number.isFinite(lat) || !Number.isFinite(lon)) return SUN_PCT[m];
   let w = 0, v = 0; for (const [la, lo, S] of SUN_ST) { const q = 1 / ((lat - la) ** 2 + ((lon - lo) * .82) ** 2 + .05); w += q; v += q * S[m]; } return v / w;
 }
-export function climSky(t = Date.now(), lat = NaN, lon = NaN) { const k = new Date(t + 9 * 36e5), u = (h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; })(fnv('sky' + k.toISOString().slice(0, 10))) / 4294967296; return Math.round(Math.max(0, Math.min(100, 100 - sunPct(k.getUTCMonth(), lat, lon) + (u - .5) * 80))); }
+export function climSky(t = Date.now(), lat = NaN, lon = NaN) { const k = new Date(t + 9 * 36e5), u = (h => { h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (h ^ (h >>> 16)) >>> 0; })(fnv('sky' + k.toISOString().slice(0, 10))) / 4294967296; return Math.round(Math.max(0, Math.min(100, 100 - sunPct(k.getUTCMonth(), lat, lon) + (u - .5) * 80 + WINTER_SKY * winterZ(t)))); }
 // 평년 날씨 맑은 날, 흐린 날의 일교차(배율, 추정): 구름이 낮 볕과 밤 복사 냉각을 함께 막아 흐린 날은 일교차가 줄고 맑은 날은 커짐(Dai, Trenberth, Karl 1999
 //   J. Climate 12, 2451). 그달 평균 구름(100 - 가조율)보다 1%p 맑을 때마다 0.8% 크게 해 한 달 평균 일교차는 평년 그대로, 0.6~1.4로 자름
 export function skyAmp(t = Date.now(), lat = NaN, lon = NaN) { const m = new Date(t + 9 * 36e5).getUTCMonth(); return Math.max(.6, Math.min(1.4, 1 + .008 * (100 - sunPct(m, lat, lon) - climSky(t, lat, lon)))); }
 export const climSkyCloud = (t = Date.now(), DAYS = RAIN_DAYS, lat = NaN, lon = NaN) => Math.max(climCloud(t, DAYS) ?? 0, climSky(t, lat, lon));
 // 평년 날씨의 날마다 기온 치우침(도, 추정): 사흘 간격 마디마다 날짜 해시로 -1.7~1.7 값을 두고 코사인으로 이어(며칠씩 이어지는 추위, 더위), 달별 폭
 //   CLIM_SD(겨울 3.5, 여름 1.6도: 하루 평균 기온 편차의 흔한 크기, 추정)를 곱함. 전국 같은 날(큰 기압계). 평년 그대로면 여름 한낮이 33도에 닿지 않아 폭염이 없었음
+// 겨울(12~2월) 한파는 시베리아 고기압이 내려와 맑고 바람이 세며, 포근한 날은 흐린 날이 많음(삼한사온, 추정): 치우침 z(=climAnom/CLIM_SD)
+//   한 단위에 구름 WINTER_SKY %p, 바람 세기 WINTER_WIND 배. z 평균이 0이라 한 달 평균 구름, 바람은 그대로
+export const WINTER_SKY = 10, WINTER_WIND = .15;
+export function winterZ(t = Date.now()) { const m = new Date(t + 9 * 36e5).getUTCMonth(); return m === 11 || m <= 1 ? climAnom(t) / CLIM_SD[m] : 0; }
+export function climAnomAvg(t = Date.now(), n = 5) { let s = 0; for (let i = 0; i < n; i++) s += climAnom(t - i * 864e5); return Math.round(s / n * 10) / 10; } /* 지난 n일 치우침 평균(오늘 포함) */
 export const CLIM_SD = [3.5, 3.3, 2.8, 2.4, 2.0, 1.7, 1.6, 1.6, 1.9, 2.4, 2.9, 3.4];
 const nodeV = n => { let h = fnv('an' + n); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); return (((h ^ (h >>> 16)) >>> 0) / 4294967296 * 2 - 1) * 1.73; };
 export function climAnom(t = Date.now()) { const k = new Date(t + 9 * 36e5), d = (t + 9 * 36e5) / 864e5 / 3, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.round((nodeV(n) * (1 - f) + nodeV(n + 1) * f) * CLIM_SD[k.getUTCMonth()] * 10) / 10; }
@@ -96,20 +109,25 @@ export function climAnom(t = Date.now()) { const k = new Date(t + 9 * 36e5), d =
 //   비, 눈 덩어리 동안 1.3배(추정). 다른 지역도 이 표
 export const WIND_MS = [2.4, 2.6, 2.7, 2.7, 2.5, 2.2, 2.2, 2.1, 1.9, 2.0, 2.3, 2.4];
 export const WIND_DIR = [315, 315, 290, 270, 250, 225, 225, 225, 270, 290, 315, 315];
-export function climWind(t = Date.now(), h = null, wet = false) {
+// 날마다 바람 세기(배율, 추정): 이틀 간격 마디마다 날짜 해시로 정규 분포 비슷한 값(-1.7~1.7 고른 값 셋 평균의 비례)을 두고 코사인으로 이어
+//   exp(WIND_DAY_SD z - SD^2/2)(로그 정규, 평균 1). 하루 평균 풍속의 날마다 변동(변동 계수 약 0.35, 추정). 전국 같은 날(큰 기압계)
+export const WIND_DAY_SD = .35;
+const windNode = n => { let z = 0; for (let j = 0; j < 3; j++) { let h = fnv('wd' + n + ':' + j); h = Math.imul(h ^ (h >>> 16), 0x85ebca6b); h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35); z += ((h ^ (h >>> 16)) >>> 0) / 4294967296 - .5; } return z * 2; };
+export function windDay(t = Date.now()) { const d = (t + 9 * 36e5) / 864e5 / 2, n = Math.floor(d), f = (1 - Math.cos((d - n) * Math.PI)) / 2; return Math.exp(WIND_DAY_SD * (windNode(n) * (1 - f) + windNode(n + 1) * f) - WIND_DAY_SD * WIND_DAY_SD / 2) * Math.max(.5, 1 - WINTER_WIND * winterZ(t)); }
+export function climWind(t = Date.now(), h = null, wet = false, daily = false) {
   const k = new Date(t + 9 * 36e5), m = k.getUTCMonth(); if (!(h >= 0)) h = k.getUTCHours() + k.getUTCMinutes() / 60;
-  const f = 1.025 + .375 * Math.cos((h - 14.5) / 24 * 2 * Math.PI);
+  const f = (1.025 + .375 * Math.cos((h - 14.5) / 24 * 2 * Math.PI)) * (daily ? windDay(t) : 1);
   return { s: Math.round(WIND_MS[m] * f * (wet ? 1.3 : 1) * 10) / 10, d: WIND_DIR[m] };
 }
-// 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 0.5 cm 쌓이고(약한 눈, 추정),
+// 평년 날씨로 쌓인 눈(cm)과 비 그친 뒤 시간: 지난 72시간을 한 시간씩 되짚음. 눈 덩어리 한 시간에 그날 평년 비 세기(climRainMm, 물 1 mm = 눈 1 cm, 추정)만큼 쌓이고,
 //   영상이면 한 시간에 0.1 cm x 기온만큼 녹음(추정). tempAt(ms) = 그 시각 평년 기온. 결과는 한 시간 단위로 캐시
 let csK = '', csV = null;
-export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = RAIN_DAYS) {
+export function climGround(t = Date.now(), tempAt = () => 10, tag = '', DAYS = RAIN_DAYS, MM = CLIM_ST.find(c => c[3] === DAYS)?.[4] || RAIN_MM) {
   const k = Math.floor(t / 36e5), ck = k + ':' + tag; if (ck === csK && csV) return csV;
   let cm = 0, dryH = null;
   for (let i = 71; i >= 0; i--) {
     const tt = (k - i) * 36e5 + 18e5, T = tempAt(tt), m = climateMode(tt, T, DAYS);
-    if (m === 'snow') cm += .5; else if (T > 0) cm = Math.max(0, cm - .1 * T);
+    if (m === 'snow') cm += climRainMm(tt, DAYS, MM); else if (T > 0) cm = Math.max(0, cm - .1 * T);
     if (m === 'rain') dryH = 0; else if (dryH != null) dryH++;
   }
   csK = ck; csV = { cm: Math.round(cm * 10) / 10, dryH }; return csV;
@@ -363,22 +381,22 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let climM = null, climOn = false, hereLL = [NaN, NaN], hereY = NaN; /* hereY: 플레이어 높이(m, 100 m 단위).  hereLL: 마지막 update의 플레이어 위도, 경도 */ /* climOn: 평년 날씨가 하늘을 맡고 있음(update가 매 프레임 갱신) */
   function climTick(p) {
     if (liveData.live) { climM = null; return; }
-    const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0], 1, p[1], hereY), climDays(p[0], p[1]));
+    const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0], 1, p[1], hereY) + climAnom(), climDays(p[0], p[1])); /* 눈, 비 가름도 그날 치우침(climAnom)을 더한 기온으로 */
     if (climM === null ? mode === 'clear' : mode === climM) { if (want !== mode) setWeather(want, true, false); climM = want; }
   }
   if (liveOn) liveTick(null, true);
 
   function update(dt, focusPos, todId = 'noon') {
     elapsed += dt;
-    if (mode === 'rain' && autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
+    if (mode === 'rain' && (autoMode !== null && mode === autoMode && liveData.weatherCode >= 95 || climThunder(climOn, liveData.precipMm)) && !noFlash()) { if ((flashNext -= dt) <= 0) { flashAge = 0; flashNext = 8 + Math.random() * 17; } }
     flashAge += dt; flash = flashAge < .3 ? FLASH.find(f => flashAge < f[0])?.[1] ?? 0 : 0;
-    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow'); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
+    if ((nT -= dt) < 0) { nT = 10; const gh = globalThis.__game?.clockH?.(); if (gh >= 0) liveData.tempC = liveData.live ? Math.round((liveTempAt(liveData.tempLive, gh) - liveLapse(focusPos?.y)) * 10) / 10 : normalTempC(Date.now(), gh, focusPos ? llOf(focusPos)[0] : curOrigin.lat, climOn && (mode === 'rain' || mode === 'snow') ? WET_DAMP : climOn ? skyAmp(Date.now(), ...(focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon])) : 1, focusPos ? llOf(focusPos)[1] : curOrigin.lon, focusPos?.y) + (climOn ? climAnom() : 0); if (climOn) { const w = climWind(Date.now(), gh, mode === 'rain' || mode === 'snow', true); liveData.windSpeedMs = w.s; liveData.windDirDeg = w.d; const cd = climDays(hereLL[0], hereLL[1]), cr = climRainMm(Date.now(), cd, climMm(hereLL[0], hereLL[1])); liveData.precipMm = mode === 'rain' ? cr : null; liveData.snowCm = mode === 'snow' ? cr : null; } } // 평년 추정 기온도 게임 시각과 위도를 따른다. 실황(tempLive)은 게임 시각만큼 하루 곡선으로 옮긴다(tempC, 추정)
     if (liveOn && focusPos) liveTick(focusPos);
     // 쌓인 눈(실황 snow_depth): 눈이 그쳐도 땅에 남아 있으면 그만큼 하얗게. 5 mm부터, 3 cm면 다 덮음(추정). 날씨를 바꿔 두었으면 쓰지 않음
     // 실황이 없고 평년 날씨(climTick)가 하늘을 맡고 있으면 평년 눈 쌓임, 젖은 땅(climGround)
     climOn = climM !== null && mode === climM && !liveData.live;
     const cY = hereY = Math.round((focusPos?.y ?? NaN) / 100) * 100, cP = hereLL = focusPos ? llOf(focusPos) : [curOrigin.lat, curOrigin.lon], cLa = Math.round(cP[0] * 2) / 2, cLo = Math.round(cP[1] * 2) / 2, cD = climDays(cP[0], cP[1]);
-    const cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, cLa, 1, cLo, cY), cLa + ':' + cLo + ':' + cY + ':' + CLIM_ST.findIndex(c => c[3] === cD), cD) : null; /* 그 자리 위도(0.5도 칸)의 평년 기온과 가까운 관측소 강수일수로 */
+    const cg = climOn ? climGround(Date.now(), ms => normalTempC(ms, null, cLa, 1, cLo, cY) + climAnom(ms), cLa + ':' + cLo + ':' + cY + ':' + CLIM_ST.findIndex(c => c[3] === cD), cD) : null; /* 그 자리 위도(0.5도 칸)의 평년 기온과 가까운 관측소 강수일수로 */
     const sd = cg ? cg.cm / 100 : liveData.snowDepthM;
     if (cg) { climRd.dryH = cg.dryH; climRd.snowDepthM = cg.cm / 100; climRd.tempLive = liveData.tempC; }
     snowCover = (cg || autoMode !== null && mode === autoMode) && sd >= .005 ? Math.min(1, sd / .03) : 0;
@@ -435,9 +453,9 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
         pts[p] = ox; pts[p + 1] = oy; pts[p + 2] = oz;
       }
       lPA.needsUpdate = lCA.needsUpdate = true;
-      lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && autoMode !== null && mode === autoMode ? rainK(liveData.precipMm) : 1)));
+      lineGeo.setDrawRange(0, 2 * Math.round(N * (rain && (autoMode !== null && mode === autoMode || climOn) ? rainK(liveData.precipMm) : 1)));
     } else if (mode === 'snow') {
-      snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode ? snowK(liveData.snowCm) : 1)));
+      snowGeo.setDrawRange(0, Math.round(N * (autoMode !== null && mode === autoMode || climOn ? snowK(liveData.snowCm) : 1)));
       snowMat.opacity = todId === 'night' ? .52 : .88;
       getWindVector(cx, cy + 15, cz, _cw);
       for (let i = 0; i < N; i++) {
@@ -465,10 +483,11 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     // 언 땅(추정): 실황 그대로이고 지금 실제 기온이 0도 이하인데 땅이 젖어 있거나(비 그친 뒤) 눈이 쌓여 있음. 시민은 뛰지 않고 자전거는 눈 오는 날처럼 덜 탐
     /* 겨울 내내 눈 덮인 높이(m): 그날 평년 하루 평균 기온(높이 뺀 관측소 섞음)이 높이 따라 -4도(SNOW_MEAN, 높은 산은 눈이 많이 와 1.5 km에서 -2도까지 올림) 아래가 되는 해발. 한라산 12월 중순 약 1,650, 서울 북한산 1월 약 350, 여름엔 없음 9999(추정) */ snowLine(t = Date.now(), la = hereLL[0], lo = hereLL[1]) { if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } const m = normalTempC(t, 21, la, 1, lo); for (let y = 0; y <= 3000; y += 25) if (m - LAPSE * Math.max(0, y - LAPSE_REF) <= SNOW_MEAN + 2 * Math.min(1, Math.max(0, (y - 300) / 1200))) return y; return 9999; },
     /* 김장 적기(기상청 기준: 하루 평균 기온이 4도 아래로 이어지고 최저 0도 아래인 무렵): 그 자리 평년 하루 평균이 처음 5도(KIMJANG_C: 평년값은 매끈해 실제 4도 아래로 이어지는 첫날보다 늦어 1도 올려 어림) 아래로 내려가는 날(10월 15일부터), 높이 뺀 관측소 섞음, 추정. on은 그날부터 14일 */ kimjang(t = Date.now(), la = hereLL[0], lo = hereLL[1]) { if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear() - (k.getUTCMonth() < 6), d0 = Date.UTC(y, 9, 15, 3); for (let i = 0; i < 110; i++) { const at = d0 + i * 864e5; if (normalTempC(at, 21, la, 1, lo) <= KIMJANG_C) { const m = new Date(at + 9 * 36e5); return { start: at, m: m.getUTCMonth() + 1, d: m.getUTCDate(), on: t >= at - 3e7 && t < at + 14 * 864e5, soon: t >= at - 7 * 864e5 && t < at - 3e7 }; } } return null; },
+    /* 평년 날씨 모형의 이번 주(추정): 평년 날씨가 하늘을 맡을 때 게임이 실제로 낼 날씨(같은 해시: 비 덩어리, 기온 치우침, 맑은 날 일교차, 비 세기). wet 비나 눈, snow 눈, mm 세기(mm/h), c 구름 */ climWeek(t = Date.now(), n = 7, la = hereLL[0], lo = hereLL[1], y = hereY) { if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } const D = climDays(la, lo), M = climMm(la, lo), out = []; for (let i = 0; i < n; i++) { const ti = t + i * 864e5, a = skyAmp(ti, la, lo), an = climAnom(ti), b = rainBlock(ti, D), tw = b ? normalTempC(ti, (b[0] + b[1]) / 2 % 24, la, WET_DAMP, lo, y) + an : NaN; out.push({ t: ti, lo: normalTempC(ti, 3, la, b ? WET_DAMP : a, lo, y) + an, hi: normalTempC(ti, 15, la, b ? WET_DAMP : a, lo, y) + an, wet: !!b, snow: !!b && tw < 1, from: b ? b[0] : null, to: b ? b[1] : null, mm: b ? climRainMm(ti, D, M) : 0, c: climSkyCloud(ti, D, la, lo) }); } return out; },
     /* 평년 주간(추정, 실황 예보를 못 받을 때): 오늘부터 n일 그 자리 평년 최저(3시), 최고(15시, 높이 뺀 관측소 섞음)와 가까운 관측소의 그 달 강수일수로 비 올 확률(%, 5 단위) */ normalDays(t = Date.now(), n = 7, la = hereLL[0], lo = hereLL[1], y = hereY) { if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } const D = climDays(la, lo), out = []; for (let i = 0; i < n; i++) { const ti = t + i * 864e5, k = new Date(ti + 9 * 36e5), mo = k.getUTCMonth(), ml = new Date(Date.UTC(k.getUTCFullYear(), mo + 1, 0)).getUTCDate(); out.push({ t: ti, lo: normalTempC(ti, 3, la, 1, lo, y), hi: normalTempC(ti, 15, la, 1, lo, y), p: Math.round(D[mo] / ml * 20) * 5, c: climSky(ti, la, lo) }); } return out; },
-    /* 호수, 저수지 얼음(0~1, 추정): 그 자리 그날 평년 하루 평균 기온(높이 뺀 관측소 섞음)이 0도에서 -3도로 내려가는 동안 얼음 조각이 넓어짐. 서울 1월 약 0.8, 춘천 1월 1, 대전 1월 약 0.3, 광주 부산 제주 0. 실황 기온이 8도 넘으면 0(포근한 날). 한강 본류는 흐르는 큰 물이라 쓰지 않음 */ get lakeIce() { let [la, lo] = hereLL; if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } if (liveData.live && liveData.tempLive > 8) return 0; const m = normalTempC(Date.now(), null, la, 0, lo, hereY); return Math.max(0, Math.min(1, -m / 3)); },
-    /* 실황 기온과 이 시각 평년 기온(실황 격자 자리, 격자 높이 elevM, 관측소 섞음)의 차(도, 소수 한 자리). 실황 없으면 null. 평년 쪽은 추정 */ get anomC() { const L = liveData; if (!L.live || typeof L.tempLive !== 'number' || !Number.isFinite(L.lat)) return null; return Math.round((L.tempLive - normalTempC(Date.now(), null, +L.lat, 1, +L.lon, L.elevM ?? NaN)) * 10) / 10; },
-    get climOn() { return climOn; }, get climRoad() { return climOn ? climRd : null; }, get rh() { const L = liveData; return L.live && L.rhLive != null ? L.rhLive : climRH(Date.now(), globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1]); }, /* 상대습도(%): 실황, 없으면 평년 추정 */ get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
+    /* 호수, 저수지 얼음(0~1, 추정): 그 자리 그날 평년 하루 평균 기온(높이 뺀 관측소 섞음)이 0도에서 -3도로 내려가는 동안 얼음 조각이 넓어짐. 서울 1월 약 0.8, 춘천 1월 1, 대전 1월 약 0.3, 광주 부산 제주 0. 실황 기온이 8도 넘으면 0(포근한 날). 한강 본류는 흐르는 큰 물이라 쓰지 않음 */ get lakeIce() { let [la, lo] = hereLL; if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } if (liveData.live && liveData.tempLive > 8) return 0; const m = normalTempC(Date.now(), null, la, 0, lo, hereY) + (climOn ? climAnomAvg() : 0); /* 평년 날씨면 지난 닷새 치우침 평균만큼(얼음은 며칠 추위가 쌓여야, 추정) */ return Math.max(0, Math.min(1, -m / 3)); },
+    /* 실황 기온과 이 시각 평년 기온(실황 격자 자리, 격자 높이 elevM, 관측소 섞음)의 차(도, 소수 한 자리). 실황 없으면 null. 평년 쪽은 추정 */ get anomC() { const L = liveData; if (climOn && Number.isFinite(L.tempC)) { const gh = globalThis.__game?.clockH?.(); return Math.round((L.tempC - normalTempC(Date.now(), gh >= 0 ? gh : null, hereLL[0], 1, hereLL[1], hereY)) * 10) / 10; } /* 평년 날씨면 그날 치우침과 맑은 날 일교차만큼(모두 추정) */ if (!L.live || typeof L.tempLive !== 'number' || !Number.isFinite(L.lat)) return null; return Math.round((L.tempLive - normalTempC(Date.now(), null, +L.lat, 1, +L.lon, L.elevM ?? NaN)) * 10) / 10; },
+    get climOn() { return climOn; }, anomAvg(n = 5, t = Date.now()) { return climOn ? climAnomAvg(t, n) : 0; }, /* 평년 날씨면 지난 n일 치우침 평균, 아니면 0 */ get climRoad() { return climOn ? climRd : null; }, get rh() { const L = liveData; return L.live && L.rhLive != null ? L.rhLive : climRH(Date.now(), globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1]); }, /* 상대습도(%): 실황, 없으면 평년 추정 */ get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,

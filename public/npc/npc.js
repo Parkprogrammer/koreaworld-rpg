@@ -1,3 +1,4 @@
+import { createAudienceWave } from './audience-wave.js';
 import { canWave } from './citizen-promise.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
 import { outingGuide } from './outing-path.js';
@@ -54,6 +55,7 @@ export function createNpcManager(
   const ringMesh = Object.assign(new THREE.Mesh(ringGeo, ringMat), { visible: false });
 
   let cMat, boneTex = null, citizens = [], active = [], crowd = [], nearest = null, sel = null, open = false, ready = false, disposed = false, curGu = '';
+  const audience = createAudienceWave();
   let lastPX = 1e9, lastPZ = 1e9, lastKey = '', warmed = false, simT = 0, unread = 0, ride = null, trk = null, trkT = 0, hmT = 0;
   const homeIn = new Map(), atHome = (n, h) => homeIn.get(n.uuid) === planAt(n, h)?.[0];
   // 지방 도시 시민(npc/regional-citizen.js): 서울 시민 묶음을 그 지역 이름,동네,장소로 바꾼 묶음. refreshActive 가 지역마다 정함
@@ -625,6 +627,7 @@ export function createNpcManager(
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
+    audience.reset();
     busSeats?.reset();
     contact = null; offering = false; courtesy.reset(); stroll.changeBody(active.concat(crowd)); umbrella.changeBody([]);
     show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
@@ -720,6 +723,7 @@ export function createNpcManager(
       sim.prep(tiles, h, wkEnd);
     }
     if (!allChains.length) {
+      audience.cast(null);
       active = ride?.ag?.ab ? [ride.ag] : []; crowd = []; liveAct.clear(); liveCr.clear();
       if (ride?.ag?.ab) liveAct.set(ride.n.uuid, ride.ag);
       return;
@@ -868,6 +872,11 @@ export function createNpcManager(
     let crMax = rc ? rc.cap(crMax0) : crMax0;
     // low spec: at most 7 walkers (the people-in-view cap above still applies first)
     if (low) crMax = min(7, crMax);
+    const extras = pl?.ex(px, pz, h, wKey === NK[26], wkEnd, low) || [];
+    const nearStage = extras[0]?.stage;
+    // Leave room for the show within the existing cap on the last
+    // approach (walkers refresh every 55 m). No extra people or meshes.
+    if (nearStage && dpOf(extras[0]) < 75) crMax = min(crMax, (low ? 7 : CROWD_MAX + 12) - 1 - nearStage.count);
     lastRc = rc && { h, f: rc.f, cap: crMax, market: rc.market, night: rc.night, nightW: rc.nightW, down: rc.down, uni: rc.uni, terminal: rc.terminal, mul: rc.mul, we: rc.we };
     for (let i = 0; i < cands.length && cr.length < crMax; i++) {
       const it = cands[i];
@@ -882,15 +891,20 @@ export function createNpcManager(
       liveCr.set(it.i, ag); keptCr.add(it.i); cr.push(ag);
     }
     // 장소별 서 있는 사람 (public/npc/npc-places.js): 노점 상인, 벤치 앞 어르신 모임
-    for (const e of pl?.ex(px, pz, h, wKey === NK[26], wkEnd) || []) {
+    for (const e of extras) {
       // 도시 뉴스 사건(nw:) 사람은 자리를 더 준다: 축제 관객, 마라톤 주자, 사고 구경꾼
       if (low && cr.length >= 7) break;
       if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break; if (!slots.has(e.a)) continue;
       const eh = hashString(e.i), [ea, en] = liveCr.has(e.i) ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
       const ag = liveCr.get(e.i) || mkA(ea, eh, { pts: e.pts || [e.x, e.z], vi: 0, d: 1, x: e.x, z: e.z, yaw: e.y, _tv: -1 }, { _cid: e.i, npc: en, isCrowd: true, activity: e.ac, wt: e.pts ? 0 : 1e9, ph: e.ph, wv: e.wv });
+      if (e.stage) {
+        if (e.i === e.stage.id) e.stage.host = ag;
+        else e.stage.fans.push(ag);
+      }
       liveCr.set(e.i, ag); keptCr.add(e.i); cr.push(ag);
     }
     for (const id of [...liveCr.keys()]) if (!keptCr.has(id)) liveCr.delete(id);
+    audience.cast(nearStage);
     active = next; crowd = cr;
   }
 
@@ -1093,6 +1107,7 @@ export function createNpcManager(
     const low = !!isLowSpec?.(), car = st?.car, kmh = abs(car?.speed || 0) * 3.6;
     if ((!ride || ride.m) && (guestOnly || st?.mode === 'fly' && (playerPos.y || 0) - heightAt(playerPos.x, playerPos.z) > 40 || abs(car?.speed || 0) > 24)) { // guestOnly: 가게 안처럼 바깥이 안 보일 때는 손님만
       for (const s of slots.values()) { s.n = s.c.k = 0; }
+      if (audience.active) audience.reset();
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
@@ -1242,6 +1257,9 @@ export function createNpcManager(
     const canPass = walking && !open && !ride && !st?.bike && !st?.inCar && st?.onGround !== false &&
       !globalThis.__game?.traffic?.riding && dt > 0 && dt <= .15 && moved <= 2.5 * dt;
     courtesy.frame(simT, dt, canPass);
+    if (audience.active) audience.step(simT, dt, playerPos, st, walking && st && !open && !ride &&
+      !st.bike && !st.inCar && !st.seat && !isR && weather?.mode !== 'snow' &&
+      !ux?.life?.sleeping && !globalThis.__game?.traffic?.riding);
     const pvS = dt > 0 && moved < 5 ? moved / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
     const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxV = (isR ? 1.1 : wxm === 'snow' ? .9 : 1) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
@@ -1396,6 +1414,7 @@ export function createNpcManager(
         gy = a.y = gy == null || abs(ty - gy) > 1.8 ? ty : gy + cl(ty - gy, -dt * 4.5, dt * 4.5);
       }
       const col = acc(a), k = slot.c.k++; slot.n++;
+      if (a.buskLift) gy += a.buskLift;
       a._gy = gy; a._idx = k;
       // Upright walkers only rotate about Y. Keep the full YXZ transform for a fall.
       const width = a.hs * (a.wf || 1);

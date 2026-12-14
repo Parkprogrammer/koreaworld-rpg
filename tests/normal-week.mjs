@@ -21,3 +21,14 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
 // 평년 하늘 구름(climSky)으로 아이콘: c 0~100
 { const d = W.normalDays(Date.parse('2026-07-01T03:00Z'), 7, 37.57, 126.98); assert.ok(d.every(x => x.c >= 0 && x.c <= 100));
   assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /d\.c >= 70 \? '☁️' : d\.c >= 35 \? '⛅' : '☀️'/); }
+// 평년 날씨 모형의 이번 주(climWeek): 게임이 낼 비 덩어리와 같은 날 비, 추운 날만 눈, 세기, 휴대폰은 평년 날씨일 때 이 카드
+{ const { rainBlock, climDays } = await import('../public/app-ext/weather.js'); const t0 = Date.parse('2027-01-01T03:00Z'), wk = W.climWeek(t0, 60, 37.57, 126.98); assert.equal(wk.length, 60);
+  let wet = 0; for (const d of wk) { assert.equal(d.wet, !!rainBlock(d.t, climDays(37.57, 126.98))); assert.ok(d.hi > d.lo); if (d.wet) { wet++; assert.ok(d.mm > 0); } else assert.equal(d.mm, 0); if (d.snow) assert.ok(d.wet); }
+  assert.ok(wet > 5 && wet < 30, 'wet ' + wet); assert.ok(wk.some(d => d.snow), '1~2월 서울 눈 날');
+  const jul = W.climWeek(Date.parse('2027-07-01T03:00Z'), 31, 37.57, 126.98); assert.ok(!jul.some(d => d.snow)); assert.ok(jul.filter(d => d.wet).length > 8);
+  const ph = readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
+  assert.match(ph, /if \(W\.climOn && W\.climWeek && T\.fcSim\) return simView\(W\);/); assert.ok(J.t.fcSim && J.t.fcSimSrc); console.log('clim week OK', wet); }
+// 오늘 비 시각(from, to: rainBlock 시), 휴대폰 줄
+{ const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.57, 126.98); for (const d of wk) if (d.wet) { assert.ok(d.from >= 3 && d.to > d.from && d.to - d.from <= 11); } else assert.equal(d.from, null);
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')); assert.ok(J.t.fcSimRain.includes('{s}') && J.t.fcSimSnow.includes('{e}'));
+  assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /f\(nd\[0\]\.snow \? 'fcSimSnow' : 'fcSimRain', \{ s: nd\[0\]\.from, e: nd\[0\]\.to % 24 \}\)/); console.log('clim week hours OK'); }

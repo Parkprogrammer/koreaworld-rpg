@@ -20,3 +20,10 @@ assert.match(ph, /import\(U\('lib\/age-fare\.js'\)\)/);
 assert.equal((ph.match(/res = subFareAge\(km\)/g) || []).length, 2, '두 지하철 결제 길 모두');
 assert.match(fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'), /import \{ ageFareOf \} from '\.\.\/lib\/age-fare\.js';/);
 console.log('age-fare ok');
+// 시군구 어린이 무료(A.city): 창원시 2027-01-01부터 시내버스, 그 전이나 지하철, 다른 시군구는 아님
+{ const t27 = Date.parse('2027-01-02T03:00Z'), t26b = Date.parse('2026-12-20T03:00Z');
+  assert.deepEqual(ageFareOf(A, 'bus', 9, '경남', t27, '창원시 성산구'), { cat: 'free', n: 0 });
+  assert.equal(ageFareOf(A, 'bus', 9, '경남', t26b, '창원시 성산구').cat, 'child');
+  assert.equal(ageFareOf(A, 'bus', 9, '경남', t27, '김해시').cat, 'child');
+  assert.equal(ageFareOf(A, 'bus', 14, '경남', t27, '창원시 마산합포구').cat, 'youth');
+  assert.equal(ageFareOf(A, 'bus', 9, '경남', t27).cat, 'child', '시군구 모르면 시도 표만'); console.log('city child free OK'); }
