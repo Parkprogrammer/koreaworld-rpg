@@ -11404,5 +11404,9 @@
 "4월 월급에서 건보료 정산분이 빠졌다": "The health insurance settlement came out of my April pay",
 "작년에 월급 올랐다고 건보료를 더 내네": "Paying more health insurance because my pay went up last year",
 "건보료 정산 환급 들어옴, 작은 행운": "Health insurance settlement refund came in, a small win",
-"평년 날씨 (실황을 못 받아 서울 평년 강수일수로 비, 눈을 정함, 추정)": "Climate normal weather (no live data: rain and snow follow Seoul normal rain days, estimated)"
+"평년 날씨 (실황을 못 받아 서울 평년 강수일수로 비, 눈을 정함, 추정)": "Climate normal weather (no live data: rain and snow follow Seoul normal rain days, estimated)",
+"체감 {t}° (추정)": "Feels like {t}° (estimate)",
+"습도 {v}%": "Humidity {v}%",
+"습도 {v}% (평년 추정)": "Humidity {v}% (climate normal estimate)",
+"평년 날씨 (실황을 못 받아 가까운 관측소 평년값으로 비, 눈, 바람, 습도를 정함, 추정)": "Climate normal weather (no live data: rain, snow, wind and humidity follow the nearest station normals, estimated)"
 }
