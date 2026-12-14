@@ -2,7 +2,7 @@
 // 공휴일(lib/kr-holidays.js)에 바뀌는 업종만. null이면 그날 쉰다. 은행은 토, 일, 공휴일 휴무, 의원은 토요일 오전만, 약국은
 // 일요일과 공휴일 대부분 휴무, 다만 공공심야, 휴일지킴이 약국처럼 날마다 돌아가며 문을 여는 당번 약국이 있다(DUTY). 시각은 게임 시각, 날짜는 실제 KST 날짜.
 // openDay.lunar: 설날, 추석 당일에만 더 바뀌는 업종 (동네 식당, 미용실, 옷가게 등은 쉬고 치킨, 빵집, 카페는 짧게; 편의점, PC방은 그대로, 추정).
-import { bokOf, holidayOf, kstDate, lunarEve, schoolCeremony } from './kr-holidays.js';
+import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony } from './kr-holidays.js';
 
 // 'wd' 평일, 'sat' 토요일, 'rest' 일요일과 공휴일(토요일인 공휴일 포함). __game.weekday(0 일 .. 6 토)가 있으면 그 요일로 본다 (점검용)
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
@@ -95,12 +95,13 @@ export function hoursFor(k, J, t = Date.now(), id = '', g = globalThis.__game?.w
   return J?.open?.[k];
 }
 // 은행 연말연시: 12월 31일은 은행 휴무(증시 폐장일, 은행 결산), 새해 첫 영업일은 1시간 늦게 10시에 연다 (은행연합회 안내, 해마다 같음).
-//   요일을 정해 둔 점검(__game.weekday)에서는 보지 않음
+//   수능 날도 은행은 10시에 연다(수험생 출근길 비우기, 은행연합회 해마다 안내). 요일을 정해 둔 점검(__game.weekday)에서는 보지 않음
 export const BANK_DAY = { closed: '1231', late: 10 };
 export function bankDay(t = Date.now(), g = globalThis.__game?.weekday) {
   if (Number.isInteger(g)) return null;
   const k = kstDate(t), md = String(k.m).padStart(2, '0') + String(k.d).padStart(2, '0');
   if (md === BANK_DAY.closed) return 'closed';
+  if (isSuneung(t)) return 'late';
   if (k.m !== 1 || k.d > 8 || dayType(t, g) !== 'wd') return null;
   for (let d = 2; d < k.d; d++) if (dayType(Date.UTC(k.y, 0, d, 3), g) === 'wd') return null; // 앞에 이미 영업일이 있었음
   return k.d >= 2 ? 'late' : null;
