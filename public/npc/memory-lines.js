@@ -1,4 +1,4 @@
-import { nextPromise, promiseState } from './citizen-promise.js';
+import { canInvite, nextPromise, promiseState } from './citizen-promise.js';
 import { reunion, sawGreeting, pendingNewsReply } from './citizen-memory.js';
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
@@ -100,11 +100,13 @@ export function recallLine(text, greeting, last, news, now, place) {
   return '';
 }
 
+const invite = ['우리만의 인사, 내일부터 할까요?'];
 const offer = ['좋아요!', '다음에요.'], answer = ['파이팅!'];
 const roles = ['오늘도?', '손인사', '파이팅!'], quiet = ['파이팅!', '오늘도?'];
 export function promiseReplies(q,now,place) {
   if (!q || q.place !== place) return;
   switch (promiseState(q,now)) {
+    case 'declined': return canInvite(q,now) ? invite : undefined;
     case 'offered': return offer;
     case 'due': return answer;
     case 'kept': return q.style === 'quiet' ? quiet : roles;
@@ -167,6 +169,8 @@ export function promiseTurn(text, greeting, person, at, place, near, activity) {
   if (/^(?:우리\s*)?약속(?:이?\s*뭐였지|\s*언제야)?$|^(?:our promise|remind me)$/u.test(reply))
     return {line:promiseHint(q,at) || '지금은 정해 둔 인사가 없어요.'};
   if (!local) return;
+  if ((text === invite[0] || reply === 'shall we start our greeting tomorrow') && nextPromise(person,'invite',place,at))
+    return {action:'invite',line:'먼저 물어봐 주셔서 기뻐요. 내일부터 사흘 안에 여기서 제가 “오늘도?” 하면 “파이팅!” 하고 받아 주세요.'};
   if (state === 'offered' && /^(좋아요|좋아|네|yes|sure)$/.test(reply))
     return {action:'agree',line:'좋아요! 내일부터 사흘 안에 여기서 마주치면 제가 먼저 인사할게요.'};
   if ((state === 'offered' && /^(다음에요|다음에|아니요|아뇨|no|maybe later)$/.test(reply)) ||
@@ -186,3 +190,16 @@ export function promiseTurn(text, greeting, person, at, place, near, activity) {
     return q.style === 'cheer' ? {line:'파이팅! 저도 덩달아 힘이 나요.'} :
       {action:'cheer',line:'파이팅! 다음엔 제가 먼저 응원할게요.'};
 }
+
+// A short spoken reply, never the player's chat history.
+export function apologyLine(activity, familiar, rain) {
+  if (familiar) return '난 괜찮아요. 우리 천천히 가요.';
+  if (rain) return '괜찮아요. 빗길 조심하세요.';
+  if (activity === 'commute_transit') return '괜찮아요! 저도 좀 급했어요.';
+  return '괜찮아요. 물어봐 줘서 고마워요.';
+}
+
+export const apologyGreetings = [
+  '아, 그때 괜찮냐고 물어보신 분!',
+  '지난번에 사과해 줘서 고마웠어요.'
+];

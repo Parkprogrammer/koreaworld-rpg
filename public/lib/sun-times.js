@@ -26,3 +26,23 @@ export function sunPhase(h, lat, lon, t) {
   const { rise, set } = sunTimes(lat, lon, t), x = ((h % 24) + 24) % 24;
   return x < rise - 0.5 || x >= set + 0.5 ? 'night' : x < rise + 2.5 ? 'morning' : x >= set - 1.2 ? 'sunset' : 'noon';
 }
+// 24절기(태양 황경 15도마다, 춘분 0도): 그 한국 날짜(0시~24시 KST) 안에 황경이 15도 눈금을 넘으면 그 절기 이름. 저정밀 식이라
+//   경계가 자정 몇 분 안이면 하루 어긋날 수 있음(추정). 2026 입춘 2/4, 하지 6/21, 입추 8/7, 동지 12/22, 2027 입추 8/8과 맞춤(tests/solar-terms.mjs)
+export const TERMS = ['춘분', '청명', '곡우', '입하', '소만', '망종', '하지', '소서', '대서', '입추', '처서', '백로', '추분', '한로', '상강', '입동', '소설', '대설', '동지', '소한', '대한', '입춘', '우수', '경칩'];
+export function sunLon(ms) {
+  const jc = (ms / 864e5 - 10957.5) / 36525, L0 = 280.46646 + jc * (36000.76983 + jc * 0.0003032), M = 357.52911 + jc * (35999.05029 - 0.0001537 * jc);
+  const Cq = Math.sin(M * RAD) * (1.914602 - jc * (0.004817 + 0.000014 * jc)) + Math.sin(2 * M * RAD) * (0.019993 - 0.000101 * jc) + Math.sin(3 * M * RAD) * 0.000289;
+  return (((L0 + Cq - 0.00569 - 0.00478 * Math.sin((125.04 - 1934.136 * jc) * RAD)) % 360) + 360) % 360;
+}
+export function solarTerm(t = Date.now()) {
+  const d0 = Math.floor((t + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5, a = Math.floor(sunLon(d0) / 15), b = Math.floor(sunLon(d0 + 864e5) / 15);
+  return a === b ? null : TERMS[b % 24];
+}
+// 그 해 어떤 절기의 한국 날짜 'MMDD' (없으면 null)
+const TD = new Map();
+export function termDay(y, name) {
+  const k = y + name; if (TD.has(k)) return TD.get(k);
+  let r = null;
+  for (let ms = Date.UTC(y, 0, 1, 3); ms < Date.UTC(y + 1, 0, 1); ms += 864e5) if (solarTerm(ms) === name) { const d = new Date(ms + 9 * 36e5); r = String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0'); break; }
+  TD.set(k, r); return r;
+}

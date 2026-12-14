@@ -445,7 +445,8 @@ export function create(X) {
         : undefined;
       const witness = to && findAg(to)?.npc;
       const tie = witness && introductionTie(n,witness);
-      if (!journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district,to,tie})) reply = '';
+      if (S.curGu !== district || !nearbyAdult(n) ||
+          !journal.apply({type:'promise',action:turn.action,id:n.uuid,at:now,place:district,to,tie})) reply = '';
     }
     res.reply = reply || regionText(n, res.reply);
     journal.apply({type:'talk',id:n.uuid,at:now,place:district || c.placeLabel,

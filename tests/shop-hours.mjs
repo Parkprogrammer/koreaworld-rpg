@@ -109,14 +109,14 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   const inS = (r, m) => r[0] <= r[1] ? m >= r[0] && m <= r[1] : m >= r[0] || m <= r[1];
   const names = J.menu.street.map(r => r[0]);
   const allN = [...Object.values(J.menu), ...Object.entries(J.board).filter(([k]) => Array.isArray(J.board[k])).map(([, v]) => v)].flat().map(r => r[0]); /* 철 메뉴는 노점 말고 병원(독감 예방접종), 식당 메뉴판(콩국수)에도 */
-  for (const [n, r] of Object.entries(J.season)) { if (n === 'note') continue; assert.ok(allN.includes(n), n); assert.ok(r[0] === 'L' ? (r.length === 3 || (r.length === 4 && [0, 1, 2].includes(r[3]))) && r[1] <= r[2] : r.length === 2 && (r.every(v => v >= 1 && v <= 12) || r.every(v => /^(0[1-9]|1[0-2])[0-3]\d$/.test(v)))); }
-  const sold = m => names.filter(n => !Array.isArray(J.season[n]) || J.season[n][0] === 'L' || inS(J.season[n], m));
+  for (const [n, r] of Object.entries(J.season)) { if (n === 'note') continue; assert.ok(allN.includes(n), n); assert.ok(r[0] === 'T' ? r.length === 4 && typeof r[1] === 'string' && r[2] <= r[3] : r[0] === 'L' ? (r.length === 3 || (r.length === 4 && [0, 1, 2].includes(r[3]))) && r[1] <= r[2] : r.length === 2 && (r.every(v => v >= 1 && v <= 12) || r.every(v => /^(0[1-9]|1[0-2])[0-3]\d$/.test(v)))); }
+  const sold = m => names.filter(n => !Array.isArray(J.season[n]) || J.season[n][0] === 'L' || J.season[n][0] === 'T' || inS(J.season[n], m));
   assert.ok(sold(1).includes('붕어빵 3개') && sold(1).includes('군고구마') && !sold(1).includes('찐 옥수수'));
   assert.ok(sold(8).includes('찐 옥수수') && !sold(8).includes('붕어빵 3개') && sold(8).includes('떡볶이'));
   assert.ok(Array.from({ length: 12 }, (_, i) => sold(i + 1).length).every(n => n >= 2), 'something to eat every month');
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /const buy = \(k, icon, id = ''\) => \(J\.menu\[k\] \|\| \[\]\)\.filter\(\(\[name\]\) => inSeason\(name\)/);
   // 날짜 철(['MMDD', 'MMDD']): 크리스마스 케이크는 12/15~25, 막대 과자 선물은 11/1~11. city-interact inSeason이 문자열이면 날짜로 본다
-  assert.deepEqual(J.season['크리스마스 케이크'], ['1215', '1225']); assert.ok(J.board.food.some(r => r[0] === '동지 팥죽') && J.season['동지 팥죽'][0] === '1220'); assert.deepEqual(J.season['카네이션 바구니'], ['0501', '0515']); assert.ok(J.menu.flower.some(r => r[0] === '졸업식 꽃다발')); assert.ok(J.menu.bakery.some(r => r[0] === '크리스마스 케이크') && J.menu.conv.some(r => r[0] === '막대 초코 과자 선물'));
+  assert.deepEqual(J.season['크리스마스 케이크'], ['1215', '1225']); assert.ok(J.board.food.some(r => r[0] === '동지 팥죽') && J.season['동지 팥죽'][1] === '동지'); assert.deepEqual(J.season['카네이션 바구니'], ['0501', '0515']); assert.ok(J.menu.flower.some(r => r[0] === '졸업식 꽃다발')); assert.ok(J.menu.bakery.some(r => r[0] === '크리스마스 케이크') && J.menu.conv.some(r => r[0] === '막대 초코 과자 선물'));
   assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /typeof r\[0\] === 'string' \? String\(d\.getUTCMonth\(\) \+ 1\)\.padStart\(2, '0'\) \+ String\(d\.getUTCDate\(\)\)/);
   console.log('[PASS] seasonal street food');
 }
@@ -224,10 +224,16 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.equal(crowdDayMul('bakery', C, D('2027-02-05')), C.lunarEve.bakery, 'bakery before seollal');
   assert.equal(crowdDayMul('bakery', C, D('2027-02-12')), 1);
   assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /mkEve = lunarEve\(/);
+  // 은행 연말연시(BANK_DAY): 12/31 휴무, 새해 첫 영업일 10시 개점
+  { const { hoursFor: hf, bankDay } = await import('../public/lib/shop-hours.js'), CJ = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8')), at = s => Date.parse(s + 'T12:00:00+09:00');
+    assert.equal(hf('bank', CJ, at('2026-12-31'), '', null), null); assert.deepEqual(hf('bank', CJ, at('2027-01-04'), '', null), [10, CJ.open.bank[1]]); assert.deepEqual(hf('bank', CJ, at('2027-01-05'), '', null), CJ.open.bank);
+    assert.equal(bankDay(at('2026-12-31'), 3), null, 'fixed weekday'); assert.deepEqual(hf('bank', CJ, at('2026-11-19'), '', null), [10, CJ.open.bank[1]], 'suneung day'); }
   // 복날 배율(crowd.bok): 2026-07-15 초복 치킨집 1.4, 다음 날은 1
   { const { crowdDayMul: cdm } = await import('../public/lib/shop-hours.js'), CJ = JSON.parse(fs.readFileSync('public/data/city-interact.json', 'utf8')).crowd, C0 = { bok: CJ.bok };
-    assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), null), 1.4); assert.equal(cdm('chicken', C0, Date.parse('2026-07-16T03:00:00Z'), null), 1); assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), 3), 1, 'fixed weekday'); }
+    assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), null), 1.4); assert.equal(cdm('chicken', C0, Date.parse('2026-07-16T03:00:00Z'), null), 1); assert.equal(cdm('chicken', C0, Date.parse('2026-07-15T03:00:00Z'), 3), 1, 'fixed weekday');
+    assert.equal(cdm('flower', { ceremony: CJ.ceremony }, Date.parse('2027-03-02T03:00:00Z'), null), 1.5, 'entrance ceremony flowers'); assert.equal(cdm('flower', { ceremony: CJ.ceremony }, Date.parse('2027-03-04T03:00:00Z'), null), 1); }
   // 기념일 배율(crowd.dateMul): 어버이날 꽃집, 크리스마스 이브 빵집
   assert.equal(crowdDayMul('flower', C, D('2027-05-07')), 1.8); assert.equal(crowdDayMul('flower', C, D('2027-05-20')), 1);
   assert.equal(crowdDayMul('bakery', C, D('2026-12-24')), 1.7);
+  assert.equal(crowdDayMul('chicken', { dateMul: C.dateMul }, D('2026-12-24')), 1.3); assert.equal(crowdDayMul('pub', { dateMul: C.dateMul }, D('2026-12-31')), 1.3); assert.equal(crowdDayMul('pub', { dateMul: C.dateMul }, D('2026-12-25')), 1);
 }

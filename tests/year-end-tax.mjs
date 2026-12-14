@@ -21,9 +21,9 @@ assert.ok(n, '환급받는 사람 하나');
 assert.equal(monthOf(n, jan).ye, 0);
 const m = monthOf(n, feb);
 const s1 = settleWallet(n, 1e6, 48, feb); // 2/24~26: 월급날(2/25) 지남
-assert.equal(s1.pay, 1); assert.equal(s1.ye, m.ye);
+assert.equal(s1.pay, 1); assert.equal(s1.ye, m.ye + m.hi);
 const s0 = settleWallet(n, 1e6, 48, jan);
-assert.equal(s0.ye, 0);
+assert.equal(s0.ye, monthOf(n, jan).hi, 'only the health insurance installment in January');
 assert.equal(monthOf({ uuid: 'z', age: 70, occupation: '무직', family_type: '혼자 거주' }, feb).ye, 0, '일하지 않으면 없음');
 // 추가 납부가 남은 돈보다 커도 지갑은 0 아래로 안 감
 let p = null; for (let i = 0; i < 200 && !p; i++) { const c = { uuid: 'yd' + i, age: 41, occupation: '사무원', family_type: '혼자 거주' }; if (monthOf(c, feb).ye < 0) p = c; }

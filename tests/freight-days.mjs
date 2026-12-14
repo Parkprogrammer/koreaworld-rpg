@@ -2,7 +2,7 @@
 // parcel rounds (box vans, 1 t trucks), meal delivery bikes still run; Saturdays work as weekdays.
 // Run: node tests/freight-days.mjs
 import assert from 'node:assert/strict';
-import { createFreight, restDay } from '../public/traffic-ext/freight.js';
+import { createFreight, moveDay, parcelOff, restDay } from '../public/traffic-ext/freight.js';
 
 const F = createFreight({ assetUrl: p => new URL('../public/' + p, import.meta.url).href, origin: { lat: 37.5665, lon: 126.978, kx: 88200, kz: 111000 }, region: () => null });
 const day = wd => { globalThis.__game = { weekday: wd }; return restDay(); };
@@ -23,4 +23,15 @@ assert.equal(restDay(), true); Date.now = () => Date.parse('2026-12-24T10:00:00+
 // cached for 5 s unless __game.weekday changes: force a fresh read
 globalThis.__game = { weekday: 4 }; restDay(); delete globalThis.__game.weekday; assert.equal(restDay(), false);
 Date.now = realNow;
+// 택배 쉬는 날 8월 14일(평일): 택배 차 저녁 몫 없음, 공사장은 그대로
+{ const R1 = Date.now; globalThis.__game = {}; Date.now = () => Date.parse('2027-08-13T10:00:00+09:00'); assert.equal(parcelOff(), false);
+  Date.now = () => Date.parse('2027-08-14T10:00:00+09:00'); globalThis.__game = { weekday: 6 }; restDay(); globalThis.__game = {}; assert.equal(parcelOff(Date.now()), true); assert.equal(restDay(), false, 'sites work on 8/14 (Saturday 2027)');
+  globalThis.__game = { weekday: 3 }; assert.equal(parcelOff(Date.parse('2027-08-14T10:00:00+09:00')), false, 'fixed weekday'); Date.now = R1; globalThis.__game = {}; }
+// 이삿날 몫: 손 없는 날(2026-12-17 목), 토요일(12-19), 달 끝(12-30 수)은 몫이 있고 보통 평일(12-16 수)은 0; 요일 고정 점검은 그 요일만
+{ const at = s => Date.parse(s + 'T12:00:00+09:00'); globalThis.__game = {};
+  assert.equal(moveDay(at('2026-12-16')), 0); assert.equal(moveDay(at('2026-12-17')), 1, 'son-eomneun day'); assert.equal(moveDay(at('2026-12-19')), .5, 'saturday');
+  assert.equal(moveDay(at('2026-12-30')), .5, 'month end'); assert.equal(moveDay(at('2026-12-27')), 1, 'son-eomneun sunday capped at 1');
+  globalThis.__game = { weekday: 3 }; assert.equal(moveDay(at('2026-12-17')), 0, 'fixed weekday ignores the lunar day');
+  globalThis.__game = { weekday: 6 }; assert.equal(moveDay(at('2026-12-16')), .5);
+  globalThis.__game = { weekday: 3 }; assert.equal(F.vanW('truck', 12), 1, 'no moving share on a plain fixed weekday'); assert.equal(F.moveAt(12), 0, 'no home data loaded: no moving share'); globalThis.__game = {}; }
 console.log('[PASS] freight by day: Sundays and holidays without building site trucks and parcel rounds');

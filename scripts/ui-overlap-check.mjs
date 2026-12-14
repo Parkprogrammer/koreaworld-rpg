@@ -194,7 +194,9 @@ async function checkTransitPrompt(ctx) {
     await p.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
       <body class="mb-touch mb-port"><div id="mb-root" class="active"><div id="mb-actions">
       ${['car', 'fly', 'boost', 'jump'].map(k => '<button class="mb-act-btn" id="mb-btn-' + k + '">' + k + '</button>').join('')}
-      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>`);
+      </div></div><button class="ci-prompt" style="display:block">🚇 Tap transit card: Hoegi Stn.</button>
+      <button id="npc-prompt" class="apology" style="display:block"><kbd>E</kbd><b>Shin Hyeran</b> <span>Apologize</span></button>`);
+    await p.addStyleTag({ path: 'src/npc/npc.css' });
     await p.addStyleTag({ path: 'src/mobile-touch.css' });
     await p.addStyleTag({ path: 'public/interact/city-interact.css' });
     for (const [width, height] of [[390, 664], [320, 568], [430, 932]]) {
@@ -204,7 +206,22 @@ async function checkTransitPrompt(ctx) {
         return top - document.querySelector('.ci-prompt').getBoundingClientRect().bottom;
       });
       if (gap < 6) throw new Error(`transit prompt at ${width}px leaves ${gap}px above actions`);
+      const clear = await p.evaluate(() => {
+        const b = document.getElementById('npc-prompt'), r = b.getBoundingClientRect();
+        return r.bottom + 4 <= document.querySelector('.ci-prompt').getBoundingClientRect().top &&
+          b.querySelector('span').getBoundingClientRect().right < r.right;
+      });
+      if (!clear) throw new Error('unreadable apology by transit at ' + width);
     }
+    await p.setViewportSize({ width: 960, height: 540 });
+    await p.addStyleTag({ path: 'src/subway.css' });
+    const separate = await p.evaluate(() => {
+      document.body.className = '';
+      const station = document.querySelector('.ci-prompt');
+      station.className = ''; station.id = 'seoul-metro-prompt';
+      return station.getBoundingClientRect().bottom + 4 <= document.getElementById('npc-prompt').getBoundingClientRect().top;
+    });
+    if (!separate) throw new Error('station covers pedestrian interaction');
   } finally { await p.close(); }
 }
 

@@ -50,6 +50,6 @@ console.log('parasol-heat OK');
   assert.match(npS, /stayIn = wx\(\) === 'snow' \|\| harshTemp\(\) \|\| aG >= 3, sPlay = snowPlay\(wx\(\)\), hT = harshTemp\(\) \|\| aG >= 2/);
   assert.match(npS, /if \(!rain && !stayIn && inW\(h, we \? K\.buskWe : K\.busk\)\)/);
   assert.match(npS, /if \(!rain && !stayIn && inW\(h, \[K\.circle\]\)\)/);
-  assert.match(npS, /if \(PG && !rain && !sPlay && !hT && inW\(h, \[we \? K\.fbWe : K\.fb\]\)\)/); }
+  assert.match(npS, /if \(PG && !rain && !sPlay && !hT && inW\(h, \[we \|\| breakNow\(\) \? K\.fbWe : K\.fb]\)\)/); }
 console.log('umbrella share OK');
 }

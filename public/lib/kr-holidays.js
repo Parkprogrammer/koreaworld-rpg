@@ -1,4 +1,5 @@
-// 대한민국 공휴일 달력 (전국 공통, 번들 밖, 의존 없음). 시민 일과, 거리 인파, 등하교, 학원, 밤거리, 뉴스가 같은 달력을 본다.
+import { sunLon, termDay } from './sun-times.js';
+// 대한민국 공휴일 달력 (전국 공통, 번들 밖, lib/sun-times.js 절기만 씀). 시민 일과, 거리 인파, 등하교, 학원, 밤거리, 뉴스가 같은 달력을 본다.
 // 근거: 공휴일에 관한 법률과 관공서의 공휴일에 관한 규정(2026년 개정으로 노동절 5/1, 제헌절 7/17이 공휴일, 둘 다 대체공휴일 적용).
 // 대체공휴일 규칙: 설날, 추석 연휴는 일요일이나 다른 공휴일과 겹칠 때, 어린이날, 삼일절, 노동절, 제헌절, 광복절, 개천절, 한글날,
 //   부처님오신날, 성탄절은 토요일, 일요일이나 다른 공휴일과 겹칠 때 그다음 첫 평일이 쉬는 날. 신정, 현충일은 대체하지 않는다.
@@ -140,18 +141,48 @@ export function summerPeak(t = Date.now()) { const k = kstDate(t), md = pad(k.m)
 // 정월대보름(음력 1월 15일): 설날(LUNAR[y][0]) 14일 뒤. 부럼 깨기, 오곡밥, 달집태우기
 export function daeboreum(y) { const s = LUNAR[y]?.[0]; if (!s) return null; const t = new Date(Date.UTC(y, +s.slice(0, 2) - 1, +s.slice(2) + 14)); return pad(t.getUTCMonth() + 1) + pad(t.getUTCDate()); }
 export const isDaeboreum = (t = Date.now()) => { const k = kstDate(t); return daeboreum(k.y) === pad(k.m) + pad(k.d); };
-// 삼복: 초복은 하지(6/21) 뒤 셋째 경일(庚日), 중복은 넷째 경일, 말복은 입추 뒤 첫 경일. 경일은 열흘마다 (2026-07-15 경일 기준).
-//   입추는 해마다 8월 7일이나 8일(천문연구원 절기, BOK_IPCHU). 2026~2028은 한국천문연구원 달력과 같음, 2029~2030은 같은 셈(추정)
-export const BOK_IPCHU = { 2025: 7, 2026: 7, 2027: 8, 2028: 7, 2029: 7, 2030: 7 };
-const GYEONG0 = Date.UTC(2026, 6, 15) / DAY, isGyeong = (y, m, d) => (((Date.UTC(y, m - 1, d) / DAY - GYEONG0) % 10) + 10) % 10 === 0;
+// 삼복: 초복은 하지 뒤 셋째 경일(庚日), 중복은 넷째 경일, 말복은 입추 뒤 첫 경일. 경일은 열흘마다 (2026-07-15 경일 기준).
+//   하지, 입추 날짜는 lib/sun-times.js termDay(태양 황경). 2026~2028은 한국천문연구원 달력과 같음(시험), 그 밖의 해는 같은 셈(추정)
+const GYEONG0 = Date.UTC(2026, 6, 15) / DAY, isGyeong = (y, m, d) => (((Date.UTC(y, m - 1, d) / DAY - GYEONG0) % 10) + 10) % 10 === 0, BOK = new Map();
 export function boknal(y) {
-  const g = [], out = {}; for (let d = 21; g.length < 4; d++) if (isGyeong(y, 6, d)) g.push(d);
+  if (BOK.has(y)) return BOK.get(y);
+  const hj = +(termDay(y, '하지') || '0621').slice(2), ic = +(termDay(y, '입추') || '0807').slice(2);
+  const g = [], out = {}; for (let d = hj; g.length < 4; d++) if (isGyeong(y, 6, d)) g.push(d);
   const day = n => { const t = new Date(Date.UTC(y, 5, n)); return pad(t.getUTCMonth() + 1) + pad(t.getUTCDate()); };
-  out.cho = day(g[2]); out.jung = day(g[3]); for (let d = BOK_IPCHU[y] || 7; ; d++) if (isGyeong(y, 8, d)) { out.mal = '08' + pad(d); break; }
-  return out;
+  out.cho = day(g[2]); out.jung = day(g[3]); for (let d = ic; ; d++) if (isGyeong(y, 8, d)) { out.mal = '08' + pad(d); break; }
+  BOK.set(y, out); return out;
 }
 // 오늘(KST)이 복날이면 'cho' | 'jung' | 'mal', 아니면 null
 export function bokOf(t = Date.now()) { const k = kstDate(t), md = pad(k.m) + pad(k.d), b = boknal(k.y); return Object.keys(b).find(x => b[x] === md) || null; }
+// 음력 날짜(일): 삭(新月) 시각은 Meeus, Astronomical Algorithms 49장 식(주요 보정항, 오차 1분 안팎), 한국 음력은 KST 날짜 기준이라
+//   삭이 든 KST 날이 초하루. 2025~2030 설(1일), 부처님오신날(8일), 추석(15일)과 같음(시험). 윤달 여부는 셈하지 않는다
+const DR = Math.PI / 180, NM = new Map();
+export function newMoon(k) {
+  if (NM.has(k)) return NM.get(k);
+  const T = k / 1236.85, s = Math.sin, E = 1 - 0.002516 * T - 0.0000074 * T * T, M = (2.5534 + 29.1053567 * k) * DR, Mp = (201.5643 + 385.81693528 * k + 0.0107582 * T * T) * DR, F = (160.7108 + 390.67050284 * k - 0.0016118 * T * T) * DR, O = (124.7746 - 1.56375588 * k) * DR;
+  const J = 2451550.09766 + 29.530588861 * k + 0.00015437 * T * T - 0.4072 * s(Mp) + 0.17241 * E * s(M) + 0.01608 * s(2 * Mp) + 0.01039 * s(2 * F) + 0.00739 * E * s(Mp - M) - 0.00514 * E * s(Mp + M) + 0.00208 * E * E * s(2 * M) - 0.00111 * s(Mp - 2 * F) - 0.00057 * s(Mp + 2 * F) + 0.00056 * E * s(2 * Mp + M) - 0.00042 * s(3 * Mp) + 0.00042 * E * s(M + 2 * F) + 0.00038 * E * s(M - 2 * F) - 0.00024 * E * s(2 * Mp - M) - 0.00017 * s(O) - 0.00007 * s(Mp + 2 * M) + 0.00004 * s(2 * Mp - 2 * F) + 0.00004 * s(3 * M) + 0.00003 * s(Mp + M - 2 * F) + 0.00003 * s(2 * Mp + 2 * F) - 0.00003 * s(Mp + M + 2 * F) + 0.00003 * s(Mp - M + 2 * F) - 0.00002 * s(Mp - M - 2 * F) - 0.00002 * s(3 * Mp + M) + 0.00002 * s(4 * Mp);
+  const t = (J - 2440587.5) * 864e5 - 69e3; NM.set(k, t); return t; // TT에서 UT로(델타T 약 69초)
+}
+const kDay = t => Math.floor((t + 9 * 36e5) / 864e5);
+const nmK = t => { const d = kDay(t); let k = Math.floor((t / 864e5 / 365.2425 - 30) * 12.3685) + 1; while (kDay(newMoon(k)) > d) k--; return k; };
+export function lunarDay(t = Date.now()) { return kDay(t) - kDay(newMoon(nmK(t))) + 1; }
+// 음력 달: 설(LUNAR 표의 1월 1일)부터 센다. 중기(태양 황경 30도의 배수)가 들지 않은 달은 윤달(앞 달 번호). 표 밖의 해는 m null
+const noZhongqi = k => { const a = kDay(newMoon(k)) * 864e5 - 9 * 36e5, b = kDay(newMoon(k + 1)) * 864e5 - 9 * 36e5; return Math.floor(sunLon(a) / 30) === Math.floor(sunLon(b) / 30); };
+export function lunarDate(t = Date.now()) {
+  const k = nmK(t), d = kDay(t) - kDay(newMoon(k)) + 1, y = kstDate(t).y, seol = yy => LUNAR[yy] && Date.parse(`${yy}-${LUNAR[yy][0].slice(0, 2)}-${LUNAR[yy][0].slice(2)}T12:00:00+09:00`);
+  let s = seol(y); if (s && s > t + 12 * 36e5) s = seol(y - 1); if (!s) return { m: null, d, leap: false };
+  let m = 1, leap = false; for (let j = nmK(s) + 1; j <= k; j++) { if (noZhongqi(j) && !leap) leap = true; else { m++; leap = false; } }
+  return { m, d, leap };
+}
+// 손 없는 날: 음력 끝자리 9, 0인 날(9, 10, 19, 20, 29, 30일). 이사, 혼례 날로 많이 고른다(이사 업체 예약과 요금이 몰림)
+export const sonEomneun = (t = Date.now()) => { const l = lunarDay(t); return l % 10 === 9 || l % 10 === 0; };
+// 장마 평년(1991~2020 기상청 평년값): 제주 6/19~7/20, 남부 6/23~7/24, 중부 6/25~7/26. 해마다 실제 시작, 끝은 열흘 넘게
+//   달라서 이것은 평년 기준 추정. 남부는 부산, 대구, 광주, 울산, 전북, 전남, 경북, 경남. 위도로 물으면 34도 아래 제주, 36.1도 아래 남부(추정)
+export const MONSOON = { jeju: ['0619', '0720'], south: ['0623', '0724'], central: ['0625', '0726'] };
+const MON_SOUTH = /^(부산|대구|광주|울산|전북|전남|경북|경남)/;
+export const monsoonZone = s => typeof s === 'number' ? (Number.isFinite(s) ? (s < 34 ? 'jeju' : s < 36.1 ? 'south' : 'central') : null) : !s ? null : s === '제주' ? 'jeju' : MON_SOUTH.test(s) ? 'south' : 'central';
+// 그날(KST)이 그 지역 평년 장마의 시작날 'start', 끝날 'end', 그 사이 'on', 아니면 null
+export function monsoonOf(t = Date.now(), s) { const z = monsoonZone(s); if (!z) return null; const k = kstDate(t), md = pad(k.m) + pad(k.d), [a, b] = MONSOON[z]; return md === a ? 'start' : md === b ? 'end' : md > a && md < b ? 'on' : null; }
 // 대학수학능력시험일 (교육부 시행 계획 발표: 2026학년도 2025-11-13, 2027학년도 2026-11-19, 2028학년도 2027-11-18). 그날은 관공서와
 // 많은 기업이 10시 출근(교육부, 인사혁신처 협조 요청)이라 아침 출근 흐름이 늦어진다
 export const SUNEUNG = ['2025-11-13', '2026-11-19', '2027-11-18'];
@@ -165,6 +196,16 @@ export function suneungNow(t = Date.now()) {
 }
 // 수업이 있는 날: 쉬는 날이 아니고 방학도 아님
 export const isSchoolDay = (t = Date.now(), uni = false) => !isRestDay(t) && !isSchoolBreak(t, uni);
+// 초중고 졸업식, 입학식 날 (추정): 졸업식은 겨울방학(BREAKS.school 둘째 칸) 시작 앞 마지막 이틀 수업일(요즘 많은 학교가 1월 초 학년말에 졸업식),
+//   입학식은 3월 2일부터 첫 수업일. 'grad' | 'entr' | null. __game.ceremony('grad'/'entr'/null)가 있으면 그것, 요일을 정해 둔 점검에서는 null
+const schoolDay = t => { const w = kstDate(t).wd; return w > 0 && w < 6 && !holidayOf(t); };
+export function schoolCeremony(t = Date.now(), g = globalThis.__game) {
+  if (g && 'ceremony' in g) return g.ceremony; if (Number.isInteger(g?.weekday)) return null;
+  const k = kstDate(t), d0 = Date.UTC(k.y, k.m - 1, k.d, 3), bs = BREAKS.school[1][0], ws = Date.UTC(k.y, +bs.slice(0, 2) - 1, +bs.slice(2), 3);
+  let n = 0; for (let x = ws - DAY; n < 2 && x > ws - 10 * DAY; x -= DAY) if (schoolDay(x)) { n++; if (x === d0) return 'grad'; }
+  for (let x = Date.UTC(k.y, 2, 2, 3); x < Date.UTC(k.y, 2, 10, 3); x += DAY) if (schoolDay(x)) return x === d0 ? 'entr' : null;
+  return null;
+}
 // 그해 day-of-year(0 = 1월 1일, 게임 시민 시뮬레이션의 day) -> 그날 정오 KST ms
 export const dayOfYearMs = (doy, y = kstDate().y) => Date.UTC(y, 0, 1 + doy, 3);
 // 지금 방학인가: __game.schoolBreak(true/false)가 있으면 그것, __game.weekday로 요일을 정해 둔 점검에서는 방학 아님

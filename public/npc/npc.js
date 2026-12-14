@@ -1,8 +1,8 @@
 import { canWave } from './citizen-promise.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
 import { outingGuide } from './outing-path.js';
-import { canStop, sameLevel } from './citizen-ties.js';
-import { streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
+import { canStop, sameLevel, canApologize, settleBump } from './citizen-ties.js';
+import { apologyGreetings, apologyLine, streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
@@ -24,7 +24,7 @@ import { weekday } from '../traffic-ext/nightlife.js';
 import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute } from './walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -113,6 +113,7 @@ export function createNpcManager(
     return { x: x + dx * r, z: z + dz * r, l: c.label };
   };
   // 추적 NPC 1명(마지막으로 말 건, 태운 지명 페르소나). 익명 군중은 해당 없음
+  const courtesy = sidewalkCourtesy((x,z) => coll.kindAt?.(x,z) === 2);
   const flow = pedestrianFlow((x, z, a) => {
     const sy = swA(x, z, 2);
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8;
@@ -194,7 +195,10 @@ export function createNpcManager(
   };
   const render = (...a) => ux?.render(...a), injectTopic = (...a) => ux?.injectTopic(...a);
   const openDrawer = id => ux ? ux.openDrawer(id) : (uxP?.then(u => u?.openDrawer(id)), false), sendUtterance = async (...a) => (await uxP, ux?.sendUtterance(...a));
-  const interactNearest = () => (!ride && nearest?.hl && st?.inCar) ? !!setNav(nearest) : openDrawer(nearest?.npc?.uuid);
+  const interactNearest = () => {
+    if (offering) return apologize();
+    return !ride && nearest?.hl && st?.inCar ? !!setNav(nearest) : openDrawer(nearest?.npc?.uuid);
+  };
 
   function poolFor(wx, wz, gu, n = 3) {
     if (regCur) return [regCur.gu, regCur.pool];
@@ -576,16 +580,36 @@ export function createNpcManager(
   const repKey = KEY + '.rep', rep = ldJ(repKey, {});
   const repAdd = k => { if (!curGu) return; rep[curGu] = { k, t: Date.now() }; svJ(repKey, rep); };
   // 시민별로 내가 한 일 하나를 기억한다 (h 태워다 줌, j 말벗, b 부딪힘, x 차로 침, w 사고 목격). 큰 일은 7일 동안 작은 일로 덮이지 않는다. 30일 지나면 잊는다
+  let contact = null, offering = false, lastPrompt = '';
   const deedKey = KEY + '.deed', deeds = ldJ(deedKey, {});
   const deed = (u, k, l = '') => {
     const o = deeds[u], now = Date.now(); if (!u || (k === 'b' && o && o[0] !== 'b' && now - o[2] < 6e8)) return;
     deeds[u] = [k, l, now]; const ks = Object.keys(deeds); if (ks.length > 200) for (const x of ks.sort((a, b) => deeds[a][2] - deeds[b][2]).slice(0, ks.length - 200)) delete deeds[x]; svJ(deedKey, deeds);
+    return now;
   };
+  function apologize() {
+    const a = nearest, hit = contact;
+    contact = null; offering = false;
+    show(promptEl, 0);
+    if (open || disposed || guestOnly || ride || st?.mode !== 'walk' ||
+        !canApologize(hit,a,st.pos,simT)) return false;
+    const id = hit.id, before = pAff.get(id) || 0;
+    const result = settleBump(hit,deeds[id],before);
+    if (result.record) { deeds[id] = result.record; svJ(deedKey,deeds); }
+    if (before !== result.affinity) { pAff.set(id,result.affinity); saveMem(a.npc); }
+    a.wv = 1.5; a.gm = simT + 5; a.gw = simT + 90;
+    a.gl = apologyLine(a.activity,result.affinity > .3,effW() === NK[26]);
+    // The person may be behind the player when they turn to answer.
+    if (bub._u === id && bub.style.display === 'block') bub.textContent = bub._line = a.gl;
+    else onToast?.(a.gl);
+    return true;
+  }
   addEventListener('koop:act', e => { if (e.detail?.fx === 'jeong') { deed(e.detail.u, 'j'); } });
   const seenKey = KEY + '.seen', seen = ldJ(seenKey, {});
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
+    contact = null; offering = false; courtesy.reset(); show(promptEl,0);
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
     closeDrawer();
     sel = null;
@@ -642,7 +666,9 @@ export function createNpcManager(
       if (net.aw === undefined) net.aw = promM.attrW && manifest?.origin ? promM.attrW(mid(net.tx), mid(net.tz), manifest.origin) : 0;
       const cm = dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, 12.5, wkEnd)) : 1, k = (promM.promHourW ? promM.promHourW(h, wkEnd, net.aw) : (wkEnd ? promM.PROM_WE : promM.PROM_WD)[((floor(h) % 24) + 24) % 24]) * max(1, promM.PROM_MIX / max(.05, cm));
       // [BLDG-B] x HILL_K on a hill park trail (regional-crowd.js HILL_WALKS), x WALL_K on a wall top (WALL_WALKS)
-      const w = ws.map((v, i) => (net.chs[i].pr ? v * k * (net.chs[i].hill ? promM.HILL_K || 1 : net.chs[i].wall ? promM.WALL_K || 1 : 1) : v));
+      // [BLDG-B] x the beach season on the beach front and sand chains (regional-crowd.js promSeason; hills, walls and sea walks keep 1)
+      const sz = promM.promSeason ? [promM.promSeason(false), promM.promSeason(true)] : [1, 1], hz = promM.hillSeason ? promM.hillSeason(cLat, wkEnd) : 1; // 단풍, 벚꽃철 산길, 성곽길
+      const w = ws.map((v, i) => { const c = net.chs[i]; return c.pr ? v * k * (c.hill ? (promM.HILL_K || 1) * hz : c.wall ? (promM.WALL_K || 1) * hz : 1) * (c.hill || c.wall || !(c.beach || c.sand) ? 1 : sz[c.sand ? 1 : 0]) : v; });
       return [w, w.reduce((a, b) => a + b, 0)];
     };
     const rc = krR ? regCrowd()?.at(px, pz, h, new Date(Date.now() + 9 * 36e5).getUTCDate(), weekday(), breakNow(true)) : null, fh = rc ? 12.5 : h;
@@ -1052,6 +1078,7 @@ export function createNpcManager(
       nearAv?.hideAll();
       if (guests.length) drawGuests(dt); // 비행 중에도 집 안 가족은 그린다
       finishDraw(low);
+      contact = null; offering = false; courtesy.reset();
       ringMesh.visible = false; pl?.props(); show(promptEl, 0); show(bub, 0); syncPill(false);
       if (ride?.guide) delete ride.guide;
       if (ride && !guestOnly) directions(playerPos.x, playerPos.z, d2(ride.x, ride.z, playerPos.x, playerPos.z));
@@ -1187,9 +1214,13 @@ export function createNpcManager(
     flow.frame(all, dt);
     carFrame(); hitCd -= dt;
     for (const s of slots.values()) { s.n = s.c.k = 0; s.b.center.set(px, py + 2, pz); }
-    let bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
+    let passReply = false, bestA = null, bestD = 1 / 0, talkA = null, talkD = 26, bubA = null, visibleEvent, bubD = quietMode ? 11 : 18.5, bx = 0, by = 0;
     const at = social.activeTopic, sn6 = sin(simT * 6), isR = wKey === NK[26];
-    const pvS = dt > 0 && hy(px - pvX, pz - pvZ) < 5 ? hy(px - pvX, pz - pvZ) / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
+    const dxP = px - pvX, dzP = pz - pvZ, moved = hy(dxP,dzP);
+    const canPass = walking && !open && !ride && !st?.bike && !st?.inCar && st?.onGround !== false &&
+      !globalThis.__game?.traffic?.riding && dt > 0 && dt <= .15 && moved <= 2.5 * dt;
+    courtesy.frame(simT, dt, canPass);
+    const pvS = dt > 0 && moved < 5 ? moved / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
     const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxV = (isR ? 1.1 : wxm === 'snow' ? .9 : 1) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
 
@@ -1225,10 +1256,13 @@ export function createNpcManager(
       if (walking && dp < 4.5 && !(a.gw > simT) && a.npc && canStop(a) && sameLevel(a,playerPos)) {
         a.gw = simT + 90; const u = a.npc.uuid, cm = chatMap.get(u), sn = seen[u] || (seen[u] = [0, 0]), now = Date.now(); let af = pAff.get(u) || 0, fr = 0;
         if (now - sn[1] > 12e5) { sn[0]++; sn[1] = now; svSeen(); if (sn[0] === 3 && af <= .1) { pAff.set(u, af = .12); fr = 1; } }
-        const dd = deeds[u], dl = dd && now - dd[2] < 2.6e9 && ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]];
+        const dd = deeds[u], dl = dd && now - dd[2] < 2.6e9 &&
+          (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
         if (dl && (!dd[3] || (a.hs0 + (simT | 0)) % 2 === 0)) {
           if (!dd[3]) { dd[3] = 1; svJ(deedKey, deeds); } a.gm = simT + 5; a.gl = fmtTpl(dl[a.hs0 % dl.length], [dd[1]]);
-          if (dd[0] === 'x' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); } else { a.wv = 2.2; pAff.set(u, min(1, max(af, .12) + .02)); }
+          if (dd[0] === 'x' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); }
+          else if (dd[0] === 'b') { if (dd[1] === 'sorry') a.wv = 1.5; }
+          else { a.wv = 2.2; pAff.set(u, min(1, max(af, .12) + .02)); }
         } else {
         const history = social.journal.recall(u), tip = history?.tip;
         const pending = tip && !history.visits && !tip.noticed && tip.place === curGu && tip.until > now;
@@ -1258,10 +1292,14 @@ export function createNpcManager(
       }
       // 부딪힘: 걷는 플레이어가 빠르게 몸을 부딪치면 밀려 비틀하고 돌아보며 한마디 한다 (아는 사이면 웃어넘긴다)
       const dh = flyH || walking && pvS > 1.3 ? hy(a.x - px, a.z - pz) : Infinity;
-      if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !a.sit && !a.kdT && a.npc) {
-        const k = a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0; deed(a.npc.uuid, 'b');
+      if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
+        const k = a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0;
+        const stamp = deed(a.npc.uuid, 'b');
         const af = pAff.get(a.npc.uuid) || 0, B = ui.rc?.b; if (B) { a.gm = simT + 2.6; a.gl = B[af > .3 ? 2 : (a.mo || 0) < 0 || (a.b5?.[3] ?? (a.hs0 % 3 ? 1 : -1)) < -.5 ? 1 : 0][a.hs0 % 2]; }
-        if (af <= .3) pAff.set(a.npc.uuid, max(0, af - .01));
+        const after = af <= .3 ? max(0, af - .01) : af;
+        if (after !== af) pAff.set(a.npc.uuid,after);
+        if (!open && !ride && !hl && a.npc.age >= 19 && a.npc.uuid && canStop(a))
+          contact = {id:a.npc.uuid, hit:simT, stamp, before:af, after};
       }
       // 하늘을 나는 플레이어 (게임적 허용, 40m 아래로 낮게 날 때만 시민을 그린다): 45m 안 사람 몇몇은 멈춰 올려다보고, 일부는 휴대폰으로 찍는다
       if (flyH && dh < 45 && !(a.fr > simT - 40) && !a.sit && !a.st && !(a.wt > 99) && a.hs0 % 10 < 4) { a.fr = simT; a.wt = max(a.wt || 0, 3 + a.hs0 % 3); a.ph = a.hs0 % 3 < 2; }
@@ -1289,7 +1327,9 @@ export function createNpcManager(
               a.vi -= a.d; a.d = -a.d; a._tv = -1; steer.blocked = 0;
             }
           }
-          const stp = min(rem, speed * dt * (steer ? steer.scale : 1));
+          const pace = canPass && dp < 4.5 && steer && steer.scale > .94 && !welcome
+            ? courtesy.scale(a, lx, lz, speed, playerPos, dxP / dt, dzP / dt, simT, dt) : 1;
+          const stp = min(rem, speed * dt * (steer ? steer.scale : 1) * pace);
           a.x += lx * stp; a.z += lz * stp;
           mv = stp > 0; lk = mv ? 6 : 0;
         } else if (!rw && !g) { advanceWay(a, cr); idle(a); mv = !(a.wt > 0 || a.st); }
@@ -1367,11 +1407,13 @@ export function createNpcManager(
         if (a.b5 && !a.gP) { const [O, C, E, , N] = a.b5; a.spd0 *= cl(1 + .03 * C + .03 * E + .02 * O - .03 * N, .9, 1.1); a.gP = 1; }
       }
       // 날씨와 시간: 비에는 움츠리고 서두르고, 눈길에는 움츠리고 조심조심, 바람에는 어깨를 웅크린다. 한밤중에는 지쳐서 처지고 느려진다
-      { const sq = max(cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0), up = a.up * (wxS ? .3 : 1); a.pq = sq > up ? .5 + .49 * sq : .49 * up; a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV; }
+      // Share the short bow with both the instanced walker and the close avatar.
+      const nod = a.nodAt > simT - .64 ? .95 * sin((simT - a.nodAt) * Math.PI / .64) : 0;
+      { const sq = max(nod, cl(a.sq + wxS, 0, 1), gr ? .9 * max(0, sin(min(a.grT, 1.5) * 2.1)) : 0), up = a.up * (wxS ? .3 : 1); a.pq = sq > up ? .5 + .49 * sq : .49 * up; a.spd = a.spd0 * (1 + .06 * up - .1 * a.sq) * wxV; }
       slot.r[k * 3] = (phase - floor(phase)) + (abs(a.hdY) > .01 ? 1 + round((cl(a.hdY, -1.2, 1.2) + 1.2) * 100) : 0); slot.r[k * 3 + 1] = a.gaitMode;
       writeFade(a, slot.fade, k, slot.i);
       // 표정(aAnim.z 소수부): 오늘 기분으로 입꼬리. 말 거는 상대나 인사할 때는 더 웃는다
-      const ms = a.ang > simT ? -.9 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
+      const ms = a.ang > simT ? -.9 : cl((a.mo || 0) * (isR || wxS > .2 ? .4 : 1) + (hl || nc || tk || gr || nod || a.wv > 0 ? .5 : a.chat ? .3 : 0), -.99, .99);
       slot.r[k * 3 + 1] += a.sit ? 0 : .38 * a.pq; slot.r[k * 3 + 2] = slot.i + (ms >= 0 ? .19 * ms : .19 - .19 * ms);
       if (a.st && !(a.wt > 0)) { pl?.free(a.st.k); a.st = a.sit = 0; }
       if (dp < bestD) { bestD = dp; bestA = a; }
@@ -1381,8 +1423,10 @@ export function createNpcManager(
         const amb = !quietMode && ((simT + (a.hs0 & 7)) % 9) < 3.6 ? (isR && dp < 11 ? RD.rainSay[a.hs0 & 1] : !isR && isKid(a.npc) && dp < 9 ? RD.kidSay[a.hs0 & 1] : curDia && !isR && dp < 8 ? curDia.lines[(a.hs0 >>> 3) % curDia.lines.length][0] : '') : '';
         // 군중 시민은 인사할 때(a.gm)만 말풍선, 혼잣말(amb)은 없음
         const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
-        if (bt && dp < (hl ? 15 : bubD) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
-          visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
+        // A distant taxi hail must not replace the reply from right beside us.
+        const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
+        if (bt && (reply || !passReply && dp < (hl ? 15 : bubD)) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
+          passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
         }
       }
     }
@@ -1400,7 +1444,11 @@ export function createNpcManager(
         bubA.wv = 2.2; bubA.gm = simT + 5; bubA.gw = simT + 90; bubA.gl = bubA._bt;
       }
       if (!bubA.hl && bubU !== bubA.npc.uuid) { bubU = bubA.npc.uuid; bubCd = 25; }
-      bub.textContent = bubA._bt; bub._u = bubA.npc.uuid; cls(bub, 'hail', bubA.hl && !ride); bub.style.transform = f(31, [bx, by]);
+      if (bub._line !== bubA._bt) bub.textContent = bub._line = bubA._bt;
+      bub._u = bubA.npc.uuid;
+      cls(bub, 'courtesy', passReply);
+      cls(bub, 'hail', bubA.hl && !ride);
+      bub.style.transform = f(31, [bx, by]);
     } else if (bubU && bubCd < 20) bubU = '';
 
     nearest = bestD <= 18 ? bestA : null;
@@ -1413,9 +1461,18 @@ export function createNpcManager(
     }
     const onP = bestA && !open && (bestA.hl && !ride ? bestD <= 10 : walking && bestD <= 4.5);
     show(promptEl, onP);
-    if (onP) promptEl.innerHTML = bestA.hl && !ride
-      ? fmtTpl(st?.inCar ? RD.prCar : RD.prWalk, [esc(bestA.npc.displayName), esc(bestA.rd?.l || bestA.npc.districtShort)])
-      : f(0, [esc(bestA.npc.displayName), esc(bestA.npc.districtShort), esc(bestA.spawnTag || occOf(bestA.npc))]);
+    if (contact && (simT - contact.hit >= 7 || !walking || ride)) contact = null;
+    offering = !!(onP && contact && canApologize(contact,bestA,playerPos,simT));
+    if (onP) {
+      const label = offering ? `<kbd>E</kbd><b>${esc(bestA.npc.displayName)}</b> <span>사과하기</span>`
+        : bestA.hl && !ride ? fmtTpl(st?.inCar ? RD.prCar : RD.prWalk, [esc(bestA.npc.displayName), esc(bestA.rd?.l || bestA.npc.districtShort)])
+        : f(0, [esc(bestA.npc.displayName), esc(bestA.npc.districtShort), esc(bestA.spawnTag || occOf(bestA.npc))]);
+      // Keep the same tap target and translated text while the action hasn't changed.
+      if (label !== lastPrompt) {
+        cls(promptEl,'apology',offering);
+        promptEl.innerHTML = lastPrompt = label;
+      }
+    }
     syncPill(true); pl?.props(all, wKey === NK[26]); sim?.tick(all, dt);
   }
 

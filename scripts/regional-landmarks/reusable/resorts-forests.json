@@ -1,0 +1,1206 @@
+{
+  "catalog": "reusable-kr-resorts-forests",
+  "batch": "reusable-kr-resorts-forests",
+  "testFile": "tests/reusable-kr-resorts-forests.mjs",
+  "archetypes": [
+    {
+      "variant": "ski",
+      "id": "shared-kr-resort-ski-lodge",
+      "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+      "manifest": "contributions/assets/shared-kr-resort-ski-lodge.json",
+      "triangles": 1908,
+      "bytes": 89660,
+      "drawCalls": 2,
+      "baseHeight": 16,
+      "minY": -6,
+      "footprint": [
+        46,
+        30
+      ]
+    },
+    {
+      "variant": "forest",
+      "id": "shared-kr-forest-recreation",
+      "glb": "models/heroes/shared-kr-forest-recreation.glb",
+      "manifest": "contributions/assets/shared-kr-forest-recreation.json",
+      "triangles": 2102,
+      "bytes": 95324,
+      "drawCalls": 2,
+      "baseHeight": 10.48,
+      "minY": -6,
+      "footprint": [
+        34,
+        24
+      ]
+    },
+    {
+      "variant": "hotspring",
+      "id": "shared-kr-hotspring-hanok",
+      "glb": "models/heroes/shared-kr-hotspring-hanok.glb",
+      "manifest": "contributions/assets/shared-kr-hotspring-hanok.json",
+      "triangles": 2184,
+      "bytes": 96972,
+      "drawCalls": 2,
+      "baseHeight": 11,
+      "minY": -5.5,
+      "footprint": [
+        38,
+        26
+      ]
+    }
+  ],
+  "landmarks": [
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-yongpyong",
+        "name": "평창 용평리조트 스키베이스",
+        "gu": "강원 평창군",
+        "lat": 37.6442,
+        "lon": 128.6805,
+        "h": 16.96,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 761.23,
+      "meta": {
+        "id": "resort-ski-yongpyong",
+        "r": 31,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": 0.25,
+        "scale": 1.06,
+        "coll": [
+          [
+            -18.44,
+            7.84,
+            -2.23,
+            9.96,
+            13.36
+          ],
+          [
+            1.59,
+            7.95,
+            9.96,
+            12.08,
+            6.04
+          ],
+          [
+            12.08,
+            19.29,
+            -12.72,
+            3.39,
+            16.96
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.6442,
+        128.6805,
+        26,
+        "리조트 평창 용평리조트 스키베이스"
+      ],
+      "i18n": {
+        "평창 용평리조트 스키베이스": "Yongpyong Resort Ski Base",
+        "강원 평창군": "Pyeongchang, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-alpensia",
+        "name": "평창 알펜시아 리조트 스키베이스",
+        "gu": "강원 평창군",
+        "lat": 37.6562,
+        "lon": 128.6716,
+        "h": 16.32,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 790.27,
+      "meta": {
+        "id": "resort-ski-alpensia",
+        "r": 30,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": -0.4,
+        "scale": 1.02,
+        "coll": [
+          [
+            -17.75,
+            7.55,
+            -2.14,
+            9.59,
+            12.85
+          ],
+          [
+            1.53,
+            7.65,
+            9.59,
+            11.63,
+            5.81
+          ],
+          [
+            11.63,
+            18.56,
+            -12.24,
+            3.26,
+            16.32
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.6562,
+        128.6716,
+        26,
+        "리조트 평창 알펜시아 리조트 스키베이스"
+      ],
+      "i18n": {
+        "평창 알펜시아 리조트 스키베이스": "Alpensia Resort Ski Base",
+        "강원 평창군": "Pyeongchang, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-high1",
+        "name": "정선 하이원 리조트 밸리스키하우스",
+        "gu": "강원 정선군",
+        "lat": 37.2081,
+        "lon": 128.8261,
+        "h": 16.8,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 948.31,
+      "meta": {
+        "id": "resort-ski-high1",
+        "r": 30,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": 0.6,
+        "scale": 1.05,
+        "coll": [
+          [
+            -18.27,
+            7.77,
+            -2.21,
+            9.87,
+            13.23
+          ],
+          [
+            1.58,
+            7.88,
+            9.87,
+            11.97,
+            5.99
+          ],
+          [
+            11.97,
+            19.11,
+            -12.6,
+            3.36,
+            16.8
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.2081,
+        128.8261,
+        26,
+        "리조트 정선 하이원 리조트 밸리스키하우스"
+      ],
+      "i18n": {
+        "정선 하이원 리조트 밸리스키하우스": "High1 Resort Valley Ski House",
+        "강원 정선군": "Jeongseon, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-phoenix",
+        "name": "평창 휘닉스 파크 스키베이스",
+        "gu": "강원 평창군",
+        "lat": 37.5846,
+        "lon": 128.3252,
+        "h": 16.64,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 653.99,
+      "meta": {
+        "id": "resort-ski-phoenix",
+        "r": 30,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": 0.15,
+        "scale": 1.04,
+        "coll": [
+          [
+            -18.1,
+            7.7,
+            -2.18,
+            9.78,
+            13.1
+          ],
+          [
+            1.56,
+            7.8,
+            9.78,
+            11.86,
+            5.93
+          ],
+          [
+            11.86,
+            18.93,
+            -12.48,
+            3.33,
+            16.64
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.5846,
+        128.3252,
+        26,
+        "리조트 평창 휘닉스 파크 스키베이스"
+      ],
+      "i18n": {
+        "평창 휘닉스 파크 스키베이스": "Phoenix Park Pyeongchang Ski Base",
+        "강원 평창군": "Pyeongchang, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-vivaldi",
+        "name": "홍천 비발디파크 스키월드",
+        "gu": "강원 홍천군",
+        "lat": 37.6455,
+        "lon": 127.6815,
+        "h": 16.8,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 287.77,
+      "meta": {
+        "id": "resort-ski-vivaldi",
+        "r": 30,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": -0.25,
+        "scale": 1.05,
+        "coll": [
+          [
+            -18.27,
+            7.77,
+            -2.21,
+            9.87,
+            13.23
+          ],
+          [
+            1.58,
+            7.88,
+            9.87,
+            11.97,
+            5.99
+          ],
+          [
+            11.97,
+            19.11,
+            -12.6,
+            3.36,
+            16.8
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.6455,
+        127.6815,
+        26,
+        "리조트 홍천 비발디파크 스키월드"
+      ],
+      "i18n": {
+        "홍천 비발디파크 스키월드": "Hongcheon Vivaldi Park Ski World",
+        "강원 홍천군": "Hongcheon, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-muju",
+        "name": "무주 덕유산리조트 만선베이스",
+        "gu": "전북 무주군",
+        "lat": 35.8908,
+        "lon": 127.7369,
+        "h": 16.64,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 750.98,
+      "meta": {
+        "id": "resort-ski-muju",
+        "r": 30,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": 0.45,
+        "scale": 1.04,
+        "coll": [
+          [
+            -18.1,
+            7.7,
+            -2.18,
+            9.78,
+            13.1
+          ],
+          [
+            1.56,
+            7.8,
+            9.78,
+            11.86,
+            5.93
+          ],
+          [
+            11.86,
+            18.93,
+            -12.48,
+            3.33,
+            16.64
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.8908,
+        127.7369,
+        26,
+        "리조트 무주 덕유산리조트 만선베이스"
+      ],
+      "i18n": {
+        "무주 덕유산리조트 만선베이스": "Muju Deogyusan Resort Manseon Base",
+        "전북 무주군": "Muju, Jeonbuk"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-wellihilli",
+        "name": "횡성 웰리힐리파크 스키베이스",
+        "gu": "강원 횡성군",
+        "lat": 37.4864,
+        "lon": 128.2481,
+        "h": 16,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 647.05,
+      "meta": {
+        "id": "resort-ski-wellihilli",
+        "r": 29,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": -0.15,
+        "scale": 1,
+        "coll": [
+          [
+            -17.4,
+            7.4,
+            -2.1,
+            9.4,
+            12.6
+          ],
+          [
+            1.5,
+            7.5,
+            9.4,
+            11.4,
+            5.7
+          ],
+          [
+            11.4,
+            18.2,
+            -12,
+            3.2,
+            16
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.4864,
+        128.2481,
+        26,
+        "리조트 횡성 웰리힐리파크 스키베이스"
+      ],
+      "i18n": {
+        "횡성 웰리힐리파크 스키베이스": "Hoengseong Welli Hilli Park Ski Base",
+        "강원 횡성군": "Hoengseong, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "ski",
+      "hero": {
+        "id": "resort-ski-edenvalley",
+        "name": "양산 에덴밸리 리조트 스키베이스",
+        "gu": "경남 양산시",
+        "lat": 35.4293,
+        "lon": 128.9839,
+        "h": 15.68,
+        "exclusionRadius": 24,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 555.78,
+      "meta": {
+        "id": "resort-ski-edenvalley",
+        "r": 28,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-resort-ski-lodge.glb",
+        "ry": 0.3,
+        "scale": 0.98,
+        "coll": [
+          [
+            -17.05,
+            7.25,
+            -2.06,
+            9.21,
+            12.35
+          ],
+          [
+            1.47,
+            7.35,
+            9.21,
+            11.17,
+            5.59
+          ],
+          [
+            11.17,
+            17.84,
+            -11.76,
+            3.14,
+            15.68
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.4293,
+        128.9839,
+        26,
+        "리조트 양산 에덴밸리 리조트 스키베이스"
+      ],
+      "i18n": {
+        "양산 에덴밸리 리조트 스키베이스": "Yangsan Eden Valley Resort Ski Base",
+        "경남 양산시": "Yangsan, Gyeongnam"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "forest",
+      "hero": {
+        "id": "forest-jangseong-chukryeong",
+        "name": "장성 축령산 편백자연휴양림",
+        "gu": "전남 장성군",
+        "lat": 35.3735,
+        "lon": 126.7389,
+        "h": 10.9,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 400.74,
+      "meta": {
+        "id": "forest-jangseong-chukryeong",
+        "r": 23,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-forest-recreation.glb",
+        "ry": 0.2,
+        "scale": 1.04,
+        "coll": [
+          [
+            -14.77,
+            -4.99,
+            -7.8,
+            1.87,
+            7.38
+          ],
+          [
+            4.99,
+            14.56,
+            -8.32,
+            0.83,
+            7.12
+          ],
+          [
+            -3.02,
+            3.02,
+            -1.98,
+            4.06,
+            7.23
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.3735,
+        126.7389,
+        22,
+        "자연휴양림 장성 축령산 편백자연휴양림"
+      ],
+      "i18n": {
+        "장성 축령산 편백자연휴양림": "Jangseong Chukryeongsan Cypress Recreation Forest",
+        "전남 장성군": "Jangseong, Jeonnam"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "forest",
+      "hero": {
+        "id": "forest-jeju-jeolmul",
+        "name": "제주 절물자연휴양림",
+        "gu": "제주 제주시",
+        "lat": 33.4393,
+        "lon": 126.6295,
+        "h": 10.69,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 533.78,
+      "meta": {
+        "id": "forest-jeju-jeolmul",
+        "r": 23,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-forest-recreation.glb",
+        "ry": -0.35,
+        "scale": 1.02,
+        "coll": [
+          [
+            -14.48,
+            -4.9,
+            -7.65,
+            1.84,
+            7.24
+          ],
+          [
+            4.9,
+            14.28,
+            -8.16,
+            0.82,
+            6.99
+          ],
+          [
+            -2.96,
+            2.96,
+            -1.94,
+            3.98,
+            7.09
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        33.4393,
+        126.6295,
+        22,
+        "자연휴양림 제주 절물자연휴양림"
+      ],
+      "i18n": {
+        "제주 절물자연휴양림": "Jeju Jeolmul Natural Recreation Forest",
+        "제주 제주시": "Jeju City, Jeju"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "forest",
+      "hero": {
+        "id": "forest-gapyeong-yumyeongsan",
+        "name": "가평 유명산 자연휴양림",
+        "gu": "경기 가평군",
+        "lat": 37.5964,
+        "lon": 127.4868,
+        "h": 10.48,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 352.02,
+      "meta": {
+        "id": "forest-gapyeong-yumyeongsan",
+        "r": 22,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-forest-recreation.glb",
+        "ry": 0.5,
+        "scale": 1,
+        "coll": [
+          [
+            -14.2,
+            -4.8,
+            -7.5,
+            1.8,
+            7.1
+          ],
+          [
+            4.8,
+            14,
+            -8,
+            0.8,
+            6.85
+          ],
+          [
+            -2.9,
+            2.9,
+            -1.9,
+            3.9,
+            6.95
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.5964,
+        127.4868,
+        22,
+        "자연휴양림 가평 유명산 자연휴양림"
+      ],
+      "i18n": {
+        "가평 유명산 자연휴양림": "Gapyeong Yumyeongsan Natural Recreation Forest",
+        "경기 가평군": "Gapyeong, Gyeonggi"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "forest",
+      "hero": {
+        "id": "forest-inje-bangtaesan",
+        "name": "인제 방태산 자연휴양림",
+        "gu": "강원 인제군",
+        "lat": 37.9123,
+        "lon": 128.4031,
+        "h": 10.48,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 697.5,
+      "meta": {
+        "id": "forest-inje-bangtaesan",
+        "r": 22,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-forest-recreation.glb",
+        "ry": -0.2,
+        "scale": 1,
+        "coll": [
+          [
+            -14.2,
+            -4.8,
+            -7.5,
+            1.8,
+            7.1
+          ],
+          [
+            4.8,
+            14,
+            -8,
+            0.8,
+            6.85
+          ],
+          [
+            -2.9,
+            2.9,
+            -1.9,
+            3.9,
+            6.95
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.9123,
+        128.4031,
+        22,
+        "자연휴양림 인제 방태산 자연휴양림"
+      ],
+      "i18n": {
+        "인제 방태산 자연휴양림": "Inje Bangtaesan Natural Recreation Forest",
+        "강원 인제군": "Inje, Gangwon"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "forest",
+      "hero": {
+        "id": "forest-namhae-pyeonbaek",
+        "name": "남해 편백자연휴양림",
+        "gu": "경남 남해군",
+        "lat": 34.7495,
+        "lon": 127.9977,
+        "h": 10.27,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 368.54,
+      "meta": {
+        "id": "forest-namhae-pyeonbaek",
+        "r": 22,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-forest-recreation.glb",
+        "ry": 0.1,
+        "scale": 0.98,
+        "coll": [
+          [
+            -13.92,
+            -4.7,
+            -7.35,
+            1.76,
+            6.96
+          ],
+          [
+            4.7,
+            13.72,
+            -7.84,
+            0.78,
+            6.71
+          ],
+          [
+            -2.84,
+            2.84,
+            -1.86,
+            3.82,
+            6.81
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        34.7495,
+        127.9977,
+        22,
+        "자연휴양림 남해 편백자연휴양림"
+      ],
+      "i18n": {
+        "남해 편백자연휴양림": "Namhae Cypress Natural Recreation Forest",
+        "경남 남해군": "Namhae, Gyeongnam"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "hotspring",
+      "hero": {
+        "id": "spa-asan-onyang",
+        "name": "아산 온양온천 족욕공원",
+        "gu": "충남 아산시",
+        "lat": 36.7817,
+        "lon": 127.0018,
+        "h": 11.44,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 23.1,
+      "meta": {
+        "id": "spa-asan-onyang",
+        "r": 25,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-hotspring-hanok.glb",
+        "ry": 0,
+        "scale": 1.04,
+        "coll": [
+          [
+            -14.14,
+            14.14,
+            -11.23,
+            -1.77,
+            11.44
+          ],
+          [
+            -17.47,
+            -13.83,
+            -5.1,
+            -1.14,
+            5.41
+          ],
+          [
+            13.83,
+            17.47,
+            -5.1,
+            -1.14,
+            5.41
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        36.7817,
+        127.0018,
+        22,
+        "온천 아산 온양온천 족욕공원"
+      ],
+      "i18n": {
+        "아산 온양온천 족욕공원": "Asan Onyang Hot Spring Footbath Park",
+        "충남 아산시": "Asan, Chungnam"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "hotspring",
+      "hero": {
+        "id": "spa-chungju-suanbo",
+        "name": "충주 수안보온천 족욕공원",
+        "gu": "충북 충주시",
+        "lat": 36.8466,
+        "lon": 127.9899,
+        "h": 11.22,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 201,
+      "meta": {
+        "id": "spa-chungju-suanbo",
+        "r": 25,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-hotspring-hanok.glb",
+        "ry": 0.35,
+        "scale": 1.02,
+        "coll": [
+          [
+            -13.87,
+            13.87,
+            -11.02,
+            -1.73,
+            11.22
+          ],
+          [
+            -17.14,
+            -13.57,
+            -5,
+            -1.12,
+            5.3
+          ],
+          [
+            13.57,
+            17.14,
+            -5,
+            -1.12,
+            5.3
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        36.8466,
+        127.9899,
+        22,
+        "온천 충주 수안보온천 족욕공원"
+      ],
+      "i18n": {
+        "충주 수안보온천 족욕공원": "Chungju Suanbo Hot Spring Footbath Park",
+        "충북 충주시": "Chungju, Chungbuk"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "hotspring",
+      "hero": {
+        "id": "spa-uljin-deokgu",
+        "name": "울진 덕구온천 족욕원",
+        "gu": "경북 울진군",
+        "lat": 37.0785,
+        "lon": 129.2775,
+        "h": 11,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 159.64,
+      "meta": {
+        "id": "spa-uljin-deokgu",
+        "r": 25,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-hotspring-hanok.glb",
+        "ry": -0.3,
+        "scale": 1,
+        "coll": [
+          [
+            -13.6,
+            13.6,
+            -10.8,
+            -1.7,
+            11
+          ],
+          [
+            -16.8,
+            -13.3,
+            -4.9,
+            -1.1,
+            5.2
+          ],
+          [
+            13.3,
+            16.8,
+            -4.9,
+            -1.1,
+            5.2
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        37.0785,
+        129.2775,
+        22,
+        "온천 울진 덕구온천 족욕원"
+      ],
+      "i18n": {
+        "울진 덕구온천 족욕원": "Uljin Deokgu Hot Spring Footbath Garden",
+        "경북 울진군": "Uljin, Gyeongbuk"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "hotspring",
+      "hero": {
+        "id": "spa-changnyeong-bugok",
+        "name": "창녕 부곡온천 족욕공원",
+        "gu": "경남 창녕군",
+        "lat": 35.4383,
+        "lon": 128.5967,
+        "h": 11,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 41.62,
+      "meta": {
+        "id": "spa-changnyeong-bugok",
+        "r": 25,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-hotspring-hanok.glb",
+        "ry": 0.15,
+        "scale": 1,
+        "coll": [
+          [
+            -13.6,
+            13.6,
+            -10.8,
+            -1.7,
+            11
+          ],
+          [
+            -16.8,
+            -13.3,
+            -4.9,
+            -1.1,
+            5.2
+          ],
+          [
+            13.3,
+            16.8,
+            -4.9,
+            -1.1,
+            5.2
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        35.4383,
+        128.5967,
+        22,
+        "온천 창녕 부곡온천 족욕공원"
+      ],
+      "i18n": {
+        "창녕 부곡온천 족욕공원": "Changnyeong Bugok Hot Spring Footbath Park",
+        "경남 창녕군": "Changnyeong, Gyeongnam"
+      }
+    },
+    {
+      "category": "resort-forest",
+      "variant": "hotspring",
+      "hero": {
+        "id": "spa-yangyang-osaek",
+        "name": "양양 오색온천 한옥쉼터",
+        "gu": "강원 양양군",
+        "lat": 38.0778,
+        "lon": 128.4475,
+        "h": 10.78,
+        "exclusionRadius": 20,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 346.38,
+      "meta": {
+        "id": "spa-yangyang-osaek",
+        "r": 24,
+        "far": false,
+        "near": 1400,
+        "pre": 280,
+        "ev": 560,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/shared-kr-hotspring-hanok.glb",
+        "ry": -0.45,
+        "scale": 0.98,
+        "coll": [
+          [
+            -13.33,
+            13.33,
+            -10.58,
+            -1.67,
+            10.78
+          ],
+          [
+            -16.46,
+            -13.03,
+            -4.8,
+            -1.08,
+            5.1
+          ],
+          [
+            13.03,
+            16.46,
+            -4.8,
+            -1.08,
+            5.1
+          ]
+        ],
+        "yOff": -1.5
+      },
+      "treeClear": [
+        38.0778,
+        128.4475,
+        22,
+        "온천 양양 오색온천 한옥쉼터"
+      ],
+      "i18n": {
+        "양양 오색온천 한옥쉼터": "Yangyang Osaek Hot Spring Hanok Pavilion",
+        "강원 양양군": "Yangyang, Gangwon"
+      }
+    }
+  ]
+}

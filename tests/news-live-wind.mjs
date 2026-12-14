@@ -56,3 +56,6 @@ console.log('news-live-wind OK');
   assert.ok(src.includes("if (k === 'wxSnow' && live && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0];"));
   assert.ok(src.includes("if (sv.fs[sk] === K.key) k = 'wxFirst';")); assert.ok(src.includes('!/^wx(Rain|Snow|First)/.test(k)'));
   console.log('news first snow ok'); }
+// 11. 첫 영하: 다른 날씨 글이 없는 실황 아침에 그 겨울 그 시도 처음 0도 아래
+{ const t = find('wxFirstIce'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.match(t[2], /\{c\}도/);
+  assert.ok(src.includes("if (!k && live && c != null && c < 0 && h >= 5 && h < 10 && T.wxFirstIce) { const sk = 'ice:'")); console.log('news first ice ok'); }

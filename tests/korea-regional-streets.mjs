@@ -7,7 +7,33 @@ import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
 import { createKoreaStreamer, minorRoadsFill } from '../src/korea-stream.js';
 import { pointInPoly } from '../src/streamer.js';
 
+import { noderizeWays } from '../public/traffic-ext/regional.js';
+
 const ROOT = process.cwd();
+
+// The T snap must work on either side of a 50 m cell edge. A close
+// parallel road, expressway or tile continuation must not get a shortcut.
+{
+  const cross = [3, 8, -90, -51, -60, -51];
+  const join = (way, target = cross) => noderizeWays([way,target],[1,0])[0];
+  const feeder = [4, 4, -75, -30, -75, -49];
+  assert.deepEqual(join(feeder), [[4,4,-75,-30,-75,-51],[3,8,-90,-51,-75,-51,-60,-51]]);
+  assert.deepEqual(join(feeder, [0,...cross.slice(1)])[0],feeder);
+  for (const r of [[4,4,-90,-49,-75,-49],[4,4,-75,-30,-75,-47]]) assert.deepEqual(join(r)[0],r);
+  const seam = [4,4,12,25,0,25];
+  assert.deepEqual(join(seam,[3,8,-1,5,-1,45])[0],seam);
+}
+
+// Chunks can repeat both halves. Keep each distinct route exactly once
+// with its original one-way flag, even when intermediate samples differ.
+{
+  const up=[3,7,0,0,10,20,30,20,40,0], down=[3,7,0,0,10,-20,30,-20,40,0];
+  const shifted=[3,7,0,0,15,20,25,20,40,0];
+  const [ways,flags]=noderizeWays([up,down,shifted,down],[1,0,1,0]);
+  assert.deepEqual(ways,[up,down]);
+  assert.deepEqual(flags,[1,0]);
+}
+
 const len = P => { let L = 0; for (let i = 2; i < P.length; i += 2) L += Math.hypot(P[i] - P[i - 2], P[i + 1] - P[i - 1]); return L; };
 
 // 1) minorRoadsFill: duplicates of official roads and mapped sidewalks are dropped, alleys are kept and still meet the street
@@ -55,6 +81,24 @@ const len = P => { let L = 0; for (let i = 2; i < P.length; i += 2) L += Math.hy
   try {
     const kr0 = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p });
     await kr0.readyP;
+    // Actual Juso tiles in Daegu and Busan. One road ends just short of
+    // the next cell. Both ribbons now contain the same junction vertex.
+    for (const [cx,cz,x,z] of [[281,375,140637.66,187797.14],[364,549,182392.26,274949.34]]) {
+      const d = decodeChunk((await kr0.buildChunk(cx, cz)).raw);
+      const through = new Set(), ends = new Set();
+      for (const r of d.roads) for (let i=0; i<r.pts.length; i+=2) {
+        if (Math.hypot(r.pts[i]-x,r.pts[i+1]-z) > .12) continue;
+        (i === 0 || i+2 === r.pts.length ? ends : through).add(r);
+      }
+      assert.ok(ends.size && through.size, 'shared T vertex at '+cx+','+cz);
+    }
+    // Two sides of the same block have identical endpoints and vertex counts.
+    const block = decodeChunk((await kr0.buildChunk(-63,5)).raw).roads;
+    for (const z of [2802.4,2888.5]) assert.ok(block.some(r => {
+      for(let j=0;j<r.pts.length;j+=2)
+        if (Math.hypot(r.pts[j]+31365,r.pts[j+1]-z)<.5) return true;
+      return false;
+    }), 'both sides of block at '+z);
     const d0 = decodeChunk((await kr0.buildChunk(tx, tz)).raw);
     assert.ok(d0.buildings.length > 50 && d0.roads.length >= 5, 'baseline chunk has buildings and Juso roads');
     assert.ok(d0.roads.every(r => r.c <= 4 || r.c === 8), 'baseline Juso roads have no alley/footway classes');

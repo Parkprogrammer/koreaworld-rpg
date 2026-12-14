@@ -6,10 +6,11 @@
 //   멀리서 보이는 행사 표지, 그 안에 들어가면 '지금 여기' 카드. 화면 위 뉴스 띠와 폰 뉴스 앱으로 알린다.
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
-import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay } from '../lib/kr-holidays.js';
+import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf } from '../lib/kr-holidays.js';
 import { aqGrade } from '../lib/air-grade.js';
-import { cultureDay } from '../lib/shop-hours.js';
+import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
+import { treePeak } from '../lib/tree-season.js';
 const D = globalThis.document, { hypot, floor, min, max, sin, cos, PI, round, atan2 } = Math;
 const KEY = 'seoulworld-rpg.news';
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
@@ -116,10 +117,20 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   // 새해 달라지는 것(J.newRules [{from, wage, np}]): 시행일부터 7일 동안 전국 소식 한 건. 숫자는 economy/econ-core.js LAW, lib/kr-paycheck.js RATES와 같은 값 (tests/news.mjs가 맞춰 봄)
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     for (const R of J.newRules?.rows || []) { const g = dd(ds) - dd(R.from); if (T.newRules && g >= 0 && g < 7) add({ k: 'rules', e: T.newRules[0], n: fmt(T.newRules[1], { y: +R.from.slice(0, 4) }), b: fmt(T.newRules[2], { w: R.wage.toLocaleString(), np: R.np }), s: at(6), t: at(23), p: 1 }); } }
+  // 벚꽃 만개, 단풍 절정(lib/tree-season.js treePeak, 길가 나무 색과 같은 계산): 그 시도 대표 좌표 위도로 그날이면 소식 한 건 (남쪽부터 북쪽으로 올라감)
+  if (KR && T.bloomPeak && T.foliagePeak) for (const [sd, c] of Object.entries(KR.sido || {})) { const pk = treePeak(K.t0 + 12 * H, c[0]), tx = pk === 'bloom' ? T.bloomPeak : pk === 'foliage' ? T.foliagePeak : null; if (tx) add({ k: 'bloom', id: 'bloom:' + pk + sd + ':' + K.key, e: tx[0], n: fmt(tx[1], { s: sd }), b: fmt(tx[2], { s: sd }), s: at(6), t: at(21), p: 1, sd }); }
+  // 평년 장마 시작, 끝 무렵(lib/kr-holidays.js monsoonOf): 제주, 남부, 중부 순으로 시도마다 그날 한 건
+  if (KR && T.monsoon) for (const sd of Object.keys(KR.sido || {})) { const m = monsoonOf(K.t0 + 12 * H, sd); if (m === 'start' || m === 'end') add({ k: 'monsoon', id: 'monsoon:' + m + sd + ':' + K.key, e: T.monsoon[0], n: fmt(T.monsoon[1][m], { s: sd }), b: fmt(T.monsoon[2][m], { s: sd }), s: at(6), t: at(22), p: 1, sd }); }
   // 삼복(초복, 중복, 말복, lib/kr-holidays.js bokOf): 그날 전국 소식 한 건
   { const b = bokOf(K.t0 + 12 * H); if (b && T.bok) add({ k: 'bok', e: T.bok[0], n: T.bok[1][b], b: T.bok[2], s: at(6), t: at(22), p: 1 }); }
   // 정월대보름(lib/kr-holidays.js isDaeboreum): 그날 전국 소식 한 건 (밤 보름달)
   if (T.boreum && isDaeboreum(K.t0 + 12 * H)) add({ k: 'boreum', e: T.boreum[0], n: T.boreum[1], b: T.boreum[2], s: at(6), t: at(24), p: 1 });
+  // 대학수학능력시험 날(lib/kr-holidays.js SUNEUNG): 전국 소식 한 건 (출근 10시, 듣기 평가 때 비행기 이착륙 통제)
+  if (T.suneung && isSuneung(K.t0 + 12 * H)) add({ k: 'suneung', e: T.suneung[0], n: T.suneung[1], b: T.suneung[2], s: at(5), t: at(18), p: 1 });
+  // 택배 쉬는 날(8월 14일, traffic-ext/freight.js PARCEL_OFF와 같은 날): 12~14일 전국 안내 한 건
+  if (T.parcelOff && K.m === 8 && K.d >= 12 && K.d <= 14) add({ k: 'parcel', e: T.parcelOff[0], n: T.parcelOff[1], b: T.parcelOff[2], s: at(7), t: at(22), p: 1 });
+  // 은행 연말연시(lib/shop-hours.js bankDay): 12월 30~31일엔 31일 휴무 안내, 새해 첫 영업일엔 10시 개점 안내 (전국)
+  { const b31 = K.m === 12 && K.d >= 30, bl = K.m === 1 && bankDay(K.t0 + 12 * H, null) === 'late'; if (T.bankEnd && (b31 || bl)) { const tx = bl ? T.bankNew : T.bankEnd; add({ k: 'bankday', e: tx[0], n: tx[1], b: tx[2], s: at(6), t: at(18), p: 1 }); } }
   // 12월 30~31일: 31일 밤 도시철도 막차 연장(1월 1일 02:00 무렵) 안내 한 건, 전국 (city-interact.json subwayNye와 같은 일)
   if (T.nyeMetro && K.m === 12 && K.d >= 30) add({ k: 'nye', e: T.nyeMetro[0], n: T.nyeMetro[1], b: T.nyeMetro[2], s: at(7), t: at(26), p: 1 });
   // 연말연시 음주운전 특별단속(J.dui) 기간의 금요일: 전국 일제 단속 소식 한 건 (저녁부터 다음 날 아침까지)
@@ -207,6 +218,8 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     else if (live && L.o3 >= 236 && h >= 11 && h < 18) k = 'wxOzone';
     else if (live && W.icy && h >= 5 && h < 10) k = 'wxIcy'; /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
     // 첫눈: 실황 눈이 이 겨울(7월부터 이듬해 6월) 그 시도에서 처음 온 날은 '첫눈' 글 (sv.fs에 시도마다 날짜를 적음). 많은 눈(wxSnowL)은 그대로
+    // 첫 영하: 다른 날씨 글이 없는 아침(5~10시), 실황 기온이 이 겨울 그 시도에서 처음 0도 아래로 내려간 날 (sv.fs에 'ice:' 붙여 적음)
+    if (!k && live && c != null && c < 0 && h >= 5 && h < 10 && T.wxFirstIce) { const sk = 'ice:' + (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirstIce'; }
     if (k === 'wxSnow' && live && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirst'; }
     wx.gen = wxGen(wx, k);
     if (!k) return (wx.cur = null);
@@ -215,7 +228,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     const sp = spots?.[hs(K.key + k) % spots.length];
     const v = { p: sp?.[0] || '', c: c != null ? round(k === 'wxHeat' || k === 'wxHeatX' ? L.feelsLive ?? c : c) : (k === 'wxHeat' ? 33 : -12), /* 무더위는 체감온도로 알림 */ s: R0[0], w: live ? round(L.windSpeedMs) : '', a: live ? round(L.pm25 ?? 0) : '', r: live ? round(L.precipMm ?? 0) : '', n: live ? round((L.snowCm ?? 0) * 10) / 10 : '', m: live ? round(L.pm10 ?? 0) : '', o: live ? ((L.o3 ?? 0) / 1963).toFixed(3) : '' }; // s: 지금 있는 시도 (실황은 그 자리 값)
     const [x, z] = !sp ? [] : inSeoul ? toXZ(sp[1], sp[2]) : [R0[2], R0[3]];
-    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' ? .9 : 1, p: 3, live: 1 });
+    return (wx.cur = { k: 'wx', wk: k, rg: R0[1], sd: R0[0], id: wxId(k, K.key, R0[0], wx.gen), e: tx[0], n: fmt(tx[1], v), b: fmt(tx[2], v), s: t, t: t + 6 * H, ...(sp ? { x, z, r: 380, jam: .6 } : {}), city: k === 'wxHaze' || k === 'wxDust' || k === 'wxDustV' || k === 'wxYellow' ? .8 : k === 'wxHeat' || k === 'wxHeatX' ? .75 : k === 'wxCold' ? .8 : k === 'wxWind' ? .85 : k === 'wxOzone' ? .9 : k === 'wxIcy' ? .9 : k === 'wxFirstIce' ? .95 : 1, p: 3, live: 1 });
   }
   // 실황(그 자리 실제 날씨)을 받은 곳에서는 그 시도의 놀이용 지역 특보(korea.json wx 확률)를 내지 않음: 실제로는 맑은데 폭염,호우 특보가
   // 뜨는 엇갈림을 막는다. 그 시도 특보는 weatherEvent(실황)가 맡고, 다른 시도 특보는 그대로
@@ -447,7 +460,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   function upcoming() {
     const out = [], t = now();
     for (let k = 1; k <= 45 && out.length < 10; k++) {
-      const evs = dayEvents(t + k * DAY, J, PU, MK, toXZ, KR).filter(e => e.k === 'hol' || e.k === 'fest');
+      const evs = dayEvents(t + k * DAY, J, PU, MK, toXZ, KR).filter(e => e.k === 'hol' || e.k === 'fest' || e.k === 'bok' || e.k === 'boreum' || e.k === 'suneung' || e.k === 'rules' || (e.k === 'monsoon' && e.sd === mySido() && e.id.startsWith('monsoon:start'))); /* 공휴일, 축제, 복날, 정월대보름, 수능, 새해 달라지는 것, 내 시도 평년 장마 시작 */
       const seen = new Set(out.map(o => o.n));
       for (const e of evs) if (!seen.has(e.n) && out.length < 10) out.push({ ...e, dd: k });
     }

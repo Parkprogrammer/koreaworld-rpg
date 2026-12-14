@@ -3,6 +3,24 @@
 // 실황: Open-Meteo 현재값과 미세먼지(PM2.5, PM10, 나쁨 이상이면 haze)를 플레이어 위치(0.1도 격자, 약 10 km)에서 받는다. 15분마다, 또는 25 km 넘게 옮기면 다시 받는다.
 //   전에는 서울 시청 한 점만 받아서 부산, 제주에 있어도 서울 날씨였다. 다른 모듈(계절 장면, 특보, 쌍둥이, 플레이어)이
 //   날씨를 바꿔 두었으면 실황은 그 위에 덮지 않고 값(기온, 바람)만 고친다.
+// 실황을 받지 못할 때(오프라인, 접속 실패) 쓰는 평년 날씨. 서울 1991~2020 기후평년값의 월별 강수일수(기상청, 연 108.8일)를
+//   그 달 날수로 나눈 확률로 그날이 비 오는 날인지 정하고(날짜 해시라 누구에게나 같은 날), 비 오는 날은 하루 중 한 덩어리(4~11시간,
+//   시작 3~18시)에만 내린다. 평년 기온(그 위도)이 1도 아래면 눈. 다른 지역도 서울 표를 씀, 시간 모양은 추정
+export const RAIN_DAYS = [6.1, 5.8, 7.0, 8.4, 8.6, 9.9, 16.3, 14.7, 9.1, 6.1, 8.8, 7.8];
+const fnv = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+// 그 KST 날의 비 덩어리 [시작 시, 끝 시] 또는 null
+export function rainBlock(t = Date.now()) {
+  const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), m = k.getUTCMonth(), key = y + '-' + (m + 1) + '-' + k.getUTCDate();
+  const days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate(), p = RAIN_DAYS[m] / days;
+  if ((fnv('cr' + key) % 10000) / 10000 >= p) return null;
+  const s = 3 + (fnv('cs' + key) % 16), L = 4 + (fnv('cl' + key) % 8); return [s, s + L];
+}
+// 지금(KST) 평년 날씨 모드: 'rain' | 'snow' | 'clear'. tNorm = 그 자리 평년 기온(도). 자정을 넘는 덩어리는 전날 것을 이어 봄
+export function climateMode(t = Date.now(), tNorm = 10) {
+  const h = ((t + 9 * 36e5) % 864e5) / 36e5, on = (b, hh) => !!b && hh >= b[0] && hh < b[1];
+  const wet = on(rainBlock(t), h) || on(rainBlock(t - 864e5), h + 24);
+  return wet ? (tNorm < 1 ? 'snow' : 'rain') : 'clear';
+}
 export default function make(__lib) {
 const { THREE, SEOUL_ORIGIN } = __lib;
 
@@ -195,7 +213,15 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const p = llOf(focusPos), far = liveAt && Math.hypot((p[0] - liveAt[0]) * 111000, (p[1] - liveAt[1]) * 89000) > LIVE_MOVE;
     if (!force && liveAt && !far && Date.now() - liveT < LIVE_EVERY) return null;
     liveBusy = true; liveAt = p; liveT = Date.now();
-    return syncLiveWeather(globalThis.fetch, p).finally(() => { liveBusy = false; });
+    return syncLiveWeather(globalThis.fetch, p).finally(() => { liveBusy = false; climTick(p); });
+  }
+  // 실황을 못 받으면 평년 날씨(lib/climate.js climateMode, 서울 강수일수): 맑음이거나 지난번 평년 날씨 그대로일 때만 바꾸고(고른 날씨는
+  //   덮지 않음), 실황이 들어오면 손 뗌. liveOn은 참이 되지 않는다(실황 값이 아님)
+  let climM = null;
+  function climTick(p) {
+    if (liveData.live) { climM = null; return; }
+    const want = climateMode(Date.now(), normalTempC(Date.now(), null, p[0]));
+    if (climM === null ? mode === 'clear' : mode === climM) { if (want !== mode) setWeather(want, true, false); climM = want; }
   }
   if (liveOn) liveTick(null, true);
 

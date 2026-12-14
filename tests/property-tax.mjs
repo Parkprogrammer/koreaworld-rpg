@@ -19,7 +19,7 @@ assert.ok(jul.pt < 0, 'pt ' + jul.pt);
 assert.equal(monthOf(n, Date.UTC(2026, 7, 10, 3)).pt, 0);
 assert.equal(monthOf({ ...n, housing_type: '월세' }, Date.UTC(2026, 6, 10, 3)).pt, 0);
 const s = settleWallet(n, 1e6, 48, Date.UTC(2026, 6, 25, 3)); // 2026-07-24(금) 월급날
-assert.ok(s.pay === 1 && s.ye === jul.pt + jul.hb + jul.ei, JSON.stringify(s));
+assert.ok(s.pay === 1 && s.ye === jul.pt + jul.hb + jul.ei + jul.hi, JSON.stringify(s));
 const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), ui = fs.readFileSync(new URL('../public/life/life-ui.js', import.meta.url), 'utf8');
 assert.ok(ph.includes("['pt', 'payPt']") && ph.includes('(mo.pt || 0)') && ui.includes('T.bodyPt'));
 const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));

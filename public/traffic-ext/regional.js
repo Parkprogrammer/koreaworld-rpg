@@ -17,18 +17,65 @@ const segProj = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, L 
 // connected pieces (largest 63 nodes), so cars and buses circled tiny pockets. Drop duplicate ways, put a shared vertex where two ways cross
 // at grade (not with class 0 expressways), and snap a way end that stops within 4 m of another way onto it (T junction).
 export function noderizeWays(R, OW) {
-  const seen = new Set(), A = [], O = [];
-  R.forEach((r, i) => { const n = r.length, k = Mround(r[2]) + ',' + Mround(r[3]) + ',' + Mround(r[n - 2]) + ',' + Mround(r[n - 1]) + ',' + n; if (!seen.has(k)) { seen.add(k); A.push(r.slice()); O.push(OW[i]); } });
+  const seen = new Map(), A = [], O = [];
+  // Two arms around a block can share both endpoints and the vertex count.
+  // Compare the interiors only on key collisions, before any T snaps. A shift
+  // along the same polyline is still a duplicate, not a new carriageway.
+  function diverges(p,q) {
+    for (let i=4;i<p.length-2;i+=2) {
+      const x=p[i], z=p[i+1];
+      if ((x-q[i])**2+(z-q[i+1])**2<=16) continue;
+      let j=2;
+      for (;j<q.length-2;j+=2) if (segProj(x,z,q[j],q[j+1],q[j+2],q[j+3])[3]<=16) break;
+      if (j===q.length-2) return true;
+    }
+    return false;
+  }
+  R.forEach((r, i) => {
+    const n=r.length;
+    let k=Mround(r[2])+','+Mround(r[3])+','+Mround(r[n-2])+','+Mround(r[n-1])+','+n;
+    while (seen.has(k)) {
+      const other=seen.get(k);
+      if (!diverges(r,other) && !diverges(other,r)) return;
+      k+='+';
+    }
+    seen.set(k,r);
+    A.push(r.slice()); O.push(OW[i]);
+  });
   const G = new Map(), ins = A.map(() => []);
   let bd2 = null, rj = 0;
   A.forEach((r, a) => { for (let j = 2; j + 3 < r.length; j += 2) for (let gx = Mfloor(Mmin(r[j], r[j + 2]) / 50); gx <= Mfloor(Mmax(r[j], r[j + 2]) / 50); gx++) for (let gz = Mfloor(Mmin(r[j + 1], r[j + 3]) / 50); gz <= Mfloor(Mmax(r[j + 1], r[j + 3]) / 50); gz++) { const k = cellKey(gx, gz); (G.get(k) || G.set(k, []).get(k)).push(a, j); } });
   // T junctions first (moves an end), then crossings
   A.forEach((r, a) => { for (const e of [2, r.length - 2]) {
     const x = r[e], z = r[e + 1]; let best = null, bd = 16;
-    for (const [b, j] of pairs(G.get(cellKey(Mfloor(x / 50), Mfloor(z / 50))))) {
+    const cx = Mfloor(x / 50), cz = Mfloor(z / 50);
+    // The 4 m search disk can straddle up to four cells. Keep existing joins
+    // first and leave endpoints on the 500 m tile seam for their continuation.
+    const edge = r[0] > 0 && x % 500 !== 0 && z % 500 !== 0 &&
+      (Mabs(x - cx * 50 - 25) > 21 || Mabs(z - cz * 50 - 25) > 21);
+    let joined = false;
+    for (const [b, j] of pairs(G.get(cellKey(cx, cz)))) {
       if (b === a) continue;
       const q = A[b], p = segProj(x, z, q[j], q[j + 1], q[j + 2], q[j + 3]), L = Msqrt(p[4]);
+      if (p[3] < .01) joined = true;
       if (p[3] < bd && p[0] * L > 3 && (1 - p[0]) * L > 3) { bd = p[3]; best = [b, j, p[0], p[1], p[2]]; }
+    }
+    if (edge && !best && !joined) {
+      const o = e === 2 ? 4 : r.length - 4, ux = x - r[o], uz = z - r[o+1], ul = Mhypot(ux, uz);
+      for (let gx = Mfloor((x-4)/50); gx <= Mfloor((x+4)/50); gx++) for (let gz = Mfloor((z-4)/50); gz <= Mfloor((z+4)/50); gz++) {
+        if (gx === cx && gz === cz) continue;
+        for (const [b, j] of pairs(G.get(cellKey(gx, gz)))) {
+          const q = A[b];
+          if (b === a || !q[0]) continue;
+          const p = segProj(x, z, q[j], q[j+1], q[j+2], q[j+3]), L = Msqrt(p[4]);
+          // Only extend a road aimed at the target. Parallel roads and a
+          // segment that already crosses the target do not gain a shortcut.
+          if (p[3] < bd && p[0]*L > 3 && (1-p[0])*L > 3 &&
+              (p[1]-x)*ux + (p[2]-z)*uz > .7*ul*Msqrt(p[3])) {
+            bd = p[3]; best = [b, j, p[0], p[1], p[2]];
+          }
+        }
+      }
     }
     if (best) { r[e] = best[3]; r[e + 1] = best[4]; ins[best[0]].push([best[1], best[2], best[3], best[4]]); }
     // [BLDG-B] ramp joins: the Juso data has no interchange ramps, and city roads that feed an expressway (c 0, one centreline for both

@@ -27,6 +27,7 @@
 //   Sundays and public holidays (lib/shop-hours.js dayType 'rest', holidays from lib/kr-holidays.js): no construction trucks (building
 //     sites rest) and no evening parcel rounds (Korean parcel carriers deliver Monday to Saturday); meal delivery bikes still run.
 import { dayType } from '../lib/shop-hours.js';
+import { sonEomneun } from '../lib/kr-holidays.js';
 const DOWN_FOOD = 140, HOME_FULL = 6000, HOME_SHARE = 0.8;
 // Sunday or a public holiday, read at most every 5 s (on() is asked per agent), again at once when a check sets __game.weekday
 let rdT = -1e9, rdW, rdV = false;
@@ -45,6 +46,20 @@ export const dlvStop = (W = globalThis.__game?.weather) => W?.mode === 'snow' ||
 export const HEAT_STOP = { c: 35, h: [14, 17], all: 38 }, COLD_SHIFT = { c: -12, h: 9 };
 const feels = () => globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC;
 export const heatStop = (h, t = feels()) => t >= HEAT_STOP.all || t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1] || t <= COLD_SHIFT.c && h < COLD_SHIFT.h;
+// 택배 쉬는 날(8월 14일, 고용노동부와 택배업계가 2020년부터 해마다; 우체국 소포위탁배달원도 쉼, SBS Biz 2026-08-11): 저녁 택배 차 없음.
+//   요일을 정해 둔 점검(__game.weekday)에서는 아님
+export const PARCEL_OFF = ['0814'];
+export const parcelOff = (t = Date.now()) => restDay() || (!Number.isInteger(globalThis.__game?.weekday) && PARCEL_OFF.includes(new Date(t + 9 * 36e5).toISOString().slice(5, 10).replace('-', '')));
+// 이삿날 몫(0..1): 이사는 손 없는 날(음력 9, 10, 19, 20, 29, 30일, kr-holidays sonEomneun)과 토요일, 전세 계약이 끝나는 달 끝(마지막
+//   사흘)에 몰리고 일요일은 덜하다(이사 업체 예약, 요금 할증 관행; 비율은 추정). 요일을 정해 둔 점검(__game.weekday)에서는 그 요일만 본다
+export const MOVE_DAY = { son: 1, sat: .5, sun: .3, end: .5 };
+let mvT = -1e9, mvW, mvV = 0;
+export const moveDay = (t = Date.now()) => {
+  const w = globalThis.__game?.weekday; if (Math.abs(t - mvT) < 5000 && w === mvW) return mvV; mvT = t; mvW = w;
+  if (Number.isInteger(w)) return (mvV = w === 6 ? MOVE_DAY.sat : w === 0 ? MOVE_DAY.sun : 0);
+  const k = new Date(t + 9 * 36e5), wd = k.getUTCDay(), last = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth() + 1, 0)).getUTCDate();
+  return (mvV = Math.min(1, (sonEomneun(t) ? MOVE_DAY.son : 0) + (wd === 6 ? MOVE_DAY.sat : wd === 0 ? MOVE_DAY.sun : 0) + (k.getUTCDate() > last - 3 ? MOVE_DAY.end : 0)));
+};
 export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만
@@ -90,7 +105,9 @@ export function createFreight({ assetUrl, origin: O, region }) {
   // a meal bike may go on this road: near a restaurant hub, or by evening near a home cell
   const mealRoad = (x, z) => nearHub(x, z, 400) || homeI > 0 && nearHome(x, z, 300);
   // box vans and 1 t trucks: share multiplier by evening near homes (1 elsewhere)
-  const vanW = (kind, h) => (kind === 'kcar_box' || kind === 'truck') && !restDay() ? 1 + 1.5 * homeAt(h) : 1;
+  // moving trucks (용달, 1 t): by day (9 to 16 h, ramps of an hour) near homes, in moveDay's share (estimated)
+  const moveAt = h => Number.isFinite(h) ? moveDay() * Math.max(0, Math.min(1, h - 8, 17 - h)) * Math.min(1, (stats.homeHh || 0) / HOME_FULL) : 0;
+  const vanW = (kind, h) => (kind === 'kcar_box' || kind === 'truck') ? 1 + 1.5 * (parcelOff() ? 0 : homeAt(h)) + (kind === 'truck' ? moveAt(h) : 0) : 1;
   // [BLDG-A] V51 container truck trips: terminals [x, z] and exit ICs [x, z] (public/data/port-freight.json), loaded once
   let TERM = [], ICS = [], pfP = null;
   const loadPort = () => pfP ??= fetch(assetUrl('data/port-freight.json')).then(r => (r.ok ? r.json() : null)).then(j => {
@@ -140,6 +157,6 @@ export function createFreight({ assetUrl, origin: O, region }) {
     on(z, x, y, h = 12, slot = 0) { return z === 'port' ? inPort(x, y) && (h >= 6 && h < 20 || slot % 3 === 0) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? !dlvStop() && (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : true; },
     // 이 간선에서 나타날 수 있는가
     edgeOk(z, e) { return !!e.kr && (z === 'port' ? e.c <= 2 && inPort(e.mx, e.mz, 1000) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : true); },
-    inPort, nearSite, nearHub, foodNear, mealW, portTrip, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
+    inPort, nearSite, nearHub, foodNear, mealW, portTrip, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, moveAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
   };
 }

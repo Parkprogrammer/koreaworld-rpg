@@ -1,5 +1,5 @@
 // NGII HD Map via VWorld WFS, KOGL Type 1. Run from repo root with the
-// hdmap-raw directory from data-hdmap-raw. No raw JSON goes into the app.
+// local NGII snapshot in raw/ngii-hdmap. No raw JSON goes into the app.
 // Each feature is owned by ONE 2 km tile. A 40 m query halo covers
 // segment endpoints and oriented box corners on the adjacent tile.
 import fs from 'node:fs';

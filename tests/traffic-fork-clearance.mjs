@@ -551,6 +551,27 @@ try {
     }
     console.log('SNU west queue', {queueGap,progress:line[2].motion[0]});
     assert.ok(line[2].motion[0]>8 && queueGap>=0);
+
+    // 서울대입구의 분리도로 양쪽. 옆길 때문에 바깥 차로를 따라가다가
+    // 직진 중인 차량의 모서리가 차도 밖으로 나가던 두 지점을 확인한다.
+    const west=road(-2227,9453,-2284,9442), onward=road(-2284,9442,-2312,9440);
+    for (const [edge,next,offset,state,end,limit] of [
+      [eastIn,slip,6.4,[48,13,0,5,-2001,0,9552,-.90,-.44],100,.6],
+      [west,onward,5.65,[13,10,0,5,-2238,0,9444,-.97,-.26],38,1.1],
+    ]) for (const [kind,slot] of [['sedan',3],['truck',3],['ambulance',0]]) {
+      for (const a of traffic.agents) a.active=false;
+      const q=place(kind,slot,edge,next,3,offset,0,state);
+      let bad=0, maxStep=0;
+      for (let k=0;k<180 && q.motion[0]<end;k++) {
+        const m=q.motion, x=m[4], z=m[6];
+        traffic.setSimTime(227+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (k) maxStep=Math.max(maxStep,Math.hypot(m[4]-x,m[6]-z));
+        bad+=outsideCorners(q);
+      }
+      console.log('SNU kerb', {edge:edge.id,kind,bad,maxStep});
+      assert.ok(q.active && q.edge===edge && q.motion[0]>=end && maxStep<limit && bad===0);
+    }
   }
 } finally {
   globalThis.fetch = origFetch;

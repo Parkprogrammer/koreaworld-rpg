@@ -227,6 +227,8 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
 { const names = () => all('ci-row').map(r => r.children[0]?.textContent), cv = { kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'grocer', name: 'OO청과', cat: 1, icon: '🍎', inRoom: true }, R0 = Date.now, G = '부럼 견과 (땅콩, 호두)';
   Date.now = () => Date.parse('2027-02-19T05:00:00Z'); await ci.run(cv); assert.ok(names().some(n => n?.includes(G)), 'bureom before daeboreum');
   Date.now = () => Date.parse('2026-10-07T05:00:00Z'); await ci.run(cv); assert.ok(!names().some(n => n?.includes(G)), 'not after chuseok'); Date.now = R0; }
+// 동지 팥죽(['T', '동지', -2, 1]): 식당 메뉴판(밥 먹기 안)이라 여기선 inSeason 'T' 식만 본다
+{ const src = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'); assert.ok(src.includes("if (r[0] === 'T') return termNear(t, r[1], r[2], r[3]);")); const { termDay } = await import('../public/lib/sun-times.js'); assert.equal(termDay(2026, '동지'), '1222'); }
 // 술 마신 뒤 운전 경고(J.dui): 캔맥주를 사고 차를 몰면 2초 안에 한 번 알림
 { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'ramen', name: 'OO라면', cat: 0, icon: '🍜', inRoom: true });
   const row = all('ci-row').find(r => r.children[0]?.textContent === '캔맥주'); assert.ok(row, 'beer row: ' + all('ci-row').map(r => r.children[0]?.textContent).join('|'));

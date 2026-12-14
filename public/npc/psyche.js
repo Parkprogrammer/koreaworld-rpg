@@ -56,16 +56,17 @@ export function profile(P, d) {
 
 /**
  * 오늘의 정서 (0~10): 긍정 정서, 부정 정서와 오늘 한 줄 상황.
- * c: { day(정수), rain, weekend, relief(오늘 플레이어가 말벗이 되어 줌), friend(여러 날 찾아온 플레이어 단골) }
+ * c: { day(정수), rain, weekend, relief(오늘 플레이어가 말벗이 되어 줌), friend(여러 날 찾아온 플레이어 단골), heat(체감 33도 이상), dust(미세먼지 나쁨 이상) }
+ * 무더위는 긍정 정서를 낮추고 부정 정서를 조금 올린다(Noelke et al. 2016), 대기오염도 하루 행복을 낮춘다(Zheng et al. 2019). 크기는 추정(beta.aff.heat, dust)
  */
 export function today(P, p, id, c = {}) {
   const [, , E, , N] = p.b5, K = P.beta.aff, F = P.fit, day = c.day | 0, e1 = Z(h32(id, day), 201), e2 = Z(h32(id, day), 202);
   const lonelyNow = p.lonely && !c.relief && !c.friend;
   const li = Math.log2(Math.max(1, p.inc || 400) / 400); // 가구 소득 효과 (Kahneman and Deaton 2010, Killingsworth et al. 2023), 기울기는 공표 소득별 정서에 맞춤
-  const pa = cl(F.pa + K.paE * E + K.paN * N + K.paLs * (p.ls - 6.4) + (K.paInc || 0) * li + (c.rain ? K.rain : 0) + (c.weekend ? K.weekend : 0) + (c.relief ? K.relief : 0) + K.dayPa * e1, 0, 10);
-  const na = cl(F.na + K.naN * N + (K.naInc || 0) * li + K.naStress * p.stress + K.naLonely * lonelyNow + (c.relief ? -K.relief : 0) + K.dayNa * e2, 0, 10);
+  const pa = cl(F.pa + K.paE * E + K.paN * N + K.paLs * (p.ls - 6.4) + (K.paInc || 0) * li + (c.rain ? K.rain : 0) + (c.heat ? K.heat || 0 : 0) + (c.dust ? K.dust || 0 : 0) + (c.weekend ? K.weekend : 0) + (c.relief ? K.relief : 0) + K.dayPa * e1, 0, 10);
+  const na = cl(F.na + K.naN * N + (K.naInc || 0) * li + K.naStress * p.stress + K.naLonely * lonelyNow + (c.heat ? K.naHeat || 0 : 0) + (c.relief ? -K.relief : 0) + K.dayNa * e2, 0, 10);
   const v = pa - na, mood = v >= 4.5 ? 3 : v >= 2.5 ? 2 : v >= 0.5 ? 1 : 0;
-  const sit = lonelyNow && na >= F.na - 0.3 ? 'lonely' : c.relief && p.lonely ? 'relief' : p.stress && na >= F.na ? 'st_' + p.src : p.timePoor && na >= F.na - 0.5 ? 'busy' : p.ls >= 8 ? 'good' : p.ls <= 4.5 ? 'low' : mood >= 2 ? 'fine' : 'ok';
+  const sit = lonelyNow && na >= F.na - 0.3 ? 'lonely' : c.relief && p.lonely ? 'relief' : p.stress && na >= F.na ? 'st_' + p.src : c.heat && pa < F.pa ? 'hot' : c.dust && pa < F.pa ? 'dusty' : p.timePoor && na >= F.na - 0.5 ? 'busy' : p.ls >= 8 ? 'good' : p.ls <= 4.5 ? 'low' : mood >= 2 ? 'fine' : 'ok';
   return { pa: Math.round(pa * 10) / 10, na: Math.round(na * 10) / 10, mood, emoji: P.emoji[mood], sit };
 }
 
@@ -100,6 +101,8 @@ const PK = 'seoulworld-rpg.psy.v1';
 export const kday = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
 export function mount(P, o = {}) {
   const day = o.day || kday, rain = o.rain || (() => false), wk = () => isRestDay(); // 토, 일, 공휴일 (KST)
+  // 무더위(체감 33도 이상), 미세먼지 나쁨 이상(실황 PM2.5 36 또는 PM10 81 이상, 환경부 등급): 날씨 상태(__game.weather)에서
+  const heat = o.heat || (() => globalThis.__game?.weather?.feelsC >= 33), dust = o.dust || (() => { const W = globalThis.__game?.weather, L = W?.liveData; return !!W?.liveOn && (L?.pm25 >= 36 || L?.pm10 >= 81); });
   const store = o.store || (() => { try { return globalThis.localStorage; } catch { return null; } })();
   let R = {}; const read = () => { try { R = JSON.parse(store?.getItem(PK) || '{}') || {}; } catch { R = {}; } }; read();
   // 말벗 기록은 몸의 관계다 (public/god/body.js): 다른 몸으로 바뀌면 그 몸의 기록을 다시 읽는다
@@ -108,7 +111,7 @@ export function mount(P, o = {}) {
   const cache = new Map();
   const prof = n => { let p = cache.get(n.uuid); if (!p) { if (cache.size > 4000) cache.clear(); cache.set(n.uuid, p = profile(P, fromNpc(n))); } return p; };
   const rel = n => { const r = R[n.uuid]; return { relief: !!r && r[0] === day(), friend: !!r && r[1] >= 3, visits: r?.[1] || 0 }; };
-  const state = (n, c = {}) => { const p = prof(n), r = rel(n); return { p, r, t: today(P, p, hashStr(n.uuid), { day: day(), rain: rain(), weekend: wk(), ...r, ...c }) }; };
+  const state = (n, c = {}) => { const p = prof(n), r = rel(n); return { p, r, t: today(P, p, hashStr(n.uuid), { day: day(), rain: rain(), heat: heat(), dust: dust(), weekend: wk(), ...r, ...c }) }; };
   // 말벗: 외롭거나 고립된 시민과 이야기하면 하루 한 번 기록한다. 외로운 시민은 그날 외로움이 풀린다.
   // 서로 다른 3일째에 단골이 된다(그 시민에게 플레이어가 '어려울 때 연락할 사람'). 돌려주는 값: 0 해당 없음, 1 오늘 위로, 2 단골이 됨
   const comfort = n => {

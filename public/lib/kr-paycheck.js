@@ -41,6 +41,16 @@ export function yearEnd(gross, seed = '') {
   const r = (fnv('ye' + seed) % 10000) / 10000, k = Math.min(3, Math.max(.3, gross / YEAR_END.avgGross));
   return r < YEAR_END.refund[0] ? Math.round(YEAR_END.refund[1] * k / 1000) * 1000 : r < YEAR_END.refund[0] + YEAR_END.pay[0] ? -Math.round(YEAR_END.pay[1] * k / 1000) * 1000 : 0;
 }
+// 건강보험료 연말정산(4월분 보험료, 국민건강보험공단 2026-04-22: 직장인 1,671만 명 중 1,035만 명(62 %)이 평균 21만 9천 원 추가 납부,
+//   355만 명(21 %)이 평균 11만 5천 원 환급, 나머지는 그대로). 추가 납부는 따로 신청하지 않으면 4월부터 10번 나눠 냄(단순화: 모두 10번),
+//   환급은 4월 월급에 한 번에. 사람마다 해마다 다른 운, 금액은 세전 월급 / YEAR_END.avgGross 비(0.3~3)로 어림(추정)
+export const HI_SETTLE = { m: 4, extra: [.62, 219000], refund: [.21, 115000], split: 10 };
+export function hiSettle(gross, seed = '', y = 2026, m = 4) {
+  if (!(gross > 0)) return 0;
+  const S = HI_SETTLE, y0 = m >= S.m ? y : y - 1, i = (m - S.m + 12) % 12; if (i >= S.split) return 0;
+  const r = (fnv('hi' + seed + ':' + y0) % 10000) / 10000, k = Math.min(3, Math.max(.3, gross / YEAR_END.avgGross));
+  return r < S.extra[0] ? -Math.round(S.extra[1] * k / S.split / 100) * 100 : i === 0 && r < S.extra[0] + S.refund[0] ? Math.round(S.refund[1] * k / 1000) * 1000 : 0;
+}
 // 명절 상여금(설날, 추석 앞 월급날에 함께): 경총 2026 추석 휴무 실태조사(5인 이상 601곳, 2026-09-17)로 61 %의 회사가 지급,
 // 중소기업중앙회 2026 추석자금 수요조사(2026-09-17)로 정액이면 1인 평균 66만 5천 원, 정률이면 기본급의 37.7 %.
 // 회사(사람마다 고정된 운)가 줄지, 정액인지 정률인지를 정하고(반반, 추정), 정률은 세전 월급에 곱함(기본급과 수당 구분 안 함, 단순화).

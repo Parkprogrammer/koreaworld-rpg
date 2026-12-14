@@ -103,3 +103,17 @@ console.log('ok 5: 학교 방학 (시민 일과, 등하교, 대학가)');
   assert.equal(I.SUMMER_EXTRA, 1.11);
   console.log('[PASS] summer peak');
 }
+{ const { schoolCeremony } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  assert.equal(schoolCeremony(at('2027-01-04'), {}), 'grad'); assert.equal(schoolCeremony(at('2027-03-02'), {}), 'entr'); assert.equal(schoolCeremony(at('2026-03-03'), {}), 'entr', '3/2 substitute holiday in 2026');
+  assert.equal(schoolCeremony(at('2026-03-02'), {}), null); assert.equal(schoolCeremony(at('2027-03-02'), { weekday: 2 }), null); assert.equal(schoolCeremony(at('2027-05-02'), { ceremony: 'grad' }), 'grad'); console.log('school ceremony ok'); }
+{ const { monsoonOf, monsoonZone } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  assert.equal(monsoonZone('제주'), 'jeju'); assert.equal(monsoonZone('경북'), 'south'); assert.equal(monsoonZone('대전'), 'central'); assert.equal(monsoonZone(37.5), 'central'); assert.equal(monsoonZone(35.1), 'south'); assert.equal(monsoonZone(NaN), null);
+  assert.equal(monsoonOf(at('2027-06-25'), '서울'), 'start'); assert.equal(monsoonOf(at('2027-07-10'), '서울'), 'on'); assert.equal(monsoonOf(at('2027-07-26'), '서울'), 'end'); assert.equal(monsoonOf(at('2027-07-27'), '서울'), null); assert.equal(monsoonOf(at('2027-07-22'), '제주'), null); console.log('monsoon ok'); }
+{ const { lunarDay, sonEomneun, LUNAR } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00');
+  for (const [y, a] of Object.entries(LUNAR)) assert.deepEqual(a.map(md => lunarDay(at(`${y}-${md.slice(0, 2)}-${md.slice(2)}`))), [1, 15, 8], 'seollal, chuseok, buddha day ' + y);
+  const son = []; for (let d = 1; d <= 31; d++) if (sonEomneun(at('2026-12-' + String(d).padStart(2, '0')))) son.push(d);
+  assert.deepEqual(son, [7, 8, 17, 18, 27, 28], 'December 2026 son-eomneun days (almanac)'); console.log('lunar day ok'); }
+{ const { lunarDate, LUNAR } = await import('../public/lib/kr-holidays.js'), at = s => Date.parse(s + 'T12:00:00+09:00'), md = (y, s) => at(`${y}-${s.slice(0, 2)}-${s.slice(2)}`);
+  for (const [y, a] of Object.entries(LUNAR)) { assert.deepEqual(lunarDate(md(y, a[0])), { m: 1, d: 1, leap: false }); assert.deepEqual(lunarDate(md(y, a[1])), { m: 8, d: 15, leap: false }, 'chuseok ' + y); assert.deepEqual(lunarDate(md(y, a[2])), { m: 4, d: 8, leap: false }, 'buddha ' + y); }
+  assert.deepEqual(lunarDate(at('2025-07-25')), { m: 6, d: 1, leap: true }, '2025 leap 6th month'); assert.deepEqual(lunarDate(at('2026-12-17')), { m: 11, d: 9, leap: false }); assert.deepEqual(lunarDate(at('2026-12-08')), { m: 10, d: 30, leap: false });
+  assert.deepEqual(lunarDate(at('2027-02-06')), { m: 12, d: 30, leap: false }, 'eve of seollal 2027'); console.log('lunar date ok'); }

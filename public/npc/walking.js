@@ -1,3 +1,5 @@
+import { canStop, sameLevel } from './citizen-ties.js';
+
 // 보행의 거리, 시간은 게임 추정값이다. 한 프레임의 시작 위치를 모두 저장한 뒤
 // 같은 표본으로 서로의 최단 접근을 계산한다. 먼저 움직인 시민에게 유리하지 않게 한다.
 const { abs, min, max, floor, sqrt, ceil } = Math;
@@ -88,6 +90,69 @@ export function pedestrianFlow(canStep) {
     return me;
   }
   return { frame, steer };
+}
+
+// One approaching pedestrian can negotiate passage with the player. Distances
+// (metres) and reaction times (seconds) are gameplay estimates. Only change
+// the stride along the safe route, never choose a new direction or waypoint.
+export function sidewalkCourtesy(onPavement) {
+  let encounter = null, next = 0;
+  function reset() { encounter = null; }
+  // Drop the reference on the first missed walking step, even if the player
+  // has left the street and there are no more nearby candidates.
+  function frame(now, dt, enabled) {
+    if (encounter && (!enabled || now - dt - encounter.last > .001)) reset();
+  }
+
+  function scale(a, fx, fz, speed, p, vx, vz, now, dt) {
+    if (now < next || !a.npc?.uuid || !(a.npc.age >= 19) || !canStop(a) ||
+        a._escort || a.cmp || a._cp || a._rd || a.hl || a.st || a.sit || a.wt > 0 || a.wv > 0 ||
+        a.grT > 0 || a.talkT > 0 || a.specT > 0 || a.bkT > now - 7 || !sameLevel(a,p)) return 1;
+
+    if (encounter && encounter.actor !== a) return 1;
+    const dx = p.x - a.x, dz = p.z - a.z, ahead = dx * fx + dz * fz;
+    const side = dz * fx - dx * fz, v2 = vx * vx + vz * vz;
+    if (!encounter) {
+      if (a.gm > now || speed < .6 || speed > 2.2 || ahead < .9 || v2 < .64 || v2 > 6.25 ||
+          dx * vx + dz * vz >= 0) return 1;
+      // Would both reach the same patch of pavement within the next few steps?
+      const rx = speed * fx - vx, rz = speed * fz - vz;
+      const t = (dx * rx + dz * rz) / (rx * rx + rz * rz);
+      if (!(t >= .65 && t <= 1.45) || (dx - rx * t) ** 2 + (dz - rz * t) ** 2 > .52 ** 2) return 1;
+      const crossing = abs(side) > .95 && abs(vx * fz - vz * fx) > .75 * sqrt(v2);
+      if (!crossing && (abs(side) > .55 || vx * fx + vz * fz > -.8 * sqrt(v2))) return 1;
+      if (!onPavement(a.x,a.z) || !onPavement(p.x,p.z)) return 1;
+      encounter = {actor:a, start:now, fx, fz, side, crossing, pause:0, offered:false};
+    }
+    const e = encounter, elapsed = now - e.start;
+    e.last = now;
+    const across = side * Math.sign(e.side);
+    if (elapsed > 2.2 || ahead < .15 || fx * e.fx + fz * e.fz < .96 || v2 > 6.25 ||
+        (e.crossing && (across < -.85 || across > abs(e.side) + .3))) {
+      reset();
+      return 1;
+    }
+    // Stopping short of their path at a junction, or stepping aside head-on.
+    e.pause = v2 < .09 ? e.pause + dt : 0;
+    const clear = e.crossing ? across > .9 && e.pause >= .22 :
+      abs(side) > .9 && abs(side - e.side) > .65;
+    if (!e.offered && clear && elapsed > .18 && ahead < 2.8 && !(a.gm > now)) {
+      a.gl = '아, 비켜 주셔서 고마워요.';
+      a.courtesyUntil = a.gm = now + 2.1;
+      a.nodAt = now;
+      next = now + 8;
+      reset();
+      return 1;
+    }
+    if (!e.crossing) return 1;
+    if (!e.offered && across < .85 && !(a.gm > now)) {
+      a.gl = '먼저 가세요.';
+      a.courtesyUntil = a.gm = now + 1.8;
+      e.offered = true;
+    }
+    return max(0, 1 - elapsed * 2.6);
+  }
+  return { frame, scale, reset };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,

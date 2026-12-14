@@ -1,3 +1,4 @@
+import { treePeak } from '../lib/tree-season.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
@@ -137,6 +138,10 @@ export const PARK_WALKS = [['Taehwa garden', 35.5480, 129.2980, 450]];
 // are short pieces, so at the promenade weight its share came to about 7 walkers over the 500 m chunk at 20 h (1 within 80 m).
 // ESTIMATED (no visitor counts)
 export const HILL_K = 3;
+// [BLDG-B] 단풍 절정과 벚꽃 만개 무렵(lib/tree-season.js treePeak, 그 위도의 날짜)에는 산 공원 길과 성곽 길에 나들이객이 는다:
+//   단풍 주말 x1.6 평일 x1.2, 벚꽃 x1.3 (추정, 산 공원 날짜별 방문 자료 없음). 요일을 정해 둔 점검(__game.weekday)에서는 1
+export const HILL_SEASON = { foliage: [1.2, 1.6], bloom: [1.3, 1.3] };
+export const hillSeason = (lat, we, t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday) || !Number.isFinite(lat)) return 1; const p = treePeak(t, lat); return p ? HILL_SEASON[p][we ? 1 : 0] : 1; };
 // [BLDG-B] city walls walked on top (lead request 2026-12-13, Suwon Hwaseong 37.2870,127.0110 to 37.2880,127.0200: nobody on the wall).
 // public/props-ext/wall-walks.json (scripts/bake-wall-walks.mjs) holds the walkway middle lines measured in the wall GLBs, with their
 // heights; wallLines makes them promenade lines (wall 1, the heights in Y), walked in WALL_D lanes about the middle (the walkway is about
@@ -193,6 +198,15 @@ export function attrW(x, z, O) {
 }
 // the hour weight of a promenade chain at attraction weight aw: the promenade curve, or the attraction curve where that is higher
 export const promHourW = (h, we, aw = 0) => { const i = ((Math.floor(h) % 24) + 24) % 24, p = (we ? PROM_WE : PROM_WD)[i]; return aw > 0 ? Math.max(p, p + (ATTR_DAY[i] * (we ? ATTR_WE : 1) - p) * aw) : p; };
+// [BLDG-B] season on the beach fronts: the promenade and the sand fill in the bathing season (해수욕장 개장, mostly 7/1 to 8/31; Haeundae
+//   partly from 6/1) and thin out in winter; a winter evening stroll on the promenade still happens, a walk on the sand much less.
+//   PROM_SEASON (promenade) and SAND_SEASON (sand lanes, on top), by KST month 1..12. ESTIMATED shape (no monthly counts per beach front).
+//   promSeason(sand, m): __game.month if set, else 1 in a check that fixes __game.weekday, else the real KST month
+export const PROM_SEASON = [.6, .6, .75, .9, 1, 1.2, 1.6, 1.7, 1.1, 1, .8, .65], SAND_SEASON = [.4, .4, .5, .7, .9, 1, 1.3, 1.4, .9, .7, .5, .4];
+export const promSeason = (sand = false, m = globalThis.__game?.month) => {
+  if (!Number.isInteger(m)) { if (Number.isInteger(globalThis.__game?.weekday)) return 1; m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1; }
+  const i = (((m - 1) % 12) + 12) % 12; return PROM_SEASON[i] * (sand ? SAND_SEASON[i] : 1);
+};
 export const PROM_WD = [1, 1, 1, 1, 1, 1, 1.2, 1.2, 1, 1, 1, 1, 1, 1, 1, 1.1, 1.3, 1.6, 2.2, 3, 3.4, 2.6, 1.8, 1.2];
 export const PROM_WE = [1, 1, 1, 1, 1, 1, 1.2, 1.3, 1.3, 1.4, 1.6, 1.8, 1.9, 2, 2.1, 2.1, 2.1, 2.2, 2.6, 3.2, 3.4, 2.8, 2, 1.4];
 // lines: [{ P: [[x, z]...], water }] (props/promenades.js linesOf, without the rivers); cs: the chunk size; ok(x, z): a walkable point;
@@ -210,7 +224,7 @@ export function promChains(lines, tx, tz, cs, ok, y) {
           if (Math.floor(mx / cs) === tx && Math.floor(mz / cs) === tz) {
             const u = [0]; for (let i = 2; i < cur.length; i += 2) u.push(u.at(-1) + Math.hypot(cur[i] - cur[i - 2], cur[i + 1] - cur[i - 1]));
             // [BLDG-B] hill: a trail of public/props/hill-walks.json (HILL_K); plain: a village lane of village-walks.json (no promenade weight)
-            out.push({ p: cur, u, l: u.at(-1), y0: ln.Y ? cy[0] : y(cur[0], cur[1]), y1: ln.Y ? cy.at(-1) : y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}), ...(ln.beach && d > 1 ? { sand: 1 } : {}), ...(ln.Y ? { wall: 1, wy: cy } : {}) });
+            out.push({ p: cur, u, l: u.at(-1), y0: ln.Y ? cy[0] : y(cur[0], cur[1]), y1: ln.Y ? cy.at(-1) : y(cur.at(-2), cur.at(-1)), x: mx, z: mz, ...(ln.hill ? { hill: 1 } : {}), ...(ln.plain ? { plain: 1 } : {}), ...(ln.beach ? { beach: 1 } : {}), ...(ln.beach && d > 1 ? { sand: 1 } : {}), ...(ln.Y ? { wall: 1, wy: cy } : {}) });
           }
         }
         cur = []; cl = 0; cy = [];
