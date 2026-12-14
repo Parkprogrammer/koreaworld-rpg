@@ -13,13 +13,19 @@ export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
 // 가게 손님 요일 배율(city-interact.json crowd.dayMul: 업종 -> [평일, 금요일, 토요일, 일요일과 공휴일], 추정): 술집, 노래방은 금토 밤,
 // 카페, PC방은 주말에 붐빈다. 시간대 곡선(crowd 업종 값)에 곱한다. 없으면 1
 export function crowdDayMul(k, C, t = Date.now(), g = globalThis.__game?.weekday) {
-  const D = C?.dayMul?.[k], le = C?.lunarEve?.[k] && lunarEve(t, g) ? C.lunarEve[k] : 1; // 설날, 추석 앞 사흘 장보기(crowd.lunarEve, 추정)
+  const D = C?.dayMul?.[k], le = (C?.lunarEve?.[k] && lunarEve(t, g) ? C.lunarEve[k] : 1) * dateMul(k, C, t); // 설날, 추석 앞 사흘 장보기(crowd.lunarEve), 기념일(crowd.dateMul), 추정
   if (!Array.isArray(D)) return le;
   const dt = dayType(t, g), w = Number.isInteger(g) ? g : kstDate(t).wd;
   const ye = C.yearEnd, m = kstDate(t).m, y = ye && m === 12 && dt !== 'rest' ? ye[k] ?? 1 : 1; // 12월 송년회 철(crowd.yearEnd, 일요일과 공휴일 빼고, 추정)
   return (D[dt === 'rest' ? 3 : dt === 'sat' ? 2 : w === 5 ? 1 : 0] ?? 1) * y * le;
 }
 
+// 기념일 손님 배율(crowd.dateMul: 업종 -> [['MMDD', 'MMDD', 배율]]): 어버이날 꽃집, 크리스마스 이브 빵집 등 (한국 날짜, 추정)
+export function dateMul(k, C, t = Date.now()) {
+  const R = C?.dateMul?.[k]; if (!Array.isArray(R)) return 1;
+  const d = kstDate(t), md = String(d.m).padStart(2, '0') + String(d.d).padStart(2, '0');
+  return R.find(([a, b]) => md >= a && md <= b)?.[2] ?? 1;
+}
 // 설날, 추석 당일(전날, 다음 날은 아님): 동네 식당, 가게 대부분이 문을 닫는 날. openDay.lunar가 rest 위에 더 닫는다 (추정)
 export const lunarDay = (t = Date.now()) => !Number.isInteger(globalThis.__game?.weekday) && /(^|, )(설날|추석)(,|$)/.test(holidayOf(t)?.name || '');
 

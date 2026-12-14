@@ -224,4 +224,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.equal(crowdDayMul('bakery', C, D('2027-02-05')), C.lunarEve.bakery, 'bakery before seollal');
   assert.equal(crowdDayMul('bakery', C, D('2027-02-12')), 1);
   assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /mkEve = lunarEve\(/);
+  // 기념일 배율(crowd.dateMul): 어버이날 꽃집, 크리스마스 이브 빵집
+  assert.equal(crowdDayMul('flower', C, D('2027-05-07')), 1.8); assert.equal(crowdDayMul('flower', C, D('2027-05-20')), 1);
+  assert.equal(crowdDayMul('bakery', C, D('2026-12-24')), 1.7);
 }
