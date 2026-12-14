@@ -3020,7 +3020,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (RX?.lunarRoads) dn *= RX.lunarRoads(krN > 0);
     // 눈 오는 날 통행량이 준다 (regional.js snowRoads: 평일 0.942, 주말 0.887)
     if (RX?.snowRoads) dn *= RX.snowRoads();
-    { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.liveOn ? W.liveData : null) : 1; hdK = wetK >= 1 ? 1 : wetK > .5 ? 1 / 1.5 : 1 / 3; }
+    // 실황이 없으면 평년 날씨의 길 상태(W.climRoad: 평년 비 뒤 젖은 길, 영하면 얼어붙음, 쌓인 눈)
+    { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.climRoad || (W?.liveOn ? W.liveData : null)) : 1; hdK = wetK >= 1 ? 1 : wetK > .5 ? 1 / 1.5 : 1 / 3; }
     // [BLDG-A] V36 regional night buses: 23:00 to 05:00 only the night lines (krNR) and RX.NIGHT_BUS_N buses run
     nbOn = krN > 0 && !!krNR?.size && !!RX?.nightBus?.(rushH);
     // line numbers follow the service: buses already on a night line when it starts or ends, or when the night lines are planned again

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { rainWalk, recentRain, rainGreetingBit } from '../public/npc/walking.js';
+import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET } from '../public/npc/walking.js';
 
 function street(hz = 60, pavement = () => true, remembers, dry) {
   const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
@@ -161,5 +161,61 @@ for (const hz of [15,30,60,120]) {
   a.strollUntil = 30;
   pair.changeBody([a]);
   assert.equal(a.strollUntil,0);
+}
+// Only the completed dry walk unlocks a second street. A reminder seen
+// once stays spent after a reload, even if the player just walks past.
+{
+  const t = 1e9, x = lon => lon * 90000, z = lat => -lat * 111000;
+  const rain = ['umbrella',t-60000,.85,35,129,['p','umbrella']];
+  const walk = ['walk',t,.8,35,129,['p','stroll']];
+  const record = {m:[rain]};
+  const bit = (d,when=t+1,r=false,c=true) => walkGreeting(
+    JSON.parse(JSON.stringify(record)),when,r,c,{x:x(129)+d,z:z(35)},x,z);
+  assert.equal(bit(200),2);
+  record.m.push(walk);
+  assert.equal(bit(149),0);
+  assert.equal(bit(150),OTHER_STREET);
+  assert.equal(bit(200,t+1,true,false),1);
+  assert.equal(bit(200,t+1,false,false),2);
+  assert.equal(bit(200,t+864e5),OTHER_STREET);
+  assert.equal(bit(200,t+7*864e5),0);
+  assert.equal(bit(200,t-10),2);
+  record.strollSeen=t+1;
+  assert.equal(bit(200,t+2),0);
+  record.m.push([...rain.slice(0,1),t+2,...rain.slice(2)]);
+  assert.equal(bit(10,t+3),4);
+}
+for (const hz of [15,30,60,120]) {
+  const {a,p,pair,walk} = street(hz,undefined,()=>true,true);
+  p.x = .9;
+  a.rainBit = OTHER_STREET;
+  const passer = {x:p.x, z:p.z+.77}, people = [passer,a];
+  const dt = 1/hz;
+  let now = -1;
+  for (let i = 0; i < Math.floor(.3*hz); i++)
+    assert.equal(pair.readOffer(a,now+=dt,dt),false);
+  assert.equal(pair.partner(passer,people,now),null);
+  assert.ok(!a.rainHeard);
+  now += .1;
+  let reads = 0;
+  for (let i = 0; i < Math.ceil(.6*hz); i++) {
+    if (pair.readOffer(a,now+=dt,dt)) reads++;
+    if (i < .35*hz) assert.ok(!a.rainHeard);
+  }
+  assert.equal(reads,1);
+  assert.equal(pair.partner(passer,people,now),a);
+  assert.deepEqual(walk(4,1.65),['stroll']);
+  assert.ok(Math.abs(p.x-a.x)<.72 && !a.sharedCanopy);
+  assert.deepEqual(walk(3,1.65),[]);
+  pair.reset();
+  assert.deepEqual(walk(4,1.65),[]);
+}
+for (const reason of ['despawn','switch','timeout']) {
+  const {a,pair} = street(30,undefined,()=>true,true);
+  a.rainBit = 4;
+  for (let i=1;i<=16;i++) pair.readOffer(a,i/30,1/30);
+  assert.equal(pair.partner(null,[a],1),a);
+  if (reason === 'switch') pair.changeBody([a]);
+  assert.equal(pair.partner(null,reason === 'despawn' ? [] : [a],reason === 'timeout' ? 7 : 1),null);
 }
 console.log('[PASS] Shared umbrella and dry return walk, 15/30/60/120 Hz');

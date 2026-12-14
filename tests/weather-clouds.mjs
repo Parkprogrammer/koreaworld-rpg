@@ -7,7 +7,7 @@ import { createWeatherSystem } from '../src/weather.js';
 globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
 const O = { lat: 37.5665, lon: 126.978, kx: 88200, kz: 111000 }, calls = [];
 const NOW = { v: { rain: 0, snowfall: 0, weather_code: 3, temperature_2m: 5, wind_speed_10m: 2, wind_direction_10m: 0, cloud_cover: 100 } };
-globalThis.fetch = async url => { if (/air-quality/.test(url)) return { ok: true, json: async () => ({ current: { pm2_5: 10, pm10: 20 } }) }; calls.push(String(url)); return { ok: true, json: async () => ({ current: NOW.v }) }; };
+globalThis.fetch = async url => { if (/marine-api/.test(url)) return { ok: true, json: async () => ({ current: { sea_surface_temperature: 14.2, wave_height: .6 } }) }; if (/air-quality/.test(url)) return { ok: true, json: async () => ({ current: { pm2_5: 10, pm10: 20 } }) }; calls.push(String(url)); return { ok: true, json: async () => ({ current: NOW.v }) }; };
 const flush = () => new Promise(r => setTimeout(r, 0));
 const W = createWeatherSystem({ scene: new THREE.Scene(), origin: O, autoFetch: true });
 await flush();

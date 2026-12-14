@@ -123,6 +123,80 @@ assert.equal(box.innerHTML,'');
 // 서울에서는 없음
 riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
 
+// Only an explicit choice can alight. Pass the first stop, then change
+// the route array and approach the requested kerb with closed doors.
+{
+  const {createBusSeats} = await import('../public/npc/bus-seat.js');
+  const {citizenMemory,canThankForSeat} = await import('../public/npc/citizen-memory.js');
+  const bus = {edge:e0,active:true,doorAt:1,spawnN:1,motion:[39,0,5]};
+  let trip = {bus,spawn:1}, now = 1000, exits = 0;
+  const log = citizenMemory(), seats = createBusSeats({trip:()=>trip,journal:()=>log,self:()=>'',now:()=>now});
+  const choices = seq.slice(0,3).map(() => ({click() {this.onclick();}}));
+  const distances = choices.map(() => ({textContent:''}));
+  box.querySelectorAll = selector => selector === 'button.stop' ? choices : distances;
+  G.npc = {get busSeat(){return seats.view();}};
+  G.traffic = {get riding(){return riding;}, get busTrip(){return trip;},
+    toggleBusRide(){exits++;trip = riding = null;}};
+  const arrive = (edge,s,open,route=seq) => {
+    bus.edge = edge; bus.motion = [s,0,open ? 6 : 0]; bus.doorAt = open ? ++now : null;
+    riding = {showNo:'12',...r(edge,s),seq:route};
+    cd.checkBus(bx,bz);
+  };
+  arrive(e0,39,true);
+  seats.board(bus,{uuid:'passenger',displayName:'Rider'});
+  cd.checkBus(bx,bz);
+  press(key);
+  const digit = {...key,code:'Digit2'};
+  assert.ok(claimed(digit) && !claimed({...digit,shiftKey:false}));
+  assert.ok(box.innerHTML.includes('자동 하차할 곳'));
+  const click = choices[0].onclick;
+  arrive(e1,10,false);
+  assert.equal(choices[0].onclick,click,'a moving bus should not replace a button under a finger');
+  assert.equal(distances[0].textContent,'130m');
+  choices[0].click();
+  assert.ok(box.innerHTML.includes('자동 하차 취소'));
+  press(key);
+  assert.ok(!box.innerHTML.includes('자동 하차 취소'));
+  press(digit);
+  cd.setToastLevel('off');
+  cd.checkBus(bx,bz);
+  assert.ok(!claimed(digit));
+  cd.setToastLevel('quiet');
+  cd.checkBus(bx,bz);
+  assert.ok(!box.innerHTML.includes('자동 하차 취소'),'turning the guide off cancels the selection');
+  press(digit);
+  assert.match(box.innerHTML, /<b>범내골시장<\/b>/);
+  arrive(e2,59,true);
+  assert.equal(exits,0);
+  assert.equal(log.recall('passenger').seat.guided,undefined);
+  arrive(e3,19,false,[...seq]);
+  assert.ok(box.innerHTML.includes('짐 챙기세요'));
+  assert.equal(exits,0);
+  arrive(e3,19,true,[...seq]);
+  cd.checkBus(bx,bz);
+  assert.equal(exits,1);
+  assert.ok(!claimed(digit) && !box.cl.has('on'));
+  const reloaded = citizenMemory(JSON.parse(JSON.stringify(log.snapshot())));
+  const seat = reloaded.recall('passenger').seat;
+  assert.ok(seat.guided && canThankForSeat(seat,now+31000));
+  assert.equal(reloaded.recall('other'),undefined);
+  assert.ok(reloaded.apply({type:'thankSeat',id:'passenger',at:now+31000}).guided);
+  assert.equal(reloaded.apply({type:'guideSeat',id:'passenger',ref:seat.at,at:now+32000}),null);
+  assert.ok(!reloaded.apply({type:'seat',id:'passenger',at:now+33000}).guided);
+  assert.equal(reloaded.apply({type:'guideSeat',id:'passenger',ref:seat.at,at:now+34000}),null);
+
+  // A new physical stop with an identical public name cannot inherit a request.
+  const s = nextStops(r(e0,39),3,true)[0];
+  const twin = {...e2};
+  bus.edge = twin;
+  const changed = {seq:[twin],i:0,e:twin,s:59};
+  const state = () => B.dropState(s,changed,{bus,spawn:1},nextStops(changed,3,true));
+  assert.equal(state(),'lost');
+  changed.seq = [e2]; bus.edge = changed.e = e2;
+  bus.spawnN++;
+  assert.equal(state(),'lost');
+}
+
 // 5. 연결 고정: 0.5 s 폴, traffic.riding 이 노선 차례를 넘김
 const cdSrc = rd('public/journey/city-discovery.js'), tr = rd('src/traffic/index.js');
 assert.ok(cdSrc.includes('safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend('));

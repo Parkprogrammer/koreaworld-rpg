@@ -39,7 +39,7 @@ windSync({ liveOn: true, liveData: { windSpeedMs: 10, windDirDeg: 270 } }); asse
 // 7. 물 셰이더(streamer-shaders.json)의 찾는 줄이 그대로 있어 배율이 실제로 들어간다 (강, 호수, 바다는 lake, 한강은 hanWater)
 const SH = JSON.parse(fs.readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url), 'utf8'));
 const lk = waveLake(SH.lake[1]), hn = waveHan(SH.hanWater.f);
-assert.match(lk, /uniform float uWave;/); assert.match(lk, /g\.x\*\.44\*uWave/);
+assert.match(lk, /uniform float uWave,uIce;/); assert.match(lk, /g\.x\*\.44\*uWave/);
 assert.match(hn, /^uniform float uWave;/); assert.match(hn, /g\.x\*\.16\*uWave/);
 assert.match(src, /uWave: SWAY_U\.uWave/); assert.match(src, /waveLake\(SH\.lake\[1\]\)/);
 const hr = fs.readFileSync(new URL('../src/hanriver.js', import.meta.url), 'utf8');

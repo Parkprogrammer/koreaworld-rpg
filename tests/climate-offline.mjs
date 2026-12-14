@@ -45,11 +45,11 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /yellowDust\(
   assert.ok(climCloud(day + (b[0] - 1) * 36e5) > 70, 'dark before rain'); assert.equal(climCloud(day + (b[0] - 4) * 36e5), null);
   const af = climCloud(day + (b[1] + 1) * 36e5); assert.ok(af > 40 && af < 90, 'clearing ' + af);
   d = 0; while (rainBlock(t0 + d * D) || rainBlock(t0 + (d - 1) * D) || rainBlock(t0 + (d + 1) * D)) d++; assert.equal(climCloud(day0(t0 + d * D) + 12 * 36e5), null); }
-assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mode === 'clear' \? cloudOvc\(climCloud\(Date\.now\(\), cD\)\)/);
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mode === 'clear' \? cloudOvc\(climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\)\)/);
 // 9) 하루 기온 폭: 4월 중순(서울 평년 9.9도)이 7월 중순(6.7도)보다 크고, 비 오는 동안(damp .5) 절반
 { const sw = (mo, dmp = 1) => normalTempC(Date.UTC(2027, mo, 15, 6), 15, 37.5665, dmp) - normalTempC(Date.UTC(2027, mo, 15, 6), 3, 37.5665, dmp);
   assert.ok(Math.abs(sw(3) - 9.9) < .6, 'april ' + sw(3)); assert.ok(Math.abs(sw(6) - 6.7) < .6, 'july ' + sw(6)); assert.ok(Math.abs(sw(3, .5) - sw(3) / 2) < .2, 'rain halves');
-  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && \(mode === 'rain' \|\| mode === 'snow'\) \? WET_DAMP : 1, /); }
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && \(mode === 'rain' \|\| mode === 'snow'\) \? WET_DAMP : climOn \? skyAmp\(/); }
 // 10) 바람: 한 해 평균 2.3 m/s 근처, 3월이 9월보다 셈, 오후가 새벽보다 셈, 겨울 북서; 평년 날씨가 맡을 때만 liveData 바람을 바꿈(소스)
 { const avg = WIND_MS.reduce((a, b) => a + b, 0) / 12; assert.ok(Math.abs(avg - 2.3) < .1, 'annual ' + avg);
   const day = mo => Date.UTC(2027, mo, 15, 3); let sum = 0; for (let h = 0; h < 24; h++) sum += climWind(day(3), h).s; assert.ok(Math.abs(sum / 24 - WIND_MS[3]) < .15, 'daily mean ' + sum / 24);
@@ -75,7 +75,28 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 // 14) 높이: 해발 1,050 m는 50 m보다 6.5도 낮고, 높이를 모르면 그대로; 날씨 객체는 플레이어 높이(100 m 단위)로
 { const t = Date.UTC(2027, 0, 15, 6); assert.ok(Math.abs(normalTempC(t, 15, 37.7, 1, 128.7, 50) - normalTempC(t, 15, 37.7, 1, 128.7, 1050) - 6.5) < .11);
   assert.equal(normalTempC(t, 15, 37.7, 1, 128.7), normalTempC(t, 15, 37.7, 1, 128.7, 20));
-  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\);/); }
+  const src = fs.readFileSync('public/app-ext/weather.js', 'utf8'); assert.match(src, /const cY = hereY = Math\.round\(\(focusPos\?\.y \?\? NaN\) \/ 100\) \* 100/); assert.match(src, /normalTempC\(ms, null, cLa, 1, cLo, cY\)/); assert.match(src, /curOrigin\.lon, focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\);/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
-assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
+assert.match(src, /\|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
+// 9) 비 없는 날도 평년 가조율로 구름(climSky): 7월 평균이 10월보다 훨씬 흐림, 0~100, climSkyCloud는 비 앞 짙은 구름과 큰 값
+{ const { climSky, climSkyCloud, SUN_PCT } = await import('../public/app-ext/weather.js'); const avg = m => { let s = 0; for (let d = 1; d <= 28; d++) s += climSky(Date.UTC(2026, m - 1, d, 3)); return s / 28; };
+  const j = avg(7), o = avg(10); assert.ok(j > 60 && o < 55 && j - o > 15, 'jul ' + j + ' oct ' + o); assert.equal(SUN_PCT.length, 12);
+  for (let d = 0; d < 60; d++) { const v = climSky(Date.UTC(2026, 0, 1 + d, 3)); assert.ok(v >= 0 && v <= 100); }
+  assert.ok(climSkyCloud(Date.UTC(2026, 6, 10, 3)) >= climSky(Date.UTC(2026, 6, 10, 3))); console.log('clim sky OK', Math.round(j), Math.round(o)); }
+// 10) 평년 날씨 서리도 구름 40% 아래(맑은 새벽)일 때만
+assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /liveData\.cloudPct < 40 \|\| climOn && climSkyCloud\(Date\.now\(\), cD, cP\[0\], cP\[1\]\) < 40\) && mode === 'clear'/);
+// 11) 지역 가조율(SUN_ST): 제주 1월은 서울보다 훨씬 흐리고 강릉 1월은 더 맑음
+{ const { sunPct, climSky } = await import('../public/app-ext/weather.js'); assert.ok(sunPct(0, 33.5, 126.53) < 30 && sunPct(0, 37.75, 128.89) > 57, [sunPct(0, 33.5, 126.53), sunPct(0, 37.75, 128.89)].join());
+  const t = Date.UTC(2027, 0, 10, 3); assert.ok(climSky(t, 33.5, 126.53) > climSky(t, 37.75, 128.89) + 20); console.log('sun stations OK'); }
+// 12) 평년 날씨 기온 치우침(climAnom): 며칠씩 이어지고, 겨울이 여름보다 폭이 큼, 평균은 0 가까이
+{ const { climAnom } = await import('../public/app-ext/weather.js'); const D = 864e5, sd = (m0) => { let s = 0, s2 = 0, n = 0; for (let y = 2020; y < 2030; y++) for (let d = 0; d < 28; d++) { const v = climAnom(Date.UTC(y, m0, 1 + d, 3)); s += v; s2 += v * v; n++; } return [s / n, Math.sqrt(s2 / n - (s / n) ** 2)]; };
+  const [mj, sj] = sd(0), [ma, sa] = sd(7); assert.ok(Math.abs(mj) < 1 && Math.abs(ma) < .6, [mj, ma].join()); assert.ok(sj > sa * 1.6 && sj > 2 && sa > .9, [sj, sa].join());
+  const t = Date.UTC(2027, 0, 10, 3); assert.ok(Math.abs(climAnom(t) - climAnom(t + D)) < 3, '하루 사이 급변 없음');
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /focusPos\?\.y\) \+ \(climOn \? climAnom\(\) : 0\)/); console.log('clim anom OK', sj.toFixed(2), sa.toFixed(2)); }
+// 15) 맑은 날 일교차 크고 흐린 날 작음(skyAmp): 한 달 평균은 1 가까이, 0.6~1.4
+{ const { skyAmp, climSky } = await import('../public/app-ext/weather.js'); let s = 0, n = 0, lo = 9, hi = 0, cl = null, ov = null;
+  for (let d = 1; d <= 28; d++) for (let y = 2020; y < 2030; y++) { const t = Date.UTC(y, 0, d, 3), a = skyAmp(t, 37.57, 126.97); s += a; n++; lo = Math.min(lo, a); hi = Math.max(hi, a); const c = climSky(t, 37.57, 126.97); if (c < 25) cl = a; if (c > 75) ov = a; }
+  assert.ok(Math.abs(s / n - 1) < .05 && lo >= .6 && hi <= 1.4, [s / n, lo, hi].join()); assert.ok(cl > 1.15 && ov < .85, [cl, ov].join());
+  const t = Date.UTC(2027, 0, 10, 3), A = skyAmp(t, 37.57, 126.97); assert.ok(Math.abs(normalTempC(t, 15, 37.57, A, 126.97) - normalTempC(t, 3, 37.57, A, 126.97) - A * (normalTempC(t, 15, 37.57, 1, 126.97) - normalTempC(t, 3, 37.57, 1, 126.97))) < .25);
+  console.log('sky amp OK', (s / n).toFixed(3), cl, ov); }

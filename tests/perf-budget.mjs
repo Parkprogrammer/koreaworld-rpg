@@ -835,8 +835,8 @@ with sync_playwright() as p:
         const mapRoads = g.manifest.mapRoads || [];
         for (const s of g.subway?.stations || []) {
           if (![s.exitX, s.exitZ, s.totemX, s.totemZ].every(Number.isFinite)) throw Error('Invalid subway exit: ' + s.id);
-          for (const r of mapRoads) {
-            const c = r[0], w = r[1];
+          for (let j = 0; j < mapRoads.length; j++) {
+            const r = mapRoads[j], c = r[0], w = g.manifest.mapW?.[j] || r[1];
             if (c > 4 || c === 8 || r.length < 6) continue;
             for (let i = 2; i + 3 < r.length; i += 2) {
               const ax = r[i], az = r[i + 1], bx = r[i + 2], bz = r[i + 3];

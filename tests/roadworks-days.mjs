@@ -20,3 +20,15 @@ assert.equal(F.heatStop(15, 36), true); assert.equal(F.heatStop(13.5, 36), false
 globalThis.__game = { weather: { liveData: { tempC: 35.2 } } }; assert.equal(F.heatStop(14), true);
 assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /const on = workHours\(h\) && worksDay\(\) && !heatStop\(h\);/);
 console.log('roadworks-days OK');
+// 겨울: 그 자리 평년 하루 평균 5도 아래면 공사 몫 WINTER_SHARE(긴급만)
+{
+  const THREE = await import('../src/three-ns.js'), { createWeatherSystem } = await import('../src/weather.js');
+  globalThis.document ??= { createElement: () => ({ width: 64, height: 64, getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }) }) };
+  const W = createWeatherSystem({ scene: new THREE.Scene() }), at = (iso, la, lo) => { W.setOrigin({ lat: la, lon: lo, kx: 88000, kz: 110950 }); return R.winterCut(W, Date.parse(iso)); };
+  assert.equal(at('2027-01-15T03:00Z', 37.5665, 126.978), true, '서울 1월'); assert.equal(at('2026-12-10T03:00Z', 37.5665, 126.978), true, '서울 12월');
+  assert.equal(at('2026-04-10T03:00Z', 37.5665, 126.978), false); assert.equal(at('2026-12-10T03:00Z', 35.18, 129.07), false, '부산 12월 초');
+  assert.equal(at('2027-01-20T03:00Z', 33.5, 126.53), false, '제주');
+  assert.equal(R.winterCut({ mode: 'clear' }), false, '날씨 모형 없으면 그대로');
+  let n = 0, w = 0; for (let i = 0; i < 2000; i++) { n += R.siteWorks(i * 37, i * 91); w += R.siteWorks(i * 37, i * 91, R.WINTER_SHARE); }
+  assert.ok(w < n / 3 && w > 0, n + ' ' + w); console.log('roadworks winter OK', n, w);
+}
