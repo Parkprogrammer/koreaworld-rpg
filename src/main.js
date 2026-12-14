@@ -684,6 +684,7 @@ function loop(now) {
 const tick = (n = 1, dt = 1 / 60) => { for (let i = 0; i < n; i++) stepWorld(dt, dt, 0); zeroHitch.updateLabels(labels, camera, !!photo, 8); };
 const G = {
   get worldFrames() { return worldFrames; },
+  settleScene: timeout => getLazy().then(lazy => lazy.settle(timeout)),
   get snu() { return zones.get('snu'); }, get perf() { return env.perf; },
   streamer, env, hanRiver, map, toast, place: () => spdWs.split('|'), ensureLandmarks, ensureNpc, openNpc, disposeNpc, openSearch, searchTeleport, openCommunity, ensureAll,
   startRace: (id, opts) => ensureRacing().then(r => r.startRace(id, opts)), stopRace: s => R.racing?.stopRace(s) || false,

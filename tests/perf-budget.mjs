@@ -737,7 +737,7 @@ with sync_playwright() as p:
         const sx = g.st.pos.x, sz = g.st.pos.z;
         let peakInFlight = 0;
         const maxAllowedInFlight = s0.maxActiveJobs || (s0.workers * 2);
-        const drainChunkCycle = async (tx, tz) => {
+        const drainChunkCycle = async (tx, tz, settleProps = false) => {
           await g.teleport(tx, tz);
           g.zones.update(g.st.pos);
           peakInFlight = Math.max(peakInFlight, g.streamer.stats().inFlight);
@@ -764,6 +764,9 @@ with sync_playwright() as p:
               const snu = g.zones.get('snu');
               return !snu || snu.active;
             }, 3000);
+          }
+          if (settleProps && await g.settleScene(45000) < 2) {
+            throw new Error('Street props did not settle at (' + tx + ', ' + tz + ')');
           }
           g.renderer.render(g.scene, g.camera);
         };
@@ -909,14 +912,16 @@ with sync_playwright() as p:
 
         // Warm the same route before sampling. A first visit to another district
         // can upload live geometry that a different camera has never rendered.
-        window.__perfMark?.("can upload live geometry that a different camera has never r");
+        window.__perfMark?.("Warm City Hall and SNU with street props, then measure two round trips");
         const chunkRoundTrip = async () => {
-          await drainChunkCycle(0, 0);
-          await drainChunkCycle(sx, sz);
+          await drainChunkCycle(0, 0, true);
+          await drainChunkCycle(sx, sz, true);
           return memSnap();
         };
+        const warmChunk = await chunkRoundTrip();
         const memChunk1 = await chunkRoundTrip();
         const memChunk2 = await chunkRoundTrip();
+        console.log('[perf] GPU memory after warm-up, first and second round trips', JSON.stringify([warmChunk, memChunk1, memChunk2]));
 
         // 서울 핵심 랜드마크 Top 15, Draw Calls, 광화문 홍예문 보행 통과 검증
         window.__perfMark?.("T16 서울 핵심 랜드마크 Top 15 Draw Calls 광화문 홍예문 보행 통과 검증");
