@@ -67,7 +67,9 @@ const el = () => { const cl = new Set(), e = { classList: { add: c => cl.add(c),
 globalThis.document = { createElement: el, getElementById: () => null, head: { appendChild() {} }, body: { appendChild() {}, classList: { toggle() {}, contains: () => false } }, documentElement: { style: { setProperty() {} } } };
 const mem = new Map(); globalThis.localStorage = { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)) };
 globalThis.setTimeout = () => 0; globalThis.clearTimeout = () => {}; globalThis.setInterval = () => ({ unref() {} });
-globalThis.addEventListener = () => {}; globalThis.removeEventListener = () => {};
+const keys = new Set();
+globalThis.addEventListener = (k,f) => { if (k === 'keydown') keys.add(f); };
+globalThis.removeEventListener = (k,f) => { if (k === 'keydown') keys.delete(f); };
 const [bx, bz] = toXZ(35.1577, 129.0596);
 let riding = null;
 const G = { st: { pos: { x: bx, z: bz }, mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' }, heightAt: () => 0, traffic: { get riding() { return riding; }, agents: [] } };
@@ -77,6 +79,7 @@ const box = els.find(e => e.id === 'journey-bus');
 assert.ok(box);
 assert.equal(cd.checkBus(bx, bz), null); assert.ok(!box.cl.has('on'));
 riding = { lineNo: '추정 12', showNo: '12', showName: '서면 ~ 시청', ...r(e0, 10) };
+const before = new Set(keys);
 const c = cd.checkBus(bx, bz);
 assert.ok(box.cl.has('on') && box.innerHTML.includes('🚌 12번 시내버스') && box.innerHTML.includes('<span>서면역</span> <small>30m</small>') && box.innerHTML.includes('💳 교통카드 찍음 1,500원'), box.innerHTML);
 assert.equal(c.stops.length, 3);
@@ -85,12 +88,38 @@ assert.equal(saved().busFare.부산, 1);
 riding = { ...riding, ...r(e2, 70) }; cd.checkBus(bx, bz);
 assert.ok(box.innerHTML.includes('<span>범내골시장</span>') && !box.innerHTML.includes('<span>부산진구청</span>'), 'moves on as the bus passes stops');
 assert.equal(saved().busFare.부산, 1, 'one tap per ride');
+// Exercise the actual card and its temporary shortcut. B still alights.
+const button = { click() { this.onclick(); } };
+box.querySelector = s => s === 'button' ? button : null;
+let taps = 0;
+G.npc = {busSeat:{ name:'A <B>', offer() { taps++; G.npc.busSeat = {name:this.name}; return true; } }};
+cd.checkBus(bx,bz);
+assert.ok(box.innerHTML.includes('A &lt;B&gt;') && box.innerHTML.includes('Shift+B'));
+const press = [...keys].find(f => !before.has(f));
+const key = { code:'KeyB',shiftKey:true, preventDefault() {} };
+const claimed = e => [...globalThis.__keyClaims].some(fn => fn(e));
+assert.ok(claimed(key) && !claimed({...key,shiftKey:false}));
+press({...key,repeat:true});
+press({...key,ctrlKey:true});
+document.activeElement = {tagName:'INPUT'};
+press(key);
+document.activeElement = null;
+assert.equal(taps,0);
+press(key);
+assert.equal(taps,1);
+assert.ok(box.innerHTML.includes('고마워요') && !box.innerHTML.includes('<button'));
+assert.equal(saved().busFare.부산,1);
+press(key);
+assert.equal(taps,1);
+delete G.npc;
 // 노선 차례가 없는 버스(서울식 노선 등): 정류장 정보 없음 한 줄
 riding = { ...riding, seq: null }; cd.checkBus(bx, bz); assert.ok(box.innerHTML.includes('노선 정류장 정보 없음'));
 // 알림 끔이면 숨김, 내리면 숨김
 cd.setToastLevel('off'); cd.checkBus(bx, bz); assert.ok(!box.cl.has('on'));
 cd.setToastLevel('quiet'); cd.checkBus(bx, bz); assert.ok(box.cl.has('on'), 'a ride guide, not an automatic notice: kept at quiet');
 riding = null; cd.checkBus(bx, bz); assert.ok(!box.cl.has('on'));
+assert.ok(!keys.has(press) && !claimed(key),'alighting releases the key');
+assert.equal(box.innerHTML,'');
 // 서울에서는 없음
 riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
 

@@ -290,18 +290,65 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   busBox.setAttribute?.('role', 'status'); busBox.setAttribute?.('aria-live', 'polite');
   const bcss = D.createElement('style');
   bcss.textContent = '#journey-bus{position:fixed;left:16px;bottom:220px;z-index:39;max-width:min(300px,78vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-bus.on{opacity:1;transform:none}#journey-bus small{opacity:.75}#journey-bus .st{display:inline-block;margin-top:4px;padding:1px 7px;border:2px solid #f6c344;border-radius:6px;color:#f6c344;font-weight:700;font-size:12px;transform:rotate(-3deg)}';
+  bcss.textContent += `
+    #journey-bus button{display:flex;gap:8px;align-items:center;margin-top:7px;padding:7px 10px;min-height:40px;border:0;border-radius:8px;background:#a7f3d0;color:#073b38;font:inherit;cursor:pointer}
+    #journey-bus.on button{pointer-events:auto}
+    #journey-bus button:active{background:#6ee7b7}
+    #journey-bus .thanks{margin-top:6px;color:#a7f3d0}
+    #journey-bus kbd{font:600 11px system-ui;padding:2px 4px;border-radius:4px;background:#fff9}
+    body.mb-touch #journey-bus kbd{display:none}
+    body.mb-port #journey-bus{left:8px;bottom:calc(320px + var(--mb-b));max-width:calc(100vw - 104px);line-height:1.3}
+    body.mb-port:has(#npc-life) #journey-bus{bottom:min(382px,100dvh - 302px)}
+    @media(max-height:540px){#journey-bus{bottom:clamp(12px,100dvh - 306px,220px)}}
+    @media(max-height:420px){#journey-bus{left:30%;top:26%;bottom:auto;font-size:12px;line-height:1.3;padding:6px 10px}}
+  `;
   D.head?.appendChild?.(bcss); D.body?.appendChild?.(busBox);
-  let busSig = '';
+  let busSig = '', busSeat;
+  // Keep B for alighting. While the ride card is up, a late Shift+B
+  // must not drop the player into traffic after the doors have closed.
+  const seatKey = { code:'KeyB', shift:true };
+  const seatClaim = e => e.type !== 'keyup' && keyIs(seatKey,e);
+  function seatKeyDown(e) {
+    if (!seatClaim(e) || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName) ||
+        D.activeElement?.isContentEditable || D.body.classList.contains('ui-modal')) return;
+    e.preventDefault();
+    if (e.repeat) return;
+    if (busSeat?.offer) busBox.querySelector('button')?.click();
+    else toast?.('지금은 자리를 양보할 수 없어요.');
+  }
   function checkBus(x, z, now = Date.now()) {
     let rd = null; try { rd = trafficNow()?.riding || null; } catch {}
     const ev = busRide.step(rd, core.cityAt(x, z)?.id || null, now);
     if (ev.boarded) save();
-    if (!ev.ride || toastLevel === 'off') { if (busSig) { busSig = ''; busBox.classList.remove('on'); } return null; }
+    if (!ev.ride || toastLevel === 'off') {
+      if (busSig) {
+        globalThis.__keyClaims?.delete(seatClaim);
+        globalThis.removeEventListener?.('keydown',seatKeyDown,true);
+        busSig = ''; busSeat = null; busBox.classList.remove('on'); busBox.innerHTML = '';
+      }
+      return null;
+    }
+    if (!busSig) {
+      (globalThis.__keyClaims ||= new Set()).add(seatClaim);
+      globalThis.addEventListener?.('keydown',seatKeyDown,true);
+    }
     const c = rideCard(ev.ride, nextStops(rd), ev.ride.city);
+    const seat = G?.npc?.busSeat;
+    const extra = !seat ? '' : seat.offer
+      ? `<button type="button"><b>${esc(seat.name)}</b><span>자리 양보하기</span><kbd>Shift+B</kbd></button>`
+      : `<div class="thanks"><b>${esc(seat.name)}</b> <span>고마워요. 잠깐 눈 좀 붙일게요.</span></div>`;
     const html = `<b>${esc(c.title)}</b>` + (c.sub ? ` <small>${esc(c.sub)}</small>` : '')
       + (c.stops.length ? '<div><small>다음 정류장</small></div>' + c.stops.map(t => `<div>${t.icon} <span>${esc(t.name)}</span> <small>${fmtD(t.d)}</small></div>`).join('') : '<div><small>노선 정류장 정보 없음</small></div>')
-      + `<div class="st">${esc(c.stamp)}</div>`;
-    if (html !== busSig) { busSig = html; busBox.innerHTML = html; }
+      + `<div class="st">${esc(c.stamp)}</div>` + extra;
+    if (html !== busSig || busSeat !== seat) {
+      busSig = html;
+      busSeat = seat;
+      busBox.innerHTML = html;
+      if (seat?.offer) busBox.querySelector('button').onclick = () => {
+        if (seat !== busSeat || !seat.offer()) toast?.('지금은 자리를 양보할 수 없어요.');
+        checkBus(G.st?.pos?.x ?? x,G.st?.pos?.z ?? z);
+      };
+    }
     busBox.classList.add('on');
     return c;
   }
