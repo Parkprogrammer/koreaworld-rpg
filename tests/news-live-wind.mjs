@@ -32,7 +32,8 @@ assert.equal((src.match(/ui\.note\(fmt\(T\.none, \{ s: mySido\(\) \|\| '서울' 
 assert.match(find('wxHeat')[1], /체감 \{c\}도/); assert.match(src, /c: c != null \? round\(k === 'wxHeat' \|\| k === 'wxHeatX' \? L\.feelsLive \?\? c : c\)/);
 assert.match(src, /k = live && \(L\.feelsLive \?\? c\) >= 38 \? 'wxHeatX' : 'wxHeat'/, '체감 38 이상 폭염중대경보 글');
 // 8. 열대야: 실황 6~9월 밤 25도 이상
-assert.match(src, /else if \(live && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h < 6\) && c >= 25\) k = 'wxTrop';/);
+assert.match(src, /else if \(\(live \? c : W\?\.climOn \? L\.tempC : null\) >= 25 && K\.m >= 6 && K\.m <= 9 && \(h >= 21 \|\| h < 6\)\) k = 'wxTrop';/);
+for (const k of ['wxTropG', 'wxIcyG', 'wxDryG']) { const t = find(k); assert.ok(t && en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /추정/); assert.doesNotMatch(t.join(' '), /\{[a-z]\}/, k + ': 평년 글에는 실황 숫자 자리 없음'); }
 { const t = find('wxTrop'); assert.ok(t && en[t[1]] && en[t[2]]); assert.match(t[1], /지금 \{s\}/); assert.doesNotMatch(t.join(' '), /한강/); }
 // 9. 실황 강한 비, 많은 눈: 실제 값 글, 놀이 비, 눈은 예전 글. 같은 줄의 뿌연 날 분기가 살아 있어야 함
 assert.match(src, /k = live && L\.precipMm >= 15 \? 'wxRainL' : 'wxRain'; else if \(mode === 'snow'\) k = live && L\.snowCm >= 1 \? 'wxSnowL' : 'wxSnow'; \/\*[^*]*\*\/ else if \(mode === 'haze'\)/);
@@ -49,11 +50,11 @@ for (const k of ['wxRainL', 'wxSnowL']) { const t = find(k); assert.ok(t && en[t
 // 12. 도로 살얼음(weather.icy, 실황, 5~10시)
 { const t = find('wxIcy'); assert.ok(t && en[t[1]] && en[t[2]], 'wxIcy en'); assert.doesNotMatch(t.join(' '), /한강/);
   assert.equal(fmt(t[1], { s: '강원', c: -3 }), '출근길 살얼음 주의, 지금 강원 기온 -3도');
-  assert.match(src, /else if \(live && W\.icy && h >= 5 && h < 10\) k = 'wxIcy';/); }
+  assert.match(src, /else if \(\(live \|\| W\?\.climOn\) && W\.icy && h >= 5 && h < 10\) k = 'wxIcy';/); }
 // 13. 메마른 낮(실황 습도 30% 이하, 10~5월, 10~18시): 습도 값 글, 살얼음 다음 차례
 { const t = find('wxDry'); assert.ok(t && en[t[1]] && en[t[2]], 'wxDry en'); assert.doesNotMatch(t.join(' '), /한강/); assert.match(t[2], /실효습도/);
   assert.equal(fmt(t[1], { s: '경북', h: 22 }), '공기가 메말랐어요, 지금 경북 습도 22%');
-  assert.match(src, /else if \(live && L\.rhLive != null && L\.rhLive <= DRY_RH && \(K\.m <= 5 \|\| K\.m >= 10\) && h >= 10 && h < 18 && T\.wxDry\) k = 'wxDry';/);
+  assert.match(src, /else if \(\(live \? L\.rhLive : W\?\.climOn \? W\.rh : null\) <= DRY_RH && \(live \? L\.rhLive != null : W\?\.climOn\) && \(K\.m <= 5 \|\| K\.m >= 10\) && h >= 10 && h < 18 && T\.wxDry\) k = 'wxDry';/);
   assert.ok(src.indexOf("k = 'wxDry'") > src.indexOf("k = 'wxIcy'")); assert.match(src, /h: live \? round\(L\.rhLive \?\? 0\) : ''/); }
 console.log('news-live-wind OK');
 // 10. 첫눈: 실황 눈이 그 겨울 그 시도에서 처음 온 날만 (sv.fs), 많은 눈은 그대로

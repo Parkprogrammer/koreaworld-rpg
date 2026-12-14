@@ -219,13 +219,13 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     if (mode === 'rain') k = live && L.precipMm >= 15 ? 'wxRainL' : 'wxRain'; else if (mode === 'snow') k = live && L.snowCm >= 1 ? 'wxSnowL' : 'wxSnow'; /* 실황 강한 비(기상청 15 mm/h 이상), 시간당 1 cm 넘는 눈이면 실제 값 글 */ else if (mode === 'haze') k = !live ? 'wxHaze' : W.dustY ? 'wxYellow' : aqGrade(L.pm25, L.pm10) >= 3 ? 'wxDustV' : aqGrade(L.pm25, L.pm10) >= 2 ? 'wxDust' : 'wxHaze'; // 실황 미세먼지 나쁨 이상이면 실제 수치 글
     else if ((K.m >= 6 && K.m <= 8) && h >= 12 && h < 18 && (live ? (L.feelsLive ?? c) >= 33 : W?.climOn ? W.feelsC >= 33 : u01(K.key + 'heat') < .5)) k = live && (L.feelsLive ?? c) >= 38 ? 'wxHeatX' : 'wxHeat'; // 기상청 폭염 기준은 체감온도 33도, 38도 이상은 폭염중대경보(2026 신설) (실황 apparent_temperature, 없으면 기온)
     else if ((K.m === 12 || K.m <= 2) && h >= 5 && h < 10 && (live ? c <= -12 : W?.climOn ? L.tempC <= -12 : u01(K.key + 'cold') < .35)) k = 'wxCold';
-    else if (live && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6) && c >= 25) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
+    else if ((live ? c : W?.climOn ? L.tempC : null) >= 25 && K.m >= 6 && K.m <= 9 && (h >= 21 || h < 6)) k = 'wxTrop'; // 열대야: 기상청 기준 밤(18시~이튿날 9시) 최저기온 25도 이상, 실황일 때만
     // 강풍: 실황 풍속이 기상청 강풍주의보 기준(육상 14 m/s)에 닿으면 (놀이 날씨 바람 모드만으로는 내지 않음)
     else if (live && L.windSpeedMs >= WIND_WARN) k = 'wxWind';
     else if (live && L.waveM > 3) k = 'wxSea'; /* 풍랑: 실황 바다 유의 파고 3 m 넘음(풍랑주의보 기준, Open-Meteo Marine 격자, 내륙은 값 없음) */
     else if (live && L.o3 >= 236 && h >= 11 && h < 18) k = 'wxOzone';
-    else if (live && W.icy && h >= 5 && h < 10) k = 'wxIcy';
-    else if (live && L.rhLive != null && L.rhLive <= DRY_RH && (K.m <= 5 || K.m >= 10) && h >= 10 && h < 18 && T.wxDry) k = 'wxDry'; /* 메마른 낮: 실황 습도 30% 이하, 가을부터 봄(산불 조심 기간 11~5월 무렵), 실효습도가 아닌 지금 습도라 추정 */ /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
+    else if ((live || W?.climOn) && W.icy && h >= 5 && h < 10) k = 'wxIcy';
+    else if ((live ? L.rhLive : W?.climOn ? W.rh : null) <= DRY_RH && (live ? L.rhLive != null : W?.climOn) && (K.m <= 5 || K.m >= 10) && h >= 10 && h < 18 && T.wxDry) k = 'wxDry'; /* 메마른 낮: 실황 습도 30% 이하, 가을부터 봄(산불 조심 기간 11~5월 무렵), 실효습도가 아닌 지금 습도라 추정 */ /* 도로 살얼음: 실황 0도 이하 + 젖은 길이나 쌓인 눈(weather.icy), 아침만 */ /* 오존주의보: 1시간 0.12 ppm(25도 기준 약 236 ㎍/㎥), 오후만, 실황만 */
     else if (live && typeof W.anomC === 'number' && Math.abs(W.anomC) >= 7 && h >= 9 && h < 21 && T.wxAnomUp) k = W.anomC > 0 ? 'wxAnomUp' : 'wxAnomDn'; /* 이 시각 평년(추정)보다 7도 넘게 높거나 낮음 */
     // 첫눈: 실황 눈이 이 겨울(7월부터 이듬해 6월) 그 시도에서 처음 온 날은 '첫눈' 글 (sv.fs에 시도마다 날짜를 적음). 많은 눈(wxSnowL)은 그대로
     // 첫 영하: 다른 날씨 글이 없는 아침(5~10시), 실황 기온이 이 겨울 그 시도에서 처음 0도 아래로 내려간 날 (sv.fs에 'ice:' 붙여 적음)
