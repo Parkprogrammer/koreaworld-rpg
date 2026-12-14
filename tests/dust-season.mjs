@@ -43,4 +43,9 @@ const T = J.t.dseason; assert.ok(en[T[1]] && en[T[2]], 'en');
   assert.equal(fr('2026-12-11T09:00').length, 0); const a = fr('2026-12-12T09:00'); assert.equal(a.length, 1); assert.equal(a[0].sd, '충북'); assert.match(a[0].b, /4,000원에서 4,700원/);
   assert.match(fr('2026-12-20T09:00')[0].b, /전에는 4,000원/); assert.equal(fr('2026-12-26T09:00').length, 0);
   for (const i of [1, 2, 3]) assert.ok(en[J.t.fareTaxi[i]], 'en ' + i); }
+// 연말연시 음주운전 특별단속(J.dui): 기간 안 금요일에만, 전국, 17시부터 다음 날 6시까지
+{ const du = s => dayEvents(at(s), J, PU, []).filter(e => e.k === 'dui');
+  assert.equal(du('2026-12-18T09:00').length, 1, '금요일'); assert.equal(du('2026-12-17T09:00').length, 0, '목요일');
+  assert.equal(du('2027-02-05T09:00').length, 0, '기간 뒤'); assert.equal(du('2026-11-27T09:00').length, 0, '기간 전');
+  const e = du('2026-12-18T09:00')[0]; assert.ok(!e.sd && e.t - e.s === 13 * 36e5); assert.ok(en[J.t.dui[1]] && en[J.t.dui[2]]); }
 console.log('dust-season OK');

@@ -113,6 +113,8 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
     if (T.fareTaxi) for (const R of Object.values(REGIONS)) { const tr = R.transit, nx = tr?.next; if (!nx?.from || !nx.taxiBase) continue; const g = dd(ds) - dd(nx.from); if (g < -7 || g > 6) continue;
       add({ k: 'fare', e: T.fareTaxi[0], n: fmt(T.fareTaxi[1], { s: R.label, a: nx.taxiBase.toLocaleString() }), b: fmt(T.fareTaxi[g < 0 ? 2 : 3], { s: R.label, mo: +nx.from.slice(5, 7), dd: +nx.from.slice(8, 10), o: tr.taxiBase.toLocaleString(), a: nx.taxiBase.toLocaleString(), m: nx.taxiStepM || tr.taxiStepM }), s: at(7), t: at(22), p: 1, sd: R.label }); } }
+  // 연말연시 음주운전 특별단속(J.dui) 기간의 금요일: 전국 일제 단속 소식 한 건 (저녁부터 다음 날 아침까지)
+  { const U = J.dui, ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'); if (U && T.dui && K.dow === 5 && ds >= U.from && ds <= U.until) add({ k: 'dui', e: T.dui[0], n: T.dui[1], b: T.dui[2], s: at(17), t: at(30), p: 1 }); }
   // 인플루엔자 유행주의보 기간(J.flu)의 월요일: 전국 소식 한 건
   { const F = J.flu, ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'); if (F && T.flu && K.dow === 1 && ds >= F.from && ds <= F.until) add({ k: 'flu', e: T.flu[0], n: T.flu[1], b: fmt(T.flu[2], { d: F.from }), s: at(8), t: at(20), p: 1 }); }
   if (KR) koreaDay(K, at, add, pt, KR, hOff, hNm, off);
