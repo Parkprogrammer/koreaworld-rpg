@@ -297,8 +297,11 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     #journey-bus .thanks{margin-top:6px;color:#a7f3d0}
     #journey-bus kbd{font:600 11px system-ui;padding:2px 4px;border-radius:4px;background:#fff9}
     body.mb-touch #journey-bus kbd{display:none}
-    body.mb-port #journey-bus{left:8px;bottom:calc(320px + var(--mb-b));max-width:calc(100vw - 104px);line-height:1.3}
-    body.mb-port:has(#npc-life) #journey-bus{bottom:min(382px,100dvh - 302px)}
+    body.mb-port #journey-bus{left:8px;bottom:min(382px,100dvh - 286px);max-width:calc(100vw - 104px);line-height:1.3}
+    @media(max-height:630px){
+      body.mb-port #journey-bus{top:calc(106px + var(--mb-t,0px));bottom:auto;padding:5px 8px;font-size:12px;line-height:1.2}
+      body.mb-port #journey-bus button{margin-top:4px}
+    }
     @media(max-height:540px){#journey-bus{bottom:clamp(12px,100dvh - 306px,220px)}}
     @media(max-height:420px){#journey-bus{left:30%;top:26%;bottom:auto;font-size:12px;line-height:1.3;padding:6px 10px}}
   `;
