@@ -12,10 +12,26 @@ export function decodeEmergency(b) {
   return out;
 }
 
-export function createEmergency({ assetUrl }) {
+// 서울 거점: public/data/seoul-emergency.json(Overture, carjack 출동 임무와 같은 파일)의 fire 중 소방서, 119안전센터 이름만(가게, '앞', '옆', 상황실,
+// 행정과, 대기실, 해양경찰은 뺀다), 150 m 안 중복은 하나. 병원 목록은 응급실 여부가 없어 쓰지 않는다(서울은 소방서에서만 나감, 단순화).
+// [x, z, 1] (origin: manifest.origin)
+export function seoulBases(j, O) {
+  const out = [];
+  for (const [name, la, lo] of j?.fire || []) {
+    const nm = String(name).replace(/\s/g, '');
+    if (!/소방서|119안전센/.test(nm) || /앞$|옆|구두|상황실|행정과|대기실|해양/.test(nm) || !Number.isFinite(la) || !Number.isFinite(lo)) continue;
+    const x = (lo - O.lon) * O.kx, z = -(la - O.lat) * O.kz;
+    if (!out.some(b => Math.hypot(b[0] - x, b[1] - z) < 150)) out.push([x, z, 1]);
+  }
+  return out;
+}
+
+// bases: 거점 배열을 주는 약속(서울), 없으면 지방 emergency-kr.bin
+export function createEmergency({ assetUrl, bases = null }) {
   let B = null, next = NaN, n = 0;
   const stats = { bases: 0, runs: 0, ambulance: 0, firetruck: 0, failed: 0, noRoad: 0, busy: 0, last: null };
-  fetch(assetUrl('data/emergency-kr.bin')).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => { if (b) { B = decodeEmergency(b); stats.bases = B.length; } }).catch(() => {});
+  (bases || fetch(assetUrl('data/emergency-kr.bin')).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => (b ? decodeEmergency(b) : null)))
+    .then(b => { if (b) { B = b; stats.bases = B.length; } }).catch(() => {});
   return {
     stats, get bases() { return B; },
     // 지금 출동할 거점: { x, z, base: 1 소방서 | 2 병원, kind: 'ambulance' | 'firetruck' } 또는 null
