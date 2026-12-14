@@ -4,6 +4,7 @@
  "subwayH": [5.5, 25],
  "subwayHWe": [5.5, 24],
  "subwayHKr": { "note": "지방 도시철도(부산, 대구, 광주, 대전) 개찰 시간: 대략 첫차 05:30, 막차 자정 무렵(노선, 역마다 다름, 추정). npc/regional-crowd.js METRO_HOURS와 같은 어림", "h": [5.5, 24] },
+ "subwayNye": { "note": "12월 31일 밤 막차 연장: 서울 1~9호선 종착 1월 1일 02:00(2025-12-31 서울시), 부산 1~4호선 최대 2시간 연장(부산교통공사). 해마다 하는 일이라 다른 도시도 같은 어림(추정). traffic-ext/nightlife.js NYE_METRO와 같은 값", "h1": 26 },
  "busNightH": [1, 4],
  "earlyH": 6.5,
  "fare": {

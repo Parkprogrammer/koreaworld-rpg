@@ -68,6 +68,10 @@ export const NIGHT_FADE = 350, NIGHT_PED = 1.4, NIGHT_TAXI = 1, NIGHT_RANK = 0.6
 // 요일을 고정한 점검(__game.weekday)에서는 1
 export const NIGHT_EVE = { '1224': 1.3, '1231': 1.3 };
 export const nightEve = (t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday)) return 1; const d = new Date(t + 3 * 36e5); return NIGHT_EVE[String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0')] || 1; };
+// 12월 31일 밤 도시철도 연장 운행: 서울 1~9호선 막차 종착 1월 1일 02:00, 부산 1~4호선 최대 2시간 연장 (2025-12-31 서울시, 부산교통공사 발표).
+//   해마다 하던 일이라 다른 도시도 같은 어림 (추정). 막차 시각(시, 24 넘으면 다음 날)을 돌려준다, 아니면 0
+export const NYE_METRO = 26.1;
+export const nyeMetro = (t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday)) return 0; return new Date(t + 3 * 36e5).toISOString().slice(5, 10) === '12-31' ? NYE_METRO : 0; };
 export const kstDay = (t = Date.now()) => new Date(t + 9 * 36e5).getUTCDay();
 // 공휴일은 주말처럼 (다음 날도 쉬면 토요일, 아니면 일요일), 쉬는 날 앞 평일은 금요일처럼 본다 (lib/kr-holidays.js lifeWeekday)
 export const weekday = () => { const w = globalThis.__game?.weekday; return Number.isInteger(w) ? w : lifeWeekday(); };

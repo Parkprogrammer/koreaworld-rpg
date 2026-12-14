@@ -31,7 +31,10 @@ near(metroWx(false, 15, { mode: 'rain', liveOn: true, liveData: { tempC: 34 } },
 
 const src = fs.readFileSync(W + 'public/npc/regional-crowd.js', 'utf8');
 assert.match(src, /wx = metroWx\(ctx\.wkEnd, ctx\.h\)/, 'createMetroFlow uses metroWx');
-assert.match(src, /metroOpen\(ctx\.h, 'down'\)/); assert.match(src, /metroOpen\(ctx\.h, 'up'\)/);
+assert.match(src, /metroOpen\(ctx\.h, 'down', nyeMetro\(\)\)/); assert.match(src, /metroOpen\(ctx\.h, 'up', nyeMetro\(\)\)/);
+/* 12월 31일 밤 연장 운행 */
+assert.equal(metroOpen(1.5, 'down', 26.1), 1); assert.equal(metroOpen(2.2, 'down', 26.1), 0); assert.equal(metroOpen(1.5, 'down', 0), 0);
+{ const { nyeMetro } = await import(W + 'public/traffic-ext/nightlife.js'), T = Date.parse('2026-12-31T16:30:00Z'); assert.equal(nyeMetro(T), 26.1, '1/1 01:30 KST'); assert.equal(nyeMetro(Date.parse('2026-12-30T16:30:00Z')), 0); assert.equal(nyeMetro(Date.parse('2026-12-31T05:00:00Z')), 26.1); }
 assert.match(src, /서울교통공사/, 'source cited');
 // 운행 시간: 새벽에는 닫힘, 막차 뒤 올라오는 사람만 0:45까지
 for (const h of [1, 2, 3, 4, 5]) { assert.equal(metroOpen(h, 'down'), 0, `down ${h}`); assert.equal(metroOpen(h, 'up'), 0, `up ${h}`); }
@@ -39,3 +42,6 @@ assert.equal(metroOpen(5.3, 'down'), 1); assert.equal(metroOpen(5.3, 'up'), 0); 
 assert.equal(metroOpen(23.9, 'down'), 1); assert.equal(metroOpen(0.2, 'down'), 0); assert.equal(metroOpen(0.5, 'up'), 1); assert.equal(metroOpen(0.8, 'up'), 0);
 assert.equal(metroOpen(12, 'up'), 1); assert.equal(metroOpen(NaN, 'up'), 1);
 console.log('metro-weather ok');
+
+{ const fs = (await import('node:fs')).default, ci = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'), CJ = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
+  assert.equal(CJ.subwayNye.h1, 26); assert.match(ci, /h1 = nye \? Math\.max\(h1x, J\.subwayNye\.h1\) : h1x/); console.log('metro-weather nye ok'); }

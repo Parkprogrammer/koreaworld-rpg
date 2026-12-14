@@ -1,4 +1,4 @@
-import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve } from '../traffic-ext/nightlife.js';
+import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
 // [BLDG-B] Regional citizens by hour, and five-day market crowds (outside Seoul only; npc.js uses it when korea.detectRegion hits).
@@ -724,7 +724,7 @@ export const metroUpRate = (h, wkEnd) => (!wkEnd && h >= 17.5 && h < METRO_EVE ?
 // 5:15(첫차 기다림)부터 막차 출발 0:00까지, 올라오는 사람은 첫 열차가 닿는 5:35부터 막차가 닿는 0:45까지. 도시, 노선마다 몇십 분
 // 다름(일반적인 운행 시간을 어림한 추정). 그 밖에는 출입구가 닫혀(셔터) 아무도 드나들지 않음
 export const METRO_HOURS = { down: [5.25, 24], up: [5.6, 24.75] };
-export const metroOpen = (h, way) => { if (!Number.isFinite(h)) return 1; const [a, b] = METRO_HOURS[way], x = h < 3 ? h + 24 : h; return x >= a && x < b ? 1 : 0; };
+export const metroOpen = (h, way, late = 0) => { if (!Number.isFinite(h)) return 1; const [a, b] = METRO_HOURS[way], x = h < 3 ? h + 24 : h; return x >= a && x < Math.max(b, late) ? 1 : 0; };
 // opt.rate(m, ctx) -> [up, down] people a minute for one entrance (station doors after a train, createStationFlow below); default metroRate
 export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
@@ -733,7 +733,7 @@ export function createMetroFlow(opt = {}) {
     const ctx = withEnv(ctx0, api.env), live = new Set(crowd || []);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
-    const wx = metroWx(ctx.wkEnd, ctx.h), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down') / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up') / 60;
+    const wx = metroWx(ctx.wkEnd, ctx.h), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down', nyeMetro()) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up', nyeMetro()) / 60;
     const near = (mx || []).map(m => [Math.hypot(m.mx - ctx.px, m.mz - ctx.pz), m]).filter(q => q[0] <= METRO_NEAR).sort((a, b) => a[0] - b[0]).slice(0, METRO_MAX);
     let n = 0;
     for (const [, m] of near) {
