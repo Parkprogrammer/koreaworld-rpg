@@ -12,5 +12,6 @@ assert.equal(at('2027-02-07'), true, 'Seollal');
 assert.equal(at('2027-02-09'), true, 'last holiday (substitute)');
 assert.equal(at('2027-02-11'), false);
 assert.equal(at('2027-09-14', 3), false, 'fixed weekday ignores holidays');
+assert.equal(at('2027-08-01'), true, 'summer peak'); assert.equal(at('2027-08-12'), false); assert.equal(at('2027-08-01', 0), false, 'fixed weekday');
 Date.now = R;
 console.log('ferry holiday OK');

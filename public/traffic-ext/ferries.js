@@ -18,7 +18,7 @@ const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.Instance
 const { hypot, sin, cos, atan2, floor, min, max, sqrt, PI } = Math;
 
 // hull half length and half width the bake checks on water (the model hull is 40 x 11 m; the thin ramps reach 23.4 m and may overhang the quay)
-import { lunarEve, lunarPhase } from '../lib/kr-holidays.js';
+import { lunarEve, lunarPhase, summerPeak } from '../lib/kr-holidays.js';
 export const HULL = [21, 5.8];
 export const VMAX = 6, ACC = 0.05, DWELL = 300, UNLOAD = 100, BOARD = 8, OFF = 6, CLOSE = 15, DECK = 12, SLOTS = 10, SERVICE = [6.5, 21];
 export const DECK_Y = 1.45, SHOW_R = 3500, SLIP_W = 8, SLIP_OUT = 7, SLIP_SEG = 8;
@@ -40,8 +40,9 @@ export const fogHold = (W = globalThis.__game?.weather) => !!W?.liveOn && (W.liv
 // cars per sailing from a quay by hour: full at the commute peaks, three quarters by day, under half early and late; island end x 0.6
 // 명절 특별수송(설, 추석 연휴와 그 앞 사흘, kr-holidays lunarPhase, lunarEve): 해양수산부 2025 추석 특별교통대책은 연안여객선을 하루 평균
 // 778회에서 884회로 늘림(+13.6 %). 늘린 배도 차는 만큼 차니 그동안은 시각, 섬 쪽 가림 없이 갑판이 가득(hol, 추정)
+// 여름 휴가철 특별교통대책(7/25~8/10, kr-holidays summerPeak; 2026 해수부: 운항 6.8 % 늘림, 하루 평균 5만 명)도 같음
 let hrT = -1e15, hrW, hrV = false; /* 1분 캐시(요일 고정이 바뀌면 다시) */
-export const holRush = () => { const n = Date.now(), w = globalThis.__game?.weekday; if (Math.abs(n - hrT) > 6e4 || w !== hrW) { hrT = n; hrW = w; hrV = lunarPhase(n) > 0 || lunarEve(n); } return hrV; };
+export const holRush = () => { const n = Date.now(), w = globalThis.__game?.weekday; if (Math.abs(n - hrT) > 6e4 || w !== hrW) { hrT = n; hrW = w; hrV = lunarPhase(n) > 0 || lunarEve(n) || !Number.isInteger(w) && summerPeak(n); } return hrV; };
 export const carsPerTrip = (h, island = false, hol = false) => hol ? DECK : max(1, Math.round(DECK * (h >= 7 && h < 9.5 || h >= 16.5 && h < 19 ? 1 : h >= 9.5 && h < 16.5 ? 0.75 : 0.45) * (island ? 0.6 : 1)));
 
 // route table over a flat [x, z, ...] polyline: length, point at s, and the time to s at the crossing speed
