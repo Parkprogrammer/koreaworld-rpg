@@ -61,7 +61,7 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
   const off = hol || K.dow === 0 || K.dow === 6;
   // 축제, 행사
   for (const f of J.fest) {
-    if (f.id === 'ballpark' && KR?.ball?.st?.some(r => r[0] === '잠실야구장')) continue; /* 전국 프로야구(korea.json ball, 경기 확률, 우천 취소)에 잠실이 있으면 서울 고정 일정은 빼서 두 번 붐비지 않게 */
+    if (f.id === 'ballpark' && KR?.ball?.st?.some(r => hypot(r[2] - f.at[0], (r[3] - f.at[1]) * .8) < .01)) continue; /* 전국 프로야구(korea.json ball, 경기 확률, 우천 취소)에 잠실이 있으면 서울 고정 일정은 빼서 두 번 붐비지 않게 */
     if (f.d && !(K.md >= f.d[0] && K.md <= f.d[1])) continue;
     if (f.m && !(K.m >= f.m[0] && K.m <= f.m[1])) continue;
     if (f.dow && !f.dow.includes(K.dow)) continue;
