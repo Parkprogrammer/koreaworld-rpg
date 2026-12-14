@@ -45,5 +45,31 @@ const out = {
     lunch: [11.67, 13.25], luR: 170, late: [[22, 24], [0, 3.5]], cvR: 150, mkH: [9, 19.5], mkR: 200, chH: [[10.5, 13.5], [9, 16]], chR: 300, scGate: 40, sa: [10, 21], saR: 200, fb: [15, 18], fbWe: [9.5, 17], fbR: 260, day: [11, 21], dyR: 380, dyMul: 1.8, home: [[20, 24], [0, 1.5]], homeP: 0.35, dlv: [[11.5, 13.5], [17.5, 21.5], [22, 24]], dlR: 150, dlN: 14, dlMax: 4, dlC: [0x2ac1bc, 0xdc2626, 0x111827, 0xfacc15, 0x2563eb], mask: 0, cof: [[10, 11], [14.5, 16]], cfR: 180, cfA: 900, cfN: 3, cfMax: 3, grd: [6.5, 22], gdA: 700, gdN: 4, gdMax: 2,
   },
 };
+out.k.psol = {"note": "한여름 맑은 한낮 양산: 체감온도 31도 이상, 10~17시, 구름 적을 때 걷는 시민 몫(추정, 2025~2026 남성 양산 보도 경향만, 거리 집계 없음)", "p": 15, "t": 31, "h": [10, 17], "c": [1513239, 15987699, 3355443, 16447992, 13882323, 7829367]};
+// Compact mesh in millimetres. Raised seams, a curved crown, bound hem,
+// ferrule and a wider grip. All use the existing single instance batch.
+const mesh = out.k.umbrellaMesh = { p:[], c:[], i:[] };
+// Small weight shift over a full stride. Two rises, with the hand trailing
+// the torso. Values in metres are an animation estimate.
+out.k.umbrellaStride = Array.from({length:48}, (_,i) => {
+  const t = i*Math.PI/24;
+  return [r5(.012*Math.sin(t)), r5(.016*Math.sin(t*2-.45)), r5(.014*Math.cos(t-.25))];
+});
+function ring(n, profile) {
+  const base = mesh.c.length;
+  for (const [j,[r,y,shade,scallop=0]] of profile.entries()) {
+    for (let k=0; k<n; k++) {
+      const angle = 2*Math.PI*k/n, mid = k%2;
+      const radius = r - (mid ? scallop : 0);
+      mesh.p.push(Math.round(radius*Math.sin(angle)),y+(mid ? scallop : 0),Math.round(radius*Math.cos(angle)));
+      mesh.c.push(shade - (mid && scallop ? 10 : 0));
+      if (!j) continue;
+      const a=base+j*n+k, b=base+j*n+(k+1)%n;
+      mesh.i.push(a-n,a,b,b,b-n,a-n);
+    }
+  }
+}
+ring(16,[[10,0,100],[345,-61,95,6],[559,-207,89,19],[561,-220,48,19]]);
+ring(6,[[5,23,45],[11,0,25],[9,-684,28],[18,-691,9],[18,-842,12],[9,-850,32]]);
 fs.writeFileSync('public/data/npc/places.json', JSON.stringify(out) + '\n');
 console.log('places.json', fs.statSync('public/data/npc/places.json').size, 'B; stations', out.st.length, 'schools', out.sc.length, 'cv', out.cv.length / 2, 'lu', out.lu.length / 2, 'mk', out.mk.length / 2, 'ch', out.ch.length / 3);

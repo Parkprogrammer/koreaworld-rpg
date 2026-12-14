@@ -176,6 +176,20 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   pl.props([{ x: 0, y: 0, z: 0, yaw: 0, hM: 1.7, activity: 'dog_walk', npc: { uuid: 'a' } }, { x: 3, y: 0, z: 0, yaw: 1, hM: 1.6, activity: 'cafe_break', npc: { uuid: 'b' } }], true);
   const [um, dg, ms, sm, , , kt] = added; assert.ok(added.length === 8 && added[7].name === 'npc-breath' && added[7].count === 0 && um.count === 2 && dg.count === 1 && um.visible && kt.count === 0 && !kt.visible, 'umbrellas in rain, dog beside walker');
   {
+    const walkers = Array.from({length:97}, (_,i)=>({x:i*2,y:0,z:0,yaw:.4,hM:1.7,p:.2,npc:{uuid:'u'+i}}));
+    walkers[96].sharedCanopy = {x:192,y:2,z:.4,weight:1};
+    pl.props(walkers,true);
+    assert.equal(um.count,96);
+    assert.ok(!walkers[95].soloCanopy && !walkers[96].soloCanopy, 'shared umbrella takes last slot');
+    assert.ok(um.geometry.index.count <= 3*160);
+    const matrix = new THREE.Matrix4();
+    um.getMatrixAt(0,matrix);
+    const held = walkers[0].soloCanopy;
+    assert.ok(held && Math.hypot(held.x-matrix.elements[12],held.y-matrix.elements[13],held.z-matrix.elements[14]) < 1e-5);
+    pl.props(walkers,false);
+    assert.ok(!walkers.some(a=>a.soloCanopy), 'release a dry crowd');
+  }
+  {
     // 운동장 축구: 평일 방과 후, 주말 낮, 비 오면 없음. 뛰는 사람은 2점 경로, 골키퍼 2명
     const fb = (h, we, rain = false) => pl.ex(250, 250, h, rain, we).filter(x => x.i.startsWith('fb:'));
     const f16 = fb(16, false), run = f16.filter(x => x.pts);

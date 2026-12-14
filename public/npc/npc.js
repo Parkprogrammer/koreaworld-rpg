@@ -1494,6 +1494,7 @@ export function createNpcManager(
       }
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
+    pl?.props(all, isR);
     if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
     // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
     //   { x, y, z, yaw, mode: 'sit'|'walk'|'stand', p(걸음 위상), age, sex, id, kid } 를 받아 같은 인스턴스 메시에 그린다. 생각, 경로, 사회 활동은 없다.
@@ -1550,7 +1551,7 @@ export function createNpcManager(
         promptEl.innerHTML = lastPrompt = label;
       }
     }
-    syncPill(true); pl?.props(all, isR); sim?.tick(all, dt);
+    syncPill(true); sim?.tick(all, dt);
   }
 
   function dispose() {
