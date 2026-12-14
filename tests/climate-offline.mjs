@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { normalTempC } from '../src/weather.js';
-import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
+import { RAIN_DAYS, CLIM_ST, climDays, DUST_DAYS, climDust, climCloud, WIND_MS, climWind, rainBlock, climateMode, climGround } from '../public/app-ext/weather.js';
 const D = 864e5, t0 = Date.parse('2027-01-01T12:00:00+09:00');
 let n = 0, jan = 0, jul = 0; const yrs = 6;
 for (let d = 0; d < 365 * yrs; d++) { const t = t0 + d * D, b = rainBlock(t), m = new Date(t + 9 * 36e5).getUTCMonth(); if (b) { n++; if (m === 0) jan++; if (m === 6) jul++; assert.ok(b[0] >= 3 && b[0] <= 18 && b[1] - b[0] >= 4 && b[1] - b[0] <= 11, String(b)); } }
@@ -50,6 +50,12 @@ assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && mo
 { const sw = (mo, dmp = 1) => normalTempC(Date.UTC(2027, mo, 15, 6), 15, 37.5665, dmp) - normalTempC(Date.UTC(2027, mo, 15, 6), 3, 37.5665, dmp);
   assert.ok(Math.abs(sw(3) - 9.9) < .6, 'april ' + sw(3)); assert.ok(Math.abs(sw(6) - 6.7) < .6, 'july ' + sw(6)); assert.ok(Math.abs(sw(3, .5) - sw(3) / 2) < .2, 'rain halves');
   assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /climOn && \(mode === 'rain' \|\| mode === 'snow'\) \? WET_DAMP : 1\)/); }
+// 10) 바람: 한 해 평균 2.3 m/s 근처, 3월이 9월보다 셈, 오후가 새벽보다 셈, 겨울 북서; 평년 날씨가 맡을 때만 liveData 바람을 바꿈(소스)
+{ const avg = WIND_MS.reduce((a, b) => a + b, 0) / 12; assert.ok(Math.abs(avg - 2.3) < .1, 'annual ' + avg);
+  const day = mo => Date.UTC(2027, mo, 15, 3); let sum = 0; for (let h = 0; h < 24; h++) sum += climWind(day(3), h).s; assert.ok(Math.abs(sum / 24 - WIND_MS[3]) < .15, 'daily mean ' + sum / 24);
+  assert.ok(climWind(day(2), 14).s > climWind(day(8), 14).s); assert.ok(climWind(day(0), 14.5).s > 2 * climWind(day(0), 3).s); assert.equal(climWind(day(0)).d, 315);
+  assert.ok(climWind(day(0), 12, true).s > climWind(day(0), 12).s);
+  assert.match(fs.readFileSync('public/app-ext/weather.js', 'utf8'), /if \(climOn\) \{ const w = climWind\(Date\.now\(\), gh, mode === 'rain' \|\| mode === 'snow'\); liveData\.windSpeedMs = w\.s; liveData\.windDirDeg = w\.d; \}/); }
 // 5) 평년 날씨가 맡을 때 서리(맑은 영하 아침)와 빙판(영하에 젖거나 눈 덮인 땅)도(소스)
 assert.match(src, /\|\| climOn\) && mode === 'clear' && t <= 0 && gh >= 4\.5/); assert.match(src, /\|\| climOn && liveData\.tempC <= 0\) && \(wetCover > 0 \|\| snowCover > 0\)/);
 console.log('[PASS] offline climate weather: rain days by month, rain or snow in a daily block');
