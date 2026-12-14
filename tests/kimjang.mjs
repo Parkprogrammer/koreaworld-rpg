@@ -31,3 +31,6 @@ console.log('kimjang OK', { se, ch, gj, bs });
   delete globalThis.__game;
   console.log('kimjang news OK', ev.map(e => e.sd).join(','));
 }
+// 시민 글: 김장 적기(on) 동안 kimjang 글
+{ const fs = await import('node:fs'); const F = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')).sz;
+  assert.ok(F.kimjang?.length >= 3, 'kimjang feed'); assert.match(fs.readFileSync('public/phone/feed.js', 'utf8'), /W\?\.kimjang\?\.\(now, [^)]+\)\?\.on && 'kimjang'/); }
