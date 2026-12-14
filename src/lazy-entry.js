@@ -159,7 +159,26 @@ export function createLazy(A) {
     return false;
   };
 
+  // A shot and a GPU memory sample both need the prop layers as well as the chunk queues to settle.
+  const settle = async (timeout = 8e3) => {
+    let settled = 0;
+    for (const t0 = performance.now(); settled < 2 && performance.now() - t0 < timeout;) {
+      streamer.update(st.pos, null, true, camera); streamer.flushCommits(0);
+      const sp = getStreetProps();
+      for (let i = 30; i--; await 0) for (const p of sp) p.update(.05, st.pos);
+      R.busStops?.update(.05, st.pos, env.tod);
+      R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
+      const s = streamer.stats(), zs = s.zeroHitch;
+      const busy = s.inFlight || s.queued || s.commitQueueLen || zs.signQueue || zs.pendingDisposals || zs.signFetching
+        || R.rooftops?.busy || R.busStops?.busy || sp.some(p => p.busy);
+      settled = busy ? 0 : settled + 1;
+      if (settled < 2) await new Promise(r => setTimeout(r, 50));
+    }
+    return settled;
+  };
+
   return {
+    settle,
     fleet: async () => {
       setFleetSpecs(worldStatic.fleetSpecs); const [{ createFleetManager }] = await Promise.all([appExt('fleet'), loadFleetPack(assetUrl('models/fleet-pack.fmb'))]);
       const f = R.fleet = createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld: clampW, onToast: toast, onModeChange: a => { if (a === 'summon') toggleCar(true); else if (a === 'wreck') setMode('walk'); } });
@@ -256,19 +275,6 @@ export function createLazy(A) {
         if (free) { movedOut = Mr(Mh(free.x - x, free.z - z)); x = ph.x = free.x; z = ph.z = free.z; await teleport(x, z); syncS(); }
       }
       // the trees are placed while the shot settles, so the trunk check runs after it (and the shot settles again after a move)
-      const settle = async () => {
-        let settled = 0;
-        for (const t0 = performance.now(); settled < 2 && performance.now() - t0 < 8e3;) {
-          streamer.update(st.pos, null, true, camera); streamer.flushCommits(0);
-          const sp = getStreetProps();
-          for (let i = 30; i--; await 0) for (const p of sp) p.update(.05, st.pos);
-          R.rooftops?.update(.05, st.pos, env.tod); R.mountainDecks?.update(.05, st.pos, env.tod);
-          const s = streamer.stats(), zs = s.zeroHitch;
-          settled = s.inFlight + s.queued + s.commitQueueLen + zs.signQueue + zs.pendingDisposals + zs.signFetching + (R.rooftops?.busy || 0) + sp.some(p => p.busy) ? 0 : settled + 1;
-          if (settled < 2) await new Promise(r => setTimeout(r, 50));
-        }
-        return settled;
-      };
       let settled = await settle();
       if (shotTrunk(x, z) || shotLot(x, z)) {
         // next to a trunk or on a stall: the nearest road within 60 m if it is clear (a lot), else rings of 2 m out to 30 m
