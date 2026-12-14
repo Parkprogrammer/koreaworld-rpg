@@ -164,6 +164,17 @@ export function rainWalk(paved) {
     if (actor) actor.sharedCanopy = null;
     actor = null; metres = cover = 0;
   }
+  // A neighbour can stay loaded while the player changes bodies. A rain
+  // greeting from the previous relationship must not follow the new one.
+  function changeBody(nearby) {
+    reset();
+    nextInvite = 0;
+    for (const a of nearby) {
+      if (!a.rainUntil || a.gm !== a.rainUntil) continue;
+      a.gl = '';
+      a.gw = a.gm = a.courtesyUntil = a.rainUntil = 0;
+    }
+  }
   // The hand and canopy use the same world-space anchor. Keep the shaft
   // vertical, with room over both heads as the walkers come together.
   function place(p) {
@@ -217,7 +228,7 @@ export function rainWalk(paved) {
       return 'invite';
     }
   }
-  return { step, pace, place, reset, get actor() { return actor; }, get cover() { return cover; } };
+  return { step, pace, place, reset, changeBody, get actor() { return actor; }, get cover() { return cover; } };
 }
 
 // A* 꼭짓점은 긴 직선 양끝에만 있을 수 있다. 진입 직전의 보도에서 대기하고,

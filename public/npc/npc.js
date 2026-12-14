@@ -614,7 +614,8 @@ export function createNpcManager(
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
   function changeBody() {
-    contact = null; offering = false; courtesy.reset(); umbrella.reset(); show(promptEl,0);
+    contact = null; offering = false; courtesy.reset(); umbrella.changeBody(active.concat(crowd));
+    show(promptEl,0); show(bub,0); bubU = ''; bubCd = 0;
     if (ride?.m) { ride = null; cls(tickerEl,'show',0); }
     closeDrawer();
     sel = null;

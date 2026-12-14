@@ -67,4 +67,16 @@ for (const change of ['reset','other','reload','pause']) {
   p.x = b.x;
   assert.ok(!walk(1.5,1.4,b).includes('together'));
 }
+{
+  const {a,pair,walk} = street();
+  walk(1);
+  Object.assign(a,{gm:3, rainUntil:3, courtesyUntil:3, gw:90, gl:'rain'});
+  const other = {gm:5, rainUntil:2, gl:'newer greeting'};
+  pair.changeBody([a,other]);
+  assert.equal(a.sharedCanopy,null);
+  assert.equal(a.gl,'');
+  assert.equal(a.gw,0);
+  assert.equal(other.gl,'newer greeting');
+  assert.deepEqual(walk(2.2),['invite']);
+}
 console.log('[PASS] Shared umbrella requires actual side-by-side motion, 15/30/60/120 Hz');
