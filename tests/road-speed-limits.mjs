@@ -28,7 +28,10 @@ const st = { pos: new THREE.Vector3(), mode: 'walk', yaw: 0, vy: 0, onGround: tr
 const T = createTrafficManager({ scene: new THREE.Scene(), manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
 await T.readySignals; T.update(1/30, st.pos, null, null);
 
-const { legalKmh, edgeLimits, LEGAL_KMH } = await import('../public/traffic-ext/regional.js');
+const { legalKmh, edgeLimits, LEGAL_KMH, edgeRadius, curveKmh } = await import('../public/traffic-ext/regional.js');
+{ const pts = []; for (let k = 0; k <= 30; k++) { const a = k * 5 / 50; pts.push(50 * Math.sin(a), 50 * (1 - Math.cos(a))); }
+  assert.ok(Math.abs(edgeRadius(pts) - 50) < 2 && Math.abs(curveKmh(50) - 35.6) < 0.5, 'a 50 m ramp curve: 36 km/h (5.04 sqrt(R))');
+  const e = [{ c: 1, w: 8, L: 150, mx: 0, mz: 0, pts }]; edgeLimits(e); assert.ok(Math.abs(e[0].vl * 3.6 - 35.5) < 1, 'the curve caps the open-road 60'); }
 assert.equal(legalKmh(0, 20, 0, true), 100, 'expressway');
 assert.equal(legalKmh(1, 16, 0, false), 80, 'four-lane national road in the open');
 assert.equal(legalKmh(1, 8, 0, false), 60, 'two-lane national road in the open');
