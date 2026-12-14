@@ -34,3 +34,5 @@ console.log('kimjang OK', { se, ch, gj, bs });
 // 시민 글: 김장 적기(on) 동안 kimjang 글
 { const fs = await import('node:fs'); const F = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')).sz;
   assert.ok(F.kimjang?.length >= 3, 'kimjang feed'); assert.match(fs.readFileSync('public/phone/feed.js', 'utf8'), /W\?\.kimjang\?\.\(now, [^)]+\)\?\.on && 'kimjang'/); }
+// 시장 흥정: 김장 적기엔 한 쌍 더(npc-places mkEve)
+{ const fs = await import('node:fs'); assert.match(fs.readFileSync('public/npc/npc-places.js', 'utf8'), /mkEve = lunarEve\(\+now\(\)\) \? 2 : globalThis\.__game\?\.weather\?\.kimjang\?\.\(\)\?\.on \? 1 : 0;/); }
