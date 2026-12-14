@@ -82,3 +82,20 @@ for (let i = 0; i < stone.length; i += 3) {
 assert.equal(footing.size,8);
 assert.equal(tower.coll.at(-1).pts.length,8);
 assert.ok(triangles <= 6368,'keep within the previous actual geometry cost');
+
+// Every side of both plinths darkens towards the ground, including both
+// triangles of each panel. Keep the gradient baked into the existing mesh.
+for (const bottom of [-8, -9]) {
+  let faces = 0;
+  for (let i = 0; i < stone.length; i += 9) {
+    const vertices = [i, i + 3, i + 6];
+    const foot = vertices.find(j => stone[j + 1] === bottom);
+    const rim = vertices.find(j => stone[j + 1] > 0);
+    if (foot == null || rim == null) continue;
+    const { col } = A.b.stone;
+    const ratio = col[foot] / col[rim];
+    assert.ok(ratio > .3 && ratio < .85, 'subtle baked gradient at ground contact');
+    faces++;
+  }
+  assert.equal(faces, 16);
+}
