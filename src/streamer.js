@@ -31,7 +31,7 @@ import { loadWorkerData } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
 
 import { treeSeason, seasonTint, cherryBloom, CHERRY_SHARE } from './season.js';
-import { windSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, snowLineTrees } from './tree-wind.js';
+import { windSync, iceSync, SWAY_GLSL, SWAY_U, SWAY_HEAD, waveLake, SNOW_V, SNOW_F, SNOW_U, BLOOM_V, BLOOM_F, snowLineTrees } from './tree-wind.js';
 const { min: Mn, floor: Mf, round: Mr, max: Mx, ceil: Mc, PI: MPI, sin: Ms, cos: Mco, abs: Ma, sqrt: Msq, atan2: Mat } = Math;
 const ASSET_BASE = (import.meta.env?.VITE_ASSET_BASE_URL || '').replace(/\/+$/, '');
 export const assetUrl = p => (!p || /^https?:\/\//i.test(p) ? p : ASSET_BASE ? ASSET_BASE + '/' + String(p).replace(/^\/+/, '') : String(p).replace(/^\/+/, ''));
@@ -212,7 +212,7 @@ export function makeLakeGeo(pk) {
 
 const mkLakeMat = () => new THREE.ShaderMaterial({
   uniforms: {
-    uTime: _px.uTime, uNight: _px.uNight, uSkyTint: _px.uSkyTint, uHC: { value: HAN_PAL }, uWave: SWAY_U.uWave, // 바람 따라 물결 (tree-wind.js waveK)
+    uTime: _px.uTime, uNight: _px.uNight, uSkyTint: _px.uSkyTint, uHC: { value: HAN_PAL }, uWave: SWAY_U.uWave, uIce: SWAY_U.uIce, // 바람 따라 물결 (tree-wind.js waveK), 겨울 호수 얼음(weather.lakeIce)
     uSunDir: { value: new THREE.Vector3(.3, .85, .4).normalize() },
     uSunCol: { value: new THREE.Color(0xfff5e4) },
     uFogCol: { value: new THREE.Color(0xc8ddf0) },
@@ -542,7 +542,7 @@ export const SG_U = { uSgT: { value: new THREE.Vector3(1, 1, 1) }, uSgA: { value
 // 높은 산 겨울 눈(uSnowL: 눈 덮인 해발 m, 세기): weather.snowLine(그날 평년 기온이 높이 따라 -4~-2도 아래인 해발, 추정)부터 150 m에 걸쳐 하얗게.
 //   지형 셰이더의 쌓인 눈(trSn, 평평한 곳만)과 같은 식에 max로 더함. 나무는 그대로(추정 단순화)
 export const SNOW_LINE_K = .85;
-export const snowLineSync = (y = globalThis.__game?.weather?.snowLine?.()) => { SG_U.uSnowL.value.set(Number.isFinite(y) ? y : 9999, Number.isFinite(y) && y < 3000 ? SNOW_LINE_K : 0); return SG_U.uSnowL.value; };
+export const snowLineSync = (y = globalThis.__game?.weather?.snowLine?.()) => { iceSync(globalThis.__game?.weather); SG_U.uSnowL.value.set(Number.isFinite(y) ? y : 9999, Number.isFinite(y) && y < 3000 ? SNOW_LINE_K : 0); return SG_U.uSnowL.value; };
 export const sgSync = (z = treeSeason()) => { const [t, a] = z.k === 'bare' ? [[1.25, 1.05, .68], .75] : z.k === 'autumn' ? [[1.35, 1, .55], .35 * z.a] : [[1, 1, 1], 0]; SG_U.uSgT.value.set(t[0], t[1], t[2]); SG_U.uSgA.value = a; return a; };
 sgSync();
 const SG_GLSL = '{float sgN=clamp((diffuseColor.g-max(diffuseColor.r,diffuseColor.b))/max(diffuseColor.g,1e-3)*4.,0.,1.);diffuseColor.rgb=mix(diffuseColor.rgb,vec3(dot(diffuseColor.rgb,vec3(.42,.42,.16)))*uSgT,sgN*uSgA);}\n';
