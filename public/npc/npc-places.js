@@ -272,11 +272,13 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       }
       // 배달 기사: 점심, 저녁, 밤 배달 시간(K.dlv)에 플레이어 근처 아파트, 주택 몇 곳(15분마다 바뀜) 앞 보도에 오토바이를 세우고
       // 헬멧과 배달 상자를 멘 기사가 건물 벽(현관)까지 뛰어갔다 돌아오기를 되풀이한다 (2점 경로, 달리기). 최대 K.dlMax명
-      if (inW(h, K.dlv) && !rain) { let nd = 0; const sl = floor(h * 4);
+      // 비 오는 날은 배달 주문이 늘어 기사가 더 자주, 더 많이(최대 1.5배) 보이고, 눈 오거나 길이 얼면 오토바이 배달을 멈추는 곳이 많아 없다 (배달 앱 비 오는 날 주문 증가, 폭설 때 배달 중단 공지 보도의 흔한 모습, 추정)
+      const dlStop = wx() === 'snow' || globalThis.__game?.weather?.icy === true, dlN = rain ? max(2, Math.round(K.dlN * .7)) : K.dlN, dlM = rain ? Math.ceil(K.dlMax * 1.5) : K.dlMax;
+      if (inW(h, K.dlv) && !dlStop) { let nd = 0; const sl = floor(h * 4);
         for (const b of bl(px, pz) || []) {
-          if (nd >= K.dlMax || b.k !== 1 && b.k !== 2 || b.bx !== undefined) continue;
+          if (nd >= dlM || b.k !== 1 && b.k !== 2 || b.bx !== undefined) continue;
           const cx = (b.x0 + b.x1) / 2, cz = (b.z0 + b.z1) / 2; if (hypot(cx - px, cz - pz) > K.dlR) continue;
-          const id = 'dl:' + (b.x0 | 0) + ',' + (b.z0 | 0), q = hs(id + sl); if (q % K.dlN) continue;
+          const id = 'dl:' + (b.x0 | 0) + ',' + (b.z0 | 0), q = hs(id + sl); if (q % dlN) continue;
           const g = gate(cx, cz, 45); if (!g) continue;
           const dx = max(b.x0, min(b.x1, g[0])), dz = max(b.z0, min(b.z1, g[1])), L = hypot(g[0] - dx, g[1] - dz); if (L < 4 || L > 30) continue;
           const ex = dx + (g[0] - dx) / L * .45, ez = dz + (g[1] - dz) / L * .45; nd++;

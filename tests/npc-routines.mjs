@@ -177,7 +177,10 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     const bl3 = Array.from({ length: 60 }, (_, i) => ({ x0: i * 30, x1: i * 30 + 12, z0: 0, z1: 12, k: 1 }));
     const pl3 = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: { getObjectByName: () => null, add() {}, remove() {} }, ar: AR, THREE, bl: () => bl3, ok: (x, z) => z < -3 || z > 15 });
     const dl = h => pl3.ex(60, 0, h, false, false).filter(x => x.i.startsWith('dl:'));
-    const d19 = dl(19); assert.ok(d19.length >= 1 && d19.length <= PL.k.dlMax && d19.every(x => x.pts?.length === 4 && x.ac === 'exercise_run' && (x.pts[3] < .1 || x.pts[3] > 11.9)) && !dl(15).length && !pl3.ex(60, 0, 19, true, false).some(x => x.i.startsWith('dl:')), 'delivery riders at dinner: ' + d19.length);
+    const d19 = dl(19); assert.ok(d19.length >= 1 && d19.length <= PL.k.dlMax && d19.every(x => x.pts?.length === 4 && x.ac === 'exercise_run' && (x.pts[3] < .1 || x.pts[3] > 11.9)) && !dl(15).length, 'delivery riders at dinner: ' + d19.length);
+    // 비 오는 날은 기사가 더 많다(최대 1.5배), 눈 오는 날, 빙판에는 없다
+    { const dr = pl3.ex(60, 0, 19, true, false).filter(x => x.i.startsWith('dl:')); assert.ok(dr.length >= d19.length && dr.length <= Math.ceil(PL.k.dlMax * 1.5), 'more riders in rain: ' + dr.length);
+      const W0 = globalThis.__game; globalThis.__game = { ...(W0 || {}), weather: { icy: true } }; assert.ok(!dl(19).length, 'no riders on ice'); globalThis.__game = W0; }
     // 커피 타임(평일 오전, 큰 상업 건물 앞)과 아파트 경비원
     const bl4 = Array.from({ length: 24 }, (_, i) => ({ x0: i * 40, x1: i * 40 + 34, z0: -40, z1: -6, top: 30, k: i & 1 ? 3 : 1 }));
     const pl4 = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, scene: { getObjectByName: () => null, add() {}, remove() {} }, ar: AR, THREE, bl: () => bl4, ok: (x, z) => z > -3 });
