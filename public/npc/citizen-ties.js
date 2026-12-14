@@ -33,3 +33,21 @@ export function introductionTie(a,b) {
   const tie = namedTie(a,b) || namedTie(b,a);
   return tie === 'c' ? 'colleague' : tie === 'f' ? 'friend' : 'nb';
 }
+
+// A short opportunity to check on the person you just bumped into. Both clocks
+// are simulation seconds. A streamed replacement must not inherit the button.
+export function canApologize(contact, a, p, now) {
+  return !!(a && p && contact && a.npc?.uuid === contact.id && a.bkT === contact.hit &&
+    now >= contact.hit && now - contact.hit < 7 && a.npc.age >= 19 &&
+    !a.hl && !a.sit && canStop(a) && sameLevel(a,p) &&
+    Math.hypot(a.x - p.x, a.z - p.z) <= 4.5);
+}
+
+// A bump isn't a way to make a friend. An apology can undo only this loss.
+// Remember it on this exact deed, never over a newer or protected memory.
+export function settleBump(contact, deed, affinity) {
+  const after = affinity === contact.after ? contact.before : affinity;
+  const record = deed?.[0] === 'b' && !deed[1] && deed[2] === contact.stamp
+    ? ['b', 'sorry', deed[2]] : null;
+  return { affinity:after, record };
+}
