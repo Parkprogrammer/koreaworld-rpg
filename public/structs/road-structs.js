@@ -215,6 +215,35 @@ function cheongdam(P,Y) {
   }
 }
 
+// Gangbyeonbuk-ro, NGII A2 via VWorld, Oct 2023. A2238C800394..397
+// fall by about 0.1 m across the 27 m span, 324..327 and 331..334
+// stay near 17.5 to 18 m at the split. The vertical datum differs from
+// the game. Estimate each joint from the adjacent through lanes and
+// retain the other endpoints, including the lower ramp under the loop.
+function bankGrade(P,Y) {
+  const a=P[0], b=P.at(-1);
+  const west=near(a,-3487.3,2912.8) && near(b,-3468.3,2930.6);
+  const split=near(a,-3468.3,2930.6);
+  const feeder=split && near(b,-3398.8,2983.9);
+  const north=near(a,-2201.3,4357.3) && near(b,-2173.4,4511);
+  if (!(west || feeder || split && near(b,-3415.8,3000.8) ||
+        north || near(a,-2173.4,4511) && near(b,-2163.6,4535.9))) return false;
+  const joint=west || split ? 18.63 : 15.85;
+  const start=west || north ? Y[0] : joint, end=west || north ? joint : Y.at(-1);
+  const d=[0];
+  for(let i=1;i<P.length;i++) d.push(d[i-1]+dir(P[i-1],P[i])[2]);
+  for(let i=0;i<P.length;i++) {
+    let t=d[i]/d.at(-1);
+    // Ease into the descent past the shared asphalt at the split.
+    if (feeder) {
+      const u=max(0,t-.24);
+      t=.1*t+.9*(u<.12 ? u*u/.24 : u-.06)/.70;
+    }
+    Y[i]=start+(end-start)*t;
+  }
+  return true;
+}
+
 // Mapo north, shared Gangbyeonbuk-ro split in c_-7_6. The four A2
 // through lanes at the crossing are 11.96 to 12.18 m above datum
 // (A2238C800131 to 134, NGII via VWorld). Keep the other joints fixed.
@@ -259,6 +288,7 @@ function southOverpass(P, Y, r) {
   if (han[15] && donghoGrade(P,Y,han[15])) return;
   if (sadangGrade(P, Y, r, ht, TB[5][0])) return;
   if (P[0][0]>-1080 && P[0][0]<-900 && P[0][1]>=5100 && P[0][1]<5230) ichonGrade(P,Y);
+  if (P[0][0]>-3490 && P[0][0]<-2170 && bankGrade(P,Y)) return;
   if (P[0][0]>-3320 && P[0][0]<-1980 && riverJoins(P,Y)) return;
   if (P[0][0]>7300 && P[0][0]<8200) return cheongdam(P,Y);
   const last=P.at(-1);

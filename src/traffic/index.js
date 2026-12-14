@@ -1554,6 +1554,17 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const hw = e.w * 0.5, ok = best && (bd < 3 || bd < 4.5 && best[1] - best[0] >= 5 || bd < 16 && best[1] - best[0] >= 6 && near2 < 0), r0 = ok ? best[1] + 0.25 : hw, l0 = ok ? 0.25 - best[0] : hw;
       R[k] = Mmin(r0, hw + 1 + Mmax(0, hw - l0)); Lf[k] = Mmin(l0, hw + 1 + Mmax(0, hw - r0));
     }
+    // 분리도로의 옆길이 양쪽 연석을 모두 가리면 한 표본만 좌우가 같은 상한에 걸린다.
+    // 앞뒤의 실제 바깥 연석이 일치할 때만 이어서 직진 차가 옆길로 틀지 않게 한다.
+    if (e.sep && e.w >= 16) for (let k = 1; k < N; k++) {
+      const cap = e.w * .5 + 1, p = R[k-1], q = R[k+1];
+      if (R[k] === cap && Lf[k] === cap && Mabs(p-q) <= .5 && Mmax(p,q) <= cap-1.5 &&
+          Mmin(Lf[k-1],Lf[k+1]) > cap) R[k] = (p+q) * .5;
+      // 반대 연석이 그대로인데 옆길에서만 한 차로 이상 튀고 다시 좁아지면
+      // 갈림길을 지나서부터 실제 넓어진 폭으로 차츰 옮긴다.
+      else if (k >= 2 && R[k] > cap && R[k]-p > 4 && R[k]-q >= 2 && q > p &&
+               Mabs(R[k-2]-p) <= .5 && Mabs(Lf[k]-Lf[k-1]) <= .5 && Mabs(Lf[k]-Lf[k+1]) <= .5) R[k] = p;
+    }
     // 오른쪽 연석 15m 표본 하나만 튀는 값(버스베이,횡단보도 섬 등으로 한 번만 잘못 잰 곳)은 앞뒤 값의 중간값으로 바꾼다.
     for (const A of [R]) for (let k = 1; k < N; k++) { const p = A[k - 1], q = A[k + 1], v = A[k]; if (Mabs(p - q) < 2 && Mabs(v - p) > 4 && Mabs(v - q) > 4) A[k] = (p + q) * 0.5; }
     // 일방로가 옆길과 붙어 지도 반폭을 넘다가 한 구간 만에 4m 이상
