@@ -174,11 +174,13 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       // 눈 오는 중이나 폭염, 한파 체감(stayIn): 거리 공연, 벤치 어르신 모임은 쉼. 눈 놀이 날(snowPlay: 눈 오거나 3 cm 넘게 쌓임): 운동장은 축구 대신 눈사람
       const aG = airGrade(), out = [], stayIn = wx() === 'snow' || harshTemp() || aG >= 3, sPlay = snowPlay(wx()), hT = harshTemp() || aG >= 2; /* 폭염, 한파 체감, 미세먼지에도 공연, 모임, 축구 쉼 */
       // 거리 공연: 저녁(주말은 오후부터), 비 오지 않을 때. 공연자는 손짓(wv), 관객은 반원으로 서서 보고 일부는 휴대폰으로 찍는다.
+      // 영하(체감 0도 아래)엔 평일 공연이 없고 주말만, 관객도 절반 (손이 얼어 연주가 어렵고 서서 볼 사람이 적음, 추정)
+      const bkCold = (globalThis.__game?.weather?.feelsC ?? 99) < 0, bkN = bkCold ? Math.ceil(K.buskN / 2) : K.buskN;
       if (!rain && !stayIn && inW(h, we ? K.buskWe : K.busk)) for (const [la, lo, yw] of P.bk) {
         const bx = toX(lo), bz = toZ(la); if (hypot(bx - px, bz - pz) > 160) continue;
-        const id = 'bk:' + la; out.push({ i: id, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
-        for (let k = 0; k < K.buskN; k++) {
-          const q = hs(id + k), a = yw + (k / (K.buskN - 1) - .5) * 2.3, r = 3.4 + (q % 9) * .12, x = bx + sin(a) * r, z = bz + cos(a) * r;
+        const id = 'bk:' + la; if (bkCold && !we) continue; out.push({ i: id, a: ar[2 + (hs(id) & 1)], x: bx, z: bz, y: yw, ac: 'social_chat', wv: 1e9 });
+        for (let k = 0; k < bkN; k++) {
+          const q = hs(id + k), a = yw + (k / (bkN - 1 || 1) - .5) * 2.3, r = 3.4 + (q % 9) * .12, x = bx + sin(a) * r, z = bz + cos(a) * r;
           out.push({ i: id + ':' + k, a: ar[[0, 1, 2, 3, 3, 2, 5, 7][q % 8]], x, z, y: atan2(bx - x, bz - z), ac: 'social_chat', ph: q % 3 === 0 });
         }
       }

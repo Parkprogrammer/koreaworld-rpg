@@ -143,6 +143,9 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   assert.ok(xs.some(x => x.i.startsWith('vd:') && x.ac === 'work_focus') && pl.ex(0, 0, 23, false).every(x => !x.i.startsWith('vd:')), 'vendors only in business hours');
   { const d0 = day; day = new Date('2027-09-15T12:00:00+09:00'); assert.ok(pl.ex(0, 0, 12, false).every(x => !x.i.startsWith('vd:')), 'no street vendors on Chuseok day');
     day = new Date('2027-09-14T12:00:00+09:00'); assert.ok(pl.ex(0, 0, 12, false).some(x => x.i.startsWith('vd:')), 'vendors on the eve'); day = d0; }
+  { const [la, lo] = PL.bk[0], bk = we => pl.ex(toX(lo), toZ(la), 19, false, we).filter(x => x.i.startsWith('bk:')).length, W0 = globalThis.__game, warm = bk(true);
+    globalThis.__game = { ...(W0 || {}), weather: { feelsC: -4 } }; const cWd = bk(false), cWe = bk(true); globalThis.__game = W0;
+    assert.ok(warm > 2 && cWd === 0 && cWe > 0 && cWe < warm, 'below freezing: weekend buskers only, smaller crowd: ' + warm + ' ' + cWd + ' ' + cWe); }
   const [bl, bo] = PL.bk[0], bks = pl.ex(toX(bo), toZ(bl), 19, false, false).filter(x => x.i.startsWith('bk:'));
   assert.ok(bks.length === PL.k.buskN + 1 && bks[0].wv > 0 && bks.some(x => x.ph) && !pl.ex(toX(bo), toZ(bl), 11, false, false).some(x => x.i.startsWith('bk:')) && pl.ex(toX(bo), toZ(bl), 15, false, true).some(x => x.i.startsWith('bk:')), 'Hongdae busker evenings, weekend afternoons');
   const src9 = fs.readFileSync('public/npc/npc.js', 'utf8'); assert.match(src9, /crash = \{ x: a\.x/); assert.match(src9, /a\.wv > 0 \? -3/);
