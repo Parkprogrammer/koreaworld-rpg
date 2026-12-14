@@ -123,7 +123,7 @@ export function create(X) {
         book[c.id] = {...book[c.id],bond:response.bond};
         if (response.affinity) pAff.set(c.id,cl((pAff.get(c.id) || 0)+response.affinity,0,1));
         saveMem(n);
-        if (response.received) dispatchEvent(new CustomEvent('koop:act', {detail:{fx:'jeong',u:n.uuid,n:n.displayName}}));
+        if (response.received) dispatchEvent(new CustomEvent('koop:act', {detail:{fx:'jeong',u:n.uuid,n:n.displayName,received:true}}));
       }
     }
     c.support = response?.support;

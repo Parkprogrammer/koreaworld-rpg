@@ -618,7 +618,12 @@ export function createNpcManager(
     else onToast?.(a.gl);
     return true;
   }
-  addEventListener('koop:act', e => { if (e.detail?.fx === 'jeong') { deed(e.detail.u, 'j'); } });
+  // Receiving comfort still helps the player. It does not make the friend
+  // remember the opposite, that the player listened to their troubles.
+  function rememberSupport({detail}) {
+    if (detail?.fx === 'jeong' && !detail.received) deed(detail.u,'j');
+  }
+  addEventListener('koop:act',rememberSupport);
   const seenKey = KEY + '.seen', seen = ldJ(seenKey, {});
   // 시민들이 기억하는 '나'는 지금 깃든 몸이다 (public/god/body.js). 몸이 바뀌면 호감, 대화, 함께한 기억, 낯익음을 그 몸의 것으로 다시 읽는다.
   //   새로 깃든 시민 몸이면 그 사람의 친구, 동료, 이웃이 처음부터 알아보고 반긴다 (body.js seedOf)
@@ -1325,7 +1330,7 @@ export function createNpcManager(
         if (hello?.quiet) {
           // Leave room to make amends. No friendly wave or free affinity.
           a.gw = simT + 3;
-        } else if (dl && (!dd[3] || (a.hs0 + (simT | 0)) % 2 === 0)) {
+        } else if (dl && !(hello && dd[0] === 'j') && (!dd[3] || (a.hs0 + (simT | 0)) % 2 === 0)) {
           if (!dd[3]) { dd[3] = 1; svJ(deedKey, deeds); } a.gm = simT + 5; a.gl = fmtTpl(dl[a.hs0 % dl.length], [dd[1]]);
           if (dd[0] === 'x' || dd[0] === 'w') { a.ang = simT + 5; pAff.set(u, max(0, af - .02)); }
           else if (dd[0] === 'b') { if (dd[1] === 'sorry') a.wv = 1.5; }
@@ -1645,7 +1650,7 @@ export function createNpcManager(
   function dispose() {
     shade?.dispose();
     busSeats?.reset();
-    disposed = true; ready = false; sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
+    disposed = true; ready = false; removeEventListener('koop:act',rememberSupport); sim?.dispose(); historyStore.dispose(); removeEventListener('koop:body',changeBody); nearAv?.dispose(); pl?.dispose(); setNav(0); closeDrawer(); removeEventListener('keydown', onKey, true);
     for (const s of batches) { scene.remove(s.m); s.m.dispose(); s.g.dispose(); s.m.customDepthMaterial?.dispose(); }
     batches.length = 0; slots.clear(); guMap.clear(); guC.length = subPts.length = hubPts.length = 0; scene.remove(ringMesh);
     [cMat, boneTex, ringGeo, ringMat].forEach(x => x?.dispose?.()); cMat = boneTex = uB.value = null;

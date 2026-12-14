@@ -61,7 +61,7 @@ try {
     if (bonds) {
       window.__game = { map:{} };
       window.helped = 0;
-      addEventListener('koop:act',e => { if (e.detail?.fx === 'jeong') window.helped++; });
+      addEventListener('koop:act',e => { if (e.detail?.fx === 'jeong' && e.detail.received) window.helped++; });
       actor.activity = 'park_leisure';
       S.active.push({...actor,npc:friend,x:2});
     }
