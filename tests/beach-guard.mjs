@@ -6,6 +6,6 @@ assert.deepEqual(BEACH_SEASON, { m: [7, 8], h: [9, 18] });
 assert.ok(beachGuard(7, 10)); assert.ok(beachGuard(8, 17.9)); assert.ok(!beachGuard(8, 18)); assert.ok(!beachGuard(7, 8.5)); assert.ok(!beachGuard(6, 12)); assert.ok(!beachGuard(12, 12));
 assert.notEqual(classifyWaterBody({ lat: 35.158, lon: 129.16 }), 'river'); assert.equal(classifyWaterBody({ lat: 37.52, lon: 127.0 }), 'river');
 const src = fs.readFileSync('public/swim/swim.js', 'utf8'), en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8'));
-assert.match(src, /if \(!w\.han && !seaTold\)/); assert.match(src, /W\.liveData\.waveM > 3/);
+assert.match(src, /if \(!w\.han && !seaTold\)/); assert.match(src, /W\.liveData\.waveM > 3/); assert.match(src, /W\?\.climOn && W\.liveData\?\.windSpeedMs >= 14/);
 for (const m of src.matchAll(/toast\?\.\('([^']+)'\)/g)) assert.ok(en[m[1]], m[1]);
 console.log('beach guard OK');
