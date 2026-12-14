@@ -48,10 +48,14 @@ const [la, lo] = [36.80, 127.17], X = (lo - O.lon) * O.kx, Z = (O.lat - la) * O.
 loaded.clear();
 for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) { const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw); loaded.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; })); }
 cc++; st.pos.set(X, 0, Z); T.onTeleport(st.pos);
-const S = {}, HV = new Set(['truck', 'container', 'mixer', 'dump', 'tow']); let hv = 0, hw = 0, tw = 0; const TW = new Set(['delivery', 'meal', 'moto']);
+const S = {}, HV = new Set(['truck', 'container', 'mixer', 'dump', 'tow']); let hv = 0, hw = 0, tw = 0; const KC = {}; const TW = new Set(['delivery', 'meal', 'moto']);
 for (let k = 0; k < 30 * 90; k++) { T.update(1 / 30, st.pos, null, null); ST.update(1 / 30); if (k % 60 === 0) await new Promise(r => setTimeout(r, 5));
-  if (k > 30 * 30 && k % 15 === 0) for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) { if (!a.edge.c && HV.has(a.kind)) hv = Math.max(hv, a.motion[1]); if (!a.edge.c && a.hw) hw = Math.max(hw, a.motion[1]); if (!a.edge.c && TW.has(a.kind)) tw++; const c = a.edge.c, s = (S[c] ||= { n: 0, v: 0, mx: 0 }); s.n++; s.v += a.motion[1]; s.mx = Math.max(s.mx, a.motion[1]); } }
+  if (k > 30 * 30 && k % 15 === 0) for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) { if (!a.edge.c && HV.has(a.kind)) hv = Math.max(hv, a.motion[1]); if (!a.edge.c && a.hw) hw = Math.max(hw, a.motion[1]); if (!a.edge.c && TW.has(a.kind)) tw++; if (!a.edge.c) KC[a.kind] = (KC[a.kind] || 0) + 1; const c = a.edge.c, s = (S[c] ||= { n: 0, v: 0, mx: 0 }); s.n++; s.v += a.motion[1]; s.mx = Math.max(s.mx, a.motion[1]); } }
 const km = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) km[e.c] = (km[e.c] || 0) + e.L / 1000;
+{ const L = {}, K = {}; for (const e of T.graph.edges) if (e && e.kr && !e.dead) L[e.c] = (L[e.c] || 0) + e.L / 1000; for (const a of T.agents) if (a.active && !a.off && a.edge?.kr) K[a.edge.c] = (K[a.edge.c] || 0) + 1;
+  const d = c => (K[c] || 0) / L[c], all = Object.values(KC).reduce((a, b) => a + b, 0), co = (KC.coach || 0) / all;
+  console.log(`[info] cars per km: expressway ${d(0).toFixed(2)}, c3 ${d(3).toFixed(2)}, c4 ${d(4).toFixed(2)} (was 0.87, 0.16, 0.37); coaches ${(co * 100).toFixed(0)} % of expressway traffic (was 34)`);
+  assert.ok(d(0) > 1.5 && d(0) > 5 * d(4) && co < 0.25, 'the expressway carries the most cars per km, coaches a smaller share'); }
 const c0 = S[0];
 assert.ok(c0 && c0.n > 300, 'cars on the expressway');
 const mean = c0.v / c0.n * 3.6, mx = c0.mx * 3.6;
@@ -60,7 +64,7 @@ assert.ok(mean > 70 && mx > 95 && mx <= LEGAL_KMH.hw * 1.15, 'expressway traffic
 let town50 = 0, open = 0; for (const e of T.graph.edges) if (e && e.kr && !e.dead && e.vl) { const k = Math.round(e.vl * 3.6); if (k === 50) town50 += e.L; else if (k < 100) open += e.L; }
 console.log(`[info] limits here: town 50 ${(town50 / 1000).toFixed(1)} km, open road 60/80 ${(open / 1000).toFixed(1)} km`);
 assert.ok(town50 > 5000, 'Cheonan streets keep 50');
-console.log('[PASS] 2. expressway cars drive at expressway speed');
+console.log('[PASS] 2. expressway cars drive at expressway speed, busier than the lanes around');
 console.log(`[info] fastest lorry ${(hv * 3.6).toFixed(1)} km/h, fastest coach ${(hw * 3.6).toFixed(1)} km/h`);
 assert.ok(hv * 3.6 <= 80.5 && hw * 3.6 <= 106, 'lorries 80 on the expressway, coaches not over 105');
 console.log('[PASS] 3. lorries keep 80, coaches about 100');
