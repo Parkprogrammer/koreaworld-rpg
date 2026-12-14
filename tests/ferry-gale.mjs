@@ -22,3 +22,8 @@ assert.equal(F.ferryHour({ clockH: () => undefined, hour: 26 }), 2);
 assert.equal(F.ferryHour(null, Date.UTC(2026, 11, 13, 15, 30)), .5, 'UTC 15:30 = KST 0:30');
 assert.match(readFileSync(new URL('../public/traffic-ext/ferries.js', import.meta.url), 'utf8'), /const hour = \(\) => ferryHour\(G\(\)\);/);
 console.log('ferry-gale OK');
+// 평년 날씨(climOn)의 센 바람(태풍)도 묶음, 평소 바람은 운항
+{ const { gale: g2 } = await import('../public/traffic-ext/ferries.js');
+  if (!g2({ climOn: true, mode: 'rain', liveData: { windSpeedMs: 15 } })) throw Error('climate typhoon wind holds the ferries');
+  if (g2({ climOn: true, mode: 'clear', liveData: { windSpeedMs: 4 } })) throw Error('climate calm sails');
+  console.log('ferry gale climate OK'); }

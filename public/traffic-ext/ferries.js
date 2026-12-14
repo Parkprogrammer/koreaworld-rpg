@@ -30,7 +30,8 @@ export const GALE_LAND = 11;
 export function ferryHour(g = globalThis.__game, now = Date.now()) { const c = +g?.clockH?.(); if (c >= 0) return c % 24; const h = +g?.hour; return h >= 0 ? h % 24 : (now / 36e5 + 9) % 24; }
 // 실황 바다 유의 파고(weather.liveData.waveM, Open-Meteo Marine)가 풍랑주의보 기준 3 m(WAVE_HOLD)를 넘어도 묶임
 export const WAVE_HOLD = 3;
-export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND || W.liveData?.waveM > WAVE_HOLD : W.mode === 'wind');
+// 평년 날씨(climOn)면 그 바람(app-ext/weather.js climWind: 태풍 때 15 m/s 넘게)으로 같은 문턱
+export const gale = (W = globalThis.__game?.weather) => !!W && (W.liveOn ? W.liveData?.windSpeedMs >= GALE_LAND || W.liveData?.waveM > WAVE_HOLD : W.climOn && W.liveData?.windSpeedMs >= GALE_LAND || W.mode === 'wind');
 // 짙은 안개: 항만 해상교통관제(VTS)는 시정거리 1 km 미만이면 선박 운항을 통제한다(연안항로 해무관측망 연구, 2023). 실황 가시거리
 // (liveData.visM, 육지 관측)가 FOG_VIS 아래거나 실황 안개(weather.foggy)면 출항하지 않음. 고른 날씨에는 안개가 없어 그대로
 export const FOG_VIS = 1000;
