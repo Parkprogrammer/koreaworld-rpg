@@ -15,7 +15,13 @@ export const EXC_AT = 28, TAPER = 30, WORK = 50, TAPER_OUT = 15, MERGE_AHEAD = 1
 export const MIN_EDGE = RUN_IN + TAPER + WORK + TAPER_OUT + RUN_OUT;
 const rh = (a, b) => { let h = Math.imul((a * 73856093) ^ (b * 19349663), 0x9e3779b1); h ^= h >>> 15; h = Math.imul(h, 0x85ebca6b); return ((h ^ (h >>> 13)) >>> 0) / 4294967296; };
 // a site has works today: SHARE of the sites (hashed from the position at 10 m, so it stays put)
-export const siteWorks = (x, z) => rh(Math.round(x / 10), Math.round(z / 10)) < SHARE;
+export const siteWorks = (x, z, share = SHARE) => rh(Math.round(x / 10), Math.round(z / 10)) < share;
+// winter: road digging is put off while the ground is frozen and the asphalt patch cannot be laid (road works standard specification: no
+// asphalt paving at 5 C or below; Seoul bans road excavation from December to February, urgent works aside). Here: while the normal daily
+// mean temperature at the player's place (weather.normalDays, stations blended by position and altitude) is under COLD_MEAN, only
+// WINTER_SHARE of the sites keep works (urgent ones). Seoul about late November to early March, Busan January, Jeju never. ESTIMATED
+export const COLD_MEAN = 5, WINTER_SHARE = 0.1;
+export const winterCut = (W = globalThis.__game?.weather, t = Date.now()) => { const d = W?.normalDays?.(t, 1)?.[0]; return !!d && (d.lo + d.hi) / 2 < COLD_MEAN; };
 export const workHours = h => h >= HOURS[0] && h < HOURS[1];
 // works go on only on working days, and not in rain or snow (asphalt is not laid in rain, road works standard specifications; digging
 // in the wet is put off): Sundays and public holidays off (freight.js restDay, Saturday works on), and with the weather mode rain or snow
@@ -273,9 +279,10 @@ export function createRoadworks({ THREE, scene }) {
       retry -= dt;
       if (on && sites?.length && (!(Math.hypot(x - px, z - pz) < 120) || retry < 0 && retry > -1e8)) {
         px = x; pz = z; retry = -1e9;
+        const share = winterCut() ? WINTER_SHARE : SHARE;
         for (const [sx, sz] of sites) {
           const k = Math.round(sx) + ',' + Math.round(sz);
-          if (zones.has(k) || Math.hypot(sx - x, sz - z) > NEAR || !siteWorks(sx, sz)) continue;
+          if (zones.has(k) || Math.hypot(sx - x, sz - z) > NEAR || !siteWorks(sx, sz, share)) continue;
           const be = siteEdge(sx, sz, ctx); if (!be) continue;
           const C = chainAt(be[0], be[1], ctx), sp = clearZone(C, ctx);
           stats.chains++;
