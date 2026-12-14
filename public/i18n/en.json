@@ -11625,5 +11625,7 @@
 "📅 이번 주 (평년 날씨 모형, 추정)": "📅 This week (climate-normal weather model, estimate)",
 "실황을 못 받는 동안 게임이 쓰는 평년 날씨 모형이 낼 날씨예요. 가까운 관측소 평년값에 날마다 흔들림을 더한 추정이라 실제 예보가 아니에요.": "This is the weather the game’s climate-normal model will produce while live data is unavailable. It is an estimate from nearby station normals with day-to-day variation, not a real forecast.",
 "🌧️ 오늘 {s}시쯤부터 {e}시쯤까지 비 (모형 추정)": "🌧️ Rain today from about {s}:00 to {e}:00 (model estimate)",
-"🌨️ 오늘 {s}시쯤부터 {e}시쯤까지 눈 (모형 추정)": "🌨️ Snow today from about {s}:00 to {e}:00 (model estimate)"
+"🌨️ 오늘 {s}시쯤부터 {e}시쯤까지 눈 (모형 추정)": "🌨️ Snow today from about {s}:00 to {e}:00 (model estimate)",
+"⛅ 구름많음": "⛅ Mostly cloudy",
+"☁️ 흐림": "☁️ Overcast"
 }
