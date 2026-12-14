@@ -44,7 +44,6 @@ const buildConsumers = {
   // 디지털 트윈 패널(번들 밖, public/twin): 출처 목록은 손으로, 검증표는 scripts/build-twin-validation.mjs 가 굽는다
   'twin/sources.json': ['public/twin/twin.js'],
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
-  'seoul-emergency.json': ['public/carjack/carjack.js'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'public/props-ext/lane-paint.js', 'scripts/match-osm-lanes.mjs'],
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
@@ -138,6 +137,8 @@ const consumers = {
   'seoul-community-props.json': ['src/props/rooftop-props.js'],
   'seoul-district-boundaries.json': ['src/seoul-boot.js'],
   'seoul-dongs.json': ['src/seoul-boot.js'],
+  // 서울 소방서, 119안전센터 응급 출동(src/traffic/index.js, 번들 밖 public/carjack/carjack.js 도 읽음)
+  'seoul-emergency.json': ['src/traffic/index.js'],
   'seoul-markets.json': ['public/news/news.js', 'src/props/rooftop-props.js'],
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
   'seoul-park-boundaries.json': ['src/props/park-props.js'],
