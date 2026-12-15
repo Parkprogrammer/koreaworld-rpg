@@ -46,3 +46,25 @@ console.log('[PASS] holy-days', { xm, su });
   } finally { globalThis.__game = old; }
   console.log('[PASS] holy-days regional temples');
 }
+// 지방: 교회 자리(church-lights scene.userData.churches) 120 m 안 일요일 예배 시간 1.3배, 성탄 전야 밤, 성탄절 낮 1.8배
+{
+  const { createRegionalCrowd, CHURCH_HOL, CHURCH_SUN_K, CHURCH_CAP } = await import('../public/npc/regional-crowd.js');
+  const toXZ = (la, lo) => [(lo - 127) * 88000, (36 - la) * 111000];
+  let ch = [[1000, 2000]];
+  const C = createRegionalCrowd({ markets: [], sido: () => null, churches: () => ch }, toXZ), N = createRegionalCrowd({ markets: [], sido: () => null }, toXZ);
+  const old = globalThis.__game;
+  try {
+    globalThis.__game = { holy: null, buddhaDay: false };
+    const sun = C.at(1050, 2000, 11, 24, 0), base = N.at(1050, 2000, 11, 24, 0), mon = C.at(1050, 2000, 11, 24, 1);
+    assert.ok(Math.abs(sun.f / base.f - CHURCH_SUN_K) < 1e-9 && sun.church, '일요일 예배'); assert.equal(mon.church, false);
+    assert.equal(sun.cap(40), base.cap(40) + CHURCH_CAP);
+    globalThis.__game = { holy: { k: 0, w: [19, 24] }, buddhaDay: false };
+    const eve = C.at(1050, 2000, 20, 24, 4), eveB = N.at(1050, 2000, 20, 24, 4);
+    assert.ok(Math.abs(eve.f / eveB.f - CHURCH_HOL) < 1e-9, '성탄 전야 목요일 밤');
+    assert.equal(C.at(1300, 2000, 20, 24, 4).church, false, '120 m 밖');
+    ch = []; assert.equal(C.at(1050, 2000, 20, 24, 4).church, false, '교회 자리 없으면 그대로');
+    globalThis.__game = undefined; const { holyNow } = await import('../public/npc/regional-crowd.js');
+    assert.deepEqual(holyNow(K('2026-12-24', 20)), { k: 0, w: [19, 24] });
+  } finally { globalThis.__game = old; }
+  console.log('[PASS] holy-days regional churches');
+}

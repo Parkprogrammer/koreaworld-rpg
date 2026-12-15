@@ -1695,7 +1695,7 @@ export function createNpcManager(
   const regCrowd = () => regC || (regP ||= Promise.all([import('./regional-crowd.js'), import('../journey/market-data.js')])
     .then(([m, d]) => {
       if (disposed) return;
-      regC = m.createRegionalCrowd(d.MARKET_DATA, (la, lo) => [toX(lo), toZ(la)]); lastKey = '';
+      regC = m.createRegionalCrowd({ ...d.MARKET_DATA, churches: () => scene.userData.churches }, (la, lo) => [toX(lo), toZ(la)]); /* 교회 자리: props/church-lights.js */ lastKey = '';
       // promenade lines for the beach walks; the chunk nets built before they came are built again (chunkNets cleared)
       // [BLDG-B] and the hill park trails (props/hill-walks.json, regional-crowd.js HILL_WALKS)
       // [BLDG-B] and the folk village lanes (props/village-walks.json: plain chains, regional-crowd.js VISIT_SITES floors)
