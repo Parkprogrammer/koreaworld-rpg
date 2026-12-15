@@ -9,7 +9,7 @@
       "glb": "models/heroes/shared-kr-police-station.glb",
       "manifest": "contributions/assets/shared-kr-police-station.json",
       "triangles": 9916,
-      "bytes": 379580,
+      "bytes": 379896,
       "drawCalls": 3,
       "baseHeight": 23.9
     },
@@ -19,7 +19,7 @@
       "glb": "models/heroes/shared-kr-fire-station.glb",
       "manifest": "contributions/assets/shared-kr-fire-station.json",
       "triangles": 6810,
-      "bytes": 261576,
+      "bytes": 261888,
       "drawCalls": 3,
       "baseHeight": 16.2
     }

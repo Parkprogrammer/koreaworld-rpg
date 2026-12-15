@@ -9,7 +9,7 @@
       "glb": "models/heroes/shared-kr-park-carousel.glb",
       "manifest": "contributions/assets/shared-kr-park-carousel.json",
       "triangles": 13040,
-      "bytes": 610408,
+      "bytes": 610732,
       "drawCalls": 3,
       "baseHeight": 7.11
     },
@@ -19,7 +19,7 @@
       "glb": "models/heroes/shared-kr-park-shot-drop.glb",
       "manifest": "contributions/assets/shared-kr-park-shot-drop.json",
       "triangles": 7446,
-      "bytes": 346500,
+      "bytes": 346820,
       "drawCalls": 3,
       "baseHeight": 52
     }

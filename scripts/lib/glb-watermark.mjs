@@ -643,7 +643,7 @@ function extractPointsAndTris(json, decodedMap) {
 
 // ---------- Layer 2 Watermark Embedding ----------
 
-function embedLayer2(json, origBin) {
+function embedLayer2(json, origBin, forceMask = null) {
   const hasMeshopt = Boolean(
     json.extensionsUsed?.includes('EXT_meshopt_compression') ||
     (json.bufferViews || []).some(bv => bv.extensions?.EXT_meshopt_compression)
@@ -819,7 +819,7 @@ function embedLayer2(json, origBin) {
     meshData.push({ mi, primInfos, classes: [...classMap.values()] });
   }
 
-  const geomMask = totalUniqueClasses >= 2000 ? 7 : 0;
+  const geomMask = forceMask !== null ? forceMask : (totalUniqueClasses >= 2000 ? 7 : 0);
   const modifiedBvSet = new Set();
   let totalMoved = 0;
 
@@ -921,9 +921,14 @@ function embedLayer2(json, origBin) {
             let leavingMax = 0;
             for (let k = 0; k < mlist.length; k++) {
               const oldVal = pr.raw[mlist[k] * 3 + shiftedAxis];
+              if (shiftedAxis === 1 && (oldVal === pr.rawMin[1] || oldVal === pr.rawMax[1]) && newAxisVal !== oldVal) {
+                ok = false;
+                break;
+              }
               if (oldVal === pr.rawMin[shiftedAxis] && newAxisVal !== oldVal) leavingMin++;
               if (oldVal === pr.rawMax[shiftedAxis] && newAxisVal !== oldVal) leavingMax++;
             }
+            if (!ok) break;
             if (leavingMin > 0 && pr.minCount[shiftedAxis] - leavingMin <= 0) { ok = false; break; }
             if (leavingMax > 0 && pr.maxCount[shiftedAxis] - leavingMax <= 0) { ok = false; break; }
           }
@@ -932,6 +937,11 @@ function embedLayer2(json, origBin) {
           // Guards 3, 4, 5, 6 on all incident triangles (preserving exact untouched axes per vertex).
           const newKeysPending = [];
           const newKeyAddedSet = new Set();
+
+          let clsOldY = null;
+          let clsNewY = null;
+          let incMinY = Infinity;
+          let incMaxY = -Infinity;
 
           for (const [pi, tset] of incByPrim) {
             const pr = md.primInfos[pi];
@@ -960,6 +970,21 @@ function embedLayer2(json, origBin) {
               const w0 = mset.has(i0) ? candWorldOf(i0) : null;
               const w1 = mset.has(i1) ? candWorldOf(i1) : null;
               const w2 = mset.has(i2) ? candWorldOf(i2) : null;
+
+              if (shiftedAxis === 1) {
+                // Guard 4b: never vertically tilt a flat horizontal roof/floor triangle.
+                if (ay === by0 && by0 === cy) { ok = false; break; }
+                if (ay < incMinY) incMinY = ay;
+                if (by0 < incMinY) incMinY = by0;
+                if (cy < incMinY) incMinY = cy;
+                if (ay > incMaxY) incMaxY = ay;
+                if (by0 > incMaxY) incMaxY = by0;
+                if (cy > incMaxY) incMaxY = cy;
+                if (clsOldY === null) {
+                  clsOldY = w0 ? ay : (w1 ? by0 : cy);
+                  clsNewY = w0 ? w0[1] : (w1 ? w1[1] : w2[1]);
+                }
+              }
 
               const nax = w0 ? w0[0] : ax, nay = w0 ? w0[1] : ay, naz = w0 ? w0[2] : az;
               const nbx = w1 ? w1[0] : bx0, nby = w1 ? w1[1] : by0, nbz = w1 ? w1[2] : bz0;
@@ -1005,6 +1030,11 @@ function embedLayer2(json, origBin) {
               }
             }
             if (!ok) break;
+          }
+
+          // Guard 4c: never push a local top/bottom wall edge outward beyond its incident Y envelope.
+          if (ok && shiftedAxis === 1 && clsOldY !== null && (clsNewY > incMaxY || clsNewY < incMinY)) {
+            ok = false;
           }
 
           if (ok) {
@@ -1119,7 +1149,19 @@ export function watermarkGlbBuffer(rawBuf, relPublicPath, { exemptLayer2 = null 
     };
   } else {
     mode = 'layer1+layer2';
-    layer2 = embedLayer2(json, bin);
+    const prevMask = json?.asset?.extras?.koopWatermark?.geomMask;
+    const origBinSnap = Buffer.from(bin);
+    const origJsonSnap = prevMask === 0 ? null : JSON.parse(JSON.stringify(json));
+    layer2 = embedLayer2(json, bin, prevMask === 0 ? 0 : null);
+    if (layer2.geomMask === 7 && layer2.zScore < 8.0) {
+      const fullJson = origJsonSnap || JSON.parse(JSON.stringify(json));
+      const full = embedLayer2(fullJson, Buffer.from(origBinSnap), 0);
+      if (full.zScore > layer2.zScore) {
+        if (fullJson.bufferViews) json.bufferViews = fullJson.bufferViews;
+        if (fullJson.buffers) json.buffers = fullJson.buffers;
+        layer2 = full;
+      }
+    }
   }
 
   const finalBin = layer2.newBin;
