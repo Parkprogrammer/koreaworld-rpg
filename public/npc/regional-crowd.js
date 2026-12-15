@@ -384,6 +384,9 @@ export function createRegionalCap(fetchBuf, onCells) {
 // Riders are citizens borrowed from the npc crowd: ones that boarded earlier, else crowd walkers out of view. Every borrowed citizen
 // gets its own place and walk back (queue refills, crowds do not drain) once it is out of view and 30 s have passed, or at once when the
 // npc manager drops it. Estimated behaviour (no ridership data).
+// For a new path starting at the citizen's current position, waypoint
+// zero is the origin. Target one first. Reaching a waypoint can trigger
+// a rest or a detour, which must not happen on the very first step out.
 // a borrowed citizen keeps its own state in a._rb (bus riders and metro flow); restoreRb puts it back exactly
 // (its walk chain too: a homeward walker, below, walks a way of its own)
 const saveRb = a => { a._rb ||= { x: a.x, z: a.z, y: a.y, pts: a.pts, vi: a.vi, d: a.d, wt: a.wt, yaw: a.yaw, ab: a.ab | 0, ch: a.ch, pCh: a.pCh, zone: a.zone, g: a._g }; };
@@ -662,7 +665,7 @@ function homeward(stats) {
         if (wi < 0) { stats.homeLate = (stats.homeLate || 0) + 1; continue; }
         if (!w || w.pts.length < 4) { stats.homeNo = (stats.homeNo || 0) + 1; continue; }
         const a = q.a; walkers.splice(wi, 1);
-        Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 0, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
+        Object.assign(a, { pts: [a.x, a.z, ...w.pts], vi: 1, d: 1, ch: null, pCh: null, _g: 0, _tv: -1 });
         L.push({ a, t: now, w, hk: q.hk, x0: a.x, z0: a.z, on: 0 }); stats.home = (stats.home || 0) + 1;
       }
       // homeMsMax: the longest search slice of a frame (one state can run over the budget)
@@ -677,7 +680,7 @@ function homeward(stats) {
         } else if (end && ctx.graph) {
           r.hk = Math.imul(r.hk + 1, 2654435761) >>> 0;
           const more = homeOn(ctx.graph(), r.w, r.hk, ctx.ok, ctx.lit);
-          if (more.length >= 4) Object.assign(a, { pts: [a.x, a.z, ...more], vi: 0, d: 1, _tv: -1 });
+          if (more.length >= 4) Object.assign(a, { pts: [a.x, a.z, ...more], vi: 1, d: 1, _tv: -1 });
         }
       }
     },
@@ -793,7 +796,7 @@ export function createBusRiders(opt = {}) {
       for (const r of c.alight) if (dw && !r.on && now >= r.at) {
         const a = r.a; r.on = true; c.na++; stats.alight++;
         api.onAlight?.(ag, a.npc);
-        Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 0, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
+        Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 1, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
         // 25 m along the pavement; some walk home instead (homeward above: the way from the pavement point 2.2 m out of the door)
         walkers.push({ a, t: now, end: [r.pts[4], r.pts[5]] });
         hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3]);
@@ -894,7 +897,7 @@ export function createMetroFlow(opt = {}) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;
           const pts = [x0, z0, x1, z1, x1 + fx * L, z1 + fz * L];
-          Object.assign(a, { x: x0, z: z0, y: null, pts, vi: 0, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, _rd: 4, yaw: m.yaw + Math.PI });
+          Object.assign(a, { x: x0, z: z0, y: null, pts, vi: 1, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, _rd: 4, yaw: m.yaw + Math.PI });
           // L m straight on; some walk home instead (homeward above: the way from the mouth, 3 m out, on the pavement)
           walkers.push({ a, t: now, end: [pts[4], pts[5]] });
           if (!opt.rate) hw.want(a, ctx, (Math.imul(stats.up + 1, 2246822519) ^ Math.imul(Math.round(m.mz * 4), 0x9e3779b1)) >>> 0, x1, z1);
@@ -1038,7 +1041,7 @@ export function createTerminalFlow() {
         saveRb(a);
         const x0 = b.dx === b.dx ? b.dx : b.x, z0 = b.dz === b.dz ? b.dz : b.z;
         const x1 = x0 + b.rx * 2.5, z1 = z0 + b.rz * 2.5, x2 = x1 - b.fx * 25, z2 = z1 - b.fz * 25;
-        Object.assign(a, { x: x0, z: z0, y: null, pts: [x0, z0, x1, z1, x2, z2], vi: 0, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, _rd: 8, yaw: Math.atan2(b.rx, b.rz) });
+        Object.assign(a, { x: x0, z: z0, y: null, pts: [x0, z0, x1, z1, x2, z2], vi: 1, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, _rd: 8, yaw: Math.atan2(b.rx, b.rz) });
         w.a = a; w.t = now; w.end = [x2, z2]; stats.alighted++;
         continue;
       }
@@ -1160,7 +1163,7 @@ export function createShelterWait(riders) {
         if (a._rd === 10 && now - a._wt0 > WAIT_LONG) {
           q.line.splice(i, 1); stats.gaveUp++;
           const sd = a._wh & 1 ? 1 : -1, x2 = a.x + q.ux * 25 * sd, z2 = a.z + q.uz * 25 * sd;
-          Object.assign(a, { pts: [a.x, a.z, x2, z2], vi: 0, d: 1, _tv: -1, st: 0, wt: 0, _rd: 13 });
+          Object.assign(a, { pts: [a.x, a.z, x2, z2], vi: 1, d: 1, _tv: -1, st: 0, wt: 0, _rd: 13 });
           walkers.push({ a, t: now, end: [x2, z2] });
         }
       }
