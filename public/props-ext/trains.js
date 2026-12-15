@@ -12,6 +12,7 @@
 //     도착은 arrivals(최근 32개)와 onArrive(e)로 알린다: e = { t 열차 시계 s, x, z 승강장 가운데, k 역 종류, kind, dwell s }.
 import { KTX_CORRIDORS, RAIL_STATIONS } from './rail-corridors.js';
 import { createCrossings } from './level-crossings.js';
+import { lifeWeekday } from '../lib/kr-holidays.js';
 
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, cos, atan2, floor, min, max, round, PI } = Math;
@@ -176,6 +177,17 @@ const curveV = t => {
 //   광역전철역(정거장 종류 0)이 있는 run은 metro 6(동해선 광역전철 15~30분 간격, 열차 모양은 무궁화로 대신).
 export const TRAINS_H = { hs: 6, ktx: 4.5, metro: 6, line: 2 };
 export const rateOf = r => (r.hs ? TRAINS_H.hs : r.ktx ? TRAINS_H.ktx : r.stops?.some(q => q.k === 0) ? TRAINS_H.metro : TRAINS_H.line) / 3600;
+// 광역전철 출퇴근 증편: 동해선 광역전철은 출퇴근 15분, 평시 25분 간격(경향신문 2021-12-28 개통 보도)이라 출퇴근 시간 열차가 평시의 25/15배.
+//   metro 6회/시를 하루 평균으로 두고, 평일 METRO_RUSH 시각(아침 7~9시, 저녁 18~20시)에는 METRO_PEAK배, 나머지와 쉬는 날은 METRO_OFF배
+//   (1.45 / 0.87 = 1.67, 운행 19시간 중 4시간이 러시라 평균 0.99). 시각은 게임 시계, 요일은 __game.weekday 또는 한국 달력(추정)
+export const METRO_PEAK = 1.45, METRO_OFF = 0.87, METRO_RUSH = [[7, 9], [18, 20]];
+export const isMetroRun = r => !r.hs && !r.ktx && !!r.stops?.some(q => q.k === 0);
+export function metroK(h, wd) {
+  if (!Number.isFinite(h)) return 1;
+  if (wd === 0 || wd === 6) return METRO_OFF;
+  return METRO_RUSH.some(([a, b]) => h >= a && h < b) ? METRO_PEAK : METRO_OFF;
+}
+const metroNow = () => { const g = globalThis.__game, h = +(g?.clockH?.() ?? g?.hour), wd = Number.isInteger(g?.weekday) ? g.weekday : lifeWeekday(); return metroK(h % 24, wd); };
 export function buildRuns(segs, minLen = 600) {
   const key = p => round(p[0] * 10) + ',' + round(p[1] * 10), E = new Map(), used = new Uint8Array(segs.length), runs = [];
   segs.forEach((s, i) => { if (s.length < 2) { used[i] = 1; return; } for (const end of [0, 1]) { const k = key(end ? s[s.length - 1] : s[0]); (E.get(k) || E.set(k, []).get(k)).push([i, end]); } });
@@ -243,10 +255,11 @@ export function createTrains({ THREE, scene }) {
     // 여객 차례였던 출발 자리는 비워 둠(null: 다음 출발 간격은 그대로)
     const g = globalThis.__game, h = g?.clockH?.() ?? g?.hour;
     const C = runs.filter(r => r.L >= 600 && !trains.some(t => t.r === r)); if (!C.length) return false;
-    let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + rateOf(r), 0), r = C[0];
-    for (const c of C) { w -= rateOf(c); if (w <= 0) { r = c; break; } }
+    const mk = metroNow(), rn = r => rateOf(r) * (isMetroRun(r) ? mk : 1);
+    let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + rn(r), 0), r = C[0];
+    for (const c of C) { w -= rn(c); if (w <= 0) { r = c; break; } }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], dir = hypot(a[0] - px, a[1] - pz) >= hypot(b[0] - px, b[1] - pz) ? 1 : -1;
-    const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : rateOf(r) * 3600 === TRAINS_H.metro ? (u < .6 ? 'emu' : u < .85 ? 'mugunghwa' : 'freight') : u < .55 ? 'mugunghwa' : 'freight', sp = SPEC[kind];
+    const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : isMetroRun(r) ? (u < .6 ? 'emu' : u < .85 ? 'mugunghwa' : 'freight') : u < .55 ? 'mugunghwa' : 'freight', sp = SPEC[kind];
     if (kind !== 'freight' && !passengerOpen(h)) return null;
     let off = 0; const cars = sp.cars.map((c, i) => { const part = c < 0 ? ~c : c, L = LEN[part], o = off + L / 2; off += L + GAP; return { part, flip: c < 0, L, o, col: part === 4 ? BOX[floor(H(nSp, i + 11) * BOX.length)] : null }; });
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
@@ -260,7 +273,7 @@ export function createTrains({ THREE, scene }) {
     now += dt;
     if (Number.isFinite(px)) {
       trains = trains.filter(t => { const h = at(t.r, t.dir > 0 ? t.u : t.r.L - t.u); return t.u - t.len < t.r.L && hypot(h[0] - px, h[2] - pz) < 3000; });
-      if (trains.length < 3 && now >= nextT && runs.length) { const R = runs.reduce((t, r) => t + (r.L >= 600 ? rateOf(r) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
+      if (trains.length < 3 && now >= nextT && runs.length) { const mk = metroNow(), R = runs.reduce((t, r) => t + (r.L >= 600 ? rateOf(r) * (isMetroRun(r) ? mk : 1) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
     }
     uNight.value = { night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0;
     let n = 0;
