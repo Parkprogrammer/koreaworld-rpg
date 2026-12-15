@@ -1454,12 +1454,13 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     tLoaded.set(k, { key: k, tx, tz, mesh, lakeMesh, fast: isFastT, wu: 0 }); setOvMask(tx, tz, true); krMod?.setTileMasked(tx, tz, true); return true;
   }
 
+  let spikeSeq = 0;
   function flushCommits(budget = 1.8) {
     const fast = budget > 0 && isFast(), canS = (budget <= 0 || (lSpd <= 28 && lAlt <= 160)) && signQ.size > 0, canD = !fast && pDets > 0;
     if (!cmtQ.length && !canS && !canD && !pDisp.length) { P[0] = lCmt = 0; return 0; }
-    // Only the flight trace requests thread timestamps. Mark outside the timed work.
-    const trace = spLbl && budget > 0;
-    if (trace) performance.mark(spLbl + '/start');
+    // Match marks to the same invocation even when Chrome rounds their timestamps.
+    const trace = spLbl && budget > 0 && spLbl + ':' + ++spikeSeq;
+    if (trace) performance.mark(trace + '/start');
     const t0 = performance.now(); let cmt = 0, sw = false, sa = false, nearC = false, fB = 0, preparing = false;
     // Reserve the rest of a fast frame for the last slice, scene swap, road index and eviction.
     const deadline = budget > 0 ? t0 + budget * (fast ? .10 : .65) : Infinity;
@@ -1503,8 +1504,8 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     const el = performance.now() - t0; P[0] = +el.toFixed(2);
     if (trace) {
-      performance.mark(spLbl + '/end');
-      if (el > budget) performance.measure(spLbl, { start: t0, end: t0 + el });
+      performance.mark(trace + '/end');
+      if (el > budget) performance.measure(trace, { start: t0, end: t0 + el });
     }
     lCmt = cmt;
     if (budget > 0 && budget < 50 && (cmt || sw || preparing)) {
