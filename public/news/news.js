@@ -7,7 +7,7 @@
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
 import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae, summerPeak } from '../lib/kr-holidays.js';
-import { aqGrade } from '../lib/air-grade.js';
+import { aqGrade, pollenLevel } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { treePeak, bloomAt } from '../lib/tree-season.js';
@@ -281,6 +281,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     // 첫눈: 실황 눈이 이 겨울(7월부터 이듬해 6월) 그 시도에서 처음 온 날은 '첫눈' 글 (sv.fs에 시도마다 날짜를 적음). 많은 눈(wxSnowL)은 그대로
     // 첫 영하: 다른 날씨 글이 없는 아침(5~10시), 실황 기온이 이 겨울 그 시도에서 처음 0도 아래로 내려간 날 (sv.fs에 'ice:' 붙여 적음)
     if (!k && (live ? c != null && c < 0 : W?.climOn && L.tempC < 0) && h >= 5 && h < 10 && T.wxFirstIce) { /* 평년 날씨면 모형 기온으로(글은 wxFirstIceG) */ const sk = 'ice:' + (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirstIce'; }
+    if (!k && T.wxPollen && (live || W?.climOn) && h >= 10 && h < 17 && pollenLevel(K.m, L?.tempC, L?.windSpeedMs, /^(rain|snow)$/.test(mode))?.g === 3) k = pollenLevel(K.m, 20, 2).tree ? 'wxPollen' : 'wxPollenW'; /* 꽃가루 매우 높음(lib/air-grade.js, 기상청 꽃가루농도위험지수 철과 조건, 추정) */
     if (k === 'wxHeat' && T.wxRail && RC && RC(W, h) >= 55) k = 'wxRail'; /* 한낮 레일 55도(기온 + 햇볕 몫, props-ext/trains.js railC): 고속선 KTX 서행 */
     if (k === 'wxSnow' && (live || W?.climOn) && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirst'; }
     wx.gen = wxGen(wx, k);

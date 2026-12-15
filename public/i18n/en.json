@@ -12167,5 +12167,9 @@
 "한낮 햇볕을 받은 레일이 55도를 넘을 만큼 덥습니다(평년 날씨 모형의 추정). 코레일 기준으로 고속선 KTX는 시속 230 km 아래로, 레일이 60도를 넘으면 70 km 아래로 달려 도착이 늦어질 수 있습니다.": "It is hot enough for rails in the midday sun to pass 55 degrees (an estimate from the climate weather model). Under Korail rules KTX trains on the high-speed lines run below 230 km/h, and below 70 km/h once the rails pass 60 degrees, so arrivals may be late.",
 "꽃가루(추정)": "Pollen (estimate)",
 "참나무, 소나무 철": "oak and pine season",
-"잡초류 철": "weed season"
+"잡초류 철": "weed season",
+"꽃가루 매우 높음, {s}": "Very high pollen, {s}",
+"참나무, 소나무 꽃가루가 많이 날릴 만한 날씨입니다(따뜻하고 바람이 약함, 기상청 꽃가루농도위험지수의 철과 조건으로 본 추정). 알레르기가 있으면 마스크를 쓰고, 창문은 한낮을 피해 여세요.": "The weather is right for a lot of oak and pine pollen (warm with light wind; an estimate from the season and conditions of the KMA pollen risk index). If you have allergies, wear a mask and air the room outside midday.",
+"잡초 꽃가루 매우 높음, {s}": "Very high weed pollen, {s}",
+"돼지풀, 환삼덩굴 같은 잡초 꽃가루가 많이 날릴 만한 날씨입니다(기상청 꽃가루농도위험지수의 철과 조건으로 본 추정). 알레르기가 있으면 바깥에서 마스크를 쓰세요.": "The weather is right for a lot of weed pollen such as ragweed and Japanese hop (an estimate from the season and conditions of the KMA pollen risk index). If you have allergies, wear a mask outdoors."
 }
