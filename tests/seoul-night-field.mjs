@@ -21,9 +21,14 @@ for (const [x,z] of [[-104,-800], [4382,7610]]) {
   assert.ok(sample(Math.floor((x+20992)/40), Math.floor((z+19968)/40), 0) > 130);
 }
 const sh = JSON.parse(read('public/data/streamer-shaders.json'));
-assert.match(sh.misc.gl[1], /20992\.,19968\.\)\)\/40960\./);
-assert.match(sh.misc.gl[1], /texture2D\(tSeoulNight,vec2\(st.x,1\.-st.y\)\)/);
-assert.match(sh.misc.gl[1], /S\(240\.,830\.,range\)\*\(1\.-wM\)/);
+assert.match(sh.terrain[1], /20992\.,19968\.\)\)\/40960\./);
+assert.match(sh.terrain[1], /texture2D\(tSeoulNight,vec2\(st.x,1\.-st.y\)\)/);
+assert.match(sh.terrain[1], /S\(240\.,830\.,range\)\*\(1\.-wM\)/);
+// The terrain reflects light from the city. Only the shoreline adds emission
+// after the water mask, including when the night texture is loaded.
+const terrain = sh.terrain[1];
+assert.ok(terrain.indexOf('wM=S(') >= 0 && terrain.indexOf('wM=S(') < terrain.indexOf('reflectedLight.indirectDiffuse+=lit*min(tL*6.,vec3(1.5))*k*(1.-gM);'));
+assert.equal(sh.misc.gl[1], 'totalEmissiveRadiance*=1.-wM*.94;totalEmissiveRadiance+=wFo;');
 assert.match(sh.hlod[2], /uWindowRates\.z/);
 assert.match(sh.hlod[2], /smoothstep\(vec2\(1\.1\),vec2\(2\.7\),hFw\)/);
 const streamer = read('src/streamer.js').toString();
