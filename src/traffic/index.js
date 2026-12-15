@@ -1,7 +1,7 @@
 // 서울시 버스 노선,배차 기반 AI 시내버스 + 도로 그래프 기반 AI 차량 및 신호등 연동
 import roundabouts from './roundabouts.json' with { type: 'json' };
 import { busDisplay } from './bus-display.js';
-import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors } from './bus-call.js';
+import { BOARD_RADIUS, WAVE_RADIUS, canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from './bus-call.js';
 import * as THREE from '../three-ns.js';
 import { InstancedBufferAttribute } from 'three';
 import { finishCar } from '../fleet/exterior.js';
@@ -2246,6 +2246,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const ag = ridingAgent, m = ag.motion; ridingAgent = null; ag.kro = null;
       const gx = m[4] - m[8] * 2.5, gz = m[6] + m[7] * 2.5;
       st.pos.set(gx, ag.edge?.ys ? m[5] : surfY(ag.edge, gx, gz, m[5], m[7], m[8]), gz); st.vy = 0; st.onGround = true;
+      if (!forceOff) frameBusExit(st, ag, globalThis.__game?.busStops?.stops);
       onRideChange?.(false); if (!forceOff) onToast?.(fmt(T.alight, { no: shNo(ag) }));
       return false;
     }
@@ -3334,6 +3335,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       }
       return { simTime, totalSignals: lights.length, realSignalsLoaded, activeHeads: activeHeadCount, glbSignalReady, heads };
     },
+    get cityBuses() { return cityBuses; },
     // seq, i, e, s, loop: the regional route order (planRegionalBuses), the bus's place in it, its edge and distance along it, where the route
     // goes on after its last edge (journey/bus-ride-core.js lists the next stops from these; null seq off regional routes)
     get busTrip() { return ridingAgent ? busTrip : null; },
