@@ -147,6 +147,9 @@ const sv = served.sort((a, b) => Math.hypot(a.s.x - X, a.s.z - Z) - Math.hypot(b
 }
 const roadD = (x, z) => { let best = 1e9; for (const e of E) { if (!e.kr || e.dead || Math.abs(e.mx - x) > 300 || Math.abs(e.mz - z) > 300) continue; const P = e.pts; for (let j = 0; j + 3 < P.length; j += 2) { const ax = P[j], az = P[j + 1], dx = P[j + 2] - ax, dz = P[j + 3] - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)); best = Math.min(best, Math.hypot(ax + dx * t - x, az + dz * t - z) - e.w / 2); } } return best; };
 const W = npc.shelterWait; assert.ok(W, 'shelter wait flow loaded');
+const fleet = T.agents.filter(a => a.isBus && !a.c0);
+assert.equal(T.cityBuses.length, fleet.length);
+assert.ok(fleet.every((a,i) => a === T.cityBuses[i]), 'the bus list uses the actual traffic slots');
 const calls = [], seen = new Map(), held = new Map();
 let inRoad = 0, waitSeen = 0, tSim = 0;
 const ran = new Set(), reach = new Set();
@@ -176,6 +179,35 @@ assert.ok(S3.calls >= 2 && S3.boarded >= 2, `waiters board calling buses (${S3.b
 assert.ok(over.every(v => v < WAIT_HOLDBUS + 1.5), `a bus holds at most ${WAIT_HOLDBUS} s (${over.map(v => v.toFixed(1))})`);
 assert.ok([...reach].filter(k => ran.has(k)).length >= Math.min(reach.size, 12) * 0.6, `most estimated routes in reach run a bus (${[...reach].filter(k => ran.has(k)).length} of ${reach.size} within 450 m)`);
 console.log(`[PASS] 3. ${[...reach].filter(k => ran.has(k)).length} of the ${reach.size} routes within 450 m ran a bus; ${calls.length} bus calls, doors by the shelter; up to ${S3.maxWait} waiting; ${S3.boarded} boarded from the shelter on ${S3.calls} calls, ${R3.board} passers-by, ${R3.alight} off`);
+// Follow one passenger with the real roster. Only the vehicle motion is
+// controlled: cross the streaming radius, change weather, stop, walk off.
+{
+  const actor = npc.crowd.find(a => a._cid && a.npc?.uuid && !a.ab && !a.st && !a._rd);
+  assert.ok(actor, 'a local walker is available for the next journey');
+  const id = actor.npc.uuid, slot = actor._cid;
+  const bus = {slot:2,active:true,isBus:true,len:11,spawnN:1,doorAt:1,_dw:10,
+    edge:{kr:true,id:7},motion:[0,0,0,0,actor.x,0,actor.z,0,1]};
+  const check = () => {
+    assert.ok(npc.crowd.includes(actor) && actor._cid === slot, 'same walker across roster changes');
+    assert.equal([...npc.active, ...npc.crowd].filter(a => a.npc?.uuid === id).length, 1);
+  };
+  globalThis.__game.traffic = {agents:[bus], graph:T.graph};
+  npc.rcFlows.ride.board(bus, actor, tSim);
+  st.pos.x += 320;
+  bus.motion[4] = st.pos.x; bus.motion[6] = st.pos.z;
+  npc.update(1 / 30, st.pos, env.tod, 'rain');
+  check();
+  assert.ok(actor.ab && actor._rd === 3, 'rider stays aboard away from the boarding tile');
+  globalThis.__game.hour = 19;
+  bus.doorAt++; bus.motion[2] = 10;
+  for (let i = 0; i < 45; i++) npc.update(1 / 30, st.pos, env.tod, 'rain');
+  assert.ok(!actor.ab && actor._rd === 2, 'rider steps off at the next rear door');
+  assert.ok(Math.hypot(actor.x - st.pos.x, actor.z - st.pos.z) < 4);
+  npc.update(1 / 30, st.pos, env.tod, 'clear');
+  check();
+  globalThis.__game.traffic = T;
+  console.log('[PASS] 4. One rider survives the weather change, tile change and rear door');
+}
 BS.dispose();
 console.log('=== KOREA BUS SHELTERS TESTS PASSED ===');
 process.exit(0);

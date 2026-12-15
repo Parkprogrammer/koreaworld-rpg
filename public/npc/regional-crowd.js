@@ -693,6 +693,29 @@ export function createBusRiders(opt = {}) {
   const calls = new Map(), pool = [], walkers = [];
   const stats = { calls: 0, board: 0, alight: 0, perCall: [] }, hw = homeward(stats);
   const save = saveRb, restore = restoreRb;
+  // A shelter queue and a pavement queue feed the same vehicle. The
+  // waiting area must not recycle a seated rider into its next queue.
+  function board(bus, a, now) {
+    save(a); a.ab = 1; a._rd = 3;
+    pool.push({ a, t:now, bus, spawn:bus.spawnN });
+  }
+  function nearby(bus, spawn, px, pz, agents) {
+    return bus?.active && bus.spawnN === spawn && !bus.off && !bus.respawn &&
+      Math.hypot(bus.motion[4] - px, bus.motion[6] - pz) < RIDE_NEAR && agents.includes(bus);
+  }
+  // Called only on a roster refresh. The boarding pavement may be
+  // several tiles behind us. Keep the actual rider until the rear door,
+  // then use the walker's own position, including the evening walk home.
+  function travelers(px, pz, agents, keep) {
+    for (const p of pool) if (nearby(p.bus, p.spawn, px, pz, agents)) keep(p.a);
+    for (const [bus,c] of calls) {
+      if (bus.doorAt !== c.door || !nearby(bus, c.spawn, px, pz, agents)) continue;
+      for (const r of c.alight) if (!r.on) keep(r.a);
+    }
+    for (const list of [walkers, hw.L]) for (const {a} of list) {
+      if (Math.hypot(a.x - px, a.z - pz) < RIDE_NEAR) keep(a);
+    }
+  }
   // Only a completed boarding can turn into a later alighting. Vehicles
   // reuse slots, and people finishing a walk also use the recovery pool.
   function takePassenger(ag) {
@@ -775,7 +798,7 @@ export function createBusRiders(opt = {}) {
         hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3]);
       }
       for (const a of c.board) if (a._rd === 1 && a.ab) {
-        a._rd = 3; c.nb++; stats.board++; pool.push({ a, t: now, bus:ag, spawn:c.spawn });
+        board(ag,a,now); c.nb++; stats.board++;
         api.onBoard?.(ag, a.npc);
       }
       if (!dw) close(ag,c,now,live);
@@ -789,12 +812,11 @@ export function createBusRiders(opt = {}) {
     for (let i = pool.length - 1; i >= 0; i--) {
       const p = pool[i], r = p.a._rb, bus = p.bus;
       if (now - p.t <= 30) continue;
-      if (bus?.active && bus.spawnN === p.spawn && !bus.off && !bus.respawn &&
-          Math.hypot(bus.motion[4] - ctx.px, bus.motion[6] - ctx.pz) < RIDE_NEAR && agents.includes(bus)) continue;
+      if (nearby(bus,p.spawn,ctx.px,ctx.pz,agents)) continue;
       if (!r || ctx.unseen(r.x, r.z)) { restore(p.a); pool.splice(i, 1); }
     }
   }
-  const api = { frame, stats, env: null, get pending() { return calls.size; }, get pool() { return pool.length; }, get walking() { return walkers.length; }, get homing() { return hw.L.length + hw.Q.length; }, get homers() { return hw.L; } };
+  const api = { frame, board, travelers, stats, env: null, get pending() { return calls.size; }, get pool() { return pool.length; }, get walking() { return walkers.length; }, get homing() { return hw.L.length + hw.Q.length; }, get homers() { return hw.L; } };
   return api;
 }
 
@@ -1043,17 +1065,27 @@ export function createTerminalFlow() {
 export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOOR = 16, WAIT_LONG = 240, WAIT_HOLD = 60, WAIT_HOLDBUS = 8;
 // ev: 행사 인파 배율(evCrowd, 경기 끝나고 가까운 정류장에 줄이 길어짐, 추정), 줄은 여전히 WAIT_MAX까지
 export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
-export function createShelterWait() {
+export function createShelterWait(riders) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
   const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   const hash = (x, z) => (Math.imul(Math.round(x * 2), 0x9e3779b1) ^ Math.imul(Math.round(z * 2), 0x85ebca6b)) >>> 0;
   let tick = 0;
-  function release(q, ctx) { for (const a of q.line) restoreRb(a); q.line.length = 0; void ctx; }
+  function release(a) { a._bus = null; restoreRb(a); }
+  function close(ag, c) {
+    if (c.q) {
+      for (const a of c.q.line) if (a._rd === 11 && a._bus === ag) {
+        a._rd = 10; a._bus = null; a.ab = 0;
+      }
+      stats.perCall.push([c.n, c.w, c.d, c.s, c.dw]);
+      if (stats.perCall.length > 200) stats.perCall.shift();
+    }
+    calls.delete(ag);
+  }
   function frame(dt, now, h, shelters, agents, crowd, ctx) {
     const live = roster(crowd, ctx);
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
-    for (const q of S.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { restoreRb(q.line[i]); q.line.splice(i, 1); }
+    for (const q of S.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { release(q.line[i]); q.line.splice(i, 1); }
     // the shelters in reach, once a second; one out of reach gives its people back once nobody sees it (or it is far)
     if ((tick -= dt) <= 0) {
       tick = 1;
@@ -1067,7 +1099,7 @@ export function createShelterWait() {
         const slots = base.map(([u, v]) => { for (const dv of [0, 0.5, -0.5]) { const x = s.x + ux * u + nx * (v + dv), z = s.z + uz * u + nz * (v + dv); if (!ctx.ok || ctx.ok(x, z)) return [x, z]; } return [s.x + ux * u + nx * v, s.z + uz * u + nz * v]; });
         S.set(k, { x: s.x, z: s.z, ux, uz, nx, nz, hk, slots, line: [], t: 2 + hk % 4, yaw: Math.atan2(-nx, -nz) });
       }
-      for (const [k, q] of S) if (!keep.has(k) && (ctx.unseen(q.x, q.z) || Math.hypot(q.x - ctx.px, q.z - ctx.pz) > 260)) { release(q, ctx); S.delete(k); }
+      for (const [k, q] of S) if (!keep.has(k) && (ctx.unseen(q.x, q.z) || Math.hypot(q.x - ctx.px, q.z - ctx.pz) > 260)) { for (const a of q.line) release(a); q.line.length = 0; S.delete(k); }
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
@@ -1084,20 +1116,22 @@ export function createShelterWait() {
       }
       stats.maxWait = Math.max(stats.maxWait, q.line.length);
     }
+    // Close the old door before assigning anyone to a replacement bus.
+    for (const [ag,c] of calls) if (!ag.active || ag.off || ag.respawn || ag.spawnN !== c.spawn || ag.doorAt !== c.at || !agents?.includes(ag)) close(ag,c);
     // a regional bus standing at a shelter takes on its riders through the front door
     for (const ag of agents || []) {
-      const m = ag.motion, dw = ag.isBus && ag.active && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
+      const m = ag.motion, dw = ag.isBus && ag.active && !ag.off && !ag.respawn && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
       let c = calls.get(ag);
-      if (dw && !c) {
+      if (!dw) { if (c) close(ag,c); continue; }
+      if (!c) {
         const fx = m[7], fz = m[8], rx = -fz, rz = fx, door = [m[4] + fx * ag.len * 0.36 + rx * 1.95, m[6] + fz * ag.len * 0.36 + rz * 1.95];
         let q = null, qd = WAIT_DOOR;
         for (const s of S.values()) { const d = Math.hypot(s.x - door[0], s.z - door[1]); if (d < qd) { qd = d; q = s; } }
-        c = { q, door, yaw: Math.atan2(-rx, -rz), t: 0.6, n: 0, s: 0, h: 0, w: q ? q.line.length : 0, d: Math.round(qd), dw: Math.round(m[2]) };
+        c = { q, door, spawn:ag.spawnN, at:ag.doorAt, yaw: Math.atan2(-rx, -rz), t: 0.6, n: 0, s: 0, h: 0, w: q ? q.line.length : 0, d: Math.round(qd), dw: Math.round(m[2]) };
         calls.set(ag, c); if (q) stats.calls++;
       }
-      if (!c) continue;
       const q = c.q;
-      if (dw && q) {
+      if (q) {
         if ((c.t -= dt) <= 0 && m[2] > 2) {
           const a = q.line.find(v => v._rd === 10 && ((v._wh + (ag.slot | 0) * 7) >>> 0) % 3 !== 0);
           if (a) { c.t = 1.1; c.s++; a._rd = 11; a._bus = ag; a.st = { x: c.door[0], z: c.door[1], y: a.y, yaw: c.yaw, s: 1, h: 1 }; a.wt = 20; }
@@ -1107,17 +1141,14 @@ export function createShelterWait() {
           const a = q.line[i];
           if (a._rd !== 11 || a._bus !== ag) continue;
           if (!a.ab) { walking++; continue; }
-          q.line.splice(i, 1); a._rd = 12; a._bus = null; c.n++; stats.boarded++;
-          pool.push({ a, t: now });
+          q.line.splice(i, 1); a._bus = null; c.n++; stats.boarded++;
+          if (riders) riders.board(ag,a,now);
+          else { a._rd = 12; pool.push({ a, t: now }); }
           api.onBoard?.(ag, a.npc);
         }
         // the driver waits for someone walking up to the door, up to WAIT_HOLDBUS s (motion m[2] = stop time left, m[3] = no new stop
         // until it runs out, kept past m[2] so the bus does not call again where it stands)
         if (walking && m[2] < 1.5 && c.h < WAIT_HOLDBUS) { c.h += 1.5 - m[2]; m[2] = 1.5; m[3] = Math.max(m[3], m[2] + 4); }
-      }
-      if (!dw) {
-        if (q) { for (const a of q.line) if (a._rd === 11 && a._bus === ag) { a._rd = 10; a._bus = null; } stats.perCall.push([c.n, c.w, c.d, c.s, c.dw]); if (stats.perCall.length > 200) stats.perCall.shift(); }
-        calls.delete(ag);
       }
     }
     // everyone waiting stands in a spot under the shelter; a long wait ends in a walk off along the pavement
@@ -1137,6 +1168,6 @@ export function createShelterWait() {
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 30) { a.ab = 1; walkers.splice(i, 1); pool.push({ a, t: now }); } }
     for (let i = pool.length - 1; i >= 0; i--) { const p = pool[i], r = p.a._rb; if (now - p.t > WAIT_HOLD && (!r || ctx.unseen(r.x, r.z))) { restoreRb(p.a); pool.splice(i, 1); } }
   }
-  const api = { frame, stats, get waiting() { return [...S.values()].map(q => q.line.length); }, get pool() { return pool.length; }, get walking() { return walkers.length + [...S.values()].reduce((n, q) => n + q.line.length, 0); }, get spots() { return [...S.values()]; } };
+  const api = { frame, stats, get pending() { return calls.size; }, get waiting() { return [...S.values()].map(q => q.line.length); }, get pool() { return pool.length; }, get walking() { return walkers.length + [...S.values()].reduce((n, q) => n + q.line.length, 0); }, get spots() { return [...S.values()]; } };
   return api;
 }
