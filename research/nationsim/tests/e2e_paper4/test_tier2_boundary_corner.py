@@ -25,6 +25,7 @@ import ast
 import inspect
 import math
 import re
+import subprocess
 import unittest
 from typing import Any
 
@@ -35,6 +36,7 @@ from nationsim.tests.e2e_paper4.helpers import (
     BANNED_TRAFFIC_LIGHT_HEX,
     BREATHLESS_SUPERLATIVE_PATTERNS,
     EXP_SCRIPT_PATH,
+    FIGURES_DIR,
     FIG_SCRIPT_PATH,
     MAIN_BLG_PATH,
     MAIN_LOG_PATH,
@@ -1124,6 +1126,7 @@ class TestTier2AntiFabricationVisualAndJSONHygiene(unittest.TestCase):
                 method_name = node.func.attr
                 if method_name in plot_methods:
                     data_args: list[ast.AST] = []
+                    kw_names = {kw.arg for kw in node.keywords if kw.arg is not None}
                     if method_name == "imshow":
                         data_args.extend(node.args[0:1])
                     elif len(node.args) >= 2:
@@ -1137,7 +1140,8 @@ class TestTier2AntiFabricationVisualAndJSONHygiene(unittest.TestCase):
                         else:
                             data_args.extend(node.args[1:3])
                     elif len(node.args) == 1:
-                        data_args.extend(node.args[0:1])
+                        if not (kw_names & {"y", "height", "width"}):
+                            data_args.extend(node.args[0:1])
                     for kw in node.keywords:
                         if kw.arg in ("y", "height", "width", "yerr", "xerr", "X"):
                             data_args.append(kw.value)
@@ -1388,14 +1392,13 @@ class TestTier2AntiFabricationVisualAndJSONHygiene(unittest.TestCase):
                 if bbox_node is not None:
                     matched_yellow = False
                     for bbox_entries in _extract_dict_candidates(bbox_node, d_env):
-                        fc_vals = {
-                            c.strip().lower()
-                            for c in _resolve_strs(
-                                bbox_entries.get("facecolor") or bbox_entries.get("fc"),
-                                s_env,
-                                d_env,
-                            )
-                        }
+                        fc_vals: set[str] = set()
+                        for fc_key in ("facecolor", "fc"):
+                            if fc_key in bbox_entries:
+                                fc_vals.update(
+                                    c.strip().lower()
+                                    for c in _resolve_strs(bbox_entries.get(fc_key), s_env, d_env)
+                                )
                         if yellow_hex in fc_vals:
                             violations.append(getattr(sub, "lineno", 0))
                             matched_yellow = True
@@ -1403,10 +1406,13 @@ class TestTier2AntiFabricationVisualAndJSONHygiene(unittest.TestCase):
                     if matched_yellow:
                         continue
                 # Case 2: direct facecolor/fc=#FFEE5B and color/c/textcolor=white in same call
-                fc_vals = {
-                    c.strip().lower()
-                    for c in _resolve_strs(kw_map.get("facecolor") or kw_map.get("fc"), s_env, d_env)
-                }
+                fc_vals = set()
+                for fc_key in ("facecolor", "fc"):
+                    if fc_key in kw_map:
+                        fc_vals.update(
+                            c.strip().lower()
+                            for c in _resolve_strs(kw_map.get(fc_key), s_env, d_env)
+                        )
                 if yellow_hex in fc_vals:
                     violations.append(getattr(sub, "lineno", 0))
 
@@ -1627,6 +1633,49 @@ class TestTier2AntiFabricationVisualAndJSONHygiene(unittest.TestCase):
                 hits.extend(scan_u00b7_in_file(p))
         if hits:
             fail_contract(self, "HYGIENE", "F16", f"Forbidden U+00B7 found in benchmark/figure files: {hits[:8]}")
+
+    @e2e_meta(2, ("F13", "F15"))
+    def test_t2_f13_figure_legend_privacy_and_strata_consistency(self) -> None:
+        fig4_pdf = FIGURES_DIR / "fig4_multivariate_w2_and_phase_atlas.pdf"
+        fig2_pdf = FIGURES_DIR / "fig2_rdp_cadence_and_granularity.pdf"
+        if not fig4_pdf.exists() or not fig2_pdf.exists():
+            fail_contract(self, "MISSING", "F13", f"Missing figure PDFs: {fig2_pdf}, {fig4_pdf}")
+        data, fin_errs = load_json_strict_finite(RESULTS_JSON_PATH)
+        self.assertEqual(fin_errs, [], f"[HYGIENE][F13] Non-finite JSON constants: {fin_errs[:4]}")
+        act = data.get("metadata", {}).get("active_strata", {})
+        if not all(k in act for k in ("L1", "L2", "L3")):
+            fail_contract(self, "SCHEMA", "F13", f"metadata.active_strata missing L1/L2/L3: {act}")
+
+        def _pdf_text(p):
+            proc = subprocess.run(["pdftotext", str(p), "-"], capture_output=True, text=True, check=True)
+            return proc.stdout
+
+        txt4 = _pdf_text(fig4_pdf)
+        if "Naive (DP)" in txt4:
+            fail_contract(
+                self, "FABRICATION", "F13",
+                "fig4_multivariate_w2_and_phase_atlas.pdf mislabels non-DP naive reference as 'Naive (DP)'",
+            )
+        if "Naive (No DP)" not in txt4:
+            fail_contract(
+                self, "CONTRACT", "F13",
+                "fig4_multivariate_w2_and_phase_atlas.pdf must label non-DP naive reference as 'Naive (No DP)'",
+            )
+
+        txt2 = _pdf_text(fig2_pdf)
+        for forbidden_nom in ("Fixed L2 (80)", "Fixed L3 (320)"):
+            if forbidden_nom in txt2:
+                fail_contract(
+                    self, "CONSISTENCY", "F13",
+                    f"fig2_rdp_cadence_and_granularity.pdf uses nominal label {forbidden_nom!r} conflicting with Table 2 active strata {act}",
+                )
+        for lvl in ("L1", "L2", "L3"):
+            expected_lbl = f"Fixed {lvl} ({act[lvl]})"
+            if expected_lbl not in txt2:
+                fail_contract(
+                    self, "CONSISTENCY", "F13",
+                    f"fig2_rdp_cadence_and_granularity.pdf missing active strata legend label {expected_lbl!r}",
+                )
 
 
 class TestTier2ManuscriptBibTeXAndHygieneBoundary(unittest.TestCase):
