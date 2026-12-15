@@ -134,7 +134,7 @@ export function spouseOf(n, fam = familyOf(n)) {
   const age = +n.age || 35, p = DUAL.find(d => age < d[0])[1], me = earns(n);
   /* 내가 일하지 않으면 배우자는 거의 일한다(외벌이 가구의 벌이), 내가 일하면 맞벌이 확률 */
   const work = me ? (h32('dual' + (n.uuid || n.name || age)) % 1000) / 1000 < p : true;
-  return { work, net: work ? netPay(PAY.find(q => age < q[0])[1] * 1e4 * (me ? 0.8 : 1), undefined, age) : 0 };
+  return { work, net: work ? netPay(PAY.find(q => age < q[0])[1] * wageK(detectRegion(placeOf(n)).id) * 1e4 * (me ? 0.8 : 1), undefined, age) : 0 }; /* 같은 시도 임금 비 */
 }
 /** 이 몸이 생활비를 대는 몫 (추정): 혼자면 다, 부모와 사는 젊은 사람은 조금,
  *  배우자가 있으면 두 사람 벌이의 비율로 (외벌이면 버는 사람이 거의 다, 벌지 않는 쪽은 용돈만큼) */

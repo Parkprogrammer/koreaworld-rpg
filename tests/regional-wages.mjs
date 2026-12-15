@@ -23,4 +23,8 @@ assert.equal(payOf({ age: 70, occupation: '은퇴', district: '마포구' }), 12
 assert.equal(payOf({ age: 30, occupation: '회사원', district: '마포구', sim: { wageMan: 300 } }), 300);
 // 4. 한 달 돈 흐름에 들어감
 assert.ok(monthOf({ uuid: 'w1', age: 42, occupation: '회사원', district: '마포구', household_type: '1인 가구' }, Date.UTC(2026, 4, 10, 3)).gross > monthOf({ uuid: 'w1', age: 42, occupation: '회사원', district: '제주시', household_type: '1인 가구' }, Date.UTC(2026, 4, 10, 3)).gross, 'gross');
+// 5. 배우자 벌이도 같은 시도 비
+const { spouseOf } = await import('../public/god/body.js');
+const sp = d => spouseOf({ uuid: 'w2', age: 42, occupation: '주부', district: d, household_type: '부부' }, [{ k: 'sp' }]);
+assert.ok(sp('마포구').net > sp('제주시').net, 'spouse pay by region ' + sp('마포구').net + ' ' + sp('제주시').net);
 console.log('[PASS] regional-wages');
