@@ -13,6 +13,8 @@ let pollenLevel = null, aqGrade = null, uvGrade = null, rainSoon = null, daySwin
 let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; sunTerm = m.solarTerm; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
 let KP = null; import(/* @vite-ignore */ U('lib/kpass.js')).then(m => { KP = m; }, () => {});
+// 최근 결제 내역(lib/spend-log.js): 지갑 앱에 보이고, 폰 앱 결제도 적음
+let SL = null; import(/* @vite-ignore */ U('lib/spend-log.js')).then(m => { SL = m; }, () => {});
 // 안전안내문자(lib/safety-alerts.js): 실황이 폭염, 한파, 대설, 초미세먼지 기준을 넘으면 그 시도 이름으로 하루 한 번씩
 let SA = null; import(/* @vite-ignore */ U('lib/safety-alerts.js')).then(m => { SA = m; }, () => {});
 // 깃든 몸의 다음 월급날(lib/kr-holidays.js daysToPay)과 이번 달 실수령(god/body.js monthOf, 모형 추정)
@@ -145,7 +147,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const pay = (w, what) => {
     const q = data.q; if (!q) { toast(T.noWallet); quests(); return false; }
     if (!q.addWon(-w)) { toast(f('poor', { w: what, f: won(w), b: won(q.state.won) })); return false; }
-    return true;
+    SL?.logSpend('📱', what, w); return true;
   };
   // 폰 지하철 앱으로 낸 요금도 K-패스 이달 기록에 (city-interact kpRide와 같은 저장, 같은 규칙). 달이 바뀐 첫 승차면 지난달 환급
   const kpRec = w => {
@@ -664,6 +666,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return `<div class=card>${m(T.bal)}<div style="font-size:30px;font-weight:800;letter-spacing:-.03em">${won(Q.state.won)}</div>${m(f('lv', { l: 1 + F(sqrt(s.xp / 80)), x: s.xp.toLocaleString() }))}${mo?.gross ? m(f('payNext', { d: HD.daysToPay(), v: won(R(mo.net / 1e4) * 1e4) })) : ''}</div>`
         + card(T.rec, arr(T.gu, s.visitedDistricts + ' / 25') + arr(T.photos, s.photosTaken) + arr(T.jobN, Object.values(s.jobsDone).reduce((a, b) => a + b, 0) + T.times))
         + (() => { const k = KP && ldJ('seoulworld-rpg.kpass.v1', null), npc = typeof G.npc === 'function' ? G.npc() : G.npc; if (!k || k.m !== KP.monthKey()) return ''; const c = KP.kpassCat(+npc?.life?.n?.age, k), r = KP.kpassRefund(k, c); return card(T.kpT, arr(T.kpN, k.trips.length + T.times) + arr(T.kpW, won(k.won)) + arr(T.kpR, c ? won(r.won) : T.kpNo) + m(T.kpNote)); })()
+        + (() => { const L = SL?.recentSpend(8) || []; return L.length ? card(T.spendT, L.map(([t, i, n, w]) => arr(esc(i + ' ' + (globalThis.__i18n?.tr?.(n) ?? n)), '-' + won(w) + ' ' + m(((d, k) => d.slice(0, 10) === k ? d.slice(11, 16) : +d.slice(5, 7) + '/' + +d.slice(8, 10))(new Date(t + 9 * 36e5).toISOString(), new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)))) /* 오늘이면 시각, 아니면 월/일(한국 시각) */).join('')) : ''; })()
         + btn(T.questOpen, shut(() => G.quests.toggle(true)), 'k') + note(f('fares', { s: won(tr?.sub ?? FA.sub), b: won(tr?.bus ?? FA.bus), k: won(FA.bike), t: won(tr?.taxiBase ?? FA.taxi) }));
     }],
     smap: [() => {

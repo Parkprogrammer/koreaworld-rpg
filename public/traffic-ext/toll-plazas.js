@@ -3,6 +3,7 @@
 //   6차로 할증, 민자 고속도로, 개방식 요금소 고정 요금은 따지지 않음, 단순화), 100원 단위. 들어온 기록은 TOLL.ttl ms 뒤 지움(추정).
 //   지갑(__game.ensureQuests() addWon)에서 빼고 모자라면 알림에 미납(나중에 고지서, 단순화)
 import { lunarPhase, isRestDay } from '../lib/kr-holidays.js';
+import { logSpend } from '../lib/spend-log.js';
 // 설, 추석 연휴(kr-holidays lunarPhase 1, 2: 연휴 사흘과 대체공휴일)에 나가면 통행료 면제(유료도로법 시행령, 해마다 명절 연휴 면제). 요일 고정 점검에선 아님
 export const tollFree = (t = Date.now()) => lunarPhase(t) > 0;
 export const TOLL = { base: 900, perKm: 44.3, detour: 1.2, minM: 500, ttl: 3 * 3600e3, msg: { in: '🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요', out: '🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원', short: ' (지갑이 모자라 미납, 나중에 고지서)', free: '🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제', exempt: '🛣️ {n} 요금소: 약 {km} km, 통행료 면제 차량', cw: ' (출퇴근 할인 {p} %)' } };
@@ -96,7 +97,7 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
     if (cw > vd) tollStats.cw=(tollStats.cw||0)+1;
     tollStats.paid++; tollStats.won+=w;
     const msg=tr(TOLL.msg.out).replace('{n}',nm).replace('{km}',Math.round(km)).replace('{w}',w.toLocaleString())+(cw>vd?tr(TOLL.msg.cw).replace('{p}',Math.round(cw*100)):'');
-    Promise.resolve().then(()=>G?.ensureQuests?.()).then(q=>{const ok=q?.addWon&&(q.stats?.().won??0)>=w&&q.addWon(-w)!==false;G?.toast?.(msg+(q?.addWon&&!ok?tr(TOLL.msg.short):''));},()=>G?.toast?.(msg));
+    Promise.resolve().then(()=>G?.ensureQuests?.()).then(q=>{const ok=q?.addWon&&(q.stats?.().won??0)>=w&&q.addWon(-w)!==false;if(ok)logSpend('🛣️',nm,w);G?.toast?.(msg+(q?.addWon&&!ok?tr(TOLL.msg.short):''));},()=>G?.toast?.(msg));
   }
   function update(active, x, z, time) {
     // 플레이어 차가 요금소를 지남(near는 지난 갱신의 1.2 km 안 요금소)

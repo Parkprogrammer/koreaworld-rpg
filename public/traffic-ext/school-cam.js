@@ -5,10 +5,11 @@
 //   어느 길에 있는지는 길 첫 점 해시로 고정(추정 배치).
 //   과태료(승용, 도로교통법 시행령 별표 6): 보호구역 오전 8시~오후 8시는 초과 20 km/h 이하 7만, 40 이하 10만, 60 이하 13만, 넘으면 16만 원,
 //   그 밖의 시간은 일반 도로 값 4만, 7만, 10만, 13만 원. 지갑(__game.ensureQuests() addWon)에서 빼고 모자라면 알림만(고지서는 단순화)
+import { logSpend } from '../lib/spend-log.js';
 export const SCAM = { lim: 30, tol: 11, share: .68, day: [8, 20], every: .25, again: 120, sz: [[20, 70000], [40, 100000], [60, 130000], [Infinity, 160000]], gen: [[20, 40000], [40, 70000], [60, 100000], [Infinity, 130000]] };
 // 긴급자동차(구급차, 소방차, 순찰차)는 속도 제한 특례(도로교통법 30조)라 찍혀도 과태료 없음(단순화: 늘 출동 중으로 봄)
 export const SCAM_EXEMPT = new Set(['ambulance', 'firetruck', 'police_ev']);
-export const SCAM_MSG = { day: '📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 과태료 {w}원', night: '📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 밤이라 일반 도로 과태료 {w}원', short: ' (지갑이 모자라 나중에 내요)' };
+export const SCAM_MSG = { day: '📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 과태료 {w}원', night: '📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 밤이라 일반 도로 과태료 {w}원', short: ' (지갑이 모자라 나중에 내요)', spend: '어린이보호구역 과태료' };
 const fnv = (a, b) => { let h = 2166136261; for (const v of [a, b]) { h = Math.imul(h ^ (Math.round(v * 10) | 0), 16777619); } h ^= h >>> 13; h = Math.imul(h, 0x5bd1e995); return ((h ^ h >>> 15) >>> 0) / 4294967296; };
 /** 그 보호구역 길에 카메라가 있는지(길 첫 점으로 고정) */
 export const camOn = e => !!e?.pts && fnv(e.pts[0], e.pts[1]) < SCAM.share;
@@ -47,6 +48,7 @@ export function createSchoolCam() {
       const msg = tr(day ? SCAM_MSG.day : SCAM_MSG.night).replace('{v}', kmh).replace('{w}', w.toLocaleString());
       Promise.resolve().then(() => globalThis.__game?.ensureQuests?.()).then(q => {
         const bal = q?.stats?.().won ?? 0, ok = q?.addWon && bal >= w && q.addWon(-w) !== false;
+        if (ok) logSpend('📸', SCAM_MSG.spend, w);
         ctx.toast?.(msg + (q?.addWon && !ok ? tr(SCAM_MSG.short) : ''));
       }, () => ctx.toast?.(msg));
     },
