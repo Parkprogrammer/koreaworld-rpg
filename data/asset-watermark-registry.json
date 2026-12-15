@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1659,
-  "layer2Assets": 1554,
+  "totalAssets": 1661,
+  "layer2Assets": 1556,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -7144,6 +7144,95 @@
       "tris": 5688
     },
     {
+      "path": "models/heroes/cheongnyangni-station.glb",
+      "watermarkId": "models/heroes/cheongnyangni-station.glb",
+      "sha256": "3f6f54bb70f92532e9a48db46fad7792333b435bd0ceb2a1dc4f1046528fbf28",
+      "bytes": 181876,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2080,
+      "matchedBits": 1931,
+      "matchRate": 0.928365,
+      "zScore": 39.0729,
+      "tris": 12896,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018413131694774492,
+            0.0018413131694774492,
+            0.0018413131694774492
+          ],
+          "t": [
+            -69.06937456130981,
+            25.366999054327607,
+            -27.004070281982422
+          ]
+        },
+        {
+          "s": [
+            0.0018376608765419595,
+            0.0018376608765419595,
+            0.0018376608765419595
+          ],
+          "t": [
+            -69.33705520629883,
+            23.650000382214785,
+            -27.14542007446289
+          ]
+        },
+        {
+          "s": [
+            0.0018429634070255994,
+            0.0018429634070255994,
+            0.0018429634070255994
+          ],
+          "t": [
+            -69.11112642288208,
+            25.401999052613974,
+            -27.058143615722656
+          ]
+        },
+        {
+          "s": [
+            0.0018384556099897513,
+            0.0018384556099897513,
+            0.0018384556099897513
+          ],
+          "t": [
+            -69.36064767837524,
+            25.375000476837158,
+            -27.16331672668457
+          ]
+        },
+        {
+          "s": [
+            0.0015347520472762037,
+            0.0015347520472762037,
+            0.0015347520472762037
+          ],
+          "t": [
+            -63.784021854400635,
+            25.334999442100525,
+            -38.31825590133667
+          ]
+        },
+        {
+          "s": [
+            0.0002675199980163435,
+            0.0002675199980163435,
+            0.0002675199980163435
+          ],
+          "t": [
+            -97.29556655883789,
+            21.48378849029541,
+            -12.728690505027771
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/cheongsong-daejeonsa-pagoda.glb",
       "watermarkId": "models/heroes/cheongsong-daejeonsa-pagoda.glb",
       "sha256": "8e6b150e2d2b6c53cfbf3c8552ae00bc6b9090430a1988c62d8c2ee2f4cc9a0c",
@@ -7442,17 +7531,17 @@
     {
       "path": "models/heroes/coex-street.glb",
       "watermarkId": "models/heroes/coex-street.glb",
-      "sha256": "2a2d5e5b18d9be1c1eeb909ba6317b1fd06867eca555eddc24fd2bb54a1724c7",
-      "bytes": 433936,
+      "sha256": "791534a22352f40a5b1746345ea305b3c3585b3e9a0467c85c1e847103da2852",
+      "bytes": 38352,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 310,
-      "matchedBits": 247,
-      "matchRate": 0.796774,
-      "zScore": 10.4505,
-      "tris": 3415,
+      "geomBits": 328,
+      "matchedBits": 265,
+      "matchRate": 0.807927,
+      "zScore": 11.1536,
+      "tris": 3866,
       "quantTransforms": [
         {
           "s": [
@@ -7980,17 +8069,17 @@
     {
       "path": "models/heroes/ddp-street.glb",
       "watermarkId": "models/heroes/ddp-street.glb",
-      "sha256": "18f996e49191cafd0939142e34bfa29a2e1f60c4f9a6bcff4c6938e520c000f5",
-      "bytes": 440380,
+      "sha256": "7c7669dc6aaddd024b5e31d8866e542abcfabe4523da483ed9629ec00ab014aa",
+      "bytes": 53664,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 455,
-      "matchedBits": 409,
-      "matchRate": 0.898901,
-      "zScore": 17.0177,
-      "tris": 5315,
+      "geomBits": 635,
+      "matchedBits": 583,
+      "matchRate": 0.91811,
+      "zScore": 21.0721,
+      "tris": 6954,
       "quantTransforms": [
         {
           "s": [
@@ -15605,17 +15694,17 @@
     {
       "path": "models/heroes/lotte-mall-street.glb",
       "watermarkId": "models/heroes/lotte-mall-street.glb",
-      "sha256": "386838cf68d62b3506244f0fcac7ffb0bd5b7d0cd3fc7e6ea430c1a21972b286",
-      "bytes": 467084,
+      "sha256": "bf29ab67a8a87c1b7b382dc3b95bcb13bb017375af5043bb9c084bf82da5eac2",
+      "bytes": 90688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 855,
-      "matchedBits": 751,
-      "matchRate": 0.878363,
-      "zScore": 22.1269,
-      "tris": 8585,
+      "geomBits": 1075,
+      "matchedBits": 961,
+      "matchRate": 0.893953,
+      "zScore": 25.8333,
+      "tris": 12222,
       "quantTransforms": [
         {
           "s": [
@@ -23158,17 +23247,17 @@
     {
       "path": "models/heroes/seoul-station-street.glb",
       "watermarkId": "models/heroes/seoul-station-street.glb",
-      "sha256": "7c5995f8ec23d60015bae8aa5bf1d015ac35651fd3a3740e25dacb0e81c163f2",
-      "bytes": 416748,
+      "sha256": "74736495adcbae6c11a4b8ebb49c982df3068b8f5a64d16bcc84154cf40b9eaa",
+      "bytes": 24976,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1062,
-      "matchedBits": 962,
-      "matchRate": 0.905838,
-      "zScore": 26.4512,
-      "tris": 1461,
+      "geomBits": 1668,
+      "matchedBits": 1551,
+      "matchRate": 0.929856,
+      "zScore": 35.1116,
+      "tris": 2616,
       "quantTransforms": [
         {
           "s": [
@@ -26957,6 +27046,95 @@
       "matchRate": 1,
       "zScore": 20.3961,
       "tris": 6496
+    },
+    {
+      "path": "models/heroes/yeongdeungpo-station.glb",
+      "watermarkId": "models/heroes/yeongdeungpo-station.glb",
+      "sha256": "5e46e1a70f7c0920fa2e078a9a83ca800785b76ac31c572e6c424ef4f45fb00f",
+      "bytes": 361060,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 2788,
+      "matchedBits": 2248,
+      "matchRate": 0.806313,
+      "zScore": 32.3476,
+      "tris": 25074,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0018971873605953828,
+            0.0018971873605953828,
+            0.0018971873605953828
+          ],
+          "t": [
+            1.2366256713867188,
+            20.15500032901764,
+            31.409557342529297
+          ]
+        },
+        {
+          "s": [
+            0.0018786672713879018,
+            0.0018786672713879018,
+            0.0018786672713879018
+          ],
+          "t": [
+            1.0630207061767578,
+            18.280000299215317,
+            31.093942165374756
+          ]
+        },
+        {
+          "s": [
+            0.0018737545112965871,
+            0.0018737545112965871,
+            0.0018737545112965871
+          ],
+          "t": [
+            1.3792552947998047,
+            21.645000755786896,
+            31.10978937149048
+          ]
+        },
+        {
+          "s": [
+            0.0018696350876265685,
+            0.0018696350876265685,
+            0.0018696350876265685
+          ],
+          "t": [
+            1.358978271484375,
+            16.094999879598618,
+            31.028198719024658
+          ]
+        },
+        {
+          "s": [
+            0.0015320387453265551,
+            0.0015320387453265551,
+            0.0015320387453265551
+          ],
+          "t": [
+            -9.570659637451172,
+            18.3441501557827,
+            23.72944474220276
+          ]
+        },
+        {
+          "s": [
+            0.00011353174476717834,
+            0.00011353174476717834,
+            0.00011353174476717834
+          ],
+          "t": [
+            -38.177228927612305,
+            21.627009391784668,
+            24.593209266662598
+          ]
+        }
+      ]
     },
     {
       "path": "models/heroes/yeongdong-chupungnyeong-water-tower.glb",

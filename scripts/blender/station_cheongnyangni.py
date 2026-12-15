@@ -1,0 +1,397 @@
+"""Cheongnyangni Station, north-west plaza frontage in game metres.
+
+blender -b -t 1 --python-exit-code 1 -P scripts/blender/station_cheongnyangni.py
+node scripts/compress-heroes.mjs public/models/heroes/cheongnyangni-station.glb
+
+Blender 4.3, fonts-noto-cjk. Pass -- output.glb to stage the file elsewhere.
+The rail station and commercial wing share one existing map building.
+No independent floor, collider or interior. Geometry is an estimate.
+
+Visual references only, west approach, Wikimedia Commons:
+File:Cheongnyangni_Station.jpg (2010-05-09), stone portal, green glazing,
+staggered roofs and the exposed Warren truss above the main station name.
+File:Korail-Cheongnyangni-station-building-20191023-105204.jpg (2019-10-23),
+screen location, canopy braces and bilingual letters. Original panel art.
+
+The chunk treats the station as a solid 50 m block. Preserve the through
+paths and exit 1. The stepped canopies hang above the mapped pavement,
+the headhouse is a relief against the shared mass and the high cladding
+is illustrative. The external stair flight is omitted as it would
+occupy an active path and lead into the map's solid wall. No shop names.
+"""
+import math
+from pathlib import Path
+import sys
+
+import bpy
+from mathutils import Vector
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from sky_hyperion import Plane, Surface
+
+OUTPUT = Path(__file__).resolve().parents[2] / 'public/models/heroes/cheongnyangni-station.glb'
+
+# Q20417, 37.58059 N 127.04823 E. Local +X east, +Z south and +Y up.
+# c_12_-4 building 236, vertices 2 through 29. The returns around
+# exit 1 and the access drive are kept. Do not bridge those openings.
+EDGE = (
+    (-125.21,33.19), (-121.71,26.29), (-110.01,32.89), (-104.71,25.29),
+    (-116.41,18.19), (-112.11,11.59),
+    (-112.51,11.09), (-104.61,-1.81), (-103.61,-1.11), (-87.01,-27.91),
+    (-85.81,-27.21), (-85.51,-28.41), (-84.51,-31.41), (-82.01,-36.41),
+    (-76.71,-42.71), (-72.31,-46.01), (-67.61,-48.71), (-55.91,-51.91),
+    (-53.81,-52.41), (-45.01,-57.21), (-41.61,-59.01), (-30.51,-72.81),
+    (-28.41,-75.01), (-27.51,-76.01), (-26.81,-76.81), (-25.41,-77.21),
+    (-19.61,-77.71), (-13.01,-87.21),
+)
+# The chunk roof is 71.844 m, the DEM at Q20417 is 21.470 m.
+TOP = 50.374
+ZINC, IVORY, BASE, SEAM = 0xbcc4c7, 0xebe8df, 0x86898c, 0x636e71
+TUBE, ALLOY, DARK, SHADE = 0xbbcdd1, 0x789096, 0x203640, 0x102531
+BLUE, CYAN, WHITE, LAMP = 0x104b91, 0x73c1cd, 0xf8faf1, 0xffe4af
+
+
+def beam(p, a, b, width, color=TUBE):
+    """A square steel member with mitred-looking joints in an arbitrary plane."""
+    a, b = Vector(a), Vector(b)
+    direction = (b-a).normalized()
+    ref = Vector((0,0,1)) if abs(direction.z) < .9 else Vector((0,1,0))
+    u = direction.cross(ref).normalized()*(width/2)
+    v = direction.cross(u)
+    offsets = (-u-v, u-v, u+v, -u+v)
+    ends = [[p(*(pt+d)) for d in offsets] for pt in (a,b)]
+    metal.add(ends[0][::-1], color, .7)
+    metal.add(ends[1], color)
+    for j in range(4):
+        metal.add([ends[0][j-1], ends[0][j], ends[1][j], ends[1][j-1]],
+                  color, (.78, 1, .93, .66)[j])
+
+
+def rim(points, offset):
+    # A mitred, open-ended strip parallel to the original polygon.
+    normals = []
+    for (x,z),(u,v) in zip(points,points[1:]):
+        length = math.hypot(u-x,v-z)
+        normals.append(((v-z)/length,(x-u)/length))
+    result = []
+    for i,(x,z) in enumerate(points):
+        a,b = normals[max(0,i-1)]
+        c,d = normals[min(i,len(normals)-1)]
+        step = offset/(1+a*c+b*d)
+        result.append((x+(a+c)*step,z+(b+d)*step))
+    return result
+
+
+def skin():
+    outer, inner = rim(EDGE,.17), rim(EDGE,-.31)
+    for i in range(len(EDGE)-1):
+        x,z = outer[i+1]
+        u,v = outer[i]
+        w = math.hypot(x-u,z-v)
+        p = Plane(lambda a,b,c: (a,b,c), x,z,(u-x)/w,(v-z)/w)
+        # Side returns keep the viewer from seeing under the fascia at a
+        # corner or down through the gap between fascia and existing roof.
+        edge = i+2
+        base = 8.41 if edge<8 else .05
+        p.panel(stone,0,w,base,TOP+.31,0,SEAM)
+        if edge<8:
+            b, a = inner[i+1],inner[i]
+            metal.add([p(w,base,0),p(0,base,0),
+                       (b[0],base,b[1]),(a[0],base,a[1])],BASE)
+        if edge==8:
+            bx,bz=inner[i]
+            stone.add([p(w,base,0),(bx,base,bz),(bx,8.41,bz),p(w,8.41,0)],BASE)
+        for a,(bx,bz) in [(0,inner[i+1]),(w,inner[i])]:
+            if (i==0 and a==w) or (i==len(EDGE)-2 and not a):
+                face = [p(a,base,0), (bx,base,bz), (bx,TOP+.31,bz), p(a,TOP+.31,0)]
+                stone.add(face if a else face[::-1],BASE)
+        a,b = inner[i],inner[i+1]
+        metal.add([p(0,TOP+.31,0),p(w,TOP+.31,0),
+                   (a[0],TOP+.31,a[1]),(b[0],TOP+.31,b[1])], ALLOY)
+        metal.add([(a[0],TOP-.06,a[1]),(b[0],TOP-.06,b[1]),
+                   (b[0],TOP+.31,b[1]),(a[0],TOP+.31,a[1])],BASE)
+        if edge == 10:
+            headhouse(p,w)
+        elif edge == 8:
+            lantern(p,w)
+        elif edge >= 12:
+            wing(p,w,edge-8)
+        elif edge < 8:
+            # Continue the parapet above exit 1. Nothing at ground level.
+            cladding(p,w,10.76)
+            p.panel(metal,0,w,8.44,10.75,.053,DARK)
+            p.panel(warm,0,w,8.51,8.605,.079,WHITE)
+            for y in (15.35,20.36,25.37,30.38):
+                p.panel(glass,0,w,y,y+1.61,.097,0x336579)
+                for j in range(round(w/1.22)):
+                    u=w*j/round(w/1.22)
+                    p.panel(metal,u,u+.073,y,y+1.61,.141,ALLOY)
+        yield edge,w
+
+
+def curtain(p,x0,x1,y0,y1,d,cols,rows,entry=False):
+    """Grid of dark spandrels, reflected sky panels and lit concourse bays."""
+    dx,dy = (x1-x0)/cols,(y1-y0)/rows
+    colors = (0x27616b,0x327682,0x367880,0x3e7d83,0x427a7c)
+    p.panel(metal,x0,x1,y0,y1,d-.03,DARK)
+    for i in range(cols):
+        x=x0+dx*i
+        for j in range(rows):
+            y=y0+dy*j
+            k=(i*7 + j*13 + (i//3)*5 + (j//2)*3)%17
+            color=colors[(i//4+j//3+k//6)%len(colors)]
+            finish=glass
+            if j%4==0:
+                color=0x254958
+            elif (i+j//4)%7==1 and j%4==2:
+                finish=warm
+            elif (entry and j==1) or (k in (2,5,8,14) and j%4):
+                finish=aqua
+            gain=.74+.26*(j+1)/rows+.06*(i%4)
+            p.panel(finish,x+.035,x+dx-.035,y+.035,y+dy-.035,d,color,gain)
+            if finish is warm or finish is aqua:
+                # Interior blinds and shaded spandrels interrupt the bright
+                # panels. Do not imply that any particular room is occupied.
+                p.panel(glass,x+.04,x+dx-.04,y+.03,y+dy*(.28 if i%3 else .41),
+                        d+.018,0x264753)
+                p.panel(glass,x+.04,x+dx-.04,y+dy*(.86 if k%3 else .73),
+                        y+dy-.03,d+.018,0x488284)
+                if k%2:
+                    p.panel(metal,x+dx*.54,x+dx*.54+.045,y+.04,y+dy-.04,d+.028,DARK)
+            if j%4==2:
+                p.panel(metal,x+.04,x+dx-.04,y+dy*.82,y+dy*.82+.045,d+.025,ALLOY)
+            if k in (0,4,7):
+                p.panel(glass,x+.04,x+dx-.04,y+dy*.55,y+dy-.04,d+.023,0x6da1a0,.76)
+    for i in range(cols+1):
+        p.box(metal,x0+dx*i,y0,d+.04,.085,y1-y0,.115,DARK)
+    for i in range(rows+1):
+        p.box(metal,(x0+x1)/2,y0+i*dy-.04,d+.064,x1-x0,.08,.104,ALLOY if i%4==0 else DARK)
+
+
+def caption(p,x,y,z,ko,en,color,glow):
+    stamp = Plane(p,x,z)
+    for text,width,h in (('청량리역',ko,y), ('Cheongnyangni Station',en,y-ko*.15)):
+        Plane(stamp,.038,-.07).letters(metal,text,width,h-.075,0,SHADE)
+        stamp.letters(glow,text,width,h,0,color)
+
+
+def entry(p,x,w,base,d):
+    # Dark gasket and handle details sit very close to the existing
+    # collision line. No part projects into the mapped access paths.
+    p.panel(glass,x-w/2,x+w/2,.1,base+3.25,d-.045,SHADE)
+    for i in range(4):
+        u = x+(i-2)*w/4
+        p.panel(glass,u+.04,u+w/4-.04,.12,base+2.71,d,0x225366 if i in (1,2) else 0x31697a)
+        for y in (base+.81,base+.99):
+            p.panel(metal,u+.04,u+w/4-.04,y,y+.04,d+.026,IVORY)
+        if i in (1,2):
+            p.panel(aqua,u+.04,u+w/4-.04,base+2.13,base+2.44,d+.024,CYAN)
+            p.box(metal,x+(i-1.5)*.34,base+.68,d+.051,.044,.91,.054,TUBE)
+    for i in range(5):
+        p.box(metal,x+(i-2)*w/4,.12,d+.021,.074,base+2.62,.068,ALLOY)
+    p.panel(warm,x-w/2,x+w/2,base+2.79,base+3.09,d,LAMP)
+    p.box(metal,x,base+3.1,d,w,.15,.12,DARK)
+
+
+def canopy(p):
+    # Three stepped glass awnings. Eaves and Y-braces clear the walking
+    # line. Keep supports cantilevered so the crossing stays open.
+    for i in range(3):
+        y=7.45-i*.72
+        d=1.9+i*1.84
+        for k in range(7):
+            p.box(glass,1.58+k*1.18,y,d+.1,1.12,.09,2.13,0x5aa3a9)
+        for k in range(8):
+            x=.99+k*1.18
+            p.box(metal,x,y-.13,d+.15,.091,.16,2.56,TUBE)
+        p.box(metal,5.12,y-.32,d+.98,8.43,.18,.16,ALLOY)
+        p.box(warm,5.12,y-.335,d+.99,8.16,.022,.07,WHITE)
+        for x in (1.55,8.67):
+            beam(p,(x,5.09,.17),(x,y-.27,d+.76),.14,ALLOY)
+    for x in (1.55,8.67):
+        beam(p,(x,10.75,.19),(x,6.1,6.37),.073,DARK)
+        beam(p,(x,10.75,.19),(x,7.54,2.86),.073,DARK)
+        p.box(metal,x,10.33,.15,.34,.59,.32,ALLOY)
+
+
+def truss(p,w):
+    # The plaza-facing V truss and overhanging translucent roof read as
+    # an independent silhouette against a recessed band of black louvers.
+    p.panel(metal,0,w,29.18,35.14,.05,SHADE)
+    for j in range(18):
+        p.panel(metal,0,w,29.65+j*.29,29.70+j*.29,.105,0x425960)
+    for k in range(20):
+        x=(k+.5)*w/20
+        p.box(glass,x,33.93,2.12,w/20-.055,.085,4.34,0x8bb5ba)
+    for i in range(11):
+        x=w*i/10
+        p.box(metal,x,33.71,2.09,.115,.214,4.41,TUBE)
+        if i%2==0:
+            beam(p,(x,29.34,.51),(x,33.77,4.18),.176,TUBE)
+    for z in (.61,4.13):
+        p.box(metal,w/2,33.54,z,w+.16,.22,.23,TUBE)
+        p.box(metal,w/2,30.66,z,w+.16,.22,.23,ALLOY)
+        for k in range(5):
+            x=w*k/5
+            for a in (x,x+w/5):
+                beam(p,(a,33.63,z),(x+w/10,30.76,z),.19,TUBE)
+            beam(p,(x+w/10,30.76,z),(x+w/10,33.64,z),.11,ALLOY)
+    p.box(warm,w/2,33.54,4.28,w,.064,.046,WHITE)
+    for k in range(10):
+        a,b=k*w/10,(k+1)*w/10
+        h,j=(30.77,33.62) if k%2 else (33.62,30.77)
+        aqua.add([p(a,h-.04,4.24),p(b,j-.04,4.24),
+                  p(b,j+.04,4.24),p(a,h+.04,4.24)],TUBE)
+
+
+def screen(p,x,y):
+    """An original railway motif rising into the hills, inlaid in the sign."""
+    p.box(metal,x,y,.38,10.68,5.46,.27,DARK)
+    p.panel(navy,x-5.18,x+5.18,y+.14,y+5.32,.55,BLUE)
+    # A rising moon is cut by a distant ridge.
+    for k in range(24):
+        t,u=math.tau*k/24,math.tau*(k+1)/24
+        warm.add([p(x+2.1,y+3.44,.59),
+                  p(x+2.1+.97*math.cos(t),y+3.44+.97*math.sin(t),.59),
+                  p(x+2.1+.97*math.cos(u),y+3.44+.97*math.sin(u),.59)],LAMP)
+    for k in range(36):
+        a,b=k/36,(k+1)/36
+        def ridge(t):
+            return p(x+10.36*(t-.5),y+2.01+.57*math.cos(t*12)+.21*math.sin(t*22),.63)
+        aqua.add([p(x+10.36*(a-.5),y+.14,.63),p(x+10.36*(b-.5),y+.14,.63),
+                  ridge(b),ridge(a)],CYAN)
+        for shift in (-.12,.12):
+            def line(t,delta):
+                return p(x+10.36*(t-.5),y+.85+shift+.34*math.sin(t*7)+delta,.675)
+            warm.add([line(a,0),line(b,0),line(b,.08),line(a,.08)],WHITE)
+
+
+def cladding(p,w,y):
+    cols=max(1,round(w/1.42))
+    rows=max(1,round((TOP-y)/4.29))
+    for i in range(cols):
+        left,right=w*i/cols,w*(i+1)/cols
+        for j in range(rows):
+            low=y+(TOP-y)*j/rows
+            high=y+(TOP-y)*(j+1)/rows
+            p.panel(stone,left+.019,right-.019,low+.027,high-.027,.034,ZINC,
+                    .91+.03*((j*17+i*43)%5))
+    p.box(metal,w/2,TOP-.26,.048,w,.42,.14,ALLOY)
+    if w>2:
+        for i in range(6):
+            p.panel(metal,0,w,TOP-2.14+.29*i,TOP-1.94+.29*i,.08,DARK)
+
+
+def headhouse(p,w):
+    cladding(p,w,35.14)
+    p.panel(glass,0,w,.12,10.88,.05,DARK)
+    for j in range(6):
+        entry(p,2.6+j*5.2,4.85,1.53,.132)
+    curtain(p,.09,w-.09,5.1,9.86,.19,20,3,True)
+    p.box(metal,w/2,9.94,.159,w,1.19,.44,SHADE)
+    p.box(warm,w/2,10.08,.39,w-.4,.12,.067,LAMP)
+    curtain(p,.1,w-.1,11.16,29.34,.164,22,9)
+    for x in (.16,w-.16):
+        p.box(metal,x,10.43,.45,.24,19.01,.93,ALLOY)
+    p.box(metal,w/2,29.3,.35,w,.25,.88,TUBE)
+    # Backing board same finish as the glazed spandrels.
+    p.panel(glass,7.09,w-7.09,23.49,28.27,.35,0x67989d)
+    caption(p,w/2,26.74,.61,10.29,15.12,BLUE,navy)
+    screen(p,w-7.91,15.01)
+    # Ribbed soffit over the public frontage.
+    p.box(metal,w/2,10.82,1.35,w,.21,2.96,ALLOY)
+    for i in range(9):
+        p.box(metal,w/2,10.76,.21+i*.32,w,.08,.066,DARK)
+    for i in range(15):
+        x=(i+.5)*w/15
+        p.box(warm,x,10.71,1.57,.39,.058,.52,LAMP)
+    p.box(aqua,w/2,10.89,2.85,w,.089,.057,CYAN)
+    for i in range(3):
+        x=13.42+6.71*i
+        beam(p,(x,12.21,.12),(x,10.96,2.62),.087)
+    canopy(p)
+    truss(p,w)
+
+
+def lantern(p,w):
+    cladding(p,w,34.62)
+    # The right lantern sits proud of the green headhouse curtain wall.
+    p.panel(stone,0,w,.05,11.96,.09,IVORY)
+    p.panel(glass,2.18,w-2.04,.1,8.32,.115,0x24535c)
+    entry(p,w/2,6.1,.92,.16)
+    curtain(p,2.31,w-2.31,4.29,8.29,.16,5,2,True)
+    for x in (1.12,w-1.12):
+        p.box(stone,x,.08,.13,2.13,8.63,.16,IVORY)
+        for i in range(1,6):
+            p.panel(stone,x-1.06,x+1.06,1.8*i,1.8*i+.04,.23,BASE)
+    for k in range(3):
+        for i in range(6):
+            p.box(stone,(i+.5)*w/6,8.51+1.18*k,.18,w/6-.027,1.14,.19,IVORY)
+    p.box(metal,w/2,8.27,.61,w,.23,1.31,ALLOY)
+    p.box(warm,w/2,8.21,1.12,w-.49,.082,.13,LAMP)
+    curtain(p,.15,w-.15,12.05,34.43,.37,6,9)
+    for x in (.17,w-.17):
+        p.box(metal,x,11.99,.43,.31,22.64,.91,DARK)
+    for i in (0,3,6,9):
+        p.box(metal,w/2,12+i*2.49,.53,w,.21,.28,ALLOY)
+    p.panel(glass,.4,w-.4,26.24,29.93,.705,0x326775)
+    caption(p,w/2,28.42,.83,9.29,12.81,WHITE,warm)
+    p.box(metal,w/2,34.51,.73,w,.24,1.66,DARK)
+    p.box(aqua,w/2,34.53,1.57,w,.12,.04,CYAN)
+    for i in range(5):
+        x=(i+.5)*w/5
+        beam(p,(x-w/10,32.31,.64),(x,34.48,.64),.094)
+        beam(p,(x,34.48,.64),(x+w/10,32.31,.64),.094)
+
+
+def wing(p,w,i):
+    # Retain the map's curved commercial mass. Horizontal lines continue
+    # across the changing number and widths of bays on every facet.
+    cladding(p,w,10.76)
+    p.panel(stone,0,w,.05,10.76,.055,BASE)
+    n=max(1,round(w/1.64))
+    for k in range(n):
+        x=w*k/n
+        p.panel(glass,x+.047,x+w/n-.047,.16,9.96,.102,0x34505b)
+        p.panel(aqua if (i+k)%5 else warm,x+.049,x+w/n-.049,7.82,8.61,.137,CYAN)
+        p.panel(metal,x+.048,x+w/n-.048,7.39,7.53,.159,ALLOY)
+    p.panel(metal,0,w,9.96,10.67,.132,DARK)
+    p.panel(warm,0,w,10.49,10.57,.17,IVORY)
+    for y in (19.83,33.12,45.37):
+        p.panel(glass,0,w,y,y+1.83,.093,0x315363)
+        p.panel(metal,0,w,y+1.83,y+1.99,.124,TUBE)
+        for k in range(n):
+            x=w*k/n
+            if (k*3+i*5+round(y))%8==2:
+                p.panel(warm,x+.09,x+w/n-.09,y+.1,y+1.67,.13,LAMP)
+            p.panel(metal,x,x+.072,y,y+1.86,.163,ALLOY)
+    if w>1:
+        p.box(metal,.137,10.67,.16,.19,37.12,.29,ALLOY)
+        p.panel(aqua,.13,.19,10.79,47.62,.33,CYAN)
+
+
+def build(output):
+    global stone, glass, metal, warm, aqua, navy
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    finishes = (
+        Surface("ZincAndGranite", .74, .07),
+        Surface("PlazaGlazing", .23, .32),
+        Surface("BrushedAluminium", .42, .49),
+        Surface("Night_Glow_Concourse", .45, .13, (.73,.53,.32)),
+        Surface("Night_Glow_Jade", .27, .19, (.019,.129,.146)),
+        Surface("Night_Glow_Blue", .36, .14, (.012,.096,.46)),
+    )
+    stone, glass, metal, warm, aqua, navy = finishes
+    widths=dict(skin())
+    assert 31.1 < widths[10] < 32 and 14.7 < widths[8] < 15.7
+    stats={batch.name:batch.emit() for batch in finishes}
+    print('Cheongnyangni',stats,sum(stats.values()),'triangles')
+    bpy.ops.export_scene.gltf(
+        filepath=str(output), export_format='GLB', export_yup=True,
+        export_normals=True, export_texcoords=False, export_tangents=False,
+        export_materials='EXPORT', export_attributes=True, export_animations=False,
+        export_lights=False, export_cameras=False)
+
+
+if __name__=='__main__':
+    build(Path(sys.argv[sys.argv.index('--')+1]) if '--' in sys.argv else OUTPUT)
