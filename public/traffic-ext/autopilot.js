@@ -12,6 +12,7 @@
 //  6) 제어: pure pursuit 조향(곡률을 이 게임 차량 모델의 조향각으로 바꿈), 가속도 요구를 가속,제동 페달로 바꾸고 저크를 제한한다.
 // 수치(편안한 가속 1.6 m/s², 감속 2.2 m/s², 횡가속 2.4 m/s², 차간 시간 1.3초)는 도심 운전 연구에서 흔한 범위로 고른 추정값이다.
 import { dayType } from '../lib/shop-hours.js';
+import { wetSpeed, bridgeSpeed } from './regional.js';
 
 // 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
 // 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
@@ -557,6 +558,7 @@ export function createAutopilot(X) {
     AP.blk = (AP.blk || 0) + dt;
     lamps(AP.sig, AP.blk);
   }
+  const HOLD_MAX = 25;
   const rx = new Float64Array(80), rz = new Float64Array(80), rtx = new Float64Array(80), rtz = new Float64Array(80);
   function update(dt) {
     const c = X.st.car, sp = spec(), v = c.speed, fx = -sin(c.yaw), fz = -cos(c.yaw);
@@ -599,13 +601,14 @@ export function createAutopilot(X) {
     const far = p[2] > 100;
     if (p[2] > 900) { AP.t += dt; if (AP.t > 3) set(true, ...(AP.dest || [])); } else AP.t = far ? AP.t + 1e-9 : 0;
     const spd = AP.v, len = sp.length || 4.6, hl = len * 0.5;
-    const wm = globalThis.__game?.weather?.mode, wf = wm === 'rain' ? 0.88 : wm === 'snow' ? 0.7 : 1;
-    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * wf;
+    // 날씨 감속은 다른 차와 같은 법정 값(regional.js wetSpeed: 비, 눈 20/100, 결빙, 짙은 안개, 눈 20 mm 50/100; 다리는 bridgeSpeed로 먼저 얼음)
+    const wx = globalThis.__game?.weather, wL = wx?.climRoad || (wx?.liveOn ? wx.liveData : null), wf = wetSpeed(wx?.mode, wL, !!wx?.foggy), bf = bridgeSpeed(wx?.mode, wL, !!wx?.foggy);
+    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : ed.tun ? 1 : wf);
     // --- 차로 계획
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
     if (AP.lane > nL - 1) AP.lane = nL - 1;
-    if (want !== AP.lane && rem > 18 && (AP.k === 0 || AP.s > OFF(AP.k) + cornerR(AP.k - 1) + 2)) {
+    if (want !== AP.lane && (rem > 18 || spd < 3 && rem > 7) && (AP.k === 0 || AP.s > OFF(AP.k) + cornerR(AP.k - 1) + 2)) {
       const step = AP.lane + (want > AP.lane ? 1 : -1), tOff = LO(e, step, wid(), AP.s) - AP.lat;
       if (mobil(tOff, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) AP.lane = step;
     }
@@ -666,6 +669,10 @@ export function createAutopilot(X) {
     const stops = [];
     if (AP.dest) { let d = -AP.s; for (let i = AP.k; i < AP.path.length - 1; i++) d += AP.path[i].L - (i > AP.k ? OFF(i) : 0); d += AP.goalS - (AP.path.length - 1 > AP.k ? OFF(AP.path.length - 1) : 0) - hl; stops.push([d, 0, 0.3]); AP.goalD = d; }
     else if (endAt < Infinity) stops.push([endAt - hl - 2, 0, 0.5]);
+    // 꺾을 차로에 아직 못 들어갔으면(그 차로가 막혀) 모퉁이 5 m 앞에서 기다렸다가 틈이 나면 옮긴다: 안쪽 차로에서 바깥 차로를
+    //   가로질러 꺾지 않음(도로교통법 25조, 우회전은 가장자리 차로에서). 서 있는 동안은 모퉁이 가까이서도 차로를 옮길 수 있다(아래 rem 조건)
+    //   HOLD_MAX초 서 있어도 못 옮기면(옆 줄이 서로 비켜 주기를 기다리며 멈춘 경우) 예전처럼 그대로 꺾는다(추정)
+    { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); const hold = tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl); AP.hT = hold ? (AP.hT || 0) + (spd < 0.5 ? dt : 0) : 0; if (hold && AP.hT < HOLD_MAX) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
     // 신호: 정지선(교차로 끝 노드에서 가장 넓은 팔 반폭 + 7 m 앞), 중간 횡단보도 신호
     let rr = -AP.s - hl, firstStop = Infinity;
     for (let i = AP.k, ed = E(i); ed && rr < 140; ed = E(++i)) {

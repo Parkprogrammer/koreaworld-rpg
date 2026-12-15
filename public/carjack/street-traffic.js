@@ -2,7 +2,7 @@ import { hypot } from '../lib/hyp.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dayType } from '../lib/shop-hours.js';
-import { curveKmh, edgeRadius } from '../traffic-ext/regional.js';
+import { curveKmh, edgeRadius, wetSpeed, HARD_SPEED } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
@@ -41,8 +41,9 @@ export function createStreetTraffic() {
   // 파동은 같은 방향 차들이 공유하는 위치 위상이라 앞차부터 서고 뒤로 약 5 m/s로 번진다(실제 정체 충격파와 같은 방향). 정체 정도는 추정치다.
   function flow(tr, dt) {
     const tod = G().env?.tod, rush = rushOf(tod), night = tod === 'night';
-    // 비, 눈 감속은 src/traffic의 wetK(도로교통법 시행규칙 19조, 0.8)가 모든 차에 곱한다. 여기서는 눈길이 그보다 더 느린 몫만 (0.65 / 0.8, 추정)
-    const wm = G().weather?.mode, wf = wm === 'snow' ? 0.81 : 1;
+    // 비, 눈 감속은 src/traffic의 wetK(도로교통법 시행규칙 19조, 0.8)가 모든 차에 곱한다. 여기서는 눈길이 그보다 더 느린 몫만 (0.65 / 0.8, 추정).
+    // 눈 20 mm, 결빙, 짙은 안개로 wetK가 이미 50/100이면 겹쳐 곱하지 않음
+    const W = G().weather, wm = W?.mode, wf = wm === 'snow' && wetSpeed(wm, W?.climRoad || (W?.liveOn ? W.liveData : null), !!W?.foggy) > HARD_SPEED.k ? 0.81 : 1;
     for (const ag of tr.agents) {
       if (!ag.active || !ag.edge || ag.emg || ag.police && !ag._ps) continue;
       const m = ag.motion, e = ag.edge, c = Math.min(4, Math.max(0, e.c | 0));

@@ -1,6 +1,7 @@
 export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
-import { lunarPhase } from '../lib/kr-holidays.js';
+import { lunarPhase, isBuddhaDay, holyDay } from '../lib/kr-holidays.js';
+import { TEMPLES } from '../journey/bell-core.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
@@ -100,6 +101,24 @@ export const MKT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.4, 1.7, 2, 2, 2, 2, 1.8, 1.5,
 // 설, 추석 연휴(lunarPhase 1, 2)는 귀성, 귀경으로 터미널이 하루 내내 TERM_HOL배(KTX 역 ktx-stations.js KTX_HOL과 같은 값, 추정)
 export const TERM_HOL = 1.6;
 export const PLACE_CAP = 0.3;
+// 부처님오신날 TEMPLE_H 시(봉축 법요식부터 저녁 연등까지) 절(journey/bell-core.js TEMPLES: world-static 절 이름, 전국) TEMPLE_R m 안은
+// 거리 사람 TEMPLE_HOL 배, 화면 TEMPLE_CAP 명 더, 산속 절도 TEMPLE_FLOOR 명은 (추정: 절별 방문객 집계 없음). __game.buddhaDay가 있으면 그것,
+// 요일을 고정한 시험(__game.weekday)에선 꺼짐
+export const TEMPLE_R = 250, TEMPLE_HOL = 2.5, TEMPLE_CAP = 10, TEMPLE_FLOOR = 12, TEMPLE_H = [9, 21];
+// 교회, 성당(props/church-lights.js가 그린 십자가 자리, scene.userData.churches [[x, z]], npc.js가 data.churches로 넘김) CHURCH_R m 안:
+//   일요일 CHURCH_SUN 시(예배 앞뒤) CHURCH_SUN_K배, 성탄 전야 밤과 성탄절 낮(kr-holidays holyDay k 0) CHURCH_HOL배, 화면 CHURCH_CAP명 더 (추정: 교회별 출석 집계 없음;
+//   2015 인구주택총조사 개신교 19.7 %, 천주교 7.9 %). __game.holy가 있으면 그 값({k, w} 또는 null), 요일 고정 시험에선 성탄 없음
+export const CHURCH_R = 120, CHURCH_SUN = [10, 13.5], CHURCH_SUN_K = 1.3, CHURCH_HOL = 1.8, CHURCH_CAP = 6;
+let hdC = { t: -1e15, v: null };
+export function holyNow(t = Date.now()) {
+  const g = globalThis.__game; if (g && 'holy' in g) return g.holy; if (Number.isInteger(g?.weekday)) return null;
+  if (Math.abs(t - hdC.t) > 60e3) hdC = { t, v: holyDay(t) }; return hdC.v;
+}
+let bdC = { t: -1e15, v: false };
+export function buddhaDay(t = Date.now()) {
+  const g = globalThis.__game; if (g && 'buddhaDay' in g) return !!g.buddhaDay; if (Number.isInteger(g?.weekday)) return false;
+  if (Math.abs(t - bdC.t) > 60e3) bdC = { t, v: isBuddhaDay(t) }; return bdC.v;
+}
 // [BLDG-B] late fares on any night (traffic-ext/taxi-demand.js: the downtowns from 23:00, the stations round the last trains, the KTX
 // stations from 22:00): the walking crowd is lifted toward LATE_PED of the 18:00 peak by the demand weight (time x place), people off the
 // late trains and out of the bars, on their way to a taxi; passing taxis stop at the kerb for them (src/traffic/index.js hail).
@@ -276,6 +295,14 @@ export function createRegionalCrowd(data, toXZ) {
   const pw = pedAll().map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const vs = [...VISIT_SITES, ...VISIT_SITES_MORE].map(([name, la, lo, r, o, c, dn = 0, nn = 0]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r, o, c, dn, nn }; });
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
+  const tpl = TEMPLES.map(([, name, la, lo]) => { const [x, z] = toXZ(la, lo); return { name, x, z }; });
+  const templeNear = (x, z, hh) => hh >= TEMPLE_H[0] && hh < TEMPLE_H[1] && buddhaDay() ? tpl.find(q => Math.hypot(q.x - x, q.z - z) < TEMPLE_R) || null : null;
+  const churchK = (x, z, hh, wd) => {
+    const hd = holyNow(), xm = hd?.k === 0 && hh >= hd.w[0] && hh < hd.w[1], su = wd === 0 && hh >= CHURCH_SUN[0] && hh < CHURCH_SUN[1];
+    if (!xm && !su) return 1;
+    const L = data?.churches?.() || []; for (const c of L) if (Math.hypot(c[0] - x, c[1] - z) < CHURCH_R) return xm ? CHURCH_HOL : CHURCH_SUN_K;
+    return 1;
+  };
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
   const hours = data?.hours || [8, 16];
   // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
@@ -297,15 +324,16 @@ export function createRegionalCrowd(data, toXZ) {
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : lunarPhase() ? TERM_HOL : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)
     const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
+    const tq = templeNear(x, z, hh), cq = churchK(x, z, hh, wd);
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
     //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
     const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
-    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
+    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1) * (tq ? TEMPLE_HOL : 1) * cq;
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
-      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0)) };
+    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, temple: tq?.name || null, church: cq > 1, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0) + (tq ? TEMPLE_CAP : 0) + (cq > 1 ? CHURCH_CAP : 0)) };
   }
   // [BLDG-B] the least walkers a chunk net at (x, z) gets at hour h (VISIT_SITES dayN, nightN); 0 outside the sites
   function floorAt(x, z, h, we = false) {
@@ -315,7 +343,7 @@ export function createRegionalCrowd(data, toXZ) {
       const v = hh >= q.o && hh < q.c ? Math.round(q.dn * byHour(VISIT_HOUR, h) / Math.max(...VISIT_HOUR) * (we ? VISIT_WE : 1)) : hh >= q.c && hh < VISIT_NIGHT_END ? q.nn : 0;
       n = Math.max(n, v);
     }
-    return n;
+    return templeNear(x, z, hh) ? Math.max(n, TEMPLE_FLOOR) : n;
   }
   return { at, floorAt, markets: mk };
 }
@@ -655,23 +683,62 @@ function homeward(stats) {
     },
   };
 }
-const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160;
-export function createBusRiders() {
+// A flow handed an empty list is leaving the area. It must release
+// everyone, even when the other flow already has a full roster.
+const noCrowd = new Set();
+const roster = (crowd, ctx) => crowd?.length ? ctx?.liveCrowd || new Set(crowd) : noCrowd;
+const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160, RIDE_WALK = 1.3, BOARD_S = 2.6, RIDE_HOLD = 25;
+// opt.seoul: Seoul city buses (edges without e.kr; npc.js outside the regions), same boarding and alighting at their stops
+export function createBusRiders(opt = {}) {
   const calls = new Map(), pool = [], walkers = [];
   const stats = { calls: 0, board: 0, alight: 0, perCall: [] }, hw = homeward(stats);
   const save = saveRb, restore = restoreRb;
+  // Only a completed boarding can turn into a later alighting. Vehicles
+  // reuse slots, and people finishing a walk also use the recovery pool.
+  function takePassenger(ag) {
+    const i = pool.findIndex(p => p.bus === ag && p.spawn === ag.spawnN);
+    return i < 0 ? null : pool.splice(i, 1)[0].a;
+  }
+  function close(ag, c, now, live) {
+    for (const a of c.board) if (a._rd === 1) {
+      if (!live.has(a) || a.ab) restore(a);
+      else { a.st = 0; a.wt = a._rb ? a._rb.wt : 0; a._rb = null; a._rd = 0; }
+    }
+    for (const r of c.alight) if (!r.on) {
+      if (live.has(r.a)) pool.push({ a:r.a, t:now, bus:ag, spawn:c.spawn });
+      else restore(r.a);
+    }
+    stats.perCall.push([c.nb, c.na, c.near, c.q, c.qd]);
+    if (stats.perCall.length > 200) stats.perCall.shift();
+    calls.delete(ag);
+  }
   function frame(dt, now, agents, crowd, ctx0) {
-    const ctx = withEnv(ctx0, api.env), live = new Set(crowd || []);
+    const ctx = withEnv(ctx0, api.env);
+    const live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     // a borrowed citizen the npc manager dropped gets its own state back now (it is not drawn; if it comes back it is as it was)
     for (const L of [pool, walkers, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restore(L[i].a); L.splice(i, 1); }
+    for (const [ag,c] of calls) {
+      if (!ag.active || ag.off || ag.respawn || ag.spawnN !== c.spawn || ag.doorAt !== c.door || !agents.includes(ag)) {
+        close(ag,c,now,live);
+        continue;
+      }
+      for (let i = c.board.length - 1; i >= 0; i--) {
+        const a = c.board[i];
+        if (!live.has(a)) { if (a._rd === 1) restore(a); c.board.splice(i,1); }
+      }
+      for (let i = c.alight.length - 1; i >= 0; i--) {
+        const r = c.alight[i];
+        if (!live.has(r.a)) { if (!r.on) restore(r.a); c.alight.splice(i,1); }
+      }
+    }
     for (const ag of agents) {
-      const m = ag.motion, dw = ag.isBus && ag.active && ag.edge?.kr && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
+      const m = ag.motion, dw = ag.isBus && ag.active && !ag.off && !ag.respawn && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
       let c = calls.get(ag);
       if (dw && !c) {
         const fx = m[7], fz = m[8], rx = -fz, rz = fx, fo = ag.len * 0.36, ro = -ag.len * 0.04, out = 1.25 + RIDE_OUT, h = (Math.imul((ag.slot | 0) + 1, 0x9e3779b1) ^ Math.imul((ag.edge.id | 0) + stats.calls * 131 + 7, 0x85ebca6b)) >>> 0;
         const door = [m[4] + fx * fo + rx * out, m[6] + fz * fo + rz * out], rear = [m[4] + fx * ro + rx * (1.25 + 0.3), m[6] + fz * ro + rz * (1.25 + 0.3)];
-        c = { t0: now, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
+        c = { t0: now, spawn: ag.spawnN, door: ag.doorAt, board: [], alight: [], nb: 0, na: 0, near: 0, q: 0, qd: -1 };
         // boarders: idle citizens near the front door, queue first, then nearest
         const near = (crowd || []).filter(a => !a.ab && !a.st && !(a.wt > 99 && a.activity !== 'commute_transit') && !a._rd && Math.hypot(a.x - door[0], a.z - door[1]) < RIDE_R)
           .sort((a, b) => (b.activity === 'commute_transit') - (a.activity === 'commute_transit') || Math.hypot(a.x - door[0], a.z - door[1]) - Math.hypot(b.x - door[0], b.z - door[1]));
@@ -682,11 +749,14 @@ export function createBusRiders() {
           if (((h >>> 3) + Math.imul(a.hs0 | 0, 7)) % 10 >= 7) continue;
           save(a); a._rd = 1; a.st = { x: door[0], z: door[1], y: a.y, yaw: Math.atan2(-rx, -rz), s: 1, h: 1 }; a.wt = 20; c.board.push(a);
         }
+        // the driver waits for the boarders: walk to the door (RIDE_WALK m/s, estimated) and about BOARD_S each to tap and step in
+        //   (성명언 외 2014, 대한교통학회지 32(2): 9.75 s for 3.78 boarders a group); at most RIDE_HOLD s at a stop. The door clock (_dw) moves with it
+        if (c.board.length) { const far = Math.max(...c.board.map(a => Math.hypot(a.x - door[0], a.z - door[1]))), want = Math.min(RIDE_HOLD, far / RIDE_WALK + BOARD_S * c.board.length + 1); if (want > m[2]) { ag._dw += want - m[2]; m[2] = want; c.hold = want; } }
         // alighters: 0 to 3, staggered; from earlier boarders, else crowd walkers out of view
         // in the evening (homeShare) 1 to 3 riders step off, else 0 to 3
         const na = homeShare(ctx.h) > 0.4 ? 1 + (h >>> 11) % 3 : (h >>> 11) % 4;
         for (let k = 0; k < na; k++) {
-          let a = pool.shift()?.a;
+          let a = takePassenger(ag);
           if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
           if (!a) break;
           save(a); a._rd = 2; a.ab = 1; a.st = 0;
@@ -697,7 +767,7 @@ export function createBusRiders() {
       }
       if (!c) continue;
       // the rear door: riders appear one by one and walk off
-      for (const r of c.alight) if (!r.on && now >= r.at && live.has(r.a)) {
+      for (const r of c.alight) if (dw && !r.on && now >= r.at) {
         const a = r.a; r.on = true; c.na++; stats.alight++;
         Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 0, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
         // 25 m along the pavement; some walk home instead (homeward above: the way from the pavement point 2.2 m out of the door)
@@ -705,25 +775,26 @@ export function createBusRiders() {
         hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3]);
       }
       for (const a of c.board) if (a._rd === 1 && a.ab) {
-        a._rd = 3; c.nb++; stats.board++; pool.push({ a, t: now });
+        a._rd = 3; c.nb++; stats.board++; pool.push({ a, t: now, bus:ag, spawn:c.spawn });
         api.onBoard?.(ag, a.npc);
       }
-      if (!dw) {
-        // doors closed: anyone still walking to the door stays at the stop; riders not yet out stay aboard (hidden, back to the pool)
-        for (const a of c.board) if (a._rd === 1) { a.st = 0; a.wt = a._rb ? a._rb.wt : 0; a._rb = null; a._rd = 0; }
-        for (const r of c.alight) if (!r.on) pool.push({ a: r.a, t: now });
-        stats.perCall.push([c.nb, c.na, c.near, c.q, c.qd]); if (stats.perCall.length > 200) stats.perCall.shift();
-        calls.delete(ag);
-      }
+      if (!dw) close(ag,c,now,live);
     }
     // walkers: at the end of their walk (or after 40 s) some walk on home, the others are hidden again and wait in the pool
     // the ways home (homeward above); the other walkers are hidden again at the end of their walk or after 40 s, then wait in the pool
     hw.frame(now, ctx, pool, walkers);
     for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 40) { a.ab = 1; a._rd = 3; walkers.splice(i, 1); pool.push({ a, t: now }); } }
-    // the pool gives citizens back to their own place once that is out of view and 30 s have passed
-    for (let i = pool.length - 1; i >= 0; i--) { const p = pool[i], r = p.a._rb; if (now - p.t > 30 && (!r || ctx.unseen(r.x, r.z))) { restore(p.a); pool.splice(i, 1); } }
+    // A passenger on a nearby bus can still step off after a long red
+    // light. Recover unseen actors once the vehicle leaves the detail area.
+    for (let i = pool.length - 1; i >= 0; i--) {
+      const p = pool[i], r = p.a._rb, bus = p.bus;
+      if (now - p.t <= 30) continue;
+      if (bus?.active && bus.spawnN === p.spawn && !bus.off && !bus.respawn &&
+          Math.hypot(bus.motion[4] - ctx.px, bus.motion[6] - ctx.pz) < RIDE_NEAR && agents.includes(bus)) continue;
+      if (!r || ctx.unseen(r.x, r.z)) { restore(p.a); pool.splice(i, 1); }
+    }
   }
-  const api = { frame, stats, env: null, get pool() { return pool.length; }, get walking() { return walkers.length; }, get homing() { return hw.L.length + hw.Q.length; }, get homers() { return hw.L; } };
+  const api = { frame, stats, env: null, get pending() { return calls.size; }, get pool() { return pool.length; }, get walking() { return walkers.length; }, get homing() { return hw.L.length + hw.Q.length; }, get homers() { return hw.L; } };
   return api;
 }
 
@@ -778,7 +849,7 @@ export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
   const stats = { up: 0, down: 0, entrances: 0 }, hw = homeward(stats);
   function frame(dt, now, mx, crowd, ctx0) {
-    const ctx = withEnv(ctx0, api.env), live = new Set(crowd || []);
+    const ctx = withEnv(ctx0, api.env), live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
     const wx = metroWx(ctx.wkEnd, ctx.h), lt = w => Math.max(nyeMetro(), opt.late && !ctx.wkEnd ? opt.late[w] : 0), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down', lt('down')) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up', lt('up')) / 60;
@@ -867,7 +938,7 @@ export function createTerminalFlow() {
   const stats = { bays: 0, joined: 0, boarded: 0, alighted: 0, maxQueue: 0, departures: [] };
   const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   function frame(dt, now, tb, crowd, ctx) {
-    const live = new Set(crowd || []);
+    const live = roster(crowd, ctx);
     // (an alighting walker has no citizen until its turn: a null a is kept)
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (L[i].a && !live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
     for (const q of Q.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { restoreRb(q.line[i]); q.line.splice(i, 1); }
@@ -980,7 +1051,7 @@ export function createShelterWait() {
   let tick = 0;
   function release(q, ctx) { for (const a of q.line) restoreRb(a); q.line.length = 0; void ctx; }
   function frame(dt, now, h, shelters, agents, crowd, ctx) {
-    const live = new Set(crowd || []);
+    const live = roster(crowd, ctx);
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
     for (const q of S.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { restoreRb(q.line[i]); q.line.splice(i, 1); }
     // the shelters in reach, once a second; one out of reach gives its people back once nobody sees it (or it is far)
