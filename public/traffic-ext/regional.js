@@ -724,8 +724,15 @@ export function flashLights(edges, lights) {
     const w = (e.w || 0) * (e.ow ? 2 : 1), x = e.ea ? 1 : 0;
     a[x] = Math.min(a[x], e.c ?? 9); a[2 + x] = Math.max(a[2 + x], w); a[4] = Math.max(a[4], w);
   }
+  // 길 중간 횡단보도 신호(e.ms [s, 신호, 길 축]): 차는 황색 점멸로 지나고 보행등은 꺼짐. 그 길 폭이 FLASH_W 이하일 때(가장 넓은 간선 기준)
+  const M = new Map();
+  for (const e of edges) if (e && !e.dead && e.ms) for (const q of e.ms) { const L = lights[q[1]]; if (!L || A.has(L)) continue; const m = M.get(L), w = (e.w || 0) * (e.ow ? 2 : 1); M.set(L, m ? [m[0], Math.max(m[1], w)] : [q[2], w]); }
   let n = 0;
-  for (const L of lights) { const a = A.get(L); L.fl = !a || a[4] > FLASH_W || ((L[6] ?? 0) & 2) ? 0 : a[0] < a[1] || (a[0] === a[1] && a[2] >= a[3]) ? 1 : 2; n += L.fl ? 1 : 0; }
+  for (const L of lights) {
+    const a = A.get(L), m = M.get(L);
+    L.fl = (L[6] ?? 0) & 2 ? 0 : a ? (a[4] > FLASH_W ? 0 : a[0] < a[1] || (a[0] === a[1] && a[2] >= a[3]) ? 1 : 2) : m && m[1] <= FLASH_W ? m[0] + 1 : 0;
+    n += L.fl ? 1 : 0;
+  }
   return n;
 }
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
