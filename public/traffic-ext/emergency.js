@@ -32,6 +32,12 @@ export const EMG_HOUR = [8, 6, 5, 7.5, 10.5, 9.6, 9.2, 9, 9, 9.3, 9.5, 7.4];
 export const emgK = h => { const a = ((Number(h) % 24) + 24) % 24; return Number.isFinite(a) ? EMG_HOUR[Math.floor(a / 2)] * EMG_HOUR.length / 100 : 1; };
 const hourNow = () => { const g = globalThis.__game, c = Number.isFinite(g?.hour) ? g.hour : g?.clockH?.(); return Number.isFinite(c) ? c : new Date(Date.now() + 9 * 36e5).getUTCHours(); };
 
+// 소방서 출동 가운데 소방차 몫 FIRE_SHARE(추정)를 달마다 주택 화재 몫으로 곱함: 행정안전부 재난안전분석 2026-01호(2022~2024 주택 화재 31,509건)의
+// 1월 3,235, 12월 3,149, 3월 2,732, 11월 2,674건만 실제 값이고 나머지 여덟 달은 남은 건수를 고르게 나눔(추정)
+export const FIRE_SHARE = 0.35, FIRE_MONTH = { 1: 3235, 3: 2732, 11: 2674, 12: 3149 }, FIRE_TOTAL = 31509;
+export const fireK = m => { const k = FIRE_MONTH[m] ?? (FIRE_TOTAL - Object.values(FIRE_MONTH).reduce((a, b) => a + b, 0)) / (12 - Object.keys(FIRE_MONTH).length); return Number.isInteger(m) && m >= 1 && m <= 12 ? k * 12 / FIRE_TOTAL : 1; };
+const monthNow = () => { const m = globalThis.__game?.month; return Number.isInteger(m) ? m : new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1; };
+
 // bases: 거점 배열을 주는 약속(서울), 없으면 지방 emergency-kr.bin
 export function createEmergency({ assetUrl, bases = null }) {
   let B = null, next = NaN, n = 0;
@@ -48,7 +54,7 @@ export function createEmergency({ assetUrl, bases = null }) {
       const C = B.filter(([x, z]) => { const d2 = (x - px) ** 2 + (z - pz) ** 2; return d2 > 14400 && d2 < 722500; });
       if (!C.length) { next = now + 10; return null; }
       const r = H(++n, Math.round(now)), [x, z, base] = C[Math.floor(r * C.length)];
-      return { x, z, base, kind: base === 1 && H(n, Math.round(now) + 7) < 0.35 ? 'firetruck' : 'ambulance', at: now };
+      return { x, z, base, kind: base === 1 && H(n, Math.round(now) + 7) < FIRE_SHARE * fireK(monthNow()) ? 'firetruck' : 'ambulance', at: now };
     },
     // traffic가 출동을 내보냈는지 알려 줌
     done(run, ok) {
