@@ -19,7 +19,7 @@ const run = (v, secs, h = 10, x0 = E[0].pts[0] + 5) => { const C = createSchoolC
 let C = run(30 / 3.6, 5); assert.equal(C.stats.shots, 0, '30 km/h');
 C = run(40 / 3.6, 5); assert.equal(C.stats.shots, 0, '40 km/h 허용');
 C = run(55 / 3.6, 8); assert.equal(C.stats.shots, 1, '55 km/h 한 번만'); assert.equal(C.stats.won, 100000);
-await new Promise(r => setTimeout(r, 10)); assert.equal(won, 0); assert.match(toasts.at(-1), /시속 55 km\(제한 30\), 과태료 100,000원/);
+await new Promise(r => setTimeout(r, 10)); assert.equal(won, 20000, '사전 납부 20 % 감경: 80,000원'); assert.match(toasts.at(-1), /시속 55 km\(제한 30\), 과태료 100,000원, 바로 내서 20 % 감경된 80,000원을 냈어요/); assert.equal(C.stats.paid, 80000);
 C = run(55 / 3.6, 4, 10); await new Promise(r => setTimeout(r, 10)); assert.ok(toasts.at(-1).endsWith(SCAM_MSG.short), '지갑 모자람');
 C = run(50 / 3.6, 4, 23); await new Promise(r => setTimeout(r, 10)); assert.match(toasts.at(-1), /밤이라 일반 도로 과태료 40,000원/);
 // 긴급차는 없음

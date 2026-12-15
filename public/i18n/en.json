@@ -12244,5 +12244,7 @@
 " (출퇴근 할인 {p} %)": " (commuter discount {p} %)",
 "💳 최근 결제": "💳 Recent payments",
 "교통카드": "Transit card",
-"어린이보호구역 과태료": "School zone fine"
+"어린이보호구역 과태료": "School zone fine",
+", 바로 내서 20 % 감경된 {p}원을 냈어요": ", paid right away with the 20 % early payment reduction: {p} won",
+"🛢️ 엔진오일을 갈았어요. 차체 손상은 그대로라 고치려면 차 수리를 받아요": "🛢️ Engine oil changed. Body damage stays as it is; get a car repair to fix it"
 }
