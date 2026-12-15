@@ -40,3 +40,9 @@ console.log('dust-plan-day ok');
   if (kh >= 17) { assert.equal(L.pm25Am, 60); assert.equal(L.planDay, d1); } else assert.equal(L.planDay, undefined, '오늘 하루 평균 60은 75 아래');
   console.log('dust-plan-day live ok', kh);
 }
+// 공사장 공사시간 조정: 비상저감조치 날은 9시 전, 17시부터 공사장(현장 트럭, 도로 공사) 쉼
+{ const F = await import('../public/traffic-ext/freight.js'); const g0 = globalThis.__game;
+  globalThis.__game = { weekday: 3, dustPlan: true }; assert.equal(F.heatStop(8, 10), true); assert.equal(F.heatStop(12, 10), false); assert.equal(F.heatStop(17.5, 10), true);
+  globalThis.__game = { weekday: 3 }; assert.equal(F.heatStop(8, 10), false); assert.equal(F.heatStop(17.5, 10), false);
+  const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); globalThis.__game = { weather: { liveData: { planDay: today } } }; assert.equal(F.planOn(), true);
+  globalThis.__game = g0; console.log('dust-plan-day works ok'); }
