@@ -12,13 +12,16 @@ const run = (rainAgoH, cloud, sunAltDeg, code = 0) => new Promise(async res => {
   const W = createWeatherSystem({ scene, origin: { lat: 37.5665, lon: 126.978, kx: 88200, kz: 111000 }, streamer: { setWeatherPbr() {} }, autoFetch: true });
   await W.syncLiveWeather(globalThis.fetch, [37.5665, 126.978]);
   const P = new THREE.Vector3(0, 10, 0); for (let i = 0; i < 40; i++) W.update(0.5, P, 'noon');
-  const m = scene.getObjectByName('weather-rainbow'); res({ on: m.visible, at: m.position.clone() });
+  const m = scene.getObjectByName('weather-rainbow'); res({ on: m.visible, at: m.position.clone(), told: W.rainbow });
 });
 const r = await run(0.3, 10, 20);
 assert.equal(r.on, true, 'after a shower with a low sun'); assert.ok(r.at.x > 900 && r.at.y < 10, 'opposite the sun, below its height ' + r.at.x + ' ' + r.at.y);
+assert.equal(r.told, true, 'weather.rainbow for the phone feed');
 assert.equal((await run(0.3, 10, 60)).on, false, 'sun too high');
 assert.equal((await run(0.3, 95, 20)).on, false, 'still overcast');
 assert.equal((await run(2.5, 10, 20)).on, false, 'long dried');
 assert.equal((await run(0.3, 10, 20, 61)).on, false, 'still raining');
 const src = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'); assert.match(src, /RB_IN = 40\.6, RB_OUT = 42\.4/);
+const feed = fs.readFileSync(new URL('../public/phone/feed.js', import.meta.url), 'utf8'); assert.ok(feed.includes("W?.rainbow && 'rainbow'"), 'feed key');
+assert.ok(JSON.parse(fs.readFileSync(new URL("../public/data/phone-feed.json", import.meta.url), "utf8")).sz.rainbow?.length >= 2, 'feed lines');
 console.log('rainbow ok');
