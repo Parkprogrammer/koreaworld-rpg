@@ -30,6 +30,7 @@ from nationsim.play_calibration import (
     StrictDPCalibrator,
     _extract_behavior_dict,
     _extract_metrics,
+    _extract_real_metrics,
     load_play_calibration,
     robust_mrp_poststratify,
     validate_play_summary,
@@ -49,6 +50,7 @@ from nationsim.sim2real2sim_robust import (
     dp_huber_mrp,
     geometric_median_mrp,
     iterative_filtering_mrp,
+    trimmed_mean_and_count,
 )
 
 
@@ -1426,6 +1428,480 @@ def test_reg6_multivariate_and_factor_1d_input_d1():
 
 
 # ==============================================================================
+# Tests 31-36: Tier-5 Adversarial Hardening & Zero-Coverage Path Suite
+# ==============================================================================
+
+def _assert_raises_value_error(fn, *args, **kwargs):
+    raised = False
+    try:
+        fn(*args, **kwargs)
+    except ValueError:
+        raised = True
+    assert raised, f"Expected ValueError from {fn.__name__}(*{args!r}, **{kwargs!r})"
+
+
+def test_tier5_bug1_nan_invalid_rejection_no_hang():
+    """BUG-1 & NIT-5: NaN/invalid inputs reject immediately with ValueError (zero hang / fail-open)."""
+    nan = float("nan")
+    inf = float("inf")
+
+    # RenyiDPAccountant.mu_from_sigma
+    _assert_raises_value_error(RenyiDPAccountant.mu_from_sigma, nan, 1, 1.0)
+    _assert_raises_value_error(RenyiDPAccountant.mu_from_sigma, inf, 1, 1.0)
+    _assert_raises_value_error(RenyiDPAccountant.mu_from_sigma, 1.0, 1, nan)
+    _assert_raises_value_error(RenyiDPAccountant.mu_from_sigma, 1.0, 1, -0.5)
+
+    # RenyiDPAccountant.delta_from_eps_mu
+    _assert_raises_value_error(RenyiDPAccountant.delta_from_eps_mu, nan, 1.0)
+    _assert_raises_value_error(RenyiDPAccountant.delta_from_eps_mu, inf, 1.0)
+    _assert_raises_value_error(RenyiDPAccountant.delta_from_eps_mu, 1.0, nan)
+    assert RenyiDPAccountant.delta_from_eps_mu(1.0, inf) == 1.0
+
+    # RenyiDPAccountant.eps_from_sigma across all 3 methods (analytic_gaussian previously hung!)
+    for meth in ("rdp", "analytic_gaussian", "gdp"):
+        _assert_raises_value_error(RenyiDPAccountant.eps_from_sigma, nan, 1, 1e-5, 1.0, meth)
+        _assert_raises_value_error(RenyiDPAccountant.eps_from_sigma, inf, 1, 1e-5, 1.0, meth)
+        _assert_raises_value_error(RenyiDPAccountant.eps_from_sigma, 2.0, 1, 1e-5, nan, meth)
+        _assert_raises_value_error(RenyiDPAccountant.eps_from_sigma, 2.0, 1, 1e-5, -1.0, meth)
+
+    # RenyiDPAccountant.calibrate_sigma (previously fail-open sigma=1e-6 / 1e-12 on NaN!)
+    for meth in ("rdp", "analytic_gaussian", "gdp"):
+        _assert_raises_value_error(RenyiDPAccountant.calibrate_sigma, nan, 1, 1e-5, 1.0, meth)
+        _assert_raises_value_error(RenyiDPAccountant.calibrate_sigma, -inf, 1, 1e-5, 1.0, meth)
+        _assert_raises_value_error(RenyiDPAccountant.calibrate_sigma, 1.0, 1, 1e-5, nan, meth)
+        _assert_raises_value_error(RenyiDPAccountant.calibrate_sigma, 1.0, 1, 1e-5, inf, meth)
+        _assert_raises_value_error(RenyiDPAccountant.calibrate_sigma, 1.0, 1, 1e-5, -1.0, meth)
+        assert RenyiDPAccountant.calibrate_sigma(inf, 1, 1e-5, 1.0, meth) == 0.0
+        assert RenyiDPAccountant.calibrate_sigma(1e6, 1, 1e-5, 1.0, meth) == 0.0
+
+    # RenyiDPAccountant.optimal_cadence_theory
+    _assert_raises_value_error(RenyiDPAccountant.optimal_cadence_theory, nan, 1000.0, 1.0, 10.0)
+    _assert_raises_value_error(RenyiDPAccountant.optimal_cadence_theory, 0.1, inf, 1.0, 10.0)
+    _assert_raises_value_error(RenyiDPAccountant.optimal_cadence_theory, 0.1, 1000.0, nan, 10.0)
+    _assert_raises_value_error(RenyiDPAccountant.optimal_cadence_theory, 0.1, 1000.0, 1.0, nan)
+
+    # SVTCadenceController.__init__ (BUG-1 & NIT-5)
+    _assert_raises_value_error(SVTCadenceController, eps_total=nan, c_max=2)
+    _assert_raises_value_error(SVTCadenceController, eps_total=-1.0, c_max=2)
+    _assert_raises_value_error(SVTCadenceController, eps_total=1.0, threshold=nan)
+    _assert_raises_value_error(SVTCadenceController, eps_total=1.0, delta_q=nan)
+    _assert_raises_value_error(SVTCadenceController, eps_total=1.0, n_ref=nan)
+    _assert_raises_value_error(SVTCadenceController, eps_total=1.0, clip_residual=nan)
+    _assert_raises_value_error(SVTCadenceController, eps_total=1.0, contribution_model="k_bounded", k_max=0)
+    _assert_raises_value_error(SVTCadenceController, eps_total=1.0, k_max=-2)
+
+
+def test_tier5_bug2_adaptive_mrp_weight_normalization_and_nit1():
+    """BUG-2 & NIT-1: Weight normalization parity in AdaptiveHierarchicalMRP and n_plan validation."""
+    rng = np.random.default_rng(501)
+    y = np.clip(rng.normal(0.55, 0.08, size=120), 0.0, 1.0)
+    s = np.arange(120) % 4
+    w_norm = np.array([0.1, 0.2, 0.3, 0.4])
+    w_raw = w_norm * 1000.0
+
+    for sig in (0.0, 1.0):
+        e_norm = AdaptiveHierarchicalMRP.estimate_fixed_level(
+            y, s, w_norm, 0.5, sigma_dp=sig, rng=np.random.default_rng(11),
+        )
+        e_raw = AdaptiveHierarchicalMRP.estimate_fixed_level(
+            y, s, w_raw, 0.5, sigma_dp=sig, rng=np.random.default_rng(11),
+        )
+        assert 0.0 <= e_raw <= 1.0
+        assert abs(e_norm - e_raw) < 1e-12
+
+    h = _make_hierarchy(np.random.default_rng(502), n_samples=200)
+    for sig in (0.0, 1.5):
+        h_norm = AdaptiveHierarchicalMRP.estimate_hierarchical(
+            h["y"], h["s1"], h["s2"], h["s3"], h["w3"], h["p32"], h["p21"],
+            len(h["w1"]), len(h["w2"]), 0.5, sigma_dp=sig, rng=np.random.default_rng(12),
+        )
+        h_raw = AdaptiveHierarchicalMRP.estimate_hierarchical(
+            h["y"], h["s1"], h["s2"], h["s3"], h["w3"] * 1000.0, h["p32"], h["p21"],
+            len(h["w1"]), len(h["w2"]), 0.5, sigma_dp=sig, rng=np.random.default_rng(12),
+        )
+        assert 0.0 <= h_raw <= 1.0
+        assert abs(h_norm - h_raw) < 1e-12
+
+    # Invalid weights rejected across estimators
+    for bad_w in (np.array([]), np.zeros(4), np.array([-0.1, 0.5, 0.3, 0.3]), np.array([0.25, np.nan, 0.25, 0.5])):
+        _assert_raises_value_error(AdaptiveHierarchicalMRP.estimate_fixed_level, y, s, bad_w, 0.5)
+        _assert_raises_value_error(CoVerifiedBTRMRP.estimate, y, s, bad_w, 0.5)
+        _assert_raises_value_error(coordinate_median_mrp, y, s, bad_w, 0.5)
+
+    # NIT-1: estimate_auto_depth rejects NaN / inf / negative n_plan, accepts n_plan=0.0
+    for bad_np in (float("nan"), float("inf"), -10.0):
+        _assert_raises_value_error(
+            AdaptiveHierarchicalMRP.estimate_auto_depth,
+            h["y"], h["s1"], h["w1"], h["s2"], h["w2"], h["s3"], h["w3"], h["p32"], h["p21"],
+            0.5, eps_public=2.0, n_plan=bad_np, sigma_dp=1.0, rng=np.random.default_rng(13),
+        )
+    est0, lvl0 = AdaptiveHierarchicalMRP.estimate_auto_depth(
+        h["y"], h["s1"], h["w1"], h["s2"], h["w2"], h["s3"], h["w3"], h["p32"], h["p21"],
+        0.5, eps_public=2.0, n_plan=0.0, sigma_dp=1.0, rng=np.random.default_rng(14),
+    )
+    assert math.isfinite(est0) and lvl0 == "L1"
+
+
+def test_tier5_bug3_deep_list_pii_and_nit2_calibrator_validation():
+    """BUG-3 & NIT-2: PII at list index >= 50 caught; nesting depth guarded; invalid calibrator args rejected."""
+    rec_deep_pii = {
+        "schema": SCHEMA_ID,
+        "privacy": {"pii": False, "spatialBinMeters": 500},
+        "stratum": {"band": 2, "sx": 1},
+        "behavior": {"rainShelterRate": 0.6},
+        "extra": [0] * 55 + [{"email": "hidden@leak.com"}],
+    }
+    ok, errs = validate_play_summary(rec_deep_pii)
+    assert ok is False and any("email" in e for e in errs), f"Expected deep-list PII rejection, got {(ok, errs)}"
+
+    # Nesting depth guard (>32 levels) returns (False, errs) cleanly without RecursionError
+    nested: dict = {"leaf": 1}
+    for _ in range(40):
+        nested = {"wrap": nested}
+    rec_nested = {
+        "schema": SCHEMA_ID,
+        "privacy": {"pii": False, "spatialBinMeters": 500},
+        "stratum": {"band": 1, "sx": 0},
+        "behavior": {"rainShelterRate": 0.5},
+        "deep": nested,
+    }
+    ok_n, errs_n = validate_play_summary(rec_nested)
+    assert ok_n is False and any("nesting depth" in e for e in errs_n)
+
+    # NIT-2: negative / non-finite strata_weights, trust_region, base_part_share rejected
+    bad_sw = dict(KOSIS_STRATA_WEIGHTS)
+    bad_sw[(0, 0)] = -0.1
+    _assert_raises_value_error(StrictDPCalibrator, eps_total=2.0, strata_weights=bad_sw)
+    bad_sw_nan = dict(KOSIS_STRATA_WEIGHTS)
+    bad_sw_nan[(0, 0)] = float("nan")
+    _assert_raises_value_error(StrictDPCalibrator, eps_total=2.0, strata_weights=bad_sw_nan)
+    _assert_raises_value_error(StrictDPCalibrator, eps_total=2.0, trust_region=-0.2)
+    _assert_raises_value_error(StrictDPCalibrator, eps_total=2.0, trust_region=float("nan"))
+    bad_bp = np.full(10, 0.1)
+    bad_bp[0] = -0.05
+    _assert_raises_value_error(StrictDPCalibrator, eps_total=2.0, base_part_share=bad_bp)
+
+
+def test_tier5_bug4_non_spd_prior_cov_projected_empty_nondp():
+    """BUG-4: Non-SPD prior_cov is projected to min_eig >= 1e-6 even on empty non-DP input."""
+    w4 = np.full(4, 0.25)
+    prior_mu = np.full(4, 0.5)
+    empty_Y = np.empty((0, 4), dtype=np.float64)
+    empty_s = np.empty(0, dtype=np.int64)
+
+    bad_priors = [
+        np.zeros((4, 4)),
+        -0.05 * np.eye(4),
+        np.diag([0.05, 0.02, -0.02, 0.01]),
+        np.ones((4, 4)) * 0.02,
+        np.array([[0.01, 0.2, 0.0, 0.0], [0.0, 0.01, 0.0, 0.0], [0.0, 0.0, 0.02, 0.0], [0.0, 0.0, 0.0, 0.02]]),
+    ]
+    for bad in bad_priors:
+        _, c1 = MultivariateCovarianceMRP.fit_multivariate_mrp(empty_Y, empty_s, w4, prior_mu, bad, sigma_dp=0.0)
+        c2 = FactorDPMRP.fit(empty_Y, empty_s, w4, prior_mu, bad, rank=2, sigma_dp=0.0)["cov"]
+        assert np.allclose(c1, c1.T, atol=1e-12) and float(np.linalg.eigvalsh(c1).min()) >= 1e-6 - 1e-12
+        assert np.allclose(c2, c2.T, atol=1e-12) and float(np.linalg.eigvalsh(c2).min()) >= 1e-6 - 1e-12
+
+    # Non-finite prior_cov raises ValueError
+    nan_cov = np.eye(4) * 0.02
+    nan_cov[0, 1] = np.nan
+    _assert_raises_value_error(MultivariateCovarianceMRP.fit_multivariate_mrp, empty_Y, empty_s, w4, prior_mu, nan_cov)
+    _assert_raises_value_error(FactorDPMRP.fit, empty_Y, empty_s, w4, prior_mu, nan_cov)
+
+    # Already-SPD prior_cov stays bit-for-bit identical
+    spd = np.eye(4) * 0.03
+    _, c_id = MultivariateCovarianceMRP.fit_multivariate_mrp(empty_Y, empty_s, w4, prior_mu, spd, sigma_dp=0.0)
+    assert np.array_equal(c_id, spd)
+
+
+def test_tier5_bug5_svt_delta_q_guard_and_zero_var_tau():
+    """BUG-5: SVT sensitivity mismatch raises ValueError on step/drift; obs_var=0 & tau_sq=0 has zero NaN/warnings."""
+    # (5a) Under-calibrated delta_q rejected in compute_bounded_drift & step(), direct check_query allowed
+    ctrl = SVTCadenceController(
+        eps_total=1.0, delta_q=1e-4, n_ref=400.0, clip_residual=0.5, rng=np.random.default_rng(1),
+    )
+    _assert_raises_value_error(ctrl.compute_bounded_drift, np.array([1.0]), 0.5)
+    _assert_raises_value_error(ctrl.step, np.array([1.0]), 0.5)
+    trig, st = ctrl.check_query(0.01)
+    assert isinstance(trig, bool) and st["step"] == 1
+
+    # (5b) obs_var=0.0 and tau_sq=0.0 yields finite output with zero RuntimeWarnings
+    y = np.full(40, 0.5)
+    s = np.arange(40) % 4
+    w = np.full(4, 0.25)
+    h = _make_hierarchy(np.random.default_rng(505), n_samples=200)
+    with warnings.catch_warnings(record=True) as caught:
+        warnings.simplefilter("always", RuntimeWarning)
+        e_fix = AdaptiveHierarchicalMRP.estimate_fixed_level(
+            y, s, w, 0.5, sigma_dp=0.0, obs_var=0.0, tau_sq=0.0, adaptive_eb=True,
+        )
+        e_hier = AdaptiveHierarchicalMRP.estimate_hierarchical(
+            h["y"], h["s1"], h["s2"], h["s3"], h["w3"], h["p32"], h["p21"],
+            len(h["w1"]), len(h["w2"]), 0.5, sigma_dp=0.0, obs_var=0.0, tau_sq_levels=(0.0, 0.0, 0.0),
+        )
+    assert math.isfinite(e_fix) and 0.0 <= e_fix <= 1.0
+    assert math.isfinite(e_hier) and 0.0 <= e_hier <= 1.0
+    rt_warns = [w_i for w_i in caught if issubclass(w_i.category, RuntimeWarning)]
+    assert not rt_warns, f"Unexpected RuntimeWarnings: {[str(w_i.message) for w_i in rt_warns]}"
+
+
+def test_tier5_gap1_zero_coverage_production_paths():
+    """GAP-1: Exercise all 6 previously zero-coverage production paths end-to-end."""
+    rng = np.random.default_rng(601)
+
+    # Path 1: estimate_hierarchical(..., adaptive_eb=True, sigma_dp>0) on populated data
+    h = _make_hierarchy(rng, n_samples=4000)
+    sig_dp = RenyiDPAccountant.calibrate_sigma(2.0, n_epochs=1, delta=1e-5)
+    eh_adapt = AdaptiveHierarchicalMRP.estimate_hierarchical(
+        h["y"], h["s1"], h["s2"], h["s3"], h["w3"], h["p32"], h["p21"],
+        len(h["w1"]), len(h["w2"]), 0.5, sigma_dp=sig_dp, rng=np.random.default_rng(602), adaptive_eb=True,
+    )
+    assert math.isfinite(eh_adapt) and abs(eh_adapt - float(h["true_kosis"])) < 0.15
+
+    # Path 2: SVTCadenceController with parallel, k_bounded, and non-DP eps_total >= 1e6
+    for cm in ("parallel", "k_bounded"):
+        svt_c = SVTCadenceController(
+            eps_total=2.0, threshold=0.01, c_max=3, contribution_model=cm, k_max=2,
+            rng=np.random.default_rng(603),
+        )
+        for _ in range(5):
+            _, st_c = svt_c.step(np.full(500, 0.95), 0.10)
+            assert st_c["eps_spent"] <= 2.0 + 1e-6
+        assert svt_c.privacy_summary()["contribution_model"] == cm
+    svt_ndp = SVTCadenceController(eps_total=1e7, threshold=0.05, c_max=2, rng=np.random.default_rng(604))
+    trig_ndp, st_ndp = svt_ndp.step(np.full(400, 0.8), 0.5)
+    assert trig_ndp is True and st_ndp["eps_spent"] == 0.0 and svt_ndp.sigma_update == 0.0
+
+    # Path 3: identify_conformity_and_debias (non-DP Sybil, DP sparse-arm global fallback, stratified 9v10)
+    w5 = np.full(5, 0.2)
+    s_lo = rng.integers(0, 5, size=200)
+    s_hi = rng.integers(0, 5, size=200)
+    y_lo = np.clip(0.35 + rng.normal(0.0, 0.05, size=200), 0.0, 1.0)
+    y_hi = np.clip(0.55 + rng.normal(0.0, 0.05, size=200), 0.0, 1.0)
+    p_ndp_syb, e_ndp_syb = PerformativeDebiasedLoop.identify_conformity_and_debias(
+        0.50, 0.45, y_lo, y_hi, 0.20, 0.70, sigma_dp_ctrl=0.0,
+        strata_lo=s_lo, strata_hi=s_hi, weights=w5, cv_cfg=CVDefenseConfig(),
+    )
+    assert math.isfinite(p_ndp_syb) and 0.0 <= e_ndp_syb <= 0.85
+
+    # DP sparse-arm global fallback (pop_w <= 0.25 with high noise / tiny sample)
+    p_sp, e_sp = PerformativeDebiasedLoop.identify_conformity_and_debias(
+        0.50, 0.45, np.array([0.4, 0.5]), np.array([0.6, 0.7]), 0.20, 0.70,
+        sigma_dp_ctrl=8.0, rng=np.random.default_rng(605),
+        strata_lo=np.array([0, 1]), strata_hi=np.array([0, 1]), weights=w5,
+    )
+    assert math.isfinite(p_sp) and math.isfinite(e_sp)
+
+    # Stratified n_lo=9 vs 10 DP continuity (randomized, no hard raw count cutoff)
+    etas_9 = [
+        PerformativeDebiasedLoop.identify_conformity_and_debias(
+            0.55, 0.50, np.full(9, 0.35), np.full(20, 0.65), 0.20, 0.80,
+            sigma_dp_ctrl=2.0, rng=np.random.default_rng(610 + k),
+            strata_lo=np.arange(9) % 5, strata_hi=np.arange(20) % 5, weights=w5,
+        )[1]
+        for k in range(15)
+    ]
+    assert float(np.std(etas_9)) > 1e-6
+
+    # Path 4: MultivariateCovarianceMRP.fit_factor_dp_mrp delegation & shrinkage="linear"
+    Y4 = np.clip(rng.normal(0.5, 0.1, size=(400, 4)), 0.0, 1.0)
+    s4 = rng.integers(0, 5, size=400)
+    pmu4 = np.full(4, 0.5)
+    pcov4 = np.eye(4) * 0.025
+    fac_del = MultivariateCovarianceMRP.fit_factor_dp_mrp(
+        Y4, s4, w5, pmu4, pcov4, rank=2, sigma_dp=sig_dp, rng=np.random.default_rng(630),
+    )
+    assert fac_del["cov"].shape == (4, 4) and float(np.linalg.eigvalsh(fac_del["cov"]).min()) > 0.0
+    for sig_use in (0.0, sig_dp):
+        mu_l, cov_l = MultivariateCovarianceMRP.fit_multivariate_mrp(
+            Y4, s4, w5, pmu4, pcov4, sigma_dp=sig_use, rng=np.random.default_rng(631), shrinkage="linear",
+        )
+        assert np.all(np.isfinite(mu_l)) and float(np.linalg.eigvalsh(cov_l).min()) > 0.0
+
+    # Path 5: play_calibration.py string alterEgoCorrections, certificate() at ep0/non-DP, non-uniform metric_weights, json/dir load
+    ae_str_rec = {
+        "alterEgoCorrections": {"rain": "shelter", "social": "talk", "spend": "generous"},
+    }
+    ext_r = _extract_real_metrics(ae_str_rec)
+    assert ext_r["rain_shelter_rate"] == 0.85 and ext_r["social_rate_norm"] == 0.78 and ext_r["shop_rate_norm"] == 0.75
+
+    cal_ep0 = StrictDPCalibrator(eps_total=2.0, n_epochs=2, metric_weights=(0.4, 0.15, 0.15, 0.15, 0.15), seed=5)
+    cert0 = cal_ep0.certificate()
+    assert cert0["epochs_used"] == 0 and cert0["eps_spent"] == 0.0 and isinstance(cert0["sigma_per_metric"], dict)
+
+    cal_ndp = StrictDPCalibrator(eps_total=1e9, n_epochs=1, seed=5)
+    cert_ndp = cal_ndp.certificate()
+    assert cert_ndp["strict_dp"] is False and cert_ndp["eps_spent"] == 0.0
+
+    with tempfile.TemporaryDirectory() as td:
+        p_dir = pathlib.Path(td)
+        rec_one = _make_play_record(1, 0, rain=0.72)
+        f_dict = p_dir / "single.json"
+        f_dict.write_text(json.dumps(rec_one), encoding="utf8")
+        f_list = p_dir / "batch.json"
+        f_list.write_text(json.dumps([rec_one, _make_play_record(2, 1, rain=0.68)]), encoding="utf8")
+        b_dict = load_play_calibration(f_dict, strict_dp=True, eps_total=2.0, seed=1)
+        b_list = load_play_calibration(f_list, strict_dp=True, eps_total=2.0, seed=2)
+        b_dir = load_play_calibration(p_dir, strict_dp=True, eps_total=2.0, seed=3)
+        for br in (b_dict, b_list, b_dir):
+            assert isinstance(br, CalibratedArchetypeBrain) and br.mrp_result["dp_certificate"]["strict_dp"] is True
+
+    # Path 6: trimmed_mean_and_count & estimate_fixed_level(q_trim=0.2, sigma_dp=0.0)
+    assert trimmed_mean_and_count(np.array([]), 0.2) == (0.0, 0)
+    tm_small_v, tm_small_n = trimmed_mean_and_count(np.array([0.2, 0.4, 0.6]), 0.2)
+    assert abs(tm_small_v - 0.4) < 1e-12 and tm_small_n == 3
+    tm_med, tm_n = trimmed_mean_and_count(np.array([0.1, 0.2, 0.5, 0.8, 0.9]), 0.5)
+    assert abs(tm_med - 0.5) < 1e-12 and tm_n == 1
+    tm_val, tm_cnt = trimmed_mean_and_count(np.array([0.0, 0.4, 0.5, 0.6, 1.0]), 0.2)
+    assert abs(tm_val - 0.5) < 1e-12 and tm_cnt == 3
+    e_trim = AdaptiveHierarchicalMRP.estimate_fixed_level(
+        np.concatenate([np.full(40, 0.5), np.array([0.0, 0.0, 1.0, 1.0])]),
+        np.arange(44) % 4, np.full(4, 0.25), 0.5, sigma_dp=0.0, q_trim=0.2,
+    )
+    assert math.isfinite(e_trim) and abs(e_trim - 0.5) < 0.05
+
+
+def test_tier5_c2_fail_closed_sigma_dp_tiny_weights_and_nits():
+    """Tier-5 Cycle 2 regression: C2-BUG-1 (fail-closed sigma_dp across all 12 DP estimators),
+    C2-BUG-2 (near-zero positive weight normalization parity), and C2-NIT-1..3."""
+    y = np.full(40, 0.7, dtype=np.float64)
+    s = np.arange(40, dtype=np.int64) % 4
+    w_norm = np.full(4, 0.25, dtype=np.float64)
+    w_tiny = np.full(4, 1e-15, dtype=np.float64)
+    s1 = s % 2
+    s2 = s
+    s3 = s
+    w1 = np.full(2, 0.5, dtype=np.float64)
+    w2 = w_norm.copy()
+    p21 = np.array([0, 1, 0, 1], dtype=np.int64)
+    p32 = np.arange(4, dtype=np.int64)
+    Y2 = np.column_stack([y, np.full(40, 0.6, dtype=np.float64)])
+    prior_mu = np.array([0.5, 0.5], dtype=np.float64)
+    prior_cov = np.eye(2, dtype=np.float64) * 0.04
+    y_lo = np.full(40, 0.4, dtype=np.float64)
+    y_hi = np.full(40, 0.55, dtype=np.float64)
+
+    # 1. C2-BUG-1: ALL 12 DP estimators must reject NaN, negative, and +inf sigma_dp
+    for bad_sig in (float("nan"), -1.0, float("inf"), float("-inf")):
+        rng_i = np.random.default_rng(101)
+        estimators_12 = [
+            ("estimate_fixed_level", lambda bs=bad_sig: AdaptiveHierarchicalMRP.estimate_fixed_level(
+                y, s, w_norm, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("estimate_hierarchical", lambda bs=bad_sig: AdaptiveHierarchicalMRP.estimate_hierarchical(
+                y, s1, s2, s3, w_norm, p32, p21, 2, 4, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("estimate_auto_depth", lambda bs=bad_sig: AdaptiveHierarchicalMRP.estimate_auto_depth(
+                y, s1, s2, s3, w1, w2, w_norm, p32, p21, 0.5, eps_public=1.0, sigma_dp=bs, rng=rng_i, n_plan=40.0)),
+            ("CoVerifiedBTRMRP.estimate", lambda bs=bad_sig: CoVerifiedBTRMRP.estimate(
+                y, s, w_norm, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("coordinate_median_mrp", lambda bs=bad_sig: coordinate_median_mrp(
+                y, s, w_norm, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("geometric_median_mrp", lambda bs=bad_sig: geometric_median_mrp(
+                y, s, w_norm, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("iterative_filtering_mrp", lambda bs=bad_sig: iterative_filtering_mrp(
+                y, s, w_norm, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("dp_huber_mrp", lambda bs=bad_sig: dp_huber_mrp(
+                y, s, w_norm, 0.5, sigma_dp=bs, rng=rng_i)),
+            ("estimate_delta_eco_dp", lambda bs=bad_sig: PerformativeDebiasedLoop.estimate_delta_eco_dp(
+                y, np.full(40, 0.5), sigma_ae=bs, rng=rng_i, strata_ae=s, weights=w_norm)),
+            ("identify_conformity_and_debias", lambda bs=bad_sig: PerformativeDebiasedLoop.identify_conformity_and_debias(
+                0.65, 0.5, y_lo, y_hi, 0.25, 0.75, sigma_dp_ctrl=bs, rng=rng_i, strata_lo=s, strata_hi=s, weights=w_norm)),
+            ("fit_multivariate_mrp", lambda bs=bad_sig: MultivariateCovarianceMRP.fit_multivariate_mrp(
+                Y2, s, w_norm, prior_mu, prior_cov, sigma_dp=bs, rng=rng_i)),
+            ("FactorDPMRP.fit", lambda bs=bad_sig: FactorDPMRP.fit(
+                Y2, s, w_norm, prior_mu, prior_cov, rank=2, sigma_dp=bs, rng=rng_i)),
+        ]
+        assert len(estimators_12) == 12
+        for name, call in estimators_12:
+            raised = False
+            try:
+                call()
+            except ValueError:
+                raised = True
+            assert raised, f"{name} failed to raise ValueError for sigma_dp={bad_sig}"
+
+    # 2. C2-BUG-2: Near-zero positive weights np.full(4, 1e-15) must match normalized weights to < 1e-9
+    e_fl_n = AdaptiveHierarchicalMRP.estimate_fixed_level(y, s, w_norm, 0.5, sigma_dp=0.0)
+    e_fl_t = AdaptiveHierarchicalMRP.estimate_fixed_level(y, s, w_tiny, 0.5, sigma_dp=0.0)
+    assert abs(e_fl_n - e_fl_t) < 1e-9
+
+    e_hi_n = AdaptiveHierarchicalMRP.estimate_hierarchical(y, s1, s2, s3, w_norm, p32, p21, 2, 4, 0.5, sigma_dp=0.0)
+    e_hi_t = AdaptiveHierarchicalMRP.estimate_hierarchical(y, s1, s2, s3, w_tiny, p32, p21, 2, 4, 0.5, sigma_dp=0.0)
+    assert abs(e_hi_n - e_hi_t) < 1e-9
+
+    cv_n = CoVerifiedBTRMRP.estimate(y, s, w_norm, 0.5, sigma_dp=0.0)["estimate"]
+    cv_t = CoVerifiedBTRMRP.estimate(y, s, w_tiny, 0.5, sigma_dp=0.0)["estimate"]
+    assert abs(cv_n - cv_t) < 1e-9
+
+    mv_mu_n, mv_cov_n = MultivariateCovarianceMRP.fit_multivariate_mrp(Y2, s, w_norm, prior_mu, prior_cov, sigma_dp=0.0)
+    mv_mu_t, mv_cov_t = MultivariateCovarianceMRP.fit_multivariate_mrp(Y2, s, w_tiny, prior_mu, prior_cov, sigma_dp=0.0)
+    assert np.allclose(mv_mu_n, mv_mu_t, atol=1e-9) and np.allclose(mv_cov_n, mv_cov_t, atol=1e-9)
+
+    f_n = FactorDPMRP.fit(Y2, s, w_norm, prior_mu, prior_cov, rank=2, sigma_dp=0.0)
+    f_t = FactorDPMRP.fit(Y2, s, w_tiny, prior_mu, prior_cov, rank=2, sigma_dp=0.0)
+    assert np.allclose(f_n["mu"], f_t["mu"], atol=1e-9) and np.allclose(f_n["cov"], f_t["cov"], atol=1e-9)
+
+    ae_n = PerformativeDebiasedLoop.estimate_delta_eco_dp(y, np.full(40, 0.5), sigma_ae=0.0, strata_ae=s, weights=w_norm)
+    ae_t = PerformativeDebiasedLoop.estimate_delta_eco_dp(y, np.full(40, 0.5), sigma_ae=0.0, strata_ae=s, weights=w_tiny)
+    assert abs(ae_n - ae_t) < 1e-9
+
+    deb_n = PerformativeDebiasedLoop.identify_conformity_and_debias(
+        0.65, 0.5, y_lo, y_hi, 0.25, 0.75, sigma_dp_ctrl=0.0, strata_lo=s, strata_hi=s, weights=w_norm
+    )
+    deb_t = PerformativeDebiasedLoop.identify_conformity_and_debias(
+        0.65, 0.5, y_lo, y_hi, 0.25, 0.75, sigma_dp_ctrl=0.0, strata_lo=s, strata_hi=s, weights=w_tiny
+    )
+    assert abs(deb_n[0] - deb_t[0]) < 1e-9 and abs(deb_n[1] - deb_t[1]) < 1e-9
+
+    for base_fn in (coordinate_median_mrp, geometric_median_mrp, iterative_filtering_mrp, dp_huber_mrp):
+        b_n = base_fn(y, s, w_norm, 0.5, sigma_dp=0.0)
+        b_t = base_fn(y, s, w_tiny, 0.5, sigma_dp=0.0)
+        assert abs(b_n - b_t) < 1e-9, f"{base_fn.__name__} tiny-weight mismatch: {b_n} vs {b_t}"
+
+    # 3. C2-NIT-1: Tuple PII payload rejected by validate_play_summary
+    rec_tup = _make_play_record(1, 0, rain=0.70)
+    rec_tup["extra"] = ({"email": "t@x.com"},)
+    ok_t, errs_t = validate_play_summary(rec_tup)
+    assert (not ok_t) and any("forbidden PII" in e for e in errs_t)
+
+    # 4. C2-NIT-2: eta_cap=nan rejected by identify_conformity_and_debias and StrictDPCalibrator
+    for bad_eta in (float("nan"), float("inf"), float("-inf")):
+        raised_deb = False
+        try:
+            PerformativeDebiasedLoop.identify_conformity_and_debias(
+                0.65, 0.5, y_lo, y_hi, 0.25, 0.75, eta_cap=bad_eta
+            )
+        except ValueError:
+            raised_deb = True
+        assert raised_deb, f"identify_conformity_and_debias did not reject eta_cap={bad_eta}"
+
+    for bad_eta in (float("nan"), float("inf"), -0.1, 0.0, 1.0, 1.2):
+        raised_cal = False
+        try:
+            StrictDPCalibrator(eps_total=2.0, n_epochs=1, eta_cap=bad_eta)
+        except ValueError:
+            raised_cal = True
+        assert raised_cal, f"StrictDPCalibrator did not reject eta_cap={bad_eta}"
+
+    # 5. C2-NIT-3: effective_mismatch zero-denom, auto-depth (inf, 0.0), and ultra-small eps RDP calibrate_sigma
+    mm_zero = RenyiDPAccountant.effective_mismatch(w_norm, w_norm, n_ep=100.0, sigma_s=0.0, obs_var=0.0, tau_sq=0.0)
+    assert math.isfinite(mm_zero) and mm_zero == 0.0
+
+    _, lvl_ndp = AdaptiveHierarchicalMRP.estimate_auto_depth(
+        y, s1, s2, s3, w1, w2, w_norm, p32, p21, 0.5, eps_public=float("inf"), sigma_dp=0.0, n_plan=0.0,
+    )
+    _, lvl_dp = AdaptiveHierarchicalMRP.estimate_auto_depth(
+        y, s1, s2, s3, w1, w2, w_norm, p32, p21, 0.5,
+        eps_public=float("inf"), sigma_dp=1.0, rng=np.random.default_rng(7), n_plan=0.0,
+    )
+    assert lvl_ndp == "L1" and lvl_dp == "L1"
+
+    sig_tiny_eps = RenyiDPAccountant.calibrate_sigma(1e-9, 1, 1e-5, method="rdp")
+    assert math.isfinite(sig_tiny_eps) and sig_tiny_eps > 0.0
+    eps_rt, _ = RenyiDPAccountant.eps_from_sigma(sig_tiny_eps, 1, 1e-5, method="rdp")
+    assert math.isfinite(eps_rt) and eps_rt <= 1e-9 * 1.01
+
+
+# ==============================================================================
 # Direct Runner (Zero pytest dependency)
 # ==============================================================================
 
@@ -1460,6 +1936,13 @@ TESTS = [
     test_reg4_performative_zero_and_negative_gap_fallback,
     test_reg5_rdp_calibrate_sigma_small_sensitivity_roundtrip,
     test_reg6_multivariate_and_factor_1d_input_d1,
+    test_tier5_bug1_nan_invalid_rejection_no_hang,
+    test_tier5_bug2_adaptive_mrp_weight_normalization_and_nit1,
+    test_tier5_bug3_deep_list_pii_and_nit2_calibrator_validation,
+    test_tier5_bug4_non_spd_prior_cov_projected_empty_nondp,
+    test_tier5_bug5_svt_delta_q_guard_and_zero_var_tau,
+    test_tier5_gap1_zero_coverage_production_paths,
+    test_tier5_c2_fail_closed_sigma_dp_tiny_weights_and_nits,
 ]
 
 

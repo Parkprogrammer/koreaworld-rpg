@@ -58,7 +58,9 @@ PRIOR_TARGETS: dict[str, float] = {
 }
 
 
-def _scan_forbidden(obj, prefix: str = "") -> list[str]:
+def _scan_forbidden(obj, prefix: str = "", _depth: int = 0) -> list[str]:
+    if _depth > 32:
+        return [f"excessive nesting depth at {prefix or '<root>'}"]
     bad = []
     if isinstance(obj, dict):
         for k, v in obj.items():
@@ -66,10 +68,10 @@ def _scan_forbidden(obj, prefix: str = "") -> list[str]:
             full = f"{prefix}.{k}" if prefix else str(k)
             if kl in FORBIDDEN_PII_KEYS:
                 bad.append(f"forbidden PII key: {full}")
-            bad.extend(_scan_forbidden(v, full))
-    elif isinstance(obj, list):
-        for i, item in enumerate(obj[:50]):
-            bad.extend(_scan_forbidden(item, f"{prefix}[{i}]"))
+            bad.extend(_scan_forbidden(v, full, _depth + 1))
+    elif isinstance(obj, (list, tuple)):
+        for i, item in enumerate(obj):
+            bad.extend(_scan_forbidden(item, f"{prefix}[{i}]", _depth + 1))
     return bad
 
 
@@ -509,6 +511,9 @@ class StrictDPCalibrator:
         if accounting_method not in {"rdp", "analytic_gaussian", "gdp"}:
             raise ValueError(f"Unknown accounting_method: {accounting_method!r}")
 
+        if not math.isfinite(trust_region) or trust_region < 0.0:
+            raise ValueError(f"trust_region must be finite and non-negative, got {trust_region}")
+
         self.eps_total = float(eps_total)
         self.delta = float(delta)
         self.n_epochs = int(n_epochs)
@@ -518,12 +523,17 @@ class StrictDPCalibrator:
         self.use_surge_gate = bool(use_surge_gate)
         self.trust_region = float(trust_region)
         self.ema_lambda = float(ema_lambda)
-        self.eta_cap = float(eta_cap)
+        eta_cap_f = float(eta_cap)
+        if not math.isfinite(eta_cap_f) or not (0.0 < eta_cap_f < 1.0):
+            raise ValueError(f"eta_cap must be finite and in (0, 1), got {eta_cap}")
+        self.eta_cap = eta_cap_f
         self.accounting_method = accounting_method
         self.rng = np.random.default_rng(seed)
 
-        sw = strata_weights or KOSIS_STRATA_WEIGHTS
+        sw = strata_weights if strata_weights is not None else KOSIS_STRATA_WEIGHTS
         w_vec = np.array([float(sw.get(cell, 0.0)) for cell in STRATA_ORDER], dtype=np.float64)
+        if not np.all(np.isfinite(w_vec)) or np.any(w_vec < 0.0):
+            raise ValueError("strata_weights must be finite and non-negative")
         w_sum = float(w_vec.sum())
         if w_sum <= 0.0:
             raise ValueError("strata_weights must have positive total weight")
@@ -533,7 +543,10 @@ class StrictDPCalibrator:
             bp = np.asarray(base_part_share, dtype=np.float64).ravel()
             if bp.size != len(STRATA_ORDER):
                 raise ValueError(f"base_part_share must have length {len(STRATA_ORDER)}, got {bp.size}")
-            self.base_part_share: np.ndarray | None = bp / max(float(bp.sum()), 1e-12)
+            bp_sum = float(bp.sum())
+            if not np.all(np.isfinite(bp)) or np.any(bp < 0.0) or not math.isfinite(bp_sum) or bp_sum <= 0.0:
+                raise ValueError("base_part_share must be finite, non-negative, and have positive sum")
+            self.base_part_share: np.ndarray | None = bp / bp_sum
         else:
             self.base_part_share = None
 

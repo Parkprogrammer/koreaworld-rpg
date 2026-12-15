@@ -71,6 +71,48 @@ def _sanitize_bounded(
     return np.clip(np.nan_to_num(a, nan=fill, posinf=hi, neginf=lo), lo, hi)
 
 
+def _normalize_strata_weights(
+    weights: np.ndarray,
+    *,
+    divide_only_if_unnormalized: bool = False,
+) -> np.ndarray:
+    """Validate non-empty finite non-negative weights with positive sum and normalize."""
+    w_arr = np.asarray(weights, dtype=np.float64).ravel()
+    if w_arr.size == 0 or not np.all(np.isfinite(w_arr)) or np.any(w_arr < 0.0):
+        raise ValueError("weights must be non-empty, finite, and non-negative")
+    w_sum = float(w_arr.sum())
+    if not math.isfinite(w_sum) or w_sum <= 0.0:
+        raise ValueError("weights must have positive sum")
+    if divide_only_if_unnormalized:
+        if abs(w_sum - 1.0) > 1e-12:
+            w_arr = w_arr / w_sum
+        return w_arr
+    return w_arr / w_sum
+
+
+def _validate_sigma_dp(sigma_dp: float, name: str = "sigma_dp") -> bool:
+    """Fail-closed DP noise scale validation; return True iff strict DP mode is active."""
+    s = float(sigma_dp)
+    if not math.isfinite(s) or s < 0.0:
+        raise ValueError(f"{name} must be finite and non-negative, got {sigma_dp}")
+    return s > 0.0
+
+
+def _validate_spd_prior_cov(prior_cov: np.ndarray, d: int) -> np.ndarray:
+    """Symmetrize prior_cov, reject non-finite/wrong-shape, and project to SPD if min_eig < 1e-6."""
+    pc_in = np.asarray(prior_cov, dtype=np.float64)
+    if pc_in.shape != (d, d) or not np.all(np.isfinite(pc_in)):
+        raise ValueError(f"prior_cov must be a finite ({d}, {d}) matrix, got shape {pc_in.shape}")
+    pc = 0.5 * (pc_in + pc_in.T)
+    ev_p, evec_p = np.linalg.eigh(pc)
+    if not np.all(np.isfinite(ev_p)):
+        raise ValueError("prior_cov eigendecomposition produced non-finite eigenvalues")
+    if float(ev_p[0]) < 1e-6:
+        pc = evec_p @ np.diag(np.maximum(ev_p, 1e-6)) @ evec_p.T
+        pc = 0.5 * (pc + pc.T)
+    return pc
+
+
 def _log_std_normal_cdf(x: float) -> float:
     """Numerically stable log(Phi(x)) for all real x without underflow or overflow.
 
@@ -108,8 +150,10 @@ class RenyiDPAccountant:
         """Exact GDP parameter mu = sqrt(T) * sensitivity / sigma (Dong, Roth, Su 2022)."""
         if n_epochs < 1:
             raise ValueError(f"n_epochs must be >= 1, got {n_epochs}")
-        if sensitivity < 0.0:
-            raise ValueError(f"sensitivity must be non-negative, got {sensitivity}")
+        if not math.isfinite(sensitivity) or sensitivity < 0.0:
+            raise ValueError(f"sensitivity must be finite and non-negative, got {sensitivity}")
+        if not math.isfinite(sigma):
+            raise ValueError(f"sigma must be finite, got {sigma}")
         if sigma <= 0.0:
             return float("inf") if sensitivity > 0.0 else 0.0
         return float(math.sqrt(n_epochs) * sensitivity / sigma)
@@ -122,6 +166,10 @@ class RenyiDPAccountant:
         without overflow or catastrophic cancellation (Balle & Wang 2018 Thm 8;
         Dong, Roth, Su 2022 Cor 2.13).
         """
+        if not math.isfinite(eps):
+            raise ValueError(f"eps must be finite, got {eps}")
+        if math.isnan(mu):
+            raise ValueError(f"mu must not be NaN, got {mu}")
         if mu <= 0.0:
             return 0.0
         if not math.isfinite(mu):
@@ -159,14 +207,22 @@ class RenyiDPAccountant:
             raise ValueError(f"n_epochs must be >= 1, got {n_epochs}")
         if method not in {"rdp", "analytic_gaussian", "gdp"}:
             raise ValueError(f"Unknown accounting method: {method!r}")
+        if not math.isfinite(sigma):
+            raise ValueError(f"sigma must be finite, got {sigma}")
+        if not math.isfinite(sensitivity) or sensitivity < 0.0:
+            raise ValueError(f"sensitivity must be finite and non-negative, got {sensitivity}")
 
         if sigma <= 0.0:
             return float("inf"), (1.0 if method == "rdp" else float("inf"))
 
         if method == "rdp":
             log_inv_d = math.log(1.0 / delta)
-            c = n_epochs * (sensitivity ** 2) / (2.0 * (sigma ** 2))
-            alpha_opt = 1.0 + math.sqrt(log_inv_d / max(c, 1e-18))
+            if sigma < 1e150:
+                c = n_epochs * (sensitivity ** 2) / (2.0 * (sigma ** 2))
+            else:
+                ratio = sensitivity / sigma
+                c = 0.5 * n_epochs * (ratio * ratio)
+            alpha_opt = 1.0 + math.sqrt(log_inv_d / max(c, 1e-300))
             alpha_opt = max(1.0001, alpha_opt)
             eps = c * alpha_opt + log_inv_d / (alpha_opt - 1.0)
             return float(eps), float(alpha_opt)
@@ -203,11 +259,15 @@ class RenyiDPAccountant:
             raise ValueError(f"n_epochs must be >= 1, got {n_epochs}")
         if method not in {"rdp", "analytic_gaussian", "gdp"}:
             raise ValueError(f"Unknown accounting method: {method!r}")
+        if math.isnan(eps_total):
+            raise ValueError(f"eps_total must not be NaN, got {eps_total}")
+        if not math.isfinite(sensitivity) or sensitivity < 0.0:
+            raise ValueError(f"sensitivity must be finite and non-negative, got {sensitivity}")
         if eps_total >= 1e6:
             return 0.0
         if eps_total <= 0.0:
             raise ValueError(f"eps_total must be positive, got {eps_total}")
-        if sensitivity <= 0.0:
+        if sensitivity == 0.0:
             return 0.0
 
         if method == "rdp":
@@ -220,6 +280,9 @@ class RenyiDPAccountant:
                     break
             while RenyiDPAccountant.eps_from_sigma(hi, n_epochs, delta, sens, method="rdp")[0] > eps_total:
                 hi *= 2.0
+                if not math.isfinite(hi) or hi > 1e290:
+                    hi = 1e290
+                    break
             for _ in range(70):
                 mid = 0.5 * (lo + hi)
                 eps_mid, _ = RenyiDPAccountant.eps_from_sigma(mid, n_epochs, delta, sens, method="rdp")
@@ -257,15 +320,19 @@ class RenyiDPAccountant:
         of both RDP (sum_k alpha * Delta_k^2 / (2 * sigma_k^2) = alpha / (2 * sigma_total^2))
         and GDP (sqrt(sum_k (Delta_k / sigma_k)^2) = 1 / sigma_total).
         """
+        if not math.isfinite(sigma_total):
+            raise ValueError(f"sigma_total must be finite, got {sigma_total}")
+        if any(not math.isfinite(p) or p <= 0.0 for p in precision_weights):
+            raise ValueError("All precision_weights must be finite and strictly positive")
         if abs(sum(precision_weights) - 1.0) > 1e-6:
             raise ValueError(f"precision_weights must sum to 1.0, got {sum(precision_weights)}")
-        if any(p <= 0.0 for p in precision_weights):
-            raise ValueError("All precision_weights must be strictly positive")
         if sigma_total <= 0.0:
             return tuple(0.0 for _ in precision_weights)
         sens = sensitivities if sensitivities is not None else tuple(1.0 for _ in precision_weights)
         if len(sens) != len(precision_weights):
             raise ValueError("sensitivities and precision_weights must have identical length")
+        if any(not math.isfinite(d) or d < 0.0 for d in sens):
+            raise ValueError("All sensitivities must be finite and non-negative")
         return tuple(float(d * sigma_total / math.sqrt(p)) for d, p in zip(sens, precision_weights))
 
     @staticmethod
@@ -290,6 +357,18 @@ class RenyiDPAccountant:
           - "parallel":      T* propto (N_tot * eps_total)^(2/3)
           - "k_bounded":     exact global minimizer of A/T + B * min(T, k_max) * T^2
         """
+        for _name, _val in (
+            ("delta_shift", delta_shift),
+            ("n_tot", n_tot),
+            ("eps_total", eps_total),
+            ("m_mismatch", m_mismatch),
+            ("p_z", p_z),
+            ("delta_z", delta_z),
+            ("ema_lambda", ema_lambda),
+            ("k_max", k_max),
+        ):
+            if not math.isfinite(_val):
+                raise ValueError(f"{_name} must be finite, got {_val}")
         if not (0.0 < ema_lambda <= 1.0):
             raise ValueError(f"ema_lambda must be in (0, 1], got {ema_lambda}")
         if p_z <= 0.0 or delta_z <= 0.0:
@@ -344,7 +423,10 @@ class RenyiDPAccountant:
         p = np.maximum(np.asarray(part_shares, dtype=np.float64), 1e-12)
         nc = p * max(float(n_ep), 1.0)
         var_c = float(obs_var) / nc + (float(sigma_s) ** 2) / (nc ** 2)
-        gamma = np.where(nc >= float(occ_gate), float(tau_sq) / (float(tau_sq) + var_c), 0.0)
+        tau_f = float(tau_sq)
+        denom = tau_f + var_c
+        safe_denom = np.where(denom > 0.0, denom, 1.0)
+        gamma = np.where((nc >= float(occ_gate)) & (denom > 0.0), tau_f / safe_denom, 0.0)
         return float(np.sum((w ** 2) * (gamma ** 2) / (p ** 2)))
 
 
@@ -382,28 +464,30 @@ class SVTCadenceController:
         k_max: int = 4,
         rng: np.random.Generator | None = None,
     ) -> None:
-        if eps_total <= 0.0:
-            raise ValueError(f"eps_total must be positive, got {eps_total}")
+        if math.isnan(eps_total) or eps_total <= 0.0:
+            raise ValueError(f"eps_total must be positive (non-NaN), got {eps_total}")
         if not (0.0 < delta < 1.0):
             raise ValueError(f"delta must be in (0, 1), got {delta}")
-        if threshold < 0.0:
-            raise ValueError(f"threshold must be non-negative, got {threshold}")
+        if not math.isfinite(threshold) or threshold < 0.0:
+            raise ValueError(f"threshold must be finite and non-negative, got {threshold}")
         if c_max < 1:
             raise ValueError(f"c_max must be >= 1, got {c_max}")
         if not (0.0 < svt_frac < 1.0):
             raise ValueError(f"svt_frac must be in (0, 1), got {svt_frac}")
+        if not math.isfinite(n_ref) or n_ref <= 0.0 or not math.isfinite(clip_residual) or clip_residual <= 0.0:
+            raise ValueError("n_ref and clip_residual must be finite and positive")
         if delta_q is not None:
-            if delta_q <= 0.0:
-                raise ValueError(f"delta_q must be positive, got {delta_q}")
+            if not math.isfinite(delta_q) or delta_q <= 0.0:
+                raise ValueError(f"delta_q must be finite and positive, got {delta_q}")
             dq = float(delta_q)
         else:
-            if n_ref <= 0.0 or clip_residual <= 0.0:
-                raise ValueError("n_ref and clip_residual must be positive")
             dq = float(clip_residual) / float(n_ref)
         if accounting_method not in {"rdp", "analytic_gaussian", "gdp"}:
             raise ValueError(f"Unknown accounting_method: {accounting_method!r}")
         if contribution_model not in {"repeated_play", "parallel", "k_bounded"}:
             raise ValueError(f"Unknown contribution_model: {contribution_model!r}")
+        if not math.isfinite(k_max) or k_max < 1:
+            raise ValueError(f"k_max must be finite and >= 1, got {k_max}")
 
         self.eps_total = float(eps_total)
         self.delta = float(delta)
@@ -467,6 +551,12 @@ class SVTCadenceController:
 
     def compute_bounded_drift(self, y: np.ndarray, ref_value: float | np.ndarray) -> float:
         """Compute add/remove Delta_q-sensitive drift query without dividing by raw len(y)."""
+        actual_sens = self.clip_residual / self.n_ref
+        if actual_sens > self.delta_q * (1.0 + 1e-9):
+            raise ValueError(
+                f"compute_bounded_drift sensitivity clip_residual/n_ref={actual_sens:.6g} "
+                f"exceeds configured delta_q={self.delta_q:.6g}"
+            )
         y_clip = _sanitize_bounded(y, 0.0, 1.0, nan_fill=0.5)
         ref_clip = _sanitize_bounded(ref_value, 0.0, 1.0, nan_fill=0.5)
         resid = np.clip(
@@ -637,11 +727,11 @@ class AdaptiveHierarchicalMRP:
         disjoint strata with total RDP = alpha / (2 * sigma_dp^2). All anchoring and
         EB shrinkage are 100% pure DP post-processing.
         """
-        w_arr = np.asarray(weights, dtype=np.float64)
+        w_arr = _normalize_strata_weights(weights, divide_only_if_unnormalized=True)
         n_cells = len(w_arr)
         y_arr = np.asarray(y, dtype=np.float64).ravel()
         s_arr = np.asarray(strata, dtype=np.int64).ravel()
-        dp_mode = sigma_dp > 0.0
+        dp_mode = _validate_sigma_dp(sigma_dp)
 
         if not dp_mode and y_arr.size == 0:
             return float(prior)
@@ -724,7 +814,8 @@ class AdaptiveHierarchicalMRP:
                 tot_z = float(z_priv.sum())
                 dp_tot_var = n_cells * (sig_s ** 2 + 0.25 * (sig_n ** 2))
                 var_glob = (obs_init * tot_n + dp_tot_var) / (tot_n ** 2)
-                w_glob = tau_init / (tau_init + var_glob)
+                denom_glob = tau_init + var_glob
+                w_glob = (tau_init / denom_glob) if denom_glob > 0.0 else 0.0
                 raw_glob = float(np.clip(0.5 + tot_z / tot_n, 0.0, 1.0))
                 anc = float(np.clip(w_glob * raw_glob + (1.0 - w_glob) * prior, 0.0, 1.0))
             else:
@@ -760,7 +851,8 @@ class AdaptiveHierarchicalMRP:
                 if dp_mode or adaptive_eb:
                     dp_term = (sig_s ** 2 + ((anc - 0.5) ** 2) * (sig_n ** 2)) / (nc ** 2) if dp_mode else 0.0
                     var_cell = obs_var_use / nc + dp_term
-                    w_data = tau_sq_use / (tau_sq_use + var_cell)
+                    denom_cell = tau_sq_use + var_cell
+                    w_data = (tau_sq_use / denom_cell) if denom_cell > 0.0 else 0.0
                     raw_mean = s_priv[c] / nc
                     ec = float(np.clip(w_data * raw_mean + (1.0 - w_data) * anc, 0.0, 1.0))
                 else:
@@ -795,13 +887,13 @@ class AdaptiveHierarchicalMRP:
         global anchoring, 1.5*sig_n occupancy gating, and exact centered ((parent - 0.5)^2)
         count-noise variance.
         """
-        w_l3_arr = np.asarray(w_l3, dtype=np.float64)
+        w_l3_arr = _normalize_strata_weights(w_l3, divide_only_if_unnormalized=True)
         n_l3 = len(w_l3_arr)
         y_arr = np.asarray(y, dtype=np.float64).ravel()
         s1_arr = np.asarray(s_l1, dtype=np.int64).ravel()
         s2_arr = np.asarray(s_l2, dtype=np.int64).ravel()
         s3_arr = np.asarray(s_l3, dtype=np.int64).ravel()
-        dp_mode = sigma_dp > 0.0
+        dp_mode = _validate_sigma_dp(sigma_dp)
 
         if not dp_mode and y_arr.size == 0:
             return float(prior)
@@ -878,7 +970,8 @@ class AdaptiveHierarchicalMRP:
                 tau_glob = 0.015
 
             var_glob = (obs_glob * tot_n + n_l1 * (sig1_s ** 2 + 0.25 * (sig1_n ** 2))) / (tot_n ** 2)
-            w_glob = tau_glob / (tau_glob + var_glob)
+            denom_glob = tau_glob + var_glob
+            w_glob = (tau_glob / denom_glob) if denom_glob > 0.0 else 0.0
             mu0 = float(np.clip(w_glob * float(np.clip(0.5 + float(z1_raw.sum()) / tot_n, 0.0, 1.0)) + (1.0 - w_glob) * prior, 0.0, 1.0))
         else:
             sig1_s = sig1_n = sig2_s = sig2_n = sig3_s = sig3_n = 0.0
@@ -889,7 +982,8 @@ class AdaptiveHierarchicalMRP:
             v_tot = float(np.clip(np.var(y_clip), 0.002, 0.25)) if adaptive_eb else 0.025
             obs_glob = (0.55 * v_tot if adaptive_eb else 0.025) if obs_var is None else float(obs_var)
             tau_glob = max(0.35 * v_tot, 0.002) if adaptive_eb else 0.02
-            w_glob = tau_glob / (tau_glob + obs_glob / tot_n)
+            denom_glob = tau_glob + obs_glob / tot_n
+            w_glob = (tau_glob / denom_glob) if denom_glob > 0.0 else 0.0
             mu0 = float(np.clip(w_glob * (float(sum1_p.sum()) / tot_n) + (1.0 - w_glob) * prior, 0.0, 1.0))
 
         def _adaptive_tau(
@@ -925,7 +1019,8 @@ class AdaptiveHierarchicalMRP:
             obs_var_1 / np.maximum(cnt1_p, 1.0) + (sig1_s ** 2 + ((mu0 - 0.5) ** 2) * (sig1_n ** 2)) / np.maximum(cnt1_p ** 2, 1.0),
             np.inf,
         )
-        w1_data = np.where(cnt1_p > 1.0, tau1_sq / (tau1_sq + var1), 0.0)
+        denom1 = tau1_sq + var1
+        w1_data = np.where((cnt1_p > 1.0) & (denom1 > 0.0), tau1_sq / np.where(denom1 > 0.0, denom1, 1.0), 0.0)
         raw1 = np.where(cnt1_p > 1.0, sum1_p / np.maximum(cnt1_p, 1.0), mu0)
         mu1 = np.clip(w1_data * raw1 + (1.0 - w1_data) * mu0, 0.0, 1.0)
 
@@ -943,7 +1038,8 @@ class AdaptiveHierarchicalMRP:
             obs_var_2 / np.maximum(cnt2_p, 1.0) + (sig2_s ** 2 + ((parent_mu1 - 0.5) ** 2) * (sig2_n ** 2)) / np.maximum(cnt2_p ** 2, 1.0),
             np.inf,
         )
-        w2_data = np.where(cnt2_p > 1.0, tau2_sq / (tau2_sq + var2), 0.0)
+        denom2 = tau2_sq + var2
+        w2_data = np.where((cnt2_p > 1.0) & (denom2 > 0.0), tau2_sq / np.where(denom2 > 0.0, denom2, 1.0), 0.0)
         raw2 = np.where(cnt2_p > 1.0, sum2_p / np.maximum(cnt2_p, 1.0), parent_mu1)
         mu2 = np.clip(w2_data * raw2 + (1.0 - w2_data) * parent_mu1, 0.0, 1.0)
 
@@ -961,7 +1057,8 @@ class AdaptiveHierarchicalMRP:
             obs_var_3 / np.maximum(cnt3_p, 1.0) + (sig3_s ** 2 + ((parent_mu2 - 0.5) ** 2) * (sig3_n ** 2)) / np.maximum(cnt3_p ** 2, 1.0),
             np.inf,
         )
-        w3_data = np.where(cnt3_p > 1.0, tau3_sq / (tau3_sq + var3), 0.0)
+        denom3 = tau3_sq + var3
+        w3_data = np.where((cnt3_p > 1.0) & (denom3 > 0.0), tau3_sq / np.where(denom3 > 0.0, denom3, 1.0), 0.0)
         raw3 = np.where(cnt3_p > 1.0, sum3_p / np.maximum(cnt3_p, 1.0), parent_mu2)
         mu3 = np.clip(w3_data * raw3 + (1.0 - w3_data) * parent_mu2, 0.0, 1.0)
 
@@ -997,16 +1094,22 @@ class AdaptiveHierarchicalMRP:
             Gaussian count query and passes remaining (1 - p_n_plan) budget to the chosen branch
             so total composed RDP/GDP is EXACTLY identical to sigma_dp.
         """
-        dp_mode = sigma_dp > 0.0
+        if math.isnan(eps_public) or eps_public < 0.0:
+            raise ValueError(f"eps_public must be non-negative (non-NaN), got {eps_public}")
+        if n_plan is not None:
+            if not math.isfinite(n_plan) or float(n_plan) < 0.0:
+                raise ValueError(f"n_plan must be finite and non-negative, got {n_plan}")
+        dp_mode = _validate_sigma_dp(sigma_dp)
         if dp_mode and rng is None:
             rng = np.random.default_rng()
 
         if not dp_mode:
             n_eff = float(n_plan) if n_plan is not None else float(len(y))
-            n_eps = n_eff * float(eps_public)
+            n_eps = 0.0 if n_eff <= 0.0 else n_eff * float(eps_public)
             sigma_est = 0.0
         elif n_plan is not None:
-            n_eps = max(float(n_plan), 0.0) * float(eps_public)
+            n_eff = max(float(n_plan), 0.0)
+            n_eps = 0.0 if n_eff <= 0.0 else n_eff * float(eps_public)
             sigma_est = float(sigma_dp)
         else:
             if not (0.0 < p_n_plan < 1.0):
@@ -1084,8 +1187,7 @@ class CoVerifiedBTRMRP:
         cfg = cfg or CVDefenseConfig()
         y_arr = np.asarray(y, dtype=np.float64).ravel()
         s_arr = np.asarray(strata, dtype=np.int64).ravel()
-        w_arr = np.asarray(weights, dtype=np.float64).ravel()
-        w_arr = w_arr / max(float(w_arr.sum()), 1e-12)
+        w_arr = _normalize_strata_weights(weights)
         n_strata = len(w_arr)
         n_tot = y_arr.size
 
@@ -1099,7 +1201,7 @@ class CoVerifiedBTRMRP:
         scale_sq = range_scale ** 2
         prior_c = float(np.clip(prior, val_min_f, val_max_f))
 
-        dp_mode = sigma_dp > 0.0
+        dp_mode = _validate_sigma_dp(sigma_dp)
         if not dp_mode and n_tot == 0:
             out: dict[str, float | np.ndarray] = {"estimate": prior_c, "n_surged_strata": 0.0}
             if return_cells:
@@ -1333,8 +1435,7 @@ def _normalize_baseline_inputs(
             d = prior_vec.size
         Y_2d = y_raw.reshape(-1, d)
     s_arr = np.asarray(strata, dtype=np.int64).ravel()
-    w_arr = np.asarray(weights, dtype=np.float64).ravel()
-    w_arr = w_arr / max(float(w_arr.sum()), 1e-12)
+    w_arr = _normalize_strata_weights(weights)
     return (
         _sanitize_bounded(Y_2d, 0.0, 1.0, nan_fill=0.5),
         s_arr,
@@ -1375,7 +1476,7 @@ def coordinate_median_mrp(
     Y_clip, s_arr, w_arr, prior_vec, is_1d = _normalize_baseline_inputs(y, strata, weights, prior)
     n, d = Y_clip.shape
     n_strata = len(w_arr)
-    dp_mode = sigma_dp > 0.0
+    dp_mode = _validate_sigma_dp(sigma_dp)
 
     if not dp_mode and n == 0:
         return float(prior_vec[0]) if is_1d else prior_vec.copy()
@@ -1445,7 +1546,7 @@ def geometric_median_mrp(
     Y_clip, s_arr, w_arr, prior_vec, is_1d = _normalize_baseline_inputs(y, strata, weights, prior)
     n, d = Y_clip.shape
     n_strata = len(w_arr)
-    dp_mode = sigma_dp > 0.0
+    dp_mode = _validate_sigma_dp(sigma_dp)
 
     if not dp_mode and n == 0:
         return float(prior_vec[0]) if is_1d else prior_vec.copy()
@@ -1529,7 +1630,7 @@ def iterative_filtering_mrp(
     Y_clip, s_arr, w_arr, prior_vec, is_1d = _normalize_baseline_inputs(y, strata, weights, prior)
     n, d = Y_clip.shape
     n_strata = len(w_arr)
-    dp_mode = sigma_dp > 0.0
+    dp_mode = _validate_sigma_dp(sigma_dp)
 
     if not dp_mode and n == 0:
         return float(prior_vec[0]) if is_1d else prior_vec.copy()
@@ -1649,7 +1750,7 @@ def dp_huber_mrp(
     n, d = Y_clip.shape
     n_strata = len(w_arr)
     delta_h = max(float(huber_delta), 1e-3)
-    dp_mode = sigma_dp > 0.0
+    dp_mode = _validate_sigma_dp(sigma_dp)
 
     if not dp_mode and n == 0:
         return float(prior_vec[0]) if is_1d else prior_vec.copy()
@@ -1785,12 +1886,11 @@ class PerformativeDebiasedLoop:
         yr = _sanitize_bounded(np.asarray(y_real_ae, dtype=np.float64).ravel(), 0.0, 1.0, nan_fill=0.5)
         diffs = np.clip(yv - yr, -clip_diff, clip_diff)
         n_ae = diffs.size
-        dp_mode = sigma_ae > 0.0
+        dp_mode = _validate_sigma_dp(sigma_ae, "sigma_ae")
 
         # Branch A: KOSIS post-stratified Alter-Ego
         if strata_ae is not None and weights is not None:
-            w = np.asarray(weights, dtype=np.float64).ravel()
-            w = w / max(float(w.sum()), 1e-12)
+            w = _normalize_strata_weights(weights)
             n_cells = int(n_strata) if n_strata is not None else len(w)
             s_ae = np.asarray(strata_ae, dtype=np.int64).ravel()
 
@@ -1912,12 +2012,15 @@ class PerformativeDebiasedLoop:
         privatized counts (ZERO raw min(n_lo, n_hi) >= 10 branching).
         """
         raw_gap = float(theta_hi) - float(theta_lo)
-        eta_cap_c = float(np.clip(eta_cap, 0.05, 0.98))
+        eta_cap_f = float(eta_cap)
+        if not math.isfinite(eta_cap_f):
+            raise ValueError(f"eta_cap must be finite, got {eta_cap}")
+        eta_cap_c = float(np.clip(eta_cap_f, 0.05, 0.98))
         denom_floor = max(1.0 - eta_cap_c, 0.02)
         ylo = _sanitize_bounded(np.asarray(y_ctrl_lo, dtype=np.float64).ravel(), 0.0, 1.0, nan_fill=0.5)
         yhi = _sanitize_bounded(np.asarray(y_ctrl_hi, dtype=np.float64).ravel(), 0.0, 1.0, nan_fill=0.5)
         n_lo, n_hi = ylo.size, yhi.size
-        dp_mode = sigma_dp_ctrl > 0.0
+        dp_mode = _validate_sigma_dp(sigma_dp_ctrl, "sigma_dp_ctrl")
         simpson_cov = 0.0
 
         # Public zero/inverted gap guard (zero DP impact; consistent across all 4 modes)
@@ -1965,8 +2068,7 @@ class PerformativeDebiasedLoop:
             return phi_debiased, eta_hat
 
         # Case 2: DPS-RC-DT Post-Stratified Control Arms
-        w = np.asarray(weights, dtype=np.float64).ravel()
-        w = w / max(float(w.sum()), 1e-12)
+        w = _normalize_strata_weights(weights)
         n_cells = int(n_strata) if n_strata is not None else len(w)
         s_lo = np.asarray(strata_lo, dtype=np.int64).ravel()
         s_hi = np.asarray(strata_hi, dtype=np.int64).ravel()
@@ -2284,16 +2386,15 @@ class MultivariateCovarianceMRP:
             raise ValueError(f"Unknown shrinkage mode: {shrinkage!r}")
 
         prior_mu_arr = np.asarray(prior_mu, dtype=np.float64).ravel()
-        prior_cov_arr = 0.5 * (np.asarray(prior_cov, dtype=np.float64) + np.asarray(prior_cov, dtype=np.float64).T)
         d = len(prior_mu_arr)
-        w_arr = np.asarray(weights, dtype=np.float64).ravel()
-        w_arr = w_arr / max(float(w_arr.sum()), 1e-12)
+        prior_cov_arr = _validate_spd_prior_cov(prior_cov, d)
+        w_arr = _normalize_strata_weights(weights)
         n_strata = len(w_arr)
 
         Y_raw = np.asarray(Y, dtype=np.float64)
         Y_arr = Y_raw.reshape(-1, d) if (Y_raw.ndim == 1 or Y_raw.size == 0) else Y_raw
         s_arr = np.asarray(strata, dtype=np.int64).ravel()
-        dp_mode = sigma_dp > 0.0
+        dp_mode = _validate_sigma_dp(sigma_dp)
 
         if not dp_mode and Y_arr.shape[0] == 0:
             return prior_mu_arr.copy(), prior_cov_arr.copy()
@@ -2488,17 +2589,16 @@ class FactorDPMRP:
         factor_clip_mult: float = 1.0,
     ) -> dict[str, np.ndarray | float | int]:
         prior_mu_arr = np.asarray(prior_mu, dtype=np.float64).ravel()
-        prior_cov_arr = 0.5 * (np.asarray(prior_cov, dtype=np.float64) + np.asarray(prior_cov, dtype=np.float64).T)
         d = len(prior_mu_arr)
+        prior_cov_arr = _validate_spd_prior_cov(prior_cov, d)
         r = max(1, min(int(rank), d))
-        w_arr = np.asarray(weights, dtype=np.float64).ravel()
-        w_arr = w_arr / max(float(w_arr.sum()), 1e-12)
+        w_arr = _normalize_strata_weights(weights)
         n_strata = len(w_arr)
 
         Y_raw = np.asarray(Y, dtype=np.float64)
         Y_arr = Y_raw.reshape(-1, d) if (Y_raw.ndim == 1 or Y_raw.size == 0) else Y_raw
         s_arr = np.asarray(strata, dtype=np.int64).ravel()
-        dp_mode = sigma_dp > 0.0
+        dp_mode = _validate_sigma_dp(sigma_dp)
 
         if not dp_mode and Y_arr.shape[0] == 0:
             ev_p, evec_p = np.linalg.eigh(prior_cov_arr)
