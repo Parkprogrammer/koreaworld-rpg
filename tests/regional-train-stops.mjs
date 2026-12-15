@@ -2,7 +2,7 @@
 //   1) 대전역, 광주송정역(큰 KTX역) 15분: 정거장이 역 가까이 있고, KTX,무궁화가 선다. 도착 때 열차 가운데(첫 차 앞과 끝 차 뒤의 가운데, 차 행렬에서 셈)가
 //      승강장 가운데에서 진행 방향으로 0.5 m 안, 옆으로 12 m 안. 서 있는 동안 차가 움직이지 않고, 정확히 120초(0.1초 tick 하나 안) 선 뒤 떠난다.
 //      속도는 한 tick에 감속 0.8 m/s², 가속 0.5 m/s²보다 크게 바뀌지 않는다(갑자기 서지 않음). 화물은 서지 않는다.
-//   2) 동해선 기장(작은 광역전철역) 15분: 무궁화가 60초 서고 KTX는 작은 역(종류 0)에 서지 않는다.
+//   2) 동해선 기장(작은 광역전철역) 15분: 광역 전동차가 30초(또는 무궁화가 60초) 서고 KTX는 작은 역(종류 0)에 서지 않는다.
 //   3) 결정성: 대전을 다시 돌리면 도착 목록(시각, 자리, 차종)이 같다.
 // 역 좌표는 research/nationsim/data/regional_rail.json(읽기만).
 import assert from 'node:assert/strict';
@@ -22,7 +22,7 @@ let rafOn = true;
 globalThis.requestAnimationFrame = cb => (rafOn ? setTimeout(() => cb(performance.now()), 0) : 0);
 globalThis.cancelAnimationFrame = id => clearTimeout(id);
 const { createRailways } = await import('../public/props-ext/railways.js');
-const { DECEL, ACCEL, DWELL } = await import('../public/props-ext/trains.js');
+const { DECEL, ACCEL, DWELL, EMU_DWELL } = await import('../public/props-ext/trains.js');
 const RR = JSON.parse(fs.readFileSync(path.join(ROOT, 'research/nationsim/data/regional_rail.json'), 'utf8'));
 const O = { lat: 37.5665, lon: 126.978, kx: 88237.38064104556, kz: 110950 };
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -54,7 +54,7 @@ async function site(name, secs) {
   for (let f = 0; f < secs * 10; f++) {
     arrived = null; TR.tick(0.1);
     for (const t of TR.trains) {
-      const v0 = prevV.get(t); if (v0 !== undefined && (t.v - v0 > ACCEL * .1 + 1e-6 || v0 - t.v > DECEL * .1 + 1e-6)) R.dvBad++; prevV.set(t, t.v);
+      const v0 = prevV.get(t); if (v0 !== undefined && (t.v - v0 > (t.acc || ACCEL) * .1 + 1e-6 || v0 - t.v > DECEL * .1 + 1e-6)) R.dvBad++; prevV.set(t, t.v);
     }
     const cs = carsOf();
     if (arrived) {
@@ -68,7 +68,7 @@ async function site(name, secs) {
     }
     for (const [t, w] of watch) {
       if (!w.done && t.dwell > 0 && f > w.f && JSON.stringify(cs.get(t)) !== w.c0) R.moved++;
-      if (!w.done && t.dwell === 0) { w.done = 1; if (Math.abs((f - w.f) / 10 - DWELL[w.e.k]) > .11) R.dwellBad++; }
+      if (!w.done && t.dwell === 0) { w.done = 1; if (Math.abs((f - w.f) / 10 - (w.e.kind === "emu" ? EMU_DWELL : DWELL[w.e.k])) > .11) R.dwellBad++; }
     }
   }
   R.spawned = TR.stats.spawned;
@@ -90,7 +90,7 @@ for (const nm of ['대전역', '광주송정역']) {
   assert.ok(R.near > 0, `stops at ${nm}`);
   assert.ok(R.arr.some(e => e.kind === 'ktx' && e.k === 2), `a KTX stops at ${nm}`);
   assert.ok(R.arr.some(e => e.kind === 'mugunghwa'), `a Mugunghwa stops at ${nm}`);
-  assert.ok(R.arr.filter(e => e.k === 2).every(e => e.dwell === 120), 'major station dwell 2 min');
+  assert.ok(R.arr.filter(e => e.k === 2 && e.kind !== "emu").every(e => e.dwell === 120), "major station dwell 2 min");
   common(R);
   if (nm === '대전역') {
     // 3) 결정성
@@ -103,9 +103,10 @@ for (const nm of ['대전역', '광주송정역']) {
 {
   const R = await site('기장', 900); show(R);
   assert.ok(R.near > 0, 'stop at Gijang');
-  assert.ok(R.arr.some(e => e.kind === 'mugunghwa' && e.k === 0 && e.dwell === 60), 'a Mugunghwa stops 1 min at a small station');
+  // 광역전철 노선: 전동차(emu)는 EMU_DWELL초, 무궁화는 1분 선다
+  assert.ok(R.arr.some(e => e.kind === 'emu' && e.k === 0 && e.dwell === EMU_DWELL || e.kind === 'mugunghwa' && e.k === 0 && e.dwell === 60), 'a commuter EMU (30 s) or a Mugunghwa (1 min) stops at a small station');
   assert.equal(R.arr.filter(e => e.kind === 'ktx' && e.k === 0).length, 0, 'KTX does not stop at small stations');
   common(R);
 }
-console.log('[PASS] regional train stops: KTX and Mugunghwa brake to the platform centre (within 0.5 m) at Daejeon and Gwangju-Songjeong, dwell 2 min (1 min at Gijang, Mugunghwa only), no freight stops, smooth braking, deterministic arrivals');
+console.log('[PASS] regional train stops: KTX and Mugunghwa brake to the platform centre (within 0.5 m) at Daejeon and Gwangju-Songjeong, dwell 2 min (Gijang: EMU 30 s or Mugunghwa 1 min), no freight stops, smooth braking, deterministic arrivals');
 process.exit(0);

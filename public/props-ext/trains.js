@@ -74,9 +74,25 @@ function wagonTank(G) {
   for (const z of [-3, 0, 3]) box(G, 0, 3.85, z, .7, .2, .7, [.45, .46, .46], p);
   bogies(G, 4.6, p);
 }
-const CARS = [ktxPower, (G) => coach(G, 1, 18.7, WH, [.16, .22, .34]), loco, (G) => coach(G, 3, 23.5, [.78, .75, .66], [.36, .07, .06]), wagonBox, wagonTank];
-const LEN = [22, 18.7, 19.5, 23.5, 14, 14], GAP = .8;
-const SPEC = { ktx: { v: 42, cars: [0, 1, 1, 1, 1, 1, 1, -1] }, mugunghwa: { v: 28, cars: [2, 3, 3, 3, 3, 3] }, freight: { v: 19, cars: [2, 4, 4, 5, 4, 4, 5, 5, 4, 4, 5] } };
+// 6 광역전철 전동차(19.5 m, 스테인리스): 한쪽 4개 출입문, 창 띠, 파란 띠(일반 색, 특정 운영사 도장 아님), 양 끝 운전창(앞뒤 같은 차를 뒤집어 씀)
+function emu(G) {
+  const p = 6, L = 19.5, body = [.76, .77, .78];
+  box(G, 0, .95, 0, 3.1, 2.8, L - .4, body, p); box(G, 0, 3.8, 0, 2.6, .2, L - 1.4, GR, p);
+  for (const s of [-1, 1]) {
+    box(G, s * 1.56, 2.1, 0, .03, .8, L - 2.4, GL, p); box(G, s * 1.565, 2.15, 0, .02, .64, L - 2.8, WIN, p, 1);
+    box(G, s * 1.56, 1.35, 0, .03, .2, L - .6, [.12, .32, .62], p);
+    for (let i = 0; i < 4; i++) box(G, s * 1.565, 1.05, -L / 2 + 2.3 + i * (L - 4.6) / 3, .02, 2.0, 1.3, GL, p);
+  }
+  for (const z of [-(L / 2 - .2), L / 2 - .2]) { const sg = Math.sign(z); box(G, 0, 2.3, z + sg * .02, 2.4, .9, .04, GL, p); box(G, 0, 1.3, z + sg * .03, 2.8, .25, .04, [.12, .32, .62], p); }
+  bogies(G, L / 2 - 3.2, p);
+}
+const CARS = [ktxPower, (G) => coach(G, 1, 18.7, WH, [.16, .22, .34]), loco, (G) => coach(G, 3, 23.5, [.78, .75, .66], [.36, .07, .06]), wagonBox, wagonTank, emu];
+const LEN = [22, 18.7, 19.5, 23.5, 14, 14, 19.5], GAP = .8;
+const SPEC = { ktx: { v: 42, cars: [0, 1, 1, 1, 1, 1, 1, -1] }, mugunghwa: { v: 28, cars: [2, 3, 3, 3, 3, 3] }, freight: { v: 19, cars: [2, 4, 4, 5, 4, 4, 5, 5, 4, 4, 5] },
+  // 광역전철 6량(뒤 차는 ~6 = -7로 뒤집음), 최고 25 m/s(90 km/h, 추정), 기동가속도 3.0 km/h/s(기존 전동차 규격, 한국철도학회 JAKO201504641501078)
+  emu: { v: 25, a: 3 / 3.6, cars: [6, 6, 6, 6, 6, ~6] } };
+// 광역전철은 역마다 EMU_DWELL초 선다(추정: 출퇴근 아닌 때 승하차 20~30초)
+export const EMU_DWELL = 30;
 // 컨테이너 색: 파랑, 녹슨 빨강, 회색, 초록, 주황, 흰색
 const BOX = [[.12, .25, .5], [.45, .12, .08], [.4, .42, .44], [.12, .32, .17], [.7, .3, .1], [.85, .85, .85]];
 // murmur3 마무리 섞기
@@ -214,7 +230,7 @@ export function createTrains({ THREE, scene }) {
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), EU = new THREE.Euler(0, 0, 0, 'YXZ'), ONE = new THREE.Vector3(1, 1, 1);
   let arrivals = [], runs = [], trains = [], px = NaN, pz = NaN, nextT = 0, now = 0, nSp = 0, raf = 0, last = 0, dead = false;
   const CX = createCrossings({ THREE, scene }); // 건널목 차단기, 경보등(level-crossings.js)
-  const stats = { arrivals: 0, stops: 0, runs: 0, ktxRuns: 0, hsRuns: 0, spawned: { ktx: 0, mugunghwa: 0, freight: 0 }, active: 0, cars: 0 };
+  const stats = { arrivals: 0, stops: 0, runs: 0, ktxRuns: 0, hsRuns: 0, spawned: { ktx: 0, mugunghwa: 0, freight: 0, emu: 0 }, active: 0, cars: 0 };
   // run 위 거리 s의 점 [x, y(레일 윗면), z]
   const at = (r, s) => {
     const D = r.D, n = D.length; s = max(0, min(r.L, s)); let lo = 0, hi = n - 1;
@@ -230,14 +246,14 @@ export function createTrains({ THREE, scene }) {
     let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + rateOf(r), 0), r = C[0];
     for (const c of C) { w -= rateOf(c); if (w <= 0) { r = c; break; } }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], dir = hypot(a[0] - px, a[1] - pz) >= hypot(b[0] - px, b[1] - pz) ? 1 : -1;
-    const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : u < (rateOf(r) * 3600 === TRAINS_H.metro ? .85 : .55) ? 'mugunghwa' : 'freight', sp = SPEC[kind];
+    const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : rateOf(r) * 3600 === TRAINS_H.metro ? (u < .6 ? 'emu' : u < .85 ? 'mugunghwa' : 'freight') : u < .55 ? 'mugunghwa' : 'freight', sp = SPEC[kind];
     if (kind !== 'freight' && !passengerOpen(h)) return null;
-    let off = 0; const cars = sp.cars.map((c, i) => { const part = c < 0 ? 0 : c, L = LEN[part], o = off + L / 2; off += L + GAP; return { part, flip: c < 0, L, o, col: part === 4 ? BOX[floor(H(nSp, i + 11) * BOX.length)] : null }; });
+    let off = 0; const cars = sp.cars.map((c, i) => { const part = c < 0 ? ~c : c, L = LEN[part], o = off + L / 2; off += L + GAP; return { part, flip: c < 0, L, o, col: part === 4 ? BOX[floor(H(nSp, i + 11) * BOX.length)] : null }; });
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
-    const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || q.k >= 1)
+    const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || kind === 'emu' || q.k >= 1)
       .map(q => ({ q, U: (dir > 0 ? q.s : r.L - q.s) + lt / 2 })).filter(o => o.U - lt > 10 && o.U < r.L - 10).sort((a, b) => a.U - b.U);
     const vm = r.hs ? hsWx() : sp.v, v0 = plan.length ? min(vm, brakeV(plan[0].U, .1)) : vm;
-    const tn = { r, dir, u: 0, v: v0, vmax: vm, kind, cars, len: off, plan, pi: 0, dwell: 0 }; tn.v = min(v0, curveV(tn)); trains.push(tn);
+    const tn = { r, dir, u: 0, v: v0, vmax: vm, kind, cars, len: off, plan, pi: 0, dwell: 0, acc: sp.a || ACCEL }; tn.v = min(v0, curveV(tn)); trains.push(tn);
     stats.spawned[kind]++; return true;
   };
   const tick = dt => {
@@ -253,12 +269,12 @@ export function createTrains({ THREE, scene }) {
       else {
         const o = t.plan[t.pi];
         // 제동 곡선 아래로(tick마다 a dt씩 줄여 남은 거리 d에 딱 서는 속도), 한 번에 a dt보다 세게 줄이지 않음
-        let v = min(t.vmax, t.v + ACCEL * dt); if (o) v = max(min(v, brakeV(o.U - t.u, dt)), t.v - DECEL * dt);
+        let v = min(t.vmax, t.v + t.acc * dt); if (o) v = max(min(v, brakeV(o.U - t.u, dt)), t.v - DECEL * dt);
         v = max(min(v, curveV(t)), min(v, t.v - DECEL * dt)); /* 곡선 제한(curveLimits) */
         t.v = max(0, v); t.u += t.v * dt;
         if (o && (t.u >= o.U - 1e-4 || (t.v < .02 && o.U - t.u < .002))) {
           // 자리에 맞춤(마지막 걸음 몫만큼 덜 감, 1 mm 안); 속도는 다음 tick에 0(한 tick에 a dt보다 세게 줄이지 않게)
-          t.u = o.U; t.dwell = DWELL[o.q.k];
+          t.u = o.U; t.dwell = t.kind === 'emu' ? EMU_DWELL : DWELL[o.q.k];
           const e = { t: round(now * 10) / 10, x: o.q.x, z: o.q.z, k: o.q.k, kind: t.kind, dwell: t.dwell }; arrivals.push(e); if (arrivals.length > 32) arrivals.shift(); stats.arrivals++; api.onArrive?.(e);
         }
       }
