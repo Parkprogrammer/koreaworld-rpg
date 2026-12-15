@@ -1,7 +1,8 @@
 // 서울역 두 역사 사이의 광장과 선로를 열어 두고, 원경 전환 때 두 동 모두 유지한다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene, Raycaster, Vector3 } from 'three';
+import { Scene, Raycaster, Vector3, Texture } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 import '../scripts/lib/world-static.mjs';
 import { decodeTerrainTile } from '../src/chunk-format.js';
@@ -36,11 +37,24 @@ assert.ok(blocked(-560, 1178) && blocked(-696, 1254) && blocked(-594, 1254), 'hi
 assert.ok(!blocked(-610, 1178) && !blocked(-616, 1254) && !blocked(-609, 1254), 'adjacent building and rail lines');
 try {
   const at = d => lm.update({ x: e.x + d, z: e.z });
-  at(20);
-  assert.ok(!e.nearGroup.visible && e.farMesh.visible, 'placeholder during initial fetch');
-  await e.nearPromise;
+  // Exercise the production loader and decoder in Node, replacing only HTTP and image decode.
+  const load = GLTFLoader.prototype.loadAsync;
+  globalThis.document = { baseURI: new URL('../public/', import.meta.url).href };
+  GLTFLoader.prototype.loadAsync = function (url) {
+    assert.equal(url, 'models/heroes/seoul-station.glb');
+    this.register(() => ({ name: 'SkipImageDecode', loadTexture: async () => new Texture() }));
+    return this.parseAsync(Uint8Array.from(fs.readFileSync('public/' + url)).buffer, '');
+  };
+  try {
+    at(20);
+    assert.ok(!e.nearGroup.visible && e.farMesh.visible, 'placeholder during initial fetch');
+    await e.nearPromise;
+  } finally {
+    GLTFLoader.prototype.loadAsync = load;
+    globalThis.document = document;
+  }
   assert.ok(e.nearLoaded);
-  const n = e.nearGroup.children.reduce((count, mesh) => count + mesh.geometry.attributes.position.count / 3, 0);
+  const n = e.nearGroup.children.reduce((count, mesh) => count + (mesh.geometry.index?.count ?? mesh.geometry.attributes.position.count) / 3, 0);
   assert.ok(n < 9000 && e.nearGroup.children.length <= 7, 'shared materials and bounded triangles');
   // 구역사 정면 유리와 석재가 같은 평면을 차지하면 모바일에서
   // 카메라 각도에 따라 유리 면의 절반이 벽처럼 보인다.

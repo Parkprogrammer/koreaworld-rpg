@@ -90,12 +90,26 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 | gen_gwanghwamun_gate.py, gen_a51_gwanghwamun_statues.py, gen_hanyang_gates.py | `gwanghwamun-gate.glb`, `gwanghwamun-statues.glb`, `heunginjimun.glb`, `sungnyemun.glb` |
 | gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
 | gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
+| [station_seoul.py](../scripts/blender/station_seoul.md), [station_square.py](../scripts/blender/station_square.py) | `seoul-station.glb`, `seoul-square.glb` |
+| gen_a56_yongsan_station.py, gen_hero_amorepacific.py | `yongsan-station.glb`, `amorepacific-hq.glb` |
+| [station_yeouido.py and site plans / 여의도 배치와 건물](../scripts/blender/station_yeouido.md) | `ifc-parc1.glb`, `parc1.glb` |
+| gen_a64_samsung_seocho.py, gen_hero_gfc_tower.py, gen_a55_kyobo_tower.py | `samsung-seocho.glb`, `gfc-tower.glb`, `kyobo-tower.glb` |
+| [station_coex.py](../scripts/blender/station_coex.py), [station_jamsil.py](../scripts/blender/station_jamsil.py) | `coex.glb`, `lotte-tower.glb` |
+| gen_a62_jongno_tower.py, [gen_a59_shinsegae_main.py](../scripts/blender/shinsegae_main.md) | `jongno-tower.glb`, `shinsegae-main.glb` |
 | gen_a78_yonsei_underwood.py, campus_historic.py | `uni-ewha-gate.glb`, `uni-khu-gate.glb`, `uni-korea-gate.glb`, `uni-yonsei-gate.glb`, `yonsei-underwood.glb` |
 | [campus_zones.py](../scripts/blender/campus_zones.md) | `knsu-landmarks.glb`, `seoultech-landmarks.glb`, `uos-landmarks.glb` |
 | campus_entries.py, [gate references and approach markers / 정문과 진입 표지](../scripts/blender/campus_entries_sites.json) | `campus-entry-chongshin.glb`, `campus-entry-chung-ang.glb`, `campus-entry-gangseo.glb`, `campus-entry-hansung.glb`, `campus-entry-hanyang-womens.glb`, `campus-entry-hanyang.glb`, `campus-entry-hufs.glb`, `campus-entry-kookmin.glb`, `campus-entry-kwangwoon.glb`, `campus-entry-sejong.glb`, `campus-entry-seoul-womens.glb`, `campus-entry-snue.glb`, `campus-entry-sogang.glb`, `campus-entry-sookmyung.glb`, `campus-entry-soongeui.glb`, `campus-entry-soongsil.glb`, `campus-entry-sungkonghoe.glb`, `campus-entry-sungkyunkwan.glb` |
 | [campus_city.py, footprint IDs and facade estimates / 건물 외곽선과 외벽 추정](../scripts/blender/campus_city_sources.md) | `campus-city-baewha.glb`, `campus-city-catholic.glb`, `campus-city-chongshin.glb`, `campus-city-chungang.glb`, `campus-city-dongduk.glb`, `campus-city-dongguk.glb`, `campus-city-dongyang.glb`, `campus-city-hanshin.glb`, `campus-city-hansung.glb`, `campus-city-hanyang.glb`, `campus-city-hongik.glb`, `campus-city-hufs.glb`, `campus-city-hywu.glb`, `campus-city-induk.glb`, `campus-city-kaist.glb`, `campus-city-karts.glb`, `campus-city-knou.glb`, `campus-city-konkuk.glb`, `campus-city-kookmin.glb`, `campus-city-kopo.glb`, `campus-city-kwangwoon.glb`, `campus-city-kyonggi.glb`, `campus-city-mjc.glb`, `campus-city-mtu.glb`, `campus-city-myongji.glb`, `campus-city-sahmyook.glb`, `campus-city-sangmyung.glb`, `campus-city-sejong.glb`, `campus-city-seoil.glb`, `campus-city-shu.glb`, `campus-city-shyu.glb`, `campus-city-skku.glb`, `campus-city-skuniv.glb`, `campus-city-snu-yeongeon.glb`, `campus-city-snue.glb`, `campus-city-sogang.glb`, `campus-city-sookmyung.glb`, `campus-city-soongsil.glb`, `campus-city-sungshin.glb`, `campus-city-swu.glb` |
 
 [City light map / 서울 야간 조명 지도](../scripts/bake-seoul-night.mjs) builds `seoul-night.webp` from game roads and building clusters. It estimates light spill, not measured illuminance. 도로와 건물 분포로 빛 번짐을 추정한 지도입니다.
+
+The station models depict exteriors. Seoul Square, COEX and the department store use original static light art.
+The nearby COEX halls and screen share a condensed site. The Jamsil tower follows the existing 555 m skyline model.
+Yongsan Station keeps the existing walking routes. The modelled stair treads are visual details.
+
+역 주변 건물은 외관 모델입니다. 서울스퀘어와 코엑스, 백화점 본관의 야간 그림은 직접 그린 정지 화면입니다.
+코엑스의 전시장과 전광판은 부지에 맞춰 합쳤고, 잠실 타워는 원경과 맞춰 높이 555m로 제작했습니다.
+용산역은 기존 보행 경로를 유지하고 계단 형태는 외관에만 반영했습니다.
 
 ## Map and world data
 

@@ -12362,5 +12362,8 @@
 "🎯 중립 이동 튜토리얼 (블록 {0}/2)": "🎯 Neutral movement tutorial (block {0}/2)",
 "1차 구간: 빛나는 파란색 기둥 4곳을 순서대로 통과하세요 (최대 45초)": "In the first round, pass through the four glowing blue pillars in order within 45 seconds.",
 "2차 구간: 반대 방향 기둥 4곳을 통과하면 2-블록 보정이 완료됩니다": "In the second round, pass through the four pillars in reverse order to finish calibration.",
-"지점 {0}/4, 남은 거리 {1}m": "Checkpoint {0}/4, {1} m to go"
+"지점 {0}/4, 남은 거리 {1}m": "Checkpoint {0}/4, {1} m to go",
+"서울역": "Seoul Station",
+"문화역서울284": "Culture Station Seoul 284",
+"신세계": "Shinsegae"
 }
