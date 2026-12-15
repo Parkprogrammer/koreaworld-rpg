@@ -31,15 +31,16 @@ export const worksDay = (rest = restDay(), m = globalThis.__game?.weather?.mode)
 //   위키트리 2026-11-30, 12-05). 여기서는 그 기간 수요일, 금요일 밤 CHK_H(22시 ~ 다음날 2시, 새벽은 전날 밤으로 셈)에 플레이어 둘레
 //   CHK_R m 안 간선(c 2~3, 2차로 이상) 한 곳에 검문소: 바깥 차로를 라바콘으로 막고(공사와 같은 차선 줄임), 순찰차와 형광 조끼 경찰관이 선다.
 //   열린 차로의 차는 경찰관 앞에서 CHK_STOP초 서서 감지기 검사를 받고 간다. 요일, 시간, 자리, 서는 시간은 추정(단속 장소는 공개하지 않음).
+//   단속 밤 다음날 아침 출근길 CHK_AM(6.5~8.5시, 목요일과 토요일)에도 숙취 운전 검문(같은 발표: 출근길, 점심시간에도 단속; 시간은 추정).
 //   요일을 고정한 점검(__game.weekday)에서는 __game.chk가 참일 때만
-export const CHK_H = [22, 26], CHK_R = [250, 700], CHK_STOP = 3, CHK_AT = 2;
+export const CHK_H = [22, 26], CHK_AM = [6.5, 8.5], CHK_R = [250, 700], CHK_STOP = 3, CHK_AT = 2;
 export function checkpointOn(h, t = Date.now(), g = globalThis.__game) {
   if (!Number.isFinite(h)) return false;
-  const x = h < 6 ? h + 24 : h;
-  if (x < CHK_H[0] || x >= CHK_H[1]) return false;
+  const x = h < 6 ? h + 24 : h, am = h >= CHK_AM[0] && h < CHK_AM[1];
+  if ((x < CHK_H[0] || x >= CHK_H[1]) && !am) return false;
   if (Number.isInteger(g?.weekday)) return !!g.chk;
   const d = new Date(t + 9 * 36e5 - (h < 6 ? 864e5 : 0)), m = d.getUTCMonth() + 1, wd = d.getUTCDay();
-  return (m === 12 || m === 1) && (wd === 3 || wd === 5);
+  return (m === 12 || m === 1) && (am ? wd === 4 || wd === 6 : wd === 3 || wd === 5);
 }
 // 그날 밤 검문 자리 고르기: 가까운 간선 가운데 (자리 50 m 칸, 날짜) 해시가 가장 작은 곳(같은 밤에는 같은 곳)
 export const chkNight = (t = Date.now(), h = 23) => Math.floor((t + 9 * 36e5 - (h < 6 ? 864e5 : 0)) / 864e5);
