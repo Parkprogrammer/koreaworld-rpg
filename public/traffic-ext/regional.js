@@ -555,6 +555,10 @@ export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, m
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
   return o;
 }
+// 연말 심야 택시: 서울 심야(22~02시) 택시 영업 건수 2024년 11월 46,160건 -> 12월 50,838건(+10.1%, 서울시 연말 심야 교통대책 2025-12).
+//   운행 대수는 거의 같아서(23,105 -> 23,423대) 승차장 손님만 늘림. 지방도 같은 비(추정). 요일을 고정한 점검(__game.weekday)에서는 __game.month가 12일 때만
+export const DEC_TAXI = 1.101;
+export const decTaxi = (h, g = globalThis.__game, t = Date.now()) => (g?.weekday != null ? g.month === 12 : new Date(t + 9 * 36e5).getUTCMonth() === 11) && (h >= 22 || h < 2) ? DEC_TAXI : 1;
 // gap to the next fare: 40 to 90 s, with boost b (0 to 1) down to 6 to 14 s; d: the weather's fare factor (taxiWx)
 const rankGap = (b, u, d = 1) => ((40 + u * 50) * (1 - b) + (4 + u * 6) * b) / d;
 const rh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Mfloor(s); };
@@ -589,7 +593,7 @@ export function createTaxiRanks() {
   function frame(dt, now, ctx) {
     // stations and clock: ctx.ktx / ctx.pnow in tests, else the scene's (ktx-stations.js stamps arrivals with performance.now() s)
     const kxS = ctx.ktx ? ctx.ktx() : globalThis.__game?.scene?.userData?.kxS, pn = ctx.pnow ? ctx.pnow() : performance.now() / 1e3;
-    const dW = taxiWx(undefined, undefined, nightH === nightH ? nightH : 12).d;
+    const dW = taxiWx(undefined, undefined, nightH === nightH ? nightH : 12).d * decTaxi(nightH === nightH ? nightH : 12);
     for (const r of ranks) {
       const S = state.get(r.key), H = slots[r.mem[0]], T0 = slots[r.mem.at(-1)], B = Math.max(kxS?.length ? rankBoost(H.x, H.z, kxS, pn) : 0, NIGHT_RANK * (nightAt(H.x, H.z).wn || 0), demandAt(H.x, H.z).rank);
       if (!S.next) S.next = now + 20 + rh(H.x, H.z) * 50;
