@@ -84,12 +84,20 @@ export function* placePolesSteps({ roads, index = roads, heightAt, isBlocked, ma
 function buildPoleGeometry() {
   const concrete = [0.6, 0.6, 0.57], steel = [0.3, 0.31, 0.32], can = [0.42, 0.47, 0.45];
   // 부품 목록을 mergeParts 형식([geo, rgb, x, y, z]) 리터럴로(add 도우미 제거)
+  // Illustrative junction box and reflective sleeves, within the existing pole footprint.
+  const fittings = [
+    [new THREE.BoxGeometry(.19, .32, .09), [.25, .27, .26], 0, 2.45, .204],
+    [new THREE.BoxGeometry(.14, .035, .01), [.06, .065, .06], 0, 2.53, .251],
+    ...[0, 1, 2, 3, 4].map(i => [new THREE.CylinderGeometry(.192, .192, .13, 8, 1, true),
+      i % 2 ? [.85, .51, .04] : [.046, .052, .06], 0, .54 + .13 * i, 0]),
+  ];
   return mergeParts([
     [new THREE.CylinderGeometry(0.13, 0.19, 10 + 0.5, 8), concrete, 0, (10 - 0.5) / 2, 0], // 0.5m 매립
     [new THREE.BoxGeometry(1.8, 0.1, 0.1), steel, 0, 10 - 0.7, 0],                           // 완목
     [new THREE.BoxGeometry(1.2, 0.08, 0.08), steel, 0, 10 - 1.5, 0],                         // 아래 완목
+    ...fittings,
     [new THREE.CylinderGeometry(0.28, 0.28, 1.0, 10), can, 0, 7, -0.48],                     // 변압기 통
-  ], [3, 0, 7, 0]); // 변압기 정점(3번 부품): 기본 위치는 기둥 속 한 점으로 접고, morph 0번(상대값)이 펼친 위치
+  ], [3 + fittings.length, 0, 7, 0]); // 변압기 정점(마지막 부품): 기본 위치는 기둥 속 한 점으로 접고, morph 0번(상대값)이 펼친 위치
 }
 
 const edge = (x, z, P) => P.some((v, i) => !(i & 1) && segD(x, z, P[(i || P.length) - 2], P[(i || P.length) - 1], v, P[i + 1]) < 0.4);

@@ -4,6 +4,37 @@ New model or texture? See [CONTRIBUTING-ASSETS.md](CONTRIBUTING-ASSETS.md) for b
 
 ## Textures (`public/textures/`)
 
+### Street finishes / 도로와 건물 표면
+
+Seoul and regional chunks share three linear WebP maps. Finishes and prop locations are illustrative. All six sources are [Free Game 3D Assets, CC0](https://3d.freegameui.net/license). For a rebuild, put the original eight PNGs in one directory with their download names, then run `node scripts/textures/build-street-surfaces.mjs <directory>`. The script checks each SHA-256 before packing.
+
+서울과 전국 청크에 같은 선형 WebP 세 장을 사용합니다. 재질과 소품 배치는 현장 실측이 아닌 예시입니다. 아래 CC0 원본 PNG 여덟 장을 파일명 그대로 한 폴더에 저장한 뒤 위 명령을 실행하면 해시를 확인하고 다시 생성합니다.
+
+| File / 파일 | Red / 빨강 | Green / 초록 | Blue / 파랑 |
+| --- | --- | --- | --- |
+| `street_grain.webp` | [Asphalt](https://3d.freegameui.net/materials/asphalt-weathered-neutral) | [Pavers](https://3d.freegameui.net/materials/ground-interlocking-paver) | [Concrete](https://3d.freegameui.net/materials/ground-concrete-broom-finish) |
+| `street_pbr.webp` | Asphalt normal X | Asphalt normal Y | Asphalt roughness variation |
+| `street_wear.webp` | [Crack repair](https://3d.freegameui.net/decals/asphalt-crack-sealant-patch) | [Worn pavement](https://3d.freegameui.net/decals/asphalt-wear-crack-oil) | [Wall staining](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
+
+### Exterior finishes / 건물 외벽
+
+The four by four linear atlas uses 256 px cells with a four pixel wrap border. Cells 0 to 9 store luminance detail in red and blue and roughness in green. The last six store decal masks. Facade assignments and weathering are illustrative. Rebuild from the original [CC0](https://3d.freegameui.net/license) PNGs with `node scripts/textures/build-exterior-finishes.mjs <directory>`.
+
+외벽용 4 x 4 아틀라스는 256픽셀 칸마다 가장자리 4픽셀을 반복해 경계를 처리합니다. 0번부터 9번 칸은 빨강과 파랑에 명암을, 초록에 거칠기를 저장합니다. 나머지 여섯 칸은 데칼 마스크입니다. 건물별 재질과 오염은 추정 표현입니다. 아래 CC0 원본 PNG를 같은 폴더에 넣고 위 명령으로 생성합니다.
+
+| ID | Source / 원본 | ID | Source / 원본 |
+| --- | --- | --- | --- |
+| 0 | [Red brick / 적벽돌](https://3d.freegameui.net/materials/building-brick-red) | 8 | [Ribbed concrete / 세로 골 콘크리트](https://3d.freegameui.net/materials/wall-concrete-hatsuri-rib) |
+| 1 | [Brown brick tile / 갈색 벽돌 타일](https://3d.freegameui.net/materials/wall-tile-nichokake-brown) | 9 | [Sprayed finish / 뿜칠](https://3d.freegameui.net/materials/wall-spray-tile-headcut-beige) |
+| 2 | [Square mosaic / 정사각 타일](https://3d.freegameui.net/materials/wall-tile-gray-square-mosaic) | 10 | [Moss and cracks / 이끼와 균열](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
+| 3 | [Siding / 사이딩](https://3d.freegameui.net/materials/wall-siding-tile-pattern) | 11 | [Efflorescence / 백화](https://3d.freegameui.net/decals/block-wall-efflorescence) |
+| 4 | [Granite / 화강석](https://3d.freegameui.net/materials/stone-granite-flamed-slab) | 12 | [Rain streaks / 빗물](https://3d.freegameui.net/decals/exterior-rain-streaks) |
+| 5 | [Split block / 쪼갠 블록](https://3d.freegameui.net/materials/masonry-split-face-block) | 13 | [Peeling / 박리](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-peel-dark-streak-restaurant-overlay-114022) |
+| 6 | [Rough plaster / 미장](https://3d.freegameui.net/materials/rough-plaster-warm-gray) | 14 | [Fine cracks / 실금](https://3d.freegameui.net/decals/plaster-wall-crack-thin-branch-fine-restaurant-overlay-111053) |
+| 7 | [Cast concrete / 노출 콘크리트](https://3d.freegameui.net/materials/concrete-cast-pale) | 15 | [Drips / 물자국](https://3d.freegameui.net/decals/wall-air-conditioner-drip-stain-overlay-20261008) |
+
+### Other textures / 기타 텍스처
+
 Photographic PBR maps come from [Poly Haven](https://polyhaven.com) (CC0-1.0), resized to 512 px WebP: `brushed_concrete` (wall), `brick_wall_04` (shop), `asphalt_02` (road), `rectangular_facade_tiles` (glass), `grey_roof_tiles` (giwa roof), `granite_tile_03` (plinth), `granite_tile` (sidewalk), `japanese_zelkova_bark` (tree bark). Albedo and night glow for building walls are drawn procedurally in the browser.
 
 Ordinary buildings (wall shader, `scripts/patches/facade-pbr.mjs`, built by `scripts/textures/build-facade-pbr.py`, records in `contributions/assets/facade-*.json`), all Poly Haven CC0-1.0:

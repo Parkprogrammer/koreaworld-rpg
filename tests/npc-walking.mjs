@@ -111,3 +111,15 @@ for (const fps of [15,30,60]) for (const edge of [-1,1]) for (const offset of [0
   assert.deepEqual(kerbPass(fps,edge,offset,false),kerbPass(fps,edge,offset,true));
 }
 console.log('[PASS] NPC passing a stationary pedestrian by either kerb');
+
+// A 4 m grid cell repeats at 256 m. A nearby person across the seam must
+// still slow the walker down, even with a distant person in the same bucket.
+for (const origin of [-256, 0, 256]) {
+  const flow = pedestrianFlow(() => false);
+  const walker = { x: origin - .5, z: -1 }, near = { x: origin + .5, z: -1 };
+  const far = { x: near.x + 256, z: -1 };
+  flow.frame([walker, near, far], 1 / 30);
+  assert.ok(flow.steer(walker, 1, 0, 1.4, 1 / 30).scale < 1);
+  flow.frame([walker, far], 1 / 30);
+  assert.equal(flow.steer(walker, 1, 0, 1.4, 1 / 30).scale, 1);
+}

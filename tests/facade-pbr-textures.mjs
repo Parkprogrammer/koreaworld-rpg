@@ -2,11 +2,12 @@
 // no new materials or draw calls, sampler budget, float precision anchor, licence records.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { checkManifest } from '../scripts/validate-assets.mjs';
 import { WALL, ROOF } from '../src/worker-tables.js';
 import { ROOF_PALETTE } from '../src/chunk-format.js';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const read = p => fs.readFileSync(root + p);
 const SH = JSON.parse(read('public/data/streamer-shaders.json'));
 const UI = SH.ui;
@@ -50,7 +51,7 @@ assert.equal((streamer.match(/new THREE\.Mesh\(/g) || []).length, 6, 'streamer.j
 //    plus the wall hook samplers must stay well under the WebGL2 minimum of 16 texture units
 const wallCommon = hook('wall', 'common');
 const hookSamplers = (wallCommon.match(/uniform sampler2D ([^;]+);/g) || []).flatMap(s => s.replace('uniform sampler2D ', '').replace(';', '').split(','));
-assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At']);
+assert.deepEqual(hookSamplers, ['tR01GiwaA', 'tR01GiwaN', 'tR01GranA', 'tR01GranN', 'tR01BrickA', 'tR01At', 'tExterior']);
 assert.ok(6 + hookSamplers.length <= 13, 'wall fragment texture units <= 13 of 16');
 
 // 5. Shader contract: local precision safe coordinates, flag guarded, night windows and weather untouched

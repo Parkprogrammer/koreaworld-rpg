@@ -46,16 +46,45 @@ function parkedNear(x, z, r) {
   }
   return out;
 }
+// Each aisle and vehicle pose makes many queries against the same 500 m cells.
+// Include the largest clearance in the grid so a point only needs its own bin.
+const bin = x => Math.floor(x / 24);
+const binKey = (i, j) => i * 100000 + j;
+function indexBuilding(B, P) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (let k = 0; k < P.length; k += 2) {
+    x0 = Math.min(x0, P[k]); x1 = Math.max(x1, P[k]);
+    z0 = Math.min(z0, P[k + 1]); z1 = Math.max(z1, P[k + 1]);
+  }
+  for (let i = bin(x0 - AISLE_HW); i <= bin(x1 + AISLE_HW); i++) {
+    for (let j = bin(z0 - AISLE_HW); j <= bin(z1 + AISLE_HW); j++) {
+      const key = binKey(i, j);
+      if (!B.has(key)) B.set(key, []);
+      B.get(key).push(P);
+    }
+  }
+}
 // buildings and roads of the 500 m cells around a box
 function around(x0, z0, x1, z1) {
-  const B = [], R = [];
+  const B = new Map(), R = [];
   for (let tx = Math.floor(x0 / 500); tx <= Math.floor(x1 / 500); tx++) for (let tz = Math.floor(z0 / 500); tz <= Math.floor(z1 / 500); tz++) {
-    const c = cellOf(tx, tz); B.push(...c.b);
+    const c = cellOf(tx, tz);
+    for (const P of c.b) indexBuilding(B, P);
     for (const [hw, P, cl, br] of c.r) if (!br && cl >= 1 && cl <= 5 && hw >= 2.5) for (let i = 0; i + 3 < P.length; i += 2) R.push({ ax: P[i], az: P[i + 1], bx: P[i + 2], bz: P[i + 3], hw, c: cl });
   }
   return { B, R };
 }
-const inBld = (x, z, B, m) => B.some(P => inPoly(x, z, P) || m > 0 && (() => { for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) if (segD(x, z, P[j], P[j + 1], P[i], P[i + 1]) < m) return true; return false; })());
+function inBld(x, z, B, m) {
+  const candidates = B.get(binKey(bin(x), bin(z)));
+  if (!candidates) return false;
+  for (const P of candidates) {
+    if (inPoly(x, z, P)) return true;
+    if (m > 0) for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) {
+      if (segD(x, z, P[j], P[j + 1], P[i], P[i + 1]) < m) return true;
+    }
+  }
+  return false;
+}
 // the kerb lane traced from road point (x, z) heading (fx, fz), side sd (+1: lane on the right of the heading); len m, STEP apart
 function trace(x, z, fx, fz, hw, R, len) {
   const out = [];

@@ -35,6 +35,28 @@ const T0 = (() => { for (const f of fs.readdirSync(path.join(ROOT, 'public/korea
 const SPAN = T0.n * T0.cell;
 const cls = (x, z) => { const gx = Math.floor(x / SPAN), gz = Math.floor(z / SPAN), t = tile(gx, gz); if (!t) return 255; return t.u8[8 + Math.floor((z - gz * SPAN) / t.cell) * t.n + Math.floor((x - gx * SPAN) / t.cell)]; };
 const WATER = 13, isW = (x, z) => cls(x, z) === WATER;
+// Sentinel-2 운동장 흙바닥은 게임 지형에서 둔치보다 우선한다 (korea-stream.js의 SG_COV).
+// 추정 경로만 검사한다. OSM에 기록된 길과 편의 시설은 그대로 둔다.
+const grounds = new Map();
+function crossesField(pts) {
+  for (let i = 2; i < pts.length; i += 2) {
+    const x = pts[i - 2], z = pts[i - 1], dx = pts[i] - x, dz = pts[i + 1] - z;
+    const n = Math.max(1, Math.ceil(Math.hypot(dx, dz) / 5));
+    for (let j = 0; j <= n; j++) {
+      const u = Math.round((x + dx * j / n) / 10), v = Math.round((z + dz * j / n) / 10);
+      const gx = Math.floor(u / 1600), gz = Math.floor(v / 1600), key = gx + '_' + gz;
+      if (!grounds.has(key)) {
+        const f = path.join(ROOT, `public/korea/sg_${key}.bin`);
+        const tile = fs.existsSync(f) ? zlib.inflateRawSync(fs.readFileSync(f)) : null;
+        if (tile && (tile.readUInt32LE(0) !== 0x47534b53 || tile.readUInt16LE(4) !== 1600)) throw Error('Invalid school ground tile ' + key);
+        grounds.set(key, tile);
+      }
+      const tile = grounds.get(key);
+      if (tile && tile[8 + (v - gz * 1600) * 1600 + u - gx * 1600] === 1) return true;
+    }
+  }
+  return false;
+}
 // 둔치 덮개(WorldCover 칸 = 지형 cover 번호): 숲 1, 잔디 2, 캠퍼스 녹지 5, 7, 모래 8, 습지 10, 농경지 11(둔치 풀밭이 흔히 이 칸), 맨땅,자갈 12.
 //   도시 지면 0, 운동장 4, 석재 6, 갯벌 9, 물 13은 아님(shots-1212-w 1: 태화강 하구 추정 길 192조각이 항만 쪽 cover 0 포장 위)
 const BANK = new Set([1, 2, 5, 7, 8, 10, 11, 12]);
@@ -97,7 +119,11 @@ for (const id of J.ids) {
         let S = run;
         for (let pass = 0; pass < 2; pass++) S = S.map((q, i) => i === 0 || i === S.length - 1 ? q : [(S[i - 1][0] + q[0] + S[i + 1][0]) / 3, (S[i - 1][1] + q[1] + S[i + 1][1]) / 3]);
         S = dp(S, 0.5);
-        paths.push({ k: 2, w: 3, p: 1, e: 1, water: sideOf(S, cen), pts: S.flatMap(([x, z]) => [r1(x), r1(z)]) }); inc(id + 'Est'); inc(id + 'EstM', Math.round(lenOf(S)));
+        const pts = S.flatMap(([x, z]) => [r1(x), r1(z)]);
+        if (!crossesField(pts)) {
+          paths.push({ k: 2, w: 3, p: 1, e: 1, water: sideOf(S, cen), pts });
+          inc(id + 'Est'); inc(id + 'EstM', Math.round(lenOf(S)));
+        }
       }
       run = [];
     };
