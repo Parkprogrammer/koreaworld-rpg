@@ -36,7 +36,7 @@ const xz = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz];
 
 async function build(la, lo) {
   const [px, pz] = xz(la, lo), scene = new THREE.Scene();
-  globalThis.__game = { env: { tod: 'noon' } };
+  globalThis.__game = { env: { tod: 'noon' }, weekday: 3 };
   const rw = createRailways({ THREE }, scene, hAt);
   // until the mesh is built and stays the same for 30 updates (all tiles in)
   const sig = () => { const m = scene.getObjectByName('railways'); return (m?.geometry.attributes.position.count || 0) + ',' + (scene.getObjectByName('railway-sleepers')?.count || 0); };

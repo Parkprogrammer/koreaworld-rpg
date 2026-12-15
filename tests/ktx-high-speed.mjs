@@ -35,7 +35,7 @@ assert.equal(hsWx(null), HS_V); assert.equal(Math.round(hsWx({ mode: 'snow', sno
 assert.equal(Math.round(hsWx({ mode: 'clear', liveOn: true, liveData: { windSpeedMs: 16 } }) * 3.6), 170); assert.equal(hsWx({ mode: 'rain', liveOn: true, liveData: { windSpeedMs: 5 } }), HS_V);
 console.log('[PASS] 1. curve radius along a run; KTX slows to 230 in snow, 170 in deep snow or a gale');
 async function load(la, lo) {
-  const px = (lo - O.lon) * O.kx, pz = (O.lat - la) * O.kz, scene = new THREE.Scene(); globalThis.__game = { env: { tod: 'noon' }, hour: 12 };
+  const px = (lo - O.lon) * O.kx, pz = (O.lat - la) * O.kz, scene = new THREE.Scene(); globalThis.__game = { env: { tod: 'noon' }, hour: 12, weekday: 3 };
   rafOn = true; const rw = createRailways({ THREE }, scene, hAt);
   for (let k = 0; k < 400 && !rw.trains?.runs?.length; k++) { rw.update(px, pz); await sleep(10); }
   const sig = () => (rw.trains?.runs || []).map(r => r.L.toFixed(1)).join();

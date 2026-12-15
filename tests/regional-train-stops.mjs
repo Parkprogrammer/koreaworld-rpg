@@ -29,7 +29,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 async function site(name, secs) {
   const st = RR.stations.find(s => s.name === name), px = (st.lon - O.lon) * O.kx, pz = (O.lat - st.lat) * O.kz, scene = new THREE.Scene();
-  globalThis.__game = { env: { tod: 'noon' } };
+  globalThis.__game = { env: { tod: 'noon' }, weekday: 3 };
   rafOn = true;
   const rw = createRailways({ THREE }, scene, (x, z) => 40 + 0.004 * x);
   for (let k = 0; k < 400 && !rw.trains?.runs?.length; k++) { rw.update(px, pz); await sleep(10); }

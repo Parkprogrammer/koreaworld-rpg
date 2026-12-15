@@ -46,7 +46,7 @@ const xz = (la, lo) => [(lo - OR.lon) * OR.kx, (OR.lat - la) * OR.kz];
 
 {
   const [cx, cz] = xz(36.14258, 128.29404), scene = new THREE.Scene();
-  globalThis.__game = { env: { tod: 'noon' } };
+  globalThis.__game = { env: { tod: 'noon' }, weekday: 3 };
   const rw = RW.createRailways({ THREE }, scene, hAt);
   for (let k = 0; k < 1500 && !rw.trains?.crossings?.list.some(c => Math.hypot(c.x - cx, c.z - cz) < 40); k++) { rw.update(cx, cz); await sleep(5); }
   const TR = rw.trains, CX = TR.crossings, c = CX.list.find(q => Math.hypot(q.x - cx, q.z - cz) < 40);

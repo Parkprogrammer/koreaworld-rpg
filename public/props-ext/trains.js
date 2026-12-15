@@ -187,7 +187,12 @@ export function metroK(h, wd) {
   if (wd === 0 || wd === 6) return METRO_OFF;
   return METRO_RUSH.some(([a, b]) => h >= a && h < b) ? METRO_PEAK : METRO_OFF;
 }
-const metroNow = () => { const g = globalThis.__game, h = +(g?.clockH?.() ?? g?.hour), wd = Number.isInteger(g?.weekday) ? g.weekday : lifeWeekday(); return metroK(h % 24, wd); };
+// KTX 주말 증편: 경주역(경부고속선) 하루 주중 94회, 주말 111회(KPI뉴스 2026-08, 코레일 시간표는 금~일이 주말) -> 금요일과 쉬는 날
+//   고속선 run KTX_WE배, KTX 회랑 기존선은 KTX 몫(.55)만큼만 1 + .55 x .18. 하루 평균은 주중 기준(추정)
+export const KTX_WE = 1.18;
+export function ktxK(r, wd) { if (!(r.hs || r.ktx) || !(wd === 5 || wd === 6 || wd === 0)) return 1; return r.hs ? KTX_WE : 1 + .55 * (KTX_WE - 1); }
+const dayNow = () => { const g = globalThis.__game, h = +(g?.clockH?.() ?? g?.hour), wd = Number.isInteger(g?.weekday) ? g.weekday : lifeWeekday(); return { mk: metroK(h % 24, wd), wd }; };
+export const rateNow = (r, d) => rateOf(r) * (isMetroRun(r) ? d.mk : ktxK(r, d.wd));
 export function buildRuns(segs, minLen = 600) {
   const key = p => round(p[0] * 10) + ',' + round(p[1] * 10), E = new Map(), used = new Uint8Array(segs.length), runs = [];
   segs.forEach((s, i) => { if (s.length < 2) { used[i] = 1; return; } for (const end of [0, 1]) { const k = key(end ? s[s.length - 1] : s[0]); (E.get(k) || E.set(k, []).get(k)).push([i, end]); } });
@@ -255,7 +260,7 @@ export function createTrains({ THREE, scene }) {
     // 여객 차례였던 출발 자리는 비워 둠(null: 다음 출발 간격은 그대로)
     const g = globalThis.__game, h = g?.clockH?.() ?? g?.hour;
     const C = runs.filter(r => r.L >= 600 && !trains.some(t => t.r === r)); if (!C.length) return false;
-    const mk = metroNow(), rn = r => rateOf(r) * (isMetroRun(r) ? mk : 1);
+    const dn = dayNow(), rn = r => rateNow(r, dn);
     let w = H(++nSp, round(now * 10)) * C.reduce((t, r) => t + rn(r), 0), r = C[0];
     for (const c of C) { w -= rn(c); if (w <= 0) { r = c; break; } }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], dir = hypot(a[0] - px, a[1] - pz) >= hypot(b[0] - px, b[1] - pz) ? 1 : -1;
@@ -273,7 +278,7 @@ export function createTrains({ THREE, scene }) {
     now += dt;
     if (Number.isFinite(px)) {
       trains = trains.filter(t => { const h = at(t.r, t.dir > 0 ? t.u : t.r.L - t.u); return t.u - t.len < t.r.L && hypot(h[0] - px, h[2] - pz) < 3000; });
-      if (trains.length < 3 && now >= nextT && runs.length) { const mk = metroNow(), R = runs.reduce((t, r) => t + (r.L >= 600 ? rateOf(r) * (isMetroRun(r) ? mk : 1) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
+      if (trains.length < 3 && now >= nextT && runs.length) { const dn = dayNow(), R = runs.reduce((t, r) => t + (r.L >= 600 ? rateNow(r, dn) : 0), 0) || 1e-3; nextT = now + (spawn() !== false ? (0.5 + H(nSp, 3)) / R : 5); }
     }
     uNight.value = { night: 1, sunset: .5 }[globalThis.__game?.env?.tod] || 0;
     let n = 0;
