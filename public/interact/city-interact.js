@@ -318,6 +318,8 @@ export async function createCityInteract(g) {
   const drank = name => { if (J.minor?.drinks?.includes(name)) { drankAt = Date.now(); duiWarned = false; } };
   const duiCheck = () => { if (drankAt && !duiWarned && st.mode === 'drive' && Date.now() - drankAt < (J.dui?.ms ?? 3e5)) { duiWarned = true; g.toast(T.duiWarn); } };
   setInterval(duiCheck, 2000)?.unref?.();
+  // 음주단속 검문(traffic-ext/roadworks.js)이 묻는다: 마신 뒤 J.dui.ms 안인가
+  if (globalThis.__game) globalThis.__game.drankRecent = () => !!drankAt && Date.now() - drankAt < (J.dui?.ms ?? 3e5);
   function orderSeat(n, pr, c) {
     const r = inside; if (!r || !seatAt) return;
     drank(n); r.tab.push([n, pr]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
