@@ -41,7 +41,9 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   assert.match(src, /if \(fuelOn && c\.fuel <= 0 && acc > 0 && c\.speed >= 0\) acc = 0;/);
   assert.match(src, /const fuelOn = !c\.raceMode && !c\.raceLock;/);
   const ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
-  assert.match(ci, /if \(fx === 'fuel' && c\) \{ const tk = c\.tank \?\? 50; c\.fuel = Math\.min\(tk, \(Number\.isFinite\(c\.fuel\) \? c\.fuel : tk\) \+ J\.menu\.fuel\[0\]\[1\] \/ fp\);/);
+  assert.match(ci, /l = Math\.max\(0, Math\.min\(J\.menu\.fuel\[0\]\[1\] \/ fp, tk - f0\)\), back = Math\.floor\(\(J\.menu\.fuel\[0\]\[1\] - l \* fp\) \/ 10\) \* 10;/);
+  assert.match(ci, /c\.fuel = f0 \+ l;/);
+  { const J = JSON.parse(fs.readFileSync('public/data/city-interact.json')); assert.ok(J.t.fuelTank && J.t.fuelBack && en[J.t.fuelTank] && en[J.t.fuelBack]); }
   assert.equal(coldK(25), 1); assert.equal(coldK(30), 1); assert.ok(Math.abs(coldK(-6.7) - 1 / .85) < 1e-9); assert.equal(coldK(-20), coldK(-6.7)); assert.equal(coldK(undefined), 1);
   assert.ok(Math.abs(fuelUse(12000, -6.7) - 1 / .85) < 1e-9, '추운 날 15 % 더'); assert.ok(coldK(9.15) > 1.07 && coldK(9.15) < 1.09);
   assert.match(src, /fuelUse\(c\.speed \* dt, globalThis\.__game\?\.weather\?\.liveData\?\.tempC\)/);

@@ -389,7 +389,13 @@ export async function createCityInteract(g) {
     if (fx === 'repair' || fx === 'fuel') {
       const c = st.car;
       if (fx === 'repair') { c.hp = 100; c.wrecked = false; }
-      if (fx === 'fuel' && c) { const tk = c.tank ?? 50; c.fuel = Math.min(tk, (Number.isFinite(c.fuel) ? c.fuel : tk) + J.menu.fuel[0][1] / fp); try { localStorage.setItem('seoulworld-rpg.fuel.v1', c.fuel.toFixed(2)); } catch {} } // 산 리터만큼 연료통에(app-ext/fleet.js FUEL)
+      // 산 리터만큼 연료통에(app-ext/fleet.js FUEL). 통에 안 들어가는 만큼은 넣지 않고 그 값은 돌려받음(주유기는 넣은 만큼만 계산)
+      if (fx === 'fuel' && c) {
+        const tk = c.tank ?? 50, f0 = Number.isFinite(c.fuel) ? c.fuel : tk, l = Math.max(0, Math.min(J.menu.fuel[0][1] / fp, tk - f0)), back = Math.floor((J.menu.fuel[0][1] - l * fp) / 10) * 10;
+        c.fuel = f0 + l; try { localStorage.setItem('seoulworld-rpg.fuel.v1', c.fuel.toFixed(2)); } catch {}
+        if (back > 0) g.quests?.().then(q => q?.addWon?.(back), () => {});
+        g.toast(fmt(I?.tr?.(T.fuel) ?? T.fuel, { l: l.toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) + ' ' + fmt(I?.tr?.(T.fuelTank) ?? T.fuelTank, { f: c.fuel.toFixed(0), t: tk }) + (back > 0 ? ' ' + fmt(I?.tr?.(T.fuelBack) ?? T.fuelBack, { w: back.toLocaleString() }) : '')); pop('⛽'); return;
+      }
       g.toast(say); pop(fx === 'fuel' ? '⛽' : '🔧'); return;
     }
     if (fx === 'song' && inside?.room.kind === 'kara') return singGame(track);

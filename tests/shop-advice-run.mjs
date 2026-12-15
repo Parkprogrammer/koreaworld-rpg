@@ -96,12 +96,13 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
 // 주유소: 5만 원어치를 넣으면 그 시도(서울 모드는 서울) 평균 휘발유 값으로 리터를 알려 준다 (J.fuelPrice.region)
 {
   globalThis.setTimeout0 = globalThis.setTimeout; const later = []; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0);
-  st.car = { hp: 100 };
+  st.car = { hp: 100, fuel: 10, tank: 50 }; // 연료통 10 L(app-ext/fleet.js FUEL): 5만 원어치가 다 들어감
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
   await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
   const l = (J.menu.fuel[0][1] / J.fuelPrice.region['서울']).toFixed(1);
   assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 평균')), toasts.slice(-3).join(' | '));
   assert.ok(J.fuelPrice.region['대구'] < J.fuelPrice.region['서울'] && Object.keys(J.fuelPrice.region).length === 17);
+  assert.ok(Math.abs(st.car.fuel - 10 - +l) < .06, 'fuel ' + st.car.fuel); assert.ok(toasts.at(-1).includes('(연료통 ' + st.car.fuel.toFixed(0) + ' / 50 L)') && !toasts.at(-1).includes('돌려받'), toasts.at(-1));
 }
 // 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
 {
