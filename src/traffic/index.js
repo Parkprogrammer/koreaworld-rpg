@@ -1312,7 +1312,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // public/props/rural-stops.js draws them (scene.userData.xsE, xsEV) as a slim shelter or a stop sign pole
     //   (only those on a planned route: regional.js estRouted)
     let xe = RX?.estArterialStops && xs ? RX.estArterialStops(graph, E0, xs) : [];
-    const o = RX ? RX.planRegionalBuses(graph, E0, xs && [...xs, ...xe]) : { routes: [], stops: 0, edges: 0 };
+    const o = RX ? RX.planRegionalBuses(graph, E0, xs && [...xs, ...xe], ridingAgent) : { routes: [], stops: 0, edges: 0 };
     if (xe.length) xe = RX.estRouted(graph, xe);
     if (ud && (xe.length || ud.xsE?.length)) { ud.xsE = xe; ud.xsEV = (ud.xsEV | 0) + 1; }
     krR = o.routes; krB = { ...o, est: xe.length, ms: performance.now() - t0 };
@@ -1430,18 +1430,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // way (keeps its place, takes the new signals) and drop its cached next edge, turn and hold line. A car with no match keeps rolling to
     // the end of its dead edge, where chooseNextEdge hops to the nearest new edge, and is replaced once out of view.
     for (const a of agents) {
-      const e0 = a.edge, m = a.motion;
-      if (!a.active || !e0?.dead) continue;
-      const x = m[4], z = m[6];
-      let be = null, bd = 25, bs = 0;
-      eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => {
-        const c = edges[id], P = c.pts;
-        if (id < E1) return;
-        for (let j = 0; j + 3 < P.length; j += 2) { const p = segProj(x, z, P[j], P[j + 1], P[j + 2], P[j + 3]), L = Msqrt(p[4]) || 1; if (p[3] < bd && (P[j + 2] - P[j]) * m[7] + (P[j + 3] - P[j + 1]) * m[8] > 0.7 * L) { bd = p[3]; be = c; bs = c.cumLen[j >> 1] + p[0] * L; } }
-      });
+      if (!a.active || !a.edge?.dead) continue;
+      const be = RX.remapRoad(graph, E1, a);
       dropHail(a); a.nf = a.nx = a.n2 = a.n2e = a.rc = null; a.turn = 0;
-      if (be && (!a.isBus || be.b)) {
-        a.edge = be; m[0] = bs; a.lane = pickLane(a, be);
+      if (be) {
+        a.edge = be; a.lane = pickLane(a, be);
         if (a.isBus && be.kr) rebindBus(a);
       } else a.respawn = 1;
     }

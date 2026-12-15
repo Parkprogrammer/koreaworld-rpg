@@ -212,7 +212,7 @@ function snapStop(st, edges, edgeBuckets, e0) {
 
 // Directed Dijkstra, capped at 4 km. Share the search code across streamed
 // graph rebuilds, but keep distances and visit stamps local to each plan.
-function busPath(a, b, heap) {
+function busPath(a, b, heap, rejoin = false) {
   const { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
   if (a === b) return [];
   const stamp = ++heap.stamp;
@@ -241,6 +241,7 @@ function busPath(a, b, heap) {
     for (let k = 0; k < next.length; k++) {
       const id = next[k];
       const e = edges[id]; if (!e || e.dead || id < e0) continue;
+      if (rejoin && (e.cf || u === a.v && e.v === a.u)) continue;
       const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
       if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
       seen[v] = stamp; dist[v] = nd; prev[v] = id;
@@ -256,7 +257,94 @@ function busPath(a, b, heap) {
   return null;
 }
 
-export function planRegionalBuses(graph, e0, xs) {
+// Vehicles without an exact match use the usual 5 m, same-heading
+// projection onto rebuilt regional roads. Search neighbouring cells
+// only. Match first, then update progress once, without a tuple per
+// segment on each vehicle's search.
+export function remapRoad({ edges, edgeBuckets }, start, a) {
+  const m = a.motion, x = m[4], z = m[6];
+  let best, dist = 25, at;
+  eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => {
+    if (id < start) return;
+    const edge = edges[id], p = edge.pts;
+    // Every point lies within half the path length of the midpoint
+    // of its two endpoints, including on bends.
+    const r = edge.L * .5 + 5;
+    if (Mabs(x - edge.mx) > r || Mabs(z - edge.mz) > r) return;
+    for (let j = 0; j + 3 < p.length; j += 2) {
+      const dx = p[j+2] - p[j], dz = p[j+3] - p[j+1], l2 = dx*dx + dz*dz;
+      const dot = dx*m[7] + dz*m[8];
+      if (!(dot > 0 && dot > .7 * Msqrt(l2))) continue;
+      const t = Mmax(0, Mmin(1, ((x-p[j])*dx + (z-p[j+1])*dz) / l2));
+      const d2 = (x - (p[j] + dx*t))**2 + (z - (p[j+1] + dz*t))**2;
+      if (!(d2 < dist)) continue;
+      dist = d2; best = edge; at = edge.cumLen[j >> 1] + t * Msqrt(l2);
+    }
+  });
+  if (!best || a.isBus && !best.b) return;
+  m[0] = at;
+  return best;
+}
+
+// A bus can miss its turn for lane reasons. A rebuild can then leave
+// the rider on a road no new line uses, more than 5 m from its centre.
+// Reuse only an identical directed road, never the recycled edge id.
+// Geometry, lane, progress and doors stay put. No extra service is spawned.
+function sameRoad(old, graph, e0) {
+  const ids = graph.edgeBuckets.get(cellKey(Mfloor(old.mx / 250), Mfloor(old.mz / 250)));
+  if (ids) for (const id of ids) {
+    const e = graph.edges[id];
+    if (id >= e0 && !e.dead && e.w === old.w && e.c === old.c &&
+        e.pts.length === old.pts.length && e.pts.every((x,i) => x === old.pts[i])) return e;
+  }
+}
+
+function reconnectRide(a, graph, heap, routes) {
+  const from = sameRoad(a.edge, graph, heap.e0);
+  if (!from) return;
+  a.edge = from;
+  a.nf = a.nx = a.n2 = a.n2e = a.rc = null;
+  a.turn = 0;
+  // A service already planned on this edge is handled by rebindBus.
+  if (from.b || !a.kro?.seq?.length) return;
+  const old = a.kro, loop = old.loop | 0;
+  const seq = old.seq.map(e => sameRoad(e, graph, heap.e0));
+  const current = seq[a.kri] === from ? a.kri : seq.indexOf(from);
+  if (current >= 0 && seq.every((e,i) => e && e.v === (seq[i+1] || seq[loop])?.u)) {
+    a.kro = { ...old, seq };
+    return;
+  }
+  // Preserve the uninterrupted part up to the next shared stop. If a
+  // turn was missed, make one bounded search to recover that stop.
+  let i = current >= 0 ? current : Mmax(-1, a.kri ?? -1);
+  let path = current >= 0 ? [from] : null;
+  for (let n = 0; n < seq.length; n++) {
+    if (++i >= seq.length) i = loop;
+    const dest = seq[i];
+    if (dest === from) return;
+    if (path && path.at(-1).v !== dest?.u) path = null;
+    const route = dest?.b && routes[dest.rt];
+    if (!route || !(dest.stopS > 0) || dest.sn !== old.seq[i].sn) {
+      path?.push(dest);
+      continue;
+    }
+    if (!path) {
+      const leg = busPath(from, dest, heap, true);
+      if (!leg || (leg[0] || dest).v === from.u) return;
+      path = [from, ...leg];
+    }
+    // The connector is private to this bus. Start the continuing
+    // service at the shared call, preserving its loop or one-way lead.
+    const j = route.seq.indexOf(dest), start = route.loop | 0;
+    if (j < 0) return;
+    const tail = route.seq.slice(j);
+    if (j > start) tail.push(...route.seq.slice(start,j));
+    a.kro = { ...old, seq: path.concat(tail), loop: path.length + Mmax(0, start - j) };
+    return;
+  }
+}
+
+export function planRegionalBuses(graph, e0, xs, ride) {
   const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
   let base = nodes.length;
   for (let i = e0; i < edges.length; i++) {
@@ -345,6 +433,7 @@ export function planRegionalBuses(graph, e0, xs) {
     if (r.est === 1) r.showNo = r.no; else { while (byNo.has(String(k))) k++; r.showNo = String(k++); }
     r.showName = r.name.replace(/ \(추정\)$/, '');
   }
+  if (ride?.edge?.dead && ride.edge.kr && !ride.hw) reconnectRide(ride, graph, heap, routes);
   return out;
 }
 
