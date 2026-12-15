@@ -3,6 +3,7 @@ import { crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, 
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
+import { outShare, outFare } from '../lib/taxi-out.js';
 import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
@@ -43,7 +44,8 @@ export async function createCityInteract(g) {
   // 택시 요금표: 서울(J.fare)이 기본, 지방 도시(교통이 지방 모드일 때)는 그 시도 값(J.taxiRegion[시도])으로 덮음
   /* 시군구: 전국 시군 중심점과 면적(data/gov/korea-gov.json, 처음 지방에서 필요할 때 한 번 받음, lib/age-fare.js sggOf), 받기 전에는 korea-stream 지역 중심점 */
   let SGU = null, sguL = false;
-  const regionSgg = p => { if (!g.traffic?.()?.regional) return null; const [la, lo] = g.toLL(p.x, p.z); if (!SGU && !sguL) { sguL = true; fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { SGU = j.units; }, () => {}); } return SGU ? sggOf(SGU, la, lo) : g.streamer?.korea?.detectRegion?.(la, lo)?.sigungu ?? null; };
+  const govUnits = () => { if (!SGU && !sguL) { sguL = true; fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { SGU = j.units; }, () => {}); } return SGU; };
+  const regionSgg = p => { if (!g.traffic?.()?.regional) return null; const [la, lo] = g.toLL(p.x, p.z); govUnits(); return SGU ? sggOf(SGU, la, lo) : g.streamer?.korea?.detectRegion?.(la, lo)?.sigungu ?? null; };
   const regionSido = p => {
     if (!g.traffic?.()?.regional) return null;
     const [la, lo] = g.toLL(p.x, p.z);
@@ -669,7 +671,7 @@ export async function createCityInteract(g) {
     taxi() {
       // 서울 중형택시 심야 할증(2022-12 시행): 22~23시, 02~04시 20 %, 23~02시 40 %. 100원 단위
       // 지방 도시에서는 그 시도의 중형택시 요금과 심야 할증 (J.taxiRegion, 표에 없는 도는 서울 값)
-      const p = st.pos, F = taxiFare(p), h = hourNow() % 24, nk = F.night.find(([a, b]) => a <= h && h < b)?.[2] || 1;
+      const p = st.pos, F = taxiFare(p), h = hourNow() % 24, nk = F.night.find(([a, b]) => a <= h && h < b)?.[2] || 1, U = govUnits(), OC = J.fare.outCity; let anyOut = false;
       // 행선지: 깃든 사람의 집, 일터, 지금 소원 장소, 최근 찾은 곳(검색), 그다음 이름난 곳. 1 km 안(서 있는 곳 포함)은 걸어가면 되므로 뺀다
       const me = g.npc?.()?.life?.n, an = me?.anchors || {}, ll = a => a && Number.isFinite(+a.lat) ? g.toXZ(+a.lat, +a.lon) : null, P = (T.taxiPl || []).map(t => globalThis.__i18n?.tr?.(t) ?? t), L0 = []; // 머리말은 먼저 번역 (장소 이름과 한 줄이라 화면 번역기가 놓친다)
       const add = (nm, xz) => xz && L0.push([nm, xz[0], xz[1]]);
@@ -677,13 +679,16 @@ export async function createCityInteract(g) {
       const w = globalThis.__game?.wishAt; if (w && Number.isFinite(w.x)) add(P[2] + (w.label ? ': ' + w.label : ''), [w.x, w.z]);
       try { const r = JSON.parse(localStorage.getItem('seoulworld_recent_tp_v1'))?.[0]; if (r && Number.isFinite(+r[3])) add(P[3] + ': ' + r[0], [+r[3], +r[4]]); } catch {}
       for (const [name, lat, lon] of J.taxi) add(name, g.toXZ(lat, lon));
-      return show(T.taxiT, nk > 1 ? fmt(T.taxiNight, { p: Math.round(nk * 100 - 100) }) : '', L0.map(([name, x, z]) => {
+      const rows = L0.map(([name, x, z]) => {
         const m = hypot(x - p.x, z - p.z) * 1.3; if (m < 1e3) return null;
-        const n = Math.round((F.base + Math.max(0, Math.ceil((m - F.baseM) / F.stepM)) * J.fare.taxiStep) * nk / 100) * 100;
+        // 시계외 할증(lib/taxi-out.js): 탄 시도 밖을 달리는 몫만 20 % 더 (심야와 합해 최대 60 %, 서울에서 광명은 아님)
+        const sh = U && OC ? outShare(U, g.toLL(p.x, p.z), g.toLL(x, z), OC.exempt) : 0; if (sh > 0) anyOut = true;
+        const n = outFare(F.base + Math.max(0, Math.ceil((m - F.baseM) / F.stepM)) * J.fare.taxiStep, nk, sh, OC);
         // 걸리는 시간: 잡는 데 4분 + 도로 거리 / 그 시각 도로 속도(J.taxiSpeed, 서울시 2024 통행속도: 평일 퇴근길이 가장 느림). 시민 시계를 그만큼 앞당긴다
         const t = Math.round(4 + m / 1e3 / taxiKmh(h, inCore(J.taxiSpeed, ...g.toLL(x, z)) || inCore(J.taxiSpeed, ...g.toLL(p.x, p.z))) * 60); /* 도심(사대문 안)을 오가면 더 느림 */
         return ['🚕 ' + name, n, () => pay(n).then(ok => { if (ok) ride(x, z, fmt(T.taxiGo, { d: name, km: (m / 1e3).toFixed(1), t, n: n.toLocaleString() }), t); return ok; })];
-      }).filter(Boolean));
+      }).filter(Boolean);
+      return show(T.taxiT, [nk > 1 && fmt(T.taxiNight, { p: Math.round(nk * 100 - 100) }), anyOut && T.taxiOut].filter(Boolean), rows);
     },
     bike(c) {
       const ph = g.phone?.();
