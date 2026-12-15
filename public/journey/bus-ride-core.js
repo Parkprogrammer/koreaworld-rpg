@@ -65,21 +65,35 @@ export function nextCallState(seat, r, trip) {
   return 'lost';
 }
 
+// Regional streaming retires every edge, including unchanged streets.
+// Accept a replacement only for a retired edge with the very same
+// directed geometry, width, original stop label and distance along it.
+// Never match by a display name, route number or recycled edge index.
+function sameKerb(stop, edge) {
+  const old = stop.edge;
+  if (!edge || edge.dead || edge.stopS !== stop.at || edge.sn !== stop.raw) return false;
+  if (old === edge) return true;
+  if (!old.dead || !old.kr || !edge.kr || old.w !== edge.w || old.c !== edge.c ||
+      !old.pts || old.pts.length < 4 || old.pts.length !== edge.pts?.length) return false;
+  for (let i = 0; i < old.pts.length; i++) if (old.pts[i] !== edge.pts[i]) return false;
+  return true;
+}
+
 // Only an explicit request on this ride can lead to an automatic exit.
 // nextStops drops the current stop 2 m early, before the doors actually open.
 export function dropState(stop, r, trip, ahead) {
   const bus = trip?.bus;
   if (!bus?.active || bus.spawnN !== trip.spawn || bus.off || bus.respawn ||
-      !r?.seq || stop.edge.dead || stop.edge.stopS !== stop.at || stop.edge.sn !== stop.raw ||
+      !r?.seq || r.e?.dead || stop.edge.stopS !== stop.at || stop.edge.sn !== stop.raw ||
       bus.edge !== r.e) return 'lost';
-  if (r.e === stop.edge) {
+  if (sameKerb(stop,r.e)) {
     if (r.s > stop.at + 2) return 'lost';
     if (Math.abs(stop.at - r.s) <= 2) {
       if (bus.doorAt != null && bus.motion[2] > 0 && Math.abs(bus.motion[1]) < .3) return 'open';
       return r.s <= stop.at ? 'near' : 'lost';
     }
   }
-  const next = ahead.find(s => s.edge === stop.edge);
+  const next = ahead.find(s => sameKerb(stop,s.edge));
   if (!next) return 'lost';
   return next.d <= 60 ? 'near' : 'waiting';
 }

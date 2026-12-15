@@ -55,8 +55,9 @@ export function beginTalk(a, p, seconds, line, onFinish) {
   };
 }
 
-export async function create({ g, ui, coll, toast, find, active, affinity, remember }) {
-  const J = await fetch('data/npc/life.json').then(r => r.json()), A = J.ap, st = g.st, keys = g.keys;
+export function create({ g, nav, data: J, ui, coll, toast, find, active, affinity, remember }) {
+  const A = J.ap, st = g.st, keys = g.keys;
+  const W = nav.walker(g, { pace: true });
   const box = D.createElement('div');
   box.id = 'npc-life';
   box.innerHTML = '<button type="button"></button><div class="th"></div>';
@@ -70,7 +71,6 @@ export async function create({ g, ui, coll, toast, find, active, affinity, remem
   const bs = D.createElement('style'); bs.textContent = 'body.mb-touch #npc-life-btn{left:8px!important;bottom:calc(env(safe-area-inset-bottom,0px) + 244px)!important}body.mb-touch.mb-land #npc-life-btn{bottom:calc(env(safe-area-inset-bottom,0px) + 194px)!important}body.photo-mode #npc-life-btn{display:none}body:has(#toast[style*="opacity: 1"]) #npc-life,body.mb-touch:has(#hud.xp) #npc-life,body.mb-touch:has(:is(#god-vg,#god-q,#god-wake,#god-me-peek,#city-quiz,#koop-me)) #npc-life{visibility:hidden}'; D.head.append(bs);
   let on = false, last = null, hT = 0, tT = 0, tk = '', pick = 0;
   const U = p => new URL(p, D.baseURI).href;
-  const NAV = await import(U('nav/nav.js')), W = NAV.walker(g, { pace: true });
   let waitS = 0, WL = null, wlP = null, task = null, decT = 0, wallet = null, stn = null;
   const go = v => {
     on = v; btn.textContent = A.btn[+on];

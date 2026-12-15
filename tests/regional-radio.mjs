@@ -49,7 +49,8 @@ agents.push({ active: false, motion: [0, 0, 0, 0, bx, 0, bz] });
 let wmode = 'rain';
 const env = { tod: 'sunset' }, st = { mode: 'walk', onGround: true, camYaw: 0, pos: { x: bx, z: bz } };
 const G = { st, env, map: { dest: null }, heightAt: () => 0 };
-Object.defineProperty(G, 'traffic', { get: () => ({ riding: null, agents }) });
+let riding = null;
+Object.defineProperty(G, 'traffic', { get: () => ({ riding, agents }) });
 Object.defineProperty(G, 'weather', { get: () => ({ mode: wmode }) });
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
 const cd = createCityDiscovery({ toast() {}, toXZ, G });
@@ -78,6 +79,18 @@ try {
   agents.length = 0; wmode = 'clear'; env.tod = 'noon'; st.pos.x = dx; st.pos.z = dz; clock += 1e3; poll(); runRadio();
   assert.equal(cd.radioLast.title, '📻 대구 지역 라디오');
   assert.equal(cd.radioLast.lines[0].text, TRAFFIC_LINE.low, 'no cars around: quiet');
+  riding = {showNo:'1',showName:'도심',seq:[]};
+  cd.checkBus(dx,dz);
+  assert.ok(!radio.classList.contains('on'),'board without blocking the stop buttons');
+  wmode = 'rain';
+  riding = null; cd.checkBus(dx,dz);
+  assert.ok(radio.classList.contains('on'));
+  assert.ok(cd.radioLast.lines[1].text.includes(WEATHER_LINE.rain),'fresh weather after the ride');
+  riding = {showNo:'1',showName:'도심',seq:[]};
+  cd.checkBus(dx,dz);
+  st.pos.x = bx; st.pos.z = bz;
+  riding = null; cd.checkBus(bx,bz);
+  assert.ok(!radio.classList.contains('on'),'never replay an announcement in another city');
 } finally { Date.now = RD; }
 assert.deepEqual(warns, []); console.warn = cw;
 assert.ok(fs.readFileSync(path.join(ROOT, 'public/journey/city-discovery.js'), 'utf8').includes('= safe; checkRadio(p.x, p.z); checkRail(p.x, p.z);'));
