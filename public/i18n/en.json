@@ -5817,7 +5817,6 @@
   "회식은 빠지고 싶다": "I'd like to skip the team dinner",
   "후라이드치킨": "Fried chicken",
   "후루룩 먹기": "Slurp it up",
-  "휘발유 5만원어치": "Gas, 50,000 won",
   "휴대전화": "Mobile",
   "휴대폰 개통을 축하해요! 교통비로 쓰라고 30,000원을 넣어 드렸어요. 지도로 길을 찾고 지하철, 버스, 따릉이, 택시로 서울을 돌아다녀 보세요.": "Congrats on your new phone! We added 30,000 won for transit. Find your way with Map and get around Seoul by subway, bus, Ddareungi and taxi.",
   "휴대폰 따릉이 앱 열기": "Open the Ddareungi app on your phone",
@@ -11075,7 +11074,6 @@
   "건강원": "Health juice shop",
   "양파즙 (30포)": "Onion extract (30 packs)",
   "배도라지즙 (30포)": "Pear and bellflower extract (30 packs)",
-  "⛽ 휘발유 약 {l} L를 넣었어요 (리터당 {p}원, {r} 평균). 주유기 노즐을 제자리에 걸어 주세요": "⛽ You put in about {l} L of gasoline ({p} won per liter, {r} average). Please hang the nozzle back up",
   "여행 상담": "Ask about trips",
   "여행 상담 받기 (무료)": "Get travel advice (free)",
   "패키지 값은 출발 날짜와 인원에 따라 달라요. 여권 남은 기간이 6개월 넘어야 들여보내는 나라가 많으니 먼저 확인하고, 계약 전에 취소 수수료와 여행자보험을 챙기세요": "Package prices depend on the departure date and group size. Many countries only admit passports with more than six months left, so check that first, and look at the cancellation fee and travel insurance before you sign",
@@ -12234,5 +12232,10 @@
 "🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요": "🛣️ Passed the {n} toll plaza. You pay the toll when you exit",
 "🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원": "🛣️ {n} toll plaza: about {km} km, toll {w} won",
 " (지갑이 모자라 미납, 나중에 고지서)": " (not enough in your wallet, unpaid, a bill comes later)",
-"🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제": "🛣️ {n} toll plaza: about {km} km, no toll during the holiday"
+"🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제": "🛣️ {n} toll plaza: about {km} km, no toll during the holiday",
+"⛽ {k} 약 {l} L를 넣었어요 (리터당 {p}원, {r} 평균). 주유기 노즐을 제자리에 걸어 주세요": "⛽ You put in about {l} L of {k} ({p} won per liter, {r} average). Please hang the nozzle back up",
+"주유 5만원어치": "Fuel, 50,000 won",
+"휘발유": "gasoline",
+"경유": "diesel",
+"LPG": "LPG"
 }

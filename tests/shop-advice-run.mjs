@@ -102,7 +102,15 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const l = (J.menu.fuel[0][1] / J.fuelPrice.region['서울']).toFixed(1);
   assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 평균')), toasts.slice(-3).join(' | '));
   assert.ok(J.fuelPrice.region['대구'] < J.fuelPrice.region['서울'] && Object.keys(J.fuelPrice.region).length === 17);
-  assert.ok(Math.abs(st.car.fuel - 10 - +l) < .06, 'fuel ' + st.car.fuel); assert.ok(toasts.at(-1).includes('(연료통 ' + st.car.fuel.toFixed(0) + ' / 50 L)') && !toasts.at(-1).includes('돌려받'), toasts.at(-1));
+  assert.ok(Math.abs(st.car.fuel - 10 - +l) < .06, 'fuel ' + st.car.fuel); assert.ok(toasts.at(-1).includes('(연료통 ' + st.car.fuel.toFixed(0) + ' / 50 L)') && !toasts.at(-1).includes('돌려받'), toasts.at(-1));  assert.ok(toasts.at(-1).includes('휘발유 약'), toasts.at(-1));
+  // 차에 맞는 연료: 1톤 탑차는 경유, 택시는 LPG 값으로(J.fuelPrice.kind)
+  const { fuelOf } = await import('../public/interact/city-interact.js');
+  assert.deepEqual(fuelOf(J.fuelPrice, 'truck_1t', '서울'), { k: 'diesel', p: 1871 }); assert.deepEqual(fuelOf(J.fuelPrice, 'sedan_mid', '전북'), { k: 'lpg', p: 1142 });
+  assert.deepEqual(fuelOf(J.fuelPrice, 'suv_c', '없는곳'), { k: 'gas', p: J.fuelPrice.gas });
+  st.car = { hp: 100, fuel: 10, tank: 50, vid: 'sedan_mid' }; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0); later.length = 0;
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
+  await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  assert.ok(toasts.at(-1).includes('LPG 약') && toasts.at(-1).includes('1,238원') && st.car.fuel === 50 && toasts.at(-1).includes('돌려받'), toasts.at(-1)); await new Promise(r => setTimeout(r, 0)); // 돌려받는 돈(비동기)이 다음 블록 지갑에 섞이지 않게. 5만 원 / 1,238원 = 40.4 L > 남은 40 L
 }
 // 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
 {
