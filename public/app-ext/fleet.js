@@ -23,6 +23,16 @@ export const NO_FUEL = new Set(['police_ev', 'roadster', 'roadster_open', 'shutt
 export const KML = { scooter_125: 40, truck_1t: 9, kcar_box: 13, sedan_mid: 10 };
 /** 달린 거리 m만큼 쓴 연료(L), T는 기온(도, 없으면 추위 없음), id는 차 */
 export const fuelUse = (m, T, id) => Math.abs(m) / 1000 / (KML[id] ?? FUEL.kmL) * coldK(T);
+// 속도계(#speed) 옆 작은 연료 눈금: 연료를 쓰는 차를 몰 때만, 남은 양 %(10 % 아래면 빨강). 바뀔 때만 글자를 고침
+let fgEl = null;
+export function fuelGauge(on, f, tank, D = globalThis.document) {
+  if (!D) return null;
+  if (!fgEl || !fgEl.isConnected) { const sp = D.getElementById('speed'); if (!sp) return null; fgEl = D.getElementById('spd-fuel') || D.createElement('small'); fgEl.id = 'spd-fuel'; fgEl.style.cssText = 'margin-left:8px;letter-spacing:0;text-transform:none'; sp.appendChild(fgEl); }
+  if (!on || !(tank > 0)) { fgEl.style.display = 'none'; return fgEl; }
+  const p = Math.round(Math.max(0, f) / tank * 100);
+  if (fgEl._p !== p) { fgEl._p = p; fgEl.textContent = '⛽ ' + p + '%'; fgEl.style.color = p <= FUEL.warn * 100 ? '#f87171' : ''; }
+  fgEl.style.display = ''; return fgEl;
+}
 const fuelLoad = () => { try { const v = +globalThis.localStorage?.getItem(FUEL.key); return Number.isFinite(v) && v >= 0 && globalThis.localStorage.getItem(FUEL.key) !== null ? Math.min(FUEL.tank, v) : FUEL.tank; } catch { return FUEL.tank; } };
 export default function make(__lib) {
 const { THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, disposeObject3D, getSh, axes, fmt } = __lib;
@@ -195,6 +205,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     c.pos.x += mx * c.speed * dt; c.pos.z += mz * c.speed * dt;
     if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * (KML[currentId] ?? FUEL.kmL) / coldK(globalThis.__game?.weather?.liveData?.tempC)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; try { globalThis.localStorage?.setItem(FUEL.key, c.fuel.toFixed(2)); } catch {} } }
+    if (!ai && ((c._fg = (c._fg || 0) + dt) > .5 || c._fgOn !== fuelOn)) { c._fg = 0; c._fgOn = fuelOn; fuelGauge(fuelOn, c.fuel, c.tank); }
     const hit = coll.push(c.pos, clamp(spec.width * .88, 1.1, 2.6), c.pos.y + .6);
     if (hit) { const dot = fx * hit.nx + fz * hit.nz; if (dot < -.3 && spd > 3) onToast?.(FT[6]); damage.hit(spd * max(.25, -dot), -hit.nx, -hit.nz); c.speed *= dot < -.3 ? -.25 : .9; c.drift *= .3; }
     if (c.pos.y + 1.45 > (coll?.roadCeilAt ? coll.roadCeilAt(c.pos.x, c.pos.z, c.pos.y, c.pos.y + 1.45) : Infinity)) { c.pos.x = ox; c.pos.z = oz; c.speed *= -.25; }

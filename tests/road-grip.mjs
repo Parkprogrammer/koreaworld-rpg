@@ -40,7 +40,7 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   for (const k of ['low', 'empty']) assert.ok(en[FUEL_MSG[k]], k);
   assert.match(src, /if \(fuelOn && c\.fuel <= 0 && acc > 0 && c\.speed >= 0\) acc = 0;/);
     const ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
-  assert.match(ci, /l = Math\.max\(0, Math\.min\(J\.menu\.fuel\[0\]\[1\] \/ fp, tk - f0\)\), back = Math\.floor\(\(J\.menu\.fuel\[0\]\[1\] - l \* fp\) \/ 10\) \* 10;/);
+  assert.match(ci, /l = Math\.max\(0, Math\.min\(fw \/ fp, tk - f0\)\), back = Math\.floor\(\(fw - l \* fp\) \/ 10\) \* 10;/); assert.match(ci, /const fw = fx === 'fuel' && Number\.isFinite\(track\) \? track : J\.menu\.fuel\[0\]\[1\];/); // 가득 넣기는 낸 값, 아니면 메뉴 5만 원
   assert.match(ci, /c\.fuel = f0 \+ l;/);
   { const J = JSON.parse(fs.readFileSync('public/data/city-interact.json')); assert.ok(J.t.fuelTank && J.t.fuelBack && en[J.t.fuelTank] && en[J.t.fuelBack]); }
   assert.equal(coldK(25), 1); assert.equal(coldK(30), 1); assert.ok(Math.abs(coldK(-6.7) - 1 / .85) < 1e-9); assert.equal(coldK(-20), coldK(-6.7)); assert.equal(coldK(undefined), 1);
@@ -50,3 +50,11 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   const specs = JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.map(r => r[0]); for (const k of [...NO_FUEL, ...Object.keys(KML)]) assert.ok(specs.includes(k), k);
   assert.match(src, /c\.vid = currentId; const fuelOn = !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);
   console.log('fuel OK'); }
+// 연료 눈금: 속도계 안 작은 글자, 연료 차만, 10 % 이하 빨강, 안 쓰는 차면 숨김
+{ const { fuelGauge } = await import('../public/app-ext/fleet.js');
+  const mk = () => ({ id: '', style: {}, children: [], isConnected: true, textContent: '', appendChild(c) { this.children.push(c); } });
+  const sp = mk(), D = { getElementById: id => id === 'speed' ? sp : null, createElement: () => mk() };
+  const el = fuelGauge(true, 32, 50, D); assert.equal(sp.children.length, 1); assert.equal(el.textContent, '⛽ 64%'); assert.equal(el.style.color, '');
+  fuelGauge(true, 4, 50, D); assert.equal(el.textContent, '⛽ 8%'); assert.equal(el.style.color, '#f87171'); assert.equal(sp.children.length, 1, '한 번만 붙임');
+  fuelGauge(false, 4, 50, D); assert.equal(el.style.display, 'none'); fuelGauge(true, 50, 50, D); assert.equal(el.style.display, ''); assert.equal(el.textContent, '⛽ 100%');
+  console.log('fuel gauge OK'); }
