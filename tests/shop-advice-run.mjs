@@ -99,14 +99,19 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   st.car = { hp: 100, fuel: 10, tank: 50 }; // 연료통 10 L(app-ext/fleet.js FUEL): 5만 원어치가 다 들어감
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
   await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
-  const l = (J.menu.fuel[0][1] / J.fuelPrice.region['서울']).toFixed(1);
-  assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 평균')), toasts.slice(-3).join(' | '));
+  const l = (J.menu.fuel[0][1] / (J.fuelPrice.region['서울'] + Math.round(J.fuelPrice.self.gap * J.fuelPrice.self.share))).toFixed(1); // OO주유소는 이름 해시로 직원 주유
+  assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 시세') && t.startsWith('⛽ 직원이')), toasts.slice(-3).join(' | '));
   assert.ok(J.fuelPrice.region['대구'] < J.fuelPrice.region['서울'] && Object.keys(J.fuelPrice.region).length === 17);
-  assert.ok(Math.abs(st.car.fuel - 10 - +l) < .06, 'fuel ' + st.car.fuel); assert.ok(toasts.at(-1).includes('(연료통 ' + st.car.fuel.toFixed(0) + ' / 50 L)') && !toasts.at(-1).includes('돌려받'), toasts.at(-1));  assert.ok(toasts.at(-1).includes('휘발유 약'), toasts.at(-1));
+  assert.ok(Math.abs(st.car.fuel - 10 - +l) < .06, 'fuel ' + st.car.fuel); assert.ok(toasts.at(-1).includes('(연료통 ' + st.car.fuel.toFixed(0) + ' / 50 L)') && !toasts.at(-1).includes('돌려받'), toasts.at(-1));
+  assert.ok(toasts.at(-1).includes('휘발유 약'), toasts.at(-1));
+  // 셀프 주유소(이름에 셀프, 또는 이름 해시로 61 %): 시도 평균에서 셀프 몫만큼 싸고, 직원 주유는 비쌈. 셀프 몫으로 가중 평균하면 시도 평균
+  const { selfStation, fuelOf } = await import('../public/interact/city-interact.js'), S = J.fuelPrice.self, sp = fuelOf(J.fuelPrice, 'suv_c', '서울', '가나셀프주유소'), fp = fuelOf(J.fuelPrice, 'suv_c', '서울', 'OO주유소');
+  assert.ok(sp.self && !fp.self && sp.p < J.fuelPrice.region['서울'] && fp.p > J.fuelPrice.region['서울'] && Math.abs(sp.p * S.share + fp.p * (1 - S.share) - J.fuelPrice.region['서울']) < 1, JSON.stringify([sp, fp]));
+  assert.equal(fuelOf(J.fuelPrice, 'sedan_mid', '서울', '가나셀프주유소').self, false); // LPG는 셀프 없음
+  { let c = 0; for (let i = 0; i < 2000; i++) c += selfStation(S, '주유소' + i); assert.ok(Math.abs(c / 2000 - S.share) < .04, 'self share ' + c); }
   // 차에 맞는 연료: 1톤 탑차는 경유, 택시는 LPG 값으로(J.fuelPrice.kind)
-  const { fuelOf } = await import('../public/interact/city-interact.js');
-  assert.deepEqual(fuelOf(J.fuelPrice, 'truck_1t', '서울'), { k: 'diesel', p: 1871 }); assert.deepEqual(fuelOf(J.fuelPrice, 'sedan_mid', '전북'), { k: 'lpg', p: 1142 });
-  assert.deepEqual(fuelOf(J.fuelPrice, 'suv_c', '없는곳'), { k: 'gas', p: J.fuelPrice.gas });
+  assert.deepEqual(fuelOf(J.fuelPrice, 'truck_1t', '서울'), { k: 'diesel', p: 1871, self: false }); assert.deepEqual(fuelOf(J.fuelPrice, 'sedan_mid', '전북'), { k: 'lpg', p: 1142, self: false });
+  assert.deepEqual(fuelOf(J.fuelPrice, 'suv_c', '없는곳'), { k: 'gas', p: J.fuelPrice.gas, self: false });
   st.car = { hp: 100, fuel: 10, tank: 50, vid: 'sedan_mid' }; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0); later.length = 0;
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
   await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;

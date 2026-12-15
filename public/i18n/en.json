@@ -12233,9 +12233,10 @@
 "🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원": "🛣️ {n} toll plaza: about {km} km, toll {w} won",
 " (지갑이 모자라 미납, 나중에 고지서)": " (not enough in your wallet, unpaid, a bill comes later)",
 "🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제": "🛣️ {n} toll plaza: about {km} km, no toll during the holiday",
-"⛽ {k} 약 {l} L를 넣었어요 (리터당 {p}원, {r} 평균). 주유기 노즐을 제자리에 걸어 주세요": "⛽ You put in about {l} L of {k} ({p} won per liter, {r} average). Please hang the nozzle back up",
 "주유 5만원어치": "Fuel, 50,000 won",
 "휘발유": "gasoline",
 "경유": "diesel",
-"LPG": "LPG"
+"LPG": "LPG",
+"⛽ {k} 약 {l} L를 넣었어요 (셀프 주유, 리터당 {p}원, {r} 시세). 주유기 노즐을 제자리에 걸어 주세요": "⛽ You filled up about {l} L of {k} yourself ({p} won per liter, {r} prices). Please hang the nozzle back up",
+"⛽ 직원이 {k} 약 {l} L를 넣어 줬어요 (리터당 {p}원, {r} 시세)": "⛽ An attendant put in about {l} L of {k} ({p} won per liter, {r} prices)"
 }

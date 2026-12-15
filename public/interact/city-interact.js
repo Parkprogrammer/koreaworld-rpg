@@ -9,7 +9,13 @@ import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 export { lunarLate };
 // 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
-export const fuelOf = (FP, vid, sido) => { const k = FP.kind?.[vid] ?? 'gas', t = k === 'gas' ? { all: FP.gas, region: FP.region } : FP[k]; return { k, p: t.region?.[sido] ?? t.all }; }; // lib/kr-holidays.js (trains.js 광역 전동차 심야 연장도 씀)
+// 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
+export const selfStation = (S, name) => { if (/셀프/.test(name || '')) return true; let h = 2166136261; for (const c of String(name || '')) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296 < S.share; };
+export const fuelOf = (FP, vid, sido, name) => {
+  const k = FP.kind?.[vid] ?? 'gas', t = k === 'gas' ? { all: FP.gas, region: FP.region } : FP[k], p = t.region?.[sido] ?? t.all, S = FP.self;
+  if (!S || name == null || !S.kinds.includes(k)) return { k, p, self: false };
+  const self = selfStation(S, name); return { k, p: Math.round(self ? p - S.gap * (1 - S.share) : p + S.gap * S.share), self };
+}; // lib/kr-holidays.js (trains.js 광역 전동차 심야 연장도 씀)
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
@@ -383,8 +389,8 @@ export async function createCityInteract(g) {
   };
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
   function effect(fx, icon, track) {
-    const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fo = fuelOf(J.fuelPrice, st.car?.vid, fr), fp = fo.p, I = globalThis.__i18n, fk = J.fuelPrice.kindKo[fo.k], fkn = I?.tr?.(fk) ?? fk; // 그 시도 그 연료 평균값
-    const say = fx === 'fuel' ? fmt(I?.tr?.(T.fuel) ?? T.fuel, { k: fkn, l: (J.menu.fuel[0][1] / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
+    const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fo = fuelOf(J.fuelPrice, st.car?.vid, fr, (inside?.c || cur)?.name ?? ''), fp = fo.p, I = globalThis.__i18n, fk = J.fuelPrice.kindKo[fo.k], fkn = I?.tr?.(fk) ?? fk, fT = fo.self ? T.fuel : T.fuelFull; // 그 시도 그 연료 평균값
+    const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (J.menu.fuel[0][1] / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
     if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0)); }
     if (fx === 'game' && inside && seatAt) pop('🎮');
@@ -399,7 +405,7 @@ export async function createCityInteract(g) {
         const tk = c.tank ?? 50, f0 = Number.isFinite(c.fuel) ? c.fuel : tk, l = Math.max(0, Math.min(J.menu.fuel[0][1] / fp, tk - f0)), back = Math.floor((J.menu.fuel[0][1] - l * fp) / 10) * 10;
         c.fuel = f0 + l; try { localStorage.setItem('seoulworld-rpg.fuel.v1', c.fuel.toFixed(2)); } catch {}
         if (back > 0) g.quests?.().then(q => q?.addWon?.(back), () => {});
-        g.toast(fmt(I?.tr?.(T.fuel) ?? T.fuel, { k: fkn, l: l.toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) + ' ' + fmt(I?.tr?.(T.fuelTank) ?? T.fuelTank, { f: c.fuel.toFixed(0), t: tk }) + (back > 0 ? ' ' + fmt(I?.tr?.(T.fuelBack) ?? T.fuelBack, { w: back.toLocaleString() }) : '')); pop('⛽'); return;
+        g.toast(fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: l.toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) + ' ' + fmt(I?.tr?.(T.fuelTank) ?? T.fuelTank, { f: c.fuel.toFixed(0), t: tk }) + (back > 0 ? ' ' + fmt(I?.tr?.(T.fuelBack) ?? T.fuelBack, { w: back.toLocaleString() }) : '')); pop('⛽'); return;
       }
       g.toast(say); pop(fx === 'fuel' ? '⛽' : '🔧'); return;
     }
