@@ -6,6 +6,16 @@ import { hourSeconds } from './daily-life.js';
 export const WALK_WX = { rain: 1.1, snow: .9, snowL: .93, ice: .8 };
 export const wxWalk = (isR, mode, icy, snowL) => { const b = isR ? WALK_WX.rain : mode === 'snow' ? WALK_WX.snow : 1; return icy ? Math.min(b, WALK_WX.ice) : snowL ? Math.min(b, WALK_WX.snowL) : b; };
 
+// 기온 걷는 속도 배(맑거나 흐린 날만): Gupta, Li, Fernie 2008(Barwolff 외 2021 인용) 영하 5도 아래 1.43~1.44, 5도 1.35, 15도 위 1.23~1.28 m/s.
+//   15도 위를 1로 [기온, 배] 점 사이를 곧게 잇는다. 눈, 언 길에서는 추위로 빨라지는 것이 안 보였다(Li, Fernie 2010)고 해서 wxWalk가 1일 때만 씀(추정)
+export const WALK_T = [[-5, 1.13], [5, 1.06], [15, 1]];
+export function tempWalk(T) {
+  if (!Number.isFinite(T)) return 1;
+  const P = WALK_T; if (T <= P[0][0]) return P[0][1]; if (T >= P[P.length - 1][0]) return 1;
+  for (let i = 1; i < P.length; i++) if (T <= P[i][0]) { const [a, ka] = P[i - 1], [b, kb] = P[i]; return ka + (kb - ka) * (T - a) / (b - a); }
+  return 1;
+}
+
 // 목적지 확인은 기존 일과 갱신(초당 한 번)에만 한다. 45m는 실내 입장 반경.
 // 남은 출퇴근 시간과 도보 이동 시간을 비교한다.
 export function schedulePace(a, row, hour, distance) {
