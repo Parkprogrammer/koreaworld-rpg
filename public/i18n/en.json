@@ -12177,5 +12177,7 @@
 "오늘 창문은 저녁에 열어야겠다": "I will open the windows this evening, not now",
 "가을 꽃가루 철이라 눈이 가려워": "Autumn pollen season, my eyes are itching",
 "산책 다녀왔더니 콧물이 줄줄": "Back from a walk and my nose is running",
-"풀숲 옆길은 오늘 피해서 걸었어요": "I kept away from the weedy path today"
+"풀숲 옆길은 오늘 피해서 걸었어요": "I kept away from the weedy path today",
+"내일 미세먼지 예보": "Tomorrow's fine dust forecast",
+"하루 평균 초미세 {a}, 미세 {b}㎍/㎥": "daily mean PM2.5 {a}, PM10 {b} ㎍/㎥"
 }

@@ -77,3 +77,12 @@ console.log('air-grade OK');
 { const J2 = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en2 = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
   for (const k of ['sunNyC', 'sunNyS']) { assert.ok(J2.t[k] && en2[J2.t[k]], k); assert.match(J2.t[k], /추정/); }
   assert.ok(fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8').includes("note(T[cw.wet && cw.from < 9 || cw.c >= 70 ? 'sunNyC' : 'sunNyS'])")); console.log('new year sky OK'); }
+// 내일 미세먼지 예보(dayPm): 그날 24칸 평균을 환경부 등급으로, 칸이 18개 미만이면 null; 휴대폰이 hourly pm10, pm2_5를 받고 대기질 카드에 줄
+{ const { dayPm } = await import('../public/lib/air-grade.js'); const fs = await import('node:fs');
+  const time = [...Array(48)].map((_, i) => `2026-12-${15 + (i >= 24)}T${String(i % 24).padStart(2, '0')}:00`), H = { time, pm2_5: time.map((_, i) => i < 24 ? 10 : 40), pm10: time.map(() => 50) };
+  const t = dayPm(H, '2026-12-16'); assert.equal(t.pm25, 40); assert.equal(t.pm10, 50); assert.equal(t.g, 2);
+  assert.equal(dayPm(H, '2026-12-15').g, 1); assert.equal(dayPm(H, '2026-12-17'), null); assert.equal(dayPm(null, '2026-12-16'), null);
+  assert.equal(dayPm({ ...H, pm2_5: H.pm2_5.map((v, i) => i > 30 ? null : v) }, '2026-12-16'), null);
+  const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
+  assert.ok(ph.includes('&hourly=pm10,pm2_5&forecast_days=2') && ph.includes('pmTmrRow(F0.airH)') && ph.includes('dayPm = m.dayPm'), 'phone tomorrow PM row');
+  console.log('air-grade dayPm OK'); }

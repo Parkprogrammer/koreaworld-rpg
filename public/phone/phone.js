@@ -8,7 +8,7 @@ const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb;
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
 const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqrt, PI } = Math;
 // 미세먼지 등급(lib/air-grade.js, 환경부 예보 기준): 받기 전에는 등급 없이 수치만
-let pollenLevel = null, aqGrade = null, uvGrade = null, rainSoon = null, daySwing = null, snowCode = null, uvClear = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; pollenLevel = m.pollenLevel; uvGrade = m.uvGrade; uvClear = m.uvClear; rainSoon = m.rainSoon; daySwing = m.daySwing; snowCode = m.snowCode; }, () => {});
+let pollenLevel = null, aqGrade = null, uvGrade = null, rainSoon = null, daySwing = null, snowCode = null, uvClear = null, dayPm = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; pollenLevel = m.pollenLevel; uvGrade = m.uvGrade; uvClear = m.uvClear; rainSoon = m.rainSoon; daySwing = m.daySwing; snowCode = m.snowCode; dayPm = m.dayPm; }, () => {});
 // 일출, 일몰(lib/sun-times.js, 그 자리 그 날 실제 해, NOAA 근사): 받기 전에는 없음
 let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; sunTerm = m.solarTerm; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
@@ -445,9 +445,9 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const [la, lo] = llNow(), q = `latitude=${la}&longitude=${lo}&timezone=Asia%2FSeoul`;
     const [a, b] = await Promise.all([
       fetch(`https://api.open-meteo.com/v1/forecast?${q}&hourly=temperature_2m,weather_code,precipitation_probability,is_day&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset,uv_index_max&forecast_days=7&forecast_hours=24`).then(r => r.ok ? r.json() : null),
-      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5,ozone`).then(r => r.ok ? r.json() : null).catch(() => null),
+      fetch(`https://air-quality-api.open-meteo.com/v1/air-quality?${q}&current=pm10,pm2_5,ozone&hourly=pm10,pm2_5&forecast_days=2`).then(r => r.ok ? r.json() : null).catch(() => null),
     ]);
-    return a?.hourly ? { ...a, air: b?.current } : null;
+    return a?.hourly ? { ...a, air: b?.current, airH: b?.hourly } : null;
   });
   const wIc = (c, day = 1) => { const r = J.wc.filter(x => x[0] <= c).at(-1) || J.wc[0]; return day || c > 2 ? r[1] : '🌙'; };
   const pmG = (v, cut) => { const i = cut.findIndex(c => v <= c), g = i < 0 ? 3 : i; return `<b style="color:${J.pmC[g]}">${J.pmL[g]}</b> ${R(v)}㎍/㎥`; };
@@ -457,6 +457,8 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 오존: 환경부 1시간 등급(좋음 ~0.030, 보통 ~0.090, 나쁨 ~0.150 ppm)을 25도 기준 ㎍/㎥(1 ppm = 1,963)로 나눠 고르고 ppm으로 보인다
   // 꽃가루(lib/air-grade.js pollenLevel, 기상청 꽃가루농도위험지수 철과 조건, 단계는 추정): 지금 게임 날씨의 기온, 바람, 비로. 철이 아니면 줄 없음
   const pollenRow = () => { const W = G.weather, L = W?.liveData, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, p = pollenLevel?.(m, L?.tempC, L?.windSpeedMs, /^(rain|snow)$/.test(W?.mode)); return !p ? '' : arr('🌼 ' + T.pollen, `<b style="color:${J.pmC[p.g]}">${esc(J.polL[p.g])}</b> <small>${esc(p.tree ? T.pollenTree : T.pollenWeed)}</small>`); };
+  // 내일 미세먼지 예보: 대기질 시간별 예보(Open-Meteo, CAMS)의 내일 24시간 평균을 환경부 등급으로(lib/air-grade.js dayPm). 자료가 모자라면 줄 없음
+  const pmTmrRow = H => { const d = new Date(Date.now() + 33 * 36e5).toISOString().slice(0, 10), p = dayPm?.(H, d); return !p ? '' : arr('📅 ' + T.pmTmr, `<b style="color:${J.pmC[p.g]}">${J.pmL[p.g]}</b> <small>${esc(f('pmTmrV', { a: R(p.pm25), b: R(p.pm10) }))}</small>`); };
   const o3Row = v => !Number.isFinite(v) ? '' : (i => (g => arr(T.o3, `<b style="color:${J.pmC[g]}">${J.pmL[g]}</b> ${(v / 1963).toFixed(3)} ppm`))(i < 0 ? 3 : i))([59, 177, 295].findIndex(c => v <= c));
   // 예보를 못 받으면 그 자리 평년 주간(weather.normalDays: 평년 최저, 최고, 그 달 강수일수로 비 올 확률)과 해 시각, 맑은 날 자외선(추정)
   /* 평년 날씨가 하늘을 맡는 동안: 그 모형이 낼 이번 주(weather.climWeek, 추정) */
@@ -475,7 +477,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const rs = rainSoon?.(hr.precipitation_probability); /* 12시간 안 강수확률 60 % 이상이면 우산 알림 (lib/air-grade.js rainSoon) */
     const sw = daySwing?.(dl.temperature_2m_min[0], dl.temperature_2m_max[0]); /* 오늘 일교차 10도 이상이면 겉옷 알림 */
     return (sw ? note(f('fcSwing', { d: sw })) : '') + (rs ? note(snowCode?.(hr.weather_code[rs.i]) ? (rs.i ? f('fcSnow', { h: +hr.time[rs.i].slice(11, 13), p: rs.p }) : f('fcSnowNow', { p: rs.p })) : rs.i ? f('fcUmb', { h: +hr.time[rs.i].slice(11, 13), p: rs.p }) : f('fcUmbNow', { p: rs.p })) : '') + card(T.fcH, `<div class=hrs>${hs}</div>`) + card(T.fcD, ds)
-      + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75])) + o3Row(a.ozone) + pollenRow()) : '')
+      + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75])) + o3Row(a.ozone) + pollenRow() + pmTmrRow(F0.airH)) : '')
       + card(T.sun, arr('🌅 ' + T.sunrise, dl.sunrise[0].slice(11)) + arr('🌇 ' + T.sunset, dl.sunset[0].slice(11)) + uvRow(dl.uv_index_max?.[0])) + note(T.fcSrc);
   };
 

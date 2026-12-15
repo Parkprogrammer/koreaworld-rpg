@@ -3,6 +3,14 @@
 export const AQ_CUT = { pm25: [15, 35, 75], pm10: [30, 80, 150] };
 const at = (v, cut) => (Number.isFinite(v) ? cut.filter(c => Math.round(v) > c).length : -1);
 export const aqGrade = (pm25, pm10) => Math.max(0, at(pm25, AQ_CUT.pm25), at(pm10, AQ_CUT.pm10));
+// 내일 미세먼지 예보(환경부 예보처럼 하루 평균 등급): 시간별 예보 time('YYYY-MM-DDTHH:MM', 한국 시각)과 pm2_5, pm10 배열에서 day('YYYY-MM-DD')의
+// 24시간 평균. 그날 칸이 18개 미만이면 null. { pm25, pm10, g } (g는 aqGrade, 두 값 중 나쁜 쪽)
+export function dayPm(hourly, day) {
+  const T = hourly?.time || [], a = hourly?.pm2_5 || [], b = hourly?.pm10 || []; let s25 = 0, s10 = 0, n = 0;
+  for (let i = 0; i < T.length; i++) if (String(T[i]).startsWith(day) && Number.isFinite(a[i]) && Number.isFinite(b[i])) { s25 += a[i]; s10 += b[i]; n++; }
+  if (n < 18) return null;
+  const pm25 = s25 / n, pm10 = s10 / n; return { pm25, pm10, g: aqGrade(pm25, pm10) };
+}
 // 자외선 지수 단계 (기상청 생활기상지수, WHO 기준과 같음): 0 낮음(0~2), 1 보통(3~5), 2 높음(6~7), 3 매우 높음(8~10), 4 위험(11 이상)
 export const UV_CUT = [2, 5, 7, 10];
 export const uvGrade = v => at(v, UV_CUT);
