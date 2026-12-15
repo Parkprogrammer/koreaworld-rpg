@@ -116,9 +116,14 @@ export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors
 export const LIVELIHOOD = [['2026-01', 820556], ['2027-01', 875533]];
 export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return [...LIVELIHOOD].reverse().find(r => ym >= r[0])?.[1] ?? LIVELIHOOD[0][1]; };
 export const onLivelihood = n => { const age = +n.age || 35; return /무직|^없음$|해당없음/.test(n.occupation || '') && /혼자/.test(n.family_type || '') && age >= 25 && age < 65 && !npOn(age); };
+// 주거급여(국토교통부, 기준 중위소득 48 % 이하): 생계급여 받는 사람이 월세면 그 급지 1인 기준임대료를 더 받음(월세가 기준임대료 이상이라고 단순화, 추정).
+//   급지: 1 서울, 2 경기, 인천, 3 광역시, 세종, 수도권 밖 특례시(창원), 4 그 밖. 1인 기준임대료 2026 36.9만, 30만, 24.7만, 21.2만, 2027 38.1만, 31.3만, 25.9만, 23.4만 원
+export const HOUSING_BEN = [['2026-01', [369000, 300000, 247000, 212000]], ['2027-01', [381000, 313000, 259000, 234000]]];
+export const rentTier = (regId, place = '') => /^(seoul|gangnam)$/.test(regId) ? 1 : /^(gyeonggi|incheon)$/.test(regId) ? 2 : /^(busan|daegu|daejeon|gwangju|ulsan|sejong)$/.test(regId) || /창원/.test(place) ? 3 : 4;
+export const housingBenAt = (tier, t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return ([...HOUSING_BEN].reverse().find(r => ym >= r[0]) ?? HOUSING_BEN[0])[1][tier - 1]; };
 export function payOf(n) {
   const age = +n.age || 35;
-  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : onLivelihood(n) ? Math.round(livelihoodAt() / 1e3) / 10 : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
+  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : onLivelihood(n) ? Math.round((livelihoodAt() + (/월세/.test(n.housing_type || '') ? housingBenAt(rentTier(detectRegion(placeOf(n)).id, placeOf(n))) : 0)) / 1e3) / 10 : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
 }
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay

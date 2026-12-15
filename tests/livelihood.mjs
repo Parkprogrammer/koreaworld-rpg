@@ -1,7 +1,7 @@
 // 혼자 사는 일 없는 25~64세(연금 전)는 생계급여 1인 가구 최대액(god/body.js LIVELIHOOD), 가족과 살면 가족 용돈 60만 원 그대로
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { payOf, onLivelihood, livelihoodAt, LIVELIHOOD } from '../public/god/body.js';
+import { payOf, onLivelihood, livelihoodAt, LIVELIHOOD, rentTier, housingBenAt } from '../public/god/body.js';
 assert.equal(livelihoodAt(Date.parse('2026-12-31T14:00Z')), 820556, '2026-12-31 23시 한국'); assert.equal(livelihoodAt(Date.parse('2026-12-31T15:00Z')), 875533, '2027-01-01 0시 한국');
 const one = { age: 40, occupation: '무직', family_type: '혼자 사는 가구' };
 assert.ok(onLivelihood(one)); assert.ok(Math.abs(payOf(one) - livelihoodAt() / 1e4) < .06, String(payOf(one)));
@@ -10,4 +10,9 @@ assert.equal(payOf({ ...one, age: 70 }), 120, '65세 넘으면 연금'); assert.
 assert.ok(LIVELIHOOD.every(([ym, w]) => /^\d{4}-\d\d$/.test(ym) && w > 8e5 && w < 1e6));
 const ph = fs.readFileSync('public/phone/phone.js', 'utf8'); assert.ok(ph.includes('BD.onLivelihood?.(me) ? T.livFrom'));
 const en = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')), PJ = JSON.parse(fs.readFileSync('public/data/phone.json', 'utf8')); assert.ok(en[(PJ.t || PJ).livFrom]);
+// 주거급여: 월세면 급지 1인 기준임대료를 더함
+assert.equal(rentTier('seoul'), 1); assert.equal(rentTier('incheon'), 2); assert.equal(rentTier('busan'), 3); assert.equal(rentTier('gyeongnam', '경남 창원시'), 3); assert.equal(rentTier('gyeongnam', '경남 김해시'), 4);
+assert.equal(housingBenAt(1, Date.parse('2026-06-01T03:00Z')), 369000); assert.equal(housingBenAt(4, Date.parse('2027-02-01T03:00Z')), 234000);
+{ const r = { ...one, housing_type: '월세', district: '서울 마포구' }, j = { ...r, district: '전남 순천시' };
+  assert.ok(Math.abs(payOf(r) - (livelihoodAt() + housingBenAt(1)) / 1e4) < .06, String(payOf(r))); assert.ok(payOf(j) < payOf(r)); assert.ok(Math.abs(payOf({ ...r, housing_type: '자가' }) - livelihoodAt() / 1e4) < .06); }
 console.log('livelihood OK');
