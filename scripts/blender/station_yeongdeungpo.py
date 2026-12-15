@@ -9,6 +9,8 @@ The railway renderer owns the piers and the existing 26.4 to 30.4 m deck.
 OSM and Overture data, ODbL. Reference only:
 https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg (2025-03-15)
 https://commons.wikimedia.org/wiki/File:영등포역사.JPG (entrance and curved soffit)
+https://commons.wikimedia.org/wiki/File:Ydpsta04.jpg (paired strip lights and
+ribbed lining only, their location and dimensions here are estimates)
 Four projecting window bands, the blue name and the glazed stair bay are
 visible on the west wing. Upper heights, returns, east wing, supports and
 lights are estimates. The light panel is original static artwork.
@@ -137,8 +139,65 @@ def marquee(p):
     p.box(cool,0,8.28,4.04,24.83,.08,.075,0xc9ecee)
 
 
-def concourse(u, v, w, text):
+def strip_lights(p, x, d, width, piers):
+    """One recess per uninterrupted run of four separately lit diffusers."""
+    pitch = width/4
+    start = None
+    for i in range(5):
+        left = x - width/2 + i*pitch
+        if i == 4 or any(left-.7 < px < left+pitch+.7 and abs(d-pz)<.84 for px,pz in piers):
+            if start is not None:
+                p.box(metal,(start+left)/2,9.027,d,left-start,.13,.38,INK)
+                start = None
+            continue
+        if start is None:
+            start = left
+        a,b = left+.06,left+pitch-.06
+        cool.add([p(a,9.014,d-.126), p(b,9.014,d-.126),
+                  p(b,9.014,d+.126), p(a,9.014,d+.126)],0xd0e2e3)
+
+
+def undercroft(p, w, v, piers):
+    """Carry the arcade ceiling back under the existing deck, clear of the tracks."""
+    # The deck soffit is 26.40 m above datum (9.28 m local). Limit the
+    # lining, frames and lights to its first 40 cm. The nearest platform
+    # starts past v=46. Keep the route open under the beams.
+    start, end = 15.36, 40 - v
+    length = end - start
+    middle = -(start + end) / 2
+    bays = round(length / 4.6)
+    step = length / bays
+    span = w / 3
+    p.box(metal,0,9.17,middle,w,.04,length,0x777978)
+    # Crosswise aluminium slats stop against the three longitudinal bays.
+    for i in range(bays):
+        z = -start - (i+.5)*step
+        for j in range(10):
+            d = z + (j-4.5)*step/10
+            for x in (-span,0,span):
+                c = 0xc6c5be if j%2 else 0xd1d0cc
+                a, b = x-span*.5, x+span*.5
+                r = step/20-.016
+                metal.add([p(a,9.145,d-r), p(b,9.145,d-r),
+                           p(b,9.145,d+r), p(a,9.145,d+r)], c)
+        # Two rows of recessed fittings per bay. Omit short sections
+        # where the railway renderer places a pier, including its corners.
+        for d in (z-.5,z+.5):
+            for x in (-span,0,span):
+                strip_lights(p,x,d,span-.58,piers)
+    for i in range(bays+1):
+        z = -start - i*step
+        p.box(metal,0,8.979,z,w,.234,.242,0x797e83)
+        p.box(metal,0,8.941,z,w,.06,.36,RAIL)
+    for i in range(4):
+        x = (i-1.5)*(w-.35)/3
+        p.box(metal,x,8.922,middle,.331,.295,length+.35,0x697071)
+        p.box(metal,x,8.895,middle,.367,.054,length+.35,0xa1a59f)
+
+
+def concourse(u, v, w, text, columns):
     p = front(u,v)
+    piers = [(u-x,v-z) for x,z in columns if abs(x-u) < w/2+1 and v-1 < z < 41]
     p.box(stone,0,5.0,-.8,w,4.29,2.04,STONE)
     p.box(metal,0,5.0,-8,w,.19,14.7,0x626766)
     p.box(metal,0,4.87,-.32,w,.13,1.2,BRASS)
@@ -149,12 +208,12 @@ def concourse(u, v, w, text):
     for t in range(7):
         z = -.9-t*2.28
         p.box(metal,0,4.81,z,w,.19,.18,0x4a5358)
-        for x in (-w*.34,0,w*.34):
-            p.box(warm,x,4.77,z,1.09,.07,.165,GLOW)
-    for j in range(4):
-        d = -17.1-j*2.62
-        p.box(metal,0,9.02,d,w,.23,.48,0x646868)
-        p.box(cool,0,8.97,d,w-.86,.08,.128,0xcbe0eb)
+        for j in range(4):
+            x = w*(j-1.5)/4
+            if any(abs(x-px)<1.65 and abs(z-pz)<.82 for px,pz in piers):
+                continue
+            p.box(warm,x,4.77,z,1.87,.07,.23,GLOW)
+    undercroft(p,w,v,piers)
 
 
 def arcade():
@@ -175,9 +234,17 @@ def arcade():
                 p.box(stone,x-bay/2,-2.36,.095,.32,11.65,.26,STONE)
                 p.panel(glass,x-bay*.42,x+bay*.42,5,8.74,.09,0x344856)
             p.box(stone,w*.5,4.42,.095,w,.32,.39,CAP)
-    concourse(-46.5,6.68,25.02,"영등포역")
+    tile = json.loads((ROOT / "public/rail/s_-2_1.json").read_text())
+    deck = next(row for row in tile["h"]["-7,5"] if row[0][:2] == [-61841,57097])
+    assert deck[2] == 264
+    cols = deck[4]
+    columns = []
+    for i in range(0,len(cols),2):
+        x,z = cols[i]/10-ORIGIN[0], cols[i+1]/10-ORIGIN[1]
+        columns.append((x*C-z*S,x*S+z*C))
+    concourse(-46.5,6.68,25.02,"영등포역",columns)
     marquee(front(-46.5,6.68))
-    concourse(-.5,.35,21.02,"영등포역")
+    concourse(-.5,.35,21.02,"영등포역",columns)
 
 
 def poster(p):

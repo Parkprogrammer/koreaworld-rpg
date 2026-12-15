@@ -27050,17 +27050,17 @@
     {
       "path": "models/heroes/yeongdeungpo-station.glb",
       "watermarkId": "models/heroes/yeongdeungpo-station.glb",
-      "sha256": "5e46e1a70f7c0920fa2e078a9a83ca800785b76ac31c572e6c424ef4f45fb00f",
-      "bytes": 361060,
+      "sha256": "862130caa50953171929dd3f87bb7f6512bbeeec828e26469e1fa34677dcaaec",
+      "bytes": 386292,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2788,
-      "matchedBits": 2248,
-      "matchRate": 0.806313,
-      "zScore": 32.3476,
-      "tris": 25074,
+      "geomBits": 3093,
+      "matchedBits": 2548,
+      "matchRate": 0.823796,
+      "zScore": 36.0156,
+      "tris": 27106,
       "quantTransforms": [
         {
           "s": [
@@ -27119,7 +27119,7 @@
           "t": [
             -9.570659637451172,
             18.3441501557827,
-            23.72944474220276
+            26.71033501625061
           ]
         },
         {

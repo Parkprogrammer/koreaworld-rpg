@@ -101,3 +101,16 @@ for (const u of [-56,-54,-50,-46,-44,-40,-36,-9,-6,-3,0,3,6,9]) {
     assert.ok(!ray.intersectObject(west.scene, true).length, 'opening under the station');
   }
 }
+
+// The two fitted ceiling bays sit just below the streamed railway slab.
+// Check the compressed mesh with the actual transform, not the design height.
+const slab = deck[2] / 10 - landmarkDemY[west.m.id];
+for (const [center, width, start] of [[-46.5, 25.02, 6.68], [-.5, 21.02, .35]]) {
+  for (const offset of [-.32, 0, .32]) {
+    for (const v of [start + 18, 26, 32, 39]) {
+      const ray = new Raycaster(local(center + width * offset, 0, v), new Vector3(0, 1, 0), 0, slab);
+      const [ceiling] = ray.intersectObject(west.scene, true);
+      assert.ok(ceiling && slab - ceiling.distance > .05 && slab - ceiling.distance < .4, 'ceiling clearance');
+    }
+  }
+}
