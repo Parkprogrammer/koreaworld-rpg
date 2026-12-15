@@ -26,6 +26,12 @@ export function seoulBases(j, O) {
   return out;
 }
 
+// 시간대별 출동 몫(%, 두 시간 칸 0~2시부터): 서울 119 구급 이송 2012(서울시 소방재난본부 이용실적 조사, 내 손안에 서울)의 위 세 칸
+// 8~10시 10.5, 10~12시 9.6, 20~22시 9.5만 실제 값이고 나머지 칸(새벽이 가장 적음)은 합 100에 맞춘 추정. 출동 사이 간격을 평균 칸 대비 이 몫으로 나눔
+export const EMG_HOUR = [8, 6, 5, 7.5, 10.5, 9.6, 9.2, 9, 9, 9.3, 9.5, 7.4];
+export const emgK = h => { const a = ((Number(h) % 24) + 24) % 24; return Number.isFinite(a) ? EMG_HOUR[Math.floor(a / 2)] * EMG_HOUR.length / 100 : 1; };
+const hourNow = () => { const g = globalThis.__game, c = Number.isFinite(g?.hour) ? g.hour : g?.clockH?.(); return Number.isFinite(c) ? c : new Date(Date.now() + 9 * 36e5).getUTCHours(); };
+
 // bases: 거점 배열을 주는 약속(서울), 없으면 지방 emergency-kr.bin
 export function createEmergency({ assetUrl, bases = null }) {
   let B = null, next = NaN, n = 0;
@@ -46,7 +52,7 @@ export function createEmergency({ assetUrl, bases = null }) {
     },
     // traffic가 출동을 내보냈는지 알려 줌
     done(run, ok) {
-      if (ok) { stats.runs++; stats[run.kind]++; stats.last = run; next = run.at + 180 + 120 * H(n, Math.round(run.at) + 11); }
+      if (ok) { stats.runs++; stats[run.kind]++; stats.last = run; next = run.at + (180 + 120 * H(n, Math.round(run.at) + 11)) / emgK(hourNow()); } /* 새벽엔 뜸하고 아침, 저녁엔 잦음 */
       else { stats.failed++; stats[ok === 0 ? 'noRoad' : 'busy']++; next = run.at + 10; }
     },
   };
