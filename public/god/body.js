@@ -111,9 +111,14 @@ export function skillsOf(n) {
 }
 /** 월 소득(만원, 추정): 일하는 사람은 연령대 평균 임금 x 사는 시도의 임금 비(kr-paycheck wageK), 소득 없는 사람은 용돈, 연금 수준 (walletOf 와 같은 기준) */
 export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
+// 혼자 사는 일 없는 25~64세(연금 전)는 가족 용돈 대신 기초생활보장 생계급여 1인 가구 최대액(기준 중위소득 32 %; 2026 820,556원, 2027 875,533원,
+//   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
+export const LIVELIHOOD = [['2026-01', 820556], ['2027-01', 875533]];
+export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return [...LIVELIHOOD].reverse().find(r => ym >= r[0])?.[1] ?? LIVELIHOOD[0][1]; };
+export const onLivelihood = n => { const age = +n.age || 35; return /무직|^없음$|해당없음/.test(n.occupation || '') && /혼자/.test(n.family_type || '') && age >= 25 && age < 65 && !npOn(age); };
 export function payOf(n) {
   const age = +n.age || 35;
-  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
+  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : onLivelihood(n) ? Math.round(livelihoodAt() / 1e3) / 10 : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
 }
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay
