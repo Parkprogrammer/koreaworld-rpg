@@ -4,9 +4,33 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { decodeChunk } from '../src/chunk-decode.js';
+import { createFreight } from '../public/traffic-ext/freight.js';
 
 const D = 'public/data/site-veh', files = fs.readdirSync(D).filter(f => /^p_-?\d+_-?\d+\.bin$/.test(f));
 assert.ok(files.length >= 150, `site tiles: ${files.length}`);
+// A sparse 3x3 neighbourhood on the eastbound flight. The index can arrive
+// after the first traffic tick, with no intervening player movement.
+{
+  const keys = new Set(JSON.parse(fs.readFileSync('public/data/parked-tiles.json'))['site-veh'].split(','));
+  assert.deepEqual(keys, new Set(files.map(f => f.slice(2, -4))));
+  const requested = [], saved = globalThis.fetch;
+  try {
+    globalThis.fetch = async url => {
+      if (url.startsWith('data/site-veh/')) requested.push(url.split('/').pop());
+      return { ok: false };
+    };
+    const F = createFreight({ assetUrl: p => p, origin: { lat: 37, lon: 127, kx: 88000, kz: 111000 } });
+    F.update(12000, 0, null);
+    assert.equal(requested.length, 0);
+    F.update(12000, 0, keys);
+    F.update(12000, 0, keys);
+    const expected = files.filter(f => /^p_[123]_(-1|0|1)\.bin$/.test(f));
+    assert.ok(expected.length > 0);
+    assert.deepEqual(requested.sort(), expected.sort());
+  } finally {
+    globalThis.fetch = saved;
+  }
+}
 const spec = JSON.parse(fs.readFileSync('public/data/traffic-meta.json', 'utf8')).agentSpec;
 for (const k of ['dump', 'excav']) { const r = spec.find(s => s[0] === k); assert.ok(r && r[3] === 0 && r[1] === 'truck_1t' && r[2] === k, k); }
 const cars = [], kinds = [0, 0];
