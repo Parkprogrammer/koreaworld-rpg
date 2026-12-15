@@ -46,3 +46,6 @@ console.log('dust-plan-day ok');
   globalThis.__game = { weekday: 3 }; assert.equal(F.heatStop(8, 10), false); assert.equal(F.heatStop(17.5, 10), false);
   const today = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10); globalThis.__game = { weather: { liveData: { planDay: today } } }; assert.equal(F.planOn(), true);
   globalThis.__game = g0; console.log('dust-plan-day works ok'); }
+// 휴대폰 날씨 앱 대기질 카드(실황, 평년 둘 다)에 비상저감조치 줄
+{ const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.equal((ph.match(/\+ planRow\(\)\)/g) || []).length, 2); assert.match(ph, /const planRow = \(\) => \{ const pd = G\.weather\?\.liveData\?\.planDay/);
+  const T = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')).t; assert.ok(T.planNow && T.planTmr && T.planNowV); console.log('dust-plan-day phone ok'); }
