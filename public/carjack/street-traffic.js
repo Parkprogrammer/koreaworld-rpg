@@ -1,6 +1,7 @@
 import { hypot } from '../lib/hyp.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
+import { dlvStop } from '../traffic-ext/freight.js';
 import { dayType } from '../lib/shop-hours.js';
 import { curveKmh, edgeRadius, wetSpeed, HARD_SPEED } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
@@ -388,6 +389,8 @@ export function createStreetTraffic() {
       }
       if ((tick -= dt) > 0) return;
       tick = 0.5;
+      // 눈 오거나 길이 얼면 배달 오토바이('delivery', 서울과 지방)도 쉰다: 지방 식사 배달('meal')과 같은 규칙(traffic-ext/freight.js dlvStop, 추정)
+      { const sd = dlvStop(); for (const ag of tr.agents) if (ag.kind === 'delivery') { ag._c0d ??= ag.c0; ag.c0 = ag._c0d || sd; } }
       busRoutes(tr, P);
       stations ||= (G().manifest?.places || []).filter(p => p.kind === 'station');
       const sl = floor(clock * 2);
