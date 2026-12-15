@@ -3176,9 +3176,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       }
       // 3은 운전 가능한 차로 즉시 교체된 원본 인스턴스다.
       const retire = ag.respawn || ag.blockRecycle;
-      // 심야에는 이미 운행이 끝난 지역 차량을 정체 대기열과 같은 거리부터 회수한다.
-      // 화면에 보이는 차량은 아래 inShot 검사로 계속 보호한다.
-      const nightOff = ag.off && ag.edge?.kr && dn < .3 && d2 > 22500;
+      // 심야 운행이 끝난 차가 다른 차량에 막혀 신호 한 주기 넘게 멈췄으면
+      // 150 m 안쪽에서도 회수한다. 30 m 이내와 화면 안(inShot)은 보호한다.
+      const nightOff = ag.off && ag.edge?.kr && dn < .3 &&
+        (d2 > 22500 || d2 > 900 && ag._who === 0 && ag.blockT > CYCLE_DIAG);
       if (!ag.active || !ag.edge || tpFresh && ag.off || ag.respawn === 3 || d2 > 810000 ||
           (d2 > far || nightOff || retire > 1 || (ag.off && (d2 > 40000 || ag.isBus && ag.edge?.kr) || retire) && unseen(m[4], m[6], px, pz) ||
            ag.pursuit && !wasPursuit && d2 > 360000) && !inShot(ag)) {
