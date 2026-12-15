@@ -15,8 +15,11 @@ export const GRIP_MSG = { snow: '❄️ 눈길이에요. 미끄러우니 천천�
 //   남은 양은 localStorage(FUEL.key)에 5초마다
 export const FUEL = { tank: 50, kmL: 12, warn: .1, key: 'seoulworld-rpg.fuel.v1' };
 export const FUEL_MSG = { low: '⛽ 연료 경고등이 켜졌어요. 남은 연료로 약 {km} km, 가까운 주유소에 들르세요', empty: '⛽ 연료가 떨어졌어요. 걸어서 주유소에 가 기름을 사면 차에 채워져요(단순화)' };
-/** 달린 거리 m만큼 쓴 연료(L) */
-export const fuelUse = m => Math.abs(m) / 1000 / FUEL.kmL;
+// 추위: 영하 6.7도(20 F)에서 시내 연비가 25도(77 F)보다 약 15 % 낮다(미국 에너지부 fueleconomy.gov 추운 날씨 연비). 그 사이는 곧게, 더 추우면 그대로(추정)
+export const FUEL_COLD = { t: [25, -6.7], drop: .15 };
+export const coldK = T => { if (!Number.isFinite(T)) return 1; const [a, b] = FUEL_COLD.t, c = Math.max(0, Math.min(1, (a - T) / (a - b))); return 1 / (1 - FUEL_COLD.drop * c); };
+/** 달린 거리 m만큼 쓴 연료(L), T는 기온(도, 없으면 추위 없음) */
+export const fuelUse = (m, T) => Math.abs(m) / 1000 / FUEL.kmL * coldK(T);
 const fuelLoad = () => { try { const v = +globalThis.localStorage?.getItem(FUEL.key); return Number.isFinite(v) && v >= 0 && globalThis.localStorage.getItem(FUEL.key) !== null ? Math.min(FUEL.tank, v) : FUEL.tank; } catch { return FUEL.tank; } };
 export default function make(__lib) {
 const { THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, disposeObject3D, getSh, axes, fmt } = __lib;
@@ -187,7 +190,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     c.yaw += manual ? yawRate * dt : c.steer * c.speed / max(3, spec.length * .85) / (1 + spd / 30) * (dr ? 1.52 : hand ? 1.35 : 1) * dt;
     const my = c.yaw - c.drift * .58, mx = -sin(my), mz = -cos(my), ox = c.pos.x, oz = c.pos.z;
     c.pos.x += mx * c.speed * dt; c.pos.z += mz * c.speed * dt;
-    if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * FUEL.kmL))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
+    if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * FUEL.kmL / coldK(globalThis.__game?.weather?.liveData?.tempC)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; try { globalThis.localStorage?.setItem(FUEL.key, c.fuel.toFixed(2)); } catch {} } }
     const hit = coll.push(c.pos, clamp(spec.width * .88, 1.1, 2.6), c.pos.y + .6);
     if (hit) { const dot = fx * hit.nx + fz * hit.nz; if (dot < -.3 && spd > 3) onToast?.(FT[6]); damage.hit(spd * max(.25, -dot), -hit.nx, -hit.nz); c.speed *= dot < -.3 ? -.25 : .9; c.drift *= .3; }
