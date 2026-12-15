@@ -3,6 +3,11 @@
 import { wheelRig } from './fleet-wheels.js';
 import makeAircraft from './fleet-aircraft.js';
 import makeDamage from './fleet-damage.js';
+// 노면 붙잡는 힘(마른 길 1, 손으로 모는 차만): 빗길, 젖은 길 GRIP.wet(교통안전공단 2006~09 ABS 31개 차종 시속 100 km 급제동 마른 44.7, 젖은 48.9 m),
+//   눈길(눈 오는 중이나 3 cm 넘게 쌓임) GRIP.snow(추정: 눈길 마찰계수 0.3~0.4 / 마른 0.8로 흔히 듦), 언 길(weather.icy) GRIP.ice(교통안전공단 2022 시속 60 km 승용차 마른 10.1, 빙판 49.9 m).
+//   제동 감속, 회전 붙잡는 힘(steerRoad gk)에 곱하고, 가속은 바퀴가 헛돌아 min(1, 2 x 붙잡는 힘)(추정)
+export const GRIP = { wet: .91, snow: .4, ice: .2 };
+export const roadGrip = (W = globalThis.__game?.weather) => !W ? 1 : W.icy ? GRIP.ice : W.mode === 'snow' || (W.snowCover ?? 0) >= 1 ? GRIP.snow : W.mode === 'rain' || W.wetCover > 0 ? GRIP.wet : 1;
 export default function make(__lib) {
 const { THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, disposeObject3D, getSh, axes, fmt } = __lib;
 const { createPlane, createHeli, createParachute, updateAircraft } = makeAircraft(__lib), { createCarDamage } = makeDamage(__lib);
@@ -139,7 +144,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       if (touch.gas) acc = touch.throttle ?? 1;
       if (touch.brake) { acc = 0; brk = touch.brakePressure ?? 1; }
     }
-    const weak = (c.hp ?? 100) < 30 ? .62 : 1, ai = c.ai;
+    const weak = (c.hp ?? 100) < 30 ? .62 : 1, ai = c.ai, gk = ai ? 1 : roadGrip();
     // 자동 주행(traffic autopilot): 조향,가속,제동을 아날로그 값으로 넣는다. 방향키를 누르면 즉시 수동으로 돌아간다.
     if (ai) { if (acc || brk || side || hand) { c.ai = null; c.onTakeover?.(); } else { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; } }
     if (!c.wrecked && (hand || brk && !touch?.reverse && c.speed >= 0)) fleetBrake.value = 1;
@@ -148,8 +153,8 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     const fx = -sin(c.yaw), fz = -cos(c.yaw), halfL = max(1, spec.length * .38), halfW = max(.4, spec.width * .45), cy = c.pos.y;
     const hSf = sAt(c.pos.x + fx * 2, c.pos.z + fz * 2, cy), hSb = sAt(c.pos.x - fx * 2, c.pos.z - fz * 2, cy), slope = abs(hSf - hSb) < 3.5 ? (hSf - hSb) / 4 : 0;
     // 최고속에 가까울수록 가속이 줄고, 발을 떼면 엔진 브레이크와 구름 저항으로 서서히 준다.
-    if (acc) c.speed += spec.accel * acc * (boost ? 1.98 : 1) * (c.speed > 0 ? 1 - .55 * min(1, c.speed / spec.maxSpeed) ** 2 : 1) * dt;
-    if (brk) c.speed -= (c.speed > .3 ? spec.brake * 1.4 : ai ? 0 : spec.accel * .65) * brk * dt;
+    if (acc) c.speed += spec.accel * acc * min(1, 2 * gk) * (boost ? 1.98 : 1) * (c.speed > 0 ? 1 - .55 * min(1, c.speed / spec.maxSpeed) ** 2 : 1) * dt;
+    if (brk) c.speed -= (c.speed > .3 ? spec.brake * 1.4 * gk : ai ? 0 : spec.accel * .65) * brk * dt;
     if (!acc && !brk || ai && !acc) c.speed = abs(c.speed) < .3 ? 0 : c.speed * pow(.78, dt) - Math.sign(c.speed) * .35 * dt;
     const spd = abs(c.speed), dr = hand && spd > 9;
     c.nitro = c.boosting ? max(0, c.nitro - dt * .24) : min(1, c.nitro + dt * (dr ? .24 : .14));
@@ -158,7 +163,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     if (touch?.brake && !touch.reverse && c.speed < .3) c.speed = 0;
     // 자동운전 조향기는 기존 속도별 회전 반경에 맞춰져 있다.
     const manual = !c.ai && (spec.kind === 'car' || spec.kind === 'bus');
-    const yawRate = manual ? steerRoad(c, spec, steerIn, dt, dr) : 0;
+    const yawRate = manual ? steerRoad(c, spec, steerIn, dt, dr, gk) : 0;
     if (!manual) {
       const sLim = clamp(steerIn, -1, 1) * spec.steer / (ai ? 1 : 1 + spd / 38);
       c.steer += (sLim - c.steer) * min(1, dt * (steerIn ? 7.5 - min(3.5, spd * .1) : 9));
