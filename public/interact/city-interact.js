@@ -6,6 +6,12 @@ import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
 import { LUNAR } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
+// 설날, 추석 당일과 다음날 밤: 서울 도시철도 막차 연장(J.subwayLunar). 날짜는 KST 6시에 바뀌게(UTC+3시 날짜, subwayNye와 같은 셈), 요일을 고정한 점검은 false
+export function lunarLate(t = Date.now()) {
+  if (Number.isInteger(globalThis.__game?.weekday)) return false;
+  const d = new Date(t + 3 * 36e5), L = LUNAR[d.getUTCFullYear()], md = v => String(v.getUTCMonth() + 1).padStart(2, '0') + String(v.getUTCDate()).padStart(2, '0'), k = md(d), k1 = md(new Date(t + 3 * 36e5 - 864e5));
+  return !!L && [L[0], L[1]].some(x => x === k || x === k1);
+}
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
@@ -632,7 +638,7 @@ export async function createCityInteract(g) {
     },
     subway(c) {
       // 지방 도시철도(교통 지방 모드)는 J.subwayHKr (요일 같음)
-      const s = c.s.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = nye ? Math.max(h1x, J.subwayNye.h1) : h1x, hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
+      const s = c.s.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = Math.max(h1x, nye ? J.subwayNye.h1 : 0, !regionSido(st.pos) && lunarLate() ? J.subwayLunar?.h1 || 0 : 0), hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
       // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
       if (h >= h1 - 24 && h < h0) return show('🚇 ' + fmt(T.subway, { s }), fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }), [atm()]);
       // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화

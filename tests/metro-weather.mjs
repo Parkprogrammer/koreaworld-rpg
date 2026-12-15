@@ -45,4 +45,4 @@ assert.equal(metroOpen(12, 'up'), 1); assert.equal(metroOpen(NaN, 'up'), 1);
 console.log('metro-weather ok');
 
 { const fs = (await import('node:fs')).default, ci = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8'), CJ = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
-  assert.equal(CJ.subwayNye.h1, 26); assert.match(ci, /h1 = nye \? Math\.max\(h1x, J\.subwayNye\.h1\) : h1x/); console.log('metro-weather nye ok'); }
+  assert.equal(CJ.subwayNye.h1, 26); assert.match(ci, /h1 = Math\.max\(h1x, nye \? J\.subwayNye\.h1 : 0,/); console.log('metro-weather nye ok'); }
