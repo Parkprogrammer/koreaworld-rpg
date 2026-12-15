@@ -45,7 +45,7 @@ let extP;
 const ext = (name, ...args) => {
   let o = null, dead = 0;
   if (globalThis.document?.baseURI) (extP ||= import(/* @vite-ignore */ new URL('props-ext/sign-extras.js', document.baseURI).href)).then(m => { if (!dead) o = m[name]({ atlas: getSignAtlas(), line, legendMesh, THREE }, ...args); }, () => {});
-  return { update: (...a) => o?.update(...a), dispose() { dead = 1; o?.dispose(); } };
+  return { get busy() { return !!o?.busy; }, update: (...a) => o?.update(...a), dispose() { dead = 1; o?.dispose(); } };
 };
 const createRoofBillboards = host => ext('createRoofBillboards', host);
 const createAptNumbers = (scene, heightAt) => ext('createAptNumbers', scene, heightAt);
