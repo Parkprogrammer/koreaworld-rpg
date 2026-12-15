@@ -1461,11 +1461,23 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // edge change off the route order that tests/korea-regional-bus-stops.mjs counts.)
   const SPAWN_R = [60, 420], BUS_R = [75, 700], BUS_RK = [75, 450], PURSUIT_R = [150, 360];
   let anyView = true;
+  // A long road can have its midpoint beside the cones while its approach is out of sight.
+  // Use the same distance along the road for visibility and placement.
+  const spawnS = (e, salt, approach) => {
+    const run = approach && e.rw ? e.rw.z.s0 - e.rw.o : 0;
+    return (run >= 30 ? Mmin(e.L, run) : e.L) * (0.15 + 0.65 * hashSeed(salt, e.id));
+  };
   function pickSpawnEdge(px, pz, wantBus, salt, ring = wantBus ? (krN && krR.length ? BUS_RK : BUS_R) : SPAWN_R, hw, zn) {
     _candEdges.length = 0;
     const lo2 = ring[0] ** 2, hi2 = ring[1] ** 2, ca = (st?.camYaw ?? (st?.yaw ?? 0) - PI) + PI, fx = Msin(ca), fz = Mcos(ca);
     const ok = e => {
-      const dx = e.mx - px, dz = e.mz - pz, d2 = dx * dx + dz * dz;
+      let dx = e.mx - px, dz = e.mz - pz;
+      if (e.rw && !wantBus && !hw && !zn) {
+        _cp[0] = spawnS(e, salt, true);
+        sampleEdgeAt(e, _cp, _cp);
+        dx = _cp[0] - px; dz = _cp[1] - pz;
+      }
+      const d2 = dx * dx + dz * dz;
       if (d2 < lo2 || d2 > hi2) return false;
       return anyView || d2 > 48400 || (dx * fx + dz * fz) < 0.35 * Msqrt(d2);
     };
@@ -1682,7 +1694,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (RENT_K.has(ag.kind) && RX?.rentalShare) { const w = e.kr && hashSeed(salt, 47) < RX.rentalShare(e.mx, e.mz, manifest.origin); if (w || ag.rc0 != null) { if (ag.rc0 == null) ag.rc0 = ag.im.getColorAt(ag.slot, _col).getHex(); ag.im.setColorAt(ag.slot, _col.setHex(w ? RX.RENT_COLS[Mfloor(hashSeed(salt, 53) * RX.RENT_COLS.length)] : ag.rc0)); ag.im.instanceColor.needsUpdate = true; ag.rent = w ? 1 : 0; if (!w) ag.rc0 = null; } }
     ag.edge = e; ag.active = true; ag._u = !e.ys; ag.spawnN = (ag.spawnN || 0) + 1; ag.lane = pickLane(ag, e); ag.rtW = ag.turn = ag.pt = ag.sig = 0; ag.cv = ag.hl = null; ag.sr = ag.emg && !anyView && hashSeed(salt, 7) < 0.3; ag.lo = NaN; ag.sa = ag.bp = ag.br = 0; ag.pv = ag.py = NaN; ag.swT = ag.stuckT = ag.blockT = ag.respawn = ag.blockRecycle = 0; ag.bx = -1; ag.bt = 1e9;
     if (ag.sr) barNow(ag);
-    m[0] = e.L * (0.15 + 0.65 * hashSeed(salt, e.id)); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
+    m[0] = spawnS(e, salt, !ag.isBus && !ag.hw && !ag.fz); m[1] = ag.maxSpeed * 0.6; m[2] = 0; m[3] = 5; m[11] = NaN;
     const jq = _jamSp && !at && (e.el >= 0 || e.jr) && !inBox(e);
     _jamSp = 0; ag.jrG = null;
     // Start regional service on approach. A new bus has no previous stop to cool down from.
