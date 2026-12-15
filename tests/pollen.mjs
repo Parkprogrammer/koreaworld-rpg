@@ -18,4 +18,7 @@ assert.equal(J.polL.length, 4); assert.ok(J.t.pollen && J.t.pollenTree && J.t.po
 const ns = fs.readFileSync(new URL('../public/news/news.js', import.meta.url), 'utf8'), ET = JSON.parse(fs.readFileSync(new URL('../public/data/news/events.json', import.meta.url), 'utf8')).t, en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 assert.match(ns, /if \(!k && T\.wxPollen && \(live \|\| W\?\.climOn\) && h >= 10 && h < 17 && pollenLevel\(K\.m, L\?\.tempC, L\?\.windSpeedMs/, 'news: very high pollen notice');
 for (const k of ['wxPollen', 'wxPollenW']) { assert.match(ET[k][1], /\{s\}/); for (const t of ET[k].slice(1)) assert.ok(en[t], t); }
+const fd = fs.readFileSync(new URL('../public/phone/feed.js', import.meta.url), 'utf8'), FJ = JSON.parse(fs.readFileSync(new URL('../public/data/phone-feed.json', import.meta.url), 'utf8'));
+assert.match(fd, /AG\?\.pollenLevel\?\.\(mo, W\.liveData\?\.tempC, W\.liveData\?\.windSpeedMs/, 'feed: citizen posts on high pollen days');
+for (const k of ['pollen', 'pollenW']) { assert.ok(FJ.sz[k]?.length >= 3, k); for (const t of FJ.sz[k]) assert.ok(en[t], t); }
 console.log('[PASS] pollen: KMA seasons (trees 3 to 6, weeds 8 to 10), highest warm with light wind, washed out by rain; phone air card row');
