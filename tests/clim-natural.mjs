@@ -17,7 +17,7 @@ assert.equal(taxiWx(3, hot, 15, 8).d, TAXI_WX.heat.d[0]); assert.equal(taxiWx(3,
 const W = readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8');
 assert.match(W, /get climRoad\(\) \{ return climOn \? climRd : null; \}/);
 assert.match(W, /if \(cg\) \{ climRd\.dryH = cg\.dryH; climRd\.snowDepthM = cg\.cm \/ 100; climRd\.tempLive = liveData\.tempC; \}/);
-assert.match(readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8'), /RX\.wetSpeed\(W\?\.mode, W\?\.climRoad \|\| \(W\?\.liveOn \? W\.liveData : null\), !!W\?\.foggy\)/);
+assert.match(readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8'), /const L = W\?\.climRoad \|\| \(W\?\.liveOn \? W\.liveData : null\); wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, L, !!W\?\.foggy\)/);
 assert.match(readFileSync(new URL('../public/avatar/look.js', import.meta.url), 'utf8'), /W\?\.liveOn \|\| W\?\.climOn \? W\.feelsC : null/);
 assert.match(readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', import.meta.url), 'utf8'), /g\?\.weather\?\.liveOn \|\| g\?\.weather\?\.climOn \? g\.weather\.feelsC/);
 console.log('[PASS] clim-natural: climate weather drives wet and icy roads, heat effects and clothing');

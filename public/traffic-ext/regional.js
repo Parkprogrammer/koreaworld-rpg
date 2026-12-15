@@ -702,6 +702,10 @@ export const wetSpeed = (mode, live = null, foggy = false) => {
   if (rained && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= 0) return HARD_SPEED.k;
   return Math.min(WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1), fogSpeed(live?.visM ?? null, foggy));
 };
+// 다리 위: 아래로 바람이 지나고 땅 열을 못 받아 노면이 먼저 식어, 비 뒤(ICE_AFTER_H 안) 기온이 BRIDGE_ICE_C도 이하면 다리(edge.bridge)만 얼음 길로 50/100
+//   (추정: 교량과 토공 노면 온도 차 수치를 못 찾음, 영상 기온에서도 교량 살얼음이 생긴다는 도로 안전 안내를 따름). 다른 길은 wetSpeed 그대로
+export const BRIDGE_ICE_C = 2;
+export const bridgeSpeed = (mode, live = null, foggy = false) => { const k = wetSpeed(mode, live, foggy), dh = live?.dryH; return dh != null && dh >= 0 && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= BRIDGE_ICE_C ? Math.min(k, HARD_SPEED.k) : k; };
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
 export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
