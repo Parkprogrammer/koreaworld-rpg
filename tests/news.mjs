@@ -79,7 +79,7 @@ for (let d = 1; d <= 30; d++) ty += kv(`2027-09-${String(d).padStart(2, '0')}T12
 assert.ok(wxN > 20 && wxN < 200, 'july regional alerts ' + wxN);
 assert.ok(ty <= 6, 'typhoon days in September ' + ty);
 assert.ok(!kv('2027-07-10T12:00').some(e => e.reg && e.sd === '서울'), 'Seoul alerts come from live weather only');
-assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'nye' || e.k === 'memorial' || e.k === 'rules' || e.k === 'bok' || e.k === 'boreum' || e.k === 'parcel' || e.k === 'suneung' || e.k === 'bankday' || e.k === 'cult' || e.k === 'summer'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
+assert.ok(kv('2026-12-14T09:00').filter(e => !e.sd).every(e => e.k === 'hol' || e.k === 'flu' || e.k === 'tax' || e.k === 'dui' || e.k === 'dplan' || e.k === 'nye' || e.k === 'memorial' || e.k === 'rules' || e.k === 'bok' || e.k === 'boreum' || e.k === 'parcel' || e.k === 'suneung' || e.k === 'bankday' || e.k === 'cult' || e.k === 'summer'), 'only national notices (holidays, flu advisory, tax calendar, culture day) lack a sido');
 const tk = fs.readFileSync('public/data/news/korea.json', 'utf8');
 for (const c of [0x2014, 0x2013, 0xb7]) assert.ok(!tk.includes(String.fromCharCode(c)), 'korea.json punctuation');
 console.log('korea news ok:', jinhae.length, 'events on 2027-03-28,', wxN, 'regional alerts in July,', ty, 'typhoon days in Sept 2027');
@@ -192,3 +192,9 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const pick = s => kv(s).filter(e => /^(uni:|kl:|fest:(yeouido|seokchon|jinhae))/.test(e.id)).length, days = ['2027-04-05', '2027-03-28', '2027-05-15', '2027-05-16', '2027-05-22', '2027-06-05', '2027-06-06'].map(d => d + 'T12:00');
   const dry = days.reduce((a, d) => a + pick(d), 0); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24, ty: .5 }] } }; const ty = days.reduce((a, d) => a + pick(d), 0); delete globalThis.__game;
   assert.ok(dry > 3 && ty === 0, `typhoon days: ${dry} -> ${ty}`); console.log('typhoon cancels OK', dry); }
+
+// 미세먼지 비상저감조치 소식: weather liveData.planDay가 그날이면 6~21시, 하루 앞이면 17시부터 예고
+{ const g0 = globalThis.__game; globalThis.__game = { weather: { liveData: { planDay: '2026-12-16' } } };
+  const a = kv('2026-12-16T09:00').filter(e => e.k === 'dplan'), b = kv('2026-12-15T09:00').filter(e => e.k === 'dplan'), c = kv('2026-12-17T09:00').filter(e => e.k === 'dplan');
+  assert.equal(a.length, 1); assert.match(a[0].n, /시행 중/); assert.equal(b.length, 1); assert.match(b[0].n, /내일/); assert.equal(c.length, 0);
+  globalThis.__game = g0; console.log('news dplan ok'); }
