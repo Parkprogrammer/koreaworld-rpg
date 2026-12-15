@@ -187,6 +187,34 @@ const PAGE = () => {
   W.__uo.iv = setInterval(W.__uo.scan, 1000);
 };
 
+// The random spawn need not be near a station. Exercise the long label
+// with the wish, arrival card and both touch control columns present.
+async function checkLandscapeStation(ctx) {
+  const p = await ctx.newPage();
+  try {
+    await p.setContent(`<meta name="viewport" content="width=device-width,initial-scale=1">
+      <body class="mb-touch mb-land"><div id="god-wish" class="min" style="position:fixed;left:8px;bottom:224px;width:74px;height:47px"></div>
+      <div id="god-vg" style="position:fixed;right:274px;top:10px;width:206px;height:155px"></div>
+      <button id="seoul-metro-prompt" style="display:block">🚇 Digital Media City Stn. (Line 6) tap to ride</button>`);
+    await p.addStyleTag({ path: 'src/subway.css' });
+    await p.addStyleTag({ path: 'src/mobile-touch.css' });
+    for (const [width, height] of [[844,340], [844,390], [568,320]]) {
+      await p.setViewportSize({width, height});
+      const clear = await p.evaluate(() => {
+        const el = document.getElementById('seoul-metro-prompt'), r = el.getBoundingClientRect();
+        const clearOfCards = ['god-wish', 'god-vg'].every(id => {
+          const box = document.getElementById(id).getBoundingClientRect();
+          return r.top >= box.bottom || r.left >= box.right || r.right <= box.left;
+        });
+        return clearOfCards && r.left > 130 && r.right < innerWidth - 266 && r.top > innerHeight - 84 &&
+          r.bottom <= innerHeight && el.scrollWidth <= el.clientWidth &&
+          document.elementFromPoint(r.x + r.width/2, r.y + r.height/2) === el;
+      });
+      if (!clear) throw new Error('station control obscured on landscape phone at ' + width);
+    }
+  } finally { await p.close(); }
+}
+
 // A fixed transit prompt also exercises the controls when a random spawn is far from a station.
 async function checkTransitPrompt(ctx) {
   const { fmtTpl } = await import('../public/npc/core.js');
@@ -372,6 +400,7 @@ async function runPoss(pw, vp) {
   }
   const res = { vp, samples: [] };
   try {
+    if (vp === 'sland') await checkLandscapeStation(ctx);
     if (vp === 'sport') { await checkTransitPrompt(ctx); await checkWish(ctx); }
     await p.goto(url + (touch ? '?touch=1&lowspec=1' : ''), { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => window.__game && document.getElementById('start')?.style.display === 'block', null, { timeout: 120000 });
