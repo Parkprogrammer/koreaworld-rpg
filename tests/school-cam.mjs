@@ -14,7 +14,7 @@ let E = [];
 for (let i = 0; !E.length && i < 200; i++) { const e = mk(true, i * 1000); if (camOn(e)) E = [e]; }
 const toasts = [], ctx = { edgesNear: () => E, drive: () => true, toast: m => toasts.push(m) };
 assert.equal(edgeHere(ctx, E[0].pts[0] + 50, 3), E[0]); assert.equal(edgeHere(ctx, E[0].pts[0] + 50, 9), null);
-let won = 100000; globalThis.__game = { quests: async () => ({ stats: () => ({ won }), addWon: d => { won += d; } }) };
+let won = 100000; globalThis.__game = { ensureQuests: async () => ({ stats: () => ({ won }), addWon: d => { won += d; } }) };
 const run = (v, secs, h = 10, x0 = E[0].pts[0] + 5) => { const C = createSchoolCam(); let x = x0; for (let t = 0; t < secs; t += .05) { x += v * .05; C.update(.05, x, 0, h, ctx); } return C; };
 let C = run(30 / 3.6, 5); assert.equal(C.stats.shots, 0, '30 km/h');
 C = run(40 / 3.6, 5); assert.equal(C.stats.shots, 0, '40 km/h 허용');
