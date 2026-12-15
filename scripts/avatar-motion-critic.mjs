@@ -34,6 +34,8 @@ try {
     return fs.existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: '' });
   });
   for (const [gesture, time, varied = false] of [
+    // Same commuter just before a one-frame stop and on the first step back.
+    ['resume', .65, true], ['resume', 41/60, true],
     ['umbrella', .55, true], ['umbrella', .95, true],
     ['phone', 1.25], ['phone', 1.8], ['phone', 5.4],
     // Include first contact on both swipes. The idle clip shifts the wrist
@@ -74,6 +76,11 @@ try {
       scene.add(new T.HemisphereLight(0xffffff, 0xd7ced0, 1.8), light);
       const wet = gesture === 'umbrella';
       const people = [];
+      if (gesture === 'resume') {
+        camera.left = -3; camera.right = 3;
+        camera.top = 1.075; camera.bottom = -1.075; camera.position.y = .95;
+        camera.updateProjectionMatrix();
+      }
       if (wet) {
         camera.left = -2.48; camera.right = 2.48;
         camera.top = .89; camera.bottom = -.89; camera.position.y = 1.45;
@@ -88,6 +95,15 @@ try {
         d.obj.position.x = (i - 1.5) * (wet ? 1.21 : .81);
         d.obj.rotation.y = [.1, -1.35, 1.3, -.35][i];
         const a = { yaw: 0, hdY: 0, gaitMode: 0, pq: .3, gesture };
+        if (gesture === 'resume') {
+          d.obj.position.x = (i - 1.5) * 1.46;
+          d.obj.rotation.y = i < 2 ? -1.4 : .65;
+          for (let f = 1; f <= Math.round(time * 60); f++) {
+            a.gaitMode = f === 40 ? 0 : 1;
+            d.step(1/60, a.gaitMode * 1.35, undefined, a);
+          }
+          continue;
+        }
         if (wet) {
           const height = new T.Box3().setFromObject(d.obj, true).getSize(new T.Vector3()).y;
           people.push({ d, a: { ...a, gesture:'none', gaitMode:1, x:d.obj.position.x, y:0, z:0,
@@ -152,7 +168,7 @@ try {
       renderer.render(scene, camera);
       return count;
     }, [gesture, time, varied]);
-    await page.screenshot({ path: path.join(out, gesture + '-' + time + (varied ? '-shapes' : '') + '.png') });
+    await page.screenshot({ path: path.join(out, gesture + '-' + (gesture === 'resume' ? Math.round(time * 60) : time) + (varied ? '-shapes' : '') + '.png') });
     assert.equal(phones, gesture === 'phone' && time < 5 ? 4 : 0, gesture + ' at ' + time);
     assert.deepEqual(errors, []);
   }

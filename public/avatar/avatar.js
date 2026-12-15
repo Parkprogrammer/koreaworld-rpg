@@ -1432,7 +1432,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         if (citizen) stepCitizenMotion(THREE, ins, sdt, sspd, cl, citizen);
         else {
           const run = sspd > 2.6, k = cl || (run ? AVC[27] : sspd > .1 ? AVC[26] : AVC[25]);
-          playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1);
+          playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1, sdt);
           ins.mx.update(sdt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
         }
         blinkI(ins, b, sdt); if (ins.ft?.dirty && ins.ftOn) drawFT(ins);
@@ -1460,7 +1460,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const pq = act.pq ||= act.pb.map(b => b?.quaternion.clone());
     act.pb.forEach((b, i) => b && b.quaternion.copy(pq[i]));
     restoreGrip(act);
-    playClip(act, cl, rt); act.mx.update(sdt); for (const [b, v] of act.sh) b.scale.copy(v);
+    playClip(act, cl, rt, sdt); act.mx.update(sdt); for (const [b, v] of act.sh) b.scale.copy(v);
     act.pb.forEach((b, i) => b && pq[i].copy(b.quaternion)); motion.overlay(act); blink(sdt); if (act?.ft?.dirty && act.ftOn) drawFT(act);
   }
   ensureUI();

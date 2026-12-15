@@ -18,8 +18,14 @@ assert.ok(!shadeWindy({ mode: 'clear', liveOn: false, liveData: { windSpeedMs: 9
 assert.ok(shadeWindy({ mode: 'storm' }) && !shadeWindy(undefined), '고른 폭풍');
 assert.match(src, /G\?\.month \?\? new Date\(Date\.now\(\) \+ 9 \* 36e5\)\.getUTCMonth\(\) \+ 1/);
 // 상호작용은 보이는 메시만 고르므로 접힌 철엔 그늘막 쉬기가 없음
-const ci = readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
-assert.match(ci, /if \(!m\?\.visible \|\| !m\.count\) continue;/);
+const { streetPropsNear } = await import('../public/interact/city-interact.js');
 const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', import.meta.url), 'utf8'));
 assert.ok(J.slots.some(s => s[0] == 'seoul-crosswalk-shade'), '그늘막 슬롯');
+const shade = J.slots.find(s => s[0] === 'seoul-crosswalk-shade');
+const placement = { count: 1, instanceMatrix: { array: [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1] } };
+for (const visible of [false, true]) {
+  const out = [];
+  streetPropsNear([shade], () => ({ ...placement, visible }), 0, 0, out);
+  assert.equal(out.length, Number(visible), 'only an open shade is usable');
+}
 console.log('shade-season ok');

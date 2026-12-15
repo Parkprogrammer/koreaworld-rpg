@@ -6,6 +6,8 @@ const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 const LIMIT = 4096; // additional vertices per chunk
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
+// Flag 4 alone is a roundabout. Flags 2 and 4 together mean curbside bus lane.
+const oneWay = code => (code&1) || (code&6)===4;
 
 // Clip in marking coordinates. The third coordinate is elevation, interpolated on
 // the source face, so even across sloping triangle seams paint never bridges air.
@@ -156,7 +158,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         const dx = p[3*u] - p[3*v], dz = p[3*u+2] - p[3*v+2], len = hypot(dx,dz);
         if (!(len > .1)) continue;
         const center = (uv[2*u] > uv[2*v] ? 5 : -5)*uv[2*u];
-        tri = { a,b,f, dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
+        tri = { a,b,f, positive:uv[2*u]>uv[2*v], dx:dx/len, dz:dz/len, code, x0,x1,z0,z1, mark:0,
           offset: center - (p[3*u]*dx + p[3*u+2]*dz)/len };
       }
       if (!bucket) grid.set(key, bucket = []);
@@ -182,6 +184,26 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   const vertices = new Map(), ring = new Int32Array(8), touched = [];
   const out = { pos:[], norm:[], col:[], uv:[], detail:[], idx:[] };
   let serial = 0, phase = 0, adjust = 0;
+  // Interpolate the signed road UV at the clipped polygon's centroid. A
+  // taper can traverse multiple dividers, and survey direction is arbitrary.
+  // Match the road shader's repeating divider bits across both directions.
+  function dividerBit({a,b,f,code},x,z,parallelDash) {
+    const ax=p[3*a], az=p[3*a+2], bx=p[3*b]-ax, bz=p[3*b+2]-az, fx=p[3*f]-ax, fz=p[3*f+2]-az;
+    const det=bx*fz-bz*fx, dx=x-ax, dz=z-az;
+    const wb=(dx*fz-dz*fx)/det, wf=(bx*dz-bz*dx)/det;
+    const ac=5*((1-wb-wf)*uv[2*a]+wb*uv[2*b]+wf*uv[2*f]);
+    const one=oneWay(code), half=floor(code/16)*.1;
+    const span=one ? max(2.8,2*half-1) : max(2.2,half-.5);
+    const count=(code-floor(code))*32 || max(1,floor(span/(one?3.2:3.15)+.35));
+    const across=one ? ac+half-.5 : abs(ac), nr=Math.round(across*count/span);
+    // A displaced survey can put two parallel broken lines in the same
+    // lane. Keep the road's own evenly spaced dashes for that entire
+    // marking. Tapers can legitimately travel between lanes.
+    if(parallelDash && (nr<1 || nr>=count || abs(across-nr*span/count)>.35))return -1;
+    if (nr<1 || nr>=count) return 0;
+    const slot=one || ac<0 ? nr-1 : -nr;
+    return 4<<((slot%3+3)%3);
+  }
   // Interior ribbon cuts waste the vertex budget on long, flat lane stripes.
   // A fully supported stripe can be one quad only if all clipped heights are
   // coplanar to within a millimetre. Keep every cut over crowns and bends.
@@ -215,7 +237,20 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     out.idx.length=startI;
     out.idx.push(a,a+2,a+3,a,a+3,a+1);
   }
-  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0) {
+  // Every two-way ribbon has equal lane widths on both sides of U=0.
+  // Use a compatible survey for the pattern only. Projecting its world XZ
+  // onto a different asphalt footprint pulls the centre into a traffic lane.
+  // Set the same style across the row, even if the survey hit an outer face.
+  function centreRow(a,bits) {
+    const code=d[a], v=uv[2*a+1];
+    while(a && d[a-1]===code && uv[2*a-1]===v && uv[2*a-2]>uv[2*a])a--;
+    if((c[3*a+2]&bits)===bits)return;
+    do {
+      c[3*a+2]=(c[3*a+2]|0)|bits;
+      a++;
+    } while(d[a]===code && uv[2*a+1]===v && uv[2*a]<uv[2*a-2]);
+  }
+  function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
           Number.isFinite(x) && Number.isFinite(z) && abs(ux*ux + uz*uz - 1) < .02)) return false;
@@ -253,8 +288,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
             // Avoid drawing a second parallel curb line or a white lane divider
             // over a two-way centre line when the base map and survey diverge.
             const side = abs(x*t.dx+z*t.dz+t.offset), half = floor(t.code/16)*.1;
-            if (mask===2 && (t.code&1 || side>min(2,half*.42))) continue;
-            if (mask===4 && (side>half-.9 || (!(t.code&1) && side<.9))) continue;
+            if (mask===2 && (oneWay(t.code) || side>min(2,half*.42))) continue;
+            if (mask===4 && (side>half-.9 || (!oneWay(t.code) && side<.9))) continue;
           }
           local(t.a,0); local(t.b,3); local(t.f,6);
           if (min(poly[0],poly[3],poly[6])>hw || max(poly[0],poly[3],poly[6])<-hw) continue;
@@ -263,12 +298,35 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (n>=9) n = clip(poly,scratch,n,1,1,hdp);
           if (n>=9) n = clip(scratch,poly,n,1,-1,hdp);
           if (n<9) continue;
-          let twice=0;
-          for (let j=0,k=n-3; j<n; k=j,j+=3) twice += poly[j]*poly[k+1]-poly[j+1]*poly[k];
+          let twice=0, cu=0, cv=0;
+          for (let j=0,k=n-3; j<n; k=j,j+=3) {
+            const cross=poly[j]*poly[k+1]-poly[j+1]*poly[k];
+            twice+=cross;
+            if (mask===4) {
+              cu+=(poly[j]+poly[k])*cross;
+              cv+=(poly[j+1]+poly[k+1])*cross;
+            }
+          }
           if (abs(twice)<.0002) continue;
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
-          if (mask) touched.push(t.a,t.b,t.f);
+          if (mask===2) {
+            // 2 surveyed, 32 double, 64/128 broken on negative/positive U.
+            // For a mixed pair follow the survey direction, not triangle winding.
+            const last=style%10, pair=floor(style/10)%10===2;
+            const forward=(t.dx*uz-t.dz*ux>0)===t.positive;
+            const dash=last===2 ? 192 : last===1 ? 0 : (last===4)===forward ? 128 : 64;
+            touched.push(2 | (pair?32:0) | dash,t.a,t.b,t.f);
+            for(let j=2;j<n;j+=3){lo=min(lo,poly[j]);hi=max(hi,poly[j]);}
+            continue;
+          }
+          let bit=mask;
+          if (mask===4) {
+            cu/=3*twice; cv/=3*twice;
+            bit=dividerBit(t,x+uz*cu+ux*cv,z-ux*cu+uz*cv,detail===4 && abs(t.dx*ux+t.dz*uz)<.03);
+            if(bit<0){invalid=true;continue;}
+          }
+          if (bit) touched.push(bit,t.a,t.b,t.f);
           for (let j=0; j<n; j+=3) {
             const u=poly[j], v=poly[j+1], h=poly[j+2];
             lo=min(lo,h); hi=max(hi,h);
@@ -302,8 +360,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
+    if (mask===2) {
+      for(let i=0;i<touched.length;i+=4)for(let j=i+1;j<=i+3;j++)centreRow(touched[j],touched[i]);
+      return true;
+    }
     // Surface shaders use the blue channel as per-vertex fallback paint suppression bits.
-    for (const j of touched) c[j*3+2] = (c[j*3+2]|0) | mask;
+    for (let i=0; i<touched.length; i+=4) for (let j=i+1; j<i+4; j++) {
+      const b=touched[j]*3+2;
+      c[b]=(c[b]|0) | touched[i];
+    }
     return true;
   }
   function clearPads(x,z,ux,uz,hw,crossing) {
@@ -354,7 +419,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           phase=dash[i]; adjust=stretch[i];
           const color = floor(h/100)===1 ? YELLOW : WHITE;
           const mask = w===501 ? 2 : 4;
-          if (floor(h/10)%10 === 2) {
+          if (mask===2) {
+            if (!stamp(x,z,dx,dz,.08,len/2,3,color,mask,h)) continue;
+          } else if (floor(h/10)%10 === 2) {
             const one = stamp(x+.145*dz,z-.145*dx,dx,dz,.075,len/2,h%10===2 || h%10===4 ? 4 : 3,color,mask);
             const two = stamp(x-.145*dz,z+.145*dx,dx,dz,.075,len/2,h%10===2 || h%10===3 ? 4 : 3,color,mask);
             if (!one && !two) continue;

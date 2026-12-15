@@ -115,7 +115,7 @@ await test('rooftops.js guards NaN dt/pos and disposes idempotently without GPU 
     THREE,
     assetUrl: p => p,
     pointInPoly: () => true,
-    loadGlbGeometries: async () => ({}),
+    loadGlbGeometries: async () => ({ prop: new THREE.BoxGeometry() }),
     createGuideSigns: noopSub,
     createRoofBillboards: noopSub,
     createAptNumbers: noopSub,
@@ -126,7 +126,7 @@ await test('rooftops.js guards NaN dt/pos and disposes idempotently without GPU 
     inHeroLandmarkExclusion: () => false,
     J: {
       'chunks/bake-tiles.json': async () => ({ ok: false }),
-      'data/rooftop-props-meta.json': async () => ({ ok: true, json: async () => ({ files: [], obstacles: {}, cr: [] }) }),
+      'data/rooftop-props-meta.json': async () => ({ ok: true, json: async () => ({ files: ['prop'], obstacles: {}, cr: [] }) }),
       'data/seoul-streams.json': async () => ({ ok: false }),
       'data/seoul-markets.json': async () => ({ ok: false }),
       'data/seoul-community-props.json': async () => ({ ok: false }),
@@ -143,6 +143,22 @@ await test('rooftops.js guards NaN dt/pos and disposes idempotently without GPU 
     isLowSpec: () => false,
   });
   await rt.readyPromise;
+  // Two objects can straddle the camera without either being in view.
+  const mesh = scene.getObjectByName('prop'), cam = new THREE.PerspectiveCamera(60, 1, .1, 100);
+  mesh.count = 2;
+  for (const i of [0, 1]) mesh.setMatrixAt(i, new THREE.Matrix4().makeTranslation(i ? 20 : -20, 0, -5));
+  mesh.computeBoundingSphere();
+  const view = new THREE.Frustum().setFromProjectionMatrix(cam.projectionMatrix);
+  assert.ok(view.intersectsObject(mesh));
+  for (const [offset, expected] of [[0, 0], [20, 2], [0, 0]]) {
+    mesh.position.x = offset;
+    mesh.updateMatrixWorld();
+    mesh.onBeforeRender(null, scene, cam);
+    assert.equal(mesh.count, expected, 'only cull wholly hidden groups');
+    mesh.onAfterRender();
+    assert.equal(mesh.count, 2, 'restore the group before the next camera');
+  }
+  mesh.count = 0;
   // Non-finite position and dt must not throw or poison timers
   rt.update(NaN, { x: NaN, z: 0 }, 'noon');
   rt.update(-1, { x: 0, z: 0 }, 'night');

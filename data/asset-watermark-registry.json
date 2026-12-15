@@ -29851,17 +29851,17 @@
     {
       "path": "models/public-toilet.glb",
       "watermarkId": "models/public-toilet.glb",
-      "sha256": "0893c0aad8831bc4ea3ab4dde73020b56c616d0456ee63be856c562a1b3f9085",
-      "bytes": 14312,
+      "sha256": "4e89dc1993c214f55121e3dda5ae88f7403a523cd836efdceaa2cafb66f4418c",
+      "bytes": 13212,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 0,
-      "geomBits": 136,
-      "matchedBits": 136,
+      "geomBits": 460,
+      "matchedBits": 460,
       "matchRate": 1,
-      "zScore": 11.6619,
-      "tris": 166
+      "zScore": 21.4476,
+      "tris": 316
     },
     {
       "path": "models/race-brake-board.glb",

@@ -5,6 +5,8 @@ import { Scene, PerspectiveCamera, Matrix4, Vector3, Frustum, Sphere } from 'thr
 import { createRooftopProps } from '../src/props/rooftop-props.js';
 import { ChunkCollider } from '../src/streamer.js';
 
+import { streetPropsNear } from '../public/interact/city-interact.js';
+const slots = JSON.parse(await readFile('public/data/city-interact.json')).slots;
 const original = globalThis.fetch;
 const meta = JSON.parse(await readFile('public/data/rooftop-props-meta.json'));
 const data = JSON.parse(await readFile('public/data/seoul-community-props.json'));
@@ -53,10 +55,23 @@ try {
   const frame = new Matrix4(), v = new Vector3();
   const index = batch.geometry.index.array;
   assert.ok(index instanceof Uint16Array && batch.geometry.attributes.position.count <= 65535);
+  const interactive = new Set(slots.map(slot=>slot[0]));
+  let tested = 0;
+  const checkSlot = (m, enabled) => {
+    const slot = slots.find(s=>s[0]===m.name);
+    const out = [];
+    m.getMatrixAt(0,frame);
+    streetPropsNear([slot], name=>scene.getObjectByName(name), frame.elements[12], frame.elements[14], out);
+    if (!enabled) return assert.equal(out.length,0);
+    v.set(slot[3],0,slot[4]).applyMatrix4(frame);
+    assert.ok(out.some(o=>o.kind===slot[1] && Math.hypot(o.x-v.x,o.z-v.z)<1e-5), m.name+' hidden from street interaction');
+    tested++;
+  };
   for (const pos of [first, point('gwangjang-market'), point('seongsu-alley'), first]) {
     move(pos);
     const sources = live().filter(m => !m.visible);
     assert.ok(batch.visible && sources.length >= 6);
+    for (const m of sources) if (interactive.has(m.name)) checkSlot(m,true);
     const all = [];
     for (const m of sources.sort((a, b) => a.geometry.attributes.position.count - b.geometry.attributes.position.count)) {
       for (let j = 0; j < m.count; j++) {
@@ -117,9 +132,12 @@ try {
     if (changed) break;
   }
   assert.ok(changed);
+  console.log('interactive batches',tested);
+  assert.ok(tested>0);
   low = true;
   move(first);
   assert.ok(!batch.visible && live().every(m => !m.visible));
+  for (const m of live()) if (interactive.has(m.name)) checkSlot(m,false);
   low = false;
   move(first);
   assert.ok(batch.visible);
