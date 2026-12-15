@@ -2246,7 +2246,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const ag = ridingAgent, m = ag.motion; ridingAgent = null; ag.kro = null;
       const gx = m[4] - m[8] * 2.5, gz = m[6] + m[7] * 2.5;
       st.pos.set(gx, ag.edge?.ys ? m[5] : surfY(ag.edge, gx, gz, m[5], m[7], m[8]), gz); st.vy = 0; st.onGround = true;
-      if (!forceOff) frameBusExit(st, ag);
+      if (!forceOff) frameBusExit(st, ag, globalThis.__game?.busStops?.stops);
       onRideChange?.(false); if (!forceOff) onToast?.(fmt(T.alight, { no: shNo(ag) }));
       return false;
     }

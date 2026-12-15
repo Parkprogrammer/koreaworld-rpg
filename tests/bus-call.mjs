@@ -81,9 +81,19 @@ console.log('[PASS] Bus doorway follows the driver wait, then closes');
 for (const [fx,fz] of [[0,1],[0,-1],[1,0],[-1,0],[.6,.8]]) {
   const bus = {motion:[0,0,2,0,41,0,27,fx,fz],len:11,wid:2.5};
   const blocked = Math.atan2(fz,-fx);
-  const st = {pos:{x:41-2.5*fz,z:27+2.5*fx},camDist:7,camYaw:blocked,camPitch:.28};
+  const st = {pos:{x:41-2.5*fz,y:0,z:27+2.5*fx},camDist:7,camYaw:blocked,camPitch:.28};
   frameBusExit(st, bus);
   assert.ok(Math.cos(st.camYaw)*fx - Math.sin(st.camYaw)*fz > 0, 'camera stays on the pavement side');
+  const openYaw = st.camYaw;
+  st.camYaw = blocked;
+  frameBusExit(st, bus, [{...st.pos, y:8}]);
+  assert.equal(st.camYaw, openYaw, 'an overpass does not narrow the view');
+  for (const dist of [3,7,18]) {
+    st.camYaw = blocked; st.camDist = dist;
+    frameBusExit(st, bus, [{x:41-4*fz,y:0,z:27+4*fx}]);
+    const lateral = 2.5 + dist * Math.cos(st.camPitch) * (Math.cos(st.camYaw)*fx - Math.sin(st.camYaw)*fz);
+    assert.ok(lateral >= 1.55 && lateral < 2.5, 'the camera fits between bus and shelter');
+  }
   for (const [yaw,dist,pitch] of [[blocked + Math.PI,7,.28],[blocked,.7,.28],[blocked,7,1.3],[blocked + 1.45,11,.28]]) {
     Object.assign(st, {camYaw:yaw,camDist:dist,camPitch:pitch});
     frameBusExit(st, bus);
