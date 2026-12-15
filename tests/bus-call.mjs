@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { busDoors } from '../public/traffic-ext/regional.js';
-import { canWaveToBus, waveToBus, stepBusDoors } from '../src/traffic/bus-call.js';
+import { canWaveToBus, waveToBus, stepBusDoors, frameBusExit } from '../src/traffic/bus-call.js';
 
 const onFoot = { mode: 'walk', onGround: true, pos: { x: 18, y: 4, z: 5 } };
 const atStop = (remaining = .25) => ({
@@ -77,3 +77,17 @@ const busy = atStop(8);
 assert.ok(waveToBus(onFoot, busy, 10));
 assert.equal(waveToBus(onFoot, busy, 16), false, 'a longer dwell cannot renew the signal');
 console.log('[PASS] Bus doorway follows the driver wait, then closes');
+
+for (const [fx,fz] of [[0,1],[0,-1],[1,0],[-1,0],[.6,.8]]) {
+  const bus = {motion:[0,0,2,0,41,0,27,fx,fz],len:11,wid:2.5};
+  const blocked = Math.atan2(fz,-fx);
+  const st = {pos:{x:41-2.5*fz,z:27+2.5*fx},camDist:7,camYaw:blocked,camPitch:.28};
+  frameBusExit(st, bus);
+  assert.ok(Math.cos(st.camYaw)*fx - Math.sin(st.camYaw)*fz > 0, 'camera stays on the pavement side');
+  for (const [yaw,dist,pitch] of [[blocked + Math.PI,7,.28],[blocked,.7,.28],[blocked,7,1.3],[blocked + 1.45,11,.28]]) {
+    Object.assign(st, {camYaw:yaw,camDist:dist,camPitch:pitch});
+    frameBusExit(st, bus);
+    assert.equal(st.camYaw, yaw, 'clear boom, zoomed in, overhead or past the end of the bus');
+  }
+}
+console.log('[PASS] Alighting clears an obstructing bus without rotating a clear view');
