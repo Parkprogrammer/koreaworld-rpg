@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-ferry-excursion.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     128.4201,
     34.8396
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean coastal excursion ferry piers with curved timber-and-steel wave canopy ticket pavilion, wide waterfront timber observation deck, illuminated coastal boarding arch gate, shade pergola, life-ring rescue posts, and warm promenade bollards (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal excursion ferry piers with curved timber-and-steel wave canopy ticket pavilion, wide waterfront timber observation deck, illuminated coastal boarding arch gate, shade pergola, life-ring rescue posts, and warm promenade bollards (est, approxFacade, approxDims)."
 }

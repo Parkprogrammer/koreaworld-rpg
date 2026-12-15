@@ -485,7 +485,8 @@ export function validateBatches({
             scanForbiddenPunct(cdoc, contribRel, errors);
             if (cdoc.id !== id) errors.push(`${idTag}: ${contribRel} id must equal "${id}"`);
             if (cdoc.kind !== 'landmark') errors.push(`${idTag}: ${contribRel} kind must equal "landmark"`);
-            if (cdoc.license !== 'CC0-1.0') errors.push(`${idTag}: ${contribRel} license must equal "CC0-1.0"`);
+            if (cdoc.license !== 'CC-BY-SA-4.0') errors.push(`${idTag}: ${contribRel} license must equal "CC-BY-SA-4.0"`);
+            if (typeof cdoc.attribution !== 'string' || !cdoc.attribution.trim()) errors.push(`${idTag}: ${contribRel} attribution must be a non-empty string`);
             if (cdoc.noBrands !== true) errors.push(`${idTag}: ${contribRel} noBrands must equal true`);
             if (cdoc.ownWork !== true) errors.push(`${idTag}: ${contribRel} ownWork must equal true`);
             if (!Array.isArray(cdoc.files) || !cdoc.files.includes(meta.glb)) {

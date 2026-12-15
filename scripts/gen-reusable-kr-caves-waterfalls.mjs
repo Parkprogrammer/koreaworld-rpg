@@ -965,7 +965,7 @@ const ARCHETYPES = {
     ev: 520,
     emissiveNight: 1.25,
     treePrefix: '동굴 폭포',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean limestone and volcanic lava natural cave entrances with deep karst skirt, layered rock outcrop massing framing a recessed arched cave mouth with steel safety collar and uplights, unoccluded recessed karst spring stream with timber footbridge, stone-and-timber ticket and helmet kiosk, geology signboard, grounded mountain pines, and trailhead lantern bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean limestone and volcanic lava natural cave entrances with deep karst skirt, layered rock outcrop massing framing a recessed arched cave mouth with steel safety collar and uplights, unoccluded recessed karst spring stream with timber footbridge, stone-and-timber ticket and helmet kiosk, geology signboard, grounded mountain pines, and trailhead lantern bollards (est, approxFacade, approxDims).',
     build: buildNaturalCaveEntry,
     makeBaseColl: (h) => [
       [-16.0, -3.5, -11.5, -1.5, +h.toFixed(2)],
@@ -986,7 +986,7 @@ const ARCHETYPES = {
     ev: 480,
     emissiveNight: 1.15,
     treePrefix: '동굴 폭포',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean scenic waterfall gorge viewing complexes with deep granite gorge skirt, unoccluded plunge-pool mist apron, multi-tiered cedar timber cantilever viewing deck on granite masonry piers, hexagonal wooden rest pavilion on the east wing, stone steps to a lower rock-terrace viewpoint with waterfall stele, timber trailhead shelter, viewing binoculars, grounded valley pines, and mounted under-rail deck lights (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean scenic waterfall gorge viewing complexes with deep granite gorge skirt, unoccluded plunge-pool mist apron, multi-tiered cedar timber cantilever viewing deck on granite masonry piers, hexagonal wooden rest pavilion on the east wing, stone steps to a lower rock-terrace viewpoint with waterfall stele, timber trailhead shelter, viewing binoculars, grounded valley pines, and mounted under-rail deck lights (est, approxFacade, approxDims).',
     build: buildWaterfallDeck,
     makeBaseColl: (h) => [
       [5.0, 12.5, -6.5, 1.0, +h.toFixed(2)],
@@ -1005,7 +1005,7 @@ const ARCHETYPES = {
     ev: 520,
     emissiveNight: 1.20,
     treePrefix: '동굴 폭포',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean columnar basalt cliff observatories with deep volcanic skirt, clustered hexagonal basalt organ-pipe cliff columns rising from an unoccluded coastal/canyon pool, sweeping curved timber boardwalk with cantilevered overlook prow and twin viewing binoculars, modern stone-and-glass monopitch geopark shelter, grounded coastal black pines in basalt planters, and mounted low-glare deck strip lights (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean columnar basalt cliff observatories with deep volcanic skirt, clustered hexagonal basalt organ-pipe cliff columns rising from an unoccluded coastal/canyon pool, sweeping curved timber boardwalk with cantilevered overlook prow and twin viewing binoculars, modern stone-and-glass monopitch geopark shelter, grounded coastal black pines in basalt planters, and mounted low-glare deck strip lights (est, approxFacade, approxDims).',
     build: buildColumnarCliffDeck,
     makeBaseColl: (h) => [
       [-14.0, -5.5, 2.0, 8.5, 6.2],
@@ -1383,7 +1383,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1411,7 +1411,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

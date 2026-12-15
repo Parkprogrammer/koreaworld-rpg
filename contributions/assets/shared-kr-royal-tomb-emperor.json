@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-royal-tomb-emperor.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.207986,
     37.632279
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean Empire and grand royal mausoleums modeled on Hongyureung and Gwaereung with wide ceremonial stone avenue, front hongsalmun gate, twin rows of sculpted stone guardian officials and animals on granite plinths, monumental 5-bay rectangular chimjeon shrine hall with closed paljak hip-and-gable giwa roof, dancheong frieze, and glowing hanji doors, grand stepped terrace with 3-sided gokjang wall, ringed imperial tumulus encircled by 12-sided byeongpungseok slabs and nanganseok stone balustrade, glowing tomb lanterns, Korean red pines, and deep -7.5 m hillside skirt (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Empire and grand royal mausoleums modeled on Hongyureung and Gwaereung with wide ceremonial stone avenue, front hongsalmun gate, twin rows of sculpted stone guardian officials and animals on granite plinths, monumental 5-bay rectangular chimjeon shrine hall with closed paljak hip-and-gable giwa roof, dancheong frieze, and glowing hanji doors, grand stepped terrace with 3-sided gokjang wall, ringed imperial tumulus encircled by 12-sided byeongpungseok slabs and nanganseok stone balustrade, glowing tomb lanterns, Korean red pines, and deep -7.5 m hillside skirt (est, approxFacade, approxDims)."
 }

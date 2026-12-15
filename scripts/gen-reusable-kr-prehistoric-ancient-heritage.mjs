@@ -1610,7 +1610,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.20,
     treePrefix: '고대제방',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean ancient earthen reservoir dykes and monumental tumulus embankments (modeled on Gimje Byeokgolje and Jeju Hangpaduri) with sweeping battered grassy embankments, twin vertical dressed-granite sluice monoliths (sugeo) and stepped wing-walls flanking a walkable sluice channel, single flush coplanar matte reed-water reservoir basin (0 stacked water layers, 2 draw calls), grounded cedar viewing boardwalk with warm heritage bollards, historic granite record stele, weeping willows, and deep retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean ancient earthen reservoir dykes and monumental tumulus embankments (modeled on Gimje Byeokgolje and Jeju Hangpaduri) with sweeping battered grassy embankments, twin vertical dressed-granite sluice monoliths (sugeo) and stepped wing-walls flanking a walkable sluice channel, single flush coplanar matte reed-water reservoir basin (0 stacked water layers, 2 draw calls), grounded cedar viewing boardwalk with warm heritage bollards, historic granite record stele, weeping willows, and deep retaining skirt (est, approxFacade, approxDims).',
     build: buildAncientReservoirDyke,
     makeBaseColl: () => [
       [-20.8, -4.4, -12.0, -2.5, 5.4],
@@ -1632,7 +1632,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.22,
     treePrefix: '선사유적',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean Paleolithic, Neolithic, and Bronze Age archaeological parks (modeled on Yeoncheon Jeongokri, Gongju Seokjangri, and Buyeo Songgukri) with 3 welded conical reed-thatch pit-dwellings (umjip) with timber A-frame doorways and smoke-vent caps, central granite hearth ring with glowing ember bed, open timber-and-slate excavation shelter pavilion over stratified trench artifacts, standing granite megalith menhir (seondol), interpretive stone marker, wild oak and red pine meadow trees, and deep retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Paleolithic, Neolithic, and Bronze Age archaeological parks (modeled on Yeoncheon Jeongokri, Gongju Seokjangri, and Buyeo Songgukri) with 3 welded conical reed-thatch pit-dwellings (umjip) with timber A-frame doorways and smoke-vent caps, central granite hearth ring with glowing ember bed, open timber-and-slate excavation shelter pavilion over stratified trench artifacts, standing granite megalith menhir (seondol), interpretive stone marker, wild oak and red pine meadow trees, and deep retaining skirt (est, approxFacade, approxDims).',
     build: buildPrehistoricHutSite,
     makeBaseColl: () => [
       [-14.5, -5.5, -10.5, -1.5, 5.4],
@@ -1654,7 +1654,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.25,
     treePrefix: '석빙고유적',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean Joseon arched granite stone icehouses (seokbinggo) and historic battlefield or commemorative monument plazas with a grass-bermed barrel-vaulted stone chamber crowned by 3 granite ventilation hoods and a recessed arched granite portal, paired beside a ceremonial granite monument plaza with a 4-column vermilion stele pavilion (bigak) housing a tortoise-pedestal commemorative stele under a closed dark giwa paljak roof, stone lanterns, sentinel Korean pines, and an extra-deep 8.6 m terraced granite retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Joseon arched granite stone icehouses (seokbinggo) and historic battlefield or commemorative monument plazas with a grass-bermed barrel-vaulted stone chamber crowned by 3 granite ventilation hoods and a recessed arched granite portal, paired beside a ceremonial granite monument plaza with a 4-column vermilion stele pavilion (bigak) housing a tortoise-pedestal commemorative stele under a closed dark giwa paljak roof, stone lanterns, sentinel Korean pines, and an extra-deep 8.6 m terraced granite retaining skirt (est, approxFacade, approxDims).',
     build: buildStoneIcehouseMonument,
     makeBaseColl: (h) => [
       [-14.5, 1.5, -11.5, 2.5, 6.4],
@@ -2037,7 +2037,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -2071,7 +2071,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

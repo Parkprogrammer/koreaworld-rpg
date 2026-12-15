@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-cliff-buddha-shrine.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     126.60523,
     36.773806
   ],
-  "notes": "Procedural CC0 reusable rock-cut cliff Buddha triad shrine (maae-bul) with sculpted faceted granite cliff, recessed relief niche, open-front cantilevered timber protective canopy (bogak), prayer terrace, incense burner, stone lanterns, and extra-deep 12.8 m crag skirt. Strictly 2 draw calls (panel + glow), 0 textures."
+  "notes": "Procedural CC-BY-SA-4.0 reusable rock-cut cliff Buddha triad shrine (maae-bul) with sculpted faceted granite cliff, recessed relief niche, open-front cantilevered timber protective canopy (bogak), prayer terrace, incense burner, stone lanterns, and extra-deep 12.8 m crag skirt. Strictly 2 draw calls (panel + glow), 0 textures."
 }

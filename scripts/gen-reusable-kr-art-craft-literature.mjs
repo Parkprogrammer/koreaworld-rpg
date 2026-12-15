@@ -1382,7 +1382,7 @@ const ARCHETYPES = {
     ev: 580,
     emissiveNight: 1.25,
     treePrefix: '예술촌',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional art village galleries and modern literature museums with exposed architectural concrete and warm cedar-slat cantilevered exhibition box, closed three-bay sawtooth north-light skylight roof monitors, flanking brick artist-studio annex separated by an open sculpture walkway, abstract corten-bronze and granite courtyard sculpture on stepped plinth, anchored birch and zelkova planters, benches, bollards, and deep retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional art village galleries and modern literature museums with exposed architectural concrete and warm cedar-slat cantilevered exhibition box, closed three-bay sawtooth north-light skylight roof monitors, flanking brick artist-studio annex separated by an open sculpture walkway, abstract corten-bronze and granite courtyard sculpture on stepped plinth, anchored birch and zelkova planters, benches, bollards, and deep retaining skirt (est, approxFacade, approxDims).',
     build: buildArtVillageGallery,
     makeBaseColl: (h) => [
       [-16.0, 6.0, -10.0, 2.0, +h.toFixed(2)],
@@ -1402,7 +1402,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.22,
     treePrefix: '도자공예',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional ceramic craft halls and pottery museums with warm granite and kiln-brick exhibition hall, rhythmic cedar louver facade, curved celadon-glazed roof ridge and closed timber soffit, traditional stepped clay climbing kiln (deungyo) with glowing hearth ports and brick chimney under an open timber shelter, monumental faceted celadon maebyeong vase sculpture on octagonal granite plinth, anchored Korean red pines, bamboo planter, benches, bollards, and deep retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional ceramic craft halls and pottery museums with warm granite and kiln-brick exhibition hall, rhythmic cedar louver facade, curved celadon-glazed roof ridge and closed timber soffit, traditional stepped clay climbing kiln (deungyo) with glowing hearth ports and brick chimney under an open timber shelter, monumental faceted celadon maebyeong vase sculpture on octagonal granite plinth, anchored Korean red pines, bamboo planter, benches, bollards, and deep retaining skirt (est, approxFacade, approxDims).',
     build: buildCeramicCraftHall,
     makeBaseColl: (h) => [
       [-16.5, 7.5, -10.0, 3.0, +h.toFixed(2)],
@@ -1422,7 +1422,7 @@ const ARCHETYPES = {
     ev: 560,
     emissiveNight: 1.20,
     treePrefix: '문학관',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional Hanok and timber literature memorial halls on granite stylobate with closed dark giwa paljak hip-and-gable roof, warm pine maru veranda, glowing hanji-lattice window doors and hanging porch lanterns, adjacent reading pavilion annex, natural-granite poetry stele (sibi) with recessed dark basalt tablet, low tile-capped stone courtyard wall with wide open entry, Korean red pines, sculpted stone garden lanterns, benches, and deep retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional Hanok and timber literature memorial halls on granite stylobate with closed dark giwa paljak hip-and-gable roof, warm pine maru veranda, glowing hanji-lattice window doors and hanging porch lanterns, adjacent reading pavilion annex, natural-granite poetry stele (sibi) with recessed dark basalt tablet, low tile-capped stone courtyard wall with wide open entry, Korean red pines, sculpted stone garden lanterns, benches, and deep retaining skirt (est, approxFacade, approxDims).',
     build: buildLiteratureMemorial,
     makeBaseColl: (h) => [
       [-14.0, 10.0, -9.5, 1.5, +h.toFixed(2)],
@@ -1800,7 +1800,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1828,7 +1828,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

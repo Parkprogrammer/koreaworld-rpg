@@ -5,7 +5,7 @@
 //   1. public/models/heroes/shared-kr-lighthouse-white.glb      (height ~18.5 m, ~45-75 KB, 2 draw calls)
 //   2. public/models/heroes/shared-kr-lighthouse-red.glb        (height ~13.5 m, ~35-65 KB, 2 draw calls)
 //   3. public/models/heroes/shared-kr-lighthouse-octagonal.glb  (height ~16.5 m, ~45-75 KB, 2 draw calls)
-//   4. contributions/assets/shared-kr-lighthouse-{white,red,octagonal}.json (CC0-1.0)
+//   4. contributions/assets/shared-kr-lighthouse-{white,red,octagonal}.json (CC-BY-SA-4.0)
 //   5. scripts/regional-landmarks/reusable/lighthouses.json     (24 real coastal sites)
 //
 // Run: TERRARIUM_CACHE=/tmp/terrarium_lighthouses node scripts/gen-reusable-kr-lighthouses.mjs
@@ -1184,7 +1184,7 @@ async function main() {
   ];
   const byVariant = Object.fromEntries(built.map(a => [a.variant, a]));
 
-  // Step 2: Write the 3 CC0-1.0 asset manifests in contributions/assets/.
+  // Step 2: Write the 3 CC-BY-SA-4.0 asset manifests in contributions/assets/.
   for (const a of built) {
     const manifestPath = path.join(REPO_ROOT, 'contributions/assets', `${a.id}.json`);
     const manifestDoc = {
@@ -1192,7 +1192,8 @@ async function main() {
       kind: 'landmark',
       name: `${a.nameEn} (${a.nameKo})`,
       files: [a.glb],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

@@ -2,12 +2,18 @@
   "id": "gangneung-ktx-station",
   "kind": "landmark",
   "name": "Gangneung Station KTX (강릉역 KTX 역사)",
-  "files": ["models/heroes/gangneung-ktx-station.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/gangneung-ktx-station.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [128.899536, 37.76441],
+  "origin": [
+    128.899536,
+    37.76441
+  ],
   "notes": "Procedural exterior shell for Gangneung Station KTX (176 Yongji-ro, Gangneung, Gangwon). Estimated 22 m shell with curved glazing, a pale branch-pattern screen and a low entrance canopy. Original geometry. See the generator for daytime and night photo references. Approximate placement from the local building and road tiles, with a small setback from Yongji-ro. Dimensions, orientation, glazing, details and lighting estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-gyeongju-gangneung-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
 }

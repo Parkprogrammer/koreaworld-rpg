@@ -264,7 +264,7 @@ function createSyntheticRoot(tmpDir, showcaseGlbPath) {
   fs.writeFileSync(path.join(root, 'public/data/landmark-tree-clear.json'), JSON.stringify(baseTc, null, 2), 'utf8');
   fs.writeFileSync(path.join(root, 'public/i18n/en.json'), JSON.stringify(baseEn, null, 2) + '\n', 'utf8');
 
-  // Install synthetic hero GLB + CC0 contribution manifest.
+  // Install synthetic hero GLB + CC-BY-SA-4.0 contribution manifest.
   const id = 'test-heritage-park';
   fs.copyFileSync(showcaseGlbPath, path.join(root, 'public/models/heroes', `${id}.glb`));
   const contrib = {
@@ -272,7 +272,8 @@ function createSyntheticRoot(tmpDir, showcaseGlbPath) {
     kind: 'landmark',
     name: 'Test Heritage Park (시험 문화유산 공원)',
     files: [`models/heroes/${id}.glb`],
-    license: 'CC0-1.0',
+    license: 'CC-BY-SA-4.0',
+    attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
     author: 'yj-yu',
     ownWork: true,
     noBrands: true,
@@ -981,7 +982,8 @@ async function runTests() {
         kind: 'landmark',
         name: `Second Park (${secondId})`,
         files: [`models/heroes/${secondId}.glb`],
-        license: 'CC0-1.0',
+        license: 'CC-BY-SA-4.0',
+        attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
         author: 'yj-yu',
         ownWork: true,
         noBrands: true,

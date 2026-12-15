@@ -95,10 +95,10 @@ ol.steps{margin:6px 0 0;padding-left:20px}
       <label class="inline"><input type="radio" name="own" value="own" checked> I made it myself</label>
       <label class="inline"><input type="radio" name="own" value="third"> Someone else's CC0 / CC BY asset</label>
       <div class="row">
-        <div><select id="license"><option>CC0-1.0</option><option>CC-BY-4.0</option><option>MIT</option></select></div>
+        <div><select id="license"><option>CC0-1.0</option><option>CC-BY-4.0</option><option>CC-BY-SA-4.0</option><option>MIT</option></select></div>
         <div><input id="source" type="url" placeholder="https:// exact item page (if not yours)"></div>
       </div>
-      <input id="attribution" type="text" placeholder="Credit line (CC BY only), e.g. Model by Jane Doe, CC BY 4.0" style="margin-top:8px">
+      <input id="attribution" type="text" placeholder="Credit line (CC BY / CC BY-SA), e.g. Model by Jane Doe, CC BY-SA 4.0" style="margin-top:8px">
       <label for="notes">Notes <span class="hint">references, what is measured and what is estimated</span></label>
       <textarea id="notes" placeholder="Modeled from my own photos. Height from the building registry, roof shape estimated."></textarea>
       <label class="inline"><input id="ai" type="checkbox"> AI tools were used for the mesh or textures</label><br>
@@ -342,7 +342,7 @@ $('dl').onclick = () => {
 $('issue').onclick = () => {
   if (!pkg) return;
   const d = pkg.d, kindOpt = { prop: 'prop (bench, bollard, kiosk, street furniture; 256 KB, 5,000 triangles)', landmark: 'landmark (one building or structure; 1536 KB, 60,000 triangles)', zone: 'zone (campus, park, market street; 1536 KB per file)', texture: 'texture (power of two, 1024 px max)' }[d.kind];
-  const lic = d.ownWork ? `Own work, ${d.license}` : d.license === 'CC-BY-4.0' ? 'Third party CC-BY-4.0 (source URL and credit below)' : 'Third party CC0-1.0 (source URL below)';
+  const lic = d.ownWork ? `Own work, ${d.license}` : d.license === 'CC-BY-SA-4.0' ? 'Third party CC-BY-SA-4.0 (source URL and credit below)' : d.license === 'CC-BY-4.0' ? 'Third party CC-BY-4.0 (source URL and credit below)' : 'Third party CC0-1.0 (source URL below)';
   const p = new URLSearchParams({ template: 'asset_submission.yml', title: `[Asset] ${d.name || d.id}`, kind: kindOpt, what: `${d.name || d.id}${d.origin ? ' / ' + d.origin[1] + ', ' + d.origin[0] : ''}`, license: lic,
     source: [d.sourceUrl, d.attribution].filter(Boolean).join(' , '), refs: d.notes || '', package: 'Drag koop-asset-' + d.id + '.zip here (replace this line).' });
   open(`${REPO}/issues/new?${p}`, '_blank', 'noopener');

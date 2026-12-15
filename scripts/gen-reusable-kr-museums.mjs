@@ -5,7 +5,7 @@
 //   1. public/models/heroes/shared-kr-museum-national.glb  (height ~14.5 m, ~46 x 32 m, ~55-85 KB, 2 draw calls)
 //   2. public/models/heroes/shared-kr-museum-science.glb   (height ~18.5 m, ~44 x 34 m, ~55-85 KB, 2 draw calls)
 //   3. public/models/heroes/shared-kr-museum-art.glb       (height ~13.0 m, ~40 x 30 m, ~50-80 KB, 2 draw calls)
-//   4. contributions/assets/shared-kr-museum-{national,science,art}.json (CC0-1.0)
+//   4. contributions/assets/shared-kr-museum-{national,science,art}.json (CC-BY-SA-4.0)
 //   5. scripts/regional-landmarks/reusable/museums.json    (14 real regional museum sites)
 //
 // Run: TERRARIUM_CACHE=/tmp/terrarium_museums node scripts/gen-reusable-kr-museums.mjs
@@ -1098,7 +1098,7 @@ async function main() {
   ];
   const byVariant = Object.fromEntries(built.map(a => [a.variant, a]));
 
-  // Step 2: Write the 3 CC0-1.0 asset manifests in contributions/assets/.
+  // Step 2: Write the 3 CC-BY-SA-4.0 asset manifests in contributions/assets/.
   for (const a of built) {
     const manifestPath = path.join(REPO_ROOT, 'contributions/assets', `${a.id}.json`);
     const manifestDoc = {
@@ -1106,7 +1106,8 @@ async function main() {
       kind: 'landmark',
       name: `${a.nameEn} (${a.nameKo})`,
       files: [a.glb],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

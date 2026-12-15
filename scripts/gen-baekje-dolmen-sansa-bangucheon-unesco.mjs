@@ -1,4 +1,4 @@
-// Procedural GLB + CC0-1.0 manifest + batch generator for Round 5 Wave G Batch G3:
+// Procedural GLB + CC-BY-SA-4.0 manifest + batch generator for Round 5 Wave G Batch G3:
 // Baekje Historic Areas, Hwasun Dolmen, Sansa (Magoksa), and Bangucheon UNESCO Parks (6 sites):
 // 1. buyeo-busosanseong-nakhwaam  (Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park)
 // 2. buyeo-neungsanri-tombs       (Buyeo Royal Tombs in Neungsan-ri Park)
@@ -1957,13 +1957,14 @@ async function main() {
       throw new Error(`${s.id}: meta.r=${s.metaR} < ceil(halfDiag)=${Math.ceil(halfDiag)}`);
     }
 
-    // Write per-site CC0-1.0 contribution manifest (origin is [lon, lat], longitude FIRST!)
+    // Write per-site CC-BY-SA-4.0 contribution manifest (origin is [lon, lat], longitude FIRST!)
     const contribManifest = {
       id: s.id,
       kind: 'landmark',
       name: `${s.enName} (${s.name})`,
       files: [`models/heroes/${s.id}.glb`],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

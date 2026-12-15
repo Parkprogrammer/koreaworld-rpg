@@ -101,7 +101,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   assert.equal(seenNames.has(hero.name), false, `${id}: duplicate Korean name`);
   seenNames.add(hero.name);
 
-  // CC0-1.0 manifest checks
+  // CC-BY-SA-4.0 manifest checks
   const manPath = `contributions/assets/${id}.json`;
   assert.equal(existsSync(manPath), true, `${manPath}: missing manifest`);
   const manRaw = readFileSync(manPath, 'utf8');
@@ -115,7 +115,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const manRes = checkManifestDoc(manifest, id, manPath, rel => readFileSync(`public/${rel}`));
   assert.deepEqual(manRes.errors, [], `${id}: checkManifestDoc errors: ${manRes.errors.join('; ')}`);
   assert.equal(manifest.kind, 'landmark');
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.equal(manifest.author, 'yj-yu');
   assert.equal(manifest.ownWork, true);
   assert.equal(manifest.noBrands, true);

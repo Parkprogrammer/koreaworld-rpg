@@ -90,12 +90,12 @@ Do not run `draco` or `meshopt` on files for the game. Blender's Decimate modifi
 
 Accepted:
 
-- **Your own work**, released as `CC0-1.0`, `CC-BY-4.0` or `MIT`. Set `"ownWork": true`.
+- **Your own work**, released as `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` or `MIT`. Set `"ownWork": true` (and `attribution` for `CC-BY-4.0` or `CC-BY-SA-4.0`). KO-OP's own procedural 3D models use `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)`.
 - **Someone else's CC0 or CC BY 4.0 asset** (Poly Haven, ambientCG, Kenney, Quaternius, a CC0 Sketchfab model and so on). Give the exact item URL in `sourceUrl`, and for CC BY the credit line in `attribution`.
 
 Not accepted:
 
-- NonCommercial (NC), NoDerivatives (ND) or ShareAlike (SA) licenses, "free for personal use", store licenses (TurboSquid, CGTrader, Unity Asset Store, Fab and similar standard licenses), ripped game assets, and anything without a clear license.
+- NonCommercial (NC) or NoDerivatives (ND) licenses, "free for personal use", store licenses (TurboSquid, CGTrader, Unity Asset Store, Fab and similar standard licenses), ripped game assets, and anything without a clear license.
 - **Brands**: logos, trademarks, shop signage designs, chain store color schemes or trade dress, vehicle maker emblems, product packaging, mascots and characters. Use generic shapes and plain colors. Shop names appear in the game only as plain text from public data.
 - **Copied designs**: other people's 3D models of a real place (Google Earth, map providers, game rips), traced photos or textures taken from Kakao Map, Naver Map, Google Street View or S-Map (those are for eye comparison only), and detailed replicas of copyrighted public art or sculptures. A building you model yourself from public data and your own photos is fine; label guessed dimensions as estimates in `notes`.
 - **People and private places**: faces of real people, readable license plates, private homes identified by address, phone numbers and emails.
@@ -115,7 +115,8 @@ One JSON file per asset in `contributions/assets/<id>.json`, where `<id>` equals
   "kind": "prop",
   "name": "Bus stop bench, metal slats",
   "files": ["models/seoul-bus-stop-bench.glb"],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "your-github-id",
   "author": "your-github-id",
   "ownWork": true,
   "noBrands": true,
@@ -129,10 +130,10 @@ One JSON file per asset in `contributions/assets/<id>.json`, where `<id>` equals
 | `id` | yes | lowercase kebab-case, same as the file name |
 | `kind` | yes | `prop`, `landmark`, `zone` or `texture` |
 | `files` | yes | paths under `public/`, in the folder for that kind |
-| `license` | yes | `CC0-1.0`, `CC-BY-4.0` or `MIT` |
+| `license` | yes | `CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0` or `MIT` |
 | `author` | yes | your name or GitHub id, shown in credits |
 | `ownWork` or `sourceUrl` | one of them | `true` if you made it, otherwise the https URL of the exact CC0/CC BY item |
-| `attribution` | for CC BY | the credit line the license asks for |
+| `attribution` | for CC BY / CC BY-SA | the credit line the license asks for |
 | `noBrands` | yes | must be `true`: no logos, trademarks, trade dress or copied designs |
 | `origin` | landmark, zone | `[lon, lat]` of the model origin in WGS84 |
 | `name`, `notes`, `aiAssisted` | no | display name, sources and estimates, AI disclosure |
@@ -177,7 +178,7 @@ Assets load only when the player is near, and props share one draw call per kind
 - [ ] Meters, +Y up, base on y = 0, origin at the base center (or at `origin` for landmarks and zones)
 - [ ] Within budget, `npm run assets:check` passes
 - [ ] Few materials, shared atlas where possible, power of two textures
-- [ ] License is CC0-1.0, CC-BY-4.0 or MIT; source and attribution filled in
+- [ ] License is CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0 or MIT; source and attribution filled in
 - [ ] No logos, brand names, trade dress, copied models, traced map imagery, faces or plates
 - [ ] Day and night screenshots attached
 
@@ -234,8 +235,8 @@ https://yj-yu.github.io/koreaworld-rpg/contribute/ 에 모델(GLB, glTF, OBJ와 
 
 ## 라이선스와 금지 사항
 
-- 허용: 직접 만든 작업(`CC0-1.0`, `CC-BY-4.0`, `MIT` 중 선택, `"ownWork": true`), 또는 남의 CC0, CC BY 4.0 에셋(정확한 항목 주소를 `sourceUrl`에, CC BY는 `attribution`에 표기).
-- 불가: NC, ND, SA 라이선스, 개인용 무료, 상용 스토어 표준 라이선스, 게임 추출 에셋, 라이선스 불명.
+- 허용: 직접 만든 작업(`CC0-1.0`, `CC-BY-4.0`, `CC-BY-SA-4.0`, `MIT` 중 선택, `"ownWork": true`, `CC-BY-4.0`과 `CC-BY-SA-4.0`은 `attribution` 필수; KO-OP 자체 제작 3D 모델은 `CC-BY-SA-4.0`, 표기 `KO-OP (yj-yu/koreaworld-rpg)` 사용), 또는 남의 CC0, CC BY 4.0 에셋(정확한 항목 주소를 `sourceUrl`에, CC BY는 `attribution`에 표기).
+- 불가: NC, ND 라이선스, 개인용 무료, 상용 스토어 표준 라이선스, 게임 추출 에셋, 라이선스 불명.
 - 상표 금지: 로고, 상표, 간판 디자인, 체인점 색 배합과 외관, 자동차 엠블럼, 포장, 캐릭터. 상호는 공공 데이터의 평범한 글자로만 게임에 나옵니다.
 - 디자인 복제 금지: 남이 만든 실제 장소 3D 모델(구글 어스, 지도 서비스, 게임 추출), 카카오맵, 네이버 지도, 구글 스트리트뷰, S-Map 사진을 따라 그리거나 텍스처로 쓰기(눈 대조 참조만 허용), 저작권 있는 공공 조형물의 정밀 복제. 공공 데이터와 직접 찍은 사진으로 만든 건물은 괜찮고, 추정 치수는 `notes`에 추정이라고 적습니다.
 - 실존 인물 얼굴, 읽히는 번호판, 주소로 특정되는 개인 주택, 전화번호와 이메일 금지.

@@ -861,7 +861,7 @@ const ARCHETYPES = {
     origin: [129.0488, 35.1157],
     exR: 24,
     tcR: 26,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing major Korean coastal passenger ferry terminals with curved wave-wing coastal roof, two-story glazed departure concourse, elevated sea-facing boarding skybridge arm, coastal clock and harbor signal pylon, sheltered drop-off portico, quay bollards, and warm evening illumination (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing major Korean coastal passenger ferry terminals with curved wave-wing coastal roof, two-story glazed departure concourse, elevated sea-facing boarding skybridge arm, coastal clock and harbor signal pylon, sheltered drop-off portico, quay bollards, and warm evening illumination (est, approxFacade, approxDims).',
     build: buildFerryTerminal,
     makeBaseColl: (h) => [
       [-16.6, 12.6, -6.9, 5.7, +(Math.min(h, 12.4)).toFixed(2)],
@@ -877,7 +877,7 @@ const ARCHETYPES = {
     origin: [130.9082, 37.4827],
     exR: 20,
     tcR: 22,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean island ferry piers with pitched-roof waiting hall on a basalt and granite seawall plinth, wind-shelter canopy, sloped steel-truss gangway ramp descending to a floating pontoon dock with mooring bollards and fenders, and harbor entry beacon tower (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean island ferry piers with pitched-roof waiting hall on a basalt and granite seawall plinth, wind-shelter canopy, sloped steel-truss gangway ramp descending to a floating pontoon dock with mooring bollards and fenders, and harbor entry beacon tower (est, approxFacade, approxDims).',
     build: buildIslandPier,
     makeBaseColl: (h) => [
       [-13.6, 2.6, 1.7, 10.3, 8.45],
@@ -892,7 +892,7 @@ const ARCHETYPES = {
     origin: [128.4201, 34.8396],
     exR: 20,
     tcR: 22,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean coastal excursion ferry piers with curved timber-and-steel wave canopy ticket pavilion, wide waterfront timber observation deck, illuminated coastal boarding arch gate, shade pergola, life-ring rescue posts, and warm promenade bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal excursion ferry piers with curved timber-and-steel wave canopy ticket pavilion, wide waterfront timber observation deck, illuminated coastal boarding arch gate, shade pergola, life-ring rescue posts, and warm promenade bollards (est, approxFacade, approxDims).',
     build: buildExcursionPier,
     makeBaseColl: (h) => [
       [-12.8, 2.0, 1.5, 8.8, 7.60],
@@ -1251,7 +1251,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1279,7 +1279,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

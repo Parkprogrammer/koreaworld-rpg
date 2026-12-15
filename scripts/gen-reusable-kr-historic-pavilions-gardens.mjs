@@ -1360,7 +1360,7 @@ const ARCHETYPES = {
     ev: 580,
     emissiveNight: 1.25,
     treePrefix: '역사누각',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean historic riverside and valley cliffside pavilions (nugak) with stratified natural granite cliff outcrops, unequal-length timber stilt pillars (grangei-gijung), elevated pine maru veranda with carved railings, closed dark giwa paljak roof, celadon-ochre dancheong tie beams, proud 3D calligraphy signboard, warm hanging eaves lanterns, cascading Korean red pines, stone lanterns, benches, and deep cliff retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean historic riverside and valley cliffside pavilions (nugak) with stratified natural granite cliff outcrops, unequal-length timber stilt pillars (grangei-gijung), elevated pine maru veranda with carved railings, closed dark giwa paljak roof, celadon-ochre dancheong tie beams, proud 3D calligraphy signboard, warm hanging eaves lanterns, cascading Korean red pines, stone lanterns, benches, and deep cliff retaining skirt (est, approxFacade, approxDims).',
     build: buildCliffPavilion,
     makeBaseColl: (h) => [
       [-8.4, 8.4, -6.8, 4.8, +h.toFixed(2)],
@@ -1379,7 +1379,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.25,
     treePrefix: '해안정자',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean Gwandong Eight Views coastal and lakeside historic pavilions on a double-tiered dressed granite stylobate with north and south ceremonial stairs, bright vermilion 3x2-bay colonnade, open pine maru floor, carved railings, sweeping dark giwa paljak roof with celadon-ochre dancheong, hanging lanterns, granite coastal horizon parapet wall, inscribed stone poetry stele, wind-sculpted Korean red sea pines, stone lanterns, benches, and deep headland retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Gwandong Eight Views coastal and lakeside historic pavilions on a double-tiered dressed granite stylobate with north and south ceremonial stairs, bright vermilion 3x2-bay colonnade, open pine maru floor, carved railings, sweeping dark giwa paljak roof with celadon-ochre dancheong, hanging lanterns, granite coastal horizon parapet wall, inscribed stone poetry stele, wind-sculpted Korean red sea pines, stone lanterns, benches, and deep headland retaining skirt (est, approxFacade, approxDims).',
     build: buildSeasidePavilion,
     makeBaseColl: (h) => [
       [-7.0, 7.0, -6.0, 6.0, +h.toFixed(2)],
@@ -1398,7 +1398,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.22,
     treePrefix: '별서원림',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean Joseon byeolseo scholar retreat gardens with a square stone-rimmed lotus pond (bangji) and round central pine island (wondo) crossed by a granite slab bridge, elevated timber study pavilion (jeongja) with glowing hanji-lattice doors and closed dark giwa paljak roof, tiled mud-and-stone garden wall (damjang) with closed coping soffits, pink crape-myrtle blossom trees, dense bamboo groves, stone lanterns, benches, and deep garden retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Joseon byeolseo scholar retreat gardens with a square stone-rimmed lotus pond (bangji) and round central pine island (wondo) crossed by a granite slab bridge, elevated timber study pavilion (jeongja) with glowing hanji-lattice doors and closed dark giwa paljak roof, tiled mud-and-stone garden wall (damjang) with closed coping soffits, pink crape-myrtle blossom trees, dense bamboo groves, stone lanterns, benches, and deep garden retaining skirt (est, approxFacade, approxDims).',
     build: buildByeolseoGarden,
     makeBaseColl: (h) => [
       [-12.5, -2.5, -10.5, -2.5, +h.toFixed(2)],
@@ -1781,7 +1781,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1815,7 +1815,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

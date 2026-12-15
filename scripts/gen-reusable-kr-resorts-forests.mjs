@@ -974,7 +974,7 @@ const ARCHETYPES = {
     exR: 24,
     tcR: 26,
     treeClearPrefix: '리조트',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean mountain ski resort base lodges with asymmetrical pitched dark-zinc alpine roof, warm cedar eaves, double-height slope-facing glazed curtain wall, elevated snow terrace deck with ski racks, lower chairlift steel gantry with exposed bullwheel, lift tower with cables and night-skiing floodlights, and alpine conifers (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean mountain ski resort base lodges with asymmetrical pitched dark-zinc alpine roof, warm cedar eaves, double-height slope-facing glazed curtain wall, elevated snow terrace deck with ski racks, lower chairlift steel gantry with exposed bullwheel, lift tower with cables and night-skiing floodlights, and alpine conifers (est, approxFacade, approxDims).',
     build: buildSkiResortLodge,
     makeBaseColl: (h) => [
       [-17.4, 7.4, -2.1, 9.4, 12.60],
@@ -990,7 +990,7 @@ const ARCHETYPES = {
     exR: 20,
     tcR: 22,
     treeClearPrefix: '자연휴양림',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean natural recreation forests with two pitched-roof timber log cabins on raised stone foundations with verandas, central hexagonal pine-beam forest shelter pavilion, raised cedar boardwalk paths, wooden trailhead arch gate, granite benches, sculpted cypress and red pine trees, and warm evening cabin illumination (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean natural recreation forests with two pitched-roof timber log cabins on raised stone foundations with verandas, central hexagonal pine-beam forest shelter pavilion, raised cedar boardwalk paths, wooden trailhead arch gate, granite benches, sculpted cypress and red pine trees, and warm evening cabin illumination (est, approxFacade, approxDims).',
     build: buildForestRecreation,
     makeBaseColl: () => [
       [-14.2, -4.8, -7.5, 1.8, 7.10],
@@ -1006,7 +1006,7 @@ const ARCHETYPES = {
     exR: 20,
     tcR: 22,
     treeClearPrefix: '온천',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean hot spring parks with a traditional five-bay hanok spa hall featuring curved dark giwa paljak roof, crimson-walnut colonnade, dancheong eaves, and warm changhoji lattice glow, opening onto two unoccluded sunken granite outdoor footbath pools with teal-jade mineral water, flanking timber shade pergolas, stone lanterns, and Korean garden pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean hot spring parks with a traditional five-bay hanok spa hall featuring curved dark giwa paljak roof, crimson-walnut colonnade, dancheong eaves, and warm changhoji lattice glow, opening onto two unoccluded sunken granite outdoor footbath pools with teal-jade mineral water, flanking timber shade pergolas, stone lanterns, and Korean garden pines (est, approxFacade, approxDims).',
     build: buildHotSpringHanok,
     makeBaseColl: (h) => [
       [-13.6, 13.6, -10.8, -1.7, +h.toFixed(2)],
@@ -1364,7 +1364,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1392,7 +1392,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

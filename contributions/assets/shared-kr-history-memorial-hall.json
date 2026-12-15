@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-history-memorial-hall.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.3081,
     36.7597
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean historical and independence memorial halls featuring a deep granite forecourt skirt, monumental hall with towering eight-column granite colonnade portico and sweeping curved bronze-slate gabled roof, wide ceremonial granite forecourt with twin soaring granite monument obelisks, flanking low carved granite relief walls, clean unbranded architectural flagpole masts, grounded formal pines, and courtyard park lanterns (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean historical and independence memorial halls featuring a deep granite forecourt skirt, monumental hall with towering eight-column granite colonnade portico and sweeping curved bronze-slate gabled roof, wide ceremonial granite forecourt with twin soaring granite monument obelisks, flanking low carved granite relief walls, clean unbranded architectural flagpole masts, grounded formal pines, and courtyard park lanterns (est, approxFacade, approxDims)."
 }

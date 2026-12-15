@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Verifies the 3 reusable Korean traditional market archetype GLBs, their CC0-1.0 manifests,
+// Verifies the 3 reusable Korean traditional market archetype GLBs, their CC-BY-SA-4.0 manifests,
 // the 24-site declarative placement catalog, and (once integrated) registration in world-static and landmarks-meta.
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
@@ -54,7 +54,7 @@ const allowedGlbs = new Set(Object.values(SHARED_SPECS).map(s => s.glb));
 const glbStatsByPath = new Map();
 const glbSummary = [];
 
-// 1) Verify all 3 shared archetype GLBs and their CC0-1.0 contribution manifests.
+// 1) Verify all 3 shared archetype GLBs and their CC-BY-SA-4.0 contribution manifests.
 for (const [id, spec] of Object.entries(SHARED_SPECS)) {
   const manifestRel = `contributions/assets/${id}.json`;
   const manifest = readJsonClean(manifestRel);
@@ -66,7 +66,7 @@ for (const [id, spec] of Object.entries(SHARED_SPECS)) {
   );
   assert.deepEqual(mCheck.errors, [], `${id}: manifest errors: ${mCheck.errors.join('; ')}`);
   assert.deepEqual(mCheck.warnings, [], `${id}: manifest warnings: ${mCheck.warnings.join('; ')}`);
-  assert.equal(manifest.license, 'CC0-1.0', `${id}: license must be CC0-1.0`);
+  assert.equal(manifest.license, 'CC-BY-SA-4.0', `${id}: license must be CC-BY-SA-4.0`);
   assert.equal(manifest.kind, 'landmark', `${id}: kind must be landmark`);
   assert.equal(manifest.ownWork, true, `${id}: ownWork must be true`);
   assert.equal(manifest.noBrands, true, `${id}: noBrands must be true`);

@@ -1291,7 +1291,7 @@ const ARCHETYPES = {
     ev: 660,
     emissiveNight: 1.25,
     treePrefix: '읍성',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Joseon walled-town eupseong fortress gates with battered ashlar granite ramparts, central rainbow stone arch passage (hongyemun), two-tier hip-and-gable gatehouse pavilion (munnu) with dancheong beams and hanging lanterns, crenellated lime-plaster parapets (yeojang), flanking crescent barbican walls (ongseong), beacon brazier, stone lanterns, red pine and zelkova plaza trees, and deep -7.2 m hillside skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Joseon walled-town eupseong fortress gates with battered ashlar granite ramparts, central rainbow stone arch passage (hongyemun), two-tier hip-and-gable gatehouse pavilion (munnu) with dancheong beams and hanging lanterns, crenellated lime-plaster parapets (yeojang), flanking crescent barbican walls (ongseong), beacon brazier, stone lanterns, red pine and zelkova plaza trees, and deep -7.2 m hillside skirt (est, approxFacade, approxDims).',
     build: buildEupseongGate,
     makeBaseColl: () => [
       [-19.6, -3.4, -4.9, 3.9, 5.7],
@@ -1312,7 +1312,7 @@ const ARCHETYPES = {
     ev: 680,
     emissiveNight: 1.25,
     treePrefix: '산성',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean mountain ridge fortresses (sanseong) with steep cyclopean granite bastions and corner buttresses, heavy timber-lintel mountain pass gate (gwammun) with iron-studded double doors, single-tier hip-and-gable gatehouse pavilion, elevated east bastion commander watchtower (jangdae) with signal drum and battle pennant flagstaff, beacon brazier, rugged stone stairs, mountain red pines, and extra-deep -11.0 m mountain ridge skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean mountain ridge fortresses (sanseong) with steep cyclopean granite bastions and corner buttresses, heavy timber-lintel mountain pass gate (gwammun) with iron-studded double doors, single-tier hip-and-gable gatehouse pavilion, elevated east bastion commander watchtower (jangdae) with signal drum and battle pennant flagstaff, beacon brazier, rugged stone stairs, mountain red pines, and extra-deep -11.0 m mountain ridge skirt (est, approxFacade, approxDims).',
     build: buildMountainFortressGate,
     makeBaseColl: () => [
       [-18.8, -3.2, -5.0, 5.0, 7.0],
@@ -1331,7 +1331,7 @@ const ARCHETYPES = {
     ev: 660,
     emissiveNight: 1.25,
     treePrefix: '돈대',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Joseon coastal stone bastion forts (dondae), naval defense posts (jin), and summit stone altar platforms with battered sea-weathered granite walls, crenellated gun embrasures (pogwa), three coastal cannons on wooden carriages aimed seaward, elevated stone-podium command pavilion with paljak roof and hanging beacon lantern, towering battle pennant flagstaff, signal brazier, inner rampart stairs, coastal pines, and extra-deep -12.5 m summit/bluff skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Joseon coastal stone bastion forts (dondae), naval defense posts (jin), and summit stone altar platforms with battered sea-weathered granite walls, crenellated gun embrasures (pogwa), three coastal cannons on wooden carriages aimed seaward, elevated stone-podium command pavilion with paljak roof and hanging beacon lantern, towering battle pennant flagstaff, signal brazier, inner rampart stairs, coastal pines, and extra-deep -12.5 m summit/bluff skirt (est, approxFacade, approxDims).',
     build: buildCoastalDondae,
     makeBaseColl: () => [
       [-13.0, 13.0, -13.0, -9.5, 5.4],
@@ -1717,7 +1717,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build all 3 shared fortress GLB archetypes and write CC0-1.0 manifests.
+  // 1) Build all 3 shared fortress GLB archetypes and write CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1751,7 +1751,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

@@ -1320,7 +1320,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.18,
     treePrefix: '고원목장',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean highland ranch observatories with meadow plinth and deep -6.5 m fieldstone retaining skirt, steep-gabled cedar and fieldstone observatory lodge with cantilevered viewing balcony, tapered timber and stone ranch windmill tower with four angled wooden sail blades, white split-rail pasture fences, elevated timber overlook platform, trail signboard, anchored alpine conifers, benches, and warm path lanterns without commercial brands (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean highland ranch observatories with meadow plinth and deep -6.5 m fieldstone retaining skirt, steep-gabled cedar and fieldstone observatory lodge with cantilevered viewing balcony, tapered timber and stone ranch windmill tower with four angled wooden sail blades, white split-rail pasture fences, elevated timber overlook platform, trail signboard, anchored alpine conifers, benches, and warm path lanterns without commercial brands (est, approxFacade, approxDims).',
     build: buildHighlandRanch,
     makeBaseColl: (h) => [
       [-15.0, -4.0, -8.5, 2.5, 11.0],
@@ -1339,7 +1339,7 @@ const ARCHETYPES = {
     ev: 560,
     emissiveNight: 1.18,
     treePrefix: '녹차다원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean terraced green tea and herb gardens with contour-stepped earth terraces and deep -6.5 m stone skirt, sculpted evergreen tea hedge rows, ascending central granite and timber garden stairway, elevated octagonal Korean timber viewing pavilion with thick closed-soffit curved giwa roof and warm under-eave lantern lighting, west cedar tea-house rest shelter with pitched giwa roof, anchored camellia and pine trees, benches, and stone step-guide lanterns without commercial brands (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean terraced green tea and herb gardens with contour-stepped earth terraces and deep -6.5 m stone skirt, sculpted evergreen tea hedge rows, ascending central granite and timber garden stairway, elevated octagonal Korean timber viewing pavilion with thick closed-soffit curved giwa roof and warm under-eave lantern lighting, west cedar tea-house rest shelter with pitched giwa roof, anchored camellia and pine trees, benches, and stone step-guide lanterns without commercial brands (est, approxFacade, approxDims).',
     build: buildTeaTerracePavilion,
     makeBaseColl: (h) => [
       [-14.5, -4.5, -8.5, 1.5, 8.5],
@@ -1358,7 +1358,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.25,
     treePrefix: '농촌공원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean rural eco theme parks with granite and meadow plaza plinth and deep -6.0 m retaining skirt, faceted arched steel-and-glass botanical greenhouse pavilion with structural ribs and illuminated ridge monitor, warm cedar and stone rural visitor center with sloped clerestory roof, shaded cedar breezeway pergola, cantilevered timber scenic viewing deck, octagonal granite flower-planter rings with seasonal blooms, anchored metasequoia and zelkova trees, benches, and garden bollards without commercial brands (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean rural eco theme parks with granite and meadow plaza plinth and deep -6.0 m retaining skirt, faceted arched steel-and-glass botanical greenhouse pavilion with structural ribs and illuminated ridge monitor, warm cedar and stone rural visitor center with sloped clerestory roof, shaded cedar breezeway pergola, cantilevered timber scenic viewing deck, octagonal granite flower-planter rings with seasonal blooms, anchored metasequoia and zelkova trees, benches, and garden bollards without commercial brands (est, approxFacade, approxDims).',
     build: buildRuralEcoPark,
     makeBaseColl: (h) => [
       [-16.5, 5.5, -9.5, 2.5, +h.toFixed(2)],
@@ -1736,7 +1736,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1764,7 +1764,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

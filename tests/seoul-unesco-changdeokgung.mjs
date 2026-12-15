@@ -324,7 +324,7 @@ for (const spec of SPECS) {
   if (spec.manifest) {
     assert.equal(fs.existsSync(spec.manifest), true, `${spec.manifest}: missing manifest`);
     const doc = JSON.parse(fs.readFileSync(spec.manifest, 'utf8'));
-    assert.equal(doc.license, 'CC0-1.0', `${spec.id}: manifest license must be CC0-1.0`);
+    assert.equal(doc.license, 'CC-BY-SA-4.0', `${spec.id}: manifest license must be CC-BY-SA-4.0`);
     assert.deepEqual(doc.origin, spec.expectedOrigin, `${spec.id}: manifest origin [lon, lat] mismatch`);
     const manRes = checkManifestDoc(
       doc,

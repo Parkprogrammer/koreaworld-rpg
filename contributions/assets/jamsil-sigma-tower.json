@@ -2,12 +2,18 @@
   "id": "jamsil-sigma-tower",
   "kind": "landmark",
   "name": "Jamsil Sigma Tower (잠실시그마타워)",
-  "files": ["models/heroes/jamsil-sigma-tower.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/jamsil-sigma-tower.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [127.102569, 37.514640],
+  "origin": [
+    127.102569,
+    37.51464
+  ],
   "notes": "Procedural exterior facade overlay for Jamsil Sigma Tower (289 Olympic-ro, Songpa-gu, Seoul, across from Jamsil Station Exit 9 and Lotte World Tower) matched to the exact OSM/V-World chunk footprint (public/chunks/c_21_11.bin, 116.2 m, 30 floors). Silver-grey stone vertical pilasters, deep teal-blue curtain-wall glass, mid-tower mechanical louver band, open ground-floor retail arcade with corner piers to y=0, warm night office glow, and illuminated crown screen. Floor divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims). Generated via scripts/gen-jamsil-station.mjs in meters, +Y up, 2 draw calls, zero embedded textures."
 }

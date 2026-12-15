@@ -1,4 +1,4 @@
-// Procedural GLB + CC0-1.0 manifest + batch generator for Wave G Batch G2:
+// Procedural GLB + CC-BY-SA-4.0 manifest + batch generator for Wave G Batch G2:
 // Gaya Tumuli UNESCO World Heritage Parks (5 sites, completes 7/7 Gaya Tumuli UNESCO):
 // 1. gimhae-daeseongdong-tumuli (Gimhae Daeseong-dong Tumuli Park)
 // 2. hapcheon-okjeon-tumuli (Hapcheon Okjeon Tumuli Park)
@@ -1673,7 +1673,8 @@ async function main() {
       kind: 'landmark',
       name: `${s.enName} (${s.name})`,
       files: [`models/heroes/${s.id}.glb`],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,
