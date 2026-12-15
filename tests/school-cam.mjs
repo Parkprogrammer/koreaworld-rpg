@@ -1,7 +1,7 @@
 // 어린이보호구역 단속 카메라(traffic-ext/school-cam.js): 30 + 11 km/h 넘으면 한 번, 과태료(도로교통법 시행령 별표 6), 카메라 몫 0.68(추정)
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { SCAM, SCAM_MSG, camOn, fineFor, edgeHere, createSchoolCam } from '../public/traffic-ext/school-cam.js';
+import { SCAM, SCAM_EXEMPT, SCAM_MSG, camOn, fineFor, edgeHere, createSchoolCam } from '../public/traffic-ext/school-cam.js';
 assert.equal(fineFor(40, 10), 0, '허용 폭 안'); assert.equal(fineFor(42, 10), 70000); assert.equal(fineFor(50, 10), 70000);
 assert.equal(fineFor(51, 10), 100000); assert.equal(fineFor(71, 10), 130000); assert.equal(fineFor(91, 10), 160000);
 assert.equal(fineFor(45, 21), 40000, '밤은 일반 도로'); assert.equal(fineFor(95, 3), 130000); assert.equal(fineFor(45, 8), 70000); assert.equal(fineFor(45, 20), 40000);
@@ -22,6 +22,8 @@ C = run(55 / 3.6, 8); assert.equal(C.stats.shots, 1, '55 km/h 한 번만'); asse
 await new Promise(r => setTimeout(r, 10)); assert.equal(won, 0); assert.match(toasts.at(-1), /시속 55 km\(제한 30\), 과태료 100,000원/);
 C = run(55 / 3.6, 4, 10); await new Promise(r => setTimeout(r, 10)); assert.ok(toasts.at(-1).endsWith(SCAM_MSG.short), '지갑 모자람');
 C = run(50 / 3.6, 4, 23); await new Promise(r => setTimeout(r, 10)); assert.match(toasts.at(-1), /밤이라 일반 도로 과태료 40,000원/);
+// 긴급차는 없음
+globalThis.__game.st = { car: { vid: 'ambulance' } }; C = run(60 / 3.6, 4); assert.equal(C.stats.shots, 0, '구급차'); globalThis.__game.st = null; assert.ok(SCAM_EXEMPT.has('firetruck'));
 // 보호구역 아니거나 걸어가면 없음
 E = [Object.assign(mk(false, E[0].pts[0]))]; C = run(60 / 3.6, 4); assert.equal(C.stats.shots, 0);
 // 순간이동은 아님
