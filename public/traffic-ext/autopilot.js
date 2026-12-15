@@ -12,6 +12,7 @@
 //  6) 제어: pure pursuit 조향(곡률을 이 게임 차량 모델의 조향각으로 바꿈), 가속도 요구를 가속,제동 페달로 바꾸고 저크를 제한한다.
 // 수치(편안한 가속 1.6 m/s², 감속 2.2 m/s², 횡가속 2.4 m/s², 차간 시간 1.3초)는 도심 운전 연구에서 흔한 범위로 고른 추정값이다.
 import { dayType } from '../lib/shop-hours.js';
+import { wetSpeed, bridgeSpeed } from './regional.js';
 
 // 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
 // 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
@@ -600,8 +601,9 @@ export function createAutopilot(X) {
     const far = p[2] > 100;
     if (p[2] > 900) { AP.t += dt; if (AP.t > 3) set(true, ...(AP.dest || [])); } else AP.t = far ? AP.t + 1e-9 : 0;
     const spd = AP.v, len = sp.length || 4.6, hl = len * 0.5;
-    const wm = globalThis.__game?.weather?.mode, wf = wm === 'rain' ? 0.88 : wm === 'snow' ? 0.7 : 1;
-    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * wf;
+    // 날씨 감속은 다른 차와 같은 법정 값(regional.js wetSpeed: 비, 눈 20/100, 결빙, 짙은 안개, 눈 20 mm 50/100; 다리는 bridgeSpeed로 먼저 얼음)
+    const wx = globalThis.__game?.weather, wL = wx?.climRoad || (wx?.liveOn ? wx.liveData : null), wf = wetSpeed(wx?.mode, wL, !!wx?.foggy), bf = bridgeSpeed(wx?.mode, wL, !!wx?.foggy);
+    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : wf);
     // --- 차로 계획
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
