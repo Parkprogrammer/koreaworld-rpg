@@ -75,3 +75,9 @@ assert.deepEqual(pickAlerts(W({}, { tempC: -13 }), 8, ['coldX']), []);
 assert.deepEqual(pickAlerts(W({}, { rhLive: 45 }), 12), []);
 { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_coldX] && en[T.al_dry]); }
 console.log('safety-alerts coldX dry ok');
+// 짙은 안개(실황 가시거리 200 m 미만): 0~11시
+assert.deepEqual(pickAlerts(W({}, { visM: 150 }), 7), ['fog']);
+assert.deepEqual(pickAlerts(W({}, { visM: 800 }), 7), []);
+assert.deepEqual(pickAlerts(W({}, { visM: 150 }), 14), [], '오후');
+{ const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_fog]); }
+console.log('safety-alerts fog ok');
