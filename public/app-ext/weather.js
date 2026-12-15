@@ -446,7 +446,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     const tmr = ctrl ? setTimeout(() => ctrl.abort(), 3200) : null;
     try {
       // 미세먼지도 같은 자리에서 (실패해도 날씨는 그대로)
-      const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5,ozone`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
+      const aq = fetchFn(`https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${la}&longitude=${lo}&current=pm10,pm2_5,ozone&hourly=pm2_5&forecast_days=2&timezone=Asia%2FSeoul`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
       /* 바다 수온(℃), 유의 파고(m): 바다 격자가 없는 내륙은 null (Open-Meteo Marine, 실패해도 그대로) */ const sea = fetchFn(`https://marine-api.open-meteo.com/v1/marine?latitude=${la}&longitude=${lo}&current=sea_surface_temperature,wave_height`, ctrl ? { signal: ctrl.signal } : undefined).then(r => (r?.ok ? r.json() : null)).catch(() => null);
       const res = await fetchFn(`https://api.open-meteo.com/v1/forecast?latitude=${la}&longitude=${lo}&current=temperature_2m,relative_humidity_2m,rain,snowfall,weather_code,wind_speed_10m,wind_direction_10m,visibility,snow_depth,cloud_cover,apparent_temperature,precipitation&hourly=rain&past_hours=3&forecast_hours=1&wind_speed_unit=ms`, ctrl ? { signal: ctrl.signal } : undefined);
       if (!res?.ok) throw 0;
@@ -467,7 +467,8 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
       liveData.precipMm = typeof cur.precipitation === 'number' ? cur.precipitation : null; liveData.snowCm = typeof cur.snowfall === 'number' ? cur.snowfall : null;
       liveData.updatedAt = Date.now();
       const c = liveData.weatherCode;
-      const air = (await aq)?.current, num = v => (typeof v === 'number' ? v : null);
+      const aqj = await aq, air = aqj?.current, num = v => (typeof v === 'number' ? v : null);
+      { /* 미세먼지 비상저감조치용: 오늘 0~16시 평균, 내일 하루 평균 초미세먼지 (시간별 예보, 시각은 한국 시간, 값이 모자라면 null) */ const H = aqj?.hourly, d0 = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10), d1 = new Date(Date.now() + 33 * 36e5).toISOString().slice(0, 10), mean = (f, min) => { const v = []; if (Array.isArray(H?.time) && Array.isArray(H.pm2_5)) H.time.forEach((t, i) => { if (f(String(t)) && typeof H.pm2_5[i] === 'number') v.push(H.pm2_5[i]); }); return v.length >= min ? v.reduce((x, y) => x + y, 0) / v.length : null; }; liveData.pm25Am = mean(t => t.startsWith(d0) && +t.slice(11, 13) < 16, 12); liveData.pm25Tmr = mean(t => t.startsWith(d1), 18); }
       liveData.pm25 = num(air?.pm2_5); liveData.pm10 = num(air?.pm10); liveData.o3 = num(air?.ozone); /* 오존 ㎍/㎥ (안전안내문자 오존주의보) */ const sc = (await sea)?.current; liveData.sst = num(sc?.sea_surface_temperature); liveData.waveM = num(sc?.wave_height);
       const want = liveMode(cur, c, liveData.windSpeedMs, liveData);
       if (autoMode === null || mode === autoMode) {

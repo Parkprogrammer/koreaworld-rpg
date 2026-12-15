@@ -13,7 +13,7 @@ assert.ok(pollenLevel(4, 16, 6).g >= 1 && pollenLevel(4, 16, 6).g < 3, 'April mi
 assert.ok(pollenLevel(5, 25, 2).g > pollenLevel(5, 25, 7).g, 'strong wind lower than 2 m/s');
 assert.equal(Object.keys(POLLEN_MONTH).length, 7);
 const ph = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), J = JSON.parse(fs.readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8'));
-assert.match(ph, /\+ o3Row\(a\.ozone\) \+ pollenRow\(\)\)/); assert.match(ph, /W\.liveData\.pm25, \[15, 35, 75\]\)\) \+ pollenRow\(\)\)/);
+assert.match(ph, /\+ o3Row\(a\.ozone\) \+ pollenRow\(\)[ )]/); assert.match(ph, /W\.liveData\.pm25, \[15, 35, 75\]\)\) \+ pollenRow\(\)\)/);
 assert.equal(J.polL.length, 4); assert.ok(J.t.pollen && J.t.pollenTree && J.t.pollenWeed);
 const ns = fs.readFileSync(new URL('../public/news/news.js', import.meta.url), 'utf8'), ET = JSON.parse(fs.readFileSync(new URL('../public/data/news/events.json', import.meta.url), 'utf8')).t, en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
 assert.match(ns, /if \(!k && T\.wxPollen && \(live \|\| W\?\.climOn\) && h >= 10 && h < 17 && pollenLevel\(K\.m, L\?\.tempC, L\?\.windSpeedMs/, 'news: very high pollen notice');

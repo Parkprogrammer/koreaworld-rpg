@@ -5,6 +5,7 @@
 //  icy 길이 젖었거나 눈이 쌓였는데 실황 기온 0도 이하(weather.icy, 도로 살얼음): 출근 시간 5~10시,
 //  ozone 오존 236 ㎍/㎥ 이상(오존주의보 1시간 0.12 ppm을 25도 기준으로 바꾼 값, 오후 11~18시),
 //  rain 시간당 비 20 mm 이상(호우주의보 3시간 60 mm를 한 시간 몫으로, 추정), wind 풍속 14 m/s 이상(강풍주의보 육상 기준)
+//  dustPlan 내일 미세먼지 비상저감조치(환경부 발령 요건: 내일 초미세먼지 하루 평균 75 초과 예보, 또는 내일 50 초과 예보에 오늘 0~16시 평균 50 초과나 오늘 주의보 수준): 전날 17~21시
 //  sea 바다 유의 파고 3 m 넘음(풍랑주의보 기준, Open-Meteo Marine 격자 값, 내륙은 값 없음): 해안가, 방파제
 export const ALERTS = [
   ['heatX', W => W.feelsC >= 35, [10, 18]],
@@ -18,6 +19,7 @@ export const ALERTS = [
   ['rain', W => W.liveData?.precipMm >= 20, [0, 24]],
   ['wind', W => W.liveData?.windSpeedMs >= 14, [0, 24]],
   ['sea', W => W.liveData?.waveM > 3, [0, 24]],
+  ['dustPlan', W => W.liveData?.pm25Tmr > 75 || (W.liveData?.pm25Tmr > 50 && (W.liveData?.pm25Am > 50 || W.liveData?.pm25 >= 75)), [17, 21]],
 ];
 // 지금 보낼 문자 종류 (sent: 오늘 이미 보낸 종류들). 폭염경보를 보냈으면 주의보는 안 보냄
 export function pickAlerts(W, h, sent = []) {

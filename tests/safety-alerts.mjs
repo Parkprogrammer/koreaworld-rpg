@@ -38,11 +38,11 @@ assert.deepEqual(pickAlerts(W({}, { o3: 250 }), 15), ['ozone']);
 assert.deepEqual(pickAlerts(W({}, { o3: 200 }), 15), []);
 assert.deepEqual(pickAlerts(W({}, { o3: 250 }), 9), [], '오전');
 { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_ozone]); }
-assert.match(fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'), /current=pm10,pm2_5,ozone`[^]*liveData\.o3 = num\(air\?\.ozone\)/);
+assert.match(fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'), /current=pm10,pm2_5,ozone[&`][^]*liveData\.o3 = num\(air\?\.ozone\)/);
 console.log('safety-alerts ozone ok');
 // 휴대폰 날씨 앱 대기질 카드의 오존 줄: 환경부 등급 경계 0.030, 0.090, 0.150 ppm (x 1,963 ㎍/㎥)
 { const ph2 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8');
-  assert.match(ph2, /current=pm10,pm2_5,ozone`/); assert.match(ph2, /\[59, 177, 295\]\.findIndex/); assert.match(ph2, /o3Row\(a\.ozone\)/);
+  assert.match(ph2, /current=pm10,pm2_5,ozone[&`]/); assert.match(ph2, /\[59, 177, 295\]\.findIndex/); assert.match(ph2, /o3Row\(a\.ozone\)/);
   for (const [ppm, ug] of [[.03, 59], [.09, 177], [.15, 295]]) assert.ok(Math.abs(ppm * 1963 - ug) < 1, ppm);
   assert.ok(T.o3); console.log('safety-alerts phone ozone ok'); }
 // 도로 살얼음(weather.icy: 젖거나 눈 쌓인 길 + 실황 0도 이하): 아침 5~10시
@@ -58,3 +58,13 @@ console.log('safety-alerts icy ok');
 { const W = { liveOn: true, liveData: { waveM: 3.4, windSpeedMs: 6 } }; assert.deepEqual(pickAlerts(W, 10), ['sea']); assert.deepEqual(pickAlerts({ liveOn: true, liveData: { waveM: 2 } }, 10), []);
   const { gale } = await import('../public/traffic-ext/ferries.js'); assert.equal(gale(W), true); assert.equal(gale({ liveOn: true, liveData: { waveM: 1, windSpeedMs: 6 } }), false);
   const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_sea]); console.log('sea alert OK'); }
+// 미세먼지 비상저감조치(전날 17~21시): 내일 75 초과 예보, 또는 내일 50 초과에 오늘 0~16시 평균 50 초과
+assert.deepEqual(pickAlerts(W({}, { pm25Tmr: 80 }), 18), ['dustPlan']);
+assert.deepEqual(pickAlerts(W({}, { pm25Tmr: 60, pm25Am: 55 }), 18), ['dustPlan']);
+assert.deepEqual(pickAlerts(W({}, { pm25Tmr: 60, pm25Am: 40 }), 18), [], '오늘 낮이 괜찮으면 없음');
+assert.deepEqual(pickAlerts(W({}, { pm25Tmr: 80 }), 12), [], '오후 5시 전');
+assert.deepEqual(pickAlerts(W({}, { pm25Tmr: null }), 18), []);
+{ const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_dustPlan]); }
+// weather.js가 시간별 예보에서 오늘 0~16시, 내일 평균을 만든다
+{ const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'); assert.match(wx, /hourly=pm2_5&forecast_days=2&timezone=Asia%2FSeoul/); assert.match(wx, /liveData\.pm25Tmr = mean\(/); assert.match(wx, /liveData\.pm25Am = mean\(/); }
+console.log('safety-alerts dustPlan ok');
