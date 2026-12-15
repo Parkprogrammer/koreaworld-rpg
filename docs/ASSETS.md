@@ -138,6 +138,21 @@ The same command without `--write` checks them.
 | [Yeongdeungpo / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [West wing](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [entrance](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). A two-passage frontage on the OSM and V-World station deck. The eastern elevation and 38 m roof are estimates. 선로 위 역사에 통로 두 곳을 남겼습니다. 서쪽 외관과 출입구는 사진을 참고했고 동쪽과 지붕 높이 38m는 추정했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
 
+[Railway materials](../public/props-ext/railways.js) use the 33 elevated buildings in
+`public/rail/s_*.json`, including separate wings and links. The window bands, stone
+panels and pier finishes are estimates based on views of
+[Gaebong](https://commons.wikimedia.org/wiki/File:개봉역.jpg),
+[Mangu](https://commons.wikimedia.org/wiki/File:Mangu_Station_Out.jpg) and
+[Changdong](https://commons.wikimedia.org/wiki/File:Seoul-metro-412-Chang-dong-station-entrance-1-20181126-121212.jpg).
+The two passages at [Yeongdeungpo](https://commons.wikimedia.org/wiki/File:Ydpsta04.jpg)
+have beams and paired strip lights modeled in Blender. Their layout is estimated.
+Window lights follow game time and do not measure occupancy.
+
+선상역사 재질은 별동과 연결 통로를 포함한 건물 33개에 적용됩니다.
+개봉역, 망우역, 창동역 사진을 참고해 창과 석재 띠, 기둥 마감을 추정했습니다.
+영등포역 두 통로의 보와 두 줄 조명도 배치를 추정해 블렌더로 만들었습니다.
+창의 불빛은 게임 속 시간대에 따라 달라지며 실제 재실 인원을 나타내지 않습니다.
+
 `scripts/gwanghwamun/gen_streets.py` generates four plaza models under `public/models/heroes/`.
 
 `seoul-station-street.glb`, `ddp-street.glb`, `coex-street.glb`, `lotte-mall-street.glb`
