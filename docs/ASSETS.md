@@ -131,7 +131,7 @@ The same command without `--write` checks them.
 |---|---|
 | [63 Building / 63빌딩](../scripts/blender/sky_63.md) | Roof 249.6 m, mast 274 m. Gold reflections are approximate. 지붕과 안테나 높이를 구분하고 금빛 반사를 추정했습니다. |
 | [Tower Palace G / 타워팰리스 G동](../scripts/blender/sky_dogok.py) | [CTBUH](https://www.skyscrapercenter.com/building/tower-palace-three-tower-g/733). Retains the 264 m game model and symmetric setbacks. 기존 264m와 대칭 단차를 유지해 실물의 비대칭 상부와 차이가 있습니다. |
-| [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. 세 동의 출입구 방향을 추정했습니다. |
+| [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. The [department store](https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000) to the southeast has seven above-ground levels. Its 35 m roof height is estimated at 5 m per level. 주거동 입구 방향은 추정입니다. 남동쪽 백화점은 공식 층별 안내의 지상 7개 층에 층당 5m를 적용해 높이를 추정했습니다. |
 | [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
 | [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
