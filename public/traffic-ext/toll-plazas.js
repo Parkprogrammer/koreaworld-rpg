@@ -6,6 +6,10 @@ import { lunarPhase } from '../lib/kr-holidays.js';
 // 설, 추석 연휴(kr-holidays lunarPhase 1, 2: 연휴 사흘과 대체공휴일)에 나가면 통행료 면제(유료도로법 시행령, 해마다 명절 연휴 면제). 요일 고정 점검에선 아님
 export const tollFree = (t = Date.now()) => lunarPhase(t) > 0;
 export const TOLL = { base: 900, perKm: 44.3, detour: 1.2, minM: 500, ttl: 3 * 3600e3, msg: { in: '🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요', out: '🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원', short: ' (지갑이 모자라 미납, 나중에 고지서)', free: '🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제' } };
+// 감면(유료도로법 시행령): 경차 50 %, 전기, 수소차는 2026년 30 %, 2027년 20 %(2024-12 3년 연장, 해마다 10 %p 줄임), 긴급차는 면제.
+//   차 id는 app-ext/fleet.js가 __game.st.car.vid에 적음. 차종 구분은 fleet 차 목록 기준(추정: 콘셉트 차도 전기차로 봄)
+export const TOLL_EV = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s']), TOLL_EV_Y = { 2026: .3, 2027: .2 }, TOLL_FREE_V = new Set(['ambulance', 'firetruck', 'police_ev']);
+export const tollDisc = (id, t = Date.now()) => TOLL_FREE_V.has(id) ? 1 : id === 'kcar_box' ? .5 : TOLL_EV.has(id) ? TOLL_EV_Y[new Date(t + 9 * 36e5).getUTCFullYear()] ?? 0 : 0;
 export const tollFee = m => Math.round((TOLL.base + TOLL.perKm * m * TOLL.detour / 1000) / 100) * 100;
 // 요금소 t의 길 방향 거리(부호), 가로 위치
 const tollUV = (t, x, z) => { const dx = x - t.x, dz = z - t.z; return [dx * t.sin + dz * t.cos, -dx * t.cos + dz * t.sin]; };
@@ -82,8 +86,8 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
     const G=globalThis.__game, now=Date.now(), tr=m=>globalThis.__i18n?.tr?.(m)??m, nm=t.name||'';
     tollStats.crossed++;
     if (!entry || now-entry.t>TOLL.ttl || Math.hypot(t.x-entry.x,t.z-entry.z)<TOLL.minM) { entry={x:t.x,z:t.z,t:now}; G?.toast?.(tr(TOLL.msg.in).replace('{n}',nm)); return; }
-    const m=Math.hypot(t.x-entry.x,t.z-entry.z), w=tollFee(m); entry=null;
-    if (tollFree(now)) { tollStats.free=(tollStats.free||0)+1; G?.toast?.(tr(TOLL.msg.free).replace('{n}',nm).replace('{km}',Math.round(m*TOLL.detour/1000))); return; }
+    const m=Math.hypot(t.x-entry.x,t.z-entry.z), w=Math.round(tollFee(m)*(1-tollDisc(G?.st?.car?.vid,now))/100)*100; entry=null;
+    if (tollFree(now) || w <= 0) { tollStats.free=(tollStats.free||0)+1; G?.toast?.(tr(TOLL.msg.free).replace('{n}',nm).replace('{km}',Math.round(m*TOLL.detour/1000))); return; }
     tollStats.paid++; tollStats.won+=w;
     const msg=tr(TOLL.msg.out).replace('{n}',nm).replace('{km}',Math.round(m*TOLL.detour/1000)).replace('{w}',w.toLocaleString());
     Promise.resolve().then(()=>G?.ensureQuests?.()).then(q=>{const ok=q?.addWon&&(q.stats?.().won??0)>=w&&q.addWon(-w)!==false;G?.toast?.(msg+(q?.addWon&&!ok?tr(TOLL.msg.short):''));},()=>G?.toast?.(msg));

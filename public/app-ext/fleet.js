@@ -18,8 +18,11 @@ export const FUEL_MSG = { low: '⛽ 연료 경고등이 켜졌어요. 남은 연
 // 추위: 영하 6.7도(20 F)에서 시내 연비가 25도(77 F)보다 약 15 % 낮다(미국 에너지부 fueleconomy.gov 추운 날씨 연비). 그 사이는 곧게, 더 추우면 그대로(추정)
 export const FUEL_COLD = { t: [25, -6.7], drop: .15 };
 export const coldK = T => { if (!Number.isFinite(T)) return 1; const [a, b] = FUEL_COLD.t, c = Math.max(0, Math.min(1, (a - T) / (a - b))); return 1 / (1 - FUEL_COLD.drop * c); };
-/** 달린 거리 m만큼 쓴 연료(L), T는 기온(도, 없으면 추위 없음) */
-export const fuelUse = (m, T) => Math.abs(m) / 1000 / FUEL.kmL * coldK(T);
+// 차마다: 전기차(배터리, 충전은 단순화로 뺌)와 긴급차(공무)는 연료 없음, 연비는 차종 어림(추정: 125cc 스쿠터 40, 1톤 경유 탑차 9, 경차 13 km/L). 연료통은 차 하나로 같이 씀(단순화)
+export const NO_FUEL = new Set(['police_ev', 'roadster', 'roadster_open', 'shuttle', 'suv_ev', 'pickup_ev', 'cab_2s', 'ambulance', 'firetruck']);
+export const KML = { scooter_125: 40, truck_1t: 9, kcar_box: 13 };
+/** 달린 거리 m만큼 쓴 연료(L), T는 기온(도, 없으면 추위 없음), id는 차 */
+export const fuelUse = (m, T, id) => Math.abs(m) / 1000 / (KML[id] ?? FUEL.kmL) * coldK(T);
 const fuelLoad = () => { try { const v = +globalThis.localStorage?.getItem(FUEL.key); return Number.isFinite(v) && v >= 0 && globalThis.localStorage.getItem(FUEL.key) !== null ? Math.min(FUEL.tank, v) : FUEL.tank; } catch { return FUEL.tank; } };
 export default function make(__lib) {
 const { THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, disposeObject3D, getSh, axes, fmt } = __lib;
@@ -159,7 +162,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     }
     const weak = (c.hp ?? 100) < 30 ? .62 : 1, ai = c.ai, gk = ai ? 1 : roadGrip();
     if (gk < .5 && c._gw !== gk && abs(c.speed) > 3) { c._gw = gk; onToast?.(GRIP_MSG[gk <= GRIP.ice ? 'ice' : 'snow']); }
-    const fuelOn = !c.raceMode && !c.raceLock; if (fuelOn) { c.tank ??= FUEL.tank; if (!Number.isFinite(c.fuel)) c.fuel = fuelLoad(); }
+    c.vid = currentId; const fuelOn = !c.raceMode && !c.raceLock && !NO_FUEL.has(currentId); if (fuelOn) { c.tank ??= FUEL.tank; if (!Number.isFinite(c.fuel)) c.fuel = fuelLoad(); }
     // 자동 주행(traffic autopilot): 조향,가속,제동을 아날로그 값으로 넣는다. 방향키를 누르면 즉시 수동으로 돌아간다.
     if (ai) { if (acc || brk || side || hand) { c.ai = null; c.onTakeover?.(); } else { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; } }
     if (!c.wrecked && (hand || brk && !touch?.reverse && c.speed >= 0)) fleetBrake.value = 1;
@@ -190,7 +193,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
     c.yaw += manual ? yawRate * dt : c.steer * c.speed / max(3, spec.length * .85) / (1 + spd / 30) * (dr ? 1.52 : hand ? 1.35 : 1) * dt;
     const my = c.yaw - c.drift * .58, mx = -sin(my), mz = -cos(my), ox = c.pos.x, oz = c.pos.z;
     c.pos.x += mx * c.speed * dt; c.pos.z += mz * c.speed * dt;
-    if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * FUEL.kmL / coldK(globalThis.__game?.weather?.liveData?.tempC)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
+    if (fuelOn && c.speed) { const f0 = c.fuel; c.fuel = max(0, f0 - fuelUse(c.speed * dt, globalThis.__game?.weather?.liveData?.tempC, currentId)); if (f0 > c.tank * FUEL.warn && c.fuel <= c.tank * FUEL.warn) onToast?.((globalThis.__i18n?.tr?.(FUEL_MSG.low) ?? FUEL_MSG.low).replace('{km}', Math.round(c.fuel * (KML[currentId] ?? FUEL.kmL) / coldK(globalThis.__game?.weather?.liveData?.tempC)))); if (f0 > 0 && c.fuel <= 0) onToast?.(FUEL_MSG.empty);
       if ((c._fs = (c._fs || 0) + dt) > 5) { c._fs = 0; try { globalThis.localStorage?.setItem(FUEL.key, c.fuel.toFixed(2)); } catch {} } }
     const hit = coll.push(c.pos, clamp(spec.width * .88, 1.1, 2.6), c.pos.y + .6);
     if (hit) { const dot = fx * hit.nx + fz * hit.nz; if (dot < -.3 && spd > 3) onToast?.(FT[6]); damage.hit(spd * max(.25, -dot), -hit.nx, -hit.nz); c.speed *= dot < -.3 ? -.25 : .9; c.drift *= .3; }

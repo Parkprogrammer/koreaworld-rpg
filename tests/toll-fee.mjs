@@ -1,7 +1,7 @@
 // 플레이어 차 통행료(traffic-ext/toll-plazas.js): 요금소 두 곳을 지나면 900 + 44.3원/km(곧은 거리 x 1.2), 100원 단위
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOLL, tollFee, tollFree, tollCrossed, createTollPlazas } from '../public/traffic-ext/toll-plazas.js';
+import { TOLL, tollFee, tollFree, tollDisc, tollCrossed, createTollPlazas } from '../public/traffic-ext/toll-plazas.js';
 assert.equal(tollFee(0), 900); assert.equal(tollFee(100000 / 1.2), 5300, '100 km 5,330 -> 5,300'); assert.equal(tollFee(400000 / 1.2), 18600, '400 km 18,620 -> 18,600');
 // 요금소: 길이 +z 방향(angle 0: sin 0, cos 1), 가로 -10..10
 const t = { x: 0, z: 0, lo: -10, hi: 10, sin: 0, cos: 1 };
@@ -26,4 +26,11 @@ assert.ok(!tollFree(Date.parse('2026-09-27T03:00Z')) && !tollFree(Date.parse('20
 { const R = Date.now; Date.now = () => Date.parse('2026-09-25T03:00Z'); globalThis.__game.st.mode = 'drive'; won = 5000;
   drive(-300, 300); drive(49700, 50300); await new Promise(r => setTimeout(r, 10)); Date.now = R;
   assert.equal(won, 5000); assert.equal(T.tollStats.free, 1); assert.match(toasts.at(-1), /명절 연휴라 통행료 면제/); }
+// 감면: 경차 반값, 전기차 2026 30 %, 2027 20 %, 2028 없음, 긴급차 면제
+const Y = y => Date.parse(y + '-06-10T03:00Z');
+assert.equal(tollDisc('kcar_box'), .5); assert.equal(tollDisc('suv_ev', Y(2026)), .3); assert.equal(tollDisc('suv_ev', Y(2027)), .2); assert.equal(tollDisc('suv_ev', Y(2028)), 0);
+assert.equal(tollDisc('ambulance'), 1); assert.equal(tollDisc('sedan_c'), 0); assert.equal(tollDisc(undefined), 0);
+{ const R = Date.now; Date.now = () => Y(2026); globalThis.__game.st.car = { vid: 'kcar_box' }; won = 9000; const p0 = T.tollStats.won;
+  drive(-300, 300); drive(49700, 50300); await new Promise(r => setTimeout(r, 10)); Date.now = R;
+  assert.equal(T.tollStats.won - p0, 1800, '3,600의 반'); assert.equal(won, 9000 - 1800); globalThis.__game.st.car = null; }
 console.log('toll-fee OK');
