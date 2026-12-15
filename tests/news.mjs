@@ -198,3 +198,6 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
   const a = kv('2026-12-16T09:00').filter(e => e.k === 'dplan'), b = kv('2026-12-15T09:00').filter(e => e.k === 'dplan'), c = kv('2026-12-17T09:00').filter(e => e.k === 'dplan');
   assert.equal(a.length, 1); assert.match(a[0].n, /시행 중/); assert.equal(b.length, 1); assert.match(b[0].n, /내일/); assert.equal(c.length, 0);
   globalThis.__game = g0; console.log('news dplan ok'); }
+// 비상저감조치 시민 글 (phone-feed n.dplan, n.dplanEve; 예고는 fk)
+{ const F = JSON.parse(fs.readFileSync(new URL('../public/data/phone-feed.json', import.meta.url), 'utf8')); assert.ok(F.n.dplan?.length >= 3 && F.n.dplanEve?.length >= 3);
+  const g0 = globalThis.__game; globalThis.__game = { weather: { liveData: { planDay: '2026-12-16' } } }; assert.equal(kv('2026-12-15T09:00').find(e => e.k === 'dplan').fk, 'dplanEve'); globalThis.__game = g0; }
