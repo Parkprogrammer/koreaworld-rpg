@@ -1,10 +1,10 @@
 import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
-import { breakNow, holidayOf, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
+import { breakNow, isBuddhaDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
 // 종교 명절: 성탄 전야(12/24 19~24시, 성당 밤미사와 교회 전야 예배), 성탄절(9.5~14시 미사, 예배)엔 교회와 성당(k 0), 부처님오신날(9~21시, 봉축 법요식부터 저녁 연등까지)엔 절(k 1). 대체공휴일은 아님
 export function holyDay(t = Date.now()) {
   const k = kstDate(t), md = k.m * 100 + k.d;
-  return md === 1224 ? { k: 0, w: [19, 24] } : md === 1225 ? { k: 0, w: [9.5, 14] } : (holidayOf(t)?.name || '').split(', ').includes('부처님오신날') ? { k: 1, w: [9, 21] } : null;
+  return md === 1224 ? { k: 0, w: [19, 24] } : md === 1225 ? { k: 0, w: [9.5, 14] } : isBuddhaDay(t) ? { k: 1, w: [9, 21] } : null;
 }
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율

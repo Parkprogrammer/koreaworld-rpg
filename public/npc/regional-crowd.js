@@ -1,6 +1,7 @@
 export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
-import { lunarPhase } from '../lib/kr-holidays.js';
+import { lunarPhase, isBuddhaDay } from '../lib/kr-holidays.js';
+import { TEMPLES } from '../journey/bell-core.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
@@ -100,6 +101,15 @@ export const MKT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.4, 1.7, 2, 2, 2, 2, 1.8, 1.5,
 // 설, 추석 연휴(lunarPhase 1, 2)는 귀성, 귀경으로 터미널이 하루 내내 TERM_HOL배(KTX 역 ktx-stations.js KTX_HOL과 같은 값, 추정)
 export const TERM_HOL = 1.6;
 export const PLACE_CAP = 0.3;
+// 부처님오신날 TEMPLE_H 시(봉축 법요식부터 저녁 연등까지) 절(journey/bell-core.js TEMPLES: world-static 절 이름, 전국) TEMPLE_R m 안은
+// 거리 사람 TEMPLE_HOL 배, 화면 TEMPLE_CAP 명 더, 산속 절도 TEMPLE_FLOOR 명은 (추정: 절별 방문객 집계 없음). __game.buddhaDay가 있으면 그것,
+// 요일을 고정한 시험(__game.weekday)에선 꺼짐
+export const TEMPLE_R = 250, TEMPLE_HOL = 2.5, TEMPLE_CAP = 10, TEMPLE_FLOOR = 12, TEMPLE_H = [9, 21];
+let bdC = { t: -1e15, v: false };
+export function buddhaDay(t = Date.now()) {
+  const g = globalThis.__game; if (g && 'buddhaDay' in g) return !!g.buddhaDay; if (Number.isInteger(g?.weekday)) return false;
+  if (Math.abs(t - bdC.t) > 60e3) bdC = { t, v: isBuddhaDay(t) }; return bdC.v;
+}
 // [BLDG-B] late fares on any night (traffic-ext/taxi-demand.js: the downtowns from 23:00, the stations round the last trains, the KTX
 // stations from 22:00): the walking crowd is lifted toward LATE_PED of the 18:00 peak by the demand weight (time x place), people off the
 // late trains and out of the bars, on their way to a taxi; passing taxis stop at the kerb for them (src/traffic/index.js hail).
@@ -276,6 +286,8 @@ export function createRegionalCrowd(data, toXZ) {
   const pw = pedAll().map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const vs = [...VISIT_SITES, ...VISIT_SITES_MORE].map(([name, la, lo, r, o, c, dn = 0, nn = 0]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r, o, c, dn, nn }; });
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
+  const tpl = TEMPLES.map(([, name, la, lo]) => { const [x, z] = toXZ(la, lo); return { name, x, z }; });
+  const templeNear = (x, z, hh) => hh >= TEMPLE_H[0] && hh < TEMPLE_H[1] && buddhaDay() ? tpl.find(q => Math.hypot(q.x - x, q.z - z) < TEMPLE_R) || null : null;
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
   const hours = data?.hours || [8, 16];
   // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
@@ -297,15 +309,16 @@ export function createRegionalCrowd(data, toXZ) {
     const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : lunarPhase() ? TERM_HOL : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)
     const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
+    const tq = templeNear(x, z, hh);
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
     //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
     const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
-    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
+    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1) * (tq ? TEMPLE_HOL : 1);
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
-      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0)) };
+    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, temple: tq?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+      cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0) + (tq ? TEMPLE_CAP : 0)) };
   }
   // [BLDG-B] the least walkers a chunk net at (x, z) gets at hour h (VISIT_SITES dayN, nightN); 0 outside the sites
   function floorAt(x, z, h, we = false) {
@@ -315,7 +328,7 @@ export function createRegionalCrowd(data, toXZ) {
       const v = hh >= q.o && hh < q.c ? Math.round(q.dn * byHour(VISIT_HOUR, h) / Math.max(...VISIT_HOUR) * (we ? VISIT_WE : 1)) : hh >= q.c && hh < VISIT_NIGHT_END ? q.nn : 0;
       n = Math.max(n, v);
     }
-    return n;
+    return templeNear(x, z, hh) ? Math.max(n, TEMPLE_FLOOR) : n;
   }
   return { at, floorAt, markets: mk };
 }
