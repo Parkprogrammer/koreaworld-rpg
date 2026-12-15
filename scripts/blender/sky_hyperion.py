@@ -1,4 +1,4 @@
-"""Blender build of Mokdong Hyperion A, B, C. Metres, +Y up in the GLB.
+"""Blender build of Mokdong Hyperion A, B, C and the department store façade. Metres, +Y up in the GLB.
 
 blender -b -t 1 --python-exit-code 1 -P scripts/blender/sky_hyperion.py
 node scripts/compress-heroes.mjs public/models/heroes/hyperion.glb
@@ -11,9 +11,12 @@ come from HYPERION_TOWERS and the original landmark builder.
 https://www.skyscrapercenter.com/complex/216 (heights, storeys and roof view)
 https://commons.wikimedia.org/wiki/File:Mok-dong_Hyperion.jpg (trusses and crowns)
 https://www.ehyundai.com/newPortal/DP/DP000000_V.do?branchCd=B00142000
-(Mokdong branch photo, residential glazing and stone cladding behind the store).
+(Mokdong branch photo, corner entrance, arches, residential glazing and stone).
 The folded plan, division into floors, entries and lighting are estimates.
-The separate department store is outside these three collision footprints.
+The separate department store façade covers the existing map building.
+https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000 (7F guide)
+Its course heights are estimates. Korean lettering and the sunrise panel
+are original, fixed interpretations of the visible signage and screen.
 """
 import json
 import math
@@ -110,7 +113,7 @@ class Plane:
             surface.add([self(a,height,near), self(b,height,near), self(b,height,far),
                          self(a,height,far)], color, gain*(.64 if height==y else 1.04))
 
-    def letters(self, surface, text, width, y, d):
+    def letters(self, surface, text, width, y, d, color=PALE):
         # Bake individual glyph contours into the same mesh as the canopy lamps.
         curve = bpy.data.curves.new("Portal", "FONT")
         curve.font = bpy.data.fonts.load("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
@@ -126,7 +129,7 @@ class Plane:
         scale = width/(max(xs)-min(xs))
         points = [self((u-cx)*scale, y+(v-cy)*scale, d) for u, v in zip(xs, ys)]
         for tri in mesh.loop_triangles:
-            surface.add([points[i] for i in tri.vertices], PALE)
+            surface.add([points[i] for i in tri.vertices], color)
         evaluated.to_mesh_clear()
         bpy.data.objects.remove(obj, do_unlink=True)
         bpy.data.curves.remove(curve)
@@ -376,6 +379,227 @@ def rooftop(base, w, d, h, index, finishes):
     base.box(beacon, 0, h+2.57, 0, .53, .43, .53, 0xd83e33)
 
 
+# Mokdong branch exterior. The existing seven-storey map building still
+# supplies the roof, equipment and collision. These are the five supporting
+# corners of its eleven-point outline in the same local frame as the towers.
+# A small offset bridges two notches at the diagonal entrance. OSM 254292805.
+OUTLINE = ((73.84,26.22), (65.74,72.82), (64.04,72.52), (63.84,74.02),
+           (48.04,84.72), (46.54,84.42), (46.34,85.92), (12.74,79.22),
+           (-13.06,74.02), (-1.26,12.02), (12.74,14.62))
+CORNERS = (0, 1, 6, 8, 9)
+STORE = tuple(OUTLINE[i] for i in CORNERS)
+ROOF = 36.15345
+
+
+def store_edges(offset, outline=STORE):
+    lines = []
+    for (x,z),(bx,bz) in zip(outline, outline[1:]+outline[:1]):
+        length = math.hypot(x-bx,z-bz)
+        nx,nz = (bz-z)/length,(x-bx)/length
+        lines.append((nx,nz,nx*x+nz*z+offset))
+    # Intersect consecutive offset lines so the bevels and roof ledges
+    # share their mitres, including at the two ends of the entrance.
+    result = []
+    for i,(a,b,c) in enumerate(lines):
+        d,e,f = lines[i-1]
+        det = a*e-b*d
+        result.append(((c*e-b*f)/det, (a*f-c*d)/det))
+    return result
+
+
+def ring(p, mat, u, y, d, radius, color, steps=16, inner=0, arc=math.tau):
+    def at(i, r):
+        a = i*arc/steps
+        return p(u+r*math.cos(a), y+r*math.sin(a), d)
+    for i in range(steps):
+        pts = [at(i,inner), at(i,radius), at(i+1,radius)]
+        if inner:
+            pts.append(at(i+1,inner))
+        mat.add(pts, color)
+
+
+def media_panel(p, finishes):
+    """Original layered sunrise over the river, independent of the billboard photo."""
+    stone, glass, metal, warm, cool, _ = finishes
+    p.box(stone,0,16.63,.18,10.09,10.08,.23,SHADE)
+    p.panel(metal,-4.84,4.84,16.81,26.52,.31,BRONZE)
+    p.panel(glass,-4.62,4.62,17.02,26.32,.34,0xe88a55)
+    ring(p,warm,.36,22.96,.38,2.18,0xffd46b,28)
+    for j,color in enumerate((0x985975,0x486188,0x104961)):
+        def wave(i):
+            x = -4.62+i*9.24/18
+            return (x,21.7-j*.95+.59*math.cos(x*.87+j*2)-.51*math.sin(x*.38+2*j))
+        for i in range(18):
+            a,y = wave(i)
+            b,z = wave(i+1)
+            d = .414+j*.037
+            glass.add([p(a,17.02,d),p(b,17.02,d),p(b,z,d),p(a,y,d)],color)
+    # Broken reflections running down the river.
+    for j in range(9):
+        u,y = .35+.49*math.sin(j*1.3),17.27+.251*j
+        w = 1.33-.088*j
+        p.panel(warm if j%3 else cool,u-w,u+w,y,y+.095,.52,0xffc785)
+    for u in (-2.9,-1.9):
+        stone.add([p(u-.62,24.26,.53),p(u,24.43,.53),p(u+.51,24.23,.53),
+                   p(u,24.63,.53)],PALE)
+
+
+def store_portal(p, finishes):
+    stone, glass, metal, warm, cool, _ = finishes
+    # Shallow reveal, paired fluted columns and a clock in the pediment.
+    # The grade at the front corner varies from about .64 to .98 metres.
+    for sign in (-1, 1):
+        u = sign*10.42
+        p.box(stone,u,4.36,.17,.52,31.68,.28,PALE)
+        for y in (4.62,27.47,34.93):
+            p.box(stone,u,y,.22,.94,.38,.42,SHADE)
+    p.box(stone,0,35.14,.17,21.95,.52,.36,PALE)
+    p.panel(warm,-10.89,10.89,35.01,35.14,.28,PALE)
+    p.panel(glass,-9.25,9.25,.57,8.92,.073,0x25404a)
+    for i in range(-5,5):
+        u = (i+.5)*1.19
+        p.panel(glass,u-.53,u+.53,.96,4.21,.15,0x365564 if i%3 else 0x557583)
+        p.panel(warm,u-.53,u+.53,4.44,5.33,.16,0x6899a2)
+        p.panel(glass,u-.53,u+.53,5.57,8.72,.15,0x547982)
+        p.panel(metal,u-.59,u-.53,1.04,8.84,.22,BRONZE)
+        p.panel(metal,u+.37,u+.43,1.8,3.1,.23,0xddc396)
+    p.box(stone,0,.46,.295,12.9,.60,.48,SHADE)
+    p.box(metal,0,4.17,.275,12.72,.24,.48,0x64777b)
+    p.panel(warm,-6.09,6.09,4.15,4.24,.55,PALE)
+    for u in (-8.79,-6.93,6.93,8.79):
+        p.box(stone,u,.43,.29,.78,8.86,.42,PALE)
+        for y in (.51,1.28,8.32):
+            p.box(stone,u,y,.27,1.07,.41,.55,SHADE if y<1 else STONE)
+        for i in range(-2,3):
+            x = u+.13*i
+            p.panel(stone,x-.028,x+.028,1.72,8.29,.515,SHADE)
+    p.box(stone,0,8.75,.26,19.68,1.91,.44,PALE)
+    p.panel(metal,-9.5,9.5,8.75,9.06,.50,BRONZE)
+    p.letters(warm,"목동점",3.2,9.81,.55,FRAME)
+    stone.add([p(-9.8,10.66,.28),p(9.8,10.66,.28),p(0,15.28,.28)],0xbac8c8)
+    for sign in (-1,1):
+        # Pair of mitred raking cornices.
+        for y,depth,color in ((10.38,.34,SHADE),(10.65,.40,PALE),(10.96,.49,BRONZE)):
+            pts = [p(sign*9.84,y,depth),p(0,y+4.63,depth),
+                   p(0,y+4.91,depth),p(sign*9.84,y+.28,depth)]
+            stone.add(pts if sign<0 else pts[::-1],color)
+    ring(p,metal,0,12.59,.38,1.31,0x9d8556,24)
+    ring(p,glass,0,12.59,.42,1.14,0x242932,24)
+    for i in range(12):
+        a = math.pi*i/6
+        u,y = math.sin(a),12.59+math.cos(a)
+        p.panel(warm,u-.048,u+.048,y-.071,y+.071,.46,PALE)
+    for x,h in ((-.54,.33),(.70,.55)):
+        warm.add([p(-.052,12.59,.51),p(.052,12.59,.51),
+                  p(x+.052,h+12.59,.51),p(x-.052,h+12.59,.51)],0xf9d577)
+    media_panel(p, finishes)
+    p.letters(cool,"현대백화점",10.34,30.75,.23,0x242f38)
+
+
+def arcade(p, side, length, finishes):
+    stone, glass, metal, warm, cool, _ = finishes
+    # Five arched bays flank the corner. A projecting keystone, round
+    # windows and paired mouldings give the stonework depth at eye level.
+    width = 6.1
+    mid = side*(length/2-20)
+    p.panel(stone,mid-16.1,mid+16.1,5.02,26.43,.075,0xe3e1d8)
+    for j in range(5):
+        u = mid+width*(j-2)
+        for radius,depth,band,color in ((3.03,.16,.64,SHADE),(2.93,.23,.39,PALE)):
+            ring(p,stone,u,18.81,depth,radius,color,10,radius-band,math.pi)
+        # Thin cove lights sit under the lip rather than filling the blind arch.
+        ring(p,warm,u,18.81,.19,2.48,PALE,10,2.404,math.pi)
+        p.box(stone,u,21.09,.31,.66,1.18,.34,STONE)
+        ring(p,metal,u,18.46,.19,1.25,BRONZE)
+        ring(p,glass,u,18.46,.24,1.06,0x154050)
+        p.panel(metal,u-1.06,u+1.06,18.39,18.53,.31,LIGHT)
+        p.panel(metal,u-.064,u+.064,17.4,19.52,.31,LIGHT)
+        for k in range(3):
+            x = u+1.92*(k-1)
+            p.panel(cool if (k+j)%4==0 else glass,x-.89,x+.89,23.77,25.98,.17,
+                    (0x335e72,0x356e79,0x4c8387)[(j+k)%3])
+    for j in range(6):
+        u = mid+width*(j-2.5)
+        p.box(stone,u,4.17,.17,.68,14.56,.25,PALE)
+        p.box(stone,u,18.14,.26,1.32,.64,.44,STONE)
+    for sign in (-1,1):
+        u = mid+16.55*sign
+        p.box(stone,u,4.46,.24,.97,22.69,.45,STONE)
+        p.box(stone,u,26.59,.23,1.53,.63,.42,SHADE)
+    p.panel(warm,mid-15.34,mid+15.34,4.20,4.31,.37,PALE)
+    for y in (4.33,23.46,26.04):
+        p.box(stone,mid,y,.26,32.07,.22,.46,PALE)
+    for j in range(-3,4):
+        u = mid+4.3*j
+        p.panel(glass,u-1.91,u+1.91,.51,4.27,.11,FRAME)
+        p.panel(warm,u-1.67,u+1.67,3.41,4.09,.17,BLUE)
+        p.panel(metal,u-.07,u+.07,.54,4.28,.24,BRONZE)
+
+
+def department_store(finishes):
+    stone, glass, metal, warm, cool, _ = finishes
+    shell = store_edges(.44)
+    cap = store_edges(.75)
+    # Cover the seam at the actual roof, leaving the mapped equipment in place.
+    inner = store_edges(-.12, OUTLINE)
+    for i, (x,z) in enumerate(shell):
+        j = (i+1)%len(shell)
+        bx,bz = shell[j]
+        span = math.hypot(bx-x,bz-z)
+        end = span/2
+        p = Plane(lambda u,y,v: (u,y,v), (x+bx)/2, (z+bz)/2, (x-bx)/span, (z-bz)/span)
+        p.panel(stone,-end,end,-1.2,4.4,0,0x898285)
+        p.panel(stone,-end,end,4.4,ROOF+.11,0,0xddd8d2)
+        # Closed, continuous mitred rim around the original roof.
+        a,b = cap[i],cap[j]
+        def at(pt,h):
+            return pt[0],h,pt[1]
+        stone.add([at(b,ROOF-.23),at(a,ROOF-.23),at(a,ROOF+.57),at(b,ROOF+.57)],PALE)
+        # The inner lip follows all eleven points to bridge the two short
+        # returns in the original roof. Pair its vertices with the nearest
+        # point on the outer edge, which is straight across the entrance.
+        dx,dz = b[0]-a[0], b[1]-a[1]
+        v = a
+        end_index = CORNERS[j] if j else len(OUTLINE)
+        for k in range(CORNERS[i],end_index):
+            left, right = inner[k], inner[(k+1)%len(inner)]
+            t = ((right[0]-a[0])*dx + (right[1]-a[1])*dz)/(dx*dx+dz*dz)
+            u = b if k+1==end_index else (a[0]+dx*t,a[1]+dz*t)
+            stone.add([at(u,ROOF+.57),at(v,ROOF+.57),at(left,ROOF+.57),at(right,ROOF+.57)],SHADE)
+            stone.add([at(left,ROOF),at(right,ROOF),at(right,ROOF+.57),at(left,ROOF+.57)],STONE)
+            v = u
+        for k in range(17):
+            y = 4.62+1.84*k
+            p.panel(stone,-end,end,y,y+.04,.042,0xb2ada8)
+        if i == 1:
+            store_portal(p, finishes)
+            continue
+        for y,depth,h in ((4.48,.22,.41),(27.18,.34,.56),(29.26,.24,.33),(35.31,.39,.32)):
+            p.box(stone,0,y,depth/2,span-.06,h,depth,PALE)
+        p.panel(warm,-end+.24,end-.24,27.04,27.17,.29,PALE)
+        bays = round(span/6.13)
+        for k in range(1,bays):
+            u = span*k/bays-end
+            p.panel(stone,u-.42,u+.42,29.62,35.22,.08,0xc5bbae)
+        if i in (0,2):
+            side = -1 if i==0 else 1
+            arcade(p,side,span,finishes)
+            left,right = sorted((side*(end-37.5),-side*(end-.81)))
+        else:
+            left,right = -end+.95,end-.95
+        # Quieter service elevations with recessed horizontal window slots.
+        n = max(1,round((right-left)/5.1))
+        pitch = (right-left)/n
+        for k in range(n):
+            u = left+pitch*(k+.5)
+            p.panel(stone,u-.12,u+.12,4.92,26.92,.11,SHADE)
+            for f in range(5):
+                y = 5.68+f*4.28
+                mat = warm if (k*7+f*3+i)%11==0 else glass
+                p.panel(mat,u-pitch*.45,u+pitch*.45,y,y+1.43,.18,0x415564)
+                p.panel(metal,u-.08,u+.08,y,y+1.43,.22,LIGHT)
+
+
 def build(output=OUTPUT):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     finishes = (
@@ -392,6 +616,7 @@ def build(output=OUTPUT):
         podium(base, w,d,index,finishes)
         floors(base, w,d,h,index,finishes)
         rooftop(base, w,d,h,index,finishes)
+    department_store(finishes)
     budget = {batch.name: batch.emit() for batch in finishes}
     print("Hyperion", budget, sum(budget.values()), "triangles")
     bpy.ops.export_scene.gltf(
