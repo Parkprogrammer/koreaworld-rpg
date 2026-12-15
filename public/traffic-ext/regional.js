@@ -701,6 +701,11 @@ export const snowRoads = (wd = weekday(), mode = globalThis.__game?.weather?.mod
 //   줄어든 비의 평균 약 0.94(내손안에서울 2019-07-25). 지방 도시도 같은 비(단순화). __game.weekday로 요일을 정한 점검에서는 __game.summer가 있을 때만
 export const SUMMER_ROADS = 0.94;
 export const summerRoads = (now = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.summer : summerPeak(now)) ? SUMMER_ROADS : 1;
+// 미세먼지 비상저감조치 날 교통량: 서울시 2019-03-02~08 발령 주와 평상 주 비교(104 지점, 내손안에서울 2019-04-03) 평일 -0.8%, 주말 -4.4%.
+//   발령 날은 weather liveData.planDay(한국 날짜, 실황 예보나 평년 모형). 지방 도시도 같은 비(단순화). __game.weekday로 고정한 점검은 __game.dustPlan만
+export const PLAN_ROADS = { wd: 0.992, we: 0.956 };
+export const planDay = (now = Date.now(), g = globalThis.__game) => g?.weekday != null ? !!g.dustPlan : g?.weather?.liveData?.planDay === new Date(now + 9 * 36e5).toISOString().slice(0, 10);
+export const planRoads = (wd = weekday(), now = Date.now(), g = globalThis.__game) => planDay(now, g) ? (wd === 0 || wd === 6 ? PLAN_ROADS.we : PLAN_ROADS.wd) : 1;
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };

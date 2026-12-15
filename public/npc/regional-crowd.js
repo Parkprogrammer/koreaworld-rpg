@@ -739,10 +739,13 @@ export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
 // 서울 자료를 지방 도시철도에 그대로 씀(추정)
 // 눈: 서울 대중교통 카드 자료(2016~17) 폭설 날 대중교통 이용 평상시보다 약 9.9% 늘어남(차를 두고 나옴, 대한토목학회논문집 39(6) 2019). 날씨 모드 snow면
 //   평일, 주말 같은 값(추정). 한파는 그 연구에서 유의하지 않아 넣지 않음
-export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33, snow: [1.099, 1.099] };
+// 미세먼지 비상저감조치 날(weather liveData.planDay가 오늘, 요일을 고정한 점검은 __game.dustPlan): 서울시 2019-03 발령 주 대중교통 승객 평일 -0.4%,
+//   주말 -8.6%(내손안에서울 2019-04-03, 나들이를 줄임). 지방 도시철도도 같은 비(추정)
+export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33, snow: [1.099, 1.099], plan: [.996, .914] };
 export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wkEnd ? 1 : 0, L = W?.liveData;
   let f = W?.mode === 'rain' ? METRO_WX.rain[i] : W?.mode === 'snow' ? METRO_WX.snow[i] : 1;
+  const g = globalThis.__game; if (g?.weekday != null ? g.dustPlan : L?.planDay && L.planDay === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)) f *= METRO_WX.plan[i];
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) { // 실황, 또는 실황이 없을 때 평년 날씨(climOn, 날마다 치우침 포함) 기온
     const hi = L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI);
     if (hi >= METRO_WX.hot) f *= METRO_WX.heat[i];
