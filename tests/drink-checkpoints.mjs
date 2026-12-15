@@ -42,7 +42,8 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
   const G = { P: [], N: [], C: [], mk: (ox, oy, oz) => (x, y, z) => [ox + x, oy + y, oz + z], box() { this.P.push(0); }, quad() {}, frustum() {} };
   RWM.patrolCar(G, 0, 0, 0, 0); assert.ok(G.P.length >= 8, '순찰차 상자');
 }
-console.log('[PASS] 1. 날짜, 요일, 시간');
+{ const src = fs.readFileSync('public/traffic-ext/roadworks.js', 'utf8'); assert.match(src, /customProgramCacheKey = \(\) => 'roadworks-glow'/, '밤 불빛 셰이더'); assert.ok(RWM.GLOW_DAY < RWM.GLOW_DUSK && RWM.GLOW_DUSK < 1, '낮 < 노을 < 밤'); }
+console.log('[PASS] 1. 날짜, 요일, 시간, 밤 불빛');
 
 const ROOT = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
