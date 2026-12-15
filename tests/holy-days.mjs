@@ -27,6 +27,23 @@ assert.ok(xm > su, `성탄절 ${xm} > 주일 ${su}`);
 assert.ok(n(1, '2026-05-24', 19, true) > 0, '부처님오신날 저녁 절');
 assert.equal(n(1, '2026-05-31', 19, true), 0, '평소 주말 저녁 절은 없음');
 assert.ok(n(1, '2026-05-24', 11, true) > n(1, '2026-05-31', 11, true), '부처님오신날 낮 더 많음');
+// 지방(places.json ch 없음): church-lights 십자탑 자리(scene.userData.churches)와 전국 절 목록(TEMPLES)으로도 무리가 선다
+{
+  const sc = new THREE.Scene(), toX = lo => (lo - 126.98) * 88000, toZ = la => (37.57 - la) * 111000;
+  const R = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX, toZ, ar: [], ok: () => true, scene: sc, THREE, now: () => new Date(T) });
+  const { TEMPLES } = await import('../public/journey/bell-core.js');
+  const far = TEMPLES.find(([, , la]) => la < 36); // 서울에서 먼 절
+  const tx = toX(far[3]), tz = toZ(far[2]), cx = toX(127.385), cz = toZ(36.351); // 대전 둔산 십자탑(가짜 자리)
+  sc.userData.churches = [[cx, cz], [cx + 10, cz]];
+  const m = (x, z, s, h, we, pre) => { T = K(s, h); return R.ex(x, z, h, false, we).filter(o => o.i.startsWith('ch:') && (pre ? o.i.startsWith('ch:' + pre) : true)).length; };
+  const ch = m(cx, cz, '2026-12-24', 20.5, false), cs = m(cx, cz, '2026-12-17', 20.5, false), tp = m(tx, tz, '2026-05-24', 19, true), tn = m(tx, tz, '2026-05-31', 19, true);
+  console.log('[info] regional', { church: ch, weekday: cs, temple: tp, normal: tn, temple0: far[1] });
+  assert.ok(ch > 0, '지방 십자탑 자리: 성탄 전야 무리'); assert.equal(cs, 0, '평일 밤엔 없음');
+  assert.ok(tp > 0, '지방 절(TEMPLES): 부처님오신날 저녁 무리'); assert.equal(tn, 0, '평소 주말 저녁엔 없음');
+  T = K('2026-12-24', 20.5); const ids = new Set(R.ex(cx, cz, 20.5, false, false).filter(o => o.i.startsWith('ch:')).map(o => o.i.split(':')[1]));
+  assert.equal(ids.size, 1, '10 m 떨어진 두 탑은 한 곳으로');
+  R.dispose?.();
+}
 L.dispose?.();
 console.log('[PASS] holy-days', { xm, su });
 // 지방: 부처님오신날 9~21시 절(bell-core TEMPLES) 250 m 안 거리 사람 2.5배, 산속 절도 최소 인원
