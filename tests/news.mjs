@@ -201,3 +201,5 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 // 비상저감조치 시민 글 (phone-feed n.dplan, n.dplanEve; 예고는 fk)
 { const F = JSON.parse(fs.readFileSync(new URL('../public/data/phone-feed.json', import.meta.url), 'utf8')); assert.ok(F.n.dplan?.length >= 3 && F.n.dplanEve?.length >= 3);
   const g0 = globalThis.__game; globalThis.__game = { weather: { liveData: { planDay: '2026-12-16' } } }; assert.equal(kv('2026-12-15T09:00').find(e => e.k === 'dplan').fk, 'dplanEve'); globalThis.__game = g0; }
+// 서울 연말 막차 연장 소식(12/15~31 월~토, 공휴일 빼고)
+{ const n = d => kv(d + 'T21:00').filter(e => e.k === 'yeBus'); assert.equal(n('2026-12-16').length, 1); assert.equal(n('2026-12-16')[0].sd, '서울'); assert.equal(n('2026-12-20').length, 0, '일요일'); assert.equal(n('2026-12-25').length, 0, '성탄절'); assert.equal(n('2026-12-10').length, 0); console.log('news yeBus ok'); }
