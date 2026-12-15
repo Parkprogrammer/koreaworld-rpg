@@ -91,6 +91,7 @@ assert.ok(withB.some(e => e.sim && e.sd === '부산' && /부산/.test(e.n)), 're
 assert.equal(withB.filter(e => e.sim && !e.pu).length, jams.length, 'Seoul jams unchanged with a regional pulse');
 console.log('regional pulse hook ok');
 
+{ for (const [d, n] of [['2026-02-16', 0], ['2026-02-17', 1], ['2026-02-18', 1], ['2026-02-19', 0], ['2026-09-25', 1]]) assert.equal(kv(d + 'T09:00').filter(e => e.k === 'lunarMetro').length, n, 'lunar late subway ' + d); }
 { const nn = kv('2026-12-31T09:00').filter(e => e.k === 'nye'); assert.equal(nn.length, 1, 'nye metro notice on 12/31'); assert.ok(!nn[0].sd); assert.equal(kv('2026-12-14T09:00').filter(e => e.k === 'nye').length, 0); console.log('news nye ok'); }
 
 { const rr = kv('2027-01-03T09:00').filter(e => e.k === 'rules'); assert.equal(rr.length, 1, 'new rules notice'); assert.ok(/10,700/.test(rr[0].b) && /10 %/.test(rr[0].b)); assert.equal(kv('2027-01-08T09:00').filter(e => e.k === 'rules').length, 0);

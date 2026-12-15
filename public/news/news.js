@@ -53,6 +53,7 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
     if (off === -2 || off === -1) add({ k: 'hol', e: T.hol[0], n: fmt(T.hol[1], { n: nm }), b: fmt(T.hol[2], { n: nm }), s: at(7), t: at(23), ...ex, r: 900, jam: off === -1 ? .85 : .6, city: .75, p: 3 });
     if (off === 0) add({ k: 'hol', e: nm === '설날' ? '🧧' : '🌕', n: fmt(T.holDay[1], { n: nm }), b: fmt(T.holDay[2], { n: nm }), s: at(0), t: at(24), city: .55, p: 3 });
     if (T.tollFree && off >= -1 && off <= 1) add({ k: 'toll', e: T.tollFree[0], n: T.tollFree[1], b: T.tollFree[2], s: at(0), t: at(24), p: 1 }); /* 설, 추석 연휴 사흘 통행료 면제(2017년부터 해마다 정부 결정, 추정) */
+    if (T.lunarMetro && (off === 0 || off === 1)) add({ k: 'lunarMetro', e: T.lunarMetro[0], n: T.lunarMetro[1], b: T.lunarMetro[2], s: at(7), t: at(25), p: 1 }); /* 당일과 다음날 밤 서울 지하철 막차 연장(city-interact.json subwayLunar와 같은 일) */
     if (off === 1) add({ k: 'hol', e: T.holBack[0], n: fmt(T.holBack[1], { n: nm }), b: T.holBack[2], s: at(11), t: at(23), ...ex, r: 900, jam: .8, city: .7, p: 3 });
     if (off >= -3 && off <= -1) for (const mk of MK) add({ k: 'mkt', id: 'mkt:' + mk.id + ':' + K.key, e: J.market.e, n: fmt(J.market.n, { m: mk.name }), b: fmt(J.market.b, { m: mk.name }), s: at(J.market.h[0]), t: at(J.market.h[1]), ...pt(mk.c[0], mk.c[1]), r: J.market.r, crowd: J.market.crowd + .4, p: 1, minor: 1 });
   }
