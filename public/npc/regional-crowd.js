@@ -656,7 +656,8 @@ function homeward(stats) {
   };
 }
 const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160;
-export function createBusRiders() {
+// opt.seoul: Seoul city buses (edges without e.kr; npc.js outside the regions), same boarding and alighting at their stops
+export function createBusRiders(opt = {}) {
   const calls = new Map(), pool = [], walkers = [];
   const stats = { calls: 0, board: 0, alight: 0, perCall: [] }, hw = homeward(stats);
   const save = saveRb, restore = restoreRb;
@@ -666,7 +667,7 @@ export function createBusRiders() {
     // a borrowed citizen the npc manager dropped gets its own state back now (it is not drawn; if it comes back it is as it was)
     for (const L of [pool, walkers, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restore(L[i].a); L.splice(i, 1); }
     for (const ag of agents) {
-      const m = ag.motion, dw = ag.isBus && ag.active && ag.edge?.kr && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
+      const m = ag.motion, dw = ag.isBus && ag.active && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
       let c = calls.get(ag);
       if (dw && !c) {
         const fx = m[7], fz = m[8], rx = -fz, rz = fx, fo = ag.len * 0.36, ro = -ag.len * 0.04, out = 1.25 + RIDE_OUT, h = (Math.imul((ag.slot | 0) + 1, 0x9e3779b1) ^ Math.imul((ag.edge.id | 0) + stats.calls * 131 + 7, 0x85ebca6b)) >>> 0;

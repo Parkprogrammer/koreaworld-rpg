@@ -2538,7 +2538,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       ? TB.approach(ag, e) : Infinity;
     if (sS > 0 && m[3] <= 0 && bayCap === Infinity) {
       const s = sS - m[0];
-      if (s >= 0 && s < 18) { if (s < 1.8) { if (ag.isBus) ag.doorAt = simTime; m[2] = e.kr && RX ? (ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3; m[3] = e.kr ? m[2] + 4 : 28; m[1] = sp = 0; if (ag === ridingAgent) onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) })); } else sp = Mmin(sp, Mmax(2.5, s * 0.6)); }
+      if (s >= 0 && s < 18) { if (s < 1.8) { if (ag.isBus) ag.doorAt = simTime; m[2] = RX ? (e.kr && ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3; m[3] = e.kr ? m[2] + 4 : 28; m[1] = sp = 0; if (ag === ridingAgent) onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) })); } else sp = Mmin(sp, Mmax(2.5, s * 0.6)); }
     }
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
@@ -3229,7 +3229,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     for (const im of meshList) if (im.sigU) im.sigU = 0, im.geometry.attributes.aSig.needsUpdate = true;
     // [BLDG-B] regional buses at a stop: kerb-side doorways (traffic-ext/regional.js busDoors)
-    RX?.busDoors(THREE, scene, krN ? agents : null, simTime);
+    RX?.busDoors(THREE, scene, agents, simTime);
     if (wanted.tick(dt, chaseD < 120, stopped) && car) {
       APM?.set(false);
       car.speed = 0;

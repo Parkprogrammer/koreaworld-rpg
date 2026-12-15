@@ -354,9 +354,10 @@ export const routeShow = r => (r ? { no: r.showNo ?? String(r.no ?? '').replace(
 export const nightShow = r => { const s = routeShow(r); return r ? { no: 'N' + s.no, name: '심야 ' + s.name } : s; };
 
 // [BLDG-B] Regional bus stops: dwell and doors (estimated, no real dwell data). A regional bus calling at a stop stands 8 to 14 s
-// (Seoul buses keep 3 s); busDoors draws the two kerb-side doorways (front and middle, right side in Korea's right-hand traffic) of
-// buses standing at a regional stop as dark openings that open over 0.7 s and close over the last 0.7 s. One instanced mesh, made on
-// first use; the traffic manager calls it every frame (agents null outside regional cities hides it).
+// (Seoul buses too: a 3 s call is too short for anyone to get on; boarding about 2.6 s and alighting 1.4 s a
+// person, 성명언 외 2014 대한교통학회지 32(2), 106 boarding and 73 alighting groups); busDoors draws the two kerb-side doorways (front and middle, right side in Korea's right-hand traffic) of
+// buses standing at a stop as dark openings that open over 0.7 s and close over the last 0.7 s. One instanced mesh, made on
+// first use; the traffic manager calls it every frame (agents null hides it).
 // a coach (ag.hw) at its terminal stands 20 to 30 s
 // [BLDG-A] V36: on night service (nightBus below) a city bus stands 5 to 7 s: few riders (the street crowd is about 4 % of its peak after 23:00,
 // regional-crowd.js PED_SHARE), and the driver still waits for anyone walking up (regional-crowd.js WAIT_HOLDBUS)
@@ -424,7 +425,7 @@ export function busDoors(T, scene, agents, now = Infinity) {
   let n = 0;
   for (const a of agents) {
     const m = a.motion;
-    if (!(a.isBus || a.hw) || !a.active || !a.edge?.kr || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
+    if (!(a.isBus || a.hw) || !a.active || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
     // A passenger can flag a bus as the doors are closing. The driver
     // keeps them open without restarting the scheduled boarding clock.
     const left = a.waitUntil > now ? Mmax(m[2], a.waitUntil - now) : m[2];
