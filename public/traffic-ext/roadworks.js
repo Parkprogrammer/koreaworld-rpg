@@ -27,6 +27,22 @@ export const workHours = h => h >= HOURS[0] && h < HOURS[1];
 // in the wet is put off): Sundays and public holidays off (freight.js restDay, Saturday works on), and with the weather mode rain or snow
 // (live or chosen) no new closures are set out. ESTIMATED: some urgent works do run on holidays and in light rain
 export const worksDay = (rest = restDay(), m = globalThis.__game?.weather?.mode) => !rest && !wetWx(m);
+// 연말연시 음주운전 특별단속 검문(경찰청 2026-11-30 발표: 12월 1일 ~ 1월 31일, 매주 금요일 전국 동시 단속, 시도경찰청 주 2회 이상 일제 단속,
+//   위키트리 2026-11-30, 12-05). 여기서는 그 기간 수요일, 금요일 밤 CHK_H(22시 ~ 다음날 2시, 새벽은 전날 밤으로 셈)에 플레이어 둘레
+//   CHK_R m 안 간선(c 2~3, 2차로 이상) 한 곳에 검문소: 바깥 차로를 라바콘으로 막고(공사와 같은 차선 줄임), 순찰차와 형광 조끼 경찰관이 선다.
+//   열린 차로의 차는 경찰관 앞에서 CHK_STOP초 서서 감지기 검사를 받고 간다. 요일, 시간, 자리, 서는 시간은 추정(단속 장소는 공개하지 않음).
+//   요일을 고정한 점검(__game.weekday)에서는 __game.chk가 참일 때만
+export const CHK_H = [22, 26], CHK_R = [250, 700], CHK_STOP = 3, CHK_AT = 2;
+export function checkpointOn(h, t = Date.now(), g = globalThis.__game) {
+  if (!Number.isFinite(h)) return false;
+  const x = h < 6 ? h + 24 : h;
+  if (x < CHK_H[0] || x >= CHK_H[1]) return false;
+  if (Number.isInteger(g?.weekday)) return !!g.chk;
+  const d = new Date(t + 9 * 36e5 - (h < 6 ? 864e5 : 0)), m = d.getUTCMonth() + 1, wd = d.getUTCDay();
+  return (m === 12 || m === 1) && (wd === 3 || wd === 5);
+}
+// 그날 밤 검문 자리 고르기: 가까운 간선 가운데 (자리 50 m 칸, 날짜) 해시가 가장 작은 곳(같은 밤에는 같은 곳)
+export const chkNight = (t = Date.now(), h = 23) => Math.floor((t + 9 * 36e5 - (h < 6 ? 864e5 : 0)) / 864e5);
 
 // zone along a chain of length L (chain metres, see chainAt) centred near s: [s0 taper start, s1 closed, s2 works end, s3 taper out end]; null if it does not fit
 // (RUN_IN m after the chain start, so a car coming onto the chain in the kerb lane has room to merge, and RUN_OUT m before its end so
@@ -140,6 +156,16 @@ export function excavator(G, x, y, z, yaw) {
   G.box(T, 0.12, 0.08, 2.05, 0.58, 0.55, 2.45, EXC_DARK);
 }
 
+// 순찰차(일반 흰 승용차, 검은 창, 지붕 경광등 빨강 파랑, 옆 파란 띠; 상표, 글자 없음): 길이 4.8 m, 앞이 local +z
+const BLUE = [0.1, 0.3, 0.95], POL_STRIPE = [0.12, 0.25, 0.6];
+export function patrolCar(G, x, y, z, yaw) {
+  const T = G.mk(x, y, z, yaw);
+  G.box(T, -0.9, 0.18, -2.4, 0.9, 0.85, 2.4, WHITE); G.box(T, -0.91, 0.45, -2.2, 0.91, 0.58, 2.2, POL_STRIPE);
+  G.box(T, -0.8, 0.85, -1.3, 0.8, 1.38, 1.0, GLASS); G.box(T, -0.78, 1.38, -1.2, 0.78, 1.44, 0.9, WHITE);
+  G.box(T, -0.6, 1.44, -0.25, -0.02, 1.56, 0.1, RED); G.box(T, 0.02, 1.44, -0.25, 0.6, 1.56, 0.1, BLUE);
+  for (const [wx, wz] of [[-0.85, -1.5], [0.85, -1.5], [-0.85, 1.5], [0.85, 1.5]]) G.box(T, wx - 0.12, 0, wz - 0.33, wx + 0.12, 0.62, wz + 0.33, DARK);
+}
+
 // Regional edges end at every node (most are 10 to 150 m), so a zone lies along a chain: the edges a car drives straight through from
 // one to the next (continuation within 20 degrees, same class and lane count, not the way back), measured in chain metres. Each chain
 // edge carries e.rw = { z, o } (o: chain metres at its start). No side road may join along the cones (clearSpan).
@@ -172,7 +198,7 @@ export const chainLoc = (ch, S) => { let r = ch[0]; for (const c of ch) { if (c.
 
 export function createRoadworks({ THREE, scene }) {
   const zones = new Map(), stats = { zones: 0, merges: 0, waited: 0, zipper: 0, maxWait: 0, through: 0, rebuilds: 0, chains: 0, noRoom: 0, relinks: 0 };
-  let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9;
+  let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9, ckT = 0;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   const zAt = (z, S, off, ctx) => { const [e, s] = chainLoc(z.ch, S); return ctx.at(e, s, off(e, s)); };
   function rebuild(ctx) {
@@ -198,7 +224,8 @@ export function createRoadworks({ THREE, scene }) {
       // [BLDG-A] V55 excavator in the middle of the closed lane, along the road where it stands (a curving road turns it), its arm
       //   toward the oncoming traffic like the board
       const [ex, ez] = zAt(z, z.s1 + EXC_AT, lane, ctx), [gx, gz] = zAt(z, z.s1 + EXC_AT - 1, c0, ctx), [hx, hz] = zAt(z, z.s1 + EXC_AT + 1, c0, ctx);
-      excavator(G, ex, y(z.s1 + EXC_AT, ex, ez), ez, Math.atan2(-(hx - gx), -(hz - gz)));
+      if (z.chk) patrolCar(G, ex, y(z.s1 + EXC_AT, ex, ez), ez, Math.atan2(-(hx - gx), -(hz - gz))); // 검문소: 굴착기 대신 순찰차
+      else excavator(G, ex, y(z.s1 + EXC_AT, ex, ez), ez, Math.atan2(-(hx - gx), -(hz - gz)));
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(G.P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(G.N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(G.C, 3));
@@ -267,14 +294,37 @@ export function createRoadworks({ THREE, scene }) {
     get mesh() { return mesh; },
     // sites: [[x, z], ...] (freight.js); h: in-game hour
     update(dt, x, z, h, sites, ctx) {
-      const on = workHours(h) && worksDay() && !heatStop(h);
+      const on = workHours(h) && worksDay() && !heatStop(h), ck = checkpointOn(h);
       // drop zones far away, or after hours once out of sight
       for (const [k, zn] of zones) {
         // the regional road graph is rebuilt around the player now and then (edges marked dead, new ones made): the works stay where they
         // are, on the new edges (dropped if the chain no longer gives the same place)
         if (zn.ch.some(c => c.e.dead) && !relink(zn, ctx)) { drop(k, zn); continue; }
         const [cx, cz] = zAt(zn, (zn.s0 + zn.s3) / 2, () => 0, ctx), d = Math.hypot(cx - x, cz - z);
-        if (d > FAR || (!on && ctx.unseen(cx, cz))) drop(k, zn);
+        if (d > FAR || (!(zn.chk ? ck : on) && ctx.unseen(cx, cz))) drop(k, zn);
+      }
+      // 검문소: 그날 밤 하나, 플레이어에서 CHK_R 안 간선(보이지 않는 곳에만 차림)
+      if (ck && ![...zones.values()].some(q => q.chk) && (ckT -= dt) < 0) {
+        ckT = 3;
+        const night = chkNight(Date.now(), h), cand = [];
+        for (const e of ctx.edgesNear(x, z, CHK_R[1])) {
+          if (!okEdge(e, ctx) || e.c > 3 || e.L < 20) continue;
+          const d = Math.hypot(e.mx - x, e.mz - z); if (d < CHK_R[0] || d > CHK_R[1]) continue;
+          cand.push([rh(Math.round(e.mx / 50) ^ night, Math.round(e.mz / 50)), e]);
+        }
+        cand.sort((a, b) => a[0] - b[0]); stats.chkCand = cand.length;
+        for (const [, e] of cand.slice(0, 30)) {
+          const C = chainAt(e, e.L / 2, ctx), sp = clearZone(C, ctx);
+          if (!sp) { stats.chkNoRoom = (stats.chkNoRoom || 0) + 1; continue; }
+          const zn = { k: 'chk:' + night, chk: 1, ch: C.ch, L: C.L, lane: ctx.laneCount(e) - 1, s0: sp[0], s1: sp[1], s2: sp[2], s3: sp[3], wait: null, yld: null, yd: 0 };
+          const [cx, cz] = zAt(zn, (sp[0] + sp[3]) / 2, () => 0, ctx), n = ctx.laneCount(e), [kx, kz] = ctx.at(e, e.L / 2, ctx.laneOff(e, n - 1, e.L / 2) + 3);
+          if (!ctx.unseen(cx, cz)) continue;
+          Object.assign(zn, { cx, cz, sx: kx, sz: kz });
+          for (const c of C.ch) c.e.rw = { z: zn, o: c.o };
+          zones.set(zn.k, zn); dirty = true; stats.checkpoints = (stats.checkpoints || 0) + 1;
+          for (const c of C.ch) for (const a of ctx.agentsOn(c.e)) { const S = c.o + a.motion[0]; if (a.lane === zn.lane && S > zn.s0 - 20 && S < zn.s3) a.respawn = 1; }
+          break;
+        }
       }
       retry -= dt;
       if (on && sites?.length && (!(Math.hypot(x - px, z - pz) < 120) || retry < 0 && retry > -1e8)) {
@@ -321,6 +371,11 @@ export function createRoadworks({ THREE, scene }) {
       if (!ag._rwP && S > z.s3) { ag._rwP = 1; stats.through++; }
       ag._rwL = ag.lane;
       sp = zoneSpeed(z, S, ag.lane, hl, sp);
+      // 검문: 열린 차로 차는 경찰관(s1 + CHK_AT) 앞에 서서 CHK_STOP초 검사받고 감(차마다 한 번)
+      if (z.chk && ag.lane === L - 1 && ag._ckZ !== z && !ag.emg && !ag.isBus && ag.kind !== 'police') { // 긴급차, 순찰차, 버스는 그냥 지나감(추정)
+        const stop = z.s1 + CHK_AT - 1.5;
+        if (S + hl < stop + 6) { sp = Math.min(sp, Math.sqrt(3 * Math.max(0, stop - S - hl))); if (m[1] < 0.3 && S + hl > stop - 2 && (ag._ckT = (ag._ckT || 0) + dt) > CHK_STOP) { ag._ckZ = z; ag._ckT = 0; stats.checked = (stats.checked || 0) + 1; } }
+      }
       if (ag.lane === L && S < z.s1) {
         // waiting at the taper for a gap
         if (m[1] < 0.5 && S + hl > z.s0 + STOP_IN - 3) { if ((ag._rwT += dt) > 1 && !z.wait) { z.wait = ag; stats.waited++; } stats.maxWait = Math.max(stats.maxWait, ag._rwT); }
