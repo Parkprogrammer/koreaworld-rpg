@@ -990,8 +990,8 @@ with sync_playwright() as p:
 
         const gateChecks = [];
         for (const [id, heading, buckets] of [
-          ['sungnyemun', 0, 5],
-          ['heunginjimun', 90, 5],
+          ['sungnyemun', 0, 4],
+          ['heunginjimun', 90, 4],
           ['dokripmun', 180 - 0.691 * 180 / Math.PI, 4],
           ['peace-gate', 180 + 1.2235 * 180 / Math.PI, 5],
         ]) {
@@ -1003,7 +1003,15 @@ with sync_playwright() as p:
           g.tick(2, 1/60);
           g.renderer.render(g.scene, g.camera);
           const meshes = gate.nearGroup.children;
-          const shared = meshes.every(mesh => Object.values(g.landmarks.mats).includes(mesh.material));
+          // The two tiled gates batch against one baked atlas each. Count the
+          // actual single-material meshes, including the underside of the arch.
+          const atlasGate = id === 'sungnyemun' || id === 'heunginjimun';
+          const shared = atlasGate
+            ? gate.glbMats?.size === buckets &&
+              meshes.every(mesh => mesh.isMesh && gate.glbMats.has(mesh.material)) &&
+              new Set(meshes.flatMap(({ material }) => Object.values(material)
+                .filter(t => t?.isTexture).map(t => t.source))).size === 1
+            : meshes.every(mesh => Object.values(g.landmarks.mats).includes(mesh.material));
           const calls = g.renderer.info.render.calls;
           const visible = gate.nearGroup.visible;
           g.endShot();

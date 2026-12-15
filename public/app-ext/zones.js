@@ -167,7 +167,15 @@ function addMonument(col, m, wx, wz, y0, colors) {
   else if (k === 'clock_tower' || k === 'obelisk') { const h = m.h || 8.5; bx(0, .35, 0, 2.8, .7, 2.8, 0xc8c3b8); bx(0, h * .5 + .5, 0, 1.25, h, 1.25, 0xe6e2d8); bx(0, h + .8, 0, 1.55, .55, 1.55, colors?.accent || 0xc89b3c); }
   else if (k === 'modern_canopy_gate') {
     const w = m.w || 15.6, h = m.h || 7.8, mc = colors?.main || '#163d73', ac = colors?.accent || '#c89b3c';
-    for (const s of [-1, 1]) { bx(s * w * .38, h * .48, 0, 1.75, h * .96, 2.1, 0xe4e0d6); bx(s * (w * .38 - .92), h * .46, .4, .2, h * .78, .45, mc); }
+    if (m.island) { // 서울시립대 개방형 진입로는 교문 대신 교통섬의 시대탑이 보인다.
+      const [x, z] = m.island;
+      bx(x, .12, z, 5, 2.2, 1.73, 0x827d77);
+      for (const side of [-1, 1]) bx(x + side * .91, 4.4, z, .87, 6.78, .9, 0xd4cec2, side * .29);
+      return null;
+    }
+    if (m.solids?.length) {
+      for (const [u0, v0, u1, v1] of m.solids) bx(-(u0 + u1) / 2, h * .48, (v0 + v1) / 2, u1 - u0, h * .96, v1 - v0, 0xe4e0d6);
+    } else for (const s of [-1, 1]) { bx(s * w * .38, h * .48, 0, 1.75, h * .96, 2.1, 0xe4e0d6); bx(s * (w * .38 - .92), h * .46, .4, .2, h * .78, .45, mc); }
     [[0, h, 0, w, .92, 2.6, 0x323944], [0, h + .58, 0, w + .6, .36, 2.9, 0xebe7de], [0, h - .52, 0, w * .96, .2, 2.75, mc], [0, h - .68, 0, w * .62, .12, 2.7, ac]].forEach(r => bx(...r));
     return { plateText: m.plate || m.name, plateW: Mn(9.2, w * .58), plateH: .82, px: wx, py: y0 + h + .02, pz: wz, ry };
   }
@@ -261,15 +269,31 @@ function addCampusGround(gCol, doc, toWorld, sampleY, needPad) {
 //     y <= 0 은 빛나는 면 그대로, 그 밖은 빛줄기(x = 가로 -1~1, y = 길이 0~1).
 //   재질 이름 recess: 지면보다 낮은 면(노드 extras.mouth = 지면 높이 개구부 세 점). 지형 메시는 그대로 두고(런타임 지형 수정 금지) 깊이만 시선 방향으로
 //     지형면 위 0.3 m 까지 당겨 지형보다 앞에 그린다(uv.x = 지형 아래 깊이). 시선이 개구부 밖을 지나는 조각은 버린다.
-function placeZoneModel(node, toW, sampleY) {
+function placeZoneModel(node, toW, sampleY, sites) {
   const put = (x, y, z, base) => { const [wx, wz] = toW(x, z); return [wx, y + (base ?? sampleY(wx, wz, x, z)), wz]; };
   const glows = [], disp = [];
   let first = null;
   node.traverse(o => {
     if (!o.isMesh) return;
     const g = o.geometry, P = g.attributes.position, a = o.userData.at, base = a && put(a[0], 0, a[1])[1], m = o.material, off = m.userData.off, mouth = o.userData.mouth?.map(q => put(...q));
-    for (let i = 0; i < P.count; i++) P.setXYZ(i, ...put(P.getX(i), P.getY(i), P.getZ(i), base));
-    g.computeBoundingSphere(); g.computeBoundingBox(); o.receiveShadow = true;
+    if (o.userData.campusSite) {
+      // Blender 건물은 원거리 외곽선과 같은 바닥을 쓴다. 정점 복사 없이 한 번만 배치한다.
+      const [x, z] = toW(0, 0), [x1, z1] = toW(1, 1);
+      o.position.set(x, sites?.get(o.userData.campusSite) ?? base, z);
+      o.scale.set(x1 - x, 1, z1 - z);
+      if (g.boundingSphere) dropCpu(g);
+      m.customProgramCacheKey = () => 'campus-lights';
+      m.onBeforeCompile = sh => {
+        // UV에 구운 밝기와 색온도로 유리와 간판만 발광한다. 광원이나 별도 야간 메시가 없다.
+        sh.uniforms.gpN = nightUniform;
+        sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 gpLight;').replace('#include <begin_vertex>', '#include <begin_vertex>\ngpLight=uv;');
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 gpLight;uniform float gpN;').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance+=gpN*gpLight.x*mix(vec3(1.,.68,.35),vec3(.57,.79,1.),gpLight.y);');
+      };
+    } else {
+      for (let i = 0; i < P.count; i++) P.setXYZ(i, ...put(P.getX(i), P.getY(i), P.getZ(i), base));
+      g.computeBoundingSphere(); g.computeBoundingBox();
+    }
+    o.receiveShadow = true;
     if (m.map) { m.map.anisotropy = 8; disp.push(m.map); }
     disp.push(g, m);
     if (m.name === 'glow') {
@@ -293,7 +317,7 @@ function placeZoneModel(node, toW, sampleY) {
     }
     if (off) Object.assign(o.material, { polygonOffset: true, polygonOffsetFactor: off[0], polygonOffsetUnits: off[1] });
   });
-  if (first) first.onBeforeRender = () => { const on = nightUniform.value > .02; for (const g of glows) g.visible = on; }; // 낮에는 그리지 않는다(Draw Call 0)
+  if (first && glows.length) first.onBeforeRender = () => { const on = nightUniform.value > .02; for (const g of glows) g.visible = on; }; // 낮에는 그리지 않는다(Draw Call 0)
   return { node, dispose: () => disp.forEach(d => d.dispose()) };
 }
 
@@ -306,7 +330,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
   if (grid) for (const i of grid[6]) cover[i] = 3;
   const sampleY = (wx, wz, dx, dz) => grid ? sampleTri(grid[0],grid[1],grid[2],grid[3],grid[4],grid[5],wx,wz,cover) : inDem ? heightAt(wx, wz) : (doc.hm?.v ? sampleHmGrid(doc.hm, dx ?? (wx - ox) / sx, dz ?? (wz - oz) / sz) : 45);
   const bCol = mkCol(true), gCol = mkCol(false), disp = [], footprints = [], treeSpots = [];
-  const detail = doc.detail, shells = detail && mkCol(true);
+  const detail = doc.detail, shells = detail && mkCol(true), sites = detail && new Map();
   const group = new THREE.Group(); group.name = `campus-procedural-${doc.id}`;
 
   (doc.buildings || []).forEach((b, bi) => {
@@ -320,7 +344,9 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
     }
     cx /= n; cz /= n;
     const yBase = Mn(maxY, sampleY(cx, cz) * .65 + minY * .35 + .4);
-    addExtrudedBuilding(detail?.names.includes(b.n) ? shells : bCol, wPts, yBase, minY, b.h, b.s || 'modern');
+    const detailed = detail?.names.includes(b.n);
+    if (detailed) sites.set(b.n, yBase);
+    addExtrudedBuilding(detailed ? shells : bCol, wPts, yBase, minY, b.h, b.s || 'modern');
     footprints.push({ pts: wPts, x0: bx0, z0: bz0, x1: bx1, z1: bz1, top: yBase + b.h + 1, name: b.n || '', _zoneId: doc.id });
     if (bi % 3 === 0 && treeSpots.length < 180) {
       const dx = wPts[0] - cx, dz = wPts[1] - cz, d = Mh(dx, dz) || 1, tx = wPts[0] + dx / d * 4.8, tz = wPts[1] + dz / d * 4.8;
@@ -333,7 +359,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
   let dead = false;
   for (const m of doc.monuments || []) {
     if (m.model) { loadModel?.(m.model).then(g => { const p = placeZoneModel(g.scene, toW, sampleY); if (dead) return p.dispose(); group.add(p.node); disp.push(p); }); continue; }
-    const [wx, wz] = toW(m.x, m.z), pl = addMonument(bCol, m, wx, wz, sampleY(wx, wz, m.x, m.z), doc.colors);
+    const [wx, wz] = toW(m.x, m.z), pl = addMonument(detail?.gate === m.kind ? shells : bCol, m, wx, wz, sampleY(wx, wz, m.x, m.z), doc.colors);
     if (pl && !plateSpec) plateSpec = pl;
   }
   addCampusGround(gCol, doc, toW, sampleY, !inDem);
@@ -350,7 +376,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
     mesh.receiveShadow = true;
     group.add(mesh); disp.push(g);
   });
-  for (const a of doc.areas || []) if (/^(water|square|grass)$/.test(a.t) && a.p.length >= 6 && treeSpots.length < 220) {
+  for (const a of doc.areas || []) if (a.autoTrees !== false && /^(water|square|grass)$/.test(a.t) && a.p.length >= 6 && treeSpots.length < 220) {
     for (let i = 0; i < a.p.length && treeSpots.length < 220; i += 6) {
       const [wx, wz] = toW(a.p[i], a.p[i + 1]); treeSpots.push([wx, sampleY(wx, wz, a.p[i], a.p[i + 1]), wz, .95]);
     }
@@ -369,9 +395,10 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
     if (g) { const m = new THREE.Mesh(g, mat); m.receiveShadow = true; group.add(m); disp.push(g); }
   }
   // 가까이에서만 상세 모델을 요청한다. 전송 실패와 로딩 중에는 기존 외곽선을 유지한다.
-  let updateDetail;
+  let updateDetail, plateParent = group;
   if (shells) {
     const fallback = new THREE.Mesh(shells.toGeo(), assets.bldgMat);
+    if (detail.gate) plateParent = fallback;
     fallback.receiveShadow = true;
     group.add(fallback); disp.push(fallback.geometry);
     let requested = false, model;
@@ -379,11 +406,11 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
       const near = !cut && (pos.x - ox) ** 2 + (pos.z - oz) ** 2 < 1200 ** 2;
       if (model) {
         model.visible = near;
-        fallback.visible = !near;
+        fallback.visible = !model.visible; // zero-hitch 가 셰이더 컴파일 중 가리면 외곽선을 유지한다.
       } else if (near && !requested) {
         requested = true;
         loadModel(detail.model).then(g => {
-          const p = placeZoneModel(g.scene, toW, sampleY);
+          const p = placeZoneModel(g.scene, toW, sampleY, sites);
           if (dead) return p.dispose();
           model = p.node; model.visible = false;
           group.add(model); disp.push(p);
@@ -399,7 +426,7 @@ function buildProceduralCampus(doc, O, fineTrees, loadModel) {
     treeSpots.forEach(([tx, ty, tz, sc], i) => { dm.position.set(tx, ty, tz); dm.rotation.set(0, (i * 1.7) % (PI * 2), 0); dm.scale.setScalar(sc); dm.updateMatrix(); inst.setMatrixAt(i, dm.matrix); });
     inst.instanceMatrix.needsUpdate = inst.receiveShadow = true; group.add(inst); disp.push(inst);
   }
-  if (plateSpec) { const p = makeGatePlateMesh(plateSpec, doc.colors?.main || '#14386b'); group.add(p.mesh); disp.push(p.geo, p.mat, p.tex); }
+  if (plateSpec) { const p = makeGatePlateMesh(plateSpec, doc.colors?.main || '#14386b'); plateParent.add(p.mesh); disp.push(p.geo, p.mat, p.tex); }
   return { node: group, footprints, updateDetail, dispose: () => { dead = true; disp.forEach(d => d.dispose()); } };
 }
 

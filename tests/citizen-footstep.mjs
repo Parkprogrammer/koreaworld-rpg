@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { Matrix4, Vector3 } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { getArchetypeCadence } from '../public/npc/core.js';
+
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-feet-'));
+const dir = 'models/citizens/';
+const read = (base, file) => fs.readFileSync(path.join(base, dir, file));
+const rig = JSON.parse(read('public', 'manifest.json')), ba = rig.boneAnimation;
+const raw = new Int16Array(new Uint8Array(read('public', 'walk-bones.bin')).buffer);
+const data = new Int16Array(raw.length);
+try {
+  fs.mkdirSync(path.join(tmp, 'chunks'));
+  fs.writeFileSync(path.join(tmp, 'chunks/manifest.json'), '{}');
+  fs.mkdirSync(path.join(tmp, dir), { recursive: true });
+  for (const file of ['walk-bones.bin', 'manifest.json']) fs.writeFileSync(path.join(tmp, dir, file), read('public', file));
+  execFileSync(process.execPath, ['scripts/pack-chunks-v2.mjs', tmp]);
+  const meta = JSON.parse(read(tmp, 'manifest.json')).boneAnimation;
+  const bin = read(tmp, 'walk-bones.bin');
+  assert.equal(meta.enc, 'd240z');
+  assert.equal(bin.length, raw.byteLength);
+  for (let i = 0; i < data.length; i++) {
+    const z = bin[i] | bin[data.length + i] << 8;
+    data[i] = (z & 1 ? -(z + 1) / 2 : z / 2) + (i >= 240 ? data[i - 240] : 0);
+  }
+  assert.equal(createHash('sha256').update(data).digest('hex'), meta.sha256);
+} finally {
+  fs.rmSync(tmp, { recursive: true, force: true });
+}
+
+// Reproduce shader skinning on vertices, including interpolated rows. At each
+// substep follow the lowest vertex of the stance shoe for that substep and
+// measure absolute longitudinal travel in world space. Perfect contact is 0.
+function measure(bytes, arch, i, verts) {
+  const stride = getArchetypeCadence(arch.id).strideLen;
+  const frames = Array.from({ length: 16 }, (_, f) => {
+    const bones = Array.from({ length: 20 }, (_, b) => {
+      const k = ((i * 48 + f) * 20 + b) * 12;
+      return new Matrix4().set(...Array.from(bytes.subarray(k, k+12), n => n / ba.quantScale), 0, 0, 0, 1);
+    });
+    return verts.map(({ p, main, other, w }) =>
+      p.clone().applyMatrix4(bones[other]).lerp(p.clone().applyMatrix4(bones[main]), w));
+  });
+  let drift = 0, clear = 0;
+  for (let f = 0; f < 16; f++) {
+    const p = frames[f], q = frames[(f+1) % 16], support = f >= 1 && f <= 8 ? 16 : 19;
+    const swing = support === 16 ? 19 : 16;
+    if (Math.min(...p.map((v, j) => verts[j].main === swing ? v.y : Infinity)) > .018) clear++;
+    for (let t = .0625; t < 1; t += .125) {
+      let y = Infinity, lowest = Infinity, slip = 0;
+      for (let j = 0; j < p.length; j++) {
+        const h = p[j].y * (1-t) + q[j].y * t;
+        lowest = Math.min(lowest, h);
+        if (verts[j].main === support && h < y) {
+          y = h;
+          slip = Math.abs(q[j].z - p[j].z + stride / 16);
+        }
+      }
+      assert.ok(lowest >= -.001 && lowest <= .012, 'grounded throughout the cycle');
+      drift += slip / 8;
+    }
+  }
+  return { drift, clear };
+}
+
+let old = 0, now = 0;
+for (const [i, arch] of rig.archetypes.entries()) {
+  const start = i * 48 * 240, next = start + 48 * 240;
+  assert.deepEqual(data.subarray(start + 16 * 240, next), raw.subarray(start + 16 * 240, next), 'other clips unchanged');
+  const glb = new Uint8Array(fs.readFileSync('public/' + arch.file));
+  const { scene } = await new GLTFLoader().parseAsync(glb.buffer, '');
+  const verts = [];
+  scene.traverse(o => {
+    if (!o.isMesh) return;
+    const { position, uv } = o.geometry.attributes;
+    for (let j = 0; j < position.count; j++) {
+      const tag = Math.round(uv.getX(j));
+      if (tag >> 8 >= 14) verts.push({ p: new Vector3().fromBufferAttribute(position, j), main: tag >> 8, other: tag & 255, w: uv.getY(j) });
+    }
+  });
+  const before = measure(raw, arch, i, verts), after = measure(data, arch, i, verts);
+  assert.ok(after.drift < .02 && after.drift < before.drift * .1, arch.id);
+  assert.ok(after.clear >= 12 && after.clear > before.clear, arch.id);
+  old += before.drift;
+  now += after.drift;
+}
+const cm = metres => (metres * 100 / rig.archetypes.length).toFixed(2);
+console.log('[PASS] 9 walking clips, mean planted foot drift per cycle (cm):', cm(old), '->', cm(now));

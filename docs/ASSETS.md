@@ -73,6 +73,30 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### Seoul streets and campuses / 서울 도심과 대학가
+
+The models and baked maps below are original KO-OP assets (CC BY-SA 4.0).
+The generators under [scripts/blender](../scripts/blender/) record reference material.
+Public photos guide proportions and materials. The models use no photo textures from these references.
+OSM positions and existing map footprints have the data licenses listed below.
+Some buildings fit a smaller game parcel. Lighting is approximate.
+
+아래 모델과 조명 지도는 이 프로젝트에서 제작했습니다(CC BY-SA 4.0).
+사진은 형태와 재질을 참고하는 데 사용했습니다. 위치와 부지 자료의 출처는 아래 지도 항목을 참조하세요.
+일부 건물은 게임 부지에 맞게 축소했고 조명은 추정했습니다.
+
+| Generator / 제작 스크립트 | Outputs / 결과물 |
+|---|---|
+| gen_gwanghwamun_gate.py, gen_a51_gwanghwamun_statues.py, gen_hanyang_gates.py | `gwanghwamun-gate.glb`, `gwanghwamun-statues.glb`, `heunginjimun.glb`, `sungnyemun.glb` |
+| gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
+| gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
+| gen_a78_yonsei_underwood.py, campus_historic.py | `uni-ewha-gate.glb`, `uni-khu-gate.glb`, `uni-korea-gate.glb`, `uni-yonsei-gate.glb`, `yonsei-underwood.glb` |
+| [campus_zones.py](../scripts/blender/campus_zones.md) | `knsu-landmarks.glb`, `seoultech-landmarks.glb`, `uos-landmarks.glb` |
+| campus_entries.py, [gate references and approach markers / 정문과 진입 표지](../scripts/blender/campus_entries_sites.json) | `campus-entry-chongshin.glb`, `campus-entry-chung-ang.glb`, `campus-entry-gangseo.glb`, `campus-entry-hansung.glb`, `campus-entry-hanyang-womens.glb`, `campus-entry-hanyang.glb`, `campus-entry-hufs.glb`, `campus-entry-kookmin.glb`, `campus-entry-kwangwoon.glb`, `campus-entry-sejong.glb`, `campus-entry-seoul-womens.glb`, `campus-entry-snue.glb`, `campus-entry-sogang.glb`, `campus-entry-sookmyung.glb`, `campus-entry-soongeui.glb`, `campus-entry-soongsil.glb`, `campus-entry-sungkonghoe.glb`, `campus-entry-sungkyunkwan.glb` |
+| [campus_city.py, footprint IDs and facade estimates / 건물 외곽선과 외벽 추정](../scripts/blender/campus_city_sources.md) | `campus-city-baewha.glb`, `campus-city-catholic.glb`, `campus-city-chongshin.glb`, `campus-city-chungang.glb`, `campus-city-dongduk.glb`, `campus-city-dongguk.glb`, `campus-city-dongyang.glb`, `campus-city-hanshin.glb`, `campus-city-hansung.glb`, `campus-city-hanyang.glb`, `campus-city-hongik.glb`, `campus-city-hufs.glb`, `campus-city-hywu.glb`, `campus-city-induk.glb`, `campus-city-kaist.glb`, `campus-city-karts.glb`, `campus-city-knou.glb`, `campus-city-konkuk.glb`, `campus-city-kookmin.glb`, `campus-city-kopo.glb`, `campus-city-kwangwoon.glb`, `campus-city-kyonggi.glb`, `campus-city-mjc.glb`, `campus-city-mtu.glb`, `campus-city-myongji.glb`, `campus-city-sahmyook.glb`, `campus-city-sangmyung.glb`, `campus-city-sejong.glb`, `campus-city-seoil.glb`, `campus-city-shu.glb`, `campus-city-shyu.glb`, `campus-city-skku.glb`, `campus-city-skuniv.glb`, `campus-city-snu-yeongeon.glb`, `campus-city-snue.glb`, `campus-city-sogang.glb`, `campus-city-sookmyung.glb`, `campus-city-soongsil.glb`, `campus-city-sungshin.glb`, `campus-city-swu.glb` |
+
+[City light map / 서울 야간 조명 지도](../scripts/bake-seoul-night.mjs) builds `seoul-night.webp` from game roads and building clusters. It estimates light spill, not measured illuminance. 도로와 건물 분포로 빛 번짐을 추정한 지도입니다.
+
 ## Map and world data
 
 | Data | Source | License |
