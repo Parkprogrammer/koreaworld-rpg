@@ -40,7 +40,8 @@ console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
   for (const k of ['low', 'empty']) assert.ok(en[FUEL_MSG[k]], k);
   assert.match(src, /if \(fuelOn && c\.fuel <= 0 && acc > 0 && c\.speed >= 0\) acc = 0;/);
     const ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
-  assert.match(ci, /l = Math\.max\(0, Math\.min\(J\.menu\.fuel\[0\]\[1\] \/ fp, tk - f0\)\), back = Math\.floor\(\(J\.menu\.fuel\[0\]\[1\] - l \* fp\) \/ 10\) \* 10;/);
+  assert.match(ci, /const fw = fx === 'fuel' && Number\.isFinite\(track\) \? track : J\.menu\.fuel\[0\]\[1\];/);
+  assert.match(ci, /l = Math\.max\(0, Math\.min\(fw \/ fp, tk - f0\)\), back = Math\.floor\(\(fw - l \* fp\) \/ 10\) \* 10;/);
   assert.match(ci, /c\.fuel = f0 \+ l;/);
   { const J = JSON.parse(fs.readFileSync('public/data/city-interact.json')); assert.ok(J.t.fuelTank && J.t.fuelBack && en[J.t.fuelTank] && en[J.t.fuelBack]); }
   assert.equal(coldK(25), 1); assert.equal(coldK(30), 1); assert.ok(Math.abs(coldK(-6.7) - 1 / .85) < 1e-9); assert.equal(coldK(-20), coldK(-6.7)); assert.equal(coldK(undefined), 1);
