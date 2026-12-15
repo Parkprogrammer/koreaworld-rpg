@@ -2244,7 +2244,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // 앞을 막는 것들(다른 차, 보행자, 플레이어, 플레이어 차)을 10m 격자에 넣고, 차마다 진행 방향 부채꼴 안만 본다.
   // 장애물 격자 키는 Smi(작은 정수) 범위로 접는다: i * 100003 + j는 서울 밖에서 2^30을 넘어 조회마다 숫자 상자를 만들었다.
   // 327 km마다 같은 칸이 되지만, 쓰는 곳마다 실제 거리로 다시 거르므로 결과는 같다.
-  const OB = 10, obGrid = new Map(), obPool = [], obKey = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff);
+  const RL = { rl: 1 }, OB = 10, obGrid = new Map(), obPool = [], obKey = (i, j) => ((i & 0x7fff) << 15) | (j & 0x7fff);
   let obN = 0, pursueX = 0, pursueZ = 0;
   function addOb(x, y, z, r, kind, ref, vx = 0, vz = 0) {
     const o = obPool[obN] ||= { x: 0, y: 0, z: 0, r: 0, kind: 0, ref: null, vx: 0, vz: 0 };
@@ -2632,7 +2632,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const inJamQ = jamL > 0.3 && (e.jc || e.ju || e.ja || e.jr) && w && (w.edge === e && w.motion[0] > m[0] || w.edge?.u === e.v);
       if ((ag.blockT += dt) > 8 && (!inJamQ && (w?.blockT > 8 && (ag.slot > w.slot || w.blockT > ag.blockT + 4) || ag.blockT > 14 && d2 > 6400) || ag.blockT > 90 && w && w.motion[1] < 0.3)) ag.blockRecycle = ag.blockT > 45 ? 2 : 1;
     }
-    else if (sp < 0.3 && ag._who >= 1) {
+    else if (sp < 0.3 && ag._who >= 1 && !ag._wr?.rl) {
       ag.blockT += dt;
       // 사람이나 플레이어 때문에 서 있으면 경적
       if (ag.blockT > (ag._who === 1 ? 3.5 : 1.2) && ag.honkCd <= 0 && !ag.isBus) {
@@ -2999,6 +2999,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const g = globalThis.__game?.hour; lgPX = px; lgPZ = pz; LG.frame(dt, simTime, g ?? (rushH === rushH ? rushH : 12), lgCtx);
       for (const a of LG.onRoad()) { const y = a.pk?.motion[5] ?? py, fx = Msin(a.yaw), fz = Mcos(a.yaw); for (const t of [-1.6, 0, 1.6]) addOb(a.x + fx * t, y, a.z + fz * t, 1, 1, a); }
     }
+    // [BLDG-A] level crossing warning (props-ext/level-crossings.js via the trains): cars wait short of the track (Road Traffic Act art. 24), no horn, no recycle
+    if (krN) for (const p of scene?.userData?.trainsApi?.()?.shut?.() || []) addOb(p[0], p[1], p[2], 4, 1, RL);
     if (!ridingAgent) {
       if (car) addOb(playerCarPos.x, playerCarPos.y, playerCarPos.z, 2.2, 3, null);
       else if (st?.mode !== 'fly') addOb(px, py, pz, 0.5, 2, null);

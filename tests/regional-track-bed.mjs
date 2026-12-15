@@ -8,7 +8,8 @@
 //     (sleeper centre >= that ground + KR_LIFT + 0.3 - 0.03 - 0.01; the bed top is 0.3 over the base, the sleeper 3 cm under the top)
 //  3. rails: the track mesh holds rail head, web and foot vertices (rail colours) near the player; the bed top there has no painted
 //     sleeper pattern (aR.y 9)
-//  4. a level crossing (36.14258,128.29404, tile state 2): deck vertices and crossing post vertices (boom red, lamp red) within 40 m;
+//  4. a level crossing (36.14258,128.29404, tile state 2): deck vertices and crossing post vertices (lamp red) within 40 m, the crossing
+//     in level-crossings.js (four posts, booms);
 //     no sleeper within 2 m of the crossing road point (they stop 2.5 m short)
 //  5. low spec: sleepers within SLEEPER_R_LOW only
 // Run: node tests/regional-track-bed.mjs
@@ -95,10 +96,14 @@ const sleepersOf = sc => { const m = sc.getObjectByName('railway-sleepers'), M =
 {
   const [cx, cz] = xz(36.14258, 128.29404), { rw, scene } = await build(36.14258, 128.29404);
   const cols = colorsNear(scene.getObjectByName('railways'), cx, cz, 40), n = k => cols.get(rgb(k)) || 0;
-  const deck = n([.16, .16, .17]), boom = n([.82, .1, .08]), lamp = n([.35, .04, .03]), post = n([.92, .92, .9]);
+  const deck = n([.16, .16, .17]), lamp = n([.35, .04, .03]), post = n([.92, .92, .9]);
   const S = sleepersOf(scene), onX = S.filter(([x, , z]) => Math.hypot(x - cx, z - cz) < 2).length;
-  console.log(`[info] crossing 36.14258,128.29404: deck ${deck}, boom ${boom}, lamp ${lamp}, post ${post} vertices within 40 m; sleepers within 2 m ${onX}`);
-  assert.ok(deck >= 8 && boom >= 40 && lamp >= 16 && post >= 40, 'crossing deck and posts');
+  // booms are their own instanced mesh now (level-crossings.js via trains.js), raised while no train comes
+  for (let k = 0; k < 400 && !rw.trains?.crossings?.list.length; k++) await sleep(5);
+  const CL = (rw.trains?.crossings?.list || []).filter(c => Math.hypot(c.x - cx, c.z - cz) < 40), bm = scene.getObjectByName('crossing-booms');
+  console.log(`[info] crossing 36.14258,128.29404: deck ${deck}, lamp ${lamp}, post ${post} vertices within 40 m; sleepers within 2 m ${onX}; crossings ${CL.length}, posts ${CL[0]?.posts.length}, booms ${bm?.count}`);
+  assert.ok(deck >= 8 && lamp >= 16 && post >= 40, 'crossing deck and posts');
+  assert.ok(CL.length >= 1 && CL[0].posts.length === 4 && CL[0].p.length >= 2 && bm?.count >= 4, 'a crossing with four posts and their booms');
   assert.equal(onX, 0, 'no sleepers on the road crossing');
   console.log('[PASS] 4. level crossing: deck, banded posts, crossbucks, lamps and raised booms');
   rw.dispose();
