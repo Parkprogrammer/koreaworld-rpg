@@ -99,11 +99,21 @@
   "features": [
    {
     "t": "hongsal",
+    "name": "선릉 홍살문",
     "lat": 37.507457,
     "lon": 127.04664,
     "a": -0.27248,
     "w": 4.4,
     "h": 6.6
+   },
+   {
+    "t": "chamdo",
+    "name": "선릉 참도",
+    "from": [37.507457, 127.04664],
+    "to": [37.5081233, 127.0464061],
+    "a": -1.84327,
+    "stopBefore": 11.7,
+    "est": true
    },
    {
     "t": "mound",
@@ -113,15 +123,41 @@
     "a": -1.84327,
     "r": 8.5,
     "h": 4.0,
+    "kind": "single",
+    "byeongpung": true,
+    "nangan": true,
+    "est": true
+   },
+   {
+    "t": "mound",
+    "name": "정현왕후릉",
+    "lat": 37.508831,
+    "lon": 127.047626,
+    "a": -1.84327,
+    "r": 8.0,
+    "h": 3.8,
+    "kind": "single",
+    "byeongpung": false,
+    "nangan": true,
     "est": true
    },
    {
     "t": "hongsal",
+    "name": "정릉 홍살문",
     "lat": 37.507756,
     "lon": 127.05328,
     "a": -0.76629,
     "w": 4.4,
     "h": 6.6
+   },
+   {
+    "t": "chamdo",
+    "name": "정릉 참도",
+    "from": [37.507756, 127.05328],
+    "to": [37.5083216, 127.0525948],
+    "a": -2.33709,
+    "stopBefore": 11.9,
+    "est": true
    },
    {
     "t": "mound",
@@ -131,6 +167,9 @@
     "a": -2.33709,
     "r": 8.5,
     "h": 4.0,
+    "kind": "single",
+    "byeongpung": true,
+    "nangan": true,
     "est": true
    }
   ],
@@ -164,11 +203,32 @@
   "features": [
    {
     "t": "hongsal",
+    "name": "정릉 홍살문",
     "lat": 37.6023698,
     "lon": 127.0069843,
     "a": 4.52407,
     "w": 4.4,
     "h": 6.6,
+    "est": true
+   },
+   {
+    "t": "chamdo",
+    "name": "정릉 참도",
+    "from": [37.6023698, 127.0069843],
+    "to": [37.6022686, 127.0063163],
+    "a": 2.95328,
+    "stopBefore": 13.5,
+    "est": true
+   },
+   {
+    "t": "bigak",
+    "name": "정릉 비각",
+    "lat": 37.6024187,
+    "lon": 127.006269,
+    "a": 4.52407,
+    "w": 5.2,
+    "d": 4.8,
+    "doubleStele": false,
     "est": true
    },
    {
@@ -179,6 +239,11 @@
     "a": 2.95328,
     "r": 8.5,
     "h": 4.0,
+    "kind": "single",
+    "byeongpung": false,
+    "nangan": true,
+    "lantern": "square",
+    "steep": true,
     "est": false
    }
   ],
@@ -188,6 +253,7 @@
   "features": [
    {
     "t": "hongsal",
+    "name": "의릉 홍살문",
     "lat": 37.6043977,
     "lon": 127.0575554,
     "a": 3.14827,
@@ -196,13 +262,26 @@
     "est": true
    },
    {
+    "t": "chamdo",
+    "name": "의릉 참도",
+    "from": [37.6043977, 127.0575554],
+    "to": [37.6038569, 127.0575509],
+    "a": 1.57748,
+    "stopBefore": 14.3,
+    "est": true
+   },
+   {
     "t": "mound",
     "name": "의릉",
     "lat": 37.603226,
     "lon": 127.0575456,
     "a": 1.57748,
-    "r": 8.5,
-    "h": 4.0,
+    "r": 7.5,
+    "h": 3.6,
+    "kind": "tandem",
+    "tandemGap": 25.0,
+    "byeongpung": false,
+    "nangan": true,
     "est": true
    }
   ],
@@ -212,6 +291,7 @@
   "features": [
    {
     "t": "hongsal",
+    "name": "태릉 홍살문",
     "lat": 37.6330368,
     "lon": 127.0973573,
     "a": -0.14328,
@@ -220,13 +300,37 @@
     "est": true
    },
    {
+    "t": "chamdo",
+    "name": "태릉 참도",
+    "from": [37.6330368, 127.0973573],
+    "to": [37.6335721, 127.0972602],
+    "a": -1.71408,
+    "stopBefore": 13.6,
+    "est": true
+   },
+   {
+    "t": "bigak",
+    "name": "태릉 비각",
+    "lat": 37.6336286,
+    "lon": 127.097447,
+    "a": -0.14328,
+    "w": 5.2,
+    "d": 4.8,
+    "doubleStele": false,
+    "est": true
+   },
+   {
     "t": "mound",
     "name": "태릉",
     "lat": 37.6341965,
     "lon": 127.0971469,
     "a": -1.71408,
-    "r": 8.5,
-    "h": 4.0,
+    "r": 9.0,
+    "h": 4.3,
+    "kind": "single",
+    "byeongpung": true,
+    "nangan": true,
+    "scale": 1.08,
     "est": true
    }
   ],
@@ -236,6 +340,7 @@
   "features": [
    {
     "t": "hongsal",
+    "name": "강릉 홍살문",
     "lat": 37.6390076,
     "lon": 127.1057992,
     "a": 5.84019,
@@ -244,13 +349,37 @@
     "est": true
    },
    {
+    "t": "chamdo",
+    "name": "강릉 참도",
+    "from": [37.6390076, 127.1057992],
+    "to": [37.6394962, 127.1055077],
+    "a": 4.2694,
+    "stopBefore": 11.0,
+    "est": true
+   },
+   {
+    "t": "bigak",
+    "name": "강릉 비각",
+    "lat": 37.6395631,
+    "lon": 127.10568,
+    "a": 5.84019,
+    "w": 5.2,
+    "d": 4.8,
+    "doubleStele": false,
+    "est": true
+   },
+   {
     "t": "mound",
     "name": "강릉",
     "lat": 37.6400662,
     "lon": 127.1051676,
     "a": 4.2694,
-    "r": 8.5,
-    "h": 4.0,
+    "r": 7.6,
+    "h": 3.9,
+    "kind": "twin",
+    "sep": 8.5,
+    "byeongpung": true,
+    "nangan": true,
     "est": true
    }
   ],
@@ -260,6 +389,7 @@
   "features": [
    {
     "t": "hongsal",
+    "name": "헌릉 홍살문",
     "lat": 37.4646241,
     "lon": 127.0838903,
     "a": -0.48749,
@@ -268,17 +398,32 @@
     "est": true
    },
    {
+    "t": "chamdo",
+    "name": "헌릉 참도",
+    "from": [37.4646241, 127.0838903],
+    "to": [37.4651018, 127.0835718],
+    "a": -2.05829,
+    "stopBefore": 12.6,
+    "est": true
+   },
+   {
     "t": "mound",
     "name": "헌릉",
     "lat": 37.4656593,
     "lon": 127.0832002,
     "a": -2.05829,
-    "r": 8.5,
+    "r": 7.8,
     "h": 4.0,
+    "kind": "twin",
+    "sep": 8.8,
+    "byeongpung": true,
+    "nangan": true,
+    "extraStatues": true,
     "est": true
    },
    {
     "t": "hongsal",
+    "name": "인릉 홍살문",
     "lat": 37.4644991,
     "lon": 127.0808106,
     "a": -0.03974,
@@ -287,13 +432,36 @@
     "est": true
    },
    {
+    "t": "chamdo",
+    "name": "인릉 참도",
+    "from": [37.4644991, 127.0808106],
+    "to": [37.4650395, 127.0807836],
+    "a": -1.61054,
+    "stopBefore": 14.5,
+    "est": true
+   },
+   {
+    "t": "bigak",
+    "name": "인릉 비각",
+    "lat": 37.4651061,
+    "lon": 127.080985,
+    "a": -0.03974,
+    "w": 5.6,
+    "d": 5.0,
+    "doubleStele": true,
+    "est": true
+   },
+   {
     "t": "mound",
     "name": "인릉",
     "lat": 37.4656699,
     "lon": 127.0807521,
     "a": -1.61054,
-    "r": 8.5,
-    "h": 4.0,
+    "r": 8.6,
+    "h": 4.1,
+    "kind": "single",
+    "byeongpung": false,
+    "nangan": true,
     "est": true
    }
   ],
