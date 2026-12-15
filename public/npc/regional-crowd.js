@@ -738,6 +738,8 @@ export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
 //   약 275역, 이 저장소 역 자료의 역당 출구 5.88개 -> 출구당 하루 약 4,100명이 내려감. 위 지방 비율로는 출구당 1,176명이라 SEOUL_METRO_K배.
 //   수송 인원에 환승이 들어 있어 개찰구로 드나드는 사람은 이보다 적음(약 0.85로 줄임, 추정)
 export const SEOUL_METRO_K = 3;
+// 서울 평일 막차는 0시 30분 무렵(app-ext/subway.js metroSchedule): 들어가는 사람은 그때까지, 나오는 사람은 45분 더(지방 METRO_HOURS와 같은 틈)
+export const SEOUL_METRO_LATE = { down: 24.5, up: 25.25 };
 // 날씨: 서울교통공사 2025년 승차 분석(2026-06 보도) 비 오는 날(하루 10 mm 이상) 평일 -3.5%, 주말 -5.6%; 폭염(6~9월 최고 33도 이상)
 // 평일 -3.5%, 주말 -5.4%. 비는 날씨 모드 rain, 폭염은 실황 기온에서 그날 최고를 어림(일교차 반폭 4.2도, weather.js DIURNAL과 같음, 추정).
 // 서울 자료를 지방 도시철도에 그대로 씀(추정)
@@ -779,7 +781,7 @@ export function createMetroFlow(opt = {}) {
     const ctx = withEnv(ctx0, api.env), live = new Set(crowd || []);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
-    const wx = metroWx(ctx.wkEnd, ctx.h), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down', nyeMetro()) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up', nyeMetro()) / 60;
+    const wx = metroWx(ctx.wkEnd, ctx.h), lt = w => Math.max(nyeMetro(), opt.late && !ctx.wkEnd ? opt.late[w] : 0), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down', lt('down')) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up', lt('up')) / 60;
     const near = (mx || []).map(m => [Math.hypot(m.mx - ctx.px, m.mz - ctx.pz), m]).filter(q => q[0] <= METRO_NEAR).sort((a, b) => a[0] - b[0]).slice(0, METRO_MAX);
     let n = 0;
     for (const [, m] of near) {
