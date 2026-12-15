@@ -71,9 +71,45 @@ export async function hdNear(x,z,r) {
   return out;
 }
 
+// Sparse 16 km packs shared by neighbouring near chunks. Keep only the
+// packed bytes on the main thread and transfer this chunk's entries by value.
+let paintIndex;
+const paintCache=new Map();
+async function paintChunk({tx,tz}) {
+  const id=(tx>>5)+'_'+(tz>>5);
+  const ids=await (paintIndex??=get('../paint/index.json').then(r=>r.json()).catch(()=>{
+    paintIndex=null;
+    return {};
+  }));
+  if(!ids[id])return;
+  let job=paintCache.get(id);
+  if(job)paintCache.delete(id);
+  else job=get('../paint/'+id+'.bin?v='+ids[id]).then(r=>r.arrayBuffer()).then(buf=>{
+    const d=new DataView(buf);
+    if(d.getUint32(0)!==0x52504c31 || 2054+d.getUint16(2052,true)*10!==buf.byteLength)
+      throw Error('Invalid RPL1');
+    return d;
+  }).catch(()=>{ if(paintCache.get(id)===job)paintCache.delete(id); });
+  paintCache.set(id,job);
+  if(paintCache.size>6)paintCache.delete(paintCache.keys().next().value);
+  const d=await job;
+  if(!d)return;
+  const o=4+2*((tx&31)+32*(tz&31)), start=d.getUint16(o,true), end=d.getUint16(o+2,true);
+  if(end<=start || end>d.getUint16(2052,true))return;
+  const rows=new Map();
+  for(let i=start;i<end;i++) {
+    const k=2054+10*i;
+    rows.set(d.getUint32(k,true),[d.getUint16(k+4,true),d.getUint16(k+6,true),d.getUint16(k+8,true)]);
+  }
+  return rows;
+}
+
 // Begin I/O alongside chunk decoding. Use the same bounded request as traffic
 // so cold-cache chunks also receive their matching stop lines.
 export async function hdChunk(m) {
-  const {stops, crossings, bumps, lanes} = await hdNear(500*m.tx+250,500*m.tz+250,250);
-  return stops.length || crossings.length || bumps.length || lanes.length ? {stops,crossings,bumps,lanes} : null;
+  const [{stops,crossings,bumps,lanes},paint]=await Promise.all([
+    hdNear(500*m.tx+250,500*m.tz+250,250),paintChunk(m).catch(()=>null)
+  ]);
+  return paint || stops.length || crossings.length || bumps.length || lanes.length ?
+    {stops,crossings,bumps,lanes,paint} : null;
 }

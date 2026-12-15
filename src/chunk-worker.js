@@ -128,10 +128,15 @@ let HG = null; // init은 워커마다 한 번(streamer), 다시 보낼 일이 �
 // 구간 목록 H([ax, az, bx, bz, 반폭] 5개씩)의 25 m 격자 판정, own: [px, pz, ux, uz, 반폭] 주면 이 길 자신이 이웃 청크로 이어지는 구간(나란하고 중심선 3 m 안, 더 넓지 않음)은 뺀다
 const segHits = (H, pd) => {
   const [add, at] = grid25();
-  for (let i = 0; i < H.length; i += 5) add(H[i], H[i + 1], H[i + 2], H[i + 3], i, H[i + 4] + pd);
-  return (x, z, pad, own) => at(x, z).some(i => segDist(x, z, H[i], H[i + 1], H[i + 2], H[i + 3]) < H[i + 4] + pad && !(own &&
-    abs((H[i + 2] - H[i]) * own[2] + (H[i + 3] - H[i + 1]) * own[3]) > .85 * hypot(H[i + 2] - H[i], H[i + 3] - H[i + 1]) &&
-    H[i + 4] < own[4] + .3 && segDist(own[0], own[1], H[i], H[i + 1], H[i + 2], H[i + 3]) < 3));
+  for (let i = 0; i < H.length; i += 5) {
+    const x = H[i], z = H[i+1], X = H[i+2], Z = H[i+3], w = H[i+4];
+    add(x, z, X, Z, [x,z,X,Z,w,...sdir(x,z,X,Z)], w + pd);
+  }
+  const hit = (x, z, pad, own) => at(x, z).some(([a,b,c,d,w,u,v]) =>
+    segDist(x,z,a,b,c,d) < w + pad && !(own && abs(u * own[2] + v * own[3]) > .85 &&
+    w < own[4] + .3 && segDist(own[0],own[1],a,b,c,d) < 3));
+  hit.at = at;
+  return hit;
 };
 // 바이트 상쇄: haloHit은 if 안 || 사슬에서만 쓰여(참,거짓만) ?.length > 0 → ?.length 같은 동작
 const haloHit = (x, z, pad) => I.haloRoads?.length && (HG ||= segHits(I.haloRoads, 12))(x, z, pad);
@@ -156,10 +161,10 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   const dbox = (...a) => box(detB, ...a), yAt = (Y, i, x, z) => Y[i] ?? ht(x, z) + Y;
   const ribbon = (P, w, dy, col, det, jFn, off = 0, uvS = .2, u0 = 0) => {
     const hw = w * .5, cols = dy[0] != null ? 1 : w > 16 ? 4 : w > 7 ? 2 : 1;
-    let prev = -1, arc = 0;
+    let prev = -1, arc = P.arc || 0;
     for (let i = 0; i < P.length; i++) {
       if (i) arc += sl(P, i);
-      const [nx, nz] = segN(P, i), [px, pz] = P[i], row0 = roadB.p.length / 3;
+      const [nx, nz] = P[i].n || segN(P, i), [px, pz] = P[i], row0 = roadB.p.length / 3;
       for (let k = 0; k <= cols; k++) {
         const frac = 1 - 2 * k / cols, d = off + hw * frac, vx = px + nx * d, vz = pz + nz * d;
         roadB.v(vx, yAt(dy, i, vx, vz), vz, 0, 1, 0, [col[0], jFn ? jFn(vx, vz, i) : det >= 10 ? 1 : col[1], col[2]],
@@ -201,12 +206,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       ramps.push(r);
     } else for (let j = 2; j < Q.length; j += 2) nbS.push(Q[j - 2], Q[j - 1], Q[j], Q[j + 1], w * .5);
   }
-  const nbHit = segHits(nbS, 6);
+  const nbHit = segHits(nbS, 15);
+  const fromCenter = ([x,z]) => max(abs(x-hcx0-250),abs(z-hcz0-250));
   const maskHan = I.hanBridges.some(b => overlaps(hcx0 - 120, hcz0 - 120, hcx0 + 620, hcz0 + 620, b.x0, b.z0, b.x1b, b.z1b));
   const ways = [], [gAdd, gAt] = grid25();
   for (const r of ch.roads) {
     const pts = [], f = r.flags;
-    for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]);
+    eachPt(r.pts, (x,z) => pts.push([x,z]));
     SM?.curve?.(r, pts, isNear);
     let parts = [pts];
     if (maskHan && r.c != 8 && pts.length > 1 && !SM?.x?.(pts)) {
@@ -634,7 +640,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       // 나란히 겹친 차도는 위에 그려지는 쪽(ry 큰 쪽)만 차선을 남긴다: 둘 다 지우면 올림픽대로 합류부처럼 넓은 민짜 아스팔트가 된다
       else if (_st > .02 && _st < .98 && sd < s[4] + 1.2 && ovW(s[7], wi)) d = min(d, (sd - s[4]) * 4);
     }
-    return d;
+    return SM?.cross?.(x,z,ux,uz,d) ?? d;
   };
   const datumAt = (x, z) => {
     const ov = I.overview, use = ov && sampleT(ov, x, z) != null;
@@ -674,7 +680,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     const endC = [0, last].map((idx, e) => {
       const p = P[idx], a = P[e ? idx - 1 : 0], b = P[e ? idx : 1], [ux, uz] = sdir(...a, ...b);
       const hy = maskHan ? hanHit(p[0], p[1], ux, uz, 1) : null;
-      return [exp ? !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) || hy != null : max(abs(p[0] - hcx0 - 250), abs(p[1] - hcz0 - 250)) > 228 || brE[sk(p)]?.[0] > 1, hy];
+      return [exp ? !!(r.f & (e ? RFLAG_CONT1 : RFLAG_CONT0)) || hy != null : fromCenter(p) > 228 || brE[sk(p)]?.[0] > 1, hy];
     });
     const E = [0, last].map(i => SM?.e?.(sk(P[i])));
     // 높이 상한 0인 교대는 주변 평균 지형 대신 접속 차로와 같은 지면에서 시작한다.
@@ -709,7 +715,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   }
   const extPt = (a, b, e) => { const t = e / (dst(a, b) || 1); return [...lp(a, b, -t), t]; };
   // 입체 도로 구조물(public/structs/road-structs.js, 번들 밖): 육교,계단,터널 입구를 그리고, 걸을 수 있는 상판,계단 길은 아래 roadSegs의 ways.filter에 더한다
-  SM?.(ch, roadB, isNear && ways);
+  SM?.(ch, roadB, isNear && ways, hd, nbHit.at, segDist);
   for (let wi = 0; wi < ways.length; wi++) {
     const r = ways[wi];
     if (!isNear && r.c > 3 && r.c != 8) continue;
@@ -750,10 +756,10 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       const norms = P.map((_, i) => segN(P, i)), ji = (x, z, i) => jAt(x, z, wi, norms[i][1], -norms[i][0]), jc = P.map(([px, pz], i) => ji(px, pz, i));
       const rp = P.slice(), ext = min(w * .28, 2.2);
       for (const [a, b] of [[0, 1], [P.length - 1, P.length - 2]]) {
-        if (street(...P[a], .5, wi)) rp[a] = extPt(P[a], P[b], ext);
-        else if (abs(P[a][0] - hcx0 - 250) > 249.2 || abs(P[a][1] - hcz0 - 250) > 249.2) rp[a] = extPt(P[a], P[b], .35);
+        const d = street(...P[a], .5, wi) ? ext : fromCenter(P[a]) > 249.2 ? .35 : 0;
+        if (d) rp[a] = extPt(P[a], P[b], d);
       }
-      ribbon(rp, w, ry, rCol, rCode, rCode ? (ex, ez, i) => clamp((min(jc[i], ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
+      ribbon(rp, w, ry, rCol, rCode + (SM?.paint?.(rp,P,r) || 0), rCode ? (ex, ez, i) => clamp((min(jc[i], ji(ex, ez, i)) + 6) / 24, 0, 1) : 0);
       // 고속화도로(c0)와, 끝이 고속화도로에 닿고 건물 없는 일방 램프(c1, c2)에는 보도를 깔지 않는다: 비탈을 따라 흰 띠(벽처럼 보임)가 생기던 것 (성수JC 2026-12-12)
       const hw = w * .5, noSw = c == 0 || (r.o && c <= 2 && [P[0], P.at(-1)].some(p => onRoad(...p, 3, 0)) && !P.some((p, i) => i % 3 == 0 && [1, -1].some(s => [8, 16].some(d => hitsBldg(p[0] + norms[i][0] * s * (hw + d), p[1] + norms[i][1] * s * (hw + d))))));
       const swFull = noSw ? 0 : PROFILE[5][c], runs = [], offsets = [], cands = swFull > 1.8 ? [swFull, 1.8] : [swFull];
@@ -840,13 +846,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         if (dLen < 3.6) continue;
         const p0x = jx + dx * at, p0z = jz + dz * at, pt = t => [p0x + dx * t, p0z + dz * t], m = pt(1.8);
         if (street(...m, .4, wi) || jAt(...m, wi, dx, dz) < .2) continue;
-        pad(p0x, p0z, dx, dz, hw, (r.y || RY[r.c]) + .022, dLen, [hw / 30, r.o, +((!r.o || dir < 0) && dLen >= 6 && jAt(...pt(7.5), wi, dx, dz) >= 4)]);
+        pad(p0x, p0z, dx, dz, hw, (r.y || RY[r.c]) + .022, dLen, [hw / 30, r.o + (r.lanes || 0), +((!r.o || dir < 0) && dLen >= 6 && jAt(...pt(7.5), wi, dx, dz) >= 4)]);
       }
     }
   }
 
   // Mid 청크도 40% 밀도로 나무를 낸다(모두 trees0, streamer가 가벼운 원뿔로 그림): 가까운 반경 밖에서 숲이 직선으로 끊기지 않게
-  const trees0 = [], trees1 = [];
+  const trees0 = [], trees1 = [], tb = [INF, INF, INF, -INF, -INF, -INF];
   if (activeTiles.length || I.overview) {
     const { cell = 10, x0: gX0 = hcx0, z0: gZ0 = hcz0 } = I.grid || {}, fi = (v, o) => fl((v - o) / cell);
     for (let j = fi(hcz0, gZ0), j1 = fi(hcz0 + 500, gZ0); j <= j1; j++) for (let i = fi(hcx0, gX0), i1 = fi(hcx0 + 500, gX0); i <= i1; i++) {
@@ -861,28 +867,21 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
       if (ht(x, z, 1) == 3 || ht(x + 4, z, 1) == 3 || ht(x - 4, z, 1) == 3 || ht(x, z + 4, 1) == 3 || ht(x, z - 4, 1) == 3) continue;
       const y = ht(x, z);
       if (y > 560 && rnd(i, j + 3) < .6) continue;
-      (pine || !isNear ? trees0 : trees1).push(x, y, z, th, rnd(i + 2, j) * 6.28);
+      const rot = rnd(i + 2, j) * 6.28, c = Mcos(rot) * th, sn = Msin(rot) * th, pad = th * .65 + 2;
+      (pine || !isNear ? trees0 : trees1).push(c, 0, -sn, 0, 0, th, 0, 0, sn, 0, c, 0, x, y, z, 1);
+      [x - pad, y - th * .15, z - pad, x + pad, y + th + 2, z + pad].forEach((v, j) => tb[j] = (j < 3 ? min : max)(tb[j], v));
     }
   }
 
   const transfers = [], pk = b => b.k(transfers), nz = a => a.length ? a : null;
-  let trees0Mats = null, trees1Mats = null, treeBs = null;
-  if (trees0.length + trees1.length) {
-    const tb = [INF, INF, INF, -INF, -INF, -INF];
-    const fillKind = src => {
-      const count = src.length / 5;
-      if (!count) return null;
-      const mats = new Float32Array(count * 16);
-      for (let k = 0; k < count; k++) {
-        const o = k * 5, x = src[o], y = src[o + 1], z = src[o + 2], h = src[o + 3], rot = src[o + 4];
-        const c = Mcos(rot) * h, sn = Msin(rot) * h, pad = h * .65 + 2;
-        mats.set([c, 0, -sn, 0, 0, h, 0, 0, sn, 0, c, 0, x, y, z, 1], k * 16);
-        [x - pad, y - h * .15, z - pad, x + pad, y + h + 2, z + pad].forEach((v, j) => tb[j] = (j < 3 ? min : max)(tb[j], v));
-      }
-      transfers.push(mats.buffer);
-      return mats;
-    };
-    trees0Mats = fillKind(trees0); trees1Mats = fillKind(trees1);
+  const [trees0Mats, trees1Mats] = [trees0, trees1].map(src => {
+    if (!src.length) return null;
+    const mats = new Float32Array(src);
+    transfers.push(mats.buffer);
+    return mats;
+  });
+  let treeBs = null;
+  if (trees0Mats || trees1Mats) {
     treeBs = bMid(tb);
     treeBs.push(hypot(...treeBs.map((c,i) => tb[i+3] - c)));
   }

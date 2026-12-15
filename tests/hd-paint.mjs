@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { encodeChunk, encodeTerrainTile } from '../src/chunk-format.js';
+import { encodeChunk, encodeTerrainTile, RFLAG_ONEWAY, RFLAG_CURBBUS } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ChunkCollider } from '../src/streamer.js';
 
@@ -11,9 +11,9 @@ let msg, transfers;
 globalThis.self = { postMessage: (m, t) => { msg = m; transfers = t; } };
 await import('../src/chunk-worker.js');
 self.onmessage({ data: { type: 'init', grid: { x0:0, z0:0, nx:2, nz:2, cell:500 }, tables: WORKER_TABLES } });
-function build(offset=0, hd=null, c=2) {
+function build(offset=0, hd=null, c=2, w=14, flags=0) {
   const tx = offset/500, x=100+offset;
-  const road = { c, w:14, pts:[x,40,x,180] };
+  const road = { c, w, flags, pts:[x,40,x,180] };
   const heights = Float32Array.from({length:105*105}, (_,i) => 4 + .15*(i%105) + .42*Math.floor(i/105));
   const demBuf = encodeTerrainTile({ tx:tx/2, tz:0, heights, cover:new Uint8Array(heights.length) });
   self.onmessage({ data:{type:'build', lod:'near', buffer:encodeChunk(tx,0,[],[road]), demBuf,
@@ -62,6 +62,46 @@ for (const offset of [0,180000]) {
     assert.ok(ny>0,'front face points up');
   }
 }
+// Sample the same vertex bits and barycentric weights as the road shader.
+// One white survey stripe used to erase others across a shared ribbon row.
+function checkDividers(width, lanes, samples, flags=0, baked=0) {
+  const road=build(0,null,2,width,flags);
+  if (baked) for (let i=0;i<road.detail.length;i++) if (road.detail[i]>=10)
+    road.detail[i]=Math.floor(road.detail[i])+baked/32;
+  assert.equal(applyHdPaint(road,{lanes}).lanes,lanes.length);
+  const geom=new BufferGeometry();
+  geom.setAttribute('position',new BufferAttribute(road.pos,3));
+  geom.setIndex(new BufferAttribute(road.idx.filter(i=>road.detail[i]>=10),1));
+  const mesh=new Mesh(geom), ray=new Raycaster(new Vector3(),new Vector3(0,-1,0));
+  for (const [x,z,bit,replaced] of samples) {
+    ray.ray.origin.set(x,100,z);
+    const {face:{a,b,c},barycoord:w}=ray.intersectObject(mesh)[0];
+    const active=i=>(road.col[3*i+2]&bit) ? 1 : 0;
+    const value=w.x*active(a)+w.y*active(b)+w.z*active(c);
+    assert.equal(value>=.5,replaced,'divider at '+[x,z]+' bit '+bit+' weight '+value);
+  }
+  geom.dispose();
+  mesh.material.dispose();
+}
+checkDividers(14,[[96.75,100,96.75,140,503,212]],[
+  [96.75,120,16,true], [103.25,120,4,false]
+]);
+checkDividers(22,[[103.5,100,103.5,140,503,212]],[
+  [103.5,120,4,true], [107,120,8,false], [96.5,120,16,false]
+]);
+// A shallow taper crosses two slots. Assign the clipped portion on each
+// triangle, independent of survey direction or the whole stripe's midpoint.
+checkDividers(22,[[106.3,140,104.2,100,503,212]],[
+  [103.5,105,4,true], [107,105,8,false], [103.5,135,4,false], [107,135,8,true]
+]);
+// The one-way road is baked with three lanes. Width alone suggests four.
+checkDividers(14,[[97.83,100,97.83,140,503,212]],[
+  [97.83,120,8,true], [102.17,120,4,false]
+],RFLAG_ONEWAY,3);
+// A curbside bus lane shares a flag with roundabouts but keeps two directions.
+checkDividers(22,[[96.5,100,96.5,140,503,212]],[
+  [96.5,120,16,true], [103.5,120,4,false]
+],RFLAG_CURBBUS);
 // The clipped lane crosses many worker triangles. A flat incline needs just
 // four corners. The same footprint on a crest must keep its interior samples.
 for (const crest of [false,true]) {
@@ -100,6 +140,18 @@ for (let i=0; i<phased.detail.length; i++) {
 }
 // A reverse survey cut can overlap the same yellow stripe for its entire
 // length. Preserve a distinct parallel stripe and a change from solid to dash.
+const turn=build();
+assert.equal(applyHdPaint(turn,{lanes:[
+  [100,99,101.5,104,501,111], [101.5,104,100,109,501,111]
+]}).lanes,2);
+let joined=0;
+for(let j=0;j<turn.detail.length;j++) {
+  if(turn.detail[j]<10 || Math.abs(turn.pos[3*j]-100)>.01 || Math.abs(turn.pos[3*j+2]-104)>2)continue;
+  assert.ok(turn.col[3*j+2]&2,'no second centre line at a joint between surveyed segments');
+  joined++;
+}
+assert.equal(joined,2);
+
 const centres=build(), centreStart=centres.detail.length;
 assert.equal(applyHdPaint(centres,{lanes:[
   [100,100,100,125,501,111], [100.04,125.5,99.97,100.3,501,111],

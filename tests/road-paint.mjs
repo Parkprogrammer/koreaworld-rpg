@@ -1,0 +1,135 @@
+// Exercise the asset compiler and the near mesh together. The shader's
+// longitudinal distance is 5 * uv.y, including any asphalt end overhang.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { paintGraph } from '../scripts/lib/paint-paths.mjs';
+import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
+import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
+import { hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { paintKey } from '../public/traffic-ext/paint-key.js';
+import { decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
+import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
+import { WORKER_TABLES } from '../src/worker-tables.js';
+
+const path=name=>new URL('../public/'+name,import.meta.url);
+const ab=name=>new Uint8Array(fs.readFileSync(path(name))).buffer;
+const json=name=>JSON.parse(fs.readFileSync(path(name)));
+const manifest=json('chunks/manifest.json');
+const r=(pts,flags=0,w=14)=>({c:2,w,flags,pts});
+const compile=roads=>{
+  const graph=paintGraph();
+  graph.add({tx:0,tz:0,roads});
+  return graph.bake();
+};
+const first=r([10,80,28,80]), reverse=r([51,80,28,80]);
+const straight=compile([first,reverse]);
+assert.equal(straight.stats.joins,1);
+assert.equal(straight.out.get('0,0').get(paintKey(2,14,0,reverse.pts))[0],2*512);
+for(const pair of [
+  [first,reverse,r([28,80,28,130])], [first,r([28,80,28,130])],
+  [first,r([28,80,60,80],1)], [first,r([28,80,60,80],0,15)],
+  [r(first.pts,2),r(reverse.pts,2)], [first,r([28.1,80,60,80])],
+  [first,reverse,r([28,20,28,80,28,100])]
+])assert.equal(compile(pair).stats.joins,0);
+assert.throws(()=>createLaneMatcher(manifest,{sig:'other'}));
+const shader=json('data/streamer-shaders.json').road.flat().join('\n');
+assert.ok(shader.includes('rdCount(rdDet,') && !shader.includes('texture2D(uLn'));
+assert.ok(shader.includes('nr-1.:-nr,3.') && shader.includes('abs(ac-vRdGuide.x)'));
+
+let msg;
+globalThis.self={postMessage:m=>msg=m};
+globalThis.fetch=async url=>new Response(fs.readFileSync(new URL(url)));
+await import('../src/chunk-worker.js');
+const river=json('data/han-river.json');
+setHanBridgePacked(river.packed,river.rail);
+await self.onmessage({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,
+  overview:decodeTerrainOverview(ab(manifest.terrain.overview)),hanBridges:getWorkerBridges(),
+  roofPalette:ROOF_PALETTE,structs:ab('data/road-structures.bin'),sm:path('structs/road-structs.js').href}});
+assert.equal(msg.type,'ready');
+const raw=new Map();
+async function read(tx,tz) {
+  const k=tx+','+tz;
+  if(!raw.has(k)) {
+    const c=manifest.chunks[k], regional=c?null:await regionalChunk(tx,tz);
+    raw.set(k,c?ab('chunks/'+c.file):regional?encodeChunk(tx,tz,[],regional.roads):null);
+  }
+  return raw.get(k);
+}
+async function build(tx,tz,{neighbours=true,paint=true}={}) {
+  const hd=await hdChunk({tx,tz}),nbBufs=[];
+  if(!paint && hd)delete hd.paint;
+  if(neighbours) for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) if(i||j) {
+    const b=await read(tx+i,tz+j);
+    if(b)nbBufs.push(b);
+  }
+  const dem='chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin';
+  self.onmessage({data:{type:'build',lod:'near',buffer:await read(tx,tz),nbBufs,hd,
+    demBuf:fs.existsSync(path(dem))?ab(dem):null}});
+  assert.equal(msg.type,'built',msg.message);
+  return msg.road;
+}
+function row(road,x,z,code,ac=0) {
+  const {pos:p,col:c,uv,detail:d}=road;
+  let best;
+  for(let i=0;i<d.length;i++) {
+    if(Math.floor(d[i])!==code || Math.abs(uv[i*2]*5-ac)>.055)continue;
+    const dist=Math.hypot(p[3*i]-x,p[3*i+2]-z);
+    if(!best || dist<best.dist) best={i,dist,y:p[3*i+1],x:p[3*i],z:p[3*i+2],
+      count:Math.round((d[i]-code)*32),arc:uv[2*i+1]*5,j:c[3*i+1]*24-6,b:c[3*i+2]};
+  }
+  assert.ok(best && best.dist<3,JSON.stringify({x,z,code,ac,best}));
+  return best;
+}
+const phaseError=(a,b)=>Math.abs(a-b-8*Math.round((a-b)/8));
+for(const [from,to,x,z,w,flags] of [
+  [[-5,-10],[-4,-10],-2000,-4679.7998046875,13.2,1],
+  [[286,375],[286,374],143464.59375,187480.59375,21.6,0],
+  [[366,534],[367,534],183561.296875,267264.09375,26,0]
+]) {
+  const code=Math.round(w*5)*16+flags;
+  const left=await build(...from),right=await build(...to);
+  const a=row(left,x,z,code), b=row(right,x,z,code);
+  const halfCols=w>16?2:1;
+  for(let k=-halfCols;k<=halfCols;k++)for(const axis of [0,2])
+    assert.equal(left.pos[3*(a.i+k)+axis],right.pos[3*(b.i+k)+axis],'shared transverse row');
+  if(x>100000){
+    const oldA=row(await build(...from,{paint:false}),x,z,code);
+    const oldB=row(await build(...to,{paint:false}),x,z,code);
+    const before=phaseError(oldA.arc-oldA.dist,oldB.arc+oldB.dist);
+    console.log(from,'dash error (m)',before,'->',phaseError(a.arc,b.arc));
+    assert.ok(before>1);
+  }
+  assert.ok(a.dist<.001 && b.dist<.001);
+  assert.equal(a.count,b.count);
+  assert.ok(phaseError(a.arc,b.arc)<.0021);
+}
+// An orthogonal arm in the next chunk must clear the centre stripe.
+const ix=-1290.73,iz=4479.86;
+assert.equal(row(await build(-3,9,{neighbours:false}),ix,iz,624).j,18);
+assert.ok(row(await build(-3,9),ix,iz,624).j<0);
+
+// The parallel main road has five lanes. The unresolved 20.5 m branch must
+// use its own six-lane width estimate across the old 2 m texture boundary.
+const gangnam=await build(8,15);
+const mid=row(gangnam,4346,7569.2,1649);
+for(let i=mid.i-12;i<=mid.i+12;i++) assert.equal(gangnam.detail[i],1649);
+assert.equal(Math.floor((2*10.3-1)/3.2+.35),6);
+
+// The measured solid line starts 1.27 m off the base centre. At the last
+// two rows of the previously blank interval the inferred line now meets it.
+const snu=await build(-5,18);
+for(const [x,z] of [[-2373.9,9339.05],[-2371,9339.42]]) {
+  const {count,b,j}=row(snu,x,z,1760), guide=Math.floor(b/32);
+  assert.equal(count,3);
+  assert.ok(j>13.5 && !(b&2));
+  assert.ok(Math.abs(Math.floor(guide/128)/1000+1.27)<.02);
+  assert.equal(guide&127,100);
+}
+// A varying interpolates between BOTH vertex rows. The hidden side must
+// retain the same offset, or the visible side sprouts a diagonal yellow fork.
+for(const [x,z,step] of [[-2368.1,9339.8,5],[-2350.7,9342,-5]]) {
+  const {i,b}=row(snu,x,z,1760), hidden=snu.col[3*(i+step)+2];
+  assert.ok(!(b&2) && (hidden&2));
+  assert.ok(Math.abs((b>>12)-(hidden>>12))<30);
+}
+console.log('[PASS] Seoul, Daegu and Busan lane counts, dash phase, joins and survey ends');

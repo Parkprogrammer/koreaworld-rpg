@@ -471,7 +471,7 @@ const dropTiny = (a, o = 0) => {
   }
   return p;
 };
-const nodeRoads = async roads => {
+export const nodeRoads = async roads => {
   rxK ||= import(/* @vite-ignore */ (typeof document < 'u' ? new URL('traffic-ext/regional.js', document.baseURI) : new URL(['..', 'public', 'traffic-ext', 'regional.js'].join('/'), import.meta.url)).href).catch(() => null);
   const rx = await rxK, J = [], keep = [];
   if (!rx) return roads;

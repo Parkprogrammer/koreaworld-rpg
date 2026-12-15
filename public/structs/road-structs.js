@@ -1,3 +1,4 @@
+import {setPaint,neighbourCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
@@ -44,7 +45,11 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
-  const f = (ch, ...X) => build(items, ch, X);
+  const f = (ch, B, ways, hd, neighbours, dist) => {
+    f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
+    f.paint=(rp,P,r)=>setPaint(rp,P,r,hd?.paint);
+    build(items,ch,[B,ways]);
+  };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
   // Code bit 8 covers both expressways on the ground and bridge decks.
@@ -534,6 +539,7 @@ function build(items, ch, [B, ways]) {
       D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
       if (cur.length > 1) runs.push(cur);
       if (!runs.length) { r.c = 9; r.pts = [r.pts[0]]; continue; }
+      if (r.c<=4) r.beforeClip=r.pts;
       r.pts = runs[0];
       for (const q of runs.slice(1)) ways.push({ ...r, pts: q });
     }

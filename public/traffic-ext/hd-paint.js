@@ -6,6 +6,8 @@ const TYPES = new Set([111,112,121,122,123,124,211,212,221,222,223,224]);
 const LIMIT = 4096; // additional vertices per chunk
 const lineKey = (x,z,u,v,k,t) => x<u || x===u && z<v ? [x,z,u,v,k,t].join(',') : [u,v,x,z,k,t].join(',');
 const cell = (i, j) => i * 131072 + j;
+// Flag 4 alone is a roundabout. Flags 2 and 4 together mean curbside bus lane.
+const oneWay = code => (code&1) || (code&6)===4;
 
 // Clip in marking coordinates. The third coordinate is elevation, interpolated on
 // the source face, so even across sloping triangle seams paint never bridges air.
@@ -182,6 +184,22 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   const vertices = new Map(), ring = new Int32Array(8), touched = [];
   const out = { pos:[], norm:[], col:[], uv:[], detail:[], idx:[] };
   let serial = 0, phase = 0, adjust = 0;
+  // Interpolate the signed road UV at the clipped polygon's centroid. A
+  // taper can traverse multiple dividers, and survey direction is arbitrary.
+  // Match the road shader's repeating divider bits across both directions.
+  function dividerBit({a,b,f,code},x,z) {
+    const ax=p[3*a], az=p[3*a+2], bx=p[3*b]-ax, bz=p[3*b+2]-az, fx=p[3*f]-ax, fz=p[3*f+2]-az;
+    const det=bx*fz-bz*fx, dx=x-ax, dz=z-az;
+    const wb=(dx*fz-dz*fx)/det, wf=(bx*dz-bz*dx)/det;
+    const ac=5*((1-wb-wf)*uv[2*a]+wb*uv[2*b]+wf*uv[2*f]);
+    const one=oneWay(code), half=floor(code/16)*.1;
+    const span=one ? max(2.8,2*half-1) : max(2.2,half-.5);
+    const count=(code-floor(code))*32 || max(1,floor(span/(one?3.2:3.15)+.35));
+    const nr=Math.round((one ? ac+half-.5 : abs(ac))*count/span);
+    if (nr<1 || nr>=count) return 0;
+    const slot=one || ac<0 ? nr-1 : -nr;
+    return 4<<((slot%3+3)%3);
+  }
   // Interior ribbon cuts waste the vertex budget on long, flat lane stripes.
   // A fully supported stripe can be one quad only if all clipped heights are
   // coplanar to within a millimetre. Keep every cut over crowns and bends.
@@ -214,6 +232,100 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     const a=d.length+start;
     out.idx.length=startI;
     out.idx.push(a,a+2,a+3,a,a+3,a+1);
+  }
+  // A survey often stops partway down a street. Masking the entire touched
+  // triangle leaves up to one row of blank road, then a sideways jump. Guide
+  // the inferred centre towards a confirmed solid end on that same ribbon.
+  // Never join different strips or extend a line through an intersection.
+  const guide=new Map(), protectedRows=new Set(), ends=new Map();
+  function tip(x,z) {
+    const key=Math.round(x*10)+','+Math.round(z*10);
+    let entry=ends.get(key);
+    if(!entry)ends.set(key,entry={count:0,rows:[]});
+    entry.count++;
+    return entry.rows;
+  }
+  function guideEnd(x,z,ux,uz,hdp,solid) {
+    const first=solid && tip(x-ux*hdp,z-uz*hdp), last=solid && tip(x+ux*hdp,z+uz*hdp);
+    const done=new Set();
+    for(let i=0;i<touched.length;i+=4) {
+      for(let j=i+1;j<=i+3;j++) {
+        let a=touched[j];
+        const code=d[a], half=floor(code/16)*.1;
+        if(oneWay(code) || half<3.2)continue;
+        while(a && d[a-1]===code && uv[2*a-2]>uv[2*a] && uv[2*a-1]===uv[2*a+1])a--;
+        if(done.has(a))continue;
+        done.add(a);
+        if(!solid) { protectedRows.add(a); continue; }
+        let b=a;
+        while(d[b+1]===code && uv[2*b+2]<uv[2*b] && uv[2*b+3]===uv[2*b+1])b++;
+        if(a===b)continue;
+        const X=(p[3*a]+p[3*b])*.5, Z=(p[3*a+2]+p[3*b+2])*.5;
+        const nx=p[3*a]-p[3*b], nz=p[3*a+2]-p[3*b+2], width=hypot(nx,nz);
+        const det=nx*uz-nz*ux;
+        if(abs(det)<.95*width)continue;
+        const lateral=((x-X)*uz-(z-Z)*ux)*width/det;
+        const along=((Z-z)*nx-(X-x)*nz)/det;
+        const past=abs(along)-hdp;
+        if(abs(lateral)>min(2,half*.42) || past>3.6)continue;
+        const stride=b-a+1;
+        if(c[3*(a+((stride-1)>>1))+1]*24-6<4.75)continue;
+        function reach(row,distance,side) {
+          let g=guide.get(row);
+          if(!g)guide.set(row,g={stride});
+          if(!g[side] || distance<g[side].distance)g[side]={distance,lateral,serial};
+        }
+        reach(a,max(0,past),'here');
+        // Fully covered rows retain the measured stripe. They still need
+        // its lateral coordinate at the first masked interpolation boundary.
+        if(past < -3.1) { protectedRows.add(a); continue; }
+        if(abs(along+hdp)<=3.6)first.push(a);
+        if(abs(along-hdp)<=3.6)last.push(a);
+        // UV distance increases strictly within one strip. Stop on a reset,
+        // a change of row layout or a discontinuous edge, even for equal widths.
+        for(const step of [-stride,stride]) {
+          for(let k=a+step;d[k]===code && uv[2*k]===uv[2*a] && uv[2*(k+stride-1)]===uv[2*b];k+=step) {
+            if(c[3*(k+((stride-1)>>1))+1]*24-6<4.75)break;
+            const prev=k-step, ds=5*(uv[2*k+1]-uv[2*prev+1]);
+            if(ds*step<=0 || abs(ds)>3.1 ||
+              hypot(p[3*k]-p[3*prev],p[3*k+2]-p[3*prev+2])>4)break;
+            const distance=max(0,past)+5*abs(uv[2*k+1]-uv[2*a+1]);
+            if(distance>=24)break;
+            reach(k,distance,step>0?'left':'right');
+          }
+        }
+      }
+    }
+  }
+  function blendEnds() {
+    // Two accepted segments that share a tip form an interior bend. Its
+    // original clipped geometry already covers the joint.
+    for(const {count,rows} of ends.values())if(count>1)for(const a of rows)protectedRows.add(a);
+    const smooth=t=>t*t*(3-2*t);
+    for(const [a,{here,left,right,stride}] of guide) {
+      const masked=protectedRows.has(a);
+      if(masked && protectedRows.has(a-stride) && protectedRows.has(a+stride))continue;
+      let {distance,lateral}=here || (!right || left?.distance<right.distance ? left : right);
+      let weight=smooth(min(1,max(0,(14-distance)/11)));
+      // Prefer interpolating two nearby solid tips to bending to the road
+      // centre and immediately back. Both are on the same uninterrupted strip.
+      if(!here && left && right && left.serial!==right.serial) {
+        const span=left.distance+right.distance;
+        const t=smooth(span>4 ? min(1,max(0,(left.distance-2)/(span-4))) : left.distance/span);
+        const influence=smooth(min(1,max(0,(32-span)/9)));
+        const target=left.lateral+(right.lateral-left.lateral)*t;
+        lateral+=(target-lateral)*influence;
+        weight+=(1-weight)*influence;
+      }
+      if(!weight)continue;
+      // Low five bits are independent HD masks. Signed millimetres and
+      // single-line weight fit exactly in the remaining float mantissa.
+      const key=128*Math.round(lateral*weight*1000)+Math.round(weight*100);
+      for(let k=a;k<a+stride;k++){
+        const b=k*3+2;
+        c[b]=32*key+((c[b]|0)&29)+(masked?2:0);
+      }
+    }
   }
   function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0) {
     // ux,uz along traffic. u is transverse and v longitudinal.
@@ -254,7 +366,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
             // over a two-way centre line when the base map and survey diverge.
             const side = abs(x*t.dx+z*t.dz+t.offset), half = floor(t.code/16)*.1;
             if (mask===2 && (t.code&1 || side>min(2,half*.42))) continue;
-            if (mask===4 && (side>half-.9 || (!(t.code&1) && side<.9))) continue;
+            if (mask===4 && (side>half-.9 || (!oneWay(t.code) && side<.9))) continue;
           }
           local(t.a,0); local(t.b,3); local(t.f,6);
           if (min(poly[0],poly[3],poly[6])>hw || max(poly[0],poly[3],poly[6])<-hw) continue;
@@ -263,12 +375,24 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (n>=9) n = clip(poly,scratch,n,1,1,hdp);
           if (n>=9) n = clip(scratch,poly,n,1,-1,hdp);
           if (n<9) continue;
-          let twice=0;
-          for (let j=0,k=n-3; j<n; k=j,j+=3) twice += poly[j]*poly[k+1]-poly[j+1]*poly[k];
+          let twice=0, cu=0, cv=0;
+          for (let j=0,k=n-3; j<n; k=j,j+=3) {
+            const cross=poly[j]*poly[k+1]-poly[j+1]*poly[k];
+            twice+=cross;
+            if (mask===4) {
+              cu+=(poly[j]+poly[k])*cross;
+              cv+=(poly[j+1]+poly[k+1])*cross;
+            }
+          }
           if (abs(twice)<.0002) continue;
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
-          if (mask) touched.push(t.a,t.b,t.f);
+          let bit=mask;
+          if (mask===4) {
+            cu/=3*twice; cv/=3*twice;
+            bit=dividerBit(t,x+uz*cu+ux*cv,z-ux*cu+uz*cv);
+          }
+          if (bit) touched.push(bit,t.a,t.b,t.f);
           for (let j=0; j<n; j+=3) {
             const u=poly[j], v=poly[j+1], h=poly[j+2];
             lo=min(lo,h); hi=max(hi,h);
@@ -302,8 +426,12 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
+    if(mask===2)guideEnd(x,z,ux,uz,hdp,solidCentre);
     // Surface shaders use the blue channel as per-vertex fallback paint suppression bits.
-    for (const j of touched) c[j*3+2] = (c[j*3+2]|0) | mask;
+    for (let i=0; i<touched.length; i+=4) for (let j=i+1; j<i+4; j++) {
+      const b=touched[j]*3+2;
+      c[b]=(c[b]|0) | touched[i];
+    }
     return true;
   }
   function clearPads(x,z,ux,uz,hw,crossing) {
@@ -323,6 +451,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       }
     }
   }
+  let solidCentre=false;
   const {phase:dash,stretch}=dashPhases(hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
     const rows = hd[key];
@@ -354,6 +483,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           phase=dash[i]; adjust=stretch[i];
           const color = floor(h/100)===1 ? YELLOW : WHITE;
           const mask = w===501 ? 2 : 4;
+          solidCentre=w===501 && h===111;
           if (floor(h/10)%10 === 2) {
             const one = stamp(x+.145*dz,z-.145*dx,dx,dz,.075,len/2,h%10===2 || h%10===4 ? 4 : 3,color,mask);
             const two = stamp(x-.145*dz,z+.145*dx,dx,dz,.075,len/2,h%10===2 || h%10===3 ? 4 : 3,color,mask);
@@ -365,6 +495,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
   }
   if (!out.idx.length) return stats;
+  blendEnds();
   for (const key of Object.keys(out)) {
     const src = road[key], extra = out[key];
     let n = 0;

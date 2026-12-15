@@ -159,6 +159,25 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   };
 
   const meshes = [];
+  // A sparse batch can straddle the street while every prop lies outside
+  // the camera. Refine Three's aggregate sphere only for small batches.
+  const view = new THREE.Frustum(), matrix = new THREE.Matrix4(), sphere = new THREE.Sphere();
+  function checkView(renderer, scene, camera) {
+    const n = this.count, bounds = this.geometry.boundingSphere;
+    if (n < 2 || n > 16 || !bounds || camera.isArrayCamera) return;
+    matrix.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    view.setFromProjectionMatrix(matrix, camera.coordinateSystem, camera.reversedDepth);
+    for (let i = 0; i < n; i++) {
+      this.getMatrixAt(i, matrix);
+      sphere.copy(bounds).applyMatrix4(matrix).applyMatrix4(this.matrixWorld);
+      if (view.intersectsSphere(sphere)) return;
+    }
+    this.hiddenCount = n;
+    this.count = 0;
+  }
+  function restoreCount() {
+    if (this.hiddenCount) { this.count = this.hiddenCount; this.hiddenCount = 0; }
+  }
   const obstacles = [], bk = [], ix = new Set(); // bk: 빌드 단계 배치 행, ix: 아직 안 받은 행 있는 1km 타일 키(chunks/bake-tiles.json)
   let ready = 0, disposed = 0, nf = 0, lastC = -1, lastA = -1, lastX = 1e9, lastZ = 1e9, dtSum = 9, avT = 9;
   const m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
@@ -200,6 +219,8 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         if (i == 17) for (let a = g.attributes.position.array, v = 0; v < a.length; v += 3) if (Mabs(Mabs(a[v]) - 1.28) < .03 && a[v + 1] > 2.47 && a[v + 2] > .4) a[v + 1] = 1.25 + a[v + 1] / 2;
         const im = new THREE.InstancedMesh(g, mat, i == 17 ? 400 : 200); // 빌라 현관(17)만 상한 400, C82*C83로 편의점,차양 자리가 현관으로 바뀌어 밀집 다세대 지역(망원,성북)에서 200을 넘음. 아래 상한 검사는 버퍼 크기(instanceMatrix.count)로
         im.name = f; im.count = 0; im.frustumCulled = true; im.visible = false;
+        im.onBeforeRender = checkView;
+        im.onAfterRender = restoreCount;
         scene.add(meshes[i] = im);
       }, () => {})),
       // 빌드 단계 배치 행 [slot, x, y, z, yaw, sx?, sy?, sz?], 부팅 manifest 밖 별도 파일 chunks/bake.json(청크 데이터와 같은 자산 경로 assetUrl, rooftop-props는 로딩 화면 뒤에 생성), 실패하면 getJ가 조용히 무시
