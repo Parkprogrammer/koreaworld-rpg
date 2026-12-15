@@ -48,6 +48,9 @@ for (const seoul of [false, true]) {
   assert.equal(rider._rd,2);
   assert.equal(rider.ab,0);
   assert.ok(Math.abs(rider.x - 78.45)<.01,'same actor leaves at the rear door');
+  const goal = rider.vi * 2;
+  assert.ok(Math.abs(rider.pts[goal] - rider.x + 2.2) < .01 && rider.pts[goal+1] === rider.z,
+    'the first waypoint is on the pavement, never a rest at the rear door');
   assert.equal(riders.stats.alight,1);
   assert.deepEqual(keep(80,[]),[rider], 'the walker is independent of the departing bus');
   frame(48,[],[]);

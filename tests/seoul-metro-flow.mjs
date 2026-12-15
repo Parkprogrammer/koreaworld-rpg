@@ -9,7 +9,15 @@ const run = (k, h = 8, late, n = 600) => {
   const F = M.createMetroFlow(k ? { k, late } : {}); F.env = { h, wkEnd: false, graph: () => null, ok: () => 1, lit: () => true };
   const crowd = Array.from({ length: 400 }, (_, i) => ({ x: 500 + i, z: 500, y: 0, yaw: 0, pts: [500 + i, 500, 501 + i, 500], vi: 0, d: 1 }));
   const mx = [{ x: 0, z: 0, yaw: 0, mx: 0, mz: -2.6, y: 0 }];
-  for (let i = 0; i < n; i++) F.frame(0.5, i * 0.5, mx, crowd, { unseen: () => true, px: 0, pz: 0, h, wkEnd: false });
+  for (let i = 0; i < n; i++) {
+    const up = F.stats.up;
+    F.frame(0.5, i * 0.5, mx, crowd, { unseen: () => true, px: 0, pz: 0, h, wkEnd: false });
+    if (F.stats.up !== up) {
+      const a = crowd.find(c => c._rd === 4 && !c.ab);
+      assert.ok(a && Math.hypot(a.pts[2*a.vi] - a.x, a.pts[2*a.vi+1] - a.z) > 4,
+        'the first step leads out of the stair mouth');
+    }
+  }
   return F.stats.up;
 };
 const a = run(0), b = run(M.SEOUL_METRO_K);

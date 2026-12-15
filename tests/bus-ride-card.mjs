@@ -74,7 +74,8 @@ const [bx, bz] = toXZ(35.1577, 129.0596);
 let riding = null;
 const G = { st: { pos: { x: bx, z: bz }, mode: 'walk' }, env: { tod: 'noon' }, weather: { mode: 'clear' }, heightAt: () => 0, traffic: { get riding() { return riding; }, agents: [] } };
 const { createCityDiscovery } = await import('../public/journey/city-discovery.js');
-const cd = createCityDiscovery({ toast: () => {}, toXZ, G, reward: () => {}, teleport: () => {} });
+const messages = [];
+const cd = createCityDiscovery({ toast: s => messages.push(s), toXZ, G, reward: () => {}, teleport: () => {} });
 const box = els.find(e => e.id === 'journey-bus');
 assert.ok(box);
 assert.equal(cd.checkBus(bx, bz), null); assert.ok(!box.cl.has('on'));
@@ -185,6 +186,51 @@ riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
   assert.ok(!reloaded.apply({type:'seat',id:'passenger',at:now+33000}).guided);
   assert.equal(reloaded.apply({type:'guideSeat',id:'passenger',ref:seat.at,at:now+34000}),null);
 
+  // A real door earlier in the trip ends the personal offer. Preserve
+  // the choice, but the reminder cannot earn somebody else's gratitude.
+  for (const mode of ['early','cancel','reroute','together','none']) {
+    trip = {bus,spawn:1};
+    const p = {uuid:'helper-' + mode,displayName:'Helper'};
+    arrive(e0,39,true);
+    seats.board(bus,p);
+    cd.checkBus(bx,bz); press(key);
+    arrive(e1,10,false);
+    const stale = choices[1].onclick;
+    if (mode !== 'none') press(digit);
+    arrive(e2,59,true);
+    seats.alight(bus,{uuid:'stranger'});
+    seats.alight({...bus},p);
+    assert.equal(seats.view().left,false);
+    if (mode !== 'together') seats.alight(bus,p);
+    cd.checkBus(bx,bz);
+    if (mode === 'none') {
+      stale();
+      assert.ok(!claimed(digit) && !box.innerHTML.includes('자동 하차 취소'));
+    } else if (mode !== 'together') {
+      assert.ok(box.innerHTML.includes('하차 알림') && !box.innerHTML.includes('Helper'));
+      if (mode === 'cancel') {
+        press(key);
+        assert.ok(!box.innerHTML.includes('자동 하차 취소') && !claimed(digit));
+      } else if (mode === 'reroute') {
+        arrive(e2,59,true,seq.map(e => e === e3 ? {...e} : e));
+        assert.ok(!box.innerHTML.includes('Helper') && !box.innerHTML.includes('자동 하차 취소'));
+        assert.equal(messages.at(-1),'정류장이 바뀌어 자동 하차를 취소했어요.');
+      }
+    }
+    const beforeExit = exits;
+    arrive(e3,19,false);
+    if (mode === 'early') assert.ok(box.innerHTML.includes('곧 내릴 곳이에요'));
+    if (mode === 'together') {
+      bus.edge = e3; bus.motion = [19,0,6]; bus.doorAt = ++now;
+      seats.alight(bus,p); // rider is already outside when the UI polls
+      cd.checkBus(bx,bz);
+    } else arrive(e3,19,true);
+    assert.equal(exits - beforeExit, +(mode === 'early' || mode === 'together'));
+    if (mode === 'early') assert.equal(messages.at(-1),'범내골시장에 도착했어요.');
+    assert.equal(!!log.recall(p.uuid).seat.guided, mode === 'together');
+    trip = riding = null; cd.checkBus(bx,bz);
+  }
+
   // A new physical stop with an identical public name cannot inherit a request.
   const s = nextStops(r(e0,39),3,true)[0];
   const twin = {...e2};
@@ -192,6 +238,18 @@ riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
   const changed = {seq:[twin],i:0,e:twin,s:59};
   const state = () => B.dropState(s,changed,{bus,spawn:1},nextStops(changed,3,true));
   assert.equal(state(),'lost');
+  // A streaming rebuild keeps the same kerb but changes edge objects.
+  const pts = [15,10, 30,10, 100,10];
+  const retired = {...s.edge,kr:1,dead:1,pts,w:12,c:2};
+  const rebuilt = {...retired,dead:0,pts:pts.slice()};
+  const check = e => B.dropState({...s,edge:retired}, {seq:[e],e,s:s.at},
+    {bus:{...bus,edge:e,doorAt:123,motion:[s.at,0,5]},spawn:1}, []);
+  assert.equal(check(rebuilt),'open');
+  for (const diff of [{pts:pts.slice().reverse()},{pts:[15,10,31,10,100,10]},
+    {w:10},{sn:'다른 정류장'},{stopS:s.at+1},{dead:1},{kr:0}]) {
+    assert.equal(check({...rebuilt,...diff}),'lost');
+  }
+  assert.equal(B.dropState({...s,edge:retired},changed,{bus,spawn:1},[{edge:rebuilt,d:95}]),'waiting');
   changed.seq = [e2]; bus.edge = changed.e = e2;
   bus.spawnN++;
   assert.equal(state(),'lost');

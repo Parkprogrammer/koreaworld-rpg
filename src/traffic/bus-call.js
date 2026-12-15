@@ -48,10 +48,11 @@ export function frameBusExit(st, bus, shelters) {
   if (!(gap > 0 && across * reach > gap)) return;
   const hit = gap / across;
   if (Math.abs(along) * hit > bus.len / 2 + .3 || hit * Math.tan(st.camPitch) > 2.1) return;
-  // On an open pavement look back towards the doors. By a shelter
-  // keep the boom in the gap between the canopy and the side of the bus.
+  // Props stream in over several frames. At an actual stop the doors
+  // give us a safe corridor even before the roof joins the scene.
+  // Mid-block, leave room for the roof only if there is one nearby.
   const sign = along > 0 ? 1 : -1;
-  const canopy = shelters?.some(p => Math.abs(p.y - st.pos.y) < 3 &&
+  const canopy = bus.doorAt != null || shelters?.some(p => Math.abs(p.y - st.pos.y) < 3 &&
     Math.hypot(p.x - st.pos.x, p.z - st.pos.z) < reach + 4);
   const side = canopy ? -Math.min(.14, gap / reach) : .32;
   st.camYaw = Math.atan2(sign * fx - side * fz, sign * fz + side * fx);
