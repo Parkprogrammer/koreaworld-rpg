@@ -734,15 +734,24 @@ export function createBusRiders() {
 // (pedDensity, PED_SHARE above), at full rate only in the weekday commute hours 7 to 9 and 17:30 to 19:30 and x METRO_OFF (0.45) otherwise:
 // metro trips are mostly commutes, so the metro is far quieter at noon than the street is. Estimated (no regional ridership data).
 export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
+// 서울 지하철 출입구(app-ext/subway.js scene.userData.mxSeoul): 서울교통공사 1~8호선 2025 하루 평균 수송 669만 2천 명(한국경제 2026-03-10),
+//   약 275역, 이 저장소 역 자료의 역당 출구 5.88개 -> 출구당 하루 약 4,100명이 내려감. 위 지방 비율로는 출구당 1,176명이라 SEOUL_METRO_K배.
+//   수송 인원에 환승이 들어 있어 개찰구로 드나드는 사람은 이보다 적음(약 0.85로 줄임, 추정)
+export const SEOUL_METRO_K = 3;
+// 서울 평일 막차는 0시 30분 무렵(app-ext/subway.js metroSchedule): 들어가는 사람은 그때까지, 나오는 사람은 45분 더(지방 METRO_HOURS와 같은 틈)
+export const SEOUL_METRO_LATE = { down: 24.5, up: 25.25 };
 // 날씨: 서울교통공사 2025년 승차 분석(2026-06 보도) 비 오는 날(하루 10 mm 이상) 평일 -3.5%, 주말 -5.6%; 폭염(6~9월 최고 33도 이상)
 // 평일 -3.5%, 주말 -5.4%. 비는 날씨 모드 rain, 폭염은 실황 기온에서 그날 최고를 어림(일교차 반폭 4.2도, weather.js DIURNAL과 같음, 추정).
 // 서울 자료를 지방 도시철도에 그대로 씀(추정)
 // 눈: 서울 대중교통 카드 자료(2016~17) 폭설 날 대중교통 이용 평상시보다 약 9.9% 늘어남(차를 두고 나옴, 대한토목학회논문집 39(6) 2019). 날씨 모드 snow면
 //   평일, 주말 같은 값(추정). 한파는 그 연구에서 유의하지 않아 넣지 않음
-export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33, snow: [1.099, 1.099] };
+// 미세먼지 비상저감조치 날(weather liveData.planDay가 오늘, 요일을 고정한 점검은 __game.dustPlan): 서울시 2019-03 발령 주 대중교통 승객 평일 -0.4%,
+//   주말 -8.6%(내손안에서울 2019-04-03, 나들이를 줄임). 지방 도시철도도 같은 비(추정)
+export const METRO_WX = { rain: [.965, .944], heat: [.965, .946], hot: 33, snow: [1.099, 1.099], plan: [.996, .914] };
 export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1) { // 달은 한국 시각(브라우저 시간대 아님)
   const i = wkEnd ? 1 : 0, L = W?.liveData;
   let f = W?.mode === 'rain' ? METRO_WX.rain[i] : W?.mode === 'snow' ? METRO_WX.snow[i] : 1;
+  const g = globalThis.__game; if (g?.weekday != null ? g.dustPlan : L?.planDay && L.planDay === new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10)) f *= METRO_WX.plan[i];
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC)) { // 실황, 또는 실황이 없을 때 평년 날씨(climOn, 날마다 치우침 포함) 기온
     const hi = L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI);
     if (hi >= METRO_WX.hot) f *= METRO_WX.heat[i];
@@ -772,7 +781,7 @@ export function createMetroFlow(opt = {}) {
     const ctx = withEnv(ctx0, api.env), live = new Set(crowd || []);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
-    const wx = metroWx(ctx.wkEnd, ctx.h), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down', nyeMetro()) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up', nyeMetro()) / 60;
+    const wx = metroWx(ctx.wkEnd, ctx.h), lt = w => Math.max(nyeMetro(), opt.late && !ctx.wkEnd ? opt.late[w] : 0), r0 = metroRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'down', lt('down')) / 60, rU = metroUpRate(ctx.h, ctx.wkEnd) * wx * metroOpen(ctx.h, 'up', lt('up')) / 60;
     const near = (mx || []).map(m => [Math.hypot(m.mx - ctx.px, m.mz - ctx.pz), m]).filter(q => q[0] <= METRO_NEAR).sort((a, b) => a[0] - b[0]).slice(0, METRO_MAX);
     let n = 0;
     for (const [, m] of near) {
@@ -781,7 +790,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m) * (opt.k || 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;

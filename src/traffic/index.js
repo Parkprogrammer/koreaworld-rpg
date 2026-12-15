@@ -3071,6 +3071,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (RX?.snowRoads) dn *= RX.snowRoads();
     // 여름 휴가 절정에는 시내 교통량이 준다 (regional.js summerRoads 0.94, 서울시 2018)
     if (RX?.summerRoads) dn *= RX.summerRoads();
+    if (RX?.planRoads) dn *= RX.planRoads(); // 미세먼지 비상저감조치 날 (regional.js planRoads)
     // 실황이 없으면 평년 날씨의 길 상태(W.climRoad: 평년 비 뒤 젖은 길, 영하면 얼어붙음, 쌓인 눈)
     { const W = globalThis.__game?.weather; wetK = RX?.wetSpeed ? RX.wetSpeed(W?.mode, W?.climRoad || (W?.liveOn ? W.liveData : null), !!W?.foggy) : 1; /* 안개도(fogSpeed) */ hdK = wetK >= 1 ? 1 : wetK > .5 ? 1 / 1.5 : 1 / 3; }
     // [BLDG-A] V36 regional night buses: 23:00 to 05:00 only the night lines (krNR) and RX.NIGHT_BUS_N buses run

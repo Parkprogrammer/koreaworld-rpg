@@ -18,3 +18,9 @@ assert.match(rx, /const rankGap = \(b, u, d = 1\) => \(\(40 \+ u \* 50\) \* \(1 
 assert.equal((rx.match(/rankGap\(B, rh\(H\.x \+ now, H\.z\), dW\)/g) || []).length, 2, 'both fare timers use the weather');
 assert.match(tr, /\* \(RX\?\.taxiWx \? RX\.taxiWx\(wd\)\.s : 1\)( \* \(krN && RX\?\.taxiSido[^;]*\))?;/, 'taxi share');
 console.log('[PASS] taxi weather: fewer fares and taxis in rain, a few more fares in a heatwave');
+// 연말 심야 택시(12월 22~02시 승차장 손님 +10.1%, 서울시 2024 11월 -> 12월 심야 영업 건수)
+{ const { decTaxi, DEC_TAXI } = await import('../public/traffic-ext/regional.js');
+  const dec = Date.UTC(2026, 11, 18, 14), nov = Date.UTC(2026, 10, 18, 14);
+  assert.equal(decTaxi(23, {}, dec), DEC_TAXI); assert.equal(decTaxi(1, {}, dec), DEC_TAXI); assert.equal(decTaxi(20, {}, dec), 1); assert.equal(decTaxi(23, {}, nov), 1);
+  assert.equal(decTaxi(23, { weekday: 5 }, dec), 1, '요일 고정 점검은 __game.month 12일 때만'); assert.equal(decTaxi(23, { weekday: 5, month: 12 }, nov), DEC_TAXI);
+  assert.match(rx, /dW = taxiWx\([^;]*\)\.d \* decTaxi\(/); console.log('[PASS] december night taxi'); }

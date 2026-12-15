@@ -379,6 +379,17 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     }
   }
 
+  // 서울 지하철 출입구 계단 입구(캐노피 모델 -z 쪽 2.6 m, props-ext/metro-entrances.js와 같은 꼴): 시민이 오르내리는 흐름(npc/regional-crowd.js
+  //   createMetroFlow)이 쓴다. 주 출구와 나머지 출구 모두, 출구 자리가 바뀔 때(sxV)만 다시 만든다
+  let mxC = null, mxCV = -1;
+  scene.userData.mxSeoul = () => {
+    if (mxC && mxCV === sxV) return mxC;
+    mxCV = sxV; const o = [], add = (x, z, yaw, y) => { if (Number.isFinite(x) && Number.isFinite(z) && Number.isFinite(yaw)) o.push(Number.isFinite(y) ? { x, z, yaw, mx: x - Ms(yaw) * 2.6, mz: z - Mc(yaw) * 2.6, y } : { x, z, yaw, mx: x - Ms(yaw) * 2.6, mz: z - Mc(yaw) * 2.6, get y() { return hAt(x, z); } }); }; /* 나머지 출구 높이는 쓸 때 지형에서 */
+    for (const st of stations) add(st.exitX, st.exitZ, st.exitYaw, st.y);
+    for (const x of XE) add(x.x, x.z, x.yw, null);
+    return (mxC = o);
+  };
+
   return {
     root, lines: SEOUL_METRO_LINES, regionalLines: REGIONAL_METRO_LINES, stations, lineLabel: lineLbl, metroSchedule,
     get modalOpen() { return mOpen; }, get cutawayOpen() { return cutOn; }, get activeStation() { return actSt; }, get nearestStation() { return nearSt; }, get nearestDist() { return nearD; },

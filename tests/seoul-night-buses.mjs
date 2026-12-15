@@ -14,3 +14,13 @@ const tr = fs.readFileSync(new URL('../src/traffic/index.js', import.meta.url), 
 assert.match(tr, /const sBus = !krN && RX\?\.seoulBusShare \? RX\.seoulBusShare\(globalThis\.__game\?\.hour \?\? globalThis\.__game\?\.clockH\?\.\(\)\) : 1;/);
 assert.match(tr, /ag\.off = ag\.c0 \|\| sBus < 1 && ag\.isBus && !krN && ag !== ridingAgent/);
 console.log(`[PASS] Seoul night buses: ${n} of 100 at 03:00, all by day`);
+// 연말 막차 연장(12/15~31 월~토, 공휴일 빼고): 0~1시 버스 0.26은 남음, 1시부터는 심야버스만
+{ const { busYearEnd, YE_SHARE } = await import('../public/traffic-ext/regional.js');
+  const at = s => Date.parse(s + '+09:00');
+  assert.equal(busYearEnd(at('2026-12-16T00:30'), {}), true, '화요일 밤(수 0시 30분)');
+  assert.equal(busYearEnd(at('2026-12-21T00:30'), {}), false, '일요일 밤');
+  assert.equal(busYearEnd(at('2026-12-26T00:30'), {}), false, '성탄절 밤');
+  assert.equal(busYearEnd(at('2026-12-10T00:30'), {}), false); assert.equal(busYearEnd(at('2026-12-20T00:30'), {}), true, '토요일 밤'); assert.equal(busYearEnd(at('2026-12-31T23:00'), {}), true);
+  assert.equal(busYearEnd(at('2026-12-16T00:30'), { weekday: 3 }), false); assert.equal(busYearEnd(0, { weekday: 3, yearEnd: true }), true);
+  assert.equal(seoulBusShare(0.5, true), YE_SHARE); assert.ok(seoulBusShare(0.5, false) < YE_SHARE); assert.ok(Math.abs(seoulBusShare(1.5, true) - 0.02) < 1e-9); assert.equal(seoulBusShare(12, true), 1);
+  console.log('seoul year-end late buses ok'); }

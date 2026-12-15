@@ -46,7 +46,13 @@ export const wetWx = (m = globalThis.__game?.weather?.mode, cover = globalThis._
 export const dlvStop = (W = globalThis.__game?.weather) => W?.mode === 'snow' || W?.icy === true;
 export const HEAT_STOP = { c: 35, h: [14, 17], all: 38 }, COLD_SHIFT = { c: -12, h: 9 };
 const feels = () => globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC;
-export const heatStop = (h, t = feels()) => t >= HEAT_STOP.all || t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1] || t <= COLD_SHIFT.c && h < COLD_SHIFT.h;
+// 미세먼지 비상저감조치 날(weather liveData.planDay가 오늘, 요일을 고정한 점검은 __game.dustPlan): 건설공사장 공사시간 변경, 조정
+//   (미세먼지 특별법 시행령 10조). 줄이는 폭은 법에 없어 하루 일과 앞뒤 PLAN_CUT시간씩(오전 9시 전, 오후 5시부터 공사장 쉼, 추정)
+export const PLAN_CUT = { h: [9, 17] };
+export const planOn = (g = globalThis.__game, now = Date.now()) => g?.weekday != null ? !!g.dustPlan : !!g?.weather?.liveData?.planDay && g.weather.liveData.planDay === new Date(now + 9 * 36e5).toISOString().slice(0, 10);
+export const planCut = (h, g) => (h < PLAN_CUT.h[0] || h >= PLAN_CUT.h[1]) && planOn(g);
+// 아래 heatStop은 날씨(폭염, 한파)와 비상저감조치로 바깥 공사를 쉬는 때를 함께 본다(이름은 그대로)
+export const heatStop = (h, t = feels()) => t >= HEAT_STOP.all || t >= HEAT_STOP.c && h >= HEAT_STOP.h[0] && h < HEAT_STOP.h[1] || t <= COLD_SHIFT.c && h < COLD_SHIFT.h || planCut(h);
 // 택배 쉬는 날(8월 14일, 고용노동부와 택배업계가 2020년부터 해마다; 우체국 소포위탁배달원도 쉼, SBS Biz 2026-08-11): 저녁 택배 차 없음.
 //   요일을 정해 둔 점검(__game.weekday)에서는 아님
 export const PARCEL_OFF = ['0814'];

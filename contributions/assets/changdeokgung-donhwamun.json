@@ -1,0 +1,18 @@
+{
+  "id": "changdeokgung-donhwamun",
+  "kind": "landmark",
+  "name": "Changdeokgung Donhwamun Gate (창덕궁 돈화문)",
+  "files": [
+    "models/heroes/changdeokgung-donhwamun.glb"
+  ],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.989937,
+    37.577858
+  ],
+  "notes": "Procedural Blender 4.0.2 architectural reconstruction of Changdeokgung Donhwamun (Treasure No. 383), with asymmetric granite podiums, ceremonial stairs, stepped palace wing walls, 5x2 bay double paljak roofs, multi-tier dapo gongpo brackets, gyeopcheoma rafters, open studded panmun gates, gyejanangan balustrade, signboard frame, and warm TOD night lighting (estimated facade details)."
+}
