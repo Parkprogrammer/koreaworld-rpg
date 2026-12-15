@@ -27,7 +27,7 @@ assert.ok(!isOpenAt('food', 13, J, SEOL) && !isOpenAt('hair', 13, J, SEOL) && is
 assert.ok(isOpenAt('food', 13, J, SEOL_EVE) && isOpenAt('hair', 13, J, SEOL_EVE) && !isOpenAt('chicken', 13, J, SEOL) && isOpenAt('chicken', 19, J, SEOL));
 globalThis.__game = { weekday: 0 }; assert.equal(lunarDay(SEOL), false, 'checks with a set weekday: no lunar holiday'); delete globalThis.__game;
 const src = f => fs.readFileSync(new URL('../' + f, import.meta.url), 'utf8');
-assert.match(src('public/interact/city-interact.js'), /isOpenAt\(k, hourNow\(\), J[,)]/);
+assert.match(src('public/interact/city-interact.js'), /isOpenAt\(k, hourNow\(\), (J|acadJ\(k\))[,)]/);
 assert.match(src('public/npc/will.js'), /isOpenAt\(k, h, ci[,)]/);
 assert.match(src('public/npc/npc-life.js'), /openDay: cj\.openDay/);
 console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 자동 생활이 같은 규칙');
@@ -40,7 +40,7 @@ console.log('ok: 은행, 의원, 약국의 요일별 영업, 가게 카드와 �
   assert.ok(!isOpenAt('pharm', 12, J, sun), 'without a shop id the pharmacy is closed on Sunday');
   assert.ok(ids.some(id => dutyPharm(id, sun) !== dutyPharm(id, sun2)), 'the duty rotates by date');
   const d = ids.find(id => dutyPharm(id, sun)); assert.ok(isOpenAt('pharm', 10, J, sun, d) && !isOpenAt('pharm', 22, J, sun, d));
-  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /isOpen = \(k, c\) => isOpenAt\(k, hourNow\(\), J, Date\.now\(\), c \? c\.name/);
+  assert.match(fs.readFileSync('public/interact/city-interact.js', 'utf8'), /isOpen = \(k, c\) => isOpenAt\(k, hourNow\(\), acadJ\(k\), Date\.now\(\), c \? c\.name/);
   assert.match(fs.readFileSync('public/npc/will.js', 'utf8'), /isOpenAt\(k, h, ci, Date\.now\(\), name \+ '@'/);
   console.log('[PASS] duty pharmacies on Sundays and holidays');
 }
