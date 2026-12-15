@@ -43,7 +43,9 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
   RWM.patrolCar(G, 0, 0, 0, 0); assert.ok(G.P.length >= 8, '순찰차 상자');
 }
 { const src = fs.readFileSync('public/traffic-ext/roadworks.js', 'utf8'); assert.match(src, /customProgramCacheKey = \(\) => 'roadworks-glow'/, '밤 불빛 셰이더'); assert.ok(RWM.GLOW_DAY < RWM.GLOW_DUSK && RWM.GLOW_DUSK < 1, '낮 < 노을 < 밤'); }
-console.log('[PASS] 1. 날짜, 요일, 시간, 밤 불빛');
+{ const feed = fs.readFileSync('public/phone/feed.js', 'utf8'); assert.ok(feed.includes("[3, 5].includes(new Date(now + 9 * 36e5).getUTCDay()) && (now + 9 * 36e5) % 864e5 >= 17 * 36e5 && 'drinkChk'"), '폰 소식 키: 12, 1월 수, 금 17시부터');
+  assert.ok(JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')).sz.drinkChk?.length >= 2, '시민 글'); }
+console.log('[PASS] 1. 날짜, 요일, 시간, 밤 불빛, 폰 소식');
 
 const ROOT = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
