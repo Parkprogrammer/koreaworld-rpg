@@ -1202,7 +1202,7 @@ const ARCHETYPES = {
     prefix: 'shared_kr_ruin_twin_pagoda',
     name: 'Reusable Korean Temple-Site Twin Stone Pagodas Archetype',
     origin: [129.477007, 35.748140],
-    notes: 'Procedural CC0 reusable Silla/Goryeo temple-site archaeological park with excavated hall podium, exposed foundation stones, twin three-story granite pagodas with bronze finials, stone lantern, flagpole supports, and deep 8.8 m skirt. Strictly 2 draw calls (panel + glow), 0 textures.',
+    notes: 'Procedural CC-BY-SA-4.0 reusable Silla/Goryeo temple-site archaeological park with excavated hall podium, exposed foundation stones, twin three-story granite pagodas with bronze finials, stone lantern, flagpole supports, and deep 8.8 m skirt. Strictly 2 draw calls (panel + glow), 0 textures.',
     exR: 25,
     tcR: 28,
     near: 1700,
@@ -1225,7 +1225,7 @@ const ARCHETYPES = {
     prefix: 'shared_kr_cliff_buddha_shrine',
     name: 'Reusable Korean Rock-Carved Cliff Buddha Shrine Archetype',
     origin: [126.605230, 36.773806],
-    notes: 'Procedural CC0 reusable rock-cut cliff Buddha triad shrine (maae-bul) with sculpted faceted granite cliff, recessed relief niche, open-front cantilevered timber protective canopy (bogak), prayer terrace, incense burner, stone lanterns, and extra-deep 12.8 m crag skirt. Strictly 2 draw calls (panel + glow), 0 textures.',
+    notes: 'Procedural CC-BY-SA-4.0 reusable rock-cut cliff Buddha triad shrine (maae-bul) with sculpted faceted granite cliff, recessed relief niche, open-front cantilevered timber protective canopy (bogak), prayer terrace, incense burner, stone lanterns, and extra-deep 12.8 m crag skirt. Strictly 2 draw calls (panel + glow), 0 textures.',
     exR: 23,
     tcR: 26,
     near: 1650,
@@ -1247,7 +1247,7 @@ const ARCHETYPES = {
     prefix: 'shared_kr_stupa_stele_pavilion',
     name: 'Reusable Korean Monastic Stupa and Royal Stele Pavilion Archetype',
     origin: [127.764709, 37.209620],
-    notes: 'Procedural CC0 reusable Goryeo/Silla monastic stupa (seungtap) and royal tortoise stele pavilion (bigak) ruin park with multi-tiered retaining terrace, octagonal granite stupa, paljak stele pavilion, tortoise-base stele, stone lanterns, autumn ginkgo trees, and deep 8.8 m skirt. Strictly 2 draw calls (panel + glow), 0 textures.',
+    notes: 'Procedural CC-BY-SA-4.0 reusable Goryeo/Silla monastic stupa (seungtap) and royal tortoise stele pavilion (bigak) ruin park with multi-tiered retaining terrace, octagonal granite stupa, paljak stele pavilion, tortoise-base stele, stone lanterns, autumn ginkgo trees, and deep 8.8 m skirt. Strictly 2 draw calls (panel + glow), 0 textures.',
     exR: 24,
     tcR: 27,
     near: 1650,
@@ -1636,7 +1636,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build all 3 shared temple-ruin/pagoda GLB archetypes and write CC0-1.0 manifests.
+  // 1) Build all 3 shared temple-ruin/pagoda GLB archetypes and write CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1670,7 +1670,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

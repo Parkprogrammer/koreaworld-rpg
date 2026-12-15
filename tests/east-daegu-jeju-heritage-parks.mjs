@@ -60,7 +60,7 @@ for (const entry of batch.landmarks) {
   const manCheck = checkManifestDoc(man, id, manPath, rel => readFileSync('public/' + rel));
   assert.equal(manCheck.errors.length, 0, `${manPath}: ${manCheck.errors.join('; ')}`);
   assert.equal(man.kind, 'landmark');
-  assert.equal(man.license, 'CC0-1.0');
+  assert.equal(man.license, 'CC-BY-SA-4.0');
   assert.equal(man.author, 'yj-yu');
   assert.ok(man.ownWork && man.noBrands && man.aiAssisted);
   assert.deepEqual(man.origin, [hero.lon, hero.lat], `${id}: origin must be [lon, lat]`);

@@ -2,12 +2,18 @@
   "id": "hapjeong-delight-tower",
   "kind": "landmark",
   "name": "Hapjeong Delight Square (합정 딜라이트스퀘어)",
-  "files": ["models/heroes/hapjeong-delight-tower.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/hapjeong-delight-tower.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [126.912261, 37.550019],
+  "origin": [
+    126.912261,
+    37.550019
+  ],
   "notes": "Procedural exterior facade overlay for Hapjeong Delight Square (14 World Cup-ro 1-gil, Mapo-gu, Seoul, Hapjeong Station Exit 8) matched to the exact OSM/V-World chunk footprint (public/chunks/c_-12_3.bin, 122.3 m, 37 floors). Warm beige stone and bronze vertical pilasters, deep teal curtain-wall glass, open ground-floor shopping arcade with corner piers to y=0, warm evening window glow, and illuminated stone crown. Floor divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims). Generated via scripts/gen-hapjeong-station.mjs in meters, +Y up, 2 draw calls, zero embedded textures."
 }

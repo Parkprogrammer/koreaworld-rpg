@@ -1,6 +1,6 @@
 """
 scripts/blender/gen_hero_jongmyo.py
-Blender 4.0.2 Headless Hero Landmark Generator (CC0-1.0)
+Blender 4.0.2 Headless Hero Landmark Generator (code: MIT, 3D model: CC-BY-SA-4.0)
 
 Jongmyo Shrine Jeongjeon (National Treasure No. 227, UNESCO World Heritage 1995,
 Jongno-gu Hunjeong-dong, 37.574938, 126.993979).

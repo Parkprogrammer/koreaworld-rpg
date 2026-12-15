@@ -113,7 +113,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
 
   // Asset manifest checks (both checkManifest and checkManifestDoc)
   const manPath = `contributions/assets/${id}.json`;
-  assert.equal(existsSync(manPath), true, `${manPath}: missing CC0-1.0 manifest`);
+  assert.equal(existsSync(manPath), true, `${manPath}: missing CC-BY-SA-4.0 manifest`);
   const manifest = readJsonClean(manPath);
   const mCheck = checkManifest(path.resolve(manPath), manifest);
   assert.deepEqual(mCheck.errors, [], `${manPath}: checkManifest errors: ${mCheck.errors.join('; ')}`);
@@ -121,7 +121,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   const manRes = checkManifestDoc(manifest, id, manPath, rel => readFileSync(`public/${rel}`));
   assert.deepEqual(manRes.errors, [], `${id}: checkManifestDoc errors: ${manRes.errors.join('; ')}`);
   assert.equal(manifest.kind, 'landmark');
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.equal(manifest.author, 'yj-yu');
   assert.equal(manifest.ownWork, true);
   assert.equal(manifest.noBrands, true);

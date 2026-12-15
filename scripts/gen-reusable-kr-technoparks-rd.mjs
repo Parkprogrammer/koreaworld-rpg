@@ -1001,7 +1001,7 @@ const ARCHETYPES = {
     ev: 640,
     emissiveNight: 1.30,
     treePrefix: '테크노파크',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional technopark R&D hubs with granite civic plaza and deep retaining skirt, stepped glass curtainwall tower with vertical brushed-aluminum louvers, cantilevered sky-bridge roof overhang on V-struts, sheltered entry canopy with recessed cool-white soffit lighting, dry-fountain plaza deck, interlocking brushed-steel innovation sculpture on west plinth, benches, bollards, and grounded zelkova planters (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional technopark R&D hubs with granite civic plaza and deep retaining skirt, stepped glass curtainwall tower with vertical brushed-aluminum louvers, cantilevered sky-bridge roof overhang on V-struts, sheltered entry canopy with recessed cool-white soffit lighting, dry-fountain plaza deck, interlocking brushed-steel innovation sculpture on west plinth, benches, bollards, and grounded zelkova planters (est, approxFacade, approxDims).',
     build: buildTechnoparkGlassRd,
     makeBaseColl: (h) => [
       [-17.0, 17.0, -10.5, 4.5, +h.toFixed(2)],
@@ -1020,7 +1020,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.28,
     treePrefix: '바이오연구',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean biomedical and medical innovation research headquarters with healing-garden granite plaza and deep retaining skirt, clean-white ceramic-panel main block with recessed teal-tinted lab ribbon windows, symmetrical faceted lab wings, rooftop cleanroom penthouse and solar louver arrays, covered drop-off portico with cyan-white fascia glow, double-helix stylized courtyard sculpture, raised garden planters, benches, bollards, and grounded zelkova trees (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean biomedical and medical innovation research headquarters with healing-garden granite plaza and deep retaining skirt, clean-white ceramic-panel main block with recessed teal-tinted lab ribbon windows, symmetrical faceted lab wings, rooftop cleanroom penthouse and solar louver arrays, covered drop-off portico with cyan-white fascia glow, double-helix stylized courtyard sculpture, raised garden planters, benches, bollards, and grounded zelkova trees (est, approxFacade, approxDims).',
     build: buildBiomedResearchHq,
     makeBaseColl: (h) => [
       [-16.5, 16.5, -9.5, 4.5, +h.toFixed(2)],
@@ -1040,7 +1040,7 @@ const ARCHETYPES = {
     ev: 630,
     emissiveNight: 1.25,
     treePrefix: '국가산단',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean national industrial complex business centers with stepped granite plaza and deep retaining skirt, granite-and-glass main building with horizontal bronze and slate fins, stepped conference-hall wing, ceremonial three-flagpole plinth, geometric industrial-gear obelisk monument on west plinth, shaded timber-and-steel pergola seating, warm lobby curtainwall glow, benches, bollards, and grounded red pines and zelkovas (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean national industrial complex business centers with stepped granite plaza and deep retaining skirt, granite-and-glass main building with horizontal bronze and slate fins, stepped conference-hall wing, ceremonial three-flagpole plinth, geometric industrial-gear obelisk monument on west plinth, shaded timber-and-steel pergola seating, warm lobby curtainwall glow, benches, bollards, and grounded red pines and zelkovas (est, approxFacade, approxDims).',
     build: buildIndustrialBizPlaza,
     makeBaseColl: (h) => [
       [-18.0, 12.0, -10.5, 4.0, +h.toFixed(2)],
@@ -1418,7 +1418,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1446,7 +1446,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

@@ -123,7 +123,8 @@ export async function runTier1(ctx) {
         if (res.errors.length > 0) errs.push(`checkManifestDoc errors: ${res.errors.join(' | ')}`);
         if (doc.id !== target.id) errs.push(`doc.id="${doc.id}" !== "${target.id}"`);
         if (doc.kind !== 'landmark') errs.push(`doc.kind="${doc.kind}" !== "landmark"`);
-        if (doc.license !== 'CC0-1.0') errs.push(`doc.license="${doc.license}" !== "CC0-1.0"`);
+        if (doc.license !== 'CC-BY-SA-4.0') errs.push(`doc.license="${doc.license}" !== "CC-BY-SA-4.0"`);
+        if (typeof doc.attribution !== 'string' || !doc.attribution.trim()) errs.push(`doc.attribution must be non-empty`);
         if (doc.ownWork !== true) errs.push(`doc.ownWork must be true`);
         if (doc.noBrands !== true) errs.push(`doc.noBrands must be true`);
         if (doc.aiAssisted !== true) errs.push(`doc.aiAssisted must be true`);
@@ -147,7 +148,7 @@ export async function runTier1(ctx) {
       checks.push(makeCheck(
         `T1.4:${target.id}:cc0-manifest`,
         errs.length === 0,
-        errs.length === 0 ? `CC0-1.0 manifest valid` : errs.join('; ')
+        errs.length === 0 ? `CC-BY-SA-4.0 manifest valid` : errs.join('; ')
       ));
     }
 

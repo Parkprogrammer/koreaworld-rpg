@@ -43,7 +43,7 @@ for (const entry of batch.landmarks) {
   const manRes = checkManifestDoc(manifest, id, manPath, rel => readFileSync(`public/${rel}`));
   assert.equal(manRes.errors.length, 0, `${id}: checkManifestDoc errors: ${manRes.errors.join('; ')}`);
   assert.equal(manifest.kind, 'landmark');
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.equal(manifest.ownWork, true);
   assert.equal(manifest.noBrands, true);
   assert.equal(manifest.aiAssisted, true);

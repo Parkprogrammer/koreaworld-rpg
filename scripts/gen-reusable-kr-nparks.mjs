@@ -781,7 +781,7 @@ function buildTrailheadPavilionPlaza() {
 }
 
 // ============================================================================
-// Archetype Definitions (3 Shared GLBs + 3 CC0-1.0 Manifests)
+// Archetype Definitions (3 Shared GLBs + 3 CC-BY-SA-4.0 Manifests)
 // ============================================================================
 const ARCHETYPES = {
   iljumun: {
@@ -1206,7 +1206,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1234,7 +1234,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

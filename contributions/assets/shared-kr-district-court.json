@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-district-court.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     129.07144,
     35.19148
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean regional district courts with stepped light-granite plinth and deep stone skirt, monumental five-story courthouse main block with rhythmic granite pilasters, recessed dark-bronze ribbon windows with warm interior glow, four-column ceremonial portico, symmetric flanking court wings, broad granite steps, scales-inspired bronze courtyard monument, flagpoles, granite benches, bollards, and grounded Korean red pines (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional district courts with stepped light-granite plinth and deep stone skirt, monumental five-story courthouse main block with rhythmic granite pilasters, recessed dark-bronze ribbon windows with warm interior glow, four-column ceremonial portico, symmetric flanking court wings, broad granite steps, scales-inspired bronze courtyard monument, flagpoles, granite benches, bollards, and grounded Korean red pines (est, approxFacade, approxDims)."
 }

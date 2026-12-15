@@ -2,12 +2,18 @@
   "id": "daegu-83-tower",
   "kind": "landmark",
   "name": "Daegu 83 Tower (대구 83타워)",
-  "files": ["models/heroes/daegu-83-tower.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/daegu-83-tower.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [128.5666, 35.8533],
+  "origin": [
+    128.5666,
+    35.8533
+  ],
   "notes": "Procedural exterior shell for Daegu 83 Tower (200 Duryugongwon-ro, Dalseo-gu, Daegu). Public height 202 m (octagonal tapered observation tower on Duryu Mountain with double-tier observation pod and broadcasting spire). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-daejeon-daegu-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
 }

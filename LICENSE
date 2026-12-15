@@ -43,9 +43,13 @@ respective open data / open content licenses (documented in `docs/ASSETS.md`):
 - Subway stations and lines (`data/transit/`): Wikidata (CC0-1.0)
 - Road names: Ministry of the Interior and Safety road name address map (KOGL Type 1)
 - Citizen persona attributes (`public/data/npc/`): NVIDIA Nemotron-Personas-Korea (CC-BY-4.0)
-- Original procedural 3D models and their Blender generators (`public/models/`,
-  `scripts/blender/`): MIT, same as the code, unless a file states otherwise.
+- Original procedural 3D models made for KO-OP (`public/models/`, `public/models/heroes/`,
+  `public/models/arch/`, `public/zones/*.glb`, excluding third-party CC0 items such as
+  `public/models/wall-ac-unit-polyhaven.glb`, `public/models/citizens/`, `public/avatar-assets/`,
+  and `public/textures/`): CC-BY-SA-4.0, attribution `KO-OP (yj-yu/koreaworld-rpg)`,
+  unless a file states otherwise. Generator scripts (`scripts/blender/`, `scripts/gen-*.mjs`)
+  remain MIT, same as the source code.
 - Real business and institution names come from the public records above. Trademarks
   and logos belong to their owners; the game does not draw brand logos.
 - Community Contributions (`contributions/**`, `public/zones/**`):
-  Contributed under CC0-1.0, CC-BY-4.0, ODbL-1.0, or MIT as declared per entry.
+  Contributed under CC0-1.0, CC-BY-4.0, CC-BY-SA-4.0, ODbL-1.0, or MIT as declared per entry.

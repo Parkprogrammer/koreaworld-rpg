@@ -280,7 +280,7 @@ assert.deepEqual(glbRes.warnings, [], `jongmyo: checkGlbStats warnings: ${glbRes
 
 const doc = JSON.parse(fs.readFileSync(MANIFEST_REL, 'utf8'));
 assert.equal(doc.id, 'jongmyo');
-assert.equal(doc.license, 'CC0-1.0');
+assert.equal(doc.license, 'CC-BY-SA-4.0');
 assert.deepEqual(doc.origin, [126.993979, 37.574938]);
 const manRes = checkManifestDoc(
   doc,

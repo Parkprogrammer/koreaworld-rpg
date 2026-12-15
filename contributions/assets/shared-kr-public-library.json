@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-public-library.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.2682,
     36.4986
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing a contemporary Korean representative civic library with stepped terraced book-stack volumes, warm vertical timber-louver sunshades, cantilevered entry canopy, landscaped reading terrace, luminous clerestory lantern, and deep terrain skirt (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing a contemporary Korean representative civic library with stepped terraced book-stack volumes, warm vertical timber-louver sunshades, cantilevered entry canopy, landscaped reading terrace, luminous clerestory lantern, and deep terrain skirt (est, approxFacade, approxDims)."
 }

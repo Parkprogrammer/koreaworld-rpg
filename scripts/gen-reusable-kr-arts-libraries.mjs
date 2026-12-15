@@ -947,7 +947,7 @@ const ARCHETYPES = {
     near: 1800,
     pre: 350,
     ev: 650,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing a monumental Korean metropolitan arts center with tall fly-tower stagehouse, sweeping cantilevered portico, colonnaded double-height glazed foyer, acoustic stone side wings, granite approach plaza, and deep terrain skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing a monumental Korean metropolitan arts center with tall fly-tower stagehouse, sweeping cantilevered portico, colonnaded double-height glazed foyer, acoustic stone side wings, granite approach plaza, and deep terrain skirt (est, approxFacade, approxDims).',
     build: buildArtsCenter,
     makeBaseColl: baseH => [
       [-17.2, 17.2, -14.8, 2.8, baseH],
@@ -966,7 +966,7 @@ const ARCHETYPES = {
     near: 1700,
     pre: 320,
     ev: 620,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing a contemporary Korean representative civic library with stepped terraced book-stack volumes, warm vertical timber-louver sunshades, cantilevered entry canopy, landscaped reading terrace, luminous clerestory lantern, and deep terrain skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing a contemporary Korean representative civic library with stepped terraced book-stack volumes, warm vertical timber-louver sunshades, cantilevered entry canopy, landscaped reading terrace, luminous clerestory lantern, and deep terrain skirt (est, approxFacade, approxDims).',
     build: buildPublicLibrary,
     makeBaseColl: baseH => [
       [-15.6, 15.6, -11.6, 2.4, baseH],
@@ -984,7 +984,7 @@ const ARCHETYPES = {
     near: 1600,
     pre: 300,
     ev: 600,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing a regional Korean culture hall with terracotta brick and limestone facade, subtle curved modern-hanok entry eaves canopy, stepped gallery drum atrium, illuminated facade louvers, outdoor sculpture plinth, and deep terrain skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing a regional Korean culture hall with terracotta brick and limestone facade, subtle curved modern-hanok entry eaves canopy, stepped gallery drum atrium, illuminated facade louvers, outdoor sculpture plinth, and deep terrain skirt (est, approxFacade, approxDims).',
     build: buildCultureHall,
     makeBaseColl: baseH => [
       [-13.6, 8.2, -11.2, 2.2, baseH],
@@ -1368,7 +1368,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1396,7 +1396,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

@@ -32,7 +32,8 @@ function checkHongdaeLandmark({ id, name, enName, h, ptsLen, maxTris, maxBytes, 
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
+  assert.equal(manifest.attribution, 'KO-OP (yj-yu/koreaworld-rpg)');
   assert.deepEqual(manifest.files, [asset.glb]);
 
   const glb = bytes(asset.glb);
@@ -57,7 +58,7 @@ function checkHongdaeLandmark({ id, name, enName, h, ptsLen, maxTris, maxBytes, 
 
 const l7 = checkHongdaeLandmark({
   id: 'l7-hongdae', name: 'L7 홍대', enName: 'L7 Hongdae',
-  h: 80.0, ptsLen: 20, maxTris: 538, maxBytes: 43732, minTopMargin: 2.0
+  h: 80.0, ptsLen: 20, maxTris: 538, maxBytes: 44500, minTopMargin: 2.0
 });
 const lg = checkHongdaeLandmark({
   id: 'lg-palace-hongdae', name: 'LG 팰리스', enName: 'LG Palace',

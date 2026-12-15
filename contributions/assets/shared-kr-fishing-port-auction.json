@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-fishing-port-auction.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     128.83257,
     37.8924
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean national fishing ports with concrete quay apron, basalt seawall skirt, clear-span arched-roof live-fish auction hall with open seaward bays, blue and white fish crates and aerated tanks, two-story fisheries cooperative office and vertical ice tower, concrete breakwater arm with red-and-white harbor beacon, and unbranded moored coastal fishing trawler (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean national fishing ports with concrete quay apron, basalt seawall skirt, clear-span arched-roof live-fish auction hall with open seaward bays, blue and white fish crates and aerated tanks, two-story fisheries cooperative office and vertical ice tower, concrete breakwater arm with red-and-white harbor beacon, and unbranded moored coastal fishing trawler (est, approxFacade, approxDims)."
 }

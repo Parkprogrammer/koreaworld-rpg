@@ -57,9 +57,9 @@ Which walls are brick, tiled or painted and which roofs are green is the existin
 |---|---|---|---|
 | `public/models/wall-ac-unit-polyhaven.glb` (outdoor AC units on villa walls, `src/wall-units.js`) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
 
-## 3D models made for this project (MIT)
+## 3D models made for this project (CC-BY-SA-4.0)
 
-Everything else under `public/models/` and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
+Everything else under `public/models/` (including `public/models/heroes/` and `public/models/arch/`) and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. These own-work 3D models are licensed under `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)` (source code and generator scripts remain MIT). Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
 
 | Group | Files | Placement data | Notes |
 |---|---|---|---|
@@ -70,7 +70,7 @@ Everything else under `public/models/` and `public/zones/*.glb` is original geom
 | Launch pad and two stage rocket | `public/space/space.js` (built in code) | | Generic original design; pad position near Naro Space Center is approximate and placed on the nearest clear flat ground |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
-| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT license and must not be reused elsewhere |
+| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
 ## Map and world data

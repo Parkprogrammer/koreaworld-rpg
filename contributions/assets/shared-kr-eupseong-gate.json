@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-eupseong-gate.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     126.704622,
     35.430776
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Joseon walled-town eupseong fortress gates with battered ashlar granite ramparts, central rainbow stone arch passage (hongyemun), two-tier hip-and-gable gatehouse pavilion (munnu) with dancheong beams and hanging lanterns, crenellated lime-plaster parapets (yeojang), flanking crescent barbican walls (ongseong), beacon brazier, stone lanterns, red pine and zelkova plaza trees, and deep -7.2 m hillside skirt (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Joseon walled-town eupseong fortress gates with battered ashlar granite ramparts, central rainbow stone arch passage (hongyemun), two-tier hip-and-gable gatehouse pavilion (munnu) with dancheong beams and hanging lanterns, crenellated lime-plaster parapets (yeojang), flanking crescent barbican walls (ongseong), beacon brazier, stone lanterns, red pine and zelkova plaza trees, and deep -7.2 m hillside skirt (est, approxFacade, approxDims)."
 }

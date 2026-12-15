@@ -1,4 +1,4 @@
-"""Generate the original Cheomseongdae landmark with Blender. SPDX-License-Identifier: CC0-1.0."""
+"""Generate the original Cheomseongdae landmark with Blender (code: MIT, 3D model output: CC-BY-SA-4.0)."""
 import argparse
 from math import cos, pi, sin
 from pathlib import Path

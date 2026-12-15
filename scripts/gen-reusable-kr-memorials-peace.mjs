@@ -900,7 +900,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.20,
     treePrefix: '기념공원 평화전망대',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean national cemeteries and hogukwon memorial gates featuring a deep white granite ceremonial plaza skirt, tiered stylobate with wide central stairs, stately Hyeonchungmun gatehouse with open central walk-through portal, crimson columns, dancheong eaves frieze, paljak giwa roof, flanking granite colonnade wings, ceremonial incense altar with eternal flame pedestal, formal manicured Korean pines, and traditional stone memorial lanterns (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean national cemeteries and hogukwon memorial gates featuring a deep white granite ceremonial plaza skirt, tiered stylobate with wide central stairs, stately Hyeonchungmun gatehouse with open central walk-through portal, crimson columns, dancheong eaves frieze, paljak giwa roof, flanking granite colonnade wings, ceremonial incense altar with eternal flame pedestal, formal manicured Korean pines, and traditional stone memorial lanterns (est, approxFacade, approxDims).',
     build: buildNationalCemeteryGate,
     makeBaseColl: (h) => [
       [-19.0, -4.5, -7.5, 2.5, +h.toFixed(2)],
@@ -920,7 +920,7 @@ const ARCHETYPES = {
     ev: 650,
     emissiveNight: 1.30,
     treePrefix: '기념공원 평화전망대',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean border peace and unification observatories featuring a deep mountain-ridge granite and basalt skirt, modern panoramic sloped north-facing glass viewing hall, semicircular rooftop lookout terrace with twin sightseeing telescopes, symbolic sweeping curved roof fin and beacon crown, adjacent traditional wooden Peace Bell Pavilion with paljak giwa roof and suspended closed bronze peace bell, low granite peace memorial wall, grounded mountain pines, and plaza lamp bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean border peace and unification observatories featuring a deep mountain-ridge granite and basalt skirt, modern panoramic sloped north-facing glass viewing hall, semicircular rooftop lookout terrace with twin sightseeing telescopes, symbolic sweeping curved roof fin and beacon crown, adjacent traditional wooden Peace Bell Pavilion with paljak giwa roof and suspended closed bronze peace bell, low granite peace memorial wall, grounded mountain pines, and plaza lamp bollards (est, approxFacade, approxDims).',
     build: buildPeaceObservatory,
     makeBaseColl: (h) => [
       [-14.5, 6.5, -8.5, 4.5, +h.toFixed(2)],
@@ -939,7 +939,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.25,
     treePrefix: '기념공원 평화전망대',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean historical and independence memorial halls featuring a deep granite forecourt skirt, monumental hall with towering eight-column granite colonnade portico and sweeping curved bronze-slate gabled roof, wide ceremonial granite forecourt with twin soaring granite monument obelisks, flanking low carved granite relief walls, clean unbranded architectural flagpole masts, grounded formal pines, and courtyard park lanterns (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean historical and independence memorial halls featuring a deep granite forecourt skirt, monumental hall with towering eight-column granite colonnade portico and sweeping curved bronze-slate gabled roof, wide ceremonial granite forecourt with twin soaring granite monument obelisks, flanking low carved granite relief walls, clean unbranded architectural flagpole masts, grounded formal pines, and courtyard park lanterns (est, approxFacade, approxDims).',
     build: buildHistoryMemorialHall,
     makeBaseColl: (h) => [
       [-18.0, 18.0, -11.0, 2.5, 15.50],
@@ -1299,7 +1299,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1327,7 +1327,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

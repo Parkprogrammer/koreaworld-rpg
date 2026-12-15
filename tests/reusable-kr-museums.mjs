@@ -17,7 +17,7 @@ const readJsonChecked = rel => {
 const genSrc = readFileSync('scripts/gen-reusable-kr-museums.mjs', 'utf8');
 assert.equal(FORBIDDEN_PUNCT.test(genSrc), false, 'scripts/gen-reusable-kr-museums.mjs: forbidden punctuation found');
 
-// 1. Validate all 3 shared Korean museum, science center, and art gallery archetype GLBs and CC0-1.0 manifests.
+// 1. Validate all 3 shared Korean museum, science center, and art gallery archetype GLBs and CC-BY-SA-4.0 manifests.
 const ARCHETYPES = [
   { variant: 'national', id: 'shared-kr-museum-national', expectedH: 14.5, expectedSpanX: 46, expectedSpanZ: 32 },
   { variant: 'science', id: 'shared-kr-museum-science', expectedH: 18.5, expectedSpanX: 44, expectedSpanZ: 34 },
@@ -39,7 +39,7 @@ for (const arch of ARCHETYPES) {
   const mCheck = checkManifestDoc(manifest, arch.id, manifestRel, f => readFileSync('public/' + f));
   assert.deepEqual(mCheck.errors, [], `${manifestRel}: errors: ${mCheck.errors.join('; ')}`);
   assert.deepEqual(mCheck.warnings, [], `${manifestRel}: warnings: ${mCheck.warnings.join('; ')}`);
-  assert.equal(manifest.license, 'CC0-1.0', `${manifestRel}: license must be CC0-1.0`);
+  assert.equal(manifest.license, 'CC-BY-SA-4.0', `${manifestRel}: license must be CC-BY-SA-4.0`);
   assert.equal(manifest.kind, 'landmark', `${manifestRel}: kind must be landmark`);
   assert.deepEqual(manifest.files, [glbRel], `${manifestRel}: files mismatch`);
 

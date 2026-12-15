@@ -67,7 +67,7 @@ for (const entry of batch.landmarks) {
   const contrib = JSON.parse(contribRaw);
   assert.equal(contrib.id, id);
   assert.equal(contrib.kind, 'landmark');
-  assert.equal(contrib.license, 'CC0-1.0');
+  assert.equal(contrib.license, 'CC-BY-SA-4.0');
   assert.ok(contrib.ownWork && contrib.noBrands && contrib.aiAssisted);
   assert.deepEqual(contrib.files, [meta.glb]);
   assert.ok(Math.abs(contrib.origin[0] - hero.lon) < 0.001 && Math.abs(contrib.origin[1] - hero.lat) < 0.001, `${id}: origin must be [lon, lat]`);

@@ -1021,7 +1021,7 @@ const ARCHETYPES = {
     near: 1400,
     pre: 280,
     ev: 560,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing a modern Korean KTX high-speed rail station with sweeping aerodynamic silver wave roof, cantilevered drop-off canopy, full-height glazed concourse curtain wall, deep navy transit fascia, departure clock pylon, stepped granite station square, avenue trees, and deep terrain skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing a modern Korean KTX high-speed rail station with sweeping aerodynamic silver wave roof, cantilevered drop-off canopy, full-height glazed concourse curtain wall, deep navy transit fascia, departure clock pylon, stepped granite station square, avenue trees, and deep terrain skirt (est, approxFacade, approxDims).',
     build: buildStationKtx,
     makeBaseColl: baseH => [
       [-17.0, 17.0, -14.8, 2.6, baseH],
@@ -1040,7 +1040,7 @@ const ARCHETYPES = {
     near: 1400,
     pre: 280,
     ev: 560,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing a mid-size Korean regional city train station with symmetric stone and warm-brick facade, tall glazed arrival atrium with pitched skylight monitor, cantilevered steel-glass entrance portico, front drop-off island, station clock monolith, trackside platform canopy, and deep terrain skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing a mid-size Korean regional city train station with symmetric stone and warm-brick facade, tall glazed arrival atrium with pitched skylight monitor, cantilevered steel-glass entrance portico, front drop-off island, station clock monolith, trackside platform canopy, and deep terrain skirt (est, approxFacade, approxDims).',
     build: buildStationCity,
     makeBaseColl: baseH => [
       [-11.4, 11.4, -9.8, 2.4, baseH],
@@ -1059,7 +1059,7 @@ const ARCHETYPES = {
     near: 1400,
     pre: 280,
     ev: 560,
-    notes: 'Original CC0-1.0 reusable procedural GLB representing a Korean regional tourist and wayside branch railway station with pitched terracotta and slate gabled station house, exposed timber gable truss, round station clock, wooden front porch, trackside covered platform canopy, vintage signpost, cherry and pine accents, and deep terrain skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing a Korean regional tourist and wayside branch railway station with pitched terracotta and slate gabled station house, exposed timber gable truss, round station clock, wooden front porch, trackside covered platform canopy, vintage signpost, cherry and pine accents, and deep terrain skirt (est, approxFacade, approxDims).',
     build: buildStationBranch,
     makeBaseColl: baseH => [
       [-9.6, 9.6, -4.6, 1.6, baseH],
@@ -1443,7 +1443,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1471,7 +1471,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

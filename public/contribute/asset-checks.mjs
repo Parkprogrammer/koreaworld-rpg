@@ -9,7 +9,7 @@ export const KINDS = {
   zone:     { dir: 'zones',         maxBytes: 1536 * 1024, maxTris: 120000, maxMeshes: 24, maxTex: 6, maxTexPx: 1024, maxExtent: 2500, skirt: 0,  centered: false },
   texture:  { dir: 'textures',      maxBytes: 256 * 1024,  maxTexPx: 1024 },
 };
-export const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'MIT'];
+export const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'MIT'];
 // The game's GLTFLoader is trimmed (scripts/vite-gltf-lean.mjs): no Draco, Meshopt or KTX2 decoder, and most material
 // extensions are stripped. These four are kept. Others still load, but their effect is dropped (warning); decoders are errors.
 export const ALLOWED_EXT = new Set(['KHR_mesh_quantization', 'KHR_texture_transform', 'KHR_materials_emissive_strength', 'EXT_texture_webp']);
@@ -201,7 +201,7 @@ export function checkManifestDoc(doc, id, rel, getFile, readUri = () => null) {
   if (!KINDS[doc.kind]) errors.push(`${rel}: kind must be one of ${Object.keys(KINDS).join(', ')}`);
   if (!LICENSES.includes(doc.license)) errors.push(`${rel}: license must be one of ${LICENSES.join(', ')}`);
   if (typeof doc.author !== 'string' || !doc.author.trim()) errors.push(`${rel}: author is required (your name or GitHub id)`);
-  if (doc.license === 'CC-BY-4.0' && !(typeof doc.attribution === 'string' && doc.attribution.trim())) errors.push(`${rel}: CC-BY-4.0 needs an attribution line`);
+  if ((doc.license === 'CC-BY-4.0' || doc.license === 'CC-BY-SA-4.0') && !(typeof doc.attribution === 'string' && doc.attribution.trim())) errors.push(`${rel}: ${doc.license} needs an attribution line`);
   if (!(doc.ownWork === true || /^https:\/\//.test(doc.sourceUrl || ''))) errors.push(`${rel}: set "ownWork": true, or give the https sourceUrl of the exact CC0/CC BY item`);
   if (doc.sourceUrl && STORE_HINT.test(doc.sourceUrl)) warnings.push(`${rel}: sourceUrl is an asset store; make sure that item itself is CC0 or CC BY`);
   if (doc.noBrands !== true) errors.push(`${rel}: confirm "noBrands": true (no logos, trademarks, brand trade dress or copied designs)`);
