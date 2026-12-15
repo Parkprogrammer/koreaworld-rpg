@@ -7,5 +7,5 @@ const src = fs.readFileSync('public/carjack/street-traffic.js', 'utf8'), tr = fs
 assert.match(src, /const rushOf = tod => tod === 'morning' && dayType\(\) === 'wd' \|\| tod === 'sunset';/);
 assert.match(src, /wf = wm === 'snow' \? 0\.81 : 1;/);
 assert.doesNotMatch(src, /wm === 'rain' \? 0\.85/, 'rain is slowed once, by wetK');
-assert.match(tr, /sp \*= wetK/);
+assert.match(tr, /sp \*= e\.bridge \? brK : wetK/);
 console.log('[PASS] seoul-flow-days');

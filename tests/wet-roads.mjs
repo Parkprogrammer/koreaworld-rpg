@@ -6,7 +6,7 @@ import { wetSpeed } from '../public/traffic-ext/regional.js';
 assert.equal(wetSpeed('rain'), 0.8); assert.equal(wetSpeed('snow'), 0.8);
 for (const m of ['clear', 'haze', 'wind', undefined]) assert.equal(wetSpeed(m), 1, String(m));
 const src = fs.readFileSync('src/traffic/index.js', 'utf8');
-assert.match(src, /wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, W\?\.climRoad \|\| \(W\?\.liveOn \? W\.liveData : null\), !!W\?\.foggy\) : 1;/);
+assert.match(src, /const L = W\?\.climRoad \|\| \(W\?\.liveOn \? W\.liveData : null\); wetK = RX\?\.wetSpeed \? RX\.wetSpeed\(W\?\.mode, L, !!W\?\.foggy\) : 1; brK = RX\?\.bridgeSpeed \? RX\.bridgeSpeed\(W\?\.mode, L, !!W\?\.foggy\) : wetK;/);
 // 50/100: 실황 가시거리 100 m 이내(안개, 폭우, 폭설) 또는 눈 20 mm 이상 쌓임. 실황 아닌 날씨(권능으로 바꾼 하늘)에는 안 씀
 assert.equal(wetSpeed('haze', { visM: 80 }), 0.5); assert.equal(wetSpeed('rain', { visM: 60, snowDepthM: null }), 0.5);
 assert.equal(wetSpeed('haze', { visM: 900 }), 0.96); /* 1 km 아래 안개는 4% (fogSpeed) */ assert.equal(wetSpeed('rain', { visM: 3000 }), 0.8);
@@ -15,7 +15,13 @@ assert.equal(wetSpeed('clear', { visM: null, snowDepthM: 0.05 }), 1, 'old snow o
 assert.equal(wetSpeed('snow', null), 0.8);
 const wx = fs.readFileSync('public/app-ext/weather.js', 'utf8');
 assert.match(wx, /current=[^&]*visibility,snow_depth[,&]/); assert.match(wx, /get liveOn\(\) \{ return autoMode !== null && mode === autoMode; \}/);
-assert.match(src, /if \(wetK < 1 && !ag\.pursuit && !ag\.sr && !ag\.emg && !ag\.police\) sp \*= wetK;/);
+assert.match(src, /if \(brK < 1 && !ag\.pursuit && !ag\.sr && !ag\.emg && !ag\.police\) sp \*= e\.bridge \? brK : wetK;/);
+// 다리 위는 먼저 언다(bridgeSpeed, BRIDGE_ICE_C 2도, 추정): 비 뒤 3시간 안 영상 1도면 다리만 50/100
+{ const { bridgeSpeed, BRIDGE_ICE_C } = await import('../public/traffic-ext/regional.js');
+  assert.equal(BRIDGE_ICE_C, 2); assert.equal(bridgeSpeed('clear', { dryH: 2, tempLive: 1 }), 0.5); assert.equal(wetSpeed('clear', { dryH: 2, tempLive: 1 }), 1, '땅 위 길은 그대로');
+  assert.equal(bridgeSpeed('rain', { dryH: 0, tempLive: 1.5 }), 0.5); assert.equal(bridgeSpeed('rain', { dryH: 0, tempLive: 4 }), 0.8, '4도 비는 젖은 길');
+  assert.equal(bridgeSpeed('clear', { dryH: 4, tempLive: 0 }), 1, '오래전 비'); assert.equal(bridgeSpeed('clear', { dryH: null, tempLive: -3 }), 1, '마른 추위');
+  assert.equal(bridgeSpeed('haze', { visM: 80 }), 0.5); assert.equal(bridgeSpeed('clear', null), 1); }
 // 비 그친 뒤 1시간은 젖은 길(20/100), 그 뒤는 그대로. 3시간 안 비에 지금 0도 이하면 언 길(50/100)
 assert.equal(wetSpeed('clear', { dryH: 0.5, tempLive: 8 }), 0.8, '비 그친 지 30분');
 assert.equal(wetSpeed('clear', { dryH: 1.5, tempLive: 8 }), 1, '1시간 반 지나면 마름');
