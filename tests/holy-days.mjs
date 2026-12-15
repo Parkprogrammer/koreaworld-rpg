@@ -28,3 +28,21 @@ assert.equal(n(1, '2026-05-31', 19, true), 0, '평소 주말 저녁 절은 없�
 assert.ok(n(1, '2026-05-24', 11, true) > n(1, '2026-05-31', 11, true), '부처님오신날 낮 더 많음');
 L.dispose?.();
 console.log('[PASS] holy-days', { xm, su });
+// 지방: 부처님오신날 9~21시 절(bell-core TEMPLES) 250 m 안 거리 사람 2.5배, 산속 절도 최소 인원
+{
+  const { createRegionalCrowd, buddhaDay, TEMPLE_HOL, TEMPLE_FLOOR } = await import('../public/npc/regional-crowd.js');
+  const { isBuddhaDay } = await import('../public/lib/kr-holidays.js');
+  assert.equal(isBuddhaDay(K('2026-05-24', 11)), true); assert.equal(isBuddhaDay(K('2026-05-25', 11)), false);
+  const toXZ = (la, lo) => [(lo - 127) * 88000, (36 - la) * 111000], C = createRegionalCrowd({ markets: [], sido: () => null }, toXZ);
+  const [x, z] = toXZ(35.78993, 129.33127), [fx, fz] = toXZ(35.70, 129.20);
+  const old = globalThis.__game;
+  try {
+    globalThis.__game = { buddhaDay: false }; const a = C.at(x, z, 11, 24, 0), aF = C.floorAt(x, z, 11, true);
+    globalThis.__game = { buddhaDay: true }; const b = C.at(x, z, 11, 24, 0), bF = C.floorAt(x, z, 11, true), far = C.at(fx, fz, 11, 24, 0), late = C.at(x, z, 22, 24, 0);
+    assert.equal(b.temple, '불국사'); assert.ok(Math.abs(b.f / a.f - TEMPLE_HOL) < 1e-9, `불국사 ${a.f} -> ${b.f}`); assert.ok(b.cap(40) > a.cap(40));
+    assert.equal(bF, Math.max(aF, TEMPLE_FLOOR)); assert.equal(far.temple, null); assert.equal(late.temple, null, '21시 뒤 없음');
+    globalThis.__game = { weekday: 0 }; assert.equal(buddhaDay(K('2026-05-24', 11)), false, '요일 고정 시험엔 꺼짐');
+    globalThis.__game = undefined; assert.equal(buddhaDay(K('2026-05-24', 11)), true);
+  } finally { globalThis.__game = old; }
+  console.log('[PASS] holy-days regional temples');
+}

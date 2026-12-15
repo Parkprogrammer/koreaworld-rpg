@@ -75,6 +75,8 @@ export function kstDate(t = Date.now()) {
 // 그날 공휴일 { name, sub } 또는 null
 export function holidayOf(t = Date.now()) { const k = kstDate(t); return yearHolidays(k.y).get(k.key) || null; }
 // 쉬는 날: 토, 일, 공휴일
+// 부처님오신날 당일 (같은 날 다른 공휴일과 겹쳐도; 대체공휴일은 아님)
+export function isBuddhaDay(t = Date.now()) { return (holidayOf(t)?.name || '').split(', ').includes('부처님오신날'); }
 export function isRestDay(t = Date.now()) { const k = kstDate(t); return k.wd === 0 || k.wd === 6 || yearHolidays(k.y).has(k.key); }
 // 월급날: 매달 PAY_DOM일(가장 흔한 날, 추정). 그날이 토, 일, 공휴일이면 앞당겨 그 전 평일에 준다 (많은 회사의 관행, 추정)
 export const PAY_DOM = 25;
