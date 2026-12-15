@@ -459,9 +459,9 @@ class CoVerifiedBTRMRP:
       Each user contributes a bounded triple (1, w_i, w_i * y_i) in [0,1]^3 to their
       stratum c (global L2-sensitivity = 1 for each histogram). Exact RDP precision
       splitting (0.60 wy-sum, 0.20 w-sum, 0.20 count) privatizes all three histograms
-      with exact total RDP = alpha / (2 * sigma_dp^2). EVERY downstream step —
+      with exact total RDP = alpha / (2 * sigma_dp^2). EVERY downstream step,
       participation surge Z-gating, cross-stratum Huber/MAD median & cap, Empirical-Bayes
-      DP shrinkage, and +-35% trust-region clipping — executes purely as DP post-processing!
+      DP shrinkage, and +-35% trust-region clipping, executes purely as DP post-processing!
     """
 
     @staticmethod
@@ -610,7 +610,7 @@ class PerformativeDebiasedLoop:
     Exact RDP Accounting (Add/Remove User-Level Adjacency):
       Partitioning each epoch into 4 mutually disjoint cohorts (Treatment, Control-Lo,
       Control-Hi, Alter-Ego) guarantees by Parallel Composition that every user is queried
-      at most once at full budget sigma_dp — zero precision-split loss!
+      at most once at full budget sigma_dp, zero precision-split loss!
     """
 
     @staticmethod
