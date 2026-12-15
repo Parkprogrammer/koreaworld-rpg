@@ -761,7 +761,7 @@ const ARCHETYPES = {
     ev: 560,
     emissiveNight: 1.15,
     treePrefix: '지방향교',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing grand Korean regional hyanggyo Confucian school compounds featuring a stepped granite retaining plinth, crimson Hongsalmun spirit gate, raised 3-bay Oesammun outer gate with open central passage, flanking Dongjae and Seojae dormitories, twin golden autumn ginkgo trees, elevated 5-bay Daeseongjeon shrine with paljak giwa roof and warm hanji windows, and tiled perimeter damjang walls (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing grand Korean regional hyanggyo Confucian school compounds featuring a stepped granite retaining plinth, crimson Hongsalmun spirit gate, raised 3-bay Oesammun outer gate with open central passage, flanking Dongjae and Seojae dormitories, twin golden autumn ginkgo trees, elevated 5-bay Daeseongjeon shrine with paljak giwa roof and warm hanji windows, and tiled perimeter damjang walls (est, approxFacade, approxDims).',
     build: buildHyanggyoGrand,
     makeBaseColl: (h) => [
       [-11.5, 11.5, -13.5, -4.5, +h.toFixed(2)],
@@ -783,7 +783,7 @@ const ARCHETYPES = {
     ev: 540,
     emissiveNight: 1.15,
     treePrefix: '향교명륜당',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing mid-size Korean regional hyanggyo compounds centered on a raised Myeongnyundang Confucian lecture hall with open wooden daecheongmaru colonnade, sweeping paljak giwa roof, warm hanji windows, 3-bay two-level Punghwaru entrance pavilion gate with open center bay, mature golden autumn ginkgo trees, granite bigak stele pavilion, courtyard lanterns, and low tiled perimeter damjang walls (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing mid-size Korean regional hyanggyo compounds centered on a raised Myeongnyundang Confucian lecture hall with open wooden daecheongmaru colonnade, sweeping paljak giwa roof, warm hanji windows, 3-bay two-level Punghwaru entrance pavilion gate with open center bay, mature golden autumn ginkgo trees, granite bigak stele pavilion, courtyard lanterns, and low tiled perimeter damjang walls (est, approxFacade, approxDims).',
     build: buildHyanggyoLecture,
     makeBaseColl: (h) => [
       [-10.5, 10.5, -9.5, -0.5, +h.toFixed(2)],
@@ -804,7 +804,7 @@ const ARCHETYPES = {
     ev: 520,
     emissiveNight: 1.15,
     treePrefix: '향교사당',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing compact hillside and town-wall Korean regional hyanggyo sanctuaries featuring a stepped rubble-stone retaining skirt, elevated 3-bay Daeseongjeon shrine hall with crisp gable matbae giwa roof and windboards, inner 3-door Naesammun spirit gate, stone-and-earth doldam walls with giwa coping, gravel forecourt with grounded Korean red pine and autumn ginkgo tree, granite stairs, hamabi stele, and courtyard lanterns (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing compact hillside and town-wall Korean regional hyanggyo sanctuaries featuring a stepped rubble-stone retaining skirt, elevated 3-bay Daeseongjeon shrine hall with crisp gable matbae giwa roof and windboards, inner 3-door Naesammun spirit gate, stone-and-earth doldam walls with giwa coping, gravel forecourt with grounded Korean red pine and autumn ginkgo tree, granite stairs, hamabi stele, and courtyard lanterns (est, approxFacade, approxDims).',
     build: buildHyanggyoSanctuary,
     makeBaseColl: (h) => [
       [-8.5, 8.5, -10.5, -2.5, +h.toFixed(2)],
@@ -1168,7 +1168,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1196,7 +1196,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

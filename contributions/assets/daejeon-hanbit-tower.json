@@ -2,12 +2,18 @@
   "id": "daejeon-hanbit-tower",
   "kind": "landmark",
   "name": "Daejeon Hanbit Tower (대전 한빛탑)",
-  "files": ["models/heroes/daejeon-hanbit-tower.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/daejeon-hanbit-tower.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [127.3881, 36.3766],
+  "origin": [
+    127.3881,
+    36.3766
+  ],
   "notes": "Procedural exterior shell for Daejeon Hanbit Tower (480 Daedeok-daero, Yuseong-gu, Daejeon). Public height 93 m (completed 1993 for Taejon Expo, conical masonry shaft with floating circular observation ring and spire). Plan dimensions, window divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims, est: 1). Generated via scripts/gen-daejeon-daegu-landmarks.mjs in meters, +Y up, base at Y=0, 2 draw calls, zero embedded textures."
 }

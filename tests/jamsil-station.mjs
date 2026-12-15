@@ -31,7 +31,7 @@ function checkJamsilLandmark({ id, chunkFile, name, enName, h, ptsLen, maxTris, 
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.deepEqual(manifest.files, [asset.glb]);
 
   const glb = bytes(asset.glb);

@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-county-hall.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     126.4881,
     37.7465
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean regional county halls with deep granite retaining skirt, warm beige granite four-story main civic building, cantilevered entrance canopy with grounded portico piers and downward soffit glow, rooftop clock pavilion and flag mast, symmetric civil-service and council side wings, ceremonial granite steps, civic plaza medallion, flagpoles, benches, notice board, and grounded zelkova and pine trees (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional county halls with deep granite retaining skirt, warm beige granite four-story main civic building, cantilevered entrance canopy with grounded portico piers and downward soffit glow, rooftop clock pavilion and flag mast, symmetric civil-service and council side wings, ceremonial granite steps, civic plaza medallion, flagpoles, benches, notice board, and grounded zelkova and pine trees (est, approxFacade, approxDims)."
 }

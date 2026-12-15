@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-mountain-cloudbridge.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     128.34665,
     36.9693
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean mountain ridge cloud bridges and cliff skywalk shelters with extra-deep ridge rock-and-concrete skirt (-7.0 m), unoccluded mountain ravine floor, twin timber-clad steel portal towers (13.8 m and 11.4 m) with watertight pitched roofs and hanging amber lanterns, cambered timber-and-steel cloud bridge supported by underslung parabolic steel arch trusses and overhead suspension cables, north ridge observation rest gallery, interpretive ridge map board, viewing binoculars, wooden guardrails, and grounded Korean red pines (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean mountain ridge cloud bridges and cliff skywalk shelters with extra-deep ridge rock-and-concrete skirt (-7.0 m), unoccluded mountain ravine floor, twin timber-clad steel portal towers (13.8 m and 11.4 m) with watertight pitched roofs and hanging amber lanterns, cambered timber-and-steel cloud bridge supported by underslung parabolic steel arch trusses and overhead suspension cables, north ridge observation rest gallery, interpretive ridge map board, viewing binoculars, wooden guardrails, and grounded Korean red pines (est, approxFacade, approxDims)."
 }

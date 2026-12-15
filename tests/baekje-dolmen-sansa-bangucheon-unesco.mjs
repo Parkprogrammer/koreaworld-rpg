@@ -128,7 +128,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
     assert.ok(dSib >= 500, `${id} vs ${other.hero.id}: distance ${dSib.toFixed(1)} m < 500 m`);
   }
 
-  // CC0-1.0 asset manifest validation (including forbidden punctuation & private path hygiene)
+  // CC-BY-SA-4.0 asset manifest validation (including forbidden punctuation & private path hygiene)
   const manPath = `contributions/assets/${id}.json`;
   assert.equal(existsSync(manPath), true, `${manPath}: missing manifest`);
   const manRaw = readFileSync(manPath, 'utf8');
@@ -142,7 +142,7 @@ for (let i = 0; i < batch.landmarks.length; i++) {
   assert.deepEqual(manRes.errors, [], `${id}: checkManifestDoc errors: ${manRes.errors.join('; ')}`);
   assert.deepEqual(manRes.warnings, [], `${id}: checkManifestDoc warnings: ${manRes.warnings.join('; ')}`);
   assert.equal(manifest.kind, 'landmark');
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.equal(manifest.author, 'yj-yu');
   assert.equal(manifest.ownWork, true);
   assert.equal(manifest.noBrands, true);

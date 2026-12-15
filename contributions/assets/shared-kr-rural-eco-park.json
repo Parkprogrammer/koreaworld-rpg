@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-rural-eco-park.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.51012,
     34.92662
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean rural eco theme parks with granite and meadow plaza plinth and deep -6.0 m retaining skirt, faceted arched steel-and-glass botanical greenhouse pavilion with structural ribs and illuminated ridge monitor, warm cedar and stone rural visitor center with sloped clerestory roof, shaded cedar breezeway pergola, cantilevered timber scenic viewing deck, octagonal granite flower-planter rings with seasonal blooms, anchored metasequoia and zelkova trees, benches, and garden bollards without commercial brands (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean rural eco theme parks with granite and meadow plaza plinth and deep -6.0 m retaining skirt, faceted arched steel-and-glass botanical greenhouse pavilion with structural ribs and illuminated ridge monitor, warm cedar and stone rural visitor center with sloped clerestory roof, shaded cedar breezeway pergola, cantilevered timber scenic viewing deck, octagonal granite flower-planter rings with seasonal blooms, anchored metasequoia and zelkova trees, benches, and garden bollards without commercial brands (est, approxFacade, approxDims)."
 }

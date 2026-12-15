@@ -34,16 +34,18 @@ body:
       options:
         - "Own work, CC0-1.0"
         - "Own work, CC-BY-4.0"
+        - "Own work, CC-BY-SA-4.0"
         - "Own work, MIT"
         - "Third party CC0-1.0 (source URL below)"
         - "Third party CC-BY-4.0 (source URL and credit below)"
+        - "Third party CC-BY-SA-4.0 (source URL and credit below)"
     validations:
       required: true
   - type: input
     id: source
     attributes:
-      label: "Source URL and credit (third party only) / 출처와 표기"
-      placeholder: "https://polyhaven.com/a/... , credit line for CC BY"
+      label: "Source URL and credit (third party or CC BY / CC BY-SA) / 출처와 표기"
+      placeholder: "https://polyhaven.com/a/... , credit line for CC BY / CC BY-SA"
   - type: textarea
     id: refs
     attributes:

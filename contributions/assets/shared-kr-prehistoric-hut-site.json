@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-prehistoric-hut-site.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.060509,
     38.015179
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean Paleolithic, Neolithic, and Bronze Age archaeological parks (modeled on Yeoncheon Jeongokri, Gongju Seokjangri, and Buyeo Songgukri) with 3 welded conical reed-thatch pit-dwellings (umjip) with timber A-frame doorways and smoke-vent caps, central granite hearth ring with glowing ember bed, open timber-and-slate excavation shelter pavilion over stratified trench artifacts, standing granite megalith menhir (seondol), interpretive stone marker, wild oak and red pine meadow trees, and deep retaining skirt (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Paleolithic, Neolithic, and Bronze Age archaeological parks (modeled on Yeoncheon Jeongokri, Gongju Seokjangri, and Buyeo Songgukri) with 3 welded conical reed-thatch pit-dwellings (umjip) with timber A-frame doorways and smoke-vent caps, central granite hearth ring with glowing ember bed, open timber-and-slate excavation shelter pavilion over stratified trench artifacts, standing granite megalith menhir (seondol), interpretive stone marker, wild oak and red pine meadow trees, and deep retaining skirt (est, approxFacade, approxDims)."
 }

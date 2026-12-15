@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-marine-aquarium.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     129.40937,
     37.0706
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean coastal marine aquariums and ocean science pavilions with white aluminum-panel wave-curved upper gallery, deep-sea cobalt glass curtain wall with glowing cyan aquarium window bands, twin sculptural curved wave roof fins, octagonal ocean observatory wing, seaward timber boardwalk promenade with nautical balustrade, plaza wave sculpture, grounded coastal pines, and nautical bollards (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal marine aquariums and ocean science pavilions with white aluminum-panel wave-curved upper gallery, deep-sea cobalt glass curtain wall with glowing cyan aquarium window bands, twin sculptural curved wave roof fins, octagonal ocean observatory wing, seaward timber boardwalk promenade with nautical balustrade, plaza wave sculpture, grounded coastal pines, and nautical bollards (est, approxFacade, approxDims)."
 }

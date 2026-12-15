@@ -2,12 +2,18 @@
   "id": "sinchon-dept-store",
   "kind": "landmark",
   "name": "Sinchon Department Store (신촌 백화점 본관)",
-  "files": ["models/heroes/sinchon-dept-store.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/sinchon-dept-store.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [126.935890, 37.556142],
+  "origin": [
+    126.93589,
+    37.556142
+  ],
   "notes": "Procedural exterior facade overlay for the main department store at 83 Sinchon-ro, Seodaemun-gu, Seoul (connected to Sinchon Station Exits 1-2), matched to the exact OSM/V-World chunk footprint (public/chunks/c_-8_2.bin, 57.0 m). Warm ivory-champagne stone pilasters, open ground-floor arcade with corner piers to y=0, showcase glass podium, and warm evening illumination. Floor divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims). Generated via scripts/gen-sinchon-station.mjs in meters, +Y up, 2 draw calls, zero embedded textures."
 }

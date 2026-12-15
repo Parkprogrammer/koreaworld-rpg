@@ -1,4 +1,4 @@
-// Procedural GLB + CC0-1.0 manifest + declarative catalog generator for Round 5 Wave H1a:
+// Procedural GLB + CC-BY-SA-4.0 manifest + declarative catalog generator for Round 5 Wave H1a:
 // Korean Joseon and Ancient Royal Tombs (3 shared GLBs -> 18 regional heritage sites).
 //
 // Shared GLB Archetypes (strictly 2 draw calls panel+glow, 0 textures, < 100 KB quantized,
@@ -1315,7 +1315,7 @@ const ARCHETYPES = {
     ev: 640,
     emissiveNight: 1.25,
     treePrefix: '왕릉',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing UNESCO Joseon royal tombs with crimson spiked hongsalmun gate, dual-level chamdo spirit road, T-shaped jeongjagak ritual hall with closed matbae giwa roofs and glowing hanji lattice doors, flanking square bigak stele pavilion with tortoise-pedestal stele, stepped earthen terraces, 3-sided gokjang wall, hemispherical grass tumulus with granite retaining curb, sangseok spirit table, glowing jangmyeongdeung tomb lantern, mangjuseok pillars, muninseok statues, stone guardian animals, Korean red pines, and deep -7.5 m hillside skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing UNESCO Joseon royal tombs with crimson spiked hongsalmun gate, dual-level chamdo spirit road, T-shaped jeongjagak ritual hall with closed matbae giwa roofs and glowing hanji lattice doors, flanking square bigak stele pavilion with tortoise-pedestal stele, stepped earthen terraces, 3-sided gokjang wall, hemispherical grass tumulus with granite retaining curb, sangseok spirit table, glowing jangmyeongdeung tomb lantern, mangjuseok pillars, muninseok statues, stone guardian animals, Korean red pines, and deep -7.5 m hillside skirt (est, approxFacade, approxDims).',
     build: buildRoyalTombNeung,
     makeBaseColl: () => [
       [-7.5, 7.5, -17.0, -4.5, 7.2],
@@ -1335,7 +1335,7 @@ const ARCHETYPES = {
     ev: 680,
     emissiveNight: 1.28,
     treePrefix: '왕릉',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean Empire and grand royal mausoleums modeled on Hongyureung and Gwaereung with wide ceremonial stone avenue, front hongsalmun gate, twin rows of sculpted stone guardian officials and animals on granite plinths, monumental 5-bay rectangular chimjeon shrine hall with closed paljak hip-and-gable giwa roof, dancheong frieze, and glowing hanji doors, grand stepped terrace with 3-sided gokjang wall, ringed imperial tumulus encircled by 12-sided byeongpungseok slabs and nanganseok stone balustrade, glowing tomb lanterns, Korean red pines, and deep -7.5 m hillside skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean Empire and grand royal mausoleums modeled on Hongyureung and Gwaereung with wide ceremonial stone avenue, front hongsalmun gate, twin rows of sculpted stone guardian officials and animals on granite plinths, monumental 5-bay rectangular chimjeon shrine hall with closed paljak hip-and-gable giwa roof, dancheong frieze, and glowing hanji doors, grand stepped terrace with 3-sided gokjang wall, ringed imperial tumulus encircled by 12-sided byeongpungseok slabs and nanganseok stone balustrade, glowing tomb lanterns, Korean red pines, and deep -7.5 m hillside skirt (est, approxFacade, approxDims).',
     build: buildRoyalTombEmperor,
     makeBaseColl: () => [
       [-9.2, 9.2, -19.5, -4.8, 8.8],
@@ -1356,7 +1356,7 @@ const ARCHETYPES = {
     ev: 640,
     emissiveNight: 1.22,
     treePrefix: '왕릉',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Silla, Gaya, and Goryeo royal tumulus parks with commanding grass burial mound anchored by a 16-sided dressed granite hoyeokseok retaining ring with carved pilasters, southern memorial altar with paired tortoise-pedestal steles and spirit table, circumferential flagstone viewing promenade, low weathered granite perimeter walls with open entry, glowing stone lanterns, granite benches, specimen Korean red pines and zelkova trees, and deep -7.5 m hillside skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Silla, Gaya, and Goryeo royal tumulus parks with commanding grass burial mound anchored by a 16-sided dressed granite hoyeokseok retaining ring with carved pilasters, southern memorial altar with paired tortoise-pedestal steles and spirit table, circumferential flagstone viewing promenade, low weathered granite perimeter walls with open entry, glowing stone lanterns, granite benches, specimen Korean red pines and zelkova trees, and deep -7.5 m hillside skirt (est, approxFacade, approxDims).',
     build: buildAncientRoyalTomb,
     makeBaseColl: () => [
       [-10.2, 10.2, -11.5, 7.5, 8.4],
@@ -1667,7 +1667,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1705,7 +1705,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

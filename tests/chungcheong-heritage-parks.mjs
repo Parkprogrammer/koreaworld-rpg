@@ -59,7 +59,7 @@ for (const entry of batch.landmarks) {
   const contrib = JSON.parse(contribRaw);
   assert.equal(contrib.id, id);
   assert.equal(contrib.kind, 'landmark');
-  assert.equal(contrib.license, 'CC0-1.0');
+  assert.equal(contrib.license, 'CC-BY-SA-4.0');
   assert.equal(contrib.ownWork, true);
   assert.equal(contrib.noBrands, true);
   assert.equal(contrib.aiAssisted, true);

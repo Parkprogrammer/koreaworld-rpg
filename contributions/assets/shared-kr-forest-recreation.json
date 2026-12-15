@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-forest-recreation.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     126.7429,
     35.3775
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean natural recreation forests with two pitched-roof timber log cabins on raised stone foundations with verandas, central hexagonal pine-beam forest shelter pavilion, raised cedar boardwalk paths, wooden trailhead arch gate, granite benches, sculpted cypress and red pine trees, and warm evening cabin illumination (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean natural recreation forests with two pitched-roof timber log cabins on raised stone foundations with verandas, central hexagonal pine-beam forest shelter pavilion, raised cedar boardwalk paths, wooden trailhead arch gate, granite benches, sculpted cypress and red pine trees, and warm evening cabin illumination (est, approxFacade, approxDims)."
 }

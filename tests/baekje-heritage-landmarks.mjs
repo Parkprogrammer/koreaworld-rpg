@@ -28,7 +28,7 @@ async function checkHeritage({ id, name, enName, gu, h, maxTris, maxBytes }) {
 
   const manifest = JSON.parse(readFileSync(`contributions/assets/${id}.json`, 'utf8'));
   assert.equal(manifest.id, id);
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.ok(manifest.files.includes(asset.glb), `${id}: manifest missing glb path`);
 
   const glb = bytes(asset.glb);

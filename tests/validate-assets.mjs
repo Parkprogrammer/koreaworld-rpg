@@ -86,6 +86,8 @@ t('manifest rules: license, provenance, noBrands, origin, path', () => {
   assert.deepEqual(checkManifest(fp('test-bench'), good, tmp).errors, []);
   assert.match(checkManifest(fp('test-bench'), { ...good, license: 'CC-BY-NC-4.0' }, tmp).errors.join(), /license/);
   assert.match(checkManifest(fp('test-bench'), { ...good, license: 'CC-BY-4.0' }, tmp).errors.join(), /attribution/);
+  assert.match(checkManifest(fp('test-bench'), { ...good, license: 'CC-BY-SA-4.0' }, tmp).errors.join(), /attribution/);
+  assert.deepEqual(checkManifest(fp('test-bench'), { ...good, license: 'CC-BY-SA-4.0', attribution: 'KO-OP (yj-yu/koreaworld-rpg)' }, tmp).errors, []);
   assert.match(checkManifest(fp('test-bench'), { ...good, ownWork: false }, tmp).errors.join(), /sourceUrl/);
   assert.match(checkManifest(fp('test-bench'), { ...good, noBrands: false }, tmp).errors.join(), /noBrands/);
   assert.match(checkManifest(fp('other'), good, tmp).errors.join(), /file name/);

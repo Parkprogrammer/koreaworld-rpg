@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-station-city.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     128.5771,
     35.2362
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing a mid-size Korean regional city train station with symmetric stone and warm-brick facade, tall glazed arrival atrium with pitched skylight monitor, cantilevered steel-glass entrance portico, front drop-off island, station clock monolith, trackside platform canopy, and deep terrain skirt (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing a mid-size Korean regional city train station with symmetric stone and warm-brick facade, tall glazed arrival atrium with pitched skylight monitor, cantilevered steel-glass entrance portico, front drop-off island, station clock monolith, trackside platform canopy, and deep terrain skirt (est, approxFacade, approxDims)."
 }

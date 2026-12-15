@@ -21,7 +21,7 @@ for (const srcFile of ['scripts/gen-reusable-kr-hospitals.mjs', 'tests/reusable-
   assert.equal(FORBIDDEN_PUNCT.test(src), false, `${srcFile}: forbidden punctuation found`);
 }
 
-// 1. Validate all 3 shared Korean regional hospital archetype GLBs and CC0-1.0 manifests.
+// 1. Validate all 3 shared Korean regional hospital archetype GLBs and CC-BY-SA-4.0 manifests.
 const ARCHETYPES = [
   { variant: 'univ', id: 'shared-kr-hospital-univ', expectedH: 36.0, expectedSpanX: 54.0, expectedSpanZ: 34.0 },
   { variant: 'regional', id: 'shared-kr-hospital-regional', expectedH: 24.0, expectedSpanX: 46.0, expectedSpanZ: 30.0 },
@@ -46,7 +46,7 @@ for (const arch of ARCHETYPES) {
   const fullCheck = checkManifest(path.resolve(manifestRel), manifest);
   assert.deepEqual(fullCheck.errors, [], `${manifestRel}: validate-assets errors: ${fullCheck.errors.join('; ')}`);
   assert.deepEqual(fullCheck.warnings, [], `${manifestRel}: validate-assets warnings: ${fullCheck.warnings.join('; ')}`);
-  assert.equal(manifest.license, 'CC0-1.0', `${manifestRel}: license must be CC0-1.0`);
+  assert.equal(manifest.license, 'CC-BY-SA-4.0', `${manifestRel}: license must be CC-BY-SA-4.0`);
   assert.equal(manifest.kind, 'landmark', `${manifestRel}: kind must be landmark`);
   assert.equal(manifest.ownWork, true, `${manifestRel}: ownWork must be true`);
   assert.equal(manifest.noBrands, true, `${manifestRel}: noBrands must be true`);

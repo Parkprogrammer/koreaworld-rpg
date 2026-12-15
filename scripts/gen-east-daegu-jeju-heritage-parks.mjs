@@ -648,7 +648,7 @@ function buildSeongeupFolkVillage(skirtDepth) {
 }
 
 // ============================================================================
-// Main Pipeline: DEM Sampling, GLB Export, CC0 Manifests & Batch JSON
+// Main Pipeline: DEM Sampling, GLB Export, CC-BY-SA-4.0 Manifests & Batch JSON
 // ============================================================================
 const SITES = [
   {
@@ -731,14 +731,15 @@ async function main() {
     const treeClearR = Math.ceil(halfDiag) + 4;
     const coll = site.makeColl(h);
 
-    // Write CC0-1.0 contribution manifest (origin is [lon, lat] - longitude first).
+    // Write CC-BY-SA-4.0 contribution manifest (origin is [lon, lat] - longitude first).
     const manifestPath = path.join(REPO_ROOT, 'contributions/assets', `${site.id}.json`);
     const manifest = {
       id: site.id,
       kind: 'landmark',
       name: `${site.enName} (${site.name})`,
       files: [relGlb],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

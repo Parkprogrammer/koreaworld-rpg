@@ -2,12 +2,18 @@
   "id": "yongsan-prugio-summit",
   "kind": "landmark",
   "name": "Yongsan Prugio Summit (용산 푸르지오 써밋)",
-  "files": ["models/heroes/yongsan-prugio-summit.glb"],
-  "license": "CC0-1.0",
+  "files": [
+    "models/heroes/yongsan-prugio-summit.glb"
+  ],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
   "aiAssisted": true,
-  "origin": [126.965372, 37.527438],
+  "origin": [
+    126.965372,
+    37.527438
+  ],
   "notes": "Procedural exterior facade overlay for Yongsan Prugio Summit Office Tower (69 Hangang-daero, Yongsan-gu, Seoul, south of Yongsan Station Square and Sinyongsan Station Exit 3) matched to the exact OSM/V-World chunk footprint (public/chunks/c_-3_8.bin, 155.0 m, 39 floors). Charcoal-bronze aluminum vertical fins, steel-blue glass curtain wall, mid-tower refuge mechanical band, open ground-floor retail arcade with dark corner piers to y=0, warm night glow, and illuminated champagne crown screen. Floor divisions, cladding tones, and night lighting are estimated (approxFacade, approxDims). Generated via scripts/gen-yongsan-station.mjs in meters, +Y up, 2 draw calls, zero embedded textures."
 }

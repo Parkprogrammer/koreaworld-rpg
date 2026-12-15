@@ -1,5 +1,5 @@
 // Generator for M4: Chungcheong UNESCO Baekje, Seowon and Scenic River Parks (4 targets).
-// Produces 4 vertex-colored GLBs under public/models/heroes/, 4 CC0-1.0 manifests under
+// Produces 4 vertex-colored GLBs under public/models/heroes/, 4 CC-BY-SA-4.0 manifests under
 // contributions/assets/, and the batch manifest scripts/regional-landmarks/batches/chungcheong-heritage-parks.json.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1012,14 +1012,15 @@ async function main() {
     const treeClearR = Math.ceil(halfDiag) + 4;
     const coll = t.makeColl(heroH);
 
-    // Write CC0-1.0 contribution manifest (origin is [lon, lat]).
+    // Write CC-BY-SA-4.0 contribution manifest (origin is [lon, lat]).
     const contribPath = path.join(REPO_ROOT, 'contributions/assets', `${t.id}.json`);
     const contribDoc = {
       id: t.id,
       kind: 'landmark',
       name: `${t.enName} (${t.name})`,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,
