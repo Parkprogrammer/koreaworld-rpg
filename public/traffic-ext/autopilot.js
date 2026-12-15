@@ -19,6 +19,17 @@ import { wetSpeed, bridgeSpeed } from './regional.js';
 // 범퍼 간격 0.75 m를 남기며 설 수 있는 범위에서만 급제동 요구를 줄인다.
 // 어린이보호구역 제한속도(도로교통법 12조) m/s: 자동 운전도 지킴(traffic-ext/school-cam.js 단속과 같은 구역 e.szR, e.sz)
 export const SZ_LIM = 30 / 3.6;
+// 기준 경로 점(rx, rz, STEP 간격)에서 아직 검사 안 한 검문 경찰관(zn.ox, oz)과 CHK_NEAR m 안에 드는 첫 점까지 거리(차 중심 기준), 없으면 null
+export const CHK_NEAR = 4;
+export function chkStop(zones, rx, rz, ns, step) {
+  if (!zones) return null;
+  let best = null;
+  for (const zn of zones.values()) {
+    if (!zn.chk || zn.told || zn.ox == null) continue;
+    for (let k = 0; k < ns; k++) if (Math.hypot(rx[k] - zn.ox, rz[k] - zn.oz) < CHK_NEAR) { const d = k * step; if (best == null || d < best) best = d; break; }
+  }
+  return best;
+}
 export function followingBrake(a, speed, ahead, gap) {
   if (a >= -4.5 || ahead <= 0) return a;
   const distance = Math.max(.05, gap - .75 + ahead * ahead / 16);
@@ -675,6 +686,8 @@ export function createAutopilot(X) {
     //   가로질러 꺾지 않음(도로교통법 25조, 우회전은 가장자리 차로에서). 서 있는 동안은 모퉁이 가까이서도 차로를 옮길 수 있다(아래 rem 조건)
     //   HOLD_MAX초 서 있어도 못 옮기면(옆 줄이 서로 비켜 주기를 기다리며 멈춘 경우) 예전처럼 그대로 꺾는다(추정)
     { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); const hold = tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl); AP.hT = hold ? (AP.hT || 0) + (spd < 0.5 ? dt : 0) : 0; if (hold && AP.hT < HOLD_MAX) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
+    // 음주단속 검문(traffic-ext/roadworks.js z.chk): 경찰관 옆(CHK_ME 5 m 안)에 서서 감지기 검사가 끝날 때(zn.told)까지 기다린다
+    { const cz = chkStop(globalThis.__game?.traffic?.roadworks?.zones, rx, rz, ns, STEP); if (cz != null) stops.push([max(0, cz - hl), 0, 0.3]); }
     // 신호: 정지선(교차로 끝 노드에서 가장 넓은 팔 반폭 + 7 m 앞), 중간 횡단보도 신호
     let rr = -AP.s - hl, firstStop = Infinity;
     for (let i = AP.k, ed = E(i); ed && rr < 140; ed = E(++i)) {
