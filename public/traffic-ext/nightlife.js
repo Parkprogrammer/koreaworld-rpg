@@ -67,7 +67,10 @@ export const NIGHT_FADE = 350, NIGHT_PED = 1.4, NIGHT_TAXI = 1, NIGHT_RANK = 0.6
 // 크리스마스 이브, 섣달그믐 밤: 번화가 인파가 보통 금요일 밤보다 많다 (해마다 경찰 인파 관리 대상, 배율은 추정). 새벽 6시 전은 전날 밤으로 본다.
 // 요일을 고정한 점검(__game.weekday)에서는 1
 export const NIGHT_EVE = { '1224': 1.3, '1231': 1.3 };
-export const nightEve = (t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday)) return 1; const d = new Date(t + 3 * 36e5); return NIGHT_EVE[String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0')] || 1; };
+// 12월 송년회 철: 나머지 12월 밤도 NIGHT_DEC (서울 심야 22~02시 택시 영업 건수 2024년 11월 46,160 -> 12월 50,838건 +10.1%, 서울시 연말 심야
+//   교통대책 2025-12; 번화가 밤 인파도 같은 비로 봄, 추정)
+export const NIGHT_DEC = 1.1;
+export const nightEve = (t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday)) return 1; const d = new Date(t + 3 * 36e5); return NIGHT_EVE[String(d.getUTCMonth() + 1).padStart(2, '0') + String(d.getUTCDate()).padStart(2, '0')] || (d.getUTCMonth() === 11 ? NIGHT_DEC : 1); };
 // 12월 31일 밤 도시철도 연장 운행: 서울 1~9호선 막차 종착 1월 1일 02:00, 부산 1~4호선 최대 2시간 연장 (2025-12-31 서울시, 부산교통공사 발표).
 //   해마다 하던 일이라 다른 도시도 같은 어림 (추정). 막차 시각(시, 24 넘으면 다음 날)을 돌려준다, 아니면 0
 export const NYE_METRO = 26.1;
