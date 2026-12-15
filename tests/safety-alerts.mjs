@@ -60,7 +60,7 @@ assert.deepEqual(pickAlerts(W({}, { dryH: null, tempLive: 1 }), 7), []); assert.
 assert.ok(T.al_bridgeIce); { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_bridgeIce]); }
 console.log('safety-alerts icy ok');
 // 휴대폰 날씨 앱 지금 날씨 카드: weather.icy면 살얼음 줄
-{ const ph3 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.match(ph3, /\$\{w\.icy \? note\(T\.icyNow\) : ''\}/); assert.ok(T.icyNow);
+{ const ph3 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.match(ph3, /\$\{w\.icy \? note\(T\.icyNow\) : \(\(r\) => r && r\.dryH != null && r\.dryH >= 0 && r\.dryH < 3 && r\.tempLive > 0 && r\.tempLive <= 2 && T\.bridgeIceNow \? note\(T\.bridgeIceNow\) : ''\)\(w\.climRoad \|\| \(w\.liveOn \? L : null\)\)\}/); assert.ok(T.bridgeIceNow); assert.ok(T.icyNow);
   const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.icyNow]); console.log('safety-alerts phone icy ok'); }
 // 풍랑: 실황 파고 3 m 넘으면 sea 문자, 여객선 묶임(ferries.js gale)
 { const W = { liveOn: true, liveData: { waveM: 3.4, windSpeedMs: 6 } }; assert.deepEqual(pickAlerts(W, 10), ['sea']); assert.deepEqual(pickAlerts({ liveOn: true, liveData: { waveM: 2 } }, 10), []);
