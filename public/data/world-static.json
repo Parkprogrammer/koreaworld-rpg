@@ -6112,7 +6112,7 @@
       "gu": "성북구",
       "lat": 37.60227,
       "lon": 127.00632,
-      "h": 20.9,
+      "h": 21.4,
       "exclusionRadius": 69,
       "exclusionPoly": [
         [
@@ -6139,7 +6139,7 @@
       "gu": "성북구",
       "lat": 37.60386,
       "lon": 127.05755,
-      "h": 15.5,
+      "h": 11.2,
       "exclusionRadius": 69,
       "exclusionPoly": [
         [
@@ -6166,7 +6166,7 @@
       "gu": "노원구",
       "lat": 37.63357,
       "lon": 127.09726,
-      "h": 11.3,
+      "h": 11.5,
       "exclusionRadius": 69,
       "exclusionPoly": [
         [
@@ -6193,7 +6193,7 @@
       "gu": "노원구",
       "lat": 37.6395,
       "lon": 127.10551,
-      "h": 11.7,
+      "h": 11.8,
       "exclusionRadius": 69,
       "exclusionPoly": [
         [
@@ -6220,7 +6220,7 @@
       "gu": "서초구",
       "lat": 37.46507,
       "lon": 127.082175,
-      "h": 14.6,
+      "h": 16.4,
       "exclusionRadius": 180,
       "exclusionPoly": [
         [

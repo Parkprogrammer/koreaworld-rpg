@@ -320,7 +320,7 @@ def g_prof(t):
     return 0.52 * t + 0.48 * t * t
 
 
-def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0.3, japsang=0, plain=False, gable_inset=0.4, lift=None):
+def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0.3, japsang=0, plain=False, gable_inset=0.4, lift=None, royal_tomb=False):
     """W×D 처마 외곽, ye 처마 높이(가운데), yr 용마루 높이. kind: paljak, ujingak, matbae, pyramid."""
     # lift: 추녀 끝 솟음(m). 주지 않으면 궁궐 비례, 민가(minga)는 낮게 준다
     if lift is None: lift = min(1.6, 0.045 * W + 0.15) if kind != 'matbae' else 0.12
@@ -434,7 +434,8 @@ def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0
         box(F, -ru, ru, -wr, wr, yr - 0.25, yr + hr, C_RIDGE_W, topcol=C_RIDGE_T)
         for sg in ((1, -1) if japsang else ()):  # 취두: 기와색, 아래 넓고 위로 좁아지며 바깥으로 살짝 들린 2단
             th = 0.28 + 0.012 * D
-            box(F, sg * ru - 0.28, sg * ru + 0.28, -wr, wr, yr + hr - 0.1, yr + hr + th, C_JAPSANG)
+            ch_y0 = (yr + hr) if royal_tomb else (yr + hr - 0.1)
+            box(F, sg * ru - 0.28, sg * ru + 0.28, -wr, wr, ch_y0, yr + hr + th, C_JAPSANG)
             box(F, sg * (ru + 0.06) - 0.17, sg * (ru + 0.06) + 0.17, -wr * 0.7, wr * 0.7, yr + hr + th, yr + hr + th * 1.7, C_JAPSANG)
     elif kind == 'pyramid':
         box(F, -0.35, 0.35, -0.35, 0.35, yr - 0.1, yr + 0.9, C_RIDGE_T)
@@ -573,7 +574,7 @@ def glow_strip(F, u0, u1, v, y):
     GLOW.poly([F.p(u0, y, v), F.p(u1, y, v), F.p(u1, y + 0.16, v), F.p(u0, y + 0.16, v)], lin(C_GLOW), None, F.d(0, 1 if v > 0 else -1))
 
 
-def building(b, r, idx_total):
+def building(b, r, idx_total, royal_tomb=False):
     name = b['name']
     kind = b['kind']
     W, D = r['w'], r['d']
@@ -649,7 +650,7 @@ def building(b, r, idx_total):
         box(F, -ws, ws, -ds, ds, ytop - 0.1, floor, C_STONE, 'ashlar', tile=4.0, topcol=C_STONE_TOP)
     else:
         drop = floor - gmin
-        if drop > 1.8 and kind != 'corridor':
+        if drop > 1.8 and kind != 'corridor' and not royal_tomb:
             # 비탈: 높은 석축 한 덩어리 대신 계단식 축대 여러 단 (아랫단일수록 넓게, 단 높이 1.2 m 안팎)
             nt = min(4, math.ceil(drop / 1.25))
             for k in range(nt):
@@ -665,7 +666,8 @@ def building(b, r, idx_total):
         nst = min(nst, 4)
         for s in range(nst):
             d0 = sv + front * s * 0.34
-            box(F, -sw, sw, min(d0, d0 + front * 0.34), max(d0, d0 + front * 0.34), gmin - 0.3, floor - (s + 1) * (floor - gmin) / (nst + 0.5), C_STONE_D, 'ashlar', tile=4.0, sides=(1, 1, 1, 1) if s == 0 else ((1, 0, 1, 1) if front > 0 else (0, 1, 1, 1)))
+            st_sides = ((1, 0, 1, 1) if front > 0 else (0, 1, 1, 1)) if (s > 0 or royal_tomb) else (1, 1, 1, 1)
+            box(F, -sw, sw, min(d0, d0 + front * 0.34), max(d0, d0 + front * 0.34), gmin - 0.3, floor - (s + 1) * (floor - gmin) / (nst + 0.5), C_STONE_D, 'ashlar', tile=4.0, sides=st_sides)
     # 기둥
     colc = C_COLUMN if not plain else C_COLUMN_PLAIN
     base_frame = F
@@ -808,7 +810,7 @@ def building(b, r, idx_total):
         ye = top - 0.5
     if rk == 'pyramid': yr = ye + 0.55 * rd
     soff = min(0.45, (min(e, 2.2) + 0.4) / (rd / 2))
-    roof(F, rw, rd, ye, yr, rk, tint=tint, ridge=not b['noRidge'], soffit_to=soff, japsang=jap, plain=plain)
+    roof(F, rw, rd, ye, yr, rk, tint=tint, ridge=not b['noRidge'], soffit_to=soff, japsang=jap, plain=plain, royal_tomb=royal_tomb)
     if major:
         glow_strip(F, -Wc / 2, Wc / 2, front * (Dc / 2 + 0.25), y_glow + 0.05)
     # 충돌
@@ -2040,8 +2042,1899 @@ def gwallamjeong_pavilion(b):
     return yr + 0.8
 
 
-def features(data):
-    """제단(altar), 홍살문(hongsal), 후원 연못(pond, pond_bandoji) 등 건물 외 시설."""
+# == 서울 유네스코 조선왕릉 6개 능역 전용 초고정밀 빌더 (ATL, GIWA, GLOW 3드로우콜 유지) ==
+ROYAL_TOMB_PIDS = {
+    'seonjeongneung',
+    'heoninneung',
+    'uireung',
+    'taereung',
+    'gangneung',
+    'jeongneung',
+}
+RT_Y_CLAMP = -19.5
+
+C_RT_STONE_L = 0xd6d0c4
+C_RT_STONE_M = 0xc1bab0
+C_RT_STONE_D = 0xa39c90
+C_RT_STATUE_L = 0xcfc9bc
+C_RT_STATUE_M = 0xb8b1a3
+C_RT_STATUE_D = 0x989184
+C_RT_TURF_TOP = 0x738e42
+C_RT_TURF_MID = 0x617b37
+C_RT_TURF_LOW = 0x50682e
+C_RT_TER_TURF = 0x5c7536
+C_RT_HONG = 0x9e2c22
+C_RT_HONG_D = 0x762018
+C_RT_TG_RED = 0xb82b24
+C_RT_TG_BLUE = 0x264b8a
+C_RT_TG_YEL = 0xd4a438
+C_RT_GOK_LIME = 0xdcd5c7
+C_RT_STELE = 0x585b60
+C_RT_ASH = 0x454340
+
+
+def _rt_clamp_y(y):
+    return max(RT_Y_CLAMP, y)
+
+
+def _rt_box(F, u0, u1, v0, v1, y0, y1, col, reg='white', top=True, sides=(1, 1, 1, 1), tile=0.0, topcol=None, topreg=None, bottom=False):
+    if u0 > u1:
+        u0, u1 = u1, u0
+    if v0 > v1:
+        v0, v1 = v1, v0
+    if y0 > y1:
+        y0, y1 = y1, y0
+    if u1 - u0 < 0.09:
+        um = 0.5 * (u0 + u1)
+        u0, u1 = um - 0.045, um + 0.045
+    if v1 - v0 < 0.09:
+        vm = 0.5 * (v0 + v1)
+        v0, v1 = vm - 0.045, vm + 0.045
+    if y1 - y0 < 0.09:
+        ym = 0.5 * (y0 + y1)
+        y0, y1 = ym - 0.045, ym + 0.045
+    box(F, u0, u1, v0, v1, y0, y1, col, reg=reg, top=top, sides=sides, tile=tile, topcol=topcol, topreg=topreg, bottom=bottom)
+
+
+def _rt_lathe(F, u, v, profile, n, col, smooth=True, cap_top=True, cap_bot=False, rot=0.0, acc=None):
+    target = acc if acc is not None else ATL
+    rings = []
+    for y, r in profile:
+        rr = max(0.06, float(r))
+        rings.append([
+            F.p(u + rr * math.cos(2 * math.pi * i / n + rot), y, v + rr * math.sin(2 * math.pi * i / n + rot))
+            for i in range(n)
+        ])
+    for k in range(len(rings) - 1):
+        r0, r1 = rings[k], rings[k + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            ang = 2 * math.pi * (i + 0.5) / n + rot
+            _wpoly(target, [r0[i], r0[j], r1[j], r1[i]], col, F.d(math.cos(ang), math.sin(ang)), smooth=smooth)
+    if cap_top:
+        rt = rings[-1]
+        if n <= 6:
+            _wpoly(target, rt, col, (0, 1, 0), smooth=False)
+        else:
+            ct = F.p(u, profile[-1][0], v)
+            for i in range(n):
+                j = (i + 1) % n
+                _wpoly(target, [ct, rt[i], rt[j]], col, (0, 1, 0), smooth=False)
+    if cap_bot:
+        rb = rings[0]
+        if n <= 6:
+            _wpoly(target, rb[::-1], col, (0, -1, 0), smooth=False)
+        else:
+            cb = F.p(u, profile[0][0], v)
+            for i in range(n):
+                j = (i + 1) % n
+                _wpoly(target, [cb, rb[j], rb[i]], col, (0, -1, 0), smooth=False)
+
+
+def _rt_cone_cap(F, u, v, y0, y1, r, n, col, rot=0.0, smooth=True):
+    rr = max(0.08, float(r))
+    if y1 - y0 < 0.10:
+        y1 = y0 + 0.10
+    ring = [F.p(u + rr * math.cos(2 * math.pi * i / n + rot), y0, v + rr * math.sin(2 * math.pi * i / n + rot)) for i in range(n)]
+    apex = F.p(u, y1, v)
+    for i in range(n):
+        j = (i + 1) % n
+        ang = 2 * math.pi * (i + 0.5) / n + rot
+        nm = F.d(math.cos(ang), math.sin(ang))
+        _wpoly(ATL, [ring[i], ring[j], apex], col, (nm[0], 0.45, nm[2]), smooth=smooth)
+
+
+def _rt_loft_u(F_loc, sections, col, n=8, smooth=True, cap_start=True, cap_end=True):
+    """Lofted organic sculpture body along local +u axis. sections: [(u, yc, ry, rv), ...]."""
+    rings = []
+    for u_val, yc, ry, rv in sections:
+        ry_c = max(0.06, ry)
+        rv_c = max(0.06, rv)
+        ring = []
+        for i in range(n):
+            th = 2 * math.pi * i / n
+            ring.append(F_loc.p(u_val, yc + ry_c * math.sin(th), rv_c * math.cos(th)))
+        rings.append(ring)
+    for k in range(len(rings) - 1):
+        r0, r1 = rings[k], rings[k + 1]
+        um = 0.5 * (sections[k][0] + sections[k + 1][0])
+        ym = 0.5 * (sections[k][1] + sections[k + 1][1])
+        ctr = F_loc.p(um, ym, 0.0)
+        for i in range(n):
+            j = (i + 1) % n
+            q = [r0[i], r1[i], r1[j], r0[j]]
+            qx = 0.25 * sum(p[0] for p in q)
+            qy = 0.25 * sum(p[1] for p in q)
+            qz = 0.25 * sum(p[2] for p in q)
+            hint = (qx - ctr[0], qy - ctr[1], qz - ctr[2])
+            _wpoly(ATL, q, col, hint, smooth=smooth)
+    if cap_start:
+        c0 = F_loc.p(sections[0][0], sections[0][1], 0.0)
+        h0 = F_loc.d(-1.0, 0.0)
+        for i in range(n):
+            j = (i + 1) % n
+            _wpoly(ATL, [c0, rings[0][j], rings[0][i]], col, h0, smooth=False)
+    if cap_end:
+        ce = F_loc.p(sections[-1][0], sections[-1][1], 0.0)
+        he = F_loc.d(1.0, 0.0)
+        for i in range(n):
+            j = (i + 1) % n
+            _wpoly(ATL, [ce, rings[-1][i], rings[-1][j]], col, he, smooth=False)
+
+
+def _rt_dem_sampler(grid, fallback_g):
+    if not grid:
+        return lambda u, v: fallback_g
+    u0, du, nu = float(grid['u0']), float(grid['uStep']), int(grid['nu'])
+    v0, dv, nv = float(grid['v0']), float(grid['vStep']), int(grid['nv'])
+    h = grid['h']
+
+    def sample(u, v):
+        fu = max(0.0, min(nu - 1.0001, (u - u0) / du))
+        fv = max(0.0, min(nv - 1.0001, (v - v0) / dv))
+        iu, iv = int(fu), int(fv)
+        tu, tv = fu - iu, fv - iv
+        h00 = h[iu * nv + iv]
+        h01 = h[iu * nv + iv + 1]
+        h10 = h[(iu + 1) * nv + iv]
+        h11 = h[(iu + 1) * nv + iv + 1]
+        return (h00 * (1 - tv) + h01 * tv) * (1 - tu) + (h10 * (1 - tv) + h11 * tv) * tu
+
+    return sample
+
+
+def _rt_local_frame(F, u, v, da=0.0):
+    px, _, pz = F.p(u, 0.0, v)
+    base_a = math.atan2(F.sa, F.ca)
+    return Frame(px, pz, base_a + da)
+
+
+def _rt_turned_col(F, u, v, y0, y1, r=0.18, col=C_COLUMN, n=10):
+    """Entasis vermilion column on carved granite juchoseok, stopping cleanly at y1 with zero overlap into ikgong."""
+    _rt_box(F, u - r - 0.12, u + r + 0.12, v - r - 0.12, v + r + 0.12, y0 - 0.06, y0 + 0.09, C_BASE, topcol=C_RT_STONE_L)
+    _rt_lathe(F, u, v, [(y0 + 0.09, r * 1.20), (y0 + 0.19, r * 1.04)], 8, C_RT_STONE_L, smooth=False, cap_top=True)
+    yb = y0 + 0.19
+    H = max(0.4, y1 - yb)
+    _rt_lathe(
+        F, u, v,
+        [(yb, r * 1.00), (yb + H * 0.35, r * 1.07), (yb + H * 0.85, r * 0.96), (y1, r * 0.92)],
+        n, col, smooth=True, cap_top=False, cap_bot=False,
+    )
+
+
+def _rt_somaetdol(F, u_mid, v_start, v_end, y_start, y_end, y_skirt, hw=0.22, skip_end=None):
+    """Carved sloped granite stair balustrade (somaetdol) with guaranteed positive height above skirt."""
+    if v_end < v_start:
+        v_start, v_end = v_end, v_start
+        y_start, y_end = y_end, y_start
+        if skip_end == 'start':
+            skip_end = 'end'
+        elif skip_end == 'end':
+            skip_end = 'start'
+    hw = max(0.14, hw)
+    u0, u1 = u_mid - hw, u_mid + hw
+    ys = _rt_clamp_y(min(y_start, y_end, y_skirt) - 0.32)
+    y_start = max(y_start, ys + 0.16)
+    y_end = max(y_end, ys + 0.16)
+    for sg, uu in ((-1, u0), (1, u1)):
+        ATL.poly(
+            [F.p(uu, ys, v_start), F.p(uu, ys, v_end), F.p(uu, y_end, v_end), F.p(uu, y_start, v_start)],
+            C_RT_STONE_M,
+            quad_uv('ashlar', 0, max(0.5, (v_end - v_start) / 3.0)),
+            F.d(sg, 0),
+        )
+    dy = y_end - y_start
+    dv = max(0.1, v_end - v_start)
+    nt = F.d(0, -dy / dv)
+    _wpoly(
+        ATL,
+        [F.p(u0, y_start, v_start), F.p(u1, y_start, v_start), F.p(u1, y_end, v_end), F.p(u0, y_end, v_end)],
+        C_RT_STONE_L,
+        (nt[0], 1.0, nt[2]),
+    )
+    if skip_end != 'start':
+        ATL.poly(
+            [F.p(u0, ys, v_start), F.p(u1, ys, v_start), F.p(u1, y_start, v_start), F.p(u0, y_start, v_start)],
+            C_RT_STONE_D,
+            quad_uv('ashlar', 0, 0.4),
+            F.d(0, -1),
+        )
+    if skip_end != 'end':
+        ATL.poly(
+            [F.p(u0, ys, v_end), F.p(u1, ys, v_end), F.p(u1, y_end, v_end), F.p(u0, y_end, v_end)],
+            C_RT_STONE_D,
+            quad_uv('ashlar', 0, 0.4),
+            F.d(0, 1),
+        )
+
+
+def _rt_stair_v(F, u_ctr, w_clear, v_top, v_bot, y_top, y_bot, y_skirt, n_steps, somaet=True):
+    """Stepped granite staircase descending from v_top (y_top) to v_bot (y_bot) along v, zero coplanar overlap."""
+    n_steps = max(2, int(n_steps))
+    if y_bot > y_top - 0.30:
+        y_bot = y_top - 0.30
+    ys = _rt_clamp_y(min(y_top, y_bot, y_skirt) - 0.35)
+    hw = w_clear * 0.5
+    dv = (v_bot - v_top) / n_steps
+    dy = (y_top - y_bot) / n_steps
+    out_sg = 1 if v_bot > v_top else -1
+    for s in range(n_steps):
+        va = v_top + s * dv
+        vb = v_top + (s + 1) * dv
+        yt = max(ys + 0.16, y_top - (s + 0.82) * dy)
+        v_lo, v_hi = (va, vb) if va < vb else (vb, va)
+        sides = (1 if out_sg > 0 else 0, 1 if out_sg < 0 else 0, 0 if somaet else 1, 0 if somaet else 1)
+        _rt_box(F, u_ctr - hw, u_ctr + hw, v_lo, v_hi, ys, yt, C_RT_STONE_M, 'ashlar', tile=3.0, topcol=C_RT_STONE_L, sides=sides)
+    if somaet:
+        sw = 0.24
+        for su in (-1, 1):
+            _rt_somaetdol(
+                F,
+                u_ctr + su * (hw + sw + 0.02),
+                v_top,
+                v_bot,
+                y_top + 0.26,
+                y_bot + 0.32,
+                ys,
+                hw=sw,
+                skip_end='start',
+            )
+
+
+def _rt_stair_u(F, v_ctr, w_clear, u_top, u_bot, y_top, y_bot, y_skirt, n_steps, somaet=True):
+    """Stepped granite staircase descending from u_top (y_top) to u_bot (y_bot) along u."""
+    F90 = _rt_local_frame(F, 0.0, 0.0, -math.pi / 2.0)
+    _rt_stair_v(F90, -v_ctr, w_clear, u_top, u_bot, y_top, y_bot, y_skirt, n_steps, somaet=somaet)
+
+
+def _rt_rafters(F, u0, u1, v_wall, v_eave, y_wall, y_eave, spacing=0.52, double_tier=True):
+    """Visibly exposed 3D Korean double-tier eaves rafters (seokkarae + buyeon) cleanly below roof fascia."""
+    L = abs(u1 - u0)
+    n = max(3, int(round(L / spacing)) + 1)
+    sg = 1 if v_eave > v_wall else -1
+    rw = 0.055
+    rh = 0.11
+    for k in range(n):
+        u = u0 + (u1 - u0) * k / (n - 1)
+        ya0, ya1 = y_wall - rh, y_wall
+        yb0, yb1 = y_eave - rh, y_eave
+        for su in (-1, 1):
+            uu = u + su * rw
+            _wpoly(ATL, [F.p(uu, ya0, v_wall), F.p(uu, yb0, v_eave), F.p(uu, yb1, v_eave), F.p(uu, ya1, v_wall)], C_WOOD_DARK, F.d(su, 0))
+        _wpoly(ATL, [F.p(u - rw, ya0, v_wall), F.p(u + rw, ya0, v_wall), F.p(u + rw, yb0, v_eave), F.p(u - rw, yb0, v_eave)], 0x4b6e56, (0, -1, 0))
+        _wpoly(ATL, [F.p(u - rw, yb0, v_eave), F.p(u + rw, yb0, v_eave), F.p(u + rw, yb1, v_eave), F.p(u - rw, yb1, v_eave)], 0xc9b88a, F.d(0, sg))
+        if double_tier:
+            v_b0 = v_wall + (v_eave - v_wall) * 0.58
+            v_b1 = v_eave + sg * 0.24
+            yb_u0 = y_wall + (y_eave - y_wall) * 0.58 + 0.02
+            yb_u1 = y_eave + 0.02
+            for su in (-1, 1):
+                uu = u + su * 0.048
+                _wpoly(ATL, [F.p(uu, yb_u0, v_b0), F.p(uu, yb_u1, v_b1), F.p(uu, yb_u1 + 0.09, v_b1), F.p(uu, yb_u0 + 0.09, v_b0)], 0x6b4530, F.d(su, 0))
+            _wpoly(ATL, [F.p(u - 0.048, yb_u1, v_b1), F.p(u + 0.048, yb_u1, v_b1), F.p(u + 0.048, yb_u1 + 0.09, v_b1), F.p(u - 0.048, yb_u1 + 0.09, v_b1)], 0x3b6e5c, F.d(0, sg))
+
+
+def _rt_giwa_ribs(F, u0, u1, v_eave, v_ridge, y_eave, y_ridge, spacing=0.68, nt=4):
+    """Sculpted 3D convex sukiwa roof tile ribs rising cleanly proud of gabled roof surface (zero Z-fighting)."""
+    L = abs(u1 - u0)
+    n = max(3, int(round(L / spacing)))
+    sg = 1 if v_eave > v_ridge else -1
+    H = y_ridge - y_eave
+    hw = 0.055
+    hr = 0.11
+    for k in range(n):
+        u = u0 + (u1 - u0) * (k + 0.5) / n
+        for j in range(nt):
+            t0, t1 = j / nt, (j + 1) / nt
+            va = v_eave + (v_ridge - v_eave) * t0
+            vb = v_eave + (v_ridge - v_eave) * t1
+            ya = y_eave + H * g_prof(t0) + 0.02
+            yb = y_eave + H * g_prof(t1) + 0.02
+            GIWA.poly([F.p(u - hw, ya, va), F.p(u - hw, yb, vb), F.p(u, yb + hr, vb), F.p(u, ya + hr, va)], lin(C_GIWA), [(0, t0 * 2), (0, t1 * 2), (0.3, t1 * 2), (0.3, t0 * 2)], (F.d(-1, 0)[0] * 0.7, 0.7, F.d(-1, 0)[2] * 0.7))
+            GIWA.poly([F.p(u, ya + hr, va), F.p(u, yb + hr, vb), F.p(u + hw, yb, vb), F.p(u + hw, ya, va)], lin(C_GIWA), [(0.3, t0 * 2), (0.3, t1 * 2), (0.6, t1 * 2), (0.6, t0 * 2)], (F.d(1, 0)[0] * 0.7, 0.7, F.d(1, 0)[2] * 0.7))
+        _wpoly(ATL, [F.p(u - hw, y_eave + 0.02, v_eave), F.p(u + hw, y_eave + 0.02, v_eave), F.p(u, y_eave + 0.02 + hr, v_eave)], 0x7b8086, F.d(0, sg))
+
+
+def _rt_pyramid_ribs(F, rw, rd, ye, yr, lift=0.38, spacing=0.58):
+    """Tapered 3D sukiwa roof tile ribs strictly hugging each triangular hip plane of a pyramidal Bigak roof (zero spikes)."""
+    H = yr - ye
+    hw = 0.05
+    hr = 0.095
+    nt = 3
+    for side in range(4):
+        Fs = _rt_local_frame(F, 0.0, 0.0, side * math.pi * 0.5)
+        span_u = rw if side % 2 == 0 else rd
+        half_v = (rd if side % 2 == 0 else rw) * 0.5
+        half_u = span_u * 0.5
+        n = max(4, int(round(span_u * 0.72 / spacing)))
+        for k in range(n):
+            frac = -0.74 + 1.48 * (k + 0.5) / n  # stay strictly inside hip ridges (|frac| <= 0.74)
+            u_e = frac * half_u
+            # Each rib runs straight up along constant u_e until it meets the hip ridge at t_max = 1 - |frac|!
+            t_max = max(0.22, 1.0 - abs(frac) - 0.06)
+            for j in range(nt):
+                t0 = t_max * j / nt
+                t1 = t_max * (j + 1) / nt
+                va = half_v * (1.0 - t0)
+                vb = half_v * (1.0 - t1)
+                # Exact match to roof()'s lift formula: lift * (|u|/half_u)^2.5 * (1-t)^2
+                la = lift * (abs(frac) ** 2.5) * ((1.0 - t0) ** 2.0)
+                lb = lift * (abs(frac) ** 2.5) * ((1.0 - t1) ** 2.0)
+                ya = ye + H * g_prof(t0) + la + 0.02
+                yb = ye + H * g_prof(t1) + lb + 0.02
+                GIWA.poly([Fs.p(u_e - hw, ya, va), Fs.p(u_e - hw, yb, vb), Fs.p(u_e, yb + hr, vb), Fs.p(u_e, ya + hr, va)], lin(C_GIWA), [(0, t0 * 2), (0, t1 * 2), (0.3, t1 * 2), (0.3, t0 * 2)], (Fs.d(-1, 0)[0] * 0.7, 0.7, Fs.d(-1, 0)[2] * 0.7))
+                GIWA.poly([Fs.p(u_e, ya + hr, va), Fs.p(u_e, yb + hr, vb), Fs.p(u_e + hw, yb, vb), Fs.p(u_e + hw, ya, va)], lin(C_GIWA), [(0.3, t0 * 2), (0.3, t1 * 2), (0.6, t1 * 2), (0.6, t0 * 2)], (Fs.d(1, 0)[0] * 0.7, 0.7, Fs.d(1, 0)[2] * 0.7))
+            la0 = lift * (abs(frac) ** 2.5)
+            _wpoly(ATL, [Fs.p(u_e - hw, ye + la0 + 0.02, half_v), Fs.p(u_e + hw, ye + la0 + 0.02, half_v), Fs.p(u_e, ye + la0 + 0.02 + hr, half_v)], 0x7b8086, Fs.d(0, 1))
+
+
+def _rt_ikgong(F, u, v, y_top, out_du, out_dv):
+    """Sculpted Korean Ikgong bracket set sitting cleanly on [y_top, y_top + 0.24] strictly below band() with zero corner overlap."""
+    _rt_box(F, u - 0.22, u + 0.22, v - 0.22, v + 0.22, y_top, y_top + 0.14, 0x3b6a56, bottom=True)
+    if abs(out_du) > 0.1 or abs(out_dv) > 0.1:
+        L = math.hypot(out_du, out_dv)
+        nu, nv = out_du / L, out_dv / L
+        tu, tv = -nv, nu
+        # Seat wing solidly into the 0.22 m judu (zero air gap, zero coplanar overlap)
+        start_r = 0.26 if (abs(out_du) > 0.1 and abs(out_dv) > 0.1) else 0.18
+        p0u, p0v = u + nu * start_r, v + nv * start_r
+        p1u, p1v = u + nu * (start_r + 0.48), v + nv * (start_r + 0.48)
+        hw = 0.055
+        for sg in (-1, 1):
+            _wpoly(
+                ATL,
+                [
+                    F.p(p0u + tu * sg * hw, y_top + 0.05, p0v + tv * sg * hw),
+                    F.p(p1u + tu * sg * hw, y_top + 0.11, p1v + tv * sg * hw),
+                    F.p(p1u + tu * sg * hw, y_top + 0.23, p1v + tv * sg * hw),
+                    F.p(p0u + tu * sg * hw, y_top + 0.23, p0v + tv * sg * hw),
+                ],
+                0x8e3326,
+                F.d(sg * tu, sg * tv),
+            )
+        _wpoly(
+            ATL,
+            [
+                F.p(p0u - tu * hw, y_top + 0.05, p0v - tv * hw),
+                F.p(p0u + tu * hw, y_top + 0.05, p0v + tv * hw),
+                F.p(p1u + tu * hw, y_top + 0.11, p1v + tv * hw),
+                F.p(p1u - tu * hw, y_top + 0.11, p1v - tv * hw),
+            ],
+            0x2e5848,
+            (0, -1, 0),
+        )
+        _wpoly(
+            ATL,
+            [
+                F.p(p1u - tu * hw, y_top + 0.11, p1v - tv * hw),
+                F.p(p1u + tu * hw, y_top + 0.11, p1v + tv * hw),
+                F.p(p1u + tu * hw, y_top + 0.23, p1v + tv * hw),
+                F.p(p1u - tu * hw, y_top + 0.23, p1v - tv * hw),
+            ],
+            0xd4a438,
+            F.d(nu, nv),
+        )
+    _rt_box(F, u - 0.16, u + 0.16, v - 0.16, v + 0.16, y_top + 0.14, y_top + 0.24, 0x2d5446, top=False, bottom=False)
+
+
+def _rt_lattice_doors(F, u0, u1, v_face, y0, y1, out_sg=1):
+    """3D carved Korean saboohap lattice door muntins cleanly proud of wall face with non-coplanar crossings."""
+    vf_h = v_face + out_sg * 0.13
+    vf_v = v_face + out_sg * 0.07
+    w = u1 - u0
+    if w < 1.0:
+        return
+    # Horizontal muntins sit 0.03 m proud of vertical stiles -> zero coplanar crossing overlap!
+    for yf in (y0 + 0.72, y0 + 1.48, y1 - 0.22):
+        _rt_box(F, u0 + 0.16, u1 - 0.16, vf_h - 0.045, vf_h + 0.045, yf - 0.045, yf + 0.045, C_COLUMN)
+    for k in range(5):
+        uk = u0 + 0.24 + (w - 0.48) * k / 4.0
+        _rt_box(F, uk - 0.045, uk + 0.045, vf_v - 0.045, vf_v + 0.045, y0 + 0.10, y1 - 0.12, 0x72281c, top=False)
+
+
+def royal_hongsal(f, lod='high'):
+    """Museum-grade Hongsalmun (vermilion gate) + sculpted Taegeuk/trident + beveled granite Panwi platform."""
+    F = Frame(f['x'], f['z'], f['a'])
+    hw = f.get('w', 4.4) * 0.5
+    H = f.get('h', 6.6)
+    g = f.get('g', 0.0)
+    g0 = f.get('g0', g)
+    y_sk = _rt_clamp_y(g0 - 1.15)
+    n_col = 16 if lod == 'high' else 8
+
+    # 1. Two-tier carved granite pedestals + diagonal stone buttresses + turned vermilion pillars
+    for su in (-1, 1):
+        pu = su * hw
+        _rt_box(F, pu - 0.52, pu + 0.52, -0.52, 0.52, y_sk, g + 0.30, C_RT_STONE_M, 'ashlar', tile=2.0, topcol=C_RT_STONE_L)
+        _rt_box(F, pu - 0.36, pu + 0.36, -0.36, 0.36, g + 0.30, g + 0.68, C_RT_STONE_L, 'ashlar', tile=1.5, topcol=C_RT_STONE_L)
+        for sv in (-1, 1):
+            _rt_somaetdol(F, pu, sv * 0.38, sv * 0.98, g + 1.05, g + 0.24, y_sk, hw=0.14)
+        yb = g + 0.68
+        Hp = H - 0.68
+        _rt_lathe(
+            F, pu, 0.0,
+            [(yb, 0.215), (yb + Hp * 0.35, 0.228), (yb + Hp * 0.85, 0.195), (g + H, 0.185)],
+            n_col, C_RT_HONG, smooth=True, cap_top=True, cap_bot=False,
+        )
+        _rt_lathe(F, pu, 0.0, [(g + H, 0.23), (g + H + 0.14, 0.19)], n_col, C_RT_HONG_D, smooth=False, cap_top=True)
+        add_coll(F, pu - 0.35, pu + 0.35, -0.35, 0.35, g + H)
+
+    # 2. Double crossbeams (lower & upper lintels with extended end caps)
+    yb1 = g + H - 1.68
+    yb2 = g + H - 0.62
+    _rt_box(F, -hw - 0.62, hw + 0.62, -0.15, 0.15, yb1, yb1 + 0.28, C_RT_HONG)
+    _rt_box(F, -hw - 0.42, hw + 0.42, -0.13, 0.13, yb2, yb2 + 0.22, C_RT_HONG)
+    for su in (-1, 1):
+        _rt_box(F, su * (hw + 0.62) - 0.09, su * (hw + 0.62) + 0.09, -0.18, 0.18, yb1 - 0.04, yb1 + 0.32, C_RT_HONG_D)
+
+    # 3. 13 pointed red arrows (sal) with pyramidal spear tips
+    n_sal = 13
+    for k in range(n_sal):
+        u_s = -hw + 0.38 + (2 * hw - 0.76) * k / (n_sal - 1)
+        if abs(u_s) < 0.50:
+            continue
+        h_tip = g + H + 0.24 + (0.14 if k % 2 == 0 else 0.0)
+        _rt_box(F, u_s - 0.05, u_s + 0.05, -0.05, 0.05, yb1 + 0.28, h_tip - 0.22, C_RT_HONG, top=False)
+        _rt_cone_cap(F, u_s, 0.0, h_tip - 0.22, h_tip, 0.085, 4, C_RT_HONG_D, rot=math.pi / 4, smooth=False)
+
+    # 4. Sculpted circular Taegeuk medallion + 3-prong Samjichang trident
+    yc_tg = yb1 + 0.72
+    r_tg = 0.46
+    nt = 24 if lod == 'high' else 12
+    for sg in (-1, 1):
+        vf = sg * 0.17
+        ctr = F.p(0.0, yc_tg, vf)
+        ring = [F.p(r_tg * math.cos(2 * math.pi * i / nt), yc_tg + r_tg * math.sin(2 * math.pi * i / nt), vf) for i in range(nt)]
+        for i in range(nt):
+            j = (i + 1) % nt
+            ang = 2 * math.pi * (i + 0.5) / nt
+            if math.sin(ang) > 0.15:
+                col_t = C_RT_TG_RED
+            elif math.sin(ang) < -0.15:
+                col_t = C_RT_TG_BLUE
+            else:
+                col_t = C_RT_TG_YEL
+            _wpoly(ATL, [ctr, ring[i], ring[j]], col_t, F.d(0, sg))
+    r_f = [F.p(r_tg * math.cos(2 * math.pi * i / nt), yc_tg + r_tg * math.sin(2 * math.pi * i / nt), 0.17) for i in range(nt)]
+    r_b = [F.p(r_tg * math.cos(2 * math.pi * i / nt), yc_tg + r_tg * math.sin(2 * math.pi * i / nt), -0.17) for i in range(nt)]
+    for i in range(nt):
+        j = (i + 1) % nt
+        ang = 2 * math.pi * (i + 0.5) / nt
+        nm = F.d(math.cos(ang), 0.0)
+        _wpoly(ATL, [r_b[i], r_f[i], r_f[j], r_b[j]], C_RT_TG_YEL, (nm[0], math.sin(ang), nm[2]))
+
+    y_tr0 = yb2 + 0.22
+    _rt_box(F, -0.065, 0.065, -0.070, 0.070, y_tr0, y_tr0 + 0.85, C_RT_HONG, top=False)
+    _rt_cone_cap(F, 0.0, 0.0, y_tr0 + 0.85, y_tr0 + 1.18, 0.10, 4, C_RT_TG_YEL, rot=math.pi / 4, smooth=False)
+    _rt_box(F, -0.42, 0.42, -0.045, 0.045, y_tr0 + 0.24, y_tr0 + 0.36, C_RT_HONG)
+    for su in (-1, 1):
+        _rt_box(F, su * 0.38 - 0.045, su * 0.38 + 0.045, -0.045, 0.045, y_tr0 + 0.36, y_tr0 + 0.72, C_RT_HONG, top=False)
+        _rt_cone_cap(F, su * 0.38, 0.0, y_tr0 + 0.72, y_tr0 + 0.96, 0.085, 4, C_RT_TG_YEL, rot=math.pi / 4, smooth=False)
+
+    # 5. Beveled Granite Panwi / Baewi (Royal Bowing Platform) with mitered coping (zero T-junctions!) + 3x3 Bakseok flagstones
+    gp = f.get('gPanwi', g)
+    gp0 = f.get('gPanwi0', gp)
+    yp_sk = _rt_clamp_y(gp0 - 0.95)
+    yp_top = gp + 0.32
+    yp_in = yp_top - 0.10
+    pu, pv = 3.8, -3.4
+    ph = 2.05
+    cb = 0.38
+    pi_h = ph - cb
+    # Solid outer granite plinth wall + 4 mitered top coping trapezoids + inner lip (zero T-junctions!)
+    _rt_box(F, pu - ph, pu + ph, pv - ph, pv + ph, yp_sk, yp_top, C_RT_STONE_M, 'ashlar', tile=2.5, top=False)
+    o_c = [(pu - ph, pv - ph), (pu + ph, pv - ph), (pu + ph, pv + ph), (pu - ph, pv + ph)]
+    i_c = [(pu - pi_h, pv - pi_h), (pu + pi_h, pv - pi_h), (pu + pi_h, pv + pi_h), (pu - pi_h, pv + pi_h)]
+    in_n = [(0, 1), (-1, 0), (0, -1), (1, 0)]
+    for e_i in range(4):
+        e_n = (e_i + 1) % 4
+        _wpoly(ATL, [F.p(o_c[e_i][0], yp_top, o_c[e_i][1]), F.p(o_c[e_n][0], yp_top, o_c[e_n][1]), F.p(i_c[e_n][0], yp_top, i_c[e_n][1]), F.p(i_c[e_i][0], yp_top, i_c[e_i][1])], C_RT_STONE_L, (0, 1, 0))
+        _wpoly(ATL, [F.p(i_c[e_i][0], yp_in, i_c[e_i][1]), F.p(i_c[e_n][0], yp_in, i_c[e_n][1]), F.p(i_c[e_n][0], yp_top, i_c[e_n][1]), F.p(i_c[e_i][0], yp_top, i_c[e_i][1])], C_RT_STONE_D, F.d(*in_n[e_i]))
+    in_span = 2 * pi_h
+    n_slab = 3 if lod == 'high' else 1
+    for si in range(n_slab):
+        for sj in range(n_slab):
+            ua = pu - pi_h + in_span * si / n_slab
+            ub = pu - pi_h + in_span * (si + 1) / n_slab
+            va = pv - pi_h + in_span * sj / n_slab
+            vb = pv - pi_h + in_span * (sj + 1) / n_slab
+            scol = C_RT_STONE_D if (si + sj) % 2 == 0 else C_RT_STONE_M
+            _wpoly(ATL, [F.p(ua, yp_in, va), F.p(ub, yp_in, va), F.p(ub, yp_in, vb), F.p(ua, yp_in, vb)], scol, (0, 1, 0))
+    return g + H + 1.2
+
+
+def royal_chamdo(f, lod='high'):
+    """DEM-following raised twin granite walkway: higher left Sindo (Spirit) + lower right Eodo (King) + curbs + East stair turn."""
+    pts = f.get('pts', [])
+    if len(pts) < 2:
+        return 0.0
+
+    def emit_ribbon(station_list, lane_profile):
+        """Continuous non-overlapping cross-section ribbon along sampled DEM stations.
+        lane_profile: list of (v_offset, dy_from_dem, col_top, is_skirt_edge).
+        """
+        n_st = len(station_list)
+        # Compute local right normal (vx, vz) at each station
+        frames = []
+        for k in range(n_st):
+            p_prev = station_list[max(0, k - 1)]
+            p_next = station_list[min(n_st - 1, k + 1)]
+            dx, dz = p_next[0] - p_prev[0], p_next[1] - p_prev[1]
+            L = math.hypot(dx, dz) or 1.0
+            ux, uz = dx / L, dz / L
+            # Right normal (+v when walking along +u)
+            vx, vz = -uz, ux
+            frames.append((station_list[k][0], station_list[k][1], station_list[k][2], station_list[k][3], vx, vz, ux, uz))
+
+        top_y = -1e9
+        for k in range(n_st - 1):
+            x0, z0, gc0, gm0, vx0, vz0, ux0, uz0 = frames[k]
+            x1, z1, gc1, gm1, vx1, vz1, ux1, uz1 = frames[k + 1]
+            ys0 = _rt_clamp_y(gm0 - 0.95)
+            ys1 = _rt_clamp_y(gm1 - 0.95)
+            seg_L = math.hypot(x1 - x0, z1 - z0)
+            if seg_L < 0.12:
+                continue
+            # Emit each horizontal top strip and vertical step riser cleanly without overlap
+            for li, (v_a, v_b, dy_val, col_top) in enumerate(lane_profile):
+                p0a = (x0 + vx0 * v_a, gc0 + dy_val, z0 + vz0 * v_a)
+                p0b = (x0 + vx0 * v_b, gc0 + dy_val, z0 + vz0 * v_b)
+                p1b = (x1 + vx1 * v_b, gc1 + dy_val, z1 + vz1 * v_b)
+                p1a = (x1 + vx1 * v_a, gc1 + dy_val, z1 + vz1 * v_a)
+                top_y = max(top_y, p0a[1], p1a[1])
+                ATL.poly([p0a, p0b, p1b, p1a], col_top, quad_uv('ashlar', 0, seg_L / 3.2), (0, 1, 0))
+                # Step risers between adjacent lanes
+                if li < len(lane_profile) - 1:
+                    _, _, dy_next, _ = lane_profile[li + 1]
+                    if abs(dy_val - dy_next) >= 0.08:
+                        n_dir = (vx0, 0.0, vz0) if dy_val > dy_next else (-vx0, 0.0, -vz0)
+                        qa = (x0 + vx0 * v_b, gc0 + min(dy_val, dy_next), z0 + vz0 * v_b)
+                        qb = (x1 + vx1 * v_b, gc1 + min(dy_val, dy_next), z1 + vz1 * v_b)
+                        qc = (x1 + vx1 * v_b, gc1 + max(dy_val, dy_next), z1 + vz1 * v_b)
+                        qd = (x0 + vx0 * v_b, gc0 + max(dy_val, dy_next), z0 + vz0 * v_b)
+                        ATL.poly([qa, qb, qc, qd], C_RT_STONE_D, quad_uv('ashlar', 0, seg_L / 3.2), n_dir)
+            # Outer left & right grounded skirts
+            v_left = lane_profile[0][0]
+            dy_left = lane_profile[0][2]
+            v_right = lane_profile[-1][1]
+            dy_right = lane_profile[-1][2]
+            ATL.poly(
+                [
+                    (x0 + vx0 * v_left, ys0, z0 + vz0 * v_left),
+                    (x1 + vx1 * v_left, ys1, z1 + vz1 * v_left),
+                    (x1 + vx1 * v_left, gc1 + dy_left, z1 + vz1 * v_left),
+                    (x0 + vx0 * v_left, gc0 + dy_left, z0 + vz0 * v_left),
+                ],
+                C_RT_STONE_D, quad_uv('ashlar', 0, seg_L / 3.2), (-vx0, 0.0, -vz0),
+            )
+            ATL.poly(
+                [
+                    (x0 + vx0 * v_right, ys0, z0 + vz0 * v_right),
+                    (x1 + vx1 * v_right, ys1, z1 + vz1 * v_right),
+                    (x1 + vx1 * v_right, gc1 + dy_right, z1 + vz1 * v_right),
+                    (x0 + vx0 * v_right, gc0 + dy_right, z0 + vz0 * v_right),
+                ],
+                C_RT_STONE_D, quad_uv('ashlar', 0, seg_L / 3.2), (vx0, 0.0, vz0),
+            )
+        # End caps at k=0 and k=n_st-1
+        for end_i, sg_u in ((0, -1.0), (n_st - 1, 1.0)):
+            xe, ze, gce, gme, vxe, vze, uxe, uze = frames[end_i]
+            yse = _rt_clamp_y(gme - 0.95)
+            for v_a, v_b, dy_val, _ in lane_profile:
+                ATL.poly(
+                    [
+                        (xe + vxe * v_a, yse, ze + vze * v_a),
+                        (xe + vxe * v_b, yse, ze + vze * v_b),
+                        (xe + vxe * v_b, gce + dy_val, ze + vze * v_b),
+                        (xe + vxe * v_a, gce + dy_val, ze + vze * v_a),
+                    ],
+                    C_RT_STONE_D, quad_uv('ashlar', 0, 0.6), (sg_u * uxe, 0.0, sg_u * uze),
+                )
+        return top_y
+
+    # Main Chamdo cross-section (v < 0 = Left/West Sindo, v > 0 = Right/East Eodo)
+    main_profile = [
+        (-1.75, -1.48, 0.46, C_RT_STONE_L),
+        (-1.48, -0.10, 0.36, 0xd9d3c8),
+        (-0.10, 1.26, 0.20, C_RT_STONE_M),
+        (1.26, 1.53, 0.30, C_RT_STONE_L),
+    ]
+    top = emit_ribbon(pts, main_profile)
+
+    # Graceful East Eodo flagstone L-turn spur routed cleanly around Woldae SE corner to East Donggye stair
+    spur = f.get('spur', [])
+    if len(spur) >= 2:
+        spur_profile = [
+            (-0.78, -0.58, 0.26, C_RT_STONE_L),
+            (-0.58, 0.58, 0.18, C_RT_STONE_M),
+            (0.58, 0.78, 0.26, C_RT_STONE_L),
+        ]
+        top = max(top, emit_ribbon(spur, spur_profile))
+    return top
+
+
+def _rt_stele_monument(F, u, v, y_floor, scale=1.0, lod='high'):
+    """Sculpted royal stele: Gwibu (tortoise pedestal) + Stele tablet + Isu (intertwined dragon cap)."""
+    s = scale
+    # Local frame where +u_loc faces front (+v of Bigak)
+    Fs = _rt_local_frame(F, u, v, math.pi / 2.0)
+    # 1. Grounded granite base slab
+    _rt_box(Fs, -0.95 * s, 0.95 * s, -0.68 * s, 0.68 * s, y_floor - 0.04, y_floor + 0.18 * s, C_RT_STONE_D, 'ashlar', tile=2.0, topcol=C_RT_STONE_L)
+    yt = y_floor + 0.18 * s
+    # 2. Gwibu (sculpted stone tortoise carapace, head, 4 feet, lotus socket)
+    n_t = 10 if lod == 'high' else 8
+    _rt_loft_u(
+        Fs,
+        [
+            (-0.76 * s, yt + 0.22 * s, 0.16 * s, 0.28 * s),
+            (-0.48 * s, yt + 0.32 * s, 0.28 * s, 0.52 * s),
+            (0.0, yt + 0.36 * s, 0.32 * s, 0.56 * s),
+            (0.46 * s, yt + 0.30 * s, 0.26 * s, 0.48 * s),
+            (0.68 * s, yt + 0.22 * s, 0.15 * s, 0.24 * s),
+        ],
+        C_RT_STATUE_M, n=n_t, smooth=True,
+    )
+    # Tortoise dragon head & arched neck projecting forward (+u_loc)
+    _rt_loft_u(
+        Fs,
+        [
+            (0.58 * s, yt + 0.24 * s, 0.14 * s, 0.16 * s),
+            (0.84 * s, yt + 0.34 * s, 0.16 * s, 0.18 * s),
+            (1.06 * s, yt + 0.38 * s, 0.14 * s, 0.16 * s),
+            (1.18 * s, yt + 0.33 * s, 0.10 * s, 0.11 * s),
+        ],
+        C_RT_STATUE_L, n=8, smooth=True,
+    )
+    # 4 carved tortoise feet
+    for fu in (-0.42 * s, 0.42 * s):
+        for fv in (-0.46 * s, 0.46 * s):
+            _rt_box(Fs, fu - 0.14 * s, fu + 0.14 * s, fv - 0.14 * s, fv + 0.14 * s, yt, yt + 0.22 * s, C_RT_STATUE_D)
+    # Carved lotus pedestal (bijwa) atop carapace
+    y_bj = yt + 0.56 * s
+    _rt_box(Fs, -0.28 * s, 0.28 * s, -0.56 * s, 0.56 * s, y_bj - 0.08 * s, y_bj + 0.18 * s, C_RT_STATUE_L)
+    # 3. Monolithic honed stele body (sindobi / pyoseok)
+    y_st0 = y_bj + 0.18 * s
+    y_st1 = y_st0 + 1.95 * s
+    _rt_box(Fs, -0.17 * s, 0.17 * s, -0.46 * s, 0.46 * s, y_st0, y_st1, C_RT_STELE, topcol=C_RT_STATUE_M)
+    # 4. Sculpted Isu (intertwined dragon capstone)
+    _rt_box(Fs, -0.26 * s, 0.26 * s, -0.56 * s, 0.56 * s, y_st1, y_st1 + 0.18 * s, C_RT_STATUE_L)
+    _rt_loft_u(
+        _rt_local_frame(Fs, 0.0, 0.0, math.pi / 2.0),
+        [
+            (-0.56 * s, y_st1 + 0.36 * s, 0.22 * s, 0.22 * s),
+            (-0.28 * s, y_st1 + 0.48 * s, 0.30 * s, 0.28 * s),
+            (0.0, y_st1 + 0.54 * s, 0.34 * s, 0.30 * s),
+            (0.28 * s, y_st1 + 0.48 * s, 0.30 * s, 0.28 * s),
+            (0.56 * s, y_st1 + 0.36 * s, 0.22 * s, 0.22 * s),
+        ],
+        C_RT_STATUE_M, n=8, smooth=True,
+    )
+
+
+def royal_bigak(spec, lod='high'):
+    """Royal Stele Pavilion (Bigak) with red protective lattice enclosing sculpted Gwibu + Stele + Isu."""
+    cx, cz = spec['x'], spec['z']
+    a = spec['a']
+    W = max(4.6, spec.get('w', 5.2))
+    D = max(4.4, spec.get('d', 4.8))
+    g0 = spec.get('g0', spec.get('g', 0.0))
+    g1 = spec.get('g1', spec.get('g', 0.0))
+    double_stele = bool(spec.get('doubleStele', False))
+    monumental = bool(spec.get('monumental', False))
+    if monumental:
+        W = max(W, 8.2)
+        D = max(D, 7.2)
+    elif double_stele:
+        W = max(W, 5.8)
+
+    F = Frame(cx, cz, a)
+    y_sk = _rt_clamp_y(g0 - 1.35)
+    y_floor = g1 + 0.68
+    hw, hd = W * 0.5, D * 0.5
+
+    # 1. Granite podium with beveled coping + front entry stair (+v, cleanly 0.08 m outside coping lip)
+    _rt_box(F, -hw - 0.55, hw + 0.55, -hd - 0.55, hd + 0.55, y_sk, y_floor - 0.16, C_RT_STONE_M, 'ashlar', tile=3.0, topcol=C_RT_STONE_D)
+    _rt_box(F, -hw - 0.66, hw + 0.66, -hd - 0.66, hd + 0.66, y_floor - 0.16, y_floor, C_RT_STONE_L, 'ashlar', tile=3.0, topcol=C_RT_STONE_L)
+    _rt_stair_v(F, 0.0, min(2.0, W * 0.36), hd + 0.74, hd + 2.02, y_floor, g0, y_sk, 3, somaet=True)
+
+    # 2. Turned vermilion columns on granite juchoseok + lower wainscot + open red hongsal protective lattice
+    hc = 3.55 if monumental else 2.85
+    yb0 = y_floor + hc
+    yb_band0 = yb0 + 0.24
+    yb1 = yb_band0 + 0.42
+    cu_list = [-hw + 0.42, 0.0, hw - 0.42] if W >= 6.8 else [-hw + 0.42, hw - 0.42]
+    cv_list = [-hd + 0.42, 0.0, hd - 0.42] if D >= 6.4 else [-hd + 0.42, hd - 0.42]
+    n_col = 12 if lod == 'high' else 8
+    for cu in cu_list:
+        for cv in cv_list:
+            if cu not in (cu_list[0], cu_list[-1]) and cv not in (cv_list[0], cv_list[-1]):
+                continue
+            _rt_turned_col(F, cu, cv, y_floor, yb0, r=0.17 if monumental else 0.145, col=C_COLUMN, n=n_col)
+            ou = 1 if cu == cu_list[-1] else (-1 if cu == cu_list[0] else 0)
+            ov = 1 if cv == cv_list[-1] else (-1 if cv == cv_list[0] else 0)
+            _rt_ikgong(F, cu, cv, yb0, ou, ov)
+
+    # Lower brick/stone wainscot (hwabangbyeok, 0.72 m tall) + open vermilion protective bars (hongsal lattice)
+    u_in0, u_in1 = cu_list[0] + 0.22, cu_list[-1] - 0.22
+    v_in0, v_in1 = cv_list[0] + 0.22, cv_list[-1] - 0.22
+    y_wn = y_floor + 0.72
+    for sv in (-1, 1):
+        vv = cv_list[-1] if sv > 0 else cv_list[0]
+        _rt_box(F, u_in0, u_in1, vv - 0.10, vv + 0.10, y_floor, y_wn, C_RT_STONE_M, 'ashlar', tile=2.5, topcol=C_RT_STONE_L)
+        _rt_box(F, u_in0, u_in1, vv - 0.06, vv + 0.06, yb0 - 0.24, yb0 - 0.10, C_RT_HONG)
+        nb = max(4, int(round((u_in1 - u_in0) / 0.44)))
+        for k in range(1, nb):
+            ub = u_in0 + (u_in1 - u_in0) * k / nb
+            if abs(ub) < 0.22 and len(cu_list) == 3:
+                continue
+            _rt_box(F, ub - 0.048, ub + 0.048, vv - 0.048, vv + 0.048, y_wn, yb0 - 0.24, C_RT_HONG, top=False)
+    for su in (-1, 1):
+        uu = cu_list[-1] if su > 0 else cu_list[0]
+        _rt_box(F, uu - 0.10, uu + 0.10, v_in0, v_in1, y_floor, y_wn, C_RT_STONE_M, 'ashlar', tile=2.5, topcol=C_RT_STONE_L)
+        _rt_box(F, uu - 0.06, uu + 0.06, v_in0, v_in1, yb0 - 0.24, yb0 - 0.10, C_RT_HONG)
+        nb = max(4, int(round((v_in1 - v_in0) / 0.44)))
+        for k in range(1, nb):
+            vb = v_in0 + (v_in1 - v_in0) * k / nb
+            if abs(vb) < 0.22 and len(cv_list) == 3:
+                continue
+            _rt_box(F, uu - 0.048, uu + 0.048, vb - 0.048, vb + 0.048, y_wn, yb0 - 0.24, C_RT_HONG, top=False)
+
+    # Dancheong lintel band (strictly above ikgong -> zero overlap!) + exposed double-tier eaves rafters on all 4 sides
+    band(F, cu_list, cv_list, yb_band0, yb1, 'band', out=0.14)
+    eave_p = 1.25 if monumental else 1.05
+    rw, rd = (cu_list[-1] - cu_list[0]) + 2 * eave_p, (cv_list[-1] - cv_list[0]) + 2 * eave_p
+    ye = yb1 + 0.08
+    yr = ye + (0.48 * rd if monumental else 0.52 * rd)
+    dt_raf = (lod == 'high')
+    raf_sp = 0.50 if lod == 'high' else 0.65
+    _rt_rafters(F, -rw * 0.44, rw * 0.44, cv_list[-1] + 0.14, rd * 0.47, ye - 0.04, ye - 0.24, spacing=raf_sp, double_tier=dt_raf)
+    _rt_rafters(F, -rw * 0.44, rw * 0.44, cv_list[0] - 0.14, -rd * 0.47, ye - 0.04, ye - 0.24, spacing=raf_sp, double_tier=dt_raf)
+    F90_b = _rt_local_frame(F, 0.0, 0.0, -math.pi / 2.0)
+    _rt_rafters(F90_b, -rd * 0.42, rd * 0.42, cu_list[-1] + 0.14, rw * 0.47, ye - 0.04, ye - 0.24, spacing=raf_sp, double_tier=dt_raf)
+    _rt_rafters(F90_b, -rd * 0.42, rd * 0.42, cu_list[0] - 0.14, -rw * 0.47, ye - 0.04, ye - 0.24, spacing=raf_sp, double_tier=dt_raf)
+
+    rk = 'paljak' if (monumental or W > D * 1.12) else 'pyramid'
+    roof(F, rw, rd, ye, yr, rk, tint=C_GIWA, ridge=True, thick=0.16, soffit_to=0.16, japsang=3, plain=False, lift=0.38, royal_tomb=True)
+    if lod == 'high':
+        if rk == 'pyramid':
+            _rt_pyramid_ribs(F, rw, rd, ye, yr, lift=0.38, spacing=0.52)
+        else:
+            # Paljak hip-and-gable: straight ribs only along central non-hip span
+            _rt_giwa_ribs(F, -rw * 0.22, rw * 0.22, rd * 0.48, 0.32, ye + 0.04, yr - 0.05, spacing=0.52, nt=3)
+            _rt_giwa_ribs(F, -rw * 0.22, rw * 0.22, -rd * 0.48, -0.32, ye + 0.04, yr - 0.05, spacing=0.52, nt=3)
+    if rk == 'pyramid':
+        finial_jeolbyeongtong(F, 0.0, 0.0, yr + 0.55, sc=0.68)
+
+    # 3. Sculpted Stele(s) inside Bigak
+    if double_stele:
+        _rt_stele_monument(F, -1.08, 0.0, y_floor, scale=0.80, lod=lod)
+        _rt_stele_monument(F, 1.08, 0.0, y_floor, scale=0.80, lod=lod)
+    else:
+        _rt_stele_monument(F, 0.0, 0.0, y_floor, scale=1.22 if monumental else 0.88, lod=lod)
+
+    # 4. Warm unobstructed interior lantern glow (Night_Emissive)
+    hanging_lantern(F, 0.0, cv_list[-1] - 0.65, yb0 - 0.04, drop=0.42)
+    add_coll(F, -hw - 0.5, hw + 0.5, -hd - 0.5, hd + 0.5, yr + 0.8)
+    FAR.append(('b', cx, g0, cz, W, yr - g0 + 0.5, D, -a))
+    return yr + 1.0
+
+
+def royal_jeongjagak(b, lod='high'):
+    """Museum-grade T-shaped Korean Royal Tomb Jeongjagak (Jeongjeon + Baewicheong) + Woldae + Dongip-Seochul stairs + Yegam."""
+    pts = b['poly']
+    cx = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
+    a_up = b.get('tombAxis', 0.0)
+    a_tr = a_up + math.pi / 2.0
+    F = Frame(cx, cz, a_tr)
+    ca, sa = math.cos(a_tr), math.sin(a_tr)
+    us_p = [(p[0] - cx) * ca + (p[1] - cz) * sa for p in pts]
+    vs_p = [-(p[0] - cx) * sa + (p[1] - cz) * ca for p in pts]
+    span_u = max(us_p) - min(us_p)
+    span_v = max(vs_p) - min(vs_p)
+
+    W_m = max(10.2, min(14.8, span_u * 0.86))
+    D_m = max(5.4, min(7.2, span_v * 0.42))
+    W_p = max(4.6, min(6.2, W_m * 0.46))
+    D_p = max(4.4, min(6.0, span_v * 0.36))
+    v_m_ctr = -D_p * 0.35
+    v_m0, v_m1 = v_m_ctr - D_m * 0.5, v_m_ctr + D_m * 0.5
+    v_p1 = v_m1 + D_p
+
+    g0 = b.get('gMin', b['g0'])
+    g1 = b.get('gMax', b['g1'])
+    g_ctr = b.get('gCtr', 0.5 * (g0 + g1))
+    y_sk = _rt_clamp_y(g0 - 1.35)
+    y_wol = max(g_ctr + 0.92, g1 + 0.38)
+    y_floor = y_wol + 0.36
+
+    # 1. Monumental Multi-Course Granite Woldae
+    wu = W_m * 0.5 + 2.35
+    wv0 = v_m0 - 1.65
+    wv1 = v_p1 + 2.05
+    _rt_box(F, -wu, wu, wv0, wv1, y_sk, y_wol - 0.18, C_RT_STONE_M, 'ashlar', tile=4.0, topcol=C_RT_STONE_D)
+    _rt_box(F, -wu - 0.14, wu + 0.14, wv0 - 0.14, wv1 + 0.14, y_wol - 0.18, y_wol, C_RT_STONE_L, 'ashlar', tile=4.0, topcol=C_RT_STONE_L)
+
+    # 2. Dongip-Seochul (East Entry + West Exit) + Front Spirit Stair (Singye) + Rear Mound Stair (Bukgye)
+    n_st = max(3, min(6, int(round((y_wol - g0) / 0.30))))
+    _rt_stair_v(F, -0.55, 2.3, wv1 + 0.22, wv1 + 0.22 + n_st * 0.38, y_wol, g0, y_sk, n_st, somaet=True)
+    _rt_stair_u(F, v_m1 + D_p * 0.45, 2.2, wu + 0.22, wu + 0.22 + n_st * 0.38, y_wol, g0, y_sk, n_st, somaet=True)
+    _rt_stair_u(F, v_m1 + D_p * 0.45, 2.2, -wu - 0.22, -wu - 0.22 - n_st * 0.38, y_wol, g0, y_sk, n_st, somaet=True)
+    _rt_stair_v(F, 0.0, 2.0, wv0 - 0.22, wv0 - 0.22 - max(2, n_st - 1) * 0.36, y_wol, g_ctr, y_sk, max(2, n_st - 1), somaet=True)
+
+    # 3. T-shaped Timber Floor Deck (stepped sanctuary vs portico -> authentic step-up & zero coplanar seam!)
+    y_floor_p = y_floor - 0.04
+    _rt_box(F, -W_m * 0.5 - 0.25, W_m * 0.5 + 0.25, v_m0 - 0.20, v_m1 + 0.05, y_wol, y_floor, C_WOOD_DARK, topreg='floorwood', topcol=C_WHITE)
+    _rt_box(F, -W_p * 0.5 - 0.20, W_p * 0.5 + 0.20, v_m1 + 0.05, v_p1 + 0.20, y_wol, y_floor_p, C_WOOD_DARK, topreg='floorwood', topcol=C_WHITE, sides=(1, 0, 1, 1))
+
+    # 4. Turned Vermilion Columns (3x2 bay main sanctuary + 1x2 bay front portico) + non-overlapping Ikgong Brackets
+    hc = 3.15
+    yb0 = y_floor + hc
+    yb_band0 = yb0 + 0.24
+    yb1 = yb_band0 + 0.44
+    us_m = [-W_m * 0.5 + W_m * i / 3.0 for i in range(4)]
+    vs_m = [v_m0, v_m_ctr, v_m1]
+    us_p = [-W_p * 0.5, W_p * 0.5]
+    v_mid_p = v_m1 + D_p * 0.5
+    vs_p = [v_mid_p, v_p1]
+    n_col = 12 if lod == 'high' else 8
+
+    for cu in us_m:
+        for cv in vs_m:
+            if cu not in (us_m[0], us_m[-1]) and cv not in (vs_m[0], vs_m[-1]):
+                continue
+            _rt_turned_col(F, cu, cv, y_floor, yb0, r=0.18, col=C_COLUMN, n=n_col)
+            ou = 1 if cu == us_m[-1] else (-1 if cu == us_m[0] else 0)
+            ov = 1 if cv == vs_m[-1] else (-1 if cv == vs_m[0] else 0)
+            _rt_ikgong(F, cu, cv, yb0, ou, ov)
+
+    p_col_top = yb0 - 0.22
+    for cu in us_p:
+        for cv in vs_p:
+            _rt_turned_col(F, cu, cv, y_floor_p, p_col_top, r=0.165, col=C_COLUMN, n=n_col)
+            ou = 1 if cu > 0 else -1
+            ov = 1 if cv == vs_p[-1] else 0
+            _rt_ikgong(F, cu, cv, p_col_top, ou, ov)
+
+    # Wooden Gyejanangan balustrade split cleanly around mid-portico column (zero column impaling!)
+    for su in (-1, 1):
+        u_rail = su * (W_p * 0.5 + 0.14)
+        gyejanangan_seg(F, (u_rail, v_m1 + 0.36), (u_rail, v_mid_p - 0.34), y_floor_p, (su, 0), C_RAIL)
+        gyejanangan_seg(F, (u_rail, v_mid_p + 0.34), (u_rail, v_p1 - 0.34), y_floor_p, (su, 0), C_RAIL)
+
+    # 5. Main Sanctuary Walls + 3D Carved Saboohap Lattice Doors + Grounded Framed Sanctuary Altar Glow
+    ins = 0.14
+    ATL.poly([F.p(us_m[0], y_floor, v_m0 + ins), F.p(us_m[-1], y_floor, v_m0 + ins), F.p(us_m[-1], yb0, v_m0 + ins), F.p(us_m[0], yb0, v_m0 + ins)], C_WHITE, quad_uv('wall', 0, 3), F.d(0, -1))
+    for sg, pu in ((-1, us_m[0] + ins), (1, us_m[-1] - ins)):
+        ATL.poly([F.p(pu, y_floor, v_m0), F.p(pu, y_floor, v_m1), F.p(pu, yb0, v_m1), F.p(pu, yb0, v_m0)], C_WHITE, quad_uv('wall', 0, 2), F.d(sg, 0))
+    ATL.poly([F.p(us_m[0], y_floor, v_m1 - ins), F.p(-W_p * 0.5, y_floor, v_m1 - ins), F.p(-W_p * 0.5, yb0, v_m1 - ins), F.p(us_m[0], yb0, v_m1 - ins)], C_WHITE, quad_uv('doors', 0, 1), F.d(0, 1))
+    ATL.poly([F.p(W_p * 0.5, y_floor, v_m1 - ins), F.p(us_m[-1], y_floor, v_m1 - ins), F.p(us_m[-1], yb0, v_m1 - ins), F.p(W_p * 0.5, yb0, v_m1 - ins)], C_WHITE, quad_uv('doors', 0, 1), F.d(0, 1))
+    _rt_lattice_doors(F, us_m[0], -W_p * 0.5, v_m1 - ins, y_floor, yb0, out_sg=1)
+    _rt_lattice_doors(F, W_p * 0.5, us_m[-1], v_m1 - ins, y_floor, yb0, out_sg=1)
+
+    # Grounded dark-timber sanctuary altar screen frame resting directly on y_floor, holding recessed unobstructed Night_Emissive hanji panel
+    v_scr = v_m1 - 0.24
+    u_f = min(W_p * 0.36, W_m / 6.0 - 0.36)
+    u_g = max(0.85, u_f - 0.24)
+    y_g0 = y_floor + 0.56
+    y_g1 = yb0 - 0.44
+    _rt_box(F, -u_f, u_f, v_scr - 0.12, v_scr + 0.04, y_floor, y_g0, C_WOOD_DARK)
+    _rt_box(F, -u_f, u_f, v_scr - 0.12, v_scr + 0.04, y_g1, yb0, C_WOOD_DARK)
+    _rt_box(F, -u_f, -u_g, v_scr - 0.12, v_scr + 0.04, y_g0, y_g1, C_WOOD_DARK, top=False)
+    _rt_box(F, u_g, u_f, v_scr - 0.12, v_scr + 0.04, y_g0, y_g1, C_WOOD_DARK, top=False)
+    _wpoly(
+        GLOW,
+        [
+            F.p(-u_g, y_g0, v_scr - 0.02),
+            F.p(u_g, y_g0, v_scr - 0.02),
+            F.p(u_g, y_g1, v_scr - 0.02),
+            F.p(-u_g, y_g1, v_scr - 0.02),
+        ],
+        lin(C_GLOW),
+        F.d(0, 1),
+    )
+
+    # Dancheong lintel bands (strictly above ikgong!)
+    band(F, us_m, vs_m, yb_band0, yb1, 'gongpo', out=0.14)
+    p_b0, p_b1 = p_col_top + 0.24, p_col_top + 0.62
+    for su in (-1, 1):
+        pu = su * (W_p * 0.5 + 0.12)
+        ATL.poly([F.p(pu, p_b0, v_m1 + 0.18), F.p(pu, p_b0, v_p1 + 0.12), F.p(pu, p_b1, v_p1 + 0.12), F.p(pu, p_b1, v_m1 + 0.18)], C_WHITE, quad_uv('band', 0, 2), F.d(su, 0))
+    ATL.poly([F.p(-W_p * 0.5 - 0.12, p_b0, v_p1 + 0.12), F.p(W_p * 0.5 + 0.12, p_b0, v_p1 + 0.12), F.p(W_p * 0.5 + 0.12, p_b1, v_p1 + 0.12), F.p(-W_p * 0.5 - 0.12, p_b1, v_p1 + 0.12)], C_WHITE, quad_uv('band', 0, 2), F.d(0, 1))
+
+    # 6. T-Shaped Intersecting Matbae (Gabled) Ribbed Giwa Roof + 3D Sukiwa Tile Ribs + Double-Tier Exposed Rafters
+    eave_m = 1.45
+    eave_p = 1.15
+    rw_m = W_m + 2 * eave_m
+    rd_m = D_m + 2 * eave_m
+    ye_m = yb1 + 0.10
+    H_m = 0.44 * rd_m
+    yr_m = ye_m + H_m
+    F_main = _rt_local_frame(F, 0.0, v_m_ctr, 0.0)
+
+    dt_raf = (lod == 'high')
+    raf_sp = 0.40 if lod == 'high' else 0.62
+    _rt_rafters(F_main, -rw_m * 0.47, rw_m * 0.47, -D_m * 0.5 - 0.12, -rd_m * 0.48, ye_m - 0.04, ye_m - 0.26, spacing=raf_sp, double_tier=dt_raf)
+    _rt_rafters(F_main, -rw_m * 0.47, -W_p * 0.5 - eave_p - 0.12, D_m * 0.5 + 0.12, rd_m * 0.48, ye_m - 0.04, ye_m - 0.26, spacing=raf_sp, double_tier=dt_raf)
+    _rt_rafters(F_main, W_p * 0.5 + eave_p + 0.12, rw_m * 0.47, D_m * 0.5 + 0.12, rd_m * 0.48, ye_m - 0.04, ye_m - 0.26, spacing=raf_sp, double_tier=dt_raf)
+
+    roof(F_main, rw_m, rd_m, ye_m, yr_m, 'matbae', tint=C_GIWA, ridge=True, thick=0.16, soffit_to=0.16, japsang=3, plain=False, lift=0.22, royal_tomb=True)
+    # Sculpted 3D convex sukiwa roof tile ribs on main hall slopes
+    rib_sp = 0.44 if lod == 'high' else 0.92
+    _rt_giwa_ribs(F_main, -rw_m * 0.46, rw_m * 0.46, -rd_m * 0.5, -0.35, ye_m, yr_m - 0.05, spacing=rib_sp, nt=5 if lod == 'high' else 4)
+    _rt_giwa_ribs(F_main, -rw_m * 0.46, -W_p * 0.5 - eave_p - 0.18, rd_m * 0.5, 0.35, ye_m, yr_m - 0.05, spacing=rib_sp, nt=5 if lod == 'high' else 4)
+    _rt_giwa_ribs(F_main, W_p * 0.5 + eave_p + 0.18, rw_m * 0.46, rd_m * 0.5, 0.35, ye_m, yr_m - 0.05, spacing=rib_sp, nt=5 if lod == 'high' else 4)
+
+    # Carved gable verge ridges (stopping cleanly at t=0.84 before ridge box -> ZERO coplanar overlap!) + japsang
+    for su in (-1, 1):
+        u_g = su * (rw_m * 0.5 - 0.18)
+        for sv in (-1, 1):
+            r_path = [(u_g, ye_m + H_m * g_prof(0.84 * j / 4.0) + 0.06, sv * rd_m * 0.5 * (1.0 - 0.84 * j / 4.0)) for j in range(5)]
+            ridge_strip(F_main, r_path, 0.14, 0.22)
+            for jm in range(3):
+                kj = 0.14 + 0.14 * jm
+                _rt_box(F_main, u_g - 0.09, u_g + 0.09, sv * rd_m * 0.5 * (1.0 - kj) - 0.09, sv * rd_m * 0.5 * (1.0 - kj) + 0.09, ye_m + H_m * g_prof(kj) + 0.26, ye_m + H_m * g_prof(kj) + 0.56, C_JAPSANG)
+
+    # Front Portico Gabled Roof analytically trimmed to main roof slope
+    R_dm = rd_m * 0.5
+    R_wp = W_p * 0.5 + eave_p
+    ye_p = p_b1 + 0.08
+    H_p = H_m * 0.72
+    yr_p = ye_p + H_p
+    v_front_p = v_p1 + eave_p - v_m_ctr
+
+    def v_join_at(tp):
+        y_t = ye_p + H_p * g_prof(tp)
+        val = max(0.0, min(0.99, (y_t - ye_m) / max(0.1, H_m)))
+        tm = (-0.52 + math.sqrt(0.52 * 0.52 + 4.0 * 0.48 * val)) / (2.0 * 0.48)
+        return R_dm * (1.0 - tm)
+
+    nt_p = 4
+    nv_p = 4
+    for su in (-1, 1):
+        for j in range(nt_p):
+            t0, t1 = j / nt_p, (j + 1) / nt_p
+            u0_p, u1_p = su * R_wp * (1.0 - t0), su * R_wp * (1.0 - t1)
+            y0_p, y1_p = ye_p + H_p * g_prof(t0), ye_p + H_p * g_prof(t1)
+            vs0, vs1 = v_join_at(t0) + 0.05, v_join_at(t1) + 0.05
+            for i in range(nv_p):
+                k0, k1 = i / nv_p, (i + 1) / nv_p
+                va0 = vs0 + (v_front_p - vs0) * k0
+                vb0 = vs0 + (v_front_p - vs0) * k1
+                va1 = vs1 + (v_front_p - vs1) * k0
+                vb1 = vs1 + (v_front_p - vs1) * k1
+                GIWA.poly(
+                    [F_main.p(u0_p, y0_p, va0), F_main.p(u0_p, y0_p, vb0), F_main.p(u1_p, y1_p, vb1), F_main.p(u1_p, y1_p, va1)],
+                    lin(C_GIWA),
+                    [(k0 * 2.5, t0 * 2.2), (k1 * 2.5, t0 * 2.2), (k1 * 2.5, t1 * 2.2), (k0 * 2.5, t1 * 2.2)],
+                    (F_main.d(su, 0)[0] * 0.4, 1.0, F_main.d(su, 0)[2] * 0.4),
+                )
+        vs_e = v_join_at(0.0) + 0.05
+        ue_p = su * R_wp
+        ATL.poly(
+            [F_main.p(ue_p, ye_p, vs_e), F_main.p(ue_p, ye_p, v_front_p), F_main.p(ue_p, ye_p - 0.16, v_front_p), F_main.p(ue_p, ye_p - 0.16, vs_e)],
+            C_WHITE,
+            [uvr('tileend', 0, 1), uvr('tileend', (v_front_p - vs_e) / 4.0, 1), uvr('tileend', (v_front_p - vs_e) / 4.0, 0), uvr('tileend', 0, 0)],
+            F_main.d(su, 0),
+        )
+        F_p_side = _rt_local_frame(F_main, 0.0, 0.0, -math.pi / 2.0)
+        _rt_rafters(F_p_side, -v_front_p + 0.3, -vs_e - 0.3, su * (W_p * 0.5 + 0.10), su * (R_wp - 0.06), ye_p - 0.04, ye_p - 0.24, spacing=raf_sp, double_tier=dt_raf)
+        # 3D sukiwa ribs along portico slopes
+        _rt_giwa_ribs(F_p_side, -v_front_p + 0.35, -v_join_at(0.8) - 0.15, su * R_wp, su * 0.28, ye_p, yr_p - 0.05, spacing=rib_sp, nt=3)
+
+    v_r0 = v_join_at(1.0)
+    _rt_box(F_main, -0.24, 0.24, v_r0, v_front_p + 0.12, yr_p - 0.12, yr_p + 0.38, C_RIDGE_W, topcol=C_RIDGE_T)
+    _rt_box(F_main, -0.20, 0.20, v_front_p - 0.14, v_front_p + 0.24, yr_p + 0.38, yr_p + 0.72, C_JAPSANG)
+    for su in (-1, 1):
+        g_path = [(su * R_wp * (1.0 - 0.88 * j / 4.0), ye_p + H_p * g_prof(0.88 * j / 4.0) + 0.06, v_front_p - 0.12) for j in range(5)]
+        ridge_strip(F_main, g_path, 0.14, 0.22)
+    ATL.poly(
+        [F_main.p(-R_wp + 0.25, ye_p - 0.05, v_front_p - 0.35), F_main.p(R_wp - 0.25, ye_p - 0.05, v_front_p - 0.35), F_main.p(0.0, yr_p - 0.08, v_front_p - 0.35)],
+        C_WHITE,
+        [uvr('gable', 0, 0), uvr('gable', 1.4, 0), uvr('gable', 0.7, 1)],
+        F_main.d(0, 1),
+    )
+
+    # 7. Hanging Traditional Lanterns (unobstructed warm Night_Emissive)
+    hanging_lantern(F, 0.0, v_m1 + D_p * 0.48, p_col_top - 0.02, drop=0.45)
+    for su in (-1, 1):
+        hanging_lantern(F, su * (W_m * 0.36), v_m1 + 0.65, yb0 - 0.04, drop=0.44)
+
+    # 8. Yegam (Sunken Granite Ritual Paper Burning Pit)
+    yu, yv = -wu - 2.35, wv0 - 1.15
+    gy = b.get('gYegam', g_ctr)
+    yy_sk = _rt_clamp_y(gy - 1.0)
+    yy_top = gy + 0.36
+    yh = 0.92
+    yt_wall = 0.26
+    _rt_box(F, yu - yh, yu + yh, yv - yh, yv - yh + yt_wall, yy_sk, yy_top, C_RT_STONE_M, 'ashlar', tile=2.0, topcol=C_RT_STONE_L)
+    _rt_box(F, yu - yh, yu + yh, yv + yh - yt_wall, yv + yh, yy_sk, yy_top, C_RT_STONE_M, 'ashlar', tile=2.0, topcol=C_RT_STONE_L)
+    _rt_box(F, yu - yh, yu - yh + yt_wall, yv - yh + yt_wall, yv + yh - yt_wall, yy_sk, yy_top, C_RT_STONE_M, 'ashlar', tile=2.0, topcol=C_RT_STONE_L, sides=(0, 0, 1, 1))
+    _rt_box(F, yu + yh - yt_wall, yu + yh, yv - yh + yt_wall, yv + yh - yt_wall, yy_sk, yy_top, C_RT_STONE_M, 'ashlar', tile=2.0, topcol=C_RT_STONE_L, sides=(0, 0, 1, 1))
+    _wpoly(
+        ATL,
+        [
+            F.p(yu - yh + yt_wall, yy_top - 0.26, yv - yh + yt_wall),
+            F.p(yu + yh - yt_wall, yy_top - 0.26, yv - yh + yt_wall),
+            F.p(yu + yh - yt_wall, yy_top - 0.26, yv + yh - yt_wall),
+            F.p(yu - yh + yt_wall, yy_top - 0.26, yv + yh - yt_wall),
+        ],
+        C_RT_ASH,
+        (0, 1, 0),
+    )
+
+    add_coll(F, -wu, wu, wv0, wv1, yr_m + 0.6)
+    FAR.append(('b', cx, g0, cz, W_m, yr_m - g0 + 0.5, D_m + D_p * 0.5, -a_tr))
+    return yr_m + 1.0
+
+
+def _rt_honyuseok(F, u, v, y_ter, sc=1.0, lod='high'):
+    """Hon-yuseok monolithic granite spirit altar resting on 4 lathed Goseok drum stones with carved goblin-mask medallions."""
+    s = sc
+    _rt_box(F, u - 1.04 * s, u + 1.04 * s, v - 1.74 * s, v + 1.74 * s, y_ter - 0.14, y_ter + 0.14 * s, C_RT_STONE_D, 'ashlar', tile=2.5, topcol=C_RT_STONE_M)
+    yb = y_ter + 0.14 * s
+    n_g = 12 if lod == 'high' else 8
+    for du in (-0.54 * s, 0.54 * s):
+        for dv in (-1.08 * s, 1.08 * s):
+            _rt_lathe(
+                F, u + du, v + dv,
+                [
+                    (yb, 0.25 * s),
+                    (yb + 0.14 * s, 0.31 * s),
+                    (yb + 0.34 * s, 0.34 * s),
+                    (yb + 0.50 * s, 0.29 * s),
+                    (yb + 0.60 * s, 0.24 * s),
+                ],
+                n_g, C_RT_STATUE_M, smooth=True, cap_top=False, cap_bot=False,
+            )
+            if lod == 'high':
+                # Carved goblin-mask boss medallions on front/back of each Goseok drum
+                for sg in (-1, 1):
+                    _rt_box(F, u + du + sg * 0.28 * s - 0.05 * s, u + du + sg * 0.28 * s + 0.05 * s, v + dv - 0.11 * s, v + dv + 0.11 * s, yb + 0.20 * s, yb + 0.44 * s, C_RT_STATUE_L)
+    y_sl0 = yb + 0.58 * s
+    y_sl1 = y_sl0 + 0.42 * s
+    _rt_box(F, u - 0.92 * s, u + 0.92 * s, v - 1.62 * s, v + 1.62 * s, y_sl0, y_sl1 - 0.09 * s, C_RT_STONE_M, 'ashlar', tile=3.0, top=True, bottom=True)
+    _rt_box(F, u - 0.84 * s, u + 0.84 * s, v - 1.54 * s, v + 1.54 * s, y_sl1 - 0.09 * s, y_sl1, C_RT_STONE_L, topcol=0xdcd7cc)
+
+
+def _rt_seokyang(F, u, v, y_ter, face_da=0.0, sc=1.0, lod='high'):
+    """Sculpted seated Stone Sheep (Seokyang) with plinth, woolly torso, tucked legs, curled 2-stage ram horns, tail."""
+    s = sc
+    Fl = _rt_local_frame(F, u, v, face_da)
+    _rt_box(Fl, -0.74 * s, 0.74 * s, -0.38 * s, 0.38 * s, y_ter - 0.18, y_ter + 0.28 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+    yb = y_ter + 0.28 * s
+    n_s = 10 if lod == 'high' else 6
+    _rt_loft_u(
+        Fl,
+        [
+            (-0.62 * s, yb + 0.25 * s, 0.19 * s, 0.21 * s),
+            (-0.36 * s, yb + 0.36 * s, 0.30 * s, 0.32 * s),
+            (0.06 * s, yb + 0.38 * s, 0.31 * s, 0.31 * s),
+            (0.42 * s, yb + 0.35 * s, 0.26 * s, 0.26 * s),
+            (0.56 * s, yb + 0.28 * s, 0.16 * s, 0.18 * s),
+        ],
+        C_RT_STATUE_L, n=n_s, smooth=True,
+    )
+    # Tucked folded stone legs along lower flanks
+    for sv in (-1, 1):
+        _rt_box(Fl, -0.44 * s, 0.42 * s, sv * 0.24 * s, sv * 0.34 * s, yb, yb + 0.18 * s, C_RT_STATUE_M)
+    # Upright neck + ram head
+    _rt_loft_u(
+        Fl,
+        [
+            (0.36 * s, yb + 0.56 * s, 0.17 * s, 0.17 * s),
+            (0.56 * s, yb + 0.69 * s, 0.18 * s, 0.18 * s),
+            (0.76 * s, yb + 0.66 * s, 0.14 * s, 0.13 * s),
+            (0.90 * s, yb + 0.60 * s, 0.09 * s, 0.09 * s),
+        ],
+        C_RT_STATUE_L, n=8 if lod == 'high' else 6, smooth=True,
+    )
+    # Curled 2-segment ram horns + rear wool tail
+    for sv in (-1, 1):
+        _rt_box(Fl, 0.46 * s, 0.68 * s, sv * 0.17 * s, sv * 0.29 * s, yb + 0.64 * s, yb + 0.79 * s, C_RT_STATUE_D)
+        _rt_box(Fl, 0.34 * s, 0.48 * s, sv * 0.21 * s, sv * 0.32 * s, yb + 0.52 * s, yb + 0.68 * s, C_RT_STATUE_D)
+    _rt_box(Fl, -0.72 * s, -0.56 * s, -0.09 * s, 0.09 * s, yb + 0.14 * s, yb + 0.34 * s, C_RT_STATUE_M)
+
+
+def _rt_seokho(F, u, v, y_ter, face_da=0.0, sc=1.0, lod='high'):
+    """Sculpted seated Stone Tiger (Seokho) with plinth, muscular haunches, forelegs/paws, mane ruff, broad head, ears, sweeping tail."""
+    s = sc
+    Fl = _rt_local_frame(F, u, v, face_da)
+    _rt_box(Fl, -0.82 * s, 0.82 * s, -0.40 * s, 0.40 * s, y_ter - 0.18, y_ter + 0.28 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+    yb = y_ter + 0.28 * s
+    n_s = 10 if lod == 'high' else 6
+    _rt_loft_u(
+        Fl,
+        [
+            (-0.68 * s, yb + 0.24 * s, 0.18 * s, 0.24 * s),
+            (-0.36 * s, yb + 0.34 * s, 0.28 * s, 0.32 * s),
+            (0.05 * s, yb + 0.44 * s, 0.27 * s, 0.29 * s),
+            (0.42 * s, yb + 0.57 * s, 0.30 * s, 0.31 * s),
+            (0.60 * s, yb + 0.59 * s, 0.20 * s, 0.22 * s),
+        ],
+        C_RT_STATUE_M, n=n_s, smooth=True,
+    )
+    # Muscular planted forelegs + paws + crouched hind haunches
+    for sv in (-1, 1):
+        _rt_lathe(Fl, 0.46 * s, sv * 0.20 * s, [(yb, 0.135 * s), (yb + 0.45 * s, 0.11 * s)], 8 if lod == 'high' else 6, C_RT_STATUE_M, smooth=True, cap_top=False)
+        _rt_box(Fl, 0.48 * s, 0.68 * s, sv * 0.12 * s, sv * 0.28 * s, yb, yb + 0.12 * s, C_RT_STATUE_L)
+        _rt_box(Fl, -0.56 * s, -0.18 * s, sv * 0.22 * s, sv * 0.36 * s, yb, yb + 0.24 * s, C_RT_STATUE_D)
+    # Broad tiger head + muzzle + mane ruff + rounded ears
+    _rt_loft_u(
+        Fl,
+        [
+            (0.44 * s, yb + 0.78 * s, 0.21 * s, 0.23 * s),
+            (0.68 * s, yb + 0.85 * s, 0.22 * s, 0.24 * s),
+            (0.86 * s, yb + 0.79 * s, 0.15 * s, 0.16 * s),
+            (0.98 * s, yb + 0.74 * s, 0.10 * s, 0.11 * s),
+        ],
+        C_RT_STATUE_L, n=8 if lod == 'high' else 6, smooth=True,
+    )
+    for sv in (-1, 1):
+        _rt_box(Fl, 0.52 * s, 0.64 * s, sv * 0.14 * s, sv * 0.24 * s, yb + 0.95 * s, yb + 1.08 * s, C_RT_STATUE_D)
+    _rt_box(Fl, -0.74 * s, -0.22 * s, 0.18 * s, 0.33 * s, yb + 0.26 * s, yb + 0.45 * s, C_RT_STATUE_D)
+
+
+def _rt_mangjuseok(F, u, v, y_ter, sc=1.0, lod='high', seho_side=1):
+    """Octagonal Mangjuseok stone pillar with 2-tier pedestal, lotus collar, jewel finial, and multi-part sculpted Seho."""
+    s = sc
+    _rt_box(F, u - 0.54 * s, u + 0.54 * s, v - 0.54 * s, v + 0.54 * s, y_ter - 0.22, y_ter + 0.26 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+    _rt_lathe(F, u, v, [(y_ter + 0.26 * s, 0.46 * s), (y_ter + 0.42 * s, 0.42 * s), (y_ter + 0.58 * s, 0.34 * s)], 8, C_RT_STONE_M, smooth=False, cap_top=True)
+    y0 = y_ter + 0.58 * s
+    y1 = y0 + 2.48 * s
+    _rt_lathe(F, u, v, [(y0, 0.235 * s), (y1, 0.175 * s)], 8, C_RT_STATUE_L, smooth=False, cap_top=False)
+    _rt_lathe(
+        F, u, v,
+        [
+            (y1, 0.18 * s),
+            (y1 + 0.14 * s, 0.35 * s),
+            (y1 + 0.28 * s, 0.33 * s),
+            (y1 + 0.38 * s, 0.20 * s),
+            (y1 + 0.56 * s, 0.25 * s),
+            (y1 + 0.72 * s, 0.14 * s),
+        ],
+        8, C_RT_STATUE_M, smooth=True, cap_top=False,
+    )
+    _rt_cone_cap(F, u, v, y1 + 0.72 * s, y1 + 0.92 * s, 0.14 * s, 8, C_RT_STATUE_L, smooth=True)
+    # Multi-part sculpted Seho clinging visibly to shaft (body + head + curled tail)
+    y_sh = y0 + 1.28 * s
+    _rt_box(F, u - 0.10 * s, u + 0.10 * s, v + seho_side * 0.16 * s, v + seho_side * 0.32 * s, y_sh - 0.20 * s, y_sh + 0.22 * s, C_RT_STATUE_D)
+    _rt_box(F, u - 0.08 * s, u + 0.08 * s, v + seho_side * 0.20 * s, v + seho_side * 0.36 * s, y_sh + 0.22 * s, y_sh + 0.38 * s, C_RT_STATUE_L)
+    _rt_box(F, u - 0.07 * s, u + 0.07 * s, v + seho_side * 0.16 * s, v + seho_side * 0.28 * s, y_sh - 0.38 * s, y_sh - 0.20 * s, C_RT_STATUE_M)
+
+
+def _rt_jangmyeongdeung(F, u, v, y_ter, shape='octagonal', sc=1.0, lod='high'):
+    """Royal Stone Lantern (Octagonal or Queen Sindeok Square) with carved lotus tiers & UNOBSTRUCTED golden Night_Emissive core."""
+    s = sc
+    if shape == 'square':
+        _rt_box(F, u - 0.88 * s, u + 0.88 * s, v - 0.88 * s, v + 0.88 * s, y_ter - 0.24, y_ter + 0.28 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+        _rt_box(F, u - 0.66 * s, u + 0.66 * s, v - 0.66 * s, v + 0.66 * s, y_ter + 0.28 * s, y_ter + 0.62 * s, C_RT_STONE_M, topcol=C_RT_STONE_L)
+        _rt_box(F, u - 0.38 * s, u + 0.38 * s, v - 0.38 * s, v + 0.38 * s, y_ter + 0.62 * s, y_ter + 1.26 * s, C_RT_STATUE_M, top=False)
+        _rt_box(F, u - 0.78 * s, u + 0.78 * s, v - 0.78 * s, v + 0.78 * s, y_ter + 1.26 * s, y_ter + 1.54 * s, C_RT_STATUE_L, bottom=True)
+        y_c0, y_c1 = y_ter + 1.54 * s, y_ter + 2.28 * s
+        for su in (-1, 1):
+            for sv in (-1, 1):
+                _rt_box(F, u + su * 0.54 * s - 0.08 * s, u + su * 0.54 * s + 0.08 * s, v + sv * 0.54 * s - 0.08 * s, v + sv * 0.54 * s + 0.08 * s, y_c0, y_c1, C_RT_STATUE_M, top=False)
+        # Grounded stone candle base pad seating Night_Emissive core (0.00 m floating gap, 4 unobstructed faces)
+        _rt_box(F, u - 0.36 * s, u + 0.36 * s, v - 0.36 * s, v + 0.36 * s, y_c0, y_c0 + 0.10 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+        cg = 0.28 * s
+        for sg in (-1, 1):
+            _wpoly(GLOW, [F.p(u - cg, y_c0 + 0.09 * s, v + sg * cg), F.p(u + cg, y_c0 + 0.09 * s, v + sg * cg), F.p(u + cg, y_c1 - 0.06 * s, v + sg * cg), F.p(u - cg, y_c1 - 0.06 * s, v + sg * cg)], lin(C_GLOW), F.d(0, sg))
+            _wpoly(GLOW, [F.p(u + sg * cg, y_c0 + 0.09 * s, v - cg), F.p(u + sg * cg, y_c0 + 0.09 * s, v + cg), F.p(u + sg * cg, y_c1 - 0.06 * s, v + cg), F.p(u + sg * cg, y_c1 - 0.06 * s, v - cg)], lin(C_GLOW), F.d(sg, 0))
+        _rt_box(F, u - 1.00 * s, u + 1.00 * s, v - 1.00 * s, v + 1.00 * s, y_c1, y_c1 + 0.22 * s, C_RT_STATUE_L, bottom=True)
+        _rt_lathe(F, u, v, [(y_c1 + 0.22 * s, 1.34 * s), (y_c1 + 0.56 * s, 0.70 * s), (y_c1 + 0.86 * s, 0.28 * s)], 4, C_RT_STATUE_M, smooth=False, cap_top=True, rot=math.pi / 4)
+        # Upturned corner eave tips (gwi-kkot) on square roof
+        for su in (-1, 1):
+            for sv in (-1, 1):
+                _rt_box(F, u + su * 0.88 * s - 0.11 * s, u + su * 0.88 * s + 0.11 * s, v + sv * 0.88 * s - 0.11 * s, v + sv * 0.88 * s + 0.11 * s, y_c1 + 0.22 * s, y_c1 + 0.42 * s, C_RT_STATUE_L)
+        _rt_cone_cap(F, u, v, y_c1 + 0.86 * s, y_c1 + 1.28 * s, 0.22 * s, 8, C_RT_STATUE_L, smooth=True)
+    else:
+        _rt_lathe(F, u, v, [(y_ter - 0.24, 0.98 * s), (y_ter + 0.26 * s, 0.94 * s), (y_ter + 0.44 * s, 0.80 * s), (y_ter + 0.56 * s, 0.62 * s)], 8, C_RT_STONE_M, smooth=False, cap_top=True)
+        _rt_lathe(F, u, v, [(y_ter + 0.56 * s, 0.42 * s), (y_ter + 1.22 * s, 0.36 * s)], 8, C_RT_STATUE_M, smooth=False, cap_top=False)
+        _rt_lathe(F, u, v, [(y_ter + 1.22 * s, 0.42 * s), (y_ter + 1.44 * s, 0.80 * s), (y_ter + 1.58 * s, 0.80 * s)], 8, C_RT_STATUE_L, smooth=False, cap_top=True)
+        y_c0, y_c1 = y_ter + 1.58 * s, y_ter + 2.28 * s
+        for k in range(4):
+            ang = math.pi / 4 + k * math.pi / 2
+            pu = u + 0.58 * s * math.cos(ang)
+            pv = v + 0.58 * s * math.sin(ang)
+            _rt_box(F, pu - 0.08 * s, pu + 0.08 * s, pv - 0.08 * s, pv + 0.08 * s, y_c0, y_c1, C_RT_STATUE_M, top=False)
+        # Grounded octagonal stone candle base pad seating Night_Emissive core (0.00 m floating gap, 8 unobstructed faces)
+        _rt_lathe(F, u, v, [(y_c0, 0.39 * s), (y_c0 + 0.10 * s, 0.36 * s)], 8, C_RT_STONE_D, smooth=False, cap_top=True, cap_bot=False)
+        _rt_lathe(F, u, v, [(y_c0 + 0.09 * s, 0.30 * s), (y_c1 - 0.06 * s, 0.30 * s)], 8, lin(C_GLOW), smooth=True, cap_top=False, cap_bot=False, acc=GLOW)
+        _rt_lathe(
+            F, u, v,
+            [
+                (y_c1, 0.78 * s),
+                (y_c1 + 0.14 * s, 1.06 * s),
+                (y_c1 + 0.34 * s, 0.96 * s),
+                (y_c1 + 0.66 * s, 0.48 * s),
+                (y_c1 + 0.86 * s, 0.24 * s),
+            ],
+            8, C_RT_STATUE_L, smooth=False, cap_top=True, cap_bot=True,
+        )
+        _rt_cone_cap(F, u, v, y_c1 + 0.86 * s, y_c1 + 1.28 * s, 0.22 * s, 8, C_RT_STATUE_M, smooth=True)
+
+
+def _rt_muninseok(F, u, v, y_ter, face_da=0.0, sc=1.0, lod='high'):
+    """Sculpted Civil Official (Muninseok) in layered court robes, sash belt, wide sleeves, clasping Hol tablet, stepped Geumgwan."""
+    s = sc
+    Fl = _rt_local_frame(F, u, v, face_da)
+    _rt_box(Fl, -0.54 * s, 0.54 * s, -0.54 * s, 0.54 * s, y_ter - 0.22, y_ter + 0.30 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+    yb = y_ter + 0.30 * s
+    n_r = 10 if lod == 'high' else 8
+    _rt_lathe(
+        Fl, 0.0, 0.0,
+        [
+            (yb, 0.43 * s),
+            (yb + 0.65 * s, 0.39 * s),
+            (yb + 1.12 * s, 0.36 * s),
+            (yb + 1.24 * s, 0.41 * s),
+            (yb + 1.64 * s, 0.46 * s),
+            (yb + 1.88 * s, 0.36 * s),
+            (yb + 1.98 * s, 0.18 * s),
+        ],
+        n_r, C_RT_STATUE_L, smooth=True, cap_top=True,
+    )
+    # Wide court sleeves + draped sash fold + hands + tall vertical Hol tablet
+    for sv in (-1, 1):
+        _rt_box(Fl, -0.18 * s, 0.26 * s, sv * 0.33 * s, sv * 0.50 * s, yb + 0.90 * s, yb + 1.74 * s, C_RT_STATUE_M)
+    _rt_box(Fl, 0.24 * s, 0.46 * s, -0.24 * s, 0.24 * s, yb + 1.24 * s, yb + 1.48 * s, C_RT_STATUE_M)
+    _rt_box(Fl, 0.38 * s, 0.50 * s, -0.11 * s, 0.11 * s, yb + 1.18 * s, yb + 1.98 * s, C_RT_STONE_L)
+    # Sculpted neck + serene oval face + brow/beard relief
+    _rt_lathe(
+        Fl, 0.0, 0.0,
+        [(yb + 1.96 * s, 0.17 * s), (yb + 2.18 * s, 0.24 * s), (yb + 2.40 * s, 0.22 * s), (yb + 2.48 * s, 0.19 * s)],
+        n_r, C_RT_STATUE_L, smooth=True, cap_top=True,
+    )
+    _rt_box(Fl, 0.16 * s, 0.28 * s, -0.10 * s, 0.10 * s, yb + 1.94 * s, yb + 2.16 * s, C_RT_STATUE_M)
+    # Stepped Geumgwan crown hat
+    _rt_box(Fl, -0.24 * s, 0.26 * s, -0.22 * s, 0.22 * s, yb + 2.46 * s, yb + 2.66 * s, C_RT_STATUE_D)
+    _rt_box(Fl, -0.22 * s, 0.16 * s, -0.17 * s, 0.17 * s, yb + 2.66 * s, yb + 2.92 * s, C_RT_STATUE_M)
+
+
+def _rt_muinseok(F, u, v, y_ter, face_da=0.0, sc=1.0, lod='high'):
+    """Sculpted Military General (Muinseok) in lamellar armor, shoulder pauldrons, crested domed helmet, holding planted longsword."""
+    s = sc
+    Fl = _rt_local_frame(F, u, v, face_da)
+    _rt_box(Fl, -0.58 * s, 0.58 * s, -0.58 * s, 0.58 * s, y_ter - 0.22, y_ter + 0.32 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+    yb = y_ter + 0.32 * s
+    n_r = 10 if lod == 'high' else 8
+    _rt_lathe(
+        Fl, 0.0, 0.0,
+        [
+            (yb, 0.46 * s),
+            (yb + 0.72 * s, 0.43 * s),
+            (yb + 1.08 * s, 0.36 * s),
+            (yb + 1.24 * s, 0.43 * s),
+            (yb + 1.72 * s, 0.49 * s),
+            (yb + 2.00 * s, 0.38 * s),
+            (yb + 2.12 * s, 0.20 * s),
+        ],
+        n_r, C_RT_STATUE_M, smooth=True, cap_top=True,
+    )
+    for sv in (-1, 1):
+        _rt_box(Fl, -0.24 * s, 0.28 * s, sv * 0.38 * s, sv * 0.58 * s, yb + 1.56 * s, yb + 1.98 * s, C_RT_STATUE_D)
+        _rt_box(Fl, -0.10 * s, 0.34 * s, sv * 0.30 * s, sv * 0.48 * s, yb + 1.18 * s, yb + 1.58 * s, C_RT_STATUE_M)
+    _rt_box(Fl, 0.34 * s, 0.50 * s, -0.10 * s, 0.10 * s, yb, yb + 1.38 * s, C_RT_STONE_L)
+    _rt_box(Fl, 0.30 * s, 0.52 * s, -0.25 * s, 0.25 * s, yb + 1.38 * s, yb + 1.54 * s, C_RT_STATUE_D)
+    _rt_box(Fl, 0.34 * s, 0.48 * s, -0.10 * s, 0.10 * s, yb + 1.54 * s, yb + 1.82 * s, C_RT_STATUE_L)
+    _rt_lathe(
+        Fl, 0.0, 0.0,
+        [(yb + 2.10 * s, 0.19 * s), (yb + 2.34 * s, 0.26 * s), (yb + 2.54 * s, 0.24 * s)],
+        n_r, C_RT_STATUE_L, smooth=True, cap_top=False,
+    )
+    _rt_lathe(
+        Fl, 0.0, 0.0,
+        [(yb + 2.52 * s, 0.31 * s), (yb + 2.74 * s, 0.27 * s), (yb + 2.94 * s, 0.15 * s)],
+        n_r, C_RT_STATUE_D, smooth=True, cap_top=False,
+    )
+    _rt_cone_cap(Fl, 0.0, 0.0, yb + 2.94 * s, yb + 3.16 * s, 0.14 * s, n_r, C_RT_STATUE_L, smooth=True)
+    for sv in (-1, 1):
+        _rt_box(Fl, -0.22 * s, 0.08 * s, sv * 0.21 * s, sv * 0.33 * s, yb + 2.18 * s, yb + 2.56 * s, C_RT_STATUE_D)
+
+
+def _rt_seokma(F, u, v, y_ter, face_da=0.0, sc=1.0, lod='high'):
+    """Sculpted saddled Stone Horse (Seokma) with 4 legs, barrel torso, pommel/cantle saddle, stirrups, mane crest, ears, tail."""
+    s = sc
+    Fl = _rt_local_frame(F, u, v, face_da)
+    _rt_box(Fl, -0.96 * s, 0.96 * s, -0.40 * s, 0.40 * s, y_ter - 0.22, y_ter + 0.22 * s, C_RT_STONE_D, topcol=C_RT_STONE_M)
+    yb = y_ter + 0.22 * s
+    n_leg = 8 if lod == 'high' else 6
+    for fu in (-0.54 * s, 0.50 * s):
+        for fv in (-0.21 * s, 0.21 * s):
+            _rt_lathe(Fl, fu, fv, [(yb, 0.12 * s), (yb + 0.34 * s, 0.105 * s), (yb + 0.74 * s, 0.13 * s)], n_leg, C_RT_STATUE_M, smooth=True, cap_top=False)
+    n_h = 10 if lod == 'high' else 6
+    _rt_loft_u(
+        Fl,
+        [
+            (-0.76 * s, yb + 0.88 * s, 0.22 * s, 0.24 * s),
+            (-0.46 * s, yb + 0.96 * s, 0.32 * s, 0.33 * s),
+            (0.0, yb + 0.94 * s, 0.30 * s, 0.31 * s),
+            (0.46 * s, yb + 0.98 * s, 0.32 * s, 0.32 * s),
+            (0.72 * s, yb + 0.94 * s, 0.21 * s, 0.22 * s),
+        ],
+        C_RT_STATUE_L, n=n_h, smooth=True,
+    )
+    # Sculpted saddlecloth cleanly proud of horse spine loft (>= 0.05 m clearance, zero Z-fighting) + pommel/cantle + stirrups
+    _rt_box(Fl, -0.26 * s, 0.24 * s, -0.37 * s, 0.37 * s, yb + 0.70 * s, yb + 1.32 * s, C_RT_STATUE_D)
+    _rt_box(Fl, 0.10 * s, 0.24 * s, -0.24 * s, 0.24 * s, yb + 1.32 * s, yb + 1.48 * s, C_RT_STATUE_M)
+    _rt_box(Fl, -0.26 * s, -0.12 * s, -0.24 * s, 0.24 * s, yb + 1.32 * s, yb + 1.46 * s, C_RT_STATUE_M)
+    if lod == 'high':
+        for sv in (-1, 1):
+            _rt_box(Fl, -0.08 * s, 0.08 * s, sv * 0.37 * s, sv * 0.45 * s, yb + 0.46 * s, yb + 0.70 * s, C_RT_STATUE_M)
+    _rt_loft_u(
+        Fl,
+        [
+            (0.50 * s, yb + 1.06 * s, 0.22 * s, 0.20 * s),
+            (0.70 * s, yb + 1.34 * s, 0.19 * s, 0.17 * s),
+            (0.84 * s, yb + 1.56 * s, 0.16 * s, 0.15 * s),
+            (1.06 * s, yb + 1.46 * s, 0.14 * s, 0.14 * s),
+            (1.24 * s, yb + 1.34 * s, 0.095 * s, 0.10 * s),
+        ],
+        C_RT_STATUE_L, n=8 if lod == 'high' else 6, smooth=True,
+    )
+    for sv in (-1, 1):
+        _rt_box(Fl, 0.74 * s, 0.86 * s, sv * 0.08 * s, sv * 0.18 * s, yb + 1.66 * s, yb + 1.82 * s, C_RT_STATUE_D)
+    _rt_box(Fl, -0.92 * s, -0.70 * s, -0.10 * s, 0.10 * s, yb + 0.32 * s, yb + 0.94 * s, C_RT_STATUE_D)
+
+
+def _rt_bongbun_assembly(F, mu, mv, R, Hm, y_base, byeongpung, nangan, lod, twin_skip_fn=None):
+    """Smooth royal grass Bongbun + optional 12-sided carved Byeongpungseok + 12-sided Nanganseok with lotus-bud seokju & rails."""
+    nseg = 26 if lod == 'medium' else 36
+    nring = 8 if lod == 'medium' else 11
+    c_top = lin(C_RT_TURF_TOP)
+    c_mid = lin(C_RT_TURF_MID)
+    c_low = lin(C_RT_TURF_LOW)
+    y_m0 = y_base + (1.16 if byeongpung else 0.28)
+
+    rings = []
+    for k in range(nring):
+        phi = (math.pi * 0.5) * k / nring
+        rk = R * math.cos(phi)
+        yk = y_m0 + Hm * math.sin(phi)
+        rings.append([F.p(mu + rk * math.cos(2 * math.pi * j / nseg), yk, mv + rk * math.sin(2 * math.pi * j / nseg)) for j in range(nseg)])
+    apex = F.p(mu, y_m0 + Hm, mv)
+    for k in range(nring):
+        t_h = (k + 0.5) / nring
+        if t_h < 0.5:
+            f_c = t_h * 2.0
+            col_k = tuple(c_low[i] * (1 - f_c) + c_mid[i] * f_c for i in range(3)) + (1.0,)
+        else:
+            f_c = (t_h - 0.5) * 2.0
+            col_k = tuple(c_mid[i] * (1 - f_c) + c_top[i] * f_c for i in range(3)) + (1.0,)
+        for j in range(nseg):
+            jn = (j + 1) % nseg
+            ang = 2 * math.pi * (j + 0.5) / nseg
+            nm = F.d(math.cos(ang), math.sin(ang))
+            if k < nring - 1:
+                _wpoly(ATL, [rings[k][j], rings[k][jn], rings[k + 1][jn], rings[k + 1][j]], col_k, (nm[0], 0.55, nm[2]), smooth=True)
+            else:
+                _wpoly(ATL, [rings[k][j], rings[k][jn], apex], col_k, (nm[0] * 0.3, 1.0, nm[2] * 0.3), smooth=True)
+
+    n_bp = 12
+    if byeongpung:
+        rb = R + 0.14
+        for j in range(n_bp):
+            a0 = 2 * math.pi * j / n_bp + math.pi / n_bp
+            a1 = 2 * math.pi * (j + 1) / n_bp + math.pi / n_bp
+            am = 0.5 * (a0 + a1)
+            nm = F.d(math.cos(am), math.sin(am))
+            for r_out, y_lo, y_hi, col_p, reg_p in (
+                (rb + 0.22, y_base - 0.25, y_base + 0.28, C_RT_STONE_D, 'ashlar'),
+                (rb + 0.04, y_base + 0.28, y_base + 0.96, C_RT_STATUE_L, 'ashlar'),
+                (rb + 0.28, y_base + 0.96, y_base + 1.22, C_RT_STONE_L, 'ashlar'),
+            ):
+                p0 = (mu + r_out * math.cos(a0), mv + r_out * math.sin(a0))
+                p1 = (mu + r_out * math.cos(a1), mv + r_out * math.sin(a1))
+                ATL.poly([F.p(p0[0], y_lo, p0[1]), F.p(p1[0], y_lo, p1[1]), F.p(p1[0], y_hi, p1[1]), F.p(p0[0], y_hi, p0[1])], col_p, quad_uv(reg_p, 0, 1.0), nm)
+            po0, po1 = (mu + (rb + 0.28) * math.cos(a0), mv + (rb + 0.28) * math.sin(a0)), (mu + (rb + 0.28) * math.cos(a1), mv + (rb + 0.28) * math.sin(a1))
+            pi0, pi1 = (mu + (R - 0.05) * math.cos(a0), mv + (R - 0.05) * math.sin(a0)), (mu + (R - 0.05) * math.cos(a1), mv + (R - 0.05) * math.sin(a1))
+            _wpoly(ATL, [F.p(po0[0], y_base + 1.22, po0[1]), F.p(po1[0], y_base + 1.22, po1[1]), F.p(pi1[0], y_base + 1.22, pi1[1]), F.p(pi0[0], y_base + 1.22, pi0[1])], C_RT_STONE_L, (0, 1, 0))
+            pb0, pb1 = (mu + (rb + 0.04) * math.cos(a0), mv + (rb + 0.04) * math.sin(a0)), (mu + (rb + 0.04) * math.cos(a1), mv + (rb + 0.04) * math.sin(a1))
+            _wpoly(ATL, [F.p(pb0[0], y_base + 0.96, pb0[1]), F.p(pb1[0], y_base + 0.96, pb1[1]), F.p(po1[0], y_base + 0.96, po1[1]), F.p(po0[0], y_base + 0.96, po0[1])], C_RT_STONE_D, (0, -1, 0))
+            pl0, pl1 = (mu + (rb + 0.22) * math.cos(a0), mv + (rb + 0.22) * math.sin(a0)), (mu + (rb + 0.22) * math.cos(a1), mv + (rb + 0.22) * math.sin(a1))
+            _wpoly(ATL, [F.p(pl0[0], y_base + 0.28, pl0[1]), F.p(pl1[0], y_base + 0.28, pl1[1]), F.p(pb1[0], y_base + 0.28, pb1[1]), F.p(pb0[0], y_base + 0.28, pb0[1])], C_RT_STONE_M, (0, 1, 0))
+            # Corner pilaster (useok) seated solidly into panels, lower ledge, and upper cornice (zero air gap)
+            pu_c, pv_c = mu + (rb + 0.14) * math.cos(a0), mv + (rb + 0.14) * math.sin(a0)
+            Fp = _rt_local_frame(F, pu_c, pv_c, a0)
+            _rt_box(Fp, -0.12, 0.10, -0.16, 0.16, y_base + 0.28, y_base + 0.96, C_RT_STONE_L, top=False)
+            # Carved zodiac relief boss seated directly into flat dodecagon panel midpoint apothem
+            if lod == 'high':
+                r_mid = (rb + 0.04) * math.cos(math.pi / n_bp)
+                pm_u, pm_v = mu + r_mid * math.cos(am), mv + r_mid * math.sin(am)
+                Fm = _rt_local_frame(F, pm_u, pm_v, am)
+                _rt_box(Fm, -0.04, 0.08, -0.22, 0.22, y_base + 0.42, y_base + 0.82, C_RT_STATUE_M)
+    else:
+        rb = R + 0.10
+        for j in range(n_bp):
+            a0 = 2 * math.pi * j / n_bp + math.pi / n_bp
+            a1 = 2 * math.pi * (j + 1) / n_bp + math.pi / n_bp
+            am = 0.5 * (a0 + a1)
+            p0, p1 = (mu + rb * math.cos(a0), mv + rb * math.sin(a0)), (mu + rb * math.cos(a1), mv + rb * math.sin(a1))
+            ATL.poly([F.p(p0[0], y_base - 0.22, p0[1]), F.p(p1[0], y_base - 0.22, p1[1]), F.p(p1[0], y_base + 0.34, p1[1]), F.p(p0[0], y_base + 0.34, p0[1])], C_RT_STONE_M, quad_uv('ashlar', 0, 1.0), F.d(math.cos(am), math.sin(am)))
+            pi0, pi1 = (mu + (R - 0.18) * math.cos(a0), mv + (R - 0.18) * math.sin(a0)), (mu + (R - 0.18) * math.cos(a1), mv + (R - 0.18) * math.sin(a1))
+            _wpoly(ATL, [F.p(p0[0], y_base + 0.34, p0[1]), F.p(p1[0], y_base + 0.34, p1[1]), F.p(pi1[0], y_base + 0.34, pi1[1]), F.p(pi0[0], y_base + 0.34, pi0[1])], C_RT_STONE_L, (0, 1, 0))
+
+    if nangan:
+        rn = R + 1.85
+        pts_n = [(mu + rn * math.cos(2 * math.pi * j / 12 + math.pi / 12), mv + rn * math.sin(2 * math.pi * j / 12 + math.pi / 12)) for j in range(12)]
+        keep_v = [not (twin_skip_fn and twin_skip_fn(p[0], p[1])) for p in pts_n]
+        n_post = 8 if lod == 'high' else 6
+        for j in range(12):
+            if not keep_v[j]:
+                continue
+            pu, pv = pts_n[j]
+            _rt_box(F, pu - 0.19, pu + 0.19, pv - 0.19, pv + 0.19, y_base - 0.22, y_base + 0.26, C_RT_STONE_D, topcol=C_RT_STONE_M)
+            _rt_lathe(F, pu, pv, [(y_base + 0.26, 0.16), (y_base + 1.04, 0.145), (y_base + 1.18, 0.20), (y_base + 1.28, 0.14)], n_post, C_RT_STONE_L, smooth=False, cap_top=False)
+            _rt_cone_cap(F, pu, pv, y_base + 1.28, y_base + 1.48, 0.14, n_post, C_RT_STATUE_L, smooth=True)
+        for j in range(12):
+            jn = (j + 1) % 12
+            if not (keep_v[j] and keep_v[jn]):
+                continue
+            p0, p1 = pts_n[j], pts_n[jn]
+            dx, dv_ = p1[0] - p0[0], p1[1] - p0[1]
+            L = math.hypot(dx, dv_)
+            if L < 0.6:
+                continue
+            ang_s = math.atan2(dv_, dx)
+            Fs = _rt_local_frame(F, 0.5 * (p0[0] + p1[0]), 0.5 * (p0[1] + p1[1]), ang_s)
+            hl = L * 0.5 - 0.19
+            if hl > 0.12:
+                _rt_box(Fs, -hl, hl, -0.14, 0.14, y_base - 0.20, y_base + 0.18, C_RT_STONE_M, 'ashlar', tile=2.0, topcol=C_RT_STONE_L, sides=(1, 1, 0, 0))
+                _rt_box(Fs, -hl, hl, -0.075, 0.075, y_base + 0.80, y_base + 0.96, C_RT_STONE_L, bottom=True, sides=(1, 1, 0, 0))
+                _rt_lathe(Fs, 0.0, 0.0, [(y_base + 0.18, 0.12), (y_base + 0.48, 0.10), (y_base + 0.80, 0.13)], n_post, C_RT_STATUE_M, smooth=False, cap_top=False)
+
+
+def _rt_gokjang(F, arc_pts, dem_at, y_base_fn):
+    """Curved stone-and-lime Gokjang protective wall with Palace_Giwa tile coping embracing mound rear."""
+    n = len(arc_pts)
+    if n < 3:
+        return 0.0
+    norms = []
+    for i in range(n):
+        pa = arc_pts[max(0, i - 1)]
+        pb = arc_pts[min(n - 1, i + 1)]
+        dx, dz = pb[0] - pa[0], pb[1] - pa[1]
+        L = math.hypot(dx, dz) or 1.0
+        nu, nv = -dz / L, dx / L
+        if nu * arc_pts[i][0] + nv * arc_pts[i][1] < 0:
+            nu, nv = -nu, -nv
+        norms.append((nu, nv))
+
+    H_stone = 0.78
+    H_wall = 1.92
+    t_st = 0.38
+    t_wl = 0.30
+    t_rf = 0.62
+    H_rf = 0.42
+    top_y = -1e9
+
+    for i in range(n - 1):
+        u0, v0 = arc_pts[i]
+        u1, v1 = arc_pts[i + 1]
+        nu0, nv0 = norms[i]
+        nu1, nv1 = norms[i + 1]
+        seg_L = math.hypot(u1 - u0, v1 - v0)
+        if seg_L < 0.15:
+            continue
+        yb0 = y_base_fn(u0, v0)
+        yb1 = y_base_fn(u1, v1)
+        ys0 = _rt_clamp_y(min(yb0 - 0.60, dem_at(u0, v0) - 1.25))
+        ys1 = _rt_clamp_y(min(yb1 - 0.60, dem_at(u1, v1) - 1.25))
+        top_y = max(top_y, yb0 + H_wall + H_rf + 0.25, yb1 + H_wall + H_rf + 0.25)
+
+        for sg in (1, -1):
+            n_out = F.d(sg * (nu0 + nu1) * 0.5, sg * (nv0 + nv1) * 0.5)
+            ATL.poly(
+                [
+                    F.p(u0 + sg * t_st * nu0, ys0, v0 + sg * t_st * nv0),
+                    F.p(u1 + sg * t_st * nu1, ys1, v1 + sg * t_st * nv1),
+                    F.p(u1 + sg * t_st * nu1, yb1 + H_stone, v1 + sg * t_st * nv1),
+                    F.p(u0 + sg * t_st * nu0, yb0 + H_stone, v0 + sg * t_st * nv0),
+                ],
+                C_RT_STONE_M, quad_uv('ashlar', 0, seg_L / 3.0), n_out,
+            )
+            _wpoly(
+                ATL,
+                [
+                    F.p(u0 + sg * t_st * nu0, yb0 + H_stone, v0 + sg * t_st * nv0),
+                    F.p(u1 + sg * t_st * nu1, yb1 + H_stone, v1 + sg * t_st * nv1),
+                    F.p(u1 + sg * t_wl * nu1, yb1 + H_stone, v1 + sg * t_wl * nv1),
+                    F.p(u0 + sg * t_wl * nu0, yb0 + H_stone, v0 + sg * t_wl * nv0),
+                ],
+                C_RT_STONE_L, (0, 1, 0),
+            )
+            ATL.poly(
+                [
+                    F.p(u0 + sg * t_wl * nu0, yb0 + H_stone, v0 + sg * t_wl * nv0),
+                    F.p(u1 + sg * t_wl * nu1, yb1 + H_stone, v1 + sg * t_wl * nv1),
+                    F.p(u1 + sg * t_wl * nu1, yb1 + H_wall, v1 + sg * t_wl * nv1),
+                    F.p(u0 + sg * t_wl * nu0, yb0 + H_wall, v0 + sg * t_wl * nv0),
+                ],
+                C_RT_GOK_LIME, quad_uv('plaster', 0, seg_L / 3.0), n_out,
+            )
+            _wpoly(
+                ATL,
+                [
+                    F.p(u0 + sg * t_wl * nu0, yb0 + H_wall, v0 + sg * t_wl * nv0),
+                    F.p(u1 + sg * t_wl * nu1, yb1 + H_wall, v1 + sg * t_wl * nv1),
+                    F.p(u1 + sg * t_rf * nu1, yb1 + H_wall - 0.10, v1 + sg * t_rf * nv1),
+                    F.p(u0 + sg * t_rf * nu0, yb0 + H_wall - 0.10, v0 + sg * t_rf * nv0),
+                ],
+                0x5a5e62, (0, -1, 0),
+            )
+            ATL.poly(
+                [
+                    F.p(u0 + sg * t_rf * nu0, yb0 + H_wall - 0.10, v0 + sg * t_rf * nv0),
+                    F.p(u1 + sg * t_rf * nu1, yb1 + H_wall - 0.10, v1 + sg * t_rf * nv1),
+                    F.p(u1 + sg * t_rf * nu1, yb1 + H_wall + 0.06, v1 + sg * t_rf * nv1),
+                    F.p(u0 + sg * t_rf * nu0, yb0 + H_wall + 0.06, v0 + sg * t_rf * nv0),
+                ],
+                C_WHITE,
+                [uvr('tileend', 0, 0), uvr('tileend', seg_L / 3.5, 0), uvr('tileend', seg_L / 3.5, 1), uvr('tileend', 0, 1)],
+                n_out,
+            )
+            GIWA.poly(
+                [
+                    F.p(u0 + sg * t_rf * nu0, yb0 + H_wall + 0.06, v0 + sg * t_rf * nv0),
+                    F.p(u1 + sg * t_rf * nu1, yb1 + H_wall + 0.06, v1 + sg * t_rf * nv1),
+                    F.p(u1 + sg * 0.12 * nu1, yb1 + H_wall + H_rf, v1 + sg * 0.12 * nv1),
+                    F.p(u0 + sg * 0.12 * nu0, yb0 + H_wall + H_rf, v0 + sg * 0.12 * nv0),
+                ],
+                lin(C_GIWA),
+                [(0, 0), (seg_L / 1.3, 0), (seg_L / 1.3, 0.7), (0, 0.7)],
+                (n_out[0] * 0.45, 1.0, n_out[2] * 0.45),
+            )
+            _wpoly(
+                ATL,
+                [
+                    F.p(u0 + sg * 0.12 * nu0, yb0 + H_wall + H_rf, v0 + sg * 0.12 * nv0),
+                    F.p(u1 + sg * 0.12 * nu1, yb1 + H_wall + H_rf, v1 + sg * 0.12 * nv1),
+                    F.p(u1, yb1 + H_wall + H_rf + 0.22, v1),
+                    F.p(u0, yb0 + H_wall + H_rf + 0.22, v0),
+                ],
+                C_RIDGE_W,
+                (n_out[0] * 0.6, 0.8, n_out[2] * 0.6),
+            )
+
+    for idx_e, sg_t in ((0, -1), (n - 1, 1)):
+        ue, ve = arc_pts[idx_e]
+        ne_u, ne_v = norms[idx_e]
+        pa = arc_pts[0 if idx_e == 0 else n - 2]
+        pb = arc_pts[1 if idx_e == 0 else n - 1]
+        tu, tv = pb[0] - pa[0], pb[1] - pa[1]
+        L_t = math.hypot(tu, tv) or 1.0
+        hint_e = F.d(sg_t * tu / L_t, sg_t * tv / L_t)
+        yb = y_base_fn(ue, ve)
+        ys = _rt_clamp_y(min(yb - 0.60, dem_at(ue, ve) - 1.25))
+        ATL.poly(
+            [
+                F.p(ue - t_st * ne_u, ys, ve - t_st * ne_v),
+                F.p(ue + t_st * ne_u, ys, ve + t_st * ne_v),
+                F.p(ue + t_st * ne_u, yb + H_stone, ve + t_st * ne_v),
+                F.p(ue - t_st * ne_u, yb + H_stone, ve - t_st * ne_v),
+            ],
+            C_RT_STONE_M, quad_uv('ashlar', 0, 0.4), hint_e,
+        )
+        ATL.poly(
+            [
+                F.p(ue - t_wl * ne_u, yb + H_stone, ve - t_wl * ne_v),
+                F.p(ue + t_wl * ne_u, yb + H_stone, ve + t_wl * ne_v),
+                F.p(ue + t_wl * ne_u, yb + H_wall, ve + t_wl * ne_v),
+                F.p(ue - t_wl * ne_u, yb + H_wall, ve - t_wl * ne_v),
+            ],
+            C_RT_GOK_LIME, quad_uv('plaster', 0, 0.4), hint_e,
+        )
+        _wpoly(
+            ATL,
+            [
+                F.p(ue - t_rf * ne_u, yb + H_wall + 0.06, ve - t_rf * ne_v),
+                F.p(ue + t_rf * ne_u, yb + H_wall + 0.06, ve + t_rf * ne_v),
+                F.p(ue, yb + H_wall + H_rf + 0.22, ve),
+            ],
+            C_RIDGE_W, hint_e,
+        )
+    return top_y
+
+
+def _rt_terrace_deck(F, u0, u1, v0, v1, y_top, dem_at, front_drop_to=None, rear_open=False, stair_gap=0.0):
+    """Granite-retained royal tomb terrace tier with turf deck, beveled coping, and guaranteed-below-top DEM skirts."""
+    nu = max(3, int(round((u1 - u0) / 5.0)))
+    nv = max(4, int(round((v1 - v0) / 5.5)))
+    cb = 0.44
+
+    u_t0 = u0 + cb
+    v_t0, v_t1 = v0 + cb, v1 - cb
+    for i in range(nu):
+        ua = u_t0 + (u1 - u_t0) * i / nu
+        ub = u_t0 + (u1 - u_t0) * (i + 1) / nu
+        for j in range(nv):
+            va = v_t0 + (v_t1 - v_t0) * j / nv
+            vb = v_t0 + (v_t1 - v_t0) * (j + 1) / nv
+            _wpoly(ATL, [F.p(ua, y_top, va), F.p(ub, y_top, va), F.p(ub, y_top, vb), F.p(ua, y_top, vb)], C_RT_TER_TURF, (0, 1, 0))
+
+    # Explicit front corner coping blocks [u0..u_t0] x [v0..v_t0] and [v_t1..v1] -> zero T-junction overlap!
+    for sv, va_c, vb_c in ((-1, v0, v_t0), (1, v_t1, v1)):
+        ya_sk = _rt_clamp_y(min(y_top - 0.50, front_drop_to if front_drop_to is not None else y_top - 1.5, dem_at(u0, va_c) - 1.25))
+        yb_sk = _rt_clamp_y(min(y_top - 0.50, front_drop_to if front_drop_to is not None else y_top - 1.5, dem_at(u0, vb_c) - 1.25))
+        _wpoly(ATL, [F.p(u0, y_top + 0.12, va_c), F.p(u_t0, y_top + 0.12, va_c), F.p(u_t0, y_top + 0.12, vb_c), F.p(u0, y_top + 0.12, vb_c)], C_RT_STONE_L, (0, 1, 0))
+        ATL.poly([F.p(u0, ya_sk, va_c), F.p(u0, yb_sk, vb_c), F.p(u0, y_top + 0.12, vb_c), F.p(u0, y_top + 0.12, va_c)], C_RT_STONE_M, quad_uv('ashlar', 0, (vb_c - va_c) / 3.6), F.d(-1, 0))
+        vv_o = v0 if sv < 0 else v1
+        y_sk_s = _rt_clamp_y(min(y_top - 0.50, dem_at(u0, vv_o) - 1.35))
+        y_sk_e = _rt_clamp_y(min(y_top - 0.50, dem_at(u_t0, vv_o) - 1.35))
+        ATL.poly([F.p(u0, y_sk_s, vv_o), F.p(u_t0, y_sk_e, vv_o), F.p(u_t0, y_top + 0.12, vv_o), F.p(u0, y_top + 0.12, vv_o)], C_RT_STONE_M, quad_uv('ashlar', 0, cb / 3.6), F.d(0, sv))
+
+    spans_v = [(v_t0, -stair_gap), (stair_gap, v_t1)] if stair_gap > 0.1 else [(v_t0, v_t1)]
+    for va, vb in spans_v:
+        if vb - va < 0.25:
+            continue
+        n_seg = max(2, int(round((vb - va) / 4.5)))
+        for k in range(n_seg):
+            sa = va + (vb - va) * k / n_seg
+            sb = va + (vb - va) * (k + 1) / n_seg
+            ya_sk = _rt_clamp_y(min(y_top - 0.50, front_drop_to if front_drop_to is not None else y_top - 1.5, dem_at(u0, sa) - 1.25))
+            yb_sk = _rt_clamp_y(min(y_top - 0.50, front_drop_to if front_drop_to is not None else y_top - 1.5, dem_at(u0, sb) - 1.25))
+            _wpoly(ATL, [F.p(u0, y_top + 0.12, sa), F.p(u_t0, y_top + 0.12, sa), F.p(u_t0, y_top + 0.12, sb), F.p(u0, y_top + 0.12, sb)], C_RT_STONE_L, (0, 1, 0))
+            _wpoly(ATL, [F.p(u_t0, y_top, sa), F.p(u_t0, y_top, sb), F.p(u_t0, y_top + 0.12, sb), F.p(u_t0, y_top + 0.12, sa)], C_RT_STONE_M, F.d(1, 0))
+            ATL.poly([F.p(u0, ya_sk, sa), F.p(u0, yb_sk, sb), F.p(u0, y_top + 0.12, sb), F.p(u0, y_top + 0.12, sa)], C_RT_STONE_M, quad_uv('ashlar', 0, (sb - sa) / 3.6), F.d(-1, 0))
+    if stair_gap > 0.1:
+        # Raised 6 cm dressed stone threshold sill (>= 1.5 quant steps even on 648 m parks -> zero area & zero Z-fighting!)
+        y_th = y_top + 0.06
+        y_th_sk = _rt_clamp_y(min(y_top - 0.50, front_drop_to if front_drop_to is not None else y_top - 1.5, dem_at(u0, 0.0) - 1.25))
+        _wpoly(ATL, [F.p(u0, y_th, -stair_gap), F.p(u_t0, y_th, -stair_gap), F.p(u_t0, y_th, stair_gap), F.p(u0, y_th, stair_gap)], C_RT_STONE_L, (0, 1, 0))
+        _wpoly(ATL, [F.p(u_t0, y_top, -stair_gap), F.p(u_t0, y_top, stair_gap), F.p(u_t0, y_th, stair_gap), F.p(u_t0, y_th, -stair_gap)], C_RT_STONE_M, F.d(1, 0))
+        ATL.poly([F.p(u0, y_th_sk, -stair_gap), F.p(u0, y_th_sk, stair_gap), F.p(u0, y_th, stair_gap), F.p(u0, y_th, -stair_gap)], C_RT_STONE_M, quad_uv('ashlar', 0, (2 * stair_gap) / 3.6), F.d(-1, 0))
+
+    for sv, vv, v_in in ((-1, v0, v_t0), (1, v1, v_t1)):
+        n_seg = max(2, int(round((u1 - u_t0) / 4.5)))
+        for k in range(n_seg):
+            ua = u_t0 + (u1 - u_t0) * k / n_seg
+            ub = u_t0 + (u1 - u_t0) * (k + 1) / n_seg
+            ya_sk = _rt_clamp_y(min(y_top - 0.50, dem_at(ua, vv) - 1.35))
+            yb_sk = _rt_clamp_y(min(y_top - 0.50, dem_at(ub, vv) - 1.35))
+            v_lo, v_hi = (vv, v_in) if vv < v_in else (v_in, vv)
+            _wpoly(ATL, [F.p(ua, y_top + 0.12, v_lo), F.p(ub, y_top + 0.12, v_lo), F.p(ub, y_top + 0.12, v_hi), F.p(ua, y_top + 0.12, v_hi)], C_RT_STONE_L, (0, 1, 0))
+            _wpoly(ATL, [F.p(ua, y_top, v_in), F.p(ub, y_top, v_in), F.p(ub, y_top + 0.12, v_in), F.p(ua, y_top + 0.12, v_in)], C_RT_STONE_M, F.d(0, -sv))
+            ATL.poly([F.p(ua, ya_sk, vv), F.p(ub, yb_sk, vv), F.p(ub, y_top + 0.12, vv), F.p(ua, y_top + 0.12, vv)], C_RT_STONE_M, quad_uv('ashlar', 0, (ub - ua) / 3.6), F.d(0, sv))
+
+    if not rear_open:
+        n_seg = max(2, int(round((v1 - v0) / 5.0)))
+        for k in range(n_seg):
+            sa = v0 + (v1 - v0) * k / n_seg
+            sb = v0 + (v1 - v0) * (k + 1) / n_seg
+            ya_sk = _rt_clamp_y(min(y_top - 0.50, dem_at(u1, sa) - 1.25))
+            yb_sk = _rt_clamp_y(min(y_top - 0.50, dem_at(u1, sb) - 1.25))
+            ATL.poly([F.p(u1, ya_sk, sa), F.p(u1, yb_sk, sb), F.p(u1, y_top + 0.12, sb), F.p(u1, y_top + 0.12, sa)], C_RT_STONE_D, quad_uv('ashlar', 0, (sb - sa) / 3.6), F.d(1, 0))
+
+
+def royal_neungchim(f, lod='high'):
+    """Complete UNESCO Joseon Royal Tomb Neungchim Sanctuary: 3-tier terraces, Gokjang, Bongbun (single/twin/tandem),
+    Byeongpungseok, Nanganseok, Hon-yuseok/Goseok, Seokyang, Seokho, Mangjuseok/Seho, Jangmyeongdeung (oct/sq + Night_Emissive),
+    Muninseok, Muinseok, and Seokma."""
+    F = Frame(f['x'], f['z'], f['a'])
+    R = float(f.get('r', 8.5))
+    Hm = float(f.get('h', 4.0))
+    kind = f.get('kind', 'single')
+    byeongpung = bool(f.get('byeongpung', True))
+    nangan = bool(f.get('nangan', True))
+    extra_statues = bool(f.get('extraStatues', False))
+    lantern_shape = f.get('lantern', 'octagonal')
+    steep = bool(f.get('steep', False))
+    sc = float(f.get('scale', 1.0))
+    sep = float(f.get('sep', 8.6))
+    tandem_gap = float(f.get('tandemGap', 20.0))
+
+    g_ctr = float(f.get('g', 0.0))
+    dem_at = _rt_dem_sampler(f.get('demGrid'), g_ctr)
+
+    if kind == 'twin':
+        W_ter = sep + R + 7.2
+        u_sang_front = -(R + 5.0)
+        u_sang_back = R + 5.6
+    elif kind == 'tandem':
+        W_ter = R + 7.5
+        u_sang_front = -(R + 4.9)
+        u_sang_back = tandem_gap + R + 6.0
+    else:
+        W_ter = R + 7.5
+        u_sang_front = -(R + 4.9)
+        u_sang_back = R + 5.6
+
+    u_jung_front = u_sang_front - (8.8 if extra_statues else 7.6)
+    u_ha_front = u_jung_front - (9.2 if extra_statues else 8.0)
+    W_jung = W_ter - 1.2
+    W_ha = W_ter - 2.0
+
+    # Precompute statue corridor coordinates so bottom-up DEM anchoring guarantees ZERO underground burial!
+    v_stat = min(W_jung - 3.6, 5.4 if kind == 'twin' else 4.5)
+    v_horse = v_stat + 2.25
+    mun_us = [u_jung_front + 2.6, u_jung_front + 5.6] if extra_statues else [0.5 * (u_sang_front + u_jung_front) - 0.6]
+    v_mstat = min(W_ha - 3.5, 5.6 if kind == 'twin' else 4.7)
+    v_mhorse = v_mstat + 2.25
+    mui_us = [u_ha_front + 2.6, u_ha_front + 5.8] if extra_statues else [0.5 * (u_jung_front + u_ha_front) - 0.4]
+
+    dem_ha_max = max(
+        dem_at(u, v)
+        for u in [u_ha_front + 1.5, *mui_us, u_jung_front - 1.0]
+        for v in (-v_mhorse, -v_mstat, 0.0, v_mstat, v_mhorse)
+    )
+    dem_jung_max = max(
+        dem_at(u, v)
+        for u in [u_jung_front + 1.5, *mun_us, u_sang_front - 2.2, u_sang_front - 3.5]
+        for v in (-v_horse, -v_stat, 0.0, v_stat, v_horse)
+    )
+    drop_sj = 1.45 if steep else 0.70
+    drop_jh = 1.55 if steep else 0.65
+    y_ha = dem_ha_max + 0.22
+    y_jung = max(y_ha + drop_jh, dem_jung_max + 0.22)
+    y_sang = max(y_jung + drop_sj, dem_at(0.0, 0.0) + 0.28)
+    y_ap = min(y_ha - 1.05, dem_at(u_ha_front - 3.2, 0.0))
+
+    if kind == 'tandem':
+        dem_hi_max = max(
+            dem_at(tandem_gap + du, dv)
+            for du in (-3.6, 0.0, 1.5)
+            for dv in (-(R + 3.2), 0.0, R + 3.2)
+        )
+        y_sang_hi = max(y_sang + 1.45, dem_hi_max + 0.36)
+    else:
+        y_sang_hi = y_sang
+
+    # 1. Three-Tier Granite Retaining Terraces (Sanggye / Junggye / Hagye) + Central Stairs (stair_gap > somaetdol outer edge!)
+    u_mid_t = max(R + 4.65, tandem_gap * 0.486) if kind == 'tandem' else 0.0
+    if kind == 'tandem':
+        # u_mid_t >= R + 4.65 (12.15 m for R=7.5, tandemGap=25.0) -> stair bottom at 10.30 m gives 0.76 m clear of lower Nanganseok (9.54 m)!
+        _rt_terrace_deck(F, u_mid_t, u_sang_back, -W_ter, W_ter, y_sang_hi, dem_at, front_drop_to=y_sang - 0.5, rear_open=False, stair_gap=1.98)
+        _rt_stair_u(F, 0.0, 2.8, u_mid_t, u_mid_t - 1.85, y_sang_hi, y_sang, y_sang - 0.6, 5, somaet=True)
+        _rt_terrace_deck(F, u_sang_front, u_mid_t, -W_ter, W_ter, y_sang, dem_at, front_drop_to=y_jung - 0.5, rear_open=True, stair_gap=1.98)
+    else:
+        _rt_terrace_deck(F, u_sang_front, u_sang_back, -W_ter, W_ter, y_sang, dem_at, front_drop_to=y_jung - 0.5, rear_open=False, stair_gap=1.98)
+
+    n_st_sj = max(3, min(6, int(round((y_sang - y_jung) / 0.28))))
+    _rt_stair_u(F, 0.0, 2.8, u_sang_front, u_sang_front - n_st_sj * 0.38, y_sang, y_jung, y_jung - 0.6, n_st_sj, somaet=True)
+
+    _rt_terrace_deck(F, u_jung_front, u_sang_front, -W_jung, W_jung, y_jung, dem_at, front_drop_to=y_ha - 0.5, rear_open=True, stair_gap=1.98)
+    n_st_jh = max(3, min(6, int(round((y_jung - y_ha) / 0.28))))
+    _rt_stair_u(F, 0.0, 2.8, u_jung_front, u_jung_front - n_st_jh * 0.38, y_jung, y_ha, y_ha - 0.6, n_st_jh, somaet=True)
+
+    _rt_terrace_deck(F, u_ha_front, u_jung_front, -W_ha, W_ha, y_ha, dem_at, front_drop_to=y_ap - 1.2, rear_open=True, stair_gap=2.18)
+    n_st_ha = max(4, min(8, int(round(max(1.2, y_ha - y_ap) / 0.28))))
+    _rt_stair_u(F, 0.0, 3.2, u_ha_front, u_ha_front - n_st_ha * 0.38, y_ha, y_ap, y_ap - 1.4, n_st_ha, somaet=True)
+
+    # 2. Curved Stone-and-Lime Gokjang Wall with Palace_Giwa Tile Coping (clean >= 0.15 m clearance outside Seokho/Seokyang!)
+    r_gok = (R + 0.4 if kind == 'tandem' else R) + 4.35
+    n_arc = 26 if lod == 'high' else 18
+    if kind == 'twin':
+        arc_pts = []
+        for i in range(n_arc // 2 + 1):
+            ang = -math.pi * 0.60 + (math.pi * 0.60) * i / (n_arc // 2)
+            arc_pts.append((r_gok * math.cos(ang), -sep + r_gok * math.sin(ang)))
+        for k in range(1, 6):
+            arc_pts.append((r_gok, -sep + (2 * sep) * k / 6.0))
+        for i in range(n_arc // 2 + 1):
+            ang = (math.pi * 0.60) * i / (n_arc // 2)
+            arc_pts.append((r_gok * math.cos(ang), sep + r_gok * math.sin(ang)))
+        y_gok_fn = lambda u, v: y_sang
+    elif kind == 'tandem':
+        arc_pts = []
+        for k in range(5):
+            arc_pts.append((-2.2 + (tandem_gap + 2.2) * k / 5.0, -r_gok))
+        for i in range(n_arc + 1):
+            ang = -math.pi * 0.5 + math.pi * i / n_arc
+            arc_pts.append((tandem_gap + r_gok * math.cos(ang), r_gok * math.sin(ang)))
+        for k in range(1, 6):
+            arc_pts.append((tandem_gap - (tandem_gap + 2.2) * k / 5.0, r_gok))
+        def y_gok_fn(u, v):
+            if u <= u_mid_t - 1.5:
+                return y_sang
+            if u >= u_mid_t + 1.5:
+                return y_sang_hi
+            t = (u - (u_mid_t - 1.5)) / 3.0
+            return y_sang * (1 - t) + y_sang_hi * t
+    else:
+        arc_pts = []
+        for i in range(n_arc + 1):
+            ang = -math.pi * 0.60 + (math.pi * 1.20) * i / n_arc
+            arc_pts.append((r_gok * math.cos(ang), r_gok * math.sin(ang)))
+        y_gok_fn = lambda u, v: y_sang
+
+    top = _rt_gokjang(F, arc_pts, dem_at, y_gok_fn)
+
+    # 3. Bongbun Mound(s) + 12-sided Byeongpungseok + 12-sided (or figure-8 connected) Nanganseok + Hon-yuseok
+    if kind == 'twin':
+        rn = R + 1.85
+        _rt_bongbun_assembly(
+            F, 0.0, -sep, R, Hm, y_sang, byeongpung, nangan, lod,
+            twin_skip_fn=lambda u, v: math.hypot(u, v - sep) < rn - 0.35,
+        )
+        _rt_bongbun_assembly(
+            F, 0.0, sep, R, Hm, y_sang, byeongpung, nangan, lod,
+            twin_skip_fn=lambda u, v: math.hypot(u, v + sep) < rn - 0.35,
+        )
+        _rt_honyuseok(F, -(R + 3.25), -sep, y_sang, sc=sc, lod=lod)
+        _rt_honyuseok(F, -(R + 3.25), sep, y_sang, sc=sc, lod=lod)
+        top = max(top, y_sang + 1.2 + Hm)
+        # Clean radial clearance (>= 0.15 m outside Nanganseok R+2.04 and inside Gokjang R+3.97)
+        for sv in (-1, 1):
+            _rt_seokho(F, 2.2, sv * (sep + R + 2.95), y_sang, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokyang(F, -2.6, sv * (sep + R + 2.95), y_sang, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokho(F, -(R + 3.4), sv * (sep + R + 2.1), y_sang, face_da=math.pi + sv * 0.35, sc=sc, lod=lod)
+            _rt_seokyang(F, -(R + 3.4), sv * (sep - R * 0.52), y_sang, face_da=math.pi, sc=sc, lod=lod)
+        add_coll(F, -R - 2, R + 2, -sep - R - 2, sep + R + 2, y_sang + 1.2 + Hm * 0.8)
+        FAR.append(('b', f['x'], y_sang, f['z'], 2 * R, Hm + 1.2, 2 * (sep + R), -f['a']))
+    elif kind == 'tandem':
+        _rt_bongbun_assembly(F, 0.0, 0.0, R, Hm, y_sang, byeongpung, nangan, lod)
+        _rt_honyuseok(F, -(R + 3.2), 0.0, y_sang, sc=sc, lod=lod)
+        R_hi, H_hi = R + 0.4, Hm + 0.3
+        _rt_bongbun_assembly(F, tandem_gap, 0.0, R_hi, H_hi, y_sang_hi, byeongpung, nangan, lod)
+        _rt_honyuseok(F, tandem_gap - (R_hi + 3.25), 0.0, y_sang_hi, sc=sc, lod=lod)
+        top = max(top, y_sang_hi + 1.2 + H_hi)
+        for sv in (-1, 1):
+            _rt_seokho(F, 1.5, sv * (R + 2.95), y_sang, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokyang(F, -3.5, sv * (R + 2.95), y_sang, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokho(F, tandem_gap + 1.5, sv * (R_hi + 2.95), y_sang_hi, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokyang(F, tandem_gap - 3.6, sv * (R_hi + 2.95), y_sang_hi, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+        add_coll(F, -R - 2, tandem_gap + R_hi + 2, -R_hi - 2, R_hi + 2, y_sang_hi + 1.2 + H_hi * 0.8)
+        FAR.append(('b', f['x'], y_sang, f['z'], tandem_gap + 2 * R_hi, H_hi + 2.5, 2 * R_hi, -f['a']))
+    else:
+        _rt_bongbun_assembly(F, 0.0, 0.0, R, Hm, y_sang, byeongpung, nangan, lod)
+        _rt_honyuseok(F, -(R + 3.25), 0.0, y_sang, sc=sc, lod=lod)
+        top = max(top, y_sang + 1.2 + Hm)
+        for sv in (-1, 1):
+            _rt_seokho(F, 2.2, sv * (R + 2.95), y_sang, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokyang(F, -1.8, sv * (R + 2.95), y_sang, face_da=sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokho(F, -(R + 2.1), sv * (R + 2.15), y_sang, face_da=math.pi + sv * 0.45, sc=sc, lod=lod)
+            _rt_seokyang(F, -(R + 3.6), sv * (R * 0.68), y_sang, face_da=math.pi, sc=sc, lod=lod)
+        add_coll(F, -R - 2, R + 2, -R - 2, R + 2, y_sang + 1.2 + Hm * 0.8)
+        FAR.append(('b', f['x'], y_sang, f['z'], 2 * R, Hm + 1.2, 2 * R, -f['a']))
+
+    # 4. Twin Octagonal Mangjuseok Pillars with Lotus Capitals & Seho
+    v_mang = W_ter - 2.35
+    u_mang = u_sang_front + 2.2
+    for sv in (-1, 1):
+        _rt_mangjuseok(F, u_mang, sv * v_mang, y_sang, sc=sc, lod=lod, seho_side=-sv)
+
+    # 5. Central Jangmyeongdeung Royal Stone Lantern (Octagonal or Square) with UNOBSTRUCTED golden Night_Emissive
+    u_lan = u_sang_front - (n_st_sj * 0.38 + 1.45)
+    _rt_jangmyeongdeung(F, u_lan, 0.0, y_jung, shape=lantern_shape, sc=sc, lod=lod)
+
+    # 6. Muninseok (Civil Officials) + Seokma (Stone Horses) on Junggye
+    for um in mun_us:
+        for sv in (-1, 1):
+            _rt_muninseok(F, um, sv * v_stat, y_jung, face_da=-sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokma(F, um, sv * v_horse, y_jung, face_da=-sv * math.pi * 0.5, sc=sc, lod=lod)
+
+    # 7. Muinseok (Military Generals) + Seokma (Stone Horses) on Hagye
+    for um in mui_us:
+        for sv in (-1, 1):
+            _rt_muinseok(F, um, sv * v_mstat, y_ha, face_da=-sv * math.pi * 0.5, sc=sc, lod=lod)
+            _rt_seokma(F, um, sv * v_mhorse, y_ha, face_da=-sv * math.pi * 0.5, sc=sc, lod=lod)
+
+    return top
+
+
+def features(data, royal_tomb=False, tomb_lod='high'):
+    """제단(altar), 홍살문(hongsal), 후원 연못(pond, pond_bandoji), 조선왕릉 능침/참도/비각 등 건물 외 시설."""
     top = 0
     ga = max([f.get('g', 0) for f in data.get('features', []) if f['t'] == 'altar'] or [0])
     for f in data.get('features', []):
@@ -2051,6 +3944,19 @@ def features(data):
         if f['t'] == 'pond_bandoji':
             top = max(top, huwon_bandoji(f))
             continue
+        if royal_tomb:
+            if f['t'] == 'hongsal':
+                top = max(top, royal_hongsal(f, lod=tomb_lod))
+                continue
+            if f['t'] == 'chamdo':
+                top = max(top, royal_chamdo(f, lod=tomb_lod))
+                continue
+            if f['t'] == 'bigak':
+                top = max(top, royal_bigak(f, lod=tomb_lod))
+                continue
+            if f['t'] == 'mound':
+                top = max(top, royal_neungchim(f, lod=tomb_lod))
+                continue
         F = Frame(f['x'], f['z'], f['a'])
         g = ga if f['t'] == 'altar' else f.get('g', 0)
         if f['t'] == 'altar':
@@ -2112,8 +4018,18 @@ def features(data):
     return top
 
 
-def walls(data):
+def walls(data, no_overlap=False):
+    mounds = [f for f in data.get('features', []) if f.get('t') == 'mound'] if no_overlap else []
     for wl in data['walls']:
+        if no_overlap and mounds:
+            wpts = wl['pts']
+            wcx = sum(p[0] for p in wpts) / len(wpts)
+            wcz = sum(p[1] for p in wpts) / len(wpts)
+            # Skip stray OSM Gokjang horseshoe walls that duplicate or cut through our new royal tomb sanctuaries
+            if any(math.hypot(wcx - m['x'], wcz - m['z']) < 65.0 for m in mounds):
+                continue
+            if data.get('id') == 'seonjeongneung' and wcz < 50.0:
+                continue
         city = wl['cls'] == 'city_wall'
         H = 4.2 if city else (data.get('wallH') or 2.9)
         T = 1.1 if city else 0.6
@@ -2128,11 +4044,12 @@ def walls(data):
             if L < 0.3: continue
             a = math.atan2(z1 - z0, x1 - x0)
             F = Frame((x0 + x1) / 2, (z0 + z1) / 2, a)
-            hl = L / 2 + T * 0.25
+            hl = L / 2 if no_overlap else (L / 2 + T * 0.25)
             # 지형 따라 기울어진 벽: 양끝 높이 다름 → 사각형 4점 직접
             def wp(u, y_rel, v):
                 g = g0 + (g1 - g0) * (u + hl) / (2 * hl)
-                return F.p(u, g + y_rel, v)
+                yy = _rt_clamp_y(g + y_rel) if no_overlap else (g + y_rel)
+                return F.p(u, yy, v)
             for sg in (1, -1):
                 v = sg * T / 2
                 ATL.poly([wp(-hl, -0.6, v), wp(hl, -0.6, v), wp(hl, ST, v), wp(-hl, ST, v)], C_STONE, quad_uv('ashlar', 0, 2 * hl / 4.0), F.d(0, sg))
@@ -2227,21 +4144,42 @@ SPECIAL_BUILDERS = {
 
 def load_canonical_tex(name, fallback_fn):
     """공유 JPEG(tex/palace-*.jpg)를 그대로 읽어 MD5를 유지한다. 없을 때만 새로 생성."""
-    p = os.path.join(OUT, 'tex', name + '.jpg')
-    if os.path.exists(p):
-        img = bpy.data.images.load(p, check_existing=True)
-        img.name = name
-        return img, True
+    for base_dir in (OUT, os.path.join(ROOT, 'public', 'models', 'heroes')):
+        p = os.path.join(base_dir, 'tex', name + '.jpg')
+        if os.path.exists(p):
+            img = bpy.data.images.load(p, check_existing=True)
+            img.name = name
+            return img, True
     return save_png(name, fallback_fn()), False
 
 
 def run(pid, atlas_img, giwa_img, use_auto_img=False):
-    global ATL, GIWA, GLOW, COLL, FAR
+    global ATL, GIWA, GLOW, COLL, FAR, RT_Y_CLAMP
     ATL, GIWA, GLOW, COLL, FAR = Acc(), Acc(), Acc(), [], []
+    is_royal = pid in ROYAL_TOMB_PIDS
+    tomb_lod = 'medium' if pid in ('seonjeongneung', 'heoninneung') else 'high'
+    RT_Y_CLAMP = -19.18 if pid == 'seonjeongneung' else -19.5
     data = json.load(open(os.path.join(BUILD, pid + '.json')))
     top = 0
     for b in data['buildings']:
         try:
+            if is_royal and b.get('royalRole') == 'jeongjagak':
+                top = max(top, royal_jeongjagak(b, lod=tomb_lod))
+                continue
+            if is_royal and b.get('royalRole') == 'bigak':
+                pts = b['poly']
+                cx = sum(p[0] for p in pts) / len(pts)
+                cz = sum(p[1] for p in pts) / len(pts)
+                r0 = b['rects'][0]
+                bspec = {
+                    'x': cx, 'z': cz, 'a': b.get('tombAxis', r0['a']),
+                    'w': r0['w'], 'd': r0['d'],
+                    'g0': b['g0'], 'g1': b['g1'],
+                    'monumental': b.get('monumental', False),
+                    'doubleStele': False,
+                }
+                top = max(top, royal_bigak(bspec, lod=tomb_lod))
+                continue
             k = b['kind']
             if k in SPECIAL_BUILDERS:
                 top = max(top, SPECIAL_BUILDERS[k](b))
@@ -2252,13 +4190,23 @@ def run(pid, atlas_img, giwa_img, use_auto_img=False):
             rects = b['rects']
             if k == 'raised':
                 rects = [max(rects, key=lambda r: r['w'] * r['d'])]
+            if is_royal and len(rects) > 1:
+                # Non-tomb multi-rect service buildings (e.g., Seonjeongneung park corridors): keep largest non-overlapping wing cleanly
+                rects = [max(rects, key=lambda r: r['w'] * r['d'])]
             for r in rects:
-                top = max(top, minga(b, r) if b.get('folk') else building(b, r, len(rects)))
+                top = max(top, minga(b, r) if b.get('folk') else building(b, r, len(rects), royal_tomb=is_royal))
         except Exception as ex:  # 한 동 실패가 전체를 막지 않게
             print('skip', b['name'], ex)
-    walls(data)
-    top = max(top, features(data))
-    for ob in list(bpy.context.scene.objects): bpy.data.objects.remove(ob)
+    walls(data, no_overlap=is_royal)
+    top = max(top, features(data, royal_tomb=is_royal, tomb_lod=tomb_lod))
+    for ob in list(bpy.context.scene.objects):
+        bpy.data.objects.remove(ob, do_unlink=True)
+    for me in list(bpy.data.meshes):
+        if me.users == 0:
+            bpy.data.meshes.remove(me)
+    for ma in list(bpy.data.materials):
+        if ma.users == 0:
+            bpy.data.materials.remove(ma)
     mA = material('Palace_Atlas', atlas_img, 0.78, repeat=True)
     mG = material('Palace_Giwa', giwa_img, 0.72)
     mE = material('Night_Emissive', None, 0.4, emissive=C_GLOW)
@@ -2295,7 +4243,19 @@ def run(pid, atlas_img, giwa_img, use_auto_img=False):
 
 if __name__ == '__main__':
     argv = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else sys.argv[1:]
-    ids = argv or [f[:-5] for f in sorted(os.listdir(BUILD)) if f.endswith('.json') and not f.endswith('.meta.json')]
+    ids = []
+    i_arg = 0
+    while i_arg < len(argv):
+        if argv[i_arg] == '--in-dir' and i_arg + 1 < len(argv):
+            BUILD = os.path.abspath(argv[i_arg + 1])
+            i_arg += 2
+        elif argv[i_arg] == '--out-dir' and i_arg + 1 < len(argv):
+            OUT = os.path.abspath(argv[i_arg + 1])
+            i_arg += 2
+        else:
+            ids.append(argv[i_arg])
+            i_arg += 1
+    ids = ids or [f[:-5] for f in sorted(os.listdir(BUILD)) if f.endswith('.json') and not f.endswith('.meta.json')]
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     atlas, auto_a = load_canonical_tex('palace-atlas', make_atlas)
