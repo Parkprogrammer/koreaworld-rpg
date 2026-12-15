@@ -2361,7 +2361,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         // [BLDG-B] tighter standing gap in a congestion zone at rush hour (regional.js JAM_GAP)
         const gap = along - ag.len * 0.5 - (o.kind === 0 ? o.ref.len * 0.5 : o.kind === 3 ? pL : o.r) - 1.6 + (jamK ? jamK * RX.JAM_GAP : 0);
         // 젖은 길은 앞차와 거리를 1.5배, 눈 20 mm나 얼음, 짙은 안개(wetSpeed 50/100)면 3배 둔다 (빗길 50% 더, 눈길과 빙판 3배 안전거리 권고, hdK, 추정)
-        const lim2 = gap <= 0 ? 0 : Mmin(sp, gap * (o.kind === 0 ? (hw && RX?.HW_GAP_K || 1.15) * (ag.edge?.bridge ? hbK : hdK) : 0.9));
+        const lim2 = gap <= 0 ? 0 : Mmin(sp, gap * (o.kind === 0 ? (hw && RX?.HW_GAP_K || 1.15) * (ag.edge?.bridge ? hbK : ag.edge?.tun ? 1 : hdK) : 0.9));
         if (lim2 < sp) {
           sp = lim2; who = o.kind; ag._wr = o.ref;
           whoV = o.kind === 0 ? (o.ref.motion[2] > 0 ? 0 : 9) : o.kind === 1 ? (o.ref.kdT > 0 ? 0 : 9) : o.kind === 3 ? Mabs(st?.car?.speed || 0) : 0;
@@ -2531,7 +2531,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (jamK) sp = RX.jamSpeed(sp, jamK);
     if (e.kr && e.c <= 2 && tolls?.active && !ag.pursuit && !ag.sr && !ag.emg) sp = tolls.limit(sp, m);
     // [BLDG-B] rain and snow: 20/100 slower, live visibility under 100 m or 20 mm of snow: 50/100 (traffic-ext/regional.js wetSpeed, Road Traffic Act rule 19)
-    if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : wetK;
+    if (brK < 1 && !ag.pursuit && !ag.sr && !ag.emg && !ag.police) sp *= e.bridge ? brK : e.tun ? 1 : wetK; /* 터널 안은 마른 길(19조는 젖은 노면) */
     if (!ag.pursuit && !ag.sr && !ag.emg && !ag.police && schoolZone(e)) sp = Mmin(sp, SZ_V);
     const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
     const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40

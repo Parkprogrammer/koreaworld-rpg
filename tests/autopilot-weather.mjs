@@ -4,7 +4,7 @@ import fs from 'node:fs';
 const src = fs.readFileSync('public/traffic-ext/autopilot.js', 'utf8');
 assert.match(src, /import \{ wetSpeed, bridgeSpeed \} from '\.\/regional\.js';/);
 assert.match(src, /wf = wetSpeed\(wx\?\.mode, wL, !!wx\?\.foggy\), bf = bridgeSpeed\(wx\?\.mode, wL, !!wx\?\.foggy\)/);
-assert.match(src, /\* \(ed\.bridge \? bf : wf\);/);
+assert.match(src, /\* \(ed\.bridge \? bf : ed\.tun \? 1 : wf\);/);
 assert.doesNotMatch(src, /wm === 'rain' \? 0\.88/, '예전 자체 값(비 0.88, 눈 0.7) 없음');
 await import('../public/traffic-ext/autopilot.js'); // 모듈이 node에서도 불러짐(regional.js 의존)
 console.log('[PASS] autopilot-weather');

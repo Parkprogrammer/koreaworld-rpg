@@ -15,7 +15,7 @@ assert.equal(wetSpeed('clear', { visM: null, snowDepthM: 0.05 }), 1, 'old snow o
 assert.equal(wetSpeed('snow', null), 0.8);
 const wx = fs.readFileSync('public/app-ext/weather.js', 'utf8');
 assert.match(wx, /current=[^&]*visibility,snow_depth[,&]/); assert.match(wx, /get liveOn\(\) \{ return autoMode !== null && mode === autoMode; \}/);
-assert.match(src, /if \(brK < 1 && !ag\.pursuit && !ag\.sr && !ag\.emg && !ag\.police\) sp \*= e\.bridge \? brK : wetK;/);
+assert.match(src, /if \(brK < 1 && !ag\.pursuit && !ag\.sr && !ag\.emg && !ag\.police\) sp \*= e\.bridge \? brK : e\.tun \? 1 : wetK;/);
 // 다리 위는 먼저 언다(bridgeSpeed, BRIDGE_ICE_C 2도, 추정): 비 뒤 3시간 안 영상 1도면 다리만 50/100
 { const { bridgeSpeed, BRIDGE_ICE_C } = await import('../public/traffic-ext/regional.js');
   assert.equal(BRIDGE_ICE_C, 2); assert.equal(bridgeSpeed('clear', { dryH: 2, tempLive: 1 }), 0.5); assert.equal(wetSpeed('clear', { dryH: 2, tempLive: 1 }), 1, '땅 위 길은 그대로');

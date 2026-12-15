@@ -603,7 +603,7 @@ export function createAutopilot(X) {
     const spd = AP.v, len = sp.length || 4.6, hl = len * 0.5;
     // 날씨 감속은 다른 차와 같은 법정 값(regional.js wetSpeed: 비, 눈 20/100, 결빙, 짙은 안개, 눈 20 mm 50/100; 다리는 bridgeSpeed로 먼저 얼음)
     const wx = globalThis.__game?.weather, wL = wx?.climRoad || (wx?.liveOn ? wx.liveData : null), wf = wetSpeed(wx?.mode, wL, !!wx?.foggy), bf = bridgeSpeed(wx?.mode, wL, !!wx?.foggy);
-    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : wf);
+    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : ed.tun ? 1 : wf);
     // --- 차로 계획
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
