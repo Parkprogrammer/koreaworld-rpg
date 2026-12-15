@@ -14,4 +14,9 @@ assert.deepEqual(A.map(a => a.c0), [true, true, false], '언 길');
 globalThis.__game.weather = { mode: 'rain' }; S.update(0.6);
 assert.deepEqual(A.map(a => a.c0), [false, true, false], '비: 다시 달림(원래 c0 그대로)');
 console.log('[PASS] delivery-snow');
+
+// 시골 오토바이('rural' 구역 moto)도 눈, 언 길엔 쉼
+{ const F = await import('../public/traffic-ext/freight.js'), src = (await import('node:fs')).readFileSync('public/traffic-ext/freight.js', 'utf8');
+  assert.match(src, /z === 'rural' \? rural && h >= 7 && h < 19 && !dlvStop\(\)/);
+  globalThis.__game = { weather: { mode: 'snow' } }; assert.equal(F.dlvStop(), true); console.log('[PASS] delivery-snow rural'); }
 process.exit(0);
