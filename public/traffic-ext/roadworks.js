@@ -291,7 +291,14 @@ export function createRoadworks({ THREE, scene }) {
   // zone on the edges near its site again, its centre within 3 m of where it was
   function relink(zn, ctx) {
     for (const { e } of zn.ch) if (e.rw?.z === zn) e.rw = null;
-    const be = siteEdge(zn.sx, zn.sz, ctx); if (!be) return false;
+    // A kerb marker can be closer to a different carriageway. On graph
+    // replacement prefer the original directed centreline and distance.
+    const [old, s] = chainLoc(zn.ch, (zn.s1 + zn.s2) / 2);
+    const same = ctx.edgesNear(old.mx, old.mz, 60).find(e =>
+      okEdge(e, ctx) && e.c === old.c && ctx.laneCount(e) === zn.lane + 1 &&
+      e.pts.length === old.pts.length && e.pts.every((v, i) => v === old.pts[i]));
+    const be = same ? [same, s] : siteEdge(zn.sx, zn.sz, ctx);
+    if (!be || ctx.laneCount(be[0]) !== zn.lane + 1) return false;
     const C = chainAt(be[0], be[1], ctx), sp = clearZone(C, ctx); if (!sp) return false;
     const nz = { ch: C.ch }, [bx, bz] = zAt(nz, (sp[0] + sp[3]) / 2, () => 0, ctx);
     if (Math.hypot(bx - zn.cx, bz - zn.cz) > 3) return false;
