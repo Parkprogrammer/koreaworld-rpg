@@ -12233,5 +12233,6 @@
 "넘친 만큼 {w}원은 돌려받았어요": "{w} won for what did not fit was returned",
 "🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요": "🛣️ Passed the {n} toll plaza. You pay the toll when you exit",
 "🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원": "🛣️ {n} toll plaza: about {km} km, toll {w} won",
-" (지갑이 모자라 미납, 나중에 고지서)": " (not enough in your wallet, unpaid, a bill comes later)"
+" (지갑이 모자라 미납, 나중에 고지서)": " (not enough in your wallet, unpaid, a bill comes later)",
+"🛣️ {n} 요금소: 약 {km} km, 명절 연휴라 통행료 면제": "🛣️ {n} toll plaza: about {km} km, no toll during the holiday"
 }

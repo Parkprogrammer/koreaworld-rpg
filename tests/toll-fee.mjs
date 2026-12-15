@@ -1,7 +1,7 @@
 // 플레이어 차 통행료(traffic-ext/toll-plazas.js): 요금소 두 곳을 지나면 900 + 44.3원/km(곧은 거리 x 1.2), 100원 단위
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOLL, tollFee, tollCrossed, createTollPlazas } from '../public/traffic-ext/toll-plazas.js';
+import { TOLL, tollFee, tollFree, tollCrossed, createTollPlazas } from '../public/traffic-ext/toll-plazas.js';
 assert.equal(tollFee(0), 900); assert.equal(tollFee(100000 / 1.2), 5300, '100 km 5,330 -> 5,300'); assert.equal(tollFee(400000 / 1.2), 18600, '400 km 18,620 -> 18,600');
 // 요금소: 길이 +z 방향(angle 0: sin 0, cos 1), 가로 -10..10
 const t = { x: 0, z: 0, lo: -10, hi: 10, sin: 0, cos: 1 };
@@ -20,4 +20,10 @@ assert.match(toasts.at(-1), /나 요금소 요금소: 약 60 km, 통행료 3,600
 // 걸어서는 안 냄
 globalThis.__game.st.mode = 'walk'; drive(300, -300); assert.equal(T.tollStats.crossed, 2, '걸음은 안 셈');
 const en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); for (const k of Object.values(TOLL.msg)) assert.ok(en[k], k);
+// 명절 연휴 면제
+assert.ok(tollFree(Date.parse('2026-09-25T03:00Z')) && tollFree(Date.parse('2026-09-24T03:00Z')) && tollFree(Date.parse('2026-02-18T03:00Z')));
+assert.ok(!tollFree(Date.parse('2026-09-27T03:00Z')) && !tollFree(Date.parse('2026-12-15T03:00Z')));
+{ const R = Date.now; Date.now = () => Date.parse('2026-09-25T03:00Z'); globalThis.__game.st.mode = 'drive'; won = 5000;
+  drive(-300, 300); drive(49700, 50300); await new Promise(r => setTimeout(r, 10)); Date.now = R;
+  assert.equal(won, 5000); assert.equal(T.tollStats.free, 1); assert.match(toasts.at(-1), /명절 연휴라 통행료 면제/); }
 console.log('toll-fee OK');
