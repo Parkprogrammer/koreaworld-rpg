@@ -12,12 +12,12 @@ import { intake } from '../scripts/asset-intake.mjs';
 const ROOT = path.resolve(import.meta.dirname, '..');
 
 // Box from (x0,y0,z0) to (x1,y1,z1), optional extras for the glTF json.
-function boxGlb({ min = [-0.5, 0, -0.5], max = [0.5, 1, 0.5], name = 'Bench', extUsed = [], copies = 1, png = null } = {}) {
+function boxGlb({ min = [-0.5, 0, -0.5], max = [0.5, 1, 0.5], name = 'Bench', extUsed = [], copies = 1, png = null, quantized = false } = {}) {
   const P = [], I = [];
   for (let c = 0; c < 8; c++) P.push(c & 1 ? max[0] : min[0], c & 2 ? max[1] : min[1], c & 4 ? max[2] : min[2]);
   const faces = [[0, 1, 3, 2], [4, 6, 7, 5], [0, 4, 5, 1], [2, 3, 7, 6], [0, 2, 6, 4], [1, 5, 7, 3]];
   for (const [a, b, c, d] of faces) I.push(a, b, c, a, c, d);
-  const pos = Buffer.from(new Float32Array(P).buffer), idx = Buffer.from(new Uint16Array(I).buffer);
+  const pos = Buffer.from((quantized ? new Int16Array(P) : new Float32Array(P)).buffer), idx = Buffer.from(new Uint16Array(I).buffer);
   const parts = [pos, idx]; if (png) parts.push(png);
   const pad = b => b.length % 4 ? Buffer.concat([b, Buffer.alloc(4 - b.length % 4)]) : b;
   let off = 0; const views = parts.map(b => { const v = { buffer: 0, byteOffset: off, byteLength: b.length }; off += pad(b).length; return v; });
@@ -30,6 +30,11 @@ function boxGlb({ min = [-0.5, 0, -0.5], max = [0.5, 1, 0.5], name = 'Bench', ex
     accessors: [{ bufferView: 0, componentType: 5126, count: 8, type: 'VEC3', min, max }, { bufferView: 1, componentType: 5123, count: I.length, type: 'SCALAR' }],
     bufferViews: views, buffers: [{ byteLength: bin.length }],
   };
+  if (quantized) {
+    Object.assign(json.accessors[0], { componentType: 5122, normalized: true });
+    Object.assign(json.nodes[0], { translation: [0, 124, 0], scale: [32, 130, 18] });
+    json.extensionsUsed = json.extensionsRequired = ['KHR_mesh_quantization'];
+  }
   if (png) { json.images = [{ bufferView: 2, mimeType: 'image/png', name: 'atlas' }]; json.textures = [{ source: 0 }]; }
   if (extUsed.length) json.extensionsUsed = extUsed;
   let js = Buffer.from(JSON.stringify(json)); if (js.length % 4) js = Buffer.concat([js, Buffer.alloc(4 - js.length % 4, 0x20)]);
@@ -49,6 +54,11 @@ t('good prop passes with correct stats', () => {
   assert.equal(st.tris, 12); assert.equal(st.drawCalls, 1);
   assert.deepEqual(st.min, [-0.5, 0, -0.5]); assert.deepEqual(st.max, [0.5, 1, 0.5]);
   assert.deepEqual(checkGlbStats(st, 'prop', 'x.glb').errors, []);
+});
+t('quantized bounds are normalized before root transforms, including signed minimum', () => {
+  const st = inspectGlb(boxGlb({ quantized: true, min: [-32767, -32768, -32767], max: [32767, 32767, 32767] }));
+  assert.deepEqual(st.min, [-32, -6, -18]);
+  assert.deepEqual(st.max, [32, 254, 18]);
 });
 t('centimeter export (100x too big) fails', () => assert.match(check(boxGlb({ min: [-50, 0, -50], max: [50, 100, 50] })).errors.join(), /meters/));
 t('model sunk below the skirt fails, floating warns', () => {

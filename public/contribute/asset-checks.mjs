@@ -26,6 +26,14 @@ const u8 = b => b instanceof Uint8Array ? b : new Uint8Array(b);
 const dv = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const ascii = (b, s, e) => String.fromCharCode(...b.subarray(s, e));
 
+// glTF stores accessor bounds in the raw component type. Apply normalization
+// before the node scale and translation which restore the model dimensions.
+const positionDivisor = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+function positionBounds(accessor, edge) {
+  const d = accessor.normalized === true && positionDivisor[accessor.componentType];
+  return d ? edge.map(x => Math.max(-1, x / d)) : edge;
+}
+
 // ---------- GLB ----------
 export function parseGlb(buf) {
   const b = u8(buf), v = dv(b);
@@ -110,9 +118,12 @@ export function inspectGlb(buf, readUri = () => null) {
         if (mode === 4) st.tris += Math.floor((cnt || 0) / 3);
         else if (mode === 5 || mode === 6) st.tris += Math.max(0, (cnt || 0) - 2);
         const pa = acc[p.attributes?.POSITION];
-        if (pa?.min && pa?.max) for (let c = 0; c < 8; c++) {
-          const q = xf(m, [c & 1 ? pa.max[0] : pa.min[0], c & 2 ? pa.max[1] : pa.min[1], c & 4 ? pa.max[2] : pa.min[2]]);
-          for (let k = 0; k < 3; k++) { st.min[k] = Math.min(st.min[k], q[k]); st.max[k] = Math.max(st.max[k], q[k]); }
+        if (pa?.min && pa?.max) {
+          const lo = positionBounds(pa, pa.min), hi = positionBounds(pa, pa.max);
+          for (let c = 0; c < 8; c++) {
+            const q = xf(m, [c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2]]);
+            for (let k = 0; k < 3; k++) { st.min[k] = Math.min(st.min[k], q[k]); st.max[k] = Math.max(st.max[k], q[k]); }
+          }
         }
         const mat = json.materials?.[p.material];
         if (mat?.name) st.names.push(mat.name);

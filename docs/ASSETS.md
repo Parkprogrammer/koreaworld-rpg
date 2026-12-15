@@ -95,6 +95,9 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 | [station_yeouido.py and site plans / 여의도 배치와 건물](../scripts/blender/station_yeouido.md) | `ifc-parc1.glb`, `parc1.glb` |
 | gen_a64_samsung_seocho.py, gen_hero_gfc_tower.py, gen_a55_kyobo_tower.py | `samsung-seocho.glb`, `gfc-tower.glb`, `kyobo-tower.glb` |
 | [station_coex.py](../scripts/blender/station_coex.py), [station_jamsil.py](../scripts/blender/station_jamsil.py) | `coex.glb`, `lotte-tower.glb` |
+| sky_63.py, sky_dogok.py, sky_hyperion.py | `63-building.glb`, `tower-palace.glb`, `hyperion.glb` |
+| sky_seongsu.py, sky_wangsimni.py | `seongsu-towers.glb`, `wangsimni-station.glb` |
+| sky_sindorim.py | `dcube-city.glb`, `sindorim-techno-mart.glb` |
 | gen_a62_jongno_tower.py, [gen_a59_shinsegae_main.py](../scripts/blender/shinsegae_main.md) | `jongno-tower.glb`, `shinsegae-main.glb` |
 | gen_a78_yonsei_underwood.py, campus_historic.py | `uni-ewha-gate.glb`, `uni-khu-gate.glb`, `uni-korea-gate.glb`, `uni-yonsei-gate.glb`, `yonsei-underwood.glb` |
 | [campus_zones.py](../scripts/blender/campus_zones.md) | `knsu-landmarks.glb`, `seoultech-landmarks.glb`, `uos-landmarks.glb` |
