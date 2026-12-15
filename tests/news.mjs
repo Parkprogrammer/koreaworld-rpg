@@ -144,10 +144,12 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 // 겨울 실내 프로 경기(korea.json hall): 10월 중순~4월 초(해 넘김), 여름엔 없음, 평일 19시
 { const g = s => kv(s).filter(e => e.k === 'hall'); assert.equal(g('2027-07-14T12:00').length, 0); let n = 0; for (let d = 6; d <= 12; d++) n += g(`2027-01-${String(d).padStart(2, '0')}T12:00`).length; assert.ok(n >= 10 && n <= 45, 'winter week ' + n);
   for (const e of g('2027-01-13T12:00')) assert.equal((e.s - Date.parse('2027-01-13T00:00+09:00')) / 36e5, 18); assert.ok(g('2027-01-13T12:00').some(e => /농구|배구/.test(e.n))); console.log('indoor leagues OK', n); }
-// 새해 해맞이(korea.json fest sunrise-*, 추정): 1월 1일 5~9시 동해안, 제주, 서울 산 일곱 곳, 1월 2일은 없음
+// 새해 해맞이(korea.json fest sunrise-*, 추정): 1월 1일 그 자리 해 뜨기 1.75시간 전부터 뜬 뒤 0.75시간까지(lib/sun-times), 동해안, 제주, 서울 산 일곱 곳, 1월 2일은 없음
 { const g = s => kv(s).filter(e => e.k === 'fest' && e.id.startsWith('fest:sunrise-'));
-  const a = g('2027-01-01T06:30'); assert.equal(a.length, 7, 'sunrise spots ' + a.length); for (const e of a) { assert.equal(e.fk, 'sunrise'); assert.equal((e.s - Date.parse('2027-01-01T00:00+09:00')) / 36e5, 5); assert.ok(e.crowd >= 2 && e.x != null && e.sd); }
-  assert.equal(g('2027-01-02T06:30').length, 0); console.log('new year sunrise OK'); }
+  const a = g('2027-01-01T06:30'); assert.equal(a.length, 7, 'sunrise spots ' + a.length); for (const e of a) { assert.equal(e.fk, 'sunrise'); const s0 = (e.s - Date.parse('2027-01-01T00:00+09:00')) / 36e5, t0 = (e.t - Date.parse('2027-01-01T00:00+09:00')) / 36e5; assert.ok(s0 > 5.6 && s0 < 6.1 && Math.abs(t0 - s0 - 2.5) < 1e-6, e.id + ' ' + s0 + ' ' + t0); assert.ok(e.crowd >= 2 && e.x != null && e.sd); }
+  assert.equal(g('2027-01-02T06:30').length, 0);
+  const S = Object.fromEntries(a.map(e => [e.id.split(':')[1], (e.s - Date.parse('2027-01-01T00:00+09:00')) / 36e5 + 1.75])); assert.ok(S['sunrise-ganjeolgot'] < S['sunrise-jeongdongjin'] && S['sunrise-jeongdongjin'] < S['sunrise-achasan'], JSON.stringify(S)); /* 간절곶 7:31, 정동진 7:39, 아차산 7:46 */
+  console.log('new year sunrise OK'); }
 // 제야의 종(korea.json fest bell-*, 추정): 12월 31일 22시부터 부산, 대구, 광주(서울 보신각은 events.json)
 { const a = kv('2027-12-31T22:30').filter(e => e.k === 'fest' && /^fest:bell-/.test(e.id)); assert.equal(a.length, 3, 'bells ' + a.length); for (const e of a) assert.ok(e.sd && e.x != null && e.crowd > 2);
   assert.equal(kv('2027-12-30T22:30').filter(e => /^fest:bell-/.test(e.id)).length, 0); console.log('new year bells OK'); }
