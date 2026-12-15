@@ -98,7 +98,7 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   globalThis.setTimeout0 = globalThis.setTimeout; const later = []; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0);
   st.car = { hp: 100, fuel: 10, tank: 50 }; // 연료통 10 L(app-ext/fleet.js FUEL): 5만 원어치가 다 들어감
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
-  await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  await all('ci-row').find(r => r.children.some(c => c.textContent.includes('주유 5만원어치'))).onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
   const l = (J.menu.fuel[0][1] / (J.fuelPrice.region['서울'] + Math.round(J.fuelPrice.self.gap * J.fuelPrice.self.share))).toFixed(1); // OO주유소는 이름 해시로 직원 주유
   assert.ok(toasts.some(t => t.includes(l + ' L') && t.includes('서울 시세') && t.startsWith('⛽ 직원이')), toasts.slice(-3).join(' | '));
   assert.ok(J.fuelPrice.region['대구'] < J.fuelPrice.region['서울'] && Object.keys(J.fuelPrice.region).length === 17);
@@ -114,8 +114,15 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   assert.deepEqual(fuelOf(J.fuelPrice, 'suv_c', '없는곳'), { k: 'gas', p: J.fuelPrice.gas, self: false });
   st.car = { hp: 100, fuel: 10, tank: 50, vid: 'sedan_mid' }; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0); later.length = 0;
   await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
-  await all('ci-row')[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  await all('ci-row').find(r => r.children.some(c => c.textContent.includes('주유 5만원어치'))).onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
   assert.ok(toasts.at(-1).includes('LPG 약') && toasts.at(-1).includes('1,238원') && st.car.fuel === 50 && toasts.at(-1).includes('돌려받'), toasts.at(-1)); await new Promise(r => setTimeout(r, 0)); // 돌려받는 돈(비동기)이 다음 블록 지갑에 섞이지 않게. 5만 원 / 1,238원 = 40.4 L > 남은 40 L
+  // 가득 넣기: 연료통에 남은 만큼(35 L)을 그 값 그대로(1톤 탑차, 서울 경유, OO주유소는 직원 주유)
+  st.car = { hp: 100, fuel: 15, tank: 50, vid: 'truck_1t' }; globalThis.setTimeout = (f, ms) => (ms === 1500 ? later.push(f) : globalThis.setTimeout0(f, ms), 0); later.length = 0;
+  await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'fuel', inRoom: true, name: 'OO주유소', cat: 4, icon: '⛽' });
+  const rw = all('ci-row'), dp = fuelOf(J.fuelPrice, 'truck_1t', '서울', 'OO주유소').p, fw = Math.round(35 * dp);
+  assert.ok(rw[0].children.map(c => c.textContent).join(' ').includes('가득 넣기 (약 35 L)') && rw[0].children.map(c => c.textContent).join(' ').includes(fw.toLocaleString()), rw[0].children.map(c => c.textContent).join(' '));
+  await rw[0].onclick(); later.forEach(f => f()); globalThis.setTimeout = globalThis.setTimeout0;
+  assert.ok(Math.abs(st.car.fuel - 50) < .01 && toasts.at(-1).includes('경유 약 35.0 L') && !toasts.at(-1).includes('돌려받'), st.car.fuel + ' ' + toasts.at(-1));
 }
 // 인력사무소(J.dayLabor): 낮에는 안내만, 새벽 6시면 현장에 나가 노임 - 수수료 10 % - 고용보험 0.9 %를 받음
 {

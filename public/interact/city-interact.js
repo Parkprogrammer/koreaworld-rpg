@@ -390,7 +390,8 @@ export async function createCityInteract(g) {
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
   function effect(fx, icon, track) {
     const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fo = fuelOf(J.fuelPrice, st.car?.vid, fr, (inside?.c || cur)?.name ?? ''), fp = fo.p, I = globalThis.__i18n, fk = J.fuelPrice.kindKo[fo.k], fkn = I?.tr?.(fk) ?? fk, fT = fo.self ? T.fuel : T.fuelFull; // 그 시도 그 연료 평균값
-    const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (J.menu.fuel[0][1] / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
+    const fw = fx === 'fuel' && Number.isFinite(track) ? track : J.menu.fuel[0][1]; // 가득 넣기는 낸 값(track), 아니면 메뉴 5만 원
+    const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (fw / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
     if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0)); }
     if (fx === 'game' && inside && seatAt) pop('🎮');
@@ -402,7 +403,7 @@ export async function createCityInteract(g) {
       if (fx === 'repair') { c.hp = 100; c.wrecked = false; }
       // 산 리터만큼 연료통에(app-ext/fleet.js FUEL). 통에 안 들어가는 만큼은 넣지 않고 그 값은 돌려받음(주유기는 넣은 만큼만 계산)
       if (fx === 'fuel' && c) {
-        const tk = c.tank ?? 50, f0 = Number.isFinite(c.fuel) ? c.fuel : tk, l = Math.max(0, Math.min(J.menu.fuel[0][1] / fp, tk - f0)), back = Math.floor((J.menu.fuel[0][1] - l * fp) / 10) * 10;
+        const tk = c.tank ?? 50, f0 = Number.isFinite(c.fuel) ? c.fuel : tk, l = Math.max(0, Math.min(fw / fp, tk - f0)), back = Math.floor((fw - l * fp) / 10) * 10;
         c.fuel = f0 + l; try { localStorage.setItem('seoulworld-rpg.fuel.v1', c.fuel.toFixed(2)); } catch {}
         if (back > 0) g.quests?.().then(q => q?.addWon?.(back), () => {});
         g.toast(fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: l.toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) + ' ' + fmt(I?.tr?.(T.fuelTank) ?? T.fuelTank, { f: c.fuel.toFixed(0), t: tk }) + (back > 0 ? ' ' + fmt(I?.tr?.(T.fuelBack) ?? T.fuelBack, { w: back.toLocaleString() }) : '')); pop('⛽'); return;
@@ -610,6 +611,10 @@ export async function createCityInteract(g) {
       if (k === 'civic') rows.push([T.civicAsk, null, () => { g.toast(T.civicTip); return true; }]); // 주민등록법: 전입신고 14일 안
       if (k === 'civic') { const fc = g.weather?.()?.feelsC; if (fc >= 33 || fc <= -12) rows.push([fc >= 33 ? T.civicHeatAsk : T.civicColdAsk, null, () => { g.toast(fc >= 33 ? T.civicHeat : T.civicCold); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'shelter', icon: fc >= 33 ? '🧊' : '♨️' } })); return true; }]); } /* 쉼터에서 쉬면 깃든 시민 기운 +10 (life.json acts.shelter) */ // 체감 33도 이상, -12도 이하인 날: 행정복지센터는 무더위쉼터, 한파쉼터 (전국 무더위쉼터 약 9만 3천 곳, 2026 보도)
       if (k === 'bank' && mk2 !== 'post') rows.push([T.bankAsk, null, () => { g.toast(T.bankTip); return true; }]); // 전기통신금융사기: 지급정지 요청
+      if (k === 'fuel' && st.car?.tank > 0 && Number.isFinite(st.car.fuel) && st.car.tank - st.car.fuel >= 1) { // 가득 넣기: 연료통에 들어갈 만큼, 그 값(원 단위)만
+        const fp = fuelOf(J.fuelPrice, st.car.vid, regionSido(st.pos) ?? '서울', c.name ?? '').p, l = st.car.tank - st.car.fuel, w = Math.round(l * fp);
+        rows.unshift([fmt(T.fuelFill, { l: l.toFixed(0) }), w, () => pay(w, fmt(T.paid, { i: c.icon, name: fmt(T.fuelFill, { l: l.toFixed(0) }), n: w.toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('fuel', c.icon, w), 1500); return ok; })]);
+      }
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
       if (k === 'mobile') rows.push([T.mobileAsk, null, () => { g.toast(T.mobileTip); return true; }]); // 단말기유통법 폐지(2025-07-22) 뒤 지원금과 선택약정 25 %
