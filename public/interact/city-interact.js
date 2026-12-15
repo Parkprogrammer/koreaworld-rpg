@@ -389,6 +389,7 @@ export async function createCityInteract(g) {
     if (fx === 'repair' || fx === 'fuel') {
       const c = st.car;
       if (fx === 'repair') { c.hp = 100; c.wrecked = false; }
+      if (fx === 'fuel' && c) { const tk = c.tank ?? 50; c.fuel = Math.min(tk, (Number.isFinite(c.fuel) ? c.fuel : tk) + J.menu.fuel[0][1] / fp); try { localStorage.setItem('seoulworld-rpg.fuel.v1', c.fuel.toFixed(2)); } catch {} } // 산 리터만큼 연료통에(app-ext/fleet.js FUEL)
       g.toast(say); pop(fx === 'fuel' ? '⛽' : '🔧'); return;
     }
     if (fx === 'song' && inside?.room.kind === 'kara') return singGame(track);

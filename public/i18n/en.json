@@ -12226,5 +12226,7 @@
 "부모님 선물 오늘 보냈어요, 명절 전에 닿으려나": "Sent my parents a gift today, hope it arrives before the holiday",
 "📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 과태료 {w}원": "📸 School zone speed camera: {v} km/h (limit 30), fine {w} won",
 "📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 밤이라 일반 도로 과태료 {w}원": "📸 School zone speed camera: {v} km/h (limit 30), night so the ordinary road fine of {w} won",
-" (지갑이 모자라 나중에 내요)": " (not enough in your wallet, pay later)"
+" (지갑이 모자라 나중에 내요)": " (not enough in your wallet, pay later)",
+"⛽ 연료 경고등이 켜졌어요. 남은 연료로 약 {km} km, 가까운 주유소에 들르세요": "⛽ The fuel warning light is on. About {km} km left, stop at a nearby gas station",
+"⛽ 연료가 떨어졌어요. 걸어서 주유소에 가 기름을 사면 차에 채워져요(단순화)": "⛽ Out of fuel. Walk to a gas station and buy fuel to fill the car (simplified)"
 }
