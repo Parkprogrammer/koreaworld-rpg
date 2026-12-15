@@ -8,6 +8,8 @@ import makeDamage from './fleet-damage.js';
 //   제동 감속, 회전 붙잡는 힘(steerRoad gk)에 곱하고, 가속은 바퀴가 헛돌아 min(1, 2 x 붙잡는 힘)(추정)
 export const GRIP = { wet: .91, snow: .4, ice: .2 };
 export const roadGrip = (W = globalThis.__game?.weather) => !W ? 1 : W.icy ? GRIP.ice : W.mode === 'snow' || (W.snowCover ?? 0) >= 1 ? GRIP.snow : W.mode === 'rain' || W.wetCover > 0 ? GRIP.wet : 1;
+// 손으로 몰기 시작해 눈길, 언 길이면 한 번 알림(차마다, 붙잡는 힘이 바뀌면 다시)
+export const GRIP_MSG = { snow: '❄️ 눈길이에요. 미끄러우니 천천히 달리고 일찍 브레이크를 밟으세요', ice: '🧊 길이 얼었어요. 제동거리가 마른 길보다 약 5배 길어요. 천천히, 앞차와 멀리' };
 export default function make(__lib) {
 const { THREE, FleetSpecs, FLEET_ORDER, setFleetSpecs, steerRoad, fleetBrake, fleetNight, FleetModels, disposeObject3D, getSh, axes, fmt } = __lib;
 const { createPlane, createHeli, createParachute, updateAircraft } = makeAircraft(__lib), { createCarDamage } = makeDamage(__lib);
@@ -145,6 +147,7 @@ function createFleetManager({ scene, st, coll, heightAt, surfaceAt, clampWorld, 
       if (touch.brake) { acc = 0; brk = touch.brakePressure ?? 1; }
     }
     const weak = (c.hp ?? 100) < 30 ? .62 : 1, ai = c.ai, gk = ai ? 1 : roadGrip();
+    if (gk < .5 && c._gw !== gk && abs(c.speed) > 3) { c._gw = gk; onToast?.(GRIP_MSG[gk <= GRIP.ice ? 'ice' : 'snow']); }
     // 자동 주행(traffic autopilot): 조향,가속,제동을 아날로그 값으로 넣는다. 방향키를 누르면 즉시 수동으로 돌아간다.
     if (ai) { if (acc || brk || side || hand) { c.ai = null; c.onTakeover?.(); } else { steerIn = ai.st / spec.steer; acc = ai.a; brk = ai.b; } }
     if (!c.wrecked && (hand || brk && !touch?.reverse && c.speed >= 0)) fleetBrake.value = 1;
