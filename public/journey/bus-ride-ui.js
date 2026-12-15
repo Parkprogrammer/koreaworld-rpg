@@ -11,7 +11,7 @@ const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', 
 export function ridePanel(G, toast) {
   if (panels.has(G)) return panels.get(G);
   const D = document;
-  const trafficNow = () => typeof G?.traffic === 'function' ? G.traffic() : G?.traffic;
+  const trafficNow = () => { const t = G?.traffic; return typeof t === 'function' ? t() : t; };
   let journey, timer, muted;
   function stop() {
     if (timer != null) clearInterval(timer);
