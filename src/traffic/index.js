@@ -1662,7 +1662,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   };
   const congestion = (ag, e) => e.jw && jamL && !ag.pursuit && !ag.sr ? e.jw * jamL : 0;
   // 이륜차(배달, 시골 오토바이: scooter_125)는 고속도로에 못 들어간다(도로교통법 제63조)
-  const noHw = (ag, e) => e.kr && !e.c && (ag.kind === 'delivery' || ag.kind === 'meal' || ag.kind === 'moto');
+  const noHw = (ag, e) => e.kr && !e.c && (ag.kind === 'delivery' || ag.kind === 'meal' || ag.kind === 'moto' || ag.kind === 'post');
   function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null) {
     if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; ag.servedStop = false; }
     dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; perfN.spawns++;
@@ -2633,7 +2633,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (ag.byHome) sp = Mmin(sp, 5.5);
     }
     // [BLDG-A] regional meal-time delivery bikes ('meal', V31) stop at the kerb like the Seoul delivery scooters
-    if ((ag.kind === 'taxi' || ag.kind === 'truck' || ag.kind === 'delivery' || ag.kind === 'meal') && ag !== ridingAgent) sp = hail(ag, e, sp, dt);
+    if ((ag.kind === 'taxi' || ag.kind === 'truck' || ag.kind === 'delivery' || ag.kind === 'meal' || ag.kind === 'post') && ag !== ridingAgent) sp = hail(ag, e, sp, dt);
     if (e.rw) sp = RW.speed(ag, e, m[0], sp, dt);
     if (ag.sch) sp = SR.speed(ag, e, m[0], sp, simTime);
     if (ag.ns && NS) sp = NS.speed(ag, e, m[0], sp, dt, simTime);

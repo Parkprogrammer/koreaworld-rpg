@@ -934,6 +934,7 @@ function popAt(px, pz, O) {
   }
   return v;
 }
+export const popKAt = popAt; // 시군구 인구 밀도 / POPK_FULL (0..1, freight.js 우편 집배가 씀)
 export function placeK(edges, px, pz, O) {
   let km = 0;
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);

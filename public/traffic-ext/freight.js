@@ -29,9 +29,10 @@
 //     sites rest) and no evening parcel rounds (Korean parcel carriers deliver Monday to Saturday); meal delivery bikes still run.
 import { dayType } from '../lib/shop-hours.js';
 import { sonEomneun, lunarPhase } from '../lib/kr-holidays.js';
+import { popKAt, POPK_FULL } from './regional.js';
 const DOWN_FOOD = 140, HOME_FULL = 6000, HOME_SHARE = 0.8;
 // Sunday or a public holiday, read at most every 5 s (on() is asked per agent), again at once when a check sets __game.weekday
-let rdT = -1e9, rdW, rdV = false;
+let rdT = -1e9, rdW, rdV = false, rdD = 'wd';
 // rain or snow (live or chosen weather), or live snow still lying (weather.snowCover 0.3, about 1.4 cm, after it stops): earthworks stop,
 // so no building site trucks (ESTIMATED; road works do the same, roadworks.js)
 export const wetWx = (m = globalThis.__game?.weather?.mode, cover = globalThis.__game?.weather?.snowCover ?? 0) => m === 'rain' || m === 'snow' || cover >= .3;
@@ -44,6 +45,11 @@ export const wetWx = (m = globalThis.__game?.weather?.mode, cover = globalThis._
 // warning, ESTIMATED)
 // 눈 오거나 길이 얼면 오토바이 배달을 멈추는 곳이 많다(폭설 때 배달 앱, 가게의 배달 중단 공지 보도, 추정). 거리 장면 배달 기사(npc-places)도 같은 규칙
 export const dlvStop = (W = globalThis.__game?.weather) => W?.mode === 'snow' || W?.icy === true;
+// 'post' 우편 집배 오토바이: 평일(workDay: 토, 일, 공휴일 쉼: 토요 일반우편 배달은 2014년에 그침) POST_H 시, 눈이나 언 길(dlvStop)엔 쉼(추정).
+//   대수: 집배원 1명에 POST_HH 가구 꼴(집배원 약 1만 6천 명, 가구 약 2,200만에서 어림, 추정) x 800 m 안 가구 x 길에 나와 있는 몫 POST_SEEN(추정).
+//   가구는 주택가 칸(home-hubs.bin, stats.homeHh)과 시군구 인구 밀도(regional.js popKAt x POPK_FULL x 800 m 원 2.01 km² / 가구당 2.3명) 가운데 큰 값
+export const POST_H = [9, 18], POST_HH = 1400, POST_SEEN = 0.5, POP_HH = 2.01 / 2.3;
+export const postOn = (h, slot = 0, hh = 0) => h >= POST_H[0] && h < POST_H[1] && workDay() && !dlvStop() && slot < Math.round((hh || 0) / POST_HH * POST_SEEN);
 export const HEAT_STOP = { c: 35, h: [14, 17], all: 38 }, COLD_SHIFT = { c: -12, h: 9 };
 const feels = () => globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC;
 // 미세먼지 비상저감조치 날(weather liveData.planDay가 오늘, 요일을 고정한 점검은 __game.dustPlan): 건설공사장 공사시간 변경, 조정
@@ -72,7 +78,9 @@ export const moveDay = (t = Date.now()) => {
 //   (추정: 고속도로 화물차 시간대 자료 없음), 명절 당일은 쉼. HAUL_PORT_R m 안이면 항만 왕복(portTrip)을 그대로.
 export const HAUL_PORT_R = 5000;
 export const haulOn = (h, slot = 0) => lunarPhase() !== 2 && (h >= 6 && h < 22 && !restDay() || slot % 3 === 0);
-export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdV = dayType() === 'rest'; } return rdV; };
+export const restDay = () => { const w = globalThis.__game?.weekday, n = Date.now(); if (n - rdT > 5000 || w !== rdW) { rdT = n; rdW = w; rdD = dayType(); rdV = rdD === 'rest'; } return rdV; };
+// 평일(토요일도 아님): 우편 집배
+export const workDay = () => (restDay(), rdD === 'wd');
 export const PORT_LL = [
   // [위도, 경도, 반경 m]: 항만
   [35.075, 128.805, 5000], [35.110, 129.045, 3500], [35.115, 129.085, 3000],
@@ -166,9 +174,9 @@ export function createFreight({ assetUrl, origin: O, region }) {
     },
     // 이 구역 차종이 지금 플레이어 근처에서 달릴 수 있는가. 항만은 24시간, 레미콘은 공사 시간(7~19시, 소음 규제에 따른 추정)에만
     // 'meal': 칸(slot)마다 고정 순번이 (시간 무게 x 주변 음식 간판 수/300)보다 작은 오토바이만
-    on(z, x, y, h = 12, slot = 0) { return z === 'port' ? (inPort(x, y) ? lunarPhase() !== 2 && (h >= 6 && h < 20 || slot % 3 === 0) : haulOn(h, slot)) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? !dlvStop() && (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : true; },
+    on(z, x, y, h = 12, slot = 0) { return z === 'port' ? (inPort(x, y) ? lunarPhase() !== 2 && (h >= 6 && h < 20 || slot % 3 === 0) : haulOn(h, slot)) : z === 'site' ? h >= 7 && h < 19 && !restDay() && !wetWx() && !heatStop(h) && nearSite(x, y, 1500) : z === 'rural' ? rural && h >= 7 && h < 19 : z === 'meal' ? !dlvStop() && (slot * 0.381966 + 0.1) % 1 < Math.max(mealI = mealW(h) * Math.min(1, (stats.mealFood || 0) / 300), (homeI = homeAt(h)) * HOME_SHARE) : z === 'down' ? !rural && h >= 9 && h < 19 && (stats.mealFood || 0) >= DOWN_FOOD : z === 'post' ? postOn(h, slot, Math.max(stats.homeHh || 0, popKAt(x, y, O) * POPK_FULL * POP_HH)) : true; },
     // 이 간선에서 나타날 수 있는가
-    edgeOk(z, e) { return !!e.kr && (z === 'port' ? (inPort(e.mx, e.mz, 1000) ? e.c <= 2 : !e.c) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : true); },
+    edgeOk(z, e) { return !!e.kr && (z === 'port' ? (inPort(e.mx, e.mz, 1000) ? e.c <= 2 : !e.c) : z === 'site' ? e.c >= 2 && e.c <= 4 && nearSite(e.mx, e.mz, 800) : z === 'rural' ? e.c >= 4 && rural : z === 'meal' ? e.c >= 2 && e.c <= 4 && (nearHub(e.mx, e.mz, 250) || homeI > 0 && nearHome(e.mx, e.mz, 200)) : z === 'home' ? e.c >= 3 && nearHome(e.mx, e.mz, 150) : z === 'down' ? e.c >= 2 && e.c <= 4 && nearHub(e.mx, e.mz, 300) : z === 'post' ? e.c >= 2 && e.c <= 4 && (e.c >= 3 || nearHome(e.mx, e.mz, 200)) : true); },
     inPort, nearSite, nearHub, foodNear, mealW, portTrip, mealRoad, nearHome, homeNear, eveW, vanW, get homeI() { return homeI; }, homeAt, moveAt, get mealI() { return mealI; }, get sites() { return sites; }, get rural() { return rural; },
   };
 }
