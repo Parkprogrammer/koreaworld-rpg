@@ -3,15 +3,10 @@ import { crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, 
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
-import { LUNAR } from '../lib/kr-holidays.js';
+import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
-// 설날, 추석 당일과 다음날 밤: 서울 도시철도 막차 연장(J.subwayLunar). 날짜는 KST 6시에 바뀌게(UTC+3시 날짜, subwayNye와 같은 셈), 요일을 고정한 점검은 false
-export function lunarLate(t = Date.now()) {
-  if (Number.isInteger(globalThis.__game?.weekday)) return false;
-  const d = new Date(t + 3 * 36e5), L = LUNAR[d.getUTCFullYear()], md = v => String(v.getUTCMonth() + 1).padStart(2, '0') + String(v.getUTCDate()).padStart(2, '0'), k = md(d), k1 = md(new Date(t + 3 * 36e5 - 864e5));
-  return !!L && [L[0], L[1]].some(x => x === k || x === k1);
-}
+export { lunarLate }; // lib/kr-holidays.js (trains.js 광역 전동차 심야 연장도 씀)
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함

@@ -12,7 +12,7 @@
 //     도착은 arrivals(최근 32개)와 onArrive(e)로 알린다: e = { t 열차 시계 s, x, z 승강장 가운데, k 역 종류, kind, dwell s }.
 import { KTX_CORRIDORS, RAIL_STATIONS } from './rail-corridors.js';
 import { createCrossings } from './level-crossings.js';
-import { lifeWeekday } from '../lib/kr-holidays.js';
+import { lifeWeekday, lunarLate } from '../lib/kr-holidays.js';
 
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, cos, atan2, floor, min, max, round, PI } = Math;
@@ -101,6 +101,9 @@ const H = (a, b) => { let h = (Math.imul(a | 0, 0x9e3779b1) ^ Math.imul(b | 0, 0
 
 // 여객 열차 운행 시간(게임 시각 h): 5:00 ~ 0:50, h가 없으면(노드 검사) 늘 운행
 export const PASSENGER_HOURS = [5, 24 + 50 / 60];
+// 설날, 추석 당일과 다음날 밤에는 광역 전동차만 새벽 2시 무렵까지 더 다님(코레일 2025 설: 수도권 전철 일부 노선 다음날 02:00까지 34회 증회, 위키트리 2025-01)
+export const EMU_LATE_H = 26;
+export const emuLate = (h, t) => { if (!Number.isFinite(h)) return false; const x = h < 3 ? h + 24 : h; return x >= PASSENGER_HOURS[1] && x < EMU_LATE_H && lunarLate(t); };
 export const passengerOpen = h => { if (!Number.isFinite(h)) return true; const x = h < 3 ? h + 24 : h; return x >= PASSENGER_HOURS[0] && x < PASSENGER_HOURS[1]; };
 
 // 조각들(각 [[x, z, y], ...])을 이어 달리기로: 끝점(0.1 m)이 같고 꺾임 20도 안인 다음 조각 중 가장 곧은 것
@@ -265,7 +268,7 @@ export function createTrains({ THREE, scene }) {
     for (const c of C) { w -= rn(c); if (w <= 0) { r = c; break; } }
     const a = r.pts[0], b = r.pts[r.pts.length - 1], dir = hypot(a[0] - px, a[1] - pz) >= hypot(b[0] - px, b[1] - pz) ? 1 : -1;
     const u = H(nSp, 7), kind = r.hs ? 'ktx' : r.ktx ? (u < .55 ? 'ktx' : u < .8 ? 'mugunghwa' : 'freight') : isMetroRun(r) ? (u < .6 ? 'emu' : u < .85 ? 'mugunghwa' : 'freight') : u < .55 ? 'mugunghwa' : 'freight', sp = SPEC[kind];
-    if (kind !== 'freight' && !passengerOpen(h)) return null;
+    if (kind !== 'freight' && !passengerOpen(h) && !(kind === 'emu' && emuLate(h))) return null;
     let off = 0; const cars = sp.cars.map((c, i) => { const part = c < 0 ? ~c : c, L = LEN[part], o = off + L / 2; off += L + GAP; return { part, flip: c < 0, L, o, col: part === 4 ? BOX[floor(H(nSp, i + 11) * BOX.length)] : null }; });
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
     const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || kind === 'emu' || q.k >= 1)
