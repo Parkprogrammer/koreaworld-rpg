@@ -191,6 +191,7 @@ console.log(`[PASS] 3. ${[...reach].filter(k => ran.has(k)).length} of the ${rea
     assert.ok(npc.crowd.includes(actor) && actor._cid === slot, 'same walker across roster changes');
     assert.equal([...npc.active, ...npc.crowd].filter(a => a.npc?.uuid === id).length, 1);
   };
+  check();
   globalThis.__game.traffic = {agents:[bus], graph:T.graph};
   npc.rcFlows.ride.board(bus, actor, tSim);
   st.pos.x += 320;

@@ -19,7 +19,7 @@ const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } =
 import {
   MemoryStream, NemotronBridge, selectHonorificRegister, hashString, HONORIFIC_REGISTERS,
   setNpcTemplates, fmtTpl, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
-  expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, spkTp,
+  expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, freeProfile, spkTp,
   getArchetypeCadence, realHs, realSpd, stepWalkPhase, pickCrowdArchetype, stepNeighborGreeting, planAt, getDistrictCrowdWeights, stepTrack,
   setSchoolDay, setRestDay, setKidsDay, kidsDay, inClass,
 } from './core.js';
@@ -890,7 +890,7 @@ export function createNpcManager(
       const [cGu, gPool] = poolFor(mid(net.tx), mid(net.tz), curGu), [wsP, totP] = regCh(net) ? isoW(net.chs, ws) : [ws, tot];
       for (let s = 0; s < nCr; s++) {
         const id = `cr:${net.tx},${net.tz}:${s}`, prev = liveCr.get(id);
-        if (prev && (keptCr.has(id) || traveling?.has(prev.npc?.uuid))) continue;
+        if (prev && (keptCr.has(id) || traveling?.has(prev.npc?.uuid) || byId.has(prev.npc?.uuid))) continue;
         // [BLDG-B] a regional crowd citizen kept on a chain cut off on all sides (placed while the chunks around were still loading) is
         // placed again once out of view (o: kept as it was when the new place is refused; no camera: never)
         let o = null;
@@ -908,7 +908,9 @@ export function createNpcManager(
     cands.sort((a, b) => (!!b.l - !!a.l) || (a.d - b.d)); lastCands = cands.length;
     // The distance and sidewalk filters leave holes in the original slot numbers.
     // Keep returning residents, then fill accepted slots from unused local IDs.
-    const reserved = new Set();
+    const reserved = new Set(), used = new Set(byId.keys());
+    if (ux?.life?.n) used.add(ux.life.n.uuid);
+    for (const a of liveCr.values()) if (a.npc?.uuid) used.add(a.npc.uuid);
     if (sim?.censusOn) {
       for (const a of [...next, ...liveCr.values()]) if (a.npc?.npc_id) reserved.add(a.npc.npc_id);
     }
@@ -926,8 +928,11 @@ export function createNpcManager(
       if (!sp || dp < minD || dp > 185 || (it.o && isoCh(it.c))) { if (it.o) { placed.push([it.o.x, it.o.z]); cr.push(it.o); keptCr.add(it.i); } else lastRej[!sp ? 0 : dp < minD ? 1 : 2]++; continue; }
       const Q = sim?.who(it.n.tx, it.n.tz, it.s, h, wkEnd, it.p, reserved);
       // 외형과 프로필을 맞춘다: 장소 규칙(학교 앞 아이, 공원 어르신)이 외형을 정하면 그에 맞는 시민을, 아니면 시민 프로필대로 외형을
-      const [fa, fn] = Q?.npc?.npc_id && slots.has(Q.ar) ? [Q.ar, Q.npc] : fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
-      if (traveling?.has(fn?.uuid)) continue;
+      const [fa, profile] = Q?.npc?.npc_id && slots.has(Q.ar) ? [Q.ar, Q.npc] : fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
+      const fn = freeProfile(fa, profile, it.p, it.h, used) ||
+        (!regCur && it.p !== citizens && freeProfile(fa, profile, citizens, it.h, used));
+      if (!fn) continue;
+      used.add(fn.uuid);
       const act = wKey !== NK[26] && (pl?.act(sp.x, sp.z, h, it.h) || Q?.act || planAt(fn, h)?.[2]), ag = mkA(fa, it.h, sp, { _cid: it.i, gu: it.g, npc: fn, spawnTag: Q ? ui.ak[act] || it.g : it.g, isCrowd: true, activity: act }, walkFactor(act));
       liveCr.set(it.i, ag); keptCr.add(it.i); cr.push(ag);
     }
@@ -936,9 +941,11 @@ export function createNpcManager(
       // 도시 뉴스 사건(nw:) 사람은 자리를 더 준다: 축제 관객, 마라톤 주자, 사고 구경꾼
       if (low && cr.length >= 7) break;
       if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break; if (!slots.has(e.a)) continue;
-      const eh = hashString(e.i), [ea, en] = liveCr.has(e.i) ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
-      if (traveling?.has((en || liveCr.get(e.i)?.npc)?.uuid)) continue;
-      const ag = liveCr.get(e.i) || mkA(ea, eh, { pts: e.pts || [e.x, e.z], vi: 0, d: 1, x: e.x, z: e.z, yaw: e.y, _tv: -1 }, { _cid: e.i, npc: en, isCrowd: true, activity: e.ac, wt: e.pts ? 0 : 1e9, ph: e.ph, wv: e.wv });
+      const eh = hashString(e.i), old = liveCr.get(e.i), [ea, profile] = old ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
+      const en = old ? old.npc : freeProfile(ea, profile, regCur?.pool || citizens, eh >>> 3, used);
+      if (!en || traveling?.has(en.uuid) || byId.has(en.uuid)) continue;
+      used.add(en.uuid);
+      const ag = old || mkA(ea, eh, { pts: e.pts || [e.x, e.z], vi: 0, d: 1, x: e.x, z: e.z, yaw: e.y, _tv: -1 }, { _cid: e.i, npc: en, isCrowd: true, activity: e.ac, wt: e.pts ? 0 : 1e9, ph: e.ph, wv: e.wv });
       if (e.stage) {
         if (e.i === e.stage.id) e.stage.host = ag;
         else e.stage.fans.push(ag);
