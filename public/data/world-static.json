@@ -42970,7 +42970,7 @@
     "hongdae-street": 24.2,
     "garosugil-street": 30.75,
     "seongsu-street": 17.89,
-    "ddp-street": 28.66,
+    "ddp-street": 28.77,
     "lotte-mall-street": 15.1,
     "apgujeong-street": 25.36,
     "yeonnam-street": 14.03,
@@ -42991,7 +42991,7 @@
     "jonggak-street": 37.02,
     "sindang-street": 28.96,
     "gangnam-alley-street": 35.79,
-    "seoul-station-street": 38.56,
+    "seoul-station-street": 37.5,
     "coex-street": 25.62,
     "palace-munmyo": 51.3,
     "palace-hwangudan": 46.5,
@@ -44198,7 +44198,9 @@
     "ancient-jeongeup-hwangtohyeon": 37.08,
     "ancient-gongju-ugeumchi": 100.84,
     "ancient-geoje-okpo-victory": 31.77,
-    "wangsimni-station": 21.8
+    "wangsimni-station": 21.8,
+    "cheongnyangni-station": 21.47,
+    "yeongdeungpo-station": 17.12
   },
   "jumpSpots": [
     [

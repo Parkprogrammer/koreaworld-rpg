@@ -15,6 +15,7 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'cheongnyangni-station':[-1,.45,-.28], 'yeongdeungpo-station':[-.2,.36,-1],
  'lg-palace-hongdae':[-1,.46,-.48],
  'the-plaza-seoul':[.38,.57,-1], 'donga-media-center':[-.52,.57,.85], 'youngpoong-jonggak':[-.6,.57,.8],
  'gangbyeon-techno-mart':[-.85,.42,.56], 'asem-tower':[.72,.31,-1], 'jeongdong-legation-tower':[.53,.30,1],
@@ -26,6 +27,7 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'cheongnyangni-station':{chunk:'12_-4',x:6196.91124,z:-1563.2855,parts:[[236,6061.4,-1450.7,50]]},
  // These Hongdae facades wrap full street-chunk buildings, including their roofs.
  'l7-hongdae':{chunk:'-10_2',x:-4981.09,z:1201.76,parts:[[378,-4998.8,1204.6,80]]},
  'lg-palace-hongdae':{chunk:'-10_2',x:-4815.57,z:1157.05,parts:[[444,-4800.6,1121.1,71.9]]},

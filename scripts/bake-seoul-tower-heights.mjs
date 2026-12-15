@@ -8,6 +8,8 @@ import { sampleTri } from '../src/streamer.js';
 
 const ids = [
   'seoul-station', 'seoul-square', 'yongsan-station', 'amorepacific-hq',
+  'cheongnyangni-station', 'yeongdeungpo-station',
+  'seoul-station-street', 'ddp-street', 'lotte-mall-street', 'coex-street',
   'ifc-parc1', 'parc1', 'samsung-seocho', 'gfc-tower', 'coex', 'lotte-tower',
   'kyobo-tower', 'shinsegae-main', 'jongno-tower', '63-building', 'tower-palace',
   'hyperion', 'seongsu-towers', 'wangsimni-station', 'dcube-city', 'sindorim-techno-mart',
