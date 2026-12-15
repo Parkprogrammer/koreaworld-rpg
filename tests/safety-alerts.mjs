@@ -68,3 +68,10 @@ assert.deepEqual(pickAlerts(W({}, { pm25Tmr: null }), 18), []);
 // weather.js가 시간별 예보에서 오늘 0~16시, 내일 평균을 만든다
 { const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8'); assert.match(wx, /hourly=pm2_5&forecast_days=2&timezone=Asia%2FSeoul/); assert.match(wx, /liveData\.pm25Tmr = mean\(/); assert.match(wx, /liveData\.pm25Am = mean\(/); }
 console.log('safety-alerts dustPlan ok');
+// 한파경보 -15(경보면 주의보 안 보냄), 건조(습도 30% 이하, 여름 빼고)
+assert.deepEqual(pickAlerts(W({}, { tempC: -16 }), 8), ['coldX']);
+assert.deepEqual(pickAlerts(W({}, { tempC: -13 }), 8, ['coldX']), []);
+{ const mo = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1; assert.deepEqual(pickAlerts(W({}, { rhLive: 25 }), 12), mo >= 6 && mo <= 9 ? [] : ['dry']); }
+assert.deepEqual(pickAlerts(W({}, { rhLive: 45 }), 12), []);
+{ const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_coldX] && en[T.al_dry]); }
+console.log('safety-alerts coldX dry ok');
