@@ -114,6 +114,10 @@ assert.ok((rw.checked || 0) >= 2, '차가 경찰관 앞에서 서서 검사받�
 assert.ok(rw.through >= 2, '검사 뒤 지나감');
 assert.equal(viol.length, 0, '라바콘 안으로 들어간 차 없음');
 console.log('[PASS] 2. 금요일 밤 검문: 차가 서서 검사받고 지나감');
+// 3b) 플레이어 차가 경찰관 앞에 서면 검사 통과 알림 한 번
+{ const R = T.roadworks; assert.ok(zone.ox != null, '경찰관 자리'); st.mode = 'drive'; st.pos.set(zone.ox, 0, zone.oz); await tick(90); st.mode = 'walk';
+  assert.equal(R.stats.meOk, 1, `통과 알림 (${JSON.stringify(R.stats)})`); }
+console.log('[PASS] 2b. 플레이어 차 검사 통과 알림');
 // 4) 낮 12시: 보이지 않으면 걷힘
 globalThis.__game.hour = 12;
 st.pos.set(X + 3000, 0, Z);

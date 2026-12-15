@@ -43,6 +43,9 @@ export function checkpointOn(h, t = Date.now(), g = globalThis.__game) {
   return (m === 12 || m === 1) && (am ? wd === 4 || wd === 6 : wd === 3 || wd === 5);
 }
 // 그날 밤 검문 자리 고르기: 가까운 간선 가운데 (자리 50 m 칸, 날짜) 해시가 가장 작은 곳(같은 밤에는 같은 곳)
+// 플레이어가 차로 검문을 지날 때: 경찰관 CHK_ME m 안에서 1.5초 서면 감지기 검사 통과 알림, 서지 않고 CHK_FAST m/s 넘게 지나치면 주의 알림(차마다 한 번)
+export const CHK_ME = 5, CHK_FAST = 6;
+export const CHK_MSG = { ok: '🚓 음주 감지기 검사: 이상 없음. 안전 운전하세요', skip: '🚓 음주 검문을 서지 않고 지나쳤어요. 경찰관 앞에서는 멈추세요' };
 export const chkNight = (t = Date.now(), h = 23) => Math.floor((t + 9 * 36e5 - (h < 6 ? 864e5 : 0)) / 864e5);
 
 // zone along a chain of length L (chain metres, see chainAt) centred near s: [s0 taper start, s1 closed, s2 works end, s3 taper out end]; null if it does not fit
@@ -200,7 +203,7 @@ export const chainLoc = (ch, S) => { let r = ch[0]; for (const c of ch) { if (c.
 
 export function createRoadworks({ THREE, scene }) {
   const zones = new Map(), stats = { zones: 0, merges: 0, waited: 0, zipper: 0, maxWait: 0, through: 0, rebuilds: 0, chains: 0, noRoom: 0, relinks: 0 };
-  let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9, ckT = 0;
+  let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9, ckT = 0, px0 = NaN, pz0 = NaN;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
   // 밤 불빛: 화살표 판 노란 LED(늘 켬), 순찰차 경광등 빨강, 파랑(번갈아 깜빡임), 신호봉 빨강이 스스로 빛남. 밝기는 하늘 프리셋(env.tod)
   //   밤 1, 노을 GLOW_DUSK, 낮 GLOW_DAY (추정). 같은 재질 한 그리기
@@ -334,7 +337,8 @@ export function createRoadworks({ THREE, scene }) {
           const zn = { k: 'chk:' + night, chk: 1, ch: C.ch, L: C.L, lane: ctx.laneCount(e) - 1, s0: sp[0], s1: sp[1], s2: sp[2], s3: sp[3], wait: null, yld: null, yd: 0 };
           const [cx, cz] = zAt(zn, (sp[0] + sp[3]) / 2, () => 0, ctx), n = ctx.laneCount(e), [kx, kz] = ctx.at(e, e.L / 2, ctx.laneOff(e, n - 1, e.L / 2) + 3);
           if (!ctx.unseen(cx, cz)) continue;
-          Object.assign(zn, { cx, cz, sx: kx, sz: kz });
+          const [ox, oz] = zAt(zn, sp[1] + CHK_AT, (q, s) => ctx.laneOff(q, zn.lane - 1, s), ctx);
+          Object.assign(zn, { cx, cz, sx: kx, sz: kz, ox, oz, pT: 0, told: 0 });
           for (const c of C.ch) c.e.rw = { z: zn, o: c.o };
           zones.set(zn.k, zn); dirty = true; stats.checkpoints = (stats.checkpoints || 0) + 1;
           for (const c of C.ch) for (const a of ctx.agentsOn(c.e)) { const S = c.o + a.motion[0]; if (a.lane === zn.lane && S > zn.s0 - 20 && S < zn.s3) a.respawn = 1; }
@@ -362,6 +366,13 @@ export function createRoadworks({ THREE, scene }) {
           // a car already beside the cones (out of sight) is placed elsewhere (the traffic's respawn, out of view)
           for (const c of C.ch) for (const a of ctx.agentsOn(c.e)) { const S = c.o + a.motion[0]; if (a.lane === zn.lane && S > zn.s0 - 20 && S < zn.s3) a.respawn = 1; }
         }
+      }
+      // 플레이어 차가 검문을 지남(알림만, 수배 없음)
+      const pv = Number.isFinite(px0) ? Math.hypot(x - px0, z - pz0) / Math.max(dt, 1e-3) : 0; px0 = x; pz0 = z;
+      if (ctx.drive?.()) for (const zn of zones.values()) if (zn.chk && !zn.told && zn.ox != null) {
+        const d = Math.hypot(x - zn.ox, z - zn.oz);
+        if (d < CHK_ME && pv < 1.5) { if ((zn.pT += dt) > 1.5) { zn.told = 1; ctx.toast?.(CHK_MSG.ok); stats.meOk = (stats.meOk || 0) + 1; } }
+        else if (d < 3 && pv > CHK_FAST && pv < 40) { /* 40 m/s 넘으면 순간이동 */ zn.told = 1; ctx.toast?.(CHK_MSG.skip); stats.meSkip = (stats.meSkip || 0) + 1; }
       }
       stats.zones = zones.size;
       if (dirty) { dirty = false; rebuild(ctx); }
