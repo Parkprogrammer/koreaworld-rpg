@@ -17,6 +17,8 @@ import { wetSpeed, bridgeSpeed } from './regional.js';
 // 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
 // 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
 // 범퍼 간격 0.75 m를 남기며 설 수 있는 범위에서만 급제동 요구를 줄인다.
+// 어린이보호구역 제한속도(도로교통법 12조) m/s: 자동 운전도 지킴(traffic-ext/school-cam.js 단속과 같은 구역 e.szR, e.sz)
+export const SZ_LIM = 30 / 3.6;
 export function followingBrake(a, speed, ahead, gap) {
   if (a >= -4.5 || ahead <= 0) return a;
   const distance = Math.max(.05, gap - .75 + ahead * ahead / 16);
@@ -603,7 +605,7 @@ export function createAutopilot(X) {
     const spd = AP.v, len = sp.length || 4.6, hl = len * 0.5;
     // 날씨 감속은 다른 차와 같은 법정 값(regional.js wetSpeed: 비, 눈 20/100, 결빙, 짙은 안개, 눈 20 mm 50/100; 다리는 bridgeSpeed로 먼저 얼음)
     const wx = globalThis.__game?.weather, wL = wx?.climRoad || (wx?.liveOn ? wx.liveData : null), wf = wetSpeed(wx?.mode, wL, !!wx?.foggy), bf = bridgeSpeed(wx?.mode, wL, !!wx?.foggy);
-    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : ed.tun ? 1 : wf);
+    const lim = ed => min(ed.szR || ed.sz ? SZ_LIM : ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : ed.tun ? 1 : wf); // 어린이보호구역 길은 30 km/h(교통 차 schoolZone, 단속 카메라와 같은 구역)
     // --- 차로 계획
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
