@@ -32,7 +32,7 @@ near(metroWx(false, 15, { mode: 'rain', liveOn: true, liveData: { tempC: 34 } },
 
 const src = fs.readFileSync(W + 'public/npc/regional-crowd.js', 'utf8');
 assert.match(src, /wx = metroWx\(ctx\.wkEnd, ctx\.h\)/, 'createMetroFlow uses metroWx');
-assert.match(src, /metroOpen\(ctx\.h, 'down', nyeMetro\(\)\)/); assert.match(src, /metroOpen\(ctx\.h, 'up', nyeMetro\(\)\)/);
+assert.match(src, /lt = w => Math\.max\(nyeMetro\(\), /); assert.match(src, /metroOpen\(ctx\.h, 'down', lt\('down'\)\)/); assert.match(src, /metroOpen\(ctx\.h, 'up', lt\('up'\)\)/);
 /* 12월 31일 밤 연장 운행 */
 assert.equal(metroOpen(1.5, 'down', 26.1), 1); assert.equal(metroOpen(2.2, 'down', 26.1), 0); assert.equal(metroOpen(1.5, 'down', 0), 0);
 { const { nyeMetro } = await import(W + 'public/traffic-ext/nightlife.js'), T = Date.parse('2026-12-31T16:30:00Z'); assert.equal(nyeMetro(T), 26.1, '1/1 01:30 KST'); assert.equal(nyeMetro(Date.parse('2026-12-30T16:30:00Z')), 0); assert.equal(nyeMetro(Date.parse('2026-12-31T05:00:00Z')), 26.1); }

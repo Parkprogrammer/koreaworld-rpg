@@ -39,12 +39,17 @@ const give = (F, s, n) => {
   for (let i = F.length; --i;) if (F[i - 1][0] + F[i - 1][1] === F[i][0]) F[i - 1][1] += F.splice(i, 1)[0][1];
 };
 
+// Keep the hot typed-array loop out of the resumable generator.
+function rebaseIndices(dst, src, base, start, end) {
+  for (let i = start; i < end; i++) dst[i] = src[i] + base;
+}
+
 export function createShellPool(root, scene) {
   const pools = new Map(), I4 = new THREE.Matrix4(), indexBuffers = new Map();
   let MT, IT, gl, upF = -1, upB = 0;
   const UPB = 6 << 20;
   const recycle = a => {
-    if (a.buffer.byteLength <= 262144) indexBuffers.set(a.buffer.byteLength, a.buffer);
+    if (a.buffer.byteLength <= 1 << 20) indexBuffers.set(a.buffer.byteLength, a.buffer);
   };
   const sb = scene.onBeforeRender; // 그림자 패스가 버퍼를 만들기(onUploadCallback) 전에 GL 컨텍스트 확보
   scene.onBeforeRender = function (r, ...a) { gl ||= r.getContext(); return sb.call(this, r, ...a); };
@@ -121,15 +126,15 @@ export function createShellPool(root, scene) {
     const rebase = !!vs || !(src instanceof Uint32Array);
     try {
       if (rebase) {
-        const size = 4 * (ni <= 65536 ? 2 ** Math.ceil(Math.log2(Math.max(1, ni))) : ni);
+        // One buffer per size, less than 2 MiB retained including large wall packs.
+        const size = 4 * (ni <= 262144 ? 2 ** Math.ceil(Math.log2(Math.max(1, ni))) : ni);
         const buffer = indexBuffers.get(size) || new ArrayBuffer(size);
         indexBuffers.delete(size);
         indices = new Uint32Array(buffer, 0, ni);
-        const step = sliced ? 16384 : Math.max(1, ni);
-        for (let j = 0; j < ni;) {
-          const stop = Math.min(ni, j + step);
-          for (; j < stop; j++) indices[j] = src[j] + vs;
-          if (j < ni) yield;
+        const step = sliced ? 4096 : Math.max(1, ni);
+        for (let j = 0; j < ni; j += step) {
+          rebaseIndices(indices, src, vs, j, Math.min(ni, j + step));
+          if (j + step < ni) yield;
         }
       }
       for (const [an, f, sz] of attrs) page.q.push([G.attributes[an], vs * sz * 4, pack[f], r]);

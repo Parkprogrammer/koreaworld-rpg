@@ -52,6 +52,19 @@ export function nextStops(r, n = NEXT_N, withRoute = false) {
   return out;
 }
 
+// Seoul buses choose streets as they go, with no stable future stop list.
+// Count actual door calls on this ride. Never turn a missed call into a
+// request for some later stop, even after a suspended tab resumes.
+export function nextCallState(seat, r, trip) {
+  const b = trip?.bus;
+  if (!b?.active || seat.ride !== trip || b.spawnN !== trip.spawn || b.off || b.respawn ||
+      !r?.e || r.e !== b.edge || r.e.dead || r.e.kr || r.seq || !Number.isInteger(seat.atStop)) return 'lost';
+  if (trip.stops === seat.atStop) return 'waiting';
+  if (trip.stops === seat.atStop + 1 && b.doorAt != null && b.motion[2] > 0 &&
+      Math.abs(b.motion[1]) < .3 && r.e.stopS > 0 && Math.abs(r.s - r.e.stopS) <= 2) return 'open';
+  return 'lost';
+}
+
 // Only an explicit request on this ride can lead to an automatic exit.
 // nextStops drops the current stop 2 m early, before the doors actually open.
 export function dropState(stop, r, trip, ahead) {
@@ -90,9 +103,10 @@ export function createBusRide(saved) {
 }
 
 // 화면 칸: 제목, 다음 정류장 줄, 교통카드 도장(글은 따로 감싸 영어 화면 문장 번역이 맞게)
+export const busTitle = no => `🚌 ${no}번 시내버스`;
 export function rideCard(ride, stops, city) {
   return {
-    title: `🚌 ${ride.no}번 시내버스`,
+    title: busTitle(ride.no),
     sub: ride.name,
     stops: stops.map((s, k) => ({ icon: k ? '⚪' : '🔵', name: s.name, d: s.d })),
     stamp: `💳 교통카드 찍음 ${BUS_FARE.toLocaleString()}원`,

@@ -354,9 +354,10 @@ export const routeShow = r => (r ? { no: r.showNo ?? String(r.no ?? '').replace(
 export const nightShow = r => { const s = routeShow(r); return r ? { no: 'N' + s.no, name: '심야 ' + s.name } : s; };
 
 // [BLDG-B] Regional bus stops: dwell and doors (estimated, no real dwell data). A regional bus calling at a stop stands 8 to 14 s
-// (Seoul buses keep 3 s); busDoors draws the two kerb-side doorways (front and middle, right side in Korea's right-hand traffic) of
-// buses standing at a regional stop as dark openings that open over 0.7 s and close over the last 0.7 s. One instanced mesh, made on
-// first use; the traffic manager calls it every frame (agents null outside regional cities hides it).
+// (Seoul buses too: a 3 s call is too short for anyone to get on; boarding about 2.6 s and alighting 1.4 s a
+// person, 성명언 외 2014 대한교통학회지 32(2), 106 boarding and 73 alighting groups); busDoors draws the two kerb-side doorways (front and middle, right side in Korea's right-hand traffic) of
+// buses standing at a stop as dark openings that open over 0.7 s and close over the last 0.7 s. One instanced mesh, made on
+// first use; the traffic manager calls it every frame (agents null hides it).
 // a coach (ag.hw) at its terminal stands 20 to 30 s
 // [BLDG-A] V36: on night service (nightBus below) a city bus stands 5 to 7 s: few riders (the street crowd is about 4 % of its peak after 23:00,
 // regional-crowd.js PED_SHARE), and the driver still waits for anyone walking up (regional-crowd.js WAIT_HOLDBUS)
@@ -424,7 +425,7 @@ export function busDoors(T, scene, agents, now = Infinity) {
   let n = 0;
   for (const a of agents) {
     const m = a.motion;
-    if (!(a.isBus || a.hw) || !a.active || !a.edge?.kr || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
+    if (!(a.isBus || a.hw) || !a.active || !(m[2] > 0) || !a._dw || n + 2 > 64) continue;
     // A passenger can flag a bus as the doors are closing. The driver
     // keeps them open without restarting the scheduled boarding clock.
     const left = a.waitUntil > now ? Mmax(m[2], a.waitUntil - now) : m[2];
@@ -701,6 +702,10 @@ export const wetSpeed = (mode, live = null, foggy = false) => {
   if (rained && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= 0) return HARD_SPEED.k;
   return Math.min(WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1), fogSpeed(live?.visM ?? null, foggy));
 };
+// 다리 위: 아래로 바람이 지나고 땅 열을 못 받아 노면이 먼저 식어, 비 뒤(ICE_AFTER_H 안) 기온이 BRIDGE_ICE_C도 이하면 다리(edge.bridge)만 얼음 길로 50/100
+//   (추정: 교량과 토공 노면 온도 차 수치를 못 찾음, 영상 기온에서도 교량 살얼음이 생긴다는 도로 안전 안내를 따름). 다른 길은 wetSpeed 그대로
+export const BRIDGE_ICE_C = 2;
+export const bridgeSpeed = (mode, live = null, foggy = false) => { const k = wetSpeed(mode, live, foggy), dh = live?.dryH; return dh != null && dh >= 0 && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= BRIDGE_ICE_C ? Math.min(k, HARD_SPEED.k) : k; };
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
 export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
@@ -929,6 +934,7 @@ function popAt(px, pz, O) {
   }
   return v;
 }
+export const popKAt = popAt; // 시군구 인구 밀도 / POPK_FULL (0..1, freight.js 우편 집배가 씀)
 export function placeK(edges, px, pz, O) {
   let km = 0;
   for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);

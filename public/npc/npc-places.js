@@ -1,6 +1,7 @@
 import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
-import { breakNow, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
+import { breakNow, holyDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
+export { holyDay };
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
 //   ar : 새로 나오는 군중의 모습 (학교 앞 아이, 학생 / 역 앞 직장인 / 공원 어르신), 확률은 places.json k
@@ -267,10 +268,14 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         grp(out, id, p, n * 2, (k, u) => { const j = k >> 1, sx = (j - (n - 1) / 2) * 2.6, v = k & 1; return v ? [[1, 8, 7, 3, 1][u % 5], sx, -.75, 0, { ac: 'errand_shop', wv: u % 3 ? 1e9 : 0 }] : [[4, 8, 4, 7][u % 4], sx, .25, PI, { ac: 'work_focus', wv: u % 2 ? 1e9 : 0 }]; });
       });
       // 주말 교회와 성당(10:30~13:30 예배 뒤), 절(9~16시): 세 곳 중 두 곳 앞에 2~3명씩 작은 무리로 서서 인사하고 이야기한다. 어르신이 많다
-      if (we && !rain) around(SG.ch, px, pz, K.chR, p => {
-        if (!inW(h, [K.chH[p[2]]])) return;
-        const id = 'ch:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id); if (q % 3 > 1) return;
-        const m = 2 + q % 2; grp(out, id, p, m * 3 - (q >>> 4) % 2, (k, u) => {
+      // 종교 명절(holyDay)엔 그 종교의 모든 곳 앞에 한 무리 더, 그날 시간대에 (평일이어도, 추정)
+      // 교회와 성당(p[2] 0)의 주일 예배는 일요일만(토요일, 평일 공휴일엔 없음; 지방 regional-crowd churchK와 같음), 절은 쉬는 날 모두
+      const hd = holyDay(+now()), sun = kstDate(+now()).wd === 0;
+      if ((we || hd) && !rain) around(SG.ch, px, pz, K.chR, p => {
+        const hk = hd && hd.k === (p[2] ? 1 : 0), wk = p[2] ? we : we && sun; if (!wk && !hk) return;
+        if (!inW(h, hk ? (wk ? [K.chH[p[2]], hd.w] : [hd.w]) : [K.chH[p[2]]])) return;
+        const id = 'ch:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id); if (!hk && q % 3 > 1) return;
+        const m = 2 + q % 2 + !!hk; grp(out, id, p, m * 3 - (q >>> 4) % 2, (k, u) => {
           const gi = k / 3 | 0, a = (k % 3) * 2 * PI / 3 + gi, cx = (gi - (m - 1) / 2) * 3;
           return [p[2] ? [7, 8, 8, 7, 1][u % 5] : [8, 7, 0, 1, 8, 5, 6, 1][u % 8], cx + sin(a) * .7, -1.2 + cos(a) * .7, PI + a, { ac: 'social_chat', wv: u % 5 ? 0 : 1e9 }];
         });

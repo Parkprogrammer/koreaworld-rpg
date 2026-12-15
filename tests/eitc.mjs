@@ -13,12 +13,14 @@ assert.equal(eitc(1000, 'one'), 2850000); assert.equal(eitc(3200, 'one'), 0);
 assert.equal(eitc(1200, 'dual'), 3300000); assert.equal(eitc(3050, 'dual'), 1650000); assert.equal(eitc(4400, 'dual'), 0);
 assert.equal(eitc(0, 'single'), 0);
 // body.js: 8월에만, 일하는 사람만
-const { monthOf, settleWallet } = await import('../public/god/body.js');
-const old = { uuid: 'e1', age: 72, occupation: '경비원', household_type: '1인 가구', district: '노원구' }; // 70세 넘으면 월 165만 원 -> 연 1,980만 원, 단독
+const { monthOf, settleWallet, payOf } = await import('../public/god/body.js');
+const old = { uuid: 'e1', age: 72, occupation: '경비원', household_type: '1인 가구', district: '전북 전주시 완산구' }; // 70세 넘으면 월 165만 원 x 전북 임금 비(3,521 / 4,294) = 135만 원 -> 연 1,620만 원, 단독
+assert.equal(payOf(old), 135, 'regional wage');
+assert.equal(monthOf({ ...old, district: '노원구' }, Date.UTC(2026, 7, 10, 3)).ei, 0, 'Seoul 165 x 1.13 = 186 -> 2,232만 원, over the single cap');
 const aug = monthOf(old, Date.UTC(2026, 7, 10, 3)), jul = monthOf(old, Date.UTC(2026, 6, 10, 3));
 assert.equal(jul.ei, 0);
 assert.ok(aug.sp === null, 'single');
-assert.equal(aug.ei, eitc(165 * 12, 'single'));
+assert.equal(aug.ei, eitc(135 * 12, 'single'));
 assert.ok(aug.ei > 0, 'ei ' + aug.ei);
 const rich = monthOf({ uuid: 'e2', age: 45, occupation: '회사원', household_type: '1인 가구' }, Date.UTC(2026, 7, 10, 3));
 assert.equal(rich.ei, 0);

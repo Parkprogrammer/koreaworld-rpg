@@ -197,6 +197,64 @@ riding = { showNo: '472', ...r(e0, 10) }; assert.equal(cd.checkBus(0, 0), null);
   assert.equal(state(),'lost');
 }
 
+// Seoul has no fixed route array. The same passenger can offer the next
+// physical door opening, with no fare stamp and no invented destination.
+{
+  const {createBusSeats} = await import('../public/npc/bus-seat.js');
+  const {citizenMemory} = await import('../public/npc/citizen-memory.js');
+  const log = citizenMemory();
+  const bus = {edge:e0,active:true,doorAt:10,spawnN:1,motion:[39,0,9]};
+  let trip, exits = 0, now = 1000;
+  const seats = createBusSeats({trip:()=>trip,journal:()=>log,self:()=>'',now:()=>++now});
+  G.npc = {get busSeat(){return seats.view();}};
+  G.traffic = {get riding(){return riding;}, get busTrip(){return trip;},
+    toggleBusRide(){exits++;trip=riding=null;}};
+  box.querySelector = () => button;
+  box.querySelectorAll = sel => sel === 'button.stop' ? [button] : [];
+  const digit = {...key,code:'Digit1'};
+  const start = id => {
+    trip={bus,spawn:bus.spawnN,stops:0};
+    riding={showNo:'143',e:e0,s:39,seq:null};
+    bus.edge=e0; bus.motion=[39,0,9]; bus.doorAt++;
+    seats.board(bus,{uuid:id,displayName:'Rider'});
+    cd.checkBus(0,0);
+    assert.ok(box.innerHTML.includes('자리 양보하기'));
+    assert.ok(!box.innerHTML.includes('교통카드'));
+    press(key);
+    assert.ok(box.innerHTML.includes('다음 정류장에서 자동 하차'));
+    assert.ok(claimed(digit) && !claimed({...digit,code:'Digit2'}));
+    press(digit);
+    assert.ok(box.innerHTML.includes('자동 하차 취소'));
+  };
+  G.st.pos = {x:0,z:0};
+  start('cancel');
+  press(key);
+  trip.stops++;bus.doorAt++;
+  cd.checkBus(0,0);
+  assert.equal(exits,0);
+  assert.equal(log.recall('cancel').seat.guided,undefined);
+  start('missed');
+  trip.stops+=2;bus.doorAt++;
+  cd.checkBus(0,0);
+  assert.equal(exits,0,'never transfer a request to a later door call');
+  start('transfer');
+  trip={bus,spawn:bus.spawnN,stops:1};
+  cd.checkBus(0,0);
+  assert.equal(exits,0);
+  start('seoul');
+  bus.motion[2]=0;bus.motion[1]=5;
+  cd.checkBus(0,0);
+  assert.equal(exits,0,'no timer or braking alone can drop the player');
+  trip.stops++;bus.doorAt++;
+  bus.edge=e2;bus.motion=[59,0,10];riding.e=e2;riding.s=59;
+  cd.checkBus(0,0);cd.checkBus(0,0);
+  assert.equal(exits,1);
+  assert.ok(log.recall('seoul').seat.guided);
+  assert.equal(log.recall('transfer').seat.guided,undefined);
+  assert.equal(saved().busFare.서울,undefined);
+  assert.ok(!box.cl.has('on')&&!claimed(digit));
+}
+
 // 5. 연결 고정: 0.5 s 폴, traffic.riding 이 노선 차례를 넘김
 const cdSrc = rd('public/journey/city-discovery.js'), tr = rd('src/traffic/index.js');
 assert.ok(cdSrc.includes('safe.checkHaggle(G.st.pos.x, G.st.pos.z); safe.checkBus(G.st.pos.x, G.st.pos.z); safe.checkLegend('));
@@ -206,5 +264,5 @@ const en = JSON.parse(rd('public/i18n/en.json'));
 for (const k of ['🚌 {0}번 시내버스', '다음 정류장', '노선 정류장 정보 없음', '💳 교통카드 찍음 {0}원', '정류장', ...B.STOP_KIND.map(x => x[1])]) assert.ok(en[k] && !/[가-힣]/.test(en[k]), k);
 for (const s of [rd('public/journey/bus-ride-core.js'), cdSrc, tr]) assert.ok(!/[\u00b7\u2013\u2014]/.test(s));
 
-console.log(`[PASS] bus ride card: next ${NEXT_N} stops along the planned route order (passed stops dropped, loop and lasso wrap, distances), generic names from the stop data (${named}/${n} real stops reduce to a place name, no shop-like words); one transit card tap per ride (transfers tap again, ${BUS_FARE.toLocaleString()} won game fare, no money taken, saved per city); live in the 0.5 s poll, follows the bus past stops, hidden when notices are off and after alighting, nothing in Seoul`);
+console.log(`[PASS] bus ride card: next ${NEXT_N} stops along the planned route order (passed stops dropped, loop and lasso wrap, distances), generic names from the stop data (${named}/${n} real stops reduce to a place name, no shop-like words); one transit card tap per ride (transfers tap again, ${BUS_FARE.toLocaleString()} won game fare, no money taken, saved per city); live in the 0.5 s poll, follows the bus past stops, hidden when notices are off and after alighting, Seoul seat and next-door help without a regional fare stamp`);
 process.exit(0);

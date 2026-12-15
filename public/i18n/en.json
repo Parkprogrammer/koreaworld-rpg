@@ -2707,6 +2707,8 @@
   "버스 타기 (B)": "Ride the bus (B)",
   "고마워요. 내릴 곳 챙겨 드릴게요.": "Thanks! I'll watch for your stop.",
   "자동 하차할 곳을 고르세요": "Pick a stop to get off automatically",
+  "다음 정류장에서 자동 하차": "Get off automatically at the next stop",
+  "{0} “내릴 때예요! 조심히 가세요.”": "{0} “This is your stop! Take care.”",
   "자동 하차 취소": "Cancel auto exit",
   "곧 내려요. 짐 챙기세요!": "Almost there! Grab your things!",
   "도착하면 알려 드릴게요.": "I'll let you know when we arrive.",
@@ -12201,5 +12203,10 @@
 "연말 모임 귀갓길을 위해 홍대입구, 강남역, 종로2가, 여의도 등 번화가를 지나는 시내버스 막차가 새벽 1시까지 늘어납니다. 심야에는 택시도 더 다닙니다.": "To help people get home from year-end gatherings, the last city buses through busy areas such as Hongdae, Gangnam Station, Jongno 2-ga and Yeouido now run until 1 a.m. More taxis are out late at night too.",
 "송년회 끝나고 1시 막차 버스 탔다, 연말이라 늘려 줘서 다행": "Caught the 1 a.m. last bus after the year-end party, glad they extended it",
 "연말엔 버스가 새벽 1시까지 다니네, 택시 안 잡혀도 걱정 없음": "Buses run until 1 a.m. at year end, no worries even if I cannot get a taxi",
-"막차 연장 덕에 오늘은 버스로 집에 감": "Thanks to the later last bus, I am taking the bus home tonight"
+"막차 연장 덕에 오늘은 버스로 집에 감": "Thanks to the later last bus, I am taking the bus home tonight",
+"비 그치고 무지개 떴다, 다들 하늘 봐": "The rain stopped and there is a rainbow, everyone look up",
+"무지개 얼마 만에 보는지 모르겠다": "I can not remember the last time I saw a rainbow",
+"해 반대쪽 하늘에 무지개 크게 걸렸어요": "A big rainbow across the sky opposite the sun",
+"비가 온 뒤 기온이 낮아 다리와 고가도로 위에 먼저 살얼음이 생길 수 있습니다. 다리 위에서는 속도를 줄이고 앞차와 거리를 넓히세요.": "After the rain, bridges and overpasses can ice over first in this cold. Slow down on bridges and keep more distance from the car ahead.",
+"🌉 다리와 고가도로 위는 먼저 얼 수 있어요 (비 뒤 0~2도)": "🌉 Bridges and overpasses can ice over first (0 to 2°C after rain)"
 }

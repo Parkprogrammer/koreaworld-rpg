@@ -18,7 +18,8 @@ import { createNightMarkets, TOAST_R as NM_TOAST_R, PROP_R as NM_PROP_R, DROP_R 
 import { createSouvenirs } from './souvenir.js';
 import { createShelf, SHELF_GOAL, SHELF_REWARD } from './shelf-core.js';
 import { createTransitPass, GOAL as PASS_GOAL } from './transit-pass.js';
-import { createBusRide, nextStops, rideCard, dropState } from './bus-ride-core.js';
+import { createBusRide } from './bus-ride-core.js';
+import { ridePanel } from './bus-ride-ui.js';
 import { createFinds, FIND_REWARD, FIND_AFTER_H, SNACKS } from './finds-core.js';
 import { createPuddles, puddlesNear, segHit as pdSegHit, wetK as pdWetK, GOAL as PD_GOAL, PUDDLE_XP, RIPPLE_S as PD_RIPPLE_S, DRY_MIN as PD_DRY_MIN } from './puddle-core.js';
 import { createStones, swayAt as stSwayAt, radiusOf as stRadiusOf, STONE_COVER, STONE_COL, FLAT as ST_FLAT, MAX_STONES as ST_MAX, MIN_STONES as ST_MIN, NEAR_M as ST_NEAR, FALL_S as ST_FALL_S, STONE_XP } from './stone-core.js';
@@ -285,144 +286,15 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   }
   // 지방 버스 타기 칸(bus-ride-core.js): 광역시 시내버스를 타는 동안 다음 정류장 3곳(일반 지명, 남은 거리)과 교통카드 '요금 냄' 도장.
   // 저절로 뜨는 알림이 아니라 탄 동안의 안내라 알림 '끔'일 때만 숨김. 글이 바뀔 때만 다시 그림
-  const busRide = createBusRide(core.saved), busBox = D.createElement('div');
-  busBox.id = 'journey-bus';
-  busBox.setAttribute?.('role', 'status'); busBox.setAttribute?.('aria-live', 'polite');
-  const bcss = D.createElement('style');
-  bcss.textContent = '#journey-bus{position:fixed;left:16px;bottom:220px;z-index:39;max-width:min(300px,78vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.84);color:#fff;font-size:13px;line-height:1.5;opacity:0;transform:translateY(6px);transition:opacity .3s,transform .3s;pointer-events:none}#journey-bus.on{opacity:1;transform:none}#journey-bus small{opacity:.75}#journey-bus .st{display:inline-block;margin-top:4px;padding:1px 7px;border:2px solid #f6c344;border-radius:6px;color:#f6c344;font-weight:700;font-size:12px;transform:rotate(-3deg)}';
-  bcss.textContent += `
-    #journey-bus button{display:flex;gap:8px;align-items:center;margin-top:7px;padding:7px 10px;min-height:40px;border:0;border-radius:8px;background:#a7f3d0;color:#073b38;font:inherit;cursor:pointer}
-    #journey-bus.on button{pointer-events:auto}
-    #journey-bus button.stop{width:100%;margin-top:3px;padding:4px 7px;min-height:36px;color:white;background:#394954}
-    #journey-bus button.stop small{margin-left:auto}
-    #journey-bus button.stop kbd{background:#fff2}
-    #journey-bus button.stop:hover{background:#256657}
-    #journey-bus .soon{color:#ffe591;font-weight:700}
-    @media(max-height:630px){body.mb-touch #journey-bus button.stop{min-height:30px;padding:2px 5px}}
-    #journey-bus button:active{background:#6ee7b7}
-    #journey-bus .thanks{margin-top:6px;color:#a7f3d0}
-    #journey-bus kbd{font:600 11px system-ui;padding:2px 4px;border-radius:4px;background:#fff9}
-    body.mb-touch #journey-bus kbd{display:none}
-    body.mb-port #journey-bus{left:8px;bottom:min(382px,100dvh - 286px);max-width:calc(100vw - 104px);line-height:1.3}
-    @media(max-height:700px){
-      body.mb-port #journey-bus{top:calc(106px + var(--mb-t,0px));bottom:auto;padding:5px 8px;font-size:12px;line-height:1.2}
-      body.mb-port #journey-bus button{margin-top:4px}
-      body.mb-port #journey-bus .thanks{margin-top:3px}
-      body.mb-port #journey-bus button.stop{margin-top:2px}
+  const busRide = createBusRide(core.saved);
+  const { checkBus, cancelDrop } = ridePanel(G, userToast).attach({
+    blocked:() => !!quiz, hidden:() => toastLevel === 'off',
+    step(rd,x,z,now) {
+      const ev = busRide.step(rd,core.cityAt(x,z)?.id || null,now);
+      if (ev.boarded) save();
+      return ev.ride;
     }
-    @media(max-height:540px){#journey-bus{bottom:clamp(12px,100dvh - 306px,220px)}}
-    @media(max-height:420px){#journey-bus{left:30%;top:26%;bottom:auto;font-size:12px;line-height:1.3;padding:6px 10px}}
-  `;
-  D.head?.appendChild?.(bcss); D.body?.appendChild?.(busBox);
-  let busView, busSeat, drop, picks = 0;
-  const pickKey = e => picks && !quiz && e.shiftKey && !(e.altKey || e.metaKey || e.ctrlKey) &&
-    /^Digit[123]$/.test(e.code) && +e.code[5] <= picks ? +e.code[5] : 0;
-  // Keep B for alighting. While the ride card is up, a late Shift+B
-  // must not drop the player into traffic after the doors have closed.
-  const seatKey = { code:'KeyB', shift:true };
-  const seatClaim = e => e.type !== 'keyup' && (keyIs(seatKey,e) || !!pickKey(e));
-  function seatKeyDown(e) {
-    if (!seatClaim(e) || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName) ||
-        D.activeElement?.isContentEditable || D.body.classList.contains('ui-modal')) return;
-    e.preventDefault();
-    if (e.repeat) return;
-    const pick = pickKey(e);
-    if (pick) busBox.querySelectorAll('button.stop')[pick-1]?.click();
-    else if (busSeat?.offer || drop) busBox.querySelector('button')?.click();
-    else toast?.('지금은 자리를 양보할 수 없어요.');
-  }
-  function checkBus(x, z, now = Date.now()) {
-    let traffic, rd = null; try { traffic = trafficNow(); rd = traffic?.riding || null; } catch {}
-    const ev = busRide.step(rd, core.cityAt(x, z)?.id || null, now);
-    if (ev.boarded) save();
-    if (!ev.ride || toastLevel === 'off') {
-      if (busView) {
-        globalThis.__keyClaims?.delete(seatClaim);
-        globalThis.removeEventListener?.('keydown',seatKeyDown,true);
-        busView = busSeat = drop = null; picks = 0; busBox.classList.remove('on'); busBox.innerHTML = '';
-      }
-      return null;
-    }
-    if (!busView) {
-      (globalThis.__keyClaims ||= new Set()).add(seatClaim);
-      globalThis.addEventListener?.('keydown',seatKeyDown,true);
-    }
-    const seat = G?.npc?.busSeat;
-    // Only the passenger we actually gave the seat to can help. A transfer,
-    // a different body or turning off the card quietly withdraws consent.
-    const help = seat?.guided && seat.ride === traffic?.busTrip && traffic.toggleBusRide;
-    const stops = nextStops(rd, undefined, !!help);
-    const c = rideCard(ev.ride, stops, ev.ride.city);
-    if (!help || seat !== busSeat) drop = null;
-    const status = drop && dropState(drop, rd, seat.ride, stops);
-    if (status === 'lost') {
-      drop = null;
-      userToast?.('정류장이 바뀌어 자동 하차를 취소했어요.');
-    } else if (status === 'open') {
-      const name = drop.name;
-      drop = null;
-      traffic.toggleBusRide();
-      if (!traffic.busTrip) {
-        seat.guided();
-        userToast?.(`${seat.name} “${name} 다 왔어요! 잘 가요.”`);
-      }
-      return checkBus(x,z,now);
-    }
-    picks = help && !drop ? stops.length : 0;
-    // Keep focus and a touch already in progress across distance updates.
-    // The route can change underneath identical stop names.
-    if (busView?.ride === ev.ride && busSeat === seat && busView.drop === drop &&
-        busView.status === status && busView.picks === picks && busView.stops.length === stops.length &&
-        stops.every((s,i) => {
-          const old = busView.stops[i];
-          return old.name === s.name && old.edge === s.edge && old.at === s.at && old.raw === s.raw;
-        })) {
-      for (let i = 0; i < stops.length; i++) {
-        const el = busView.distances?.[i], text = fmtD(stops[i].d);
-        if (el && el.textContent !== text) el.textContent = text;
-      }
-      return c;
-    }
-    const refresh = () => checkBus(G.st?.pos?.x ?? x,G.st?.pos?.z ?? z);
-    const prompt = picks ? '<small>자동 하차할 곳을 고르세요</small>' : '<small>다음 정류장</small>';
-    const rows = c.stops.map((t,i) => {
-      const label = `<span>${esc(t.name)}</span> <small>${fmtD(t.d)}</small>`;
-      return picks ? `<button class="stop" type="button">${label}<kbd>Shift+${i+1}</kbd></button>` :
-        `<div>${t.icon} ${label}</div>`;
-    }).join('');
-    const extra = !seat ? '' : seat.offer
-      ? `<button type="button"><b>${esc(seat.name)}</b><span>자리 양보하기</span><kbd>Shift+B</kbd></button>`
-      : drop ? `<div class="thanks"><b>${esc(seat.name)}</b> ${status === 'near' ? '<span class="soon">곧 내려요. 짐 챙기세요!</span>' : '<span>도착하면 알려 드릴게요.</span>'}</div>
-          <button type="button"><b>${esc(drop.name)}</b><span>자동 하차 취소</span><kbd>Shift+B</kbd></button>`
-      : `<div class="thanks"><b>${esc(seat.name)}</b> ${picks ? '<span>고마워요. 내릴 곳 챙겨 드릴게요.</span>' : '<span>고마워요. 잠깐 눈 좀 붙일게요.</span>'}</div>`;
-    const html = `<b>${esc(c.title)}</b>` + (c.sub ? ` <small>${esc(c.sub)}</small>` : '')
-      + (rows ? `<div>${prompt}</div>` + `<div class="destinations">${rows}</div>` : '<div><small>노선 정류장 정보 없음</small></div>')
-      + `<div class="st">${esc(c.stamp)}</div>` + extra;
-    busSeat = seat;
-    busBox.innerHTML = html;
-    busView = { ride:ev.ride, drop, status, picks, stops, distances:busBox.querySelectorAll?.('.destinations small') };
-    if (seat?.offer) busBox.querySelector('button').onclick = () => {
-      if (seat !== busSeat || !seat.offer()) toast?.('지금은 자리를 양보할 수 없어요.');
-      refresh();
-    };
-    else if (drop) busBox.querySelector('button').onclick = () => {
-      if (seat === busSeat) drop = null;
-      refresh();
-    };
-    else if (picks) busBox.querySelectorAll('button.stop').forEach((btn,i) => {
-      btn.onclick = () => {
-        const r = traffic.riding;
-        // A stale tap must never select a new stop in the same row.
-        const state = dropState(stops[i],r,traffic.busTrip,nextStops(r,undefined,true));
-        if (seat === G.npc?.busSeat && seat.ride === traffic.busTrip && !drop && picks &&
-            (state === 'waiting' || state === 'near')) drop = stops[i];
-        else userToast?.('정류장이 바뀌어 자동 하차를 취소했어요.');
-        refresh();
-      };
-    });
-    busBox.classList.add('on');
-    return c;
-  }
+  });
   // 물수제비(skip-core.js): 물가를 걸을 때(발밑은 땅, 둘레 10 m 안에 물) 작은 칸에 안내와 단추. Shift+K(또는 단추) 한 번에 힘 막대(CSS 로 오르내림),
   // 한 번 더에 돌을 놓음. 결과는 칸에(3초), 자리 최고 기록을 새로 세우면 '+XP' 알림. 키는 물가에서만 잡음. 알림 '끔'이면 칸도 없음. 그리기 0
   const skip = createSkips(core.saved), skBox = D.createElement('div');
@@ -4493,7 +4365,7 @@ body.photo-mode #view-hint{display:none}`;
   function setToastLevel(v) {
     if (!writeToastLevel(v)) return false;
     toastLevel = v;
-    if (v === 'off') drop = null;
+    if (v === 'off') cancelDrop();
     if (v !== 'all') radio.classList.remove('on');
     toast(v === 'all' ? '🔔 여정 알림: 모두 보여요' : v === 'quiet' ? '🔕 여정 알림: 도장과 보상만 보여요 (라디오, 퀴즈, 안내 숨김)' : '🚫 여정 알림: 끔 (도장과 보상은 그대로 받아요)');
     return true;

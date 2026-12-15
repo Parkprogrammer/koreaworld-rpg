@@ -373,6 +373,22 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let cloudO = 0, dustO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0, frost = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
+  // 무지개: 비가 막 그친 뒤(땅 물기 wetCover가 아직 많고) 하늘이 개었고 해 고도가 42도 아래일 때, 해 반대쪽(태양 반대점) 둘레 40.6~42.4도에
+  //   (빨강이 바깥, 물방울 굴절의 주무지개 각). 실황이나 평년 날씨일 때만(고른 날씨는 비가 언제 그쳤는지 모름). 지평선 아래는 그리지 않음.
+  //   보이는 세기(RB_A)와 조건의 문턱은 추정. 그리기 호출은 보일 때만 1개. 바깥 50.1~53.6도에 색 순서가 거꾸로인(빨강이 안쪽) 쌍무지개를
+  //   주무지개의 RB_2 배 밝기로(물방울 안 두 번 반사, 흔히 인용하는 약 43%). 두 무지개 사이가 어두운 띠는 더하기 섞기라 그리지 않음(단순화)
+  const RB_D = 1200, RB_IN = 40.6, RB_OUT = 42.4, RB2_IN = 50.1, RB2_OUT = 53.6, RB_2 = .43, RB_A = .32, RB_N = 96;
+  const rbGeo = new THREE.BufferGeometry(); { const P = [], T = [], I = [], tn = d => RB_D * Math.tan(d * Math.PI / 180);
+    for (const [d0, d1, o] of [[RB_IN, RB_OUT, 0], [RB2_IN, RB2_OUT, 2]]) { const r0 = tn(d0), r1 = tn(d1), b = P.length / 3; /* rbT: 주무지개 0~1, 쌍무지개 2~3 */
+      for (let i = 0; i <= RB_N; i++) { const a = i / RB_N * Math.PI * 2, c = Math.cos(a), si = Math.sin(a); P.push(c * r0, si * r0, 0, c * r1, si * r1, 0); T.push(o, o + 1); if (i < RB_N) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } }
+    rbGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rbGeo.setAttribute('rbT', new THREE.Float32BufferAttribute(T, 1)); rbGeo.setIndex(I); }
+  const rbMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 }, uY: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'attribute float rbT; varying float vT; varying float vY; void main() { vT = rbT; vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform float uA; uniform float uY; varying float vT; varying float vY; void main() { if (vY < uY) discard; float s2 = step(1.5, vT), t = vT - 2.0 * s2, h = mix(1.0 - t, t, s2) * 0.8; vec3 c = clamp(vec3(abs(h * 6.0 - 3.0) - 1.0, 2.0 - abs(h * 6.0 - 2.0), 2.0 - abs(h * 6.0 - 4.0)), 0.0, 1.0); float e = smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.85, t) * mix(1.0, ' + RB_2.toFixed(2) + ', s2); gl_FragColor = vec4(c * uA * e, 1.0); }' });
+  const rbMesh = new THREE.Mesh(rbGeo, rbMat); rbMesh.name = 'weather-rainbow'; rbMesh.frustumCulled = false; rbMesh.visible = false; rbMesh.renderOrder = 3; root.add(rbMesh);
+  let rbK = 0, sunL = null; const _rbS = new THREE.Vector3();
+  // 무지개 세기 목표(0~1): 해 고도 sinAlt, 땅 물기 wc(비 그친 뒤 .8에서 줄어듦), 구름 덮임 co, 지금 날씨 모드
+  const rainbowOn = (sinAlt, wc, co, m) => m !== 'rain' && m !== 'snow' && m !== 'haze' && wc > .5 && co < .45 && sinAlt > .035 && sinAlt < Math.sin(RB_OUT * Math.PI / 180) ? 1 : 0;
 
   const lPos = new Float32Array(N * 6), lCol = new Float32Array(N * 6), pts = new Float32Array(N * 4);
   const sPos = new Float32Array(N * 3), sSeed = new Float32Array(N);
@@ -544,6 +560,13 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
         fog.near = Math.min(fog.near, near); fog.far = Math.min(fog.far, far);
       }
     }
+    { /* 무지개(위 rainbowOn): 그려진 해(장면의 방향광) 반대쪽 */
+      if (!sunL) scene.traverse(o => { if (!sunL && o.isDirectionalLight) sunL = o; });
+      if (sunL) _rbS.copy(sunL.position).sub(sunL.target.position).normalize();
+      const want = sunL && focusPos && (liveOn || climOn) ? rainbowOn(_rbS.y, wetCover, cloudO, mode) * RB_A : 0;
+      rbK += (want - rbK) * Math.min(1, dt * .4); rbMesh.visible = rbK > .01;
+      if (rbMesh.visible) { rbMesh.position.set(cx - _rbS.x * RB_D, cy - _rbS.y * RB_D, cz - _rbS.z * RB_D); rbMesh.lookAt(cx, cy, cz); rbMat.uniforms.uA.value = rbK; rbMat.uniforms.uY.value = cy - 2; }
+    }
     if (mode === 'rain' || mode === 'wind') {
       const rain = mode === 'rain', span = rain ? 85 : 190;
       lineMat.opacity = rain ? (todId === 'night' ? .38 : .62) : .85;
@@ -605,7 +628,7 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
     /* 평년 주간(추정, 실황 예보를 못 받을 때): 오늘부터 n일 그 자리 평년 최저(3시), 최고(15시, 높이 뺀 관측소 섞음)와 가까운 관측소의 그 달 강수일수로 비 올 확률(%, 5 단위) */ normalDays(t = Date.now(), n = 7, la = hereLL[0], lo = hereLL[1], y = hereY) { if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } const D = climDays(la, lo), out = []; for (let i = 0; i < n; i++) { const ti = t + i * 864e5, k = new Date(ti + 9 * 36e5), mo = k.getUTCMonth(), ml = new Date(Date.UTC(k.getUTCFullYear(), mo + 1, 0)).getUTCDate(); out.push({ t: ti, lo: normalTempC(ti, 3, la, 1, lo, y), hi: normalTempC(ti, 15, la, 1, lo, y), p: Math.round(D[mo] / ml * 20) * 5, c: climSky(ti, la, lo) }); } return out; },
     /* 호수, 저수지 얼음(0~1, 추정): 그 자리 그날 평년 하루 평균 기온(높이 뺀 관측소 섞음)이 0도에서 -3도로 내려가는 동안 얼음 조각이 넓어짐. 서울 1월 약 0.8, 춘천 1월 1, 대전 1월 약 0.3, 광주 부산 제주 0. 실황 기온이 8도 넘으면 0(포근한 날). 한강 본류는 흐르는 큰 물이라 쓰지 않음 */ get lakeIce() { let [la, lo] = hereLL; if (!Number.isFinite(la)) { la = curOrigin.lat; lo = curOrigin.lon; } if (liveData.live && liveData.tempLive > 8) return 0; const m = normalTempC(Date.now(), null, la, 0, lo, hereY) + (climOn ? climAnomAvg() : 0); /* 평년 날씨면 지난 닷새 치우침 평균만큼(얼음은 며칠 추위가 쌓여야, 추정) */ return Math.max(0, Math.min(1, -m / 3)); },
     /* 실황 기온과 이 시각 평년 기온(실황 격자 자리, 격자 높이 elevM, 관측소 섞음)의 차(도, 소수 한 자리). 실황 없으면 null. 평년 쪽은 추정 */ get anomC() { const L = liveData; if (climOn && Number.isFinite(L.tempC)) { const gh = globalThis.__game?.clockH?.(); return Math.round((L.tempC - normalTempC(Date.now(), gh >= 0 ? gh : null, hereLL[0], 1, hereLL[1], hereY)) * 10) / 10; } /* 평년 날씨면 그날 치우침과 맑은 날 일교차만큼(모두 추정) */ if (!L.live || typeof L.tempLive !== 'number' || !Number.isFinite(L.lat)) return null; return Math.round((L.tempLive - normalTempC(Date.now(), null, +L.lat, 1, +L.lon, L.elevM ?? NaN)) * 10) / 10; },
-    get climOn() { return climOn; }, anomAvg(n = 5, t = Date.now()) { return climOn ? climAnomAvg(t, n) : 0; }, /* 평년 날씨면 지난 n일 치우침 평균, 아니면 0 */ get climRoad() { return climOn ? climRd : null; }, get rh() { const L = liveData; return L.live && L.rhLive != null ? L.rhLive : climRH(Date.now(), globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1]); }, /* 상대습도(%): 실황, 없으면 평년 추정 */ get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
+    get climOn() { return climOn; }, get rainbow() { return rbK > .1; }, /* 무지개가 하늘에 보이는 중 */ anomAvg(n = 5, t = Date.now()) { return climOn ? climAnomAvg(t, n) : 0; }, /* 평년 날씨면 지난 n일 치우침 평균, 아니면 0 */ get climRoad() { return climOn ? climRd : null; }, get rh() { const L = liveData; return L.live && L.rhLive != null ? L.rhLive : climRH(Date.now(), globalThis.__game?.clockH?.(), mode === 'rain' || mode === 'snow', hereLL[0], hereLL[1]); }, /* 상대습도(%): 실황, 없으면 평년 추정 */ get icy() { return (autoMode !== null && mode === autoMode && liveData.tempLive != null && liveData.tempLive <= 0 || climOn && liveData.tempC <= 0) && (wetCover > 0 || snowCover > 0); },
     setOrigin(o) { curOrigin = o || SEOUL_ORIGIN; }, setWeather,
     cycleWeather(silent = false) { return setWeather(WEATHER_MODES[(modeIdx + 1) % WEATHER_MODES.length], silent); },
     getWindVector, syncLiveWeather, liveTick, update,

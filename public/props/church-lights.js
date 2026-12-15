@@ -94,6 +94,8 @@ export function make(L) {
         if (!it.t) m.setColorAt(i, C.setRGB(...it.col));
       }
       lit = +on;
+      // 교회 자리(탑마다 하나, 8 m 칸으로 겹침 지움): 지방 거리 사람(npc/regional-crowd.js churchK)이 일요일, 성탄에 씀
+      { const seen = new Set(), ch = []; for (const it of items) { const k = Mround(it.x / 8) + ',' + Mround(it.z / 8); if (!seen.has(k)) { seen.add(k); ch.push([it.x, it.z]); } } o.scene.userData.churches = ch; }
       nmat.emissive.setRGB(...NEON.map(v => v * Mmin(1.4, 0.4 + g)));
       all.forEach((m, t) => { m.count = n[t]; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (n[t]) m.computeBoundingSphere(); if (t) m.visible = n[t] > 0 || !m.frustumCulled; });
     };
@@ -118,7 +120,7 @@ export function make(L) {
       ...o, geometry: unit(), maxCount: MAX[0], radius: [900, 520], move: 80, target: 'coll', col: true,
       compute: function* (ctx) { return isKr(o, ctx.tx, ctx.tz) ? (yield* civicCrossesSteps(ctx)).map(neon) : []; }, write: () => {},
       onRebuild: (placed, x, z, r) => { lx = x; lz = z; lr = r; fetchPoi(); draw(placed); },
-      onDispose: () => { gone = true; o.scene.remove(nm); nm.dispose(); nm.geometry.dispose(); nmat.dispose(); },
+      onDispose: () => { gone = true; if (o.scene.userData.churches) o.scene.userData.churches = []; o.scene.remove(nm); nm.dispose(); nm.geometry.dispose(); nmat.dispose(); },
     });
     const up = api.update;
     api.update = (dt, p) => { up(dt, p); if (lit >= 0 && +(glow() > 0.3) !== lit) draw(last); else if (lit > 0) nmat.emissive.setRGB(...NEON.map(v => v * Mmin(1.4, 0.4 + glow()))); };

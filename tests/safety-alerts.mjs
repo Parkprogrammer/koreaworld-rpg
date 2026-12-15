@@ -50,9 +50,17 @@ assert.deepEqual(pickAlerts(W({ icy: true }), 7), ['icy']);
 assert.deepEqual(pickAlerts(W({ icy: true }), 14), [], '낮');
 assert.deepEqual(pickAlerts(W({ icy: false }), 7), []);
 assert.ok(T.al_icy); { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_icy]); }
+// 다리 먼저 얼음(bridgeIce): 3시간 안 비, 실황 0~2도, 5~10시. 길 전체 살얼음(icy)이면 그것만
+assert.deepEqual(pickAlerts(W({}, { dryH: 1, tempLive: 1.5 }), 7), ['bridgeIce']);
+assert.deepEqual(pickAlerts(W({ icy: true }, { dryH: 1, tempLive: 1.5 }), 7), ['icy']);
+assert.deepEqual(pickAlerts(W({}, { dryH: 1, tempLive: 1.5 }), 7, ['icy']), []);
+assert.deepEqual(pickAlerts(W({}, { dryH: 1, tempLive: 3 }), 7), []); assert.deepEqual(pickAlerts(W({}, { dryH: 5, tempLive: 1 }), 7), []);
+assert.deepEqual(pickAlerts(W({}, { dryH: null, tempLive: 1 }), 7), []); assert.deepEqual(pickAlerts(W({}, { dryH: 1, tempLive: 1 }), 12), []);
+{ const { BRIDGE_ICE_C, ICE_AFTER_H } = await import('../public/traffic-ext/regional.js'); assert.equal(BRIDGE_ICE_C, 2); assert.equal(ICE_AFTER_H, 3); }
+assert.ok(T.al_bridgeIce); { const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.al_bridgeIce]); }
 console.log('safety-alerts icy ok');
 // 휴대폰 날씨 앱 지금 날씨 카드: weather.icy면 살얼음 줄
-{ const ph3 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.match(ph3, /\$\{w\.icy \? note\(T\.icyNow\) : ''\}/); assert.ok(T.icyNow);
+{ const ph3 = fs.readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'); assert.match(ph3, /\$\{w\.icy \? note\(T\.icyNow\) : \(\(r\) => r && r\.dryH != null && r\.dryH >= 0 && r\.dryH < 3 && r\.tempLive > 0 && r\.tempLive <= 2 && T\.bridgeIceNow \? note\(T\.bridgeIceNow\) : ''\)\(w\.climRoad \|\| \(w\.liveOn \? L : null\)\)\}/); assert.ok(T.bridgeIceNow); assert.ok(T.icyNow);
   const en = JSON.parse(fs.readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); assert.ok(en[T.icyNow]); console.log('safety-alerts phone icy ok'); }
 // 풍랑: 실황 파고 3 m 넘으면 sea 문자, 여객선 묶임(ferries.js gale)
 { const W = { liveOn: true, liveData: { waveM: 3.4, windSpeedMs: 6 } }; assert.deepEqual(pickAlerts(W, 10), ['sea']); assert.deepEqual(pickAlerts({ liveOn: true, liveData: { waveM: 2 } }, 10), []);
