@@ -11,7 +11,7 @@ export function createBusSeats({ trip, journal, self, now = Date.now }) {
 
   function view() {
     const ride = trip(), bus = ride?.bus;
-    if (!bus?.active || ride.spawn !== bus.spawnN) return null;
+    if (!bus?.active || bus.off || bus.respawn || ride.spawn !== bus.spawnN) return null;
     if (given?.ride === ride) return given;
     const rider = arrivals.get(bus);
     if (!rider || rider.stop !== bus.doorAt || rider.spawn !== bus.spawnN ||
@@ -23,7 +23,7 @@ export function createBusSeats({ trip, journal, self, now = Date.now }) {
       const log = journal(), ref = now();
       if (!log.apply({type:'seat',id:rider.id,at:ref})) return false;
       arrivals.delete(bus);
-      given = { ride, name:rider.name, guided() {
+      given = { ride, name:rider.name, atStop:ride.stops, guided() {
         if (given === this && log === journal())
           log.apply({type:'guideSeat',id:rider.id,at:now(),ref});
       }};
