@@ -446,7 +446,7 @@ def attribute_spikes(res, evs):
             elif edge == "end" and key in starts:
                 s = starts.pop(key)
                 if "tts" in s and "tts" in e and s["tts"] < e["tts"]:
-                    spans.setdefault(key, []).append((s, e))
+                    spans[key] = (s["tts"], e["tts"])
             continue
         k = key, json.dumps(e.get("id", e.get("id2")), sort_keys=True)
         if e.get("ph") in ("b", "B"):
@@ -460,14 +460,13 @@ def attribute_spikes(res, evs):
         leg["spikes"] = []
     for key, a, b in wins:
         pid, tid, name = key
-        li = int(name.rsplit("-", 1)[1])
+        li = int(name.partition(":")[0].rsplit("-", 1)[1])
         wall = (b - a) / 1000
-        # performance.now() can be quantized to 100 us. Match only a pair that
-        # contains this spike, falling back to its full elapsed time without CPU data.
-        pair = next(((s, e) for s, e in spans.get(key, []) if s["ts"] <= a + 100 and e["ts"] >= b - 100), None)
+        # Chrome can round the time origin and performance.now() independently.
+        # Match by process, thread, leg and invocation. Missing CPU data costs full wall time.
         cpu, gc_ms, attributed = None, 0, wall
-        if pair:
-            start, end = (m["tts"] for m in pair)
+        if key in spans:
+            start, end = spans[key]
             gc_cpu = [(e["tts"], e["tts"] + e["tdur"]) for e in gc
                       if e["pid"] == pid and e["tid"] == tid and "tts" in e and "tdur" in e]
             gc_ms = union_ms(gc_cpu, start, end)
@@ -485,6 +484,24 @@ def attribute_spikes(res, evs):
         leg["maxCommitCpuMs"] = round(max(att + [within]), 2)
     res["maxCommitCpuMs"] = max(l["maxCommitCpuMs"] for l in res["legs"])
     res["traced"] = len(xs) > 0
+
+def check_spike_matching():
+    # Two clock readings can differ by more than 100 us, even for the same mark.
+    events = []
+    for seq, cpu in enumerate((260, 2200, None)):
+        name = "commit-spike-0:" + str(seq)
+        t = 1000 + seq * 3000
+        events.extend([dict(pid=1, tid=2, name=name, ph="b", ts=t),
+                       dict(pid=1, tid=2, name=name, ph="e", ts=t + 2400),
+                       dict(pid=1, tid=2, name=name + "/start", ph="I", ts=t + 130, tts=t)])
+        if cpu is not None:
+            events.append(dict(pid=1, tid=2, name=name + "/end", ph="I", ts=t + 2520, tts=t + cpu))
+    result = {"legs": [{"maxCommitMs": 2.4}]}
+    attribute_spikes(result, events)
+    # Preserve real CPU overruns and charge the entire interval for an incomplete pair.
+    assert [s["attributedMs"] for s in result["legs"][0]["spikes"]] == [0.26, 2.2, 2.4]
+
+check_spike_matching()
 
 def measure_flight(browser):
     # Fresh worker and chunk caches; CDP trace (thread CPU + V8 GC) to attribute over-budget frames.
