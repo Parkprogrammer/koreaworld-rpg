@@ -76,6 +76,16 @@ export function createNpcManager(
   let guests = [], guestOnly = false; const hide = new Set(); let nearAv = null, nearP = null;
   const o3 = new THREE.Object3D(), tmpCol = new THREE.Color(), accCol = new THREE.Color(), tmpV = new THREE.Vector3();
   o3.rotation.order = 'YXZ';
+  // The same palette colours recur across actors and frames. Only tint a scratch copy.
+  const palette = new Map();
+  function baseColor(hex) {
+    let color = palette.get(hex);
+    if (!color) {
+      if (palette.size >= 512) palette.clear();
+      palette.set(hex, color = new THREE.Color().setHex(hex));
+    }
+    return color;
+  }
 
   const [promptEl, tickerEl, drawerEl, bub, pillEl] = NC.p.map((s, i) => mkEl(i && i < 3 ? 'div' : 'button', s ? { id: 'npc-' + s } : { className: 'npc-bub' }, D.body));
   const setOpen = v => (open = v, cls(drawerEl, 'open', v), cls(pillEl, 'on', v));
@@ -1423,7 +1433,7 @@ export function createNpcManager(
         }
       }
       // 부딪힘: 걷는 플레이어가 빠르게 몸을 부딪치면 밀려 비틀하고 돌아보며 한마디 한다 (아는 사이면 웃어넘긴다)
-      const dh = hy(a.x - px, a.z - pz);
+      const dh = flyH || walking && pvS > 1.3 ? hy(a.x - px, a.z - pz) : Infinity;
       if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
         const k = a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0;
         const stamp = deed(a.npc.uuid, 'b');
@@ -1494,9 +1504,18 @@ export function createNpcManager(
       const col = acc(a), k = slot.c.k++; slot.n++;
       if (a.buskLift) gy += a.buskLift;
       a._gy = gy; a._idx = k;
-      o3.position.set(a.x, gy, a.z); o3.rotation.set(a.kdT > 0 ? a.kdR : 0, a.yaw, 0); o3.scale.set(a.hs * (a.wf || 1), a.hs, a.hs * (a.wf || 1)); o3.updateMatrix(); /* wf: 체형 너비(look.js WIDTH, 아바타와 같은 표) */
+      // Upright walkers only rotate about Y. Keep the full YXZ transform for a fall.
+      const width = a.hs * (a.wf || 1);
+      if (a.kdT > 0) {
+        o3.position.set(a.x, gy, a.z); o3.rotation.set(a.kdR, a.yaw, 0);
+        o3.scale.set(width, a.hs, width); o3.updateMatrix();
+      } else {
+        const c = cos(a.yaw) * width, s = sin(a.yaw) * width;
+        o3.matrix.set(c, 0, s, a.x, 0, a.hs, 0, gy, -s, 0, c, a.z, 0, 0, 0, 1);
+      }
       slot.m.setMatrixAt(k, o3.matrix);
-      slot.m.setColorAt(k, col ? tmpCol.setHex(a.c).lerp(accCol.setHex(col), nc || hl ? .2 + .07 * sn6 : .16) : tmpCol.setHex(a.c)); if (slot.l && a.lk) slot.l.set(a.lk, k * 3);
+      const base = baseColor(a.c);
+      slot.m.setColorAt(k, col ? tmpCol.copy(base).lerp(accCol.setHex(col), nc || hl ? .2 + .07 * sn6 : .16) : base); if (slot.l && a.lk) slot.l.set(a.lk, k * 3);
       // 고개 돌리기: 걸어서 6.5m 안으로 지나가는 플레이어를 앞쪽에서 1.6초쯤 힐끗 보고 고개를 되돌린다(말 거는 상대면 계속 본다).
       // 사람마다 보는 성향이 다르고(아이는 더 자주), 걷다가 가끔 옆 가게 쪽도 본다
       let ht = 0; a.chat = 0;

@@ -53,6 +53,15 @@ for (const c of built) {
   assert.deepEqual(sf.placeShopFronts(ctx), out, 'deterministic');
   const n = {};
   const floor = out.filter(it => R[kindOf(it)]);
+  const doors = out.filter(it => kindOf(it) === 'door');
+  for (const stand of floor.filter(it => kindOf(it) === 'stand')) {
+    for (const door of doors) {
+      if (Math.abs(stand.yaw - door.yaw) > 1e-5) continue;
+      const dx = door.x - stand.x, dz = door.z - stand.z;
+      if (Math.abs(dx * Math.sin(stand.yaw) + dz * Math.cos(stand.yaw)) > .01) continue;
+      assert.ok(Math.hypot(dx, dz) >= .7 + .475, 'stand clears the doorway on the same wall');
+    }
+  }
   for (const it of out) {
     const k = kindOf(it);
     n[k] = (n[k] || 0) + 1;

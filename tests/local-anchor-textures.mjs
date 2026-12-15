@@ -6,9 +6,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { SEOUL_ORIGIN as O0 } from '../src/districts.js';
 
-const root = new URL('..', import.meta.url).pathname;
+const root = fileURLToPath(new URL('..', import.meta.url));
 const SH = JSON.parse(fs.readFileSync(root + 'public/data/streamer-shaders.json', 'utf8'));
 const streamer = fs.readFileSync(root + 'src/streamer.js', 'utf8');
 const hook = (sec, k) => SH[sec].find(([n]) => n === k)?.[1] ?? '';
@@ -30,6 +31,11 @@ for (const sec of ['wall', 'road', 'plaza', 'shop', 'px', 'terrain', 'ground']) 
     assert.match(def, /v(R01|Tr)L/, `${sec}: ${smp} uv ${id} built from the local position: ${def}`);
     assert.doesNotMatch(def.replace(/v(R01|Tr)W\.y/g, ''), /v(R01|Tr)W/, `${sec}: ${smp} uv ${id} has no absolute x/z: ${def}`);
   }
+}
+// Road grain and relief now use the two standard Three.js UVs after project_vertex.
+for (const uv of ['vMapUv', 'vRoughnessMapUv']) {
+  assert.ok(SH.misc.gl[5].includes(uv + '=vR01L.xz*'), uv + ' is locally anchored');
+  sampled++;
 }
 assert.ok(sampled >= 10, `texture reads found: ${sampled}`);
 // wall atlas / brick helpers: defined in the wall common chunk, every call from the other hooks passes wqM or rqM (local)

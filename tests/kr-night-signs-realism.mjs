@@ -114,6 +114,20 @@ import { ChunkCollider } from '../src/streamer.js';
     coll: new ChunkCollider(), isLowSpec: () => false, heightAt: () => 0,
   });
   assert.equal(scene.children.length, 2, 'poles InstancedMesh + wires LineSegments');
+  const pole = scene.children.find(c => c.isInstancedMesh).geometry;
+  const delta = pole.morphAttributes.position[0];
+  const base = pole.attributes.position;
+  let box = false, sleeve = false, transformer = false;
+  for (let i = 0; i < base.count; i++) {
+    const y = base.getY(i);
+    if (delta.getX(i) || delta.getY(i) || delta.getZ(i)) {
+      assert.ok(y === 7 && Math.abs(delta.getY(i)) <= .5 && delta.getZ(i) < 0, 'only the transformer moves');
+      transformer = true;
+    }
+    if (y > 2 && y < 3 && base.getZ(i) > .21) box = true;
+    if (y > .4 && y < 1.2 && base.getZ(i) > .19) sleeve = true;
+  }
+  assert.ok(box && sleeve && transformer, 'fixed pole fittings and optional transformer');
   const wires = scene.children.find(c => c.isLineSegments);
   let wireDisposed = 0;
   for (const r of [wires.geometry, wires.material]) r.addEventListener('dispose', () => wireDisposed++);

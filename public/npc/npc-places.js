@@ -10,9 +10,9 @@ export { holyDay };
 //   ex : 걷지 않고 서 있는 사람 (초등학교 앞 하교 마중 보호자와 아이 / 노점, 라면 가판 뒤 상인 / 벤치 앞에서 이야기하는 어르신 2~3명 / 홍대, 신촌 거리 공연자와 관객)
 // 데이터: public/data/npc/places.json (scripts/bake-npc-places.mjs). 시간대 규칙은 추정이다.
 const { floor, PI, sin, cos, atan2, max, min } = Math;
-// Pack two 1 m cell coordinates into a small integer. Cells 32,768 m
-// apart can share a bucket, but the exact distance check rejects those pairs.
-const cellKey = (x, z) => ((x & 32767) << 15) | (z & 32767);
+// A 128 by 128 grid of 1 m cells wraps around the player. Distant cells may
+// share a bucket. The exact distance check below rejects those pairs.
+const cellKey = (x, z) => ((x & 127) << 7) | (z & 127);
 const inW = (h, ws) => ws.some(([a, b]) => h >= a && h < b);
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
 
@@ -114,7 +114,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   let pr = null;
   const grips = [];
   const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
-  const sg = new Map(), NO = [], sgP = []; // sgP: 칸 배열 재사용(프레임마다 새 배열을 만들지 않게)
+  const sg = new Uint16Array(128 * 128), sgP = [[]]; // 0 is the shared empty bucket.
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
   const merge = parts => {
     const pos = [], nor = [], cl = [];
@@ -356,13 +356,19 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       if (!pr) pr = mkProps();
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
-        // 1 m 칸 열쇠는 숫자로 (문자열 열쇠는 사람마다 프레임마다 10개씩 만들어 갱신 시간의 큰 몫이었다). 칸,순서는 그대로
-        sg.clear(); let pI = 0;
-        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) { const k = cellKey(floor(a.x), floor(a.z)); let c = sg.get(k); if (!c) { c = sgP[pI++] ||= []; c.length = 0; sg.set(k, c); } c.push(a); }
+        sg.fill(0); let pI = 0;
+        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) {
+          const k = cellKey(floor(a.x), floor(a.z));
+          if (!sg[k]) {
+            sg[k] = ++pI;
+            (sgP[pI] ||= []).length = 0;
+          }
+          sgP[sg[k]].push(a);
+        }
         for (const a of all) {
           // 횡단 대기자는 뒤에서 밀어도 차도로 밀려나지 않는다.
           if (a.ab || a.xg || a.sit || a.kdT > 0 || a.y == null) continue;
-          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sg.get(cellKey(floor(a.x) + i, floor(a.z) + j)) || NO) {
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sgP[sg[cellKey(floor(a.x) + i, floor(a.z) + j)]]) {
             if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
             const dx = a.x - b.x, dz = a.z - b.z;
             if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;

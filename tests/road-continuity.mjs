@@ -448,14 +448,33 @@ async function checkElevatedJoin(b, deck) {
     roofPalette:ROOF_PALETTE, tables:WORKER_TABLES, structs:ab(path.join(ROOT,'public/data/road-structures.bin')),
     sm:new URL('../public/structs/road-structs.js',import.meta.url).href}});
   assert.equal(res.type,'ready');
-  for (const [tx,tz] of b.bi===9 ? [[-5,8],[-5,7]] : [[14,7],[15,7],[15,8],[15,6],[16,6]]) {
+  const chunks = b.bi===9 ? [[-5,8],[-5,7]] : b.bi===15 ? [[7,5],[7,6],[7,7],[8,7]] : [[14,7],[15,7],[15,8],[15,6],[16,6]];
+  for (const [tx,tz] of chunks) {
     const key = tx + ',' + tz;
     self.onmessage({data:{type:'build', key, id:tx, lod:'near', buffer:ab(path.join(CH,`c_${tx}_${tz}.bin`)),
       demBuf:ab(path.join(CH,`height_${Math.floor(tx/2)}_${Math.floor(tz/2)}.bin`))}});
     assert.equal(res.type,'built');
-    coll.setRoad(key,res.road);
+    coll.setRoad(key,res.road,res.roadSegs);
     coll.setChunk(key,res.coll);
     loaded.set(key,{tx,tz,lod:'near',rs:res.roadSegs});
+  }
+  // 동호대교 양단은 강변 도로 위의 고가 접속로다. 중앙 철로를 피해 양쪽 차로에서
+  // 교량 끝을 지나 접속로까지 실제 주행면의 높이와 충돌을 검사한다.
+  if (b.bi===15) {
+    for (const [sEnd,dir] of [[deck.sA,-1],[deck.sB,1]]) {
+      const end=deckYAt(deck,sEnd);
+      for (const lane of [-15.5,-9.5,9.5,15.5]) {
+        let prev=end;
+        for (let t=-8;t<=8;t+=.25) {
+          const s=sEnd+dir*t, x=b.x1+b.ux*s+b.nx*lane, z=b.z1+b.uz*s+b.nz*lane;
+          const y=coll.roadAt(x,z,prev+.8,prev);
+          assert.ok(Math.abs(y-prev)<.12 && Math.abs(y-end)<.4,'동호대교 고가 단차 '+[sEnd,lane,t,y,prev,end]);
+          assert.ok(!coll.push({x,z},1.7,y+.6),'동호대교 진출 충돌 '+[sEnd,lane,t]);
+          prev=y;
+        }
+      }
+    }
+    return;
   }
   const end = deckYAt(deck,deck.sB);
   const at = (t,l) => {
@@ -515,9 +534,10 @@ for (const b of HAN) {
     const fx = b.x1 + b.ux * (sEnd + dir * 8), fz = b.z1 + b.uz * (sEnd + dir * 8);
     const endGap = deckYAt(d0, sEnd) - H(ex, ez);
     const footGap = deckYAt(d0, sEnd + dir * 8) - H(fx, fz);
-    if ((b.bi === 18 || b.bi === 9) && dir === -1) await checkElevatedJoin(b, d0);
-    // 동호대교는 양끝 모두 강변 도로 위 고가로 이어진다(d3a8492c1, 높이는 tests/han-bridges.mjs)
-    else if (b.name === '동호대교') assert.ok(endGap > 8 && footGap > 7, '동호대교 고가 이음 ' + [dir, endGap, footGap]);
+    if (b.bi === 15) {
+      assert.ok(endGap > 8 && footGap > 7, '동호대교 하부 도로 공간 부족 '+[sEnd,endGap,footGap]);
+      if (dir === 1) await checkElevatedJoin(b, d0);
+    } else if ((b.bi === 18 || b.bi === 9) && dir === -1) await checkElevatedJoin(b, d0);
     else if (endGap > 0.35 || footGap > 0.8) hanBadEnds++;
     if (!isRail(b.bi) && b.bi >= 2 && b.bi <= 24) hanMaxEndDive = Math.max(hanMaxEndDive, -endGap);
   }
