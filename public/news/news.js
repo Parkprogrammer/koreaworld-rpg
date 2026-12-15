@@ -262,6 +262,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   // 날씨 상태에서 나오는 특보 (켜진 순간을 기억)
   // 특보 한 건 = 날씨가 바뀐 한 번(gen). 걷다가 가까운 구가 바뀌어 글을 다시 만들어도 id 는 그대로라 띠,카드가 다시 뜨지 않음
   const wx = { cur: null, k: null, gen: 0 }, WIND_WARN = 14, DRY_RH = 30;
+  let RC = null; import('../props-ext/trains.js').then(m => { RC = m.railC; }, () => {}); // 레일 온도(폭염 KTX 서행, 열차와 같은 셈)
   function weatherEvent() {
     const W = G.weather, mode = W?.mode, L = W?.liveData, t = now(), K = kstDay(t), h = new Date(t + KST).getUTCHours();
     const live = !!L?.live, c = live ? L.tempLive ?? L.tempC : null; // 실황(플레이어가 있는 곳)일 때만 실제 기온 (게임 시각으로 옮기기 전 값)
@@ -280,6 +281,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     // 첫눈: 실황 눈이 이 겨울(7월부터 이듬해 6월) 그 시도에서 처음 온 날은 '첫눈' 글 (sv.fs에 시도마다 날짜를 적음). 많은 눈(wxSnowL)은 그대로
     // 첫 영하: 다른 날씨 글이 없는 아침(5~10시), 실황 기온이 이 겨울 그 시도에서 처음 0도 아래로 내려간 날 (sv.fs에 'ice:' 붙여 적음)
     if (!k && (live ? c != null && c < 0 : W?.climOn && L.tempC < 0) && h >= 5 && h < 10 && T.wxFirstIce) { /* 평년 날씨면 모형 기온으로(글은 wxFirstIceG) */ const sk = 'ice:' + (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirstIce'; }
+    if (k === 'wxHeat' && T.wxRail && RC && RC(W, h) >= 55) k = 'wxRail'; /* 한낮 레일 55도(기온 + 햇볕 몫, props-ext/trains.js railC): 고속선 KTX 서행 */
     if (k === 'wxSnow' && (live || W?.climOn) && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirst'; }
     wx.gen = wxGen(wx, k);
     if (!k) return (wx.cur = null);

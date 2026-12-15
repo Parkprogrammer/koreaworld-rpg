@@ -12160,5 +12160,9 @@
   "거제 옥포대첩 기념공원": "Geoje Okpo Great Victory Memorial Park",
 "명절 밤 서울 지하철 막차 연장": "Late Seoul subway on the holiday night",
 "귀경객을 위해 오늘 밤 서울 지하철 막차가 종착역에 다음날 새벽 1시 무렵 닿도록 늘어납니다(노선, 역마다 다름). 기차역, 터미널을 지나는 버스도 일부 연장합니다.": "For people heading home after the holiday, tonight the last Seoul subway trains run later and reach their terminals around 1 a.m. (varies by line and station). Some buses passing train stations and terminals also run later.",
-"시 경계 밖으로 가는 곳은 그 구간 요금에 시계외 할증 20%가 붙어요": "Trips past the city limits pay a 20% out-of-city surcharge on that stretch"
+"시 경계 밖으로 가는 곳은 그 구간 요금에 시계외 할증 20%가 붙어요": "Trips past the city limits pay a 20% out-of-city surcharge on that stretch",
+"폭염에 고속철도 서행, 지금 {s} {c}도": "High-speed trains slowed by the heat, {s} now {c} degrees",
+"한낮 햇볕을 받은 레일이 55도를 넘을 만큼 덥습니다(기온에 햇볕 몫을 더한 추정). 코레일 기준으로 고속선 KTX는 시속 230 km 아래로, 레일이 60도를 넘으면 70 km 아래로 달려 도착이 늦어질 수 있습니다. 실제 운행은 코레일 안내를 확인하세요.": "It is hot enough for rails in the midday sun to pass 55 degrees (an estimate: air temperature plus a share for the sun). Under Korail rules KTX trains on the high-speed lines run below 230 km/h, and below 70 km/h once the rails pass 60 degrees, so arrivals may be late. Check Korail notices for actual service.",
+"폭염에 고속철도 서행": "High-speed trains slowed by the heat",
+"한낮 햇볕을 받은 레일이 55도를 넘을 만큼 덥습니다(평년 날씨 모형의 추정). 코레일 기준으로 고속선 KTX는 시속 230 km 아래로, 레일이 60도를 넘으면 70 km 아래로 달려 도착이 늦어질 수 있습니다.": "It is hot enough for rails in the midday sun to pass 55 degrees (an estimate from the climate weather model). Under Korail rules KTX trains on the high-speed lines run below 230 km/h, and below 70 km/h once the rails pass 60 degrees, so arrivals may be late."
 }
