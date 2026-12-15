@@ -251,7 +251,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
 
   return {
     readyPromise,
-    get busy() { return nf + (ready && lastC < 0 && !isLowSpec?.()) + !!gen; }, // 촬영 대기(main shot): 받는 중인 타일 수 + 도착 뒤 아직 안 한 rebuild
+    get busy() { return nf + (ready && lastC < 0 && !isLowSpec?.()) + !!gen + !!twN.busy; }, // 타일과 배치, 표지판 작업까지 대기
     update(dt, p, tod) {
       if (disposed || !p || !Number.isFinite(p.x) || !Number.isFinite(p.z)) return;
       const sdt = Number.isFinite(dt) && dt > 0 ? Mmin(dt, .25) : 0;

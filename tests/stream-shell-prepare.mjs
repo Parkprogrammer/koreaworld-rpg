@@ -43,8 +43,11 @@ drain();
 assert.equal(values.size, 1, 'a cancelled preparation must not upload');
 
 const next = pool.prepare('wall', material, true, true, large, proxy, true);
-assert.equal(next.next().done, false);
-assert.equal(next.next().done, false);
+for (let i = 0; i < 8; i++) {
+  assert.equal(next.next().done, false, 'at most 4096 indices per preparation slice');
+  drain();
+  assert.equal(values.size, 1, 'no partial index uploads while preparation is suspended');
+}
 const final = next.next();
 assert.equal(final.done, true);
 assert.equal(final.value.vs, 3, 'cancelled vertex space is available again');

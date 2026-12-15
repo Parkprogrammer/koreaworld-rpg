@@ -434,42 +434,74 @@ def union_ms(iv, a, b):
     return tot / 1000
 
 def attribute_spikes(res, evs):
-    # [SENTINEL-08b] 예산 초과 프레임의 벽시계 시간 중 실제 메인 스레드 CPU(tdur)만 커밋 비용으로 귀속.
-    # 공유 머신의 OS 선점(디스케줄),메인 스레드 GC 시간은 제외, 근거가 없으면 벽시계 그대로(보수적).
-    opened, wins = {}, []
+    # The enclosing Chrome task also runs physics, traffic and sometimes rendering.
+    # Use thread timestamps on the two marks bracketing flushCommits itself.
+    opened, wins, starts, spans = {}, [], {}, {}
     for e in sorted((e for e in evs if str(e.get("name", "")).startswith("commit-spike-")), key=lambda e: e["ts"]):
-        k = json.dumps(e.get("id", e.get("id2")), sort_keys=True) + e["name"]
+        name, _, edge = e["name"].partition("/")
+        key = (e["pid"], e["tid"], name)
+        if edge:
+            if edge == "start":
+                starts[key] = e
+            elif edge == "end" and key in starts:
+                s = starts.pop(key)
+                if "tts" in s and "tts" in e and s["tts"] < e["tts"]:
+                    spans[key] = (s["tts"], e["tts"])
+            continue
+        k = key, json.dumps(e.get("id", e.get("id2")), sort_keys=True)
         if e.get("ph") in ("b", "B"):
             opened[k] = e
         elif e.get("ph") in ("e", "E") and k in opened:
             s0 = opened.pop(k)
-            wins.append((int(e["name"].rsplit("-", 1)[1]), s0["ts"], e["ts"], s0.get("tid")))
+            wins.append((key, s0["ts"], e["ts"]))
     xs = [e for e in evs if e.get("ph") == "X" and "dur" in e]
+    gc = [e for e in xs if "GC" in e["name"] or "Scavenge" in e["name"]]
     for leg in res["legs"]:
         leg["spikes"] = []
-    for li, a, b, tid in wins:
+    for key, a, b in wins:
+        pid, tid, name = key
+        li = int(name.partition(":")[0].rsplit("-", 1)[1])
         wall = (b - a) / 1000
-        enc = sorted((e for e in xs if e.get("tid") == tid and "tdur" in e and e["ts"] <= a and e["ts"] + e["dur"] >= b), key=lambda e: e["dur"])
-        gc_iv = [(e["ts"], e["ts"] + e["dur"]) for e in xs if e.get("tid") == tid and ("GC" in e["name"] or "Scavenge" in e["name"])]
-        gc_ms = union_ms(gc_iv, a, b)
-        if enc:
-            task = enc[0]
-            cpu = max(0.0, task["tdur"] / 1000 - union_ms(gc_iv, task["ts"], task["ts"] + task["dur"]))
-            attributed = min(wall, cpu)
-        else:
-            cpu, attributed = None, wall
+        # Chrome can round the time origin and performance.now() independently.
+        # Match by process, thread, leg and invocation. Missing CPU data costs full wall time.
+        cpu, gc_ms, attributed = None, 0, wall
+        if key in spans:
+            start, end = spans[key]
+            gc_cpu = [(e["tts"], e["tts"] + e["tdur"]) for e in gc
+                      if e["pid"] == pid and e["tid"] == tid and "tts" in e and "tdur" in e]
+            gc_ms = union_ms(gc_cpu, start, end)
+            cpu = (end - start) / 1000
+            attributed = min(wall, max(0.0, cpu - gc_ms))
         if 0 <= li < len(res["legs"]):
-            res["legs"][li]["spikes"].append({"wallMs": round(wall, 2), "taskCpuMs": None if cpu is None else round(cpu, 2),
+            res["legs"][li]["spikes"].append({"wallMs": round(wall, 2), "commitCpuMs": None if cpu is None else round(cpu, 2),
                                               "gcMs": round(gc_ms, 2), "attributedMs": round(attributed, 2)})
     for leg in res["legs"]:
         # 트레이스에 표시되지 않은 예산 초과(최대치와 맞는 창 없음)는 벽시계 그대로 귀속 (보수적)
         if leg["maxCommitMs"] > ${BUDGET.maxFlightCommitMs} and not any(s["wallMs"] >= leg["maxCommitMs"] - 0.2 for s in leg["spikes"]):
-            leg["spikes"].append({"wallMs": leg["maxCommitMs"], "taskCpuMs": None, "gcMs": 0, "attributedMs": leg["maxCommitMs"]})
+            leg["spikes"].append({"wallMs": leg["maxCommitMs"], "commitCpuMs": None, "gcMs": 0, "attributedMs": leg["maxCommitMs"]})
         att = [s["attributedMs"] for s in leg["spikes"]]
         within = leg["maxCommitMs"] if leg["maxCommitMs"] <= ${BUDGET.maxFlightCommitMs} else 0
         leg["maxCommitCpuMs"] = round(max(att + [within]), 2)
     res["maxCommitCpuMs"] = max(l["maxCommitCpuMs"] for l in res["legs"])
     res["traced"] = len(xs) > 0
+
+def check_spike_matching():
+    # Two clock readings can differ by more than 100 us, even for the same mark.
+    events = []
+    for seq, cpu in enumerate((260, 2200, None)):
+        name = "commit-spike-0:" + str(seq)
+        t = 1000 + seq * 3000
+        events.extend([dict(pid=1, tid=2, name=name, ph="b", ts=t),
+                       dict(pid=1, tid=2, name=name, ph="e", ts=t + 2400),
+                       dict(pid=1, tid=2, name=name + "/start", ph="I", ts=t + 130, tts=t)])
+        if cpu is not None:
+            events.append(dict(pid=1, tid=2, name=name + "/end", ph="I", ts=t + 2520, tts=t + cpu))
+    result = {"legs": [{"maxCommitMs": 2.4}]}
+    attribute_spikes(result, events)
+    # Preserve real CPU overruns and charge the entire interval for an incomplete pair.
+    assert [s["attributedMs"] for s in result["legs"][0]["spikes"]] == [0.26, 2.2, 2.4]
+
+check_spike_matching()
 
 def measure_flight(browser):
     # Fresh worker and chunk caches; CDP trace (thread CPU + V8 GC) to attribute over-budget frames.
@@ -737,7 +769,7 @@ with sync_playwright() as p:
         const sx = g.st.pos.x, sz = g.st.pos.z;
         let peakInFlight = 0;
         const maxAllowedInFlight = s0.maxActiveJobs || (s0.workers * 2);
-        const drainChunkCycle = async (tx, tz) => {
+        const drainChunkCycle = async (tx, tz, settleProps = false) => {
           await g.teleport(tx, tz);
           g.zones.update(g.st.pos);
           peakInFlight = Math.max(peakInFlight, g.streamer.stats().inFlight);
@@ -764,6 +796,9 @@ with sync_playwright() as p:
               const snu = g.zones.get('snu');
               return !snu || snu.active;
             }, 3000);
+          }
+          if (settleProps && await g.settleScene(45000) < 2) {
+            throw new Error('Street props did not settle at (' + tx + ', ' + tz + ')');
           }
           g.renderer.render(g.scene, g.camera);
         };
@@ -909,14 +944,16 @@ with sync_playwright() as p:
 
         // Warm the same route before sampling. A first visit to another district
         // can upload live geometry that a different camera has never rendered.
-        window.__perfMark?.("can upload live geometry that a different camera has never r");
+        window.__perfMark?.("Warm City Hall and SNU with street props, then measure two round trips");
         const chunkRoundTrip = async () => {
-          await drainChunkCycle(0, 0);
-          await drainChunkCycle(sx, sz);
+          await drainChunkCycle(0, 0, true);
+          await drainChunkCycle(sx, sz, true);
           return memSnap();
         };
+        const warmChunk = await chunkRoundTrip();
         const memChunk1 = await chunkRoundTrip();
         const memChunk2 = await chunkRoundTrip();
+        console.log('[perf] GPU memory after warm-up, first and second round trips', JSON.stringify([warmChunk, memChunk1, memChunk2]));
 
         // 서울 핵심 랜드마크 Top 15, Draw Calls, 광화문 홍예문 보행 통과 검증
         window.__perfMark?.("T16 서울 핵심 랜드마크 Top 15 Draw Calls 광화문 홍예문 보행 통과 검증");

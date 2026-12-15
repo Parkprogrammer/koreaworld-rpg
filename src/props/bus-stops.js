@@ -130,6 +130,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
 
   return {
     shelters, pools, update,
+    get busy() { return !!job; },
     get stops() { return placed; },
     get anchors() { return anchors.length; },
     get glow() { return uGlow.value; },

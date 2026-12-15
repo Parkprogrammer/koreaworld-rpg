@@ -3125,10 +3125,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     if (cycS) { if (krN) { if (cycS.stats.riding || cycS.stats.city.riding) cycS.update(dt, 1e9, 1e9, 12, simTime); } else cycS.update(dt, px, pz, trafficHour(npc), simTime); }
     // [BLDG-A] regional freight zones (traffic-ext/freight.js: container trucks Busan ports to the Gyeongbu, mixers and dumps near sites)
     if (krN && !fxP) fxP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'freight.js')).then(m => { FX = m.createFreight({ assetUrl, origin: manifest.origin, region: (la, lo) => streamer?.korea?.detectRegion?.(la, lo) }); }, () => {});
-    FX?.update(px, pz);
+    const siteKeys = pkL?.['site-veh'] ?? null;
+    FX?.update(px, pz, siteKeys);
     // 서울 도로 공사(지방과 같은 규칙: 공사장 옆 큰길 바깥 차로 막기, 평일 낮, 비 눈 쉼, 겨울 굴착 금지): 공사장 자리는 같은 site-veh 타일
     if (!krN && !fxsP && manifest?.origin) fxsP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'freight.js')).then(m => { FXs = m.createFreight({ assetUrl, origin: manifest.origin, region: () => null }); }, () => {});
-    if (!krN) FXs?.update(px, pz);
+    if (!krN) FXs?.update(px, pz, siteKeys);
     const fxW = krN ? FX : FXs;
     if (fxW && !rwP) rwP = import(/* @vite-ignore */ rxUrl.replace('regional.js', 'roadworks.js')).then(m => { RW = m.createRoadworks({ THREE, scene }); }, () => {});
     if (RW && fxW) { rwX = px; rwZ = pz; RW.update(dt, px, pz, rushH === rushH ? rushH : trafficHour(npc), fxW.sites, rwCtx); }

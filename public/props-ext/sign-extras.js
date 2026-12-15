@@ -140,7 +140,7 @@ export function createTowerNames(deps, scene, heightAt) {
   // 소품 재배치 한 번에 다섯 모듈을 다 돌리면 한 프레임이 길어지므로 한 프레임에 하나씩 차례로 돌린다
   let q = [], raf = 0;
   const step = () => { raf = 0; const f = q.shift(); if (dead) return; f?.(); if (q.length) raf = requestAnimationFrame(step); };
-  return { update(px, pz) {
+  return { get busy() { return !!(raf || a.busy || bb?.busy); }, update(px, pz) {
     a.update(px, pz);
     q = [() => pw?.update(px, pz), () => bb?.update(px, pz), () => rw?.update(px, pz), () => ks?.update(px, pz), () => ex?.update(px, pz), () => rs?.update(px, pz), () => hb?.update(px, pz), () => ss?.update(px, pz), () => lg?.update(px, pz), () => pe?.update(px, pz), () => me?.update(px, pz)];
     if (!raf) raf = requestAnimationFrame(step);
@@ -151,6 +151,7 @@ function towerNames({ atlas, line, legendMesh }, scene, heightAt) {
   const uv = [0, 0, 0, 0];
   fetch(new URL('data/tower-names.json', document.baseURI)).then(r => r.json()).then(a => { D = a; key = ''; }, () => {});
   return {
+    get busy() { return !!raf; },
     update(px, pz) {
       const k = D.length + ',' + Math.round(px / 250) + ',' + Math.round(pz / 250);
       if (k == key) return;
