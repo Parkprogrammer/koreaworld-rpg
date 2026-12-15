@@ -1,0 +1,30 @@
+// 종교 명절 거리 (public/npc/npc-places.js holyDay): 성탄 전야 밤, 성탄절 낮엔 교회와 성당, 부처님오신날엔 절 앞 무리가 평일이어도 모든 곳에 하나 더 (추정)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import * as THREE from '../src/three-ns.js';
+import { create, holyDay } from '../public/npc/npc-places.js';
+const K = (s, h) => Date.parse(s + 'T00:00Z') + (h - 9) * 3600e3; // KST s 날 h시
+assert.deepEqual(holyDay(K('2026-12-24', 20)), { k: 0, w: [19, 24] });
+assert.deepEqual(holyDay(K('2026-12-25', 11)), { k: 0, w: [9.5, 14] });
+assert.deepEqual(holyDay(K('2026-05-24', 11)), { k: 1, w: [9, 21] }, '2026 부처님오신날(일)');
+assert.equal(holyDay(K('2026-05-25', 11)), null, '대체공휴일은 아님');
+assert.deepEqual(holyDay(K('2027-05-13', 11)), { k: 1, w: [9, 21] }, '2027 부처님오신날');
+assert.equal(holyDay(K('2026-12-16', 11)), null);
+const P = JSON.parse(fs.readFileSync('public/data/npc/places.json', 'utf8')), C = P.ch;
+const at = k => { for (let i = 0; i < C.length; i += 3) if (C[i + 2] === k) return [((C[i + 1] + 12676000) / 1e5 - 126.98) * 88000, (37.57 - (C[i] + 3742000) / 1e5) * 111000]; };
+let T = 0;
+const L = await create({ getJ: async p => JSON.parse(fs.readFileSync('public/' + p, 'utf8')), toX: lo => (lo - 126.98) * 88000, toZ: la => (37.57 - la) * 111000, ar: [], ok: () => true, scene: new THREE.Scene(), THREE, now: () => new Date(T) });
+const n = (k, s, h, we) => { T = K(s, h); const [x, z] = at(k); return L.ex(x, z, h, false, we).filter(o => o.i.startsWith('ch:')).length; };
+// 평일 성탄 전야 밤(2026-12-24 목): 교회 앞 무리, 절은 없음. 평소 평일 밤엔 없음
+assert.ok(n(0, '2026-12-24', 20.5, false) > 0, '성탄 전야 밤 교회');
+assert.equal(n(1, '2026-12-24', 20.5, false), 0, '전야 절은 평소대로');
+assert.equal(n(0, '2026-12-17', 20.5, false), 0, '평일 밤엔 없음');
+// 성탄절 낮은 쉬는 날: 평소 주말보다 많음
+const xm = n(0, '2026-12-25', 11, true), su = n(0, '2026-12-20', 11, true);
+assert.ok(xm > su, `성탄절 ${xm} > 주일 ${su}`);
+// 부처님오신날 저녁 연등 시간 절 앞 (평소 주말 절은 16시까지)
+assert.ok(n(1, '2026-05-24', 19, true) > 0, '부처님오신날 저녁 절');
+assert.equal(n(1, '2026-05-31', 19, true), 0, '평소 주말 저녁 절은 없음');
+assert.ok(n(1, '2026-05-24', 11, true) > n(1, '2026-05-31', 11, true), '부처님오신날 낮 더 많음');
+L.dispose?.();
+console.log('[PASS] holy-days', { xm, su });
