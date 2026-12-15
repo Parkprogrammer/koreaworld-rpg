@@ -690,8 +690,11 @@ export function createAutopilot(X) {
         if (AP.hold !== Lt && d < 1.5 && need > 7) return;
         // 적색 우회전은 2초 일시정지 뒤에도 교차 방향 차량과 횡단보도 신호가 끝날 때까지 기다린다.
         if (t === 2 && s === 1 && AP.rorL === Lt && AP.rorT > 2 && X.crossClear?.(Lt, ea)) { AP.rorK = i; return; }
+        // 야간 적색 점멸(traffic-ext/regional.js flashLights): 정지선 앞에서 2초 일시정지한 뒤 진행
+        const fl = s === 1 && X.flash?.(Lt);
+        if (fl && AP.rorL === Lt && AP.rorT > 2) return;
         AP.hold = Lt; stops.push([d, 0, 0.6]); firstStop = min(firstStop, d);
-        if (t === 2 && d < 3 && spd < 0.3) { if (AP.rorL !== Lt) AP.rorT = 0; AP.rorL = Lt; AP.rorT += dt; }
+        if ((t === 2 || fl) && d < 3 && spd < 0.3) { if (AP.rorL !== Lt) AP.rorT = 0; AP.rorL = Lt; AP.rorT += dt; }
       };
       if (ed.el >= 0 && !X.inBox(ed)) chk(X.lights[ed.el], ed.ea, rr + ed.L - X.stopRem(ed));
       if (ed.ms) for (const [s, lid, ea] of ed.ms) if (s > OFF(i)) chk(X.lights[lid], ea, rr + s - 6.2);

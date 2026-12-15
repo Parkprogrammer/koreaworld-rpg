@@ -706,6 +706,28 @@ export const wetSpeed = (mode, live = null, foggy = false) => {
 //   (추정: 교량과 토공 노면 온도 차 수치를 못 찾음, 영상 기온에서도 교량 살얼음이 생긴다는 도로 안전 안내를 따름). 다른 길은 wetSpeed 그대로
 export const BRIDGE_ICE_C = 2;
 export const bridgeSpeed = (mode, live = null, foggy = false) => { const k = wetSpeed(mode, live, foggy), dh = live?.dryH; return dh != null && dh >= 0 && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= BRIDGE_ICE_C ? Math.min(k, HARD_SPEED.k) : k; };
+// 야간 점멸 신호: 교통량이 적은 밤에는 교차로 신호를 점멸로 돌린다. 경찰청 기준(2019 강화): 0~5시(전에는 23~6시), 4차로 이하,
+//   시간당 400대 이하 교차로(경인일보 2024-10: 경기 남부 2,317곳, 북부 450곳). 주도로는 황색 점멸(주의하며 진행), 부도로는 적색 점멸
+//   (정지선 앞에서 일시정지한 뒤 진행, 도로교통법 시행규칙 별표 2). 보행 신호등은 꺼짐.
+//   flashOn(h): 게임 시각 h가 FLASH_H 안. h가 없으면(시각 모르는 점검) 끔
+//   flashLights(edges, lights): 교차로마다 L.fl = 0 점멸 안 함, 1 축 0이 주도로, 2 축 1이 주도로. 닿는 간선 가운데 가장 넓은 폭(일방통행은
+//   두 배로 양방향 폭 어림)이 FLASH_W m 이하면 점멸(지방 길 타일 4차로 14.4 m + 여유, 추정; 교차로별 밤 교통량 자료는 없어 폭으로만 고름).
+//   대각선 횡단 교차로(SIGNAL_FLAG.DIAGONAL 2, 번화가)는 늘 정상 신호. 주도로는 등급(c)이 낮은(큰 길) 축, 같으면 넓은 축
+export const FLASH_H = [0, 5], FLASH_W = 15;
+export const flashOn = h => { if (h == null || !Number.isFinite(+h)) return false; const x = ((+h % 24) + 24) % 24; return x >= FLASH_H[0] && x < FLASH_H[1]; };
+export function flashLights(edges, lights) {
+  const A = new Map();
+  for (const e of edges) {
+    const L = !e || e.dead || !(e.el >= 0) ? null : lights[e.el];
+    if (!L) continue;
+    let a = A.get(L); if (!a) A.set(L, a = [9, 9, 0, 0, 0]);
+    const w = (e.w || 0) * (e.ow ? 2 : 1), x = e.ea ? 1 : 0;
+    a[x] = Math.min(a[x], e.c ?? 9); a[2 + x] = Math.max(a[2 + x], w); a[4] = Math.max(a[4], w);
+  }
+  let n = 0;
+  for (const L of lights) { const a = A.get(L); L.fl = !a || a[4] > FLASH_W || ((L[6] ?? 0) & 2) ? 0 : a[0] < a[1] || (a[0] === a[1] && a[2] >= a[3]) ? 1 : 2; n += L.fl ? 1 : 0; }
+  return n;
+}
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
 export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
