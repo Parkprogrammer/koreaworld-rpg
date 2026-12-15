@@ -120,6 +120,8 @@ function detailPage(scene, mat, meshes, communityCount) {
         const i = entry.i, n = meshes[i].count;
         // Never split or truncate a slot. Overflow stays on its usual mesh.
         packed[i] = n > 0 && size + n <= cap;
+        // Gameplay still reads the source matrices and original prop names.
+        meshes[i].streetBatch = packed[i] ? batch : null;
         if (!packed[i]) continue;
         entry.offset = size;
         active.push(entry);
@@ -131,6 +133,7 @@ function detailPage(scene, mat, meshes, communityCount) {
     },
     show(high) { batch.visible = high && size > 0; },
     dispose() {
+      for (const {i} of ranges) if (meshes[i]) meshes[i].streetBatch = null;
       scene.remove(batch);
       page.dispose(); transforms.dispose(); indirect.dispose();
     },
@@ -428,7 +431,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
       const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
       const shOpen = shadeOn(gm) && !shadeWindy(W);
-      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && !detail?.packed[i] && (i != shI || shOpen)));
+      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shOpen) && !detail?.packed[i]));
       detail?.show(!low);
       coll.propObstacles = low ? null : obstacles;
     },
@@ -437,9 +440,9 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       disposed = 1; ready = 0; gen = null;
       if (coll.propObstacles == obstacles) coll.propObstacles = null;
       obstacles.length = 0; shM.length = 0; shN.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
+      detail?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
-      detail?.dispose();
       mat.dispose();
     },
   };

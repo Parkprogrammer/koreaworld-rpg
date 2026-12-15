@@ -116,20 +116,7 @@ export async function createCityInteract(g) {
     if (!c || (c.m ? !c.m.parent : ++c.miss > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
     return c.m;
   };
-  const slotNear = (x, z, out) => {
-    for (const [name, kind, r, ox, oz, label, icon] of J.slots) {
-      const m = objNamed(name);
-      if (!m?.visible || !m.count) continue;
-      const a = m.instanceMatrix.array;
-      for (let i = 0; i < m.count; i++) {
-        const o = i * 16, px = a[o + 12], pz = a[o + 14], d = hypot(px - x, pz - z);
-        if (d > r + 1.5) continue;
-        // 로컬 (ox, oz)를 월드로: 행렬 첫 열 = 로컬 x축, 셋째 열 = 로컬 z축 (회전만, 스케일 1 가정)
-        const wx = px + a[o] * ox + a[o + 8] * oz, wz = pz + a[o + 2] * ox + a[o + 10] * oz;
-        out.push({ kind, x: wx, z: wz, y: a[o + 13], yaw: Math.atan2(a[o + 8], a[o + 10]), d: hypot(wx - x, wz - z), r, label, icon });
-      }
-    }
-  };
+  const slotNear = (x, z, out) => streetPropsNear(J.slots, objNamed, x, z, out);
   // 실제 상호 간판(signs.js userData.signInfo = [[x, z, yBottom, name, cat], ...])
   const shopNear = (x, z, out, drive) => {
     for (const grp of g.streamer.root?.children || []) for (const o of grp.children) {
@@ -941,4 +928,19 @@ export async function createCityInteract(g) {
       }
     },
   };
+}
+
+export function streetPropsNear(slots, objNamed, x, z, out) {
+  for (const [name, kind, r, ox, oz, label, icon] of slots) {
+    const m = objNamed(name);
+    if (!m?.count || !(m.visible || m.streetBatch?.visible)) continue;
+    const a = m.instanceMatrix.array;
+    for (let i = 0; i < m.count; i++) {
+      const o = i * 16, px = a[o + 12], pz = a[o + 14], d = hypot(px - x, pz - z);
+      if (d > r + 1.5) continue;
+      // 로컬 (ox, oz)를 월드로: 행렬 첫 열 = 로컬 x축, 셋째 열 = 로컬 z축 (회전만, 스케일 1 가정)
+      const wx = px + a[o] * ox + a[o + 8] * oz, wz = pz + a[o + 2] * ox + a[o + 10] * oz;
+      out.push({ kind, x: wx, z: wz, y: a[o + 13], yaw: Math.atan2(a[o + 8], a[o + 10]), d: hypot(wx - x, wz - z), r, label, icon });
+    }
+  }
 }
