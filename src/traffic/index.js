@@ -1883,7 +1883,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       let b = null, bd = r * r; const g = Mceil(r / OB);
       for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obGrid.get(obKey(Mfloor(x / OB) + i, Mfloor(z / OB) + j)) || []) {
         const a = o.ref, d = (o.x - x) ** 2 + (o.z - z) ** 2;
-        if (o.kind === 4 && a?.isCrowd && !a.ab && !a.st && !(a.wt > 0) && !a.hl && d < bd) { bd = d; b = a; }
+        if (o.kind === 4 && a?.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && !a.hl && d < bd) { bd = d; b = a; }
       }
       return b;
     },
@@ -2467,7 +2467,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const gn = lw ? 5 : 3, go = gn >> 1;
       for (let i = 0; i < gn * gn; i++) for (const o of obGrid.get(obKey(gx + i % gn - go, gz + ((i / gn) | 0) - go)) || []) {
         const a = o.ref, dx = o.x - x, dz = o.z - z, al = dx * tx + dz * tz, lat = dz * tx - dx * tz, cr = laneRight(e, m[0] + al);
-        if (o.kind === 4 && a?.isCrowd && !a.ab && !a.st && al > aMin && al < (lw ? 45 : 36) && m[0] + al < eEnd - (lw ? 6 : 25) && lat > cr && lat < cr + lr && hashSeed(ag.slot, Mfloor(simTime)) < lp) {
+        if (o.kind === 4 && a?.isCrowd && !a._rd && !a.ab && !a.st && al > aMin && al < (lw ? 45 : 36) && m[0] + al < eEnd - (lw ? 6 : 25) && lat > cr && lat < cr + lr && hashSeed(ag.slot, Mfloor(simTime)) < lp) {
           // 승객 쪽으로 가로지를 모든 차로를 확인한 뒤, 승차 후에도 바깥 차로에서 출발한다.
           // 두 택시가 같은 승객이나 같은 정차 공간(진출입 여유 포함 약 9m)을 잡지 않는다.
           if (agents.some(q => q.active && q.hl?.a && (q.hl.a === a || q.edge === e && Mabs(q.hl.s - m[0] - al) < 9))) continue;
@@ -2485,7 +2485,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       if (m[1] > 0.3) return 0;
       m[2] = 20 + hashSeed(ag.slot, e.id) * 20; ag.sig = 3; ag.hl = null; ag.hc = 90; return 0;
     }
-    if (a.ab || d < -4 || (h.t += m[1] < 0.3 ? dt : 0) > 12) {
+    if (a._rd || a.ab || d < -4 || (h.t += m[1] < 0.3 ? dt : 0) > 12) {
       // 승차나 취소 직후에는 실제 도달한 차로에서 출발한다.
       dropHail(ag); ag.hc = 30;
       let best = Infinity;
