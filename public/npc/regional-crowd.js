@@ -655,7 +655,7 @@ function homeward(stats) {
     },
   };
 }
-const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160;
+const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160, RIDE_WALK = 1.3, BOARD_S = 2.6, RIDE_HOLD = 25;
 // opt.seoul: Seoul city buses (edges without e.kr; npc.js outside the regions), same boarding and alighting at their stops
 export function createBusRiders(opt = {}) {
   const calls = new Map(), pool = [], walkers = [];
@@ -683,6 +683,9 @@ export function createBusRiders(opt = {}) {
           if (((h >>> 3) + Math.imul(a.hs0 | 0, 7)) % 10 >= 7) continue;
           save(a); a._rd = 1; a.st = { x: door[0], z: door[1], y: a.y, yaw: Math.atan2(-rx, -rz), s: 1, h: 1 }; a.wt = 20; c.board.push(a);
         }
+        // the driver waits for the boarders: walk to the door (RIDE_WALK m/s, estimated) and about BOARD_S each to tap and step in
+        //   (성명언 외 2014, 대한교통학회지 32(2): 9.75 s for 3.78 boarders a group); at most RIDE_HOLD s at a stop. The door clock (_dw) moves with it
+        if (c.board.length) { const far = Math.max(...c.board.map(a => Math.hypot(a.x - door[0], a.z - door[1]))), want = Math.min(RIDE_HOLD, far / RIDE_WALK + BOARD_S * c.board.length + 1); if (want > m[2]) { ag._dw += want - m[2]; m[2] = want; c.hold = want; } }
         // alighters: 0 to 3, staggered; from earlier boarders, else crowd walkers out of view
         // in the evening (homeShare) 1 to 3 riders step off, else 0 to 3
         const na = homeShare(ctx.h) > 0.4 ? 1 + (h >>> 11) % 3 : (h >>> 11) % 4;
