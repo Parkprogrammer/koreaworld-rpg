@@ -93,6 +93,10 @@ for (const [fx,fz] of [[0,1],[0,-1],[1,0],[-1,0],[.6,.8]]) {
     frameBusExit(st, bus, [{x:41-4*fz,y:0,z:27+4*fx}]);
     const lateral = 2.5 + dist * Math.cos(st.camPitch) * (Math.cos(st.camYaw)*fx - Math.sin(st.camYaw)*fz);
     assert.ok(lateral >= 1.55 && lateral < 2.5, 'the camera fits between bus and shelter');
+    const placedYaw = st.camYaw;
+    st.camYaw = blocked;
+    frameBusExit(st, {...bus, doorAt:0}, []);
+    assert.equal(st.camYaw, placedYaw, 'a late shelter must not cover a passenger stepping out');
   }
   for (const [yaw,dist,pitch] of [[blocked + Math.PI,7,.28],[blocked,.7,.28],[blocked,7,1.3],[blocked + 1.45,11,.28]]) {
     Object.assign(st, {camYaw:yaw,camDist:dist,camPitch:pitch});
