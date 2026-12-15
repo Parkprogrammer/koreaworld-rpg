@@ -7,7 +7,7 @@ const src = fs.readFileSync('public/carjack/street-traffic.js', 'utf8'), tr = fs
 assert.match(src, /const rushOf = tod => tod === 'morning' && dayType\(\) === 'wd' \|\| tod === 'sunset';/);
 assert.match(src, /wf = wm === 'snow' && wetSpeed\(.*\) > HARD_SPEED\.k \? 0\.81 : 1;/);
 assert.doesNotMatch(src, /wm === 'rain' \? 0\.85/, 'rain is slowed once, by wetK');
-assert.match(tr, /sp \*= e\.bridge \? brK : wetK/);
+assert.match(tr, /sp \*= e\.bridge \? brK : e\.tun \? 1 : wetK/);
 console.log('[PASS] seoul-flow-days');
 // 눈길 추가 감속(0.81)은 wetK가 이미 50/100(눈 20 mm, 결빙, 짙은 안개)이면 겹치지 않음
 { const s2 = fs.readFileSync('public/carjack/street-traffic.js', 'utf8');
