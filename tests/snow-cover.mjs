@@ -28,7 +28,7 @@ const iso = t => new Date(t).toISOString().slice(0, 13) + ':00';
 const H0 = Math.floor(Date.now() / 36e5) * 36e5;
 HR.v = { time: [iso(H0 - 3 * 36e5), iso(H0 - 2 * 36e5), iso(H0 - 36e5), iso(H0), iso(H0 + 36e5)], rain: [0, 1.4, 0, 0, 3] };
 NOW.v = { ...NOW.v, temperature_2m: 8, snow_depth: 0 }; await W.syncLiveWeather(globalThis.fetch, P); for (let i = 0; i < 40; i++) W.update(0.5, P, 'noon');
-assert.match(URLS.find(u => /forecast/.test(u)), /hourly=rain&past_hours=3&forecast_hours=1/);
+assert.match(URLS.find(u => /v1\/forecast/.test(u)), /hourly=rain&past_hours=3&forecast_hours=1/);
 const dh = (Date.now() - (H0 - 2 * 36e5)) / 36e5;
 assert.ok(Math.abs(W.wetCover - .8 * (1 - dh / 3)) < 0.01, `wetCover ${W.wetCover} after ${dh} h`);
 assert.equal(W.wet, 0, '교통, 하늘의 비는 없음'); assert.ok(Math.abs(pw.at(-1) - W.wetCover) < 1e-9, '땅은 젖음');

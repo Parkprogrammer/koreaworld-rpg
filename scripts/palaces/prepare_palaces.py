@@ -12,9 +12,399 @@
 사용: python3 scripts/palaces/prepare_palaces.py [--meta]
 """
 import json, math, os, subprocess, sys
-from shapely.geometry import Polygon, Point, LineString, MultiPoint
-from shapely import affinity
-from shapely.ops import unary_union, nearest_points
+
+try:
+    from shapely.geometry import Polygon, Point, LineString, MultiPoint
+    from shapely import affinity
+    from shapely.ops import unary_union, nearest_points
+    HAS_SHAPELY = True
+except ImportError:
+    HAS_SHAPELY = False
+
+    def _close_ring(pts):
+        pts = [(float(p[0]), float(p[1])) for p in pts]
+        if len(pts) >= 2 and pts[0] != pts[-1]:
+            pts.append(pts[0])
+        return pts
+
+    def _ring_signed_area_centroid(pts):
+        n = len(pts)
+        if n < 4:
+            if not pts:
+                return 0.0, 0.0, 0.0
+            return 0.0, sum(p[0] for p in pts) / n, sum(p[1] for p in pts) / n
+        a2 = 0.0
+        cx = 0.0
+        cy = 0.0
+        for i in range(n - 1):
+            x0, y0 = pts[i]
+            x1, y1 = pts[i + 1]
+            c = x0 * y1 - x1 * y0
+            a2 += c
+            cx += (x0 + x1) * c
+            cy += (y0 + y1) * c
+        if abs(a2) < 1e-12:
+            return 0.0, sum(p[0] for p in pts[:-1]) / (n - 1), sum(p[1] for p in pts[:-1]) / (n - 1)
+        return 0.5 * a2, cx / (3.0 * a2), cy / (3.0 * a2)
+
+    def _pip(x, y, ring):
+        inside = False
+        n = len(ring)
+        if n < 3:
+            return False
+        j = n - 1
+        for i in range(n):
+            xi, yi = ring[i]
+            xj, yj = ring[j]
+            if ((yi > y) != (yj > y)) and (x < (xj - xi) * (y - yi) / (yj - yi) + xi):
+                inside = not inside
+            j = i
+        return inside
+
+    def _seg_intersect(a, b, c, d):
+        def ccw(p1, p2, p3):
+            return (p3[1] - p1[1]) * (p2[0] - p1[0]) - (p2[1] - p1[1]) * (p3[0] - p1[0])
+        d1, d2 = ccw(a, b, c), ccw(a, b, d)
+        d3, d4 = ccw(c, d, a), ccw(c, d, b)
+        return ((d1 > 0 and d2 < 0) or (d1 < 0 and d2 > 0)) and ((d3 > 0 and d4 < 0) or (d3 < 0 and d4 > 0))
+
+    def _convex_hull(pts):
+        pts = sorted(set(pts))
+        if len(pts) <= 2:
+            return pts
+        def cross(o, a, b):
+            return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+        lower = []
+        for p in pts:
+            while len(lower) >= 2 and cross(lower[-2], lower[-1], p) <= 0:
+                lower.pop()
+            lower.append(p)
+        upper = []
+        for p in reversed(pts):
+            while len(upper) >= 2 and cross(upper[-2], upper[-1], p) <= 0:
+                upper.pop()
+            upper.append(p)
+        return lower[:-1] + upper[:-1]
+
+    class _Ring:
+        def __init__(self, coords):
+            self.coords = _close_ring(coords)
+
+    class Point:
+        def __init__(self, x, y=None):
+            if y is None:
+                self.x, self.y = float(x[0]), float(x[1])
+            else:
+                self.x, self.y = float(x), float(y)
+            self.geom_type = 'Point'
+
+        def buffer(self, r, quad_segs=24):
+            n = max(12, int(quad_segs) * 2)
+            pts = [(self.x + r * math.cos(2 * math.pi * i / n), self.y + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+            return Polygon(pts)
+
+    class _AreaBox:
+        def __init__(self, area):
+            self.area = area
+
+    class Polygon:
+        def __init__(self, shell=None, holes=None):
+            self.geom_type = 'Polygon'
+            if not shell or len(shell) < 3:
+                self.exterior = _Ring([])
+                self.interiors = []
+                self.is_empty = True
+                self.area = 0.0
+                self.bounds = (0.0, 0.0, 0.0, 0.0)
+                self.centroid = Point(0.0, 0.0)
+                return
+            self.exterior = _Ring(shell)
+            self.interiors = [_Ring(h) for h in (holes or []) if len(h) >= 3]
+            sa, cx, cy = _ring_signed_area_centroid(self.exterior.coords)
+            tot_a = abs(sa)
+            wx, wy = cx * tot_a, cy * tot_a
+            for h in self.interiors:
+                ha, hcx, hcy = _ring_signed_area_centroid(h.coords)
+                haa = abs(ha)
+                tot_a = max(0.0, tot_a - haa)
+                wx -= hcx * haa
+                wy -= hcy * haa
+            self.area = tot_a
+            self.is_empty = self.area < 1e-9
+            xs = [p[0] for p in self.exterior.coords]
+            ys = [p[1] for p in self.exterior.coords]
+            self.bounds = (min(xs), min(ys), max(xs), max(ys))
+            self.centroid = Point(wx / tot_a, wy / tot_a) if tot_a > 1e-9 else Point(cx, cy)
+
+        def contains(self, pt):
+            if self.is_empty:
+                return False
+            x, y = pt.x, pt.y
+            x0, y0, x1, y1 = self.bounds
+            if x < x0 - 1e-9 or x > x1 + 1e-9 or y < y0 - 1e-9 or y > y1 + 1e-9:
+                return False
+            if not _pip(x, y, self.exterior.coords[:-1]):
+                return False
+            for h in self.interiors:
+                if _pip(x, y, h.coords[:-1]):
+                    return False
+            return True
+
+        def buffer(self, dist, cap_style=1):
+            if self.is_empty or abs(dist) < 1e-9:
+                return self
+            cx, cy = self.centroid.x, self.centroid.y
+            pts = self.exterior.coords[:-1]
+            sa, _, _ = _ring_signed_area_centroid(self.exterior.coords)
+            ccw = sa >= 0
+            out = []
+            n = len(pts)
+            for i in range(n):
+                p_prev = pts[(i - 1) % n]
+                p_cur = pts[i]
+                p_next = pts[(i + 1) % n]
+                e1x, e1y = p_cur[0] - p_prev[0], p_cur[1] - p_prev[1]
+                e2x, e2y = p_next[0] - p_cur[0], p_next[1] - p_cur[1]
+                l1 = math.hypot(e1x, e1y) or 1.0
+                l2 = math.hypot(e2x, e2y) or 1.0
+                if ccw:
+                    n1 = (e1y / l1, -e1x / l1)
+                    n2 = (e2y / l2, -e2x / l2)
+                else:
+                    n1 = (-e1y / l1, e1x / l1)
+                    n2 = (-e2y / l2, e2x / l2)
+                nx, ny = n1[0] + n2[0], n1[1] + n2[1]
+                nl = math.hypot(nx, ny)
+                if nl < 1e-6:
+                    vx, vy = p_cur[0] - cx, p_cur[1] - cy
+                    vl = math.hypot(vx, vy) or 1.0
+                    nx, ny = vx / vl, vy / vl
+                else:
+                    nx, ny = nx / nl, ny / nl
+                    denom = max(0.5, nx * n1[0] + ny * n1[1])
+                    nx, ny = nx / denom, ny / denom
+                out.append((p_cur[0] + nx * dist, p_cur[1] + ny * dist))
+            return Polygon(out)
+
+        def simplify(self, tol):
+            return self
+
+        def intersects(self, other):
+            if self.is_empty or other.is_empty:
+                return False
+            if isinstance(other, _MultiPoly):
+                return any(self.intersects(g) for g in other.geoms)
+            ax0, ay0, ax1, ay1 = self.bounds
+            bx0, by0, bx1, by1 = other.bounds
+            if ax1 < bx0 or bx1 < ax0 or ay1 < by0 or by1 < ay0:
+                return False
+            if other.contains(self.centroid) or self.contains(other.centroid):
+                return True
+            ap = self.exterior.coords
+            bp = other.exterior.coords
+            if any(other.contains(Point(p)) for p in ap[:-1]) or any(self.contains(Point(p)) for p in bp[:-1]):
+                return True
+            for i in range(len(ap) - 1):
+                for j in range(len(bp) - 1):
+                    if _seg_intersect(ap[i], ap[i + 1], bp[j], bp[j + 1]):
+                        return True
+            return False
+
+        def intersection(self, other):
+            if not self.intersects(other):
+                return _AreaBox(0.0)
+            ax0, ay0, ax1, ay1 = self.bounds
+            bx0, by0, bx1, by1 = other.bounds
+            x0, y0 = max(ax0, bx0), max(ay0, by0)
+            x1, y1 = min(ax1, bx1), min(ay1, by1)
+            if x1 <= x0 or y1 <= y0:
+                return _AreaBox(0.0)
+            N = 20
+            dx, dy = (x1 - x0) / N, (y1 - y0) / N
+            hits = 0
+            for j in range(N):
+                py = y0 + (j + 0.5) * dy
+                for i in range(N):
+                    px = x0 + (i + 0.5) * dx
+                    pt = Point(px, py)
+                    if self.contains(pt) and other.contains(pt):
+                        hits += 1
+            return _AreaBox(hits * dx * dy)
+
+        def difference(self, other):
+            return self
+
+        @property
+        def minimum_rotated_rectangle(self):
+            hull = _convex_hull(self.exterior.coords[:-1])
+            if len(hull) < 3:
+                x0, y0, x1, y1 = self.bounds
+                return Polygon([(x0, y0), (x1, y0), (x1, y1), (x0, y1)])
+            best = None
+            nh = len(hull)
+            for i in range(nh):
+                p0, p1 = hull[i], hull[(i + 1) % nh]
+                dx, dy = p1[0] - p0[0], p1[1] - p0[1]
+                L = math.hypot(dx, dy)
+                if L < 1e-9:
+                    continue
+                ux, uy = dx / L, dy / L
+                vx, vy = -uy, ux
+                us = [p[0] * ux + p[1] * uy for p in hull]
+                vs = [p[0] * vx + p[1] * vy for p in hull]
+                u0, u1 = min(us), max(us)
+                v0, v1 = min(vs), max(vs)
+                area = (u1 - u0) * (v1 - v0)
+                if best is None or area < best[0]:
+                    best = (area, ux, uy, vx, vy, u0, u1, v0, v1)
+            _, ux, uy, vx, vy, u0, u1, v0, v1 = best
+            corners = [
+                (u0 * ux + v0 * vx, u0 * uy + v0 * vy),
+                (u1 * ux + v0 * vx, u1 * uy + v0 * vy),
+                (u1 * ux + v1 * vx, u1 * uy + v1 * vy),
+                (u0 * ux + v1 * vx, u0 * uy + v1 * vy),
+            ]
+            return Polygon(corners)
+
+    class _MultiPoly:
+        def __init__(self, geoms):
+            self.geoms = [g for g in geoms if g and not g.is_empty]
+            self.is_empty = not self.geoms
+            self.geom_type = 'MultiPolygon'
+            if self.geoms:
+                self.bounds = (
+                    min(g.bounds[0] for g in self.geoms),
+                    min(g.bounds[1] for g in self.geoms),
+                    max(g.bounds[2] for g in self.geoms),
+                    max(g.bounds[3] for g in self.geoms),
+                )
+            else:
+                self.bounds = (0.0, 0.0, 0.0, 0.0)
+
+        def contains(self, pt):
+            if self.is_empty:
+                return False
+            x0, y0, x1, y1 = self.bounds
+            if pt.x < x0 or pt.x > x1 or pt.y < y0 or pt.y > y1:
+                return False
+            return any(g.contains(pt) for g in self.geoms)
+
+        def intersects(self, other):
+            return any(g.intersects(other) for g in self.geoms)
+
+        def buffer(self, dist):
+            return _MultiPoly([g.buffer(dist) for g in self.geoms])
+
+    class _MultiLine:
+        def __init__(self, lines):
+            self.geoms = lines
+            self.is_empty = not lines
+            self.geom_type = 'MultiLineString'
+
+        def difference(self, poly):
+            out = []
+            for ln in self.geoms:
+                res = ln.difference(poly)
+                out.extend(res.geoms if hasattr(res, 'geoms') else ([res] if not res.is_empty else []))
+            return _MultiLine(out)
+
+    class LineString:
+        def __init__(self, coords):
+            self.coords = [(float(p[0]), float(p[1])) for p in coords]
+            self.geom_type = 'LineString'
+            self.is_empty = len(self.coords) < 2
+            self._cum = [0.0]
+            for i in range(1, len(self.coords)):
+                self._cum.append(self._cum[-1] + math.dist(self.coords[i - 1], self.coords[i]))
+            self.length = self._cum[-1] if self._cum else 0.0
+
+        def interpolate(self, dist):
+            if not self.coords:
+                return Point(0.0, 0.0)
+            if dist <= 0:
+                return Point(self.coords[0])
+            if dist >= self.length:
+                return Point(self.coords[-1])
+            for i in range(1, len(self._cum)):
+                if self._cum[i] >= dist:
+                    seg = self._cum[i] - self._cum[i - 1]
+                    t = (dist - self._cum[i - 1]) / seg if seg > 1e-9 else 0.0
+                    a, b = self.coords[i - 1], self.coords[i]
+                    return Point(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t)
+            return Point(self.coords[-1])
+
+        def _clip(self, keep_fn):
+            if self.is_empty:
+                return _MultiLine([])
+            runs = []
+            cur = []
+            for i in range(len(self.coords) - 1):
+                a, b = self.coords[i], self.coords[i + 1]
+                L = math.dist(a, b)
+                steps = max(1, int(math.ceil(L / 1.5)))
+                for s in range(steps + (1 if i == len(self.coords) - 2 else 0)):
+                    t = s / steps
+                    px, py = a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t
+                    if keep_fn(Point(px, py)):
+                        cur.append((px, py))
+                    else:
+                        if len(cur) >= 2:
+                            runs.append(LineString(cur))
+                        cur = []
+            if len(cur) >= 2:
+                runs.append(LineString(cur))
+            return _MultiLine(runs)
+
+        def intersection(self, poly):
+            if self.is_empty or poly.is_empty:
+                return _MultiLine([])
+            xs = [p[0] for p in self.coords]
+            ys = [p[1] for p in self.coords]
+            px0, py0, px1, py1 = poly.bounds
+            if max(xs) < px0 or min(xs) > px1 or max(ys) < py0 or min(ys) > py1:
+                return _MultiLine([])
+            return self._clip(lambda pt: poly.contains(pt))
+
+        def difference(self, poly):
+            if self.is_empty or poly.is_empty:
+                return self
+            return self._clip(lambda pt: not poly.contains(pt))
+
+    class affinity:
+        @staticmethod
+        def rotate(poly, ang, origin=None, use_radians=True):
+            if not use_radians:
+                ang = math.radians(ang)
+            ox, oy = (origin.x, origin.y) if origin is not None else (poly.centroid.x, poly.centroid.y)
+            ca, sa = math.cos(ang), math.sin(ang)
+            def rot_ring(coords):
+                out = []
+                for x, y in coords[:-1]:
+                    dx, dy = x - ox, y - oy
+                    out.append((ox + dx * ca - dy * sa, oy + dx * sa + dy * ca))
+                return out
+            return Polygon(rot_ring(poly.exterior.coords), [rot_ring(h.coords) for h in poly.interiors])
+
+    def unary_union(polys):
+        flat = []
+        for p in polys:
+            if not p or p.is_empty:
+                continue
+            if isinstance(p, _MultiPoly):
+                flat.extend(p.geoms)
+            else:
+                flat.append(p)
+        return _MultiPoly(flat)
+
+    def nearest_points(ring_a, ring_b):
+        best = (1e18, ring_a.coords[0], ring_b.coords[0])
+        for pa in ring_a.coords:
+            for pb in ring_b.coords:
+                d = (pa[0] - pb[0]) ** 2 + (pa[1] - pb[1]) ** 2
+                if d < best[0]:
+                    best = (d, pa, pb)
+        return Point(best[1]), Point(best[2])
+
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 SRC = json.load(open(os.path.join(ROOT, 'data/palaces/overture-palaces.json')))
@@ -134,6 +524,15 @@ FORT = {'혜화문': 5.0, '광희문': 4.8, '창의문': 5.0, '숙정문': 4.6,
         # 수원 화성 (성벽 4~6 m, 홍예 석축 높이는 비례 추정)
         '장안문': 5.6, '팔달문': 5.6, '화서문': 4.8, '창룡문': 4.8}
 UJINGAK_GATES = {'근정문', '흥례문', '광명문', '중화문', '인정문', '홍화문', '건춘문', '영추문', '신무문', '돈화문'}
+# 이름 누락된 주요 문화재 Overture ID 보정 및 전용 건축 유형
+OVERTURE_NAMES = {'f51ce8ce-9ad7-46b2-9b5f-d54a46dce052': '어수문'}
+SPECIAL_KINDS = {
+    '부용정': 'buyongjeong',
+    '어수문': 'eosumun',
+    '애련정': 'aeryeonjeong',
+    '존덕정': 'jondeokjeong',
+    '관람정': 'gwallamjeong',
+}
 
 
 def dem(points):
@@ -277,15 +676,20 @@ def chunk_buildings(pid, reg):
 def build(pid, heroes, report):
     reg = Polygon([(toX(lo), toZ(la)) for la, lo in REG[pid]])
     cx, cz = reg.centroid.x, reg.centroid.y
+    rx0, rz0, rx1, rz1 = reg.bounds
+    heroes = [(hid, hp) for hid, hp in heroes if hp.bounds[2] >= rx0 - 60 and hp.bounds[0] <= rx1 + 60 and hp.bounds[3] >= rz0 - 60 and hp.bounds[1] <= rz1 + 60]
     blds = []
     skipped = {'hero': [], 'modern': []}
     modern_polys = []
     village = pid.startswith(('kr-hanok-', 'hanok-'))
     for b in ([] if village else SRC['buildings']):
+        if not b['ring']: continue
+        fx0, fz0 = toX(b['ring'][0][1]), toZ(b['ring'][0][0])
+        if fx0 < rx0 - 150 or fx0 > rx1 + 150 or fz0 < rz0 - 150 or fz0 > rz1 + 150: continue
         poly = Polygon([(toX(lo), toZ(la)) for la, lo in b['ring']], [[(toX(lo), toZ(la)) for la, lo in h] for h in b.get('holes', [])]).buffer(0)
         if poly.is_empty or poly.area < 6: continue
         if not reg.contains(poly.centroid): continue
-        name = b['name'] or ''
+        name = b['name'] or OVERTURE_NAMES.get(b['id'], '')
         hit = next((hid for hid, hp in heroes if hp.contains(poly.centroid) or hp.intersection(poly).area > 0.4 * poly.area), None)
         if hit:
             skipped['hero'].append((name, hit)); continue
@@ -296,8 +700,15 @@ def build(pid, heroes, report):
     samples = []
     others = unary_union([pl for _, pl in blds])
     for b, poly in blds:
-        name = b['name'] or ''
+        name = b['name'] or OVERTURE_NAMES.get(b['id'], '')
         rects, ang, c, ratio = decompose(poly)
+        if name in SPECIAL_KINDS or (not rects and name in HEX):
+            rp = affinity.rotate(poly, -ang, origin=c, use_radians=True)
+            x0, z0, x1, z1 = rp.bounds
+            lx, lz = (x0 + x1) / 2 - c.x, (z0 + z1) / 2 - c.y
+            wx = c.x + lx * math.cos(ang) - lz * math.sin(ang)
+            wz = c.y + lx * math.sin(ang) + lz * math.cos(ang)
+            rects = [(wx, wz, x1 - x0, z1 - z0, ang, lx, lz)]
         if not rects: continue
         bigw = max(max(r[2], r[3]) for r in rects)
         mr = poly.minimum_rotated_rectangle
@@ -307,6 +718,7 @@ def build(pid, heroes, report):
         if name in HEX: k = 'hex'
         if name in RAISED: k = 'raised'
         if len(rects) > 1 and name.endswith('문') and len(rects) <= 3: k = 'gate'
+        if name in SPECIAL_KINDS: k = SPECIAL_KINDS[name]
         rec = {'name': name, 'kind': k, 'osm': b['id'], 'area': round(poly.area, 1), 'ratio': round(ratio, 2),
                'double': name in DOUBLE, 'noRidge': name in NO_RIDGE, 'plain': name in PLAIN, 'blue': name in BLUE_ROOF,
                'woldae': WOLDAE.get(name, 0), 'raise': RAISED.get(name, 0), 'hex': HEX.get(name, 0),
@@ -372,17 +784,21 @@ def build(pid, heroes, report):
         extra += 1
     if pid.startswith('kr-'):  # 서울 밖은 런타임 OSM(MVT) 건물도 배제되므로 현대 건물(박물관 등)을 배제 구역에서 뺀다
         keep_out += [p.buffer(1.0) for p in modern_polys]
-    excl = reg.difference(unary_union(keep_out)) if keep_out else reg
-    if excl.geom_type != 'Polygon': excl = max(excl.geoms, key=lambda g: g.area)
-    excl = excl.simplify(0.8)
-    # 히어로 배제는 고리 하나만 받으므로 구멍(남길 청크 건물)은 가장 가까운 바깥 경계로 0.3 m 틈을 내 열어 준다
-    while excl.interiors:
-        hole = Polygon(excl.interiors[0])
-        p1, p2 = nearest_points(hole.exterior, excl.exterior)
-        d = (p2.x - p1.x, p2.y - p1.y); L = math.hypot(*d) or 1
-        cut = LineString([(p1.x - d[0] / L * 0.5, p1.y - d[1] / L * 0.5), (p2.x + d[0] / L * 0.5, p2.y + d[1] / L * 0.5)]).buffer(0.15, cap_style=2)
-        e2 = excl.difference(cut)
-        excl = max(e2.geoms, key=lambda g: g.area) if e2.geom_type != 'Polygon' else e2
+    existing_excl = next((l.get('exclusionPoly') for l in WS['heroLandmarks'] if l.get('id') == f'palace-{pid}' and isinstance(l.get('exclusionPoly'), list)), None)
+    if not HAS_SHAPELY and existing_excl:
+        excl = Polygon([(toX(lo), toZ(la)) for la, lo in existing_excl])
+    else:
+        excl = reg.difference(unary_union(keep_out)) if keep_out else reg
+        if excl.geom_type != 'Polygon': excl = max(excl.geoms, key=lambda g: g.area)
+        excl = excl.simplify(0.8)
+        # 히어로 배제는 고리 하나만 받으므로 구멍(남길 청크 건물)은 가장 가까운 바깥 경계로 0.3 m 틈을 내 열어 준다
+        while excl.interiors:
+            hole = Polygon(excl.interiors[0])
+            p1, p2 = nearest_points(hole.exterior, excl.exterior)
+            d = (p2.x - p1.x, p2.y - p1.y); L = math.hypot(*d) or 1
+            cut = LineString([(p1.x - d[0] / L * 0.5, p1.y - d[1] / L * 0.5), (p2.x + d[0] / L * 0.5, p2.y + d[1] / L * 0.5)]).buffer(0.15, cap_style=2)
+            e2 = excl.difference(cut)
+            excl = max(e2.geoms, key=lambda g: g.area) if e2.geom_type != 'Polygon' else e2
     # 담장 (궁장 city_wall, 내부 담 wall): 궁역 버퍼 안, 히어로 배제 밖 구간만
     walls = []
     regb = reg.buffer(10)

@@ -1,5 +1,5 @@
 import { createNightlife, NIGHT_TAXI, NIGHT_RANK, weekday } from './nightlife.js';
-import { lunarPhase, suneungNow, summerPeak } from '../lib/kr-holidays.js';
+import { lunarPhase, suneungNow, summerPeak, holidayOf } from '../lib/kr-holidays.js';
 import { createTaxiDemand } from './taxi-demand.js';
 // Regional (non-Seoul) street graph helpers for src/traffic/index.js, outside the main bundle (totalJS budget): the traffic manager loads this
 // module next to seoul-signals.bin (readySignals waits for both) and regional graphs wait for it. Self-contained (no imports from src).
@@ -555,6 +555,10 @@ export function taxiWx(wd = weekday(), W = globalThis.__game?.weather, h = 12, m
   if ((W?.liveOn || W?.climOn) && mon >= 6 && mon <= 9 && Number.isFinite(L?.tempC) && L.tempC + 4.2 - 4.2 * Math.cos(((h - 15) / 24) * 2 * Math.PI) >= 33) o.d *= TAXI_WX.heat.d[i];
   return o;
 }
+// 연말 심야 택시: 서울 심야(22~02시) 택시 영업 건수 2024년 11월 46,160건 -> 12월 50,838건(+10.1%, 서울시 연말 심야 교통대책 2025-12).
+//   운행 대수는 거의 같아서(23,105 -> 23,423대) 승차장 손님만 늘림. 지방도 같은 비(추정). 요일을 고정한 점검(__game.weekday)에서는 __game.month가 12일 때만
+export const DEC_TAXI = 1.101;
+export const decTaxi = (h, g = globalThis.__game, t = Date.now()) => (g?.weekday != null ? g.month === 12 : new Date(t + 9 * 36e5).getUTCMonth() === 11) && (h >= 22 || h < 2) ? DEC_TAXI : 1;
 // gap to the next fare: 40 to 90 s, with boost b (0 to 1) down to 6 to 14 s; d: the weather's fare factor (taxiWx)
 const rankGap = (b, u, d = 1) => ((40 + u * 50) * (1 - b) + (4 + u * 6) * b) / d;
 const rh = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Mfloor(s); };
@@ -589,7 +593,7 @@ export function createTaxiRanks() {
   function frame(dt, now, ctx) {
     // stations and clock: ctx.ktx / ctx.pnow in tests, else the scene's (ktx-stations.js stamps arrivals with performance.now() s)
     const kxS = ctx.ktx ? ctx.ktx() : globalThis.__game?.scene?.userData?.kxS, pn = ctx.pnow ? ctx.pnow() : performance.now() / 1e3;
-    const dW = taxiWx(undefined, undefined, nightH === nightH ? nightH : 12).d;
+    const dW = taxiWx(undefined, undefined, nightH === nightH ? nightH : 12).d * decTaxi(nightH === nightH ? nightH : 12);
     for (const r of ranks) {
       const S = state.get(r.key), H = slots[r.mem[0]], T0 = slots[r.mem.at(-1)], B = Math.max(kxS?.length ? rankBoost(H.x, H.z, kxS, pn) : 0, NIGHT_RANK * (nightAt(H.x, H.z).wn || 0), demandAt(H.x, H.z).rank);
       if (!S.next) S.next = now + 20 + rh(H.x, H.z) * 50;
@@ -650,10 +654,14 @@ export const RUSH_SHARE = [1.8, 1.2, 0.9, 0.8, 1.0, 1.8, 3.6, 6.0, 7.0, 5.9, 5.3
 // 1시~4시에는 심야버스(올빼미, 14개 노선 140대: 서울시 교통 누리집)만 다님. 서울 시내버스 약 7,400대에 견주면 약 2%. 막차, 첫차 무렵의
 // 비탈(23시 0.6, 0시 0.35, 5시 0.7, 6시 1)은 추정
 export const SEOUL_BUS_NIGHT = [[0, 0.35], [1, 0.02], [4, 0.02], [5, 0.7], [6, 1], [23, 1], [23.5, 0.6], [24, 0.35]];
-export const seoulBusShare = h => {
+// 연말 막차 연장(서울시 연말 심야 교통대책, 2025-12-15~31 월~토, 공휴일 빼고): 홍대입구, 강남역 등 11곳을 지나는 87개 노선 1,931대가
+//   새벽 1시까지 -> 0~1시에 버스 YE_SHARE(1,931 / 7,400 = 0.26)는 다님. 해마다 비슷한 날짜로 봄(추정). 요일을 고정한 점검은 __game.yearEnd만
+export const YE_BUS = ['1215', '1231'], YE_SHARE = 0.26;
+export const busYearEnd = (t = Date.now(), g = globalThis.__game) => { if (g?.weekday != null) return !!g.yearEnd; const d = t - 2 * 36e5, md = new Date(d + 9 * 36e5).toISOString().slice(5, 10).replace('-', ''); return md >= YE_BUS[0] && md <= YE_BUS[1] && new Date(d + 9 * 36e5).getUTCDay() !== 0 && !holidayOf(d); }; /* 0~2시는 전날 밤 운행 */
+export const seoulBusShare = (h, ye = busYearEnd()) => {
   if (!Number.isFinite(h)) return 1;
   const x = ((h % 24) + 24) % 24, P = SEOUL_BUS_NIGHT;
-  for (let i = 1; i < P.length; i++) if (x < P[i][0]) { const [a, A] = P[i - 1], [b, B] = P[i]; return A + (B - A) * (x - a) / (b - a); }
+  for (let i = 1; i < P.length; i++) if (x < P[i][0]) { const [a, A] = P[i - 1], [b, B] = P[i]; const v = A + (B - A) * (x - a) / (b - a); return ye && x < 1 ? Math.max(v, YE_SHARE) : v; }
   return P[P.length - 1][1];
 };
 export const TOD_HOUR = { morning: 8.3, noon: 12.5, sunset: 18.4, night: 20.2 };
@@ -701,6 +709,11 @@ export const snowRoads = (wd = weekday(), mode = globalThis.__game?.weather?.mod
 //   줄어든 비의 평균 약 0.94(내손안에서울 2019-07-25). 지방 도시도 같은 비(단순화). __game.weekday로 요일을 정한 점검에서는 __game.summer가 있을 때만
 export const SUMMER_ROADS = 0.94;
 export const summerRoads = (now = Date.now(), g = globalThis.__game) => (g?.weekday != null ? !!g.summer : summerPeak(now)) ? SUMMER_ROADS : 1;
+// 미세먼지 비상저감조치 날 교통량: 서울시 2019-03-02~08 발령 주와 평상 주 비교(104 지점, 내손안에서울 2019-04-03) 평일 -0.8%, 주말 -4.4%.
+//   발령 날은 weather liveData.planDay(한국 날짜, 실황 예보나 평년 모형). 지방 도시도 같은 비(단순화). __game.weekday로 고정한 점검은 __game.dustPlan만
+export const PLAN_ROADS = { wd: 0.992, we: 0.956 };
+export const planDay = (now = Date.now(), g = globalThis.__game) => g?.weekday != null ? !!g.dustPlan : g?.weather?.liveData?.planDay === new Date(now + 9 * 36e5).toISOString().slice(0, 10);
+export const planRoads = (wd = weekday(), now = Date.now(), g = globalThis.__game) => planDay(now, g) ? (wd === 0 || wd === 6 ? PLAN_ROADS.we : PLAN_ROADS.wd) : 1;
 export const LUNAR_ROADS = { seoul: [1, 0.75, 0.55], kr: [1, 0.95, 0.8] };
 let lpT = -1e9, lpV = 0;
 export const lunarRoads = (kr, now = Date.now()) => { if (Math.abs(now - lpT) > 5e3) { lpT = now; lpV = lunarPhase(now); } return LUNAR_ROADS[kr ? 'kr' : 'seoul'][lpV]; };

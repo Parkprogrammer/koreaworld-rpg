@@ -459,13 +459,16 @@ def roof(F, W, D, ye, yr, kind, tint=C_GIWA, ridge=True, thick=0.32, soffit_to=0
                 if japsang:
                     for m in range(japsang):
                         k = (m + 1.3) / (japsang + 3) * 0.55
-                        u, y, v = [path[0][q] + (path[-1][q] - path[0][q]) * k for q in range(3)]
+                        tj = tt * k
+                        kj = tj / tg if tg > 0 else 0
+                        u = su * (W / 2 + (xg - W / 2) * kj)
+                        v = sv * (D / 2 + (zg - D / 2) * kj)
+                        y = Y(1, tj)
                         if japsang == 11:  # 경회루: 꺾인 추녀마루 위에 몸통과 머리 실루엣
-                            u, y, v = [path[0][q] + (path[1][q] - path[0][q]) * k * 2 for q in range(3)]
-                            box(F, u - 0.14, u + 0.14, v - 0.14, v + 0.14, y + 0.2, y + 0.59, C_JAPSANG)
-                            box(F, u - 0.11, u + 0.11, v - 0.11, v + 0.11, y + 0.59, y + 0.79, C_JAPSANG)
+                            box(F, u - 0.14, u + 0.14, v - 0.14, v + 0.14, y + 0.18, y + 0.56, C_JAPSANG)
+                            box(F, u - 0.11, u + 0.11, v - 0.11, v + 0.11, y + 0.56, y + 0.76, C_JAPSANG)
                         else:
-                            box(F, u - 0.11, u + 0.11, v - 0.11, v + 0.11, y + 0.3, y + 0.62, C_JAPSANG, top=False)
+                            box(F, u - 0.10, u + 0.10, v - 0.10, v + 0.10, y + 0.16, y + 0.48, C_JAPSANG, top=False)
         if kind == 'paljak':  # 내림마루 (합각 위 박공선)
             for su in (1, -1):
                 for sv in (1, -1):
@@ -1135,11 +1138,919 @@ def simplify3(pts, tol):
     return simplify3(pts[:bi + 1], tol)[:-1] + simplify3(pts[bi:], tol)
 
 
+# == 창덕궁 후원(비원) 유네스코 전용 건축, 수경 빌더 (ATL, GIWA, GLOW 3드로우콜 유지) ==
+C_WATER_DEEP = 0x1c4a42
+C_WATER_EDGE = 0x2e6859
+C_POND_BED = 0x15352d
+C_LOTUS_A = 0x3b743a
+C_LOTUS_B = 0x4c8745
+C_LOTUS_PINK = 0xe8a0b2
+C_LOTUS_CREAM = 0xf4e3e8
+C_PINE_BARK = 0x764530
+C_PINE_DARK = 0x5c3626
+C_PINE_N1 = 0x2a5230
+C_PINE_N2 = 0x37663a
+C_PINE_N3 = 0x457842
+C_MOSS = 0x4e6c38
+C_MOSS_D = 0x3f582e
+C_FINIAL = 0x484e54
+C_FINIAL_GOLD = 0xc5a255
+C_WOOD_DARK = 0x543828
+C_ROCK = 0x868178
+UV_W = uvr('white', 0.5, 0.5)
+
+
+def _wpoly(acc, pts, col, hint=None, smooth=False):
+    acc.poly(pts, col, [UV_W] * len(pts), hint, smooth=smooth)
+
+
+def _lathe(F, u, v, profile, n, col, smooth=True, cap_top=True, cap_bot=False):
+    """profile: [(y, r), ...] 회전체."""
+    rings = [[F.p(u + r * math.cos(2 * math.pi * i / n), y, v + r * math.sin(2 * math.pi * i / n)) for i in range(n)] for y, r in profile]
+    for k in range(len(rings) - 1):
+        r0, r1 = rings[k], rings[k + 1]
+        for i in range(n):
+            j = (i + 1) % n
+            ang = 2 * math.pi * (i + 0.5) / n
+            _wpoly(ATL, [r0[i], r0[j], r1[j], r1[i]], col, F.d(math.cos(ang), math.sin(ang)), smooth=smooth)
+    if cap_top and profile[-1][1] > 1e-4:
+        ct = F.p(u, profile[-1][0], v)
+        rt = rings[-1]
+        for i in range(n):
+            j = (i + 1) % n
+            _wpoly(ATL, [ct, rt[i], rt[j]], col, (0, 1, 0), smooth=False)
+    if cap_bot and profile[0][1] > 1e-4:
+        cb = F.p(u, profile[0][0], v)
+        rb = rings[0]
+        for i in range(n):
+            j = (i + 1) % n
+            _wpoly(ATL, [cb, rb[j], rb[i]], col, (0, -1, 0), smooth=False)
+
+
+def oct_pier(F, u, v, y0, y1, r_bot=0.34, r_top=0.27, col=C_STONE):
+    """연못 속 장초석 팔각 돌기둥 (하부 받침 + 팔각 몸통 + 상부 주두)."""
+    h_foot = min(0.45, max(0.15, (y1 - y0) * 0.2))
+    h_cap = 0.22
+    box(F, u - r_bot - 0.14, u + r_bot + 0.14, v - r_bot - 0.14, v + r_bot + 0.14, y0, y0 + h_foot, C_STONE_D, 'ashlar', tile=2.0, topcol=C_STONE_TOP)
+    _lathe(F, u, v, [(y0 + h_foot - 0.02, r_bot), (y1 - h_cap + 0.02, r_top)], 8, col, smooth=False, cap_top=False)
+    box(F, u - r_top - 0.10, u + r_top + 0.10, v - r_top - 0.10, v + r_top + 0.10, y1 - h_cap, y1, C_STONE_TOP)
+
+
+def turned_col(F, u, v, y0, y1, r=0.18, col=C_COLUMN, n=10, base=True):
+    """배흘림 원기둥 + 초석 + 주두."""
+    yb = y0
+    if base:
+        box(F, u - r - 0.12, u + r + 0.12, v - r - 0.12, v + r + 0.12, y0 - 0.04, y0 + 0.10, C_BASE, topcol=C_STONE_TOP)
+        _lathe(F, u, v, [(y0 + 0.08, r * 1.25), (y0 + 0.20, r * 1.06)], 8, C_STONE_TOP, smooth=False, cap_top=True)
+        yb = y0 + 0.18
+    H = max(0.3, y1 - yb)
+    _lathe(F, u, v, [(yb, r * 1.00), (yb + H * 0.35, r * 1.07), (yb + H * 0.85, r * 0.96), (y1, r * 0.92)], n, col, smooth=True, cap_top=False)
+    box(F, u - r * 1.35, u + r * 1.35, v - r * 1.35, v + r * 1.35, y1 - 0.12, y1 + 0.06, C_WOOD_DARK)
+
+
+def gyejanangan_seg(F, p0, p1, y, out_dir, col=C_RAIL):
+    """한국 전통 계자난간 구간 (하엽, 계자각, 동자주, 돌란대, 두겁대)."""
+    u0, v0 = p0
+    u1, v1 = p1
+    du, dv = u1 - u0, v1 - v0
+    L = math.hypot(du, dv)
+    if L < 0.25: return
+    tx, tz = du / L, dv / L
+    # 바깥 법선 정렬
+    nx, nz = -tz, tx
+    if nx * out_dir[0] + nz * out_dir[1] < 0:
+        nx, nz = -nx, -nz
+
+    def rail_bar(off_n, y_lo, y_hi, half_t, c):
+        for sg in (1, -1):
+            a = F.p(u0 + nx * (off_n + sg * half_t), y_lo, v0 + nz * (off_n + sg * half_t))
+            b = F.p(u1 + nx * (off_n + sg * half_t), y_lo, v1 + nz * (off_n + sg * half_t))
+            c1 = F.p(u1 + nx * (off_n + sg * half_t), y_hi, v1 + nz * (off_n + sg * half_t))
+            d = F.p(u0 + nx * (off_n + sg * half_t), y_hi, v0 + nz * (off_n + sg * half_t))
+            _wpoly(ATL, [a, b, c1, d], c, F.d(sg * nx, sg * nz))
+        t0 = F.p(u0 + nx * (off_n - half_t), y_hi, v0 + nz * (off_n - half_t))
+        t1 = F.p(u1 + nx * (off_n - half_t), y_hi, v1 + nz * (off_n - half_t))
+        t2 = F.p(u1 + nx * (off_n + half_t), y_hi, v1 + nz * (off_n + half_t))
+        t3 = F.p(u0 + nx * (off_n + half_t), y_hi, v0 + nz * (off_n + half_t))
+        _wpoly(ATL, [t0, t1, t2, t3], c, (0, 1, 0))
+
+    rail_bar(0.0, y + 0.14, y + 0.22, 0.065, col)
+    rail_bar(0.04, y + 0.46, y + 0.56, 0.065, col)
+    rail_bar(0.09, y + 0.72, y + 0.82, 0.075, C_WOOD_DARK)
+    n_post = max(2, int(round(L / 1.05)) + 1)
+    for k in range(n_post):
+        t = k / (n_post - 1)
+        pu, pv = u0 + du * t, v0 + dv * t
+        # 바깥으로 살짝 젖힌 계자각
+        for s_lo, s_hi, y_a, y_b in ((0.0, 0.04, y, y + 0.42), (0.04, 0.09, y + 0.42, y + 0.74)):
+            p_a = (pu + nx * s_lo, pv + nz * s_lo)
+            p_b = (pu + nx * s_hi, pv + nz * s_hi)
+            w_p = 0.05
+            _wpoly(ATL, [F.p(p_a[0] - tx * w_p, y_a, p_a[1] - tz * w_p), F.p(p_a[0] + tx * w_p, y_a, p_a[1] + tz * w_p),
+                         F.p(p_b[0] + tx * w_p, y_b, p_b[1] + tz * w_p), F.p(p_b[0] - tx * w_p, y_b, p_b[1] - tz * w_p)], col, F.d(nx, nz))
+            _wpoly(ATL, [F.p(p_a[0] + tx * w_p, y_a, p_a[1] + tz * w_p), F.p(p_a[0] - tx * w_p, y_a, p_a[1] - tz * w_p),
+                         F.p(p_b[0] - tx * w_p, y_b, p_b[1] - tz * w_p), F.p(p_b[0] + tx * w_p, y_b, p_b[1] + tz * w_p)], col, F.d(-nx, -nz))
+        if k < n_post - 1:
+            mu, mv = u0 + du * (t + 0.5 / (n_post - 1)), v0 + dv * (t + 0.5 / (n_post - 1))
+            box(F, mu - 0.045, mu + 0.045, mv - 0.045, mv + 0.045, y + 0.22, y + 0.72, col, top=False)
+
+
+def finial_jeolbyeongtong(F, u, v, y0, sc=1.0):
+    """정자 지붕 꼭대기 절병통."""
+    _lathe(F, u, v, [
+        (y0, 0.34 * sc), (y0 + 0.16 * sc, 0.28 * sc), (y0 + 0.28 * sc, 0.18 * sc),
+        (y0 + 0.44 * sc, 0.30 * sc), (y0 + 0.62 * sc, 0.28 * sc), (y0 + 0.78 * sc, 0.15 * sc),
+    ], 8, C_FINIAL, smooth=True, cap_top=True)
+    _lathe(F, u, v, [
+        (y0 + 0.78 * sc, 0.17 * sc), (y0 + 0.90 * sc, 0.13 * sc),
+    ], 8, C_FINIAL_GOLD, smooth=True, cap_top=False)
+    n = 8
+    r_cone = 0.13 * sc
+    y_cone = y0 + 0.90 * sc
+    apex = F.p(u, y0 + 1.18 * sc, v)
+    ring = [F.p(u + r_cone * math.cos(2 * math.pi * i / n), y_cone, v + r_cone * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n
+        ang = 2 * math.pi * (i + 0.5) / n
+        _wpoly(ATL, [ring[i], ring[j], apex], C_FINIAL_GOLD, F.d(math.cos(ang), math.sin(ang)), smooth=True)
+
+
+def hanging_lantern(F, u, v, y_top, drop=0.42):
+    """전통 초롱등 (목재 틀 ATL + 온백색 내부 등불 GLOW)."""
+    yc = y_top - drop
+    box(F, u - 0.04, u + 0.04, v - 0.04, v + 0.04, yc + 0.18, y_top + 0.06, C_WOOD_DARK, top=False)
+    _lathe(F, u, v, [(yc + 0.14, 0.24), (yc + 0.22, 0.08)], 6, C_WOOD_DARK, smooth=False, cap_top=True)
+    _lathe(F, u, v, [(yc - 0.18, 0.14), (yc - 0.14, 0.20)], 6, C_WOOD_DARK, smooth=False, cap_top=False)
+    n = 6
+    r = 0.17
+    r0 = [F.p(u + r * math.cos(2 * math.pi * i / n), yc - 0.14, v + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    r1 = [F.p(u + r * math.cos(2 * math.pi * i / n), yc + 0.14, v + r * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n
+        ang = 2 * math.pi * (i + 0.5) / n
+        GLOW.poly([r0[i], r0[j], r1[j], r1[i]], lin(C_GLOW), None, F.d(math.cos(ang), math.sin(ang)), smooth=True)
+    GLOW.poly(r0[::-1], lin(C_GLOW), None, (0, -1, 0))
+
+
+def _tube_seg(F, p0, p1, r0, r1, col, n=6):
+    a = np.array(F.p(*p0), float)
+    b = np.array(F.p(*p1), float)
+    d = b - a
+    L = float(np.linalg.norm(d))
+    if L < 1e-4: return
+    ax = d / L
+    ref = np.array([0.0, 1.0, 0.0]) if abs(ax[1]) < 0.9 else np.array([1.0, 0.0, 0.0])
+    e1 = np.cross(ax, ref); e1 /= np.linalg.norm(e1)
+    e2 = np.cross(ax, e1)
+    ring0 = [tuple(a + r0 * (math.cos(2 * math.pi * i / n) * e1 + math.sin(2 * math.pi * i / n) * e2)) for i in range(n)]
+    ring1 = [tuple(b + r1 * (math.cos(2 * math.pi * i / n) * e1 + math.sin(2 * math.pi * i / n) * e2)) for i in range(n)]
+    for i in range(n):
+        j = (i + 1) % n
+        nm = tuple(math.cos(2 * math.pi * (i + 0.5) / n) * e1 + math.sin(2 * math.pi * (i + 0.5) / n) * e2)
+        _wpoly(ATL, [ring0[i], ring0[j], ring1[j], ring1[i]], col, nm, smooth=True)
+
+
+def _needle_pad(F, u, y, v, rx, ry, rz, col, n=8):
+    """소나무 솔잎 구름 덩어리 (가지 끝과 밀착된 납작한 돔)."""
+    r_bot = [F.p(u + rx * 0.72 * math.cos(2 * math.pi * i / n), y - ry * 0.25, v + rz * 0.72 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    r_mid = [F.p(u + rx * math.cos(2 * math.pi * i / n), y + ry * 0.15, v + rz * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    r_top = [F.p(u + rx * 0.52 * math.cos(2 * math.pi * i / n), y + ry * 0.72, v + rz * 0.52 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    apex = F.p(u, y + ry, v)
+    col_d = C_PINE_N1 if col != C_PINE_N1 else 0x224428
+    for i in range(n):
+        j = (i + 1) % n
+        ang = 2 * math.pi * (i + 0.5) / n
+        nm = F.d(math.cos(ang), math.sin(ang))
+        _wpoly(ATL, [r_bot[i], r_bot[j], r_mid[j], r_mid[i]], col_d, (nm[0], -0.3, nm[2]), smooth=True)
+        _wpoly(ATL, [r_mid[i], r_mid[j], r_top[j], r_top[i]], col, (nm[0], 0.5, nm[2]), smooth=True)
+        _wpoly(ATL, [r_top[i], r_top[j], apex], col, (nm[0] * 0.3, 1.0, nm[2] * 0.3), smooth=True)
+    _wpoly(ATL, r_bot[::-1], col_d, (0, -1, 0))
+
+
+def sculpted_pine(F, u0, v0, y0, sc=1.0):
+    """부용지 원도 한국 적송(소나무): 굽은 줄기, 뻗은 가지, 다층 솔잎 구름, 괴석."""
+    trunk = [
+        (u0, y0 - 0.15, v0, 0.42 * sc),
+        (u0 + 0.25 * sc, y0 + 1.0 * sc, v0 + 0.18 * sc, 0.31 * sc),
+        (u0 + 0.75 * sc, y0 + 2.15 * sc, v0 + 0.45 * sc, 0.26 * sc),
+        (u0 + 0.45 * sc, y0 + 3.35 * sc, v0 + 0.25 * sc, 0.22 * sc),
+        (u0 - 0.15 * sc, y0 + 4.45 * sc, v0 - 0.15 * sc, 0.17 * sc),
+        (u0 + 0.15 * sc, y0 + 5.25 * sc, v0 + 0.05 * sc, 0.10 * sc),
+    ]
+    for i in range(len(trunk) - 1):
+        p0, p1 = trunk[i], trunk[i + 1]
+        _tube_seg(F, p0[:3], p1[:3], p0[3], p1[3], C_PINE_BARK if i > 0 else C_PINE_DARK, n=7)
+    # 4개 주가지 + 가지 끝 밀착 솔잎 구름
+    branches = [
+        ([(trunk[2][:3]), (u0 + 2.0 * sc, y0 + 2.45 * sc, v0 + 1.15 * sc), (u0 + 3.2 * sc, y0 + 2.35 * sc, v0 + 1.65 * sc)], 0.17 * sc,
+         [(2.1, 2.55, 1.2, 1.4, 0.62, 1.2, C_PINE_N2), (3.25, 2.45, 1.7, 1.5, 0.58, 1.25, C_PINE_N3), (2.7, 2.85, 1.4, 1.2, 0.52, 1.0, C_PINE_N2)]),
+        ([(trunk[2][:3]), (u0 - 1.15 * sc, y0 + 2.8 * sc, v0 + 1.45 * sc), (u0 - 2.3 * sc, y0 + 2.95 * sc, v0 + 2.1 * sc)], 0.16 * sc,
+         [(-1.25, 2.95, 1.5, 1.35, 0.58, 1.15, C_PINE_N1), (-2.35, 3.05, 2.15, 1.45, 0.55, 1.25, C_PINE_N2), (-1.75, 3.35, 1.85, 1.15, 0.50, 1.0, C_PINE_N3)]),
+        ([(trunk[3][:3]), (u0 + 1.65 * sc, y0 + 3.75 * sc, v0 - 1.35 * sc), (u0 + 2.55 * sc, y0 + 3.85 * sc, v0 - 2.15 * sc)], 0.15 * sc,
+         [(1.7, 3.9, -1.4, 1.35, 0.56, 1.15, C_PINE_N2), (2.6, 3.95, -2.15, 1.35, 0.54, 1.2, C_PINE_N3), (2.05, 4.25, -1.75, 1.1, 0.48, 0.95, C_PINE_N2)]),
+        ([(trunk[4][:3]), (u0 - 1.55 * sc, y0 + 4.65 * sc, v0 - 1.15 * sc), (u0 - 2.45 * sc, y0 + 4.7 * sc, v0 - 1.55 * sc)], 0.14 * sc,
+         [(-1.6, 4.75, -1.2, 1.3, 0.55, 1.1, C_PINE_N2), (-2.45, 4.8, -1.55, 1.35, 0.52, 1.15, C_PINE_N3), (-1.05, 5.1, -0.75, 1.2, 0.52, 1.05, C_PINE_N2)]),
+    ]
+    for pts, r_start, pads in branches:
+        for i in range(len(pts) - 1):
+            _tube_seg(F, pts[i], pts[i + 1], r_start * (0.65 ** i), r_start * (0.65 ** (i + 1)), C_PINE_BARK, n=6)
+        for du, dy, dv, rx, ry, rz, col in pads:
+            _needle_pad(F, u0 + du * sc, y0 + dy * sc, v0 + dv * sc, rx * sc, ry * sc, rz * sc, col, n=8)
+    # 정상부 솔잎 구름
+    for du, dy, dv, rx, ry, rz, col in (
+        (0.15, 5.25, 0.05, 1.75, 0.72, 1.55, C_PINE_N2),
+        (0.75, 5.05, 0.55, 1.25, 0.55, 1.15, C_PINE_N3),
+        (-0.55, 5.15, -0.35, 1.30, 0.55, 1.15, C_PINE_N1),
+        (0.20, 5.65, 0.10, 1.15, 0.52, 1.05, C_PINE_N3),
+    ):
+        _needle_pad(F, u0 + du * sc, y0 + dy * sc, v0 + dv * sc, rx * sc, ry * sc, rz * sc, col, n=8)
+    # 뿌리 주변 괴석 3개
+    for du, dv, rx, ry, rz in ((-0.95, 0.65, 0.65, 0.55, 0.50), (0.95, -0.85, 0.75, 0.68, 0.58), (-0.55, -1.15, 0.55, 0.45, 0.48)):
+        _needle_pad(F, u0 + du * sc, y0 + 0.05 * sc, v0 + dv * sc, rx * sc, ry * sc, rz * sc, C_ROCK, n=6)
+
+
+def _lotus_pad(F, u, v, y_w, r, bloom=False, idx=0):
+    n = 7
+    col = C_LOTUS_A if idx % 2 == 0 else C_LOTUS_B
+    # -vp 14 양자화 격자(약 4.15 cm) 이상 띄워 수면과 Z-fighting 방지
+    pts = [F.p(u + r * math.cos(2 * math.pi * i / n + idx * 0.4), y_w + 0.095, v + r * math.sin(2 * math.pi * i / n + idx * 0.4)) for i in range(n)]
+    _wpoly(ATL, pts, col, (0, 1, 0))
+    if bloom:
+        pcol = C_LOTUS_PINK if idx % 3 != 0 else C_LOTUS_CREAM
+        for k in range(5):
+            a = 2 * math.pi * k / 5 + idx * 0.3
+            a1 = a + 0.55
+            p0 = F.p(u, y_w + 0.12, v)
+            p1 = F.p(u + r * 0.55 * math.cos(a), y_w + 0.25, v + r * 0.55 * math.sin(a))
+            p2 = F.p(u + r * 0.55 * math.cos(a1), y_w + 0.25, v + r * 0.55 * math.sin(a1))
+            _wpoly(ATL, [p0, p1, p2], pcol, (0, 1, 0))
+
+
+def huwon_pond(f):
+    """부용지(원도+적송) 및 애련지: 다단 장대석 호안, 갑석, 옹벽 스커트, 비취색 수면, 연잎/연꽃."""
+    F = Frame(f['x'], f['z'], f['a'])
+    W, D = f['w'], f['d']
+    hw, hd = W / 2, D / 2
+    g = f.get('g', 0)
+    if 'bankY' in f:
+        y_bank = f['bankY']
+        y_water = f['waterY']
+        y_skirt = f['skirtY']
+    else:
+        y_bank = g + f.get('bankOffset', 0.30)
+        y_water = y_bank - f.get('waterDrop', 0.55)
+        y_skirt = g - f.get('skirtDepth', 2.4)
+    y_bed = y_water - 0.90
+    wt = 1.25  # 석축 호안 두께
+    # 4면 장대석 석축 호안 + 상부 갑석 (모서리 비겹침 분할로 Z-fighting 제거)
+    walls_spec = [
+        (-hw - wt, hw + wt, -hd - wt, -hd, -hw - wt - 0.12, hw + wt + 0.12, -hd - wt - 0.12, -hd + 0.12),
+        (-hw - wt, hw + wt, hd, hd + wt, -hw - wt - 0.12, hw + wt + 0.12, hd - 0.12, hd + wt + 0.12),
+        (-hw - wt, -hw, -hd, hd, -hw - wt - 0.12, -hw + 0.12, -hd + 0.12, hd - 0.12),
+        (hw, hw + wt, -hd, hd, hw - 0.12, hw + wt + 0.12, -hd + 0.12, hd - 0.12),
+    ]
+    for u0, u1, v0, v1, cu0, cu1, cv0, cv1 in walls_spec:
+        box(F, u0, u1, v0, v1, y_skirt, y_bank - 0.18, C_STONE, 'ashlar', tile=4.0, topcol=C_STONE_D)
+        box(F, cu0, cu1, cv0, cv1, y_bank - 0.18, y_bank, C_STONE_TOP, 'ashlar', tile=4.0, topcol=C_STONE_TOP)
+    # 외곽 옹벽 하부 보강턱 (경사지 안정)
+    box(F, -hw - wt - 0.25, hw + wt + 0.25, -hd - wt - 0.25, hd + wt + 0.25, y_skirt, min(y_bank - 0.9, y_skirt + 1.4), C_STONE_D, 'ashlar', tile=4.0, top=True)
+    # 북측 어정 입수구 석조 수로
+    box(F, -1.1, 1.1, -hd - wt - 0.5, -hd + 0.55, y_water - 0.2, y_bank + 0.12, C_STONE_TOP, 'ashlar', tile=2.0)
+    box(F, -0.55, 0.55, -hd - wt - 0.55, -hd + 0.65, y_water + 0.08, y_bank - 0.16, C_WATER_EDGE)
+    # 연못 바닥 (깊이감)
+    _wpoly(ATL, [F.p(-hw, y_bed, -hd), F.p(hw, y_bed, -hd), F.p(hw, y_bed, hd), F.p(-hw, y_bed, hd)], C_POND_BED, (0, 1, 0))
+    # 비취색 수면 (10x8 분할, 중앙 짙은 에메랄드 -> 가장자리 맑은 옥빛)
+    nu, nv = 10, 8
+    c_deep = lin(C_WATER_DEEP)
+    c_edge = lin(C_WATER_EDGE)
+    isl_r = f.get('islandR', 0.0)
+    for j in range(nv):
+        va, vb = -hd + D * j / nv, -hd + D * (j + 1) / nv
+        for i in range(nu):
+            ua, ub = -hw + W * i / nu, -hw + W * (i + 1) / nu
+            um, vm = (ua + ub) / 2, (va + vb) / 2
+            de = min(hw - abs(um), hd - abs(vm))
+            if isl_r > 0:
+                de = min(de, max(0.0, math.hypot(um, vm) - isl_r))
+            t = max(0.0, min(1.0, de / 4.2))
+            col = tuple(c_edge[k] * (1 - t) + c_deep[k] * t for k in range(3)) + (1.0,)
+            _wpoly(ATL, [F.p(ua, y_water, va), F.p(ub, y_water, va), F.p(ub, y_water, vb), F.p(ua, y_water, vb)], col, (0, 1, 0))
+    # 연잎, 연꽃
+    if f.get('lotus'):
+        for idx in range(28):
+            ang = idx * 2.39996 + 0.4
+            rad_u = (0.35 + 0.55 * ((idx * 37) % 19) / 18) * (hw - 1.8)
+            rad_v = (0.35 + 0.55 * ((idx * 53) % 17) / 16) * (hd - 1.8)
+            lu = math.cos(ang) * rad_u
+            lv = math.sin(ang) * rad_v
+            if isl_r > 0 and math.hypot(lu, lv) < isl_r + 1.6:
+                continue
+            # 부용정/애련정 기둥 진입부 비우기
+            if isl_r > 0 and abs(lu) < 4.5 and lv > hd - 4.0:
+                continue
+            if isl_r == 0 and abs(lu) < 4.5 and lv < -hd + 3.8:
+                continue
+            _lotus_pad(F, lu, lv, y_water, 0.28 + 0.14 * (idx % 3), bloom=(idx % 3 == 0), idx=idx)
+    # 부용지 원도(둥근 돌섬) + 소나무
+    if isl_r > 0:
+        ni = 24
+        yi_top = y_bank + 0.16
+        for i in range(ni):
+            a0, a1 = 2 * math.pi * i / ni, 2 * math.pi * (i + 1) / ni
+            p0, p1 = (isl_r * math.cos(a0), isl_r * math.sin(a0)), (isl_r * math.cos(a1), isl_r * math.sin(a1))
+            ATL.poly([F.p(p0[0], y_bed, p0[1]), F.p(p1[0], y_bed, p1[1]), F.p(p1[0], yi_top, p1[1]), F.p(p0[0], yi_top, p0[1])],
+                     C_STONE, quad_uv('ashlar', 0, 2 * math.pi * isl_r / ni / 3.2), F.d(math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2)))
+            # 갑석 원형 링
+            ro = isl_r + 0.18
+            ri = isl_r - 0.62
+            po0, po1 = (ro * math.cos(a0), ro * math.sin(a0)), (ro * math.cos(a1), ro * math.sin(a1))
+            pi0, pi1 = (ri * math.cos(a0), ri * math.sin(a0)), (ri * math.cos(a1), ri * math.sin(a1))
+            ATL.poly([F.p(po0[0], yi_top, po0[1]), F.p(po1[0], yi_top, po1[1]), F.p(po1[0], yi_top + 0.18, po1[1]), F.p(po0[0], yi_top + 0.18, po0[1])],
+                     C_STONE_TOP, quad_uv('ashlar', 0, 0.4), F.d(math.cos((a0 + a1) / 2), math.sin((a0 + a1) / 2)))
+            _wpoly(ATL, [F.p(po0[0], yi_top + 0.18, po0[1]), F.p(po1[0], yi_top + 0.18, po1[1]), F.p(pi1[0], yi_top + 0.18, pi1[1]), F.p(pi0[0], yi_top + 0.18, pi0[1])],
+                   C_STONE_TOP, (0, 1, 0))
+        # 섬 중앙 이끼/잔디 마운드
+        r_m = [isl_r - 0.58, (isl_r - 0.58) * 0.55, 0.0]
+        y_m = [yi_top + 0.14, yi_top + 0.68, yi_top + 0.92]
+        for k in range(2):
+            for i in range(ni):
+                a0, a1 = 2 * math.pi * i / ni, 2 * math.pi * (i + 1) / ni
+                q0 = F.p(r_m[k] * math.cos(a0), y_m[k], r_m[k] * math.sin(a0))
+                q1 = F.p(r_m[k] * math.cos(a1), y_m[k], r_m[k] * math.sin(a1))
+                col_m = C_MOSS if k == 1 else C_MOSS_D
+                if k == 1:
+                    _wpoly(ATL, [q0, q1, F.p(0, y_m[2], 0)], col_m, (0, 1, 0), smooth=True)
+                else:
+                    q2 = F.p(r_m[k + 1] * math.cos(a1), y_m[k + 1], r_m[k + 1] * math.sin(a1))
+                    q3 = F.p(r_m[k + 1] * math.cos(a0), y_m[k + 1], r_m[k + 1] * math.sin(a0))
+                    _wpoly(ATL, [q0, q1, q2, q3], col_m, (0, 1, 0), smooth=True)
+        if f.get('pine'):
+            sculpted_pine(F, 0.15, -0.20, yi_top + 0.85, sc=1.12)
+        add_coll(F, -isl_r, isl_r, -isl_r, isl_r, yi_top + 1.0)
+        FAR.append(('b', f['x'], yi_top, f['z'], 5.0, 6.2, 5.0, 0.0))
+    return y_bank + (7.0 if f.get('pine') else 0.5)
+
+
+def huwon_bandoji(f):
+    """관람정 앞 반도지: 곡선 자연석 호안, 깊은 경사 옹벽 스커트, 비취색 수면, 연잎."""
+    F = Frame(f['x'], f['z'], f.get('a', 0.0))
+    rx, rz = f.get('rx', 7.2), f.get('rz', 6.4)
+    y_bank = f.get('bankY', f.get('g', 0) + 0.25)
+    y_water = f.get('waterY', y_bank - 0.50)
+    y_skirt = f.get('skirtY', y_water - 3.4)
+    y_bed = y_water - 0.90
+    N = 28
+    # 북쪽 관람정 외곽 기둥 아래로 자연스럽게 감싸는 곡선 호안
+    inner = []
+    outer = []
+    for i in range(N):
+        th = 2 * math.pi * i / N
+        lobe = 1.0 + 0.10 * math.cos(2 * th + 0.5) + 0.08 * math.sin(3 * th - 0.3)
+        # 북북서(관람정 외곽 기둥 아래, th ~ -1.65 rad) 완만한 만곡 확장
+        d_n = math.atan2(math.sin(th + 1.65), math.cos(th + 1.65))
+        lobe += 0.16 * math.exp(-(d_n / 0.60) ** 2)
+        ru, rv = rx * lobe, rz * lobe
+        inner.append((ru * math.cos(th), rv * math.sin(th)))
+        outer.append(((ru + 1.15) * math.cos(th), (rv + 1.15) * math.sin(th)))
+    # 곡선 장대석 호안벽 + 갑석 + 깊은 경사 스커트
+    for i in range(N):
+        j = (i + 1) % N
+        pi0, pi1 = inner[i], inner[j]
+        po0, po1 = outer[i], outer[j]
+        L_in = math.hypot(pi1[0] - pi0[0], pi1[1] - pi0[1])
+        L_out = math.hypot(po1[0] - po0[0], po1[1] - po0[1])
+        nx_in, nz_in = -(pi1[1] - pi0[1]), (pi1[0] - pi0[0])
+        if nx_in * pi0[0] + nz_in * pi0[1] > 0:
+            nx_in, nz_in = -nx_in, -nz_in
+        ATL.poly([F.p(pi0[0], y_bed, pi0[1]), F.p(pi1[0], y_bed, pi1[1]), F.p(pi1[0], y_bank - 0.16, pi1[1]), F.p(pi0[0], y_bank - 0.16, pi0[1])],
+                 C_STONE, quad_uv('ashlar', 0, L_in / 3.5), F.d(nx_in, nz_in))
+        ATL.poly([F.p(po0[0], y_skirt, po0[1]), F.p(po1[0], y_skirt, po1[1]), F.p(po1[0], y_bank - 0.16, po1[1]), F.p(po0[0], y_bank - 0.16, po0[1])],
+                 C_STONE_D, quad_uv('ashlar', 0, L_out / 3.5), F.d(-nx_in, -nz_in))
+        ATL.poly([F.p(po0[0], y_bank - 0.16, po0[1]), F.p(po1[0], y_bank - 0.16, po1[1]), F.p(po1[0], y_bank, po1[1]), F.p(po0[0], y_bank, po0[1])],
+                 C_STONE_TOP, quad_uv('ashlar', 0, L_out / 3.5), F.d(-nx_in, -nz_in))
+        ATL.poly([F.p(pi0[0], y_bank - 0.16, pi0[1]), F.p(pi1[0], y_bank - 0.16, pi1[1]), F.p(pi1[0], y_bank, pi1[1]), F.p(pi0[0], y_bank, pi0[1])],
+                 C_STONE_TOP, quad_uv('ashlar', 0, L_in / 3.5), F.d(nx_in, nz_in))
+        _wpoly(ATL, [F.p(pi0[0], y_bank, pi0[1]), F.p(pi1[0], y_bank, pi1[1]), F.p(po1[0], y_bank, po1[1]), F.p(po0[0], y_bank, po0[1])], C_STONE_TOP, (0, 1, 0))
+    # 동심원 비취색 수면 (중앙 짙은 비취 -> 중간 -> 가장자리 맑은 옥빛, 줄무늬 없음)
+    c_deep = lin(C_WATER_DEEP)
+    c_edge = lin(C_WATER_EDGE)
+    c_mid = tuple(c_deep[k] * 0.55 + c_edge[k] * 0.45 for k in range(3)) + (1.0,)
+    ring_m1 = [(p[0] * 0.48, p[1] * 0.48) for p in inner]
+    ring_m2 = [(p[0] * 0.78, p[1] * 0.78) for p in inner]
+    ctr = F.p(0, y_water, 0)
+    for i in range(N):
+        j = (i + 1) % N
+        _wpoly(ATL, [ctr, F.p(ring_m1[i][0], y_water, ring_m1[i][1]), F.p(ring_m1[j][0], y_water, ring_m1[j][1])], c_deep, (0, 1, 0))
+        _wpoly(ATL, [F.p(ring_m1[i][0], y_water, ring_m1[i][1]), F.p(ring_m2[i][0], y_water, ring_m2[i][1]), F.p(ring_m2[j][0], y_water, ring_m2[j][1]), F.p(ring_m1[j][0], y_water, ring_m1[j][1])], c_mid, (0, 1, 0))
+        _wpoly(ATL, [F.p(ring_m2[i][0], y_water, ring_m2[i][1]), F.p(inner[i][0], y_water, inner[i][1]), F.p(inner[j][0], y_water, inner[j][1]), F.p(ring_m2[j][0], y_water, ring_m2[j][1])], c_edge, (0, 1, 0))
+        _wpoly(ATL, [F.p(0, y_bed, 0), F.p(inner[i][0], y_bed, inner[i][1]), F.p(inner[j][0], y_bed, inner[j][1])], C_POND_BED, (0, 1, 0))
+    if f.get('lotus'):
+        for idx in range(14):
+            a = idx * 2.39996 + 0.9
+            frac = 0.25 + 0.45 * ((idx * 29) % 11) / 10
+            lu, lv = rx * frac * math.cos(a), rz * frac * math.sin(a)
+            if lv < -3.2: continue  # 관람정 기둥 근처 비움
+            _lotus_pad(F, lu, lv, y_water, 0.26 + 0.10 * (idx % 3), bloom=(idx % 3 == 0), idx=idx)
+    return y_bank + 0.4
+
+
+def buyongjeong_pavilion(b):
+    """부용정 (보물): 십자형(十) 평면, 부용지 수면 위 팔각 장초석 두 기둥, 계자난간, 4방향 교차 팔작지붕."""
+    pts = b['poly']
+    cx = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
+    # 부용지 남안과 정확히 직교하도록 실제 외곽선 변 방향(-0.4406 rad) 정렬
+    a = -0.4406
+    F = Frame(cx, cz, a)
+    F90 = Frame(cx, cz, a + math.pi / 2)
+    y_bank = -24.22
+    y_water = -24.72
+    y_skirt = -26.80
+    y_floor = -23.02  # 호안 위 1.20 m, 수면 위 1.70 m
+    # 1. 남/동/서 육지측 십자 기단 (비겹침 3조각) + 남측 진입 돌계단과 소맷돌
+    box(F, -1.95, 1.95, -1.35, 3.65, y_skirt, y_bank + 0.22, C_STONE, 'ashlar', tile=3.0, topcol=C_STONE_TOP)
+    box(F, -3.65, -1.95, -1.35, 1.95, y_skirt, y_bank + 0.22, C_STONE, 'ashlar', tile=3.0, topcol=C_STONE_TOP)
+    box(F, 1.95, 3.65, -1.35, 1.95, y_skirt, y_bank + 0.22, C_STONE, 'ashlar', tile=3.0, topcol=C_STONE_TOP)
+    # 남측(+v) 5단 화강석 계단 + 양옆 소맷돌
+    for s in range(5):
+        ys = y_floor - 0.12 - (s + 1) * (y_floor - 0.12 - (y_bank - 0.65)) / 5.5
+        box(F, -1.15, 1.15, 3.55 + s * 0.30, 3.55 + (s + 1) * 0.30, y_skirt, ys, C_STONE_D, 'ashlar', tile=2.5, topcol=C_STONE_TOP)
+    for su in (-1, 1):
+        _wpoly(ATL, [F.p(su * 1.28, y_bank - 0.8, 5.15), F.p(su * 1.28, y_bank - 0.8, 3.45),
+                     F.p(su * 1.28, y_floor + 0.22, 3.45), F.p(su * 1.28, y_bank + 0.15, 5.15)], C_STONE_TOP, F.d(su, 0))
+        box(F, su * 1.15, su * 1.40, 3.45, 5.15, y_skirt, y_bank + 0.10, C_STONE, topcol=C_STONE_TOP)
+    # 2. 북측(-v) 부용지 수면 속 상징 팔각 장초석 돌기둥 2기 + 육지측 누하주 석주
+    for su in (-1, 1):
+        oct_pier(F, su * 1.42, -3.22, y_skirt, y_floor - 0.16, r_bot=0.36, r_top=0.28, col=C_STONE)
+        oct_pier(F, su * 1.42, -1.55, y_skirt, y_floor - 0.16, r_bot=0.30, r_top=0.25, col=C_STONE_D)
+        oct_pier(F, su * 3.22, -1.42, y_bank - 0.2, y_floor - 0.16, r_bot=0.26, r_top=0.22, col=C_STONE_D)
+        oct_pier(F, su * 3.22, 1.42, y_bank - 0.2, y_floor - 0.16, r_bot=0.26, r_top=0.22, col=C_STONE_D)
+        oct_pier(F, su * 1.42, 3.22, y_bank - 0.2, y_floor - 0.16, r_bot=0.26, r_top=0.22, col=C_STONE_D)
+    # 3. 십자형 누마루(비겹침 3조각으로 Z-fighting 완전 제거)
+    box(F, -1.72, 1.72, -3.48, 3.48, y_floor - 0.28, y_floor, C_WOOD_DARK, topreg='floorwood', topcol=C_WHITE, bottom=True)
+    box(F, -3.48, -1.72, -1.72, 1.72, y_floor - 0.28, y_floor, C_WOOD_DARK, topreg='floorwood', topcol=C_WHITE, bottom=True)
+    box(F, 1.72, 3.48, -1.72, 1.72, y_floor - 0.28, y_floor, C_WOOD_DARK, topreg='floorwood', topcol=C_WHITE, bottom=True)
+    # 4. 십자 둘레 계자난간 (남측 계단 진입구 개방)
+    rail_segs = [
+        ((-1.62, -3.40), (1.62, -3.40), (0, -1)),
+        ((1.62, -3.40), (1.62, -1.62), (1, 0)),
+        ((1.62, -1.62), (3.40, -1.62), (0, -1)),
+        ((3.40, -1.62), (3.40, 1.62), (1, 0)),
+        ((3.40, 1.62), (1.62, 1.62), (0, 1)),
+        ((1.62, 1.62), (1.62, 3.40), (1, 0)),
+        ((-1.62, 3.40), (-1.62, 1.62), (-1, 0)),
+        ((-1.62, 1.62), (-3.40, 1.62), (0, 1)),
+        ((-3.40, 1.62), (-3.40, -1.62), (-1, 0)),
+        ((-3.40, -1.62), (-1.62, -1.62), (0, -1)),
+        ((-1.62, -1.62), (-1.62, -3.40), (-1, 0)),
+    ]
+    for p0, p1, od in rail_segs:
+        gyejanangan_seg(F, p0, p1, y_floor, od, C_RAIL)
+    # 5. 배흘림 석간주 기둥 (십자 둘레 12주 + 내부 4주) + 단청 창방/공포대
+    hc = 2.95
+    yb0 = y_floor + hc
+    yb1 = yb0 + 0.72
+    cross_cols = [
+        (-1.42, -3.22), (1.42, -3.22), (-1.42, 3.22), (1.42, 3.22),
+        (-3.22, -1.42), (-3.22, 1.42), (3.22, -1.42), (3.22, 1.42),
+        (-1.42, -1.42), (1.42, -1.42), (-1.42, 1.42), (1.42, 1.42),
+    ]
+    for cu, cv in cross_cols:
+        turned_col(F, cu, cv, y_floor, yb0, r=0.17, col=C_COLUMN, n=10, base=True)
+    band(F, [-1.52, 1.52], [-3.32, 3.32], yb0, yb0 + 0.34, 'band', out=0.10)
+    band(F, [-3.32, 3.32], [-1.52, 1.52], yb0, yb0 + 0.34, 'band', out=0.10)
+    band(F, [-1.58, 1.58], [-3.38, 3.38], yb0 + 0.34, yb1, 'gongpo', out=0.14)
+    band(F, [-3.38, 3.38], [-1.58, 1.58], yb0 + 0.34, yb1, 'gongpo', out=0.14)
+    # 6. 4방향 교차 팔작지붕 (동서 + 남북 직교) + 중앙 절병통
+    ye = yb1 - 0.12
+    yr = ye + 2.38
+    roof(F, 9.6, 5.2, ye, yr, 'paljak', tint=C_GIWA, ridge=True, soffit_to=0.42, japsang=3, plain=False, lift=0.45)
+    roof(F90, 9.6, 5.2, ye, yr + 0.018, 'paljak', tint=C_GIWA, ridge=True, soffit_to=0.42, japsang=3, plain=False, lift=0.45)
+    finial_jeolbyeongtong(F, 0.0, 0.0, yr + 0.42, sc=0.85)
+    # 7. 야간 등불 (Night_Emissive)
+    for lu, lv in ((0.0, -2.35), (0.0, 2.35), (-2.35, 0.0), (2.35, 0.0)):
+        hanging_lantern(F, lu, lv, yb0 - 0.02, drop=0.46)
+    glow_strip(F, -1.4, 1.4, -3.45, yb0 + 0.15)
+    glow_strip(F, -1.4, 1.4, 3.45, yb0 + 0.15)
+    add_coll(F, -3.5, 3.5, -1.7, 1.7, yr + 1.0)
+    add_coll(F, -1.7, 1.7, -3.5, 3.5, yr + 1.0)
+    FAR.append(('b', cx, y_bank, cz, 7.2, yr - y_bank + 1.0, 7.2, -a))
+    return yr + 1.5
+
+
+def eosumun_gate(b):
+    """어수문 (보물): 높은 중앙 어문 + 양옆 낮은 협문 2칸, 화강석 다단 기단과 남측 계단, 팔작지붕."""
+    r = b['rects'][0]
+    F = Frame(r['x'], r['z'], r['a'])
+    gmin, gmax = b['g0'], b['g1']
+    y_base = gmax + 0.55
+    y_skirt = gmin - 2.2
+    # 1. 다단 장대석 축대 기단 + 남측(+v, 부용지 방향) 넓은 돌계단 + 북측(-v, 주합루 방향) 계단
+    box(F, -5.8, 5.8, -2.55, 2.55, y_skirt, y_base, C_STONE, 'ashlar', tile=3.5, topcol=C_STONE_TOP)
+    for s in range(6):
+        ys = y_base - (s + 1) * (y_base - gmin + 0.3) / 6.5
+        box(F, -2.05, 2.05, 2.55 + s * 0.36, 2.55 + (s + 1) * 0.36, y_skirt, ys, C_STONE_D, 'ashlar', tile=3.0, topcol=C_STONE_TOP)
+    for su in (-1, 1):
+        box(F, su * 2.05, su * 2.42, 2.55, 4.75, y_skirt, y_base - 0.15, C_STONE_TOP, 'ashlar', tile=2.5)
+    for s in range(3):
+        ys = y_base - (s + 1) * 0.25
+        box(F, -1.85, 1.85, -2.55 - (s + 1) * 0.36, -2.55 - s * 0.36, y_skirt, ys, C_STONE_D, 'ashlar', tile=3.0, topcol=C_STONE_TOP)
+    # 2. 중앙 높은 어문 (1칸 웅장한 통로 + 높은 팔각 화강석 주초석 + 판문 + 상부 홍살/공포)
+    hc_mid = 3.85
+    ym0 = y_base + hc_mid
+    ym1 = ym0 + 0.85
+    for su in (-2.05, 2.05):
+        for sv in (-1.35, 1.35):
+            # 어수문 특유의 높은 화강석 받침주초
+            box(F, su - 0.36, su + 0.36, sv - 0.36, sv + 0.36, y_base - 0.05, y_base + 0.62, C_STONE_TOP, 'ashlar', tile=1.5)
+            turned_col(F, su, sv, y_base + 0.60, ym0, r=0.22, col=C_COLUMN, n=10, base=False)
+    # 중앙 판문 (반쯤 열린 쌍문)
+    for su in (-1, 1):
+        F_door = Frame(*F.p(su * 1.88, 0, 0)[::2], r['a'] + su * 0.95)
+        box(F_door, -0.04, 0.04, -1.45, 0.0, y_base + 0.10, y_base + 2.95, C_WHITE, 'gate', tile=1.45)
+    # 상부 홍살(창방 아래 붉은 살) + 단청 공포대
+    box(F, -2.10, 2.10, -0.14, 0.14, y_base + 3.05, y_base + 3.28, C_COLUMN)
+    for k in range(11):
+        uk = -1.75 + 3.50 * k / 10
+        box(F, uk - 0.04, uk + 0.04, -0.04, 0.04, y_base + 3.28, ym0, C_COLUMN, top=False)
+    band(F, [-2.12, 2.12], [-1.42, 1.42], ym0, ym0 + 0.38, 'band', out=0.14)
+    band(F, [-2.18, 2.18], [-1.48, 1.48], ym0 + 0.38, ym1, 'gongpo', out=0.18)
+    # 중앙 팔작지붕
+    ye_m = ym1 - 0.10
+    yr_m = ye_m + 2.45
+    roof(F, 7.6, 5.6, ye_m, yr_m, 'paljak', tint=C_GIWA, ridge=True, soffit_to=0.42, japsang=3, plain=False, lift=0.45)
+    # 3. 좌우 낮은 협문 2기 + 연결 궁장 날개벽
+    hc_s = 2.40
+    ys0 = y_base + hc_s
+    ys1 = ys0 + 0.45
+    for sg in (-1, 1):
+        uc = sg * 3.85
+        Fs = Frame(*F.p(uc, 0, 0)[::2], r['a'])
+        for su in (-1.10, 1.10):
+            for sv in (-0.95, 0.95):
+                turned_col(Fs, su, sv, y_base, ys0, r=0.14, col=C_COLUMN, n=8, base=True)
+        # 협문 판문 + 문턱
+        box(Fs, -1.02, 1.02, -0.12, 0.12, y_base, y_base + 0.18, C_STONE_D)
+        ATL.poly([Fs.p(-1.02, y_base + 0.18, 0.05), Fs.p(1.02, y_base + 0.18, 0.05), Fs.p(1.02, y_base + 2.10, 0.05), Fs.p(-1.02, y_base + 2.10, 0.05)], C_WHITE, quad_uv('gate', 0, 1), Fs.d(0, 1))
+        ATL.poly([Fs.p(1.02, y_base + 0.18, -0.05), Fs.p(-1.02, y_base + 0.18, -0.05), Fs.p(-1.02, y_base + 2.10, -0.05), Fs.p(1.02, y_base + 2.10, -0.05)], C_WHITE, quad_uv('gate', 0, 1), Fs.d(0, -1))
+        band(Fs, [-1.15, 1.15], [-1.00, 1.00], ys0, ys1, 'band', out=0.08)
+        roof(Fs, 3.6, 3.2, ys1 - 0.08, ys1 + 1.15, 'matbae', tint=C_GIWA, ridge=True, soffit_to=0.35, japsang=0, plain=False)
+        # 양끝 궁장 날개벽
+        w0, w1 = (4.95, 6.45) if sg > 0 else (-6.45, -4.95)
+        box(F, w0, w1, -0.35, 0.35, y_skirt, y_base + 0.75, C_STONE, 'ashlar', tile=2.5)
+        box(F, w0, w1, -0.32, 0.32, y_base + 0.75, y_base + 1.95, C_WALL_UP, 'plaster', tile=2.5)
+        box(F, w0 - 0.15, w1 + 0.15, -0.58, 0.58, y_base + 1.95, y_base + 2.28, C_WALL_TOP)
+    # 4. 야간 등불
+    hanging_lantern(F, 0.0, 0.0, ym0 - 0.05, drop=0.45)
+    glow_strip(F, -2.1, 2.1, 1.55, ym0 + 0.20)
+    add_coll(F, -5.8, -1.65, -2.2, 2.2, yr_m)
+    add_coll(F, 1.65, 5.8, -2.2, 2.2, yr_m)
+    FAR.append(('b', r['x'], gmin, r['z'], 11.2, yr_m - gmin + 0.8, 4.8, -r['a']))
+    return yr_m + 1.0
+
+
+def aeryeonjeong_pavilion(b):
+    """애련정: 애련지 북안에서 연못 속 두 장초석 기둥으로 내민 사각 정자, 사모지붕 + 절병통."""
+    pts = b['poly']
+    cx = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
+    a = -0.0181  # +v = 남쪽(애련지 수면), -v = 북쪽(육지 진입)
+    F = Frame(cx, cz, a)
+    y_bank = -21.35
+    y_water = -21.85
+    y_skirt = -26.20
+    y_floor = -20.32
+    # 1. 북측(-v) 육지 화강석 기단 + 진입 계단
+    box(F, -3.35, 3.35, -3.35, 1.25, y_skirt, y_bank + 0.18, C_STONE, 'ashlar', tile=3.2, topcol=C_STONE_TOP)
+    for s in range(5):
+        ys = y_floor - 0.12 - (s + 1) * (y_floor - 0.12 - (y_bank - 0.85)) / 5.5
+        box(F, -1.05, 1.05, -3.35 - (s + 1) * 0.30, -3.35 - s * 0.30, y_skirt, ys, C_STONE_D, 'ashlar', tile=2.0, topcol=C_STONE_TOP)
+    # 2. 남측(+v) 애련지 수면 속 팔각 장초석 2기 + 중간/북측 주초석
+    for su in (-2.42, 2.42):
+        oct_pier(F, su, 2.62, y_water - 1.25, y_floor - 0.14, r_bot=0.35, r_top=0.28, col=C_STONE)
+        oct_pier(F, su, 0.0, y_bank - 0.15, y_floor - 0.14, r_bot=0.26, r_top=0.22, col=C_STONE_D)
+        oct_pier(F, su, -2.42, y_bank - 0.15, y_floor - 0.14, r_bot=0.26, r_top=0.22, col=C_STONE_D)
+    # 3. 사각 누마루 데크 + 계자난간 (동, 남, 서 3면; 북측 계단 개방)
+    box(F, -2.85, 2.85, -2.85, 2.85, y_floor - 0.26, y_floor, C_WOOD_DARK, topreg='floorwood', topcol=C_WHITE, bottom=True)
+    gyejanangan_seg(F, (-2.75, 2.75), (2.75, 2.75), y_floor, (0, 1), C_RAIL)
+    gyejanangan_seg(F, (2.75, -2.75), (2.75, 2.75), y_floor, (1, 0), C_RAIL)
+    gyejanangan_seg(F, (-2.75, 2.75), (-2.75, -2.75), y_floor, (-1, 0), C_RAIL)
+    # 4. 8개 배흘림 원기둥 + 단청 창방/공포
+    hc = 3.05
+    yb0 = y_floor + hc
+    yb1 = yb0 + 0.68
+    for cu in (-2.42, 0.0, 2.42):
+        for cv in (-2.42, 0.0, 2.42):
+            if cu == 0.0 and cv == 0.0: continue
+            turned_col(F, cu, cv, y_floor, yb0, r=0.17, col=C_COLUMN, n=10, base=True)
+    band(F, [-2.52, 0.0, 2.52], [-2.52, 0.0, 2.52], yb0, yb0 + 0.32, 'band', out=0.10)
+    band(F, [-2.58, 0.0, 2.58], [-2.58, 0.0, 2.58], yb0 + 0.32, yb1, 'gongpo', out=0.14)
+    # 5. 사모지붕(모임지붕) + 절병통
+    ye = yb1 - 0.14
+    yr = ye + 3.45
+    roof(F, 8.8, 8.8, ye, yr, 'pyramid', tint=C_GIWA, ridge=True, soffit_to=0.45, japsang=3, plain=False, lift=0.48)
+    finial_jeolbyeongtong(F, 0.0, 0.0, yr + 0.65, sc=0.95)
+    # 6. 야간 등불
+    hanging_lantern(F, 0.0, 0.0, yb0 - 0.04, drop=0.48)
+    glow_strip(F, -2.2, 2.2, 2.62, yb0 + 0.15)
+    add_coll(F, -2.9, 2.9, -2.9, 2.9, yr + 1.0)
+    FAR.append(('b', cx, y_bank, cz, 6.2, yr - y_bank + 1.0, 6.2, -a))
+    return yr + 1.5
+
+
+def jondeokjeong_pavilion(b):
+    """존덕정: 한국 유일 육각 겹지붕 정자 (내부 6주 + 외부 12쌍주, 2단 육각 기단, 이중 육각 모임지붕, 절병통)."""
+    pts = b['poly']
+    cx = sum(p[0] for p in pts) / len(pts)
+    cz = sum(p[1] for p in pts) / len(pts)
+    F = Frame(cx, cz, 0.0)
+    gmin, gmax = b['g0'], b['g1']
+    y_skirt = min(gmin - 3.6, -11.5)
+    y_t1 = gmax + 0.45
+    y_t2 = gmax + 0.92
+    y_floor = y_t2 + 0.40
+    n = 6
+    hex_pts = lambda r: [(r * math.cos(2 * math.pi * i / n + math.pi / 6), r * math.sin(2 * math.pi * i / n + math.pi / 6)) for i in range(n)]
+
+    # 1. 2단 육각 장대석 기단 + 남측 진입 계단
+    for r_tier, y_lo, y_hi in ((3.95, y_skirt, y_t1), (3.25, y_t1 - 0.05, y_t2)):
+        hp = hex_pts(r_tier)
+        for i in range(n):
+            p0, p1 = hp[i], hp[(i + 1) % n]
+            nm = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+            L = math.hypot(p1[0] - p0[0], p1[1] - p0[1])
+            ATL.poly([F.p(p0[0], y_lo, p0[1]), F.p(p1[0], y_lo, p1[1]), F.p(p1[0], y_hi - 0.14, p1[1]), F.p(p0[0], y_hi - 0.14, p0[1])],
+                     C_STONE, quad_uv('ashlar', 0, L / 3.0), F.d(*nm))
+            ATL.poly([F.p(p0[0] * 1.02, y_hi - 0.14, p0[1] * 1.02), F.p(p1[0] * 1.02, y_hi - 0.14, p1[1] * 1.02),
+                      F.p(p1[0] * 1.02, y_hi, p1[1] * 1.02), F.p(p0[0] * 1.02, y_hi, p0[1] * 1.02)], C_STONE_TOP, quad_uv('ashlar', 0, L / 3.0), F.d(*nm))
+        _wpoly(ATL, [F.p(p[0] * 1.02, y_hi, p[1] * 1.02) for p in hp], C_STONE_TOP, (0, 1, 0))
+    # 남측 육각 변(v = 2.81..3.42)에 딱 맞춘 5단 돌계단
+    for s in range(5):
+        ys = y_floor - 0.06 - (s + 1) * (y_floor - gmax) / 5.4
+        box(F, -0.82, 0.82, 2.75 + s * 0.34, 2.75 + (s + 1) * 0.34, y_skirt, ys, C_STONE_D, 'ashlar', tile=2.0, topcol=C_STONE_TOP)
+    # 2. 육각 누마루 + 계자난간 (남측 1변 진입구 개방)
+    dk = hex_pts(2.96)
+    for i in range(n):
+        p0, p1 = dk[i], dk[(i + 1) % n]
+        nm = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+        _wpoly(ATL, [F.p(p0[0], y_t2, p0[1]), F.p(p1[0], y_t2, p1[1]), F.p(p1[0], y_floor, p1[1]), F.p(p0[0], y_floor, p0[1])], C_WOOD_DARK, F.d(*nm))
+        if nm[1] < 1.8:  # 남측 계단 방향 제외
+            gyejanangan_seg(F, p0, p1, y_floor, nm, C_RAIL)
+    ATL.poly([F.p(p[0], y_floor, p[1]) for p in dk], C_WHITE, [uvr('floorwood', p[0] / 3.0, (p[1] + 3.0) / 6.0) for p in dk], (0, 1, 0))
+    # 3. 이중 동심 육각 열주 (내부 6주 + 외부 12쌍주) + 단청 창방/공포
+    y_low0 = y_floor + 2.72
+    y_low1 = y_low0 + 0.56
+    y_up0 = y_floor + 4.25
+    y_up1 = y_up0 + 0.60
+    h_in = hex_pts(1.58)
+    h_out = hex_pts(2.74)
+    for pu, pv in h_in:
+        turned_col(F, pu, pv, y_floor, y_up0, r=0.16, col=C_COLUMN, n=10, base=True)
+    for i in range(n):
+        pu, pv = h_out[i]
+        # 존덕정 특유의 바깥 모서리 쌍기둥 (원기둥 + 보조 기둥)
+        ang = 2 * math.pi * i / n + math.pi / 6
+        tx, tz = -math.sin(ang), math.cos(ang)
+        turned_col(F, pu - tx * 0.19, pv - tz * 0.19, y_floor, y_low0, r=0.11, col=C_COLUMN, n=8, base=True)
+        turned_col(F, pu + tx * 0.19, pv + tz * 0.19, y_floor, y_low0, r=0.11, col=C_COLUMN, n=8, base=True)
+    # 하부/상부 육각 단청 띠
+    for r_b, yb_a, yb_b, reg in ((2.82, y_low0, y_low0 + 0.26, 'band'), (2.86, y_low0 + 0.26, y_low1, 'gongpo'),
+                                 (1.66, y_up0 - 0.55, y_up0, 'wall'), (1.72, y_up0, y_up1, 'gongpo')):
+        bp = hex_pts(r_b)
+        for i in range(n):
+            p0, p1 = bp[i], bp[(i + 1) % n]
+            nm = ((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2)
+            ATL.poly([F.p(p0[0], yb_a, p0[1]), F.p(p1[0], yb_a, p1[1]), F.p(p1[0], yb_b, p1[1]), F.p(p0[0], yb_b, p0[1])],
+                     C_WHITE, quad_uv(reg, 0, 1.0), F.d(*nm))
+
+    # 4. 이중 육각 겹지붕 (하층 차양 육각 + 상층 우산 육각 모임지붕)
+    def hex_roof_tier(r_eave, r_top, y_e, y_t, lift, japsang_n):
+        er = hex_pts(r_eave)
+        tr = hex_pts(r_top)
+        ns = 4
+        for i in range(n):
+            a0, c0 = er[i], er[(i + 1) % n]
+            ta, tc = tr[i], tr[(i + 1) % n]
+            nm_out = ((a0[0] + c0[0]) / 2, (a0[1] + c0[1]) / 2)
+            for j in range(ns):
+                k0, k1 = j / ns, (j + 1) / ns
+                def hp(e, t, k, is_corner):
+                    y_val = y_e + (y_t - y_e) * g_prof(k) + (lift * (1 - k) ** 2.2 if is_corner else lift * 0.25 * (1 - k) ** 2.2)
+                    return F.p(e[0] + (t[0] - e[0]) * k, y_val, e[1] + (t[1] - e[1]) * k)
+                # 2등분 가로 분할로 처마 앙곡(안허리곡) 표현
+                ma, mc = ((a0[0] + c0[0]) * 0.485, (a0[1] + c0[1]) * 0.485), ((ta[0] + tc[0]) * 0.5, (ta[1] + tc[1]) * 0.5)
+                for eL, eR, tL, tR, cL, cR, u0, u1 in (
+                    (a0, ma, ta, mc, True, False, 0.0, 1.1),
+                    (ma, c0, mc, tc, False, True, 1.1, 2.2),
+                ):
+                    GIWA.poly([hp(eL, tL, k0, cL), hp(eR, tR, k0, cR), hp(eR, tR, k1, cR), hp(eL, tL, k1, cL)],
+                              lin(C_GIWA), [(u0, k0 * 2.2), (u1, k0 * 2.2), (u1, k1 * 2.2), (u0, k1 * 2.2)], (nm_out[0] * 0.4, 1.0, nm_out[1] * 0.4))
+            # 막새 + 서까래 밑면
+            eA = F.p(a0[0], y_e + lift, a0[1]); eC = F.p(c0[0], y_e + lift, c0[1])
+            eM = F.p((a0[0] + c0[0]) * 0.485, y_e + lift * 0.25, (a0[1] + c0[1]) * 0.485)
+            inA = F.p(a0[0] * 0.72 + ta[0] * 0.28, y_e + (y_t - y_e) * 0.18 - 0.18, a0[1] * 0.72 + ta[1] * 0.28)
+            inC = F.p(c0[0] * 0.72 + tc[0] * 0.28, y_e + (y_t - y_e) * 0.18 - 0.18, c0[1] * 0.72 + tc[1] * 0.28)
+            inM = F.p(((a0[0] + c0[0]) * 0.485) * 0.72 + ((ta[0] + tc[0]) * 0.5) * 0.28,
+                      y_e + (y_t - y_e) * 0.18 - 0.20,
+                      ((a0[1] + c0[1]) * 0.485) * 0.72 + ((ta[1] + tc[1]) * 0.5) * 0.28)
+            for pL, pR in ((eA, eM), (eM, eC)):
+                ATL.poly([pL, pR, (pR[0], pR[1] - 0.22, pR[2]), (pL[0], pL[1] - 0.22, pL[2])], C_WHITE,
+                         [uvr('tileend', 0, 1), uvr('tileend', 0.65, 1), uvr('tileend', 0.65, 0), uvr('tileend', 0, 0)], F.d(*nm_out))
+            eAb = (eA[0], eA[1] - 0.22, eA[2])
+            eMb = (eM[0], eM[1] - 0.22, eM[2])
+            eCb = (eC[0], eC[1] - 0.22, eC[2])
+            ATL.poly([eAb, eMb, inM, inA], C_WHITE, quad_uv('rafter', 0, 1.0), (0, -1, 0))
+            ATL.poly([eMb, eCb, inC, inM], C_WHITE, quad_uv('rafter', 0, 1.0), (0, -1, 0))
+            # 육각 추녀마루 (기와 곡면과 밀착) + 잡상
+            rpath = [(a0[0] + (ta[0] - a0[0]) * (m / 4), y_e + (y_t - y_e) * g_prof(m / 4) + lift * (1 - m / 4) ** 2.2 - 0.04, a0[1] + (ta[1] - a0[1]) * (m / 4)) for m in range(5)]
+            ridge_strip(F, rpath, 0.13, 0.21)
+            for jm in range(japsang_n):
+                kk = 0.16 + 0.16 * jm
+                ju = a0[0] + (ta[0] - a0[0]) * kk
+                jv = a0[1] + (ta[1] - a0[1]) * kk
+                jy = y_e + (y_t - y_e) * g_prof(kk) + lift * (1 - kk) ** 2.2
+                box(F, ju - 0.08, ju + 0.08, jv - 0.08, jv + 0.08, jy + 0.14, jy + 0.38, C_JAPSANG, top=False)
+
+    hex_roof_tier(4.25, 1.72, y_low1 - 0.10, y_up0 - 0.10, 0.36, 0)
+    y_peak = y_up1 + 2.55
+    hex_roof_tier(3.35, 0.18, y_up1 - 0.08, y_peak, 0.42, 2)
+    finial_jeolbyeongtong(F, 0.0, 0.0, y_peak - 0.02, sc=0.92)
+    # 5. 야간 등불 (육각 내부 초롱등 + 상부 처마 안쪽 육각 등불)
+    hanging_lantern(F, 0.0, 0.0, y_low0 + 0.10, drop=0.52)
+    hanging_lantern(F, 0.0, 0.0, y_up0 - 0.10, drop=0.35)
+    COLL.append({'pts': [[round(F.p(p[0], 0, p[1])[0], 2), round(F.p(p[0], 0, p[1])[2], 2)] for p in hex_pts(3.6)], 'h': round(y_peak + 1.0, 2)})
+    FAR.append(('f', cx, gmin, cz, 3.6, 3.6, 0.4, 0.4, y_peak - gmin, 0.0))
+    return y_peak + 1.2
+
+
+def gwallamjeong_pavilion(b):
+    """관람정: 한국 유일 부채꼴 정자. 실제 Overture 호 중심(203.85, 65.15)에 맞춘 곡선 기단, 반도지 수면 위 곡선 장초석 4기, 부채꼴 기와지붕."""
+    # 실제 Overture 12정점 부채꼴(cf00aa0f)에서 맞춘 호 중심과 각도 범위
+    cx_arc, cz_arc = 203.85, 65.15
+    F = Frame(cx_arc, cz_arc, 0.0)
+    R_in, R_out = 1.88, 3.86
+    th0, th1 = 1.46, 2.96  # ~83.6 deg .. 169.6 deg (남 -> 서남서, 반도지 위로 돌출)
+    y_bank = -12.80
+    y_water = -13.30
+    y_skirt = -18.50
+    y_floor = -11.80
+    N = 12
+    pt_r = lambda r, th: (r * math.cos(th), r * math.sin(th))
+    # 1. 북동 안쪽 곡선 호안 기단 (R=1.25..2.45) + 진입 돌계단
+    for i in range(N):
+        ta = th0 + (th1 - th0) * i / N
+        tb = th0 + (th1 - th0) * (i + 1) / N
+        tm = (ta + tb) / 2
+        pi0, pi1 = pt_r(1.25, ta), pt_r(1.25, tb)
+        po0, po1 = pt_r(2.45, ta), pt_r(2.45, tb)
+        ATL.poly([F.p(pi0[0], y_skirt, pi0[1]), F.p(pi1[0], y_skirt, pi1[1]), F.p(pi1[0], y_bank, pi1[1]), F.p(pi0[0], y_bank, pi0[1])],
+                 C_STONE, quad_uv('ashlar', 0, 0.4), F.d(-math.cos(tm), -math.sin(tm)))
+        ATL.poly([F.p(po0[0], y_skirt, po0[1]), F.p(po1[0], y_skirt, po1[1]), F.p(po1[0], y_bank, po1[1]), F.p(po0[0], y_bank, po0[1])],
+                 C_STONE_D, quad_uv('ashlar', 0, 0.5), F.d(math.cos(tm), math.sin(tm)))
+        _wpoly(ATL, [F.p(pi0[0], y_bank, pi0[1]), F.p(pi1[0], y_bank, pi1[1]), F.p(po1[0], y_bank, po1[1]), F.p(po0[0], y_bank, po0[1])], C_STONE_TOP, (0, 1, 0))
+    # 2. 외곽 호(반도지 수면 속) 팔각 장초석 4기 + 안쪽 호 받침 석주 3기
+    th_out = [th0 + (th1 - th0) * (0.06 + 0.88 * i / 3) for i in range(4)]
+    th_in = [th0 + (th1 - th0) * (0.08 + 0.84 * i / 2) for i in range(3)]
+    for th in th_out:
+        pu, pv = pt_r(3.68, th)
+        oct_pier(F, pu, pv, y_skirt, y_floor - 0.14, r_bot=0.33, r_top=0.25, col=C_STONE)
+    for th in th_in:
+        pu, pv = pt_r(2.02, th)
+        oct_pier(F, pu, pv, y_bank - 0.2, y_floor - 0.14, r_bot=0.25, r_top=0.20, col=C_STONE_D)
+    # 3. 부채꼴 곡선 목재 마루 데크
+    for i in range(N):
+        ta = th0 + (th1 - th0) * i / N
+        tb = th0 + (th1 - th0) * (i + 1) / N
+        tm = (ta + tb) / 2
+        pi0, pi1 = pt_r(R_in, ta), pt_r(R_in, tb)
+        po0, po1 = pt_r(R_out, ta), pt_r(R_out, tb)
+        ATL.poly([F.p(pi0[0], y_floor, pi0[1]), F.p(pi1[0], y_floor, pi1[1]), F.p(po1[0], y_floor, po1[1]), F.p(po0[0], y_floor, po0[1])],
+                 C_WHITE, [uvr('floorwood', i / N * 2, 0), uvr('floorwood', (i + 1) / N * 2, 0), uvr('floorwood', (i + 1) / N * 2, 1), uvr('floorwood', i / N * 2, 1)], (0, 1, 0))
+        _wpoly(ATL, [F.p(pi0[0], y_floor - 0.24, pi0[1]), F.p(po0[0], y_floor - 0.24, po0[1]), F.p(po1[0], y_floor - 0.24, po1[1]), F.p(pi1[0], y_floor - 0.24, pi1[1])], C_WOOD_DARK, (0, -1, 0))
+        _wpoly(ATL, [F.p(po0[0], y_floor - 0.24, po0[1]), F.p(po1[0], y_floor - 0.24, po1[1]), F.p(po1[0], y_floor, po1[1]), F.p(po0[0], y_floor, po0[1])], C_WOOD_DARK, F.d(math.cos(tm), math.sin(tm)))
+        _wpoly(ATL, [F.p(pi1[0], y_floor - 0.24, pi1[1]), F.p(pi0[0], y_floor - 0.24, pi0[1]), F.p(pi0[0], y_floor, pi0[1]), F.p(pi1[0], y_floor, pi1[1])], C_WOOD_DARK, F.d(-math.cos(tm), -math.sin(tm)))
+    # 양 방사형 끝면 마루 마감 + 곡선 계자난간 (외곽 호 + 양 끝변)
+    for idx_e, th in enumerate((th0, th1)):
+        pi, po = pt_r(R_in, th), pt_r(R_out, th)
+        sg = -1 if idx_e == 0 else 1
+        nd = (-sg * math.sin(th), sg * math.cos(th))
+        _wpoly(ATL, [F.p(pi[0], y_floor - 0.24, pi[1]), F.p(po[0], y_floor - 0.24, po[1]), F.p(po[0], y_floor, po[1]), F.p(pi[0], y_floor, pi[1])], C_WOOD_DARK, F.d(*nd))
+        gyejanangan_seg(F, pt_r(R_in + 0.10, th), pt_r(R_out - 0.08, th), y_floor, nd, C_RAIL)
+    for i in range(6):
+        ta = th0 + (th1 - th0) * i / 6
+        tb = th0 + (th1 - th0) * (i + 1) / 6
+        tm = (ta + tb) / 2
+        gyejanangan_seg(F, pt_r(R_out - 0.08, ta), pt_r(R_out - 0.08, tb), y_floor, (math.cos(tm), math.sin(tm)), C_RAIL)
+    # 4. 곡선 배흘림 원기둥 (외곽 4주 + 안쪽 3주) + 곡선 단청 창방/공포대
+    hc = 2.85
+    yb0 = y_floor + hc
+    yb1 = yb0 + 0.58
+    for th in th_out:
+        pu, pv = pt_r(3.68, th)
+        turned_col(F, pu, pv, y_floor, yb0, r=0.145, col=C_COLUMN, n=10, base=True)
+    for th in th_in:
+        pu, pv = pt_r(2.02, th)
+        turned_col(F, pu, pv, y_floor, yb0, r=0.145, col=C_COLUMN, n=10, base=True)
+    for r_b, out_sg in ((3.76, 1), (1.94, -1)):
+        for i in range(N):
+            ta = th0 + (th1 - th0) * i / N
+            tb = th0 + (th1 - th0) * (i + 1) / N
+            tm = (ta + tb) / 2
+            p0, p1 = pt_r(r_b, ta), pt_r(r_b, tb)
+            ATL.poly([F.p(p0[0], yb0, p0[1]), F.p(p1[0], yb0, p1[1]), F.p(p1[0], yb0 + 0.26, p1[1]), F.p(p0[0], yb0 + 0.26, p0[1])],
+                     C_WHITE, quad_uv('band', i / 4, (i + 1) / 4), F.d(out_sg * math.cos(tm), out_sg * math.sin(tm)))
+            ATL.poly([F.p(p0[0], yb0 + 0.26, p0[1]), F.p(p1[0], yb0 + 0.26, p1[1]), F.p(p1[0], yb1, p1[1]), F.p(p0[0], yb1, p0[1])],
+                     C_WHITE, quad_uv('gongpo', i / 4, (i + 1) / 4), F.d(out_sg * math.cos(tm), out_sg * math.sin(tm)))
+    for idx_e, th in enumerate((th0, th1)):
+        sg = -1 if idx_e == 0 else 1
+        nd = (-sg * math.sin(th), sg * math.cos(th))
+        p0, p1 = pt_r(1.94, th), pt_r(3.76, th)
+        ATL.poly([F.p(p0[0], yb0, p0[1]), F.p(p1[0], yb0, p1[1]), F.p(p1[0], yb1, p1[1]), F.p(p0[0], yb1, p0[1])], C_WHITE, quad_uv('gongpo', 0, 1.0), F.d(*nd))
+    # 5. 부채꼴 곡면 기와지붕 (방사형 골 기와 + 곡선 용마루 + 4 추녀마루 + 단청 서까래)
+    Rr_in, Rr_mid, Rr_out = 1.02, 2.88, 4.78
+    tr0, tr1 = th0 - 0.14, th1 + 0.14
+    ye = yb1 - 0.10
+    yr = ye + 1.82
+    NA, NR = 14, 4
+
+    def fan_pt(r_val, th_val, side_t):
+        # side_t: 0(처마) -> 1(중앙 용마루), 양끝(s=+-1)에서 우아하게 치켜올림
+        s = -1.0 + 2.0 * (th_val - tr0) / (tr1 - tr0)
+        lift = 0.34 * (abs(s) ** 2.4) * ((1.0 - side_t) ** 1.8) + 0.16 * (abs(s) ** 2.2) * side_t
+        y_val = ye + (yr - ye) * g_prof(side_t) + lift
+        return F.p(r_val * math.cos(th_val), y_val, r_val * math.sin(th_val))
+
+    for r_eave, out_sg in ((Rr_out, 1), (Rr_in, -1)):
+        for j in range(NR):
+            k0, k1 = j / NR, (j + 1) / NR
+            ra = r_eave + (Rr_mid - r_eave) * k0
+            rb = r_eave + (Rr_mid - r_eave) * k1
+            for i in range(NA):
+                ta = tr0 + (tr1 - tr0) * i / NA
+                tb = tr0 + (tr1 - tr0) * (i + 1) / NA
+                tm = (ta + tb) / 2
+                qa, qb, qc, qd = fan_pt(ra, ta, k0), fan_pt(ra, tb, k0), fan_pt(rb, tb, k1), fan_pt(rb, ta, k1)
+                u0, u1 = i * 0.42, (i + 1) * 0.42
+                GIWA.poly([qa, qb, qc, qd], lin(C_GIWA), [(u0, k0 * 1.8), (u1, k0 * 1.8), (u1, k1 * 1.8), (u0, k1 * 1.8)],
+                          (out_sg * math.cos(tm) * 0.35, 1.0, out_sg * math.sin(tm) * 0.35))
+        # 처마 막새 + 서까래 밑면
+        for i in range(NA):
+            ta = tr0 + (tr1 - tr0) * i / NA
+            tb = tr0 + (tr1 - tr0) * (i + 1) / NA
+            tm = (ta + tb) / 2
+            e0, e1 = fan_pt(r_eave, ta, 0.0), fan_pt(r_eave, tb, 0.0)
+            in0, in1 = fan_pt(r_eave + (Rr_mid - r_eave) * 0.45, ta, 0.45), fan_pt(r_eave + (Rr_mid - r_eave) * 0.45, tb, 0.45)
+            ATL.poly([e0, e1, (e1[0], e1[1] - 0.22, e1[2]), (e0[0], e0[1] - 0.22, e0[2])], C_WHITE,
+                     [uvr('tileend', 0, 1), uvr('tileend', 0.35, 1), uvr('tileend', 0.35, 0), uvr('tileend', 0, 0)], F.d(out_sg * math.cos(tm), out_sg * math.sin(tm)))
+            ATL.poly([(e0[0], e0[1] - 0.22, e0[2]), (e1[0], e1[1] - 0.22, e1[2]), (in1[0], in1[1] - 0.22, in1[2]), (in0[0], in0[1] - 0.22, in0[2])],
+                     C_WHITE, quad_uv('rafter', 0, 0.35), (0, -1, 0))
+    # 곡선 주 용마루 (R = Rr_mid)
+    r_main = []
+    for i in range(NA + 1):
+        th = tr0 + (tr1 - tr0) * i / NA
+        s = -1.0 + 2.0 * i / NA
+        y_val = yr + 0.16 * (abs(s) ** 2.2)
+        r_main.append((Rr_mid * math.cos(th), y_val, Rr_mid * math.sin(th)))
+    ridge_strip(F, r_main, 0.16, 0.30)
+    # 양끝 박공 합각벽 + 방사형 내림마루 4줄
+    for idx_e, th in enumerate((tr0, tr1)):
+        sg = -1 if idx_e == 0 else 1
+        nd = (-sg * math.sin(th), sg * math.cos(th))
+        p_in = fan_pt(Rr_in, th, 0.0)
+        p_out = fan_pt(Rr_out, th, 0.0)
+        p_top = fan_pt(Rr_mid, th, 1.0)
+        ATL.poly([p_in, p_out, p_top], C_WHITE, [uvr('gable', 0, 0), uvr('gable', 1, 0), uvr('gable', 0.5, 1)], F.d(*nd))
+        for r_eave in (Rr_in, Rr_out):
+            path_e = []
+            for j in range(4):
+                k = j / 3
+                rv = r_eave + (Rr_mid - r_eave) * k
+                p = fan_pt(rv, th, k)
+                path_e.append((p[0] - cx_arc, p[1], p[2] - cz_arc))
+            ridge_strip(F, path_e, 0.12, 0.22)
+    # 6. 야간 등불 2기
+    for th in (th0 + (th1 - th0) * 0.30, th0 + (th1 - th0) * 0.70):
+        lu, lv = pt_r(2.86, th)
+        hanging_lantern(F, lu, lv, yb0 - 0.02, drop=0.45)
+    # 충돌 및 원거리 실루엣
+    cpts = [pt_r(R_out, th0 + (th1 - th0) * i / 4) for i in range(5)] + [pt_r(R_in, th1 - (th1 - th0) * i / 4) for i in range(5)]
+    COLL.append({'pts': [[round(F.p(p[0], 0, p[1])[0], 2), round(F.p(p[0], 0, p[1])[2], 2)] for p in cpts], 'h': round(yr + 0.8, 2)})
+    mc = pt_r(2.88, (th0 + th1) / 2)
+    FAR.append(('b', cx_arc + mc[0], y_bank, cz_arc + mc[1], 4.5, yr - y_bank + 0.5, 2.8, -(th0 + th1) / 2))
+    return yr + 0.8
+
+
 def features(data):
-    """제단(altar)과 홍살문(hongsal). 사직단처럼 건물 아닌 시설."""
+    """제단(altar), 홍살문(hongsal), 후원 연못(pond, pond_bandoji) 등 건물 외 시설."""
     top = 0
     ga = max([f.get('g', 0) for f in data.get('features', []) if f['t'] == 'altar'] or [0])
     for f in data.get('features', []):
+        if f['t'] == 'pond':
+            top = max(top, huwon_pond(f))
+            continue
+        if f['t'] == 'pond_bandoji':
+            top = max(top, huwon_bandoji(f))
+            continue
         F = Frame(f['x'], f['z'], f['a'])
         g = ga if f['t'] == 'altar' else f.get('g', 0)
         if f['t'] == 'altar':
@@ -1305,18 +2216,41 @@ def material(name, img=None, rough=0.8, emissive=None, repeat=True):
     return m
 
 
-def run(pid, atlas_img, giwa_img):
+SPECIAL_BUILDERS = {
+    'buyongjeong': buyongjeong_pavilion,
+    'eosumun': eosumun_gate,
+    'aeryeonjeong': aeryeonjeong_pavilion,
+    'jondeokjeong': jondeokjeong_pavilion,
+    'gwallamjeong': gwallamjeong_pavilion,
+}
+
+
+def load_canonical_tex(name, fallback_fn):
+    """공유 JPEG(tex/palace-*.jpg)를 그대로 읽어 MD5를 유지한다. 없을 때만 새로 생성."""
+    p = os.path.join(OUT, 'tex', name + '.jpg')
+    if os.path.exists(p):
+        img = bpy.data.images.load(p, check_existing=True)
+        img.name = name
+        return img, True
+    return save_png(name, fallback_fn()), False
+
+
+def run(pid, atlas_img, giwa_img, use_auto_img=False):
     global ATL, GIWA, GLOW, COLL, FAR
     ATL, GIWA, GLOW, COLL, FAR = Acc(), Acc(), Acc(), [], []
     data = json.load(open(os.path.join(BUILD, pid + '.json')))
     top = 0
     for b in data['buildings']:
         try:
-            if b['kind'] == 'hex':
+            k = b['kind']
+            if k in SPECIAL_BUILDERS:
+                top = max(top, SPECIAL_BUILDERS[k](b))
+                continue
+            if k == 'hex':
                 top = max(top, hex_pavilion(b))
                 continue
             rects = b['rects']
-            if b['kind'] == 'raised':
+            if k == 'raised':
                 rects = [max(rects, key=lambda r: r['w'] * r['d'])]
             for r in rects:
                 top = max(top, minga(b, r) if b.get('folk') else building(b, r, len(rects)))
@@ -1333,9 +2267,26 @@ def run(pid, atlas_img, giwa_img):
     bpy.ops.object.select_all(action='DESELECT')
     for ob in obs:
         if ob: ob.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=out, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
-                              export_normals=True, export_texcoords=True, export_materials='EXPORT', export_image_format='JPEG', export_jpeg_quality=86, export_image_quality=86,
-                              export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+    props = bpy.ops.export_scene.gltf.get_rna_type().properties
+    ex_kw = dict(
+        filepath=out, export_format='GLB', use_selection=True, export_yup=True, export_apply=True,
+        export_normals=True, export_texcoords=True, export_materials='EXPORT',
+    )
+    if use_auto_img:
+        ex_kw['export_image_format'] = 'AUTO'
+    else:
+        ex_kw['export_image_format'] = 'JPEG'
+        if 'export_jpeg_quality' in props:
+            ex_kw['export_jpeg_quality'] = 86
+        if 'export_image_quality' in props:
+            ex_kw['export_image_quality'] = 86
+    if 'export_vertex_color' in props:
+        ex_kw['export_vertex_color'] = 'ACTIVE'
+        if 'export_all_vertex_colors' in props:
+            ex_kw['export_all_vertex_colors'] = False
+    elif 'export_colors' in props:
+        ex_kw['export_colors'] = True
+    bpy.ops.export_scene.gltf(**ex_kw)
     tri = sum(len(a.f) for a in (ATL, GIWA, GLOW))
     meta = {'id': pid, 'coll': COLL, 'far': FAR, 'top': round(top, 2), 'faces': tri, 'verts': len(ATL.v) + len(GIWA.v) + len(GLOW.v)}
     json.dump(meta, open(os.path.join(BUILD, pid + '.meta.json'), 'w'))
@@ -1347,7 +2298,7 @@ if __name__ == '__main__':
     ids = argv or [f[:-5] for f in sorted(os.listdir(BUILD)) if f.endswith('.json') and not f.endswith('.meta.json')]
     os.makedirs(OUT, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    atlas = save_png('palace-atlas', make_atlas())
-    giwa = save_png('palace-giwa', make_giwa())
+    atlas, auto_a = load_canonical_tex('palace-atlas', make_atlas)
+    giwa, auto_g = load_canonical_tex('palace-giwa', make_giwa)
     for pid in ids:
-        run(pid, atlas, giwa)
+        run(pid, atlas, giwa, use_auto_img=(auto_a and auto_g))

@@ -401,5 +401,59 @@
  "kr-jangdae-dong": {
   "namedOnly": true,
   "noWalls": true
+ },
+ "huwon": {
+  "features": [
+   {
+    "t": "pond",
+    "id": "pond_buyongji",
+    "name": "부용지",
+    "lat": 37.581677,
+    "lon": 126.992887,
+    "a": -0.4406,
+    "w": 31.0,
+    "d": 25.4,
+    "islandR": 4.6,
+    "pine": true,
+    "lotus": true,
+    "bankY": -24.22,
+    "waterY": -24.72,
+    "skirtY": -26.8,
+    "est": true
+   },
+   {
+    "t": "pond",
+    "id": "pond_aeryeonji",
+    "name": "애련지",
+    "lat": 37.582834,
+    "lon": 126.993116,
+    "a": -0.0181,
+    "w": 21.0,
+    "d": 23.0,
+    "islandR": 0.0,
+    "pine": false,
+    "lotus": true,
+    "bankY": -21.35,
+    "waterY": -21.85,
+    "skirtY": -27.5,
+    "est": true
+   },
+   {
+    "t": "pond_bandoji",
+    "id": "pond_bandoji",
+    "name": "반도지",
+    "lat": 37.583868,
+    "lon": 126.993174,
+    "a": 0.0,
+    "rx": 7.2,
+    "rz": 6.4,
+    "bankY": -12.8,
+    "waterY": -13.3,
+    "skirtY": -18.5,
+    "lotus": true,
+    "est": true
+   }
+  ],
+  "_doc": "부용지, 원도, 애련지, 반도지 연못 외곽은 주변 Overture 전각(부용정, 어수문, 영화당, 애련정, 관람정)과 DEM 평탄 분지 기준 추정 (est)"
  }
 }
