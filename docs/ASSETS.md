@@ -95,6 +95,9 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 | [station_yeouido.py and site plans / 여의도 배치와 건물](../scripts/blender/station_yeouido.md) | `ifc-parc1.glb`, `parc1.glb` |
 | gen_a64_samsung_seocho.py, gen_hero_gfc_tower.py, gen_a55_kyobo_tower.py | `samsung-seocho.glb`, `gfc-tower.glb`, `kyobo-tower.glb` |
 | [station_coex.py](../scripts/blender/station_coex.py), [station_jamsil.py](../scripts/blender/station_jamsil.py) | `coex.glb`, `lotte-tower.glb` |
+| sky_63.py, sky_dogok.py, sky_hyperion.py | `63-building.glb`, `tower-palace.glb`, `hyperion.glb` |
+| sky_seongsu.py, sky_wangsimni.py | `seongsu-towers.glb`, `wangsimni-station.glb` |
+| sky_sindorim.py | `dcube-city.glb`, `sindorim-techno-mart.glb` |
 | gen_a62_jongno_tower.py, [gen_a59_shinsegae_main.py](../scripts/blender/shinsegae_main.md) | `jongno-tower.glb`, `shinsegae-main.glb` |
 | gen_a78_yonsei_underwood.py, campus_historic.py | `uni-ewha-gate.glb`, `uni-khu-gate.glb`, `uni-korea-gate.glb`, `uni-yonsei-gate.glb`, `yonsei-underwood.glb` |
 | [campus_zones.py](../scripts/blender/campus_zones.md) | `knsu-landmarks.glb`, `seoultech-landmarks.glb`, `uos-landmarks.glb` |
@@ -110,6 +113,28 @@ Yongsan Station keeps the existing walking routes. The modelled stair treads are
 역 주변 건물은 외관 모델입니다. 서울스퀘어와 코엑스, 백화점 본관의 야간 그림은 직접 그린 정지 화면입니다.
 코엑스의 전시장과 전광판은 부지에 맞춰 합쳤고, 잠실 타워는 원경과 맞춰 높이 555m로 제작했습니다.
 용산역은 기존 보행 경로를 유지하고 계단 형태는 외관에만 반영했습니다.
+
+### Seoul towers and transfer stations / 서울 초고층 건물과 환승역
+
+The seven exterior models below use Blender geometry and the existing game footprints.
+Window lighting, entrances and unseen elevations are estimates. No reference photos are embedded.
+The city streams the nearby models and retains the distant silhouettes. After terrain edits, run
+`node scripts/bake-seoul-tower-heights.mjs --write` to resample the anchors of these and the preceding station assets.
+The same command without `--write` checks them.
+
+다음 일곱 모델은 기존 게임 부지에 맞춘 Blender 외관입니다. 창문 점등, 현관과 사진에 보이지 않는 면은 추정했습니다.
+참고 사진 자체는 넣지 않았습니다. 가까이 가면 상세 모델을 읽고 멀리서는 기존 윤곽을 씁니다.
+서울 지형을 수정한 뒤 `node scripts/bake-seoul-tower-heights.mjs --write`로 앞의 역세권 모델을 포함한
+20곳의 지반 높이를 갱신합니다. `--write` 없이 실행하면 높이만 대조합니다.
+
+| Model / 모델 | Reference and limits / 자료와 한계 |
+|---|---|
+| [63 Building / 63빌딩](../scripts/blender/sky_63.md) | Roof 249.6 m, mast 274 m. Gold reflections are approximate. 지붕과 안테나 높이를 구분하고 금빛 반사를 추정했습니다. |
+| [Tower Palace G / 타워팰리스 G동](../scripts/blender/sky_dogok.py) | [CTBUH](https://www.skyscrapercenter.com/building/tower-palace-three-tower-g/733). Retains the 264 m game model and symmetric setbacks. 기존 264m와 대칭 단차를 유지해 실물의 비대칭 상부와 차이가 있습니다. |
+| [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. The [department store](https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000) to the southeast has seven above-ground levels. Its 35 m roof height is estimated at 5 m per level. 주거동 입구 방향은 추정입니다. 남동쪽 백화점은 공식 층별 안내의 지상 7개 층에 층당 5m를 적용해 높이를 추정했습니다. |
+| [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
+| [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
+| [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
 
 ## Map and world data
 
