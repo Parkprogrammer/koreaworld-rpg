@@ -1,7 +1,8 @@
 // 왕십리 선상역사. 실제 청크와 출구 좌표를 읽고 로컬 좌표계에서 통행 폭을 검사한다.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Matrix4, Mesh, Raycaster, Scene, Vector3 } from 'three';
+import { Matrix4, Raycaster, Scene, Vector3 } from 'three';
+import { landmarkMeshes } from './helpers/landmark-meshes.mjs';
 import { heightAt } from '../scripts/bake-props.mjs';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import { SEOUL_ORIGIN as origin } from '../src/districts.js';
@@ -11,8 +12,7 @@ const read = p => JSON.parse(fs.readFileSync('public/data/' + p + '.json'));
 const id = 'wangsimni-station', data = read('landmarks-meta');
 const old = globalThis.fetch;
 globalThis.fetch = async url => new Response(fs.readFileSync('public/' + url));
-const { LandmarkAssembler, SEOUL_TOP15_META, createLandmarkManager } = await import('../src/landmarks/index.js');
-const region = await import('../src/landmarks/hero-regions/hero-northeast.js');
+const { SEOUL_TOP15_META, createLandmarkManager } = await import('../src/landmarks/index.js');
 globalThis.fetch = old;
 const station = SEOUL_TOP15_META.find(s => s.id === id);
 assert.ok(station.approxDims && station.approxFacade && station.far && data.farShapes[id].length);
@@ -23,24 +23,23 @@ const c = Math.cos(ry), s = Math.sin(ry);
 const local = (a, b) => [c * (a - x) - s * (b - z), s * (a - x) + c * (b - z)];
 const outside = ([u, v], pad) => coll.every(([l, r, b, t]) => u < l - pad || u > r + pad || v < b - pad || v > t + pad);
 
-const A = new LandmarkAssembler();
-region[id](A);
-const buckets = Object.values(A.b).filter(b => b.pos.length);
-const triangles = buckets.reduce((n, b) => n + b.pos.length / 9, 0);
-assert.ok(buckets.length <= 4 && triangles < 5000 && A.b.glass.pos.length && A.b.glow.pos.length);
-for (const { pos } of buckets) {
-  assert.ok(pos.every(Number.isFinite));
-  for (let i = 0; i < pos.length; i += 3) {
-    if (pos[i + 1] > 5) continue;
-    const q = local(pos[i] + x, pos[i + 2] + z);
+const meshes = await landmarkMeshes(station);
+const triangles = meshes.reduce((n, m) => n + (m.geometry.index || m.geometry.attributes.position).count / 3, 0);
+const glass = meshes.find(m => m.material.name === 'StationGlass');
+assert.ok(meshes.length <= 4 && triangles < 5000 && glass && meshes.some(m => m.material.emissive.getHex() !== 0));
+const point3 = new Vector3();
+for (const mesh of meshes) {
+  const pos = mesh.geometry.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    point3.fromBufferAttribute(pos, i).applyMatrix4(mesh.matrixWorld);
+    if (point3.y > 5) continue;
+    const q = local(point3.x + x, point3.z + z);
     assert.ok(q[0] <= -26 || q[0] >= 19, 'clear railway');
     assert.ok(q[1] <= -26.5 || q[1] >= .5, 'cross-station passage');
     assert.ok(!outside(q, .5), 'ground geometry by a collision footprint ' + q);
   }
 }
 // 양쪽 광장에서 올려다볼 때 유리홀과 돌출 차양 사이로 하늘이 보이지 않아야 한다.
-const meshes = buckets.map(b => new Mesh(b.toGeometry()));
-const glass = meshes[buckets.indexOf(A.b.glass)];
 const base = heightAt(x, z);
 const point = (u, y, v) => new Vector3(c * u + s * v, y, -s * u + c * v);
 for (const side of [-1, 1]) {
@@ -137,4 +136,4 @@ for (const tile of [0, 1]) {
     }
   }
 }
-console.log('[PASS] Wangsimni station', { triangles, draws: buckets.length, exits: exits.length });
+console.log('[PASS] Wangsimni station', { triangles, draws: meshes.length, exits: exits.length });
