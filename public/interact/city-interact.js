@@ -1,11 +1,13 @@
 import { hypot } from '../lib/hyp.js';
-import { crowdDayMul, cultureDay, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
+import { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
 import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
-import { LUNAR } from '../lib/kr-holidays.js';
+import { outShare, outFare } from '../lib/taxi-out.js';
+import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
+export { lunarLate }; // lib/kr-holidays.js (trains.js 광역 전동차 심야 연장도 씀)
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
@@ -42,7 +44,8 @@ export async function createCityInteract(g) {
   // 택시 요금표: 서울(J.fare)이 기본, 지방 도시(교통이 지방 모드일 때)는 그 시도 값(J.taxiRegion[시도])으로 덮음
   /* 시군구: 전국 시군 중심점과 면적(data/gov/korea-gov.json, 처음 지방에서 필요할 때 한 번 받음, lib/age-fare.js sggOf), 받기 전에는 korea-stream 지역 중심점 */
   let SGU = null, sguL = false;
-  const regionSgg = p => { if (!g.traffic?.()?.regional) return null; const [la, lo] = g.toLL(p.x, p.z); if (!SGU && !sguL) { sguL = true; fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { SGU = j.units; }, () => {}); } return SGU ? sggOf(SGU, la, lo) : g.streamer?.korea?.detectRegion?.(la, lo)?.sigungu ?? null; };
+  const govUnits = () => { if (!SGU && !sguL) { sguL = true; fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { SGU = j.units; }, () => {}); } return SGU; };
+  const regionSgg = p => { if (!g.traffic?.()?.regional) return null; const [la, lo] = g.toLL(p.x, p.z); govUnits(); return SGU ? sggOf(SGU, la, lo) : g.streamer?.korea?.detectRegion?.(la, lo)?.sigungu ?? null; };
   const regionSido = p => {
     if (!g.traffic?.()?.regional) return null;
     const [la, lo] = g.toLL(p.x, p.z);
@@ -249,7 +252,9 @@ export async function createCityInteract(g) {
   // 택시 도로 속도(km/h): 쉬는 날(토, 일, 공휴일)이면 휴일 값, 평일이면 출퇴근 시간대 값 또는 평일 평균 (J.taxiSpeed)
   const taxiKmh = (h, core = false) => roadKmh(J.taxiSpeed, h, Date.now(), core); /* lib/shop-hours.js roadKmh: 휴일, 출퇴근, 여름 휴가 절정 */
   // 요일마다 다른 업종(은행, 의원, 약국 등)은 lib/shop-hours.js가 openDay에서 고른다
-  const isOpen = (k, c) => isOpenAt(k, hourNow(), J, Date.now(), c ? c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z) : '');
+  // 학원은 시도 조례의 교습 끝 시각까지(J.acadEnd, 지방 모드의 그 시도만; 서울과 표에 없는 곳은 open.acad 그대로)
+  const acadJ = k => { const e = k === 'acad' && J.acadEnd?.h?.[regionSido(st.pos)]; return e && J.open?.acad ? { ...J, open: { ...J.open, acad: [J.open.acad[0], e] } } : J; };
+  const isOpen = (k, c) => isOpenAt(k, hourNow(), acadJ(k), Date.now(), c ? c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z) : '');
   // 철 음식(J.season: 이름 -> [처음 달, 마지막 달], 해를 넘을 수 있음)은 그 철에만 판다. 달은 실제 KST 달
   const fluOn = (t = Date.now()) => { const F = J.flu, d = new Date(t + 9 * 36e5).toISOString().slice(0, 10); return !!F && d >= F.from && d <= F.until; };
   const wxOk = name => { const w = J.wxItem?.[name]; return !Array.isArray(w) || w.includes(g.weather?.()?.mode); }; // 날씨 따라 내놓는 물건(J.wxItem): 비, 눈 오는 날 일회용 우산
@@ -555,7 +560,7 @@ export async function createCityInteract(g) {
       if (!c.inRoom && J.rooms[k] && isOpen(k, c)) return enter(c);
       if (c.inRoom && k === 'kara') return songMenu();
       if (k === 'info') { placeInfo(link, '🏬 ' + c.name); return show('🏬 ' + c.name, J.cat[c.cat] || '', [], link); }
-      if (!isOpen(k, c)) { const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, J, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name)) ? fmt(T.closedMart, { a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
+      if (!isOpen(k, c)) { const ok = J.open[subKind(k, J, c.name)] || J.open[k], s = hoursFor(k, acadJ(k), Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), lb = lunchOf(k, Date.now(), c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)), hn = hourNow(); if (s && lb && hn >= lb[0] && hn < lb[1] && hn >= s[0] && hn < s[1]) return show(c.icon + ' ' + c.name, fmt(LUNCH[k] ? T.closedLunch : T.closedBreak, { a: lb[0], b: lb[1] }), [], link); return show(c.icon + ' ' + c.name, s === null && martOff(subKind(k, J, c.name)) ? fmt(T.closedMart, { a: ok[0], b: ok[1] % 24 }) : s === null && weeklyOff(k, c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z)) ? fmt(T.closedWeekly, { a: ok[0], b: ok[1] % 24 }) : s === null ? fmt(T.closedDay, { a: ok[0], b: ok[1] % 24 }) : fmt(T.closed, { a: s[0], b: s[1] % 24 }), [], link); }
       // 식당은 가게마다 메뉴가 달라서 지어낸 메뉴 대신 '밥 먹기' 하나만 (실제 메뉴는 가게 정보 창)
       const meal0 = J.meal[k], E = window.__game?.econ, ec = E?.shopLine?.(c); // 경제 시뮬레이션: 외식 물가 지수와 가게 추정치
       // 식당 안: 자리에 앉아 메뉴판에서 고르면 홀 직원이 주문을 받고 음식을 가져온다. 돈은 다 먹고 계산대에서 (한국 식당 대부분이 후불)
@@ -632,7 +637,7 @@ export async function createCityInteract(g) {
     },
     subway(c) {
       // 지방 도시철도(교통 지방 모드)는 J.subwayHKr (요일 같음)
-      const s = c.s.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = nye ? Math.max(h1x, J.subwayNye.h1) : h1x, hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
+      const s = c.s.name, h = hourNow(), [h0, h1x] = regionSido(st.pos) && J.subwayHKr ? J.subwayHKr.h : dayType() === 'wd' ? J.subwayH : J.subwayHWe || J.subwayH, nye = !Number.isInteger(globalThis.__game?.weekday) && J.subwayNye && new Date(Date.now() + 3 * 36e5).toISOString().slice(5, 10) === '12-31', h1 = Math.max(h1x, nye ? J.subwayNye.h1 : 0, !regionSido(st.pos) && lunarLate() ? J.subwayLunar?.h1 || 0 : 0), hm = v => String(v % 24 | 0).padStart(2, '0') + ':' + String(Math.round(v % 1 * 60)).padStart(2, '0');
       // 서울 도시철도는 대략 05:30 첫차, 평일 01:00 막차(2022-06 연장 운행), 토, 일, 공휴일은 자정 막차 (노선,역마다 다름). 그 사이에는 개찰구가 닫혀 탈 수 없다
       if (h >= h1 - 24 && h < h0) return show('🚇 ' + fmt(T.subway, { s }), fmt(T.subwayOff, { a: hm(h0), b: hm(h1) }), [atm()]);
       // 조조할인: 오전 6시 30분 전 승차는 기본운임 20 % 할인 (지하철 1,550원 -> 1,240원, 2025-06-28). 첫 승차 여부는 따지지 않는 단순화
@@ -655,7 +660,7 @@ export async function createCityInteract(g) {
         const o = near.get(ag.lineNo); if (!o || d < o[0]) near.set(ag.lineNo, [d, ag]);
       }
       for (const [d, ag] of near.values()) {
-        { rows.push([d, fmt(globalThis.__i18n?.tr?.(T.busEta) ?? T.busEta, { no: ag.showNo ?? ag.lineNo, name: ag.showName ?? ag.lineName, m: Math.max(1, Math.round(d / 4.5 / 60)), d: Math.round(d) })]); } // 틀을 먼저 번역하고 채운다. 정류장 정차 포함 평균 약 16 km/h (단순화)
+        { rows.push([d, fmt(globalThis.__i18n?.tr?.(T.busEta) ?? T.busEta, { no: ag.showNo ?? ag.lineNo, name: ag.showName ?? ag.lineName, m: busEtaMin(J.busSpeed, d, ag.showNo ?? ag.lineNo, !!regionSido(c)), d: Math.round(d) })]); } // 틀을 먼저 번역하고 채운다. 노선 종류 평균 운행속도(J.busSpeed, lib/shop-hours busEtaMin)
       }
       rows.sort((a, b) => a[0] - b[0]);
       // 서울 시내버스는 대략 04:00 첫차, 00:30~01:00 막차. 그 사이에는 심야버스(N, 교통카드 2,500원)만 다닌다.
@@ -668,7 +673,7 @@ export async function createCityInteract(g) {
     taxi() {
       // 서울 중형택시 심야 할증(2022-12 시행): 22~23시, 02~04시 20 %, 23~02시 40 %. 100원 단위
       // 지방 도시에서는 그 시도의 중형택시 요금과 심야 할증 (J.taxiRegion, 표에 없는 도는 서울 값)
-      const p = st.pos, F = taxiFare(p), h = hourNow() % 24, nk = F.night.find(([a, b]) => a <= h && h < b)?.[2] || 1;
+      const p = st.pos, F = taxiFare(p), h = hourNow() % 24, nk = F.night.find(([a, b]) => a <= h && h < b)?.[2] || 1, U = govUnits(), OC = J.fare.outCity; let anyOut = false;
       // 행선지: 깃든 사람의 집, 일터, 지금 소원 장소, 최근 찾은 곳(검색), 그다음 이름난 곳. 1 km 안(서 있는 곳 포함)은 걸어가면 되므로 뺀다
       const me = g.npc?.()?.life?.n, an = me?.anchors || {}, ll = a => a && Number.isFinite(+a.lat) ? g.toXZ(+a.lat, +a.lon) : null, P = (T.taxiPl || []).map(t => globalThis.__i18n?.tr?.(t) ?? t), L0 = []; // 머리말은 먼저 번역 (장소 이름과 한 줄이라 화면 번역기가 놓친다)
       const add = (nm, xz) => xz && L0.push([nm, xz[0], xz[1]]);
@@ -676,13 +681,16 @@ export async function createCityInteract(g) {
       const w = globalThis.__game?.wishAt; if (w && Number.isFinite(w.x)) add(P[2] + (w.label ? ': ' + w.label : ''), [w.x, w.z]);
       try { const r = JSON.parse(localStorage.getItem('seoulworld_recent_tp_v1'))?.[0]; if (r && Number.isFinite(+r[3])) add(P[3] + ': ' + r[0], [+r[3], +r[4]]); } catch {}
       for (const [name, lat, lon] of J.taxi) add(name, g.toXZ(lat, lon));
-      return show(T.taxiT, nk > 1 ? fmt(T.taxiNight, { p: Math.round(nk * 100 - 100) }) : '', L0.map(([name, x, z]) => {
+      const rows = L0.map(([name, x, z]) => {
         const m = hypot(x - p.x, z - p.z) * 1.3; if (m < 1e3) return null;
-        const n = Math.round((F.base + Math.max(0, Math.ceil((m - F.baseM) / F.stepM)) * J.fare.taxiStep) * nk / 100) * 100;
+        // 시계외 할증(lib/taxi-out.js): 탄 시도 밖을 달리는 몫만 20 % 더 (심야와 합해 최대 60 %, 서울에서 광명은 아님)
+        const sh = U && OC ? outShare(U, g.toLL(p.x, p.z), g.toLL(x, z), OC.exempt) : 0; if (sh > 0) anyOut = true;
+        const n = outFare(F.base + Math.max(0, Math.ceil((m - F.baseM) / F.stepM)) * J.fare.taxiStep, nk, sh, OC);
         // 걸리는 시간: 잡는 데 4분 + 도로 거리 / 그 시각 도로 속도(J.taxiSpeed, 서울시 2024 통행속도: 평일 퇴근길이 가장 느림). 시민 시계를 그만큼 앞당긴다
         const t = Math.round(4 + m / 1e3 / taxiKmh(h, inCore(J.taxiSpeed, ...g.toLL(x, z)) || inCore(J.taxiSpeed, ...g.toLL(p.x, p.z))) * 60); /* 도심(사대문 안)을 오가면 더 느림 */
         return ['🚕 ' + name, n, () => pay(n).then(ok => { if (ok) ride(x, z, fmt(T.taxiGo, { d: name, km: (m / 1e3).toFixed(1), t, n: n.toLocaleString() }), t); return ok; })];
-      }).filter(Boolean));
+      }).filter(Boolean);
+      return show(T.taxiT, [nk > 1 && fmt(T.taxiNight, { p: Math.round(nk * 100 - 100) }), anyOut && T.taxiOut].filter(Boolean), rows);
     },
     bike(c) {
       const ph = g.phone?.();
@@ -764,7 +772,7 @@ export async function createCityInteract(g) {
     const mask = baseMask, person = g.getPerson(), R0 = GR?.render?.__ci ? baseRender : GR?.render;
     person.traverse(o => o.layers.enable(mod.LAYER));
     cam.layers.set(mod.LAYER);
-    const people = real && spm ? spm.shopPeople({ G: window.__game || g, N, room, O: room.group.position, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) }) : null;
+    const people = real && spm ? spm.shopPeople({ G: window.__game || g, N, room, O: room.group.position, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) }) : null;
     const nm = people ? N.meshes : []; for (const m of nm) m.layers.enable(mod.LAYER);
     let warming = !!GR?.compile;
     if (GR && R0) GR.render = Object.assign(function (sc, camera) { // 바깥 장면을 그리라 하면 실내 장면(사람 포함)을 대신 그린다

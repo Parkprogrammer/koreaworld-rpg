@@ -4,6 +4,11 @@ import { citizenAvatar } from './citizen-avatar.js';
 
 export function createNearAvatars({ scene, low, THREE, slots }) {
   const cache = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
+  const scores = new Float64Array(6), chosen = new Array(scores.length).fill(null);
+  function indexOfUid(uid) {
+    for (let i = 0; i < chosen.length && chosen[i]; i++) if (chosen[i].npc.uuid === uid) return i;
+    return -1;
+  }
   let building = false, off = false, t = 0, retry = 0;
   const ok = a => a.npc?.uuid && !a.ab && !a.sit && !(a.kdT > 0)
     && !(a.st && !(a.wt > 0)) && Number.isFinite(a._gy);
@@ -23,11 +28,14 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
     building = true;
     const uid = a.npc.uuid, e = { d: null, at: t, a: null, profile: a.avatar };
     cache.set(uid, e);
+    const stillNeeded = () => !off && cache.get(uid) === e && indexOfUid(uid) >= 0;
     try {
       const g = globalThis.__game, mgr = g?.avatar?.makeDouble ? g.avatar : await g?.ensureAvatar?.();
-      if (off || cache.get(uid) !== e) return;
+      // The player may have left while the avatar module was loading.
+      if (!stillNeeded()) return;
       if (!mgr?.makeDouble) throw new Error('no avatar');
-      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM));
+      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded });
+      if (!d) return;
       if (off || cache.get(uid) !== e) { d.dispose(); return; }
       // dressInst가 이미 키, 체형 너비와 발바닥 높이를 맞췄다. 등방 배율로 다시 덮지 않는다.
       e.d = d;
@@ -36,28 +44,46 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       d.obj.name = 'npc-avatar';
       scene.add(d.obj);
     } catch {
+      // A late failure at the previous location must not stall this one.
+      if (stillNeeded()) retry = t + 2;
       if (cache.get(uid) === e) drop(uid);
-      retry = t + 2;
-    } finally { building = false; }
+    } finally {
+      if (!e.d && cache.get(uid) === e) cache.delete(uid);
+      building = false;
+    }
   }
 
   function step(dt, all, px, pz, selected, lowNow = low) {
     if (off) return;
     t += dt;
-    const limit = lowNow ? 1 : 6, range = lowNow ? 10 : 20, want = [];
+    const limit = lowNow ? 1 : scores.length, range = lowNow ? 10 : 20;
+    // Stable, nearest first. A second appearance of the same UUID can
+    // improve its score but must never occupy another detailed slot.
+    chosen.fill(null);
+    let count = 0;
     for (const a of all) {
       if (!ok(a)) continue;
-      const d = Math.hypot(a.x - px, a.z - pz);
-      if (d < range + (a._av ? 6 : 0)) want.push([a.npc.uuid === selected ? -10 : d - (a._av ? 1.5 : 0), a]);
+      const dx = a.x - px, dz = a.z - pz, r = range + (a._av ? 6 : 0);
+      const d2 = dx*dx + dz*dz;
+      if (!(d2 < r*r)) continue;
+      const score = a.npc.uuid === selected ? -10 : Math.sqrt(d2) - (a._av ? 1.5 : 0);
+      if (count === limit && score >= scores[limit - 1]) continue;
+      let i = indexOfUid(a.npc.uuid);
+      if (i < 0) {
+        if (count < limit) count++;
+        i = count - 1;
+      } else if (score >= scores[i]) continue;
+      while (i > 0 && score < scores[i - 1]) {
+        chosen[i] = chosen[i - 1];
+        scores[i] = scores[i - 1];
+        i--;
+      }
+      chosen[i] = a;
+      scores[i] = score;
     }
-    want.sort((p, q) => p[0] - q[0]);
-    const keep = new Map();
-    for (const [, a] of want) {
-      if (!keep.has(a.npc.uuid)) keep.set(a.npc.uuid, a);
-      if (keep.size === limit) break;
-    }
-    for (const [uid, e] of cache) if (!keep.has(uid)) release(e);
-    for (const [uid, a] of keep) {
+    for (const e of cache.values()) if (e.a && !chosen.includes(e.a)) release(e);
+    for (let i = 0; i < count; i++) {
+      const a = chosen[i], uid = a.npc.uuid;
       const e = cache.get(uid);
       // 날씨나 시간대 갱신으로 시민 객체만 교체된 경우, 같은 외모를 다시 조립하지 않는다.
       if (e && e.profile !== a.avatar) {
@@ -84,7 +110,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       if (old) drop(old);
     }
   }
-  function hideAll() { for (const e of cache.values()) release(e); }
-  function dispose() { off = true; for (const uid of cache.keys()) drop(uid); }
+  function hideAll() { chosen.fill(null); for (const e of cache.values()) release(e); }
+  function dispose() { off = true; chosen.fill(null); for (const uid of cache.keys()) drop(uid); }
   return { step, hideAll, dispose, get count() { let n = 0; for (const e of cache.values()) n += !!e.a; return n; }, get built() { return cache.size; } };
 }

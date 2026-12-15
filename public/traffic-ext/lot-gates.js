@@ -15,7 +15,8 @@
 //   out     backs out into the aisle (the tail towards the far end), drives back to the gate, waits there for a gap in the traffic and
 //           turns onto the kerb lane downstream; hidden at the end, or sooner once out of view and HIDE m from the player
 // One actor moves at a time per lot (an arrival from the gate to its stall, or a departure from its stall onto the road), so moves in
-// the lot never meet. On the lane a mover holds while the front of its way over the stopping distance + 2 m would touch a traffic car.
+// the lot never meet. On the lane a mover holds while the front of its way over the stopping distance + 2 m would touch a traffic car,
+// and stops at the signal stop lines on its way like the other cars (setStops).
 // Visits follow the hour (SHARE_ST stations: morning and evening rush; SHARE_MK markets: late morning and afternoon, quiet at night):
 // dwell and gap both scale with 1 / share, so the lot keeps about the same fill and moves about SHARE times as often.
 //
@@ -32,7 +33,8 @@
 // ground, in 1 m pieces; one merged mesh 'lot-bay-lines' (vertex colours, the same Lambert program as the road works mesh, no texture;
 // draw call +1 only near a lot),
 // rebuilt when the lots near the player change or the ground under them does (terrain loading).
-import { poseAt, foot, sat } from './rest-stops.js';
+import { poseAt, foot, sat, HL } from './rest-stops.js';
+import { lunarEve, lunarPhase } from '../lib/kr-holidays.js';
 import { SLOT, staticSlots } from './fuel-stations.js';
 
 const { floor: Mfloor, hypot: Mhypot, min: Mmin, max: Mmax, sqrt: Msqrt, sin: Msin, cos: Mcos, atan2: Matan2 } = Math;
@@ -56,6 +58,12 @@ const rh = (a, b, c = 0) => { const s = Msin(a * 127.1 + b * 311.7 + c * 74.7) *
 export const DAWN_KINDS = [6, 4, 6, 6, 4, 6], DAWN_DWELL = [240, 600], DAWN_GAP = [40, 160], DAWN_OFF = 0.05;
 export const SHARE_DAWN = [0, 0, 0, 0.02, 0.6, 1, 1, 0.7, 0.2, 0.05, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0];
 export const dawnAt = h => { const a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return SHARE_DAWN[i] * (1 - f) + SHARE_DAWN[(i + 1) % 24] * f; };
+// 명절(추정): 설날, 추석 앞 사흘(lunarEve) 시장은 장보기로 LOT_EVE.market배, 주유소 LOT_EVE.fuel배(귀성 앞 기름 넣기); 당일(lunarPhase 2)
+// 시장은 거의 쉬어 LOT_DAY.market(새벽 물건 내림도 없음); 연휴(lunarPhase 1, 2) KTX 역은 귀성, 귀경으로 LOT_HOL.station배. 요일을 고정한 점검에선 1
+export const LOT_EVE = { market: 1.5, fuel: 1.2 }, LOT_DAY = { market: 0.1 }, LOT_HOL = { station: 1.3 };
+const LD = new Map(); let LDk = '';
+export const lotDay = (kind, t = Date.now()) => { const key = Mfloor(t / 6e4) + ':' + globalThis.__game?.weekday; if (key !== LDk) { LDk = key; LD.clear(); } if (LD.has(kind)) return LD.get(kind); const v = lotDay0(kind, t); LD.set(kind, v); return v; };
+const lotDay0 = (kind, t) => { const lp = lunarPhase(t), k = kind === 'market' || kind === 'fuel' ? kind : 'station'; return (lunarEve(t) ? LOT_EVE[k] ?? 1 : 1) * (lp === 2 ? LOT_DAY[k] ?? 1 : 1) * (lp ? LOT_HOL[k] ?? 1 : 1); };
 export const shareAt = (kind, h) => { const T = kind === 'market' ? SHARE_MK : kind === 'fuel' ? SHARE_FU : SHARE_ST, a = ((h % 24) + 24) % 24, i = Mfloor(a), f = a - i; return T[i] * (1 - f) + T[(i + 1) % 24] * f; };
 
 // a lot from a public/data/lot-gates.json row: gate g0, aisle direction w, its left l, stalls with side and depth, kerb lanes
@@ -194,8 +202,8 @@ export function createLotGates(data, opts = {}) {
     if (lot.kind === 'market') for (let d = 0, nd = Mmin(DAWN_KINDS.length, Mfloor(lot.stalls.length / ACTORS_PER_STALL)); d < nd; d++) A0.push({ lot, lg: true, dawn: true, j: DAWN_KINDS[d], k: n + d, st: 'away', next: 0, way: null, s: 0, v: 0, L: 0, stall: null, x: 0, z: 0, yaw: 0, n: 0, show: false, im: null, i: -1, foot: null });
     const Lr = { lot, A: A0, take: new Set() };
     // steady state: parked with the chance its visits fill (dwell / (dwell + gap)), by a hash
-    const sh = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), fill = lot.through ? (FUEL_DWELL[0] + FUEL_DWELL[1]) / (FUEL_DWELL[0] + FUEL_DWELL[1] + (FUEL_GAP[0] + FUEL_GAP[1]) / sh) : (DWELL[0] + DWELL[1]) / (DWELL[0] + DWELL[1] + GAP[0] + GAP[1]);
-    const shD = dawnAt(hour), fillD = shD < DAWN_OFF ? 0 : (DAWN_DWELL[0] + DAWN_DWELL[1]) / (DAWN_DWELL[0] + DAWN_DWELL[1] + (DAWN_GAP[0] + DAWN_GAP[1]) / shD);
+    const ld = lotDay(lot.kind), sh = Mmax(SHARE_MIN, shareAt(lot.kind, hour) * ld), fill = lot.through ? (FUEL_DWELL[0] + FUEL_DWELL[1]) / (FUEL_DWELL[0] + FUEL_DWELL[1] + (FUEL_GAP[0] + FUEL_GAP[1]) / sh) : (DWELL[0] + DWELL[1]) / (DWELL[0] + DWELL[1] + GAP[0] + GAP[1]);
+    const shD = dawnAt(hour) * (lot.kind === 'market' ? Mmin(1, ld) : 1), fillD = shD < DAWN_OFF ? 0 : (DAWN_DWELL[0] + DAWN_DWELL[1]) / (DAWN_DWELL[0] + DAWN_DWELL[1] + (DAWN_GAP[0] + DAWN_GAP[1]) / shD);
     for (const a of A0) {
       const sa = a.dawn ? Mmax(SHARE_MIN, shD) : sh, fa = a.dawn ? fillD : fill * (lot.through ? 1 : Mmin(1, sh * 3));
       if (rh(lot.id % 1e6, a.k, 3) < fa && park(Lr, a, now, rh(lot.id % 1e6, a.k, 4), sa)) { a.st = 'parked'; a.show = true; stats.placed++; if (a.dawn) stats.dawnPlaced++; }
@@ -286,12 +294,18 @@ export function createLotGates(data, opts = {}) {
     const back = a.gw > GAP_WAIT ? Mmax(GAP_MIN, GAP_BACK - (a.gw - GAP_WAIT) * 2) : GAP_BACK;
     return !C.some(c => { const dx = c.x - p[0], dz = c.z - p[1], al = dx * hx + dz * hz, lat = Math.abs(dx * hz - dz * hx); return lat < LANE_LAT && Msin(c.yaw) * hx + Mcos(c.yaw) * hz > 0.5 && al > -back && al < 8; });
   }
-  // ctx: { unseen(x, z), dist(x, z), pose(a), cars?(x, z, r) }
+  // the signal stop lines on a's way (ctx.stopLines, src/traffic/index.js): [way metres, light, axis]. A mover follows its own lane way, not
+  // the road graph, so without them it drove through red lights into cars turning on their own phase (Dongdaegu fuel station)
+  const setStops = (a, ctx) => {
+    const P = []; if (ctx.stopLines) for (let t = 0; t <= a.L; t += 2) { const p = poseAt(a.way, t); if (p[3] > 0.5 && !a.way[p[4]].rev) P.push([t, p[0], p[1], p[2]]); }
+    a.stops = P.length ? ctx.stopLines(P) : [];
+  };
+  // ctx: { unseen(x, z), dist(x, z), pose(a), cars?(x, z, r), stopLines?(poses), redCap?(v, d, light, axis, v) }
   function frame(dt, now, hour, ctx) {
     // the ground under the lines changed (terrain tiles arrived): build them again, checked every 2 s
     if (lineMesh && heightAt && now - lineT > 2) { lineT = now; const gy = groundKey(); if (gy.some((y, i) => Math.abs(y - lineGY[i]) > 0.05)) buildLines(); }
     for (const Lr of lots.values()) {
-      const lot = Lr.lot, sh0 = Mmax(SHARE_MIN, shareAt(lot.kind, hour)), f = lot.through, shD = dawnAt(hour);
+      const lot = Lr.lot, ld = lotDay(lot.kind), sh0 = Mmax(SHARE_MIN, shareAt(lot.kind, hour) * ld), f = lot.through, shD = dawnAt(hour) * (lot.kind === 'market' ? Mmin(1, ld) : 1);
       // a fuel lot traces its kerb lanes once the roads are there (every 5 s until it has them)
       if (f && (!lot.wIn && now - lot.tr > 5 || lot.short && now - lot.tr > FUEL_RETRACE)) { lot.tr = now; traceFuel(lot, ctx); }
       for (const a of Lr.A) {
@@ -305,11 +319,11 @@ export function createLotGates(data, opts = {}) {
           let s0 = -1, p = null;
           for (let t = Mmax(0, w.sLane - 30); t >= 0; t -= 10) { const q = poseAt(w, t), d = ctx.dist(q[0], q[1]); if ((ctx.unseen(q[0], q[1]) && d >= START_MIN || d >= START_FAR) && clear(q)) { s0 = t; p = q; break; } }
           if (s0 < 0) { Lr.take.delete(s.k); a.next = now + 4; stats.waits++; continue; }
-          a.stall = s; a.way = w; a.L = wayLen(w); a.s = s0; a.v = V_ROAD; a.st = 'in'; a.show = true; a.x = p[0]; a.z = p[1]; a.yaw = p[2]; a.n = p[3]; a.foot = foot(p, a.j); stats.arrivals++;
+          a.stall = s; a.way = w; a.L = wayLen(w); a.s = s0; a.v = V_ROAD; a.st = 'in'; a.show = true; a.x = p[0]; a.z = p[1]; a.yaw = p[2]; a.n = p[3]; a.foot = foot(p, a.j); setStops(a, ctx); stats.arrivals++;
         } else if (a.st === 'parked') {
           if (now < a.until || !a.im) continue;
           if (busy(Lr) || f && !lot.wOut) { a.until = now + 2; stats.waits++; continue; }
-          a.way = wayOut(lot, a.stall); a.L = wayLen(a.way); a.s = 0; a.v = 0; a.gw = 0; a.st = 'out'; stats.departures++;
+          a.way = wayOut(lot, a.stall); a.L = wayLen(a.way); a.s = 0; a.v = 0; a.gw = 0; a.st = 'out'; setStops(a, ctx); stats.departures++;
         }
         if (a.st !== 'in' && a.st !== 'out') continue;
         const p = poseAt(a.way, a.s), k = p[4], w = a.way[k];
@@ -324,6 +338,8 @@ export function createLotGates(data, opts = {}) {
         if (a.st === 'out' && a.s < a.way.sGate - 2 && a.s + 6 + a.v * a.v / (2 * ACC) >= a.way.sGate - 2 && !laneClear(a, ctx)) { vt = Mmin(vt, Mmax(0, (a.way.sGate - 4 - a.s) * 0.8)); stats.gateWaits++; stats.gateS += dt; if (!a.gw) stats.gateN++; a.gw = (a.gw || 0) + dt; }
         else if (a.st === 'out' && a.gw && a.s >= a.way.sGate - 2) { stats.gateMax = Mmax(stats.gateMax, a.gw); a.gw = 0; }
         if (p[3] > 0.2 && !w.rev && trafficAhead(a, 2 + a.v * a.v / (2 * ACC) + a.v * 0.5, ctx)) { vt = 0; stats.held++; stats.heldS += dt; }
+        // red (or a yellow it can stop for): the front bumper stays behind the line, by the same rule as the other cars
+        if (a.stops?.length) for (const q of a.stops) vt = ctx.redCap(vt, q[0] - a.s - (HL[a.j] ?? 2.35), q[1], q[2], a.v);
         a.v = vt < a.v ? Mmax(vt, a.v - ACC * 2.5 * dt) : Mmin(vt, a.v + ACC * dt);
         a.s = Mmin(a.L, a.s + a.v * dt);
         const q = poseAt(a.way, a.s); a.x = q[0]; a.z = q[1]; a.yaw = q[2]; a.n = q[3]; a.foot = foot(q, a.j);

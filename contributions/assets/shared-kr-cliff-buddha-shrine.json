@@ -1,0 +1,18 @@
+{
+  "id": "shared-kr-cliff-buddha-shrine",
+  "kind": "landmark",
+  "name": "Reusable Korean Rock-Carved Cliff Buddha Shrine Archetype",
+  "files": [
+    "models/heroes/shared-kr-cliff-buddha-shrine.glb"
+  ],
+  "license": "CC0-1.0",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [
+    126.60523,
+    36.773806
+  ],
+  "notes": "Procedural CC0 reusable rock-cut cliff Buddha triad shrine (maae-bul) with sculpted faceted granite cliff, recessed relief niche, open-front cantilevered timber protective canopy (bogak), prayer terrace, incense burner, stone lanterns, and extra-deep 12.8 m crag skirt. Strictly 2 draw calls (panel + glow), 0 textures."
+}

@@ -25,7 +25,7 @@ assert.equal((src.match(/\$\{~~\(h \*/g) || []).length, 1, 'the time slot key is
 console.log('[PASS] 2. refreshActive stores and update compares the same key; no other copy');
 
 // 3) the key itself, evaluated from the source
-const mk = (gen, wd, tf = 1, cls = false, censusOn = false) => new Function('sim', 'weekday', 'outF', 'inClass', `return (wKey, h) => \`${def[1]}\`;`)({ gen, censusOn }, () => wd, () => tf, () => cls);
+const mk = (gen, wd, tf = 1, cls = false, censusOn = false, kd = false) => new Function('sim', 'weekday', 'outF', 'inClass', 'kidsDay', `return (wKey, h) => \`${def[1]}\`;`)({ gen, censusOn }, () => wd, () => tf, () => cls, () => kd);
 const k = mk(2, 5);
 assert.equal(k('clear', 8.2), k('clear', 8.4), 'same half hour');
 assert.notEqual(k('clear', 8.2), k('clear', 8.6), 'next half hour');
@@ -40,5 +40,6 @@ assert.equal(k('clear', 8.2), mk(2, 5)('clear', 8.2), 'stable for equal inputs')
 assert.notEqual(k('clear', 13), mk(2, 5, .7)('clear', 13), 'temperature factor');
 assert.equal(mk(2, 5, .7)('clear', 13), mk(2, 5, .71)('clear', 13), 'small temperature changes keep the crowd');
 assert.notEqual(k('clear', 11), mk(2, 5, 1, true)('clear', 11), 'class time');
+assert.notEqual(k('clear', 14), mk(2, 5, 1, false, false, true)('clear', 14), "Children's Day");
 console.log('[PASS] 3. key equal for equal inputs, updates every 15 minutes with census, 30 otherwise');
 console.log('=== NPC CROWD KEY TESTS PASSED ===');

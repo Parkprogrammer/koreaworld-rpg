@@ -63,7 +63,7 @@ async function run(la, lo, secs, hour = 12) {
       if (!a.active || !a.edge) continue;
       const e = a.edge;
       if (e.c === 0) { S.c0++; if (a.kind === 'container') S.c0Cont++; S.kinds[a.kind] = (S.kinds[a.kind] || 0) + 1; }
-      if (a.kind === 'container') { S.cont++; if (!e.kr || e.c > 2) S.contBad++; }
+      if (a.kind === 'container') { S.cont++; if (!e.kr || e.c > 2) S.contBad++; if (e.c) S.contLocal = (S.contLocal || 0) + 1; }
       if (a.kind === 'mixer' || a.kind === 'dump') { S[a.kind === 'mixer' ? 'mix' : 'dump']++; }
     }
   }
@@ -99,7 +99,8 @@ console.log(`[info] Daejeon Dunsan (outside the port zone): containers ${D.S.con
   assert.ok(R.S.mix > 0, 'mixers near a construction site');
   assert.equal(R.S.dump + B.S.dump + D.S.dump, 0, 'site dumps stay parked (tests/site-vehicles.mjs count 0)');
   assert.equal(bad, 0, 'site trucks only on c2..c4 roads within 800 m of a site');
-  assert.equal(R.S.cont, 0, 'no container trucks away from the port zone');
+  // 항만 밖 컨테이너 트레일러는 고속도로 장거리 화물(freight.js haulOn)이라 고속도로(c 0)에만
+  assert.equal(R.S.contLocal || 0, 0, 'away from the port zone container rigs only on the expressway');
   const N = await run(la, lo, 40, 2);
   console.log(`[info] same construction area at 02:00: mixer ${N.S.mix} samples (site work by day only, 7 to 19 h)`);
   assert.equal(N.S.mix, 0, 'no mixers at night');

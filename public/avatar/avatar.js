@@ -665,11 +665,14 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     return b;
   }
-  async function buildInst(p) {
+  async function buildInst(p, stillNeeded) {
     const body = bodies.get(p.body), hId = hairIdOf(p);
     const [base, hGltf, ...pg] = await Promise.all([fGltf(body.url), hId ? fGltf(parts.get(hairSource(hId)).url) : null, ...PARTS.map(s => fGltf(parts.get(p[s]).url))]);
     // 무거운 정점 작업은 프레임을 나눠 한다(한 프레임에 몰려 멈칫하지 않게): 머리 피부 다듬기는 부품마다 처음 한 번
     await nf(); bT = performance.now();
+    // Downloads are shared. If the viewer has moved on, leave those in
+    // cache and skip the private skeletons, face and mesh work altogether.
+    if (stillNeeded && !stillNeeded()) return null;
     const model = base.scene.clone(true), byN = new Map(), pc = []; let sp = null;
     model.traverse(o => { if (o.name) byN.set(o.name, o); });
     for (let i = 0; i < PARTS.length; i++) {
@@ -1408,9 +1411,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw) {
+  async function makeDouble(raw, { stillNeeded } = {}) {
     await ensureReady();
-    const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p), fs = p.fs ?? 1, ns = p.ns ?? 1;
+    if (stillNeeded && !stillNeeded()) return null;
+    const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
+    if (!ins) return null;
     if (ins.sp && (fs || ns)) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
     live.add(ins); await gap(); dressInst(ins, p); paintInst(ins, p);
     playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);

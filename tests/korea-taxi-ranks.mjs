@@ -102,10 +102,11 @@ for (let k = 0; k < 300 * 30; k++) {
   if (k % 15 === 0) before = slotPos();
   if (k % 30 === 0) await new Promise(r => setTimeout(r, 1));
   for (const a of taxisNear()) if (a.kb > 0 && !prevNear.has(a)) { prevNear.add(a); a._t0 = k; a._p0 = [a.motion[4], a.motion[6]]; }
-  for (const a of prevNear) if (a._t0 === k - 300 && a.active) { const d = Math.hypot(a.motion[4] - a._p0[0], a.motion[6] - a._p0[1]); if (d > 20) drove++; }
+  // farthest within 10 s, not the spot at 10 s: a forecourt loop road brings the taxi back past the rank (Ulsan station)
+  for (const a of prevNear) if (a.active && a._t0 <= k && k <= a._t0 + 300) { a._dm = Math.max(a._dm || 0, Math.hypot(a.motion[4] - a._p0[0], a.motion[6] - a._p0[1])); if (k === a._t0 + 300 && a._dm > 20) drove++; }
 }
 const rs = T.stats().taxiRanks;
-console.log(`[info] 300 s: ${JSON.stringify(rs)}; launched taxis seen ${prevNear.size}, of them 10 s later more than 20 m on ${drove}; distance from the rank head to the launched taxi ${jumps.map(j => j.toFixed(1)).join(', ')} m`);
+console.log(`[info] 300 s: ${JSON.stringify(rs)}; launched taxis seen ${prevNear.size}, of them more than 20 m away within 10 s ${drove}; distance from the rank head to the launched taxi ${jumps.map(j => j.toFixed(1)).join(', ')} m`);
 assert.ok(rs.boards >= 2 && rs.departs >= 2, 'citizens board and rank taxis leave');
 assert.ok(rs.joins >= 1, 'a new taxi joins the rank');
 assert.ok(drove >= 1, 'a launched taxi drives off');

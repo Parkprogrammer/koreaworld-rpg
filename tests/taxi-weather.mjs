@@ -16,5 +16,5 @@ globalThis.__game = { weekday: 2, weather: { mode: 'rain' } }; eq(taxiWx(), { d:
 const rx = fs.readFileSync(new URL('../public/traffic-ext/regional.js', import.meta.url), 'utf8'), tr = fs.readFileSync(new URL('../src/traffic/index.js', import.meta.url), 'utf8');
 assert.match(rx, /const rankGap = \(b, u, d = 1\) => \(\(40 \+ u \* 50\) \* \(1 - b\) \+ \(4 \+ u \* 6\) \* b\) \/ d;/);
 assert.equal((rx.match(/rankGap\(B, rh\(H\.x \+ now, H\.z\), dW\)/g) || []).length, 2, 'both fare timers use the weather');
-assert.match(tr, /\* \(RX\?\.taxiWx \? RX\.taxiWx\(wd\)\.s : 1\);/, 'taxi share');
+assert.match(tr, /\* \(RX\?\.taxiWx \? RX\.taxiWx\(wd\)\.s : 1\)( \* \(krN && RX\?\.taxiSido[^;]*\))?;/, 'taxi share');
 console.log('[PASS] taxi weather: fewer fares and taxis in rain, a few more fares in a heatwave');

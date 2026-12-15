@@ -44,7 +44,6 @@ const buildConsumers = {
   // 디지털 트윈 패널(번들 밖, public/twin): 출처 목록은 손으로, 검증표는 scripts/build-twin-validation.mjs 가 굽는다
   'twin/sources.json': ['public/twin/twin.js'],
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
-  'seoul-emergency.json': ['public/carjack/carjack.js'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
   'road-lanes.json': ['public/carjack/street-traffic.js', 'public/props-ext/lane-paint.js', 'scripts/match-osm-lanes.mjs'],
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
@@ -78,6 +77,7 @@ const buildConsumers = {
   'god/wishes.json': ['public/god/wish.js'],
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
   'phone-feed.json': ['public/phone/feed.js'],
+  'npc/ko-personas-tables.json': ['public/npc/npc-sim.js'],
   'npc/korea-capacity.json': ['public/npc/npc-sim.js'],
   // 서울 밖 대도시 맥박: news.js가 korea.json pulses 목록으로 'data/news/pulse-' + id 를 읽는다
   'news/pulse-busan.json': ['scripts/bake-korea-pulses.mjs'],
@@ -97,6 +97,8 @@ for (const [file, paths] of Object.entries(buildConsumers)) for (const path of p
 const consumers = {
   // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
   'city-interact.json': ['public/phone/phone.js'],
+  // 휴대폰 택시 앱의 시계외 할증(lib/taxi-out.js)이 시군구 중심점을 읽는다
+  'gov/korea-gov.json': ['public/phone/phone.js'],
   'arch-shaders.json': ['src/arch-instancing.js'],
   'avatar-meta.json': ['public/avatar/avatar.js'],
   'building-archetypes.json': ['src/arch-instancing.js'],
@@ -137,6 +139,8 @@ const consumers = {
   'seoul-community-props.json': ['src/props/rooftop-props.js'],
   'seoul-district-boundaries.json': ['src/seoul-boot.js'],
   'seoul-dongs.json': ['src/seoul-boot.js'],
+  // 서울 소방서, 119안전센터 응급 출동(src/traffic/index.js, 번들 밖 public/carjack/carjack.js 도 읽음)
+  'seoul-emergency.json': ['src/traffic/index.js'],
   'seoul-markets.json': ['public/news/news.js', 'src/props/rooftop-props.js'],
   'school-zones.json': ['src/streamer.js', 'src/traffic/index.js'],
   'seoul-park-boundaries.json': ['src/props/park-props.js'],
@@ -182,7 +186,7 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json'].sort());
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.

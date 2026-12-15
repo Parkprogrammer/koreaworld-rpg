@@ -73,9 +73,10 @@ async function run(la, lo, secs, hour, regional = true) {
   return out;
 }
 
-const R = await run(35.1578, 129.0597, 480, 22);
+// 출동은 3~5분에 한 번이고 소방서 출동의 35 %는 소방차라, 8분(출동 2번)이면 구급차가 한 번도 안 나올 수 있다(aae61480f 뒤 두 번 모두 소방차). 15분이면 4번
+const R = await run(35.1578, 129.0597, 900, 22);
 const runs = [...R.runs.values()], kinds = new Set(runs.map(r => r.kind)), agg = R.T.agents.filter(a => a.emg || a.police);
-console.log(`[info] Seomyeon 22:00, 8 min: up to ${R.police} patrol cars on regional roads; ${runs.length} lit runs (${runs.map(r => `${r.kind} ${r.b8}/${r.b16} of ${r.n}`).join(', ')}); dark patrol samples ${R.dark}, lit ${R.darkBad}`);
+console.log(`[info] Seomyeon 22:00, 15 min: up to ${R.police} patrol cars on regional roads; ${runs.length} lit runs (${runs.map(r => `${r.kind} ${r.b8}/${r.b16} of ${r.n}`).join(', ')}); dark patrol samples ${R.dark}, lit ${R.darkBad}`);
 assert.ok(R.police >= 1, 'patrol cars run in the regional city');
 assert.ok(runs.length >= 1 && kinds.has('ambulance'), 'ambulance runs with lights');
 for (const r of runs) assert.ok(r.n >= 10 && r.b8 > r.n * 0.3 && r.b16 > r.n * 0.3 && r.b8 + r.b16 >= r.n - 2, `${r.kind}: light bar blinks (${r.b8} / ${r.b16} of ${r.n})`);

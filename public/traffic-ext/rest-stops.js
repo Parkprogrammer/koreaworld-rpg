@@ -156,7 +156,8 @@ export function poseAt(way, s) {
 const wayLen = way => way.reduce((t, w) => t + w.L, 0);
 
 // footprint of a pose [x, z, yaw] for a parked kind (heading (sin yaw, cos yaw)): 4 corners
-const HL = { 11: 6.2, 7: 4.2, 6: 2.55, 4: 1.8 }, HW = { 11: 1.25, 7: 1.2 };
+export const HL = { 11: 6.2, 7: 4.2, 6: 2.55, 4: 1.8 };
+const HW = { 11: 1.25, 7: 1.2 };
 export const foot = (p, j, l0, l1) => { const hl = HL[j] ?? 2.35, hw = HW[j] ?? 0.92, fx = Msin(p[2]), fz = Math.cos(p[2]), a = l1 ?? hl, b = l0 ?? -hl; return [[a, hw], [a, -hw], [b, -hw], [b, hw]].map(([l, w]) => [p[0] + fx * l + fz * w, p[1] + fz * l - fx * w]); };
 // the leading 1.5 m of a vehicle in its direction of travel (the rear when backing)
 const nose = (way, t, j) => { const p = poseAt(way, t), hl = HL[j] ?? 2.35; return way[p[4]].rev ? foot(p, j, -hl, -hl + 1.5) : foot(p, j, hl - 1.5, hl); };

@@ -4,6 +4,7 @@
 import { createPopulation, decodeCapacity, copySchedule, stateAt, queryLocal, warmLocal, groupOf, ACT, ROLE, NO_CHUNK, ROLE_GROUP, setTerm } from './citizen-sim.js';
 import { censusTie } from './citizen-ties.js';
 import { planOutings } from './daily-life.js';
+import { sampleKoPersona } from './ko-personas.js';
 import { isSchoolBreak, dayOfYearMs, kstDate } from '../lib/kr-holidays.js';
 // 시민 일과에 학교 방학 달력 (day = 올해 day-of-year, 아래 prep): 방학인 날 학생과 아이는 등교하지 않는다
 setTerm((day, uni) => isSchoolBreak(dayOfYearMs(day), uni));
@@ -238,11 +239,20 @@ export function create(capBuf, o = {}) {
   // 서버 답(talk.py)의 시군구: 서울이면 같은 구의 동을 그대로 쓰고, 아니면 서버의 이름으로
   const nsReg = (r, d) => (!r ? d : r.sido === '서울' && d?.gu === r.sigungu ? d : { sido: r.sido, gu: r.sigungu, name: '' });
   const WDN = '월화수목금토일', NOWS = { home: '집에 있는 중', work: '일하는 중', school: '학교에 있는 중', shop: '장을 보는 중', leisure: '나들이 중' }, NOWT = { home: '집으로', work: '일터로', school: '학교로', shop: '가게로', leisure: '나들이' };
+  // KO-Personas-Full-51M 전국 통계 표(6.5 KB): 17개 시도별 성별 x 직업(KSCO-7), 산업(KSIC-16), 취미 32종, 경어체, 날씨 대피 탄력성
+  let koTables = o.koTables || null;
+  if (!koTables && !o.sync && typeof fetch !== 'undefined') getJ('../data/npc/ko-personas-tables.json').then(t => { if (t?.provinces) koTables = t; }, () => {});
+  const koOf = (sido, sx, age, seed, ro) => (koTables && age >= 19 ? sampleKoPersona(koTables, { sido: sido || '서울', sex: sx, age, seed, employed: ro === ROLE.WORKER || ro === ROLE.SHOPKEEPER || ro === ROLE.NIGHT }) : null);
   function nsPerson(g, k, hour, pool, ans) {
-    const ro = Math.min(g.archetype >> 3, 5), a = NS_ACT[g.activity] ?? ACT.OUT, ak = ACTK[a], id = g.id * 64 + k, known = g.hx !== undefined, b = known && !k ? Math.min(g.age, 13) : -1, I = ident(id, ro, pool, b), { r, sx, sex, name, hsz, v } = I, age = I.age;
+    const ro = Math.min(g.archetype >> 3, 5), a = NS_ACT[g.activity] ?? ACT.OUT, ak = ACTK[a], id = g.id * 64 + k, known = g.hx !== undefined, b = known && !k ? Math.min(g.age, 13) : -1, I = ident(id, ro, pool, b), { r, sx, sex, hsz, v } = I;
+    let name = I.name, age = I.age;
     let [hd, [la, lo]] = known ? nsChunk(g.hx, g.hz) : nsChunk(g.x, g.z), [wd, [wla, wlo]] = known ? nsChunk(g.wx, g.wz) : [null, [la, lo]];
     if (ans) { hd = nsReg(ans.region, hd); if (known) wd = nsReg(ans.work_region, wd); }
-    const hl = pl(hd), wl = pl(wd), away = wd && wl !== hl, job = JOB[ro], h0 = Math.floor(hour), kid = ro === ROLE.CHILD || ro === ROLE.STUDENT;
+    const srvKp = ans?.ko_persona, kp = srvKp || koOf(hd?.sido || '서울', sx, age, r, ro);
+    if (srvKp?.name) name = srvKp.name;
+    if (srvKp?.age > 0) age = srvKp.age;
+    const hl = pl(hd), wl = pl(wd), away = wd && wl !== hl, h0 = Math.floor(hour), kid = ro === ROLE.CHILD || ro === ROLE.STUDENT;
+    const job = srvKp?.ksic16 ? `${srvKp.ksic16} ${srvKp.ksco7}` : (!kid && kp?.employed ? kp.occupation : JOB[ro]);
     const row = (t0, t1, x) => [t0, t1, ACTK[x], x === ACT.HOME ? 'home' : x === ACT.OUT ? 'leisure' : x === ACT.TRANSIT ? 'shelter' : 'work', x === ACT.TRANSIT ? 1.3 : 1, x === ACT.HOME || x === ACT.WORK || x === ACT.SCHOOL ? 1 : 0, ACTK[x]];
     let plan = [row(h0, h0 + 1, a)], talk = '';
     plan[0][5] = 0;
@@ -259,12 +269,15 @@ export function create(capBuf, o = {}) {
         + (outs.length ? ` ${outs.map(s => `${fmtH(s.t0 / 3600)}부터 ${fmtH(s.t1 / 3600)}까지 ${s.act !== 'shop' ? '여가' : prim.length && s.t0 > 39600 && s.t0 < 50400 ? '점심' : '장보기'}`).join(', ')} 일정이 있습니다.` : '')
         + (NOWS[n.act] || NOWT[n.dest] ? ` 지금은 ${n.act === 'transit' ? NOWT[n.dest] + ' 가는 중' : NOWS[n.act]}입니다.` : '');
     }
+    const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
     const npc = Object.assign({}, v, {
       uuid: 'nsim:' + g.id + ':' + k, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, family_type: FT[Math.min(4, hsz - 1)],
+      ...(kpHob && !v.hobbies_and_interests ? { hobbies_and_interests: kpHob } : {}),
+      ...(kp ? { koPersona: kp } : {}),
       persona: (known
         ? `${kid ? `${name} ${job}${ro === ROLE.CHILD ? '는' : '은'} ${hl || '이 동네'}에 사는 ${age}살입니다.` : `${name} 씨는 ${hl || '이 동네'}에 사는 ${age}세 ${job}입니다.`}${away && !talk ? ` ${nm(wd)}${kid ? ' 학교에 다닙니다.' : '에서 일합니다.'}` : ''}`
         : `${kid ? `${name} ${job}${ro === ROLE.CHILD ? '는' : '은'} ${age}살입니다.` : `${name} 씨는 ${age}세 ${job}입니다.`}${talk ? '' : ` 지금 ${hl || '이 동네'} 근처에 나와 있습니다.`}`) + talk,
-      plan, rel: [], sim: { agent: g.id, replica: k, role: ro, home: hl, work: known ? wl : '', nsim: true, estimated: true, ...(ans ? { server: ans } : {}), ...(g.path ? { at: [g.x, g.z], route: g.path } : {}) },
+      plan, rel: [], sim: { agent: g.id, replica: k, role: ro, home: hl, work: known ? wl : '', nsim: true, estimated: !srvKp, ...(kp ? { ksco: kp.ksco || kp.ksco7 || '', register: kp.register || kp.speech_register || '', weatherElast: kp.weatherElast ?? kp.weather_shelter_elast, mpc: kp.mpc } : {}), ...(ans ? { server: ans } : {}), ...(g.path ? { at: [g.x, g.z], route: g.path } : {}) },
       anchors: { ...(v.anchors || {}), home: { lat: la, lon: lo, label: `${hl} ${known ? '집' : '동네'}` }, work: { lat: wla, lon: wlo, label: away ? `${nm(wd)} ${kid ? '학교' : '일터'}` : `${hl} 동네` } },
     });
     const u = ((r >>> 8) % 1e4) / 1e4; let grp = 4; for (let j = 0, acc = 0; j < 5; j++) if ((acc += ROLE_GROUP[ro][j]) > u) { grp = j; break; }
@@ -358,16 +371,20 @@ export function create(capBuf, o = {}) {
   function person(i, k, hour, weekend, pool, moving) {
     const id = i * 64 + k, ro = P.role[i], I0 = ident(id, ro, pool), { age, sx, sex, hsz } = I0, home = P.home[i], work = P.work[i];
     const hd = dongOf(home), pk = age >= 19 && hd && personaFor(P.region ? `${hd.gu}-${hd.name}` : `서울-${hd.gu}`, sx, age, I0.r), name = pk ? pk.name : I0.name, v = pk ? { ...I0.v, ...pk.v } : I0.v, wd = work !== NO_CHUNK && dongOf(work), [hla, hlo] = chunkLL(home), [wla, wlo] = work !== NO_CHUNK ? chunkLL(work) : [hla, hlo];
-    const ind = industry(ro, wd, mix(id, 2026)), job = ind ? ind.job : JOB[ro], hl = `${hd?.gu || ''} ${hd?.name || ''}`.trim();
+    const kp = !pk ? koOf(P.region ? (hd?.prov || hd?.gu) : '서울', sx, age, I0.r, ro) : null;
+    const ind = industry(ro, wd, mix(id, 2026)), job = ind ? ind.job : (kp?.employed ? kp.occupation : JOB[ro]), hl = `${hd?.gu || ''} ${hd?.name || ''}`.trim();
     const anchors = { ...(v.anchors || {}), home: { lat: hla, lon: hlo, label: `${hl} 집` }, work: { lat: wla, lon: wlo, label: wd ? `${wd.name} ${ro === ROLE.STUDENT || ro === ROLE.CHILD ? '학교' : '일터'}` : `${hl} 동네` } };
     const plan = planOf(i, weekend, I0.r, age, anchors);
     const kid = ro === ROLE.CHILD || ro === ROLE.STUDENT, wks = plan.filter(p => p[2] === 'work_focus' && p[0] < (kid ? 17 : 20)), w0 = wks[0]?.[0], w1 = wks[wks.length - 1]?.[1], out = plan.find(p => p[0] > 4 && p[2] === 'commute_transit' && p[1] <= (w0 ?? 24));
     const story = kid
       ? `${name} ${job}${ro === ROLE.CHILD ? '는' : '은'} ${hl}에 사는 ${age}살입니다.${wks.length ? ` ${fmtH(w0)}부터 ${fmtH(w1)}까지 ${wd?.name || '동네'} 학교에 다닙니다.` : ''}`
       : `${name} 씨는 ${hl}에 사는 ${age}세 ${job}입니다.${wks.length ? ` ${out ? fmtH(out[0]) + '에 집을 나서 ' : ''}${wd?.name || '근처'}에서 ${fmtH(w0)}부터 ${fmtH(w1)}까지 일합니다.` : ' 낮에는 주로 동네에서 지냅니다.'}${ind ? ` ${ind.short} 업종 ${wd?.gu || ''} 평균 월급은 약 ${ind.wage}만원입니다(추정).` : ''}`;
+    const kpHob = kp?.hobbies?.length ? kp.hobbies.join(' ') : '';
     const npc = Object.assign({}, v, {
       uuid: 'sim:' + (P.tag ? P.tag + ':' : '') + id, displayName: name, age, sex, occupation: job, districtShort: hd?.gu || v.districtShort, family_type: FT[Math.min(4, hsz - 1)],
-      persona: story, plan, rel: [], sim: { agent: i, replica: k, role: ro, pop: P.tag || '', home: hl, work: wd ? `${wd.gu} ${wd.name}` : '', industry: ind?.short || '', wageMan: ind?.wage || 0, estimated: true },
+      ...(kpHob && !v.hobbies_and_interests ? { hobbies_and_interests: kpHob } : {}),
+      ...(kp ? { koPersona: kp } : {}),
+      persona: story, plan, rel: [], sim: { agent: i, replica: k, role: ro, pop: P.tag || '', home: hl, work: wd ? `${wd.gu} ${wd.name}` : '', industry: ind?.short || kp?.ksic || '', wageMan: ind?.wage || 0, ...(kp ? { ksco: kp.ksco, register: kp.register, weatherElast: kp.weatherElast, mpc: kp.mpc } : {}), estimated: true },
       anchors,
     });
     // 화면 아키타입(templates.json ar)은 나이와 성별로: 아동, 청년, 사무(남성 현장직은 kr-worker), 노년

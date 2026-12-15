@@ -49,7 +49,8 @@ try {
   // 차종 im은 칸별 자료(그리지 않음), 그리는 것은 같은 버퍼를 쓰는 '-lo'(보이는 차만 채움). DC는 차종당 1개 그대로.
   traffic.root.traverse(o => { if (o.isInstancedMesh && !/-lo$/.test(o.name)) ims[o.name] = o; });
   for (const a of trafficMeta.agentSpec) { const im = ims['traffic-' + a[0]]; assert.ok(im && !im.visible && im.rIM?.name === 'traffic-' + a[0] + '-lo' && im.rIM.visible, `draw mesh for ${a[0]}`); }
-  const expectIms = [...trafficMeta.agentSpec.map(a => 'traffic-' + a[0]), 'traffic-light-lamps', 'traffic-light-poles', 'traffic-road-signs'].sort();
+  //    scooter riders: bc0dde5f1 (+1 DC, one mesh for every 125cc rider so a parked or taken scooter keeps only its body).
+  const expectIms = [...trafficMeta.agentSpec.map(a => 'traffic-' + a[0]), 'traffic-light-lamps', 'traffic-light-poles', 'traffic-road-signs', 'scooter-riders'].sort();
   assert.ok(!ims['traffic-light-poles'].visible && traffic.root.getObjectByName('traffic-light-poles-lo')?.visible, 'signal poles drawn through the in-view copy');
   assert.deepEqual(Object.keys(ims).sort(), expectIms, `Expected ${expectIms.length} instanced meshes`);
 

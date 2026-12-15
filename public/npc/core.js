@@ -43,6 +43,11 @@ export const inClass = h => h >= SCHOOL_HOURS[0] && h < SCHOOL_HOURS[1] && !!sch
 export const OFFICE_REST = 0.3;
 let restDayFn = () => false;
 export const setRestDay = fn => { restDayFn = typeof fn === 'function' ? fn : () => false; };
+// 어린이날(5월 5일): 낮 거리의 아이(arGrp 3) 비중 KIDS_DAY배(가족 나들이, 추정). 부르는 쪽이 setKidsDay(fn)로 알려 줌
+export const KIDS_DAY = 1.6;
+let kidsDayFn = () => false;
+export const setKidsDay = fn => { kidsDayFn = typeof fn === 'function' ? fn : () => false; };
+export const kidsDay = () => !!kidsDayFn();
 const distOf = n => n?.districtShort || String(n?.district || T.pr.d.dist).replace(/^서울-/, '');
 const plOf = (a, n) => a.placeLabel || a.target?.label || distOf(n);
 const distAg = (a, b) => (fin(a.x) && fin(b.x) ? hy(a.x - b.x, a.z - b.z) : distanceMeters(a.lat, a.lon, b.lat, b.lon));
@@ -335,8 +340,8 @@ export const stepWalkPhase = (p, d, a, s = 1) => ((p || 0) + (d > 0 ? d / (getAr
 const cwRow = (d = '', h0 = 12.5, w = 'clear', z = '') => {
   const h = normH(h0), dy = isDay(h, w);
   const o = (h >= 17.5 && npcRe('ts', d) ? 1 : h >= 7.5 && h <= 19 && (z === 'park' || npcRe('z2', d) || /송파|여의도|반포/.test(d)) ? 2 : h >= 7.5 && h < 18 && (npcRe('z3', d) || npcRe('nf', d) || /종로|중구/.test(d)) ? 3 : h >= 18 ? 4 : 0) * 5;
-  const cls = inClass(h), rest = !!restDayFn();
-  return i => { const g = arGrp(i), v = CW.charCodeAt(o + g) - 97; return g === 0 && rest ? rn(v * OFFICE_REST) : g === 3 && cls ? rn(v * KIDS_AT_SCHOOL) : dy || g < 3 ? v : g === 3 ? 0 : mn(v, 7); };
+  const cls = inClass(h), rest = !!restDayFn(), kd = dy && kidsDay();
+  return i => { const g = arGrp(i), v = CW.charCodeAt(o + g) - 97; return g === 0 && rest ? rn(v * OFFICE_REST) : g === 3 && cls ? rn(v * KIDS_AT_SCHOOL) : g === 3 && kd ? rn(v * KIDS_DAY) : dy || g < 3 ? v : g === 3 ? 0 : mn(v, 7); };
 };
 export const getDistrictCrowdWeights = (d, h, w, z) => { const g = cwRow(d, h, w, z); return Object.fromEntries(T.ar.map((k, i) => [k, g(i) / 10])); };
 

@@ -4,14 +4,18 @@
 // Draw call 2(야드 2 km 안에서만): 장비 셋을 한 기하에 넣고(꼭짓점 aPart 0 스트래들, 1 야드 트럭, 2 지게차) 인스턴스 종류(iKind)와 다른 쪽은
 //   꼭짓점 셰이더가 한 점으로 접는다. 컨테이너 더미는 상자 하나 인스턴스(색은 인스턴스 색, 일반 빨강,파랑,초록,회색,주황,흰색).
 // 지형 타일이 받아진 곳(streamer.hasTerrainAt)만. 장비는 밤낮(yardShare), 길마다 한 대(종류는 길 번호로), 1.2 km 안 가까운 길 28대. 더미는 밤낮, 900 m 안 띠.
+import { lunarPhase } from '../lib/kr-holidays.js';
 const iba = (T, a, n) => { if (T.InstancedBufferAttribute) return new T.InstancedBufferAttribute(a, n); const b = new T.BufferAttribute(a, n); b.isInstancedBufferAttribute = true; b.meshPerAttribute = 1; return b; };
 const { hypot, sin, atan2, floor, min, max, PI } = Math;
 // 컨테이너 부두는 밤낮 없이 24시간 돌아간다(선석 일정에 맞춰 교대 근무): 밤에도 장비가 다니고, 밤 몫은 YARD_NIGHT(0.8, 추정).
 // 강풍: 산업안전보건기준에 관한 규칙 제37조(순간풍속 초당 20 m 초과 시 크레인 작업 중지)를 실황 10분 평균 풍속으로 어림해(돌풍 계수
 // 약 1.4) 평균 YARD_GALE(14 m/s) 이상이면 하역이 멈춰 장비가 서 있음. 실황일 때만(고른 날씨 wind는 그만큼 세지 않음)
+// 평년 날씨(climOn)의 태풍 바람(app-ext/weather.js climWind)도 같은 문턱. 설, 추석 당일(lunarPhase 2)은 항만 하역을 쉼(해양수산부 명절
+// 항만 운영 안내: 당일 제외 정상 운영, 당일 쉬는 몫은 단순화로 0)
 export const YARD_NIGHT = 0.8, YARD_GALE = 14;
 export function yardShare(tod, W = globalThis.__game?.weather) {
-  if (W?.liveOn && W.liveData?.windSpeedMs >= YARD_GALE) return 0;
+  if ((W?.liveOn || W?.climOn) && W.liveData?.windSpeedMs >= YARD_GALE) return 0;
+  if (lunarPhase() === 2) return 0;
   return tod === 'night' ? YARD_NIGHT : 1;
 }
 

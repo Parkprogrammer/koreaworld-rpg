@@ -91,11 +91,12 @@ assert.ok(withB.some(e => e.sim && e.sd === '부산' && /부산/.test(e.n)), 're
 assert.equal(withB.filter(e => e.sim && !e.pu).length, jams.length, 'Seoul jams unchanged with a regional pulse');
 console.log('regional pulse hook ok');
 
+{ for (const [d, n] of [['2026-02-16', 0], ['2026-02-17', 1], ['2026-02-18', 1], ['2026-02-19', 0], ['2026-09-25', 1]]) assert.equal(kv(d + 'T09:00').filter(e => e.k === 'lunarMetro').length, n, 'lunar late subway ' + d); }
 { const nn = kv('2026-12-31T09:00').filter(e => e.k === 'nye'); assert.equal(nn.length, 1, 'nye metro notice on 12/31'); assert.ok(!nn[0].sd); assert.equal(kv('2026-12-14T09:00').filter(e => e.k === 'nye').length, 0); console.log('news nye ok'); }
 
-{ const rr = kv('2027-01-03T09:00').filter(e => e.k === 'rules'); assert.equal(rr.length, 1, 'new rules notice'); assert.ok(/10,700/.test(rr[0].b) && /10 %/.test(rr[0].b)); assert.equal(kv('2027-01-08T09:00').filter(e => e.k === 'rules').length, 0);
+{ const rr = kv('2027-01-03T09:00').filter(e => e.k === 'rules'); assert.equal(rr.length, 1, 'new rules notice'); assert.ok(/10,700/.test(rr[0].b) && /10 %/.test(rr[0].b) && /만 10세 미만/.test(rr[0].b)); assert.equal(kv('2027-01-08T09:00').filter(e => e.k === 'rules').length, 0);
   const { LAW } = await import('../public/economy/econ-core.js'), { ratesAt } = await import('../public/lib/kr-paycheck.js');
-  for (const R of J.newRules.rows) { assert.equal(LAW.find(l => l.date === R.from)?.patch.minWage, R.wage, 'wage = LAW'); assert.equal(Math.round(ratesAt(Date.parse(R.from + 'T03:00:00Z')).np * 2 * 1000) / 10, R.np, 'np = RATES'); }
+  for (const R of J.newRules.rows) { assert.equal(LAW.find(l => l.date === R.from)?.patch.minWage, R.wage, 'wage = LAW'); assert.equal(Math.round(ratesAt(Date.parse(R.from + 'T03:00:00Z')).np * 2 * 1000) / 10, R.np, 'np = RATES'); const { CHILD_ALLOW } = await import('../public/lib/kr-paycheck.js'); assert.equal(CHILD_ALLOW.under.find(u => u[0] === R.from.slice(0, 7))?.[1], R.ca, 'ca = CHILD_ALLOW'); }
   console.log('news rules ok'); }
 
 { const b = kv('2026-07-15T09:00').filter(e => e.k === 'bok'); assert.equal(b.length, 1); assert.equal(b[0].n, '오늘은 초복'); assert.equal(kv('2026-08-14T09:00').find(e => e.k === 'bok')?.n, '오늘은 말복'); assert.equal(kv('2026-07-16T09:00').filter(e => e.k === 'bok').length, 0);
@@ -139,7 +140,55 @@ assert.equal(kv('2026-11-19T09:00').filter(e => e.k === 'bankday').length, 0, 's
 { const g = s => kv(s).filter(e => e.k === 'foot'); assert.equal(g('2027-06-09T12:00').length, 0, '평일'); assert.equal(g('2027-12-11T12:00').length, 0, '시즌 밖');
   let n = 0; for (const d of ['2027-04-03', '2027-04-04', '2027-04-10', '2027-04-11', '2027-04-17', '2027-04-18']) n += g(d + 'T12:00').length; assert.ok(n >= 8 && n <= 35, 'april weekend matches ' + n);
   for (const e of g('2027-07-10T12:00')) assert.equal((e.s - Date.parse('2027-07-10T00:00+09:00')) / 36e5, 17.5); console.log('football news OK', n); }
-{ const PF = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')), EN = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['ball', 'foot', 'hall']) { assert.ok(PF.n[k]?.length >= 3, k); for (const x of PF.n[k]) assert.ok(EN[x], x); } console.log('sports feed OK'); }
+{ const PF = JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')), EN = JSON.parse(fs.readFileSync('public/i18n/en.json', 'utf8')); for (const k of ['ball', 'foot', 'hall', 'sunrise', 'ski', 'beach']) { assert.ok(PF.n[k]?.length >= 3, k); for (const x of PF.n[k]) assert.ok(EN[x], x); } console.log('sports feed OK'); }
 // 겨울 실내 프로 경기(korea.json hall): 10월 중순~4월 초(해 넘김), 여름엔 없음, 평일 19시
 { const g = s => kv(s).filter(e => e.k === 'hall'); assert.equal(g('2027-07-14T12:00').length, 0); let n = 0; for (let d = 6; d <= 12; d++) n += g(`2027-01-${String(d).padStart(2, '0')}T12:00`).length; assert.ok(n >= 10 && n <= 45, 'winter week ' + n);
   for (const e of g('2027-01-13T12:00')) assert.equal((e.s - Date.parse('2027-01-13T00:00+09:00')) / 36e5, 18); assert.ok(g('2027-01-13T12:00').some(e => /농구|배구/.test(e.n))); console.log('indoor leagues OK', n); }
+// 새해 해맞이(korea.json fest sunrise-*, 추정): 1월 1일 5~9시 동해안, 제주, 서울 산 일곱 곳, 1월 2일은 없음
+{ const g = s => kv(s).filter(e => e.k === 'fest' && e.id.startsWith('fest:sunrise-'));
+  const a = g('2027-01-01T06:30'); assert.equal(a.length, 7, 'sunrise spots ' + a.length); for (const e of a) { assert.equal(e.fk, 'sunrise'); assert.equal((e.s - Date.parse('2027-01-01T00:00+09:00')) / 36e5, 5); assert.ok(e.crowd >= 2 && e.x != null && e.sd); }
+  assert.equal(g('2027-01-02T06:30').length, 0); console.log('new year sunrise OK'); }
+// 제야의 종(korea.json fest bell-*, 추정): 12월 31일 22시부터 부산, 대구, 광주(서울 보신각은 events.json)
+{ const a = kv('2027-12-31T22:30').filter(e => e.k === 'fest' && /^fest:bell-/.test(e.id)); assert.equal(a.length, 3, 'bells ' + a.length); for (const e of a) assert.ok(e.sd && e.x != null && e.crowd > 2);
+  assert.equal(kv('2027-12-30T22:30').filter(e => /^fest:bell-/.test(e.id)).length, 0); console.log('new year bells OK'); }
+// 겨울 스키장(korea.json ski, 추정): 12월~3월 10일, 아홉 곳, 쉬는 날 붐빔 2와 길 막힘, 평일은 작은 소식, 설 당일과 여름은 없음
+{ const g = s => kv(s).filter(e => e.k === 'ski'); const sat = g('2027-01-09T10:00'), wed = g('2027-01-13T10:00');
+  assert.equal(sat.length, 9); assert.ok(sat.every(e => e.crowd === 2 && e.jam > .5 && e.x != null && !e.minor)); assert.ok(wed.every(e => e.crowd < 2 && e.minor));
+  assert.equal(g('2027-07-10T10:00').length, 0); assert.equal(g('2027-03-20T10:00').length, 0); assert.equal(g('2027-02-07T10:00').length, 0, '설날'); console.log('ski OK'); }
+// 해수욕장(korea.json beach, 추정): 7~8월 열 곳, 쉬는 날 붐빔 2.2와 길 막힘, 평일 작게, 평년 날씨 모형 낮 비면 한산(붐빔 없음), 6월과 9월은 없음
+{ const g = s => kv(s).filter(e => e.k === 'beach'); const sat = g('2027-07-17T12:00');
+  assert.equal(sat.length, 10); assert.ok(sat.every(e => e.crowd === 2.2 && e.jam > .4 && e.x != null && !e.minor)); assert.ok(g('2027-07-14T12:00').every(e => e.crowd < 2 && e.minor));
+  assert.equal(g('2027-06-26T12:00').length, 0); assert.equal(g('2027-09-04T12:00').length, 0);
+  globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 11, to: 15 }] } }; assert.ok(g('2027-07-24T12:00').every(e => e.ro && !e.crowd)); delete globalThis.__game; assert.match(fs.readFileSync('public/phone/feed.js', 'utf8'), /filter\(e => e\?\.n && !e\.minor && !e\.ro\)/); console.log('beach OK'); }
+// 벚꽃 축제(fest bloom: 그 위도 bloomAt 0.5 이상, 추정; 진해 군항제는 정해진 날짜): 하동이 경주보다 먼저(여의도는 서울 events.json, 진해는 정해진 날짜), 각 축제 한 해 7~12일, 2월과 5월은 없음
+{ const days = id => { const out = []; for (let d = 0; d < 80; d++) { const t = Date.parse('2027-03-01T03:00Z') + d * 864e5, ds = new Date(t + 9 * 36e5).toISOString().slice(0, 10) + 'T12:00'; if (kv(ds).some(e => e.id.startsWith('fest:' + id + ':'))) out.push(d); } return out; };
+  const gj = days('gyeongju-blossom'), hd = days('hadong-blossom'); for (const a of [gj, hd]) assert.ok(a.length >= 7 && a.length <= 12, 'bloom days ' + a.length);
+  assert.ok(hd[0] < gj[0], 'south first ' + hd[0] + ' ' + gj[0]); assert.equal(kv('2027-02-20T12:00').filter(e => /blossom/.test(e.id)).length, 0); assert.equal(kv('2027-05-20T12:00').filter(e => /blossom/.test(e.id)).length, 0); console.log('blossom fests OK', hd[0], gj[0]); }
+// 얼음 축제(fest ice): 평년 날씨 모형 지난 이레 평균이 ICE_FEST_C 넘으면 미뤄짐 소식(붐빔 없음), 추우면 그대로
+{ const g = () => kv('2027-01-15T12:00').filter(e => e.id.startsWith('fest:hwacheon-ice:'));
+  globalThis.__game = { weather: { climWeek: (t, n) => Array.from({ length: n }, () => ({ hi: 5, lo: -3 })) } }; let a = g(); assert.equal(a.length, 1); assert.ok(a[0].ro && !a[0].crowd);
+  globalThis.__game = { weather: { climWeek: (t, n) => Array.from({ length: n }, () => ({ hi: -1, lo: -12 })) } }; a = g(); assert.ok(a[0].crowd > 2 && !a[0].ro); delete globalThis.__game;
+  assert.ok(g()[0].crowd > 2, 'no weather: as scheduled'); console.log('ice fest OK'); }
+{ const cnt = {}; for (let d = 1; d <= 31; d++) for (const e of kv('2027-05-' + String(d).padStart(2, '0') + 'T12:00').filter(e => /^uni:/.test(e.id))) cnt[e.id.split(':')[1]] = (cnt[e.id.split(':')[1]] || 0) + 1;
+  assert.equal(Object.keys(cnt).length, KR.uni.st.length); for (const v of Object.values(cnt)) assert.equal(v, KR.uni.len);
+  assert.equal(kv('2027-05-08T12:00').filter(e => /^uni:/.test(e.id)).length, 0); assert.equal(kv('2027-06-01T12:00').filter(e => /^uni:/.test(e.id)).length, 0); console.log('uni fests OK', JSON.stringify(cnt).length); }
+// 바깥 축제 비: 평년 날씨 모형이 행사 시간에 비를 내면 인파, 정체 FEST_WET 몫(취소는 아님)
+{ const U = s => kv(s).filter(e => /^uni:/.test(e.id)), day = '2027-05-' + [...Array(20)].map((_, i) => String(10 + i)).find(d => U('2027-05-' + d + 'T12:00').length) + 'T12:00';
+  const dry = U(day); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 18, to: 22 }] } }; const wet = U(day);
+  globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 2, to: 6 }] } }; const morn = U(day); delete globalThis.__game;
+  assert.ok(dry.length && wet.every((e, i) => e.wet && e.crowd < dry[i].crowd && e.crowd > 1 && !e.ro), 'rain thins the crowd'); assert.ok(morn.every((e, i) => !e.wet && e.crowd === dry[i].crowd), 'rain before the fest: no change');
+  globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const jw = kv('2027-03-28T12:00').filter(e => /jinhae/.test(e.id)); delete globalThis.__game;
+  const jd = kv('2027-03-28T12:00').filter(e => /jinhae/.test(e.id)); assert.ok(jw.length && jw[0].crowd < jd[0].crowd && jw[0].wet); console.log('wet fests OK', dry[0].crowd, wet[0].crowd); }
+{ const F = s => kv(s).filter(e => e.k === 'foot'); let d0; for (let d = 1; d < 30 && !d0; d++) { const s = '2027-06-' + String(d).padStart(2, '0') + 'T12:00'; if (F(s).length) d0 = s; }
+  const dry = F(d0); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const wet = F(d0); delete globalThis.__game;
+  assert.ok(wet.every((e, i) => e.wet && !e.ro && e.crowd < dry[i].crowd && e.crowd > 1.8)); console.log('wet football OK', wet[0].crowd); }
+{ const S = () => kv('2027-04-05T12:00').filter(e => /^fest:(yeouido|seokchon)/.test(e.id)), dry = S(); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24 }] } }; const wet = S(); delete globalThis.__game;
+  assert.ok(dry.length && wet.every((e, i) => e.wet && e.crowd < dry[i].crowd)); console.log('wet seoul fests OK', dry.length); }
+// 잠실: 서울 고정 일정(events.json ballpark)과 전국 프로야구(korea.json ball)가 겹쳐 두 번 붐비지 않게
+{ const d = '2027-06-10T12:00'; assert.equal(kv(d).filter(e => /^fest:ballpark/.test(e.id)).length, 0); assert.ok(ev(d).some(e => /^fest:ballpark/.test(e.id)), 'Seoul only: the fixed schedule stays'); console.log('jamsil once OK'); }
+// 설, 추석 연휴 사흘 고속도로 통행료 면제 소식(2027 설날 2월 7일: 6~8일)
+{ const tf = s => ev(s).filter(e => e.k === 'toll').length; assert.deepEqual(['2027-02-05', '2027-02-06', '2027-02-07', '2027-02-08', '2027-02-09'].map(d => tf(d + 'T12:00')), [0, 1, 1, 1, 0]); console.log('toll-free OK'); }
+// 태풍 특보 날(평년 모형 ty >= TY_WARN): 바깥 축제, 대학 축제, 프로축구가 소식에서 빠짐
+{ const pick = s => kv(s).filter(e => /^(uni:|kl:|fest:(yeouido|seokchon|jinhae))/.test(e.id)).length, days = ['2027-04-05', '2027-03-28', '2027-05-15', '2027-05-16', '2027-05-22', '2027-06-05', '2027-06-06'].map(d => d + 'T12:00');
+  const dry = days.reduce((a, d) => a + pick(d), 0); globalThis.__game = { weather: { climWeek: () => [{ wet: true, from: 0, to: 24, ty: .5 }] } }; const ty = days.reduce((a, d) => a + pick(d), 0); delete globalThis.__game;
+  assert.ok(dry > 3 && ty === 0, `typhoon days: ${dry} -> ${ty}`); console.log('typhoon cancels OK', dry); }

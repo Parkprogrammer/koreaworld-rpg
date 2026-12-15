@@ -28,6 +28,11 @@ export const nightAnyTime = h => (Number.isFinite(h) ? win(hr(h), 23, 23.5, 1.5,
 export const stationTime = h => (Number.isFinite(h) ? Math.max(win(hr(h), 5, 5.5, 6.5, 7), win(hr(h), 23.5, 23.75, 0.5, 1)) : 0);
 // at the KTX stations only, the late KTX arrivals: 22:00 .. 22:30 .. 00:30 .. 01:00
 export const ktxLateTime = h => (Number.isFinite(h) ? win(hr(h), 22, 22.5, 0.5, 1) : 0);
+// 행사(news.js 소식의 crowd: 야구, 축구, 실내 경기, 축제 등) 가까이: 행사 인파 배율 v(도시 전체 배율 빼고)에서 (v - 1) / EVENT_SPAN을
+// 0..1 무게로, 택시 몫 EVENT_TAXI, 승강장 EVENT_RANK까지(경기 끝나고 택시 잡는 사람, 추정; 호출 자료 없음). 걷는 사람 무게 w에는 안 넣음
+// (보행 인파는 npc-places가 이미 소식 배율을 곱함)
+export const EVENT_TAXI = 0.6, EVENT_RANK = 0.5, EVENT_SPAN = 1.5;
+export const eventW = (x, z, N = globalThis.__game?.news) => { const v = N?.crowd?.(x, z, 1); return Number.isFinite(v) ? Math.min(1, Math.max(0, (v - 1) / EVENT_SPAN)) : 0; };
 // 1 within r, fading to 0 over fade more
 const near = (d, r, fade) => (d <= r ? 1 : Math.max(0, 1 - (d - r) / fade));
 
@@ -55,8 +60,9 @@ export function createTaxiDemand(toXZ, stations = []) {
     // the station weight: the first and last trains at any station, the late KTX arrivals at KTX stations
     const s = ts * s0.w >= tk * k.w ? { w: ts * s0.w, name: s0.name } : { w: tk * k.w, name: k.name };
     const nt = NIGHT_ANY_TAXI * tn * d.w, st = STATION_TAXI * s.w;
+    const ew = eventW(x, z), et = EVENT_TAXI * ew;
     // w: the demand weight (0..1, time x place) for the late walking crowd (public/npc/regional-crowd.js LATE_PED)
-    return { taxi: Math.max(nt, st), rank: Math.max(NIGHT_ANY_RANK * tn * d.w, STATION_RANK * s.w), w: Math.max(tn * d.w, s.w), why: st > nt ? (st ? 'station ' + s.name : null) : (nt ? 'night ' + d.name : null) };
+    return { taxi: Math.max(nt, st, et), rank: Math.max(NIGHT_ANY_RANK * tn * d.w, STATION_RANK * s.w, EVENT_RANK * ew), w: Math.max(tn * d.w, s.w), why: et > Math.max(nt, st) ? 'event' : st > nt ? (st ? 'station ' + s.name : null) : (nt ? 'night ' + d.name : null) };
   }
   // in a page: the station files next to the props (fetched once; until then only the downtowns count)
   let loading = null;

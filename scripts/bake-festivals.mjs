@@ -13,6 +13,10 @@ const GENERIC = {
   'jeonju-film': '전주 영화 축제', 'pohang-light': '포항 불빛 축제', 'gangneung-dano': '강릉 단오 축제', 'daegu-chimaek': '대구 여름 먹거리 축제',
   'boryeong-mud': '보령 갯벌 진흙 축제', 'daejeon-0si': '대전 여름 밤 거리 축제', 'andong-mask': '안동 탈춤 축제', 'jinju-lantern': '진주 유등 축제',
   'busan-film': '부산 영화 축제', 'suwon-hwaseong': '수원 성곽 문화 축제', 'busan-fireworks': '부산 바다 불꽃 축제',
+  'sunrise-gyeongpo': '강릉 경포 해맞이 축제', 'sunrise-jeongdongjin': '강릉 정동진 해맞이 축제', 'sunrise-homigot': '포항 호미곶 해맞이 축제',
+  'sunrise-ganjeolgot': '울산 간절곶 해맞이 축제', 'sunrise-haeundae': '부산 해운대 해맞이 축제', 'sunrise-seongsan': '제주 성산 해맞이 축제',
+  'sunrise-achasan': '서울 아차산 해맞이 축제', 'bell-busan': '부산 제야 타종 축제', 'bell-daegu': '대구 제야 타종 축제', 'bell-gwangju': '광주 제야 타종 축제',
+  'gyeongju-blossom': '경주 보문호 벚꽃 축제', 'hadong-blossom': '하동 화개 벚꽃 축제',
 };
 if (!Array.isArray(KR.fest) || !KR.fest.length) throw Error('korea.json fest missing');
 const fests = KR.fest.map(f => {

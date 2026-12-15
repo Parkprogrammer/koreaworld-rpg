@@ -17,6 +17,10 @@ const { min: Mn, max: Mx, abs: Ma, hypot: Mh, sin: Ms, cos: Mc, atan2: Mat, PI }
 const SPD = [0, 1.0, 1.7], RATE = [.45, 1 / 1.4, 1 / 1.6], HAN_FLOW = .3, CLIMB = 1.7;
 // 발 기준 몸이 물에 잠기는 깊이: 입영(목까지), 평영(어깨가 수면), 자유형(등이 수면). avatar-motion의 몸 기울기와 짝
 export const SINK = [1.42, .55, .2];
+// 해수욕장 안전요원(해수욕장의 이용 및 관리에 관한 법률, 개장 기간과 이용 시간은 시군 고시): 대개 7월 1일~8월 31일, 9~18시(어림, 해운대는 6월부터).
+//   그 밖의 때 바다에 들어가면 한 번 알림. 실황 파고 3 m 넘으면(풍랑주의보 기준) 입수 통제 알림. 바다만(classifyWaterBody가 river가 아닌 곳)
+export const BEACH_SEASON = { m: [7, 8], h: [9, 18] };
+export function beachGuard(month, h) { return month >= BEACH_SEASON.m[0] && month <= BEACH_SEASON.m[1] && h >= BEACH_SEASON.h[0] && h < BEACH_SEASON.h[1]; }
 
 // 한국 해역,하천 분류 (모형 추정용): 제주, 남해, 동해, 서해, 내륙 하천
 export function classifyWaterBody({ lat = 37.56, lon = 126.98, isHanRiver = false, kind = '' } = {}) {
@@ -74,7 +78,7 @@ export function swimTempAdvisory(tempC) {
 export function createSwim({ G, toast, THREE }) {
   const st = G.st, P = st.pos, ray = new THREE.Raycaster(), _o = new THREE.Vector3(), _d = new THREE.Vector3(0, -1, 0);
   ray.far = 400;
-  let meshes = [], person = null, lastS = 0, meshT = 0, qT = 0, qx = 1e9, qz = 1e9, q = null, on = false, vy = 0, spd = 0, ph = 0, k = 0, climb = null, told = false, disposed = false;
+  let meshes = [], person = null, lastS = 0, meshT = 0, qT = 0, qx = 1e9, qz = 1e9, q = null, on = false, vy = 0, spd = 0, ph = 0, k = 0, climb = null, told = false, seaTold = false, disposed = false;
   const coverAt = (x, z) => G.coverAt?.(x, z), hAt = (x, z) => G.heightAt?.(x, z) ?? 0;
   const surfaceAt = (x, z, top, lim) => (typeof G.surfaceAt === 'function' ? G.surfaceAt(x, z, top, lim) : hAt(x, z));
 
@@ -166,6 +170,9 @@ export function createSwim({ G, toast, THREE }) {
       if (!w || P.y > w.S + .35) return false;
       on = true; vy = Mx(-12, Mn(0, st.vy || 0)); spd = Mn(1.2, Mh(G.velVec?.x || 0, G.velVec?.z || 0) * .3); ph = 0;
       if (!told) { told = true; toast?.('수영: 이동하면 평영, 달리기는 자유형. 물가로 가면 올라옵니다'); }
+      if (!w.han && !seaTold) { const O = G.origin || G.manifest?.origin, la = O ? O.lat - P.z / O.kz : 37.5665, lo = O ? O.lon + P.x / O.kx : 126.978; /* 바다 안전 알림(세션에 한 번) */
+        if (classifyWaterBody({ lat: la, lon: lo }) !== 'river') { const W = G.weather ?? globalThis.__game?.weather, k9 = new Date(Date.now() + 9 * 36e5), gh = globalThis.__game?.clockH?.(), hh = gh >= 0 ? gh : k9.getUTCHours() + k9.getUTCMinutes() / 60;
+          if (W?.liveData?.live && W.liveData.waveM > 3 || W?.climOn && W.liveData?.windSpeedMs >= 14) { seaTold = true; /* 실황 파고 3 m(풍랑주의보) 또는 평년 날씨의 태풍 바람(강풍주의보 육상 14 m/s, 파고 값 없음) */ toast?.('파도가 높아 바다 입수가 통제되는 날이에요. 물가로 나오세요'); } else if (!beachGuard(k9.getUTCMonth() + 1, hh)) { seaTold = true; toast?.('지금은 해수욕장 안전요원이 없는 때예요(보통 7~8월 9~18시). 조심하세요'); } } }
     }
     // 물이 끝났다(물살에 밀려 얕은 곳, 섬): 그 자리에서 일어선다
     if (!w) { const gy = surfaceAt(P.x, P.z, lastS + CLIMB, CLIMB); climb = { t: 0, x0: P.x, z0: P.z, y0: P.y, x1: P.x, z1: P.z, y1: Mx(P.y, gy) }; return true; }

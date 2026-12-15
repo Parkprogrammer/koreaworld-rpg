@@ -516,6 +516,8 @@ for (const b of HAN) {
     const endGap = deckYAt(d0, sEnd) - H(ex, ez);
     const footGap = deckYAt(d0, sEnd + dir * 8) - H(fx, fz);
     if ((b.bi === 18 || b.bi === 9) && dir === -1) await checkElevatedJoin(b, d0);
+    // 동호대교는 양끝 모두 강변 도로 위 고가로 이어진다(d3a8492c1, 높이는 tests/han-bridges.mjs)
+    else if (b.name === '동호대교') assert.ok(endGap > 8 && footGap > 7, '동호대교 고가 이음 ' + [dir, endGap, footGap]);
     else if (endGap > 0.35 || footGap > 0.8) hanBadEnds++;
     if (!isRail(b.bi) && b.bi >= 2 && b.bi <= 24) hanMaxEndDive = Math.max(hanMaxEndDive, -endGap);
   }

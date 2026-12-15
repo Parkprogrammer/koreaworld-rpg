@@ -136,7 +136,7 @@ const STEP = 5, GAUGE = .7175, CL = 1.3;
 //   deck and generic crossing posts at both ends (striped post, crossbuck, twin lamps, raised boom). Sizes estimated, no marks.
 export const KR_LIFT = .25, SLEEPER_P = .6, SLEEPER_R = 300, SLEEPER_R_LOW = 150, SLEEPER_MAX = 16000;
 const C_PLAT = [.66, .65, .62], C_YEL = [.86, .70, .12], C_ROOF = [.42, .45, .48], C_COL = [.30, .33, .36], C_BAL = [.18, .17, .155], C_RAIL = [.30, .22, .17], C_RAILT = [.72, .71, .70], C_CON = [.60, .60, .58], C_CON2 = [.50, .50, .49], C_GLS = [.16, .21, .25];
-const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_BOOM = [.82, .1, .08], C_LAMP = [.35, .04, .03], C_SL = [.56, .55, .53];
+const C_DECK = [.16, .16, .17], C_POST = [.92, .92, .9], C_STRIPE = [.08, .08, .09], C_LAMP = [.35, .04, .03], C_SL = [.56, .55, .53];
 
 // 서울역 본관의 원거리 전환 반경 2.3 km에 갱신 간격 여유를 더한다.
 // 선상역사 외곽과 높이는 타일 원본, 채광창과 창틀 분할은 추정. 선로와 같은 한 메시.
@@ -276,7 +276,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
   function* buildGen(px, pz) {
     // 첫 조각을 만들기 전 도착한 타일은 아래 tracksOf에 이미 반영된다.
     dirty = 0;
-    const newProbes = [], newTrk = [], newPlat = []; kG.clear();
+    const newProbes = [], newTrk = [], newPlat = [], newCross = []; kG.clear();
     const nTG = new Map(), nPier = [], nSG = new Map(), nSlab = [];
     const P = [], N = [], C = [], A = [], I = [], W = [];
     // [BLDG-A] V72 sleeper instances [x, y, z, yaw] (regional, near the player)
@@ -308,8 +308,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       }
       // twin lamps 0.25 m either side at 2.2 m, facing along the track
       for (const t of [-1, 1]) boxAt(x + uz * .25 * t + ux * .1, z - ux * .25 * t + uz * .1, y + 2.05, y + 2.35, .11, .06, ux, uz, C_LAMP);
-      // raised boom on the road side of the post: red and white, 4 m up
-      for (let k = 0; k < 8; k++) boxAt(x - ux * .18, z - uz * .18, y + 1.1 + k * .5, y + 1.6 + k * .5, .04, .04, ux, uz, k & 1 ? C_POST : C_BOOM);
+      // the boom (red and white, turning down across the road when a train comes) and the flashing lamps: level-crossings.js via trains.js
     };
     const TK = tracksOf(px, pz), BR = bridgeStationGaps(TK); nBridged = BR.length; bridgedPts = BR.map(b => b[1]);
     for (const [cls, p] of TK.concat(BR)) {
@@ -420,10 +419,20 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
       }
       // [BLDG-A] V72 regional level crossing posts: where the track enters or leaves a road run (state 2), 2 m back along the track
       //   from the run end and 3.2 m to each side: a white post with black bands, a crossbuck, twin lamps, a raised red and white boom
-      if (p.kr && near) for (let i = 0; i + 1 < S.length; i++) {
+      //   [BLDG-A] each whole road run (both ends in this piece) also goes to newCross for level-crossings.js: road points every 2.5 m
+      //   along the track and the posts with their boom length (half the run plus 1.5 m, 3 to 7 m)
+      if (p.kr && near) for (let i = 0, cr = null; i + 1 < S.length; i++) {
         const r0 = S[i][3] == 2, r1 = S[i + 1][3] == 2; if (r0 === r1) continue;
         const [e, o] = r1 ? [S[i + 1], S[i]] : [S[i], S[i + 1]], L = Math.hypot(e[0] - o[0], e[1] - o[1]) || 1, ux = (o[0] - e[0]) / L, uz = (o[1] - e[1]) / L;
-        for (const sd of [-1, 1]) crossingPost(e[0] + ux * 2 + uz * 3.2 * sd, e[1] + uz * 2 - ux * 3.2 * sd, gnd(e[0], e[1], e[2]), ux, uz);
+        const y = gnd(e[0], e[1], e[2]), posts = [];
+        for (const sd of [-1, 1]) { const x = e[0] + ux * 2 + uz * 3.2 * sd, z = e[1] + uz * 2 - ux * 3.2 * sd; crossingPost(x, z, y, ux, uz); posts.push([x, y, z, ux, uz]); }
+        if (r1) cr = { e, posts };
+        else if (cr) {
+          const a0 = cr.e, run = Math.hypot(e[0] - a0[0], e[1] - a0[1]), n = Math.max(1, Math.ceil(run / 2.5)), len = Math.max(3, Math.min(7, run / 2 + 1.5)), pts = [];
+          for (let k = 0; k <= n; k++) { const f = k / n, x = a0[0] + (e[0] - a0[0]) * f, z = a0[1] + (e[1] - a0[1]) * f; pts.push([x, gnd(x, z, y), z]); }
+          newCross.push({ p: pts, posts: cr.posts.concat(posts).map(q => [...q, len]), x: (a0[0] + e[0]) / 2, z: (a0[1] + e[1]) / 2 });
+          cr = null;
+        }
       }
     }
     // 승강장: 윗면(콘크리트), 선로 쪽 변 안쪽 0.6 m 노란 안전선, 옆벽(땅 0.3 m 아래까지, 고가는 3.4 m 아래까지), OSM 지붕 있으면 지붕과 기둥
@@ -512,7 +521,7 @@ float rw=max(fwidth(vR.y),.035),rl=clamp((.07-abs(abs(vR.y)-${GAUGE})+rw)/(2.*rw
     yield;
     clear(); probes = newProbes; tG = nTG; pierL = nPier; sG = nSG; slabL = nSlab; gridVer++;
     if (newTrk.length && !trP) trP = import('./trains.js').then(m => { if (D) TR = m.createTrains({ THREE, scene }); }, () => {});
-    trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); });
+    trP?.then(() => { TR?.setPlayer(px, pz); TR?.setTracks(newTrk, newPlat); TR?.setCrossings?.(newCross); });
     if (I.length) {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.BufferAttribute(fP, 3)); g.setAttribute('normal', new THREE.BufferAttribute(fN, 3));

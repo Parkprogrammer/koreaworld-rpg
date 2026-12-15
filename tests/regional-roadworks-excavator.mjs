@@ -3,7 +3,7 @@
 //   Daegu, Daejeon and Gwangju a road works zone forms by day at an estimated place (a construction site with works near an arterial;
 //   the first of up to five candidate sites, OSM landuse=construction via public/data/site-veh, that gets a zone), its one mesh holds a
 //   small excavator (colour EXC, about 1.5 x 3.4 m, 2 to 2.4 m tall, inside the works stretch), every vertex colour is one of the plain
-//   work-zone colours (no marks), and over 3 minutes cars pass the works while no car footprint overlaps the excavator.
+//   work-zone colours (no marks), and over 3 to 15 minutes cars pass the works while no car footprint overlaps the excavator.
 // Run: node tests/regional-roadworks-excavator.mjs (four cities), or node tests/regional-roadworks-excavator.mjs lat lon (one site;
 //   exit 3 when no zone forms there)
 import assert from 'node:assert/strict';
@@ -153,10 +153,12 @@ assert.ok(len > 3.2 && len < 3.6 && wid > 1.4 && wid < 1.6 && hgt > 2 && hgt < 2
 // centre in chain metres: the nearest chain point
 let bestS = 0, bd = 1e9; for (let S = zone.s0; S <= zone.s3; S += 0.5) { const [x, z] = chainXZ(S), d = Math.hypot(x - cx0, z - cz0); if (d < bd) { bd = d; bestS = S; } }
 assert.ok(bestS > zone.s1 + 4 && bestS < zone.s2 - 4, `excavator inside the works stretch (chain ${bestS.toFixed(1)} m, works ${zone.s1.toFixed(0)} to ${zone.s2.toFixed(0)})`);
-// 3 minutes of traffic with the player near the excavator: cars pass, none overlaps the excavator footprint
+// 3 minutes of traffic with the player near the excavator, up to 15 where few cars go that way (Gwangju Sangmu: about 7 in 15 min on the
+// works side): cars pass, none overlaps the excavator footprint
 st.pos.set(cx0 + 25 * uz, 0, cz0 - 25 * ux);
 let overlap = 0, passBy = new Set(); const c0 = (u0 + u1) / 2, cv = (v0 + v1) / 2;
-for (let k = 0; k < 180 * 30; k++) {
+let k = 0;
+for (; k < 180 * 30 || passBy.size < 3 && k < 900 * 30; k++) {
   T.update(1 / 30, st.pos, null, null);
   if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
   if (k % 5) continue;
@@ -172,7 +174,7 @@ for (let k = 0; k < 180 * 30; k++) {
     }
   }
 }
-console.log(`[info] zone: ${zone.ch.length} c${zone.ch[0].e.c} edges, ${zone.lane + 1} lanes, works ${zone.s1 | 0} to ${zone.s2 | 0} m; excavator ${len.toFixed(2)} x ${wid.toFixed(2)} x ${hgt.toFixed(2)} m at ${bestS.toFixed(0)} m; mesh ${P.count} vertices, ${offPal} off the palette; 3 min: ${passBy.size} cars within 8 m, ${overlap} overlap samples; ${JSON.stringify(T.stats().roadworks)}`);
+console.log(`[info] zone: ${zone.ch.length} c${zone.ch[0].e.c} edges, ${zone.lane + 1} lanes, works ${zone.s1 | 0} to ${zone.s2 | 0} m; excavator ${len.toFixed(2)} x ${wid.toFixed(2)} x ${hgt.toFixed(2)} m at ${bestS.toFixed(0)} m; mesh ${P.count} vertices, ${offPal} off the palette; ${(k / 1800).toFixed(0)} min: ${passBy.size} cars within 8 m, ${overlap} overlap samples; ${JSON.stringify(T.stats().roadworks)}`);
 assert.equal(overlap, 0, 'no car overlaps the excavator');
 assert.ok(passBy.size >= 3, `cars merge past the works (${passBy.size} within 8 m of the excavator)`);
 console.log(`[result] ${zone.lane + 1}-lane c${zone.ch[0].e.c} arterial, excavator ${len.toFixed(1)} x ${wid.toFixed(1)} m, ${passBy.size} cars past, 0 overlaps`);

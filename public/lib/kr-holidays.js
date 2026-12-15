@@ -108,6 +108,12 @@ export function lunarPhase(t = Date.now()) {
   const n = holidayOf(t)?.name || '';
   return /^(설날|추석)$/.test(n) ? 2 : /설날|추석/.test(n) ? 1 : 0;
 }
+// 설날, 추석 당일과 다음날 밤: 서울 도시철도 막차 연장(city-interact J.subwayLunar), 수도권 광역전철 심야 연장(props-ext/trains.js). 날짜는 KST 6시에 바뀌게(UTC+3시 날짜, subwayNye와 같은 셈), 요일을 고정한 점검은 false
+export function lunarLate(t = Date.now()) {
+  if (Number.isInteger(globalThis.__game?.weekday)) return false;
+  const d = new Date(t + 3 * 36e5), L = LUNAR[d.getUTCFullYear()], md = v => String(v.getUTCMonth() + 1).padStart(2, '0') + String(v.getUTCDate()).padStart(2, '0'), k = md(d), k1 = md(new Date(t + 3 * 36e5 - 864e5));
+  return !!L && [L[0], L[1]].some(x => x === k || x === k1);
+}
 // 설날, 추석 당일 앞 1~3일인가: 장보기 철 (요일을 고정한 점검에서는 false)
 export function lunarEve(t = Date.now(), g = globalThis.__game?.weekday) {
   if (Number.isInteger(g)) return false;
