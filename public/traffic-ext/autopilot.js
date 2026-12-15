@@ -605,7 +605,7 @@ export function createAutopilot(X) {
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
     if (AP.lane > nL - 1) AP.lane = nL - 1;
-    if (want !== AP.lane && rem > 18 && (AP.k === 0 || AP.s > OFF(AP.k) + cornerR(AP.k - 1) + 2)) {
+    if (want !== AP.lane && (rem > 18 || spd < 3 && rem > 7) && (AP.k === 0 || AP.s > OFF(AP.k) + cornerR(AP.k - 1) + 2)) {
       const step = AP.lane + (want > AP.lane ? 1 : -1), tOff = LO(e, step, wid(), AP.s) - AP.lat;
       if (mobil(tOff, c.pos.x, c.pos.z, fx, fz, spd, sp, lim(e), true)) AP.lane = step;
     }
@@ -666,6 +666,9 @@ export function createAutopilot(X) {
     const stops = [];
     if (AP.dest) { let d = -AP.s; for (let i = AP.k; i < AP.path.length - 1; i++) d += AP.path[i].L - (i > AP.k ? OFF(i) : 0); d += AP.goalS - (AP.path.length - 1 > AP.k ? OFF(AP.path.length - 1) : 0) - hl; stops.push([d, 0, 0.3]); AP.goalD = d; }
     else if (endAt < Infinity) stops.push([endAt - hl - 2, 0, 0.5]);
+    // 꺾을 차로에 아직 못 들어갔으면(그 차로가 막혀) 모퉁이 5 m 앞에서 기다렸다가 틈이 나면 옮긴다: 안쪽 차로에서 바깥 차로를
+    //   가로질러 꺾지 않음(도로교통법 25조, 우회전은 가장자리 차로에서). 서 있는 동안은 모퉁이 가까이서도 차로를 옮길 수 있다(아래 rem 조건)
+    { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); if (tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl)) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
     // 신호: 정지선(교차로 끝 노드에서 가장 넓은 팔 반폭 + 7 m 앞), 중간 횡단보도 신호
     let rr = -AP.s - hl, firstStop = Infinity;
     for (let i = AP.k, ed = E(i); ed && rr < 140; ed = E(++i)) {
