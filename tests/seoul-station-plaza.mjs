@@ -37,6 +37,15 @@ function checkLandmark({ id, name, enName, h, ptsLen, maxTris, maxBytes, minTopM
   assert.ok(triangles <= maxTris && glb.length <= maxBytes, `${id}: budget exceeded (${triangles} tris, ${glb.length} bytes)`);
   assert.equal(model.materials.filter(m => m.emissiveFactor?.some(v => v > 0)).length, 1, `${id}: expected 1 emissive material`);
 
+  if (id === 'seoul-square') {
+    const art = model.materials.find(m => m.emissiveTexture);
+    assert.ok(art && art.pbrMetallicRoughness.baseColorTexture.index !== art.emissiveTexture.index,
+      'daylight window detail and the night artwork must remain separate');
+    const signs = JSON.parse(bytes('data/tower-names.json'));
+    assert.ok(!signs.some(([x,z,,,,,,label]) => label === name && Math.hypot(x-cx,z-cz) < 45),
+      'the generic rooftop sign would overlap the custom facade');
+  }
+
   for (const node of model.nodes) {
     const a = model.accessors[model.meshes[node.mesh].primitives[0].attributes.POSITION];
     const yAt = y => (node.translation?.[1] || 0) + (node.scale?.[1] || 1) * y / (a.normalized ? 32767 : 1);
