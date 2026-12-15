@@ -1728,7 +1728,7 @@ export function createNpcManager(
     const t = globalThis.__game?.traffic;
     return t?.cityBuses ?? t?.agents ?? [];
   };
-  // Rejoin a loaded sidewalk once at the end of the short alighting
+  // Rejoin a loaded sidewalk at the kerb or the end of the alighting
   // path. Keep the actor where they are, never warp to a sampled point.
   function joinWalk(a, goal) {
     const net = sidewalks.at(floor(a.x / CS), floor(a.z / CS));
@@ -1739,8 +1739,9 @@ export function createNpcManager(
     while (i + 2 < ch.u.length && ch.u[i + 1] < f * ch.l) i++;
     const j = 2 * i, dx = p[j+2] - p[j], dz = p[j+3] - p[j+1];
     const d = (goal.x - a.x) * dx + (goal.z - a.z) * dz < 0 ? -1 : 1;
-    const vi = d > 0 ? i + 1 : i;
-    if (!swOk((a.x + p[2*vi]) / 2, (a.z + p[2*vi+1]) / 2)) return false;
+    const vi = d > 0 ? i + 1 : i, x = p[2*vi], z = p[2*vi+1];
+    if ((goal.x - a.x) * (x - a.x) + (goal.z - a.z) * (z - a.z) < 0) return false;
+    if (!swOk((a.x + x) / 2, (a.z + z) / 2)) return false;
     Object.assign(a, { ch, pCh:null, pts:p, d, vi, _tv:-1, _g:[goal.x, goal.z], zone:ch.zn });
     return true;
   }

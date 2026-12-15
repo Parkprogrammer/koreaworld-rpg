@@ -897,13 +897,27 @@ export function createBusRiders(opt = {}) {
     hw.frame(now, ctx, pool, walkers);
     for (let i = walkers.length - 1; i >= 0; i--) {
       const w = walkers[i], a = w.a;
-      if (!w.onward && now - w.t <= 40 && Math.hypot(a.x - w.end[0], a.z - w.end[1]) >= .8) continue;
-      // A planned trip must not end with a visible pop at 25 m. Try
-      // once to join a nearby sidewalk, otherwise wait in place until
-      // off camera. The original boarding tile may no longer be loaded.
+      if (now - w.t <= 40) {
+        if (w.linked) continue;
+        if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) >= .8) {
+          // Step clear of the bus first. Take the sidewalk while it
+          // is still beside the stop, before a bend or driveway. Give
+          // a specialised walk home precedence over this local join.
+          if (w.goal && !w.tried && a.vi === 2) {
+            w.tried = true;
+            if (!hw.Q.some(q => q.a === a)) w.linked = api.env.joinWalk?.(a,w.goal);
+          }
+          continue;
+        }
+      }
+      // If there was no connection at the kerb, try once at the end
+      // of the short walk. Never hide a planned arrival on camera.
       if (w.goal && !ctx.unseen(a.x, a.z)) {
-        if (!w.onward) w.onward = api.env.joinWalk?.(a,w.goal) ? 1 : 2;
-        if (w.onward === 2) a.wt = Math.max(a.wt || 0, 1);
+        if (!w.linked && !w.waiting) {
+          w.linked = api.env.joinWalk?.(a,w.goal);
+          w.waiting = !w.linked;
+        }
+        if (w.waiting) a.wt = Math.max(a.wt || 0, 1);
         continue;
       }
       a.ab = 1; a._rd = 3; walkers.splice(i, 1); pool.push({ a, t: now });

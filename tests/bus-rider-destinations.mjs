@@ -174,4 +174,30 @@ for (const connected of [true,false]) {
   assert.equal(flow.walking,0);
   assert.equal(a.ab,1);
 }
+// A short stretch of pavement at the stop may be the only connection.
+// Try when the rider reaches it, never on the step down or each frame.
+for (const atKerb of [true,false]) {
+  const {bus,flow,ctx,person,stop,frame,close} = fixture(true);
+  const a = person('kerb',195);
+  flow.board(bus,a,0);
+  ctx.unseen = () => false;
+  const calls = [];
+  flow.env.joinWalk = actor => {
+    calls.push(actor.z);
+    return atKerb || calls.length > 1;
+  };
+  stop(10,150); frame(11.1); close(12);
+  assert.equal(calls.length,0);
+  a.x = a.pts[2]; a.z = a.pts[3]; a.vi = 2;
+  for (let i=0;i<30;i++) frame(13+i/30);
+  assert.deepEqual(calls,[a.pts[3]]);
+  a.x = a.pts[4]; a.z = a.pts[5];
+  frame(29); frame(63);
+  assert.equal(calls.length,atKerb ? 1 : 2);
+  assert.equal(a.ab,0);
+  assert.equal(a.wt,0);
+  ctx.unseen = () => true;
+  frame(64);
+  assert.equal(flow.walking,0);
+}
 console.log('[PASS] destinations, return commute, door timing and onward directions');
