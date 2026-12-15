@@ -28,7 +28,7 @@
 //   Sundays and public holidays (lib/shop-hours.js dayType 'rest', holidays from lib/kr-holidays.js): no construction trucks (building
 //     sites rest) and no evening parcel rounds (Korean parcel carriers deliver Monday to Saturday); meal delivery bikes still run.
 import { dayType } from '../lib/shop-hours.js';
-import { sonEomneun, lunarPhase } from '../lib/kr-holidays.js';
+import { LUNAR, sonEomneun, lunarPhase } from '../lib/kr-holidays.js';
 import { popKAt, POPK_FULL } from './regional.js';
 const DOWN_FOOD = 140, HOME_FULL = 6000, HOME_SHARE = 0.8;
 // Sunday or a public holiday, read at most every 5 s (on() is asked per agent), again at once when a check sets __game.weekday
@@ -63,6 +63,15 @@ export const heatStop = (h, t = feels()) => t >= HEAT_STOP.all || t >= HEAT_STOP
 //   요일을 정해 둔 점검(__game.weekday)에서는 아님
 export const PARCEL_OFF = ['0814'];
 export const parcelOff = (t = Date.now()) => restDay() || (!Number.isInteger(globalThis.__game?.weekday) && PARCEL_OFF.includes(new Date(t + 9 * 36e5).toISOString().slice(5, 10).replace('-', '')));
+// 명절 택배 특별관리기간(국토교통부, 설, 추석 앞뒤 4주: 2025 설 1/13~2/7 평시보다 약 9 %, 2026 추석 9/7~10/2 하루 1,930만 상자로 7월 평균 1,840만보다 4.9 %):
+//   명절 당일 PARCEL_PEAK.from일 앞부터 to일 뒤까지 저녁 택배 차 몫을 k배(두 해 값 사이, 추정). 요일을 정해 둔 점검에서는 아님
+export const PARCEL_PEAK = { from: 18, to: 7, k: 1.07 };
+export function parcelPeak(t = Date.now()) {
+  if (Number.isInteger(globalThis.__game?.weekday)) return 1;
+  const k = new Date(t + 9 * 36e5), y = k.getUTCFullYear(), d0 = Date.UTC(y, k.getUTCMonth(), k.getUTCDate());
+  for (const yy of [y - 1, y, y + 1]) for (const md of (LUNAR[yy] || []).slice(0, 2)) { const dd = (d0 - Date.UTC(yy, +md.slice(0, 2) - 1, +md.slice(2))) / 864e5; if (dd >= -PARCEL_PEAK.from && dd <= PARCEL_PEAK.to) return PARCEL_PEAK.k; }
+  return 1;
+}
 // 이삿날 몫(0..1): 이사는 손 없는 날(음력 9, 10, 19, 20, 29, 30일, kr-holidays sonEomneun)과 토요일, 전세 계약이 끝나는 달 끝(마지막
 //   사흘)에 몰리고 일요일은 덜하다(이사 업체 예약, 요금 할증 관행; 비율은 추정). 요일을 정해 둔 점검(__game.weekday)에서는 그 요일만 본다
 export const MOVE_DAY = { son: 1, sat: .5, sun: .3, end: .5 };
@@ -127,7 +136,7 @@ export function createFreight({ assetUrl, origin: O, region }) {
   // box vans and 1 t trucks: share multiplier by evening near homes (1 elsewhere)
   // moving trucks (용달, 1 t): by day (9 to 16 h, ramps of an hour) near homes, in moveDay's share (estimated)
   const moveAt = h => Number.isFinite(h) ? moveDay() * Math.max(0, Math.min(1, h - 8, 17 - h)) * Math.min(1, (stats.homeHh || 0) / HOME_FULL) : 0;
-  const vanW = (kind, h) => (kind === 'kcar_box' || kind === 'truck') ? 1 + 1.5 * (parcelOff() ? 0 : homeAt(h)) + (kind === 'truck' ? moveAt(h) : 0) : 1;
+  const vanW = (kind, h) => (kind === 'kcar_box' || kind === 'truck') ? 1 + 1.5 * (parcelOff() ? 0 : homeAt(h) * parcelPeak()) + (kind === 'truck' ? moveAt(h) : 0) : 1;
   // [BLDG-A] V51 container truck trips: terminals [x, z] and exit ICs [x, z] (public/data/port-freight.json), loaded once
   let TERM = [], ICS = [], pfP = null;
   const loadPort = () => pfP ??= fetch(assetUrl('data/port-freight.json')).then(r => (r.ok ? r.json() : null)).then(j => {
