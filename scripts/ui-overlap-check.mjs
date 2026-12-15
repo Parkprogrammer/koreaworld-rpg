@@ -432,7 +432,8 @@ async function runPoss(pw, vp) {
     // 고른 시민이 있으면 임의의 다른 시민으로 대체해 성공 처리하지 않는다.
     const ok = await p.waitForFunction(id => {
       const n = window.__game?.npc?.life?.n;
-      return id ? n?.uuid === id : n || document.getElementById('npc-life-btn');
+      const btn = document.getElementById('npc-life-btn');
+      return (id ? n?.uuid === id : !!n) && !!btn?.onclick && !!btn.textContent;
     }, selected, { timeout: 30000, polling: 250 }).then(() => true, () => false);
     if (!ok) {
       const state = await p.evaluate(() => ({
