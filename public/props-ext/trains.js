@@ -286,7 +286,7 @@ export function createTrains({ THREE, scene }) {
     setTracks(segs, plats) { runs = findStops(buildRuns(segs), plats); stats.stops = runs.reduce((n, r) => n + r.stops.length, 0); stats.runs = runs.length; stats.hsRuns = runs.filter(r => r.hs).length; stats.ktxRuns = runs.filter(r => r.ktx).length; kick(); },
     setPlayer(x, z) { px = x; pz = z; kick(); },
     // railways.js가 찾은 건널목(level-crossings.js set), 교통이 서야 할 찻길 위 점(경보 중)
-    setCrossings(cs) { CX.set(cs || []); kick(); }, shut: () => CX.shut(), crossings: CX,
+    setCrossings(cs) { CX.set(cs || []); kick(); }, shut: () => CX.shut(), open: () => CX.open(), crossings: CX,
     // 열차와 시계를 처음으로(시험: 실제 시간으로 돈 rAF 몫을 지움)
     reset() { trains = []; arrivals = []; stats.arrivals = 0; now = 0; nSp = 0; nextT = 0; last = 0; mesh.count = 0; },
     dispose() { dead = true; if (raf) cancelAnimationFrame(raf); CX.dispose(); mesh.removeFromParent(); geo.dispose(); mat.dispose(); },

@@ -4,7 +4,7 @@
 //  2. 구미 건널목(36.14258,128.29404, 실제 rw_ 타일): 그 run을 달리는 가짜 열차로 경보 켜짐, 차단기 수평(찻길 쪽 -u), 경보등 깜빡, shut() 점;
 //     지나간 뒤 BOOM_T초에 다시 수직, shut() 비움
 //  3. 교통(천안 지방 도로망): 길을 가로지르는 shut() 점이 있는 40초 동안 그 선을 넘는 차 0, 앞에 선 차 있음, 경적 없음, 치움(recycle) 없음;
-//     열리면 다시 지나감
+//     열리면 다시 지나가되 모든 차가 그 앞에서 한 번 섬(24조 1항 일시정지)
 // Run: node tests/level-crossings.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -109,28 +109,30 @@ const ax = E.pts[2 * j], az = E.pts[2 * j + 1], bx = E.pts[2 * j + 2], bz = E.pt
 const mx = ax + (bx - ax) * f, mz = az + (bz - az) * f, ex = (bx - ax) / Math.hypot(bx - ax, bz - az), ez = (bz - az) / Math.hypot(bx - ax, bz - az);
 const half = E.w / 2 + 2, line = []; for (let o = -half; o <= half + 1e-6; o += 2.5) line.push([mx - ez * o, 0, mz + ex * o]);
 let open = false, honks = 0;
-scene.userData.trainsApi = () => ({ shut: () => (open ? [] : line) });
+scene.userData.trainsApi = () => ({ shut: () => (open ? [] : line), open: () => (open ? line : []) });
 const side = a => (a.motion[4] - mx) * ex + (a.motion[6] - mz) * ez, lat = a => Math.abs((a.motion[4] - mx) * -ez + (a.motion[6] - mz) * ex);
 const watch = () => { const S = new Map(); for (const a of T.agents) if (a.active) S.set(a, side(a)); return S; };
 const run = secs => {
-  let crossed = 0, waiting = 0, recycled = 0, prev = watch();
+  let crossed = 0, waiting = 0, recycled = 0, noStop = 0, prev = watch(); const minV = new Map();
   for (let k = 0; k < 30 * secs; k++) {
     T.update(1 / 30, st.pos, null, null);
     for (const a of T.agents) {
       if (!a.active) continue; const p = prev.get(a), s = side(a);
-      if (p !== undefined && Math.sign(p) !== Math.sign(s) && Math.abs(p) < 6 && Math.abs(s) < 6 && lat(a) < half) crossed++;
+      if (Math.abs(s) < 12 && lat(a) < half) minV.set(a, Math.min(minV.get(a) ?? 99, a.motion[1])); else if (Math.abs(s) > 20) minV.delete(a);
+      if (p !== undefined && Math.sign(p) !== Math.sign(s) && Math.abs(p) < 6 && Math.abs(s) < 6 && lat(a) < half) { crossed++; if (!(minV.get(a) < .3) && !a.sr) noStop++; }
       if (Math.abs(s) < 14 && lat(a) < half && a.motion[1] < .3 && a._wr?.rl) { waiting++; if (a.blockRecycle) recycled++; }
       prev.set(a, s);
     }
   }
-  return { crossed, waiting, recycled };
+  return { crossed, waiting, recycled, noStop };
 };
 const shutR = run(40); open = true; const openR = run(40);
-console.log(`[info] Cheonan edge ${E.id} (class ${E.c}, ${E.w} m wide): shut 40 s: crossed ${shutR.crossed}, waiting samples ${shutR.waiting}, recycled ${shutR.recycled}; open 40 s: crossed ${openR.crossed}`);
+console.log(`[info] Cheonan edge ${E.id} (class ${E.c}, ${E.w} m wide): shut 40 s: crossed ${shutR.crossed}, waiting samples ${shutR.waiting}, recycled ${shutR.recycled}; open 40 s: crossed ${openR.crossed}, without a stop ${openR.noStop}`);
 assert.equal(shutR.crossed, 0, 'no car drives over a crossing while the warning is on');
 assert.ok(shutR.waiting > 30, 'cars wait short of it');
 assert.equal(shutR.recycled, 0, 'waiting cars are not cleared away');
 assert.ok(openR.crossed > 0, 'traffic goes on when it opens');
+assert.equal(openR.noStop, 0, 'every car stops once short of an open crossing (art. 24 (1))');
 console.log('[PASS] 3. traffic waits at a closed crossing and goes on when it opens');
 console.log('=== LEVEL CROSSING TESTS PASSED ===');
 process.exit(0);

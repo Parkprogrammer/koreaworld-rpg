@@ -1,6 +1,6 @@
 // 건널목(railways.js가 찾은 지방 선로의 찻길 구간, 타일 상태 2): 열차가 다가오면 경보등이 깜빡이고 차단기가 내려가며, 지나가고 나면 다시 올라간다.
 // trains.js가 열차를 돌릴 때마다 update(dt, trains)로 부르고, 교통(src/traffic/index.js)은 shut()의 찻길 위 점 앞에서 선다(도로교통법 24조:
-// 차단기가 내려져 있거나 내려지려 할 때, 경보기가 울리는 동안 건널목에 들어가지 않는다).
+// 차단기가 내려져 있거나 내려지려 할 때, 경보기가 울리는 동안 건널목에 들어가지 않는다). 열린 건널목은 open()의 점 앞에서 일시정지(24조 1항).
 // 경보: 열차 머리가 건널목까지 WARN_S초(지금 속도로) 또는 WARN_MIN m 안에 들어오면 켜고, 꼬리가 CLEAR m 지나면 끈다. 차단기는 BOOM_T초에
 // 수직에서 수평으로(내릴 때도 올릴 때도). 경보등은 좌우가 번갈아 FLASH_HZ로. 시간과 속도는 추정(일반적인 건널목 경보 30초 안팎).
 export const WARN_S = 30, WARN_MIN = 60, CLEAR = 5, BOOM_T = 6, FLASH_HZ = 1, ON_RUN = 3, STEP = 2.5;
@@ -84,6 +84,8 @@ export function createCrossings({ THREE, scene }) {
     },
     // 차가 들어가면 안 되는 찻길 위 점 [x, y, z](경보 중이거나 차단기가 아직 덜 올라간 건널목)
     shut() { const out = []; for (const c of list) if (c.on || c.a > .2) for (const p of c.p) out.push(p); return out; },
+    // 열린 건널목의 찻길 위 점: 차는 그 앞에서 한 번 서서 확인하고 건넌다(도로교통법 24조 1항 일시정지)
+    open() { const out = []; for (const c of list) if (!(c.on || c.a > .2)) for (const p of c.p) out.push(p); return out; },
     dispose() { for (const m of [booms, lamps]) m.removeFromParent(); boomGeo.dispose(); boomMat.dispose(); lampGeo.dispose(); lampMat.dispose(); },
   };
 }
