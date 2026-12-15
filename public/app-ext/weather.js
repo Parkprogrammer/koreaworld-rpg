@@ -375,14 +375,16 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
   // 무지개: 비가 막 그친 뒤(땅 물기 wetCover가 아직 많고) 하늘이 개었고 해 고도가 42도 아래일 때, 해 반대쪽(태양 반대점) 둘레 40.6~42.4도에
   //   (빨강이 바깥, 물방울 굴절의 주무지개 각). 실황이나 평년 날씨일 때만(고른 날씨는 비가 언제 그쳤는지 모름). 지평선 아래는 그리지 않음.
-  //   보이는 세기(RB_A)와 조건의 문턱은 추정. 그리기 호출은 보일 때만 1개
-  const RB_D = 1200, RB_IN = 40.6, RB_OUT = 42.4, RB_A = .32, RB_N = 96;
-  const rbGeo = new THREE.BufferGeometry(); { const P = [], T = [], I = [], r0 = RB_D * Math.tan(RB_IN * Math.PI / 180), r1 = RB_D * Math.tan(RB_OUT * Math.PI / 180);
-    for (let i = 0; i <= RB_N; i++) { const a = i / RB_N * Math.PI * 2, c = Math.cos(a), si = Math.sin(a); P.push(c * r0, si * r0, 0, c * r1, si * r1, 0); T.push(0, 1); if (i < RB_N) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+  //   보이는 세기(RB_A)와 조건의 문턱은 추정. 그리기 호출은 보일 때만 1개. 바깥 50.1~53.6도에 색 순서가 거꾸로인(빨강이 안쪽) 쌍무지개를
+  //   주무지개의 RB_2 배 밝기로(물방울 안 두 번 반사, 흔히 인용하는 약 43%). 두 무지개 사이가 어두운 띠는 더하기 섞기라 그리지 않음(단순화)
+  const RB_D = 1200, RB_IN = 40.6, RB_OUT = 42.4, RB2_IN = 50.1, RB2_OUT = 53.6, RB_2 = .43, RB_A = .32, RB_N = 96;
+  const rbGeo = new THREE.BufferGeometry(); { const P = [], T = [], I = [], tn = d => RB_D * Math.tan(d * Math.PI / 180);
+    for (const [d0, d1, o] of [[RB_IN, RB_OUT, 0], [RB2_IN, RB2_OUT, 2]]) { const r0 = tn(d0), r1 = tn(d1), b = P.length / 3; /* rbT: 주무지개 0~1, 쌍무지개 2~3 */
+      for (let i = 0; i <= RB_N; i++) { const a = i / RB_N * Math.PI * 2, c = Math.cos(a), si = Math.sin(a); P.push(c * r0, si * r0, 0, c * r1, si * r1, 0); T.push(o, o + 1); if (i < RB_N) { const k = b + i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } } }
     rbGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rbGeo.setAttribute('rbT', new THREE.Float32BufferAttribute(T, 1)); rbGeo.setIndex(I); }
   const rbMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 }, uY: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
     vertexShader: 'attribute float rbT; varying float vT; varying float vY; void main() { vT = rbT; vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
-    fragmentShader: 'uniform float uA; uniform float uY; varying float vT; varying float vY; void main() { if (vY < uY) discard; float h = (1.0 - vT) * 0.8; vec3 c = clamp(vec3(abs(h * 6.0 - 3.0) - 1.0, 2.0 - abs(h * 6.0 - 2.0), 2.0 - abs(h * 6.0 - 4.0)), 0.0, 1.0); float e = smoothstep(0.0, 0.15, vT) * smoothstep(1.0, 0.85, vT); gl_FragColor = vec4(c * uA * e, 1.0); }' });
+    fragmentShader: 'uniform float uA; uniform float uY; varying float vT; varying float vY; void main() { if (vY < uY) discard; float s2 = step(1.5, vT), t = vT - 2.0 * s2, h = mix(1.0 - t, t, s2) * 0.8; vec3 c = clamp(vec3(abs(h * 6.0 - 3.0) - 1.0, 2.0 - abs(h * 6.0 - 2.0), 2.0 - abs(h * 6.0 - 4.0)), 0.0, 1.0); float e = smoothstep(0.0, 0.15, t) * smoothstep(1.0, 0.85, t) * mix(1.0, ' + RB_2.toFixed(2) + ', s2); gl_FragColor = vec4(c * uA * e, 1.0); }' });
   const rbMesh = new THREE.Mesh(rbGeo, rbMat); rbMesh.name = 'weather-rainbow'; rbMesh.frustumCulled = false; rbMesh.visible = false; rbMesh.renderOrder = 3; root.add(rbMesh);
   let rbK = 0, sunL = null; const _rbS = new THREE.Vector3();
   // 무지개 세기 목표(0~1): 해 고도 sinAlt, 땅 물기 wc(비 그친 뒤 .8에서 줄어듦), 구름 덮임 co, 지금 날씨 모드
