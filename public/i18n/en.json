@@ -12223,5 +12223,8 @@
 "🧊 길이 얼었어요. 제동거리가 마른 길보다 약 5배 길어요. 천천히, 앞차와 멀리": "🧊 The road is icy. Braking distance is about 5 times longer than on a dry road. Go slowly and keep well back",
 "명절 앞이라 택배가 하루 늦게 온대요, 선물은 일찍 부치세요": "Parcels are running a day late before the holiday, so send gifts early",
 "택배 기사님이 요즘 밤늦게까지 다니시네, 명절 물량이라고": "The parcel driver is out late these days, it is the holiday rush",
-"부모님 선물 오늘 보냈어요, 명절 전에 닿으려나": "Sent my parents a gift today, hope it arrives before the holiday"
+"부모님 선물 오늘 보냈어요, 명절 전에 닿으려나": "Sent my parents a gift today, hope it arrives before the holiday",
+"📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 과태료 {w}원": "📸 School zone speed camera: {v} km/h (limit 30), fine {w} won",
+"📸 어린이보호구역 단속 카메라: 시속 {v} km(제한 30), 밤이라 일반 도로 과태료 {w}원": "📸 School zone speed camera: {v} km/h (limit 30), night so the ordinary road fine of {w} won",
+" (지갑이 모자라 나중에 내요)": " (not enough in your wallet, pay later)"
 }

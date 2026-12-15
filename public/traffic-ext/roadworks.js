@@ -10,6 +10,7 @@
 // Generic and estimated: which sites have works (SHARE of them), the hours (HOURS, daytime off-peak), the lengths and the speed are
 // guesses, not road-works permits or traffic data.
 import { restDay, wetWx, heatStop } from './freight.js';
+import { createSchoolCam } from './school-cam.js';
 export const SHARE = 0.45, HOURS = [9, 17], SITE_R = 250, NEAR = 900, FAR = 1300;
 export const EXC_AT = 28, TAPER = 30, WORK = 50, TAPER_OUT = 15, MERGE_AHEAD = 150, VZ = 8.3, STOP_IN = 4, RUN_IN = 90, RUN_OUT = 45;
 export const MIN_EDGE = RUN_IN + TAPER + WORK + TAPER_OUT + RUN_OUT;
@@ -203,6 +204,7 @@ export function chainAt(e, s, ctx) {
 export const chainLoc = (ch, S) => { let r = ch[0]; for (const c of ch) { if (c.o <= S) r = c; else break; } return [r.e, Math.max(0, Math.min(r.e.L, S - r.o))]; };
 
 export function createRoadworks({ THREE, scene }) {
+  const cam = createSchoolCam(); // 어린이보호구역 단속 카메라(플레이어 차, school-cam.js)
   const zones = new Map(), stats = { zones: 0, merges: 0, waited: 0, zipper: 0, maxWait: 0, through: 0, rebuilds: 0, chains: 0, noRoom: 0, relinks: 0 };
   let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9, ckT = 0, px0 = NaN, pz0 = NaN;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
@@ -312,6 +314,7 @@ export function createRoadworks({ THREE, scene }) {
     get mesh() { return mesh; },
     // sites: [[x, z], ...] (freight.js); h: in-game hour
     update(dt, x, z, h, sites, ctx) {
+      cam.update(dt, x, z, h, ctx); stats.cam = cam.stats;
       { const td = globalThis.__game?.env?.tod; U.uGlow.value = td === 'night' ? 1 : td === 'sunset' ? GLOW_DUSK : GLOW_DAY; U.uT.value += dt; }
       const on = workHours(h) && worksDay() && !heatStop(h), ck = checkpointOn(h);
       // drop zones far away, or after hours once out of sight
