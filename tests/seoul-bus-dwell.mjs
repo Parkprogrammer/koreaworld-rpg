@@ -40,4 +40,35 @@ console.log('[info]', JSON.stringify({ calls: dw.length, dwell: dw.slice(0, 12),
 assert.ok(dw.length >= 3, 'Seoul buses call at stops: ' + dw.length);
 assert.ok(dw.every(d => d >= 5 && d <= 14), 'each call stands 5 to 14 s: ' + dw);
 assert.ok(doors > 0, 'doors open on Seoul buses at a stop');
+
+// The doors shut, but the kerb lane stays blocked longer than the
+// 28 second cooldown. This must not consume a next-stop request.
+const ride = createTrafficManager({ scene:new THREE.Scene(), manifest, heightAt:() => 0, coverAt:() => 0, coll, st, streamer:null });
+await ride.readySignals;
+st.pos.set(X, 0, Z); ride.onTeleport(st.pos);
+const step = () => ride.update(1 / 30, st.pos, null, null);
+let bus;
+for (let i = 0; i < 30 * 240 && !bus; i++) {
+  step();
+  bus = ride.agents.find(a => a.isBus && a.active && a.doorAt != null && a.motion[2] > 0);
+}
+assert.ok(bus);
+const m = bus.motion, at = m[0], first = bus.edge, spawn = bus.spawnN;
+st.pos.set(m[4] - m[8] * 3, m[5], m[6] + m[7] * 3);
+assert.ok(ride.toggleBusRide());
+assert.equal(ride.busTrip.bus, bus);
+for (let i = 0; i < 30 * 40; i++) {
+  m[0] = at; m[1] = 0;
+  step();
+}
+assert.equal(bus.edge, first);
+assert.equal(ride.busTrip.stops, 0, 'no second call while blocked at the kerb');
+assert.equal(bus.doorAt, null);
+let left = false;
+for (let i = 0; i < 30 * 300 && !ride.busTrip.stops; i++) {
+  step();
+  if (bus.edge !== first) left = true;
+}
+assert.ok(left && bus.spawnN === spawn && ride.busTrip.stops === 1 && bus.doorAt != null,
+  'the same vehicle can call again after leaving the road, including on a loop');
 console.log('[PASS] seoul-bus-dwell');
