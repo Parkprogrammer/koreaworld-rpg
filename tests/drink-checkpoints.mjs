@@ -119,7 +119,9 @@ console.log('[PASS] 2. 금요일 밤 검문: 차가 서서 검사받고 지나�
 // 3b) 플레이어 차가 경찰관 앞에 서면 검사 통과 알림 한 번
 { const R = T.roadworks; assert.ok(zone.ox != null, '경찰관 자리'); st.mode = 'drive'; st.pos.set(zone.ox, 0, zone.oz); await tick(90); st.mode = 'walk';
   assert.equal(R.stats.meOk, 1, `통과 알림 (${JSON.stringify(R.stats)})`); }
-console.log('[PASS] 2b. 플레이어 차 검사 통과 알림');
+{ const R = T.roadworks, z2 = zone; z2.told = 0; z2.pT = 0; globalThis.__game.drankRecent = () => true; st.mode = 'drive'; st.pos.set(z2.ox, 0, z2.oz); await tick(90); st.mode = 'walk'; delete globalThis.__game.drankRecent;
+  assert.equal(R.stats.meDui, 1, `술 마신 뒤면 감지기 반응 (${JSON.stringify(R.stats)})`); }
+console.log('[PASS] 2b. 플레이어 차 검사 통과 알림, 술 마신 뒤면 감지기 반응');
 // 4) 낮 12시: 보이지 않으면 걷힘
 globalThis.__game.hour = 12;
 st.pos.set(X + 3000, 0, Z);
