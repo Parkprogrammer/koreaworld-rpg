@@ -434,37 +434,52 @@ def union_ms(iv, a, b):
     return tot / 1000
 
 def attribute_spikes(res, evs):
-    # [SENTINEL-08b] 예산 초과 프레임의 벽시계 시간 중 실제 메인 스레드 CPU(tdur)만 커밋 비용으로 귀속.
-    # 공유 머신의 OS 선점(디스케줄),메인 스레드 GC 시간은 제외, 근거가 없으면 벽시계 그대로(보수적).
-    opened, wins = {}, []
+    # The enclosing Chrome task also runs physics, traffic and sometimes rendering.
+    # Use thread timestamps on the two marks bracketing flushCommits itself.
+    opened, wins, starts, spans = {}, [], {}, {}
     for e in sorted((e for e in evs if str(e.get("name", "")).startswith("commit-spike-")), key=lambda e: e["ts"]):
-        k = json.dumps(e.get("id", e.get("id2")), sort_keys=True) + e["name"]
+        name, _, edge = e["name"].partition("/")
+        key = (e["pid"], e["tid"], name)
+        if edge:
+            if edge == "start":
+                starts[key] = e
+            elif edge == "end" and key in starts:
+                s = starts.pop(key)
+                if "tts" in s and "tts" in e and s["tts"] < e["tts"]:
+                    spans.setdefault(key, []).append((s, e))
+            continue
+        k = key, json.dumps(e.get("id", e.get("id2")), sort_keys=True)
         if e.get("ph") in ("b", "B"):
             opened[k] = e
         elif e.get("ph") in ("e", "E") and k in opened:
             s0 = opened.pop(k)
-            wins.append((int(e["name"].rsplit("-", 1)[1]), s0["ts"], e["ts"], s0.get("tid")))
+            wins.append((key, s0["ts"], e["ts"]))
     xs = [e for e in evs if e.get("ph") == "X" and "dur" in e]
+    gc = [e for e in xs if "GC" in e["name"] or "Scavenge" in e["name"]]
     for leg in res["legs"]:
         leg["spikes"] = []
-    for li, a, b, tid in wins:
+    for key, a, b in wins:
+        pid, tid, name = key
+        li = int(name.rsplit("-", 1)[1])
         wall = (b - a) / 1000
-        enc = sorted((e for e in xs if e.get("tid") == tid and "tdur" in e and e["ts"] <= a and e["ts"] + e["dur"] >= b), key=lambda e: e["dur"])
-        gc_iv = [(e["ts"], e["ts"] + e["dur"]) for e in xs if e.get("tid") == tid and ("GC" in e["name"] or "Scavenge" in e["name"])]
-        gc_ms = union_ms(gc_iv, a, b)
-        if enc:
-            task = enc[0]
-            cpu = max(0.0, task["tdur"] / 1000 - union_ms(gc_iv, task["ts"], task["ts"] + task["dur"]))
-            attributed = min(wall, cpu)
-        else:
-            cpu, attributed = None, wall
+        # performance.now() can be quantized to 100 us. Match only a pair that
+        # contains this spike, falling back to its full elapsed time without CPU data.
+        pair = next(((s, e) for s, e in spans.get(key, []) if s["ts"] <= a + 100 and e["ts"] >= b - 100), None)
+        cpu, gc_ms, attributed = None, 0, wall
+        if pair:
+            start, end = (m["tts"] for m in pair)
+            gc_cpu = [(e["tts"], e["tts"] + e["tdur"]) for e in gc
+                      if e["pid"] == pid and e["tid"] == tid and "tts" in e and "tdur" in e]
+            gc_ms = union_ms(gc_cpu, start, end)
+            cpu = (end - start) / 1000
+            attributed = min(wall, max(0.0, cpu - gc_ms))
         if 0 <= li < len(res["legs"]):
-            res["legs"][li]["spikes"].append({"wallMs": round(wall, 2), "taskCpuMs": None if cpu is None else round(cpu, 2),
+            res["legs"][li]["spikes"].append({"wallMs": round(wall, 2), "commitCpuMs": None if cpu is None else round(cpu, 2),
                                               "gcMs": round(gc_ms, 2), "attributedMs": round(attributed, 2)})
     for leg in res["legs"]:
         # 트레이스에 표시되지 않은 예산 초과(최대치와 맞는 창 없음)는 벽시계 그대로 귀속 (보수적)
         if leg["maxCommitMs"] > ${BUDGET.maxFlightCommitMs} and not any(s["wallMs"] >= leg["maxCommitMs"] - 0.2 for s in leg["spikes"]):
-            leg["spikes"].append({"wallMs": leg["maxCommitMs"], "taskCpuMs": None, "gcMs": 0, "attributedMs": leg["maxCommitMs"]})
+            leg["spikes"].append({"wallMs": leg["maxCommitMs"], "commitCpuMs": None, "gcMs": 0, "attributedMs": leg["maxCommitMs"]})
         att = [s["attributedMs"] for s in leg["spikes"]]
         within = leg["maxCommitMs"] if leg["maxCommitMs"] <= ${BUDGET.maxFlightCommitMs} else 0
         leg["maxCommitCpuMs"] = round(max(att + [within]), 2)
