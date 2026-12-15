@@ -273,7 +273,20 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         function reach(row,distance,side) {
           let g=guide.get(row);
           if(!g)guide.set(row,g={stride});
-          if(!g[side] || distance<g[side].distance)g[side]={distance,lateral,serial};
+          // Two opposite surveys can describe the two sides of a double
+          // centre, with different cuts along the street. Keep a parallel
+          // neighbour at the same tip, regardless of which side arrived first.
+          const cur=g[side], prev=cur?.serial===serial ? cur.mate : cur;
+          if(cur?.serial===serial && distance>=cur.distance)return;
+          const gap=prev && abs(prev.lateral-lateral);
+          const pair=prev && gap>=.19 && gap<=.48 && abs(distance-prev.distance)<=.6 &&
+            abs(ux*prev.uz-uz*prev.ux)<.025;
+          if(!cur || distance<cur.distance) {
+            g[side]={distance,lateral,serial,ux,uz,mate:pair ? prev : null};
+            if(pair)prev.mate=null;
+          } else if(pair && (!cur.mate || distance<cur.mate.distance)) {
+            cur.mate={distance,lateral,serial,ux,uz};
+          }
         }
         reach(a,max(0,past),'here');
         // Fully covered rows retain the measured stripe. They still need
@@ -302,10 +315,14 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     // original clipped geometry already covers the joint.
     for(const {count,rows} of ends.values())if(count>1)for(const a of rows)protectedRows.add(a);
     const smooth=t=>t*t*(3-2*t);
+    const centre=p=>p.mate ? (p.lateral+p.mate.lateral)*.5 : p.lateral;
+    const gap=p=>p.mate ? abs(p.lateral-p.mate.lateral) : 0;
     for(const [a,{here,left,right,stride}] of guide) {
       const masked=protectedRows.has(a);
       if(masked && protectedRows.has(a-stride) && protectedRows.has(a+stride))continue;
-      let {distance,lateral}=here || (!right || left?.distance<right.distance ? left : right);
+      const closest=here || (!right || left?.distance<right.distance ? left : right);
+      const distance=closest.distance;
+      let lateral=centre(closest), spacing=gap(closest);
       let weight=smooth(min(1,max(0,(14-distance)/11)));
       // Prefer interpolating two nearby solid tips to bending to the road
       // centre and immediately back. Both are on the same uninterrupted strip.
@@ -313,14 +330,16 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         const span=left.distance+right.distance;
         const t=smooth(span>4 ? min(1,max(0,(left.distance-2)/(span-4))) : left.distance/span);
         const influence=smooth(min(1,max(0,(32-span)/9)));
-        const target=left.lateral+(right.lateral-left.lateral)*t;
+        const target=centre(left)+(centre(right)-centre(left))*t;
+        spacing+=(gap(left)+(gap(right)-gap(left))*t-spacing)*influence;
         lateral+=(target-lateral)*influence;
         weight+=(1-weight)*influence;
       }
       if(!weight)continue;
-      // Low five bits are independent HD masks. Signed millimetres and
-      // single-line weight fit exactly in the remaining float mantissa.
-      const key=128*Math.round(lateral*weight*1000)+Math.round(weight*100);
+      // Low five bits are HD masks. The next seven encode the gap:
+      // 0..100 taper from 29 cm to a single line, 101..127 widen by cm.
+      const extra=(spacing-.29)*weight;
+      const key=128*Math.round(lateral*weight*1000)+Math.round(extra>0 ? 100+extra*100 : -extra*100/.29);
       for(let k=a;k<a+stride;k++){
         const b=k*3+2;
         c[b]=32*key+((c[b]|0)&29)+(masked?2:0);

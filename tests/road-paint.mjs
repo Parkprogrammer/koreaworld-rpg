@@ -55,9 +55,10 @@ async function read(tx,tz) {
   }
   return raw.get(k);
 }
-async function build(tx,tz,{neighbours=true,paint=true}={}) {
+async function build(tx,tz,{neighbours=true,paint=true,selectLanes}={}) {
   const hd=await hdChunk({tx,tz}),nbBufs=[];
   if(!paint && hd)delete hd.paint;
+  if(selectLanes)hd.lanes=hd.lanes.filter(selectLanes);
   if(neighbours) for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++) if(i||j) {
     const b=await read(tx+i,tz+j);
     if(b)nbBufs.push(b);
@@ -115,9 +116,21 @@ const mid=row(gangnam,4346,7569.2,1649);
 for(let i=mid.i-12;i<=mid.i+12;i++) assert.equal(gangnam.detail[i],1649);
 assert.equal(Math.floor((2*10.3-1)/3.2+.35),6);
 
-// The measured solid line starts 1.27 m off the base centre. At the last
-// two rows of the previously blank interval the inferred line now meets it.
-const snu=await build(-5,18);
+// At SNU station the two opposing surveys end 41 cm apart. A flatter
+// terrain lets both fit the tile budget. Check both edges of the join,
+// including the first masked row. Following just one makes a 40 cm fork.
+const full=await build(-5,18);
+for(const [x,z] of [[-2373.9,9339.05],[-2371,9339.42],[-2368.1,9339.8],[-2365.2,9340.16]]) {
+  const {b,count}=row(full,x,z,1760), code=(b>>5)&127;
+  const mid=(b>>12)/1000, gap=code>100 ? .29+(code-100)*.01 : .29*(1-code*.01);
+  assert.equal(count,3);
+  assert.equal(!!(b&2),x> -2366);
+  assert.ok(Math.abs(mid-gap/2+1.27)<.03 && Math.abs(mid+gap/2+.86)<.03);
+}
+// Reproduce a partially covered tile independently of terrain compression.
+// These are the two measured segments that fit the older vertex budget.
+const snu=await build(-5,18,{selectLanes:([x,z])=>
+  (x===-2348.5 && z===9341.1) || (x===-2396.4 && z===9335.3)});
 for(const [x,z] of [[-2373.9,9339.05],[-2371,9339.42]]) {
   const {count,b,j}=row(snu,x,z,1760), guide=Math.floor(b/32);
   assert.equal(count,3);

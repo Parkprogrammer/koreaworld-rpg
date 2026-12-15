@@ -161,6 +161,27 @@ assert.ok(centres.detail.includes(3) && centres.detail.includes(4));
 for (let i=centreStart; i<centres.detail.length; i++) {
   assert.ok(centres.col[3*i+2]<.05,'surveyed yellow paint');
 }
+// Two parallel ends meet the inferred pair at the same gap in either
+// survey order. A staggered endpoint or a divergent fork must stay separate.
+function endCode(lanes) {
+  const m=build();
+  applyHdPaint(m,{lanes});
+  let k=-1;
+  for(let i=0;i<m.detail.length;i++) {
+    if(m.detail[i]<10 || Math.abs(m.pos[3*i]-100)>.01 || m.pos[i*3+2]>=110)continue;
+    if(k<0 || m.pos[3*i+2]>m.pos[3*k+2])k=i;
+  }
+  assert.ok(k>=0);
+  return m.col[k*3+2]>>5;
+}
+const near=[100.8,110,100.8,138,501,111], far=[101.2,135,101.2,110,501,111];
+const pairCode=endCode([near,far]);
+assert.equal(pairCode,endCode([far,near]));
+assert.equal(Math.abs(pairCode>>7),1000);
+assert.equal(pairCode&127,111);
+assert.equal(endCode([near,[101.2,135,101.2,115,501,111]])&127,100);
+assert.equal(endCode([near,[102.7,135,101.2,110,501,111]])&127,100);
+
 // The same stripe can arrive out of order, even with a reverse duplicate.
 // The shader's longitudinal UV repeats every 8 metres, in either direction.
 function checkDash(road, lanes, expected) {

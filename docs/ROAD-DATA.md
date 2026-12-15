@@ -45,7 +45,7 @@ Python 3.11 이상에서 실행한다. 같은 폴더에 서울 지형 격자와 
 `--seoul`을 빼면 전국 오프라인 지도까지 읽는다. 도로를 변경한 뒤에는 `node scripts/build-road-paint.mjs --write`로 가공한 파일을 만들고 `--check`로 일치 여부를 확인한다. `node tests/road-paint.mjs`는 서울, 대구, 부산의 근거리 렌더링 입력을 검사한다.
 
 - 같은 높이의 지상도로에서 폭, 등급, 방향 조건이 같고 갈림길이 없는 완만한 이음만 연결한다. 교량 상판, 회전교차로, 차로가 갈라지는 곳은 이 규칙으로 잇지 않는다.
-- 서울 도로의 차로 수는 경로 길이의 60%를 넘는 구간에서 지도값이 일치할 때 채택한다. 양방향 도로는 두 방향의 값이 같아야 한다. 나머지는 폭으로 추정한다. 실측 노면 표시는 별도로 투영하며 실측 황색 실선 끝과 추정 중앙선 사이를 잇는 곡선은 추정이다.
+- 서울 도로의 차로 수는 경로 길이의 60%를 넘는 구간에서 지도값이 일치할 때 채택한다. 양방향 도로는 두 방향의 값이 같아야 한다. 나머지는 폭으로 추정한다. 실측 노면 표시는 별도로 투영하며 실측 황색 실선 끝과 추정 중앙선 사이를 잇는 곡선은 추정이다. 두 실선 끝이 나란히 닿는 곳은 두 선의 중간점과 간격을 함께 이어 준다.
 - `joins`는 연결한 지점 수다. `multiLaneJoins`는 그중 한 방향에 두 차로 이상인 곳이다. 차로 구분선이 없는 좁은 길도 중앙선과 도로 가장자리를 맞추기 위해 검사한다.
 
 ## Checking road markings
@@ -55,5 +55,5 @@ Run `node scripts/build-road-paint.mjs --seoul` first. Append `--near=37.60868,1
 Omit `--seoul` to include all offline regions. After editing roads, run `node scripts/build-road-paint.mjs --write` to rebuild the derived packs. Use `--check` to verify them. Run `node tests/road-paint.mjs` to inspect the near meshes in Seoul, Daegu and Busan.
 
 - Join gentle, unbranched ground paths with matching widths, classes and direction rules. Bridge decks, roundabouts and forks keep their own handling.
-- In Seoul, use a mapped count when it covers more than 60% of the path by length. Two-way paths require matching counts in both directions. Other paths use width estimates. Survey paint projects separately. The transition from a surveyed solid yellow endpoint to a generated centre line is inferred.
+- In Seoul, use a mapped count when it covers more than 60% of the path by length. Two-way paths require matching counts in both directions. Other paths use width estimates. Survey paint projects separately. The transition from a surveyed solid yellow endpoint to a generated centre line is inferred. At paired, parallel tips the transition matches both the midpoint and the gap.
 - `joins` counts all matched ends. `multiLaneJoins` counts the subset with at least two lanes per direction of travel. Narrow roads also need continuous centre and edge lines.
