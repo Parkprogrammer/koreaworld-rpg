@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
+import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
 const j = citizenMemory();
@@ -501,6 +501,50 @@ assert.equal(j.recall('p0'),undefined);
   close.apply({type:'talk',id:'census:9',place,at:now,comforted:true});
   assert.equal(close.reunionPicker(place,now+59999,false),null);
   assert.equal(close.reunionPicker(place,now+60000,false)([{id:9}],new Set()).id,9);
+}
+// First pass: an unseen greeting loses the bubble. Second pass: the citizen
+// is still scheduled nearby and the player can answer a previously seen wave.
+{
+  const now = Date.parse('2026-12-18T12:00:00+09:00'), id = 'census:52';
+  const rows = [{id:999},{id:52}];
+  let book = citizenMemory();
+  const person = () => book.recall(id);
+  const reload = () => { book = citizenMemory(JSON.parse(JSON.stringify(book.snapshot()))); };
+  const meet = (at, gu = place, reserved = new Set()) =>
+    book.reunionPicker(gu,at,false)?.(rows,reserved)?.id;
+  const approach = at => promiseWelcome(person().promise,place,at,'lunch_local');
+  const act = (action,at) => book.apply({type:'promise',action,id,place,at});
+  book.apply({type:'talk',at:now-TTL-60000,id,place});
+  assert.equal(meet(now-TTL),undefined);
+  assert.ok(act('offer',now-TTL));
+  assert.ok(act('agree',now-TTL+1));
+  assert.equal(meet(now),52);
+  const hidden = approach(now);
+  assert.match(hidden.line,/점심/);
+  reload();
+  assert.equal(person().promise.wave,0);
+  const visible = approach(now+250);
+  assert.deepEqual(visible,hidden);
+  assert.ok(book.apply({...visible.event,id,at:now+250}));
+  reload();
+  const later = now+60250;
+  assert.equal(meet(later-1),undefined);
+  assert.equal(meet(later,'Jongno'),undefined);
+  assert.equal(meet(later,place,new Set([52])),undefined);
+  assert.equal(meet(later),52);
+  assert.equal(approach(later),undefined);
+  assert.equal(meet(now+3*TTL),undefined);
+  const [reply] = promiseReplies(person().promise,later,place);
+  const answer = promiseTurn(reply,false,person(),later,place,true);
+  assert.equal(act(answer.action,later).phase,'kept');
+  reload();
+  assert.equal(meet(later+60000),undefined);
+  assert.equal(act(answer.action,later+60000),null);
+  assert.equal(act('quiet',later+60001).style,'quiet');
+  const silent = approach(now+TTL);
+  assert.equal(silent.line,'');
+  assert.ok(book.apply({...silent.event,id,at:now+TTL}));
+  assert.equal(approach(now+TTL+1),undefined);
 }
 // Only the affected, nearby pedestrian can receive this check-in, and only once.
 {

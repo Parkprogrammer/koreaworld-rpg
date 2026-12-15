@@ -19,6 +19,15 @@ for (const [index, arch] of tpl.ar.entries()) for (const hz of [30, 60, 120]) {
   assert.equal(a.gaitMode, 2);
   stepGait(a, 2.4 * dt, dt, true);
   assert.equal(a.gaitMode, 2, 'no chatter around the walk/run threshold');
+  for (let i=0; i<hz; i++) stepGait(a, 3 * dt, dt, true);
+  stepGait(a, 0, dt, false);
+  stepGait(a, 3 * dt, dt, true);
+  writeFade(a, previous, 0, index);
+  assert.ok(previous.getZ(0) < .15, 'an interrupted stop keeps the running pose');
+  stepGait(a, 0, dt, false);
+  stepGait(a, stride * dt, dt, true);
+  assert.equal(a.fadeMode, 2, 'decelerating through a pivot keeps the dominant running pose');
+  for (let i = 0; i < hz; i++) stepGait(a, stride * dt, dt, true);
   const foot = a.p;
   for (const mode of [-3, -2, -1, 0]) {
     let last = 1;
@@ -58,6 +67,24 @@ for (const body of ['m', 'f']) {
   const pb = PB.map(name => m.getObjectByName(name));
   const ins = { m, w, mx, ac, pb, ankles: bindAnkles(pb), p: { body }, sh: [], sc0: 1 };
   const foot = new THREE.Vector3(), ankle = new THREE.Vector3();
+  // A single frame at rest while yielding must not restart the walking clip.
+  const step = gaitMode => stepCitizenMotion(THREE, ins, 1/60, 1.35 * gaitMode, undefined,
+    { yaw: 1.7, gaitMode, gesture: 'none' });
+  for (let i = 0; i < 39; i++) step(1);
+  step(0);
+  const contacts = [pb[10],pb[11],pb[12],pb[13]];
+  const last = contacts.map(b => b.getWorldPosition(new THREE.Vector3()));
+  const previousTime = ac.walk.time;
+  step(1);
+  const jumps = contacts.map((b,i) => b.getWorldPosition(foot).distanceTo(last[i]));
+  console.log(body, 'one-frame restart, feet and hands (m)', jumps.map(n => n.toFixed(3)));
+  assert.ok(Math.max(...jumps) < .1 && ac.walk.time > previousTime);
+  for (const mode of [0, 1, 0, 2, 1, 0, 1]) {
+    step(mode);
+    const sum = [ac.idle, ac.walk, ac.run].reduce((n, c) =>
+      n + (c.isScheduled() ? c.getEffectiveWeight() : 0), 0);
+    assert.ok(Math.abs(sum - 1) < .0001, 'poses stay normalized through interrupted transitions');
+  }
   for (const [key, gaitMode, speed] of [['idle', 0, 0], ['walk', 1, 1.35], ['run', 2, 3.4], ['wave', -3, 0]]) {
     const agent = { hdY: .62, pq: .82, yaw: 1.7, gaitMode };
     for (let i = 0; i < 45; i++) {

@@ -1,4 +1,4 @@
-import { canWave, nextPromise, restorePromise } from './citizen-promise.js';
+import { canWave, nextPromise, promiseState, restorePromise } from './citizen-promise.js';
 import { canStop, sameLevel, introductionTie, tipKind, closeTie } from './citizen-ties.js';
 // Transport-independent, one instance per player identity. All times are supplied
 // by the caller in epoch milliseconds. No private dialogue enters the relay.
@@ -447,6 +447,9 @@ function reunionPicker(people, place, at, weekend) {
     const q = p.promise, tip = p.tip;
     let rank;
     if (canWave(q,place,at)) rank = q.phase === 'agreed' ? 0 : 3;
+    // Seeing the wave and answering it are separate turns. On a later visit
+    // keep a missed reply reachable behind fresh invitations, without waving again.
+    else if (q?.place === place && q.wave && at - q.wave >= 60000 && promiseState(q,at) === 'due') rank = 1;
     else if (reunion(p,place,at)) rank = 1;
     else if (pendingNewsReply(p,place,at)) rank = 2;
     else if ((!p.cheer?.waved && sawGreeting(p,place,at)) || (tip && !tip.noticed && !p.visits &&

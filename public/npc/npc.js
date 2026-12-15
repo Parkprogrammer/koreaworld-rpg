@@ -2,11 +2,10 @@ import { bondGreeting, inviteOnFoot } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
-import { canWave } from './citizen-promise.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
 import { outingGuide } from './outing-path.js';
 import { canStop, sameLevel, canApologize, settleBump } from './citizen-ties.js';
-import { apologyGreetings, apologyLine, streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
+import { apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
@@ -1383,8 +1382,8 @@ export function createNpcManager(
         const history = social.journal.recall(u), tip = history?.tip;
         const pending = tip && !history.visits && !tip.noticed && tip.place === curGu && tip.until > now;
         // Let a conversation finish before the first wave. Reuse the existing proximity timer.
-        const wave = canWave(history?.promise,curGu,now);
-        if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
+        const wave = promiseWelcome(history?.promise,curGu,now,a.activity);
+        if (pending && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
         const rainBit = !silent && walkGreeting(saved[u],now,isR,clearWalk,a,toX,toZ);
         if (isWalkOffer(rainBit) && !(a.rainHeard & rainBit) && (open || nc || hl)) a.gw = simT + 3;
@@ -1392,8 +1391,9 @@ export function createNpcManager(
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
           outingWelcome(route,history.outing,d2(px,pz,toX(route.first.lon),toZ(route.first.lat)));
-        if (wave && !open && !nc && !hl && social.journal.apply({type:'promise',action:'wave',id:u,place:curGu,at:now})) {
-          a.wv = 2.2; a.gm = simT + 5; a.gl = streetPromise(history.promise,a.activity);
+        if (wave) {
+          a.gw = simT + .25;
+          if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT)) welcome = wave;
         } else if (pending && !open && !nc && !hl && social.journal.apply({type:'notice',id:u,place:curGu,at:now})) {
           a.wv = 2.2; a.gm = simT + 5; a.gl = streetIntroduction(tip);
         } else if (!silent && canThankForSeat(history?.seat,now) && !globalThis.__game?.traffic?.riding) {
@@ -1575,8 +1575,16 @@ export function createNpcManager(
         const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
         // A distant taxi hail must not replace the reply from right beside us.
         const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
-        if (bt && (reply || !passReply && dp < (hl ? 15 : bubD)) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
-          passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
+        // A silent wave only needs to be in view. It never competes for the bubble.
+        const handOnly = welcome?.event?.type === 'promise' && !welcome.line && camera;
+        if ((handOnly || bt && (reply || !passReply && dp < (hl ? 15 : bubD))) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
+          if (handOnly) {
+            if (social.journal.apply({...welcome.event,id:a.npc.uuid,at:Date.now()})) {
+              a.wv = 2.2; a.gw = simT + 90;
+            }
+          } else {
+            passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
+          }
         }
       }
     }

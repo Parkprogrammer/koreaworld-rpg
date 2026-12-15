@@ -25,9 +25,16 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   const run = v > (old === 2 ? 2.25 : 2.65) || (old === 2 && !distance && a._pace > 2.25);
   const mode = moving ? (run ? 2 : 1) : idleMode;
   if (old !== mode && old != null) {
-    a.fadeMode = old;
-    a.fadePhase = old > 0 ? a.p : a.idlePhase;
-    a.fadeTime = 0;
+    // Reversing the same pair also reverses the smoothstep clock. One
+    // stationary steering frame must not turn a full stride into an idle.
+    const duration = mode === -2 || old === -2 ? .38 : .16;
+    a.fadeTime = a.fadeMode === mode ? Math.max(0, duration - a.fadeTime) : 0;
+    // Only two poses fit the crowd texture. If a third arrives while
+    // yielding, keep the dominant pose as the source of the next blend.
+    if (a.fadeMode == null || a.fadeMode === mode || a.fadeWeight <= .5) {
+      a.fadeMode = old;
+      a.fadePhase = old > 0 ? a.p : a.idlePhase;
+    }
   }
   a.gaitMode = mode;
   a.gaitSpeed = v;

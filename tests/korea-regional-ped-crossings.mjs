@@ -170,7 +170,8 @@ assert.equal(redMove, 0, 'people stand at the kerb on red');
 console.log('[PASS] 2. wait on red, cross on green');
 
 // A short, synthetic crossing isolates the greeting from traffic and crowd steering.
-// The pedestrian must wait on red, keep walking on green, then wave on the pavement.
+// The pedestrian must wait on red, keep walking on green, then wave on the
+// pavement once the player turns from looking north to looking east.
 const id = 'crossing-neighbour', place = npc.activeGu, journal = npc.social.journal;
 const at = Date.now() - 36 * 3600000;
 journal.apply({ type:'talk', id, place, at:at-60000 });
@@ -193,8 +194,13 @@ walk(60);
 assert.ok(walker.x > X+1.6 && walker._crossWalk, 'green light starts the walk without a greeting pause');
 assert.equal(journal.recall(id).promise.wave, 0, 'the daily greeting was not spent in the road');
 walk(90);
-assert.ok(!walker._crossWalk && walker.wv > 0 && journal.recall(id).promise.wave > at, 'the greeting still happens after crossing');
-console.log('[PASS] 3. a promised greeting waits until the far pavement');
+assert.ok(!walker._crossWalk && walker.x > X+3, 'the pedestrian reached the far pavement');
+assert.equal(journal.recall(id).promise.wave,0,'an off-screen pedestrian cannot spend the greeting');
+camera.lookAt(X+4,1.7,Z);
+camera.updateMatrixWorld();
+walk(16);
+assert.ok(walker.wv > 0 && journal.recall(id).promise.wave > at, 'the greeting still happens after turning to face the pedestrian');
+console.log('[PASS] 3. a promised greeting waits for the far pavement and the player to look');
 
 // 4. Probe the same manager at controlled distances from a shared leisure anchor.
 // This exercises guidance and arrival, without claiming to test Seoul pathfinding.
