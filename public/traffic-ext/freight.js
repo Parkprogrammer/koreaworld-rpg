@@ -80,7 +80,7 @@ export function createFreight({ assetUrl, origin: O, region }) {
   const toXZ = (la, lo) => [(lo - O.lon) * O.kx, (O.lat - la) * O.kz];
   const PORT = PORT_LL.map(([la, lo, r]) => [...toXZ(la, lo), r]);
   const tiles = new Map(), T = 6000, stats = { siteTiles: 0, sites: 0 };
-  let sites = [], px = NaN, pz = NaN, rural = false;
+  let sites = [], px = NaN, pz = NaN, rural = false, siteKeys;
   // 식당가: 1 km 격자 [x, z, n], 처음 쓸 때 한 번 받음
   const MG = new Map(); let mealP = null;
   const loadMeal = () => mealP ??= fetch(assetUrl('data/meal-hubs.bin')).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => {
@@ -141,6 +141,7 @@ export function createFreight({ assetUrl, origin: O, region }) {
   const nearSite = (x, z, r) => { for (const s of sites) if ((s[0] - x) ** 2 + (s[1] - z) ** 2 < r * r) return true; return false; };
   // 공사장 자리: site-veh 6 km 타일의 덤프트럭(차종 7), 100 m 안은 하나로
   const load = (X, Z) => {
+    if (siteKeys && !siteKeys.has(X + '_' + Z)) return;
     const k = X + ',' + Z; if (tiles.has(k)) return; tiles.set(k, null);
     fetch(assetUrl(`data/site-veh/p_${X}_${Z}.bin`)).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => {
       const out = [];
@@ -150,10 +151,14 @@ export function createFreight({ assetUrl, origin: O, region }) {
   };
   return {
     stats,
-    update(x, z) {
-      if (Math.hypot(x - px, z - pz) < 500) return; px = x; pz = z;
+    update(x, z, available) {
+      // The traffic manager passes null while the parking index loads. Refresh
+      // even at a standstill when it arrives. Standalone callers can omit it.
+      if (available === siteKeys && Math.hypot(x - px, z - pz) < 500) return;
+      siteKeys = available; px = x; pz = z;
       loadMeal(); loadPort(); loadHome(); stats.mealFood = foodNear(x, z, 800); stats.homeHh = homeNear(x, z, 800);
       const R = region?.(O.lat - z / O.kz, O.lon + x / O.kx); rural = !!R && /군$/.test(R.sigungu || ''); stats.rural = rural; stats.sigungu = R?.sigungu || '';
+      if (siteKeys === null) return;
       const X = Math.floor(x / T), Z = Math.floor(z / T);
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) load(X + a, Z + b);
       for (const k of tiles.keys()) { const [a, b] = k.split(',').map(Number); if (Math.abs(a - X) > 2 || Math.abs(b - Z) > 2) tiles.delete(k); }
