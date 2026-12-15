@@ -6,7 +6,8 @@
 //   province at its own share of trips by bike (BIKE_SHARE, national travel survey 2021, Sejong = 1): riders on the
 //   regional street graph near the player (classes 2 to 4, not expressways or trunk roads), at the right kerb of the road (half width
 //   less 0.7 m), going on at each junction along the straightest street ahead. They do not stop at signals; cars do not see them (the
-//   kerb line is outside the car lanes).
+//   kerb line is outside the car lanes). At a level crossing whose alarm is on (props-ext/level-crossings.js shut(): the road points of
+//   the crossing) a street rider waits XING_AHEAD m before it until the booms rise (Road Traffic Act art. 24 binds bicycles as vehicles).
 // How many: a pool of N (8, low spec 4) generic bikes and riders (the cyclists.js model, its own InstancedMesh, 1 draw call, hidden when
 // nobody rides), by daytime (dayRide: none before 06:00, full 07:00 to 19:00, none after 21:00, times the regional pedestrian curve) and
 // by place: up to PARK_SHARE of the pool within reach of a park path, and the city's street level (BIKE_CITIES) on its streets. All
@@ -22,6 +23,9 @@ export const BIKE_CITIES = [
   ['Changwon', 35.2280, 128.6811, 7000, 0.8],
   ['Daejeon', 36.3504, 127.3845, 9000, 0.7],
 ];
+export const XING_AHEAD = 6, XING_SIDE = 3;
+// 건널목 앞인가: 앞 방향 (fx, fz)으로 0.3 ~ XING_AHEAD m, 옆으로 XING_SIDE m 안에 경보 중인 찻길 점이 있으면 참
+export function xingAhead(x, z, fx, fz, pts) { for (const p of pts) { const dx = p[0] - x, dz = p[2] - z, a = dx * fx + dz * fz; if (a > .3 && a < XING_AHEAD && Math.abs(dx * fz - dz * fx) < XING_SIDE) return true; } return false; }
 export const CITY_FADE = 3000, PARK_SHARE = 0.75, NEAR = 900, FAR = 700, SPAWN_MIN = 160, SPAWN_MAX = 600;
 const hs = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const cellKey = (i, j) => i * 100003 + j;
@@ -67,7 +71,7 @@ export function createCityCyclists(parks, ctx) {
   let mesh = null;
   const riders = Array.from({ length: N }, (_, i) => ({ i, on: false, kind: '', path: null, e: null, s: 0, dir: 1, v: 5 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), S0 = new THREE.Vector3(0, 0, 0), UP = new THREE.Vector3(0, 1, 0);
-  const stats = { riding: 0, park: 0, street: 0, spawns: 0, city: null, want: 0 };
+  const stats = { riding: 0, park: 0, street: 0, held: 0, spawns: 0, city: null, want: 0 };
   // point [x, z, dx, dz] at s on a flat [x, z, ...] line with cumulative lengths
   const at = (p, cum, s) => { let lo = 0, hi = cum.length - 1; while (hi - lo > 1) { const m = (lo + hi) >> 1; if (cum[m] <= s) lo = m; else hi = m; } const t = (s - cum[lo]) / ((cum[hi] - cum[lo]) || 1), a = lo * 2, b = hi * 2; return [p[a] + (p[b] - p[a]) * t, p[a + 1] + (p[b + 1] - p[a + 1]) * t, p[b] - p[a], p[b + 1] - p[a + 1]]; };
   const nearBox = (pa, px, pz, r) => px > pa.box[0] - r && px < pa.box[1] + r && pz > pa.box[2] - r && pz < pa.box[3] + r;
@@ -137,10 +141,12 @@ export function createCityCyclists(parks, ctx) {
     ensureMesh(); mesh.visible = true;
     // street riders take the city's part of the pool, the rest goes to the parks
     const streetN = C.w > 0 ? Math.round(want * (C.w * 0.75) / share) : 0;
-    let cand = null, riding = 0, park = 0, street = 0;
+    let cand = null, riding = 0, park = 0, street = 0, held = 0;
+    const shut = ctx.scene?.userData?.trainsApi?.()?.shut?.() || [];
     for (const r of riders) {
       if (r.on) {
         if (r.kind === 'park') { r.s += r.dir * r.v * dt; if (r.s < 0 || r.s > r.path.L) r.on = false; }
+        else if (shut.length && (() => { const [x, , z, yaw] = pose(r); return xingAhead(x, z, Math.sin(yaw), Math.cos(yaw), shut); })()) held++;
         else { r.s += r.v * dt; while (r.on && r.s > r.e.L) { const n = nextEdge(r.e); if (!n) r.on = false; else { r.s -= r.e.L; r.e = n; } } if (r.on && !okEdge(r.e)) r.on = false; }
         if (r.on) { const [x, , z] = pose(r), d = Math.hypot(x - px, z - pz); if (d > FAR || r.i >= want && ctx.unseen(x, z, px, pz) && d > SPAWN_MIN) r.on = false; }
       }
@@ -154,7 +160,7 @@ export function createCityCyclists(parks, ctx) {
       mesh.setMatrixAt(r.i, M);
     }
     mesh.instanceMatrix.needsUpdate = true;
-    Object.assign(stats, { riding, park, street });
+    Object.assign(stats, { riding, park, street, held });
   }
   function dispose() { if (mesh) { ctx.scene?.remove(mesh); mesh.geometry.dispose(); mesh.material.dispose(); mesh = null; } }
   return { update, dispose, stats, riders, paths, pose };
