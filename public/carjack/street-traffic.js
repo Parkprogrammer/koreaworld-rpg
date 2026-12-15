@@ -334,13 +334,13 @@ export function createStreetTraffic() {
       bEl.innerHTML = '<div style="width:44px;height:44px;margin:0 auto;border-radius:50%;background:#fff;border:5px solid #d62828;box-sizing:border-box;color:#111;font-size:17px;line-height:34px;font-variant-numeric:tabular-nums;letter-spacing:-.04em"></div><small style="display:block;margin-top:3px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)"></small>';
       document.body.appendChild(bEl);
     }
-    const kmh = be ? Math.round(be.vl * 3.6) : 0, key = kmh + (be?.vo ? 'o' : be?.kr ? 'k' : 'e');
+    const szn = !!(be && (be.szR || be.sz)), kmh = be ? (szn ? 30 : Math.round(be.vl * 3.6)) : 0, key = kmh + (szn ? 's' : be?.vo ? 'o' : be?.kr ? 'k' : 'e'); // 어린이보호구역 길(src/traffic schoolZone, 단속 카메라 traffic-ext/school-cam.js와 같은 구역)은 30
     bEl.style.display = kmh ? '' : 'none';
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
-    bEl.lastChild.textContent = be.vo ? '제한속도' : '제한속도 추정';
-    bEl.title = be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
+    bEl.lastChild.textContent = szn ? '어린이보호구역' : be.vo ? '제한속도' : '제한속도 추정';
+    bEl.title = szn ? '어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정' : be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
   }
   return {
     get limit() { return { loaded: limSt === 2, shown: bK }; },

@@ -29,4 +29,6 @@ E = [Object.assign(mk(false, E[0].pts[0]))]; C = run(60 / 3.6, 4); assert.equal(
 // 순간이동은 아님
 const en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8')); for (const k of Object.values(SCAM_MSG)) assert.ok(en[k], k);
 assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /cam\.update\(dt, x, z, h, ctx\); stats\.cam = cam\.stats;/);
+// 제한속도 표지도 보호구역 길에서는 30(카메라와 같은 구역 e.szR, e.sz)
+{ const st = (await import('node:fs')).readFileSync('public/carjack/street-traffic.js', 'utf8'); assert.match(st, /const szn = !!\(be && \(be\.szR \|\| be\.sz\)\), kmh = be \? \(szn \? 30 :/); assert.ok(st.includes("szn ? '어린이보호구역'")); }
 console.log('school-cam OK');
