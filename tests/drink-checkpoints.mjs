@@ -1,0 +1,118 @@
+// 연말연시 음주단속 검문(public/traffic-ext/roadworks.js checkpointOn, 검문 구역 z.chk): 12월, 1월 수요일과 금요일 밤 22시 ~ 다음날 2시에
+//   플레이어 둘레 간선 한 곳의 바깥 차로를 라바콘으로 막고 순찰차와 경찰관이 서며, 열린 차로 차는 경찰관 앞에서 CHK_STOP초 서고 간다.
+//  1. checkpointOn 날짜, 요일, 시간 경계(새벽은 전날 밤), 요일 고정 점검은 __game.chk
+//  2. 부산 금요일 23시: 보이지 않는 곳에 검문 구역 하나(순찰차가 든 한 메시), 차가 서서 검사받고 지나감, 라바콘 안으로 들어간 차 없음
+//  3. 12시가 되면 보이지 않을 때 걷힘
+// 실행: node tests/drink-checkpoints.mjs
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import * as THREE from 'three';
+import { CHUNK_SIZE, decodeChunk } from '../src/chunk-format.js';
+import { createKoreaStreamer } from '../src/korea-stream.js';
+import { setTrafficMeta } from '../src/props/streetlights.js';
+import { loadTrafficPack } from '../src/fleet/models.js';
+import { createTrafficManager } from '../src/traffic/index.js';
+import * as RWM from '../public/traffic-ext/roadworks.js';
+import '../scripts/lib/world-static.mjs';
+import '../scripts/lib/han-river.mjs';
+globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
+
+// 1) 날짜와 시간
+{
+  const { checkpointOn: on } = RWM, KST = (y, m, d, h) => Date.UTC(y, m - 1, d, h - 9);
+  const g0 = {};
+  assert.equal(on(23, KST(2026, 12, 18, 23), g0), true, '12월 금요일 23시');
+  assert.equal(on(1, KST(2026, 12, 19, 1), g0), true, '토요일 1시는 금요일 밤');
+  assert.equal(on(2, KST(2026, 12, 19, 2), g0), false, '2시부터 없음');
+  assert.equal(on(21.9, KST(2026, 12, 18, 21), g0), false, '22시 전');
+  assert.equal(on(23, KST(2026, 12, 16, 23), g0), true, '수요일');
+  assert.equal(on(23, KST(2026, 12, 17, 23), g0), false, '목요일');
+  assert.equal(on(23, KST(2027, 1, 29, 23), g0), true, '1월 금요일');
+  assert.equal(on(23, KST(2027, 2, 5, 23), g0), false, '2월은 특별단속 끝');
+  assert.equal(on(23, KST(2026, 11, 27, 23), g0), false, '11월');
+  assert.equal(on(23, KST(2026, 12, 17, 23), { weekday: 4 }), false, '요일 고정 점검은 꺼짐');
+  assert.equal(on(23, KST(2026, 12, 17, 23), { weekday: 4, chk: true }), true, '__game.chk면 켬');
+  assert.equal(on(12, KST(2026, 12, 18, 12), { weekday: 5, chk: true }), false, '낮엔 없음');
+  const G = { P: [], N: [], C: [], mk: (ox, oy, oz) => (x, y, z) => [ox + x, oy + y, oz + z], box() { this.P.push(0); }, quad() {}, frustum() {} };
+  RWM.patrolCar(G, 0, 0, 0, 0); assert.ok(G.P.length >= 8, '순찰차 상자');
+}
+console.log('[PASS] 1. 날짜, 요일, 시간');
+
+const ROOT = process.cwd();
+const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
+globalThis.fetch = async url => {
+  const s = String(url).replace(/^\.?\//, '').replace(/^file:\/\/.*?\/public\//, ''), fp = path.join(ROOT, 'public', s);
+  if (!s.includes('://') && fs.existsSync(fp)) { const b = fs.readFileSync(fp); return { ok: true, status: 200, json: async () => JSON.parse(b), arrayBuffer: async () => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) }; }
+  return { ok: false, status: 404 };
+};
+// a Busan construction site by an arterial (site-veh dump-truck spot)
+const LAT = +(process.argv[2] || 35.13429), LON = +(process.argv[3] || 129.08162), X = (LON - O.lon) * O.kx, Z = (O.lat - LAT) * O.kz;
+const kr = createKoreaStreamer({ scene: null, manifest, assetUrl: p => p });
+await kr.readyP;
+const ctx = Math.floor(X / CHUNK_SIZE), ctz = Math.floor(Z / CHUNK_SIZE), full = new Map();
+for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) {
+  const d = decodeChunk((await kr.buildChunk(ctx + dx, ctz + dz)).raw);
+  full.set((ctx + dx) + ',' + (ctz + dz), d.roads.map(r => { const pts = []; for (let i = 0; i < r.pts.length; i += 2) pts.push([r.pts[i], r.pts[i + 1]]); return { c: r.c, w: r.w, o: r.flags & 1 ? 1 : 0, pts }; }));
+}
+const loaded = new Map();
+let cc = 1;
+const streamer = {
+  get committedCount() { return cc; },
+  *roadWaysAround(x, z, r) { const x0 = Math.floor((x - r) / CHUNK_SIZE), x1 = Math.floor((x + r) / CHUNK_SIZE), z0 = Math.floor((z - r) / CHUNK_SIZE), z1 = Math.floor((z + r) / CHUNK_SIZE); for (let tz = z0; tz <= z1; tz++) for (let tx = x0; tx <= x1; tx++) { const a = loaded.get(tx + ',' + tz); if (a) yield* a; } },
+  roadSegsAround: () => [],
+};
+const coll = { hasRoad: () => false, roadAt: () => 0, sidewalkAt: () => 0, kindAt: () => 1, push: () => null };
+setTrafficMeta(JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/traffic-meta.json'), 'utf8')));
+const ws = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/data/world-static.json'), 'utf8'));
+await loadTrafficPack('models/traffic-pack.fmb');
+globalThis.__game = { env: { tod: 'night' }, hour: 23, weekday: 5, chk: true }; // 금요일 밤, 검문 켬(요일 고정 점검은 __game.chk)
+const st = { pos: new THREE.Vector3(X, 0, Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };
+const scene = new THREE.Scene();
+const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, streamer, busLines: ws.busLines });
+await T.readySignals;
+const tick = async (n, dt = 1 / 30) => { for (let k = 0; k < n; k++) { T.update(dt, st.pos, null, null); if (k % 30 === 29) await new Promise(r => setTimeout(r, 1)); } };
+T.onTeleport(st.pos);
+for (const k of full.keys()) loaded.set(k, full.get(k)); cc++;
+await tick(30);
+
+// 2) 검문 구역이 보이지 않는 곳에 생김
+let rw = T.stats().roadworks, zone = null;
+for (const yaw of [0, Math.PI, Math.PI / 2, -Math.PI / 2, 0, Math.PI]) { zone = [...(T.roadworks?.zones.values() || [])].find(z => z.chk); if (zone) break; st.camYaw = yaw; await tick(150); }
+rw = T.stats().roadworks;
+assert.ok(zone, `검문 구역 (${JSON.stringify(rw)})`);
+assert.equal([...T.roadworks.zones.values()].filter(z => z.chk).length, 1, '한 곳');
+assert.ok(zone.ch[0].e.c >= 2 && zone.ch[0].e.c <= 3, '간선 c2~3');
+const mesh = scene.getObjectByName('regional-roadworks');
+assert.ok(mesh && mesh.geometry.attributes.position.count > 500, '라바콘, 순찰차, 경찰관 한 메시');
+console.log(`[info] checkpoint chain c${zone.ch[0].e.c}, ${zone.lane + 1} lanes, ${zone.L | 0} m, cones ${zone.s0 | 0}..${zone.s3 | 0}`);
+// 3) 5분: 차가 서서 검사받고 지나감
+const S = a => a.edge.rw.o + a.motion[0];
+const [mx, mz] = (() => { const [e, s] = RWM.chainLoc(zone.ch, zone.s0 - 40); let i = 0; for (; i + 2 < e.cumLen.length && e.cumLen[i + 1] < s; i++); return [e.pts[i * 2], e.pts[i * 2 + 1]]; })();
+st.pos.set(mx, 0, mz);
+const viol = [];
+let stopped = 0;
+for (let k = 0; k < 300 * 30; k++) {
+  T.update(1 / 30, st.pos, null, null);
+  if (k % 30 === 29) await new Promise(r => setTimeout(r, 1));
+  for (const a of T.agents) {
+    if (!a.active || a.edge?.rw?.z !== zone) continue;
+    const s = S(a), hl = a.len * 0.5;
+    if (s + hl > zone.s1 && s - hl < zone.s2 && a.lane === zone.lane) viol.push([k, a.slot, s | 0]);
+    if (a.lane === zone.lane - 1 && a.motion[1] < 0.3 && Math.abs(s + hl - (zone.s1 + RWM.CHK_AT - 1.5)) < 2.5) stopped++;
+  }
+}
+rw = T.stats().roadworks;
+console.log(`[info] 5 min: checked ${rw.checked || 0}, through ${rw.through}, stopped samples at the officer ${stopped}, inside the cones ${viol.length}`);
+assert.ok((rw.checked || 0) >= 2, '차가 경찰관 앞에서 서서 검사받음');
+assert.ok(rw.through >= 2, '검사 뒤 지나감');
+assert.equal(viol.length, 0, '라바콘 안으로 들어간 차 없음');
+console.log('[PASS] 2. 금요일 밤 검문: 차가 서서 검사받고 지나감');
+// 4) 낮 12시: 보이지 않으면 걷힘
+globalThis.__game.hour = 12;
+st.pos.set(X + 3000, 0, Z);
+await tick(60);
+assert.equal([...T.roadworks.zones.values()].filter(z => z.chk).length, 0, '낮엔 검문 없음');
+console.log('[PASS] 3. 낮에는 걷힘');
+console.log('[PASS] drink-checkpoints');
+process.exit(0);
