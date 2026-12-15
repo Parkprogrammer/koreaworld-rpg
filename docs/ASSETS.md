@@ -134,16 +134,21 @@ The same command without `--write` checks them.
 | [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. The [department store](https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000) to the southeast has seven above-ground levels. Its 35 m roof height is estimated at 5 m per level. 주거동 입구 방향은 추정입니다. 남동쪽 백화점은 공식 층별 안내의 지상 7개 층에 층당 5m를 적용해 높이를 추정했습니다. |
 | [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
 | [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
-| [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
-| [Yeongdeungpo / 영등포역](../scripts/blender/station_yeongdeungpo.py) | [West wing](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [entrance](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). A two-passage frontage on the OSM and V-World station deck. The eastern elevation and 38 m roof are estimates. 선로 위 역사에 통로 두 곳을 남겼습니다. 서쪽 외관과 출입구는 사진을 참고했고 동쪽과 지붕 높이 38m는 추정했습니다. |
+| [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) `cheongnyangni-station.glb` | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
+| [Yeongdeungpo / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [West wing](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [entrance](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). A two-passage frontage on the OSM and V-World station deck. The eastern elevation and 38 m roof are estimates. 선로 위 역사에 통로 두 곳을 남겼습니다. 서쪽 외관과 출입구는 사진을 참고했고 동쪽과 지붕 높이 38m는 추정했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
 
-The plazas at Seoul Station, DDP, COEX and Lotte World Mall use the same illustrated granite
-texture from `scripts/gwanghwamun/plaza_kit.py`. The 60 cm joints are estimated. After the terrain
+`scripts/gwanghwamun/gen_streets.py` generates four plaza models under `public/models/heroes/`.
+
+`seoul-station-street.glb`, `ddp-street.glb`, `coex-street.glb`, `lotte-mall-street.glb`
+
+The plazas at Seoul Station, DDP, COEX and Lotte World Mall share `tex/plaza-granite.png`
+from `scripts/gwanghwamun/plaza_kit.py`. The estimated slab width is 60 cm. After the terrain
 or compressed plaza models change, run `node scripts/gwanghwamun/fit-plaza-paving.mjs --write`
 before watermarking. The bake keeps the street outlines and follows the terrain triangles.
 
 서울역, 동대문디자인플라자, 코엑스, 롯데월드몰 광장은 직접 만든 화강석 무늬를 공유합니다.
+`scripts/gwanghwamun/gen_streets.py`에서 광장 모델 네 개를 생성합니다.
 판석 한 변은 60cm로 가정했습니다. 지형이나 압축된 광장 모델이 바뀌면 워터마크를 넣기 전에
 `node scripts/gwanghwamun/fit-plaza-paving.mjs --write`로 기존 광장 경계를 유지하면서 바닥을 지형에 맞춥니다.
 
