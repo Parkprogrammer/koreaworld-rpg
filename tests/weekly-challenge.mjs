@@ -114,12 +114,9 @@ try {
   // 해돋이(주간 따로 둔 기록), 역 5곳(걷기만), 이동 거리, 엽서, 투어
   setWeek(['sun', 'metro', 'trips']);
   const S = cd.weekly.saved;
-  // Check the 50 km boundary before the jump from Jeongdongjin to Busan adds a real trip.
-  poll();
-  const k0 = Wk.base.trips;
-  assert.ok(Number.isFinite(k0), 'baseline taken at first sight this week');
-  S.trips.km = k0 + 49; poll(); assert.ok(!Wk.done.trips);
-  S.trips.km = k0 + 50.5; poll(); assert.ok(Wk.done.trips && !Wk.all);
+  // 이동 거리는 이번 주 처음 본 값이 기준. 아래에서 정동진(강릉 도장, d1a4b35d2)과 부산을 오가는 것도 도시 사이 이동이라 그 전에 확인
+  poll(); const k0 = Wk.base.trips; assert.ok(Number.isFinite(k0), 'baseline taken at first sight this week'); S.trips.km = k0 + 49; poll(); assert.ok(!Wk.done.trips); S.trips.km = k0 + 50.5; poll();
+  assert.ok(Wk.done.trips && !Wk.all, 'trips 50 km from the week baseline');
   const jd = cd.sun.spots.find(s => s.name === '정동진'); env.tod = 'morning'; st.camYaw = -Math.PI / 2;
   for (let i = 0; i < 3; i++) go(jd.x + 30, jd.z);
   assert.ok(toasts.includes(`🏅 주간 도전 완료: 🌅 바닷가에서 해돋이나 해넘이 보기 +${WEEK_REWARD.task[0]} XP`));
@@ -130,7 +127,7 @@ try {
   for (const s of busan.slice(0, 5)) { go(s.ent[0][0], s.ent[0][1]); }
   assert.equal(Wk.keys.metro.length, 5, 'metro keys ' + JSON.stringify(Wk.keys.metro));
   assert.ok(toasts.includes(`🏅 주간 도전 완료: 🚇 지하철역 5곳 출입구 지나기 +${WEEK_REWARD.task[0]} XP`));
-  assert.ok(Wk.done.trips && Wk.all, 'trips 50 km from the week baseline, all three');
+  assert.ok(Wk.all, 'all three');
   setWeek(['post', 'tour', 'bus'], '부산');
   S.post = { a: 3 }; poll(); S.post.b = 2; poll(); assert.ok(Wk.done.post, 'two more postcards');
   S.tour = { done: { 'x': KST(2026, 11, 30) } }; poll(); assert.ok(!Wk.done.tour, 'tour finished last week does not count');

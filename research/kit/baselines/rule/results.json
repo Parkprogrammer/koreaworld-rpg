@@ -3,8 +3,8 @@
  "protocol": 1,
  "agent": "rule",
  "quick": false,
- "gitCommit": "833629688a036fa43c752c4d3758423446f8ec71",
- "node": "v22.23.5",
+ "gitCommit": "72f5883bd451e7be404088e3ca3b6813b9acca53",
+ "node": "v26.7.0",
  "inputs": {
   "public/data/citizens/capacity.bin": "fb34d72c2289d2b634efdc61a63cec847b9ea1b466ada7fffde343670b4b2dd8",
   "research/seoulsim/data/living-pop-gu-2025.json": "8833c8c9fd377354ba3c632b4649c484b931ae9c242b4fd7cc6d28a68f225066",
@@ -716,14 +716,14 @@
  },
  "agentSeconds": {
   "society": [
-   0.01,
-   0.01,
-   0.01
+   0,
+   0,
+   0
   ],
   "daily": [
-   0.01,
-   0.01,
-   0.01
+   0,
+   0,
+   0
   ]
  }
 }

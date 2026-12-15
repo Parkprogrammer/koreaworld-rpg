@@ -14,6 +14,11 @@ import { bokOf, holidayOf, isSuneung, kstDate, lunarEve, schoolCeremony, summerP
 //   비 오는 동안(게임 날씨 rain) S.rain [기울기, 상수 km/h]: 맑은 날 속도 x 0.852 + 1.75 (모문기, 이승주 2017 대한토목학회논문집 37(5), 단속류 도시부 도로 전 시간대 회귀)
 //   core(출발이나 도착이 서울 도심, 사대문 안 S.coreBox)면 S.core 배(서울시 2016 도심 19.0, 전체 24.2 km/h)
 export const inCore = (S, la, lo) => { const b = S?.coreBox; return !!b && la >= b[0] && la <= b[1] && lo >= b[2] && lo <= b[3]; };
+// 버스 도착 안내 분(city-interact 정류장): 다가오는 버스까지 곧은 거리 d(m) x 길 굽음(detour, 추정)을 노선 종류 평균 운행속도로.
+// 서울 시내버스 2023 평균(정류장 정차 포함, 서울시 분석 2024-09 보도): 전체 18.0, 간선 17.9, 지선 17.1, 광역 24.7 km/h.
+// 서울 번호 체계: 9로 시작하는 네 자리 광역, 세 자리 간선, 네 자리 지선. 지방 모드(regional)는 전체 평균(추정)
+export function busKind(no, regional = false) { const n = String(no ?? '').trim(); return regional ? 'all' : /^9\d{3}$/.test(n) ? 'metro' : /^\d{3}$/.test(n) ? 'trunk' : /^\d{4}$/.test(n) ? 'branch' : 'all'; }
+export function busEtaMin(S, d, no, regional = false) { const v = (S?.[busKind(no, regional)] ?? S?.all ?? 18) / 3.6; return Math.max(1, Math.round(d * (S?.detour ?? 1.2) / v / 60)); }
 export function roadKmh(S, h, t = Date.now(), core = false) { if (!S) return 22; const dt = dayType(t), g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd; let v = dt !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
   if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; if (S.rain && globalThis.__game?.weather?.mode === 'rain') v = v * S.rain[0] + S.rain[1]; if (core && S.core) v *= S.core; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {

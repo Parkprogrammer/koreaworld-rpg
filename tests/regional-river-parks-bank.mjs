@@ -2,7 +2,7 @@
 // shots-1212-w 1: 태화강 하구(35.535, 129.370) 추정 길 192조각이 모두 항만 쪽 cover 0(도시 지면) 위, 6차로 간선 옆이었음.
 // 런타임 지형(src/korea-stream.js buildTerrain, 오프라인: WorldCover 칸 + 건물 + 길)을 네 강(태화강, 금호강, 영산강, 갑천) 추정 길 따라 4 m마다 읽어:
 //  1. 강마다 추정 길 2 km 이상 남음(OSM 없는 곳은 추정으로 채움)
-//  2. 둔치 덮개(숲 1, 잔디 2, 캠퍼스 녹지 5, 7, 모래 8, 습지 10, 농경지 11, 맨땅 12) 99% 이상, 도시 지면(0) 0.2% 이하, 둔치 아닌 연속 구간 24 m 이하
+//  2. 둔치 덮개(숲 1, 잔디 2, 캠퍼스 녹지 5, 7, 모래 8, 습지 10, 농경지 11, 맨땅 12, 둔치 흙 운동장 4) 99% 이상, 도시 지면(0) 0.2% 이하, 둔치 아닌 연속 구간 24 m 이하
 //  3. 태화강 하구 점 400 m 안 추정 길 없음
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -27,7 +27,8 @@ const coverAt = async (x, z) => {
   const t = T.get(k);
   return t.cover[Math.round((z - t.z0) / t.cell) * t.n + Math.round((x - t.x0) / t.cell)];
 };
-const BANK = new Set([1, 2, 5, 7, 8, 10, 11, 12]);
+// 4: 위성 흙 등급(850c40267)이 둔치 운동장을 마사토(4)로 넣는다. 맨땅(12)과 같은 흙이라 둔치로 본다
+const BANK = new Set([1, 2, 4, 5, 7, 8, 10, 11, 12]);
 const d = JSON.parse(fs.readFileSync('public/props/river-parks.json', 'utf8'));
 assert.deepEqual(d.rivers.map(r => r.id), ['taehwa', 'geumho', 'yeongsan', 'gapcheon']);
 const res = {};

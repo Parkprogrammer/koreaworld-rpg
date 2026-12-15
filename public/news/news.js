@@ -7,7 +7,7 @@
 // 다른 모듈도 소식을 올릴 수 있다: __game.news.post({ e, n, b, x?, z?, k? }).
 // 규칙과 문구: public/data/news/events.json (장소, 날짜는 실제, 배율과 확률은 추정치).
 import { LUNAR, bokOf, holidayOf, isDaeboreum, isRestDay, isSuneung, monsoonOf, mulTtae, summerPeak } from '../lib/kr-holidays.js';
-import { aqGrade } from '../lib/air-grade.js';
+import { aqGrade, pollenLevel } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { treePeak, bloomAt } from '../lib/tree-season.js';
@@ -121,7 +121,7 @@ export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = n
       add({ k: 'fare', e: T.fareTaxi[0], n: fmt(T.fareTaxi[1], { s: R.label, a: nx.taxiBase.toLocaleString() }), b: fmt(T.fareTaxi[g < 0 ? 2 : 3], { s: R.label, mo: +nx.from.slice(5, 7), dd: +nx.from.slice(8, 10), o: tr.taxiBase.toLocaleString(), a: nx.taxiBase.toLocaleString(), m: nx.taxiStepM || tr.taxiStepM }), s: at(7), t: at(22), p: 1, sd: R.label }); } }
   // 새해 달라지는 것(J.newRules [{from, wage, np}]): 시행일부터 7일 동안 전국 소식 한 건. 숫자는 economy/econ-core.js LAW, lib/kr-paycheck.js RATES와 같은 값 (tests/news.mjs가 맞춰 봄)
   { const ds = K.y + '-' + String(K.m).padStart(2, '0') + '-' + String(K.d).padStart(2, '0'), dd = s => Date.parse(s + 'T00:00:00Z') / 864e5;
-    for (const R of J.newRules?.rows || []) { const g = dd(ds) - dd(R.from); if (T.newRules && g >= 0 && g < 7) add({ k: 'rules', e: T.newRules[0], n: fmt(T.newRules[1], { y: +R.from.slice(0, 4) }), b: fmt(T.newRules[2], { w: R.wage.toLocaleString(), np: R.np }), s: at(6), t: at(23), p: 1 }); } }
+    for (const R of J.newRules?.rows || []) { const g = dd(ds) - dd(R.from); if (T.newRules && g >= 0 && g < 7) add({ k: 'rules', e: T.newRules[0], n: fmt(T.newRules[1], { y: +R.from.slice(0, 4) }), b: fmt(T.newRules[2], { w: R.wage.toLocaleString(), np: R.np, ca: R.ca }), s: at(6), t: at(23), p: 1 }); } }
   // 벚꽃 만개, 단풍 절정(lib/tree-season.js treePeak, 길가 나무 색과 같은 계산): 그 시도 대표 좌표 위도로 그날이면 소식 한 건 (남쪽부터 북쪽으로 올라감)
   /* 김장 적기(weather.kimjang, 시도 중심 평년 기온 추정): 시작하는 날 그 시도 소식 */
   { const W = globalThis.__game?.weather; if (KR && T.kimjang && W?.kimjang) for (const [sd, c] of Object.entries(KR.sido || {})) { const kj = W.kimjang(K.t0 + 12 * H, c[0], c[1]); if (kj && Math.abs(kj.start - (K.t0 + 12 * H)) < 6 * H) add({ k: 'kimjang', id: 'kimjang:' + sd + ':' + K.key, e: T.kimjang[0], n: fmt(T.kimjang[1], { s: sd }), b: fmt(T.kimjang[2], { s: sd }), s: at(7), t: at(20), p: 1, sd }); } }
@@ -262,6 +262,7 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
   // 날씨 상태에서 나오는 특보 (켜진 순간을 기억)
   // 특보 한 건 = 날씨가 바뀐 한 번(gen). 걷다가 가까운 구가 바뀌어 글을 다시 만들어도 id 는 그대로라 띠,카드가 다시 뜨지 않음
   const wx = { cur: null, k: null, gen: 0 }, WIND_WARN = 14, DRY_RH = 30;
+  let RC = null; import('../props-ext/trains.js').then(m => { RC = m.railC; }, () => {}); // 레일 온도(폭염 KTX 서행, 열차와 같은 셈)
   function weatherEvent() {
     const W = G.weather, mode = W?.mode, L = W?.liveData, t = now(), K = kstDay(t), h = new Date(t + KST).getUTCHours();
     const live = !!L?.live, c = live ? L.tempLive ?? L.tempC : null; // 실황(플레이어가 있는 곳)일 때만 실제 기온 (게임 시각으로 옮기기 전 값)
@@ -280,6 +281,8 @@ export async function createNews({ G, toast = () => {}, toXZ, THREE }) {
     // 첫눈: 실황 눈이 이 겨울(7월부터 이듬해 6월) 그 시도에서 처음 온 날은 '첫눈' 글 (sv.fs에 시도마다 날짜를 적음). 많은 눈(wxSnowL)은 그대로
     // 첫 영하: 다른 날씨 글이 없는 아침(5~10시), 실황 기온이 이 겨울 그 시도에서 처음 0도 아래로 내려간 날 (sv.fs에 'ice:' 붙여 적음)
     if (!k && (live ? c != null && c < 0 : W?.climOn && L.tempC < 0) && h >= 5 && h < 10 && T.wxFirstIce) { /* 평년 날씨면 모형 기온으로(글은 wxFirstIceG) */ const sk = 'ice:' + (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirstIce'; }
+    if (!k && T.wxPollen && (live || W?.climOn) && h >= 10 && h < 17 && pollenLevel(K.m, L?.tempC, L?.windSpeedMs, /^(rain|snow)$/.test(mode))?.g === 3) k = pollenLevel(K.m, 20, 2).tree ? 'wxPollen' : 'wxPollenW'; /* 꽃가루 매우 높음(lib/air-grade.js, 기상청 꽃가루농도위험지수 철과 조건, 추정) */
+    if (k === 'wxHeat' && T.wxRail && RC && RC(W, h) >= 55) k = 'wxRail'; /* 한낮 레일 55도(기온 + 햇볕 몫, props-ext/trains.js railC): 고속선 KTX 서행 */
     if (k === 'wxSnow' && (live || W?.climOn) && T.wxFirst) { const sk = (K.m >= 7 ? K.y : K.y - 1) + ':' + region()[0]; sv.fs ||= {}; if (!sv.fs[sk]) { sv.fs[sk] = K.key; save(); } if (sv.fs[sk] === K.key) k = 'wxFirst'; }
     wx.gen = wxGen(wx, k);
     if (!k) return (wx.cur = null);

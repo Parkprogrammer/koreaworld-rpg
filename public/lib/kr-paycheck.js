@@ -96,14 +96,29 @@ export function resTax(regionId, m, head = true) {
   return -(regionId === 'seoul' || regionId === 'gangnam' ? RES_TAX.seoul : RES_TAX.other);
 }
 // 아동수당(아동수당법, 보건복지부): 아이 한 명 월 10만 원, 매달 25일. 나이 상한(미만): 2018-09 6세, 2019-09 7세, 2022-04 8세,
-//   2026 9세(4월에 1~3월 소급), 그 뒤 해마다 1세씩 2030 13세 미만(뉴시스 2026-04-23, 2027년부터는 예정). 비수도권 +5,000원
-//   (인구감소지역 우대 1만, 특별 2만 원은 시군 표가 없어 뺌, 단순화). 부모급여(2024~): 0세 월 100만, 1세 50만 원(아동수당과 함께)
-export const CHILD_ALLOW = { won: 100000, under: [['2018-09', 6], ['2019-09', 7], ['2022-04', 8], ['2026-01', 9], ['2027-01', 10], ['2028-01', 11], ['2029-01', 12], ['2030-01', 13]], nonCap: 5000, cap: ['seoul', 'gangnam', 'gyeonggi', 'incheon'], parent: [1000000, 500000] };
-/** 아이 나이 childAge(만), 사는 곳 regionId, 그 달 키 'YYYY-MM'일 때 한 달 아동수당 + 부모급여(원) */
-export function childAllow(childAge, regionId, ym) {
+//   2026 9세(4월에 1~3월 소급), 그 뒤 해마다 1세씩 2030 13세 미만(뉴시스 2026-04-23, 2027년부터는 예정). 지역 차등(2026 아동수당법 개정,
+//   2026-01분부터): 비수도권 +5,000원, 인구감소지역 우대 49곳 +1만 원, 특별 40곳 +2만 원(수도권 강화, 옹진, 가평, 연천도 우대, 보건복지부
+//   정책브리핑 명단). 지역사랑상품권으로 받을 때 더 주는 지자체 몫은 뺌(단순화). 부모급여(2024~): 0세 월 100만, 1세 50만 원(아동수당과 함께)
+export const CHILD_ALLOW = { won: 100000, under: [['2018-09', 6], ['2019-09', 7], ['2022-04', 8], ['2026-01', 9], ['2027-01', 10], ['2028-01', 11], ['2029-01', 12], ['2030-01', 13]], nonCap: 5000, cap: ['seoul', 'gangnam', 'gyeonggi', 'incheon'], parent: [1000000, 500000],
+  regFrom: '2026-01', pref: 10000, special: 20000,
+  // 인구감소지역(행정안전부 지정 89곳) 가운데 아동수당 우대, 특별 지역: '시도 줄임 시군구'
+  prefList: '부산 동구,부산 서구,부산 영도구,대구 군위군,대구 남구,대구 서구,인천 강화군,인천 옹진군,경기 가평군,경기 연천군,강원 고성군,강원 삼척시,강원 양양군,강원 영월군,강원 정선군,강원 철원군,강원 태백시,강원 평창군,강원 홍천군,강원 횡성군,충북 옥천군,충북 제천시,충남 공주시,충남 금산군,충남 논산시,충남 보령시,충남 예산군,충남 태안군,전북 김제시,전북 남원시,전북 정읍시,전남 담양군,전남 영광군,전남 영암군,전남 진도군,전남 화순군,경북 고령군,경북 문경시,경북 성주군,경북 안동시,경북 영주시,경북 영천시,경북 울릉군,경북 울진군,경남 거창군,경남 밀양시,경남 산청군,경남 창녕군,경남 함안군',
+  specialList: '강원 양구군,강원 화천군,충북 보은군,충북 영동군,충북 괴산군,충북 단양군,충남 부여군,충남 서천군,충남 청양군,전북 고창군,전북 무주군,전북 부안군,전북 순창군,전북 임실군,전북 장수군,전북 진안군,전남 강진군,전남 고흥군,전남 곡성군,전남 구례군,전남 보성군,전남 신안군,전남 완도군,전남 장성군,전남 장흥군,전남 함평군,전남 해남군,경북 봉화군,경북 상주시,경북 영덕군,경북 영양군,경북 의성군,경북 청도군,경북 청송군,경남 고성군,경남 남해군,경남 의령군,경남 하동군,경남 함양군,경남 합천군' };
+const CA_PROV = [[/부산/, '부산'], [/대구/, '대구'], [/인천/, '인천'], [/경기/, '경기'], [/강원/, '강원'], [/충청북|충북/, '충북'], [/충청남|충남/, '충남'], [/전라북|전북/, '전북'], [/전라남|전남/, '전남'], [/경상북|경북/, '경북'], [/경상남|경남/, '경남']];
+let caSets = null;
+/** 사는 곳 글('경상남도 고성군', '전남광주통합특별시 신안군 압해읍' 등)이 인구감소지역 아동수당 어느 쪽인가: 'special' | 'pref' | '' */
+export function caDecline(district) {
+  const s = String(district || ''), pv = CA_PROV.find(r => r[0].test(s))?.[1];
+  if (!pv) return '';
+  caSets ??= { special: new Set(CHILD_ALLOW.specialList.split(',')), pref: new Set(CHILD_ALLOW.prefList.split(',')) };
+  for (const w of s.split(/\s+/)) if (/[시군구]$/.test(w)) { const k = pv + ' ' + w; if (caSets.special.has(k)) return 'special'; if (caSets.pref.has(k)) return 'pref'; }
+  return '';
+}
+/** 아이 나이 childAge(만), 사는 곳 regionId, 그 달 키 'YYYY-MM', 사는 시군구 글(선택)일 때 한 달 아동수당 + 부모급여(원) */
+export function childAllow(childAge, regionId, ym, district = '') {
   if (!(childAge >= 0)) return 0;
-  const C = CHILD_ALLOW, u = [...C.under].reverse().find(r => ym >= r[0])?.[1] ?? 0;
-  const a = childAge < u ? C.won + (C.cap.includes(regionId) ? 0 : C.nonCap) : 0;
+  const C = CHILD_ALLOW, u = [...C.under].reverse().find(r => ym >= r[0])?.[1] ?? 0, dk = ym >= C.regFrom ? caDecline(district) : '';
+  const a = childAge < u ? C.won + (dk ? C[dk] : ym < C.regFrom || C.cap.includes(regionId) ? 0 : C.nonCap) : 0;
   return a + (C.parent[childAge] || 0);
 }
 export const PROP_TAX = { months: [7, 9], seoulHalf: 497000 };

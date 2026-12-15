@@ -991,6 +991,16 @@ export function taxiSido(x, z, O) {
   if (c !== tsC) { const s = sidoOf({ origin: O })(x, z); if (s) tsC = c; tsV = TAXI_SIDO[s] ?? 1; }
   return tsV;
 }
+// 학원 교습 끝 시각(고등학생, 시도 조례): 서울 22시, 부산, 인천, 전북 23시, 전남 23시 50분, 강원, 경남, 경북, 대전, 울산, 제주, 충남, 충북 자정
+//   (세계일보 2025-11-02 서울시의회 조례 개정안 보도). 경기, 대구, 광주, 세종은 기사에 없어 22시로 둠(추정). city-interact.json acadEnd와 같은 표
+//   (tests/acad-hours.mjs가 맞춰 봄). 지방 학원 승합차(src/traffic V48 저녁)가 이 시각까지 서 있음
+export const ACAD_END = { 서울: 22, 경기: 22, 대구: 22, 광주: 22, 세종: 22, 부산: 23, 인천: 23, 전북: 23, 전남: 23.83, 강원: 24, 경남: 24, 경북: 24, 대전: 24, 울산: 24, 제주: 24, 충남: 24, 충북: 24 };
+let aeC = '', aeV = 22;
+export function acadEnd(x, z, O) {
+  const c = Math.round(x / 1000) + ',' + Math.round(z / 1000);
+  if (c !== aeC) { const s = sidoOf({ origin: O })(x, z); if (s) aeC = c; aeV = ACAD_END[s] ?? 22; }
+  return aeV;
+}
 export function cyclists(ctx) {
   let C = null, CC = null;
   const dataUrl = new URL('./bike-paths.json', import.meta.url).href, parkUrl = new URL('../props/river-parks.json', import.meta.url).href;

@@ -8,7 +8,7 @@ const ldJ = (k, fb) => { try { return JSON.parse(localStorage.getItem(k)) ?? fb;
 const fmt = (s, v) => String(s || '').replace(/\{(\w+)\}/g, (_, k) => v[k] ?? ''), U = p => new URL(p, D.baseURI).href;
 const { hypot: H, round: R, floor: F, max: X, min: N, sin, cos, atan2, ceil, sqrt, PI } = Math;
 // 미세먼지 등급(lib/air-grade.js, 환경부 예보 기준): 받기 전에는 등급 없이 수치만
-let aqGrade = null, uvGrade = null, rainSoon = null, daySwing = null, snowCode = null, uvClear = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; uvGrade = m.uvGrade; uvClear = m.uvClear; rainSoon = m.rainSoon; daySwing = m.daySwing; snowCode = m.snowCode; }, () => {});
+let pollenLevel = null, aqGrade = null, uvGrade = null, rainSoon = null, daySwing = null, snowCode = null, uvClear = null; import(/* @vite-ignore */ U('lib/air-grade.js')).then(m => { aqGrade = m.aqGrade; pollenLevel = m.pollenLevel; uvGrade = m.uvGrade; uvClear = m.uvClear; rainSoon = m.rainSoon; daySwing = m.daySwing; snowCode = m.snowCode; }, () => {});
 // 일출, 일몰(lib/sun-times.js, 그 자리 그 날 실제 해, NOAA 근사): 받기 전에는 없음
 let sunT = null, sunTerm = null; import(/* @vite-ignore */ U('lib/sun-times.js')).then(m => { sunT = m.sunTimes; sunTerm = m.solarTerm; }, () => {});
 // K-패스 이달 기록과 지금까지로 셈한 환급(lib/kpass.js, 개찰과 승차 때 city-interact가 seoulworld-rpg.kpass.v1에 적음)
@@ -249,10 +249,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.
   let trip = null;
+  // 시계외 할증(lib/taxi-out.js, city-interact.json fare.outCity): 탄 시도 밖 몫만 20 %. 시군구 자료는 처음 택시 요금을 볼 때 받음
+  let TO = null, GU = null, guL = false;
+  const outOf = (p, fare) => {
+    if (!guL) { guL = true; import(/* @vite-ignore */ U('lib/taxi-out.js')).then(m => { TO = m; }, () => {}); fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { GU = j.units; }, () => {}); }
+    const OC = CIJ?.fare?.outCity; if (!TO || !GU || !OC) return fare;
+    const sh = TO.outShare(GU, llNow().map(Number), [O.lat - p.z / O.kz, O.lon + p.x / O.kx], OC.exempt);
+    return sh > 0 ? TO.outFare(fare, 1, sh, OC) : fare;
+  };
   const taxiInfo = p => {
     const r = curReg();
-    if (ECO && r) return ECO.calcTaxiFare({ distM: dd(p), region: r, hour: gameHour(), isNight: G.env.tod === 'night' });
-    const fare = R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100;
+    if (ECO && r) { const i = ECO.calcTaxiFare({ distM: dd(p), region: r, hour: gameHour(), isNight: G.env.tod === 'night' }); return i && Number.isFinite(i.fare) ? { ...i, fare: outOf(p, i.fare) } : i; }
+    const fare = outOf(p, R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100);
     return { fare, base: FA.taxi, baseM: 1600, stepM: 131, nightRate: G.env.tod === 'night' ? 1.2 : 1, platePrefix: '서울' };
   };
   const taxiFare = p => taxiInfo(p).fare;
@@ -447,11 +455,13 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 오늘 최고 자외선 지수와 기상청 단계(lib/air-grade.js uvGrade). 값이 없으면 줄을 뺀다
   const uvRow = v => !Number.isFinite(v) || !uvGrade ? '' : (g => arr('🧴 ' + T.uv, `<b style="color:${J.uvC[g]}">${esc(J.uvG[g])}</b> ${R(v)}`))(uvGrade(v));
   // 오존: 환경부 1시간 등급(좋음 ~0.030, 보통 ~0.090, 나쁨 ~0.150 ppm)을 25도 기준 ㎍/㎥(1 ppm = 1,963)로 나눠 고르고 ppm으로 보인다
+  // 꽃가루(lib/air-grade.js pollenLevel, 기상청 꽃가루농도위험지수 철과 조건, 단계는 추정): 지금 게임 날씨의 기온, 바람, 비로. 철이 아니면 줄 없음
+  const pollenRow = () => { const W = G.weather, L = W?.liveData, m = new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, p = pollenLevel?.(m, L?.tempC, L?.windSpeedMs, /^(rain|snow)$/.test(W?.mode)); return !p ? '' : arr('🌼 ' + T.pollen, `<b style="color:${J.pmC[p.g]}">${esc(J.polL[p.g])}</b> <small>${esc(p.tree ? T.pollenTree : T.pollenWeed)}</small>`); };
   const o3Row = v => !Number.isFinite(v) ? '' : (i => (g => arr(T.o3, `<b style="color:${J.pmC[g]}">${J.pmL[g]}</b> ${(v / 1963).toFixed(3)} ppm`))(i < 0 ? 3 : i))([59, 177, 295].findIndex(c => v <= c));
   // 예보를 못 받으면 그 자리 평년 주간(weather.normalDays: 평년 최저, 최고, 그 달 강수일수로 비 올 확률)과 해 시각, 맑은 날 자외선(추정)
   /* 평년 날씨가 하늘을 맡는 동안: 그 모형이 낼 이번 주(weather.climWeek, 추정) */
   const simView = W => { const nd = W.climWeek(Date.now(), 7); if (!nd?.length) return ''; const wd = T.wd, lo = Math.min(...nd.map(d => d.lo)), hi = Math.max(...nd.map(d => d.hi));
-    return card(T.fcSim, nd.map((d, i) => { const a1 = (d.lo - lo) / (hi - lo || 1) * 100, b1 = (d.hi - lo) / (hi - lo || 1) * 100; return `<div class=dr><span class=dn>${i ? wd[new Date(d.t + 9 * 36e5).getUTCDay()] : T.today}</span><span>${d.ty >= .3 ? '🌀' : d.wet ? (d.snow ? '🌨️' : d.mm >= 6 ? '⛈️' : '🌧️') : d.fl ? '🌨️' : d.c >= 70 ? '☁️' : d.c >= 35 ? '⛅' : '☀️'}</span><small class=pp>${d.wet ? d.mm + ' mm/h' : ''}</small><small>${R(d.lo)}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(d.hi)}°</b></div>`; }).join('')) + (nd[0].wet && T.fcSimRain ? note(f(nd[0].snow ? 'fcSimSnow' : 'fcSimRain', { s: nd[0].from, e: nd[0].to % 24 })) : nd[0].fl && T.fcSimFlurry ? note(f('fcSimFlurry', { s: nd[0].fl[0], e: nd[0].fl[1] })) : '') + (nd[0].fg && T.fcSimFog ? note(f('fcSimFog', { e: nd[0].fg[1] })) : '') + (nd[0].ty >= .3 && T.fcSimTy ? note(T.fcSimTy) : nd.some(d => d.ty >= .3) && T.fcSimTyWk ? note(T.fcSimTyWk) : '') + (T.airSim && W.liveData?.pm25 != null ? card(T.airSim, arr(T.pm10, pmG(W.liveData.pm10, [30, 80, 150])) + arr(T.pm25, pmG(W.liveData.pm25, [15, 35, 75]))) : '') + note(T.fcSimSrc); }; /* 평년 미세먼지(weather.js climPm) */ /* 태풍(climWeek ty, 평년 모형) */
+    return card(T.fcSim, nd.map((d, i) => { const a1 = (d.lo - lo) / (hi - lo || 1) * 100, b1 = (d.hi - lo) / (hi - lo || 1) * 100; return `<div class=dr><span class=dn>${i ? wd[new Date(d.t + 9 * 36e5).getUTCDay()] : T.today}</span><span>${d.ty >= .3 ? '🌀' : d.wet ? (d.snow ? '🌨️' : d.mm >= 6 ? '⛈️' : '🌧️') : d.fl ? '🌨️' : d.c >= 70 ? '☁️' : d.c >= 35 ? '⛅' : '☀️'}</span><small class=pp>${d.wet ? d.mm + ' mm/h' : ''}</small><small>${R(d.lo)}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(d.hi)}°</b></div>`; }).join('')) + (nd[0].wet && T.fcSimRain ? note(f(nd[0].snow ? 'fcSimSnow' : 'fcSimRain', { s: nd[0].from, e: nd[0].to % 24 })) : nd[0].fl && T.fcSimFlurry ? note(f('fcSimFlurry', { s: nd[0].fl[0], e: nd[0].fl[1] })) : '') + (nd[0].fg && T.fcSimFog ? note(f('fcSimFog', { e: nd[0].fg[1] })) : '') + (nd[0].ty >= .3 && T.fcSimTy ? note(T.fcSimTy) : nd.some(d => d.ty >= .3) && T.fcSimTyWk ? note(T.fcSimTyWk) : '') + (T.airSim && W.liveData?.pm25 != null ? card(T.airSim, arr(T.pm10, pmG(W.liveData.pm10, [30, 80, 150])) + arr(T.pm25, pmG(W.liveData.pm25, [15, 35, 75])) + pollenRow()) : '') + note(T.fcSimSrc); }; /* 평년 미세먼지(weather.js climPm) */ /* 태풍(climWeek ty, 평년 모형) */
   const normView = () => { const W = G.weather, nd = W?.normalDays?.(Date.now(), 7); if (!nd?.length) return ''; if (W.climOn && W.climWeek && T.fcSim) return simView(W); const [la] = llNow().map(Number), wd = T.wd, lo = Math.min(...nd.map(d => d.lo)), hi = Math.max(...nd.map(d => d.hi)), st = sunT?.(la, Number(llNow()[1])), hm = h => String(Math.floor(h)).padStart(2, '0') + ':' + String(Math.round(h % 1 * 60) % 60).padStart(2, '0');
     const ds = nd.map((d, i) => { const a1 = (d.lo - lo) / (hi - lo || 1) * 100, b1 = (d.hi - lo) / (hi - lo || 1) * 100; return `<div class=dr><span class=dn>${i ? wd[new Date(d.t + 9 * 36e5).getUTCDay()] : T.today}</span><span>${d.p >= 40 ? ((d.lo + d.hi) / 2 <= 1 ? '🌨️' : '🌦️') : d.c >= 70 ? '☁️' : d.c >= 35 ? '⛅' : '☀️'}</span><small class=pp>${d.p}%</small><small>${R(d.lo)}°</small><div class=tb><i style="left:${a1}%;width:${X(4, b1 - a1)}%"></i></div><b>${R(d.hi)}°</b></div>`; }).join('');
     return card(T.fcNorm, ds) + (st ? card(T.sun, arr('🌅 ' + T.sunrise, hm(st.rise)) + arr('🌇 ' + T.sunset, hm(st.set)) + (uvClear ? uvRow(uvClear(la)).replace('</b>', '</b> <small>' + esc(T.uvClear) + '</small>') : '')) : '') + note(T.fcNormSrc); };
@@ -465,7 +475,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const rs = rainSoon?.(hr.precipitation_probability); /* 12시간 안 강수확률 60 % 이상이면 우산 알림 (lib/air-grade.js rainSoon) */
     const sw = daySwing?.(dl.temperature_2m_min[0], dl.temperature_2m_max[0]); /* 오늘 일교차 10도 이상이면 겉옷 알림 */
     return (sw ? note(f('fcSwing', { d: sw })) : '') + (rs ? note(snowCode?.(hr.weather_code[rs.i]) ? (rs.i ? f('fcSnow', { h: +hr.time[rs.i].slice(11, 13), p: rs.p }) : f('fcSnowNow', { p: rs.p })) : rs.i ? f('fcUmb', { h: +hr.time[rs.i].slice(11, 13), p: rs.p }) : f('fcUmbNow', { p: rs.p })) : '') + card(T.fcH, `<div class=hrs>${hs}</div>`) + card(T.fcD, ds)
-      + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75])) + o3Row(a.ozone)) : '')
+      + (a ? card(T.air, arr(T.pm10, pmG(a.pm10, [30, 80, 150])) + arr(T.pm25, pmG(a.pm2_5, [15, 35, 75])) + o3Row(a.ozone) + pollenRow()) : '')
       + card(T.sun, arr('🌅 ' + T.sunrise, dl.sunrise[0].slice(11)) + arr('🌇 ' + T.sunset, dl.sunset[0].slice(11)) + uvRow(dl.uv_index_max?.[0])) + note(T.fcSrc);
   };
 

@@ -1806,7 +1806,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const launchTaxi = (x, z, yaw) => {
     const [be, bs] = rankEdge(x, z, yaw) || [];
     if (!be || bs > be.L - 8) return false;
-    const ag = agents.find(a => a.kind === 'taxi' && !a.off && a !== ridingAgent && (!a.active || (a.motion[4] - rkPX) ** 2 + (a.motion[6] - rkPZ) ** 2 > 40000 && canRetire(a, rkPX, rkPZ)));
+    // 승강장에 서 있던 택시가 나가는 것이라 지방 자리 몫으로 쉬는 차(off)도 쓴다: 길이 적은 역(울산역)은 쉬지 않는 택시가 없어 손님이 타도 떠나지 못했다.
+    // off인 채로 나간 차는 200 m 밖에서 안 보일 때 다시 쉰다(아래 retire). 저사양 상한 밖(c0) 차는 그대로 쓰지 않는다
+    const ag = agents.find(a => a.kind === 'taxi' && !a.c0 && a !== ridingAgent && (!a.active || (a.motion[4] - rkPX) ** 2 + (a.motion[6] - rkPZ) ** 2 > 40000 && canRetire(a, rkPX, rkPZ)));
     return !!ag && spawnAgent(ag, rkPX, rkPZ, 1, null, 0, [be, bs]) !== false;
   };
   // [BLDG-A] an emergency run starts at the kerb of the nearest regional road within 120 m of the base, on an agent of that kind that is idle
@@ -1921,7 +1923,26 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     return [...B.reverse(), ...F];
   };
   // [BLDG-A] V56 lot-gates ctx: cars = the traffic cars (obstacle grid kind 0) within r of a point, as { x, z, yaw, speed, len, wid }
-  const lgCtx = { kerbLane, unseen: (x, z) => unseen(x, z, lgPX, lgPZ), dist: (x, z) => Mhypot(x - lgPX, z - lgPZ), pose: restPose, cars: (x, z, r) => {
+  // stop lines on the way of a lot car (lot-gates.js setStops): P [[s, x, z, yaw]] about 2 m apart on the road. A light's links inside the
+  // junction have none of their own (inBox, and one line per light in a row), as for the other cars
+  const stopLines = P => {
+    const out = [], seen = new Set(), c = [0, 0, 0, 0, 0, 0];
+    const line = (e, s, L, ax) => {
+      if (!L || s < 0) return;
+      c[0] = s; sampleEdgeAt(e, c, c); let b = null, bl = e.w * 0.5 + 1;
+      for (const q of P) { const dx = q[1] - c[0], dz = q[2] - c[1], al = dx * c[2] + dz * c[3], lat = Mabs(dx * c[3] - dz * c[2]); if (Mabs(al) <= 1.5 && lat < bl && Msin(q[3]) * c[2] + Mcos(q[3]) * c[3] > 0.8) { bl = lat; b = q[0] - al; } }
+      if (b != null) out.push([b, L, ax]);
+    };
+    for (let i = 0; i < P.length; i += 100) eachNear(edgeBuckets, Mfloor(P[i][1] / 250), Mfloor(P[i][2] / 250), id => {
+      if (seen.has(id)) return; seen.add(id);
+      const e = edges[id]; if (!e || e.dead || e.ys) return;
+      if (e.el >= 0 && !inBox(e)) line(e, e.L - stopRem(e), lights[e.el], e.ea);
+      if (e.ms) for (const q of e.ms) line(e, q[0] - 3.7, lights[q[1]], q[2]);
+    });
+    out.sort((a, b) => a[0] - b[0]);
+    return out.filter((q, i) => !out.slice(0, i).some(r => r[1] === q[1] && q[0] - r[0] < Mmax(26, q[1][7] + 10)));
+  };
+  const lgCtx = { kerbLane, stopLines, redCap: (sp, d, L, ax, v) => redCap(sp, d, L, ax, v), unseen: (x, z) => unseen(x, z, lgPX, lgPZ), dist: (x, z) => Mhypot(x - lgPX, z - lgPZ), pose: restPose, cars: (x, z, r) => {
     const out = [], g = Mceil(r / OB);
     for (let i = -g; i <= g; i++) for (let j = -g; j <= g; j++) for (const o of obGrid.get(obKey(Mfloor(x / OB) + i, Mfloor(z / OB) + j)) || []) {
       if (o.kind || (o.x - x) ** 2 + (o.z - z) ** 2 > r * r) continue;
@@ -2832,7 +2853,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       pkHG = G; pkX = NaN;
     }).catch(() => {});
     const nowT = performance.now(); if (krN && nowT - pkYT > 2000) { pkYT = nowT; pkYM = scene?.getObjectByName('school-yards') || null; }
-    const eve = krN && wd >= 1 && wd <= 6 && hr >= 17 && hr < 22, sOff = krN && !(srM?.schoolTime(hr, wd) > 0), kB = (eve ? 1 : 0) + (sOff ? 2 : 0) + (pkYM?.count | 0) * 4 + (krN ? Mfloor(hr) % 24 | 0 : 0) * 1e7;
+    const eve = krN && wd >= 1 && wd <= 6 && hr >= 17 && hr < (RX?.acadEnd?.(px, pz, manifest.origin) ?? 22), sOff = krN && !(srM?.schoolTime(hr, wd) > 0), kB = (eve ? 1 : 0) + (sOff ? 2 : 0) + (pkYM?.count | 0) * 4 + (krN ? Mfloor(hr) % 24 | 0 : 0) * 1e7;
     if (!pkL || Mhypot(px - pkX, pz - pkZ) < 30 && pkN === (pkN = uNight.value > 0.5) && pkAV === (pkAV = scene?.userData?.aptStallsV | 0) && pkKB === (pkKB = kB) && pkRL === (pkRL = krN && RST ? scene?.userData?.restLots?.size | 0 : -1)) return;
     pkKB = kB;
     pkX = px; pkZ = pz;

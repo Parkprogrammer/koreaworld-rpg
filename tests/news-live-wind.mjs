@@ -19,7 +19,7 @@ assert.match(src, /\(live \? \(L\.feelsLive \?\? c\) >= 33 :/);
 const wx = fs.readFileSync(new URL('../public/app-ext/weather.js', import.meta.url), 'utf8');
 assert.match(wx, /current=[^&]*apparent_temperature/); assert.match(wx, /liveData\.feelsLive = typeof cur\.apparent_temperature === 'number'/);
 // 4. 실황 미세먼지 나쁨, 매우 나쁨(lib/air-grade.js, 환경부 등급)이면 실제 수치 글, 놀이 뿌연 날은 예전 글
-assert.match(src, /import \{ aqGrade \} from '\.\.\/lib\/air-grade\.js';/);
+assert.match(src, /import \{ aqGrade(, pollenLevel)? \} from '\.\.\/lib\/air-grade\.js';/);
 assert.match(src, /k = !live && !W\.climOn \? 'wxHaze' : W\.dustY \? 'wxYellow' : aqGrade\(L\.pm25, L\.pm10\) >= 3 \? 'wxDustV' : aqGrade\(L\.pm25, L\.pm10\) >= 2 \? 'wxDust' : 'wxHaze';/);
 for (const k of ['wxDust', 'wxDustV']) { const t = find(k); assert.ok(t, k); assert.match(t[1], /지금 \{s\} PM2\.5 \{a\}, PM10 \{m\}/); assert.ok(en[t[1]] && en[t[2]], k + ' en'); assert.match(t[2], /에어코리아/); }
 assert.equal(fmt(find('wxDustV')[1], { s: '대구', a: 40, m: 210 }), '미세먼지 매우 나쁨, 지금 대구 PM2.5 40, PM10 210');

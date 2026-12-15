@@ -15,7 +15,8 @@
 //   out     backs out into the aisle (the tail towards the far end), drives back to the gate, waits there for a gap in the traffic and
 //           turns onto the kerb lane downstream; hidden at the end, or sooner once out of view and HIDE m from the player
 // One actor moves at a time per lot (an arrival from the gate to its stall, or a departure from its stall onto the road), so moves in
-// the lot never meet. On the lane a mover holds while the front of its way over the stopping distance + 2 m would touch a traffic car.
+// the lot never meet. On the lane a mover holds while the front of its way over the stopping distance + 2 m would touch a traffic car,
+// and stops at the signal stop lines on its way like the other cars (setStops).
 // Visits follow the hour (SHARE_ST stations: morning and evening rush; SHARE_MK markets: late morning and afternoon, quiet at night):
 // dwell and gap both scale with 1 / share, so the lot keeps about the same fill and moves about SHARE times as often.
 //
@@ -32,7 +33,7 @@
 // ground, in 1 m pieces; one merged mesh 'lot-bay-lines' (vertex colours, the same Lambert program as the road works mesh, no texture;
 // draw call +1 only near a lot),
 // rebuilt when the lots near the player change or the ground under them does (terrain loading).
-import { poseAt, foot, sat } from './rest-stops.js';
+import { poseAt, foot, sat, HL } from './rest-stops.js';
 import { lunarEve, lunarPhase } from '../lib/kr-holidays.js';
 import { SLOT, staticSlots } from './fuel-stations.js';
 
@@ -302,7 +303,13 @@ export function createLotGates(data, opts = {}) {
     const back = a.gw > GAP_WAIT ? Mmax(GAP_MIN, GAP_BACK - (a.gw - GAP_WAIT) * 2) : GAP_BACK;
     return !C.some(c => { const dx = c.x - p[0], dz = c.z - p[1], al = dx * hx + dz * hz, lat = Math.abs(dx * hz - dz * hx); return lat < LANE_LAT && Msin(c.yaw) * hx + Mcos(c.yaw) * hz > 0.5 && al > -back && al < 8; });
   }
-  // ctx: { unseen(x, z), dist(x, z), pose(a), cars?(x, z, r) }
+  // the signal stop lines on a's way (ctx.stopLines, src/traffic/index.js): [way metres, light, axis]. A mover follows its own lane way, not
+  // the road graph, so without them it drove through red lights into cars turning on their own phase (Dongdaegu fuel station)
+  const setStops = (a, ctx) => {
+    const P = []; if (ctx.stopLines) for (let t = 0; t <= a.L; t += 2) { const p = poseAt(a.way, t); if (p[3] > 0.5 && !a.way[p[4]].rev) P.push([t, p[0], p[1], p[2]]); }
+    a.stops = P.length ? ctx.stopLines(P) : [];
+  };
+  // ctx: { unseen(x, z), dist(x, z), pose(a), cars?(x, z, r), stopLines?(poses), redCap?(v, d, light, axis, v) }
   function frame(dt, now, hour, ctx) {
     // the ground under the lines changed (terrain tiles arrived): build them again, checked every 2 s
     if (lineMesh && heightAt && now - lineT > 2) { lineT = now; const gy = groundKey(); if (gy.some((y, i) => Math.abs(y - lineGY[i]) > 0.05)) buildLines(); }
@@ -321,11 +328,11 @@ export function createLotGates(data, opts = {}) {
           let s0 = -1, p = null;
           for (let t = Mmax(0, w.sLane - 30); t >= 0; t -= 10) { const q = poseAt(w, t), d = ctx.dist(q[0], q[1]); if ((ctx.unseen(q[0], q[1]) && d >= START_MIN || d >= START_FAR) && clear(q)) { s0 = t; p = q; break; } }
           if (s0 < 0) { Lr.take.delete(s.k); a.next = now + 4; stats.waits++; continue; }
-          a.stall = s; a.way = w; a.L = wayLen(w); a.s = s0; a.v = V_ROAD; a.st = 'in'; a.show = true; a.x = p[0]; a.z = p[1]; a.yaw = p[2]; a.n = p[3]; a.foot = foot(p, a.j); stats.arrivals++;
+          a.stall = s; a.way = w; a.L = wayLen(w); a.s = s0; a.v = V_ROAD; a.st = 'in'; a.show = true; a.x = p[0]; a.z = p[1]; a.yaw = p[2]; a.n = p[3]; a.foot = foot(p, a.j); setStops(a, ctx); stats.arrivals++;
         } else if (a.st === 'parked') {
           if (now < a.until || !a.im) continue;
           if (busy(Lr) || f && !lot.wOut) { a.until = now + 2; stats.waits++; continue; }
-          a.way = wayOut(lot, a.stall); a.L = wayLen(a.way); a.s = 0; a.v = 0; a.gw = 0; a.st = 'out'; stats.departures++;
+          a.way = wayOut(lot, a.stall); a.L = wayLen(a.way); a.s = 0; a.v = 0; a.gw = 0; a.st = 'out'; setStops(a, ctx); stats.departures++;
         }
         if (a.st !== 'in' && a.st !== 'out') continue;
         const p = poseAt(a.way, a.s), k = p[4], w = a.way[k];
@@ -340,6 +347,8 @@ export function createLotGates(data, opts = {}) {
         if (a.st === 'out' && a.s < a.way.sGate - 2 && a.s + 6 + a.v * a.v / (2 * ACC) >= a.way.sGate - 2 && !laneClear(a, ctx)) { vt = Mmin(vt, Mmax(0, (a.way.sGate - 4 - a.s) * 0.8)); stats.gateWaits++; stats.gateS += dt; if (!a.gw) stats.gateN++; a.gw = (a.gw || 0) + dt; }
         else if (a.st === 'out' && a.gw && a.s >= a.way.sGate - 2) { stats.gateMax = Mmax(stats.gateMax, a.gw); a.gw = 0; }
         if (p[3] > 0.2 && !w.rev && trafficAhead(a, 2 + a.v * a.v / (2 * ACC) + a.v * 0.5, ctx)) { vt = 0; stats.held++; stats.heldS += dt; }
+        // red (or a yellow it can stop for): the front bumper stays behind the line, by the same rule as the other cars
+        if (a.stops?.length) for (const q of a.stops) vt = ctx.redCap(vt, q[0] - a.s - (HL[a.j] ?? 2.35), q[1], q[2], a.v);
         a.v = vt < a.v ? Mmax(vt, a.v - ACC * 2.5 * dt) : Mmin(vt, a.v + ACC * dt);
         a.s = Mmin(a.L, a.s + a.v * dt);
         const q = poseAt(a.way, a.s); a.x = q[0]; a.z = q[1]; a.yaw = q[2]; a.n = q[3]; a.foot = foot(q, a.j);

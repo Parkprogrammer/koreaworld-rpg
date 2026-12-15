@@ -1,6 +1,6 @@
 # Research kit run: rule
 
-Kit 0.1.0, protocol 1, commit 833629688a.
+Kit 0.1.0, protocol 1, commit 72f5883bd4.
 All people in this run are synthetic. Metrics describe the simulated society; only sleep hours has a real world target.
 
 ## Track society (3a8d310106ab, seeds 1, 2, 3)
