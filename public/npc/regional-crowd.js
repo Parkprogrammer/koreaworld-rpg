@@ -1,9 +1,10 @@
+import { busInService } from './bus-seat.js';
 export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
 import { lunarPhase, isBuddhaDay, holyDay } from '../lib/kr-holidays.js';
 import { TEMPLES } from '../journey/bell-core.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
-import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
+import { TERMINALS, inService as termOpen, pointAt } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
 // [BLDG-B] Regional citizens by hour, and five-day market crowds (outside Seoul only; npc.js uses it when korea.detectRegion hits).
 // The Seoul crowd shape comes from the citizen capacity grid (public/data/citizens/capacity.bin, Seoul cells only); regional cells
@@ -530,7 +531,7 @@ function walkOk(G, k, pts, ok, lit, lane) { const it = walkOkGen(G, k, pts, ok, 
 // the way home from (x, z): { pts (flat x, z), e (the lane edge), dir, s, g: [x, z] } or null. homeSearch yields after each state
 // and after each line it builds or checks (homeward runs it HOME_MS a frame), homePath runs it through
 export function homePath(graph, x, z, hk, ok, lit) { const it = homeSearch(graph, x, z, hk, ok, lit); let r; while (!(r = it.next()).done); return r.value; }
-export function* homeSearch(graph, x, z, hk, ok, lit, warm) {
+export function* homeSearch(graph, x, z, hk, ok, lit, warm, goal) {
   if (!graph?.edges || !ok) return null;
   const G = yield* gBuild(graph);
   // the nearest points of the HOME_SNAP_N nearest walkable edges within HOME_SNAP, with the walker's side of each (relative to u to v)
@@ -598,7 +599,19 @@ export function* homeSearch(graph, x, z, hk, ok, lit, warm) {
     }
   }
   if (!found.length) return null;
-  const [kf, eg, dg, sg, gv] = found[hk % found.length], seq = [];
+  // For a known home choose the closest of the already walkable lanes.
+  // Keep the same search budget and never cut across the carriageway.
+  let pick = found[hk % found.length];
+  if (goal) {
+    let best = Math.hypot(goal.x - x, goal.z - z);
+    pick = null;
+    for (const f of found) {
+      const e = f[1], d = Math.hypot(goal.x - e.mx, goal.z - e.mz);
+      if (d < best) { best = d; pick = f; }
+    }
+    if (!pick) return null;
+  }
+  const [kf, eg, dg, sg, gv] = pick, seq = [];
   for (let k = kf; k >= 0; k = prev.get(k)) seq.unshift([...st.get(k), sv.get(k)]);
   const pts = [x, z], add = (P, from = 0, to = P.length >> 1) => { for (let i = from; i < to; i++) { const x2 = P[i * 2], z2 = P[i * 2 + 1]; if (Math.hypot(x2 - pts[pts.length - 2], z2 - pts[pts.length - 1]) > 0.3) pts.push(x2, z2); } };
   // the start edge from the first vertex past the walker, the others whole
@@ -643,13 +656,13 @@ function homeward(stats) {
     // searched; true when queued
     // cap: walking home or searching at once (set by the flow each frame: HOME_CAP of the crowd)
     cap: Infinity,
-    want(a, ctx, hk, x, z) {
+    want(a, ctx, hk, x, z, goal) {
       if (!ctx.graph || !ctx.ok || !(hk % 1000 < homeShare(ctx.h) * 1000)) return false;
       // homeCap: not sent home, the cap reached
       if (L.length + Q.length >= this.cap) { stats.homeCap = (stats.homeCap || 0) + 1; return false; }
       // homeTry: walks home tried; homeNo: no way found; homeLate: the short walk ended first
       stats.homeTry = (stats.homeTry || 0) + 1;
-      Q.push({ a, it: homeSearch(ctx.graph(), x, z, hk >>> 10, ctx.ok, ctx.lit, ctx.warm), hk });
+      Q.push({ a, it: homeSearch(ctx.graph(), x, z, hk >>> 10, ctx.ok, ctx.lit, ctx.warm, goal), hk });
       return true;
     },
     // the searches (HOME_MS a frame); a way found turns its walker (still on walkers) onto it. At the end of the way: hidden there once
@@ -691,6 +704,53 @@ function homeward(stats) {
 const noCrowd = new Set();
 const roster = (crowd, ctx) => crowd?.length ? ctx?.liveCrowd || new Set(crowd) : noCrowd;
 const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160, RIDE_WALK = 1.3, BOARD_S = 2.6, RIDE_HOLD = 25;
+// Freeze the destination when the passenger boards. Population-clock and
+// worker schedules already name the destination in transit. In the older
+// routines "shelter" is the stop, so use the visit after the ride instead.
+function rideGoal(a, bus, env) {
+  const n = a.npc, plan = n?.plan, h = env?.h;
+  if (!plan?.length || !Number.isFinite(h) || !env.toX || !env.toZ) return;
+  let i = plan.findIndex(r => r[0] <= h && h < r[1]);
+  if (i < 0 || (plan[i][2] !== 'commute_transit' && a.activity !== 'commute_transit')) return;
+  while (plan[i]?.[3] === 'shelter') i++;
+  const key = plan[i]?.[3], p = n.anchors?.[key];
+  if (!Number.isFinite(p?.lat) || !Number.isFinite(p.lon)) return;
+  const x = env.toX(p.lon), z = env.toZ(p.lat), d = Math.hypot(x - bus.motion[4], z - bus.motion[6]);
+  // Estimated local service radius, exclude distant borrowed profiles.
+  if (d < 50000) return { x, z, home:key === 'home', best:d, door:bus.doorAt };
+}
+
+// At a door opening only. Follow at most 24 already planned road edges,
+// shared across riders. No graph search or guess at a turn not yet chosen.
+function nextBusStop(bus) {
+  let e = bus.edge, i = bus.kri;
+  const route = bus.kro, seq = route?.seq;
+  for (let k = 0; k < 24; k++) {
+    if (seq && seq[i] === e) {
+      i = i + 1 < seq.length ? i + 1 : route.loop | 0;
+      e = seq[i];
+    } else if (!k && bus.nf === e && bus.nx) e = bus.nx;
+    else e = e.nbs?.[bus.krt];
+    if (!e || e.dead || e === bus.edge) return;
+    if (!(e.stopS > 0)) continue;
+    if (e.pts?.length >= 4) return pointAt(e, e.stopS);
+    return;
+  }
+}
+
+// Estimated walking tradeoff. Stay for a stop that saves at least 20 m
+// over the best stop so far. Without a known next stop (often in Seoul),
+// require both actual progress and a heading towards the destination.
+function leaveHere(g, bus, next) {
+  if (g.door === bus.doorAt) return g.due;
+  const m = bus.motion, dx = g.x - m[4], dz = g.z - m[6], d = Math.hypot(dx, dz), best = g.best;
+  g.best = Math.min(best, d);
+  g.door = bus.doorAt;
+  g.due = next ? !(Math.hypot(g.x - next[0], g.z - next[1]) + 20 < g.best)
+    : !(d + 20 < best && dx * m[7] + dz * m[8] > 60);
+  return g.due;
+}
+
 // opt.seoul: Seoul city buses (edges without e.kr; npc.js outside the regions), same boarding and alighting at their stops
 export function createBusRiders(opt = {}) {
   const calls = new Map(), pool = [], walkers = [];
@@ -700,10 +760,10 @@ export function createBusRiders(opt = {}) {
   // waiting area must not recycle a seated rider into its next queue.
   function board(bus, a, now) {
     save(a); a.ab = 1; a._rd = 3;
-    pool.push({ a, t:now, bus, spawn:bus.spawnN });
+    pool.push({ a, t:now, bus, spawn:bus.spawnN, goal:rideGoal(a,bus,api.env) });
   }
   function nearby(bus, spawn, px, pz, agents) {
-    return bus?.active && bus.spawnN === spawn && !bus.off && !bus.respawn &&
+    return busInService(bus, spawn) &&
       Math.hypot(bus.motion[4] - px, bus.motion[6] - pz) < RIDE_NEAR && agents.includes(bus);
   }
   // Called only on a roster refresh. The boarding pavement may be
@@ -721,9 +781,22 @@ export function createBusRiders(opt = {}) {
   }
   // Only a completed boarding can turn into a later alighting. Vehicles
   // reuse slots, and people finishing a walk also use the recovery pool.
-  function takePassenger(ag) {
-    const i = pool.findIndex(p => p.bus === ag && p.spawn === ag.spawnN);
-    return i < 0 ? null : pool.splice(i, 1)[0].a;
+  function passengers(ag, demand) {
+    const riders = [], other = [];
+    let next;
+    for (const p of pool) {
+      if (p.bus !== ag || p.spawn !== ag.spawnN) continue;
+      if (!p.goal) other.push(p);
+      else {
+        if (next === undefined) next = nextBusStop(ag) || null;
+        if (leaveHere(p.goal, ag, next) && riders.length < RIDE_MAX) riders.push(p);
+      }
+    }
+    // Reserve the first door slots for scheduled exits, even on a quiet
+    // service. The remaining demand can only take an unplanned rider.
+    for (const p of other) { if (riders.length >= demand) break; riders.push(p); }
+    for (const p of riders) pool.splice(pool.indexOf(p), 1);
+    return riders;
   }
   function close(ag, c, now, live) {
     for (const a of c.board) if (a._rd === 1) {
@@ -731,7 +804,7 @@ export function createBusRiders(opt = {}) {
       else { a.st = 0; a.wt = a._rb ? a._rb.wt : 0; a._rb = null; a._rd = 0; }
     }
     for (const r of c.alight) if (!r.on) {
-      if (live.has(r.a)) pool.push({ a:r.a, t:now, bus:ag, spawn:c.spawn });
+      if (live.has(r.a)) pool.push(r.passenger || { a:r.a, t:now, bus:ag, spawn:c.spawn });
       else restore(r.a);
     }
     stats.perCall.push([c.nb, c.na, c.near, c.q, c.qd]);
@@ -745,7 +818,7 @@ export function createBusRiders(opt = {}) {
     // a borrowed citizen the npc manager dropped gets its own state back now (it is not drawn; if it comes back it is as it was)
     for (const L of [pool, walkers, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restore(L[i].a); L.splice(i, 1); }
     for (const [ag,c] of calls) {
-      if (!ag.active || ag.off || ag.respawn || ag.spawnN !== c.spawn || ag.doorAt !== c.door || !agents.includes(ag)) {
+      if (!busInService(ag, c.spawn) || ag.doorAt !== c.door || !agents.includes(ag)) {
         close(ag,c,now,live);
         continue;
       }
@@ -759,7 +832,7 @@ export function createBusRiders(opt = {}) {
       }
     }
     for (const ag of agents) {
-      const m = ag.motion, dw = ag.isBus && ag.active && !ag.off && !ag.respawn && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
+      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge && !ag.edge.kr === !!opt.seoul && m[2] > 0 && ag._dw > 0 && (calls.has(ag) || Math.hypot(m[4] - ctx.px, m[6] - ctx.pz) < RIDE_NEAR);
       let c = calls.get(ag);
       if (dw && !c) {
         const fx = m[7], fz = m[8], rx = -fz, rz = fx, fo = ag.len * 0.36, ro = -ag.len * 0.04, out = 1.25 + RIDE_OUT, h = (Math.imul((ag.slot | 0) + 1, 0x9e3779b1) ^ Math.imul((ag.edge.id | 0) + stats.calls * 131 + 7, 0x85ebca6b)) >>> 0;
@@ -778,16 +851,29 @@ export function createBusRiders(opt = {}) {
         // the driver waits for the boarders: walk to the door (RIDE_WALK m/s, estimated) and about BOARD_S each to tap and step in
         //   (성명언 외 2014, 대한교통학회지 32(2): 9.75 s for 3.78 boarders a group); at most RIDE_HOLD s at a stop. The door clock (_dw) moves with it
         if (c.board.length) { const far = Math.max(...c.board.map(a => Math.hypot(a.x - door[0], a.z - door[1]))), want = Math.min(RIDE_HOLD, far / RIDE_WALK + BOARD_S * c.board.length + 1); if (want > m[2]) { ag._dw += want - m[2]; m[2] = want; c.hold = want; } }
-        // alighters: 0 to 3, staggered; from earlier boarders, else crowd walkers out of view
+        // Background demand is 0 to 3, on top of which a group can all reach their stop.
         // in the evening (homeShare) 1 to 3 riders step off, else 0 to 3
         const na = homeShare(ctx.h) > 0.4 ? 1 + (h >>> 11) % 3 : (h >>> 11) % 4;
-        for (let k = 0; k < na; k++) {
-          let a = takePassenger(ag);
+        const exits = passengers(ag, na);
+        for (let k = 0; k < Math.max(na, exits.length); k++) {
+          const passenger = exits[k], g = passenger?.goal;
+          let a = passenger?.a;
           if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
           if (!a) break;
           save(a); a._rd = 2; a.ab = 1; a.st = 0;
-          const sd = (h >>> 19) & 1 ? 1 : -1, p1 = [rear[0] + rx * 2.2, rear[1] + rz * 2.2], p2 = [p1[0] + fx * 25 * sd, p1[1] + fz * 25 * sd];
-          c.alight.push({ a, at: now + 1 + 1.4 * k, pts: [rear[0], rear[1], p1[0], p1[1], p2[0], p2[1]] });
+          const p1 = [rear[0] + rx * 2.2, rear[1] + rz * 2.2];
+          // Clear the door but avoid overshooting a nearby entrance.
+          const along = g ? (g.x - p1[0]) * fx + (g.z - p1[1]) * fz : (h >>> 19) & 1 ? 25 : -25;
+          const step = (along < 0 ? -1 : 1) * Math.min(25, Math.max(3, Math.abs(along)));
+          const p2 = [p1[0] + fx * step, p1[1] + fz * step];
+          c.alight.push({ a, passenger, at: now + 1 + 1.4 * k, pts: [rear[0], rear[1], p1[0], p1[1], p2[0], p2[1]] });
+        }
+        // Front and rear doors operate in parallel. Give the last due
+        // passenger time to step down even when nobody boards.
+        const last = c.alight.findLast(r => r.passenger?.goal);
+        if (last && last.at + .5 > now + m[2]) {
+          const extra = last.at + .5 - now - m[2];
+          ag._dw += extra; m[2] += extra;
         }
         calls.set(ag, c); stats.calls++;
       }
@@ -797,9 +883,10 @@ export function createBusRiders(opt = {}) {
         const a = r.a; r.on = true; c.na++; stats.alight++;
         api.onAlight?.(ag, a.npc);
         Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 1, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
-        // 25 m along the pavement; some walk home instead (homeward above: the way from the pavement point 2.2 m out of the door)
-        walkers.push({ a, t: now, end: [r.pts[4], r.pts[5]] });
-        hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3]);
+        // Up to 25 m along the pavement; some walk home instead (homeward above: the way from the pavement point 2.2 m out of the door)
+        const goal = r.passenger?.goal;
+        walkers.push({ a, t:now, end:[r.pts[4], r.pts[5]], goal });
+        if (!goal || goal.home) hw.want(a, ctx, (Math.imul(stats.alight, 2654435761) ^ Math.imul(Math.round(r.pts[2] * 4), 0x85ebca6b)) >>> 0, r.pts[2], r.pts[3], goal);
       }
       for (const a of c.board) if (a._rd === 1 && a.ab) {
         board(ag,a,now); c.nb++; stats.board++;
@@ -807,10 +894,20 @@ export function createBusRiders(opt = {}) {
       }
       if (!dw) close(ag,c,now,live);
     }
-    // walkers: at the end of their walk (or after 40 s) some walk on home, the others are hidden again and wait in the pool
-    // the ways home (homeward above); the other walkers are hidden again at the end of their walk or after 40 s, then wait in the pool
     hw.frame(now, ctx, pool, walkers);
-    for (let i = walkers.length - 1; i >= 0; i--) { const w = walkers[i], a = w.a; if (Math.hypot(a.x - w.end[0], a.z - w.end[1]) < 0.8 || now - w.t > 40) { a.ab = 1; a._rd = 3; walkers.splice(i, 1); pool.push({ a, t: now }); } }
+    for (let i = walkers.length - 1; i >= 0; i--) {
+      const w = walkers[i], a = w.a;
+      if (!w.onward && now - w.t <= 40 && Math.hypot(a.x - w.end[0], a.z - w.end[1]) >= .8) continue;
+      // A planned trip must not end with a visible pop at 25 m. Try
+      // once to join a nearby sidewalk, otherwise wait in place until
+      // off camera. The original boarding tile may no longer be loaded.
+      if (w.goal && !ctx.unseen(a.x, a.z)) {
+        if (!w.onward) w.onward = api.env.joinWalk?.(a,w.goal) ? 1 : 2;
+        if (w.onward === 2) a.wt = Math.max(a.wt || 0, 1);
+        continue;
+      }
+      a.ab = 1; a._rd = 3; walkers.splice(i, 1); pool.push({ a, t: now });
+    }
     // A passenger on a nearby bus can still step off after a long red
     // light. Recover unseen actors once the vehicle leaves the detail area.
     for (let i = pool.length - 1; i >= 0; i--) {
@@ -1121,10 +1218,10 @@ export function createShelterWait(riders) {
       stats.maxWait = Math.max(stats.maxWait, q.line.length);
     }
     // Close the old door before assigning anyone to a replacement bus.
-    for (const [ag,c] of calls) if (!ag.active || ag.off || ag.respawn || ag.spawnN !== c.spawn || ag.doorAt !== c.at || !agents?.includes(ag)) close(ag,c);
+    for (const [ag,c] of calls) if (!busInService(ag, c.spawn) || ag.doorAt !== c.at || !agents?.includes(ag)) close(ag,c);
     // a regional bus standing at a shelter takes on its riders through the front door
     for (const ag of agents || []) {
-      const m = ag.motion, dw = ag.isBus && ag.active && !ag.off && !ag.respawn && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
+      const m = ag.motion, dw = ag.isBus && busInService(ag, ag.spawnN) && ag.edge?.kr && m[2] > 0 && ag._dw > 0;
       let c = calls.get(ag);
       if (!dw) { if (c) close(ag,c); continue; }
       if (!c) {

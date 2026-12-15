@@ -1728,7 +1728,23 @@ export function createNpcManager(
     const t = globalThis.__game?.traffic;
     return t?.cityBuses ?? t?.agents ?? [];
   };
-  const rcEnv = { liveCrowd, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ok: (x, z) => (coverAt(x, z) === 3 ? -2 : rfA(x, z) > -1e8 ? -1 : coll.kindAt(x, z)), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z), warm: coll.warmAt ? (x, z) => coll.warmAt(x, z, .35) : null };
+  // Rejoin a loaded sidewalk once at the end of the short alighting
+  // path. Keep the actor where they are, never warp to a sampled point.
+  function joinWalk(a, goal) {
+    const net = sidewalks.at(floor(a.x / CS), floor(a.z / CS));
+    const hit = net && nearestChainAt(net.chs, a.x, a.z, 2.5);
+    if (!hit || hit[0].wy) return false;
+    const [ch, f] = hit, p = ch.p;
+    let i = 0;
+    while (i + 2 < ch.u.length && ch.u[i + 1] < f * ch.l) i++;
+    const j = 2 * i, dx = p[j+2] - p[j], dz = p[j+3] - p[j+1];
+    const d = (goal.x - a.x) * dx + (goal.z - a.z) * dz < 0 ? -1 : 1;
+    const vi = d > 0 ? i + 1 : i;
+    if (!swOk((a.x + p[2*vi]) / 2, (a.z + p[2*vi+1]) / 2)) return false;
+    Object.assign(a, { ch, pCh:null, pts:p, d, vi, _tv:-1, _g:[goal.x, goal.z], zone:ch.zn });
+    return true;
+  }
+  const rcEnv = { liveCrowd, toX, toZ, joinWalk, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ok: (x, z) => (coverAt(x, z) === 3 ? -2 : rfA(x, z) > -1e8 ? -1 : coll.kindAt(x, z)), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z), warm: coll.warmAt ? (x, z) => coll.warmAt(x, z, .35) : null };
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing

@@ -1,3 +1,10 @@
+// Traffic can flag an active bus for recycling when streamed roads
+// change. A value of 1 only requests retirement once out of sight.
+// A replacement always gets a new spawn number, even in the same slot.
+export function busInService(bus, spawn) {
+  return bus?.active && !bus.off && (!bus.respawn || bus.respawn === 1) && bus.spawnN === spawn;
+}
+
 // Only the first person to finish boarding at this stop gets an offer.
 // Vehicles are pooled. A route number, or even a vehicle alone, is not a trip.
 export function createBusSeats({ trip, journal, self, now = Date.now }) {
@@ -20,7 +27,7 @@ export function createBusSeats({ trip, journal, self, now = Date.now }) {
 
   function view() {
     const ride = trip(), bus = ride?.bus;
-    if (!bus?.active || bus.off || bus.respawn || ride.spawn !== bus.spawnN) return null;
+    if (!busInService(bus, ride?.spawn)) return null;
     if (given?.ride === ride) return given;
     const rider = arrivals.get(bus);
     if (!rider || rider.stop !== bus.doorAt || rider.spawn !== bus.spawnN ||
