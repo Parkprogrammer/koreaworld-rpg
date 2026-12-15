@@ -12249,5 +12249,12 @@
 "🛢️ 엔진오일을 갈았어요. 차체 손상은 그대로라 고치려면 차 수리를 받아요": "🛢️ Engine oil changed. Body damage stays as it is; get a car repair to fix it",
 "🏛️ 생계급여": "🏛️ Livelihood benefit",
 "어린이보호구역": "School zone",
-"어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정": "School zone speed limit 30 km/h (Road Traffic Act art. 12), zone boundary estimated"
+"어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정": "School zone speed limit 30 km/h (Road Traffic Act art. 12), zone boundary estimated",
+"전기차 충전하기 ({kw} kW 급속)": "Charge EV ({kw} kW fast)",
+"전기차 충전소": "EV charging station",
+"🔌 전기차는 기름을 넣지 않아요. 가까운 전기차 충전소로 가세요": "🔌 An EV takes no fuel. Head to a nearby EV charging station",
+"🔌 배터리가 이미 {b} % 넘게 찼어요. 급속충전은 {b} %쯤에서 아주 느려져요": "🔌 The battery is already over {b} %. Fast charging slows to a crawl around {b} %",
+"🔌 {k} kWh를 약 {m}분 동안 충전했어요 ({kw} kW 급속, kWh당 {p}원, 배터리 {b} %)": "🔌 Charged {k} kWh in about {m} min ({kw} kW fast, {p} won per kWh, battery {b} %)",
+"🔋 배터리가 10 % 아래예요. 남은 전기로 약 {km} km, 가까운 전기차 충전소에 들르세요": "🔋 Battery below 10 %. About {km} km left, stop at a nearby EV charging station",
+"🔋 배터리가 다 닳았어요. 보험 긴급출동이 약 {km} km 갈 만큼 충전해 줬어요(추정), 가까운 충전소로 가세요": "🔋 The battery ran flat. Insurance roadside help charged enough for about {km} km (estimate); head to a nearby charger"
 }
