@@ -12230,5 +12230,8 @@
 "⛽ 연료 경고등이 켜졌어요. 남은 연료로 약 {km} km, 가까운 주유소에 들르세요": "⛽ The fuel warning light is on. About {km} km left, stop at a nearby gas station",
 "⛽ 연료가 떨어졌어요. 걸어서 주유소에 가 기름을 사면 차에 채워져요(단순화)": "⛽ Out of fuel. Walk to a gas station and buy fuel to fill the car (simplified)",
 "(연료통 {f} / {t} L)": "(tank {f} / {t} L)",
-"넘친 만큼 {w}원은 돌려받았어요": "{w} won for what did not fit was returned"
+"넘친 만큼 {w}원은 돌려받았어요": "{w} won for what did not fit was returned",
+"🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요": "🛣️ Passed the {n} toll plaza. You pay the toll when you exit",
+"🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원": "🛣️ {n} toll plaza: about {km} km, toll {w} won",
+" (지갑이 모자라 미납, 나중에 고지서)": " (not enough in your wallet, unpaid, a bill comes later)"
 }

@@ -1,3 +1,17 @@
+// 플레이어 차 통행료(땅 위 차로 요금소 지붕 아래를 지날 때): 한 요금소를 지나면 들어온 곳으로 적고, 다른 요금소(TOLL.minM m 넘게 떨어진)를 지나면
+//   나간 것으로 보아 두 곳 곧은 거리 x TOLL.detour 를 달린 km로 통행료 = 기본 900원 + 1종 km당 44.3원(한국도로공사 4차로 기준, 2015년부터 동결;
+//   6차로 할증, 민자 고속도로, 개방식 요금소 고정 요금은 따지지 않음, 단순화), 100원 단위. 들어온 기록은 TOLL.ttl ms 뒤 지움(추정).
+//   지갑(__game.ensureQuests() addWon)에서 빼고 모자라면 알림에 미납(나중에 고지서, 단순화)
+export const TOLL = { base: 900, perKm: 44.3, detour: 1.2, minM: 500, ttl: 3 * 3600e3, msg: { in: '🛣️ {n} 요금소를 지났어요. 나갈 때 통행료를 내요', out: '🛣️ {n} 요금소: 약 {km} km, 통행료 {w}원', short: ' (지갑이 모자라 미납, 나중에 고지서)' } };
+export const tollFee = m => Math.round((TOLL.base + TOLL.perKm * m * TOLL.detour / 1000) / 100) * 100;
+// 요금소 t의 길 방향 거리(부호), 가로 위치
+const tollUV = (t, x, z) => { const dx = x - t.x, dz = z - t.z; return [dx * t.sin + dz * t.cos, -dx * t.cos + dz * t.sin]; };
+/** (x0,z0) -> (x1,z1) 사이에 요금소 지붕 아래를 가로질렀는지 */
+export function tollCrossed(t, x0, z0, x1, z1) {
+  const [a0, s0] = tollUV(t, x0, z0), [a1, s1] = tollUV(t, x1, z1);
+  if ((a0 < 0) === (a1 < 0) || Math.abs(a0) > 60 || Math.abs(a1) > 60) return false;
+  const f = a0 / (a0 - a1), s = s0 + (s1 - s0) * f; return s > t.lo - 2 && s < t.hi + 2;
+}
 // Estimated toll canopies and approach speeds from mapped OSM booth clusters.
 // One instanced draw per nearby plaza. Distant sites have no scene objects.
 export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data) {
@@ -59,8 +73,20 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
     if (sign) {sign.geometry.dispose();sign.material.map.dispose();sign.material.dispose();}
     rendered.delete(t);
   }
-  let near=[], city, last=-Infinity, lx=0, lz=0;
+  let near=[], city, last=-Infinity, lx=0, lz=0, mx=NaN, mz=NaN, entry=null;
+  const tollStats={crossed:0,paid:0,won:0};
+  function payToll(t, x, z) {
+    const G=globalThis.__game, now=Date.now(), tr=m=>globalThis.__i18n?.tr?.(m)??m, nm=t.name||'';
+    tollStats.crossed++;
+    if (!entry || now-entry.t>TOLL.ttl || Math.hypot(t.x-entry.x,t.z-entry.z)<TOLL.minM) { entry={x:t.x,z:t.z,t:now}; G?.toast?.(tr(TOLL.msg.in).replace('{n}',nm)); return; }
+    const m=Math.hypot(t.x-entry.x,t.z-entry.z), w=tollFee(m); entry=null; tollStats.paid++; tollStats.won+=w;
+    const msg=tr(TOLL.msg.out).replace('{n}',nm).replace('{km}',Math.round(m*TOLL.detour/1000)).replace('{w}',w.toLocaleString());
+    Promise.resolve().then(()=>G?.ensureQuests?.()).then(q=>{const ok=q?.addWon&&(q.stats?.().won??0)>=w&&q.addWon(-w)!==false;G?.toast?.(msg+(q?.addWon&&!ok?tr(TOLL.msg.short):''));},()=>G?.toast?.(msg));
+  }
   function update(active, x, z, time) {
+    // 플레이어 차가 요금소를 지남(near는 지난 갱신의 1.2 km 안 요금소)
+    if (active && globalThis.__game?.st?.mode==='drive' && Number.isFinite(mx) && Math.hypot(x-mx,z-mz)<60) for (const t of near) if (tollCrossed(t,mx,mz,x,z)) payToll(t,x,z);
+    mx=x; mz=z;
     if (!active) {
       if (near.length) {near=[];for (const [t,g] of rendered) remove(t,g);}
       city=null;last=-Infinity;return;
@@ -109,5 +135,5 @@ export function createTollPlazas({ THREE, scene, heightAt, coll, lowSpec }, data
     }
     return speed;
   }
-  return { update, limit, adjustDensity, get active(){return near.length>0;} };
+  return { update, limit, adjustDensity, tollStats, get entry(){return entry;}, get active(){return near.length>0;} };
 }
