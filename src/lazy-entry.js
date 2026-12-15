@@ -51,7 +51,7 @@ export function createLazy(A) {
     quests, zones, landmarks, getOnline, ensureFleet, setStreetProps, getStreetProps,
     assetUrl, getSubway, toXZ, WB, velVec, _shotP, setPhoto,
   ] = A;
-  const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow };
+  const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow, renderer };
 
   // [BLDG-A] V69 shot eye clearance SHOT_CLR m from walls and prop colliders taller than the eye (gpu-a shots: Suwon 37.2762,127.0180 and
   //   37.2778,127.0160 the camera 1 m from a wall, Gangneung 37.7560,128.8975 a pillar 1 m away); closer spots move out like blocked ones
