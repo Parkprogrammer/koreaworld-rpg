@@ -1664,7 +1664,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // 이륜차(배달, 시골 오토바이: scooter_125)는 고속도로에 못 들어간다(도로교통법 제63조)
   const noHw = (ag, e) => e.kr && !e.c && (ag.kind === 'delivery' || ag.kind === 'meal' || ag.kind === 'moto');
   function spawnAgent(ag, px, pz, salt, ring, tries = 4, at = null) {
-    if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; }
+    if (ag.isBus) { ag.doorAt = null; ag.waitUntil = 0; ag.servedStop = false; }
     dropHail(ag); ag.run = null; ag.sch = null; ag.ns = null; ag.pT = null; perfN.spawns++;
     _jamF = ag.jrF; ag.jrF = 0;
     // [BLDG-A] V53 evening parcel rounds near Busan and Daegu homes: most box vans and 1 t trucks start on a residential street (zone 'home')
@@ -2254,7 +2254,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       return false;
     }
     ridingAgent = hit.agent;
-    busTrip = { bus:ridingAgent, spawn:ridingAgent.spawnN };
+    busTrip = { bus:ridingAgent, spawn:ridingAgent.spawnN, stops:0 };
     if (ridingAgent.waitUntil) ridingAgent.waitUntil = -1;
     ridingAgent.kro = ridingAgent.edge?.kr ? krR[ridingAgent.krt] || null : null; onRideChange?.(true); onToast?.(fmt(T.board, { no: shNo(ridingAgent), name: shName(ridingAgent) }));
     return true;
@@ -2536,9 +2536,20 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const sS = ag.isBus ? e.stopS : ag.hw && !ag.ic ? e.ts : 0;
     const bayCap = ag.hw && !ag.ic && TB && sS > 0 && m[3] <= 0 && m[0] <= sS && m[0] > sS - 40
       ? TB.approach(ag, e) : Infinity;
-    if (sS > 0 && m[3] <= 0 && bayCap === Infinity) {
+    // One stop per directed edge. A bus can be boxed in at the kerb
+    // longer than the cooldown, even after closing its doors.
+    if (sS > 0 && m[3] <= 0 && bayCap === Infinity && !ag.servedStop) {
       const s = sS - m[0];
-      if (s >= 0 && s < 18) { if (s < 1.8) { if (ag.isBus) ag.doorAt = simTime; m[2] = RX ? (e.kr && ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3; m[3] = e.kr ? m[2] + 4 : 28; m[1] = sp = 0; if (ag === ridingAgent) onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) })); } else sp = Mmin(sp, Mmax(2.5, s * 0.6)); }
+      if (s >= 0 && s < 1.8) {
+        if (ag.isBus) { ag.doorAt = simTime; ag.servedStop = true; }
+        m[2] = RX ? (e.kr && ag.hw && TB ? TB.dwell(ag, e, simTime) : RX.busDwell(ag, e)) : 3;
+        m[3] = e.kr ? m[2] + 4 : 28;
+        m[1] = sp = 0;
+        if (ag === ridingAgent) {
+          busTrip.stops++;
+          onToast?.(fmt(T.stop, { stop: e.sn, no: shNo(ag) }));
+        }
+      } else if (s >= 1.8 && s < 18) sp = Mmin(sp, Mmax(2.5, s * 0.6));
     }
     // 교차로 회전: 다음 간선을 미리 골라 꺾이는 각도만큼 진입 전에 줄인다(직진 18, 직각 5m/s).
     const rem = e.L - m[0], hl = ag.len * 0.5, v = m[1];
@@ -3205,6 +3216,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           if (ag.fz === 'port' && !FX?.edgeOk('port', next) && canRetire(ag, px, pz)) { spawnAgent(ag, px, pz, i + Mfloor(simTime * 7)); continue; }
           if (ag.turn && !ag.pursuit && !ag.sr && next.v !== e.u && laneCount(e) > 1) tlS[0]++, tlS[1] += !laneFits(e, ag.turn, ag.lane, laneCount(e));
           if (ag.hl?.a) ag.hl.s -= e.L;
+          if (ag.isBus) ag.servedStop = false;
           m[0] = Mmax(0, m[0] - e.L); ag.edge = next; const pl = ag.lane; ag.lane = pickLane(ag, next, 1, e); if (next.rw) RW.spawn(ag, next, m[0], pl); ag.pt = ag.turn; ag.rtW = ag.turn = 0; if (ag.cv) ag.cv[7] = 1;
         }
         ag._fd = d2 > 62500; updateAgentPose(ag, d2 < 810000, dt);

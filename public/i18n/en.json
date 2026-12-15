@@ -2707,6 +2707,8 @@
   "버스 타기 (B)": "Ride the bus (B)",
   "고마워요. 내릴 곳 챙겨 드릴게요.": "Thanks! I'll watch for your stop.",
   "자동 하차할 곳을 고르세요": "Pick a stop to get off automatically",
+  "다음 정류장에서 자동 하차": "Get off automatically at the next stop",
+  "{0} “내릴 때예요! 조심히 가세요.”": "{0} “This is your stop! Take care.”",
   "자동 하차 취소": "Cancel auto exit",
   "곧 내려요. 짐 챙기세요!": "Almost there! Grab your things!",
   "도착하면 알려 드릴게요.": "I'll let you know when we arrive.",

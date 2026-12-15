@@ -80,3 +80,46 @@ assert.equal(seats.view(),null);
 assert.ok(!oldBody.offer());
 assert.equal(memory.snapshot().people.length,0);
 console.log('[PASS] Seat offers use real boarding, same vehicle, one per ride, saved thanks, body isolation');
+
+// On a first Seoul ride there is no city journal. Only one poll and one
+// card survive opening the journal, then the journal takes over polling.
+{
+  const {ridePanel} = await import('../public/journey/bus-ride-ui.js');
+  const boxes = [], timers = new Set();
+  const button = {}, classes = new Set();
+  globalThis.document = {
+    createElement:() => ({setAttribute(){},querySelector:()=>button,querySelectorAll:()=>[],
+      classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}}),
+    body:{appendChild:el=>boxes.push(el)},head:{appendChild(){}}
+  };
+  globalThis.setInterval=fn=>{timers.add(fn);return fn;};
+  globalThis.clearInterval=fn=>timers.delete(fn);
+  const e = {stopS:50}, local = {...vehicle(),edge:e};
+  let trip = {bus:local,spawn:local.spawnN,stops:0};
+  const log = citizenMemory();
+  const tickets = createBusSeats({trip:()=>trip,journal:()=>log,self:()=>''});
+  const G = {traffic:{get busTrip(){return trip;}, get riding(){return trip && {e,s:49,showNo:'143'};}},
+    npc:{get busSeat(){return tickets.view();}}};
+  const panel = ridePanel(G);
+  panel.start();panel.start();
+  assert.equal(timers.size,1);
+  assert.equal(classes.size,0);
+  tickets.board(local,{uuid:'a',displayName:'Test'});
+  const poll = [...timers][0];
+  poll();
+  assert.ok(boxes[0].innerHTML.includes('자리 양보하기'));
+  trip = null;
+  poll();
+  assert.equal(timers.size,0);
+  assert.equal(classes.size,0);
+  trip = {bus:local,spawn:local.spawnN,stops:0};
+  panel.start();
+  assert.equal(ridePanel(G),panel);
+  panel.attach({hidden:()=>false,blocked:()=>false,step:()=>null});
+  panel.start();
+  assert.equal(timers.size,0);
+  assert.equal(boxes.length,1);
+  button.onclick();
+  assert.ok(log.recall('a').seat);
+  console.log('[PASS] first Seoul ride polls only while aboard and hands the same card to the travel journal');
+}
