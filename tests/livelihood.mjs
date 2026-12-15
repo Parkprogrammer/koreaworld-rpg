@@ -18,4 +18,8 @@ assert.equal(housingBenAt(1, Date.parse('2026-06-01T03:00Z')), 369000); assert.e
 // 급여 지급일 20일, 쉬는 날이면 전 평일(2026-12-20 일요일 -> 18일 금요일)
 { const { benefitDay, isBenefitDay } = await import('../public/lib/kr-holidays.js'); assert.equal(benefitDay(2026, 12), 18); assert.equal(benefitDay(2027, 1), 20);
   assert.ok(isBenefitDay(Date.parse('2026-12-18T03:00Z')) && !isBenefitDay(Date.parse('2026-12-20T03:00Z'))); assert.ok(ph.includes('BD.onLivelihood?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()')); }
+// 돌아온 몸 정산(settleWallet)도 20일에 들어옴: 2027-01-19 ~ 01-21 사흘에 한 번, 2027-01-25만 지나면 없음
+{ const { settleWallet } = await import('../public/god/body.js'), { daysSinceBenefit } = await import('../public/lib/kr-holidays.js'), p = { ...one, uuid: 'liv1' };
+  assert.equal(daysSinceBenefit(Date.parse('2027-01-22T03:00Z')), 2); assert.equal(daysSinceBenefit(Date.parse('2027-01-05T03:00Z')), 18, '12-18부터');
+  assert.equal(settleWallet(p, 1e5, 60, Date.parse('2027-01-21T03:00Z')).pay, 1); assert.equal(settleWallet(p, 1e5, 60, Date.parse('2027-01-26T03:00Z')).pay, 0, '25일 월급날은 안 받음'); }
 console.log('livelihood OK');
