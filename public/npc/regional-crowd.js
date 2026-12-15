@@ -734,6 +734,10 @@ export function createBusRiders() {
 // (pedDensity, PED_SHARE above), at full rate only in the weekday commute hours 7 to 9 and 17:30 to 19:30 and x METRO_OFF (0.45) otherwise:
 // metro trips are mostly commutes, so the metro is far quieter at noon than the street is. Estimated (no regional ridership data).
 export const METRO_PEAK = 3, METRO_OFF = 0.45, METRO_NEAR = 150, METRO_MAX = 4;
+// 서울 지하철 출입구(app-ext/subway.js scene.userData.mxSeoul): 서울교통공사 1~8호선 2025 하루 평균 수송 669만 2천 명(한국경제 2026-03-10),
+//   약 275역, 이 저장소 역 자료의 역당 출구 5.88개 -> 출구당 하루 약 4,100명이 내려감. 위 지방 비율로는 출구당 1,176명이라 SEOUL_METRO_K배.
+//   수송 인원에 환승이 들어 있어 개찰구로 드나드는 사람은 이보다 적음(약 0.85로 줄임, 추정)
+export const SEOUL_METRO_K = 3;
 // 날씨: 서울교통공사 2025년 승차 분석(2026-06 보도) 비 오는 날(하루 10 mm 이상) 평일 -3.5%, 주말 -5.6%; 폭염(6~9월 최고 33도 이상)
 // 평일 -3.5%, 주말 -5.4%. 비는 날씨 모드 rain, 폭염은 실황 기온에서 그날 최고를 어림(일교차 반폭 4.2도, weather.js DIURNAL과 같음, 추정).
 // 서울 자료를 지방 도시철도에 그대로 씀(추정)
@@ -784,7 +788,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m)) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m) * (opt.k || 1)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
