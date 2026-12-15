@@ -20,6 +20,20 @@ for (const [id,bridge] of HAN_BRIDGE_PROFILES.entries()) {
     }
     continue;
   }
+  if (id === 8) {
+    // Mapo slopes from 21.77 m at station 600 to 21.66 m at 750.
+    // Check the fitted line independently, including the midpoint. Packed
+    // direction cosines introduce a sub-millimetre projection error.
+    assert.equal(s,675);
+    for (const station of [637.5,s,712.5]) {
+      const l = offsetAt(bridge.curve,station);
+      const top = bridgeSurfaceAt(bridge.x1 + station*bridge.ux - l*bridge.uz,
+        bridge.z1 + station*bridge.uz + l*bridge.ux,0);
+      const expected = 21.77 - .11 * (station - 600) / 150;
+      assert.ok(Math.abs(top-expected) < .001, 'Mapo upper deck at '+station);
+    }
+    continue;
+  }
   const l = offsetAt(bridge.curve,s);
   const y = bridgeSurfaceAt(bridge.x1 + s * bridge.ux - l*bridge.uz, bridge.z1 + s * bridge.uz + l*bridge.ux, 0);
   // A graded span can slope through the midpoint. Its nominal deck height only applies on flat sections.

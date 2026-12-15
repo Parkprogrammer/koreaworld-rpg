@@ -32,3 +32,24 @@ console.log('normal-week OK', d0, jul, { u6, u12 });
 { const wk = W.climWeek(Date.parse('2027-01-01T03:00Z'), 60, 37.57, 126.98); for (const d of wk) if (d.wet) { assert.ok(d.from >= 3 && d.to > d.from && d.to - d.from <= 11); } else assert.equal(d.from, null);
   const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')); assert.ok(J.t.fcSimRain.includes('{s}') && J.t.fcSimSnow.includes('{e}'));
   assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /f\(nd\[0\]\.snow \? 'fcSimSnow' : 'fcSimRain', \{ s: nd\[0\]\.from, e: nd\[0\]\.to % 24 \}\)/); console.log('clim week hours OK'); }
+// 평년 날씨 주간의 눈발(fl): 비 덩어리 날엔 없고, 겨울에 가끔, 여름엔 없음. 휴대폰은 눈 아이콘과 오늘 눈발 시각 한 줄
+{ const w = W.climWeek(Date.parse('2027-01-01T03:00Z'), 90, 37.57, 126.98), s = W.climWeek(Date.parse('2027-07-01T03:00Z'), 60, 37.57, 126.98);
+  assert.ok(w.every(d => !(d.wet && d.fl))); assert.ok(w.filter(d => d.fl).length >= 3, 'winter flurries ' + w.filter(d => d.fl).length); assert.ok(s.every(d => !d.fl));
+  for (const d of w.filter(d => d.fl)) assert.ok(d.fl[0] >= 7 && d.fl[1] <= 20);
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  assert.ok(J.t.fcSimFlurry.includes('{s}') && en[J.t.fcSimFlurry]); assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /nd\[0\]\.fl && T\.fcSimFlurry \? note\(f\('fcSimFlurry', \{ s: nd\[0\]\.fl\[0\], e: nd\[0\]\.fl\[1\] \}\)\)/);
+  console.log('flurry week OK', w.filter(d => d.fl).length); }
+// 평년 주간 새벽 안개(fg): 가을(10~11월) 61일에 몇 번, 비 덩어리가 안개 사이 시작하는 날은 없음, 휴대폰 오늘 줄
+{ const w = W.climWeek(Date.parse('2027-10-01T03:00Z'), 61, 37.57, 126.98); assert.ok(w.filter(d => d.fg).length >= 2, 'autumn fog ' + w.filter(d => d.fg).length);
+  for (const d of w.filter(d => d.fg)) { assert.equal(d.fg[0], 4); assert.ok(d.fg[1] >= 8 && d.fg[1] <= 10); assert.ok(!(d.wet && d.from < d.fg[1])); }
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  assert.ok(J.t.fcSimFog.includes('{e}') && en[J.t.fcSimFog]); assert.match(readFileSync(new URL('../public/phone/phone.js', import.meta.url), 'utf8'), /nd\[0\]\.fg && T\.fcSimFog \? note\(f\('fcSimFog', \{ e: nd\[0\]\.fg\[1\] \}\)\)/);
+  console.log('fog week OK', w.filter(d => d.fg).length); }
+// 태풍(climWeek ty): 휴대폰 주간 예보에 🌀와 안내 줄
+{ const src = readFileSync("public/phone/phone.js", "utf8"), P = JSON.parse(readFileSync("public/data/phone.json", "utf8"));
+  if (!/\$\{d\.ty >= \.3 \? '🌀' :/.test(src) || !/nd\[0\]\.ty >= \.3 && T\.fcSimTy \? note\(T\.fcSimTy\)/.test(src) || !P.t?.fcSimTy && !JSON.stringify(P).includes('fcSimTy')) throw Error('typhoon forecast line');
+  console.log('typhoon forecast OK'); }
+// 평년 미세먼지(weather.js climPm): 휴대폰 평년 주간 화면에 추정 미세먼지 카드
+{ const src = readFileSync("public/phone/phone.js", "utf8"), P = JSON.parse(readFileSync("public/data/phone.json", "utf8"));
+  if (!/T\.airSim && W\.liveData\?\.pm25 != null \? card\(T\.airSim,/.test(src) || !JSON.stringify(P).includes('"airSim"')) throw Error('climate air card');
+  console.log('climate air card OK'); }

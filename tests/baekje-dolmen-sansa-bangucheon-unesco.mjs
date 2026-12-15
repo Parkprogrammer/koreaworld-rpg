@@ -1,0 +1,241 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import path from 'node:path';
+import { validateBytes } from 'gltf-validator';
+import { inspectGlb, checkGlbStats, checkManifestDoc } from '../public/contribute/asset-checks.mjs';
+import { templeName } from '../public/journey/bell-core.js';
+import { checkManifest } from '../scripts/validate-assets.mjs';
+import { getManifestOrigin, latLonToXZ } from '../scripts/lib/heritage-park-kit.mjs';
+
+const preIntegration = process.argv.includes('--pre-integration');
+const FORBIDDEN_PUNCT = /[\u2014\u2013\u00b7]/;
+const HANGUL_RE = /[\uAC00-\uD7A3\u1100-\u11FF\u3130-\u318F]/;
+const PRIVATE_PATH_RE = new RegExp(['', 'home', ''].join('/') + '|' + ['', 'Users', ''].join('/') + '|[A-Za-z]:\\\\Users\\\\');
+
+function readJsonClean(rel) {
+  const raw = readFileSync(rel, 'utf8');
+  assert.equal(FORBIDDEN_PUNCT.test(raw), false, `${rel}: contains forbidden punctuation`);
+  return JSON.parse(raw);
+}
+
+// Verify generator, batch JSON, and test source files have zero forbidden punctuation and zero private paths.
+for (const srcRel of [
+  'scripts/gen-baekje-dolmen-sansa-bangucheon-unesco.mjs',
+  'tests/baekje-dolmen-sansa-bangucheon-unesco.mjs',
+  'scripts/regional-landmarks/batches/baekje-dolmen-sansa-bangucheon-unesco.json',
+]) {
+  const src = readFileSync(srcRel, 'utf8');
+  assert.equal(FORBIDDEN_PUNCT.test(src), false, `${srcRel}: contains forbidden punctuation`);
+  assert.equal(PRIVATE_PATH_RE.test(src), false, `${srcRel}: contains private filesystem path`);
+}
+
+const EXPECTED_SPECS = [
+  { id: 'buyeo-busosanseong-nakhwaam', maxSkirtY: -9.0, temple: null },
+  { id: 'buyeo-neungsanri-tombs', maxSkirtY: -6.2, temple: null },
+  { id: 'buyeo-naseong-east-gate', maxSkirtY: -9.0, temple: null },
+  { id: 'hwasun-dolmen-park', maxSkirtY: -6.2, temple: null },
+  { id: 'ulsan-bangudae-petroglyphs', maxSkirtY: -6.2, temple: null },
+  { id: 'gongju-magoksa-daegwangbojeon', maxSkirtY: -6.2, temple: '마곡사' },
+];
+const SPEC_BY_ID = new Map(EXPECTED_SPECS.map(s => [s.id, s]));
+
+function rectUnionArea(boxes) {
+  const xs = [...new Set(boxes.flatMap(b => [b[0], b[1]]))].sort((a, b) => a - b);
+  let area = 0;
+  for (let i = 0; i < xs.length - 1; i++) {
+    const segs = boxes
+      .filter(b => b[0] <= xs[i] && b[1] >= xs[i + 1])
+      .map(b => [b[2], b[3]])
+      .sort((a, b) => a[0] - b[0]);
+    if (!segs.length) continue;
+    let [s, e] = segs[0];
+    let z = 0;
+    for (let j = 1; j < segs.length; j++) {
+      if (segs[j][0] <= e) e = Math.max(e, segs[j][1]);
+      else {
+        z += e - s;
+        [s, e] = segs[j];
+      }
+    }
+    area += (xs[i + 1] - xs[i]) * (z + e - s);
+  }
+  return area;
+}
+
+const batchPath = 'scripts/regional-landmarks/batches/baekje-dolmen-sansa-bangucheon-unesco.json';
+const batch = readJsonClean(batchPath);
+assert.equal(batch.batch, 'baekje-dolmen-sansa-bangucheon-unesco');
+assert.equal(batch.testFile, 'tests/baekje-dolmen-sansa-bangucheon-unesco.mjs');
+assert.deepEqual(batch.landmarks.map(l => l.hero.id), EXPECTED_SPECS.map(s => s.id));
+
+const worldStatic = JSON.parse(readFileSync('public/data/world-static.json', 'utf8'));
+const landmarksMeta = JSON.parse(readFileSync('public/data/landmarks-meta.json', 'utf8')).meta;
+const treeClear = JSON.parse(readFileSync('public/data/landmark-tree-clear.json', 'utf8')).circles;
+const enJson = JSON.parse(readFileSync('public/i18n/en.json', 'utf8'));
+const chunksManifest = JSON.parse(readFileSync('public/chunks/manifest.json', 'utf8'));
+const bakedChunks = chunksManifest.chunks || {};
+const O = getManifestOrigin();
+const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
+
+const magoksaPagoda = worldStatic.heroLandmarks.find(h => h.id === 'gongju-magoksa-pagoda');
+assert.ok(magoksaPagoda, 'gongju-magoksa-pagoda must exist in world-static.json');
+
+const seenNames = new Set();
+const seenEnNames = new Set();
+const summary = [];
+
+for (let i = 0; i < batch.landmarks.length; i++) {
+  const entry = batch.landmarks[i];
+  const { hero, demY, meta, treeClear: tc, i18n } = entry;
+  const id = hero.id;
+  const spec = SPEC_BY_ID.get(id);
+  assert.ok(spec, `unexpected id ${id}`);
+
+  assert.equal(meta.id, id, `${id}: hero.id/meta.id mismatch`);
+  assert.equal(hero.kr, 1, `${id}: kr must be 1`);
+  assert.equal(hero.est, 1, `${id}: est must be 1`);
+  assert.equal(hero.gu.startsWith('서울'), false, `${id}: gu must be outside Seoul`);
+  assert.ok(Number.isFinite(demY) && demY >= -5 && demY <= 2000, `${id}: invalid demY=${demY}`);
+
+  // Seoul 25-gu bbox & bakedChunks exclusion
+  assert.ok(Number.isFinite(hero.lat) && hero.lat > 33 && hero.lat < 39, `${id}: invalid lat`);
+  assert.ok(Number.isFinite(hero.lon) && hero.lon > 124 && hero.lon < 132, `${id}: invalid lon`);
+  const inSeoul25Gu = hero.lat > 37.413 && hero.lat < 37.715 && hero.lon > 126.764 && hero.lon < 127.184;
+  assert.equal(inSeoul25Gu, false, `${id}: lies inside Seoul 25-gu bounding box`);
+  const [sx, sz] = latLonToXZ(hero.lat, hero.lon);
+  const ck = `${Math.floor(sx / 500)},${Math.floor(sz / 500)}`;
+  assert.equal(Object.prototype.hasOwnProperty.call(bakedChunks, ck), false, `${id}: lands inside baked chunk ${ck}`);
+
+  // Temple-bell invariant check: ONLY gongju-magoksa-daegwangbojeon maps to 마곡사 within < 400 m of gongju-magoksa-pagoda
+  assert.equal(templeName(hero.name), spec.temple, `${id}: unexpected templeName("${hero.name}")=${templeName(hero.name)}`);
+  if (id === 'gongju-magoksa-daegwangbojeon') {
+    const dPagoda = distM(hero.lat, hero.lon, magoksaPagoda.lat, magoksaPagoda.lon);
+    assert.ok(dPagoda >= 50 && dPagoda < 400, `${id}: distance to gongju-magoksa-pagoda ${dPagoda.toFixed(1)} m outside [50, 400)`);
+  }
+
+  // External clearance >= 250 m against all existing non-batch landmarks (allowing authentic Magoksa hall-to-pagoda pairing)
+  for (const existing of worldStatic.heroLandmarks) {
+    if (SPEC_BY_ID.has(existing.id)) continue;
+    if (id === 'gongju-magoksa-daegwangbojeon' && existing.id === 'gongju-magoksa-pagoda') continue;
+    const dExt = distM(hero.lat, hero.lon, existing.lat, existing.lon);
+    assert.ok(dExt >= 250, `${id} vs ${existing.id}: external clearance ${dExt.toFixed(1)} m < 250 m`);
+  }
+
+  // Pairwise clearance within batch >= 500 m
+  for (let j = i + 1; j < batch.landmarks.length; j++) {
+    const other = batch.landmarks[j];
+    const dSib = distM(hero.lat, hero.lon, other.hero.lat, other.hero.lon);
+    assert.ok(dSib >= 500, `${id} vs ${other.hero.id}: distance ${dSib.toFixed(1)} m < 500 m`);
+  }
+
+  // CC0-1.0 asset manifest validation (including forbidden punctuation & private path hygiene)
+  const manPath = `contributions/assets/${id}.json`;
+  assert.equal(existsSync(manPath), true, `${manPath}: missing manifest`);
+  const manRaw = readFileSync(manPath, 'utf8');
+  assert.equal(FORBIDDEN_PUNCT.test(manRaw), false, `${manPath}: contains forbidden punctuation`);
+  assert.equal(PRIVATE_PATH_RE.test(manRaw), false, `${manPath}: contains private filesystem path`);
+  const manifest = JSON.parse(manRaw);
+  const mCheck = checkManifest(path.resolve(manPath), manifest);
+  assert.deepEqual(mCheck.errors, [], `${manPath}: checkManifest errors: ${mCheck.errors.join('; ')}`);
+  assert.deepEqual(mCheck.warnings, [], `${manPath}: checkManifest warnings: ${mCheck.warnings.join('; ')}`);
+  const manRes = checkManifestDoc(manifest, id, manPath, rel => readFileSync(`public/${rel}`));
+  assert.deepEqual(manRes.errors, [], `${id}: checkManifestDoc errors: ${manRes.errors.join('; ')}`);
+  assert.deepEqual(manRes.warnings, [], `${id}: checkManifestDoc warnings: ${manRes.warnings.join('; ')}`);
+  assert.equal(manifest.kind, 'landmark');
+  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.author, 'yj-yu');
+  assert.equal(manifest.ownWork, true);
+  assert.equal(manifest.noBrands, true);
+  assert.equal(manifest.aiAssisted, true);
+  assert.deepEqual(manifest.files, [meta.glb]);
+  assert.ok(Math.abs(manifest.origin[0] - hero.lon) < 1e-4 && Math.abs(manifest.origin[1] - hero.lat) < 1e-4, `${id}: origin must be [lon, lat]`);
+
+  // GLB validator + lean budget + bounds + draw calls + 0 textures
+  const glbPath = `public/${meta.glb}`;
+  assert.equal(existsSync(glbPath), true, `${glbPath}: missing GLB`);
+  const glbBuf = readFileSync(glbPath);
+  const report = await validateBytes(new Uint8Array(glbBuf));
+  assert.equal(report.issues.numErrors, 0, `${id}: gltf-validator errors: ${JSON.stringify(report.issues.messages)}`);
+  assert.equal(report.issues.numWarnings, 0, `${id}: gltf-validator warnings: ${JSON.stringify(report.issues.messages)}`);
+
+  const stats = inspectGlb(glbBuf);
+  const statRes = checkGlbStats(stats, 'landmark', glbPath);
+  assert.deepEqual(statRes.errors, [], `${id}: checkGlbStats errors: ${statRes.errors.join('; ')}`);
+  assert.deepEqual(statRes.warnings, [], `${id}: checkGlbStats warnings: ${statRes.warnings.join('; ')}`);
+
+  const [minX, minY, minZ] = stats.min;
+  const [maxX, maxY, maxZ] = stats.max;
+  const spanX = maxX - minX;
+  const spanZ = maxZ - minZ;
+  const halfDiag = Math.hypot(spanX, spanZ) / 2;
+
+  assert.equal(stats.drawCalls, 2, `${id}: expected strictly 2 draw calls (panel + glow), got ${stats.drawCalls}`);
+  assert.equal(stats.textures.length, 0, `${id}: expected 0 embedded textures`);
+  assert.ok(glbBuf.length < 100 * 1024, `${id}: bytes=${glbBuf.length} >= 102400 (100 KB lean budget)`);
+  assert.ok(stats.tris >= 1100 && stats.tris <= 4500, `${id}: tris=${stats.tris} outside [1100, 4500]`);
+  assert.ok(spanX >= 22 && spanZ >= 22, `${id}: footprint ${spanX.toFixed(1)}x${spanZ.toFixed(1)}m < 22m`);
+  assert.ok(minY <= -6.0 && minY <= spec.maxSkirtY && minY >= -10.5, `${id}: minY=${minY.toFixed(2)} not in [-10.5, ${spec.maxSkirtY}]`);
+  assert.ok(Math.abs(maxY - hero.h) <= 0.5, `${id}: maxY=${maxY.toFixed(2)} vs hero.h=${hero.h}`);
+
+  const gltfJson = JSON.parse(glbBuf.toString('utf8', 20, 20 + glbBuf.readUInt32LE(12)));
+  const mats = gltfJson.materials || [];
+  assert.equal(mats.filter(m => m.emissiveFactor?.some(v => v > 0)).length, 1, `${id}: expected 1 emissive material`);
+
+  // Meta, walkable collision bounds, treeClear, and i18n checks
+  assert.ok(meta.approxFacade && meta.approxDims && meta.far === false && meta.emissiveNight > 0);
+  assert.ok(meta.r >= Math.ceil(halfDiag), `${id}: meta.r=${meta.r} < ceil(halfDiag)=${Math.ceil(halfDiag)}`);
+  assert.ok(meta.yOff >= -0.8 && meta.yOff <= 0.2, `${id}: meta.yOff=${meta.yOff} outside [-0.8, 0.2]`);
+  assert.ok(Array.isArray(meta.coll) && meta.coll.length >= 2 && JSON.stringify(meta.coll).length < 1500, `${id}: invalid meta.coll`);
+  for (const box of meta.coll) {
+    assert.ok(Array.isArray(box) && box.length === 5, `${id}: coll box must be [x0, x1, z0, z1, h]`);
+    assert.ok(box[0] < box[1] && box[2] < box[3] && box[4] > 0, `${id}: degenerate coll box`);
+    assert.ok(box[0] >= minX - 1.5 && box[1] <= maxX + 1.5 && box[2] >= minZ - 1.5 && box[3] <= maxZ + 1.5, `${id}: coll box exceeds GLB bounds`);
+  }
+  const collRatio = rectUnionArea(meta.coll) / (spanX * spanZ);
+  assert.ok(collRatio > 0.15 && collRatio < 0.65, `${id}: coll union ratio ${(collRatio * 100).toFixed(1)}% outside (15%, 65%)`);
+  if (id === 'hwasun-dolmen-park') {
+    for (const box of meta.coll) {
+      const overlapsWalkwayZ = box[2] < 4.2 && box[3] > 1.4;
+      const overlapsWalkwayX = box[0] < 14.8 && box[1] > -14.8;
+      assert.equal(overlapsWalkwayZ && overlapsWalkwayX, false, `${id}: coll box ${JSON.stringify(box)} blocks z: 1.4..4.2 walkway`);
+    }
+  }
+
+  assert.ok(Array.isArray(tc) && tc.length === 4 && tc[2] >= Math.ceil(halfDiag), `${id}: invalid treeClear`);
+  assert.ok(Math.abs(tc[0] - hero.lat) < 1e-5 && Math.abs(tc[1] - hero.lon) < 1e-5, `${id}: treeClear coords mismatch`);
+
+  assert.equal(seenNames.has(hero.name), false, `${id}: duplicate Korean name`);
+  seenNames.add(hero.name);
+  for (const key of [hero.name, hero.gu]) {
+    const tr = i18n[key];
+    assert.ok(typeof tr === 'string' && tr.trim().length > 0 && !HANGUL_RE.test(tr), `${id}: invalid i18n for "${key}"`);
+    assert.ok(!FORBIDDEN_PUNCT.test(key) && !FORBIDDEN_PUNCT.test(tr), `${id}: forbidden punctuation in i18n`);
+    if (Object.prototype.hasOwnProperty.call(enJson, key)) {
+      assert.equal(enJson[key], tr, `${id}: i18n["${key}"] conflicts with en.json`);
+    }
+  }
+  assert.equal(seenEnNames.has(i18n[hero.name]), false, `${id}: duplicate English name`);
+  seenEnNames.add(i18n[hero.name]);
+
+  if (preIntegration) {
+    assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 0, `${id}: already present in world-static.json`);
+  } else {
+    assert.equal(worldStatic.heroLandmarks.filter(h => h.id === id).length, 1, `${id}: missing from world-static.json`);
+    assert.equal(typeof worldStatic.landmarkDemY[id], 'number', `${id}: missing landmarkDemY`);
+    assert.equal(landmarksMeta.filter(m => m.id === id).length, 1, `${id}: missing from landmarks-meta.json`);
+    assert.ok(treeClear.some(c => Math.abs(c[0] - hero.lat) < 0.001 && Math.abs(c[1] - hero.lon) < 0.001 && c[2] >= Math.floor(halfDiag)), `${id}: missing tree-clear circle`);
+    assert.equal(enJson[hero.name], i18n[hero.name], `${id}: en.json missing name translation`);
+    assert.equal(enJson[hero.gu], i18n[hero.gu], `${id}: en.json missing gu translation`);
+  }
+
+  summary.push({
+    id,
+    tris: stats.tris,
+    kb: +(glbBuf.length / 1024).toFixed(1),
+    draws: stats.drawCalls,
+    collPct: +(collRatio * 100).toFixed(1),
+    y: `${minY.toFixed(2)}..${maxY.toFixed(2)}m`,
+  });
+}
+
+console.log(`[PASS] Wave G Batch G3 Baekje/Dolmen/Sansa/Bangucheon UNESCO (${preIntegration ? 'pre-integration' : 'integrated'})`, summary);

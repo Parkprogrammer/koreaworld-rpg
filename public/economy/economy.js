@@ -3,7 +3,7 @@
 // advanced by the real calendar week so every player sees the same economy. Micro: revenue of each real storefront
 // from the baked chunk table, busy-ness by hour, day and weather. All shop figures are simulation estimates.
 import * as C from './econ-core.js';
-import { isRestDay } from '../lib/kr-holidays.js';
+import { bokOf, isRestDay, lunarPhase } from '../lib/kr-holidays.js';
 import { dayType } from '../lib/shop-hours.js';
 
 const D = document, U = p => new URL(p, D.baseURI).href;
@@ -27,7 +27,21 @@ const HOURS = {
   RE: [0, 0, 0, 0, 0, 0, 0, 0, .1, .5, .8, .9, .7, .9, 1, .95, .85, .7, .3, .1, 0, 0, 0, 0],
 };
 const WEEKEND = { FOOD: 1.1, TRADE: 1.2, HEALTH: .45, EDU: .7, ARTS: 1.35, PERS: 1.15, RE: .6 };
+// 설날, 추석 당일(lunarPhase 2): 동네 식당, 가게, 의원 대부분이 쉬어 붐빔이 크게 줆(lib/shop-hours openDay.lunar와 같은 흐름, 추정); 연휴 앞뒤 날(1)은 쉬는 날 배율만
+export const LUNAR_DAY = { FOOD: .35, TRADE: .45, HEALTH: .05, EDU: .1, ARTS: .8, PERS: .15, RE: .05 };
+// 철 배율(가게 안 손님 city-interact.json crowd.bok, crowd.yearEnd와 같은 값, 추정): 복날 음식 1.15, 12월 송년회 철 저녁(17시부터, 일요일과 공휴일 빼고) 음식 1.1, 노래방 같은 여가 1.1
+export const BOK_BUSY = { FOOD: 1.15 }, YEAR_END_BUSY = { FOOD: 1.1, ARTS: 1.1 };
+export const seasonBusy = (id, h, rest, t = Date.now(), fixed = Number.isInteger(globalThis.__game?.weekday)) => {
+  if (fixed) return 1;
+  const m = new Date(t + 9 * 36e5).getUTCMonth() + 1;
+  return (bokOf(t) ? BOK_BUSY[id] ?? 1 : 1) * (m === 12 && !rest && h >= 17 ? YEAR_END_BUSY[id] ?? 1 : 1);
+};
+// 토요일(dayType 'sat'): 일요일, 공휴일(WEEKEND)과 따로. 의원은 토요일 오전만 여는 곳이 많아 13시 뒤 SAT_PM(추정), 다른 업종은 주말 배율에 가깝게(추정)
+export const SAT = { FOOD: 1.1, TRADE: 1.2, HEALTH: 1.1, EDU: .8, ARTS: 1.3, PERS: 1.2, RE: .7 }, SAT_PM = { HEALTH: .15 };
 const RAIN = { FOOD: .86, TRADE: .9, HEALTH: .95, EDU: 1, ARTS: 1.08, PERS: .9, RE: .85 };
+// 행사(news.js 소식의 경기, 축제) 가까이: 그 자리 행사 인파 배율 v(도시 전체 배율 빼고)의 (v - 1)에 업종 몫을 곱해 더함(음식, 편의점 같은 소매가 붐빔, 추정)
+export const EVENT_BUSY = { FOOD: .5, TRADE: .3, ARTS: .2 };
+export const eventBusy = (id, v) => Number.isFinite(v) && v > 1 && EVENT_BUSY[id] ? 1 + (v - 1) * EVENT_BUSY[id] : 1;
 const ICON = { FOOD: '🍜', TRADE: '🛍️', HEALTH: '💊', EDU: '📚', ARTS: '🎳', PERS: '💇', RE: '🏠', FIN: '🏦', PRO: '💼', CON: '🔨', BIZ: '🧹', ICT: '💻', TRANS: '🚚', MFG: '🏭', PUB: '🏛️', UTIL: '⚡' };
 
 export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, region: regionAt }) {
@@ -76,9 +90,10 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   const SHOP = B.sectors.map((id, s) => (B.shopSector[s] ? id : null)).filter(Boolean);
   const dayF = (day, g, id) => 1 + 0.07 * C.gauss('day', day, g, id) + 0.03 * C.gauss('day', day, id);
   function dailyNews() {
-    const { day, rest } = kstNow(); if (sv.newsDay === day) return; sv.newsDay = day; save();
+    const { day } = kstNow(); if (sv.newsDay === day) return; sv.newsDay = day; save();
+    const dt = dayType(), lp = lunarPhase() === 2, dm = id => (dt === 'rest' ? WEEKEND[id] : dt === 'sat' ? SAT[id] : 1) * (lp ? LUNAR_DAY[id] : 1); /* 가게 붐빔(busy)과 같은 요일, 명절 배율 */
     let best = null;
-    for (let g = 0; g < B.gus.length; g++) for (const id of ['FOOD', 'TRADE', 'ARTS', 'PERS']) { const f = dayF(day, g, id) * (rest ? WEEKEND[id] : 1); if (!best || Math.abs(f - 1) > Math.abs(best[2] - 1)) best = [g, id, f]; }
+    for (let g = 0; g < B.gus.length; g++) for (const id of ['FOOD', 'TRADE', 'ARTS', 'PERS']) { const f = dayF(day, g, id) * dm(id); if (!best || Math.abs(f - 1) > Math.abs(best[2] - 1)) best = [g, id, f]; }
     if (!best) return;
     const [g, id, f] = best, v = (f - 1) * 100;
     emit({ id: `d${day}-${g}-${id}`, week: wk, t: Date.now(), type: 'crowd', gu: B.gus[g], guName: B.guNames[g], sector: B.short[SX[id]], value: R(v * 10) / 10, text: `오늘 ${B.guNames[g]} ${B.short[SX[id]]} 상권 손님이 평소보다 ${Math.abs(v).toFixed(0)}% ${v > 0 ? '많습니다' : '적습니다'}.` });
@@ -94,11 +109,11 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
   const ready = () => (chunks instanceof Map ? chunks : (loadChunks(), null));
 
   const wx = () => { const m = G.weather?.mode || ''; return /rain|storm|snow/.test(m) ? 'rain' : ''; };
-  function busy(id, g) {
+  function busy(id, g, px, pz) {
     // 시각은 게임 시계(__game.clockH, 가게 문 여닫음, 시민과 같은 시계), 없으면 실제 KST. 쉬는 날은 __game.weekday 고정도 따름
-    const k = kstNow(), gh = G.clockH?.(), h = gh >= 0 ? gh % 24 : k.h, rest = dayType() === 'rest', day = k.day, prof = HOURS[id] || HOURS.TRADE;
+    const k = kstNow(), gh = G.clockH?.(), h = gh >= 0 ? gh % 24 : k.h, dt = dayType(), rest = dt === 'rest', sat = dt === 'sat', day = k.day, prof = HOURS[id] || HOURS.TRADE;
     const a = prof[Math.floor(h) % 24], b = prof[(Math.floor(h) + 1) % 24], x = a + (b - a) * (h % 1);
-    return x * (rest ? WEEKEND[id] || 1 : 1) * (wx() ? RAIN[id] || 1 : 1) * dayF(day, g, id);
+    return x * (rest ? WEEKEND[id] || 1 : sat ? (SAT[id] || 1) * (h >= 13 ? SAT_PM[id] ?? 1 : 1) : 1) * (wx() ? RAIN[id] || 1 : 1) * (lunarPhase() === 2 ? LUNAR_DAY[id] ?? 1 : 1) * seasonBusy(id, h, rest) * dayF(day, g, id) * (Number.isFinite(px) ? eventBusy(id, G.news?.crowd?.(px, pz, 1)) : 1);
   }
   const guOf = (x, z) => { const d = guAt?.(x, z); return d && gIx.has(d.code) ? gIx.get(d.code) : -1; };
 
@@ -112,7 +127,7 @@ export async function createEconomy({ G, toast = () => {}, toLL, gu: guAt, regio
     const rev = e.u[s] * pull * demandIdx, Rt = B.ratio[s];
     const base = B.D0[i] / Math.max(1, B.O0[i] || 1);
     const fixed = base * (Rt.rent * st.Rcom[g] + Rt.labor * 0.5 * st.w[s]) * (B.O0[i] ? 1 : 0.5) - (C.policyAt(B, sv.tl, wk).smallBizSubsidy || 0) * 12;
-    const profit = rev * (1 - Rt.varRatio) - fixed, bz = HOURS[id] ? busy(id, g) : null;
+    const profit = rev * (1 - Rt.varRatio) - fixed, bz = HOURS[id] ? busy(id, g, c.x, c.z) : null;
     return { sector: id, sectorName: B.short[s], icon: ICON[id], gu: B.guNames[g], revMonth: rev / 12, profitMonth: profit / 12, margin: profit / Math.max(1, rev), vsAvg: (pull - 1) * 100, busy: bz, busyLabel: bz == null ? '' : bz < 0.25 ? '한산' : bz < 0.6 ? '보통' : bz < 0.9 ? '붐빔' : '아주 붐빔', est: true };
   }
   const shopLine = c => { const a = shop(c); if (!a) return ''; return `${a.busyLabel ? '지금 ' + a.busyLabel + ', ' : ''}월 매출 추정 ${man(a.revMonth)}`; };

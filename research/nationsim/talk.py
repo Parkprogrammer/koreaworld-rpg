@@ -198,7 +198,7 @@ def agent_info(engine, regions, i: int) -> dict | None:
     f = min(1.0, max(0.0, (t_now - t0a) / max(t1a - t0a, 1e-6)))
     hx, hz, wx, wz = (float(v[i]) for v in (p.home_x, p.home_z, p.work_x, p.work_z))
     reg = int(p.region[i])
-    return {
+    out = {
         "id": i, "archetype": {"id": arch, "name": f"{ROLES[role_of_archetype(arch)]}/{VARIANTS[arch % N_VARIANTS]}",
                                "role": ROLES[role_of_archetype(arch)], "variant": VARIANTS[arch % N_VARIANTS]},
         "role": ROLES[int(p.role[i])], "age_band": {"band": age, "label": AGE_BANDS[age]},
@@ -214,5 +214,120 @@ def agent_info(engine, regions, i: int) -> dict | None:
                 "from": [float(s["fx"]), float(s["fz"])], "to": [float(s["tx"]), float(s["tz"])],
                 "x": float(s["fx"]) + (float(s["tx"]) - float(s["fx"])) * f,
                 "z": float(s["fz"]) + (float(s["tz"]) - float(s["fz"])) * f},
-        "game_s": t_now, "estimated": True,
+        "game_s": t_now, "estimated": bool(getattr(p, "estimated", True)),
     }
+    kp = _ko_persona_card(p.meta.get("ko_personas"), i, ctx=out.get("context"))
+    if kp is not None:
+        out["ko_persona"] = kp
+    return out
+
+
+_KP_DICTS: dict[str, dict] = {}
+
+
+def _ko_persona_card(kp_meta: dict | None, i: int, ctx: dict | None = None) -> dict | None:
+    """Lazy single-agent profile lookup from KO-Personas Parquet (computed only on conversation request).
+
+    Returns structured card + 48-byte PersonaCodec payload + DecoupledConditioner
+    decision_packet / compact_kv_prompt + optional zero-copy narrative sidecar.
+    """
+    if not kp_meta or "dir" not in kp_meta:
+        return None
+    try:
+        import json
+        from pathlib import Path
+        import duckdb
+        from .persona_codec import DecoupledConditioner, NarrativeSidecarStore, PersonaCodec
+
+        dpath = Path(kp_meta["dir"])
+        key = str(dpath)
+        dicts = _KP_DICTS.get(key)
+        if dicts is None:
+            dicts = json.loads((dpath / "dictionaries.json").read_text("utf8"))
+            _KP_DICTS[key] = dicts
+        aids = kp_meta.get("agent_ids")
+        aid = int(aids[i]) if aids is not None else int(i)
+        con = duckdb.connect()
+        q = f"""
+            SELECT c.age, c.sex, c.sido_id, c.sigungu_id, c.marital_id, c.edu_id,
+                   c.lfp_status, c.ksco7_id, c.ksic_id, c.surname_id, c.given_name_id,
+                   s.hh_role, s.hh_size, s.spouse_id, s.mother_id, s.father_id,
+                   s.home_lon, s.home_lat, s.work_sido_id, s.commute_km, s.commute_mode,
+                   e.annual_wage_krw_k, e.hh_disposable_krw_k, e.income_decile, e.housing_tenure,
+                   e.monthly_spend_krw_k, e.mpc, e.debt_to_income, e.wfh_eligible,
+                   p.b5_O, p.b5_C, p.b5_E, p.b5_A, p.b5_N,
+                   p.life_satisfaction, p.loneliness_prob, p.stress_prob, p.social_trust,
+                   p.risk_aversion, p.time_discount, p.prosociality,
+                   p.weather_shelter_elast, p.price_elasticity,
+                   p.speech_register_base, p.lifestyle_archetype, p.hobby_mask,
+                   h.chronic_risk_idx, h.mobility_impairment, h.social_ties_cnt, h.digital_literacy,
+                   h.civic_tax_pref, h.civic_welfare_pref, h.civic_transit_pref, h.civic_housing_pref
+            FROM '{dpath / 'core_demographics.parquet'}' c
+            JOIN '{dpath / 'spatial_kinship_od.parquet'}' s USING (agent_id)
+            JOIN '{dpath / 'economy_finance.parquet'}' e USING (agent_id)
+            JOIN '{dpath / 'psyche_behavior.parquet'}' p USING (agent_id)
+            JOIN '{dpath / 'health_policy_civic.parquet'}' h USING (agent_id)
+            WHERE c.agent_id = {aid}
+            LIMIT 1
+        """
+        cur = con.execute(q)
+        cols = [desc[0] for desc in cur.description]
+        row = cur.fetchone()
+        if not row:
+            return None
+        rec = dict(zip(cols, row))
+
+        # Optional zero-copy narrative sidecar lookup
+        sidecar_path = dpath / "ext_narrative.parquet"
+        sidecar = NarrativeSidecarStore.lookup_single(sidecar_path, aid) if sidecar_path.exists() else None
+        rec["has_narrative_sidecar"] = 1 if sidecar is not None else 0
+
+        codec_bytes = PersonaCodec.encode_single(rec)
+        weather_name = str((ctx or {}).get("weather", "clear")).lower()
+        dec_ctx = {
+            "rain": 1.0 if ("rain" in weather_name or "storm" in weather_name) else 0.0,
+            "temp_c": float((ctx or {}).get("temp_c", 22.0)),
+        }
+        decision_packet = DecoupledConditioner.solve_decision(rec, dec_ctx)
+        compact_kv = DecoupledConditioner.format_compact_kv_prompt(rec, decision_packet, dicts)
+
+        sur = dicts["surnames"][int(rec["surname_id"])] if int(rec["surname_id"]) < len(dicts["surnames"]) else "김"
+        if sur == "기타":
+            sur = "김"
+        giv = dicts["given_names"][int(rec["given_name_id"])] if int(rec["given_name_id"]) < len(dicts["given_names"]) else "민수"
+        hobbies = [dicts["hobby_tags_32bit"][b] for b in range(32) if int(rec["hobby_mask"]) & (1 << b)]
+        ksco_raw = dicts["ksco7"][int(rec["ksco7_id"])]
+        ksco = ksco_raw.split("_", 1)[1] if "_" in ksco_raw else ksco_raw
+        reg_raw = dicts["speech_register"][int(rec["speech_register_base"])]
+        reg_lbl = reg_raw.split("_", 1)[1] if "_" in reg_raw else reg_raw
+        out_card = {
+            "agent_id": aid,
+            "name": f"{sur}{giv}",
+            "age": int(rec["age"]),
+            "sex": dicts["sex"][int(rec["sex"])],
+            "province": dicts["provinces"][int(rec["sido_id"])],
+            "district": dicts["districts"][int(rec["sigungu_id"])] if int(rec["sigungu_id"]) < len(dicts["districts"]) else "",
+            "marital": dicts["marital"][int(rec["marital_id"])],
+            "education": dicts["education"][int(rec["edu_id"])],
+            "lfp": dicts["lfp_status"][int(rec["lfp_status"])],
+            "ksco7": ksco,
+            "ksic16": dicts["ksic16_kr"][int(rec["ksic_id"])] if int(rec["lfp_status"]) == 1 else "",
+            "income_decile": int(rec["income_decile"]),
+            "housing_tenure": dicts["housing_tenure"][int(rec["housing_tenure"])],
+            "mpc": round(float(rec["mpc"]), 3),
+            "weather_shelter_elast": round(float(rec["weather_shelter_elast"]), 3),
+            "speech_register": reg_lbl,
+            "hobbies": hobbies[:4],
+            "big5": [round(float(rec[k]), 2) for k in ("b5_O", "b5_C", "b5_E", "b5_A", "b5_N")],
+            "codec_b64": PersonaCodec.to_base64(codec_bytes),
+            "codec_bytes": len(codec_bytes),
+            "decision_packet": decision_packet,
+            "compact_kv_prompt": compact_kv,
+        }
+        if sidecar is not None:
+            out_card["narrative_sidecar"] = sidecar
+        return out_card
+    except Exception:
+        return None
+
+

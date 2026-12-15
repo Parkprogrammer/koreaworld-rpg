@@ -5,6 +5,9 @@ import { canStop, sameLevel, introductionTie, tipKind, closeTie } from './citize
 export const MAX_PEOPLE = 192, MAX_HOPS = 3, TTL = 86400000;
 const brief = s => typeof s === 'string' ? s.slice(0, 64) : '';
 const valid = id => typeof id === 'string' && id.length > 0 && id.length <= 128;
+// A song is attached to one completed game, never to a name or an avatar.
+const tune = notes => Array.isArray(notes) && notes.length === 4 &&
+  [0,1,2,3].every(i => Number.isInteger(notes[i]) && notes[i] >= 0 && notes[i] < 5);
 const stopKey = v => Number.isSafeInteger(v) && v > 0;
 const routeKind = k => k === 'first' || k === 'walk' || k === 'street' || k === 'detour' || k === 'reverse';
 const branch = k => k === 'walk' || k === 'street';
@@ -143,6 +146,9 @@ export function citizenMemory(snapshot, changed = () => {}) {
         row.seat = {at:p.seat.at, thanked:p.seat.thanked === true};
         if (p.seat.guided === true) row.seat.guided = true;
       }
+      if (valid(p.freeze?.place) && Number.isSafeInteger(p.freeze.at) && p.freeze.at >= 0)
+        row.freeze = {place:brief(p.freeze.place), at:p.freeze.at};
+      if (row.freeze && tune(p.freeze.tune)) row.freeze.tune = p.freeze.tune.slice();
       const promise = restorePromise(p.promise);
       if (promise) row.promise = promise;
       const o = p.outing;
@@ -177,9 +183,23 @@ export function citizenMemory(snapshot, changed = () => {}) {
   function heard(id, now, text) {
     return people.get(id)?.news.findLast(r => r.at <= now && r.until > now && (!text || r.text === text));
   }
-  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, start, received, ref, here }) {
+  function apply({ type, id, at, place, text, to, name, comforted, greeting, deferCheer, tie, action, origin, kind, pin, start, received, ref, here, notes }) {
     if (!valid(id) || !Number.isFinite(at)) return null;
     const p = people.get(id);
+    if (type === 'stepSong') {
+      const win = p?.freeze;
+      if (!win || win.tune || win.at !== ref || win.place !== place || !tune(notes) ||
+          !Number.isSafeInteger(at) || at < win.at || at < p.last || at - win.at >= 7 * TTL) return null;
+      const freeze = {...win,tune:notes.slice()};
+      save(id,{freeze});
+      return freeze;
+    }
+    if (type === 'freezeWin') {
+      if (!valid(place) || !Number.isSafeInteger(at) || at < 0 || at < p?.last || at <= p?.freeze?.at) return null;
+      const freeze = {place:brief(place), at};
+      save(id,{freeze});
+      return freeze;
+    }
     if (type === 'guideSeat') {
       if (!p?.seat || p.seat.at !== ref || p.seat.guided || p.seat.thanked ||
           !Number.isSafeInteger(at) || at < ref || at < p.last) return null;

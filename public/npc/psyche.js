@@ -101,8 +101,8 @@ const PK = 'seoulworld-rpg.psy.v1';
 export const kday = () => { const d = new Date(Date.now() + 9 * 3600e3); return d.getUTCFullYear() * 1e4 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate(); };
 export function mount(P, o = {}) {
   const day = o.day || kday, rain = o.rain || (() => false), wk = () => isRestDay(); // 토, 일, 공휴일 (KST)
-  // 무더위(체감 33도 이상), 미세먼지 나쁨 이상(실황 PM2.5 36 또는 PM10 81 이상, 환경부 등급): 날씨 상태(__game.weather)에서
-  const heat = o.heat || (() => globalThis.__game?.weather?.feelsC >= 33), dust = o.dust || (() => { const W = globalThis.__game?.weather, L = W?.liveData; return !!W?.liveOn && (L?.pm25 >= 36 || L?.pm10 >= 81); });
+  // 무더위(체감 33도 이상), 미세먼지 나쁨 이상(실황, 또는 평년 날씨의 climPm 추정 PM2.5 36 또는 PM10 81 이상, 환경부 등급): 날씨 상태(__game.weather)에서
+  const heat = o.heat || (() => globalThis.__game?.weather?.feelsC >= 33), dust = o.dust || (() => { const W = globalThis.__game?.weather, L = W?.liveData; return !!(W?.liveOn || W?.climOn) && (L?.pm25 >= 36 || L?.pm10 >= 81); });
   const store = o.store || (() => { try { return globalThis.localStorage; } catch { return null; } })();
   let R = {}; const read = () => { try { R = JSON.parse(store?.getItem(PK) || '{}') || {}; } catch { R = {}; } }; read();
   // 말벗 기록은 몸의 관계다 (public/god/body.js): 다른 몸으로 바뀌면 그 몸의 기록을 다시 읽는다

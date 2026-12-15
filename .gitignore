@@ -17,3 +17,6 @@ public/snu/
 build/
 __pycache__/
 out/
+data/ko-personas-10pct/*.parquet
+data/ko-personas-51m/*.parquet
+

@@ -1,5 +1,5 @@
 // 축제 노점은 차도 밖에만(shots-1212-s 3절: 진주 유등 축제 노점 6동이 차도 위에 서서 차가 그 사이로 다님).
-// 모든 축제 자리(festival-data 15곳)에서 실제 청크(public/korea 오프라인, korea-stream buildChunk)와 지형 타일(cover, 높이)로 festival-core stallSites 를 돌려
+// 모든 축제 자리(festival-data 모든 곳)에서 실제 청크(public/korea 오프라인, korea-stream buildChunk)와 지형 타일(cover, 높이)로 festival-core stallSites 를 돌려
 // 노점마다 상자 7x7 점이 차도(c <= CARRIAGE_C) 반폭 + ROAD_CLEAR 밖, 물 아님, 건물 안 아님, 비탈 STALL_SLOPE 안, 서로,등불 기둥과 떨어짐을 따로 확인.
 // 예전 배치(차도 가장자리 안,가운데)는 진주에서 6/6 이 차도 위였음. 게임은 여기에 더해 충돌체 차도 판(kindAt) 도 봄
 import assert from 'node:assert/strict';
@@ -27,7 +27,7 @@ const { FEST_DATA } = await import('../public/journey/festival-data.js');
 const FC = await import('../public/journey/festival-core.js');
 const { createFestivalCore, segDist, CARRIAGE_C, ROAD_CLEAR, STALL_W, STALL_D, STALL_MIN, STALL_MAX, STALL_SLOPE, POLE_CLEAR } = FC;
 const core = createFestivalCore(FEST_DATA, toXZ);
-assert.equal(core.fests.length, 15);
+assert.equal(core.fests.length, FEST_DATA.fests.length); assert.ok(FEST_DATA.fests.length >= 15);
 
 const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 2; i < P.length; j = i, i += 2) { const xi = P[i], zi = P[i + 1], xj = P[j], zj = P[j + 1]; if ((zi > z) !== (zj > z) && x < (xj - xi) * (z - zi) / (zj - zi) + xi) c = !c; } return c; };
 const rows = [];
@@ -87,7 +87,8 @@ for (const f of core.fests) {
   rows.push(`${f.id}: ${S.length} stalls, ${minClear.toFixed(1)} m+ from carriageway edges, ${ms.toFixed(0)} ms`);
 }
 assert.ok(jinju && jinju.n === STALL_MAX && jinju.sides === 2, 'Jinju: 12 stalls on both sides of the lantern street, off its carriageway');
-assert.equal(rows.filter(r => r.includes('stalls,')).length, 14, 'all festival sites with a lantern road get stalls');
+assert.equal(rows.filter(r => r.includes('stalls,')).length, rows.filter(r => !r.includes('no road')).length, 'all festival sites with a lantern road get stalls'); assert.ok(rows.filter(r => r.includes('stalls,')).length >= 14);
+for (const r of rows) if (r.includes('no road')) console.log('[info] ' + r);
 assert.ok(maxMs < 400, `stall search stays cheap (max ${maxMs.toFixed(0)} ms)`);
 // 게임 연결(city-discovery checkFestStalls): 충돌체 차도 판(kindAt 1, 예: 교차로 앞 넓은 판)도 피함, 도로 격자가 아직이면 기다림, 빈자리가 STALL_MIN 보다 적으면 노점 없음
 const THREE = await import('three'), NS = await import('../src/three-ns.js');
@@ -125,4 +126,4 @@ assert.ok(cd.checkFestStalls(jf.x, jf.z, oct5), 'tries again after leaving');
 
 assert.ok(!/[\u00b7\u2013\u2014]/.test(fs.readFileSync(path.join(ROOT, 'public/journey/festival-core.js'), 'utf8')));
 console.log(rows.join('\n'));
-console.log(`[PASS] festival stalls off road: at all 14 festival sites with a lantern road (real offline chunks), every stall footprint (7x7 points) is ${ROAD_CLEAR}+ m off every carriageway (c <= ${CARRIAGE_C}), not in water or a building, on level ground, facing the road, clear of poles and each other; Jinju gets ${STALL_MAX} on both pavements; in game also clear of the collider carriageway (kindAt), waits for the road grid, none when too few spots fit; search max ${maxMs.toFixed(0)} ms`);
+console.log(`[PASS] festival stalls off road: at all ${rows.filter(r => r.includes('stalls,')).length} festival sites with a lantern road (real offline chunks), every stall footprint (7x7 points) is ${ROAD_CLEAR}+ m off every carriageway (c <= ${CARRIAGE_C}), not in water or a building, on level ground, facing the road, clear of poles and each other; Jinju gets ${STALL_MAX} on both pavements; in game also clear of the collider carriageway (kindAt), waits for the road grid, none when too few spots fit; search max ${maxMs.toFixed(0)} ms`);

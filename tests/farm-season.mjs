@@ -20,5 +20,9 @@ const src = fs.readFileSync(new URL('../public/traffic-ext/farm-vehicles.js', im
 assert.match(src, /fw = farmWork\(g\?\.month \?\? kstMonth\(\), g\?\.weather\?\.mode, g\?\.clockH\?\.\(\) \?\? g\?\.hour, g\?\.weather\?\.liveOn \|\| g\?\.weather\?\.climOn \? g\.weather\.feelsC \?\? g\.weather\.liveData\?\.tempC : NaN, normMean\(g\)\)/);
 { const { farmWork } = await import('../public/traffic-ext/farm-vehicles.js');
   assert.ok(Math.abs(farmWork(1, 'clear', 10, NaN, 6.1) - .4575) < 1e-9, '제주 1월'); assert.equal(farmWork(1, 'clear', 10, NaN, -2), .15, '서울 1월'); assert.equal(farmWork(5, 'clear', 10, NaN, 20), 1, '5월은 표 그대로'); assert.equal(farmWork(1, 'snow', 10, NaN, 6), 0); }
+assert.match(src, /normMean\(g\)\) \* farmHol\(\)/);
+{ const { farmHol } = await import('../public/traffic-ext/farm-vehicles.js'), R = Date.now, at = d => { Date.now = () => Date.parse(d + 'T10:00:00+09:00'); globalThis.__game = {}; return farmHol(); };
+  assert.equal(at('2027-09-15'), 0, 'Chuseok day'); assert.equal(at('2027-09-14'), .6, 'Chuseok eve'); assert.equal(at('2027-09-20'), 1);
+  globalThis.__game = { weekday: 3 }; Date.now = () => Date.parse('2027-09-15T10:00:00+09:00'); assert.equal(farmHol(), 1, 'fixed weekday'); Date.now = R; delete globalThis.__game; }
 assert.match(src, /if \(farmPick\(r\.ph\) >= fw\) continue;/);
 console.log('[PASS] farm season: tractors by month and weather');

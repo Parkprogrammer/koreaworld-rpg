@@ -2,6 +2,7 @@ import { hypot } from '../lib/hyp.js';
 import { loadBusReal } from '../journey/seoul-transit-core.js';
 import { collectDay } from '../traffic-ext/night-services.js';
 import { dayType } from '../lib/shop-hours.js';
+import { curveKmh, edgeRadius } from '../traffic-ext/regional.js';
 // 거리 교통 생활(번들 밖 모듈, carjack.js가 불러 매 프레임 update): 택시 승강장, 버스 정류장 승차, 배달 오토바이 상가 앞 정차.
 // 교통 매니저(src/traffic)의 기존 동작만 빌려 쓴다: ag.hl = { a: null, s } 이면 그 지점 길가에 비상등 켜고 20~40초 선다(motion[2] 정차 타이머).
 // 시민은 npc.crowd의 군중만 쓰고, 타면 a.ab = 1로 숨긴다(군중은 다시 채워진다). 실제 승강장,승차 인원 데이터는 없어 추정 동작이다.
@@ -13,6 +14,7 @@ export function createStreetTraffic() {
   let sepEdges = null, uDone = 0, uTry = 0, uSeen = 0;
   // 도로 등급별 자유 속도(m/s): 도시고속도로(강변북로,올림픽대로 등) 80, 간선 70, 주간선 55, 보조 47, 이면 36 km/h 정도(추정).
   const FREE = [22, 19, 15.5, 13, 10];
+  const HEAVY = new Set(['truck', 'container', 'mixer', 'dump', 'tow', 'crane', 'excav', 'garbage', 'sweeper']), HEAVY_V = 80 / 3.6;
   // 도로별 제한속도(data/speed-limits.json, scripts/build-speed-limits.mjs): OSM maxspeed(Overture)가 있는 도로는 그 값, 없으면 이어진 도로 값이나
   // 서울 안전속도 5030(간선 50, 학교 앞 이면도로 30) 추정. 지도 도로 목록이 같을 때만(sig) 간선에 e.vl(m/s), e.vo(OSM 실측 여부)를 붙인다.
   let limSt = 0;
@@ -24,9 +26,9 @@ export function createStreetTraffic() {
     fetch(new URL('data/speed-limits.json', document.baseURI)).then(r => r.json()).then(j => {
       if (roadSig(R.slice(0, j.n)) !== j.sig) return console.warn('[speed-limits] map roads changed, rerun scripts/build-speed-limits.mjs');
       for (const e of E) {
-        if (!(e.ri < j.n)) continue;
+        if (e.kr || !(e.ri < j.n)) continue;
         const k = parseInt(j.v[e.ri], 36) * 10;
-        if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; }
+        if (k) { e.vl = k / 3.6; e.vo = j.s[e.ri] === 'o'; const vc = curveKmh(edgeRadius(e.pts)) / 3.6; if (vc < e.vl) e.vc = vc; }
       }
       limSt = 2;
     }, () => {});
@@ -45,12 +47,17 @@ export function createStreetTraffic() {
       if (!ag.active || !ag.edge || ag.emg || ag.police && !ag._ps) continue;
       const m = ag.motion, e = ag.edge, c = Math.min(4, Math.max(0, e.c | 0));
       ag._b ??= ag.maxSpeed;
-      // 제한속도가 있으면 그 언저리(차마다 1~2 m/s 차이)로 달린다
-      let v = (e.vl || FREE[c]) + (ag._b - 13) * 0.5;
+      // 제한속도가 있으면 그 언저리(차마다 1~2 m/s 차이, 위로는 1.5 m/s까지: 고속버스 maxSpeed 22가 115 km/h를 내지 않게)로 달린다
+      // 굽은 길은 곡선 속도(e.vc, traffic-ext/regional.js curveKmh)까지
+      let v = min(e.vl || FREE[c], e.vc || 1e9) + min(1.5, (ag._b - 13) * 0.5);
+      // 지방 고속도로(법정 100)에서 대형 화물, 특수, 건설기계는 80 km/h (도로교통법 시행규칙 제19조 1항 3호)
+      if (e.kr && !e.c && HEAVY.has(ag.kind)) v = min(v, HEAVY_V);
       if (ag._ps) { ag.maxSpeed = max(1.2, min(v, Math.sqrt(3 * max(0, ag._ps - m[0])))); continue; }
       if (ag.isBus) v = min(v, 16);
       if (ag.kind === 'garbage') v = c >= 2 ? 2.8 : min(v, 11);
       if (night) v *= 1.08;
+      // 지방 길(e.kr)의 막힘은 regional.js(jamZone, jamArterial: 큰 도시 교차로, 간선, 시각별)가 자리에 맞게 한다: 시골 국도에 출퇴근 파동, 한낮 감속을 겹치지 않음
+      else if (e.kr) { /* regional congestion only */ }
       else if (rush && c <= 2) {
         const ph = (m[4] * m[7] + m[6] * m[8]) * 0.035 + clock * 0.18 + (m[7] > 0 ? 0 : 1.7), w = 0.5 + 0.5 * sin(ph);
         v = c <= 1 ? 2.5 + (v * 0.6 - 2.5) * w * w : v * (0.55 + 0.25 * w);
@@ -297,14 +304,16 @@ export function createStreetTraffic() {
     }, () => {});
   }
   // 운전 중 제한속도 표지(속도계 위): 차 위치에서 가장 가까운 간선(30 m 안)의 제한속도. OSM 값이 아니면 '추정'을 붙인다.
-  let bEl = null, bT = 0, bG = null, bK = '';
+  let bEl = null, bT = 0, bG = null, bN = 0, bK = '';
   function limBadge(tr, P, dt) {
     if ((bT -= dt) > 0) return;
     bT = 0.4;
     const st = G().st;
     if (st?.mode !== 'drive' || !st.car?.pos) { if (bEl) bEl.style.display = 'none'; return; }
     P = st.car.pos;
-    if (!bG) { bG = new Map(); for (const e of tr.graph.edges) if (e.vl && !e.ys) for (let i = 0; i + 3 < e.pts.length; i += 2) { const q = floor(e.pts[i] / 40) * 4096 + floor(e.pts[i + 1] / 40); let a = bG.get(q); if (!a) bG.set(q, a = []); a.push(e, i); } }
+    // 지방 길(regional.js edgeLimits)은 도로망이 다시 만들어질 때마다 바뀐다
+    if (bG && bN !== tr.graph.edges.length) bG = null;
+    if (!bG) { bN = tr.graph.edges.length; bG = new Map(); for (const e of tr.graph.edges) if (e.vl && !e.ys) for (let i = 0; i + 3 < e.pts.length; i += 2) { const q = floor(e.pts[i] / 40) * 4096 + floor(e.pts[i + 1] / 40); let a = bG.get(q); if (!a) bG.set(q, a = []); a.push(e, i); } }
     let bd = 900, be = null;
     for (let gx = floor(P.x / 40) - 1; gx <= floor(P.x / 40) + 1; gx++) for (let gz = floor(P.z / 40) - 1; gz <= floor(P.z / 40) + 1; gz++) {
       const a = bG.get(gx * 4096 + gz);
@@ -323,13 +332,13 @@ export function createStreetTraffic() {
       bEl.innerHTML = '<div style="width:44px;height:44px;margin:0 auto;border-radius:50%;background:#fff;border:5px solid #d62828;box-sizing:border-box;color:#111;font-size:17px;line-height:34px;font-variant-numeric:tabular-nums;letter-spacing:-.04em"></div><small style="display:block;margin-top:3px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)"></small>';
       document.body.appendChild(bEl);
     }
-    const kmh = be ? Math.round(be.vl * 3.6) : 0, key = kmh + (be?.vo ? 'o' : 'e');
+    const kmh = be ? Math.round(be.vl * 3.6) : 0, key = kmh + (be?.vo ? 'o' : be?.kr ? 'k' : 'e');
     bEl.style.display = kmh ? '' : 'none';
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
     bEl.lastChild.textContent = be.vo ? '제한속도' : '제한속도 추정';
-    bEl.title = be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
+    bEl.title = be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
   }
   return {
     get limit() { return { loaded: limSt === 2, shown: bK }; },

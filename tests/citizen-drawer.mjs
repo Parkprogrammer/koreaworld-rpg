@@ -34,7 +34,7 @@ try {
   });
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
-  const setupDrawer = async ({id,at} = {}) => {
+  const setupDrawer = async ({id,at,bonds} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
@@ -57,21 +57,36 @@ try {
     const store = memoryStorage('drawer-test',k => JSON.parse(localStorage.getItem(k)),
       (k,v) => localStorage.setItem(k,JSON.stringify(v)));
     const memory = new core.MemoryStream(), social = new core.SocialEngine({ journal: store.reload() });
-    const noop = () => {};
+    const bondBook = {}, noop = () => {};
+    if (bonds) {
+      window.__game = { map:{} };
+      window.helped = 0;
+      addEventListener('koop:act',e => { if (e.detail?.fx === 'jeong' && e.detail.received) window.helped++; });
+      actor.activity = 'park_leisure';
+      S.active.push({...actor,npc:friend,x:2});
+    }
     window.at = at || Date.parse('2026-10-15T12:00:00+09:00');
     Date.now = () => window.at;
     const drawer = create({
-      ...core, S, T, ui, NK, NID, NT, social, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap: new Map(), pAff: new Map(),
+      ...core, S, T, ui, NK, NID, NT, social, bondBook, drawerEl, el, KEY: NID[0], hvr: [0, 0], chatMap: new Map(), pAff: new Map(),
       H: (k, html) => { el(k).innerHTML = html; }, f: (i, v) => core.fmtTpl(ui.f[i], v), esc: String,
       cls: (e, k, v) => e.classList.toggle(k, !!v), setOpen: v => drawerEl.classList.toggle('open', S.open = v),
       getMem: () => memory, getKey: () => '', actIds: () => [npc.uuid],
-      findAg: id => id === npc.uuid ? actor : null, findNpc: id => friends.find(n => n.uuid === id),
+      findAg: id => S.active.find(a => a.npc.uuid === id), findNpc: id => friends.find(n => n.uuid === id),
       swFor: n => ({target:n.anchors.leisure,activity:'lunch_local'}),
       st: { pos }, toX, toZ, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
       effH: () => 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
       noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
-      saveMem: noop, track: noop, bump: noop, show: noop, closeDrawer: noop,
+      saveMem: noop, track: noop, bump: noop, show: noop,
+      closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
     });
+    if (bonds) window.bonds = {actor,S,pos,render:drawer.render,
+      changeBody() {
+        social.journal = citizenMemory();
+        for (const id of Object.keys(bondBook)) delete bondBook[id];
+        drawer.render();
+      },
+      trust: () => bondBook[friend.uuid]?.bond?.trust};
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
     window.meetFriend = () => drawer.openDrawer(friend.uuid);
     window.followFriend = () => {
@@ -296,6 +311,109 @@ try {
   }
   assert.deepEqual(errors, []);
   console.log('[PASS] citizen drawer: touch, remembered greeting, both Mapo walks, passenger and rumour follow-up');
+
+  // The optional choices load only on first tap, even with the drawer open.
+  const bondButton = action => page.locator(`#ni-st [data-bond="${action}"]`);
+  const tapBond = async action => {
+    const item = bondButton(action);
+    await item.scrollIntoViewIfNeeded({timeout:9000});
+    const {x,y,width,height,hit} = await item.evaluate(button => {
+      const {x,y,width,height} = button.getBoundingClientRect();
+      return {x,y,width,height,hit:button.contains(document.elementFromPoint(x+width/2,y+height/2))};
+    });
+    const size = page.viewportSize();
+    assert.ok(width > 0 && height > 0 && x >= -1 && y >= -1 && x+width <= size.width+1 && y+height <= size.height+1,
+      JSON.stringify({action,size,x,y,width,height}));
+    assert.ok(hit,`covered touch target ${action} at ${size.width}x${size.height}`);
+    await item.tap({timeout:9000});
+    // Every action exercised below replaces its choices or closes the drawer.
+    await item.waitFor({state:'hidden',timeout:9000});
+  };
+  let loads = 0;
+  page.on('request', req => { if (req.url().endsWith('/npc/social-life.js')) loads++; });
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(setupDrawer,{bonds:true});
+  await replies.first().waitFor();
+  assert.equal(loads,0);
+  for (const [width,height] of [[320,568],[844,390],[1280,720],[390,844]]) {
+    await page.setViewportSize({width,height});
+    await tapBond('open');
+    await bondButton('listen').waitFor();
+    await page.evaluate(() => window.bonds.render());
+    assert.equal(await bondButton('listen').count(),1);
+    await tapBond('back');
+    assert.equal(await bondButton('listen').count(),0);
+    assert.match(await quick.first().innerText(),/산책길/);
+  }
+  assert.equal(loads,1);
+  await tapBond('open');
+  await tapBond('tease');
+  assert.match(await replies.last().innerText(),/그만해 주세요/);
+  await page.evaluate(() => window.meetFriend());
+  await tapBond('open');
+  assert.equal(await bondButton('apology').count(),0);
+  await page.evaluate(() => window.meet(10));
+  await tapBond('open');
+  await tapBond('apology');
+  await tapBond('listen');
+  await tapBond('cheer');
+  await tapBond('invite');
+  assert.equal(await page.evaluate(() => window.bonds.actor.wt),75);
+  await page.evaluate(() => window.meetFriend());
+  await tapBond('open');
+  await tapBond('pass');
+  assert.match(await replies.last().innerText(),/신혜란/);
+  await tapBond('find');
+  assert.deepEqual(await page.evaluate(() => window.__game.map.dest),{x:1,z:0,label:'신혜란'});
+  assert.ok(await page.locator('#npc-drawer').isHidden());
+  await page.evaluate(() => window.meet(10));
+  await tapBond('open');
+  await page.evaluate(() => Object.assign(window.bonds.actor,{bondUntil:42,gm:42,wv:1,strollUntil:44}));
+  await tapBond('keep');
+  assert.equal(await page.evaluate(() => window.bonds.actor.gm),0);
+  assert.equal(await page.locator('#ni-arch').innerText(),'마음을 터놓는 사이');
+  assert.match(await replies.last().innerText(),/마음을 터놓는 사이/);
+  assert.equal(await bondButton('keep').count(),0);
+  await page.evaluate(() => window.meet(86400000));
+  await tapBond('open');
+  await tapBond('listen');
+  await tapBond('cheer');
+  assert.match(await replies.last().innerText(),/친구라고/);
+  await page.evaluate(() => { window.bonds.actor.gm = 48; });
+  await tapBond('accept');
+  assert.equal(await page.evaluate(() => window.bonds.actor.gm),48,'do not clear an unrelated message');
+  assert.equal(await page.locator('#ni-arch').innerText(),'서로 아끼는 친구');
+  const helped = await page.evaluate(() => window.helped);
+  await tapBond('support');
+  await tapBond('askCheer');
+  assert.match(await replies.last().innerText(),/제가 응원/);
+  assert.equal(await page.evaluate(() => window.helped),helped+1);
+  assert.equal(await bondButton('support').count(),0);
+  await tapBond('invite');
+  await page.evaluate(() => window.meetFriend());
+  await tapBond('open');
+  await tapBond('pass');
+  // The sender leaves the active roster before the map tap. The stale choice
+  // must not send a note. Only a second, explicit tap can do that.
+  await page.evaluate(() => { window.bonds.S.active.shift(); });
+  await tapBond('find');
+  assert.equal(await bondButton('note').count(),1);
+  await tapBond('note');
+  assert.match(await replies.last().innerText(),/쪽지/);
+  assert.equal(await bondButton('note').count(),0);
+  await tapBond('listen');
+  await page.evaluate(() => window.bonds.changeBody());
+  assert.equal(await bondButton('quiet').count(),0);
+  await tapBond('open');
+  await tapBond('listen');
+  await page.evaluate(() => { window.bonds.pos.x = 30; });
+  await tapBond('cheer');
+  assert.equal(await bondButton('open').count(),0);
+  assert.equal(await page.evaluate(() => window.bonds.trust()),0);
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] Social drawer: four sizes, ordinary chat, reconciliation, map, notes, body switch and distance');
 
   // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
   await page.goto(base);

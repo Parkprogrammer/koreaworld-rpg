@@ -25,6 +25,7 @@ assert.equal(W.skyLabel, W.labels.clear); await at(70); assert.equal(W.skyLabel,
 // 3. 플레이어가 날씨를 다른 것으로 바꿔 두면 실황 구름은 쓰지 않는다 (실황과 같은 모드를 고르면 실황 그대로로 봄, snowCover와 같은 약속)
 await at(100); W.setWeather('rain', true); run(30); assert.equal(W.cloudO, 0, '고른 비');
 W.setWeather('haze', true); run(30); assert.equal(W.cloudO, 0, '고른 뿌연 날');
+assert.notEqual(W.skyLabel, '🌫️ 안개'); W.setWeather('haze', true, false, true); assert.equal(W.skyLabel, '🌫️ 안개', '짙은 안개는 안개'); W.setWeather('haze', true);
 // 4. main.js가 비, 눈과 같은 흐림에 더한다
 const main = fs.readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 assert.match(main, /env\.setOvercast\(Mx\(weather\.wet \|\| 0, \(weather\.snow \|\| 0\) \* \.95, weather\.cloudO \|\| 0\)[,)]/);

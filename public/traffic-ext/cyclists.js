@@ -16,8 +16,9 @@ export const rideWx = (m = globalThis.__game?.weather?.mode, icy = !!globalThis.
 // 34 C and to 0.4 at -10 C, linear (ESTIMATED shape). Temperature from weather.liveData.tempC (game hour), none: 1
 // fine dust: Seoul bike sharing trips fall about 0.8% per 1 ug/m3 of PM2.5 (all seasons, negative binomial model; Seasonal Impacts of
 // Particulate Matter Levels on Bike Sharing in Seoul, IJERPH 2020), here exp(-0.008 x (PM2.5 - 15)) from 15 ug/m3 up, at least 0.5.
-// Only with live air data while the weather is the live one (weather.liveOn, liveData.pm25), else 1
-export const ridePm = (W = globalThis.__game?.weather) => { const p = W?.liveOn ? W.liveData?.pm25 : null; return Number.isFinite(p) && p > 15 ? Math.max(0.5, Math.exp(-0.008 * (p - 15))) : 1; };
+// With live air data while the weather is the live one (weather.liveOn, liveData.pm25) or the climate estimate (weather.climOn,
+// app-ext/weather.js climPm), else 1
+export const ridePm = (W = globalThis.__game?.weather) => { const p = W?.liveOn || W?.climOn ? W.liveData?.pm25 : null; return Number.isFinite(p) && p > 15 ? Math.max(0.5, Math.exp(-0.008 * (p - 15))) : 1; };
 // 기온은 실황 체감온도(weather.feelsC, 바람과 습도 반영), 없으면 tempC
 export const rideTemp = (t = globalThis.__game?.weather?.feelsC ?? globalThis.__game?.weather?.liveData?.tempC) => !Number.isFinite(t) ? 1 : t > 28 ? Math.max(0.6, 1 - (t - 28) / 15) : t < 5 ? Math.max(0.4, 1 - (5 - t) / 25) : 1;
 
@@ -63,6 +64,14 @@ export function createCyclists(data, ctx) {
     let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity; for (let i = 0; i < p.length; i += 2) { x0 = Math.min(x0, p[i]); x1 = Math.max(x1, p[i]); z0 = Math.min(z0, p[i + 1]); z1 = Math.max(z1, p[i + 1]); }
     paths.push({ river: r.id, p, cum, L: cum.at(-1), box: [x0, x1, z0, z1] });
   }
+  // 길 끝에서 이어지는 길(끝점끼리 LINK m 안): 서울 한강처럼 OSM 길이 갈림길마다 끊긴 곳에서 보이는 자리에 사라지지 않고 다음 길로 간다.
+  // 이어지는 길이 없으면 안 보일 때만 내리고, 보이면 돌아선다(막다른 길)
+  const LINK = 15, ends = pa => [[pa.p[0], pa.p[1]], [pa.p.at(-2), pa.p.at(-1)]];
+  for (const a of paths) a.next = [[], []];
+  for (const a of paths) for (const b of paths) if (a !== b) {
+    const ea = ends(a), eb = ends(b);
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 2; j++) if (Math.hypot(ea[i][0] - eb[j][0], ea[i][1] - eb[j][1]) < LINK) a.next[i].push([b, j]);
+  }
   let mesh = null;
   const riders = Array.from({ length: N }, (_, i) => ({ i, on: false, path: null, s: 0, dir: 1, v: 5 }));
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = new THREE.Vector3(), S1 = new THREE.Vector3(1, 1, 1), S0 = new THREE.Vector3(0, 0, 0), UP = new THREE.Vector3(0, 1, 0);
@@ -102,8 +111,13 @@ export function createCyclists(data, ctx) {
       if (r.on) {
         r.s += r.dir * r.v * dt;
         const [x, z] = at(r.path, Math.max(0, Math.min(r.path.L, r.s))), d = Math.hypot(x - px, z - pz);
-        const end = r.s < 0 || r.s > r.path.L;
-        if (end || d > FAR || r.i >= want && ctx.unseen(x, z, px, pz) && d > SPAWN_MIN) r.on = false;
+        if (r.s < 0 || r.s > r.path.L) {
+          const nx = r.path.next[r.s < 0 ? 0 : 1];
+          if (nx.length) { const [b, j] = nx[Math.floor(hs(r.i, Math.floor(now) + r.s) * nx.length) % nx.length]; Object.assign(r, { path: b, s: j ? b.L : 0, dir: j ? -1 : 1 }); }
+          else if (ctx.unseen(x, z, px, pz)) r.on = false;
+          else { r.dir = -r.dir; r.s = Math.max(0, Math.min(r.path.L, r.s)); }
+        }
+        if (r.on && (d > FAR || r.i >= want && ctx.unseen(x, z, px, pz) && d > SPAWN_MIN)) r.on = false;
       }
       if (!r.on && r.i < want && nearPaths) spawn(r, px, pz, Math.floor(now));
       if (r.on) {

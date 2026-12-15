@@ -1,4 +1,4 @@
-// 김장 적기(weather.kimjang): 그 자리 평년 하루 평균 기온이 처음 5도 아래로 내려가는 날(기상청 기준 4도, 최저 0도를 평년값으로 어림), 휴대폰 날씨 줄
+// 김장 적기(weather.kimjang): 그 자리 평년 하루 평균 기온이 처음 4.5도 아래로 내려가는 날(기상청 기준 4도, 최저 0도를 평년값으로 어림), 휴대폰 날씨 줄
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import * as THREE from '../src/three-ns.js';

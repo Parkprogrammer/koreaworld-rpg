@@ -1,5 +1,6 @@
 export { createBusSeats } from './bus-seat.js';
 import { treePeak } from '../lib/tree-season.js';
+import { lunarPhase } from '../lib/kr-holidays.js';
 import { createNightlife, NIGHT_PED, NIGHT_SPOTS, NIGHT_FADE, nightEve, nyeMetro } from '../traffic-ext/nightlife.js';
 import { TERMINALS, inService as termOpen } from '../traffic-ext/terminals.js';
 import { createTaxiDemand } from '../traffic-ext/taxi-demand.js';
@@ -96,6 +97,8 @@ export const UNI_SPOTS = [
 // markets by the hour: from opening (08) busy by 10, busiest 10 to 13, thinning to the close (16); x MKT_WE on a weekend market day.
 // Terminals: Friday 15 to 21 (going home for the weekend) and Sunday 13 to 20 (coming back) x TERM_PEAK, Saturday morning x 1.2 (out).
 export const MKT_HOUR = [1, 1, 1, 1, 1, 1, 1, 1, 1.4, 1.7, 2, 2, 2, 2, 1.8, 1.5, 1.3, 1, 1, 1, 1, 1, 1, 1], MKT_WE = 1.15, TERM_PEAK = 1.35;
+// 설, 추석 연휴(lunarPhase 1, 2)는 귀성, 귀경으로 터미널이 하루 내내 TERM_HOL배(KTX 역 ktx-stations.js KTX_HOL과 같은 값, 추정)
+export const TERM_HOL = 1.6;
 export const PLACE_CAP = 0.3;
 // [BLDG-B] late fares on any night (traffic-ext/taxi-demand.js: the downtowns from 23:00, the stations round the last trains, the KTX
 // stations from 22:00): the walking crowd is lifted toward LATE_PED of the 18:00 peak by the demand weight (time x place), people off the
@@ -142,7 +145,7 @@ export const HILL_K = 3;
 // [BLDG-B] 단풍 절정과 벚꽃 만개 무렵(lib/tree-season.js treePeak, 그 위도의 날짜)에는 산 공원 길과 성곽 길에 나들이객이 는다:
 //   단풍 주말 x1.6 평일 x1.2, 벚꽃 x1.3 (추정, 산 공원 날짜별 방문 자료 없음). 요일을 정해 둔 점검(__game.weekday)에서는 1
 export const HILL_SEASON = { foliage: [1.2, 1.6], bloom: [1.3, 1.3] };
-export const hillSeason = (lat, we, t = Date.now()) => { if (Number.isInteger(globalThis.__game?.weekday) || !Number.isFinite(lat)) return 1; const p = treePeak(t, lat); return p ? HILL_SEASON[p][we ? 1 : 0] : 1; };
+export const hillSeason = (lat, we, t = Date.now(), lon = NaN) => { if (Number.isInteger(globalThis.__game?.weekday) || !Number.isFinite(lat)) return 1; const p = treePeak(t, lat, lon); /* 경도를 주면 벚꽃 지역 차(BLOOM_ST)도 */ return p ? HILL_SEASON[p][we ? 1 : 0] : 1; };
 // [BLDG-B] city walls walked on top (lead request 2026-12-13, Suwon Hwaseong 37.2870,127.0110 to 37.2880,127.0200: nobody on the wall).
 // public/props-ext/wall-walks.json (scripts/bake-wall-walks.mjs) holds the walkway middle lines measured in the wall GLBs, with their
 // heights; wallLines makes them promenade lines (wall 1, the heights in Y), walked in WALL_D lanes about the middle (the walkway is about
@@ -252,6 +255,14 @@ export function promChains(lines, tx, tz, cs, ok, y) {
 }
 const spotW = (s, x, z) => { const d = Math.hypot(s.x - x, s.z - z); return d <= s.r ? 1 : Math.max(0, 1 - (d - s.r) / NIGHT_FADE); };
 
+// 시도별 걷기 통행 분담률(%, 국가교통조사 2021, 행정안전부 '자전거 이용 현황' 2023의 '시도별 통행수단별 분담률' 표 보행 열, 전국 31.41):
+// 거리 인구는 건물 수용력(region-pop)이 정하고, 그 가운데 걸어 다니는 몫을 전국 대비 비(WALK_K, 0.55~1.4)로 곱한다. 제주 0.58(차로 다님),
+// 세종 1.34. 시도 평균이라 도시와 시골 차이는 없다(단순화). 시도는 게임의 국토 스트리머(__game.manifest.origin, streamer.korea.detectRegion), 모르면 1
+export const WALK_SHARE = { 서울: 33.99, 부산: 32.44, 대구: 34.60, 인천: 29.90, 광주: 31.33, 대전: 32.69, 울산: 31.71, 세종: 42.22, 경기: 26.81, 강원: 31.38, 충북: 32.08, 충남: 31.89, 전북: 33.88, 전남: 34.70, 경북: 31.96, 경남: 34.49, 제주: 18.16 };
+export const WALK_NAT = 31.41;
+export const walkK = sido => (WALK_SHARE[sido] ? Math.min(1.4, Math.max(0.55, WALK_SHARE[sido] / WALK_NAT)) : 1);
+const sidoXZ = (x, z) => { const g = globalThis.__game, O = g?.manifest?.origin; return O ? g.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
+
 // markets: [name, sido, lat, lon, [day digits]] as MARKET_DATA.markets; toXZ(lat, lon) -> [x, z]; day = KST day of month
 // Friday and Saturday nights in the regional downtowns (traffic-ext/nightlife.js): the walking crowd is lifted toward NIGHT_PED of
 // the 18:00 peak, by the night weight (time x place), until 01:00
@@ -267,6 +278,9 @@ export function createRegionalCrowd(data, toXZ) {
   const un = UNI_SPOTS.map(([name, la, lo, r]) => { const [x, z] = toXZ(la, lo); return { name, x, z, r }; });
   const near = (L, x, z) => { let w = 0, s = null; for (const q of L) { const v = spotW(q, x, z); if (v > w) { w = v; s = q; } } return { w, name: s?.name || null }; };
   const hours = data?.hours || [8, 16];
+  // 시도 걷기 몫: 1 km 칸마다 한 번 (sido(x, z)는 시험용, 없으면 게임의 국토 스트리머)
+  const wkC = new Map(), sidoAt = data?.sido || sidoXZ;
+  const wkAt = (x, z) => { const k = Math.floor(x / 1000) + ',' + Math.floor(z / 1000); let v = wkC.get(k); if (v === undefined) { if (wkC.size > 4096) wkC.clear(); const sd = sidoAt(x, z); v = sd ? walkK(sd) : 1; if (sd) wkC.set(k, v); } return v; };
   // f: multiplier on the regional walking crowd; cap(base): people allowed in view; market: the open market in reach, if any
   // wd: weekday (0 Sunday .. 6 Saturday) for the weekend curve, the night lift and the terminal peaks; npc.js passes the real one
   // (nightlife.js weekday()), callers without it get a weekday with no night lift
@@ -280,17 +294,17 @@ export function createRegionalCrowd(data, toXZ) {
     let m = null;
     if (h >= hours[0] && h < hours[1]) for (const q of mk) if (q.ds.includes(day % 10) && Math.hypot(q.x - x, q.z - z) < MKT_R) { m = q; break; }
     const t = termOpen(h) ? tm.find(q => Math.hypot(q.x - x, q.z - z) < TERM_CR) : null;
-    const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
+    const hh = ((h % 24) + 24) % 24, tp = !t ? 1 : lunarPhase() ? TERM_HOL : (wd === 5 && hh >= 15 && hh < 21) || (wd === 0 && hh >= 13 && hh < 20) ? TERM_PEAK : wd === 6 && hh >= 8 && hh < 12 ? 1.2 : 1;
     // [BLDG-B] an open visitor site in reach (VISIT_SITES)
     const v = vs.find(q => hh >= q.o && hh < q.c && Math.hypot(q.x - x, q.z - z) < q.r) || null;
     // [BLDG-B] a pedestrian shopping street with its shops open (PED_WALKS), or a Friday or Saturday night out on it (nightlife.js:
     //   the night crowd must not drop below the 19 h street crowd when the shops shut at 22 h; tests/regional-night-crowd.mjs)
     const ps = (hh >= PED_OPEN && hh < PED_CLOSE) || ((wd === 5 || wd === 6) && n.w > 0) ? pw.find(q => Math.hypot(q.x - x, q.z - z) < q.r) || null : null;
-    const f = p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
+    const f = wkAt(x, z) * p * (m ? byHour(MKT_HOUR, h) * (we ? MKT_WE : 1) : 1) * (t ? TERM_MUL * tp : 1) * (v ? byHour(VISIT_HOUR, h) * (we ? VISIT_WE : 1) : 1);
     // more people in view where the place lifts the street above its peak (busy downtown weekends, student streets, the Friday and
     // Saturday nights out), up to PLACE_CAP more
     const extra = base => Math.round(base * PLACE_CAP * Math.min(1, Math.max(0, p - 1)));
-    return { f, late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
+    return { f, walk: wkAt(x, z), late: lw, market: m?.name || null, terminal: t?.name || null, visit: v?.name || null, ped: ps?.name || null, night: n.name, nightW: n.w, down: dw.w > 0 ? dw.name : null, uni: uw.w > 0 ? uw.name : null, mul, we,
       cap: base => Math.max(CROWD_FLOOR, Math.round(base * Math.min(1, p)) + extra(base) + (m ? MKT_CAP : 0) + (t ? TERM_CAP : 0) + (v ? VISIT_CAP : 0) + (ps ? PED_CAP : 0)) };
   }
   // [BLDG-B] the least walkers a chunk net at (x, z) gets at hour h (VISIT_SITES dayN, nightN); 0 outside the sites
@@ -735,6 +749,11 @@ export function metroWx(wkEnd, h, W = globalThis.__game?.weather, mon = new Date
   }
   return f;
 }
+// 행사(야구, 축구, 실내 경기, 축제, 해수욕장, 대학 축제 등 news.js 소식의 crowd)가 열리는 곳 가까운 출입구는 그 시간 동안 드나드는 사람이
+// 행사 인파 배율만큼 늘어난다(경기 앞뒤로 역이 붐빔, 배율은 소식의 보행 인파 배율을 그대로 씀, 추정). 도시 전체 배율(e.city)은 빼고, 위 METRO_EV 캡
+export const METRO_EV = 3;
+export const evCrowd = (x, z, N = globalThis.__game?.news) => { const v = N?.crowd?.(x, z, 1); return Number.isFinite(v) ? Math.min(METRO_EV, Math.max(1, v)) : 1; };
+export const metroEvent = (m, N) => evCrowd(m.mx, m.mz, N);
 export const metroRate = (h, wkEnd) => METRO_PEAK * pedDensity(h) * (!wkEnd && ((h >= 7 && h < 9) || (h >= 17.5 && h < 19.5)) ? 1 : METRO_OFF);
 // [BLDG-B] the way up in the evening: on weekdays people keep coming home after the commute peak, so up to METRO_EVE (21:30) the way
 // up keeps the full rate (the way down stays metroRate); estimated
@@ -762,7 +781,7 @@ export function createMetroFlow(opt = {}) {
       const hk = (Math.imul(Math.round(m.x * 10), 0x9e3779b1) ^ Math.imul(Math.round(m.z * 10), 0x85ebca6b)) >>> 0;
       // start phases hashed from the place (reproducible), each way in [0, 1)
       const t = (acc.get(k) || [(hk & 1023) / 1024, ((hk >>> 10) & 1023) / 1024])
-        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : i ? r0 : rU) * dt);
+        .map((v, i) => v + (opt.rate ? opt.rate(m, ctx)[i] / 60 : (i ? r0 : rU) * metroEvent(m)) * dt);
       // up: from 1.2 m inside the canopy (top of the stairs) out of the mouth, then 12 to 18 m along the pavement
       if (t[0] >= 1) {
         t[0] -= 1;
@@ -942,7 +961,8 @@ export function createTerminalFlow() {
 //  give up: a waiter left WAIT_LONG s walks off 25 m along the pavement.
 // Same borrowing as the bus riders (saveRb / restoreRb). Estimated behaviour (no ridership or stop-level demand data).
 export const WAIT_NEAR = 140, WAIT_SH = 5, WAIT_MAX = 4, WAIT_PEAK = 4, WAIT_DOOR = 16, WAIT_LONG = 240, WAIT_HOLD = 60, WAIT_HOLDBUS = 8;
-export const waitTarget = (h, hk, we = false) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
+// ev: 행사 인파 배율(evCrowd, 경기 끝나고 가까운 정류장에 줄이 길어짐, 추정), 줄은 여전히 WAIT_MAX까지
+export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math.floor(WAIT_PEAK * pedDensity(h, we) * ev * (0.6 + (hk % 5) * 0.2) + ((hk >>> 5) % 10) / 10));
 export function createShelterWait() {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
@@ -971,7 +991,7 @@ export function createShelterWait() {
       stats.shelters = keep.size;
     }
     for (const q of S.values()) {
-      const want = waitTarget(h, q.hk, !!ctx.we);
+      const want = waitTarget(h, q.hk, !!ctx.we, evCrowd(q.x, q.z));
       if ((q.t -= dt) <= 0 && q.line.length < want) {
         q.t = 5 + (q.hk + stats.joined) % 5;
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];

@@ -397,10 +397,12 @@ export function setDayRoster(fleet, count, rider, nearby) {
 export const BUS_WE = { 6: 0.9, 0: 0.8 };
 // share of the day fleet out at hour h (0 on night service hours and before FIRST_BUS); without wd the weekday service, as before
 export const busShare = (h, wd) => { const a = ((h % 24) + 24) % 24; return a < FIRST_BUS || a >= NIGHT_BUS_H[0] ? 0 : BUS_SHARE[Math.floor(a)] * (BUS_WE[wd] ?? 1); };
-// day buses out of n at hour h (at least 1 while the day service runs)
-export const busesOut = (n, h, wd) => { const s = busShare(h, wd); return s > 0 ? Math.max(1, Math.round(n * s)) : 0; };
+// day buses out of n at hour h (at least 1 while the day service runs). k: 자리 몫(placeK, 시골일수록 작다): 농어촌 버스는 도시 버스보다
+//   훨씬 드물게 온다(군 지역 노선은 한두 시간에 한 대도 흔함). 같은 몫으로 줄이고 보이는 배차도 늘린다(HW_MAX 분까지, 추정)
+export const HW_MAX = 180;
+export const busesOut = (n, h, wd, k = 1) => { const s = busShare(h, wd); return s > 0 ? Math.max(1, Math.round(n * s * k)) : 0; };
 // shown headway (minutes) of a route with planned headway hw at hour h
-export const busHeadway = (hw, h, wd) => { const s = busShare(h, wd); return s > 0 ? Math.round(hw / s) : hw; };
+export const busHeadway = (hw, h, wd, k = 1) => { const s = busShare(h, wd) * k; return s > 0 ? Math.min(Math.max(hw, HW_MAX), Math.round(hw / s)) : hw; };
 let NB = false;
 export const nightBus = h => (NB = h >= NIGHT_BUS_H[0] || h < NIGHT_BUS_H[1]);
 export function nightRoutes(routes) {
@@ -680,11 +682,16 @@ export const WET_SPEED = { rain: 0.8, snow: 0.8 };
 // 마르는 데 걸리는 시간 자료 없음). 노면 결빙: 그 비가 ICE_AFTER_H 안에 내렸고 지금 실제 기온(tempLive)이 0도 이하면 젖은 길이 언다고 보고
 // 50/100(추정: 노면 온도 자료 없음, 기온으로 대신). 쌓인 눈은 내리는 중일 때만(도로는 제설하므로 맑은 날 들판 적설은 안 씀)
 export const HARD_SPEED = { k: 0.5, visM: 100, snowM: 0.02 }, WET_AFTER_H = 1, ICE_AFTER_H = 3;
-export const wetSpeed = (mode, live = null) => {
+// 안개: 법정 50/100(가시거리 100 m 이내) 밖에서도 운전자는 스스로 줄임. 자유로 안개일 측정(김솔람, 임성한 2017, 한국ITS학회논문지
+//   16권 4호): 가시거리 500~1,000 m 약 4%, 100~200 m 5~15% 감속. FOG_SPEED [가시거리 m, 배율]; 가시거리를 모르는 짙은 안개(평년 날씨 새벽 안개,
+//   실황 코드 45, 48에 가시거리 없음)는 100~200 m 값(추정)
+export const FOG_SPEED = [[200, .9], [1000, .96]], FOG_UNKNOWN = .9;
+export const fogSpeed = (visM, foggy = false) => { if (visM != null) { for (const [v, k] of FOG_SPEED) if (visM < v) return k; return 1; } return foggy ? FOG_UNKNOWN : 1; };
+export const wetSpeed = (mode, live = null, foggy = false) => {
   if (live && (live.visM != null && live.visM < HARD_SPEED.visM || mode === 'snow' && live.snowDepthM >= HARD_SPEED.snowM)) return HARD_SPEED.k;
   const dh = live?.dryH, rained = dh != null && dh >= 0;
   if (rained && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= 0) return HARD_SPEED.k;
-  return WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1);
+  return Math.min(WET_SPEED[mode] ?? (rained && dh < WET_AFTER_H ? WET_SPEED.rain : 1), fogSpeed(live?.visM ?? null, foggy));
 };
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
@@ -886,6 +893,80 @@ export const SUNEUNG_H = [5.5, 9.5, 8.5, 11];
 export const suneungH = h => { const [a, b, c, d] = SUNEUNG_H; return h <= a || h >= d ? h : h < b ? a + (h - a) * (c - a) / (b - a) : c + (h - b) * (d - c) / (d - b); };
 let snT = -1e9, snV = false;
 const suneungCached = () => { const t = Date.now(); if (Math.abs(t - snT) > 5e3 || typeof globalThis.__game?.suneung === 'boolean') { snT = t; snV = suneungNow(t); } return snV; };
+// 자리에 따른 차 몫(0..1): 지방 차 무리는 수가 정해져 있어 길이 적은 시골에서는 몇 km 안 되는 길에 도시만큼 차가 몰렸다
+//   (점검: 반경 500 m 안 서면 41.9 km에 1.46대/km, 보성 시골 3.3 km에 17대/km). 반경 ROADK_R m 안 길이를 등급 무게(ROADK_W: 고속도로와
+//   큰길은 차가 더 많다)로 더한 값이 ROADK_FULL km면 1, 그 아래는 1.5제곱으로 줄인다(시골 길은 길도 적고 길마다 차도 적다: 도시 간선과 시골
+//   국도의 하루 교통량은 열 배 넘게 차이). ROADK_MIN 아래로는 안 내린다. 모양과 값은 추정(길 등급별 교통량 자료 없음)
+export const ROADK_R = 500, ROADK_W = [6, 1.5, 1, 1, 0.6], ROADK_FULL = 25, ROADK_MIN = 0.03;
+// 길 양만 보면 큰 아파트 단지(지도에 단지 안 길이 적다)가 시골처럼 낮게 나온다(점검: 일산 0.31). 시군구 인구 밀도(public/data/gov/korea-gov.json,
+//   통계청 인구와 면적)로 바닥을 둔다: POPK_FULL 명/km²면 1, 그 아래는 비례(추정). 군(보성 55명/km²)은 거의 0이라 길 양 그대로, 고양 3,969면 0.5.
+//   시군구는 age-fare.js sggOf처럼 중심점 거리를 면적 제곱근으로 나눈 값이 가장 작은 곳. O(manifest.origin)를 줄 때만 쓰고, 1 km 칸 캐시.
+export const POPK_FULL = 8000;
+export const popK = dens => Math.max(0, Math.min(1, dens / POPK_FULL));
+let govU = null, govAsk = 0;
+const pkC = new Map();
+function popAt(px, pz, O) {
+  if (!govAsk) { govAsk = 1; Promise.resolve().then(() => fetch(new URL('../data/gov/korea-gov.json', import.meta.url).href)).then(r => (r.ok ? r.json() : null)).then(j => { govU = j?.units?.filter(u => u.pop > 0 && u.area > 0) || null; }).catch(() => {}); }
+  if (!govU) return 0;
+  const k = Mfloor(px / 1000) + ',' + Mfloor(pz / 1000); let v = pkC.get(k);
+  if (v === undefined) {
+    const la = O.lat - pz / O.kz, lo = O.lon + px / O.kx; let b = null, bd = Infinity;
+    for (const u of govU) { const q = Mhypot(u.lat - la, (u.lon - lo) * 0.81) / Msqrt(u.area); if (q < bd) { bd = q; b = u; } }
+    v = b ? popK(b.pop / b.area) : 0; if (pkC.size > 4096) pkC.clear(); pkC.set(k, v);
+  }
+  return v;
+}
+export function placeK(edges, px, pz, O) {
+  let km = 0;
+  for (const e of edges) if (e && e.kr && !e.dead && Math.abs(e.mx - px) < ROADK_R && Math.abs(e.mz - pz) < ROADK_R && Math.hypot(e.mx - px, e.mz - pz) < ROADK_R) km += e.L / 1000 * (ROADK_W[e.c] ?? 0.6);
+  return Math.max(ROADK_MIN, Math.min(1, Math.max((km / ROADK_FULL) ** 1.5, O ? popAt(px, pz, O) : 0)));
+}
+// 길 등급별 법정 속도(도로교통법 시행규칙 제19조): 지방 길에는 제한속도 자료가 없어 차가 등급별 자유 속도(carjack/street-traffic.js FREE)로
+//   달렸다: 읍내 큰길도 68 km/h, 고속도로는 80 km/h 근처. 고속도로(c 0) 100, 시가지 밖 국도, 지방도(c 1, 2) 편도 2차로 이상 80, 1차로 60,
+//   시가지(주거, 상업, 공업지역: 안전속도 5030의 50). 시가지는 길 칸(250 m)과 둘레 8칸의 c 1~4 길이를 ROADK_W로 더해 LIMIT_TOWN km 넘는 곳
+//   (추정: 용도지역 자료 없음). 편도 2차로는 너비로 가름(양방향 LIMIT_W2 m, 일방 6.5 m 이상, 추정). 이면도로(c 3, 4)는 그대로 FREE.
+//   서울처럼 e.vl(m/s), e.vo false(추정)를 붙이면 flow가 그 언저리로 달리게 하고, 운전 중 제한속도 표시, 자율주행(autopilot lim)도 같이 쓴다.
+export const LEGAL_KMH = { hw: 100, open2: 80, open: 60, town: 50 }, LIMIT_TOWN = 6, LIMIT_CELL = 250, LIMIT_W2 = 13;
+export const legalKmh = (c, w, ow, town) => c === 0 ? LEGAL_KMH.hw : c > 2 ? 0 : town ? LEGAL_KMH.town : (ow ? w >= 6.5 : w >= LIMIT_W2) ? LEGAL_KMH.open2 : LEGAL_KMH.open;
+// 굽은 길: 도로의 구조, 시설 기준에 관한 규칙 최소 곡선반경 식 R = V^2 / (127 (i + f))에 편경사 i 0.06, 횡방향 마찰 f 0.14를 넣으면
+//   V = 5.04 sqrt(R) km/h(CURVE_KMH_K, 추정: 길마다 편경사 자료 없음). 산길 국도, 나들목 램프(반경 50 m면 36 km/h)가 법정 속도로 달리지 않게
+//   간선에서 가장 급한 곳(EDGE_CHORD m 현 둘의 방향 차, 반경 CURVE_MIN_R 아래는 자름)으로 그 간선의 곡선 속도 e.vc(m/s, 법정 제한보다 낮을 때만;
+//   제한속도 표시는 e.vl 그대로). 서울 간선도 carjack/street-traffic.js loadLimits가 같은 식으로 붙인다.
+export const CURVE_KMH_K = 5.04, EDGE_CHORD = 25, CURVE_MIN_R = 30;
+export const curveKmh = R => CURVE_KMH_K * Math.sqrt(Math.max(CURVE_MIN_R, R));
+export function edgeRadius(p) {
+  if (!p || p.length < 6) return Infinity;
+  const q = [[p[0], p[1]]]; let acc = 0;
+  for (let i = 2; i + 1 < p.length; i += 2) { acc += Mhypot(p[i] - p[i - 2], p[i + 1] - p[i - 1]); if (acc >= EDGE_CHORD) { q.push([p[i], p[i + 1]]); acc = 0; } }
+  let R = Infinity;
+  for (let k = 2; k < q.length; k++) {
+    const ax = q[k - 1][0] - q[k - 2][0], az = q[k - 1][1] - q[k - 2][1], bx = q[k][0] - q[k - 1][0], bz = q[k][1] - q[k - 1][1];
+    let d = Math.abs(Math.atan2(bz, bx) - Math.atan2(az, ax)); if (d > Math.PI) d = 2 * Math.PI - d;
+    if (d > 1e-4) R = Math.min(R, (Mhypot(ax, az) + Mhypot(bx, bz)) / 2 / d);
+  }
+  return R;
+}
+export function edgeLimits(edges, from = 0) {
+  const g = new Map(), key = (i, j) => (i + 32768) * 65536 + j + 32768, C = LIMIT_CELL;
+  for (let i = from; i < edges.length; i++) { const e = edges[i]; if (!e || e.dead || !e.c) continue; const k = key(Mfloor(e.mx / C), Mfloor(e.mz / C)); g.set(k, (g.get(k) || 0) + e.L / 1000 * (ROADK_W[e.c] ?? 0.6)); }
+  let n = 0;
+  for (let i = from; i < edges.length; i++) {
+    const e = edges[i]; if (!e || e.dead || e.c > 2) continue;
+    const ci = Mfloor(e.mx / C), cj = Mfloor(e.mz / C); let km = 0;
+    for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) km += g.get(key(ci + a, cj + b)) || 0;
+    e.vl = legalKmh(e.c, e.w || 0, e.ow, km >= LIMIT_TOWN) / 3.6; e.vo = false; n++;
+    const vc = curveKmh(edgeRadius(e.pts)) / 3.6; e.vc = vc < e.vl ? vc : 0;
+  }
+  return n;
+}
+// 지방 고속도로 차: 새 차는 간선마다 두 번(큰길)씩 뽑혀 길이와 무관해, 간선이 긴(평균 500 m) 고속도로는 km당 뽑힘이 짧은 길보다 훨씬 적었다
+//   (점검: 경부 천안 근처 고속도로 0.87대/km, 고속버스가 고속도로 차의 34 %). 하루 교통량(국토교통부 도로교통량 통계 2025): 고속국도 52,888,
+//   지방도 5,910대/일, 전국 차종은 승용 73 %, 화물 25 %, 버스 1.8 %. 고속도로 간선은 km당 HW_SPAWN번 후보에 넣는다(추정, 천안에서 맞춤: 경부고속도로 2015 차종 승용 69, 버스 4.7, 화물 26 %에 가깝게 고속버스 13 %).
+export const HW_SPAWN = 28;
+// 고속도로 앞차 간격: 도로용량편람(국토교통부) 고속도로 기본구간 용량 2,200 승용차/시/차로면 차두시간 3600/2200 = 1.64 s이고,
+// 차 길이 약 5 m를 100 km/h에서 빼면 앞차 꽁무니까지 약 1.45 s. 따라오는 차는 간격 1 m마다 HW_GAP_K m/s까지만 낸다(1 / 1.45, 추정 단순화).
+// 시내 길은 그대로(index.js 1.15).
+export const HW_GAP_K = 0.69;
 export function rushDensity(h, wd, sn = suneungCached()) {
   if (!Number.isFinite(h)) return 1;
   const T = wd === 0 || wd === 6 ? RUSH_SHARE_WE : RUSH_SHARE;
@@ -898,13 +979,25 @@ export function rushDensity(h, wd, sn = suneungCached()) {
 // ctx: { THREE, scene, heightAt, unseen, lowSpec }. update(dt, px, pz, hour, now) until loaded does nothing.
 // [BLDG-B] and a second pool (traffic-ext/cyclists-city.js) on the river park cycle paths (public/props/river-parks.json) and on city
 // streets in Sejong, Daejeon and Changwon, by daytime; ctx also carries graph and origin for it. stats.city is that pool's.
+// 지방 좌표의 시도(korea-atlas 짧은 이름): 게임의 국토 스트리머 detectRegion(가장 가까운 시군구 중심), 없으면 null
+const sidoOf = ctx => (x, z) => { const O = ctx.origin; return O ? globalThis.__game?.streamer?.korea?.detectRegion?.(O.lat - z / O.kz, O.lon + x / O.kx)?.sido ?? null : null; };
+// 시도별 다니는 택시 몫(서울 1, src/traffic dnT에 곱): 택시 면허 대수(택시감차보상재원관리기관 시군별 면허대수 2025-12-31 시군 총계, 울산시 2025,
+// 서울시 2026-01 71,615대, 대구 15,703대 2025 제5차 총량 산정 보도) / 주민등록 인구(korea-gov.json, 2025-10-31)를 서울(천 명당 7.69대)에 견줌. 경기 2.76, 충남 3.10, 강원 4.84, 제주 8.03.
+// 표를 못 구한 광역시(부산 인천 광주 대전)와 세종은 1(추정). 도시와 군을 가리지 않는 시도 평균(단순화).
+export const TAXI_SIDO = { 대구: .87, 경기: .36, 강원: .63, 충북: .53, 충남: .40, 전북: .60, 전남: .46, 경북: .48, 경남: .48, 울산: .67, 제주: 1 };
+let tsC = '', tsV = 1;
+export function taxiSido(x, z, O) {
+  const c = Math.round(x / 1000) + ',' + Math.round(z / 1000);
+  if (c !== tsC) { const s = sidoOf({ origin: O })(x, z); if (s) tsC = c; tsV = TAXI_SIDO[s] ?? 1; }
+  return tsV;
+}
 export function cyclists(ctx) {
   let C = null, CC = null;
   const dataUrl = new URL('./bike-paths.json', import.meta.url).href, parkUrl = new URL('../props/river-parks.json', import.meta.url).href;
   const ready = Promise.all([import('./cyclists.js'), fetch(dataUrl).then(r => (r.ok ? r.json() : null))])
     .then(([m, d]) => { if (d) C = m.createCyclists(d, ctx); return C; }).catch(() => null);
   const readyCity = Promise.all([import('./cyclists-city.js'), fetch(parkUrl).then(r => (r.ok ? r.json() : null)).catch(() => null)])
-    .then(([m, d]) => (CC = m.createCityCyclists(d, ctx))).catch(() => null);
+    .then(([m, d]) => (CC = m.createCityCyclists(d, { ...ctx, sido: ctx.sido ?? sidoOf(ctx) }))).catch(() => null);
   return {
     ready, readyCity,
     update: (dt, px, pz, h, now) => { C?.update(dt, px, pz, h, now); CC?.update(dt, px, pz, h, now); },

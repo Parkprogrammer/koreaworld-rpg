@@ -83,7 +83,7 @@ export function createNightServices({ THREE, scene }) {
   function spot(kind, px, pz, ctx, seed) {
     const C = [];
     for (const e of ctx.edgesNear(px, pz, RELOC[1])) {
-      if (!e.kr || e.dead || e.ys || e.L < 60 || !works(kind, e.c)) continue;
+      if ((ctx.ok ? !ctx.ok(e) : !e.kr) || e.dead || e.ys || e.L < 60 || !works(kind, e.c)) continue;
       const d = Math.hypot(e.mx - px, e.mz - pz);
       if (d < RELOC[0] || d > RELOC[1] || !ctx.unseen(e.mx, e.mz)) continue;
       C.push(e);
@@ -100,7 +100,7 @@ export function createNightServices({ THREE, scene }) {
       plow = snowDuty(); heat = !plow && heatDuty(h); onG = inHours(h, GARBAGE_H) && collectDay(); onS = plow || heat || inHours(h, sweepHours());
       let ng = 0, ns = 0, nb = 0, nl = 0, nf = 0;
       for (const ag of ctx.agents) {
-        const kind = ag.kind === 'garbage' ? 'garbage' : ag.kind === 'sweeper' ? 'sweeper' : null;
+        const kind = ag.kind === 'garbage' && !ctx.noGarbage ? 'garbage' : ag.kind === 'sweeper' ? 'sweeper' : null; /* 서울은 쓰레기차를 carjack/street-traffic.js가 따로 돌림(ctx.noGarbage) */
         if (!kind || !ag.active || !ag.edge || ag.off) continue;
         kind === 'garbage' ? ng++ : ns++;
         ag.ns ||= { kind, gd: GAP[0] + rh(ag.slot, 3) * (GAP[1] - GAP[0]), t: 0 };

@@ -43,7 +43,7 @@ export function yardsFromMesh(im) {
 export const yardDist = (y, x, z) => { const dx = x - y.x, dz = z - y.z, p = Math.abs(dx * y.ux + dz * y.uz) - y.Lx / 2, q = Math.abs(dz * y.ux - dx * y.uz) - y.D / 2; return Math.hypot(Math.max(0, p), Math.max(0, q)); };
 
 // ctx: { scene, edgesNear(x, z, r), laneCount(e), laneOff(e, lane, s), at(e, s, off) -> [x, z], unseen(x, z), launch(kind, path, s, run) -> agent|null,
-//   yards?: () => [...] (tests) }
+//   yards?: () => [...] (tests; 서울은 어린이보호구역 사각형 public/data/school-zones.json에서 18 m 뺀 학교 면), ok?: e => 쓸 길인지(없으면 e.kr), minC?: 정문 길 가장 큰 등급(지방 2, 서울 그래프는 0 고속, 1 간선, 2 그 밖이라 1) }
 export function createSchoolRuns() {
   const gates = new Map(), stats = { yards: 0, gates: 0, vans: 0, cars: 0, stops: 0, vanStops: 0, carStops: 0, noSpawn: 0, w: 0 };
   let yt = 0, on = false, acc = new Map(), cx = null;
@@ -51,7 +51,7 @@ export function createSchoolRuns() {
   function gateOf(y, ctx) {
     let best = null, bd = GATE_R;
     for (const e of ctx.edgesNear(y.x, y.z, Math.max(y.Lx, y.D) / 2 + GATE_R + 20)) {
-      if (!e.kr || e.dead || e.ys || e.c < 2 || e.c > 5 || e.L < 30) continue;
+      if ((ctx.ok ? !ctx.ok(e) : !e.kr) || e.dead || e.ys || e.c < (ctx.minC ?? 2) || e.c > 5 || e.L < 30) continue;
       const P = e.pts, C = e.cumLen;
       for (let j = 0; j + 3 < P.length; j += 2) {
         const seg = Math.hypot(P[j + 2] - P[j], P[j + 3] - P[j + 1]);
@@ -73,7 +73,7 @@ export function createSchoolRuns() {
     const path = [g.e];
     for (let c = g.e, L = g.s; L < BACK && path.length < 12;) {
       let best = null, bd = -2;
-      for (const p of ctx.edgesNear(c.pts[0], c.pts[1], 40)) { if (p.v !== c.u || p.u === c.v || p.dead || p.ys || !p.kr || path.includes(p)) continue; const d = p.dx1 * c.dx0 + p.dz1 * c.dz0; if (d > bd) { bd = d; best = p; } }
+      for (const p of ctx.edgesNear(c.pts[0], c.pts[1], 40)) { if (p.v !== c.u || p.u === c.v || p.dead || p.ys || (ctx.ok ? !ctx.ok(p) : !p.kr) || path.includes(p)) continue; const d = p.dx1 * c.dx0 + p.dz1 * c.dz0; if (d > bd) { bd = d; best = p; } }
       if (!best || bd < 0.3) break;
       path.unshift(best); L += best.L; c = best;
     }

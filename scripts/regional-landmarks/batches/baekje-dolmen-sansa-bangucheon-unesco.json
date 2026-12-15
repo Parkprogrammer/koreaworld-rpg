@@ -1,0 +1,463 @@
+{
+  "batch": "baekje-dolmen-sansa-bangucheon-unesco",
+  "testFile": "tests/baekje-dolmen-sansa-bangucheon-unesco.mjs",
+  "landmarks": [
+    {
+      "hero": {
+        "id": "buyeo-busosanseong-nakhwaam",
+        "name": "부여 부소산성 백화정과 낙화암 공원",
+        "gu": "충남 부여군",
+        "lat": 36.29094,
+        "lon": 126.91282,
+        "h": 9.4,
+        "exclusionRadius": 28,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 104.05,
+      "meta": {
+        "id": "buyeo-busosanseong-nakhwaam",
+        "r": 27,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/buyeo-busosanseong-nakhwaam.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -5.2,
+            5.2,
+            -14.8,
+            -3.6,
+            9.4
+          ],
+          [
+            -16.8,
+            -5.8,
+            -15.8,
+            -8.8,
+            3.2
+          ],
+          [
+            5.8,
+            16.8,
+            -15.8,
+            -8.8,
+            3
+          ],
+          [
+            -17.8,
+            -7.4,
+            -4.6,
+            -1.6,
+            3.2
+          ],
+          [
+            7.4,
+            17.8,
+            -4.6,
+            -1.6,
+            3.2
+          ],
+          [
+            -14.5,
+            -10.5,
+            4.5,
+            8.5,
+            5.5
+          ]
+        ],
+        "yOff": -0.35
+      },
+      "treeClear": [
+        36.29094,
+        126.91282,
+        29,
+        "지방 랜드마크 부여 부소산성 백화정과 낙화암 공원"
+      ],
+      "i18n": {
+        "부여 부소산성 백화정과 낙화암 공원": "Buyeo Busosanseong Baekhwajeong & Nakhwaam Cliff Park",
+        "충남 부여군": "Buyeo, Chungnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "buyeo-neungsanri-tombs",
+        "name": "부여 능산리 고분군 공원",
+        "gu": "충남 부여군",
+        "lat": 36.27611,
+        "lon": 126.9425,
+        "h": 8.3,
+        "exclusionRadius": 30,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 19.7,
+      "meta": {
+        "id": "buyeo-neungsanri-tombs",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/buyeo-neungsanri-tombs.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -16.8,
+            -7.6,
+            -15.4,
+            -6.6,
+            5.4
+          ],
+          [
+            -4.8,
+            4.8,
+            -15.6,
+            -6.4,
+            5.7
+          ],
+          [
+            7.6,
+            16.8,
+            -15.4,
+            -6.6,
+            5.4
+          ],
+          [
+            -16.4,
+            -7.6,
+            -4.4,
+            4,
+            4.4
+          ],
+          [
+            -4.4,
+            4.4,
+            -4.4,
+            4,
+            4.6
+          ],
+          [
+            7.6,
+            16.4,
+            -4.4,
+            4,
+            4.4
+          ],
+          [
+            7.8,
+            17,
+            8.2,
+            14.6,
+            6.5
+          ],
+          [
+            -13.4,
+            -10.2,
+            10.6,
+            13,
+            3.2
+          ]
+        ],
+        "yOff": -0.25
+      },
+      "treeClear": [
+        36.27611,
+        126.9425,
+        31,
+        "지방 랜드마크 부여 능산리 고분군 공원"
+      ],
+      "i18n": {
+        "부여 능산리 고분군 공원": "Buyeo Royal Tombs in Neungsan-ri Park",
+        "충남 부여군": "Buyeo, Chungnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "buyeo-naseong-east-gate",
+        "name": "부여 나성 동문지 성벽공원",
+        "gu": "충남 부여군",
+        "lat": 36.27111,
+        "lon": 126.94,
+        "h": 8.4,
+        "exclusionRadius": 28,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 32.88,
+      "meta": {
+        "id": "buyeo-naseong-east-gate",
+        "r": 27,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/buyeo-naseong-east-gate.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -19.2,
+            -3.8,
+            -5.8,
+            1.8,
+            4.4
+          ],
+          [
+            3.8,
+            19.2,
+            -5.8,
+            1.8,
+            8.4
+          ],
+          [
+            -15.2,
+            -10.8,
+            7.6,
+            11.6,
+            5.2
+          ]
+        ],
+        "yOff": -0.35
+      },
+      "treeClear": [
+        36.27111,
+        126.94,
+        29,
+        "지방 랜드마크 부여 나성 동문지 성벽공원"
+      ],
+      "i18n": {
+        "부여 나성 동문지 성벽공원": "Buyeo Naseong Fortress East Gate Wall Park",
+        "충남 부여군": "Buyeo, Chungnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "hwasun-dolmen-park",
+        "name": "화순 고인돌 유적 공원",
+        "gu": "전남 화순군",
+        "lat": 34.98639,
+        "lon": 126.91944,
+        "h": 7.3,
+        "exclusionRadius": 30,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 77.7,
+      "meta": {
+        "id": "hwasun-dolmen-park",
+        "r": 29,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/hwasun-dolmen-park.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -6.2,
+            3.8,
+            -7.8,
+            0.4,
+            4.9
+          ],
+          [
+            -17.8,
+            -9.2,
+            -16.2,
+            -7.2,
+            4
+          ],
+          [
+            3.2,
+            14.2,
+            -14.4,
+            -7.6,
+            3.2
+          ],
+          [
+            -15.4,
+            -10.2,
+            5.4,
+            9.4,
+            2.6
+          ],
+          [
+            10,
+            15.2,
+            -3.8,
+            0.2,
+            2.5
+          ],
+          [
+            4.6,
+            16.8,
+            7.6,
+            15.6,
+            4.2
+          ]
+        ],
+        "yOff": -0.25
+      },
+      "treeClear": [
+        34.98639,
+        126.91944,
+        31,
+        "지방 랜드마크 화순 고인돌 유적 공원"
+      ],
+      "i18n": {
+        "화순 고인돌 유적 공원": "Hwasun Dolmen Site Park",
+        "전남 화순군": "Hwasun, Jeonnam"
+      }
+    },
+    {
+      "hero": {
+        "id": "ulsan-bangudae-petroglyphs",
+        "name": "울산 반구천 반구대 암각화 전망공원",
+        "gu": "울산 울주군",
+        "lat": 35.60419,
+        "lon": 129.17682,
+        "h": 9.1,
+        "exclusionRadius": 28,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 61.04,
+      "meta": {
+        "id": "ulsan-bangudae-petroglyphs",
+        "r": 27,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/ulsan-bangudae-petroglyphs.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -18.6,
+            18.6,
+            4.2,
+            15.8,
+            9.1
+          ],
+          [
+            -18.6,
+            18.6,
+            -1.8,
+            3.6,
+            1.2
+          ],
+          [
+            -7.6,
+            -5.2,
+            -13.2,
+            -7.2,
+            5.6
+          ],
+          [
+            5.2,
+            7.6,
+            -13.2,
+            -7.2,
+            5.6
+          ]
+        ],
+        "yOff": -0.25
+      },
+      "treeClear": [
+        35.60419,
+        129.17682,
+        29,
+        "지방 랜드마크 울산 반구천 반구대 암각화 전망공원"
+      ],
+      "i18n": {
+        "울산 반구천 반구대 암각화 전망공원": "Ulsan Bangucheon Bangudae Petroglyphs Observatory Park",
+        "울산 울주군": "Ulju, Ulsan"
+      }
+    },
+    {
+      "hero": {
+        "id": "gongju-magoksa-daegwangbojeon",
+        "name": "공주 마곡사 대광보전과 태화산 사찰숲",
+        "gu": "충남 공주시",
+        "lat": 36.55958,
+        "lon": 127.01222,
+        "h": 11.2,
+        "exclusionRadius": 26,
+        "kr": 1,
+        "est": 1
+      },
+      "demY": 121.48,
+      "meta": {
+        "id": "gongju-magoksa-daegwangbojeon",
+        "r": 25,
+        "far": false,
+        "near": 1600,
+        "pre": 300,
+        "ev": 600,
+        "approxFacade": true,
+        "approxDims": true,
+        "emissiveNight": 1.25,
+        "glb": "models/heroes/gongju-magoksa-daegwangbojeon.glb",
+        "ry": 0,
+        "coll": [
+          [
+            -11.6,
+            7.2,
+            -10.6,
+            0.2,
+            11.2
+          ],
+          [
+            9.4,
+            15.8,
+            -8.8,
+            3,
+            7.1
+          ],
+          [
+            -17.2,
+            15.8,
+            -14.4,
+            -12.6,
+            3.2
+          ],
+          [
+            -17.2,
+            -14.4,
+            -12.6,
+            6.4,
+            5.5
+          ]
+        ],
+        "yOff": -0.25
+      },
+      "treeClear": [
+        36.55958,
+        127.01222,
+        27,
+        "지방 랜드마크 공주 마곡사 대광보전과 태화산 사찰숲"
+      ],
+      "i18n": {
+        "공주 마곡사 대광보전과 태화산 사찰숲": "Gongju Magoksa Daegwangbojeon & Taehwasan Temple Forest",
+        "충남 공주시": "Gongju, Chungnam"
+      }
+    }
+  ]
+}
