@@ -1280,7 +1280,7 @@ export function createNpcManager(
     if (metS && !lastRc && Math.abs(simT - mxST) > 2) { mxST = simT; mxSN = (scene.userData.mxSeoul?.() || []).filter(m => Math.abs(m.mx - px) < 200 && Math.abs(m.mz - pz) < 200); } /* 2초마다 200 m 안 출구만(전체 1,800곳) */
     if (metS && (!lastRc || metS.pool || metS.walking || metS.homing)) metS.frame(dt, simT, !lastRc ? mxSN : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 시내버스도 정류장에서 타고 내림(같은 createBusRiders, 서울 버스는 8~14초 정차): 지방이 아닐 때만
-    if (!lastRc && !rideS && !rideP) rideP = import('./regional-crowd.js').then(m => { if (!disposed) { rideS = m.createBusRiders({ seoul: 1 }); rideS.env = rcEnv; rideS.onBoard = seatBook(m).board; } }, () => {});
+    if (!lastRc && !rideS && !rideP) rideP = import('./regional-crowd.js').then(m => { if (!disposed) { rideS = m.createBusRiders({ seoul: 1 }); rideS.env = rcEnv; rideS.onBoard = seatBook(m).board; rideS.onAlight = busSeats.alight; } }, () => {});
     if (rideS && (!lastRc || rideS.pending || rideS.pool || rideS.walking || rideS.homing)) rideS.frame(dt, simT, !lastRc ? buses : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
     // [BLDG-B] regional KTX stations: passengers out of the station doors after a train, travellers going in (createStationFlow)
     if (regKtx && (lastRc || regKtx.pool || regKtx.walking)) regKtx.frame(dt, simT, lastRc ? scene.userData.kx : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, now: performance.now() / 1e3 });
@@ -1758,7 +1758,7 @@ export function createNpcManager(
         promM = m; sidewalks.clear(); lastKey = '';
       });
       regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
-      regRide.onBoard = seatBook(m).board;
+      regRide.onBoard = seatBook(m).board; regRide.onAlight = busSeats.alight;
       if (regShel) regShel.onBoard = busSeats.board;
       regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
     })

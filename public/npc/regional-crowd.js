@@ -792,6 +792,7 @@ export function createBusRiders(opt = {}) {
       // the rear door: riders appear one by one and walk off
       for (const r of c.alight) if (dw && !r.on && now >= r.at) {
         const a = r.a; r.on = true; c.na++; stats.alight++;
+        api.onAlight?.(ag, a.npc);
         Object.assign(a, { x: r.pts[0], z: r.pts[1], y: null, pts: r.pts, vi: 0, d: 1, _tv: -1, ab: 0, st: 0, wt: 0, yaw: Math.atan2(r.pts[2] - r.pts[0], r.pts[3] - r.pts[1]) });
         // 25 m along the pavement; some walk home instead (homeward above: the way from the pavement point 2.2 m out of the door)
         walkers.push({ a, t: now, end: [r.pts[4], r.pts[5]] });
