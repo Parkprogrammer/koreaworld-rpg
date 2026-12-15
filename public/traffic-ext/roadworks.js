@@ -99,6 +99,7 @@ function builder() {
 }
 // [BLDG-A] V55 excavator colours: EXC body yellow (distinct from the board's YEL so tests can find it), GLASS cab windows
 export const EXC = [0.93, 0.62, 0.06], EXC_DARK = [0.16, 0.16, 0.17], GLASS = [0.18, 0.24, 0.3];
+export const GLOW_DAY = 0.15, GLOW_DUSK = 0.6;
 const ORANGE = [1, 0.36, 0.05], WHITE = [0.95, 0.95, 0.95], DARK = [0.1, 0.1, 0.11], VEST = [0.78, 1, 0.12], YEL = [1, 0.8, 0.1], SKIN = [0.85, 0.66, 0.52], NAVY = [0.13, 0.16, 0.25], RED = [1, 0.12, 0.08];
 export function cone(G, x, y, z) {
   const T = G.mk(x, y, z, 0);
@@ -201,6 +202,18 @@ export function createRoadworks({ THREE, scene }) {
   const zones = new Map(), stats = { zones: 0, merges: 0, waited: 0, zipper: 0, maxWait: 0, through: 0, rebuilds: 0, chains: 0, noRoom: 0, relinks: 0 };
   let mesh = null, px = NaN, pz = NaN, dirty = false, retry = -1e9, ckT = 0;
   const mat = new THREE.MeshLambertMaterial({ vertexColors: true });
+  // 밤 불빛: 화살표 판 노란 LED(늘 켬), 순찰차 경광등 빨강, 파랑(번갈아 깜빡임), 신호봉 빨강이 스스로 빛남. 밝기는 하늘 프리셋(env.tod)
+  //   밤 1, 노을 GLOW_DUSK, 낮 GLOW_DAY (추정). 같은 재질 한 그리기
+  const U = { uGlow: { value: GLOW_DAY }, uT: { value: 0 } };
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uGlow, uT;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+{ vec3 vc = vColor.rgb; float fl = step(.5, fract(uT * 1.5));
+  float r = step(distance(vc, vec3(${RED})), .03), b = step(distance(vc, vec3(${BLUE})), .03), y = step(distance(vc, vec3(${YEL})), .03);
+  totalEmissiveRadiance += uGlow * (vec3(1., .12, .06) * r * (.35 + .65 * fl) + vec3(.1, .3, 1.) * b * (1. - fl) + vec3(1., .75, .1) * y * .8); }`);
+  };
+  mat.customProgramCacheKey = () => 'roadworks-glow';
   const zAt = (z, S, off, ctx) => { const [e, s] = chainLoc(z.ch, S); return ctx.at(e, s, off(e, s)); };
   function rebuild(ctx) {
     stats.rebuilds++;
@@ -295,6 +308,7 @@ export function createRoadworks({ THREE, scene }) {
     get mesh() { return mesh; },
     // sites: [[x, z], ...] (freight.js); h: in-game hour
     update(dt, x, z, h, sites, ctx) {
+      { const td = globalThis.__game?.env?.tod; U.uGlow.value = td === 'night' ? 1 : td === 'sunset' ? GLOW_DUSK : GLOW_DAY; U.uT.value += dt; }
       const on = workHours(h) && worksDay() && !heatStop(h), ck = checkpointOn(h);
       // drop zones far away, or after hours once out of sight
       for (const [k, zn] of zones) {
