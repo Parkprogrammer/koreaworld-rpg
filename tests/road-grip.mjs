@@ -29,3 +29,8 @@ assert.match(src, /spec\.brake \* 1\.4 \* gk/);
 assert.match(src, /spec\.accel \* acc \* min\(1, 2 \* gk\)/);
 assert.match(src, /steerRoad\(c, spec, steerIn, dt, dr, gk\)/);
 console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
+// 눈길, 언 길 알림(한 번)
+{ const { GRIP_MSG } = await import('../public/app-ext/fleet.js'); const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
+  for (const k of ['snow', 'ice']) assert.ok(en[GRIP_MSG[k]], 'en ' + k);
+  assert.match(src, /if \(gk < \.5 && c\._gw !== gk && abs\(c\.speed\) > 3\) \{ c\._gw = gk; onToast\?\.\(GRIP_MSG\[gk <= GRIP\.ice \? 'ice' : 'snow'\]\); \}/);
+  console.log('road-grip toast OK'); }
