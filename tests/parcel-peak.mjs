@@ -18,3 +18,14 @@ globalThis.__game = { weekday: 3 }; assert.equal(parcelPeak(K('2026-09-20')), 1,
 const src = readFileSync(new URL('../public/traffic-ext/freight.js', import.meta.url), 'utf8');
 assert.match(src, /1 \+ 1\.5 \* \(parcelOff\(\) \? 0 : homeAt\(h\) \* parcelPeak\(\)\)/);
 console.log('parcel-peak OK');
+// 폰 시민 소식: 명절 18~2일 앞 'parcelPk' 글
+{ const { parcelEve, PARCEL_EVE } = await import('../public/phone/feed.js'); const HO = await import('../public/lib/kr-holidays.js');
+  const { PARCEL_PEAK } = await import('../public/traffic-ext/freight.js');
+  assert.equal(PARCEL_EVE[0], PARCEL_PEAK.from);
+  assert.ok(parcelEve(HO, K('2027-01-20')), '2027 설 18일 앞'); assert.ok(parcelEve(HO, K('2027-02-05')));
+  assert.ok(!parcelEve(HO, K('2027-02-06')), '하루 앞은 연휴'); assert.ok(!parcelEve(HO, K('2027-01-19')));
+  assert.ok(parcelEve(HO, K('2026-09-20'))); assert.ok(!parcelEve(HO, K('2026-12-15'))); assert.ok(!parcelEve(null, K('2026-09-20')));
+  const J = JSON.parse(readFileSync(new URL('../public/data/phone-feed.json', import.meta.url), 'utf8')), en = JSON.parse(readFileSync(new URL('../public/i18n/en.json', import.meta.url), 'utf8'));
+  assert.equal(J.sz.parcelPk.length, 3); for (const s of J.sz.parcelPk) assert.ok(en[s], s);
+  assert.match(readFileSync(new URL('../public/phone/feed.js', import.meta.url), 'utf8'), /parcelEve\(HO, now\) && 'parcelPk'/);
+  console.log('parcel feed OK'); }
