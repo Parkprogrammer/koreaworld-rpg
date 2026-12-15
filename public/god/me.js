@@ -77,6 +77,11 @@ const CSS = `#god-me{position:fixed;inset:0;z-index:60;display:grid;place-items:
 #god-me button:hover{background:#ffffff26}#god-me button.y{background:#7c3aed}#god-me button.y:hover{background:#8b5cf6}#god-me label{display:flex;gap:6px;align-items:center;font-size:12px;color:#94a3b8;cursor:pointer}
 #god-me .qz{display:grid;gap:6px}#god-me .qz[hidden]{display:none}#god-me .qi{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;font-size:12px}#god-me .qi div{display:flex;gap:3px}#god-me .qi button{padding:3px 8px;font-size:11.5px}#god-me .qi button.on{background:#7c3aed}
 #god-me .al{display:grid;grid-template-columns:1fr auto;gap:6px 10px;align-items:center;font-size:12px;color:#cbd5e1;margin-top:4px}
+#god-me .sl{display:grid;gap:6px;margin-top:8px;padding:8px 10px;border-radius:10px;background:#ffffff08;border:1px solid #ffffff12}
+#god-me .sl-r{display:grid;grid-template-columns:1fr auto;gap:2px 8px;font-size:11.5px;color:#cbd5e1}
+#god-me .sl-r input[type=range]{grid-column:1/3;width:100%;accent-color:#818cf8;margin:2px 0}
+#god-me .sl-cap{grid-column:1/3;display:flex;justify-content:space-between;font-size:10px;color:#64748b}
+#god-me .ps2{margin-top:8px;padding:9px 10px;border-radius:10px;background:#312e8126;border:1px solid #6366f144;display:grid;gap:7px}
 #god-me .pre{margin:8px 0 0;padding:8px 10px;border-radius:10px;background:#090d14;border:1px solid #ffffff1a;font:11px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;color:#cbd5e1;max-height:180px;overflow:auto;white-space:pre-wrap;word-break:break-word}#god-me .pre[hidden]{display:none}
 #god-me-peek,#god-q{position:fixed;right:14px;top:calc(46% + 120px);z-index:45;width:min(272px,42vw);padding:9px 11px 8px;border-radius:12px;background:linear-gradient(165deg,#221a35e8,#0e131ceb);border:1px solid #fbbf2444;color:#e5e7eb;font:500 12px/1.45 system-ui,-apple-system,'Apple SD Gothic Neo','Malgun Gothic',sans-serif;opacity:0;transition:opacity .25s;overflow:hidden}
 #god-q{top:46%;transform:translateY(-50%);border-color:#c4b5fd2b}#god-me-peek.on,#god-q.on{opacity:1}#god-me-peek small,#god-q small{color:#fbbf24;font-weight:800;font-size:10.5px}#god-me-peek b{color:#fff}#god-me-peek p{margin:2px 0 0;color:#94a3b8;font-size:11px}
@@ -213,6 +218,11 @@ export function phoneRender(ui) {
 export async function report() {
   style(); D.getElementById('god-me')?.remove();
   const { est, log, nItems, nSjt } = await stats(), g = god(), b = B(), demo = b.demo ||= {}, corr = b.corr ||= {};
+  const ps2 = await import(U('god/psych-v2.js')).catch(() => null);
+  const psSt = ps2?.getState?.() || null;
+  const psMot = ps2?.computeMotorSummary?.() || null;
+  const psAnc = ps2?.computeAnchorScore?.() || null;
+  const psDsem = ps2?.computeDsemSummary?.() || null;
   const band = demo.band ?? 1, pr = P ? predict(P, est, { band, alone: demo.alone, sx: demo.sx }) : null;
   const tw = g.s.m, traces = Object.values(g.s.t || {}).sort((x, y) => (x[0] < y[0] ? 1 : -1)).slice(0, 5);
   const relAll = est.rel.reduce((a, v) => a + v, 0) / 5, hrs = log?.hours || 0;
@@ -226,6 +236,34 @@ export async function report() {
   const row = (name, v, f, unit = '') => `<span>${esc(name)}</span><b>${f(v.m)}${unit} <small>(${f(v.lo)}~${f(v.hi)}${unit}, <span>같은 조건 평균</span> ${f(v.base)}${unit})</small></b>`;
   const pc = x => Math.round(x * 100), f1 = x => x.toFixed(1);
   const optSel = (key, cur, opts) => `<select data-c="${key}">${opts.map(([v, t]) => `<option value="${v}" ${(cur || 'auto') === v ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>`;
+  const aeSliders = ps2 ? `<div class="sl"><div style="font-size:11.5px;color:#c4b5fd;font-weight:700">가상 플레이와 실제 나의 차이 (연속 Alter-Ego 보정, -1.0 ~ +1.0)</div>`
+    + ps2.AE_DIMENSIONS.map(d => {
+      const v = psSt?.aeDelta?.[d.key] ?? 0;
+      return `<div class="sl-r"><span>${esc(d.ko)}</span><b data-slv="${d.key}">${v >= 0 ? '+' : ''}${Number(v).toFixed(2)}</b>`
+        + `<input type="range" min="-1" max="1" step="0.05" value="${v}" data-ae="${d.key}">`
+        + `<div class="sl-cap"><span>${esc(d.lo)} (-1)</span><span>가상과 동일 (0)</span><span>${esc(d.hi)} (+1)</span></div></div>`;
+    }).join('') + `</div>` : '';
+  const gh = psSt?.gamerHoursPerWeek;
+  const stage2Html = sciOn && ps2 ? `<div class="ps2">`
+    + `<div style="font-size:12px;font-weight:700;color:#c7d2fe">🧪 Stage-2 심리측정 파일럿 패널 (koop.psych.v2)</div>`
+    + `<div class="ev" style="margin-top:0"><span>1분 DSEM 빈 <b>${psDsem?.n_bins_1m || 0}</b></span><span>활성 시간 <b>${psDsem?.active_minutes || 0}</b>분</span>`
+    + `<span>중립 튜토리얼 <b>${psMot?.completed_blocks || 0}/2</b></span><span>비운동 앵커 <b>${psAnc?.answered || 0}/${psAnc?.total || 4}</b></span>`
+    + `<span>평균 FPS <b>${psDsem?.fps_mean != null ? Math.round(psDsem.fps_mean) : '-'}</b></span></div>`
+    + `<div class="cd" style="margin:0"><span>평소 주간 게임 시간</span><select data-gh>`
+    + `<option value="" ${gh == null ? 'selected' : ''}>선택 안 함</option>`
+    + `<option value="0" ${gh === 0 ? 'selected' : ''}>거의 안 함 (주 1시간 미만, 비게이머)</option>`
+    + `<option value="2" ${gh === 2 ? 'selected' : ''}>주 1~3시간</option>`
+    + `<option value="5" ${gh === 5 ? 'selected' : ''}>주 3~7시간</option>`
+    + `<option value="12" ${gh === 12 ? 'selected' : ''}>주 7시간 이상</option></select></div>`
+    + `<div class="bt" style="margin-top:2px">`
+    + `<button type="button" class="y" data-b="mot">🎯 <span>90초 중립 이동 튜토리얼 (${psMot?.complete ? '완료, 다시 하기' : '2-블록 DIF 보정'})</span></button>`
+    + `<button type="button" data-b="anc">🧭 <span>비운동 MIMIC 앵커 4문항 (${psAnc?.answered || 0}/4)</span></button>`
+    + `</div><div class="qz" data-ancbox hidden></div>`
+    + `<div class="bt" style="margin-top:2px">`
+    + `<button type="button" data-b="ps2prev">🔍 <span>Psych v2 미리보기</span></button>`
+    + `<button type="button" class="y" data-b="ps2exp">📥 <span>Psychometrics v2 JSON 내보내기</span></button>`
+    + `</div></div>` : '';
+
   el.innerHTML = `<div class="pn"><h3>🪞 나의 성격 리포트</h3><div class="sb">성격 5요인 모형 추정 (진단이나 심리 검사가 아닙니다)</div>`
     + `<div class="ev"><span><span>문항</span> <b>${nItems}</b>/${b.full ? 50 : 20}</span><span><span>장면 선택</span> <b>${nSjt}</b></span><span><span>플레이 기록</span> <b>${hrs.toFixed(1)}</b><span>시간</span>${hrs < 1 / 3 ? ' <span>(20분 뒤부터 반영)</span>' : ''}</span><span><span>추정 확신도</span> <b>${Math.round(relAll * 100)}%</b></span></div>`
     + `<h4>성격 5요인 (백분위, 흰 막대가 추정값, 색 띠가 80% 구간)</h4>${T5.map(trait).join('')}`
@@ -242,13 +280,13 @@ export async function report() {
     + `<span>비 오는 날 행동</span>${optSel('rain', corr.rain, [['auto', '자동 (성격 추정)'], ['shelter', '지하철이나 실내로 피하기'], ['cafe', '근처 카페 들르기'], ['walk', '우산 쓰고 그냥 걷기']])}`
     + `<span>거리에서 마주칠 때</span>${optSel('social', corr.social, [['auto', '자동 (성격 추정)'], ['talk', '먼저 반갑게 말 걸기'], ['quiet', '눈인사만 하고 조용히 걷기']])}`
     + `<span>동네 소비와 나눔</span>${optSel('spend', corr.spend, [['auto', '자동 (성격 추정)'], ['generous', '자주 들르고 나누기'], ['frugal', '계획적으로 아껴 쓰기']])}`
-    + `</div>`
+    + `</div>${aeSliders}`
     + (traces.length ? `<h4>당신이 남긴 흔적</h4><ul translate="no">${traces.map(t => `<li>${esc(t[1])}</li>`).join('')}</ul>` : '')
     + `<div class="bt"><button type="button" class="y" data-b="copy">${tw ? '🧍 분신을 지금 자리로 옮기기' : '🧍 나를 NPC로 복사하기'}</button>${tw ? '<button type="button" data-b="del">분신 지우기</button>' : ''}<button type="button" data-b="reset">기록 지우기</button><button type="button" data-b="x">닫기</button></div>`
     + `<div class="bt"><label><input type="checkbox" data-q ${g.s.q !== 0 ? 'checked' : ''}> <span>장면 질문과 성격 문항 계속 받기</span></label></div>`
     + `<h4>시민과학 연구 참여 (선택, 기본 꺼짐)</h4>`
     + `<div class="bt" style="margin-top:4px"><label><input type="checkbox" data-sci ${sciOn ? 'checked' : ''}> <span>익명 플레이 행동 요약 기록 켜기 (개인식별정보 없음, 500m 단위 집계)</span></label></div>`
-    + (sciOn ? `<div class="bt" style="margin-top:6px"><button type="button" data-b="sciprev">🔍 <span>익명 요약 미리보기</span></button><button type="button" class="y" data-b="sciexp">📥 <span>익명 요약 JSON 내보내기</span></button></div><pre class="pre" hidden></pre>` : '')
+    + (sciOn ? `<div class="bt" style="margin-top:6px"><button type="button" data-b="sciprev">🔍 <span>PlayData v1 미리보기</span></button><button type="button" data-b="sciexp">📥 <span>PlayData v1 JSON 내보내기</span></button></div>${stage2Html}<pre class="pre" hidden></pre>` : '')
     + `<div class="nt">방법: Mini-IPIP 20문항(Donnellan 외 2006, 공개 문항, 비공식 한국어 번역), 깃든 하루 장면 선택을 상황판단 문항으로 채점(Mussel 외 2018), 플레이 행동 지표(Yee 외 2011, Azucar 외 2018)를 베이즈 갱신으로 합칩니다. 행동 지표와 문항 규준은 가정치이며, 합성 플레이어 검증에서 장면 30번이면 실제 값과 상관 약 0.6, 문항 20개를 더하면 약 0.85입니다. 예측은 성격과 조건만 넣은 모형 추정이며 실제 삶을 예측하지 않습니다. 기록은 이 브라우저에만 남습니다.</div></div>`;
   D.body.appendChild(el);
   let open = true;
@@ -262,22 +300,60 @@ export async function report() {
     const mod = await import(U('god/playlog.js'));
     return mod.buildPlayDataPayload({ est, demo, corr, optIn: !!g.s.sci, log });
   };
+  const makePsychV2 = async () => {
+    const mod = await import(U('god/playlog.js'));
+    const eco = mod.ecoSummary(log);
+    return ps2.buildPsychV2Payload({ est, demo, corr, eco, optIn: !!g.s.sci });
+  };
+  const renderAnchors = box => {
+    if (!ps2 || !box) return;
+    if (!box.hidden) { box.hidden = true; return; }
+    const shownAt = performance.now();
+    const cur = ps2.getState().anchors || {};
+    box.hidden = false;
+    box.innerHTML = `<div style="font-size:11.5px;color:#cbd5e1">비운동 신중성 앵커 4문항 (1 전혀 아니다, 5 매우 그렇다)</div>`
+      + ps2.NON_MOTOR_ANCHORS.map(it => `<div class="qi" data-ai="${it.id}"><span>${esc(it.ko)}</span><div>${[1, 2, 3, 4, 5].map(x => `<button type="button" data-ax="${x}" class="${cur[it.id] === x ? 'on' : ''}">${x}</button>`).join('')}</div></div>`).join('');
+    box.onclick = ev => {
+      ev.stopPropagation();
+      const btn = ev.target.closest('[data-ax]'); if (!btn) return;
+      const rowEl = btn.closest('[data-ai]');
+      ps2.setAnchorResponse(+rowEl.dataset.ai, +btn.dataset.ax, Math.round(performance.now() - shownAt));
+      rowEl.querySelectorAll('button').forEach(b0 => b0.classList.toggle('on', b0 === btn));
+    };
+  };
+  el.oninput = e => {
+    const t = e.target;
+    if (t.dataset?.ae && ps2) {
+      const v = +t.value;
+      ps2.setAlterEgoDelta(t.dataset.ae, v);
+      const out = el.querySelector(`[data-slv="${t.dataset.ae}"]`);
+      if (out) out.textContent = `${v >= 0 ? '+' : ''}${v.toFixed(2)}`;
+    }
+  };
   el.onclick = e => {
     if (e.target === el) return close();
     const bt = e.target.closest('[data-b]'), a = bt?.dataset.b; if (!a) return;
     if (a === 'copy') { close(); place(); } else if (a === 'del') { close(); removeTwin(); } else if (a === 'quiz') quiz(el.querySelector('.qz'), redo);
-    else if (a === 'sciprev') {
-      const box = el.querySelector('.pre'); if (!box) return;
-      if (!box.hidden) { box.hidden = true; return; }
-      makeSciPayload().then(p => { box.textContent = JSON.stringify(p, null, 2); box.hidden = false; }).catch(() => {});
+    else if (a === 'anc') renderAnchors(el.querySelector('[data-ancbox]'));
+    else if (a === 'mot' && ps2) {
+      close();
+      ps2.startMotorTutorial({
+        onComplete: sum => { flash(`🎯 중립 이동 튜토리얼 완료 (1차 ${sum.tutorial_m1_sec}초, 2차 ${sum.tutorial_m2_sec}초)`); setTimeout(report, 1200); },
+        onCancel: () => flash('중립 이동 튜토리얼을 중단했어요'),
+      });
     }
-    else if (a === 'sciexp') {
-      makeSciPayload().then(p => {
+    else if (a === 'sciprev' || a === 'ps2prev') {
+      const box = el.querySelector('.pre'); if (!box) return;
+      if (!box.hidden && box.dataset.mode === a) { box.hidden = true; return; }
+      (a === 'ps2prev' ? makePsychV2() : makeSciPayload()).then(p => { box.dataset.mode = a; box.textContent = JSON.stringify(p, null, 2); box.hidden = false; }).catch(() => {});
+    }
+    else if (a === 'sciexp' || a === 'ps2exp') {
+      (a === 'ps2exp' ? makePsychV2() : makeSciPayload()).then(p => {
         const blob = new Blob([JSON.stringify(p, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob), lk = D.createElement('a');
-        lk.href = url; lk.download = `koop-playdata-v1-${day()}.json`; lk.click();
+        lk.href = url; lk.download = `${a === 'ps2exp' ? 'koop-psych-v2' : 'koop-playdata-v1'}-${day()}.json`; lk.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-        flash('📥 익명 행동 요약 JSON을 저장했어요 (개인식별정보 없음)');
+        flash(a === 'ps2exp' ? '📥 Psychometrics v2 (DSEM/DIF) JSON을 저장했어요' : '📥 익명 행동 요약 JSON을 저장했어요 (개인식별정보 없음)');
       }).catch(() => {});
     }
     else if (a === 'reset') { if (bt.dataset.sure) { delete b.it; delete b.sjt; delete b.corr; g.sv(); import(U('god/playlog.js')).then(m => m.reset()).finally(redo); } else { bt.dataset.sure = 1; bt.textContent = tr('한 번 더 누르면 지웁니다'); } }
@@ -286,7 +362,8 @@ export async function report() {
   el.onchange = e => {
     const t = e.target;
     if (t.matches('[data-q]')) { g.s.q = t.checked ? 1 : 0; g.sv(); return; }
-    if (t.matches('[data-sci]')) { g.s.sci = t.checked ? 1 : 0; g.sv(); redo(); return; }
+    if (t.matches('[data-sci]')) { g.s.sci = t.checked ? 1 : 0; g.sv(); ps2?.setConsent?.(!!g.s.sci); redo(); return; }
+    if (t.matches('[data-gh]')) { ps2?.setGamerHoursPerWeek?.(t.value); return; }
     const ck = t.dataset.c;
     if (ck) {
       const prev = corr[ck] || 'auto', next = t.value;

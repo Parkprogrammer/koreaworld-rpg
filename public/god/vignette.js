@@ -45,8 +45,17 @@ const trace = () => (god().s.t ||= {});
 export const asking = () => god().s.q !== 0;
 export function setAsking(on) { const g = god(); g.s.q = on ? 1 : 0; g.sv(); if (!on) D.getElementById('god-vg')?.remove(); }
 // 고른 선택은 성격 추정의 상황판단 문항으로 남는다 (public/god/b5.js, 장면 번호와 고른 번호만): s.b.sjt = [[장면 id, 고른 번호], ...]
-function record(sid, i) {
+function record(sid, i, rtMs) {
   const g = god(), b = g.s.b ||= {}, a = b.sjt ||= []; a.push([sid, i]); if (a.length > 400) a.shift(); g.sv();
+  // koop.psych.v2: 반응시간(ms)과 피험자 내 RC-Vignette 조건(lo/hi) 함께 기록
+  const choiceScore = (() => {
+    const [grp, key, idx] = String(sid || '').split('.');
+    const b5 = J?.[grp]?.[key]?.[+idx]?.c?.[i]?.b5;
+    if (!b5) return null;
+    const vals = Object.values(b5).filter(v => typeof v === 'number');
+    return vals.length ? vals.reduce((s, v) => s + v, 0) / vals.length : null;
+  })();
+  import(U('god/psych-v2.js')).then(m => m.recordVignetteResponse({ sid, choice: i, rtMs, choiceScore })).catch(() => {});
   // 3, 10, 25, 50번째 선택에서 성향 리포트 알림을 오른쪽에 작게 (public/god/me.js)
   if ([3, 10, 25, 50].includes(a.length)) setTimeout(() => import(U('god/me.js')).then(m => m.peek()).catch(() => {}), 6500);
 }
@@ -56,6 +65,7 @@ function card(html, choices, onPick, sid) {
   D.getElementById('god-vg')?.remove();
   if (!D.getElementById('god-vg-css')) { const s = D.createElement('style'); s.id = 'god-vg-css'; s.textContent = CSS; D.head.appendChild(s); }
   const ms = choices ? 14000 : 6000;
+  const shownAt = performance.now();
   const el = D.createElement('div'); el.id = 'god-vg'; el.setAttribute('role', choices ? 'dialog' : 'status'); el.style.setProperty('--d', ms + 'ms');
   el.innerHTML = html + (choices ? `<div class="c">${choices.map((c, i) => `<button type="button" data-i="${i}"><kbd>${i + 1}</kbd><span translate="no">${esc(c)}</span></button>`).join('')}<button type="button" class="s" data-i="-1">${esc(J.ui.skip)}</button></div>`
     + `<div class="f"><label><input type="checkbox" checked> <span>${esc(J.ui.ask)}</span></label><span class="h">${esc(J.ui.hint)}</span></div>` : '') + '<i class="tb"></i>';
@@ -68,7 +78,7 @@ function card(html, choices, onPick, sid) {
     const i = /^Digit[1-3]$/.test(e.code) ? +e.code[5] - 1 : null;
     if (i == null || i >= choices.length) return; e.preventDefault(); e.stopImmediatePropagation(); pick(i);
   };
-  const pick = i => { close(); if (i >= 0 && sid) record(sid, i); onPick?.(i); };
+  const pick = i => { const rtMs = Math.round(performance.now() - shownAt); close(); if (i >= 0 && sid) record(sid, i, rtMs); onPick?.(i); };
   if (choices) {
     addEventListener('keydown', kd, true);
     el.querySelector('.c').onclick = e => { const b = e.target.closest('[data-i]'); b && pick(+b.dataset.i); };
