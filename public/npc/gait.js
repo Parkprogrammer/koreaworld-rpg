@@ -1,5 +1,22 @@
 import { stepWalkPhase } from './core.js';
 
+// Follow the steering direction without sliding backwards through tight turns.
+// The turn limit (rad/s) and the angles for shortening a step are estimates.
+// Wrap once arithmetically instead of a second atan2 and a sin/cos pair.
+export function turnStride(a, x, z, dt) {
+  const tau = 2 * Math.PI;
+  const raw = Math.atan2(x, z) - a.yaw;
+  const angle = raw - tau * Math.round(raw / tau);
+  const maxTurn = 5.2 * dt;
+  const step = Math.max(-maxTurn, Math.min(maxTurn, angle * Math.min(1, 10 * dt)));
+  a.yaw += step;
+  const error = Math.abs(angle - .5 * step);
+  if (error <= .55) return 1;
+  if (error >= Math.PI / 2) return 0;
+  const t = (Math.PI / 2 - error) / (Math.PI / 2 - .55);
+  return t * t * (3 - 2 * t);
+}
+
 // Distance travelled after steering, before any route reset. The thresholds
 // and blend times are estimates. Both crowd clips share the same support leg.
 export function stepGait(a, distance, dt, moving, idleMode = 0) {

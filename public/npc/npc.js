@@ -11,7 +11,7 @@ import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
 import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
-import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
+import { idleCue, stepGait, writeFade, blendPoses, turnStride } from './gait.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -1473,9 +1473,14 @@ export function createNpcManager(
           }
           const pace = canPass && dp < 4.5 && steer && steer.scale > .94 && !welcome
             ? courtesy.scale(a, lx, lz, speed, playerPos, dxP / dt, dzP / dt, simT, dt) : 1;
-          const stp = min(rem, speed * dt * (steer ? steer.scale : 1) * pace);
+          let stp = min(rem, speed * dt * (steer ? steer.scale : 1) * pace);
+          // Keep the crossing and escort pace. Ordinary walkers can pivot first.
+          if (stp > 0) {
+            if (rw || g || a._crossWalk) lk = 6;
+            else stp *= turnStride(a, lx, lz, dt);
+          }
           a.x += lx * stp; a.z += lz * stp;
-          mv = stp > 0; lk = mv ? 6 : 0;
+          mv = stp > 0;
         } else if (!rw && !g) { advanceWay(a, cr); idle(a); mv = !(a.wt > 0 || a.st); }
       } else if (nc) { lx = a.w.x - a.x; lz = a.w.z - a.z; lk = 7; }
       else if (spc) { lx = a.specX - a.x; lz = a.specZ - a.z; lk = 8; }
