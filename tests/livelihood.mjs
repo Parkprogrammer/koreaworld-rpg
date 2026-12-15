@@ -15,4 +15,7 @@ assert.equal(rentTier('seoul'), 1); assert.equal(rentTier('incheon'), 2); assert
 assert.equal(housingBenAt(1, Date.parse('2026-06-01T03:00Z')), 369000); assert.equal(housingBenAt(4, Date.parse('2027-02-01T03:00Z')), 234000);
 { const r = { ...one, housing_type: '월세', district: '서울 마포구' }, j = { ...r, district: '전남 순천시' };
   assert.ok(Math.abs(payOf(r) - (livelihoodAt() + housingBenAt(1)) / 1e4) < .06, String(payOf(r))); assert.ok(payOf(j) < payOf(r)); assert.ok(Math.abs(payOf({ ...r, housing_type: '자가' }) - livelihoodAt() / 1e4) < .06); }
+// 급여 지급일 20일, 쉬는 날이면 전 평일(2026-12-20 일요일 -> 18일 금요일)
+{ const { benefitDay, isBenefitDay } = await import('../public/lib/kr-holidays.js'); assert.equal(benefitDay(2026, 12), 18); assert.equal(benefitDay(2027, 1), 20);
+  assert.ok(isBenefitDay(Date.parse('2026-12-18T03:00Z')) && !isBenefitDay(Date.parse('2026-12-20T03:00Z'))); assert.ok(ph.includes('BD.onLivelihood?.(me) && HD.isBenefitDay ? HD.isBenefitDay() : HD.isPayDay()')); }
 console.log('livelihood OK');
