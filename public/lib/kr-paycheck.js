@@ -83,6 +83,11 @@ export function eitc(yearMan, kind = 'single') {
 // 2026-01 노령연금 평균 월 70만 원(국민연금공단 공표통계, 세계일보 2026-05-06): 65세 전에는 기초연금 없이 이 값(추정)
 export const NP_START = [[1952, 60], [1956, 61], [1960, 62], [1964, 63], [1968, 64], [9999, 65]];
 export const NP_AVG_MAN = 70;
+// 시도별 임금(고용노동부 2026년 4월 시도별 임금, 근로시간 조사, 2026-09-30 발표: 상용근로자 1인당 월 임금총액, 천 원, 특별급여 포함).
+//   연령대 평균 임금(god/body.js PAY, 전국)에 이 시도 값 / 전국 값을 곱한다. 연령과 지역 차이가 서로 겹치지 않는다고 본 단순화(추정).
+//   키는 lib/kr-life-economy.js REGIONS id(강남권은 서울 값). 광주, 전남은 2026-07 통합 전 4월 값을 따로 씀
+export const WAGE_SIDO = { national: 4294, seoul: 4852, gangnam: 4852, busan: 3741, daegu: 3583, incheon: 3899, gwangju: 3567, daejeon: 3850, ulsan: 4545, sejong: 4224, gyeonggi: 4309, gangwon: 3561, chungbuk: 4043, chungnam: 4422, jeonbuk: 3521, jeonnam: 3898, gyeongbuk: 4000, gyeongnam: 4050, jeju: 3408 };
+export const wageK = id => (WAGE_SIDO[id] || WAGE_SIDO.national) / WAGE_SIDO.national;
 export const npStartAge = by => NP_START.find(([y]) => by <= y)[1];
 /** 이 나이(올해 기준)면 국민연금을 받는가 */
 export const npOn = (age, t = Date.now()) => Number.isFinite(+age) && +age >= npStartAge(+kstDate(t).slice(0, 4) - +age);
