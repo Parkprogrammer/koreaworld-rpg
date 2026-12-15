@@ -143,7 +143,9 @@ console.log(`[PASS] 2. Seongan-gil props ${JSON.stringify(per)}, ${nPieces} pavi
     const coll = new ChunkCollider(); coll.setChunk(`${c.tx},${c.tz}`, c.coll);
     const blds = c.coll.filter(b => !b.bx && !b.tank && !b.ledge).flatMap(b => coll.quads(b)), bAt = sp.gridIndex(blds, b => [b.x0 - 0.4, b.z0 - 0.4, b.x1 + 0.4, b.z1 + 0.4]);
     const ctx = { tx: c.tx, tz: c.tz, coll: c.coll, bAt, rd: sp.run(sp.roadIndex(c.roadSegs, 9, undefined, 0.3)), H: () => 0, ter: () => true, shop: makeGeo(c.shop), rm: c.road ? [makeGeo(c.road)] : [], kr: true };
-    const b0 = sf.placeShopFronts(ctx), a0 = sf.placeShopFronts({ ...ctx, ped, pedSlots: SLOTS });
+    // Both runs reserve the real street props, including slots outside the 20 m corridor.
+    // Only the pedestrian shopping rule changes between runs.
+    const b0 = sf.placeShopFronts({ ...ctx, pedSlots: SLOTS }), a0 = sf.placeShopFronts({ ...ctx, ped, pedSlots: SLOTS });
     assert.deepEqual(sf.placeShopFronts({ ...ctx, ped, pedSlots: SLOTS }), a0, 'deterministic');
     const near = it => ped(it.x, it.z), far = it => !ped20(it.x, it.z);
     for (const it of b0) if (near(it)) cnt(B, it);

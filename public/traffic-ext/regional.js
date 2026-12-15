@@ -903,7 +903,7 @@ export const JAM_FADE = 300, JAM_V = 4.5;
 // - with the player near a zone, cars 150 m away and out of view are sent back about once in JAM_RECYCLE s (at full level), so the
 //   respawns (and the queue starts) keep coming while the slow traffic would hardly leave the spawn ring.
 // Longer queues (gpu-a shots-1213-a 1: queues 1 or 2 cars deep a lane): per junction the JAM_BUSY busiest core approaches (lowest class,
-// then widest, then longest; e.jb) take the queue starts first; a queue start joins the lane with the shortest queue on its approach,
+// then widest, then longest; e.jb) take the queue starts first; a queue start joins the outermost lane on its approach,
 // and when the approach is full to its start it spills back one block: onto the straightest regional edge into the approach's start
 // node (e.jup), standing at the tail there (its stop line when that edge ends at a signal). The recycle runs twice as often (10 s).
 export const JAM_SPAWN = 0.7, JAM_GAP = 0.8, JAM_START = 1.2, JAM_RECYCLE = 10, JAM_BUSY = 3;
