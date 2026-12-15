@@ -557,6 +557,7 @@ export function createAutopilot(X) {
     AP.blk = (AP.blk || 0) + dt;
     lamps(AP.sig, AP.blk);
   }
+  const HOLD_MAX = 25;
   const rx = new Float64Array(80), rz = new Float64Array(80), rtx = new Float64Array(80), rtz = new Float64Array(80);
   function update(dt) {
     const c = X.st.car, sp = spec(), v = c.speed, fx = -sin(c.yaw), fz = -cos(c.yaw);
@@ -668,7 +669,8 @@ export function createAutopilot(X) {
     else if (endAt < Infinity) stops.push([endAt - hl - 2, 0, 0.5]);
     // 꺾을 차로에 아직 못 들어갔으면(그 차로가 막혀) 모퉁이 5 m 앞에서 기다렸다가 틈이 나면 옮긴다: 안쪽 차로에서 바깥 차로를
     //   가로질러 꺾지 않음(도로교통법 25조, 우회전은 가장자리 차로에서). 서 있는 동안은 모퉁이 가까이서도 차로를 옮길 수 있다(아래 rem 조건)
-    { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); if (tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl)) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
+    //   HOLD_MAX초 서 있어도 못 옮기면(옆 줄이 서로 비켜 주기를 기다리며 멈춘 경우) 예전처럼 그대로 꺾는다(추정)
+    { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); const hold = tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl); AP.hT = hold ? (AP.hT || 0) + (spd < 0.5 ? dt : 0) : 0; if (hold && AP.hT < HOLD_MAX) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
     // 신호: 정지선(교차로 끝 노드에서 가장 넓은 팔 반폭 + 7 m 앞), 중간 횡단보도 신호
     let rr = -AP.s - hl, firstStop = Infinity;
     for (let i = AP.k, ed = E(i); ed && rr < 140; ed = E(++i)) {
