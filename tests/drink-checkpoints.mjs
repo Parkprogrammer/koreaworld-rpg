@@ -1,6 +1,6 @@
 // 연말연시 음주단속 검문(public/traffic-ext/roadworks.js checkpointOn, 검문 구역 z.chk): 12월, 1월 수요일과 금요일 밤 22시 ~ 다음날 2시에
 //   플레이어 둘레 간선 한 곳의 바깥 차로를 라바콘으로 막고 순찰차와 경찰관이 서며, 열린 차로 차는 경찰관 앞에서 CHK_STOP초 서고 간다.
-//  1. checkpointOn 날짜, 요일, 시간 경계(새벽은 전날 밤), 요일 고정 점검은 __game.chk
+//  1. checkpointOn 날짜, 요일, 시간 경계(새벽은 전날 밤, 다음날 아침 출근길), 요일 고정 점검은 __game.chk
 //  2. 부산 금요일 23시: 보이지 않는 곳에 검문 구역 하나(순찰차가 든 한 메시), 차가 서서 검사받고 지나감, 라바콘 안으로 들어간 차 없음
 //  3. 12시가 되면 보이지 않을 때 걷힘
 // 실행: node tests/drink-checkpoints.mjs
@@ -34,6 +34,11 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
   assert.equal(on(23, KST(2026, 12, 17, 23), { weekday: 4 }), false, '요일 고정 점검은 꺼짐');
   assert.equal(on(23, KST(2026, 12, 17, 23), { weekday: 4, chk: true }), true, '__game.chk면 켬');
   assert.equal(on(12, KST(2026, 12, 18, 12), { weekday: 5, chk: true }), false, '낮엔 없음');
+  assert.equal(on(7, KST(2026, 12, 17, 7), g0), true, '수요일 밤 다음날(목) 아침 출근길');
+  assert.equal(on(7, KST(2026, 12, 19, 7), g0), true, '금요일 밤 다음날(토) 아침');
+  assert.equal(on(7, KST(2026, 12, 18, 7), g0), false, '금요일 아침은 아님');
+  assert.equal(on(8.5, KST(2026, 12, 17, 8), g0), false, '8시 30분까지');
+  assert.equal(on(6.4, KST(2026, 12, 17, 6), g0), false, '6시 30분부터');
   const G = { P: [], N: [], C: [], mk: (ox, oy, oz) => (x, y, z) => [ox + x, oy + y, oz + z], box() { this.P.push(0); }, quad() {}, frustum() {} };
   RWM.patrolCar(G, 0, 0, 0, 0); assert.ok(G.P.length >= 8, '순찰차 상자');
 }
