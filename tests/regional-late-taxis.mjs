@@ -117,8 +117,9 @@ async function run(hour, secs = 300) {
   return { taxis: taxis / frames, board, people: n };
 }
 const R = {};
-for (const h of [12.5, 21, 22.5, 23]) R[h] = await run(h);
-console.log(`[info] Busan station, Wednesday, 5 min each: ${Object.entries(R).map(([h, r]) => `${h} h ${r.taxis.toFixed(1)} taxis in 500 m, ${r.people} people, ${r.board} boarded`).join('; ')}`);
+// about one pickup in 5 min here (5 to 7 in 30 min before and after aae61480f): the two late hours run 20 min so the count is not luck
+for (const h of [12.5, 21, 22.5, 23]) R[h] = await run(h, h > 22 ? 1200 : 300);
+console.log(`[info] Busan station, Wednesday, 5 min at 12:30 and 21:00, 20 min at 22:30 and 23:00: ${Object.entries(R).map(([h, r]) => `${h} h ${r.taxis.toFixed(1)} taxis in 500 m, ${r.people} people, ${r.board} boarded`).join('; ')}`);
 assert.ok(R[22.5].taxis > R[21].taxis * 1.15 && R[23].taxis > R[21].taxis * 1.15, `more taxis at 22:30 and 23:00 than at 21:00 (${R[22.5].taxis.toFixed(1)}, ${R[23].taxis.toFixed(1)} against ${R[21].taxis.toFixed(1)})`);
 assert.ok(R[22.5].taxis > R[12.5].taxis * 0.85, `about as many taxis at 22:30 as at noon (${R[22.5].taxis.toFixed(1)} against ${R[12.5].taxis.toFixed(1)})`);
 assert.ok(R[22.5].board >= 2 && R[23].board >= 2, `citizens picked up at the kerb at 22:30 and 23:00 (${R[22.5].board}, ${R[23].board})`);
