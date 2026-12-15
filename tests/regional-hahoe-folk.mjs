@@ -45,7 +45,7 @@ assert.ok(tot.thatch > 2000 && tot.tile >= 4, JSON.stringify(tot));
 
 // 2. 연결
 assert.ok(/^FOLK_VILLAGE = \('kr-hanok-hahoe',\)/m.test(prep) && /for r in out: r\['folk'\] = True/.test(prep), 'prepare FOLK_VILLAGE');
-assert.ok(/top = max\(top, minga\(b, r\) if b\.get\('folk'\) else building\(b, r, len\(rects\)\)\)/.test(gen) && /^def minga\(b, r\):/m.test(gen) && /^def thatch_roof\(/m.test(gen), 'gen minga');
+assert.ok(/top = max\(top, minga\(b, r\) if b\.get\('folk'\) else building\(b, r, len\(rects\)(?:, royal_tomb=is_royal)?\)\)/.test(gen) && /^def minga\(b, r\):/m.test(gen) && /^def thatch_roof\(/m.test(gen), 'gen minga');
 assert.ok(/^ONLY = tuple\(/m.test(meta), 'apply_palace_meta prefix mode');
 
 // 3. 지형 덮개
