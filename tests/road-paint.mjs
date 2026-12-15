@@ -34,7 +34,7 @@ for(const pair of [
 assert.throws(()=>createLaneMatcher(manifest,{sig:'other'}));
 const shader=json('data/streamer-shaders.json').road.flat().join('\n');
 assert.ok(shader.includes('rdCount(rdDet,') && !shader.includes('texture2D(uLn'));
-assert.ok(shader.includes('nr-1.:-nr,3.') && shader.includes('abs(ac-vRdGuide.x)'));
+assert.ok(shader.includes('nr-1.:-nr,3.') && shader.includes('dCStud=abs(absA-.145)') && shader.includes('dCStud=absA;') && !shader.includes('vRdGuide'));
 
 let msg;
 globalThis.self={postMessage:m=>msg=m};
@@ -116,33 +116,35 @@ const mid=row(gangnam,4346,7569.2,1649);
 for(let i=mid.i-12;i<=mid.i+12;i++) assert.equal(gangnam.detail[i],1649);
 assert.equal(Math.floor((2*10.3-1)/3.2+.35),6);
 
-// At SNU station the two opposing surveys end 41 cm apart. A flatter
-// terrain lets both fit the tile budget. Check both edges of the join,
-// including the first masked row. Following just one makes a 40 cm fork.
-const full=await build(-5,18);
-for(const [x,z] of [[-2373.9,9339.05],[-2371,9339.42],[-2368.1,9339.8],[-2365.2,9340.16]]) {
-  const {b,count}=row(full,x,z,1760), code=(b>>5)&127;
-  const mid=(b>>12)/1000, gap=code>100 ? .29+(code-100)*.01 : .29*(1-code*.01);
-  assert.equal(count,3);
-  assert.equal(!!(b&2),x> -2366);
-  assert.ok(Math.abs(mid-gap/2+1.27)<.03 && Math.abs(mid+gap/2+.86)<.03);
+// At SNU station the surveyed yellow pair lies 0.86 and 1.27 m to the
+// same side of the model centre. The visible pair must straddle U=0
+// whether both, one or neither survey fit the worker budget.
+for(const selectLanes of [undefined,([x,z])=>x===-2348.5 && z===9341.1,()=>false]) {
+  const snu=await build(-5,18,{selectLanes});
+  let measured=0;
+  for(let k=0;k<=15;k++) {
+    const {i,count,b,j}=row(snu,-2382.6+2.9*k,9337.94+.37*k,1760);
+    assert.equal(count,3);
+    assert.ok(j>13.5 && !(b&192),'uninterrupted centre through the straight');
+    if(b&2)measured++;
+    for(let t=i-2;t<=i+2;t++)
+      assert.equal(snu.col[3*t+2]&28,0,'both sides keep their two equally spaced dividers');
+    for(const col of [1,2]) {
+      assert.ok(Math.abs(snu.uv[2*(i-col)]+snu.uv[2*(i+col)])<1e-6);
+      for(const axis of [0,2]) {
+        const midpoint=(snu.pos[(i-col)*3+axis]+snu.pos[(i+col)*3+axis])/2;
+        assert.ok(Math.abs(midpoint-snu.pos[i*3+axis])<.001,'lane pair is on the road axis');
+      }
+    }
+  }
+  if(!selectLanes)assert.ok(measured>5,'real measured styles reach the shader');
+  for(let i=0;i<snu.detail.length;i++) {
+    if(snu.detail[i]!==3 && snu.detail[i]!==4)continue;
+    const x=snu.pos[3*i],z=snu.pos[3*i+2];
+    if(x> -2383 && x< -2339 && Math.abs(z-9337.94-(x+2382.6)*.1276)<9) {
+      assert.ok(snu.col[3*i+2]>.1,'no separate yellow stripe over the original survey');
+      assert.notEqual(snu.detail[i],4,'no displaced white dashes between the shader lanes');
+    }
+  }
 }
-// Reproduce a partially covered tile independently of terrain compression.
-// These are the two measured segments that fit the older vertex budget.
-const snu=await build(-5,18,{selectLanes:([x,z])=>
-  (x===-2348.5 && z===9341.1) || (x===-2396.4 && z===9335.3)});
-for(const [x,z] of [[-2373.9,9339.05],[-2371,9339.42]]) {
-  const {count,b,j}=row(snu,x,z,1760), guide=Math.floor(b/32);
-  assert.equal(count,3);
-  assert.ok(j>13.5 && !(b&2));
-  assert.ok(Math.abs(Math.floor(guide/128)/1000+1.27)<.02);
-  assert.equal(guide&127,100);
-}
-// A varying interpolates between BOTH vertex rows. The hidden side must
-// retain the same offset, or the visible side sprouts a diagonal yellow fork.
-for(const [x,z,step] of [[-2368.1,9339.8,5],[-2350.7,9342,-5]]) {
-  const {i,b}=row(snu,x,z,1760), hidden=snu.col[3*(i+step)+2];
-  assert.ok(!(b&2) && (hidden&2));
-  assert.ok(Math.abs((b>>12)-(hidden>>12))<30);
-}
-console.log('[PASS] Seoul, Daegu and Busan lane counts, dash phase, joins and survey ends');
+console.log('[PASS] Seoul, Daegu and Busan counts, dash phase, joins and centred survey paint');

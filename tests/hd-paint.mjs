@@ -89,6 +89,14 @@ checkDividers(14,[[96.75,100,96.75,140,503,212]],[
 checkDividers(22,[[103.5,100,103.5,140,503,212]],[
   [103.5,120,4,true], [107,120,8,false], [96.5,120,16,false]
 ]);
+// Two parallel survey dashes can both round to slot 1. Neither may
+// obscure the aligned road dividers or introduce a fourth travel lane.
+const shifted=build(0,null,2,22), original=structuredClone(shifted);
+assert.equal(applyHdPaint(shifted,{lanes:[
+  [102.2,100,102.2,140,503,212], [105.1,100,105.1,140,503,212],
+  [95.6,100,95.6,140,503,212], [92.5,100,92.5,140,503,212]
+]}).lanes,0);
+assert.deepEqual(shifted,original);
 // A shallow taper crosses two slots. Assign the clipped portion on each
 // triangle, independent of survey direction or the whole stripe's midpoint.
 checkDividers(22,[[106.3,140,104.2,100,503,212]],[
@@ -138,49 +146,47 @@ assert.equal(accepted.lanes,3,'skip duplicate, unsupported and implausibly align
 for (let i=0; i<phased.detail.length; i++) {
   if (phased.detail[i]===4) assert.ok(Math.abs(phased.uv[i*2+1]-(phased.pos[i*3+2]-100))<.001,'dashes continue across joins');
 }
-// A reverse survey cut can overlap the same yellow stripe for its entire
-// length. Preserve a distinct parallel stripe and a change from solid to dash.
-const turn=build();
-assert.equal(applyHdPaint(turn,{lanes:[
-  [100,99,101.5,104,501,111], [101.5,104,100,109,501,111]
-]}).lanes,2);
-let joined=0;
-for(let j=0;j<turn.detail.length;j++) {
-  if(turn.detail[j]<10 || Math.abs(turn.pos[3*j]-100)>.01 || Math.abs(turn.pos[3*j+2]-104)>2)continue;
-  assert.ok(turn.col[3*j+2]&2,'no second centre line at a joint between surveyed segments');
-  joined++;
+// Reverse surveys, displaced parallel copies and bends describe the
+// style on the road axis. None should leave a second mesh in a traffic lane.
+function checkCentre(lanes,expected,flags=0) {
+  const m=build(0,null,2,14,flags);
+  const bytes=m.pos.length, tri=m.idx.length;
+  assert.equal(applyHdPaint(m,{lanes}).lanes,expected);
+  assert.equal(m.pos.length,bytes,'no floating yellow paint');
+  assert.equal(m.idx.length,tri,'no displaced centre mesh');
+  const styles=new Map();
+  for(let j=0;j<m.detail.length;j++) {
+    if(m.detail[j]<10)continue;
+    const b=m.col[3*j+2]|0,z=m.pos[3*j+2];
+    if(styles.has(z))assert.equal(styles.get(z),b,'entire cross section must have one centre');
+    styles.set(z,b);
+  }
+  return [...styles.values()].filter(v=>v&2);
 }
-assert.equal(joined,2);
-
-const centres=build(), centreStart=centres.detail.length;
-assert.equal(applyHdPaint(centres,{lanes:[
+const centres=checkCentre([
   [100,100,100,125,501,111], [100.04,125.5,99.97,100.3,501,111],
   [100.3,125,100.3,100,501,111], [100,125,100,145,501,112]
-]}).lanes,3);
-assert.ok(centres.detail.includes(3) && centres.detail.includes(4));
-for (let i=centreStart; i<centres.detail.length; i++) {
-  assert.ok(centres.col[3*i+2]<.05,'surveyed yellow paint');
-}
-// Two parallel ends meet the inferred pair at the same gap in either
-// survey order. A staggered endpoint or a divergent fork must stay separate.
-function endCode(lanes) {
-  const m=build();
-  applyHdPaint(m,{lanes});
-  let k=-1;
-  for(let i=0;i<m.detail.length;i++) {
-    if(m.detail[i]<10 || Math.abs(m.pos[3*i]-100)>.01 || m.pos[i*3+2]>=110)continue;
-    if(k<0 || m.pos[3*i+2]>m.pos[3*k+2])k=i;
-  }
-  assert.ok(k>=0);
-  return m.col[k*3+2]>>5;
-}
+],3);
+assert.ok(centres.includes(2) && centres.includes(194),'solid and dashed sections both retained');
+const turn=checkCentre([[100,99,101.5,104,501,111],[101.5,104,100,109,501,111]],2);
+assert.ok(turn.length>=4 && turn.every(b=>b===2));
 const near=[100.8,110,100.8,138,501,111], far=[101.2,135,101.2,110,501,111];
-const pairCode=endCode([near,far]);
-assert.equal(pairCode,endCode([far,near]));
-assert.equal(Math.abs(pairCode>>7),1000);
-assert.equal(pairCode&127,111);
-assert.equal(endCode([near,[101.2,135,101.2,115,501,111]])&127,100);
-assert.equal(endCode([near,[102.7,135,101.2,110,501,111]])&127,100);
+assert.deepEqual(checkCentre([near,far],2),checkCentre([far,near],2));
+assert.deepEqual(checkCentre([near],0,RFLAG_ONEWAY),[]);
+// The roundabout bit is inferred by the worker, independent of raw way flags.
+const roundabout=build();
+for(let i=0;i<roundabout.detail.length;i++)if(roundabout.detail[i]>=10)roundabout.detail[i]|=4;
+assert.equal(applyHdPaint(roundabout,{lanes:[near]}).lanes,0);
+function style(h,flip=false) {
+  const bits=checkCentre([flip?[101,135,101,110,501,h]:[101,110,101,135,501,h]],1);
+  assert.ok(bits.length>4 && bits.every(b=>b===bits[0]));
+  return bits[0];
+}
+assert.equal(style(121),34);
+assert.equal(style(122),226);
+assert.equal(style(123),style(124,true));
+assert.equal(style(124),style(123,true));
+assert.deepEqual([style(123),style(124)].sort((a,b)=>a-b),[98,162]);
 
 // The same stripe can arrive out of order, even with a reverse duplicate.
 // The shader's longitudinal UV repeats every 8 metres, in either direction.
