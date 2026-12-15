@@ -1,6 +1,6 @@
 // 야간 점멸 신호(public/traffic-ext/regional.js flashOn, flashLights; src/traffic/index.js nightFlash): 0~5시, 4차로 이하 교차로는 주도로 황색 점멸,
 //   부도로 적색 점멸(정지선에서 일시정지 뒤 진행), 보행등 꺼짐. 5시부터 정상 신호
-//  1. flashOn 시간 경계, flashLights 폭, 축, 대각선 횡단 규칙
+//  1. flashOn 시간 경계, flashLights 폭, 축, 대각선 횡단 규칙, 길 중간 횡단보도 신호(e.ms)
 //  2. 대전 둔산 2시: 점멸 교차로가 있고 넓은 교차로는 정상; 점멸 교차로는 한 축 진행 한 축 정지로 고정, 보행등 꺼짐; 부도로 차가 정지선에
 //     섰다가 지나감(적색에 갇히지 않음); 머리 등 색이 0.5초마다 켜짐과 꺼짐(2)
 //  3. 같은 곳 12시: 점멸 없음(정상 주기)
@@ -42,6 +42,12 @@ for (const [h, v] of [[0, true], [2.5, true], [4.99, true], [5, false], [23.9, f
   assert.equal(lights[2].fl, 0, '대각선 횡단 교차로는 정상');
   assert.equal(lights[3].fl, 1, '같은 등급이면 넓은 축(일방통행 6 m는 양방향 12 m로)');
   assert.equal(lights[4].fl, 0, '일방통행 8 m 짝은 양방향 16 m(15 m 넘음)');
+  // 길 중간 횡단보도 신호: 그 길 축이 진행(황색 점멸), 넓은 길은 정상
+  const mid = [[0, 0, 0, 1, 0, null, 8, 8], [50, 0, 0, 1, 0, null, 8, 8]];
+  const all = [...lights, ...mid], ed2 = [...edges, { el: -1, c: 3, w: 10, ms: [[30, 5, 1]] }, { el: -1, c: 3, w: 10, ms: [[30, 5, 1]] }, { el: -1, c: 2, w: 20, ms: [[40, 6, 0]] }];
+  assert.equal(R.flashLights(ed2, all), 3);
+  assert.equal(mid[0].fl, 2, '길 중간 신호: 길 축(1) 진행');
+  assert.equal(mid[1].fl, 0, '20 m 길 중간 신호는 정상');
 }
 console.log('[PASS] 1. 시간, 폭, 축 규칙');
 
