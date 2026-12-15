@@ -1793,6 +1793,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     out: e => (nodes[e.v]?.[3] || []).map(id => edges[id]).filter(Boolean), laneCount, laneOff: (e, l, s) => laneOffset(e, l, 1.9, s), kerbOff: (e, s) => laneRight(e, s),
     at: (e, s, o) => { _lp[0] = s; sampleEdgeAt(e, _lp, _lp); return [_lp[0] - _lp[3] * o, _lp[1] + _lp[2] * o]; },
     yAt: (e, x, z) => surfY(e, x, z), agentsOn: e => agents.filter(a => a.active && a.edge === e), unseen: (x, z) => unseen(x, z, rwX, rwZ),
+    toast: m => onToast?.(m), drive: () => st?.mode === 'drive',
   };
   const rankEdge = (x, z, yaw) => {
     const fx = Msin(yaw), fz = Mcos(yaw);

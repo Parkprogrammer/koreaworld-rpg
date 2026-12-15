@@ -43,7 +43,9 @@ globalThis.postMessage = (...a) => globalThis.self?.postMessage(...a);
   RWM.patrolCar(G, 0, 0, 0, 0); assert.ok(G.P.length >= 8, '순찰차 상자');
 }
 { const src = fs.readFileSync('public/traffic-ext/roadworks.js', 'utf8'); assert.match(src, /customProgramCacheKey = \(\) => 'roadworks-glow'/, '밤 불빛 셰이더'); assert.ok(RWM.GLOW_DAY < RWM.GLOW_DUSK && RWM.GLOW_DUSK < 1, '낮 < 노을 < 밤'); }
-console.log('[PASS] 1. 날짜, 요일, 시간, 밤 불빛');
+{ const feed = fs.readFileSync('public/phone/feed.js', 'utf8'); assert.ok(feed.includes("[3, 5].includes(new Date(now + 9 * 36e5).getUTCDay()) && (now + 9 * 36e5) % 864e5 >= 17 * 36e5 && 'drinkChk'"), '폰 소식 키: 12, 1월 수, 금 17시부터');
+  assert.ok(JSON.parse(fs.readFileSync('public/data/phone-feed.json', 'utf8')).sz.drinkChk?.length >= 2, '시민 글'); }
+console.log('[PASS] 1. 날짜, 요일, 시간, 밤 불빛, 폰 소식');
 
 const ROOT = process.cwd();
 const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')), O = manifest.origin;
@@ -114,6 +116,10 @@ assert.ok((rw.checked || 0) >= 2, '차가 경찰관 앞에서 서서 검사받�
 assert.ok(rw.through >= 2, '검사 뒤 지나감');
 assert.equal(viol.length, 0, '라바콘 안으로 들어간 차 없음');
 console.log('[PASS] 2. 금요일 밤 검문: 차가 서서 검사받고 지나감');
+// 3b) 플레이어 차가 경찰관 앞에 서면 검사 통과 알림 한 번
+{ const R = T.roadworks; assert.ok(zone.ox != null, '경찰관 자리'); st.mode = 'drive'; st.pos.set(zone.ox, 0, zone.oz); await tick(90); st.mode = 'walk';
+  assert.equal(R.stats.meOk, 1, `통과 알림 (${JSON.stringify(R.stats)})`); }
+console.log('[PASS] 2b. 플레이어 차 검사 통과 알림');
 // 4) 낮 12시: 보이지 않으면 걷힘
 globalThis.__game.hour = 12;
 st.pos.set(X + 3000, 0, Z);
