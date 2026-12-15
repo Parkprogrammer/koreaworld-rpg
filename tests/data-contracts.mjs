@@ -97,6 +97,8 @@ for (const [file, paths] of Object.entries(buildConsumers)) for (const path of p
 const consumers = {
   // 휴대폰 지하철 앱이 나이 요금표(fare.age)를 읽는다. 번들 밖 public/interact/city-interact.js(E 키 도시 상호작용)도 같은 파일을 읽지만 검사 대상 소스 밖
   'city-interact.json': ['public/phone/phone.js'],
+  // 휴대폰 택시 앱의 시계외 할증(lib/taxi-out.js)이 시군구 중심점을 읽는다
+  'gov/korea-gov.json': ['public/phone/phone.js'],
   'arch-shaders.json': ['src/arch-instancing.js'],
   'avatar-meta.json': ['public/avatar/avatar.js'],
   'building-archetypes.json': ['src/arch-instancing.js'],
@@ -184,7 +186,7 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json'].sort());
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.

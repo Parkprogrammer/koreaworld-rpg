@@ -249,10 +249,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
 
   // 택시: 호출, 배차 5초 뒤 탑승, 목적지까지 이동. 지역별 요금표와 심야할증(추정) 반영.
   let trip = null;
+  // 시계외 할증(lib/taxi-out.js, city-interact.json fare.outCity): 탄 시도 밖 몫만 20 %. 시군구 자료는 처음 택시 요금을 볼 때 받음
+  let TO = null, GU = null, guL = false;
+  const outOf = (p, fare) => {
+    if (!guL) { guL = true; import(/* @vite-ignore */ U('lib/taxi-out.js')).then(m => { TO = m; }, () => {}); fetch(new URL('data/gov/korea-gov.json', D.baseURI)).then(r => r.json()).then(j => { GU = j.units; }, () => {}); }
+    const OC = CIJ?.fare?.outCity; if (!TO || !GU || !OC) return fare;
+    const sh = TO.outShare(GU, llNow().map(Number), [O.lat - p.z / O.kz, O.lon + p.x / O.kx], OC.exempt);
+    return sh > 0 ? TO.outFare(fare, 1, sh, OC) : fare;
+  };
   const taxiInfo = p => {
     const r = curReg();
-    if (ECO && r) return ECO.calcTaxiFare({ distM: dd(p), region: r, hour: gameHour(), isNight: G.env.tod === 'night' });
-    const fare = R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100;
+    if (ECO && r) { const i = ECO.calcTaxiFare({ distM: dd(p), region: r, hour: gameHour(), isNight: G.env.tod === 'night' }); return i && Number.isFinite(i.fare) ? { ...i, fare: outOf(p, i.fare) } : i; }
+    const fare = outOf(p, R((FA.taxi + X(0, ceil((dd(p) * 1.3 - 1600) / 131)) * 100) * (G.env.tod === 'night' ? 1.2 : 1) / 100) * 100);
     return { fare, base: FA.taxi, baseM: 1600, stepM: 131, nightRate: G.env.tod === 'night' ? 1.2 : 1, platePrefix: '서울' };
   };
   const taxiFare = p => taxiInfo(p).fare;
