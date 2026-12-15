@@ -19,8 +19,11 @@ export const inCore = (S, la, lo) => { const b = S?.coreBox; return !!b && la >=
 // 서울 번호 체계: 9로 시작하는 네 자리 광역, 세 자리 간선, 네 자리 지선. 지방 모드(regional)는 전체 평균(추정)
 export function busKind(no, regional = false) { const n = String(no ?? '').trim(); return regional ? 'all' : /^9\d{3}$/.test(n) ? 'metro' : /^\d{3}$/.test(n) ? 'trunk' : /^\d{4}$/.test(n) ? 'branch' : 'all'; }
 export function busEtaMin(S, d, no, regional = false) { const v = (S?.[busKind(no, regional)] ?? S?.all ?? 18) / 3.6; return Math.max(1, Math.round(d * (S?.detour ?? 1.2) / v / 60)); }
+// 눈(S.snow [약, 중]): 눈이 오는 동안 약, 3 cm 넘게 쌓인 눈(snowCover 1) 위에 오면 중, 눈은 그쳤어도 길이 얼었거나(icy) 쌓여 있으면 약.
+//   손영태, 이상화, 임지희 2013(대한교통학회지 31(6), 경기 고속도로 기본구간): 좋은 날보다 약한 눈 13.2 %, 중간 18.6 % 느림. 도시부 값이 없어 그대로 씀(추정)
+export const snowRoadK = (k, W = globalThis.__game?.weather) => { if (!k || !W) return 1; const deep = (W.snowCover ?? 0) >= 1; return W.mode === 'snow' ? deep ? k[1] : k[0] : W.icy || deep ? k[0] : 1; };
 export function roadKmh(S, h, t = Date.now(), core = false) { if (!S) return 22; const dt = dayType(t), g = globalThis.__game?.weekday, w = Number.isInteger(g) ? g : kstDate(t).wd; let v = dt !== 'wd' ? S.rest : S.peak.find(([a, b]) => a <= h && h < b)?.[2] ?? S.wd;
-  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; if (S.rain && globalThis.__game?.weather?.mode === 'rain') v = v * S.rain[0] + S.rain[1]; if (core && S.core) v *= S.core; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
+  if (dt === 'wd' && w === 1 && h >= 7 && h < 9 && S.monAm) v *= S.monAm; if (dt === 'wd' && w === 5 && S.fri) v *= h >= 17 && h < 20 ? S.fri[1] : S.fri[0]; if (dt !== 'wd' && S.wkEnd) v *= dt === 'sat' ? S.wkEnd[0] : S.wkEnd[1]; if (S.month) v *= S.month[kstDate(t).m - 1]; const W = globalThis.__game?.weather; if (S.rain && W?.mode === 'rain') v = v * S.rain[0] + S.rain[1]; if (S.snow) v *= snowRoadK(S.snow, W); if (core && S.core) v *= S.core; if (dt === 'wd' && S.lunEve && lunarEve(t)) v *= S.lunEve; if (S.summer && summerPeak(t)) v *= S.summer; return Math.round(v * 10) / 10; }
 export function dayType(t = Date.now(), g = globalThis.__game?.weekday) {
   const w = Number.isInteger(g) ? g : kstDate(t).wd;
   if (w === 0 || (!Number.isInteger(g) && holidayOf(t))) return 'rest';
