@@ -42713,7 +42713,7 @@
       "mie": 0.0022,
       "fogColor": 1779255,
       "fogNear": 210,
-      "fogFar": 3600,
+      "fogFar": 5100,
       "hemiSky": 6649745,
       "hemiGround": 3488584,
       "hemiInt": 0.72,
