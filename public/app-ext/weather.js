@@ -373,6 +373,20 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
   let cloudO = 0, dustO = 0, nT = 0, curOrigin = origin || SEOUL_ORIGIN, modeIdx = 0, mode = WEATHER_MODES[0], elapsed = 0, wet = 0, snow = 0, snowCover = 0, wetCover = 0, frost = 0;
   const liveData = { source: 'kma-normal', tempC: normalTempC(), windSpeedMs: 3.6, windDirDeg: 285, weatherCode: 0, updatedAt: 0 };
   const root = new THREE.Group(); root.name = 'seoul-weather-system'; scene.add(root);
+  // 무지개: 비가 막 그친 뒤(땅 물기 wetCover가 아직 많고) 하늘이 개었고 해 고도가 42도 아래일 때, 해 반대쪽(태양 반대점) 둘레 40.6~42.4도에
+  //   (빨강이 바깥, 물방울 굴절의 주무지개 각). 실황이나 평년 날씨일 때만(고른 날씨는 비가 언제 그쳤는지 모름). 지평선 아래는 그리지 않음.
+  //   보이는 세기(RB_A)와 조건의 문턱은 추정. 그리기 호출은 보일 때만 1개
+  const RB_D = 1200, RB_IN = 40.6, RB_OUT = 42.4, RB_A = .32, RB_N = 96;
+  const rbGeo = new THREE.BufferGeometry(); { const P = [], T = [], I = [], r0 = RB_D * Math.tan(RB_IN * Math.PI / 180), r1 = RB_D * Math.tan(RB_OUT * Math.PI / 180);
+    for (let i = 0; i <= RB_N; i++) { const a = i / RB_N * Math.PI * 2, c = Math.cos(a), si = Math.sin(a); P.push(c * r0, si * r0, 0, c * r1, si * r1, 0); T.push(0, 1); if (i < RB_N) { const k = i * 2; I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); } }
+    rbGeo.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); rbGeo.setAttribute('rbT', new THREE.Float32BufferAttribute(T, 1)); rbGeo.setIndex(I); }
+  const rbMat = new THREE.ShaderMaterial({ uniforms: { uA: { value: 0 }, uY: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
+    vertexShader: 'attribute float rbT; varying float vT; varying float vY; void main() { vT = rbT; vec4 w = modelMatrix * vec4(position, 1.0); vY = w.y; gl_Position = projectionMatrix * viewMatrix * w; }',
+    fragmentShader: 'uniform float uA; uniform float uY; varying float vT; varying float vY; void main() { if (vY < uY) discard; float h = (1.0 - vT) * 0.8; vec3 c = clamp(vec3(abs(h * 6.0 - 3.0) - 1.0, 2.0 - abs(h * 6.0 - 2.0), 2.0 - abs(h * 6.0 - 4.0)), 0.0, 1.0); float e = smoothstep(0.0, 0.15, vT) * smoothstep(1.0, 0.85, vT); gl_FragColor = vec4(c * uA * e, 1.0); }' });
+  const rbMesh = new THREE.Mesh(rbGeo, rbMat); rbMesh.name = 'weather-rainbow'; rbMesh.frustumCulled = false; rbMesh.visible = false; rbMesh.renderOrder = 3; root.add(rbMesh);
+  let rbK = 0, sunL = null; const _rbS = new THREE.Vector3();
+  // 무지개 세기 목표(0~1): 해 고도 sinAlt, 땅 물기 wc(비 그친 뒤 .8에서 줄어듦), 구름 덮임 co, 지금 날씨 모드
+  const rainbowOn = (sinAlt, wc, co, m) => m !== 'rain' && m !== 'snow' && m !== 'haze' && wc > .5 && co < .45 && sinAlt > .035 && sinAlt < Math.sin(RB_OUT * Math.PI / 180) ? 1 : 0;
 
   const lPos = new Float32Array(N * 6), lCol = new Float32Array(N * 6), pts = new Float32Array(N * 4);
   const sPos = new Float32Array(N * 3), sSeed = new Float32Array(N);
@@ -543,6 +557,13 @@ function createWeatherSystem({ scene, origin = SEOUL_ORIGIN, streamer = null, on
         const [near, far] = fogRanges[mode];
         fog.near = Math.min(fog.near, near); fog.far = Math.min(fog.far, far);
       }
+    }
+    { /* 무지개(위 rainbowOn): 그려진 해(장면의 방향광) 반대쪽 */
+      if (!sunL) scene.traverse(o => { if (!sunL && o.isDirectionalLight) sunL = o; });
+      if (sunL) _rbS.copy(sunL.position).sub(sunL.target.position).normalize();
+      const want = sunL && focusPos && (liveOn || climOn) ? rainbowOn(_rbS.y, wetCover, cloudO, mode) * RB_A : 0;
+      rbK += (want - rbK) * Math.min(1, dt * .4); rbMesh.visible = rbK > .01;
+      if (rbMesh.visible) { rbMesh.position.set(cx - _rbS.x * RB_D, cy - _rbS.y * RB_D, cz - _rbS.z * RB_D); rbMesh.lookAt(cx, cy, cz); rbMat.uniforms.uA.value = rbK; rbMat.uniforms.uY.value = cy - 2; }
     }
     if (mode === 'rain' || mode === 'wind') {
       const rain = mode === 'rain', span = rain ? 85 : 190;
