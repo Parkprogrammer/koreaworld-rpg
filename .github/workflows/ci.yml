@@ -17,7 +17,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    # 브라우저 게이트가 멈추면 기본 6시간 동안 main CI가 막힌다. swiftshader에서 비행 계측이 길어져(고도 210 m 장면 약 460만 삼각형) 정상 실행이 45~70분.
+    # Node 시험(870여 개)만 한 시간 넘게 걸려, 브라우저 게이트는 아래 browser 작업에서 동시에 돈다. 멈추면 기본 6시간 동안 CI가 막힌다.
     timeout-minutes: 110
     env:
       NODE_OPTIONS: --max-old-space-size=2048
@@ -45,7 +45,7 @@ jobs:
         run: node scripts/audit-conflicts.mjs
       - name: Build production bundle & verify gzip budgets
         run: npm run perf:quick
-      - name: Setup Playwright for boot smoke and browser performance gate
+      - name: Setup Playwright for boot smoke
         run: |
           python3 -m venv /tmp/pw-venv
           /tmp/pw-venv/bin/pip install --no-cache-dir playwright
@@ -65,6 +65,32 @@ jobs:
             printf 'Running %s\n' "$test"
             node "$test"
           done
+
+  browser:
+    runs-on: ubuntu-latest
+    # swiftshader에서 비행 계측이 길어(고도 210 m 장면 약 460만 삼각형) 게이트 정상 실행이 45~70분.
+    timeout-minutes: 95
+    env:
+      NODE_OPTIONS: --max-old-space-size=2048
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Build production bundle
+        run: npm run build
+      - name: Setup Playwright for browser performance gate
+        run: |
+          python3 -m venv /tmp/pw-venv
+          /tmp/pw-venv/bin/pip install --no-cache-dir playwright
+          if [ ! -x /usr/bin/google-chrome ]; then
+            /tmp/pw-venv/bin/playwright install chromium
+          fi
+          echo "/tmp/pw-venv/bin" >> "$GITHUB_PATH"
       - name: Run browser performance & Zero-Hitch gate
         timeout-minutes: 85
         run: npm run perf
