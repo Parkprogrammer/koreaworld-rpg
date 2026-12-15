@@ -17,3 +17,14 @@ export const snowCode = c => (c >= 71 && c <= 77) || c === 85 || c === 86;
 // 맑은 날 낮 최고 자외선 지수(추정): 그날 남중 고도의 태양 천정각 코사인 mu로 UVI = 12.5 x mu^2.42 (Madronich 2007 맑은 하늘 어림, 오존 평균).
 // 적위는 23.44 x sin(2pi(날-81)/365) 어림. 서울 6월 약 11, 12월 약 2. 구름 낀 날은 더 낮다
 export const uvClear = (lat = 37.57, t = Date.now()) => { const k = new Date(t + 9 * 36e5), doy = (Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate()) - Date.UTC(k.getUTCFullYear(), 0, 1)) / 864e5 + 1, dec = 23.44 * Math.sin(2 * Math.PI * (doy - 81) / 365), mu = Math.cos(Math.abs(lat - dec) * Math.PI / 180); return Math.round(12.5 * Math.max(0, mu) ** 2.42 * 10) / 10; };
+// 꽃가루 농도 위험 단계(0 낮음, 1 보통, 2 높음, 3 매우 높음) 또는 철이 아니면 null. 기상청 꽃가루농도위험지수: 3~6월 참나무, 소나무(나무), 8~10월
+//   잡초류, 기온 20~30도에 바람 2 m/s 안팎일 때 가장 높음(weather.go.kr 생활기상지수 안내). 달 무게(POLLEN_MONTH, 봄은 4~5월, 가을은 9월이
+//   절정), 기온과 바람 무게를 곱한 점수를 단계로 나눈 것은 추정이고, 비나 눈이 오면 씻겨 낮음(추정).
+export const POLLEN_MONTH = { 3: .35, 4: .85, 5: 1, 6: .5, 8: .45, 9: 1, 10: .55 }, POLLEN_CUT = [.2, .45, .7];
+export function pollenLevel(m, tempC, windMs, wet = false) {
+  const mw = POLLEN_MONTH[m]; if (!mw) return null;
+  if (wet) return { g: 0, tree: m <= 6 };
+  const tw = !Number.isFinite(tempC) ? .6 : tempC >= 20 && tempC <= 30 ? 1 : tempC >= 12 && tempC <= 34 ? .6 : .25;
+  const ww = !Number.isFinite(windMs) ? .8 : windMs >= 1 && windMs <= 4 ? 1 : windMs < 1 ? .7 : .6;
+  const v = mw * tw * ww; return { g: POLLEN_CUT.filter(c => v >= c).length, tree: m <= 6 };
+}
