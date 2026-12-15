@@ -140,10 +140,20 @@ export const HS_R = 7000, HS_V = 83;
 // 눈, 강풍 서행: 코레일은 폭설과 강풍 구간 고속선 KTX를 시속 170~230 km로 줄인다(2023-01 한파 폭설 보도). 눈이 오면 230(HS_SNOW), 눈이 오면서
 //   쌓였거나(snowCover 1, 약 3 cm 넘게) 강풍(실황 또는 평년 풍속 14 m/s, 배와 같은 기준)이면 170(HS_HARD). 기준은 추정(공개 기준 없음).
 export const HS_SNOW = 230 / 3.6, HS_HARD = 170 / 3.6;
-export function hsWx(W = globalThis.__game?.weather) {
+// 폭염 레일 온도: 코레일 고속열차 운전취급세칙 레일 55~60도 230 km/h, 60~64도 70 km/h, 64도 넘으면 고속열차 운행 중지(서울신문 2018-07-23).
+//   레일 온도 = 기온 + 해 받은 몫 x RAIL_SUN(추정: 국내 연구의 평균 최고 레일 온도 55.4도(세계일보 2026-11-30)와 연 최고기온 35도 안팎의 차).
+//   해 몫은 14시에 1, 10시와 18시에 0인 삼각형, 구름(cloudO 0..0.75)만큼 줄고 비, 눈, 안개면 0. 기온은 실황이나 평년 날씨의 게임 시각 값.
+export const RAIL_SUN = 20, RAIL_HEAT = [[64, 0], [60, 70 / 3.6], [55, 230 / 3.6]];
+export function railC(W, h) {
+  const T = W?.liveData?.tempC; if (!W || !(W.liveOn || W.climOn) || !Number.isFinite(T)) return null;
+  const sun = Number.isFinite(h) && /^(clear|wind)$/.test(W.mode) ? Math.max(0, 1 - Math.abs(h - 14) / 4) * (1 - (W.cloudO || 0)) : 0;
+  return T + RAIL_SUN * sun;
+}
+export function hsWx(W = globalThis.__game?.weather, h = globalThis.__game?.clockH?.() ?? globalThis.__game?.hour) {
   if (!W) return HS_V;
   const wind = (W.liveOn || W.climOn) && W.liveData?.windSpeedMs >= 14 || W.mode === 'wind', snow = W.mode === 'snow';
-  return snow && ((W.snowCover ?? 0) >= 1 || wind) || wind ? HS_HARD : snow ? HS_SNOW : HS_V;
+  const v = snow && ((W.snowCover ?? 0) >= 1 || wind) || wind ? HS_HARD : snow ? HS_SNOW : HS_V, rc = railC(W, +h % 24), hot = rc == null ? null : RAIL_HEAT.find(([c]) => rc >= c);
+  return hot ? Math.min(v, hot[1]) : v;
 }
 export function minRadius(pts, D, L, W = 400, st = 200) {
   const at = s => { let i = 1; while (i < pts.length - 1 && D[i] < s) i++; const f = (s - D[i - 1]) / ((D[i] - D[i - 1]) || 1); return [pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f]; };
@@ -273,7 +283,8 @@ export function createTrains({ THREE, scene }) {
     // 설 곳: 열차 가운데(앞에서 lt/2)가 승강장 가운데, 꼬리,머리가 run 안. 머리 거리 U 순
     const lt = off - GAP, plan = kind === 'freight' ? [] : (r.stops || []).filter(q => kind === 'mugunghwa' || kind === 'emu' || q.k >= 1)
       .map(q => ({ q, U: (dir > 0 ? q.s : r.L - q.s) + lt / 2 })).filter(o => o.U - lt > 10 && o.U < r.L - 10).sort((a, b) => a.U - b.U);
-    const vm = r.hs ? hsWx() : sp.v, v0 = plan.length ? min(vm, brakeV(plan[0].U, .1)) : vm;
+    const vm = r.hs ? hsWx() : sp.v; if (vm <= 0) return null; /* 레일 64도 넘으면 고속선 운행 중지(빈 출발 자리) */
+    const v0 = plan.length ? min(vm, brakeV(plan[0].U, .1)) : vm;
     const tn = { r, dir, u: 0, v: v0, vmax: vm, kind, cars, len: off, plan, pi: 0, dwell: 0, acc: sp.a || ACCEL }; tn.v = min(v0, curveV(tn)); trains.push(tn);
     stats.spawned[kind]++; return true;
   };
