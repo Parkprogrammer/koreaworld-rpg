@@ -87,6 +87,16 @@ On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, 
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
 
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 Review the omitted right-side plaque on [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md). Compare the [KHS S03 detail](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=AL&locationNo=1&uniqueNo=S03) and [inventory](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) with a dated right oblique to verify bay and mounting height before modeling. Keep within 1,290,480 bytes, 24,632 triangles and one draw.
@@ -108,6 +118,16 @@ The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left
 On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, Z = +/-2.10 m in glTF, found the revised front underside at 3.20 m or the original inclined surface within 1 mm as applicable. The reverse retained its slope. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) matches the relative opening widths and higher middle crown in the [August 2015 view](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Neither series shows enough of the middle and broad dragon roots to revise their estimated 0.47 m drop. Six concealed support tops were omitted. The export uses 1,157,212 bytes, 16,160 triangles, one draw and no images.
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
+
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
 
 ### Next revision / 다음 수정
 
@@ -131,6 +151,16 @@ On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, 
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
 
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the outer stair posts and their stone bases in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) against the [2024 survey plan, page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the relocated footing outlines in a recent oblique before changing their shape. Retain the 1,289,676 byte, 24,498 triangle and single draw ceilings.
@@ -153,6 +183,16 @@ On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, 
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
 
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single projecting bracket on the stair wing with the paired main corner arms in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed page 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Check the projection relative to the post width before revising the profile. Keep within 1,286,472 bytes, 24,440 triangles and one draw.
@@ -174,6 +214,16 @@ At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single 
 On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, Z = +/-2.10 m in glTF, found the revised front underside at 3.20 m or the original inclined surface within 1 mm as applicable. The reverse retained its slope. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) matches the relative opening widths and higher middle crown in the [August 2015 view](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Neither series shows enough of the middle and broad dragon roots to revise their estimated 0.47 m drop. Six concealed support tops were omitted. The export uses 1,157,212 bytes, 16,160 triangles, one draw and no images.
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
+
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
 
 ### Next revision / 다음 수정
 
@@ -205,6 +255,16 @@ On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, 
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
 
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the visible stair stringer ends against the top stone course and first landing in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [24 April 2024 inspection, p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Keep the obscured side provisional. Preserve 1,276,948 bytes, 24,237 triangles and one draw as limits.
@@ -226,6 +286,16 @@ In [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137), follow the ri
 On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, Z = +/-2.10 m in glTF, found the revised front underside at 3.20 m or the original inclined surface within 1 mm as applicable. The reverse retained its slope. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) matches the relative opening widths and higher middle crown in the [August 2015 view](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Neither series shows enough of the middle and broad dragon roots to revise their estimated 0.47 m drop. Six concealed support tops were omitted. The export uses 1,157,212 bytes, 16,160 triangles, one draw and no images.
 
 2012년 10월 사진 03과 04에서 좁은 홍예 정상의 밝은 돌에 세로 얼룩이 보이고 밑면이 옆 홍예석보다 살짝 낮아 보인다. 이 돌은 안쪽 용두석과 별개다. 정면 밑면을 높이 3.20 m로 평평하게 맞췄다. 높이 차 0.03 m와 얼룩 모양은 추정이다. 같은 구도로 전후를 렌더하고 각 모형에서 앞뒤 여섯 곳의 높이를 1 mm 이내로 확인했다. 뒷면 경사는 유지했다. 2015년 8월 정면 사진에서 세 경간의 차이와 가운데 홍예 높이를 대조했다. 가운데와 넓은 홍예의 용두석 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다. 가려진 받침 윗면 여섯 개를 덜어냈다.
+
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
 
 ### Next revision / 다음 수정
 
@@ -279,8 +349,18 @@ The [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and 
 
 2012년 10월 사진 01에서는 가운데와 오른쪽 용두의 뿌리가 가려져 있다. 조각과 추정 돌출 길이 0.47 m는 유지했다. 2015년 8월 사진과 정면 렌더에서 좁은 왼쪽 홍예, 높은 가운데 홍예와 넓은 오른쪽 홍예를 대조했다. 전후 파일을 각각 다시 불러와 광선 72개로 기존 줄눈과 새 줄눈, 양옆 25 mm 지점을 확인했다. 중심점과 방위, 높이를 확인할 때까지 배치하지 않는다.
 
+### Masonry down the vault / 홍예 안쪽의 돌 배열
+
+[Before](boseong-beolgyo-honggyo-haunch-before.jpg) and [after](boseong-beolgyo-honggyo-haunch.jpg) look up from inside the middle arch in a 4.6 m orthographic frame. Below the dragon in the [underside photograph dated 20 February 2006](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), the next three courses past the long root neighbor show a shorter center stone between two wider ones. The previous model split all three near the centerline. Joint spacings of 1.16, 0.76 and 1.32 m moving away from the crown are visual estimates. The photograph does not identify the span or direction. Repeating the pattern on both halves of each vault is inferred.
+
+On each GLB import, 162 upward rays checked three former seams, two new seams and solid stone 25 mm either side of each new seam across 18 courses. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher middle and broad right arch seen in [August 2015](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). [October 2012 view 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants without a scale for their projection. All three retain the estimated 0.47 m drop. The revised unplaced GLB uses 1,118,044 bytes, 15,608 triangles, one draw and no images.
+
+2006년 2월 20일로 기록된 사진에서 용두석 옆 긴 돌을 지나면 가운데 돌이 넓고 좁고 다시 넓어지는 세 단이 보인다. 가운데 홍예 안에서 폭 4.6 m의 같은 구도로 비교했다. 세 단의 중앙을 가르던 줄눈을 없앴다. 정상에서 멀어지는 순서로 줄눈 간격은 1.16, 0.76, 1.32 m로 추정했다. 사진 속 홍예와 촬영 방향을 특정할 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,249,356 bytes, 23,709 triangles and one draw.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,242,996 bytes, 23,601 triangles and one draw.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,249,356바이트, 삼각형 23,709개, 드로 콜 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회 이내로 제한한다.
