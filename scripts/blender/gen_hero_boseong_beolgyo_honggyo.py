@@ -1,0 +1,431 @@
+"""Beolgyo Honggyo, historic section. Run with Blender -b -P ... -- --review."""
+import math
+import sys
+from pathlib import Path
+
+import bmesh
+import bpy
+from mathutils import Vector
+
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from gen_hero_goseong_geonbongsa_neungpagyo import (
+    AUDIT, ROOT, clip, colors, faces, prism, randomizer, strip, vertices,
+)
+
+ASSET = "boseong-beolgyo-honggyo"
+GLB = ROOT / "public/models/heroes" / f"{ASSET}.glb"
+# Center, horizontal radius, exposed rise, left and right masonry limits.
+BAYS = [(-8.15, 3.10, 3.23, -13.8, -4.35),
+        (0, 3.63, 3.58, -4.35, 4.27),
+        (8.52, 3.55, 3.36, 4.27, 13.8)]
+STONE = (.34, .322, .29)
+OCHRE = (.305, .215, .145)
+JOINT = (.10, .087, .07)
+
+
+def deck(x):
+    return 4.38 - .0036 * x*x
+
+
+def dragon(x, crown):
+    # Faceted relief, facing the bed. All carving dimensions are estimates.
+    def relief(outline, y, depth, color):
+        prism([(x + u, crown - v) for u, v in outline], y-depth, y+depth, color)
+
+    relief([(-.16,-.09),(.16,-.09),(.17,.23),(.11,.47),(-.11,.47),(-.17,.23)],
+           0, .205, (.18,.142,.11))
+    for side in (-1,1):
+        def pair(points, y, depth, color):
+            relief([(side*u,v) for u,v in points], y, depth, color)
+        pair([(.09,.18),(.26,.05),(.23,.24),(.14,.33)], 0,.12,OCHRE)
+        for face in (-1,1):
+            pair([(.01,.18),(.19,.11),(.17,.21),(.06,.26)],face*.206,.035,OCHRE)
+            pair([(.06,.26),(.1,.24),(.14,.27),(.11,.31),(.07,.30)],
+                 face*.21,.022,JOINT)
+    relief([(-.13,.33),(.13,.33),(.15,.405),(.09,.46),(-.09,.46),(-.15,.405)],
+           0,.255,(.25,.185,.13))
+    for side in (-1,1):
+        u = .064*side
+        relief([(u-.032,.39),(u,.37),(u+.032,.39),(u,.42)],0,.26,JOINT)
+
+
+def ring_point(center, radius, rise, t, d):
+    x = center + (radius + d) * math.cos(t)
+    z = (rise + d) * math.sin(t)
+    # October 2012, photos 01 and 03. Dress the outer ends of the crown
+    # stones to the curb soffit, easing back to radial blocks at the shoulders.
+    if d >= .407:
+        steps = abs(t - math.pi / 2) * 27 / math.pi
+        blend = min(1, max(0, (3.5 - steps) / 2))
+        z += blend * (deck(x) - .29 + d - .407 - z)
+    return x, z
+
+
+def bay(center, radius, rise, left, right):
+    def arc(t, d):
+        return ring_point(center, radius, rise, t, d)
+
+    angles = [math.pi*i/54 for i in range(55)]
+    prism([arc(t,.02) for t in angles] + [arc(t,.41) for t in reversed(angles)],
+          -1.97,1.97,JOINT)
+    for i in range(27):
+        ts = [angles[2*i]+.002, angles[2*i+1], angles[2*i+2]-.002]
+        wedge = [arc(t,0) for t in ts] + [arc(t,.425) for t in reversed(ts)]
+        # Photo 03 shows broken vertical joints and darker lower courses.
+        # Vary block lengths across the barrel, retaining a continuous backing.
+        shift = .18 * math.sin(i * 2.4)
+        # Photo 03, right springing. Long lower beds give way to short
+        # staggered blocks. Hidden joints and the other feet are estimates.
+        row = min(i, 26 - i)
+        if row == 0:
+            seams = (-2, 2)
+        elif row == 1:
+            seams = (-2, -.8 * shift, 2)
+        else:
+            seams = (-2, -1 + shift, -.8 * shift, 1 + .6 * shift, 2)
+        height = arc(ts[1], .21)[1]
+        shade = min(1, .32 + .40 * height)
+        tint = tuple(c * shade for c in OCHRE)
+        for start, end in zip(seams, seams[1:]):
+            prism(wedge, start + .006, end - .006, tint, .26)
+        # Preserve the seeded colors of all unaffected stones.
+        for _ in range(5 - len(seams)):
+            randomizer.random()
+    dragon(center,rise)
+
+    for side, end in [(-1,left),(1,right)]:
+        curve = [arc(t,.407) for t in angles[:28]]
+        profile = [(end,0)] + [(center+side*(x-center),z) for x,z in curve]
+        profile += [(center,deck(center)-.12),(end,deck(end)-.12)]
+        prism(profile,-1.96,1.96,JOINT)
+
+
+# October 2012 photos 03 and 04. Estimated outer joint of the long
+# stone above the narrow arch shoulder on the approach face only.
+SHOULDER = -11.13
+
+
+def facing():
+    # Build each pier continuously between adjacent arch rings. The former
+    # two half-courses split stones at the bay boundary without a mortar joint.
+    def edge(index, sign):
+        if index < 0 or index == len(BAYS):
+            x = -13.8 if index < 0 else 13.8
+            return [(x, 0), (x, deck(x) - .12)]
+        x, radius, rise, *_ = BAYS[index]
+        angles = [math.pi * j / 54 for j in range(28)]
+        return [ring_point(x, radius, rise, t if sign > 0 else math.pi - t, .407)
+                for t in angles] + [(x, deck(x) - .12)]
+
+    for i in range(len(BAYS) + 1):
+        left, right = edge(i - 1, 1), edge(i, -1)
+        profile = left + right[::-1]
+        middle = (left[0][0] + right[0][0]) / 2
+        if i == 0:
+            # Follow the ring up to where it disappears behind the curb.
+            cap = clip(clip(profile, 1, 3.357, 1), 0, SHOULDER + .009, 1)
+            cap = clip(cap, 0, -8.98, -1)
+            state = randomizer.getstate()
+            prism(cap, -1.99, -1.95, OCHRE)
+            randomizer.setstate(state)
+        for row in range(13):
+            low = .335 * row
+            course = clip(clip(profile, 1, low + .007, 1), 1, low + .328, -1)
+            if not course:
+                continue
+            # Full stones in the narrow foot, then staggered headers above.
+            pitch = 1.13 + .09 * math.cos(2.5 * row + i)
+            offset = .5 if row < 3 or row % 2 else .04 * math.sin(row + i)
+            for j in range(-6, 6):
+                a = middle + (j + offset) * pitch
+                block = clip(clip(course, 0, a + .009, 1), 0, a + pitch - .009, -1)
+                if len(block) >= 3:
+                    tint = tuple(c * min(1, .47 + .105 * row) for c in STONE)
+                    for y in (-1.99, 1.95):
+                        face = block
+                        if i == 0 and row >= 10 and y < 0:
+                            face = clip(block, 0, SHOULDER - .009, -1)
+                            if len(face) < 3:
+                                randomizer.random()  # retain other stones' colors
+                                continue
+                        prism(face, y, y + .04, tint, .16)
+
+
+# Photo 02 shows independent cross joints on either side of the narrow strip.
+# Estimated offsets drift along the run. All three courses end at the abutments.
+# October 2012 and July 2023 approaches show long center stones.
+# Four side pitches per center stone is an estimate.
+CENTER_PITCHES = 4
+PAVING = ((-1.94, -.19, -.16), (-.18, .18, 0), (.19, 1.94, .12))
+
+
+def joint(i, offset):
+    shift = offset * (1 + .35 * math.sin(.73*i)) if 0 < i < 48 else 0
+    return -13.8 + .575*i + shift
+
+
+# The three crown blocks anchor the spacing. End blocks support the returns.
+SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
+CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
+
+
+def roadway():
+    def slab(a,b,low,high):
+        return strip(a,b,lambda x: deck(x)+low,lambda x: deck(x)+high)
+
+    # The concealed bed follows the curb segments, independent of slab seams.
+    for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+        prism(slab(a, b, -.26, -.035), -2.17, 2.17, STONE)
+    for i in range(48):
+        for y0, y1, offset in PAVING:
+            step = CENTER_PITCHES if offset == 0 else 1
+            if i % step:
+                randomizer.random()  # preserve the side slabs and curb colors
+                continue
+            a, b = joint(i, offset), joint(i+step, offset)
+            prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
+    for side in (-1,1):
+        for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+            prism(slab(a+.006,b-.006,-.29,.055),
+                  *sorted((side*1.93,side*2.25)),STONE,.15)
+        for index, x in enumerate(SUPPORTS):
+            bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
+            # October 2012, views 03 and 04. On the photographed side,
+            # the outer block shows less face below the curb than its mate.
+            tint = STONE
+            if side == -1:
+                if index == 2:
+                    bottom = -.29 - .22
+                elif index == 4:
+                    bottom = -.29 - .33
+                elif 9 <= index <= 12:
+                    # August 2015 photo 3, center to broad crown. Estimate
+                    # each exposed face against the local curb above it.
+                    bottom = -.29 - (.22, .21, .18, .16)[index - 9]
+                elif index == 3:
+                    # Pale, warm crown face between the ochre wedges.
+                    tint = (.40, .315, .235)
+            prism(slab(x-.165,x+.165,bottom,-.26),
+                  *sorted((side*1.88,side*2.22)),tint,.20)
+
+
+def weathered_stone(point, color):
+    """Estimated mineral staining, October 2012 views 01 and 03."""
+    x, y, z = point
+    if z >= 2.65:
+        return color
+    # A broken, cool band crosses the ring and facing at the exposed feet.
+    edge = .68 + .10 * math.sin(3*x + y) + .06 * math.sin(5*y - x)
+    wet = min(1, max(0, (edge - z) / .52))
+    # Retain the stone-to-stone variation even at the lowest course.
+    rgb = [c + wet * (.63 * target - .74 * c) for c, target in
+           zip(color, (.061, .059, .042))]
+    # Restrict the deeper runoff to the photographed side of the narrow vault.
+    if -6.8 < x < -4.9 and abs(y) < 1.97:
+        stripe = math.exp(-((y + .11 + .12*z) / .39)**2)
+        stripe += .72 * math.exp(-((y - 1.04 + .06*z) / .30)**2)
+        fade = max(0, min(1, (2.65 - z) / .9, (z - .3) / .65))
+        rgb = [c * (1 - .78 * stripe * fade) for c in rgb]
+    return (*rgb, 1.0)
+
+
+def export():
+    for params in BAYS:
+        bay(*params)
+    facing()
+    roadway()
+    mesh = bpy.data.meshes.new(ASSET)
+    mesh.from_pydata(vertices, [], faces)
+    tint = mesh.color_attributes.new(name="StoneColor", type="FLOAT_COLOR", domain="CORNER")
+    for polygon, color in zip(mesh.polygons, colors):
+        for loop in polygon.loop_indices:
+            tint.data[loop].color = weathered_stone(vertices[mesh.loops[loop].vertex_index], color)
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    bm.to_mesh(mesh)
+    bm.free()
+    material = bpy.data.materials.new("Weathered granite")
+    material.use_nodes = True
+    shader = material.node_tree.nodes.get("Principled BSDF")
+    shader.inputs["Roughness"].default_value = .92
+    color = material.node_tree.nodes.new("ShaderNodeVertexColor")
+    color.layer_name = "StoneColor"
+    material.node_tree.links.new(color.outputs["Color"], shader.inputs["Base Color"])
+    mesh.materials.append(material)
+    obj = bpy.data.objects.new(ASSET, mesh)
+    bpy.context.collection.objects.link(obj)
+    obj.select_set(True)
+    bpy.context.view_layer.objects.active = obj
+    bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", export_yup=True,
+                             use_selection=True)
+
+
+def review(baseline=False):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(GLB))
+    scene = bpy.context.scene
+    mesh, = [obj for obj in scene.objects if obj.type == "MESH"]
+    points = [mesh.matrix_world @ v.co for v in mesh.data.vertices]
+    for axis, size in enumerate((27.6,4.5,4.435)):
+        values = [p[axis] for p in points]
+        assert abs(max(values)-min(values)-size) < .002
+        assert abs(min(values) + (size/2 if axis != 2 else 0)) < .002
+    depsgraph = bpy.context.evaluated_depsgraph_get()
+
+    def ray(origin, direction):
+        hit, loc, *_ = scene.ray_cast(depsgraph,origin,direction)
+        return loc if hit else None
+
+    for x,r,h,left,right in BAYS:
+        for side in (-1,1):
+            assert ray((x+side*(r-.04),-4,.22),(0,1,0)) is None
+            assert ray((x+side*(r+.04),-4,.22),(0,1,0)) is not None
+            assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
+        assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
+    print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    # Probe either side of the visible bottom and both lateral edges.
+    for x, drop in ((-9.78, .22), (-6.52, .33), (1.704, .22),
+                    (3.408, .21), (5.112, .18), (6.816, .16)):
+        for side in (-1, 1):
+            exposed = .30 if (baseline and x > 0) or side == 1 else drop
+            for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
+                                     (-.15, .1, True), (.15, .1, True),
+                                     (-.18, .1, False), (.18, .1, False)):
+                hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
+                assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
+    print("Verified 72 support edge samples across both faces")
+    if not baseline:
+        # Sample the new outer joint, former vertical seam and former bed.
+        for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
+                            (SHOULDER+.03, 3.5, 1.99), (-10.317, 3.5, 1.99),
+                            (-10.2, 3.685, 1.99), (-10.2, 3.35, 1.96)):
+            hit = ray((x, -3, z), (0, 1, 0))
+            assert abs(hit.y + depth) < .002, (x, z, hit)
+        print("Verified shoulder stone, end joint and lower bed")
+        for center, radius, rise, *_ in BAYS:
+            for sign in (-1, 1):
+                for row in range(3):
+                    angle = (row + .5) * math.pi / 27
+                    z = rise * math.sin(angle)
+                    i = row if sign > 0 else 26 - row
+                    shift = .18 * math.sin(i * 2.4)
+                    for j, y in enumerate((-1 + shift, -.8 * shift, 1 + .6 * shift)):
+                        joint_here = row == 2 or (row == 1 and j == 1)
+                        for dy in (-.03, 0, .03):
+                            hit = ray((center, y + dy, z), (sign, 0, 0))
+                            recess = sign * (hit.x - center) - radius * math.cos(angle)
+                            expected = .02 if joint_here and dy == 0 else 0
+                            assert abs(recess - expected) < .003, (center, sign, row, y, recess)
+        print("Verified long beds, split second courses and staggered thirds at six feet")
+        for center, radius, rise, *_ in BAYS:
+            for sign in (-1, 1):
+                x = center + sign * (radius + .425) * math.sin(math.pi / 27)
+                for side in (-1, 1):
+                    # At the top of each flanking wedge, the ring face stands
+                    # proud of the 1.99 m infill. Above it the curb projects.
+                    for drop, expected in ((.32, 1.994), (.25, 2.25)):
+                        hit = ray((x, side * 3, deck(x) - drop), (0, -side, 0))
+                        assert abs(side * hit.y - expected) < .001, (x, hit)
+        print("Verified 12 crown flanks immediately below the curbs")
+        for side in (-1, 1):
+            for x in CURB_ENDS[1:-1]:
+                def depth(dx, below):
+                    hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
+                    return side * hit.y
+                assert depth(0, .10) < 2.18
+                for dx in (-.04, .04):
+                    assert abs(depth(dx, .10) - 2.25) < .002
+                    assert abs(depth(dx, .39) - 2.22) < .002
+        for i, (a, b) in enumerate(zip(BAYS, BAYS[1:]), 1):
+            mid = (a[0] + a[1] + b[0] - b[1]) / 2
+            for side in (-1, 1):
+                def surface(x, row):
+                    hit = ray((x, side * 3, .335 * (row + .5)), (0, -side, 0))
+                    return side * hit.y
+
+                for row in range(3):
+                    for dx in (-.19, 0, .19):
+                        assert abs(surface(mid + dx, row) - 1.99) < .002
+                for row in (4, 6, 8):
+                    pitch = 1.13 + .09 * math.cos(2.5 * row + i)
+                    seam = mid + .04 * math.sin(row + i) * pitch
+                    assert abs(surface(seam, row) - 1.96) < .002
+                    for adjacent in (row - 1, row + 1):
+                        assert abs(surface(seam, adjacent) - 1.99) < .002
+        print("Verified 12 continuous foot courses and 12 staggered pier joints")
+        print("Verified 30 curb joints over projecting supports")
+        for i in range(1, 48):
+            for _, _, offset in PAVING:
+                x = joint(i, offset)
+                for y0, y1, lane in PAVING:
+                    hit = ray((x, (y0+y1)/2, 5), (0, 0, -1))
+                    depth = deck(x) - hit.z
+                    seam = offset != 0 or i % CENTER_PITCHES == 0
+                    if lane == offset and seam:
+                        assert .032 < depth < .041, (i, lane, depth)
+                    else:
+                        # Compare the straight center stone with the curved grade.
+                        expected = 0
+                        if lane == 0:
+                            pitch = .575 * CENTER_PITCHES
+                            along = (x + 13.8) % pitch
+                            expected = .0036 * (along - .006) * (pitch - .006 - along)
+                        assert abs(depth - expected) < .003, (i, lane, depth)
+        print("Verified 94 side joints, 11 center joints and 36 uninterrupted center stations")
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 8
+    scene.cycles.use_denoising = True
+    scene.world = bpy.data.worlds.new("Review sky")
+    scene.world.use_nodes = True
+    background = scene.world.node_tree.nodes["Background"]
+    background.inputs["Color"].default_value = (.55, .58, .64, 1)
+    background.inputs["Strength"].default_value = .65
+    scene.render.resolution_x = 1050
+    scene.render.resolution_y = 460
+    scene.render.image_settings.file_format = "JPEG"
+    bpy.ops.object.light_add(type="SUN", rotation=(.58, -.46, -.30))
+    bpy.context.object.data.energy = 2.2
+    bpy.ops.object.camera_add()
+    camera = bpy.context.object
+    camera.data.type = "ORTHO"
+    scene.camera = camera
+    views = (
+        ("broad-curb", (4.26, -14, 2.2), (4.26, -2, 3.38), 10.4),
+        ("corbels", (-11.3, -8, 4.59), (-8.15, -2, 3.53), 5.2),
+        ("vault-patina", (-10.5, -6.9, 2.8), (-5.0, 0, 1.60), 7.5),
+        ("center-course", (-12, -1.2, 7.6), (-6, 0, 4.25), 6.5),
+        ("shoulder", (-13.8, -9, 4.55), (-10.4, -1.95, 3.42), 4.6),
+        ("springing", (-9.9, -6.8, 3.1), (-5.48, 0, 1.07), 6.4),
+        ("crown-fit", (-10.8, -10, 2.1), (-8.15, -1.95, 3.42), 5.6),
+        ("pier", (-4.35, -12, 2.15), (-4.35, 0, 2.15), 10.6),
+        ("supports", (-14, -12, 5.3), (-6.55, 0, 3.52), 8.6),
+        ("elevation", (0, -40, 4), (0, 0, 2.2), 30),
+        ("approach", (-23, -25, 11), (0, 0, 2.2), 28),
+        ("crown", (2, -6, .1), (0, 0, 3.33), 2.75),
+        ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
+    )
+    for name, location, target, scale in views:
+        if baseline:
+            if name != "broad-curb":
+                continue
+            name += "-before"
+        elif "--focused" in sys.argv and name not in ("broad-curb", "elevation"):
+            continue
+        camera.location = location
+        camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
+        camera.data.ortho_scale = scale
+        scene.render.filepath = str(AUDIT / f"{ASSET}-{name}.jpg")
+        bpy.ops.render.render(write_still=True)
+
+
+if __name__ == "__main__":
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.context.scene.unit_settings.system = "METRIC"
+    if "--baseline" in sys.argv or "--review-only" in sys.argv:
+        review(baseline="--baseline" in sys.argv)
+    else:
+        export()
+        if "--review" in sys.argv:
+            review()

@@ -183,6 +183,37 @@ OpenStreetMap 기여자 자료(ODbL, 2026년 12월 16일 확인)를 사용했습
 추정이며 계절에 따라 바뀌는 공용 나무 모델을 사용합니다. 궁궐과 성당 일괄 생성기는
 전용 모델 목록에 있는 건물의 형상, 원경과 충돌 영역을 보존합니다.
 
+### West Seoul street fronts / 서울 서부 역 주변의 거리
+
+In Hapjeong, the retail decks and towers use separate heights. The SeAH office
+tower stands on its own base east of the shops by the park. Across the road the
+two pairs of Mapo Hangang towers leave gaps above the shops. The game estimates
+podium heights, rear elevations and lighting. The southern pair is shifted about
+6.5 m to fit the mapped deck. Two other office buildings in the northern complex
+are omitted pending better footprints. These are exterior models.
+
+합정에서는 공원 쪽 상가와 동쪽 세아타워의 높이를 나눴습니다. 길 건너 마포 한강
+푸르지오는 상가 위에 두 동씩 서 있어 동 사이로 하늘이 보입니다. 상가 높이와
+건물 뒷면, 조명은 추정했습니다. 남쪽 두 동은 지도의 상가 윤곽에 맞춰 약 6.5 m
+옮겼습니다. 북쪽 단지의 오피스텔 두 동은 위치를 확인할 수 없어 생략했습니다.
+모두 건물 외관만 구현했습니다.
+
+| Blender model / 블렌더 모델 | Sources and interpretation / 자료와 표현 |
+| --- | --- |
+| [Mecenatpolis / 메세나폴리스 상가](../scripts/blender/west_mecenat.py) `mecenatpolis-hapjeong.glb` | [GS E&C](https://www.gsenc.com/Business/ResultView.aspx?CompositionNo=575). Curving decks on a 17.4 m retail base / 높이 17.4 m로 추정한 상가의 곡선 회랑 |
+| [Mecenatpolis homes / 메세나폴리스 주거동](../scripts/blender/west_mecres.py) `hapjeong-mecenat-homes.glb` | [GS E&C](https://www.gsenc.com/Business/ResultView.aspx?CompositionNo=575). Towers 101 to 103 with stepped roof shades / 101동부터 103동까지 층을 둔 옥상 차양 |
+| [SeAH Tower / 세아타워](../scripts/blender/west_seah.py) `hapjeong-seah-tower.glb` | [GS E&C](https://www.gsenc.com/Business/ResultView.aspx?CompositionNo=575). Office tower and its 12 m base / 12 m 기단 위 업무동 |
+| [Delight Square / 딜라이트스퀘어](../scripts/blender/west_delight.py) `hapjeong-delight-tower.glb` | [Haeahn](https://www.haeahn.com/en/project/detail.do?prjctSeq=918). Retail windows and entrances on a 14.2 m base / 14.2 m로 추정한 저층부의 쇼윈도와 입구 |
+| [Mapo Hangang Prugio I / 마포 한강 푸르지오 1차](../scripts/blender/west_delight.py) `hapjeong-mapohangang.glb` | [Haeahn](https://www.haeahn.com/en/project/detail.do?prjctSeq=918). Two Y-shaped towers above the shops / 상가 위로 갈라지는 두 동의 Y자 평면 |
+| [Mapo Hangang Prugio II / 마포 한강 2차 푸르지오](../scripts/blender/west_prugio2.py) `hapjeong-mapohangang-2.glb` | [OpenStreetMap](https://www.openstreetmap.org/way/342411423). Upper towers on a shared 12.6 m deck / 12.6 m 높이의 공용 기단에 올라선 두 동 |
+| [L7 Hongdae / L7 홍대](../scripts/blender/west_l7.py) `l7-hongdae.glb` | [Hotel photographs / 숙소 사진](https://l7-hongdae.seoulhotelspage.com/en/). Twelve bays facing Yanghwa-ro and glazed retail frontage / 양화로 쪽 열두 칸과 저층부 유리 외벽 |
+| [LG Palace / LG 팰리스](../scripts/blender/west_lg.py) `lg-palace-hongdae.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:National_Route_6_in_Mapo,_Seoul_%28Korea%29.jpg). Stone piers and horizontal window bands / 석재 기둥과 수평으로 이어지는 창 |
+| [Sinchon main store / 현대백화점 신촌점 본관](../scripts/blender/west_hyundai.py) `sinchon-dept-store.glb` | [Hyundai](https://www.ehyundai.com/newPortal/DP/DP000000_V.do?branchCd=B00127000). Glazed lift enclosure adapted to the mapped corner / 지도 모서리에 맞춘 유리 승강기 외장 |
+| [U-PLEX / 유플렉스 신촌점](../scripts/blender/west_uplex.py) `uplex-sinchon.glb` | [Hyundai](https://www.ehyundai.com/newPortal/uplex/DP/DP000000_V.do?branchCd=B00127100). Vertical fins and two display recesses / 세로 날개벽과 두 개의 전시 면 |
+| [LS Yongsan Tower / LS용산타워](../scripts/blender/west_ls.py) `ls-yongsan-tower.glb` | [Street photograph / 거리 사진](https://commons.wikimedia.org/wiki/File:용산_국제_빌딩_-_panoramio.jpg). White panels in groups of three and dark strip windows / 세 칸씩 묶인 흰 패널과 짙은 띠창 |
+| [Yongsan Prugio Summit / 용산 푸르지오 써밋 업무동](../scripts/blender/west_prugio.py) `yongsan-prugio-summit.glb` | [Prugio Summit](https://www.prugiosummit.com/brand/portfolio-yongsan). Office tower and silver ribs above the shops / 업무동과 상가 위 은빛 세로살 |
+| [Yongsan Summit homes / 용산 푸르지오 써밋 주거동](../scripts/blender/west_residence.py) `yongsan-summit-residence.glb` | [Prugio Summit](https://www.prugiosummit.com/brand/portfolio-yongsan). Southwest tower fitted to the mapped height of 147 m / 지도의 높이 147 m에 맞춘 남서쪽 주거동 |
+
 ### Street elevations beyond the station plazas / 역 광장 밖의 건물
 
 The models use the existing map origins, building outlines and collision volumes.

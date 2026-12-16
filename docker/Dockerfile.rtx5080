@@ -1,0 +1,57 @@
+# RTX 5080 (Blackwell sm_120, CUDA 12.8) NationSim + Mind Service workstation image
+FROM nvidia/cuda:12.8.0-runtime-ubuntu24.04
+
+ENV DEBIAN_FRONTEND=noninteractive \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    NSIM_PROFILE=rtx5080-balanced \
+    NSIM_HOST=0.0.0.0 \
+    NSIM_PORT=8765 \
+    MINDS_PORT=8787 \
+    NSIM_STATE_DIR=/app/.cache/nationsim-state
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      bash \
+      ca-certificates \
+      curl \
+      gnupg \
+      python3.12 \
+      python3-pip \
+    && mkdir -p /etc/apt/keyrings \
+    && curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key \
+       | gpg --dearmor -o /etc/apt/keyrings/nodesource.gpg \
+    && echo "deb [signed-by=/etc/apt/keyrings/nodesource.gpg] https://deb.nodesource.com/node_22.x nodistro main" \
+       > /etc/apt/sources.list.d/nodesource.list \
+    && apt-get update && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/*
+
+# PyTorch 2.7+ with CUDA 12.8 wheels for Blackwell sm_120 (RTX 5080)
+RUN python3 -m pip install --break-system-packages \
+      --index-url https://download.pytorch.org/whl/cu128 \
+      torch \
+    && python3 -m pip install --break-system-packages numpy websockets
+
+WORKDIR /app
+
+# Copy only runtime files required by research/nationsim/backbone.py and mind-service.mjs
+COPY research/nationsim/ research/nationsim/
+COPY research/seoulsim/society/ research/seoulsim/society/
+COPY research/seoulsim/data/living-pop-gu-2025.json research/seoulsim/data/living-pop-gu-2025.json
+COPY public/data/world-static.json public/data/world-static.json
+COPY public/data/korea-atlas.json public/data/korea-atlas.json
+COPY public/data/seoul-dongs.json public/data/seoul-dongs.json
+COPY public/data/subway-stations.json public/data/subway-stations.json
+COPY public/data/tunnel-roads.json public/data/tunnel-roads.json
+COPY public/data/social/korea-social.json public/data/social/korea-social.json
+COPY public/data/gov/korea-gov.json public/data/gov/korea-gov.json
+COPY public/npc/npc-sim.js public/npc/npc-sim.js
+COPY scripts/run-rtx5080-server.sh scripts/run-rtx5080-server.sh
+
+RUN chmod +x scripts/run-rtx5080-server.sh && mkdir -p /app/.cache/nationsim-state
+
+EXPOSE 8765
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=45s --retries=3 \
+  CMD curl -fsS http://127.0.0.1:8765/healthz || exit 1
+
+ENTRYPOINT ["bash", "scripts/run-rtx5080-server.sh"]

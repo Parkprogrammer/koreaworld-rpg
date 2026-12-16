@@ -1,0 +1,142 @@
+# Beolgyo Honggyo, Boseong / 보성 벌교 홍교
+
+## Historic section / 석교 구간
+
+The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0022541) gives 27.6 m length and 4.5 m width. The [Korea Heritage Service](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288) describes three arches and a downward dragon stone in each vault. The historical 80 m estimate and newer continuation are excluded. [Korea Tourism Organization](https://korean.visitkorea.or.kr/detail/ms_detail.do?cotid=86f4d190-9996-4ee7-a045-0349272eda29) describes approximately 3 m arches. Mud burial and tide affect the visible opening. The modeled 4.435 m from a common footing cut to the highest curb is an estimate with a different datum.
+
+한국학중앙연구원이 기록한 길이 27.6 m, 폭 4.5 m를 적용했다. 국가유산청 설명에 따라 홍예 세 칸의 천장 중앙에 아래를 향한 용두석을 하나씩 두었다. 옛 다리의 추정 길이 80 m와 현대 연장 구간은 제외했다. 한국관광공사는 홍예 높이를 약 3 m로 소개한다. 갯벌과 조수에 따라 보이는 높이가 달라진다. 모형의 기초 절단면부터 가장 높은 가장자리까지 4.435 m는 기준면이 다른 추정치다.
+
+## Comparisons / 사진 대조
+
+- [Elevation](boseong-beolgyo-honggyo-elevation.jpg). [Honam Institute, August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) shows a narrower left opening, the highest crown in the middle and a broad right opening below a gently falling deck. The apparent opening widths near the base are roughly 0.85, 1, 0.98 relative to the center. Perspective and uneven ground limit this comparison. Estimated spans from local -X to +X are 6.20, 7.26 and 7.10 m, with rises of 3.23, 3.58 and 3.36 m. The precise difference between the two wider spans remains uncertain.
+- [Oblique](boseong-beolgyo-honggyo-approach.jpg) and [crown](boseong-beolgyo-honggyo-crown.jpg). [Field photographs 01 to 04](https://dapsa.kr/blog/?p=48137) show transverse slabs flanking a center strip, projecting blocks beneath low curbs, warmer wedge stones and dark shapes beneath the crowns. The image stamps read 4 October 2012, filenames indicate 5 October. The 2015 view confirms the projections at low level. The photos resolve the placement better than the carving. The repeated brows, cheeks, snout, 0.47 m drop, joint pattern, colors and grade are illustrative. Only original geometry and vertex colors ship.
+
+2015년 8월 한국학호남진흥원 사진 3에서 왼쪽 개구부가 좁고 가운데가 가장 높으며 오른쪽도 넓다. 정면 렌더 왼쪽부터 추정 경간은 6.20, 7.26, 7.10 m, 추정 높이는 3.23, 3.58, 3.36 m다. 원근과 지면 차이 때문에 가운데와 오른쪽의 정확한 폭 차이는 미확인이다. 2012년 10월 사진 01부터 04까지에서 중앙 띠 양옆의 판석, 돌출 받침, 홍예석과 천장 돌출부를 대조했다. 사진 표기는 4일, 파일명은 5일이다. 용두의 위치는 확인되지만 얼굴 세부와 돌출 길이 0.47 m, 줄눈, 색상, 경사는 추정이다. 사진을 복제하지 않고 직접 만든 형상과 정점 색만 사용했다.
+
+## Export and placement / 출력과 배치
+
+Blender reimport verified centered bounds, base Y=0, clear and solid rays 4 cm either side of each opening edge at 22 cm height, and crown depth at the center and 72 cm to either side. The initial GLB and manifest passed with 1,329,360 bytes, 18,396 triangles, one draw call and no images. Local X follows the deck, +Z faces the elevation camera. The [KHS map locator](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=1123603040000) gives provisional WGS84 [127.338423, 34.850087]. Keep unplaced until the midpoint, true bearing, bed and adjoining deck levels are surveyed. Cameras are illustrative.
+
+블렌더에서 다시 불러와 바닥 Y=0, 중심 정렬, 개구부 양쪽 경계와 용두석 높이를 광선으로 검사했다. 초기 파일과 명세 검사 결과 1,329,360바이트, 삼각형 18,396개, 드로 콜 1회, 이미지 0개다. X축은 다리 길이 방향이고 +Z는 정면 카메라 쪽이다. 국가유산청 좌표는 임시 위치다. 중심점, 진북 기준 방위, 하상과 접속부 높이를 확인할 때까지 배치하지 않는다.
+
+## Deck joints / 상판 줄눈
+
+[Before](boseong-beolgyo-honggyo-paving-before.jpg) and [after](boseong-beolgyo-honggyo-paving.jpg) show the same section of the reimported bridge from above the approach. In [October 2012, photo 02](https://dapsa.kr/blog/?p=48137), the foreground joints terminate at different points along the two edges of the narrow central strip. The original joints ran straight across all three courses. The new side courses shift independently of the strip. The 0.36 m strip width, nominal 0.575 m pitch, 0.012 m joint width and offsets up to 0.216 m are estimates. The photograph does not establish a stone-by-stone plan. The concealed backing now follows the longer curb segments.
+
+In Blender, downward rays at each of 47 internal joints per course found a recess in that course and a solid walking surface in both adjacent runs at the same longitudinal station. The revised elevation and approach retain the narrower left span, higher middle arch and broad right opening in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). The crown view and upward rays confirm one pendant per vault. The watermarked export passed at 1,300,688 bytes, 18,028 triangles, one draw call and no images. The provisional site and bearing remain unverified.
+
+2012년 10월 사진 02의 앞쪽을 보면 중앙 띠 양쪽 판석의 줄눈이 서로 어긋난다. 같은 시점에서 수정 전후를 비교했다. 중앙 띠 폭 0.36 m, 기본 간격 0.575 m, 줄눈 폭 0.012 m와 최대 어긋남 0.216 m는 추정값이다. 숨은 받침은 가장자리 돌 길이에 맞췄다. 내보낸 파일을 블렌더에서 다시 열어 세 줄 각각 47곳에서 줄눈과 나머지 두 줄의 표면을 검사했다. 2015년 8월 사진 3과 대조해 왼쪽의 좁은 홍예, 가운데의 높은 홍예, 오른쪽의 넓은 홍예와 용두석 세 개를 확인했다. 최종 파일은 1,300,688바이트, 삼각형 18,028개, 드로 콜 1회, 이미지 0개다. 위치와 방위 검증 전까지 배치하지 않는다.
+
+## Curb supports and arch masonry / 가장자리 받침과 홍예석
+
+[Before](boseong-beolgyo-honggyo-supports-before.jpg) and [after](boseong-beolgyo-honggyo-supports.jpg) use the same oblique camera on the reimported bridge. In [October 2012, photos 01, 03 and 04](https://dapsa.kr/blog/?p=48137), several curb joints sit over the projecting stones. The old uniform 1.725 m spacing put the joint at X = -8.625 m almost half a meter from the support at -8.15 m. Both curbs now follow the modeled supports. The 1.63 and 1.704 m intervals and repetition on the opposite edge are estimates. Photo 03 also shows offset joints inside the vault and darker stones at the foot. The model varies the internal joints by up to 0.18 m and shades the lower courses. Neither the precise bond nor a permanent waterline is established.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the three unequal openings and shallow deck crest seen in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). The [crown detail](boseong-beolgyo-honggyo-crown.jpg) shows the simplified pendant between the staggered joints. Rays checked the recess and both flanking curb faces above the same projecting block at all 30 interior joints, plus the opening edges, three pendant drops and 141 paving joints. The watermarked GLB uses 1,300,208 bytes, 18,020 triangles, one draw call and no images. The provisional origin and placement restrictions above still apply.
+
+같은 시점에서 렌더한 수정 전후 화면을 2012년 10월 사진 01, 03, 04와 대조했다. 기존에는 X = -8.625 m의 줄눈이 받침 중심에서 0.475 m 벗어났다. 양쪽 가장자리 돌의 줄눈을 받침 위에 맞추고 홍예 안쪽 돌의 줄눈을 어긋나게 배치했다. 아래쪽 돌은 사진처럼 어둡게 표현했다. 받침 간격 1.63 m와 1.704 m, 반대편 배열, 최대 0.18 m의 줄눈 이동과 색은 추정이다. 수위는 확정하지 않았다. 2015년 8월 사진 3과 정면을 대조하고 다시 불러온 파일에서 양쪽 줄눈 30곳의 받침과 홍예 세 칸, 용두석 세 개, 상판 줄눈 141곳을 확인했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
+## Pier masonry / 교각 석재
+
+[Before](boseong-beolgyo-honggyo-pier-before.jpg) and [after](boseong-beolgyo-honggyo-pier.jpg) look straight at the pier between the narrow and middle openings from local +Z. The orthographic frame spans 10.6 m, centered at X = -4.35 m and Y = 2.15 m. In the earlier render a vertical change in stone tone runs through successive blocks without a recessed joint. [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) and [October 2012, photo 01](https://dapsa.kr/blog/?p=48137) show broad courses across the narrow foot with offset joints as the facing widens. The revised facing spans from ring to ring. The first three courses, 1.13 m nominal block length with up to 0.09 m variation, 18 mm joints and matching reverse face are estimates. Mud obscures the foundation.
+
+The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left opening, highest middle crown and wider right opening relative to the left. The dated views show hanging stones beneath the arches. The [underside](boseong-beolgyo-honggyo-crown.jpg) illustrates the carving, whose facial detail remains uncertain. Blender rays on the reimported GLB sampled three points across each of 12 lower courses and checked 12 recessed joints against the solid rows above and below on both faces. The existing span, pendant, paving and curb checks passed. The revised file uses 1,254,320 bytes, 17,428 triangles, one draw call and no images. Keep unplaced pending site and bearing checks.
+
+2015년 8월 사진 3과 2012년 10월 사진 01에서 교각 아래쪽을 가로지르는 넓은 돌과 위로 갈수록 엇갈리는 줄눈을 확인했다. 기존에는 양쪽 홍예에서 따로 쌓은 돌이 교각 중간에서 만나 줄눈 없이 색이 갈렸다. 두 홍예 사이를 한 번에 쌓아 이 경계를 없앴다. 아래 세 단의 배열, 돌 길이 1.13 m와 최대 0.09 m의 편차, 줄눈 폭 18 mm, 반대편 배열은 추정이다. 갯벌에 가린 기초와 용두의 세부 조각은 확인하기 어렵다. 같은 시점에서 수정 전후를 비교하고 블렌더에서 다시 불러와 양면의 하단 12개 단과 위쪽 줄눈 12곳, 홍예 세 칸과 용두석 돌출을 검사했다. 위치와 방위 확인 전까지 배치하지 않는다.
+
+## West railing reference / 서쪽 난간 참고 자료
+
+[Namwon Gwanghallu](namwon-gwanghallu.md) has plain strips on its west return. The [southwest photograph published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) shows lobed openings continuing around the corner. [KHS A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) confirms the continuous railing below the west gable. Check the corner and cutouts from both angles within 1,524,756 bytes, 36,679 triangles and one draw call. The runtime already references the existing GLB. Resolve placement scope before replacing it. The two long edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) give a pond-facing normal near 187 degrees true, still an estimate.
+
+다음 수정 후보는 남원 광한루 서쪽 난간이다. 2026년 4월 24일 공개된 남서쪽 사진에서 모서리를 돌아서도 뚫린 무늬가 이어진다. 국가유산청 A-08에서 서쪽 난간의 연속성을 확인했다. 기존 용량과 삼각형 수, 드로 콜 한도 안에서 모서리와 무늬를 두 방향에서 검증한다. 게임에서 이미 이 파일을 참조하므로 교체 전에 배치 범위를 확인한다. 지도 양쪽 긴 변에서 구한 연못 방향은 진북 기준 약 187도로 추정된다.
+
+## Arch stones below the curb / 가장자리 돌 아래 홍예석
+
+[October 2012 photos 01 and 03](https://dapsa.kr/blog/?p=48137) show warm wedge stones reaching the underside of the curb beside the projecting crown block. The [before](boseong-beolgyo-honggyo-crown-fit-before.jpg) view shows a gray course crossing that gap on the narrow arch. In the [revised view](boseong-beolgyo-honggyo-crown-fit.jpg) the tops of the wedges follow the curb. Both reimported views use a 5.6 m orthographic frame aimed at the same crown. The transition to the regular ring over two wedge pitches and its repetition on both faces are estimates. The photographs do not resolve the concealed joints.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher central crown and broad right opening seen in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). The [underside](boseong-beolgyo-honggyo-crown.jpg) shows the simplified carving. Blender rays sampled the ring 30 mm below and the curb 40 mm above the nominal junction on both sides of all three crown blocks on both faces. All 12 pairs passed, as did opening, pendant, pier, paving and curb checks. The watermarked GLB uses 1,246,352 bytes, 17,324 triangles, one draw call and no images. Keep unplaced until the midpoint, bearing and levels are confirmed.
+
+2012년 10월 사진 01과 03에서 홍예 꼭대기 돌 양쪽의 홍예석이 가장자리 돌 밑면까지 닿는다. 좁은 홍예 위를 가로지르던 회색 돌 띠를 없애고 홍예석 윗면을 가장자리 돌에 맞췄다. 두 돌에 걸쳐 기존 곡선으로 이어지는 부분과 양면에 같은 형태를 적용한 것은 추정이다. 같은 시점의 수정 전후 화면과 2015년 8월 사진 3을 대조했다. 블렌더에서 다시 불러와 양면 접합부 12곳의 위아래, 세 개구부와 용두석, 교각과 상판을 검사했다. 용두 조각은 단순화했다. 중심 위치와 방위, 높이를 확인하기 전까지 배치하지 않는다.
+
+## Vault feet / 홍예 하단
+
+[Before](boseong-beolgyo-honggyo-springing-before.jpg) and [after](boseong-beolgyo-honggyo-springing.jpg) look into the narrow opening from the same low oblique camera. On the right in [October 2012 photo 03](https://dapsa.kr/blog/?p=48137), long dark courses run back from the exposed corner. Shorter blocks and offset joints are clearer higher up. The previous model split every course into four. A continuous 3.988 m bottom run and two blocks in the next course approximate the visible pattern. Staining obscures some joints. The lengths and repetition at all six feet are estimates.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) and [approach](boseong-beolgyo-honggyo-approach.jpg) retain the narrow left opening, higher central crown and wide right span seen in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Neither set resolves three individual carvings, so the simplified heads remain unchanged. Blender reimport checked 162 horizontal rays at former and retained joints and their flanks, plus the opening edges, pendant drops, pier faces, curbs and paving. The watermarked GLB passed at 1,203,872 bytes, 16,724 triangles, one draw call and no textures. Keep unplaced pending midpoint, bearing and level checks.
+
+2012년 10월 사진 03 오른쪽에는 홍예 안쪽 아랫단의 긴 돌과 위쪽의 짧고 어긋난 줄눈이 보인다. 같은 사선 시점에서 수정 전후를 비교했다. 네 돌씩 나누던 하단을 첫 단 한 줄, 둘째 단 두 돌로 바꿨다. 얼룩에 가린 줄눈이 있어 첫 단 길이 3.988 m와 여섯 곳의 반복은 추정이다. 2015년 8월 사진 3과 정면 및 사선 렌더를 대조해 왼쪽의 좁은 홍예, 가운데의 높은 홍예와 넓은 오른쪽 홍예를 확인했다. 용두별 조각은 구별하기 어려워 그대로 두었다. 다시 불러온 파일에서 하단 줄눈과 양옆을 광선 162개로 검사했다. 1,203,872바이트, 삼각형 16,724개, 드로 콜 1회이며 텍스처는 없다. 중심점, 방위와 높이 검증 전까지 배치하지 않는다.
+
+## Next revision / 다음 수정
+
+Review [Namwon Gwanghallu](namwon-gwanghallu.md). Only the pond-facing apron has modeled openings. Compare the [southwest view published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with the [KHS west elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) before extending them around the corner. Check the existing runtime entry and bearing separately. Preserve the current asset budget.
+
+다음은 남원 광한루다. 연못 쪽 난간에만 구현된 투각이 서쪽으로 이어지는지 남서쪽 사진과 국가유산청 서측 입면도로 확인한다. 기존 배치 정보와 방위는 따로 검증하고 현재 용량과 성능 한도를 유지한다.
+
+## Narrow arch shoulder / 좁은 홍예 어깨
+
+[October 2012 photographs 03 and 04](https://dapsa.kr/blog/?p=48137) show a long warm stone just under the curb, between the outer projecting support and the sloping arch stones. Its lower edge runs across the gray masonry. The [earlier view](boseong-beolgyo-honggyo-shoulder-before.jpg) splits that face vertically and horizontally. The [revised view](boseong-beolgyo-honggyo-shoulder.jpg) shows a continuous face with an exposed end joint beside the support. Both Blender reimports use the same 4.6 m orthographic frame. The joint at X=-11.13 m, bed at Y=3.357 m, color and hidden extent are estimates. Only the local +Z face changed.
+
+Six rays checked the end joint, both edges, two former seams and lower bed. The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left span, higher center and broad right opening in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). October 2012 photo 01 shows dark pendants, but the dated views do not resolve each face from beneath. All three estimated 0.47 m drops passed reimport checks. Individual carvings remain provisional. The watermarked GLB uses 1,198,924 bytes, 16,656 triangles, one draw and no images. Keep unplaced until the midpoint, bearing, bed and landing levels are confirmed.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 바깥쪽 받침돌 옆에 긴 갈색 돌이 보인다. 정면 쪽에만 이 돌을 한 장으로 만들었다. 끝 줄눈 X=-11.13 m, 아랫면 Y=3.357 m와 색상, 가려진 부분은 추정이다. 같은 시점의 전후 화면과 광선 여섯 개로 줄눈과 표면을 확인했다. 2015년 8월 사진 3과 전체 렌더에서 왼쪽의 좁은 홍예, 높은 가운데 홍예와 넓은 오른쪽 홍예를 대조했다. 용두별 하부 사진이 부족해 세 조각은 그대로 두고 추정 돌출 길이 0.47 m를 각각 확인했다. 중심, 방위, 하상과 접속부 높이를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Review the omitted right-side plaque on [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md). Compare the [KHS S03 detail](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=AL&locationNo=1&uniqueNo=S03) and [inventory](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) with a dated right oblique to verify bay and mounting height before modeling. Keep within 1,290,480 bytes, 24,632 triangles and one draw.
+
+다음은 제천 청풍 한벽루 오른쪽 측면에 빠진 현판 S03이다. 국가유산청 상세 사진과 목록을 촬영일이 확인된 측면 사진과 대조해 설치 칸과 높이를 먼저 확인한다. 1,290,480바이트, 삼각형 24,632개, 드로 콜 1회를 넘지 않는다.
+
+## Center paving stones / 중앙 판석
+
+[Before](boseong-beolgyo-honggyo-center-course-before.jpg) and [after](boseong-beolgyo-honggyo-center-course.jpg) look along the deck from the narrow arch toward the middle, using the same 6.5 m orthographic frame. In [October 2012, photo 02](https://dapsa.kr/blog/?p=48137) and the [29 July 2023 approach, third photograph](https://dsooh.tistory.com/2882), several side joints end against a continuous length of the center strip. The earlier model put a joint in all three rows at every pitch. The revised strip uses 12 stones at an estimated 2.30 m pitch, four nominal side pitches. Perspective and surface staining prevent a reliable full count. Photos 01, 03 and 04 support retaining the projecting blocks under the visible curb seams. Neither deck view establishes exact alignment on the hidden side.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left opening, higher center and broad right opening seen in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Blender reimport verified all three openings and pendant drops, 30 supported curb seams, 94 side and 11 center joints and solid stone at the 36 removed joints. The straight center stones sit up to 4.8 mm below the estimated curved grade. The watermarked export uses 1,165,228 bytes, 16,224 triangles, one draw and no images. Placement remains pending.
+
+2012년 10월 사진 02와 2023년 7월 29일 세 번째 사진에서 중앙 판석 하나에 양옆 줄눈 여러 개가 닿는다. 중앙 판석을 12개로 나누고 간격을 양옆의 네 배인 2.30 m로 추정했다. 실제 개수와 반대편 가장자리 줄눈의 정확한 위치는 미확인이다. 같은 시점의 전후 화면과 2015년 8월 정면 사진을 대조했다. 다시 불러온 파일에서 홍예 세 칸과 용두석, 받침 위 줄눈 30곳, 양옆 줄눈 94곳과 중앙 줄눈 11곳, 줄눈을 없앤 36곳을 확인했다. 중앙 판석은 추정 곡면보다 최대 4.8 mm 낮다. 위치와 방위 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Check the [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) stair landing where the wing meets the raised floor. Compare the [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) with a recent view of the relocated pavilion before changing the estimated tread spacing. Retain 1,290,188 bytes, 24,546 triangles and one draw as ceilings.
+
+다음은 제천 청풍 한벽루 익랑과 마루가 만나는 계단참이다. 2007년 10월 18일 사진과 이전된 건물의 최근 사진을 대조한 뒤 디딤판 간격을 검토한다. 기존 용량과 삼각형 수, 드로 콜 한도를 유지한다.
+
+## Staining at the vault foot / 홍예 하단의 얼룩
+
+[Before](boseong-beolgyo-honggyo-vault-patina-before.jpg) and [after](boseong-beolgyo-honggyo-vault-patina.jpg) use the same 7.5 m Blender frame aimed into the narrow arch. In [October 2012, photos 01 and 03](https://dapsa.kr/blog/?p=48137), the dark base continues across the joint between the arch ring and the gray pier. Dark streaks cross several beds on the right inside the narrow vault. The old shading followed horizontal courses and stopped at the ring. The revised vertex colors carry the band across the joint and limit the higher streaks to this wall. The nominal 0.68 m band edge, streak positions, hues and repetition at other feet are visual estimates. The tide, bed level and appearance today are uncertain.
+
+The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left span, highest middle crown and broad right span in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Blender rays through the reimported GLB checked all opening edges, three pendant drops and the long bottom bed, split second bed and four blocks above at each foot. Neither series resolves the individual carvings. Keep the estimated 0.47 m drops until a dated close-up from beneath is available. Positions, normals and indices match the previous GLB byte for byte. The file remains 1,165,228 bytes with 16,224 triangles, one draw and no images.
+
+2012년 10월 사진 01과 03에서 홍예석과 교각 하단에 짙은 띠가 이어지고 좁은 홍예 안쪽 오른편에 여러 단을 가로지르는 얼룩이 보인다. 같은 폭 7.5 m 화면에서 수정 전후를 대조했다. 정점 색으로 하단 띠를 연결하고 위쪽 얼룩은 사진에 보이는 벽에만 넣었다. 띠 경계 약 0.68 m와 색, 얼룩 위치, 다른 하단의 표현은 추정이다. 현재 조위와 하상, 표면 상태는 확인이 필요하다. 2015년 8월 사진 3과 정면을 대조하고 다시 불러온 모형에서 세 경간과 용두석 돌출 길이, 여섯 하단의 세 단 줄눈을 검사했다. 촬영일이 확인된 아래쪽 근접 사진이 없어 용두 조각과 돌출 길이 추정값 0.47 m를 유지했다. 위치, 법선, 인덱스는 이전 파일과 동일하다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the outer stair posts and their stone bases in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) against the [2024 survey plan, page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the relocated footing outlines in a recent oblique before changing their shape. Retain the 1,289,676 byte, 24,498 triangle and single draw ceilings.
+
+다음은 제천 청풍 한벽루 익랑 바깥 기둥과 초석이다. 2007년 10월 18일 사진과 2024년 조사 보고서 228쪽 평면도를 대조하고 최근 사선 사진에서 이전된 초석 외곽을 확인한 뒤 수정한다. 기존 1,289,676바이트, 삼각형 24,498개, 드로 콜 1회 이내로 유지한다.
+
+## Narrow arch curb blocks / 좁은 홍예의 가장자리 받침
+
+In [October 2012, photos 03 and 04](https://dapsa.kr/blog/?p=48137), compare each projecting face with the curb directly above it. In 03 the block left of the narrow crown exposes roughly two thirds of the curb height, the right one about a full height. View 04 confirms the shorter outer face over the warm shoulder stone. The crown block looks warmer than the flanking granite. Photo 01 and [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) show mostly rectangular ends. Neither resolves an exact width or corner bevel. Retain the estimated 0.33 m width and square corners.
+
+[Before](boseong-beolgyo-honggyo-corbels-before.jpg) and [after](boseong-beolgyo-honggyo-corbels.jpg) use the same 5.2 m orthographic frame. Only the +Z face changed. At X = -9.78 and -6.52 m the exposed heights changed from 0.30 m each to an estimated 0.22 and 0.33 m. The 0.345 m curb height and crown tint are estimates. Blender reimport checked 24 rays across the bottoms and sides of these blocks and their unchanged counterparts. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left arch, highest middle crown and broad right arch seen in 2015. The [heritage record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288) identifies the three pendant stones as dragon heads. The dated views show the drops but leave the carving profiles unresolved. Opening edges and all three estimated 0.47 m drops passed ray checks. The unplaced GLB remains 1,165,228 bytes, 16,224 triangles, one draw and no images.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 왼쪽 받침은 바로 위 가장자리 돌 높이의 약 3분의 2만큼 드러나고 오른쪽은 거의 같은 높이로 보인다. 정면 두 받침의 노출 높이를 각각 0.30 m에서 0.22 m와 0.33 m로 바꾸고 가운데 돌에 따뜻한 색을 더했다. 높이와 색은 추정이다. 사진 01과 2015년 8월 사진 3으로 정확한 폭과 모서리 가공을 판단하기 어려워 폭 0.33 m와 각진 형태를 유지했다. 같은 구도의 전후 화면과 정면을 대조했다. 다시 불러온 모형에서 양면 받침 경계 24곳, 세 경간과 용두석 돌출 길이를 확인했다. 용두 세부와 돌출 길이 0.47 m는 추정이다. 위치와 방위를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single projecting bracket on the stair wing with the paired main corner arms in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed page 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Check the projection relative to the post width before revising the profile. Keep within 1,286,472 bytes, 24,440 triangles and one draw.
+
+다음은 제천 청풍 한벽루 익랑과 본루 모서리 공포다. 2007년 10월 18일 사선 사진과 2024년 조사 보고서 230쪽에서 기둥 폭에 비해 공포가 얼마나 뻗었는지 확인한 뒤 윤곽을 검토한다. 1,286,472바이트, 삼각형 24,440개, 드로 콜 1회 이내로 유지한다.
+
+## Curb between the middle and broad arches / 가운데 홍예와 넓은 홍예 사이 받침
+
+[August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) shows four short faces under the curb between the two larger crowns. In the 800 px image, the first face near column 451 exposes about 7 pixels below an 11 pixel curb. Near column 618 the last shows about 5 below 11. [October 2012 photo 01](https://dapsa.kr/blog/?p=48137) also shows a short face just left of the broad crown. Photo 03 covers the narrow arch and 04 foreshortens the far end. Neither resolves the reverse side. Shadows and a pixel or two of uncertainty preclude precise ratios.
+
+[Before](boseong-beolgyo-honggyo-broad-curb-before.jpg) and [after](boseong-beolgyo-honggyo-broad-curb.jpg) share a 10.4 m orthographic frame looking up from the creek. On +Z, the four equal 0.30 m drops became an estimated 0.22, 0.21, 0.18 and 0.16 m from the middle outward. The two intermediate values interpolate the apparent taper. The 0.345 m curb, 0.33 m block width and opposite side remain estimates. On reimport, 72 edge probes checked these four blocks and the narrow pair on both sides. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) preserves the narrower left span, high middle crown and lower broad right span. Rays checked all three openings and 0.47 m dragon drops. The dated views establish pendant positions but leave the carving profiles uncertain. Keep unplaced pending field checks of the center, bearing, bed and approaches.
+
+2015년 8월 사진 3에서 두 큰 홍예 사이 받침 네 개를 바로 위 가장자리 돌과 비교했다. 첫째와 넷째의 노출 높이는 사진에서 약 7픽셀과 5픽셀이고 가장자리 돌은 약 11픽셀이다. 2012년 10월 사진 01에서도 넓은 홍예 왼쪽 받침이 짧다. 사진 03은 좁은 홍예를 담았고 04는 먼 쪽이 작게 보인다. 정면 네 곳의 노출 높이를 0.30 m에서 각각 0.22, 0.21, 0.18, 0.16 m로 추정해 바꿨다. 가운데 두 값은 보간했다. 뒷면은 유지했다. 같은 구도의 전후 화면과 정면을 대조하고 양면 받침 경계 72곳과 세 홍예, 용두석 돌출을 검사했다. 용두 조각과 돌출 길이는 추정이다. 중심과 방위, 하상과 진입부 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the model's repeated 3.02 m cross ties against the [2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Compare the exposed tie ends at the entrance and main roof junction relative to post width. Require a clear view of the inner joint before changing it. Retain 1,286,432 bytes, 24,396 triangles and one draw as limits.
+
+다음은 제천 청풍 한벽루 익랑이다. 2007년 진입 사진과 2024년 조사 보고서 228쪽과 230쪽에서 입구와 본루 연결부의 보 끝을 기둥 폭과 대조한다. 일괄 적용한 보 길이 3.02 m는 추정이다. 안쪽 이음이 확인될 때만 수정한다. 1,286,432바이트, 삼각형 24,396개, 드로 콜 1회 이내로 유지한다.
