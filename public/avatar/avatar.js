@@ -148,7 +148,7 @@ let GRAD = null;
 const gradMap = () => GRAD ||= Object.assign(new THREE.DataTexture(new Uint8Array([38, 90, 180, 237, 255]), 5, 1, THREE.RedFormat), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true });
 // 피부는 3단 명암이면 각진 면마다 얼룩이 져서 부드러운 단계(선형 보간)로 칠한다
 let SGRAD = null;
-const skinGrad = () => SGRAD ||= Object.assign(new THREE.DataTexture(new Uint8Array([40, 118, 204, 255]), 4, 1, THREE.RedFormat), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true });
+const skinGrad = () => SGRAD ||= Object.assign(new THREE.DataTexture(new Uint8Array([72, 113, 204, 255]), 4, 1, THREE.RedFormat), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true });
 // 밤 채움빛: 툰 재질은 환경광(scene.environment)을 받지 않아, 밤(반구광 약함, 달빛은 툰 3단 명암)에는 옷,얼굴이 새까만 실루엣이 됐다
 // (가로등 빛 웅덩이는 바닥에 그린 판이라 사람을 비추지 않음). 거리 시민 셰이더의 밤 자체광(templates.json ui.gl: 색 x (.2,.18,.14) x uN)에
 // 환경광 몫을 더한 만큼, 재질 색 x NIGHT_FILL 을 emissive 로 준다(새 재질,셰이더 문자열 없이 값만 바꿈). 무늬(map)가 있으면 emissiveMap 도 같은 무늬라
