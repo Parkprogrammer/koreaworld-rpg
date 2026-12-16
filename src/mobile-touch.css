@@ -122,9 +122,11 @@ body.mb-touch:has(#speed[style*="block"]) #spd-w { display: flex; position: fixe
 body.mb-touch:has(#wanted:not([hidden])) { --mb-wanted: 30px; }
 body.mb-touch #wanted:not([hidden]) { top: calc(58px + var(--mb-t)); left: calc(12px + var(--mb-l)); transform: none; font-size: 13px; gap: 4px; }
 body.mb-touch:has(#speed[style*="block"]) #wanted:not([hidden]) { top: calc(82px + var(--mb-t)); }
-body.mb-touch:has(#speed[style*="block"]) :is(#toast, #god-wake, #god-q, #seoul-metro-prompt, .nw-here, .gov-chip), body.mb-port:has(#speed[style*="block"]) #ui-coach { top: calc(82px + var(--mb-t) + var(--mb-wanted, 0px)) !important; }
+body.mb-touch { --mb-stack: calc(58px + var(--mb-t) + var(--mb-wanted, 0px)); }
+body.mb-touch:has(#speed[style*="block"]) { --mb-stack: calc(82px + var(--mb-t) + var(--mb-wanted, 0px)); }
+body.mb-port:has(#ph-nav[style*="grid"]) { --mb-nav: 52px; }
 body.mb-touch #toast, body.mb-touch #god-wake, body.mb-touch #god-q, body.mb-port #ui-coach, body.mb-touch #seoul-metro-prompt, body.mb-touch .nw-here, body.mb-touch .gov-chip {
-  top: calc(58px + var(--mb-t) + var(--mb-wanted, 0px)) !important; left: calc(12px + var(--mb-l)) !important; right: auto !important; bottom: auto !important; transform: none !important; translate: none !important;
+  top: calc(var(--mb-stack) + var(--mb-nav, 0px)) !important; left: calc(12px + var(--mb-l)) !important; right: auto !important; bottom: auto !important; transform: none !important; translate: none !important;
   max-width: calc(100vw - 124px - var(--mb-l) - var(--mb-r)) !important; min-width: 0 !important; box-sizing: border-box; }
 body.mb-land #toast, body.mb-land #god-wake, body.mb-land #god-q, body.mb-land #seoul-metro-prompt, body.mb-land .nw-here, body.mb-land .gov-chip { max-width: min(420px, calc(100vw - 186px - var(--mb-l) - var(--mb-r))) !important; }
 /* 낮은 가로 화면에서 구 발견 카드와 자동 생활 버튼이 동시에 보이게 한다. */

@@ -645,6 +645,31 @@ try {
   await page.evaluate(() => window.dateTest.arrive(-12));
   await page.locator('#ph-nav span').filter({hasText:'홍대입구'}).waitFor();
   assert.equal(await page.locator('#ph-nav time').innerText(),'~20:27');
+  // Accepting the first invitation can also unlock the first-chat toast.
+  const prevSize = page.viewportSize();
+  await page.evaluate(() => {
+    document.body.classList.add('mb-port');
+    document.body.insertAdjacentHTML('beforeend','<div id="visit-hud"><div id="mini"></div>' +
+      '<div id="toast" class="glass" style="opacity:1">💬 업적 달성: 첫 인사</div>' +
+      '<div id="speed"></div><div id="wanted" style="position:fixed;height:24px" hidden></div></div>');
+  });
+  for (const [width,driving] of [[390,false],[320,false],[320,true]]) {
+    await page.setViewportSize({width,height:width === 320 ? 640 : 844});
+    assert.ok(await page.evaluate(drive => {
+      const el = id => document.getElementById(id), box = id => el(id).getBoundingClientRect();
+      el('speed').style.display = drive ? 'block' : 'none';
+      el('wanted').hidden = !drive;
+      const nav = box('ph-nav');
+      return nav.right <= box('mini').left && nav.bottom <= box('toast').top &&
+        (!drive || box('wanted').bottom <= nav.top) &&
+        [...el('ph-nav').querySelectorAll('span,time')].every(e => e.clientWidth && e.scrollWidth <= e.clientWidth);
+    },driving), 'the place and deadline fit between the phone HUD and notification');
+  }
+  await page.setViewportSize(prevSize);
+  await page.evaluate(() => {
+    document.getElementById('visit-hud').remove();
+    document.body.classList.remove('mb-port');
+  });
   assert.equal(await attended(),0,'the public marker is still 12 m from the caller');
   async function messagesWithCaller() {
     await page.evaluate(() => window.listFriends());

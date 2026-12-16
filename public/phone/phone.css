@@ -70,6 +70,12 @@
   #ph .ph-a i { width: 42px; height: 42px; font-size: 21px; }
   #ph-nav { top: 44px; font-size: 12px; }
 }
+/* On a portrait phone keep the direction and deadline above the single
+   notification slot. Leave the menu, speed and wanted rows in place. */
+body.mb-port #ph-nav {
+  left: calc(12px + var(--mb-l)); top: var(--mb-stack); transform: none;
+  max-width: min(320px, calc(100vw - 124px - var(--mb-l) - var(--mb-r))); line-height: 16px;
+}
 #ph .ph-g { gap: 14px 6px; padding-top: 20px; }
 #ph .ph-v.in .ph-c, #ph .ph-v.in .ph-h { animation: ph-in .22s ease-out; }
 @keyframes ph-in { from { opacity: 0; transform: translateY(10px) scale(.985); } }
