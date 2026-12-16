@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
+import { forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk } from '../public/traffic-ext/hd-roads.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
@@ -24,7 +25,7 @@ function sample({idx,pos,detail,uv,col},x,z,accept=d=>d>=10,layers) {
     if (!layers && top && top.y>=y) continue;
     const u=read(i=>uv[2*i]),v=read(i=>uv[2*i+1]),hw=read(i=>col[3*i])*30;
     const clearance=Math.min(read(i=>(col[3*i+2]>>8&255)-128),read(i=>(col[3*i+2]>>16)-64));
-    const hit={y,code,u,v,hw,clearance,ink:read(i=>col[3*i+2]),j:24*read(i=>col[3*i+1])-6};
+    const hit={y,code,u,v,hw,clearance,ink:read(i=>col[3*i+2]),fork:read(i=>(col[3*i+2]>>6)&3),j:24*read(i=>col[3*i+1])-6};
     layers?.push(hit);
     if (!top || y>top.y) top=hit;
   }
@@ -149,6 +150,35 @@ for (const [x,y,w,tail] of [[3,0,5,false],[-3,0,5,true],[3,6,5,true],[8,0,7,true
   assert.equal(layers.find(b=>b.v>7).ink>=.5,tail);
 }
 
+// Match only two same-direction ground arms. Preserve a reversed fork,
+// unrelated/parallel roads and bridges. No normals, faces or UV edits.
+function facing(other={}, reverse=false) {
+  const edges=forkEdges(),pos=[],col=[];
+  for (const [a,r] of [[0,{}],[.52,other]]) {
+    const q=r.a??a,pts=[[0,0],[30*Math.cos(q),30*Math.sin(q)]];
+    if(reverse!==!!r.flip)pts.reverse();
+    edges.add({length:11},{c:1,o:true,w:9,pts,...r},pos.length/3);
+    for(let j=0;j<=10;j++) for(let i=0;i<3;i++) {
+      const s=(reverse!==!!r.flip?10-j:j)*3;
+      pos.push(Math.cos(q)*s,1,Math.sin(q)*s);
+      col.push(.1,1,0);
+    }
+  }
+  edges.apply({pos,col});
+  return col.filter((_,i)=>i%3===2);
+}
+for(const reverse of [false,true]) {
+  const a=facing({},reverse);
+  for(const arm of [0,1]) {
+    const i=33*arm+(reverse?30:0)+1, step=(arm===+reverse?-1:1);
+    assert.equal(a[i+step],192);
+    assert.equal(a[i-step],0);
+    assert.equal(a[i],0);
+  }
+}
+for(const r of [{flip:true},{b:true},{u:1},{a:0},{a:Math.PI/2},{t:true},{w:4},{o:false}])
+  assert.ok(facing(r).every(v=>!v));
+
 const url=name=>new URL('../public/'+name,import.meta.url);
 const json=name=>JSON.parse(fs.readFileSync(url(name),'utf8'));
 const ab=name=>new Uint8Array(fs.readFileSync(url(name))).buffer;
@@ -260,6 +290,25 @@ const snu=await near(-5,18);
 gap(snu,-2396.7159,9336.2489,'yellow',true);
 gap(snu,-2398.3633,9335.745,'yellow');
 assert.ok(sample(snu,-2370,9339.5).clearance<-.5,'keep the centre line along the next straight');
+// South of the default camera an 8 m road forks from a 9.9 m carriageway.
+// Its through kerb line crossed the branch for 13.9 m. Sample every 10 cm
+// along that paint, including the uncovered kerb beyond the split.
+assert.ok(frag.includes('ow<.5||vRdDash.x+2.*vRdDash.y<1.25'));
+const [vx,vz]=[1.7,-23.5], length=Math.hypot(vx,vz);
+for(let k=0;k<=178;k++) {
+  const x=-2228.5+(vx*k/10-vz*4.48)/length,z=9505.3+(vz*k/10+vx*4.48)/length;
+  const kerb=sample(snu,x,z,d=>d===801),branch=sample(snu,x,z,d=>d===641);
+  assert.ok(kerb && Math.abs(kerb.u*5-4.48)<.015 && kerb.j>1.3);
+  if (branch && Math.abs(branch.u*5)<3.48)
+    assert.ok(kerb.fork>=1.25,'kerb crosses the outgoing carriageway');
+  if (k>=161) assert.ok(kerb.fork<1.25,'kerb must resume outside the branch');
+}
+for(const u of [-4.48,-1.5,1.5]) {
+  const x=-2228.5+(vx*8-vz*u)/length,z=9505.3+(vz*8+vx*u)/length;
+  const keep=sample(snu,x,z,d=>d===801);
+  assert.ok(keep.fork<1.25 && keep.j>5.95,'do not open the opposite kerb or through lanes');
+}
+
 // The default mobile camera at 37.481169, 126.952919 looks past two
 // adjacent measured crossings. A generated stop bar and arrow used to
 // fill the gaps in both. Keep the independent pedestrian pad and the

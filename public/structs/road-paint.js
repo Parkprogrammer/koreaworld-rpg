@@ -44,3 +44,42 @@ export function neighbourCrossings(at,dist) {
     return d;
   };
 }
+
+// At a shallow urban fork the through lanes must keep their dashes.
+// Clip only the two facing kerb lines, where they enter the other carriageway.
+// The centre-dash bits are unused on ordinary one-way roads.
+export function forkEdges() {
+  const arms=new Map();
+  function add(P,r,base) {
+    if (!r.o || !r.c || r.c>2 || r.u || r.v || r.b || r.t || r.beforeClip || r.w<=7 || r.w>=12.9) return;
+    for(const s of [1,-1]) {
+      const n=s>0?0:r.pts.length-1,[x,z]=r.pts[n],[u,v]=r.pts[n+s];
+      const len=Math.hypot(u-x,v-z);
+      if(len<10) continue;
+      const k=x+','+z+','+s, group=arms.get(k)||[];
+      group.push({x,z,dx:(u-x)/len,dz:(v-z)/len,len,edge:r.w/2-.52,s,
+        i:base+(s>0?0:3*(P.length-1))+1});
+      arms.set(k,group);
+    }
+  }
+  function apply({pos,col}) {
+    for(const pair of arms.values()) {
+      if(pair.length!==2) continue;
+      const [a,b]=pair,d=a.dx*b.dx+a.dz*b.dz,h=a.dx*b.dz-a.dz*b.dx;
+      if(d<.78 || d>.965) continue;
+      const u=(a.edge*d+b.edge+.52)/Math.abs(h),v=(b.edge*d+a.edge+.52)/Math.abs(h);
+      if(u+1.6>a.len || v+1.6>b.len) continue;
+      cut(a,u,Math.sign(h));cut(b,v,-Math.sign(h));
+    }
+    function cut({i,s,x,z,dx,dz,len},end,side) {
+      for(let j=0;j<Math.ceil(len/3);j++,i+=s*3) {
+        const t=(pos[3*i]-x)*dx+(pos[3*i+2]-z)*dz;
+        const level=Math.min(3,Math.round(1.5+(end-t)*.67));
+        if (level<=0) break;
+        const k=3*(i-s*side)+2;
+        col[k]=(col[k]|0)|(level<<6);
+      }
+    }
+  }
+  return {add,apply};
+}

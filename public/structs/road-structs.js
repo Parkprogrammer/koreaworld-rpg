@@ -1,4 +1,4 @@
-import {setPaint,neighbourCrossings} from './road-paint.js';
+import {setPaint,neighbourCrossings,forkEdges} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
@@ -45,9 +45,14 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
+  let forks;
   const f = (ch, B, ways, hd, neighbours, dist) => {
+    forks=hd && ways ? forkEdges() : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
-    f.paint=(rp,P,r)=>setPaint(rp,P,r,hd?.paint);
+    f.paint=forks ? (rp,P,r)=>{
+      forks.add(P,r,B.p.length/3);
+      return setPaint(rp,P,r,hd?.paint);
+    } : undefined;
     build(items,ch,[B,ways]);
   };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
@@ -57,6 +62,7 @@ export function mk(I, b, h) {
   let deckStart;
   f.barriers = (B,...args) => {
     barriers(B,...args);
+    f.paint=null;
     deckStart=B.p.length/3;
   };
   // Replace the transfer list entries along with the painted arrays.
@@ -66,6 +72,8 @@ export function mk(I, b, h) {
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
     applyHdPaint(road, hd, deckStart, han);
+    forks?.apply(road);
+    forks=null;
     for (let i=0; i<keys.length; i++) {
       const b = road[keys[i]].buffer;
       if (old[i] !== b) transfers[transfers.indexOf(old[i])] = b;
