@@ -1,6 +1,7 @@
 // A real Seoul near tile, DEM, traffic, crossing lights and citizen manager.
 // node tests/npc-seoul-crossing.mjs
 // node tests/npc-seoul-crossing.mjs --park
+// node tests/npc-seoul-crossing.mjs --park-scan
 // node tests/npc-seoul-crossing.mjs --yongsan
 // node tests/npc-seoul-crossing.mjs --kerb
 // node tests/npc-seoul-crossing.mjs --alley
@@ -104,6 +105,66 @@ async function loadTile(tx,tz,isPark){
   coll.setRoad(k,msg.road,msg.roadSegs);
   ways.set(k,msg.roadSegs);built.push(msg.road);
 }
+// Offline shortlist only. The path hashes must come from the game worker
+// (smoothed centrelines), and the seat centres from the baked transforms.
+// Check the full walk and its detours with --park before accepting a row.
+if (process.argv[2]==='--park-scan') {
+  const { localParks, parkIndex }=await import('../src/props/park-props-placement.js');
+  const { hashString }=await import('../public/npc/core.js');
+  const parks=localParks(json('data/seoul-park-boundaries.json').parks,O), inPark=parkIndex(parks,2);
+  const { bn,sbR }=json('data/npc/places.json'), { files,ck }=json('data/rooftop-props-meta.json');
+  const seats=new Map(bn.map(([name,dx,dz])=>[files.indexOf(name),[dx,dz]]));
+  const groups=new Map();
+  function add(px,pz) {
+    const name=inPark(px,pz);
+    if (!name) return;
+    // A centreline can continue into the adjacent tile beside a seat.
+    const edge=sbR+1.5, tile=v=>Math.floor(v/CHUNK_SIZE);
+    for (let x=tile(px-edge);x<=tile(px+edge);x++) for (let z=tile(pz-edge);z<=tile(pz+edge);z++) {
+      const k=x+','+z;
+      if (!groups.has(k)) groups.set(k,[]);
+      groups.get(k).push([name,px,pz]);
+    }
+  }
+  // Both the explicit park placements and the district bake feed the
+  // prop manager. The community slots have centred seating surfaces.
+  for (const block of json('data/seoul-community-props.json')) {
+    ck.forEach((key,i)=>{
+      if (seats.has(i+43)) for (const [lat,lon] of block[key] || []) add((lon-O.lon)*O.kx,(O.lat-lat)*O.kz);
+    });
+  }
+  for (const id of json('chunks/bake-tiles.json')) {
+    const [x,z]=id.split('_').map(v=>v*1000);
+    if (!parks.some(p=>p.x1>=x && p.x0<=x+1000 && p.z1>=z && p.z0<=z+1000)) continue;
+    for (const [slot,u,,v,a,s=1,,r=1] of json('chunks/bake_'+id+'.json')) {
+      if (!seats.has(slot)) continue;
+      const [dx,dz]=seats.get(slot);
+      const px=u+Math.cos(a)*dx*s+Math.sin(a)*dz*r,pz=v-Math.sin(a)*dx*s+Math.cos(a)*dz*r;
+      add(px,pz);
+    }
+  }
+  for (const [k,spots] of groups) {
+    if (!manifest.chunks[k]) continue;
+    const [tx,tz]=k.split(',').map(Number);
+    await loadTile(tx,tz,true);
+    for (const {c,w,bridge,ys,pts} of ways.get(k)) {
+      if (c!==7 || bridge || ys || w<2.5) continue;
+      let len=0,d=sbR+w/2-.29,near;
+      for (let i=1;i<pts.length;i++) {
+        const [a,b]=pts[i-1],[u,v]=pts[i];
+        len+=Math.hypot(a-u,b-v);
+        for (const [name,x,z] of spots) {
+          const [,px,pz,r2]=segProj(x,z,a,b,u,v);
+          if (r2<d*d && inPark(px,pz)===name) {
+            d=Math.sqrt(r2); near=[name,Math.round(x),Math.round(z)];
+          }
+        }
+      }
+      if (len>=11 && near) console.log(...near,k,hashString(pts),Math.round(len)+'m',d.toFixed(2)+'m to seat');
+    }
+  }
+  process.exit(0);
+}
 for(let tx=TX-radius;tx<=TX+radius;tx++)for(let tz=TZ-radius;tz<=TZ+radius;tz++) await loadTile(tx,tz,park);
 delete globalThis.self;
 const demAt=(x,z)=>dems.get(Math.floor(x/1000)+','+Math.floor(z/1000));
@@ -173,14 +234,18 @@ async function checkParkWalks() {
   const { localParks, parkIndex } = await import('../src/props/park-props-placement.js');
   const inPark = parkIndex(localParks(json('data/seoul-park-boundaries.json').parks,O),2);
   const { parkPaths } = json('data/npc/templates.json').sp;
-  const sites = [[5290,2470],[5394,2817],[12533,4989],[12677,5104]];
+  const sites = [[5290,2470],[5394,2817],[12533,4989],[12677,5104],
+    [-4871,4499],[-4871,4500],[-5134,8077],[9157,2041]];
   const pl = await create({THREE,scene,ar:{},getJ:async f=>json(f),toX:lon=>(lon-O.lon)*O.kx,toZ:lat=>(O.lat-lat)*O.kz,ok:()=>true});
   __game.hour=15;
   for (const [x,z] of sites.slice(0,park ? sites.length : 1)) {
     const tx=Math.floor(x/CHUNK_SIZE), tz=Math.floor(z/CHUNK_SIZE), tile=tx+','+tz;
-    if (!ways.has(tile)) {
+    // Two paths run to within a few metres of the tile edge.
+    // Test the neighbouring obstacles and road surfaces there as well.
+    for (const b of tile==='-10,8' ? [tz,tz+1] : tile==='18,4' ? [tz,tz-1] : [tz]) {
+      if (ways.has(tx+','+b)) continue;
       globalThis.self=worker;
-      try { await loadTile(tx,tz,true); } finally { delete globalThis.self; }
+      try { await loadTile(tx,b,true); } finally { delete globalThis.self; }
     }
     st.pos.set(x,hAt(x,z),z);
     for(let i=0;i<12;i++) {
@@ -198,22 +263,43 @@ async function checkParkWalks() {
     assert.ok(!approved[0].bridge && !approved[0].ys && approved[0].w>=2.5);
     for(let i=0;i<900;i++) {
       npc.update(1/30,st.pos,'day','clear');
-      if(npc.walkNets.some(n=>n.tx===tx && n.tz===tz)) break;
+      if(npc.walkNets.some(n=>n.tx===tx && n.tz===tz)
+          && (tile!=='-10,8' || npc.walkNets.some(n=>n.tx===tx && n.tz===tz+1))) break;
     }
     const trails=npc.walkNets.find(n=>n.tx===tx && n.tz===tz)?.chs.filter(c=>c.c===7);
     assert.ok(trails?.length, 'park chain exists at '+tile);
+    if(tile==='-10,8') {
+      // The Yeouido seat sits near a seam. Both directions must join
+      // within the 34 cm waypoint tolerance, without a crossing wait.
+      const north=trails[0], link=north.n0.find(([c,e,cross])=>c.c===7 && c.tz===9 && e && !cross);
+      assert.ok(link && link[0].n1.some(([c,e,cross])=>c===north && !e && !cross));
+      const p=link[0].p;
+      assert.ok(Math.hypot(north.p[0]-p.at(-2),north.p[1]-p.at(-1))<=.34);
+    }
     const safe=(x,z,h)=>cAt(x,z)!==3 && !coll.inTrafficLane(x,z,h)
       && !coll.hits({x,z},.29) && Math.abs(hAt(x,z)-h)<1.15;
     const {pts,w} = approved[0];
-    const seats=new Set();
+    const seats=new Set(); let pause=false;
     let samples=0;
-    for(const {p,zn} of trails) {
+    for(const {p,zn,n0,n1} of trails) {
       assert.equal(zn,'park');
       for(let i=0;i<p.length;i+=2) {
         const a=p[i], b=p[i+1];
         const seat=pl.seat({x:a,z:b,activity:'park_leisure'},safe);
         if(seat) {
           assert.ok(seat.trail?.length>=4 && Math.hypot(seat.x-a,seat.z-b)<7);
+          // Include the bend around the armrest in the water, lamp and
+          // grade probes. The return walk follows these same vertices.
+          const q=seat.trail;
+          for(let k=2;k<q.length;k+=2) {
+            const u=q[k-2],v=q[k-1],dx=q[k]-u,dz=q[k+1]-v,n=Math.ceil(Math.hypot(dx,dz)/.14);
+            for(let j=1;j<=n;j++) {
+              const px=u+dx*j/n,pz=v+dz*j/n;
+              assert.ok(inPark(px,pz) && safe(px,pz,seat.y) && coll.roofAt(px,pz,Infinity)===-Infinity,
+                'blocked bench approach at '+[px,pz]);
+            }
+          }
+          if (i>0 && i+2<p.length || (i ? n1 : n0).some(([c,,cross])=>c.c===7 && !cross)) pause=true;
           seats.add(seat.k);
           pl.free(seat.k);
         }
@@ -230,6 +316,9 @@ async function checkParkWalks() {
       }
     }
     assert.ok(seats.size,'reachable seat at '+tile);
+    // Reversing at an isolated endpoint starts a wait before idle() can
+    // look for a seat. A walk-by counts only at an interior or linked stop.
+    assert.ok(pause, 'no usable resting point at '+tile);
     if (tile==='10,4') assert.ok([...seats].some(k=>k.endsWith(':529071:246131')), 'reach the slatted seat beyond both light and shelter');
     console.log('[PASS] Park path', {tile, samples, seats:seats.size});
   }
