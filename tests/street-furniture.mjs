@@ -14,6 +14,7 @@ const p = { x:-2455.466, y:45.3, z:9549.22 };
 const field = 'seoul-street-furniture';
 const scene = new Scene(), coll = new ChunkCollider();
 const saved = globalThis.fetch;
+const savedGame = globalThis.__game;
 let low = false, api;
 globalThis.fetch = async link => {
   if (link.endsWith('chunks/bake-tiles.json')) return Response.json(tiles);
@@ -32,6 +33,19 @@ async function setup(batch) {
     api.update(.25,p,'noon');
     await new Promise(setImmediate);
   }
+  // Seoul National University Station has real canopies next to the
+  // crossing. They must remain independently foldable in both draw paths.
+  const shade = scene.getObjectByName('seoul-crosswalk-shade');
+  assert.ok(shade?.count && !shade.streetBatch);
+  for (const [month, mode, open] of [[4,'clear',false],[5,'clear',true],
+      [8,'storm',false],[9,'clear',true],[10,'clear',false]]) {
+    globalThis.__game = { month, weather:{mode} };
+    api.update(.1,p,'noon');
+    assert.equal(shade.visible, open, month+' '+mode);
+  }
+  globalThis.__game = { month:7, weather:{mode:'clear'} };
+  api.update(.1,p,'noon');
+  assert.ok(shade.visible);
 }
 try {
   await setup(false);
@@ -93,4 +107,5 @@ try {
 } finally {
   api?.dispose();
   globalThis.fetch = saved;
+  globalThis.__game = savedGame;
 }
