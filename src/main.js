@@ -616,12 +616,14 @@ function enterCity(pk, bs, named, loading) {
       await m.run(window.__game, bs, toast, ready);
     }
   };
-  void startWhenReady(() => {
+  void startWhenReady(async () => {
+    // 로딩 화면 뒤에서 먼저 그리기 시작하고, 셰이더가 준비되어 빠진 물체가 없을 때(늦어도 4초) 걷는다
+    clock._t = performance.now();
+    requestAnimationFrame(loop);
+    await zeroHitch.whenWhole();
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
       loading.style.display = 'none';
-      clock._t = performance.now();
-      requestAnimationFrame(loop);
     };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare).catch(e => console.warn('[spawn]', e));
@@ -673,7 +675,7 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); renderer.render(scene, camera); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame(); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
 }
 
