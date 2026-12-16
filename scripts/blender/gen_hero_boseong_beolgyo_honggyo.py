@@ -170,13 +170,38 @@ SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
 CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
 
 
+def streaks(face):
+    # October 2012 views 03 and 04. Two streaks between the outer supports,
+    # with a softer dark patch over the second support. Interpolate on the
+    # existing curb plane so neither the joints nor the deck grade move.
+    left, right, top_right, top_left = faces.pop(face)
+    base = colors.pop(face)
+    def along(a, b, t):
+        vertices.append(tuple(u + t*(v-u) for u, v in zip(vertices[a], vertices[b])))
+        return len(vertices)-1
+
+    low, high = left, top_left
+    for t, drift in ((.33, 0), (.396, .014), (.426, .01), (.462, .006),
+                     (.493, .008), (.514, .009), (.552, 0), (.87, 0),
+                     (.95, -.012), (.985, -.008), (1, 0)):
+        bottom = along(left, right, t) if t < 1 else right
+        top = along(top_left, top_right, t+drift) if t < 1 else top_right
+        faces.append((low, bottom, top, high))
+        colors.append(base)
+        low, high = bottom, top
+
+
 def roadway():
     def slab(a,b,low,high):
         return strip(a,b,lambda x: deck(x)+low,lambda x: deck(x)+high)
 
     # The concealed bed follows the curb segments, independent of slab seams.
-    for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
-        prism(slab(a, b, -.26, -.035), -2.17, 2.17, STONE)
+    # Share one bed across the joints, omitting paired internal end caps.
+    bed = [(x, deck(x)-.26) for x in CURB_ENDS]
+    bed += [(x, deck(x)-.035) for x in reversed(CURB_ENDS)]
+    prism(bed, -2.17, 2.17, STONE)
+    for _ in CURB_ENDS[2:]:
+        randomizer.random()  # retain the seeded paving colors
     for i in range(48):
         for y0, y1, offset in PAVING:
             step = CENTER_PITCHES if offset == 0 else 1
@@ -187,8 +212,11 @@ def roadway():
             prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
         for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+            front = len(faces)
             prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
+            if side == -1 and a == SUPPORTS[1]:
+                streaks(front)
         for index, x in enumerate(SUPPORTS):
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
             # October 2012, views 03 and 04. On the photographed side,
@@ -213,6 +241,13 @@ def roadway():
 def weathered_stone(point, color):
     """Estimated mineral staining, October 2012 views 01 and 03."""
     x, y, z = point
+    if y < -2.24 and SUPPORTS[1] < x < SUPPORTS[2]:
+        t = (x - SUPPORTS[1] - .006) / (SUPPORTS[2] - SUPPORTS[1] - .012)
+        upper = z > deck(x) - .1
+        dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
+        dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
+        dark += (.31 if upper else .61) * math.exp(-((t - .969) / .056)**2)
+        return (*(c*(1-dark) for c in color[:3]), 1.0)
     if z >= 2.65:
         return color
     # A broken, cool band crosses the ring and facing at the exposed feet.
@@ -289,7 +324,7 @@ def review(baseline=False):
     for x, drop in ((-9.78, .22), (-6.52, .33), (1.704, .22),
                     (3.408, .21), (5.112, .18), (6.816, .16)):
         for side in (-1, 1):
-            exposed = .30 if (baseline and x > 0) or side == 1 else drop
+            exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
                                      (-.18, .1, False), (.18, .1, False)):
@@ -392,6 +427,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("curb-stains", (-12.8, -8, 4.65), (-9.4, -2, 3.77), 5.6),
         ("broad-curb", (4.26, -14, 2.2), (4.26, -2, 3.38), 10.4),
         ("corbels", (-11.3, -8, 4.59), (-8.15, -2, 3.53), 5.2),
         ("vault-patina", (-10.5, -6.9, 2.8), (-5.0, 0, 1.60), 7.5),
@@ -408,10 +444,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "broad-curb":
+            if name != "curb-stains":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("broad-curb", "elevation"):
+        elif "--focused" in sys.argv and name not in ("curb-stains", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
