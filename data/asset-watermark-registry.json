@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1666,
-  "layer2Assets": 1561,
+  "totalAssets": 1696,
+  "layer2Assets": 1591,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -2818,6 +2818,21 @@
       "tris": 19100
     },
     {
+      "path": "models/heroes/boseong-beolgyo-honggyo.glb",
+      "watermarkId": "models/heroes/boseong-beolgyo-honggyo.glb",
+      "sha256": "7757c957f4640d8b9e7d48b092681165ce9e49ba37d5d194c54b83b31fe672fc",
+      "bytes": 1064884,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 1143,
+      "matchedBits": 1139,
+      "matchRate": 0.9965,
+      "zScore": 33.5717,
+      "tris": 15196
+    },
+    {
       "path": "models/heroes/boseong-deungnyang-station.glb",
       "watermarkId": "models/heroes/boseong-deungnyang-station.glb",
       "sha256": "bde3afb8ac246d530f05a9b5ee2c2dc07ebe1ba208565c61692b997162e56768",
@@ -3063,6 +3078,21 @@
       "matchRate": 1,
       "zScore": 40.7431,
       "tris": 2328
+    },
+    {
+      "path": "models/heroes/busan-yeongdo-lighthouse.glb",
+      "watermarkId": "models/heroes/busan-yeongdo-lighthouse.glb",
+      "sha256": "9aa245cf9c04b22c7b061f18de96c593f2f71ab36c91f552a4920ec017156790",
+      "bytes": 735912,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 669,
+      "matchedBits": 667,
+      "matchRate": 0.99701,
+      "zScore": 25.7104,
+      "tris": 10600
     },
     {
       "path": "models/heroes/buyeo-busosanseong-nakhwaam.glb",
@@ -6894,6 +6924,21 @@
       "tris": 13980
     },
     {
+      "path": "models/heroes/changwon-bonglimsa-pagoda.glb",
+      "watermarkId": "models/heroes/changwon-bonglimsa-pagoda.glb",
+      "sha256": "ee875eccc4fe6f33842a042b4f38eda816106b4c56db2630cb72ebc02b4c6b63",
+      "bytes": 535844,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 631,
+      "matchedBits": 631,
+      "matchRate": 1,
+      "zScore": 25.1197,
+      "tris": 10038
+    },
+    {
       "path": "models/heroes/changwon-ceco.glb",
       "watermarkId": "models/heroes/changwon-ceco.glb",
       "sha256": "d4a203caf80bb4bb7b037a02641b399d7b9939be316b37da096957fafef51ce5",
@@ -6937,6 +6982,21 @@
       "matchRate": 1,
       "zScore": 25.1396,
       "tris": 9852
+    },
+    {
+      "path": "models/heroes/cheonan-cheonheungsa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/cheonan-cheonheungsa-flagpole-supports.glb",
+      "sha256": "d9718e1dcd5fd80df77ffedc01186beb1112b6df9b5d6d09173d8d744532e9e6",
+      "bytes": 795580,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1851,
+      "matchedBits": 1850,
+      "matchRate": 0.99946,
+      "zScore": 42.9768,
+      "tris": 28198
     },
     {
       "path": "models/heroes/cheonan-cheonheungsa-pagoda.glb",
@@ -7127,6 +7187,21 @@
       "matchRate": 1,
       "zScore": 25.6515,
       "tris": 676
+    },
+    {
+      "path": "models/heroes/cheongju-gyesanri-pagoda.glb",
+      "watermarkId": "models/heroes/cheongju-gyesanri-pagoda.glb",
+      "sha256": "83d563929ab703d507b3144f414317295fa4f5deb649d38a08b54b19ad67ec0a",
+      "bytes": 1261076,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1063,
+      "matchedBits": 1063,
+      "matchRate": 1,
+      "zScore": 32.6037,
+      "tris": 17088
     },
     {
       "path": "models/heroes/cheongju-yongdusa-flagpole.glb",
@@ -7336,6 +7411,21 @@
       "matchRate": 1,
       "zScore": 58.983,
       "tris": 18176
+    },
+    {
+      "path": "models/heroes/chuncheon-geunhwadong-flagpole-supports.glb",
+      "watermarkId": "models/heroes/chuncheon-geunhwadong-flagpole-supports.glb",
+      "sha256": "935048a05fecd6dddd325171ac6ab458e259ef348ef651128a67bf85de814b6a",
+      "bytes": 943568,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 2354,
+      "matchedBits": 2354,
+      "matchRate": 1,
+      "zScore": 48.518,
+      "tris": 38190
     },
     {
       "path": "models/heroes/chuncheon-old-baegyangri-station.glb",
@@ -7801,6 +7891,21 @@
       "tris": 8349
     },
     {
+      "path": "models/heroes/daegu-donghwasa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/daegu-donghwasa-flagpole-supports.glb",
+      "sha256": "7fbfe768dcb6bd0d687806d4d06faa680ed47ae1bdd79b067f27e9d5d2f36367",
+      "bytes": 671212,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1596,
+      "matchedBits": 1585,
+      "matchRate": 0.993108,
+      "zScore": 39.3993,
+      "tris": 26122
+    },
+    {
       "path": "models/heroes/daegu-jincheondong-menhir.glb",
       "watermarkId": "models/heroes/daegu-jincheondong-menhir.glb",
       "sha256": "b87a6f2fc4f98182439d65981e770922d3e34fa1c24bf644b66a65fc011c6fd0",
@@ -8044,6 +8149,21 @@
       "matchRate": 1,
       "zScore": 20.4695,
       "tris": 6324
+    },
+    {
+      "path": "models/heroes/damyang-namsanri-pagoda.glb",
+      "watermarkId": "models/heroes/damyang-namsanri-pagoda.glb",
+      "sha256": "e77406a3df93b2124695c05e0819d6413f8cbe34e4f6a7a2150ded2429366271",
+      "bytes": 959668,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 895,
+      "matchedBits": 895,
+      "matchRate": 1,
+      "zScore": 29.9166,
+      "tris": 13888
     },
     {
       "path": "models/heroes/damyang-soswaewon.glb",
@@ -9185,6 +9305,21 @@
       ]
     },
     {
+      "path": "models/heroes/gangneung-daechangri-flagpole-supports.glb",
+      "watermarkId": "models/heroes/gangneung-daechangri-flagpole-supports.glb",
+      "sha256": "dcb5fe930808aacb5ab69bde957b08a933d042adb0e7460dc10076f21bbd2e70",
+      "bytes": 902784,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 2303,
+      "matchedBits": 2303,
+      "matchRate": 1,
+      "zScore": 47.9896,
+      "tris": 37936
+    },
+    {
       "path": "models/heroes/gangneung-gulsansa-flagpole-supports.glb",
       "watermarkId": "models/heroes/gangneung-gulsansa-flagpole-supports.glb",
       "sha256": "d41fe57fd84481c0af68f22539094446e439a3845bba43b99b1916d8bf883a0f",
@@ -9555,6 +9690,21 @@
       "tris": 5968
     },
     {
+      "path": "models/heroes/gimje-geumsansa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/gimje-geumsansa-flagpole-supports.glb",
+      "sha256": "80795bd7b226d051dddcaa121912430abfb741ec29dc0df44bfd7c630b729c5c",
+      "bytes": 1216648,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 2912,
+      "matchedBits": 2911,
+      "matchRate": 0.999657,
+      "zScore": 53.9259,
+      "tris": 46928
+    },
+    {
       "path": "models/heroes/gimje-geumsansa-hexagonal-pagoda.glb",
       "watermarkId": "models/heroes/gimje-geumsansa-hexagonal-pagoda.glb",
       "sha256": "acfb1831148acf23b5ea6e8bf49deca379a8b3b03b5c79210b05bce4a4892cd3",
@@ -9895,6 +10045,36 @@
       ]
     },
     {
+      "path": "models/heroes/gongju-banjukdong-flagpole-supports.glb",
+      "watermarkId": "models/heroes/gongju-banjukdong-flagpole-supports.glb",
+      "sha256": "937d050492f1455c2bae84f11c750880207019e8e1ea906406aaec893a93d132",
+      "bytes": 638828,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1393,
+      "matchedBits": 1393,
+      "matchRate": 1,
+      "zScore": 37.3229,
+      "tris": 22336
+    },
+    {
+      "path": "models/heroes/gongju-gapsa-flagpole.glb",
+      "watermarkId": "models/heroes/gongju-gapsa-flagpole.glb",
+      "sha256": "c78db7daac59eae0b8fd62333586287f32f3a37a6fa9e682065e1d1d3f8e7801",
+      "bytes": 431508,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 707,
+      "matchedBits": 707,
+      "matchRate": 1,
+      "zScore": 26.5895,
+      "tris": 13036
+    },
+    {
       "path": "models/heroes/gongju-gongsanseong-geumseoru.glb",
       "watermarkId": "models/heroes/gongju-gongsanseong-geumseoru.glb",
       "sha256": "2c5f798aa487eae53983a44acbf54c0c0df09c4a9078ede4a93d06bca5b5d910",
@@ -10226,6 +10406,21 @@
       "matchRate": 1,
       "zScore": 23.7487,
       "tris": 8500
+    },
+    {
+      "path": "models/heroes/gunsan-maldo-lighthouse.glb",
+      "watermarkId": "models/heroes/gunsan-maldo-lighthouse.glb",
+      "sha256": "9fef1684f77188370b7eaa2929de24926a18fb3a17e948e0c0b5b553bbdd5c95",
+      "bytes": 609444,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 741,
+      "matchedBits": 741,
+      "matchRate": 1,
+      "zScore": 27.2213,
+      "tris": 10576
     },
     {
       "path": "models/heroes/gunsan-old-impi-station.glb",
@@ -11411,6 +11606,21 @@
           ]
         }
       ]
+    },
+    {
+      "path": "models/heroes/hanam-dongsa-five-story-pagoda.glb",
+      "watermarkId": "models/heroes/hanam-dongsa-five-story-pagoda.glb",
+      "sha256": "d19c198a1811b2c2b31462fe87a609b29991b4111284196fca238fa998856c0e",
+      "bytes": 579996,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 601,
+      "matchedBits": 601,
+      "matchRate": 1,
+      "zScore": 24.5153,
+      "tris": 9952
     },
     {
       "path": "models/heroes/hanam-dongsa-three-story-pagoda.glb",
@@ -12980,6 +13190,21 @@
       "tris": 2896
     },
     {
+      "path": "models/heroes/hongseong-ogwanri-flagpole-supports.glb",
+      "watermarkId": "models/heroes/hongseong-ogwanri-flagpole-supports.glb",
+      "sha256": "6639df3f705b6c3a0d391d7cdc0bbcd5479dce0cf709ead5e3995dbae4b222ee",
+      "bytes": 1091112,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 2790,
+      "matchedBits": 2790,
+      "matchRate": 1,
+      "zScore": 52.8205,
+      "tris": 44802
+    },
+    {
       "path": "models/heroes/hwacheon-gyeseongri-lantern.glb",
       "watermarkId": "models/heroes/hwacheon-gyeseongri-lantern.glb",
       "sha256": "714b11175cfbfd80666cd9f2dde098f89ce444c9ae86e1d8586abf429171d8db",
@@ -13723,17 +13948,17 @@
     {
       "path": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
       "watermarkId": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
-      "sha256": "7849a2a1785ae529b3003002093a7de9c20ec3cc51d51e405ffe579328f5291f",
-      "bytes": 1353808,
+      "sha256": "bb4c01fab80d8462d9b987d2781951be3614ee2e103cd036e648110c35dc7b85",
+      "bytes": 1214380,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1782,
-      "matchedBits": 1782,
+      "geomBits": 1942,
+      "matchedBits": 1942,
       "matchRate": 1,
-      "zScore": 42.2137,
-      "tris": 25228
+      "zScore": 44.0681,
+      "tris": 23265
     },
     {
       "path": "models/heroes/jeju-airport-terminal.glb",
@@ -13805,6 +14030,21 @@
       "matchRate": 1,
       "zScore": 38.6135,
       "tris": 2934
+    },
+    {
+      "path": "models/heroes/jeju-chagwido-lighthouse.glb",
+      "watermarkId": "models/heroes/jeju-chagwido-lighthouse.glb",
+      "sha256": "60b51f1bae42da46093e3e72229e54102ae27240eca2fde7e3c2dbd1681ecaeb",
+      "bytes": 478600,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 673,
+      "matchedBits": 672,
+      "matchRate": 0.998514,
+      "zScore": 25.8651,
+      "tris": 10990
     },
     {
       "path": "models/heroes/jeju-chujado-lighthouse.glb",
@@ -16865,17 +17105,17 @@
     {
       "path": "models/heroes/namwon-gwanghallu.glb",
       "watermarkId": "models/heroes/namwon-gwanghallu.glb",
-      "sha256": "f66fa6df5efa4a9cdc5dd10133dd014f7fda8ba35da978147074f08464d0e77b",
-      "bytes": 1525064,
+      "sha256": "68d542adcc1dc41654e89dad15ddad1b2263c8fc1cc84069a0192074ac9735e0",
+      "bytes": 877056,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2513,
-      "matchedBits": 2358,
-      "matchRate": 0.938321,
-      "zScore": 43.9459,
-      "tris": 36679,
+      "geomBits": 1971,
+      "matchedBits": 1879,
+      "matchRate": 0.953323,
+      "zScore": 40.2514,
+      "tris": 25386,
       "quantTransforms": [
         {
           "s": [
@@ -17366,6 +17606,21 @@
       "matchRate": 1,
       "zScore": 23.3452,
       "tris": 8352
+    },
+    {
+      "path": "models/heroes/ongjin-budo-lighthouse.glb",
+      "watermarkId": "models/heroes/ongjin-budo-lighthouse.glb",
+      "sha256": "c24a99f38188d25da61b2b3c854c554446077cebdf6bff57cf1b825eef1ede23",
+      "bytes": 1188540,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 1704,
+      "matchedBits": 1699,
+      "matchRate": 0.997066,
+      "zScore": 41.0373,
+      "tris": 26452
     },
     {
       "path": "models/heroes/ongjin-socheongdo-lighthouse.glb",
@@ -23034,6 +23289,21 @@
       ]
     },
     {
+      "path": "models/heroes/seosan-bowonsa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/seosan-bowonsa-flagpole-supports.glb",
+      "sha256": "8c3fc4e1def86712c773be3e3f94afa8a254204636702268b545b8a3ef04e1e9",
+      "bytes": 1084456,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 2811,
+      "matchedBits": 2811,
+      "matchRate": 1,
+      "zScore": 53.0189,
+      "tris": 43572
+    },
+    {
       "path": "models/heroes/seosan-bowonsa-pagoda.glb",
       "watermarkId": "models/heroes/seosan-bowonsa-pagoda.glb",
       "sha256": "3bae3cc848c4078856e722c02d7241133710e92ffbdd21c6c679ddc31ce155a0",
@@ -23066,88 +23336,88 @@
     {
       "path": "models/heroes/seoul-arts-center.glb",
       "watermarkId": "models/heroes/seoul-arts-center.glb",
-      "sha256": "a645b0945106ca4b72e4d7a989bc5bbd5c076b38db59af3f6b07a0278b84817c",
-      "bytes": 40196,
+      "sha256": "a2b58466036976ae1b77368da7e4732fb744e6948edfa2017f34b62a31bdc945",
+      "bytes": 960840,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
-      "geomMask": 0,
-      "geomBits": 1967,
-      "matchedBits": 1967,
-      "matchRate": 1,
-      "zScore": 44.3509,
-      "tris": 2560,
+      "geomMask": 7,
+      "geomBits": 2470,
+      "matchedBits": 2123,
+      "matchRate": 0.859514,
+      "zScore": 35.7351,
+      "tris": 27675,
       "quantTransforms": [
         {
           "s": [
-            0.002199251265326014,
-            0.002199251265326014,
-            0.002199251265326014
+            0.004921948800253017,
+            0.004921948800253017,
+            0.004921948800253017
           ],
           "t": [
-            -6.5,
-            8.649999618530273,
-            -11.162864685058594
+            104.27749633789062,
+            10.184999465942383,
+            -12.0054931640625
           ]
         },
         {
           "s": [
-            0.0022881217670385375,
-            0.0022881217670385375,
-            0.0022881217670385375
+            0.0005203406797008518,
+            0.0005203406797008518,
+            0.0005203406797008518
           ],
           "t": [
-            -4.700000762939453,
-            23.224999994039536,
-            -13.174886703491211
+            94,
+            6.43999981880188,
+            35.000000953674316
           ]
         },
         {
           "s": [
-            0.0022745274768363323,
-            0.0022745274768363323,
-            0.0022745274768363323
+            0.0049851987091743405,
+            0.0049851987091743405,
+            0.0049851987091743405
           ],
           "t": [
-            -4.899999618530273,
-            -3.899999976158142,
-            -13.029441833496094
+            102.35000610351562,
+            9.424675941467285,
+            -22.777498245239258
           ]
         },
         {
           "s": [
-            0.001592771619968529,
-            0.001592771619968529,
-            0.001592771619968529
+            0.004974517044587542,
+            0.004974517044587542,
+            0.004974517044587542
           ],
           "t": [
-            -9.200000762939453,
-            11.424999618902802,
-            -20.990346908569336
+            102.5,
+            -3.0999999046325684,
+            -12.020000457763672
           ]
         },
         {
           "s": [
-            0.00214825252205007,
-            0.00214825252205007,
-            0.00214825252205007
+            0.004074182305769804,
+            0.004074182305769804,
+            0.004074182305769804
           ],
           "t": [
-            -5.600000381469727,
-            22.59999966621399,
-            -13.621789932250977
+            80.08127021789551,
+            3.0196757316589355,
+            -38.5649995803833
           ]
         },
         {
           "s": [
-            0.0010002441655386392,
-            0.0010002441655386392,
-            0.0010002441655386392
+            0.0049759666924146725,
+            0.0049759666924146725,
+            0.0049759666924146725
           ],
           "t": [
-            -5.500000953674316,
-            1.659999966621399,
-            -15.762500286102295
+            102.54750061035156,
+            6.3691253662109375,
+            -26.952499389648438
           ]
         }
       ]
@@ -25440,6 +25710,36 @@
       "tris": 7628
     },
     {
+      "path": "models/heroes/sinan-hongdo-lighthouse.glb",
+      "watermarkId": "models/heroes/sinan-hongdo-lighthouse.glb",
+      "sha256": "9613784934babf134a05010766f561a710e970f8504011066cac6c673527d88e",
+      "bytes": 385928,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 371,
+      "matchedBits": 371,
+      "matchRate": 1,
+      "zScore": 19.2614,
+      "tris": 4988
+    },
+    {
+      "path": "models/heroes/sinan-musimsa-pagoda.glb",
+      "watermarkId": "models/heroes/sinan-musimsa-pagoda.glb",
+      "sha256": "f68cb6752f41b7dd94024d40cb6e19d9de3ceadda20ba40d05317fcb4439a00a",
+      "bytes": 588760,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 862,
+      "matchedBits": 861,
+      "matchRate": 0.99884,
+      "zScore": 29.2917,
+      "tris": 14204
+    },
+    {
       "path": "models/heroes/sinchon-dept-store.glb",
       "watermarkId": "models/heroes/sinchon-dept-store.glb",
       "sha256": "f275677c1d5ea0419d0835f47c3da3803cb683886aa9c659f10f5df3f8c65c40",
@@ -26006,6 +26306,21 @@
       ]
     },
     {
+      "path": "models/heroes/taean-gyeongnyeolbido-lighthouse.glb",
+      "watermarkId": "models/heroes/taean-gyeongnyeolbido-lighthouse.glb",
+      "sha256": "cfc4a878f8222df4fe24a84e07361d1fce139b370b4fda425423a3f4a00227e7",
+      "bytes": 862268,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 1864,
+      "matchedBits": 1862,
+      "matchRate": 0.998927,
+      "zScore": 43.0814,
+      "tris": 28552
+    },
+    {
       "path": "models/heroes/taean-heungjusa-pagoda.glb",
       "watermarkId": "models/heroes/taean-heungjusa-pagoda.glb",
       "sha256": "81349535151a918ff2b1ad7444b986aa814d2f30c9b26ad5c60c4024166cca2d",
@@ -26019,6 +26334,21 @@
       "matchRate": 1,
       "zScore": 32.1559,
       "tris": 2036
+    },
+    {
+      "path": "models/heroes/taean-ongdo-lighthouse.glb",
+      "watermarkId": "models/heroes/taean-ongdo-lighthouse.glb",
+      "sha256": "ff0cfccbaec999c5157a5e60ebb99d83e975078c65a55c85509d907e744ca8f5",
+      "bytes": 917696,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 1273,
+      "matchedBits": 1271,
+      "matchRate": 0.998429,
+      "zScore": 35.567,
+      "tris": 19327
     },
     {
       "path": "models/heroes/taebaek-bonjeoksa-pagoda.glb",
@@ -26205,6 +26535,21 @@
           ]
         }
       ]
+    },
+    {
+      "path": "models/heroes/tongyeong-somaemuldo-lighthouse.glb",
+      "watermarkId": "models/heroes/tongyeong-somaemuldo-lighthouse.glb",
+      "sha256": "41d1d46d3c97a596dfa5192a335fab8bb8a47a7077401e5c52e9cea45a55d5fc",
+      "bytes": 655220,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 1307,
+      "matchedBits": 1306,
+      "matchRate": 0.999235,
+      "zScore": 36.0971,
+      "tris": 20651
     },
     {
       "path": "models/heroes/tower-palace.glb",
@@ -26541,6 +26886,21 @@
       "tris": 7200
     },
     {
+      "path": "models/heroes/ulleung-dokdo-lighthouse.glb",
+      "watermarkId": "models/heroes/ulleung-dokdo-lighthouse.glb",
+      "sha256": "188b50f9a171f790553b006378f474aa2d82086ccadefd024b82715a1f6585e0",
+      "bytes": 481708,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 509,
+      "matchedBits": 509,
+      "matchRate": 1,
+      "zScore": 22.561,
+      "tris": 7400
+    },
+    {
       "path": "models/heroes/ulleung-taeha-lighthouse.glb",
       "watermarkId": "models/heroes/ulleung-taeha-lighthouse.glb",
       "sha256": "6ef85f60ff001bdbe994b09abd9c1381a6bafec6767d4b2523fa72d89c79a4a4",
@@ -26629,6 +26989,36 @@
       "matchRate": 1,
       "zScore": 16.3401,
       "tris": 3756
+    },
+    {
+      "path": "models/heroes/ulsan-taehwasa-stupa.glb",
+      "watermarkId": "models/heroes/ulsan-taehwasa-stupa.glb",
+      "sha256": "9d0a70072747a3682b3505c6abb3821776079ffb3e940811ce39faf379e130ec",
+      "bytes": 1186732,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 3282,
+      "matchedBits": 3279,
+      "matchRate": 0.999086,
+      "zScore": 57.184,
+      "tris": 51546
+    },
+    {
+      "path": "models/heroes/ulsan-ulgi-old-lighthouse.glb",
+      "watermarkId": "models/heroes/ulsan-ulgi-old-lighthouse.glb",
+      "sha256": "8e6fb5d303bb7770095ccb2881bdbe891520d470e11ebfbfc78f0366723740e5",
+      "bytes": 891868,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1316,
+      "matchedBits": 1309,
+      "matchRate": 0.994681,
+      "zScore": 35.8908,
+      "tris": 19976
     },
     {
       "path": "models/heroes/uni-ewha-gate.glb",
@@ -27456,6 +27846,21 @@
       "tris": 5904
     },
     {
+      "path": "models/heroes/yeongju-buseoksa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/yeongju-buseoksa-flagpole-supports.glb",
+      "sha256": "b5d9251c4a082735cc38f16f429e5f7471468698df4ff646eebbcd2ef890c262",
+      "bytes": 1038988,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 2493,
+      "matchedBits": 2493,
+      "matchRate": 1,
+      "zScore": 49.93,
+      "tris": 39118
+    },
+    {
       "path": "models/heroes/yeongju-buseoksa-muryangsujeon.glb",
       "watermarkId": "models/heroes/yeongju-buseoksa-muryangsujeon.glb",
       "sha256": "7b24280c00f3d9a9c6e7d65012915c4242a322ad87a191de9731648857b1c1d6",
@@ -27499,6 +27904,21 @@
       "matchRate": 1,
       "zScore": 27.2213,
       "tris": 792
+    },
+    {
+      "path": "models/heroes/yeongju-suksusa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/yeongju-suksusa-flagpole-supports.glb",
+      "sha256": "5dda36ef41328a6026eb91d8394550008ab50c317eac51f24509b6abfbddb87a",
+      "bytes": 693936,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1468,
+      "matchedBits": 1468,
+      "matchRate": 1,
+      "zScore": 38.3145,
+      "tris": 22428
     },
     {
       "path": "models/heroes/yeongwol-jangneung.glb",
@@ -27658,6 +28078,21 @@
       ]
     },
     {
+      "path": "models/heroes/yeosu-baekyado-lighthouse.glb",
+      "watermarkId": "models/heroes/yeosu-baekyado-lighthouse.glb",
+      "sha256": "12231f6e33aa9b295bbc736e5c0d2f33492e01f8ccd0b598293fc18891dc987e",
+      "bytes": 727144,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 986,
+      "matchedBits": 982,
+      "matchRate": 0.995943,
+      "zScore": 31.1459,
+      "tris": 15832
+    },
+    {
       "path": "models/heroes/yeosu-expo-big-o.glb",
       "watermarkId": "models/heroes/yeosu-expo-big-o.glb",
       "sha256": "f4d31f6f3bee659112b9e7ca9fd3e9ae92d776ce4950c2d105fe3ae88d2f723d",
@@ -27716,6 +28151,21 @@
       "matchRate": 1,
       "zScore": 29.6142,
       "tris": 930
+    },
+    {
+      "path": "models/heroes/yeosu-odongdo-lighthouse.glb",
+      "watermarkId": "models/heroes/yeosu-odongdo-lighthouse.glb",
+      "sha256": "bd3b3764ad28cb9fb63b49960a1908088cabe5332590bc56364b6c0a064efa1f",
+      "bytes": 219180,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 366,
+      "matchedBits": 366,
+      "matchRate": 1,
+      "zScore": 19.1311,
+      "tris": 5148
     },
     {
       "path": "models/heroes/yeosu-old-yulchon-station.glb",
