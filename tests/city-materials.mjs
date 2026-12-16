@@ -1,4 +1,6 @@
 // Fragment hook costs are source-level bounds, not counts of machine instructions.
+import { prepareLandmarkMaterial, softenHighlights } from '../src/surface-highlights.js';
+import { MeshStandardMaterial, ShaderLib } from 'three';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const sh = JSON.parse(readFileSync(new URL('../public/data/streamer-shaders.json', import.meta.url)));
@@ -15,6 +17,43 @@ const fract = x => x - Math.floor(x);
 const mean = values => values.reduce((a, v) => a + v, 0) / values.length;
 const sample = f => Array.from({ length: 1024 }, (_, i) => f((i + .5) / 1024));
 const variance = values => { const m = mean(values); return mean(values.map(x => (x - m) ** 2)); };
+
+// Sample the baked response, including the boundaries between puddles,
+// wet asphalt and rough paving. A wet pavement must retain its grain.
+{
+  const rough = sh.road[2][1];
+  const film = rough.match(/rdFilm=mix\(([.\d]+),([.\d]+),rdPud\)/);
+  const paving = Number(rough.match(/mix\(([.\d]+),rdFilm,stRoad\),uWet\)/)?.[1]);
+  assert.ok(film && paving >= .55 && paving < .82);
+  const wet = Number(film[1]), pool = Number(film[2]);
+  assert.ok(pool >= .25 && pool < wet && wet < paving);
+  assert.ok(sh.ui.mats.glass.mt <= .05 && sh.ui.mats.glass.r >= .28);
+  for (const [key, mask] of [['wall','wWm'], ['px','gPm'], ['shop','shG']]) {
+    const value = (index) => Number(sh[key][index][1].match(new RegExp(',([.0-9]+)[^,]*,' + mask + '[)]'))?.[1]);
+    assert.ok(value(2) >= (key === 'shop' ? .28 : .18) && value(3) <= .05, key + ' pane response');
+  }
+  const shader = { fragmentShader: ShaderLib.standard.fragmentShader };
+  softenHighlights(shader, 'road');
+  const src = shader.fragmentShader;
+  const start = src.indexOf('vec3 glint ='), end = src.indexOf('}', start);
+  assert.ok(start > src.indexOf('#include <lights_fragment_end>') && end < src.indexOf('vec3 outgoingLight'));
+  const knee = src.slice(start, end);
+  assert.ok(knee.includes('directSpecular *= gain') && knee.includes('indirectSpecular *= gain'));
+  assert.doesNotMatch(knee, /Diffuse|emissive/i);
+  for (const name of ['Jonggak_Glazing', 'CurtainWall']) {
+    const pane = new MeshStandardMaterial({ name, roughness: .25, metalness: .49 });
+    prepareLandmarkMaterial(pane);
+    assert.equal(pane.metalness, .04);
+    assert.equal(pane.roughness, .25);
+    const materialShader = { fragmentShader: ShaderLib.standard.fragmentShader };
+    pane.onBeforeCompile(materialShader);
+    assert.ok(materialShader.fragmentShader.includes('directSpecular *= gain'));
+    assert.notEqual(materialShader.fragmentShader, shader.fragmentShader);
+  }
+  const stone = new MeshStandardMaterial({ name: 'DressedGranite', roughness: .84, metalness: .02 });
+  prepareLandmarkMaterial(stone);
+  assert.equal(stone.onBeforeCompile, MeshStandardMaterial.prototype.onBeforeCompile);
+}
 
 // On a vertical pane the reflected upward component equals minus the eye vector's y.
 for (const [hook, eye] of [['wall', 'wEye'], ['px', 'gEye']]) {

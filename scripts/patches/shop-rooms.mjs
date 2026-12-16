@@ -140,8 +140,10 @@ export function applyShopRooms({ shop, ui }) {
   }
   #endif
   `);
-  shop[2][1]='float shFR=mix(mix(.46,.34,shFrm),.56,shPan);roughnessFactor=mix(mix(mix(.52,.86,shK),.155,shG),shFR,shF);';
-  shop[3][1]='float shFM=mix(mix(.28,.56,shFrm),.22,shPan);metalnessFactor=mix(mix(mix(.31,.04,shK),.16,shG),shFM,shF);';
+  shop[2][1]='float shFR=mix(mix(.49,.43,shFrm),.59,shPan);roughnessFactor=mix(mix(mix(.52,.86,shK),.33,shG),shFR,shF);';
+  shop[3][1]='float shFM=mix(mix(.28,.56,shFrm),.22,shPan);metalnessFactor=mix(mix(mix(.31,.04,shK),.035,shG),shFM,shF);';
+
+  shop[5][1]='radiance*=1.-.8*S(.5,1.,uNight)*shG;\nradiance*=1.-.22*shG*(1.-uNight);';
 
   // Keep the recipe's emissive mask, opening hours and shared dusk curve.
   // The material sees linear RGB. Interior daylight is indirect light under an awning.

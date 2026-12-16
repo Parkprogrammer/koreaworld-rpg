@@ -941,6 +941,13 @@ export async function createCityInteract(g) {
   const indoor = () => (indP ||= import(new URL('interact/indoor-ui.js', D.baseURI).href + retry).then(m => m.indoorUi({ D, cls: 'ci-inside', id: 'ci-ui', active: () => !!inside, isBusy: () => open, toast: m2 => g.toast(m2), noOut: T.noOut })));
   // 가게 안: 실내 방을 문 앞에 만들고 카메라를 실내 레이어만 보게 합니다
   let inside = null, roomMod = null, peopleMod = null;
+  // A missing optional module should only affect this visit. Browsers
+  // remember a failed import by URL even after the connection recovers.
+  const loadPeople = () => peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href + retry).catch(() => {
+    retry = '?retry=' + Date.now();
+    peopleMod = null;
+    return null;
+  });
   // 들어가는 0.5초 동안 한 번 더 누르면 가게가 두 번 만들어져, 나간 뒤에도 카메라가 실내 층만 보고(검은 화면) 그리기가 실내에 묶이던 문제가 있었다.
   // 그래서 들어가는 중에는 다시 들어가지 않고, 바깥 카메라 층과 원래 그리기 함수는 실내가 아닐 때 한 번만 기억한다.
   let entering = null, baseMask = null, baseRender = null;
@@ -965,13 +972,13 @@ export async function createCityInteract(g) {
     // 입장 중 시민 모델이 불러와지는 경우에도 문을 통과한 뒤 같은 명단과 외모를 쓴다.
     const loading = g.npc?.() || (!/[?&]npc=0(?:&|$)/.test(location.search) && window.__game?.ensureNpc?.().catch(() => null));
     const real = !!loading, lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
-    const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href + retry), real ? (peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href)).catch(() => null) : null, indoor(), new Promise(r => setTimeout(r, 450))]);
+    const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href + retry), real ? loadPeople() : null, indoor(), new Promise(r => setTimeout(r, 450))]);
     // A body swap, boarded bus or teleport can precede the first lazy import.
     if (entering.cancel || st.mode !== 'walk' || st.home?.active || g.traffic?.()?.riding ||
         hypot(st.pos.x - entering.x, st.pos.z - entering.z) > 5) {
       fade.classList.remove('on'); return;
     }
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, hour: hourNow(), weather: g.weather?.(), low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
@@ -987,7 +994,7 @@ export async function createCityInteract(g) {
     let people = null;
     function attachPeople(N) {
       if (!spm || !N?.meshes?.length || !N.pool || people) return;
-      people = spm.shopPeople({ G: window.__game || g, N, room, O: room.group.position, shop: c, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) });
+      people = spm.shopPeople({ occupied: seatAt, G: window.__game || g, N, room, O: room.group.position, shop: c, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) });
       nm.push(...N.meshes);
       for (const m of nm) m.layers.enable(mod.LAYER);
     }

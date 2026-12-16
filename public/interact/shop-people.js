@@ -33,7 +33,7 @@ function spoonShape(T,chop) {
   return g;
 }
 
-export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1, shop }) {
+export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1, shop }) {
   const C = J.crowd || {}, curve = C[sk] || C[kind] || C.def || [[0, 24, 0.3]], stayR = (C.stay || {})[sk] || (C.stay || {})[kind] || [120, 300];
   const ageW = (C.age || {})[sk] || (C.age || {})[kind];
   const party = (C.party || {})[sk] || (C.party || {})[kind] || [1];
@@ -261,10 +261,13 @@ export function shopPeople({ G, N, room, O, name, kind, sk, J, hourNow, T, fmt, 
   const cap = low ? 8 : 40, seated = () => P.filter(p => p.seat).length;
   let target = 0, arrT = 2 + random() * 4, tgtT = 0;
   const reTarget = () => { target = min(cap, round(seats.length * occ(hourAt()) * (0.75 + random() * 0.5))); }; // 폰은 앉은 손님 8명까지 (시민 한 명이 삼각형 수천 개)
+  // The roster can finish loading after the player has already sat down.
+  // Claim the live chair before assigning a companion or a lunch party.
+  if (occupied && !occupied.lean) sit(occupied.x - O.x, occupied.z - O.z);
   reTarget();
   // Use one ordinary customer slot and only an empty table. Preserve the
   // seeded staff, occupied seats and crowd cap, including a full cafe.
-  if (key && tables && target < seats.length && N.takeCompanion) {
+  if (!mine && key && tables && target < seats.length && N.takeCompanion) {
     const n = N.takeCompanion(shop);
     if (n && !used.has(n.uuid)) {
       const empty = [...groups.values()].filter(t => t.length >= 2 && t.every(s => !taken(s.x,s.z)));

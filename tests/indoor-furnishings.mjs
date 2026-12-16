@@ -166,9 +166,9 @@ const active=room=>room.group.children.filter(o=>o.isMesh && o.visible && (!o.is
 const fallback=room=>active(room).reduce((n,o)=>n+(o.isInstancedMesh && !o.name ? o.count : 0),0);
 const state=({door,counter,seats,seatTables,spots,solid,cast})=>({door,counter,seats,seatTables,spots,solid,cast});
 const snapshots=new WeakMap();
-function enter(kind,sk='food',low=true) {
+function enter(kind,sk='food',low=true,shop) {
   const room=buildInterior(T,kind,'동네 가게',[['커피',3500]],sk,
-    {real:true,low,hour:14,board:[['비빔밥',9000]]});
+    {real:true,low,shop,hour:14,board:[['비빔밥',9000]]});
   snapshots.set(room,structuredClone(state(room)));
   if (low) assert.ok(!room.group.children.some(o=>o.isLight),'unexpected low-spec light');
   return room;
@@ -232,6 +232,10 @@ function inspectRoom(room,variant) {
   assert.ok(calls<=4 && tris<=42000,room.kind+' visible furniture budget');
   const glass=node(room,'glass').material;
   assert.ok(glass.transparent && !glass.depthWrite,'opaque pane');
+  checkSeats(room);
+}
+function checkSeats(room) {
+  const cafe=room.kind==='cafe';
   assert.equal(room.seats.length,cafe ? 11 : 28);
   const table=node(room,cafe ? 'cafe-floor' : 'dining'), ray=new T.Raycaster();
   ray.layers.set(LAYER);
@@ -370,6 +374,35 @@ async function shops() {
   assert.equal(last(),textures.at(-1).texture);
   leave(next);
   assert.equal(last(),undefined,'disposed lighting is still bound');
+  // Turned tables must still support every seat and plate after decoding.
+  // Check all triangle edges to catch partially moved or stretched fixtures.
+  for (const sk of ['cafe','food','meat']) {
+    const positions=new Set(), cafe=sk==='cafe';
+    for (let x=0; x<24 && positions.size<3; x++) {
+      const room=enter(cafe?'cafe':'rest',sk,x%2===0,{x,z:125});
+      const key=JSON.stringify(room.seats);
+      if (!positions.has(key)) {
+        positions.add(key);
+        await flush();
+        checkSeats(room);
+        if (cafe) {
+          const g=node(room,'cafe-floor').geometry, src=packs['cafe-floor'].floor;
+          const a=g.attributes.position.array, b=src.attributes.position.array;
+          assert.deepEqual(g.index.array,src.index.array);
+          const edge=(p,i,j)=>Math.hypot(p[i]-p[j],p[i+1]-p[j+1],p[i+2]-p[j+2]);
+          const ix=g.index.array;
+          for (let k=0;k<ix.length;k++) {
+            const i=3*ix[k], j=3*ix[k%3===2?k-2:k+1];
+            assert.ok(Math.abs(edge(a,i,j)-edge(b,i,j))<2e-5,'split cafe fixture');
+          }
+        }
+        images.at(-1).finish();
+      }
+      leave(room);
+    }
+    assert.equal(positions.size,3,sk+' seat layout count');
+  }
+  assert.deepEqual(requests,fetched,'layouts must reuse the same packs');
   assert.ok(textures.every(t=>t.disposed()===1),'leaked lighting sheet');
 }
 

@@ -36,6 +36,7 @@
  *   build-road-structures (나들목 passages are cut straight through the crest lines).
  * Usage: node scripts/raise-han-levee.mjs [--check] [--rebuild [--force]] [--stats] [--protect-out=file]   (--check: exit 1 if anything would change)
  */
+import { banpoGrade } from './lib/banpo-grade.mjs';
 import { crossingCeiling } from './lib/han-crossing.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -325,14 +326,30 @@ for (const r of roads) { // levee roads too: where a carriageway leaves the leve
     }
   }
 }
+// The Banpo south rotary passes under Olympic-daero. Its lower road
+// shares plan coordinates with the levee but is not a connection to it.
+// Do not seed or propagate a raised approach through the graded cells.
+const banpoCeiling = new Map();
+for (const [x, z, ...dm] of banpoGrade) {
+  for (let i = 0; i < dm.length; i++) {
+    const g = gIdx(x + i * CELL, z);
+    if (g >= 0) banpoCeiling.set(g, dm[i]);
+  }
+}
+const inBanpoCut = n => banpoCeiling.has(gIdx(n.x, n.z));
 const heap = [];
 const push = n => { heap.push(n); let i = heap.length - 1; while (i) { const p = (i - 1) >> 1; if (heap[p].v >= heap[i].v) break; [heap[p], heap[i]] = [heap[i], heap[p]]; i = p; } };
 const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l].v > heap[m].v) m = l; if (r < heap.length && heap[r].v > heap[m].v) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
-for (const n of nodes.values()) { const c = crestAt(n.x, n.z, n.hw * .5 + 2); if (c > -Infinity) { n.v = c; n.src = true; push(n); } }
+for (const n of nodes.values()) {
+  if (inBanpoCut(n)) continue;
+  const c = crestAt(n.x, n.z, n.hw * .5 + 2);
+  if (c > -Infinity) { n.v = c; n.src = true; push(n); }
+}
 const done = new Set();
 while (heap.length) {
   const n = pop(); if (done.has(n)) continue; done.add(n);
   for (const [m, l] of n.e) {
+    if (inBanpoCut(m)) continue;
     const v = n.v - RAMP_GRADE * l;
     if (v > m.v && v > hAt(m.x, m.z) + .05) { m.v = v; push(m); }
   }
@@ -369,6 +386,9 @@ for (const [g, y] of rampDeck) {
     if (V[q] && LOW[q]) T[g] = Math.min(T[g], H[q] + Math.round(10 * CELL * RAMP_GRADE * Math.hypot(dx, dz)));
   }
 }
+// Adjacent crest and shoulder stamps can still reach the lower road.
+// Cap their target, in decimetres, for both protection exports and the bake.
+for (const [g, dm] of banpoCeiling) T[g] = Math.min(T[g], dm);
 const lowKept = g => LOW[g] && !RB[g];
 // --low-out=f: world x,z (m) of those street vertices, for smooth-road-profiles (it levels them with their street)
 const LOWOUT = A.find(a => a.startsWith('--low-out='))?.slice(10);

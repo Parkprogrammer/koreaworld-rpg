@@ -1,5 +1,6 @@
 // 서울 핵심 랜드마크 히어로 모델 Top 15 (7종 공유 PBR 재질 버킷, 테이퍼/돔/처마/트러스 복합 조형, 2-Tier LOD, Zero-GC, 무누수)
 import * as THREE from '../three-ns.js';
+import { prepareLandmarkMaterial } from '../surface-highlights.js';
 import { warmObj } from '../zero-hitch.js';
 import { updateParkRide } from './park-motion.js';
 import { tex } from '../shell-pool.js'; // 멀티 드로우 텍스처 공유(부팅 streamer 청크)
@@ -125,7 +126,9 @@ function createSharedMaterials(glassTex) {
     if (ns != null) o.normalScale = new THREE.Vector2(ns, ns);
     if (env != null) o.envMapIntensity = env;
     if (k === 'glass') { o.map = glassTex.map; o.emissiveMap = glassTex.emissiveMap; }
+    if (k === 'metal') o.roughness = Math.max(.42, roughness);
     out[k] = new THREE.MeshStandardMaterial(o);
+    if (k === 'glass' || k === 'metal') prepareLandmarkMaterial(out[k], k === 'glass');
   }
   installLandmarkStoneAshlar(out.stone);
   return out;
@@ -1243,6 +1246,7 @@ export function createLandmarkManager({
       .replace('#include <emissivemap_fragment>', LM.ashlar.glowFrag);
   };
   const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 });
+  prepareLandmarkMaterial(farMat);
   const allMats = [...Object.values(mats), farMat];
 
   // Poly Haven CC0 PBR 노멀/거칠기 아틀라스 공유 바인딩 (추가 VRAM 0, 추가 Draw Call 0, 무누수 분리)
@@ -1462,7 +1466,14 @@ export function createLandmarkManager({
     if (!e.nearPromise) {
       const gen = e.nearGen;
       e.nearPromise = (e.glb
-        ? getGltfLoader().then(l => l.loadAsync(e.glb)).then(gltf => warmObj(gltf.scene).then(() => gltf)).then(gltf => {
+        ? getGltfLoader().then(l => l.loadAsync(e.glb)).then(async gltf => {
+          gltf.scene.traverse(o => {
+            if (!o.isMesh) return;
+            for (const m of [].concat(o.material)) {
+              if (m && m.onBeforeCompile === THREE.MeshStandardMaterial.prototype.onBeforeCompile) prepareLandmarkMaterial(m);
+            }
+          });
+          await warmObj(gltf.scene);
           const g = gltf.scene;
           if (disposed || gen !== e.nearGen) { disposeGlb(g); return e; }
           g.updateMatrixWorld(true);

@@ -169,6 +169,19 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   const used = busy.room.seats.find(a => busy.sp.taken(...a));
   assert.equal(busy.sp.sit(...used), false);
   busy.sp.dispose();
+  // A delayed roster must adopt the live seat in room coordinates, even
+  // when the next arriving party could fill the entire table.
+  const occupied = { x:s[0]+100, z:s[1]+200 };
+  const late = visit({ occupied, J:{ ...J, crowd:{ food:[[0,24,.95]], party:{food:[0,0,0,1]} } } });
+  assert.equal(late.sp.usual(), '참치초밥');
+  assert.ok(late.sp.taken(...s));
+  assert.ok(!N.guests.some(q => q.x === occupied.x && q.z === occupied.z));
+  late.sp.stand();
+  assert.ok(!late.sp.taken(...s));
+  late.sp.dispose(); late.room.dispose();
+  const leaning = visit({ occupied:{ ...occupied, lean:true } });
+  assert.ok(!leaning.sp.taken(...s));
+  leaning.sp.dispose(); leaning.room.dispose();
 }
 // Back-to-back dining chairs can be closer than the opposite side of the same table.
 {
@@ -224,6 +237,8 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
 // 4. 연결: city-interact가 real 모드와 손님 메시를 실내 그리기에 넣는다
 {
   const src = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
+  assert.match(src, /shopPeople\(\{ occupied: seatAt/);
+  assert.match(src, /shop-people\.js'.*\.href \+ retry\)\.catch\([\s\S]*?peopleMod = null/);
   assert.match(src, /orderSeat\(/); assert.match(src, /T\.exitPay/); assert.match(src, /tabShort/);
   assert.match(src, /shopPeople\(/); assert.match(src, /rs\.add\(m\)/); assert.match(src, /people\?\.taken/);
   assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /guestOnly \|\|/);
@@ -359,5 +374,24 @@ for (const sk of ['cafe','food']) {
     assert.equal(q.seatHeight,seat[3]);
   }
   sp.dispose();
+}
+
+// Storefront coordinates, not the visitor's position or device, select the fit-out.
+for (const sk of ['food','cafe','conv','meat']) {
+  const kind = J.rooms[sk], build = (x, low) => buildInterior(THREE, kind, '단골집', J.menu[kind], sk,
+    { shop: { x, z: 125 }, real: true, low });
+  const layouts = new Set();
+  for (let x = 0; x < 24; x++) {
+    const a = build(x, true), b = build(x, false);
+    assert.deepEqual(a.seats, b.seats);
+    assert.deepEqual(a.solid, b.solid);
+    assert.equal(a.group.children.filter(o => o.isMesh).length, { cafe: 6, conv: 4, rest: 8 }[kind]);
+    layouts.add(JSON.stringify(a.solid));
+    for (const [px, pz] of [a.door, a.counter, ...a.seats]) {
+      assert.ok(!a.solid.some(([l,t,r,d]) => px > l && px < r && pz > t && pz < d), sk+' blocked interaction');
+    }
+    a.dispose(); b.dispose();
+  }
+  assert.equal(layouts.size, 3, sk+' distinct furniture layouts');
 }
 console.log('shop-people ok');

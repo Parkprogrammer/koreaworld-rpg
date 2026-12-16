@@ -22,7 +22,7 @@ vec3 skyGlass(vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,float aa){
   float band=1.-S(.23,.35,abs(fract(v*4.6)-.5));
   float pane=mix(shade*(.85+.15*band),1.,sky);
   float l=mix(.57+.43*S(.02,.5,v),pane,aa);
-  return mix(uSkyTint,tint,.54)*(.095+fr*.31)*l*(1.-.96*uNight);
+  return mix(uSkyTint,tint,.54)*(.062+fr*.19)*l*(1.-.96*uNight);
 }
 `;
 
@@ -42,7 +42,7 @@ vec2 glassUV(vec3 eye,vec3 N,vec3 pos,vec2 pu,float storey){
   return uv;
 }
 vec3 skyGlass(vec2 sky,vec3 tint,float fr){
-  vec3 sun=mix(uSkyTint,tint,.41)*(.34+.18*fr)*(.03+.97*sky.r*sky.r);
+  vec3 sun=mix(uSkyTint,tint,.41)*(.21+.13*fr)*(.03+.97*sky.r*sky.r);
   vec3 lights=mix(vec3(1.,.59,.28),vec3(.41,.75,1.),sky.r);
   vec3 night=lights*(.26+.16*fr)*sky.g*sky.g+vec3(.002,.005,.011)*sky.r;
   return mix(sun,night,uNight);
