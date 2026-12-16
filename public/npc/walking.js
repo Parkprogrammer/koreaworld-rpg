@@ -7,6 +7,21 @@ const { abs, min, max, floor, sqrt, ceil } = Math;
 // aliases, including pedestrians on opposite sides of the wrapped grid.
 const cell = (x, z) => ((x & 63) << 6) | (z & 63);
 
+// A group can occupy the last metre of a park visit for minutes. A*
+// may finish far from the original walk. Backtrack on its own waypoints
+// instead of cutting straight through the park. Signal gates point in
+// the outward direction, so only a route without crossings may reverse.
+export function leaveCrowdedPark(a, remaining) {
+  const nav = a._np;
+  if (nav?.ch?.c !== 7 || nav.via || nav.gates.length || a.d !== 1 ||
+      a.vi < 1 || 2*a.vi+2 !== a.pts.length || remaining > 2.4 || !(a._walk?.scale < .08)) return;
+  nav.back = true;
+  a.d = -1;
+  a.vi--;
+  a._tv = -1;
+  a._su = 0;
+}
+
 export function pedestrianFlow(canStep) {
   const heads = new Array(64 * 64).fill(null), used = [];
   let prevDt = 0;

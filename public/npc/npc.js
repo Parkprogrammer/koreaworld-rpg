@@ -28,7 +28,7 @@ import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { trimAlleys, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
+import { trimAlleys, leaveCrowdedPark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -1195,7 +1195,7 @@ export function createNpcManager(
 
   // 일상 동작 (Utility AI): 꼭짓점마다 활동별 확률로 멈춰 가게를 들여다보거나 폰을 보고, 고개를 돌린다. 표: templates.json ib
   const idle = a => {
-    const b = !a.xg && !a.wt && !a._np?.via && T.ib[a.activity], r = Math.random();
+    const b = !a.xg && !a.wt && !a._np?.via && !a._np?.back && T.ib[a.activity], r = Math.random();
     if (b && r < b[1] * (a.zone === NT[4] ? .36 : .6)) {
       a.wt = b[2] + Math.random() * (b[3] - b[2]);
       a.ph = a.wt >= 5.3 && r < b[1] * .25;
@@ -1710,7 +1710,7 @@ export function createNpcManager(
       }
       else if (!ps && (rw ? rem > 2.1 : g ? rem > .35 : nV > 1)) {
         // A narrow bollard gap needs a more precise launch point.
-        if (rem > .34 || rem > .08 && !a.vi && a._np?.via?.[6]?.site) {
+        if (rem > .34 || rem > .08 && (a._np?.back || !a.vi && a._np?.via?.[6]?.site)) {
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
@@ -1764,7 +1764,11 @@ export function createNpcManager(
       const phase = stepGait(a, mv ? hy(a.x - startX, a.z - startZ) : 0, dt, mv, idleMode);
       if (a.st?.rest && a.st.trail && !kr) pl.slideBench(a);
       // 막혀서 제자리에서 허우적대면(5초에 1.2m도 못 감) 시야 밖에서만 다시 배치한다. 신호 대기와 A* 이동 중에는 길을 건너뛰지 않는다.
-      if (mv && !a.st && !g && !rw) { if ((a._sk = (a._sk || 0) + dt) > 5) { a._su = d2(a.x, a.z, a._sx, a._sz) < 1.2 ? (a._su || 0) + a._sk : 0; a._sx = a.x; a._sz = a.z; a._sk = 0; } }
+      if ((mv || a._np && !ps && !kr && a._walk?.scale < .08) && !a.st && !g && !rw && (a._sk = (a._sk || 0) + dt) > 5) {
+        a._su = d2(a.x, a.z, a._sx, a._sz) < 1.2 ? (a._su || 0) + a._sk : 0;
+        a._sx = a.x; a._sz = a.z; a._sk = 0;
+        if (a._su > 8 && a._np && !a.xg && !a._crossWalk && !kr) leaveCrowdedPark(a,rem);
+      }
       // Shuffling in the queue is not a reason to skip across on green.
       if (a.xg || a._crossWalk) a._sk = a._su = 0;
       else if (!a._np && a._su > 8 && dp > 28 && ridersUnseen(a.x, a.z)) { const v = cl(a.vi + (a.d || 1) * 3, 0, nV - 1); a.vi = v; a.x = a.pts[v * 2]; a.z = a.pts[v * 2 + 1]; a._tv = -1; a.y = null; a._su = 0; a._sx = a.x; a._sz = a.z; }

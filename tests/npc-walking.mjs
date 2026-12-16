@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from '../public/npc/crosswalk.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG } from '../src/traffic/index.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute } from '../public/npc/walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, leaveCrowdedPark } from '../public/npc/walking.js';
 import { cellOf } from '../public/nav/nav.js';
 
 // 강남역 주변 실제 보도 끝점 3곳의 거리와 Near 청크 1/4, 1/2, 3/4 지점 표면.
@@ -59,6 +59,29 @@ assert.equal(route([6, 11]).gates.filter(Boolean).length, 0);
 assert.equal(route([3, 4, 7, 10]).gates[1][0], 6.25);
 assert.equal(route([12, 15]).gates.filter(Boolean).length, 0);
 assert.equal(route([29, 2]).gates.filter(Boolean).length, 2);
+
+// Only the last metres of an ungated park trip. In particular, never
+// reverse signal gates, a street link, or another person's return route.
+{
+  const visitor=()=>({pts:path,d:1,vi:path.length/2-1,_tv:3,_su:10,
+    _np:{ch:{c:7},gates:[]},_walk:{scale:0}});
+  for (const a of [
+    {...visitor(),_np:{ch:{c:7},gates}},
+    {...visitor(),_np:{ch:{c:7},via:[1]}},
+    {...visitor(),_np:{ch:{c:3},gates:[]}},
+    {...visitor(),d:-1}, {...visitor(),vi:1}, {...visitor(),_walk:{scale:.6}}
+  ]) {
+    const before=structuredClone(a);
+    leaveCrowdedPark(a,1.4);
+    assert.deepEqual(a,before);
+  }
+  const a=visitor();
+  leaveCrowdedPark(a,6);
+  assert.equal(a.d,1);
+  leaveCrowdedPark(a,1.4);
+  assert.deepEqual([a.d,a.vi,a._tv,a._su,a._np.back],[-1,2,-1,0,true]);
+  assert.strictEqual(a.pts,path);
+}
 
 function pass(fps, mode, reverse = false) {
   const dt = 1 / fps, a = { x: -3, y: 0, z: 0 }, b = { x: mode === 'head' ? 3 : 0, y: mode === 'bridge' ? 5 : 0, z: 0 };
