@@ -495,3 +495,19 @@ In the reimported GLB, 12 downward rays now reach the four extensions at 0.35 m.
 At [Namwon Gwanghallu](namwon-gwanghallu.md), check the nine east return rail panels against [east elevation A-09, November 2020](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) and the [April 2016 southeast view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg). Compare the corner interval and pierced openings before altering spacing. Keep the pond silhouette and the limits of 876,468 bytes, 25,384 triangles and one draw. Verify bearing independently.
 
 다음은 남원 광한루 동쪽 난간 아홉 구간이다. 2020년 11월 동측 입면도와 2016년 4월 남동쪽 사진에서 모서리 간격과 난간 구멍을 대조한다. 연못에서 본 윤곽을 유지하고 876,468바이트, 삼각형 25,384개와 그리기 1회 이내로 제한한다. 방위는 따로 검증한다.
+
+### Main bracket tips / 본루 살미 끝
+
+The [KHS designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) identifies the relocated pavilion at the Cheongpung complex. Compare the [front](jecheon-cheongpung-hanbyeongnu-arm-tips-front.jpg) with the [KHS front photo](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) and the [stair approach](jecheon-cheongpung-hanbyeongnu-arm-tips-oblique.jpg) with the [2024 inspection, printed p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). The raised four by three bay hall remains open below its swept hip-and-gable roof. The lower three by one bay gabled wing rises to the deck on the left. The inspection overview establishes the connection but cannot resolve the cuts in the timber.
+
+In [3309, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), look just above the nearest red post, toward the right return. The lower arm curves up below a longer, flatter upper tip. [Before](jecheon-cheongpung-hanbyeongnu-arm-tips-before.jpg), both rose steeply and nearly touched. [After](jecheon-cheongpung-hanbyeongnu-arm-tips-after.jpg), the lower belly dips and the tips separate. Both views use a 65 mm lens at Blender (7.42, -6.65, 4.19) toward (5.89, -3.90, 4.83). The 0.56 and 0.76 m reaches from the shaft axis, faceted cuts and repetition around the hall are estimates. Paint and hidden joints remain simplified.
+
+At each corner, upward rays on three lines under both perpendicular assemblies sampled the lower lip, upper lip and clearance between them. None of the 72 baseline samples matched the revised profile. All 72 revised samples passed within 1 mm of the modeled elevations. Another 24 samples checked the unchanged single wing arms. The reimport retains the 20.70 x 8.51 x 10.45 m envelope. The existing runtime entry was left untouched pending independent plinth, grade and bearing checks.
+
+국가유산청 기록과 2024년 조사 보고서 230쪽에서 이건한 청풍문화유산단지의 정면 네 칸, 측면 세 칸 본루와 세 칸에 한 칸인 익랑을 확인했다. 정면과 계단 쪽에서 높은 마루와 팔작지붕, 낮은 맞배지붕의 연결을 대조했다. 2007년 10월 18일 사진 3309의 오른쪽 앞 기둥 위에서 아래 살미는 위로 휘고 위 살미는 더 길고 평평하다. 두 끝이 거의 붙어 있던 형상을 고쳤다. 기둥 중심에서 0.56 m와 0.76 m라는 길이, 다른 면의 반복과 단면은 추정이다. 같은 시점에서 전후를 비교하고 본루 모서리 72곳과 익랑 24곳을 검사했다. 실제 결구와 채색, 중심점, 지면 높이와 방위는 확인이 필요하다.
+
+### Next revision / 다음 수정
+
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the recess of the tenth joint course with the ninth under the dragon in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). Check whether shadow or mortar explains the contrast before changing the estimated 20 mm and 4 mm depths. Keep the three unequal spans and the limits of 1,047,892 bytes, 14,956 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2006년 2월 20일 사진에서 용두석 아래 열째 단과 아홉째 단의 줄눈을 비교한다. 명암 차이가 그림자나 모르타르 때문인지 확인한 뒤 추정 깊이 20 mm와 4 mm의 수정 여부를 판단한다. 폭이 다른 홍예 세 칸을 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.
