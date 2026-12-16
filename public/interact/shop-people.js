@@ -106,7 +106,27 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   const last = key && history().find(r => r[0] === key);
   // Existing saves use coordinates. New shared visits also keep the two
   // chair indices, so a rearranged table can move without losing the pair.
-  let familiar = last && (Number.isInteger(last[7]) && seats[last[7]] || seats.find(s => s.x === last[1] && s.z === last[2] && s.yaw === last[3])), mine;
+  function rememberedSeat() {
+    const [,x,z,yaw] = last;
+    if (Number.isInteger(last[7]) && seats[last[7]]) return seats[last[7]];
+    const exact = seats.find(s => s.x === x && s.z === z && s.yaw === yaw);
+    if (exact || !tables) return exact;
+    // Before the refit, solo visits stored only coordinates. Match an
+    // authored chair at that storefront, never just the nearest stranger.
+    const at = (a,b,r) => abs(x-a) < .001 && abs(z-b) < .001 && yaw === r;
+    if (kind === 'cafe' && seats.length === 11) {
+      for (const side of [-1,1]) for (const tx of [-2.6,2.6,2]) for (const tz of [-.6,2.2]) {
+        if (at(tx+side*.85,tz,-side*PI/2))
+          return seats[3 + (tz>0?4:0) + (tx>0?2:0) + (side>0?1:0)];
+      }
+    } else if (kind === 'rest' && seats.length === 28) {
+      for (let i=0; i<24; i++) {
+        const tx = (floor(i/4)%3-1)*2.75, side = i%4 < 2 ? -1 : 1;
+        if (at(tx + (i%2 ? .35 : -.35), (i<12 ? -1.85 : 1) + .65*side, side>0 ? PI : 0)) return seats[i];
+      }
+    }
+  }
+  let familiar = last && rememberedSeat(), mine;
   const previous = familiar;
   let guest, repeat = false;
   const together = s => guest && tableOf(s) === tableOf(guest.seat) && N.canContact?.(guest.c.uuid) !== false;

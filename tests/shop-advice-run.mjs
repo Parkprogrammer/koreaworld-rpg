@@ -113,7 +113,8 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   for (const receive of [false, true]) {
     await ci.run(cafe);
     const [ox, y, oz] = ci.people().o;
-    ci.run({ kind: 'seat', x: ox - 1.75, z: oz + 2.2, yaw: -Math.PI / 2, y, seatHeight: .445 });
+    // This storefront turns the rear table. Sit on the door side of the pair.
+    ci.run({ kind: 'seat', x: ox - 2.9, z: oz + 2.99, yaw: Math.PI, y, seatHeight: .445 });
     await ci.run({ ...cafe, inRoom: true });
     globalThis.setTimeout = (f, ms) => ms === 1500 ? (serve = f) : queueMicrotask(f);
     await all('ci-row')[0].onclick();
@@ -124,6 +125,13 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.equal(!!savedSeat, receive);
   }
   G.life.state = JSON.parse(savedSeat);
+  assert.deepEqual(G.life.state.dining[0].slice(1,4),[-2.9,2.14+.85,Math.PI]);
+  await ci.run(cafe);
+  assert.equal(toasts.at(-1), J.t.oldSeatLeft);
+  ci.exitRoom();
+  // Loading a pre-refit receipt should lead to the corresponding chair.
+  G.life.state.dining[0].splice(1,3,-1.75,2.2,-Math.PI/2);
+  toasts.length = 0;
   await ci.run(cafe);
   assert.equal(toasts.at(-1), J.t.oldSeatLeft);
   ci.exitRoom();

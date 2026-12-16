@@ -45,6 +45,7 @@ function fitOut(kind, sk, name, shop) {
 // reused by the single active room, no shadow maps or extra render passes.
 function floorLight(tex, W, D, solid, seats, lamps, seed, wood) {
   const cv = tex.image, ctx = cv.getContext('2d'), n = cv.width, k = n / W, l = n / D;
+  if (!ctx) return;
   ctx.fillStyle = '#dadada';
   ctx.fillRect(0, 0, n, n);
   if (wood) {
@@ -315,8 +316,10 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     person(-2.4, kz + 1.02, Math.PI, 'staff', '#f4f4f4', 0, null, 'cook'); // 주방장: 화구를 본다
     // 홀 테이블
     const pitch = [2.75, 2.52, 2.86][variant], stagger = [0, .46, -.35][variant];
+    // Vary the door-side row laterally. A longitudinal shift here would
+    // move arrivals into a chair prompt or out of reach of the exit.
     const T7 = [[-pitch, -1.85], [0, -1.85 + Math.max(0, stagger)], [pitch, -1.85],
-      [-pitch, 1], [0, 1 + stagger], [pitch, 1], [-2.9, 3.45]];
+      [-pitch, 1], [stagger * .45, 1], [pitch, 1], [-2.9, 3.45]];
     fixture('dining', () => {
       for (const [tx, tz] of T7) {
         B(boxes, tx, 0.73, tz, 1.3, 0.04, 0.8, wood); B(boxes, tx, 0.705, tz, 1.26, 0.03, 0.76, wood2);
