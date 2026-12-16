@@ -246,6 +246,12 @@ def roadway():
                 elif index == 3:
                     # Pale, warm crown face between the ochre wedges.
                     tint = (.40, .315, .235)
+            # October 2012 view 01. The pale center key narrows toward
+            # the soffit. Its concealed depth and reverse face are uncertain.
+            if side == -1 and x == 0:
+                prism([(-.15, 3.58), (.15, 3.58), (.19, 4.12), (-.19, 4.12)],
+                      -2.22, -1.88, (.405, .326, .258), .20)
+                continue
             prism(slab(x-.165,x+.165,bottom,-.26),
                   *sorted((side*1.88,side*2.22)),tint,.20)
 
@@ -352,9 +358,18 @@ def review(baseline=False):
         for z in (1.38, 1.51, 1.63):
             for dx in (-.28, 0, .28):
                 hit = ray((old_joint + dx, side * 3, z), (0, -side, 0))
-                is_joint = dx == 0 and (baseline or side == 1)
+                is_joint = dx == 0 and side == 1
                 assert abs(side * hit.y - (1.96 if is_joint else 1.99)) < .002, hit
     print("Verified 18 first pier face samples")
+    # Sample both edges at three levels on the approach and reverse.
+    for side in (-1, 1):
+        for z in (3.63, 3.85, 4.05):
+            half = .165 if baseline or side == 1 else .15 + .04 * (z - 3.58) / .54
+            for sign in (-1, 1):
+                for delta in (-.004, .004):
+                    hit = ray((sign * (half + delta), side * 3, z), (0, -side, 0))
+                    assert (hit is not None and side * hit.y > 2.20) == (delta < 0), hit
+    print("Verified 24 center key edge samples")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -453,6 +468,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("center-key", (.65, -8, 3.22), (0, -2, 3.57), 3.6),
         ("pier-stretcher", (-6.5, -9, 2.8), (-4.34, -2, 1.52), 4.5),
         ("first-pier-curb", (-6.1, -10, 3.25), (-3.26, -2, 3.70), 6.3),
         ("curb-stains", (-12.8, -8, 4.65), (-9.4, -2, 3.77), 5.6),
@@ -472,10 +488,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "pier-stretcher":
+            if name != "center-key":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("pier-stretcher", "elevation"):
+        elif "--focused" in sys.argv and name not in ("center-key", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

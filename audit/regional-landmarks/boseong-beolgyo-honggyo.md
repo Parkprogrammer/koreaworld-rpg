@@ -176,3 +176,17 @@ In [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137), follow the ri
 At [Namwon Gwanghallu](namwon-gwanghallu.md), check the outermost east wing rail post against [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Seek a dated oblique clear of the trees in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) before revising the estimated 15 panels. Verify bearing separately. Retain 900,584 bytes, 25,747 triangles and one draw as limits.
 
 다음은 남원 광한루다. 2020년 11월 정면도 A-06과 동쪽 익랑의 끝 기둥을 대조한다. 2015년 연못 사진에서 나무에 가린 부분을 촬영일이 확인된 사선 사진으로 확인한 뒤 난간판 15개 추정을 재검토한다. 방위는 별도로 검증한다. 900,584바이트, 삼각형 25,747개, 드로 콜 1회 이내로 유지한다.
+
+## Middle arch crown / 가운데 홍예의 정상부
+
+In [October 2012 photo 01](https://dapsa.kr/blog/?p=48137), the pale block directly below the middle curb joint looks slightly wider against the curb than at the vault edge. The [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) confirms its alignment above the pendant. Shadow and perspective limit the reading. The warm tint and straight taper from 0.38 m at the buried top to 0.30 m at the soffit are estimates. Neither view separates the middle and broad arch carvings from the near lips well enough to revise their estimated 0.47 m drops.
+
+[Before](boseong-beolgyo-honggyo-center-key-before.jpg) and [after](boseong-beolgyo-honggyo-center-key.jpg) use the same 3.6 m orthographic frame. On each Blender import, 24 rays bracketed both edges by 4 mm at heights 3.63, 3.85 and 4.05 m on both faces. The former 0.33 m rectangle remains on the reverse. The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) and opening probes retain the narrower left span, highest middle arch and broad right span. The watermarked export uses 1,157,812 bytes, 16,164 triangles and one draw. Keep unplaced until the center, bearing and bed level are checked.
+
+2012년 10월 사진 01에서 가운데 홍예 정상의 밝은 돌은 위쪽이 조금 넓어 보인다. 2015년 8월 정면에서 용두석과의 정렬을 확인했다. 위 폭 0.38 m와 아래 폭 0.30 m, 색과 경사는 추정이다. 두 사진 모두 가운데와 오른쪽 용두석의 윗부분이 가려져 돌출 길이 추정값 0.47 m를 유지했다. 같은 구도로 전후를 비교하고 각 모형의 앞뒤 양쪽 가장자리를 높이 세 곳에서 광선 24개로 검사했다. 뒷면 폭 0.33 m와 세 홍예의 폭과 높이는 그대로다. 중심과 방위, 하상 높이를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,276,452 bytes, 24,229 triangles and one draw.
+
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,276,452바이트, 삼각형 24,229개, 드로 콜 1회 이내로 제한한다.
