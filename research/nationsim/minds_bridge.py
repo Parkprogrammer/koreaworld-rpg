@@ -418,10 +418,11 @@ class MindsBridge:
         kset = set(keys)
         tl = [tiles.parse_key(k) for k in keys]
         core = [(x, z) for x, z in tl if all(tiles.tile_key(x + a, z + b) in kset for a in (-1, 0, 1) for b in (-1, 0, 1))]
-        idx = tiles.TileIndex(self.view)
+        target = sorted(core or tl)
+        idx = tiles.TileIndex.for_tiles(self.view, target)
         B = self.view.B
         out = []
-        for tx, tz in sorted(core or tl):
+        for tx, tz in target:
             ids = idx.slice(tx, tz)
             if not int(ids.shape[0]):
                 continue

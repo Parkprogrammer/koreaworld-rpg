@@ -228,8 +228,19 @@ class Engine:
 
     def positions(self, t: float | None = None, ids=None):
         t = self.now if t is None else t
-        sg = self.segments(ids)
-        return lerp_position(self.B, sg["fx"], sg["fz"], sg["tx"], sg["tz"], sg["t0"], sg["t1"], t)
+        B, s = self.B, self.s
+        g = (lambda a: a) if ids is None else (lambda a: a[ids])
+        base = B.cast(g(s["day"]), "f64") * DAY
+        return lerp_position(
+            B,
+            B.cast(g(s["fx"]), "f64"),
+            B.cast(g(s["fz"]), "f64"),
+            B.cast(g(s["tx"]), "f64"),
+            B.cast(g(s["tz"]), "f64"),
+            base + B.cast(g(s["t0"]), "f64"),
+            base + B.cast(g(s["t1"]), "f64"),
+            t,
+        )
 
     # traffic --------------------------------------------------------------------------------------
     def _update_traffic(self):
