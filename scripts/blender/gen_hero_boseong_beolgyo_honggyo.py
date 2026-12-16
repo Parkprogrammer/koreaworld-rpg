@@ -112,9 +112,11 @@ def ring_point(center, radius, rise, t, d):
     return x, z
 
 
-# February 2006 underside, ninth and tenth courses below the pendant.
+# February 2006 underside, eighth through tenth courses below the pendant.
 # Transverse joint centers estimated from the visible barrel edges.
-LOWER_JOINTS = {4: (-1.12, .29), 3: (-.75, .62)}
+# Looking along +X, image right is Blender -Y. The eighth course
+# has a short insert between the two closely spaced pale joints.
+LOWER_JOINTS = {5: (-.35, .01, .96), 4: (-1.12, .29), 3: (-.75, .62)}
 
 
 def bay(center, radius, rise, left, right):
@@ -500,6 +502,7 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    insert_before = "--insert-before" in sys.argv
     beds_before = "--beds-before" in sys.argv
     # Scan across the barrel, avoiding its outer 10 cm. A recessed joint
     # exposes the backing about 2 cm behind the dressed stone.
@@ -519,13 +522,13 @@ def review(baseline=False):
                         runs[-1].append(n)
                 found = [.002*(run[0]+run[-1]) for run in runs]
                 expected = cuts
-                if beds_before:
+                if beds_before or (insert_before and row == 5):
                     i = row if sign > 0 else 26-row
                     shift = .18 * math.sin(i * 2.4)
                     expected = (-1+shift, -.8*shift, 1+.6*shift)
                 assert len(found) == len(expected) and all(
                     abs(a-b) < .003 for a, b in zip(found, expected)), (row, found)
-    print("Verified 12 lower barrel sections at 4 mm pitch")
+    print("Verified 18 lower barrel sections at 4 mm pitch")
     end_before = "--end-before" in sys.argv
     old_end = end_before or baseline or "--infill-before" in sys.argv
     pier_before = "--pier-before" in sys.argv
@@ -841,6 +844,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("insert", (-1, 0, .54), (2.91, 0, 2.14), 4.65),
         ("beds", (-1, 0, .54), (3.2, 0, 1.61), 4.65),
         ("return", (9.0, -11, 3.10), (11.05, -2, 3.24), 6.5),
         ("broad-spacing", (4.26, -10, 3.28), (4.26, -2, 3.28), 9.6),
@@ -876,7 +880,12 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if beds_before or "--beds" in sys.argv:
+        if insert_before or "--insert" in sys.argv:
+            if name != "insert":
+                continue
+            if insert_before:
+                name += "-before"
+        elif beds_before or "--beds" in sys.argv:
             if name == "beds":
                 if beds_before:
                     name += "-before"
