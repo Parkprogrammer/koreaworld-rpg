@@ -145,7 +145,7 @@ function* floatGeoG(g) {
 
 // 셀 셰이딩: 3단 명암 툰 재질. 그늘 쪽 바닥값은 거리 시민(MeshStandard)의 역광 밝기에 맞춘다 (높으면 해를 등져도 아바타만 환하다).
 let GRAD = null;
-const gradMap = () => GRAD ||= Object.assign(new THREE.DataTexture(new Uint8Array([84, 186, 255]), 3, 1, THREE.RedFormat), { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false, needsUpdate: true });
+const gradMap = () => GRAD ||= Object.assign(new THREE.DataTexture(new Uint8Array([38, 90, 180, 237, 255]), 5, 1, THREE.RedFormat), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true });
 // 피부는 3단 명암이면 각진 면마다 얼룩이 져서 부드러운 단계(선형 보간)로 칠한다
 let SGRAD = null;
 const skinGrad = () => SGRAD ||= Object.assign(new THREE.DataTexture(new Uint8Array([40, 118, 204, 255]), 4, 1, THREE.RedFormat), { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: false, needsUpdate: true });
@@ -155,10 +155,42 @@ const skinGrad = () => SGRAD ||= Object.assign(new THREE.DataTexture(new Uint8Ar
 // 빛이 무늬를 따름. 정점색 재질(얼굴 그림,소품)은 무늬가 씻기지 않게 뺀다. 세기: 밤 1, 노을 .35(npc.js uN 과 같음), 그 밖 0
 export const NIGHT_FILL = [.3, .27, .21];
 const nightMats = new Set(), previewMats = new Set();
+// A soft wrap and a narrow fibre highlight keep the silhouette legible from
+// the player's camera. The existing key light, night fill and trim still apply.
+// All garments share one program. No environment map or outline pass.
+function surface(m) {
+  const prev = m.onBeforeCompile, key = m.customProgramCacheKey();
+  const hair = isHair(m.name), skin = isSkin(m.name);
+  const finish = V3(skin ? .024 : hair ? .046 : .012, skin ? .034 : hair ? .042 : .029, skin ? 1 : 0);
+  m.customProgramCacheKey = () => 'koop-surface-' + key;
+  m.onBeforeCompile = sh => {
+    prev.call(m,sh);
+    sh.uniforms.uFinish = {value:finish};
+    sh.fragmentShader = 'uniform vec3 uFinish;\n' + sh.fragmentShader.replace('#include <opaque_fragment>', `
+      vec3 v = isOrthographic ? vec3(0.,0.,1.) : normalize(vViewPosition);
+      #if NUM_DIR_LIGHTS > 0
+        vec3 key = directionalLights[0].direction;
+      #else
+        vec3 key = vec3(.435,.73,.52);
+      #endif
+      float keyCos = dot(normal,key);
+      float facing = clamp(dot(v,normal),0.,1.);
+      float rim = (1.-facing)*(1.-facing);
+      float sheen = clamp(dot(normal,normalize(key+v+vec3(.0,.001,.0))),0.,1.);
+      sheen *= sheen; sheen *= sheen; sheen *= sheen; sheen *= sheen;
+      float lit = smoothstep(-.53,.88,keyCos);
+      vec3 shadowTint = mix(vec3(.76,.80,.87),vec3(.91,.68,.62),uFinish.z);
+      outgoingLight *= mix(shadowTint,vec3(1.07,1.045,1.015),lit);
+      outgoingLight += vec3(.79,.865,1.) * rim * uFinish.y * (.53+.47*lit);
+      outgoingLight += vec3(1.,.895,.81) * uFinish.x * sheen * (.28+.72*lit);
+      #include <opaque_fragment>`);
+  };
+}
 let nightK = 0;
 const nightSet = m => previewMats.has(m) ? m.emissive.copy(m.color).multiplyScalar(.38) : m.emissive.setRGB(m.color.r * NIGHT_FILL[0] * nightK, m.color.g * NIGHT_FILL[1] * nightK, m.color.b * NIGHT_FILL[2] * nightK);
 const nightOf = m => {
   if (!m?.isMeshToonMaterial || m.vertexColors || !m.color || nightMats.has(m)) return m;
+  surface(m);
   if (m.map && !m.emissiveMap) m.emissiveMap = m.map;
   nightMats.add(m); m.addEventListener('dispose', () => nightMats.delete(m)); nightSet(m);
   return m;
@@ -289,14 +321,33 @@ function faceDepth(s, x, y) {
   s.dp.set(k, z); return z;
 }
 
+// A slightly asymmetrical brush stroke in eye-spacing coordinates. The
+// original brow IDs, colours and angles still drive both sides of the face.
+function stroke(name, side, arch, lip = false) {
+  if (FGEO[name]) return FGEO[name];
+  const p=[], n=[], idx=[];
+  for (let j=0;j<=16;j++) {
+    const t=j/8-1, x=t*.5*side, arc=1-t*t;
+    const y=lip ? -.63*arc : arch ? .91*arc : .31*arc+.13*t;
+    const w=lip ? .2 : arch ? .21 : .455;
+    const thick=w*Math.sqrt(arc)*(1-.27*t);
+    p.push(x,y-thick,0,x,y+thick,0);
+    n.push(0,0,1,0,0,1);
+    const k=j*2;
+    if(j>1) idx.push(k-2,k-1,k);
+    if(j && j<16) idx.push(k,k-1,k+1);
+  }
+  return FGEO[name]=makeGeo({pos:new Float32Array(p),norm:new Float32Array(n),idx:new Uint16Array(idx)});
+}
+
 function buildFaceMesh(s, fIdx, fx) {
   if (!s || !(fIdx || fx.brow || fx.mouth || fx.cheek || fx.beard)) return null;
   const P = [], N = [], C = [], { d, rt, u, f, l, r } = s, H = AM.hex;
   const q = Q4().setFromRotationMatrix(M4().makeBasis(rt.clone().negate(), u, f)).normalize();
   const tM = M4(), tP = V3(), tQ = Q4(), tS = V3(), tZ = Q4(), zA = V3(0, 0, 1), v = V3(), nr = V3(), nm = new THREE.Matrix3(), col = new THREE.Color(), tn = Q4();
   let ax = rt, af = f, qe = q;
-  const eyeR = [], browR = [];
-  const push = (sg, hex, c, sx, sy, sz, ox = 0, oy = 0, oz = 0, rz = 0) => {
+  const eyeR = [], irisR = new Float32Array(4), browR = [];
+  const push = (sg, hex, c, sx, sy, sz, ox = 0, oy = 0, oz = 0, rz = 0, tint = 0) => {
     col.setHex(hex);
     tP.copy(c).addScaledVector(ax, ox * d).addScaledVector(u, oy * d).addScaledVector(af, (oz + .072) * d);
     tQ.copy(qe); if (rz) tQ.multiply(tZ.setFromAxisAngle(zA, rz)); tQ.normalize();
@@ -306,7 +357,9 @@ function buildFaceMesh(s, fIdx, fx) {
       const vi = ix ? ix.getX(k) : k;
       v.fromBufferAttribute(pA, vi).applyMatrix4(tM); P.push(v.x, v.y, v.z);
       if (nA) { nr.fromBufferAttribute(nA, vi).applyMatrix3(nm).normalize(); N.push(nr.x, nr.y, nr.z); } else N.push(af.x, af.y, af.z);
-      C.push(col.r, col.g, col.b);
+      const ny=tint ? pA.getY(vi) : 0;
+      const light = tint===1 ? (ny>0?.96:1.02)-ny*.86 : tint===2 ? .82-.18*ny : 1;
+      C.push(col.r*light, col.g*light, col.b*light);
     }
   };
   const bHex = new THREE.Color(fx.hair || AVC[29]).multiplyScalar(.8).getHex();
@@ -321,9 +374,20 @@ function buildFaceMesh(s, fIdx, fx) {
       // both to the same radius on large dark irises.
       const maxIris = Mn(e.h * .87, e.w * .96, e.r * 1.32);
       const radius = fx.irisSize > 0 ? e.r + (maxIris - e.r) * fx.irisSize / 2 : e.r * (1 + fx.irisSize * .16);
-      const M = [1, e.w, e.h, radius, radius * (e.shine || 1), sd * e.w, sd, (e.tilt || 0) * -sd];
-      for (const [g, ck, xm, xk, ym, yk, sz, oxm, oxk, oym, oyk, oz, rzm, rzk, cond] of AM.stdEye)
-        if (!(cond === 1 && !e.lash) && !(cond === 2 && !e.lower)) push(FGEO[g], ck ? H[ck] : iris, c, M[xm] * xk, M[ym] * yk, sz, M[oxm] * oxk, M[oym] * oyk, oz, M[rzm] * rzk);
+      const shape = e.h >= .23 && fIdx !== 18 ? .78 : 1;
+      const M = [1, e.w, e.h*shape, radius, radius*(e.shine||1)*.74, sd*e.w, sd, 0];
+      for (const [g, ck, xm, xk, ym, yk, sz, oxm, oxk, oym, oyk, oz, rzm, rzk, cond] of AM.stdEye) {
+        if ((cond===1 && !e.lash) || (cond===2 && !e.lower)) continue;
+        if (!ck) {
+          irisR[sd+1] = P.length/3;
+          push(FGEO.disc,H.pupil,c,radius,radius*1.08*shape,1,0,.004,.005);
+          push(FGEO.disc,iris,c,radius*.87,radius*.966*shape,1,0,.004,.009,0,1);
+        } else {
+          const k = ck==='pupil' ? .9 : 1;
+          push(FGEO[g],H[ck],c,M[xm]*xk*k,M[ym]*yk*k,sz,M[oxm]*oxk,M[oym]*oyk+(ck==='pupil'?.024:0),oz,M[rzm]*rzk,ck==='sclera'?2:0);
+          if (ck==='white') irisR[sd+2] = P.length/3;
+        }
+      }
       if (e.crease) push(FGEO.lash, bHex, c, e.w * .87, e.h * .76, .12, 0, .115, .013);
     } else {
       for (const a of AM.eyes[wink ? 4 : fIdx] || []) push(FGEO[a[0]], a[1], c, ...a.slice(2));
@@ -331,12 +395,13 @@ function buildFaceMesh(s, fIdx, fx) {
     // Move the complete eye, including reflections and lashes. Mirror tilt at the
     // bridge of the nose. Only these vertices blink, never the cheek or eyebrow.
     const scale = 1 + fx.eyeSize * .1, shift = fIdx ? sd * fx.eyeGap * .045 : 0;
-    const angle = sd * fx.eyeTilt * .14, sin = Ms(angle), cos = Mc(angle);
+    const angle = sd * (fx.eyeTilt * .14 + (e?.tilt||0)), sin = Ms(angle), cos = Mc(angle);
     let top = .3;
     for (let i = e0 * 3; i < P.length; i += 3) {
       v.fromArray(P, i).sub(c);
       const x = v.dot(rt) / d, y = v.dot(u) / d;
-      const contour = e?.taper ? 1 - e.taper * Mn(1, (x / e.w) ** 2) : 1;
+      const contour = e && (i < irisR[sd+1]*3 || i >= irisR[sd+2]*3)
+        ? 1 - (e.taper || .33) * Mn(1, (x / e.w) ** 2) : 1;
       // Rotate instead of shearing so the iris stays round even at maximum tilt.
       const h = scale * (y * contour * cos + x * sin);
       const dx = scale * (x * cos - y * contour * sin) - x;
@@ -347,7 +412,11 @@ function buildFaceMesh(s, fIdx, fx) {
     if (e?.blush || fIdx === 4) disc(H.blush, .14, .075, sd * .1, fIdx === 4 ? -.42 : -.44);
     const br = AM.brows[fx.brow], eT = Mx(top, e ? e.h * 1.02 + .04 : .3);
     const b0 = P.length / 3;
-    if (br) { const by = Mx(br[5], eT + .07 + (br[0] === 'arc' ? 0 : br[2] / 2)); push(FGEO[br[0]], bHex, c, br[1], br[2], br[3], sd * br[4] + shift, by, by === br[5] ? bz : dz(sd * .02, by, .012), sd * br[6]); }
+    if (br) {
+      const arch=br[0]==='arc', by=Mx(br[5],eT+.07+(arch ? 0 : br[2]/2));
+      const brush=stroke(br[0]+sd,-sd,arch);
+      push(brush,bHex,c,br[1]*(arch?2.18:1.24),br[2],br[3],sd*br[4]+shift,by,by===br[5]?bz:dz(sd*.02,by,.012),sd*br[6]);
+    }
     browR.push([b0, P.length / 3]);
     if (fx.cheek === 1 && !e?.blush && fIdx !== 4) disc(H.blush, .14, .075, sd * .1, -.44);
     else if (fx.cheek === 2) for (const [xo, yo] of AM.freckles) disc(H.freckle, .026, .026, sd * (.06 + xo), yo);
@@ -369,7 +438,8 @@ function buildFaceMesh(s, fIdx, fx) {
   if (mp) {
     ax = rt; af = f; qe = q;
     const mid = midOf(s), y = -.76, fv = faceDepth(s, 0, y), z = fv == null ? -.04 : fv - .04;
-    for (const [g, hex, sx, sy, sz, ox, oy, oz, rz] of mp) push(FGEO[g], hex, mid, sx, sy, sz, ox, y + oy, z + oz, rz);
+    if(fx.mouth===1) push(stroke('smile',1,false,true),0x6b3431,mid,.396,.094,1,0,y,z);
+    else for (const [g, hex, sx, sy, sz, ox, oy, oz, rz] of mp) push(FGEO[g], hex, mid, sx, sy, sz, ox, y + oy, z + oz, rz);
   }
   faceMat.gradientMap ||= gradMap();
   if (!P.length) return null;
@@ -382,7 +452,7 @@ function buildFaceMesh(s, fIdx, fx) {
     const vs = []; for (let i = a; i < b; i++) vs.push(i);
     eyes.push({ ctr, vs });
   }
-  if (eyes.length) fm.userData.blink = { eyes, up: u.clone(), base: Float32Array.from(pa.array), k: 1 };
+  if (eyes.length) fm.userData.blink = { eyes, up: u.clone(), ranges: eyeR, irisR, base: Float32Array.from(pa.array), k: 1 };
   // 얼굴 크리틱용: 눈썹 아래끝과 눈 위끝 사이 간격(얼굴 크기 d 단위). 음수면 눈썹이 눈을 덮는다
   fm.userData.face = { gap: () => { let g = 1 / 0; for (let k = 0; k < Math.min(eyes.length, browR.length); k++) { let lo = 1 / 0, hi = -1 / 0; for (let i = browR[k][0]; i < browR[k][1]; i++) lo = Mn(lo, v.fromBufferAttribute(pa, i).dot(u)); for (const i of eyes[k].vs) hi = Mx(hi, v.fromBufferAttribute(pa, i).dot(u)); if (browR[k][1] > browR[k][0]) g = Mn(g, (lo - hi) / d); } return g; } };
   return fm;
@@ -421,6 +491,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           const l = mn(L), r = mn(R), rt = r.clone().sub(l), d = rt.length(); rt.normalize();
           const f = V3(0, 0, 1).transformDirection(m); f.addScaledVector(rt, -f.dot(rt)).normalize();
           const u = V3().crossVectors(f, rt).normalize(); if (u.y < 0) u.negate();
+          // Two eye meshes sit higher and farther from the skin than the
+          // rest of this head family. Register the paint to the orbital plane.
+          if (pid === 'f-formal-head' || pid === 'f-medieval-head') {
+            for (const eye of [l,r]) eye.addScaledVector(u,-.102*d).addScaledVector(f,-.078*d);
+          }
           if (d > 1e-4) out = { l, r, rt, f, u, d };
         }
       }
@@ -584,11 +659,60 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 얼굴형과 코: 피부 정점만 머리 공간(눈 사이 중점, 눈 간격 단위)에서 옮긴 복제본. 드로콜, 텍스처 추가 없음
   const shapeC = new Map(), sstep = (a, b, x) => { const t = Mn(1, Mx(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
   const shapedGeo = (m, g0, s, fs, ns) => runG(shapedGeoG(m, g0, s, fs, ns));
+  // The original two head meshes have an extra, open piece over the cheek.
+  // Reuse its slots for a continuous bridge. The 28 control points are in
+  // thousandths of the eye spacing, with a depth delta for the nose slider.
+  // The two topology tables sew them to a 12 or 14 vertex loop, clockwise
+  // from the forehead. Keep unknown geometry intact (including accessories).
+  function fitBridge(g, X, Y, Z, size) {
+    const data = AM.bridge;
+    if (!data || !g.index) return;
+    const use = new Uint8Array(X.length), slots = [];
+    for (let i=0; i<X.length; i++) {
+      if (Ma(X[i]) >= .168 || Y[i] <= -.643 || Y[i] >= .235 || Z[i] <= .06) continue;
+      use[i] = 1;
+      slots.push(i);
+    }
+    if (slots.length !== 37 && slots.length !== 125) return;
+    const t = g.index.array, ring = new Set(), faces = [];
+    for (let i=0; i<t.length; i+=3) {
+      const a=t[i], b=t[i+1], c=t[i+2];
+      if (!use[a] && !use[b] && !use[c]) continue;
+      faces.push(i);
+      if (!use[a]) ring.add(a);
+      if (!use[b]) ring.add(b);
+      if (!use[c]) ring.add(c);
+    }
+    const tri = data.tri[ring.size];
+    if (!tri || faces.length*3 < tri.length) return;
+    const order = i => Ma(X[i]) < .03 ? (Y[i]>0 ? 0 : Math.PI)
+      : (Math.atan2(X[i],Y[i]+.25) + 2*Math.PI) % (2*Math.PI);
+    const rim = Array.from(ring).sort((a,b)=>order(a)-order(b));
+    if (Y[rim[0]] < .21 || Y[rim[ring.size/2]] > -.64) return;
+    const fit = slots.slice(0,data.points.length).concat(rim);
+    for (let i=0; i<data.points.length; i++) {
+      const [x,y,z,d] = data.points[i], j = slots[i];
+      X[j] = x/1000; Y[j] = y/1000; Z[j] = (z+d*size)/1000;
+    }
+    // This is a fresh clone. Move surviving runs in place and return the
+    // unused tail without adding vertices, draw calls or a larger index buffer.
+    let cursor = 0, w = 0;
+    for (const start of faces) {
+      t.copyWithin(w,cursor,start);
+      w += start-cursor;
+      cursor = start+3;
+    }
+    t.copyWithin(w,cursor);
+    w += t.length-cursor;
+    for (const v of tri) t[w++] = fit[v];
+    g.setIndex(new THREE.BufferAttribute(t.subarray(0,w),1));
+    return use;
+  }
   function* shapedGeoG(m, g0, s, fs, ns) {
     const k = g0.uuid + '|' + fs + '|' + ns; let g = shapeC.get(k); if (g) return g;
     const F = AM.style.faceShape[fs] || [0, 0, 0, 0], N = AM.style.noseShape[ns] || 0, M = headSpace(m), Mi = M.clone().invert(), mid = midOf(s), v = V3();
     g = g0.clone(); const pos = g.attributes.position, n = pos.count, X = new Float32Array(n), Y = new Float32Array(n), Z = new Float32Array(n);
-    let chin = 0, base = 0, bn = 0, zf = -9;
+    let chin = 0, zf = -9;
     for (let i = 0; i < n; i++) {
       if (!(i & 511)) yield;
       v.fromBufferAttribute(pos, i).applyMatrix4(M).sub(mid); X[i] = v.dot(s.rt) / s.d; Y[i] = v.dot(s.u) / s.d; Z[i] = v.dot(s.f) / s.d;
@@ -599,9 +723,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     for (let i = 0; i < n; i++) {
       if (!(i & 1023)) yield;
       if (Z[i] > zf - 1.2 && Y[i] > bY + .3) chin = Mn(chin, Y[i]);
-      if (Ma(X[i]) > .38 && Ma(X[i]) < .55 && Y[i] < -.15 && Y[i] > -.7 && Z[i] > zf - .8) { base += Z[i]; bn++; }
     }
-    base = bn ? base / bn : zf - .2;
+    yield;
+    const bridge = zf>.28 && fitBridge(g,X,Y,Z,N);
     const [slim, round, short, egg] = F;
     for (let i = 0; i < n; i++) {
       if (!(i & 511)) yield;
@@ -614,12 +738,20 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         y += short * jw * jw - slim * .08 * jw;
         z -= short * .25 * jw * jw;
       }
-      if (N) { const nw = (1 - sstep(.12, .38, Ma(x))) * sstep(-.05, -.25, y) * (1 - sstep(-.6, -.85, y)); if (nw > 0 && z > base) z = base + (z - base) * (1 + N * nw); }
-      if (x === X[i] && y === Y[i] && z === Z[i]) continue;
+      if (!bridge?.[i] && x === X[i] && y === Y[i] && z === Z[i]) continue;
       v.copy(mid).addScaledVector(s.rt, x * s.d).addScaledVector(s.u, y * s.d).addScaledVector(s.f, z * s.d).applyMatrix4(Mi);
       pos.setXYZ(i, v.x, v.y, v.z);
     }
-    yield; g.computeVertexNormals(); yield; g.computeBoundingSphere();
+    yield; g.computeVertexNormals();
+    if (bridge) {
+      // Match the soft shading of the surrounding skin.
+      const dir = s.f.clone().transformDirection(Mi), normal = g.attributes.normal;
+      for (let i=0; i<n; i++) if (bridge[i]) {
+        v.fromBufferAttribute(normal,i).lerp(dir,.28).normalize();
+        normal.setXYZ(i,v.x,v.y,v.z);
+      }
+    }
+    yield; g.computeBoundingSphere();
     shapeC.set(k, g);
     while (shapeC.size > 12) { const old = [...shapeC.keys()].find(q => !inUse(i => i.pc.some(x => x.m.geometry === shapeC.get(q)))); if (!old) break; shapeC.get(old).dispose(); shapeC.delete(old); }
     return g;
@@ -634,7 +766,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (ins.fsk !== fk && ins.sp) {
       ins.fsk = fk;
       for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) {
-        x.g0 ||= x.m.geometry; x.m.geometry = (p.fs ?? 1) || (p.ns ?? 1) ? shapedGeo(x.m, x.g0, ins.sp, p.fs ?? 1, p.ns ?? 1) : x.g0;
+        x.g0 ||= x.m.geometry; x.m.geometry = shapedGeo(x.m, x.g0, ins.sp, p.fs ?? 1, p.ns ?? 1);
       }
     }
     const ak = JSON.stringify(p.acc || {}); if (ins.ak === ak) return;
@@ -791,7 +923,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       if (!reuse) {
         // 얼굴형 다듬기는 미리 잘게 나눠 만들어 캐시에 넣고(dressInst가 같은 열쇠로 꺼내 씀), 옷 입히기와 색칠은 따로 쉬어 가며
         const fs = p.fs ?? 1, ns = p.ns ?? 1;
-        if (ins.sp && (fs || ns)) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
+        if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
         await gap(); if (gen === lGen) dressInst(ins, p); await gap();
       }
       if (gen !== lGen) { if (!reuse) dispInst(ins); return false; }
@@ -1345,22 +1477,50 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
 
   const motion = createMotion(THREE);
   // 눈 깜빡임: 2~6초마다 감는 데 0.05초, 뜨는 데 0.11초. 다섯 번에 한 번쯤 두 번 연달아. 눈 정점을 눈 중심 높이로 눌렀다 되돌린다
-  // 얼굴 텍스처: 눈, 눈썹, 입, 볼 조각(fm)을 얼굴 정면 직교 카메라로 512px 렌더 타깃에 그리고, 머리 피부 셰이더가 그 그림을 정면 투영으로 입힌다.
-  // 조각이 피부 앞에 떠 있지 않아 가까이, 비스듬히 봐도 눈썹과 눈이 겹치거나 떠 보이지 않는다. 그림은 얼굴이 바뀔 때와 깜빡일 때만 다시 그린다(작은 그림 1번).
+  // One 256 x 384 portrait. 224 rows for the face, 88 for lid and sclera
+  // and 72 for the iris. Both eyes are painted once, even during a blink.
+  // The eye line is .4/2.1 in clip space (frustum from -1.25 to .85 eye spacings).
+  // Compress only the lid. Let the pupil slide underneath without resizing it.
   // 렌더러가 없거나 WebGL1이면 예전처럼 조각을 그린다
   const ftMat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide });
+  const eyeRanges = new Float32Array(4), irisRanges = new Float32Array(4);
+  ftMat.onBeforeCompile = sh => {
+    sh.uniforms.uEyes = {value:eyeRanges};
+    sh.uniforms.uIris = {value:irisRanges};
+    sh.vertexShader = 'uniform vec4 uEyes,uIris;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+      #include <project_vertex>
+      float id = float(gl_VertexID);
+      bool eye = (id >= uEyes.x && id < uEyes.y) || (id >= uEyes.z && id < uEyes.w);
+      bool iris = (id >= uIris.x && id < uIris.y) || (id >= uIris.z && id < uIris.w);
+      float y = gl_Position.y;
+      gl_Position.y = iris ? (156.+84.*clamp(y-.4/2.1,-.4,.4))/192. :
+        eye ? (76.+86.*clamp(y-.4/2.1,-.488,.488))/192. : (7.*y-5.)/12.;`);
+  };
   function faceTex(ins) {
     const R = globalThis.__game?.renderer, fm = ins.fm;
     if (!fm || !R?.capabilities?.isWebGL2 || !ins.sp || globalThis.__koopFaceDecal) { if (fm) fm.visible = true; ins.ftOn = 0; return; }
     const sp = ins.sp, d = sp.d, mid = midOf(sp);
     let F = ins.ft;
     if (!F) {
-      F = ins.ft = { rt: new THREE.WebGLRenderTarget(512, 512, { samples: 4 }), sc: new THREE.Scene(), px: new THREE.Mesh(fm.geometry, ftMat), cam: new THREE.OrthographicCamera(-1.1 * d, 1.1 * d, .85 * d, -1.25 * d, 0, 8 * d), mats: new Map() };
+      const rt = new THREE.WebGLRenderTarget(256, 384, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+      F = ins.ft = { rt, blink: {value:1}, gaze: {value:new Float32Array(2)}, sc: new THREE.Scene(), px: new THREE.Mesh(fm.geometry, ftMat), cam: new THREE.OrthographicCamera(-1.1 * d, 1.1 * d, .85 * d, -1.25 * d, 0, 8 * d), mats: new Map() };
       F.sc.add(F.px); F.cam.position.copy(mid).addScaledVector(sp.f, 4 * d); F.cam.up.copy(sp.u); F.cam.lookAt(mid); F.cam.updateMatrixWorld(); F.cam.updateProjectionMatrix();
       F.pv = M4().multiplyMatrices(F.cam.projectionMatrix, F.cam.matrixWorldInverse);
     }
+    const repaint = F.px.geometry !== fm.geometry || !ins.ftOn;
     F.px.geometry = fm.geometry; fm.visible = false; ins.ftOn = 1;
-    faceSkin(ins); drawFT(ins);
+    faceSkin(ins);
+    if (repaint) {
+      const r = fm.userData.blink?.ranges;
+      if (r) {
+        eyeRanges.set(r[0]);
+        eyeRanges.set(r[1], 2);
+      } else eyeRanges.fill(0);
+      if (r) irisRanges.set(fm.userData.blink.irisR);
+      else irisRanges.fill(0);
+      F.blink.value = 1;
+      drawFT(ins);
+    }
   }
   function faceSkin(ins) {
     const F = ins.ft, sp = ins.sp;
@@ -1371,52 +1531,102 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       const out = ms.map((m, i) => {
         if (!m || m.userData.ft || !isSkin(x.src[i]?.name ?? m.name)) return m;
         const k = m.uuid + x.m.uuid; let c = F.mats.get(k); ch = 1; if (c) return c;
-        c = m.clone(); c.userData.ft = 1; nightOf(c); const fM = M4().multiplyMatrices(F.pv, hs), fF = sp.f.clone().transformDirection(hs.clone().invert());
+        c = m.clone(); c.userData.ft = 1; const fM = M4().multiplyMatrices(F.pv, hs), fF = sp.f.clone().transformDirection(hs.clone().invert());
         c.onBeforeCompile = sh => {
-          Object.assign(sh.uniforms, { uFT: { value: F.rt.texture }, uFM: { value: fM }, uFF: { value: fF } });
+          Object.assign(sh.uniforms, { uFT: { value: F.rt.texture }, uFM: { value: fM }, uFF: { value: fF }, uBlink: F.blink, uGaze: F.gaze });
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uFM;uniform vec3 uFF;varying vec3 vFP;varying float vFN;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 _fp=uFM*vec4(transformed,1.);vFP=_fp.xyz/_fp.w;vFN=dot(normalize(normal),uFF);');
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFT;varying vec3 vFP;varying float vFN;')
-            .replace('#include <map_fragment>', '#include <map_fragment>\nif(vFN>.2&&abs(vFP.x)<1.&&abs(vFP.y)<1.){vec4 _ft=texture2D(uFT,vFP.xy*.5+.5);diffuseColor.rgb=mix(diffuseColor.rgb,_ft.rgb/max(_ft.a,1e-3),_ft.a);totalEmissiveRadiance=mix(totalEmissiveRadiance,diffuseColor.rgb*totalEmissiveRadiance.r,_ft.a);}');
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFT;uniform float uBlink;uniform vec2 uGaze;varying vec3 vFP;varying float vFN;')
+            .replace('#include <map_fragment>', `#include <map_fragment>
+              vec2 baseUV = vec2(.5+.5*vFP.x,(1.+vFP.y)*(112./384.));
+              vec2 gradX = dFdx(baseUV), gradY = dFdy(baseUV);
+              if(vFN>.2&&abs(vFP.x)<1.&&abs(vFP.y)<1.){
+                vec4 paint = textureGrad(uFT,baseUV,gradX,gradY);
+                float dy = vFP.y-.4/2.1;
+                float ry = (dy+.052*(1.-uBlink))/uBlink;
+                if(abs(ry)<.47){
+                  vec2 lid = vec2(baseUV.x,(268.+86.*ry)/384.);
+                  vec4 ink = textureGrad(uFT,lid,gradX,gradY);
+                  float iy = dy-uGaze.y;
+                  if(abs(iy)<.39){
+                    vec2 irisUV = vec2(baseUV.x-uGaze.x, (348.+84.*iy)/384.);
+                    vec4 iris = textureGrad(uFT,irisUV,gradX,gradY);
+                    ink.rgb += (iris.rgb*ink.a-iris.a*ink.rgb)*smoothstep(.12,.5,ink.r);
+                  }
+                  paint = ink + (1.-ink.a)*paint;
+                }
+                float fill = totalEmissiveRadiance.r/max(.001,diffuseColor.r);
+                vec2 p = vec2(abs(vFP.x)*1.1,vFP.y*1.05-.2);
+                vec2 q = (p-vec2(.49,.055))*vec2(2.28,3.3);
+                vec2 c = (p-vec2(.60,-.325))*vec2(2.38,3.45);
+                vec2 l = (p-vec2(0.,-.816))*vec2(3.5,8.5);
+                float lidShade = 1.-smoothstep(.18,1.,dot(q,q));
+                float cheek = 1.-smoothstep(.0,1.,dot(c,c));
+                float lip = 1.-smoothstep(.0,1.,dot(l,l));
+                diffuseColor.rgb *= 1.-vec3(.14,.23,.2)*lidShade-vec3(.0,.127,.094)*cheek-vec3(.085,.31,.235)*lip;
+                vec2 tip = (p-vec2(.0,-.47))*vec2(9.,11.);
+                vec2 base = (p-vec2(.04,-.557))*vec2(9.4,14.);
+                diffuseColor.rgb *= 1.+.11*(1.-smoothstep(0.,1.,dot(tip,tip)))-
+                  vec3(.175,.30,.26)*(1.-smoothstep(0.,1.,dot(base,base)));
+                diffuseColor.rgb = diffuseColor.rgb*(1.-paint.a)+paint.rgb;
+                totalEmissiveRadiance = diffuseColor.rgb*fill;
+              }`);
         };
-        c.customProgramCacheKey = () => 'koop-ft'; F.mats.set(k, c); return c;
+        c.customProgramCacheKey = () => 'koop-ft'; nightOf(c); F.mats.set(k, c); return c;
       });
       if (ch) x.m.material = out.length > 1 ? out : out[0];
     }
   }
   function drawFT(ins) {
-    const F = ins.ft, R = globalThis.__game?.renderer; if (!F || !R) return; F.dirty = 0;
+    const F = ins.ft, R = globalThis.__game?.renderer; if (!F || !R) return;
     const rt0 = R.getRenderTarget(), cc = R.getClearColor(new THREE.Color()), ca = R.getClearAlpha(), ac = R.autoClear, sm = R.shadowMap.autoUpdate;
     R.shadowMap.autoUpdate = false; R.setRenderTarget(F.rt); R.setClearColor(0, 0); R.autoClear = true; R.clear(); R.render(F.sc, F.cam);
     R.setRenderTarget(rt0); R.setClearColor(cc, ca); R.autoClear = ac; R.shadowMap.autoUpdate = sm;
   }
   const bl = { t: 1.5, p: -1, n: 0 };
-  const blink = dt => blinkI(act, bl, dt);
+  // Move the irises ahead of the turn, then return to centre once the head
+  // catches up. Read the actual handset pose, including its fade and release.
+  function lookAt(ins, dt, mo, residual) {
+    if (!ins.ftOn) return;
+    const v = ins.ft.gaze.value, phone = ins.phone?.visible && mo?.fid?.k === 'phone';
+    let x = residual || 0, y = 0;
+    if (phone) {
+      const k = mo.idleW * Mn(1,mo.fid.t*4);
+      x = 0; y = -.052*k;
+    } else if (!x && mo?.idleW && !mo.fid) {
+      x = (mo.look[0]-mo.lookC[0])*mo.idleW;
+      y = (mo.lookC[1]-mo.look[1])*.076*mo.idleW;
+    }
+    const a = Mn(1,dt*15);
+    v[0] += (Mx(-.026,Mn(.026,x*.071))-v[0])*a;
+    v[1] += (y-v[1])*a;
+  }
   function blinkI(ins, bl, dt) {
     const B = ins?.fm?.userData.blink; if (!B) return;
     if (bl.p < 0) { if ((bl.t -= dt) > 0) return; bl.p = 0; if (bl.n <= 0) bl.n = Mrnd() < .2 ? 2 : 1; }
     bl.p += dt; let c = bl.p < .05 ? bl.p / .05 : Mx(0, 1 - (bl.p - .05) / .11);
     if (bl.p > .16) { c = 0; bl.p = -1; bl.t = --bl.n > 0 ? .08 : 2 + Mrnd() * 4; }
     const k = 1 - .9 * Mx(0, c); if (Ma(k - B.k) < 1e-3) return; B.k = k;
+    if (ins.ftOn) { ins.ft.blink.value = k; return; }
     const pa = ins.fm.geometry.attributes.position, A = pa.array, bs = B.base, up = B.up;
     for (const { ctr, vs } of B.eyes) for (const i of vs) {
       const j = i * 3, o = (bs[j] - ctr.x) * up.x + (bs[j + 1] - ctr.y) * up.y + (bs[j + 2] - ctr.z) * up.z, m = o * (k - 1);
       A[j] = bs[j] + up.x * m; A[j + 1] = bs[j + 1] + up.y * m; A[j + 2] = bs[j + 2] + up.z * m;
     }
-    pa.needsUpdate = true; if (ins.ft) ins.ft.dirty = 1;
+    pa.needsUpdate = true;
   }
   // 두 번째 몸: 플레이어와 같은 부품, 같은 툰 셰이더, 같은 얼굴 텍스처로 만든다(분신 NPC 등). 거리 시민은 플레이어의 절차 모션도 공유한다.
   // raw를 안 주면 저장된 내 꾸미기(빙의 중이어도 내 원래 모습)
   // 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값): 남 걷기 1.34, 달리기 3.02, 여 걷기 .97, 달리기 2.23 m/s.
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
-  const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run);
+  const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
   async function makeDouble(raw, { stillNeeded } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
     const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
     if (!ins) return null;
-    if (ins.sp && (fs || ns)) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
+    if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
     live.add(ins); await gap(); dressInst(ins, p); paintInst(ins, p);
     playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
     ins.w.traverse(o => { if (o.isMesh) o.castShadow = false; });
@@ -1435,7 +1645,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1, sdt);
           ins.mx.update(sdt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
         }
-        blinkI(ins, b, sdt); if (ins.ft?.dirty && ins.ftOn) drawFT(ins);
+        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw);
+        blinkI(ins, b, sdt);
       },
       dispose() { live.delete(ins); dispInst(ins); },
     };
@@ -1461,7 +1672,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     act.pb.forEach((b, i) => b && b.quaternion.copy(pq[i]));
     restoreGrip(act);
     playClip(act, cl, rt, sdt); act.mx.update(sdt); for (const [b, v] of act.sh) b.scale.copy(v);
-    act.pb.forEach((b, i) => b && pq[i].copy(b.quaternion)); motion.overlay(act); blink(sdt); if (act?.ft?.dirty && act.ftOn) drawFT(act);
+    act.pb.forEach((b, i) => b && pq[i].copy(b.quaternion)); motion.overlay(act);
+    lookAt(act,sdt,motion.mo,state.lifeChat?.yaw);
+    blinkI(act,bl,sdt);
   }
   ensureUI();
   return {
