@@ -287,6 +287,7 @@ export function create(X) {
         // the last few metres on foot to the waiting person, not the pin.
         id,name:p.label,x:a.x,z:a.z,start:row[0],end,again:last?.tags[2] === p.label,
         justNow:() => seconds - a.wt < 15,
+        secondsLeft:() => Math.min(a.wt, (end-effH())*hourSeconds()/(S.speedMult || 1)),
         near:() => canChat(n,a) && nearbyAdult(n) === a && seeGuest(a,st.pos,X.coll),
         here:() => !S.disposed && findAg(id) === a && a.wt > 0 && canStop(a) && Math.hypot(a.x-x,a.z-z) < 25 &&
           effH() >= row[0] && effH() < end,

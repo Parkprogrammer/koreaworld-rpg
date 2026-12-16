@@ -109,14 +109,18 @@ function canStand(col,x,y,z) {
   return Number.isFinite(y) && col.kindAt(x,z,true) !== 1 && !col.inTrafficLane?.(x,z,y) &&
     !col.push({x,z},.4,y+.5);
 }
-function byShop(g,shop,p) {
-  const f = shop.front, col = g.streamer?.collider;
-  if (!col?.push || !col.kindAt) return true;
-  if (col.roadReady?.(p.x,p.z,45) === false || !canStand(col,p.x,p.y,p.z)) return false;
+function clearFooting(col,p) {
+  if (!canStand(col,p.x,p.y,p.z)) return false;
   for (let i=0; i<16; i++) {
     const a = i * PI / 8;
     if (col.kindAt(p.x + .4*cos(a),p.z + .4*sin(a),true) === 1) return false;
   }
+  return true;
+}
+function byShop(g,shop,p) {
+  const f = shop.front, col = g.streamer?.collider;
+  if (!col?.push || !col.kindAt) return true;
+  if (col.roadReady?.(p.x,p.z,45) === false || !clearFooting(col,p)) return false;
   if (!f) {
     // A raw point can be chosen before the facade streams in.
     for (const group of g.streamer.root?.children || []) for (const o of group.children)
@@ -507,11 +511,19 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   // conversation, and the decision to resume the day, to the player.
   function approach(meeting) {
     const me = task = { meeting };
-    W.go(meeting.x, meeting.z, { r: 2.6, goalR: 1 }).then(result => {
+    // A 2.6 m circle around a friend can include a live lane. Let the
+    // walker reach the pavement before returning control to the player.
+    const settle = () => meeting.near() && (!coll?.kindAt || !coll.push || clearFooting(coll,st.pos));
+    let late = false;
+    const canCross = remaining => {
+      late = meeting.secondsLeft() <= 3 + remaining/(1.4*(st.walkMul || 1));
+      return !late;
+    };
+    W.go(meeting.x, meeting.z, { r: 2.6, goalR: 1, settle, canCross }).then(result => {
       if (task !== me) return;
       go(false);
       if (result !== 'stopped' && meeting.here() && !meeting.near())
-        toast?.(L('여기서부터 직접 길을 찾아가 주세요.'));
+        toast?.(L(late ? '약속 시간이 빠듯해요. 서두르지 말고 신호를 기다려요.' : '여기서부터 직접 길을 찾아가 주세요.'));
     });
   }
 

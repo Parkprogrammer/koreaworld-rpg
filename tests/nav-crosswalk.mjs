@@ -4,9 +4,11 @@ import assert from 'node:assert/strict';
 import { plan, walker, cellOf } from '../public/nav/nav.js';
 
 const bytes = new ArrayBuffer(24), d = new DataView(bytes);
+new Uint8Array(bytes).set([83,88,87,75,1]); // SXWK v1
 d.setUint32(6, 1, true);
 d.setInt32(10, 1250, true); d.setInt32(14, 500, true);
-d.setInt16(20, 10000, true); d.setUint8(22, 40);
+// The pack stores the roadway axis, +X for this east-west street.
+d.setInt16(18, 10000, true); d.setUint8(22, 40);
 globalThis.document = { baseURI: 'https://example.invalid/' };
 globalThis.fetch = async () => ({ ok: true, arrayBuffer: () => bytes, json: () => ({ rows: [[0,0,114,50]] }) });
 globalThis.requestAnimationFrame = f => setTimeout(f, 0);
@@ -19,10 +21,22 @@ function strip(lo, hi, type) {
   idx.push(i,i+1,i+2,i,i+2,i+3);
 }
 strip(46, 54, 0); strip(42, 46, 1); strip(54, 58, 1);
+// A roadside pad also carries the stop line and turn arrows. It has
+// just two triangles here, so the v=3.6 edge runs through both faces.
+const uv = new Array(pos.length/3*2).fill(0);
+pos.push(30,0,46, 42,0,46, 42,0,54, 30,0,54);
+uv.push(-4,0, -4,12, 4,12, 4,0);
+detail.push(2,2,2,2);
+idx.push(12,13,14, 12,14,15);
 const norm = pos.map((v, i) => +(i % 3 === 1));
-const collider = { _p: new Map([[0, { pos, norm, idx, detail }]]), byChunk: new Map(), extra: [] };
+const collider = { _p: new Map([[0, { pos, norm, idx, detail, uv }]]), byChunk: new Map(), extra: [] };
 const st = { mode: 'walk', pos: { x: 125, z: 30 }, camYaw: -Math.PI };
 const g = { streamer: { collider }, st, keys: new Set(), heightAt: () => 0, coverAt: () => 0 };
+const pad = (await plan(g,42,43,42,57,{cache:false})).grid;
+for (const z of [47,50,53]) {
+  assert.equal(pad.kind[cellOf(pad,32,z)],3);
+  assert.equal(pad.kind[cellOf(pad,39,z)],1,'an approach arrow is not a crossing');
+}
 let safe = 0;
 for (const x of [100,105,110,115,120,125]) {
   const route = await plan(g, x, 43, x, 57, { cache: false });
@@ -38,6 +52,8 @@ const w = walker(g, { pace: true, budget: 1e9 }), trip = w.go(125, 80);
 while (w.job.busy) await new Promise(r => setTimeout(r, 1));
 const grid = w.job.grid;
 assert.equal(grid.cost[cellOf(grid, 125, 50)], 21);
+for (const z of [47,53]) assert.equal(grid.kind[cellOf(grid,125,z)],3,'zebra reaches across the road');
+for (const x of [120,130]) assert.equal(grid.kind[cellOf(grid,x,50)],1,'do not mark along the lanes');
 st.pos.z = 45.4;
 w.step(1/30); w.run(true);
 console.log('Map-only crossing', { safe, calls, waiting: w.waiting, running: w.running });
@@ -63,3 +79,45 @@ w.step(1/30);
 assert.equal(w.job.pavement, false, 'do not start a short sprint just before the crossing');
 w.stop();
 await along;
+
+// Hongdae. The body may still be on the kerb when the 1 m cell has
+// already changed to zebra. A thin approach can have the alley cost.
+st.pos = { x:125, y:0, z:30 }; st.camYaw = -Math.PI;
+collider.kindAt = (x,z) => z < 46 || z > 54 ? 2 : 1;
+collider.inTrafficLane = (x,z) => z >= 46 && z <= 54;
+const clear = () => st.pos.z >= 54.4;
+const visit = w.go(125,56,{r:2.6,goalR:1,settle:clear});
+while (w.job.busy) await new Promise(r=>setTimeout(r,1));
+const g2=w.job.grid;
+const kerbCell=cellOf(g2,125,45.9), laneCell=cellOf(g2,125,47.3);
+g2.kind[kerbCell]=3;
+g2.kind[laneCell]=1;
+g2.cost[laneCell]=27;
+st.pos.z=45.9;
+g.traffic.pedGo=(x,z,u,v,ahead,steady)=>!!steady && !ahead;
+w.step(1/30);
+assert.ok(w.waiting && !g.keys.size,'hold at the real kerb through the last half second of green');
+g.traffic.pedGo=()=>true;
+w.step(1/30);
+assert.ok(g.keys.has('KeyW'));
+st.pos.z=53.6;
+g.traffic.pedGo=()=>false;
+w.step(1/30);
+assert.ok(w.on && g.keys.has('KeyW'),'do not hand back control in traffic');
+st.pos.z=54.6;
+w.step(1/30);
+assert.ok(!w.on && !g.keys.size);
+assert.equal(await visit,'arrived');
+
+st.pos.z=30;
+let timeLeft=true;
+const late=w.go(125,56,{r:2.6,goalR:1,settle:clear,canCross:()=>timeLeft});
+while (w.job.busy) await new Promise(r=>setTimeout(r,1));
+st.pos.z=45.4;
+w.step(1/30);
+assert.ok(w.waiting && !g.keys.size);
+timeLeft=false;
+g.traffic.pedGo=()=>true;
+w.step(1/30);
+assert.ok(!w.on && !g.keys.size,'stay on the kerb if the invitation will expire during the crossing');
+assert.equal(await late,'failed');

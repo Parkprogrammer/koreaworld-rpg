@@ -52,12 +52,16 @@ async function buildGrid(G, x0, z0, x1, z1, C, budget, lazy = false, bg = false)
       if (mx1 < x0 || mx0 > x1 || mz1 < z0 || mz0 > z1) continue;
       const i0 = max(0, ceil((mx0 - x0) / C)), i1 = min(nx - 1, floor((mx1 - x0) / C)), j0 = max(0, ceil((mz0 - z0) / C)), j1 = min(nz - 1, floor((mz1 - z0) / C));
       if (i0 > i1 || j0 > j1) continue;
-      const yTop = max(Pp[a + 1], Pp[b + 1], Pp[c + 1]), k = det === 1 ? 2 : det === 2 ? 3 : 1; // det 2 = 그려진 횡단보도 판
+      const yTop = max(Pp[a + 1], Pp[b + 1], Pp[c + 1]), k = det === 1 ? 2 : det === 2 ? 3 : 1;
+      // A detail 2 pad can include a stop line and arrows. Interpolate
+      // the worker's V like the shader, also on clipped survey triangles.
+      const uv = k === 3 && pk.uv;
       if (yTop > (G.heightAt?.((ax + bx + cx) / 3, (az + bz + cz) / 3) ?? yTop) + 2.5) continue;
       const den = (bz - cz) * (ax - cx) + (cx - bx) * (az - cz); if (abs(den) < 1e-9) continue;
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
         const x = x0 + i * C, z = z0 + j * C, l1 = ((bz - cz) * (x - cx) + (cx - bx) * (z - cz)) / den, l2 = ((cz - az) * (x - cx) + (ax - cx) * (z - cz)) / den;
         if (l1 < -1e-6 || l2 < -1e-6 || l1 + l2 > 1 + 1e-6) continue;
+        if (uv && abs(uv[2*I[t]+1]*l1 + uv[2*I[t+1]+1]*l2 + uv[2*I[t+2]+1]*(1-l1-l2) - 1.8) > 1.80001) continue;
         const id = j * nx + i; if (kind[id] !== 2 && (k !== 1 || !kind[id])) kind[id] = k; // 보도 > 횡단보도 > 차도 (연석 경계)
       }
     }
@@ -179,7 +183,11 @@ async function costLayer(g) {
   const X = await xwData();
   const paint = (cx, cz, R, f) => { for (let j = max(0, floor((cz - R - g.z0) / C)), j1 = min(nz - 1, ceil((cz + R - g.z0) / C)); j <= j1; j++) for (let i = max(0, floor((cx - R - g.x0) / C)), i1 = min(nx - 1, ceil((cx + R - g.x0) / C)); i <= i1; i++) { const k = j * nx + i; if (kind[k] === 1) f(k, g.x0 + i * C - cx, g.z0 + j * C - cz); } };
   for (const [cx, cz] of X.ix) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, 28, (k, dx, dz) => { const r = hypot(dx, dz); if (r >= 6 && r <= 28) cost[k] = min(cost[k], 44); });
-  for (const [cx, cz, ux, uz, hw] of X.xw) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30) paint(cx, cz, hw + 4, (k, dx, dz) => { const a = dx * ux + dz * uz, b = abs(dx * uz - dz * ux); if (abs(a) <= hw + 1.5 && b <= 2.2) { cost[k] = 21; kind[k] = 3; } });
+  // SXWK stores the roadway tangent. Its half width spans the normal.
+  for (const [cx, cz, ux, uz, hw] of X.xw) if (cx > g.x0 - 30 && cx < x1 + 30 && cz > g.z0 - 30 && cz < z1 + 30)
+    paint(cx, cz, hw + 4, (k, dx, dz) => {
+      if (abs(dx * ux + dz * uz) <= 1.8 && abs(dx * uz - dz * ux) <= hw + .5) { cost[k] = 21; kind[k] = 3; }
+    });
 }
 export const cellOf = (g, x, z) => { const i = Math.round((x - g.x0) / g.C), j = Math.round((z - g.z0) / g.C); return i < 0 || j < 0 || i >= g.nx || j >= g.nz ? -1 : j * g.nx + i; };
 const free = (g, id) => id >= 0 && (hAt(g, id), !g.blk[id]);
@@ -481,6 +489,8 @@ export function walker(G, wo = {}) {
     press(false);
     const p = st.pos, r = await plan(G, p.x, p.z, j.x, j.z, { grid: j.grid, goalR: j.goalR, budget: wo.budget });
     if (job !== j) return;
+    // A partial route is not a safe place to wait for a conversation.
+    if (j.settle && r.part) return end('failed');
     j.grid = r.grid; j.pts = r.pts.length > 1 ? r.pts : [r.pts[0], r.end || [j.x, j.z]]; j.i = 1; j.part = r.part; j.end = r.part ? j.pts[j.pts.length - 1] : r.end; j.busy = false; j.lp = [p.x, p.z]; j.st = 0; j.wi = -1; // 끝까지 못 가는 길이면 갈 수 있는 마지막 점이 끝
     // 미리 각 꺾임점에서 끝까지의 길이를 합산한다. 직선 단축과 재탐색 뒤에도 남은 길은 O(1).
     if (wo.pace) {
@@ -493,7 +503,7 @@ export function walker(G, wo = {}) {
     get on() { return !!job; }, get job() { return job; }, get waiting() { return job?.wait === 1; }, get yielding() { return job?.wait === 2; },
     go(x, z, o = {}) {
       if (job) end('stopped');
-      return new Promise(done => { job = { x, z, r: o.r ?? 2, goalR: o.goalR, done, pts: null, i: 1, st: 0, stuck: 0, lp: null, busy: false, grid: null }; void replan(job); });
+      return new Promise(done => { job = { x, z, r: o.r ?? 2, goalR: o.goalR, settle: o.settle, canCross: o.canCross, done, pts: null, i: 1, st: 0, stuck: 0, lp: null, busy: false, grid: null }; void replan(job); });
     },
     stop() { if (job) end('stopped'); },
     step(dt) {
@@ -501,11 +511,11 @@ export function walker(G, wo = {}) {
       j.canRun = j.pavement = false;
       if (st.mode !== 'walk') return end('stopped');
       const p = st.pos, dGoal = hypot(j.x - p.x, j.z - p.z);
-      if (dGoal <= j.r) return end('arrived');
+      if (dGoal <= j.r && (!j.settle || j.settle())) return end('arrived');
       if ((j.wm = (j.wm || 0) - dt) <= 0) { j.wm = 3; warm(G, p.x - 120, p.z - 120, p.x + 120, p.z + 120); if (!j.busy && j.grid && stale(G, j.grid)) { j.grid = null; void replan(j); } } // 다음 길 찾기가 캐시로 바로 되게, 새로 실린 건물이 있으면 다시 찾기
       if (j.busy || !j.pts) { press(false); return; }
       // 갈 수 있는 끝(목적지가 건물 안이면 그 앞 칸)에 닿으면 도착으로 친다
-      if (j.end && hypot(j.end[0] - p.x, j.end[1] - p.z) < 1.4 && j.i >= j.pts.length - 1) return end(j.part ? 'failed' : 'arrived');
+      if (j.end && hypot(j.end[0] - p.x, j.end[1] - p.z) < (j.settle ? .45 : 1.4) && j.i >= j.pts.length - 1) return end(j.part || j.settle ? 'failed' : 'arrived');
       while (j.i < j.pts.length - 1 && hypot(j.pts[j.i][0] - p.x, j.pts[j.i][1] - p.z) < 1.3) j.i++;
       // 다음 꺾임점이 곧게 보이면 바로 그쪽으로 (지나쳐 되돌아오지 않게)
       if (j.i < j.pts.length - 1 && j.grid) { const a = cellOf(j.grid, p.x, p.z), b = cellOf(j.grid, ...j.pts[j.i + 1]); if (a >= 0 && b >= 0 && free(j.grid, a) && los(j.grid, a, b)) j.i++; }
@@ -529,13 +539,22 @@ export function walker(G, wo = {}) {
             if (g.kind[id] !== 2 || g.blk[id]) j.pavement = false;
           }
         }
-        if (here >= 0 && ahead >= 0 && !onR(g.kind[here]) && onR(g.kind[ahead])) {
+        // A one-metre grid may put a real kerb in the first zebra cell
+        // or classify the edge of a wide lane as a shared alley.
+        const col = G.streamer?.collider;
+        if (here >= 0 && ahead >= 0 && onR(g.kind[ahead]) &&
+            (col?.kindAt ? col.kindAt(p.x,p.z,true) !== 1 : !onR(g.kind[here]))) {
           const dx = wx - p.x, dz = wz - p.z, L = hypot(dx, dz) || 1, mx = p.x + dx / L * min(L, 10), mz = p.z + dz / L * min(L, 10);
-          const tr = G.traffic, go = !car(ahead) || typeof tr?.pedGo !== 'function' || tr.pedGo(mx, mz, dx / L, dz / L);
-          if (!go && (j.wt = (j.wt || 0) + dt) < 75) { press(false); j.wait = 1; j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; return; }
+          // An expiring invitation is not permission to enter a road
+          // we cannot clear. Recheck after waiting for every light.
+          if (j.canCross && !j.canCross(L + (j.tail?.[j.i] || 0))) return end('failed');
+          const tr = G.traffic, busy = car(ahead) || col?.inTrafficLane?.(p.x+fx*1.4,p.z+fz*1.4,p.y);
+          const go = !busy || typeof tr?.pedGo !== 'function' ||
+            tr.pedGo(mx,mz,dx/L,dz/L,0,1) && tr.pedGo(mx,mz,dx/L,dz/L,.5,1);
+          if (!go && (j.canCross || (j.wt = (j.wt || 0) + dt) < 75)) { press(false); j.wait = 1; j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; return; }
           // 초록불이거나 신호 없는 길(골목 포함)이어도 다가오는 차가 3초 안에 건널 자리를 지나면 보내고 건넌다 (한 번에 15초까지)
           let Wd = 1.4; for (; Wd < 40; Wd += 1) { const c = cellOf(g, p.x + dx / L * Wd, p.z + dz / L * Wd); if (c < 0 || !onR(g.kind[c])) break; }
-          if (carComing(G, p.x, p.z, dx / L, dz / L, Wd) && (j.wc = (j.wc || 0) + dt) < 15) { press(false); j.wait = 2; j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; return; }
+          if (carComing(G, p.x, p.z, dx / L, dz / L, Wd) && (j.canCross || (j.wc = (j.wc || 0) + dt) < 15)) { press(false); j.wait = 2; j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; return; }
         } else if (onR(g.kind[here] ?? 0)) j.wt = j.wc = 0;
         j.wait = 0;
       }
