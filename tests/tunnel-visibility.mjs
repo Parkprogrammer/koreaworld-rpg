@@ -204,3 +204,21 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
     }
   }
 }
+
+// Two measured crosswalks on the street east of the ramp. Cutting the
+// asphalt before HD replacement removes the first of the two.
+{
+  const {hdChunk}=await import('../public/traffic-ext/hd-roads.js');
+  for (const [tz,x,z] of [[18,3099,9494],[19,3100,9498]]) {
+    const hd=await hdChunk({tx:6,tz});
+    self.onmessage({data:{type:'build',key:'6,'+tz,id:4,lod:'near',hd,
+      buffer:read('chunks/c_6_'+tz+'.bin'),demBuf:read('chunks/height_3_9.bin')}});
+    assert.equal(res.type,'built');
+    const {pos,detail,idx}=res.road;
+    const geo=new BufferGeometry().setAttribute('position',new BufferAttribute(pos,3)).setIndex(new BufferAttribute(idx,1));
+    const mesh=new Mesh(geo,new MeshBasicMaterial({side:DoubleSide}));
+    ray.set(eye.set(x,57,z),dir.set(0,-1,0));ray.far=4;
+    assert.ok(ray.intersectObject(mesh,false).some(hit=>detail[hit.face.a]===2),'missing east crosswalk at '+x+','+z);
+    geo.dispose();mesh.material.dispose();
+  }
+}
