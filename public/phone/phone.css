@@ -171,7 +171,12 @@ body.mb-port #ph-nav {
 #ph .dr > small:not(.pp) { width: 26px; text-align: right; color: #94a3b8; } #ph .dr b { width: 26px; }
 #ph .tb { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .08); position: relative; }
 #ph .tb i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #60a5fa, #fbbf24, #f97316); }
-/* 홈 독 */
+/* 홈 앱이 늘어나면 독 위에서만 스크롤한다. 좁은 세로 화면도 배지가 옆 버튼을 가리지 않는다. */
+@media (pointer: coarse) and (max-width: 359px) {
+  #ph .ph-v > .ph-g { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #ph .ph-a .bd { right: 0; }
+}
+#ph .ph-v > .ph-g { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; grid-auto-rows: max-content; }
 #ph .ph-dk { position: sticky; bottom: 0; margin: auto 10px 0; padding: 10px 6px; border-radius: 26px; background: rgba(255, 255, 255, .16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); display: grid; grid-template-columns: repeat(4, 1fr); }
 #ph .ph-dk .ph-a { font-size: 0; gap: 0; }
 /* 설정 */
@@ -231,6 +236,59 @@ body.mb-touch #ph .chips button { min-height: 40px; box-sizing: border-box; disp
 body.mb-touch #ph .smz button { width: 40px; height: 40px; }
 body.mb-touch #ph .nw-tabs button { min-height: 40px; }
 body.mb-touch #ph .ph-hb::before { top: -20px; bottom: -20px; }
+/* A full label and badge need space even in a narrow phone. App rows
+   scroll separately from the fixed dock. */
+#ph .ph-v > .ph-g { grid-template-columns: repeat(auto-fill,minmax(48px,1fr)); align-content: start; gap: 9px 5px; padding: 12px 10px; }
+#ph .ph-v > .ph-g:lang(en) { grid-template-columns: repeat(auto-fill,minmax(69px,1fr)); }
+#ph .ph-v > .ph-g .ph-a span { display: block; overflow-wrap: anywhere; word-break: normal; text-wrap: balance; hyphens: auto; }
+#ph .ph-dk { flex: none; }
+#ph .ph-v > .ph-g .bd { right: 0; }
+#ph .ph-dk .ph-a { min-width: 40px; min-height: 40px; justify-content: center; }
+#ph .ph-v:has(.ph-dk) { padding-bottom: 23px; }
+#ph .ph-w { flex: none; box-sizing: border-box; max-height: 32%; overflow-y: auto; overflow-wrap: anywhere; }
+#ph .ph-w small:empty { display: none; }
+#ph .chd b { white-space: normal; overflow-wrap: anywhere; font-size: 14px; }
+#ph .ph-v:has(#ph-chat) { padding-bottom: 27px; }
+#ph-chat { min-width: 0; scroll-snap-type: y proximity; }
+#ph-chat > :last-child { scroll-snap-align: end; }
+#ph-chat ~ .cin { min-width: 0; min-height: 40px; }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 359px) {
+  #ph .ph-st { padding-inline: 14px; }
+  #ph .ph-st::after { width: 50px; margin-left: -25px; }
+  #ph .ph-w { padding: 8px 12px; margin: 8px 10px 0; }
+  #ph .ph-w .big { display: none; }
+  #ph .ph-dk { margin-inline: 5px; padding-inline: 2px; }
+  #ph .ph-dk i { width: 36px; height: 36px; }
+  #ph .ph-v:has(#ph-chat) .ph-h { padding: 0 9px; }
+  #ph .ph-c.cv:has(> #ph-chat) { padding-inline: 7px; }
+  #ph .chd { gap: 4px; min-height: 40px; }
+  #ph .chd + .lmb { min-height: 40px; line-height: 1.22; padding: 4px; }
+  #ph .chd i { display: none; }
+  #ph .chd small { display: none; }
+  #ph .chd b { font-size: 13px; }
+  #ph-chat .cb { max-width: 95%; }
+}
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px) {
+  #ph .ph-v > .ph-g { gap: 8px 5px; padding: 7px 10px; }
+  /* Leave the profile and AI toggle accessible beside the conversation.
+     Limit this grid to messages, since the oracle also uses .cv. */
+  #ph:has(#ph-chat) { width: min(416px, calc(100vw - 146px)); }
+  #ph .ph-v:has(#ph-chat) {
+    display: grid; grid-template-columns: minmax(98px, 30%) minmax(0, 1fr);
+    grid-template-rows: 40px minmax(0,1fr) 46px 40px;
+    padding: 2px 10px 32px; column-gap: 9px;
+  }
+  #ph .ph-v:has(#ph-chat) .ph-h { padding: 0; justify-content: center; }
+  #ph .ph-v:has(#ph-chat) .ph-h b, #ph .chd small { display: none; }
+  #ph .ph-c.cv:has(> #ph-chat) { display: contents; }
+  #ph .chd { grid-area: 2/1; flex-direction: column; gap: 1px; align-self: center; width: 100%; max-height: 100%; overflow-y: auto; padding: 4px; text-align: center; }
+  #ph .chd i { width: 26px; height: 26px; font-size: 18px; }
+  #ph .chd b { font-size: 13px; line-height: 1.25; }
+  #ph .chd + .lmb { grid-area: 3/1/5; padding: 4px; align-self: center; min-height: 40px; line-height: 1.25; }
+  #ph-chat { grid-area: 1/2/3; padding-block: 4px; }
+  #ph-chat + .chips { grid-area: 3/2; min-width: 0; }
+  #ph-chat ~ .cin { grid-area: 4/2; }
+}
 /* AI 신의 시선 앱과 넓게 보기 옆 창 */
 #ph .ai-wrap, #ph-aiw .ai-bd { display: flex; flex-direction: column; height: 100%; min-height: 0; overflow-y: auto; scrollbar-width: none; gap: 6px; box-sizing: border-box; }
 #ph .ai-st, #ph-aiw .ai-st { display: flex; align-items: center; gap: 6px; padding: 5px 9px; border-radius: 10px; background: #1a2131; font-size: 11.5px; font-weight: 700; flex: none; }

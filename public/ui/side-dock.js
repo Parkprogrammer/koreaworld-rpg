@@ -53,6 +53,17 @@ body.mb-touch #city-quiz .qz-o{gap:3px!important}body.mb-touch #city-quiz .qz-o 
 body.mb-touch #god-wish{font-size:10.5px!important;padding:4px 9px!important;max-width:48vw!important}
 /* 낮은 가로 화면의 소원은 오른쪽 장면 카드 앞에서 줄바꿈한다. */
 body.mb-land #god-wish.min{max-width:min(300px,36vw)!important}
+/* 소원을 읽는 동안 생각은 장소 카드에 남겨 두고, 질문은 남은 응답 시간과 함께 보류한다. */
+body.mb-touch:has(#god-wish:not(.min)) :is(#npc-life,#god-q){visibility:hidden!important}
+/* 가로 화면에서는 왼쪽 생활 버튼과 소원, 오른쪽 조작부 사이를 쓴다. */
+body.mb-touch.mb-land:has(#npc-life-btn,#god-wish) #god-q{
+  left:calc(min(300px,36vw) + 16px + var(--mb-l,0px))!important;
+  width:min(272px,calc(100vw - min(300px,36vw) - 172px - var(--mb-l,0px) - var(--mb-r,0px)))!important;
+  box-sizing:border-box;overflow:auto!important;touch-action:pan-y;overscroll-behavior:contain;
+  max-height:calc(100dvh - 180px - var(--mb-t,0px) - var(--mb-b,0px))!important
+}
+body.mb-land #god-q .sd-grip{pointer-events:auto;touch-action:none}
+body.mb-land #god-q .sd-grip::after{content:"";position:absolute;inset:-3px -18px -10px}
 body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
 /* 낮은 가로 화면에서는 알림을 양쪽 조작부 사이, 탑승 버튼 아래의 첫 안내 자리로 보낸다. */
 @media(min-width:740px) and (max-height:420px){
@@ -92,7 +103,7 @@ function down(target, x, y, id) {
   const el = target?.closest?.(SEL); if (!el || !el.dataset.sd || /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName)) return;
   // 폰에서 선택지나 소원이 아래로 넘치면 본문은 스크롤하고 손잡이로만 옮긴다.
   if (id[0] === 't' && ((el.id === 'god-vg' && D.body.classList.contains('mb-port')) ||
-      (el.id === 'god-wish' && D.body.classList.contains('mb-land'))) &&
+      ((el.id === 'god-wish' || el.id === 'god-q') && D.body.classList.contains('mb-land'))) &&
       !target.closest('.sd-grip') && el.scrollHeight > el.clientHeight) return;
   const r = el.getBoundingClientRect(); drag = { el, g: CARDS[el.id], id, sx: x, sy: y, ox: r.left, oy: r.top, moved: false };
 }

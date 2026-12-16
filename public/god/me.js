@@ -135,7 +135,8 @@ export async function askItem() {
   const m0 = st.modeAt, close = () => { if (!open) return; open = false; clearInterval(t); removeEventListener('keydown', kd, true); el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
   const ans = x => { close(); if (x === 0) { g.s.q = 0; g.sv(); return; } it[i] = x; g.sv(); const n = Object.keys(it).length; if (n === 5 || n === 12) setTimeout(peek, 1500); };
   const kd = e => {
-    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '')) return;
+    if (e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '') ||
+      el.checkVisibility?.({ visibilityProperty: true }) === false) return;
     const m = /^Digit([0-5])$/.exec(e.code); if (!m) return; e.preventDefault(); e.stopImmediatePropagation(); ans(+m[1]);
   };
   addEventListener('keydown', kd, true);

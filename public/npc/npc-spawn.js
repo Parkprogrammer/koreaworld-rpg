@@ -23,7 +23,12 @@ body.mb-touch #koop-me{top:auto;bottom:calc(env(safe-area-inset-bottom,0px) + 16
 #koop-bd{position:fixed;inset:0;z-index:44;background:#0000;transition:background .3s}#koop-bd.on{background:#00000047}body.photo-mode #koop-bd{display:none}
 /* 메뉴의 모달 감지보다 카드가 먼저 뜰 수 있다. 이 스타일은 배경과 함께 사라진다. */
 body.mb-touch:not(.photo-mode) :is(#mb-root,#mb-top,#npc-life-btn,#life-pill,#hud,#toast){visibility:hidden!important}
-#koop-me{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}body.mb-touch.mb-land #koop-me{bottom:8px;padding:12px 16px 10px}`;
+#koop-me{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto;box-sizing:border-box}
+body.mb-touch #koop-me .b{position:sticky;bottom:0;background:#101621;border-radius:10px}
+body.mb-touch #koop-me button{box-sizing:border-box;min-height:42px}
+body.mb-touch.mb-land #koop-me{bottom:8px;width:min(514px,92vw);padding:10px 16px}
+body.mb-touch.mb-land #koop-me .g{margin-bottom:6px;padding-bottom:6px}
+body.mb-touch.mb-land #koop-me .b{margin-top:8px}`;
 
 export async function run(G, bs, toast, onReady) {
   const npc = await G.ensureNpc();

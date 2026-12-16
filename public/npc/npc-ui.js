@@ -538,7 +538,7 @@ export function create(X) {
         const line = esc(session.line) + (session.ask ? '<br>' + esc(session.view.greeting) : '');
         messages.push(f(10,['',line,f(11,[esc(tag)])]));
       }
-      ec.innerHTML = messages.join(''); ec.scrollTop = ec.scrollHeight;
+      ec.innerHTML = '<div class="npc-transcript">' + messages.join('') + '</div>'; ec.scrollTop = ec.scrollHeight;
     }
     const r = social.diffusionReach(at, actIds()), sp = el(NK[6]), svg = el(NK[18]), pos = new Map(), C = ui.zc;
     H(NK[16], f(23, [S.modeLbl, fmtClk(effH()), S.active.length + S.crowd.length, social.edges.size, r.reached, r.total || S.active.length, S.curGu || S.active[0]?.npc.districtShort || T.pr.d.dist]));

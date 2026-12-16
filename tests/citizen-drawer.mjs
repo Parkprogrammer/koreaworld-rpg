@@ -116,6 +116,7 @@ try {
         const { createPhone } = await import('./phone/phone.js');
         const phone = await createPhone({G,toast:noop});
         phone.go('msg');
+        window.phoneHome = () => phone.go(null);
         window.closePhone = phone.close;
         window.dateTest = {
           call(h,d,offset) {
@@ -239,6 +240,20 @@ try {
     return {id:npc.uuid,favorite,neighbour:citizens.find(n => n !== npc && n !== friend &&
       n.anchors.leisure.label === '홍대입구').uuid};
   };
+  // A trial tap silently scrolls obscured controls into view. Check the
+  // original position, including the phone's invisible home gesture area.
+  const mobileSize = async (width,height) => {
+    await page.setViewportSize({width,height});
+    await page.evaluate(() => document.body.classList.toggle('mb-land',innerWidth>innerHeight));
+  };
+  const touchRow = async selector => {
+    const ok = await page.locator(selector).evaluateAll(items => items.length === 2 && items.every(el => {
+      const b = el.getBoundingClientRect();
+      return b.height >= 40 && [.15,.5,.85].every(t =>
+        el.contains(document.elementFromPoint(b.x+b.width/2,b.y+b.height*t)));
+    }));
+    assert.ok(ok,selector+' covered at '+JSON.stringify(page.viewportSize()));
+  };
   const guide = await page.evaluate(setupDrawer);
   const replies = page.locator('#ni-chat .npc-msg:not(.user)');
   await replies.first().waitFor();
@@ -260,6 +275,15 @@ try {
     assert.match(await replies.last().innerText(), answer);
   }
   await send('좋아요', /내일부터/);
+  for (const [w,h] of [[320,568],[568,320],[390,844]]) {
+    await mobileSize(w,h);
+    await touchRow('#ni-in,#ni-form button');
+    const end = await replies.last().evaluate(el => {
+      const box = el.getBoundingClientRect(), pane = el.closest('.npc-chat').getBoundingClientRect();
+      return box.bottom <= pane.bottom+1 && box.bottom > pane.top;
+    });
+    assert.ok(end,'last reply lost at '+w+'x'+h);
+  }
   await page.evaluate(() => window.meet(86400000));
   await replies.nth(3).waitFor();
   assert.match(await replies.last().innerText(), /점심.*오늘도/);
@@ -822,6 +846,22 @@ try {
   assert.equal(remote.claims,0);
   assert.equal(remote.selected,pair.original);
   assert.equal(remote.pick,pair.original);
+  for (const [w,h] of [[320,568],[568,320],[844,390],[390,844]]) {
+    await mobileSize(w,h);
+    await touchRow('#ph-say,#ph-chat ~ .cin button');
+    assert.ok((await page.locator('#ph-chat').boundingBox()).height >= 90);
+  }
+  await page.evaluate(() => window.phoneHome());
+  await mobileSize(320,568);
+  const icons = await page.locator('#ph .ph-v > .ph-g .ph-a,#ph .ph-dk .ph-a').evaluateAll(apps =>
+    apps.length > 4 && apps.every(a => {
+      a.scrollIntoView({block:'nearest'});
+      const i = a.querySelector('i').getBoundingClientRect(), label = a.querySelector('span');
+      return (!label || label.scrollWidth <= label.clientWidth+1 && label.scrollHeight <= label.clientHeight+1)
+        && a.contains(document.elementFromPoint(i.x+i.width/2,i.y+i.height/2));
+    }));
+  assert.ok(icons,'app label clipped or icon tap intercepted');
+  await mobileSize(390,844);
   await page.evaluate(() => window.closePhone());
   assert.ok((await page.locator('#ni-name').innerText()).includes(pair.name));
   await page.locator('#ni-close').tap();
@@ -885,13 +925,56 @@ try {
   assert.deepEqual(errors, []);
   console.log('[PASS] mobile arrival: tip and wish clearance, touch scroll and final choice');
 
+  // A wish can expand after the thought bubble was placed. A timed question
+  // must not take those buttons' taps or expire while the wish is being read.
+  await page.goto(base);
+  await page.addStyleTag({ path: 'src/mobile-touch.css' });
+  await page.addStyleTag({ content: readFileSync('public/god/me.js','utf8').match(/const CSS = `([\s\S]*?)`;/)[1] });
+  await page.evaluate(async () => {
+    document.body.classList.add('mb-port');
+    document.body.innerHTML = `<div id="npc-life" style="position:fixed;left:8px;top:295px">I should call my parents.</div>
+      <div id="god-wish" style="position:fixed;left:8px;bottom:274px;width:300px;height:226px">Wish</div>
+      <button id="npc-life-btn" style="position:fixed;left:8px;top:122px;height:24px">Auto life</button>
+      <div id="life-pill" style="position:fixed;left:8px;top:159px">Mood</div>
+      <div id="god-q" class="on"><small>Getting to know you 1</small><p>Am the life of the party</p>
+        <div class="c">${[1,2,3,4,5].map(i => '<button>'+i+'</button>').join('')}</div>
+        <div class="lk"><span>Strongly disagree</span><span>Strongly agree</span></div>
+        <div class="f"><u data-x="0">Stop asking</u></div></div>`;
+    (await import('./ui/side-dock.js')).start();
+  });
+  const showing = id => page.locator(id).evaluate(el => getComputedStyle(el).visibility === 'visible');
+  assert.equal(await showing('#npc-life'),false,'expanded wish covered the last thought');
+  assert.equal(await showing('#god-q'),false,'timer still running behind the wish');
+  await page.evaluate(() => {
+    const chip = document.getElementById('god-wish');
+    chip.classList.add('min'); chip.style.cssText += ';bottom:224px;height:47px;box-sizing:border-box';
+    document.body.classList.remove('mb-port');
+  });
+  for (const [w,h] of [[844,340],[740,360],[568,320]]) {
+    await mobileSize(w,h);
+    assert.ok(await showing('#god-q'));
+    const free = await page.locator('#god-q').evaluate(el => {
+      const r = el.getBoundingClientRect();
+      return r.right <= innerWidth && r.bottom <= innerHeight && r.width > 160 &&
+        ['god-wish','npc-life-btn','life-pill'].every(id => document.getElementById(id).getBoundingClientRect().right <= r.left) &&
+        [...el.querySelectorAll('button')].every(b => {
+          const p = b.getBoundingClientRect();
+          return b.contains(document.elementFromPoint(p.x+p.width/2,p.y+p.height/2));
+        });
+    });
+    assert.ok(free,'personality question hides a control at '+w+'x'+h);
+  }
+  console.log('[PASS] expanded wish, last thought, timed questions and life controls share small viewports');
+
   // The menu that polls for busy windows can still be loading on the first frame.
   await page.goto(base);
+  await mobileSize(568,320);
   await page.route('**/god/descend.js', r => r.fulfill({ contentType:'text/javascript', body:'export function play() {}' }));
   await page.evaluate(async () => {
     document.body.innerHTML = '<div id="mb-root"><div id="mb-stick"></div><div id="mb-actions"></div><div id="mb-ctx"></div></div><div id="npc-life-btn"></div><div id="life-pill"></div>';
     const home = {lat:0,lon:0,label:'Home'};
-    const n = {uuid:'start',age:30,displayName:'Jin',plan:[[0,24,'home_rest','home']],anchors:{home}};
+    window.__god = {s:{},sv(){}};
+    const n = {uuid:'start',persona:'이웃과 산책하는 것을 좋아한다.',age:30,displayName:'Jin',plan:[[0,24,'home_rest','home']],anchors:{home}};
     const npc = {who:() => n,liveAs:p => { npc.life = p && {n:p}; }};
     const game = {ensureNpc:() => npc,ensureUi:() => new Promise(() => {}),
       manifest:{origin:{...home,kx:1,kz:1}},st:{pos:{x:0,z:0}}};
@@ -900,6 +983,8 @@ try {
   const controls = page.locator('#mb-stick,#mb-actions,#mb-ctx,#npc-life-btn,#life-pill');
   const visibility = () => controls.evaluateAll(els => els.map(e => getComputedStyle(e).visibility));
   assert.deepEqual(await visibility(),Array(5).fill('hidden'));
+  await page.locator('#koop-me.on').waitFor();
+  await touchRow('#koop-me button');
   await page.locator('#koop-me button').last().tap({timeout:3000});
   await page.locator('#koop-bd').waitFor({state:'detached',timeout:2000});
   assert.deepEqual(await visibility(),Array(5).fill('visible'));
