@@ -248,8 +248,13 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     # that estimate around the corner as seen in P4093697.
     wing = group == "east-apron-and-rail" or (group == "pond-apron-and-rail" and center > MAIN_X[-1])
     scale = 0.56 / 0.42 if wing else 1.0
-    upper = [(center + u*pitch*scale, FLOOR + height) for u, height in profile]
-    lower = [(x, 2*(FLOOR + 0.185) - z) for x, z in reversed(upper[1:-1])]
+    # KHS 2015, wing panels above the sill. Center the cut in the
+    # exposed 165 mm strip and give it about 46 percent of that height.
+    mid = FLOOR + (.2025 if wing else .185)
+    rise = .038 if wing else .045
+    upper = [(center + u*pitch*scale, mid + (height-.185)*rise/.045)
+             for u, height in profile]
+    lower = [(x, 2*mid - z) for x, z in reversed(upper[1:-1])]
     opening = upper + lower
     left, right = center - pitch/2, center + pitch/2
     corners = [(left, FLOOR + 0.285), (right, FLOOR + 0.285),
