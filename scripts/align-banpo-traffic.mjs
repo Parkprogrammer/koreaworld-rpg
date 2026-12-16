@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict';
 import { isDeepStrictEqual as equal } from 'node:util';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { prepareRoadData } from './lib/map-road-data.mjs';
 
 const file = new URL('../public/chunks/manifest.json', import.meta.url);
 const source = readFileSync(file, 'utf8'), map = JSON.parse(source);
@@ -72,8 +73,11 @@ for (const [id,orig,prior,width] of widths) {
 }
 if (process.argv.includes('--check')) {
   assert.deepEqual(changed,[],'Align Banpo traffic with scripts/align-banpo-traffic.mjs');
+  assert.deepEqual(prepareRoadData(map,map).stale, [], 'Rebuild per-road data after realignment');
 } else if (changed.length) {
+  const data = prepareRoadData(JSON.parse(source), map);
   assert.equal(readFileSync(file,'utf8'),source,'Manifest changed while aligning traffic');
+  data.write();
   writeFileSync(file,JSON.stringify(map));
 }
 console.log('Banpo traffic', changed.length, 'rows to update');

@@ -8,6 +8,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { alignTables } from '../scripts/lib/map-road-data.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // the signature the game computes (public/carjack/street-traffic.js, scripts/build-road-paint.mjs, public/traffic-ext/autopilot.js)
@@ -39,4 +40,25 @@ for (const { f, w, b } of files) {
   if (j.n !== undefined) assert.equal(j.n, roads.length, `${f}: n`);
 }
 assert.deepEqual(bad, [], 'per-map-road data built for other map roads');
+
+// Retain the two indexed values on an interior edit, and rematch bus paint.
+// A single processed bus line runs from (18,0) to (18,90).
+{
+  const a = [1,14,0,0,0,90], b = [2,10,80,0,80,90];
+  const m = {mapRoads:[a,b], mapOW:'11'}, sig = roadSig(m.mapRoads);
+  const moved = {...m, mapRoads:[[1,14,0,0,18,10,18,80,0,90],b]};
+  const lanes = {sig,v:'4020'}, speed = {n:2,sig,v:'65',s:'oe'};
+  const align = (target, limits=speed) => alignTables(m,target,lanes,limits,Uint8Array.of(1,2,36,0,0,180,1));
+  assert.equal(align(m).tables[2].v,'00');
+  const {changed,tables} = align(moved);
+  assert.deepEqual(changed,[0]);
+  assert.ok(tables.every(t => t.sig===roadSig(moved.mapRoads) && t.sig!==sig));
+  assert.deepEqual(tables.map(t=>t.v),['4020','65','10']);
+  assert.equal(tables[1].s,speed.s);
+  assert.throws(()=>align({...m,mapRoads:[b,a]}),/start changed/);
+  assert.throws(()=>align({...m,mapOW:'10'}),/directions/);
+  assert.throws(()=>align(moved,{...speed,s:'e'}),/provenance/);
+  assert.throws(()=>align(moved,{...speed,sig:'old'}),/another map/);
+  assert.equal(lanes.sig,sig,'a failed operation must leave the first table intact');
+}
 console.log(`[PASS] ${[...seen].join(', ')} built for the current ${roads.length} map roads (${sig})`);
