@@ -400,6 +400,8 @@ const binaries = files('public/data/arch-inst', /\.bin$/);
 const binaryNames = binaries.map(path => path.split('/').at(-1));
 assert.deepEqual(binaryNames.sort(), Object.keys(archive.chunks).map(name => name.slice(2)).sort());
 let sample, recordCount = 0, byteCount = 0, assignmentOffset = 0;
+const seoul = JSON.parse(read('public/chunks/manifest.json'));
+let tileBytes = 0, tileRoads = 0, signCount = 0, signFiles = 0;
 for (const [name, ref] of Object.entries(archive.chunks).sort(([, a], [, b]) => a.offset - b.offset || a.count - b.count)) {
   const [tx, tz] = name.slice(2, -4).split('_').map(Number);
   const chunk = read('public/chunks/' + name);
@@ -408,6 +410,19 @@ for (const [name, ref] of Object.entries(archive.chunks).sort(([, a], [, b]) => 
   assignmentOffset += ref.count;
   assert.equal(chunk.readUInt32LE(0), CHUNK_MAGIC, name);
   assert.equal(chunk.readUInt16LE(4), CHUNK_VERSION, name);
+  const tile = seoul.chunks[tx + ',' + tz];
+  const sync = name + ' (run node scripts/sync-chunk-index.mjs --write)';
+  assert.equal(tile.file, name, sync);
+  assert.equal(tile.bytes, chunk.length, sync);
+  assert.equal(tile.b, chunk.readUInt16LE(10), sync);
+  assert.equal(tile.r, chunk.readUInt16LE(12), sync);
+  tileBytes += tile.bytes;
+  tileRoads += tile.r;
+  if (tile.sFile) {
+    assert.equal(tile.s, JSON.parse(read('public/chunks/' + tile.sFile)).length, sync);
+    signCount += tile.s;
+    signFiles++;
+  }
   assert.equal(instance.toString('ascii', 0, 4), 'ARCH', name);
   assert.equal(instance.readUInt16LE(4), 2, name);
   assert.equal(instance.readUInt16LE(6), 48, name);
@@ -433,6 +448,11 @@ for (const [name, ref] of Object.entries(archive.chunks).sort(([, a], [, b]) => 
   if (!sample && n >= 2) sample = { tx, tz, instance, chunk };
 }
 assert.equal(assignmentOffset, assignments.length);
+assert.equal(seoul.stats.totalChunkBytes, tileBytes);
+assert.equal(seoul.stats.roads, tileRoads);
+assert.equal(seoul.stats.signs, signCount);
+assert.equal(seoul.stats.signChunks, signFiles);
+assert.equal(seoul.stats.buildings, assignmentOffset);
 for (const [id, count] of residualCounts) {
   assert.equal(count, catalog.archetypes.find(a => a.id === id).activatedAdditional, 'residual archetype ' + id);
 }
