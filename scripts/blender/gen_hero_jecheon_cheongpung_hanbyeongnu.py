@@ -559,8 +559,9 @@ def build_main():
             if x in (xs[0], xs[-1]):
                 bracket("main-double-brackets", x, y, 4.54, -1 if x < 0 else 1, 0, 2,
                         shared_cap=y in (ys[0], ys[-1]))
+    # The wider red beams cover the full top faces of all four green beams.
     for y in (ys[0], ys[-1]):
-        box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40))
+        box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40), buried_top=True)
         box("main-frame", "wood", (0, y, 5.02), (12.18, 0.36, 0.15))
         # Views 3309 and 3311 show 18 front uprights including corners.
         # Keep the unseen rear spacing and all subsequent material variation.
@@ -570,7 +571,7 @@ def build_main():
             for _ in range(3 * (4+1+6+1)):
                 random.random()
     for x in (xs[0], xs[-1]):
-        box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40))
+        box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40), buried_top=True)
         box("main-frame", "wood", (x, 0, 5.02), (0.36, 8.05, 0.15))
     # Commons 3309, opposite the wing. Carry the shoes down the red
     # fascia, meeting the two long rails at their actual cap centers.
@@ -762,6 +763,11 @@ def stair_verge(slope):
             mesh(group, "lime", vertices[:8], [tuple(reversed(range(8)))], .12)
 
 
+def entrance_normals():
+    for j in (7, 9, 11, 13):
+        yield Vector((cos(j*pi/8), sin(j*pi/8), 0))
+
+
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
     # KHS plan and inspection p. 228 agree on a wider middle bay.
@@ -779,6 +785,15 @@ def build_wing():
                  [(bearing-.01, 0.14, 0.14),
                   (3.38, 0.122, 0.122), (3.45, 0.124, 0.124)], 8)
             bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1)
+    # Only the exposed arc of the near entrance collar is legible in 3311.
+    state = random.getstate()
+    for normal in entrance_normals():
+        center = Vector((xs[0], -1.08, 3.41)) + normal*.115
+        tangent = Vector((-normal.y, normal.x, 0))*.012
+        up = Vector((0, 0, .012))
+        mesh("entry-marks", "lime", [center+tangent, center+up, center-tangent, center-up],
+             [(0, 1, 2, 3)])
+    random.setstate(state)
     # The outer rail steps once. Its fascia runs past the inner treads.
     for start, end, level, next_level, count, intervals in (
         (-12.14, xs[1], lower, upper, 2, 3),
@@ -913,6 +928,11 @@ def export():
         if face.normal.y > 0:
             face.flip()
     marks.update()
+    entry = bpy.data.objects["entry-marks"].data
+    for face in entry.polygons:
+        if face.normal.dot(face.center - Vector((-11.96, -1.08, 3.41))) < 0:
+            face.flip()
+    entry.update()
     bpy.ops.object.join()
     obj = bpy.context.object
     obj.name = ASSET
@@ -1286,7 +1306,7 @@ def review(before=False):
                 for loop in data.polygons[index].loop_indices:
                     i = loop if colors.domain == "CORNER" else data.loops[loop].vertex_index
                     red = colors.data[i].color[0]
-                    assert (red < .10) == (not before and z > 4.40), (origin, red)
+                    assert (red < .10) == (z > 4.40), (origin, red)
     print("30 main front collar probes passed", flush=True)
     for x in (-5.65, -2.82, 0, 2.82, 5.65):
         for j in (-1, 0, 1):
@@ -1294,8 +1314,24 @@ def review(before=False):
             center = Vector((x, -3.63, 4.43))
             hit, pt, n, *_ = scene.ray_cast(graph, center+normal*.29, -normal, distance=.14)
             assert hit and n.dot(normal) > .99, (x, j, pt)
-            assert abs((pt-center).length - (.1662 if before else .169)) < .0005, pt
+            assert abs((pt-center).length - .169) < .0005, pt
     print("15 front band relief probes passed", flush=True)
+    # Commons 3311, post 1. Look toward the four visible octagon facets.
+    for normal in entrance_normals():
+        center = Vector((-11.96, -1.08, 3.41))
+        for dz in (-.018, 0, .018):
+            origin = center + normal*.2 + Vector((0, 0, dz))
+            hit, pt, n, index, obj, _ = scene.ray_cast(graph, origin, -normal, distance=.11)
+            assert hit, origin
+            colors = obj.data.color_attributes.active_color
+            face = obj.data.polygons[index]
+            painted = not before and dz == 0
+            for loop in face.loop_indices:
+                i = loop if colors.domain == "CORNER" else obj.data.loops[loop].vertex_index
+                assert (colors.data[i].color[0] > .5) == painted, (origin, pt)
+            if painted:
+                assert n.dot(normal) > .999 and abs((pt-center).length-.115) < .0001
+    print("12 entrance collar probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1323,14 +1359,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (6.93, -6.25, 3.77), (5.65, -3.72, 4.54), 58),
+        ("before" if before else "after", (-12.96, -2.08, 3.06), (-11.96, -1.08, 3.46), 66),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-front-collars-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-entry-marks-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

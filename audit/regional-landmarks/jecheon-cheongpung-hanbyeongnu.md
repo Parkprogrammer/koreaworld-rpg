@@ -556,8 +556,22 @@ On each Blender reimport, 30 rays checked either side of the paint boundary and 
 
 사진 3309의 오른쪽 앞 기둥과 3311의 익랑 옆 본루 기둥에서 주두 아래 짙은 띠와 밝은 점을 확인했다. 정면 기둥 다섯 개의 배흘림을 유지했다. 띠 높이 4.40~4.46 m와 기둥마다 지름 28 mm, 돌출 약 3 mm인 점 세 개는 추정이다. 고정 방식과 뒷면 무늬는 미확인이다. 같은 구도의 수정 전후 모형에서 색상 30곳과 점 15곳, 본루 모서리 살미 72곳과 익랑 살미 24곳을 검사했다. 본루 처마 장식 중앙부의 곡선과 직선 차이는 1.8 mm 이내다. 기존 지도 정보는 그대로 두고 중심과 지면 높이, 방위 검증 전까지 배치를 보류한다.
 
+### Entrance post below the stair gable / 익랑 입구 기둥
+
+In [3311, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), look near (233, 236) in the 950 by 635 image. Pale spots interrupt the dark band on the near entrance post. The [before](jecheon-cheongpung-hanbyeongnu-entry-marks-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-entry-marks-after.jpg) views use a 66 mm camera from Blender (-12.96, -2.08, 3.06) toward (-11.96, -1.08, 3.46). Four diamond proxies span the visible half of the shaft. Their count, 24 mm diagonals, height of 3.41 m and roughly 2 mm relief are estimates. The image does not establish their shape, attachment or continuation around the back.
+
+Visitors obscure the tread ends and the [April 2024 inspection, printed p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231) only shows the stair in overview. Both Blender imports retained the 65 mm board, 15 mm engagement on either side and open space below at three sections. Twelve collar samples changed from all dark to four light centers with eight dark margins. Removing four green beam tops enclosed by the red beams kept the export at 1,196,640 bytes, 23,071 triangles and one draw.
+
+Compare the [front](jecheon-cheongpung-hanbyeongnu-entry-marks-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-entry-marks-oblique.jpg) with [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and 3311. At the relocated Cheongpung complex the raised four by three bay hall carries the swept hip-and-gable roof above the three by one bay gabled wing. Both imports passed 72 main and 24 wing arm probes. Check center, grade and bearing independently before placement.
+
+2007년 10월 18일 사진 3311에서 익랑 입구 앞쪽 기둥의 주두 아래 짙은 띠에 밝은 점들이 보인다. 보이는 절반에만 마름모 네 개로 표현했다. 개수와 대각선 길이 24 mm, 높이 3.41 m와 약 2 mm의 돌출은 추정이다. 실제 모양과 고정 방식, 뒷면은 알 수 없다.
+
+디딤판 끝은 사람에 가려지고 2024년 4월 조사 보고서 230쪽 전경에서는 이음이 보이지 않는다. 수정 전후 세 단면에서 판 두께 65 mm와 양쪽 걸침 15 mm, 아래 빈 공간을 확인했다. 띠 열두 곳 중 가운데 네 곳만 밝아졌다. 붉은 보에 묻힌 윗면 네 개를 덜어내 1,196,640바이트, 삼각형 23,071개와 그리기 1회를 유지했다.
+
+정면과 사선에서 청풍문화재단지로 옮긴 본루 네 칸에 세 칸의 높은 마루와 팔작지붕, 그 아래로 이어지는 세 칸에 한 칸의 맞배 익랑을 대조했다. 본루 살미 72곳과 익랑 살미 24곳을 검사했다. 중심과 지면 높이, 방위 검증 전까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the width of the stone seat above the dragon head with the neighboring crown blocks in the [February 2006 underside](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg) and [October 2012 approaches](https://dapsa.kr/blog/?p=48137). Check whether the same vault can be identified before revising it. Preserve the unequal arches and three pendants within 1,030,756 bytes, 14,714 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the overhang of the curb above the narrow arch's short support in [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) and the [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493). Use the long ochre block to match the joint and check foreshortening before changing the projection. Preserve the three unequal spans and pendants within 1,030,156 bytes, 14,710 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2006년 2월 하부 사진과 2012년 10월 접근 사진에서 용두석 위 받침과 이웃 홍예석의 폭을 대조한다. 같은 홍예인지 식별한 뒤에만 수정한다. 경간이 다른 홍예와 용두석 세 개를 유지하고 1,030,756바이트, 삼각형 14,714개와 그리기 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2012년 10월 사진 03과 04, 2015년 8월 전경에서 좁은 홍예의 짧은 받침 위 경계석이 나온 정도를 대조한다. 긴 황갈색 돌을 기준으로 같은 줄눈과 원근 효과를 확인한 뒤에만 수정한다. 경간이 다른 홍예와 용두석 세 개를 유지하고 1,030,156바이트, 삼각형 14,710개와 그리기 1회 이내로 제한한다.
