@@ -7,8 +7,12 @@ References for the entrance, columns, low brim and tapered crown
 https://mediahub.seoul.go.kr/archives/2000501
 https://mediahub.seoul.go.kr/archives/2000504
 https://www.sac.or.kr/site/main/content/musicSquare
+https://www.sac.or.kr/site/main/content/musicFountain (orginfo_img2-1.jpg)
+https://www.sac.or.kr/site/main/content/stairsSquare (orginfo_img3-1.jpg)
+The foyer modules, threshold height, canopy size and warm lighting are estimates.
 Heights, service wing outline, paving and static water jets are estimates.
 
+python3 scripts/blender/sac_foyer_level.py
 blender -b --python-exit-code 1 -P scripts/blender/gen_a69_seoul_arts_center.py
 f=public/models/heroes/seoul-arts-center.glb
 npx --no-install gltf-transform meshopt "$f" "$f" --level medium --quantize-position 16 --quantize-normal 8
@@ -248,7 +252,10 @@ def paving_lift(x, z):
     # 3 m intervals by the chunk worker. Leave room for their chord error.
     lane = min(1, max(0, (81-x)/6), max(0, (8-abs(z-7))/4))
     foot = min(1, max(0, (x-60)/9))
-    return PAVING + max(.11*lane, .046*foot)
+    # At the bend beside the foyer the path ribbon reaches 170 mm.
+    # Taper the extra 56 mm to zero at the next row of stone panels.
+    bend = max(0,1-abs(x-134)/15) * max(0,1-abs(z-3)/4)
+    return PAVING + max(.11*lane, .046*foot + .056*bend)
 
 
 @lru_cache(None)
@@ -335,7 +342,7 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     def ring(bucket, low, high, inner, r, top, color):
         bucket.flared_ring(x, z, inner, r, inner, top, low, high, n, color)
 
-    def radial(bucket, angle, radius, low, high, width, depth, color):
+    def radial(bucket, angle, radius, low, high, width, depth, color, buried=False):
         # True radial alignment, including the undersides visible from the plaza.
         ca, sa = math.cos(angle), math.sin(angle)
         verts = []
@@ -344,13 +351,14 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
                 r, t = radius + dr * depth, dt * width / 2
                 point = x + r * ca - t * sa, y, z + r * sa + t * ca
                 verts.append(bucket._v(point, (*hex_rgb(color), 1)))
-        for face in ((0,1,2,3), (7,6,5,4), (0,4,5,1), (1,5,6,2), (2,6,7,3), (3,7,4,0)):
+        faces = ((0,1,2,3), (7,6,5,4), (0,4,5,1), (1,5,6,2), (2,6,7,3), (3,7,4,0))
+        # The back of a mullion inside the wall is never visible.
+        for face in (faces[:-1] if buried else faces):
             bucket.bm.faces.new([verts[k] for k in face])
 
-    # The square falls more than 3 m across this lobby. Keep the public
-    # way level with the ground and place the doors next to the collision arc.
+    # Keep the lobby against the collision arc. Flat inner doors, with the
+    # sloping edges of the square meeting fixed glazing on either side.
     drum(skirt, -14, -5.85, 39.7, 39.7, GRANITE_SKIRT, True)
-    glass.arc_drum(x,z,39.4,39.4,-5.85,4.3,math.pi-.35,math.pi+.35,16,0x344957,cap_top=False)
     for bucket, radius, low, high, col in ((skirt,39.7,-5.85,-2.5,GRANITE_SKIRT),
                                            (granite,39.5,-2.5,4.3,stone)):
         bucket.arc_drum(x,z,radius,radius,low,high,math.pi+.34,3*math.pi-.34,58,col,cap_top=False)
@@ -358,15 +366,15 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     drum(glass, 4.6, 7.35, 39.8, 37.5, 0x6B888E)
     drum(granite, 7.35, 11.9, 37.6, 37.6, stone, True)
     ring(granite, 11.84, 12.1, 32, 37.85, 37.85, trim)
-    drum(glass, 11.9, 19.4, 33.45, 33.45, 0x597280)
+    drum(glass, 11.9, 19.4, 33.45, 33.45, 0x8B9F9D)
     for y in (12.28, 14.1, 17.5, 18.9):
         ring(bronze, y, y+.11, 33.25, 33.58, 33.58, frame)
     for y in (8.82, 10.32):
         drum(skirt, y, y+.048, 37.64, 37.64, 0x94877B)
     for i in range(n):
         a = math.tau*i/n
-        radial(bronze, a, 33.3, 12, 19.4, .13, .34, frame)
-        radial(skirt, a, 37.51, 7.4, 11.8, .052, .13, 0xA79A90)
+        radial(bronze, a, 33.3, 12, 19.4, .13, .34, frame, buried=True)
+        radial(skirt, a, 37.51, 7.4, 11.8, .052, .13, 0xA79A90, buried=True)
         # Sloped glazing mullions track the radius of the skylight.
         points = []
         for radius, y in ((39.86,4.6),(37.56,7.35)):
@@ -378,9 +386,12 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
             radial(granite,a,39.55,-12,-2.54,.38,.39,0xAC9E92)
         if i % 2 == 0:
             u, v = x+36.25*math.cos(a), z+36.25*math.sin(a)
-            granite.frustum(u,v,.81,.76,12,19.45,10,trim,cap_top=False)
-            granite.frustum(u,v,.93,.93,18.96,19.43,10,stone)
-            radial(warm_glow,a,33.48,18.38,18.8,2.95,.1,DAY_WARM_GLOW)
+            # Lit faces use the existing night material. Split each shaft
+            # along two radial seams, without any overlapping light shells.
+            granite.arc_drum(u,v,.79,.79,12,19.4,a+.82,a+math.tau-.82,9,trim,cap_top=False)
+            warm_glow.arc_drum(u,v,.79,.79,12,19.4,a-.82,a+.82,3,trim,cap_top=False)
+            granite.frustum(u,v,.93,.93,18.96,19.43,10,stone,cap_top=False)
+            radial(warm_glow,a,33.34,18.38,18.8,2.95,.24,DAY_WARM_GLOW,buried=True)
         for da in (0, .5):
             radial(bronze,a+da*math.tau/n,37.5,19.23,19.7,.26,11.7,0x796E60)
 
@@ -388,20 +399,48 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     for level in (-9.5, -6.2, -2.8):
         granite.arc_drum(x,z,39.92,39.92,level,level+.23,math.pi+.34,3*math.pi-.34,58,
                          0xB9A796,cap_top=False)
-    # Rounded vestibule canopy, doors, handles and crossbars.
-    granite.frustum(142.2,z,8.6,8.6,3.7,4.8,32,trim,cap_bot=True)
-    for dz in (-7,7):
-        granite.frustum(136.4,z+dz,.48,.48,-5.8,3.8,10,stone)
-    for j in range(-8,9):
-        a = math.pi+j*.0425
-        radial(bronze,a,39.33,-5.85,4.22,.12,.29,frame)
-        if abs(j)<5 and j%2:
-            floor = grade(x+39.6*math.cos(a), z+39.6*math.sin(a))
-            radial(bronze,a,39.41,floor+2.65,floor+2.76,3.35,.14,0x986F47)
-            for side in (-.004,.004):
-                radial(bronze,a+side,39.45,floor+.97,floor+1.76,.06,.18,0xC4A479)
-        if j < 8:
-            radial(bronze,a+.02125,39.39,.93,1.08,1.7,.13,frame)
+    # The four glazed pairs open onto a common landing. Keep a small offset
+    # from the paving beneath the canopy for its darker stone threshold.
+    foyer_z = z+.75
+    curb = grade(139,foyer_z) + paving_lift(139,foyer_z)
+    granite.box(138.9,curb-.12,foyer_z,4.8,.14,7.95,0xB8AFA0)
+    granite.frustum(142.2,foyer_z,8.6,8.6,curb+4.54,curb+5.63,32,stone,cap_bot=True)
+    bronze.frustum(142.2,foyer_z,8.66,8.66,curb+5.61,curb+5.72,32,frame,cap_top=False)
+    warm_glow.arc_drum(142.2,foyer_z,8.59,8.59,curb+4.45,curb+4.55,
+                       math.pi*.53, math.pi*1.47, 18,DAY_EAVE_GLOW,cap_top=False)
+    # Clear both sides of the 2.6 m path, still inside the canopy.
+    for dz in (-6.24,6.24):
+        granite.frustum(137.05,foyer_z+dz,.39,.39,-5.8,curb+4.6,10,stone,cap_top=False)
+    # Pale daylight reflection, darker sill and bronze rails. A narrow
+    # glint above the door leaves is part of the existing night-light mesh.
+    mid = math.pi-.019
+    bay = .0245
+    edges = [math.pi-.35, mid-.285, mid-.22, mid-.16]
+    edges += [mid+i*bay for i in range(-4,5)]
+    edges += [mid+.16, mid+.22, mid+.285, math.pi+.35]
+
+    def pane(bucket, a, b, r, y0, y1, low, high):
+        def vertex(angle,y,color):
+            p = x+r*math.cos(angle), y, z+r*math.sin(angle)
+            return bucket._v(p, (*hex_rgb(color),1))
+        bucket.bm.faces.new([vertex(b,y0,low),vertex(a,y0,low),
+                             vertex(a,y1,high),vertex(b,y1,high)])
+
+    for i, (a,b) in enumerate(zip(edges,edges[1:])):
+        door = 4 <= i < 12
+        tone = 0x99ADAF if door else 0x637C84
+        pane(glass,a,b,39.4,-5.85,curb+1.13,0x344448,tone)
+        pane(glass,a,b,39.4,curb+1.13,curb+2.78,0x74878A,0xAABBB8 if door else 0x7D9193)
+        pane(glass,a,b,39.4,curb+2.78,4.3,0x445A60,0xA7B9B8)
+        pane(bronze,a,b,39.45,curb+2.67,curb+2.79,frame,0x706254)
+        pane(bronze,a,b,39.45,curb+1.09,curb+1.15,frame,0x8C8375)
+        if door:
+            pane(bronze,a,b,39.49,curb+.02,curb+.16,frame,0xC6A87F)
+            pane(warm_glow,a,b,39.46,curb+3.83,curb+3.9,DAY_WARM_GLOW,DAY_WARM_GLOW)
+        radial(bronze,a,39.31,-5.85,4.24,.083,.24,frame,buried=True)
+    for i in (-3,-1,1,3):
+        for side in (-.0036,.0036):
+            radial(bronze,mid+i*bay+side,39.4,curb+.87,curb+1.68,.053,.23,0xD3B17C,buried=True)
     # Low rolled brim and narrow crown, as seen from the square.
     ring(granite,19.34,19.75,32.8,49.8,50,0xB6A18A)
     ring(bronze,19.75,20.15,31,50.55,50.6,0x3B4948)
@@ -544,7 +583,7 @@ def main():
     skirt      = BucketBuilder("SAC_Granite_Skirt",        roughness=0.74, metallic=0.05)
     glass      = BucketBuilder("SAC_Curved_Glass",         roughness=0.14, metallic=0.66)
     warm_glow  = BucketBuilder("SAC_Lobby_Warm_Glow",      roughness=0.20, metallic=0.08,
-                               emissive_rgb=(1.00, 0.80, 0.44), emissive_strength=1.85)
+                               emissive_rgb=(1.00, 0.48, 0.13), emissive_strength=1.85)
     fount_glow = BucketBuilder("SAC_Fountain_Accent_Glow", roughness=0.18, metallic=0.12,
                                emissive_rgb=(0.40, 0.88, 1.00), emissive_strength=1.95)
 

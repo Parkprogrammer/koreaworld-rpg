@@ -22824,17 +22824,17 @@
     {
       "path": "models/heroes/seoul-arts-center.glb",
       "watermarkId": "models/heroes/seoul-arts-center.glb",
-      "sha256": "99b7e332a6626f2256b06a4b1fd9d057093003fdd6929b3ec418ca6b00c635cd",
-      "bytes": 324964,
+      "sha256": "a51be4f28ac17acce54423544de81cd037914f21cd396266d9b99c4174d0409d",
+      "bytes": 320716,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2432,
-      "matchedBits": 2056,
-      "matchRate": 0.845395,
-      "zScore": 34.0665,
-      "tris": 26317,
+      "geomBits": 2484,
+      "matchedBits": 2147,
+      "matchRate": 0.864332,
+      "zScore": 36.3164,
+      "tris": 25755,
       "quantTransforms": [
         {
           "s": [
@@ -22886,14 +22886,14 @@
         },
         {
           "s": [
-            0.004074182305769804,
-            0.004074182305769804,
-            0.004074182305769804
+            0.004126531682619989,
+            0.004126531682619989,
+            0.004126531682619989
           ],
           "t": [
-            80.08127021789551,
-            3.019371509552002,
-            -38.5649995803833
+            81.79660224914551,
+            3.3193717002868652,
+            -36.84966278076172
           ]
         },
         {

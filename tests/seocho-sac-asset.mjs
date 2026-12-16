@@ -54,11 +54,21 @@ function floor(x, z) {
   const rise = hit?.point.y - y;
   assert.ok(rise > .02 && rise < .25, 'ground clearance at ' + [x,z] + ' = ' + rise);
   probes++;
+  return hit.point.y;
 }
 for (const x of [-1.4, 7.1, 14.5, 20.8]) for (const z of [-5.8, -4.2, -2.6, -.6, 2.6]) floor(x,z);
 for (const z of [-7.1, -4.1, -2, .3, 3.1]) for (const x of [129.7, 134.9, 137.3, 139.7]) floor(x,z);
 for (const x of [170.2, 173.1, 176.7, 182.1, 184.7]) for (const z of [-104, -58, -55, -51.95, -50.2]) floor(x,z);
 for (const x of [-32.3, 21.7, 34.8, 66.7, 81.1]) for (const z of [-1.3, 7.8, 22.7]) floor(x,z);
+
+// The uphill side paths meet a single, flat threshold across all four
+// door pairs. A paving mesh that merely follows the hill also passes the
+// clearance checks above, but leaves the doors at different heights.
+const landing = [];
+for (const x of [136.8, 138.8, 139.9]) {
+  for (const z of [-4.9, -2.3, .4, 2.5]) landing.push(floor(x, z));
+}
+assert.ok(Math.max(...landing) - Math.min(...landing) < .025, 'west foyer entrance is not level');
 
 // Actual tree roots returned by the near chunk worker inside the south wing.
 const circles = json('data/landmark-tree-clear').circles;
