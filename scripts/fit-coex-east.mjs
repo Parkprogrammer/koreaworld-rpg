@@ -46,6 +46,13 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     {surfaces:site.plat,trees:site.treePts};
   assert.equal(floor?.length,23,'Pass the matching walking surfaces from station_coex.py.');
   assert.equal(trees?.length,10);
+  // A horizontal normal from Blender can encode -0. Canonicalize these
+  // freshly computed plane coefficients without touching survey records.
+  for (const planes of new Set([site.plat, floor])) {
+    for (const surface of planes || []) if (surface.slope) {
+      surface.slope = surface.slope.map(n => n === 0 ? 0 : n);
+    }
+  }
   for (const {pts,slope,d} of floor) {
     if (d===.18) {
       assert.ok(pts.length===4 && pts.every(([x,z]) => x>55 && x<125 && z>-120 && z<7));

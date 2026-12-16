@@ -687,7 +687,7 @@ def paving(pts):
     h = n.dot(p[0])/n.y
     forecourt.append({
         'pts':[[round(q.x,4),round(q.z,4)] for q in p],
-        'slope':[round(h,7),round(-n.z/n.y,8),0,round(-n.x/n.y,8)]
+        'slope':[round(h,7),round(-n.z/n.y,8) or 0,0,round(-n.x/n.y,8) or 0]
     })
 
 
