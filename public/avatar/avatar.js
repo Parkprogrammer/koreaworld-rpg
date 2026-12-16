@@ -661,8 +661,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     return e;
   }
   // 가방 자리: 윗옷 중 몸통 뼈(배,몸통,가슴)에 붙은 정점을 가슴 뼈 공간으로 옮겨 잰 범위
-  function chestFrame(pc, chb) {
-    const x = pc.filter(c => c.sl === 'top' && c.m.isSkinnedMesh && !c.src.every(m => isSkin(m.name))).sort((a, b) => b.m.geometry.attributes.position.count - a.m.geometry.attributes.position.count)[0];
+  function chestFrame(pc, chb, top) {
+    // On these CC0 tops the densest mesh is a collar or the upper half of
+    // the outfit. Use the torso panel to locate both kinds of bag.
+    const panel = top === 'f-medieval-top' ? 'LightBrown' : top === 'm-farmer-top' ? 'LightBlue' : null;
+    const tops = pc.filter(c => c.sl === 'top' && c.m.isSkinnedMesh && c.src.some(m => !isSkin(m.name))).sort((a, b) => b.m.geometry.attributes.position.count - a.m.geometry.attributes.position.count);
+    const x = (panel && tops.find(c => c.src.some(m => m.name === panel))) || tops[0];
     if (!x) return null;
     const sk = x.m.skeleton, ci = sk.bones.indexOf(chb); if (ci < 0) return null;
     // 팔,손,목,머리에 주로 붙은 정점은 빼고 남는 몸통 정점만 잰다
@@ -678,7 +682,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     if (n < 20) return null;
     const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, cz = (z0 + z1) / 2;
-    return { rt, u, f, o: V3().addScaledVector(rt, cx).addScaledVector(u, cy).addScaledVector(f, cz), w: (x1 - x0) / 2, h: y1 - y0, dz: z1 - cz, back: cz - z0 };
+    return { top, rt, u, f, o: V3().addScaledVector(rt, cx).addScaledVector(u, cy).addScaledVector(f, cz), w: (x1 - x0) / 2, h: y1 - y0, dz: z1 - cz, back: cz - z0 };
   }
   // 얼굴형과 코: 피부 정점만 머리 공간(눈 사이 중점, 눈 간격 단위)에서 옮긴 복제본. 드로콜, 텍스처 추가 없음
   const shapeC = new Map(), sstep = (a, b, x) => { const t = Mn(1, Mx(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -880,7 +884,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     const hx = sp && hb ? await sliceG(headExtG(pc, sp)) : null; await gap();
     // 얼굴 그리기(buildFaceMesh)가 쓰는 얼굴 깊이를 미리 재 둔다(같은 인자, 같은 캐시 열쇠). 광선 하나가 약 1 ms
     if (sp) { for (const sd of [-1, 1]) { await gap(); faceDepth(sp, sd * .5 + sd * .02, .37); await gap(); faceDepth(sp, sd * .5 + sd * .1, -.44); } await gap(); faceDepth(sp, 0, -.76); }
-    const chb = byN.get('Chest'), cb = chb ? chestFrame(pc, chb) : null;
+    const chb = byN.get('Chest'), cb = chb ? chestFrame(pc, chb, p.top) : null;
     const pb = PB.map(n => byN.get(n)), ankles = bindAnkles(pb);
     const sh = []; model.traverse(o => { if (!o.isMesh) for (const [re, v] of PRULES) if (re.test(o.name)) { sh.push([o, v]); break; } });
     for (const [b, v] of sh) b.scale.copy(v);

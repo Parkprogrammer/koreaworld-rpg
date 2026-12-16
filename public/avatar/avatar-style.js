@@ -30,6 +30,8 @@ const mkG = {
   },
   tor: (t, a = PI * 2, rs = 8, ts = 24) => new THREE.TorusGeometry(1, t, rs, ts, a),
   cyl: (t = 1, b = 1, s = 20, open = false) => new THREE.CylinderGeometry(t, b, 1, s, 1, open),
+  strap: strapMesh,
+  panel: () => new THREE.PlaneGeometry(1, 1),
   box: () => new THREE.BoxGeometry(1, 1, 1),
   circ: (s = 20) => new THREE.CircleGeometry(1, s),
 };
@@ -144,21 +146,72 @@ export function buildHeadAcc(sp, e, acc, dark) {
   return c.geo();
 }
 
+// Shoulder height, back, upper chest, front crest, waist and side in chest
+// space. Measured on the CC0 tops, whose silhouettes differ at equal depth.
+const strapCut = {
+  'f-medieval-top': [.6, .84, .93, 1.11, .95, 1.07],
+  'm-farmer-top': [.51, .82, .81, .86, .87, .91],
+  'm-swat-top': [.465, .87, .84, .96, .90, .97],
+  'm-punk-top': [.53, .80, .80, .91, .86, .96],
+  'm-worker-top': [.54, .86, .81, .85, .86, .98],
+  'f-formal-top': [.52, .79, .835, 1.08, .98, 1.07],
+  'f-suit-top': [.51, .67, .70, .89, .755, .87],
+  'f-punk-top': [.63, .84, 1.07, 1.13, 1, 1.13],
+  'f-casual-top': [.52, .89, .835, 1.01, .91, 1.1],
+  'f-adventurer-top': [.485, 1.20, 1.14, 1.48, 1.39, 1.08],
+  'f-witch-top': [.62, .86, .87, .99, .85, 1],
+  'm-adventurer-top': [.53, .87, 1.035, 1.05, 1.04, 1.11],
+  'm-casualhoodie-top': [.49, .91, .77, .85, .91, .99],
+  'm-king-top': [.51, 1.05, 1, 1.07, .89, 1.02],
+  'm-spacesuit-top': [.59, .95, .96, .99, .91, 1.05],
+};
+const regular = [.50, .88, .77, .84, .85, .93], fitted = [.51, .81, .79, 1.03, .90, .98];
+
+// The last component rolls the ribbon from vertical over the shoulder
+// to horizontal at the side. Bake only once per cut and strap.
+function strapMesh([h, back, upper, crest, waist, side], pack) {
+  const points = pack ? [
+    [-.46, .29, -back - .14], [-.55, h + .007, -.49 * back], [-.55, h - .013, .41 * upper],
+    [-.52, .24, upper + .075], [-.52, .09, crest + (crest < .89 ? -.05 : .04)], [-.61, -.055, waist - .025, .85],
+    [-.93 * side, -.16, .53 * waist, .30], [-.98 * side, -.215, -.28 * back, 0], [-.42, -.29, -back - .13, 0],
+  ] : [
+    [.82, -.31, waist - .06, 0], [.974 * side, -.23, .38 * waist, 0], [side, -.18, -.23 * back, 0],
+    [.88 * side, -.14, -.75 * back, .45], [.55, -.06, -.95 * back, .85], [.19, .06, -back, 1], [-.34, .31, -back, 1],
+    [-.54, h - .055, -.87 * back], [-.57, h + .005, -.32 * back], [-.56, h - .023, .30 * upper],
+    [-.45, .4, .72 * upper], [-.28, .26, upper], [-.17, .18, crest - .025],
+    [-.06, .10, crest], [.04, .025, crest - .045], [.23, -.13, waist - .07], [.44, -.29, waist + .06],
+  ];
+  const g = new THREE.BufferGeometry(), pos = [], ix = [];
+  for (const [u, y, z, turn = 1] of points) {
+    const n = pos.length / 3, x = u * (pack || 1), dx = (pack ? .074 : .053) * turn, dy = (pack ? -.022 * pack : .015) * (1 - turn);
+    pos.push(x - dx, y - dy, z, x + dx, y + dy, z);
+    if (n) ix.push(n - 2, n, n + 1, n - 2, n + 1, n - 1);
+  }
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setIndex(ix); g.computeVertexNormals();
+  return g;
+}
+
 // b: 가슴 공간 몸통 범위 { rt,u,f,o, w,h,dz (반폭, 높이, 앞뒤 반깊이), back (등 면까지 거리) }
 export function buildBackAcc(b, acc, dark) {
   const bk = acc.back; if (!bk?.[0]) return null;
   const c = collector(), B = { rt: b.rt, u: b.u, f: b.f, o: b.o, k: 1 }, [id, bc] = bk, W = b.w, H = b.h;
+  const { top } = b, fit = strapCut[top] || (top?.startsWith('f-') ? fitted : regular), ink = dark(bc);
   if (id === 'backpack') {
-    c.add(geo('box'), B, [0, -H * .05, -b.back - W * .22], [W * 1.05, H * .78, W * .48], 0, bc);
-    c.add(geo('box'), B, [0, -H * .22, -b.back - W * .5], [W * .8, H * .32, W * .12], 0, dark(bc));
-    for (const s of [-1, 1]) c.add(geo('box'), B, [s * W * .32, H * .05, 0], [W * .14, H * .95, (b.back + b.dz) * 1.02], 0, dark(bc));
+    c.add(geo('box'), B, [0, -H * .03, -b.back - W * .22], [W * 1.30, H * .70, W * .48], 0, bc);
+    c.add(geo('panel'), B, [0, -H * .2, -b.back - W * .47], [W * 1.08, H * .27, 1], [0, PI, 0], ink);
+    c.add(geo('panel'), B, [0, -H * .10, -b.back - W * .48], [W * .13, H * .032, 1], [0, PI, 0], '#d2ae74');
+    for (const s of [-1, 1]) c.add(geo('strap', fit, s), B, [0, 0, 0], [W, H, W], 0, ink);
   } else if (id === 'cross') {
-    // Join shoulder to the flap. A full-depth diagonal box used to poke past both arms.
-    const dx = .99 * W, dy = .87 * H, length = Math.hypot(dx, dy);
-    c.add(geo('box'), B, [.055 * W, .015 * H, b.dz], [W * .096, length, W * .055], [0, 0, Math.atan2(dx, dy)], dark(bc));
-    c.add(geo('box'), B, [W * .55, -H * .5, b.dz + W * .06], [W * .66, H * .31, W * .24], [0, 0, .1], bc);
-    c.add(geo('box'), B, [W * .55, -H * .45, b.dz + W * .19], [W * .66, H * .16, W * .045], [0, 0, .1], dark(bc));
-    c.add(geo('box'), B, [W * .55, -H * .52, b.dz + W * .22], [W * .105, H * .04, W * .018], [0, 0, .1], '#d2ae74');
+    c.add(geo('strap', fit, false), B, [0, 0, 0], [W, H, W], 0, ink);
+    const r = [-.16, .19, .10], q = new THREE.Euler(...r);
+    const at = (y, z) => {
+      const v = new THREE.Vector3(0, H * y, W * z).applyEuler(q);
+      return [W * .56 + v.x, -H * .35 + v.y, W * fit[4] + v.z];
+    };
+    c.add(geo('box'), B, at(0, 0), [W * .76, H * .24, W * .27], r, bc);
+    c.add(geo('panel'), B, at(.055, .14), [W * .75, H * .12, 1], r, ink);
+    c.add(geo('panel'), B, at(-.01, .15), [W * .12, H * .04, 1], r, '#d2ae74');
   }
   return c.geo();
 }
