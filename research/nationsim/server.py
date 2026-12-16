@@ -89,8 +89,9 @@ class TileHub:
         due = [c for c, st in self.clients.items() if st["tiles"] and now_real - st["last"] >= self.push_every]
         if not due:
             return []
-        index = tiles.TileIndex(self.engine)
         want = sorted({k for c in due for k in self.clients[c]["tiles"]})
+        ring = tiles.PATH_RING if (self.paths is not None and self.path_tiles) else 0
+        index = tiles.TileIndex.for_tiles(self.engine, want, ring=ring)
         enc = tiles.encode_tiles(index, want, agent_scale=self.agent_scale, max_records=self.max_records,
                                  ident=self.ident, paths=self.paths, path_tiles=self.path_tiles)
         out = []
@@ -114,8 +115,10 @@ class TileHub:
             return {}
         if self.paths is not None and hasattr(self.paths, "reserve"):   # room for every watched tile's routes
             self.paths.reserve(len(keys), int(getattr(self.engine, "n", 1_000_000)))
-        index = tiles.TileIndex(self.engine)
-        enc = tiles.encode_tiles(index, [tiles.parse_key(k) for k in due], agent_scale=self.agent_scale,
+        due_tiles = [tiles.parse_key(k) for k in due]
+        ring = tiles.PATH_RING if (self.paths is not None and self.path_tiles) else 0
+        index = tiles.TileIndex.for_tiles(self.engine, due_tiles, ring=ring)
+        enc = tiles.encode_tiles(index, due_tiles, agent_scale=self.agent_scale,
                                  max_records=self.max_records, ident=self.ident, paths=self.paths,
                                  path_tiles=self.path_tiles)
         out = {}
@@ -179,9 +182,8 @@ class LiveServer:
         t0 = time.perf_counter()
         self.hub.advance(game_s)
         if now_real - self._hot_t >= self.hot_every_s:
-            occ = tiles.TileIndex(self.hub.engine).occupied()
-            occ.sort(key=lambda t: -t[2])
-            self.hot = [[tiles.tile_key(tx, tz), n] for tx, tz, n in occ[:256]]
+            occ = tiles.occupied_top(self.hub.engine, limit=256)
+            self.hot = [[tiles.tile_key(tx, tz), n] for tx, tz, n in occ]
             self._hot_t = now_real
         out = self.hub.encode_changed(keys, now_real) if keys else {}
         self.hub.forget(set(keys))
