@@ -158,7 +158,7 @@ for(const [tx,tz,x,z,visible] of [
   [-4,12,-1691.8215,6003.9295,true],  // The gap falls on blue here
   [8,16,4408.5367,8213.0806,true]     // A valid taper crossing the edge in a gap
 ]) {
-  const {pos,uv,detail,idx}=await build(tx,tz);
+  const {pos,uv,detail,idx,col}=await build(tx,tz);
   const geom=new BufferGeometry();
   geom.setAttribute('position',new BufferAttribute(pos,3));
   geom.setAttribute('uv',new BufferAttribute(uv,2));
@@ -167,6 +167,32 @@ for(const [tx,tz,x,z,visible] of [
   const hits=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0)).intersectObject(mesh);
   assert.ok(hits.some(h=>detail[h.face.a]>=10),'road under '+[tx,tz,x,z]);
   assert.equal(hits.some(h=>detail[h.face.a]===4 && h.uv.y%8<=3),visible,'white dash at '+[tx,tz,x,z]);
+  // At Sadang an east T arm previously removed both the bus paint
+  // and yellow lines for 18 m. Use the visible face, including the
+  // section where the opposite carriageway overlaps from below.
+  if(tx===0 && tz===19) {
+    const sample=(x,z)=>{
+      const h=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0))
+        .intersectObject(mesh).find(h=>detail[h.face.a]>=10);
+      assert.ok(h,'Sadang road '+[x,z]);
+      const {a,b,c}=h.face,w=h.barycoord;
+      const g=w.x*col[3*a+1]+w.y*col[3*b+1]+w.z*col[3*c+1];
+      return {ac:h.uv.x*5,j:24*g-6,code:detail[a]};
+    };
+    for(let z=9638;z<=9672;z+=.5) {
+      const east=353.4-(z-9660.9)*(z<9660.9?1/75.4:1.3/38.8);
+      const west=320.4-(z-9586.9)*3.8/121.8,mid=(west+east)/2;
+      const center=sample(mid,z);
+      assert.ok(Math.abs(center.ac)<.035 && center.j>5.05,'Sadang centre '+z);
+      assert.equal(center.code,2818.125);
+      for(const side of [-1,1]) {
+        const bus=sample(mid+side*2,z);
+        assert.ok(Math.abs(bus.ac-side*2)<.06 && bus.j>5.05,'Sadang bus '+[side,z]);
+      }
+    }
+    assert.ok(sample(352.9,9661).j<.6,'Keep the east arm open');
+    assert.ok(sample(337,9607).j<4.3,'Keep the real north stop clear');
+  }
   geom.dispose();
   mesh.material.dispose();
 }

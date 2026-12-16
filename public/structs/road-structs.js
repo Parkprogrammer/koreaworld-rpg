@@ -21,7 +21,7 @@ const onPart = (x, z, P) => {
 };
 const polyD = (x, z, P) => { let d = 1e9; for (let i = 1; i < P.length; i++) d = min(d, segD(x, z, P[i - 1], P[i])); return d; };
 
-let box, ht, TB, han, curW = [], curIn = () => 0, curV = null;
+let box, ht, TB, han, curIn = () => 0, curV = null;
 // 교각 거부 목록(scripts/build-pier-veto.mjs): 기둥 자리가 이웃 청크에만 있는 지상 차도 위인 상판 꼭짓점. 워커는 자기 청크 도로만 알아서 따로 굽는다
 // 램프 끝 높이 상한(scripts/build-deck-ends.mjs): 워커 sk 키(4 m 칸) -> 높이. 땅 끝에서 다리 줄기를 따라 잰 거리 x 기울기라 램프가 한 조각 안에서 급히 솟지 않는다
 const DECK = await fetch(new URL('../data/deck-ends.json', import.meta.url)).then(r => r.ok ? r.json() : {})
@@ -47,12 +47,22 @@ export function mk(I, b, h) {
   self.postMessage({ type: 'ready' });
   let forks;
   const f = (ch, B, ways, hd, neighbours, dist) => {
-    forks=hd && ways ? forkEdges() : null;
+    forks=hd && ways ? forkEdges(ch.tx===0 && ch.tz===19 ? hd : null) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     f.paint=forks ? (rp,P,r)=>{
       forks.add(P,r,B.p.length/3);
       return setPaint(rp,P,r,hd?.paint);
     } : undefined;
+    if (ways && ch.tx===3 && ch.tz===12) {
+      const paint=f.paint, rows=B.jamsu=[];
+      f.paint=(rp,P,r)=>{
+        if (r.o && r.w>7 && (near(P[0],1854.4,6376) || near(P.at(-1),1854.4,6376))) {
+          // ribbon() emits 5 vertices across roads over 16 m, otherwise 3 here.
+          rows.push([B.p.length,rp.length,r.w>16 ? 15 : 9]);
+        }
+        return paint?.(rp,P,r);
+      };
+    }
     build(items,ch,[B,ways]);
   };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
@@ -61,6 +71,7 @@ export function mk(I, b, h) {
   // The worker emits elevated ribbons only after the barrier pass.
   let deckStart;
   f.barriers = (B,...args) => {
+    if (B.jamsu) trimJamsu(B.p,B.jamsu);
     barriers(B,...args);
     f.paint=null;
     deckStart=B.p.length/3;
@@ -470,6 +481,19 @@ function ichonGrade(P,Y) {
     if(s>380) Y[i]=max(Y[i],ht(...P[i])+.12);
   }
 }
+// Three southbound surface ribbons meet beside the Jamsu cut. Pin only
+// the inner edge inside the 3.70 to 4.10 m retaining wall, including one row
+// past each end. Interpolate along the same row to keep the road grade.
+function trimJamsu(p,rows) {
+  const [ux,uz,L]=dir([1864.8,6372.3],[1887.2,6430.1]);
+  for (const [start,n,stride] of rows) for (let k=1;k<=n;k++) {
+    const i=start+k*stride-3, x=p[i]-1864.8, z=p[i+2]-6372.3;
+    const s=ux*x+uz*z, d=3.88-(ux*z-uz*x);
+    if (s< -4 || s>L+4 || d<=0) continue;
+    const t=d/(ux*(p[i-1]-p[i+2])-uz*(p[i-3]-p[i]));
+    if (t>0 && t<1) for (let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
+  }
+}
 const jamsuMouth = (p,north) => north ? near(p,1818.1,6252.1) : near(p,1864.8,6372.3);
 const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) ||
   near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
@@ -483,7 +507,7 @@ function build(items, ch, [B, ways]) {
   const cx0 = ch.tx * 500, cz0 = ch.tz * 500, inCh = p => p[0] >= cx0 && p[0] < cx0 + 500 && p[1] >= cz0 && p[1] < cz0 + 500;
   const mine = items.filter(it => polyD(cx0 + 250, cz0 + 250, it.P) < 360); // 긴 터널은 점이 멀어도 경로가 지나가면 포함
   const out = [];
-  curW = []; curIn = inCh; // 방음벽(type 6)은 그리지 않는다
+  curIn = inCh;
   const vv = VETO[ch.tx + ',' + ch.tz]; curV = null;
   if (vv) { curV = new Set(); for (let i = 0; i < vv.length; i += 2) curV.add(vv[i] + ',' + vv[i + 1]); }
   if (!mine.length || !near && mine.every(it => it.t != 2)) return;
@@ -928,7 +952,6 @@ function buildPiers(B, P, ys, w, wi, eAt, hanHit, onGround) {
   }, onGround);
 }
 function piers(B, P, ys, w, openFn, onGround) {
-  if (curW.length) deckWalls(B, P, ys, w);
   const conc = TB[8], cap = TB[8].map(v => min(1, v * 1.08)), brg = [.16, .16, .17];
   for (let i = 1, acc = 0, nextP = 18; i + 1 < P.length; i++) {
     acc += dir(P[i - 1], P[i])[2];
@@ -954,46 +977,5 @@ function piers(B, P, ys, w, openFn, onGround) {
       const foot = (cover===3 || cover===6) && cx>-5700 && cx<-2000 && cz>1900 && cz<5100 ? min(bed,3.2) : bed;
       column(B, cx, cz, two ? .85 : 1.05, foot - 2.5, capY - .3, conc);
     }
-  }
-}
-
-// 방음벽: 3 m 간격 H형강 기둥, 아래 1.4 m 금속 흡음판(회녹색), 위는 투명판 느낌의 옅은 청회색, 맨 위 마감대
-// Q, H: 벽 선과 바닥 높이, h: 높이
-const NW_LOW = [.4, .47, .45], NW_UP = [.6, .7, .76], NW_POST = [.22, .23, .25];
-function noiseWall(B, Q, H, h) {
-  if (Q.length < 2) return;
-  const [D, Hd] = dense(Q, H, 3);
-  extrude(B, D, Hd, [[-.09, 0], [-.09, 1.4], [.09, 1.4], [.09, 0]], NW_LOW);
-  extrude(B, D, Hd, [[-.05, 1.4], [-.05, h], [.05, h], [.05, 1.4]], NW_UP);
-  extrude(B, D, Hd, [[-.1, h], [-.1, h + .15], [.1, h + .15], [.1, h]], NW_POST);
-  for (let i = 0; i < D.length; i++) { const [ux, uz] = dir(D[max(0, i - 1)], D[min(D.length - 1, i + 1)]); box(B, D[i][0], Hd[i] - .3, D[i][1], .22, h + .4, .3, NW_POST, ux, uz, -1); }
-}
-// 조건 ok인 점이 이어지는 구간 중 이 청크에 드는 선분들만 (선분 중점 기준)
-function wallRuns(P, Y, ok, inCh) {
-  const runs = []; let q = [], y = [];
-  const flush = () => { if (q.length > 1) runs.push([q, y]); q = []; y = []; };
-  for (let i = 1; i < P.length; i++) {
-    const good = ok(Y[i - 1]) && ok(Y[i]) && inCh([(P[i][0] + P[i - 1][0]) / 2, (P[i][1] + P[i - 1][1]) / 2]);
-    if (!good) { flush(); continue; }
-    if (!q.length) { q.push(P[i - 1]); y.push(Y[i - 1]); }
-    q.push(P[i]); y.push(Y[i]);
-  }
-  flush();
-  return runs;
-}
-// 고가 상판 위 방음벽: 교각 고리에서 상판(P, ys)마다, 그 상판 반폭 + 3.5 m 안의 상판 표시 점을 상판 높이에 얹는다
-function deckWalls(B, P, ys, w) {
-  for (const it of curW) {
-    if (!it.Y.some(y => y < -900)) continue;
-    const Y = it.P.map((p, i) => {
-      if (it.Y[i] > -900) return -1e9;
-      let bd = w / 2 + 3.5, by = -1e9;
-      for (let k = 1; k < P.length; k++) {
-        const a = P[k - 1], b = P[k], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz, t = l2 ? max(0, min(1, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dz) / l2)) : 0, d = hypot(p[0] - a[0] - dx * t, p[1] - a[1] - dz * t);
-        if (d < bd) { bd = d; by = ys[k - 1] + (ys[k] - ys[k - 1]) * t; }
-      }
-      return by;
-    });
-    for (const [Q, H] of wallRuns(it.P, Y, y => y > -1e8, curIn)) noiseWall(B, Q, H, it.w);
   }
 }

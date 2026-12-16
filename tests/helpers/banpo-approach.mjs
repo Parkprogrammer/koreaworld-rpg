@@ -126,6 +126,25 @@ for (const dir of [-1,1]) for (const offset of [-1.5,1.5]) {
 }
 assert.ok(peak<.2 && under>=4.5 && under<6, 'Underpass step and clearance '+[peak,under]);
 
+// A car can follow the centre of the cut even when a strip of the
+// southbound carriageway floats over its shoulder. Sweep both sides to
+// 5 cm from the retaining walls, using the actual highest road triangle.
+const south=tunnels.ramps.find(r=>Math.hypot(r.P[0][0]-1864.8,r.P[0][1]-6372.3)<.1);
+assert.ok(south,'Missing southern Jamsu ramp');
+let sweep=0, adjacent=0;
+for (let i=1;i<south.P.length;i++) {
+  const [a,b]=south.P[i-1], dx=south.P[i][0]-a, dz=south.P[i][1]-b, len=Math.hypot(dx,dz);
+  const edge=south.w/2+.2;
+  for (let m=.125;m<len;m+=.25) for (const u of [-edge,-2.75,0,2.75,edge]) {
+    const x=a+(dx*m-dz*u)/len, z=b+(dz*m+dx*u)/len;
+    const y=south.Y[i-1]+(south.Y[i]-south.Y[i-1])*m/len;
+    const roof=collider.roadAt(x,z,heightAt(x,z)+1);
+    assert.ok(Math.abs(roof-y)<.03,'Missing or covered ramp '+[x,z,y,roof]);
+    sweep++;
+  }
+}
+assert.ok(sweep>1200);
+
 // Validate adjacent through lanes against their actual processed HD link
 // centrelines. The source polygons overlap the cut at both portal mouths.
 const {links} = await hdNear(1812,6238,350);
@@ -138,11 +157,18 @@ for (const [a,b,c,d] of links) {
     const y=heightAt(x,z);
     assert.equal(hook(x,z,y),y,'Surface lane pulled into a portal '+[x,z]);
     assert.ok(!collider.push({x,z},1.7,y+.6),'Surface lane blocked '+[x,z]);
+    if (s< -91 && s> -151 && u>3 && u<14) {
+      for (const o of [-1.5,0,1.5]) {
+        const X=x+(d-b)*o/len, Z=z-(c-a)*o/len, g=heightAt(X,Z);
+        assert.ok(collider.inTrafficLane(X,Z,g),'Clipped adjacent lane '+[X,Z]);
+        adjacent++;
+      }
+    }
     hdChecks++;
   }
 }
-assert.ok(hdChecks>1300);
-console.log('PASS Banpo south', {upper,middle,lower,hdChecks,overhead,under,peak});
+assert.ok(hdChecks>1300 && adjacent>1050);
+console.log('PASS Banpo south', {upper,middle,lower,sweep,adjacent,hdChecks,overhead,under,peak});
 
 // Check the driving graph independently from the worker ribbons above.
 // The former straight chords let outside lanes run through the parapet.
