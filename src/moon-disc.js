@@ -3,7 +3,7 @@
 import * as THREE from './three-ns.js';
 export const MOON_D = 15000, MOON_DEG = .75;
 const dirOf = (alt, az, v) => v.setFromSphericalCoords(1, THREE.MathUtils.degToRad(90 - alt), THREE.MathUtils.degToRad(180 - az));
-export function createMoonDisc() {
+export function createMoonDisc(camera) {
   const r = MOON_D * Math.tan(THREE.MathUtils.degToRad(MOON_DEG / 2));
   const uL = { value: new THREE.Vector3(0, 0, 1) }, uK = { value: 1 };
   const mat = new THREE.ShaderMaterial({
@@ -22,6 +22,9 @@ export function createMoonDisc() {
     set(m, k = 1) {
       on = !!(m && m.up && Number.isFinite(m.sunAlt)); mesh.visible = on; uK.value = k;
       if (!on) return; dirOf(m.alt, m.az, md); dirOf(m.sunAlt, m.sunAz, sd);
+      // A time jump or a single-frame capture can draw before the next
+      // simulation step. Never leave a 196 m disc at the Seoul origin.
+      if (camera) this.frame(camera);
     },
     get dir() { return md; }, get on() { return on; },
     frame(camera) {

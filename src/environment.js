@@ -133,7 +133,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   const envNightDome = new THREE.Mesh(new THREE.SphereGeometry(4.2, 16, 12), envNightMat);
   envNightDome.visible = false;
   envScene.add(envSky, envGround, envNightDome);
-  const moon = createMoonDisc(); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
+  const moon = createMoonDisc(camera); scene.add(moon.mesh); // 밤하늘 달 원반(src/moon-disc.js)
   // 밤하늘 별(public/lib/star-sky.js, 처음 밤이 될 때 불러옴): 게임 시각과 위치의 실제 별자리, 도시 빛, 달빛, 구름 따라 보이는 별만
   let stars = null, starsP = null, starMod = null;
   // 밤 하늘 지평선 도시 빛(uCitySkyglow): 서울, 광역시 도심 1, 먼 산골 0 쪽으로(star-sky cityGlow, 자연 하늘 대비 100배면 1, 추정). 불러오기 전엔 1
