@@ -181,9 +181,11 @@ export function buildOvMesh(scene, ov, o = {}) {
   (o.hook || installTerrainDetail)(mat);
   const { nx, nz, x0, z0, cell, heights: H, cover: CV } = ov, pos = new Float32Array(nx * nz * 3), col = new Float32Array(nx * nz * 3), gc = [0, 0, 0];
   const yOf = o.kr ? q => (CV[q] === 3 ? -1.2 : H[q]) : q => whOf(CV, H, q), sY = o.kr ? q => H[q] : yOf, dY = o.kr ? 3.2 : 1.5;
+  let bottom = Infinity, top = -Infinity;
   for (let j = 0, k = 0; j < nz; j++) for (let i = 0; i < nx; i++, k += 3) {
     const q = j * nx + i, y = yOf(q), x = x0 + i * cell, z = z0 + j * cell;
     pos[k] = x; pos[k + 1] = y - dY; pos[k + 2] = z;
+    bottom = Mn(bottom, pos[k + 1]); top = Mx(top, pos[k + 1]);
     const sx = sY(j * nx + Mn(i + 1, nx - 1)) - sY(j * nx + Mx(i - 1, 0)), sz = sY(Mn(j + 1, nz - 1) * nx + i) - sY(Mx(j - 1, 0) * nx + i);
     tCol(col, k, CV[q], Mh(sx, sz) / (2 * cell), y, x, z, i, j, .94, .12, gc, ...(o.kr ? [.35, 2.4, 1300, 500, .56] : []));
   }
@@ -192,6 +194,32 @@ export function buildOvMesh(scene, ov, o = {}) {
   const iA = new THREE.BufferAttribute(idx, 1), geo = makeGeo({ pos, col });
   geo.setIndex(iA); geo.computeVertexNormals(); dropCpu(geo); // 원거리 판 정점 CPU 사본(서울 약 8 MB)은 업로드 뒤 버린다, 가림은 인덱스로만
   const mesh = Object.assign(new THREE.Mesh(geo, mat), { name: o.name || SH.ui.stS.nm[0], renderOrder: 2, ...(o.kr && { frustumCulled: false }) });
+  // One row-major draw for the overview. Bound the *whole* field across
+  // X and height, then reject only complete rows outside a camera plane.
+  // The height array, tile masks, index order and upload ranges stay intact.
+  const stride = (nx - 1) * 6, east = pos[(nx - 1) * 3];
+  const h = p => p.constant + p.normal.y * (p.normal.y > 0 ? top : bottom);
+  let start, end;
+  const clip = (z, support) => {
+    if (Ma(z) < 1e-5) return;
+    const row = (-support / z - z0) / cell;
+    // Guard one row at either end against projection error on the horizon.
+    if (z > 0) start = Mx(start, Mf(row) - 1);
+    else end = Mn(end, Mc(row) + 1);
+  };
+  mesh.onBeforeRender = (r, s, camera) => {
+    start = 0; end = nz - 1;
+    const ps = planes(camera, mesh.matrixWorld);
+    for (const p of ps) {
+      const { x, z } = p.normal;
+      clip(z, h(p) + x * (x > 0 ? east : x0));
+      // Two opposite X constraints bound Z even across a 400 km wide
+      // row. Positive weights cancel X without excluding any visible point.
+      if (x > 0) for (const q of ps) if (q.normal.x < 0)
+        clip(x * q.normal.z - q.normal.x * z, x * h(q) - q.normal.x * h(p));
+    }
+    geo.setDrawRange(Mn(start, nz - 1) * stride, Mx(0, end - start) * stride);
+  };
   scene.add(mesh);
   return { mesh, mat, idx, sv: new Map(), iA, nx, nz, x0, z0, cell };
 }

@@ -1,9 +1,9 @@
 // Exercise the real Seoul overview index, including the rows shared with regional tiles.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { Scene } from 'three';
+import { Scene, Box3, Frustum, Matrix4, PerspectiveCamera, Vector3 } from 'three';
 import { decodeTerrainOverview, TERRAIN_TILE_SIZE as tile } from '../src/chunk-format.js';
-import { buildTerrainOverview, initTerrainOverview, setOvMask, setStreamerShaders } from '../src/streamer.js';
+import { buildTerrainOverview, buildOvMesh, initTerrainOverview, setOvMask, setStreamerShaders } from '../src/streamer.js';
 
 const read = name => readFileSync(new URL('../public/' + name, import.meta.url));
 const { grid, terrain } = JSON.parse(read('chunks/manifest.json'));
@@ -57,3 +57,60 @@ for (const [tx, tz] of [[west, north], [0, 0], [east - 1, south - 1]]) {
   }
 }
 console.log('[PASS] Seoul HDEO masks stay inside their tile and restore every index after regional evictions');
+
+// Test each discarded strip against a box built from its real vertices,
+// including the taller neighbour on the tile seam. Use both overview sizes.
+function views(surface, width, label) {
+  const g = surface.geometry, step = (width-1)*6, v = new Vector3();
+  const rows = Array.from({length:g.index.count/step},(_,j)=>{
+    const b = new Box3();
+    for(let i=0;i<2*width;i++)b.expandByPoint(v.fromBufferAttribute(g.attributes.position,j*width+i));
+    return b;
+  });
+  let all=0, kept=0, full=0, empty=0;
+  const f = new Frustum(), m = new Matrix4(), version = g.index.version;
+  // When the far and side planes meet halfway down a 400 km strip, its
+  // left and right ends can each pass a different plane. Subdivide until
+  // each sub-box is completely outside at least one plane. Never sample
+  // a few points to infer that a whole height interval is invisible.
+  function assertOutside(b, depth = 0) {
+    if (!f.intersectsBox(b)) return;
+    assert.ok(depth < 18, label + ' potentially visible area '+JSON.stringify(b));
+    const l = b.min.x, r = b.max.x, mid = (l+r)/2;
+    b.max.x = mid;
+    assertOutside(b, depth + 1);
+    b.max.x = r;
+    b.min.x = mid;
+    assertOutside(b, depth + 1);
+    b.min.x = l;
+  }
+  for (const aspect of [390/844, 16/9]) for (const y of [33,512,3400])
+    for (const [x,z] of [[-6,-8],[-2251,9746],[-19471,-12435],[95620,173610]]) {
+      const cam=new PerspectiveCamera(65,aspect,.3,Math.max(y*10,24000));
+      cam.position.set(x,y,z);
+      for(let i=0; i<24; i++) {
+        const a=i*Math.PI/12;
+        cam.lookAt(x+Math.sin(a),y+(y>100?-1.2:.05),z-Math.cos(a));
+        cam.updateMatrixWorld(true);
+        f.setFromProjectionMatrix(m.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+        surface.onBeforeRender(null,null,cam);
+        const { start, count } = g.drawRange;
+        assert.ok(start>=0 && count>=0 && start+count<=g.index.count);
+        assert.equal(start%step+count%step,0);
+        for (let j=0;j<rows.length;j++) {
+          if (j*step>=start && j*step<start+count) continue;
+          assertOutside(rows[j]);
+        }
+        if (count===g.index.count) full++;
+        if (!count) empty++;
+        all+=g.index.count;
+        kept+=count;
+      }
+    }
+  assert.equal(g.index.version,version,'rotating the camera must not upload indices');
+  console.log(label, '576 views, triangles retained', kept/3, 'of', all/3, {full,empty});
+  assert.ok(kept>0 && kept<all/2, label+' lost useful culling');
+}
+views(mesh,nx,'Seoul');
+const base=decodeTerrainOverview(new Uint8Array(read('data/korea-overview.bin')).buffer);
+views(buildOvMesh(new Scene(),base,{kr:1}).mesh,base.nx,'Korea');
