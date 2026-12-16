@@ -215,7 +215,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (pos) xP = { x: pos.x, z: pos.z }; if (!xP) return false;
     const nn = []; for (const x of XE) if (Mh(x.x - xP.x, x.z - xP.z) < 900) nn.push(x);
     if (nn.length === xN.length && nn.every((x, k) => x === xN[k])) return false;
-    xN = nn; nn.forEach((x, k) => { x.y = hAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aN.needsUpdate = true; return true;
+    xN = nn; nn.forEach((x, k) => { x.y = hAt(x.x, x.z); upX(x, k); }); canI.count = glI.count = XB + nn.length; aI.needsUpdate = aN.needsUpdate = canI.instanceColor.needsUpdate = true; return true;
   };
 
   const upInst = st => {
@@ -276,6 +276,82 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     if (ch) insts.forEach(m => { m.instanceMatrix.needsUpdate = true; }); return ch;
   }
   projectAll(O);
+
+  // 지상 2km 안 출구 중 화면에 닿는 것만 GPU로 넘긴다. 캐노피와 유리, 기둥과
+  // 배지는 한 쌍이다. 제자리 회전만 하므로 네 모서리와 부속을 모두 포함한 구로 검사한다.
+  const frustum = new THREE.Frustum(), view = new THREE.Matrix4(), bound = new THREE.Sphere();
+  function groupView(a, b, fields) {
+    const slots = new Uint32Array(a.instanceMatrix.count);
+    const attrs = [a.instanceMatrix, b.instanceMatrix, a.instanceColor, b.instanceColor, ...fields].filter(Boolean).map(attr => ({
+      attr, src: attr.array, dst: new Float32Array(attr.array.length), version: -1,
+    }));
+    const radius = Mx(...[a.geometry, b.geometry].map(g => g.boundingSphere.radius + g.boundingSphere.center.length())) + .1;
+    let size = -1, total = -1;
+    return {
+      draw(cull) {
+        if (!a.visible && !b.visible) return;
+        const mat = a.instanceMatrix.array;
+        total = a.count;
+        let n = 0, changed = false;
+        bound.radius = radius;
+        for (let i = 0; i < total; i++) {
+          if (cull) {
+            bound.center.fromArray(mat, i * 16 + 12);
+            if (!frustum.intersectsSphere(bound)) continue;
+          }
+          if (slots[n] !== i) changed = true;
+          slots[n++] = i;
+        }
+        changed ||= size !== n;
+        a.count = b.count = size = n;
+        if (!n) return;
+        for (let k = 0; k < attrs.length; k++) {
+          const data = attrs[k], { attr, src, dst } = data;
+          attr.array = dst;
+          if (!changed && data.version === attr.version) continue;
+          const step = attr.itemSize;
+          for (let i = 0, t = 0; i < n; i++) {
+            const from = slots[i] * step;
+            for (let j = 0; j < step; j++) dst[t++] = src[from + j];
+          }
+          attr.clearUpdateRanges();
+          attr.addUpdateRange(0, n * step);
+          attr.needsUpdate = true;
+          data.version = attr.version;
+        }
+      },
+      restore() {
+        if (total < 0) return;
+        for (let i = 0; i < attrs.length; i++) attrs[i].attr.array = attrs[i].src;
+        a.count = b.count = total;
+        total = -1;
+      },
+    };
+  }
+  const covers = groupView(canI, glI, [aI, aN]), markers = groupView(totI, bdgI, [aT]);
+  // 물체 콜백에서는 정점 업로드가 이미 끝난다. 장면 그리기 동안만 배열을
+  // 교체하고 차량 충돌, 지면 높이와 출구 번호 갱신에는 역 전체를 남긴다.
+  const before = scene.onBeforeRender, after = scene.onAfterRender;
+  let disposed = false;
+  function prepare(renderer, s, camera) {
+    before.apply(this, arguments);
+    if (disposed || !root.visible) return;
+    const cull = camera.isCamera && !camera.isArrayCamera;
+    if (cull) frustum.setFromProjectionMatrix(view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse).multiply(root.matrixWorld));
+    covers.draw(cull); markers.draw(cull);
+  }
+  function restore() {
+    covers.restore(); markers.restore();
+    after.apply(this, arguments);
+  }
+  scene.onBeforeRender = prepare; scene.onAfterRender = restore;
+  function detach() {
+    disposed = true;
+    covers.restore(); markers.restore();
+    if (scene.onBeforeRender === prepare) scene.onBeforeRender = before;
+    if (scene.onAfterRender === restore) scene.onAfterRender = after;
+  }
+
 
   const pGrp = Object.assign(new THREE.Group(), { name: SI[14], visible: false }), mkMsh = (g, m, r) => Object.assign(new THREE.Mesh(g, m), { renderOrder: r });
   const pG = mBoxes(MG.platform), pM = bm({ vertexColors: true, transparent: true, opacity: .92 });
@@ -396,7 +472,7 @@ function createSubwaySystem({ scene, origin = SEOUL_ORIGIN, heightAt, sampleTerr
     setOrigin: projectAll, refreshHeights, getNearestStation,
     interactAtEntrance: pos => { const n = getNearestStation(pos.x, pos.z, 45); return n ? (toggleCutawayPlatform(cutOn ? false : n.station), true) : false; },
     toggleCutawayPlatform, toggleModal, rideTo, update,
-    dispose: () => { scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
+    dispose: () => { detach(); scene.remove(root); [...insts, canG, canFar, canM, glG, glM, totG, totM, bdgG, bdgT, bdgM, fascT, noT, pG, pM, tG, tM, bG, bTex, bM].forEach(o => o.dispose()); prEl.remove(); mEl.remove(); },
   };
 }
 return { SEOUL_METRO_LINES, loadSubwayMeta, createSubwaySystem };
