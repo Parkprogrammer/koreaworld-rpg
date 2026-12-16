@@ -1,27 +1,11 @@
 // Match the existing walking clips to the stride used by stepWalkPhase.
 // All poses are fitted offline. Only the 16 walking rows of each rig change.
 import fs from 'node:fs';
-import { Matrix3, Matrix4, Vector3 } from 'three';
+import { Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getArchetypeCadence } from '../../public/npc/core.js';
-
-const point = (m, v) => v.clone().applyMatrix4(m);
-
-// A joint is the rest-space point that the two adjacent bones carry to
-// the same place in all poses. Least squares absorbs int16 quantisation.
-export function joint(poses, a, b) {
-  const normal = new Matrix3().multiplyScalar(.00001), rhs = new Vector3();
-  for (const pose of poses) {
-    const diff = pose[a].elements.map((x, i) => x - pose[b].elements[i]);
-    for (let k = 0; k < 3; k++) {
-      const v = new Vector3(diff[k], diff[k + 4], diff[k + 8]);
-      rhs.addScaledVector(v, -diff[k + 12]);
-      for (let y = 0; y < 3; y++) for (let x = 0; x < 3; x++)
-        normal.elements[3 * y + x] += v.getComponent(x) * v.getComponent(y);
-    }
-  }
-  return rhs.applyMatrix3(normal.invert());
-}
+import { joint, point, caneClip } from './citizen-rig.mjs';
+export { joint };
 
 function rotate(m, p, angle) {
   const r = new Matrix4().makeRotationX(angle);
@@ -88,6 +72,7 @@ export async function fitCitizenWalk(pack, data) {
       const o = at(f, b);
       return new Matrix4().set(...Array.from(data.subarray(o, o+12), n => n / quantScale), 0, 0, 0, 1);
     }));
+    const held = arch.id === 'kr-senior-m' ? [] : null;
     const legs = [14, 17].map(b => {
       const vertices = [];
       scene.traverse(mesh => {
@@ -96,17 +81,21 @@ export async function fitCitizenWalk(pack, data) {
         for (let k = 0; k < uv.count; k++) {
           const tag = Math.round(uv.getX(k));
           const main = tag >> 8;
+          if (held && b === 14 && main === 13) held.push(new Vector3().fromBufferAttribute(position, k));
           if (main === b+1 || main === b+2) vertices.push({ main, p: new Vector3().fromBufferAttribute(position, k), other: tag & 255, weight: uv.getY(k) });
         }
       });
       if (!vertices.length) throw Error('Missing citizen shoe');
       return { b, vertices, hip: joint(poses, 0, b), knee: joint(poses, b, b+1), ankle: joint(poses, b+1, b+2) };
     });
-    for (const leg of legs) fit(poses, leg, getArchetypeCadence(arch.id).strideLen);
+    const stride = getArchetypeCadence(arch.id).strideLen;
+    const plant = held && caneClip(poses, held, stride, false);
+    for (const leg of legs) fit(poses, leg, stride);
     for (const [f, pose] of poses.entries()) {
       const floor = Math.min(...legs.map(leg => bottom(shoe(pose, leg))));
+      for (const matrix of pose) matrix.elements[13] -= floor;
+      plant?.(pose, f);
       for (const [b, matrix] of pose.entries()) {
-        matrix.elements[13] -= floor;
         const raw = matrix.transpose().elements.slice(0, 12).map(x => Math.round(x * quantScale));
         if (raw.some(x => !Number.isFinite(x) || x < -32768 || x > 32767)) throw Error('Invalid citizen walk pose');
         data.set(raw, at(f,b));

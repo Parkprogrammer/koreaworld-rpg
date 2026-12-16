@@ -127,6 +127,33 @@ function greeting(start, arch) {
   assert.ok(Math.max(...reach) - Math.min(...reach) > .04 * arch.heightM, arch.id + ' visible hand swing');
 }
 
+// Track the cane's physical tip in world space on the deployed 16-row
+// texture. Both horizontal axes use the same scale as stepWalkPhase.
+function plantedCane(i, arch, body) {
+  const hand = body.filter(v => v.main === 13);
+  const low = Math.min(...hand.map(v => v.p.y));
+  const tip = hand.filter(v => v.p.y < low + .025);
+  assert.ok(low < .15 && tip.length >= 3, 'missing wrist-bound cane');
+  for (const run of [false, true]) {
+    const stride = getArchetypeCadence(arch.id).strideLen / (run ? .6 : 1);
+    const rows = Array.from({ length: 16 }, (_, f) => skin(data, i, (run ? 32 : 0) + f, tip));
+    let at = null, lift = 0;
+    for (let k = 0; k < 128; k++) {
+      const f = k >> 3, next = rows[(f+1)%16];
+      const pts = rows[f].map((p, j) => p.clone().lerp(next[j], (k%8)/8));
+      const y = Math.min(...pts.map(p => p.y));
+      assert.ok(y >= 0 && y < .12, 'cane should clear the street throughout the stride');
+      lift = Math.max(lift, y);
+      if (k < 24 || k > (run ? 40 : 48)) continue;
+      const center = pts.reduce((v, p) => v.add(p), new Vector3()).divideScalar(pts.length);
+      center.z += k*stride/128;
+      at ||= center;
+      assert.ok(y < .015 && center.distanceTo(at) < .005, 'cane should plant with the opposite foot');
+    }
+    assert.ok(lift > .04, 'cane should lift between steps');
+  }
+}
+
 let old = 0, now = 0;
 for (const [i, arch] of rig.archetypes.entries()) {
   const start = i * 48 * 240, next = start + 48 * 240;
@@ -144,6 +171,7 @@ for (const [i, arch] of rig.archetypes.entries()) {
     }
   });
   seated(i, arch, body);
+  if (arch.id === 'kr-senior-m') plantedCane(i, arch, body);
   const verts = body.filter(v => v.main >= 14);
   const before = measure(raw, arch, i, verts), after = measure(data, arch, i, verts);
   assert.ok(after.drift < .02 && after.drift < before.drift * .1, arch.id);

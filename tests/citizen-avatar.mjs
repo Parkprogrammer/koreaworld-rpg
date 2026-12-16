@@ -304,6 +304,13 @@ for (const [arch,color] of Object.entries({
     item.geometry.computeBoundingBox();
     const end = item.geometry.boundingBox.min.y;
     const forward = new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion);
+    // The cache can last longer than an idle. On the first visible frame
+    // the cane must already be in the moving crowd's recovery phase.
+    root.visible = false;
+    d.step(dt,1.1,undefined,{...a,_av:0,p:.75,gaitMode:1,fadeMode:null});
+    const lifted = item.localToWorld(new THREE.Vector3(0,end,0));
+    assert.ok(lifted.y - pos.y > .055, 'moving handoff reset the cane to idle');
+    root.visible = true;
     for (const speed of [1.1,3.2]) {
       let support, held = 0, swung = false;
       for (let j=0; j<96; j++) {

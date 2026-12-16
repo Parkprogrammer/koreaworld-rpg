@@ -1,33 +1,7 @@
 // Fit the four existing GPU sit rows to four seat heights, in rig space.
 // All dimensions here are animation estimates in metres, not survey data.
-import { Matrix4, Quaternion, Vector3 } from 'three';
-import { joint } from './citizen-footstep.mjs';
-
-const point = (m, v) => v.clone().applyMatrix4(m);
-function place(from, to, rotation = new Matrix4()) {
-  return rotation.setPosition(to.clone().sub(point(rotation, from)));
-}
-function align(from, to, a, b) {
-  const q = new Quaternion().setFromUnitVectors(to.clone().sub(from).normalize(), b.clone().sub(a).normalize());
-  return place(from, a, new Matrix4().makeRotationFromQuaternion(q));
-}
-
-// Keep both arm lengths, elbow behind the wrist and away from the torso.
-// If the target is out of reach, stop short rather than stretching a bone.
-function arm(m, n, [shoulder, elbow, wrist], target, orient, loaded) {
-  const a = point(m[n-1], shoulder);
-  const u = shoulder.distanceTo(elbow), l = elbow.distanceTo(wrist);
-  const dir = target.clone().sub(a).normalize();
-  const d = Math.min(a.distanceTo(target), u+l-.002);
-  const t = (u*u + d*d - l*l) / (2*d);
-  const bend = loaded ? new Vector3(-.68, -.36, -1) : new Vector3(n === 7 ? .23 : -.23, -.75, -1);
-  bend.addScaledVector(dir, -dir.dot(bend)).normalize();
-  const b = a.clone().addScaledVector(dir, t).addScaledVector(bend, Math.sqrt(Math.max(0, u*u-t*t)));
-  const c = a.clone().addScaledVector(dir, d);
-  m[n] = align(shoulder, elbow, a, b);
-  m[n+1] = align(elbow, wrist, b, c);
-  m[n+2] = place(wrist, c, orient);
-}
+import { Matrix4, Vector3 } from 'three';
+import { joint, point, place, align, arm, wristBase } from './citizen-rig.mjs';
 
 // Rest the shoes on the ground at slightly different depths. On a high
 // seat a shorter shin hangs naturally. The ankle stays level in both cases.
@@ -70,11 +44,8 @@ export function seatClip(poses, arch, P, U) {
         support.push({ v, b, other: tag & 255, w: U[i][2*j+1] });
     }
   });
-  const low = Math.min(...held.map(v => v.y));
-  const carry = arms[1][2].y - low > .27, cane = low < .15;
-  const base = held.filter(v => v.y < low + .025);
-  const bottom = base.reduce((v, p) => v.add(p), new Vector3()).divideScalar(base.length);
-  bottom.y = low;
+  const bottom = wristBase(held);
+  const carry = arms[1][2].y - bottom.y > .27, cane = bottom.y < .15;
 
   return poses.slice(16, 20).map((row, level) => {
     const seat = .37 + level * .09; // See stepGait, seated rows 24..27.

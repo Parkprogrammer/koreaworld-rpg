@@ -8,10 +8,11 @@
 // 원본 Walk/Idle 프레임은 그대로 두므로 걷기, 서 있기 모습은 바뀌지 않는다. 다시 돌려도 같은 결과(앞 20프레임만 읽음).
 import fs from 'node:fs';
 import crypto from 'node:crypto';
-import { AnimationMixer, Matrix4, Quaternion } from 'three';
+import { AnimationMixer, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { seatClip } from './lib/citizen-seat.mjs';
-import { joint } from './lib/citizen-footstep.mjs';
+import { joint, caneClip } from './lib/citizen-rig.mjs';
+import { getArchetypeCadence } from '../public/npc/core.js';
 
 const MAN = 'public/models/citizens/manifest.json', BIN = 'public/models/citizens/walk-bones.bin';
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8')), ba = man.boneAnimation, Q = ba.quantScale, NB = 20, NA = man.archetypes.length;
@@ -92,8 +93,10 @@ for (const { quaterniusAnimSource: file } of man.archetypes) if (!waves.has(file
 man.archetypes.forEach((arch, a) => {
   const { P, U } = glb('public/' + arch.file);
   const pairs = new Map(), cen = new Map();
+  const held = arch.id === 'kr-senior-m' ? [] : null;
   for (let m = 0; m < P.length; m++) for (let i = 0; i < P[m].length / 3; i++) {
     const u = Math.round(U[m][i * 2]), b0 = u >> 8, b1 = u & 255, w0 = U[m][i * 2 + 1], p = [P[m][i * 3], P[m][i * 3 + 1], P[m][i * 3 + 2]];
+    if (held && b0 === 13) held.push(new Vector3(...p));
     const c = cen.get(b0) || cen.set(b0, [[0, 0, 0], 0]).get(b0); c[0] = add(c[0], p); c[1]++;
     if (b0 !== b1 && w0 > .25 && w0 < .75) { const k = Math.min(b0, b1) * 32 + Math.max(b0, b1), e = pairs.get(k) || pairs.set(k, [[0, 0, 0], 0]).get(k); e[0] = add(e[0], p); e[1]++; }
   }
@@ -137,6 +140,7 @@ man.archetypes.forEach((arch, a) => {
     for (const b of bs) M[b] = around(M[b], R, s0);
     return t;
   };
+  const plant = held && caneClip(poses.slice(0,16), held, getArchetypeCadence(arch.id).strideLen / .6, true);
   const ank0 = Math.min(legs[0][5][1], legs[1][5][1]);
   for (let f = 0; f < 16; f++) {
     const M = Array.from({ length: NB }, (_, b) => mat(a, f, b)), hc0 = mul(add(xf(M[14], legs[0][3]), xf(M[17], legs[1][3])), .5);
@@ -157,6 +161,11 @@ man.archetypes.forEach((arch, a) => {
     // 낮은 발목을 원래 높이에 맞추고 체공 들썩임
     const low = Math.min(...legs.map(([, ll, , , , aj]) => xf(M[ll], aj)[1])), dy = ank0 - low + .03 * Math.abs(Math.sin(f / 16 * Math.PI * 2));
     for (let b = 0; b < NB; b++) { M[b] = M[b].slice(); M[b][7] += dy; }
+    if (plant) {
+      const row = M.map(v => new Matrix4().set(...v, 0, 0, 0, 1));
+      plant(row, f);
+      for (let b = 10; b <= 13; b++) M[b] = row[b].transpose().elements.slice(0,12);
+    }
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 32 + f) * NB + b) * 12);
   }
 });

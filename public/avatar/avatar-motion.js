@@ -381,7 +381,8 @@ export function createMotion(THREE, opt = {}) {
       const stance = .25-.065*run, air = Mx(0,(t-stance)/(1-stance));
       const step = stride * (stance*.5 - t + sm(air)) * move * (1-tuck);
       item.rotation.x = -.075 - .265*sit - step + .065*tuck;
-      y = floor + .008 + k * (drop*Mc(item.rotation.x) + move*.08*Ms(air*PI)**2);
+      const lift = Ms(air*PI);
+      y = floor + .008 + k * (drop*Mc(item.rotation.x) + move*.08*lift*(.16+.84*lift));
       z = .182 + .438*sit - .1*tuck + .12*move*(1-tuck) + step + drop*Ms(item.rotation.x);
       x = -.273 - .077*sit + .038*tuck;
     } else {
@@ -1023,6 +1024,7 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   if (handoff) { ins.mx.stopAllAction(); ins.cl = null; }
   switchClip(ins, key, rate, dt);
   if (handoff) {
+    if (ins.item?.cane) motion.mo.moveW = +moving;
     const duration = action.getClip().duration;
     action.time = key === 'wave' ? Mn(duration - .001, a.waveAge)
       : duration * (moving ? (a.p + (run ? .4 : 0)) % 1 : a.idlePhase || 0);
