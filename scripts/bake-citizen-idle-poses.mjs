@@ -3,11 +3,14 @@
 //   프레임 20~23: 서서 통화 (왼손을 귀에)
 //   프레임 24~27: 벤치에 앉기 (골반을 좌판 높이로 내리고 허벅지는 앞으로, 정강이는 아래로, 손은 무릎 위)
 //   프레임 32~47: 달리기 (걷기 16프레임에서 다리, 팔 흔들림을 키우고 무릎,팔꿈치를 굽히고 몸을 앞으로 숙임, 낮은 발을 땅에 맞춤)
-//   프레임 28~31: 손 흔들기 (왼팔을 어깨 위로 들고 아래팔을 좌우로 흔든다. 플레이어 인사, 거리 공연 손짓)
+//   프레임 28~31: 근접 아바타 인사를 기존 네 장에 담는다. 먼저 node scripts/bake-avatar-wave.mjs --write
 // 관절 위치는 메시의 본 블렌드 구역(TEXCOORD_0 = b0*256+b1, w0)에서 추정한다.
 // 원본 Walk/Idle 프레임은 그대로 두므로 걷기, 서 있기 모습은 바뀌지 않는다. 다시 돌려도 같은 결과(앞 20프레임만 읽음).
 import fs from 'node:fs';
 import crypto from 'node:crypto';
+import { AnimationMixer, Matrix4, Quaternion } from 'three';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { joint } from './lib/citizen-footstep.mjs';
 
 const MAN = 'public/models/citizens/manifest.json', BIN = 'public/models/citizens/walk-bones.bin';
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8')), ba = man.boneAnimation, Q = ba.quantScale, NB = 20, NA = man.archetypes.length;
@@ -46,6 +49,46 @@ function around(M, R, c) {
 
 // 왼팔을 쓴다: 오른손에 가방, 지팡이를 든 아키타입이 있어서(손목 본 정점 높이 폭 0.33~0.88m) 오른팔을 들면 소품이 머리 위로 솟는다.
 const SH = 6, UA = 7, LA = 8, WR = 9, HEAD = 5, out = new Int16Array(NA * OUT_F * NB * 12), report = [];
+// One central swing of the same Wave used by the close rig. The low mesh
+// has Idle(0) baked into its vertices, so use world rotations relative to
+// that pose. Keep the fingers' original spread and the turning palm.
+async function waveRotations(file) {
+  const bytes = new Uint8Array(fs.readFileSync('public/avatar-assets/' + file));
+  const { scene, animations } = await new GLTFLoader().parseAsync(bytes.buffer, '');
+  const mixer = new AnimationMixer(scene);
+  const arm = ['UpperArmL', 'LowerArmL', 'WristL'].map(n => scene.getObjectByName(n));
+  function sample(name, t) {
+    const clip = animations.find(c => c.name === name);
+    mixer.stopAllAction();
+    mixer.clipAction(clip).play();
+    mixer.setTime(Math.min(clip.duration, 1.73) * t);
+    scene.updateMatrixWorld(true);
+    return arm.map(b => b.getWorldQuaternion(new Quaternion()));
+  }
+  const bind = sample('Idle', 0).map(q => q.invert());
+  return [.37, .42, .47, .52].map(t => sample('Wave', t).map((q, i) => q.multiply(bind[i])));
+}
+
+// Estimate the three joint centres from all 20 original poses. The
+// proportions and bind origins differ between adults, seniors and kids.
+function crowdWave(a, rotations) {
+  const poses = Array.from({ length: SRC_F }, (_, f) =>
+    [SH, UA, LA, WR].map(b => new Matrix4().set(...mat(a, f, b), 0, 0, 0, 1)));
+  const bind = [0, 1, 2].map(i => joint(poses, i, i + 1));
+  return rotations.map((row, k) => {
+    let parent = poses[16 + k][0];
+    return row.map((q, i) => {
+      const center = bind[i].clone().applyMatrix4(parent);
+      const current = new Matrix4().makeRotationFromQuaternion(q);
+      current.setPosition(center.sub(bind[i].clone().applyMatrix4(current)));
+      parent = current;
+      return current.clone().transpose().toArray().slice(0, 12);
+    });
+  });
+}
+
+const waves = new Map();
+for (const { quaterniusAnimSource: file } of man.archetypes) if (!waves.has(file)) waves.set(file, await waveRotations(file));
 man.archetypes.forEach((arch, a) => {
   const { P, U } = glb('public/' + arch.file);
   const pairs = new Map(), cen = new Map();
@@ -94,13 +137,10 @@ man.archetypes.forEach((arch, a) => {
     if (!k) report.push([arch.id + ':sit', +(-T[1]).toFixed(3), arms.map(r => +r[5])]);
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 24 + k) * NB + b) * 12);
   }
-  // 손 흔들기: 위팔은 옆 위로, 아래팔은 위로 세우고 프레임마다 좌우로 흔든다 (sin 한 주기 4프레임)
+  const wave = crowdWave(a, waves.get(arch.quaterniusAnimSource));
   for (let k = 0; k < 4; k++) {
-    const M = Array.from({ length: NB }, (_, b) => mat(a, 16 + k, b)), sw = Math.sin(k / 4 * Math.PI * 2) * .5;
-    const s0 = xf(M[UA], sh), R1 = rotTo(sub(xf(M[UA], el), s0), [side * .62, .72, .18]);
-    for (const b of [UA, LA, WR]) M[b] = around(M[b], R1, s0);
-    const e0 = xf(M[UA], el), R2 = rotTo(sub(xf(M[LA], wr), e0), [side * (.12 + sw), 1, .12]);
-    for (const b of [LA, WR]) M[b] = around(M[b], R2, e0);
+    const M = Array.from({ length: NB }, (_, b) => mat(a, 16 + k, b));
+    M.splice(UA, 3, ...wave[k]);
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 28 + k) * NB + b) * 12);
   }
   // 달리기: 시상면(y,z) 흔들림 각을 키운다. rx(v, t): x축 회전 (t>0이면 아래 방향 벡터가 뒤(-z)로)

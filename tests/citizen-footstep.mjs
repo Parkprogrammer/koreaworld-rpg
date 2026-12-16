@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { joint } from '../scripts/lib/citizen-footstep.mjs';
 import { getArchetypeCadence } from '../public/npc/core.js';
 
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'npc-feet-'));
@@ -68,10 +69,34 @@ function measure(bytes, arch, i, verts) {
   return { drift, clear };
 }
 
+// The crowd uses four looping rows of the near rig's wave. Check the
+// actual packed texture. Only the left arm should differ from Idle.
+function greeting(start, arch) {
+  const offset = (f, b) => start + f * 240 + b * 12;
+  const matrix = (f, b) => {
+    const k = offset(f, b);
+    return new Matrix4().set(...Array.from(data.subarray(k, k+12), n => n / ba.quantScale), 0, 0, 0, 1);
+  };
+  const poses = Array.from({ length: 20 }, (_, f) => [6,7,8,9].map(b => matrix(f, b)));
+  const arm = [0,1,2].map(j => joint(poses, j, j+1)), reach = [];
+  for (let f = 28; f < 32; f++) {
+    const [s,e,w] = arm.map((p, j) => p.clone().applyMatrix4(matrix(f, 7+j)));
+    const bend = e.clone().sub(s).angleTo(w.clone().sub(e));
+    assert.ok(bend > 1.4 && bend < 2.55 && w.y > s.y && e.y < s.y, arch.id + ' greet with a bent elbow');
+    reach.push(w.x);
+    for (const [a,b] of [[0,7],[10,20]]) {
+      assert.deepEqual(data.subarray(offset(f,a), offset(f,b)), data.subarray(offset(f-12,a), offset(f-12,b)),
+        arch.id + ' preserve idle feet and free hand');
+    }
+  }
+  assert.ok(Math.max(...reach) - Math.min(...reach) > .04 * arch.heightM, arch.id + ' visible hand swing');
+}
+
 let old = 0, now = 0;
 for (const [i, arch] of rig.archetypes.entries()) {
   const start = i * 48 * 240, next = start + 48 * 240;
   assert.deepEqual(data.subarray(start + 16 * 240, next), raw.subarray(start + 16 * 240, next), 'other clips unchanged');
+  greeting(start, arch);
   const glb = new Uint8Array(fs.readFileSync('public/' + arch.file));
   const { scene } = await new GLTFLoader().parseAsync(glb.buffer, '');
   const verts = [];

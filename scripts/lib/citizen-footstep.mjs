@@ -9,7 +9,7 @@ const point = (m, v) => v.clone().applyMatrix4(m);
 
 // A joint is the rest-space point that the two adjacent bones carry to
 // the same place in all poses. Least squares absorbs int16 quantisation.
-function joint(poses, a, b) {
+export function joint(poses, a, b) {
   const normal = new Matrix3().multiplyScalar(.00001), rhs = new Vector3();
   for (const pose of poses) {
     const diff = pose[a].elements.map((x, i) => x - pose[b].elements[i]);
