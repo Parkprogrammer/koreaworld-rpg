@@ -112,3 +112,17 @@ The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow l
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the outer stair posts and their stone bases in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) against the [2024 survey plan, page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the relocated footing outlines in a recent oblique before changing their shape. Retain the 1,289,676 byte, 24,498 triangle and single draw ceilings.
 
 다음은 제천 청풍 한벽루 익랑 바깥 기둥과 초석이다. 2007년 10월 18일 사진과 2024년 조사 보고서 228쪽 평면도를 대조하고 최근 사선 사진에서 이전된 초석 외곽을 확인한 뒤 수정한다. 기존 1,289,676바이트, 삼각형 24,498개, 드로 콜 1회 이내로 유지한다.
+
+## Narrow arch curb blocks / 좁은 홍예의 가장자리 받침
+
+In [October 2012, photos 03 and 04](https://dapsa.kr/blog/?p=48137), compare each projecting face with the curb directly above it. In 03 the block left of the narrow crown exposes roughly two thirds of the curb height, the right one about a full height. View 04 confirms the shorter outer face over the warm shoulder stone. The crown block looks warmer than the flanking granite. Photo 01 and [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) show mostly rectangular ends. Neither resolves an exact width or corner bevel. Retain the estimated 0.33 m width and square corners.
+
+[Before](boseong-beolgyo-honggyo-corbels-before.jpg) and [after](boseong-beolgyo-honggyo-corbels.jpg) use the same 5.2 m orthographic frame. Only the +Z face changed. At X = -9.78 and -6.52 m the exposed heights changed from 0.30 m each to an estimated 0.22 and 0.33 m. The 0.345 m curb height and crown tint are estimates. Blender reimport checked 24 rays across the bottoms and sides of these blocks and their unchanged counterparts. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left arch, highest middle crown and broad right arch seen in 2015. The [heritage record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288) identifies the three pendant stones as dragon heads. The dated views show the drops but leave the carving profiles unresolved. Opening edges and all three estimated 0.47 m drops passed ray checks. The unplaced GLB remains 1,165,228 bytes, 16,224 triangles, one draw and no images.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 왼쪽 받침은 바로 위 가장자리 돌 높이의 약 3분의 2만큼 드러나고 오른쪽은 거의 같은 높이로 보인다. 정면 두 받침의 노출 높이를 각각 0.30 m에서 0.22 m와 0.33 m로 바꾸고 가운데 돌에 따뜻한 색을 더했다. 높이와 색은 추정이다. 사진 01과 2015년 8월 사진 3으로 정확한 폭과 모서리 가공을 판단하기 어려워 폭 0.33 m와 각진 형태를 유지했다. 같은 구도의 전후 화면과 정면을 대조했다. 다시 불러온 모형에서 양면 받침 경계 24곳, 세 경간과 용두석 돌출 길이를 확인했다. 용두 세부와 돌출 길이 0.47 m는 추정이다. 위치와 방위를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single projecting bracket on the stair wing with the paired main corner arms in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed page 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Check the projection relative to the post width before revising the profile. Keep within 1,286,472 bytes, 24,440 triangles and one draw.
+
+다음은 제천 청풍 한벽루 익랑과 본루 모서리 공포다. 2007년 10월 18일 사선 사진과 2024년 조사 보고서 230쪽에서 기둥 폭에 비해 공포가 얼마나 뻗었는지 확인한 뒤 윤곽을 검토한다. 1,286,472바이트, 삼각형 24,440개, 드로 콜 1회 이내로 유지한다.

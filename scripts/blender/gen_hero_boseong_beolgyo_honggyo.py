@@ -189,10 +189,21 @@ def roadway():
         for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
             prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
-        for x in SUPPORTS:
+        for index, x in enumerate(SUPPORTS):
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
+            # October 2012, views 03 and 04. On the photographed side,
+            # the outer block shows less face below the curb than its mate.
+            tint = STONE
+            if side == -1:
+                if index == 2:
+                    bottom = -.29 - .22
+                elif index == 4:
+                    bottom = -.29 - .33
+                elif index == 3:
+                    # Pale, warm crown face between the ochre wedges.
+                    tint = (.40, .315, .235)
             prism(slab(x-.165,x+.165,bottom,-.26),
-                  *sorted((side*1.88,side*2.22)),STONE,.20)
+                  *sorted((side*1.88,side*2.22)),tint,.20)
 
 
 def weathered_stone(point, color):
@@ -270,6 +281,16 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    # Probe either side of the visible bottom and both lateral edges.
+    for x, drop in ((-9.78, .22), (-6.52, .33)):
+        for side in (-1, 1):
+            exposed = .30 if baseline or side == 1 else drop
+            for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
+                                     (-.15, .1, True), (.15, .1, True),
+                                     (-.18, .1, False), (.18, .1, False)):
+                hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
+                assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
+    print("Verified 24 support edge samples on the narrow arch")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -366,6 +387,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("corbels", (-11.3, -8, 4.59), (-8.15, -2, 3.53), 5.2),
         ("vault-patina", (-10.5, -6.9, 2.8), (-5.0, 0, 1.60), 7.5),
         ("center-course", (-12, -1.2, 7.6), (-6, 0, 4.25), 6.5),
         ("shoulder", (-13.8, -9, 4.55), (-10.4, -1.95, 3.42), 4.6),
@@ -380,10 +402,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "vault-patina":
+            if name != "corbels":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("vault-patina", "elevation"):
+        elif "--focused" in sys.argv and name not in ("corbels", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
