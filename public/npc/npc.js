@@ -1782,11 +1782,21 @@ export function createNpcManager(
       let gy = a.y;
       if (!kr && (mv || gy == null)) {
         const gdx = a.x - (a._syX ?? 1e9), gdz = a.z - (a._syZ ?? 1e9);
+        const trip = a._np;
         let ty = a._syT;
         if (gy == null || ty == null || gdx * gdx + gdz * gdz > 0.09) {
           ty = a._syT = groundAt(a, gy);
           a._syX = a.x; a._syZ = a.z;
-        }
+          // On an ungated park trip a walker can descend 28 cm in one
+          // floor sample. Estimate the short tangent only on bare ground.
+          // Keep the collider cadence and never project a different deck.
+          if (trip?.ch?.c === 7 && trip.gates?.length === 0) {
+            const rise = abs(ty-heightAt(a.x,a.z)) < .015 ? heightAt(a.x+lx*.3,a.z+lz*.3)-ty : 0;
+            const slope = abs(rise) < .35 ? rise/.3 : 0;
+            trip.sx = lx*slope;
+            trip.sz = lz*slope;
+          }
+        } else if (trip?.sx != null) ty += trip.sx*gdx + trip.sz*gdz;
         gy = a.y = gy == null || abs(ty - gy) > 1.8 ? ty : gy + cl(ty - gy, -dt * 4.5, dt * 4.5);
       }
       const col = acc(a), k = slot.c.k++; slot.n++;

@@ -354,7 +354,7 @@ async function checkParkWalks() {
       coll.surfaceAt=(x,z,h=Infinity,s=1.6)=>pickY(hAt(x,z),coll.roadAt(x,z,h+s,h),h);
       const previous=npc.crowd.splice(0,npc.crowd.length,visit,...group);
       const others=npc.active.splice(0);
-      let turn=-1,joined=-1;
+      let turn=-1,joined=-1,floorGap=0;
       for(let i=0;i<2400;i++) {
         const {x,z}=visit;
         npc.update(1/15,st.pos,'day','clear');
@@ -362,12 +362,18 @@ async function checkParkWalks() {
         assert.ok(!visit.xg && !visit._crossWalk && !visit.st && safe(visit.x,visit.z,hAt(visit.x,visit.z)),
           'return without cutting over the armrest or sitting again');
         assert.ok(group.every(a=>Math.hypot(a.x-visit.x,a.z-visit.z)>.60),'do not pass through a conversation');
+        if(visit._np?.back) {
+          const pavement=coll.sidewalkAt(visit.x,visit.z,2);
+          const floor=pavement>-1e8 ? pavement : coll.surfaceAt(visit.x,visit.z,visit.y,.9);
+          floorGap=Math.max(floorGap,Math.abs(visit.y-floor));
+        }
         if(visit.d<0 && turn<0) turn=i;
         if(visit.ch===trails[0] && joined<0) joined=i;
         if(joined>=0 && i>joined+45)break;
       }
       assert.ok(turn>=18*15 && turn<=30*15, 'honour the 12 s pause and wait for room before turning');
       assert.ok(joined>turn && Math.hypot(visit.x-path[0],visit.z-path[1])>1,'walk back onto the same path and continue');
+      assert.ok(floorGap<.12,'float or sink on the slope: '+floorGap);
       npc.crowd.splice(0,npc.crowd.length,...previous);
       npc.active.splice(0,npc.active.length,...others);
       coll.surfaceAt=surface;
