@@ -8,7 +8,6 @@ from collections import defaultdict
 from math import ceil, cos, pi, sin
 from pathlib import Path
 from random import Random
-from subprocess import run
 import sys
 from tempfile import TemporaryDirectory
 
@@ -30,6 +29,7 @@ PALETTE = {
     "ochre": (0.64, 0.29, 0.087),
     "tile": (0.117, 0.122, 0.126),
     "ridge": (0.154, 0.151, 0.145),
+    "collar": (0.048, 0.021, 0.026),
     "plaque": (0.016, 0.012, 0.014),
 }
 
@@ -156,7 +156,12 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False,
     # Beside the treads the rail sits directly on the fascia, below plank level.
     seat = 0.035 if group == "wing-rails" else 0
     box(group, "trim", (*center.xy, level+0.06-seat/2), (*base_size, 0.12+seat))
-    tube(group, "wood", [a+Vector((0, 0, 0.54)), b+Vector((0, 0, 0.54))], 0.043, 8)
+    wing = fitted and group == "wing-rails"
+    # The free ends cover the entire cap in 3311. The low rail butts
+    # against the next upright at the change of level.
+    left = a + Vector((-.08 if wing else 0, 0, .54))
+    right = b + Vector((.08 if wing and not shared_end else 0, 0, .54))
+    tube(group, "wood", [left, right], 0.043, 8)
     # The railing shoes swell outward at the deck fascia on each elevation.
     if along_x:
         outward = Vector((0, 1 if start[1] > 0 else -1))
@@ -164,7 +169,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False,
         outward = Vector((1 if start[0] > 0 else -1, 0))
     # View 3311 shows the wing shoes continuing down the outer fascia.
     # Keep their inner edge seated against the timber at both landings.
-    if fitted and group == "wing-rails":
+    if wing:
         foot, shoulder, drop = .082, .083, .325
     elif fitted and group == "main-rails":
         # In 3309 the long rail uprights cross the light band and taper
@@ -178,7 +183,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False,
         corner = shared_caps and i in (0, count)
         tip = .040 if corner else foot
         post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
-             (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
+             (level+0.13, 0.079, 0.079), (level+(.42 if wing else .48), .039, .039)], 4,
              lean=[outward*tip, outward*shoulder, (0, 0)],
              seated=(along_x or fitted) and group == "main-rails")
         if corner:
@@ -186,8 +191,11 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False,
             for _ in range(7):  # Keep the six outline samples and one tint.
                 random.random()
             continue
+        # In 3311 the pale wing cap sits beneath the red rail. Allow
+        # 8 mm of engagement with the underside of the round timber.
+        low, high = (.405, .505) if wing else (.44, .56)
         post(group, "trim", x, y,
-             [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
+             [(level+low, 0.055, 0.055), (level+high, 0.079, 0.079)], 6)
     if shared_end:
         # Preserve subsequent timber colors and footing relief. The omitted
         # shoe and cap used one sample per side and one tint each.
@@ -318,9 +326,12 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False, fitted=Fal
     round_end = [(.084*cos(i*pi/3), .084*sin(i*pi/3)) for i in range(6)]
     inset = .42 if double_eave else .04
     drop = .34 if double_eave else .24
-    # Across the central chord the eighth-power lift stays below 0.19 mm.
-    edge = 3 if fitted else 2
-    stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= edge]
+    # Keep the shared eave spacing on other buildings. Here a single
+    # central chord tracks the eighth-power lift to within 1.8 mm.
+    if fitted:
+        stations = [i/8 for i in range(-8, 9) if abs(i) >= 4]
+    else:
+        stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= 2]
     if fitted and not double_eave and group == "wing-gabled-roof":
         # View 3311 shows pale tile ends above a painted board on the wing.
         # The back edge, board section and 86 mm cap radius are estimates.
@@ -517,6 +528,14 @@ def lower_support(x, y, outline=None):
          [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
 
 
+def finish_collar(group, sides):
+    # The upper strip ends inside the capital. Recolor its existing faces
+    # rather than adding a second flush cylinder to the shared post helper.
+    _, _, colors, smooth = parts[group]
+    colors[-sides:] = [(*PALETTE["collar"], 1)] * sides
+    smooth[-sides:] = [True] * sides
+
+
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
     # KHS plan and inspection p. 228 show a centered 3:4:3 side grid.
@@ -534,15 +553,35 @@ def build_main():
             else:
                 outline = SIDE_STONES[x][int(y > 0)]
             lower_support(x, y, outline)
-            post("main-upper-posts", "wood", x, y,
-                 [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
+            shaft = [(2.33, .198, .198), (3.32, .207, .207), (4.56, .171, .171)]
+            if y == ys[0]:
+                # Commons 3309 and 3311, dark band below the front capitals.
+                # Split the existing taper without changing the swelling.
+                radius = .171 + .036*(4.56-4.40)/(4.56-3.32)
+                shaft.insert(2, (4.40, radius, radius))
+            post("main-upper-posts", "wood", x, y, shaft)
+            if y == ys[0]:
+                finish_collar("main-upper-posts", 10)
+                # Approximate the pale marks visible across the near face in
+                # Commons 3309. No inference about their fastening or reverse.
+                state = random.getstate()
+                for j in (-1, 0, 1):
+                    angle = j*pi/5
+                    outward = Vector((sin(angle), -cos(angle), 0))
+                    tangent = Vector((cos(angle), sin(angle), 0))
+                    center = Vector((x, y, 4.43)) + outward*.169
+                    rim = [center + tangent*(.014*cos(k*pi/3)) +
+                           Vector((0, 0, .014*sin(k*pi/3))) for k in range(6)]
+                    mesh("front-collar-marks", "lime", rim, [tuple(range(6))])
+                random.setstate(state)
             if y in (ys[0], ys[-1]):
                 bracket("main-double-brackets", x, y, 4.54, -1 if y < 0 else 1, 1, 2, fitted=True)
             if x in (xs[0], xs[-1]):
                 bracket("main-double-brackets", x, y, 4.54, -1 if x < 0 else 1, 0, 2,
                         shared_cap=y in (ys[0], ys[-1]), fitted=True)
+    # Wider red beams cover the top faces of all four green beams.
     for y in (ys[0], ys[-1]):
-        box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40))
+        box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40), buried_top=True)
         box("main-frame", "wood", (0, y, 5.02), (12.18, 0.36, 0.15))
         # Views 3309 and 3311 show 18 front uprights including corners.
         # Keep the unseen rear spacing and all subsequent material variation.
@@ -552,7 +591,7 @@ def build_main():
             for _ in range(3 * (4+1+6+1)):
                 random.random()
     for x in (xs[0], xs[-1]):
-        box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40))
+        box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40), buried_top=True)
         box("main-frame", "wood", (x, 0, 5.02), (0.36, 8.05, 0.15))
     # Commons 3309, opposite the wing. Carry the shoes down the red
     # fascia, meeting the two long rails at their actual cap centers.
@@ -671,7 +710,7 @@ WING_FOOTINGS = {
 }
 
 
-def wing_support(x, y, level, number):
+def wing_support(x, y, bearing, number):
     group = "wing-posts-and-piers"
     outline = WING_FOOTINGS[number]
     # A fixed set of relief samples keeps the timber palette stable across edits.
@@ -683,7 +722,7 @@ def wing_support(x, y, level, number):
     mesh(group, "stone", points, ring_faces(len(outline), 2)[1:], 0.14)
     # Square stone under octagonal wood. The buried bottom needs no cap.
     points = [(x+sx*w, y+sy*w, z)
-              for z, w in ((seat-0.01, 0.22), (level-0.47, 0.19))
+              for z, w in ((seat-0.01, 0.22), (bearing, 0.19))
               for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
     mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.14)
 
@@ -746,21 +785,44 @@ def stair_verge(slope):
             mesh(group, "lime", vertices[:8], [tuple(reversed(range(8)))], .12)
 
 
+def entrance_normals():
+    for j in (7, 9, 11, 13):
+        yield Vector((cos(j*pi/8), sin(j*pi/8), 0))
+
+
 def build_wing():
+    from pavilion_site import WEST_APRON_DROP
+
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
     # KHS plan and inspection p. 228 agree on a wider middle bay.
     # Fit the approximate 53:60:53 proportions to the existing 5.40 m run.
     xs = [-11.96, -10.23, -8.29, -6.56]
     lower, upper, main = 1.28, 1.64, 2.42
-    # Leave the neighboring building at its own grade. The existing west apron
-    # extends into the fall at the low outer corner without extra faces.
-    platform(-13.39, -6.21, -1.73, 1.73, 0.19, skirt=.38)
-    for i, (x, level) in enumerate(zip(xs, (lower, upper, upper, upper))):
+    platform(-13.39, -6.21, -1.73, 1.73, 0.19, skirt=WEST_APRON_DROP)
+    for i, x in enumerate(xs):
         for y, number in ((-1.08, i+1), (1.08, 25-i)):
-            wing_support(x, y, level, number)
-            post("wing-posts-and-piers", "wood", x, y,
-                 [(level-0.48, 0.14, 0.14), (2.75, 0.131, 0.131), (3.55, 0.12, 0.12)], 8)
+            # In 3311, timber occupies about two fifths of the clear
+            # height under the upper fascia. Mirror the visible row.
+            bearing = .81 if i == 0 else .90
+            wing_support(x, y, bearing, number)
+            # Commons 3311. The upper 10 mm of the band meets the capital.
+            # Reuse this last ring so there is no coincident outer cylinder.
+            group = "wing-posts-and-piers"
+            sides = 8
+            post(group, "wood", x, y,
+                 [(bearing-.01, 0.14, 0.14),
+                  (3.38, 0.122, 0.122), (3.45, 0.124, 0.124)], sides)
+            finish_collar(group, sides)
             bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1, wing=True)
+    # Only the exposed arc of the near entrance collar is legible in 3311.
+    state = random.getstate()
+    for normal in entrance_normals():
+        center = Vector((xs[0], -1.08, 3.41)) + normal*.115
+        tangent = Vector((-normal.y, normal.x, 0))*.012
+        up = Vector((0, 0, .012))
+        mesh("entry-marks", "lime", [center+tangent, center+up, center-tangent, center-up],
+             [(0, 1, 2, 3)])
+    random.setstate(state)
     # The outer rail steps once. Its fascia runs past the inner treads.
     for start, end, level, next_level, count, intervals in (
         (-12.14, xs[1], lower, upper, 2, 3),
@@ -849,6 +911,8 @@ def build_wing():
 
 
 def export():
+    from pavilion_site import publish_pavilion
+
     bpy.ops.wm.read_factory_settings(use_empty=True)
     scene = bpy.context.scene
     scene.unit_settings.system = "METRIC"
@@ -890,6 +954,16 @@ def export():
         if face.normal.y > 0.99 and face.center.y < -3.98:
             face.flip()
     plaque.update()
+    marks = bpy.data.objects["front-collar-marks"].data
+    for face in marks.polygons:
+        if face.normal.y > 0:
+            face.flip()
+    marks.update()
+    entry = bpy.data.objects["entry-marks"].data
+    for face in entry.polygons:
+        if face.normal.dot(face.center - Vector((-11.96, -1.08, 3.41))) < 0:
+            face.flip()
+    entry.update()
     bpy.ops.object.join()
     obj = bpy.context.object
     obj.name = ASSET
@@ -898,14 +972,11 @@ def export():
         raw = Path(directory) / f"{ASSET}.glb"
         bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_yup=True,
                                  export_animations=False, export_attributes=False)
-        run([str(ROOT / "node_modules" / ".bin" / "gltfpack"), "-i", str(raw),
-             "-o", str(OUTPUT / raw.name), "-noq", "-kn", "-km", "-ke"], check=True)
-    run(["node", "scripts/watermark-assets.mjs", "--file", str(OUTPUT / raw.name)],
-        cwd=ROOT, check=True)
+        publish_pavilion(raw, "-noq", "-kn", "-km", "-ke")
 
 
 def review(before=False):
-    """Check main and wing rail shoes, ridge end, verge and main perimeter beams."""
+    """Before compares the previous undecorated entrance collar."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(OUTPUT / f"{ASSET}.glb"))
     scene = bpy.context.scene
@@ -1132,6 +1203,19 @@ def review(before=False):
                 limits.append(pt.x)
             assert abs(sum(limits)/2-x) < .001, (x, y, z, limits)
     print("24 wing centers checked at", axes, flush=True)
+    # Check the ledge outside the timber, then the square stone and
+    # octagonal shaft immediately either side of the joint.
+    for x in axes:
+        bearing = .81 if x == axes[0] else .90
+        for side in (-1, 1):
+            hit, pt, *_ = scene.ray_cast(graph, (x+.165, side*1.08, 1.30),
+                                         (0, 0, -1), distance=.55)
+            assert hit and abs(pt.z-bearing) < .001, (x, side, pt)
+            for dz, radius in ((-.015, .19), (.015, .14)):
+                hit, pt, *_ = scene.ray_cast(graph, (x+.32, side*1.08, bearing+dz),
+                                             (-1, 0, 0), distance=.35)
+                assert hit and abs(pt.x-x-radius) < .003, (x, side, pt)
+    print("24 wing bearing probes passed", flush=True)
     # Commons 3311: the entrance post is visible below the low handrail.
     # Sample through the former apron, then across the inset landing.
     for side in (-1, 1):
@@ -1196,15 +1280,88 @@ def review(before=False):
                         dx, dy = (reach, cross) if axis == 0 else (cross, reach)
                         origin = (sx*(5.65+dx), sy*(3.63+dy), start)
                         hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.095)
-                        assert (hit and abs(pt.z-expected) < .001) == (not before), (origin, pt)
+                        assert hit and abs(pt.z-expected) < .001, (origin, pt)
     print("72 corner arm probes passed", flush=True)
     for x in (-11.96, -10.23, -8.29, -6.56):
         for side in (-1, 1):
+            # Check the packed vertex colors immediately across the band edge.
+            for offset in (-.06, .06):
+                for z in (3.375, 3.385, 3.435):
+                    origin = (x+offset, side*1.4, z)
+                    hit, pt, _, index, obj, _ = scene.ray_cast(
+                        graph, origin, (0, -side, 0), distance=.3)
+                    assert hit, origin
+                    data = obj.data
+                    colors = data.color_attributes.active_color
+                    face = data.polygons[index]
+                    for loop in face.loop_indices:
+                        i = loop if colors.domain == "CORNER" else data.loops[loop].vertex_index
+                        red = colors.data[i].color[0]
+                        assert (red < .10) == (z > 3.38), (origin, red)
             for reach in (.22, .27, .32):
                 origin = (x, side*(1.08+reach), 3.55)
                 hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.13)
                 assert hit and abs(pt.z-(3.555+(reach-.18)*.11/.14)) < .001, (origin, pt)
-    print("24 single wing arm probes passed", flush=True)
+    print("48 collar and 24 single wing arm probes passed", flush=True)
+    # Probe the exposed cap shoulder outside the 43 mm handrail radius.
+    for start, end, level, count, posts in ((-11.78, transition, 1.28, 3, 3),
+                                            (transition, -6.01, 1.64, 6, 7)):
+        for i in range(posts):
+            x = start + (end-start)*i/count
+            for side in (-1, 1):
+                for offset in (-.055, .055):
+                    hit, pt, *_ = scene.ray_cast(graph, (x, side*1.22+offset, level+.61),
+                                                 (0, 0, -1), distance=.13)
+                    assert hit and abs(pt.z-level-.505) < .001, (x, pt)
+                hit, pt, *_ = scene.ray_cast(graph, (x+(.01 if i == 0 else -.01), side*1.22, level+.61),
+                                             (0, 0, -1), distance=.05)
+                assert hit and abs(pt.z-level-.583) < .001, (x, pt)
+                if i == 0 or i == count:
+                    sign = -1 if i == 0 else 1
+                    for offset in (.075, .085):
+                        hit, *_ = scene.ray_cast(graph, (x+sign*offset, side*1.22, level+.61),
+                                                 (0, 0, -1), distance=.04)
+                        assert hit == (offset < .08), (x, side, offset)
+    print("12 wing handrail end probes passed", flush=True)
+    print("40 wing cap shoulders and 20 handrail crowns passed", flush=True)
+    # Check timber below, the band itself and its upper edge on the packed GLB.
+    for x in (-5.65, -2.82, 0, 2.82, 5.65):
+        for offset in (-.085, .085):
+            for z in (4.395, 4.405, 4.455):
+                origin = (x+offset, -3.95, z)
+                hit, pt, _, index, obj, _ = scene.ray_cast(graph, origin, (0, 1, 0), distance=.21)
+                assert hit and -3.81 < pt.y < -3.75, (origin, pt)
+                data = obj.data
+                colors = data.color_attributes.active_color
+                for loop in data.polygons[index].loop_indices:
+                    i = loop if colors.domain == "CORNER" else data.loops[loop].vertex_index
+                    red = colors.data[i].color[0]
+                    assert (red < .10) == (z > 4.40), (origin, red)
+    print("30 main front collar probes passed", flush=True)
+    for x in (-5.65, -2.82, 0, 2.82, 5.65):
+        for j in (-1, 0, 1):
+            normal = Vector((sin(j*pi/5), -cos(j*pi/5), 0))
+            center = Vector((x, -3.63, 4.43))
+            hit, pt, n, *_ = scene.ray_cast(graph, center+normal*.29, -normal, distance=.14)
+            assert hit and n.dot(normal) > .99, (x, j, pt)
+            assert abs((pt-center).length - .169) < .0005, pt
+    print("15 front band relief probes passed", flush=True)
+    # Commons 3311, post 1. Look toward the four visible octagon facets.
+    for normal in entrance_normals():
+        center = Vector((-11.96, -1.08, 3.41))
+        for dz in (-.018, 0, .018):
+            origin = center + normal*.2 + Vector((0, 0, dz))
+            hit, pt, n, index, obj, _ = scene.ray_cast(graph, origin, -normal, distance=.11)
+            assert hit, origin
+            colors = obj.data.color_attributes.active_color
+            face = obj.data.polygons[index]
+            painted = not before and dz == 0
+            for loop in face.loop_indices:
+                i = loop if colors.domain == "CORNER" else obj.data.loops[loop].vertex_index
+                assert (colors.data[i].color[0] > .5) == painted, (origin, pt)
+            if painted:
+                assert n.dot(normal) > .999 and abs((pt-center).length-.115) < .0001
+    print("12 entrance collar probes passed", flush=True)
     if not before:
         # The west apron meets the falling terrain. Its exposed step still
         # rises from the old grade and the main plinth stays on its own datum.
@@ -1249,20 +1406,22 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (7.42, -6.65, 4.19), (5.89, -3.90, 4.83), 65),
+        ("before" if before else "after", (-12.96, -2.08, 3.06), (-11.96, -1.08, 3.46), 66),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-arm-tips-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-entry-marks-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
 
 
 if __name__ == "__main__":
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
     if "--before" in sys.argv:
         review(before=True)
     else:

@@ -12,6 +12,9 @@ from mathutils import Vector
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pavilion_site import (
+    GardenStair, YOSEONGAK_FRONT, YOSEONGAK_BACK, publish_pavilion, yoseongak_profiles,
+)
 from gen_hero_jecheon_cheongpung_hanbyeongnu import (
     PALETTE, box, bracket, mesh, parts, post, random, ring_faces, tube,
 )
@@ -20,6 +23,8 @@ ASSET = "namwon-gwanghallu"
 ROOT = Path(__file__).resolve().parents[2]
 FLOOR = 2.37
 FRONT = -5.45
+# A-06, about 13 pixels beyond the last stone axis at 16 pixels/m.
+EAST_RAIL = 17.35 + .80
 MAIN_X = (-7.65, -4.77, -1.53, 1.66, 4.77, 7.65)
 MAIN_Y = (FRONT, -2.22, 0, 2.22, 5.45)
 
@@ -175,16 +180,15 @@ def stone_pier(group, x, y):
         box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
         random.setstate(state)
     elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17, 16.06, 17.35):
-        # KHS 2015 pond view and April 2016 P4093698. Front widths are
-        # estimates. Keep the feet 10 mm inside the existing 5.79 m edge.
-        # A-06 and P4093698 show a lower shoe and one continuous taper
-        # beyond the opening. The center spacing remains 1.29 m.
+        # KHS 2015 pond view, A-06 and April 2016 P4093698. The lower
+        # corner shoe sits beyond the opening. Front widths are estimates.
         if x == 17.35:
-            shoe = ((.16, .395, .33), (.35, .36, .31))
-            shaft = ((.35, .34, .29), (FLOOR-.11, .27, .25))
+            shoe = ((.16, .395), (.35, .36))
+            shaft = ((.35, .34), (FLOOR-.11, .27))
         else:
-            shoe = ((.16, .51, .33), (.42, .46, .31))
-            shaft = ((.42, .37, .29), (FLOOR-.11, .26, .25))
+            shoe = ((.16, .51), (.42, .46))
+            shaft = ((.42, .37), (FLOOR-.11, .26))
+        shoe, shaft = yoseongak_profiles(y, shoe, shaft)
         for levels, variation, closed_top in ((shoe, .19, True), (shaft, .20, False)):
             points = [(x+sx*r, y+sy*d, z) for z, r, d in levels
                       for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
@@ -222,11 +226,11 @@ def stone_pier(group, x, y):
         parts[group][2][-4:] = [PALETTE["wood"] + (1,)] * 4
 
 
-def seated_post(group, x, y, levels, sides, *, covered=True):
+def seated_post(group, x, y, levels, sides, *, covered=True, lean=None):
     """Keep the shared post profile and omit only faces inside other solids."""
     _, faces, colors, shading = parts[group]
     start = len(faces)
-    post(group, "wood", x, y, levels, sides)
+    post(group, "wood", x, y, levels, sides, lean=lean)
     for values in (faces, colors, shading):
         del values[start]
         if covered:
@@ -249,8 +253,13 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     # that estimate around the corner as seen in P4093697.
     wing = group == "east-apron-and-rail" or (group == "pond-apron-and-rail" and center > MAIN_X[-1])
     scale = 0.56 / 0.42 if wing else 1.0
-    upper = [(center + u*pitch*scale, FLOOR + height) for u, height in profile]
-    lower = [(x, 2*(FLOOR + 0.185) - z) for x, z in reversed(upper[1:-1])]
+    # KHS 2015, wing panels above the sill. Center the cut in the
+    # exposed 165 mm strip and give it about 46 percent of that height.
+    mid = FLOOR + (.2025 if wing else .185)
+    rise = .038 if wing else .045
+    upper = [(center + u*pitch*scale, mid + (height-.185)*rise/.045)
+             for u, height in profile]
+    lower = [(x, 2*mid - z) for x, z in reversed(upper[1:-1])]
     opening = upper + lower
     left, right = center - pitch/2, center + pitch/2
     corners = [(left, FLOOR + 0.285), (right, FLOOR + 0.285),
@@ -345,7 +354,7 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
             member("trim", along, 0.19, 0.39, 0.11, 0.11)
     for i, along in enumerate(positions):
         x, y = (along, fixed) if along_x else (fixed, along)
-        if (not along_x and x == 17.72 and i == 0) or (
+        if (not along_x and x == EAST_RAIL and i == 0) or (
                 along_x and fixed == 0.24 and i == sections):
             # The perpendicular rail already supplies this corner upright.
             for _ in range(5):
@@ -475,8 +484,8 @@ def main_pavilion():
     # KHS A-06 and the 2015 pond view show four panels per main bay.
     # The west run includes the corner overhang. Share the east junction post.
     rail_state = random.getstate()
-    divisions = [(x, 4) for x in MAIN_X[1:]] + [(17.72, 15)]
-    pond_rail("pond-apron-and-rail", -8.02, 17.72, -5.75, True,
+    divisions = [(x, 4) for x in MAIN_X[1:]] + [(EAST_RAIL, 15)]
+    pond_rail("pond-apron-and-rail", -8.02, EAST_RAIL, -5.75, True,
               pierced=True, divisions=divisions)
     # Retain the original random sequence for stone and timber outside the rail.
     random.setstate(rail_state)
@@ -579,9 +588,11 @@ def east_wing():
     group = "east-yoseongak"
     xs = (7.65, 10.28, 13.17, 17.35)
     ys = (FRONT, -2.72, 0)
-    # Keep the front edge at -5.79 m, clear of the garden path.
-    box(group, "stone", (12.85, -2.73, 0.09), (10.60, 6.12, 0.18))
-    box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
+    box(group, "stone", (12.85, (YOSEONGAK_FRONT+YOSEONGAK_BACK)/2, 0.09),
+        (10.60, YOSEONGAK_BACK-YOSEONGAK_FRONT, 0.18))
+    deck_end = EAST_RAIL + .08
+    box(group, "deck", ((7.60+deck_end)/2, -2.71, FLOOR-0.06),
+        (deck_end-7.60, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])
     # P4093698 shows a fourth pond-side support line beyond the shared
@@ -601,8 +612,8 @@ def east_wing():
     for _ in range(2*15 + 3):  # Former separate wing rail.
         random.random()
     # KHS east elevation A-09 and right-side view, nine panels on the return.
-    pond_rail("east-apron-and-rail", -5.75, 0.24, 17.72, False, pierced=True)
-    pond_rail(group, 8.01, 17.72, 0.24, True)
+    pond_rail("east-apron-and-rail", -5.75, 0.24, EAST_RAIL, False, pierced=True)
+    pond_rail(group, 8.01, EAST_RAIL, 0.24, True)
     roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09,
          wing_step=(6.54, 11.32, 8.89))
 
@@ -623,11 +634,7 @@ def stair_cover(name, start, end, eave, crest):
 
 
 def north_stair():
-    # The inner corner of the lower landing spans sloping game terrain.
-    # Keep it clear of the higher ground with two equal five-rise flights.
-    low = .51
-    rise = (FLOOR - low) / 10
-    middle = low + 5 * rise
+    stair = GardenStair(FLOOR)
     group = "north-wolrang"
     for x in (-1.53, 1.66):
         # The main frame already carries the south pair.
@@ -648,27 +655,21 @@ def north_stair():
             box(group, "wood", (x, 6.68, z), (.16, 2.46, .115))
         for i in range(1, 13):
             box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12), buried_ends=True)
-        for y, base, count in ((9.135, middle-.10, 4), (11.59, low+.03, 9)):
+        for y, base, count in ((9.135, stair.middle-.10, 4), (11.59, stair.low+.03, 9)):
             for dz in (0, .44, .81):
                 box(group, "wood", (x, y, base+dz), (.12, 2.46, .09))
             for i in range(count):
                 box(group, "wood", (x, y+1.98*(i/(count-1)-.5), base+.405),
                     (.055, .055, .81), buried_ends=True)
 
-    # End the lowest landing at the existing garden collision line.
-    # Its corner posts stand 0.10 m farther out.
-    for start, end, z in ((5.78, 7.30, FLOOR), (8.70, 9.85, middle), (11.25, 12.72, low)):
+    for start, end, z in stair.landings:
         box(group, "deck", (.065, (start+end)/2, z-.085), (3.06, end-start, .17))
-    # Keep the stringers below both landings. The 60 mm overlap at each
-    # end is a bearing allowance beyond the five equal 280 mm treads.
-    going = .28
-    for start, z in ((7.30, FLOOR), (9.85, middle)):
+    for _, start, z in stair.landings[:-1]:
         for x in (-1.24, 1.37):
-            path = [(x, start+d, z-.15-d*rise/going) for d in (-.06, 5*going+.06)]
-            tube(group, "wood", path, .105, 4)
-        for i in range(5):
-            box(group, "deck", (.065, start+going*(i+.5), z-.105-i*rise),
-                (2.87, going, .21))
+            tube(group, "wood", stair.stringer(x, start, z), .105, 4)
+        for i in range(stair.steps):
+            box(group, "deck", (.065, start+stair.going*(i+.5), z-.105-i*stair.rise),
+                (2.87, stair.going, .21))
     stair_cover("stair-roof-1", 5.34, 8.65, 4.49, 6.03)
     stair_cover("stair-roof-2", 8.12, 11.03, 3.81, 5.34)
     roof("stair-roof-3", (.065, 12.25), 1.89, 2.85, 1.09, 1.61,
@@ -691,8 +692,18 @@ def export():
         # April 2016 pond oblique P4093698 shows a shelf under the taper.
         stone_shoe(group, x, y, [(0, .23, .23), (.14, .23, .23),
              (.14, .19, .19), (.54, .116, .116)])
-        seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
-        box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
+        # A-09 separates the pond wing pole from the main prop to its left.
+        # Only the pond pole shows a clear outward rake. Keep its shoe fixed.
+        rake = -.12 if side < 0 else 0
+        seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10,
+                    lean=[(0, 0), (0, rake)])
+        # P4093698 shows the painted member rising toward the hip tip.
+        # Pivot the seat about the existing hip end to follow the shaft.
+        head = [(x + .92*d - side*.39*w, y + side*.39*d + .92*w + rake*(1-d/1.02),
+                 4.78 + .215*d + h)
+                for h in (0, .22)
+                for d, w in ((-.43, -.115), (1.02, -.115), (1.02, .115), (-.43, .115))]
+        mesh(group, "jade", head, ring_faces(4, 2))
 
     material = bpy.data.materials.new("Painted timber, stone and tile")
     material.use_nodes = True
@@ -759,10 +770,7 @@ def export():
         board.data.name = ASSET
         bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_yup=True,
                                   use_selection=True, export_animations=False)
-        run([pack, "-i", str(raw), "-o", str(ROOT / "public/models/heroes" / raw.name),
-             "-vp", "15", "-kn", "-km"], check=True)
-    run(["node", "scripts/watermark-assets.mjs", "--file",
-         str(ROOT / "public/models/heroes" / raw.name)], cwd=ROOT, check=True)
+        publish_pavilion(raw, "-vp", "15", "-kn", "-km")
 
 
 if __name__ == "__main__":

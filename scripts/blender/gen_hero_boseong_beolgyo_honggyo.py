@@ -113,11 +113,12 @@ def ring_point(center, radius, rise, t, d):
     return x, z
 
 
-# February 2006 underside, seventh through tenth courses below the pendant.
+# February 2006 underside, seventh through eleventh courses below the pendant.
 # Transverse joint centers estimated from the visible barrel edges.
 # Looking along +X, image right is Blender -Y. The eighth course
 # has a short insert between the two closely spaced pale joints.
-LOWER_JOINTS = {6: (-.69, .51), 5: (-.35, .01, .96), 4: (-1.12, .29), 3: (-.75, .62)}
+LOWER_JOINTS = {6: (-.69, .51), 5: (-.35, .01, .96), 4: (-1.12, .29), 3: (-.75, .62),
+                2: (.03,)}
 
 
 def bay(center, radius, rise, left, right):
@@ -125,16 +126,18 @@ def bay(center, radius, rise, left, right):
         return ring_point(center, radius, rise, t, d)
 
     angles = [math.pi*i/54 for i in range(55)]
-    # The three pale courses in the 2006 view have filled joints. Bring
+    # The pale courses in the 2006 view have filled joints. Bring
     # the backing near the soffit, tapering back at the neighboring beds.
     def pale(k):
-        return 8 < min(k, 54-k) < 14
+        row_step = min(k, 54-k)
+        return 4 <= row_step <= 6 or 8 < row_step < 14
 
     start = len(colors)
     prism([arc(t, .004 if pale(k) else .02) for k, t in enumerate(angles)] + [arc(t,.41) for t in reversed(angles)],
           -1.97,1.97,JOINT)
     for k in range(54):
-        if pale(k) or pale(k+1):
+        # Keep the shallow transitions dark outside the eleventh course.
+        if min(k, 53-k) in (4, 5) or 8 <= min(k, 53-k) <= 13:
             colors[start + 2 + k] = (.62, .55, .46, 1.)
     for i in range(27):
         ts = [angles[2*i]+.002, angles[2*i+1], angles[2*i+2]-.002]
@@ -173,9 +176,9 @@ def bay(center, radius, rise, left, right):
         shade = min(1, .32 + .40 * height)
         tint = tuple(c * shade for c in OCHRE)
         for start, end in zip(seams, seams[1:]):
-            # Pale fill continues through course nine, then breaks to
-            # narrow dark seams on ten in the February 2006 underside.
-            gap = {4: .020, 5: .016, 6: .016}.get(row, .006)
+            # Pale fill continues through course nine, breaks on ten,
+            # then returns in a single joint on eleven (February 2006).
+            gap = {2: .020, 3: .010, 4: .020, 5: .016, 6: .016}.get(row, .006)
             prism(wedge, start + (.006 if start == -2 else gap),
                   end - (.006 if end == 2 else gap), tint, .26)
         # Preserve the seeded colors of all unaffected stones.
@@ -317,7 +320,7 @@ FRONT_SUPPORTS[14:] = [10.28, 12.92]
 FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
-def streaks(face, *, crown=False):
+def streaks(face, *, crown=False, support=False):
     # October 2012 views 03 and 04. Two streaks between the outer supports,
     # with a softer dark patch over the second support. Interpolate on the
     # existing curb plane so neither the joints nor the deck grade move.
@@ -333,6 +336,9 @@ def streaks(face, *, crown=False):
                      (.95, -.012), (.985, -.008), (1, 0))
     if crown:
         bands = ((.26, .02), (.41, .02), (.55, .03), (.69, .02), (1, 0))
+    if support:
+        # Photo 03, the streak crosses the right half of the short corbel.
+        bands = ((.46, 0), (.60, .01), (.69, .025), (.81, .02), (1, 0))
     for t, drift in bands:
         bottom = along(left, right, t) if t < 1 else right
         top = along(top_left, top_right, t+drift) if t < 1 else top_right
@@ -398,7 +404,10 @@ def roadway():
                 prism([(-.15, 3.58), (.15, 3.58), (.19, 4.12), (-.19, 4.12)],
                       -2.22, -1.88, (.405, .326, .258), .20)
                 continue
-            profile = slab(x-.165, x+.165, bottom, -.26)
+            # October 2012 photos 03 and 04 show a top ledge on the
+            # first block to the right of the narrow key. Estimate 60 mm.
+            ledge = side == -1 and index == 4
+            profile = slab(x-.165, x+.165, bottom, -.29 if ledge else -.26)
             if side == -1 and index == 3:
                 # Photos 03 and 04 show a short lip below the arch ring.
                 profile[:2] = [(x-.165, 3.20), (x+.165, 3.20)]
@@ -408,10 +417,21 @@ def roadway():
                 profile[:2] = [(x-.165, 3.36), (x+.165, 3.36)]
                 tint = (.38, .29, .215)
             front = len(faces)
-            prism(profile, *sorted((side*1.88,side*2.22)), tint, .20)
+            edge = 2.31 if ledge else 2.22
+            prism(profile, *sorted((side*1.88, side*edge)), tint, .20)
             if side == -1 and (2 <= index <= 7 or 9 <= index <= 12):
-                # These top faces are enclosed by the curb and deck bed.
-                del faces[front + 4], colors[front + 4]
+                # Keep the ledge top and omit its buried back instead.
+                hidden = front + (1 if ledge else 4)
+                del faces[hidden], colors[hidden]
+                if index == 5:
+                    # The adjacent pier also encloses the entire back face.
+                    del faces[front + 1], colors[front + 1]
+            if side == 1 and index in (1, 2, 4, 5, 6, 7):
+                # Inner ends at Y 1.88 lie inside the continuous spandrel.
+                # Keep the tops intact where the curb joints open above.
+                del faces[front], colors[front]
+            if side == -1 and index == 2:
+                streaks(front, support=True)
             if side == -1 and index == 3:
                 streaks(front, crown=True)
         if side == -1:
@@ -427,6 +447,10 @@ def weathered_stone(point, color):
         dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
         dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
         dark += (.31 if upper else .61) * math.exp(-((t - .969) / .056)**2)
+        return (*(c*(1-dark) for c in color[:3]), 1.0)
+    if abs(y + 2.22) < .001 and abs(x - FRONT_SUPPORTS[2]) < .166:
+        t = (x - FRONT_SUPPORTS[2]) / .33 + .5
+        dark = .58 * math.exp(-((t - (.71 if z > deck(x)-.40 else .69)) / .105)**2)
         return (*(c*(1-dark) for c in color[:3]), 1.0)
     if abs(y + 2.22) < .001 and abs(x + 8.15) < .166:
         # Vertical discoloration on the exposed crown face, views 03 and 04.
@@ -501,16 +525,34 @@ def review(baseline=False):
     scene = bpy.context.scene
     mesh, = [obj for obj in scene.objects if obj.type == "MESH"]
     points = [mesh.matrix_world @ v.co for v in mesh.data.vertices]
-    for axis, size in enumerate((27.6,4.5,4.435)):
+    ledge_before = "--ledge-before" in sys.argv
+    course_before = "--eleventh-before" in sys.argv
+    historical = baseline or any(a.endswith("-before") for a in sys.argv)
+    projection = 0 if historical and not course_before else .06
+    for axis, size in enumerate((27.6, 4.5 + projection, 4.435)):
         values = [p[axis] for p in points]
         assert abs(max(values)-min(values)-size) < .002
-        assert abs(min(values) + (size/2 if axis != 2 else 0)) < .002
+        assert abs(min(values) - (-13.8, -2.25 - projection, 0)[axis]) < .002
     depsgraph = bpy.context.evaluated_depsgraph_get()
 
     def ray(origin, direction):
         hit, loc, *_ = scene.ray_cast(depsgraph,origin,direction)
         return loc if hit else None
 
+    # Probe the joint flanks and the exposed shelf from above. The curb
+    # remains 4.50 m across even though this one block projects beyond it.
+    if ledge_before or projection:
+        for dx in (-.14, -.04, .04, .14):
+            x = -6.60 + dx
+            curb = ray((x, -3, deck(x)-.12), (0, 1, 0))
+            block = ray((x, -3, deck(x)-.45), (0, 1, 0))
+            assert abs(curb.y - block.y - (-.03 if ledge_before else .06)) < .002
+            for offset in (.01, .05, .07):
+                hit = ray((x, -2.25-offset, 5), (0, 0, -1))
+                assert (hit is not None) == (not ledge_before and offset < .06)
+                if hit:
+                    assert abs(hit.z - deck(x) + .29) < .002
+        print("Checked curb offsets and 12 ledge probes")
     for x,r,h,left,right in BAYS:
         for side in (-1,1):
             assert ray((x+side*(r-.04),-4,.22),(0,1,0)) is None
@@ -518,6 +560,7 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    tenth_before = "--tenth-before" in sys.argv
     ninth_before = "--ninth-before" in sys.argv
     pale_before = "--pale-before" in sys.argv
     insert_before = "--insert-before" in sys.argv
@@ -543,21 +586,33 @@ def review(baseline=False):
                 expected = cuts
                 if row == 6 and old_fill:
                     expected = (-.66, .58)
-                if (beds_before and row != 6) or (insert_before and row == 5):
+                if ((row == 2 and historical) or (beds_before and row != 6)
+                        or (insert_before and row == 5)):
                     i = row if sign > 0 else 26-row
                     shift = .18 * math.sin(i * 2.4)
                     expected = (-1+shift, -.8*shift, 1+.6*shift)
                 assert len(found) == len(expected) and all(
                     abs(a-b) < .003 for a, b in zip(found, expected)), (row, found)
                 filled = not old_fill and (row >= 5 or (row == 4 and not ninth_before))
-                width = (.040 if row == 4 else .032) if filled else .012
+                filled |= row == 2 and not historical
+                width = (.040 if row in (2, 4) else .032) if filled else .012
+                if row == 3 and not (tenth_before or ninth_before or old_fill):
+                    width = .020
                 recess = .004 if filled else .02
                 for run, y in zip(runs, expected):
                     assert abs(.004*len(run) - width) < .005
+                    if row == 3 or (row == 2 and not historical):
+                        # Bracket each edge to 1 mm independently of the coarse scan.
+                        for side in (-1, 1):
+                            for delta in (-.001, .001):
+                                station = y + side * (width / 2 + delta)
+                                edge = ray((center, station, z), (sign, 0, 0))
+                                inset = sign * (edge.x - center) - radius * math.cos(angle)
+                                assert (inset > recess / 2) == (delta < 0), (center, sign, station)
                     hit = ray((center, y, z), (sign, 0, 0))
                     depth = sign * (hit.x - center) - radius * math.cos(angle)
                     assert abs(depth * math.cos(angle) - recess) < .0015
-    print("Verified 24 lower barrel sections at 4 mm pitch")
+    print("Verified 30 lower barrel sections at 4 mm pitch")
     end_before = "--end-before" in sys.argv
     old_end = end_before or baseline or "--infill-before" in sys.argv
     pier_before = "--pier-before" in sys.argv
@@ -780,13 +835,13 @@ def review(baseline=False):
                     i = row if sign > 0 else 26 - row
                     shift = .18 * math.sin(i * 2.4)
                     for j, y in enumerate((-1 + shift, -.8 * shift, 1 + .6 * shift)):
-                        joint_here = row == 2 or (row == 1 and j == 1)
+                        joint_here = (row == 2 and historical) or (row == 1 and j == 1)
                         for dy in (-.03, 0, .03):
                             hit = ray((center, y + dy, z), (sign, 0, 0))
                             recess = sign * (hit.x - center) - radius * math.cos(angle)
                             expected = .02 if joint_here and dy == 0 else 0
                             assert abs(recess - expected) < .003, (center, sign, row, y, recess)
-        print("Verified long beds, split second courses and staggered thirds at six feet")
+        print("Verified foot beds and legacy joint positions at six feet")
         for center, radius, rise, *_ in BAYS:
             for sign in (-1, 1):
                 x = center + sign * (radius + .425) * math.sin(math.pi / 27)
@@ -814,7 +869,8 @@ def review(baseline=False):
                 assert depth(0, .10) < 2.18
                 for dx in (-.04, .04):
                     assert abs(depth(dx, .10) - 2.25) < .002
-                    assert abs(depth(dx, .39) - 2.22) < .002
+                    ledge = side == -1 and x == -6.60 and projection > 0
+                    assert abs(depth(dx, .39) - (2.31 if ledge else 2.22)) < .002
         for i, (a, b) in enumerate(zip(BAYS, BAYS[1:]), 1):
             mid = (a[0] + a[1] + b[0] - b[1]) / 2
             for side in (-1, 1):
@@ -914,7 +970,31 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if ninth_before or "--ninth" in sys.argv:
+        if "--corbel-tone" in sys.argv:
+            if name == "infill":
+                name = "corbel-tone" + ("-before" if "--original" in sys.argv else "")
+                location, target, scale = (-12.1, -8, 4.05), (-9.78, -2.15, 3.68), 1.96
+            elif name != "elevation" or "--original" in sys.argv:
+                continue
+        elif course_before or "--eleventh" in sys.argv:
+            if name == "beds":
+                name = "eleventh-before" if course_before else "eleventh"
+                location, target, scale = (-1, 0, .68), (3.47, 0, 1.02), 4.6
+            elif name != "elevation" or course_before:
+                continue
+        elif ledge_before or "--ledge" in sys.argv:
+            if name == "corbels":
+                name = "ledge-before" if ledge_before else "ledge"
+                location, target, scale = (-10.1, -5.6, 5.2), (-6.60, -2.15, 3.76), 2.24
+            elif name != "elevation" or ledge_before:
+                continue
+        elif tenth_before or "--tenth" in sys.argv:
+            if name == "beds":
+                name = "tenth-before" if tenth_before else "tenth"
+                location, target, scale = (-1, 0, .54), (3.39, 0, 1.51), 2.45
+            elif name != "elevation" or tenth_before:
+                continue
+        elif ninth_before or "--ninth" in sys.argv:
             if name == "beds":
                 name = "ninth-before" if ninth_before else "ninth"
             elif name != "elevation" or ninth_before:

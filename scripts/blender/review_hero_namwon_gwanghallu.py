@@ -1,6 +1,6 @@
-"""Check the packed pavilion, pond supports, garden stair and east handrail cap.
+"""Check the packed pavilion, pond supports, garden stair and east wing openings and beams.
 
-Use -- --check for geometry only, or -- baseline.glb for the earlier handrail.
+Use -- --check for geometry only, or -- baseline.glb for the earlier vertical pond pole.
 """
 import sys
 from pathlib import Path
@@ -15,7 +15,7 @@ baseline = bool(args and args[0] != "--check")
 asset = (Path(args[0]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-east-cap-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-wing-rake-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -101,7 +101,21 @@ for x in (10.28, 13.17, 16.06, 17.35):
     arm = cast((x, -6.1, 4.78), (0, 1, 0), .405)
     assert arm is not None
 
-pitch = (17.72 - 7.65)/15
+rail = 18.15
+# Measure both axes in the packed mesh, independent of panel spacing.
+pier_edges = [cast((17.35+side*.55, -5.45, 1.5), (-side, 0, 0), .55).x
+              for side in (-1, 1)]
+post_edges = [cast((rail+side*.16, -5.75, 2.78), (-side, 0, 0), .16).x
+              for side in (-1, 1)]
+offset = (sum(post_edges)-sum(pier_edges))/2
+print("Corner offset", offset)
+assert abs(offset - .80) < .003
+for y in (-5.6, -3, -.1):
+    edge = cast((18.6, y, 2.31), (-1, 0, 0), 1)
+    print("Deck edge", y, edge)
+    assert edge and abs(edge.x-rail-.08) < .003
+
+pitch = (rail - 7.65)/15
 shoulders = bands = 0
 for i in range(15):
     x = 7.65 + pitch*i
@@ -129,43 +143,51 @@ pitch = 5.99 / 9
 shoulders = bands = 0
 for i in range(9):
     y = -5.75 + pitch*i
-    assert cast((17.758, y+pitch/2, 2.555), (-1, 0, 0), .076) is None
+    assert cast((rail+.038, y+pitch/2, 2.555), (-1, 0, 0), .076) is None
     if i == 0:
         continue
     for side in (-1, 1):
-        shoulders += cast((17.97, y+side*.061, 2.985), (-1, 0, 0), .23) is not None
-    bands += cast((17.97, y, 3.05), (-1, 0, 0), .179) is not None
+        shoulders += cast((rail+.25, y+side*.061, 2.985), (-1, 0, 0), .23) is not None
+    bands += cast((rail+.25, y, 3.05), (-1, 0, 0), .179) is not None
 print("East shoulder and band hits:", shoulders, bands)
 assert (shoulders, bands) == (16, 8)
 
 # Isolate the wing apron from the columns behind it. A clear center
 # alone cannot distinguish the narrow old cut from the wider opening.
-for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07)):
+for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, rail-7.65)):
     pitch = span / count
     for i in range(count):
+        axis = 2.5725
         for fraction, blocked in ((-.30, True), (-.26, False), (.26, False), (.30, True)):
             s = start + (i + .5 + fraction) * pitch
-            point = (cast((17.77, s, 2.555), (-1, 0, 0), .10) if east else
-                     cast((s, -5.80, 2.555), (0, 1, 0), .10))
+            point = (cast((rail+.05, s, axis), (-1, 0, 0), .10) if east else
+                     cast((s, -5.80, axis), (0, 1, 0), .10))
             assert (point is not None) == blocked, (east, i, fraction)
 
-# At the old junction the transverse cap supplied the outer 70 mm.
-for x in (17.67, 17.72, 17.77):
+        # The sill hides the lowest 35 mm of the board. Sample the face
+        # from outside, stopping short of any posts behind the aperture.
+        def blocked_at(mm):
+            s = start + (i + .5) * pitch
+            z = 2.37 + mm / 1000
+            return (cast((rail+.12, s, z), (-1, 0, 0), .16) if east else
+                    cast((s, -5.87, z), (0, 1, 0), .16)) is not None
+
+        clear = [mm for mm in range(121, 283) if not blocked_at(mm)]
+        assert clear == list(range(min(clear), max(clear)+1))
+        print("Opening", east, i, min(clear), max(clear), len(clear))
+        assert abs((min(clear)+max(clear))/2 - (axis-2.37)*1000) < 2
+        assert abs(len(clear) - 76) <= 3
+
+# Retain the extended east cap and the continuous corner.
+for x in (rail-.05, rail, rail+.05):
     for z in (3.02, 3.05, 3.08):
         tip = cast((x, -6.12, z), (0, 1, 0), .45)
-        expected = -5.82 if x < 17.72 else -5.75
-        if baseline:
-            # The tapered corner post can precede the flush cap end.
-            assert tip and -5.822 < tip.y <= expected + .002, tip
-        else:
-            assert tip and abs(tip.y + 5.97) < .003, tip
-    assert (cast((x, -5.90, 3.12), (0, 0, -1), .2) is None) == baseline
+        assert tip and abs(tip.y + 5.97) < .003, tip
+    assert cast((x, -5.90, 3.12), (0, 0, -1), .2)
     assert not cast((x, -5.90, 2.99), (0, 0, -1), .7)
-# Just pondward of the post axis the old cap stopped at x=17.72.
 for i in range(41):
-    x = 17.59+i*.004
-    top = cast((x, -5.78, 3.15), (0, 0, -1), .075)
-    assert (top is None) == (baseline and x > 17.72), (x, top)
+    x = rail-.13+i*.004
+    assert cast((x, -5.78, 3.15), (0, 0, -1), .075)
 
 print("Nine east cap ends and 41 corner samples passed", flush=True)
 
@@ -220,6 +242,45 @@ for side, y0, reach in ((1, -7.34, .65), (-1, -7.52, .49)):
     print("Side, tile samples and minimum clearance", side, len(clearance), min(clearance), flush=True)
     assert .001 < min(clearance) < .01
 
+# A-06 and P4093698, compare the pole head to the wing corner.
+for side in (-1, 1):
+    y = -2.72 + side*3.99
+    rake = -.12 if side < 0 and not baseline else 0
+    # Sample the exposed shaft independently of the shoe, rail and roof.
+    centers = []
+    for z in (.65, 1.5, 2.8, 3.9, 4.73):
+        edges = [cast((18.4, y+sign*.32, z), (0, -sign, 0), .55).y
+                 for sign in (-1, 1)]
+        center = sum(edges)/2
+        centers.append(center)
+        assert abs(center-y-rake*(z-.52)/4.37) < .003, (z, edges)
+        assert .15 < edges[1]-edges[0] < .18
+    print("Pole centers", side, centers, flush=True)
+    # From inside the open-ended shaft the first overhead face must be
+    # the sloped seat. Check both sides near the shaft perimeter as well.
+    for dx, dy in ((0, 0), (.07, 0), (-.07, 0), (0, .07), (0, -.07)):
+        seat = cast((18.4+dx, centers[-1]+dy, 4.73), (0, 0, 1), .10)
+        assert seat and 4.755 < seat.z < 4.805, (side, dx, dy, seat)
+    for d in (.30, .55, .75, .90, 1.00):
+        for w in (-.09, 0, .09):
+            xy = (18.4 + .92*d - side*.39*w, y + side*.39*d + .92*w + rake*(1-d/1.02))
+            hit = cast((*xy, 4.5), (0, 0, 1), .8)
+            on_beam = hit is not None and abs(hit.z - (4.78 + .215*d)) < .003
+            assert on_beam, (side, d, w, hit)
+    # The head must stay inside both eaves and below the tile surface.
+    gaps = []
+    for i in range(146):
+        d = -.43 + .01*i
+        for j in range(11):
+            w = -.115 + .023*j
+            x = 18.4 + .92*d - side*.39*w
+            v = y + side*.39*d + .92*w + rake*(1-d/1.02)
+            assert x < 19.61 and abs(v+2.72) < 4.50
+            tile = cast((x, v, 7), (0, 0, -1), 3)
+            gaps.append(tile.z - (5 + .215*d))
+    print("Minimum clearance to tiles", side, min(gaps), flush=True)
+    assert min(gaps) > .005
+
 if "--check" in sys.argv:
     print("Geometry checks passed", flush=True)
     sys.exit(0)
@@ -240,7 +301,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (19.36, -6.64, 3.40), (17.72, -5.48, 2.87), 48, (1000, 560)),
+    ("east", (27, -6.45, 2.6), (18.4, -6.45, 2.6), 37, (650, 900)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)
