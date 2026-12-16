@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-astro-planetarium.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.35589,
     36.38157
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean citizen astronomical observatories featuring a tilted silver-white geodesic planetarium dome encircled by a warm starlight LED ring, glass-and-limestone exhibition atrium topped by a rooftop sliding-roof observation bay and white telescope turret, broad timber-and-granite stargazing terrace with a bronze armillary sphere sculpture, benches, and grounded pines (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean citizen astronomical observatories featuring a tilted silver-white geodesic planetarium dome encircled by a warm starlight LED ring, glass-and-limestone exhibition atrium topped by a rooftop sliding-roof observation bay and white telescope turret, broad timber-and-granite stargazing terrace with a bronze armillary sphere sculpture, benches, and grounded pines (est, approxFacade, approxDims)."
 }

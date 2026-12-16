@@ -212,119 +212,165 @@ def finalize_and_export(filename, bm, cmap, roughness=0.48, metallic=0.25, *, il
 # ── 1. Korean 24h Convenience Store / Corner Cafe Streetfront (한국 편의점,카페 1층 전면) ──
 # 5.40m wide (X: -2.70..+2.70) x 3.42m tall (Z: -0.40..+3.42), max overhang 1.22m (Blender -Y = Three.js +Z).
 def build_seoul_convenience_front():
+    """Illustrative first floor, with one opaque primitive for slot 18.
+
+    Rebuild only this model with Blender 4.3 and Noto Sans CJK Bold installed.
+    blender -b -t 1 --python-exit-code 1 --python-expr "import runpy; runpy.run_path('scripts/blender/gen_seoul_urban_details.py')['build_seoul_convenience_front']()"
+
+    Seoul street references on Wikimedia Commons, viewed for proportions only:
+    CU_Namdaemun-ro-5ga_branch_20181122_072838.jpg (window counter and stools),
+    CU_Gaehwasan-yeok_branch_20180914_171744.jpg (canvas awning, poster rails),
+    GS25_S-Sangbong-yeok_branch_20181122_160016.jpg (merchandising and lighting).
+    Repeated city placements are estimates. The sign only identifies the use.
+    """
     clear_scene()
     bm, cmap = bmesh.new(), {}
+    # Local axes here are the runtime's X, height, distance out from the wall.
+    # Colour values are sRGB. Narrow gaps, folds and recesses keep their own
+    # vertex colours, so there are no alpha, texture or glass sorting passes.
+    graphite, metal, ink = 0x252C32, 0xAFB7C0, 0x1B3541
+    glow, teal, tube = 0xF5EBCB, 0x22DAC3, 0xEDF4FE
+    timber, shadow = 0xBC8051, 0x32271F
 
-    FRAME_DK   = (0.14, 0.16, 0.19)  # Sleek charcoal-anthracite anodized aluminum storefront frame
-    GRANITE_DK = (0.24, 0.25, 0.27)  # Honed dark-granite foundation plinth (-0.40m skirt)
-    SILV_BRUSH = (0.72, 0.75, 0.78)  # Brushed stainless door push-bar, threshold & shelf trim
-    GLASS_TINT = (0.16, 0.34, 0.48)  # Reflective blue-teal sliding glass door & upper glass transom (c.b>c.r!)
-    FASCIA_WH  = (0.95, 0.90, 0.70)  # Illuminated warm-white top fascia signboard (triggers wG at night ONLY!)
-    CONV_TEAL  = (0.12, 0.88, 0.76)  # Sleek Korean convenience emerald-teal stripe (triggers uL at night ONLY!)
-    INTER_GLOW = (0.96, 0.92, 0.80)  # Recessed bright interior wall & drink-cooler glow (triggers uI at night ONLY!)
-    SHELF_MET  = (0.34, 0.36, 0.40)  # Interior metallic shelf trays & mullion shadows
-    SNACK_ORG  = (0.80, 0.46, 0.20)  # Warm packaged snack blocks (ramen/chips)
-    SNACK_MINT = (0.34, 0.68, 0.56)  # Chilled tea/beverage cans & bottles
-    SNACK_BLUE = (0.30, 0.52, 0.76)  # Sports/water bottle packs
-    SNACK_RED  = (0.72, 0.28, 0.30)  # Cup-noodle / cola packs (lin r-b < 0.40 -> 0 beacon!)
-    WOOD_CAFE  = (0.60, 0.40, 0.22)  # Warm oiled-oak outdoor bistro table & cafe chair seats/backs
-    WOOD_DK    = (0.36, 0.23, 0.13)  # Bistro edge trim & easel frame
+    def rgb(color):
+        return tuple(((color >> n) & 255)/255 for n in (16, 8, 0))
 
-    # 1) Ground Plinth Skirt (-0.40 .. +0.12m) & Stainless Entrance Threshold
-    add_part(bm, cmap, make_box(5.40, 0.48, 0.52, (0.0, -0.06, -0.14), omit="br"), GRANITE_DK)
-    add_part(bm, cmap, make_box(1.36, 0.38, 0.05, (0.84, -0.26, 0.025), omit="br"), SILV_BRUSH)
+    def face(points, tint):
+        verts = []
+        for j, (x, y, z) in enumerate(points):
+            v = bm.verts.new((x, -z, y))
+            color = tint[j] if isinstance(tint, tuple) else tint
+            cmap[v] = rgb(color)
+            verts.append(v)
+        bm.faces.new(verts)
 
-    # 2) Storefront Structural Backing & Dark Aluminum Pilasters (X = -2.70 .. +2.70m, Z = 0.12 .. 2.68m)
-    add_part(bm, cmap, make_box(5.36, 0.16, 2.56, (0.0, 0.08, 1.40), omit="br"), FRAME_DK)
-    for px in (-2.58, 0.10, 1.56, 2.58):
-        w = 0.24 if abs(px) > 2.0 else 0.10
-        add_part(bm, cmap, make_box(w, 0.34, 2.58, (px, -0.11, 1.40), omit="br"), FRAME_DK)
-    # Continuous bottom kickplate sill under display windows (left display & right cafe nook)
-    add_part(bm, cmap, make_box(2.58, 0.32, 0.34, (-1.24, -0.11, 0.28), omit="br"), FRAME_DK)
-    add_part(bm, cmap, make_box(0.98, 0.32, 0.34, (2.07, -0.11, 0.28), omit="br"), FRAME_DK)
+    def panel(x, y, z, w, h, color, top=None):
+        face([(x-w/2, y, z), (x+w/2, y, z), (x+w/2, y+h, z), (x-w/2, y+h, z)],
+             color if top is None else (color, color, top, top))
 
-    # 3) Main Left Display Window (X = -2.46 .. +0.05m, Z = 0.45 .. 2.60m):
-    # Recessed glowing interior backplane (uI) + 3-tier Korean snack/drink shelves + glossy upper glass reflection strip
-    add_part(bm, cmap, make_quad_xz(-2.45, 0.04, 0.48, 2.54, -0.04, -1.0), INTER_GLOW)
-    # 3 Horizontal metallic shelf decks + crisp colorful snack/drink packs + glowing under-shelf LED strips
-    shelf_zs = (0.78, 1.30, 1.82)
-    row_cols = (
-        (SNACK_BLUE, SNACK_MINT, SNACK_RED, SNACK_ORG),
-        (SNACK_MINT, SNACK_ORG, SNACK_BLUE, SNACK_RED),
-        (SNACK_ORG, SNACK_RED, SNACK_MINT, SNACK_BLUE),
-    )
-    for si, sz in enumerate(shelf_zs):
-        add_part(bm, cmap, make_box(2.44, 0.14, 0.040, (-1.20, -0.11, sz), omit="br"), SHELF_MET)
-        add_part(bm, cmap, make_quad_xz(-2.42, 0.02, sz - 0.04, sz - 0.015, -0.185, -1.0), INTER_GLOW)
-        for bi, col in enumerate(row_cols[si]):
-            bx = -2.14 + bi * 0.62
-            bh = 0.20 if (bi + si) % 2 == 0 else 0.25
-            add_part(bm, cmap, make_box(0.42, 0.09, bh, (bx, -0.10, sz + 0.02 + bh * 0.5), omit="br"), col)
-    # Upper glossy blue-teal glass transom band & thin vertical frameless mullion (gives crisp glass specular!)
-    add_part(bm, cmap, make_quad_xz(-2.45, 0.04, 2.28, 2.58, -0.22, -1.0), GLASS_TINT)
-    add_part(bm, cmap, make_box(2.52, 0.06, 0.055, (-1.20, -0.24, 2.26), omit="r"), FRAME_DK)
-    add_part(bm, cmap, make_box(0.045, 0.06, 2.12, (-1.20, -0.24, 1.52), omit="r"), SILV_BRUSH)
+    def solid(x, y, z, w, h, d, color, omit='r'):
+        add_part(bm, cmap, make_box(w, d, h, (x, -z, y+h/2), omit=omit),
+                 rgb(color), smooth=w < .4 or h < .12 or color == ink)
 
-    # 4) Sliding Automatic Glass Entrance Door (X = +0.15 .. +1.51m, Z = 0.05 .. 2.60m)
-    # Warm glowing interior glass view in front of door backing + glossy blue-teal top/bottom glass bands + silver push bar!
-    add_part(bm, cmap, make_quad_xz(0.18, 1.48, 0.14, 2.28, -0.17, -1.0), GLASS_TINT)
-    add_part(bm, cmap, make_quad_xz(0.24, 0.78, 0.42, 2.08, -0.195, -1.0), INTER_GLOW)
-    add_part(bm, cmap, make_quad_xz(0.88, 1.42, 0.42, 2.08, -0.195, -1.0), INTER_GLOW)
-    # Door perimeter sash, center meeting stile, silver push-bar & overhead auto-door sensor box
-    add_part(bm, cmap, make_box(1.36, 0.06, 0.12, (0.83, -0.21, 0.11), omit="br"), SILV_BRUSH)
-    add_part(bm, cmap, make_box(0.055, 0.06, 2.18, (0.83, -0.21, 1.21), omit="r"), FRAME_DK)
-    add_part(bm, cmap, make_box(1.18, 0.065, 0.06, (0.83, -0.26, 1.04), omit="r"), SILV_BRUSH)
-    add_part(bm, cmap, make_box(1.42, 0.18, 0.24, (0.83, -0.22, 2.44), omit="r"), FRAME_DK)
-    add_part(bm, cmap, make_box(0.28, 0.08, 0.06, (0.83, -0.32, 2.40), omit="r"), SILV_BRUSH)
+    # A continuous buried base, recessed window seats and a central sliding door.
+    solid(0, -.4, .15, 5.4, .5, .56, graphite, 'br')
+    solid(0, .05, .47, 1.54, .066, .38, metal, 'br')
+    panel(0, .1, .05, 5.37, 2.55, 0x36424A, 0x85949B)
+    for side in (-1, 1):
+        for x, w in ((2.6, .2), (.805, .085)):
+            solid(x*side, .1, .17, w, 2.56, .51, graphite, 'tbr')
+        solid(1.68*side, .1, .19, 1.68, .26, .47, 0x3C4952, 'br')
+        panel(1.68*side, .36, .083, 1.66, 2.18, glow)
+        panel(1.68*side, 2.15, .34, 1.66, .23, 0x536A7B, 0x9DB2B9)
+        panel(1.68*side, 2.39, .31, 1.66, .053, tube)
+        panel(1.68*side, 2.45, .34, 1.66, .16, 0x2D414B, 0x50687C)
+        panel(.38*side, .12, .15, .74, 2.18, 0x97A4A8, 0x38596C)
+        # View down a foreshortened aisle. The bright rear plane stays behind
+        # the doorway, retaining separate parallax for the jambs and handrails.
+        panel(.38*side, 1.38, .16, .74, .61, glow)
+        face([(.15*side, .82, .19), (.76*side, .38, .19),
+              (.76*side, 1.66, .19), (.15*side, 1.48, .19)][::side],
+             (0x6A6758, 0x524438, 0x8D9084, 0xB5B59C))
+        for level in (1.16, 1.46):
+            panel(.46*side, level, .205, .6, .025, 0xE4DAB8)
+        panel(.38*side, .87, .3, .74, .062, teal)
+        solid(.067*side, .88, .43, .038, .59, .066, metal, 'b')
+        # Receding ceiling lights reflected across the two door leaves.
+        face([(.19*side, 1.98, .17), (.25*side, 1.98, .17),
+              (.50*side, 2.24, .17), (.39*side, 2.24, .17)][::side], tube)
+    solid(0, .1, .23, .034, 2.2, .24, metal, 'tbr')
+    solid(0, 2.27, .25, 1.53, .34, .37, ink, 'tr')
+    panel(0, 2.31, .447, .24, .071, metal)
 
-    # 5) Right Cafe Corner Window behind Outdoor Bistro Set (X = +1.61 .. +2.48m)
-    add_part(bm, cmap, make_quad_xz(1.62, 2.46, 0.48, 2.54, -0.05, -1.0), INTER_GLOW)
-    add_part(bm, cmap, make_quad_xz(1.62, 2.46, 2.22, 2.56, -0.21, -1.0), GLASS_TINT)
-    add_part(bm, cmap, make_box(0.86, 0.16, 0.065, (2.04, -0.18, 1.02), omit="r"), WOOD_CAFE)
+    # Four staggered heights of stock, with a folded front lip on each shelf.
+    # Use cut silhouettes and tonal variation instead of individual product cubes.
+    goods = (0xC48233, 0xBE514C, 0x75A267, 0x629AB8, 0xB69D74,
+             0xA34A3F, 0x779EB9, 0xDEAA5D, 0x518B87)
+    for row in range(4):
+        h = .4+row*.385
+        z = .355-row*.039
+        for side in (-1, 1):
+            x = 1.68*side
+            panel(x, h-.03, z+.017, 1.64, .06, 0x5F5146, 0xDECDB4)
+            face([(x-.82, h+.03, z+.017), (x+.82, h+.03, z+.017),
+                  (x+.82, h+.03, .065), (x-.82, h+.03, .065)], 0x726B5B)
+            if row > 0:
+                panel(x, h-.027, z+.026, 1.6, .023, glow)
+            for j in range(6):
+                cx = x + (j-2.5)*.268
+                k = j*5 + row*2 + side
+                color = goods[k % len(goods)]
+                drink = side == 1 and row == 3
+                top = h+.255 if drink else h+.255+.029*(k % 3)
+                front = z-.012*(k % 2)
+                inset = .068 if drink else .094 if side == 1 else .128
+                if drink:
+                    panel(cx, top-.004, front-.019, .09, .059, 0x528BA0)
+                face([(cx-.125, h+.03, front), (cx+.125, h+.03, front),
+                      (cx+inset, top, front-.019), (cx-inset, top, front-.019)],
+                     (shadow, color, color, color))
+                if (j+row) % 2:
+                    panel(cx, h+.13, front+.008, .15, .066, 0xEDDBB3)
+    # A small blade of the aluminium frame masks the junction of the two coolers.
+    for side in (-1, 1):
+        panel(1.68*side, .35, .412, .044, 1.81, 0x404E58, metal)
 
-    # 6) Crisp Modern Illuminated Top Fascia Signboard Band (Z = 2.66 .. 3.42m, Y = +0.10 .. -0.44m)
-    add_part(bm, cmap, make_box(5.40, 0.52, 0.74, (0.0, -0.16, 3.03), omit="r"), FRAME_DK)
-    add_part(bm, cmap, make_box(5.48, 0.58, 0.06, (0.0, -0.18, 3.40), omit="b"), SILV_BRUSH)
-    # Glowing warm-white main signboard band (wG, Z=2.88..3.28m) + vibrant emerald-teal stripe (uL, Z=2.73..2.87m & 3.29..3.35m)
-    add_part(bm, cmap, make_quad_xz(-2.60, 2.60, 2.88, 3.28, -0.426, -1.0), FASCIA_WH)
-    add_part(bm, cmap, make_quad_xz(-2.62, 2.62, 2.73, 2.87, -0.428, -1.0), CONV_TEAL)
-    add_part(bm, cmap, make_quad_xz(-2.62, 2.62, 3.29, 3.35, -0.428, -1.0), CONV_TEAL)
-    # Side fascia returns (left/right ends) so fascia looks illuminated from sidewalk angles!
-    for sx in (-1.0, 1.0):
-        add_part(bm, cmap, make_box(0.03, 0.34, 0.14, (sx * 2.705, -0.22, 2.80)), CONV_TEAL)
-    # Clean stylized geometric signboard blocks on fascia (no copyrighted text/logos)
-    for bx, bw in ((-1.92, 0.42), (-1.36, 0.34), (-0.86, 0.44), (1.72, 0.62)):
-        add_part(bm, cmap, make_quad_xz(bx - bw * 0.5, bx + bw * 0.5, 2.98, 3.18, -0.432, -1.0), FRAME_DK)
-    # Recessed warm soffit downlight strip under fascia overhang (Z=2.65m, below 2.75m -> golden warm wash!)
-    add_part(bm, cmap, make_box(4.80, 0.14, 0.04, (0.0, -0.32, 2.65), omit="t"), FASCIA_WH)
+    # Long, shadowed sign box with lit fascia rails and a legible Korean use sign.
+    solid(0, 2.59, .23, 5.4, .8, .66, ink)
+    solid(0, 3.37, .24, 5.46, .06, .72, metal, 'br')
+    panel(0, 2.7, .57, 5.4, .055, teal)
+    for side in (-1, 1):
+        panel(1.81*side, 2.95, .575, 1.72, .143, teal)
+        panel(1.81*side, 3.115, .575, 1.72, .035, tube)
+        face([(2.709*side, 2.95, .56), (2.709*side, 2.95, .01),
+              (2.709*side, 3.093, .01), (2.709*side, 3.093, .56)][::side], teal)
+    curve = bpy.data.curves.new('Use sign', 'FONT')
+    curve.font = bpy.data.fonts.load('/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc')
+    curve.body = '편의점'
+    curve.space_character = 1.34
+    curve.resolution_u = 2
+    obj = bpy.data.objects.new('Use sign', curve)
+    bpy.context.collection.objects.link(obj)
+    bpy.context.view_layer.update()
+    sign = obj.to_mesh()
+    sign.calc_loop_triangles()
+    xs, ys = [v.co.x for v in sign.vertices], [v.co.y for v in sign.vertices]
+    scale = .44/(max(ys)-min(ys))
+    mid, low = (min(xs)+max(xs))/2, min(ys)
+    points = [((x-mid)*scale, 2.839+(y-low)*scale, .595) for x, y in zip(xs, ys)]
+    glyph = [bm.verts.new((x, -z, y)) for x, y, z in points]
+    for v in glyph:
+        cmap[v] = rgb(tube)
+    for tri in sign.loop_triangles:
+        # Font tessellation can emit collinear triples at horizontal strokes.
+        # Skip them before Blender averages normals along the inscription.
+        a, b, c = [glyph[i] for i in tri.vertices]
+        if (b.co-a.co).cross(c.co-a.co).length_squared > 1e-16:
+            bm.faces.new([a, b, c]).smooth = True
+    obj.to_mesh_clear()
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.curves.remove(curve)
 
-    # 7) Authentic Korean Convenience/Cafe Sidewalk Bistro Table + Twin Chairs (right recess, max Y = -1.21m <= 1.25m!)
-    tx, ty = 2.04, -0.85
-    add_part(bm, cmap, make_cyl(0.20, 0.18, 0.38, 6, (tx, ty, -0.17), cap_bot=False), FRAME_DK, smooth=True)
-    add_part(bm, cmap, make_cyl(0.045, 0.040, 0.70, 6, (tx, ty, 0.36), cap=False), FRAME_DK, smooth=True)
-    add_part(bm, cmap, make_cyl(0.36, 0.36, 0.055, 8, (tx, ty, 0.73)), WOOD_CAFE, smooth=True)
-
-    for sx, yaw_deg in ((-1.0, 22.0), (1.0, -22.0)):
-        cx = tx + sx * 0.48
-        cy = -0.86
-        rot_c = Matrix.Rotation(math.radians(yaw_deg), 3, 'Z')
-        add_part(bm, cmap, make_cyl(0.034, 0.030, 0.80, 5, (cx, cy, 0.05), cap=False), FRAME_DK, smooth=True)
-        add_part(bm, cmap, make_box(0.38, 0.36, 0.048, (cx, cy, 0.46), rot=rot_c), WOOD_CAFE)
-        back_off = rot_c @ Vector((sx * 0.16, 0.0, 0.0))
-        add_part(bm, cmap, make_strut((cx + back_off.x, cy + back_off.y, 0.46),
-                                      (cx + back_off.x * 1.12, cy + back_off.y * 1.12, 0.86), 0.022, 4), FRAME_DK)
-        add_part(bm, cmap, make_box(0.045, 0.36, 0.20,
-                                    (cx + back_off.x * 1.12, cy + back_off.y * 1.12, 0.80), rot=rot_c), WOOD_CAFE)
-
-    # Compact sidewalk cafe menu A-frame board at left corner (X = -2.28m, Y = -0.64m, -0.30m leg skirt)
-    ex, ey = -2.28, -0.64
-    add_part(bm, cmap, make_box(0.46, 0.04, 1.06, (ex, ey - 0.10, 0.22),
-                                rot=Matrix.Rotation(math.radians(10.0), 3, 'X'), omit="b"), WOOD_DK)
-    add_part(bm, cmap, make_box(0.46, 0.04, 1.06, (ex, ey + 0.10, 0.22),
-                                rot=Matrix.Rotation(math.radians(-10.0), 3, 'X'), omit="b"), WOOD_DK)
-    add_part(bm, cmap, make_quad_xz(ex - 0.18, ex + 0.18, 0.26, 0.68, ey - 0.14, -1.0), FRAME_DK)
-
-    return finalize_and_export("seoul-convenience-front.glb", bm, cmap, roughness=0.45, metallic=0.28)
+    # Folded canvas shelter over the counter, open approach to the centre door.
+    face([(-2.69, 2.36, 1.19), (-.79, 2.36, 1.19), (-.79, 2.63, .44), (-2.69, 2.63, .44)],
+         (0x447270, 0x447270, 0x21403F, 0x21403F))
+    panel(-1.74, 2.224, 1.19, 1.9, .138, 0x22403E, 0x436969)
+    panel(-1.74, 2.225, 1.198, 1.9, .024, 0xDDD1B8)
+    face([(-2.69, 2.35, 1.19), (-2.69, 2.62, .44), (-.79, 2.62, .44), (-.79, 2.35, 1.19)], ink)
+    for edge in (-2.69, -.79):
+        face([(edge, 2.36, 1.19), (edge, 2.36, .44), (edge, 2.63, .44)][::1 if edge > -1 else -1], ink)
+    solid(-1.68, .924, .61, 1.64, .072, .46, timber, 'r')
+    for x in (-2.16, -1.19):
+        solid(x, -.37, .959, .114, .87, .114, graphite, 'tb')
+        solid(x, .486, .959, .364, .063, .36, 0x45807D, '')
+    # Snap the frame and merchandise to 1/1024 m for compression. Leave the
+    # narrow strokes of the sign at their original precision.
+    lettering = set(glyph)
+    for v in bm.verts:
+        if v not in lettering:
+            v.co = tuple(round(c*1024)/1024 for c in v.co)
+    bm.normal_update()
+    return finalize_and_export('seoul-convenience-front.glb', bm, cmap, roughness=.45, metallic=.28)
 
 
 # ── 2. Gangnam / Myeongdong / Jongno Rooftop LED Media Billboard Frame (옥상 대형 LED 전광판) ──

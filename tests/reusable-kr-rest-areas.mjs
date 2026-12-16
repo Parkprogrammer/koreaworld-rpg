@@ -19,7 +19,7 @@ for (const srcRel of ['scripts/gen-reusable-kr-rest-areas.mjs', 'tests/reusable-
   assert.equal(FORBIDDEN_PUNCT.test(src), false, `${srcRel}: forbidden punctuation found`);
 }
 
-// 1. Validate all 3 shared Korean expressway rest area archetype GLBs and CC0-1.0 manifests.
+// 1. Validate all 3 shared Korean expressway rest area archetype GLBs and CC-BY-SA-4.0 manifests.
 const ARCHETYPES = [
   { variant: 'modern', id: 'shared-kr-rest-modern', expectedH: 11.5, expectedSpanX: 52, expectedSpanZ: 28 },
   { variant: 'scenic', id: 'shared-kr-rest-scenic', expectedH: 11.0, expectedSpanX: 50, expectedSpanZ: 30 },
@@ -41,7 +41,7 @@ for (const arch of ARCHETYPES) {
   const mCheck = checkManifestDoc(manifest, arch.id, manifestRel, f => readFileSync('public/' + f));
   assert.deepEqual(mCheck.errors, [], `${manifestRel}: errors: ${mCheck.errors.join('; ')}`);
   assert.deepEqual(mCheck.warnings, [], `${manifestRel}: warnings: ${mCheck.warnings.join('; ')}`);
-  assert.equal(manifest.license, 'CC0-1.0', `${manifestRel}: license must be CC0-1.0`);
+  assert.equal(manifest.license, 'CC-BY-SA-4.0', `${manifestRel}: license must be CC-BY-SA-4.0`);
   assert.equal(manifest.kind, 'landmark', `${manifestRel}: kind must be landmark`);
   assert.equal(manifest.ownWork, true, `${manifestRel}: ownWork must be true`);
   assert.equal(manifest.noBrands, true, `${manifestRel}: noBrands must be true`);

@@ -1,5 +1,5 @@
 // Generates the 4 Honam UNESCO Sansa, Dolmen, and Classical Garden Heritage Park GLBs,
-// their CC0-1.0 contribution manifests, and the declarative batch manifest for M3.
+// their CC-BY-SA-4.0 contribution manifests, and the declarative batch manifest for M3.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1361,13 +1361,14 @@ async function main() {
     const exclusionRadius = Math.ceil(halfDiag + 2);
     const treeClearRadius = Math.ceil(halfDiag + 3);
 
-    // Write CC0-1.0 contribution manifest (origin is [lon, lat], longitude FIRST!).
+    // Write CC-BY-SA-4.0 contribution manifest (origin is [lon, lat], longitude FIRST!).
     const contribDoc = {
       id: site.id,
       kind: 'landmark',
       name: `${site.enName} (${site.name})`,
       files: [`models/heroes/${site.id}.glb`],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

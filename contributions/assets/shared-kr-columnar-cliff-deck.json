@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-columnar-cliff-deck.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     126.42565,
     33.23842
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean columnar basalt cliff observatories with deep volcanic skirt, clustered hexagonal basalt organ-pipe cliff columns rising from an unoccluded coastal/canyon pool, sweeping curved timber boardwalk with cantilevered overlook prow and twin viewing binoculars, modern stone-and-glass monopitch geopark shelter, grounded coastal black pines in basalt planters, and mounted low-glare deck strip lights (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean columnar basalt cliff observatories with deep volcanic skirt, clustered hexagonal basalt organ-pipe cliff columns rising from an unoccluded coastal/canyon pool, sweeping curved timber boardwalk with cantilevered overlook prow and twin viewing binoculars, modern stone-and-glass monopitch geopark shelter, grounded coastal black pines in basalt planters, and mounted low-glare deck strip lights (est, approxFacade, approxDims)."
 }

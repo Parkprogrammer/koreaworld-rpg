@@ -316,6 +316,23 @@ export const fitLook = (a, n, pool, hs, ok) => {
   return !m && n && !isKid(n) ? [a, mkKid(n, i - 5, hs >>> 0)] : m?.length ? [a, m[(hs >>> 0) % m.length]] : n && ok(b) ? [b, n] : [a, n];
 };
 
+// Before a population tile arrives, several sidewalk slots can draw
+// the same local profile. Keep its first appearance and look for another
+// matching person in the small template pool. Never relabel a census ID.
+export function freeProfile(arch, person, pool, seed, used) {
+  if (!person?.uuid || !used.has(person.uuid)) return person;
+  if (person.npc_id) return null;
+  for (let i = 0; i < pool.length; i++) {
+    const p = pool[((seed >>> 0) + i) % pool.length];
+    if (!p.uuid || used.has(p.uuid) || p.npc_id) continue;
+    if (arFits(arch, p)) return p;
+    if (person.guardianUuid && !isKid(p) && !used.has('child:' + p.uuid)) {
+      return mkKid(p, T.ar.indexOf(arch) - 5, seed >>> 0);
+    }
+  }
+  return null;
+}
+
 // 실제 키: 성인은 사이즈코리아 8차(2020~21) 성별, 나이대 평균 키, 아이와 청소년은 2017 소아청소년 성장도표 50백분위(질병관리청), 사람마다 표준편차 약 5.4cm.
 // 값은 공개 표를 반올림한 추정이며, 모델 키(manifest heightM)로 나눠 인스턴스 배율로 쓴다
 export const HB = [96, 103, 110, 116, 122, 128, 133, 139, 145, 151, 159, 165, 169, 171, 173, 174], HG = [95, 102, 109, 115, 121, 127, 133, 139, 146, 152, 156, 158, 160, 160, 160, 161];

@@ -20,21 +20,38 @@ const arg = k => process.argv.find(a => a.startsWith(`--${k}=`))?.split('=')[1],
 const FROM = arg('from'), ON = .6, MIN = .02;
 if (!FROM) throw new Error('--from=<git rev> is required');
 const OLD = fs.mkdtempSync(path.join(os.tmpdir(), 'resnap-'));
-const files = execSync(`git ls-tree --name-only ${FROM} public/chunks/`, { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(f => /height_|terrain_overview|manifest\.json$/.test(f));
+const files = execSync(`git ls-tree --name-only ${FROM} public/chunks/`, { cwd: ROOT, encoding: 'utf8' }).split('\n').filter(f => /height_|terrain_overview|manifest\.json$|bake\.json$/.test(f));
 execSync(`git archive ${FROM} ${files.join(' ')} | tar -x -C ${OLD}`, { cwd: ROOT, maxBuffer: 1e9 });
 const { heightAt } = await import('./bake-props.mjs');
 const { heightAt: oldAt } = await import('./bake-props.mjs?old');
 const OLDDIR = path.join(OLD, 'public/chunks');
 const rd = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const bake = rd(path.join(D, 'bake.json'));
+const oldBakePath = path.join(OLDDIR, 'bake.json');
+const oldBake = fs.existsSync(oldBakePath) ? rd(oldBakePath) : null;
 let moved = 0, maxD = 0;
-for (const r of bake) {
+for (let i = 0; i < bake.length; i++) {
+  const r = bake[i];
   const ho = oldAt(r[1], r[3], OLDDIR);
-  if (Math.abs(r[2] - ho) > ON) continue;
+  const ob = oldBake && oldBake[i];
+  const sameRow = ob && ob[0] === r[0] && ob[1] === r[1] && ob[3] === r[3];
+  const baseY = sameRow ? ob[2] : r[2];
+  if (Math.abs(baseY - ho) > ON) {
+    if (sameRow && r[2] !== baseY) { maxD = Math.max(maxD, Math.abs(r[2] - baseY)); r[2] = baseY; moved++; }
+    continue;
+  }
   const hn = heightAt(r[1], r[3]), d = hn - ho;
-  // rows baked later on the new ground already follow it
-  if (Math.abs(d) < MIN || Math.abs(r[2] - hn) <= Math.abs(r[2] - ho)) continue;
-  r[2] = Math.round((r[2] + d) * 10) / 10; moved++; maxD = Math.max(maxD, Math.abs(d));
+  if (sameRow) {
+    const target = Math.abs(d) < MIN ? baseY : Math.round((baseY + d) * 10) / 10;
+    if (r[2] === target) continue;
+    maxD = Math.max(maxD, Math.abs(r[2] - target));
+    r[2] = target; moved++;
+  } else {
+    // fallback when rows were added/reordered since FROM
+    if (Math.abs(d) < MIN) continue;
+    if (Math.abs(r[2] - hn) <= Math.abs(r[2] - ho)) continue;
+    r[2] = Math.round((r[2] + d) * 10) / 10; moved++; maxD = Math.max(maxD, Math.abs(d));
+  }
 }
 fs.rmSync(OLD, { recursive: true, force: true });
 console.log(`[resnap-baked-ground] ${bake.length} rows, ${moved} moved with the ground (max ${maxD.toFixed(1)} m)`);

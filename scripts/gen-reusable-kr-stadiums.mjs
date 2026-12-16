@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Generates 3 reusable Korean regional stadium and sports park archetype GLBs,
-// their CC0-1.0 contribution manifests, and the declarative placement catalog for 14 regional stadiums.
+// their CC-BY-SA-4.0 contribution manifests, and the declarative placement catalog for 14 regional stadiums.
 // Zero runtime JS overhead: build-time script reusing heritage-park-kit.mjs primitives.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -971,7 +971,7 @@ const ARCHETYPES = [
     name: 'Korean Pro Baseball Stadium & Sports Park (한국 프로야구장 및 체육공원)',
     origin: [129.0615, 35.1940],
     emissiveNight: 1.55,
-    notes: 'Reusable procedural Korean pro baseball stadium and sports park archetype (CC0-1.0, own work, no brands). Curved horseshoe tiered bowl, cantilevered canopy, emerald turf and ochre infield diamond, central LED scoreboard, 4 cantilevered floodlight towers, and deep concrete slope skirt.',
+    notes: 'Reusable procedural Korean pro baseball stadium and sports park archetype (CC-BY-SA-4.0, own work, no brands). Curved horseshoe tiered bowl, cantilevered canopy, emerald turf and ochre infield diamond, central LED scoreboard, 4 cantilevered floodlight towers, and deep concrete slope skirt.',
     build: buildBaseballStadium,
   },
   {
@@ -981,7 +981,7 @@ const ARCHETYPES = [
     name: 'Korean World Cup Stadium & Sports Plaza (한국 월드컵경기장 및 체육광장)',
     origin: [127.3248, 36.3653],
     emissiveNight: 1.50,
-    notes: 'Reusable procedural Korean World Cup football stadium and plaza archetype (CC0-1.0, own work, no brands). Monumental oval 2-tier bowl, curving white tensile membrane canopy wings with 4 inclined cable-stayed steel masts, regulation turf pitch, illuminated concourse ring, and deep concrete slope skirt.',
+    notes: 'Reusable procedural Korean World Cup football stadium and plaza archetype (CC-BY-SA-4.0, own work, no brands). Monumental oval 2-tier bowl, curving white tensile membrane canopy wings with 4 inclined cable-stayed steel masts, regulation turf pitch, illuminated concourse ring, and deep concrete slope skirt.',
     build: buildWorldCupStadium,
   },
   {
@@ -991,7 +991,7 @@ const ARCHETYPES = [
     name: 'Korean Municipal Athletic Stadium & Civic Sports Park (한국 종합운동장 및 시민체육공원)',
     origin: [127.4727, 36.6395],
     emissiveNight: 1.45,
-    notes: 'Reusable procedural Korean municipal multi-purpose athletic stadium archetype (CC0-1.0, own work, no brands). Terracotta-red 400 m oval running track around emerald infield, covered main grandstand canopy, open curved bowl seating, 4 corner floodlight towers, and deep concrete slope skirt.',
+    notes: 'Reusable procedural Korean municipal multi-purpose athletic stadium archetype (CC-BY-SA-4.0, own work, no brands). Terracotta-red 400 m oval running track around emerald infield, covered main grandstand canopy, open curved bowl seating, 4 corner floodlight towers, and deep concrete slope skirt.',
     build: buildAthleticStadium,
   },
 ];
@@ -1016,7 +1016,7 @@ const STADIUM_PLACEMENTS = [
 ];
 
 async function main() {
-  // 1) Generate all 3 reusable archetype GLBs and their CC0-1.0 contribution manifests.
+  // 1) Generate all 3 reusable archetype GLBs and their CC-BY-SA-4.0 contribution manifests.
   const archStats = new Map();
   const archetypesMeta = {};
 
@@ -1030,7 +1030,8 @@ async function main() {
       kind: 'landmark',
       name: arch.name,
       files: [`models/heroes/${arch.id}.glb`],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-5day-market.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     128.6626,
     37.3812
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing rural Korean traditional 5-day markets with deep stone market yard skirt, twin open-sided timber-and-steel market halls with watertight giwa gable roofs, colorful striped cloth market awnings, stacked harvest produce display tables and crates, anchored hanging tungsten stall lamps, front open-air stall rows, wooden market entrance arch with unbranded plaque, open central festival courtyard, benches, and grounded village zelkova trees (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing rural Korean traditional 5-day markets with deep stone market yard skirt, twin open-sided timber-and-steel market halls with watertight giwa gable roofs, colorful striped cloth market awnings, stacked harvest produce display tables and crates, anchored hanging tungsten stall lamps, front open-air stall rows, wooden market entrance arch with unbranded plaque, open central festival courtyard, benches, and grounded village zelkova trees (est, approxFacade, approxDims)."
 }

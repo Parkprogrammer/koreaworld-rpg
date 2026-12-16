@@ -921,7 +921,7 @@ const ARCHETYPES = {
     exR: 24,
     tcR: 26,
     treePrefix: '마리나',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean coastal yacht marinas with two-story white-and-navy nautical clubhouse, sail-curved roof canopy, glass-railed harbor deck, granite seawall quay, unoccluded recessed harbor water basin, timber floating pontoon pier with three finger slips, four moored white sailboats, harbor office, boat rack, and warm waterfront beacons (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal yacht marinas with two-story white-and-navy nautical clubhouse, sail-curved roof canopy, glass-railed harbor deck, granite seawall quay, unoccluded recessed harbor water basin, timber floating pontoon pier with three finger slips, four moored white sailboats, harbor office, boat rack, and warm waterfront beacons (est, approxFacade, approxDims).',
     build: buildMarinaYacht,
     makeBaseColl: (h) => [
       [-17.4, 4.4, 1.8, 13.0, +h.toFixed(2)],
@@ -937,7 +937,7 @@ const ARCHETYPES = {
     exR: 16,
     tcR: 18,
     treePrefix: '자전거길 인증센터',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean cross-country cycling trail certification centers featuring the iconic bright-red classic telephone-booth stamp kiosk, curved timber-and-steel cyclist rest shelter, red-and-blue bike lane with painted directional chevrons, landmark trail totem pylon, air-pump pillar, and U-shaped bike racks with parked road bikes (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean cross-country cycling trail certification centers featuring the iconic bright-red classic telephone-booth stamp kiosk, curved timber-and-steel cyclist rest shelter, red-and-blue bike lane with painted directional chevrons, landmark trail totem pylon, air-pump pillar, and U-shaped bike racks with parked road bikes (est, approxFacade, approxDims).',
     build: buildBikeCertCenter,
     makeBaseColl: (h) => [
       [-7.6, -4.8, -3.6, -0.8, 4.15],
@@ -953,7 +953,7 @@ const ARCHETYPES = {
     exR: 28,
     tcR: 30,
     treePrefix: '공항',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional airports combining a curved-roof double-height glazed passenger terminal hall, cantilevered departure drop-off canopy, airside rotunda and telescopic jet-bridge stub, and adjacent tapered octagonal ATC control tower with canted cab glazing, geodesic radar dome, and glowing aviation beacon (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional airports combining a curved-roof double-height glazed passenger terminal hall, cantilevered departure drop-off canopy, airside rotunda and telescopic jet-bridge stub, and adjacent tapered octagonal ATC control tower with canted cab glazing, geodesic radar dome, and glowing aviation beacon (est, approxFacade, approxDims).',
     build: buildAirportRegional,
     makeBaseColl: (h) => [
       [-24.2, 12.2, -6.4, 8.9, 13.50],
@@ -1342,7 +1342,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1370,7 +1370,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

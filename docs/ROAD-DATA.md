@@ -37,3 +37,25 @@ Python 3.11 이상에서 실행한다. 같은 폴더에 서울 지형 격자와 
 - 한 도로의 거리 축을 따라 종단과 좌우 횡단을 만든다. 경사와 곡선 편경사는 살리고, 동일 단면에서 노면과 도색, 충돌면 높이를 구한다.
 - 지면과 교량의 접속, 터널 입구, 분리도로의 일방통행, 교차로 안에서 의도된 차선 끊김을 따로 검사한다.
 - 게임과 같은 이웃 지형 타일을 불러온 뒤 실제 노면 메시의 좌우 끝과 중간 차로를 모두 재본다. 단면 평균만으로는 한쪽 차로의 급격한 꺾임을 찾을 수 없다.
+
+## 중앙선과 흰 차선의 연결 검사
+
+서울부터 점검할 때는 `node scripts/build-road-paint.mjs --seoul`을 실행한다. `--near=37.60868,126.95533,80`을 붙이면 해당 위치의 반경 80m 안에서 연결한 지점, 도로 폭, 차로 수의 출처와 점선 오차를 볼 수 있다. 실제 도로 위치와의 측량 오차는 이 값으로 알 수 없다.
+
+`--seoul`을 빼면 전국 오프라인 지도까지 읽는다. 도로를 변경한 뒤에는 `node scripts/build-road-paint.mjs --write`로 가공한 파일을 만들고 `--check`로 일치 여부를 확인한다. `node tests/road-paint.mjs`는 서울, 대구, 부산의 근거리 렌더링 입력을 검사한다.
+
+- 같은 높이의 지상도로에서 폭, 등급, 방향 조건이 같고 갈림길이 없는 완만한 이음만 연결한다. 교량 상판, 회전교차로, 차로가 갈라지는 곳은 이 규칙으로 잇지 않는다.
+- 서울 도로의 차로 수는 경로 길이의 60%를 넘는 구간에서 지도값이 일치할 때 채택한다. 양방향 도로는 두 방향의 값이 같아야 한다. 나머지는 폭으로 추정한다. 양방향 도로는 양쪽 차로를 같은 폭으로 그리므로 중앙선도 도로 단면의 정중앙을 따른다. 실측 중앙선은 노면과 방향이 맞는 구간에서 선의 종류와 점선 방향을 정한다. 한쪽 두 차로 이상은 두 줄을 기본으로 그린다. 실제 차로 수가 양쪽에서 다른 지점의 위치는 추정이다.
+- 진행 방향과 거의 나란한 흰 점선이 차로 경계에서 35cm 넘게 어긋나면 도로 폭과 차로 수로 계산한 점선을 사용한다. 합류처럼 비스듬히 이동하는 선에는 이 기준을 적용하지 않는다.
+- `joins`는 연결한 지점 수다. `multiLaneJoins`는 그중 한 방향에 두 차로 이상인 곳이다. 차로 구분선이 없는 좁은 길도 중앙선과 도로 가장자리를 맞추기 위해 검사한다.
+
+## Checking road markings
+
+Run `node scripts/build-road-paint.mjs --seoul` first. Append `--near=37.60868,126.95533,80` to inspect joins within 80 m. Each example reports the width, lane count source and dash phase error. The phase compares two pieces of the rendered road. It cannot establish survey accuracy.
+
+Omit `--seoul` to include all offline regions. After editing roads, run `node scripts/build-road-paint.mjs --write` to rebuild the derived packs. Use `--check` to verify them. Run `node tests/road-paint.mjs` to inspect the near meshes in Seoul, Daegu and Busan.
+
+- Join gentle, unbranched ground paths with matching widths, classes and direction rules. Bridge decks, roundabouts and forks keep their own handling.
+- In Seoul, use a mapped count when it covers more than 60% of the path by length. Two-way paths require matching counts in both directions. Other paths use width estimates. Two-way roads have symmetric lanes, so the centre line follows the midpoint of each cross section. Compatible surveys provide the pattern and the broken side of mixed pairs. Two or more lanes per direction default to a double line. This position is an estimate on real streets with unequal lane counts.
+- For near-parallel dashed dividers more than 35 cm away from a lane boundary, use the spacing from road width and lane count. This tolerance does not apply to tapers.
+- `joins` counts all matched ends. `multiLaneJoins` counts the subset with at least two lanes per direction of travel. Narrow roads also need continuous centre and edge lines.

@@ -51,7 +51,7 @@ export function createLazy(A) {
     quests, zones, landmarks, getOnline, ensureFleet, setStreetProps, getStreetProps,
     assetUrl, getSubway, toXZ, WB, velVec, _shotP, setPhoto,
   ] = A;
-  const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow };
+  const base = { scene, manifest, heightAt, coverAt, streamer, coll, isLowSpec: isLow, renderer };
 
   // [BLDG-A] V69 shot eye clearance SHOT_CLR m from walls and prop colliders taller than the eye (gpu-a shots: Suwon 37.2762,127.0180 and
   //   37.2778,127.0160 the camera 1 m from a wall, Gangneung 37.7560,128.8975 a pillar 1 m away); closer spots move out like blocked ones
@@ -206,6 +206,8 @@ export function createLazy(A) {
       setStreetProps(createAllStreetProps(base, window.__game));
       R.traffic.setBreakableLayers([window.__game.alleyPots, window.__game.boards]);
       R.busStops = createBusStops({ ...base, graph: R.traffic.graph, streetlights: R.streetlights });
+      // 보행 카메라 보정은 주변 정류장과 건물이 준비된 뒤에만 적용한다.
+      import(/* @vite-ignore */ new URL('structs/walk-camera.js', document.baseURI).href).then(m => { R.walkCam = m.createWalkCamera(coll); }).catch(() => {});
       // 터널,지하차도 통과와 이름판, 진입로 땅 파기: 번들 밖 모듈(public/structs)
       import(/* @vite-ignore */ new URL('structs/tunnels.js', document.baseURI).href).then(m => (R.tunnels = m.createTunnels({ assetUrl, st, streamer, surfaceAt, traffic: R.traffic, teleport, velVec, toast, THREE, scene }))).catch(() => {});
       // 한강 선착장 부잔교와 한강버스,유람선 운항: 번들 밖 모듈(public/hanriver)

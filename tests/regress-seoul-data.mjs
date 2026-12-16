@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { localLandmarkFiles } from './helpers/landmark-meshes.mjs';
 import { loadSeoulBootData } from '../src/seoul-boot.js';
 import { axes } from '../src/streamer.js';
 import { HAN_RIVER_URL } from '../src/hanriver.js';
@@ -60,13 +61,7 @@ assert.equal(new Set(SEOUL_DONGS.map(row => row.gu)).size, 25);
 assert.ok(SEOUL_DONGS.every(row => districts.has(row.gu) && row.name && Number.isFinite(row.lat) && Number.isFinite(row.lon)));
 assert.equal(detectSeoulDistrict(...seam).name, '관악구', 'loaded polygons override the nearest seed');
 
-const canvasContext = { fillRect() {}, createLinearGradient: () => ({ addColorStop() {} }) };
-globalThis.document = { createElement: () => ({ getContext: () => canvasContext }) };
-const originalFetch = globalThis.fetch;
-globalThis.fetch = async path => {
-  assert.equal(path, 'data/landmarks-meta.json');
-  return new Response(await readFile(new URL('../public/' + path, import.meta.url)));
-};
+const restore = localLandmarkFiles();
 const scene = { add() {}, remove() {} };
 let landmarks;
 try {
@@ -79,6 +74,7 @@ try {
     assert.equal(entry.nearLoaded, false);
   }
   assert.equal(hyperion.footprints.length, 3);
+  assert.equal(hyperion.glb, 'models/heroes/hyperion.glb');
   await Promise.all([landmarks.ensureNear(forest), landmarks.ensureNear(hyperion)]);
   for (const entry of [forest, hyperion]) {
     assert.equal(entry.nearLoaded, true, entry.id);
@@ -87,7 +83,6 @@ try {
   assert.notEqual(forest.nearGroup, hyperion.nearGroup);
 } finally {
   landmarks?.dispose();
-  globalThis.fetch = originalFetch;
-  delete globalThis.document;
+  restore();
 }
 console.log('[PASS] A06/A07 lazy builders and asynchronous Seoul district data');

@@ -18,7 +18,7 @@ spans the rail corridor so exit 2 and the tracks stay clear at ground level.
   3. Cyan_Concourse_Glass       (roughness 0.14, metallic 0.64, non-emissive)
   4. Mall_Louver_Cladding       (roughness 0.54, metallic 0.26, non-emissive)
   5. Night_Glow_Concourse_Warm  (roughness 0.22, metallic 0.06, warm concourse & retail vitrine glow)
-  6. Night_Glow_KTX_Arch_LED    (roughness 0.18, metallic 0.10, signature KTX cyan arch-rib & canopy LED)
+  6. Night_Glow_KTX_Arch_LED    (roughness 0.18, metallic 0.10, white station name, arch ribs and canopy)
 
 Usage:
   /usr/bin/blender --background --python-exit-code 1 --python scripts/blender/gen_a56_yongsan_station.py
@@ -198,6 +198,8 @@ class BucketBuilder:
 
 def build_yongsan_station(granite, steel, glass, clad, glow_warm, glow_cyan):
     build_complex(granite, steel, glass, clad, glow_warm)
+    plaza_entrance(granite, steel, glass, clad, glow_warm, glow_cyan)
+    airship(steel, glass, clad, glow_warm, glow_cyan)
 
     # 2. Sweeping Vaulted Silver-Steel & Cyan-Glass Barrel-Arch Grand Concourse Roof
     glass.box(0.0, 9.00, -2.0, 47.4, 12.40, 86.0, GLASS_CYAN, 1.04, cap_top=False)
@@ -207,7 +209,7 @@ def build_yongsan_station(granite, steel, glass, clad, glow_warm, glow_cyan):
     z_back, z_front = -46.5, 43.5
     n_bays = 8
     bay_len = (z_front - z_back) / n_bays
-    n_arch_seg = 10
+    n_arch_seg = 18
     for bi in range(n_bays):
         zb0 = z_back + bi * bay_len
         zb1 = zb0 + bay_len
@@ -215,7 +217,7 @@ def build_yongsan_station(granite, steel, glass, clad, glow_warm, glow_cyan):
             steel.arch_strip_z(zb0 + 0.35, zb1 - 0.35, 24.6, 21.0, 16.4, n_arch_seg, STEEL_SILVER, 1.04, thick=0.0, smooth=True)
         else:
             glass.arch_strip_z(zb0 + 0.35, zb1 - 0.35, 24.4, 21.0, 16.2, n_arch_seg, GLASS_CYAN, 1.08, thick=0.0, smooth=True)
-            glow_warm.arch_strip_z(zb0 + 1.5, zb1 - 1.5, 24.1, 21.0, 15.9, 8, DAY_WARM_GLOW, 0.95, thick=0.0, smooth=True)
+            glow_warm.arch_strip_z(zb0 + 1.5, zb1 - 1.5, 24.1, 21.0, 15.9, n_arch_seg, DAY_WARM_GLOW, 0.95, thick=0.0, smooth=True)
 
     # 9 Bold Sculpted Parabolic External Silver-Steel Structural Arch Ribs + Signature KTX Cyan LED Strips
     for ri in range(n_bays + 1):
@@ -223,7 +225,7 @@ def build_yongsan_station(granite, steel, glass, clad, glow_warm, glow_cyan):
         rib_half_t = 0.58 if ri in (0, n_bays) else 0.44
         steel.arch_strip_z(zr - rib_half_t, zr + rib_half_t, 25.4, 20.8, 17.6, n_arch_seg, STEEL_BRIGHT, 1.08, thick=1.15, smooth=True)
         if ri % 2 == 0:
-            glow_cyan.arch_strip_z(zr - 0.16, zr + 0.16, 25.58, 21.2, 17.78, 10, DAY_CYAN_LED, 1.10, thick=0.0, smooth=True)
+            glow_cyan.arch_strip_z(zr - 0.16, zr + 0.16, 25.58, 21.2, 17.78, n_arch_seg, DAY_CYAN_LED, 1.10, thick=0.0, smooth=True)
 
     # Longitudinal brushed-steel roof purlins
     for ang_deg in (25, 60, 90, 120, 155):
@@ -359,31 +361,200 @@ def build_complex(granite, steel, glass, clad, warm):
     steel.box(34, 18, 52, 49, .7, 25, STEEL_SILVER)
     for j in range(12):
         clad.box(4+j*6, -3, 101, .85, 11, 1, CLAD_WARM_FIN)
-    for j in range(24):
-        a, b = j*math.pi/12, (j+1)*math.pi/12
-        def pt(angle, y, r=22):
-            return (-22+r*math.cos(angle), y, 90+r*math.sin(angle))
-        for y, h, mat, color in [(-4, 40, glass, GLASS_CYAN), (33, 3, clad, STEEL_SILVER)]:
-            r = 22 if y < 0 else 22.35
-            mat.tri(pt(a,y,r), pt(a,y+h,r), pt(b,y+h,r), color)
-            mat.tri(pt(a,y,r), pt(b,y+h,r), pt(b,y,r), color)
-        steel.tri((-22,36,90), pt(b,36,22.35), pt(a,36,22.35), STEEL_SILVER)
-        # Recessed upper clerestory and radial roof mullions.
-        steel.tri(pt(a,36.12,12), pt(b,36.12,12), pt(a,38,4), STEEL_BRIGHT)
-        glass.tri(pt(b,36.12,12), pt(b,38,4), pt(a,38,4), GLASS_BAL)
-        steel.tri((-22,38,90), pt(b,38,4), pt(a,38,4), STEEL_DARK)
-        u, _, v = pt(a, 0)
-        steel.box(u, -3, v, .56, 38, .56, STEEL_BRIGHT)
-        if j % 4 != 0:
-            for y in (2, 12, 22):
-                mat = warm if (j + y) % 3 else glass
-                color = DAY_WARM_GLOW if mat is warm else GLASS_BAL
-                mat.tri(pt(a,y,22.08), pt(a,y+2.6,22.08), pt(b,y+2.6,22.08), color)
-                mat.tri(pt(a,y,22.08), pt(b,y+2.6,22.08), pt(b,y,22.08), color)
-        for y in (6, 11, 16, 21, 26, 31):
-            mat, color = (warm, DAY_WARM_GLOW) if y in (6, 31) else (clad, CLAD_LIGHT)
-            mat.tri(pt(a,y,22.2), pt(a,y+.7,22.2), pt(b,y+.7,22.2), color)
-            mat.tri(pt(a,y,22.2), pt(b,y+.7,22.2), pt(b,y,22.2), color)
+
+def lettering(bucket, text, width, project, spacing=1.0):
+    """Bake Noto Sans CJK Bold outlines into the LED mesh. No canvas at runtime."""
+    curve = bpy.data.curves.new("Station name", "FONT")
+    curve.font = bpy.data.fonts.load("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+                                     check_existing=True)
+    curve.body = text
+    curve.space_character = spacing
+    curve.resolution_u = 2
+    curve.fill_mode = "FRONT"
+    obj = bpy.data.objects.new(curve.name, curve)
+    bpy.context.collection.objects.link(obj)
+    temp = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    mesh = temp.to_mesh()
+    xs, ys = zip(*[(v.co.x, v.co.y) for v in mesh.vertices])
+    cx, cy = (max(xs)+min(xs))/2, (max(ys)+min(ys))/2
+    scale = width / (max(xs)-min(xs))
+    points = [project((u-cx)*scale, (v-cy)*scale) for u, v in zip(xs, ys)]
+    for tri in mesh.loop_triangles:
+        bucket.tri(*(points[j] for j in tri.vertices), STEEL_BRIGHT)
+    temp.to_mesh_clear()
+    bpy.data.objects.remove(obj, do_unlink=True)
+    bpy.data.curves.remove(curve)
+
+
+def quad(bucket, a, b, c, d, color, shade=1):
+    bucket.tri(a, b, c, color, shade)
+    bucket.tri(c, d, a, color, shade)
+
+
+def plaza_entrance(granite, steel, glass, clad, warm, led):
+    # OSM way 406447428 begins at the west edge of this approach. Leave
+    # the existing ground passage x=-70 and the subway exit x=-67 clear.
+    # The stair is scenery alongside the passage, not a new path collider.
+    left, right = -65.1, -45.2
+    x = (left+right)/2
+    granite.box(x, 8.15, 59.25, right-left, 1.10, 6.5, GRANITE_PLAZA, cap_bot=True)
+    h, z = 0, 95.5
+    step, rise = .5, 9.25/54
+    for flight in range(3):
+        # Three flights with two level landings. Small nosings catch grazing light.
+        for j in range(18):
+            back = z-step-(3 if j == 17 and flight < 2 else 0)
+            bottom = h if j+flight else -2
+            quad(granite, (left,bottom,z), (right,bottom,z), (right,h+rise,z), (left,h+rise,z),
+                 0x777879)
+            h += rise
+            quad(granite, (left,h,z), (right,h,z), (right,h,back), (left,h,back), GRANITE_PLAZA)
+            quad(clad, (left,h+.01,z), (right,h+.01,z), (right,h+.01,z-.06), (left,h+.01,z-.06),
+                 0xe4b854 if j in (0,17) else GRANITE_LIGHT)
+            z = back
+
+    # Folded aluminium handrails and granite cheek walls, with an escalator
+    # lane along the right. Keep the break in pitch at each landing.
+    def ribbon(u, v, za, zb, ha, hb, base, top, mat, color):
+        a0 = -2 if base is None else ha+base
+        b0 = -2 if base is None else hb+base
+        a1, b1 = ha+top, hb+top
+        quad(mat, (u,b0,zb), (u,a0,za), (u,a1,za), (u,b1,zb), color, .83)
+        quad(mat, (v,a0,za), (v,b0,zb), (v,b1,zb), (v,a1,za), color, .87)
+        quad(mat, (u,a1,za), (v,a1,za), (v,b1,zb), (u,b1,zb), color)
+        if za == 95.5:
+            quad(mat, (u,a0,za), (v,a0,za), (v,a1,za), (u,a1,za), color)
+
+    for j in range(5):
+        ha, za = (j+1)//2 * 18*rise, 95.5-(j//2*12 + j%2*9)
+        hb, zb = (ha, za-3) if j%2 else (ha+18*rise, za-9)
+        for k, u in enumerate((left, -60, -54.7, -49.4, -47.3, right)):
+            if k in (0, 5):
+                ribbon(u-.14, u+.14, za, zb, ha, hb, None, .32, granite, GRANITE_PLAZA)
+            if k >= 3:
+                ribbon(u-.10, u+.10, za, zb, ha, hb, .04, 1.07, glass, GLASS_DEEP)
+                ribbon(u-.11, u+.11, za, zb, ha, hb, 1.07, 1.12, warm, STEEL_SILVER)
+            else:
+                count = 2 if j%2 else 5
+                if k == 0:
+                    ribbon(u-.15, u+.15, za, zb, ha, hb, .32, .41, warm, STEEL_BRIGHT)
+                for i in range(count):
+                    steel.box(u, ha+(hb-ha)*i/count, za+(zb-za)*i/count,
+                              .09, 1.13, .09, STEEL_DARK, cap_top=False)
+            ribbon(u-.08, u+.08, za, zb, ha, hb, 1.12, 1.22, steel, STEEL_SILVER)
+
+    # The upper entrance and projecting, softly lit canopy.
+    glass.box(-56.5, 9.25, 51, 29, 12, 21.9, GLASS_DEEP, cap_bot=True)
+    steel.box(-56, 21, 57, 31, 1, 34, STEEL_BRIGHT, cap_bot=True)
+    for z in (62.25, 68, 73.6):
+        clad.box(-56, 20.55, z, 30, .48, .44, CLAD_LOUVER, cap_bot=True)
+        warm.box(-56, 20.50, z, 29, .05, .12, STEEL_BRIGHT, cap_bot=True)
+    for i in range(16):
+        u = -71+i*1.92
+        steel.box(u, 9.25, 62.08, .12, 11.4, .23, STEEL_DARK, cap_top=False)
+        if i in (0, 3, 4, 7, 8, 9, 12):
+            warm.box(u+.96, 10, 62, 1.73, 2.8, .06, DAY_WARM_GLOW)
+        if i in (1, 5, 6, 11, 13):
+            glass.box(u+.96, 13.6, 62, 1.75, 6.6, .06, 0x40606b)
+    for y in (12.9, 13.43, 15.9, 18.2):
+        steel.box(-56.5, y, 62.16, 29, .14, .23, STEEL_SILVER)
+    # Entrance door frames and warm overhead markers across the stair head.
+    for i in range(10):
+        u = -64.9+i*1.92
+        steel.box(u, 9.25, 62.27, .095, 3.67, .12, STEEL_SILVER)
+    for u in (-62.1, -56.4, -50.6):
+        warm.box(u, 13.12, 62.32, 4.72, .19, .14, STEEL_BRIGHT)
+    for u in (left-.35, right+.35):
+        steel.box(u, -2, 72.8, .64, 22.6, .64, STEEL_SILVER)
+
+
+def airship(steel, glass, clad, warm, led):
+    # View from the plaza: https://commons.wikimedia.org/wiki/File:Yongsan_Station_20230408_006.jpg
+    # Curved Korean / English / Hanja sign, splayed drum over a colonnade,
+    # staggered bays, deep spandrels and pin lights. Proportions estimated.
+    def pt(a, y, r):
+        return (-22+r*math.sin(a), y, 90+r*math.cos(a))
+
+    n = 56
+    for i in range(-n//2, n//2):
+        a, b = i*math.tau/n, (i+1)*math.tau/n
+
+        def strip(mat, y, h, r, color, shade=1, dr=0, inset=0):
+            quad(mat, pt(a+inset,y,r), pt(b-inset,y,r), pt(b-inset,y+h,r+dr),
+                 pt(a+inset,y+h,r+dr), color, shade)
+
+        # Recess entry doors behind the piers. The low perimeter plinth
+        # keeps the ground silhouette aligned to the r=22 collision polygon.
+        strip(glass, -4, 14, 18.1, GLASS_DEEP)
+        strip(clad, -4, 4.68, 21.94, 0x757471)
+        strip(clad, .68, 0, 21.94, GRANITE_PLAZA, dr=-3.84)
+        if i%3:
+            strip(warm, 1.15, 3.7, 18.17, DAY_WARM_GLOW, inset=.006)
+        strip(steel, 4.63, .19, 18.32, STEEL_SILVER)
+        strip(steel, 3.64, .10, 18.33, STEEL_DARK)
+        if i%3:
+            strip(steel, 1.15, 2.53, 18.22, STEEL_DARK, inset=.053)
+        if i%4 == 2:
+            x, _, z = pt(a, 0, 20.9)
+            steel.box(x, .5, z, .91, 9.5, .91, 0xaeb3b3, cap_top=False)
+            steel.box(x, 9.45, z, 1.24, .55, 1.24, STEEL_DARK)
+        strip(clad, 9.9, 0, 18.1, CLAD_LIGHT, dr=3.24)
+        if abs(a) < 1.8:
+            for r in (18.8, 20.5):
+                x, _, z = pt(a, 0, r)
+                w = .33 if i%4 == 0 else .11
+                quad(warm, (x-w,9.85,z-w), (x+w,9.85,z-w), (x+w,9.85,z+w),
+                     (x-w,9.85,z+w), STEEL_BRIGHT)
+        strip(clad, 9.9, 1.95, 21.34, 0x8c9399, dr=-.42)
+        # Structural glazing is slightly flared towards the crown.
+        def radius(y):
+            return 20.92 + (y-11.85)*.055
+
+        strip(glass, 11.85, 23.95, radius(11.85), 0x243b49, .91+(i*7%11)*.024, dr=23.95*.055)
+        for floor in range(4):
+            y = 11.85+floor*5.98
+            r = radius(y)
+            if floor == 3 and abs(a+.05)<.43:
+                strip(clad, y+.02, 5.91, r+.17, 0x21303f, dr=.325)
+                continue
+            strip(clad, y+3.74, 2.24, r+.26, 0x313b46, dr=.125)
+            for sy in (y+.06, y+3.74, y+4.27):
+                strip(steel, sy, .105, radius(sy)+.29, STEEL_SILVER)
+            seed = (i*13 + floor*5 + i*floor*3)%23
+            if seed < 10:
+                strip(glass, y+.19, 3.40, r+.08, 0x4c6875, .5+.07*seed, .19, .004)
+            if seed < 4 or (floor == 0 and seed < 14):
+                strip(warm, y+.54, 2.27, r+.14, DAY_WARM_GLOW, dr=.126, inset=.008)
+            strip(steel, y+1.03, .09, r+.28, STEEL_DARK)
+            strip(steel, y+2.94, .07, r+.32, STEEL_SILVER)
+        for angle in (a,(a+b)/2):
+            end = 29.4 if -.4 < angle < .4 else 35.6
+            quad(steel, pt(angle-.002,11.85,21.08), pt(angle+.002,11.85,21.08),
+                 pt(angle+.002,end,radius(end)+.16), pt(angle-.002,end,radius(end)+.16),
+                 STEEL_SILVER if angle == a else STEEL_DARK)
+        strip(steel, 35.78, .65, 22.65, 0x868e97)
+        strip(steel, 36.43, 0, 22.65, STEEL_SILVER, dr=-10.65)
+        strip(glass, 36.43, 1.57, 12, GLASS_BAL, dr=-8)
+        strip(steel, 36.43, 1.57, 12.07, STEEL_BRIGHT, dr=-8, inset=.047)
+        steel.tri((-22,38,90), pt(a,38,4), pt(b,38,4), STEEL_DARK)
+
+    lettering(led, "용산역", 15, lambda u,v: pt(u/23, 33.67+v, 23), 1.32)
+    lettering(led, "Yongsan Station", 10.65, lambda u,v: pt((u-2.17)/22.52, 30.51+v, 22.52))
+    lettering(led, "龍山驛", 3.34, lambda u,v: pt((u+5.65)/22.52, 30.51+v, 22.52))
+
+    # Flat wing beyond the rotunda. Keep the second station sign, omit ads.
+    clad.box(27, 8, 101.9, 52, 22, .66, 0xc3b6aa, cap_bot=True)
+    for y in (8, 16, 23, 28.9):
+        steel.box(27, y, 102.3, 52, .16, .45, 0x888581)
+    for i in range(10):
+        u = 4+i*5.13
+        glass.box(u, 1, 101.6, 4.92, 6.8, .54, 0x4b433b)
+        warm.box(u, 1.56, 101.94, 4.19, 4.88, .08, DAY_WARM_GLOW)
+        clad.box(u, 8.53, 102.28, 4.94, 6.79, .17, 0x756455, .7+.05*(i%4))
+        for dx in (-2.16, 0, 2.16):
+            steel.box(u+dx, .62, 102.06, .20, 7.38, .24, STEEL_DARK)
+    clad.box(44, 23.54, 102.3, 16.8, 5.28, .2, STEEL_DARK)
+    lettering(led, "용산역", 11, lambda u,v: (44+u,26.3+v,102.5), 1.32)
 
 
 def main():
@@ -394,9 +565,9 @@ def main():
     glass     = BucketBuilder("Cyan_Concourse_Glass",      roughness=0.14, metallic=0.64)
     clad      = BucketBuilder("Mall_Louver_Cladding",      roughness=0.54, metallic=0.26)
     glow_warm = BucketBuilder("Night_Glow_Concourse_Warm", roughness=0.22, metallic=0.06,
-                              emissive_rgb=(1.00, 0.85, 0.56), emissive_strength=2.10)
+                              emissive_rgb=(1.00, 0.77, 0.52), emissive_strength=0.68)
     glow_cyan = BucketBuilder("Night_Glow_KTX_Arch_LED",   roughness=0.18, metallic=0.10,
-                              emissive_rgb=(0.42, 0.86, 1.00), emissive_strength=2.30)
+                              emissive_rgb=(0.82, 0.91, 1.00), emissive_strength=1.65)
 
     build_yongsan_station(granite, steel, glass, clad, glow_warm, glow_cyan)
 

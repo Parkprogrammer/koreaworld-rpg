@@ -76,123 +76,9 @@ async function buildSeoulSquare() {
   const target = buildings.find(b => Math.abs(b.h - 81.9) < 0.2 && b.pts.length === 74);
   if (!target) throw new Error('Seoul Square footprint changed');
   const { pts, ox, oz } = getRing(target);
-  const buckets = [[], []];
-
-  const brickMain = '#8a4c3d';
-  const brickPier = '#7c4134';
-  const brickLight = '#965747';
-  const concrete = '#b7b0a5';
-  const podiumStone = '#3c4046';
-  const glassDark = '#233847';
-  const glassMid = '#2c4657';
-
-  const base = 4.65;
-  const podiumTop = 12.6;
-  const floors = 20;
-  const stride = 3.24;
-  const shaftTop = podiumTop + floors * stride; // 77.4m
-  const crownTop = 79.8; // roof 81.9m (leave space for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.35) continue;
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
-    };
-
-    const isWestPlaza = i === 0; // 101.4m wide main west facade facing Seoul Station Plaza
-    const isGable = i === 1 || i === 36; // 38.3m north and south slabs
-
-    if (isWestPlaza) {
-      // 1) 저층 화강석/유리 포디엄 (4.65 ~ 12.6m)
-      rect(-0.08, w + 0.08, base, podiumTop, 0.14, glassDark);
-      const pBays = 20, pbw = w / pBays;
-      for (let k = 0; k <= pBays; k++) {
-        const cx = k * pbw;
-        rect(Math.max(0, cx - 0.32), Math.min(w, cx + 0.32), base, podiumTop, 0.24, podiumStone);
-      }
-      rect(-0.1, w + 0.1, podiumTop - 0.5, podiumTop + 0.35, 0.32, concrete);
-      rect(0.8, w - 0.8, podiumTop - 0.42, podiumTop - 0.26, 0.35, '#f2dab0', 1);
-
-      // 2) 본체 적갈색 벽돌 슬래브 배경과 강한 수직 벽돌 기둥 (12.6 ~ 77.4m)
-      rect(-0.08, w + 0.08, podiumTop, shaftTop, 0.14, glassMid);
-      const bays = 24, bw = w / bays;
-      for (let k = 0; k <= bays; k++) {
-        const cx = k * bw;
-        const pw = (k === 0 || k === bays) ? 0.95 : 0.42;
-        rect(Math.max(-0.08, cx - pw), Math.min(w + 0.08, cx + pw), podiumTop, crownTop, 0.26, k % 4 === 0 ? brickPier : brickMain);
-      }
-
-      // 20개 층 스팬드럴과 야간 사무실 조명 + 서울스퀘어 특유의 미디어 파사드 은은한 빛 격자
-      for (let f = 0; f < floors; f++) {
-        const y = podiumTop + f * stride;
-        const isBelt = f > 0 && f % 5 === 0;
-        rect(0, w, y, y + (isBelt ? 0.92 : 0.78), isBelt ? 0.29 : 0.25, isBelt ? concrete : brickLight);
-        for (let k = 0; k < bays; k++) {
-          const l = k * bw + 0.46, r = (k + 1) * bw - 0.46;
-          // 사무실 불빛
-          const h = (k * 11 + f * 7) % 17;
-          if (h < 3) {
-            rect(l, r, y + 0.92, y + stride - 0.16, 0.18, h === 0 ? '#dce6f2' : '#ecd9b2', 1);
-          } else if (f >= 4 && f <= 16 && k >= 2 && k <= bays - 3 && (k + f) % 5 === 0) {
-            // 서울스퀘어 서측 미디어 파사드 야간 LED 빛 점/띠 표현 (추정)
-            const palette = ['#7ec8e8', '#f2b880', '#9cd4b8', '#d9a4c7'];
-            rect(l + 0.35, r - 0.35, y + 0.22, y + 0.46, 0.31, palette[(k * 3 + f) % palette.length], 1);
-          }
-        }
-      }
-
-      // 3) 최상층 옥탑 적갈색 벽돌 파라펫과 콘크리트 코니스 (77.4 ~ 79.8m)
-      rect(-0.08, w + 0.08, shaftTop, crownTop, 0.27, brickPier);
-      rect(-0.1, w + 0.1, crownTop - 0.55, crownTop, 0.32, concrete);
-    } else if (isGable) {
-      // 북측/남측 38m 대형 벽돌 측면
-      rect(-0.08, w + 0.08, base, podiumTop, 0.14, podiumStone);
-      rect(-0.08, w + 0.08, podiumTop - 0.5, podiumTop + 0.35, 0.28, concrete);
-      rect(-0.08, w + 0.08, podiumTop, crownTop, 0.16, brickMain);
-      const bays = 8, bw = w / bays;
-      for (let k = 0; k <= bays; k++) {
-        const cx = k * bw;
-        rect(Math.max(0, cx - 0.38), Math.min(w, cx + 0.38), podiumTop, crownTop, 0.24, brickPier);
-      }
-      for (let f = 0; f < floors; f += 2) {
-        const y = podiumTop + f * stride;
-        rect(0, w, y, y + 0.65, 0.22, f % 5 === 0 ? concrete : brickLight);
-        for (let k = 1; k < bays - 1; k += 2) {
-          const lit = +((k * 5 + f * 3 + i) % 11 < 2);
-          rect(k * bw + 0.5, (k + 1) * bw - 0.5, y + 0.85, y + stride - 0.2, 0.19, lit ? '#e8d7b2' : glassDark, lit);
-        }
-      }
-      rect(-0.08, w + 0.08, crownTop - 0.55, crownTop, 0.28, concrete);
-    } else {
-      // 동측 후면 및 곡면 날개: 적갈색 벽돌 통일 외장 + 층 줄눈
-      rect(-0.04, w + 0.04, base, podiumTop, 0.11, podiumStone);
-      rect(-0.04, w + 0.04, podiumTop, crownTop, 0.12, brickMain);
-      if (w >= 6.0) {
-        for (let f = 0; f < floors; f += 4) {
-          const y = podiumTop + f * stride;
-          rect(0, w, y, y + 0.5, 0.16, concrete);
-        }
-        const cols = Math.max(1, Math.round(w / 5.5)), cw = w / cols;
-        for (let f = 1; f < floors; f += 3) {
-          const y = podiumTop + f * stride;
-          for (let k = 0; k < cols; k++) {
-            const lit = +((k * 7 + f * 5 + i) % 13 < 2);
-            rect(k * cw + 0.55, (k + 1) * cw - 0.55, y + 0.7, y + stride - 0.3, 0.15, lit ? '#e3d2ae' : glassDark, lit);
-          }
-        }
-      }
-      rect(-0.04, w + 0.04, crownTop - 0.5, crownTop, 0.18, concrete);
-    }
-  }
-
-  await exportBuckets(buckets, ['SeoulSquare_panel', 'SeoulSquare_glow'], [0.68, 0.58, 0.48], 'public/models/heroes/seoul-square.glb', 'seoul-square-');
-  console.log('Generated public/models/heroes/seoul-square.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  const outline = pts.map(([x, z]) => [x - ox, z - oz]);
+  execFileSync('blender', ['-b', '-t', '1', '--python-exit-code', '1',
+    '-P', 'scripts/blender/station_square.py', '--', JSON.stringify(outline)], { stdio: 'inherit' });
 }
 
 // 2. 연세세브란스빌딩 (통일로 10, 지상 24층, 105.0m, 밝은 화강석 수직 필라스터와 청회색 유리 리본창)
@@ -279,4 +165,4 @@ async function buildYonseiSeverance() {
 }
 
 await buildSeoulSquare();
-await buildYonseiSeverance();
+if (!process.argv.includes('--square-only')) await buildYonseiSeverance();

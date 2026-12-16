@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-ancient-royal-tomb.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     129.191472,
     35.845141
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Silla, Gaya, and Goryeo royal tumulus parks with commanding grass burial mound anchored by a 16-sided dressed granite hoyeokseok retaining ring with carved pilasters, southern memorial altar with paired tortoise-pedestal steles and spirit table, circumferential flagstone viewing promenade, low weathered granite perimeter walls with open entry, glowing stone lanterns, granite benches, specimen Korean red pines and zelkova trees, and deep -7.5 m hillside skirt (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Silla, Gaya, and Goryeo royal tumulus parks with commanding grass burial mound anchored by a 16-sided dressed granite hoyeokseok retaining ring with carved pilasters, southern memorial altar with paired tortoise-pedestal steles and spirit table, circumferential flagstone viewing promenade, low weathered granite perimeter walls with open entry, glowing stone lanterns, granite benches, specimen Korean red pines and zelkova trees, and deep -7.5 m hillside skirt (est, approxFacade, approxDims)."
 }

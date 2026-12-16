@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-stadium-baseball.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     129.0615,
     35.194
   ],
-  "notes": "Reusable procedural Korean pro baseball stadium and sports park archetype (CC0-1.0, own work, no brands). Curved horseshoe tiered bowl, cantilevered canopy, emerald turf and ochre infield diamond, central LED scoreboard, 4 cantilevered floodlight towers, and deep concrete slope skirt."
+  "notes": "Reusable procedural Korean pro baseball stadium and sports park archetype (CC-BY-SA-4.0, own work, no brands). Curved horseshoe tiered bowl, cantilevered canopy, emerald turf and ochre infield diamond, central LED scoreboard, 4 cantilevered floodlight towers, and deep concrete slope skirt."
 }

@@ -7,7 +7,7 @@
 //   1. public/models/heroes/shared-kr-hospital-univ.glb      (height ~36.0 m, ~54x34 m, ~55-85 KB, 2 draw calls)
 //   2. public/models/heroes/shared-kr-hospital-regional.glb  (height ~24.0 m, ~46x30 m, ~55-85 KB, 2 draw calls)
 //   3. public/models/heroes/shared-kr-hospital-medical.glb   (height ~16.5 m, ~38x26 m, ~50-80 KB, 2 draw calls)
-//   4. contributions/assets/shared-kr-hospital-{univ,regional,medical}.json (CC0-1.0)
+//   4. contributions/assets/shared-kr-hospital-{univ,regional,medical}.json (CC-BY-SA-4.0)
 //   5. scripts/regional-landmarks/reusable/hospitals.json    (18 regional Korean hospital placements)
 //
 // Run: TERRARIUM_CACHE=/tmp/terrarium_hospitals node scripts/gen-reusable-kr-hospitals.mjs
@@ -1294,7 +1294,7 @@ async function main() {
   ];
   const byVariant = Object.fromEntries(built.map(a => [a.variant, a]));
 
-  // Step 2: Write the 3 CC0-1.0 asset manifests in contributions/assets/.
+  // Step 2: Write the 3 CC-BY-SA-4.0 asset manifests in contributions/assets/.
   for (const a of built) {
     const manifestPath = path.join(REPO_ROOT, 'contributions/assets', `${a.id}.json`);
     const manifestDoc = {
@@ -1302,7 +1302,8 @@ async function main() {
       kind: 'landmark',
       name: `${a.nameEn} (${a.nameKo})`,
       files: [a.glb],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

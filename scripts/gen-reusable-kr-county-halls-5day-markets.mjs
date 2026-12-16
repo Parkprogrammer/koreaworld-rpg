@@ -1031,7 +1031,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.25,
     treePrefix: '군청사',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional county halls with deep granite retaining skirt, warm beige granite four-story main civic building, cantilevered entrance canopy with grounded portico piers and downward soffit glow, rooftop clock pavilion and flag mast, symmetric civil-service and council side wings, ceremonial granite steps, civic plaza medallion, flagpoles, benches, notice board, and grounded zelkova and pine trees (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional county halls with deep granite retaining skirt, warm beige granite four-story main civic building, cantilevered entrance canopy with grounded portico piers and downward soffit glow, rooftop clock pavilion and flag mast, symmetric civil-service and council side wings, ceremonial granite steps, civic plaza medallion, flagpoles, benches, notice board, and grounded zelkova and pine trees (est, approxFacade, approxDims).',
     build: buildCountyHall,
     makeBaseColl: (h) => [
       [-17.5, 17.5, -12.5, -0.5, +h.toFixed(2)],
@@ -1051,7 +1051,7 @@ const ARCHETYPES = {
     ev: 580,
     emissiveNight: 1.30,
     treePrefix: '전통5일장',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing rural Korean traditional 5-day markets with deep stone market yard skirt, twin open-sided timber-and-steel market halls with watertight giwa gable roofs, colorful striped cloth market awnings, stacked harvest produce display tables and crates, anchored hanging tungsten stall lamps, front open-air stall rows, wooden market entrance arch with unbranded plaque, open central festival courtyard, benches, and grounded village zelkova trees (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing rural Korean traditional 5-day markets with deep stone market yard skirt, twin open-sided timber-and-steel market halls with watertight giwa gable roofs, colorful striped cloth market awnings, stacked harvest produce display tables and crates, anchored hanging tungsten stall lamps, front open-air stall rows, wooden market entrance arch with unbranded plaque, open central festival courtyard, benches, and grounded village zelkova trees (est, approxFacade, approxDims).',
     build: buildFiveDayMarket,
     makeBaseColl: (h) => [
       [-17.0, -3.5, -10.5, -1.5, +h.toFixed(2)],
@@ -1072,7 +1072,7 @@ const ARCHETYPES = {
     ev: 580,
     emissiveNight: 1.28,
     treePrefix: '농산물직거래장터',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional farm direct-market pavilions with deep terraced stone plaza skirt, contemporary timber-and-glass local-food pavilion with watertight standing-seam zinc roof and glowing clerestory monitor, shaded veranda with produce display tables and harvest baskets, twin outdoor weekend direct-sales pergola stalls, rural wooden picnic bench sets, notice board, bollard lamps, and grounded orchard and zelkova trees (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional farm direct-market pavilions with deep terraced stone plaza skirt, contemporary timber-and-glass local-food pavilion with watertight standing-seam zinc roof and glowing clerestory monitor, shaded veranda with produce display tables and harvest baskets, twin outdoor weekend direct-sales pergola stalls, rural wooden picnic bench sets, notice board, bollard lamps, and grounded orchard and zelkova trees (est, approxFacade, approxDims).',
     build: buildFarmDirectMarket,
     makeBaseColl: (h) => [
       [-15.5, 15.5, -10.0, -1.0, +h.toFixed(2)],
@@ -1450,7 +1450,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1478,7 +1478,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

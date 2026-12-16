@@ -62,7 +62,7 @@ for (const entry of batch.landmarks) {
   const manifest = readJson(`contributions/assets/${id}.json`);
   const mCheck = checkManifestDoc(manifest, id, `contributions/assets/${id}.json`, f => readFileSync('public/' + f));
   assert.deepEqual(mCheck.errors, [], `${id}: manifest errors: ${mCheck.errors.join('; ')}`);
-  assert.equal(manifest.license, 'CC0-1.0');
+  assert.equal(manifest.license, 'CC-BY-SA-4.0');
   assert.equal(manifest.kind, 'landmark');
   assert.deepEqual(manifest.files, [meta.glb]);
   assert.ok(Math.abs(manifest.origin[0] - hero.lon) < 1e-4 && Math.abs(manifest.origin[1] - hero.lat) < 1e-4);

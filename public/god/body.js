@@ -6,7 +6,7 @@
 //     'koop:body-save' : 몸이 바뀌기 직전. 메모리에 든 몸 상태를 localStorage 에 바로 써야 한다.
 //     'koop:body' {id, prev, n, fresh, away} : 저장소를 새 몸 것으로 바꾼 뒤. 몸 상태를 localStorage 에서 다시 읽는다.
 //   설계와 불변식: docs/GOD-BODY.md
-import { PAY_DOM, isPayDay, daysSincePay } from '../lib/kr-holidays.js';
+import { PAY_DOM, isPayDay, daysSincePay, isBenefitDay, daysSinceBenefit } from '../lib/kr-holidays.js';
 import { detectRegion, seasonalUtility, housingShareOf } from '../lib/kr-life-economy.js';
 import { netPay, takeHome, yearEnd, YEAR_END, hiSettle, holBonus, eitc, EITC, npOn, NP_AVG_MAN, propTax, resTax, childAllow, wageK } from '../lib/kr-paycheck.js';
 export const STORE = 'seoulworld-rpg.body.v1';
@@ -111,9 +111,19 @@ export function skillsOf(n) {
 }
 /** 월 소득(만원, 추정): 일하는 사람은 연령대 평균 임금 x 사는 시도의 임금 비(kr-paycheck wageK), 소득 없는 사람은 용돈, 연금 수준 (walletOf 와 같은 기준) */
 export const placeOf = n => n.district || n.districtShort || n.sido || n.anchors?.home?.label || '';
+// 혼자 사는 일 없는 25~64세(연금 전)는 가족 용돈 대신 기초생활보장 생계급여 1인 가구 최대액(기준 중위소득 32 %; 2026 820,556원, 2027 875,533원,
+//   보건복지부 중앙생활보장위원회). 소득, 재산이 없다고 보고 모두 받는다고 단순화(추정: 실제 수급은 신청과 재산 기준을 거침)
+export const LIVELIHOOD = [['2026-01', 820556], ['2027-01', 875533]];
+export const livelihoodAt = (t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return [...LIVELIHOOD].reverse().find(r => ym >= r[0])?.[1] ?? LIVELIHOOD[0][1]; };
+export const onLivelihood = n => { const age = +n.age || 35; return /무직|^없음$|해당없음/.test(n.occupation || '') && /혼자/.test(n.family_type || '') && age >= 25 && age < 65 && !npOn(age); };
+// 주거급여(국토교통부, 기준 중위소득 48 % 이하): 생계급여 받는 사람이 월세면 그 급지 1인 기준임대료를 더 받음(월세가 기준임대료 이상이라고 단순화, 추정).
+//   급지: 1 서울, 2 경기, 인천, 3 광역시, 세종, 수도권 밖 특례시(창원), 4 그 밖. 1인 기준임대료 2026 36.9만, 30만, 24.7만, 21.2만, 2027 38.1만, 31.3만, 25.9만, 23.4만 원
+export const HOUSING_BEN = [['2026-01', [369000, 300000, 247000, 212000]], ['2027-01', [381000, 313000, 259000, 234000]]];
+export const rentTier = (regId, place = '') => /^(seoul|gangnam)$/.test(regId) ? 1 : /^(gyeonggi|incheon)$/.test(regId) ? 2 : /^(busan|daegu|daejeon|gwangju|ulsan|sejong)$/.test(regId) || /창원/.test(place) ? 3 : 4;
+export const housingBenAt = (tier, t = Date.now()) => { const ym = new Date(t + 9 * 36e5).toISOString().slice(0, 7); return ([...HOUSING_BEN].reverse().find(r => ym >= r[0]) ?? HOUSING_BEN[0])[1][tier - 1]; };
 export function payOf(n) {
   const age = +n.age || 35;
-  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
+  return n.sim?.wageMan || (NOJOB.test(n.occupation || '') ? (age < 25 ? 40 : age >= 65 ? 120 : npOn(age) ? NP_AVG_MAN : onLivelihood(n) ? Math.round((livelihoodAt() + (/월세/.test(n.housing_type || '') ? housingBenAt(rentTier(detectRegion(placeOf(n)).id, placeOf(n))) : 0)) / 1e3) / 10 : 60) : Math.round(PAY.find(p => age < p[0])[1] * wageK(detectRegion(placeOf(n)).id))); /* 63, 64세는 출생 연도에 따라 국민연금만(기초연금은 65세부터) */
 }
 // ===== 지갑: 월급날과 고정 지출 (단순화, 추정) =====
 // 2024 가계동향: 가구 월평균 소비지출 289만원, 평균소비성향 약 69% (2024 4분기 69.0%). 실수령은 lib/kr-paycheck.js netPay
@@ -176,7 +186,7 @@ const caOf = (n, fam, regId, t) => { const k = kd(t); return childAllow(childAge
 const eitcOf = (gross, sp, job, month) => job && month === EITC.m ? eitc((gross + (sp?.work ? sp.net / 0.9 : 0)) * 12 / 1e4, sp ? sp.work ? 'dual' : 'one' : 'single') : 0;
 /** 지갑 시작값(원, 추정): 월급날에서 며칠 지났는지에 따라 이번 달 생활비가 얼마나 남았는지 */
 export function walletOf(n, now = Date.now()) {
-  const { C } = monthOf(n, now), t = kd(now), since = Math.min(31, daysSincePay(now)), r = (h32('w' + n.uuid) % 1000) / 1000;
+  const { C } = monthOf(n, now), t = kd(now), since = Math.min(31, onLivelihood(n) ? daysSinceBenefit(now) : daysSincePay(now)), /* 생계급여는 20일에 들어옴 */ r = (h32('w' + n.uuid) % 1000) / 1000;
   return Math.max(1e4, Math.round(C * (0.2 + 0.8 * (1 - since / 31)) * (0.85 + 0.3 * r) / 1e3) * 1e3);
 }
 /**
@@ -185,11 +195,11 @@ export function walletOf(n, now = Date.now()) {
  */
 export function settleWallet(n, won, h, now = Date.now()) {
   const { net, C, save, housingShare, gross, sp, rentIdx, regId, head } = monthOf(n, now), w0 = Number.isFinite(won) ? won : walletOf(n, now);
-  let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0; /* ye: 연말정산과 명절 상여를 합친 월급 외 몫 */
+  let w = w0, inc = 0, sav = 0, out = 0, pay = 0, ye = 0; const liv = onLivelihood(n); /* ye: 연말정산과 명절 상여를 합친 월급 외 몫 */
   const start = now - Math.min(h, 92 * 24) * 36e5;
   for (let t = Math.ceil((start + 9 * 36e5) / 864e5) * 864e5 - 9 * 36e5; t <= now; t += 864e5) { // KST 자정마다
     const d = kd(t).d;
-    if (isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); w += net - save + y; inc += net + y; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
+    if (liv ? isBenefitDay(t) : isPayDay(t)) { const y = (kd(t).m + 1 === YEAR_END.m && gross > 0 ? yearEnd(gross, (n.uuid || n.name || '') + ':' + kd(t).y) : 0) + hiSettle(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1) + holBonus(gross, n.uuid || n.name || '', kd(t).y, kd(t).m + 1).won + eitcOf(gross, sp, gross > 0, kd(t).m + 1) + propTax(n.housing_type, rentIdx, n.uuid || n.name || '', kd(t).m + 1) + resTax(regId, kd(t).m + 1, head) + caOf(n, familyOf(n), regId, t); w += net - save + y; inc += net + y; sav += save; if (w < 0) { sav += w; w = 0; } pay++; ye += y; } /* 추가 납부가 남은 돈보다 크면 저축에서 */
     let o = C * (1 - housingShare) / 30 + (d === 1 ? C * housingShare : 0); o = Math.min(o, Math.max(0, w)); w -= o; out += o;
   }
   const R = x => Math.round(x / 100) * 100;

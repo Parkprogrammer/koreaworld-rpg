@@ -9,7 +9,7 @@ export const KINDS = {
   zone:     { dir: 'zones',         maxBytes: 1536 * 1024, maxTris: 120000, maxMeshes: 24, maxTex: 6, maxTexPx: 1024, maxExtent: 2500, skirt: 0,  centered: false },
   texture:  { dir: 'textures',      maxBytes: 256 * 1024,  maxTexPx: 1024 },
 };
-export const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'MIT'];
+export const LICENSES = ['CC0-1.0', 'CC-BY-4.0', 'CC-BY-SA-4.0', 'MIT'];
 // The game's GLTFLoader is trimmed (scripts/vite-gltf-lean.mjs): no Draco, Meshopt or KTX2 decoder, and most material
 // extensions are stripped. These four are kept. Others still load, but their effect is dropped (warning); decoders are errors.
 export const ALLOWED_EXT = new Set(['KHR_mesh_quantization', 'KHR_texture_transform', 'KHR_materials_emissive_strength', 'EXT_texture_webp']);
@@ -25,6 +25,14 @@ const td = new TextDecoder();
 const u8 = b => b instanceof Uint8Array ? b : new Uint8Array(b);
 const dv = b => new DataView(b.buffer, b.byteOffset, b.byteLength);
 const ascii = (b, s, e) => String.fromCharCode(...b.subarray(s, e));
+
+// glTF stores accessor bounds in the raw component type. Apply normalization
+// before the node scale and translation which restore the model dimensions.
+const positionDivisor = { 5120: 127, 5121: 255, 5122: 32767, 5123: 65535 };
+function positionBounds(accessor, edge) {
+  const d = accessor.normalized === true && positionDivisor[accessor.componentType];
+  return d ? edge.map(x => Math.max(-1, x / d)) : edge;
+}
 
 // ---------- GLB ----------
 export function parseGlb(buf) {
@@ -110,9 +118,12 @@ export function inspectGlb(buf, readUri = () => null) {
         if (mode === 4) st.tris += Math.floor((cnt || 0) / 3);
         else if (mode === 5 || mode === 6) st.tris += Math.max(0, (cnt || 0) - 2);
         const pa = acc[p.attributes?.POSITION];
-        if (pa?.min && pa?.max) for (let c = 0; c < 8; c++) {
-          const q = xf(m, [c & 1 ? pa.max[0] : pa.min[0], c & 2 ? pa.max[1] : pa.min[1], c & 4 ? pa.max[2] : pa.min[2]]);
-          for (let k = 0; k < 3; k++) { st.min[k] = Math.min(st.min[k], q[k]); st.max[k] = Math.max(st.max[k], q[k]); }
+        if (pa?.min && pa?.max) {
+          const lo = positionBounds(pa, pa.min), hi = positionBounds(pa, pa.max);
+          for (let c = 0; c < 8; c++) {
+            const q = xf(m, [c & 1 ? hi[0] : lo[0], c & 2 ? hi[1] : lo[1], c & 4 ? hi[2] : lo[2]]);
+            for (let k = 0; k < 3; k++) { st.min[k] = Math.min(st.min[k], q[k]); st.max[k] = Math.max(st.max[k], q[k]); }
+          }
         }
         const mat = json.materials?.[p.material];
         if (mat?.name) st.names.push(mat.name);
@@ -201,7 +212,7 @@ export function checkManifestDoc(doc, id, rel, getFile, readUri = () => null) {
   if (!KINDS[doc.kind]) errors.push(`${rel}: kind must be one of ${Object.keys(KINDS).join(', ')}`);
   if (!LICENSES.includes(doc.license)) errors.push(`${rel}: license must be one of ${LICENSES.join(', ')}`);
   if (typeof doc.author !== 'string' || !doc.author.trim()) errors.push(`${rel}: author is required (your name or GitHub id)`);
-  if (doc.license === 'CC-BY-4.0' && !(typeof doc.attribution === 'string' && doc.attribution.trim())) errors.push(`${rel}: CC-BY-4.0 needs an attribution line`);
+  if ((doc.license === 'CC-BY-4.0' || doc.license === 'CC-BY-SA-4.0') && !(typeof doc.attribution === 'string' && doc.attribution.trim())) errors.push(`${rel}: ${doc.license} needs an attribution line`);
   if (!(doc.ownWork === true || /^https:\/\//.test(doc.sourceUrl || ''))) errors.push(`${rel}: set "ownWork": true, or give the https sourceUrl of the exact CC0/CC BY item`);
   if (doc.sourceUrl && STORE_HINT.test(doc.sourceUrl)) warnings.push(`${rel}: sourceUrl is an asset store; make sure that item itself is CC0 or CC BY`);
   if (doc.noBrands !== true) errors.push(`${rel}: confirm "noBrands": true (no logos, trademarks, brand trade dress or copied designs)`);

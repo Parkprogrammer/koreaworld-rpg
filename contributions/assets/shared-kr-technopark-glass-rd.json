@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-technopark-glass-rd.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.10558,
     37.40293
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean regional technopark R&D hubs with granite civic plaza and deep retaining skirt, stepped glass curtainwall tower with vertical brushed-aluminum louvers, cantilevered sky-bridge roof overhang on V-struts, sheltered entry canopy with recessed cool-white soffit lighting, dry-fountain plaza deck, interlocking brushed-steel innovation sculpture on west plinth, benches, bollards, and grounded zelkova planters (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional technopark R&D hubs with granite civic plaza and deep retaining skirt, stepped glass curtainwall tower with vertical brushed-aluminum louvers, cantilevered sky-bridge roof overhang on V-struts, sheltered entry canopy with recessed cool-white soffit lighting, dry-fountain plaza deck, interlocking brushed-steel innovation sculpture on west plinth, benches, bollards, and grounded zelkova planters (est, approxFacade, approxDims)."
 }

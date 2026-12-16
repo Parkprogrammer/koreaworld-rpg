@@ -838,47 +838,31 @@ const loadSoutheast = () => import('./hero-regions/hero-southeast.js');
 const loadWest = () => import('./hero-regions/hero-west.js');
 const loadNortheast = () => import('./hero-regions/hero-northeast.js');
 const HERO_REGIONS = {
-  'city-hall': loadCityHall,
-  'gwanghwamun': loadCityHall,
   'seokjojeon': loadCityHall,
   'daehanmun': loadCityHall,
   'cheongwadae': loadCityHall,
   'changdeokgung-donhwamun': loadJongno,
   'changdeokgung': loadJongno,
   'bosingak': loadJongno,
-  'ddp': loadJongno,
   'cgp-gate': loadJongno,
-  'myeongdong-cathedral': loadNamsan,
   'namsan-tower': loadNamsan,
-  'seoul-station': () => import('./hero-regions/hero-station.js'),
-  'sungnyemun': loadNamsan,
-  'heunginjimun': loadNamsan,
   'national-museum': loadCentralHan,
   'war-memorial': loadCentralHan,
   'nodeul-island': loadCentralHan,
-  '63-building': loadCentralHan,
   'assembly': loadCentralHan,
-  'parc1': loadCentralHan,
-  'ifc-parc1': loadCentralHan,
   'peace-gate': loadSoutheast,
   'kspo-dome': loadSoutheast,
-  'lotte-tower': loadSoutheast,
   'jamsil-stadium': loadSoutheast,
-  'coex': loadSoutheast,
   'sac': loadSoutheast,
-  'tower-palace': loadSoutheast,
   'sebit': loadSoutheast,
   'dmc-mbc': loadWest,
   'worldcup': loadWest,
   'dokripmun': loadCityHall,
   'eunpyeong-hanok': loadWest,
-  'hyperion': loadWest,
   'gocheok-dome': loadWest,
   'botanic-greenhouse': loadWest,
   'dream-forest-tower': loadNortheast,
-  'wangsimni-station': loadNortheast,
   'seoul-forest': loadNortheast,
-  'seongsu-towers': loadNortheast,
 };
 
 // 원거리(2.4km~24km) 서울 스카이라인 전용 1-Draw-Call 경량 실루엣 빌더
@@ -1289,23 +1273,11 @@ export function createLandmarkManager({
   root.name = 'seoul-hero-landmarks';
   scene.add(root);
 
-  // 같은 지오메트리 버킷을 쓰고, 청기와와 역광 누각에만 별도 채움색을 적용한다.
+  // Only the Blue House needs a separate roof tint. Other gates bake lighting into their GLBs.
   const blueRoofMaterial = mats.heritage.clone();
   blueRoofMaterial.emissive.setHex(0x193d78);
-  const gateTimberMaterial = mats.heritage.clone();
-  for (const mat of [blueRoofMaterial, gateTimberMaterial]) {
-    for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(mat, slot, mat[slot]);
-  }
-  gateTimberMaterial.emissive.setHex(0xffffff);
-  gateTimberMaterial.onBeforeCompile = shader => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', LM.ashlar.gateTimberFrag);
-  };
-  allMats.push(blueRoofMaterial, gateTimberMaterial);
-  const heritageById = {
-    cheongwadae: blueRoofMaterial,
-    gwanghwamun: gateTimberMaterial,
-    'myeongdong-cathedral': gateTimberMaterial,
-  };
+  for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(blueRoofMaterial, slot, blueRoofMaterial[slot]);
+  allMats.push(blueRoofMaterial);
 
   // Zero-GC 프러스텀 컬링 스크래치
   const _projMat = new THREE.Matrix4();
@@ -1328,7 +1300,7 @@ export function createLandmarkManager({
     nearGroup.name = `lm-near-${meta.id}`;
     nearGroup.position.set(x, demY + yOff, z);
     nearGroup.visible = false;
-    root.add(nearGroup);
+    // Keep unloaded groups out of the scene. Three updates even invisible object matrices.
 
     const farMesh = meta.far ? buildFarSilhouette(meta.id, farMat) : null;
     if (farMesh) {
@@ -1350,7 +1322,7 @@ export function createLandmarkManager({
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
       farMesh,
-      heritageMaterial: heritageById[meta.id] ?? mats.heritage,
+      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : mats.heritage,
       loadRegion,
       nearLoaded: false,
       nearFetched: false, // 한 번이라도 빌더를 받아 조립했는지 (LRU 해제 후에도 유지, 지연 로딩 검증용)
@@ -1430,10 +1402,17 @@ export function createLandmarkManager({
       m.depthWrite = !cutaway && !m._oTr;
     }
   }
+  function attachNear(e) {
+    root.add(e.nearGroup);
+    e.nearLoaded = e.nearFetched = true;
+    e.fails = 0;
+    return e;
+  }
   function clearNear(e) {
     e.treeFree?.(); e.treeFree = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
     else for (const child of e.nearGroup.children) child.geometry.dispose();
+    e.nearGroup.removeFromParent();
     e.nearGroup.clear();
     if (e.ride) e.carriage = null;
     e.fit = null;
@@ -1513,9 +1492,7 @@ export function createLandmarkManager({
               m.set([cs, 0, -sn, 0, 0, h, 0, 0, sn, 0, cs, 0, x, y, z, 1], i * 16); [x, y, z].forEach((v, k) => { lo[k] = Math.min(lo[k], v - h); hi[k] = Math.max(hi[k], v + h); }); });
             e.treeFree = pbrSource.addTrees(e.trees || 'zelk', m, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2]);
           }
-          e.nearLoaded = e.nearFetched = true;
-          e.fails = 0;
-          return e;
+          return attachNear(e);
         })
         : e.loadRegion().then(builders => {
           if (disposed || gen !== e.nearGen) return e;
@@ -1531,10 +1508,7 @@ export function createLandmarkManager({
           if (e.id === 'botanic-greenhouse' || e.id === 'dream-forest-tower') {
             for (const mesh of e.nearGroup.children) mesh.castShadow = mesh.material === mats.accent;
           }
-          e.nearLoaded = true;
-          e.nearFetched = true;
-          e.fails = 0;
-          return e;
+          return attachNear(e);
           });
         })
       ).catch(err => {
@@ -1566,7 +1540,6 @@ export function createLandmarkManager({
     mats.metal.emissiveIntensity = lastTodId === 'night' ? 0.09 : lastTodId === 'sunset' ? 0.03 : 0.0;
     mats.heritage.emissiveIntensity = lastTodId === 'night' ? 0.24 : lastTodId === 'sunset' ? 0.12 : 0.0;
     blueRoofMaterial.emissiveIntensity = lastTodId === 'night' ? 0.32 : lastTodId === 'sunset' ? 0.14 : 0;
-    gateTimberMaterial.emissiveIntensity = lastTodId === 'night' ? 0.42 : 0.32;
     mats.glow.emissiveIntensity = lastTodId === 'night' ? 1.85 : lastTodId === 'sunset' ? 1.15 : lastTodId === 'morning' ? 0.35 : 0.18;
     for (const e of entries) syncGlb(e);
   }
@@ -1611,6 +1584,8 @@ export function createLandmarkManager({
       const nr = e.nearRadius * k, isNear = distanceSquared < nr * nr;
       if (e.collF === 1 && distanceSquared < (e.nearRadius + 1500) ** 2 && !(e.collRetry > now)) loadColl(e, now);
 
+      const pre = nr + e.pre;
+      if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) continue;
       if (isNear && !e.water && !e.demSynced && heightAt) {
         if (!hasTerrainAt || hasTerrainAt(e.x, e.z)) {
           const liveY = heightAt(e.x, e.z);
@@ -1631,7 +1606,6 @@ export function createLandmarkManager({
         e.nearGroup.position.y = e.demY + Math.sin(elapsed * 1.3) * 0.06;
       }
 
-      const pre = nr + e.pre;
       const evictR = pre + e.ev;
       if (e.nearPromise && distanceSquared > evictR * evictR) {
         if (e.nearLoaded) e.evictions++;

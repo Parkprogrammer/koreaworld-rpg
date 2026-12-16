@@ -45,7 +45,7 @@ const buildConsumers = {
   'twin/sources.json': ['public/twin/twin.js'],
   'twin/validation.json': ['public/twin/twin.js', 'scripts/build-twin-validation.mjs'],
   'turn-bans.json': ['public/carjack/street-traffic.js'],
-  'road-lanes.json': ['public/carjack/street-traffic.js', 'public/props-ext/lane-paint.js', 'scripts/match-osm-lanes.mjs'],
+  'road-lanes.json': ['public/carjack/street-traffic.js', 'scripts/build-road-paint.mjs', 'scripts/match-osm-lanes.mjs'],
   'stop-signs.json': ['public/props-ext/stop-signs.js'],
   'height-bars.json': ['public/props-ext/height-bars.js'],
   'lift-gates.json': ['public/props-ext/lift-gates.js'],
@@ -60,7 +60,7 @@ const buildConsumers = {
   'npc/who-pick.json': ['public/npc/who-pick.js'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
   'npc/places.json': ['public/npc/npc-places.js'],
-  'npc/life.json': ['public/npc/npc-life.js'],
+  'npc/life.json': ['public/npc/npc-ui.js'],
   'npc/stories.json': ['public/npc/npc-ui.js'],
   // 시정 대시보드(번들 밖, research/seoulsim/governance.mjs 가 굽는다)
   'gov/seoul-gov.json': ['public/gov/gov.js'],
@@ -186,7 +186,7 @@ for (const [path, source] of sources) {
 }
 assert.deepEqual(Object.fromEntries([...observed].map(([key, paths]) => [key, [...paths].sort()])), consumers);
 const publicJson = files('public/data', /\.json$/).map(path => path.slice('public/data/'.length));
-assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
+assert.deepEqual(publicJson.sort(), [...new Set([...Object.keys(consumers).filter(name => name !== 'world.json'), ...Object.keys(buildConsumers), 'arch-map/index.json', 'npc/manifest.json', 'hd/index.json', 'hd/sources.json', 'paint/index.json'])].sort()); // 한 파일이 두 표에 다 있을 수 있음(gov/korea-gov.json)
 
 // HD tiles are resolved relative to the external traffic module, not a
 // literal fetch path. Account for all deployed tiles and verify their revisions.
@@ -195,6 +195,17 @@ assert.ok(record(hdSources.inputs, sha => /^[a-f0-9]{64}$/.test(sha)));
 assert.ok(record(hdSources.regions, r => ['crossings','stops','signals','lanes','bumps','links']
   .every(k => Number.isSafeInteger(r[k]) && r[k]>=0)));
 assert.deepEqual(files('public/data/hd', /\.bin$/).sort(), Object.keys(hdIndex).map(id=>'public/data/hd/'+id+'.bin').sort());
+const paintIndex = json('paint/index.json');
+assert.deepEqual(files('public/data/paint', /\.bin$/).sort(), Object.keys(paintIndex).map(id=>'public/data/paint/'+id+'.bin').sort());
+for (const [id,rev] of Object.entries(paintIndex)) {
+  assert.match(id,/^-?\d+_-?\d+$/);
+  const b=read('public/data/paint/'+id+'.bin');
+  assert.equal(b.toString('ascii',0,4),'RPL1');
+  assert.equal(createHash('sha256').update(b).digest('hex').slice(0,10),rev);
+  assert.equal(b.length,2054+10*b.readUInt16LE(2052));
+  assert.equal(b.readUInt16LE(4),0);
+  for(let k=4;k<2052;k+=2)assert.ok(b.readUInt16LE(k)<=b.readUInt16LE(k+2));
+}
 const hdCounts = [0,0,0,0,0,0];
 for (const [id,rev] of Object.entries(hdIndex)) {
   assert.match(id,/^-?\d+_-?\d+$/);

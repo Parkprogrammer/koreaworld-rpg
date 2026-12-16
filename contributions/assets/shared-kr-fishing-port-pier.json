@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-fishing-port-pier.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     128.70329,
     34.83162
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean coastal fishing village coves with basalt seawall embankment, unoccluded recessed harbor water, traditional wooden coastal pavilion on granite plinth with crimson columns and giwa roof, seaward timber-deck fishing pier with white steel railings and mooring cleats, two moored unbranded coastal fishing boats, village fisheries kiosk with wooden drying rack, and grounded wind-sculpted coastal black pines (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal fishing village coves with basalt seawall embankment, unoccluded recessed harbor water, traditional wooden coastal pavilion on granite plinth with crimson columns and giwa roof, seaward timber-deck fishing pier with white steel railings and mooring cleats, two moored unbranded coastal fishing boats, village fisheries kiosk with wooden drying rack, and grounded wind-sculpted coastal black pines (est, approxFacade, approxDims)."
 }

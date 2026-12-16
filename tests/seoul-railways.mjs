@@ -1,7 +1,7 @@
 // Load the actual Seoul rail tiles without a rooftop-props update, as on phones.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene } from 'three';
+import { Scene, ShaderLib } from 'three';
 import * as THREE from '../src/three-ns.js';
 import { createRailways, wangsimniGaps } from '../public/props-ext/railways.js';
 
@@ -54,6 +54,21 @@ __game.mobile.lowSpecActive = true;
 const follow = async () => { for (const cb of timers.values()) cb(); await settle(); };
 await follow();
 const mobile = measure();
+// Time of day changes light on the same material and buffer. In particular,
+// don't rebuild the rail yard or require a player move for the night pass.
+const railMesh = scene.getObjectByName('railways');
+const shader = { ...ShaderLib.standard, uniforms: {} };
+railMesh.material.onBeforeCompile(shader);
+assert.ok(shader.fragmentShader.indexOf('#include <normal_pars_fragment>') < shader.fragmentShader.indexOf('void finishHall('));
+assert.match(shader.fragmentShader, /finishHall\(diffuseColor/);
+__game.env = { tod: 'night' };
+for (const [tod, value] of [['night', 1], ['sunset', .5], ['noon', 0]]) {
+  __game.env.tod = tod;
+  await follow();
+  assert.equal(shader.uniforms.hallNight.value, value);
+  assert.equal(scene.getObjectByName('railways'), railMesh);
+}
+assert.deepEqual(Object.keys(railMesh.geometry.attributes).sort(), ['aR', 'color', 'normal', 'position']);
 assert.ok(mobile < desktop);
 const old = scene.getObjectByName('railways');
 pos.x = 5346; pos.z = 568;
@@ -78,17 +93,23 @@ for (const [, p] of gaps) {
 let count = 0;
 for (const file of fs.readdirSync('public/rail').filter(n => /^s_.*[.]json$/.test(n))) {
   const tile = JSON.parse(fs.readFileSync('public/rail/' + file));
-  for (const [poly, , , top] of Object.values(tile.h || {}).flat()) {
+  for (const [poly, , deck, top] of Object.values(tile.h || {}).flat()) {
     pos.x = poly[0] / 10; pos.z = poly[1] / 10;
     await follow();
     const { position, aR } = scene.getObjectByName('railways').geometry.attributes;
-    let roof = false, rail = false;
+    let roof = false, rail = false, soffit = false, glazing = false, fascia = false;
     for (let i = 0; i < position.count; i++) {
       const d = Math.hypot(position.getX(i) - pos.x, position.getZ(i) - pos.z);
       if (d < .01 && Math.abs(position.getY(i) - top / 10) < .01) roof = true;
       if (d < 200 && Math.abs(aR.getY(i)) < 2) rail = true;
+      if (d >= .01) continue;
+      const v = aR.getY(i);
+      if (Math.abs(position.getY(i) - deck / 10) < .01 && v < -16) soffit = true;
+      if (v >= 32 && v < 64) fascia = true;
+      if (v >= 64) glazing = true;
     }
     assert.ok(roof && rail, JSON.stringify({ file, pos, roof, rail }));
+    assert.ok(soffit && fascia && glazing, JSON.stringify({ file, pos, soffit, fascia, glazing }));
     count++;
   }
 }

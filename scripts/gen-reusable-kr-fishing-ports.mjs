@@ -933,7 +933,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.25,
     treePrefix: '국가어항',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean national fishing ports with concrete quay apron, basalt seawall skirt, clear-span arched-roof live-fish auction hall with open seaward bays, blue and white fish crates and aerated tanks, two-story fisheries cooperative office and vertical ice tower, concrete breakwater arm with red-and-white harbor beacon, and unbranded moored coastal fishing trawler (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean national fishing ports with concrete quay apron, basalt seawall skirt, clear-span arched-roof live-fish auction hall with open seaward bays, blue and white fish crates and aerated tanks, two-story fisheries cooperative office and vertical ice tower, concrete breakwater arm with red-and-white harbor beacon, and unbranded moored coastal fishing trawler (est, approxFacade, approxDims).',
     build: buildFishingPortAuction,
     makeBaseColl: (h) => [
       [-16.0, 6.0, -11.0, 3.0, 9.20],
@@ -953,7 +953,7 @@ const ARCHETYPES = {
     ev: 560,
     emissiveNight: 1.20,
     treePrefix: '어촌포구',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean coastal fishing village coves with basalt seawall embankment, unoccluded recessed harbor water, traditional wooden coastal pavilion on granite plinth with crimson columns and giwa roof, seaward timber-deck fishing pier with white steel railings and mooring cleats, two moored unbranded coastal fishing boats, village fisheries kiosk with wooden drying rack, and grounded wind-sculpted coastal black pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal fishing village coves with basalt seawall embankment, unoccluded recessed harbor water, traditional wooden coastal pavilion on granite plinth with crimson columns and giwa roof, seaward timber-deck fishing pier with white steel railings and mooring cleats, two moored unbranded coastal fishing boats, village fisheries kiosk with wooden drying rack, and grounded wind-sculpted coastal black pines (est, approxFacade, approxDims).',
     build: buildFishingPortPier,
     makeBaseColl: (h) => [
       [-12.5, -3.5, -7.5, 1.5, +h.toFixed(2)],
@@ -973,7 +973,7 @@ const ARCHETYPES = {
     ev: 580,
     emissiveNight: 1.30,
     treePrefix: '수산어항',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean specialty seafood fishing ports with granite waterfront plaza and deep seawall skirt, twin wave-arched steel-and-membrane seafood market canopies over terraced blue-teal live-fish display tanks and warm linear stall lights, central compass paving medallion, waterfront timber boardwalk promenade, harbor light poles, grounded coastal pine planters, and sculptural sea-wave entry arch (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean specialty seafood fishing ports with granite waterfront plaza and deep seawall skirt, twin wave-arched steel-and-membrane seafood market canopies over terraced blue-teal live-fish display tanks and warm linear stall lights, central compass paving medallion, waterfront timber boardwalk promenade, harbor light poles, grounded coastal pine planters, and sculptural sea-wave entry arch (est, approxFacade, approxDims).',
     build: buildFishingPortPlaza,
     makeBaseColl: (h) => [
       [-17.0, -1.5, -10.0, 2.0, +h.toFixed(2)],
@@ -1352,7 +1352,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1380,7 +1380,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

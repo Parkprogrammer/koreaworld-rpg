@@ -1,6 +1,7 @@
 import { parkedScooter, scooterPaint, parkingPose } from '../props/parked-scooter.js';
 import { hypot } from '../lib/hyp.js';
 import { breakNow, holyDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
+import { TEMPLES } from '../journey/bell-core.js';
 export { holyDay };
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
@@ -9,9 +10,9 @@ export { holyDay };
 //   ex : 걷지 않고 서 있는 사람 (초등학교 앞 하교 마중 보호자와 아이 / 노점, 라면 가판 뒤 상인 / 벤치 앞에서 이야기하는 어르신 2~3명 / 홍대, 신촌 거리 공연자와 관객)
 // 데이터: public/data/npc/places.json (scripts/bake-npc-places.mjs). 시간대 규칙은 추정이다.
 const { floor, PI, sin, cos, atan2, max, min } = Math;
-// Pack two 1 m cell coordinates into a small integer. Cells 32,768 m
-// apart can share a bucket, but the exact distance check rejects those pairs.
-const cellKey = (x, z) => ((x & 32767) << 15) | (z & 32767);
+// A 128 by 128 grid of 1 m cells wraps around the player. Distant cells may
+// share a bucket. The exact distance check below rejects those pairs.
+const cellKey = (x, z) => ((x & 127) << 7) | (z & 127);
 const inW = (h, ws) => ws.some(([a, b]) => h >= a && h < b);
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); return x >>> 0; };
 
@@ -87,6 +88,15 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   // 생활 장면 자리 (Overture places, 정수 좌표 평평한 배열): 편의점 cv, 식당 밀집 거리 lu, 시장 mk, 교회와 성당(0), 절(1) ch
   const pg = (a = [], st = 2) => { const g = new Map(); for (let i = 0; i < a.length; i += st) { const x = toX((a[i + 1] + 12676000) / 1e5), z = toZ((a[i] + 3742000) / 1e5), k = floor(x / G) + ',' + floor(z / G); (g.get(k) || g.set(k, []).get(k)).push([x, z, a[i + 2] | 0]); } return g; };
   const SG = { cv: pg(P.cv), lu: pg(P.lu), mk: pg(P.mk), ch: pg(P.ch, 3) };
+  // 지방 교회와 절(서울 밖에는 places.json ch가 없음): 교회는 church-lights가 그린 십자탑 자리(scene.userData.churches, 그 둘레만),
+  //   절은 journey/bell-core.js TEMPLES(전국). places.json 자리에서 CH_DUP m 안이면 같은 곳으로 보고 뺀다
+  const CH_DUP = 40, TPL = TEMPLES.map(([, , la, lo]) => [toX(lo), toZ(la), 1]);
+  const chAround = (px, pz, r, cb) => {
+    const seen = [];
+    around(SG.ch, px, pz, r, p => { seen.push(p); cb(p); });
+    for (const L of [scene?.userData?.churches?.map(([x, z]) => [x, z, 0]) || [], TPL]) for (const p of L)
+      if (hypot(p[0] - px, p[1] - pz) < r && !seen.some(q => hypot(q[0] - p[0], q[1] - p[1]) < CH_DUP)) { seen.push(p); cb(p); }
+  };
   const around = (g, px, pz, r, cb) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const p of g.get(floor(px / G + i) + ',' + floor(pz / G + j)) || []) if (hypot(p[0] - px, p[1] - pz) < r) cb(p); };
   // 장면 하나: 자리(가장 가까운 보도) 둘레 후보 오프셋 중 보도이고 남과 0.75m 떨어진 곳에 한 명씩. f(k, u) -> [모습 번호, 로컬 x(옆), 로컬 z(앞, 가게 쪽 +), 바라보는 방향 더하기, 덧붙일 값]
   const grp = (out, id, p, n, f) => {
@@ -104,7 +114,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   let pr = null;
   const grips = [];
   const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
-  const sg = new Map(), NO = [], sgP = []; // sgP: 칸 배열 재사용(프레임마다 새 배열을 만들지 않게)
+  const sg = new Uint16Array(128 * 128), sgP = [[]]; // 0 is the shared empty bucket.
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
   const merge = parts => {
     const pos = [], nor = [], cl = [];
@@ -269,9 +279,10 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       });
       // 주말 교회와 성당(10:30~13:30 예배 뒤), 절(9~16시): 세 곳 중 두 곳 앞에 2~3명씩 작은 무리로 서서 인사하고 이야기한다. 어르신이 많다
       // 종교 명절(holyDay)엔 그 종교의 모든 곳 앞에 한 무리 더, 그날 시간대에 (평일이어도, 추정)
+      // 서울 밖은 십자탑 자리와 전국 절 목록으로(chAround)
       // 교회와 성당(p[2] 0)의 주일 예배는 일요일만(토요일, 평일 공휴일엔 없음; 지방 regional-crowd churchK와 같음), 절은 쉬는 날 모두
       const hd = holyDay(+now()), sun = kstDate(+now()).wd === 0;
-      if ((we || hd) && !rain) around(SG.ch, px, pz, K.chR, p => {
+      if ((we || hd) && !rain) chAround(px, pz, K.chR, p => {
         const hk = hd && hd.k === (p[2] ? 1 : 0), wk = p[2] ? we : we && sun; if (!wk && !hk) return;
         if (!inW(h, hk ? (wk ? [K.chH[p[2]], hd.w] : [hd.w]) : [K.chH[p[2]]])) return;
         const id = 'ch:' + (p[0] | 0) + ',' + (p[1] | 0), q = hs(id); if (!hk && q % 3 > 1) return;
@@ -345,13 +356,19 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       if (!pr) pr = mkProps();
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
-        // 1 m 칸 열쇠는 숫자로 (문자열 열쇠는 사람마다 프레임마다 10개씩 만들어 갱신 시간의 큰 몫이었다). 칸,순서는 그대로
-        sg.clear(); let pI = 0;
-        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) { const k = cellKey(floor(a.x), floor(a.z)); let c = sg.get(k); if (!c) { c = sgP[pI++] ||= []; c.length = 0; sg.set(k, c); } c.push(a); }
+        sg.fill(0); let pI = 0;
+        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) {
+          const k = cellKey(floor(a.x), floor(a.z));
+          if (!sg[k]) {
+            sg[k] = ++pI;
+            (sgP[pI] ||= []).length = 0;
+          }
+          sgP[sg[k]].push(a);
+        }
         for (const a of all) {
           // 횡단 대기자는 뒤에서 밀어도 차도로 밀려나지 않는다.
           if (a.ab || a.xg || a.sit || a.kdT > 0 || a.y == null) continue;
-          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sg.get(cellKey(floor(a.x) + i, floor(a.z) + j)) || NO) {
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sgP[sg[cellKey(floor(a.x) + i, floor(a.z) + j)]]) {
             if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
             const dx = a.x - b.x, dz = a.z - b.z;
             if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;

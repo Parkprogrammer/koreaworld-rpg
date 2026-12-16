@@ -20,6 +20,13 @@ const pack = () => Buffer.from(encodeHLOD(blocks));
 assert.ok(pack().equals(bytes), 'HLOD format changed');
 const outputs = {};
 const sites = [
+  // Hyundai Mokdong (OSM way 254292805) is a seven-storey store, not a
+  // fourth Hyperion tower. Estimate 5 m/floor including the roof garden.
+  // https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000
+  // Only the residential complex has a map pin. Leave its position and
+  // the store's independent shop and delivery records alone.
+  { key: '-19,8', i: 0, name: '현대백화점 목동점', start: [-9027.4, 4410.3], count: 11,
+    centre: [-9063.1, 4445.95], old: 220, roof: 35, geometryOnly: true },
   { key: '20,6', i: 96, name: '강변테크노마트', start: [10352.5, 3454.9], count: 61,
     centre: [10375, 3401], pin: [10375, 3477], old: 188.7, roof: 43.5, top: 188.7,
     mass: { w: 113, d: 100, r: 173, g: 171, b: 164 } },
@@ -62,6 +69,10 @@ for (const key of new Set(sites.map(s => s.key))) {
     b.h = s.roof;
     if (s.old !== s.roof) b.hEst = 1;
     const [x, z] = s.centre;
+    const near = blocks.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1);
+    assert.equal(near.length, 1);
+    Object.assign(near[0], { h: s.roof }, s.mass);
+    if (s.geometryOnly) continue;
     const [px, pz] = s.pin || s.centre;
     const matches = manifest.namedBuildings.filter(([u, v, , label]) =>
       (label === s.name || label === s.source) && ((u === x && v === z) || (u === px && v === pz)));
@@ -70,9 +81,6 @@ for (const key of new Set(sites.map(s => s.key))) {
     pin[3] = s.name;
     if (s.pin) [pin[0], pin[1]] = s.pin;
     pin[2] = Math.round(s.top);
-    const near = blocks.filter(b => Math.hypot(b.cx - x, b.cz - z) < 1);
-    assert.equal(near.length, 1);
-    Object.assign(near[0], { h: s.roof }, s.mass);
     if (!s.annex) {
       assert.equal(sFile, 's_' + tx + '_' + tz + '.json');
       const areas = (pickupAreas[sFile] || []).filter(([name]) => name !== s.name);

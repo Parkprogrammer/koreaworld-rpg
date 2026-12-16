@@ -79,34 +79,86 @@ export function make(L) {
       let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
       for (let i = 0; i < c.poly.length; i += 2) { x0 = Math.min(x0, c.poly[i]); x1 = Math.max(x1, c.poly[i]); z0 = Math.min(z0, c.poly[i + 1]); z1 = Math.max(z1, c.poly[i + 1]); }
       if (x1 < cx - R || x0 > cx + R || z1 < cz - R || z0 > cz + R || !isKr(ctx.manifest, (x0 + x1) / 2, (z0 + z1) / 2)) continue;
-      const near = roads.filter(r => r.pts?.length > 1 && r.c <= 7 && r.pts.some(([x, z]) => x > x0 - 30 && x < x1 + 30 && z > z0 - 30 && z < z1 + 30));
-      const blds = (args.blds || []).filter(b => b.pts && b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1);
-      const G = new Map(), gk = (x, z) => Mfloor(x / 4) + ',' + Mfloor(z / 4), taken = (x, z) => { for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const [px, pz] of G.get((Mfloor(x / 4) + a) + ',' + (Mfloor(z / 4) + b)) || []) if (Mhypot(px - x, pz - z) < 4) return true; return false; };
-      const mark = (x, z) => { const k = gk(x, z); (G.get(k) || G.set(k, []).get(k)).push([x, z]); };
-      for (const t of list) if (t.x > x0 - 8 && t.x < x1 + 8 && t.z > z0 - 8 && t.z < z1 + 8) mark(t.x, t.z);
-      const inField = (x, z) => c.fields.some(([fx, fz, ux, uz, hl, hw]) => { const dx = x - fx, dz = z - fz; return Math.abs(dx * ux + dz * uz) < hl + 2 && Math.abs(-dx * uz + dz * ux) < hw + 2; });
-      // 캠퍼스 안길(campus-data roads: [폭, 종류, 추정, x, z, ...]) 모두 = 피할 길에도 넣음
-      const CR = c.roads.map(r => { const pts = []; for (let i = 3; i < r.length; i += 2) pts.push([r[i], r[i + 1]]); return { w: r[0], pts }; });
-      near.push(...CR);
-      for (const r of CR) {
-        const k = hash(r.pts[0][0] * 0.91 + 17, r.pts[0][1] * 1.13 - 9) < 0.45 ? 0 : 1, hw = r.w / 2;
+      // 배치 반경 안의 후보에 필요한 32 m 칸만 색인한다.
+      x0 = Math.max(x0, cx - R); x1 = Math.min(x1, cx + R);
+      z0 = Math.max(z0, cz - R); z1 = Math.min(z1, cz + R);
+      const col = x => Mfloor((x - x0) / 32), row = z => Mfloor((z - z0) / 32);
+      const width = col(x1) + 1, last = row(z1), lanes = [], buildings = [];
+      const index = (grid, item, left, top, right, bottom) => {
+        const endX = Math.min(width - 1, col(right)), endZ = Math.min(last, row(bottom));
+        for (let j = Math.max(0, row(top)); j <= endZ; j++)
+          for (let i = Math.max(0, col(left)); i <= endX; i++) (grid[j * width + i] ||= []).push(item);
+      };
+      let work = 0;
+      for (const b of args.blds || []) {
+        if (++work % 128 === 0) yield;
+        if (b.pts && b.x1 > x0 && b.x0 < x1 && b.z1 > z0 && b.z0 < z1)
+          index(buildings, b, b.x0, b.z0, b.x1, b.z1);
+      }
+      // 4 m 칸 양쪽에 8 m 여유를 두고 이미 있는 나무를 그대로 참조한다.
+      const G = new Map(), stride = Math.ceil((x1 - x0) / 4) + 6;
+      const cell4 = (x, z) => Mfloor((z - z0) / 4) * stride + Mfloor((x - x0) / 4);
+      const taken = (x, z) => {
+        const k = cell4(x, z);
+        for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
+          const trees = G.get(k + a + b * stride);
+          if (trees) for (const t of trees) if (Mhypot(t.x - x, t.z - z) < 4) return true;
+        }
+        return false;
+      };
+      const mark = t => {
+        const k = cell4(t.x, t.z), trees = G.get(k);
+        if (trees) trees.push(t); else G.set(k, [t]);
+      };
+      for (const t of list) {
+        if (++work % 128 === 0) yield;
+        if (t.x > x0 - 8 && t.x < x1 + 8 && t.z > z0 - 8 && t.z < z1 + 8) mark(t);
+      }
+      const inField = (x, z) => {
+        for (const f of c.fields) {
+          const dx = x - f[0], dz = z - f[1];
+          if (Math.abs(dx * f[2] + dz * f[3]) < f[4] + 2 && Math.abs(-dx * f[3] + dz * f[2]) < f[5] + 2) return true;
+        }
+        return false;
+      };
+      const addLane = (ax, az, bx, bz, pad) => {
+        const left = Math.min(ax, bx) - pad, right = Math.max(ax, bx) + pad;
+        const top = Math.min(az, bz) - pad, bottom = Math.max(az, bz) + pad;
+        if (right >= x0 && left <= x1 && bottom >= z0 && top <= z1)
+          index(lanes, { ax, az, bx, bz, pad }, left, top, right, bottom);
+      };
+      for (const r of roads) if (r.c <= 7 && r.pts?.length > 1) {
         for (let i = 1; i < r.pts.length; i++) {
-          const [ax, az] = r.pts[i - 1], [bx, bz] = r.pts[i], l = Mhypot(bx - ax, bz - az);
+          if (++work % 128 === 0) yield;
+          const a = r.pts[i - 1], b = r.pts[i];
+          addLane(a[0], a[1], b[0], b[1], r.w / 2 + 1);
+        }
+      }
+      // 캠퍼스 안길은 원래의 [폭, 종류, 추정, x, z, ...] 배열에서 직접 읽는다.
+      for (const r of c.roads) for (let i = 5; i < r.length; i += 2) {
+        if (++work % 128 === 0) yield;
+        addLane(r[i - 2], r[i - 1], r[i], r[i + 1], r[0] / 2 + 1);
+      }
+      for (const r of c.roads) {
+        const k = hash(r[3] * 0.91 + 17, r[4] * 1.13 - 9) < 0.45 ? 0 : 1, hw = r[0] / 2;
+        for (let i = 5; i < r.length; i += 2) {
+          const ax = r[i - 2], az = r[i - 1], bx = r[i], bz = r[i + 1], l = Mhypot(bx - ax, bz - az);
           if (l < 6) continue;
-          yield;
           const ux = (bx - ax) / l, uz = (bz - az) / l, n = Math.max(1, Math.round((l - 4) / 12));
           for (let j = 0; j <= n; j++) {
+            if (j % 4 === 0) yield;
             const t = 2 + (l - 4) * j / n;
-            for (const e of [1, -1]) {
+            side: for (let e = 1; e >= -1; e -= 2) {
               const x = ax + ux * t - uz * e * (hw + 1.8), z = az + uz * t + ux * e * (hw + 1.8);
               if (Mhypot(x - cx, z - cz) > R || !pipF(x, z, c.poly) || taken(x, z) || inField(x, z)) continue;
               if (c.gate && Mhypot(x - c.gate[0], z - c.gate[1]) < 10) continue;
-              if (near.some(q => q.pts.some((p, m) => m && segD(x, z, q.pts[m - 1][0], q.pts[m - 1][1], p[0], p[1]) < q.w / 2 + 1))) continue;
-              if (blds.some(b => x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pipF(x, z, b.pts))) continue;
+              const cell = row(z) * width + col(x);
+              if (lanes[cell]) for (const q of lanes[cell]) if (segD(x, z, q.ax, q.az, q.bx, q.bz) < q.pad) continue side;
+              if (buildings[cell]) for (const b of buildings[cell]) if (x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1 && pipF(x, z, b.pts)) continue side;
               const h1 = hash(x * 3.1 + 7, z * 2.3 - 1), y = args.heightAt ? args.heightAt(x, z) : 0;
               if (!Number.isFinite(y)) continue;
               out.push({ x, y, z, c: 5, k, h: 8.5 + h1 * 2.5, rot: h1 * 2 * Math.PI, campus: c.id });
-              mark(x, z);
+              mark(out[out.length - 1]);
             }
           }
         }

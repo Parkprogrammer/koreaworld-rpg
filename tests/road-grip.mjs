@@ -1,0 +1,61 @@
+// 손으로 모는 차의 노면 붙잡는 힘(app-ext/fleet.js roadGrip, GRIP): 빗길 0.91, 눈길 0.4(추정), 언 길 0.2(교통안전공단 빙판 실험)
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { GRIP, roadGrip } from '../public/app-ext/fleet.js';
+import { steerRoad } from '../src/fleet/handling.js';
+import { setFleetSpecs } from '../src/fleet/specs.js';
+assert.deepEqual(GRIP, { wet: .91, snow: .4, ice: .2 });
+assert.equal(roadGrip(null), 1);
+assert.equal(roadGrip({ mode: 'clear' }), 1);
+assert.equal(roadGrip({ mode: 'rain' }), .91);
+assert.equal(roadGrip({ mode: 'clear', wetCover: .6 }), .91, '비 그친 뒤 젖은 길');
+assert.equal(roadGrip({ mode: 'snow' }), .4);
+assert.equal(roadGrip({ mode: 'clear', snowCover: 1 }), .4, '쌓인 눈');
+assert.equal(roadGrip({ mode: 'clear', snowCover: .4 }), 1);
+assert.equal(roadGrip({ mode: 'clear', icy: true, wetCover: 1 }), .2, '언 길이 먼저');
+// 근거 비: 빗길 44.7 / 48.9 m, 빙판 10.1 / 49.9 m
+assert.ok(Math.abs(44.652 / 48.898 - GRIP.wet) < .01); assert.ok(Math.abs(10.1 / 49.9 - GRIP.ice) < .01);
+// steerRoad gk: 빠를 때 회전이 붙잡는 힘만큼 줄고, 안 주면 예전과 같음
+const specs = setFleetSpecs(JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs);
+const spec = Object.values(specs).find(s => s.kind === 'car');
+const rate = gk => { const c = { speed: 25, steer: 0 }; let r = 0; for (let i = 0; i < 60; i++) r = gk == null ? steerRoad(c, spec, 1, 1 / 60, false) : steerRoad(c, spec, 1, 1 / 60, false, gk); return r; };
+assert.equal(rate(), rate(1));
+assert.ok(rate(.2) * 25 <= 9.5 * .2 + 1e-9, '언 길 옆 가속 한계');
+assert.ok(rate(.2) < rate(.4) && rate(.4) < rate(.91) && rate(.91) < rate(1));
+// 차 갱신에 쓰임(자동 주행은 빼고)
+const src = fs.readFileSync(new URL('../public/app-ext/fleet.js', import.meta.url), 'utf8');
+assert.match(src, /ai = c\.ai, gk = ai \? 1 : roadGrip\(\);/);
+assert.match(src, /spec\.brake \* 1\.4 \* gk/);
+assert.match(src, /spec\.accel \* acc \* min\(1, 2 \* gk\)/);
+assert.match(src, /steerRoad\(c, spec, steerIn, dt, dr, gk\)/);
+console.log('road-grip OK', rate(1).toFixed(3), rate(.2).toFixed(3));
+// 눈길, 언 길 알림(한 번)
+{ const { GRIP_MSG } = await import('../public/app-ext/fleet.js'); const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
+  for (const k of ['snow', 'ice']) assert.ok(en[GRIP_MSG[k]], 'en ' + k);
+  assert.match(src, /if \(gk < \.5 && c\._gw !== gk && abs\(c\.speed\) > 3\) \{ c\._gw = gk; onToast\?\.\(GRIP_MSG\[gk <= GRIP\.ice \? 'ice' : 'snow'\]\); \}/);
+  console.log('road-grip toast OK'); }
+// 연료: 50 L, 12 km/L(추정), 10 % 아래 경고, 떨어지면 가속 없음, 주유소에서 산 리터만큼 참
+{ const { FUEL, FUEL_MSG, fuelUse, coldK, NO_FUEL, KML } = await import('../public/app-ext/fleet.js'); const en = JSON.parse(fs.readFileSync('public/i18n/en.json'));
+  assert.deepEqual([FUEL.tank, FUEL.kmL, FUEL.warn], [50, 12, .1]); assert.equal(fuelUse(12000), 1); assert.equal(fuelUse(-600000), 50);
+  for (const k of ['low', 'empty']) assert.ok(en[FUEL_MSG[k]], k);
+  assert.match(src, /if \(fuelOn && c\.fuel <= 0 && acc > 0 && c\.speed >= 0\) acc = 0;/);
+    const ci = fs.readFileSync('public/interact/city-interact.js', 'utf8');
+  assert.match(ci, /const fw = fx === 'fuel' && Number\.isFinite\(track\) \? track : J\.menu\.fuel\[0\]\[1\];/);
+  assert.match(ci, /l = Math\.max\(0, Math\.min\(fw \/ fp, tk - f0\)\), back = Math\.floor\(\(fw - l \* fp\) \/ 10\) \* 10;/);
+  assert.match(ci, /c\.fuel = f0 \+ l;/);
+  { const J = JSON.parse(fs.readFileSync('public/data/city-interact.json')); assert.ok(J.t.fuelTank && J.t.fuelBack && en[J.t.fuelTank] && en[J.t.fuelBack]); }
+  assert.equal(coldK(25), 1); assert.equal(coldK(30), 1); assert.ok(Math.abs(coldK(-6.7) - 1 / .85) < 1e-9); assert.equal(coldK(-20), coldK(-6.7)); assert.equal(coldK(undefined), 1);
+  assert.ok(Math.abs(fuelUse(12000, -6.7) - 1 / .85) < 1e-9, '추운 날 15 % 더'); assert.ok(coldK(9.15) > 1.07 && coldK(9.15) < 1.09);
+  assert.match(src, /fuelUse\(c\.speed \* dt, globalThis\.__game\?\.weather\?\.liveData\?\.tempC, currentId\)/);
+  assert.equal(fuelUse(40000, 25, 'scooter_125'), 1); assert.equal(fuelUse(12000, 25, 'sedan_c'), 1); assert.ok(NO_FUEL.has('suv_ev') && NO_FUEL.has('ambulance') && !NO_FUEL.has('sedan_c'));
+  const specs = JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.map(r => r[0]); for (const k of [...NO_FUEL, ...Object.keys(KML)]) assert.ok(specs.includes(k), k);
+  assert.match(src, /c\.vid = currentId; const fuelOn = !c\.raceMode && !c\.raceLock && !NO_FUEL\.has\(currentId\);/);
+  console.log('fuel OK'); }
+// 연료 눈금: 속도계 안 작은 글자, 연료 차만, 10 % 이하 빨강, 안 쓰는 차면 숨김
+{ const { fuelGauge } = await import('../public/app-ext/fleet.js');
+  const mk = () => ({ id: '', style: {}, children: [], isConnected: true, textContent: '', appendChild(c) { this.children.push(c); } });
+  const sp = mk(), D = { getElementById: id => id === 'speed' ? sp : null, createElement: () => mk() };
+  const el = fuelGauge(true, 32, 50, D); assert.equal(sp.children.length, 1); assert.equal(el.textContent, '⛽ 64%'); assert.equal(el.style.color, '');
+  fuelGauge(true, 4, 50, D); assert.equal(el.textContent, '⛽ 8%'); assert.equal(el.style.color, '#f87171'); assert.equal(sp.children.length, 1, '한 번만 붙임');
+  fuelGauge(false, 4, 50, D); assert.equal(el.style.display, 'none'); fuelGauge(true, 50, 50, D); assert.equal(el.style.display, ''); assert.equal(el.textContent, '⛽ 100%');
+  console.log('fuel gauge OK'); }

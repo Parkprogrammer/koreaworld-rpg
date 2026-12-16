@@ -930,7 +930,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.25,
     treePrefix: '생태관 동물원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean ecological centers, ecoriums, and natural history museums with three stepped faceted elliptical steel-and-glass biodome vaults, cantilevered granite entrance canopy with soffit lighting, unoccluded recessed wetland reflecting pools with reeds and granite curbs, fossil and botanical courtyard plinths, grounded pine planters, benches, and warm pathway bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean ecological centers, ecoriums, and natural history museums with three stepped faceted elliptical steel-and-glass biodome vaults, cantilevered granite entrance canopy with soffit lighting, unoccluded recessed wetland reflecting pools with reeds and granite curbs, fossil and botanical courtyard plinths, grounded pine planters, benches, and warm pathway bollards (est, approxFacade, approxDims).',
     build: buildEcoDome,
     makeBaseColl: (h) => [
       [-16.0, 16.0, -9.5, 6.5, +h.toFixed(2)],
@@ -950,7 +950,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.30,
     treePrefix: '생태관 동물원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean coastal marine aquariums and ocean science pavilions with white aluminum-panel wave-curved upper gallery, deep-sea cobalt glass curtain wall with glowing cyan aquarium window bands, twin sculptural curved wave roof fins, octagonal ocean observatory wing, seaward timber boardwalk promenade with nautical balustrade, plaza wave sculpture, grounded coastal pines, and nautical bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal marine aquariums and ocean science pavilions with white aluminum-panel wave-curved upper gallery, deep-sea cobalt glass curtain wall with glowing cyan aquarium window bands, twin sculptural curved wave roof fins, octagonal ocean observatory wing, seaward timber boardwalk promenade with nautical balustrade, plaza wave sculpture, grounded coastal pines, and nautical bollards (est, approxFacade, approxDims).',
     build: buildMarineAquarium,
     makeBaseColl: (h) => [
       [-16.5, 14.5, -9.5, 5.5, +h.toFixed(2)],
@@ -969,7 +969,7 @@ const ARCHETYPES = {
     ev: 520,
     emissiveNight: 1.20,
     treePrefix: '생태관 동물원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional park zoos with twin curved glulam timber-and-stone entrance arches spanning a wide open walk-through central axis, symmetric ticket booths and visitor info kiosks with glowing fascia and warm suspended arch lanterns, rear shaded cedar pergola rest shelters with benches, grounded zelkova and pine park planters, unbranded trail-map signage totems, and warm bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional park zoos with twin curved glulam timber-and-stone entrance arches spanning a wide open walk-through central axis, symmetric ticket booths and visitor info kiosks with glowing fascia and warm suspended arch lanterns, rear shaded cedar pergola rest shelters with benches, grounded zelkova and pine park planters, unbranded trail-map signage totems, and warm bollards (est, approxFacade, approxDims).',
     build: buildRegionalZooGate,
     makeBaseColl: () => [
       [-15.5, -5.5, -5.0, 4.0, 8.50],
@@ -1349,7 +1349,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1377,7 +1377,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

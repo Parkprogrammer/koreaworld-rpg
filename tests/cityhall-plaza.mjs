@@ -19,7 +19,7 @@ assert.ok(asset.inline && asset.approxFacade && asset.approxDims && !asset.far &
 const contrib = json('contributions/assets/' + id + '.json');
 assert.deepEqual(contrib.origin, [asset.lon, asset.lat]);
 assert.deepEqual(contrib.files, [asset.glb]);
-assert.equal(contrib.license, 'CC0-1.0');
+assert.equal(contrib.license, 'CC-BY-SA-4.0');
 
 const x = (asset.lon - origin.lon) * origin.kx, z = (origin.lat - asset.lat) * origin.kz;
 const chunk = decodeChunk(new Uint8Array(readFileSync('public/chunks/c_0_0.bin')).buffer);

@@ -5,7 +5,7 @@ import { clockHour, closesAt, shopKey, isOpen } from './shop-hours.js';
 // 대상: 워커 상가 띠 면(projecting-signs facesFromShop: 띠 윗끝 st, 바깥 법선), 띠 칸 = 워커 띠 무늬,projecting-signs 차양과 같은 칸 폭 w = L / round(L / 4.5) 한 칸 = 가게 하나
 // 가게 종류(칸 가운데 해시): 35% 식당, 12% 편의점,24시간, 53% 소매. 밤 = 상가 재질 발광(environment shopGlow: 낮 0.04, 노을 0.52, 밤 1.15) > 0.8
 //   셔터 함(띠 윗끝 −1.8~−1.5m, 차양 밑, 칸 폭 −0.4m)과 유리문(0.95 × 2.1m, 칸 한쪽, 칸 폭 2.6m 이상)은 늘. 밤엔 소매 80%가 셔터를 내림(지면 ~ 함 밑; 게임 시계가 있으면 가게마다 닫는 시각부터, public/props/shop-hours.js)
-//   낮: 소매 30% 앞 진열대(3단, 1.4 × 0.9m), 밤: 식당 45%,편의점 70% 앞 탁자 1~2벌(탁자 + 의자 4, 벽 앞 0.55~2.45m), 식당 40% 앞 배달 오토바이 1~2대(벽과 나란히, 벽 앞 0.75m)
+//   낮: 소매 42% 앞 진열대(3단, 1.4 × 0.9m), 밤: 식당 45%,편의점 70% 앞 탁자 1~2벌(탁자 + 의자 4, 벽 앞 0.55~2.45m), 식당 40% 앞 배달 오토바이 1~2대(벽과 나란히, 벽 앞 0.75m)
 // 지방 청크(kr = manifest에 없는 청크, 원도심 이른 마감,공실 추정): 소매 밤 셔터 95%, 식당 40%도 밤에 셔터(탁자 없음), 편의점 아닌 가게 15%는 빈 가게
 //   (낮,밤 모두 셔터, 바랜 색 instanceColor, 진열대,탁자,오토바이 없음). 서울 청크는 그대로
 // 생략: 셔터,문은 띠 밑(지면 ~ st − 1.8)이 1.8~3.2m가 아닐 때(경사,높은 띠), 바닥 소품은 바닥 점(네 모서리,가운데 + 바깥 여유 0.3m)이 길(c ≤ 9, 다리 제외) 위,
@@ -61,7 +61,7 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
         }
         // 낮 진열대(소매): 벽 앞 0.05~0.95m, 칸 가운데 쪽
         let y;
-        if (!vac && !kind && h(3) < (ps ? 0.6 : 0.3) && w >= 2.2 && (y = free(t, -0.7, 0.7, 0.05, 0.95)) === y && room(0, 0.5, 0.85)) at(0, 0, y, { t: 1, ph: 2, s: [1, 1, -1], col: ONE, r: 160 });
+        if (!vac && !kind && h(3) < (ps ? 0.6 : 0.42) && w >= 4.1 && (y = free(t, -0.7, 0.7, 0.05, 0.95)) === y && room(0, 0.5, 0.85)) at(0, 0, y, { t: 1, ph: 2, s: [1, 1, -1], col: ONE, r: 160 });
         // 밤 탁자 세트: 문 쪽, 벽 앞 1.5m(세트 반경 0.95)
         let tables = 0;
         if (kind && !vac && !rc && h(4) < (kind === 1 ? 0.45 : 0.7)) for (let i = 0, m = 1 + (w >= 4 && h(5) < 0.5); i < m; i++) {
@@ -96,8 +96,22 @@ export function make({ THREE, createStreetProps, pip, hash, run, mergeParts, war
     // 1: 셔터(단위 1 × 1, 벽 앞 0.1m, 가로 골 12줄 + 밑 막대) / 3단 진열대(1.4 × 0.9m, 초록 단 + 상자 6개)
     const shut = [[pl(1, 1, 0, 0, 0.1), galv], ...[...Array(12)].map((_, i) => [pl(1, 0.012, 0, (i + 0.5) / 12, 0.105), slat]), [bx(1, 0.04, 0.05, 0, 0, 0.1), alu]];
     const tier = lin([0.2, 0.42, 0.24]), goods = [[0.8, 0.2, 0.1], [0.9, 0.55, 0.1], [0.85, 0.75, 0.2], [0.35, 0.6, 0.2]].map(lin);
-    const stand = [[bx(1.4, 0.35, 0.3, 0, 0, 0.8), tier], [bx(1.4, 0.6, 0.3, 0, 0, 0.5), tier], [bx(1.4, 0.85, 0.3, 0, 0, 0.2), tier],
-      ...[0, 1, 2].flatMap(i => [-0.35, 0.35].map((x, e) => [bx(0.5, 0.14, 0.24, x, [0.35, 0.6, 0.85][i], [0.8, 0.5, 0.2][i]), goods[(i * 2 + e) % 4]]))];
+    const stand = [[bx(1.4, 0.35, 0.3, 0, 0, 0.8), tier], [bx(1.4, 0.6, 0.3, 0, 0, 0.5), tier], [bx(1.4, 0.85, 0.3, 0, 0, 0.2), tier]];
+    // Fit shallow produce crates, rim and shelf labels inside the checked rack footprint.
+    const wood = lin([.63, .45, .26]), label = lin([.97, .90, .69]), slot = lin([.16, .12, .08]);
+    // Rest the fruit on its side so the round cross section faces the street.
+    const fruit = new THREE.SphereGeometry(.119, 5, 2).rotateX(Math.PI / 2);
+    for (let i = 0; i < 3; i++) for (const x of [-.35, .35]) {
+      const y = .35 + .25 * i, z = .8 - .3 * i;
+      stand.push([bx(.58, .11, .28, x, y, z), wood],
+        [pl(.145, .023, x, y + .059, z + .141), slot],
+        [pl(.105, .059, x + .19, y + .025, z + .142), label]);
+      for (const dx of [-.13, .13]) {
+        const cap = fruit.clone().rotateZ(dx * 4 + i).translate(x + dx, y + .114, z);
+        stand.push([cap, goods[(i * 2 + (x > 0 ? 1 : 0)) % 4]]);
+      }
+    }
+    fruit.dispose();
     // 2: 플라스틱 탁자(0.7m 각, 높이 0.72) + 의자 4(앉음판 0.42m 각 높이 0.42, 등판 0.4m, 앞뒤 다리 판), 흰색(instanceColor로 색)
     const chair = (x, z, ry) => [bx(0.42, 0.04, 0.42, 0, 0.4, 0), bx(0.42, 0.42, 0.04, 0, 0.44, -0.19), bx(0.38, 0.4, 0.03, 0, 0, 0.18), bx(0.38, 0.4, 0.03, 0, 0, -0.18)].map(g => [g.rotateY(ry).translate(x, 0, z), ONE]);
     const set = [[bx(0.7, 0.03, 0.7, 0, 0.7, 0), ONE], [bx(0.6, 0.7, 0.03), ONE], [bx(0.03, 0.7, 0.6), ONE], ...chair(0, 0.62, 0), ...chair(0, -0.62, Math.PI), ...chair(0.62, 0, Math.PI / 2), ...chair(-0.62, 0, -Math.PI / 2)];

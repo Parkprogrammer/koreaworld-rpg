@@ -6,8 +6,17 @@ import { ageFareOf, flatBusAt, sggOf } from '../lib/age-fare.js';
 import { outShare, outFare } from '../lib/taxi-out.js';
 import { LUNAR, lunarLate } from '../lib/kr-holidays.js';
 import { termDay } from '../lib/sun-times.js';
+import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
-export { lunarLate }; // lib/kr-holidays.js (trains.js 광역 전동차 심야 연장도 씀)
+export { lunarLate };
+// 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
+// 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
+export const selfStation = (S, name) => { if (/셀프/.test(name || '')) return true; let h = 2166136261; for (const c of String(name || '')) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296 < S.share; };
+export const fuelOf = (FP, vid, sido, name) => {
+  const k = FP.kind?.[vid] ?? 'gas', t = k === 'gas' ? { all: FP.gas, region: FP.region } : FP[k], p = t.region?.[sido] ?? t.all, S = FP.self;
+  if (!S || name == null || !S.kinds.includes(k)) return { k, p, self: false };
+  const self = selfStation(S, name); return { k, p: Math.round(self ? p - S.gap * (1 - S.share) : p + S.gap * S.share), self };
+}; // lib/kr-holidays.js (trains.js 광역 전동차 심야 연장도 씀)
 // 표(J.taxiRegion, J.transitRegion)에 없는 비수도권 시도는 생활 경제 모형(kr-life-economy.js REGIONS, 휴대폰과 같은 값, 추정)으로
 const ECO_BY = Object.fromEntries(Object.values(REGIONS).filter(r => !r.transit?.distSub && r.id !== 'national').map(r => [r.label, r.transit]));
 // 외식 물가 비: 지방 모드에서 그 시도 mealIdx / 서울 mealIdx (kr-life-economy.js, 휴대폰 생활비와 같은 값, 추정). 식당 메뉴판, 밥 먹기 값에 곱함
@@ -66,6 +75,9 @@ export async function createCityInteract(g) {
     const X = J.fare.xfer, h = hourNow(), dt = xfer ? Date.now() - xfer.t : -1, win = (h >= X.night[0] || h < X.night[1] ? X.nightMin : X.min) * 6e4;
     return dt >= 0 && dt <= win && xfer.k < X.max ? { n: Math.max(0, f - xfer.paid), k: xfer.k + 1, m: Math.round(dt / 6e4), base: Math.max(f, xfer.paid) } : { n: f, k: 0, base: f };
   };
+  // 서울 버스 종류별 어른 카드 요금(J.fare.busKind, 서울시 2023-08-12 조정: 간선, 지선 1,500, 광역 3,000, 마을 1,200원): 탈 때 온 버스 번호로.
+  //   광역은 9로 시작하는 네 자리, 마을버스는 '구 이름 + 두 자리'(종로01 등). 나이 요금, 심야, 조조, 지방은 그대로 둠(단순화)
+  const seoulBusFare = no => { const n = String(no ?? '').trim(), K = J.fare.busKind || {}; return /^9\d{3}$/.test(n) ? K.metro : /^[가-힣]+\d{1,2}(-\d)?$/.test(n) ? K.village : null; };
   const xferSay = x => x.k ? fmt(T.xferOn, { k: x.k, m: x.m }) : '';
   // 도시철도 거리비례 추가운임(J.fare.dist): 운임 거리 km에 대해 기본 거리를 넘은 몫을 구간마다 add원. 하차 때 냄
   const distExtra = (km, add = 100, D = J.fare.dist) => {
@@ -90,6 +102,7 @@ export async function createCityInteract(g) {
     if (active && !active()) return false;
     // 지갑(addWon, 휴대폰 결제와 공용)이 아직 없으면 무료로 둡니다
     if (q.addWon && (balance(q) < n || q.addWon(-n) === false)) { g.toast(fmt(T.poor, { n: n.toLocaleString() })); return false; }
+    if (q.addWon) { const c = inside?.c || cur; logSpend(c?.icon || (okMsg?.startsWith?.('🚌') ? '🚌' : okMsg?.startsWith?.('🚇') ? '🚇' : '💳'), c?.name || c?.label || (okMsg?.startsWith?.('🚌') || okMsg?.startsWith?.('🚇') ? T.spendTransit : ''), n); } // 최근 결제 내역: 가게 이름(카드 이용 내역처럼)
     sfx(n === J.fare.subway || n === J.fare.bus || n === J.fare.busNight || n === J.fare.early.subway || n === J.fare.early.bus || Object.values(J.transitRegion || {}).some(v => v.bus === n || v.subway === n) || okMsg?.startsWith?.('🚇') || okMsg?.startsWith?.('🚌') ? 'tap' : 'pay');
     if (okMsg) g.toast(okMsg);
     return true;
@@ -103,20 +116,7 @@ export async function createCityInteract(g) {
     if (!c || (c.m ? !c.m.parent : ++c.miss > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
     return c.m;
   };
-  const slotNear = (x, z, out) => {
-    for (const [name, kind, r, ox, oz, label, icon] of J.slots) {
-      const m = objNamed(name);
-      if (!m?.visible || !m.count) continue;
-      const a = m.instanceMatrix.array;
-      for (let i = 0; i < m.count; i++) {
-        const o = i * 16, px = a[o + 12], pz = a[o + 14], d = hypot(px - x, pz - z);
-        if (d > r + 1.5) continue;
-        // 로컬 (ox, oz)를 월드로: 행렬 첫 열 = 로컬 x축, 셋째 열 = 로컬 z축 (회전만, 스케일 1 가정)
-        const wx = px + a[o] * ox + a[o + 8] * oz, wz = pz + a[o + 2] * ox + a[o + 10] * oz;
-        out.push({ kind, x: wx, z: wz, y: a[o + 13], yaw: Math.atan2(a[o + 8], a[o + 10]), d: hypot(wx - x, wz - z), r, label, icon });
-      }
-    }
-  };
+  const slotNear = (x, z, out) => streetPropsNear(J.slots, objNamed, x, z, out);
   // 실제 상호 간판(signs.js userData.signInfo = [[x, z, yBottom, name, cat], ...])
   const shopNear = (x, z, out, drive) => {
     for (const grp of g.streamer.root?.children || []) for (const o of grp.children) {
@@ -318,6 +318,8 @@ export async function createCityInteract(g) {
   const drank = name => { if (J.minor?.drinks?.includes(name)) { drankAt = Date.now(); duiWarned = false; } };
   const duiCheck = () => { if (drankAt && !duiWarned && st.mode === 'drive' && Date.now() - drankAt < (J.dui?.ms ?? 3e5)) { duiWarned = true; g.toast(T.duiWarn); } };
   setInterval(duiCheck, 2000)?.unref?.();
+  // 음주단속 검문(traffic-ext/roadworks.js)이 묻는다: 마신 뒤 J.dui.ms 안인가
+  if (globalThis.__game) globalThis.__game.drankRecent = () => !!drankAt && Date.now() - drankAt < (J.dui?.ms ?? 3e5);
   function orderSeat(n, pr, c) {
     const r = inside; if (!r || !seatAt) return;
     drank(n); r.tab.push([n, pr]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
@@ -376,8 +378,9 @@ export async function createCityInteract(g) {
   };
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
   function effect(fx, icon, track) {
-    const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fp = J.fuelPrice.region?.[fr] ?? J.fuelPrice.gas, I = globalThis.__i18n; // 그 시도 휘발유 평균값
-    const say = fx === 'fuel' ? fmt(I?.tr?.(T.fuel) ?? T.fuel, { l: (J.menu.fuel[0][1] / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
+    const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fo = fuelOf(J.fuelPrice, st.car?.vid, fr, (inside?.c || cur)?.name ?? ''), fp = fo.p, I = globalThis.__i18n, fk = J.fuelPrice.kindKo[fo.k], fkn = I?.tr?.(fk) ?? fk, fT = fo.self ? T.fuel : T.fuelFull; // 그 시도 그 연료 평균값
+    const fw = fx === 'fuel' && Number.isFinite(track) ? track : J.menu.fuel[0][1]; // 가득 넣기는 낸 값(track), 아니면 메뉴 5만 원
+    const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (fw / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
     if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0)); }
     if (fx === 'game' && inside && seatAt) pop('🎮');
@@ -387,6 +390,13 @@ export async function createCityInteract(g) {
     if (fx === 'repair' || fx === 'fuel') {
       const c = st.car;
       if (fx === 'repair') { c.hp = 100; c.wrecked = false; }
+      // 산 리터만큼 연료통에(app-ext/fleet.js FUEL). 통에 안 들어가는 만큼은 넣지 않고 그 값은 돌려받음(주유기는 넣은 만큼만 계산)
+      if (fx === 'fuel' && c) {
+        const tk = c.tank ?? 50, f0 = Number.isFinite(c.fuel) ? c.fuel : tk, l = Math.max(0, Math.min(fw / fp, tk - f0)), back = Math.floor((fw - l * fp) / 10) * 10;
+        c.fuel = f0 + l; try { localStorage.setItem('seoulworld-rpg.fuel.v1', c.fuel.toFixed(2)); } catch {}
+        if (back > 0) g.quests?.().then(q => q?.addWon?.(back), () => {});
+        g.toast(fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: l.toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) + ' ' + fmt(I?.tr?.(T.fuelTank) ?? T.fuelTank, { f: c.fuel.toFixed(0), t: tk }) + (back > 0 ? ' ' + fmt(I?.tr?.(T.fuelBack) ?? T.fuelBack, { w: back.toLocaleString() }) : '')); pop('⛽'); return;
+      }
       g.toast(say); pop(fx === 'fuel' ? '⛽' : '🔧'); return;
     }
     if (fx === 'song' && inside?.room.kind === 'kara') return singGame(track);
@@ -590,6 +600,10 @@ export async function createCityInteract(g) {
       if (k === 'civic') rows.push([T.civicAsk, null, () => { g.toast(T.civicTip); return true; }]); // 주민등록법: 전입신고 14일 안
       if (k === 'civic') { const fc = g.weather?.()?.feelsC; if (fc >= 33 || fc <= -12) rows.push([fc >= 33 ? T.civicHeatAsk : T.civicColdAsk, null, () => { g.toast(fc >= 33 ? T.civicHeat : T.civicCold); dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'shelter', icon: fc >= 33 ? '🧊' : '♨️' } })); return true; }]); } /* 쉼터에서 쉬면 깃든 시민 기운 +10 (life.json acts.shelter) */ // 체감 33도 이상, -12도 이하인 날: 행정복지센터는 무더위쉼터, 한파쉼터 (전국 무더위쉼터 약 9만 3천 곳, 2026 보도)
       if (k === 'bank' && mk2 !== 'post') rows.push([T.bankAsk, null, () => { g.toast(T.bankTip); return true; }]); // 전기통신금융사기: 지급정지 요청
+      if (k === 'fuel' && st.car?.tank > 0 && Number.isFinite(st.car.fuel) && st.car.tank - st.car.fuel >= 1) { // 가득 넣기: 연료통에 들어갈 만큼, 그 값(원 단위)만
+        const fp = fuelOf(J.fuelPrice, st.car.vid, regionSido(st.pos) ?? '서울', c.name ?? '').p, l = st.car.tank - st.car.fuel, w = Math.round(l * fp);
+        rows.unshift([fmt(T.fuelFill, { l: l.toFixed(0) }), w, () => pay(w, fmt(T.paid, { i: c.icon, name: fmt(T.fuelFill, { l: l.toFixed(0) }), n: w.toLocaleString() })).then(ok => { if (ok) setTimeout(() => effect('fuel', c.icon, w), 1500); return ok; })]);
+      }
       if (k === 'car') rows.push([T.carAsk, null, () => { g.toast(T.carTip); return true; }]); // 자동차관리법 정기검사(비사업용 승용 4년 뒤 2년마다, 지연 과태료 4만 원부터)
       if (k === 'cycle') rows.push([T.cycleAsk, null, () => { g.toast(T.cycleTip); return true; }]); // 도로교통법: 자전거 안전모(2018, 벌칙 없음), 개인형 이동장치 면허와 안전모(2021-05)
       if (k === 'mobile') rows.push([T.mobileAsk, null, () => { g.toast(T.mobileTip); return true; }]); // 단말기유통법 폐지(2025-07-22) 뒤 지원금과 선택약정 25 %
@@ -660,7 +674,7 @@ export async function createCityInteract(g) {
         const o = near.get(ag.lineNo); if (!o || d < o[0]) near.set(ag.lineNo, [d, ag]);
       }
       for (const [d, ag] of near.values()) {
-        { rows.push([d, fmt(globalThis.__i18n?.tr?.(T.busEta) ?? T.busEta, { no: ag.showNo ?? ag.lineNo, name: ag.showName ?? ag.lineName, m: busEtaMin(J.busSpeed, d, ag.showNo ?? ag.lineNo, !!regionSido(c)), d: Math.round(d) })]); } // 틀을 먼저 번역하고 채운다. 노선 종류 평균 운행속도(J.busSpeed, lib/shop-hours busEtaMin)
+        { rows.push([d, fmt(globalThis.__i18n?.tr?.(T.busEta) ?? T.busEta, { no: ag.showNo ?? ag.lineNo, name: ag.showName ?? ag.lineName, m: busEtaMin(J.busSpeed, d, ag.showNo ?? ag.lineNo, !!regionSido(c), J.taxiSpeed), d: Math.round(d) })]); } // 틀을 먼저 번역하고 채운다. 노선 종류 평균 운행속도(J.busSpeed, lib/shop-hours busEtaMin)
       }
       rows.sort((a, b) => a[0] - b[0]);
       // 서울 시내버스는 대략 04:00 첫차, 00:30~01:00 막차. 그 사이에는 심야버스(N, 교통카드 2,500원)만 다닌다.
@@ -668,7 +682,7 @@ export async function createCityInteract(g) {
       // 지방 도시는 그 시도 시내버스 카드 요금 (서울 심야 N버스, 조조할인은 수도권 제도라 뺌)
       const rf = transitFare('bus', st.pos), h = hourNow(), [n0, n1] = J.busNightH, nt = rf == null && h >= n0 && h < n1, af = ageFare(nt ? 'busNight' : 'bus'), ez = !af && !nt && rf == null && h >= n1 && h < J.earlyH, fw = flatBusAt(J.fare.age.freeBus, regionSgg(st.pos)), fb = fw === 0, xs = xferOf(fb ? 0 : fw != null ? Math.min(fw, af ? af.n : fw) : af ? af.n : nt ? J.fare.busNight : ez ? J.fare.early.bus : rf ?? J.fare.bus), fare = xs.n; /* fb: 시군 버스 전면 무료(fare.age.freeBus) */
       const sub = nt ? [T.busNight, af?.say, xferSay(xs)].filter(Boolean) : [fb && T.busFree, fw > 0 && T.busFlat?.replace('{n}', fw), xferSay(xs), !fb && af?.say, ez && T.early, ...(rows.length ? rows.slice(0, 4).map(r => r[1]) : [T.busNone])].filter(Boolean); // 줄마다 따로
-      return show('🚏 ' + fmt(T.busStop, { s: c.s.name }), sub, [['🚌 ' + fmt(T.busWait, { n: fare.toLocaleString() }), null, () => { waitBus = { x: st.pos.x, z: st.pos.z, f: fare, xs }; g.toast(T.busWaiting); }]]);
+      return show('🚏 ' + fmt(T.busStop, { s: c.s.name }), sub, [['🚌 ' + fmt(T.busWait, { n: fare.toLocaleString() }), null, () => { waitBus = { x: st.pos.x, z: st.pos.z, f: fare, xs, std: rf == null && !nt && !af && !ez && fw == null }; g.toast(T.busWaiting); }]]);
     },
     taxi() {
       // 서울 중형택시 심야 할증(2022-12 시행): 22~23시, 02~04시 20 %, 23~02시 40 %. 100원 단위
@@ -905,7 +919,7 @@ export async function createCityInteract(g) {
       if (waitBus) {
         const tr = g.traffic();
         if (hypot(st.pos.x - waitBus.x, st.pos.z - waitBus.z) > 3 || st.mode !== 'walk') waitBus = null;
-        else if (tr?.nearestBus?.(st.pos, 16)) { const f = waitBus.f ?? J.fare.bus, xs = waitBus.xs; waitBus = null; pay(f).then(ok => { if (ok && tr.toggleBusRide()) { kpRide(f); busLeg = xs ? { paid: xs.base, k: xs.k } : null; g.toast(fmt(T.busBoard, { n: f.toLocaleString() })); } }); }
+        else if (tr?.nearestBus?.(st.pos, 16)) { const nb = tr.nearestBus(st.pos, 16), kf = waitBus.std ? seoulBusFare(nb?.showNo ?? nb?.lineNo) : null, x2 = kf && kf !== J.fare.bus ? xferOf(kf) : null; const f = x2 ? x2.n : waitBus.f ?? J.fare.bus, xs = x2 || waitBus.xs; waitBus = null; pay(f).then(ok => { if (ok && tr.toggleBusRide()) { kpRide(f); busLeg = xs ? { paid: xs.base, k: xs.k } : null; g.toast(fmt(T.busBoard, { n: f.toLocaleString() })); } }); }
       }
       if (crossL) {
         const p = st.pos, L = crossL;
@@ -914,4 +928,19 @@ export async function createCityInteract(g) {
       }
     },
   };
+}
+
+export function streetPropsNear(slots, objNamed, x, z, out) {
+  for (const [name, kind, r, ox, oz, label, icon] of slots) {
+    const m = objNamed(name);
+    if (!m?.count || !(m.visible || m.streetBatch?.visible)) continue;
+    const a = m.instanceMatrix.array;
+    for (let i = 0; i < m.count; i++) {
+      const o = i * 16, px = a[o + 12], pz = a[o + 14], d = hypot(px - x, pz - z);
+      if (d > r + 1.5) continue;
+      // 로컬 (ox, oz)를 월드로: 행렬 첫 열 = 로컬 x축, 셋째 열 = 로컬 z축 (회전만, 스케일 1 가정)
+      const wx = px + a[o] * ox + a[o + 8] * oz, wz = pz + a[o + 2] * ox + a[o + 10] * oz;
+      out.push({ kind, x: wx, z: wz, y: a[o + 13], yaw: Math.atan2(a[o + 8], a[o + 10]), d: hypot(wx - x, wz - z), r, label, icon });
+    }
+  }
 }

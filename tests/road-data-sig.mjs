@@ -10,7 +10,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-// the signature the game computes (public/carjack/street-traffic.js, public/props-ext/lane-paint.js, public/traffic-ext/autopilot.js)
+// the signature the game computes (public/carjack/street-traffic.js, scripts/build-road-paint.mjs, public/traffic-ext/autopilot.js)
 const roadSig = rs => { let h = 2166136261; for (const r of rs) for (let i = 0; i < r.length; i += 7) h = Math.imul(h ^ Math.round(r[i] * 10), 16777619); return (h >>> 0).toString(36) + ':' + rs.length; };
 const roads = JSON.parse(fs.readFileSync(path.join(ROOT, 'public/chunks/manifest.json'), 'utf8')).mapRoads;
 assert.ok(Array.isArray(roads) && roads.length > 1000, 'manifest.mapRoads');

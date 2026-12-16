@@ -5,14 +5,30 @@ export const PB = ['UpperArmL', 'UpperArmR', 'LowerArmL', 'LowerArmR', 'UpperLeg
 
 // Walk and Run contact the ground with the same foot at phases .10 and .50
 // in both shipped animation sets. Match fractional cycles, including the fade.
-export function switchClip(ins, key, rate = 1) {
+// In an interrupted crossfade the returning action can already carry most
+// of the weight. Resume it at its current time, even during a quick pivot.
+const FADE = .16;
+function resumeWeight(ins, next, dt) {
+  const left = Mx(0, ins.resumeEnd - next.getMixer().time - dt);
+  next.setEffectiveWeight(1 - left / FADE);
+  if (!left) ins.resumeEnd = 0;
+}
+export function switchClip(ins, key, rate = 1, dt = 0) {
   const next = ins.ac[key] || ins.ac.idle;
   if (!next) return;
   const safeRate = Number.isFinite(rate) && rate > 0 ? rate : 1;
   const name = ins.ac[key] ? key : 'idle';
-  if (ins.cl === name) { next.setEffectiveTimeScale(safeRate); return; }
+  if (ins.cl === name) {
+    next.setEffectiveTimeScale(safeRate);
+    if (ins.resumeEnd) resumeWeight(ins, next, dt);
+    return;
+  }
   const old = ins.ac[ins.cl];
-  next.reset().setEffectiveTimeScale(safeRate).setEffectiveWeight(1).play();
+  const interrupted = old && old.getEffectiveWeight?.() < 1;
+  const weight = interrupted && next.isRunning() ? next.getEffectiveWeight() : 0;
+  if (!weight) next.reset();
+  next.setEffectiveTimeScale(safeRate).setEffectiveWeight(1).play();
+  ins.resumeEnd = 0;
   if (old && old !== next) {
     if ((ins.cl === 'walk' && name === 'run') || (ins.cl === 'run' && name === 'walk')) {
       const a = old.getClip?.().duration || 0, b = next.getClip?.().duration || 0;
@@ -22,7 +38,19 @@ export function switchClip(ins, key, rate = 1) {
         old.setEffectiveTimeScale(safeRate * a / b);
       }
     }
-    old.crossFadeTo(next, .16, false);
+    if (interrupted) {
+      // Preserve each outgoing contribution, including a third pose if
+      // switching between walk, idle and run within a single fade.
+      const duration = FADE * (1 - weight);
+      for (const k in ins.ac) {
+        const a = ins.ac[k];
+        if (a === next || !a.enabled || !a.isScheduled()) continue;
+        if (!duration || !a.getEffectiveWeight()) a.stop();
+        else a.setEffectiveWeight(a.getEffectiveWeight()).fadeOut(duration);
+      }
+      ins.resumeEnd = next.getMixer().time + duration;
+      resumeWeight(ins, next, dt);
+    } else old.crossFadeTo(next, FADE, false);
   }
   ins.cl = name;
 }
@@ -488,7 +516,7 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   const pq = ins.pq ||= ins.pb.map(b => b?.quaternion.clone());
   for (let i = 0; i < pq.length; i++) ins.pb[i]?.quaternion.copy(pq[i]);
   restoreGrip(ins);
-  switchClip(ins, key, rate);
+  switchClip(ins, key, rate, dt);
   ins.mx.update(dt);
   for (const [bone, v] of ins.sh) bone.scale.copy(v);
   for (let i = 0; i < pq.length; i++) pq[i]?.copy(ins.pb[i].quaternion);

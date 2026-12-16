@@ -58,5 +58,11 @@ assert.equal(await ride(24000), 400, '30 km: 5 km마다 100원 x 4');
 assert.equal(await ride(48000), 1000, '60 km: 50 km까지 800원 + 8 km마다 200원');
 assert.equal(await ride(3000, 40), 0, '걸어서 옮겨 간 것은 타고 간 것이 아님');
 st.pos.set(0, 0, 0);
+// 8. 서울 버스 종류별 요금(J.fare.busKind): 온 버스가 광역(9xxx)이면 3,000원, 마을버스(종로01)면 1,200원, 간선은 1,500원. 환승이면 차액
+const busNo = async no => { tr.nearestBus = () => ({ agent: {}, showNo: no, lineNo: no }); now += 180 * 6e4; return (await paid(bus))[0]; };
+assert.equal(await busNo('9401'), J.fare.busKind.metro); assert.equal(await busNo('종로01'), J.fare.busKind.village); assert.equal(await busNo('472'), J.fare.bus);
+now += 180 * 6e4; await paid(gate); now += 5 * 6e4; tr.nearestBus = () => ({ agent: {}, showNo: '9401' }); assert.equal((await paid(bus))[0], J.fare.busKind.metro - J.fare.subway, '지하철 뒤 광역버스 환승은 차액');
+assert.deepEqual([J.fare.busKind.metro, J.fare.busKind.village], [3000, 1200]);
+tr.nearestBus = () => ({ agent: {} });
 Date.now = realNow;
 console.log('transit-transfer OK');

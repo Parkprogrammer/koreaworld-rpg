@@ -1,7 +1,7 @@
 // 시민 외형(아키타입)이 프로필의 성별, 나이와 맞는지 검사 (2026-12-11: 군중 외형과 프로필이 따로 놀던 문제)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { setNpcTemplates, pickCitizenArchetype, arFits, fitLook, hashString, isKid } from '../public/npc/core.js';
+import { setNpcTemplates, pickCitizenArchetype, arFits, fitLook, freeProfile, hashString, isKid } from '../public/npc/core.js';
 
 const J = p => JSON.parse(fs.readFileSync(p, 'utf8'));
 const T = J('public/data/npc/templates.json'), C = J('public/data/npc/seoul-citizens.json').citizens;
@@ -27,3 +27,13 @@ assert.ok(swapped > 0);
 const old = { uuid: 'x', sex: F, age: 80, occupation: '은퇴' }, [a3, n3] = fitLook('kr-youth-m', old, [], 1, all);
 assert.equal(n3, old); assert.equal(a3, 'kr-senior-f');
 console.log('npc-look ok', { swapped });
+
+// A citizen next to a bus must not also appear in the boarding queue.
+const double = { ...old, uuid:'second' };
+const used = new Set([old.uuid]);
+assert.equal(freeProfile(a3, old, [old,double], 0, used), double);
+assert.equal(freeProfile(a3, old, [old], 0, used), null);
+assert.equal(freeProfile(a3, {...old,npc_id:42}, [double], 0, used), null);
+const kid = fitLook(T.ar[5], old, [], 1, all)[1];
+const sibling = freeProfile(T.ar[5], kid, [old,double], 0, new Set([kid.uuid]));
+assert.ok(isKid(sibling) && sibling.guardianUuid === double.uuid && sibling.uuid !== kid.uuid);

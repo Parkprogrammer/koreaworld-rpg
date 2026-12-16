@@ -36,7 +36,7 @@ export function createStreetTraffic() {
   }
   // 아침 출근 정체는 평일만, 저녁은 주말 나들이 귀가 차도 막혀 날마다 (lib/shop-hours.js dayType, 추정)
   const rushOf = tod => tod === 'morning' && dayType() === 'wd' || tod === 'sunset';
-  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
+  const crowdNear = (x, z, r) => (G().npc?.crowd || []).filter(a => a && a.isCrowd && !a._rd && !a.ab && !a.st && !(a.wt > 0) && hypot(a.x - x, a.z - z) < r);
   const onWalk = (x, z) => G().streamer?.collider?.sidewalkAt?.(x, z) > -1e8;
   // 속도: 도로 등급에 맞추고, 출퇴근(아침,해질녘)에는 도시고속도로와 간선도로에 정체 파동을 만든다.
   // 파동은 같은 방향 차들이 공유하는 위치 위상이라 앞차부터 서고 뒤로 약 5 m/s로 번진다(실제 정체 충격파와 같은 방향). 정체 정도는 추정치다.
@@ -334,13 +334,13 @@ export function createStreetTraffic() {
       bEl.innerHTML = '<div style="width:44px;height:44px;margin:0 auto;border-radius:50%;background:#fff;border:5px solid #d62828;box-sizing:border-box;color:#111;font-size:17px;line-height:34px;font-variant-numeric:tabular-nums;letter-spacing:-.04em"></div><small style="display:block;margin-top:3px;font-size:10px;font-weight:700;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.8)"></small>';
       document.body.appendChild(bEl);
     }
-    const kmh = be ? Math.round(be.vl * 3.6) : 0, key = kmh + (be?.vo ? 'o' : be?.kr ? 'k' : 'e');
+    const szn = !!(be && (be.szR || be.sz)), kmh = be ? (szn ? 30 : Math.round(be.vl * 3.6)) : 0, key = kmh + (szn ? 's' : be?.vo ? 'o' : be?.kr ? 'k' : 'e'); // 어린이보호구역 길(src/traffic schoolZone, 단속 카메라 traffic-ext/school-cam.js와 같은 구역)은 30
     bEl.style.display = kmh ? '' : 'none';
     if (!kmh || key === bK) return;
     bK = key;
     bEl.firstChild.textContent = kmh;
-    bEl.lastChild.textContent = be.vo ? '제한속도' : '제한속도 추정';
-    bEl.title = be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
+    bEl.lastChild.textContent = szn ? '어린이보호구역' : be.vo ? '제한속도' : '제한속도 추정';
+    bEl.title = szn ? '어린이보호구역 제한속도 30km/h(도로교통법 12조), 구역 경계는 추정' : be.vo ? '제한속도 ' + kmh + 'km/h, OpenStreetMap 자료' : be.kr ? '제한속도 ' + kmh + 'km/h, 자료가 없어 도로 등급과 시가지 여부로 법정 속도 추정' : '제한속도 ' + kmh + 'km/h, 자료가 없어 이어진 도로나 서울 안전속도 5030으로 추정';
   }
   return {
     get limit() { return { loaded: limSt === 2, shown: bK }; },
@@ -364,7 +364,7 @@ export function createStreetTraffic() {
       garbage(tr, dt);
       uturn(tr, dt);
       // 탈 사람: 문 앞까지 걸어가면 탄다
-      for (const a of boarding) if (a.ab || !a.st) boarding.delete(a); else if (hypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.wt = 0; a.st = 0; boarding.delete(a); }
+      for (const a of boarding) if (a._rd || a.ab || !a.st) boarding.delete(a); else if (hypot(a.x - a.st.x, a.z - a.st.z) < 0.6) { a.ab = 1; a.wt = 0; a.st = 0; boarding.delete(a); }
       // 배달 오토바이 차로 사이 빠져나가기: 신호 대기 줄에서 앞차에 막히면 1,2차로 사이(차선 위)로 붙어 줄 앞으로 나간다.
       // 차 옆을 지나갈 폭(차 중심에서 1.7m)이 있어 앞차 판정에 걸리지 않고, 버스처럼 넓은 차 옆은 못 지나간다. 다시 달리면 원래 차로로 돌아간다.
       for (const ag of tr.agents) {
@@ -404,6 +404,11 @@ export function createStreetTraffic() {
         // 버스 정류장: 서 있는 동안 근처에서 기다리던 시민 몇 명이 앞문으로 걸어가 타고, 탈 사람이 있으면 그만큼 더 선다
         if (ag.isBus && m[2] > 0 && e.stopS > 0 && Math.abs(m[0] - e.stopS) < 4 && ag._bs !== e.id + ':' + ag.spawnN) {
           ag._bs = e.id + ':' + ag.spawnN;
+          // Once the local rider flow is ready, it owns both doors and
+          // the dwell clock. A second queue could take back the same
+          // passenger just after they stepped off the rear of this bus.
+          const flows = G().npc?.rcFlows;
+          if (!ag.hw && (e.kr ? flows?.ride : flows?.rideSeoul)) continue;
           const fx = m[7], fz = m[8], rx = -fz, rz = fx, dx = x + fx * ag.len * 0.35 + rx * (ag.wid * 0.5 + 0.6), dz = z + fz * ag.len * 0.35 + rz * (ag.wid * 0.5 + 0.6);
           const pick = crowdNear(dx, dz, 18).filter((a, i) => hash(i + ag.slot * 31, e.id) < 0.5).slice(0, 4);
           pick.forEach((a, i) => { a.st = { x: dx + fx * 0.4 * (i % 2), z: dz + fz * 0.4 * (i % 2), y: a.y, yaw: 0, s: 1 }; a.wt = 14; boarding.add(a); });

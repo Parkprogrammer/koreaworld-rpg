@@ -1,6 +1,6 @@
 """
 scripts/blender/gen_hero_changdeokgung_injeongjeon.py
-Blender 4.0.2 Headless Hero Landmark Generator (CC0-1.0)
+Blender 4.0.2 Headless Hero Landmark Generator (code: MIT, 3D model: CC-BY-SA-4.0)
 
 Changdeokgung Injeongjeon (National Treasure No. 225, UNESCO World Heritage).
 Three.js local frame (ry = 0.1071 rad, +Z South facing courtyard, +X East).

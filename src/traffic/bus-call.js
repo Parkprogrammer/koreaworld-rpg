@@ -34,3 +34,26 @@ export function stepBusDoors(bus, dt, now) {
   }
   if (!m[2]) { bus.doorAt = null; bus.waitUntil = 0; }
 }
+
+// At alighting the camera targets a walker at eye level. Test its boom
+// against this bus in bus-local coordinates once, without a scene raycast.
+// Allow a little space for the avatar beyond the 2.5 m wide body.
+export function frameBusExit(st, bus, shelters) {
+  const m = bus.motion, fx = m[7], fz = m[8];
+  const dx = Math.sin(st.camYaw), dz = Math.cos(st.camYaw);
+  const across = dx * fz - dz * fx, along = dx * fx + dz * fz;
+  const offset = (st.pos.z - m[6]) * fx - (st.pos.x - m[4]) * fz;
+  const gap = offset - (bus.wid || 2.5) / 2 - .3;
+  const reach = st.camDist * Math.cos(st.camPitch);
+  if (!(gap > 0 && across * reach > gap)) return;
+  const hit = gap / across;
+  if (Math.abs(along) * hit > bus.len / 2 + .3 || hit * Math.tan(st.camPitch) > 2.1) return;
+  // Props stream in over several frames. At an actual stop the doors
+  // give us a safe corridor even before the roof joins the scene.
+  // Mid-block, leave room for the roof only if there is one nearby.
+  const sign = along > 0 ? 1 : -1;
+  const canopy = bus.doorAt != null || shelters?.some(p => Math.abs(p.y - st.pos.y) < 3 &&
+    Math.hypot(p.x - st.pos.x, p.z - st.pos.z) < reach + 4);
+  const side = canopy ? -Math.min(.14, gap / reach) : .32;
+  st.camYaw = Math.atan2(sign * fx - side * fz, sign * fz + side * fx);
+}

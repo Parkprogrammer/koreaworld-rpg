@@ -511,14 +511,17 @@ def measure_flight(browser):
         cdp = page.context.new_cdp_session(page)
         evs, done = [], []
         cdp.on("Tracing.dataCollected", lambda d: evs.extend(d["value"]))
-        cdp.on("Tracing.tracingComplete", lambda d: done.append(1))
-        cdp.send("Tracing.start", {"categories": "blink.user_timing,toplevel,v8,disabled-by-default-v8.gc", "transferMode": "ReportEvents"})
+        cdp.on("Tracing.tracingComplete", lambda d: done.append(d))
+        # 느린 CI에서는 비행이 한 시간을 넘는다. toplevel과 세부 GC까지 받으면 Chrome 기록 버퍼가 차서 커밋 표시가 빠지고,
+        # 빠진 구간은 CPU 시간 대신 벽시계로 매겨진다. 판정에 쓰는 커밋 표시와 V8.GC* 구간만 기록한다.
+        cdp.send("Tracing.start", {"categories": "blink.user_timing,v8", "transferMode": "ReportEvents"})
         res = page.evaluate(flight_scenario)
         cdp.send("Tracing.end")
         t_end = time.time()
-        while not done and time.time() - t_end < 60:
+        while not done and time.time() - t_end < 300:
             page.wait_for_timeout(200)
         attribute_spikes(res, evs)
+        res["traceLost"] = not done or bool(done[0].get("dataLossOccurred"))
         return res
     finally:
         page.close()
@@ -990,8 +993,8 @@ with sync_playwright() as p:
 
         const gateChecks = [];
         for (const [id, heading, buckets] of [
-          ['sungnyemun', 0, 5],
-          ['heunginjimun', 90, 5],
+          ['sungnyemun', 0, 4],
+          ['heunginjimun', 90, 4],
           ['dokripmun', 180 - 0.691 * 180 / Math.PI, 4],
           ['peace-gate', 180 + 1.2235 * 180 / Math.PI, 5],
         ]) {
@@ -1003,7 +1006,15 @@ with sync_playwright() as p:
           g.tick(2, 1/60);
           g.renderer.render(g.scene, g.camera);
           const meshes = gate.nearGroup.children;
-          const shared = meshes.every(mesh => Object.values(g.landmarks.mats).includes(mesh.material));
+          // The two tiled gates batch against one baked atlas each. Count the
+          // actual single-material meshes, including the underside of the arch.
+          const atlasGate = id === 'sungnyemun' || id === 'heunginjimun';
+          const shared = atlasGate
+            ? gate.glbMats?.size === buckets &&
+              meshes.every(mesh => mesh.isMesh && gate.glbMats.has(mesh.material)) &&
+              new Set(meshes.flatMap(({ material }) => Object.values(material)
+                .filter(t => t?.isTexture).map(t => t.source))).size === 1
+            : meshes.every(mesh => Object.values(g.landmarks.mats).includes(mesh.material));
           const calls = g.renderer.info.render.calls;
           const visible = gate.nearGroup.visible;
           g.endShot();
@@ -1232,7 +1243,7 @@ try {
     `SENTINEL-04 flight did not exercise streaming commits: ${JSON.stringify(report.flightAttempts)}`);
   assert.ok(flight.traced, 'SENTINEL-08b flight trace (thread CPU / GC attribution) was not captured');
   assert.ok(flight.maxCommitCpuMs <= BUDGET.maxFlightCommitMs,
-    `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms: ${JSON.stringify(flight.legs)}`);
+    `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms${flight.traceLost ? ' (Chrome trace incomplete, missing spikes charged at wall time)' : ''}: ${JSON.stringify(flight.legs)}`);
   for (const [i, leg] of flight.legs.entries()) {
     assert.ok(leg.meters >= BUDGET.minFlightLegMeters && leg.kmh >= 495,
       `SENTINEL-08b flight leg ${i + 1} did not fly 500km/h over ${BUDGET.minFlightLegMeters} m: ${JSON.stringify(leg)}`);

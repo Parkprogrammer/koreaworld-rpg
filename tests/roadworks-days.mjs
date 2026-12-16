@@ -18,7 +18,7 @@ assert.match(readFileSync(new URL('../public/traffic-ext/freight.js', import.met
 // 폭염: 35도 이상 14~17시 옥외 작업 중지
 assert.equal(F.heatStop(15, 36), true); assert.equal(F.heatStop(13.5, 36), false); assert.equal(F.heatStop(15, 33), false); assert.equal(F.heatStop(17, 37.9), false); assert.equal(F.heatStop(17, 38), true, "38 이상 폭염중대경보는 종일");
 globalThis.__game = { weather: { liveData: { tempC: 35.2 } } }; assert.equal(F.heatStop(14), true);
-assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /const on = workHours\(h\) && worksDay\(\) && !heatStop\(h\);/);
+assert.match(readFileSync(new URL('../public/traffic-ext/roadworks.js', import.meta.url), 'utf8'), /const on = workHours\(h\) && worksDay\(\) && !heatStop\(h\), ck = checkpointOn\(h\);/);
 console.log('roadworks-days OK');
 // 겨울: 그 자리 평년 하루 평균 5도 아래면 공사 몫 WINTER_SHARE(긴급만)
 {

@@ -5,7 +5,8 @@
   "files": [
     "models/heroes/shared-kr-peace-observatory.glb"
   ],
-  "license": "CC0-1.0",
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
   "author": "yj-yu",
   "ownWork": true,
   "noBrands": true,
@@ -14,5 +15,5 @@
     127.2468,
     38.2856
   ],
-  "notes": "Original CC0-1.0 reusable procedural GLB representing Korean border peace and unification observatories featuring a deep mountain-ridge granite and basalt skirt, modern panoramic sloped north-facing glass viewing hall, semicircular rooftop lookout terrace with twin sightseeing telescopes, symbolic sweeping curved roof fin and beacon crown, adjacent traditional wooden Peace Bell Pavilion with paljak giwa roof and suspended closed bronze peace bell, low granite peace memorial wall, grounded mountain pines, and plaza lamp bollards (est, approxFacade, approxDims)."
+  "notes": "Original CC-BY-SA-4.0 reusable procedural GLB representing Korean border peace and unification observatories featuring a deep mountain-ridge granite and basalt skirt, modern panoramic sloped north-facing glass viewing hall, semicircular rooftop lookout terrace with twin sightseeing telescopes, symbolic sweeping curved roof fin and beacon crown, adjacent traditional wooden Peace Bell Pavilion with paljak giwa roof and suspended closed bronze peace bell, low granite peace memorial wall, grounded mountain pines, and plaza lamp bollards (est, approxFacade, approxDims)."
 }

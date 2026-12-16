@@ -1145,7 +1145,7 @@ const ARCHETYPES = {
     ev: 660,
     emissiveNight: 1.30,
     treePrefix: '출렁다리',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean lake and valley suspension bridges with stepped lakeside basalt-and-concrete abutment terraces and deep skirt (-6.5 m), unoccluded water channel, twin sculpted steel-cable suspension pylons (16.0 m) with crimson accents and glowing finials, cambered timber-and-glass-grate bridge deck with exact parabolic cables and vertical suspender rods, lakeside shaded viewing galleries with ticketing kiosk, interpretive board, benches, trailhead lanterns, and grounded waterside pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean lake and valley suspension bridges with stepped lakeside basalt-and-concrete abutment terraces and deep skirt (-6.5 m), unoccluded water channel, twin sculpted steel-cable suspension pylons (16.0 m) with crimson accents and glowing finials, cambered timber-and-glass-grate bridge deck with exact parabolic cables and vertical suspender rods, lakeside shaded viewing galleries with ticketing kiosk, interpretive board, benches, trailhead lanterns, and grounded waterside pines (est, approxFacade, approxDims).',
     build: buildSuspensionBridge,
     makeBaseColl: (h) => [
       [-18.0, -10.0, -6.5, 6.5, +h.toFixed(2)],
@@ -1166,7 +1166,7 @@ const ARCHETYPES = {
     ev: 640,
     emissiveNight: 1.30,
     treePrefix: '해안스카이워크',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean coastal cliff glass skywalks with granite-and-basalt retaining bastion and deep coastal skirt (-6.5 m), unoccluded turquoise surf cove and sea stacks, cantilevered horseshoe pale-cyan glass skywalk loop supported by sweeping white steel trusses with warm railing beacon strips, coastal visitor and shoe-cover kiosk crowned by an 11.2 m wind-sail canopy and mast, rear cliff anchor portal, east coastal stone shelter, viewing binoculars, interpretive board, benches, and wind-sculpted coastal black pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean coastal cliff glass skywalks with granite-and-basalt retaining bastion and deep coastal skirt (-6.5 m), unoccluded turquoise surf cove and sea stacks, cantilevered horseshoe pale-cyan glass skywalk loop supported by sweeping white steel trusses with warm railing beacon strips, coastal visitor and shoe-cover kiosk crowned by an 11.2 m wind-sail canopy and mast, rear cliff anchor portal, east coastal stone shelter, viewing binoculars, interpretive board, benches, and wind-sculpted coastal black pines (est, approxFacade, approxDims).',
     build: buildCoastalSkywalk,
     makeBaseColl: (h) => [
       [-16.5, -5.5, -9.5, 2.5, +h.toFixed(2)],
@@ -1186,7 +1186,7 @@ const ARCHETYPES = {
     ev: 680,
     emissiveNight: 1.25,
     treePrefix: '산악구름다리',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean mountain ridge cloud bridges and cliff skywalk shelters with extra-deep ridge rock-and-concrete skirt (-7.0 m), unoccluded mountain ravine floor, twin timber-clad steel portal towers (13.8 m and 11.4 m) with watertight pitched roofs and hanging amber lanterns, cambered timber-and-steel cloud bridge supported by underslung parabolic steel arch trusses and overhead suspension cables, north ridge observation rest gallery, interpretive ridge map board, viewing binoculars, wooden guardrails, and grounded Korean red pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean mountain ridge cloud bridges and cliff skywalk shelters with extra-deep ridge rock-and-concrete skirt (-7.0 m), unoccluded mountain ravine floor, twin timber-clad steel portal towers (13.8 m and 11.4 m) with watertight pitched roofs and hanging amber lanterns, cambered timber-and-steel cloud bridge supported by underslung parabolic steel arch trusses and overhead suspension cables, north ridge observation rest gallery, interpretive ridge map board, viewing binoculars, wooden guardrails, and grounded Korean red pines (est, approxFacade, approxDims).',
     build: buildMountainCloudbridge,
     makeBaseColl: (h) => [
       [-17.5, -9.5, -7.5, 4.5, +h.toFixed(2)],
@@ -1565,7 +1565,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1593,7 +1593,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

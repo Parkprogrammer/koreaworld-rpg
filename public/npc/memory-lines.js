@@ -1,4 +1,4 @@
-import { canInvite, nextPromise, promiseState } from './citizen-promise.js';
+import { canInvite, canWave, nextPromise, promiseState } from './citizen-promise.js';
 import { reunion, sawGreeting, pendingNewsReply } from './citizen-memory.js';
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
@@ -135,6 +135,12 @@ export function streetPromise(q, activity) {
     if (activity === 'errand_shop') return '볼일 보러 나왔다가 딱 만났네요! 오늘도?';
   }
   return q.phase === 'kept' ? '오늘도 파이팅! 우리 인사 잊지 않았죠?' : '오늘도? 우리 인사 기억나세요?';
+}
+
+// Candidate only. Losing the street bubble must not spend the day's greeting.
+export function promiseWelcome(q, place, at, activity) {
+  if (canWave(q,place,at))
+    return {line:streetPromise(q,activity), event:{type:'promise',action:'wave',place}};
 }
 
 // Recognise only complete replies. Questions about a plan never advance it.

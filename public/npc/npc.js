@@ -2,16 +2,15 @@ import { bondGreeting, inviteOnFoot } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
-import { canWave } from './citizen-promise.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
 import { outingGuide } from './outing-path.js';
 import { canStop, sameLevel, canApologize, settleBump } from './citizen-ties.js';
-import { apologyGreetings, apologyLine, streetIntroduction, streetPromise, witnessLine } from './memory-lines.js';
+import { apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
-import { schedulePace, streetPace } from './pace.js';
-import { idleCue, stepGait, writeFade, blendPoses } from './gait.js';
+import { schedulePace, streetPace, tempWalk, wxWalk } from './pace.js';
+import { idleCue, stepGait, writeFade, blendPoses, turnStride } from './gait.js';
 import { hypot as hy } from '../lib/hyp.js';
 // 시민(NPC) 관리자. Vite 번들 밖 모듈(lazy-entry의 extMod('npc')로 처음 쓸 때 받는다). 번들 함수와 three.js는 globalThis.__koopLib로 받고, CSS는 번들에 남는다.
 const { THREE, SEOUL_DONGS, assetUrl, segProj, mkEl, ldJ, svJ, n3, getSh, loadGlbGeometries, wanted, lifeText, FleetSpecs, T3 } = globalThis.__koopLib;
@@ -19,7 +18,7 @@ const { DataTexture, RGBAFormat, FloatType, NearestFilter, MeshDepthMaterial } =
 import {
   MemoryStream, NemotronBridge, selectHonorificRegister, hashString, HONORIFIC_REGISTERS,
   setNpcTemplates, fmtTpl, fmtClk, fmtA, computeSpawnWeight, evalHab, sidewalkFlowMultiplier,
-  expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, spkTp,
+  expandMultiGenRoster, SocialEngine, applyWorldEvents, cl, rd, isKid, addMem, npkTrait, mkO, pickCitizenArchetype, fitLook, freeProfile, spkTp,
   getArchetypeCadence, realHs, realSpd, stepWalkPhase, pickCrowdArchetype, stepNeighborGreeting, planAt, getDistrictCrowdWeights, stepTrack,
   setSchoolDay, setRestDay, setKidsDay, kidsDay, inClass,
 } from './core.js';
@@ -76,6 +75,16 @@ export function createNpcManager(
   let guests = [], guestOnly = false; const hide = new Set(); let nearAv = null, nearP = null;
   const o3 = new THREE.Object3D(), tmpCol = new THREE.Color(), accCol = new THREE.Color(), tmpV = new THREE.Vector3();
   o3.rotation.order = 'YXZ';
+  // The same palette colours recur across actors and frames. Only tint a scratch copy.
+  const palette = new Map();
+  function baseColor(hex) {
+    let color = palette.get(hex);
+    if (!color) {
+      if (palette.size >= 512) palette.clear();
+      palette.set(hex, color = new THREE.Color().setHex(hex));
+    }
+    return color;
+  }
 
   const [promptEl, tickerEl, drawerEl, bub, pillEl] = NC.p.map((s, i) => mkEl(i && i < 3 ? 'div' : 'button', s ? { id: 'npc-' + s } : { className: 'npc-bub' }, D.body));
   const setOpen = v => (open = v, cls(drawerEl, 'open', v), cls(pillEl, 'on', v));
@@ -678,10 +687,7 @@ export function createNpcManager(
     refreshN++;
     const low = lastLow = !!isLowSpec?.(), coreCap = low ? 5 : CORE_VIS;
     const h = effH(), wKey = effW(wMode), key = crowdKey(wKey, h), tx0 = floor(px / CS), tz0 = floor(pz / CS), dpOf = a => d2(a.x, a.z, px, pz);
-    if (d2(px, pz, lastPX, lastPZ) > 220 || key !== lastKey) { warmed = false; if (key !== lastKey) {
-        liveAct.clear();
-        for (const [id,a] of liveCr) if (!sim?.retainWalker(a)) liveCr.delete(id);
-      } }
+    if (d2(px, pz, lastPX, lastPZ) > 220 || key !== lastKey) warmed = false;
     const [cLat, cLon] = toLL(px, pz, 6), dGu = detectDistrict?.(cLat, cLon)?.name, krR = !dGu && streamer.korea?.detectRegion?.(cLat, cLon);
     curDia = krR ? dialectFor(krR.sido) : null;
     regCur = krR ? regCit.poolAt(krR, citizens, streamer.korea?.regions, streamer.korea?.places) : null;
@@ -702,13 +708,32 @@ export function createNpcManager(
       return [w, w.reduce((a, b) => a + b, 0)];
     };
     const rc = krR ? regCrowd()?.at(px, pz, h, new Date(Date.now() + 9 * 36e5).getUTCDate(), weekday(), breakNow(true)) : null, fh = rc ? 12.5 : h;
+    // Reserve the original actors before a weather, timetable or tile
+    // change replaces their boarding pavement. No additional draw slots.
+    const cr = [], keptCr = new Set(), busFlow = rc ? regRide : rideS, wkEnd = isWeekend();
+    const crMax0 = CROWD_MAX + (pl?.mul(px, pz, h, wkEnd) > 1.5 ? 18 : 0);
+    let crMax = rc ? rc.cap(crMax0) : crMax0;
+    if (low) crMax = min(7, crMax);
+    let traveling;
+    if (busFlow && (busFlow.pool || busFlow.pending || busFlow.walking || busFlow.homing)) {
+      busFlow.travelers(px, pz, busFleet(), a => {
+        const u = a.npc?.uuid;
+        if (cr.length >= crMax || liveCr.get(a._cid) !== a || !u || traveling?.has(u) || u === ux?.life?.n?.uuid || u === ride?.n.uuid) return;
+        (traveling ||= new Set()).add(u);
+        cr.push(a); keptCr.add(a._cid);
+      });
+    }
+    if (key !== lastKey) {
+      liveAct.clear();
+      for (const [id,a] of liveCr) if (!keptCr.has(id) && !sim?.retainWalker(a)) liveCr.delete(id);
+    }
     // regional crowd size from the building capacity of the chunk (public/korea/cp_*.bin), read at the same peak hour
     if (rc) n3((dx, dz) => regCap?.need(tx0 + dx, tz0 + dz));
     curGu = krR ? krR.sigungu : poolFor(px, pz, dGu)[0];
     modeLbl = T.sp.mk[wKey === 'rain' ? 'rain' : T.sp.win.find(([a, b]) => h >= a && h <= b)?.[2]] || T.sp.mk.default;
     const nets = sidewalks.active(tx0, tz0), allChains = nets.flatMap(n => n.chs), cold = !warmed, minD = cold ? 7 : 38;
     // 청크 야외 추정 인원(건물 수용력 × 시간대 곡선) → 군중 배율. 데이터 없으면 1(기존과 동일)
-    const tF = outF(h, !!krR), wkEnd = isWeekend(), mixAt = net => (dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, rc ? fh : h, wkEnd)) : 1) * (pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? rc.f : 1) * tF;
+    const tF = outF(h, !!krR), mixAt = net => (dens ? crowdMix(dens.outdoorAt(net.tx, net.tz, rc ? fh : h, wkEnd)) : 1) * (pl?.mul(mid(net.tx), mid(net.tz), h, wkEnd) || 1) * (rc ? rc.f : 1) * tF;
     // 군중 아키타입: 기존 구,시각,구역 가중치 × (0.5 + 2.5 × 생활 모형 묶음 비율). 기존 가중 0(예: 밤 아동)은 그대로 0
     const crowdArch = (it, zone) => {
       const m = dens && it.n && dens.groupMixAt(it.n.tx, it.n.tz, h, wkEnd);
@@ -733,12 +758,14 @@ export function createNpcManager(
     }
     if (!allChains.length) {
       audience.cast(null);
-      active = ride?.ag?.ab ? [ride.ag] : []; crowd = []; liveAct.clear(); liveCr.clear();
+      active = ride?.ag?.ab ? [ride.ag] : []; crowd = cr; liveAct.clear();
+      for (const id of liveCr.keys()) if (!keptCr.has(id)) liveCr.delete(id);
       if (ride?.ag?.ab) liveAct.set(ride.n.uuid, ride.ag);
       return;
     }
 
     const next = [], placed = [], byId = new Map(), candMap = new Map(), hasA = a => slots.has(a);
+    for (const a of cr) if (!a.ab) placed.push([a.x, a.z]);
     // 운동은 도로 상태를 보고 가속하므로 다른 활동처럼 보행 배수를 미리 곱하지 않는다.
     const walkFactor = act => act === 'exercise_run' ? 1 : T.ib[act]?.[0] || 1;
     const mkA = (arch, hs0, sp, ex, sm = 1) => {
@@ -752,6 +779,7 @@ export function createNpcManager(
     // Reuse the actor across refreshes so a half-played tune is not lost.
     const atGate = d2(px,pz,gateX,gateZ) < 110 && wKey !== NK[26] && weather?.mode !== 'snow';
     for (const npc of regCur ? regCur.pool : citizens) {
+      if (traveling?.has(npc.uuid)) continue;
       const tk = trk?.n === npc; if (tk && trk.in || atHome(npc, h)) continue;
       const sw = swFor(npc, h, wKey, NK[27], npc.districtShort), tg = tk && trk.ex || sw.target, ax = toX(tg.lon), az = toZ(tg.lat);
       if (atGate && sw.activity === 'park_leisure' && !tk && !hide.has(npc.uuid) &&
@@ -797,6 +825,7 @@ export function createNpcManager(
         return g ? { ...r, _c: g._c, _f: g._f, zone: g.zone, _p: g._p } : r;
       }).filter(r => r.npc.uuid !== ux?.life?.n?.uuid && !hide.has(r.npc.uuid));
     }
+    if (traveling) roster = roster.filter(r => !traveling.has(r.npc.uuid));
     for (const r of roster) {
       if (next.length >= coreCap || byId.has(r.npc.uuid)) continue;
       const prev = liveAct.get(r.npc.uuid);
@@ -825,7 +854,7 @@ export function createNpcManager(
     // 관계(routines.json rel): 같은 활동 시간인 친구, 동료, 이웃 한 명이 옆에서 함께 걷는다. 표: templates.json cw
     for (const ld of [...next]) {
       const ok = !ld.rehearsal && !ld.cmp && !isKid(ld.npc) && T.cw[ld.activity], [u] = ok && ld.npc.rel?.find(([u, k]) => ok.includes(k) && !byId.has(u) && planAt(findNpc(u), h)?.[2] === ld.activity) || [];
-      if (!u || next.length >= coreCap) continue;
+      if (!u || next.length >= coreCap || traveling?.has(u)) continue;
       const R = findNpc(u), pv = liveAct.get(u), ks = hashString(u) & 1 ? 1.7 : -1.7, [x, z] = kidXY(ld, ks);
       const ag = pv?.cmp === ld.npc.uuid && dpOf(pv) <= 215 ? pv : swOk(x, z, 2) && mkA(pickCitizenArchetype(R), hashString(u), { ch: ld.ch, pts: ld.pts, vi: ld.vi, d: ld.d, ln: ld.ln, x, z, sw: ld.sw, yaw: ld.yaw, zone: ld.zone, ks, _tv: -1 }, { gu: R.districtShort || curGu, activity: ld.activity, npc: R, spawnTag: ld.spawnTag, weight: ld.weight, target: ld.target, regime: ld.regime, placeLabel: ld.placeLabel, cmp: ld.npc.uuid });
       if (ag) { liveAct.set(u, ag); byId.set(u, ag); next.push(ag); }
@@ -844,7 +873,7 @@ export function createNpcManager(
       if (cur) { cur.hl = 1; cur.rd = destFor(cur.npc, cur.x, cur.z); cur.hs2 = fmtTpl(ui.rd.ask[cur.hs0 & 1], [cur.rd.l]); }
     }
 
-    const cr = [], arKeys = [...slots.keys()], cands = [];
+    const arKeys = [...slots.keys()], cands = [];
     // 군중은 생활 시뮬레이션 속 사람(public/npc/npc-sim.js): 집, 직장, 하루 일과를 가진 시민이 지금 밖에 나와 있는 만큼 선다
     if (sim && !sim.censusOn) sim.prep(nets.map(n => [n.tx, n.tz]), h, wkEnd);
     lastDem = []; lastRej = [0, 0, 0];
@@ -870,6 +899,7 @@ export function createNpcManager(
       const [cGu, gPool] = poolFor(mid(net.tx), mid(net.tz), curGu), [wsP, totP] = regCh(net) ? isoW(net.chs, ws) : [ws, tot];
       for (let s = 0; s < nCr; s++) {
         const id = `cr:${net.tx},${net.tz}:${s}`, prev = liveCr.get(id);
+        if (prev && (keptCr.has(id) || traveling?.has(prev.npc?.uuid) || byId.has(prev.npc?.uuid))) continue;
         // [BLDG-B] a regional crowd citizen kept on a chain cut off on all sides (placed while the chunks around were still loading) is
         // placed again once out of view (o: kept as it was when the new place is refused; no camera: never)
         let o = null;
@@ -885,17 +915,14 @@ export function createNpcManager(
       }
     }
     cands.sort((a, b) => (!!b.l - !!a.l) || (a.d - b.d)); lastCands = cands.length;
-    const keptCr = new Set();
     // The distance and sidewalk filters leave holes in the original slot numbers.
     // Keep returning residents, then fill accepted slots from unused local IDs.
-    const reserved = new Set();
+    const reserved = new Set(), used = new Set(byId.keys());
+    if (ux?.life?.n) used.add(ux.life.n.uuid);
+    for (const a of liveCr.values()) if (a.npc?.uuid) used.add(a.npc.uuid);
     if (sim?.censusOn) {
       for (const a of [...next, ...liveCr.values()]) if (a.npc?.npc_id) reserved.add(a.npc.npc_id);
     }
-    const crMax0 = CROWD_MAX + (pl?.mul(px, pz, h, wkEnd) > 1.5 ? 18 : 0);
-    let crMax = rc ? rc.cap(crMax0) : crMax0;
-    // low spec: at most 7 walkers (the people-in-view cap above still applies first)
-    if (low) crMax = min(7, crMax);
     const extras = pl?.ex(px, pz, h, wKey === NK[26], wkEnd, low) || [];
     const nearStage = extras[0]?.stage;
     // Leave room for the show within the existing cap on the last
@@ -910,7 +937,11 @@ export function createNpcManager(
       if (!sp || dp < minD || dp > 185 || (it.o && isoCh(it.c))) { if (it.o) { placed.push([it.o.x, it.o.z]); cr.push(it.o); keptCr.add(it.i); } else lastRej[!sp ? 0 : dp < minD ? 1 : 2]++; continue; }
       const Q = sim?.who(it.n.tx, it.n.tz, it.s, h, wkEnd, it.p, reserved);
       // 외형과 프로필을 맞춘다: 장소 규칙(학교 앞 아이, 공원 어르신)이 외형을 정하면 그에 맞는 시민을, 아니면 시민 프로필대로 외형을
-      const [fa, fn] = Q?.npc?.npc_id && slots.has(Q.ar) ? [Q.ar, Q.npc] : fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
+      const [fa, profile] = Q?.npc?.npc_id && slots.has(Q.ar) ? [Q.ar, Q.npc] : fitLook(pl?.ar(sp.x, sp.z, h, wkEnd, it.h, sp.zone) || (slots.has(Q?.ar) ? Q.ar : crowdArch(it, sp.zone)), Q?.npc || it.r, it.p, it.h, hasA);
+      const fn = freeProfile(fa, profile, it.p, it.h, used) ||
+        (!regCur && it.p !== citizens && freeProfile(fa, profile, citizens, it.h, used));
+      if (!fn) continue;
+      used.add(fn.uuid);
       const act = wKey !== NK[26] && (pl?.act(sp.x, sp.z, h, it.h) || Q?.act || planAt(fn, h)?.[2]), ag = mkA(fa, it.h, sp, { _cid: it.i, gu: it.g, npc: fn, spawnTag: Q ? ui.ak[act] || it.g : it.g, isCrowd: true, activity: act }, walkFactor(act));
       liveCr.set(it.i, ag); keptCr.add(it.i); cr.push(ag);
     }
@@ -919,8 +950,11 @@ export function createNpcManager(
       // 도시 뉴스 사건(nw:) 사람은 자리를 더 준다: 축제 관객, 마라톤 주자, 사고 구경꾼
       if (low && cr.length >= 7) break;
       if (cr.length >= CROWD_MAX + (e.i[0] === 'n' && e.i[1] === 'w' ? 44 : 12)) break; if (!slots.has(e.a)) continue;
-      const eh = hashString(e.i), [ea, en] = liveCr.has(e.i) ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
-      const ag = liveCr.get(e.i) || mkA(ea, eh, { pts: e.pts || [e.x, e.z], vi: 0, d: 1, x: e.x, z: e.z, yaw: e.y, _tv: -1 }, { _cid: e.i, npc: en, isCrowd: true, activity: e.ac, wt: e.pts ? 0 : 1e9, ph: e.ph, wv: e.wv });
+      const eh = hashString(e.i), old = liveCr.get(e.i), [ea, profile] = old ? [] : fitLook(e.a, (regCur?.pool || citizens)[eh % (regCur?.pool || citizens).length], regCur?.pool || citizens, eh >>> 3, hasA);
+      const en = old ? old.npc : freeProfile(ea, profile, regCur?.pool || citizens, eh >>> 3, used);
+      if (!en || traveling?.has(en.uuid) || byId.has(en.uuid)) continue;
+      used.add(en.uuid);
+      const ag = old || mkA(ea, eh, { pts: e.pts || [e.x, e.z], vi: 0, d: 1, x: e.x, z: e.z, yaw: e.y, _tv: -1 }, { _cid: e.i, npc: en, isCrowd: true, activity: e.ac, wt: e.pts ? 0 : 1e9, ph: e.ph, wv: e.wv });
       if (e.stage) {
         if (e.i === e.stage.id) e.stage.host = ag;
         else e.stage.fans.push(ag);
@@ -1246,7 +1280,8 @@ export function createNpcManager(
     // [BLDG-B] regional bus riders (npc/regional-crowd.js createBusRiders): citizens board and leave dwelling regional buses; outside
     // the regions every borrowed citizen is given back
     rcEnv.h = h; rcEnv.wkEnd = isWeekend();
-    if (regRide && (lastRc || regRide.pending || regRide.pool || regRide.walking || regRide.homing)) regRide.frame(dt, simT, lastRc ? globalThis.__game?.traffic?.agents || [] : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
+    const buses = busFleet();
+    if (regRide && (lastRc || regRide.pending || regRide.pool || regRide.walking || regRide.homing)) regRide.frame(dt, simT, lastRc ? buses : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
     // [BLDG-B] regional metro entrances: people come up the stairs and go down (npc/regional-crowd.js createMetroFlow)
     if (regMet && (lastRc || regMet.pool || regMet.walking || regMet.homing)) regMet.frame(dt, simT, lastRc ? scene.userData.mx : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 지하철 출입구도 같은 흐름(regional-crowd.js SEOUL_METRO_K, 출구 자리는 app-ext/subway.js scene.userData.mxSeoul): 지방이 아닐 때만
@@ -1254,18 +1289,18 @@ export function createNpcManager(
     if (metS && !lastRc && Math.abs(simT - mxST) > 2) { mxST = simT; mxSN = (scene.userData.mxSeoul?.() || []).filter(m => Math.abs(m.mx - px) < 200 && Math.abs(m.mz - pz) < 200); } /* 2초마다 200 m 안 출구만(전체 1,800곳) */
     if (metS && (!lastRc || metS.pool || metS.walking || metS.homing)) metS.frame(dt, simT, !lastRc ? mxSN : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, wkEnd: isWeekend() });
     // 서울 시내버스도 정류장에서 타고 내림(같은 createBusRiders, 서울 버스는 8~14초 정차): 지방이 아닐 때만
-    if (!lastRc && !rideS && !rideP) rideP = import('./regional-crowd.js').then(m => { if (!disposed) { rideS = m.createBusRiders({ seoul: 1 }); rideS.env = rcEnv; rideS.onBoard = seatBook(m).board; } }, () => {});
-    if (rideS && (!lastRc || rideS.pending || rideS.pool || rideS.walking || rideS.homing)) rideS.frame(dt, simT, !lastRc ? globalThis.__game?.traffic?.agents || [] : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
+    if (!lastRc && !rideS && !rideP) rideP = import('./regional-crowd.js').then(m => { if (!disposed) { rideS = m.createBusRiders({ seoul: 1 }); rideS.env = rcEnv; rideS.onBoard = seatBook(m).board; rideS.onAlight = busSeats.alight; } }, () => {});
+    if (rideS && (!lastRc || rideS.pending || rideS.pool || rideS.walking || rideS.homing)) rideS.frame(dt, simT, !lastRc ? buses : [], !lastRc ? crowd : [], { unseen: ridersUnseen, px, pz });
     // [BLDG-B] regional KTX stations: passengers out of the station doors after a train, travellers going in (createStationFlow)
     if (regKtx && (lastRc || regKtx.pool || regKtx.walking)) regKtx.frame(dt, simT, lastRc ? scene.userData.kx : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, h, now: performance.now() / 1e3 });
     // [BLDG-B] regional intercity terminals: boarding queues at the bays, people off arriving coaches (createTerminalFlow)
     if (regTerm && (lastRc || regTerm.pool || regTerm.walking)) regTerm.frame(dt, simT, lastRc ? scene.userData.tb : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, liveCrowd });
     // [BLDG-B] regional bus shelters: people wait under them and board the buses calling there (createShelterWait); the city shelters
     // (scene.userData.xsP) and the compact ones and sign poles (xsK) from src/props/bus-stops.js
-    if (regShel && (lastRc || regShel.pool || regShel.walking)) {
+    if (regShel && (lastRc || regShel.pending || regShel.pool || regShel.walking)) {
       const ud = scene.userData, v = (ud.xsPV | 0) + ',' + (ud.xsKV | 0);
       if (v !== shelV) { shelV = v; shelL = [...(ud.xsP || []), ...(ud.xsK || [])]; }
-      regShel.frame(dt, simT, h, lastRc ? shelL : [], lastRc ? globalThis.__game?.traffic?.agents || [] : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, we: !!lastRc?.we, liveCrowd });
+      regShel.frame(dt, simT, h, lastRc ? shelL : [], lastRc ? buses : [], lastRc ? crowd : [], { unseen: ridersUnseen, px, pz, ok: swOk, we: !!lastRc?.we, liveCrowd });
     }
     const all = active.concat(crowd); stepNeighborGreeting(all, simT, dt);
     // 서울에서 모르는 사람끼리는 인사하지 않는다: 관계(동료, 친구, 이웃)가 있거나, 동네 어르신끼리, 아이들끼리, 우연히 아는 사이(8%, 추정)일 때만 멈춰 목례하고 한마디
@@ -1294,7 +1329,7 @@ export function createNpcManager(
       !st.bike && !st.inCar && !st.seat && !isR && weather?.mode !== 'snow' &&
       !ux?.life?.sleeping && !globalThis.__game?.traffic?.riding);
     const pvS = dt > 0 && moved < 5 ? moved / dt : 0, alt = (playerPos.y || py) - py, flyH = st?.mode === 'fly' && alt > 4; pvX = px; pvZ = pz;
-    const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxV = (isR ? 1.1 : wxm === 'snow' ? .9 : 1) * (late ? .94 : 1);
+    const wxm = weather?.mode, icy = !!weather?.icy, snowL = (weather?.snowCover ?? 0) >= 1 /* 3 cm 넘게 쌓인 눈길도 조심조심(추정) */, late = h >= 23 || h < 5, wxS = (isR ? .18 : wxm === 'snow' ? .25 : wxm === 'wind' ? .15 : 0) + (late ? .12 : 0), wxW = wxWalk(isR, wxm, icy, snowL), wxV = (wxW === 1 ? tempWalk(weather?.liveData?.tempC) : wxW) * (late ? .94 : 1);
     const acc = a => (a.hl ? NCOL[0] : a.talkT > 0 ? NCOL[1] : a.specT > 0 ? NCOL[2] : at && !a.isCrowd && social.hasTopic(a.npc.uuid, at) ? NCOL[3] : 0);
 
     for (const a of all) {
@@ -1347,8 +1382,8 @@ export function createNpcManager(
         const history = social.journal.recall(u), tip = history?.tip;
         const pending = tip && !history.visits && !tip.noticed && tip.place === curGu && tip.until > now;
         // Let a conversation finish before the first wave. Reuse the existing proximity timer.
-        const wave = canWave(history?.promise,curGu,now);
-        if ((pending || wave) && (open || nc || hl)) a.gw = simT + 3;
+        const wave = promiseWelcome(history?.promise,curGu,now,a.activity);
+        if (pending && (open || nc || hl)) a.gw = simT + 3;
         const silent = history?.promise?.style === 'quiet' && history.promise.place === curGu;
         const rainBit = !silent && walkGreeting(saved[u],now,isR,clearWalk,a,toX,toZ);
         if (isWalkOffer(rainBit) && !(a.rainHeard & rainBit) && (open || nc || hl)) a.gw = simT + 3;
@@ -1356,8 +1391,9 @@ export function createNpcManager(
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
           outingWelcome(route,history.outing,d2(px,pz,toX(route.first.lon),toZ(route.first.lat)));
-        if (wave && !open && !nc && !hl && social.journal.apply({type:'promise',action:'wave',id:u,place:curGu,at:now})) {
-          a.wv = 2.2; a.gm = simT + 5; a.gl = streetPromise(history.promise,a.activity);
+        if (wave) {
+          a.gw = simT + .25;
+          if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT)) welcome = wave;
         } else if (pending && !open && !nc && !hl && social.journal.apply({type:'notice',id:u,place:curGu,at:now})) {
           a.wv = 2.2; a.gm = simT + 5; a.gl = streetIntroduction(tip);
         } else if (!silent && canThankForSeat(history?.seat,now) && !globalThis.__game?.traffic?.riding) {
@@ -1397,7 +1433,7 @@ export function createNpcManager(
         }
       }
       // 부딪힘: 걷는 플레이어가 빠르게 몸을 부딪치면 밀려 비틀하고 돌아보며 한마디 한다 (아는 사이면 웃어넘긴다)
-      const dh = hy(a.x - px, a.z - pz);
+      const dh = flyH || walking && pvS > 1.3 ? hy(a.x - px, a.z - pz) : Infinity;
       if (walking && pvS > 1.3 && dh < .62 && !(a.bkT > simT - 4) && !a.sit && !a.kdT && a.npc && sameLevel(a,playerPos)) {
         const k = a.wt > 99 ? 0 : .3 / max(dh, .1); a.x += (a.x - px) * k; a.z += (a.z - pz) * k; a.bkT = simT; a.wt = max(a.wt || 0, 1.1); a.ph = 0;
         const stamp = deed(a.npc.uuid, 'b');
@@ -1437,9 +1473,14 @@ export function createNpcManager(
           }
           const pace = canPass && dp < 4.5 && steer && steer.scale > .94 && !welcome
             ? courtesy.scale(a, lx, lz, speed, playerPos, dxP / dt, dzP / dt, simT, dt) : 1;
-          const stp = min(rem, speed * dt * (steer ? steer.scale : 1) * pace);
+          let stp = min(rem, speed * dt * (steer ? steer.scale : 1) * pace);
+          // Keep the crossing and escort pace. Ordinary walkers can pivot first.
+          if (stp > 0) {
+            if (rw || g || a._crossWalk) lk = 6;
+            else stp *= turnStride(a, lx, lz, dt);
+          }
           a.x += lx * stp; a.z += lz * stp;
-          mv = stp > 0; lk = mv ? 6 : 0;
+          mv = stp > 0;
         } else if (!rw && !g) { advanceWay(a, cr); idle(a); mv = !(a.wt > 0 || a.st); }
       } else if (nc) { lx = a.w.x - a.x; lz = a.w.z - a.z; lk = 7; }
       else if (spc) { lx = a.specX - a.x; lz = a.specZ - a.z; lk = 8; }
@@ -1468,9 +1509,18 @@ export function createNpcManager(
       const col = acc(a), k = slot.c.k++; slot.n++;
       if (a.buskLift) gy += a.buskLift;
       a._gy = gy; a._idx = k;
-      o3.position.set(a.x, gy, a.z); o3.rotation.set(a.kdT > 0 ? a.kdR : 0, a.yaw, 0); o3.scale.set(a.hs * (a.wf || 1), a.hs, a.hs * (a.wf || 1)); o3.updateMatrix(); /* wf: 체형 너비(look.js WIDTH, 아바타와 같은 표) */
+      // Upright walkers only rotate about Y. Keep the full YXZ transform for a fall.
+      const width = a.hs * (a.wf || 1);
+      if (a.kdT > 0) {
+        o3.position.set(a.x, gy, a.z); o3.rotation.set(a.kdR, a.yaw, 0);
+        o3.scale.set(width, a.hs, width); o3.updateMatrix();
+      } else {
+        const c = cos(a.yaw) * width, s = sin(a.yaw) * width;
+        o3.matrix.set(c, 0, s, a.x, 0, a.hs, 0, gy, -s, 0, c, a.z, 0, 0, 0, 1);
+      }
       slot.m.setMatrixAt(k, o3.matrix);
-      slot.m.setColorAt(k, col ? tmpCol.setHex(a.c).lerp(accCol.setHex(col), nc || hl ? .2 + .07 * sn6 : .16) : tmpCol.setHex(a.c)); if (slot.l && a.lk) slot.l.set(a.lk, k * 3);
+      const base = baseColor(a.c);
+      slot.m.setColorAt(k, col ? tmpCol.copy(base).lerp(accCol.setHex(col), nc || hl ? .2 + .07 * sn6 : .16) : base); if (slot.l && a.lk) slot.l.set(a.lk, k * 3);
       // 고개 돌리기: 걸어서 6.5m 안으로 지나가는 플레이어를 앞쪽에서 1.6초쯤 힐끗 보고 고개를 되돌린다(말 거는 상대면 계속 본다).
       // 사람마다 보는 성향이 다르고(아이는 더 자주), 걷다가 가끔 옆 가게 쪽도 본다
       let ht = 0; a.chat = 0;
@@ -1525,8 +1575,16 @@ export function createNpcManager(
         const bt = !open && camera && (welcome ? welcome.line : hl && dp < 15 ? a.hs2 : a.gm > simT && dp < 12 ? a.gl : walking && (nc || spc) && (bubU === a.npc.uuid || bubCd <= 0) ? a.say : cr ? '' : amb);
         // A distant taxi hail must not replace the reply from right beside us.
         const reply = bt && !welcome && !hl && a.courtesyUntil > simT && a.gm === a.courtesyUntil && dp < 5;
-        if (bt && (reply || !passReply && dp < (hl ? 15 : bubD)) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
-          passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
+        // A silent wave only needs to be in view. It never competes for the bubble.
+        const handOnly = welcome?.event?.type === 'promise' && !welcome.line && camera;
+        if ((handOnly || bt && (reply || !passReply && dp < (hl ? 15 : bubD))) && (tmpV.set(a.x, gy + a.hM + .32, a.z).project(camera), abs(tmpV.z) < 1 && abs(tmpV.x) < .92 && abs(tmpV.y) < .92)) {
+          if (handOnly) {
+            if (social.journal.apply({...welcome.event,id:a.npc.uuid,at:Date.now()})) {
+              a.wv = 2.2; a.gw = simT + 90;
+            }
+          } else {
+            passReply = reply; visibleEvent = welcome?.event; a._bt = bt; bubA = a; bubD = hl ? dp * .7 : dp; bx = (tmpV.x * .5 + .5) * innerWidth | 0; by = (-tmpV.y * .5 + .5) * innerHeight | 0;
+          }
         }
       }
     }
@@ -1677,7 +1735,30 @@ export function createNpcManager(
   // All the near-stop flows borrow from the same roster. A reused slot
   // must not keep the old passenger alive, so compare the actor as well.
   const liveCrowd = { has:a => liveCr.get(a._cid) === a };
-  const rcEnv = { liveCrowd, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ok: (x, z) => (coverAt(x, z) === 3 ? -2 : rfA(x, z) > -1e8 ? -1 : coll.kindAt(x, z)), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z), warm: coll.warmAt ? (x, z) => coll.warmAt(x, z, .35) : null };
+  // Traffic already maintains this list. Avoid scanning cars and trucks
+  // twice a frame for the same few doors, including on low spec devices.
+  const busFleet = () => {
+    const t = globalThis.__game?.traffic;
+    return t?.cityBuses ?? t?.agents ?? [];
+  };
+  // Rejoin a loaded sidewalk at the kerb or the end of the alighting
+  // path. Keep the actor where they are, never warp to a sampled point.
+  function joinWalk(a, goal) {
+    const net = sidewalks.at(floor(a.x / CS), floor(a.z / CS));
+    const hit = net && nearestChainAt(net.chs, a.x, a.z, 2.5);
+    if (!hit || hit[0].wy) return false;
+    const [ch, f] = hit, p = ch.p;
+    let i = 0;
+    while (i + 2 < ch.u.length && ch.u[i + 1] < f * ch.l) i++;
+    const j = 2 * i, dx = p[j+2] - p[j], dz = p[j+3] - p[j+1];
+    const d = (goal.x - a.x) * dx + (goal.z - a.z) * dz < 0 ? -1 : 1;
+    const vi = d > 0 ? i + 1 : i, x = p[2*vi], z = p[2*vi+1];
+    if ((goal.x - a.x) * (x - a.x) + (goal.z - a.z) * (z - a.z) < 0) return false;
+    if (!swOk((a.x + x) / 2, (a.z + z) / 2)) return false;
+    Object.assign(a, { ch, pCh:null, pts:p, d, vi, _tv:-1, _g:[goal.x, goal.z], zone:ch.zn });
+    return true;
+  }
+  const rcEnv = { liveCrowd, toX, toZ, joinWalk, h: NaN, wkEnd: false, graph: () => globalThis.__game?.traffic?.graph, ok: (x, z) => (coverAt(x, z) === 3 ? -2 : rfA(x, z) > -1e8 ? -1 : coll.kindAt(x, z)), lit: (x, z) => !!globalThis.__game?.traffic?.pedLight?.(x, z), warm: coll.warmAt ? (x, z) => coll.warmAt(x, z, .35) : null };
   // [BLDG-B] loaded on the first regional refresh (about 4 KB); the refresh after it arrives uses it
   // [BLDG-B] promM: the regional-crowd module once loaded; promL: the beach and seafront promenade lines (props/promenades.json beaches,
   // props/seafronts.json fronts), [] until fetched or when missing
@@ -1725,8 +1806,8 @@ export function createNpcManager(
         wallL = m.wallLines ? m.wallLines(wwj) : null;
         promM = m; sidewalks.clear(); lastKey = '';
       });
-      regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.() || null;
-      regRide.onBoard = seatBook(m).board;
+      regRide = m.createBusRiders(); regMet = m.createMetroFlow(); regRide.env = regMet.env = rcEnv; regKtx = m.createStationFlow(); regTerm = m.createTerminalFlow?.() || null; regShel = m.createShelterWait?.(regRide) || null;
+      regRide.onBoard = seatBook(m).board; regRide.onAlight = busSeats.alight;
       if (regShel) regShel.onBoard = busSeats.board;
       regCap = m.createRegionalCap(p => fetch(assetUrl(p)).then(r => (r.ok ? r.arrayBuffer().then(inflate) : null)), cells => { if (dens?.addCells?.(cells)) lastKey = ''; });
     })

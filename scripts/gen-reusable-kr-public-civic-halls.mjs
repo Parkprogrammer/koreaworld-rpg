@@ -970,7 +970,7 @@ const ARCHETYPES = {
     ev: 680,
     emissiveNight: 1.35,
     treePrefix: '컨벤션센터',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional convention centers with broad granite civic plaza and deep retaining skirt, soaring aluminum and blue-steel wave-canopy roof, anchored glass curtainwall mullions with recessed warm lobby glow, symmetric exhibition wings, ceremonial entry colonnade, three-flagpole plinth, civic sculpture, plaza benches, bollards, and grounded zelkova and pine planters (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional convention centers with broad granite civic plaza and deep retaining skirt, soaring aluminum and blue-steel wave-canopy roof, anchored glass curtainwall mullions with recessed warm lobby glow, symmetric exhibition wings, ceremonial entry colonnade, three-flagpole plinth, civic sculpture, plaza benches, bollards, and grounded zelkova and pine planters (est, approxFacade, approxDims).',
     build: buildConventionCenter,
     makeBaseColl: (h) => [
       [-23, 23, -14, 2, +h.toFixed(2)],
@@ -990,7 +990,7 @@ const ARCHETYPES = {
     ev: 660,
     emissiveNight: 1.25,
     treePrefix: '지방법원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional district courts with stepped light-granite plinth and deep stone skirt, monumental five-story courthouse main block with rhythmic granite pilasters, recessed dark-bronze ribbon windows with warm interior glow, four-column ceremonial portico, symmetric flanking court wings, broad granite steps, scales-inspired bronze courtyard monument, flagpoles, granite benches, bollards, and grounded Korean red pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional district courts with stepped light-granite plinth and deep stone skirt, monumental five-story courthouse main block with rhythmic granite pilasters, recessed dark-bronze ribbon windows with warm interior glow, four-column ceremonial portico, symmetric flanking court wings, broad granite steps, scales-inspired bronze courtyard monument, flagpoles, granite benches, bollards, and grounded Korean red pines (est, approxFacade, approxDims).',
     build: buildDistrictCourt,
     makeBaseColl: (h) => [
       [-17.5, 17.5, -13.5, -0.5, +h.toFixed(2)],
@@ -1010,7 +1010,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.30,
     treePrefix: '중앙우체국',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean regional central post offices with urban granite forecourt and deep retaining skirt, warm limestone main building with terracotta-crimson architectural sunshade fins and cornice motif without commercial logos, sheltered entry portico with warm soffit lighting, citizen parcel wing, open public postbox pavilion with twin crimson postboxes, illuminated clock pylon, civic benches, bollards, and grounded street zelkova planters (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean regional central post offices with urban granite forecourt and deep retaining skirt, warm limestone main building with terracotta-crimson architectural sunshade fins and cornice motif without commercial logos, sheltered entry portico with warm soffit lighting, citizen parcel wing, open public postbox pavilion with twin crimson postboxes, illuminated clock pylon, civic benches, bollards, and grounded street zelkova planters (est, approxFacade, approxDims).',
     build: buildRegionalPost,
     makeBaseColl: (h) => [
       [-15, 15, -11.5, 0.5, +h.toFixed(2)],
@@ -1388,7 +1388,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1416,7 +1416,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

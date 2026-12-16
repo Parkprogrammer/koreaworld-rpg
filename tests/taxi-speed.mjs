@@ -41,3 +41,13 @@ console.log('taxi-speed OK');
   globalThis.__game = { weather: { mode: 'clear' } }; assert.equal(roadKmh(S, 14, wed), 22); console.log('rain speed OK'); }
 // 서울 도심(사대문 안)을 오가면 0.785배(서울시 2016 도심 19.0, 전체 24.2)
 { globalThis.__game = {}; const wed = Date.parse('2027-03-10T03:00Z'); assert.ok(inCore(S, 37.5704, 126.9921)); assert.ok(!inCore(S, 37.4979, 127.0276)); assert.equal(roadKmh(S, 14, wed, true), Math.round(22 * .785 * 10) / 10); console.log('core speed OK'); }
+// 눈: 오는 동안 0.868, 3 cm 넘게 쌓인 눈 위에 오면 0.814, 그친 뒤 언 길이나 쌓인 눈은 0.868 (손영태 외 2013, 추정)
+{ const wed = Date.parse('2027-03-10T03:00Z'), r = (weather) => { globalThis.__game = { weekday: 3, weather }; return roadKmh(S, 14, wed); };
+  assert.deepEqual(S.snow, [0.868, 0.814]);
+  assert.equal(r({ mode: 'snow' }), Math.round(22 * .868 * 10) / 10);
+  assert.equal(r({ mode: 'snow', snowCover: 1 }), Math.round(22 * .814 * 10) / 10);
+  assert.equal(r({ mode: 'clear', icy: true }), Math.round(22 * .868 * 10) / 10);
+  assert.equal(r({ mode: 'clear', snowCover: 1 }), Math.round(22 * .868 * 10) / 10);
+  assert.equal(r({ mode: 'clear', snowCover: .5 }), 22);
+  assert.ok(r({ mode: 'snow', snowCover: 1 }) < r({ mode: 'rain' }), '쌓인 눈 위 눈길이 빗길보다 느림');
+  console.log('snow speed OK'); }

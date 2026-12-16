@@ -1111,7 +1111,7 @@ const ARCHETYPES = {
     ev: 700,
     emissiveNight: 1.30,
     treePrefix: '산정천문대',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean mountaintop astronomical observatories with an extra-deep cliff-safe rock retaining skirt, cylindrical white observation drum, faceted hemispherical telescope dome with recessed dark-steel shutter slit and warm interior instrument glow, connected two-story control and exhibition wing with weather mast and telemetry dish, and cantilevered timber stargazing deck with dark-sky amber bollards (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean mountaintop astronomical observatories with an extra-deep cliff-safe rock retaining skirt, cylindrical white observation drum, faceted hemispherical telescope dome with recessed dark-steel shutter slit and warm interior instrument glow, connected two-story control and exhibition wing with weather mast and telemetry dish, and cantilevered timber stargazing deck with dark-sky amber bollards (est, approxFacade, approxDims).',
     build: buildSummitDome,
     makeBaseColl: (h) => [
       [-11.5, 1.5, -8.5, 4.5, +h.toFixed(2)],
@@ -1131,7 +1131,7 @@ const ARCHETYPES = {
     ev: 640,
     emissiveNight: 1.30,
     treePrefix: '시민천문대',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean citizen astronomical observatories featuring a tilted silver-white geodesic planetarium dome encircled by a warm starlight LED ring, glass-and-limestone exhibition atrium topped by a rooftop sliding-roof observation bay and white telescope turret, broad timber-and-granite stargazing terrace with a bronze armillary sphere sculpture, benches, and grounded pines (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean citizen astronomical observatories featuring a tilted silver-white geodesic planetarium dome encircled by a warm starlight LED ring, glass-and-limestone exhibition atrium topped by a rooftop sliding-roof observation bay and white telescope turret, broad timber-and-granite stargazing terrace with a bronze armillary sphere sculpture, benches, and grounded pines (est, approxFacade, approxDims).',
     build: buildPlanetarium,
     makeBaseColl: (h) => [
       [-15.5, -0.5, -10.5, 4.5, 10.80],
@@ -1151,7 +1151,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.25,
     treePrefix: '별빛공원',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing Korean dark-sky starlight parks and eco-observatories combining a stone-faced slope terrace skirt, cedar-and-stone eco-observatory pavilion crowned by a compact white hemispherical telescope dome, adjacent open-air circular telescope deck with low parapet, star-map engraved granite courtyard with curved wooden stargazing loungers, dark-sky amber path bollards, and grounded red pines and birches (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing Korean dark-sky starlight parks and eco-observatories combining a stone-faced slope terrace skirt, cedar-and-stone eco-observatory pavilion crowned by a compact white hemispherical telescope dome, adjacent open-air circular telescope deck with low parapet, star-map engraved granite courtyard with curved wooden stargazing loungers, dark-sky amber path bollards, and grounded red pines and birches (est, approxFacade, approxDims).',
     build: buildStarlightPark,
     makeBaseColl: (h) => [
       [-10.5, 6.5, -9.5, 0.5, +h.toFixed(2)],
@@ -1511,7 +1511,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -1539,7 +1539,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

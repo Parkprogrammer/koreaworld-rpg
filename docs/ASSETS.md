@@ -4,6 +4,37 @@ New model or texture? See [CONTRIBUTING-ASSETS.md](CONTRIBUTING-ASSETS.md) for b
 
 ## Textures (`public/textures/`)
 
+### Street finishes / 도로와 건물 표면
+
+Seoul and regional chunks share three linear WebP maps. Finishes and prop locations are illustrative. All six sources are [Free Game 3D Assets, CC0](https://3d.freegameui.net/license). For a rebuild, put the original eight PNGs in one directory with their download names, then run `node scripts/textures/build-street-surfaces.mjs <directory>`. The script checks each SHA-256 before packing.
+
+서울과 전국 청크에 같은 선형 WebP 세 장을 사용합니다. 재질과 소품 배치는 현장 실측이 아닌 예시입니다. 아래 CC0 원본 PNG 여덟 장을 파일명 그대로 한 폴더에 저장한 뒤 위 명령을 실행하면 해시를 확인하고 다시 생성합니다.
+
+| File / 파일 | Red / 빨강 | Green / 초록 | Blue / 파랑 |
+| --- | --- | --- | --- |
+| `street_grain.webp` | [Asphalt](https://3d.freegameui.net/materials/asphalt-weathered-neutral) | [Pavers](https://3d.freegameui.net/materials/ground-interlocking-paver) | [Concrete](https://3d.freegameui.net/materials/ground-concrete-broom-finish) |
+| `street_pbr.webp` | Asphalt normal X | Asphalt normal Y | Asphalt roughness variation |
+| `street_wear.webp` | [Crack repair](https://3d.freegameui.net/decals/asphalt-crack-sealant-patch) | [Worn pavement](https://3d.freegameui.net/decals/asphalt-wear-crack-oil) | [Wall staining](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
+
+### Exterior finishes / 건물 외벽
+
+The four by four linear atlas uses 256 px cells with a four pixel wrap border. Cells 0 to 9 store luminance detail in red and blue and roughness in green. The last six store decal masks. Facade assignments and weathering are illustrative. Rebuild from the original [CC0](https://3d.freegameui.net/license) PNGs with `node scripts/textures/build-exterior-finishes.mjs <directory>`.
+
+외벽용 4 x 4 아틀라스는 256픽셀 칸마다 가장자리 4픽셀을 반복해 경계를 처리합니다. 0번부터 9번 칸은 빨강과 파랑에 명암을, 초록에 거칠기를 저장합니다. 나머지 여섯 칸은 데칼 마스크입니다. 건물별 재질과 오염은 추정 표현입니다. 아래 CC0 원본 PNG를 같은 폴더에 넣고 위 명령으로 생성합니다.
+
+| ID | Source / 원본 | ID | Source / 원본 |
+| --- | --- | --- | --- |
+| 0 | [Red brick / 적벽돌](https://3d.freegameui.net/materials/building-brick-red) | 8 | [Ribbed concrete / 세로 골 콘크리트](https://3d.freegameui.net/materials/wall-concrete-hatsuri-rib) |
+| 1 | [Brown brick tile / 갈색 벽돌 타일](https://3d.freegameui.net/materials/wall-tile-nichokake-brown) | 9 | [Sprayed finish / 뿜칠](https://3d.freegameui.net/materials/wall-spray-tile-headcut-beige) |
+| 2 | [Square mosaic / 정사각 타일](https://3d.freegameui.net/materials/wall-tile-gray-square-mosaic) | 10 | [Moss and cracks / 이끼와 균열](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-crack-waterstain-restaurant-overlay-114022) |
+| 3 | [Siding / 사이딩](https://3d.freegameui.net/materials/wall-siding-tile-pattern) | 11 | [Efflorescence / 백화](https://3d.freegameui.net/decals/block-wall-efflorescence) |
+| 4 | [Granite / 화강석](https://3d.freegameui.net/materials/stone-granite-flamed-slab) | 12 | [Rain streaks / 빗물](https://3d.freegameui.net/decals/exterior-rain-streaks) |
+| 5 | [Split block / 쪼갠 블록](https://3d.freegameui.net/materials/masonry-split-face-block) | 13 | [Peeling / 박리](https://3d.freegameui.net/decals/concrete-wall-aged-combo-moss-peel-dark-streak-restaurant-overlay-114022) |
+| 6 | [Rough plaster / 미장](https://3d.freegameui.net/materials/rough-plaster-warm-gray) | 14 | [Fine cracks / 실금](https://3d.freegameui.net/decals/plaster-wall-crack-thin-branch-fine-restaurant-overlay-111053) |
+| 7 | [Cast concrete / 노출 콘크리트](https://3d.freegameui.net/materials/concrete-cast-pale) | 15 | [Drips / 물자국](https://3d.freegameui.net/decals/wall-air-conditioner-drip-stain-overlay-20261008) |
+
+### Other textures / 기타 텍스처
+
 Photographic PBR maps come from [Poly Haven](https://polyhaven.com) (CC0-1.0), resized to 512 px WebP: `brushed_concrete` (wall), `brick_wall_04` (shop), `asphalt_02` (road), `rectangular_facade_tiles` (glass), `grey_roof_tiles` (giwa roof), `granite_tile_03` (plinth), `granite_tile` (sidewalk), `japanese_zelkova_bark` (tree bark). Albedo and night glow for building walls are drawn procedurally in the browser.
 
 Ordinary buildings (wall shader, `scripts/patches/facade-pbr.mjs`, built by `scripts/textures/build-facade-pbr.py`, records in `contributions/assets/facade-*.json`), all Poly Haven CC0-1.0:
@@ -26,9 +57,9 @@ Which walls are brick, tiled or painted and which roofs are green is the existin
 |---|---|---|---|
 | `public/models/wall-ac-unit-polyhaven.glb` (outdoor AC units on villa walls, `src/wall-units.js`) | [Poly Haven `exterior_aircon_unit`](https://polyhaven.com/a/exterior_aircon_unit) by Monsta3D | CC0-1.0 ([polyhaven.com/license](https://polyhaven.com/license)), record in `public/models/LICENSE-PolyHaven.txt` and `contributions/assets/wall-ac-unit-polyhaven.json` | Clean variant only, grille removed, decimated to 299 triangles, albedo baked to vertex colours and lifted toward off-white. No labels or text remain. Placement is the existing procedural rule (estimated) |
 
-## 3D models made for this project (MIT)
+## 3D models made for this project (CC-BY-SA-4.0)
 
-Everything else under `public/models/` and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
+Everything else under `public/models/` (including `public/models/heroes/` and `public/models/arch/`) and `public/zones/*.glb` is original geometry built by scripts in this repository (Blender `scripts/blender/*.py`, Node `scripts/gen-*.mjs`), with vertex colors or the shared atlas `public/models/arch/atlas.png`. These own-work 3D models are licensed under `CC-BY-SA-4.0` with attribution `KO-OP (yj-yu/koreaworld-rpg)` (source code and generator scripts remain MIT). Apart from the CC0 models listed above, no third-party meshes, logos or brand artwork are embedded.
 
 | Group | Files | Placement data | Notes |
 |---|---|---|---|
@@ -39,8 +70,102 @@ Everything else under `public/models/` and `public/zones/*.glb` is original geom
 | Launch pad and two stage rocket | `public/space/space.js` (built in code) | | Generic original design; pad position near Naro Space Center is approximate and placed on the nearest clear flat ground |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
-| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT license and must not be reused elsewhere |
+| Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
+
+### Seoul streets and campuses / 서울 도심과 대학가
+
+The models and baked maps below are original KO-OP assets (CC BY-SA 4.0).
+The generators under [scripts/blender](../scripts/blender/) record reference material.
+Public photos guide proportions and materials. The models use no photo textures from these references.
+OSM positions and existing map footprints have the data licenses listed below.
+Some buildings fit a smaller game parcel. Lighting is approximate.
+
+아래 모델과 조명 지도는 이 프로젝트에서 제작했습니다(CC BY-SA 4.0).
+사진은 형태와 재질을 참고하는 데 사용했습니다. 위치와 부지 자료의 출처는 아래 지도 항목을 참조하세요.
+일부 건물은 게임 부지에 맞게 축소했고 조명은 추정했습니다.
+
+| Generator / 제작 스크립트 | Outputs / 결과물 |
+|---|---|
+| gen_gwanghwamun_gate.py, gen_a51_gwanghwamun_statues.py, gen_hanyang_gates.py | `gwanghwamun-gate.glb`, `gwanghwamun-statues.glb`, `heunginjimun.glb`, `sungnyemun.glb` |
+| gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
+| gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
+| [station_seoul.py](../scripts/blender/station_seoul.md), [station_square.py](../scripts/blender/station_square.py) | `seoul-station.glb`, `seoul-square.glb` |
+| gen_a56_yongsan_station.py, gen_hero_amorepacific.py | `yongsan-station.glb`, `amorepacific-hq.glb` |
+| [station_yeouido.py and site plans / 여의도 배치와 건물](../scripts/blender/station_yeouido.md) | `ifc-parc1.glb`, `parc1.glb` |
+| gen_a64_samsung_seocho.py, gen_hero_gfc_tower.py, gen_a55_kyobo_tower.py | `samsung-seocho.glb`, `gfc-tower.glb`, `kyobo-tower.glb` |
+| [station_coex.py](../scripts/blender/station_coex.py), [station_jamsil.py](../scripts/blender/station_jamsil.py) | `coex.glb`, `lotte-tower.glb` |
+| sky_63.py, sky_dogok.py, sky_hyperion.py | `63-building.glb`, `tower-palace.glb`, `hyperion.glb` |
+| sky_seongsu.py, sky_wangsimni.py | `seongsu-towers.glb`, `wangsimni-station.glb` |
+| sky_sindorim.py | `dcube-city.glb`, `sindorim-techno-mart.glb` |
+| gen_a62_jongno_tower.py, [gen_a59_shinsegae_main.py](../scripts/blender/shinsegae_main.md) | `jongno-tower.glb`, `shinsegae-main.glb` |
+| gen_a78_yonsei_underwood.py, campus_historic.py | `uni-ewha-gate.glb`, `uni-khu-gate.glb`, `uni-korea-gate.glb`, `uni-yonsei-gate.glb`, `yonsei-underwood.glb` |
+| [campus_zones.py](../scripts/blender/campus_zones.md) | `knsu-landmarks.glb`, `seoultech-landmarks.glb`, `uos-landmarks.glb` |
+| campus_entries.py, [gate references and approach markers / 정문과 진입 표지](../scripts/blender/campus_entries_sites.json) | `campus-entry-chongshin.glb`, `campus-entry-chung-ang.glb`, `campus-entry-gangseo.glb`, `campus-entry-hansung.glb`, `campus-entry-hanyang-womens.glb`, `campus-entry-hanyang.glb`, `campus-entry-hufs.glb`, `campus-entry-kookmin.glb`, `campus-entry-kwangwoon.glb`, `campus-entry-sejong.glb`, `campus-entry-seoul-womens.glb`, `campus-entry-snue.glb`, `campus-entry-sogang.glb`, `campus-entry-sookmyung.glb`, `campus-entry-soongeui.glb`, `campus-entry-soongsil.glb`, `campus-entry-sungkonghoe.glb`, `campus-entry-sungkyunkwan.glb` |
+| [campus_city.py, footprint IDs and facade estimates / 건물 외곽선과 외벽 추정](../scripts/blender/campus_city_sources.md) | `campus-city-baewha.glb`, `campus-city-catholic.glb`, `campus-city-chongshin.glb`, `campus-city-chungang.glb`, `campus-city-dongduk.glb`, `campus-city-dongguk.glb`, `campus-city-dongyang.glb`, `campus-city-hanshin.glb`, `campus-city-hansung.glb`, `campus-city-hanyang.glb`, `campus-city-hongik.glb`, `campus-city-hufs.glb`, `campus-city-hywu.glb`, `campus-city-induk.glb`, `campus-city-kaist.glb`, `campus-city-karts.glb`, `campus-city-knou.glb`, `campus-city-konkuk.glb`, `campus-city-kookmin.glb`, `campus-city-kopo.glb`, `campus-city-kwangwoon.glb`, `campus-city-kyonggi.glb`, `campus-city-mjc.glb`, `campus-city-mtu.glb`, `campus-city-myongji.glb`, `campus-city-sahmyook.glb`, `campus-city-sangmyung.glb`, `campus-city-sejong.glb`, `campus-city-seoil.glb`, `campus-city-shu.glb`, `campus-city-shyu.glb`, `campus-city-skku.glb`, `campus-city-skuniv.glb`, `campus-city-snu-yeongeon.glb`, `campus-city-snue.glb`, `campus-city-sogang.glb`, `campus-city-sookmyung.glb`, `campus-city-soongsil.glb`, `campus-city-sungshin.glb`, `campus-city-swu.glb` |
+
+[City light map / 서울 야간 조명 지도](../scripts/bake-seoul-night.mjs) builds `seoul-night.webp` from game roads and building clusters. It estimates light spill, not measured illuminance. 도로와 건물 분포로 빛 번짐을 추정한 지도입니다.
+
+The station models depict exteriors. Seoul Square, COEX and the department store use original static light art.
+The nearby COEX halls and screen share a condensed site. The Jamsil tower follows the existing 555 m skyline model.
+Yongsan Station keeps the existing walking routes. The modelled stair treads are visual details.
+
+역 주변 건물은 외관 모델입니다. 서울스퀘어와 코엑스, 백화점 본관의 야간 그림은 직접 그린 정지 화면입니다.
+코엑스의 전시장과 전광판은 부지에 맞춰 합쳤고, 잠실 타워는 원경과 맞춰 높이 555m로 제작했습니다.
+용산역은 기존 보행 경로를 유지하고 계단 형태는 외관에만 반영했습니다.
+
+### Seoul towers and transfer stations / 서울 초고층 건물과 환승역
+
+The exterior models below use Blender geometry and the existing game footprints.
+Window lighting, entrances and unseen elevations are estimates. No reference photos are embedded.
+The city streams the nearby models and retains the distant silhouettes. After terrain edits, run
+`node scripts/bake-seoul-tower-heights.mjs --write` to resample the anchors of these and the preceding station assets.
+The same command without `--write` checks them.
+
+아래 모델은 기존 게임 부지에 맞춘 Blender 외관입니다. 창문 점등, 현관과 사진에 보이지 않는 면은 추정했습니다.
+참고 사진 자체는 넣지 않았습니다. 가까이 가면 상세 모델을 읽고 멀리서는 기존 윤곽을 씁니다.
+서울 지형을 수정한 뒤 `node scripts/bake-seoul-tower-heights.mjs --write`로 앞의 역세권 모델을 포함한
+광장까지 총 26곳의 지반 높이를 갱신합니다. `--write` 없이 실행하면 높이만 대조합니다.
+
+| Model / 모델 | Reference and limits / 자료와 한계 |
+|---|---|
+| [63 Building / 63빌딩](../scripts/blender/sky_63.md) | Roof 249.6 m, mast 274 m. Gold reflections are approximate. 지붕과 안테나 높이를 구분하고 금빛 반사를 추정했습니다. |
+| [Tower Palace G / 타워팰리스 G동](../scripts/blender/sky_dogok.py) | [CTBUH](https://www.skyscrapercenter.com/building/tower-palace-three-tower-g/733). Retains the 264 m game model and symmetric setbacks. 기존 264m와 대칭 단차를 유지해 실물의 비대칭 상부와 차이가 있습니다. |
+| [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. The [department store](https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000) to the southeast has seven above-ground levels. Its 35 m roof height is estimated at 5 m per level. 주거동 입구 방향은 추정입니다. 남동쪽 백화점은 공식 층별 안내의 지상 7개 층에 층당 5m를 적용해 높이를 추정했습니다. |
+| [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
+| [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
+| [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) `cheongnyangni-station.glb` | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
+| [Yeongdeungpo / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [West wing](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [entrance](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). A two-passage frontage on the OSM and V-World station deck. The eastern elevation and 38 m roof are estimates. 선로 위 역사에 통로 두 곳을 남겼습니다. 서쪽 외관과 출입구는 사진을 참고했고 동쪽과 지붕 높이 38m는 추정했습니다. |
+| [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
+
+[Railway materials](../public/props-ext/railways.js) use the 33 elevated buildings in
+`public/rail/s_*.json`, including separate wings and links. The window bands, stone
+panels and pier finishes are estimates based on views of
+[Gaebong](https://commons.wikimedia.org/wiki/File:개봉역.jpg),
+[Mangu](https://commons.wikimedia.org/wiki/File:Mangu_Station_Out.jpg) and
+[Changdong](https://commons.wikimedia.org/wiki/File:Seoul-metro-412-Chang-dong-station-entrance-1-20181126-121212.jpg).
+The two passages at [Yeongdeungpo](https://commons.wikimedia.org/wiki/File:Ydpsta04.jpg)
+have beams and paired strip lights modeled in Blender. Their layout is estimated.
+Window lights follow game time and do not measure occupancy.
+
+선상역사 재질은 별동과 연결 통로를 포함한 건물 33개에 적용됩니다.
+개봉역, 망우역, 창동역 사진을 참고해 창과 석재 띠, 기둥 마감을 추정했습니다.
+영등포역 두 통로의 보와 두 줄 조명도 배치를 추정해 블렌더로 만들었습니다.
+창의 불빛은 게임 속 시간대에 따라 달라지며 실제 재실 인원을 나타내지 않습니다.
+
+`scripts/gwanghwamun/gen_streets.py` generates four plaza models under `public/models/heroes/`.
+
+`seoul-station-street.glb`, `ddp-street.glb`, `coex-street.glb`, `lotte-mall-street.glb`
+
+The plazas at Seoul Station, DDP, COEX and Lotte World Mall share `tex/plaza-granite.png`
+from `scripts/gwanghwamun/plaza_kit.py`. The estimated slab width is 60 cm. After the terrain
+or compressed plaza models change, run `node scripts/gwanghwamun/fit-plaza-paving.mjs --write`
+before watermarking. The bake keeps the street outlines and follows the terrain triangles.
+
+서울역, 동대문디자인플라자, 코엑스, 롯데월드몰 광장은 직접 만든 화강석 무늬를 공유합니다.
+`scripts/gwanghwamun/gen_streets.py`에서 광장 모델 네 개를 생성합니다.
+판석 한 변은 60cm로 가정했습니다. 지형이나 압축된 광장 모델이 바뀌면 워터마크를 넣기 전에
+`node scripts/gwanghwamun/fit-plaza-paving.mjs --write`로 기존 광장 경계를 유지하면서 바닥을 지형에 맞춥니다.
 
 ## Map and world data
 

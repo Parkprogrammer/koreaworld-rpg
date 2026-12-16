@@ -450,7 +450,7 @@ K.bpy.ops.object.select_all(action='DESELECT')
 for ob in obs:
     if ob: ob.select_set(True)
 K.bpy.ops.export_scene.gltf(filepath=OUT, export_format='GLB', use_selection=True, export_yup=True, export_apply=True, export_normals=True,
-                            export_texcoords=False, export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
+                            export_texcoords=bool(K.PAVE.f), export_materials='EXPORT', export_vertex_color='ACTIVE', export_all_vertex_colors=False)
 ex = sbox(AX - 1.0, AZ - 1.0, AX + 1.0, AZ + 1.0)   # 2 m 상자 (districts.js 면적 검사 > 1 m2)
 pts_all = [Point(x, z) for acc in (STONE, GLOW, K.PAVE) for x, _, z in [(v[0] + AX, 0, v[2] + AZ) for v in acc.v[::7]]]
 meta = {'anchor': {'x': AX, 'z': AZ, 'lat': round(O['lat'] - AZ / O['kz'], 7), 'lon': round(O['lon'] + AX / O['kx'], 7)}, 'demY': round(DEMY, 2),

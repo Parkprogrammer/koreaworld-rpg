@@ -11,6 +11,7 @@ import { aqGrade, pollenLevel } from '../lib/air-grade.js';
 import { bankDay, cultureDay } from '../lib/shop-hours.js';
 import { REGIONS } from '../lib/kr-life-economy.js';
 import { treePeak, bloomAt } from '../lib/tree-season.js';
+import { sunTimes } from '../lib/sun-times.js';
 const D = globalThis.document, { hypot, floor, min, max, sin, cos, PI, round, atan2 } = Math;
 const KEY = 'seoulworld-rpg.news';
 const hs = s => { let x = 2166136261; for (let i = 0; i < s.length; i++) x = Math.imul(x ^ s.charCodeAt(i), 16777619); x ^= x >>> 15; x = Math.imul(x, 2246822507); x ^= x >>> 13; return x >>> 0; };
@@ -164,6 +165,10 @@ export const climWarn = (k, d) => !d ? null : k === 'typhoon' ? (d.ty == null ? 
 export const FEST_WET = .5, FOOT_WET = .8; /* 비 오는 날 바깥 축제, 프로축구 인파 몫(추정) */
 export const ICE_FEST_C = 0; /* 모형에서 1월 축제 날의 약 9%가 미뤄짐 */
 const festWet = (at, la, lo, h0, h1) => { const CW = globalThis.__game?.weather?.climWeek, d = CW ? CW(at(12), 1, la, lo, NaN)[0] : null; return d?.ty >= TY_WARN ? 0 : d?.wet && d.from < h1 && d.to > h0 ? FEST_WET : 1; } /* 0: 태풍 특보 날(평년 모형)은 바깥 행사를 열지 않음(소식에서 뺌) */, festC = (c, k) => c == null ? c : 1 + (c - 1) * k;
+// 해맞이 인파(korea.json fest sun 'rise'): 해 뜨기 SUNRISE_WIN[0]시간 전부터 뜬 뒤 SUNRISE_WIN[1]시간까지(어두울 때 와서 자리를 잡고, 해가 뜨면 곧 흩어짐, 추정).
+//   해 뜨는 시각은 lib/sun-times.js(NOAA 근사, 1월 1일 정동진 7:39, 간절곶 7:31)
+export const SUNRISE_WIN = [1.75, .75];
+export const sunRiseH = (la, lo, t) => { const r = sunTimes(la, lo, t).rise; return [r - SUNRISE_WIN[0], r + SUNRISE_WIN[1]]; };
 function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
   /* 바깥 축제(지역 축제, 대학 축제): 평년 날씨 모형(climWeek)에서 그 자리 그날 행사 시간에 비나 눈이 오면 인파, 정체가 FEST_WET 몫으로(추정) */
   const wetK = (la, lo, h0, h1) => festWet(at, la, lo, h0, h1);
@@ -174,8 +179,9 @@ function koreaDay(K, at, add, pt, KR, hOff, hNm, off) {
       if (wk?.length && wk.reduce((a, d) => a + (d.hi + d.lo) / 2, 0) / wk.length > ICE_FEST_C) { const tx = KR.t.festIce; add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: tx[0], n: fmt(tx[1], { m: f.n }), b: tx[2], s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, p: 1, sd: f.sd, ro: 1, minor: 1 }); continue; } }
     if (f.dow && !f.dow.includes(K.dow)) continue;
     if (f.nth && !(String(K.m).padStart(2, '0') === f.nth[1] && floor((K.d - 1) / 7) + 1 === f.nth[0])) continue;
-    const wk = wetK(f.at[0], f.at[1], f.h[0], f.h[1]); if (!wk) continue;
-    add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(f.h[0]), t: at(f.h[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: festC(f.crowd, wk), jam: f.jam == null ? f.jam : f.jam * wk, p: 2, sd: f.sd, ...(wk < 1 ? { wet: 1 } : {}), ...(f.fk ? { fk: f.fk } : {}) }); /* fk: 시민 글 묶음(phone-feed n[fk]) */
+    const fh = f.sun === 'rise' ? sunRiseH(f.at[0], f.at[1], K.t0 + 12 * H) : f.h; /* 해맞이: 그 자리 그날 실제 해 뜨는 시각 앞뒤 */
+    const wk = wetK(f.at[0], f.at[1], fh[0], fh[1]); if (!wk) continue;
+    add({ k: 'fest', id: 'fest:' + f.id + ':' + K.key, e: f.e, n: f.n, b: f.b, s: at(fh[0]), t: at(fh[1]), ...pt(f.at[0], f.at[1]), r: f.r, crowd: festC(f.crowd, wk), jam: f.jam == null ? f.jam : f.jam * wk, p: 2, sd: f.sd, ...(wk < 1 ? { wet: 1 } : {}), ...(f.fk ? { fk: f.fk } : {}) }); /* fk: 시민 글 묶음(phone-feed n[fk]) */
   }
   const M = KR.mkt;
   for (const [nm, sd, la, lo, ds] of KR.o5) if (ds.includes(K.d % 10)) add({ k: 'mkt', id: 'o5:' + nm + ':' + K.key, e: M.e, n: fmt(M.n, { m: nm }), b: M.b, s: at(M.h[0]), t: at(M.h[1]), ...pt(la, lo), r: M.r, crowd: M.crowd + (hOff != null && hOff < 0 ? .4 : 0), p: 1, minor: 1, sd });

@@ -7,6 +7,7 @@
  *   사용: vite build 뒤 node scripts/pack-chunks-v2.mjs [distDir]
  */
 import fs from 'node:fs';
+import { createHash } from 'node:crypto';
 import path from 'node:path';
 import zlib from 'node:zlib';
 import { decodeChunk, decodeTerrainTile } from '../src/chunk-decode.js';
@@ -250,6 +251,11 @@ function tileRows(file, sub, pre, rowsOf, xz, keep) {
     const M = JSON.parse(fs.readFileSync(mp, 'utf8')), ba = M.boneAnimation;
     if (ba && !ba.enc) {
       const raw = fs.readFileSync(bp), a = new Int16Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length)), n = a.length, S = 240, out = Buffer.alloc(n * 2);
+      // Match foot contact to the in-game stride before compression. The
+      // digest continues to describe the decoded bone texture.
+      const { fitCitizenWalk } = await import('./lib/citizen-footstep.mjs');
+      await fitCitizenWalk(M, a);
+      ba.sha256 = createHash('sha256').update(Buffer.from(a.buffer)).digest('hex');
       let ok = true;
       for (let i = 0; i < n; i++) { const v = a[i] - (i >= S ? a[i - S] : 0), z = v < 0 ? -v * 2 - 1 : v * 2; if (z > 65535) { ok = false; break; } out[i] = z & 255; out[n + i] = z >> 8; }
       if (ok) {

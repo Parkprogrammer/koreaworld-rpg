@@ -288,7 +288,7 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
   // 저절로 뜨는 알림이 아니라 탄 동안의 안내라 알림 '끔'일 때만 숨김. 글이 바뀔 때만 다시 그림
   const busRide = createBusRide(core.saved);
   const { checkBus, cancelDrop } = ridePanel(G, userToast).attach({
-    blocked:() => !!quiz, hidden:() => toastLevel === 'off',
+    onPanel:busPanelChanged, hidden:() => toastLevel === 'off',
     step(rd,x,z,now) {
       const ev = busRide.step(rd,core.cityAt(x,z)?.id || null,now);
       if (ev.boarded) save();
@@ -3456,7 +3456,7 @@ body.mb-touch #city-quiz .qz-h{display:none}`;
   D.body.appendChild(qel);
   let quiz = null, qT = 0;
   const qkd = e => {
-    if (!quiz || quiz.done) return;
+    if (!quiz || quiz.done || e.shiftKey || e.altKey || e.metaKey || e.ctrlKey) return;
     const i = e.code === GUIDE_KEYS.quizSkip.code ? -1 : quizPick(e.code, QUIZ_N);
     if (i == null || i >= quiz.opts.length) return;
     e.preventDefault?.(); e.stopImmediatePropagation?.(); answer(i);
@@ -3949,7 +3949,24 @@ body.photo-mode #view-hint{display:none}`;
   const rcss = D.createElement('style');
   rcss.textContent = '#journey-radio{position:fixed;left:16px;bottom:120px;z-index:39;max-width:min(360px,80vw);padding:8px 12px;border-radius:10px;background:rgba(20,24,32,.82);color:#fff;font-size:13px;line-height:1.45;pointer-events:none;opacity:0;transition:opacity .4s}#journey-radio.on{opacity:1}#journey-radio b{display:block;margin-bottom:2px;color:#fde68a}body.mb-touch #journey-radio{bottom:auto;top:70px}body.ui-z #journey-radio{scale:var(--uiz);transform-origin:0 100%}';
   D.head?.appendChild?.(rcss); D.body?.appendChild?.(radio);
-  let radioT = 0, radioLast = null;
+  let radioT = 0, radioLast = null, panelOpen = false, delayed = null;
+  // Give the controls priority, then resume the local broadcast only
+  // if we are still in its city. Refresh the traffic and weather on exit.
+  function busPanelChanged(open) {
+    if (panelOpen === open) return;
+    panelOpen = open;
+    if (open) {
+      if (radio.classList?.contains?.('on')) {
+        clearTimeout(radioT); radio.classList.remove('on');
+      } else delayed = null;
+      return;
+    }
+    const waiting = delayed, p = G?.st?.pos;
+    delayed = null;
+    if (!waiting || !p || toastLevel !== 'all') return;
+    const city = core.cityAt(p.x,p.z);
+    if (city && city.id === waiting.city) showRadio(waiting.card || radioCompose(radioState(city,p.x,p.z)), waiting.ms);
+  }
   const esc = t => String(t).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
   function radioState(city, x, z, now = Date.now()) {
     let cars = null;
@@ -3966,6 +3983,9 @@ body.photo-mode #view-hint{display:none}`;
   }
   function showRadio(r, ms = 8000) {
     if (toastLevel !== 'all') return;
+    const p = G?.st?.pos;
+    delayed = { city:p && core.cityAt(p.x,p.z)?.id, card:ms === TRIVIA_MS ? r : null, ms };
+    if (panelOpen) return;
     radioLast = r;
     radio.innerHTML = `<b>${esc(r.title)}</b>` + r.lines.map(l => `<div>${l.icon} <span>${esc(l.text)}</span></div>`).join('');
     radio.classList.add('on'); clearTimeout(radioT); radioT = setTimeout(() => radio.classList.remove('on'), ms);
@@ -4366,7 +4386,7 @@ body.photo-mode #view-hint{display:none}`;
     if (!writeToastLevel(v)) return false;
     toastLevel = v;
     if (v === 'off') cancelDrop();
-    if (v !== 'all') radio.classList.remove('on');
+    if (v !== 'all') { delayed = null; radio.classList.remove('on'); }
     toast(v === 'all' ? '🔔 여정 알림: 모두 보여요' : v === 'quiet' ? '🔕 여정 알림: 도장과 보상만 보여요 (라디오, 퀴즈, 안내 숨김)' : '🚫 여정 알림: 끔 (도장과 보상은 그대로 받아요)');
     return true;
   }

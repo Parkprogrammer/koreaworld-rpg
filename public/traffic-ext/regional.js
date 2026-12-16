@@ -212,7 +212,7 @@ function snapStop(st, edges, edgeBuckets, e0) {
 
 // Directed Dijkstra, capped at 4 km. Share the search code across streamed
 // graph rebuilds, but keep distances and visit stamps local to each plan.
-function busPath(a, b, heap) {
+function busPath(a, b, heap, rejoin = false) {
   const { seen, dist, prev, costs, ids, base, edges, nodes, e0 } = heap;
   if (a === b) return [];
   const stamp = ++heap.stamp;
@@ -241,6 +241,7 @@ function busPath(a, b, heap) {
     for (let k = 0; k < next.length; k++) {
       const id = next[k];
       const e = edges[id]; if (!e || e.dead || id < e0) continue;
+      if (rejoin && (e.cf || u === a.v && e.v === a.u)) continue;
       const nd = d + e.L * (e.c >= 4 ? 1.6 : 1), v = e.v - base;
       if (nd > 4000 || seen[v] === stamp && nd >= dist[v]) continue;
       seen[v] = stamp; dist[v] = nd; prev[v] = id;
@@ -256,7 +257,94 @@ function busPath(a, b, heap) {
   return null;
 }
 
-export function planRegionalBuses(graph, e0, xs) {
+// Vehicles without an exact match use the usual 5 m, same-heading
+// projection onto rebuilt regional roads. Search neighbouring cells
+// only. Match first, then update progress once, without a tuple per
+// segment on each vehicle's search.
+export function remapRoad({ edges, edgeBuckets }, start, a) {
+  const m = a.motion, x = m[4], z = m[6];
+  let best, dist = 25, at;
+  eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), id => {
+    if (id < start) return;
+    const edge = edges[id], p = edge.pts;
+    // Every point lies within half the path length of the midpoint
+    // of its two endpoints, including on bends.
+    const r = edge.L * .5 + 5;
+    if (Mabs(x - edge.mx) > r || Mabs(z - edge.mz) > r) return;
+    for (let j = 0; j + 3 < p.length; j += 2) {
+      const dx = p[j+2] - p[j], dz = p[j+3] - p[j+1], l2 = dx*dx + dz*dz;
+      const dot = dx*m[7] + dz*m[8];
+      if (!(dot > 0 && dot > .7 * Msqrt(l2))) continue;
+      const t = Mmax(0, Mmin(1, ((x-p[j])*dx + (z-p[j+1])*dz) / l2));
+      const d2 = (x - (p[j] + dx*t))**2 + (z - (p[j+1] + dz*t))**2;
+      if (!(d2 < dist)) continue;
+      dist = d2; best = edge; at = edge.cumLen[j >> 1] + t * Msqrt(l2);
+    }
+  });
+  if (!best || a.isBus && !best.b) return;
+  m[0] = at;
+  return best;
+}
+
+// A bus can miss its turn for lane reasons. A rebuild can then leave
+// the rider on a road no new line uses, more than 5 m from its centre.
+// Reuse only an identical directed road, never the recycled edge id.
+// Geometry, lane, progress and doors stay put. No extra service is spawned.
+function sameRoad(old, graph, e0) {
+  const ids = graph.edgeBuckets.get(cellKey(Mfloor(old.mx / 250), Mfloor(old.mz / 250)));
+  if (ids) for (const id of ids) {
+    const e = graph.edges[id];
+    if (id >= e0 && !e.dead && e.w === old.w && e.c === old.c &&
+        e.pts.length === old.pts.length && e.pts.every((x,i) => x === old.pts[i])) return e;
+  }
+}
+
+function reconnectRide(a, graph, heap, routes) {
+  const from = sameRoad(a.edge, graph, heap.e0);
+  if (!from) return;
+  a.edge = from;
+  a.nf = a.nx = a.n2 = a.n2e = a.rc = null;
+  a.turn = 0;
+  // A service already planned on this edge is handled by rebindBus.
+  if (from.b || !a.kro?.seq?.length) return;
+  const old = a.kro, loop = old.loop | 0;
+  const seq = old.seq.map(e => sameRoad(e, graph, heap.e0));
+  const current = seq[a.kri] === from ? a.kri : seq.indexOf(from);
+  if (current >= 0 && seq.every((e,i) => e && e.v === (seq[i+1] || seq[loop])?.u)) {
+    a.kro = { ...old, seq };
+    return;
+  }
+  // Preserve the uninterrupted part up to the next shared stop. If a
+  // turn was missed, make one bounded search to recover that stop.
+  let i = current >= 0 ? current : Mmax(-1, a.kri ?? -1);
+  let path = current >= 0 ? [from] : null;
+  for (let n = 0; n < seq.length; n++) {
+    if (++i >= seq.length) i = loop;
+    const dest = seq[i];
+    if (dest === from) return;
+    if (path && path.at(-1).v !== dest?.u) path = null;
+    const route = dest?.b && routes[dest.rt];
+    if (!route || !(dest.stopS > 0) || dest.sn !== old.seq[i].sn) {
+      path?.push(dest);
+      continue;
+    }
+    if (!path) {
+      const leg = busPath(from, dest, heap, true);
+      if (!leg || (leg[0] || dest).v === from.u) return;
+      path = [from, ...leg];
+    }
+    // The connector is private to this bus. Start the continuing
+    // service at the shared call, preserving its loop or one-way lead.
+    const j = route.seq.indexOf(dest), start = route.loop | 0;
+    if (j < 0) return;
+    const tail = route.seq.slice(j);
+    if (j > start) tail.push(...route.seq.slice(start,j));
+    a.kro = { ...old, seq: path.concat(tail), loop: path.length + Mmax(0, start - j) };
+    return;
+  }
+}
+
+export function planRegionalBuses(graph, e0, xs, ride) {
   const { edges, nodes, edgeBuckets } = graph, routes = [], snap = new Map(), out = { routes, stops: 0, edges: 0 };
   let base = nodes.length;
   for (let i = e0; i < edges.length; i++) {
@@ -345,6 +433,7 @@ export function planRegionalBuses(graph, e0, xs) {
     if (r.est === 1) r.showNo = r.no; else { while (byNo.has(String(k))) k++; r.showNo = String(k++); }
     r.showName = r.name.replace(/ \(추정\)$/, '');
   }
+  if (ride?.edge?.dead && ride.edge.kr && !ride.hw) reconnectRide(ride, graph, heap, routes);
   return out;
 }
 
@@ -706,6 +795,35 @@ export const wetSpeed = (mode, live = null, foggy = false) => {
 //   (추정: 교량과 토공 노면 온도 차 수치를 못 찾음, 영상 기온에서도 교량 살얼음이 생긴다는 도로 안전 안내를 따름). 다른 길은 wetSpeed 그대로
 export const BRIDGE_ICE_C = 2;
 export const bridgeSpeed = (mode, live = null, foggy = false) => { const k = wetSpeed(mode, live, foggy), dh = live?.dryH; return dh != null && dh >= 0 && dh < ICE_AFTER_H && live.tempLive != null && live.tempLive <= BRIDGE_ICE_C ? Math.min(k, HARD_SPEED.k) : k; };
+// 야간 점멸 신호: 교통량이 적은 밤에는 교차로 신호를 점멸로 돌린다. 경찰청 기준(2019 강화): 0~5시(전에는 23~6시), 4차로 이하,
+//   시간당 400대 이하 교차로(경인일보 2024-10: 경기 남부 2,317곳, 북부 450곳). 주도로는 황색 점멸(주의하며 진행), 부도로는 적색 점멸
+//   (정지선 앞에서 일시정지한 뒤 진행, 도로교통법 시행규칙 별표 2). 보행 신호등은 꺼짐.
+//   flashOn(h): 게임 시각 h가 FLASH_H 안. h가 없으면(시각 모르는 점검) 끔
+//   flashLights(edges, lights): 교차로마다 L.fl = 0 점멸 안 함, 1 축 0이 주도로, 2 축 1이 주도로. 닿는 간선 가운데 가장 넓은 폭(일방통행은
+//   두 배로 양방향 폭 어림)이 FLASH_W m 이하면 점멸(지방 길 타일 4차로 14.4 m + 여유, 추정; 교차로별 밤 교통량 자료는 없어 폭으로만 고름).
+//   대각선 횡단 교차로(SIGNAL_FLAG.DIAGONAL 2, 번화가)는 늘 정상 신호. 주도로는 등급(c)이 낮은(큰 길) 축, 같으면 넓은 축
+export const FLASH_H = [0, 5], FLASH_W = 15;
+export const flashOn = h => { if (h == null || !Number.isFinite(+h)) return false; const x = ((+h % 24) + 24) % 24; return x >= FLASH_H[0] && x < FLASH_H[1]; };
+export function flashLights(edges, lights) {
+  const A = new Map();
+  for (const e of edges) {
+    const L = !e || e.dead || !(e.el >= 0) ? null : lights[e.el];
+    if (!L) continue;
+    let a = A.get(L); if (!a) A.set(L, a = [9, 9, 0, 0, 0]);
+    const w = (e.w || 0) * (e.ow ? 2 : 1), x = e.ea ? 1 : 0;
+    a[x] = Math.min(a[x], e.c ?? 9); a[2 + x] = Math.max(a[2 + x], w); a[4] = Math.max(a[4], w);
+  }
+  // 길 중간 횡단보도 신호(e.ms [s, 신호, 길 축]): 차는 황색 점멸로 지나고 보행등은 꺼짐. 그 길 폭이 FLASH_W 이하일 때(가장 넓은 간선 기준)
+  const M = new Map();
+  for (const e of edges) if (e && !e.dead && e.ms) for (const q of e.ms) { const L = lights[q[1]]; if (!L || A.has(L)) continue; const m = M.get(L), w = (e.w || 0) * (e.ow ? 2 : 1); M.set(L, m ? [m[0], Math.max(m[1], w)] : [q[2], w]); }
+  let n = 0;
+  for (const L of lights) {
+    const a = A.get(L), m = M.get(L);
+    L.fl = (L[6] ?? 0) & 2 ? 0 : a ? (a[4] > FLASH_W ? 0 : a[0] < a[1] || (a[0] === a[1] && a[2] >= a[3]) ? 1 : 2) : m && m[1] <= FLASH_W ? m[0] + 1 : 0;
+    n += L.fl ? 1 : 0;
+  }
+  return n;
+}
 // 눈 오는 날 통행량: 고속도로 TCS 1999~2008 겨울 강설일과 비강설일 비교(백승걸 외 2010, 한국ITS학회논문지 9권 4호) 평일 -5.8%,
 // 주말 -11.3%. 시내 도로도 같은 비로 씀(추정). 눈 모드(실황 또는 고른 눈)일 때 교통 밀도와 휴게소 방문에 곱함
 export const SNOW_ROADS = { wd: 0.942, we: 0.887 };
@@ -874,7 +992,7 @@ export const JAM_FADE = 300, JAM_V = 4.5;
 // - with the player near a zone, cars 150 m away and out of view are sent back about once in JAM_RECYCLE s (at full level), so the
 //   respawns (and the queue starts) keep coming while the slow traffic would hardly leave the spawn ring.
 // Longer queues (gpu-a shots-1213-a 1: queues 1 or 2 cars deep a lane): per junction the JAM_BUSY busiest core approaches (lowest class,
-// then widest, then longest; e.jb) take the queue starts first; a queue start joins the lane with the shortest queue on its approach,
+// then widest, then longest; e.jb) take the queue starts first; a queue start joins the outermost lane on its approach,
 // and when the approach is full to its start it spills back one block: onto the straightest regional edge into the approach's start
 // node (e.jup), standing at the tail there (its stop line when that edge ends at a signal). The recycle runs twice as often (10 s).
 export const JAM_SPAWN = 0.7, JAM_GAP = 0.8, JAM_START = 1.2, JAM_RECYCLE = 10, JAM_BUSY = 3;

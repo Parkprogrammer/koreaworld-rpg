@@ -92,6 +92,13 @@ export function payDay(y, m) { // m 1 ~ 12 -> 그달 월급날(일)
   return d;
 }
 export const isPayDay = (t = Date.now()) => { const k = kstDate(t); return k.d === payDay(k.y, k.m); };
+// 기초생활보장 급여(생계, 주거) 지급일: 매달 BEN_DOM일, 쉬는 날이면 그 전 평일(국민기초생활 보장법 시행규칙 37조, 금융기관 휴무면 전날)
+export const BEN_DOM = 20;
+const benMemo = new Map();
+export function benefitDay(y, m) { const q = y * 100 + m; let d = benMemo.get(q); if (d === undefined) { for (d = BEN_DOM; d > 1 && isRestDay(Date.UTC(y, m - 1, d, 3)); d--); benMemo.set(q, d); } return d; }
+export const isBenefitDay = (t = Date.now()) => { const k = kstDate(t); return k.d === benefitDay(k.y, k.m); };
+/** 지난 급여일(20일)부터 지난 날 (당일 0) */
+export function daysSinceBenefit(t = Date.now()) { const k = kstDate(t), bd = benefitDay(k.y, k.m); if (k.d >= bd) return k.d - bd; const y = k.m === 1 ? k.y - 1 : k.y, m = k.m === 1 ? 12 : k.m - 1; return dayNo(k.y, k.m, k.d) - dayNo(y, m, benefitDay(y, m)); }
 const dayNo = (y, m, d) => Math.round(Date.UTC(y, m - 1, d) / DAY);
 // 오늘(KST) 다음 월급날까지 남은 날 (월급날 당일은 다음 달 월급날까지, 1 이상)
 export function daysToPay(t = Date.now()) {

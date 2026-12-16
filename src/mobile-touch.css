@@ -90,7 +90,6 @@ body.mb-land #mb-actions { transform: scale(.9); transform-origin: 100% 100%; }
 body.mb-land #mb-ctx { right: calc(220px + var(--mb-r)); bottom: calc(14px + var(--mb-b)); }
 body.mb-land #mb-top #mb-search { top: calc(10px + var(--mb-t)); right: calc(118px + var(--mb-r)); }
 body.mb-land #hud { max-width: 40vw; }
-body.mb-land #seoul-metro-prompt { top: auto; bottom: calc(18px + var(--mb-b)); left: calc(150px + var(--mb-l)); max-width: calc(100vw - 440px - var(--mb-l) - var(--mb-r)); }
 body.mb-land .ci-prompt { bottom: calc(80px + var(--mb-b)); }
 body.mb-land #mb-top #mb-phone { top: calc(10px + var(--mb-t)); right: calc(170px + var(--mb-r)); }
 /* 큰 지도: 화면 높이에 맞춘다 (범위 탭과 검색은 위, ✕는 오른쪽 위 44px). 입력칸과 외부 지도 링크는 검색 단추로 대신 */
@@ -143,6 +142,13 @@ body.mb-touch:has(#toast[style*="opacity: 1"]) :is(#god-q, #seoul-metro-prompt, 
 body.mb-touch:has(#god-q) :is(#seoul-metro-prompt, .nw-here, .gov-chip), body.mb-port:has(#god-q) #ui-coach,
 body.mb-port:has(#ui-coach.open) :is(#seoul-metro-prompt, .nw-here, .gov-chip),
 body.mb-touch:has(.gov-chip.on) :is(#seoul-metro-prompt, .nw-here), body.mb-touch:has(.nw-here.on) #seoul-metro-prompt { visibility: hidden !important; }
+/* 시민으로 지낼 때 위쪽은 소원과 첫 장면이 쓴다. 역 안내는 조이스틱과 상황 버튼 사이에 둔다. */
+body.mb-land:has(#god-wish, #god-vg) #seoul-metro-prompt {
+  top: auto !important; bottom: calc(12px + var(--mb-b)) !important;
+  left: calc(142px + var(--mb-l)) !important;
+  max-width: min(420px, calc(100vw - 420px - var(--mb-l) - var(--mb-r))) !important;
+  white-space: normal; line-height: 1.2; border-radius: 14px;
+}
 /* 창(폰, 지도, 메뉴)이 열려 있으면 그 밑으로 비치는 버튼과 알약을 숨긴다 (폰 밖을 누르면 폰이 닫히는 영역은 남긴다) */
 body.mb-touch.ui-modal :is(#mb-stick, #mb-actions, #mb-ctx, #mb-menu, #toast) { visibility: hidden !important; }
 /* 4차 비평: 폰에서 누르는 것은 40px 이상 (메뉴 탭, 닫기, 설정 선택, 켜기 끄기, 지도 칩, 검색 탭과 칩, 성격 리포트) */

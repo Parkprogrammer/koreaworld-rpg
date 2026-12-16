@@ -1754,7 +1754,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.24,
     treePrefix: '양반고택',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing grand Korean Joseon aristocratic manors (yangban gotaek) with an elevated formal outer gatehouse (sotdaemun) and flanking servants wings (haengnangchae), spacious raked-earth courtyard (madang), commanding raised master hall (sarangchae) with closed dark giwa paljak roof and glowing hanji-lattice doors, west inner quarters (anchae) wing, east viewing pavilion overlooking a corner matte lotus pool, ancient golden autumn ginkgo and Korean red pine trees, stone lantern, bench, and deep stone retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing grand Korean Joseon aristocratic manors (yangban gotaek) with an elevated formal outer gatehouse (sotdaemun) and flanking servants wings (haengnangchae), spacious raked-earth courtyard (madang), commanding raised master hall (sarangchae) with closed dark giwa paljak roof and glowing hanji-lattice doors, west inner quarters (anchae) wing, east viewing pavilion overlooking a corner matte lotus pool, ancient golden autumn ginkgo and Korean red pine trees, stone lantern, bench, and deep stone retaining skirt (est, approxFacade, approxDims).',
     build: buildYangbanGotaek,
     makeBaseColl: (h) => [
       [-12.0, 12.0, -13.0, -4.5, +h.toFixed(2)],
@@ -1776,7 +1776,7 @@ const ARCHETYPES = {
     ev: 620,
     emissiveNight: 1.22,
     treePrefix: '민속마을',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing authentic Korean historic folk village hamlets (minsok maeul) combining a central dark giwa tiled courtyard hanok with two flanking golden-straw thatched-roof farmhouses (choga-jip), low fieldstone-and-earth village walls (doldam), winding stone lanes, terraced earthenware jar platform (jangdokdae), stone village well (umul), wooden village spirit pole (sotdae) on a stone cairn, monumental spreading village zelkova tree (dangsan-namu), stone path lanterns, timber bench, and deep fieldstone retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing authentic Korean historic folk village hamlets (minsok maeul) combining a central dark giwa tiled courtyard hanok with two flanking golden-straw thatched-roof farmhouses (choga-jip), low fieldstone-and-earth village walls (doldam), winding stone lanes, terraced earthenware jar platform (jangdokdae), stone village well (umul), wooden village spirit pole (sotdae) on a stone cairn, monumental spreading village zelkova tree (dangsan-namu), stone path lanterns, timber bench, and deep fieldstone retaining skirt (est, approxFacade, approxDims).',
     build: buildFolkVillageCluster,
     makeBaseColl: (h) => [
       [-7.5, 7.5, -13.5, -5.0, 6.9],
@@ -1798,7 +1798,7 @@ const ARCHETYPES = {
     ev: 600,
     emissiveNight: 1.22,
     treePrefix: '선비고택',
-    notes: 'Original CC0-1.0 reusable procedural GLB representing austere Korean Joseon Silhak and Neo-Confucian scholar residences and exile houses with an unpainted timber main study hall featuring an open central daecheong floor and flanking ondol rooms with glowing hanji-lattice doors under a closed dark giwa paljak roof, east ancestral study wing (seojae), neat tiled courtyard walls (damjang) and open timber entrance gate (pyeongdaemun), carved stone lotus water basin (seokjo), scholar memorial stele, bamboo, ginkgo, and plum groves, stone lanterns, bench, and deep stone retaining skirt (est, approxFacade, approxDims).',
+    notes: 'Original CC-BY-SA-4.0 reusable procedural GLB representing austere Korean Joseon Silhak and Neo-Confucian scholar residences and exile houses with an unpainted timber main study hall featuring an open central daecheong floor and flanking ondol rooms with glowing hanji-lattice doors under a closed dark giwa paljak roof, east ancestral study wing (seojae), neat tiled courtyard walls (damjang) and open timber entrance gate (pyeongdaemun), carved stone lotus water basin (seokjo), scholar memorial stele, bamboo, ginkgo, and plum groves, stone lanterns, bench, and deep stone retaining skirt (est, approxFacade, approxDims).',
     build: buildScholarHouse,
     makeBaseColl: (h) => [
       [-9.6, 9.6, -10.5, -2.5, +h.toFixed(2)],
@@ -2182,7 +2182,7 @@ async function main() {
   const O = getManifestOrigin(REPO_ROOT);
   const distM = (lat1, lon1, lat2, lon2) => Math.hypot((lon1 - lon2) * O.kx, (lat2 - lat1) * O.kz);
 
-  // 1) Build the 3 shared reusable GLB archetypes and write their CC0-1.0 manifests.
+  // 1) Build the 3 shared reusable GLB archetypes and write their CC-BY-SA-4.0 manifests.
   const archStats = {};
   const archetypeCatalog = [];
   for (const [variant, spec] of Object.entries(ARCHETYPES)) {
@@ -2216,7 +2216,8 @@ async function main() {
       kind: 'landmark',
       name: spec.name,
       files: [glbRel],
-      license: 'CC0-1.0',
+      license: 'CC-BY-SA-4.0',
+      attribution: 'KO-OP (yj-yu/koreaworld-rpg)',
       author: 'yj-yu',
       ownWork: true,
       noBrands: true,

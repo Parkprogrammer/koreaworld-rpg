@@ -83,7 +83,7 @@ function rectUnionArea(boxes) {
 
 const io = new NodeIO().registerExtensions([KHRMeshQuantization]);
 
-// 1) Verify all 3 shared archetype GLBs, drive-through geometry clearance, and CC0-1.0 manifests.
+// 1) Verify all 3 shared archetype GLBs, drive-through geometry clearance, and CC-BY-SA-4.0 manifests.
 const archStatsByGlb = new Map();
 const archSummary = [];
 for (const spec of EXPECTED_ARCHETYPES) {
@@ -96,7 +96,7 @@ for (const spec of EXPECTED_ARCHETYPES) {
   const mCheck = checkManifest(path.resolve(manifestRel), manifestDoc);
   assert.deepEqual(mCheck.errors, [], `${manifestRel}: manifest errors: ${mCheck.errors.join('; ')}`);
   assert.deepEqual(mCheck.warnings, [], `${manifestRel}: manifest warnings: ${mCheck.warnings.join('; ')}`);
-  assert.equal(manifestDoc.license, 'CC0-1.0', `${manifestRel}: expected CC0-1.0 license`);
+  assert.equal(manifestDoc.license, 'CC-BY-SA-4.0', `${manifestRel}: expected CC-BY-SA-4.0 license`);
   assert.equal(manifestDoc.kind, 'landmark', `${manifestRel}: expected landmark kind`);
   assert.equal(manifestDoc.ownWork, true, `${manifestRel}: expected ownWork true`);
   assert.equal(manifestDoc.noBrands, true, `${manifestRel}: expected noBrands true`);

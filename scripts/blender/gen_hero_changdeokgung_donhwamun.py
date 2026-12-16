@@ -1,6 +1,6 @@
 """
 scripts/blender/gen_hero_changdeokgung_donhwamun.py
-Blender 4.0.2 Headless Hero Landmark Generator (CC0-1.0)
+Blender 4.0.2 Headless Hero Landmark Generator (code: MIT, 3D model: CC-BY-SA-4.0)
 
 Changdeokgung Donhwamun (창덕궁 돈화문, Treasure No. 383, UNESCO World Heritage,
 Jongno-gu Waryong-dong, 37.577858, 126.989937).

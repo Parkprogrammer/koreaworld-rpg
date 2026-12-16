@@ -17,6 +17,19 @@ import { wetSpeed, bridgeSpeed } from './regional.js';
 // 앞으로 움직이는 차가 끼어들면 차간 시간만으로는 과하게 제동할 수 있다.
 // 앞차가 즉시 8 m/s²로 제동하면 정지까지 v²/16 m 이동한다고 추정한다.
 // 범퍼 간격 0.75 m를 남기며 설 수 있는 범위에서만 급제동 요구를 줄인다.
+// 어린이보호구역 제한속도(도로교통법 12조) m/s: 자동 운전도 지킴(traffic-ext/school-cam.js 단속과 같은 구역 e.szR, e.sz)
+export const SZ_LIM = 30 / 3.6;
+// 기준 경로 점(rx, rz, STEP 간격)에서 아직 검사 안 한 검문 경찰관(zn.ox, oz)과 CHK_NEAR m 안에 드는 첫 점까지 거리(차 중심 기준), 없으면 null
+export const CHK_NEAR = 4;
+export function chkStop(zones, rx, rz, ns, step) {
+  if (!zones) return null;
+  let best = null;
+  for (const zn of zones.values()) {
+    if (!zn.chk || zn.told || zn.ox == null) continue;
+    for (let k = 0; k < ns; k++) if (Math.hypot(rx[k] - zn.ox, rz[k] - zn.oz) < CHK_NEAR) { const d = k * step; if (best == null || d < best) best = d; break; }
+  }
+  return best;
+}
 export function followingBrake(a, speed, ahead, gap) {
   if (a >= -4.5 || ahead <= 0) return a;
   const distance = Math.max(.05, gap - .75 + ahead * ahead / 16);
@@ -603,7 +616,7 @@ export function createAutopilot(X) {
     const spd = AP.v, len = sp.length || 4.6, hl = len * 0.5;
     // 날씨 감속은 다른 차와 같은 법정 값(regional.js wetSpeed: 비, 눈 20/100, 결빙, 짙은 안개, 눈 20 mm 50/100; 다리는 bridgeSpeed로 먼저 얼음)
     const wx = globalThis.__game?.weather, wL = wx?.climRoad || (wx?.liveOn ? wx.liveData : null), wf = wetSpeed(wx?.mode, wL, !!wx?.foggy), bf = bridgeSpeed(wx?.mode, wL, !!wx?.foggy);
-    const lim = ed => min(ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : ed.tun ? 1 : wf);
+    const lim = ed => min(ed.szR || ed.sz ? SZ_LIM : ed.vl || FREE[ed.c] || 12, (sp.maxSpeed || 30) * 0.92) * (ed.bridge ? bf : ed.tun ? 1 : wf); // 어린이보호구역 길은 30 km/h(교통 차 schoolZone, 단속 카메라와 같은 구역)
     // --- 차로 계획
     let want = AP.ov ? AP.ov.l : wantLane(AP.k);
     if (want > nL - 1) want = nL - 1;
@@ -673,6 +686,8 @@ export function createAutopilot(X) {
     //   가로질러 꺾지 않음(도로교통법 25조, 우회전은 가장자리 차로에서). 서 있는 동안은 모퉁이 가까이서도 차로를 옮길 수 있다(아래 rem 조건)
     //   HOLD_MAX초 서 있어도 못 옮기면(옆 줄이 서로 비켜 주기를 기다리며 멈춘 경우) 예전처럼 그대로 꺾는다(추정)
     { const tk = turnAt(AP.k), wl = min(nL - 1, wantLane(AP.k)); const hold = tk && !AP.ov && rem - hl > 1 && (tk === 2 ? AP.lane < wl : AP.lane > wl); AP.hT = hold ? (AP.hT || 0) + (spd < 0.5 ? dt : 0) : 0; if (hold && AP.hT < HOLD_MAX) stops.push([max(0.3, rem - hl - 5), 0, 0.5]); }
+    // 음주단속 검문(traffic-ext/roadworks.js z.chk): 경찰관 옆(CHK_ME 5 m 안)에 서서 감지기 검사가 끝날 때(zn.told)까지 기다린다
+    { const cz = chkStop(globalThis.__game?.traffic?.roadworks?.zones, rx, rz, ns, STEP); if (cz != null) stops.push([max(0, cz - hl), 0, 0.3]); }
     // 신호: 정지선(교차로 끝 노드에서 가장 넓은 팔 반폭 + 7 m 앞), 중간 횡단보도 신호
     let rr = -AP.s - hl, firstStop = Infinity;
     for (let i = AP.k, ed = E(i); ed && rr < 140; ed = E(++i)) {
@@ -690,8 +705,11 @@ export function createAutopilot(X) {
         if (AP.hold !== Lt && d < 1.5 && need > 7) return;
         // 적색 우회전은 2초 일시정지 뒤에도 교차 방향 차량과 횡단보도 신호가 끝날 때까지 기다린다.
         if (t === 2 && s === 1 && AP.rorL === Lt && AP.rorT > 2 && X.crossClear?.(Lt, ea)) { AP.rorK = i; return; }
+        // 야간 적색 점멸(traffic-ext/regional.js flashLights): 정지선 앞에서 2초 일시정지한 뒤 진행
+        const fl = s === 1 && X.flash?.(Lt);
+        if (fl && AP.rorL === Lt && AP.rorT > 2) return;
         AP.hold = Lt; stops.push([d, 0, 0.6]); firstStop = min(firstStop, d);
-        if (t === 2 && d < 3 && spd < 0.3) { if (AP.rorL !== Lt) AP.rorT = 0; AP.rorL = Lt; AP.rorT += dt; }
+        if ((t === 2 || fl) && d < 3 && spd < 0.3) { if (AP.rorL !== Lt) AP.rorT = 0; AP.rorL = Lt; AP.rorT += dt; }
       };
       if (ed.el >= 0 && !X.inBox(ed)) chk(X.lights[ed.el], ed.ea, rr + ed.L - X.stopRem(ed));
       if (ed.ms) for (const [s, lid, ea] of ed.ms) if (s > OFF(i)) chk(X.lights[lid], ea, rr + s - 6.2);
