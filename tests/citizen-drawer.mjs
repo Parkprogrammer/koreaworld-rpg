@@ -85,7 +85,7 @@ try {
       findAg: id => S.active.find(a => a.npc.uuid === id), findNpc: id => friends.find(n => n.uuid === id),
       swFor: n => ({target:n.anchors.leisure,activity:'lunch_local'}),
       st: { pos }, toX, toZ, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
-      effH: () => 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
+      effH: () => window.testHour ?? 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
       noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
@@ -103,7 +103,7 @@ try {
         const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
         const G = window.__game;
         const manager = { active:S.active, who:id=>friends.find(n=>n.uuid===id),
-          friendIds:()=>friendIds(bondBook,Date.now()),
+          friendIds:()=>friendIds(bondBook,Date.now()), meetingSpot:drawer.meetingSpot, canMeet:drawer.canMeet,
           readyPromise:Promise.resolve(), chat:drawer.chat, chatLog:id=>chatMap.get(id)||[], aff:()=>0 };
         Object.assign(G,{st:{pos},renderer:{domElement:document.createElement('canvas')},manifest:{origin:{...here,kx:88100,kz:111000}},npc:manager,
           ensureNpc:async()=>manager,ensureQuests:async()=>({state:{won:0},stats:()=>({won:0}),addWon:()=>true})});
@@ -117,6 +117,35 @@ try {
         const phone = await createPhone({G,toast:noop});
         phone.go('msg');
         window.closePhone = phone.close;
+        window.dateTest = {
+          call(h,d,offset) {
+            phone.close();
+            G.clockH = () => window.testHour;
+            window.testHour = h;
+            const x = toX(friend.anchors.leisure.lon), z = toZ(friend.anchors.leisure.lat);
+            Object.assign(pos,{x:x+d,z});
+            Object.assign(S.active.find(a=>a.npc===friend),{x:x+offset,z,activity:'social_chat'});
+            return phone.call(friend.uuid);
+          },
+          ring() {
+            phone.close();
+            window.testHour = 19.625;
+            bondBook[friend.uuid] = {bond:{at:window.at,friends:true,trust:6}};
+            const random = Math.random;
+            try { Math.random = () => .1; phone.contact(); }
+            finally { Math.random = random; }
+          },
+          wait:()=>S.active.find(a=>a.npc===friend).wt||0,
+          kept:()=>memory.entries.filter(e=>e.tags[1]==='meet').map(e=>e.tags[2]),
+          later() {
+            window.at+=86400000;
+            Object.assign(S.active.find(a=>a.npc===friend),{wt:0});
+            window.testHour = 19.625;
+          },
+          nav:()=>phone.nav, remote:()=>manager.chat(friend.uuid,'저 도착했어요.'),
+          arrive:d=>Object.assign(pos,{x:phone.nav.x+d,z:phone.nav.z}),
+          meets:()=>JSON.parse(localStorage.getItem('seoulworld-rpg.phone.v1')).cnt.meet||0,
+        };
         window.listFriends = () => { phone.go(null); phone.go('msg'); };
         window.friendState = () => ({
           saved:JSON.parse(localStorage.getItem('seoulworld-rpg.phone.v1')).ct.map(c=>c.u),
@@ -575,6 +604,102 @@ try {
   await send('Do you remember my name?',/이름은 잘 모르겠어요/);
   assert.deepEqual(errors, []);
   console.log('[PASS] Private names: return visit, support, new alias, expiry, citizen and body isolation');
+
+  // A route or a remote reply isn't a rendezvous. Only an accepted call
+  // and a subsequent street conversation with that person count once.
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(setupDrawer,{bonds:true});
+  await replies.first().waitFor();
+  await page.locator('#ni-close').tap();
+  await page.evaluate(() => window.bonds.messages(true));
+  const offer = (h,d=40,offset=12) => page.evaluate(([h,d,offset]) => window.dateTest.call(h,d,offset),[h,d,offset]);
+  const attended = () => page.evaluate(() => window.dateTest.meets());
+  assert.equal(await offer(12.125),false,'workplace lunch');
+  assert.equal(await offer(19.625,40,80),false,'caller is away');
+  assert.equal(await offer(19.625,600),false,'no time to walk');
+  assert.equal(await offer(20.95,1),false,'leaving in 4.5 seconds');
+  const answer = page.locator('#ph .call .yes'), agree = page.locator('#ph .call .btn.g');
+  async function takeCall() {
+    // Both the phone and the answer button move continuously while ringing.
+    const b = await answer.boundingBox();
+    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+    await agree.waitFor();
+  }
+  assert.ok(await offer(19.625));
+  await takeCall();
+  assert.match(await agree.innerText(),/홍대입구.*20:27/s);
+  await page.evaluate(() => { window.testHour = 20.95; });
+  await agree.tap();
+  assert.equal(await page.evaluate(() => window.dateTest.nav()),null,'recheck before accepting');
+  await page.evaluate(() => window.dateTest.ring());
+  await takeCall();
+  assert.equal(await page.evaluate(() => window.dateTest.wait()),0,'preview does not hold the actor');
+  await agree.tap();
+  assert.ok(await page.evaluate(() => window.dateTest.wait() > 0 && window.dateTest.wait() <= 75.001));
+  assert.deepEqual((await page.evaluate(() => window.friendState())).saved,[]);
+  assert.equal(await page.evaluate(() => window.dateTest.nav()?.name),'홍대입구');
+  assert.equal(await offer(19.625),false,'no overlapping invitations');
+  await page.evaluate(() => window.dateTest.arrive(-12));
+  await page.locator('#ph-nav span').filter({hasText:'홍대입구'}).waitFor();
+  assert.equal(await attended(),0,'the public marker is still 12 m from the caller');
+  async function messagesWithCaller() {
+    await page.evaluate(() => window.listFriends());
+    await page.locator('#ph .row').filter({hasText:'이준엽'}).first().tap();
+  }
+  async function followCaller() {
+    await messagesWithCaller();
+    await page.locator('#ph .chd').tap();
+    await page.locator('#ph-pf .pb').filter({hasText:'만나러 가기'}).tap();
+  }
+  await followCaller();
+  assert.ok(await page.evaluate(() => window.dateTest.wait() > 1),'the same profile keeps the date');
+  await page.evaluate(() => window.dateTest.arrive(-1));
+  await page.waitForFunction(() => !window.dateTest.nav());
+  assert.equal(await page.locator('#ph.on,#npc-drawer.open').count(),0);
+  assert.equal(await attended(),0);
+  await page.evaluate(() => window.dateTest.remote());
+  await page.evaluate(() => window.meetFriend(61000));
+  await replies.last().waitFor();
+  assert.equal(await attended(),0,'neither texting nor opening the drawer counts');
+  assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),[]);
+  await send('잘 지냈어요?',/./);
+  assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
+  await send('오늘은 뭐 하세요?',/./);
+  assert.equal(await attended(),1);
+  assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),['홍대입구']);
+  await page.locator('#ni-close').tap();
+  await page.evaluate(() => { window.bonds.pos.x -= 11; });
+  await followCaller();
+  await page.locator('#ph-nav span').filter({hasText:'이준엽'}).waitFor();
+  await page.evaluate(() => { window.dateTest.arrive(-1); window.bonds.pos.y = 5; });
+  await page.locator('#ph-nav small').filter({hasText:/^1m$/}).waitFor();
+  await page.evaluate(() => { window.bonds.pos.y = 0; });
+  await page.waitForFunction(() => !window.dateTest.nav());
+  await page.evaluate(() => { window.bonds.pos.x -= 11; });
+  // A later visit to the same place. Initiate it ourselves, with no
+  // random phone call, route replacing another one, or credit on preview.
+  await page.evaluate(() => window.dateTest.later());
+  await messagesWithCaller();
+  const askAgain = page.locator('#ph .chips button').filter({hasText:'지난번처럼 홍대입구에서 볼까요?'});
+  await askAgain.waitFor();
+  assert.equal(await page.evaluate(() => window.dateTest.wait()),0);
+  await askAgain.tap();
+  assert.ok(await page.evaluate(() => window.dateTest.wait() > 1));
+  assert.equal(await page.evaluate(() => window.dateTest.nav()?.name),'홍대입구');
+  assert.match(await page.evaluate(() => window.channelState().reply), /20:27/);
+  assert.equal(await attended(),1);
+  await page.evaluate(() => dispatchEvent(new CustomEvent('koop:body')));
+  assert.equal(await page.evaluate(() => window.dateTest.nav()),null);
+  assert.ok(await page.evaluate(() => window.dateTest.wait() < 1));
+  await followCaller();
+  await page.locator('#ph-nav span').filter({hasText:'이준엽'}).waitFor();
+  await page.evaluate(() => window.bonds.S.active.pop() && true);
+  await page.waitForFunction(() => !window.dateTest.nav());
+  assert.equal(await attended(),1,'directions alone do not count, even if the actor despawns');
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] Phone rendezvous: public slot, ETA, late recheck, arrival, SMS and face-to-face credit');
 
   // Texting someone nearby with a different face-to-face chat underneath
   // must leave the visible speaker, the day's activity and visits alone.

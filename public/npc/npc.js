@@ -960,9 +960,12 @@ export function createNpcManager(
     }
     for (const u of [...liveAct.keys()]) if (!byId.has(u)) liveAct.delete(u);
 
-    if (!ride && !next.some(a => a.hl && dpOf(a) <= 54)) {
+    // Friends and companions have their own street encounters. Turning the
+    // nearest one into a taxi passenger would suppress both the wave and call.
+    const freePassenger = a => !(a.npc.fam || saved[a.npc.uuid]?.bond?.friends || a._escort || a.cmp || a.talkT > 0 || a.wt > 0 || open && sel === a.npc);
+    if (!ride && !next.some(a => a.hl && freePassenger(a) && dpOf(a) <= 54)) {
       for (const a of next) a.hl = 0;
-      const cur = next.find(a => !isKid(a.npc) && a.ch?.c <= 3 && a.ch?.v >= .35 && dpOf(a) >= 10 && dpOf(a) <= 50);
+      const cur = next.find(a => !isKid(a.npc) && freePassenger(a) && a.ch?.c <= 3 && a.ch?.v >= .35 && dpOf(a) >= 10 && dpOf(a) <= 50);
       if (cur) { cur.hl = 1; cur.rd = destFor(cur.npc, cur.x, cur.z); cur.hs2 = fmtTpl(ui.rd.ask[cur.hs0 & 1], [cur.rd.l]); }
     }
 
@@ -2107,6 +2110,8 @@ export function createNpcManager(
       if (!saved) onToast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
       return saved;
     },
+    canMeet: a => ux?.canMeet?.(a),
+    meetingSpot: (u,end) => ux?.meetingSpot?.(u,end),
     friendIds: () => friendIds(saved,Date.now()),
     who: findNpc, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
     chat: async (u, t) => { if (!ux) await uxP; return ux?.chat(u,t); },

@@ -85,7 +85,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (o[k] === undefined) delete sv[k]; else sv[k] = o[k];
     }
     sv.ct ||= []; sv.msgs ||= []; delete sv.lastTap; save();
-    if (nav?.meet) setNav(null);
+    if (appointment || nav?.present) setNav(null);
     if (pfU) pfClose();
     const hadCall = !!call;
     if (hadCall) { ring(0); call = null; }
@@ -235,9 +235,25 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 배달: 주문 후 거리만큼 기다리면 도착
   let pick = null, order = null;
   // 길안내: 화면 위쪽 나침반 칩, 카메라 기준 방향 화살표.
-  let nav = null;
+  // A route, a message or a preview cannot create or fulfil a promise.
+  // Only the accepted call can, for one visit and one body.
+  let nav = null, appointment = null;
+  const expired = () => {
+    const h = gameHour();
+    return !appointment.here() || h != null && (h < appointment.start || h >= appointment.end);
+  };
+  addEventListener('koop:face-talk', e => {
+    if (appointment && appointment.u === e.detail && appointment.near() && !expired()) {
+      appointment.met();
+      setNav(null); cnt('meet'); toast(T.met);
+    }
+  });
   const navEl = mkEl('div', { id: 'ph-nav', innerHTML: '<i>⬆</i><span></span><small></small>' }, D.body);
-  const setNav = p => { nav = p && (p.live ? p : { name: p.name, x: p.x, z: p.z, meet: p.meet }); navEl.style.display = nav ? 'flex' : 'none'; if (nav) { nav.th = J.vTh.findIndex(t => t < dd(nav)); toast(f('navGo', { n: nav.name })); speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) })); } };
+  const setNav = (p,follow) => {
+    // Looking up the same person again must not cancel their accepted call.
+    if (appointment && appointment.u === follow) p = appointment;
+    else { appointment?.release(); appointment = null; }
+    nav = p && (p.live ? p : { name: p.name, x: p.x, z: p.z }); navEl.style.display = nav ? 'flex' : 'none'; if (nav) { nav.th = J.vTh.findIndex(t => t < dd(nav)); toast(f('navGo', { n: nav.name })); speak(f('vStart', { n: nav.name, d: dist(dd(nav)).replace('km', T.vKm).replace('m', T.vM) })); } };
 
   // 따릉이: 걷기 속도를 자전거 속도로 바꾸고(walking.js st.bike) 발 아래에 자전거를 붙인다(st.onWalk).
   let bikeM = null; const wheels = [];
@@ -386,11 +402,19 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   let lmOn = false; G.ensureNpc?.().then(n => n.lm?.()).then(v => { lmOn = !!v; }, () => {});
   const lmT = async () => { const n = G.npc; if (!n?.lm) return; lmOn = !!(await n.lm(!lmOn)); lmOn && toast(T.aiHint); render(); };
   const chatView = () => {
-    const n = G.npc?.who(chatU); if (!n) return wait;
+    const u = chatU, npc = G.npc, n = npc?.who(u); if (!n) return wait;
+    // Friends on a nearby break can be asked directly in the existing
+    // message strip. Opening the thread alone sends nothing.
+    const sp = !nav && !appointment && !trip && !npc.open && npc.friendIds?.().includes(u) && npc.meetingSpot?.(u);
+    const question = sp && f(sp.again ? 'meetAgain' : 'meetAsk',{p:sp.name});
+    const ask = sp ? `<button class="on" data-k=${A(() => {
+      if (chatU !== u || call || typing || !G.npc?.friendIds?.().includes(u)) return;
+      agreeToMeet(u,n,sp,question);
+    })}>${esc(question)}</button>` : '';
     setTimeout(drawChat);
     return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
+      + '<div id=ph-chat></div><div class=chips>' + ask + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -403,7 +427,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     pfU = u; pacts = [];
     const friend = npc.friendIds?.().includes(u);
     const a = npc.aff(u), ag = npc.active.find(x => x.npc.uuid === u), an = n.anchors || {}, li = (k, v) => v ? `<div class=li><span>${k}</span><b>${esc(v)}</b></div>` : '';
-    const ll = an.leisure, meet = ag ? () => setNav({ live: 1, name: n.displayName, get x() { return ag.x; }, get z() { return ag.z; } })
+    const ll = an.leisure, meet = ag ? () => setNav({
+      live:1, name:n.displayName, get x() { return ag.x; }, get z() { return ag.z; },
+      present:() => ag.npc?.uuid === u && npc.active.includes(ag),
+      near:() => npc.canMeet?.(ag),
+    },u)
       : ll && (() => { const [x, z] = toXZ(ll.lat, ll.lon); setNav({ name: ll.label, x, z }); });
     const rel = (n.rel || []).map(([v, k]) => { const o = npc.who(v); return o ? `<button data-p=${PA(() => profile(v))}>${esc(J.rk[k] || '')} ${esc(o.displayName)}</button>` : ''; }).join('');
     pf.innerHTML = `<div class=hd><b>${T.pfT}</b><button data-p=${PA(pfClose)}>✕</button></div><div class=bd>`
@@ -811,9 +839,11 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const spot = n => { const an = n.anchors || {}, c = (an.leisure?.lat || an.work?.lat ? [an.leisure, an.work] : [an.home]).filter(a => a?.lat).map(a => { const [x, z] = toXZ(a.lat, a.lon); return { name: a.label, x, z }; }); return c.sort((a, b) => dd(a) - dd(b))[0]; };
   function startCall(u) {
-    const n = G.npc?.who(u); if (!n || call) return false;
-    const sp = spot(n), k = F(Math.random() * J.calls.length);
-    call = { u, n, s: 'ring', sp, t: fmt(J.calls[k], { p: sp?.name || n.districtShort, d: n.districtShort }), at: Date.now() };
+    if (call || nav || appointment || trip || pfU || G.npc?.open) return false;
+    const n = G.npc?.who?.(u), sp = n && G.npc.meetingSpot?.(u);
+    if (!sp) return false;
+    const k = F(Math.random() * J.calls.length);
+    call = {u,n,s:'ring',sp,t:fmt(sp.again ? T.meetAgain : J.calls[k],{p:sp.name}),at:Date.now()};
     if (!open) toggle(true); else render(); ring(1); return true;
   }
   function hang(miss) {
@@ -821,19 +851,40 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (miss) msg('📞 ' + c.n.displayName, T.missed, c.u);
     render();
   }
+  const acceptMeeting = c => {
+    if (call !== c || c.s !== 'on') return;
+    hang();
+    agreeToMeet(c.u,c.n,c.sp);
+  };
+  function agreeToMeet(u,n,sp,question) {
+    const p = G.npc?.meetingSpot?.(u,sp.end);
+    if (!p || nav || appointment || trip || G.npc.open || p.x !== sp.x || p.z !== sp.z || p.name !== sp.name || p.start !== sp.start)
+      return toast('일정이 바뀌었어요. 다음에 만나요.');
+    const reply = f(question && p.again ? 'meetBack' : 'promise',{p:p.name,t:hm(p.end)});
+    const visit = p.wait(question,reply);
+    close(); setNav(visit); appointment = {...visit,u};
+    if (question) { remember(u,reply); toast(reply); }
+    else msg('📞 ' + n.displayName, reply, u);
+  }
   const callView = () => {
     const c = call, n = c.n, sec = F((Date.now() - c.at) / 1e3);
     return `<div class=call><i>${face(n)}</i><b>${esc(n.displayName)}</b><small>${c.s === 'ring' ? T.calling : `${T.onCall} ${F(sec / 60)}:${String(sec % 60).padStart(2, '0')}`}</small>`
       + (c.s === 'ring' ? `<div class=cbt><button class=no data-k=${A(() => hang(1))}>📵<span>${T.decline}</span></button><button class=yes data-k=${A(() => { c.s = 'on'; c.at = Date.now(); ring(0); cnt('call'); render(); speak(c.t); })}>📞<span>${T.accept}</span></button></div>`
-        : `<div class=cq>“${esc(c.t)}”</div>` + (c.sp ? btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }), () => { setNav({ ...c.sp, meet: c.u }); msg('📞 ' + n.displayName, f('promise', { p: c.sp.name }), c.u); hang(); }, 'g') : '') + btn(T.later, () => hang(), 'k'))
+        : `<div class=cq>“${esc(c.t)}”</div>` + btn(f('meetGo', { p: esc(c.sp.name), d: dist(dd(c.sp)) }) + ' (~' + hm(c.sp.end) + ')', () => acceptMeeting(c), 'g') + btn(T.later, () => hang(), 'k'))
       + '</div>';
   };
   const contact = () => {
-    const npc = G.npc; if (sv.dnd || !npc?.who || call || trip || !sv.ct.length) return;
-    const cs = sv.ct.filter(c => npc.aff(c.u) > .02 && npc.who(c.u)); if (!cs.length) return;
-    const c = cs[F(Math.random() * cs.length)], n = npc.who(c.u);
-    if (Math.random() < .45) startCall(c.u);
-    else { const L = (c.r && J.relT?.[c.r]) || J.texts, t = fmt(L[F(Math.random() * L.length)], { p: spot(n)?.name || n.districtShort, d: n.districtShort }); /* 원래 알던 사이(친구, 동료, 이웃)는 그 사이다운 문자 */ msg('💬 ' + n.displayName, t, c.u); remember(c.u, t); toast(f('newText', { n: n.displayName })); refresh(); }
+    const npc = G.npc; if (sv.dnd || !npc?.who || call || appointment || trip) return;
+    const cs = sv.ct.filter(c => npc.aff(c.u) > .02 && npc.who(c.u));
+    if (Math.random() < .45) {
+      if (open || nav || npc.open) return;
+      // Mutual friends can call before either person has sent a text.
+      const ids = [...new Set([...(npc.friendIds?.() || []),...cs.map(c=>c.u)])];
+      const i = F(Math.random()*ids.length);
+      for (let j=0; j<ids.length; j++) if (startCall(ids[(i+j)%ids.length])) break;
+    } else if (cs.length) {
+      const c = cs[F(Math.random() * cs.length)], n = npc.who(c.u);
+      const L = (c.r && J.relT?.[c.r]) || J.texts, t = fmt(L[F(Math.random() * L.length)], { p: spot(n)?.name || n.districtShort, d: n.districtShort }); /* 원래 알던 사이(친구, 동료, 이웃)는 그 사이다운 문자 */ msg('💬 ' + n.displayName, t, c.u); remember(c.u, t); toast(f('newText', { n: n.displayName })); refresh(); }
   };
   sv.nextC = X(sv.nextC || 0, Date.now() + 9e4); save();
   // 함께 사는 가족의 문자 (body.js familyOf: 가구 유형에서 추정한 호칭). 그 시각(게임 시계)에 어울리는 말만, 12 ~ 25분에 한 번
@@ -859,9 +910,23 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   // 0.1초마다 길안내 화살표, 1초마다 시계와 실시간 앱(도착 시간) 갱신.
   let tk = 0;
   setInterval(() => {
+    if (appointment && !(tk % 10) && expired()) {
+      setNav(null); toast('일정이 바뀌었어요. 다음에 만나요.'); refresh();
+    }
+    if (appointment && !nav && dd(appointment) >= 25) setNav(null);
+    if (nav?.present && !nav.present()) {
+      setNav(null); toast('지금은 근처에 없어요.'); refresh();
+    }
     if (nav) {
       const dx = nav.x - P.x, dz = nav.z - P.z, d = H(dx, dz), y = st.camYaw;
-      if (d < 25) { const mt = nav.meet; toast(f('arrived', { n: nav.name })); speak(f('vArr', { n: nav.name })); setNav(null); if (mt) { cnt('meet'); toast(T.met); openChat(mt); } refresh(); }
+      const near = appointment?.near || nav.near;
+      if (near ? d < 6 && near() : d < 25) {
+        const line = appointment ? '약속 장소예요. 만나서 직접 말을 걸어 보세요.' :
+          near ? '가까이에 있어요. 직접 말을 걸어 보세요.' : f('arrived', { n: nav.name });
+        toast(line);
+        speak(near ? line : f('vArr', { n: nav.name }));
+        nav = null; navEl.style.display = 'none'; refresh();
+      }
       else {
         navEl.firstChild.style.transform = `rotate(${atan2(dx * cos(y) - dz * sin(y), -dx * sin(y) - dz * cos(y))}rad)`;
         navEl.children[1].textContent = nav.name; navEl.children[2].textContent = dist(d);

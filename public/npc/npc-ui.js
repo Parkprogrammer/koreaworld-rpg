@@ -8,7 +8,7 @@ import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumou
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
 import { isMeal } from '../lib/meal-options.js';
-import { dailyNeeds, sleepPeriod, syncDay, onlineHour, lifeHour, advanceLife } from './daily-life.js';
+import { dailyNeeds, sleepPeriod, syncDay, onlineHour, hourSeconds, lifeHour, advanceLife } from './daily-life.js';
 import { dialectHtml, DIALECT_CSS } from './dialect.js';
 import { regionText, GIVEN, SUR } from './regional-citizen.js';
 import { citizenAvatar } from './citizen-avatar.js';
@@ -238,10 +238,11 @@ export function create(X) {
     mkEl('a', { href: u, download: ui.f[18] }).click(); setTimeout(() => URL.revokeObjectURL(u), 999); onToast?.(f(3, [rows.length]));
   };
 
+  const inEarshot = actor => actor && canStop(actor) && st?.pos && sameLevel(actor,st.pos) &&
+    Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5 && clearForChat(actor,st.pos,X.coll);
   function nearbyAdult(n) {
     const actor = n.age >= 19 && findAg(n.uuid);
-    return actor && canStop(actor) && st?.pos && sameLevel(actor,st.pos) &&
-      Math.hypot(actor.x-st.pos.x,actor.z-st.pos.z,actor.y-st.pos.y) < 4.5 && clearForChat(actor,st.pos,X.coll) ? actor : null;
+    return inEarshot(actor) ? actor : null;
   }
   // Only the optional face-to-face choices load the social rules. Neither
   // the NPC's answer nor the player's words enter the relay or AI history.
@@ -249,6 +250,50 @@ export function create(X) {
   let session, lastSession, hadBondButton, lastSpace;
   const canChat = (n,a) => !!a && n.uuid !== life?.n?.uuid && !S.ride?.ag && !globalThis.__game?.traffic?.riding &&
     !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
+  // Offer a call only from the public stop this person actually occupies.
+  // Leave time for a detour on foot and finding one another after arrival.
+  function meetingSpot(id,until=24) {
+    const a = findAg(id), n = a?.npc, h = effH(), row = planAt(n,h);
+    if (!row || row[5] || row[3] !== 'leisure' || !['park_leisure','social_chat'].includes(row[2]) ||
+        a.isCrowd || a.rehearsal || a.wt > 0 || X.coll?.kindAt?.(a.x,a.z,true) === 1 ||
+        !canPauseForChat(a) || !canChat(n,a) || needsSpace(book[id]?.bond,Date.now())) return;
+    const p = swFor(n,h,effW(),NK[27],n.districtShort).target;
+    if (!p?.label || p !== n.anchors.leisure && p !== n.anchors.shelter) return;
+    const x = toX(p.lon), z = toZ(p.lat);
+    if (!(Math.hypot(a.x-x,a.z-z) < 25) || !st?.pos) return;
+    const rate = hourSeconds()/(S.speedMult || 1);
+    const end = Math.min(until,row[1],h+75/rate), seconds = (end-h)*rate;
+    const walk = Math.hypot(st.pos.x-a.x,st.pos.z-a.z)/(1.4*(st.walkMul || 1));
+    if (!(seconds >= 20 + 1.25*walk) || inEarshot(a)) return;
+    // Keep this private to the current body and peer, in the ordinary
+    // ten-memory window. Neither ringing nor accepting earns a memory.
+    const last = getMem(n).entries.findLast(e => e.tags?.[1] === 'meet');
+    if (last && Date.now()-last.timestamp < 75000) return;
+    // Keep the same 75-second cap as a street invitation. Only accepting
+    // the call pauses this actor; do not extend the original offer.
+    return {name:p.label,x,z,start:row[0],end,again:last?.tags[2] === p.label,wait(question,reply) {
+      a.wt = seconds;
+      if (question) {
+        const messages = chatMap.get(id) || [];
+        messages.push({r:1,t:question},{t:reply});
+        chatMap.set(id,messages);
+        saveMem(n);
+      }
+      return {
+        // Until both sides agree only the public landmark is shown. Guide
+        // the last few metres on foot to the waiting person, not the pin.
+        name:p.label,x:a.x,z:a.z,start:row[0],end,
+        near:() => nearbyAdult(n) === a,
+        here:() => !S.disposed && findAg(id) === a && a.wt > 0 && canStop(a) && Math.hypot(a.x-x,a.z-z) < 25,
+        met() {
+          addMem(getMem(n), `${p.label}에서 약속을 지켰다.`, Date.now(), .8, p.lat, p.lon, ['p','meet',p.label]);
+          saveMem(n);
+        },
+        release() { if (a.wt > 0 && a.wt <= seconds && canStop(a) && !a.st && !a.dgT) a.wt = Math.min(a.wt,.5); },
+      };
+    }};
+  }
+  const faceTalk = n => dispatchEvent(new CustomEvent('koop:face-talk',{detail:n.uuid}));
   const button = (action,label) => `<button type="button" data-bond="${action}">${esc(label)}</button>`;
   async function chooseBond(target) {
     const n = S.sel, journal = social.journal, action = target.dataset.bond;
@@ -306,7 +351,10 @@ export function create(X) {
         book[c.id] = {...book[c.id],bond:response.bond};
         if (response.affinity) pAff.set(c.id,cl((pAff.get(c.id) || 0)+response.affinity,0,1));
         saveMem(n);
-        if (response.affinity > 0 || response.received) life?.manual?.('conversation',[],n.displayName);
+        if (response.affinity > 0 || response.received) {
+          life?.manual?.('conversation',[],n.displayName);
+          faceTalk(n);
+        }
         if (response.received) dispatchEvent(new CustomEvent('koop:act', {detail:{fx:'jeong',u:n.uuid,n:n.displayName,received:true}}));
       }
     }
@@ -804,8 +852,8 @@ export function create(X) {
       if (msgs.at(-1)?.t !== line) msgs.push({t:line});
       chatMap.set(n.uuid,msgs); if (!remote) render(); return;
     }
-    const manual = !remote && life?.manual && !invite && text !== ui.gr && S.open &&
-      !needsSpace(book[n.uuid]?.bond,now) && canChat(n,nearbyAdult(n)) && life.manual;
+    const peer = !remote && !invite && text !== ui.gr && S.open && nearbyAdult(n);
+    const local = canChat(n,peer), manual = local && life?.manual;
     const intro = text !== ui.gr && introduction(text);
     const previous = msgs.slice(-8).findLast(m => m.r === 2);
     const name = previous && introduction(previous.t);
@@ -908,8 +956,11 @@ export function create(X) {
     }
     redraw(); saveMem(n);
     if (remote && initiated) return;
-    if (manual && !res.injectionDetected && S.open && S.sel === n &&
-        !needsSpace(book[n.uuid]?.bond,Date.now()) && canChat(n,nearbyAdult(n))) manual('conversation',[],n.displayName);
+    if (local && !res.injectionDetected && S.open && S.sel === n &&
+        !needsSpace(book[n.uuid]?.bond,Date.now()) && canChat(n,peer) && nearbyAdult(n) === peer) {
+      manual?.('conversation',[],n.displayName);
+      faceTalk(n);
+    }
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: n.uuid, n: n.displayName } })); // 나의 생활(public/life)
   }
 
@@ -963,5 +1014,6 @@ export function create(X) {
     if (on === void 0) return cfg.tier === LM;
     el(NK[9]).value = cfg.tier = on ? LM : 'tier0'; el('c-model').value = cfg.model = ui.dc[on ? 'wm' : 'model']; lmPick(on); render(); return on;
   };
-  return { render, openDrawer, liveAs, lifeStep, sendUtterance, chat, injectTopic, lm, get life() { return life; } };
+  const canMeet = a => !!a?.npc && canChat(a.npc,a) && inEarshot(a);
+  return { render, openDrawer, liveAs, lifeStep, sendUtterance, chat, meetingSpot, canMeet, injectTopic, lm, get life() { return life; } };
 }
