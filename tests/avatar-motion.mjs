@@ -323,3 +323,41 @@ for (const body of ['m', 'f']) {
   });
 }
 console.log('avatar-motion foot slip: walk 1.4 and run 5 m/s within 5%');
+
+// 7) 보행 → 왼손 인사 → 대기. 플레이어 타이머는 여성의 긴 클립보다 먼저 끝난다.
+for (const body of ['m', 'f']) {
+  const { scene, animations } = await load(`anims-${body}.glb`);
+  const bone = name => scene.getObjectByName(name), point = name => bone(name).getWorldPosition(new THREE.Vector3());
+  const sc = (body === 'f' ? 1.61 : 1.74) * .87 / point('Head').y;
+  const mx = new THREE.AnimationMixer(scene), ac = Object.fromEntries(animations.map(c => [c.name.toLowerCase(), mx.clipAction(c)]));
+  ac.wave.setLoop(THREE.LoopOnce, 1);
+  for (const duration of [1.6, 2.2]) {
+    const ins = { ac }, label = body + ' Wave ' + duration;
+    let last, peak = 0, step = 0, changes = 0, sign = 0, extreme;
+    for (let j = -60; j <= 144; j++) {
+      const t = j / 60;
+      switchClip(ins, t < 0 ? 'walk' : t < duration ? 'wave' : 'idle', 1, 1 / 60);
+      mx.update(1 / 60);
+      if (t < 0) continue;
+      const hand = point('WristL').multiplyScalar(sc);
+      if (last) step = Math.max(step, last.distanceTo(hand));
+      last = hand;
+      peak = Math.max(peak, hand.x);
+      if (t > .24) assert.ok(-point('Middle3R').x * sc > .16, label + ' free hand pulled across hips');
+      if (t < .50 || t > 1.12) continue;
+      const palm = new THREE.Vector3(0, 0, -1).transformDirection(bone('WristL').matrixWorld);
+      assert.ok(palm.z > .8 && (point('Middle3L').y - point('Head').y) * sc > .08, label + ' show palm to listener');
+      // Ignore small wrist jitter when counting changes of direction.
+      extreme ??= hand.x;
+      if ((hand.x - extreme) * sign > 0) extreme = hand.x;
+      if (Math.abs(hand.x - extreme) > .05) {
+        sign = Math.sign(hand.x - extreme);
+        changes++;
+        extreme = hand.x;
+      }
+    }
+    assert.ok(peak < .39 && step < .055, label + ' wide sweep or snap during fade ' + [peak, step]);
+    assert.ok(changes >= 3, label + ' two distinct greetings');
+    mx.stopAllAction();
+  }
+}
