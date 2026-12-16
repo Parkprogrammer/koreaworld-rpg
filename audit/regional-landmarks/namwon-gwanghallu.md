@@ -217,8 +217,20 @@ The model uses estimated lower and upper widths of 0.71 and 0.51 m inside, 0.77 
 
 전후 모형을 다시 불러와 높이 0.25 m에서 모서리 받침과 안쪽 기둥의 차이를 확인했다. 높이 2.13 m에서 여섯 광선이 모두 수정 전에는 돌에, 수정 후에는 목재에 닿았다. 정면에서 용마루 세 지점의 높이와 기둥 배열, 난간, 익랑 단차를 확인했다. 같은 건물 윤곽 두 변에서 구한 방위는 약 187도다. 중심과 지면 높이, 방위를 독립적으로 확인하기 전까지 배치하지 않는다.
 
+### Yoseongak pond wall / 요선각 연못 쪽 벽
+
+The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows irregular stones in warm joints behind the first two wing piers. Large stones sit low and the courses narrow toward the deck. The [November 2020 south elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) shows the wall under the enclosed room and open space at the end. The outer prop in [A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) is separate from the rail. Foliage still prevents a full count in the dated photograph. Retain 15 wing panels as an estimate.
+
+[Detail before](namwon-gwanghallu-fieldstone-before.jpg) and [after](namwon-gwanghallu-fieldstone-after.jpg), Blender camera (12, -13, 1.1) toward (12.95, -5.1, 1.34), 42 mm. Six regular courses nearly flush with the pier axes become eight irregular courses set back an estimated 0.33 m. Face relief of 3 mm, colors, stone outlines and the simplified returns are inferred. On each packed import, 200 pond rays at 1 cm intervals from X 10.75 m sampled each of eight heights from 0.36 to 2.18 m. The new wall returned both mortar and stone at every height, with 189 to 192 stone hits per row.
+
+[Overview before](namwon-gwanghallu-wing-overview-before.jpg) and [after](namwon-gwanghallu-wing-overview-after.jpg), (18, -50, 3.1) toward (5, 0, 5.6), 48 mm. The five main bays, stepped wing roof and continuous pond rail remain visible. At X -7, 0 and 7 m the ridge still reaches 11.996, 11.403 and 11.996 m. Rechecking the two OSM edges above gives 186.990 and 186.985 degrees true. Keep unplaced pending independent survey confirmation. The export uses 889,212 bytes, 25,604 triangles, one draw and no images.
+
+2015년 국가유산청 연못 사진과 2020년 11월 정면도에서 요선각 방 아래의 벽과 끝의 열린 공간을 확인했다. 돌기둥 뒤로 큰 돌이 아래에 놓이고 위로 갈수록 돌이 얇아진다. 붉은 흙빛 줄눈과 불규칙한 여덟 단, 기둥 중심에서 안쪽으로 0.33 m 떨어진 벽면, 3 mm 돌출과 옆면은 추정이다. 바깥 활주와 난간 끝은 구별되지만 잎에 가린 난간판 수는 15개 추정으로 유지한다.
+
+전후 모형을 다시 불러와 높이 여덟 곳에서 각각 광선 200개로 검사했다. 수정 후 모든 높이에서 돌과 줄눈이 구분된다. 사선에서 본루 다섯 칸, 익랑 지붕 단차와 난간을 확인했다. 용마루 세 지점 높이는 그대로다. 같은 건물 윤곽 두 변의 방위는 약 187도다. 중심, 지면과 방위를 독립적으로 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,157,812 bytes, 16,164 triangles and one draw.
+For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,157,212 bytes, 16,160 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,157,812바이트, 삼각형 16,164개, 드로 콜 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,157,212바이트, 삼각형 16,160개, 드로 콜 1회 이내로 제한한다.

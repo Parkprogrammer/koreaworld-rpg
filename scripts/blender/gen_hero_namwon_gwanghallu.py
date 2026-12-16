@@ -1,6 +1,6 @@
 """Original Gwanghallu exterior. Run with Blender --background --python."""
 
-from math import ceil
+from math import ceil, sin
 from pathlib import Path
 from random import Random
 from subprocess import run
@@ -405,6 +405,51 @@ def main_pavilion():
          ridge_exponent=2)
 
 
+def wing_masonry(group):
+    """Pond side fieldstones in ochre pointing, KHS 2015. Other faces inferred."""
+    # Retain the six-course return and back colors without buried block faces.
+    left, right, front, back = 10.32, 16.15, -5.12, -2.785
+    for row in range(6):
+        low = 0.17 + row*0.35
+        for i in range(11):
+            x = left + i*0.53
+            points = [(x+dx, y, z) for z in (low, low+0.35)
+                      for y in (front, back) for dx in (0, 0.53)]
+            faces = [(2, 6, 7, 3)]
+            if i == 0:
+                faces.append((0, 4, 6, 2))
+            if i == 10:
+                faces.append((1, 3, 7, 5))
+            mesh(group, "stone", points, faces, 0.22)
+
+    state = random.getstate()
+    PALETTE.update(pointing=(0.39, 0.185, 0.087), fieldstone=(0.29, 0.215, 0.145))
+    mesh(group, "pointing", [(x, front, z) for z in (0.17, 2.27)
+                             for x in (left, right)], [(0, 1, 3, 2)])
+    rng = Random(281)
+    # Larger stones at the foot, shallow courses immediately under the deck.
+    levels = (0.18, 0.56, 0.89, 1.17, 1.44, 1.65, 1.89, 2.10, 2.25)
+    for lo, hi, count in zip(levels, levels[1:], (7, 8, 10, 11, 13, 12, 13, 14)):
+        pitch = (right-left)/count
+        edges = [left] + [left+pitch*(i+rng.uniform(-0.24, 0.24))
+                          for i in range(1, count)] + [right]
+        for a, b in zip(edges, edges[1:]):
+            # Keep shallow relief with the plaque through body simplification.
+            def cut():
+                return rng.uniform(.09, .33)
+            outline = ((.025, cut()), (cut(), .05), (1-cut(), .05), (.975, cut()),
+                       (.975, 1-cut()), (1-cut(), .95), (cut(), .95), (.025, 1-cut()))
+            points = []
+            for u, v in outline:
+                x = a+(u+rng.uniform(-.018, .018))*(b-a)
+                z = lo+(v+rng.uniform(-.035, .035))*(hi-lo)
+                # A continuous displacement keeps neighboring joints aligned.
+                z += .037*sin(5*x+9*z)*sin(1.51*(z-.18))
+                points.append((x, front-.003, z))
+            mesh("front-plaque", "fieldstone", points, [tuple(range(8))], 0.48)
+    random.setstate(state)
+
+
 def east_wing():
     group = "east-yoseongak"
     xs = (7.65, 10.28, 13.17, 17.35)
@@ -413,12 +458,7 @@ def east_wing():
     box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])
-    rng = Random(281)
-    for row in range(6):
-        for i in range(11):
-            x = 10.32 + (i+0.5+(row%2)*0.3)*0.53
-            box(group, "stone", (x, -4.11+rng.uniform(-0.035, 0.035), 0.31+row*0.36),
-                (0.53, 2.65, 0.357), 0.22)
+    wing_masonry(group)
     for y in (-4.93, -1.44):
         box(group, "jade", (13.17, y, 3.36), (5.78, 0.10, 1.97))
         for i in range(11):
