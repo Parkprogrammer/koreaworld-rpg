@@ -7,6 +7,7 @@
 //   생각 말풍선: 지금 활동, 다음 일정, 날씨, 가족, 친구 관계로 시민의 속마음을 30초마다 3초 동안 보여 준다.
 // 문구와 수치: public/data/npc/life.json
 import { SECONDS_PER_HOUR, hourSeconds } from './daily-life.js';
+import { baseHeight, heightScale } from '../avatar/look.js';
 import { logSpend } from '../lib/spend-log.js';
 const { atan2, hypot, PI, round, max, min, sin, cos, random } = Math;
 const D = globalThis.document, MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight', 'Space'];
@@ -32,16 +33,36 @@ export function canTalk(a, p, partner, coll) {
 }
 
 // npc.js의 대화 타이머와 시선 대상을 함께 설정한다. 다른 만남이 시작됐다면 건드리지 않는다.
-export function beginTalk(a, p, seconds, line, onFinish, followup) {
+export function beginTalk(a, p, seconds, line, onFinish, followup, profile) {
   if (!canTalk(a, p)) return null;
   const npc = a.npc, focus = { yaw: 0, nod: 0, arc: 0 };
+  // Standing eyes are at ~92% of height and project about 20cm forward per person.
+  // Let the eyes cover the last part and leave the body posture and nod intact.
+  const height = q => baseHeight(q.body) * heightScale(q);
+  const peer = a.avatar ? height(a.avatar) : a.hM;
+  const gaze = {};
+  if (profile && Number.isFinite(peer)) {
+    const dy = .92 * (height(profile) - peer) + ((p.y ?? 0) - (a.y ?? p.y ?? 0));
+    const eyeLine = atan2(dy, max(.42, hypot(a.x - p.x, a.z - p.z) - .4));
+    const angle = .72 * eyeLine;
+    const tilt = x => max(-.36, min(.23, x - .086));
+    const q = a.pq || 0;
+    focus.pitch = tilt(angle);
+    const lean = q < .5 ? -q * .14 : (q - .5) * .44;
+    gaze.pitch = tilt(-angle - lean);
+    const residual = d => max(-.047, min(.047, .175*d));
+    focus.eye = residual(focus.pitch + .086 - eyeLine);
+    gaze.eye = residual(gaze.pitch + .086 + lean + eyeLine);
+    a.chatGaze = gaze;
+  }
   a.w = p; a.talkT = seconds + .25; a.say = line;
   let closed = false, spoken = line, last = line;
   const present = actors => !closed && a.npc === npc && actors.includes(a) && canTalk(a, p, p);
   const release = () => {
     if (closed) return;
     closed = true;
-    focus.yaw = focus.nod = focus.arc = 0;
+    focus.eye = focus.pitch = focus.yaw = focus.nod = focus.arc = 0;
+    if (a.chatGaze === gaze) a.chatGaze = null;
     if (a.w !== p || a.npc !== npc) return;
     a.w = null; a.talkT = 0;
     a.chatNod = false;
@@ -57,7 +78,7 @@ export function beginTalk(a, p, seconds, line, onFinish, followup) {
       const x = a.x - p.x, z = a.z - p.z;
       if (st?.lifeChat === focus && dt > 0 && x * x + z * z > .01) {
         const d = atan2(x, z) - st.yaw, gap = d - 2 * PI * round(d / (2 * PI));
-        const limit = 3.2 * min(dt, .08) * min(1, elapsed * 4);
+        const limit = 3.2 * min(dt, .08) * min(1, max(0, elapsed - (focus.stop || 0)) * 4);
         const turn = max(-limit, min(limit, gap * min(1, dt * 6)));
         st.yaw += turn;
         focus.arc = gap - turn;
@@ -85,17 +106,24 @@ export function beginTalk(a, p, seconds, line, onFinish, followup) {
 // Use the sign's outward normal to estimate the public side of a bay.
 // The data does not record a door. Keep the shop key at the original sign.
 function canStand(col,x,y,z) {
-  return Number.isFinite(y) && col.kindAt(x,z,true) !== 1 && !col.push({x,z},.35,y+.5);
+  return Number.isFinite(y) && col.kindAt(x,z,true) !== 1 && !col.inTrafficLane?.(x,z,y) &&
+    !col.push({x,z},.4,y+.5);
 }
 function byShop(g,shop,p) {
   const f = shop.front, col = g.streamer?.collider;
   if (!col?.push || !col.kindAt) return true;
   if (col.roadReady?.(p.x,p.z,45) === false || !canStand(col,p.x,p.y,p.z)) return false;
-  for (let i=0; i<8; i++) {
-    const a = i * PI / 4;
-    if (col.kindAt(p.x + .37*cos(a),p.z + .37*sin(a),true) === 1) return false;
+  for (let i=0; i<16; i++) {
+    const a = i * PI / 8;
+    if (col.kindAt(p.x + .4*cos(a),p.z + .4*sin(a),true) === 1) return false;
   }
-  if (!f) return true;
+  if (!f) {
+    // A raw point can be chosen before the facade streams in.
+    for (const group of g.streamer.root?.children || []) for (const o of group.children)
+      for (const s of o.userData.signInfo || []) if (s[7]>1 && s[3]===shop.name &&
+        (s[0]-shop.x)**2+(s[1]-shop.z)**2<=256) return false;
+    return true;
+  }
   const dx = p.x-shop.x, dz = p.z-shop.z, above = f.y-p.y;
   if (!(hypot(dx,dz) <= 3.6 && above > .6 && above <= 7 && dx*f.x+dz*f.z > .4 &&
       Math.abs(dx*f.z-dz*f.x) <= 2)) return false;
@@ -119,25 +147,52 @@ export function shopApproach(g,shop) {
   return null;
 }
 
-// A storefront can be several metres back from the pavement. Check a
-// short way out once after paying, not while the avatar is walking.
-export function shopExit(g,shop) {
+// A shopfront can be several metres back from a pavement. After a meal,
+// look outward. While exploring, follow a footway in the chosen direction.
+export async function pavementStep(g,{shop,heading,active}) {
   const p = g.st.pos, col = g.streamer?.collider, f = shop?.front;
-  if (!f || !col?.sidewalkAt || !col.push || !col.kindAt || !g.heightAt ||
-      hypot(shop.x-p.x,shop.z-p.z)>3.6 || col.roadReady?.(p.x,p.z,52) === false) return;
-  const a = atan2(f.x,f.z);
-  for (const j of [0,2,-2,1,-1]) {
-    const u = sin(a+j*PI/4), v = cos(a+j*PI/4);
-    let last = p.y, pavement = 0;
+  if (!col?.sidewalkAt || !col.push || !col.kindAt || !g.heightAt ||
+      col.roadReady?.(p.x,p.z,53) === false) return;
+  const explore = heading != null;
+  if (!explore && (!f || hypot(shop.x-p.x,shop.z-p.z)>3.6)) return;
+  const {x:x0,y:y0,z:z0} = p;
+  const a = explore ? heading : atan2(f.x,f.z);
+  // Split dense collision meshes across frames. Recheck the caller before resuming.
+  let deadline = performance.now()+.4, narrow, short, turn;
+  for (let k=0; k<(explore ? 32 : 5); k++) {
+    // A short turn is preferable to a long stretch back the way we came.
+    if (k===19 && turn) return turn;
+    const offset = explore ? ((k+1)>>1)*(k%2 ? 1 : -1) : [0,8,-8,4,-4][k];
+    const angle = a + offset*PI/16;
+    const u = sin(angle), v = cos(angle);
+    let last = y0, pavement = 0, wide = true;
     for (let i=1; i<=11; i++) {
-      const x=p.x+i*u, z=p.z+i*v, h=col.sidewalkAt(x,z), y=max(h,g.heightAt(x,z));
+      if (performance.now() >= deadline && globalThis.requestAnimationFrame) {
+        await new Promise(requestAnimationFrame);
+        if (active && !active() || p!==g.st.pos || hypot(p.x-x0,p.z-z0)>.25 ||
+            col.roadReady?.(p.x,p.z,53) === false) return null;
+        deadline = performance.now()+.4;
+      }
+      // Prefer a longer stretch of pavement. Keep a shorter way around a corner.
+      if (explore && i===1 && !Number.isFinite(col.sidewalkAt(x0+9*u,z0+9*v)) &&
+          (turn || !Number.isFinite(col.sidewalkAt(x0+5*u,z0+5*v)))) break;
+      const x=x0+i*u, z=z0+i*v, h=col.sidewalkAt(x,z), y=max(h,g.heightAt(x,z));
       if (Math.abs(y-last)>.45 || !canStand(col,x,y,z) ||
-          col.kindAt(x+.37*v,z-.37*u,true)===1 || col.kindAt(x-.37*v,z+.37*u,true)===1) break;
+          col.kindAt(x+.4*v,z-.4*u,true)===1 || col.kindAt(x-.4*v,z+.4*u,true)===1) break;
+      if (explore && i>=5 && wide) wide = col.kindAt(x+.68*v,z-.68*u,true)!==1 && col.kindAt(x-.68*v,z+.68*u,true)!==1;
       pavement = Number.isFinite(h) ? pavement+1 : 0;
-      if (i>=6 && pavement>=4) return {x,z};
+      if (explore && i===5 && pavement>=4) {
+        if (wide) turn ||= {x,z}; else short ||= {x,z};
+      }
+      if (i >= (explore ? 9 : 6) && pavement>=4) {
+        if (wide) return {x,z};
+        narrow ||= {x,z};
+        break;
+      }
       last = y;
     }
   }
+  return turn || narrow || short;
 }
 
 // 건물 안에 찍힌 간판은 길 찾기가 닿은 입구에서 주문한다. 중단하면 돈도 효과도 남기지 않는다.
@@ -314,7 +369,10 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     // 1.2 km 안은 걷는다(서울 시민 도보 통행 대부분이 이 안). 운동, 산책, 반려견 산책 칸은 걷는 것이 그 일이라 타지 않는다
     const late = /commute|work/.test(c.b[2]) && d > 400 && d / 1.4 > (c.b[1] - c.h) * hourSeconds();
     if ((d > A.walkR || late) && !/exercise_run|park_leisure|dog_walk/.test(c.b[2])) return ride(me, q, c, d);
-    const door = shopApproach(g,q.do.shop);
+    lastLeg(me,c);
+  }
+  function lastLeg(me,c) {
+    const q = me.q, door = shopApproach(g,q.do.shop);
     if (door === null) return abandon(me);
     const t = door || q.t;
     walkTo(me, t.x, t.z, t.r, () => doIt(me, c), door && 1);
@@ -335,16 +393,36 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     const arrive = (x, z, sub) => {
       const mins = round(A.wait + d / 1000 * (sub ? A.subM : A.busM) * 60 / 25);
       c.adv(mins); toast?.(fill(sub ? A.sub : A.bus, { 0: q.do?.shop?.name || c.an.label, 1: mins }));
-      void Promise.resolve(g.teleport?.(x, z)).then(() => { if (task === me) setTimeout(() => task === me && walkTo(me, q.t.x, q.t.z, q.t.r, () => doIt(me, c)), 600); });
+      void Promise.resolve(g.teleport?.(x, z)).then(() => { if (task === me) setTimeout(() => task === me && lastLeg(me,c), 600); });
     };
     if (d >= 1500 && a && b && a.s !== b.s) { // 역까지 걸어가서 탄다
       me.say = fill(L(W2.toStn), { s: a.s }); say(me.say);
       walkTo(me, a.x, a.z, 6, () => arrive(b.x, b.z, 1));
     } else { const r = g.streamer?.nearestRoad?.(q.t.x, q.t.z, 60); arrive(r?.x ?? q.t.x, r?.z ?? q.t.z, 0); }
   }
+  async function nextPavement(me,options) {
+    const active = () => task === me && on && st.mode === 'walk' && !st.seat && !g.traffic?.riding;
+    const t = await pavementStep(g,{...options,active});
+    if (task === me && (t === null || !active())) {
+      task = null; WL.cur = null; decT = 0;
+    }
+    return t;
+  }
   function strollStart(me, r1, r2) {
     me.ph = 'stroll'; me.left = 35 + random() * 30; me.cx = st.pos.x; me.cz = st.pos.z;
-    const next = () => { if (task !== me) return; const t = strollPt(st.pos.x, st.pos.z, r1, r2); W.go(t.x, t.z, { r: 3 }).then(res => { if (task !== me) return; if (me.left <= 0) return done(me); me.ph = 'pause'; me.t = 1 + random() * 3; me.next = next; if (res === 'failed') me.ya = undefined; }); };
+    const next = async () => {
+      if (task !== me) return;
+      const target = strollPt(st.pos.x,st.pos.z,r1,r2);
+      const curb = me.q.k === 'explore' && await nextPavement(me,{heading:me.ya});
+      if (task !== me) return;
+      const t = curb || target;
+      if (curb) me.ya = atan2(t.x-st.pos.x,t.z-st.pos.z);
+      const result = await W.go(t.x,t.z,curb ? {r:1.5,goalR:1} : {r:3});
+      if (task !== me) return;
+      if (me.left <= 0) return done(me);
+      me.ph = 'pause'; me.t = 1+random()*3; me.next = next;
+      if (result === 'failed') me.ya = undefined;
+    };
     next();
   }
   // 도착: 그 일을 한다 (가게: 값 치르고 먹기, 이야기, 산책, 머무르기, 집에서 씻고 쉬기)
@@ -368,7 +446,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
         WL.talked(peer.uuid);
         remember?.(c.n, peer, line);
         fire('talk', { u: peer.uuid, n: peer.displayName, icon: '💬' });
-      }, reply && L(reply));
+      }, reply && L(reply), g.avatar?.profile);
       if (!me.chat) return abandon(me);
       st.lifeChat = me.chat.focus;
       me.say = fill(L(W2.at.talk), { s: a.npc.displayName }); say(me.say);
@@ -387,16 +465,18 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     me.ph = 'stay'; me.left = 25 + random() * 20; me.say = fill(L(W2.at.stay), { p: c.an.label, a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]) }); say(me.say);
     me.cx = me.q.t?.x ?? st.pos.x; me.cz = me.q.t?.z ?? st.pos.z; me.t = 3 + random() * 4;
     let first = true;
-    me.next = () => {
+    me.next = async () => {
       if (task !== me) return;
       const room = A.wanR || 25;
       const step = first && me.left >= 18 && (last.b[1]-last.h)*hourSeconds() >= 18 &&
         hypot(me.cx-st.pos.x,me.cz-st.pos.z) <= room-16 && contacts?.retrace?.(last);
       first = false;
-      const t = step || shopExit(g,paidHere) || strollPt(me.cx, me.cz, 4, room);
+      me.ph = 'stay-go';
+      const exit = !step && paidHere && await nextPavement(me,{shop:paidHere});
+      if (task !== me) return;
+      const t = step || exit || strollPt(me.cx, me.cz, 4, room);
       paidHere = null;
       if (step) say(fill(L('{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?'),{n:step.name,p:L(step.pin.label)}));
-      me.ph = 'stay-go';
       W.go(t.x, t.z, { r: 2.5 }).then(result => {
         if (task !== me) return;
         if (step && result === 'arrived') step.finish();

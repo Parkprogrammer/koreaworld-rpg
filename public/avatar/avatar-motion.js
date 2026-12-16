@@ -26,7 +26,15 @@ export function switchClip(ins, key, rate = 1, dt = 0) {
   const old = ins.ac[ins.cl];
   const interrupted = old && old.getEffectiveWeight?.() < 1;
   const weight = interrupted && next.isRunning() ? next.getEffectiveWeight() : 0;
-  if (!weight) next.reset();
+  if (!weight) {
+    next.reset();
+    // Leaving a conversation mid-step. The last rendered foot matrices
+    // still hold the landing pose in Root space, with +Z forward.
+    if (!interrupted && ins.stopping && ins.cl === 'idle' && name === 'walk') {
+      const left = ins.pb[10].matrix.elements[14] > ins.pb[11].matrix.elements[14];
+      next.time = (left ? .1 : .6) * next.getClip().duration;
+    }
+  }
   next.setEffectiveTimeScale(safeRate).setEffectiveWeight(1).play();
   ins.resumeEnd = 0;
   if (old && old !== next) {
@@ -195,6 +203,7 @@ export function createMotion(THREE, opt = {}) {
     const tr = mo.turn * (1 - fw);
     addP(1, { to: [.03 * mo.moveW + .09 * mo.runW, .12 * tr, -.16 * tr * (.4 + mo.runW)], hd: [-.02 * mo.runW, .3 * tr, 0] });
     if (nod) { P.to[0] += .035 * nod; P.hd[0] += .16 * nod; }
+    if (mo.listenPitch) P.hd[0] += mo.listenPitch * (1 - mo.idleW);
     if (mo.listenYaw) P.hd[1] += mo.listenYaw * (1 - mo.idleW);
     // 가만히: 숨쉬기, 몸무게 옮기기, 가끔 두리번, 잔동작
     const iw = mo.idleW;
@@ -341,6 +350,46 @@ export function createMotion(THREE, opt = {}) {
     p.sway = (i ? .022 : -.022) * up;
     p.drop = .012 * size * sm(Mn(q,n-q) * 2) + .01 * up;
   }
+  // Walk can finish with the opposite foot forward to Idle. Recover the
+  // last rendered soles before updating their matrices. Both shipped rigs
+  // key static landing transforms in Root space, shared across body sizes.
+  function finishStep(ins, p) {
+    if (!p.feet) {
+      const tracks = ins.ac.idle.getClip().tracks;
+      p.feet = [10,11].map(j => {
+        const f = ins.pb[j], key = k => tracks.find(t => t.name === f.name + k)?.values;
+        const pos = key('.position'), rot = key('.quaternion');
+        return { from: V3().setFromMatrixPosition(f.matrix), rotation: f.quaternion.clone().setFromRotationMatrix(f.matrix),
+          to: pos ? V3().fromArray(pos) : f.position.clone(), end: rot ? f.quaternion.clone().fromArray(rot) : f.quaternion.clone() };
+      });
+      // When the heels are level, settle onto the leading shoe.
+      const left = p.feet[0].from, right = p.feet[1].from;
+      p.first = left.y-right.y > .05*(left.z-right.z) ? 0 : 1;
+      const support = p.feet[1-p.first], normal = V3(0,0,-1).applyQuaternion(support.rotation);
+      support.flat = new THREE.Quaternion().setFromUnitVectors(normal,_Up).multiply(support.rotation);
+      p.compress = Mn(.095,Mx(.036,support.from.y - .021) + .037 * sm((support.from.z-.08)*4));
+      // A trailing right leg cannot pass the forward left shoe in one step
+      // on narrow rigs. Land wider first, then bring that foot forward.
+      if (p.first && support.from.z > -.12 && support.from.x - p.feet[1].to.x < .16) {
+        p.third = true;
+        p.cue.stop = .54;
+      }
+    }
+    const t = p.time / .2, weight = p.weight = 1 - (p.release || 0);
+    const last = p.third ? Mx(0,Mn(1,(p.time-.4)/.14)) : 1;
+    p.drop = (p.compress * sm(t*2.15) * sm((2-t)*1.75) + .014 * (1-last)) * weight;
+    for (let i = 0; i < 2; i++) {
+      const f = ins.pb[10+i], a = p.feet[i];
+      const u = Mn(1,Mx(0,t - (i === p.first ? 0 : 1)));
+      a.phase = sm(u);
+      a.out = i && p.third ? a.phase * (1-sm(last)) : 0;
+      p.lift[i] = (.042 * Ms(PI*u) ** 2 + (i && p.third ? .023 * Ms(PI*last) ** 2 : 0)) * Mx(0,1-3*(p.release||0));
+      _aq.copy(a.rotation);
+      if (a.flat) _aq.slerp(a.flat,sm(t*2.3));
+      f.quaternion.slerp(_aq.slerp(a.end, a.phase),weight);
+    }
+  }
+
   // Two-bone IK, preserving the idle knee pole and the mirrored ankle socket.
   function pivotLeg(ins, p, hip, knee, i, ratio) {
     const a = _p1.setFromMatrixPosition(hip.matrixWorld), b = _p2.setFromMatrixPosition(knee.matrixWorld);
@@ -351,14 +400,31 @@ export function createMotion(THREE, opt = {}) {
     // +Y points to the toe. Include pitch and roll during an idle crossfade.
     const f = ins.pb[10+i].matrixWorld.elements;
     const sole = root[13] + .0229 * ins.w.scale.y + .052 * Ma(f[1]) + Mx(-.212 * f[5], .036 * f[5]);
-    if (!p.drop && !p.angle[i] && !p.lift[i] && c.y >= sole) return;
+    if (!p.feet && !p.drop && !p.angle[i] && !p.lift[i] && c.y >= sole) return;
     const goal = p.goal ||= V3();
     goal.set(root[12] + x*cs + z*sn, Mx(c.y, sole) + p.drop + p.lift[i], root[14] + z*cs - x*sn)
       .addScaledVector(_Fw, p.sway * ratio).addScaledVector(_Rt, -p.sway * ratio);
+    if (p.feet) {
+      // Lower the sole as the heel rolls down. Leave a few mm for the
+      // skinned heel on a fully extended stride. Manual input fades this out.
+      const l = p.feet[i], v = _ax.lerpVectors(l.from,l.to,l.phase).applyMatrix4(ins.pb[10+i].parent.matrixWorld);
+      v.addScaledVector(_Rt, (i ? -1 : 1) * p.lift[i] - .072*l.out).addScaledVector(_Fw,-.15*l.out);
+      if (p.release) {
+        const dx = v.x - root[12], dz = v.z - root[14];
+        v.x = root[12] + dx*cs + dz*sn;
+        v.z = root[14] + dz*cs - dx*sn;
+      }
+      const heel = l.flat ? .0036 * sm((Ma(l.from.z)-.13)*6) * (1-l.phase) : 0;
+      v.y = Mx(sole+p.drop+heel,v.y - (l.flat ? .034*sm(p.time*12) : 0)) + p.lift[i];
+      if (p.release) v.y = Mx(sole+p.drop, v.y - .25*p.release);
+      goal.lerp(v,p.weight);
+    }
     const pole = p.pole ||= V3();
     const hi = b.distanceTo(a), lo = c.distanceTo(b);
     _d.subVectors(c,a).normalize();
     pole.subVectors(b,a); pole.addScaledVector(_d,-_d.dot(pole));
+    if (p.feet && p.feet[i].flat)
+      pole.normalize().lerp(_ax.setFromMatrixColumn(ins.pb[10+i].matrixWorld,1).normalize(), .8 * sm(p.time*9) * (1-p.feet[i].phase) * p.weight);
     const len = _d.subVectors(goal,a).length();
     if (len < .001) return;
     _d.multiplyScalar(1 / len);
@@ -422,6 +488,11 @@ export function createMotion(THREE, opt = {}) {
 
   function overlay(ins, citizen) {
     const [aL, aR, fL, fR, uL, uR, lL, lR, to, hd, ftL, ftR, wL, wR] = ins.pb;
+    if (!citizen && mo.arrive) {
+      if (ftL && ftR && ins.ac?.idle && !ftL.matrixAutoUpdate && !ftR.matrixAutoUpdate) finishStep(ins,mo.arrive);
+      else { mo.arrive.cue.stop = 0; mo.arrive = null; }
+    }
+    if (!citizen) ins.stopping = !!mo.arrive;
     for (const f of [ftL, ftR]) if (f) f.matrixAutoUpdate = true;
     // 헤엄: 발을 축으로 몸 전체를 앞으로 눕히고(평영 66도, 자유형 80도), 몸 가운데가 제자리에 오게 뒤로 민다
     if (!citizen) { ins.w.rotation.x = mo.pit; ins.w.position.z = -.9 * Ms(mo.pit); }
@@ -445,7 +516,7 @@ export function createMotion(THREE, opt = {}) {
       const edge = Mn(.085, Mx(0, 1 - stature)) * (1 - sm((height - .5) * 6));
       shift = .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW) + edge * mo.sitW;
     }
-    const p = !citizen && !seated && (mo.pivot || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
+    const p = !citizen && !seated && (mo.arrive || mo.pivot || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
       && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 }));
     const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
@@ -693,14 +764,34 @@ export function createMotion(THREE, opt = {}) {
     const yw = Number.isFinite(state.yaw) ? state.yaw : (mo.yaw ?? 0); let dy = mo.yaw == null ? 0 : yw - mo.yaw; mo.yaw = yw;
     dy = Math.atan2(Ms(dy), Mc(dy)) / Mx(dt, 1e-3);
     const grounded = state.mode === 'walk' && !walkAir && !fleet?.paraOpen && !inW && mo.swW < .5;
+    const walked = mo.moving;
     mo.moving = spd > (mo.moving ? .22 : .35);
     mo.running = spd > (mo.running ? 2.5 : 2.9); // 걷기 1.4, 달리기 5 m/s 사이(Run 클립 제 속도 약 3 m/s)
     mo.moveW = ease(mo.moveW, grounded && mo.moving ? 1 : 0, dt * 5); mo.runW = ease(mo.runW, grounded && mo.running ? 1 : 0, dt * 4);
     mo.turn = ease(mo.turn, grounded ? cl1(dy * .25) * (.35 + .65 * mo.moveW) : 0, dt * 6);
     // Let the phone lower first. Ease out of a nod if movement cuts in.
-    if (state.lifeChat || mo.listenYaw || mo.listenNod || mo.pivot) {
+    if (state.lifeChat || mo.arrive || mo.listenPitch || mo.listenYaw || mo.listenNod || mo.pivot) {
       const cue = grounded && !mo.moving && !sitting && !mo.hitT && !mo.landT && state.lifeChat;
-      if (mo.pivot || cue?.arc) stepPivot(cue, yw, dy * dt, dt, !grounded || sitting || mo.sitW > 0 || mo.landT || mo.hitT);
+      const blocked = !grounded || sitting || mo.sitW > 0 || mo.landT || mo.hitT;
+      if (walked && cue?.arc != null && !blocked && !mo.arrive && !mo.pivot) {
+        cue.stop = .4;
+        mo.arrive = { cue, time: 0, sway: 0, angle: [0,0], lift: [0,0] };
+      }
+      const a = mo.arrive;
+      if (a) {
+        if (mo.moving || a.release) {
+          a.release = (a.release || 0) + dt/FADE;
+          a.turn = (a.turn || 0) - dy * dt;
+          // A settled stance can absorb more of a sudden change of heading
+          // than a running stride or a crossfade still in flight.
+          const hold = a.time >= FADE && !mo.running ? cl1(a.turn * .65) * 1.2 : cl1(a.turn) * .54;
+          a.angle[0] = a.angle[1] = hold * (1-a.release);
+        } else a.time += dt;
+        if (blocked || (a.release ? a.release >= 1 : a.time >= a.cue.stop)) mo.arrive = null;
+      }
+      if (mo.pivot || !mo.arrive && cue?.arc) stepPivot(cue, yw, dy * dt, dt, blocked);
+      mo.listenPitch = ease(mo.listenPitch || 0, cue?.pitch || 0, Mn(dt, .06) * 6);
+      if (!cue && Ma(mo.listenPitch) < .001) mo.listenPitch = 0;
       mo.listenYaw = ease(mo.listenYaw || 0, cue?.yaw || 0, Mn(dt, .06) * 9);
       mo.listenNod = cue ? cue.nod || 0 : ease(mo.listenNod || 0, 0, dt * 12);
       if (!cue && Ma(mo.listenYaw) + mo.listenNod < .001) mo.listenYaw = mo.listenNod = 0;
@@ -756,6 +847,7 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   const state = ins.citizenState ||= { mode: 'walk', onGround: true };
   state.yaw = a.yaw;
   state.gesture = a.gesture;
+  state.lifeChat = a.talkT > 0 && a.chatGaze;
   if (a.sit && a.st?.seatHeight > 0) {
     // An avatar streaming in partway through a rest inherits the crowd pose.
     if (a.gaitMode === -2) motion.mo.seatPhase = a.fadeMode == null || !Number.isFinite(a.fadeTime) ? 1 : (a.fadeTime - dt) / .38;

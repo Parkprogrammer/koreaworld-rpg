@@ -354,7 +354,7 @@ export function createNpcManager(
       // [BLDG-B] wall tops (wallL): on the wall, so no ground check; the chain's wy holds the walkway height (wallY)
       if (wallL?.length) for (const c of promM.promChains(wallL, tx, tz, CS, () => true, heightAt)) chs.push({ tx, tz, ...c, c: 6, w: 2, v: promM.PROM_V, zn: 'park', pr: 1, n0: [], n1: [] });
     }
-    return { tx, tz, pk, chs: reg ? chs : yield* trimAlleys(chs,coll,heightAt), bars: reg ? null : yield* paintedCrossings(pk) };
+    return { tx, tz, pk, chs: reg ? chs : yield* trimAlleys(chs,coll,heightAt,coverAt,bldgs,BG), bars: reg ? null : yield* paintedCrossings(pk) };
   }
 
   const pairC = new WeakMap();
@@ -1535,9 +1535,15 @@ export function createNpcManager(
         const witness = canWaveBack(history,curGu,now), route = a.outingRoute;
         const outing = !witness && !silent && route?.first && canWelcome(history?.outing,now) &&
           outingWelcome(route,history.outing,d2(px,pz,toX(route.first.lon),toZ(route.first.lat)));
+        const free = !open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT);
+        // A routine hello can wait for another pass. Keep an unanswered
+        // promise or a chosen greeting style, and spend only what was seen.
+        const routine = wave && history.promise.phase === 'kept' && !history.promise.style;
+        const offer = free && hello && !silent && (!wave || routine) && clearWalk && canPass && pl &&
+          !ux?.life?.sleeping && a.npc.uuid !== ux?.life?.n.uuid && canJoinWalk(a,playerPos,simT,paved) && inviteOnFoot(hello);
         if (wave) {
           a.gw = simT + .25;
-          if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT)) welcome = wave;
+          if (free) welcome = offer || (routine && hello && bond.walked ? hello : wave);
         } else if (pending && !open && !nc && !hl && social.journal.apply({type:'notice',id:u,place:curGu,at:now})) {
           a.wv = 2.2; a.gm = simT + 5; a.gl = streetIntroduction(tip);
         } else if (!silent && canThankForSeat(history?.seat,now) && !globalThis.__game?.traffic?.riding) {
@@ -1559,9 +1565,7 @@ export function createNpcManager(
             welcome = {line:songOffer, event:{type:'songOffer', win:history.freeze}};
         } else if (hello && !silent) {
           a.gw = simT + .25;
-          if (!open && !nc && !hl && !gr && !spc && !rw && !(a.gm > simT)) {
-            const offer = clearWalk && canPass && pl && !ux?.life?.sleeping &&
-              a.npc.uuid !== ux?.life?.n.uuid && canJoinWalk(a,playerPos,simT,paved) && inviteOnFoot(hello);
+          if (free) {
             if (offer || !bond.saidHi) welcome = offer || hello;
             else a.gw = simT + 3;
           }
@@ -1795,7 +1799,7 @@ export function createNpcManager(
     } else if (pair.actor) pair.reset();
     // 가까운 시민은 플레이어와 같은 아바타 시스템으로 (npc-avatars.js, 번들 밖)
     pl?.props(all, isR);
-    if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
+    if (nearAv) nearAv.step(dt, all, px, pz, open && sel?.uuid, low, bubA); else if (!nearP && !globalThis.__koopNoNearAv) nearP = import('./npc-avatars.js').then(m => { if (!disposed) nearAv = m.createNearAvatars({ scene, low, THREE, slots }); }).catch(() => {});
     // 손님 인형(guests): 다른 모듈이 거리 시민과 같은 모델로 그려 달라고 넘긴 사람들 (집 안 가족 public/home/home.js).
     //   { x, y, z, yaw, mode: 'sit'|'walk'|'stand', p(걸음 위상), age, sex, id, kid } 를 받아 같은 인스턴스 메시에 그린다. 생각, 경로, 사회 활동은 없다.
     if ((low || env?.quality === 'low') && !flyH) {

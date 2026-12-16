@@ -137,12 +137,23 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
       return d > R ? -1 : Math.floor(d / CELL);
     };
     let seq = 0;
-    const had = new Set();
+    const had = new Set(), upper = new Map();
     function add(row, sign, rank) {
       const x = row[0], z = row[1], dx = x - p.x, dz = z - p.z;
-      if (dx * dx + dz * dz > R * R) return;
+      const d2 = dx * dx + dz * dz;
+      // 같은 상호의 원래 점은 간판을 붙인 외벽에서 16m 안일 수 있다.
+      // 위층 간판은 실내로 직접 들어갈 수 있지만 노상 자동 주문은 받지 않는다.
+      if (sign && row[7] > 1) {
+        if (d2 <= (R+16)**2) {
+          const key = row[3], list = upper.get(key);
+          if (list) list.push(row); else upper.set(key,[row]);
+        }
+        return;
+      }
+      if (d2 > R * R) return;
       const name = row[sign ? 3 : 4], cat = row[sign ? 4 : 3];
       if (typeof name !== 'string') return;
+      if (!sign && upper.get(name)?.some(s => (x-s[0])**2+(z-s[1])**2 <= 256)) return;
       const key = name + (x >> 3) + ',' + (z >> 3);
       if (had.has(key)) return;
       had.add(key);

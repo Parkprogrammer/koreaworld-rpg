@@ -435,7 +435,7 @@ export function pedestrianRoute(pts, grid, cellOf) {
 // Alleys are shared space. Their source lines often run all the way to
 // the centre of a much wider road. Cut the *walk* there without touching
 // the vehicle graph. Keep both sides, and never bridge over the cut.
-export function* trimAlleys(chains, coll, height) {
+export function* trimAlleys(chains, coll, height, cover, buildings, grid) {
   if (!coll.inTrafficLane) return chains;
   const out = [];
   let probes = 0;
@@ -460,8 +460,111 @@ export function* trimAlleys(chains, coll, height) {
     if (!from) out.push(c);
     else if (l-from >= 10) out.push(section(c,from,l,height));
   }
+  return grid && coll.push ? yield* clearAlleys(out,coll,height,cover,buildings,grid) : out;
+}
+
+// Four-metre waypoints can straddle a shop corner. Reuse netSteps' 75 m
+// building grid and test the actual wall spans, including narrow slivers
+// between samples. Ignore overhead walls and other levels via the collider.
+function alleyWall(p, k, buildings, grid, coll, height) {
+  const x=p[k], z=p[k+1], u=p[k+2], w=p[k+3], dx=u-x, dz=w-z;
+  const x0=min(x,u), x1=max(x,u), z0=min(z,w), z1=max(z,w);
+  let lo=2, hi=-1;
+  for (let i=floor(x0/75);i<=floor(x1/75);i++) for (let j=floor(z0/75);j<=floor(z1/75);j++) {
+    for (const index of grid.get(i*65536+j)||[]) {
+      const b=buildings[index];
+      if (b.x0>x1 || b.x1<x0 || b.z0>z1 || b.z1<z0 || b.ledge || !b.pts) continue;
+      const q=b.pts;
+      for (let a=0,h=q.length-2;a<q.length;h=a,a+=2) {
+        const ex=q[a]-q[h], ez=q[a+1]-q[h+1], det=dx*ez-dz*ex;
+        if (!det) continue;
+        const rx=q[h]-x, rz=q[h+1]-z, t=(rx*ez-rz*ex)/det, s=(rx*dz-rz*dx)/det;
+        if (!(t>=0 && t<=1 && s>=0 && s<=1)) continue;
+        const px=x+dx*t, pz=z+dz*t;
+        if (!coll.push({x:px,z:pz},.03,height(px,pz))) continue;
+        lo=min(lo,t); hi=max(hi,t);
+      }
+    }
+  }
+  if (hi>=0) return [lo,hi];
+}
+
+// Only bend the walking line. Blend back into the original lane over the
+// adjoining segment. A shifted terminal must clear the wall itself. Never
+// leave the mapped surface or turn a driveway into a new road crossing.
+function* skirtWall(p,k,coll,height,cover) {
+  const x=p[k],z=p[k+1],dx=p[k+2]-x,dz=p[k+3]-z,len=Math.hypot(dx,dz);
+  const nx=-dz/len,nz=dx/len;
+  let tests=0;
+  function* clear(a,b) {
+    const ux=b[0]-a[0], uz=b[1]-a[1], d=Math.hypot(ux,uz), n=ceil(d/.23);
+    if (d<.48) return false;
+    let y=height(...b);
+    for (let j=n;j>=0;j--) {
+      if (!(++tests&7)) yield;
+      const t=j/n, u=a[0]+ux*t, w=a[1]+uz*t, h=height(u,w);
+      if (abs(h-y)>.08 || coll.push({x:u,z:w},min(.4,t*d*.5),h) || coll.inTrafficLane(u,w,h) || !coll.kindAt(u,w) || cover(u,w)===3) return false;
+      y=h;
+    }
+    return true;
+  }
+  for (const pad of [2,4,0]) {
+    const left=max(0,k-pad), right=min(p.length-2,k+2+pad), trim=pad===2?0:.16;
+    const a=pad && left===k?null:p.slice(left,left+2), b=pad && right===k+2?null:p.slice(right,right+2);
+    for (const d of [.55,-.55,.85,-.85,1.15,-1.15,1.45,-1.45,1.8,-1.8,2.2,-2.2,2.6,-2.6]) {
+      if ((!a || !b) && abs(d)>1.5) break;
+      // Parallel and tapered offsets at a bend, in increasing lateral order.
+      for (let j=0;j<3;j++) {
+        const f=j===1?d*.35:d, g=j===2?d*.35:d;
+        const l=[x+dx*trim+nx*f,z+dz*trim+nz*f], r=[p[k+2]-dx*trim+nx*g,p[k+3]-dz*trim+nz*g];
+        if (!(yield* clear(l,r))) continue;
+        if (a ? !(yield* clear(a,l)) : coll.push({x:l[0],z:l[1]},.4,height(...l))) continue;
+        if (b && !(yield* clear(b,r))) continue;
+        p.splice(left+(a?2:0),right-left-2+(a?0:2)+(b?0:2),...l,...r);
+        return left;
+      }
+    }
+  }
+  return -1;
+}
+
+function* clearAlleys(chains,coll,height,cover,buildings,grid) {
+  const out=[];
+  let steps=0;
+  for (const c of chains) {
+    if (c.c<=4) { out.push(c); continue; }
+    const {p,u}=c;
+    let changed=false,blocked=false;
+    for (let k=p.length-4;k>=0;k-=2) {
+      if (!(++steps&15)) yield;
+      if (!alleyWall(p,k,buildings,grid,coll,height)) continue;
+      const left=yield* skirtWall(p,k,coll,height,cover);
+      if (left<0) blocked=true;
+      else { changed=true; k=left; }
+    }
+    if (changed) {
+      u.length=1; c.l=0;
+      for (let i=2;i<p.length;i+=2) u.push(c.l+=Math.hypot(p[i]-p[i-2],p[i+1]-p[i-1]));
+      const m=(p.length>>2)*2;
+      c.x=p[m]; c.z=p[m+1];
+      c.y0=height(p[0],p[1]); c.y1=height(p.at(-2),p.at(-1));
+    }
+    if (!blocked) { out.push(c); continue; }
+    // A pinch with no clear detour cannot join the two halves of a lane.
+    let start=0;
+    for (let i=1;i<u.length;i++) {
+      const span=alleyWall(p,2*i-2,buildings,grid,coll,height);
+      if (!span) continue;
+      const len=u[i]-u[i-1], end=u[i-1]+span[0]*len-.65;
+      if (end-start>=10) out.push(section(c,start,end,height));
+      start=u[i-1]+span[1]*len+.65;
+    }
+    if (!start) out.push(c);
+    else if (c.l-start>=10) out.push(section(c,start,c.l,height));
+  }
   return out;
 }
+
 function section(c, start, end, height) {
   const p=[],u=[], l=end-start;
   let i=1;
@@ -501,10 +604,11 @@ export function pedestrianLink(coll, roofAt, coverAt, ax, az, bx, bz, d, checkRo
   }
   if (d > 4.8 && sw < 2) return 0;
   if (alley && coll.inTrafficLane) {
-    const n = ceil(d/.5);
+    const n = ceil(d/.25);
     for (let i=0;i<=n;i++) {
       const t = n ? i/n : 0, x=ax+(bx-ax)*t, z=az+(bz-az)*t;
-      if (coll.inTrafficLane(x,z,heightAt(x,z))) return 0;
+      const h=heightAt(x,z);
+      if (coll.inTrafficLane(x,z,h) || roofAt(x,z)>-1e8 && coll.push?.({x,z},0,h)) return 0;
     }
   }
   // A small, level gap between pavements need not wait for a nearby

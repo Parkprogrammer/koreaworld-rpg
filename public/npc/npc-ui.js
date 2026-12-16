@@ -100,13 +100,20 @@ export function autoContacts({ S, st, coll, social, bondBook, toX, toZ }, life) 
       // A completed face-to-face exchange advances the journal. Merely
       // opening a drawer or starting a conversation cannot spend a memory.
       const fresh = b && !b.greeted && now >= b.at && now-b.at < week && !(h?.last > b.at);
+      const asked = fresh && b.friends && !b.walked && b.last;
       let reply;
-      if (fresh && b.last === 'cheer') reply = '그때 해 주신 말, 힘이 됐어요.';
+      if (asked === 'askQuiet') reply = '옆에 있을게요. 말 안 하고 잠깐 쉬어도 돼요.';
+      else if (asked === 'askCheer') reply = '지금도 잘하고 있어요. 우리 한 걸음씩 가요.';
+      else if (asked === 'askJoke') reply = '저도 절전 모드예요. 웃을 힘만 남겨 뒀어요.';
+      else if (fresh && b.last === 'cheer') reply = '그때 해 주신 말, 힘이 됐어요.';
       else if (fresh && b.last === 'quiet') reply = '가만히 들어 주는 사람이 있어서 다행이에요.';
       else if (fresh && b.last === 'joke') reply = '그 농담, 집에 가서도 생각날 것 같아요.';
       else if (fresh && b.walked) reply = '그날 같이 걸은 길, 혼자 걸으니까 더 길더라고요.';
       else if (c.rain && a.activity === 'cafe_break') reply = '저는 비 오는 날엔 창가 자리가 좋더라고요.';
       else if (c.rain) reply = '빗소리에 묻혀서요. 조금만 더 크게 말해 주실래요?';
+      else if (a.activity === 'lunch_local' && c.h >= 10 && c.h < 16 &&
+          (c.done && c.b?.[2] === 'lunch_local' || h?.visits && !(h.visits % 2)))
+        reply = '점심 먹고 잠깐 걷는 게 제 낙이에요.';
       else if (a.activity === 'lunch_local') reply = c.h < 10 ? '아침엔 따끈한 국물이 제일이죠.' :
         c.h < 16 ? '이따가 어디서 점심 드실 거예요?' : '저녁은 드셨어요?';
       else if (night) reply = '밤에 걸으니까 같은 길도 달라 보여요.';

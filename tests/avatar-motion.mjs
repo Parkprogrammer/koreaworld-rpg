@@ -22,11 +22,11 @@ for (const body of ['m', 'f']) {
   const mot = createMotion(THREE, { random: rnd });
   const pq = ins.pb.map(b => b.quaternion.clone());
   const st = { mode: 'walk', onGround: true, vy: 0, yaw: 2.3 };
-  const frame = (dt, spd = 0) => {
+  const frame = (dt, spd = 0, rate = 1) => {
     ins.pb.forEach((b, i) => b.quaternion.copy(pq[i]));
     restoreGrip(ins);
     const { hold } = mot.step(dt, st, null, spd, !!st.lifeChat);
-    switchClip(ins, hold ? 'idle' : mot.mo.running ? 'run' : mot.mo.moving ? 'walk' : 'idle');
+    switchClip(ins, hold ? 'idle' : mot.mo.running ? 'run' : mot.mo.moving ? 'walk' : 'idle', rate);
     mx.update(dt); ins.pb.forEach((b, i) => pq[i].copy(b.quaternion)); mot.overlay(ins);
     for (const b of ins.pb) assert.ok(Number.isFinite(b.quaternion.x + b.quaternion.y + b.quaternion.z + b.quaternion.w), 'finite rotation ' + b.name);
   };
@@ -114,6 +114,19 @@ for (const body of ['m', 'f']) {
   run(null, {}, 42, 1.4);
   assert.ok(!mot.mo.listenYaw && !mot.mo.listenNod, 'no lingering nod while walking');
   run(null, {}, 42);
+  // Same idle sample. A tall listener looks down, a short listener looks up.
+  const tall = body === 'm', profile = { body, heightM: tall ? 1.9 : 1.5 };
+  const partner = { npc: {}, x: 1.5, y: 0, z: 0, hM: tall ? 1.5 : 1.9 };
+  const level = beginTalk(partner, {x:0,y:0,z:0}, 20, 'hi', null, null, profile);
+  run(null, { lifeChat: level.focus }, 60);
+  const aimed = headQ();
+  mot.mo.listenPitch = 0;
+  frame(0);
+  const tilt = aimed.multiply(headQ().invert());
+  const angleY = 2 * Math.asin(tilt.x * Math.cos(st.yaw) - tilt.z * Math.sin(st.yaw));
+  assert.ok(tall ? angleY > .1 : angleY < -.21, 'head tilt follows the height difference');
+  level.release();
+  st.lifeChat = false;
   // Use the same timer as auto life. Follow both shoe centres through the
   // turn in world space, including an interruption halfway through a step.
   const shoe = i => ins.pb[10+i].localToWorld(new THREE.Vector3(0,.12,.022));
@@ -143,6 +156,43 @@ for (const body of ['m', 'f']) {
   }
   st.yaw = root.rotation.y = 2.3;
   run(null, {}, 42);
+  // Stop on either side of the stride. The walk/idle crossfade used to
+  // swap both feet at once before the actual turn even started.
+  const priorSeed = seed; // Preserve the independent idle sample on the next rig.
+  for (const [hz,speed,cut] of [[60,1.4,0],[15,2.1,0],[30,2.1,.17],[30,1.4,.28]]) {
+    const dt = 1 / hz, start = st.yaw, aim = start + 1.2;
+    const role = { npc: {}, x: Math.sin(aim), y: 0, z: Math.cos(aim), hM: 1.7 };
+    for (let j=0; j<hz; j++) frame(dt,speed,clipRateOf(body,speed,0,1));
+    const exchange = beginTalk(role,{x:0,y:0,z:0},20,'hi',null,'reply',profile);
+    st.lifeChat = exchange.focus;
+    let prev = [shoe(0),shoe(1)], slip = 0, restart = 0;
+    for (let j=1; j<=2*hz; j++) {
+      const resumed = cut && j/hz >= cut;
+      if (resumed) { exchange.release(); st.lifeChat = false; }
+      root.rotation.y = st.yaw;
+      frame(dt,resumed ? speed : 0,resumed ? clipRateOf(body,speed,0,1) : 1);
+      const soles = [shoe(0),shoe(1)];
+      if (!resumed && j/hz <= .4) {
+        slip += Math.min(...soles.map((v,i) => Math.hypot(v.x-prev[i].x,v.z-prev[i].z)));
+        assert.ok(soles[0].distanceTo(soles[1]) > .11, 'keep the landing step clear');
+      }
+      if (resumed) {
+        assert.equal(ins.cl,'walk','resume without waiting for the landing');
+        // Include the player translation in the first steps after manual input.
+        if (j/hz < cut+.2) restart += Math.min(...soles.map((v,i) =>
+          Math.hypot(v.x-prev[i].x + Math.sin(start)*speed*dt, v.z-prev[i].z + Math.cos(start)*speed*dt)));
+      }
+      prev = soles;
+      exchange.update(20-j/hz,st,dt);
+    }
+    assert.ok(restart < .24, body + ' take up the stride without swapping both feet: ' + restart);
+    assert.ok(slip < .025, body + ' stop keeps a planted shoe: ' + slip);
+    assert.ok(!mot.mo.arrive && Math.abs(st.yaw - (cut ? start : aim)) < .01);
+    exchange.release(); st.lifeChat = false;
+    run(null, {}, 42);
+  }
+  st.yaw = root.rotation.y = 2.3;
+  seed = priorSeed;
   // Exercise the real close-citizen path at street coordinates, including
   // the phone's alignment with the hand, screen movement, and interruption.
   Object.assign(ins, { mx, p: { body }, sh: [], sc0: 1 });
@@ -212,6 +262,14 @@ for (const body of ['m', 'f']) {
   assert.ok(phone === ins.phone && phone.visible, 'reuse the phone');
   a.gesture = 'none'; step(35);
   assert.ok(!phone.visible && !ins.citizenMotion.mo.fid, 'interrupt for conversation or crossing');
+  Object.assign(a, partner);
+  const exchange = beginTalk(a, {x:0,y:0,z:0}, 20, 'hi', null, null, profile);
+  step(60);
+  const peerPitch = ins.citizenMotion.mo.listenPitch;
+  assert.ok(tall ? peerPitch < -.21 : peerPitch > .1, 'the other person looks back');
+  exchange.release();
+  step(65);
+  assert.ok(!a.chatGaze && !ins.citizenMotion.mo.listenPitch, 'no inherited gaze on the cached rig');
   // The idle clip drives the other two joints. This unkeyed joint must return to rest.
   assert.ok(thumb[0].quaternion.equals(thumbBase), 'release supporting thumb after interruption');
   console.log(`avatar-motion ${body}: ok (${new Set(seen).size} kinds of fidget in 70 s: ${[...new Set(seen)].join(", ")})`);

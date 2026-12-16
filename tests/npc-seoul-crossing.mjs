@@ -178,7 +178,7 @@ const order=new Map(chains.map((c,i)=>[c,i]));
 // Probe the actual alley paths, including all non-crossing links. The old
 // 3.4 m alley continued another 3.4 m into the 18 m carriageway.
 if (alley || survey) {
-  let points=0,hits=0,nearest=Infinity,length=0;
+  let points=0,hits=0,walls=0,nearest=Infinity,length=0;
   const probe=(a,b)=>{
     const d=Math.hypot(a[0]-b[0],a[1]-b[1]), n=Math.max(1,Math.ceil(d/.4));
     for(let i=0;i<=n;i++){
@@ -186,6 +186,10 @@ if (alley || survey) {
       points++;
       nearest=Math.min(nearest,Math.hypot(x-X,z-Z));
       if(coll.inTrafficLane(x,z,hAt(x,z)))hits++;
+      if(coll.roofAt(x,z,Infinity)>-1e8){
+        const y=coll.sidewalkAt(x,z,2);
+        if(coll.push({x,z},0,y>-1e8?y:coll.surfaceAt(x,z,hAt(x,z),.9))) walls++;
+      }
     }
   };
   for(const a of chains) {
@@ -216,7 +220,7 @@ if (alley || survey) {
     }
     exits++;
   }
-  console.log({points,hits,nearest,length,exits});
+  console.log({points,hits,walls,nearest,length,exits});
   if(alley){
     assert.ok(coll.inTrafficLane(X,Z,hAt(X,Z)));
     assert.ok(!coll.inTrafficLane(X,Z,hAt(X,Z)+5),'do not shadow a different deck');
@@ -271,7 +275,32 @@ if (alley || survey) {
     assert.equal([...npc.active,...npc.crowd].filter(a=>a.npc.uuid===adult.uuid).length,1);
     assert.ok(chat.finish(npc.active));
     assert.equal(credited,1);
-    console.log('[PASS] The alley stops at the main road, the chat survives a schedule change');
+    // 37.48295741,126.95174577. A straight segment between two clear
+    // waypoints used to cut 30 cm into a building. Exercise steering too,
+    // since a walker can advance to the next target before reaching a bend.
+    const shop=chains.find(c=>c.c>4 && Math.hypot(c.p[0]+2301.41,c.p[1]-9274.66)<.04);
+    assert.ok(shop?.l>120,'retain the entire lane past the building');
+    st.pos.set(-2316,hAt(-2316,9263),9263);
+    for(let i=0;i<60;i++) step();
+    const guest={...visitor,npc:{...visitor.npc,uuid:'corner-visitor'},ch:shop,pts:shop.p,
+      x:shop.p[4],z:shop.p[5],y:hAt(shop.p[4],shop.p[5]),vi:3,d:1,_tv:-1,_walk:null,
+      yaw:Math.atan2(shop.p[6]-shop.p[4],shop.p[7]-shop.p[5])};
+    npc.crowd.length=npc.active.length=0;
+    npc.crowd.push(guest);
+    let near=0;
+    for(let i=0;i<230 && guest.x>-2321;i++) {
+      const ax=guest.x,az=guest.z;
+      npc.update(.05,st.pos,env.tod,'clear');
+      const {x,z,y}=guest;
+      assert.ok(npc.crowd.includes(guest) && Math.hypot(x-ax,z-az)<.1,'same walker, continuous stride');
+      if(Math.abs(x+2316.60)<1.6) {
+        near++;
+        assert.ok(!coll.push({x,z},.4,y) && !coll.inTrafficLane(x,z,hAt(x,z)),'pass outside the wall');
+      }
+    }
+    assert.ok(guest.x<=-2321 && near>25,'continue beyond the corner');
+    assert.equal(walls,0,'no solid wall through the market lanes');
+    console.log('[PASS] Clear shopfront, market exit and conversation across the schedule change');
     process.exit(0);
   }
 }
@@ -655,6 +684,17 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
     c.support=false;
     return result.bond;
   };
+  if (request==='askCheer') {
+    // A greeting already kept yesterday must not crowd out today's
+    // invitation, even when a later conversation changed the last turn.
+    const apply=(type,t,action)=>npc.social.journal.apply({type,action,id:uuid,place:c.place,at:t});
+    const day = 86400000;
+    apply('talk',at-day-90000);
+    apply('promise',at-day-2,'offer');
+    apply('promise',at-day-1,'agree');
+    apply('promise',at-1,'answer');
+    assert.equal(npc.social.journal.recall(uuid).promise.phase,'kept');
+  }
   chat(request);
   chat(chat('listen').need);
   const meet=()=>{
@@ -705,6 +745,8 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
   book[uuid].bond=saved;
   const again=meet();
   frame();
+  if (request==='askCheer')
+    assert.equal(npc.social.journal.recall(uuid).promise.wave,at-1,'an unheard routine greeting remains available');
   assert.match(again.gl,delay>200?/걸을까요/:request==='askCheer'?/저도 기운/:request==='askQuiet'?/편했어요/:/혼자 웃었어요/);
 }
 console.log('[PASS] Friends match a real W-key walk, wait for a reply and remember the outcome');

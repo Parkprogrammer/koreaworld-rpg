@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { familiarStep } from '../public/npc/outing.js';
-import { beginOrder, beginTalk, canTalk, shopApproach, shopExit } from '../public/npc/npc-life.js';
+import { beginOrder, beginTalk, canTalk, shopApproach, pavementStep } from '../public/npc/npc-life.js';
 import { meetsPlan, autoContacts, rememberGreeting, markSlot, recordOrder, resumeOrders, localStay } from '../public/npc/npc-ui.js';
 import { inConversation } from '../public/npc/citizen-ties.js';
 import { citizenMemory } from '../public/npc/citizen-memory.js';
@@ -265,11 +265,32 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
   const firstReply = talkAt(14,false,'park_leisure')[1];
   assert.match(firstReply,/가만히 들어/);
   assert.equal(talkAt(14,false,'park_leisure')[1],firstReply,'a cancelled attempt keeps the reply');
+  const support = {askQuiet:/말 안 하고/,askCheer:/한 걸음씩/,askJoke:/절전 모드/};
+  for (const [last,expected] of Object.entries(support)) {
+    const reply = () => talkAt(12,false,'lunch_local')[1];
+    const request = {friends:true,at:now-80000,last};
+    book.Sam = {bond:request};
+    assert.match(reply(),expected);
+    assert.match(reply(),expected,'a cancelled conversation does not use up support');
+    request.walked = true;
+    assert.match(reply(),/같이 걸은/);
+    request.walked = false;
+    request.at -= 7*86400000;
+    assert.doesNotMatch(reply(),expected);
+  }
   memory.social.journal.apply({type:'talk',id:'Sam',place:here,at:now-40000});
+  for (const [last,expected] of Object.entries(support)) {
+    book.Sam = {bond:{friends:true,at:now-80000,last}};
+    assert.doesNotMatch(talkAt(12,false,'lunch_local')[1],expected,'a completed conversation spends it once');
+  }
+  book.Sam = {bond:b};
   const cafe = talkAt(9,true,'cafe_break'), late = talkAt(22,false,'social_chat'), lunch = talkAt(12,false,'lunch_local');
   assert.match(cafe[1],/창가/);
   assert.match(late[1],/밤/);
   assert.match(lunch[1],/점심/);
+  const afterLunch = pool.exchange({...stranger,activity:'lunch_local'},{h:12,done:true,b:[12,13,'lunch_local']});
+  assert.match(afterLunch[1],/점심 먹고/);
+  assert.doesNotMatch(afterLunch[1],/어디서 점심/);
   assert.equal(new Set([firstReply,cafe[1],late[1],lunch[1]]).size,4);
   book.Sam = {bond:{at:Date.now(),status:'hurt'}};
   assert.ok(!pool.nearby().includes(stranger));
@@ -408,7 +429,7 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
   col.roadReady = () => false;
   col.sidewalkAt = () => assert.fail('never sync-build a cold road grid');
   assert.deepEqual(shopApproach(game,sh),{x:4,z:1.5,r:1});
-  assert.equal(shopExit(game,sh),undefined);
+  assert.equal(await pavementStep(game,{shop:sh}),undefined);
   col.roadReady = () => true;
   col.sidewalkAt = (x,z) => col.kindAt(x,z) === 2 ? 2 : -Infinity;
   assert.equal(sh.key,'4,0','the order key remains the original shop');
@@ -427,16 +448,57 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
   blocked = true;
   assert.equal(shopApproach(game,sh),null);
   blocked = false;
-  curb = 1.8;
+  curb = 1.89;
   assert.equal(order(),null,'part of the body is already over the kerb');
   assert.equal(wallet.state.won,20000);
   curb = 12;
-  const t = shopExit(game,sh);
+  const t = await pavementStep(game,{shop:sh});
   assert.equal(col.kindAt(t.x,t.z),2);
   assert.equal(col.kindAt(t.x,t.z-2.5),2,'the approach still ends on the pavement');
   curb = 3;
-  assert.equal(shopExit(game,sh),undefined,'never invent a crossing');
+  assert.equal(await pavementStep(game,{shop:sh}),undefined,'never invent a crossing');
 }
+
+// A second-floor sign can be below the old 7 m cutoff on a slope. Its
+// unsnapped point is a different grid cell, not another ground-floor shop.
+{
+  const sign = [4,0,7,'김밥집',0,0,1,2], info = [];
+  const raw = [15,0,0,0,sign[3]], p = {x:15,z:0,y:2};
+  const game = {st:{mode:'walk',pos:p},life:{state:{n:{}}},heightAt:()=>2,streamer:{
+    collider:{push:()=>false,kindAt:()=>2},
+    root:{children:[{children:[{userData:{signInfo:info}}]}]},
+    shopsAt:(x,z)=>!x&&!z ? [raw] : [],
+  }};
+  const w = await createWill({n,g:game,ci,secondsPerHour:SECONDS_PER_HOUR});
+  const pick = () => w.choose(context,{...state,p})?.do.shop;
+  pick();
+  await Promise.resolve();
+  const rawShop = pick();
+  assert.equal(rawShop.name,sign[3]);
+  info.push(sign);
+  assert.equal(pick(),undefined,'do not order through an upper facade or its raw alias');
+  const wallet = {state:{won:20000},addWon:()=>assert.fail('upper-floor debit')};
+  assert.equal(beginOrder(game,wallet,w,rawShop,context,true,()=>{}),null,'facade appeared after routing');
+  info.push([4,0,5,sign[3],0,0,1,1]);
+  assert.equal(pick().front.y,5,'a same-name ground-floor entrance is still reachable');
+}
+{
+  const col = {
+    kindAt: (x,z) => Math.abs(z) < 1.2 ? 2 : 1,
+    sidewalkAt: (x,z) => col.kindAt(x,z) === 2 ? 2 : -Infinity,
+    push: () => false,
+  };
+  const game = {st:{pos:{x:0,z:0,y:2}},heightAt:()=>2,streamer:{collider:col}};
+  const t = await pavementStep(game,{heading:0});
+  assert.equal(col.kindAt(t.x,t.z),2,'exploring does not target the carriageway');
+  assert.ok(Math.abs(t.x)>6 && Math.abs(t.z)<.8);
+  col.push = ({x}) => Math.abs(x)>6;
+  const turn = await pavementStep(game,{heading:0});
+  assert.ok(Math.abs(turn.x)>4 && Math.abs(turn.x)<6,'take a short corner on a narrow footway');
+  col.inTrafficLane = () => true;
+  assert.equal(await pavementStep(game,{heading:0}),undefined,'a road decal does not make an active lane a pavement');
+}
+
 
 // A narrow diagonal pavement can lie between two of the original bearings.
 {
