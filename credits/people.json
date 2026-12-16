@@ -18,6 +18,37 @@
           "date": "2026-12-16",
           "en": "Thank you for studying survey drawings and photographs to shape the two roofs, plaque, lower posts and stair wing of Hanbyeongnu Pavilion in Jecheon. The openwork railings, pond frontage and stepped roof of the rear stairs bring Gwanghallu in Namwon into focus from both sides.",
           "ko": "조사 도면과 사진을 대조해 제천 청풍 한벽루의 본루와 익랑 처마, 현판, 마루 아래 장선과 기둥을 다듬어 주셔서 감사합니다. 남원 광한루는 연못에서 보이는 투각 난간과 뒤편 월랑의 층진 지붕이 살아났습니다."
+        },
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.",
+          "ko": "국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다."
+        }
+      ]
+    },
+    {
+      "id": "name:SNUPI Higgs",
+      "name": "SNUPI Higgs",
+      "kind": "human",
+      "match": [],
+      "notes": [
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for modelling the glass halls at Yeongdeungpo and Cheongnyangni stations, the paving in their plazas and the storefronts around Sinchon and Hongdae.",
+          "ko": "영등포역과 청량리역의 유리 입면부터 광장 바닥, 신촌과 홍대에서 마주치는 가게 외벽까지 다듬어 주셔서 감사합니다."
+        }
+      ]
+    },
+    {
+      "id": "name:Parkprogrammer",
+      "name": "Parkprogrammer",
+      "kind": "human",
+      "match": [],
+      "notes": [
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.",
+          "ko": "첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다."
         }
       ]
     },

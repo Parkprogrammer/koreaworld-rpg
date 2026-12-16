@@ -26,6 +26,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
 - 2026-12-16: Thank you for studying survey drawings and photographs to shape the two roofs, plaque, lower posts and stair wing of Hanbyeongnu Pavilion in Jecheon. The openwork railings, pond frontage and stepped roof of the rear stairs bring Gwanghallu in Namwon into focus from both sides.
+- 2026-12-16: Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
 - Main areas: `public/data`, `tests`, `public/korea`, `scripts/blender`
@@ -57,6 +58,8 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
   - 2026-12-13 [89d557a](https://github.com/yj-yu/koreaworld-rpg/commit/89d557a552c74b81fbe5cb7147a21af8cac35774) 테마파크 4곳에 공용 회전목마와 샷드롭, 두 코스터와 매직아일랜드 연결
 
 ### SNUPI Higgs
+
+- 2026-12-16: Thank you for modelling the glass halls at Yeongdeungpo and Cheongnyangni stations, the paving in their plazas and the storefronts around Sinchon and Hongdae.
 
 - Main areas: `public/population-v1`, `scripts/blender`, `tests`, `public/npc`
 - Biggest pieces of work:
@@ -99,6 +102,8 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
   - 2026-12-12 [843a627](https://github.com/yj-yu/koreaworld-rpg/commit/843a6275ca0e7ae61753aa0c0f437d0d32dd8ecb) 폰 피드에 날씨와 철 글: 영하엔 '귀 떨어질 것 같다', 비엔 파전, 12월엔 송년회, 4월 벚꽃
 
 ### Parkprogrammer
+
+- 2026-12-16: Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.
 
 - Main areas: `tests`, `src`, `research/kit`, `src/traffic`
 - Biggest pieces of work:
@@ -143,6 +148,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
 - 2026-12-16: 조사 도면과 사진을 대조해 제천 청풍 한벽루의 본루와 익랑 처마, 현판, 마루 아래 장선과 기둥을 다듬어 주셔서 감사합니다. 남원 광한루는 연못에서 보이는 투각 난간과 뒤편 월랑의 층진 지붕이 살아났습니다.
+- 2026-12-16: 국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
 - 주로 한 곳: `public/data`, `tests`, `public/korea`, `scripts/blender`
@@ -174,6 +180,8 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
   - 2026-12-13 [89d557a](https://github.com/yj-yu/koreaworld-rpg/commit/89d557a552c74b81fbe5cb7147a21af8cac35774) 테마파크 4곳에 공용 회전목마와 샷드롭, 두 코스터와 매직아일랜드 연결
 
 ### SNUPI Higgs
+
+- 2026-12-16: 영등포역과 청량리역의 유리 입면부터 광장 바닥, 신촌과 홍대에서 마주치는 가게 외벽까지 다듬어 주셔서 감사합니다.
 
 - 주로 한 곳: `public/population-v1`, `scripts/blender`, `tests`, `public/npc`
 - 가장 큰 작업:
@@ -216,6 +224,8 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
   - 2026-12-12 [843a627](https://github.com/yj-yu/koreaworld-rpg/commit/843a6275ca0e7ae61753aa0c0f437d0d32dd8ecb) 폰 피드에 날씨와 철 글: 영하엔 '귀 떨어질 것 같다', 비엔 파전, 12월엔 송년회, 4월 벚꽃
 
 ### Parkprogrammer
+
+- 2026-12-16: 첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다.
 
 - 주로 한 곳: `tests`, `src`, `research/kit`, `src/traffic`
 - 가장 큰 작업:
