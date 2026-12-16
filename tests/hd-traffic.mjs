@@ -3,6 +3,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import '../scripts/lib/han-river.mjs';
+import makeRoadArrows from '../public/app-ext/road-arrows.js';
+import { MEDIANS } from '../public/structs/road-paint.js';
 import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
 
@@ -191,6 +193,46 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     await hd.update(-3280,5560,0);
     check([edge(-3590,5608,-3348,5636),edge(-3228,5616,-2943,5455)],
       [edge(-2766,5878,-2978,5843),edge(-2978,5855,-2781,5888)]);
+    // At Munseong-ro the two one-way ribbons used to meet as incoming
+    // edges only. Check both through paths, including the far junctions.
+    const west = [10895,10897,10888,14560,9392];
+    const east = [9393,10889,14557,14558,14559,10894];
+    function directed(i) {
+      const edges = g.edges.filter(e=>e.ri===i);
+      assert.equal(m.mapOW[i],'1','Preserve the one-way route '+i);
+      assert.equal(edges.length,1,'Expected one directed edge for '+i);
+      return edges[0];
+    }
+    for (const route of [west,east]) {
+      const path = route.map(directed);
+      for (let i=1; i<path.length; i++) {
+        const a=path[i-1], b=path[i];
+        assert.equal(a.v,b.u,'Disconnected Munseong-ro approach '+a.ri);
+        assert.ok(g.nodes[a.v][3].includes(b.id));
+        assert.ok(a.dx1*b.dx0+a.dz1*b.dz0>.98,'Forced turn at '+a.ri);
+        assert.ok(a.sep>4 && a.sep<5,'Opposite lane missing for '+a.ri);
+      }
+    }
+    for (const i of [10896,10899]) assert.equal(directed(i).w,11);
+    // Project mapped A055_P direction arrows onto the painted median.
+    const [,,x,z,dx,dz]=MEDIANS[-12][19];
+    const {parseArrowsBinary,queryCells}=makeRoadArrows({});
+    const arrows=parseArrowsBinary(readFileSync(new URL('../public/data/seoul-turn-arrows.bin',import.meta.url)));
+    const counts=[0,0];
+    for (const p of queryCells(arrows,x+50*dx,z+50*dz,60)) {
+      const s=(p.x-x)*dx+(p.z-z)*dz, d=(p.z-z)*dx-(p.x-x)*dz;
+      if (s<1 || s>98 || Math.abs(d)>6) continue;
+      const e=directed(d>0 ? 10888 : 14557), rad=p.deg*Math.PI/180;
+      assert.ok(Math.cos(rad)*e.dx0-Math.sin(rad)*e.dz0>.98,'Wrong direction on '+e.ri);
+      const tx=x+s*dx-e.pts[0], tz=z+s*dz-e.pts[1];
+      const along=tx*e.dx0+tz*e.dz0, lateral=tz*e.dx0-tx*e.dz0;
+      assert.ok(along>0 && along<e.L && Math.abs(lateral+e.sep/2)<.4,'Lane crosses the median');
+      counts[+(d>0)]++;
+    }
+    assert.deepEqual(counts,[6,2]);
+    await hd.update(-5602,9862,0);
+    const e=directed(14557);
+    assert.ok(e.hd?.fallback && e.sr>18 && e.sr<19,'Keep the measured eastbound stop');
   } finally {
     globalThis.fetch = original;
     hd.dispose();
