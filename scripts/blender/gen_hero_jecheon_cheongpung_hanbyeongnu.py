@@ -45,13 +45,15 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0, *, buried_ends=False):
+def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
               for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
     faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
              (2, 3, 7, 6), (3, 0, 4, 7)]
+    if buried_back:
+        del faces[3]  # +X face covered by the next, higher step
     mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
 
 
@@ -500,10 +502,12 @@ def entrance_stair(landing):
     group = "wing-stairs"
     back = -12.66
     rise = (landing-0.19)/5
-    for i, width in enumerate((1.55, 1.49, 1.43)):
+    # In 3311 the visible top stone flares past the course underneath.
+    # Estimate the opposite shoulder by reflection.
+    for i, (foot, crown) in enumerate(((1.55, 1.55), (1.49, 1.49), (1.49, 1.61))):
         front = -13.24 + i*0.20
         base = 0.19 + i*rise
-        points = [(x, y, z) for z in (base, base+rise)
+        points = [(x, y, z) for z, width in ((base, foot), (base+rise, crown))
                   for x, y in ((front, -width/2), (back, -width/2),
                                (back, width/2), (front, width/2))]
         mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.09)
@@ -551,7 +555,7 @@ def build_wing():
             top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
             box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
-                (0.26, 2.34, top-level+0.13))
+                (0.26, 2.34, top-level+0.13), buried_back=step+1 < count)
         # In views 3309 and 3311 three low caps lead into the first tall
         # upright. The rail starts inboard of the entrance column.
         rail_start = start+0.36 if level == lower else start
