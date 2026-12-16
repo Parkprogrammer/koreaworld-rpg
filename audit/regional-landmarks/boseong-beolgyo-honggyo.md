@@ -492,3 +492,19 @@ In the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File
 At [Jecheon Cheongpung Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the exposed timber tread and its two inclined supports against the upper stone in the 18 October 2007 [entrance oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [survey page 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Check whether the estimated 1.12 m tread spans both supports and leaves daylight beneath. Preserve the revised landing and the ceilings of 1,214,380 bytes, 23,265 triangles and one draw.
 
 다음은 제천 청풍 한벽루다. 2007년 10월 18일 입구 사선 사진과 조사 보고서 230쪽에서 맨 위 돌계단과 나무 디딤판, 양쪽 경사 받침을 대조한다. 폭 1.12 m로 추정한 디딤판이 두 받침에 걸치고 아래가 뚫려 있는지 확인한다. 수정된 계단참을 유지하고 1,214,380바이트, 삼각형 23,265개와 그리기 1회 이내로 제한한다.
+
+### Pale joints below the dragon / 용두석 아래 밝은 줄눈
+
+In the [20 February 2006 underside photograph](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg), at image row 455 the barrel edges are near pixels 170 and 729. The two pale joints at 378 and 546 fall about 37% and 67% across. On the estimated 4 m inner width that puts them at Blender Y +0.51 and -0.69 m looking along +X. The center interval narrows from 1.24 to 1.20 m and its midpoint shifts 50 mm to image right. Both joints still flank the short insert in the next course. The light band appears shallow. Its 32 mm joint width, 4 mm recess, tint and repetition on all six half vaults are estimates. The photograph identifies neither the span nor the viewing direction.
+
+[Before](boseong-beolgyo-honggyo-pale-before.jpg) and [after](boseong-beolgyo-honggyo-pale.jpg) use the same 4.65 m orthographic view as the insert above. On each imported GLB, 951 rays per section across 24 sections checked courses seven through ten. All joint centers were within 3 mm of their model targets. Additional probes checked the recess at 30 joints. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, high central crown and broad right opening in the [August 2015 view](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Six opening edges and three estimated 0.47 m pendant drops passed. The unplaced GLB retains 1,047,892 bytes, 14,956 triangles and one draw. Verify midpoint, bed elevation, bearing and approaches before placement.
+
+2006년 2월 20일 하부 사진의 세로 455픽셀에서 홍예 양끝은 가로 약 170, 729픽셀이고 줄눈은 378, 546픽셀이다. 안쪽 폭을 4 m로 보면 일곱째 단 가운데 돌의 줄눈 간격은 1.24 m에서 1.20 m로 줄고 중심은 사진 오른쪽으로 50 mm 옮겨진다. 여덟째 단의 짧은 돌이 그 사이에 있다. 두 단의 밝은 줄눈 폭 32 mm, 깊이 4 mm와 색은 추정이다. 촬영한 홍예와 방향을 알 수 없어 세 홍예 양쪽에 같은 배열을 가정했다.
+
+같은 시점으로 전후를 비교했다. 파일마다 단면 24곳에서 광선 951개씩으로 줄눈 위치를 검사하고 30곳에서 깊이를 확인했다. 2015년 8월 사진과 대조해 왼쪽의 좁은 홍예, 높은 가운데 홍예와 넓은 오른쪽 홍예를 확인했다. 개구부 양끝과 용두석 세 개의 추정 돌출 길이 0.47 m를 유지했다. 중심점과 하상 높이, 방위와 진입부 검증 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the four intermediate side column bases with the [24 April 2024 inspection plan and photographs, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). The generator still uses radial seats between the individually shaped front and rear stones. Check the visible projections against the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) before changing outlines. Preserve the four by three bay hall, lower stair wing, 1,211,852 bytes, 23,217 triangles and one draw.
+
+다음은 제천 한벽루 측면 중간 초석 네 곳이다. 앞뒤 초석과 달리 아직 방사형인 받침을 2024년 조사 보고서 228쪽 도면과 230쪽 사진에 대조한다. 2007년 10월 18일 사선 사진에서 돌출 방향을 확인한 뒤 윤곽을 조정한다. 본루 정면 네 칸과 측면 세 칸, 낮은 익랑과 기존 용량 및 렌더링 한도를 유지한다.
