@@ -174,6 +174,11 @@ SHOULDER = -11.13
 INFILL_JOINTS = (-10.94, -10.59)
 
 
+# Photo 01 (October 2012) and HIKS 3 (August 2015), above the warm
+# stretcher. Estimated joint centers on the photographed face only.
+PIER_JOINTS = {5: (4.30,), 6: (4.20,), 7: (3.86, 4.62)}
+
+
 def facing():
     # Build each pier continuously between adjacent arch rings. The former
     # two half-courses split stones at the bay boundary without a mortar joint.
@@ -220,6 +225,19 @@ def facing():
                                 prism(course, y, y + .04, warm)
                             else:
                                 randomizer.random()  # retain subsequent stone shades
+                            continue
+                        if i == 2 and row in PIER_JOINTS and y < 0:
+                            # Keep one shade draw per original block so the
+                            # far face and neighboring courses stay unchanged.
+                            cuts = PIER_JOINTS[row]
+                            if j < -len(cuts):
+                                randomizer.random()
+                                continue
+                            bounds = (-13.8, *cuts, 13.8)
+                            k = j + len(cuts)
+                            face = clip(clip(course, 0, bounds[k]+.009, 1),
+                                        0, bounds[k+1]-.009, -1)
+                            prism(face, y, y + .04, tint, .16)
                             continue
                         face, shade = block, tint
                         if i == 0 and row == 9 and y < 0 and j in (0, 1, 2):
@@ -462,6 +480,24 @@ def review(baseline=False):
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     end_before = "--end-before" in sys.argv
     old_end = end_before or baseline or "--infill-before" in sys.argv
+    pier_before = "--pier-before" in sys.argv
+    # Scan the visible stone beds between the arch rings at 5 mm pitch.
+    for side in (-1, 1):
+        for row, cuts in PIER_JOINTS.items():
+            runs = []
+            for n in range(401):
+                x = 3.30 + .005*n
+                hit = ray((x, side*3, .335*row+.21), (0, -side, 0))
+                if abs(side*hit.y - 1.96) < .002:
+                    if not runs or n > runs[-1][-1]+1:
+                        runs.append([])
+                    runs[-1].append(n)
+            centers = [3.30 + .0025*(r[0]+r[-1]) for r in runs]
+            print("Pier joints", side, row, centers)
+            if side == 1 or old_end or pier_before:
+                cuts = {5: (3.75, 4.85), 6: (4.3425,), 7: (3.70, 4.90)}[row]
+            assert len(centers) == len(cuts), (row, centers)
+            assert all(abs(a-b) < .003 for a,b in zip(centers, cuts)), centers
     # Count independent projections below the curb, then check their centers.
     for side in (-1, 1):
         runs = []
@@ -654,6 +690,9 @@ def review(baseline=False):
                 for row in (4, 6, 8):
                     pitch = 1.13 + .09 * math.cos(2.5 * row + i)
                     seam = mid + .04 * math.sin(row + i) * pitch
+                    if i == 2 and row == 6 and side == -1 and not (old_end or pier_before):
+                        assert abs(surface(seam, row) - 1.99) < .002
+                        seam = PIER_JOINTS[row][0]
                     continuous = row == 4 and side == -1
                     expected = 1.99 if continuous else 1.96
                     assert abs(surface(seam, row) - expected) < .002
@@ -697,6 +736,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("pier-bond", (4.30, -10, 2.08), (4.30, -2, 2.08), 3.86),
         ("right-end", (7.6, -10, 3.15), (11.05, -2, 3.33), 6.3),
         ("infill", (-11.85, -7, 4.47), (-10.44, -1.98, 3.32), 2.95),
         ("carving", (-2.4, -.58, 1.75), (0, 0, 3.36), 1.65),
@@ -726,7 +766,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if end_before or "--end" in sys.argv:
+        if pier_before or "--pier" in sys.argv:
+            if name == "pier-bond":
+                if pier_before:
+                    name += "-before"
+            elif name != "elevation" or pier_before:
+                continue
+        elif end_before or "--end" in sys.argv:
             if name == "right-end":
                 if end_before:
                     name += "-before"

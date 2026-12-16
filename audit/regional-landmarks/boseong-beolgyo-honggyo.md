@@ -399,8 +399,18 @@ The [KHS oblique](https://www.heritage.go.kr/unisearch/images/treasure/1619057.j
 
 같은 폭 6.3 m로 수정 전후를 비교했다. 두 파일을 각각 블렌더로 다시 불러와 양면에서 10 mm 간격으로 501곳씩 검사했다. 앞면 받침돌은 세 개에서 두 개로 줄었고 반대편은 세 개를 유지했다. 추가로 12곳에서 모서리와 높이를 확인했다. 정면에서 좁은 왼쪽 홍예, 가장 높은 가운데 홍예와 넓은 오른쪽 홍예를 확인하고 용두석 세 개의 위치를 검사했다. 중심과 방위, 하상 높이를 검증할 때까지 배치하지 않는다.
 
+### Three courses on the second pier / 두 번째 교각의 세 단
+
+[October 2012 photo 01](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) show the pier between the middle and right arches. Read upward from the warm full-width stone. A central joint shifts a little left on the next course. Two joints flank a short central stone above that. The [previous face](boseong-beolgyo-honggyo-pier-bond-before.jpg) left thin pieces against both arch rings on the lowest of these courses. The [revised face](boseong-beolgyo-honggyo-pier-bond.jpg) uses estimated local X positions of 4.30 m, 4.20 m and 3.86 and 4.62 m. Perspective and weathering limit precision. Neither view resolves the back.
+
+Both Blender imports use a 3.86 m orthographic frame centered at X 4.30 m and height 2.08 m. Scans at 5 mm intervals across 2 m on three courses and two faces gave 2,406 samples per GLB. Front joint counts changed from 2, 1, 2 to 1, 1, 2. Reverse counts and positions stayed fixed. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, highest middle crown and broad right opening. Upward rays verified each hanging dragon head and the vault on both sides. The unplaced GLB uses 1,064,884 bytes, 15,196 triangles, one draw and no images.
+
+2012년 10월 사진 01과 2015년 8월 사진 3에서 가운데 홍예와 오른쪽 홍예 사이 교각을 대조했다. 갈색 통돌 바로 위의 세로줄눈이 다음 단에서는 조금 왼쪽으로 옮겨가고 그 위에는 짧은 돌 양쪽에 줄눈이 보인다. 첫 단 양 끝에 남던 얇은 돌을 없앴다. 아래부터 줄눈의 X 좌표는 4.30 m, 4.20 m, 3.86 m와 4.62 m로 추정했다. 원근과 마모 때문에 정확한 위치는 알 수 없으며 반대편은 두 사진에 보이지 않는다.
+
+수정 전후 파일을 블렌더로 다시 불러와 X 4.30 m, 높이 2.08 m를 중심으로 폭 3.86 m의 같은 구도에서 비교했다. 양면 세 단을 각각 2 m 구간에서 5 mm 간격으로 검사했다. 파일당 2,406곳에서 확인한 앞면 줄눈 수는 아래부터 2, 1, 2개에서 1, 1, 2개로 바뀌었다. 뒷면 위치와 개수는 그대로다. 정면에서 좁은 왼쪽 홍예, 가장 높은 가운데 홍예와 넓은 오른쪽 홍예를 확인했다. 아래에서 쏜 광선으로 용두석 세 개와 양옆 천장을 검사했다. 중심과 방위, 하상 높이를 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the tie above the revised four-post return at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view and check the existing runtime placement separately before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,230,092 bytes, 23,429 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the outer support where the wing meets the main roof above the pond rail in the [2015 KHS view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Retain 15 rail intervals and the limits of 883,304 bytes, 25,462 triangles and one draw.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 난간 기둥 네 개 위의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인하고 기존 게임 내 배치도 따로 검토한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,230,092바이트, 삼각형 23,429개, 드로 콜 1회 이내로 제한한다.
+다음은 남원 광한루다. 2015년 국가유산청 연못 쪽 사진과 2020년 11월 입면도 A-06에서 물가 난간 위 본루와 익랑 지붕이 만나는 곳의 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,304바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.
