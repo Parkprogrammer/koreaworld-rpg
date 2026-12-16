@@ -241,8 +241,25 @@ The [2015 KHS front photograph](https://www.heritage.go.kr/unisearch/images/trea
 
 전후 모형을 다시 불러와 안쪽 기둥 19개 양옆을 검사했다. 높이 2.99 m에서 수정 전에는 비어 있던 38곳이 모두 받침에 닿았다. 2020년 11월 정면도와 2026년 4월 공개된 사선 사진에서 본루 다섯 칸, 돌기둥, 난간과 낮은 익랑의 연결을 대조했다. 용마루 세 지점 높이는 그대로다. 익랑 끝은 가려져 난간판 15개 추정을 유지한다. 같은 윤곽의 두 변에서 구한 방위는 약 187도다. 중심과 지면 높이, 방위를 별도로 확인할 때까지 배치하지 않는다.
 
+## West supports below the deck / 서쪽 마루 아래 기둥
+
+The [November 2020 west elevation A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) places three intermediate supports between the two corners. In the [southwest photograph](https://dimg.donga.com/wps/NEWS/IMAGE/2026/04/24/133805951.1.jpg) [published on 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1), each has a pale tapered stone foot and a red upper section reaching the deck. The photograph's capture date is unknown. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows taller stone supports on the front. The model previously continued that stone finish up all three west supports.
+
+The red section is interpreted as timber. The joint at 1.41 m above the plinth datum, stone width tapering from 0.67 to 0.56 m, upper width at the deck of 0.50 m and shoes of 0.84 x 0.82 x 0.20 m are visual estimates. The contact is modeled as a shared square section. The hidden fastening is unknown.
+
+| Blender reimport | Before | After | Comparison |
+| --- | --- | --- | --- |
+| West detail | [Stone](namwon-gwanghallu-west-supports-before.jpg) | [Split supports](namwon-gwanghallu-west-supports.jpg) | At each centerline, rays from the west sampled stone at 0.33, 0.55 and 1.37 m. At 1.45 and 2.08 m all six hits changed from stone to red timber. |
+| Southwest | [Overview](namwon-gwanghallu-west-overview-before.jpg) | [Overview](namwon-gwanghallu-west-overview.jpg) | The lifted ridge ends, west gable, open bays, pierced pond rail and step down to the east wing remain visible. The far rail end is unclear in the references. Retain 15 estimated wing panels. |
+
+The two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) give 96.99 and 96.98 degrees true on recalculation. Both belong to the same outline. Keep the model unplaced until the provisional center, grade and estimated 187 degree pond bearing have independent confirmation. The GLB uses 887,520 bytes, 25,559 triangles, one draw and no images.
+
+2020년 11월 서측면도 A-08에서 모서리 사이 기둥 세 곳을 확인했다. 2026년 4월 24일 공개된 남서쪽 사진에서 세 기둥은 밝은 돌 위에 붉은 부분이 마루까지 이어진다. 촬영일은 미상이다. 2015년 연못 사진에서 돌이 높게 이어지는 정면 기둥은 유지했다. 서쪽 붉은 부분을 목재로 해석했다. 이음 높이 1.41 m, 돌기둥 아래와 위 너비 0.67 m와 0.56 m, 목재 상단 너비 0.50 m, 받침돌 0.84 x 0.82 x 0.20 m는 추정이다. 내부 결구는 보이지 않는다.
+
+전후 모형을 다시 불러와 서쪽 세 기둥을 다섯 높이에서 검사했다. 아래 아홉 곳은 돌로 유지되고 위 여섯 곳은 붉은 목재로 바뀌었다. 남서쪽에서 용마루 양끝, 합각, 열린 기둥 사이, 연못 쪽 난간과 낮은 익랑의 연결을 확인했다. 가려진 익랑 끝은 난간판 15개 추정을 유지한다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 약 187도다. 중심과 지면 높이, 방위를 독립적으로 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,156,276 bytes, 16,148 triangles and one draw.
+Next, revisit [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). Compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,156,276 bytes, 16,148 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,156,276바이트, 삼각형 16,148개, 드로 콜 1회 이내로 제한한다.
+다음 수정 대상은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,156,276바이트, 삼각형 16,148개, 드로 콜 1회 이내로 제한한다.

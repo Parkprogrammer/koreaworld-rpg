@@ -145,6 +145,8 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
 
 
 def stone_pier(group, x, y):
+    # KHS west elevation A-08 and the southwest view from Ojakgyo.
+    west_inner = x == MAIN_X[0] and y in MAIN_Y[1:-1]
     # KHS pond elevation: only the corner piers stand on exposed shoes.
     if y == FRONT and x in MAIN_X:
         if x in MAIN_X[1:-1]:
@@ -157,6 +159,12 @@ def stone_pier(group, x, y):
         # Keep these small ends with the plaque through body simplification.
         box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
         random.setstate(state)
+    elif west_inner:
+        box(group, "stone", (x, y, 0.26), (0.84, 0.82, 0.20), 0.19)
+        # The shoe bottom sits within the continuous plinth.
+        for channel in parts[group][1:]:
+            del channel[-6]
+        profile = [(0.34, 0.335), (1.41, 0.28), (FLOOR-0.11, 0.25)]
     else:
         box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
         profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
@@ -168,6 +176,9 @@ def stone_pier(group, x, y):
             a, b = base+i, base+(i+1)%4
             faces.append((a, b, b+4, a+4))
     mesh(group, "stone", vertices, faces, 0.20)
+    if west_inner:
+        # Share the contact ring so the timber meets the stone without a gap.
+        parts[group][2][-4:] = [PALETTE["wood"] + (1,)] * 4
 
 
 def seated_post(group, x, y, levels, sides, *, covered=True):
