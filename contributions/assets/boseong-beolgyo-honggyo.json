@@ -1,0 +1,14 @@
+{
+  "id": "boseong-beolgyo-honggyo",
+  "kind": "landmark",
+  "name": "Honggyo Bridge in Beolgyo, Boseong (보성 벌교 홍교)",
+  "files": ["models/heroes/boseong-beolgyo-honggyo.glb"],
+  "license": "CC-BY-SA-4.0",
+  "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
+  "author": "yj-yu",
+  "ownWork": true,
+  "noBrands": true,
+  "aiAssisted": true,
+  "origin": [127.338423, 34.850087],
+  "notes": "Unplaced original Blender geometry, meters, Y up. Provisional KHS locator [127.338423, 34.850087] from https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=1123603040000. Verify midpoint, bearing, bed level and landing joins before placement. Local X runs along the deck, +Z faces the elevation camera. AKS gives 27.6 m by 4.5 m for the surviving section (https://encykorea.aks.ac.kr/Article/E0022541). KHS describes three arches with downward carved dragon stones at their crowns (https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288). October 2012 and August 2015 views inform the unequal openings, rim and deck (https://dapsa.kr/blog/?p=48137 and https://www.hiks.or.kr/HonamHeritage/28/read/493). Estimated spans 6.20, 7.26, 7.10 m, modeled bed to curb 4.435 m, simplified heads projecting 0.47 m. Grades, masonry layout and carving profiles are estimates. Blender reimport checked bounds, each opening and crown drop. See audit/regional-landmarks/boseong-beolgyo-honggyo.md."
+}
