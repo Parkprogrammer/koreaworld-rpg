@@ -174,7 +174,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     const end = i+4*n-1, k = i+floor(n/2), t = k+3*n;
     if ((n !== 3 && n !== 5) || d[end] !== 2) continue;
     const dx = p[3*t]-p[3*k], dz = p[3*t+2]-p[3*k+2], len = hypot(dx,dz);
-    if (len > 0) pads.push({ i,end, x:p[3*k], z:p[3*k+2], dx:dx/len, dz:dz/len, hw:-uv[2*i] });
+    if (len > 0) pads.push({ i,end, x:p[3*k], z:p[3*k+2], dx:dx/len, dz:dz/len, hw:-uv[2*i],
+      len, y:p[3*k+1], dy:(p[3*t+1]-p[3*k+1])/len });
     i = end;
   }
 
@@ -250,6 +251,22 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       a++;
     } while(d[a]===code && uv[2*a+1]===v && uv[2*a]<uv[2*a-2]);
   }
+  // Store the signed clearance to a zebra above the existing 8 paint bits.
+  // A narrow marking can lie entirely between two rows of the road mesh.
+  // On each axis, the chord joining the extremes bounds interpolated abs(d).
+  // If the face straddles zero, allow the chord's excess at the far edge.
+  // This covers the clipped polygon without masking entire approach triangles.
+  function clearance({a,b,f},x,z,ux,uz,hw,h) {
+    for(let axis=0;axis<2;axis++) {
+      const dx=axis?ux:uz,dz=axis?uz:-ux,half=axis?h:hw;
+      const da=(p[3*a]-x)*dx+(p[3*a+2]-z)*dz;
+      const db=(p[3*b]-x)*dx+(p[3*b+2]-z)*dz;
+      const df=(p[3*f]-x)*dx+(p[3*f+2]-z)*dz;
+      const lo=-min(da,db,df),hi=max(da,db,df),near=min(lo,hi),far=max(lo,hi);
+      const edge=near>0 && far>half ? half+2*near*(far-half)/(near+far) : half;
+      touched.push(a,edge-abs(da),b,edge-abs(db),f,edge-abs(df));
+    }
+  }
   function stamp(x,z,ux,uz,hw,hdp,detail,color,mask=0,style=0) {
     // ux,uz along traffic. u is transverse and v longitudinal.
     if (!(hw > .04 && hw <= 45 && hdp > .05 && hdp <= 65 &&
@@ -310,6 +327,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (abs(twice)<.0002) continue;
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
+          if (detail===2) clearance(t,x,z,ux,uz,hw,hdp);
           if (mask===2) {
             // 2 surveyed, 32 double, 64/128 broken on negative/positive U.
             // For a mixed pair follow the survey direction, not triangle winding.
@@ -360,6 +378,17 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
+    if (detail===2) {
+      // Commit only after this crossing survives the area, level and budget checks.
+      // Three (index, margin) pairs per axis. The transverse byte and the
+      // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
+      for (let i=0;i<touched.length;i+=2) {
+        const b=3*touched[i]+2, u=i%12<6, offset=u?8:16, limit=u?255:127;
+        const q=(limit+1)/2+Math.ceil(8*touched[i+1]);
+        if (q>((c[b]>>offset)&limit)) c[b]=(c[b]&~(limit<<offset)) | min(q,limit)<<offset;
+      }
+      return true;
+    }
     if (mask===2) {
       for(let i=0;i<touched.length;i+=4)for(let j=i+1;j<=i+3;j++)centreRow(touched[j],touched[i]);
       return true;
@@ -371,19 +400,44 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
     return true;
   }
-  function clearPads(x,z,ux,uz,hw,crossing) {
+  // At wide junctions the surveyed zebra can lie on the arrows of the
+  // estimated approach, well past its stop bar. Check the accepted triangles
+  // across that same approach, never just the bounds of an unclipped survey.
+  function coversApproach(pad,along,first,cx,cz) {
+    const s=min(along,pad.len-.2), y=pad.y+s*pad.dy;
+    let hits=0;
+    for (let i=first; i<out.idx.length; i+=3) {
+      const a=3*(out.idx[i]-d.length), b=3*(out.idx[i+1]-d.length), f=3*(out.idx[i+2]-d.length);
+      const pos=out.pos, bx=pos[b]-pos[a], bz=pos[b+2]-pos[a+2], fx=pos[f]-pos[a], fz=pos[f+2]-pos[a+2];
+      const det=bx*fz-bz*fx;
+      // The fourth sample is the crossing centre used for pedestrian paths.
+      for(let j=0;j<4;j++) {
+        const u=(j-1)*.55*pad.hw;
+        const x=(j===3 ? cx : pad.x+s*pad.dx+u*pad.dz)-pos[a];
+        const z=(j===3 ? cz : pad.z+s*pad.dz-u*pad.dx)-pos[a+2];
+        const q=(x*fz-z*fx)/det, r=(z*bx-x*bz)/det;
+        if(q>=-1e-6 && r>=-1e-6 && q+r<=1.000001 &&
+            abs(pos[a+1]*(1-q-r)+pos[b+1]*q+pos[f+1]*r-y)<.5) hits|=1<<j;
+      }
+      if(hits===15) return true;
+    }
+    return false;
+  }
+  function clearPads(x,z,ux,uz,hw,depth=0,first=0) {
     for (const pad of pads) {
       const {i,end,dx,dz} = pad;
-      if (abs(ux*dx+uz*dz) < .85) continue;
+      const alignment=abs(ux*dx+uz*dz);
+      if (alignment < .85 || remove.has(i)) continue;
       const across = abs((x-pad.x)*dz-(z-pad.z)*dx), along = (x-pad.x)*dx+(z-pad.z)*dz;
       // Half of the shorter transverse span must overlap. Split carriageways
       // often get two estimated pads under one long measured crossing.
-      if (across > max(hw,pad.hw) || abs(along-(crossing ? 1.8 : 5.3)) > 5) continue;
-      if (crossing) {
-        if (remove.has(i)) continue;
+      if (across > max(hw,pad.hw)) continue;
+      if (depth) {
+        if (abs(along-1.8)>5 && !(alignment>.985 && along>0 && pad.len>6 &&
+            along<pad.len+depth-.2 && coversApproach(pad,along,first,x,z))) continue;
         for (let j=i; j<=end; j++) remove.add(j);
         stats.replaced++;
-      } else {
+      } else if (abs(along-5.3)<=5) {
         for (let j=i; j<=end; j++) c[j*3+2]=0; // suppress estimated stop, retain zebra
       }
     }
@@ -405,16 +459,16 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         seen.add(sig);
       }
       if (key === 'crossings' || key === 'bumps') {
-        const zebra = key === 'crossings';
+        const zebra = key === 'crossings', first=out.idx.length;
         if (!(w >= 1 && h >= .3 && h <= 10 && w >= h)) continue;
         if (!stamp(a,b,u,v,w,h,zebra ? 2 : 5,zebra ? [w/30,0,0] : WHITE)) continue;
-        if (zebra) clearPads(a,b,u,v,w,true);
+        if (zebra) clearPads(a,b,u,v,w,h,first);
       } else {
         const x=(a+u)*.5, z=(b+v)*.5, len=hypot(u-a,v-b), dx=(u-a)/len, dz=(v-b)/len;
         if (!(len>.3)) continue;
         if (key === 'stops') {
           if (len<1 || !stamp(x,z,-dz,dx,len/2,.225,3,WHITE)) continue;
-          clearPads(x,z,-dz,dx,len/2,false);
+          clearPads(x,z,-dz,dx,len/2);
         } else {
           phase=dash[i]; adjust=stretch[i];
           const color = floor(h/100)===1 ? YELLOW : WHITE;

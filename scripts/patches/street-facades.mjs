@@ -1,0 +1,168 @@
+// Run through exterior-finishes.mjs. All changes are made in the build asset.
+// A bay is the unit of variation, including across a world grid boundary.
+// Tint, window proportions, room depth and the reflected skyline are estimates.
+function between(pair, left, right, code) {
+  const s = pair[1], a = s.indexOf(left), b = s.indexOf(right, a + left.length);
+  if (a < 0 || b < 0) throw Error('Unexpected facade shader near ' + left);
+  pair[1] = s.slice(0,a + left.length) + code.trim().replace(/^ +/gm,'') + s.slice(b);
+}
+
+// Approximation for vertical glazing. Project the reflected direction onto
+// a parallel plane, so the same sky moves across several panes. Fade detail
+// below pixel size. No additional texture, reflection pass or per-frame work.
+const glaze = `
+vec3 skyGlass(vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,float aa){
+  float facing=clamp(dot(eye,N),.24,1.);
+  vec2 tangent=vec2(N.z,-N.x);
+  float u=dot(pos.xz-eye.xz*(18./facing),tangent)*.042;
+  float v=-eye.y+(pos.y-cameraPosition.y)*.017*facing;
+  float top=.06+.4*fract(floor(u)*.618+.2);
+  float sky=S(top-.055,top+.065,v);
+  float shade=.24+.35*fract(floor(u)*.392+1.53);
+  float band=1.-S(.23,.35,abs(fract(v*4.6)-.5));
+  float pane=mix(shade*(.85+.15*band),1.,sky);
+  float l=mix(.57+.43*S(.02,.5,v),pane,aa);
+  return mix(uSkyTint,tint,.54)*(.095+fr*.31)*l*(1.-.96*uNight);
+}
+`;
+
+export function applyStreetFacades({ wall, px, ui }, section) {
+  ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v6-t45';
+  ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v3-t45';
+  section(wall[0], 'dayGlass', glaze);
+  section(px[0], 'dayGlass', glaze);
+  between(wall[1], 'wWs=step(1e-5,wfw.x)*step(1e-5,wfw.y);','if(wWs>.5)',`
+    w1=t45Sample(wCl.x,wCl.y,wCl.z+203);
+    w2=t45Sample(wCl.x,wCl.y,wCl.z-83);
+  `);
+  // With an untagged wall use the same neutral seed everywhere. Taking the
+  // block or ambient occlusion from a fragment can split a lit window.
+  between(wall[5], 'if(wFc>.01&&wWs>.5){','float il=r11Lit', 'int wSd=wCl.x;');
+  between(wall[1], 'int wA=1;', 'ivec4 wCl=', 'vec3 wLight=vec3(0.);');
+  between(wall[1], 'wWm=gMk*wFc;', '{float fF=S(.14,.46', `
+    float edgeX=min(wFu.x,1.-wFu.x);
+    float frame=wA==0?.07:wA==1?.21:wA==2?.02:wA==3||wA==6?.12:wA==4?.24:.09;
+    float sill=wA==0?.16:wA==1||wA==4?.23:wA==3?.41:wA==5?.20:.24;
+    float lintel=wA==0?.90:wA==1?.80:wA==3?.82:wA==6?.76:wA==5?.84:.79;
+    float span=lintel-sill;
+    float yd=wFu.y-sill;
+    float salt=fract(float(wCl.x)*.618+.27);
+    float clear=1.-S(.06,.2,max(wfw.x,wfw.y));
+    if(wOv<.5&&wA!=4&&wA!=3&&isR<.5){
+      vec3 stone=salt<.36?vec3(1.14,1.035,.89):salt<.68?vec3(1.03,1.025,.99):vec3(.92,.97,.99);
+      wlC*=stone*mix(.86,1.13,fract(salt*4.3));
+    }
+    if(wWm>.5){
+      float y=yd/span;
+      float paneY=min(yd,lintel-wFu.y);
+      float shade=1.-S(.01,.11,min(paneY,edgeX-frame));
+      float teal=step(.4,salt)*step(.5,float(wCl.w))+.2*step(salt,.4);
+      gBs=mix(gBs,vec3(.047,.118,.116),teal);
+      skT=mix(skT,vec3(.32,.53,.55),teal);
+      vec3 wSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.54),.50);
+      float az=clamp(.22+wFr*.76,0.,.94);
+      vec3 view=mix(gBs*(.66+.77*w1),wSk*(.38+.87*wFr)*(.62+.56*S(-.16,.4,-wEye.y))*(1.-uNight*.42),az)*shd;
+      wLight=skyGlass(wEye,rN,vR01W,skT,wFr,clear)*(.85+.25*w2);
+      if(clear>.01){
+        // A dark rubber gasket, the brushed sill and a narrow opening light.
+        // The bar follows the bay, not a coarse world-space coordinate.
+        float aw=clamp(wfw.y*.48,.002,.1);
+        float line=y-.245;
+        float transom=(wA==0||wA==5||wA==6||wA==2)?1.:0.;
+        float bar=transom*(1.-S(max(0.,.012-aw),.012+aw,abs(line)*span))*min(1.,.015/aw);
+        float seal=1.-S(.002,.018+aw,min(paneY,edgeX-frame));
+        float opening=step(.78,w1)*(1.-S(-.02,.02,line))*transom;
+        float light=1.-S(0.,.018+aw,abs(line*span-.014));
+        float cover=fract(w2*7.31+w1*3.7);
+        float blind=step(cover,wCl.w==1?.61:.34);
+        float endY=mix(.86,.25,fract(cover*1.67));
+        float height=S(endY-.016-aw,endY+aw,y);
+        float slats=step(.82,fract(y*23.))*(1.-S(.15,.5,wfw.y*23./span));
+        float pull=1.-S(.005,.017+aw,abs(y-endY)*span);
+        vec3 fabric=mix(vec3(.34,.37,.37),vec3(.61,.55,.46),fract(w1*5.3));
+        view=mix(view,fabric*(1.-.24*slats-.48*pull)*(1.-uNight*.6),
+          blind*height*.74*(1.-.65*wFr)*clear);
+        view*=1.-.34*shade*clear;
+        view=mix(view,vec3(.026,.032,.037),max(bar,seal*.8)*clear);
+        view+=vec3(.12,.128,.125)*light*transom*clear;
+        wLight*=1.-.63*max(bar,seal)*clear;
+        wLight*=1.-.6*opening*clear;
+        wWm*=1.-.97*max(bar,seal*.77)*clear;
+      }
+      diffuseColor.rgb=view;
+    }else{
+      if(isR<.5&&clear>.001){
+        float fx=max(wfw.x,.003),fy=max(wfw.y,.003);
+        float col=edgeX-frame;
+        float vert=S(-.05,.0,yd)*(1.-S(span,span+.045,yd));
+        float post=1.-S(.001,.04+fx,abs(col));
+        float line=1.-S(.001,.024+fy,min(abs(yd),abs(wFu.y-lintel)));
+        float within=S(-.025,.012,col);
+        float lip=(1.-S(.007,.065+fy,abs(yd+.047)))*within;
+        float pocket=max(post*vert,line*within);
+        float middle=within*step(0.,yd)*step(wFu.y,lintel);
+        float relief=1.-.27*lip-.37*pocket;
+        wlC=mix(wlC,wlC*relief,clear);
+        wlC=mix(wlC,vec3(.069,.074,.072),middle*clear*.84);
+        if(wA==6||wA==5||wA==1){
+          float seam=1.-S(.004,.018+fy,abs(wFu.y-.055));
+          float lit=1.-S(.006,.022+fx,abs(col+.051));
+          wlC*=1.+(.21*lit-.33*seam)*clear;
+        }
+      }
+      diffuseColor.rgb=wlC;
+    }
+  `);
+  section(wall[5],'dayReflection','totalEmissiveRadiance+=wLight*(1.-wLod);');
+  applyCurtainGlass(px,section);
+}
+
+
+// Keep the existing parallax room and light/duty logic. A darker insulated
+// panel backs the slab. An exterior pane continues over it.
+function applyCurtainGlass(px,section) {
+  between(px[1], 'gSm=.36,gWm=0.;','#ifdef USE_MAP','vec3 gReflect=vec3(0.);\n');
+  px[1][1]=px[1][1].replace(';#ifdef USE_MAP',';\n#ifdef USE_MAP');
+  between(px[1], '}else if(gs==1){','}else if(gs==2){',`
+    float gx=max(gFw.x*.5,.011),gy=max(gFw.y*.5,.012);
+    float joint=1.-S(.026-gx,.026+gx,min(pu.x,1.-pu.x));
+    mm=1.-joint*min(1.,.052/gx)*aa;
+    sm=S(.18-gy,.18+gy,pu.y)*(1.-S(.941-gy,.941+gy,pu.y));
+    sh=1.-.18*S(.82,.94,pu.y);
+    spC=mix(vec3(.039,.077,.089),vec3(.013,.031,.042),1.-mm);
+    glT=vec3(.053,.154,.156);
+    skT=vec3(.31,.58,.60);
+    gSr=.28;
+    gSm=.24;
+  `);
+  between(px[1], '}gPm=mix(mm*sm,.68,gLod)*gWm;', '}}}\n#endif',`
+    float light=fract(float(t45Cell(vMapUv).x)*.7+fl*.618);
+    float top=1.-S(.0,.058,abs(pu.y-.965));
+    float frame=1.-S(.002,.017+gFw.y*.5,abs(pu.y-.27));
+    float mullion=1.-S(.001,.021+gFw.x*.5,min(pu.x,1.-pu.x));
+    float fine=1.-S(.05,.18,max(gFw.x,gFw.y));
+    float bar=frame*fine*min(1.,.02/max(.001,gFw.y));
+    float seal=max(mullion*min(1.,.052/max(.001,gFw.x)),top)*fine;
+    gPm*=1.-.9*bar;
+    vec3 gSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.52),.46)*skB;
+    vec3 pane=mix(glT,gSk*(.62+.56*S(-.16,.4,-gEye.y)),clamp(.22+gFr*.76,0.,.94))*sh;
+    vec3 steel=mix(spC*(.92+.12*light),vec3(.056,.065,.067),bar*.74);
+    float edge=1.-S(.001,.022+gFw.y*.5,abs(pu.y-.285));
+    diffuseColor.rgb=mix(steel,pane,gPm)* (1.-.4*seal)+vec3(.106,.11,.114)*(edge*.8+top*.37)*fine;
+    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa)*mix(gs==1?.74:.15,1.,gPm);
+    if(gs==1){
+      float trim=1.-S(.01,.033+gFw.y*.5,abs(pu.y-.112));
+      diffuseColor.rgb+=vec3(.06,.079,.087)*trim*fine*(.5+.5*mm);
+      gReflect*=1.27;
+    }
+    gReflect*=(1.-.75*max(seal,bar))*(.8+.25*light)*(1.-gLod);
+  `);
+  between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`
+    int pSd=tgd?wCl.x:int(pBlk.x)*37+int(pBlk.y)*97,pBay=int(floor(vMapUv.x*uRS.x));
+  `);
+  between(px[4], 'float dz=clamp(hp.z/uRD,0.,1.);','vec3 rc;',`
+    float h1=t45Sample(pSd,pBay,pRow+203),h2=t45Sample(pSd,pBay,pRow-83),h3=t45Sample(pSd,pBay,pRow+97),cl=0.;
+  `);
+  between(px[4], '}else{float rv=.56+.62*','totalEmissiveRadiance=lt*cLt*rv', 't45Sample(pSd,pBay,pRow+203);');
+  section(px[4],'dayReflection','totalEmissiveRadiance+=gReflect;');
+}

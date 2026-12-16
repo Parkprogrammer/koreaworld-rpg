@@ -1,5 +1,6 @@
 import { installPbrTextures } from './pbr-textures.js';
 import { WINDOW_LIGHT_RATES, restRates, windowRatesForHour } from './night-windows.js';
+import { createShopSpill, SHOP_EDGES } from './shop-spill.js';
 // 쉬는 날(토, 일, 공휴일; 번들 밖 public/lib/kr-holidays.js를 처음 쓸 때 받음, 그 전에는 토, 일만): 업무 빌딩 창 불이 대부분 꺼진다.
 //   __game.weekday(0 ~ 6)가 있으면 그 요일 (점검용)
 let krHol = null, krHolP = null;
@@ -1110,11 +1111,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     workers.push(sl);
   }
   const hanB = getWorkerBridges();
-  let communityData = null, commSignsMap = new Map(), treeClearC = [];
+  let communityData = null, commSignsMap = new Map(), signFaces, treeClearC = [];
   const O = SEOUL_ORIGIN, toX = lo => (lo - O.lon) * O.kx, toZ = la => (O.lat - la) * O.kz;
   const lmEx = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
   const zPolys = (manifest.zones || []).map(z => z.poly).filter(p => p?.length >= 6);
-  initDataP.then(({ bldgColors, treeClear, tables, community, commSigns, structs, bldgEra }) => {
+  initDataP.then(({ bldgColors, signFaces: faces, treeClear, tables, community, commSigns, structs, bldgEra }) => {
+    signFaces = faces;
     communityData = community; if (commSigns) commSignsMap = commSigns;
     treeClearC = (treeClear || []).map(([x, z, r2]) => [x, z, Msq(r2)]); bvCmt = -1;
     const haloRoads = haloRoadSegs(manifest.mapRoads);
@@ -1132,6 +1134,15 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   // P: 0:lCMs, 1:mCMs, 2:ovBF, 3:skFS, 4:mUpB, 5:cmtF, 6:defB, 7:dispI, 8:ovCM, 9:cMsN
   const P = new Float64Array(10), MAX_UP = 1572864, cMsRing = new Float32Array(1024), _cDir = new THREE.Vector3(), collider = new ChunkCollider(), MAX_J = poolSize * 2, pins = new Set(), pDisp = [];
   const QS = globalThis.location?.search || '', shell = /[?&]pool=0/.test(QS) ? null : createShellPool(root, scene, presentTiles);
+  // Match the shops in the published generation, after a staged upload.
+  const spill = createShopSpill(loaded), before = scene.onBeforeRender;
+  _px.uShopEdge = { value: spill.value };
+  scene.onBeforeRender = function (renderer, target, camera, ...args) {
+    const result = before?.call(this, renderer, target, camera, ...args);
+    if (camera?.matrixWorld?.elements)
+      spill.update(camera, _px.uNight.value, _px.uWindowRates.value[3], shEn ? SHOP_EDGES : 4);
+    return result;
+  };
   const shellFree = g => { for (const h of g.userData.shell || []) h.p ? (h.p.hs.delete(h), h.p.d = 1) : shell.free(h); };
   const ARCH_ON = /[?&]arch=1/.test(QS), archC = new Map();
   // streamer.korea = krPublic(krMod) (서울 밖 '서울' 상호 없는 buildChunk, BLDG-D 92), krMod가 바뀌면 다시 만듦
@@ -1392,9 +1403,9 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const drainDisposals = () => { while (pDisp.length) disp1(pDisp.pop()); };
   const cancelSign = k => { const j = signQ.get(k); if (!j) return; if (j.pm) { j.pm.geometry?.dispose?.(); if (j.pm.userData.ownMat) { j.pm.material?.map?.dispose?.(); j.pm.material?.dispose?.(); } } j.task?.dispose?.(); signQ.delete(k); };
   fetch(assetUrl('data/sign-brands.json')).then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands)).catch(() => 0);
-  const sCtx = (g, b) => {
+  const sCtx = (g, b, k) => {
     const shop = g.userData.shopGeo;
-    return { shop, blds: b, pip: pointInPoly, maxSigns: shEn ? 1200 : 400, rooms(colors) {
+    return { shop, blds: b, pip: pointInPoly, signFaces: signFaces?.get(k), maxSigns: shEn ? 1200 : 400, rooms(colors) {
       const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
       if (range) return shell.recolor(range, colors);
       // The non-batched renderer shares its geometry with placement queries.
@@ -1407,7 +1418,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const enqSign = (k, tx, tz, sg) => {
     if (signQ.has(k)) return;
     const e = loaded.get(k); if (!e || e.lod !== 'near' || e.signMesh || e.ps === null) return;
-    const task = createSignChunkTask(sg, heightAt, sgI, sCtx(e.group, collider.byChunk.get(k)));
+    const task = createSignChunkTask(sg, heightAt, sgI, sCtx(e.group, collider.byChunk.get(k), k));
     if (!task) { e.ps = null; return; }
     signQ.set(k, { k, tx, tz, task });
   };
@@ -1446,7 +1457,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     if (lod === 'near') {
       if ((m.sFile || commSignsMap.has(k)) && sg === null) ps = undefined;
       else if (sg?.length || group.userData.shopGeo) {
-        if (i) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
+        if (i) { signMesh = buildSignChunkMesh(sg, heightAt, sgI, sCtx(group, b.coll, k)); if (signMesh) { initialAtlas = signMesh.material.map; group.add(signMesh); } }
         else ps = sg || [];
       }
     }
@@ -1734,7 +1745,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
           if (!cur.signMesh && cur.ps !== null) sH.push((async () => {
             const sg = cur.ps ?? await fetchSigns(k, m, false);
             if (loaded.get(k) === cur && !cur.signMesh && cur.ps !== null) {
-              cancelSign(k); const sm = buildSignChunkMesh(sg, heightAt, sgI, sCtx(cur.group, collider.byChunk.get(k)));
+              cancelSign(k); const sm = buildSignChunkMesh(sg, heightAt, sgI, sCtx(cur.group, collider.byChunk.get(k), k));
               sm ? attSign(cur, sm, true) : (cur.ps = null);
             }
           })());

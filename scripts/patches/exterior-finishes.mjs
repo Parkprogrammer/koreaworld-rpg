@@ -1,4 +1,7 @@
 // Reapply the readable shader sections after changing this file. No runtime patching.
+import { applyShopRooms } from './shop-rooms.mjs';
+import { applyStreetFacades } from './street-facades.mjs';
+import { applyShopSpill } from './shop-spill.mjs';
 import { readFileSync, writeFileSync } from 'node:fs';
 const path = new URL('../../public/data/streamer-shaders.json', import.meta.url);
 const shader = JSON.parse(readFileSync(path, 'utf8'));
@@ -91,22 +94,13 @@ normal=normalize(normal-vec3(clamp(gradFinish,vec2(-.21),vec2(.21)),0.)*stMix*(1
 
 // Give occupied panes a brighter ceiling and a soft falloff. Keep all original
 // occupancy, shutter, sign and window masks. Do not add point lights per building.
-section(shop[6], 'shopLights', `
-#ifdef USE_MAP
-if(shG*shOcc>.001&&uNight>.24){
-  vec2 pane=fract(vMapUv);
-  float ceiling=S(.46,.625,pane.y)*(1.-S(.64,.71,pane.y));
-  float spots=1.-S(.025,.34,abs(fract(pane.x*3.+.05)-.5));
-  float lamp=ceiling*(.12+.88*spots)+.32*spots*S(.18,.58,pane.y);
-  vec3 tint=mix(vec3(1.,.62,.28),vec3(.78,.90,1.),S(.52,.87,shTemp));
-  float amt=shG*shOcc*S(.24,.88,uNight);
-  totalEmissiveRadiance+=tint*amt*(.04+lamp*.94+S(.15,.68,pane.y)*.08);
-}
-#endif`);
+applyShopRooms(shader);
 section(wall[5], 'windowLights', `
 if(wWm>.5&&uNight>.32&&wLod<.95){
   float lamp=S(.35,.70,wFu.y)*(1.-S(.73,.88,wFu.y));
   float center=1.-S(.04,.32,abs(wFu.x-mix(.28,.72,w1)));
   totalEmissiveRadiance*=1.+(lamp*(.25+.72*center)-.27*(1.-S(.21,.52,wFu.y)))*S(.32,.84,uNight)*(1.-wLod);
 }`);
+applyStreetFacades(shader, section);
+applyShopSpill(shader);
 writeFileSync(path, JSON.stringify(shader));

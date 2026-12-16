@@ -265,7 +265,12 @@ export function drawChannelSignCell(g, ox, oy, spec) {
   g.globalAlpha = 1;
 }
 
-// 면 튜플: [0:ax, 1:az, 2:y0, 3:st, 4:yT, 5:eT, 6:nx, 7:nz, 8:ux, 9:uz, 10:L, 11:own, 12:isShop, 13:occ1, 14:occ2]
+// Keep the full gap for placement. Allow for rounding only when checking the
+// candidate's reconstructed edges against the ones already on the wall.
+const SIGN_GAP = .35, MIN_GAP = SIGN_GAP - 1e-6;
+
+// 면 튜플: [0:ax, 1:az, 2:y0, 3:st, 4:yT, 5:eT, 6:nx, 7:nz, 8:ux, 9:uz, 10:L, 11:own, 12:isShop,
+// 13~15:층별 자리, 16~17:돌출 간판, 18:쇼윈도 원본 첫 정점(실내를 그릴 때만)]
 let TRY = new Uint8Array(64);
 export function planChunkSigns(shops, ctx) {
   const g = planSignsGen(shops, ctx);
@@ -276,12 +281,14 @@ export function planChunkSigns(shops, ctx) {
 
 // Keep the geometric search outside the frame-sliced generator. Most
 // walls in a grid bucket are beyond reach and need no square root or sort.
-function scoreFaces(candidates, sx, sz, yaw) {
+function scoreFaces(candidates, sx, sz, yaw, owner) {
   const dx = Math.sin(yaw), dz = Math.cos(yaw), scores = [];
   if (candidates) for (const f of candidates) {
     const u = sx - f[0], v = sz - f[1], t = clamp(u * f[8] + v * f[9], 0, f[10]);
     const x = u - f[8] * t, z = v - f[9] * t, d2 = x * x + z * z;
-    if (d2 <= 256) scores.push([Math.sqrt(d2) - f[12] * 2.5 - (f[6] * dx + f[7] * dz) * 1.8, f, t]);
+    // Prefer a wall of the building containing the shop by one storefront
+    // width, so the opposite side of a narrow alley cannot win on yaw alone.
+    if (d2 <= 256) scores.push([Math.sqrt(d2) - (owner === f[11] ? 4.5 : 0) - f[12] * 2.5 - (f[6] * dx + f[7] * dz) * 1.8, f, t]);
   }
   return scores.sort((a, b) => a[0] - b[0]);
 }
@@ -305,6 +312,60 @@ function nearbyBuildings(real, grid) {
   return nearB;
 }
 
+// Match the actual props in the baked rooms: grill vents, bookshelves and
+// clothes rails are too specific for generic restaurants, schools or retailers.
+function roomKind(cat, name) {
+  if ((cat === 0 || cat === 1) && /베이커리|베이글|제과|디저트|빵집|빵$|케이크|떡집|떡방|파리바게뜨|뚜레쥬르/.test(name)) return 12;
+  if (cat === 0) {
+    if (/북카페|만화카페/.test(name)) return 4;
+    if (/스터디|키즈카페|게임카페|애견카페|노래|단란/.test(name)) return 0;
+    if (/술집|주점|주막|포차|호프|맥주|이자카야|칵테일|와인바|다이닝바|위스키/.test(name)) return 13;
+    if (/갈비|고[기깃]집|생고기|돼지집|삼겹|[곱막]창|양대창|화로|숯불구이|양꼬치|정육점?식당|새마을식당/.test(name)
+      && !/찜|탕|전골|국밥|치킨|버거|피자|김밥|족발/.test(name)) return 2;
+    if (/식당|분식|국밥|국수|김밥|비빔밥|치킨|피자|버거|떡볶이|돈[까가]스|초밥|스시|[회횟]집|참치|반점|짜장|짬뽕|마라탕|샤브|냉면|라멘|찌개|보쌈|족발|해장국|삼계탕|곰탕|설렁탕|순대|찜닭|갈비[탕찜]|만두|수제비|우동|파스타|레스토랑|본죽|맘스터치|맥도날드|롯데리아|써브웨이/.test(name)) return 9;
+    if (/커피|카페|빽다방|coffee|caf[eé]|스타벅스|이디야|투썸플레이스|할리스|폴바셋|탐앤탐스|공차/i.test(name)) return 1;
+  } else if (cat === 1) {
+    if (/서점|문고|서적|책방/.test(name)) return 4;
+    if (/꽃집|꽃방|화원|플라워|꽃가게|화훼/.test(name)) return 6;
+    if (/의류|옷가게|양복|한복|[여남]성복|드레스|유니클로|에잇세컨즈|지오다노|무신사(스토어|스탠다드)/.test(name)
+      || (/패션/.test(name) && !/안경|잡화|신발|가방|화장품|시계|주얼리/.test(name))) return 7;
+    if (/편의점|[슈수]퍼(마켓|$)|세븐일레븐|미니스톱|^이마트|하나로마트|식자재마트|홈플러스|GS더프레시|^CU([^a-z]|$)|^GS25/i.test(name)) return 3;
+    if (/안경|잡화|문구|화장품|신발|올리브영|다이소|ABC마트/.test(name)) return 10;
+  } else if (cat === 2) {
+    if (/약국/.test(name)) return 10;
+    if (/병원|의원|치과|클리닉|의료원|내과|외과|안과|피부과|산부인과|이비인후과/.test(name)) return 8;
+  } else if (cat === 3) {
+    if (/도서관|서점|서적|책방/.test(name)) return 4;
+    if (/학원|교습|교육|수학|영어|논술/.test(name) && !/음악|보컬|연기|체육|미술|발레|댄스|태권도|요가|필라테스/.test(name)) return 11;
+  } else if (cat === 4 || cat === 5) {
+    if (cat === 4 && /헤어|미용실|이발|이용원|바버|미장원/.test(name) && !/애견|반려|동물|클리닉|이식/.test(name)) return 5;
+    if (/공인중개|부동산|연구소|법무|법률|변호사|세무|회계|사무[소실]|여행사/.test(name)) return 11;
+    if (/금융|증권|은행$|신용금고/.test(name)) return 8;
+  }
+  return 0;
+}
+
+// The worker stretches round(length / 4.5) bays to fill each wall. Map the
+// final sign centre into that UV interval, including any shift to avoid a neighbour.
+// Two five-nibble words fit exactly in float32. The earlier sign has priority
+// if two narrow signs land on one window. An unassigned nibble stays zero.
+function putRoom(packed, size, uv, f, t, cat, name) {
+  const v = f[18], u = Mrd(uv[v * 2]), n = Mrd(uv[v * 2 + 2]) - u;
+  const bay = Mfl(t * n / f[10]);
+  if (!(u >= 0 && n > 0 && bay >= 0 && bay < 10)) return packed;
+  const a = v * 3, channel = bay < 5 ? 1 : 2, shift = (bay % 5) * 4;
+  const bits = packed?.[a + channel] || 0;
+  if (bits & (15 << shift)) return packed;
+  const kind = roomKind(cat, name);
+  if (!kind) return packed;
+  packed ||= new Float32Array(size);
+  for (let i = a; i < a + 12; i += 3) {
+    packed[i] = -1 - u;
+    packed[i + channel] = bits | (kind << shift);
+  }
+  return packed;
+}
+
 // 생성기: 간판 수가 많은 청크(1,000개+)도 메인 스레드에서 프레임마다 시간 예산만큼만 계획합니다
 export function* planSignsGen(shops, ctx) {
   const gBlds = ctx?.blds?.filter(b => b && !b.tank && !b.ledge && b.bx === undefined && b.pts?.length >= 6 && b.k !== undefined);
@@ -322,12 +383,14 @@ export function* planSignsGen(shops, ctx) {
     }
   };
 
-  let hasFaces = false;
-  const pushF = (ax, az, bx, bz, y0, st, nx, nz, own, isShop) => {
+  const uv = ctx.rooms && (ctx.shop?.uv || ctx.shop?.attributes?.uv?.array);
+  let hasFaces = false, packed;
+  const pushF = (ax, az, bx, bz, y0, st, nx, nz, own, isShop, v) => {
     const dx = bx - ax, dz = bz - az, L = Mhy(dx, dz), eT = own.top - (own.ridge ? own.ridge[4] : 0), yT = Mmin(st - .08, eT - .45);
     if (!Number.isFinite(L) || L < .05) return;
     if (eT >= st - .1 && yT - y0 >= (isShop ? 1.6 : 2.4)) {
       const f = [ax, az, y0, st, yT, eT, nx, nz, dx / L, dz / L, L, own, isShop, null, null, null];
+      if (uv && isShop) f[18] = v;
       hasFaces = true;
       // 32m 칸 색인: 외벽 선분 상자를 16m 넓혀 겹치는 칸마다 넣어, 상가는 자기 칸 하나만 봄
       if (real.length) for (let gx = (Mmin(ax, bx) - 16) >> 5, gx1 = (Mmax(ax, bx) + 16) >> 5; gx <= gx1; gx++) for (let gz = (Mmin(az, bz) - 16) >> 5, gz1 = (Mmax(az, bz) + 16) >> 5; gz <= gz1; gz++) putG(fGrid, gx * 65536 + gz, f);
@@ -343,7 +406,7 @@ export function* planSignsGen(shops, ctx) {
       if (Mhy(bx - ax, bz - az) < 2.6 || nl < .5 || st - y0 < 1.8) continue;
       const nx = nrmA[a] / nl, nz = nrmA[a + 2] / nl, mx = (ax + bx) * .5, mz = (az + bz) * .5;
       const own = hitB(mx - nx * .3, mz - nz * .3) || hitB(mx - nx * .14, mz - nz * .14);
-      if (own && own.k !== 7 && !own.gw && own.top >= st - .1) pushF(ax, az, bx, bz, y0, st, nx, nz, own, 1);
+      if (own && own.k !== 7 && !own.gw && own.top >= st - .1) pushF(ax, az, bx, bz, y0, st, nx, nz, own, 1, v);
     }
   }
 
@@ -371,8 +434,11 @@ export function* planSignsGen(shops, ctx) {
   }
   if (!hasFaces) return [];
 
-  const tryPlace = (f, tP, hwR, h, fl, pad) => {
-    const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad), yT = fl < 2 ? f[4] : f[3] + (fl === 2 ? 2.35 : 5.15) + h, yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
+  const tryPlace = (f, tP, hwR, h, fl, pad, storeys) => {
+    const L = f[10], hw = Mmin(hwR, L * .42, L * .5 - pad);
+    // Photographed upper signs straddle a floor line below the 90 cm coping.
+    const yT = fl < 2 ? f[4] : storeys ? f[2] + (f[5] - .9 - f[2]) * fl / storeys + h * .5 : f[3] + (fl === 2 ? 2.35 : 5.15) + h;
+    const yB = yT - h, occ = f[fl + 12] || (f[fl + 12] = []), lo = pad + hw, hi = L - lo;
     if (hw < .95 || lo > hi + 1e-4 || (fl < 2 ? yB < f[2] + 1.8 : f[5] < yT + .65)) return 0;
     // 후보: 원하는 자리 t0와 기존 간판 양옆. t0에 가까운 순으로 보되 정렬,배열 할당 없이 (프레임마다 GC 줄임)
     const t0 = clamp(tP, lo, hi), nC = occ.length * 2 + 1;
@@ -382,7 +448,7 @@ export function* planSignsGen(shops, ctx) {
       let t = NaN, bd = Infinity, bi = -1;
       for (let c = 0; c < nC; c++) {
         if (TRY[c]) continue;
-        const tc = c ? (c & 1 ? occ[(c - 1) >> 1][0] - .35 - hw : occ[(c - 1) >> 1][1] + .35 + hw) : t0, d = Mabs(tc - t0);
+        const tc = c ? (c & 1 ? occ[(c - 1) >> 1][0] - SIGN_GAP - hw : occ[(c - 1) >> 1][1] + SIGN_GAP + hw) : t0, d = Mabs(tc - t0);
         if (d < bd) bd = d, t = tc, bi = c;
       }
       if (bi < 0) return 0;
@@ -390,7 +456,7 @@ export function* planSignsGen(shops, ctx) {
       const s0 = t - hw, s1 = t + hw;
       if (t < lo - 1e-4 || t > hi + 1e-4) continue;
       let ok = 1;
-      for (let k = 0; k < occ.length && ok; k++) if (s0 < occ[k][1] + .35 && s1 > occ[k][0] - .35) ok = 0;
+      for (let k = 0; k < occ.length && ok; k++) if (s0 < occ[k][1] + MIN_GAP && s1 > occ[k][0] - MIN_GAP) ok = 0;
       for (let k = 0; k < 3 && ok; k++) {
         const s = k ? (k === 1 ? t : s1) : s0, x = f[0] + f[8] * s, z = f[1] + f[9] * s;
         if (!pip(x - f[6] * .18, z - f[7] * .18, f[11].pts) || hitB(x + f[6] * .25, z + f[7] * .25, f[11], yB)) ok = 0;
@@ -400,6 +466,22 @@ export function* planSignsGen(shops, ctx) {
   };
 
   const placed = [], scoredC = new Map(), plq = [];
+  // Reserve photographed signs before the low-spec limit. Both the register
+  // and the existing POI must be inside the same footprint, even for chains.
+  if (ctx.signFaces) for (const [x, z, name, fl, nx, nz, share, h, storeys, colors] of ctx.signFaces) {
+    if (placed.length >= maxN) break;
+    const b = hitB(x, z);
+    if (!b || hitB(x, z, b)) continue;
+    const i = real.findIndex(s => s[4] === name && hitB(s[0], s[1]) === b && !hitB(s[0], s[1], b));
+    if (i < 0) continue;
+    const [[sx, sz, yaw, cat]] = real.splice(i, 1);
+    for (const [, f] of scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yaw * .01, b)) {
+      if (f[11] !== b || nx * f[6] + nz * f[7] < .95) continue;
+      const sl = tryPlace(f, f[10] * .5, f[10] * share * .5, h, fl, .3, storeys);
+      if (sl) { placed.push([...sl, cat, name, 1, colors]); break; }
+    }
+  }
+  const fixed = placed.length;
 
   // 3) 실제 상가 우선 스냅 (16m 내 외벽 없으면 폐기 → 공중부양 0%, 1~3층 입체 스택 지원)
   for (let i = 0; i < real.length && placed.length < maxN; i++) {
@@ -412,7 +494,9 @@ export function* planSignsGen(shops, ctx) {
     let scored;
     if (entry && entry.x === sx && entry.z === sz && entry.yaw === yawInt) scored = entry.faces;
     else {
-      scored = scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yawInt * .01);
+      const owner = hitB(sx, sz);
+      scored = scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yawInt * .01,
+        owner && !hitB(sx, sz, owner) ? owner : null);
       scoredC.set(key, { x: sx, z: sz, yaw: yawInt, faces: scored });
     }
     if (!scored.length) continue;
@@ -420,14 +504,19 @@ export function* planSignsGen(shops, ctx) {
     if (cat === 6) { plq.push([scored, name]); continue; }
     const hwR = clamp(name.length * .2 + .55, 1.1, 2.4);
     let sl = 0;
-    for (let k = 0; k < Mmin(6, scored.length) && !sl; k++) sl = tryPlace(scored[k][1], scored[k][2], hwR, .76, 1, .3) || (k < 2 && scored[k][1][12] && tryPlace(scored[k][1], scored[k][2], hwR, .72, 2, .3));
-    if (sl ||= tryPlace(scored[0][1], scored[0][2], hwR, .72, 2, .3) || tryPlace(scored[0][1], scored[0][2], hwR, .70, 3, .3)) placed.push([...sl, cat, name, 1]);
+    // Keep one extra fallback face for tenants displaced by the host preference.
+    for (let k = 0; k < Mmin(7, scored.length) && !sl; k++) sl = tryPlace(scored[k][1], scored[k][2], hwR, .76, 1, .3) || (k < 2 && scored[k][1][12] && tryPlace(scored[k][1], scored[k][2], hwR, .72, 2, .3));
+    if (sl ||= tryPlace(scored[0][1], scored[0][2], hwR, .72, 2, .3) || tryPlace(scored[0][1], scored[0][2], hwR, .70, 3, .3)) {
+      placed.push([...sl, cat, name, 1]);
+      if (uv && sl[6] === 1 && sl[0][12]) packed = putRoom(packed, posA.length, uv, sl[0], sl[1], cat, name);
+    }
   }
 
-  return addSecondarySigns(placed, plq, pip, hitB, maxN);
+  if (packed) ctx.rooms(packed);
+  return addSecondarySigns(placed, plq, pip, hitB, maxN, fixed);
 }
 
-function addSecondarySigns(placed, plq, pip, hitB, maxN) {
+function addSecondarySigns(placed, plq, pip, hitB, maxN, fixed) {
   // 3.5) 건물 명판(fl 7): 1층 출입구 위 높이(바닥 +2.3m)에 작게. 상가 없는 벽 우선, 같은 벽 1층 간판과 겹치지 않게
   const extra = [];
   for (const [sc, name] of plq) {
@@ -438,7 +527,7 @@ function addSecondarySigns(placed, plq, pip, hitB, maxN) {
       const L = f[10], yB = f[2] + 2.3, yT = yB + h, occ = f[13] || (f[13] = []);
       if (done || L < hw * 2 + .8 || f[5] < yT + 1) continue;
       for (const t of [clamp(tC, hw + .4, L - hw - .4), L * .5, hw + .5, L - hw - .5]) {
-        if (occ.some(([a, b]) => t - hw < b + .35 && t + hw > a - .35)) continue;
+        if (occ.some(([a, b]) => t - hw < b + MIN_GAP && t + hw > a - MIN_GAP)) continue;
         if ([-hw, 0, hw].some(e => { const x = f[0] + f[8] * (t + e), z = f[1] + f[9] * (t + e); return !pip(x - f[6] * .18, z - f[7] * .18, own.pts) || hitB(x + f[6] * .25, z + f[7] * .25, own, yB); })) continue;
         occ.push([t - hw, t + hw]); extra.push([f, t, hw, h, yB, yT, 7, 5, name, 1]); done = 1; break;
       }
@@ -448,7 +537,8 @@ function addSecondarySigns(placed, plq, pip, hitB, maxN) {
   // 4) 돌출 세로 간판(fl 5): 실제 서울 골목처럼 가게 옆 2층 높이 외벽에 직각으로 매단 세로 판. 상호가 실제 상가 자료일 때만
   // 돌출,꼭대기 간판은 벽 간판 상한(maxN) 밖 별도 몫(maxN의 1/4): 상가가 많은 청크에서도 실제 서울처럼 세로 간판이 남게
   const vMax = Mmin((placed.length * .4) | 0, (maxN * .22) | 0);
-  for (let i = 0, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
+  // No inferred vertical or rooftop copies for known placements.
+  for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < vMax; i++) {
     const [f, t, hw, , , yT, fl, cat, name] = placed[i], n = [...name].length;
     if (n < 2 || n > 7 || /[A-Za-z0-9]{3}| /.test(name) || (hashStr(name) & 3) === 3) continue;
     const L = f[10], vh = n * .44 + .3, y0 = (fl >= 2 ? yT : f[3]) + .45, y1 = y0 + vh, vs = f[16] || (f[16] = []), vc = f[17] || (f[17] = []);
@@ -474,7 +564,7 @@ function addSecondarySigns(placed, plq, pip, hitB, maxN) {
 
   // 5) 고층 외벽 꼭대기 간판(fl 6): 6층 이상 건물에 실제로 입주한 병원,호텔,은행,백화점 등 입주 상호만 (건물명은 1층 명판), 건물당 1개
   const topB = new Set();
-  for (let i = 0, e0 = extra.length; i < placed.length && extra.length - e0 < (maxN * .25) | 0; i++) {
+  for (let i = fixed, e0 = extra.length; i < placed.length && extra.length - e0 < (maxN * .25) | 0; i++) {
     const [f, , , , , , , cat, name] = placed[i], n = [...name].length;
     if (topB.has(f[11]) || n < 2 || n > 10 || f[5] - f[2] < 17 || !TOP_RE.test(name)) continue;
     const L = f[10], h = clamp((f[5] - f[2]) * .06, 1.2, 3.2), hw = Mmin(n * h * .42 + .5, L * .45, L * .5 - .35), yT = f[5] - .5;
@@ -532,7 +622,7 @@ const TOP_RE = /(병원|호텔|웨딩홀|백화점|증권|컨벤션)$|^.{2,4}은
 
 function signStyle(it) {
   const [f, , hw, , yB, yT, fl, cat, name] = it;
-  const br = BRAND_STYLE[name];
+  const br = it[10] || BRAND_STYLE[name];
   // 2,3층 유리창 글자(시트지 커팅 글씨): 학원,병원,카페,미용실 등 위층 가게 상당수가 판 없이 창에 글자만 붙임
   if ((fl === 2 || fl === 3) && cat !== 1 && cat !== 5 && !br && (hashStr(name) % 5) < 3) return { style: 'win', bg: '#000000', face: WIN_C[hashStr(name) % WIN_C.length], lt: false, accent: WIN_C[(hashStr(name) >> 3) % WIN_C.length], aspect: 1 };
   // 건물 명판: 짙은 석재,금속 판에 황동 글자, 밤에도 거의 안 빛남

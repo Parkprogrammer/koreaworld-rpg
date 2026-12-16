@@ -1,0 +1,110 @@
+// Compare the packed pavement lights to the individual windows, in both
+// winding orders and across a streamed tile replacement.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createShopSpill, SHOP_EDGES } from '../src/shop-spill.js';
+import { applyShopSpill } from '../scripts/patches/shop-spill.mjs';
+
+function block({ x = 0, z, nz = 1, bays = 2, seed = 39, first = 3 }) {
+  const a = x - 2*bays, b = x + 2*bays;
+  const p = [a,6,z, b,6,z, b,10.2,z, a,10.2,z];
+  const v = (seed*2+1)*512+16, last = first + bays;
+  const u = [first,v, last,v, last,v+.999, first,v+.999];
+  return { group: { userData: { shopGeo: { attributes: {
+    position: { array: Float32Array.from(p) }, uv: { array: Float32Array.from(u) },
+    normal: { array: Float32Array.from([0,0,nz, 0,0,nz, 0,0,nz, 0,0,nz]) },
+  } } } } };
+}
+function sample(seed, bay, row) {
+  // Compute t45Sample with explicit unsigned integers, independently of the CPU path.
+  const a = (BigInt(seed+1)*73856093n ^ BigInt(bay)*19349663n ^ BigInt(row)*83492791n) & 0xffffffffn;
+  const h = ((a^(a>>16n))*0x7feb352dn)&0xffffffffn;
+  return Number((h^(h>>15n))&65535n)/65536;
+}
+const m = new Float64Array(16);
+m[13] = 7.6;
+m[10] = 1;
+const cam = {matrixWorld:{elements:m}};
+const loaded = new Map();
+const {update, value} = createShopSpill(loaded);
+const read = (night = 1, retail = .84, limit = SHOP_EDGES) => {
+  update(cam, night, retail, limit);
+  const out = [];
+  for (let i = 0; i < value.length; i += 8) {
+    if (!value[i+3]) {
+      assert.ok(value.subarray(i).every(v=>v===0), 'no stale lights in a reused slot');
+      break;
+    }
+    const [x,z,y,w,nx,nz,f,bits] = value.subarray(i,i+8);
+    assert.equal(y,6);
+    assert.equal(nx,0);
+    assert.ok(f>0 && f<=1 && bits<=0xffffff);
+    out.push({x,z,w,nz,f,bits});
+  }
+  return out;
+};
+for (const nz of [-1,1]) {
+  loaded.set('0,0', block({z:-6*nz,nz,bays:12}));
+  // Overlapping copies in adjacent tiles must not create a second pool of light.
+  loaded.set('0,-1', block({z:-6*nz,nz,bays:12}));
+  let on = 0, dark = 0, shuttered = 0;
+  for (const night of [0,.24,.49,.85,.9,1]) for (const retail of [0,.5,1]) {
+    const d = Math.max(0, Math.min(1, (night-.2)/.72));
+    const rate = retail*(.26+.74*(d*d*(3-2*d))**2);
+    const rows = read(night, retail);
+    assert.equal(rows.length,2);
+    assert.equal(rows[0].bits&15,10);
+    assert.equal(rows[1].bits&15,2);
+    for (const {x,w,bits} of rows) {
+      for (let j=0; j<(bits&15); j++) {
+        const mid = x - nz*(4*j+2-w);
+        const bay = 3 + Math.floor((mid+24)/4);
+        const closed = sample(39,bay,29) <= (night>.85 ? .22 : .05);
+        const warm = sample(39,bay,31);
+        const lit = night>.24 && !closed && sample(39,bay,0)<=rate;
+        const tone = lit ? warm<.38 ? 1 : warm<.70 ? 2 : 3 : 0;
+        assert.equal((bits>>(4+2*j))&3,tone,'illuminate the pavement under the matching window');
+        if (lit) on++; else if (closed) shuttered++; else dark++;
+      }
+    }
+  }
+  assert.ok(on && dark && shuttered);
+}
+loaded.clear();
+const front = block({z:-5});
+const replacement = block({z:-9});
+loaded.set('0,0', front);
+assert.equal(read()[0].z,-5);
+loaded.set('0,0', { ...replacement, back:front, waiting:true });
+assert.equal(read()[0].z,-5,'still showing the previous street');
+loaded.set('0,0', replacement);
+assert.equal(read()[0].z,-9,'switch on presentation without moving the camera');
+loaded.clear();
+assert.deepEqual(read(),[]);
+for (let j=0; j<9; j++) loaded.set((j%3-1)+','+(Math.floor(j/3)-1),block({z:-4-6*j}));
+assert.equal(read().length,8);
+assert.equal(read(1,.9,4).length,4);
+loaded.clear();
+loaded.set('0,0', block({z:-6,x:-6}));
+loaded.set('0,-1', block({z:-6,x:6}));
+let prev = new Map();
+for (let i=-400;i<=400;i++) {
+  m[12] = i/100;
+  const next = new Map(read(1,.9,1).map(({x,f})=>[x,f]));
+  for (const x of [-6,6]) assert.ok(Math.abs((prev.get(x)||0)-(next.get(x)||0))<.01 || i===-400);
+  if (!i) assert.equal(next.size,0,'fade to zero before reusing the last slot');
+  prev = next;
+}
+m[12] = 1650;
+assert.deepEqual(read(),[]);
+const s = JSON.parse(readFileSync('public/data/streamer-shaders.json'));
+const original = JSON.stringify(s);
+const road = key => s.road.find(v=>v[0]===key);
+assert.match(road('emissivemap_fragment')[1], /if\(isWalk>\.5\)shopContact/);
+assert.match(s.misc.gl[1], /shopContact\(vTrW,tU\*\(1\.-wM\)\*\(1\.-gM\)/);
+assert.ok(s.terrain[0].includes('uShopEdge[' + 2*SHOP_EDGES + ']'));
+s.terrain[0] = s.terrain[0].replace('float shade=1.-.32*weight','float shade=1.-.9*weight');
+applyShopSpill(s);
+applyShopSpill(s);
+assert.ok(JSON.stringify(s)===original,'shader changes can be regenerated, once, on both surfaces');
+console.log('[PASS] Shop light, closed shutters, handedness, streaming, low detail and smooth selection');

@@ -73,6 +73,21 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### Looking in from the pavement / 보도에서 보이는 가게
+
+The shop windows use 15 original Blender rooms in one 864 by 800 texture.
+The shop category selects the room. The layouts, furniture, doors, opening
+hours and light on the pavement are estimates. No photos are inside the texture.
+Rebuild with [the room generator](../scripts/textures/bake-shop-rooms.py)
+and [the atlas packer](../scripts/textures/pack-shop-rooms.mjs).
+The [street materials](../scripts/patches/exterior-finishes.mjs) include
+the matching doors, glazing and pools of light.
+
+블렌더로 제작한 실내 15종을 가로 864, 세로 800픽셀인 이미지 한 장에 담았습니다.
+업종에 맞춰 유리창 너머의 가게가 달라집니다. 실내 배치와 가구, 문 위치, 영업시간,
+보도에 비치는 빛은 추정입니다. 사진을 텍스처로 사용하지 않았습니다.
+위 제작 스크립트에는 실내를 그려 한 장으로 묶는 방법과 외벽 재질이 들어 있습니다.
+
 ### Restaurant tables / 식당 상차림
 
 `scripts/bake-restaurant-plates.mjs` makes the nine original dishes in
