@@ -185,6 +185,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   function restoreCount() {
     if (this.hiddenCount) { this.count = this.hiddenCount; this.hiddenCount = 0; }
   }
+  const seats = [], bench = i => i === 15 || i === 69 || i === 148;
   const obstacles = [], bk = [], ix = new Set(); // bk: 빌드 단계 배치 행, ix: 아직 안 받은 행 있는 1km 타일 키(chunks/bake-tiles.json)
   let ready = 0, disposed = 0, nf = 0, lastC = -1, lastA = -1, lastX = 1e9, lastZ = 1e9, dtSum = 9, avT = 9;
   const m4 = new THREE.Matrix4(), scl = new THREE.Vector3();
@@ -237,6 +238,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       getJ('data/seoul-markets.json', k => [k.a, k.m, k.s].forEach((a, gi) => a.forEach(([la, lo, y]) => streams.push([40 + gi, toX(lo), toZ(la), y])))),
       getJ('data/seoul-community-props.json', k => meta.ck?.forEach((c, gi) => k[c]?.forEach(([la, lo, y, o = 0]) => streams.push([43 + gi, toX(lo), toZ(la), y, o])))),
     ]);
+    for (const [i,x,z,yaw,o] of streams) if (bench(i)) seats.push([i,x,null,z,yaw,o]);
     ready = !disposed; lastC = -1;
   })();
 
@@ -270,6 +272,44 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
   // 다시 놓기는 생성기: 계산은 프레임마다 4 ms씩 나눠 하고(놓을 자리는 S에 모음), 다 모이면 한 프레임에 한꺼번에 바꿔 넣는다(반쯤 놓인 모습 없음).
   //   글자판(옥상 광고판, 아파트 동 번호, 고층 이름)은 그다음 프레임들에 하나씩. 첫 배치와 브라우저가 아닌 곳(node 테스트)은 한 번에 끝까지.
   let gen = null, sliceT = 0;
+  const streamHeight = (sl,x,z,yaw) => {
+    const r = meta.cr[sl - 38], c = Mcos(yaw) * r, s = Msin(yaw) * r, h0 = heightAt(x, z), h1 = heightAt(x + c, z - s), h2 = heightAt(x - c, z + s);
+    return (sl > 42 ? Mmin(h0, h1, h2) - .015 : Mmin(Mmax(h0, h1, h2), Mmin(h0, h1, h2) + .25));
+  };
+  // Same instance matrices and obstacle boxes as the full street. Keep
+  // occupied benches when walking away, including a change of quality.
+  let nearCount = -1, nearX, nearZ, nearDEM;
+  const nearbySeats = (px, pz) => {
+    if (nearCount === seats.length && nearDEM === streamer.committedCount && d2(px,pz,nearX,nearZ) < 16) return;
+    nearCount = seats.length; nearX = px; nearZ = pz; nearDEM = streamer.committedCount;
+    const npc = globalThis.__game?.npc, held = [], near = [];
+    for (const list of [npc?.active, npc?.crowd]) if (list) for (const a of list) if (a.st?.trail) held.push(a.st);
+    for (const r of seats) {
+      const d = d2(r[1],r[3],px,pz);
+      if (d > 40000 || !meshes[r[0]]) continue;
+      const keep = held.some(s => d2(r[1],r[3],s.x,s.z) < .16);
+      if (d < 900 || keep) near.push([keep ? d-40001 : d, r]);
+    }
+    near.sort((a,b) => a[0]-b[0]);
+    obstacles.length = shN.length = 0;
+    for (let i=0; i<Mmin(4, near.length); i++) {
+      const r = near[i][1];
+      if (r[2] != null) put(obstacles,null,...r);
+      else {
+        const [sl,x,,z,yaw,o] = r;
+        put(obstacles,null,sl,x,streamHeight(sl,x,z,yaw)+o,z,yaw);
+      }
+    }
+    for (const i of [15,69,148]) {
+      const m = meshes[i];
+      if (m && (m.count = shN[i] | 0)) {
+        m.instanceMatrix.array.set(shM[i].subarray(0, m.count*16));
+        m.instanceMatrix.needsUpdate = true;
+        m.computeBoundingSphere();
+      }
+    }
+  };
+
   const over = () => performance.now() - sliceT > 4;
   function* rebuildGen(px, pz) {
     if (!ready) return;
@@ -361,8 +401,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       if (!(++si & 63) && over()) yield;
       if (d2(x, z, px, pz) > 302500 || !meshes[sl]) continue;
       if (sl >= 43) community = true;
-      const r = meta.cr[sl - 38], c = Mcos(yaw) * r, s = Msin(yaw) * r, h0 = heightAt(x, z), h1 = heightAt(x + c, z - s), h2 = heightAt(x - c, z + s);
-      stage(sl, x, (sl > 42 ? Mmin(h0, h1, h2) - .015 : Mmin(Mmax(h0, h1, h2), Mmin(h0, h1, h2) + .25)) + o, z, yaw);
+      stage(sl, x, streamHeight(sl,x,z,yaw)+o, z, yaw);
     }
     // 행렬,장애물은 여러 프레임에 걸쳐 그림자 배열에 만들고, 바꿔 넣기는 한 프레임에 복사로(반쯤 놓인 모습 없음)
     yield 1;
@@ -383,6 +422,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     let k = 0;
     for (const a of S) { if (!(++k & 63) && over()) yield; put(obS, biS, ...a); }
     yield 1;
+    nearCount = -1;
     obstacles.length = 0; for (const o of obS) obstacles.push(o);
     bInfo.length = 0;
     meshes.forEach((m, i) => {
@@ -417,11 +457,14 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       // 500m: put 반경 400m를 덮음(옛 런타임 소품 간격 판정 far(bikes) 440m는 빌드 단계 scripts/bake-street-props.mjs로)
       // gpu-a b76: 요청이 rebuild(0.75초 간격 제한) 안에 있어 순간이동,로딩 뒤 요청이 늦고, 도착 뒤에도 다시 0.75초를 기다려 운동장 판,시계탑,소화전,봉투가
       //   0.8~2.3초 비었다 튀어나옴 → 매 프레임(색인 도착,GLB 준비 전에도) 요청하고, 도착하면 간격 제한 없이 다음 update에 rebuild(dtSum = 9)
-      for (const a of [-500, 0, 500]) for (const c of [-500, 0, 500]) { const k = Math.floor((p.x + a) / 1e3) + '_' + Math.floor((p.z + c) / 1e3); ix.delete(k) && (nf++, getJ(assetUrl(`chunks/bake_${k}.json`), r => bk.push(r)).then(() => --nf || (dtSum = 9, lastC = -1))); }
+      for (const a of [-500, 0, 500]) for (const c of [-500, 0, 500]) { const k = Math.floor((p.x + a) / 1e3) + '_' + Math.floor((p.z + c) / 1e3); ix.delete(k) && (nf++, getJ(assetUrl(`chunks/bake_${k}.json`), r => { bk.push(r); if (bench(r[0])) seats.push(r); }).then(() => --nf || (dtSum = 9, lastC = -1))); }
       // 받는 중 타일이 0이 될 때 한 번만 rebuild, 타일 경계에서 2~3개가 거의 함께 오면 rebuild가 연달아 2~3번 돌던 것(A5cq nit 3)
       if (!ready) return;
       const low = isLowSpec?.();
-      if (!low) {
+      if (low) {
+        gen = null; lastC = -1; dtSum = 9;
+        nearbySeats(p.x,p.z);
+      } else {
         const c = streamer.committedCount;
         dtSum += sdt;
         // [BLDG-B] the spot and stop count (two whole-scene name searches and a walk over every chunk group) runs every 0.75 s, not every
@@ -436,22 +479,24 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
         if (due && (c != lastC || av != lastA || mv)) {
           lastC = c; lastA = av; dtSum = 0; rebuild(p.x, p.z, lastX > 1e8 || !globalThis.requestAnimationFrame);
         } else if (gen) step(!globalThis.requestAnimationFrame);
-        uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
       }
+      uN.value = tod == 'night' ? 1 : tod == 'sunset' ? .65 : 0;
       // 횡단보도 그늘막은 폭염 대책 기간(서울시 5월 중순~9월)에만 펴고 나머지 철엔 접어 둠: 접힌 모습 모델이 없어 접은 철엔 숨김(단순화, 기둥 충돌은 그대로). __game.month(1~12)로 고정 가능
       // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
       const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
       const shOpen = shadeOn(gm) && !shadeWindy(W);
-      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shOpen) && !m.streetBatch));
-      detail?.show(!low);
-      streets?.show(!low);
-      coll.propObstacles = low ? null : obstacles;
+      // Keep the previous view while the full batch is rebuilding.
+      const lite = nearCount >= 0;
+      meshes.forEach((m, i) => m && (m.visible = m.count > 0 && (lite ? bench(i) : (i != shI || shOpen) && !m.streetBatch)));
+      detail?.show(!lite);
+      streets?.show(!lite);
+      coll.propObstacles = lite && !obstacles.length ? null : obstacles;
     },
     dispose() {
       if (disposed) return;
       disposed = 1; ready = 0; gen = null;
       if (coll.propObstacles == obstacles) coll.propObstacles = null;
-      obstacles.length = 0; shM.length = 0; shN.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
+      obstacles.length = 0; shM.length = 0; shN.length = 0; seats.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
       detail?.dispose();
       streets?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
