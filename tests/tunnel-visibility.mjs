@@ -17,9 +17,9 @@ const api=createTunnels({assetUrl:p=>p,st,streamer});
 // Search travel must cut the new terrain on the first frame even between 0.4 s updates.
 {
   const p=st.car.pos, a=streamer.holes, x=1872.3, z=6387.4; // south Jamsu Bridge approach
-  const open=()=>{
+  const open=(px=x,pz=z)=>{
     for(let i=0;i<a.length;i+=8){
-      const dx=x-a[i], dz=z-a[i+1], ux=a[i+2], uz=a[i+3];
+      const dx=px-a[i], dz=pz-a[i+1], ux=a[i+2], uz=a[i+3];
       if(Math.abs(dx*ux+dz*uz)<a[i+4] && Math.abs(dx*uz-dz*ux)<a[i+5])return true;
     }
     return false;
@@ -38,6 +38,15 @@ const api=createTunnels({assetUrl:p=>p,st,streamer});
   st.tpFrom=[x,z,2];
   api.update(1/60,p.set(0,0,0));
   assert.ok(!open(),'stale opening after return');
+  // Seoul Arts Center plaza must cover both buried tubes, not their open approaches.
+  st.tpFrom=[0,0,3];
+  api.update(1/60,p.set(3103,58.3,9574));
+  for (const [px,pz] of [[3102.98,9573.77],[3097.5,9577.1],[3080.35,9577.25]]) {
+    assert.ok(!open(px,pz),'buried tunnel visible at '+px+','+pz);
+  }
+  for (const [px,pz] of [[3091,9508.1],[3082.3,9510.6],[3096,9530],[3083,9530]]) {
+    assert.ok(open(px,pz),'tunnel approach filled at '+px+','+pz);
+  }
   st.mode='drive';
 }
 let res;

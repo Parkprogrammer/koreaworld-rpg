@@ -154,6 +154,16 @@ for (const it of items) {
   changed++; lowered += S.filter((p, a) => p.y - Y[a] > .05).length * STEP; maxDrop = Math.max(maxDrop, drop);
   it.P = out;
 }
+// 예술의전당 북쪽 두 굴. 노면을 낮추기 전 holesOf가 만든 지형 구멍(type 5)이
+// 덮개가 묻힌 광장까지 이어졌다. 구멍의 안쪽 꼬리만 자른다. 좌표는 RSTR 원본 단위(0.1 m).
+// 동쪽은 기존 축의 방향을 유지(방향 오차 0.001° 이내)하고, 서쪽은 마지막 한 선분만 뺀다.
+// 새로 덮는 자리의 지형과 덮개 사이 5 cm 격자 표본 최솟값은 약 0.53 m. 입구·램프·노면은 보존한다.
+for (const { t, wb, P } of items) {
+  if (t !== 5 || wb !== 136) continue;
+  const at = (i, x, z) => P.at(i)?.[0] === x && P.at(i)?.[1] === z;
+  if (at(0, 30975, 95771) && at(1, 30958, 95232)) P[0] = [30968, 95549, 0];
+  if (at(-1, 30786, 95911) && at(-2, 30821, 95634)) P.pop();
+}
 // 진입로는 이름 붙은 마지막 항목 바로 뒤에 (이름 번호는 그대로, add-station-underpasses.mjs 항목은 늘 맨 뒤에 남는다)
 let lastNamed = -1;
 for (let q = 0, nn = tail.readUInt16LE(0), p = 2; q < nn; q++) { lastNamed = Math.max(lastNamed, tail.readUInt16LE(p)); p += 3 + tail[p + 2]; }
