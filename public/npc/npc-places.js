@@ -49,6 +49,86 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
 //   ex : 걷지 않고 서 있는 사람 (초등학교 앞 하교 마중 보호자와 아이 / 노점, 라면 가판 뒤 상인 / 벤치 앞에서 이야기하는 어르신 2~3명 / 홍대, 신촌 거리 공연자와 관객)
 // 데이터: public/data/npc/places.json (scripts/bake-npc-places.mjs). 시간대 규칙은 추정이다.
 const { floor, PI, sin, cos, atan2, max, min } = Math;
+
+// The anchor is the centre of the slats. Walk to the space in front
+// instead. Reuse the same safe path in reverse when rejoining the street.
+// Only tested on choosing a seat (within seven metres), never on patrol.
+export function benchPath(a, s, half, clear) {
+  const u = sin(s.yaw), v = cos(s.yaw), scale = s.seatHeight / .462;
+  const x = (a.x-s.x)*v - (a.z-s.z)*u, z = (a.x-s.x)*u + (a.z-s.z)*v;
+  // Give the .29 m path probe another 4 cm beyond the deepest front
+  // edge. The walker radius does not scale with the furniture instance.
+  const front = .25*scale+.33, side = half*scale+.45, back = -.37*scale-.45;
+  if (z < .25*scale && z > -.36*scale && Math.abs(x) < half*scale) return false;
+  const path = [a.x, a.z];
+  function via(dx, dz) {
+    const tx = s.x+dx*v+dz*u, tz = s.z+dz*v-dx*u;
+    const px = path.at(-2), pz = path.at(-1), n = max(1, Math.ceil(hypot(tx-px,tz-pz)/.42));
+    for (let i=1; i<=n; i++) if (!clear(px+(tx-px)*i/n, pz+(tz-pz)*i/n, s.y)) return false;
+    path.push(tx,tz);
+    return true;
+  }
+  if (z < front-.05) {
+    // The back rail and the lamp on the first type both need clearance.
+    // Approach an end without cutting the near corner on a diagonal.
+    for (const sign of x < 0 ? [-1,1] : [1,-1]) {
+      path.length = 2;
+      if (z >= .25*scale) {
+        if (via(x,front)) break;
+      } else if (x*sign >= side || (z <= -.36*scale && via(x,min(z,back)) && via(sign*side,back))) {
+        if (via(sign*side,front)) break;
+      }
+      path.length = 2;
+    }
+    if (path.length===2) return false;
+  }
+  if (!via(0,front)) return false;
+  s.trail = path;
+  s.target = 2;
+  return true;
+}
+
+// A turn, a quiet beat to plant the feet, and a short weight transfer.
+// Walking and reaching for the seat must not advance the same gait phase.
+export function stepBench(a, dt, busy, turn) {
+  const s = a.st, path = s.trail;
+  if (s.rest) {
+    if (a.wt <= .65 && !busy) { s.leave = true; a.sit = false; }
+    if (busy || s.leave) a.wt = max(a.wt,.72);
+    if (!s.leave || a.gaitMode === -2 || a.fadeMode === -2) return false;
+    s.rest = false;
+    s.target -= 2;
+  }
+  a.wt += dt;
+  if (busy) return false;
+  const i=s.target, dx=path[i]-a.x, dz=path[i+1]-a.z, d=hypot(dx,dz);
+  if (d>.001) {
+    const amount = min(d, a.spd*dt*turn(a,dx,dz,dt));
+    a.x+=dx*amount/d; a.z+=dz*amount/d;
+    return amount>0;
+  }
+  if (s.leave) {
+    if (!i) a.wt = 0;
+    else s.target -= 2;
+  } else if (i+2 < path.length) s.target += 2;
+  else {
+    const u = sin(s.yaw), v = cos(s.yaw);
+    turn(a,u,v,dt);
+    a.y = a.y == null ? s.y : a.y+(s.y-a.y)*min(1,dt*10);
+    if (s.aligned > .16) {
+      a.sit = s.rest = true;
+      a.y = s.y;
+    } else if (cos(a.yaw-s.yaw) > .997) s.aligned = (s.aligned || 0)+dt;
+  }
+  return false;
+}
+
+// Use the exact same smoothstep weight as the CPU and GPU pose mixers.
+export function slideBench(a) {
+  const s=a.st, w=a.sit ? (a.fadeMode==null ? 0 : a.fadeWeight) : (a.fadeMode===-2 ? 1-a.fadeWeight : 1);
+  a.x=s.x+(s.trail.at(-2)-s.x)*w;
+  a.z=s.z+(s.trail.at(-1)-s.z)*w;
+}
 // A 128 by 128 grid of 1 m cells wraps around the player. Distant cells may
 // share a bucket. The exact distance check below rejects those pairs.
 const cellKey = (x, z) => ((x & 127) << 7) | (z & 127);
@@ -198,13 +278,21 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
     return { u, d, kt, ms, sm, rk, sc, br };
   };
   return {
-    seat(a) {
+    stepBench, slideBench,
+    seat(a, clear) {
       if (!P.sbAct.includes(a.activity)) return 0;
       let best = 0, bd = P.sbR; const now = performance.now() / 1e3;
-      for (const [nm, ox, oz] of P.bn) inst(nm, a.x, a.z, bd, (e, o, i) => {
-        const x = e[o + 12] + e[o] * ox + e[o + 8] * oz, z = e[o + 14] + e[o + 2] * ox + e[o + 10] * oz, d = hypot(x - a.x, z - a.z), k = nm + i;
+      for (const [nm, ox, oz] of P.bn) inst(nm, a.x, a.z, bd, (e, o) => {
+        const x = e[o + 12] + e[o] * ox + e[o + 8] * oz, z = e[o + 14] + e[o + 2] * ox + e[o + 10] * oz, d = hypot(x - a.x, z - a.z);
+        if (d >= bd) return;
+        // Streaming can put the same bench at another instance index.
+        const k = nm + ':' + Math.round(x*100) + ':' + Math.round(z*100);
         // The three park seats have 46 cm slats above the instance origin.
-        if (d < bd && !(seats.get(k) > now)) { bd = d; best = { k, x, z, y: e[o + 13], seatHeight: .462 * e[o + 5], yaw: atan2(e[o + 8], e[o + 10]) }; }
+        if (!(seats.get(k) > now)) {
+          const s = { k, x, z, y: e[o + 13], seatHeight: .462 * e[o + 5], yaw: atan2(e[o + 8], e[o + 10]) };
+          if (clear && !benchPath(a,s,ox ? 1.53 : .9,clear)) return;
+          bd = d; best = s;
+        }
       });
       if (best) seats.set(best.k, now + 60);
       return best;

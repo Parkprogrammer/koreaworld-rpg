@@ -127,6 +127,10 @@ export function createNpcManager(
   };
   // 추적 NPC 1명(마지막으로 말 건, 태운 지명 페르소나). 익명 군중은 해당 없음
   const paved = (x,z) => coll.kindAt?.(x,z) === 2;
+  // Only probed when a nearby seat is selected. A park trail need not
+  // have a pavement tag, but a detour across traffic or water is unsafe.
+  const seatClear = (x,z,y) => coverAt(x,z) !== 3 && !coll.inTrafficLane?.(x,z,y)
+    && !coll.hits?.({x,z},.29) && Math.abs(heightAt(x,z)-y)<1.15;
   const talkingHere = a => inConversation(a, st?.pos, open && sel, paved) &&
     st.mode === 'walk' && !ride && !st.inCar && !st.bike && st.onGround !== false &&
     !globalThis.__game?.traffic?.riding && clearForChat(a,st.pos,coll) &&
@@ -1190,7 +1194,7 @@ export function createNpcManager(
       a.ph = a.wt >= 5.3 && r < b[1] * .25;
       a.restYaw = a.yaw + (a.hs0 & 1 ? 1 : -1) * (.65 + r * 2);
       // 벤치에 앉기 (public/npc/npc-places.js seat): 쉬는 활동이면 근처 빈 벤치로 걸어가 앉는다
-      if (a.st = pl?.seat(a) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
+      if (a.st = pl?.seat(a, seatClear) || pl?.door?.(a, effH())) { a.wt += 6 + r * 30; a.ph = 0; }
     }
   };
   // 플레이어 차와 보행자 (2026-12-10): 다가오는 차를 보면 옆으로 피하고, 피하지 못하면 치여 넘어졌다가 일어나 달아난다.
@@ -1663,6 +1667,7 @@ export function createNpcManager(
       const kr = rw ? 0 : carReact(a, dt);
       if (kr || ps || rw || g) { a._clear = 0; a._pace = a.spd; }
       if (kr) mv = kr === 2;
+      else if (a.st?.trail && a.wt > 0) mv = pl.stepBench(a,dt,nc || hl || tk,turnStride);
       else if (a.st && a.wt > 0 && !nc && !hl && !tk) {
         const s = a.st, r2 = d2(s.x, s.z, a.x, a.z);
         if (r2 > .15) { const stp = min(r2, a.spd * dt); lx = (s.x - a.x) / r2; lz = (s.z - a.z) / r2; a.x += lx * stp; a.z += lz * stp; mv = true; lk = 6; a.wt += dt; }
@@ -1722,6 +1727,7 @@ export function createNpcManager(
       a.gesture = idleCue(a, dt, mv || kr || a.st?.peer || nc || tk || gr || hl || spc || arriving || linger || a.wv > 0, isR || wxm === 'snow', h);
       const idleMode = a.wt > 0 && a.sit ? -2 : a.wv > 0 ? -3 : a.gesture === 'phone' ? -1 : 0;
       const phase = stepGait(a, mv ? hy(a.x - startX, a.z - startZ) : 0, dt, mv, idleMode);
+      if (a.st?.rest && a.st.trail && !kr) pl.slideBench(a);
       // 막혀서 제자리에서 허우적대면(5초에 1.2m도 못 감) 시야 밖에서만 다시 배치한다. 신호 대기와 A* 이동 중에는 길을 건너뛰지 않는다.
       if (mv && !a.st && !g && !rw) { if ((a._sk = (a._sk || 0) + dt) > 5) { a._su = d2(a.x, a.z, a._sx, a._sz) < 1.2 ? (a._su || 0) + a._sk : 0; a._sx = a.x; a._sz = a.z; a._sk = 0; } }
       // Shuffling in the queue is not a reason to skip across on green.

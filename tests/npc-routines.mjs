@@ -312,10 +312,19 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
   bench.streetBatch.visible = true;
   bench.instanceMatrix.array[16 + 5] = 1.125;
   bench.instanceMatrix.array[16 + 13] = 37;
-  const st = pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }); assert.ok(st && st.k === 'park-bench-lamp1' && !pl.seat({ x: 0, z: 0, activity: 'exercise_run' }), 'nearest bench for resting citizens');
+  const visitor = { x: 5.5, z: 0, activity: 'park_leisure' };
+  const st = pl.seat(visitor); assert.ok(st && st.k === 'park-bench-lamp:472:0' && !pl.seat({ x: 0, z: 0, activity: 'exercise_run' }), 'nearest bench for resting citizens');
   assert.equal(st.seatHeight, .462 * 1.125, 'batched seat height respects instance scale');
   assert.equal(st.y, 37, 'bench base stays at the street elevation');
-  assert.ok(pl.seat({ x: 5.5, z: 0, activity: 'park_leisure' }).k !== st.k, 'one citizen per bench'); pl.free(st.k);
+  const next = pl.seat(visitor);
+  assert.ok(next && next.k !== st.k && next.x !== st.x, 'one citizen per bench'); pl.free(next.k);
+  const instances = bench.instanceMatrix.array, first = instances.slice(0,16);
+  instances.copyWithin(0,16,32); instances.set(first,16);
+  const reloaded = pl.seat(visitor);
+  assert.equal(reloaded.x, next.x, 'cannot double book a seat after reordering street instances');
+  pl.free(reloaded.k); pl.free(st.k);
+  assert.equal(pl.seat(visitor).k, st.k, 'same seat reopens after release'); pl.free(st.k);
+  instances.copyWithin(16,0,16); instances.set(first,0);
   assert.ok(xs.every(x => AR.includes(x.a) && Number.isFinite(x.x + x.z + x.y)) && pl.ex(0, 0, 12, true).every(x => !x.i.startsWith('cc:')), 'no park circles in rain');
 }
 

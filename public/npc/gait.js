@@ -32,7 +32,9 @@ export function stepPosture(a, now, stoop, lift) {
   return lean < 0 ? -lean / .14 : Math.min(.99, .5 + lean / .44);
 }
 
-const fadeLength = (m, n) => m === -2 || n === -2 ? .38 : m === -3 || n === -3 ? .21 : .16;
+// A park seat includes half a metre of travel. Keep the shorter blend
+// for an in-place pose that has no approach, e.g. a conversation table.
+const fadeLength = (m, n, s) => m === -2 || n === -2 ? (s?.trail ? .73 : .38) : m === -3 || n === -3 ? .21 : .16;
 
 // Distance travelled after steering, before any route reset. The thresholds
 // and blend times are estimates. Both crowd clips share the same support leg.
@@ -48,7 +50,7 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   if (old !== mode && old != null) {
     // Reversing the same pair also reverses the smoothstep clock. One
     // stationary steering frame must not turn a full stride into an idle.
-    const duration = fadeLength(mode, old);
+    const duration = fadeLength(mode, old, a.st);
     a.fadeTime = a.fadeMode === mode ? Math.max(0, duration - a.fadeTime) : 0;
     // Only two poses fit the crowd texture. If a third arrives while
     // yielding, keep the dominant pose as the source of the next blend.
@@ -77,7 +79,8 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   }
   if (a.fadeMode != null) {
     a.fadeTime += dt;
-    const t = Math.min(1, a.fadeTime / fadeLength(mode, a.fadeMode));
+    const t = Math.min(1, a.fadeTime / fadeLength(mode, a.fadeMode, a.st));
+    if (a.st?.rest && a.st.trail) a.st.seatPhase = mode === -2 ? t : 1-t;
     a.fadeWeight = 1 - t * t * (3 - 2 * t);
     if (t >= 1) a.fadeMode = null;
   }
@@ -111,6 +114,13 @@ if(aFade.z>0.){
     r0=mix(s0,r0,_w0); r1=mix(s1,r1,_w0); r2=mix(s2,r2,_w0);
   }
   _r0=mix(_r0,r0,aFade.z); _r1=mix(_r1,r1,aFade.z); _r2=mix(_r2,r2,aFade.z);
+  // Clear the slats with the bag before placing it beside the hip.
+  // Rows 24 to 27 are the seated clip. The bag follows wrist 13.
+  int clip=row%48, model=row/48;
+  if((aAnim.y==-2.||(clip>=24&&clip<28))&&(model==1||model==3||model==8)){
+    float lift=.36*aFade.z*(1.-aFade.z);
+    _r1.w+=lift*(_b0==13 ? 1. : _b0==12 ? .5 : 0.);
+  }
 }
 objectNormal=normalize(vec3(dot(_r0.xyz`);
 }

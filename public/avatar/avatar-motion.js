@@ -556,7 +556,8 @@ export function createMotion(THREE, opt = {}) {
       // Shorter thighs need to start nearer the front of a deep bench.
       // On a high stool the legs dangle and the hips stay centred.
       const edge = Mn(.085, Mx(0, 1 - stature)) * (1 - sm((height - .5) * 6));
-      shift = .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW) + edge * mo.sitW;
+      // A walking citizen already transfers weight at the world anchor.
+      shift = (citizen?.st?.trail ? 0 : .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW)) + edge * mo.sitW;
     }
     const p = !seated && (mo.pivot || !citizen && (mo.arrive || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
@@ -804,8 +805,8 @@ export function createMotion(THREE, opt = {}) {
     const falling = fm === 'fall' || (walkAir && mo.air > .3 && mo.vy < -3), jumping = fm === 'jump' || (walkAir && !falling && mo.vy > 0);
     const sitting = fm === 'sit' || mo.seatRequested;
     mo.seatRequested = false;
-    if (sitting || mo.sitW) {
-      mo.seatPhase = Mn(1, Mx(0, mo.seatPhase + (sitting ? dt : -dt) / .38));
+    if (sitting || mo.sitW || state.benchPhase != null) {
+      mo.seatPhase = state.benchPhase ?? Mn(1, Mx(0, mo.seatPhase + (sitting ? dt : -dt) / .38));
       mo.sitW = sm(mo.seatPhase);
     }
     mo.fallW = ease(mo.fallW, falling ? 1 : 0, dt * 8); mo.jumpW = ease(mo.jumpW, jumping ? 1 : 0, dt * 10);
@@ -900,6 +901,10 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   state.yaw = a.yaw;
   state.gesture = a.gesture;
   state.lifeChat = a.talkT > 0 ? a.chatGaze : a.meetTurn;
+  // The same phase drives the crowd, close-up rig and root in both
+  // directions, including a close-up streamed in while getting up.
+  state.benchPhase = a.st?.rest ? a.st.seatPhase : null;
+  if (state.benchPhase != null) motion.mo.seatHeight = a.st.seatHeight;
   if (a.sit && a.st?.seatHeight > 0) {
     // An avatar streaming in partway through a rest inherits the crowd pose.
     if (a.gaitMode === -2) motion.mo.seatPhase = a.fadeMode == null || !Number.isFinite(a.fadeTime) ? 1 : (a.fadeTime - dt) / .38;
