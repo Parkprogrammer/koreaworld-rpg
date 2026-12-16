@@ -88,7 +88,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (appointment || nav?.present) setNav(null);
     if (pfU) pfClose();
     const hadCall = !!call;
-    if (hadCall) { ring(0); call = null; }
+    if (hadCall) endCall();
     // Even a closed phone keeps its DOM. Replace the previous person's
     // messages and draft even when the text field still has focus.
     if (cur === 'msg' || hadCall) render();
@@ -190,47 +190,23 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
   const menuOf = n => J.menu.find(m => !m[0] || new RegExp(m[0], 'i').test(n));
 
-  // 음악: Web Audio로 코드 진행, 베이스, 멜로디, 드럼을 실시간 합성한다 (음원 파일 없음).
-  let ac = null, out = null, mus = null, vol = sv.vol ?? .5;
-  const hz = m => 440 * 2 ** ((m - 69) / 12);
-  const tone = (f, t, d, type, v) => {
-    const o = ac.createOscillator(), e = ac.createGain(); o.type = type; o.frequency.value = f;
-    e.gain.setValueAtTime(0, t); e.gain.linearRampToValueAtTime(v, t + .02); e.gain.exponentialRampToValueAtTime(.0008, t + d);
-    o.connect(e).connect(out); o.start(t); o.stop(t + d + .05);
+  // 곡을 고른 뒤에만 음원을 받는다. 차량에서 켠 곡도 같은 재생기에 나타난다.
+  let ac = null, mus = null, vol = sv.vol ?? .5, music = null, musicP = null, musicError = false;
+  const warmMusic = () => {
+    musicError = false;
+    if (!musicP) musicP = import(U('phone/music.js')).then(mod => {
+      music = mod.musicApp({ view, T, visible: () => open && cur === 'music' && !call, volume(v) { sv.vol = vol = v; save(); }, changed(now) {
+        const prev = mus;
+        mus = now;
+        if (open && !cur && !call && prev?.i !== now?.i) refresh();
+      } });
+      if (cur === 'music') refresh();
+    }).catch(() => {
+      musicP = null; musicError = true;
+      if (cur === 'music') refresh();
+    });
+    return wait;
   };
-  let nz = null;
-  const hit = (t, d, v, hp) => {
-    nz ||= (() => { const b = ac.createBuffer(1, ac.sampleRate * .3, ac.sampleRate), c = b.getChannelData(0); for (let i = 0; i < c.length; i++) c[i] = Math.random() * 2 - 1; return b; })();
-    const s = ac.createBufferSource(), f = ac.createBiquadFilter(), e = ac.createGain(); s.buffer = nz; f.type = 'highpass'; f.frequency.value = hp;
-    e.gain.setValueAtTime(v, t); e.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(f).connect(e).connect(out); s.start(t); s.stop(t + d);
-  };
-  const kick = t => { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.setValueAtTime(130, t); o.frequency.exponentialRampToValueAtTime(42, t + .16); e.gain.setValueAtTime(.5, t); e.gain.exponentialRampToValueAtTime(.001, t + .22); o.connect(e).connect(out); o.start(t); o.stop(t + .25); };
-  // 곡 사이(SONG_S 초마다 한 곡이 끝난 셈): 지역 상식이 켜졌으면(기본 켜짐) 9초 소리를 줄이고 koop:song-break. 광역시면 여정 라디오 칸에 그 도시 사실 한 가지(journey/trivia-core.js)
-  const SONG_S = 150;
-  const songBreak = name => {
-    const o = out; o.gain.setTargetAtTime(vol * .15, ac.currentTime, .4);
-    setTimeout(() => { if (out === o && mus) o.gain.setTargetAtTime(vol * .5, ac.currentTime, .6); }, 9000);
-    globalThis.dispatchEvent?.(new CustomEvent('koop:song-break', { detail: { song: name } }));
-  };
-  const playMusic = i => {
-    stopMusic(); ac ||= globalThis.__koopAC ||= new AudioContext(); ac.resume();
-    out = ac.createGain(); out.gain.value = vol * .5; out.connect(ac.destination);
-    const [name, bpm, wave, prog, scale, sw] = J.music[i], e8 = 30 / bpm; let t = ac.currentTime + .08, n = 0, seed = 7, t0 = ac.currentTime;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-    mus = { i, name, id: setInterval(() => {
-      if (ac.currentTime - t0 >= SONG_S) { t0 = ac.currentTime; if (sv.triv !== 0) songBreak(name); }
-      while (t < ac.currentTime + .35) {
-        const ch = prog[F(n / 16) % prog.length], b = n % 16, sv8 = b % 2 ? e8 * (sw - .5) * .6 : 0, tt = t + sv8;
-        if (!b) for (const m of ch) tone(hz(m), tt, e8 * 15, wave === 'sawtooth' ? 'triangle' : wave, .045);
-        if (b % 4 === 0) tone(hz(ch[0] - 24), tt, e8 * 3.4, 'sine', .22);
-        if (b % 2 === 0 && rnd() < .55) { const r = ch[0] + 12, deg = scale[F(rnd() * scale.length)]; tone(hz(r + deg), tt, e8 * (1 + F(rnd() * 3)), wave, .05); }
-        if (b % 8 === 0) kick(tt); if (b % 8 === 4) hit(tt, .18, .16, 1200); hit(tt, .05, b % 2 ? .035 : .06, 6000);
-        t += e8; n++;
-      }
-    }, 90) };
-    toast('🎵 ' + name); refresh();
-  };
-  const stopMusic = () => { if (!mus) return; clearInterval(mus.id); out?.gain.setTargetAtTime(0, ac.currentTime, .08); mus = null; refresh(); };
 
   // 배달: 주문 후 거리만큼 기다리면 도착
   let pick = null, order = null;
@@ -344,7 +320,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   };
 
   // 화면 틀
-  const root = mkEl('div', { id: 'ph', innerHTML: '<div class=ph-b><div class=ph-s><div class=ph-st><span></span><span>5G 🔋</span></div><div class=ph-nt role=status></div><div class=ph-v></div><div class=ph-hb></div></div></div>' }, D.body);
+  const root = mkEl('div', { id: 'ph', inert: true, innerHTML: '<div class=ph-b><div class=ph-s><div class=ph-st><span></span><span>5G 🔋</span></div><div class=ph-nt role=status></div><div class=ph-v></div><div class=ph-hb></div></div></div>' }, D.body);
   const scr = root.querySelector('.ph-s'), view = root.querySelector('.ph-v'), tm = root.querySelector('.ph-st span');
   let open = false, cur = null, acts = [], q = '';
   const A = fn => (acts.push(fn), acts.length - 1);
@@ -393,7 +369,13 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (text && input && !input.value) input.value = text;
       toast('메시지를 주고받지 못했어요. 다시 시도해 주세요.');
     } finally {
-      if (turn === typing) { typing = null; if (chatU === u) drawChat(); }
+      if (turn === typing) {
+        typing = null;
+        if (chatU === u) {
+          drawChat();
+          if (!G.wishTalk?.(u)) view.querySelector('[data-check-in]')?.remove();
+        }
+      }
     }
   }
   const say = t => {
@@ -407,6 +389,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // The first look at a friendship isn't a sent message or an opt-in to calls.
     if (!preview) return exchange(u);
   };
+  function writeTo(u) {
+    if (open || call || typing || G.npc?.open || !G.wishTalk?.(u)) return false;
+    go('msg');
+    openChat(u,true);
+    return true;
+  }
   // 브라우저 AI(선택): 켜면 시민 서랍과 같은 설정을 쓰고, 모델을 받는 동안은 미리 써둔 대사로 답한다.
   let lmOn = false; G.ensureNpc?.().then(n => n.lm?.()).then(v => { lmOn = !!v; }, () => {});
   const lmT = async () => { const n = G.npc; if (!n?.lm) return; lmOn = !!(await n.lm(!lmOn)); lmOn && toast(T.aiHint); render(); };
@@ -415,6 +403,12 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     // Friends on a nearby break can be asked directly in the existing
     // message strip. Opening the thread alone sends nothing.
     const sp = !nav && !appointment && !trip && !npc.open && npc.friendIds?.().includes(u) && npc.meetingSpot?.(u);
+    const wish = G.wishTalk?.(u);
+    const check = wish ? `<button class="on" data-check-in data-k=${A(() => {
+      // Opening the thread and sending this line are distinct actions.
+      // A half-written draft stays in the input.
+      if (!typing && u === chatU && G.wishTalk?.(u) === wish) return exchange(u,wish.ask);
+    })}>${esc(wish.ask)}</button>` : '';
     const question = sp && f(sp.again ? 'meetAgain' : 'meetAsk',{p:sp.name});
     const ask = sp ? `<button class="on" data-k=${A(() => {
       if (chatU !== u || call || typing || !G.npc?.friendIds?.().includes(u)) return;
@@ -423,7 +417,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     setTimeout(drawChat);
     return `<button class=chd data-k=${A(() => profile(chatU))}><i>${face(n)}</i><span><b>${esc(n.displayName)}</b><small>${esc(n.occupation || '')}, ${esc(n.districtShort || '')}</small></span><em>${T.pfOpen}</em></button>`
       + `<button class="lmb${lmOn ? ' on' : ''}" data-k=${A(lmT)}>${lmOn ? T.aiOn : T.aiOff}</button>`
-      + '<div id=ph-chat></div><div class=chips>' + ask + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
+      + '<div id=ph-chat></div><div class=chips>' + check + ask + J.qr.map(x => `<button data-k=${A(() => say(x))}>${esc(x)}</button>`).join('') + '</div>'
       + `<div class=cin><input id=ph-say placeholder="${T.sayPh}" autocomplete=off maxlength=120><button data-k=${A(() => say(view.querySelector('#ph-say')?.value))}>${T.send}</button></div>`;
   };
 
@@ -694,10 +688,15 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
         });
       }).join('')) + note(T.homeNote);
     }],
-    music: [() => (mus ? `<div class="card mus"><div class=eq><i></i><i></i><i></i><i></i><i></i></div><b>${esc(mus.name)}</b>${btn(T.stop, stopMusic, 'k')}</div>` : '')
-      + h4(T.stations) + J.music.map((x, i) => row(mus?.i === i ? '🔊' : '🎵', x[0], x[1] + ' BPM', '', () => playMusic(i))).join('')
-      + `<button class="row sw${sv.triv !== 0 ? ' on' : ''}" role=switch aria-checked=${sv.triv !== 0} data-k=${A(() => { sv.triv = sv.triv === 0 ? 1 : 0; save(); refresh(); })}><span class=t><b>${esc(T.triv)}</b><small>${esc(T.trivNote)}</small></span><i></i></button>`
-      + `${h4(T.vol)}<input type=range min=0 max=1 step=.05 value=${vol} id=ph-vol style="padding:0;height:24px">` + note(T.musicNote)],
+    music: [() => {
+      const toggleTrivia = () => {
+        sv.triv = sv.triv === 0 ? 1 : 0; save(); refresh();
+        view.querySelector('[role=switch]')?.focus({ preventScroll: true });
+      };
+      const settings = `<button class="row sw${sv.triv !== 0 ? ' on' : ''}" role=switch aria-checked=${sv.triv !== 0} data-k=${A(toggleTrivia)}><span class=t><b>${esc(T.triv)}</b><small>${esc(T.trivNote)}</small></span><i></i></button>`
+        + note(T.musicNote);
+      return music ? music.html(settings) : (musicError ? btn(T.musicLoad, () => { warmMusic(); refresh(); }) : warmMusic()) + settings;
+    }],
     job: [() => {
       const Q = quests(); if (!Q) return wait;
       const a = Q.activeMission, dn = Q.state.jobsDone || {}, back = !a && Q.returnOffer;
@@ -814,9 +813,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     acts = []; scr.classList.toggle('app', !!cur || !!call); camFx(); scr.style.background = cur || call ? '' : J.wall[sv.wall || 0];
     if (call) { view.innerHTML = callView(); return; }
     if (!cur) {
+      if (!musicP && !musicError && document.body.classList.contains('music-active')) warmMusic();
       (G.phoneApps || []).forEach(addApp);
       const w = G.weather?.liveData, Q = data.q, sm = s => `<small>${s}</small>`;
-      view.innerHTML = `<div class=ph-w><div class=big>${kst()}</div>${sm(esc($('where')?.textContent || '') + (w?.tempC != null ? `, ${R(w.tempC)}° ${esc(G.weather.skyLabel || G.weather.label || '')}${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : ''))}${Q ? sm('💳 ' + won(Q.state.won)) : ''}${nav ? sm(`🧭 ${esc(nav.name)} ${dist(dd(nav))}`) : ''}${mus ? sm(f('nowPlay', { n: esc(mus.name) })) : ''}</div><div class=ph-g>`
+      view.innerHTML = `<div class=ph-w><div class=big>${kst()}</div>${sm(esc($('where')?.textContent || '') + (w?.tempC != null ? `, ${R(w.tempC)}° ${esc(G.weather.skyLabel || G.weather.label || '')}${w.live ? '' : ` (<span>${esc(T.wxNorm)}</span>)`}` : ''))}${Q ? sm('💳 ' + won(Q.state.won)) : ''}${nav ? sm(`🧭 ${esc(nav.name)} ${dist(dd(nav))}`) : ''}</div><div class=ph-g>${mus ? `<button class=ph-now data-k=${A(() => go('music'))} aria-label="${J.apps.find(a => a[0] === 'music')[2]} ${f('nowPlay', { n: esc(mus.name) })}"><i class=mu-art aria-hidden=true style="background-position:${mus.i*20}% center"></i><span lang=en>${esc(mus.name)}</span></button>` : ''}`
         + J.apps.filter(a => !J.dock.includes(a[0]) && !SIMS.includes(a[0]) && (a[0] !== 'sims' || J.apps.some(b => SIMS.includes(b[0])))).map(icon).join('') + '</div><div class=ph-dk>' + J.dock.map(id => icon(J.apps.find(a => a[0] === id))).join('') + '</div>';
       return;
     }
@@ -826,7 +826,15 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const si = view.querySelector('#ph-say'); if (si) si.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); say(si.value); } };
     const inp = view.querySelector('#ph-q'), L = view.querySelector('#ph-l');
     if (L) { const up = () => { L.innerHTML = list(); }; up(); inp.oninput = () => { q = inp.value; up(); }; }
-    const vr = view.querySelector('#ph-vol'); if (vr) vr.oninput = () => { vol = sv.vol = +vr.value; save(); if (out) out.gain.value = vol * .5; };
+    if (cur === 'music') music?.bind();
+    else {
+      const vr = view.querySelector('#ph-vol');
+      if (vr) vr.oninput = () => {
+        vol = sv.vol = +vr.value; save();
+        // The car may already be playing before the music app is opened.
+        globalThis.dispatchEvent?.(new CustomEvent('koop:music-volume', { detail: vol }));
+      };
+    }
     if (cur === 'msg' && sv.unread) { sv.unread = 0; save(); }
   }
   function refresh(force) {
@@ -837,16 +845,18 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     const c = view.querySelector(area); if (c) c.scrollTop = y;
   }
   const go = id => { if (!open) toggle(true); if (id !== cur) chatU = null; cur = id; q = ''; render(); view.classList.remove('in'); void view.offsetWidth; view.classList.add('in'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('in'), 260); };
+  // Allow native Space activation before the game consumes the jump key.
+  view.onkeydown = e => { if (e.code === 'Space' && e.target.closest('.ph-mu button, .ph-now')) e.stopPropagation(); };
   view.onclick = e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) acts[+b.dataset.k]?.(); };
   // 아래 홈 막대: 앱 안이면 홈으로, 홈이면 폰을 내린다. 폰 밖 세상을 짧게 누르면(끌어 시점 돌리기 말고) 내린다
   const hb = root.querySelector('.ph-hb'); hb.setAttribute('role', 'button'); hb.setAttribute('aria-label', T.hbar);
-  hb.onclick = () => cur ? go(null) : close();
+  hb.onclick = () => cur && !call ? go(null) : close();
   let tap = null;
   addEventListener('pointerdown', e => { tap = open && (e.target.id === 'c' || e.target.id === 'mb-look-zone') ? [e.clientX, e.clientY, e.timeStamp] : null; }, true);
   addEventListener('pointerup', e => { if (tap && open && e.timeStamp - tap[2] < 400 && Math.hypot(e.clientX - tap[0], e.clientY - tap[1]) < 12) close(); tap = null; }, true);
 
   function toggle(on = !open) {
-    open = on; root.classList.toggle('on', open); D.body.classList.toggle('ui-modal', open);
+    open = on; root.inert = !open; root.classList.toggle('on', open); D.body.classList.toggle('ui-modal', open);
     if (open) {
       D.exitPointerLock?.(); if (G.interact?.open) G.interact.close(); // 택시, 가게 창이 열린 채 폰이 위에 겹쳐 떠서 창이 둘이 되던 것
       // 통신사 가입 선물은 플레이어(신)에게 한 번만: 표시는 신 저장소(__god.s.gift)에. 몸마다 폰 저장소가 바뀌어 몸을 옮길 때마다 받던 것 (7차 비평)
@@ -854,15 +864,25 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       if (!got()) G.ensureQuests().then(Q => { if (!got() && Q.addWon(FA.gift)) { sv.gift = 1; if (gd?.s) { gd.s.gift = 1; gd.sv?.(); } msg(T.telco, T.giftMsg); } data.q = Q; refresh(); });
       else quests();
       render();
-    } else { if (view.contains(D.activeElement)) D.activeElement.blur(); camFx(); }
+    } else {
+      if (call) hang(call.s === 'ring');
+      if (view.contains(D.activeElement)) D.activeElement.blur();
+      camFx();
+    }
     return open;
   }
-  function close() { if (call?.s === 'ring') return hang(1); toggle(false); pfClose(); AI?.closeWide?.(); }
+  function close() { toggle(false); pfClose(); AI?.closeWide?.(); }
 
   // 시민 전화와 문자: 대화한 적 있는(친밀도 있는) 시민이 가끔 먼저 연락한다. 전화는 만날 장소를 정하고, 가면 대화가 이어진다.
   let call = null, ringI = 0, rg = null;
+  // Answering ends the ringtone, but the caller still has audio focus.
+  function callFocus(active) {
+    D.body.classList.toggle('phone-call', active);
+    globalThis.dispatchEvent?.(new CustomEvent('koop:music-focus', { detail: { reason: 'call', active } }));
+  }
   const ring = on => {
-    clearInterval(ringI); root.classList.toggle('ring', !!on); if (!on) return;
+    clearInterval(ringI); root.classList.toggle('ring', !!on);
+    if (!on) { if (rg) rg.gain.value = 0; return; }
     try {
       ac ||= globalThis.__koopAC ||= new AudioContext(); ac.resume(); rg ||= ac.createGain(); rg.gain.value = .1 * (vol + .3); rg.connect(ac.destination);
       const beep = () => { const t = ac.currentTime; for (const [fq, dt] of [[988, 0], [1319, .12], [988, .5], [1319, .62]]) { const o = ac.createOscillator(), e = ac.createGain(); o.frequency.value = fq; e.gain.setValueAtTime(0, t + dt); e.gain.linearRampToValueAtTime(1, t + dt + .01); e.gain.exponentialRampToValueAtTime(.001, t + dt + .11); o.connect(e).connect(rg); o.start(t + dt); o.stop(t + dt + .13); } };
@@ -876,12 +896,16 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (!sp) return false;
     const k = F(Math.random() * J.calls.length);
     call = {u,n,s:'ring',sp,t:fmt(sp.again ? T.meetAgain : J.calls[k],{p:sp.name}),at:Date.now()};
+    callFocus(true);
     if (!open) toggle(true); else render(); ring(1); return true;
   }
+  function endCall() {
+    ring(0); call = null; callFocus(false);
+  }
   function hang(miss) {
-    if (!call) return; const c = call; ring(0); call = null;
+    if (!call) return; const c = call; endCall();
     if (miss) msg('📞 ' + c.n.displayName, T.missed, c.u);
-    render();
+    if (open) render(); else view.textContent = '';
   }
   const acceptMeeting = c => {
     if (call !== c || c.s !== 'on') return;
@@ -938,7 +962,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
     if (e.code === 'Escape' && pfU) { pfClose(); return; }
     if (!open) return;
     if (e.code === 'Escape') close();
-    else if (e.code === 'Backspace' && !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || '') && cur) { go(null); e.preventDefault(); }
+    else if (e.code === 'Backspace' && cur && (D.activeElement?.type === 'range' || !/^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement?.tagName || ''))) { go(null); e.preventDefault(); }
   });
 
   // 0.1초마다 길안내 화살표, 1초마다 시계와 실시간 앱(도착 시간) 갱신.
@@ -1001,5 +1025,5 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }, 100);
   tm.textContent = kst();
 
-  return { toggle, close, go, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; } };
+  return { toggle, close, go, writeTo, setNav, addApp, call: startCall, contact, get open() { return open; }, get nav() { return nav; } };
 }

@@ -1,5 +1,5 @@
-// 라디오 지역 상식(public/journey/trivia-core.js, city-discovery.js songBreak, phone/phone.js 곡 사이 koop:song-break):
-// 폰 음악이 곡 사이(150 s)에 신호를 보내면 광역시 안일 때 그 도시의 출처 있는 사실 한 가지를 라디오 칸에(12 s), 알림 설정 '모두'일 때만.
+// 라디오 지역 상식(public/journey/trivia-core.js, city-discovery.js songBreak, music/player.js 곡 사이 koop:song-break):
+// 폰 음악이 곡 사이(음원 재생 완료)에 신호를 보내면 광역시 안일 때 그 도시의 출처 있는 사실 한 가지를 라디오 칸에(12 s), 알림 설정 '모두'일 때만.
 // 사실마다 출처 기관과 주소, 확인 날짜. 도시마다 차례로 돌며 저장. 영어 화면은 문장별 번역
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -73,12 +73,57 @@ assert.equal(cd.songBreak(gx, gz), null, 'Gangneung is not a metro city');
 const [dx, dz] = toXZ(36.3504, 127.3845);
 assert.equal(cd.songBreak(dx, dz)?.city, '대전');
 
-// 4. 폰: 곡 사이 150 s, 지역 상식 켜짐(기본)일 때만 신호, 소리를 잠깐 줄임, 음악 화면에 스위치
+// 4. 폰: 곡이 끝날 때, 지역 상식 켜짐(기본)일 때만 신호, 소리를 잠깐 줄임, 음악 화면에 스위치
 const ph = rd('public/phone/phone.js'), J = JSON.parse(rd('public/data/phone.json'));
-assert.ok(ph.includes('const SONG_S = 150;'));
-assert.ok(ph.includes("if (ac.currentTime - t0 >= SONG_S) { t0 = ac.currentTime; if (sv.triv !== 0) songBreak(name); }"));
-assert.ok(ph.includes("globalThis.dispatchEvent?.(new CustomEvent('koop:song-break', { detail: { song: name } }));"));
-assert.ok(ph.includes('o.gain.setTargetAtTime(vol * .15, ac.currentTime, .4);') && ph.includes('if (out === o && mus) o.gain.setTargetAtTime(vol * .5, ac.currentTime, .6); }, 9000);'), 'ducks 9 s then restores');
+const { createPlayer, tracks } = await import('../public/music/player.js');
+let media, breakCount = 0, restore;
+class Recording extends EventTarget {
+  constructor() { super(); media = this; }
+  play() { this.paused = this.ended = false; this.dispatchEvent(new Event('playing')); }
+  pause() { this.paused = true; this.dispatchEvent(new Event('pause')); }
+  end() { this.ended = true; this.dispatchEvent(new Event('ended')); }
+}
+const sound = createPlayer({
+  document: Object.assign(new EventTarget(), {baseURI:'https://localhost/game/'}),
+  localStorage, Audio:Recording, CustomEvent, addEventListener(){},
+  dispatchEvent(e) { assert.equal(e.type,'koop:song-break'); breakCount++; brkWithDetail(e); },
+  setTimeout(fn, ms) { assert.equal(ms,9000); restore = fn; return 1; },
+  clearTimeout() { restore = null; },
+});
+function brkWithDetail(e) { ls['koop:song-break'][0](e); }
+assert.equal(media,undefined,'no download before first play');
+sound.start(0);
+assert.equal(media.src,'https://localhost/game/music/spring.mp3');
+media.currentTime=151;
+media.dispatchEvent(new Event('timeupdate'));
+assert.equal(breakCount,0,'do not interrupt a recording after an arbitrary 150 seconds');
+media.end();
+assert.equal(breakCount,1);
+assert.equal(sound.state().index,1);
+assert.equal(media.volume,.15,'duck only when a local fact was shown');
+restore();
+assert.equal(media.volume,.5,'nine second break');
+cd.setToastLevel('quiet');
+media.end();
+assert.equal(breakCount,2);
+assert.equal(media.volume,.5,'nothing displayed');
+cd.setToastLevel('all');
+mem.set('seoulworld-rpg.phone.v1','{"triv":0}');
+media.end();
+assert.equal(breakCount,2,'phone opt-out');
+mem.delete('seoulworld-rpg.phone.v1');
+sound.start(tracks.length-1,'radio');
+media.end();
+assert.equal(breakCount,2,'the dashboard does not show the phone trivia card');
+assert.equal(sound.state().index,0);
+sound.start(1);
+sound.repeat();
+media.end();
+assert.equal(breakCount,3);
+assert.equal(sound.state().index,1);
+sound.pause();
+assert.equal(media.volume,.5,'pause restores gain even in the middle of a break');
+assert.equal(restore,null);
 assert.ok(ph.includes('sv.triv = sv.triv === 0 ? 1 : 0; save(); refresh();') && ph.includes("role=switch aria-checked=${sv.triv !== 0}"));
 assert.equal(J.t.triv, '📻 곡 사이 지역 상식'); assert.ok(J.t.trivNote.includes('출처'));
 assert.ok(!/[\u00b7\u2013\u2014]/.test(rd('public/journey/trivia-core.js') + ph));
@@ -104,5 +149,5 @@ for (const f of TRIVIA) {
 for (const c of TRIVIA_CITIES) { const t = tr(`📻 ${c} 이야기`); assert.ok(/trivia$/.test(t) && !/[가-힣]/.test(t), t); }
 assert.equal(tr(J.t.triv), '📻 City trivia between songs');
 
-console.log(`[PASS] radio trivia: ${TRIVIA.length} sourced facts (${TRIVIA_CITIES.length} metro cities, ${srcNames.size} sources, checked ${TRIVIA[0].checked}); the phone's song break (150 s, ducks the music 9 s, on by default with a switch) shows one fact plus its source in the radio box for 12 s in a metro city when notices are 'all'; facts rotate per city and the order is saved; Seoul and non-metro cities stay quiet; English shows each fact with the same numbers`);
+console.log(`[PASS] radio trivia: ${TRIVIA.length} sourced facts (${TRIVIA_CITIES.length} metro cities, ${srcNames.size} sources, checked ${TRIVIA[0].checked}); the phone's song break (ended, ducks the music 9 s for visible notices, on by default with a switch) shows one fact plus its source in the radio box for 12 s in a metro city when notices are 'all'; facts rotate per city and the order is saved; Seoul and non-metro cities stay quiet; English shows each fact with the same numbers`);
 process.exit(0);

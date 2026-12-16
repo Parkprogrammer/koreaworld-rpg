@@ -52,6 +52,25 @@ Ordinary buildings (wall shader, `scripts/patches/facade-pbr.mjs`, built by `scr
 
 Which walls are brick, tiled or painted and which roofs are green is the existing procedural palette rule (estimated, not surveyed).
 
+## Phone music and car radio / 휴대폰 음악과 차량 라디오
+
+The six recordings in `public/music/` are by [HoliznaCC0](https://freemusicarchive.org/music/holiznacc0/). Each linked Free Music Archive track page lists [CC0 1.0 Universal](https://creativecommons.org/publicdomain/zero/1.0/). The player shortens the second title to *Tranquil Mindscape*. The mood captions and the six drawings in `sleeves.svg` were made for this game.
+
+휴대폰과 차량에서 같은 여섯 곡을 재생합니다. 각 곡의 원문 페이지에서 아티스트 HoliznaCC0와 CC0 1.0 표기를 확인했습니다. 화면에는 두 번째 곡의 제목을 *Tranquil Mindscape*로 줄여 씁니다. 분위기를 나타내는 한글 문구와 표지 그림은 게임용으로 만들었습니다.
+
+| File / 파일 | Track on Free Music Archive / 원곡 | Album / 앨범 | Source MP3 SHA-256 / 원본 해시 |
+| --- | --- | --- | --- |
+| `spring.mp3` | [Spring In Sight](https://freemusicarchive.org/music/holiznacc0/spring-woke-me-up/spring-in-sight/) | Spring Woke Me Up | `31b8701fbc795f05881d7544943e64983cd008732d1388bef07bd7dd6d4a87a8` |
+| `mindscape.mp3` | [Tranquil Mindscape ( Lofi , Happy , Reflection )](https://freemusicarchive.org/music/holiznacc0/public-domain-lofi/tranquil-mindscape-lofi-happy-reflection/) | Public Domain Lofi | `488d9693c13e44c5213c0647ee89ea91b21e17d9ac602225a78ee089720134c0` |
+| `guitar.mp3` | [1 (jazz)](https://freemusicarchive.org/music/holiznacc0/busted-guitar-jazz/1-jazz/) | Busted Guitar (JAZZ) | `d672ce325341cd0057079ee2fc32518acadff13723203b1c11be9c5ead709fbb` |
+| `ocean.mp3` | [Ocean Memory](https://freemusicarchive.org/music/holiznacc0/ocean-memory-lo-fi-chill/ocean-memory/) | OCEAN MEMORY ( Lo-fi Chill ) | `6121e8621b6d7894ba413b502092e7a57c74772021a5220f1dee354d7d496276` |
+| `drive.mp3` | [We Drove All Night](https://freemusicarchive.org/music/holiznacc0/we-drove-all-night-game-soundtrack/we-drove-all-night/) | We Drove All Night - Game Soundtrack | `7f2f8953c5cb21c4704ec700a2c16f75043f6ceb7d8cfab69e69bc175b6ffaed` |
+| `piano.mp3` | [Drifting Piano](https://freemusicarchive.org/music/holiznacc0/background-music/drifting-piano/) | Background Music | `5d1d80af901c244bcedb618b5350b83874167258ba4fa17da83a2a005a26f95e` |
+
+The original MP3 files were loudness normalized with FFmpeg in two passes (`loudnorm` targets of -18 LUFS, -1.9 dBTP and 12 LU), then encoded with libmp3lame at 112 kb/s, stereo, 44.1 kHz. Tags and any embedded artwork were omitted. The files total 11,591,675 bytes. The game requests one track at a time.
+
+원본 MP3의 음량을 FFmpeg로 두 차례 분석 및 조정하고 44.1 kHz 스테레오, 112 kb/s MP3로 인코딩했습니다. 태그와 내장 이미지는 제외했습니다. 여섯 곡의 전체 용량은 11,591,675바이트이며 게임에서는 한 번에 한 곡씩 요청합니다.
+
 ## Characters
 
 - Player avatar and citizens (`public/avatar-assets/`, `public/models/citizens/`): Quaternius Ultimate Modular Characters, CC0-1.0 (`public/avatar-assets/LICENSE-Quaternius.txt`), assembled and recolored in Blender.

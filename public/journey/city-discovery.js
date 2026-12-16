@@ -1041,13 +1041,21 @@ body.ui-z #city-cine .cc-box{scale:var(--uiz);transform-origin:50% 100%}
     G.scene.add(bkMesh);
   }
   // 소리: 듣는 동안(busk.cur) 곡을 되풀이, 폴마다 0.8초 앞까지 예약. 거리에 따라 작게
+  let bkPlaying = false;
+  function bkFocus(active) {
+    if (bkPlaying === active) return;
+    bkPlaying = active;
+    D.body?.classList?.toggle('hearing-busk', active);
+    globalThis.dispatchEvent?.(new CustomEvent('koop:music-focus', { detail: { reason: 'busk', active } }));
+  }
   function bkSound(now, d) {
     const cur = busk.cur, song = bkHere?.song;
-    if (!cur || !song || !bkSndOn() || D?.hidden) { if (bkAudio) { try { bkAudio.g.gain.setTargetAtTime(0, bkAudio.ctx.currentTime, .2); } catch {} bkAudio.next = null; } return 0; }
+    if (!cur || !song || !bkSndOn() || D?.hidden) { bkFocus(false); if (bkAudio) { try { bkAudio.g.gain.setTargetAtTime(0, bkAudio.ctx.currentTime, .2); } catch {} bkAudio.next = null; } return 0; }
     const AC = globalThis.AudioContext || globalThis.webkitAudioContext;
     let ctx = null; try { ctx = globalThis.__koopAC ||= AC ? new AC() : null; } catch {} if (!ctx) return 0;
     if (ctx.state === 'suspended') { try { ctx.resume?.()?.catch?.(() => {}); } catch {} }
     if (!bkAudio || bkAudio.ctx !== ctx) { const g = ctx.createGain(); g.gain.value = 0; g.connect(ctx.destination); bkAudio = { ctx, g, next: null }; }
+    bkFocus(true);
     const A = bkAudio, spb = 60 / song.bpm, el = (now - cur.t0) / 1000, beatNow = el / spb, ahead = beatNow + .8 / spb;
     A.g.gain.setTargetAtTime(.16 * Math.max(.25, 1 - d / BK_LEAVE_R), ctx.currentTime, .3);
     if (A.next == null || A.next < beatNow - 1) A.next = beatNow;
@@ -4045,7 +4053,11 @@ body.photo-mode #view-hint{display:none}`;
     save(); showRadio(triviaCard(c.name, f), TRIVIA_MS);
     return f;
   }
-  globalThis.addEventListener?.('koop:song-break', () => { const p = G?.st?.pos; if (p) songBreak(p.x, p.z); });
+  globalThis.addEventListener?.('koop:song-break', e => {
+    const p = G?.st?.pos;
+    // Don't lower the next song for an absent, muted or deferred card.
+    if (p && songBreak(p.x, p.z) && !panelOpen && e?.detail) e.detail.shown = true;
+  });
   // 숨은 명소 핀(legend-core.js, 자리는 legend-data.js): 광역시마다 3~5곳(항만 크레인, 포구 어선, 강변길, 환승역,종점역, 시장 아케이드, 야시장).
   // 그 도시 안이면 미니맵에 핀: 번들 미니맵 캔버스(#minic)는 건드리지 않고 #mini 안에 겹친 내 캔버스(#legend-mini, 클릭 통과)에 그림.
   // map.drawMini 를 감싸 미니맵이 그려질 때마다 같은 투영으로 다시 그림(시티 투어 고리와 따로). 날지 않고 닿으면 발견 +XP. J 창 카드
