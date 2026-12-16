@@ -16,7 +16,8 @@ https://www.sejongpac.or.kr/portal/main/contents.do?menuNo=200358
 https://commons.wikimedia.org/?curid=147625980
   Seoul Institute, 2020. Northeast elevation, side slit windows and fly tower.
 https://commons.wikimedia.org/?curid=158857666
-  2024 aerial. Pitched auditorium roof, dark seams, parapet and stage volume.
+  2024 aerial. Pitched roof and stage volume. Diffuse plaza light makes
+  the stone shafts and the broad eave readable above the recessed lobby.
 https://commons.wikimedia.org/?curid=165065778
   May 2025. South return of the front portico, tapered capitals, lattice
   screens and exposed eave ribs. The event projection is intentionally absent.
@@ -146,23 +147,32 @@ def paint():
         save(k, img)
 
     for i, (key, base) in enumerate([
-            ('column',(220,214,205)), ('uplight',(238,186,120)),
-            ('pylon',(215,207,195)), ('wash',(219,171,118))]):
+            ('column',(220,214,205)), ('uplight',(222,200,172)),
+            ('pylon',(215,207,195)), ('wash',(222,196,170))]):
         img, d = tile(key, i * 2, 4, 2, 2, base)
-        lit = key in ('uplight','wash')
-        for y in range(256):
-            t = y / 255
-            k = (.85 - .29 * math.exp(-13*t) - .2 * math.exp(12*(t-1))) if not lit else (
-                (.19+.67*t**4+.23*(1-t)**5) if i == 1 else (.18+.42*t**3))
-            d.line((0,y,255,y),tone(base,k))
-        if i == 3:
+        if key == 'uplight':
+            # The square faces the broad granite facets. The bevels catch less
+            # light and the back of the shafts picks up the warmer lobby.
+            for j, (slot, tint, gain) in enumerate([
+                    ('uplight',base,1), ('bevel',(219,195,168),.82), ('bounce',(235,170,112),.65)]):
+                x = j*85
+                UV[slot] = 256+x+6,516,73,248
+                for y in range(256):
+                    t = y/255
+                    q = .51 + .35*t**4 + .19*(1-t)**4
+                    d.line((x,y,x+85,y),tone(tint,gain*q*(.9 if y%14 == 0 else 1)))
+        elif key == 'wash':
             for y in range(256):
                 v = (y-213)/179
                 for x in range(256):
                     u = (x-128)/111
-                    q = .18 + .26*(y/256)**2 + .18*math.exp(-1.4*(u*u+v*v))
+                    q = .33 + .17*(y/256)**2 + .23*math.exp(-1.4*(u*u+v*v))
                     img.putpixel((x,y),tone(base,round(q*88)/88))
-        elif not lit:
+        else:
+            for y in range(256):
+                t = y/255
+                k = .85 - .29 * math.exp(-13*t) - .2 * math.exp(12*(t-1))
+                d.line((0,y,255,y),tone(base,k))
             for y in range(14,252,14 if i == 0 else 17):
                 d.line((0,y,255,y), tone(base,.64), 1)
             for x in range(26,255,35 if i == 0 else 26):
@@ -184,15 +194,35 @@ def paint():
     colors = dict(light='#e6ded0', sand='#b9afa1', cool='#877f76', riser='#787572',
                   dark='#352e29', frame='#55493b', bronze='#79654d', brass='#b48d57',
                   trim='#a4a09a', roof='#555450', tar='#36393a', lip='#767675',
-                  led='#fff0d9', amber='#ffc676', dim='#9b734b', off='#171514')
+                  led='#fff0d9', amber='#ffc676', dim='#9b734b', off='#171514',
+                  edgeLight='#523d30', crestLight='#a18a6f', plate='#95764c', red='#783f30',
+                  soffit='#413d3c', rim='#696666', lintel='#887869', foot='#856d54')
+    d = ImageDraw.Draw(tex)
     for i, (name, value) in enumerate(colors.items()):
-        x, y = i%8 * 128, 896 + (i//8) * 64
-        ImageDraw.Draw(tex).rectangle((x,y,x+127,y+63),value)
-        UV[name] = x+44,y+12,40,40
-    for i,value in enumerate(('#473628','#675238','#95764c','#783f30')):
-        x=i*128
-        ImageDraw.Draw(tex).rectangle((x,896,x+32,959),value)
-        UV[('edgeLight','crestLight','plate','red')[i]] = x+8,920,16,16
+        x, y = i%12 * 64, 896 + (i//12) * 64
+        d.rectangle((x,y,x+63,y+63),value)
+        UV[name] = x+12,y+12,40,40
+
+    # Shade the sloping underside with the dimmer half of the pier lighting.
+    x,y,w,h = UV['wash']
+    UV['recess'] = x,y,w,h//2
+
+    # Two small light fields share the atlas. Keep the horizontal roof seams
+    # and let the light from the seven door bays fade towards the square.
+    UV['skyBounce'] = 772,900,120,120
+    for y in range(128):
+        t = y/127
+        k = (.65 if (y-4)%15 < 2 else 1) * (.71+.29*t)
+        d.line((768,896+y,895,896+y),tone((97,92,94),k))
+    for i in range(7):
+        y = 896 + i*18
+        UV['spill'+str(i)] = 900,y+3,120,5
+        UV['rise'+str(i)] = 900,y+12,120,4
+        for x in range(128):
+            u = (x-4)/120
+            k = (.76+.24*math.sin(PI*7*u)**2)*(1-.35*i/6)
+            d.line((896+x,y,896+x,y+9),tone((124,102,82),k))
+            d.line((896+x,y+10,896+x,y+17),tone((77,70,66),k))
     return tex
 
 
@@ -200,9 +230,9 @@ def face(layer, p, a, b, lo, hi, z, key, night=None):
     layer.panel([p(a,lo,z), p(b,lo,z), p(b,hi,z), p(a,hi,z)], direction(p), key, lit=night)
 
 
-def horizontal(layer, rect, y, key, bottom=False):
+def horizontal(layer, rect, y, key, bottom=False, night=None, uv2=None):
     a,b,c,d = rect
-    layer.panel([(a,y,d),(b,y,d),(b,y,c),(a,y,c)], (0,-1 if bottom else 1,0),key)
+    layer.panel([(a,y,d),(b,y,d),(b,y,c),(a,y,c)], (0,-1 if bottom else 1,0),key,lit=night,uv2=uv2)
 
 
 def band(layer, base, top, lo, hi, key, pieces=1):
@@ -235,9 +265,11 @@ def portico():
         y = DECK - .18*i
         for j in range(6):
             a = -25.83+j*8.61
-            horizontal(STONE,(x,x+.308,.74+a,.74+a+8.61),y,'paving')
-        face(STONE,EAST,-25.83,25.83,GROUND if i==6 else y-.18,y,x+.308,'riser')
-        face(STONE,EAST,-25.83,25.83,y-.033,y,x+.317,'light')
+            u,v = j/6,(j+1)/6
+            horizontal(WASH,(x,x+.308,.74+a,.74+a+8.61),y,'paving',
+                       night='spill'+str(i),uv2=[(u,1),(u,0),(v,0),(v,1)])
+        face(WASH,EAST,-25.83,25.83,GROUND if i==6 else y-.18,y,x+.308,'riser','rise'+str(i))
+        face(WASH,EAST,-25.83,25.83,y-.033,y,x+.317,'light','spill'+str(i))
     for s in (-1,1):
         # Flank returns close the stair ends without blocking the approaches.
         STONE.box(s*31.74,GROUND,52.78,11.82,DECK-GROUND,2.08,'quiet',EAST)
@@ -263,8 +295,12 @@ def col(x,z):
         for i in range(8):
             points = [r[i-1],r[i],l[i],l[i-1]]
             n = (r[i][0]+r[i-1][0]-2*x,0,r[i][2]+r[i-1][2]-2*z)
-            if key=='column':
-                WASH.panel(points,n,key,lit='uplight')
+            facing = (n[0] if x > 45 else n[2]*math.copysign(1,z)) / math.hypot(n[0],n[2])
+            if key == 'column':
+                light = 'uplight' if facing > .9 else 'bevel' if facing > .3 else 'bounce'
+                WASH.panel(points,n,key,lit=light)
+            elif facing > .3 and key != 'brass':
+                WASH.panel(points,n,key,lit='foot' if a < 2 else 'lintel')
             else:
                 (METAL if key=='brass' else STONE).panel(points,n,key)
 
@@ -308,8 +344,9 @@ def pier(s):
         r,t = ring(a,b,lo),ring(c,d,hi)
         for i,n in enumerate(((0,0,1),(-1,0,0),(0,0,-1),(1,0,0))):
             points = [r[i-1],r[i],t[i],t[i-1]]
-            if i==3 and key=='pylon':
-                WASH.panel(points,n,key,lit='wash')
+            if i == 3:
+                lit = 'wash' if key == 'pylon' else 'recess' if key == 'sand' else 'soffit'
+                WASH.panel(points,n,key,lit=lit)
             else:
                 STONE.panel(points,n,key)
     METAL.box(s*31.62,DECK+.20,49.5,4.82,2.05,.12,'plate',EAST)
@@ -385,7 +422,7 @@ def cornice():
     lip = front_profile(-19.54,53.27,-37.74,39.16,36.11,34.06)
     rim = front_profile(-20.21,57.66,-38.43,39.43,35.44,34.88)
     crown = front_profile(-18.84,56.29,-37.06,38.06,36.81,33.51)
-    def fascia(layer, base, top, lo, hi, key):
+    def fascia(layer, base, top, lo, hi, key, night=None):
         for j in range(6):
             a,b = base[j-1],base[j]
             r,s = top[j-1],top[j]
@@ -394,7 +431,7 @@ def cornice():
                 return (p[0]+(q[0]-p[0])*i/count,y,p[1]+(q[1]-p[1])*i/count)
             for i in range(count):
                 layer.panel([pos(a,b,i,lo),pos(a,b,i+1,lo),pos(r,s,i+1,hi),pos(r,s,i,hi)],
-                            (b[1]-a[1],0,a[0]-b[0]),key)
+                            (b[1]-a[1],0,a[0]-b[0]),key,lit=night)
 
     def cap(layer, outline, y, key, down):
         a,c = outline[0]
@@ -403,12 +440,12 @@ def cornice():
         horizontal(layer,(a,b,c,g),y,key,down)
         horizontal(layer,(f,b,g,d),y,key,down)
     cap(METAL,under,19.85,'shade',True)
-    fascia(STONE,under,lip,19.85,21.13,'fascia')
+    fascia(WASH,under,lip,19.85,21.13,'fascia','rim')
     fascia(METAL,lip,lip,21.13,21.35,'dark')
     cap(STONE,lip,21.35,'cool',False)
     fascia(METAL,under,under,21.34,22.53,'dark')
     cap(METAL,rim,22.53,'shade',True)
-    fascia(METAL,rim,crown,22.53,26.68,'eave')
+    fascia(WASH,rim,crown,22.53,26.68,'eave','skyBounce')
     fascia(METAL,crown,crown,26.68,26.79,'trim')
     cap(METAL,crown,26.79,'zinc',False)
 
@@ -423,8 +460,8 @@ def cornice():
                 side = 1 if j==b else -1
                 METAL.panel([p(j,21.82,c),p(j,21.82,d),p(j,22.53,d),p(j,22.53,c)],
                             (p(side,0,0)[0]-p(0,0,0)[0],0,p(side,0,0)[2]-p(0,0,0)[2]),'cool')
-            METAL.panel([p(a,21.82,c),p(b,21.82,c),p(b,21.82,d),p(a,21.82,d)],(0,-1,0),'sand')
-            face(METAL,p,a,b,21.82,22.53,d,'trim')
+            WASH.panel([p(a,21.82,c),p(b,21.82,c),p(b,21.82,d),p(a,21.82,d)],(0,-1,0),'sand',lit='soffit')
+            face(WASH,p,a,b,21.82,22.53,d,'trim','rim')
     for i in range(7):
         u = (i-3)*BAY
         for j in range(4):

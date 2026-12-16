@@ -1,6 +1,7 @@
 // Decode the distributed model. The forecourt is a public walking route.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from '../public/lib/meshopt_decoder.js';
@@ -17,6 +18,25 @@ const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies(
 const root = (await io.readBinary(bytes)).getRoot();
 assert.deepEqual(root.listTextures().map(t => t.getSize()), [[1024, 1024]]);
 
+// Sample the night UV at actual triangle centroids in the delivered asset.
+// Use relative luminance before the camera exposure and tone mapping.
+const atlas = PNG.sync.read(Buffer.from(root.listTextures()[0].getImage()));
+const byDoors = [], atSquare = [], eave = [];
+const mean = list => list.reduce((a, b) => a + b, 0) / list.length;
+function emittedLight(p, ids) {
+  const slot = p.getAttribute('TEXCOORD_1');
+  if (!slot) return 0;
+  const uv = ids.map(j => slot.getElement(j, []));
+  const x = Math.floor(atlas.width * mean(uv.map(q => q[0])));
+  const y = Math.floor(atlas.height * mean(uv.map(q => q[1])));
+  const offset = 4*(y*atlas.width + x);
+  const intensity = p.getMaterial().getEmissiveFactor();
+  return [.2126, .7152, .0722].reduce((sum, w, i) => {
+    const v = atlas.data[offset+i] / 255;
+    const linear = v <= .04045 ? v/12.92 : ((v+.055)/1.055)**2.4;
+    return sum + w * intensity[i] * linear;
+  }, 0);
+}
 const shafts = [], returns = [];
 let tris = 0, calls = 0, glow = 0, top = -Infinity, tread = -Infinity, front = -Infinity;
 root.getDefaultScene().traverse(node => {
@@ -46,9 +66,16 @@ root.getDefaultScene().traverse(node => {
     }
     const indices = p.getIndices();
     tris += indices.getCount() / 3;
-    // Horizontal section through the colonnade, well above doors and plinths.
     for (let i = 0; i < indices.getCount(); i += 3) {
-      const tri = [0, 1, 2].map(j => points[indices.getScalar(i + j)]);
+      const ids = [0, 1, 2].map(j => indices.getScalar(i + j)), tri = ids.map(j => points[j]);
+      const center = k => (tri[0][k] + tri[1][k] + tri[2][k])/3;
+      const cx = center(0), cy = center(1), cz = center(2);
+      const stair = cx > 51.78 && cy < 1.1 && Math.abs(cz) < 25 && tri.every(p => Math.abs(p[1]-cy) < .01);
+      const rim = cx > 56 && cy > 22.6 && cy < 26.6 && Math.abs(cz) < 25;
+      if (rim) eave.push(emittedLight(p, ids));
+      if (stair && cx < 52.09) byDoors.push(emittedLight(p, ids));
+      if (stair && cx > 53.62) atSquare.push(emittedLight(p, ids));
+      // Horizontal section through the colonnade, well above doors and plinths.
       for (let j = 0; j < 3; j++) {
         const [x, y, z] = tri[j], [u, v, w] = tri[(j + 1) % 3];
         if (y >= 10 || v < 10) continue;
@@ -65,4 +92,6 @@ assert.equal(groups(returns), 3, 'north return');
 assert.ok(front > 53 && front <= 54 && tread > .95 && tread < 1.2);
 assert.ok(Math.abs(top-h) < 1 && Math.abs(top - Math.max(...farShapes[id].map(box => box[2]+box[5]))) < 1);
 assert.ok(glow === 2 && calls <= 4 && tris < 15000 && bytes.length < 300000);
+assert.ok(mean(eave) > .015 && mean(eave) < .12, 'dimly lit upper eave');
+assert.ok(mean(atSquare) > .008 && mean(atSquare) < mean(byDoors)*.8, 'lobby light fades across the steps');
 console.log('Sejong Grand Theater', { calls, glow, tris, bytes: bytes.length, front, tread });
