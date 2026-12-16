@@ -1,5 +1,6 @@
 """Lotte World Mall, eastern wing on the existing Jamsil Station shell.
 
+node scripts/fit-jamsil-walks.mjs --write
 blender -b --factory-startup -t 1 --python-exit-code 1 -P scripts/blender/station_jamsil_mall.py
 Requires Pillow, Blender 4.3 and installed project dependencies. Follow the
 normal hero watermark step after export. Pass -- --meta PATH to also write
