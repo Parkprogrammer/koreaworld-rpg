@@ -5,6 +5,8 @@ import { DoubleSide, Raycaster, Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../public/lib/meshopt_decoder.js';
 import { decodeTerrainOverview, decodeTerrainTile } from '../src/chunk-format.js';
+import { createWalking } from '../src/walking.js';
+import { createWalkCamera } from '../public/structs/walk-camera.js';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
 import { SEOUL_ORIGIN as origin } from '../src/districts.js';
 import { createRealChunkReader } from './helpers/real-chunks.mjs';
@@ -143,6 +145,84 @@ try {
   for (let o = 48; o < arch.length; o += 28) {
     assert.ok(![193, 195, 196, 199].includes(arch.readUInt16LE(o + 26)), 'old footprint on the plaza');
   }
+  // GLB만 열어 보면 계단이 온전해도 실제 시민은 평지로 들어가 사라질 수 있다.
+  // 54개 디딤판에 경사면을 대고, 양쪽 계단참과 문 앞에서의 회전도 확인한다.
+  const lanes = [-62.5, -57.3, -52, -48.35, -46.25];
+  const down = new Raycaster(new Vector3(), new Vector3(0, -1, 0), 0, 11);
+  const ground = (a, b) => sampleTri(t.heights, t.n, t.n, t.x0, t.z0, t.cell, a, b, t.cover);
+  const support = (a, b, y, step) => Math.max(ground(a, b), lm.platformAt(a, b, y, step));
+  for (const [key, list] of plaza.byChunk) coll.setChunk(key, list);
+  for (let i = 0; i < 54; i++) {
+    const v = 95.25 - .5 * i - 1.5 * Math.floor(i / 18);
+    for (const u of lanes) {
+      const p = world(u, v);
+      down.ray.origin.set(p.x, 10, p.z);
+      const tread = down.intersectObject(scene, true)[0];
+      assert.ok(tread && Math.abs(support(p.x, p.z) - station.y - tread.point.y) < .012,
+        'step out of reach at ' + [i, u]);
+    }
+  }
+  for (const u of [-65.1, -60, -54.7, -49.4, -47.3, -45.2]) {
+    for (const v of [94, 89, 84, 77, 71, 66]) {
+      const p = world(u, v);
+      assert.ok(coll.push(p, .35, support(p.x, p.z) + .5), 'open rail at ' + [u, v]);
+    }
+  }
+  for (let u = -64.5; u < -45.7; u += .25) {
+    const p = world(u, 64), y = support(p.x, p.z);
+    assert.ok(Math.abs(y - station.y - 9.25) < .01 && !coll.push(p, .35, y + .5), 'upper landing ' + u);
+  }
+  // 1번 출구 지상 통행 때는 낮은 시야를 막지 않아야 한다. 위에서는
+  // 유리문 모서리와 기둥을 향하는 사선 카메라도 실제 메시와 대조한다.
+  for (const [u, v, angle] of [[-64.45, 64, 56], [-46.25, 65, -40], [-64.45, 74, 44], [-46.25, 74, -48], [-69, 65, 0]]) {
+    const a = ry + angle * Math.PI / 180, p = world(u, v);
+    const target = new Vector3(p.x, support(p.x, p.z) + 1.6, p.z);
+    const eye = target.clone().add(new Vector3(-Math.sin(a) * 6.73, 1.93, -Math.cos(a) * 6.73));
+    createWalkCamera(coll)(eye, target, 1 / 30);
+    const d = eye.distanceTo(target);
+    // 출구는 7m 유지. 계단참은 유리문까지 3m, 옆 기둥 샘플은 중심선상 여유가 1.1m다.
+    assert.ok(d > (u === -69 ? 6.9 : v === 74 ? 1 : 3), 'camera too close at ' + [u, v]);
+    const sight = new Raycaster(eye, target.clone().sub(eye).normalize(), .12, d);
+    sight.ray.origin.y -= station.y;
+    assert.equal(sight.intersectObject(scene, true).length, 0, 'occluded at ' + [u, v]);
+  }
+  // 이동은 실제 키 입력 경로를 양방향으로 밟는다. 이 구간은 위에서
+  // 차도와 청크 보도가 계단에 겹치지 않는 것을 별도로 검사했다.
+  const person = { position: new Vector3(), rotation: { set() {} },
+    userData: Object.fromEntries(['la', 'ra', 'll', 'rl'].map(k => [k, { rotation: {} }])) };
+  for (const u of lanes) {
+    const start = world(u, 98);
+    const pos = new Vector3(start.x, ground(start.x, start.z), start.z);
+    const st = { pos, vy: 0, yaw: 0, walkPhase: 0, camYaw: ry, onGround: true };
+    const keys = new Set(['KeyW']);
+    const { updateWalk } = createWalking([coll, st, {}, {}, keys, new Vector3()],
+      [ground, support, () => {}, () => person], {});
+    for (const dir of [1, -1]) {
+      if (dir < 0) {
+        const target = pos.clone();
+        target.y += 1.6;
+        const eye = target.clone().add(new Vector3(-s * 6.73, 1.93, -c * 6.73));
+        createWalkCamera(coll)(eye, target, 1 / 30);
+        const v = (eye.x - x) * s + (eye.z - z) * c;
+        assert.ok(v > 62.09 && eye.distanceTo(target) > 1.5, 'camera through upper doors ' + u);
+        keys.add('ShiftLeft');
+        st.camYaw += Math.PI;
+      }
+      const speed = dir > 0 ? 1.4 : 5, n = Math.ceil(34 * 30 / speed);
+      for (let i = 0; i < n; ++i) {
+        const before = pos.y, level = support(pos.x, pos.z);
+        updateWalk(34 / (speed * n));
+        const next = support(pos.x, pos.z);
+        // 5 m/s × 31.33% / 30 Hz. 하행은 중력에 의해 발이 바닥을 뒤따른다.
+        assert.ok(Math.abs(next - level) < .053 && Math.abs(pos.y - next) < .05, 'stair surface ' + [u, dir, i]);
+        assert.ok(st.onGround && Math.abs(pos.y - before) < .08, 'step jump ' + [u, dir, i]);
+      }
+      const end = world(u, dir > 0 ? 64 : 98);
+      assert.ok(Math.hypot(pos.x - end.x, pos.z - end.z, pos.y - support(end.x, end.z)) < .01,
+        'stair route ' + [u, dir]);
+    }
+  }
   assert.ok(roads && buildings && ramp > 30);
   console.log('[PASS] Yongsan Station', { exits: exits.length, roads, buildings, ramp });
 } finally { lm.dispose(); }
+assert.equal(coll.viewWalls, undefined, 'discard the station camera walls');

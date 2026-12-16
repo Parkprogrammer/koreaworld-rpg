@@ -2,7 +2,7 @@
 scripts/blender/gen_a56_yongsan_station.py -- Blender 4.3.2 Headless Hero Landmark Generator (MIT License)
 
 A56 Yongsan-gu Hangang-daero 23-gil 55 Yongsan Station & I'Park Mall (용산역 & 아이파크몰 민자역사)
-(37.530007, 126.964924, ry = +0.728 rad, demY = 15.98 m, h = 38.5 m)
+(37.530007, 126.964924, ry = +0.728 rad, demY = 15.21 m, h = 38.5 m)
 Zero-JS GLB Hero Asset (`public/models/heroes/yongsan-station.glb`) loaded via A25 GLTFLoader (`+0 B JS`),
 paired with `farShapes["yongsan-station"]` in `public/data/landmarks-meta.json` (`far: true`, `+0` DC).
 
@@ -212,7 +212,7 @@ class BucketBuilder:
 def build_yongsan_station(steel, glass, clad, glow_warm, glow_cyan, amber):
     granite = clad
     build_complex(granite, steel, glass, clad, glow_warm)
-    plaza_entrance(granite, steel, glass, clad, glow_warm, glow_cyan)
+    plaza_entrance(granite, steel, glass, clad, glow_warm, amber)
     airship(steel, glass, clad, glow_warm, glow_cyan, amber)
 
     # 2. Sweeping Vaulted Silver-Steel & Cyan-Glass Barrel-Arch Grand Concourse Roof
@@ -414,26 +414,33 @@ def quad(bucket, a, b, c, d, color, shade=1):
     bucket.tri(c, d, a, color, shade)
 
 
-def plaza_entrance(granite, steel, glass, clad, warm, led):
+def plaza_entrance(granite, steel, glass, clad, warm, amber):
     # OSM way 406447428 begins at the west edge of this approach. Leave
     # the existing ground passage x=-70 and the subway exit x=-67 clear.
-    # The stair is scenery alongside the passage, not a new path collider.
+    # The shipped DEM is 16 m along the bottom tread, .792 above the
+    # station origin. Match the baked walk surfaces (fit-yongsan-plaza.mjs).
+    # Yongsansta01.jpg (Wikimedia Commons) shows the broad approach and
+    # entrance. Tread depth, count, handrails and the upper landing are estimates.
     left, right = -65.1, -45.2
     x = (left+right)/2
-    granite.box(x, 8.15, 59.25, right-left, 1.10, 6.5, GRANITE_PLAZA, cap_bot=True)
-    h, z = 0, 95.5
-    step, rise = .5, 9.25/54
+    granite.box(x, 8.15, 60.75, right-left, 1.10, 9.5, GRANITE_PLAZA, cap_bot=True)
+    base = .792
+    h, z = base, 95.5
+    step, rise = .5, (9.25-base)/54
     for flight in range(3):
         # Three flights with two level landings. Small nosings catch grazing light.
         for j in range(18):
-            back = z-step-(3 if j == 17 and flight < 2 else 0)
+            back = z-step-(1.5 if j == 17 and flight < 2 else 0)
             bottom = h if j+flight else -2
             quad(granite, (left,bottom,z), (right,bottom,z), (right,h+rise,z), (left,h+rise,z),
                  0x777879)
             h += rise
             quad(granite, (left,h,z), (right,h,z), (right,h,back), (left,h,back), GRANITE_PLAZA)
-            quad(clad, (left,h+.01,z), (right,h+.01,z), (right,h+.01,z-.06), (left,h+.01,z-.06),
-                 0xe4b854 if j in (0,17) else GRANITE_LIGHT)
+            # Approximate the night contrast of the six yellow edge
+            # strips with the existing low-intensity amber material.
+            tip = j in (0, 17)
+            quad(amber if tip else clad, (left,h+.01,z), (right,h+.01,z), (right,h+.01,z-.06), (left,h+.01,z-.06),
+                 0xe4b854 if tip else GRANITE_LIGHT)
             z = back
 
     # Folded aluminium handrails and granite cheek walls, with an escalator
@@ -448,10 +455,12 @@ def plaza_entrance(granite, steel, glass, clad, warm, led):
         if za == 95.5:
             quad(mat, (u,a0,za), (v,a0,za), (v,a1,za), (u,a1,za), color)
 
-    for j in range(5):
-        ha, za = (j+1)//2 * 18*rise, 95.5-(j//2*12 + j%2*9)
-        hb, zb = (ha, za-3) if j%2 else (ha+18*rise, za-9)
+    for j in range(6):
+        ha, za = base+(j+1)//2 * 18*rise, 95.5-(j//2*10.5 + j%2*9)
+        hb, zb = (ha, 62.1 if j == 5 else za-1.5) if j%2 else (ha+18*rise, za-9)
         for k, u in enumerate((left, -60, -54.7, -49.4, -47.3, right)):
+            if j == 5 and k not in (0, 5):
+                continue
             if k in (0, 5):
                 ribbon(u-.14, u+.14, za, zb, ha, hb, None, .32, granite, GRANITE_PLAZA)
             if k >= 3:
@@ -467,24 +476,24 @@ def plaza_entrance(granite, steel, glass, clad, warm, led):
             ribbon(u-.08, u+.08, za, zb, ha, hb, 1.12, 1.22, steel, STEEL_SILVER)
 
     # The upper entrance and projecting, softly lit canopy.
-    glass.box(-56.5, 9.25, 51, 29, 12, 21.9, GLASS_DEEP, cap_bot=True)
+    glass.box(-56.5, 9.25, 51, 29, 12, 21.96, GLASS_DEEP, cap_bot=True)
     steel.box(-56, 21, 57, 31, 1, 34, STEEL_BRIGHT, cap_bot=True)
     for z in (62.25, 68, 73.6):
         clad.box(-56, 20.55, z, 30, .48, .44, CLAD_LOUVER, cap_bot=True)
         warm.box(-56, 20.50, z, 29, .05, .12, STEEL_BRIGHT, cap_bot=True)
     for i in range(16):
         u = -71+i*1.92
-        steel.box(u, 9.25, 62.08, .12, 11.4, .23, STEEL_DARK, cap_top=False)
+        steel.box(u, 9.25, 62.035, .12, 11.4, .08, STEEL_DARK, cap_top=False)
         if i in (0, 3, 4, 7, 8, 9, 12):
-            warm.box(u+.96, 10, 62, 1.73, 2.8, .06, DAY_WARM_GLOW)
+            warm.box(u+.96, 10, 62.01, 1.73, 2.8, .04, DAY_WARM_GLOW)
         if i in (1, 5, 6, 11, 13):
-            glass.box(u+.96, 13.6, 62, 1.75, 6.6, .06, 0x40606b)
+            glass.box(u+.96, 13.6, 62.01, 1.75, 6.6, .04, 0x40606b)
     for y in (12.9, 13.43, 15.9, 18.2):
         steel.box(-56.5, y, 62.16, 29, .14, .23, STEEL_SILVER)
     # Entrance door frames and warm overhead markers across the stair head.
     for i in range(10):
         u = -64.9+i*1.92
-        steel.box(u, 9.25, 62.27, .095, 3.67, .12, STEEL_SILVER)
+        steel.box(u, 9.25, 62.055, .095, 3.67, .07, STEEL_SILVER)
     for u in (-62.1, -56.4, -50.6):
         warm.box(u, 13.12, 62.32, 4.72, .19, .14, STEEL_BRIGHT)
     for u in (left-.35, right+.35):

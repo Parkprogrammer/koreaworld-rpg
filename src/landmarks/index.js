@@ -1286,7 +1286,7 @@ export function createLandmarkManager({
   const _sphere = new THREE.Sphere();
 
   const entries = [];
-  const footprints = [];
+  const footprints = [], viewWalls = [];
 
   for (const meta of SEOUL_TOP15_META) {
     const loadRegion = HERO_REGIONS[meta.id];
@@ -1337,8 +1337,16 @@ export function createLandmarkManager({
     // [BLDG-D 1213-m 1b] 7d8762e2d에서 이 받기가 빠져 배포본 하회 1,2,4,5 등은 coll 없이 기본 28 m 상자 충돌 + 지형 맞춤 안 됨이었음. 받기 전에는 충돌 없음(기본 상자 안 만듦)
     entry.footprints = meta.collF ? [] : buildLandmarkFootprints(entry, demY);
     footprints.push(...entry.footprints);
+    // 실제로 가리는 면만. 높은 출입문이 지상 통로를 막지 않게 한다.
+    if (meta.viewWalls) {
+      entry.viewWalls = meta.viewWalls.map(([left, right, front, back, low, high]) => ({
+        ...rotPolyFootprint(x, z, left, right, front, back, entry.ry || 0, demY + high), low: demY + low,
+      }));
+      viewWalls.push(...entry.viewWalls);
+    }
   }
 
+  if (coll && viewWalls.length) coll.viewWalls = viewWalls;
   if (coll && footprints.length) {
     coll.addExtra(footprints);
   }
@@ -1602,6 +1610,7 @@ export function createLandmarkManager({
           const liveY = heightAt(e.x, e.z);
           const deltaY = liveY - e.y;
           if (deltaY) for (const fp of e.footprints) fp.top += deltaY;
+          if (deltaY && e.viewWalls) for (const w of e.viewWalls) { w.top += deltaY; w.low += deltaY; }
           e.y = liveY;
           if (e.viewBox) { e.viewBox.min.y += deltaY; e.viewBox.max.y += deltaY; }
           e.nearGroup.position.y = liveY + (e.yOff || 0);
@@ -1675,6 +1684,7 @@ export function createLandmarkManager({
     glassTex.emissiveMap?.dispose?.();
     for (const m of allMats) m.dispose();
     if (coll?.extra) {
+      if (coll.viewWalls === viewWalls) delete coll.viewWalls;
       for (const fp of footprints) {
         const index = coll.extra.indexOf(fp);
         if (index !== -1) coll.extra.splice(index, 1);
@@ -1682,7 +1692,7 @@ export function createLandmarkManager({
     }
   }
 
-  // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 남북 기울기 [y0, dy/dz, 앵커 z], d면 지형 + d (광장 판석)
+  // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   const platE = entries.filter(e => e.plat);
   function platformAt(x, z, curY = Infinity, step = 2.8) {
     let best = -Infinity;
@@ -1696,7 +1706,7 @@ export function createLandmarkManager({
           if ((az > lz) !== (bz > lz) && lx < (bx - ax) * (lz - az) / (bz - az) + ax) inside = !inside;
         }
         if (!inside) continue;
-        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) : h);
+        const y = d != null ? heightAt(x, z) + d : e.y + (s ? s[0] + s[1] * (lz + s[2]) + (s[3] || 0) * lx : h);
         if (y <= curY + step && y > best) best = y;
       }
     }

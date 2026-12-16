@@ -15,6 +15,21 @@ const eye = (d = 7) => {
 assert.equal(eye(), 7);
 assert.equal(eye(12), 12, 'user zoom stays responsive on open ground');
 const wall = { pts: [501,-4,501.03,-4,501.03,4,501,4], x0:501, x1:501.03, z0:-4, z1:4, top:12 };
+// The elevated vestibule crosses the view near the player. An eye above
+// its bottom edge can still look underneath from ground level.
+{
+  const portal = new ChunkCollider();
+  portal.viewWalls = [{ ...wall, low: 4, z0:-.3, z1:.3,
+    pts:[501,-.3,501.03,-.3,501.03,.3,501,.3] }];
+  for (const [base, end] of [[1.6,5.6], [4.5,1.2]]) {
+    const e = v(505,end,0);
+    createWalkCamera(portal)(e,v(498,base,0),1/60);
+    assert.equal(e.x,505, 'line of sight below the station entrance');
+  }
+  const e = v(505,5.6,0);
+  createWalkCamera(portal)(e,v(498,4.5,0),1/60);
+  assert.ok(e.x > 500 && e.x < 501, 'eye pulled ahead of upper glass');
+}
 c.setChunk('1,0', [wall]);
 const tight = eye();
 assert.ok(tight > 2.5 && tight < 3, 'narrow wall in adjacent streamed chunk');

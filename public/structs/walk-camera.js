@@ -56,8 +56,8 @@ function nearbyWalls(coll) {
       const i = Math.floor(x / 500), j = Math.floor(z / 500);
       for (let k = 0; k < 9; k++) keys[k] = (i + k % 3 - 1) + ',' + (j + Math.floor(k / 3) - 1);
     }
-    for (let k = 0; k < 9; k++) {
-      const next = coll.byChunk.get(keys[k]);
+    for (let k = 0; k <= 9; k++) {
+      const next = k === 9 ? coll.viewWalls : coll.byChunk.get(keys[k]);
       if (lists[k] !== next) { lists[k] = next; refresh = true; }
     }
     if (refresh) {
@@ -77,8 +77,10 @@ function nearbyWalls(coll) {
 function wallLimit(p, dx, dy, dz, d, walls, reach) {
   const flat = dx*dx + dz*dz, length = sqrt(flat);
   if (flat < .001) return reach;
+  const low = p.y + min(0,dy) - .1, high = p.y + max(0,dy) + .1;
   for (const b of walls) {
-    if (b.top < p.y + min(0,dy) - .1) continue;
+    if (b.top < low || b.low > high) continue;
+    const base = (b.low ?? -Infinity) - .1, top = b.top + .1;
     const f = b.pts, step = b.in ? 8 : f.length;
     for (let off = 0; off < f.length; off += step) {
       let x = f[off+step-2] - p.x, z = f[off+step-1] - p.z;
@@ -87,12 +89,12 @@ function wallLimit(p, dx, dy, dz, d, walls, reach) {
         const ex = nx - x, ez = nz - z, det = dx*ez - dz*ex;
         if (abs(det) > 1e-8) {
           const t = (x*ez - z*ex) / det, u = (x*dz - z*dx) / det;
-          if (u >= 0 && u <= 1 && t > 0 && t <= 1 && p.y + dy*t < b.top + .1)
+          if (u >= 0 && u <= 1 && t > 0 && t <= 1 && p.y + dy*t < top && p.y + dy*t > base)
             reach = min(reach, t*d - .18);
         }
         // Start moving in as a corner approaches the sightline.
         const a = (dx*x + dz*z) / flat;
-        if (a > 0 && a < 1 && p.y + dy*a < b.top + .1) {
+        if (a > 0 && a < 1 && p.y + dy*a < top && p.y + dy*a > base) {
           const gap = abs(dx*z - dz*x) / length;
           const blend = max(gap / 1.35, 1 - a * length / .45);
           if (blend < 1) reach = min(reach, a*d - .18 + (d - a*d + .18)*blend);
