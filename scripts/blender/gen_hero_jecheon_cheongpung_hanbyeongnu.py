@@ -201,7 +201,8 @@ def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False):
                 box(group, "jade", (x, 0, 4.42), (0.20, 0.22, 1.04), buried_ends=True)
             continue
         dx, dy = (0, side*(reach-0.21)) if axis == 1 else (side*(reach-0.21), 0)
-        box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043))
+        box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043),
+            buried_top=tier == 1)
 
 
 def roof_face(group, surface, width, *, double_eave=False, hip=False):
@@ -250,7 +251,7 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
     def timber(u, inset, drop, length, rise, section, end_color):
         a = Vector(point(u, inset/depth, -drop))
         b = Vector(point(u, (inset+length)/depth))
-        b.z = a.z + rise if rise is not None else (5.02 if double_eave else 3.93)
+        b.z = a.z + rise if rise is not None else (5.09 if double_eave else 3.93)
         cross = Vector((0, 0, 1)).cross(b-a).normalized()
         verts = [v + cross*x + Vector((0, 0, z)) for v in (a, b) for x, z in section]
         faces = ring_faces(len(section), 2)
@@ -270,7 +271,8 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
         u += pitch/2
         if double_eave:
             timber(u, .015, .235, .68, .24, square, "trim")
-        timber(u, inset, drop, 1.10 if double_eave else .86, None, round_end, "ochre")
+        # Seat main heels inside the projected beam, clear of its underside.
+        timber(u, inset, drop, .64 if double_eave else .86, None, round_end, "ochre")
 
 
 def gable_finish(side, rim, gable):
@@ -422,6 +424,20 @@ def build_main():
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
     front_plaque()
     state = random.getstate()
+    # The upper green member spans the projecting seats in views 3309 and
+    # 3311. Join its returns at mitres without hidden end caps.
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    section = [(0.33, 4.95), (0.63, 4.95), (0.63, 5.17), (0.33, 5.17)]
+    frame = [(sx*(xs[-1]+d), sy*(ys[-1]+d), z)
+             for sx, sy in corners for d, z in section]
+    faces = []
+    for i in range(4):
+        current, following = 4*i, 4*((i+1) % 4)
+        for j in range(4):
+            k = (j+1) % 4
+            faces.append((current+j, current+k, following+k, following+j))
+    mesh("main-frame", "jade", frame, faces)
+    random.setstate(state)
     floor_frame(xs)
     # Survey p. 228, supports 18, 17 and 15 stop under the floor.
     for x in xs[1:-1]:
@@ -648,7 +664,59 @@ def export():
                                  export_animations=False, export_attributes=False)
         run([str(ROOT / "node_modules" / ".bin" / "gltfpack"), "-i", str(raw),
              "-o", str(OUTPUT / raw.name), "-noq", "-kn", "-km", "-ke"], check=True)
+    run(["node", "scripts/watermark-assets.mjs", "--file", str(OUTPUT / raw.name)],
+        cwd=ROOT, check=True)
+
+
+def review(before=False):
+    """Reimport and sample every main bay between the bracket stacks."""
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    bpy.ops.import_scene.gltf(filepath=str(OUTPUT / f"{ASSET}.glb"))
+    scene = bpy.context.scene
+    graph = bpy.context.evaluated_depsgraph_get()
+    for axis, outer, mids in ((1, 4.26, (-4.235, -1.31, 1.31, 4.235)),
+                              (0, 6.28, (-2.725, -0.76, 2.27))):
+        for side in (-1, 1):
+            for mid in mids:
+                for inset in (0.05, 0.15, 0.25):
+                    origin = Vector((mid, mid, 4.92))
+                    origin[axis] = side*(outer-inset)
+                    hit, point, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=0.035)
+                    on_beam = hit and abs(point.z-4.95) < .001
+                    assert on_beam != before, (origin, point)
+    print("42 outer beam probes passed", flush=True)
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = 8
+    scene.cycles.use_denoising = True
+    scene.world = bpy.data.worlds.new("Sky")
+    scene.world.color = (0.46, 0.55, 0.66)
+    bpy.ops.object.light_add(type="SUN", rotation=(0.95, -0.38, 0.12))
+    bpy.context.object.data.energy = 2.5
+    bpy.context.object.data.angle = 0.15
+    bpy.ops.object.light_add(type="AREA", location=(1, -9, 1.1))
+    fill = bpy.context.object
+    fill.rotation_euler = (Vector((2, -4, 4.9))-fill.location).to_track_quat("-Z", "Y").to_euler()
+    fill.data.energy = 1050
+    fill.data.size = 7
+    scene.view_settings.exposure = 0.65
+    scene.render.resolution_x, scene.render.resolution_y = 1040, 600
+    scene.render.image_settings.file_format = "JPEG"
+    bpy.ops.object.camera_add()
+    scene.camera = bpy.context.object
+    for suffix, eye, target, lens in (
+        ("before" if before else "after", (6.8, -9.7, 2.65), (3.42, -4, 4.85), 56),
+        ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
+        ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
+    ):
+        scene.camera.location = eye
+        scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
+        scene.camera.data.lens = lens
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-outer-beam-{suffix}.jpg")
+        bpy.ops.render.render(write_still=True)
+        if before:
+            break
 
 
 if __name__ == "__main__":
     export()
+    review()
