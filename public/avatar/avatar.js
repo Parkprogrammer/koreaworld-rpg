@@ -202,12 +202,26 @@ export function avatarNight(k) {
 }
 export const avatarNightMats = () => nightMats;
 const nightTick = () => avatarNight(todNightK(globalThis.__game?.env?.tod));
+// Source UVs follow the sweep of each lock. The same small, mipmapped
+// strip modulates every dye and its existing night fill.
+let hairGrain;
+function hairMap() {
+  if (hairGrain) return hairGrain;
+  const line = [218,188,122,205,241,218,166,238,252,218,104,174,222,146,201,240,
+    212,160,222,247,201,113,168,242,223,189,239,194,114,205,213,243,
+    226,232,175,98,209,242,206,174,232,211,126,219,226,177,198,247,
+    221,111,182,213,161,225,237,220,148,102,227,236,214,149,236,251];
+  hairGrain = new THREE.DataTexture(Uint8Array.from(line.flatMap(v => [v,v,v,255])), line.length, 1);
+  hairGrain.wrapS = THREE.RepeatWrapping; hairGrain.repeat.x = 8;
+  return Object.assign(hairGrain, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, needsUpdate: true });
+}
+
 const toonC = new Map();
 const toonOf = m => {
   if (!m || m.isMeshToonMaterial || !m.color) return m;
   let t = toonC.get(m.uuid);
   if (!t) {
-    t = new THREE.MeshToonMaterial({ name: m.name, color: m.color.clone(), map: m.map || null, gradientMap: /^skin/i.test(m.name || '') ? skinGrad() : gradMap(), side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest || 0 });
+    t = new THREE.MeshToonMaterial({ name: m.name, color: m.color.clone(), map: m.map || (m.userData?.hairFlow ? hairMap() : null), gradientMap: /^skin/i.test(m.name || '') ? skinGrad() : gradMap(), side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest || 0 });
     t.color.multiplyScalar(.9).addScalar(.025);
     nightOf(t);
     toonC.set(m.uuid, t);
@@ -538,7 +552,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         for (let t = 0; t < cnt; t += 3) { const a = src ? src[t] : t, b = src ? src[t + 1] : t + 1, c = src ? src[t + 2] : t + 2; if (kp[a] && kp[b] && kp[c]) ix.push(a, b, c); }
         if (!ix.length) continue;
         if (sid === 'm-wolf' || sid === 'f-suit-head') ix.reverse();
-        let points = P;
+        let points = P, bunUV;
         if (sid === 'f-adventurer-head') {
           // Fit the knot behind the nape, sharing the hair dye and draw call.
           const centre = mid.clone().addScaledVector(dst.f, -2.77 * dst.d).addScaledVector(dst.u, -.27 * dst.d);
@@ -546,9 +560,19 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           points = new Float32Array(P.length + bun.attributes.position.array.length);
           points.set(P); points.set(bun.attributes.position.array, P.length);
           for (const i of bun.index.array) ix.push(pos.count + i);
-          bun.dispose();
+          bunUV = bun.attributes.uv.array; bun.dispose();
         }
         const geo = makeGeo({ pos: points, norm: N, idx: new Uint32Array(ix) }); if (!nor) geo.computeVertexNormals();
+        const uv = g.attributes.uv;
+        if (uv) {
+          const flow = new Float32Array(points.length / 3 * 2);
+          for (let i = 0; i < uv.count; i++) { flow[2*i] = uv.getX(i); flow[2*i+1] = uv.getY(i); }
+          if (bunUV) {
+            for (let i = 0; i < bunUV.length; i += 2) bunUV[i] = .25 + bunUV[i] * .25;
+            flow.set(bunUV, uv.count * 2);
+          }
+          geo.setAttribute('uv', new THREE.BufferAttribute(flow, 2));
+        }
         smoothNormals(geo); tuckBangs({ geometry: geo }, dst, M4()); out.push({ geo, mat: toonOf(o.material) });
       }
     }
