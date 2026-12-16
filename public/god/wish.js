@@ -287,6 +287,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
           A.gx = Gl.x; A.gz = Gl.z; A.wr = 'go'; const toCar = A.ph === 'toCar';
           A.W.go(Gl.x, Gl.z, { r: toCar ? 5 : T.r }).then(res => {
             if (me.au !== A || res === 'stopped') return; A.wr = res;
+            if (res === 'blocked') return auStop('길을 건너기 어려워서 보도에서 멈췄어요.');
             if (toCar) { if (res === 'failed') void startCar(); return; }
             if (res === 'arrived' || Math.hypot(T.x - P.x, T.z - P.z) < 12) { A.arr = 1; return void arrive(); }
             const q = T.ag ? { x: T.x + 1.5, z: T.z + 1.5 } : (g.streamer.nearestRoad?.(T.x, T.z, 25) || T); A.gx = null; void g.teleport(q.x, q.z);

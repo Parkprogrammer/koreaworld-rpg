@@ -3,8 +3,7 @@
 //   이제는 주변을 1m 칸으로 나눠 실제로 걸을 수 있는 곳을 그리고(A* 탐색) 보도를 따라 건물을 돌아간다.
 //   칸 값: 건물 바닥(충돌 다각형, 벽에서 0.45m 안) 막힘, 물(cover 3) 막힘, 보도 1, 그 밖의 땅 1.25, 차도 4.5 (무단횡단은 드물다).
 //   건너는 곳: 게임에 그려진 횡단보도 판(도로면 det 2: 교차로 팔마다, 길 중간 실제 OSM 횡단보도) 1.05,
-//   OSM 횡단보도 자료(data/seoul-crossings.bin) 둘레 1.05, 신호 교차로(서울시 교차로 자료, data/intersections.json) 둘레 6~28m 차도 2.2
-//   (판이 안 그려진 교차로 대비. 교차로 한가운데는 비싸서 모서리로 건넌다).
+//   노면 좌표가 없는 서울 구형 지형에서만 OSM 횡단보도 판을 복원하고 신호 교차로 둘레를 우대한다.
 //   골목: 보도 없는 좁은 길(양쪽 가장자리까지 3.2m 안, 8m 안에 보도 없음)은 사람이 걷는 길이라 1.35.
 //   경사: 한 칸에 0.7m 넘게 오르내리면 막힘(옹벽, 절벽), 그보다 완만하면 비탈만큼 비용을 더한다.
 //   계산은 프레임마다 몇 ms씩 나눠 한다(끊김 없게). 길이 막히면 가장 가까이 갈 수 있는 곳까지 간다.
@@ -39,10 +38,14 @@ async function buildGrid(G, x0, z0, x1, z1, C, budget, lazy = false, bg = false)
   const tB = NOW();
   // 2) 도로면: 보도(detail 1) 2, 차도 1. 머리 위 고가 상판(땅보다 2.5m 넘게 높음)은 빼고 그 아래 땅으로 본다
   const RP = col?._p;
+  let painted = false;
   if (RP) for (const [nk, pk] of RP) {
     const tx = Math.round(nk / 65536), tz = nk - tx * 65536;
     if ((tx + 1) * CS < x0 || tx * CS > x1 || (tz + 1) * CS < z0 || tz * CS > z1) continue;
     const Pp = pk.pos, Nn = pk.norm, I = pk.idx, D = pk.detail;
+    // The worker already combines mid-block crossings with the survey.
+    // Never lay the raw map over pads that were clipped or moved.
+    if (D && pk.uv) painted = true;
     for (let t = 0; t < I.length; t += 3) {
       if (!(t % 3000)) await pause();
       const a = I[t] * 3, b = I[t + 1] * 3, c = I[t + 2] * 3, det = D ? D[I[t]] : 0;
@@ -81,7 +84,7 @@ async function buildGrid(G, x0, z0, x1, z1, C, budget, lazy = false, bg = false)
   }
   const tH = NOW();
   const g = { x0, z0, C, nx, nz, blk, kind, hgt, dyn: [], G, tB: tB - tA, tR: tR - tB, tH: tH - tR };
-  const tc = NOW(); await costLayer(g).catch(() => {}); g.tCost = NOW() - tc;
+  const tc = NOW(); await costLayer(g, painted).catch(() => {}); g.tCost = NOW() - tc;
   return g;
 }
 
@@ -172,11 +175,12 @@ function chamfer2(g, kind) {
   }
   return [A, B];
 }
-async function costLayer(g) {
+async function costLayer(g, painted) {
   const { nx, nz, C, kind } = g, N = nx * nz, cost = new Uint8Array(N), KQ = KC.map(v => Math.round(v * 20));
   const [dNon, dSw] = chamfer2(g, kind), q1 = 3.2 * 5 / C, q2 = 8 * 5 / C;
   for (let i = 0; i < N; i++) cost[i] = kind[i] === 1 ? (dNon[i] <= q1 && dSw[i] > q2 ? 27 : KQ[1]) : KQ[kind[i]];
   g.cost = cost;
+  if (painted) return;
   const x1 = g.x0 + (nx - 1) * C, z1 = g.z0 + (nz - 1) * C;
   // 서울 밖 지방 도시(부산, 대구, 대전, 광주, 제주 등)에서는 서울 전용 횡단보도,교차로 파일을 읽지 않는다 (그려진 det 2 횡단보도 판은 전국 공통으로 작동)
   if (x1 < -SEOUL_NAV_R || g.x0 > SEOUL_NAV_R || z1 < -SEOUL_NAV_R || g.z0 > SEOUL_NAV_R) return;
@@ -464,7 +468,7 @@ function carComing(G, x, z, ux, uz, W) {
 
 /**
  * 걷기 도우미: 경로를 따라 가상 W 키와 카메라 방향으로 걷는다. 막히면(사람, 차, 소품) 그 자리를 막힘으로 표시하고 다시 찾는다.
- * go(x, z, { r }) -> Promise<'arrived'|'stopped'|'failed'>, step(dt)는 프레임마다 부른다.
+ * go(x, z, { r }) -> Promise<'arrived'|'stopped'|'failed'|'blocked'>, step(dt)는 프레임마다 부른다.
  */
 export function walker(G, wo = {}) {
   const st = G.st, keys = G.keys;
@@ -551,12 +555,25 @@ export function walker(G, wo = {}) {
           const tr = G.traffic, busy = car(ahead) || col?.inTrafficLane?.(p.x+fx*1.4,p.z+fz*1.4,p.y);
           const go = !busy || typeof tr?.pedGo !== 'function' ||
             tr.pedGo(mx,mz,dx/L,dz/L,0,1) && tr.pedGo(mx,mz,dx/L,dz/L,.5,1);
-          if (!go && (j.canCross || (j.wt = (j.wt || 0) + dt) < 75)) { press(false); j.wait = 1; j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; return; }
-          // 초록불이거나 신호 없는 길(골목 포함)이어도 다가오는 차가 3초 안에 건널 자리를 지나면 보내고 건넌다 (한 번에 15초까지)
-          let Wd = 1.4; for (; Wd < 40; Wd += 1) { const c = cellOf(g, p.x + dx / L * Wd, p.z + dz / L * Wd); if (c < 0 || !onR(g.kind[c])) break; }
-          if (carComing(G, p.x, p.z, dx / L, dz / L, Wd) && (j.canCross || (j.wc = (j.wc || 0) + dt) < 15)) { press(false); j.wait = 2; j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; return; }
-        } else if (onR(g.kind[here] ?? 0)) j.wt = j.wc = 0;
-        j.wait = 0;
+          let wait = 1;
+          if (go) {
+            let Wd = 1.4;
+            for (; Wd < 40; Wd += 1) {
+              const c = cellOf(g, p.x + dx / L * Wd, p.z + dz / L * Wd);
+              if (c < 0 || !onR(g.kind[c])) break;
+            }
+            wait = carComing(G, p.x, p.z, dx / L, dz / L, Wd) ? 2 : 0;
+          }
+          if (wait) {
+            if (!j.wait) { press(false); j.st = 0; j.lp = [p.x, p.z]; j.wi = -1; }
+            j.wait = wait;
+            // A red light or a steady stream of cars can outlast a
+            // whole route. Give up here, without triggering a teleport.
+            if ((j.wt = (j.wt || 0) + dt) >= 120) end('blocked');
+            return;
+          }
+        }
+        j.wait = j.wt = 0;
       }
       if (!j.canRun) run(false);
       press(abs(dy) < 1.3); // 뒤로 돌 때는 멈춰서 돈다

@@ -10,7 +10,11 @@ d.setInt32(10, 1250, true); d.setInt32(14, 500, true);
 // The pack stores the roadway axis, +X for this east-west street.
 d.setInt16(18, 10000, true); d.setUint8(22, 40);
 globalThis.document = { baseURI: 'https://example.invalid/' };
-globalThis.fetch = async () => ({ ok: true, arrayBuffer: () => bytes, json: () => ({ rows: [[0,0,114,50]] }) });
+let requests = 0;
+globalThis.fetch = async () => {
+  requests++;
+  return { ok: true, arrayBuffer: () => bytes, json: () => ({ rows: [[0,0,114,50]] }) };
+};
 globalThis.requestAnimationFrame = f => setTimeout(f, 0);
 
 const pos = [], detail = [], idx = [];
@@ -32,11 +36,16 @@ const norm = pos.map((v, i) => +(i % 3 === 1));
 const collider = { _p: new Map([[0, { pos, norm, idx, detail, uv }]]), byChunk: new Map(), extra: [] };
 const st = { mode: 'walk', pos: { x: 125, z: 30 }, camYaw: -Math.PI };
 const g = { streamer: { collider }, st, keys: new Set(), heightAt: () => 0, coverAt: () => 0 };
-const pad = (await plan(g,42,43,42,57,{cache:false})).grid;
+const pad = (await plan(g,42,43,125,57,{cache:false})).grid;
 for (const z of [47,50,53]) {
   assert.equal(pad.kind[cellOf(pad,32,z)],3);
   assert.equal(pad.kind[cellOf(pad,39,z)],1,'an approach arrow is not a crossing');
 }
+assert.equal(pad.kind[cellOf(pad,125,50)],1,'do not restore an old map crossing removed by the survey');
+assert.equal(requests,0,'live road data already includes crossings');
+// A legacy surface has no pad geometry. Preserve the mid-block map fallback
+// and the old intersection challenge on the same street.
+collider._p.set(0, {pos,norm,idx:idx.slice(0,18),detail});
 let safe = 0;
 for (const x of [100,105,110,115,120,125]) {
   const route = await plan(g, x, 43, x, 57, { cache: false });
@@ -121,3 +130,28 @@ g.traffic.pedGo=()=>true;
 w.step(1/30);
 assert.ok(!w.on && !g.keys.size,'stay on the kerb if the invitation will expire during the crossing');
 assert.equal(await late,'failed');
+
+// A long red, or a stream of approaching cars, cannot be outwaited
+// by walking into it. Resume when the way clears, or return at the kerb.
+for (const red of [true,false]) {
+  st.pos.z=30;
+  const trip=w.go(125,80);
+  while (w.job.busy) await new Promise(r=>setTimeout(r,1));
+  st.pos.z=45.4;
+  g.traffic.pedGo=()=>!red;
+  g.traffic.agents=red?[]:[{active:1,motion:[0,6,0,0,119,0,50,0,0,Math.PI/2]}];
+  for (let tick=0;tick<(red?76:16)*30;tick++) {
+    w.step(1/30);
+    assert.ok(!g.keys.size && (red?w.waiting:w.yielding),'stay at the kerb');
+  }
+  if(red){
+    for(let tick=0;tick<50*30 && w.on;tick++)w.step(1/30);
+    assert.ok(!w.on && !g.keys.size);
+    assert.equal(await trip,'blocked');
+  } else {
+    g.traffic.agents=[];
+    w.step(1/30);
+    assert.ok(g.keys.has('KeyW'));
+    w.stop();assert.equal(await trip,'stopped');
+  }
+}

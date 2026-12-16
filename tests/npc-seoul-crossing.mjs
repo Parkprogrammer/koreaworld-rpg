@@ -4,6 +4,7 @@
 // node tests/npc-seoul-crossing.mjs --kerb
 // node tests/npc-seoul-crossing.mjs --alley
 // node tests/npc-seoul-crossing.mjs --hongdae
+// node tests/npc-seoul-crossing.mjs --grid 37.5572 126.9245
 // node tests/npc-seoul-crossing.mjs --alley-cross
 // node tests/npc-seoul-crossing.mjs --survey 37.4813 126.9527
 // Append --points to list the centre of each pavement or crossing gap.
@@ -41,7 +42,8 @@ import { decodeTerrainTile } from '../src/chunk-decode.js';
 const PUB = path.resolve('public');
 const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
-const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey ? 1 : 0;
+const gridOnly = process.argv[2] === '--grid';
+const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey || gridOnly ? 1 : 0;
 const kerb = process.argv[2] === '--kerb';
 const alley = process.argv[2] === '--alley', alleyCross = process.argv[2] === '--alley-cross';
 const hongdae = process.argv[2] === '--hongdae';
@@ -82,7 +84,7 @@ const coll=new ChunkCollider(),ways=new Map(),built=[],dems=new Map();
 const raw=(x,z)=>read('chunks/'+manifest.chunks[x+','+z]?.file);
 for(let tx=TX-radius;tx<=TX+radius;tx++)for(let tz=TZ-radius;tz<=TZ+radius;tz++){
   const hd=await hdChunk({tx,tz}),nbBufs=[],k=tx+','+tz;
-  if(!survey) assert.ok(hd?.crossings?.length, 'Seoul HD crossing tile');
+  if(!survey && !gridOnly) assert.ok(hd?.crossings?.length, 'Seoul HD crossing tile');
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(i||j) {
     const b=raw(tx+i,tz+j);
     if(b)nbBufs.push(b);
@@ -107,6 +109,18 @@ const streamer = {
   *roadWaysAround(x, z, r) { for (let tz = Math.floor((z - r) / CHUNK_SIZE); tz <= Math.floor((z + r) / CHUNK_SIZE); tz++) for (let tx = Math.floor((x - r) / CHUNK_SIZE); tx <= Math.floor((x + r) / CHUNK_SIZE); tx++) yield* ways.get(tx + ',' + tz) || []; },
   roadSegsAround: () => [], hasTerrainAt: () => true,
 };
+if (gridOnly || !process.argv[2]) {
+  const {checkCrossingGrid}=await import('./helpers/crossing-grid.mjs');
+  const g={streamer:{...streamer,collider:coll},heightAt:hAt,coverAt:cAt,manifest};
+  const base=globalThis.document;
+  try {
+    globalThis.document={baseURI:pathToFileURL(PUB+'/').href};
+    await checkCrossingGrid(g,built,Math.round(X),Math.round(Z),gridOnly?170:50);
+  } finally {
+    globalThis.document=base;
+  }
+  if (gridOnly) process.exit(0);
+}
 
 globalThis.__game = { hour: 10, weekday: 3, env: { tod: 'day' } };
 const st = { pos: new THREE.Vector3(X,hAt(X,Z),Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };

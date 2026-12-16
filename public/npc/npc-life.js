@@ -397,7 +397,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     W.go(x, z, { r, goalR }).then(res => {
       if (task !== me) return;
       if (res === 'arrived' || res === 'failed' && hypot(x - st.pos.x, z - st.pos.z) <= r) return then();
-      if (res === 'failed') abandon(me);
+      if (res === 'failed' || res === 'blocked') abandon(me);
       else { task = null; WL.cur = null; }
     });
   }
@@ -436,7 +436,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       if (task !== me) return;
       if (me.left <= 0) return done(me);
       me.ph = 'pause'; me.t = 1+random()*3; me.next = next;
-      if (result === 'failed') me.ya = undefined;
+      if (result === 'failed' || result === 'blocked') me.ya = undefined;
     };
     next();
   }
