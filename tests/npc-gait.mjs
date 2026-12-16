@@ -6,6 +6,8 @@ import { idleCue, stepGait, stepPosture, writeFade, blendPoses } from '../public
 import { getArchetypeCadence } from '../public/npc/core.js';
 import { PB, bindAnkles, stepCitizenMotion, restoreGrip } from '../public/avatar/avatar-motion.js';
 import { create } from '../public/npc/npc-geo.js';
+import { create as places } from '../public/npc/npc-places.js';
+import { rainWalk } from '../public/npc/walking.js';
 
 const tpl = JSON.parse(fs.readFileSync('public/data/npc/templates.json'));
 const previous = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
@@ -57,6 +59,11 @@ assert.ok(shader.indexOf('if(aFade.z>0.') > shader.indexOf('bM(_b0,_y0'));
 assert.ok(shader.indexOf('if(aFade.z>0.') < shader.indexOf('float _hq='));
 assert.ok(shader.includes('float _pq=') && shader.includes('if(uv.y>5.)'));
 
+const scene = new THREE.Scene();
+const props = await places({ getJ: async p => JSON.parse(fs.readFileSync('public/'+p)), scene, THREE,
+  toX:x=>x, toZ:z=>z, wx:()=> 'rain', ok:()=>true, ar:{} });
+props.props([],true);
+const umbrella = scene.children[0], matrix = new THREE.Matrix4();
 for (const body of ['m', 'f']) {
   const buf = fs.readFileSync('public/avatar-assets/anims-' + body + '.glb');
   const gltf = await new GLTFLoader().parseAsync(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), '');
@@ -144,6 +151,63 @@ for (const body of ['m', 'f']) {
     stepCitizenMotion(THREE,ins,1/48,1.4,undefined,{gaitMode:1,yaw:1.7});
     assert.equal(ins.rainArm.active,null);
   }
+  // Neither endpoint alone detects the old shaft through the face, the
+  // half-strength grasp or the jump back across the head after stopping.
+  const priorScale = w.scale.clone();
+  for (const side of [-1,1]) {
+    const width = body==='m' ? 1.2 : .82;
+    w.scale.set(width,1,width);
+    const pair = rainWalk(()=>true), dt = 1/60;
+    const a = {...pos, yaw:1.7, hM:body==='m' ? 1.74 : 1.61, _walk:{}, npc:{uuid:'rain0', age:26}, p:.15};
+    const peer = new THREE.Vector3(side*.9,0,0).applyQuaternion(rot).add(pos);
+    const move = new THREE.Vector3(0,0,1.4*dt).applyQuaternion(rot);
+    const hands = [pb[12],pb[13]], prev = hands.map(()=>new THREE.Vector3());
+    const fingers = ['Middle3L','Middle3R'].map(n=>m.getObjectByName(n));
+    const top = new THREE.Vector3(), last = new THREE.Vector3();
+    let shared = false, returned = false;
+    for (let i=0; i<96; i++) {
+      a._walk.x=a.x; a._walk.z=a.z;
+      const walking = (a.gaitMode = i<43 ? 1 : 0);
+      if (walking) {
+        a.x+=move.x; a.z+=move.z; a.p=(a.p+dt)%1;
+        w.position.add(move); peer.add(move);
+      }
+      if (i) pair.step(a,peer,walking*move.x,walking*move.z,i*dt,dt);
+      pair.place(peer);
+      props.props([a],true,i*dt);
+      stepCitizenMotion(THREE,ins,dt,walking*1.4,undefined,a);
+      assert.equal(umbrella.count,1);
+      umbrella.getMatrixAt(0,matrix);
+      top.setFromMatrixPosition(matrix);
+      if (i) assert.ok(top.distanceTo(last)<.10, 'no sudden jump on offering or taking back');
+      last.copy(top);
+      assert.ok(Math.hypot(top.x-a.x,top.z-a.z)>.25, 'carry the shaft clear of the face');
+      assert.ok(fingers.some(b=>{
+        b.getWorldPosition(foot);
+        const down = top.y-foot.y;
+        return down>.68 && down<.85 && Math.hypot(top.x-foot.x,top.z-foot.z)<.035;
+      }), 'one hand stays on the actual handle throughout the pass');
+      for (let j=0; j<2; j++) {
+        hands[j].getWorldPosition(foot);
+        if (ins.rainArm.other) assert.ok(Math.hypot(foot.x-a.x,foot.z-a.z)>.14, 'raise hand outside the torso');
+        if (i) assert.ok(prev[j].distanceTo(foot)<.18, 'no instant arm switch');
+        prev[j].copy(foot);
+      }
+      const {active,other} = ins.rainArm;
+      if (other) {
+        restoreGrip(ins);
+        for (const [b,q] of [...active,...other]) assert.ok(b.quaternion.equals(q), 'release both hands');
+      }
+      if (pair.cover===1) shared = true;
+      if (shared && !pair.cover && a.soloCanopy && !a.passGrip) returned = true;
+    }
+    assert.ok(shared && returned);
+    props.props([a],false);
+    assert.ok(!a.passGrip && !a.soloCanopy);
+    restoreGrip(ins);
+    w.position.copy(pos);
+  }
+  w.scale.copy(priorScale);
   // Compare a quiet acknowledgement to the exact same frame of the walk.
   // Checking nodAt alone misses both an invisible gesture and a sudden bow.
   const pitch = b => -Math.asin(b.getWorldDirection(foot).y);

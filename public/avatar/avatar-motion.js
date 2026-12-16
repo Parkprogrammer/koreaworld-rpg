@@ -256,8 +256,17 @@ export function createMotion(THREE, opt = {}) {
     return true;
   }
 
-  // Reach for the shared umbrella with the nearer arm.
   function holdUmbrella(ins, canopy) {
+    const from = canopy.exchange;
+    if (!from) return gripShaft(ins,canopy,0,canopy.weight);
+    // The free hand comes up from below. Keep one full grasp while
+    // the other releases, also when playing the handover backwards.
+    const t = canopy.t, give = sm((1-t)/.55), take = sm(t/.45);
+    if (give) gripShaft(ins,canopy,from,give, .044*sm((t-.16)/.2));
+    if (take) gripShaft(ins,canopy,-from,take,-.064*sm((.79-t)/.25));
+  }
+
+  function gripShaft(ins, canopy, sideHint, weight, rise = 0) {
     const [left,right,el,er] = ins.pb, wl = ins.pb[12], wr = ins.pb[13];
     if (!left || !right || !el || !er || !wl || !wr) return;
     const arm = ins.rainArm ||= armPose();
@@ -265,14 +274,14 @@ export function createMotion(THREE, opt = {}) {
     // Solve in an unstretched rig. Body width scales X and Z together, but
     // world-space rotations through a nonuniform parent skew the wrist.
     const root = ins.w, width = root.scale.x, ratio = root.scale.y / width;
-    const goal = _tg.set(canopy.x, canopy.y - .77, canopy.z);
+    const goal = _tg.set(canopy.x, canopy.y - .77 + rise, canopy.z);
     if (ratio !== 1) {
       root.getWorldPosition(_p1);
       goal.x = _p1.x + (goal.x - _p1.x) * ratio;
       goal.z = _p1.z + (goal.z - _p1.z) * ratio;
       root.scale.x = root.scale.z = root.scale.y;
     }
-    const useLeft = left.getWorldPosition(_p1).distanceToSquared(goal) < right.getWorldPosition(_p2).distanceToSquared(goal);
+    const useLeft = sideHint ? sideHint > 0 : left.getWorldPosition(_p1).distanceToSquared(goal) < right.getWorldPosition(_p2).distanceToSquared(goal);
     const upper = useLeft ? left : right, elbow = useLeft ? el : er, wrist = useLeft ? wl : wr;
     // Wrist bind axes in both avatar rigs: +Y toward the knuckles, -Z
     // toward the palm. Hold the shaft inside the fingers, thumb side up.
@@ -295,16 +304,30 @@ export function createMotion(THREE, opt = {}) {
     upper.getWorldPosition(start);
     const span = Mn(1, Mx(0, (Ma(_p1.subVectors(goal,start).dot(_Rt)) - .30) * 5));
     if (canopy.solo) dir.copy(_Fw).multiplyScalar(.96).addScaledVector(_Rt,s*.28);
-    else dir.copy(_Rt).multiplyScalar(s*(.78 + span*.21)).addScaledVector(_Fw,.626 - span*.55).normalize();
+    else {
+      // Angle the palms toward each other at the exchange and turn the
+      // wrist outward only at full lateral extension. Keep elbows apart.
+      const k = canopy.mix;
+      if (k) goal.y -= k*Mx(0,Mn(.022,goal.y-start.y-.14));
+      const share = k == null ? 1 : Mx(k*span,sm((.16-_p1.dot(_Fw))/.21)*sm((Ma(canopy.side)-.4)/.105));
+      const cross = canopy.exchange ? 2.4*k*(1-k) : 0;
+      dir.copy(_Rt).multiplyScalar(s*(.28-cross + share*(.50 + span*.21))).addScaledVector(_Fw,.96-share*(.334+span*.55)).normalize();
+    }
     bend.copy(_Up).multiplyScalar(s);
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
     wrist.getWorldScale(_p1);
     goal.sub(_p2.set(0,.123*_p1.y,-.029*_p1.z).applyQuaternion(hand));
-    if (!reach(upper,elbow,wrist,arm,goal,canopy.weight)) { root.scale.x = root.scale.z = width; return; }
+    // Bring a free hand up in front of its own hip before crossing.
+    if (weight < 1 && canopy.exchange) {
+      const x = _p1.subVectors(goal,start).dot(_Rt);
+      goal.addScaledVector(_Rt,(s*.10-x)*(1-weight)).addScaledVector(_Fw,.35*(1-weight));
+    }
+    if (!reach(upper,elbow,wrist,arm,goal,weight,canopy.mix ? s*canopy.mix*.35 : 0)) { root.scale.x = root.scale.z = width; return; }
+    arm.other = arm.active;
     arm.active = fingers;
     for (const [b,saved,point] of fingers) {
       saved.copy(b.quaternion);
-      aimHand(b,b.children[0],wrist.localToWorld(_tg.copy(point)),canopy.weight);
+      aimHand(b,b.children[0],wrist.localToWorld(_tg.copy(point)),weight);
     }
     root.scale.x = root.scale.z = width;
   }
@@ -601,7 +624,7 @@ export function createMotion(THREE, opt = {}) {
       _ax.crossVectors(_d, _tg); if (_ax.lengthSq() < 1e-4) _ax.crossVectors(_d, _Up);
       if (_ax.lengthSq() > 1e-6) rotW(l, _ax.normalize(), Mn(e, _d.angleTo(_tg)));
     });
-    const canopy = citizen?.sharedCanopy || citizen?.soloCanopy;
+    const canopy = citizen?.passGrip || citizen?.sharedCanopy || citizen?.soloCanopy;
     if (canopy && !seated) holdUmbrella(ins,canopy);
     if (!canopy && mo.fid?.k === 'phone' && wL && mo.idleW > .01) {
       const t = mo.fid.t, lift = sm(t * 4) * sm((FIDS.phone[0] - t) * 4) * mo.idleW;
@@ -894,7 +917,8 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
 export function restoreGrip(ins) {
   if (ins.rainArm?.active) {
     for (const [joint,saved] of ins.rainArm.active) joint.quaternion.copy(saved);
-    ins.rainArm.active = null;
+    if (ins.rainArm.other) for (const [joint,saved] of ins.rainArm.other) joint.quaternion.copy(saved);
+    ins.rainArm.other = ins.rainArm.active = null;
   }
   if (ins.phone?.visible && ins.grip) for (const [joint, saved] of ins.grip) joint.quaternion.copy(saved);
 }

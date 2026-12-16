@@ -3,6 +3,41 @@ import { hypot } from '../lib/hyp.js';
 import { breakNow, holyDay, kstDate, lunarEve, lunarPhase, schoolCeremony, suneungNow } from '../lib/kr-holidays.js';
 import { TEMPLES } from '../journey/bell-core.js';
 export { holyDay };
+
+// rainWalk.place interpolates from 12 cm beside the head to the midpoint.
+// Recover the destination without changing the social state. Carry the
+// handle in front of the chest first, then out to the companion's side.
+function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
+  const back = g.time == null ? 0 : max(0, g.t - (now-g.time)/.38);
+  if (shared && shared.weight >= back) {
+    const x = shared.x-a.x, z = shared.z-a.z, w = shared.weight;
+    const gx = .12 + (cy*x-sy*z-.12)/w, gz = (sy*x+cy*z)/w;
+    // Shorter holders tuck the grip in. Move it outside the elbow when
+    // reaching back, keeping both heads within the baked 83 cm inradius.
+    const reach = min(.64,.48+.55*(h-1.53));
+    const behind = max(0,min(1,(-gz-.14)*7));
+    g.tx = Math.sign(gx) * max(.42*behind,min(reach,Math.abs(gx)));
+    const clear = .34-.67*max(0,Math.abs(g.tx)-.27), dx = 2*gx-g.tx;
+    g.tz = min(2*gz + Math.sqrt(max(0,.83*.83-dx*dx)),max(clear,min(.21,gz)));
+    g.ty = h+.3 + (shared.y-a.y-h-.3)/w;
+  }
+  // A pause can end sharing in one step. Return from the current pose,
+  // including if the pair breaks up halfway through the handover.
+  g.time = now;
+  const t = g.t = max(shared ? shared.weight : 0,back);
+  const k = g.mix = t*t*(3-2*t);
+  g.exchange = g.tx*side < 0 ? Math.sign(side) : 0;
+  const b = g.exchange ? max(0,(t-.3)/.7) : t;
+  const x = g.side = side + (g.tx-side)*k;
+  const z = forward + (g.tz-forward)*b*b*(3-2*b);
+  g.x = a.x + cy*x + sy*z;
+  g.z = a.z - sy*x + cy*z;
+  g.y += (a.y+g.ty-g.y)*k;
+  const span = 1+.55*k, m = matrix.elements;
+  m[0]*=span; m[2]*=span; m[8]*=span; m[10]*=span;
+  if (!t) a.passGrip = null;
+}
+
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
 //   ar : 새로 나오는 군중의 모습 (학교 앞 아이, 학생 / 역 앞 직장인 / 공원 어르신), 확률은 places.json k
@@ -353,7 +388,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       return nw.concat(out);
     },
     // 소품: 비 올 때 우산(모든 시민), 반려견 산책 중인 사람 옆의 강아지. InstancedMesh 2개 (draw call 2)
-    props(all, rain) {
+    props(all, rain, bT = performance.now() / 1e3) {
       if (!pr) pr = mkProps();
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
@@ -388,11 +423,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         }
       }
       const w = wx(), sn = w === 'snow', ps = parasolOn(K.psol, w), PS = K.psol, ub = umbShare(); let nu = 0, nd = 0, nk = 0, nm = 0, ns = 0, nr = 0, nb = 0;
-      const bK = breathK(globalThis.__game?.weather?.liveData?.tempC), bT = performance.now() / 1e3; pr.br.material.uniforms.uK.value = bK;
+      const bK = breathK(globalThis.__game?.weather?.liveData?.tempC); pr.br.material.uniforms.uK.value = bK;
       let lastHolder;
       const gear = rain || ps || sn || bK > 0 || K.mask > 0;
       for (const a of all || []) {
         a.soloCanopy = null;
+        if (a.passGrip && (!rain || a.y == null || a.kdT > 0 || a.ab || a.sit)) a.passGrip = null;
         if (a.y == null || a.kdT > 0 || a.ab) continue;
         // In mild weather most pedestrians have no props or breath to draw.
         if (!gear && a.activity !== 'dog_walk' && !a._cid?.startsWith('dl:') &&
@@ -411,33 +447,29 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           if (ph < 1) { const hh = a.hM || 1.6, f = hh * .07 + ph * .3; m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(a.x + sy * f, a.y + hh * (a.sit ? .66 : .86) + ph * .08, a.z + cy * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.sit && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
-        const shared = rain && a.sharedCanopy;
-        if ((rain && (q >>> 5) % 100 < ub || sun || shared || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
-          if (shared) {
-            const span = 1 + .55 * shared.weight;
-            m4.makeScale(span,1,span).setPosition(shared.x,shared.y,shared.z);
-          } else {
-            const grip = grips[nu] ||= {weight:1, solo:true};
-            const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
-            const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
-            grip.x = a.x + cy * side + sy * forward;
-            grip.z = a.z - sy * side + cy * forward;
-            // Follow the hips through the same sit/stand fade as the body.
-            // A fixed fraction of standing height puts a short user's grip
-            // below the lap and the canopy through the head on entry.
-            const h = a.hM || 1.6, fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
-            const sit = a.sit ? 1 - fade : a.fadeMode === -2 ? fade : 0;
-            grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .39 + beat[1];
-            m4.makeRotationY(a.yaw).setPosition(grip.x,grip.y,grip.z);
-            a.soloCanopy = grip;
-            lastHolder = a;
-          }
+        const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
+        if ((rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
+          const grip = shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
+          const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
+          const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
+          grip.x = a.x + cy * side + sy * forward;
+          grip.z = a.z - sy * side + cy * forward;
+          // Follow the hips through the same sit/stand fade as the body.
+          // A fixed fraction of standing height puts a short user's grip
+          // below the lap and the canopy through the head on entry.
+          const h = a.hM || 1.6, fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
+          const sit = a.sit ? 1 - fade : a.fadeMode === -2 ? fade : 0;
+          grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .39 + beat[1];
+          m4.makeRotationY(a.yaw);
+          if (a.passGrip) passUmbrella(a,grip,shared,side,forward,cy,sy,h,bT,m4);
+          m4.setPosition(grip.x,grip.y,grip.z);
+          if (!shared) { a.soloCanopy = grip; lastHolder = a; }
           // Keep the shared umbrella visible even when the instance pool is full.
-          if (nu === 96 && lastHolder) lastHolder.soloCanopy = null;
+          if (nu === 96 && lastHolder) lastHolder.passGrip = lastHolder.soloCanopy = null;
           const slot = nu < 96 ? nu++ : 95;
           pr.u.setMatrixAt(slot, m4);
           pr.u.setColorAt(slot, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));
-        }
+        } else if (a.passGrip) a.passGrip = null;
         if (nk < 8 && a._cid?.startsWith('sa:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw).setPosition(a.x + sy * .65, a.y, a.z + cy * .65); pr.kt.setMatrixAt(nk, m4); pr.kt.setColorAt(nk++, col.setHex(0xc8102e)); }
         if (a.activity === 'dog_walk' && nd < 24) {
           const bob = Math.abs(Math.sin((a.p || 0) * PI * 4)) * .03;
