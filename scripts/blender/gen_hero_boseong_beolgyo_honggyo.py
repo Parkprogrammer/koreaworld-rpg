@@ -85,15 +85,28 @@ def bay(center, radius, rise, left, right):
                         prism(block,y,y+.04,tint,.16)
 
 
+# Photo 02 shows independent cross joints on either side of the narrow strip.
+# Estimated offsets drift along the run. All three courses end at the abutments.
+PAVING = ((-1.94, -.19, -.16), (-.18, .18, 0), (.19, 1.94, .12))
+
+
+def joint(i, offset):
+    shift = offset * (1 + .35 * math.sin(.73*i)) if 0 < i < 48 else 0
+    return -13.8 + .575*i + shift
+
+
 def roadway():
     def slab(a,b,low,high):
         return strip(a,b,lambda x: deck(x)+low,lambda x: deck(x)+high)
 
+    # The concealed bed follows the curb segments, independent of slab seams.
+    for i in range(16):
+        a = -13.8 + 1.725*i
+        prism(slab(a, a+1.725, -.26, -.035), -2.17, 2.17, STONE)
     for i in range(48):
-        a = -13.8 + .575*i
-        prism(slab(max(a,-13.799),min(a+.575,13.799),-.26,-.035),-2.17,2.17,STONE)
-        for y0,y1 in [(-1.94,-.19),(-.18,.18),(.19,1.94)]:
-            prism(slab(a+.006,a+.569,-.11,0),y0,y1,STONE,.11)
+        for y0, y1, offset in PAVING:
+            a, b = joint(i, offset), joint(i+1, offset)
+            prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
         for i in range(16):
             a = -13.8 + 1.725*i
@@ -137,7 +150,7 @@ def export():
                              use_selection=True)
 
 
-def review():
+def review(baseline=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(GLB))
     scene = bpy.context.scene
@@ -160,6 +173,18 @@ def review():
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    if not baseline:
+        for i in range(1, 48):
+            for _, _, offset in PAVING:
+                x = joint(i, offset)
+                for y0, y1, lane in PAVING:
+                    hit = ray((x, (y0+y1)/2, 5), (0, 0, -1))
+                    depth = deck(x) - hit.z
+                    if lane == offset:
+                        assert .032 < depth < .041, (i, lane, depth)
+                    else:
+                        assert abs(depth) < .003, (i, lane, depth)
+        print("Verified 141 staggered joints and adjacent slab surfaces")
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -177,11 +202,17 @@ def review():
     camera = bpy.context.object
     camera.data.type = "ORTHO"
     scene.camera = camera
-    for name, location, target, scale in (
+    views = (
         ("elevation", (0, -40, 4), (0, 0, 2.2), 30),
         ("approach", (-23, -25, 11), (0, 0, 2.2), 28),
         ("crown", (2, -6, .1), (0, 0, 3.33), 2.75),
-    ):
+        ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
+    )
+    for name, location, target, scale in views:
+        if baseline:
+            if name != "paving":
+                continue
+            name = "paving-before"
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
         camera.data.ortho_scale = scale
@@ -192,6 +223,9 @@ def review():
 if __name__ == "__main__":
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.unit_settings.system = "METRIC"
-    export()
-    if "--review" in sys.argv:
-        review()
+    if "--baseline" in sys.argv or "--review-only" in sys.argv:
+        review(baseline="--baseline" in sys.argv)
+    else:
+        export()
+        if "--review" in sys.argv:
+            review()
