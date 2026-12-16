@@ -110,6 +110,10 @@ try {
     assert.ok(road?.ow, 'Missing one-way fork at ' + [ax, az]);
     return { road, passed: new Set(), encounters: 0 };
   });
+  // Track all arms, including a nearly straight handoff from the southeast.
+  // The bumper check alone missed stopped vehicles snapping to a new lane.
+  const previous = new Map(), hub = approaches[0].road.v;
+  let samples = 0, traversals = 0, jump = 0, slide = 0;
   for (let k = 0; k < 3000; k++) {
     traffic.update(1 / 30, st.pos, null, npc);
     for (const c of crowd) if (c.st && c.wt > 0) {
@@ -123,6 +127,16 @@ try {
 
     const cars = traffic.agents.filter(a => a.active && a.edge && Math.hypot(a.motion[4] - 5068, a.motion[6] - 590) < 30);
     for (const a of cars) {
+      const prev = previous.get(a), m = a.motion;
+      if (prev?.frame === k-1 && prev.spawn === a.spawnN && prev.edge.v === hub &&
+          (a.edge === prev.edge || a.edge.u === hub)) {
+        const ds = Math.hypot(m[4]-prev.x, m[6]-prev.z);
+        jump = Math.max(jump, ds - Math.max(m[1],prev.speed)/30);
+        if (m[1] < .1 && prev.speed < .1) slide = Math.max(slide, ds);
+        samples++;
+        if (a.edge !== prev.edge) traversals++;
+      }
+      previous.set(a, { frame:k, spawn:a.spawnN, edge:a.edge, x:m[4], z:m[6], speed:m[1] });
       const entry = approaches.find(p => p.road === a.edge);
       if (!entry) continue;
       for (const b of cars) {
@@ -136,6 +150,8 @@ try {
       }
     }
   }
+  console.log('Wangsimni approach and seam', {samples, traversals, jump, slide});
+  assert.ok(samples > 6000 && traversals >= 20 && jump < .5 && slide < .1);
   for (const {road, passed, encounters} of approaches) {
     console.log('Wangsimni 3000 frames, approach', road.id, 'encounters', encounters, 'passing cars', passed.size);
     assert.ok(encounters > 0 && passed.size > 0, 'No opposing vehicles traversed the fork');
@@ -150,6 +166,7 @@ try {
     const left = traffic.graph.nodes[incoming.v][3].map(i => traffic.graph.edges[i])
       .find(e => e.pts.at(-2) === 5046 && e.pts.at(-1) === 557);
     assert.ok(left && exit);
+    assert.equal(turnOf(incoming,exit), 1, 'Do not use the reverse fork for a through movement');
     const bus = traffic.agents.find(a => a.kind === 'greenBus');
     const truck = traffic.agents.find(a => a.kind === 'firetruck');
     const place = (a, e, nx, lane, turn, lo, motion) => {

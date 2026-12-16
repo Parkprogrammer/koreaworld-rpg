@@ -246,12 +246,17 @@ export function viaductEdges(s, id = -1) {
   return out;
 }
 
+// A narrowing fork has moving lane centres even along a straight arm.
+const forkLane = e => e.taperEnd || e.forkEnd || e.forkStart;
 // 횡가속도 2 m/s²를 가정한 추정 속도, 최대 30 km/h.
 const ringSpeed = e => Mmin(8.33, Msqrt(2 * e.ring));
 export function turnOf(e, n) {
   if (e.slipRight != null && n?.id === e.slipRight) return 2;
   if (e.ring && n) return n.ring ? 0 : 2;
   if (n && n === e.krMain) return 0;
+  // An acute fork can run almost back along the approach without
+  // sharing its start node. Never interpret its small sine as straight.
+  if (e.ow && n && !e.ys && !n.ys && (n.ow || n.sep) && e.dx1 * n.dx0 + e.dz1 * n.dz0 < -.9) return 1;
   const r = n ? n.dx0 * -e.dz1 + n.dz0 * e.dx1 : 0;
   return r > 0.4 ? 2 : r < -0.4 || (e.u >= 0 && n?.v === e.u) ? 1 : 0;
 }
@@ -500,6 +505,13 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
     // 맞은편 진입로가 출구 오른쪽에 붙으면 연석 탐색에 그 차도까지 잡힌다.
     // 분리도로의 바깥 차로는 지도에 있는 반폭을 넘지 않게 한다.
     if (c.sep && d < -0.75 && sn > 0.18) c.forkOuter = true;
+    // Where a divided exit opens on the right, end the approach at
+    // the angle bisector. The exit keeps its mapped width. If both
+    // sides narrow, laneRight keeps the outside open for long turns.
+    if (!e.ys && !c.ys && (c.ow || c.sep) && d < -.866 && sn > .18) {
+      const slope = sn / (1 - d);
+      e.taperEnd = Mmin(e.taperEnd ?? 1, slope);
+    }
   }
   const inCampus = (x, z) => (zones || []).some(({ poly: P }) => {
     if (!P || P.length < 6 || !pointInPoly(x, z, P)) return false;
@@ -636,7 +648,7 @@ function sampleEdgeAt(e, motion, out) {
   out[0] = ax + (bx - ax) * t; out[1] = az + (bz - az) * t; out[2] = (bx - ax) / seg; out[3] = (bz - az) / seg;
   // A lane far from a divided road's centre would otherwise jump at
   // every polyline vertex. Interpolate its normals between midpoints.
-  if ((e.fitted || e.afterFit) && C.length > 2) {
+  if ((e.fitted || e.afterFit || forkLane(e)) && C.length > 2) {
     const j = idx + (t < .5 ? -1 : 1);
     if (j >= 0 && j + 1 < C.length) {
       const i = 2 * j, f = Mabs(t - .5), r = f / (C[j + 1] - C[j] || 1);
@@ -1662,7 +1674,8 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   // s(간선 위 거리)를 주면 그 지점의 실제 차도 폭, 없으면 간선 대표값. 양방향 도로는 지도 선과 그려진 차도 중심이
   // 어긋난 곳이 있어 실제 양쪽 보도 사이 가운데를 중앙선으로 본다.
   // 짝 없는 일방로는 청크 도로선(차도 중심)과 3m 안에서 맞춘 선이라 오른쪽도 w/2+1m를 넘지 않는다(합류부 옆 램프까지 재는 것 방지).
-  const laneRight = (e, s) => Mmin(e.slipLimit ?? 1e9, e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
+  const laneRight = (e, s) => Mmin(s >= 0 && e.taperEnd && !e.forkEnd ? Mmax(0, e.L - s) * e.taperEnd : 1e9,
+    e.slipLimit ?? 1e9, e.forkOuter ? e.w * 0.5 : e.ow ? e.w * 0.5 + 1 : 1e9, s >= 0 && e.crA ? curbAt(e.crA, e, s) : e.cr || e.w * 0.5);
   const laneLeft = (e, s) => (s >= 0 && e.clA ? curbAt(e.clA, e, s) : e.cl || e.w * 0.5);
   const laneSpan = (e, s, L = laneLeft(e, s)) => {
     if (e.ys) return -e.w * 0.5;
@@ -2416,7 +2429,11 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
           // 긴 차는 중심이 연결로를 벗어나기 전부터 앞부분이 반대 차로를 덮는다.
           // 이미 회전 중이고 분기점에 더 가까운 차의 확정된 출구도 확인한다.
           const exit = ag.edge.forkExit;
-          const crossing = dot < -0.3 && exit != null && o.ref.lo > 0 && (
+          // Yield to a turn already committed to the inside of a fork.
+          const crossing = ag.edge.forkEnd && ag.edge.sr && o.ref.cv && o.ref.edge !== ag.edge &&
+            o.ref.nf === o.ref.edge && o.ref.edge?.v === ag.edge.v && o.ref.nx?.forkStart && o.ref.bt < ag.bt &&
+            ag.edge.dx1 * o.ref.nx.dx0 + ag.edge.dz1 * o.ref.nx.dz0 < -.75 ||
+            dot < -0.3 && exit != null && o.ref.lo > 0 && (
             exit === o.ref.edge?.id && om[0] < ag.edge.sr ||
             o.ref.cv && o.ref.nf === o.ref.edge && o.ref.nx?.id === exit &&
             o.ref.edge !== ag.edge && o.ref.edge.v === ag.edge.v && o.ref.edge.L - om[0] < ag.edge.L - m[0]);
@@ -2751,7 +2768,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
             (!e.afterFit && !jamK || !ag.cv && Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
             laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
           ag.lane += want > ag.lane ? 1 : -1;
-          if (jamK) ag.shiftE = e;
+          if (jamK || forkLane(e)) ag.shiftE = e;
           ag.sigT = 0;
         }
       }
@@ -2904,7 +2921,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 승객에게 접근하는 택시는 목표 차로가 멀어도 아래의 횡속도 제한으로만 옮긴다.
     if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) ag.lo = lt;
     // 호출 종료 후 3초 동안에도 횡속도 제한을 유지한다.
-    else if (!e.fitted && !e.afterFit && !ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
+    else if (!e.fitted && !e.afterFit && !forkLane(e) && !ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
     if (dt) { const r = dt * (ag.swT > 0 ? 1.2 : Mmin(1.8, 0.3 + m[1] * 0.35)); ag.lo += Mmax(-r, Mmin(r, lt - ag.lo)); }
     { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
     let tx = _sampleOut[2], tz = _sampleOut[3];
@@ -2920,7 +2937,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const tight = dot <= -.5 && dot > -.8 && e.ow && n.sep && ag.turn === 2 && !e.ring && !n.ring && e.L >= 40 && n.L >= 40;
       // 거의 직진이어도 분리도로에서 양방향 도로로 나가면 차로 중심이 옆으로 이동한다.
       // Surveyed lane centres may move sideways even when both axes line up.
-      const join = dot >= .97 && (e.fitted || n.fitted || e.jc && e.w !== n.w || e.ju && n.jc && dot < .9999 || e.forkEnd && !n.ow && !n.sep && ag.lane > 0 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
+      const join = dot >= .97 && (e.forkEnd || e.taperEnd || n.forkStart || e.fitted || n.fitted || e.jc && e.w !== n.w || e.ju && n.jc && dot < .9999 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
       // A long bus needs room for the tail to clear the through lane
       // before it finishes a shallow turn onto a one-way branch.
       // Also allow that clearance entering a surveyed U-turn from a
@@ -2940,7 +2957,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         }
       }
       if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane, merging || e.fitted || e.afterFit ? lo : undefined);
+        laneP(ag, e, e.L - R, ag.lane, merging || e.fitted || e.afterFit || e.taperEnd || e.forkEnd ? lo : undefined);
         // A bend within R metres puts the endpoint on a different
         // tangent from the graph node. Use the sampled lane tangent.
         const ax = _lp[6], az = _lp[7], tx = e.fitted ? _lp[2] : e.dx1, tz = e.fitted ? _lp[3] : e.dz1;

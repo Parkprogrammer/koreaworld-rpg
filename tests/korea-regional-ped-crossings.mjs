@@ -169,22 +169,29 @@ assert.ok(waited.length >= 1 && redStand > 0, `people wait for the walk light ($
 assert.equal(redMove, 0, 'people stand at the kerb on red');
 console.log('[PASS] 2. wait on red, cross on green');
 
-// Seomyeon, 35.1589163 129.0621510. This real skew link sits just
-// inside the .65 signal-axis boundary. Start at a normal lateral offset,
-// 14 cm before its endpoint. Only the two pedestrians and clock are staged.
-if (PLACE === 'Seomyeon') {
-  const from=chs.find(c=>Math.hypot(c.p[0]-183900.1682,c.p[1]-267121.066)<.01);
-  const link=from?.n0.find(q=>q[2] && q[1] && Math.hypot(q[0].p.at(-2)-183905.022,q[0].p.at(-1)-267125.321)<.01);
+// The first Seomyeon crossing projects just above .65, on axis 1 for
+// estimated lights. The second is just above the 45 degree boundary on
+// axis 0. Only the two walkers and clock are staged on the real chains.
+if (PLACE === 'Seomyeon') for (const edge of [false,true]) {
+  const [ax,az,bx,bz,x,z,tx,tz] = edge
+    ? [183238.75017,267287.60232,183232.69609,267281.90735,183238.51462,267287.86454,183232.69797,267282.14534]
+    : [183900.1682,267121.066,183905.022,267125.321,183900.02732,267121.37032,183904.71627,267125.32354];
+  const nearEnd=(c,e,x,z)=>{ const [u,v]=endXZ(c,e); return Math.hypot(u-x,v-z)<.01; };
+  const from=chs.find(c=>nearEnd(c,edge,ax,az));
+  const link=(edge ? from?.n1 : from?.n0)?.find(q=>q[2] && q[1] && nearEnd(q[0],1,bx,bz));
   assert.ok(link,'Seomyeon skew crossing');
-  const x=183900.02732, z=267121.37032, tx=183904.71627, tz=267125.32354;
   const len=Math.hypot(tx-x,tz-z), dx=(tx-x)/len, dz=(tz-z)/len;
   const mx=(tx+x)/2, mz=(tz+z)/2, light=T.pedLight(mx,mz), initial=T.getSignalState().simTime;
   assert.ok(light && pave(x,z) && pave(x+.78*dx,z+.78*dz));
-  const green=84+.2-light[4], arch=npc.crowd[0].arch;
+  const along=Math.abs(dx*light[2]+dz*light[3]);
+  assert.ok(light.est && !(light[6]&SIGNAL_FLAG.DIAGONAL) && (edge ? along>Math.SQRT1_2 && along<.709 : along>.65 && along<.652));
+  // A standard light starts axis 0 at 0 s and axis 1 at 21 s.
+  const phase0=84.2-light[4], green=edge ? phase0 : phase0+21, red=edge ? phase0+21 : phase0;
+  const arch=npc.crowd[0].arch, speed=edge ? 1.65 : 1.4;
   const gate=(withNeighbour)=>{
     const a={npc:{uuid:'skew',age:32,displayName:'하',districtShort:npc.activeGu},arch,isCrowd:true,
-      x,y:coll.roadAt(x,z),z,pts:from.p,ch:from,vi:0,d:-1,ln:.306,activity:'walk',
-      spd:1.4,spd0:1.4,hs:1,hs0:4,hM:1.7,yaw:0,p:0,c:0x879cac,sw:.23};
+      x,y:coll.roadAt(x,z),z,pts:from.p,ch:from,vi:edge ? from.p.length/2-1 : 0,d:edge ? 1 : -1,ln:edge ? -.238 : .306,activity:'walk',
+      spd:speed,spd0:speed,hs:1,hs0:4,hM:1.7,yaw:0,p:0,c:0x879cac,sw:.23};
     npc.active.length=npc.crowd.length=0;
     npc.crowd.push(a);
     if (withNeighbour) npc.crowd.push({...a,npc:{...a.npc,uuid:'waiting'},ch:null,pts:[x,z,tx,tz],
@@ -192,6 +199,9 @@ if (PLACE === 'Seomyeon') {
     T.setSimTime(green);
     step();
     assert.ok(a.xg && a.ch===link[0] && T.pedGo(mx,mz,dx,dz,0,1));
+    assert.ok(T.pedGo(mx,mz,dx,dz,.5,1));
+    if (edge) assert.ok(!T.pedGo(mx-dz*.015,mz+dx*.015,tx-x+dz*.03,tz-z-dx*.03,0,1),
+      'a 3 cm sidestep here would select the red axis');
     return a;
   };
   for (const waiting of [false,true]) {
@@ -230,7 +240,8 @@ if (PLACE === 'Seomyeon') {
     held.wt=.04;
     step();
     assert.ok(held.xg && held.x===x && held.z===z,'keep looking until the first actual step');
-    T.setSimTime(green+21);
+    T.setSimTime(red);
+    assert.equal(T.pedGo(mx,mz,dx,dz,0,1),false,'other axis is red');
     for (let i=0;i<20;i++) {
       step();
       assert.ok(held.xg && held.x===x && held.z===z,'remain at the kerb on red');
@@ -240,7 +251,7 @@ if (PLACE === 'Seomyeon') {
     assert.ok(!held.xg && held._crossWalk,'resume when clear');
   }
   T.setSimTime(initial);
-  console.log('[PASS] 2b. The same walk signal before and after passing a waiting neighbour');
+  if (edge) console.log('[PASS] 2b. Both estimated crossing axes, before and after passing a waiting neighbour');
 }
 
 
