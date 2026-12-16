@@ -34,14 +34,14 @@ export function canTalk(a, p, partner, coll) {
 // npc.js의 대화 타이머와 시선 대상을 함께 설정한다. 다른 만남이 시작됐다면 건드리지 않는다.
 export function beginTalk(a, p, seconds, line, onFinish, followup) {
   if (!canTalk(a, p)) return null;
-  const npc = a.npc, focus = { yaw: 0, nod: 0 };
+  const npc = a.npc, focus = { yaw: 0, nod: 0, arc: 0 };
   a.w = p; a.talkT = seconds + .25; a.say = line;
   let closed = false, spoken = line, last = line;
   const present = actors => !closed && a.npc === npc && actors.includes(a) && canTalk(a, p, p);
   const release = () => {
     if (closed) return;
     closed = true;
-    focus.yaw = focus.nod = 0;
+    focus.yaw = focus.nod = focus.arc = 0;
     if (a.w !== p || a.npc !== npc) return;
     a.w = null; a.talkT = 0;
     a.chatNod = false;
@@ -60,8 +60,9 @@ export function beginTalk(a, p, seconds, line, onFinish, followup) {
         const limit = 3.2 * min(dt, .08) * min(1, elapsed * 4);
         const turn = max(-limit, min(limit, gap * min(1, dt * 6)));
         st.yaw += turn;
-        focus.yaw = max(-.54, min(.54, (gap - turn) * .5));
-      } else focus.yaw = 0;
+        focus.arc = gap - turn;
+        focus.yaw = max(-.54, min(.54, focus.arc * .5));
+      } else focus.yaw = focus.arc = 0;
       // The player hears the opening. The peer takes the second beat.
       const beat = (elapsed - 4.5) / .64;
       focus.nod = beat > 0 && beat < 1 && a.say === spoken ? sin(PI * beat) ** 2 : 0;

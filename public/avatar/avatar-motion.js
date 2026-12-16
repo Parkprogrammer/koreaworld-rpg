@@ -290,6 +290,91 @@ export function createMotion(THREE, opt = {}) {
     root.scale.x = root.scale.z = width;
   }
 
+  // Auto-conversation only. Index the steps by actual yaw so slower turns
+  // and low frame rates don't slide both feet between independent timers.
+  function stepPivot(cue, yaw, delta, dt, blocked) {
+    if (blocked) { mo.pivot = null; return; }
+    let p = mo.pivot;
+    if (!p && cue && Ma(cue.arc) > .17) {
+      if (delta * cue.arc < 0 || Ma(delta) > .26) delta = 0;
+      const arc = cue.arc + delta, count = Ma(arc) < 1.7 ? 2 : 4;
+      p = mo.pivot = { cue, first: arc > 0 ? 0 : 1, start: yaw - delta,
+        count, step: arc / count, angle: [0,0], lift: [0,0], fade: 1 };
+    }
+    if (!p) return;
+    if (p.cue !== cue || p.cut || p.fade < 1 || Ma(yaw + cue.arc - p.start - p.count*p.step) > .03) {
+      // A cancelled conversation at rest sets the lifted foot down first.
+      // On a new stride let the mixed clip take over immediately instead.
+      if (!mo.moving && p.fade === 1) {
+        if (!p.cut) {
+          p.a = p.angle[0] - delta;
+          p.b = p.angle[1] - delta;
+          p.initial = p.lift[p.swing];
+        }
+        p.cut = (p.cut || 0) + dt / .18;
+        if (p.cut >= 2) { mo.pivot = null; return; }
+        const j = Mf(p.cut), u = p.cut - j, i = p.swing ^ j, start = i ? p.b : p.a;
+        p.angle[i] = start * (1 - sm(u));
+        p.angle[1-i] = j ? 0 : i ? p.a : p.b;
+        p.lift[1-i] = 0;
+        p.lift[i] = (j ? 0 : p.initial * (1 - sm(u))) + .032 * sm(Ma(start) * 2.3) * Ms(PI*u) ** 2;
+        p.sway = (i ? .47 : -.47) * p.lift[i];
+        p.drop = .012 * (1 - sm(p.cut - 1)) + .20 * p.lift[i];
+        return;
+      }
+      const fade = Mx(0,p.fade - dt / .18), k = sm(fade) / sm(p.fade);
+      if (!fade) { mo.pivot = null; return; }
+      p.fade = fade; p.sway *= k; p.drop *= k;
+      for (let i = 0; i < 2; i++) { p.lift[i] = Mx(0, p.lift[i] - dt * 1.4); p.angle[i] = (p.angle[i] - delta * .65) * k; }
+      return;
+    }
+    const q = Mx(0, (yaw - p.start) / p.step), n = p.count;
+    if (q >= n - .001 || Ma(cue.arc) < .001) { mo.pivot = null; return; }
+    // Subtract the body's yaw from each shoe. In one pair of steps each
+    // shoe swings through twice the step angle, then holds a fixed bearing.
+    const j = Mf(q), u = q - j, i = (j + p.first) & 1;
+    const size = Mn(1, Ma(p.step) * 1.6), up = Ms(PI * u) ** 2 * size;
+    p.swing = i;
+    p.angle[i] = (2 * sm(u) - u - (j & 1)) * p.step;
+    p.angle[1-i] = ((j & 1) - u) * p.step;
+    p.lift[i] = .047 * up; p.lift[1-i] = 0;
+    p.sway = (i ? .022 : -.022) * up;
+    p.drop = .012 * size * sm(Mn(q,n-q) * 2) + .01 * up;
+  }
+  // Two-bone IK, preserving the idle knee pole and the mirrored ankle socket.
+  function pivotLeg(ins, p, hip, knee, i, ratio) {
+    const a = _p1.setFromMatrixPosition(hip.matrixWorld), b = _p2.setFromMatrixPosition(knee.matrixWorld);
+    const c = _tg.setFromMatrixPosition(_r[i]).applyMatrix4(knee.matrixWorld);
+    const root = ins.w.matrixWorld.elements, x = c.x - root[12], z = c.z - root[14];
+    const tuck = 1 - 5 * p.lift[i], cs = Mc(p.angle[i]) * tuck, sn = Ms(p.angle[i]) * tuck;
+    // Approximate shoe support in rig metres from the 21 GLB soles.
+    // +Y points to the toe. Include pitch and roll during an idle crossfade.
+    const f = ins.pb[10+i].matrixWorld.elements;
+    const sole = root[13] + .0229 * ins.w.scale.y + .052 * Ma(f[1]) + Mx(-.212 * f[5], .036 * f[5]);
+    if (!p.drop && !p.angle[i] && !p.lift[i] && c.y >= sole) return;
+    const goal = p.goal ||= V3();
+    goal.set(root[12] + x*cs + z*sn, Mx(c.y, sole) + p.drop + p.lift[i], root[14] + z*cs - x*sn)
+      .addScaledVector(_Fw, p.sway * ratio).addScaledVector(_Rt, -p.sway * ratio);
+    const pole = p.pole ||= V3();
+    const hi = b.distanceTo(a), lo = c.distanceTo(b);
+    _d.subVectors(c,a).normalize();
+    pole.subVectors(b,a); pole.addScaledVector(_d,-_d.dot(pole));
+    const len = _d.subVectors(goal,a).length();
+    if (len < .001) return;
+    _d.multiplyScalar(1 / len);
+    const along = Mx(-hi, Mn(hi, (hi*hi - lo*lo + len*len) / (2*len)));
+    pole.addScaledVector(_d,-pole.dot(_d)).normalize()
+      .multiplyScalar(Math.sqrt(Mx(0,hi*hi - along*along))).addScaledVector(_d,along);
+    b.sub(a);
+    _ax.crossVectors(b,pole);
+    if (_ax.lengthSq() > 1e-12) rotW(hip,_ax.normalize(),b.angleTo(pole));
+    hip.updateMatrixWorld(true);
+    b.setFromMatrixPosition(knee.matrixWorld);
+    c.setFromMatrixPosition(_r[i]).applyMatrix4(knee.matrixWorld).sub(b);
+    goal.sub(b); _ax.crossVectors(c,goal);
+    if (_ax.lengthSq() > 1e-12) rotW(knee,_ax.normalize(),c.angleTo(goal));
+  }
+
   // Solve the vertical chain in the sagittal plane. Keep the lateral spread
   // of the idle clip. On a high stool the thighs still need seat support,
   // so allow the feet to hang when the floor is out of comfortable reach.
@@ -360,7 +445,16 @@ export function createMotion(THREE, opt = {}) {
       const edge = Mn(.085, Mx(0, 1 - stature)) * (1 - sm((height - .5) * 6));
       shift = .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW) + edge * mo.sitW;
     }
+    const p = !citizen && !seated && (mo.pivot || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
+      && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
+      && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 }));
     const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
+    if (p) {
+      ins.w.position.x = p.sway;
+      ins.w.position.z -= p.sway;
+      P.dy -= p.drop;
+      P.to[2] -= p.sway * 1.6;
+    } else if (!citizen) ins.w.position.x = 0;
     if (citizen) {
       // 거리 인물의 루트는 길 위의 월드 좌표다. 군중 셰이더와 같은 자세와 시선을 뼈에만 더한다.
       // Driver overlays use the same joint axes and foot correction as seated citizens.
@@ -391,19 +485,20 @@ export function createMotion(THREE, opt = {}) {
       ins.wasSeated = !!seated;
     }
     if (ins.phone) ins.phone.visible = false;
-    if (!on && !ins.ankles && !citizen) return;
+    if (!on && !ins.ankles && !citizen && !p) return;
     // 발 뼈는 Root에 붙은 IK식이라 무릎을 굽혀도 안 따라온다: 덧입히기 전 정강이 기준 상대 행렬을 재 두었다가 다시 붙인다
     const feet = ins.feet ||= [[lL, ftL, ins.ankles?.[0]], [lR, ftR, ins.ankles?.[1]]].filter(([l, f]) => l && f);
     // 팔꿈치와 손목은 폭 보정 전의 동일 배율에서 푼다. 비균일 배율로
     // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
-    if (seated || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
+    if (p || seated || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
       if (socket) _r[i].setPosition(socket);
       if (seated) seatLeg(i ? uR : uL, l, i, sitDy);
+      else if (p && socket && (i ? uR : uL)) pivotLeg(ins, p, i ? uR : uL, l, i, scale.y / sx);
     });
     if (to) { rotW(to, _Rt, P.to[0]); rotW(to, _Up, P.to[1]); rotW(to, _Fw, P.to[2]); to.updateMatrixWorld(true); }
     if (hd) { rotW(hd, _Rt, P.hd[0]); rotW(hd, _Up, P.hd[1]); rotW(hd, _Fw, P.hd[2]); }
@@ -525,6 +620,9 @@ export function createMotion(THREE, opt = {}) {
         const yaw = Math.atan2(toe.dot(_Rt), toe.dot(_Fw));
         _p1.setFromMatrixPosition(_m);
         f.matrix.premultiply(_m.makeRotationY(((i ? -.12 : .15) - yaw) * mo.sitW)).setPosition(_p1);
+      } else if (p) {
+        _p1.setFromMatrixPosition(_m);
+        f.matrix.premultiply(_m.makeRotationY(p.angle[i])).setPosition(_p1);
       } else f.matrix.copy(_m);
       f.matrixAutoUpdate = false;
       f.matrixWorldNeedsUpdate = true;
@@ -600,8 +698,9 @@ export function createMotion(THREE, opt = {}) {
     mo.moveW = ease(mo.moveW, grounded && mo.moving ? 1 : 0, dt * 5); mo.runW = ease(mo.runW, grounded && mo.running ? 1 : 0, dt * 4);
     mo.turn = ease(mo.turn, grounded ? cl1(dy * .25) * (.35 + .65 * mo.moveW) : 0, dt * 6);
     // Let the phone lower first. Ease out of a nod if movement cuts in.
-    if (state.lifeChat || mo.listenYaw || mo.listenNod) {
+    if (state.lifeChat || mo.listenYaw || mo.listenNod || mo.pivot) {
       const cue = grounded && !mo.moving && !sitting && !mo.hitT && !mo.landT && state.lifeChat;
+      if (mo.pivot || cue?.arc) stepPivot(cue, yw, dy * dt, dt, !grounded || sitting || mo.sitW > 0 || mo.landT || mo.hitT);
       mo.listenYaw = ease(mo.listenYaw || 0, cue?.yaw || 0, Mn(dt, .06) * 9);
       mo.listenNod = cue ? cue.nod || 0 : ease(mo.listenNod || 0, 0, dt * 12);
       if (!cue && Ma(mo.listenYaw) + mo.listenNod < .001) mo.listenYaw = mo.listenNod = 0;

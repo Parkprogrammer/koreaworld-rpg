@@ -1,4 +1,5 @@
 // 아바타 절차 모션 시험과 모션 크리틱 (브라우저 없이): 실제 아바타 GLB 뼈대에 Idle 클립을 깔고 덧입힌 자세를 잰다
+import { beginTalk } from '../public/npc/npc-life.js';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import assert from 'node:assert/strict';
@@ -112,6 +113,35 @@ for (const body of ['m', 'f']) {
   assert.ok(peakNod.angleTo(headQ()) < .2, 'no head snap when the player takes over');
   run(null, {}, 42, 1.4);
   assert.ok(!mot.mo.listenYaw && !mot.mo.listenNod, 'no lingering nod while walking');
+  run(null, {}, 42);
+  // Use the same timer as auto life. Follow both shoe centres through the
+  // turn in world space, including an interruption halfway through a step.
+  const shoe = i => ins.pb[10+i].localToWorld(new THREE.Vector3(0,.12,.022));
+  for (const [hz, arc, cut] of [[30,3.13,0], [60,-3.13,.47], [120,-.88,0]]) {
+    const start = st.yaw, angle = start + arc, dt = 1/hz;
+    const peer = {npc:{}, x:Math.sin(angle), y:0, z:Math.cos(angle)};
+    const talk = beginTalk(peer, {x:0,y:0,z:0}, 20, 'hi', null, 'reply');
+    st.lifeChat = talk.focus;
+    let prev = [shoe(0),shoe(1)], slip = 0, lifted = 0;
+    const floor = prev.map(v => v.y);
+    for (let f = 1; f <= 2*hz; f++) {
+      if (cut && f/hz >= cut) { talk.release(); st.lifeChat = false; }
+      talk.update(20-f/hz, st, dt);
+      root.rotation.y = st.yaw;
+      frame(dt);
+      const feet = [shoe(0),shoe(1)];
+      slip += Math.min(...feet.map((v,i) => Math.hypot(v.x-prev[i].x,v.z-prev[i].z)));
+      assert.ok(feet[0].distanceTo(feet[1]) > .18, 'shoes keep separate');
+      const heights = feet.map((v,i) => v.y-floor[i]);
+      assert.ok(Math.abs(Math.min(...heights)) < .003, 'one shoe remains planted');
+      for (let i = 0; i < 2; i++) if (heights[i] > .015) lifted |= 1 << i;
+      prev = feet;
+    }
+    assert.ok(slip < .02 && lifted === 3, body + ' pivot keeps its support foot: ' + slip);
+    assert.ok(!mot.mo.pivot && !w.position.x, 'no residual weight shift');
+    talk.release(); st.lifeChat = false;
+  }
+  st.yaw = root.rotation.y = 2.3;
   run(null, {}, 42);
   // Exercise the real close-citizen path at street coordinates, including
   // the phone's alignment with the hand, screen movement, and interruption.
