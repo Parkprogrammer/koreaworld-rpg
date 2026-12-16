@@ -255,6 +255,12 @@ SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
 CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
 
 
+# KHS 1619057 shows two projections after the broad key, with the second
+# close to the change of masonry. Only the photographed face is resolved.
+FRONT_SUPPORTS = SUPPORTS[:14] + [10.47, 13.19]
+FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+
+
 def streaks(face, *, crown=False):
     # October 2012 views 03 and 04. Two streaks between the outer supports,
     # with a softer dark patch over the second support. Interpolate on the
@@ -299,13 +305,14 @@ def roadway():
             a, b = joint(i, offset), joint(i+step, offset)
             prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
-        for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+        ends = FRONT_ENDS if side == -1 else CURB_ENDS
+        for a, b in zip(ends, ends[1:]):
             front = len(faces)
             prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
             if side == -1 and a == SUPPORTS[1]:
                 streaks(front)
-        for index, x in enumerate(SUPPORTS):
+        for index, x in enumerate(FRONT_SUPPORTS if side == -1 else SUPPORTS):
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
             # October 2012, views 03 and 04. On the photographed side,
             # the outer block shows less face below the curb than its mate.
@@ -323,6 +330,9 @@ def roadway():
                     # August 2015 photo 3, center to broad crown. Estimate
                     # each exposed face against the local curb above it.
                     bottom = -.29 - (.22, .21, .18, .16)[index - 9]
+                elif index >= 14:
+                    # Visible depth relative to the curb in the 2009 oblique.
+                    bottom = -.29 - (.26, .24)[index - 14]
                 elif index == 3:
                     # Pale, warm crown face between the ochre wedges.
                     tint = (.40, .315, .235)
@@ -348,6 +358,8 @@ def roadway():
                 del faces[front + 4], colors[front + 4]
             if side == -1 and index == 3:
                 streaks(front, crown=True)
+        if side == -1:
+            randomizer.random()  # Keep the reverse face palette unchanged.
 
 
 def weathered_stone(point, color):
@@ -448,6 +460,23 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    end_before = "--end-before" in sys.argv
+    old_end = end_before or baseline or "--infill-before" in sys.argv
+    # Count independent projections below the curb, then check their centers.
+    for side in (-1, 1):
+        runs = []
+        for i in range(501):
+            x = 8.8 + i*.01
+            hit = ray((x, side*3, deck(x)-.40), (0, -side, 0))
+            if hit and side*hit.y > 2.20:
+                if not runs or x-runs[-1][1] > .015:
+                    runs.append([x, x])
+                runs[-1][1] = x
+        expected = (10.224, 11.928, 13.632) if old_end or side == 1 else (10.47, 13.19)
+        assert len(runs) == len(expected), (side, runs)
+        for (lo, hi), center in zip(runs, expected):
+            assert abs((lo+hi)/2-center) < .006, (lo, hi)
+        print("Right end projections", side, runs)
     infill_before = "--infill-before" in sys.argv
     old_joints = (-11.151396, -10.099994)
     for side in (-1, 1):
@@ -509,15 +538,19 @@ def review(baseline=False):
                (3.408, .21), (5.112, .18), (6.816, .16)]
     samples.extend((x, drop)
                    for x, drop in ((-4.89, .26), (-3.26, .23), (-1.63, .23)))
+    if not old_end:
+        samples.extend(((10.47, .26), (13.19, .24)))
     for x, drop in samples:
         for side in (-1, 1):
+            if x > 8.52 and side == 1:
+                continue  # Reverse stations differ from the photographed face.
             exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
                                      (-.18, .1, False), (.18, .1, False)):
                 hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
                 assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
-    print("Verified 108 support edge samples across both faces")
+    print("Verified support depths and lateral edges")
     # Compare the old seam with both flanks at three heights on both faces.
     old_joint = -4.34 + .04 * math.sin(5) * (1.13 + .09 * math.cos(11))
     for side in (-1, 1):
@@ -599,7 +632,8 @@ def review(baseline=False):
                         assert abs(side * hit.y - expected) < .001, (x, hit)
         print("Verified 12 crown flanks immediately below the curbs")
         for side in (-1, 1):
-            for x in CURB_ENDS[1:-1]:
+            ends = FRONT_ENDS if side == -1 and not old_end else CURB_ENDS
+            for x in ends[1:-1]:
                 def depth(dx, below):
                     hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
                     return side * hit.y
@@ -663,6 +697,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("right-end", (7.6, -10, 3.15), (11.05, -2, 3.33), 6.3),
         ("infill", (-11.85, -7, 4.47), (-10.44, -1.98, 3.32), 2.95),
         ("carving", (-2.4, -.58, 1.75), (0, 0, 3.36), 1.65),
         ("lower-haunch", (-1.1, 0, .42), (2.31, 0, 2.74), 4.6),
@@ -691,7 +726,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if infill_before:
+        if end_before or "--end" in sys.argv:
+            if name == "right-end":
+                if end_before:
+                    name += "-before"
+            elif name != "elevation" or end_before:
+                continue
+        elif infill_before:
             if name != "infill":
                 continue
             name += "-before"
