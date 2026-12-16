@@ -66,6 +66,58 @@ export function createZeroHitch({ renderer, scene, camera }) {
     Ob.add = patchedAdd;
   }
 
+  // 본 화면(main.js 루프)에서 컴파일이 덜 끝난 셰이더를 쓰는 물체는 그 프레임만 건너뛴다. three는 첫 사용 때 링크가 끝날 때까지
+  // 메인 스레드를 세우는데, 처음 온 사람은 첫 입장에서 이 대기가 합쳐 8초쯤이었다(M5 맥에서 잼).
+  // 한 번만 그려 남기는 그림(아바타 사진, 하늘 반사, 임무 사진)은 frameOn이 꺼져 있어 예전처럼 끝까지 기다린다.
+  // 4초가 지나도 안 끝난 셰이더와 예상 밖 오류는 원래 방식으로 돌아간다. ?hz=0 이면 쓰지 않는다.
+  const SKIP = { skip: 1 }, rbd0 = renderer?.renderBufferDirect;
+  let skipOk = asyncOk && !!rbd0 && !(typeof location !== 'undefined' && /[?&]hz=0/.test(location.search)), frameOn = false, catching = false, skips = 0, lastSkips = 0, frameN = 0, hooked = null;
+  const hold = p => {
+    if (!p?.getUniforms || !p.isReady || p.isReady()) return;
+    const gu = p.getUniforms, t0 = performance.now();
+    p.getUniforms = () => {
+      if (catching && performance.now() - t0 < 4000 && !p.isReady()) throw SKIP; // 바로 아래 rbd가 받을 때만 던진다
+      p.getUniforms = gu;
+      return gu();
+    };
+  };
+  // three는 새 프로그램을 info.programs에 push한다. 컨텍스트가 복구되면 배열이 새로 생기므로 프레임마다 같은 배열인지 본다.
+  const hookPrograms = () => {
+    const a = renderer.info?.programs; if (!a || a === hooked) return;
+    hooked = a;
+    a.push = (...ps) => { const n = Array.prototype.push.apply(a, ps); if (skipOk) ps.forEach(hold); return n; };
+  };
+  // 본 화면의 장면(scene)과 그 그림자(장면 인자가 null)만 건너뛴다. 도중에 끼어든 다른 장면은 그대로 그린다.
+  // 한 번 보인 물체는 조명 수가 바뀌어 셰이더를 다시 만들 때(스카이 슈트의 불빛 등)도 사라지지 않게 원래대로 기다린다.
+  const shown = new WeakMap();
+  const rbd = (cam, sc, geo, mat, obj, grp) => {
+    const seen = shown.get(obj);
+    if (!frameOn || catching || (sc && sc !== scene) || seen?.has(mat)) return rbd0.call(renderer, cam, sc, geo, mat, obj, grp);
+    catching = true;
+    try {
+      rbd0.call(renderer, cam, sc, geo, mat, obj, grp);
+      if (seen) seen.add(mat); else shown.set(obj, new WeakSet([mat]));
+    } catch (e) { if (e !== SKIP) throw e; skips++; } finally { catching = false; }
+  };
+  const skipOff = () => { if (!skipOk) return; skipOk = false; if (renderer.renderBufferDirect === rbd) renderer.renderBufferDirect = rbd0; if (hooked) delete hooked.push; };
+  if (skipOk) { hookPrograms(); renderer.renderBufferDirect = rbd; }
+  function renderFrame() {
+    if (!skipOk) { lastSkips = 0; frameN++; return renderer.render(scene, camera); }
+    hookPrograms(); skips = 0; frameOn = true;
+    try { renderer.render(scene, camera); }
+    catch (e) { skipOff(); throw e; }
+    finally { frameOn = false; lastSkips = skips; frameN++; }
+  }
+  // 첫 화면: 로딩 화면 뒤에서 그리다가 빠진 물체 없이 두 번 이어 그리면(늦어도 ms 뒤) 알린다.
+  const whenWhole = (ms = 4000) => new Promise(res => {
+    const t0 = performance.now(); let ok = 0, seen = frameN;
+    const look = () => {
+      if (frameN !== seen) { seen = frameN; ok = lastSkips ? 0 : ok + 1; }
+      if (ok >= 2 || performance.now() - t0 > ms) res(); else setTimeout(look, 16);
+    };
+    look();
+  });
+
   const initTexture = t => { if (t && typeof renderer?.initTexture === 'function') renderer.initTexture(t); };
 
   function updateFrustum(cam = camera) {
@@ -167,7 +219,7 @@ export function createZeroHitch({ renderer, scene, camera }) {
   }
 
   function dispose() {
-    asyncOk = false;
+    asyncOk = false; skipOff();
     if (patchedAdd && Ob.add === patchedAdd) Ob.add = add0;
     for (const fn of [...gates]) fn();
     gates.clear();
@@ -175,5 +227,5 @@ export function createZeroHitch({ renderer, scene, camera }) {
     warmObj = () => Promise.resolve();
   }
 
-  return { warmHidden, updateFrustum, prewarmShaders, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs }; } };
+  return { renderFrame, whenWhole, warmHidden, updateFrustum, prewarmShaders, initTexture, createPlaceLabels, updateLabels, cullChunkDetails, disposeObject3D, dispose, get info() { return { prewarmed, prewarmMs, skipping: skipOk, skips: lastSkips }; } };
 }
