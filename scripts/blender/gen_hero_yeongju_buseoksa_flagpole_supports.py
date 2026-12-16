@@ -1,4 +1,5 @@
-"""Run in background Blender, repeat with -- review for exported geometry checks."""
+"""Build and watermark in Blender. Use -- check to probe the GLB or -- review to render it too."""
+import subprocess
 import sys
 from math import cos, pi, sin, sqrt
 from pathlib import Path
@@ -151,7 +152,7 @@ def build():
                               export_texcoords=False, export_animations=False)
 
 
-def review():
+def review(render):
     bpy.ops.import_scene.gltf(filepath=str(GLB))
     scene = bpy.context.scene
     deps = bpy.context.evaluated_depsgraph_get()
@@ -180,6 +181,9 @@ def review():
     assert abs(ray((0, 0, 1), (0, 0, -1)).z-.44) < .001
     assert ray((0, 0, -1), (0, 0, 1)).z < .001
     print('Gap, crowns, raised bands, pin seats and socket passed')
+    if not render:
+        return
+    (ROOT / 'audit/regional-landmarks').mkdir(parents=True, exist_ok=True)
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 5
     scene.world = bpy.data.worlds.new("Sky")
@@ -209,8 +213,15 @@ def review():
         bpy.ops.render.render(write_still=True)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-if 'review' in sys.argv:
-    review()
-else:
-    build()
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    if args in (['review'], ['check']):
+        review(render=args == ['review'])
+    elif not args:
+        GLB.parent.mkdir(parents=True, exist_ok=True)
+        build()
+        subprocess.run(['node', 'scripts/watermark-assets.mjs', '--file', str(GLB)],
+                       cwd=ROOT, check=True)
+    else:
+        raise SystemExit('Expected -- check or -- review, or no arguments to build the GLB')

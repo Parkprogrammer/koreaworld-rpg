@@ -22,8 +22,10 @@ Blender reimport checked the 1.79 x 1.32 x 1.25 m bounds, eight radial samples b
 
 블렌더에서 다시 불러와 가로 1.79 m, 높이 1.32 m, 깊이 1.25 m와 네 높이의 반지름 여덟 곳, 머리 돌출부 열두 곳, 감실 경계 안팎 2 mm를 검사했다. 문턱 중앙에서 안쪽 벽까지 0.289 m였다. 워터마크 적용 후 1,186,732바이트, 삼각형 51,546개, 드로 콜 1회, 이미지 0개로 검사를 통과했다. 생성기의 `-- --verify-only` 옵션은 파일을 쓰지 않고 형상을 검사한다.
 
-## Next revision / 다음 수정
+## Placement review / 배치 검토
 
-[Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) is next. Compare the wing tie at the main roof in the [2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [2024 inspection, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Require a clear underside view before changing concealed joinery. Keep the main four by three bays, three by one stair wing and ceilings of 1,249,356 bytes, 23,709 triangles and one draw.
+The locator lies inside a 26 m building, 29.4 m from its nearest wall in the game. This is a gallery object. Keep the outdoor footprint unchanged.
 
-다음은 제천 청풍 한벽루다. 2007년 사선 사진과 2024년 조사 보고서 228쪽과 230쪽에서 본루 지붕과 익랑이 만나는 가로재를 대조한다. 아래에서 결구가 보이는 자료를 확보한 뒤 수정한다. 본루 정면 네 칸과 측면 세 칸, 익랑 정면 세 칸과 측면 한 칸을 유지한다. 1,249,356바이트, 삼각형 23,709개, 드로 콜 1회 이내로 제한한다.
+게임에서 기준점은 높이 26 m 건물 안에 있고 가장 가까운 벽까지 29.4 m다. 실내 전시품이므로 외부 건물과 광장을 그대로 둔다.
+
+[Original contribution / 원본 기여](https://github.com/yj-yu/koreaworld-rpg/commit/e239e345e4a020309a0f373c4d851c23edcaf319)

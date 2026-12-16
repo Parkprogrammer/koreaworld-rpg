@@ -16,6 +16,20 @@
 
 2009년 2월 28일 진입로 사진과 국가유산청 사진 1615167을 대조했다. 윗부분의 둥근 윤곽, 안쪽 네모 홈, 아래 원형 구멍과 바깥면의 세로 능선을 확인했다. 중간 띠 깊이 12 mm, 윗홈 깊이 150 mm, 아래 구멍 반지름 86 mm는 추정이다. 구멍의 관통 여부와 뒷면 마모, 울타리에 가린 하부는 추가 확인이 필요하다.
 
-Run Blender with the generator, watermark the single GLB, then rerun the generator with `-- review`. Reimported rays test the gap at three heights, the crest and rolled ends, the notch floor and lip, both waist transitions and the circular opening against a solid diagonal. The exported pair spans 1.34 x 3.10 x 0.76 m in X/Y/Z. The watermarked file uses 671,212 bytes, 26,122 triangles, one draw call and no images.
+Run Blender with the generator, then rerun it with `-- review`. Reimported rays test the gap at three heights, the crest and rolled ends, the notch floor and lip, both waist transitions and the circular opening against a solid diagonal. The exported pair spans 1.34 x 3.10 x 0.76 m in X/Y/Z.
 
 내보낸 GLB를 다시 불러와 세 높이에서 간격을 재고 윗면 곡선, 홈 바닥, 중간 띠 경계와 아래 구멍을 광선 검사로 확인했다. 전체 크기는 X/Y/Z 순서로 1.34 x 3.10 x 0.76 m다.
+
+## Integration checks / 통합 검증
+
+This model has no game placement. The nearest mapped wall is about 18.9 game meters from the provisional pin. At 36 points on a 0.8 m radius, the game's terrain varies by about 0.24 m. These readings use the local map at [b46aa2439](https://github.com/yj-yu/koreaworld-rpg/commit/b46aa2439a7d61b250fa29b68df4a981392878d7). Measure the path and terrace at each foot before choosing a ground level or orienting the pair toward the path.
+
+게임에는 배치하지 않았다. 임시 좌표에서 가장 가까운 게임 건물 벽까지 약 18.9 m다. 반경 0.8 m 원주에서 게임 지형 높이를 36곳에 걸쳐 확인한 결과 최고점과 최저점 차이는 약 0.24 m다. 실제 지면 높이는 현장 확인이 필요하다. 진입로를 향하는 방위와 기준 높이를 정하기 전에 두 밑동에서 길과 단의 높이를 각각 재야 한다.
+
+The [generator](../../scripts/blender/gen_hero_daegu_donghwasa_flagpole_supports.py) exports the GLB and applies the project watermark with Node.js. Run Blender in background mode with the generator, then append `-- check` to test the saved file without rendering. Use `-- review` to regenerate the views. The linked images come from the [original contribution](https://github.com/yj-yu/koreaworld-rpg/commit/3b67c1c784e53567e271f9ad23e929e7659d5d7c) and show the earlier surface finish.
+
+The Blender 4.3.2 rebuild uses 671,444 bytes, 26,122 triangles, one draw and no textures. Blender reimport and 34 Three.js rays checked the geometry. Both registry and blind watermark checks passed.
+
+생성기를 실행하면 GLB를 내보낸 뒤 Node.js로 프로젝트 워터마크를 적용한다. 같은 명령 뒤에 `-- check`를 붙이면 렌더링 없이 저장 파일을 검사한다. `-- review`는 렌더도 다시 만든다. 위에 연결한 이미지는 원본 기여 당시의 표면을 보여 준다.
+
+Blender 4.3.2에서 다시 생성한 파일은 671,444바이트, 삼각형 26,122개, 드로 콜 1회, 텍스처 0개다. 블렌더 재반입과 Three.js 광선 34개로 형상을 확인했고 등록 목록을 사용한 검사와 독립 워터마크 검사를 통과했다.

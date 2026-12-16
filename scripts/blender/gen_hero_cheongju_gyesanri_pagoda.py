@@ -1,6 +1,7 @@
 """Gyesan-ri pagoda, Cheongju. Run in Blender background mode with -- --review."""
 from pathlib import Path
 import sys
+import subprocess
 from math import hypot
 from random import Random
 
@@ -216,5 +217,6 @@ if __name__ == "__main__":
     build()
     bpy.ops.export_scene.gltf(filepath=str(OUTPUT), export_format="GLB",
                               export_yup=True, export_animations=False)
+    subprocess.run(["node", "scripts/watermark-assets.mjs", "--file", str(OUTPUT)], cwd=ROOT, check=True)
     if "--review" in sys.argv:
         review()

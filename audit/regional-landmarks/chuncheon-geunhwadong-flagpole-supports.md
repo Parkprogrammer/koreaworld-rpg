@@ -18,8 +18,16 @@ Estimated XYZ envelope 1.81 x 3.52 x 0.78 m. Only height is source-backed. The 0
 
 모형의 가로, 높이, 깊이는 1.81 x 3.52 x 0.78 m다. 높이 외에는 추정값이다. 지주 간격 0.74 m, 간구 폭 0.148 m와 깊이 0.17 m, 구멍 지름 0.228 m, 색과 마모 정도를 추정했다. 윗면을 여러 띠로 나누어 한쪽 곡선이 눌리던 문제를 고쳤다. 중심에서 0.41 m와 0.71 m 떨어진 오른쪽 높이는 3.485 m와 3.280 m에서 3.520 m와 3.349 m로 바뀌었다. 다시 불러온 양쪽 지주의 곡선 네 지점, 몸체 세 높이, 간구와 접지면을 검사했다. 광선으로 꽃잎 16개와 경계, 앞뒤 안상, 구멍의 테두리와 바닥을 확인했다.
 
-## Next revision / 다음 수정
+## Integration checks / 통합 검증
 
-[Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) is next. Compare the tie above the wing return in the [2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [2024 inspection, pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Require a clear underside view before changing the concealed joint. Retain the existing 1,236,636 byte, 23,493 triangle and one draw limits.
+This model has no game placement. The nearest mapped wall is about 18.0 game meters from the provisional pin. The nearest road edge is about 5.8 m away. At 36 points on a 1 m radius, the game's terrain varies by about 0.03 m. These readings use the local map at [b46aa2439](https://github.com/yj-yu/koreaworld-rpg/commit/b46aa2439a7d61b250fa29b68df4a981392878d7). Locate the two feet on the paving and check the height of the socket stone independently of the fence.
 
-다음은 제천 청풍 한벽루다. 2007년 사선 사진과 2024년 조사 보고서 228쪽과 230쪽에서 익랑 난간이 꺾이는 곳 위의 가로재를 대조한다. 밑면이 확인될 때까지 가려진 결구는 유지한다. 기존 1,236,636바이트, 삼각형 23,493개, 드로 콜 1회 이내로 제한한다.
+게임에는 배치하지 않았다. 임시 좌표에서 가장 가까운 게임 건물 벽까지 약 18.0 m다. 도로 가장자리까지는 약 5.8 m다. 반경 1 m 원주에서 게임 지형 높이를 36곳에 걸쳐 확인한 결과 최고점과 최저점 차이는 약 0.03 m다. 실제 지면 높이는 현장 확인이 필요하다. 울타리를 기준으로 삼지 말고 포장면 위 두 밑동과 간대석의 높이를 확인해야 한다.
+
+The [generator](../../scripts/blender/gen_hero_chuncheon_geunhwadong_flagpole_supports.py) exports the GLB and applies the project watermark with Node.js. Run Blender in background mode with the generator, then append `-- check` to test the saved file without rendering. Use `-- review` to regenerate the views. The linked images come from the [original contribution](https://github.com/yj-yu/koreaworld-rpg/commit/b46f9e01868960e08c249e246298e3cfcf508342) and show the earlier surface finish.
+
+The Blender 4.3.2 rebuild uses 943,788 bytes, 38,190 triangles, one draw and no textures. Blender reimport and 66 Three.js rays checked the geometry. Both registry and blind watermark checks passed.
+
+생성기를 실행하면 GLB를 내보낸 뒤 Node.js로 프로젝트 워터마크를 적용한다. 같은 명령 뒤에 `-- check`를 붙이면 렌더링 없이 저장 파일을 검사한다. `-- review`는 렌더도 다시 만든다. 위에 연결한 이미지는 원본 기여 당시의 표면을 보여 준다.
+
+Blender 4.3.2에서 다시 생성한 파일은 943,788바이트, 삼각형 38,190개, 드로 콜 1회, 텍스처 0개다. 블렌더 재반입과 Three.js 광선 66개로 형상을 확인했고 등록 목록을 사용한 검사와 독립 워터마크 검사를 통과했다.

@@ -20,12 +20,20 @@ AKS gives 4.28 m height, 1 m separation, 54 mm edge bands and a 51 mm central ba
 [Crown / 머리](yeongju-buseoksa-flagpole-supports-crest.jpg) |
 [Socket / 받침돌](yeongju-buseoksa-flagpole-supports-socket.jpg)
 
-Blender reimport rays checked the gap at three heights, outward fall at five points per crown, both slot floors, backs and cheeks, three raised strips on each broad face, bore radius and ground contact. The export uses 1,038,656 bytes, 39,118 triangles, one draw and no images. Keep unplaced pending survey of the midpoint, grade and bearing. The map pin [128.685641, 36.997383] is provisional. Local X follows the reported east-west pair, with +Z as the review front and Y=0 at ground.
+Blender reimport rays checked the gap at three heights, outward fall at five points per crown, both slot floors, backs and cheeks, three raised strips on each broad face, bore radius and ground contact. Keep unplaced pending survey of the midpoint, grade and bearing. The map pin [128.685641, 36.997383] is provisional. Local X follows the reported east-west pair, with +Z as the review front and Y=0 at ground.
 
-블렌더에서 내보낸 파일을 다시 불러와 세 높이에서 간격을, 머리마다 다섯 곳에서 바깥으로 낮아지는 곡선을 검사했다. 두 홈의 바닥과 안쪽 벽, 양옆 면, 넓은 면마다 세 줄의 돌출부, 원공 반지름과 지면 접촉도 확인했다. 1,038,656바이트, 삼각형 39,118개, 드로 콜 1회, 이미지 0개다. 지도 좌표 [128.685641, 36.997383]는 임시값이다. 기록상 동서 방향을 X축으로 잡고 검토 정면은 +Z, 지면은 Y=0으로 두었다. 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
+블렌더에서 내보낸 파일을 다시 불러와 세 높이에서 간격을, 머리마다 다섯 곳에서 바깥으로 낮아지는 곡선을 검사했다. 두 홈의 바닥과 안쪽 벽, 양옆 면, 넓은 면마다 세 줄의 돌출부, 원공 반지름과 지면 접촉도 확인했다. 지도 좌표 [128.685641, 36.997383]는 임시값이다. 기록상 동서 방향을 X축으로 잡고 검토 정면은 +Z, 지면은 Y=0으로 두었다. 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
 
-## Next revision / 다음 수정
+## Integration checks / 통합 검증
 
-[Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) comes next. Compare the stair wing connection at the relocated site in the [2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [2024 inspection, pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Require a clear underside view before changing the concealed tie. Preserve the four by three bay hall, three by one bay wing and limits of 1,242,996 bytes, 23,601 triangles and one draw.
+This model has no game placement. The nearest mapped wall is about 52.5 game meters from the provisional pin. At 36 points on a 1.3 m radius, the game's terrain varies by about 0.25 m. These readings use the local map at [b46aa2439](https://github.com/yj-yu/koreaworld-rpg/commit/b46aa2439a7d61b250fa29b68df4a981392878d7). The existing Muryangsujeon and stone lantern are separate entries more than 220 game meters from this locator. Measure the tilt and exposed lower edge of the socket block.
 
-다음은 제천 청풍 한벽루다. 이전한 자리의 익랑 연결부를 2007년 사선 사진과 2024년 조사 보고서 228쪽과 230쪽에서 대조한다. 가려진 연결재는 아래쪽 사진에서 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸을 유지하고 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회 이내로 제한한다.
+게임에는 배치하지 않았다. 임시 좌표에서 가장 가까운 게임 건물 벽까지 약 52.5 m다. 반경 1.3 m 원주에서 게임 지형 높이를 36곳에 걸쳐 확인한 결과 최고점과 최저점 차이는 약 0.25 m다. 실제 지면 높이는 현장 확인이 필요하다. 기존 무량수전과 석등은 게임에서 이 기준점과 220 m 이상 떨어진 별도 항목이다. 받침돌 기울기와 아랫면의 노출 범위를 확인해야 한다.
+
+The [generator](../../scripts/blender/gen_hero_yeongju_buseoksa_flagpole_supports.py) exports the GLB and applies the project watermark with Node.js. Run Blender in background mode with the generator, then append `-- check` to test the saved file without rendering. Use `-- review` to regenerate the views. The linked images come from the [original contribution](https://github.com/yj-yu/koreaworld-rpg/commit/a8cec4db3122c42bb8d3b94151b099f07f66e72b) and show the earlier surface finish.
+
+The Blender 4.3.2 rebuild uses 1,039,220 bytes, 39,118 triangles, one draw and no textures. Blender reimport and 48 Three.js rays checked the geometry. Both registry and blind watermark checks passed.
+
+생성기를 실행하면 GLB를 내보낸 뒤 Node.js로 프로젝트 워터마크를 적용한다. 같은 명령 뒤에 `-- check`를 붙이면 렌더링 없이 저장 파일을 검사한다. `-- review`는 렌더도 다시 만든다. 위에 연결한 이미지는 원본 기여 당시의 표면을 보여 준다.
+
+Blender 4.3.2에서 다시 생성한 파일은 1,039,220바이트, 삼각형 39,118개, 드로 콜 1회, 텍스처 0개다. 블렌더 재반입과 Three.js 광선 48개로 형상을 확인했고 등록 목록을 사용한 검사와 독립 워터마크 검사를 통과했다.

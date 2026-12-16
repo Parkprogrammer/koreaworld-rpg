@@ -1,5 +1,6 @@
 """Ulsan Museum, Taehwasa stupa. Run in Blender with -- --review for GLB views."""
 import sys
+import subprocess
 from math import atan2, cos, sin, pi, exp, hypot
 from pathlib import Path
 
@@ -236,5 +237,6 @@ if __name__ == "__main__":
     build()
     bpy.ops.export_scene.gltf(filepath=str(ASSET), export_format="GLB",
                               export_yup=True, export_animations=False)
+    subprocess.run(["node", "scripts/watermark-assets.mjs", "--file", str(ASSET)], cwd=ROOT, check=True)
     if "--review" in sys.argv:
         review()

@@ -22,8 +22,10 @@ The first relief test failed where flat stone chords met the round backing. Movi
 
 처음에는 돌 앞면 일부가 원통에 묻혀 앞으로 옮기고 가려진 뒷면을 덜어냈다. 블렌더에서 다시 불러와 높이 3 m부터 14.81 m까지 여덟 곳의 외곽과 양쪽 유리문, 문설주, 인방 양 끝과 중앙 돌, 장식, 창살, 줄눈의 깊이를 검사했다. 0.23 m 간격 42단, 문 깊이 약 0.15 m, 일곱 갈래 장식과 등롱 유리 16면, 색상과 일정한 줄눈은 추정이다. 뒤쪽 개구부는 확인하지 못했다.
 
-## Next revision / 다음 수정
+## Placement review / 배치 검토
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), confirm the [relocated site and bay counts](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399). Compare the raised deck, brackets, ridge and centered stair roof against the [2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [2024 inspection, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Retain the concealed tie until an underside view resolves it. Stay within 1,236,636 bytes, 23,493 triangles and one draw.
+A 15 m round building and an adjoining 7.5 m building are present in the game. The round footprint center lies about 22 m southwest of the AIS locator. The [2010 report](https://www.ohmynews.com/NWS_Web/View/at_pg.aspx?CNTN_CD=A0001465497) describes a 15.2 m white round masonry tower. Check the entrance direction and relation to the adjoining building before replacing any geometry.
 
-다음은 제천 청풍 한벽루다. 이건한 위치와 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸을 확인한다. 2007년 사선 사진과 2024년 조사 보고서 228쪽과 230쪽에서 높은 마루, 공포, 용마루와 중앙 익랑 지붕을 대조한다. 아래쪽 사진을 확보하기 전에는 가려진 가로재를 유지한다. 1,236,636바이트, 삼각형 23,493개, 드로 콜 1회 이내로 제한한다.
+게임에 높이 15 m 원형 건물과 높이 7.5 m 인접 건물이 있다. 원형 윤곽 중심은 AIS 좌표에서 남서쪽 약 22 m다. 2010년 현장 기사에서는 백색 원형 석조와 높이 15.2 m를 확인했다. 출입문 방향과 인접 건물의 관계를 확인한 후 교체 여부를 판단한다.
+
+[Original contribution / 원본 기여](https://github.com/yj-yu/koreaworld-rpg/commit/597c9c17510a1f041255c2f1903e14f1072d4ea7)

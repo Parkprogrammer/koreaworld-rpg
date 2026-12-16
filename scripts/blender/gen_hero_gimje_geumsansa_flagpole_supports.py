@@ -1,4 +1,5 @@
-"""Blender background script. Pass -- review to probe and render the exported GLB."""
+"""Build and watermark in Blender. Use -- check to probe the GLB or -- review to render it too."""
+import subprocess
 import sys
 from math import pi, sqrt
 from pathlib import Path
@@ -12,7 +13,6 @@ ID = 'gimje-geumsansa-flagpole-supports'
 GLB = ROOT / 'public/models/heroes' / (ID + '.glb')
 BASE = .78
 TOP = BASE + 3.55
-bpy.ops.wm.read_factory_settings(use_empty=True)
 
 
 def active(obj):
@@ -145,6 +145,7 @@ def footing():
 
 
 def build():
+    noise.seed_set(31)
     footing()
     post(-1)
     post(1)
@@ -172,7 +173,7 @@ def build():
                               export_texcoords=False, export_animations=False)
 
 
-def review():
+def review(render):
     bpy.ops.import_scene.gltf(filepath=str(GLB))
     scene = bpy.context.scene
     deps = bpy.context.evaluated_depsgraph_get()
@@ -200,6 +201,9 @@ def review():
             assert abs(ray((x, s*2, .58), (0, -s, 0)).y*s-.636) < .002
             assert abs(ray((s*2, x*.64, .58), (-s, 0, 0)).x*s-1.001) < .002
     print('Paired crowns and three socket profiles passed')
+    if not render:
+        return
+    (ROOT / 'audit/regional-landmarks').mkdir(parents=True, exist_ok=True)
     scene.render.engine = 'CYCLES'
     scene.cycles.samples = 5
     scene.world = bpy.data.worlds.new("Sky")
@@ -228,8 +232,15 @@ def review():
         bpy.ops.render.render(write_still=True)
 
 
-bpy.ops.wm.read_factory_settings(use_empty=True)
-if 'review' in sys.argv:
-    review()
-else:
-    build()
+if __name__ == '__main__':
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    args = sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+    if args in (['review'], ['check']):
+        review(render=args == ['review'])
+    elif not args:
+        GLB.parent.mkdir(parents=True, exist_ok=True)
+        build()
+        subprocess.run(['node', 'scripts/watermark-assets.mjs', '--file', str(GLB)],
+                       cwd=ROOT, check=True)
+    else:
+        raise SystemExit('Expected -- check or -- review, or no arguments to build the GLB')

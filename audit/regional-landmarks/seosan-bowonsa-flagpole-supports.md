@@ -24,12 +24,20 @@ Compare the [6 May 2019 series](https://hh2953.tistory.com/5298) with the Blende
 
 2019년 5월 6일 사진과 모형을 대조했다. 시점은 추정이다. 각 지주 윗면 네 곳의 높이가 바깥으로 갈수록 4.88 m에서 약 4.675 m로 낮아졌다. 높이 2.1 m에서 바깥면 중앙 띠가 옆 바탕보다 32에서 34 mm 돌출했다. 위아래 홈과 원좌 두 단의 높이 0.729 m와 0.770 m도 확인했다.
 
-Run `blender -b --python-exit-code 1 -P scripts/blender/gen_hero_seosan_bowonsa_flagpole_supports.py` to build. Repeat with `-- review` appended to test and render the GLB. Focused manifest validation passed with 1,084,128 bytes, 43,572 triangles, one draw and no textures.
+Run `blender -b --python-exit-code 1 -P scripts/blender/gen_hero_seosan_bowonsa_flagpole_supports.py` to build. Repeat with `-- review` appended to test and render the GLB.
 
-같은 명령 끝에 `-- review`를 붙이면 저장한 모형을 검사하고 렌더링한다. 명세 검사 결과 1,084,128바이트, 삼각형 43,572개, 그리기 1회, 텍스처 0개로 통과했다.
+같은 명령 끝에 `-- review`를 붙이면 저장한 모형을 검사하고 렌더링한다.
 
-## Next revision / 다음 수정
+## Integration checks / 통합 검증
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare [plan p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) and [October 2007 view 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with a section through the rear stair rail corner. The return ends at 3.93 m and the long rail at 3.92766 m. Check for duplicate caps before editing. Keep the stair opening and lower wing silhouette within 1,223,796 bytes, 23,313 triangles, one draw and zero textures.
+This model has no game placement. The nearest mapped wall is about 98.6 game meters from the provisional pin. The nearest road edge is about 40.3 m away. At 36 points on a 2 m radius, the game's terrain varies by about 0.44 m. These readings use the local map at [b46aa2439](https://github.com/yj-yu/koreaworld-rpg/commit/b46aa2439a7d61b250fa29b68df4a981392878d7). The Bowonsa pagoda is a separate model about 100 game meters away. Confirm the measuring datum and the conflicting spacing measurements before deciding the footing elevations.
 
-다음은 제천 청풍 한벽루다. 평면도 228쪽과 2007년 10월 사진 3311을 뒤쪽 계단 난간 단면과 비교한다. 끝점 3.93 m와 3.92766 m에서 머리 장식이 실제로 겹치는지 먼저 확인한다. 계단 통로와 낮은 익랑 윤곽을 보존하고 1,223,796바이트, 삼각형 23,313개, 그리기 1회, 텍스처 0개 이내로 유지한다.
+게임에는 배치하지 않았다. 임시 좌표에서 가장 가까운 게임 건물 벽까지 약 98.6 m다. 도로 가장자리까지는 약 40.3 m다. 반경 2 m 원주에서 게임 지형 높이를 36곳에 걸쳐 확인한 결과 최고점과 최저점 차이는 약 0.44 m다. 실제 지면 높이는 현장 확인이 필요하다. 게임상 약 100 m 떨어진 보원사지 오층석탑은 별도 모형이다. 기단 높이를 정하기 전에 측정 기준면과 서로 다른 지주 간격의 기준을 확인해야 한다.
+
+The [generator](../../scripts/blender/gen_hero_seosan_bowonsa_flagpole_supports.py) exports the GLB and applies the project watermark with Node.js. Run Blender in background mode with the generator, then append `-- check` to test the saved file without rendering. Use `-- review` to regenerate the views. The linked images come from the [original contribution](https://github.com/yj-yu/koreaworld-rpg/commit/f0dd27c8a76fc6e46fdaf502db22701d54886e6a) and show the earlier surface finish.
+
+The Blender 4.3.2 rebuild uses 1,084,688 bytes, 43,572 triangles, one draw and no textures. Blender reimport and 34 Three.js rays checked the geometry. Both registry and blind watermark checks passed.
+
+생성기를 실행하면 GLB를 내보낸 뒤 Node.js로 프로젝트 워터마크를 적용한다. 같은 명령 뒤에 `-- check`를 붙이면 렌더링 없이 저장 파일을 검사한다. `-- review`는 렌더도 다시 만든다. 위에 연결한 이미지는 원본 기여 당시의 표면을 보여 준다.
+
+Blender 4.3.2에서 다시 생성한 파일은 1,084,688바이트, 삼각형 43,572개, 드로 콜 1회, 텍스처 0개다. 블렌더 재반입과 Three.js 광선 34개로 형상을 확인했고 등록 목록을 사용한 검사와 독립 워터마크 검사를 통과했다.

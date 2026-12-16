@@ -10,14 +10,16 @@ The [Korea Heritage Service locator](https://www.heritage.go.kr/heri/cul/culSele
 
 Compare the [approach](cheongju-gyesanri-pagoda-approach.jpg) with the [undated KHS oblique](https://www.heritage.go.kr/unisearch/images/treasure/1617046.jpg). The exposed ends flank a narrower infill on the first body. The third body reverses the slab direction. The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0056572) describes the four-slab bodies, two-piece lower roofs, flat corners and missing finial. The [close view](cheongju-gyesanri-pagoda-soffits.jpg) shows the second roof broken beside the joint. The split orientation, fracture depth, weathering, hidden joints and rear profiles are estimates. The fence obscures the paving layout. Small capstone losses and concealed bedding recesses are omitted.
 
-[Generator](../../scripts/blender/gen_hero_cheongju_gyesanri_pagoda.py) with `-- --review` reimports the export. At 1.50 m eye height the five roofs taper above a single base. Rays measured eave widths of 2.118, 1.849, 1.576, 1.257 and 1.044 m on the model and checked each support in groups of 5, 5, 4, 4 and 3. The second eave recedes over 0.20 m at the break. Top rays hit the rim at 5.90 m and the socket floor at 5.81 m. Only the approximate 0.12 m diameter is recorded. The export uses 1,260,752 bytes, 17,088 triangles, one draw and no images.
+[Generator](../../scripts/blender/gen_hero_cheongju_gyesanri_pagoda.py) with `-- --review` reimports the export. At 1.50 m eye height the five roofs taper above a single base. Rays measured eave widths of 2.118, 1.849, 1.576, 1.257 and 1.044 m on the model and checked each support in groups of 5, 5, 4, 4 and 3. The second eave recedes over 0.20 m at the break. Top rays hit the rim at 5.90 m and the socket floor at 5.81 m. Only the approximate 0.12 m diameter is recorded. The export uses 1,261,076 bytes with watermark, 17,088 triangles, one draw and no images.
 
 촬영일 미상의 국가유산청 사선 사진과 눈높이 1.50 m 렌더를 대조했다. 단층 기단 위로 지붕돌 다섯 개가 좁아진다. 1층 몸돌 양끝 사이에 작은 돌을 끼웠고 3층은 방향이 반대다. 한국학중앙연구원 설명에 따라 아래 두 지붕돌은 각각 두 돌로 나누고 모서리를 들어 올리지 않았다. 상륜부는 남아 있지 않다. 근접 렌더에서 2층 줄눈 옆 파손을 확인했다. 줄눈 방향, 깨진 깊이, 마모, 색, 뒷면과 울타리에 가린 바닥 배열은 추정이다. 갑석의 작은 파손과 안쪽 결구 홈은 생략했다.
 
-블렌더로 다시 불러온 모형에서 광선으로 잰 지붕돌 폭은 아래부터 2.118, 1.849, 1.576, 1.257, 1.044 m다. 층급받침 5, 5, 4, 4, 3단을 각각 검사했다. 2층 파손부는 0.20 m 이상 들어간다. 꼭대기와 찰주공 바닥의 높이는 5.90 m와 5.81 m다. 구멍 지름 약 0.12 m는 문헌값이고 깊이는 추정이다. 파일은 1,260,752바이트, 삼각형 17,088개, 드로 콜 1회, 이미지 0개다.
+블렌더로 다시 불러온 모형에서 광선으로 잰 지붕돌 폭은 아래부터 2.118, 1.849, 1.576, 1.257, 1.044 m다. 층급받침 5, 5, 4, 4, 3단을 각각 검사했다. 2층 파손부는 0.20 m 이상 들어간다. 꼭대기와 찰주공 바닥의 높이는 5.90 m와 5.81 m다. 구멍 지름 약 0.12 m는 문헌값이고 깊이는 추정이다. 파일은 1,261,076바이트, 삼각형 17,088개, 드로 콜 1회, 이미지 0개다.
 
-## Next revision / 다음 수정
+## Placement review / 배치 검토
 
-For [Beolgyo Honggyo, Boseong](boseong-beolgyo-honggyo.md), compare each pendant in the [October 2012 obliques](https://dapsa.kr/blog/?p=48137) against the three unequal arches in the [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Require a dated underside detail before changing individual dragon carvings. Retain the current ceilings of 1,067,140 bytes, 15,224 triangles and one draw.
+The nearest game wall and road edge are 88.6 m and 39.9 m from this locator. The building-free site is insufficient to establish the base or damaged face bearing. The courtyard and level paving still need a verified footprint.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사선 사진의 용두석을 2015년 8월 정면 사진 3번의 경간이 다른 세 홍예와 각각 대조한다. 촬영일이 확인된 아래쪽 근접 사진을 확보한 뒤에만 개별 조각을 수정한다. 기존 1,067,140바이트, 삼각형 15,224개, 드로 콜 1회 이내로 유지한다.
+기준점 주변 게임 건물까지 88.6 m, 도로 끝까지 39.9 m다. 빈 공간만으로는 기단 중심과 파손면 방향을 정하기 어렵다. 마당과 평탄한 바닥의 실제 범위를 확인해야 한다.
+
+[Original contribution / 원본 기여](https://github.com/yj-yu/koreaworld-rpg/commit/7c623548ccfd61c43ffc320b089569129be50881)

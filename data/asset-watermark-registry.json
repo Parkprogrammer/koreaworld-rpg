@@ -7445,8 +7445,8 @@
     {
       "path": "models/heroes/chuncheon-geunhwadong-flagpole-supports.glb",
       "watermarkId": "models/heroes/chuncheon-geunhwadong-flagpole-supports.glb",
-      "sha256": "935048a05fecd6dddd325171ac6ab458e259ef348ef651128a67bf85de814b6a",
-      "bytes": 943568,
+      "sha256": "dfd1d802f16ad94264946889ebbaa1a460c217aec67dad2c16ef6f1513ee5a0a",
+      "bytes": 943788,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
@@ -7923,8 +7923,8 @@
     {
       "path": "models/heroes/daegu-donghwasa-flagpole-supports.glb",
       "watermarkId": "models/heroes/daegu-donghwasa-flagpole-supports.glb",
-      "sha256": "7fbfe768dcb6bd0d687806d4d06faa680ed47ae1bdd79b067f27e9d5d2f36367",
-      "bytes": 671212,
+      "sha256": "189b2a021eb6811e5280381f3a26d2ad7ffb35312b038cfb5c25ff69171a324c",
+      "bytes": 671444,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
@@ -9337,17 +9337,17 @@
     {
       "path": "models/heroes/gangneung-daechangri-flagpole-supports.glb",
       "watermarkId": "models/heroes/gangneung-daechangri-flagpole-supports.glb",
-      "sha256": "dcb5fe930808aacb5ab69bde957b08a933d042adb0e7460dc10076f21bbd2e70",
-      "bytes": 902784,
+      "sha256": "5b0c04aa32205526e960636fdec0baa34cd4f2d0544022578d7189e1f6ef8ed6",
+      "bytes": 902616,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 7,
-      "geomBits": 2303,
-      "matchedBits": 2303,
+      "geomBits": 2274,
+      "matchedBits": 2274,
       "matchRate": 1,
-      "zScore": 47.9896,
-      "tris": 37936
+      "zScore": 47.6865,
+      "tris": 37944
     },
     {
       "path": "models/heroes/gangneung-gulsansa-flagpole-supports.glb",
@@ -9722,17 +9722,17 @@
     {
       "path": "models/heroes/gimje-geumsansa-flagpole-supports.glb",
       "watermarkId": "models/heroes/gimje-geumsansa-flagpole-supports.glb",
-      "sha256": "80795bd7b226d051dddcaa121912430abfb741ec29dc0df44bfd7c630b729c5c",
-      "bytes": 1216648,
+      "sha256": "9a90e7dacb48400dbf252c1d50667ab005f34c540129f70eea68555de6751d98",
+      "bytes": 1214348,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
       "geomMask": 7,
-      "geomBits": 2912,
-      "matchedBits": 2911,
-      "matchRate": 0.999657,
-      "zScore": 53.9259,
-      "tris": 46928
+      "geomBits": 2936,
+      "matchedBits": 2935,
+      "matchRate": 0.999659,
+      "zScore": 54.148,
+      "tris": 46918
     },
     {
       "path": "models/heroes/gimje-geumsansa-hexagonal-pagoda.glb",
@@ -13222,8 +13222,8 @@
     {
       "path": "models/heroes/hongseong-ogwanri-flagpole-supports.glb",
       "watermarkId": "models/heroes/hongseong-ogwanri-flagpole-supports.glb",
-      "sha256": "6639df3f705b6c3a0d391d7cdc0bbcd5479dce0cf709ead5e3995dbae4b222ee",
-      "bytes": 1091112,
+      "sha256": "6a91aac7d5a1cb3c28b2e60a8387b29cd03c49fa848e7a263c4efb11b14b5bcb",
+      "bytes": 1091332,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
@@ -23324,8 +23324,8 @@
     {
       "path": "models/heroes/seosan-bowonsa-flagpole-supports.glb",
       "watermarkId": "models/heroes/seosan-bowonsa-flagpole-supports.glb",
-      "sha256": "8c3fc4e1def86712c773be3e3f94afa8a254204636702268b545b8a3ef04e1e9",
-      "bytes": 1084456,
+      "sha256": "7498c6b6b9412121804aff8b7af617fbbc73b24781d6febda2e347b77f8417b8",
+      "bytes": 1084688,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
@@ -27896,8 +27896,8 @@
     {
       "path": "models/heroes/yeongju-buseoksa-flagpole-supports.glb",
       "watermarkId": "models/heroes/yeongju-buseoksa-flagpole-supports.glb",
-      "sha256": "b5d9251c4a082735cc38f16f429e5f7471468698df4ff646eebbcd2ef890c262",
-      "bytes": 1038988,
+      "sha256": "d952d39860fb2bca41f2abf7dddf573bde6ae2d7741caa39a0b260652f7cf3c1",
+      "bytes": 1039220,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.00001,
