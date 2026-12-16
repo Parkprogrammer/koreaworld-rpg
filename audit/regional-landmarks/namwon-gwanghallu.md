@@ -404,8 +404,16 @@ The two [OSM edges](https://www.openstreetmap.org/way/666037082) above again giv
 
 수정 전후 파일을 다시 열어 높이 2.555 m에서 구멍마다 1 mm 간격으로 501곳을 검사했다. 통과한 광선은 동쪽 279개에서 371~373개, 연못 쪽 281~282개에서 374~376개로 늘었다. 높이 2.63 m에서는 모두 막혔다. 정면 다섯 칸, 들린 용마루 양끝과 요선각 지붕 단차를 확인했다. 기존 용량과 삼각형 수를 유지했다. 같은 지도 윤곽에서 계산한 연못 방향 약 187도와 기존 회전값이 가리키는 약 7.2도가 다르다. 중심과 지면 높이, 방위를 별도로 확인할 때까지 기존 등록을 유지한다.
 
+### East cap at the pond corner / 연못 쪽 동측 난간 모서리
+
+The [KHS east photograph](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?elementsUid=&ctptNo=1123502810000&type=O&sn=5&isDetail=true) shows the cap extending left past the first upright by roughly a third of the neighboring panel. Its date is unknown. [November 2020 A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) and the [April 2016 corner](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) support the continuous turn below the lower gable. Neither resolves a special panel pitch or the hidden joint. Keep nine equal intervals. The 0.22 m projection from the post axis and square butt joint are estimates.
+
+[Before](namwon-gwanghallu-east-cap-before-detail.jpg) the two caps ended on their axes, leaving an open notch. [After](namwon-gwanghallu-east-cap-after-detail.jpg) the east cap passes the post and the pond cap meets its inner face. Nine end rays checked the projection and all 41 top samples at 4 mm spacing hit the revised joint. The [pond baseline](namwon-gwanghallu-east-cap-before-pond.jpg) and [revised view](namwon-gwanghallu-east-cap-after-pond.jpg) retain the five bays, raised ridge ends, continuous pierced rail and lower stepped wing seen in the [2015 front view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and April oblique. Both GLBs passed the 24 wing opening checks. The two OSM edges cited above give 96.99 and 96.98 degrees along the building. The implied pond normal still conflicts with the registered yaw. Leave placement on hold.
+
+촬영일 미상의 국가유산청 동측 사진에서 손스침은 모서리 기둥을 지나 난간 한 칸의 약 삼분의 일만큼 나온다. 2020년 11월 우측면도와 2016년 4월 사선 사진만으로 끝 칸의 폭 차이는 확인할 수 없어 아홉 칸 간격을 유지했다. 기둥 중심에서 돌출 길이 0.22 m와 맞댄 방식은 추정이다. 두 부재가 중심선에서 끊겨 생긴 홈을 메우고 끝면 9곳과 윗면 41곳을 검사했다. 수정 전후 연못 쪽에서 본루 다섯 칸, 들린 용마루 양끝, 요선각 지붕 단차와 난간 구멍 24개를 확인했다. 지도상 연못 방향 약 187도와 등록 각도가 달라 배치 변경을 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the seventh course below the pendant with the short insert in the eighth in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). Check the two seventh-course joints against both barrel edges before changing the estimated 1.24 m center interval. Retain the three unequal arches and pendants within 1,047,892 bytes, 14,956 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), check the tenth course against the ninth in the [20 February 2006 underside photograph](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). Check whether the estimated joint offset from -1.12 to -0.75 m follows the visible stagger on the photographed half before repeating it elsewhere. Preserve three unequal spans, the pendants, 1,047,892 bytes, 14,956 triangles and one draw as limits.
 
-다음은 보성 벌교 홍교다. 2006년 2월 20일 하부 사진에서 용두석 아래 일곱째 단의 두 줄눈을 홍예 양끝과 여덟째 단의 짧은 돌에 대조한다. 가운데 간격 추정치 1.24 m는 대조 후 수정 여부를 정한다. 폭이 다른 홍예 세 칸과 용두석 세 개를 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2006년 2월 20일 하부 사진에서 용두석 아래 아홉째와 열째 단의 줄눈 위치를 대조한다. 모델에서 -1.12 m에서 -0.75 m로 옮겨지는 줄눈이 사진과 맞는지 확인한 뒤 다른 구간에 적용할지 판단한다. 폭이 다른 홍예 세 칸과 용두석을 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.

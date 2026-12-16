@@ -326,7 +326,12 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
             buried_ends=level == 0.19)
 
     member("wood", (start+end)/2, 0.05, span, 0.18, 0.14)
-    member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
+    # The KHS east view shows the return cap projecting past the pond
+    # corner. Estimate its reach from the adjacent pitch. Butt the long
+    # cap against its inner edge to avoid overlapping top faces.
+    cap_start = start - .22 if group == "east-apron-and-rail" else start
+    cap_end = end - .07 if group == "pond-apron-and-rail" else end
+    member("wood", (cap_start+cap_end)/2, 0.68, cap_end-cap_start, 0.14, 0.085)
     if pierced:
         for i, (a, b) in enumerate(zip(positions, positions[1:])):
             pierced_apron(group, (a+b)/2, b-a, fixed, along_x,
