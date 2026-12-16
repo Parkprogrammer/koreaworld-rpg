@@ -185,6 +185,32 @@ const [x,z,u,v]=slip.slice(-4), half=Math.hypot(outerX-innerX,outerZ-innerZ)/2;
 const centre=((outerZ-v)*(u-x)-(outerX-u)*(v-z))/Math.hypot(u-x,v-z);
 setBounds(12017,bounds[12021]);
 setBounds(12020,[decimetre(half-centre),decimetre(half+centre)]);
+// At the south fork, the HD U-turn and the SW slip each follow a
+// single chain. The wide ribbons include the swept area, not four lanes.
+// Project the surveyed points onto the graph. Width follows the lane pair.
+function fitBend(id,k,x,z,endX,endZ) {
+  const P=map.mapRoads[id].slice(2), out=[];
+  assert.deepEqual(P.slice(0,2),[3061,9470]);
+  while(Math.hypot(x-endX,z-endZ)>.1) {
+    const next=links.filter(([a,b,,,kind])=>kind===k && Math.hypot(a-x,b-z)<.1);
+    assert.ok(next.length===1 && out.length<20,'Check HD bend '+id);
+    let best=Infinity, signed;
+    for(let i=2;i<P.length;i+=2) {
+      const a=x-P[i-2], b=z-P[i-1], dx=P[i]-P[i-2], dz=P[i+1]-P[i-1];
+      const length=Math.hypot(dx,dz), t=Math.max(0,Math.min(1,(a*dx+b*dz)/(length*length)));
+      const d=Math.hypot(a-t*dx,b-t*dz);
+      if(d<best) { best=d; signed=(b*dx-a*dz)/length; }
+    }
+    assert.ok(best<4,'Check bend shape '+id);
+    out.push(signed);
+    [,,x,z]=next[0];
+  }
+  assert.ok(out.length>=7,'Missing HD bend '+id);
+  const centre=median(out);
+  setBounds(id,[decimetre(half-centre),decimetre(half+centre)]);
+}
+fitBend(12012,1,3061.3,9469.4,3052.3,9533.1);
+fitBend(12013,91,3064.3,9468.4,3085.5,9460.4);
 if (process.argv.includes('--check')) {
   assert.deepEqual(changed,[]);
   assert.equal(pending.length,0);

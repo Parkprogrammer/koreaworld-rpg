@@ -399,7 +399,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
       // Where viaducts or ramps overlap ground roads, a top-down collider
       // cannot identify which lane is usable. Prefer a surveyed side fit.
       const sides = opt?.laneBounds?.[ri];
-      if (ow && sides) [e.cl,e.cr] = sides;
+      if (ow && sides) { [e.cl,e.cr] = sides; e.fitted = 1; }
       e.bridge = h === 1; e.ri = ri; if (ow) ow[1] ? e.sep = ow[1] : e.ow = 1;
       edges.push(e); nodes[e.u][3].push(e.id);
     }
@@ -2308,8 +2308,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
         }
         // 우회전 합류에서는 이미 교차로를 통과 중인 직진차가 현재 시선 뒤에
         // 있어도 외측 차로를 선점한다. 차체가 꺾이기 전에 합류점 앞에 여유를 둔다.
-        if (!o.kind && ag.turn === 2 && ag.edge !== o.ref.edge && o.ref.edge?.v === ag.edge.v &&
-            !o.ref.turn && o.ref.bx >= 0 && o.ref.bt < ag.bt && ag.nx && ag.nx === o.ref.nx &&
+        // A surveyed U-turn at an unsignalled merge also yields to through traffic.
+        if (!o.kind && ag.turn && ag.edge !== o.ref.edge && o.ref.edge?.v === ag.edge.v &&
+            !o.ref.turn && (ag.turn === 2 && o.ref.bx >= 0 && o.ref.bt < ag.bt || ag.edge.fitted && ag.bx < 0) &&
+            ag.nx && ag.nx === o.ref.nx &&
             pickLane(ag,ag.nx,1) === pickLane(o.ref,ag.nx,1)) {
           const left = ag.edge.L - m[0], om = o.ref.motion;
           const front = o.ref.edge.L - om[0] - o.ref.len * .5;
@@ -2748,13 +2750,14 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       // 차로를 바꾸는 순간 뒤차 쪽으로 건너뛰지 않도록 회전 구간을 늘린다.
       const tight = dot <= -.5 && dot > -.8 && e.ow && n.sep && ag.turn === 2 && !e.ring && !n.ring && e.L >= 40 && n.L >= 40;
       // 거의 직진이어도 분리도로에서 양방향 도로로 나가면 차로 중심이 옆으로 이동한다.
-      const join = dot >= .97 && (e.forkEnd && !n.ow && !n.sep && ag.lane > 0 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
+      // Surveyed lane centres may move sideways even when both axes line up.
+      const join = dot >= .97 && (e.fitted || n.fitted || e.forkEnd && !n.ow && !n.sep && ag.lane > 0 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
       // A long bus needs room for the tail to clear the through lane
       // before it finishes a shallow turn onto a one-way branch.
       const R = Mmin(tight || ag.turn === 1 && wideLeft(e, n) ? 18 :
         ag.isBus && dot > .75 && n.ow && ag.turn === 2 ? 9 + ag.len * .5 : 9, e.L * 0.45, n.L * 0.45);
       if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane, merging ? lo : undefined); const ax = _lp[6], az = _lp[7];
+        laneP(ag, e, e.L - R, ag.lane, merging || e.fitted ? lo : undefined); const ax = _lp[6], az = _lp[7];
         laneP(ag, n, R, pickLane(ag, n, 1)); const qx = _lp[6], qz = _lp[7], det = e.dx1 * n.dz0 - e.dz1 * n.dx0;
         const u = Mabs(det) > 0.05 ? ((qx - ax) * n.dz0 - (qz - az) * n.dx0) / det : -1, ok = !join && u > 0 && u < 3 * R;
         ag.cv = [ax, az, ok ? ax + e.dx1 * u : (ax + qx) / 2, ok ? az + e.dz1 * u : (az + qz) / 2, qx, qz, R, 0];

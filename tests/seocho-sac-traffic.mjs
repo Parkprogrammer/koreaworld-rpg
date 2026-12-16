@@ -42,6 +42,13 @@ for(const t of [.25,.75]) {
 }
 const merge=(slip.cr-slip.cl)/2;
 assert.ok(merge>2 && merge<3,'slip approaches the outer side of the connector');
+// The wide turning ribbons include swept area. A four-lane shortcut
+// would share the inside through lane before clearing the junction.
+for (const id of [12012,12013]) {
+  const e=edge(id);
+  assert.ok(e.cl+e.cr>=3 && e.cl+e.cr<3.7,'one surveyed lane at '+id);
+  assert.ok(Math.abs(e.cr-e.cl)<1.2,'stay near the surveyed centre at '+id);
+}
 // The default road widths span the open ramp. Sweep a 10 x 2.5 m body
 // down both surface lanes and retain clearance from the outer retaining wall.
 const L=Math.hypot(57,149.3), east=57/L, south=149.3/L;
