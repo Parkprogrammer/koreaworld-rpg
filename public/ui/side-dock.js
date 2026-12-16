@@ -67,6 +67,18 @@ body.mb-land #god-q .sd-grip::after{content:"";position:absolute;inset:-3px -18p
 body.mb-touch #hud.xp #near{white-space:normal;overflow-wrap:anywhere}
 /* 낮은 가로 화면에서는 알림을 양쪽 조작부 사이, 탑승 버튼 아래의 첫 안내 자리로 보낸다. */
 @media(min-width:740px) and (max-height:420px){
+  /* Leave the joystick and the context column free even for long citizen names. */
+  body.mb-land #npc-prompt {
+    left:calc(50% - 68px + (var(--mb-l,0px) - var(--mb-r,0px)) / 2);
+    box-sizing:border-box;max-width:calc(100vw - 424px - var(--mb-l,0px) - var(--mb-r,0px));
+    white-space:normal;overflow-wrap:anywhere;line-height:1.25;padding:6px 10px
+  }
+  /* The wish already scrolls. Reserve two lines above the transit action. */
+  body.mb-land:has(#npc-prompt[style*="block"]) #god-wish:not(.min){
+    box-sizing:border-box;max-height:calc(100dvh - 238px - var(--mb-t,0px) - var(--mb-b,0px))
+  }
+  /* Override the expanded citizen HUD top inset in npc.css. Bottom stays fixed. */
+  body.mb-land:has(#npc-life-btn):has(#hud.xp #hud-me) #toast,
   body.mb-land:has(#npc-life-btn):has(#hud.xp) #toast,
   body.mb-land:has(#npc-life-btn):not(:has(#hud.xp)) :is(#toast,.nw-here){
     top:auto!important;bottom:calc(4px + var(--mb-b,0px))!important;left:calc(144px + var(--mb-l,0px))!important;
