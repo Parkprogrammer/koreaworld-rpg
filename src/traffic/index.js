@@ -741,17 +741,34 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   const refreshViaducts = (px, pz, force) => {
     const cc = streamer?.committedCount ?? 0, had = vEdges.length;
     if (!streamer?.roadWaysAround || (!force && cc === lastVC)) return;
-    lastVC = cc; vEdges.length = 0;
+    const before = had ? share : 0;
+    lastVC = cc; vEdges.length = 0; mixX = Infinity;
     for (const s of streamer.roadWaysAround(px, pz, 550)) if (s.ys && s.c <= 4 && s.w >= 4.5) {
       let list = decks.get(s);
       if (!list) {
         list = viaductEdges(s, deckId);
         deckId -= list.length;
+        // Deck IDs are allocated in chunk load order. Derive a stable
+        // direction-specific seed without changing routing or merge IDs.
+        if (!krN) for (const e of list) e.krSeed = (hashSeed(Mround(e.pts[0]), Mround(e.pts[1])) * 4294967296 ^
+          hashSeed(Mround(e.mx), Mround(e.mz)) * 4294967296) >>> 0;
         decks.set(s, list);
       }
       for (const e of list) vEdges.push(e);
     }
-    if (!force && !had && vEdges.length) for (let i = 1; i < agents.length; i += 2) { const a = agents[i]; if (a !== ridingAgent && !a.edge?.ys && (!a.active || canRetire(a, px, pz))) spawnAgent(a, px, pz, i + 1); }
+    // The first tile may lie outside the spawn ring. As nearer links
+    // arrive only move hidden slots newly assigned to this level.
+    if (!force && vEdges.length && (!had || !krN && vEdges.length > had && deckShare(px, pz) > before)) for (let i = 0; i < agents.length; i++) {
+      const a = agents[i];
+      if (a === ridingAgent || a.edge?.ys || a.active && !canRetire(a, px, pz)) continue;
+      if (krN || a.isBus || a.hw || a.fz || a.police || a.emg) {
+        if (had || !(i & 1)) continue;
+      } else {
+        const u = deckSeed(px, pz, i + 1);
+        if (a.hl || a.run || a.sch || a.ns || a.off || u < before || u >= deckShare(px, pz)) continue;
+      }
+      spawnAgent(a, px, pz, i + 1);
+    }
   };
   const root = Object.assign(new THREE.Group(), { name: 'seoul-ai-traffic' });
   scene.add(root);
@@ -852,7 +869,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const m = base.clone(), uA = { value: A }, uW = { value: uB }, uZ = { value: zM < 2.3 ? zM - 0.3 : 0 }, f = base.onBeforeCompile;
     // MeshStandardMaterial.copy resets defines. Preserve the GLB paint mask on detailed vehicle trim.
     if (base.defines.TGLB) m.defines.TGLB = base.defines.TGLB;
-    m.onBeforeCompile = s => { f(s); s.uniforms.uA = uA; s.uniforms.uW = uW; s.uniforms.uZ = uZ; if (g.busRows) s.uniforms.uBusRows.value = g.busRows; };
+    m.onBeforeCompile = s => { f(s); s.uniforms.uA = uA; s.uniforms.uW = uW; s.uniforms.uZ = uZ; s.uniforms.uLens = { value: TM.roadLens?.[name] || [0,0,0,0,0,0,0,0] }; if (g.busRows) s.uniforms.uBusRows.value = g.busRows; };
     m.uZ = uZ.value;
     m.wR = uB[1] || 0.33; m.wA = A; m.wB = wb;
     return finishCar(m, g, name);
@@ -1461,12 +1478,48 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     const run = approach && e.rw ? e.rw.z.s0 - e.rw.o : 0;
     return (run >= 30 ? Mmin(e.L, run) : e.L) * (0.15 + 0.65 * hashSeed(salt, e.krSeed ?? e.id));
   };
+
+  // Estimate nearby drivable lane metres from road geometry. A short link
+  // crossing the search radius must not take half the local vehicle slots.
+  // Rotate a low-discrepancy sequence by road bucket so contiguous fleet
+  // slots do not repeatedly favor one level on a small budget.
+  const deckSeed = (x, z, salt) => (hashSeed(Mfloor(x / 250), Mfloor(z / 250)) + salt * .61803398875) % 1;
+  let mixX = Infinity, mixZ = 0, share = 0;
+  const deckShare = (x, z) => {
+    const near = SPAWN_R[0] ** 2, far = SPAWN_R[1] ** 2;
+    if ((x - mixX) ** 2 + (z - mixZ) ** 2 <= near) return share;
+    mixX = x; mixZ = z;
+    const mass = e => {
+      if (e.cf || !e.ys && e.L < 22 || (e.mx - x) ** 2 + (e.mz - z) ** 2 > (SPAWN_R[1] + e.L * .5) ** 2) return 0;
+      const P = e.pts;
+      let size = 0;
+      for (let j = 1; j < e.cumLen.length; j++) {
+        const L = e.cumLen[j] - e.cumLen[j - 1], n = Mceil(L / 40), p = j * 2;
+        for (let i = 0; i < n; i++) {
+          const t = (i + .5) / n, dx = P[p - 2] * (1 - t) + P[p] * t - x, dz = P[p - 1] * (1 - t) + P[p + 1] * t - z;
+          const d = dx * dx + dz * dz;
+          if (d >= near && d <= far) size += L / n * (1.25 - d / far);
+        }
+      }
+      return size && !e.ys && !e.bridge && coverAt?.(e.mx, e.mz) === 3 ? 0 : size * laneCount(e);
+    };
+    let upper = 0, street = 0;
+    for (const e of vEdges) upper += e.vm = mass(e);
+    if (upper) eachNear(edgeBuckets, Mfloor(x / 250), Mfloor(z / 250), i => street += mass(edges[i]), Mceil(SPAWN_R[1] / 250));
+    return share = upper ? upper / (street + upper) : 0;
+  };
   function pickSpawnEdge(px, pz, wantBus, salt, ring = wantBus ? (krN && krR.length ? BUS_RK : BUS_R) : SPAWN_R, hw, zn) {
     _candEdges.length = 0;
     const lo2 = ring[0] ** 2, hi2 = ring[1] ** 2, ca = (st?.camYaw ?? (st?.yaw ?? 0) - PI) + PI, fx = Msin(ca), fz = Mcos(ca);
+    // A long arterial can extend into the ring even when its midpoint is outside.
+    // Use the same seeded chainage as placement. Half the arc length bounds
+    // distance to the midpoint of the chord, even for a winding polyline.
+    const local = !krN && !wantBus && !hw && !zn && ring === SPAWN_R;
     const ok = e => {
       let dx = e.mx - px, dz = e.mz - pz;
-      if (e.rw && !wantBus && !hw && !zn) {
+      if (local || e.rw && !wantBus && !hw && !zn) {
+        const r = ring[1] + e.L * .5;
+        if (dx * dx + dz * dz > r * r) return false;
         _cp[0] = spawnS(e, salt, true);
         sampleEdgeAt(e, _cp, _cp);
         dx = _cp[0] - px; dz = _cp[1] - pz;
@@ -1499,7 +1552,15 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     }
     // [BLDG-B] regional coaches start on their terminal loops (planRegionalCoaches spawn edges) when one is out of view
     if (hw && krCS.length) { for (const e of krCS) if (!e.dead && ok(e)) _candEdges.push(e); if (_candEdges.length) return _candEdges[Mfloor(hashSeed(Mround(px) + salt * 97, Mround(pz) + salt * 53) * _candEdges.length)]; }
-    if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && ok(e)) _candEdges.push(e);
+    if (vEdges.length && local) {
+      const weight = deckShare(px, pz), u = deckSeed(px, pz, salt);
+      if (u < weight) {
+        let sum = 0;
+        for (const e of vEdges) if (e.vm && ok(e)) { _candEdges.push(e); sum += e.vm; }
+        let pick = sum * (u / weight);
+        for (const e of _candEdges) if ((pick -= e.vm) < 0) return e;
+      }
+    } else if (vEdges.length && (salt & 1)) for (const e of vEdges) if ((!wantBus || e.b) && !(hw && e.c) && (!zn || (FX ? FX.edgeOk(zn, e) : zn === 'sweep')) && ok(e)) _candEdges.push(e);
     if (!_candEdges.length && edges.length) {
       const r = Mceil(ring[1] / 250);
       const scan = fn => eachNear(edgeBuckets, Mfloor(px / 250), Mfloor(pz / 250), id => { const e = edges[id]; if (fn(e)) { let k = e.kr && !e.c && !wantBus && !hw && !zn && RX?.HW_SPAWN ? Mmax(2, Mround(e.L / 1000 * RX.HW_SPAWN)) : 1 + (e.c <= 2 && !wantBus); while (k--) _candEdges.push(e); } }, r);
@@ -1729,11 +1790,21 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       return writeInstanceMatrix(ag);
     }
     updateAgentPose(ag, 1);
+    // Check the final lane offset and stop-line clamp. The ordinary
+    // player cone cannot exclude all visible lanes under an aerial camera.
+    let blocked = false;
+    if (!krN && !at && !ring && !ag.isBus && !ag.hw && !ag.fz) {
+      const d = (m[4] - px) ** 2 + (m[6] - pz) ** 2;
+      blocked = d < SPAWN_R[0] ** 2 || d > SPAWN_R[1] ** 2 || !anyView && inShot(ag);
+    }
     // 다른 차와 겹치는 자리에는 나타나지 않는다.
-    for (const o of agents) if (o !== ag && o.active && o.edge && !(jq && (o.edge === qe && (o.lane !== ag.lane || o.motion[0] - o.len * 0.5 > m[0]) ||
+    if (!blocked) for (const o of agents) if (o !== ag && o.active && o.edge && !(jq && (o.edge === qe && (o.lane !== ag.lane || o.motion[0] - o.len * 0.5 > m[0]) ||
         ((qe !== e && o.edge === e) || (qe === e && o.edge === e.jup)) && e.jup?.el < 0 && e.jup.dx1 * e.dx0 + e.jup.dz1 * e.dz0 > .96 &&
         Mhypot(o.motion[4]-m[4],o.motion[6]-m[6]) > (o.len+ag.len)*.5)) && Mabs(o.motion[4] - m[4]) < 10 && Mabs(o.motion[6] - m[6]) < 10 && (!o.edge.ys && !e.ys || Mabs(o.motion[5] - m[5]) < 3.5)) {
       if (jq && rush.opposite(qe, ag, o)) continue;
+      blocked = true; break;
+    }
+    if (blocked) {
       if (tries && !at) { ag.jrF = _jamF; return spawnAgent(ag, px, pz, salt + 17, ring, tries - 1); }
       ag.active = false; ag.edge = null; ag.jrF=_jamF; writeInstanceMatrix(ag); return false;
     }
@@ -2209,6 +2280,9 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   function initSpawn(px, pz) {
     refreshViaducts(px, pz, 1);
     anyView = true;
+    // A full teleport respawns every slot. Only this visit's accepted
+    // positions should reserve space, not the outgoing traffic snapshot.
+    if (!krN) for (const a of agents) a.active = false;
     for (let i = 0; i < agents.length; i++) spawnAgent(agents[i], px, pz, i + 1);
     anyView = false; tpFresh = 2;
     for (const im of meshList) im.instanceMatrix.needsUpdate = true;

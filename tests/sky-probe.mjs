@@ -4,7 +4,7 @@ import { SkyProbe } from '../src/sky-probe.js';
 import { readFileSync } from 'node:fs';
 import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLight } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
-import { minifyGLSL } from '../scripts/vite-glsl-minify.mjs';
+import { minifyGLSL, minifyGLSLInCode } from '../scripts/vite-glsl-minify.mjs';
 import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
 import { createRequire } from 'node:module';
 import { threeShaderAssetsPlugin } from '../scripts/vite-three-shader-assets.mjs';
@@ -27,6 +27,24 @@ assert.match(blueHour, /smoothstep\(\.035,\.12,vSunDirection.y\)\)\*\(1\.-uOvc\)
   const packed = plugin.transform.call({
     emitFile({source}) { assets.push(JSON.parse(source)); return 'pack'; },
   }, addon, file);
+  // The BRDF convolution, cubemap conversion and tone mapper share the
+  // same fetch. Compare the exact GLSL the inline production build used.
+  for (const [path, n] of [
+    ['extras/PMREMGenerator.js', 5],
+    ['renderers/webgl/WebGLOutput.js', 2],
+    ['renderers/WebGLCubeRenderTarget.js', 2],
+  ]) {
+    const id = createRequire(import.meta.url).resolve('three/src/'+path);
+    const raw = readFileSync(id,'utf8').replaceAll('\r\n','\n');
+    const constants = Object.fromEntries(Array.from(raw.matchAll(/^const (\w+_SAMPLES) = (\d+);/gm),
+      ([, k, v]) => [k,v]));
+    const code = plugin.transform.call({ emitFile(){assert.fail('additional shader fetch');} },raw,id);
+    const inline = minifyGLSLInCode(raw) || raw;
+    const programs = Array.from(inline.matchAll(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g),
+      ([, text])=>text.replace(/\$\{\s*(\w+)\s*\}/g, (_,k)=>constants[k]));
+    assert.equal(programs.length,n);
+    assert.deepEqual(Array.from(code.matchAll(/threeShaderData\[(\d+)\]/g), m=>assets[0][+m[1]]),programs);
+  }
   const slot = name => assets[0][Number(packed.match(new RegExp(name + String.raw`: threeShaderData\[(\d+)\]`))[1])];
   assert.equal(assets.length, 1);
   assert.equal(slot('vertexShader'), minifyGLSL(Sky.SkyShader.vertexShader));

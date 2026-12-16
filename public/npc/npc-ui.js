@@ -384,10 +384,15 @@ export function create(X) {
   const atMeeting = n => waiting?.id === n.uuid && waiting.here() && waiting.near();
   // Recognise the arrival before suggesting another plan. A reply from the
   // player still has to happen in person to complete the meeting.
-  const asksForMeal = t => /^(?:(?:우리\s*)?(?:지난|저)번(?:에|엔)?\s*뭐\s*(?:먹었|시켰)(?:죠|지|어|어요)|what did we have last time)[?？]?$/i.test(t.trim());
   const menuLine = order => `${order.name}에서 ${order.dish} 드셨잖아요. 같이 앉았던 자리도 기억나요.`;
   const declineTable = '그럼 오늘은 여기서 얘기해요.';
   const compact = t => t.normalize('NFKC').trim().replace(/[.!?~。 ]+$/,'').replace(/\s/g,'').toLowerCase();
+  function orderWhen(text) {
+    const t = compact(text);
+    const ko = /^(?:우리|내가|제가)?((?:지난|저)번(?:에|엔)?|오늘은?|지금은?|방금|이번엔?)(?:우리|내가|제가)?(?:[뭐뭘](?:먹었|시켰|마셨|주문했)|메뉴(?:가|는)?뭐였)(?:죠|지|어|어요|나요|더라)$/.exec(t);
+    if (ko) return /^(?:지난|저)번/.test(ko[1]) ? 'last' : 'served';
+    if (/^whatdid(?:we|i)(?:have|get|order|eat|drink)(?:lasttime|today)?$/.test(t)) return t.endsWith('lasttime') ? 'last' : 'served';
+  }
   function noTable(text,order) {
     const t = compact(text).replace(/[,，]/g,''), place = compact(order.name).replace(/[,，]/g,'');
     return /^(?:아니(?:요|야)?|아뇨|취소|(?:오늘은)?안갈래요?|(?:괜찮아요|아니요)?다음에(?:요|가요|갈게요)?|no(?:thanks)?|maybenexttime|nottoday|nevermind)$/.test(t) ||
@@ -398,7 +403,7 @@ export function create(X) {
     const o = v.receipt;
     if (!o || v.order()?.row !== o.row) return;
     if (v.named && noTable(text,o)) return declineTable;
-    if (asksForMeal(text)) {
+    if (orderWhen(text) === 'last') {
       v.named = 'dish';
       return menuLine(o);
     }
@@ -948,7 +953,7 @@ export function create(X) {
   function vary(n, c, text, lv, rep, table) {
     const rc = said.get(n.uuid) || [], pick = a => { const fr = a.filter(x => !rc.includes(x)); return (fr.length ? fr : a)[Math.random() * (fr.length || a.length) | 0]; };
     if (CI) {
-      const h = effH(), P = CI[lv === 'L0' ? 'c' : 'p'], u = String(text).trim(), it = u !== ui.gr && CI.rx.find(([, r]) => r.test(u))?.[0];
+      const h = effH(), P = CI[lv === 'L0' ? 'c' : 'p'], u = String(text).trim(), it = u !== ui.gr && (table && /^(?:how(?:’s|'s| is) |what(?:’s|'s| is) on )?(?:the )?menu[?.! ]*$/i.test(u) ? 'eat' : CI.rx.find(([, r]) => r.test(u))?.[0]);
       const nx = n.plan?.find(r => r[0] > h && r[2] !== 'home_rest'), an = n.anchors || {};
       const v = { o: occOf(n), d: n.districtShort || n.district, p: c.placeLabel, h: an.home?.label, l: an.leisure?.label || c.placeLabel, k: an.work?.label || c.placeLabel,
         t: CI.tod[h < 5 ? 0 : h < 11 ? 1 : h < 14 ? 2 : h < 18 ? 3 : h < 21 ? 4 : 5], a: ui.ak[c.activity] || c.activity, wx: CI.wxk[c.weather] || T.wk[c.weather] || c.weather,
@@ -1068,7 +1073,10 @@ export function create(X) {
     const peer = !remote && !invite && text !== ui.gr && S.open && nearbyAdult(n);
     const local = canChat(n,peer), manual = local && life?.manual;
     const intro = text !== ui.gr && introduction(text);
-    const prior = local && asksForMeal(text) && bondStatus(book[n.uuid]?.bond,now) === 'close' &&
+    // The live receipt can already include today's drink. A table keeps
+    // the previous visit with this particular guest and storefront.
+    const table = local && peer.table, when = local && orderWhen(text);
+    const prior = when === 'last' && !table && bondStatus(book[n.uuid]?.bond,now) === 'close' &&
       sharedOrder(G(),life?.n?.uuid,n.uuid);
     const later = tableReply, date = local && peer.afterMeet;
     tableReply = null;
@@ -1123,12 +1131,14 @@ export function create(X) {
     if (welcomeBack && note.tags?.[2] === 'here' && !SY) void syP();
     // This companion has no order of their own. Only the item seen
     // at our table or the previous shared receipt belongs in the reply.
-    const table = local && peer.table;
+    const request = when && T.atTable?.order;
     const voice = table && T.atTable?.yours && !turn &&
-      /^(?:(?:너는?|혹시|그럼)\s*)?(?:뭐|무엇을)\s*(?:드셨(?:어요|나요|습니까)|시키셨(?:어요|나요|습니까)|(?:먹었|마셨|시켰)어(?:요)?|주문하셨(?:어요|나요|습니까))[?？.!~ ]*$|^what did you (?:order|have|eat|drink)[?.! ]*$/i.test(text.trim()) &&
+      (request || /^(?:(?:너는?|혹시|그럼)\s*)?(?:뭐|무엇을)\s*(?:드셨(?:어요|나요|습니까)|시키셨(?:어요|나요|습니까)|(?:먹었|마셨|시켰)어(?:요)?|주문하셨(?:어요|나요|습니까))[?？.!~ ]*$|^what did you (?:order|have|eat|drink)[?.! ]*$/i.test(text.trim())) &&
       selectHonorificRegister(n,ir,ir);
-    const atTable = voice && fillC(T.atTable.yours[voice.level][table.served ? 2 : table.last ? 1 : 0],
-      {dish:table.served || table.last});
+    const atTable = voice && fillC(request ?
+      request[voice.level][(when === 'last' ? 0 : 2) + (table[when] ? 1 : 0)] :
+      T.atTable.yours[voice.level][table.served ? 2 : table.last ? 1 : 0],
+      {dish:request ? table[when] : table.served || table.last});
     const privateLine = answerNote ? response || SY?.tell(n,{...c,todHour:effH()},'mind',note.tags[3] === 'f' ? 'L0' : 'L1') ||
       (note.tags[3] === 'f' ? '오늘은 이렇게 너랑 얘기하는 게 제일 좋네.' : '오늘은 이렇게 얘기하는 게 제일 좋아요.') : welcomeBack ? again : intro ? `${intro} 씨, 반가워요!` :
       arrival || prior && menuLine(prior) || atTable || recognition(text,name,history,book[n.uuid]?.bond,now,turn,msgs.at(-1)?.t,ms.entries);

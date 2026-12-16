@@ -7,10 +7,13 @@ import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
 import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
 import { compileMedian, compileSplit, compileCorridor, compileApproach } from '../scripts/build-road-medians.mjs';
-import { MEDIANS } from '../public/structs/road-paint.js';
+import { fitStationCrossings } from '../scripts/fit-station-crossings.mjs';
+import { MEDIANS,forkEdges } from '../public/structs/road-paint.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
-import { decodeChunk,decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
+import { ChunkCollider, sampleTri } from '../src/streamer.js';
+import { cellOf, plan } from '../public/nav/nav.js';
+import { decodeTerrainTile,decodeChunk,decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 
@@ -58,7 +61,7 @@ async function read(tx,tz) {
   }
   return raw.get(k);
 }
-async function build(tx,tz,{neighbours=true,paint=true,selectLanes}={}) {
+async function build(tx,tz,{neighbours=true,paint=true,selectLanes,xw}={}) {
   const hd=await hdChunk({tx,tz}),nbBufs=[];
   if(!paint && hd)delete hd.paint;
   if(selectLanes)hd.lanes=hd.lanes.filter(selectLanes);
@@ -67,10 +70,126 @@ async function build(tx,tz,{neighbours=true,paint=true,selectLanes}={}) {
     if(b)nbBufs.push(b);
   }
   const dem='chunks/height_'+(tx>>1)+'_'+(tz>>1)+'.bin';
-  self.onmessage({data:{type:'build',lod:'near',buffer:await read(tx,tz),nbBufs,hd,
+  self.onmessage({data:{type:'build',lod:'near',buffer:await read(tx,tz),nbBufs,hd,xw,
     demBuf:fs.existsSync(path(dem))?ab(dem):null}});
   assert.equal(msg.type,'built',msg.message);
   return msg.road;
+}
+// Yongsan Station. Replay the client's actual SXWK stream and inspect only
+// the indexed faces, including where the bus lane slopes across the DEM.
+{
+  const bytes=Buffer.from(ab('data/seoul-crossings.bin'));
+  assert.ok(fitStationCrossings(bytes).equals(bytes),'station crossing bake is current');
+  const xw=[],before=[Buffer.from(bytes.subarray(0,10))];
+  for(let q=10;q<bytes.length;q+=14) {
+    const x=bytes.readInt32LE(q)/10,z=bytes.readInt32LE(q+4)/10;
+    if(!(x===-1077.2 && z===4165.7 || x===-1057.8 && z===4200.6))before.push(bytes.subarray(q,q+14));
+    if(Math.floor(x/500)!==-3 || Math.floor(z/500)!==8)continue;
+    const u=bytes.readInt16LE(q+8)/1e4,v=bytes.readInt16LE(q+10)/1e4;
+    xw.push(x-u*1.8,z-v*1.8,u,v,bytes[q+12]/10,bytes[q+13]);
+  }
+  before[0].writeUInt32LE(before.length-1,6);
+  assert.deepEqual(fitStationCrossings(Buffer.concat(before)),bytes,'repeatable bake, all other rows unchanged');
+  for(const marks of [null,Float32Array.from(xw)]) {
+    const {pos,uv,detail:d,idx}=await build(-3,8,{xw:marks});
+    const g=new BufferGeometry();
+    g.setAttribute('position',new BufferAttribute(pos,3));
+    g.setAttribute('uv',new BufferAttribute(uv,2));
+    g.setIndex(new BufferAttribute(idx,1));
+    const mesh=new Mesh(g);
+    function probe(x,z,expected) {
+      const hits=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0)).intersectObject(mesh);
+      const street=hits.find(h=>d[h.face.a]===0 || d[h.face.a]>=10);
+      const zebra=hits.find(h=>d[h.face.a]===2 && h.uv.y<=3.6);
+      assert.ok(street,'missing street at '+[x,z]);
+      assert.equal(!!zebra,expected,'crossing at '+[x,z]);
+      if(zebra) {
+        const gap=zebra.point.y-street.point.y;
+        assert.ok(gap>.003 && gap<.065,'crossing clearance '+[x,z,gap]);
+      }
+    }
+    probe(-1071.07,4181.46,!marks);
+    probe(-1064.04,4186.62,!marks);
+    probe(-1080.92,4193.55,true);
+    probe(-1073.57,4198.97,true);
+    for(const p of [[-1065.5,4174.6],[-1058.8,4179.8],[-1079.2,4164.2],
+      [-1079.75,4165.50],[-1075.2,4167.1],[-1057.8,4200.6]])probe(...p,!!marks);
+    g.dispose();
+    mesh.material.dispose();
+  }
+  const d=decodeTerrainTile(ab('chunks/height_-2_4.bin'));
+  const collider=new ChunkCollider();
+  collider.setChunk('-3,8',msg.coll,msg.bounds);
+  collider.setRoad('-3,8',msg.road,msg.roadSegs);
+  const game={streamer:{collider},heightAt:(x,z)=>sampleTri(d.heights,d.n,d.n,d.x0,d.z0,d.cell,x,z,d.cover)};
+  // The 19 m side crossing used to route via the artificial pad, 67 m.
+  const a=[-1063.7,4208.9], b=[-1052.2,4193.7];
+  for(const [from,to] of [[a,b],[b,a]]) {
+    const {ok,pts,grid}=await plan(game,...from,...to,{cache:false});
+    const length=pts.slice(1).reduce((s,[x,z],i)=>s+Math.hypot(x-pts[i][0],z-pts[i][1]),0);
+    assert.ok(ok && length>18 && length<22,'Yongsan side crossing route '+length);
+    for(const [x,z,want] of [[-1057.8,4200.6,3],[-1075.2,4167.1,3],[-1071.07,4181.46,1]])
+      assert.equal(grid.kind[cellOf(grid,x,z)],want,'Yongsan navigation grid at '+[x,z]);
+  }
+}
+
+// Yeongdong-daero, north of Samseong Station. The work site splits two
+// offset crossing pairs. Preserve each axis and the unpainted space between
+// the carriageways. Neither a new road survey nor a partial tile may inherit
+// these six projections.
+{
+  const hd=await hdChunk({tx:14,tz:12}), ch=decodeChunk(await read(14,12));
+  const original=structuredClone(hd), fit=forkEdges(hd,ch).marks;
+  assert.deepEqual(hd,original);
+  assert.ok(fit);
+  assert.equal(forkEdges({...hd,stops:hd.stops.slice(1)},ch).marks,undefined);
+  const changed=structuredClone(ch);
+  changed.roads[40].pts[0]++;
+  assert.equal(forkEdges(hd,changed).marks,undefined);
+  const {pos,detail,idx}=await build(14,12);
+  const g=new BufferGeometry();
+  g.setAttribute('position',new BufferAttribute(pos,3));
+  g.setIndex(new BufferAttribute(idx,1));
+  const mesh=new Mesh(g);
+  function probe(x,z,code) {
+    const hits=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0)).intersectObject(mesh);
+    const paint=hits.find(h=>detail[h.face.a]===2 || detail[h.face.a]===3);
+    if(!code)return assert.ok(!paint,'line beyond kerb at '+[x,z]);
+    const street=hits.find(h=>detail[h.face.a]>=10);
+    assert.ok(street && paint && detail[paint.face.a]===code,'missing marking at '+[x,z]);
+    assert.ok(Math.abs(paint.point.y-street.point.y-.022)<.001);
+  }
+  for(const [ri,i,j] of [[50,34,24],[40,36,25]]) {
+    const {pts:[a,b,c,d],w}=ch.roads[ri], len=Math.hypot(c-a,d-b);
+    const tx=(c-a)/len,tz=(d-b)/len, offset=(x,z)=>(x-a)*tz-(z-b)*tx;
+    for(const k of [i,i+1]) {
+      const [x,z,u,v,,depth]=hd.crossings[k], [X,Z,U,V,r,h]=fit.crossings[k];
+      assert.deepEqual([U,V,h],[u,v,depth]);
+      assert.ok(Math.abs((X-x)*u+(Z-z)*v)<1e-6 && Math.abs(offset(X,Z))<.0001);
+      const span=(w/2+h*Math.abs(u*tz-v*tx))/Math.abs(tx*u+tz*v);
+      assert.equal(r,Math.ceil(span*100)/100);
+      for(const t of [-12,-10.9,0,10.9,12])probe(X+t*v,Z-t*u,Math.abs(t)<11?2:0);
+    }
+    const [x,z,X,Z]=hd.stops[j], [l,m,p,q]=fit.stops[j];
+    for(const [u,v] of [[l,m],[p,q]]) {
+      assert.ok(Math.abs((X-x)*(v-z)-(Z-z)*(u-x))/Math.hypot(X-x,Z-z)<.001);
+      assert.ok(Math.abs(Math.abs(offset(u,v))-w/2+.45)<.002);
+    }
+    for(const t of [.02,.5,.98])probe(l+t*(p-l),m+t*(q-m),3);
+  }
+  g.dispose();
+  mesh.material.dispose();
+  const d=decodeTerrainTile(ab('chunks/height_7_6.bin')),collider=new ChunkCollider();
+  collider.setChunk('14,12',msg.coll,msg.bounds);
+  collider.setRoad('14,12',msg.road,msg.roadSegs);
+  const game={streamer:{collider},heightAt:(x,z)=>sampleTri(d.heights,d.n,d.n,d.x0,d.z0,d.cell,x,z,d.cover)};
+  const a=[7352.4,6112.2],b=[7426.4,6102.8];
+  for(const [from,to] of [[a,b],[b,a]]) {
+    const {ok,grid}=await plan(game,...from,...to,{cache:false});
+    assert.ok(ok);
+    for(const [x,z,u,v] of fit.crossings.slice(34,38))for(let t=-10;t<=10;t++)
+      assert.equal(grid.kind[cellOf(grid,x+t*v,z-t*u)],3,'road interrupts crossing '+[x,z,t]);
+  }
 }
 function row(road,x,z,code,ac=0) {
   const {pos:p,col:c,uv,detail:d}=road;

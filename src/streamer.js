@@ -1317,7 +1317,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     const P2 = planes(cam, I4);
     for (const p of tPools.values()) {
       let ch = p.d, o = 0;
-      for (const h of p.hs) { const v = inSphere(P2, ...h.b); if (v !== h.on) h.on = v, ch = 1; }
+      for (const h of p.hs) { const v = h.vis?.visible !== false && inSphere(P2, ...h.b); if (v !== h.on) h.on = v, ch = 1; }
       if (!ch) continue;
       const M2 = p.im.instanceMatrix, A = M2.array;
       for (const h of p.hs) if (h.on && o + h.a.length <= A.length) A.set(h.a, o), o += h.a.length;
@@ -1888,7 +1888,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       let st; do st = it.next(); while (!st.done); // assemble 은 프레임 예산용 제너레이터다. 나무 몇 그루라 한 번에 끝까지 돌린다.
       const g = st.value;
       root.add(g);
-      return () => { shellFree(g); root.remove(g); g.traverse(o => o.isInstancedMesh && o.dispose()); };
+      // Pooled crowns and trunks are not children of g. Share its visibility
+      // bit with both ranges without releasing their instance matrices.
+      for (const h of g.userData.shell || []) h.vis = g;
+      const free = () => { shellFree(g); root.remove(g); g.traverse(o => o.isInstancedMesh && o.dispose()); };
+      free.group = g;
+      return free;
     },
     setSpikeLabel: l => { spLbl = l || null; }, drainDisposals,
     setTreePlacer: fn => { bvFn = fn; bvCmt = -1; }, get treePlacer() { return bvFn; }, setTreeGrid: g => { bvReal = g || BV_EST; bvCmt = -1; }, setTreeAvoid: a => { bvAv = a || []; bvCmt = -1; }, get boulevardTrees() { return bvList; },

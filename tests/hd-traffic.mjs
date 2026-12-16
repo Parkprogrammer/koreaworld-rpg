@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import '../scripts/lib/han-river.mjs';
 import makeRoadArrows from '../public/app-ext/road-arrows.js';
 import { MEDIANS } from '../public/structs/road-paint.js';
-import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
+import { buildRoadGraph, signalPhaseState, parseSeoulSignals } from '../src/traffic/index.js';
 import { hdNear } from '../public/traffic-ext/hd-roads.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
 
@@ -203,6 +203,62 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
       assert.equal(m.mapOW[i],'1','Preserve the one-way route '+i);
       assert.equal(edges.length,1,'Expected one directed edge for '+i);
       return edges[0];
+    }
+    // Yeongdong-daero, ASEM Tower to GBC. Keep the real SSIG controller
+    // found by fuseRealSignals on the southbound edge, which projects its
+    // centre beyond the zebras. The east detour misses its lateral search.
+    {
+      const {xs,zs,yaws,flags}=parseSeoulSignals(readFileSync(new URL('../public/data/seoul-signals.bin',import.meta.url)));
+      const i=xs.findIndex((x,j)=>Math.abs(x-7385.4)<.1 && zs[j]===6123);
+      assert.ok(i>=0);
+      const L=Object.assign([xs[i],zs[i],Math.sin(yaws[i]),Math.cos(yaws[i]),0,null,
+        flags[i]&15,6+2*(flags[i]>>4)],{real:1});
+      const a={...directed(12639),el:0}, b={...directed(12647),el:-1};
+      const old=[[352.7804454540169,1,0]];
+      a.ms=old;
+      const lights=[[7467,6345,0,1,0,null,8,12],L];
+      const tile=await hdNear(7388,6106,500);
+      let data=tile,rev=0;
+      const overlay=hdTraffic({edges:[a,b],lights,edgeBuckets:new Map([[29*100003+24,[0,1]]])},
+        estimate,()=>{},async()=>data);
+      const load=()=>overlay.update(7388,6106,++rev);
+      await load();
+      for(const [e,s] of [[a,321.70611159024967],[b,95.396925474001]]) {
+        assert.equal(e.ms?.length,1);
+        const q=e.ms[0];
+        assert.deepEqual(q.slice(1),[1,0]);
+        close(q[0]-3.7,s);
+        close(e.hd.mid.get(q),s);
+        const first=Math.min(...e.hd.zones.filter(z=>z[0]>s).map(z=>z[0]));
+        assert.ok(first-s>5 && first-s<6);
+        for(let t=0;t<42;t+=.25)if(signalPhaseState(L,t,1).ped===1)
+          assert.equal(signalPhaseState(lights[q[1]],t,q[2]).veh,1);
+      }
+      assert.equal(lights.length,2);
+      assert.deepEqual([a.el,b.el],[0,-1]);
+      const unchanged=async()=>{
+        await load();
+        assert.equal(a.ms,old);
+        assert.equal(b.ms,undefined);
+      };
+      lights.push([7412,6102,0,1,0,null,8,12]);
+      await unchanged(); // nearer signal at one side only
+      lights.pop();
+      data={...tile,stops:tile.stops.filter(([x,z])=>Math.hypot(x-7369,z-6096)>15)};
+      await unchanged();
+      data={...tile,crossings:tile.crossings.filter(([x])=>x!==7403.9)};
+      await unchanged();
+      data=tile;
+      const own=b.ms=[[104,0,1]];
+      await load();
+      assert.equal(b.ms,own);
+      assert.equal(a.ms,old);
+      b.ms=undefined;
+      await load();
+      assert.ok(b.hd.mid);
+      overlay.dispose();
+      assert.equal(a.ms,old);
+      assert.equal(b.ms,undefined);
     }
     for (const route of [west,east]) {
       const path = route.map(directed);

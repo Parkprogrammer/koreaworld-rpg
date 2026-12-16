@@ -45,6 +45,23 @@ export function neighbourCrossings(at,dist) {
   };
 }
 
+// ASEM Tower crossing during the Yeongdong-daero works. On the two
+// separated carriageways the old boxes stop in traffic. Only extend
+// their original survey axes to the current kerbs. Keep the HDR1
+// records, elevation, two staggered pairs and distances to stop bars.
+// tests/road-paint.mjs reprojects all six rows on the source paths.
+function workZone(ch,hd) {
+  if(!hd || ch?.tx!==14 || ch.tz!==12 || medianSignature(ch,hd)!==3493406944)return;
+  const crossings=hd.crossings.slice(), stops=hd.stops.slice();
+  for(const [i,d,r] of [[34,-9.2485,11.01],[35,-8.8257,11.01],[36,8.9366,11.03],[37,-9.5027,11.04]]) {
+    const [x,z,u,v,,h]=crossings[i];
+    crossings[i]=[x+v*d,z-u*d,u,v,r,h];
+  }
+  stops[24]=[7407.897,6119.281,7427.371,6111.159];
+  stops[25]=[7370.948,6095.726,7351.629,6104.210];
+  return {...hd,crossings,stops};
+}
+
 // At a shallow urban fork the through lanes must keep their dashes.
 // Clip only the two facing kerb lines, where they enter the other carriageway.
 // The centre-dash bits are unused on ordinary one-way roads.
@@ -103,7 +120,7 @@ export function forkEdges(hd,ch) {
         B.v(B.p[3*j],B.p[3*j+1],B.p[3*j+2],0,1,0,[0,0,0]);
     }
   });
-  return {add,apply,reserve:reserve||null};
+  return {add,apply,reserve:reserve||null,marks:workZone(ch,hd)};
 }
 
 // Sadang. A short east arm ends inside the northbound roadway. Two HD
@@ -285,5 +302,45 @@ function corridor(roads,[,keys,x,z,dx,dz,turn,mid,before,after,k,controls],{pos,
     const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,d=Z*dx-X*dz;
     for(const [a,b,l,h,v,slope] of shifts)
       if(s>a&&s<b&&d>l&&d<h)uv[j*2+1]+=v+slope*(s-a);
+  }
+}
+
+// Verified SXWK patches. Each drop pairs a mapped crossing with one conflicting
+// estimate. Lifts in mm at the left, middle and right of a sloping road.
+export const CROSSING_FITS={
+  // Yongsan station. OSM 849367528 crosses both halves of Hangang-daero
+  // 23-gil once. The 5.2 m side arm produces a second bar and zebra.
+  '-3':{8:{
+    drop:[[1822098058,3512329336],[3181425960,1486808344]],
+    lift:[[4043300066,[42,37,0]],[673977927,[0,10,10]]]
+  }}
+};
+
+// scripts/fit-station-crossings.mjs checks diagonal corners, width, length
+// and stop/one-way flags. The near worker uses 3 columns x 4 rows here.
+export function fitCrossings(road,start,{drop,lift}) {
+  const {detail:d,uv,pos:p,col:c}=road, pads=new Map();
+  for(let i=start;i+11<d.length;i++) {
+    if(d[i]!==2 || uv[2*i]>=0 || uv[2*i+1]!==0 || uv[2*i+2]!==0)continue;
+    const j=i+11;
+    if(d[j]!==2 || uv[2*j]!==-uv[2*i])continue;
+    const type=+(c[3*i+1]>.5)+2*(c[3*i+2]>.5);
+    const key=paintKey(2,uv[2*j],type,[p[3*i],p[3*i+2],p[3*j],p[3*j+2],uv[2*j+1]]);
+    pads.set(key,i);
+    i=j;
+  }
+  for(const [key,mm] of lift){
+    const i=pads.get(key);
+    if(i!=null)for(let k=0;k<12;k++)p[3*(i+k)+1]+=mm[k%3]*.001;
+  }
+  // Missing survey or mismatched pair: retain the original estimates.
+  if(!drop.every(([real])=>pads.has(real)))return;
+  for(const [,key] of drop){
+    const i=pads.get(key), ix=road.idx;
+    if(i==null)continue;
+    const k=ix.indexOf(i);
+    if(k<0 || k+36>ix.length || !ix.subarray(k,k+36).every(v=>v>=i && v<i+12))continue;
+    ix.copyWithin(k,k+36);
+    road.idx=ix.subarray(0,ix.length-36);
   }
 }

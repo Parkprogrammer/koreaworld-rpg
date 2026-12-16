@@ -15,7 +15,7 @@ spans the rail corridor so exit 2 and the tracks stay clear at ground level.
 6 merged PBR meshes (6 Draw Calls total, zero embedded textures, vertex-colored COLOR_0):
   1. Granite_and_Cladding       (roughness 0.57, metallic 0.22, non-emissive)
   2. Silver_Steel_Vault_Ribs    (roughness 0.30, metallic 0.76, non-emissive)
-  3. Cyan_Concourse_Glass       (roughness 0.14, metallic 0.64, non-emissive)
+  3. Cyan_Concourse_Glass       (roughness 0.19, metallic 0.52, non-emissive)
   4. Night_Glow_Bronze_Wash     (roughness 0.44, metallic 0.35, recessed amber lights)
   5. Night_Glow_Concourse_Warm  (roughness 0.22, metallic 0.06, warm concourse & retail vitrine glow)
   6. Night_Glow_KTX_Arch_LED    (roughness 0.18, metallic 0.10, white station name, arch ribs and canopy)
@@ -211,8 +211,9 @@ class BucketBuilder:
 
 def build_yongsan_station(steel, glass, clad, glow_warm, glow_cyan, amber):
     granite = clad
-    build_complex(granite, steel, glass, clad, glow_warm)
+    build_complex(granite, steel, glass, clad, glow_warm, amber)
     plaza_entrance(granite, steel, glass, clad, glow_warm, amber)
+    forecourt(granite, steel)
     airship(steel, glass, clad, glow_warm, glow_cyan, amber)
 
     # 2. Sweeping Vaulted Silver-Steel & Cyan-Glass Barrel-Arch Grand Concourse Roof
@@ -299,7 +300,7 @@ def build_yongsan_station(steel, glass, clad, glow_warm, glow_cyan, amber):
         steel.box(wx, 31.80, -18.0, 24.0, 3.00, 34.0, STEEL_DARK, 1.00)
 
 
-def build_complex(granite, steel, glass, clad, warm):
+def build_complex(granite, steel, glass, clad, warm, amber):
     # Local outlines from OpenStreetMap contributors, ODbL 1.0, api/0.6/map
     # 126.9605,37.5268,126.969,37.5334. Heights, facade bays and finishes estimated.
     # Station 210309806. Span the tracks, leave the existing road loop open below.
@@ -338,8 +339,24 @@ def build_complex(granite, steel, glass, clad, warm):
             glass.box(x, y, z, w+.36, 2.65, d+.36, GLASS_DEEP, cap_top=False)
             steel.box(x, y+2.7, z, w+.89, .46, d+.89, STEEL_SILVER)
             for side in (-1, 1):
-                warm.box(x + (-1)**i*w*.17, y+.35, z+side*(d/2+.22), w*.39, 1.86, .14, DAY_WARM_GLOW)
-                warm.box(x+side*(w/2+.22), y+.35, z-(-1)**i*d*.19, .14, 1.86, d*.35, DAY_WARM_GLOW)
+                # A thin outer plane suffices over the solid glass box.
+                # Split the old full-height light bars into groups of bays.
+                for j in range(4):
+                    room = (i+j+side)%4
+                    header = room == 2
+                    mat = warm if header else amber
+                    v = y+(2.08 if header else .62)
+                    top_edge = y+2.22
+                    a = ((-1)**i*.17+(j-2)*.101)*w
+                    b = a+.091*w
+                    u = z+side*(d/2+.26)
+                    fade(mat, (x+side*a,v,u), (x+side*b,v,u), (x+side*b,top_edge,u),
+                         (x+side*a,top_edge,u), 0x243a4a, 0x58788b)
+                    a = ((-1)**i*.19+(j-2)*.093)*d
+                    b = a+.083*d
+                    u = x+side*(w/2+.26)
+                    fade(mat, (u,v,z-side*a), (u,v,z-side*b), (u,top_edge,z-side*b),
+                         (u,top_edge,z-side*a), 0x233a47, 0x4f6579)
         for side in (-1, 1):
             for j in range(1, int(w/6)+1):
                 clad.box(x-w/2+j*6, bottom, z+side*(d/2+.4), .65, top-bottom, .92, CLAD_LOUVER)
@@ -376,6 +393,13 @@ def build_complex(granite, steel, glass, clad, warm):
     # Continue the curtain wall past the shops without posts projecting
     # into the walkable plaza outside the station footprint (z = 101).
     for a, b, bays in ((0, 3.5, 2), (50.5, 73, 11)):
+        for j in range(bays):
+            x = a+(b-a)*j/bays
+            u = x+(b-a)/bays
+            pane(glass, x, u, -.5, 7.94, 101.019, 0x172d39, 0x65828c if j < 5 else 0x435e6c)
+            if j%5 in (1,2,3):
+                pane(amber, x+.13, u-.1, 3.56, 5.3, 101.045, 0x253445, 0x576b71)
+                pane(warm, x+.2, u-.2, 4.88, 5, 101.077, 0x627988)
         for i in range(1, bays):
             x = a + (b-a)*i/bays
             quad(steel, (x,-1,101.04), (x+.09,-1,101.04), (x+.09,8,101.04),
@@ -385,7 +409,7 @@ def build_complex(granite, steel, glass, clad, warm):
                  (a,y+.11,101.07), CLAD_LOUVER)
 
 
-def lettering(bucket, text, width, project, spacing=1.0):
+def lettering(bucket, text, width, project, spacing=1.0, color=STEEL_BRIGHT):
     """Bake Noto Sans CJK Bold outlines into the LED mesh. No canvas at runtime."""
     curve = bpy.data.curves.new("Station name", "FONT")
     curve.font = bpy.data.fonts.load("/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
@@ -403,7 +427,7 @@ def lettering(bucket, text, width, project, spacing=1.0):
     scale = width / (max(xs)-min(xs))
     points = [project((u-cx)*scale, (v-cy)*scale) for u, v in zip(xs, ys)]
     for tri in mesh.loop_triangles:
-        bucket.tri(*(points[j] for j in tri.vertices), STEEL_BRIGHT)
+        bucket.tri(*(points[j] for j in tri.vertices), color)
     temp.to_mesh_clear()
     bpy.data.objects.remove(obj, do_unlink=True)
     bpy.data.curves.remove(curve)
@@ -432,10 +456,12 @@ def plaza_entrance(granite, steel, glass, clad, warm, amber):
         for j in range(18):
             back = z-step-(1.5 if j == 17 and flight < 2 else 0)
             bottom = h if j+flight else -2
-            quad(granite, (left,bottom,z), (right,bottom,z), (right,h+rise,z), (left,h+rise,z),
-                 0x777879)
+            # Dark riser joints and the recessed edge under each nosing.
+            fade(granite, (left,bottom,z), (right,bottom,z), (right,h+rise,z), (left,h+rise,z),
+                 0x8d8d89, 0x515350)
             h += rise
-            quad(granite, (left,h,z), (right,h,z), (right,h,back), (left,h,back), GRANITE_PLAZA)
+            fade(granite, (left,h,z), (right,h,z), (right,h,back), (left,h,back),
+                 0xd0cec6, 0xa09f9c if j != 17 else 0xbcbab3)
             # Approximate the night contrast of the six yellow edge
             # strips with the existing low-intensity amber material.
             tip = j in (0, 17)
@@ -468,7 +494,10 @@ def plaza_entrance(granite, steel, glass, clad, warm, amber):
                 ribbon(u-.11, u+.11, za, zb, ha, hb, 1.07, 1.12, warm, STEEL_SILVER)
             else:
                 count = 2 if j%2 else 5
-                if k == 0:
+                if k:
+                    # A low wash under the existing handrail, within its collision band.
+                    ribbon(u-.07, u+.07, za, zb, ha, hb, 1.055, 1.12, amber, CLAD_LOUVER)
+                else:
                     ribbon(u-.15, u+.15, za, zb, ha, hb, .32, .41, warm, STEEL_BRIGHT)
                 for i in range(count):
                     steel.box(u, ha+(hb-ha)*i/count, za+(zb-za)*i/count,
@@ -481,21 +510,45 @@ def plaza_entrance(granite, steel, glass, clad, warm, amber):
     for z in (62.25, 68, 73.6):
         clad.box(-56, 20.55, z, 30, .48, .44, CLAD_LOUVER, cap_bot=True)
         warm.box(-56, 20.50, z, 29, .05, .12, STEEL_BRIGHT, cap_bot=True)
+    # The three entrances follow the existing light bars. Glazing, seams
+    # and the aluminium door rails are estimates. The physical backing ends
+    # at z=61.949. The lower frames must stay within the z=62.12 view wall.
     for i in range(16):
-        u = -71+i*1.92
+        u = -70.9+i*1.92
         steel.box(u, 9.25, 62.035, .12, 11.4, .08, STEEL_DARK, cap_top=False)
-        if i in (0, 3, 4, 7, 8, 9, 12):
-            warm.box(u+.96, 10, 62.01, 1.73, 2.8, .04, DAY_WARM_GLOW)
-        if i in (1, 5, 6, 11, 13):
-            glass.box(u+.96, 13.6, 62.01, 1.75, 6.6, .04, 0x40606b)
+        if i == 15:
+            break
+        a, b = u+.06, u+1.86
+        pane(glass, a, b, 13.56, 20.5, 62.01, 0x253945, 0x58798c if i < 9 else 0x466375)
+        if i in (0, 1, 5, 6, 7, 11, 12, 13):
+            pane(amber, a, b, 15.22, 15.84, 62.045, 0x2c4452, 0x628092)
+            pane(warm, a+.18, b-.18, 15.56, 15.65, 62.075, 0x668592)
+        if i < 3 or i >= 12:
+            pane(amber, a, b, 9.6, 12.5, 62.01, 0x162d37, 0x436065)
+            pane(glass, a, b, 9.6, 10.4+(i%3)*.39, 62.045, 0x192930, 0x45606c)
+            pane(warm, a, b, 12.08, 12.25, 62.045, 0x7895a6)
     for y in (12.9, 13.43, 15.9, 18.2):
         steel.box(-56.5, y, 62.16, 29, .14, .23, STEEL_SILVER)
-    # Entrance door frames and warm overhead markers across the stair head.
-    for i in range(10):
-        u = -64.9+i*1.92
-        steel.box(u, 9.25, 62.055, .095, 3.67, .07, STEEL_SILVER)
-    for u in (-62.1, -56.4, -50.6):
+
+    for u in (-62.26, -56.5, -50.74):
+        pane(steel, u-2.82, u+2.82, 12.38, 12.9, 62.08, 0x333934, 0x697375)
+        pane(amber, u-2.82, u+2.82, 11.8, 12.36, 62.01, 0x193441, 0x85a3ad)
+        pane(warm, u-2.54, u+2.54, 12.05, 12.16, 62.04, 0x7d929e)
         warm.box(u, 13.12, 62.32, 4.72, .19, .14, STEEL_BRIGHT)
+        # Pair the two sliding leaves. The outer panes pick up the canopy
+        # and two narrow reflections while the central joint stays dark.
+        for d in (-1, 1):
+            a, b = sorted((u+.04*d, u+2.82*d))
+            pane(glass, a, b, 9.28, 11.79, 62.01, 0x173141, 0x55737e)
+            for offset in (1.34, 2.72):
+                p = u+d*offset
+                pane(steel, p-.05, p+.05, 9.25, 12.38, 62.09, 0x53585e, STEEL_BRIGHT)
+            p = u+d*1.64
+            pane(amber, p-.17, p+.17, 9.57, 11.7, 62.04, 0x28373a, 0x96a39c)
+            pane(steel, a, b, 10.19, 10.29, 62.075, 0x4f6069, STEEL_BRIGHT)
+            pane(steel, a, b, 9.25, 9.43, 62.075, 0x475156, 0x9faba9)
+        pane(steel, u-.055, u+.055, 9.25, 12.38, 62.095, 0x283440, 0x384a59)
+        pane(steel, u-2.82, u+2.82, 11.72, 11.83, 62.095, 0x434d50, STEEL_SILVER)
     for u in (left-.35, right+.35):
         steel.box(u, -2, 72.8, .64, 22.6, .64, STEEL_SILVER)
 
@@ -504,6 +557,80 @@ def fade(mat, a, b, c, d, bottom, top):
     """Bake a two-colour reflection or recess into the existing vertex colours."""
     lo, hi = (*hex_rgb(bottom), 1.), (*hex_rgb(top), 1.)
     mat.bm.faces.new((mat._v(a, lo), mat._v(b, lo), mat._v(c, hi), mat._v(d, hi)))
+
+
+def pane(mat, x, end, y, top, z, lo, hi=None):
+    """Front-facing trim on the plaza, within the original wall envelope."""
+    fade(mat, (x,y,z), (end,y,z), (end,top,z), (x,top,z), lo, hi or lo)
+
+
+
+def forecourt(granite, steel):
+    """Keep the open walking strip of OSM 926264165 and both mapped footprints.
+
+    Wikimedia Commons File:용산역.jpg shows three silver round units beside
+    the arcade. File:20261029_용산역_역사.jpg shows planting towards the kerb.
+    Their exact use, placement on slots 188 and 189, and profiles are inferred.
+    Local DEM is lower than the stair apron. Skirts stop below the lowest
+    measured point of each footprint. fit-yongsan-plaza.mjs seats the colliders.
+    """
+    # A narrow joint, coping and reveal inset inside the old house bounds.
+    def base(x, z, w, d, bottom, top):
+        granite.box(x, bottom, z, w-.11, top-.18-bottom, d-.11, 0x787771, cap_top=False)
+        granite.box(x, top-.18, z, w-.1, .065, d-.1, 0x373836, cap_top=False)
+        granite.box(x, top-.12, z, w, .12, d, 0xc1bcb0)
+        for i in range(-3, 4):
+            for s in (-1, 1):
+                u, v = x+i*w/8, z+s*(d/2-.036)
+                pane(granite, u-s*.014, u+s*.014, bottom, top-.18, v, 0x424443)
+
+    def profile(mat, x, z, n, shape, color, tilt=0):
+        # Shared vertices around each circular profile. The flat lid has
+        # its own normal, so the silver band stays bright against the sky.
+        previous = None
+        for y, rx, rz, light in shape:
+            current = []
+            for i in range(n):
+                t = i*math.tau/n
+                u, v = rx*math.cos(t), rz*math.sin(t)
+                if mat is steel:
+                    glint = .83 + .17*math.cos(t*2+.6)
+                    p = (x+u, y+tilt*u*max(0, y-1.03), z+v)
+                else:
+                    # Differentiate the two irregular rows without billboards.
+                    glint = 1 + .36*math.cos(t*5+x*9+z*13+y*11)
+                    p = (x+u*glint**.24, y+.055*math.sin(i*37+x*13+z+y*15), z+v*glint**.24)
+                current.append(mat._v(p, (*hex_rgb(color, light*glint), 1.)))
+            if previous:
+                for i in range(n):
+                    mat.bm.faces.new((previous[i-1], current[i-1], current[i], previous[i])).smooth = True
+            previous = current
+        mat.bm.faces.new(tuple(reversed(previous))).smooth = mat is not steel
+
+    base(-32.7, 128.15, 7.2, 2.9, -1.26, -.07)
+    granite.box(-32.7, -.07, 128.15, 6.76, .03, 2.46, 0x443c30)
+    # A low evergreen bed. Interlocking clumps keep the former opaque
+    # building out of a pedestrian's sightline across the plaza.
+    for i in range(8):
+        for j in range(2):
+            x = -35.49+.78*i+.14*j+.1*math.sin(i*5+j)
+            z = 127.66+1.03*j+.1*math.sin(i*2+j)
+            h = .46+.115*math.cos(2*i+4*j)
+            profile(granite, x, z, 8, [(-.1,.38,.4,.19),(.09,.55,.66,.52),
+                    (h-.16,.49,.55,.79),(h,.25,.33,1.18)],
+                    (0x617044,0x566940,0x627744,0x465e3e,0x6e7644)[(i*2+j)%5])
+
+    base(-1.36, 116.66, 7.72, 3.5, -1.77, -.59)
+    # The three units stand together on one low plinth. The recessed
+    # bands and shallow bevels use existing vertex colours, no new material.
+    for i, x in enumerate((-3.84, -1.36, 1.12)):
+        body = [(-.6,1.04,1.04,.38),(-.43,1.04,1.04,.72)]
+        for y in (-.38,.17,.72):
+            body.extend([(y,1.01,1.01,.86),(y+.38,.99,.99,.15),
+                         (y+.45,1.08,1.08,1.14),(y+.5,1.08,1.08,.89)])
+        body.extend([(1.4,1.02,1.02,.11),(1.42,1.09,1.09,1.02),
+                     (1.79,1.09,1.09,1.17),(1.82,1.04,1.04,.78)])
+        profile(steel, x, 116.66, 16, body, 0xaaa799, (.18,-.08,-.24)[i])
 
 
 def fashion_park(steel, glass, clad, warm, led, amber):
@@ -529,12 +656,38 @@ def fashion_park(steel, glass, clad, warm, led, amber):
     reveal(clad, 53, 8, 30, 101-at(53,0,0)[2], -.45, CLAD_LIGHT)
     quad(clad, (1,30,101), at(1,30,-.45), at(53,30,-.45), (53,30,101), CLAD_LIGHT)
     quad(clad, (1,8,101), (53,8,101), at(53,8,-.45), at(1,8,-.45), CLAD_LOUVER)
+    # Narrow aluminium joints run under the letters. Dark metal keeps
+    # the small sign legible by day, while its LEDs still light at night.
+    for i in range(1, 20):
+        u = 1+2.6*i
+        panel(clad, u-.045, u+.045, 16, 29, -.41, 0x8b8882, 0xb1aea8)
     for y in (16, 20.7, 25.7, 29):
-        panel(steel, 1, 53, y, y+.14, -.37, 0x68696d, STEEL_SILVER)
-    panel(amber, 1.3, 52.7, 28.48, 28.99, -.39, CLAD_LOUVER, CLAD_LIGHT)
+        panel(steel, 1, 53 if y != 25.7 else 36, y, y+.14, -.37, 0x68696d, STEEL_SILVER)
+    panel(amber, 1.3, 52.7, 28.1, 28.99, -.39, 0x7b7a78, CLAD_LIGHT)
     panel(warm, 1.3, 52.7, 28.85, 28.92, -.36, STEEL_SILVER)
-    panel(clad, 35.6, 52.4, 23.54, 28.82, -.28, STEEL_DARK)
-    lettering(led, "용산역", 11, lambda u,v: at(44+u, 26.3+v, -.12), 1.32)
+    soffit(clad, 1, 53, 29.12, -.45, .12, 0xa4a3a0)
+    panel(steel, 1, 53, 29.12, 29.37, .12, 0x72797e, STEEL_SILVER)
+    lettering(led, "용산역", 11, lambda u,v: at(44+u, 26.3+v, -.12), 1.32, 0x223443)
+
+    # Three stacked louvres between Airship and Fashion Park. See
+    # https://commons.wikimedia.org/wiki/File:20261029_용산역_역사.jpg
+    # Keep the walkway open below the existing soffit. All offsets estimated.
+    pane(clad, -8, 1, 9.9, 29.78, 103.7, 0x858689, 0xc7c7c2)
+    quad(clad, (-8,9.9,101), (1,9.9,101), (1,9.9,103.7), (-8,9.9,103.7), 0x9e9ea2)
+    quad(clad, (-8,29.78,103.7), (1,29.78,103.7), (1,29.78,101), (-8,29.78,101), CLAD_LIGHT)
+    for floor in range(3):
+        y = 11.85+floor*5.98
+        pane(steel, -8, .28, y, y+4.24, 103.78, 0x363b40, 0x191c20)
+        for j in range(5):
+            v = y+1.04*j
+            pane(steel, -8, .38, v, v+.13, 103.9, 0x606772, STEEL_BRIGHT)
+        for u in (-4.98, -2.45, .2):
+            pane(clad, u, u+.14, y, y+4.24, 103.99, 0x777f87, CLAD_LIGHT)
+        pane(clad, -8, 1, y-.25, y-.04, 104.07, 0x686d76, CLAD_LIGHT)
+    for j in range(5):
+        x = -6+j*1.4
+        quad(warm, (x,9.86,102.9), (x+.23,9.86,102.9), (x+.23,9.86,103.1),
+             (x,9.86,103.1), STEEL_BRIGHT)
 
     left, right = 3.5, 50.5
     for x in (left, right):
@@ -560,7 +713,9 @@ def fashion_park(steel, glass, clad, warm, led, amber):
         if i == 9:
             break
         a, b = x+.16, x+step-.16
-        panel(clad, a, b, 6.27, 15.5, -.24, 0xdaab71, 0x49372b)
+        panel(clad, a, b, 6.27, 15.5, -.24, 0xb88a56, 0x3b3530)
+        panel(amber, a, a+.095, 6.49, 15.22, -.18, 0xe1ba84, 0x765640)
+        panel(amber, b-.095, b, 6.49, 15.22, -.18, 0xe1ba84, 0x765640)
         reveal(amber, a+.04, 6.38, 15.24, -.22, .115, 0xc89d70)
         reveal(amber, b-.04, 6.38, 15.24, .115, -.22, 0xba9367)
         panel(amber, a, b, 6.35, 6.96, -.22, 0xeece90, 0xd3a876)
@@ -600,6 +755,8 @@ def airship(steel, glass, clad, warm, led, amber):
     # View from the plaza: https://commons.wikimedia.org/wiki/File:Yongsan_Station_20230408_006.jpg
     # Curved Korean / English / Hanja sign, splayed drum over a colonnade,
     # staggered bays, deep spandrels and pin lights. Proportions estimated.
+    # The glazed drum, header and exposed grille are also visible at dusk
+    # in Wikimedia Commons File:20261029_용산역_역사.jpg.
     def pt(a, y, r):
         return (-22+r*math.sin(a), y, 90+r*math.cos(a))
 
@@ -622,21 +779,25 @@ def airship(steel, glass, clad, warm, led, amber):
             strip(steel, 4.62, .19, 18.32, STEEL_SILVER)
             strip(steel, 7.81, .08, 18.23, STEEL_DARK)
             strip(amber, 4.91, .41, 18.18, STEEL_DARK)
-            if abs(a) < .8:
-                strip(amber, 8.13, .78, 18.19, 0x476575, inset=.017)
-                strip(warm, 8.69, .14, 18.22, STEEL_SILVER, inset=.035)
+            # Ceiling reflections and the high passage are warmer near
+            # the middle. Keep the outer bays recessed behind the piers.
+            if abs(a) < .96:
+                strip(amber, 7.97, .91, 18.19, 0x536566, inset=.016)
+                strip(warm, 8.76, .14, 18.23, STEEL_SILVER, inset=.021)
             strip(steel, 3.64, .10, 18.33, STEEL_DARK)
-            quad(steel, pt(a-.003,.68,18.24), pt(a+.003,.68,18.24),
-                 pt(a+.003,9.9,18.24), pt(a-.003,9.9,18.24), STEEL_DARK)
-            if -3 <= i < 4 or i%4 == 2:
+            for angle in (a, (a+b)/2):
+                quad(steel, pt(angle-.0025,.68,18.32), pt(angle+.0025,.68,18.32),
+                     pt(angle+.0025,9.9,18.32), pt(angle-.0025,9.9,18.32), STEEL_DARK)
+            if -4 <= i < 4 or i%4 == 2:
                 strip(amber, .77, 2.80, 18.17, 0x304858, inset=.005)
-                strip(warm, 2.2, 1.28, 18.20, DAY_WARM_GLOW, inset=.009)
+                strip(warm, 2.55, .87, 18.20, 0x54717d, inset=.009)
                 strip(steel, 1.76, .13, 18.23, STEEL_DARK)
-                strip(steel, 2.54, .09, 18.23, STEEL_DARK)
-                strip(steel, .74, 2.94, 18.22, STEEL_DARK, inset=.053)
-            if -3 <= i < 4 or i%3:
-                strip(led if i%5 == 1 else warm, 3.81, .65, 18.17, DAY_WARM_GLOW, inset=.008)
-            strip(amber, 9.87, 0, 18.17, 0x928782, dr=.32)
+                strip(steel, 2.99, .09, 18.23, STEEL_DARK)
+                strip(amber, 3.81, .65, 18.17, DAY_WARM_GLOW, inset=.008)
+                strip(warm, 4.13, .16, 18.23, STEEL_BRIGHT, inset=.011)
+            elif i%3:
+                strip(amber, 3.8, .4, 18.17, DAY_WARM_GLOW, inset=.013)
+            strip(amber, 9.87, 0, 18.17, 0x928782, dr=.62)
             # The lights are recessed into the soffit and face the ground.
             for r in (18.8, 19.8, 20.8):
                 x, _, z = pt((a+b)/2, 0, r)
@@ -653,38 +814,63 @@ def airship(steel, glass, clad, warm, led, amber):
             for lower, upper in zip(rings, rings[1:]):
                 for j in range(10):
                     steel.bm.faces.new((lower[j-1], lower[j], upper[j], upper[j-1])).smooth = True
-        strip(clad, 9.9, 1.95, 21.34, 0x8c9399, dr=-.42)
-        # Structural glazing is slightly flared towards the crown.
+        fade(clad, pt(a,9.9,21.34), pt(b,9.9,21.34), pt(b,11.85,20.92),
+             pt(a,11.85,20.92), 0xafb3b4, 0x676f78)
+        strip(steel, 9.9, .13, 21.38, STEEL_BRIGHT)
+        strip(steel, 11.63, .19, 21.09, STEEL_SILVER)
+        # Follow the splay for every layer. A flat strip offset just at
+        # the bottom would disappear behind the glass at the top.
         def radius(y):
             return 20.92 + (y-11.85)*.055
 
-        strip(glass, 11.85, 23.95, radius(11.85), 0x243b49, .91+(i*7%11)*.024, dr=23.95*.055)
+        def band(mat, y, h, offset, color, inset=0):
+            strip(mat, y, h, radius(y)+offset, color, dr=.055*h, inset=inset)
+
+        front = -14 <= i < 14
+        sky = (0x638795, 0x547887, 0x39505c, 0x4a6876)[((i+2)//3)%4]
+        fade(glass, pt(a,11.85,20.92), pt(b,11.85,20.92),
+             pt(b,35.8,radius(35.8)), pt(a,35.8,radius(35.8)), 0x1e3541, sky)
         for floor in range(4):
             y = 11.85+floor*5.98
-            r = radius(y)
-            if floor == 3 and abs(a+.05)<.43:
-                strip(clad, y+.02, 5.91, r+.17, 0x21303f, dr=.325)
+            if floor == 3 and -4 <= i < 4:
+                band(glass, y+.02, 5.91, .17, 0x273b49 if i < 1 else 0x324856)
+                band(steel, 31.36, .075, .27, 0x516573)
                 continue
-            strip(clad, y+3.74, 2.24, r+.26, 0x313b46, dr=.125)
+            # The dark spandrel follows the curved glazing. Only its
+            # narrow edges catch the sky.
+            band(clad, y+3.74, 2.24, .18, 0x29353e)
             for sy in (y+.06, y+3.74, y+4.27):
-                strip(steel, sy, .105, radius(sy)+.29, STEEL_SILVER)
-            seed = (i*13 + floor*5 + i*floor*3)%23
-            if seed < 10:
-                strip(glass, y+.19, 3.40, r+.08, 0x4c6875, .5+.07*seed, .19, .004)
-            if seed < 4 or (floor == 0 and seed < 14) or (floor < 3 and -.32 < a < .23):
-                # Shift the interior rows independently of the facade grid.
-                strip(amber, y+.45, 2.35, r+.125, DAY_WARM_GLOW, dr=.13, inset=.008)
-                strip(warm, y+2.56, .25, r+.23, STEEL_SILVER, dr=.014, inset=.008)
-                if seed%3:
-                    strip(led if seed%5 == 2 else warm, y+1.22, .62+seed%4*.22, r+.19,
-                          DAY_WARM_GLOW, dr=.06, inset=.012+seed%4*.005)
-            strip(steel, y+1.03, .09, r+.28, STEEL_DARK)
-            strip(steel, y+2.94, .07, r+.32, STEEL_SILVER)
+                band(steel, sy, .095, .26, STEEL_SILVER)
+            band(steel, y+1.03, .09, .23, STEEL_DARK)
+            band(steel, y+2.94, .07, .23, 0x728390)
+            # These stripes suggest ceiling fixtures and shadowed counters
+            # behind the window. Occupied groups get sparser up the drum.
+            if front:
+                lit = ((-9 <= i <= 7), (-10 <= i <= 5 and i != 2),
+                       (-6 <= i <= -2 or 4 <= i <= 8), (-9 <= i <= -6))[floor]
+            else:
+                lit = (i//3 + 2*floor)%7 == 1
+            if not lit:
+                continue
+            line = 2.65-.12*((i//3+floor)%3)
+            if floor < 2:
+                band(amber, y+1.16, line-1.1, .055, 0x455764, .006)
+            band(warm if floor == 0 or i%6 < 4 else led, y+line, .14, .112,
+                 0x8197a3, .01)
+            if floor == 2 and i in (4, 5, 7, 8):
+                band(amber, y+1.14, line-1.0, .065, 0x405b68, .007)
+                band(led, y+1.83, .36, .11, 0x708d9c, .021)
+            if front:
+                band(glass, y+1.14, .27+.12*((i-floor)%4), .105, 0x21303a, .011)
+                if (i+floor)%3 != 2:
+                    band(warm if (i+floor)%4 else led, y+1.73, .21, .134, 0x6f8187, .031)
+                if i%5 == 1:
+                    band(steel, y+1.12, 1.78, .162, STEEL_DARK, .047)
         for angle in (a,(a+b)/2):
             end = 29.4 if -.4 < angle < .4 else 35.6
-            quad(steel, pt(angle-.002,11.85,21.08), pt(angle+.002,11.85,21.08),
-                 pt(angle+.002,end,radius(end)+.16), pt(angle-.002,end,radius(end)+.16),
-                 STEEL_SILVER if angle == a else STEEL_DARK)
+            quad(steel, pt(angle-.0016,11.85,21.13), pt(angle+.0016,11.85,21.13),
+                 pt(angle+.0016,end,radius(end)+.21), pt(angle-.0016,end,radius(end)+.21),
+                 0x596773 if angle == a else 0x27333e)
         strip(steel, 35.78, .65, 22.65, 0x868e97)
         strip(steel, 36.43, 0, 22.65, STEEL_SILVER, dr=-10.65)
         strip(glass, 36.43, 1.57, 12, GLASS_BAL, dr=-8)
@@ -705,11 +891,11 @@ def main():
     # amber fixtures need no additional draw or texture.
     clad      = BucketBuilder("Granite_and_Cladding",      roughness=0.57, metallic=0.22)
     steel     = BucketBuilder("Silver_Steel_Vault_Ribs",   roughness=0.30, metallic=0.76)
-    glass     = BucketBuilder("Cyan_Concourse_Glass",      roughness=0.14, metallic=0.64)
+    glass     = BucketBuilder("Cyan_Concourse_Glass",      roughness=0.19, metallic=0.52)
     amber     = BucketBuilder("Night_Glow_Bronze_Wash",    roughness=0.44, metallic=0.35,
-                              emissive_rgb=(1.00, 0.46, 0.16), emissive_strength=0.115)
+                              emissive_rgb=(1.00, 0.53, 0.23), emissive_strength=0.125)
     glow_warm = BucketBuilder("Night_Glow_Concourse_Warm", roughness=0.22, metallic=0.06,
-                              emissive_rgb=(1.00, 0.77, 0.52), emissive_strength=0.68)
+                              emissive_rgb=(1.00, 0.80, 0.59), emissive_strength=0.72)
     glow_cyan = BucketBuilder("Night_Glow_KTX_Arch_LED",   roughness=0.18, metallic=0.10,
                               emissive_rgb=(0.82, 0.91, 1.00), emissive_strength=1.65)
 

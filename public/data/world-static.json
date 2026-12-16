@@ -374,10 +374,28 @@
       "id": "63-building",
       "name": "63빌딩",
       "gu": "영등포구",
-      "lat": 37.5194,
-      "lon": 126.9403,
+      "lat": 37.519811,
+      "lon": 126.940283,
       "h": 249,
-      "exclusionRadius": 48
+      "exclusionRadius": 48,
+      "exclusionOutline": [
+        [
+          -31.694,
+          3.769
+        ],
+        [
+          10.979,
+          -29.97
+        ],
+        [
+          31.694,
+          -3.769
+        ],
+        [
+          -10.979,
+          29.97
+        ]
+      ]
     },
     {
       "id": "ifc-parc1",
@@ -42930,9 +42948,11 @@
     "egg-yellow": 41.8,
     "kt-gwanghwamun-west": 37.05,
     "government-seoul": 40.2,
+    "lotte-world-mall": 14.218,
+    "lotte-world-mall-west": 18.451,
     "lotte-tower": 18.02,
     "namsan-tower": 260.3,
-    "63-building": 14.99,
+    "63-building": 13.14,
     "ifc-parc1": 13.53,
     "parc1": 20.25,
     "gwanghwamun": 36.6,
@@ -43001,6 +43021,7 @@
     "sangsangmadang": 24.89,
     "national-folk-museum": 48.2,
     "kyobo-tower": 19.6,
+    "seoul-dragon-city": 17,
     "yongsan-station": 15.21,
     "lotte-hotel-jamsil": 16.5,
     "sarang-church": 32.37,
@@ -44270,7 +44291,22 @@
     "hapjeong-seah-tower": 21.4767,
     "yongsan-summit-residence": 18.29,
     "hapjeong-mapohangang": 19.3,
-    "hapjeong-mapohangang-2": 21.964
+    "hapjeong-mapohangang-2": 21.964,
+    "yeongdeungpo-times-square": 15.1,
+    "samseong-parnas": 28,
+    "dundun-dongdaemun": 29.42,
+    "goodmorning-city": 27.46,
+    "samseong-artium": 26.76,
+    "samseong-plaza": 22.93216,
+    "coex-north": 25.10009,
+    "gangnam-gt-tower": 22.897,
+    "coex-north-plaza": 25.62518,
+    "urban-hive": 24.36,
+    "ipark-tower": 20.356,
+    "samseong-hyundai": 30.4,
+    "samseong-ipark": 43.65,
+    "yeongdong-works": 17.9,
+    "samseong-gbc": 2
   },
   "jumpSpots": [
     [

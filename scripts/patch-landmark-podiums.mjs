@@ -20,6 +20,11 @@ const pack = () => Buffer.from(encodeHLOD(blocks));
 assert.ok(pack().equals(bytes), 'HLOD format changed');
 const outputs = {};
 const sites = [
+  // Seoul Dragon City. The eastern footprint combines the ballrooms and
+  // two taller wings. Keep the three hotel pins at their original heights.
+  // Podium estimate from https://junglim.com/seoul-dragon-city/
+  { key: '-3,7', i: 265, start: [-1283.6, 3874.8], count: 12,
+    centre: [-1391.78, 3831.13], old: 140, roof: 32, geometryOnly: true },
   // Hapjeong. The old office height was on the park-side shops. Keep
   // the office name attached to its pin and move it to the 12 m podium at
   // index 148. The new SeAH model has its own upper collision and far mesh.

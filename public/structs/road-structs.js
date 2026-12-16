@@ -1,4 +1,4 @@
-import {setPaint,neighbourCrossings,forkEdges} from './road-paint.js';
+import {setPaint,neighbourCrossings,forkEdges,CROSSING_FITS,fitCrossings} from './road-paint.js';
 import { prepareRamp, donghoArm, donghoGrade } from './ramp-curves.js';
 import { deckCap, easeGrade, sadangGrade } from './overpass-grades.js';
 import { applyHdPaint } from '../traffic-ext/hd-paint.js';
@@ -45,7 +45,7 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
-  let forks, umyeonNorth;
+  let forks, umyeonNorth, crossings;
   const f = (ch, B, ways, hd, neighbours, dist) => {
     forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
@@ -64,6 +64,7 @@ export function mk(I, b, h) {
       };
     }
     build(items,ch,[B,ways]);
+    crossings=ways && CROSSING_FITS[ch.tx]?.[ch.tz];
     umyeonNorth=ways && ch.tx===6 && ch.tz===18;
   };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
@@ -81,10 +82,11 @@ export function mk(I, b, h) {
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
   f.hd = (road, hd, transfers) => {
-    if (!road || !hd && !umyeonNorth) return;
+    if (!road || !hd && !umyeonNorth && !crossings) return;
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
-    if (hd) applyHdPaint(road, hd, deckStart, han);
+    if(crossings) fitCrossings(road,deckStart,crossings);
+    if (hd) applyHdPaint(road, forks?.marks || hd, deckStart, han);
     forks?.apply(road);
     if(umyeonNorth) openUmyeon(road,deckStart);
     forks=null;

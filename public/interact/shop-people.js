@@ -111,7 +111,8 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     ? JSON.stringify([world, me, sk, round(shop.x * 10), round(shop.z * 10), name]) : null;
   const same = () => key && sv === G.life?.state && world === G.manifest?.worldId && owner === N.life && owner.n?.uuid === me;
   const history = () => Array.isArray(sv.dining) ? sv.dining.filter(Array.isArray).slice(0, 4) : [];
-  const last = key && history().find(r => r[0] === key);
+  const visits = key && history().filter(r => r[0] === key);
+  const last = visits?.[0];
   // Existing saves use coordinates. New shared visits also keep the two
   // chair indices, so a rearranged table can move without losing the pair.
   function rememberedSeat() {
@@ -141,6 +142,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   const invite = !occupied && key && tables && admission !== null && N.takeCompanion?.(shop,true,admission);
   const peer = invite && !used.has(invite.uuid) ? invite : null;
   if (peer) used.add(peer.uuid);
+  const shared = peer && visits.find(r => r.length === 8 && r[5] === peer.uuid && Number.isInteger(r[7]));
   let guest, repeat = false;
   const together = s => guest && tableOf(s) === tableOf(guest.seat) && N.canContact?.(guest.c.uuid) !== false;
   function stand() { if (mine) { mine.seat.who = null; mine = null; if (guest) guest.q.table = null; } }
@@ -161,7 +163,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
       // normal customer. Do not move them or save a joint visit.
       guest.st = 'eat'; guest.grp = {left:stayR[0],served:true,tb:tableOf(guest.seat)};
       guest = null; foodDirty = true;
-    } else if (guest) guest.q.table = guest.table ||= {again:repeat,last:repeat && last?.[4]};
+    } else if (guest) guest.q.table = guest.table ||= {again:repeat,last:repeat && shared[4]};
     return true;
   }
   // 카페는 선불, 식당은 후불. 지불과 그 자리에 앉아 받은 서빙이 모두 확인된 주문만 남긴다.
@@ -184,7 +186,12 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
       const peer = visit.peer;
       if (peer && N.canContact?.(peer[0]) !== false) entry.push(...peer);
       if (rows[0]?.length === entry.length && entry.every((v, i) => rows[0][i] === v)) return;
-      sv.dining = [entry, ...rows.filter(r => r[0] !== key).slice(0, 3)];
+      // The latest usual and the last shared order can differ. Keep one
+      // of each here, without making an older invitation look more recent.
+      const keep = !entry[5] && rows.find(r => r[0] === key && r.length === 8);
+      const rest = rows.filter(r => r[0] !== key || r === keep);
+      if (rest.length === 4) rest.splice(rest[3] === keep ? 2 : 3, 1);
+      sv.dining = [entry, ...rest];
       G.life.save?.();
     };
   }
@@ -310,11 +317,12 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   if (peer && target < seats.length) {
     const empty = [...groups.values()].filter(t => t.length >= 2 && t.every(s => !taken(s.x,s.z)));
     const distance = s => hypot(s.x-door[0],s.z-door[1]);
-    const seat = empty.includes(familiar && tableOf(familiar)) ? familiar :
+    const pair = shared && seats[shared[7]];
+    const seat = [pair, familiar].find(s => s && empty.includes(tableOf(s))) ||
       empty.flat().sort((a,b) => distance(a) - distance(b))[0];
     if (seat && N.takeCompanion(shop,false,admission)?.uuid === peer.uuid) {
       const sides = tableOf(seat).filter(s => s !== seat);
-      const prior = last?.[5] === peer.uuid && sides.find(s => s.i === last[6]);
+      const prior = seat === pair && sides.find(s => s.i === shared[6]);
       const s = prior || sides.sort((a,b) => hypot(a.x-seat.x,a.z-seat.z) - hypot(b.x-seat.x,b.z-seat.z))[0];
       repeat = !!prior; familiar = seat;
       guest = s.who = add(peer, {x:s.x,z:s.z,yaw:s.yaw,role:'cust',mode:'sit',st:'company',p:{seat:s}});

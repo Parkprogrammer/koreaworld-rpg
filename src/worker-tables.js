@@ -186,8 +186,56 @@ const jewelFront = (width, panes) => {
   return trim;
 };
 
+// Yonsei Severance, station side. Six pale posts under the existing canopy
+// and three glass bays. Photo https://commons.wikimedia.org/?curid=39965492.
+// The plaza falls below the centre DEM. Keep this estimated shallow relief
+// on the stock glass, behind the 0.10 m building plaque and out of the path.
+function severanceEntry() {
+  const edges = { 14: [], 15: [] };
+  const steel = [.25,.28,.31], silver = [.53,.54,.54], bright = [.82,.83,.81];
+  const stone = [.69,.67,.64], reveal = [.06,.07,.08], bronze = [.21,.2,.18];
+  // Coordinates along the western wall, measured from the midspan of
+  // points 14 and 0 in c_-1_2. Point 15 splits the centre door header.
+  function strip(x, width, lo, hi, offset, colour) {
+    for (const [edge, start, end] of [[14,25.737,-.93], [15,-.93,-25.737]]) {
+      const a = Math.min(start, x+width/2), b = Math.max(end, x-width/2);
+      if (a > b) edges[edge].push([+((start-(a+b)/2)/(start-end)).toFixed(5),
+        offset, +lo.toFixed(3), +(a-b).toFixed(3), +(hi-lo).toFixed(3), 0, colour]);
+    }
+  }
+  strip(0, 34.4, 3.12, 3.51, .014, reveal);
+  strip(0, 34.4, 3.01, 3.12, .014, silver);
+  // Vary the recessed faces across each post to round the highlight.
+  [-2.25,-2.16,-1.96,-2.24,-2.02,-1.83].forEach((base, i) => {
+    const x = (i-2.5)*5.46;
+    strip(x, 1.14, base-.11, 3.51, .028, bronze);
+    strip(x+.04, .95, base+.12, 3.32, .042, silver);
+    strip(x+.09, .70, base+.12, 3.32, .054, stone);
+    strip(x+.19, .30, base+.12, 3.32, .066, bright);
+    strip(x, 1.14, base-.14, base+.12, .071, steel);
+    strip(x, 1.11, 1.81, 1.845, .077, steel);
+  });
+  // A single level rail put the right sill 36 cm above its sloping ground.
+  // Sample the entry DEM in thirds to limit the reveal to 15 cm.
+  const sills = [[-2.05,-1.97,-1.87], [-1.97,-2.08,-2.14], [-2.21,-2.11,-2.01]];
+  for (const [i, x] of [-5.46, 0, 5.46].entries()) {
+    strip(x, 4.82, .41, .85, .087, steel);
+    strip(x, 4.82, .69, .76, .112, bright);
+    strip(x, 4.82, .41, .48, .112, reveal);
+    sills[i].forEach((top, j) => strip(x+(j-1)*4.82/3, 4.82/3, -2.43, top, .112, steel));
+    for (const side of [-1, 1]) {
+      strip(x+side*2.32, .125, -2.43, .41, .09, silver);
+      strip(x+side*1.39, .067, -2.43, .41, .09, steel);
+      strip(x+side*.13, .053, -2.43, .41, .09, silver);
+      strip(x+side*.28, .039, -1.33, -.59, .131, bright);
+    }
+  }
+  return edges;
+}
+
 // 워커 init 순서와 1:1, src/chunk-worker.js의 `[...] = msg.tables` 목록과 같은 순서 유지
 export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, CURB, CONC, BARR, TURF, COPING_GLASS, PILOTI_COL, GABLE_COL, TANK_COL, AC_COL, PALETTE, PROFILE, ERA_WALL, BUKCHON, {
   1: dansungEntry(),
   2: { 0: jewelFront(9.02, 4), 1: jewelFront(14.076, 6), 2: jewelFront(8.405, 0) },
+  3: severanceEntry(),
 }];

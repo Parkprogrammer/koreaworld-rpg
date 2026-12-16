@@ -32,6 +32,15 @@ try {
   const { x, z, ry } = station, c = Math.cos(ry), s = Math.sin(ry);
   const world = (u, v) => ({ x: x + c * u + s * v, z: z - s * u + c * v });
   assert.ok(station.farMesh && station.approxDims && station.footprints.length);
+  station.farMesh.updateMatrixWorld();
+  function silhouette(u, v) {
+    const p = world(u, v);
+    const ray = new Raycaster(new Vector3(p.x, station.y+55, p.z), new Vector3(0,-1,0));
+    return (ray.intersectObject(station.farMesh)[0]?.point.y ?? -Infinity) - station.y;
+  }
+  assert.ok(silhouette(0, 0) > 38, 'vault above the tracks');
+  assert.ok(silhouette(-22, 90) > 37, 'round entrance crown');
+  assert.ok(silhouette(-5, 107) < 31, 'round entrance has no square corner');
   // 충돌체만 열고 GLB 바닥이 출구를 덮는 경우도 검사한다.
   const bytes = fs.readFileSync('public/' + station.glb);
   const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).parseAsync(
@@ -156,7 +165,24 @@ try {
   // ?arch=1 모드의 주거 인스턴스도 같은 자리를 다시 막으면 안 된다.
   const arch = fs.readFileSync('public/data/arch-inst/-3_8.bin');
   for (let o = 48; o < arch.length; o += 28) {
-    assert.ok(![193, 195, 196, 199].includes(arch.readUInt16LE(o + 26)), 'old footprint on the plaza');
+    assert.ok(![188, 189, 193, 195, 196, 199].includes(arch.readUInt16LE(o + 26)), 'old footprint on the plaza');
+  }
+  // Two anonymous house boxes used to cover OSM plaza 926264165. Keep their
+  // tile indices, but only the model's low planter and metal units can collide.
+  const front = decodeChunk(file('c_-3_8'));
+  for (const [i, u, v, h] of [[188,-32.7,128.15,.5], [189,-1.36,116.66,1.82]]) {
+    const b = front.buildings[i], p = world(u, v);
+    assert.equal(b.pts.length, 2, 'house or point collider in plaza ' + i);
+    assert.ok(!plaza.hits(p, .35) && coll.hits(p, .35), 'only station base ' + i);
+    assert.ok(coll.push({ ...p }, .35, station.y + h - .1), 'base collision ' + i);
+    assert.ok(!coll.push({ ...p }, .35, station.y + h + .2), 'no old house above base ' + i);
+  }
+  // Walk in front of the concourse and turn towards the crossing, including
+  // the margin of the nearest point of the old footprint.
+  for (let i = 0; i <= 96; ++i) {
+    for (const p of [world(-53 + i*.5,113.45), world(-21,113.45+i*.2)]) {
+      assert.ok(!coll.hits(p, 1.3) && !plaza.hits(p, 1.3), 'forecourt passage ' + i);
+    }
   }
   // GLB만 열어 보면 계단이 온전해도 실제 시민은 평지로 들어가 사라질 수 있다.
   // 54개 디딤판에 경사면을 대고, 양쪽 계단참과 문 앞에서의 회전도 확인한다.

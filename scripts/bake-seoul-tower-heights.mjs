@@ -7,7 +7,7 @@ import { SEOUL_ORIGIN as origin } from '../src/districts.js';
 import { sampleTri } from '../src/streamer.js';
 
 const ids = [
-  'seoul-station', 'seoul-square', 'yongsan-station', 'amorepacific-hq',
+  'seoul-station', 'seoul-square', 'yongsan-station', 'amorepacific-hq', 'seoul-dragon-city',
   'cheongnyangni-station', 'yeongdeungpo-station',
   'seoul-station-street', 'ddp-street', 'lotte-mall-street', 'coex-street',
   'ifc-parc1', 'parc1', 'samsung-seocho', 'gfc-tower', 'coex', 'lotte-tower',

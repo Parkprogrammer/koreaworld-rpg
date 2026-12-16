@@ -70,6 +70,17 @@
       "detail": ["crown", "band"]
     },
     {
+      "n": "연세세브란스빌딩",
+      "lat": 37.5570331,
+      "lon": 126.9735608,
+      "r": 1,
+      "wall": "#91b8c1",
+      "style": "glass",
+      "detail": [],
+      "frontage": 3,
+      "estimated": ["wall", "style", "frontage"]
+    },
+    {
       "n": "서울스퀘어",
       "lat": 37.55545,
       "lon": 126.97407,
@@ -301,6 +312,28 @@
       "accent": "#536572",
       "style": "panel",
       "detail": ["crown"]
+    },
+    {
+      "n": "롯데월드몰과 롯데콘서트홀",
+      "lat": 37.5138172847,
+      "lon": 127.1046831772,
+      "r": 3,
+      "wall": "#929fa7",
+      "roof": "#78848a",
+      "accent": "#526673",
+      "style": "panel",
+      "detail": []
+    },
+    {
+      "n": "롯데월드몰 서측",
+      "lat": 37.5129161894,
+      "lon": 127.1018926386,
+      "r": 3,
+      "wall": "#546b7a",
+      "roof": "#6b7a85",
+      "accent": "#35434c",
+      "style": "panel",
+      "detail": []
     }
   ]
 }

@@ -183,6 +183,39 @@ function anchorHeads(approaches, signals, touched) {
   }
 }
 
+// Yeongdong-daero works. The road graph projects the mid-block head
+// beyond the southbound pair and misses the diverted northbound road.
+// Reuse that controller only while it remains nearest to all four
+// crossing centres. Never infer a new phase from isolated HD markings.
+function fitDetour(rows,lights) {
+  let south,north;
+  for(const e of rows.keys()) if(e.ow && !e.kr && e.w===18) {
+    if(e.ri===12639 && deckKey(e)===2563401683)south=e;
+    if(e.ri===12647 && deckKey(e)===177421411)north=e;
+  }
+  if(south?.ms?.length!==1 || !north || north.ms?.length || north.el>=0)return;
+  const [s,id,axis]=south.ms[0], L=lights[id];
+  if(!L?.real || L.dup>=0 || !(L[6]&8) || axis!==0 || abs(s-352.78)>.02 ||
+     abs(L[0]-7385.4)+abs(L[1]-6123)>.1 || abs(L[2]-.394)+abs(L[3]-.919)>.01)return;
+  const controls=[], pairs=[
+    [south,322.11,[[329.80,7364.34,6107.03],[335.08,7366.43,6111.88]]],
+    [north,95.80,[[103.67,7414.50,6108],[108.97,7412.39,6103.14]]]
+  ];
+  for(const [e,bar,centres] of pairs) {
+    const row=rows.get(e), local=([s])=>abs(s-bar)<24;
+    const bars=row.bars.filter(local), pair=row.crossings.filter(local).sort((a,b)=>a[0]-b[0]);
+    if(bars.length!==1 || abs(bars[0][0]-bar)>.02 || pair.length!==2)return;
+    for(const [i,[t,x,z]] of centres.entries()) {
+      if(abs(pair[i][0]-t)>.02 || abs(pair[i][1]-2.4)>.01)return;
+      const d=(x-L[0])**2+(z-L[1])**2;
+      if(d>=((L[7]||12)+18)**2 || lights.some(p=>p && p!==L && (x-p[0])**2+(z-p[1])**2<=d))return;
+    }
+    controls.push([row,bars[0][0]-.4]);
+  }
+  // Route stops and AI use the same 3.7 m setback without hd.mid.
+  for(const [row,stop] of controls)row.control=[[stop+3.7,id,axis]];
+}
+
 function bind(graph, x, z, data, touched, stopRem) {
   const { links=[], stops=[], crossings=[], bumps=[], signals=[] } = data;
   if (!links.length && !stops.length && !crossings.length && !bumps.length && !signals.length) return;
@@ -205,6 +238,7 @@ function bind(graph, x, z, data, touched, stopRem) {
   });
   for (const [x,z,u,v,w,d] of bumps) project(grid,x,z,u,v,w,d,
     (e,s,_,r) => state(e).zones.push([s-r,s+r,15/3.6]));
+  if (abs(x-7385)<radius+40 && abs(z-6123)<radius+40) fitDetour(rows,graph.lights);
   for (const [e,row] of rows) {
     const L = graph.lights[e.el], hd = { zones:row.zones };
     if (L && !(L.dup >= 0)) {
@@ -226,6 +260,7 @@ function bind(graph, x, z, data, touched, stopRem) {
       const penalty = station != null || dist < 25 ? 0 : 11;
       approaches.push({L,ax:e.ea,ux,uz,span:L[7] || 12,penalty});
     }
+    if (row.control) { hd.prior=e.ms; e.ms=hd.control=row.control; }
     if (e.ms) for (const q of e.ms) {
       const s = hold(row,q[0]+3,22);
       if (s != null) (hd.mid ||= new Map()).set(q,s);
@@ -251,6 +286,7 @@ export function hdTraffic(graph, stopRem, refresh, near = hdNear) {
   function clear() {
     for (const o of touched) {
       if (o.hd?.fallback != null) o.sr = o.hd.fallback;
+      if (o.hd?.control && o.ms===o.hd.control) o.ms=o.hd.prior;
       o.hd = null;
     }
     touched.clear();

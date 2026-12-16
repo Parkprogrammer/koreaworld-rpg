@@ -6,9 +6,10 @@
 // ground-floor backing behind the glass are estimates. See gen_a56_yongsan_station.py.
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { decodeChunk, encodeChunk } from '../src/chunk-format.js';
-import { isHiddenFootprint } from './lib/carriageway-buildings.mjs';
+import { isHiddenFootprint, propHostTest } from './lib/carriageway-buildings.mjs';
 import { updateArchStorefrontCoverage } from './lib/arch-storefronts.mjs';
 
 const file = name => new URL('../public/' + name, import.meta.url);
@@ -39,12 +40,32 @@ const bays = [
   [195, 0, [...left.slice(0, 2), -1162, 4139.2, -1164.7, 4135.8, ...left.slice(2)], 'fceccdc4a75066a6dae2e21aa11f466e37a95e0502559936fdbe25d8cf0c208e'],
   [196, 3, [...right.slice(0, 2), ...left, ...right.slice(2)], '863442a7d3d587fab5d339c917f84c5fb8b9280608ee3d747c5c8ead8b94c991'],
 ];
+// Both estimated 3.5 m houses fall inside OSM pedestrian area 926264165.
+// Keep the slots but replace their geometry and collision in the station.
+// Require exactly the known corners, or the collapsed slot of this pass.
+const frontage = [
+  [188, [-1088.8,4165.2, -1094.7,4170.1, -1097,4167.5, -1091.1,4162.7], -1092.9, 4166.4],
+  [189, [-1072.9,4135.7, -1078.9,4141.1, -1081.5,4138.1, -1075.4,4132.7], -1077.2, 4136.9],
+];
+const manifestFile = file('chunks/manifest.json'), manifest = JSON.parse(readFileSync(manifestFile));
+const plazaChange = !isHiddenFootprint(buildings[188].pts);
+const hostsProp = propHostTest(fileURLToPath(new URL('..', import.meta.url)), manifest.origin);
+const signs = JSON.parse(readFileSync(file('chunks/s_-3_8.json')));
+for (const [id, source, x, z] of frontage) {
+  const slot = buildings[id], hidden = [x,z];
+  assert.deepEqual([slot.k, slot.h, slot.hEst], [2, 3.5, 1]);
+  assert.deepEqual(Array.from(slot.pts, n => Math.round(n*10)/10), plazaChange ? source : hidden);
+  assert.ok(!hostsProp(source) && signs.every(([u,v]) => Math.hypot(x-u, z-v) > 20), 'new plaza shop or prop');
+  // A single point keeps the slot and takes the worker's n < 3 branch.
+  // Four coincident corners would still generate a point collider.
+  slot.pts = hidden;
+}
 const keep = [], stale = [];
 assert.equal(inst.length, 48 + 28 * inst.readUInt16LE(12));
 for (let o = 48; o < inst.length; o += 28) {
   const id = inst.readUInt16LE(o + 26);
-  if (id === 199 || id === 195) {
-    assert.equal(inst.readUInt16LE(o + 24), id === 199 ? 8 : 2);
+  if (id === 199 || id === 195 || id === 188 || id === 189) {
+    assert.equal(inst.readUInt16LE(o + 24), id === 199 ? 8 : id === 195 ? 2 : 9);
     stale.push(id);
   } else {
     assert.ok(id !== 193 && id !== 196);
@@ -82,7 +103,7 @@ for (const [id, k, pts, before] of bays) {
   }
   Object.assign(item, { k, pts, h: 14.2, hEst: 1 });
 }
-assert.deepEqual(stale.sort(), [original && 195, shop && 199].filter(Boolean));
+assert.deepEqual(stale.sort(), [plazaChange && 188, plazaChange && 189, original && 195, shop && 199].filter(Boolean));
 
 // The 16.0 m plaza is .792 m above the GLB origin. The upper doors
 // and railings follow plaza_entrance() in gen_a56_yongsan_station.py.
@@ -123,31 +144,39 @@ for (const u of [-65.45, -44.85]) rails.push([mm(u - .32), mm(u + .32), 72.48, 7
 // The upper facade is wider than its support at street level.
 const viewWalls = [[-71, -42, 40.05, 62.12, 9.25, 21.25],
   ...[-65.45, -44.85].map(u => [mm(u - .32), mm(u + .32), 72.48, 73.12, -2, 20.6])];
+// Local x/z and top relative to the station origin. Fit inside the former
+// outlines, leaving the crossing, shop doors and middle of the plaza open.
+const bases = [[-36.3,-29.1,126.7,129.6,.5], [-5.22,2.5,114.91,118.41,1.82]];
+const updateMeta = !lm.plat || lm.coll.length === 3 + rails.length;
 if (lm.plat) {
   assert.deepEqual(lm.viewWalls, viewWalls);
   assert.deepEqual(lm.plat, plat);
-  assert.deepEqual(lm.coll.slice(3), rails);
+  assert.deepEqual(lm.coll.slice(3, 3 + rails.length), rails);
+  if (!updateMeta) assert.deepEqual(lm.coll.slice(3 + rails.length), bases);
 } else {
   assert.equal(lm.coll.length, 3);
   assert.ok(!process.argv.includes('--check'), 'Missing Yongsan Station stair surfaces');
   lm.plat = plat;
   lm.viewWalls = viewWalls;
   lm.coll.push(...rails);
+}
+if (updateMeta) {
+  assert.ok(!process.argv.includes('--check'), 'Missing Yongsan Station forecourt');
+  lm.coll.push(...bases);
   assert.ok(JSON.stringify(lm.coll).length < 1500, 'avoid a separate collision request');
   // Keep the exact signed coordinates used by the reusable ride catalog.
   writeFileSync(metaFile, JSON.stringify(meta, (_, n) => Object.is(n, -0) ? '__NEG_ZERO__' : n)
     .replaceAll('"__NEG_ZERO__"', '-0'));
 }
-const manifestFile = file('chunks/manifest.json'), manifest = JSON.parse(readFileSync(manifestFile));
 const tile = manifest.chunks[tx + ',' + tz];
 assert.equal(tile.file, 'c_-3_8.bin');
 assert.equal(tile.bytes, src.length);
-if (shop || fit) {
+if (shop || fit || plazaChange) {
   assert.ok(!process.argv.includes('--check'), 'Yongsan Station plaza is out of sync');
   const out = encode(), sha = hash(out);
   // The old #193 arc had 22 points. The 4 corners of its new bay save
   // 18 x 4 bytes. Building order, number and all road records stay intact.
-  assert.equal(out.length, src.length - 72);
+  assert.equal(out.length, src.length - (shop || fit ? 72 : 0) - (plazaChange ? 24 : 0));
   manifest.stats.totalChunkBytes += out.length - tile.bytes;
   tile.bytes = out.length;
   ref.chunkSha256 = sha.toString('hex');
@@ -165,7 +194,7 @@ if (shop || fit) {
     writeFileSync(catalog, JSON.stringify(cat, null, 2) + '\n');
   }
   writeFileSync(chunk, out);
-  writeFileSync(manifestFile, JSON.stringify(manifest));
+  if (out.length !== src.length) writeFileSync(manifestFile, JSON.stringify(manifest));
   writeFileSync(instances, Buffer.concat([inst.subarray(0, 48), ...keep]));
   writeFileSync(index, JSON.stringify(archive));
 }

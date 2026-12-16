@@ -5,6 +5,8 @@ import { Scene, Raycaster, Vector3, Texture } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { heightAt } from '../scripts/bake-props.mjs';
 import '../scripts/lib/world-static.mjs';
+import { ChunkCollider } from '../src/streamer.js';
+import { checkApproaches } from './helpers/seoul-station-approaches.mjs';
 import { decodeTerrainTile } from '../src/chunk-format.js';
 
 // 신역사 앞 차양에서 광장으로 나가는 곳은 공원이나 숲이 아니다.
@@ -27,7 +29,8 @@ globalThis.document = { createElement: () => ({ getContext: () => ({
 const { createLandmarkManager } = await import('../src/landmarks/index.js');
 const scene = new Scene();
 let scale = 1;
-const lm = createLandmarkManager({ scene, nearScale: () => scale });
+const coll = new ChunkCollider();
+const lm = createLandmarkManager({ scene, heightAt, coll, nearScale: () => scale });
 globalThis.document = document;
 globalThis.fetch = fetch;
 const e = lm.get(id);
@@ -92,9 +95,11 @@ try {
     const z = center+dz, x = e.x+39;
     const level = threshold(x,z);
     assert.ok(base + level > heightAt(x,e.z+z)+.08, 'buried threshold at '+z);
+    assert.ok(Math.abs(lm.platformAt(x,e.z+z)-e.y-level) < .01, 'landing and collision mismatch');
     let prev = level;
     for (const dx of [39.65,40.07,40.31]) {
       const stone = dx < 40.31 ? threshold(e.x+dx,z) : -Infinity;
+      if (dx < 40.31) assert.ok(Math.abs(lm.platformAt(e.x+dx,e.z+z)-e.y-stone) < .01, 'stair mismatch');
       const surface = Math.max(stone,heightAt(e.x+dx,e.z+z)-base);
       tallest = Math.max(tallest,Math.abs(prev-surface));
       prev = surface;
@@ -102,6 +107,23 @@ try {
     assert.ok(tallest <= .2, 'oversized step at '+z);
     const [door] = face(level+.15,z);
     assert.ok(door && door.distance < 8.2, 'door missing behind threshold at '+z);
+  }
+  // Check the safety stripe on the packed sliding doors against the actual plaza,
+  // instead of testing only the idealized elevation at each doorway center.
+  for (const z of [100,110,120,130,140]) {
+    const stripe = face(.075,z+.7)[0];
+    assert.ok(stripe && stripe.object.material.name === 'Wayfinding' && Math.abs(stripe.point.x-e.x+4.48) < .02,
+      'level door stripe at ' + z);
+    for (let offset = -19; offset <= 19; offset++) {
+      const v = z + offset*.2;
+      const sill = heightAt(e.x-4.5,e.z+v);
+      assert.ok(Math.abs(sill-30) < .12, 'uneven entrance at ' + v);
+      assert.ok(Math.abs(heightAt(e.x+.5,e.z+v)-sill)/5 < .04, 'steep 5 m approach at ' + v);
+      for (let i = 0; i <= 18; i++) {
+        const dx = i*.4-4.5; // outer canopy edge is at +2.7 m
+        assert.ok(Math.abs(heightAt(e.x+dx,e.z+v)-30) < .18, 'uneven apron at ' + [dx,v]);
+      }
+    }
   }
   // 원시 선로 좌표의 양옆 2 m는 하부 충돌체가 없어야 한다.
   const rail = JSON.parse(fs.readFileSync('public/rail/s_-1_0.json'));
@@ -116,6 +138,7 @@ try {
     }
   }
   assert.ok(points > 10);
+  await checkApproaches(e, lm, coll, rail);
   assert.ok(!blocked(-556, 1270) && !blocked(-705, 1245), 'east exit and west pedestrian path');
   for (scale of [1, .6]) {
     at(e.nearRadius * scale - 1);

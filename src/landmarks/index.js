@@ -884,7 +884,28 @@ function buildFarSilhouette(id, mat) {
   const A = new LandmarkAssembler();
   const shapes = LM.farShapes[id];
   if (shapes) {
-    for (const [op, ...args] of shapes) A[FAR_OP[op]]('glass', ...args);
+    // A positive wall tag measures V down from the eaves, a negative tag up from
+    // the foot of a multi-part building so the courses meet at the seams.
+    // Reserve negative U bands 64 units apart in the existing UV buffer.
+    const walls = LM.skyline?.walls[id], { uv, nor } = A.b.glass;
+    let i = 0;
+    for (const [op, ...args] of shapes) {
+      const start = uv.length, finish = walls?.[i++];
+      A[FAR_OP[op]]('glass', ...args);
+      if (!finish) continue;
+      for (let j = start; j < uv.length; j += 6) {
+        if (Math.abs(nor[j * 1.5 + 1]) > .5) continue; // no caps
+        // A box can have a different finish on each two-triangle face.
+        const tag = Array.isArray(finish) ? finish[Math.floor((j - start) / 12)] : finish;
+        if (!tag) continue;
+        const offset = Math.abs(tag) * 64 + 32 + (tag === 7 ? 0 : uv[j + 2] * .5);
+        for (let k = j; k < j + 6; k += 2) {
+          uv[k] -= offset;
+          uv[k + 1] = tag < 0 ? uv[k + 1] + args[1] / UV_METRIC
+            : args[op === 'b' ? 4 : 7] / UV_METRIC - uv[k + 1];
+        }
+      }
+    }
   } else if (id === 'hyperion') {
     for (const [cx, cz, w, d, h, dy, ry] of HYPERION_TOWERS) A.box('glass', cx, dy - 5, cz, w, h + 5, d, ry, 0x9db2c6);
   } else if (id === 'gocheok-dome') {
@@ -1257,6 +1278,14 @@ export function createLandmarkManager({
   };
   const farMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.25 });
   prepareLandmarkMaterial(farMat);
+  if (LM.skyline) {
+    const shade = farMat.onBeforeCompile;
+    farMat.defines.USE_UV = '';
+    farMat.onBeforeCompile = shader => {
+      shade(shader);
+      shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', LM.skyline.lights);
+    };
+  }
   const allMats = [...Object.values(mats), farMat];
 
   // Poly Haven CC0 PBR 노멀/거칠기 아틀라스 공유 바인딩 (추가 VRAM 0, 추가 Draw Call 0, 무누수 분리)
@@ -1451,7 +1480,8 @@ export function createLandmarkManager({
     return e;
   }
   function clearNear(e) {
-    e.treeFree?.(); e.treeFree = null;
+    if (e.groves) for (const g of e.groves) g.free();
+    e.groves = null;
     if (e.glb) { disposeGlb(e.nearGroup); e.glbMats = null; }
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
@@ -1544,10 +1574,31 @@ export function createLandmarkManager({
           }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
           if (e.treePts?.length && pbrSource?.addTrees) {
-            const n = e.treePts.length, m = new Float32Array(n * 16), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
-            e.treePts.forEach(([lx, lz, th], i) => { const x = e.x + lx, z = e.z + lz, y = heightAt(x, z), h = (th + 1.5) * (.94 + (i * 7 % 5) * .03), r = i * 2.4, cs = Math.cos(r) * h, sn = Math.sin(r) * h;
-              m.set([cs, 0, -sn, 0, 0, h, 0, 0, sn, 0, cs, 0, x, y, z, 1], i * 16); [x, y, z].forEach((v, k) => { lo[k] = Math.min(lo[k], v - h); hi[k] = Math.max(hi[k], v + h); }); });
-            e.treeFree = pbrSource.addTrees(e.trees || 'zelk', m, [(lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, (lo[2] + hi[2]) / 2, Math.hypot(hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]) / 2]);
+            // Group a long park by sightline. Keep the original index for each
+            // tree's height and rotation, even when neighbouring groups are culled.
+            const cells = new Map();
+            e.treePts.forEach(([x,z], i) => {
+              const k = e.treePts.length > 32 ? Math.floor(x/128) + ',' + Math.floor(z/128) : '';
+              if (!cells.has(k)) cells.set(k, []);
+              cells.get(k).push(i);
+            });
+            e.groves = [];
+            for (const indices of cells.values()) {
+              const m = new Float32Array(indices.length*16);
+              const bounds = new THREE.Box3(), pt = new THREE.Vector3();
+              let pad = 0;
+              indices.forEach((i,j) => {
+                const [dx,dz,th] = e.treePts[i], x = e.x+dx, z = e.z+dz, y = heightAt(x,z);
+                const h = (th+1.5)*(.94+(i*7%5)*.03), r = i*2.4, cs = Math.cos(r)*h, sn = Math.sin(r)*h;
+                m.set([cs,0,-sn,0,0,h,0,0,sn,0,cs,0,x,y,z,1], j*16);
+                bounds.expandByPoint(pt.set(x,y,z));
+                pad = Math.max(h,pad);
+              });
+              const {center, radius} = bounds.getBoundingSphere(new THREE.Sphere());
+              const bs = [...center, radius+pad], free = pbrSource.addTrees(e.trees || 'zelk', m, bs);
+              if (free.group) free.group.visible = false;
+              e.groves.push({free, bs});
+            }
           }
           return attachNear(e);
         })
@@ -1592,6 +1643,7 @@ export function createLandmarkManager({
     if (!preset) return;
     lastTodId = preset.id || 'noon';
     nightGlowTint.value = lastTodId === 'night' ? 1 : 0;
+    if (LM.skyline) farMat.emissive.setScalar(lastTodId === 'sunset' ? .35 : nightGlowTint.value);
     mats.glass.emissiveIntensity = (preset.glassGlow ?? 0.06) * 1.15;
     mats.stone.emissiveIntensity = lastTodId === 'night' ? 0.14 : lastTodId === 'sunset' ? 0.04 : 0.0;
     mats.metal.emissiveIntensity = lastTodId === 'night' ? 0.09 : lastTodId === 'sunset' ? 0.03 : 0.0;
@@ -1692,6 +1744,11 @@ export function createLandmarkManager({
       }
 
       e.nearGroup.visible = showNear && inView;
+      // Keep street trees at either end of a long avenue when the player is
+      // close to that end. Trees have their own bounds, outside the GLB box.
+      if (e.groves) for (const {free,bs} of e.groves) if (free.group)
+        free.group.visible = e.groves.length === 1 ? showNear
+          : (px-bs[0])**2+(pz-bs[2])**2 < (nr+bs[3])**2;
       if (e.nearGroup.visible && e.carriage) updateParkRide(e.carriage, e.ride, elapsed);
       if (e.farMesh) {
         e.farMesh.visible = isFar && inView;

@@ -35,19 +35,42 @@ const scene = new THREE.Scene(), st = { pos: new THREE.Vector3(0, 0, 0), mode: '
 const strm = { committedCount: 0, *roadWaysAround() {}, roadSegsAround: () => [] };
 const T = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll: { hasRoad: () => false, roadAt: () => -1e9, sidewalkAt: () => -Infinity, kindAt: () => 1, push: () => null }, st, streamer: strm, busLines: ws.busLines });
 const meshes = new Map(); scene.traverse(o => { if (o.isInstancedMesh && /^traffic-.+-lo$/.test(o.name)) meshes.set(o.name.slice(8, -3), o); });
+// Filter only the distant, live end of the low mesh. Keep the detailed car and turn lights in charge.
+const filter = TM.veh[3].indexOf('slot<uLens[0].w');
+assert.ok(TM.veh[3].indexOf('dFdx(vViewPosition)') > 0 && TM.veh[3].indexOf('dFdx(vViewPosition)') < filter, 'evaluate derivatives before the eye and night branches');
+assert.ok(filter > 0 && filter < TM.veh[3].indexOf('if((k>6.5&&k<7.5'), 'turn signal overrides distant lamp');
+assert.ok(TM.veh[1].includes('cameraPosition-instanceMatrix[3].xyz,instanceMatrix[2].xyz'), 'use signed +Z of this posed car');
 const rows = [];
 for (const [k, model, fin, cnt, isBus] of TM.agentSpec) {
   const im = meshes.get(k); assert.ok(im, `mesh for ${k}`);
   const g = im.geometry, P = g.attributes.position, C = g.attributes.color, uZ = im.material.uZ, Z = uZ > 0 ? uZ : 2, n = [0, 0, 0], side = [[0, 0], [0, 0], [0, 0]];
+  // Compaction keeps the original slot in aSig / 32. Read uniforms from the actual material.
+  const shader = { uniforms: {}, vertexShader: THREE.ShaderLib.standard.vertexShader, fragmentShader: THREE.ShaderLib.standard.fragmentShader };
+  im.material.onBeforeCompile(shader);
+  const L = shader.uniforms.uLens.value;
+  assert.ok(L?.length === 8 && L.every(Number.isFinite), k);
+  assert.equal(L[3], cnt, k + ' excludes parked and disabled slots');
+  assert.ok(shader.fragmentShader.includes('vNose>0.?uLens[0].xyz:uLens[1].xyz'), k + ' front/rear');
+  const lenses = Array.from({ length: 4 }, () => new THREE.Box3());
   let zM = 0, lampZ = [[9, -9], [9, -9]];
   for (let i = 0; i < P.count; i++) zM = Math.max(zM, A(P.getZ(i)));
   if (zM >= 2.3) assert.equal(uZ, 0, `${k}: long vehicles keep the 2 m cut`); else assert.ok(Math.abs(uZ - (zM - 0.3)) < 1e-6, `${k}: uZ = half length - 0.3`);
   for (let i = 0; i < P.count; i++) {
     const c = cls(P.getX(i), P.getY(i), P.getZ(i), C.getX(i), C.getY(i), C.getZ(i), Z), j = c === 1 ? 0 : c === 2 ? 1 : c === 8 ? 2 : -1;
     if (j < 0) continue; n[j]++; side[j][P.getX(i) < 0 ? 0 : 1]++;
-    if (j < 2) { lampZ[j][0] = Math.min(lampZ[j][0], P.getZ(i)); lampZ[j][1] = Math.max(lampZ[j][1], P.getZ(i)); }
+    if (j < 2) {
+      const b = 2 * j + Number(P.getX(i) < 0);
+      lenses[b].expandByPoint(new THREE.Vector3(A(P.getX(i)), P.getY(i), P.getZ(i)));
+      lampZ[j][0] = Math.min(lampZ[j][0], P.getZ(i)); lampZ[j][1] = Math.max(lampZ[j][1], P.getZ(i));
+    }
   }
   rows.push(`${k} ${isBus ? "bus geometry" : model + ":" + fin} uZ ${uZ.toFixed(2)} head ${n[0]} tail ${n[1]} beacon ${n[2]}`);
+  if (cnt) {
+    for (let j = 0; j < 4; j++) {
+      const anchor = new THREE.Vector3().fromArray(L, j < 2 ? 0 : 4);
+      assert.ok(lenses[j].distanceToPoint(anchor) < .001, k + ' light anchor must be inside both real lamp bounds, side ' + j);
+    }
+  }
   if (isBus || !cnt) continue;
   assert.ok(side[0][0] >= 4 && side[0][1] >= 4 && n[0] >= 8, `${k}: head lamps both sides (${n[0]})`);
   assert.ok(side[1][0] >= 4 && side[1][1] >= 4 && n[1] >= 8, `${k}: tail lamps both sides (${n[1]})`);

@@ -592,10 +592,22 @@ try {
   await send('오늘 뭐 하고 있어요?', /같이 걸/);
   await send('메뉴 골랐어요?', /지난번.*카페라테/);
   await send('뭐 드셨어요?', /저는 따로 안 시켰어요.*지난번에 카페라테 주문하신 건 기억나요/);
+  // A table remembers the last order with this guest, even after today's
+  // drink becomes the latest receipt. A solo or stranger's order is private.
+  await send('지난번에 뭐 먹었죠?', /지난번엔 카페라테 주문/);
+  await send('What did I order today?', /아직 나온 건 없어요/);
   await page.evaluate(()=>{window.bonds.S.room[0].table.served='아이스티'});
+  await send('지난번에 뭐 마셨죠?', /지난번엔 카페라테 주문/);
+  await send('What did we have last time?', /지난번엔 카페라테 주문/);
+  await send('오늘 뭐 시켰죠?', /아이스티.*방금/);
+  await send("How's the menu?", /방금.*아이스티/);
   await send('메뉴 어때요?', /방금.*아이스티/);
   await page.locator('#ni-rel').selectOption({index:3});
   await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티.*편한 반말/s);
+  await send('저번 메뉴 뭐였지?', /네가 카페라테 시켰어.*편한 반말/s);
+  await page.evaluate(()=>{window.bonds.S.room[0].table={again:false,last:false,served:'주스'}});
+  await send('What did we drink last time?', /잘 기억이 안 나.*편한 반말/s);
+  await send('What did we order?', /네가 시킨 주스.*방금/);
   await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
   assert.equal(await bondButton('open').count(),0,'not the actor downstairs');

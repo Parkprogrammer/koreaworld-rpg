@@ -396,6 +396,71 @@ if (plaza) {
     npc.update(1/30,st.pos,'day','rain');
     for (const a of probes) assert.ok(Math.abs(a._gy-hAt(a.x,a.z)-offset)<.001,'kept separate sidewalk level');
   }
+  delete coll.sidewalkAt; // restore the map after the controlled height checks
+  plazaLow = true;
+  // Use the game's tiled paths and landmark footprints. Distances are in
+  // model metres, not a survey of either station.
+  const { hashString } = await import('../public/npc/core.js');
+  const { plazas, lowDeck } = json('data/npc/templates.json').sp;
+  for (const [x,z,tiles,doors] of [
+    [-1077,4151,[[-3,8],[-2,8]],[[-1131,4158,6],[-1095,4148,9],[-1081,4162,2]]],
+    [-535,1245,[[-2,2],[-1,2]],[[-545,1178,8],[-588,1278,13],[-588,1298,13],[-588,1318,15]]],
+  ]) {
+    globalThis.self = worker;
+    try {
+      for (const [a,b] of tiles) await loadTile(a,b,true);
+    } finally { delete globalThis.self; }
+    const key=tiles[0].join(','), yong=key==='-3,8';
+    st.pos.set(x,hAt(x,z),z);
+    const loaded=()=>tiles.every(([a,b])=>npc.walkNets.some(n=>n.tx===a && n.tz===b));
+    for (let i=0;i<900 && !loaded();i++) npc.update(1/30,st.pos,'day','clear');
+    assert.ok(loaded(),'station tiles '+key);
+    const all=npc.walkNets.flatMap(n=>n.chs), walks=all.filter(c=>c.trail?.plaza);
+    assert.equal(walks.length,plazas[key].length,'split or omitted station approach '+key);
+    const seen=new Set([walks[0]]), exits=new Set();
+    for (const c of seen) for (const [next] of [...c.n0,...c.n1]) {
+      if (next.trail?.plaza) seen.add(next);
+      else exits.add(next);
+    }
+    assert.equal(seen.size,walks.length,'isolated plaza path '+key);
+    assert.ok(exits.size>=2,'lost pavement connections '+key);
+    const near=doors.map(()=>Infinity);
+    function check(p,plaza) {
+      for (let k=0;k<p.length-2;k+=2) {
+        const a=p[k],b=p[k+1],dx=p[k+2]-a,dz=p[k+3]-b,d=Math.hypot(dx,dz),n=Math.ceil(d/.25);
+        if (!n) continue;
+        for (let i=0;i<=n;i++) {
+          const u=a+dx*i/n,v=b+dz*i/n;
+          if (yong && Math.hypot(x-u,z-v)<222) {
+            const h=hAt(u,v);
+            assert.ok(coll.roadAt(u,v,h+3.7)<=h+.48,'under ramp at '+[u,v]);
+          }
+          if (!plaza) continue;
+          doors.forEach(([gx,gz],j)=>near[j]=Math.min(near[j],Math.hypot(gx-u,gz-v)));
+          for (const side of [-.34,0,.34]) {
+            const px=u+side*dz/d,pz=v-side*dx/d;
+            assert.ok(!coll.hits({x:px,z:pz},.35) && cAt(px,pz)!==3 && !coll.inTrafficLane(px,pz,hAt(px,pz)),
+              'station wall, water or lane at '+[px,pz]);
+          }
+        }
+      }
+    }
+    for (const c of walks) check(c.p,true);
+    doors.forEach(([a,b,r],i)=>assert.ok(near[i]<r,'missed entrance at '+[a,b]));
+    if (yong) {
+      for (const tile of tiles.map(t=>t.join(','))) {
+        for (const id of lowDeck[tile]) assert.ok(ways.get(tile).some(w=>hashString(w.pts)===id),'stale street '+id);
+      }
+      // A missing mask may leave a normal-looking pavement below a ramp.
+      // Include generated joins, which used to bridge a trimmed gap.
+      for (const c of all) {
+        if (!c.trail?.plaza) check(c.p,false);
+        for (const end of [0,1]) for (const [q,f,,via] of end?c.n1:c.n0)
+          check([...(end?c.p.slice(-2):c.p.slice(0,2)),...(via||[]),...(f?q.p.slice(-2):q.p.slice(0,2))],false);
+      }
+    }
+    console.log('Station plaza',key,walks.length,'walks',exits.size,'links',near.map(v=>v.toFixed(1)));
+  }
   lm.dispose(); npc.dispose(); T.dispose();
   console.log('Seoul plaza citizen contact and grade separation pass');
   process.exit(0);

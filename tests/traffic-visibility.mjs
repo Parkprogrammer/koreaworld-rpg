@@ -6,6 +6,7 @@ import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack } from '../src/fleet/models.js';
 import { createTrafficManager, turnOf, viaductEdges } from '../src/traffic/index.js';
+import { createRealChunkReader } from './helpers/real-chunks.mjs';
 import { WORLD_STATIC } from '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 
@@ -26,7 +27,8 @@ camera.position.set(x, 2, z);
 globalThis.__game = { env: { tod: 'noon' }, hour: 12, camera };
 const st = { pos: new THREE.Vector3(x, 0, z), mode: 'walk', yaw: 0, vy: 0, onGround: true };
 const scene = new THREE.Scene();
-const traffic = createTrafficManager({ scene, manifest, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: WORLD_STATIC.busLines });
+const stream = { ways:[], committedCount:0, roadWaysAround(){ return this.ways; } };
+const traffic = createTrafficManager({ scene, manifest, streamer:stream, heightAt: () => 0, coverAt: () => 0, coll, st, busLines: WORLD_STATIC.busLines });
 try {
   await traffic.readySignals;
   traffic.onTeleport(st.pos);
@@ -70,6 +72,111 @@ try {
   point(-1);
   traffic.update(1/30, st.pos);
   assert.ok(!a.active || a.spawnN !== start, 'retire after camera turns away');
+  // View from the southeast corner at Samseong. Two long carriageways
+  // reach the 60 to 420 m spawn ring, but both midpoints are outside it.
+  globalThis.__game.env.tod = 'sunset';
+  globalThis.__game.hour = 18;
+  const misses = [];
+  const regular = a => !a.isBus && !a.hw && !a.fz && !a.ic && !a.pursuit && !a.police && !a.emg;
+  const arrive = (px,pz) => {
+    st.pos.set(px,0,pz);
+    traffic.onTeleport(st.pos);
+    const rows = [];
+    for (const a of traffic.agents) if (a.active && regular(a)) {
+      const { motion:m, edge:e } = a;
+      const d = Math.hypot(m[4]-px,m[6]-pz);
+      if (!(d >= 60 && d <= 420)) misses.push([e.id,d]);
+      rows.push([e.id,m[4],m[6],a.lane]);
+    }
+    assert.ok(rows.length > 0);
+    return rows;
+  };
+  const sam = () => arrive(7583.729312,6461.020034);
+  const first = sam();
+  const through = traffic.agents.filter(a => a.active && regular(a) && a.edge.L > 300 &&
+    Math.hypot(a.edge.mx - 7375, a.edge.mz - 6064) < 45 &&
+    Math.hypot(a.edge.mx - st.pos.x, a.edge.mz - st.pos.z) > 420);
+  assert.ok(through.some(a=>a.motion[8]<-.8) && through.some(a=>a.motion[8]>.8),
+    'both directions of Yeongdong-daero can start in range');
+  arrive(4377,7606);
+  for (const name of ['왕십리','서울대입구','광화문','고속터미널','여의도','잠실']) {
+    const p = manifest.places.find(v=>v.kind==='station' && v.name===name);
+    assert.ok(p, name);
+    arrive(p.x,p.z);
+  }
+  assert.deepEqual(sam(),first,'a visit elsewhere must not advance the local spawn seed');
+  assert.deepEqual(misses,[], 'spawn outside ring after applying lane and stop-line offsets');
+  // Retire only off-screen cars and verify their replacements stay off
+  // screen too, including the part of the image beyond the player cone.
+  st.camYaw = 54.38*Math.PI/180;
+  camera.position.set(st.pos.x,99.46,st.pos.z);
+  camera.lookAt(st.pos.x-Math.sin(st.camYaw),99.46-.107,st.pos.z-Math.cos(st.camYaw));
+  camera.updateMatrixWorld();
+  scene.onBeforeRender(null,scene,camera);
+  const frustum = new THREE.Frustum().setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const ball = new THREE.Sphere();
+  const visible = a => {
+    const m = a.motion;
+    ball.center.set(m[4],m[5]+1,m[6]); ball.radius = a.len*.5+2;
+    return frustum.intersectsSphere(ball);
+  };
+  let count = 0;
+  for (let i=0;i<12;i++) {
+    const batch = traffic.agents.filter(a=>a.active && regular(a) && !visible(a)).slice(-3);
+    const old = batch.map(a=>a.spawnN);
+    for (const a of batch) a.respawn=2;
+    traffic.update(1/30,st.pos);
+    batch.forEach((a,j)=>{
+      if (a.active && old[j]!==a.spawnN) {
+        count++;
+        assert.ok(!visible(a), 'vehicle recycled into the current shot on edge '+a.edge.id);
+      }
+    });
+  }
+  assert.ok(count>0,'did not exercise any off-screen replacement');
+  console.log('[PASS] Samseong spawn radius, return and camera-safe recycling');
+  // Two real chunks east of Samseong include ramps and the expressway.
+  // Their closest decks are ~350 m away. They must not take half the
+  // ordinary fleet from the surface streets at the centre of the shot.
+  const readChunk = await createRealChunkReader();
+  const east = [12,13].flatMap(tz => readChunk(15,tz).roads.filter(e => e.ys && e.c<=4 && e.w>=4.5));
+  assert.ok(east.length>0, 'missing Samseong deck roads');
+  const signs = cars => cars.map(a=>[a.kind,a.slot,!!a.edge.ys,a.motion[4],a.motion[6],a.lane]);
+  const liveCars = () => traffic.agents.filter(a=>a.active && regular(a));
+  stream.ways = east; stream.committedCount++;
+  sam();
+  const cars = liveCars(), elevated = cars.filter(a=>a.edge.ys), snapshot = signs(cars);
+  // Radius-weighted lane metres give ~12%. Allow a factor of two for finite slots.
+  assert.ok(elevated.length>0 && elevated.length<cars.length*.25, 'disproportionate traffic on the distant decks');
+  for(const s of [-1,1]) {
+    assert.ok(elevated.some(a=>a.motion[8]*s>.6),'both directions on the expressway');
+    assert.ok(cars.some(a=>!a.edge.ys && a.edge.L>300 && a.motion[8]*s>.8 &&
+      Math.hypot(a.edge.mx-7375,a.edge.mz-6064)<45),'both directions on Yeongdong-daero');
+  }
+  // First arrival can stream the decks in after the first frame. No
+  // visible car may be relocated to fill them and none may pop in.
+  stream.ways = []; stream.committedCount++;
+  sam();
+  traffic.update(1/30,st.pos);
+  scene.onBeforeRender(null,scene,camera);
+  const seen = new Map(liveCars().map(a=>[a,[a.spawnN,visible(a)]]));
+  // The first tile has decks but none within 420 m. Do not consume
+  // the chance to seed the closer links arriving in the next tile.
+  stream.ways = readChunk(15,11).roads.filter(e=>e.ys);
+  assert.ok(stream.ways.length>0,'missing distant deck tile');
+  stream.committedCount++;
+  traffic.update(1/30,st.pos);
+  assert.ok(!liveCars().some(a=>a.edge.ys),'out-of-range decks are not eligible');
+  stream.ways = east.map(e=>({...e})); stream.committedCount++;
+  traffic.update(1/30,st.pos);
+  for(const [a,[n,on]] of seen) if(on) assert.ok(a.active && a.spawnN===n,'visible street car displaced by late tiles');
+  for(const a of liveCars()) if(visible(a)) assert.equal(a.spawnN,seen.get(a)?.[0],'car inserted into the shot');
+  assert.ok(liveCars().some(a=>a.edge.ys),'decks are reachable after late streaming');
+  sam();
+  assert.deepEqual(signs(liveCars()),snapshot,'new chunk objects must not reseed cars on the same route');
+  assert.deepEqual(misses,[], 'deck or lane offset outside the spawn ring');
+  stream.ways = []; stream.committedCount++;
+  console.log('[PASS] Samseong deck traffic on cold start, staged loading and return');
   // Streamed one-way decks can be as wide as city carriageways, but
   // they carry heights and no junction node. Exercise both bend checks
   // with controlled bends at the actual lane widths used by the planner.

@@ -278,6 +278,14 @@ export function createNpcManager(
 
   const minDist = (pts, x, z) => { let b = 1e9; for (const p of pts) b = min(b, d2(p[0], p[1], x, z)); return b; };
   const swA = (x, z, d = 1) => coll.sidewalkAt?.(x, z, d) ?? -1e9, rfA = (x, z) => coll.roofAt(x, z, 1 / 0), hRd = (x, z) => coll.hasRoad?.(x, z);
+  // Only tagged streets, during graph assembly. Allow the ordinary curb,
+  // or a clear underpass (0.23 m curb + 2.09 m headroom + 1.38 m deck).
+  // Check new links too, or the two cut ends can rejoin under the ramp.
+  const lowHeadroom = (x, z) => {
+    const y = heightAt(x, z);
+    return coll.roadAt?.(x, z, y + 3.7) > y + .48;
+  };
+  const deckRoof = (x, z) => lowHeadroom(x, z) ? 0 : rfA(x, z);
   const swOk = (x, z, d = 1) => swA(x, z, d) > -1e8 && rfA(x, z) <= -1e8, mid = t => t * CS + 250;
   const pickW = (chs, ws, r) => { for (let i = 0; i < chs.length; i++) if ((r -= ws[i]) <= 0) return chs[i]; return chs[0]; };
   const netFlow = (chs, h, wKey) => {
@@ -330,7 +338,7 @@ export function createNpcManager(
     const reg = !manifest.chunks?.[k], GAP_MAX = 12;
     // c7 includes steps, tracks and mountain paths. Only admit screened
     // park walks. A changed centreline no longer matches the table.
-    const paths = !reg && T.sp.parkPaths?.[k];
+    const paths = !reg && T.sp.parkPaths?.[k], low = !reg && T.sp.lowDeck?.[k];
     let gap = 0;
     yield;
     let nW = 0;
@@ -345,6 +353,7 @@ export function createNpcManager(
       const path = w.plaza || paths && w.c === 7 && w.w >= 2.5 && paths[hashString(w.pts)];
       if (w.c > 6 && !path) continue;
       const pw = w.c > 4, P = w.pts, hw = w.w * .5, cands = pw ? [[hw * .4, .2]] : w.c <= 1 ? [[hw + 1.9, .46], [hw + .9, .18]] : w.c <= 3 ? [[hw + 1.45, .34], [hw + .9, .18]] : [[hw + .9, .18]];
+      const deck = !path && low && low.includes(hashString(P));
       for (const s of path ? [1] : [1, -1]) {
         let raw = [], rLen = 0;
         const flush = () => {
@@ -379,6 +388,7 @@ export function createNpcManager(
                 }
                 if (p.length >= 4 && l >= 10) {
                   chs.push({ tx, tz, p, u, l, y0: raw[0][2], y1: raw.at(-1)[2], x: mx, z: mz, c: w.c, w: lw, v: hab[0], zn: hab[1], n0: [], n1: [] });
+                  if (deck) chs.at(-1).deck = true;
                   if (path) chs.at(-1).trail = w;
                 }
               }
@@ -399,6 +409,7 @@ export function createNpcManager(
               const tx2 = bx + nx * off, tz2 = bz + nz * off, y2 = pw ? heightAt(tx2, tz2) : swA(tx2, tz2);
               if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) { vx = tx2; vz = tz2; sy = y2; lw = w2; break; }
             }
+            if (deck && sy > -1e8 && lowHeadroom(vx, vz)) sy = -1e9;
             if (sy <= -1e8) { if (reg && raw.length) gap = 1; else flush(); continue; }
             const last = raw.at(-1), ds = last ? d2(vx, vz, last[0], last[1]) : 0;
             if (last && (ds > (gap ? GAP_MAX : 9.5) || (ds > .4 && abs(sy - last[2]) / ds > .145) || (gap && !sideOk(last[0], last[1], vx, vz, ds, 1)))) flush();
@@ -668,7 +679,7 @@ export function createNpcManager(
             if (abs(ax - bx) > 18.5 || abs(az - bz) > 18.5) continue;
             const d = d2(ax, az, bx, bz);
             if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
-            const link = pedestrianLink(coll, rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
+            const link = pedestrianLink(coll, A.deck || B.deck ? deckRoof : rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
             if (link) lk.push(ea, eb, link === 2);
             // Recheck the frame budget between finely sampled links.
             if (checkRoad && d > 5.2 && link) yield;

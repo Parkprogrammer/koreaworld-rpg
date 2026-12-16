@@ -46,10 +46,20 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   // The Parc.1 towers extend above the baked chunk roofs, including their old signs.
   if (name === '파크원 타워1' && Math.hypot(x + 4480, z - 4420) < 40) continue;
   if (name === 'NH금융타워' && Math.hypot(x + 4421, z - 4373) < 40) continue;
+  // Archium and Seoul Institute photographs show the open lattice at the roof.
+  if (name === '어반하이브' && Math.hypot(x - 4129.8, z - 6832.4) < 21) continue;
   // The station-side facades have no large rooftop name boards.
   if (name === '테크노마트' && Math.hypot(x - 10375, z - 3401) < 100) continue;
   if (name === '서부금융센터' && Math.hypot(x + 7753, z - 6590) < 100) continue;
+  if (name === '파르나스타워' && Math.hypot(x - 7308, z - 6353) < 10) continue;
+  // Curved Glass Tower and folded Park Hyatt carry one name each on the observed face.
+  if (name === '글라스타워' && Math.hypot(x - 7483.7, z - 6486) < 35) continue;
+  if (name === '파크 하얏트' && Math.hypot(x - 7607.4, z - 6428.9) < 38) continue;
   if (name === '아셈타워' && Math.hypot(x - 7217, z - 5942) < 60) continue;
+  // I-Park's ring carries its own sign on the Yeongdong-daero side.
+  if (name === '현대아이파크타워' && Math.hypot(x - 7338.92, z - 5865.68) < 38) continue;
+  // The minimum rectangle spans empty air outside Dundun's angled street face.
+  if (name === '던던' && Math.hypot(x - 2564, z - 81) < 42) continue;
   if (name === '한화빌딩' && Math.hypot(x - 753, z + 115) < 40) continue;
   // The renewed west building has no repeated full-width name on its sides.
   if (name === 'KT광화문빌딩 West' && Math.hypot(x + 12.3, z + 628.2) < 50) continue;

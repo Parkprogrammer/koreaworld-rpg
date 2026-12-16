@@ -161,6 +161,25 @@ These are examples for the simulation. Menu items, prices and portions can diffe
 
 식당 상차림 아홉 가지는 게임용으로 직접 만든 예시입니다. 메뉴와 가격, 그릇과 양은 실제 가게와 다를 수 있습니다.
 
+### Reflections on the Han River / 한강의 야경
+
+[Dangsan Railway Bridge](https://commons.wikimedia.org/wiki/File:Dangsan_Railway_Bridge_Night_View.jpg)
+shows blue light along the deck and amber light on its piers.
+[Yeouido from Dongjak Bridge](https://commons.wikimedia.org/wiki/File:Yeouido_seen_from_Dongjak_Bridge_at_night_20240115_02.jpg)
+shows how the towers break up on the water. The shader uses the game's bridge
+profiles and tower locations. Ripples break the reflected bands as the viewer
+moves. Light intensity, colour and the shadow of Nodeul Island are estimates.
+The photos stay outside the game. Rebuild with `node scripts/patches/han-water.mjs --write`
+after changing the tower shapes or moving Hangang Bridge.
+
+[당산철교 사진](https://commons.wikimedia.org/wiki/File:Dangsan_Railway_Bridge_Night_View.jpg)에서
+상판의 푸른 조명과 교각의 호박색 조명을,
+[동작대교에서 본 여의도](https://commons.wikimedia.org/wiki/File:Yeouido_seen_from_Dongjak_Bridge_at_night_20240115_02.jpg)에서
+높은 건물의 불빛이 물결에 흩어지는 모습을 참고했습니다. 게임 속 다리와 건물의
+위치에서 관찰자가 보는 방향으로 반사를 계산합니다. 조도와 색, 노들섬이 빛을
+가리는 범위는 추정입니다. 사진 자체는 배포하지 않습니다. 타워 형태나 한강대교의
+위치를 바꾸면 위 명령으로 다시 생성합니다.
+
 ### Last light above Samseong / 삼성역의 저녁 하늘
 
 In [the view down Yeongdong-daero](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_7.jpg),
@@ -173,6 +192,16 @@ The sky and reflections use the same shader. The photograph is a visual referenc
 지평선에 남은 따뜻한 빛과 푸른 하늘의 대비를 참고했습니다. 맑은 저녁에 해의 고도가
 7도 아래로 내려갈수록 하늘과 유리 반사가 함께 바뀝니다. 색과 전환 시점은 연출을 위해
 정했습니다. 사진은 참고용이며 게임에는 넣지 않았습니다.
+
+The three Samseong views in project figure 4 are in-game renders. The east lobby
+uses a street-level camera at 37.511523, 127.061191. Parnas and the skyline share
+a viewpoint at 37.508266, 127.063947 with horizontal bearings of 305.62 and
+338.9 degrees. Evening lighting and traffic represent a simulation.
+
+프로젝트 소개 그림 4의 세 화면은 게임에서 촬영했습니다. 동문은 북위 37.511523도,
+동경 127.061191도의 보행자 시점입니다. 파르나스와 영동대로 원경은 북위 37.508266도,
+동경 127.063947도에서 각각 방위각 305.62도와 338.9도로 바라봤습니다.
+야간 조명과 교통은 게임 시뮬레이션입니다.
 
 ### Seoul streets and campuses / 서울 도심과 대학가
 
@@ -192,10 +221,13 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 | gen_myeongdong_cathedral.py, gen_ddp.py, [gen_seoul_city_hall.py](../scripts/blender/seoul_city_hall.md) | `ddp.glb`, `myeongdong-cathedral.glb`, `seoul-city-hall.glb` |
 | gen_seoul_urban_details.py | `seoul-convenience-front.glb` |
 | [station_seoul.py](../scripts/blender/station_seoul.md), [station_square.py](../scripts/blender/station_square.py) | `seoul-station.glb`, `seoul-square.glb` |
+| [station_severance.py](../scripts/blender/station_severance.py) | `yonsei-severance.glb`. [Curtain wall / 유리 정면](https://commons.wikimedia.org/?curid=39965498) and [entrance / 입구](https://commons.wikimedia.org/?curid=39965492), Wei-Te Wong (2015). [Side view / 측면](https://commons.wikimedia.org/?curid=163397577), Sean Young (2024). [Footprint / 외곽선](https://www.openstreetmap.org/way/443520736). The curve, canopy dimensions, rear and window lights are estimates. 모서리 곡률, 차양 치수, 뒷면과 창빛은 추정입니다. |
+| [gen-urban-hive.mjs](../scripts/gen-urban-hive.mjs) | `urban-hive.glb`. [Archium, Youngchae Park / 아르키움, 박영채](https://www.archium.co.kr/portfolio-1/어반하이브), [Seoul Institute / 서울연구원](https://data.si.re.kr/node/56092). The lattice depth, entrances and lights are estimates fitted to the existing map. 타공 깊이와 출입구, 조명은 기존 지도에 맞춘 추정입니다. |
 | gen_a56_yongsan_station.py, gen_hero_amorepacific.py | `yongsan-station.glb`, `amorepacific-hq.glb` |
 | [station_yeouido.py and site plans / 여의도 배치와 건물](../scripts/blender/station_yeouido.md) | `ifc-parc1.glb`, `parc1.glb` |
 | gen_a64_samsung_seocho.py, gen_hero_gfc_tower.py, gen_a55_kyobo_tower.py | `samsung-seocho.glb`, `gfc-tower.glb`, `kyobo-tower.glb` |
 | [station_coex.py](../scripts/blender/station_coex.py), [station_jamsil.py](../scripts/blender/station_jamsil.py) | `coex.glb`, `lotte-tower.glb` |
+| [station_jamsil_mall.py](../scripts/blender/station_jamsil_mall.py) | `lotte-world-mall.glb`. The [mall](https://www.kpf.com/project/lotte-world-mall) and [rooftop concert hall](https://www.kpf.com/project/lotte-concert-hall) use the existing east wing. Upper heights, entrances and night lighting are estimates. / 기존 동편 건물에 몰 외벽과 옥상 콘서트홀을 입혔습니다. 상부 높이, 출입문 위치와 조명은 추정했습니다. |
 | sky_63.py, sky_dogok.py, sky_hyperion.py | `63-building.glb`, `tower-palace.glb`, `hyperion.glb` |
 | sky_seongsu.py, sky_wangsimni.py | `seongsu-towers.glb`, `wangsimni-station.glb` |
 | sky_sindorim.py | `dcube-city.glb`, `sindorim-techno-mart.glb` |
@@ -204,16 +236,30 @@ Some buildings fit a smaller game parcel. Lighting is approximate.
 | [campus_zones.py](../scripts/blender/campus_zones.md) | `knsu-landmarks.glb`, `seoultech-landmarks.glb`, `uos-landmarks.glb` |
 | campus_entries.py, [gate references and approach markers / 정문과 진입 표지](../scripts/blender/campus_entries_sites.json) | `campus-entry-chongshin.glb`, `campus-entry-chung-ang.glb`, `campus-entry-gangseo.glb`, `campus-entry-hansung.glb`, `campus-entry-hanyang-womens.glb`, `campus-entry-hanyang.glb`, `campus-entry-hufs.glb`, `campus-entry-kookmin.glb`, `campus-entry-kwangwoon.glb`, `campus-entry-sejong.glb`, `campus-entry-seoul-womens.glb`, `campus-entry-snue.glb`, `campus-entry-sogang.glb`, `campus-entry-sookmyung.glb`, `campus-entry-soongeui.glb`, `campus-entry-soongsil.glb`, `campus-entry-sungkonghoe.glb`, `campus-entry-sungkyunkwan.glb` |
 | [campus_city.py, footprint IDs and facade estimates / 건물 외곽선과 외벽 추정](../scripts/blender/campus_city_sources.md) | `campus-city-baewha.glb`, `campus-city-catholic.glb`, `campus-city-chongshin.glb`, `campus-city-chungang.glb`, `campus-city-dongduk.glb`, `campus-city-dongguk.glb`, `campus-city-dongyang.glb`, `campus-city-hanshin.glb`, `campus-city-hansung.glb`, `campus-city-hanyang.glb`, `campus-city-hongik.glb`, `campus-city-hufs.glb`, `campus-city-hywu.glb`, `campus-city-induk.glb`, `campus-city-kaist.glb`, `campus-city-karts.glb`, `campus-city-knou.glb`, `campus-city-konkuk.glb`, `campus-city-kookmin.glb`, `campus-city-kopo.glb`, `campus-city-kwangwoon.glb`, `campus-city-kyonggi.glb`, `campus-city-mjc.glb`, `campus-city-mtu.glb`, `campus-city-myongji.glb`, `campus-city-sahmyook.glb`, `campus-city-sangmyung.glb`, `campus-city-sejong.glb`, `campus-city-seoil.glb`, `campus-city-shu.glb`, `campus-city-shyu.glb`, `campus-city-skku.glb`, `campus-city-skuniv.glb`, `campus-city-snu-yeongeon.glb`, `campus-city-snue.glb`, `campus-city-sogang.glb`, `campus-city-sookmyung.glb`, `campus-city-soongsil.glb`, `campus-city-sungshin.glb`, `campus-city-swu.glb` |
+| [station_jamsil_west.py](../scripts/blender/station_jamsil_west.py) | `lotte-world-mall-west.glb`. The west wing keeps its original parcel. A [lake view](https://commons.wikimedia.org/wiki/File:Lotte_World_night_view_2.jpg) and [street view](https://en.wikipedia.org/wiki/File:Lotte_World_Mall_Night_View.jpg) guided the folded panels and screen recess. Door positions and lighting are estimates. / 서측 기존 건물에 호수와 길에서 본 접힌 외벽과 안으로 들어간 화면을 표현했습니다. 문 위치와 조명은 추정했습니다. |
 
 [City light map / 서울 야간 조명 지도](../scripts/bake-seoul-night.mjs) builds `seoul-night.webp` from game roads and building clusters. It estimates light spill, not measured illuminance. 도로와 건물 분포로 빛 번짐을 추정한 지도입니다.
 
 The station models depict exteriors. Seoul Square, COEX and the department store use original static light art.
-The nearby COEX halls and screen share a condensed site. The Jamsil tower follows the existing 555 m skyline model.
-Yongsan Station keeps the existing walking routes. The modelled stair treads are visual details.
+The nearby COEX halls and screen share a condensed site. The 555 m Jamsil model retains its split crown from afar.
+Its entrance canopy follows the [architect's plaza view](https://www.kpf.com/project/lotte-world-mall).
+The upper lighting depicts one [evening pattern in Songpa](https://commons.wikimedia.org/wiki/File:Night_in_Songpagu.jpg).
+Yongsan Station uses sloped collision surfaces under three flights of 18 steps.
+The door frames, folded screens and glass reflections are estimates based on a
+[plaza photograph](https://commons.wikimedia.org/wiki/File:Yongsan_Station_20230408_006.jpg)
+and a [closer view](https://commons.wikimedia.org/wiki/File:20261029_용산역_역사.jpg).
+
+In the [pedestrian plaza](https://www.openstreetmap.org/way/926264165), two estimated houses
+give way to planting and [three metal units](https://commons.wikimedia.org/wiki/File:용산역.jpg).
+Their precise positions, function and dimensions are uncertain.
 
 역 주변 건물은 외관 모델입니다. 서울스퀘어와 코엑스, 백화점 본관의 야간 그림은 직접 그린 정지 화면입니다.
-코엑스의 전시장과 전광판은 부지에 맞춰 합쳤고, 잠실 타워는 원경과 맞춰 높이 555m로 제작했습니다.
-용산역은 기존 보행 경로를 유지하고 계단 형태는 외관에만 반영했습니다.
+코엑스의 전시장과 전광판은 부지에 맞춰 합쳤습니다. 잠실 타워는 기존 높이 555m를 유지하고 멀리서도 꼭대기의 갈라진 두 날개가 보이게 했습니다.
+입구 차양은 건축사의 광장 사진을, 상부 조명은 송파구에서 촬영한 야경의 마름모 무늬를 참고했습니다.
+용산역은 18단씩 세 구간으로 계단을 모델링하고 그 아래에 보행용 경사면을 맞췄습니다.
+출입문 틀과 가로 루버, 유리의 반사색은 위의 광장 사진과 근접 사진을 참고해 추정했습니다.
+보행광장에서 주거 건물로 분류됐던 두 곳은 사진 속 낮은 녹지와 금속 구조물 세 개로 표현했습니다.
+구조물의 정확한 위치와 용도, 치수는 확인되지 않았습니다.
 
 ### Courtyards along the western city centre / 서울 도심 서쪽의 뜰과 건물
 
@@ -290,19 +336,21 @@ are omitted pending better footprints. These are exterior models.
 
 The models use the existing map origins, building outlines and collision volumes.
 The Blender scripts link to the street photographs used to estimate proportions,
-materials and lighting. The text on the Gwanghwamun board and the artwork at Doota
-were created for the game. The Meritz and SFC facades retain the map's ground floors,
+materials and lighting. The Gwanghwamun board text and Dongdaemun displays were created for
+the game. The Meritz, SFC, Dundun and Goodmorning facades retain the mapped shops,
 rooftops and solid building volumes, including the taller west wing at SFC.
 
 기존 건물 좌표와 윤곽, 충돌 범위를 유지했습니다. 블렌더 스크립트에 기록한
 거리 사진을 참고해 비례와 재질, 야간 점등을 추정했습니다. 광화문글판의 글과
-두타몰의 그림은 게임용으로 새로 지었습니다. 메리츠타워와 서울파이낸스센터는 기존 지도의
-1층과 옥상, 건물 형태를 유지해 서울파이낸스센터 서관이 실제보다 높습니다.
+동대문 진열 그림은 게임용입니다. 메리츠타워와 서울파이낸스센터, 던던, 굿모닝시티는 지도 속
+1층 점포와 옥상, 건물 형태를 유지해 서울파이낸스센터 서관이 실제보다 높습니다.
 
 | Model / 모델 | Reference and detail / 참고 자료와 구현 범위 |
 | --- | --- |
 | [Money Museum / 한국은행 화폐박물관](../scripts/blender/block_bank.py) `bank-of-korea.glb` | [2024 facade / 정면](https://commons.wikimedia.org/wiki/File:Bank_of_Korea_Museum_20240219.jpg). End towers, arched dormer and portico. 양끝 탑과 아치창, 석재 현관을 만들었습니다. |
-| [Doota / 두타몰](../scripts/blender/block_doota.py) `doota-mall.glb` | [East elevation / 동쪽](https://commons.wikimedia.org/wiki/File:Buildings_of_the_Doota_Mall_near_Dongdaemun_Market.jpg). Sloping atrium and retail floors. 경사진 유리벽과 상가 층을 지도에 맞췄습니다. |
+| [Doota / 두타몰](../scripts/blender/block_doota.py) `doota-mall.glb` | [East elevation / 동쪽](https://commons.wikimedia.org/wiki/File:Buildings_of_the_Doota_Mall_near_Dongdaemun_Market.jpg). [Entrance / 입구](https://commons.wikimedia.org/wiki/File:Entrance_of_the_Doota_Mall_near_Dongdaemun_Market.jpg). Raking piers, shop windows and a recessed loggia. 경사 기둥과 안으로 물린 회랑을 재구성했습니다. 매장과 점등은 추정입니다. |
+| [Dundun Dongdaemun / 던던 동대문](../scripts/blender/block_dundun.py) `dundun-dongdaemun.glb` | [DDP, June 2024 / DDP에서 본 외관](https://commons.wikimedia.org/wiki/File:20240601_144028_Dongdaemun_Design_Plaza,_Seoul_08.jpg). Folded aluminium screen and glass stair towers. 금속 격자와 유리 계단실을 표현했습니다. 전광판의 직물 무늬는 창작입니다. |
+| [Goodmorning City / 굿모닝시티](../scripts/blender/block_goodmorning.py) `goodmorning-city.glb` | [Street view, 2023 / 거리 사진](https://biz.chosun.com/real_estate/real_estate_general/2023/02/17/2TOJUCVPWJAQZKBBHPIJJS7VTI/). Stepped elevation, projecting glass and an arched entry. 층층이 물린 벽과 곡면 유리, 아치형 입구를 표현했습니다. 출입구 폭과 북쪽 면은 추정입니다. |
 | [Kyobo / 광화문 교보빌딩](../scripts/blender/block_kyobo.py) `kyobo-gwanghwamun.glb` | [Sejong-daero / 세종대로](https://commons.wikimedia.org/wiki/File:Sejong-daero_looking_north.jpg). Ceramic bands and west entrance. 수평 외장 띠와 서쪽 출입구를 표현했습니다. |
 | [KT Gwanghwamun West / KT광화문빌딩 West](../scripts/blender/gen_hero_kt_gwanghwamun_west.py) `kt-gwanghwamun-west.glb` | [KT Estate](https://www.ktestate.com/business/office.asp), [view from the square / 광장 쪽 사진](https://www.ktestate.com/resources/img/main/renewal/hero_img05_1920.jpg). Original KO-OP facade and screen artwork (CC-BY-SA-4.0). The landmark loader decodes this Meshopt cover on the existing 69.3 m building in `c_-1_-2.bin`. 리모델링한 서관의 로비와 유리창, 두 전광판의 비례를 사진에서 추정했습니다. 물결과 노을은 직접 그렸으며 기존 점포와 옥상, 보행 경로를 유지했습니다. |
 | [Meritz / 메리츠타워](../scripts/blender/block_meritz.py) `meritz-tower.glb` | [Keating Architecture](https://www.keatingarchitecture.com/meritz-securities-tower). Facade overlay with a shaded upper recess. 기존 건물 외장에 상층부의 깊이와 그늘을 표현했습니다. |
@@ -319,18 +367,38 @@ The same command without `--write` checks them.
 아래 모델은 기존 게임 부지에 맞춘 Blender 외관입니다. 창문 점등, 현관과 사진에 보이지 않는 면은 추정했습니다.
 참고 사진 자체는 넣지 않았습니다. 가까이 가면 상세 모델을 읽고 멀리서는 기존 윤곽을 씁니다.
 서울 지형을 수정한 뒤 `node scripts/bake-seoul-tower-heights.mjs --write`로 앞의 역세권 모델을 포함한
-광장까지 총 26곳의 지반 높이를 갱신합니다. `--write` 없이 실행하면 높이만 대조합니다.
+광장까지 지반 높이를 갱신합니다. `--write` 없이 실행하면 높이만 대조합니다.
 
 | Model / 모델 | Reference and limits / 자료와 한계 |
 |---|---|
+| [Trade Tower / 트레이드타워](../scripts/blender/station_coex.md) and [COEX / 코엑스](../scripts/blender/station_coex_court.md) | Building footprints and five sets of lobby doors. Heights of the steps follow game terrain. 건물 외곽과 유리문 다섯 곳을 참고했습니다. 계단은 게임 지형에 맞췄습니다. |
+| [Artium / 아티움](../scripts/blender/station_artium.md) and [plaza / 광장](../scripts/blender/station_artium_plaza.md) | Exit 5, screen wrap and stairs. The screen art is original. 5번 출구, 곡면 전광판과 계단을 구현했습니다. 전광판 그림을 직접 만들었습니다. |
+| [Hyundai Department Store / 현대백화점 무역센터점](../scripts/blender/station_hyundai.md) and [Samseong crossroads / 삼성역 사거리](../scripts/samseong-station.md) | Estimated glass and stone finishes, awnings and window light. 유리와 석재 마감, 차양과 창 조명을 추정했습니다. |
+| [Yeongdong-daero works / 영동대로 공사 구간](../scripts/blender/yeongdong_works.md) and [GBC / 옛 한전 부지](../scripts/blender/station_gbc.md) | July and November 2026 views. The excavation and work lights are estimates. 2026년 7월과 11월에 공개된 장면을 참고했습니다. 굴착과 작업등은 추정입니다. |
+| [IPARK Tower / 아이파크타워](../scripts/blender/ipark_tower.md) and [IPARK Samsung / 삼성동 아이파크](../scripts/samseong-ipark.md) | Distinct office and residential sites. Glazing, roof details and lighting are estimates. 사옥과 아파트는 서로 다른 부지입니다. 유리, 옥상 세부와 조명은 추정입니다. |
+| [GT Tower East / 강남역 GT타워](../scripts/blender/gt_tower.md) | The curved facade follows an estimated floor plan. 평면과 외벽 곡률을 추정했습니다. |
+| [Parnas Tower and hotel / 삼성역 파르나스타워와 호텔](../scripts/blender/station_parnas.md) | Published office height 183 m. Hotel and podium heights are estimates. 업무동 공개 높이 183m, 호텔과 기단 높이는 추정. |
+| [Seoul Dragon City / 서울드래곤시티](../scripts/blender/gen_seoul_dragon_city.py) `seoul-dragon-city.glb` | [Junglim / 정림건축](https://junglim.com/seoul-dragon-city/), [floor guide / 층별 안내](https://www.seouldragoncity.com/web/kr/floor_guide.asp), [night views / 야경](https://www.seouldragoncity.com/web/kr/aboutus.asp), [site / 부지](https://www.openstreetmap.org/way/454120809). The link spans levels 31 to 34. The 32 m podium and roof heights are estimates. 31층부터 34층까지 두 호텔을 연결합니다. 연회장 지붕 높이 32m와 각 옥상 높이는 추정값입니다. |
 | [63 Building / 63빌딩](../scripts/blender/sky_63.md) | Roof 249.6 m, mast 274 m. Gold reflections are approximate. 지붕과 안테나 높이를 구분하고 금빛 반사를 추정했습니다. |
 | [Tower Palace G / 타워팰리스 G동](../scripts/blender/sky_dogok.py) | [CTBUH](https://www.skyscrapercenter.com/building/tower-palace-three-tower-g/733). Retains the 264 m game model and symmetric setbacks. 기존 264m와 대칭 단차를 유지해 실물의 비대칭 상부와 차이가 있습니다. |
 | [Hyperion / 목동 하이페리온](../scripts/blender/sky_hyperion.py) | [CTBUH](https://www.skyscrapercenter.com/complex/216). Three towers with estimated entry directions. The [department store](https://www.ehyundai.com/newPortal/DP/FG/FG000000_V.do?branchCd=B00142000) to the southeast has seven above-ground levels. Its 35 m roof height is estimated at 5 m per level. 주거동 입구 방향은 추정입니다. 남동쪽 백화점은 공식 층별 안내의 지상 7개 층에 층당 5m를 적용해 높이를 추정했습니다. |
 | [Seongsu / 성수](../scripts/blender/sky_seongsu.py) | [ACRO](https://www.acro.co.kr/Posm_main.action?commonMap.CD_BIZ_LND=170263), [Hanwha](https://www.hwenc.co.kr/business/masterpiece/galleria-foret.do). Existing sites differ from OSM. 기존 부지 좌표를 유지해 OSM과 차이가 있습니다. |
 | [Wangsimni / 왕십리역](../scripts/blender/sky_wangsimni.md) | Plaza in 2012, arched roof fitted to the game railway. 2012년 광장 사진과 게임 선로 배치를 사용했습니다. |
 | [Cheongnyangni / 청량리역](../scripts/blender/station_cheongnyangni.py) `cheongnyangni-station.glb` | [2010](https://commons.wikimedia.org/wiki/File:Cheongnyangni_Station.jpg), [2019](https://commons.wikimedia.org/wiki/File:Korail-Cheongnyangni-station-building-20191023-105204.jpg). Glazed entrance and truss on the existing 50 m map block. The stairs are omitted to keep the path clear. 지도 건물에 유리 입구와 지붕 트러스를 덧댔습니다. 상층 마감은 추정했고 보행로를 막는 계단은 생략했습니다. |
-| [Yeongdeungpo / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [West wing](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [entrance](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). A two-passage frontage on the OSM and V-World station deck. The eastern elevation and 38 m roof are estimates. 선로 위 역사에 통로 두 곳을 남겼습니다. 서쪽 외관과 출입구는 사진을 참고했고 동쪽과 지붕 높이 38m는 추정했습니다. |
+| [Yeongdeungpo Station / 영등포역](../scripts/blender/station_yeongdeungpo.py) `yeongdeungpo-station.glb` | [2025 elevation / 정면](https://commons.wikimedia.org/wiki/File:서울특별시_영등포역.jpg), [2011 entrance / 출입구](https://commons.wikimedia.org/wiki/File:영등포역사.JPG). The blue lettering, window strips and round canopy lamps draw on photos taken 14 years apart. The 38 m roof, rooftop plant reaching 42.9 m, east wing and lighting are estimates. Both passages under the railway deck stay open. 서로 다른 시기의 사진을 참고해 푸른 역명, 띠창과 차양 아래 원형 등을 만들었습니다. 본 지붕 38m와 옥상 설비 상단 42.9m, 동쪽 외관, 점등 방식은 추정했고 선로 아래 통로 두 곳을 남겼습니다. |
+| [Times Square / 영등포 타임스퀘어](../scripts/blender/yeongdeungpo_times_square.py) `yeongdeungpo-times-square.glb` | [Site and roof garden / 전경과 옥상 정원](https://www.timessquare.co.kr/web/www/introduce), [night view / 경방 야경](https://www.kyungbang.co.kr/images/bus_retail.jpg), [hotel / 호텔](https://www.marriott.com/en-us/hotels/selcy-courtyard-seoul-times-square/photos/), [2025 glazing / 창호](https://commons.wikimedia.org/wiki/File:경방타임스퀘어_외관_2025.jpg). The original 82-point footprint supports a 27.6 m podium. The existing 7 m hotel entrance block and its stair portal stay in place. Tower A retains the map maximum of 94.8 m. Other heights, the service elevations and lighting are estimates. 외곽선 82점과 호텔 입구의 기존 7m 건물, 계단실을 보존하고 지도의 최고 높이 94.8m를 오피스 A동에 적용했습니다. 원형 유리 입구, 곡면 차양과 은빛 창틀은 사진을 참고했고 저층부 27.6m를 비롯한 나머지 높이와 후면, 야간 불빛은 추정했습니다. |
 | [D-Cube City and Techno Mart / 디큐브시티와 신도림테크노마트](../scripts/blender/sky_sindorim.md) | [JERDE](https://www.jerde.com/projects/7375/d-cube-city). Street shops below 4.8 m come from the map. 4.8m 아래 상점과 출입문은 기존 지도에 있습니다. |
+
+After rebuilding the Seoul chunk, run `node scripts/fit-yeongdeungpo.mjs` and
+`node tests/yeongdeungpo-times-square.mjs`. The [placement plan](../scripts/blender/times_square_plan.py)
+uses the [site map](https://www.timessquare.co.kr/web/www/parking-info) for the
+relative positions of the upper buildings. The [lighting atlas](../scripts/blender/times_square_light.py)
+and display graphics are original. No photographs are included in the models.
+
+서울 청크를 다시 만들면 `node scripts/fit-yeongdeungpo.mjs`로 건물과 원거리 모델의
+저층부 높이를 맞추고 `node tests/yeongdeungpo-times-square.mjs`로 검사합니다.
+상부 건물의 상대 위치는 [공식 배치도](https://www.timessquare.co.kr/web/www/parking-info)를
+참고했습니다. 점등 무늬와 전시판 그림은 직접 만들었고 사진은 모델에 넣지 않았습니다.
 
 [Railway materials](../public/props-ext/railways.js) use the 33 elevated buildings in
 `public/rail/s_*.json`, including separate wings and links. The window bands, stone

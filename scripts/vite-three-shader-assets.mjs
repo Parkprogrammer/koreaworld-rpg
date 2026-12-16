@@ -54,6 +54,29 @@ export function threeShaderAssetsPlugin() {
       return name + ': threeShaderData[' + add(minifyGLSL(program, false)) + ']';
     });
   if (skySlots.join() !== 'vertexShader,fragmentShader') throw new Error('Three Sky shader definitions changed');
+  // Environment reflections and the final colour transform use the same
+  // renderer and preload. Extract constants directly from Three's sources.
+  // No runtime substitution and no new request on the critical path.
+  const lighting = new Map();
+  for (const [name, count] of [
+    ['extras/PMREMGenerator.js', 5],
+    ['renderers/webgl/WebGLOutput.js', 2],
+    ['renderers/WebGLCubeRenderTarget.js', 2],
+  ]) {
+    const file = path.resolve(root, '../..', name).replaceAll('\\', '/');
+    const source = fs.readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+    const constants = new Map(Array.from(source.matchAll(/^const (\w+_SAMPLES) = (\d+);/gm),
+      ([, key, value]) => [key, value]));
+    let found = 0;
+    const packed = source.replace(/\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g, (_, body) => {
+      const text = body.replace(/\$\{\s*(\w+_SAMPLES)\s*\}/g, (match, key) => constants.get(key) ?? match);
+      if (unsafe.test(text)) throw new Error('Unexpected interpolation in ' + name);
+      found++;
+      return 'threeShaderData[' + add(shippedText(text)) + ']';
+    });
+    if (found !== count) throw new Error('Three shader definitions changed in ' + name);
+    lighting.set(file, packed);
+  }
   let ref, sawSky;
 
   return {
@@ -79,9 +102,11 @@ export function threeShaderAssetsPlugin() {
       const m = shaderPattern.exec(id);
       const slots = m && modules.get(m[1] + '/' + m[2]);
       const isSky = id.replaceAll('\\', '/') === skyPath;
-      if (!slots && !isSky) return;
+      const light = lighting.get(id.replaceAll('\\', '/'));
+      if (!slots && !isSky && !light) return;
       ref ??= this.emitFile({ type: 'asset', name: assetName, source: JSON.stringify(sources) });
       const header = "import threeShaderData from '" + importId + "';\n";
+      if (light) return header + light;
       if (isSky) { sawSky = true; return header + packedSky; }
       return header + slots.map(([name, i]) => name === 'default'
         ? 'export default threeShaderData[' + i + '];'

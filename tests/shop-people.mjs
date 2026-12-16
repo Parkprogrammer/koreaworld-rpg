@@ -15,6 +15,7 @@ THREE.CanvasTexture.prototype.dispose = () => {};
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const { buildInterior, LAYER } = await import('../public/interact/interiors.js');
 const { shopPeople } = await import('../public/interact/shop-people.js');
+const { sharedOrder } = await import('../public/npc/bond-greeting.js');
 
 // 가짜 시민 명단: 나이 고르게, 절반은 지금(12~13시) 점심 일과
 const citizens = Array.from({ length: 160 }, (_, i) => ({ uuid: 'c' + i, displayName: '시민' + i, age: 8 + (i * 7) % 80, sex: i % 2 ? '남자' : '여자', plan: i % 2 ? [[12, 13, 'lunch_local', 'work']] : [[9, 18, 'work_focus', 'work']] }));
@@ -359,7 +360,50 @@ for (const sk of ['cafe','food']) {
     assert.equal(packed.sp.usual(),'오늘의 메뉴');
   }
   close(packed);
+  // The same regular comes back alone, changes chairs and orders something
+  // else. Keep their friend's memory separate from the new menu shortcut.
+  const evening = (at=shop) => open(sk,21.8,name,{G,N,shop:at,low:true,dayMul:0});
+  function finish(v,dish) {
+    const receipt=v.sp.ticket(dish);
+    order.forEach(receipt);
+    close(v);
+    G.life.state=JSON.parse(JSON.stringify(G.life.state));
+    assert.ok(G.life.state.dining.length<=4);
+  }
+  for (let i=1; i<=3; i++) {
+    const other=evening({...shop,x:shop.x+i});
+    assert.ok(!other.sp.welcome() && other.sp.sit(...s));
+    finish(other,'다른 지점 '+i);
+  }
+  const aloneAgain=evening(), seat=aloneAgain.room.seats.find((p,i)=>aloneAgain.room.seatTables[i]!==aloneAgain.room.seatTables[row[7]]);
+  assert.ok(aloneAgain.sp.sit(...seat));
+  finish(aloneAgain,'혼자 먹은 메뉴');
+  assert.deepEqual(G.life.state.dining.map(r=>r[4]),['혼자 먹은 메뉴','다른 지점 3','다른 지점 2','오늘의 메뉴']);
+  assert.equal(sharedOrder(G,me.uuid,peer.uuid).dish,'오늘의 메뉴');
+  const quiet=evening();
+  assert.equal(quiet.sp.seatLabel(...seat),J.t.sitAgain);
+  assert.ok(quiet.sp.sit(...seat) && !quiet.sp.tableTalk(true));
+  const usual=sk==='cafe' ? '아메리카노' : '칼국수';
+  finish(quiet,usual);
+  const otherPeer={...peer,uuid:'visitor2'}, contact=N.canContact;
+  N.canContact=()=>true;
+  N.takeCompanion=()=>otherPeer;
+  const separate=evening(), here=separate.room.seats.find(p=>separate.sp.seatLabel(...p)===J.t.sitWith);
+  assert.ok(here && separate.sp.sit(...here));
+  const stranger=N.guests.find(q=>q.npc===otherPeer).table;
+  assert.ok(!stranger.again && !stranger.last,'same name is not the same friend');
+  close(separate);
+  N.canContact=contact;
   N.takeCompanion=()=>peer;
+  const reunion=evening();
+  assert.equal(reunion.sp.seatLabel(...s),J.t.sitWith);
+  assert.ok(reunion.sp.sit(...s));
+  assert.equal(reunion.sp.usual(),usual);
+  const remembered=N.guests.find(q=>q.npc===peer).table;
+  assert.ok(remembered.again && remembered.last==='오늘의 메뉴');
+  finish(reunion,'새 메뉴');
+  assert.equal(sharedOrder(G,me.uuid,peer.uuid).dish,'새 메뉴');
+  assert.equal(G.life.state.dining.filter(r=>r[0]===row[0]).length,1);
   G.life.state={};
   const no=start(), i=no.room.seats.findIndex((p,i)=>no.room.seatTables[i]!==no.room.seatTables[row[7]] && !no.sp.taken(...p));
   assert.ok(i>=0 && no.sp.sit(...no.room.seats[i]));

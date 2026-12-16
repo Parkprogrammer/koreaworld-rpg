@@ -6,6 +6,7 @@
 //   주의: 상판 고도(waterY+14 / 잠수교 waterY+5.5)와 램프 경사는 시각용 추정치(estimated)이며 실측 종단도가 아님.
 import fs from 'node:fs';
 import { bends, offsetAt } from '../src/han-geo.js';
+import { hangangSupports } from './lib/hangang-rail.mjs';
 import { spans } from '../public/props-ext/han-tracks.js';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -359,7 +360,8 @@ const packed = out.map(b => [STYLE.indexOf(b.style), b.w, b.x1, b.z1, +b.ux.toFi
 // 출처: src/han-bridges-src.js 스파인,양단 좌표(순서 동일), public/chunks 10m DEM 타일(국토지리정보원 DEM 가공, 공공누리 1유형), 청크 건물(OSM/Overture ODbL)
 // 상판 고도와 램프 경사는 실측 종단도가 아닌 시각용 추정치(estimated). 진단 리포트: audit/han-bridges.json
 // packed: [style(0 beam,1 arch,2 cable,3 truss,4 double), w, x1, z1, ux, uz, sw0, sw1, (D, sA, yA, sa, sb, sB, yB) × decks]
-const body = JSON.stringify({ spine: HAN_RIVER_SPINE, bridges: HAN_BRIDGES, packed, rail: spans(packed, bends, offsetAt) }) + '\n';
+const rail = spans(packed, bends, offsetAt);
+const body = JSON.stringify({ spine: HAN_RIVER_SPINE, bridges: HAN_BRIDGES, packed, rail, hangang: hangangSupports(packed,rail) }) + '\n';
 fs.writeFileSync(path.join(ROOT, 'public/data/han-river.json'), body);
 fs.mkdirSync(path.join(ROOT, 'audit'), { recursive: true });
 fs.writeFileSync(path.join(ROOT, 'audit/han-bridges.json'), JSON.stringify({
