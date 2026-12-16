@@ -124,10 +124,10 @@ def bay(center, radius, rise, left, right):
         return ring_point(center, radius, rise, t, d)
 
     angles = [math.pi*i/54 for i in range(55)]
-    # The two pale courses in the 2006 view have filled joints. Bring
+    # The three pale courses in the 2006 view have filled joints. Bring
     # the backing near the soffit, tapering back at the neighboring beds.
     def pale(k):
-        return 10 < min(k, 54-k) < 14
+        return 8 < min(k, 54-k) < 14
 
     start = len(colors)
     prism([arc(t, .004 if pale(k) else .02) for k, t in enumerate(angles)] + [arc(t,.41) for t in reversed(angles)],
@@ -172,7 +172,9 @@ def bay(center, radius, rise, left, right):
         shade = min(1, .32 + .40 * height)
         tint = tuple(c * shade for c in OCHRE)
         for start, end in zip(seams, seams[1:]):
-            gap = .016 if row in (5, 6) else .006
+            # Pale fill continues through course nine, then breaks to
+            # narrow dark seams on ten in the February 2006 underside.
+            gap = {4: .020, 5: .016, 6: .016}.get(row, .006)
             prism(wedge, start + (.006 if start == -2 else gap),
                   end - (.006 if end == 2 else gap), tint, .26)
         # Preserve the seeded colors of all unaffected stones.
@@ -513,6 +515,7 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    ninth_before = "--ninth-before" in sys.argv
     pale_before = "--pale-before" in sys.argv
     insert_before = "--insert-before" in sys.argv
     beds_before = "--beds-before" in sys.argv
@@ -543,14 +546,14 @@ def review(baseline=False):
                     expected = (-1+shift, -.8*shift, 1+.6*shift)
                 assert len(found) == len(expected) and all(
                     abs(a-b) < .003 for a, b in zip(found, expected)), (row, found)
-                if row in (5, 6):
-                    width = .012 if old_fill else .032
-                    recess = .02 if old_fill else .004
-                    for run, y in zip(runs, expected):
-                        assert abs(.004*len(run) - width) < .005
-                        hit = ray((center, y, z), (sign, 0, 0))
-                        depth = sign * (hit.x - center) - radius * math.cos(angle)
-                        assert abs(depth * math.cos(angle) - recess) < .0015
+                filled = not old_fill and (row >= 5 or (row == 4 and not ninth_before))
+                width = (.040 if row == 4 else .032) if filled else .012
+                recess = .004 if filled else .02
+                for run, y in zip(runs, expected):
+                    assert abs(.004*len(run) - width) < .005
+                    hit = ray((center, y, z), (sign, 0, 0))
+                    depth = sign * (hit.x - center) - radius * math.cos(angle)
+                    assert abs(depth * math.cos(angle) - recess) < .0015
     print("Verified 24 lower barrel sections at 4 mm pitch")
     end_before = "--end-before" in sys.argv
     old_end = end_before or baseline or "--infill-before" in sys.argv
@@ -904,7 +907,12 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if pale_before or "--pale" in sys.argv:
+        if ninth_before or "--ninth" in sys.argv:
+            if name == "beds":
+                name = "ninth-before" if ninth_before else "ninth"
+            elif name != "elevation" or ninth_before:
+                continue
+        elif pale_before or "--pale" in sys.argv:
             if name != "insert":
                 continue
             name = "pale-before" if pale_before else "pale"
