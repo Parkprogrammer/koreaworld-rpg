@@ -397,7 +397,10 @@ def roadway():
                 prism([(-.15, 3.58), (.15, 3.58), (.19, 4.12), (-.19, 4.12)],
                       -2.22, -1.88, (.405, .326, .258), .20)
                 continue
-            profile = slab(x-.165, x+.165, bottom, -.26)
+            # October 2012 photos 03 and 04 show a top ledge on the
+            # first block to the right of the narrow key. Estimate 60 mm.
+            ledge = side == -1 and index == 4
+            profile = slab(x-.165, x+.165, bottom, -.29 if ledge else -.26)
             if side == -1 and index == 3:
                 # Photos 03 and 04 show a short lip below the arch ring.
                 profile[:2] = [(x-.165, 3.20), (x+.165, 3.20)]
@@ -407,10 +410,15 @@ def roadway():
                 profile[:2] = [(x-.165, 3.36), (x+.165, 3.36)]
                 tint = (.38, .29, .215)
             front = len(faces)
-            prism(profile, *sorted((side*1.88,side*2.22)), tint, .20)
+            edge = 2.31 if ledge else 2.22
+            prism(profile, *sorted((side*1.88, side*edge)), tint, .20)
             if side == -1 and (2 <= index <= 7 or 9 <= index <= 12):
-                # These top faces are enclosed by the curb and deck bed.
-                del faces[front + 4], colors[front + 4]
+                # Keep the ledge top and omit its buried back instead.
+                hidden = front + (1 if ledge else 4)
+                del faces[hidden], colors[hidden]
+                if index == 5:
+                    # The adjacent pier also encloses the entire back face.
+                    del faces[front + 1], colors[front + 1]
             if side == -1 and index == 3:
                 streaks(front, crown=True)
         if side == -1:
@@ -498,16 +506,33 @@ def review(baseline=False):
     scene = bpy.context.scene
     mesh, = [obj for obj in scene.objects if obj.type == "MESH"]
     points = [mesh.matrix_world @ v.co for v in mesh.data.vertices]
-    for axis, size in enumerate((27.6,4.5,4.435)):
+    ledge_before = "--ledge-before" in sys.argv
+    historical = baseline or any(a.endswith("-before") for a in sys.argv)
+    projection = 0 if historical else .06
+    for axis, size in enumerate((27.6, 4.5 + projection, 4.435)):
         values = [p[axis] for p in points]
         assert abs(max(values)-min(values)-size) < .002
-        assert abs(min(values) + (size/2 if axis != 2 else 0)) < .002
+        assert abs(min(values) - (-13.8, -2.25 - projection, 0)[axis]) < .002
     depsgraph = bpy.context.evaluated_depsgraph_get()
 
     def ray(origin, direction):
         hit, loc, *_ = scene.ray_cast(depsgraph,origin,direction)
         return loc if hit else None
 
+    # Probe the joint flanks and the exposed shelf from above. The curb
+    # remains 4.50 m across even though this one block projects beyond it.
+    if ledge_before or not historical:
+        for dx in (-.14, -.04, .04, .14):
+            x = -6.60 + dx
+            curb = ray((x, -3, deck(x)-.12), (0, 1, 0))
+            block = ray((x, -3, deck(x)-.45), (0, 1, 0))
+            assert abs(curb.y - block.y - (-.03 if ledge_before else .06)) < .002
+            for offset in (.01, .05, .07):
+                hit = ray((x, -2.25-offset, 5), (0, 0, -1))
+                assert (hit is not None) == (not ledge_before and offset < .06)
+                if hit:
+                    assert abs(hit.z - deck(x) + .29) < .002
+        print("Checked curb offsets and 12 ledge probes")
     for x,r,h,left,right in BAYS:
         for side in (-1,1):
             assert ray((x+side*(r-.04),-4,.22),(0,1,0)) is None
@@ -822,7 +847,8 @@ def review(baseline=False):
                 assert depth(0, .10) < 2.18
                 for dx in (-.04, .04):
                     assert abs(depth(dx, .10) - 2.25) < .002
-                    assert abs(depth(dx, .39) - 2.22) < .002
+                    ledge = side == -1 and x == -6.60 and not historical
+                    assert abs(depth(dx, .39) - (2.31 if ledge else 2.22)) < .002
         for i, (a, b) in enumerate(zip(BAYS, BAYS[1:]), 1):
             mid = (a[0] + a[1] + b[0] - b[1]) / 2
             for side in (-1, 1):
@@ -918,7 +944,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if tenth_before or "--tenth" in sys.argv:
+        if ledge_before or "--ledge" in sys.argv:
+            if name == "corbels":
+                name = "ledge-before" if ledge_before else "ledge"
+                location, target, scale = (-10.1, -5.6, 5.2), (-6.60, -2.15, 3.76), 2.24
+            elif name != "elevation" or ledge_before:
+                continue
+        elif tenth_before or "--tenth" in sys.argv:
             if name == "beds":
                 name = "tenth-before" if tenth_before else "tenth"
                 location, target, scale = (-1, 0, .54), (3.39, 0, 1.51), 2.45

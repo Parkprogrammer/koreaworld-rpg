@@ -534,3 +534,21 @@ In the [20 February 2006 underside photograph](https://commons.wikimedia.org/wik
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the height of the rail openings relative to the lower board in the [April 2016 detail](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [November 2020 east elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T). Test the estimated 90 mm height separately from the width. Preserve the roof and wing silhouette and stay within 876,468 bytes, 25,384 triangles and one draw.
 
 다음은 남원 광한루다. 2016년 4월 사진과 2020년 11월 우측면도에서 난간 아래 판재와 구멍의 높이 비율을 비교한다. 폭과 별도로 추정 높이 90 mm를 검토한다. 지붕과 익랑 윤곽을 유지하고 876,468바이트, 삼각형 25,384개와 그리기 1회 이내로 제한한다.
+
+## Exposed support beside the narrow crown / 좁은 홍예 옆 받침돌
+
+[October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) show a pale top plane immediately right of the narrow crown, under the first curb joint toward the center. The [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) locates that support between the key and the pier. Its low viewpoint cannot resolve the top. In view 04 the small lip appears to be a fraction of the curb height. I estimated about one sixth of the modeled 0.345 m curb height, rounded to 0.06 m. Perspective and wear limit this estimate. No other block was extended.
+
+[Before](boseong-beolgyo-honggyo-ledge-before.jpg) and [after](boseong-beolgyo-honggyo-ledge.jpg) use a 2.24 m orthographic frame from Blender (-10.1, -5.6, 5.2) toward (-6.60, -2.15, 3.76). At four stations the face moved from 30 mm behind the curb to 60 mm beyond it. Downward rays missed all 12 points before. Afterward they hit at 10 and 50 mm and missed at 70 mm. The reported 4.5 m width is interpreted as curb to curb. Including the ledge, the estimated envelope is 27.6 x 4.435 x 4.56 m in exported XYZ. The origin remains on the deck centerline at the footing datum.
+
+The [reimported elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left arch, highest middle crown and wide right arch seen in 2015. The [20 February 2006 underside](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg) shows a downward carving beneath a wide seat. Rays checked both edges of each opening and all three pendant drops. The watermarked export uses 1,047,748 bytes, 14,954 triangles, one draw and no images. Keep unplaced until the site and bearing are verified.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 정상에서 가운데 방향으로 첫 줄눈 아래에 받침돌 윗면이 보인다. 2015년 8월 사진 3은 위치만 확인할 수 있다. 사진 04의 짧은 돌출부를 모형 가장자리 돌 높이 0.345 m의 약 6분의 1인 0.06 m로 추정했다. 다른 받침돌은 그대로 두었다. 기록상 폭 4.5 m를 양쪽 가장자리 사이로 해석했다. 돌출부를 포함한 추정 XYZ 크기는 27.6 x 4.435 x 4.56 m다.
+
+같은 사선 구도에서 대조했다. 네 곳에서 30 mm 들어갔던 면이 60 mm 나왔다. 수정 전에는 수직 광선 12개가 모두 빗나갔고 수정 후에는 10 mm와 50 mm에서 닿고 70 mm에서 빗나갔다. 정면에서 왼쪽의 좁은 홍예, 가운데의 높은 정상과 오른쪽의 넓은 홍예를 확인했다. 2006년 2월 20일 사진에서 넓은 밑돌 아래로 용두석이 내려온다. 다시 불러온 파일에서 개구부 경계 여섯 곳과 용두석 세 개를 검사했다. 위치와 방위를 검증할 때까지 배치하지 않는다.
+
+## Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair landing height against the raised floor and count visible risers in the [October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed page 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Change only a discrepancy visible in both. Preserve the main roof and three-bay stair wing within 1,201,368 bytes, 23,103 triangles and one draw.
+
+다음은 제천 청풍 한벽루다. 2007년 10월 사진과 2024년 조사 보고서 230쪽에서 계단참과 마루의 높이 차이, 보이는 계단 수를 대조한다. 두 자료에서 확인되는 차이만 고친다. 본루 지붕과 세 칸 익랑을 유지하며 1,201,368바이트, 삼각형 23,103개와 그리기 1회 이내로 제한한다.
