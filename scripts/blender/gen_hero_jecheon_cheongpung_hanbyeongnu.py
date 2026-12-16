@@ -494,6 +494,41 @@ def wing_support(x, y, level, number):
     mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.14)
 
 
+def entrance_stair(landing):
+    # Survey p. 230 and Commons 3311 show three stone courses, then an
+    # open timber flight. The landing itself forms the last tread.
+    group = "wing-stairs"
+    back = -12.66
+    rise = (landing-0.19)/5
+    for i, width in enumerate((1.55, 1.49, 1.43)):
+        front = -13.24 + i*0.20
+        base = 0.19 + i*rise
+        points = [(x, y, z) for z in (base, base+rise)
+                  for x, y in ((front, -width/2), (back, -width/2),
+                               (back, width/2), (front, width/2))]
+        mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.09)
+
+    # The lower ends bed into the top stone. The upper ends seat in the
+    # landing edge. Leave daylight behind and below the intermediate tread.
+    sill = 0.19+3*rise
+    for side in (-1, 1):
+        points = [(x, side*0.59+dy, top+dz) for dz in (-0.24, 0)
+                  for x, top, dy in ((-12.82, sill, -0.045),
+                                     (-12.13, landing, -0.045),
+                                     (-12.13, landing, 0.045),
+                                     (-12.82, sill, 0.045))]
+        faces = ring_faces(4, 2)
+        mesh(group, "wood", points, [faces[i] for i in (0, 1, 2, 3, 5)])
+    top = (sill+landing)/2
+    points = [(x, y, z) for z in (top-0.065, top)
+              for x, y in ((-12.46, -0.56), (-12.24, -0.56),
+                           (-12.24, 0.56), (-12.46, 0.56))]
+    state = random.getstate()
+    faces = ring_faces(4, 2)
+    mesh(group, "deck", points, [faces[i] for i in (0, 2, 4, 5)])
+    random.setstate(state)  # Keep subsequent timber tints stable.
+
+
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
     xs = [-11.96, -10.16, -8.36, -6.56]
@@ -523,10 +558,7 @@ def build_wing():
         for y in (-1.22, 1.22):
             rail("wing-rails", (rail_start, y), (end, y), level, intervals,
                  shared_end=level == lower)
-    for i in range(5):
-        top = 0.19+(lower-0.19)*(i+1)/5
-        box("wing-stairs", "stone" if i < 2 else "deck",
-            (-13.34+(i+0.5)*0.24, 0, (top+0.19)/2), (0.25, 1.55, top-0.19))
+    entrance_stair(lower)
     for y in (-1.08, 1.08):
         box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31))
         box("wing-frame", "wood", (-8.87, y, 3.93), (6.79, 0.32, 0.15))

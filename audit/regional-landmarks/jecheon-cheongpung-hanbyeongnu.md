@@ -201,3 +201,19 @@ In Steve46814's 18 October 2007 [stair oblique 3311](https://commons.wikimedia.o
 At [Namwon Gwanghallu](namwon-gwanghallu.md), check the eastern wing's estimated 15 rail panels against [A-06, November 2020](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and a dated unobstructed oblique. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) loses the end behind foliage. Retain the count until the last upright is visible. Check bearing separately and stay within 908,304 bytes, 26,133 triangles and one draw.
 
 다음은 남원 광한루 동쪽 익랑이다. 2015년 사진에서 나무에 가린 끝 기둥을 2020년 11월 정면도와 촬영일이 확인되는 사선 사진으로 대조한다. 확인 전에는 추정한 난간판 15개를 유지한다. 방위는 별도로 검증하고 908,304바이트, 삼각형 26,133개, 드로 콜 1회 이내로 유지한다.
+
+## Entrance stair / 익랑 입구 계단
+
+The [24 April 2024 inspection, printed p. 230, upper left](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231) shows three progressively narrower stone courses beneath the timber stair at the relocated pavilion. In the [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), light shows through below the tread beside the inclined timber. Visitors obscure the left edge. The [other oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) does not resolve the opposite rail at the second post pair. Its mirrored step remains an estimate.
+
+[Before](jecheon-cheongpung-hanbyeongnu-stair-before-entry.jpg) and [after](jecheon-cheongpung-hanbyeongnu-stair-after-entry.jpg) use a 52 mm camera at Blender (-16.3, -2.8, 1.35) aimed at (-12.64, 0, 0.85). Two stone steps and three solid timber blocks became three stone steps, two stringers and one intermediate plank below the landing. The five equal 0.218 m rises, stone widths of 1.55, 1.49 and 1.43 m, 90 mm stringers and 65 mm plank thickness are estimates. The [front](jecheon-cheongpung-hanbyeongnu-stair-after-front.jpg) and [wing approach](jecheon-cheongpung-hanbyeongnu-stair-after-wing-oblique.jpg) retain the raised four-bay front, brackets above the columns, swept main ridge and lower three-bay gabled wing.
+
+On GLB reimport, downward rays from Z 1.45 at X -13.15, -12.95, -12.75, -12.35 and -12.06 at each of Y -0.45, 0 and 0.45 hit heights 0.408, 0.626, 0.844, 1.062 and 1.280 m within 1 mm. Six rays from X -13.4 along +X for 1.24 m at those Y positions and Z 0.92 and 1.14 cleared both openings. All six previously hit solid blocks. Three downward probes on each stringer at Y +/-0.59 confirmed the incline. The GLB uses 1,276,948 bytes, 24,237 triangles and one draw. Keep unplaced until the plinth center, grade and bearing are surveyed.
+
+2024년 4월 24일 조사 보고서 230쪽 왼쪽 위 사진에서 익랑 입구의 돌계단 세 단을 확인했다. 2007년 10월 18일 사진에는 나무 계단 옆의 경사진 부재와 디딤판 아래 빈틈이 보인다. 반대쪽 난간 단차는 가려져 기존 추정을 유지했다. 단높이 0.218 m, 돌 너비 1.55, 1.49, 1.43 m, 양쪽 경사재 너비 90 mm와 중간 디딤판 한 장의 두께 65 mm는 추정이다. 블렌더에서 GLB를 다시 불러와 광선 27개로 발판 높이와 경사재, 열린 틈을 검사했다. 정면과 사선에서 본루 네 칸의 높인 마루, 기둥 위 공포, 휘어진 용마루와 세 칸 익랑의 맞배지붕을 대조했다. 기단 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the last east wing rail upright in the [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the trees in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Keep the estimated 15 panels pending that view and verify bearing separately. Retain the current limits of 903,768 bytes, 25,902 triangles and one draw.
+
+다음은 남원 광한루다. 2015년 연못 사진에서 나무에 가린 동쪽 익랑 난간 끝을 2020년 11월 정면도 A-06과 촬영일이 확인되는 사선 사진으로 대조한다. 끝 기둥을 확인할 때까지 난간판 15개 추정을 유지하고 방위는 따로 검증한다. 903,768바이트, 삼각형 25,902개, 드로 콜 1회 이내로 유지한다.
