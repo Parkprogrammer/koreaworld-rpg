@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // 시민 뼈 애니메이션(walk-bones.bin)에 대기 포즈를 아키타입마다 덧붙인다 (Blender 없이, 기존 Idle 4프레임 16~19를 바탕으로 본 행렬만 돌림).
 //   프레임 20~23: 서서 통화 (왼손을 귀에)
-//   프레임 24~27: 벤치에 앉기 (골반을 좌판 높이로 내리고 허벅지는 앞으로, 정강이는 아래로, 손은 무릎 위)
+//   프레임 24~27: 키에 대한 좌판 높이별 착석 자세 (빈손은 무릎, 가방은 벤치, 지팡이는 바닥)
 //   프레임 32~47: 달리기 (걷기 16프레임에서 다리, 팔 흔들림을 키우고 무릎,팔꿈치를 굽히고 몸을 앞으로 숙임, 낮은 발을 땅에 맞춤)
 //   프레임 28~31: 근접 아바타 인사를 기존 네 장에 담는다. 먼저 node scripts/bake-avatar-wave.mjs --write
 // 관절 위치는 메시의 본 블렌드 구역(TEXCOORD_0 = b0*256+b1, w0)에서 추정한다.
@@ -10,11 +10,12 @@ import fs from 'node:fs';
 import crypto from 'node:crypto';
 import { AnimationMixer, Matrix4, Quaternion } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { seatClip } from './lib/citizen-seat.mjs';
 import { joint } from './lib/citizen-footstep.mjs';
 
 const MAN = 'public/models/citizens/manifest.json', BIN = 'public/models/citizens/walk-bones.bin';
 const man = JSON.parse(fs.readFileSync(MAN, 'utf8')), ba = man.boneAnimation, Q = ba.quantScale, NB = 20, NA = man.archetypes.length;
-const SRC_F = 20, OUT_F = 48, SEAT = .44, raw = new Int16Array(new Uint8Array(fs.readFileSync(BIN)).buffer);
+const SRC_F = 20, OUT_F = 48, raw = new Int16Array(new Uint8Array(fs.readFileSync(BIN)).buffer);
 const srcF = raw.length / (NA * NB * 12);
 const mat = (a, f, b) => { const o = ((a * srcF + f) * NB + b) * 12; return Array.from(raw.subarray(o, o + 12), v => v / Q); };
 
@@ -72,12 +73,10 @@ async function waveRotations(file) {
 
 // Estimate the three joint centres from all 20 original poses. The
 // proportions and bind origins differ between adults, seniors and kids.
-function crowdWave(a, rotations) {
-  const poses = Array.from({ length: SRC_F }, (_, f) =>
-    [SH, UA, LA, WR].map(b => new Matrix4().set(...mat(a, f, b), 0, 0, 0, 1)));
-  const bind = [0, 1, 2].map(i => joint(poses, i, i + 1));
+function crowdWave(poses, rotations) {
+  const bind = [SH, UA, LA].map(i => joint(poses, i, i + 1));
   return rotations.map((row, k) => {
-    let parent = poses[16 + k][0];
+    let parent = poses[16 + k][SH];
     return row.map((q, i) => {
       const center = bind[i].clone().applyMatrix4(parent);
       const current = new Matrix4().makeRotationFromQuaternion(q);
@@ -114,37 +113,23 @@ man.archetypes.forEach((arch, a) => {
     if (!k) report.push([arch.id, +L1.toFixed(3), +len(sub(xf(M[LA], wr), ear)).toFixed(3)]);
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 20 + k) * NB + b) * 12);
   }
-  // 앉기: 골반(양 고관절 가운데)을 좌판 높이 SEAT로 내리고 조금 뒤로, 허벅지는 앞으로 눕히고 정강이는 아래로 세운다.
-  // 소품(가방, 지팡이)을 든 팔은 손목 아래 소품이 세로로 남도록 아래팔을 수직으로 두고, 빈 손은 무릎 위에 올린다.
-  const ext = b => { let lo = 9, hi = -9; for (let m = 0; m < P.length; m++) for (let i = 0; i < P[m].length / 3; i++) if (Math.round(U[m][i * 2]) >> 8 === b) { lo = Math.min(lo, P[m][i * 3 + 1]); hi = Math.max(hi, P[m][i * 3 + 1]); } return hi - lo; };
-  const legs = [[14, 15, 16], [17, 18, 19]].map(([ul, ll, ft]) => [ul, ll, ft, J(0, ul), J(ul, ll), J(ll, ft)]);
-  const arms = [[6, 7, 8, 9], [10, 11, 12, 13]].map(([s0, ua, la, w]) => [ua, la, w, J(s0, ua), J(ua, la), ext(w) > .3]);
+  const poses = Array.from({ length: SRC_F }, (_, f) =>
+    Array.from({ length: NB }, (_, b) => new Matrix4().set(...mat(a, f, b), 0, 0, 0, 1)));
+  const seated = seatClip(poses, arch, P, U);
   for (let k = 0; k < 4; k++) {
-    const M = Array.from({ length: NB }, (_, b) => mat(a, 16 + k, b));
-    const hip = mul(add(xf(M[14], legs[0][3]), xf(M[17], legs[1][3])), .5), T = [0, SEAT - hip[1], -.08 - hip[2]];
-    for (let b = 0; b < NB; b++) { M[b] = M[b].slice(); M[b][3] += T[0]; M[b][7] += T[1]; M[b][11] += T[2]; }
-    for (const [ul, ll, ft, hj, kj, aj] of legs) {
-      const s0 = xf(M[ul], hj), R1 = rotTo(sub(xf(M[ul], kj), s0), [0, -.06, 1]);
-      for (const b of [ul, ll, ft]) M[b] = around(M[b], R1, s0);
-      const k0 = xf(M[ul], kj), R2 = rotTo(sub(xf(M[ll], aj), k0), [0, -1, .08]);
-      for (const b of [ll, ft]) M[b] = around(M[b], R2, k0);
-    }
-    for (const [ua, la, w, sj, ej, prop] of arms) {
-      const s0 = xf(M[ua], sj), R1 = rotTo(sub(xf(M[ua], ej), s0), [0, -1, prop ? .2 : .42]);
-      for (const b of [ua, la, w]) M[b] = around(M[b], R1, s0);
-      const e0 = xf(M[ua], ej), R2 = rotTo(sub(xf(M[la], J(la, w)), e0), prop ? [0, -1, 0] : [0, -.45, 1]);
-      for (const b of [la, w]) M[b] = around(M[b], R2, e0);
-    }
-    if (!k) report.push([arch.id + ':sit', +(-T[1]).toFixed(3), arms.map(r => +r[5])]);
+    const M = seated[k];
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 24 + k) * NB + b) * 12);
   }
-  const wave = crowdWave(a, waves.get(arch.quaterniusAnimSource));
+  const wave = crowdWave(poses, waves.get(arch.quaterniusAnimSource));
   for (let k = 0; k < 4; k++) {
     const M = Array.from({ length: NB }, (_, b) => mat(a, 16 + k, b));
     M.splice(UA, 3, ...wave[k]);
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 28 + k) * NB + b) * 12);
   }
   // 달리기: 시상면(y,z) 흔들림 각을 키운다. rx(v, t): x축 회전 (t>0이면 아래 방향 벡터가 뒤(-z)로)
+  const ext = b => { let lo = 9, hi = -9; for (let m = 0; m < P.length; m++) for (let i = 0; i < P[m].length / 3; i++) if (Math.round(U[m][i * 2]) >> 8 === b) { lo = Math.min(lo, P[m][i * 3 + 1]); hi = Math.max(hi, P[m][i * 3 + 1]); } return hi - lo; };
+  const legs = [[14, 15, 16], [17, 18, 19]].map(([ul, ll, ft]) => [ul, ll, ft, J(0, ul), J(ul, ll), J(ll, ft)]);
+  const arms = [[6, 7, 8, 9], [10, 11, 12, 13]].map(([s0, ua, la, w]) => [ua, la, w, J(s0, ua), J(ua, la), ext(w) > .3]);
   const rx = (v, t) => [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)];
   const swing = (M, s0j, e0j, bs, pb, gain, extra) => {
     const s0 = xf(M[pb], s0j), d = sub(xf(M[pb], e0j), s0), t = Math.atan2(d[2], -d[1]), L = len(d);

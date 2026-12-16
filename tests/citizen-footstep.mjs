@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { stepGait } from '../public/npc/gait.js';
 import { joint } from '../scripts/lib/citizen-footstep.mjs';
 import { getArchetypeCadence } from '../public/npc/core.js';
 
@@ -34,19 +35,46 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
+function skin(bytes, i, f, verts) {
+  const bones = Array.from({ length: 20 }, (_, b) => {
+    const k = ((i * 48 + f) * 20 + b) * 12;
+    return new Matrix4().set(...Array.from(bytes.subarray(k, k+12), n => n / ba.quantScale), 0, 0, 0, 1);
+  });
+  return verts.map(({ p, main, other, w }) =>
+    p.clone().applyMatrix4(bones[other]).lerp(p.clone().applyMatrix4(bones[main]), w));
+}
+
+// Use the actual crowd phase and deployed rows for different citizen/bench
+// heights. A stationary pose must not cycle from one seat height to another.
+function seated(i, arch, verts) {
+  const rows = Array.from({ length: 4 }, (_, j) => skin(data, i, 24+j, verts));
+  for (const [hs, scale] of [[1.1, .95], [1, 1], [.9, 1.125]]) {
+    const seatHeight = .462 * scale, a = { p: .35, hs, st: { seatHeight } };
+    const f = stepGait(a, 0, 1/60, false, -2) * 4, j = Math.floor(f);
+    assert.equal(stepGait(a, 0, 1/30, false, -2) * 4, f, 'steady seat');
+    let seat = Infinity, sole = Infinity, tip = new Vector3(0, Infinity, 0);
+    rows[j].forEach((p, k) => {
+      const v = p.clone().lerp(rows[(j+1)%4][k], f-j).multiplyScalar(hs), b = verts[k].main;
+      if ((b === 0 || b === 14 || b === 17) && Math.abs(v.x) < .155 && Math.abs(v.z) < .223*scale)
+        seat = Math.min(seat, v.y);
+      if (b === 16 || b === 19) sole = Math.min(sole, v.y);
+      if (b === 13 && v.y < tip.y) tip = v;
+    });
+    assert.ok(Math.abs(seat-seatHeight) < .03, arch.id + ' pelvis at seat');
+    assert.ok(sole > -.005 && (arch.heightM < 1.4 || sole < .08), arch.id + ' shoes above ground');
+    if (arch.id === 'kr-senior-m')
+      assert.ok(tip.y >= 0 && tip.y < .015 && tip.z > .27 * scale, 'cane in front, tip at ground');
+    if (['kr-office-m', 'kr-office-f', 'kr-youth-f', 'kr-senior-f'].includes(arch.id))
+      assert.ok(tip.y >= seatHeight && tip.y < seatHeight+.026 && tip.x < -.26, arch.id + ' bag on seat');
+  }
+}
+
 // Reproduce shader skinning on vertices, including interpolated rows. At each
 // substep follow the lowest vertex of the stance shoe for that substep and
 // measure absolute longitudinal travel in world space. Perfect contact is 0.
 function measure(bytes, arch, i, verts) {
   const stride = getArchetypeCadence(arch.id).strideLen;
-  const frames = Array.from({ length: 16 }, (_, f) => {
-    const bones = Array.from({ length: 20 }, (_, b) => {
-      const k = ((i * 48 + f) * 20 + b) * 12;
-      return new Matrix4().set(...Array.from(bytes.subarray(k, k+12), n => n / ba.quantScale), 0, 0, 0, 1);
-    });
-    return verts.map(({ p, main, other, w }) =>
-      p.clone().applyMatrix4(bones[other]).lerp(p.clone().applyMatrix4(bones[main]), w));
-  });
+  const frames = Array.from({ length: 16 }, (_, f) => skin(bytes, i, f, verts));
   let drift = 0, clear = 0;
   for (let f = 0; f < 16; f++) {
     const p = frames[f], q = frames[(f+1) % 16], support = f >= 1 && f <= 8 ? 16 : 19;
@@ -106,15 +134,17 @@ for (const [i, arch] of rig.archetypes.entries()) {
   greeting(start, arch);
   const glb = new Uint8Array(fs.readFileSync('public/' + arch.file));
   const { scene } = await new GLTFLoader().parseAsync(glb.buffer, '');
-  const verts = [];
+  const body = [];
   scene.traverse(o => {
     if (!o.isMesh) return;
     const { position, uv } = o.geometry.attributes;
     for (let j = 0; j < position.count; j++) {
       const tag = Math.round(uv.getX(j));
-      if (tag >> 8 >= 14) verts.push({ p: new Vector3().fromBufferAttribute(position, j), main: tag >> 8, other: tag & 255, w: uv.getY(j) });
+      body.push({ p: new Vector3().fromBufferAttribute(position, j), main: tag >> 8, other: tag & 255, w: uv.getY(j) });
     }
   });
+  seated(i, arch, body);
+  const verts = body.filter(v => v.main >= 14);
   const before = measure(raw, arch, i, verts), after = measure(data, arch, i, verts);
   assert.ok(after.drift < .02 && after.drift < before.drift * .1, arch.id);
   assert.ok(after.clear >= 12 && after.clear > before.clear, arch.id);

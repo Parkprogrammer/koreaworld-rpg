@@ -62,6 +62,10 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   if (moving) {
     a.p = stepWalkPhase(a.p, run ? distance * .6 : distance, a.arch, a.hs * (a.wf || 1));
     if (a.fadeMode > 0) a.fadePhase = a.p;
+  } else if (mode === -2) {
+    // The four seated rows support a seat from .37 to .64 m before body scaling.
+    const h = (a.st?.seatHeight || .462) / (a.hs || 1);
+    a.idlePhase = Math.min(.75, Math.max(0, (h - .37) / .36));
   } else if (mode === -3) {
     // The four rows are lift, reach, then the inner and outer edges.
     // Play the edges twice, retrace the lift, and rest before the cue ends.
