@@ -101,6 +101,11 @@ def bay(center, radius, rise, left, right):
         prism(profile,-1.96,1.96,JOINT)
 
 
+# October 2012 photos 03 and 04. Estimated outer joint of the long
+# stone above the narrow arch shoulder on the approach face only.
+SHOULDER = -11.13
+
+
 def facing():
     # Build each pier continuously between adjacent arch rings. The former
     # two half-courses split stones at the bay boundary without a mortar joint.
@@ -117,6 +122,13 @@ def facing():
         left, right = edge(i - 1, 1), edge(i, -1)
         profile = left + right[::-1]
         middle = (left[0][0] + right[0][0]) / 2
+        if i == 0:
+            # Follow the ring up to where it disappears behind the curb.
+            cap = clip(clip(profile, 1, 3.357, 1), 0, SHOULDER + .009, 1)
+            cap = clip(cap, 0, -8.98, -1)
+            state = randomizer.getstate()
+            prism(cap, -1.99, -1.95, OCHRE)
+            randomizer.setstate(state)
         for row in range(13):
             low = .335 * row
             course = clip(clip(profile, 1, low + .007, 1), 1, low + .328, -1)
@@ -131,7 +143,13 @@ def facing():
                 if len(block) >= 3:
                     tint = tuple(c * min(1, .47 + .105 * row) for c in STONE)
                     for y in (-1.99, 1.95):
-                        prism(block, y, y + .04, tint, .16)
+                        face = block
+                        if i == 0 and row >= 10 and y < 0:
+                            face = clip(block, 0, SHOULDER - .009, -1)
+                            if len(face) < 3:
+                                randomizer.random()  # retain other stones' colors
+                                continue
+                        prism(face, y, y + .04, tint, .16)
 
 
 # Photo 02 shows independent cross joints on either side of the narrow strip.
@@ -226,6 +244,13 @@ def review(baseline=False):
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     if not baseline:
+        # Sample the new outer joint, former vertical seam and former bed.
+        for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
+                            (SHOULDER+.03, 3.5, 1.99), (-10.317, 3.5, 1.99),
+                            (-10.2, 3.685, 1.99), (-10.2, 3.35, 1.96)):
+            hit = ray((x, -3, z), (0, 1, 0))
+            assert abs(hit.y + depth) < .002, (x, z, hit)
+        print("Verified shoulder stone, end joint and lower bed")
         for center, radius, rise, *_ in BAYS:
             for sign in (-1, 1):
                 for row in range(3):
@@ -307,6 +332,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("shoulder", (-13.8, -9, 4.55), (-10.4, -1.95, 3.42), 4.6),
         ("springing", (-9.9, -6.8, 3.1), (-5.48, 0, 1.07), 6.4),
         ("crown-fit", (-10.8, -10, 2.1), (-8.15, -1.95, 3.42), 5.6),
         ("pier", (-4.35, -12, 2.15), (-4.35, 0, 2.15), 10.6),
@@ -318,9 +344,11 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "springing":
+            if name != "shoulder":
                 continue
             name += "-before"
+        elif "--focused" in sys.argv and name not in ("shoulder", "elevation"):
+            continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
         camera.data.ortho_scale = scale

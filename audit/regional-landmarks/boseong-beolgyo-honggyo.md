@@ -70,3 +70,17 @@ The [elevation](boseong-beolgyo-honggyo-elevation.jpg) and [approach](boseong-be
 Review [Namwon Gwanghallu](namwon-gwanghallu.md). Only the pond-facing apron has modeled openings. Compare the [southwest view published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with the [KHS west elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) before extending them around the corner. Check the existing runtime entry and bearing separately. Preserve the current asset budget.
 
 다음은 남원 광한루다. 연못 쪽 난간에만 구현된 투각이 서쪽으로 이어지는지 남서쪽 사진과 국가유산청 서측 입면도로 확인한다. 기존 배치 정보와 방위는 따로 검증하고 현재 용량과 성능 한도를 유지한다.
+
+## Narrow arch shoulder / 좁은 홍예 어깨
+
+[October 2012 photographs 03 and 04](https://dapsa.kr/blog/?p=48137) show a long warm stone just under the curb, between the outer projecting support and the sloping arch stones. Its lower edge runs across the gray masonry. The [earlier view](boseong-beolgyo-honggyo-shoulder-before.jpg) splits that face vertically and horizontally. The [revised view](boseong-beolgyo-honggyo-shoulder.jpg) shows a continuous face with an exposed end joint beside the support. Both Blender reimports use the same 4.6 m orthographic frame. The joint at X=-11.13 m, bed at Y=3.357 m, color and hidden extent are estimates. Only the local +Z face changed.
+
+Six rays checked the end joint, both edges, two former seams and lower bed. The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left span, higher center and broad right opening in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). October 2012 photo 01 shows dark pendants, but the dated views do not resolve each face from beneath. All three estimated 0.47 m drops passed reimport checks. Individual carvings remain provisional. The watermarked GLB uses 1,198,924 bytes, 16,656 triangles, one draw and no images. Keep unplaced until the midpoint, bearing, bed and landing levels are confirmed.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 바깥쪽 받침돌 옆에 긴 갈색 돌이 보인다. 정면 쪽에만 이 돌을 한 장으로 만들었다. 끝 줄눈 X=-11.13 m, 아랫면 Y=3.357 m와 색상, 가려진 부분은 추정이다. 같은 시점의 전후 화면과 광선 여섯 개로 줄눈과 표면을 확인했다. 2015년 8월 사진 3과 전체 렌더에서 왼쪽의 좁은 홍예, 높은 가운데 홍예와 넓은 오른쪽 홍예를 대조했다. 용두별 하부 사진이 부족해 세 조각은 그대로 두고 추정 돌출 길이 0.47 m를 각각 확인했다. 중심, 방위, 하상과 접속부 높이를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Review the omitted right-side plaque on [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md). Compare the [KHS S03 detail](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=AL&locationNo=1&uniqueNo=S03) and [inventory](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) with a dated right oblique to verify bay and mounting height before modeling. Keep within 1,290,480 bytes, 24,632 triangles and one draw.
+
+다음은 제천 청풍 한벽루 오른쪽 측면에 빠진 현판 S03이다. 국가유산청 상세 사진과 목록을 촬영일이 확인된 측면 사진과 대조해 설치 칸과 높이를 먼저 확인한다. 1,290,480바이트, 삼각형 24,632개, 드로 콜 1회를 넘지 않는다.
