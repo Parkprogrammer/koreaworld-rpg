@@ -127,3 +127,19 @@ The [plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1
 Review the [Namwon Gwanghallu](namwon-gwanghallu.md) east wing railing return. The generator ends the pierced boards at the pond corner. Compare the [KHS survey elevations](https://digital.khs.go.kr/buis/buisDetail.do?bizUid=13898748262101900042&ctptNo=1123502810000&ctptUid=13898859668960200274) and [pond approach](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with a dated east view before assigning an opening count. Check bearing separately and retain the existing budget.
 
 다음은 남원 광한루 동쪽 익랑의 난간이다. 현재 투각은 연못 쪽 모서리에서 끝난다. 국가유산청 입면도와 연못 쪽 사진을 촬영일이 확인된 동쪽 사진과 대조한 뒤 구멍 수를 정한다. 방위는 따로 확인하고 기존 용량 한도를 지킨다.
+
+## Stair wing supports and landings / 익랑 기둥과 계단참
+
+The [24 April 2024 survey, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) shows the relocated site and four pairs of wing supports, 1/25, 2/24, 3/23 and 4/22. The last pair stands apart from main posts 5 and 21. The [Academy description](https://encykorea.aks.ac.kr/Article/E0056835) identifies square stone piers under octagonal timber. The [front](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) from 18 October 2007 show a short low rail and a longer horizontal run above a continuous red fascia. The survey photo confirms the overall profile but does not resolve individual steps.
+
+[Before](jecheon-cheongpung-hanbyeongnu-landing-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-landing.jpg) use a 42 mm camera at Blender (-13, -10, 2.1) looking at (-9, 0, 1.95). Three pairs and diagonal rails became four pairs and two level runs. The 1.80 m spacing, landing heights of 1.28 and 1.64 m, four and seven rail supports, rear symmetry and two then four internal steps at 0.26 m going are estimates. A view down the passage is needed to establish tread count and depth.
+
+The [front](jecheon-cheongpung-hanbyeongnu-landing-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-landing-wing.jpg) retain the four-bay raised floor, paired main brackets, curved ridge and lower gabled wing. Blender reimport passed 16 post and pier rays, 36 across the handrails and their seats or plank edges and six down onto the treads. Rail samples were 20 mm beyond interval centers to avoid plank seams. The watermarked GLB uses 1,289,676 bytes, 24,498 triangles, one draw and no images. Keep the provisional locator unplaced until center, bearing and grade are verified.
+
+2024년 4월 24일 조사 보고서 228쪽에서 익랑 기둥 네 쌍을 확인했다. 4번과 22번은 본루 기둥과 별개다. 2007년 10월 18일 사진 두 장을 참고해 기둥 한 쌍을 추가하고 경사 난간을 높이가 다른 수평 난간 두 줄로 바꿨다. 기둥 간격 1.80 m, 계단참 높이 1.28 m와 1.64 m, 난간 받침 수와 뒷면, 내부 두 단과 네 단의 디딤판 깊이 0.26 m는 추정이다. 단수와 깊이는 통로 안쪽 사진이 필요하다. 같은 시점의 전후 화면과 정면, 사선에서 마루와 공포, 지붕선과 익랑 연결을 대조했다. 다시 불러온 모형에서 광선 검사 58건을 통과했다. 중심과 방위, 지면 높이 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Check the rear stair junction at [Namwon Gwanghallu](namwon-gwanghallu.md). Compare the descent behind the east wing in [November 2020 drawing A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) with [A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) and a dated north approach before revising the roof intersection. Verify bearing independently. Keep within 1,262,284 bytes, 35,532 triangles and one draw.
+
+다음은 남원 광한루 뒤쪽 계단과 지붕 연결부다. 2020년 11월 도면 A-09와 A-08을 촬영일이 확인된 북쪽 사진과 대조한 뒤 수정한다. 방위는 별도로 확인하고 1,262,284바이트, 삼각형 35,532개, 드로 콜 1회를 넘지 않는다.

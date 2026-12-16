@@ -115,32 +115,36 @@ def platform(x0, x1, y0, y1, height):
                  7, 0.13)
 
 
-def deck(group, x0, x1, half_depth, level):
+def deck(group, x0, x1, half_depth, level, fascia_end=None):
     count = ceil((x1-x0)/0.22)
     pitch = (x1-x0)/count
     for i in range(count):
         box(group, "deck", (x0+(i+0.5)*pitch, 0, level-0.06),
             (pitch-0.008, half_depth*2, 0.12), 0.16)
+    if fascia_end is not None:
+        x1 = fascia_end
     for side in (-1, 1):
         box(group, "wood", ((x0+x1)/2, side*(half_depth-0.08), level-0.18),
             (x1-x0, 0.19, 0.29))
 
 
-def rail(group, start, end, level):
+def rail(group, start, end, level, intervals=None):
     a = Vector((*start, level))
     b = Vector((*end, level))
     span = (b-a).length
     along_x = start[1] == end[1]
     center = (a+b)/2
     base_size = (span+0.05, 0.105) if along_x else (0.105, span+0.05)
-    box(group, "trim", (*center.xy, level+0.06), (*base_size, 0.12))
+    # Beside the treads the rail sits directly on the fascia, below plank level.
+    seat = 0.035 if group == "wing-rails" else 0
+    box(group, "trim", (*center.xy, level+0.06-seat/2), (*base_size, 0.12+seat))
     tube(group, "wood", [a+Vector((0, 0, 0.54)), b+Vector((0, 0, 0.54))], 0.043, 8)
     # The railing shoes swell outward at the deck fascia on each elevation.
     if along_x:
         outward = Vector((0, 1 if start[1] > 0 else -1))
     else:
         outward = Vector((1 if start[0] > 0 else -1, 0))
-    count = ceil(span/0.62)
+    count = intervals or ceil(span/0.62)
     for i in range(count+1):
         x, y = a.lerp(b, i/count).xy
         post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
@@ -427,10 +431,11 @@ def build_main():
 
 
 def build_wing():
-    xs = [-11.96, -10.02, -8.00, -5.65]
-    levels = [1.14, 1.42, 1.82, 2.42]
+    # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
+    xs = [-11.96, -10.16, -8.36, -6.56]
+    lower, upper, main = 1.28, 1.64, 2.42
     platform(-13.39, -6.21, -1.73, 1.73, 0.19)
-    for x, level in zip(xs[:-1], levels):
+    for x, level in zip(xs, (lower, upper, upper, upper)):
         for y in (-1.08, 1.08):
             post("wing-posts-and-piers", "stone", x, y,
                  [(0.17, 0.35, 0.33), (0.28, 0.32, 0.30)], 8, 0.17)
@@ -439,25 +444,22 @@ def build_wing():
             post("wing-posts-and-piers", "wood", x, y,
                  [(level-0.48, 0.14, 0.14), (2.75, 0.131, 0.131), (3.55, 0.12, 0.12)], 8)
             bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1)
-    for i in range(3):
-        start = xs[i]-0.18
-        end = xs[i+1]-0.18 if i < 2 else -6.00
-        level = levels[i]
-        rise = levels[i+1]-level
-        count = ceil(rise/0.19)
+    # The outer rail steps once. Its fascia runs past the inner treads.
+    for start, end, level, next_level, count, intervals in (
+        (-12.14, xs[1], lower, upper, 2, 3),
+        (xs[1], -6.01, upper, main, 4, 6),
+    ):
         landing_end = end-0.26*count
-        deck("wing-landings", start, landing_end, 1.28, level)
+        deck("wing-landings", start, landing_end, 1.28, level, fascia_end=end)
         for step in range(count):
-            top = level+rise*(step+1)/count
+            top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
             box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
-                (0.27, 2.56, top-level+0.13))
+                (0.26, 2.34, top-level+0.13))
         for y in (-1.22, 1.22):
-            rail("wing-rails", (start, y), (landing_end, y), level)
-            tube("wing-rails", "wood", [(landing_end, y, level+0.54),
-                 (end, y, levels[i+1]+0.54)], 0.048, 8)
+            rail("wing-rails", (start, y), (end, y), level, intervals)
     for i in range(5):
-        top = 0.19+(levels[0]-0.19)*(i+1)/5
+        top = 0.19+(lower-0.19)*(i+1)/5
         box("wing-stairs", "stone" if i < 2 else "deck",
             (-13.34+(i+0.5)*0.24, 0, (top+0.19)/2), (0.25, 1.55, top-0.19))
     for y in (-1.08, 1.08):
@@ -473,7 +475,9 @@ def build_wing():
         roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44)
         for end in (-1, 1):
             tube("wing-gabled-roof", "wood", [slope(end, i/12, side) for i in range(13)], 0.09)
-    tube("wing-gabled-roof", "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.106)
+    # Central ridge lift at one third of the half-span is under 0.04 mm.
+    stations = [i/12 for i in range(-12, 13) if abs(i) >= 4 or i == 0]
+    tube("wing-gabled-roof", "ridge", [slope(u, 1, 1) for u in stations], 0.106)
 
 
 def export():
