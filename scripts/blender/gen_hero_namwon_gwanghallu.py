@@ -594,8 +594,9 @@ def export():
     for side in (-1, 1):
         x, y = 18.40, -2.72 + side*3.99
         group = "yoseongak-eave-supports"
-        post(group, "stone", x, y, [(0, .23, .23), (.12, .23, .23),
-             (.20, .17, .17), (.54, .116, .116)], 8)
+        # April 2016 pond oblique P4093698 shows a shelf under the taper.
+        post(group, "stone", x, y, [(0, .23, .23), (.14, .23, .23),
+             (.14, .19, .19), (.54, .116, .116)], 8)
         seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
         box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
 

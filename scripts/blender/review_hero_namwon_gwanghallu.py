@@ -1,4 +1,4 @@
-"""Compare the packed southeast silhouette and east rail. Pass -- baseline.glb for before."""
+"""Compare the packed pond silhouette and wing pole bases. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-east-shoulders-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-wing-foot-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -60,7 +60,18 @@ for i in range(9):
         shoulders += cast((17.97, y+side*.061, 2.985), (-1, 0, 0), .23) is not None
     bands += cast((17.97, y, 3.05), (-1, 0, 0), .179) is not None
 print("East shoulder and band hits:", shoulders, bands)
-assert (shoulders, bands) == ((0, 0) if baseline else (16, 8))
+assert (shoulders, bands) == (16, 8)
+
+# Probe each exposed edge immediately below and above the ledge.
+for y in (-6.71, 1.27):
+    for sign in (-1, 1):
+        radii = []
+        for z in (.11, .135, .145, .22, .48, .62):
+            point = cast((18.40+sign*.44, y, z), (-sign, 0, 0), .44)
+            radii.append(round(sign*(point.x-18.40), 4))
+        print("Wing pole radii", y, sign, radii)
+        assert abs(radii[1]-radii[2] - (0.0075 if baseline else .040)) < .005
+        assert .085 < radii[-1] < .095
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
@@ -75,8 +86,8 @@ bpy.ops.object.light_add(type="SUN", rotation=(0.62, -0.48, -0.25))
 bpy.context.object.data.energy = 1.65
 
 views = (
-    ("southeast", (39, -35, 1.7), (6, -1, 5.6), 49, (1152, 540)),
-    ("detail", (25.7, -3.7, 2.52), (17.72, -2.755, 2.75), 43, (960, 390)),
+    ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
+    ("detail", (19.62, -8.8, .83), (18.40, -6.71, .38), 68, (800, 620)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)

@@ -302,8 +302,20 @@ The [OSM footprint](https://www.openstreetmap.org/way/666037082) gives outward n
 
 동쪽 난간동자 여덟 개를 고친 뒤 블렌더에서 어깨 검출은 0곳에서 16곳, 띠는 0곳에서 8곳으로 늘었다. 구멍 아홉 곳과 본루 다섯 칸, 용마루 세 지점의 높이, 익랑 지붕 단차는 유지됐다. 기존 게임 데이터에 이미 등록되어 있다. 같은 지도 윤곽의 두 변에서 구한 연못 방향은 약 187도이나 기존 회전을 적용하면 약 7.2도다. 배치는 바꾸지 않았다. 중심과 지면 높이, 방향을 독립적으로 검증해야 한다.
 
+## Stone ledges under the wing poles / 요선각 활주 초석의 턱
+
+In the [April 2016 close view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg), follow the red pole outside the last pierced panel down to the pale stone. The taper ends on a projecting ledge. The [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) separates both poles from the deck. The far foot is less distinct. Matching its section to the near foot is an inference. The [2015 KHS front](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows the lifted main ridge ends and six front post lines. Foliage obscures the outer wing there. [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) resolves the raised link and lower wing ridge.
+
+The [original bevel](namwon-gwanghallu-wing-foot-before-detail.jpg) and [revised ledge](namwon-gwanghallu-wing-foot-after-detail.jpg) use a 68 mm lens from Blender (19.62, -8.8, 0.83). The 0.14 m step height, 0.04 m projection and octagonal approximation are visual estimates. On each packed import, 24 horizontal rays sampled both sides of both feet at six levels. Between 0.135 and 0.145 m the radius decreased by about 8 mm before and 41 mm after. The [pond baseline](namwon-gwanghallu-wing-foot-before-pond.jpg) and [revision](namwon-gwanghallu-wing-foot-after-pond.jpg) retain the five bays and roof step. Three ridge heights remain 11.996, 11.403 and 11.996 m. All 15 pond-side wing openings remain clear.
+
+Recomputing the two OSM normals above gives 186.990 and 186.985 degrees. The existing 3.0154 radian yaw still implies about 7.2 degrees for local +Z. Leave placement unchanged pending an independent center, grade and bearing check.
+
+2016년 4월 근접 사진에서 마지막 난간판 바깥 붉은 활주 아래로 초석이 넓어지다가 턱에 닿는다. 남동쪽 사진에서 두 활주가 마루 바깥에 선 모습이 보인다. 먼 쪽도 같은 단면으로 본 것은 추정이다. 2015년 정면 사진에서 본루 용마루 양 끝과 기둥 여섯 줄을 확인했다. 나무에 가린 요선각과 높은 연결부는 2020년 11월 입면도 A-06에서 대조했다.
+
+턱 높이 0.14 m와 돌출 폭 0.04 m, 팔각 단면은 추정이다. 같은 68 mm 시점에서 비교하고 두 파일을 다시 불러와 각각 광선 24개로 초석 양쪽을 검사했다. 높이 0.135 m와 0.145 m 사이 반지름 차이가 약 8 mm에서 41 mm로 늘었다. 연못 쪽에서 본루 다섯 칸과 지붕 단차, 용마루 세 지점의 높이와 요선각 난간 구멍 15개를 확인했다. 지도 윤곽에서 다시 계산한 방향은 약 187도이고 기존 회전을 적용한 방향은 약 7.2도다. 배치는 그대로 두었고 중심과 지면 높이, 방위를 따로 확인해야 한다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair wing connection above the centered bay in the [18 October 2007 view](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [April 2024 inspection, pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the relocated footprint and four by three main bays first. Seek an underside view before revising the concealed tie. Keep within 1,233,348 bytes, 23,449 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb projections above the broad right opening in the [October 2012 oblique, image 01](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Count only unobscured blocks before changing spacing. Retain the three unequal arches and pendants within 1,066,756 bytes, 15,220 triangles and one draw.
 
-다음은 제천 청풍 한벽루다. 이건한 위치와 본루 정면 네 칸, 측면 세 칸을 먼저 확인한다. 2007년 10월 18일 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 가운데 칸 위 익랑 연결부를 대조한다. 아래에서 본 사진으로 확인하기 전까지 가려진 가로재를 유지한다. 1,233,348바이트, 삼각형 23,449개, 드로 콜 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2012년 10월 사선 사진 01과 2015년 8월 정면 사진 3에서 오른쪽 넓은 홍예 위의 돌출 받침을 대조한다. 가리지 않은 돌만 세고 간격을 검토한다. 폭이 다른 홍예 세 개와 용두석을 유지하고 1,066,756바이트, 삼각형 15,220개와 드로 콜 1회 이내로 제한한다.
