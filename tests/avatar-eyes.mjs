@@ -217,8 +217,8 @@ const renderer = {
 };
 globalThis.__game = { renderer, env:{tod:'noon'} };
 const pair=[];
-for (const [body,face,tilt] of [['casual',16,2],['casual-f',18,-2]]) {
-  const actor = await mgr.makeDouble({preset:body,face,brow:2,eyeSize:2,eyeTilt:tilt,irisSize:2,cheek:2,mouth:1});
+for (const [body,face,tilt,mouth] of [['casual',16,2,1],['casual-f',18,-2,7]]) {
+  const actor = await mgr.makeDouble({preset:body,face,brow:2,eyeSize:2,eyeTilt:tilt,irisSize:2,cheek:2,mouth});
   let head, mesh;
   actor.obj.traverse(o=>{
     if(o.userData.face) mesh=o;
@@ -231,12 +231,14 @@ for (const [body,face,tilt] of [['casual',16,2],['casual-f',18,-2]]) {
   assert.ok(sh.uniforms.uFinish && sh.uniforms.uBlink);
   const {eyes}=mesh.userData.blink;
   assert.deepEqual(portraits.at(-1).ranges,eyes.flatMap(e=>[e.vs[0],e.vs.at(-1)+1]));
-  pair.push({actor,blink:sh.uniforms.uBlink,pos:mesh.geometry.attributes.position,gaze:sh.uniforms.uGaze.value});
+  pair.push({actor,blink:sh.uniforms.uBlink,pos:mesh.geometry.attributes.position,
+    gaze:sh.uniforms.uGaze.value,speech:sh.uniforms.uSpeech.value});
 }
 assert.notEqual(pair[0].blink,pair[1].blink);
 assert.notEqual(portraits[0].texture,portraits[1].texture);
 assert.notEqual(pair[0].gaze,pair[1].gaze);
-for(const {actor,blink,pos,gaze} of pair) {
+assert.notEqual(pair[0].speech,pair[1].speech);
+for(const {actor,blink,pos,gaze,speech} of pair) {
   const version=pos.version;
   let shut=false;
   for(let i=0;i<210;i++) {
@@ -251,6 +253,34 @@ for(const {actor,blink,pos,gaze} of pair) {
   for (let i=0;i<12;i++) actor.step(1/60,0,undefined,a);
   assert.ok(gaze[0]<-.02,'attention can turn both ways');
   a.eyeYaw = 0;
+  const say = (line, n, dt=1/60) => {
+    for (let i=0;i<n;i++) actor.step(dt,0,undefined,a,line);
+    assert.ok(speech.every(Number.isFinite));
+  };
+  a.chatGaze = {eye:.04};
+  say('…',12);
+  assert.equal(speech[0],0,'no speech for a silent pause');
+  assert.ok(gaze[1]>.036,'eyes follow the taller listener');
+  a.chatGaze.eye = -.04;
+  say('마',2);
+  assert.equal(speech[1],0,'lips meet for the initial consonant');
+  say('마',6);
+  assert.ok(speech[1]>.6,'release into the vowel');
+  say('아',6);
+  assert.ok(gaze[1]<-.036,'eyes follow the shorter listener');
+  assert.ok(speech[0]===1 && speech[1]>.7 && speech[1]<=1);
+  const wide=speech[2];
+  say('우',6);
+  assert.ok(speech[2]>.06 && speech[2]<wide*.7,'rounded vowel');
+  say('우',22);
+  assert.equal(speech[0],0,'a short visible line does not loop');
+  say('아, 네',17);
+  assert.ok(speech[1]<.06,'pause between words');
+  say('아'.repeat(40),3,.1);
+  assert.ok(speech[1]>.8,'speech remains visible at ten frames per second');
+  say('',10);
+  assert.equal(speech[0],0,'yield the bubble');
+  a.chatGaze = null;
   a.gesture = 'phone';
   for (let i=0;i<75;i++) actor.step(1/60,0,undefined,a);
   assert.ok(gaze[1]<-.04 && Math.abs(gaze[0])<.001,'look down at the raised phone');
@@ -258,7 +288,7 @@ for(const {actor,blink,pos,gaze} of pair) {
   for (let i=0;i<40;i++) actor.step(1/60,1,undefined,a);
   assert.ok(Math.hypot(...gaze)<.001,'clear attention on leaving');
   assert.equal(pos.version,version,'static face buffer');
-  assert.equal(offscreen,2,'one render per constructed portrait, even during a turn and a glance at the phone');
+  assert.equal(offscreen,2,'one render per portrait across turns, speech and phone use');
   assert.equal(target,null);
   assert.ok(!renderer.autoClear && renderer.shadowMap.autoUpdate);
   actor.dispose();

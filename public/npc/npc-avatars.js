@@ -53,7 +53,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
     }
   }
 
-  function step(dt, all, px, pz, selected, lowNow = low) {
+  function step(dt, all, px, pz, selected, lowNow = low, speaker) {
     if (off) return;
     t += dt;
     const limit = lowNow ? 1 : scores.length, range = lowNow ? 10 : 20;
@@ -98,7 +98,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       o.position.set(a.x, a._gy + e.foot, a.z);
       o.rotation.set(0, a.yaw, 0);
       o.userData.hM = a.hM;
-      e.d.step(dt, a.gaitSpeed || 0, a.wv > 0 ? 'wave' : undefined, a);
+      e.d.step(dt, a.gaitSpeed || 0, a.wv > 0 ? 'wave' : undefined, a, a === speaker ? a._bt : '');
       // 이번 프레임에 실제로 그리는 대상만 접는다. 교대 시 한 프레임 겹치거나 사라지지 않는다.
       slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
       o.visible = true;

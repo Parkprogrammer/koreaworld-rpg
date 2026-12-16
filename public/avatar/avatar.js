@@ -801,7 +801,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (ins.cb) add(buildBackAcc(ins.cb, p.acc || {}, darkHex), ins.chb);
   }
 
-  const nf = () => new Promise(r => setTimeout(r, 0));
+  // Keep the first outfit's 4 ms slices responsive without rejoining the
+  // back of the timer queue behind every other startup module.
+  const nf = () => !act && globalThis.scheduler?.yield ? scheduler.yield() : new Promise(r => setTimeout(r, 0));
   // 아바타 만들기 시간 예산: 4 ms를 넘으면 다음 태스크로 넘긴다(폰에서 한 번에 수백 ms 멈추던 것). 결과는 같다
   let bT = 0;
   const gap = async () => { if (performance.now() - bT > 4) { await nf(); bT = performance.now(); } };
@@ -1527,7 +1529,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     let F = ins.ft;
     if (!F) {
       const rt = new THREE.WebGLRenderTarget(256, 384, { samples: 4, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
-      F = ins.ft = { rt, blink: {value:1}, gaze: {value:new Float32Array(2)}, sc: new THREE.Scene(), px: new THREE.Mesh(fm.geometry, ftMat), cam: new THREE.OrthographicCamera(-1.1 * d, 1.1 * d, .85 * d, -1.25 * d, 0, 8 * d), mats: new Map() };
+      F = ins.ft = { rt, blink: {value:1}, gaze: {value:new Float32Array(2)}, speech: {value:new Float32Array(3)}, sc: new THREE.Scene(), px: new THREE.Mesh(fm.geometry, ftMat), cam: new THREE.OrthographicCamera(-1.1 * d, 1.1 * d, .85 * d, -1.25 * d, 0, 8 * d), mats: new Map() };
       F.sc.add(F.px); F.cam.position.copy(mid).addScaledVector(sp.f, 4 * d); F.cam.up.copy(sp.u); F.cam.lookAt(mid); F.cam.updateMatrixWorld(); F.cam.updateProjectionMatrix();
       F.pv = M4().multiplyMatrices(F.cam.projectionMatrix, F.cam.matrixWorldInverse);
     }
@@ -1557,10 +1559,10 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         const k = m.uuid + x.m.uuid; let c = F.mats.get(k); ch = 1; if (c) return c;
         c = m.clone(); c.userData.ft = 1; const fM = M4().multiplyMatrices(F.pv, hs), fF = sp.f.clone().transformDirection(hs.clone().invert());
         c.onBeforeCompile = sh => {
-          Object.assign(sh.uniforms, { uFT: { value: F.rt.texture }, uFM: { value: fM }, uFF: { value: fF }, uBlink: F.blink, uGaze: F.gaze });
+          Object.assign(sh.uniforms, { uFT: { value: F.rt.texture }, uFM: { value: fM }, uFF: { value: fF }, uBlink: F.blink, uGaze: F.gaze, uSpeech: F.speech });
           sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform mat4 uFM;uniform vec3 uFF;varying vec3 vFP;varying float vFN;')
             .replace('#include <begin_vertex>', '#include <begin_vertex>\nvec4 _fp=uFM*vec4(transformed,1.);vFP=_fp.xyz/_fp.w;vFN=dot(normalize(normal),uFF);');
-          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFT;uniform float uBlink;uniform vec2 uGaze;varying vec3 vFP;varying float vFN;')
+          sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uFT;uniform float uBlink;uniform vec2 uGaze;uniform vec3 uSpeech;varying vec3 vFP;varying float vFN;')
             .replace('#include <map_fragment>', `#include <map_fragment>
               vec2 baseUV = vec2(.5+.5*vFP.x,(1.+vFP.y)*(112./384.));
               vec2 gradX = dFdx(baseUV), gradY = dFdy(baseUV);
@@ -1581,6 +1583,20 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
                 }
                 float fill = totalEmissiveRadiance.r/max(.001,diffuseColor.r);
                 vec2 p = vec2(abs(vFP.x)*1.1,vFP.y*1.05-.2);
+                if(uSpeech.x>0. && p.x<.27 && abs(p.y+.8)<.185){
+                  float a=uSpeech.y, w=uSpeech.z;
+                  float t=min(1.,p.x*p.x/(w*w));
+                  float y=p.y+.804+.035*a-.034*t;
+                  float h=(1.-t)*(.016+.082*a);
+                  float edge=max(abs(y)-h,p.x-w);
+                  float px=clamp(2.2*length(vec2(gradX.x,gradY.x)),.006,.04);
+                  float coverage=1.-smoothstep(-px,px,edge);
+                  vec3 inside=mix(vec3(.088,.016,.024),vec3(.42,.079,.084),1.-smoothstep(-.08,.01,y));
+                  float tooth=smoothstep(.38,.78,a)*smoothstep(.018,.044,y)*(1.-smoothstep(.22,.72,t));
+                  inside=mix(inside,vec3(.84,.68,.55),.82*tooth);
+                  float fade=(1.-smoothstep(.218,.27,p.x))*(1.-smoothstep(.124,.182,abs(p.y+.8)));
+                  paint=mix(paint,vec4(inside*coverage,coverage),uSpeech.x*fade);
+                }
                 vec2 q = (p-vec2(.49,.055))*vec2(2.28,3.3);
                 vec2 c = (p-vec2(.60,-.325))*vec2(2.38,3.45);
                 vec2 l = (p-vec2(0.,-.816))*vec2(3.5,8.5);
@@ -1610,20 +1626,56 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   const bl = { t: 1.5, p: -1, n: 0 };
   // Move the irises ahead of the turn, then return to centre once the head
   // catches up. Read the actual handset pose, including its fade and release.
-  function lookAt(ins, dt, mo, residual) {
+  function lookAt(ins, dt, mo, residual, pitch) {
     if (!ins.ftOn) return;
     const v = ins.ft.gaze.value, phone = ins.phone?.visible && mo?.fid?.k === 'phone';
-    let x = residual || 0, y = 0;
+    let x = residual || 0, y = pitch || 0;
     if (phone) {
       const k = mo.idleW * Mn(1,mo.fid.t*4);
       x = 0; y = -.052*k;
-    } else if (!x && mo?.idleW && !mo.fid) {
+    } else if (!x && !pitch && mo?.idleW && !mo.fid) {
       x = (mo.look[0]-mo.lookC[0])*mo.idleW;
       y = (mo.lookC[1]-mo.look[1])*.076*mo.idleW;
     }
     const a = Mn(1,dt*15);
     v[0] += (Mx(-.026,Mn(.026,x*.071))-v[0])*a;
     v[1] += (y-v[1])*a;
+  }
+  // A short, silent approximation from the visible text, not an audio clock.
+  // One Hangul block per beat. Close for bilabials, round for ㅗ/ㅜ, let
+  // punctuation pause, and leave the chosen resting expression untouched.
+  function speak(ins, dt, line, mouth) {
+    if (!ins.ftOn || !(mouth === 1 || mouth === 7 || mouth === 9)) return;
+    const f = ins.ft, v = f.speech.value;
+    if (!line && !v[0] && !f.line) return;
+    if (f.line !== line) {
+      f.line = line; f.elapsed = 0;
+      f.voiced = line && /[가-힣A-Za-z0-9]/.test(line);
+    }
+    f.elapsed += dt;
+    // Sample at the frame midpoint so low frame rates don't always hit
+    // the closed end of a syllable, e.g. ten beats per second at 10 fps.
+    const tick = f.voiced ? (f.elapsed - dt*.5) * Mx(5.5, Mn(10, line.length/4)) : 0;
+    const i = Mf(tick), on = f.voiced && i < line.length;
+    if (!on && !v[0]) return;
+    let open = 0, width = mouth === 1 ? .177 : .126;
+    if (on) {
+      const c = line.charCodeAt(i), h = c - 44032, t = tick - i;
+      if (h >= 0 && h < 11172) {
+        const first = Mf(h/588), vowel = Mf(h/28)%21;
+        const close = first === 6 || first === 7 || first === 8 || first === 17;
+        const u = close ? Mx(0,(t-.26)/.74) : t;
+        open = '968586857765656565343'[vowel] * (.094*Ms(PI*u) + (close || h%28 ? 0 : .012));
+        if (vowel >= 8 && vowel <= 17) width *= .62;
+        else if (vowel === 20) width *= 1.13;
+      } else if (c >= 48 && c <= 57 || c >= 65 && c <= 90 || c >= 97 && c <= 122)
+        open = .53*Ms(PI*t);
+    }
+    const k = Mn(1, dt*26);
+    if (!v[0]) v[2] = width;
+    v[0] = on ? Mn(1, v[0]+dt*14) : Mx(0,v[0]-dt*8);
+    v[1] += (open-v[1])*k;
+    v[2] += (width-v[2])*k;
   }
   function blinkI(ins, bl, dt) {
     const B = ins?.fm?.userData.blink; if (!B) return;
@@ -1658,7 +1710,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     return {
       obj: ins.w, profile: p, key: JSON.stringify(p),
       // spd m/s: 0 서기, 걷기 0.1~2.6, 그 위는 뛰기. cl로 동작(Wave 등)을 직접 고를 수도 있다
-      step(dt, spd = 0, cl, citizen) {
+      step(dt, spd = 0, cl, citizen, line) {
         const sdt = Number.isFinite(dt) && dt > 0 ? Mn(dt, .25) : 0;
         const sspd = Number.isFinite(spd) && spd >= 0 ? spd : 0;
         nightTick();
@@ -1669,7 +1721,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1, sdt);
           ins.mx.update(sdt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
         }
-        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw);
+        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw,citizen?.chatGaze?.eye);
+        speak(ins,sdt,line,p.mouth);
         blinkI(ins, b, sdt);
       },
       dispose() { live.delete(ins); dispInst(ins); },
@@ -1697,7 +1750,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     restoreGrip(act);
     playClip(act, cl, rt, sdt); act.mx.update(sdt); for (const [b, v] of act.sh) b.scale.copy(v);
     act.pb.forEach((b, i) => b && pq[i].copy(b.quaternion)); motion.overlay(act);
-    lookAt(act,sdt,motion.mo,state.lifeChat?.yaw);
+    lookAt(act,sdt,motion.mo,state.lifeChat?.yaw,state.lifeChat?.eye);
     blinkI(act,bl,sdt);
   }
   ensureUI();

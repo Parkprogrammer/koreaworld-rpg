@@ -33,21 +33,25 @@ const a = citizens.slice(0, 2).map((npc, i) => ({
   npc, avatar: citizenAvatar(npc), x: i + 1, z: 0, yaw: .7, _gy: 3, gaitSpeed: 1.3, arch: pickCitizenArchetype(npc), _idx: i,
 }));
 const queue = [];
+let voice;
 let disposed = 0;
 globalThis.__game = { avatar: { makeDouble(profile) {
   const obj = new THREE.Group();
   obj.scale.set(1.2, 1, 1.2);
   obj.position.y = .03;
   return new Promise(resolve => queue.push(() => resolve({
-    profile, obj, step(dt, v, clip, source) { assert.equal(profile, source.avatar); assert.equal(v, source.gaitSpeed); },
+    profile, obj, step(dt, v, clip, source, line) {
+      assert.equal(profile, source.avatar); assert.equal(v, source.gaitSpeed);
+      voice = line;
+    },
     dispose() { disposed++; obj.removeFromParent(); },
   })));
 } } };
 const slots = new Map(a.map(person => [person.arch, { m: mesh }]));
 const near = createNearAvatars({ scene, THREE, low: true, slots });
-const tick = selected => {
+const tick = (selected, speaker) => {
   for (const item of a) mesh.setMatrixAt(item._idx, new THREE.Matrix4());
-  near.step(.05, a, 0, 0, selected);
+  near.step(.05, a, 0, 0, selected, true, speaker);
   for (const item of a) assert.equal(mesh.instanceMatrix.array[16 * item._idx], item._av ? 0 : 1, 'only the current avatar is hidden in the crowd');
   assert.equal(scene.children.filter(c => c.visible).length, near.count);
   assert.ok(near.count <= 1);
@@ -57,6 +61,10 @@ queue.shift()(); await Promise.resolve(); tick();
 assert.equal(a[0]._av, 1);
 assert.equal(scene.children[0].position.y, 3.03);
 assert.equal(scene.children[0].scale.x, 1.2);
+a[0]._bt = '좋은 아침이에요.';
+tick(undefined,a[0]); assert.equal(voice,a[0]._bt,'only the citizen with the visible bubble speaks');
+tick(undefined,a[1]); assert.equal(voice,'','the previous speaker stays silent');
+tick(); assert.equal(voice,'','hidden bubbles do not replay cached words');
 a[1].x = .8;
 tick(); assert.equal(a[0]._av, 1, 'stable at distance ties');
 tick(a[1].npc.uuid); assert.equal(near.count, 0);
