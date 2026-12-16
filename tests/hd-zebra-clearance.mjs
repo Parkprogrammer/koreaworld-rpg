@@ -85,6 +85,19 @@ for (const [x,z] of [[3,3.3],[3.105,7],[3.395,7]]) {
 }
 assert.equal(sample(road,3.25,7,d=>d===3),undefined,'no fill between double lines');
 
+// The test ribbon's positive U points east, so traffic is heading north.
+// Clip the estimated divider after the bar only if a real zebra lies
+// ahead. Drawing the bar from right to left must give the same cutoff.
+for (const [code,z,reverse,clear] of [[1121,3.3,false,true],[1121,3.3,true,true],
+    [1121,-3.3,false,false],[1121,6.1,false,false],[1120,3.3,false,false],[1123,3.3,false,false]]) {
+  const m=mesh({}),u=reverse?-5:5;
+  m.detail.fill(code);
+  const {stops}=applyHdPaint(m,{crossings:[zebra],stops:[[-u,z,u,z]]});
+  assert.equal(stops,1);
+  assert.ok(sample(m,0,z+.3).clearance<-.5,'keep the upstream divider');
+  assert.equal(sample(m,0,z-.8).clearance>=0,clear);
+}
+
 const split=mesh({end:-.25},{start:.25});
 assert.equal(applyHdPaint(split,{crossings:[zebra]}).crossings,1);
 assert.equal(sample(split,0,0,d=>d===2),undefined,'no floating paint between disconnected faces');
@@ -307,6 +320,15 @@ for(const u of [-4.48,-1.5,1.5]) {
   const x=-2228.5+(vx*8-vz*u)/length,z=9505.3+(vz*8+vx*u)/length;
   const keep=sample(snu,x,z,d=>d===801);
   assert.ok(keep.fork<1.25 && keep.j>5.95,'do not open the opposite kerb or through lanes');
+}
+
+// A skewed measured stop line on the outgoing arm. Before the fix
+// its synthetic divider continued another 1.5 m beyond the stop bar.
+assert.ok(sample(snu,-2219.82,9492.58,d=>d===3),'retain the measured stop');
+assert.ok(sample(snu,-2220.05,9492.91,d=>d===641).clearance<-.5);
+for(const [x,z] of [[-2219.60,9492.25],[-2219.26,9491.75],[-2218.81,9491.09]]) {
+  const p=sample(snu,x,z,d=>d===641);
+  assert.ok(Math.abs(p.u)<.01 && p.j>5.95 && p.clearance>=0,'divider beyond the stop bar');
 }
 
 // The default mobile camera at 37.481169, 126.952919 looks past two

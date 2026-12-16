@@ -185,6 +185,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   const vertices = new Map(), ring = new Int32Array(8), touched = [];
   const out = { pos:[], norm:[], col:[], uv:[], detail:[], idx:[] };
   let serial = 0, phase = 0, adjust = 0;
+  const outgoing=new Map();
   // Interpolate the signed road UV at the clipped polygon's centroid. A
   // taper can traverse multiple dividers, and survey direction is arbitrary.
   // Match the road shader's repeating divider bits across both directions.
@@ -286,12 +287,17 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   // On each axis, the chord joining the extremes bounds interpolated abs(d).
   // If the face straddles zero, allow the chord's excess at the far edge.
   // This covers the clipped polygon without masking entire approach triangles.
-  function clearance({a,b,f},x,z,ux,uz,hw,h) {
+  function clearance({a,b,f},x,z,ux,uz,hw,h,sign=0) {
     for(let axis=0;axis<2;axis++) {
       const dx=axis?ux:uz,dz=axis?uz:-ux,half=axis?h:hw;
       const da=(p[3*a]-x)*dx+(p[3*a+2]-z)*dz;
       const db=(p[3*b]-x)*dx+(p[3*b+2]-z)*dz;
       const df=(p[3*f]-x)*dx+(p[3*f+2]-z)*dz;
+      // At a stop bar, clip only downstream. Linear interpolation preserves its angle.
+      if (axis && sign) {
+        touched.push(a,sign*da,b,sign*db,f,sign*df);
+        continue;
+      }
       const lo=-min(da,db,df),hi=max(da,db,df),near=min(lo,hi),far=max(lo,hi);
       const edge=near>0 && far>half ? half+2*near*(far-half)/(near+far) : half;
       touched.push(a,edge-abs(da),b,edge-abs(db),f,edge-abs(df));
@@ -310,6 +316,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       if (s<b.sA-margin || s>b.sB+margin) continue;
       if (abs(dz*b.ux-dx*b.uz-(b.off?.[Math.round(s)]||0))<b.w/2+margin) return false;
     }
+    const stop=detail===3 && !mask;
     const start = out.detail.length, startI=out.idx.length;
     vertices.clear(); touched.length=0;
     let area=0, lo=Infinity, hi=-Infinity, invalid=false;
@@ -358,6 +365,18 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           if (elevated) { invalid=true; continue; }
           area+=abs(twice)*.5;
           if (detail===2) clearance(t,x,z,ux,uz,hw,hdp);
+          else if (stop && (t.code&15)===1) {
+            const sign=(t.dz*ux-t.dx*uz>0)===t.positive ? 1 : -1;
+            const near=i=>{
+              const bar=outgoing.get(i);
+              if (!bar || abs(bar.ux*ux+bar.uz*uz)<.95 ||
+                  ((bar.x-x)*ux+(bar.z-z)*uz)*sign<=hdp) return false;
+              const s=((p[3*i]-x)*ux+(p[3*i+2]-z)*uz)*sign;
+              return s>hdp && s<3.5;
+            };
+            if (near(t.a)||near(t.b)||near(t.f))
+              clearance(t,x,z,ux,uz,hw,hdp,sign);
+          }
           if (mask===2) {
             // 2 surveyed, 32 double, 64/128 broken on negative/positive U.
             // For a mixed pair follow the survey direction, not triangle winding.
@@ -409,13 +428,17 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
     if (detail===4 && adjust) for (let j=start*2+1; j<out.uv.length; j+=2)
       out.uv[j]+=(out.uv[j]-phase)*adjust;
-    if (detail===2) {
-      // Commit only after this crossing survives the area, level and budget checks.
+    if (detail===2 || stop) {
+      const bar=stop ? null : {x,z,ux,uz};
+      // Commit only after this marking survives the area, level and budget checks.
       // Three (index, margin) pairs per axis. The transverse byte and the
       // longitudinal 7 bits fit above the old flags in a float, at 8 steps/m.
       for (let i=0;i<touched.length;i+=2) {
         const b=3*touched[i]+2, u=i%12<6, offset=u?8:16, limit=u?255:127;
         const q=(limit+1)/2+Math.ceil(8*touched[i+1]);
+        // Same vertex, V margin six slots after U. Only a committed zebra
+        // can lend its approach mask to a nearby one-way stop triangle.
+        if (!stop && u && (d[touched[i]]&15)===1 && touched[i+1]>=0 && touched[i+7]>=-2) outgoing.set(touched[i],bar);
         if (q>((c[b]>>offset)&limit)) c[b]=(c[b]&~(limit<<offset)) | min(q,limit)<<offset;
       }
       return true;
