@@ -18,6 +18,30 @@ const mean = values => values.reduce((a, v) => a + v, 0) / values.length;
 const sample = f => Array.from({ length: 1024 }, (_, i) => f((i + .5) / 1024));
 const variance = values => { const m = mean(values); return mean(values.map(x => (x - m) ** 2)); };
 
+// Exercise the scalar terrain expressions from the renderer. The parking
+// surface mask must survive distance fading. Only grain fades with distance.
+{
+  const terrain = sh.terrain[1], rough = sh.terrain[2];
+  assert.ok(terrain.includes('lotAsphalt=tAs;') && terrain.includes('lotGroove=paving*'));
+  assert.ok(rough.includes('wetGround,uWet),.55,trSn),mix(.45,.18,uNight),wM)'));
+  const expr = rough.slice(rough.indexOf('float lotPool='), rough.indexOf('roughnessFactor='));
+  const response = new Function('S', 'mix', 'max', 'tMs', 'tMi', 'lotGroove', 'lotAsphalt', 'tU', 'gM', 'tRk',
+    expr.replaceAll('float ', 'const ') + 'return wetGround;');
+  const wet = (noise, asphalt, gap = 0, urban = 1, rock = 0) =>
+    response(smooth, mix, Math.max, noise, noise, gap, asphalt, urban, rock, rock);
+  for (const n of sample(x => x)) {
+    assert.ok(.38 <= wet(n, 1) && wet(n, 1) < wet(n, 0) && wet(n, 0) <= .70);
+    assert.equal(wet(n, 0, 1), wet(0, 0));
+    assert.equal(wet(n, 0, 0, 0), .28);
+    assert.equal(wet(n, 0, 0, 1, 1), .22);
+  }
+  assert.ok(wet(0, 0) - wet(1, 0) > .15);
+  assert.ok(wet(0, 1) - wet(1, 1) > .12);
+  const walk = sh.road[1][1];
+  assert.ok(walk.includes('if(isWalk>.5)rdPud*=') && walk.includes('walkHeight='));
+  assert.ok(sh.road[3][1].includes('dFdx(stHeight)'));
+}
+
 // Sample the baked response, including the boundaries between puddles,
 // wet asphalt and rough paving. A wet pavement must retain its grain.
 {
