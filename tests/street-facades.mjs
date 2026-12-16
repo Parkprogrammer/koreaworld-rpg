@@ -51,6 +51,28 @@ assert.ok(wall[1][1].includes('w1=t45Sample(wCl.x,wCl.y,wCl.z+203)'));
 assert.ok(wall[5][1].includes('int wSd=wCl.x;') && !wall[5][1].includes('floor(vR01W'));
 assert.ok(px[4][1].includes('int pSd=tgd?wCl.x:'));
 assert.ok(px[4][1].includes('t45Sample(pSd,pBay,pRow+203)') && !px[4][1].includes('pxH(cid'));
+// The street reflection is packed in the R and B planes of the original
+// roughness slot. An ordinary greyscale export would turn all panes white.
+const glass = ui.pbrM.filter(([name,key]) => name === 'glass' && key === 'roughnessMap');
+assert.equal(glass.length,1);
+assert.equal(ui.pbr[glass[0][2]],'glass_rough');
+const probe = read('textures/glass_rough.webp');
+assert.ok(probe.length <= 10*1024, 'reflection transfer bound');
+const image = await sharp(probe).raw().toBuffer({resolveWithObject:true});
+assert.deepEqual([image.info.width, image.info.height, image.info.channels],[512,256,3]);
+let walls=0, sky=0, lit=0, dark=0;
+for(let i=0; i<image.data.length; i+=3) {
+  const day=image.data[i], night=image.data[i+2];
+  assert.equal(image.data[i+1],239,'roughness must not track the reflected scene');
+  if(day<150) walls++;
+  if(day>240) sky++;
+  if(night>150 && day<240) lit++;
+  if(night<15) dark++;
+}
+assert.ok(walls>20000 && sky>20000 && lit>500 && lit<10000 && dark>50000);
+assert.ok(px[0][1].includes('#ifdef USE_ROUGHNESSMAP') && px[0][1].includes('textureLod(probe,uv,lod).rb'));
+assert.ok(px[1][1].includes('#else\ngReflect=skyGlass(gEye'), 'textureless glass retains the analytic sky');
+assert.ok(px[4][1].includes('if(tgd&&pRow==0&&d2<19600.)'), 'entrance detail only at street level nearby');
 for (const hook of [px,wall]) {
   assert.ok(hook[0][1].includes('vec3 skyGlass('));
   assert.ok(hook[1][1].includes('skyGlass('));

@@ -26,11 +26,36 @@ vec3 skyGlass(vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,float aa){
 }
 `;
 
+// Curtain glass uses the other two channels in the existing roughness map.
+// The opposite frontage is an estimate at 28 m. Keep the horizon at street
+// level while the eye moves, soften fine detail and bow each pane slightly.
+const street = `
+#ifdef USE_ROUGHNESSMAP
+vec3 skyGlass(sampler2D probe,vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,vec2 pu,vec2 fw,float storey){
+  float facing=max(.25,dot(eye,N));
+  vec2 tangent=vec2(N.z,-N.x);
+  float u=dot(pos.xz-eye.xz*(28./facing),tangent);
+  float y=(storey+pu.y)*3.8-eye.y*(28./facing);
+  vec2 uv=vec2(u+435.75,y+6.)+(pu-.5)*vec2(.24,.13);
+  uv*=vec2(1./112.,1./56.);
+  uv.y=clamp(uv.y,.044,.93);
+  float lod=clamp(log2(max(1.,dot(fw,vec2(5.,12.))))+.85-facing,.12,4.);
+  vec2 sky=textureLod(probe,uv,lod).rb;
+  vec3 sun=mix(uSkyTint,tint,.41)*(.34+.18*fr)*(.03+.97*sky.r*sky.r);
+  vec3 lights=mix(vec3(1.,.59,.28),vec3(.41,.75,1.),sky.r);
+  vec3 night=lights*(.26+.16*fr)*sky.g*sky.g+vec3(.002,.005,.011)*sky.r;
+  return mix(sun,night,uNight);
+}
+#else
+${glaze.trim()}
+#endif
+`;
+
 export function applyStreetFacades({ wall, px, ui }, section) {
   ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v6-t45';
   ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v3-t45';
   section(wall[0], 'dayGlass', glaze);
-  section(px[0], 'dayGlass', glaze);
+  section(px[0], 'dayGlass', street);
   between(wall[1], 'wWs=step(1e-5,wfw.x)*step(1e-5,wfw.y);','if(wWs>.5)',`
     w1=t45Sample(wCl.x,wCl.y,wCl.z+203);
     w2=t45Sample(wCl.x,wCl.y,wCl.z-83);
@@ -125,7 +150,8 @@ function applyCurtainGlass(px,section) {
   px[1][1]=px[1][1].replace(';#ifdef USE_MAP',';\n#ifdef USE_MAP');
   between(px[1], '}else if(gs==1){','}else if(gs==2){',`
     float gy=max(gFw.y*.5,.012);
-    sm=S(.18-gy,.18+gy,pu.y)*(1.-S(.941-gy,.941+gy,pu.y));
+    float sill=fl==0.?.052:.18;
+    sm=S(sill-gy,sill+gy,pu.y)*(1.-S(.941-gy,.941+gy,pu.y));
     sh=1.-.18*S(.82,.94,pu.y);
     spC=vec3(.039,.077,.089);
     glT=vec3(.053,.154,.156);
@@ -145,11 +171,16 @@ function applyCurtainGlass(px,section) {
     vec3 gSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.52),.46)*skB;
     vec3 pane=mix(glT,gSk*(.62+.56*S(-.16,.4,-gEye.y)),clamp(.22+gFr*.76,0.,.94))*sh;
     vec3 steel=spC*(.92+.12*light);
-    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa)*(.8+.25*light)*(1.-gLod);
+    #ifdef USE_ROUGHNESSMAP
+    gReflect=skyGlass(roughnessMap,gEye,gN,vPxW,skT,gFr,pu,gFw,fl);
+    #else
+    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa);
+    #endif
+    gReflect*=(.8+.25*light)*(1.-gLod);
     if(gs==1){
       vec3 pitch=max(gFw.xyy,vec3(.002));
       vec3 width=vec3(.09,.022,.022);
-      vec3 dist=abs(pu.xyy-vec3(0.,.055,.195));
+      vec3 dist=abs(pu.xyy-(fl==0.?vec3(0.,.035,.775):vec3(0.,.055,.195)));
       vec3 cover=max(vec3(0.),min(min(width,pitch),.5*(width+pitch)-min(dist,1.-dist)))/pitch;
       vec2 detail=1.-S(vec2(.18,.09),vec2(.46,.27),gFw);
       float joint=cover.x*detail.x;
@@ -177,6 +208,30 @@ function applyCurtainGlass(px,section) {
   `);
   between(px[4], 'float dz=clamp(hp.z/uRD,0.,1.);','vec3 rc;',`
     float h1=t45Sample(pSd,pBay,pRow+203),h2=t45Sample(pSd,pBay,pRow-83),h3=t45Sample(pSd,pBay,pRow+97),cl=0.;
+  `);
+  // Use the hit on the existing interior box for a recessed entrance.
+  // Keep the original window schedule. A dim edge light makes the sill
+  // readable after closing, without turning every office light back on.
+  between(px[4], 'ib=step(1.-bd,lu.y);','if(ib>.5)rc=',`
+    if(tgd&&pRow==0&&d2<19600.){
+      float face=1.-S(.01,.06,1.-dz);
+      float u=mix(dz,hp.x,face);
+      float stone=.62+.23*h1;
+      float cut=1.-S(.003,.016,abs(fract(u*4.)-.5));
+      float slot=1.-S(.016,.044,abs(hp.y-.875));
+      float base=1.-S(.22,.235,hp.y);
+      float inner=S(.11,.16,u)*(1.-S(.84,.89,u));
+      float panel=(1.-S(.25,.28,abs(hp.y-.5)))*face*inner;
+      float wall=S(.005,.055,hp.y)*(1.-S(.94,.99,hp.y));
+      vec3 block=mix(vec3(.33,.28,.23),vec3(.49,.51,.5),h2);
+      block*=stone*(1.-.81*panel-.11*cut-.38*base);
+      rc=mix(rc,block,wall);
+      float wash=1.-S(.02,.4,abs(hp.y-.875));
+      float reveal=(.43*slot+.07*wash)*(1.-cut*.33)+.044*base*inner;
+      vec3 warm=mix(vec3(1.,.65,.38),vec3(1.,.89,.72),h1);
+      gReflect+=warm*(reveal*wall+cl*.17+.035*rc.r)*pm*(.25+.75*nP)*(1.-S(6400.,19600.,d2));
+      ib=0.;
+    }
   `);
   between(px[4], '}else{float rv=.56+.62*','totalEmissiveRadiance=lt*cLt*rv', 't45Sample(pSd,pBay,pRow+203);');
   section(px[4],'dayReflection','totalEmissiveRadiance+=gReflect;');
