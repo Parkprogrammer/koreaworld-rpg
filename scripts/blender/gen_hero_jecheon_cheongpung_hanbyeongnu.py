@@ -150,12 +150,18 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
         outward = Vector((0, 1 if start[1] > 0 else -1))
     else:
         outward = Vector((1 if start[0] > 0 else -1, 0))
+    # View 3311 shows the wing shoes continuing down the outer fascia.
+    # Keep their inner edge seated against the timber at both landings.
+    wing = group == "wing-rails"
+    foot = outward * .082 if wing else (0, 0)
+    shoulder = outward * (.083 if wing else .057)
+    drop = .325 if wing else .15
     count = intervals or ceil(span/0.62)
     for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
-        post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
+        post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[(0, 0), outward * 0.057, (0, 0)],
+             lean=[foot, shoulder, (0, 0)],
              seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
@@ -710,7 +716,7 @@ def export():
 
 
 def review(before=False):
-    """Check the exposed ridge end, verge and all main perimeter beams."""
+    """Check wing rail shoes, ridge end, verge and main perimeter beams."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(OUTPUT / f"{ASSET}.glb"))
     scene = bpy.context.scene
@@ -738,10 +744,30 @@ def review(before=False):
     for z, x in ((5.515, -12.882), (5.61, -12.915), (5.69, -12.915)):
         for y in (-.04, 0, .04):
             hit, point, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0), distance=.15)
-            assert hit != before, (y, z, point)
+            assert hit, (y, z, point)
             if hit:
                 assert abs(point.x-x) < .001, (y, z, point)
     print("9 ridge end probes passed", flush=True)
+    # Probe each shoe close to the fascia bottom, plus the clear timber
+    # between shoes. Blender Y is the negative of glTF Z.
+    for start, end, level, count, posts in ((-11.78, -10.16, 1.28, 3, 3),
+                                            (-10.16, -6.01, 1.64, 6, 7)):
+        for side in (-1, 1):
+            for i in range(posts):
+                x = start+(end-start)*i/count
+                for drop in (.20, .30):
+                    hit, pt, *_ = scene.ray_cast(graph, (x, side*1.5, level-drop),
+                                                (0, -side, 0), distance=.18)
+                    assert hit != before, (x, side, drop, pt)
+                    if hit:
+                        expected = 1.347+.035*(.325-drop)/.455
+                        assert abs(abs(pt.y)-expected) < .001, (x, pt, expected)
+                if i < count:
+                    mid = x+(end-start)/count/2
+                    hit, pt, *_ = scene.ray_cast(graph, (mid, side*1.5, level-.25),
+                                                (0, -side, 0), distance=.22)
+                    assert hit and abs(abs(pt.y)-1.295) < .001, (mid, pt)
+    print("40 wing shoe and 18 fascia probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -761,14 +787,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-15.8, -3.8, 4.25), (-12.55, 0, 5.31), 79),
+        ("before" if before else "after", (-12.9, -8, 1.7), (-9.1, -1.22, 1.56), 41),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-ridge-end-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-shoes-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
