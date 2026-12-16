@@ -248,6 +248,18 @@ Upward rays from 4.92 m at 0.05, 0.15 and 0.25 m inside the outer face in each o
 
 국가유산청 정면 사진과 2007년 10월 18일 사선 사진 두 장에서 본루 공포 위로 녹색 가로재가 이어진다. 이건한 한벽루의 본루 정면 네 칸과 측면 세 칸, 익랑 세 칸과 한 칸을 확인했다. 바깥쪽 가로재를 잇고 서까래 끝을 그 안에 맞췄다. 단면 0.30 x 0.22 m, 기둥 중심에서 바깥쪽으로 0.48 m, 서까래 끝 중심 높이 5.09 m, 모서리 결구와 뒷면, 색은 추정이다. 익랑 뒤 결구는 보이지 않는다. 본루 둘레 14칸에서 세 곳씩 검사했다. 높이 4.95 m의 밑면과 1 mm 이내로 일치한 곳은 수정 전 0곳, 수정 후 42곳이다. 정면과 계단 쪽에서 높인 마루, 공포, 용마루와 낮은 익랑 지붕을 대조했다. 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
 
+### Stair gable / 익랑 입구 박공
+
+The [April 2024 inspection, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) shows four pairs of wing supports and a broad red board beneath the projecting tile ends. [Steve46814's stair oblique, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows pale round ends against a dark strip. Neither reveals the inner tie joint, which remains unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-verge-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-verge-after.jpg) use a 48 mm lens at Blender (-19, -3.6, 2.45) looking at (-12.7, 0, 4.47). The thin round edge becomes a continuous board. Its 0.275 m vertical depth, nine ends per slope, 0.146 m face diameter, uniform spacing and colors are estimates. The soffit now bends below the tile surface, eliminating the red patches visible through the roof in the [earlier front view](jecheon-cheongpung-hanbyeongnu-outer-beam-front.jpg). The hip mesh meets the long slopes at their three lower subdivisions.
+
+The [front](jecheon-cheongpung-hanbyeongnu-verge-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-verge-wing.jpg) retain the raised four by three bay hall, projecting brackets and lower three by one bay wing. On reimport, 18 tile centers and 18 board samples met the target faces within 1 mm, previously zero. All 42 main beam probes passed on both exports. The GLB uses 1,255,836 bytes, 23,781 triangles and one draw. The provisional locator and bearing still require field checks.
+
+2024년 4월 조사 보고서 228쪽과 230쪽, 2007년 10월 18일 사진 3311에서 익랑 기둥 네 쌍과 입구 박공의 넓은 붉은 판재, 돌출된 기와 끝을 대조했다. 판재의 세로 높이 0.275 m, 비탈마다 아홉 개로 잡은 기와 끝의 수와 지름 0.146 m, 간격과 색은 추정이다. 지붕 위로 붉은 면이 비치지 않도록 밑면을 휘었다. 본루와 만나는 가로재의 결구는 가려져 그대로 두었다.
+
+같은 구도로 전후를 비교했다. 다시 불러온 모형에서 기와와 판재 36곳이 목표 위치에 1 mm 이내로 맞았고 본루 보 42곳도 유지됐다. 정면과 사선에서 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸, 높은 마루와 공포, 두 지붕의 높이 차를 확인했다. 중심과 방위를 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 899,796 bytes, 25,733 triangles and one draw.
