@@ -6,6 +6,7 @@ import '../scripts/lib/han-river.mjs';
 import makeRoadArrows from '../public/app-ext/road-arrows.js';
 import { MEDIANS } from '../public/structs/road-paint.js';
 import { buildRoadGraph, signalPhaseState } from '../src/traffic/index.js';
+import { hdNear } from '../public/traffic-ext/hd-roads.js';
 import { hdTraffic } from '../public/traffic-ext/hd-traffic.js';
 
 function junction(x,z,regional) {
@@ -233,6 +234,53 @@ for (const [x,z,regional] of [[0,0,false],[175000,267000,true]]) {
     await hd.update(-5602,9862,0);
     const e=directed(14557);
     assert.ok(e.hd?.fallback && e.sr>18 && e.sr<19,'Keep the measured eastbound stop');
+
+    // Jangseungbaegi-ro. Preserve through travel on both sides of the
+    // median. At the north end the right turn is not the only exit.
+    const north=[10661,10663,14561,14562,14563,10603,10604,14565].map(directed);
+    const south=[10605,14564,10602,10599,10600,10601,14566].map(directed);
+    const trunk=edge(-3334,5912,-3334,5884), end=edge(-3396,6763,-3406,6804);
+    const back=edge(-3334,5884,-3334,5912), start=edge(-3406,6804,-3396,6763);
+    assert.equal(m.mapOW[trunk.ri],'0');
+    assert.equal(back.ri,trunk.ri);
+    for (const route of [[start,...north,trunk],[back,...south,end]]) {
+      for (let i=1; i<route.length; i++) {
+        const a=route[i-1], b=route[i];
+        assert.equal(a.v,b.u,'Disconnected Jangseungbaegi-ro at '+a.ri);
+        assert.ok(g.nodes[a.v][3].includes(b.id));
+        assert.ok(a.dx1*b.dx0+a.dz1*b.dz0>.75,'Forced turn at '+a.ri);
+      }
+    }
+    assert.ok(trunk.L>=28,'Do not attach a second stop to the same light');
+    await hd.update(-3331,5930,0);
+    assert.ok(trunk.hd?.fallback && trunk.sr>16 && trunk.sr<17,'Northbound stop');
+    // Cross-sections of each painted stretch. Each traffic axis must
+    // run between two HD links going its way, with its inner boundary
+    // on the surveyed pair of solid yellow lines.
+    const [,,ox,oz,ax,az]=MEDIANS[-7][12];
+    const {lanes,links}=await hdNear(ox+ax*85,oz+az*85,180);
+    for (const s of [20,44,66,116,130,145]) {
+      const cut=([x,z,X,Z],dir=0)=>{
+        const u=(x-ox)*ax+(z-oz)*az, v=(X-ox)*ax+(Z-oz)*az;
+        if (s<Math.min(u,v) || s>=Math.max(u,v) || (v-u)*dir<0) return [];
+        const d=(z-oz)*ax-(x-ox)*az, w=(Z-z)*ax-(X-x)*az;
+        if (Math.abs(w)>.2*Math.abs(v-u)) return [];
+        return [d+w*(s-u)/(v-u)];
+      };
+      const lines=lanes.filter(p=>p[4]===501 && p[5]===111)
+        .flatMap(p=>cut(p)).filter(d=>d>-6 && d<0);
+      assert.equal(lines.length,2);
+      const mid=(lines[0]+lines[1])/2;
+      for (const [dir,a] of [[1,north[3]],[-1,s<80?south[4]:south[3]]]) {
+        const ds=links.flatMap(p=>cut(p,dir)).filter(d=>Math.abs(d-mid)<7);
+        assert.equal(ds.length,2);
+        const axis=[];
+        for (let i=0; i<a.pts.length-2; i+=2) axis.push(...cut(a.pts.subarray(i,i+4),dir));
+        assert.equal(axis.length,1);
+        assert.ok(Math.min(...ds)<axis[0] && axis[0]<Math.max(...ds));
+        assert.ok(Math.abs(axis[0]-dir*a.sep/2-mid)<.4,'Misplaced median at '+[s,a.ri]);
+      }
+    }
   } finally {
     globalThis.fetch = original;
     hd.dispose();
