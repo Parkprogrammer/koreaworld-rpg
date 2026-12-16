@@ -435,3 +435,21 @@ On both GLB imports, 42 center rays and 40 intervening rays reached the expected
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare column centers and the 15 pond rail intervals beneath the wing roof step in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Keep within 879,704 bytes, 25,454 triangles and one draw.
 
 다음은 남원 광한루다. 2015년 연못 사진과 2020년 11월 정면도 A-06에서 익랑 지붕 단차 아래 기둥 중심과 난간 15칸을 대조한다. 방위는 별도로 확인한다. 879,704바이트, 삼각형 25,454개와 그리기 한 번 이내로 유지한다.
+
+## Stair wing bay spacing / 익랑 기둥 간격
+
+The [KHS plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=A&locationNo=1&atype=%EB%B0%B0%EC%B9%98%EB%8F%84) shows approximate intervals of 53, 60 and 53 image pixels between the wing columns. The [24 April 2024 inspection, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) locates the pavilion in the relocated complex and shows the same wider middle interval on rows 1 to 4 and 25 to 22. [Commons 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows the rail stepping up near the second post. Its perspective precludes measuring the spacing. [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows the higher main floor and projecting brackets below the swept roof. Both views date to 18 October 2007.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-bays-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-bays-after.jpg) use a 50 mm camera at Blender (-9.26, -11, 1.65) facing the wing. Three equal 1.80 m intervals became an estimated 1.73, 1.94 and 1.73 m within the same 5.40 m run. Each inner pair moved 70 mm outward with its piers, brackets and ties. The landing break moved to X -10.23 m. These are proportional estimates. Exact centers and concealed joints need a dimensioned section.
+
+Opposing rays on both imports checked 24 centers within 1 mm of the modeled axes. Another 36 samples checked the flights and landings. The [front](jecheon-cheongpung-hanbyeongnu-wing-bays-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-bays-oblique.jpg) retain the raised four by three bay hall, projecting brackets and lower three by one bay gabled wing. The file remains 1,214,380 bytes, 23,265 triangles and one draw. Placement awaits plinth, grade and bearing checks.
+
+국가유산청 배치도와 2024년 4월 24일 이전지 조사 보고서 228쪽에서 익랑 양쪽 모두 가운데 칸이 더 넓다. 2007년 10월 18일 사진 3311에서 두 번째 기둥 부근의 난간 단차를, 3309에서 높은 마루와 공포, 팔작지붕을 확인했다. 기존 5.40 m를 유지하고 세 칸을 1.80 m 등간격에서 1.73, 1.94, 1.73 m로 바꿨다. 안쪽 두 열과 받침, 보를 각각 바깥으로 70 mm 옮겼다. 간격과 계단 단차 위치는 추정이며 숨은 결구는 미확인이다.
+
+같은 시점의 전후 화면과 두 GLB에서 중심 24곳, 계단과 마루 36곳을 검사했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 낮은 익랑 세 칸을 확인했다. 기단 중심, 지면 높이와 방위 확인 전까지 배치를 보류한다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the width of the passage beside the last wing column at stone and rail height in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check the estimated 1.29 m center spacing before adjusting the opening. Preserve the 15 rail openings and current asset budget.
+
+다음은 남원 광한루다. 2016년 4월 사진과 2020년 11월 정면도 A-06에서 익랑 끝 통로 폭을 돌기둥 높이와 난간 높이에서 대조한다. 기둥 중심 간격 추정치 1.29 m를 검증한 뒤 수정 여부를 정한다. 난간 15칸과 기존 파일 및 렌더링 예산을 유지한다.

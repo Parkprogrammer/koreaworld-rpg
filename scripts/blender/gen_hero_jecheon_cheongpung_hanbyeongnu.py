@@ -686,7 +686,9 @@ def stair_verge(slope):
 
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
-    xs = [-11.96, -10.16, -8.36, -6.56]
+    # KHS plan and inspection p. 228 agree on a wider middle bay.
+    # Fit the approximate 53:60:53 proportions to the existing 5.40 m run.
+    xs = [-11.96, -10.23, -8.29, -6.56]
     lower, upper, main = 1.28, 1.64, 2.42
     platform(-13.39, -6.21, -1.73, 1.73, 0.19)
     for i, (x, level) in enumerate(zip(xs, (lower, upper, upper, upper))):
@@ -873,8 +875,9 @@ def review(before=False):
     print("9 ridge end probes passed", flush=True)
     # Probe each shoe close to the fascia bottom, plus the clear timber
     # between shoes. Blender Y is the negative of glTF Z.
-    for start, end, level, count, posts in ((-11.78, -10.16, 1.28, 3, 3),
-                                            (-10.16, -6.01, 1.64, 6, 7)):
+    transition = -10.16 if before else -10.23
+    for start, end, level, count, posts in ((-11.78, transition, 1.28, 3, 3),
+                                            (transition, -6.01, 1.64, 6, 7)):
         for side in (-1, 1):
             for i in range(posts):
                 x = start+(end-start)*i/count
@@ -1000,7 +1003,7 @@ def review(before=False):
     print("30 front stone probes passed", flush=True)
     # Transverse sections through both flights. Test the walk and the
     # narrow strip between the tread and the inner face of each post.
-    for end, count, base, rise in ((-10.16, 2, 1.28, .18), (-6.01, 4, 1.64, .195)):
+    for end, count, base, rise in ((transition, 2, 1.28, .18), (-6.01, 4, 1.64, .195)):
         for i in range(count):
             x = end - .26*(count-i-.5)
             top = base + (i+1)*rise
@@ -1047,9 +1050,22 @@ def review(before=False):
             x = -9.05+3.72*u
             z = 4.03+.21*u**8-.029
             hit, pt, *_ = scene.ray_cast(graph, (x, side*2.1, z), (0, -side, 0), distance=.19)
-            reach = 1.94 if before or i % 2 else 1.974
+            reach = 1.94 if i % 2 else 1.974
             assert hit and abs(side*pt.y-reach) < .001, (side, i, pt)
     print("42 wing tile centers and 40 gaps passed", flush=True)
+    # Bound the posts, piers and ties independently on the imported GLB.
+    axes = (-11.96, transition, -8.36 if before else -8.29, -6.56)
+    for y, z in ((-1.08, .60), (1.08, .60), (-1.08, 2.75), (1.08, 2.75),
+                 (0, 3.815), (0, 4.42)):
+        for x in axes:
+            limits = []
+            for sign in (-1, 1):
+                hit, pt, *_ = scene.ray_cast(graph, (x+sign*.35, y, z),
+                                             (-sign, 0, 0), distance=.34)
+                assert hit, (x, y, z)
+                limits.append(pt.x)
+            assert abs(sum(limits)/2-x) < .001, (x, y, z, limits)
+    print("24 wing centers checked at", axes, flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1077,14 +1093,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-14.8, -6.2, 3.15), (-9.7, -1.85, 3.97), 46),
+        ("before" if before else "after", (-9.26, -11, 1.65), (-9.26, -1, 2.24), 50),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-eave-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-bays-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
