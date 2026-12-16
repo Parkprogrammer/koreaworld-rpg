@@ -3,14 +3,54 @@
 // The finer interior points and widths come from the rendered road tiles.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { decodeChunk } from '../src/chunk-decode.js';
+import { decodeChunk, encodeChunk, RFLAG_ONEWAY } from '../src/chunk-format.js';
+import { hdNear } from '../public/traffic-ext/hd-roads.js';
+import { prepareRoadData } from './lib/map-road-data.mjs';
 
 const root = new URL('../public/chunks/',import.meta.url);
 const file = new URL('manifest.json',root);
 const source = fs.readFileSync(file,'utf8');
 const map = JSON.parse(source);
-const roads = [18,19].flatMap(z => decodeChunk(fs.readFileSync(new URL('c_6_'+z+'.bin',root))).roads)
-  .filter(r=>r.c===1 && (r.flags&2));
+// The two sides of the crossing were split between tiles. Fit the road
+// through the HD stop line from (3085.8,9494.8) to (3072.2,9501.2) and the measured
+// lane fan. The transition points are interpolated, not surveyed elevations.
+// Keep the surface graph's directed endpoints and the original lane widths.
+const ribbons = [
+  [18, 1, [3061.1,9470.2,3074.5,9507.1], [3061.1,9470.2,3069.9,9478.2,3073.7,9485,3079,9498,3080.6,9501.9]],
+  [19, 1, [3074.5,9507.1,3081.1,9524.9], [3080.6,9501.9,3084,9509.8,3084.4,9514.2,3083.4,9519.2,3081.1,9524.9]],
+  [18, 1, [3098.5,9495.9,3088,9468.8], [3095.3,9495,3091.8,9484.7,3088,9468.8]],
+  [19, 1, [3105.7,9514.5,3098.5,9495.9], [3105.7,9514.5,3098.7,9503.2,3095.3,9495]],
+  // The unconnected motorway stub belongs at the start of the two bores.
+  // Start at the mean of four HD links. Allow the last metre to overlap
+  // the mouth so openUmyeon can trim it exactly at both retaining walls.
+  [18, 0, [3059.1,9436.2,3072.1,9468.6,3074.9,9474.1], [3007.8,9288.1,3015.5,9308.2]],
+];
+const pending = [];
+let bytesChanged = false;
+const roads = [18,19].flatMap(z => {
+  const path = new URL('c_6_'+z+'.bin',root), bytes = fs.readFileSync(path);
+  const {tx,tz,buildings,roads} = decodeChunk(bytes);
+  assert.equal(tx,6);assert.equal(tz,z);
+  const encode = () => Buffer.from(encodeChunk(tx,tz,buildings,roads));
+  assert.ok(encode().equals(bytes), 'Unexpected tile encoding for '+z);
+  for(const [tile,c,before,after] of ribbons) if(tile===z) {
+    const match = (r,pts) => r.pts.length===pts.length && r.pts.every((x,i)=>Math.abs(x-pts[i])<.01);
+    const found = roads.filter(r=>r.c===c && (match(r,before)||match(r,after)));
+    assert.equal(found.length,1,'Check the SAC ribbon at '+before);
+    const expectedFlags=c===0 && match(found[0],after) ? 0 : RFLAG_ONEWAY;
+    assert.equal(found[0].flags,expectedFlags,'Check the SAC direction at '+before);
+    found[0].pts=after;
+    if(c===0) found[0].flags&=~RFLAG_ONEWAY;
+  }
+  const next=encode();
+  if(!next.equals(bytes)) pending.push({path,bytes,next});
+  const record=map.chunks['6,'+z];
+  assert.ok(record.bytes===bytes.length || record.bytes===next.length);
+  if(record.bytes!==next.length) bytesChanged=true;
+  record.bytes=next.length;
+  return roads;
+})
+  .filter(r=>r.c===1 && (r.flags&RFLAG_ONEWAY));
 const link = (a,b) => Math.hypot(a.at(-2)-b[0],a.at(-1)-b[1]) < .8;
 const junctions = new Map();
 const changed = [];
@@ -52,9 +92,59 @@ map.mapRoads.forEach((road,id)=>{
     assert.ok(other==null || other===id,'New branch on '+other+' near road '+id);
   }
 });
-if (process.argv.includes('--check')) assert.deepEqual(changed,[]);
-else if (changed.length) {
+// The ground ribbons also cover a cut-and-cover ramp in plan view. Their
+// nominal width lets traffic choose lanes *under* the side walls. Fit signed
+// kerb distances to the two measured through lanes along each side instead.
+const originalFetch = globalThis.fetch;
+globalThis.fetch = async url => new Response(fs.readFileSync(url));
+const {links} = await hdNear(3044,9382,150).finally(()=>{globalThis.fetch=originalFetch;});
+const length = Math.hypot(57,149.3), dx=57/length, dz=149.3/length;
+const frame = (x,z) => [(x-3015.2)*dx+(z-9307.4)*dz, (x-3015.2)*dz-(z-9307.4)*dx];
+const lines = links.map(([x,z,a,b,k])=>[...frame(x,z),...frame(a,b),k]);
+const median = a => a.sort((x,y)=>x-y)[a.length>>1];
+const decimetre = x => Math.round(x*10)/10;
+const bounds = map.laneBounds ??= {};
+let boundsChanged = false;
+for (const [id,x,z] of [[12021,3086,9464],[12022,3033,9394],[12023,3006,9319],
+                        [12024,2996,9279],[12025,3058,9392]]) {
+  const [, ,...P]=map.mapRoads[id], side=P[1]>P.at(-1) ? 1 : -1;
+  assert.deepEqual(P.slice(0,2),[x,z],'Check Umyeon surface link '+id);
+  assert.equal(map.mapOW[id],'1');
+  const inner=[], widths=[], axes=[];
+  for(let j=0;j+3<P.length;j+=2){
+    const [a,u]=frame(P[j],P[j+1]), [b,v]=frame(P[j+2],P[j+3]);
+    for(let t=Math.ceil(Math.max(0,Math.min(a,b)));t<=Math.min(length,Math.max(a,b));t++){
+      const axis=side*(u+(v-u)*(t-a)/(b-a)), lanes=[];
+      for(const [p,h,q,w,k] of lines) {
+        if((k!==1 && k!==2) || (p-q)*side<=0 || t<Math.min(p,q) || t>Math.max(p,q)) continue;
+        const d=side*(h+(w-h)*(t-p)/(q-p));
+        if(d>=10 && d<=16) lanes[k]=d;
+      }
+      if(!lanes[1] || !lanes[2]) continue;
+      axes.push(axis);
+      inner.push(lanes[1]-axis);
+      widths.push(lanes[2]-lanes[1]);
+    }
+  }
+  assert.ok(widths.length>=7 && widths.every(w=>w>=2.8 && w<=3.6),'Check HD lanes at '+id);
+  // Estimate the kerbs at half a lane beyond each centre. Allow 2.4 m from
+  // the ramp edge to the nearest lane centre, even where the graph bends.
+  const w=Math.max(3,median(widths)), offset=Math.max(median(inner),11-Math.min(...axes));
+  const sides=[decimetre(w/2-offset), decimetre(1.5*w+offset)];
+  if (String(bounds[id])!==String(sides)) { bounds[id]=sides; boundsChanged=true; }
+}
+if (process.argv.includes('--check')) {
+  assert.deepEqual(changed,[]);
+  assert.equal(pending.length,0);
+  assert.ok(!bytesChanged);
+  assert.ok(!boundsChanged,'Rebuild Umyeon surface lane bounds');
+  assert.deepEqual(prepareRoadData(map,map).stale, [], 'Rebuild road tables after moving the portals');
+} else if (changed.length || pending.length || bytesChanged || boundsChanged) {
+  const data = prepareRoadData(JSON.parse(source),map);
   assert.equal(fs.readFileSync(file,'utf8'),source);
+  for(const {path,bytes} of pending) assert.ok(fs.readFileSync(path).equals(bytes));
+  data.write();
+  for(const {path,next} of pending) fs.writeFileSync(path,next);
   fs.writeFileSync(file,JSON.stringify(map));
 }
-console.log('Seoul Arts Center, updated',changed.length,'roads');
+console.log('Seoul Arts Center, updated',changed.length,'roads and',pending.length,'tiles, lane bounds changed:',boundsChanged);

@@ -64,7 +64,7 @@ export function mk(I, b, h) {
       };
     }
     build(items,ch,[B,ways]);
-    umyeonNorth=ways && ch.tx===6 && (ch.tz===18 || ch.tz===19);
+    umyeonNorth=ways && ch.tx===6 && ch.tz===18;
   };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
@@ -497,14 +497,14 @@ function trimJamsu(p,rows) {
   }
 }
 
-// 우면산터널. RSTR의 양쪽 중심선은 북쪽에서 6.3 m까지 붙는다.
+// 우면산터널. 새 북쪽 램프의 두 축은 약 8.5 m 떨어져 있다.
 // 일괄 부여된 11 m 폭을 그대로 그리면 이웃 굴의 벽이 차로까지 들어온다.
 // https://ko.wikipedia.org/wiki/우면산터널 의 왕복 4차로와 유효폭을 참고해
 // 각 굴에 두 차로를 그린다. 도색 폭 6.7 m는 추정치다.
 function umyeon(P) {
   const p=P.at(-1);
-  if (near(p,3077.8,9466.6) || near(p,3562.3,11328.9)) return 1;
-  return near(P[0],3071.9,9468.8) || near(p,3071.9,9468.8) ? -1 : 0;
+  if (near(p,3019.2,9305.9) || near(p,3562.3,11328.9)) return 1;
+  return near(P[0],3011.2,9308.9) || near(p,3011.2,9308.9) ? -1 : 0;
 }
 
 // 지상의 바깥 옹벽과 굴 중심선은 그대로 두고, 이웃 차로로 나온 안쪽 벽만
@@ -513,25 +513,23 @@ function pairBores(B, start, side, half) {
   for (let j=start; j<B.p.length; j+=3) {
     const x=B.p[j], z=B.p[j+2];
     if (z>9552) continue;
-    const L=3083.2+min((z-9514.4)*11.3/45.6,-(z-9514.4)*.8/33.9);
-    const R=3095.8+min((z-9523.2)*18/56.6,(z-9523.2)*.9/27);
+    const L=3070.1+min((z-9463.2)*57/149.3,(z-9463.2)*13.1/51.2,13.1-(z-9514.4)*.8/33.9);
+    const R=3078.1+min((z-9460.2)*57/149.3,(z-9460.2)*17.7/63,17.7+(z-9523.2)*.9/27);
     const mid=(L+R)*.5, axis=side>0 ? R : L;
-    const slope=side>0 ? (z<9523.2 ? 18/56.6 : .9/27) : (z<9514.4 ? 11.3/45.6 : -.8/33.9);
+    const slope=side>0 ? (z<9460.2 ? 57/149.3 : z<9523.2 ? 17.7/63 : .9/27) : (z<9463.2 ? 57/149.3 : z<9514.4 ? 13.1/51.2 : -.8/33.9);
     const scale=hypot(1,slope), reach=half*scale;
     const span=side*(axis-mid)+.09, cut=max(0,reach-span);
-    // 진입옹벽과 갱문 바깥폭이 달라도 포털을 지나는 흰 선과 차로 중심은 같다.
-    const shift=.5*max(0,6.15*scale-span);
     const t=side*(x-axis), w=3.5*scale;
     const k=min(1,max(0,(abs(t)-w)/(reach-w)));
-    B.p[j]+=side*(shift*(1-k)+(t<0 ? cut*k : 0));
+    if(t<0) B.p[j]+=side*cut*k;
   }
 }
 
 // 우면산터널 북쪽. 지상 도로 중심선은 바깥이지만 차도 가장자리가 진입로를
-// 덮어 차가 4 m 위로 올라간다. 11 m 램프 양쪽 옹벽 가운데(축에서 5.95 m)를
+// 덮어 차가 4 m 위로 올라간다. 7.8 m 램프 양쪽 옹벽 가운데(축에서 4.35 m)를
 // 이은 영역만 뺀다. 횡단보도 대체 판정이 바뀌지 않도록 HD 도색 후에 자른다.
 function openUmyeon(road, deckStart) {
-  const P=[[3066.13,9470.24],[3083.47,9464.80],[3096.67,9506.30],[3076.53,9512.04]];
+  const P=[[3007.14,9310.45],[3023.26,9304.35],[3080.26,9453.65],[3064.14,9459.75]];
   const edges=P.map(([x,z],i)=>{
     const [u,w]=P[(i+1)%4];
     return p=>(u-x)*(p[1]-z)-(w-z)*(p[0]-x);
@@ -541,8 +539,11 @@ function openUmyeon(road, deckStart) {
   let n=0;
   for(let i=0;i<idx.length;i+=3){
     const u=idx[i],v=idx[i+1],w=idx[i+2],d=detail[u],x=pos[3*u],z=pos[3*u+2];
+    // 북쪽 유턴 합류는 교차로가 아니다. 갱문에서 끊기는 자동 횡단보도만 제외한다.
+    // 정밀지도와 OSM 보행선의 pad는 두 번째 색 성분이 0이다.
+    if(d===2 && road.col[3*u+1] && hypot(x-3083,z-9449)<10) continue;
     // 지상 차도와 그 노면표시만. 구조물·고가·인도는 제외한다.
-    const test=d>=2 && (d<10 || u<deckStart) && x>3040 && x<3123 && z>9440 && z<9537;
+    const test=d>=2 && (d<10 || u<deckStart) && x>2985 && x<3105 && z>9278 && z<9482;
     let face=test && [point(u),point(v),point(w)];
     if(!face || edges.some(side=>face.every(p=>side(p)<=0))){
       idx[n++]=u;idx[n++]=v;idx[n++]=w;continue;
@@ -682,6 +683,8 @@ function build(items, ch, [B, ways]) {
     const inRamp = (x, z) => ramps.some(({ P, w }) => polyD(x, z, P) < w * .5 + .2 && onPart(x, z, P));
     if (ramps.length) for (const r of ways.slice()) {
       if (r.c > 7 || r.b || r.t || r.pts.length < 2) continue;
+      // The final cross-section at the fork is clipped by openUmyeon.
+      if (r.c===0 && hypot(r.pts[0][0]-3007.8,r.pts[0][1]-9288.1)<.1) continue;
       const D = [r.pts[0]];
       for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], n = ceil(dir(a, b)[2] / 4); for (let k = 1; k <= n; k++) D.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
       // The old Jamsu approach starts under the road. Keep only its open end.
@@ -769,7 +772,8 @@ function build(items, ch, [B, ways]) {
         const um=umyeon(P), from=B.p.length;
         // 지하차도 진입로: 판 노면(아스팔트, 차선), 양쪽 옹벽과 땅 위 1 m 방호벽
         if (!inCh(P[0])) continue;
-        const [Q, H] = dense(P, Y, 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
+        // 우면산 북단은 일직선의 일정 경사 160 m. 옹벽 윗면만 10 m 지형 격자에 맞춘다.
+        const [Q, H] = dense(P, Y, um && P[0][1]<9460 ? 10 : 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
         const ichon=ichonPortal(P[0]);
         if (ichon && P[0][0]<-1000) {
           // 서쪽은 지상 차도 마스크의 여백까지 진입로 포장을 잇는다.
@@ -821,7 +825,7 @@ function build(items, ch, [B, ways]) {
         const [ux, uz] = dir(p, q), nx = -uz, nz = ux, W = w + 1.2, H = 6.4, at = (s, o) => [p[0] + ux * s + nx * o, p[1] + uz * s + nz * o];
         const hb = (s, o, y0, a, h, d, c) => { const [x, z] = at(s, o); box(B, x, y0, z, a, h, d, c, ux, uz, -1); };
         // 열린 진입로 끝: 산 입구벽 대신 상자형 입구(지하차도처럼 덮개 앞면만, 땅 위 1 m까지)
-        if (it.op?.[e]) { const g = ht(...p), hc = tH(g - y); hb(-.4, 0, y + hc, .8, max(.6, g + 1 - y - hc), W + .6, conc); continue; }
+        if (it.op?.[e]) { const g = ht(...p), hc = tH(g - y); hb(-.4, 0, y + hc, .8, max(.6, g + 1 - y - hc), um && p[1]<9460 ? 8.9 : W + .6, conc); continue; }
         hb(-.3, 0, y + H, 1.4, 3.6, W + 9, conc);                  // 상부 면벽
         for (const s of [1, -1]) hb(-.3, s * (W / 2 + 2.25), y - 1.5, 1.4, H + 1.5, 4.5, conc); // 좌우 면벽
         hb(7, 0, y + H - .2, 13, 1.4, W + 2, TB[8]);               // 갱문 후드 지붕
@@ -830,7 +834,7 @@ function build(items, ch, [B, ways]) {
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
       if (near) tube(P, Y, w + 1.2, 6.1, um);
-      if (um && ch.tz===19) pairBores(B,from,um,hw+1.1);
+      if (um && (ch.tz===19 || ch.tz===18)) pairBores(B,from,um,hw+1.1);
       continue;
     }
     if (!near || !inCh(P[0])) continue;

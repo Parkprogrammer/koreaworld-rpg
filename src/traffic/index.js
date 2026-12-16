@@ -396,6 +396,10 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
           P[0] === -3228 && P[1] === 5616 && P[n-2] === -2943 && P[n-1] === 5455)) {
         e.cr = e.cl = w * .5;
       }
+      // Where viaducts or ramps overlap ground roads, a top-down collider
+      // cannot identify which lane is usable. Prefer a surveyed side fit.
+      const sides = opt?.laneBounds?.[ri];
+      if (ow && sides) [e.cl,e.cr] = sides;
       e.bridge = h === 1; e.ri = ri; if (ow) ow[1] ? e.sep = ow[1] : e.ow = 1;
       edges.push(e); nodes[e.u][3].push(e.id);
     }
@@ -501,7 +505,7 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   const candNodes = [], candGrid = new Map();
   // [BLDG-B] opt.arms (regional graphs only): count a junction's arms over incoming edges too. OSM dual carriageways come one way
   // (Tangjeong by Cheonan-Asan station, 2026-12-13), so their junction nodes have 2 outgoing edges and never took a light.
-  // An incoming edge is an arm pointing back along it; arms within 25 degrees are one arm. Seoul's graph does not pass opt.
+  // An incoming edge is an arm pointing back along it; arms within 25 degrees are one arm. Seoul does not set opt.arms.
   // Only nodes with a one-way arm in (no edge back to where it came from) and a two-way side road use this; the others keep the
   // out-edge rule, so junctions of one-way carriageways only (Busan New Port's container roads, tests/regional-port-freight.mjs)
   // get the lights they had before.
@@ -690,7 +694,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
   if (onToast) wanted.setToast(onToast);
   const breakables = createBreakables({ scene, st, onHit: spd => st?.car?.onHit?.(Math.min(6, spd * 0.3)) });
   const lowSpec = !!isLowSpec?.();
-  const TM = getTrafficMeta(), graph = buildRoadGraph(manifest?.mapRoads, manifest?.places, manifest?.zones, manifest?.mapOW, manifest?.mapW);
+  const TM = getTrafficMeta(), graph = buildRoadGraph(manifest?.mapRoads, manifest?.places, manifest?.zones, manifest?.mapOW, manifest?.mapW, manifest);
   if (TM.help) globalThis.__game?.ui?.addHelp?.(...TM.help);
   const { nodes, edges, lights, busStops, edgeBuckets } = graph, ROAD_SURF_Y = TM.roadY || [];
   const motionFields = Object.fromEntries((TM.motion || []).map((name, i) => [name, { enumerable: true, get() { return this.motion[i]; }, set(v) { this.motion[i] = v; } }]));

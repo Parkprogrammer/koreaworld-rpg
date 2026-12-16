@@ -146,10 +146,12 @@ function restore({before,after,tiles,edits,add,snap}) {
 // bus-lane kind, in that order. Never copy these over a new OSM match.
 const pending=initial===14557;
 if (initial<=14568) {
+  // The Umyeon surface fit runs after both append-only restorations.
+  const fit = initial === 14568 && oldSig !== '18m9uz9:14568';
   for (const [i,key,values] of [
     [11794,1248931976,'406o0'], [11795,71148470,'406o0'], [11815,1609013779,'404e0'],
     [12011,3974194973,'005e0'], [12012,486945452,'006o0'], [12013,2541596343,'005e0'],
-    [12015,473435039,'006o0'], [12017,1136700090,'006o0'], [12019,4131921848,'005e0'],
+    [12015,fit ? 2761271901 : 473435039,'006o0'], [12017,fit ? 381110690 : 1136700090,'006o0'], [12019,4131921848,'005e0'],
     [10585,initial<14568 ? 3871615385 : 3703839195,'105e0'],
     [10587,initial<14568 ? 1678807865 : 3405593867,'005e0'],
     [10588,initial<14568 ? 2518204382 : 2750257008,'005e1'],

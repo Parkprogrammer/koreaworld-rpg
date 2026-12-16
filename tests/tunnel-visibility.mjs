@@ -42,10 +42,11 @@ const api=createTunnels({assetUrl:p=>p,st,streamer});
   // Seoul Arts Center plaza must cover both buried tubes, not their open approaches.
   st.tpFrom=[0,0,3];
   api.update(1/60,p.set(3103,58.3,9574));
-  for (const [px,pz] of [[3102.98,9573.77],[3097.5,9577.1],[3080.35,9577.25]]) {
+  for (const [px,pz] of [[3102.98,9573.77],[3097.5,9577.1],[3080.35,9577.25],
+    [3091,9508.1],[3082.3,9510.6],[3096,9530],[3083,9530],[3088.2,9499.3],[3090.2,9503],[3072.8,9473.9]]) {
     assert.ok(!open(px,pz),'buried tunnel visible at '+px+','+pz);
   }
-  for (const [px,pz] of [[3091,9508.1],[3082.3,9510.6],[3096,9530],[3083,9530]]) {
+  for (const [px,pz] of [[3068.2,9458.2],[3076.2,9455.2],[3057.4,9430],[3066.6,9430]]) {
     assert.ok(open(px,pz),'tunnel approach filled at '+px+','+pz);
   }
   st.mode='drive';
@@ -122,31 +123,29 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
   geo.setAttribute('position',new BufferAttribute(res.road.pos,3));
   geo.setIndex(new BufferAttribute(res.road.idx,1));
   const mesh=new Mesh(geo,new MeshBasicMaterial({side:DoubleSide}));
-  // Chase view captured on the western bend, 1 m right of the axis at 30 km/h.
-  eye.set(3082.6923,53.3355,9500.8055);
-  target.set(3084.1542,51.7918,9516.3513);
+  // Replay the recorded bus sightline on the western bend (1 m offset,
+  // 30 km/h). Refit the chase camera now that the floor runs deeper.
+  const west=api.portals.find(p=>p.x===3068.2 && p.z===9458.2);
+  assert.ok(west,'missing western Umyeon portal');
+  const Q=st.car.pos;
+  st.mode='fly';api.update(.02,Q);st.mode='drive';
+  for(let s=-2;s<=2;s++) {
+    Q.set(west.x+s*west.ux,west.y+.09,west.z+s*west.uz);
+    api.update(1/30,Q);
+  }
+  assert.equal(api.inside,west.tu);
+  Q.set(3084.1542,api.hook(3084.1542,9516.3513,Infinity)+.09,9516.3513);
+  api.update(1/30,Q);
+  target.copy(Q);target.y+=1.8;
+  eye.set(3082.6923,target.y+16*Math.sin(.22),9500.8055);
+  api.fitCamera(eye,target,sample);
+  assert.ok(eye.y>=target.y && Number.isFinite(eye.y));
   ray.set(eye,dir.subVectors(target,eye).normalize());
   ray.far=target.distanceTo(eye);
   assert.equal(ray.intersectObject(mesh,false).length,0,'Umyeon western bus camera blocked');
   geo.dispose();mesh.material.dispose();
-  const coll=new ChunkCollider(), Q=st.car.pos;
+  const coll=new ChunkCollider();
   coll.setRoad('6,19',res.road,res.roadSegs);
-  for (const [x,z] of [[3091,9508.1],[3082.3,9510.6]]) {
-    const a=api.portals.find(p=>p.x===x && p.z===z);
-    for (const offset of [-1,0,1]) {
-      st.mode='fly';api.update(.02,Q);st.mode='drive';
-      for(let s=-39;s<=3;s+=.5) {
-        Q.set(x+s*a.ux+offset*a.uz,a.y,z+s*a.uz-offset*a.ux);
-        const h=heightAt(Q.x,Q.z);
-        Q.y=api.hook(Q.x,Q.z,h)+.09;
-        api.update(1/30,Q);
-        Q.y=api.hook(Q.x,Q.z,h)+.09;
-        assert.ok(!coll.push({x:Q.x,z:Q.z},1.65,Q.y+.5),'Umyeon road blocked at '+Q.x+','+Q.z);
-      }
-    }
-  }
-  // Lane centres sampled from the two painted edges on each approach.
-  // The source axes are too close together to offset them by a lane.
   const specs=JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs;
   const r=specs.find(([id])=>id==='shuttle')[3]*.88; // fleet.js, 2.50 m bus
   // A centre-line ray on the ramp misses a wider street ribbon above it.
@@ -170,37 +169,42 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
   };
   const keys=new Set(), vel=new Vector3();
 
-  for (const [x,z,x1,z1] of [
-    [3077.77,9467.11,3090.24,9508.61], [3080.98,9466.09,3093.45,9507.59],
-    [3068.81,9469.20,3079.94,9511.00], [3072.05,9468.40,3083.18,9510.20],
-  ]) {
-    st.mode='fly';api.update(.02,Q);st.mode='drive';
-    // 43 m approach, then 3 m past the portal in half-metre steps.
-    for (let j=0;j<=92;j++) {
-      Q.set(x+(x1-x)*j/86,53,z+(z1-z)*j/86);
-      const h=heightAt(Q.x,Q.z);
-      Q.y=api.hook(Q.x,Q.z,h)+.09;
-      api.update(1/30,Q);
-      Q.y=api.hook(Q.x,Q.z,h)+.09;
-      assert.ok(!coll.push(Q.clone(),r,Q.y+.6),'Umyeon shuttle blocked at '+Q.x+','+Q.z);
-      assert.ok(coll.roadCeilAt(Q.x,Q.z,Q.y,Q.y+1.45)>=Q.y+1.45,'Umyeon road ceiling at '+Q.x+','+Q.z);
-    }
-    for(const id of ['sedan_l','shuttle']) {
+  // Follow the two HD approaches into the covered section. Test the
+  // original ±1 m offsets and the centres of all four painted lanes.
+  for(const [sx,sz,px,pz] of [[3011.2,9308.9,3068.2,9458.2],[3019.2,9305.9,3076.2,9455.2]]) {
+    const a=api.portals.find(p=>p.x===px && p.z===pz);
+    assert.ok(a,'missing portal at '+px+','+pz);
+    const L=Math.hypot(px-sx,pz-sz);
+    for(const offset of [-1,0,1,-1.675,1.675]) {
+      const lane=Math.abs(offset)>1;
+      const x=sx+a.uz*offset,z=sz-a.ux*offset;
       st.mode='fly';api.update(.02,Q);st.mode='drive';
-      const fleet=createFleetManager({scene:new Scene(),st,coll,heightAt:ground,surfaceAt,clampWorld(){}});
-      fleet.selectVehicle(id,true);
-      const dx=x1-x,dz=z1-z,L=Math.hypot(dx,dz);
-      Q.set(x,ground(x,z)+.09,z);
-      Object.assign(st.car,{yaw:Math.atan2(-dx,-dz),speed:30/3.6,steer:0,drift:0,vy:0});
-      st.touchDrive={gas:true,throttle:.23};
-      api.update(1/30,Q);
-      for(let f=0;f<180 && Math.hypot(Q.x-x,Q.z-z)<L+2;f++){
-        fleet.update(1/30,keys,vel);
+      for(let d=0;d<=L+3;d+=.5) {
+        Q.set(x+d*a.ux,a.y,z+d*a.uz);
+        Q.y=ground(Q.x,Q.z)+.09;
         api.update(1/30,Q);
-        assert.ok(st.car.speed>0 && Q.y<ground(Q.x,Q.z)+.4,id+' left ramp at '+Q.x+','+Q.z);
+        Q.y=ground(Q.x,Q.z)+.09;
+        assert.ok(!coll.push(Q.clone(),lane?r:1.65,Q.y+.6),'Umyeon blocked at '+Q.x+','+Q.z);
+        assert.ok(coll.roadCeilAt(Q.x,Q.z,Q.y,Q.y+3.2)>=Q.y+3.2,'Umyeon ceiling at '+Q.x+','+Q.z);
       }
-      assert.ok(Math.hypot(Q.x-x,Q.z-z)>=L+2,id+' stalled at '+x+','+z);
-      fleet.dispose();
+      assert.equal(api.inside,a.tu,'wrong Umyeon bore');
+      if(!lane) continue;
+      for(const id of ['sedan_l','shuttle']) {
+        st.mode='fly';api.update(.02,Q);st.mode='drive';
+        const fleet=createFleetManager({scene:new Scene(),st,coll,heightAt:ground,surfaceAt,clampWorld(){}});
+        fleet.selectVehicle(id,true);
+        Q.set(x,ground(x,z)+.09,z);
+        Object.assign(st.car,{yaw:Math.atan2(-a.ux,-a.uz),speed:30/3.6,steer:0,drift:0,vy:0});
+        st.touchDrive={gas:true,throttle:.23};
+        api.update(1/30,Q);
+        for(let f=0;f<720 && Math.hypot(Q.x-x,Q.z-z)<L+2;f++){
+          fleet.update(1/30,keys,vel);
+          api.update(1/30,Q);
+          assert.ok(st.car.speed>0 && Q.y<ground(Q.x,Q.z)+.4,id+' left ramp at '+Q.x+','+Q.z);
+        }
+        assert.ok(Math.hypot(Q.x-x,Q.z-z)>=L+2,id+' stalled at '+x+','+z);
+        fleet.dispose();
+      }
     }
   }
 }
@@ -208,17 +212,52 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
 // Two measured crosswalks on the street east of the ramp. Cutting the
 // asphalt before HD replacement removes the first of the two.
 {
-  const {hdChunk}=await import('../public/traffic-ext/hd-roads.js');
-  for (const [tz,x,z] of [[18,3099,9494],[19,3100,9498]]) {
+  const {hdChunk,hdNear}=await import('../public/traffic-ext/hd-roads.js');
+  const surfaces=[],crossings=[],coll=new ChunkCollider();
+  for (const [tz,other] of [[18,19],[19,18]]) {
     const hd=await hdChunk({tx:6,tz});
     self.onmessage({data:{type:'build',key:'6,'+tz,id:4,lod:'near',hd,
-      buffer:read('chunks/c_6_'+tz+'.bin'),demBuf:read('chunks/height_3_9.bin')}});
+      buffer:read('chunks/c_6_'+tz+'.bin'),nbBufs:[read('chunks/c_6_'+other+'.bin')],demBuf:read('chunks/height_3_9.bin')}});
     assert.equal(res.type,'built');
     const {pos,detail,idx}=res.road;
     const geo=new BufferGeometry().setAttribute('position',new BufferAttribute(pos,3)).setIndex(new BufferAttribute(idx,1));
     const mesh=new Mesh(geo,new MeshBasicMaterial({side:DoubleSide}));
-    ray.set(eye.set(x,57,z),dir.set(0,-1,0));ray.far=4;
-    assert.ok(ray.intersectObject(mesh,false).some(hit=>detail[hit.face.a]===2),'missing east crosswalk at '+x+','+z);
-    geo.dispose();mesh.material.dispose();
+    coll.setRoad('6,'+tz,res.road,res.roadSegs);
+    mesh.userData.detail=detail;
+    surfaces.push(mesh);
+    if(tz===18)crossings.push(...hd.crossings.filter(([u,v])=>Math.hypot(u-3089,v-9501)<4));
   }
+  // Re-aligned surface edges move ownership across the 500 m tile seam.
+  // Check both original points as well as each strip across its full width.
+  const painted=(x,z,d)=>{
+    ray.set(eye.set(x,57,z),dir.set(0,-1,0));ray.far=4;
+    return ray.intersectObjects(surfaces,false).some(hit=>hit.object.userData.detail[hit.face.a]===d);
+  };
+  for (const [x,z] of [[3099,9494],[3100,9498]])
+    assert.ok(painted(x,z,2),'missing east crosswalk at '+x+','+z);
+  assert.equal(crossings.length,2);
+  for(let i=0;i<101;i++) {
+    const s=(2*i+1)/101-1;
+    for(const [x,z,u,v,w] of crossings)
+      assert.ok(painted(x+v*w*s,z-u*w*s,2),'crosswalk broken above Umyeon at '+s);
+    assert.ok(painted(3079+6.8*s,9498-3.2*s,3),'stop line broken above Umyeon at '+s);
+  }
+  // Crossing generated at the U-turn once ended on the portal wall.
+  ray.set(eye.set(3084.5,58,9452.1),dir.set(0,-1,0));ray.far=8;
+  const mouth=ray.intersectObjects(surfaces,false);
+  assert.ok(mouth.some(h=>h.object.userData.detail[h.face.a]>=10));
+  assert.ok(!mouth.some(h=>h.object.userData.detail[h.face.a]===2));
+  const {links}=await hdNear(3074,9472,30);
+  const turn=links.filter(([x,z,,,k])=>k===91 && Math.hypot(x-3074,z-9472)<20);
+  assert.ok(turn.length>=5,'missing U-turn link at Umyeon');
+  st.mode='fly';api.update(.02,st.car.pos);st.mode='drive';
+  for (const [x,z,a,b] of turn) {
+    const n=Math.ceil(Math.hypot(a-x,b-z)*2);
+    for(let i=0;i<=n;i++) {
+      const X=x+(a-x)*i/n,Z=z+(b-z)*i/n,Y=heightAt(X,Z);
+      assert.ok(api.hook(X,Z,Y)>=Y-.25,'U-turn drops into ramp at '+X+','+Z);
+      assert.ok(!coll.push({x:X,z:Z},2.2,Y+.6),'U-turn blocked at '+X+','+Z);
+    }
+  }
+  for(const mesh of surfaces){mesh.geometry.dispose();mesh.material.dispose();}
 }
