@@ -270,8 +270,18 @@ On each GLB import, horizontal rays at 1 mm spacing crossed both piers at six he
 
 수정 전후 파일을 다시 불러와 두 기둥을 여섯 높이에서 1 mm 간격으로 검사했다. 높이 0.23 m에서 받침돌 너비가 약 0.79 m에서 0.99 m로, 높이 0.60 m에서 기둥 너비가 0.56 m에서 0.72 m로 늘었다. 받침돌 모서리 여덟 곳 아래에서 기단을 확인했다. 연못 쪽에서 본루 다섯 칸과 난간, 지붕 연결부와 용마루 높이를 대조했다. 같은 지도 윤곽에서 구한 방위 약 187도와 중심, 지면 높이를 따로 검증할 때까지 배치하지 않는다.
 
+## Yoseongak handrail / 요선각 난간
+
+The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows green flares and dark straps on the red uprights in front of the wing screens, beyond the tall eave prop. In the [southwest view published 24 April 2026](https://dimg.donga.com/wps/NEWS/IMAGE/2026/04/24/133805951.1.jpg) the rail stops short of the outer prop, consistent with November 2020 elevations [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and [A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T). Foliage and foreshortening prevent a reliable count. The 15 intervals and repetition behind the leaves are estimates. The terminal post stays separate and unchanged.
+
+[Detail before](namwon-gwanghallu-wing-rail-before-detail.jpg) and [after](namwon-gwanghallu-wing-rail-after-detail.jpg) show the change from plain tapered posts at the junction and along the wing to the main rail profile. Estimated stem width is 92 mm, shoulder width 156 mm, flare height 115 mm and strap width 26 mm. The attachment is unresolved. Reimporting both GLBs with `scripts/blender/review_hero_namwon_gwanghallu.py` gave 0 then 30 shoulder hits and 0 then 15 strap hits. All 15 opening centers stayed clear. The [pond view before](namwon-gwanghallu-wing-rail-before-pond.jpg) and [after](namwon-gwanghallu-wing-rail-after-pond.jpg) preserve the five open bays, stepped wing connection and ridge heights of 11.996, 11.403 and 11.996 m. Recalculating the two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) gives normals of 186.990 and 186.985 degrees true. These share one source. Keep unplaced until center, bearing and grade are independently verified.
+
+2015년 국가유산청 연못 사진에서 활주 너머 요선각 창호 앞에도 붉은 난간동자 위쪽이 녹색으로 벌어지고 검은 띠가 이어진다. 2026년 4월 24일 공개된 남서쪽 사진과 2020년 11월 도면 A-06, A-09에서 끝 난간동자와 바깥 활주가 떨어져 있다. 나뭇잎과 원근 때문에 정확한 수는 알 수 없다. 난간판 15개와 가려진 구간의 반복은 추정이며 끝 기둥은 그대로 두었다.
+
+본루와 만나는 곳부터 난간동자 15개에 본루와 같은 형태를 적용했다. 몸통 너비 92 mm, 어깨 너비 156 mm, 벌어지는 높이 115 mm, 띠 너비 26 mm는 추정이고 고정 방식은 확인하지 못했다. 전후 파일을 블렌더로 다시 불러와 어깨 검출이 0곳에서 30곳, 띠 검출이 0곳에서 15곳으로 늘고 난간판 구멍 15곳이 그대로 열린 것을 확인했다. 연못 쪽 다섯 칸과 익랑 지붕 단차, 용마루 세 지점의 높이는 유지됐다. 같은 OSM 윤곽의 두 변으로 계산한 방위는 약 187도다. 중심과 방위, 지면 높이를 독립적으로 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-Next, revisit [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). Compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,143,532 bytes, 15,968 triangles and one draw.
+Next, revisit [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). Compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,092,556 bytes, 15,248 triangles and one draw.
 
-다음 수정 대상은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,143,532바이트, 삼각형 15,968개, 드로 콜 1회 이내로 제한한다.
+다음 수정 대상은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,092,556바이트, 삼각형 15,248개, 드로 콜 1회 이내로 제한한다.

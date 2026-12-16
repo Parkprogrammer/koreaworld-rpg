@@ -304,7 +304,8 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.069, 0.069)]
-        if group == "pond-apron-and-rail" and 0 < i and x < MAIN_X[-1] - 1e-6:
+        # The visible wing repeats the painted shoulders. Infer the obscured run.
+        if group == "pond-apron-and-rail" and 0 < i < sections:
             pond_upright(group, x, y)
         elif 0 < i < sections:
             seated_post(group, x, y, levels, 4)
