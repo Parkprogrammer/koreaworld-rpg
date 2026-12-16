@@ -252,6 +252,10 @@ for (const i of [0,1]) {
   assert.equal(social.feed.length,1);
   if (i) delete held.meetUntil;
   else held.wt = 0;
+  held.chatGap = 1.2;
+  assert.equal(social.stepSocialTick({...tick,now:10.25}).encounters.length,0,'a farewell cannot start a second conversation');
+  assert.equal(social.edges.size,1);
+  held.chatGap = 0;
   assert.equal(social.stepSocialTick({...tick,now:11}).encounters[0].li,actors[1]);
 }
 assert.equal(localPair(waiting,positions,place,60102,3)[1].npc,family);

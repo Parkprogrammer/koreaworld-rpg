@@ -38,6 +38,16 @@ function needsSpace(bond, at) {
 }
 
 // Consider known neighbours even when the population renderer changes.
+// The same short-lived, in-person greeting can continue in the drawer
+// or in an ordinary sidewalk exchange. Never send it as a phone reply.
+function walkedHere(a,record,history,now) {
+  const r = a?.walkBack;
+  if (r && record && r.at <= now && r.at === record.walkHello && r.revision === record.bond?.revision &&
+      bondStatus(record.bond,now) === 'close' && !(history?.last >= r.at) &&
+      history?.promise?.style !== 'quiet' && history?.promise?.phase !== 'declined') return r;
+}
+const walkLine = r => `지난번에 ${r.place}에서 같이 걸었잖아요. 이쯤에서 발이 딱 맞았죠.`;
+
 // Only scan the crowd at a decision. During a chat, recheck the chosen
 // actor alone so a drawer interaction or a missed crossing takes priority.
 export function autoContacts({ S, st, coll, social, bondBook, toX, toZ }, life) {
@@ -87,6 +97,8 @@ export function autoContacts({ S, st, coll, social, bondBook, toX, toZ }, life) 
     exchange(a, c) {
       const id = a.npc.uuid, b = bondBook?.[id]?.bond, h = social.journal.recall(id);
       const now = Date.now(), lapse = now - h?.last;
+      const back = walkedHere(a,bondBook?.[id],h,now);
+      if (back && !back.spoken) return ['여기 오니까 지난번 생각 안 나세요?',walkLine(back)];
       const week = 7 * 86400000, night = c.h >= 21 || c.h < 5;
       // Never assume a first-time passer knows us or that today's skies are clear.
       let opening;
@@ -316,6 +328,9 @@ export function create(X) {
           delete a.meetUntil;
           delete a.meetTurn;
           delete a.sight;
+          // One beat for the goodbye, even if a bystander has just arrived.
+          // This holds only automatic conversations, never the pedestrian.
+          if (Math.hypot(st.pos.x-a.x,st.pos.z-a.z)<4.5) a.chatGap = 1.2;
           if (a.wt > 0 && a.wt <= seconds && canStop(a) && !a.st && !a.dgT) a.wt = Math.min(a.wt,.5);
           if (!S.disposed && S.open && S.sel === n) render();
         },
@@ -945,6 +960,18 @@ export function create(X) {
       if (Number.isFinite(d) && d > 1600) trip.line += ` 여기서 직선으로 약 ${(d/1000).toFixed(1)}km예요.`;
     }
     const promise = !remote && !arrival && promiseTurn(text,text === ui.gr,history,now,district,!!actor,actor?.activity);
+    // A fresh suggestion can wait. A promise already made still comes first.
+    const passer = !remote && !waiting && !choice && !trip && !invite && S.open && text === ui.gr &&
+      (!promise || promise.action === 'offer') && nearbyAdult(n);
+    const revisit = passer?.walkBack && canChat(n,passer) && walkedHere(passer,book[n.uuid],history,now);
+    if (revisit) {
+      if (!revisit.spoken) {
+        revisit.spoken = true;
+        msgs.push({t:walkLine(revisit)});
+        chatMap.set(n.uuid,msgs); saveMem(n);
+      }
+      return redraw();
+    }
     const turn = !remote && !intro && !arrival && (choice || trip || (text !== ui.gr && rumourTurn(text,news,actor && district)) || promise);
     const privateLine = intro ? `${intro} 씨, 반가워요!` :
       arrival || recognition(text,name,history,book[n.uuid]?.bond,now,turn,msgs.at(-1)?.t,ms.entries);

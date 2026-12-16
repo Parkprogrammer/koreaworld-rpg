@@ -285,6 +285,10 @@ if(hongdae){
   assert.equal(npc.nearest?.npc.uuid,guest.npc.uuid,'resume ordinary proximity after cancellation');
   for(let i=0;i<20;i++) step();
   assert.ok(!visit.here() && !a.meetUntil && !a.meetTurn,'release an unfinished meeting');
+  // The 3.2 s social scan occasionally lands exactly on this frame on
+  // a fast device. It must not start a 5.4 s conversation during goodbye.
+  assert.ok(a.chatGap > 0 && !(a.talkT > 0));
+  assert.ok(!npc.stepSocialNow().some(e=>e.sp===a || e.li===a));
   // Same Hongdae stop. The drawer test exercises the two real replies.
   // Start here at its handoff, facing the same direction as the friend.
   const lead = 2.57, d = Math.hypot(a._tx-a.x,a._tz-a.z);
@@ -314,6 +318,45 @@ if(hongdae){
   }
   assert.equal(s(),1,'walking side by side leaves exactly one memory');
   assert.ok(spacing>.62 && !a.bkT && !a.afterMeet,'make room without bumping the player');
+  // Return to the end of the walk the next evening. The friend
+  // recognises us on sight. We can also pass without talking.
+  const clock=Date.now, end=st.pos.clone(), priorScore=book[id].a;
+  const revisit=day=>{
+    Date.now=()=>clock()+day*86400000;
+    st.pos.copy(from); globalThis.__game.hour=18; step(); step();
+    globalThis.__game.hour=19.625; step(); step();
+    st.pos.copy(end);
+    const next=npc.active.find(q=>q.npc.uuid===id);
+    assert.ok(next);
+    let seen=false,nod=0,blocked=5;
+    const old=document.body.classList.contains;
+    document.body.classList.contains=k=>k==='ui-modal' && blocked>0;
+    for(let i=0;i<210;i++){
+      const dx=next.x-st.pos.x,dz=next.z-st.pos.z,d=Math.hypot(dx,dz);
+      if(d>2.48 && !seen){
+        st.pos.x+=dx/d*1.4/30; st.pos.z+=dz/d*1.4/30;
+        st.pos.y=hAt(st.pos.x,st.pos.z);
+      }
+      camera.position.set(st.pos.x-4*ux,st.pos.y+2.5,st.pos.z-4*uz);
+      camera.lookAt(next.x,next.y+1.5,next.z); camera.updateMatrixWorld();
+      step();
+      if (blocked>0 && d<4.4) {
+        assert.ok(!next.walkBack,'a phone overlay must not consume the greeting');
+        blocked--;
+      }
+      seen ||= !!next.walkBack;
+      nod=Math.max(nod,next.nodWeight || 0);
+    }
+    document.body.classList.contains=old;
+    return {seen,nod,next};
+  };
+  const chance=revisit(1);
+  assert.ok(chance.seen && chance.nod>.6 && !chance.next.meetTurn && !chance.next.meetUntil);
+  const hello=book[id].walkHello;
+  assert.ok(hello && !revisit(2).seen && book[id].walkHello===hello);
+  assert.equal(s(),1);
+  assert.equal(book[id].a,priorScore,'no passive credit for passing a familiar corner');
+  Date.now=clock;
   console.log('[PASS] Hongdae appointment through a roster refresh');
   process.exit(0);
 }

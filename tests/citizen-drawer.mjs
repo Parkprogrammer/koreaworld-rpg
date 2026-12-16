@@ -136,6 +136,14 @@ try {
             finally { Math.random = random; }
           },
           offered:()=>S.active.find(a=>a.npc===friend)?.afterMeet?.id===friend.uuid,
+          returnWalk(){
+            window.at+=86400000;
+            const a=S.active.find(p=>p.npc===friend),record=bondBook[friend.uuid];
+            a.walkBack={at:window.at,place:'홍대입구',revision:record.bond.revision};
+            record.walkHello=window.at;
+            window.raining=false;
+            Object.assign(pos,{x:a.x-2,z:a.z});
+          },
           subjects:()=>chatMap.get(friend.uuid).filter(m=>m.r===1).map(m=>m.t),
           wait:()=>S.active.find(a=>a.npc===friend).wt||0,
           kept:()=>memory.entries.filter(e=>e.tags[1]==='meet').map(e=>e.tags[2]),
@@ -767,6 +775,14 @@ try {
   await replies.filter({hasText:'여기만 오면 저절로'}).waitFor();
   assert.equal(await attended(),3);
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),Array(3).fill('홍대입구'));
+  await page.locator('#ni-close').tap();
+  await page.evaluate(()=>{window.dateTest.returnWalk();window.meetFriend();});
+  const stroll=replies.filter({hasText:'홍대입구에서 같이 걸었잖아요'});
+  await stroll.last().waitFor();
+  await page.locator('#ni-close').tap();
+  await page.evaluate(()=>window.meetFriend());
+  assert.equal(await stroll.count(),1,'reopening the drawer must not repeat the memory');
+  assert.equal(await attended(),3,'a return to this pavement is not an appointment');
   await page.locator('#ni-close').tap();
   await page.evaluate(() => { window.raining = false; window.bonds.pos.x -= 11; });
   await followCaller();

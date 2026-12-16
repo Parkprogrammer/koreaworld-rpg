@@ -1,5 +1,22 @@
 const DAY = 86400000;
 export const seoulDay = at => Math.floor((at + 9 * 3600000) / DAY);
+// Meet again on the stretch where we actually kept pace, not anywhere
+// in the district. A solo sleep can start a new day before midnight KST.
+export function reunionWalk(record,a,now,toX,toZ,life) {
+  const b = record?.bond;
+  if (!b?.friends || b.plan || b.need && seoulDay(b.at) === seoulDay(now) ||
+      bondStatus(b,now) !== 'close' || a.npc?.uuid === life?.n?.uuid ||
+      !Array.isArray(record.m)) return;
+  const last = record.m.findLast(e => e?.[5]?.[1] === 'meetWalk');
+  if (!last || !Number.isSafeInteger(last[1]) || now-last[1] < 60000 || now-last[1] >= 7*DAY ||
+      !Number.isFinite(last[3]) || !Number.isFinite(last[4]) ||
+      !last[5][2] || last[5][2] !== a.npc?.anchors?.leisure?.label) return;
+  const then = life?.lastWalk;
+  const soloNight = !life?.online && then?.at === last[1] && then.id === a.npc.uuid && then.day !== life.done;
+  if (!soloNight && seoulDay(now) === seoulDay(last[1])) return;
+  if (Math.hypot(a.x-toX(last[4]),a.z-toZ(last[3])) <= 30) return last;
+}
+
 const purpose = b => b.walk?.kind || b.last;
 // A seat or bad weather can preclude a walk without cancelling a promise.
 // Each phase may use one free population slot, never an extra citizen.

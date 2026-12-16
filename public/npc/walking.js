@@ -293,6 +293,11 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     nextInvite = 0;
     invited = reader = null;
     for (const a of nearby) {
+      if (a.walkBack) {
+        if (a.gm === a.walkBack.bubble) a.gm = 0;
+        if (a.walkBack.look) delete a.meetTurn;
+        delete a.walkBack;
+      }
       delete a.afterMeet;
       a.strollUntil = a.rainBit = a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;

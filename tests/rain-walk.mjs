@@ -1,6 +1,34 @@
 import assert from 'node:assert/strict';
+import { reunionWalk } from '../public/npc/bond-greeting.js';
 import { turnStride } from '../public/npc/gait.js';
 import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+
+// Yesterday's walk can be recognised once at the actual pavement, not
+// on the same date, on a phone preview or on the far side of the district.
+{
+  const at=Date.parse('2026-11-24T19:30:00+09:00'), day=86400000;
+  const last=['',at,.8,1,2,['p','meetWalk','홍대입구']];
+  const record={bond:{friends:true,at},m:[last]};
+  const guest={x:2,z:1,npc:{uuid:'neighbour',anchors:{leisure:{label:'홍대입구'}}}};
+  const today=new Set(), life={done:today,lastWalk:{id:'neighbour',at,day:today}};
+  const check=(t=at+day)=>reunionWalk(record,guest,t,x=>x,z=>z,life);
+  assert.equal(check(),last);
+  assert.equal(check(at+90000),undefined);
+  life.done=new Set();
+  assert.equal(check(at+90000),last,'a night of solo play');
+  life.online=true;
+  assert.equal(check(at+90000),undefined);
+  assert.equal(check(at-1),undefined);
+  assert.equal(check(at+7*day),undefined);
+  guest.x+=31;
+  assert.equal(check(),undefined);
+  guest.x-=31;
+  record.bond.status='hurt';
+  assert.equal(check(),undefined);
+  delete record.bond.status;
+  last[5][1]='meet';
+  assert.equal(check(),undefined);
+}
 
 function street(hz = 60, pavement = () => true, remembers, dry) {
   const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
