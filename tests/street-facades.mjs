@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import sharp from 'sharp';
+import { ShaderChunk, ShaderLib } from 'three';
 import { applyShopRooms } from '../scripts/patches/shop-rooms.mjs';
 import { applyStreetFacades } from '../scripts/patches/street-facades.mjs';
 
@@ -70,7 +71,17 @@ for(let i=0; i<image.data.length; i+=3) {
   if(night<15) dark++;
 }
 assert.ok(walls>20000 && sky>20000 && lit>500 && lit<10000 && dark>50000);
-assert.ok(px[0][1].includes('#ifdef USE_ROUGHNESSMAP') && px[0][1].includes('textureLod(probe,uv,lod).rb'));
+// Test the shader contract with the installed renderer. It must still
+// fetch roughness once after the UV override, supplying both light maps.
+const standard = ShaderLib.standard.fragmentShader;
+assert.ok(standard.includes('#include <color_fragment>') &&
+  standard.indexOf('#include <color_fragment>') < standard.indexOf('#include <roughnessmap_fragment>'));
+assert.deepEqual(px.slice(1,3).map(p=>p[0]),['color_fragment','roughnessmap_fragment']);
+assert.match(ShaderChunk.roughnessmap_fragment,/texelRoughness\s*=\s*texture2D\(\s*roughnessMap,\s*vRoughnessMapUv\s*\)/);
+assert.ok(px[0][1].includes('#ifdef USE_ROUGHNESSMAP') && px[0][1].includes('vec2 glassUV('));
+assert.ok(px[1][1].includes('#define vRoughnessMapUv gProbeUV') && px[1][1].includes('gProbeUV=glassUV(gEye'));
+assert.ok(px[2][1].includes('#undef vRoughnessMapUv') && px[2][1].includes('skyGlass(texelRoughness.rb,'));
+for (const [,body] of px) assert.doesNotMatch(body,/\btexture\w*\s*\(/, 'reuse the standard roughness sample');
 assert.ok(px[1][1].includes('#else\ngReflect=skyGlass(gEye'), 'textureless glass retains the analytic sky');
 assert.ok(px[4][1].includes('if(tgd&&pRow==0&&d2<19600.)'), 'entrance detail only at street level nearby');
 for (const hook of [px,wall]) {

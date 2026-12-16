@@ -32,13 +32,15 @@ assert.ok(sh.wall[2][1].includes('.58,wLod)') && sh.wall[4][1].includes('.65*(1.
   const glass = sh.px[1][1];
   const read = re => glass.match(re)?.[1].split(',').map(Number);
   const widths = read(/vec3 width=vec3\(([.\d,]+)\)/);
-  const centers = read(/vec3 dist=abs\(pu\.xyy-vec3\(([.\d,]+)\)\)/);
+  const rows = glass.match(/vec3 dist=abs\(pu\.xyy-\(fl==0\.\?vec3\(([.\d,]+)\):vec3\(([.\d,]+)\)\)\)/);
   const lo = read(/vec2 detail=1\.-S\(vec2\(([.\d,]+)\)/);
   const hi = read(/vec2 detail=1\.-S\(vec2\([.\d,]+\),vec2\(([.\d,]+)\),gFw\)/);
-  assert.ok(widths && centers && lo && hi && glass.includes('gPm*=open;'), 'green glass grid masks lit rooms');
+  assert.ok(widths && rows && lo && hi && glass.includes('gPm*=open;'), 'green glass grid masks lit rooms');
+  const centersByFloor = rows.slice(1).map(r => r.split(',').map(Number));
+  assert.deepEqual(centersByFloor, [[0,.035,.775],[0,.055,.195]]);
   assert.ok(glass.includes('min(min(width,pitch),.5*(width+pitch)-min(dist,1.-dist))') &&
     glass.includes('joint=cover.x*detail.x') && glass.includes('rails=(cover.y+cover.z)*detail.y'));
-  for (let i = 0; i < 3; i++) {
+  for (const centers of centersByFloor) for (let i = 0; i < 3; i++) {
     const axis = i ? 1 : 0, width = widths[i];
     const gain = f => 1 - smooth(lo[axis], hi[axis], f);
     assert.ok(gain(i ? .06 : .24) > .75 && gain(.5) === 0, 'keep resolved lines, fade at two pixels');

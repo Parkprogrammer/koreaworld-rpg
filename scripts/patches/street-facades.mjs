@@ -31,7 +31,7 @@ vec3 skyGlass(vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,float aa){
 // level while the eye moves, soften fine detail and bow each pane slightly.
 const street = `
 #ifdef USE_ROUGHNESSMAP
-vec3 skyGlass(sampler2D probe,vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,vec2 pu,vec2 fw,float storey){
+vec2 glassUV(vec3 eye,vec3 N,vec3 pos,vec2 pu,float storey){
   float facing=max(.25,dot(eye,N));
   vec2 tangent=vec2(N.z,-N.x);
   float u=dot(pos.xz-eye.xz*(28./facing),tangent);
@@ -39,8 +39,9 @@ vec3 skyGlass(sampler2D probe,vec3 eye,vec3 N,vec3 pos,vec3 tint,float fr,vec2 p
   vec2 uv=vec2(u+435.75,y+6.)+(pu-.5)*vec2(.24,.13);
   uv*=vec2(1./112.,1./56.);
   uv.y=clamp(uv.y,.044,.93);
-  float lod=clamp(log2(max(1.,dot(fw,vec2(5.,12.))))+.85-facing,.12,4.);
-  vec2 sky=textureLod(probe,uv,lod).rb;
+  return uv;
+}
+vec3 skyGlass(vec2 sky,vec3 tint,float fr){
   vec3 sun=mix(uSkyTint,tint,.41)*(.34+.18*fr)*(.03+.97*sky.r*sky.r);
   vec3 lights=mix(vec3(1.,.59,.28),vec3(.41,.75,1.),sky.r);
   vec3 night=lights*(.26+.16*fr)*sky.g*sky.g+vec3(.002,.005,.011)*sky.r;
@@ -53,7 +54,7 @@ ${glaze.trim()}
 
 export function applyStreetFacades({ wall, px, ui }, section) {
   ui.hk.find(h => h[0] === 'wall')[1]='r01-wall-detail-v6-t45';
-  ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v3-t45';
+  ui.hk.find(h => h[0] === 'glass')[1]='seoul-parallax-glass-v4-t45';
   section(wall[0], 'dayGlass', glaze);
   section(px[0], 'dayGlass', street);
   between(wall[1], 'wWs=step(1e-5,wfw.x)*step(1e-5,wfw.y);','if(wWs>.5)',`
@@ -146,8 +147,17 @@ export function applyStreetFacades({ wall, px, ui }, section) {
 // Keep the existing parallax room and light/duty logic. A darker insulated
 // panel backs the slab. An exterior pane continues over it.
 function applyCurtainGlass(px,section) {
-  between(px[1], 'gSm=.36,gWm=0.;','#ifdef USE_MAP','vec3 gReflect=vec3(0.);\n');
-  px[1][1]=px[1][1].replace(';#ifdef USE_MAP',';\n#ifdef USE_MAP');
+  // Remap only the standard roughness read. Its green channel is constant.
+  // Hardware derivatives filter the projected frontage. Keep the frame
+  // highlights separate so a dark window never tints its metal trim.
+  between(px[1], 'gSm=.36,gWm=0.;','#ifdef USE_MAP',`
+    vec3 gReflect=vec3(0.),gTrim=vec3(0.);
+    #ifdef USE_ROUGHNESSMAP
+    vec2 gProbeUV=vRoughnessMapUv;
+    vec4 gTint=vec4(0.);
+    #define vRoughnessMapUv gProbeUV
+    #endif`);
+  px[1][1]=px[1][1].replace('#endif#ifdef USE_MAP','#endif\n#ifdef USE_MAP');
   between(px[1], '}else if(gs==1){','}else if(gs==2){',`
     float gy=max(gFw.y*.5,.012);
     float sill=fl==0.?.052:.18;
@@ -172,7 +182,9 @@ function applyCurtainGlass(px,section) {
     vec3 pane=mix(glT,gSk*(.62+.56*S(-.16,.4,-gEye.y)),clamp(.22+gFr*.76,0.,.94))*sh;
     vec3 steel=spC*(.92+.12*light);
     #ifdef USE_ROUGHNESSMAP
-    gReflect=skyGlass(roughnessMap,gEye,gN,vPxW,skT,gFr,pu,gFw,fl);
+    gProbeUV=glassUV(gEye,gN,vPxW,pu,fl);
+    gTint=vec4(skT,gFr);
+    gReflect=vec3(1.);
     #else
     gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa);
     #endif
@@ -188,7 +200,8 @@ function applyCurtainGlass(px,section) {
       float open=(1.-joint)*(1.-rails);
       gPm*=open;
       diffuseColor.rgb=mix(steel,pane,gPm)*(1.-.60*joint)+vec3(.26,.266,.252)*rails;
-      gReflect=gReflect*1.27*mix(.74,1.,gPm)*mix(.14,1.,open)+vec3(.078,.083,.084)*rails*(1.-.96*uNight);
+      gReflect*=1.27*mix(.74,1.,gPm)*mix(.14,1.,open);
+      gTrim=vec3(.078,.083,.084)*rails*(1.-.96*uNight);
     }else{
       float top=1.-S(.0,.058,abs(pu.y-.965));
       float frame=1.-S(.002,.017+gFw.y*.5,abs(pu.y-.27));
@@ -203,6 +216,12 @@ function applyCurtainGlass(px,section) {
       gReflect*=mix(.15,1.,gPm)*(1.-.75*max(seal,bar));
     }
   `);
+  section(px[2], 'sharedGlass', `
+    #ifdef USE_ROUGHNESSMAP
+    #undef vRoughnessMapUv
+    gReflect*=skyGlass(texelRoughness.rb,gTint.rgb,gTint.a);
+    #endif
+    gReflect+=gTrim;`);
   between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`
     int pSd=tgd?wCl.x:int(pBlk.x)*37+int(pBlk.y)*97,pBay=int(floor(vMapUv.x*uRS.x));
   `);
