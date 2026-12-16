@@ -34,6 +34,7 @@ function trail(o) {
   if (stopKey(o?.walkEnd)) t.walkEnd = o.walkEnd;
   if (stopKey(o?.streetEnd)) t.streetEnd = o.streetEnd;
   if (t.favorite && o.greeted === true) t.greeted = true;
+  if (t.favorite && o.retraced === true) t.retraced = true;
   if (o?.returning === true && t.favorite && o.next === t.favorite && t[t.favorite+'Shared']) t.returning = true;
   return t;
 }
@@ -284,11 +285,20 @@ export function citizenMemory(snapshot, changed = () => {}) {
         }
         if (branch(kind) && stopKey(pin)) {
           if (!repeat) delete t[kind+'Shared'];
-          if (!repeat && t.favorite === kind) { delete t.favorite; delete t.greeted; }
+          if (!repeat && t.favorite === kind) { delete t.favorite; delete t.greeted; delete t.retraced; }
           t[kind] = pin;
         }
         save(id,{outing:{origin,visited:brief(place),next:kind,at,fresh:true,repeat,...t}});
         return {first};
+      }
+      if (action === 'retrace') {
+        if (p?.promise?.phase === 'declined' || p?.promise?.style === 'quiet') return null;
+        if (!prior || prior.retraced || prior.fresh || prior.at !== ref || prior.sent ||
+            prior.returning || !branch(kind) || prior.next !== kind || prior.favorite !== kind ||
+            !stopKey(pin) || prior[kind] !== pin || at - ref < 60000 || at - ref >= 7*TTL) return null;
+        // A few steps toward the place are neither an arrival nor a new visit.
+        save(id,{outing:{...prior,retraced:true}});
+        return true;
       }
       if (action === 'prefer' || action === 'welcome') {
         const o = p?.outing;
@@ -301,7 +311,7 @@ export function citizenMemory(snapshot, changed = () => {}) {
         }
         const outing = {...o,favorite:kind,next:kind,at,fresh:false};
         delete outing.returning;
-        if (o.favorite !== kind) delete outing.greeted;
+        if (o.favorite !== kind) { delete outing.greeted; delete outing.retraced; }
         save(id,{outing});
         return {next:kind};
       }

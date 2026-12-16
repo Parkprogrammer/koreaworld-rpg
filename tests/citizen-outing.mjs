@@ -1,3 +1,5 @@
+import { syncDay } from '../public/npc/daily-life.js';
+import { autoContacts } from '../public/npc/npc-ui.js';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { citizenMemory, MAX_PEOPLE } from '../public/npc/citizen-memory.js';
@@ -312,4 +314,72 @@ for (const a of named.values()) {
 }
 for (const expected of ['yeonnamdong-street','sinchon-street','palace-gate-gwanghuimun','kspo-dome','national-palace-museum'])
   assert.ok(targets.has(expected),expected);
+// A real visit and a reply to this guide can change one optional direction
+// tomorrow. A few steps cannot pay, report an arrival, or add a meeting.
+{
+  const firstDay = Date.parse('2026-12-15T13:00:00+09:00'), now = Date.now;
+  const S = {curGu:'마포구',outingHost:guides[0]}, social = {};
+  const toX = l => (l-O.lon)*O.kx, toZ = l => (O.lat-l)*O.kz;
+  const p = {x:toX(route.first.lon),z:toZ(route.first.lat),y:2};
+  const st = {pos:{...p},mode:'walk',onGround:true};
+  const coll = {sidewalkAt:() => 2}, n = guides[1], life = {n};
+  const c = {n,b:[12,14,'lunch_local'],done:true,h:12.5};
+  const ask = autoContacts({S,st,coll,social,toX,toZ},life).retrace;
+  const positions = [];
+  try {
+    for (const kind of ['walk','street']) {
+      const j = social.journal = citizenMemory(), at = firstDay;
+      life.done = new Set();
+      syncDay(life,13);
+      const end = route[kind], action = {type:'outing',id,origin,at};
+      const reply = kind === 'walk' ? '산책이 좋았어요' : en['거리가 좋았어요'];
+      j.apply({type:'talk',id,at,place:S.curGu});
+      j.apply({...arrival,at});
+      j.apply({...action,action:kind});
+      j.apply({...arrival,at,kind,pin:end.key,place:end.label});
+      Date.now = () => at + 120000;
+      assert.equal(ask(c),undefined);
+      j.apply({...action,...turn(reply,j.recall(id).outing)});
+      life.liked = {id,at,day:life.done};
+      assert.equal(ask(c),undefined);
+      syncDay(life,23); syncDay(life,0);
+      assert.ok(ask(c));
+      assert.equal(ask({...c,online:true}),undefined);
+      for (const extra of [{rain:true},{done:false},{b:[13,16,'home_rest']},{n:guides[0]}])
+        assert.equal(ask({...c,...extra}),undefined);
+      S.curGu = '종로구'; assert.equal(ask(c),undefined); S.curGu = '마포구';
+      coll.sidewalkAt = () => 8; assert.equal(ask(c),undefined); coll.sidewalkAt = () => 2;
+      const old = ask(c);
+      social.journal = reload(j);
+      delete life.liked;
+      Date.now = () => at + 86400000;
+      const before = structuredClone(social.journal.snapshot()), step = ask(c);
+      assert.equal(step.pin.key,end.key);
+      assert.ok(en[end.label] && en['{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?']);
+      const distance = a => Math.hypot(a.x-toX(end.lon),a.z-toZ(end.lat));
+      assert.ok(distance(p)-distance(step) > 4);
+      positions.push(step);
+      step.finish(); // did not move
+      st.pos = {x:step.x,z:step.z,y:step.y};
+      old.finish(); // stale control after a reload
+      assert.deepEqual(social.journal.snapshot(),before);
+      step.finish();
+      before.people[0].outing.retraced = true;
+      assert.deepEqual(social.journal.snapshot(),before);
+      st.pos = {...p}; social.journal = reload(social.journal);
+      assert.equal(ask(c),undefined);
+      social.journal = j;
+      const interrupted = ask(c);
+      for (const action of ['offer','decline'])
+        assert.ok(j.apply({type:'promise',id,action,place:S.curGu,at:Date.now()}));
+      assert.equal(ask(c),undefined);
+      st.pos = {x:interrupted.x,y:interrupted.y,z:interrupted.z};
+      interrupted.finish();
+      assert.equal(j.recall(id).outing.retraced,undefined);
+      st.pos = {...p};
+    }
+    assert.ok(Math.hypot(positions[0].x-positions[1].x,positions[0].z-positions[1].z) > 20);
+  } finally { Date.now = now; }
+}
+
 console.log('[PASS] outings', citizens.length,'guides,',all.size,'first stops,',one,'with another stop,',both,'with both choices');

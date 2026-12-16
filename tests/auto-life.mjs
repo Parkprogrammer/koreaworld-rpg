@@ -98,6 +98,28 @@ passer.w = { x: 2, z: 0 }; passer.talkT = 3;
 assert.ok(!interrupted.present([passer]));
 interrupted.release();
 assert.equal(passer.talkT, 3, 'preserve new conversation');
+// In place, the listener turns toward +Z through the short arc. Crossing
+// the +/-pi seam must not spin the body around or take the camera with it.
+for (const hz of [30, 60, 120]) for (const target of [.12, -Math.PI + .18]) {
+  const a = { ...passer, w: null, talkT: 0, x: Math.sin(target), z: Math.cos(target) };
+  const exchange = beginTalk(a, player, 20, 'hello', null, 'reply');
+  const camera = { camYaw: -.7, camPitch: .23, camDist: 5, lastMouse: 13 };
+  const st = { yaw: Math.PI - .07, lifeChat: exchange.focus, ...camera };
+  for (let f = 1; f <= hz * 2; f++) {
+    const before = st.yaw;
+    exchange.update(20 - f / hz, st, 1 / hz);
+    const turn = (st.yaw - before) * Math.sign(-target);
+    assert.ok(turn >= -1e-8 && turn <= 3.21 / hz, 'brief, rate-limited turn toward peer');
+    if (f === Math.round(hz / 5)) assert.ok(exchange.focus?.yaw * -target > 0, 'look leads shoulders');
+  }
+  assert.ok(Math.cos(st.yaw - target) > .99999, 'player faces the speaker');
+  for (const k in camera) assert.equal(st[k], camera[k]);
+  exchange.release();
+  st.yaw = .13;
+  exchange.update(15.18, st, 1 / hz);
+  assert.equal(st.yaw, .13);
+  assert.ok(!exchange.focus.yaw && !exchange.focus.nod, 'no delayed cue after cancellation');
+}
 // A nearby familiar face wins close ties. A passer outside conversational range never wins.
 const self = { uuid: 'me', displayName: 'Ada', plan: [[12, 13, 'social_chat'], [13, 18, 'work_focus']] };
 const actor = (uuid, x) => ({ npc: { uuid, age: 33, displayName: uuid }, x, z: 0, y: 4 });
@@ -190,10 +212,14 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
     let completed = 0;
     const ongoing = beginTalk(local, player, 20, first, () => completed++,rain);
     assert.ok(ongoing.present(pool));
+    ongoing.update(15.18);
+    assert.ok(ongoing.focus.nod > .99 && !local.chatNod && !local.say, 'listener acknowledges the opening');
     ongoing.update(14);
-    assert.ok(local.chatNod && !local.say, 'listen without a pinned bubble');
+    assert.ok(!ongoing.focus.nod && !local.chatNod && !local.say, 'listen without a pinned bubble');
     ongoing.update(9);
     assert.equal(local.say,rain);
+    ongoing.update(4.9);
+    assert.ok(local.chatNod && !ongoing.focus.nod && !local.say, 'the other person takes the next beat');
     book[id].bond.status = 'hurt';
     assert.equal(ongoing.finish(pool),false);
     assert.equal(completed,0);

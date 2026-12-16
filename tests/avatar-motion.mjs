@@ -24,7 +24,7 @@ for (const body of ['m', 'f']) {
   const frame = (dt, spd = 0) => {
     ins.pb.forEach((b, i) => b.quaternion.copy(pq[i]));
     restoreGrip(ins);
-    const { hold } = mot.step(dt, st, null, spd, false);
+    const { hold } = mot.step(dt, st, null, spd, !!st.lifeChat);
     switchClip(ins, hold ? 'idle' : mot.mo.running ? 'run' : mot.mo.moving ? 'walk' : 'idle');
     mx.update(dt); ins.pb.forEach((b, i) => pq[i].copy(b.quaternion)); mot.overlay(ins);
     for (const b of ins.pb) assert.ok(Number.isFinite(b.quaternion.x + b.quaternion.y + b.quaternion.z + b.quaternion.w), 'finite rotation ' + b.name);
@@ -93,6 +93,26 @@ for (const body of ['m', 'f']) {
       assert.ok(foot.distanceTo(ankle) < 1e-5, 'ankle stays connected through crossfade');
     }
   }
+  // Same idle sample, before and during the player's acknowledgement.
+  // Compare actual world angles so a lean lost at the head is visible.
+  const headQ = () => ins.pb[9].getWorldQuaternion(new THREE.Quaternion());
+  run('fidget:phone', {}, 65);
+  assert.ok(ins.phone.visible);
+  run(null, { lifeChat: { yaw: .5, nod: 0 } }, 25);
+  assert.ok(!ins.phone.visible && mot.mo.listenYaw > .45, 'put the phone away before listening');
+  run(null, { lifeChat: { yaw: 0, nod: 0 } }, 36);
+  const listen = headQ();
+  st.lifeChat.nod = 1;
+  frame(0);
+  const peakNod = headQ(), diff = peakNod.clone().multiply(listen.invert());
+  const pitch = 2 * Math.asin(diff.x * Math.cos(st.yaw) - diff.z * Math.sin(st.yaw));
+  assert.ok(pitch > .18 && pitch < .21, body + ' listener nods downward with torso and neck');
+  st.lifeChat = false;
+  frame(1/60, 1.4);
+  assert.ok(peakNod.angleTo(headQ()) < .2, 'no head snap when the player takes over');
+  run(null, {}, 42, 1.4);
+  assert.ok(!mot.mo.listenYaw && !mot.mo.listenNod, 'no lingering nod while walking');
+  run(null, {}, 42);
   // Exercise the real close-citizen path at street coordinates, including
   // the phone's alignment with the hand, screen movement, and interruption.
   Object.assign(ins, { mx, p: { body }, sh: [], sc0: 1 });
@@ -113,19 +133,25 @@ for (const body of ['m', 'f']) {
   // coordinates should not depend on the citizen's build.
   // The supporting thumb clears the side of the case, then turns inward.
   // Contact of the actual deformed skin is checked by critic:motion.
-  const checkThumb = () => {
+  const checkGrip = () => {
     const [base, joint, pad] = thumb.map(local);
     assert.ok(joint.x > .037 && pad.x < joint.x && pad.x > 0 && pad.y > 0 && pad.z < -.0045,
       body + ' thumb wraps over the upper right rim');
     assert.ok(joint.clone().sub(base).angleTo(pad.clone().sub(joint)) < Math.PI / 2,
       body + ' thumb bent back on itself');
+    for (const name of ['Middle', 'Ring', 'Pinky']) {
+      assert.ok(local(byN.get(name + '3R')).x < -.04, name + ' must clear the side of the phone');
+    }
+    const support = local(byN.get('Index3L'));
+    assert.ok(Math.abs(support.x) < .037 && Math.abs(support.y) < .075 && support.z > .0045,
+      body + ' left hand supports the back of the phone');
   };
   const scale = w.scale.clone();
   for (const width of [.88, 1.18, 1]) {
     w.scale.set(width * scale.x, scale.y, width * scale.z);
     const build = w.scale.clone();
     stepCitizenMotion(THREE, ins, 0, 0, undefined, a);
-    checkThumb();
+    checkGrip();
     assert.ok(w.scale.equals(build), 'preserve citizen dimensions');
     assert.ok(local(tip).distanceTo(start) < .001, body + ' finger misses the screen at width ' + width);
   }
@@ -134,15 +160,25 @@ for (const body of ['m', 'f']) {
   assert.ok(head.z < 0 && local(ins.pb[12]).length() < .13, 'screen faces reader and sits in reach');
   const y0 = phone.geometry.attributes.position.getY(phone.userData.rows + 18);
   step(31);
-  checkThumb();
+  checkGrip();
   assert.ok(local(tip).y > start.y + .025, 'index scrolls up');
-  step(115);
-  checkThumb();
+  step(9);
+  assert.ok(local(tip).z < start.z - .007, 'finger lifts clear on its return stroke');
+  step(106);
+  checkGrip();
   assert.equal(phone.userData.scroll, 2);
   assert.ok(phone.geometry.attributes.position.getY(phone.userData.rows + 18) > y0 + .04, 'screen follows swipes');
   step(120);
   assert.equal(phone.visible, false, 'phone put away after one look');
-  a.gesture = 'none'; step(3); a.gesture = 'phone'; step(50);
+  a.gesture = 'none'; step(3); a.gesture = 'phone';
+  const holdingFinger = byN.get('Index3L');
+  const lastFinger = holdingFinger.getWorldPosition(new THREE.Vector3());
+  for (let frame=0; frame<50; frame++) {
+    step(1);
+    holdingFinger.getWorldPosition(v);
+    assert.ok(lastFinger.distanceTo(v) < .075, body + ' grip snaps while taking out phone at ' + frame);
+    lastFinger.copy(v);
+  }
   assert.ok(phone === ins.phone && phone.visible, 'reuse the phone');
   a.gesture = 'none'; step(35);
   assert.ok(!phone.visible && !ins.citizenMotion.mo.fid, 'interrupt for conversation or crossing');

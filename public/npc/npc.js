@@ -494,6 +494,65 @@ export function createNpcManager(
       }
     }
   }
+  // At a T junction the two parallel paths in an alley often lead only
+  // back into that alley. Join an existing vertex on a through pavement
+  // when every step to it is already paved and has shoulder clearance.
+  function* alleyExits(all, edges, grid) {
+    if (!coll.inTrafficLane) return;
+    function turnsBack(p,k,r,links) {
+      if (!links.length) return true;
+      const [b,f,cross]=links[0];
+      if (links.length>1 || b.c<=4 || cross) return false;
+      const q=b.p,j=f?q.length-2:0,s=f?-2:2;
+      const dx=p[k+r]-p[k],dz=p[k+r+1]-p[k+1],ex=q[j+s]-q[j],ez=q[j+s+1]-q[j+1];
+      return dx*ex+dz*ez>.8*hy(dx,dz)*hy(ex,ez);
+    }
+    function clear(x,z,dx,dz,d) {
+      const n=Math.ceil(d/.3), ox=dz*.4/d, oz=-dx*.4/d;
+      let last=swA(x,z);
+      for (let i=0;i<=n;i++) {
+        const u=x+dx*i/n, w=z+dz*i/n, y=swA(u,w), h=heightAt(u,w);
+        if (abs(y-h)>.65 || abs(y-last)>.18 || coverAt(u,w)===3 ||
+            rfA(u,w)>-1e8 || coll.push({x:u,z:w},.4,y) ||
+            coll.inTrafficLane(u,w,h) || coll.inTrafficLane(u+ox,w+oz,h) ||
+            coll.inTrafficLane(u-ox,w-oz,h)) return false;
+        last=y;
+      }
+      return true;
+    }
+    let count=0;
+    for (const b of all) {
+      if (b.c>4 || regCh(b)) continue;
+      const to=edges.get(b);
+      if (!to.n0.length && !to.n1.length) continue;
+      for (let v=2;v<b.p.length-2;v+=2) {
+        if (!(++count & 63)) yield;
+        // Reuse the 19 m endpoint grid. Only look within 5 m of the vertex.
+        const x=b.p[v], z=b.p[v+1];
+        for (let i=floor((x-5)/19);i<=floor((x+5)/19);i++) for (let j=floor((z-5)/19);j<=floor((z+5)/19);j++) {
+          const list=grid.get(i*65536+j);
+          if (!list) continue;
+          for (const id of list) {
+            const a=all[id];
+            if (a.c<=4) continue;
+            for (let e=0;e<2;e++) {
+              const k=e?a.p.length-2:0, dx=a.p[k]-x,dz=a.p[k+1]-z,d=hy(dx,dz);
+              if (d>5 || !d || regCh(a)) continue;
+              const row=edges.get(a), field=e?'hp1':'hp0';
+              if (row[field]?.[3]<=d || !turnsBack(a.p,k,e?-2:2,e?row.n1:row.n0)) continue;
+              yield;
+              if (!clear(x,z,dx,dz,d)) continue;
+              // At a shallow angle, follow the pavement without doubling
+              // back over the steps just taken. At a T either turn works.
+              const sx=b.p[v+2]-b.p[v-2], sz=b.p[v+3]-b.p[v-1], dot=dx*sx+dz*sz;
+              const dir=abs(dot)>.5*d*hy(sx,sz) ? (dot>0?-1:1) : 0;
+              row[field]=[b,v>>1,false,d,dir];
+            }
+          }
+        }
+      }
+    }
+  }
   function* connectNets(nets) {
     const all = nets.flatMap(n => n.chs), edges = new Map();
     // 끝점 19m 칸 격자로 이을 후보만 본다(모든 쌍 비교는 사슬이 수천 개인 번화가에서 끊김). 순서(j 오름차순)는 그대로.
@@ -541,6 +600,7 @@ export function createNpcManager(
       }
     }
     if (stripes) yield* zebraLinks(nets, all, EG, ek, edges, swA, rfA, heightAt, coverAt, stripes, coll);
+    yield* alleyExits(all,edges,EG);
     if (all.some(regCh)) {
       yield* longCross(all, edges);
       yield* sideCross(all, edges);
@@ -1079,6 +1139,8 @@ export function createNpcManager(
     // 추적 NPC만 갈림길에서 목적지 앵커에 가장 가까워지는 길을 고른다
     if (a._g) for (const l of use) { const p = l[0].p, j = l[1] ? 0 : p.length - 2, q = d2(p[j], p[j + 1], ...a._g); if (q < b) { b = q; pick = l; } }
     availableWays.length = preferredWays.length = 0;
+    // A usable pavement exit takes priority over a forced U-turn.
+    if (pick && hop && !a._g && hRd(hop[0].tx,hop[0].tz)) pick=null;
     if (pick?.[2] && (pick[3] || a.ch.c <= 4 && pick[0].c <= 4 && !regCh(a.ch) && !regCh(pick[0]))) {
       a.pCh = a.ch; a._np = {via:pick, ln:a.ln, from:a.d > 0};
       a.d = 1; a._tv = -1; a.ln = 0;
@@ -1097,7 +1159,7 @@ export function createNpcManager(
       // [BLDG-B] a dead end with a hop (deadHops): on to the vertex of the other chain, then either way along it
       const [B, vi, x] = hop, nB = B.p.length >> 1;
       a.pCh = a.ch; a.ch = B; a.pts = B.p; a.zone = B.zn; a.vi = vi; a._tv = -1;
-      a.d = vi <= 0 ? 1 : vi >= nB - 1 ? -1 : (a.hs0 + (a._st = (a._st || 0) + 1)) & 1 ? 1 : -1;
+      a.d = hop[4] || (vi <= 0 ? 1 : vi >= nB - 1 ? -1 : (a.hs0 + (a._st = (a._st || 0) + 1)) & 1 ? 1 : -1);
       if (x) { if (!cr) a.wt = .55 + (a.hs0 % 6) * .12; a.xg = 1; }
     } else { a.d = -a.d; a.vi = cl(a.vi + a.d, 0, nV - 1); a._tv = -1; if (!cr) a.wt = 1.4 + (a.hs0 % 12) * .12; }
   }
@@ -1655,6 +1717,7 @@ export function createNpcManager(
       }
       if (a.gesture === 'phone') ht = 0;
       a.hdY = (a.hdY || 0) + (ht - (a.hdY || 0)) * min(1, dt * 3.5);
+      if (a._av) a.eyeYaw = ht - a.hdY;
       // 자세 q(aAnim.y 소수부): 게임용 추정. 60세부터 허리가 굽고, 오늘 부정 정서가 긍정보다 크거나 스트레스가 있으면 어깨와 고개가 처지고 걸음이 느려진다.
       // 기분 좋은 젊은 사람은 가슴을 펴고 조금 빨리 걷는다. 마음 모형이 늦게 오면 그때 한 번 다시 계산한다
       if (a.pq == null || (PY && !a.pqP)) {

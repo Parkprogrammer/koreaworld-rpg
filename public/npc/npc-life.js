@@ -34,29 +34,43 @@ export function canTalk(a, p, partner, coll) {
 // npc.js의 대화 타이머와 시선 대상을 함께 설정한다. 다른 만남이 시작됐다면 건드리지 않는다.
 export function beginTalk(a, p, seconds, line, onFinish, followup) {
   if (!canTalk(a, p)) return null;
-  const npc = a.npc;
+  const npc = a.npc, focus = { yaw: 0, nod: 0 };
   a.w = p; a.talkT = seconds + .25; a.say = line;
   let closed = false, spoken = line, last = line;
   const present = actors => !closed && a.npc === npc && actors.includes(a) && canTalk(a, p, p);
   const release = () => {
     if (closed) return;
     closed = true;
+    focus.yaw = focus.nod = 0;
     if (a.w !== p || a.npc !== npc) return;
     a.w = null; a.talkT = 0;
     a.chatNod = false;
     if (a.say === spoken) a.say = '';
   };
   return {
-    present, release,
-    // Leave time to listen. Avoid keeping the opening bubble pinned for 30 s.
-    update(left) {
-      if (closed || !followup || a.say !== spoken || a.w !== p || a.npc !== npc) return;
+    present, release, focus,
+    update(left, st, dt) {
+      if (closed || a.w !== p || a.npc !== npc) return;
       const elapsed = seconds - left;
-      const next = elapsed < 4.5 ? line : elapsed < 9 ? '' : elapsed < 15 ? followup : '';
+      // Walk faces +Z. Turn through the short arc, leading with the head.
+      // The camera stays where the player put it, even after the exchange.
+      const x = a.x - p.x, z = a.z - p.z;
+      if (st?.lifeChat === focus && dt > 0 && x * x + z * z > .01) {
+        const d = atan2(x, z) - st.yaw, gap = d - 2 * PI * round(d / (2 * PI));
+        const limit = 3.2 * min(dt, .08) * min(1, elapsed * 4);
+        const turn = max(-limit, min(limit, gap * min(1, dt * 6)));
+        st.yaw += turn;
+        focus.yaw = max(-.54, min(.54, (gap - turn) * .5));
+      } else focus.yaw = 0;
+      // The player hears the opening. The peer takes the second beat.
+      const beat = (elapsed - 4.5) / .64;
+      focus.nod = beat > 0 && beat < 1 && a.say === spoken ? sin(PI * beat) ** 2 : 0;
+      if (a.say !== spoken) return;
+      const next = elapsed < 4.5 ? line : followup && elapsed >= 9 && elapsed < 15 ? followup : '';
       if (next === spoken) return;
       a.say = spoken = next;
       if (next) last = next;
-      else a.chatNod = true;
+      else if (followup && elapsed >= 15) a.chatNod = true;
     },
     finish(actors) {
       const completed = present(actors);
@@ -294,9 +308,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
         fire('talk', { u: peer.uuid, n: peer.displayName, icon: '💬' });
       }, reply && L(reply));
       if (!me.chat) return abandon(me);
-      st.lifeChat = true;
+      st.lifeChat = me.chat.focus;
       me.say = fill(L(W2.at.talk), { s: a.npc.displayName }); say(me.say);
-      st.camYaw = atan2(a.x - st.pos.x, a.z - st.pos.z) - PI;
       me.fin = () => { if (me.q.plan) c.fin?.(a.npc.displayName); };
       return;
     }
@@ -311,7 +324,22 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     // 외출 중 잠시 머무를 때만 가까운 곳을 둘러본다.
     me.ph = 'stay'; me.left = 25 + random() * 20; me.say = fill(L(W2.at.stay), { p: c.an.label, a: L(ui.ak[meal(c.b[2], c.b[0])] || c.b[2]) }); say(me.say);
     me.cx = me.q.t?.x ?? st.pos.x; me.cz = me.q.t?.z ?? st.pos.z; me.t = 3 + random() * 4;
-    me.next = () => { if (task !== me) return; const t = strollPt(me.cx, me.cz, 4, A.wanR || 25); me.ph = 'stay-go'; W.go(t.x, t.z, { r: 2.5 }).then(() => { if (task === me) { me.ph = 'stay'; me.t = 4 + random() * 7; } }); };
+    let first = true;
+    me.next = () => {
+      if (task !== me) return;
+      const room = A.wanR || 25;
+      const step = first && me.left >= 18 && (last.b[1]-last.h)*hourSeconds() >= 18 &&
+        hypot(me.cx-st.pos.x,me.cz-st.pos.z) <= room-16 && contacts?.retrace?.(last);
+      first = false;
+      const t = step || strollPt(me.cx, me.cz, 4, room);
+      if (step) say(fill(L('{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?'),{n:step.name,p:L(step.pin.label)}));
+      me.ph = 'stay-go';
+      W.go(t.x, t.z, { r: 2.5 }).then(result => {
+        if (task !== me) return;
+        if (step && result === 'arrived') step.finish();
+        me.ph = 'stay'; me.t = 4 + random() * 7;
+      });
+    };
   }
   function done(me) {
     if (task !== me) return;
@@ -341,7 +369,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       }
       if (hT > 0 && (hT -= dt) <= 0) th.style.opacity = 0;
       else if (hT > 0 && +th.style.opacity && (chkT -= dt) <= 0) { chkT = .2; if (!free()) th.style.opacity = 0; } // 떠 있는 동안 창이나 카드가 열리면 바로 숨긴다
-      if (task?.chat && (st.mode !== 'walk' || !task.chat.present(contacts ?? active()))) {
+      if (task?.chat && MV.some(k => keys.has(k))) return go(false);
+      if (task?.chat && (st.mode !== 'walk' || st.seat || g.traffic?.riding || !task.chat.present(contacts ?? active()))) {
         abandon(task); th.style.opacity = 0; hT = 0;
       }
       if (!on || st.mode !== 'walk' || st.seat || g.traffic?.riding) { if (W.on) { W.stop(); task = null; WL.cur = null; decT = 0; } return; }
@@ -352,7 +381,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       const me = task;
       if (me) {
         if (me.ph === 'do' && (me.t -= dt) <= 0) return done(me);
-        me.chat?.update(me.t);
+        me.chat?.update(me.t, st, dt);
         if (me.ph === 'pause' && (me.t -= dt) <= 0) { me.ph = 'stroll'; me.next?.(); }
         if (me.ph === 'stroll' || me.ph === 'pause') me.left -= dt;
         if (me.ph === 'stay' && (me.t -= dt) <= 0) me.next?.();

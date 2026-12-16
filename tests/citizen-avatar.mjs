@@ -62,7 +62,9 @@ tick(); assert.equal(a[0]._av, 1, 'stable at distance ties');
 tick(a[1].npc.uuid); assert.equal(near.count, 0);
 queue.shift()(); await Promise.resolve(); tick(a[1].npc.uuid);
 assert.equal(a[1]._av, 1);
-a[1].sit = true; tick(); assert.equal(a[0]._av, 1); assert.equal(a[1]._av, 0);
+a[1].sit = true; a[1].st = { seatHeight: .462 }; a[1].wt = 10;
+tick(); assert.equal(a[1]._av, 1, 'the same detailed avatar rests on a known bench');
+a[1].st = null; tick(); assert.equal(a[0]._av, 1); assert.equal(a[1]._av, 0);
 a[0].ph = true; a[0].wt = 6; tick(); assert.equal(a[0]._av, 1, 'phone uses shared avatar');
 a[0].ph = false; a[0].avatar = { ...a[0].avatar, face: 8 };
 tick(); tick(); assert.equal(queue.length, 1);
@@ -184,6 +186,35 @@ for (const [arch, [sex]] of Object.entries(ARCH)) {
   assert.ok(await mgr.apply(p, false));
   assert.deepEqual(mgr.profile, d.profile, arch + ' identical normalized profile when possessed');
   assert.deepEqual(skins.casual.children.at(-1).scale.toArray(), d.obj.scale.toArray());
+  const h = 37.25, seat = { sit: true, st: { seatHeight: .462 }, _gy: h, x: 17, z: 13, gaitMode: -2, yaw: .35 };
+  const hip = () => d.obj.getObjectByName('UpperLegL').getWorldPosition(new THREE.Vector3()).y - h;
+  d.obj.rotation.y = seat.yaw;
+  d.step(1/60, 0, undefined, seat);
+  const initial = hip();
+  assert.ok(initial > .50 && initial < .60, arch + ' mid-rest arrival already seated');
+  seat.chat = 1;
+  seat.hdY = .85;
+  for (let i = 0; i < 36; i++) d.step(1/60, 0, undefined, seat);
+  const up = new THREE.Vector3(0,1,0), point = new THREE.Vector3(), anchor = new THREE.Vector3(seat.x,h,seat.z);
+  d.obj.getObjectByName('Head').getWorldDirection(point).applyAxisAngle(up,-seat.yaw);
+  assert.ok(point.x > .6 && point.y > -.04 && d.obj.rotation.y === seat.yaw, arch + ' looks up at a speaker without turning the seat');
+  assert.ok(Math.abs(hip() - initial) < .01, arch + ' seat height does not drift');
+  d.obj.updateMatrixWorld(true);
+  let y = Infinity;
+  d.obj.traverseVisible(m => {
+    if (!m.isSkinnedMesh) return;
+    for (let i = 0; i < m.geometry.attributes.position.count; i++) {
+      m.getVertexPosition(i, point).applyMatrix4(m.matrixWorld).sub(anchor).applyAxisAngle(up,-seat.yaw);
+      if (Math.abs(point.x) < .16 && Math.abs(point.z) < .16) y = Math.min(y, point.y);
+    }
+  });
+  assert.ok(Math.abs(y - seat.st.seatHeight) < .03, arch + ' clear seat edge, supported hips ' + y);
+  seat.sit = false;
+  seat.chat = 0;
+  seat.gaitMode = 1;
+  for (let i = 0; i < 32; i++) d.step(1/60, 1.25, undefined, seat);
+  assert.ok(hip() > .43 * p.heightM, arch + ' stands after leaving the bench');
+  assert.deepEqual([d.obj.position.x, d.obj.position.z], [17, 13]);
   d.dispose();
 }
 console.log('[PASS] all nine GLB bodies, height, proportions, world position and possession');

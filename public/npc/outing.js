@@ -221,6 +221,34 @@ const liked = {
 const visited = (r,o,k) => !!r[k] && r[k].key === o[k];
 const favorite = (r,o) => o?.origin === r.first?.key && o?.favorite &&
   visited(r,o,o.favorite) && r[o.favorite];
+// A nearby public place can set the bearing of a short post-meal walk.
+// This is not a trip to the pin. Only try connected, loaded pavement on
+// this level. The ordinary walker still decides the path and crossings.
+export function familiarStep(route, o, p, coll, toX, toZ) {
+  const pin = favorite(route,o);
+  if (!pin || selectedStop(route,o) !== pin || !coll?.sidewalkAt || !toX || !toZ) return;
+  const dx = toX(pin.lon)-p.x, dz = toZ(pin.lat)-p.z, d = Math.hypot(dx,dz);
+  if (!(d > 25 && d <= 1000) || d > 160 &&
+      Math.hypot(toX(route.first.lon)-p.x,toZ(route.first.lat)-p.z) > 160) return;
+  const y = coll.sidewalkAt(p.x,p.z);
+  if (!Number.isFinite(y) || !(Math.abs(y-p.y) < .5)) return;
+  const bearing = Math.atan2(dx,dz);
+  let best, gain = 4;
+  for (const offset of [0,1,-1,2,-2,3,-3]) {
+    const a = bearing + offset * Math.PI/8, ux = Math.sin(a), uz = Math.cos(a);
+    let prev = y;
+    for (let i = 2; i <= 16; i += 2) {
+      const x = p.x + i*ux, z = p.z + i*uz, h = coll.sidewalkAt(x,z);
+      if (!Number.isFinite(h) || Math.abs(h-prev) > .5) break;
+      const closer = d - Math.hypot(dx-i*ux,dz-i*uz);
+      if (i >= 8 && closer > gain) { best = {x,z,y:h,pin}; gain = closer; }
+      prev = h;
+    }
+    if (gain >= 12) break;
+  }
+  return best;
+}
+
 // After an introduction the first place named by the second person is
 // different from the first person's. Show the actual destinations instead.
 export function directionLabel(route,o,text) {

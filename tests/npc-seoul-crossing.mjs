@@ -3,6 +3,7 @@
 // node tests/npc-seoul-crossing.mjs --yongsan
 // node tests/npc-seoul-crossing.mjs --kerb
 // node tests/npc-seoul-crossing.mjs --alley
+// node tests/npc-seoul-crossing.mjs --alley-cross
 // node tests/npc-seoul-crossing.mjs --survey 37.4813 126.9527
 // Append --points to list the centre of each pavement or crossing gap.
 // Other survey centres are Gangnam (37.49798 127.02761), Wangsimni
@@ -41,9 +42,9 @@ const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'chunks/manifest.json
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
 const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey ? 1 : 0;
 const kerb = process.argv[2] === '--kerb';
-const alley = process.argv[2] === '--alley';
-const lat = alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
-const lon = alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
+const alley = process.argv[2] === '--alley', alleyCross = process.argv[2] === '--alley-cross';
+const lat = alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
+const lon = alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
 const X = (lon - O.lon) * O.kx, Z = (O.lat - lat) * O.kz;
 const TX = Math.floor(X / CHUNK_SIZE), TZ = Math.floor(Z / CHUNK_SIZE);
 // files from public/ for every fetch (relative, ./, or file:// under public)
@@ -195,12 +196,57 @@ if (alley || survey) {
     for (const e of [0,1]) for (const [b,f,cross] of (e?a.n1:a.n0))
       if (!cross && (a.c>4 || b.c>4) && order.get(a)<order.get(b)) probe(end(a,e),end(b,f));
   }
-  console.log({points,hits,nearest,length});
+  // The broad-street test above only traverses endpoint links. Check
+  // connections to interior pavement vertices independently as well.
+  let exits=0;
+  for (const a of chains) if (a.c>4 && manifest.chunks[a.tx+','+a.tz]) for (const e of [0,1]) {
+    const hop=e?a.hp1:a.hp0;
+    if (!hop) continue;
+    const [b,v,cross]=hop, [x,z]=end(a,e);
+    const dx=b.p[v*2]-x,dz=b.p[v*2+1]-z,d=Math.hypot(dx,dz);
+    assert.ok(b.c<=4 && !cross && v>0 && v<b.p.length/2-1 && d>0 && d<=5 && (b.n0.length||b.n1.length));
+    for (let i=0,n=Math.ceil(d/.1),y0=coll.sidewalkAt(x,z);i<=n;i++) {
+      const u=x+dx*i/n,w=z+dz*i/n,y=coll.sidewalkAt(u,w);
+      assert.ok(Math.abs(y-y0)<.2 && cAt(u,w)!==3 && !coll.push({x:u,z:w},.4,y),'continuous pavement to the corner');
+      for (const off of [0,-.4,.4]) {
+        const px=u+off*dz/d,pz=w-off*dx/d;
+        assert.ok(coll.roofAt(px,pz,Infinity)<-1e8 && !coll.inTrafficLane(px,pz,hAt(px,pz)),'avoid the lane and building');
+      }
+      y0=y;
+    }
+    exits++;
+  }
+  console.log({points,hits,nearest,length,exits});
   if(alley){
     assert.ok(coll.inTrafficLane(X,Z,hAt(X,Z)));
     assert.ok(!coll.inTrafficLane(X,Z,hAt(X,Z)+5),'do not shadow a different deck');
     assert.ok(length>1200 && points>3000 && nearest>3 && nearest<18,'preserve the market alleys');
     assert.equal(hits,0,'shared lanes do not cross wide roads');
+
+    // Seoul Natl Univ station market. Both ends of this street were
+    // turning walkers back onto the parallel lane instead of the sidewalk.
+    const lane=chains.find(a=>a.c>4 && Math.hypot(a.p.at(-2)+2107.9437,a.p.at(-1)-9400.7913)<.03);
+    assert.ok(lane?.hp1 && lane.n1.length===1 && lane.n1[0][0].c>4,'pavement exit alongside the return path');
+    const [path,vi]=lane.hp1, [ex,ez]=end(lane,1), tx=path.p[vi*2],tz=path.p[vi*2+1];
+    const dx=ex-lane.p.at(-4), dz=ez-lane.p.at(-3), r=2/Math.hypot(dx,dz);
+    const visitor={
+      npc:{uuid:'market-visitor',age:28,displayName:'빈',districtShort:npc.activeGu},arch:npc.crowd[0].arch,
+      isCrowd:true,x:ex-dx*r,z:ez-dz*r,y:hAt(ex-dx*r,ez-dz*r),vi:lane.p.length/2-1,d:1,pts:lane.p,ch:lane,ln:0,
+      activity:'walk',spd:1.4,spd0:1.4,hs:1,hs0:2,hM:1.7,yaw:Math.atan2(dx,dz),p:0,c:0x879cac,sw:.23
+    };
+    const previous=npc.crowd.splice(0,npc.crowd.length,visitor);
+    let reached=false;
+    for (let i=0;i<190;i++) {
+      const {x,z}=visitor;
+      step();
+      const {x:u,z:w,y}=visitor;
+      assert.ok(npc.crowd.includes(visitor) && Math.hypot(u-x,w-z)<.08,'no replacement or jump');
+      assert.ok(!visitor.xg && !visitor._crossWalk && !coll.inTrafficLane(u,w,hAt(u,w)) && !coll.push({x:u,z:w},.4,y));
+      if (visitor.ch===path && Math.hypot(u-tx,w-tz)<.4) reached=true;
+    }
+    assert.ok(reached && visitor.ch===path && Math.hypot(visitor.x-tx,visitor.z-tz)>1,'continue along the pavement');
+    assert.ok((visitor.x-tx)*(tx-ex)+(visitor.z-tz)*(tz-ez)>0,'do not double back on entry');
+    npc.crowd.splice(0,npc.crowd.length,...previous);
 
     // Same pavement and separation as a mobile conversation interrupted
     // by the refresh. Force the half-hour key even without a census worker.
@@ -354,6 +400,42 @@ function atEnd(ch,side,link,uuid) {
     spd:1.2,spd0:1.2,hs:1,hs0:choices.indexOf(link)+choices.length-1,hM:1.7,yaw:0,p:0,c:0x879cac,sw:.23
   };
   return {actor,x,z,red:0,entered:0,done:0,goal:link[0]};
+}
+
+// From a Gangnam side street to the opposite pavement. Only the citizen's
+// starting pose is staged. The signal, paint and vehicle routes are live.
+if (alleyCross) {
+  const lane=chains.find(a=>a.c>4 && Math.hypot(a.p.at(-2)-X,a.p.at(-1)-Z)<.02);
+  assert.ok(lane?.hp1,'the alley has an exit onto the sidewalk');
+  const [path,v]=lane.hp1, zebra=path.n1.find(q=>q[3]);
+  assert.ok(zebra,'a painted crossing at the end of that sidewalk');
+  const [ax,az,bx,bz]=zebra[3], mx=(ax+bx)/2, mz=(az+bz)/2;
+  assert.ok(T.pedLight(mx,mz));
+  const {actor:w,x,z}=atEnd(lane,1,lane.n1[0],'gangnam-walker');
+  const dx=x-lane.p.at(-4), dz=z-lane.p.at(-3), r=2/Math.hypot(dx,dz);
+  Object.assign(w,{x:x-r*dx,z:z-r*dz,spd:1.4,spd0:1.4,ln:0,hs0:2,yaw:Math.atan2(dx,dz)});
+  w.y=hAt(w.x,w.z);
+  npc.crowd.length=npc.active.length=0;
+  npc.crowd.push(w);
+  let reached=0, held=0, start=0, finish=0, road=0;
+  for(let i=1;i<=1200 && !finish;i++) {
+    const px=w.x,pz=w.z,waiting=w.xg,go=waiting && T.pedGo(mx,mz,bx-ax,bz-az,0,1);
+    npc.update(.05,st.pos,env.tod,'clear');
+    T.update(.05,st.pos,null,npc);
+    assert.ok(npc.crowd.includes(w) && Math.hypot(w.x-px,w.z-pz)<.1,'no jump or replacement');
+    assert.ok(!coll.push({x:w.x,z:w.z},.4,w.y),'no building or wall');
+    if (!reached && w.ch===path && Math.hypot(w.x-path.p[v*2],w.z-path.p[v*2+1])<.4) reached=i;
+    if (w.xg && !held) held=i;
+    if (waiting && !w.xg) { assert.ok(go && w._crossWalk,'leave only on steady walk'); start=i; }
+    if (coll.inTrafficLane(w.x,w.z,hAt(w.x,w.z))) {
+      assert.ok(w._crossWalk && stripe(w.x,w.z)===2,'stay on the marked crossing');
+      road++;
+    }
+    if (w.ch===zebra[0]) finish=i;
+  }
+  assert.ok(reached && reached<held && held<start && start<finish && road>0);
+  console.log('[PASS] From a Gangnam alley across the junction at 20 Hz',{reached,held,start,finish,road});
+  process.exit(0);
 }
 
 if (yongsan) {

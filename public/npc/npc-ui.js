@@ -1,9 +1,9 @@
-import { bondStatus } from './bond-greeting.js';
+import { bondStatus, seoulDay } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie } from './citizen-ties.js';
 import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
-  walkStory, reverseStart, reverseWalk } from './outing.js';
+  walkStory, reverseStart, reverseWalk, familiarStep } from './outing.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies, discretionChoice } from './memory-lines.js';
 // 시민 서랍(대화, 소문, 관계도), 브라우저 AI 선택, 시민으로 살아보기. 메인 번들 밖 모듈이라 JS 예산에 들지 않는다.
 // src/npc/index.js가 템플릿을 읽은 뒤 불러오며, 필요한 함수와 상태(S, 게터와 세터)를 X로 넘긴다.
@@ -40,7 +40,7 @@ function needsSpace(bond, at) {
 // Consider known neighbours even when the population renderer changes.
 // Only scan the crowd at a decision. During a chat, recheck the chosen
 // actor alone so a drawer interaction or a missed crossing takes priority.
-export function autoContacts({ S, st, coll, social, bondBook }) {
+export function autoContacts({ S, st, coll, social, bondBook, toX, toZ }, life) {
   const available = (a, crowd, now, partner) => {
     const id = a.npc?.uuid, p = st.pos;
     if (!id || S.open || S.ride?.ag || st.inCar || st.bike || st.onGround === false ||
@@ -55,6 +55,35 @@ export function autoContacts({ S, st, coll, social, bondBook }) {
       (!coll?.kindAt || coll.kindAt(a.x,a.z) === 2);
   };
   return {
+    retrace(c) {
+      const guide = S.outingHost;
+      if (!guide || !life || c.n !== life.n || guide.uuid === c.n.uuid ||
+          !c.done || !['lunch_local','cafe_break','park_leisure'].includes(c.b[2]) ||
+          c.rain || !(c.h >= 6 && c.h < 21) || S.open || S.ride || S.disposed ||
+          st.mode !== 'walk' || st.bike || st.inCar || st.seat || !st.onGround) return;
+      const id = guide.uuid, journal = social.journal, person = journal.recall(id);
+      const o = person?.outing, at = Date.now(), q = person?.promise;
+      if (!person?.visits || !person.place || person.place !== S.curGu || !o?.favorite ||
+          o.retraced || o.fresh || o.sent || o.returning || o.next !== o.favorite ||
+          at - o.at < 60000 || at - o.at >= 7*86400000 || needsSpace(bondBook?.[id]?.bond,at) ||
+          q?.style === 'quiet' || q?.phase === 'declined') return;
+      // Social dates follow KST. A solo citizen can also have slept through
+      // a simulated midnight since choosing the walk in this very body.
+      const then = life.liked, day = life.done;
+      const soloNight = !c.online && then?.at === o.at && then.id === id && then.day !== day;
+      if (!soloNight && seoulDay(o.at) === seoulDay(at)) return;
+      const t = familiarStep(destinations(guide),o,st.pos,coll,toX,toZ);
+      if (!t) return;
+      return {...t,name:guide.displayName,finish() {
+        if (S.open || S.ride || S.disposed || S.outingHost !== guide || journal !== social.journal ||
+            day !== life.done || st.mode !== 'walk' || st.seat || st.inCar || st.bike || !st.onGround ||
+            needsSpace(bondBook?.[id]?.bond,Date.now()) ||
+            !(Math.hypot(st.pos.x-t.x,st.pos.z-t.z) <= 3) || !(Math.abs(st.pos.y-t.y) < .8)) return;
+        journal.apply({type:'outing',id,action:'retrace',at:Date.now(),ref:o.at,
+          origin:o.origin,kind:o.favorite,pin:t.pin.key});
+      }};
+    },
+
     exchange(a, c) {
       const id = a.npc.uuid, b = bondBook?.[id]?.bond, h = social.journal.recall(id);
       const now = Date.now(), lapse = now - h?.last;
@@ -511,7 +540,7 @@ export function create(X) {
         if (!life || S.disposed) return;
         lx = module.create({ g, nav, data, ui, coll: X.coll, toast: onToast, find: findNpc, affinity: pAff,
           remember: (me, peer, line) => rememberGreeting(X, me, peer, line),
-          contacts: autoContacts(X), active: () => S.active });
+          contacts: autoContacts(X, life), active: () => S.active });
       }).catch(() => {}).finally(() => { lxP = null; });
     }
     S.simClockH = hr ?? (quiet ? S.simClockH ?? effH() : n.plan.find(r => r[2] !== 'home_rest')?.[0] ?? effH());
@@ -832,6 +861,7 @@ export function create(X) {
           kind:trip.kind,pin:trip.pin,start:trip.start,to:trip.to,ref:trip.ref,here:trip.here})) reply = '';
       else {
         if (trip.action === 'prefer') {
+          if (life) life.liked = {id:n.uuid,at:now,day:life.done};
           const intro = friendWalk(n,journal,findNpc,true);
           if (intro) reply += ` 그다음 길은 제 친구 ${intro.friend.displayName} 씨에게도 물어보세요.`;
         }

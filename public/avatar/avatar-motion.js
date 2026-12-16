@@ -73,7 +73,7 @@ export function createMotion(THREE, opt = {}) {
   // 절차 모션: 클립(Idle/Walk/Run) 위에 몸의 앞,옆,위 축(월드)으로 덧입힌다. 팔다리 로컬 축은 좌우와 체형마다 달라서
   // 로컬 오일러 부호만 뒤집으면 한쪽 팔이 몸 안으로 파고든다. 그래서 팔, 몸통, 머리, 다리 모두 몸 기준 축으로 돌린다.
   // mo: air 공중 시간, vy 수직 속도, jv 점프 종류, lead 앞발, landS 착지 세기, still 가만히 선 시간, fid 지금 하는 잔동작
-  const mo = { air: 0, vy: 0, fallW: 0, jumpW: 0, landT: 0, landD: .32, landS: 1, hitT: 0, t: 0, force: null, sitT: 0, sitW: 0, jv: 0, lead: 0,
+  const mo = { air: 0, vy: 0, fallW: 0, jumpW: 0, landT: 0, landD: .32, landS: 1, hitT: 0, t: 0, force: null, seatRequested: false, seatPhase: 0, seatStyle: 1, sitW: 0, jv: 0, lead: 0,
     still: 0, idleW: 0, swW: 0, swB: 0, swC: 0, swPh: 0, pit: 0, fid: null, fidN: 5, fid0: '', look: [0, 0], lookC: [0, 0], lookN: 2, moveW: 0, runW: 0, yaw: null, turn: 0, sym: false };
   const ease = (a, b, k) => a + (b - a) * Mn(1, k), sm = x => (x = Mn(1, Mx(0, x)), x * x * (3 - 2 * x)), cl1 = x => Mn(1, Mx(-1, x));
   const _Fw = V3(), _Rt = V3(), _Up = V3(0, 1, 0), _d = V3(), _ax = V3(), _p1 = V3(), _p2 = V3(), _tg = V3();
@@ -95,10 +95,15 @@ export function createMotion(THREE, opt = {}) {
     return sm(x / .21) * sm((.53 - x) / .32);
   };
   const FIDS = {
-    phone: [5.2, (u, t) => {
+    phone: [5.2, (u, t, side, ins) => {
       const scroll = swipe(t), read = sm((t - .3) * 2) * sm((4.9 - t) * 2);
-      return { a: [[.02, .83, 1.84, .44, .64], [.01, .62 + scroll * .08, 1.9, .28 + scroll * .31, 1.01]],
-        hd: [.38 * read - scroll * .045, .08, -.035], to: [.1, .035, 0] };
+      // Extend the supporting arm instead of hunching over the screen.
+      // A deeper torso extends both arms along Z, while a larger head
+      // brings the eyes closer. Leave a small downward angle for the eyes.
+      const scale = ins.w.scale, head = ins.pb[9]?.scale.y || 1;
+      const pitch = Mn(.57, Mx(.32, .45 * (1 + head - scale.z / Mx(.001, scale.y))));
+      return { a: [[-.22, 1.4, .54, .03, .5], null],
+        hd: [pitch * read - scroll * .01, .02, -.035], to: [0, .035, 0] };
     }],
     shade: [3.1, (u, t, s) => {
       const turn = s * .28 * Ms(PI * 2 * u);
@@ -168,7 +173,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
-  function buildP(S, sitDy) {
+  function buildP(ins, sitDy, nod) {
     clrP();
     const { fallW: fw, jumpW: jw, sitW: sw, t } = mo, lw = mo.landT > 0 ? Ms(PI * Mn(1, mo.landT / mo.landD)) : 0;
     if (fw > .01) {
@@ -177,42 +182,66 @@ export function createMotion(THREE, opt = {}) {
       addP(fw, { a: [[1.25 + sL, .25 * Ms(t * 7), .5 + sR], [1.25 + sR, .25 * Ms(t * 7 + 1.3), .5 + sL]], F: [.35 - pL, .35 + pL], K: [.7 - pL * .6, .7 + pL * .6], to: [-.18, 0, 0], hd: [-.25, Ms(t * 5) * .2, 0] });
     }
     if (jw > .01) addP(jw * (1 - fw), jumpP(mo.jv, Mn(1, Mx(0, mo.vy / 7)), mo.lead));
-    // 앉기: 허벅지 앞으로 90도, 정강이 아래로, 손은 무릎 쪽(벤치,의자, city-interact가 매 프레임 sit()을 부름)
     if (mo.reach) addP(mo.reach, { a: both([.14, 1.12, .55]), hd: [.08, 0, 0] });
-    if (sw > .01) addP(sw, { F: [1.5, 1.5], K: [1.5, 1.5], a: both([.1, .45, .7]), dy: sitDy });
+    if (sw > 0) {
+      // Shift forward as the knees bend, then settle with a gentle breath.
+      const lean = .11 + mo.seatStyle * .059 + .015 * Ms(t * 1.7) + 1.2 * (1 - sw);
+      addP(sw, { to: [lean, .15 * mo.lookC[0], (mo.seatStyle - 1.5) * .014], hd: [mo.lookC[1] - lean * .45, mo.lookC[0], 0], dy: sitDy });
+    }
     // 착지: 무릎 굽혀 웅크리고 몸통 앞으로, 팔은 앞으로 내밀어 균형
     if (lw > .01) addP(lw * mo.landS, { a: both([.3, .55, .55]), F: [.7, .7], K: [1.25, 1.25], to: [.32, 0, 0], hd: [-.2, 0, 0], dy: -.2 });
     if (mo.swW > .01) swimP(mo.swW, mo.swB, mo.swC, mo.swPh, t);
     // 걷기,달리기: 빠를수록 앞으로 기울고, 돌 때는 도는 쪽으로 몸을 눕히고 고개를 먼저 돌린다
     const tr = mo.turn * (1 - fw);
     addP(1, { to: [.03 * mo.moveW + .09 * mo.runW, .12 * tr, -.16 * tr * (.4 + mo.runW)], hd: [-.02 * mo.runW, .3 * tr, 0] });
+    if (nod) { P.to[0] += .035 * nod; P.hd[0] += .16 * nod; }
+    if (mo.listenYaw) P.hd[1] += mo.listenYaw * (1 - mo.idleW);
     // 가만히: 숨쉬기, 몸무게 옮기기, 가끔 두리번, 잔동작
     const iw = mo.idleW;
     if (iw > .01) {
       addP(iw, { to: [Ms(t * 1.7) * .018, Ms(t * .31) * .035, Ms(t * .43) * .03], hd: [mo.lookC[1], mo.lookC[0], Ms(t * .37) * .02], a: both([.03 + Ms(t * 1.7) * .02, 0, .08]) });
       const fd = mo.fid && FIDS[mo.fid.k];
-      if (fd) { const u = mo.fid.t / fd[0]; addP(iw * sm(mo.fid.t / .45) * sm((fd[0] - mo.fid.t) / .5), fd[1](u, mo.fid.t, mo.fid.s, S)); }
+      if (fd) { const u = mo.fid.t / fd[0]; addP(iw * sm(mo.fid.t / .45) * sm((fd[0] - mo.fid.t) / .5), fd[1](u, mo.fid.t, mo.fid.s, ins)); }
     }
     let n = P.dy * P.dy; for (const a of P.a) for (const v of a) n += v * v; for (const v of [...P.to, ...P.hd, ...P.F, ...P.K]) n += v * v;
     return n > 1e-6;
   }
 
   // Turn the hand toward a world-space target without assuming the wrist bind axes.
-  const aimHand = (wrist, tip, target, weight) => {
+  const aimHand = (wrist, tip, target, weight, roll = 0) => {
     if (!tip) return;
     wrist.getWorldPosition(_p1);
     _d.subVectors(tip.getWorldPosition(_p2), _p1).normalize();
     target.sub(_p1).normalize();
     _ax.crossVectors(_d, target);
     if (_ax.lengthSq() > 1e-6) rotW(wrist, _ax.normalize(), _d.angleTo(target) * weight);
+    if (roll) rotW(wrist, target, roll * weight);
   };
 
-  // Reach for the shared umbrella with the nearer arm. Solve the elbow
-  // triangle in world space so the walk clip can keep swinging the other arm.
+  // Solve the elbow triangle in world space. The palm axes for both
+  // rigs are +Y toward the knuckles, -Z into the palm.
+  const armPose = () => ({ start: V3(), dir: V3(), bend: V3(), hand: new THREE.Quaternion() });
+  function reach(upper, elbow, wrist, { start, dir, bend, hand }, goal, weight, out = 0) {
+    const hi = elbow.getWorldPosition(_p1).distanceTo(start), lo = wrist.getWorldPosition(_p2).distanceTo(_p1);
+    const d = dir.subVectors(goal,start).length();
+    if (d < .001) return false;
+    dir.multiplyScalar(1 / d);
+    const along = Mn(hi, Mx(-hi, (hi * hi - lo * lo + d * d) / (2 * d)));
+    bend.copy(_Fw).multiplyScalar(-.6).sub(_Up).addScaledVector(_Rt, out);
+    bend.addScaledVector(dir,-bend.dot(dir)).normalize();
+    bend.multiplyScalar(Math.sqrt(Mx(0,hi * hi - along * along))).addScaledVector(dir,along).add(start);
+    aimHand(upper,elbow,bend,weight);
+    aimHand(elbow,wrist,goal,weight);
+    wrist.parent.getWorldQuaternion(_pq);
+    wrist.quaternion.slerp(hand.premultiply(_pq.invert()),weight);
+    return true;
+  }
+
+  // Reach for the shared umbrella with the nearer arm.
   function holdUmbrella(ins, canopy) {
     const [left,right,el,er] = ins.pb, wl = ins.pb[12], wr = ins.pb[13];
     if (!left || !right || !el || !er || !wl || !wr) return;
-    const arm = ins.rainArm ||= {start:V3(), dir:V3(), bend:V3(), hand:new THREE.Quaternion()};
+    const arm = ins.rainArm ||= armPose();
     const { start, dir, bend, hand } = arm;
     // Solve in an unstretched rig. Body width scales X and Z together, but
     // world-space rotations through a nonuniform parent skew the wrist.
@@ -245,31 +274,65 @@ export function createMotion(THREE, opt = {}) {
     // Set the desired palm orientation in world space. The grip is just
     // proximal to the metacarpal heads (147 to 152 mm on the middle ray).
     upper.getWorldPosition(start);
-    const reach = Mn(1, Mx(0, (Ma(_p1.subVectors(goal,start).dot(_Rt)) - .30) * 5));
+    const span = Mn(1, Mx(0, (Ma(_p1.subVectors(goal,start).dot(_Rt)) - .30) * 5));
     if (canopy.solo) dir.copy(_Fw).multiplyScalar(.96).addScaledVector(_Rt,s*.28);
-    else dir.copy(_Rt).multiplyScalar(s*(.78 + reach*.21)).addScaledVector(_Fw,.626 - reach*.55).normalize();
+    else dir.copy(_Rt).multiplyScalar(s*(.78 + span*.21)).addScaledVector(_Fw,.626 - span*.55).normalize();
     bend.copy(_Up).multiplyScalar(s);
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
     wrist.getWorldScale(_p1);
     goal.sub(_p2.set(0,.123*_p1.y,-.029*_p1.z).applyQuaternion(hand));
-    const hi = elbow.getWorldPosition(_p1).distanceTo(start), lo = wrist.getWorldPosition(_p2).distanceTo(_p1);
-    const d = dir.subVectors(goal,start).length();
-    if (d < .001) { root.scale.x = root.scale.z = width; return; }
-    dir.multiplyScalar(1 / d);
-    const along = Mn(hi, Mx(-hi, (hi * hi - lo * lo + d * d) / (2 * d)));
-    bend.copy(_Fw).multiplyScalar(-.6).sub(_Up);
-    bend.addScaledVector(dir,-bend.dot(dir)).normalize();
-    bend.multiplyScalar(Math.sqrt(Mx(0,hi * hi - along * along))).addScaledVector(dir,along).add(start);
-    aimHand(upper,elbow,bend,canopy.weight);
-    aimHand(elbow,wrist,goal,canopy.weight);
-    wrist.parent.getWorldQuaternion(_pq);
-    wrist.quaternion.slerp(hand.premultiply(_pq.invert()),canopy.weight);
+    if (!reach(upper,elbow,wrist,arm,goal,canopy.weight)) { root.scale.x = root.scale.z = width; return; }
     arm.active = fingers;
     for (const [b,saved,point] of fingers) {
       saved.copy(b.quaternion);
       aimHand(b,b.children[0],wrist.localToWorld(_tg.copy(point)),canopy.weight);
     }
     root.scale.x = root.scale.z = width;
+  }
+
+  // Solve the vertical chain in the sagittal plane. Keep the lateral spread
+  // of the idle clip. On a high stool the thighs still need seat support,
+  // so allow the feet to hang when the floor is out of comfortable reach.
+  function seatLeg(hip, knee, i, sitDy) {
+    const a = _p1.setFromMatrixPosition(hip.matrixWorld);
+    const b = _p2.setFromMatrixPosition(knee.matrixWorld);
+    const ankle = _tg.setFromMatrixPosition(_r[i]).applyMatrix4(knee.matrixWorld);
+    const drop = a.y - ankle.y + P.dy;
+    ankle.sub(b);
+    b.sub(a);
+    const f = b.dot(_Fw), k = ankle.dot(_Fw);
+    const thigh = Mh(f, b.y), shin = Mh(k, ankle.y);
+    if (!thigh || !shin) return;
+    const angle = Math.atan2(k, -ankle.y);
+    // A park bench can be a high seat for a child. Use the final drop and
+    // actual limb lengths, not the catalogue height of the chair.
+    const high = sm(((drop + sitDy - P.dy - shin) / thigh - .30) * 4);
+    const step = (mo.seatStyle & 1 ? -.1 : .1) - .055;
+    const tuck = ease(angle, (i ? step : -step) - .28 * high, mo.sitW);
+    const bend = Mx((1.27 + .22 * high) * mo.sitW, Math.acos(cl1((drop - shin * Mc(tuck)) / thigh)));
+    P.F[i] = bend - Math.atan2(f, -b.y);
+    P.K[i] = P.F[i] + angle - tuck;
+  }
+
+  // Rest the hands on the actual thighs, palms angled down and inward.
+  // Hold the wrist height relative to the knee as the torso breathes.
+  function restHand(ins, i, side) {
+    const upper = ins.pb[i], elbow = ins.pb[i+2], wrist = ins.pb[i+12];
+    if (!upper || !elbow || !wrist) return;
+    const arm = ins.lapArm ||= armPose();
+    const { start, dir, bend, hand } = arm;
+    const a = ins.pb[i+4].getWorldPosition(_p1), b = ins.pb[i+6].getWorldPosition(_p2);
+    const len = a.distanceTo(b);
+    const span = (i ? .36 : .5) + (mo.seatStyle & 2 ? .025 : -.01) * side;
+    // Measured on the posed GLB: the pleated skirt sits about 5 cm above
+    // the trouser surface under the hand.
+    const cloth = ins.p?.legs === 'f-formal-legs' ? .053 : 0;
+    const goal = _tg.copy(a).lerp(b, span).addScaledVector(_Up, len * .243 + cloth).addScaledVector(_Rt, side * .012);
+    dir.subVectors(b,a).addScaledVector(_Rt, -side * .075).addScaledVector(_Up, -.053).normalize();
+    bend.crossVectors(dir, _Up).normalize();
+    hand.setFromRotationMatrix(_m.makeBasis(bend, dir, _ax.crossVectors(bend,dir)));
+    upper.getWorldPosition(start);
+    reach(upper,elbow,wrist,arm,goal,sm(mo.seatPhase * 1.4),side * .26);
   }
 
   function overlay(ins, citizen) {
@@ -282,14 +345,22 @@ export function createMotion(THREE, opt = {}) {
     // 팔이 몸 어느 쪽에 붙었는지(+1 오른쪽 축, -1 반대): 좌우 대칭은 이 부호로만 만든다
     const S = [aL, aR].map((u, i) => u && to ? Math.sign(u.getWorldPosition(_p1).sub(to.getWorldPosition(_p2)).dot(_Rt)) || (i ? -1 : 1) : (i ? -1 : 1));
     ins.S = S;
-    // 허벅지 관절에서 바지 아랫면까지 약 8.5cm. 의자 높이와 체형에 맞춰
+    // 허벅지 관절에서 바지 아랫면까지 약 10cm. 의자 높이와 체형에 맞춰
     // 관절을 좌판에 정렬하고 앉는 동작의 가중치로 서서히 내린다.
-    let sitDy = -.45;
-    if (!citizen && mo.sitW > .01 && mo.seatHeight != null && uL && uR) {
+    const seated = mo.sitW > 0 && uL && uR && lL && lR;
+    let sitDy = 0, shift = 0;
+    if (seated) {
+      mo.seatStyle = citizen ? citizen.hs0 & 3 : 1;
       const hips = (uL.getWorldPosition(_p1).y + uR.getWorldPosition(_p2).y) * .5;
-      sitDy = mo.seatHeight + .085 - (hips - ins.w.matrixWorld.elements[13] + ins.wy);
+      const stature = ins.w.scale.y / (ins.sc0 || 1);
+      const height = mo.seatHeight ?? .462;
+      sitDy = height + .099 * Mn(1, stature) - (hips - ins.w.matrixWorld.elements[13] + ins.wy);
+      // Shorter thighs need to start nearer the front of a deep bench.
+      // On a high stool the legs dangle and the hips stay centred.
+      const edge = Mn(.085, Mx(0, 1 - stature)) * (1 - sm((height - .5) * 6));
+      shift = .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW) + edge * mo.sitW;
     }
-    const on = buildP(S, sitDy);
+    const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
     if (citizen) {
       // 거리 인물의 루트는 길 위의 월드 좌표다. 군중 셰이더와 같은 자세와 시선을 뼈에만 더한다.
       // Driver overlays use the same joint axes and foot correction as seated citizens.
@@ -298,8 +369,27 @@ export function createMotion(THREE, opt = {}) {
       const q = citizen.pq || 0, lean = q < .5 ? -q * .14 : (q - .5) * .44;
       P.to[0] += lean;
       P.hd[0] += lean * .25;
-      if (Ma(citizen.hdY || 0) > .01) P.hd[1] = citizen.hdY;
+      if (Ma(citizen.hdY || 0) > .01 || seated && citizen.chat) P.hd[1] = citizen.hdY || 0;
+      if (seated && mo.seatTalk) {
+        const shoulder = mo.seatTalk * (citizen.hdY || 0) * .18;
+        P.to[1] += shoulder;
+        P.hd[1] -= shoulder;
+        P.hd[0] -= mo.seatTalk * .2;
+      }
     } else ins.w.position.y = ins.wy + P.dy;
+    // Clear the front edge while the knees are still flexing. Restore the
+    // original anchor even when a cached double finishes standing up.
+    if (seated || ins.wasSeated) {
+      if (!citizen) ins.w.position.z += shift;
+      else if (Number.isFinite(citizen._gy)) {
+        ins.w.position.y = citizen._gy + ins.wy + P.dy;
+        if (Number.isFinite(citizen.x) && Number.isFinite(citizen.z)) {
+          ins.w.position.x = citizen.x + _Fw.x * shift;
+          ins.w.position.z = citizen.z + _Fw.z * shift;
+        }
+      }
+      ins.wasSeated = !!seated;
+    }
     if (ins.phone) ins.phone.visible = false;
     if (!on && !ins.ankles && !citizen) return;
     // 발 뼈는 Root에 붙은 IK식이라 무릎을 굽혀도 안 따라온다: 덧입히기 전 정강이 기준 상대 행렬을 재 두었다가 다시 붙인다
@@ -308,11 +398,12 @@ export function createMotion(THREE, opt = {}) {
     // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
-    if (mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
+    if (seated || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
       if (socket) _r[i].setPosition(socket);
+      if (seated) seatLeg(i ? uR : uL, l, i, sitDy);
     });
     if (to) { rotW(to, _Rt, P.to[0]); rotW(to, _Up, P.to[1]); rotW(to, _Fw, P.to[2]); to.updateMatrixWorld(true); }
     if (hd) { rotW(hd, _Rt, P.hd[0]); rotW(hd, _Up, P.hd[1]); rotW(hd, _Fw, P.hd[2]); }
@@ -329,28 +420,43 @@ export function createMotion(THREE, opt = {}) {
       if (_ax.lengthSq() > 1e-6) rotW(l, _ax.normalize(), Mn(e, _d.angleTo(_tg)));
     });
     const canopy = citizen?.sharedCanopy || citizen?.soloCanopy;
-    if (canopy) holdUmbrella(ins,canopy);
-    if (!canopy && mo.fid?.k === 'phone' && wL && mo.idleW > .05) {
+    if (canopy && !seated) holdUmbrella(ins,canopy);
+    if (!canopy && mo.fid?.k === 'phone' && wL && mo.idleW > .01) {
       const t = mo.fid.t, lift = sm(t * 4) * sm((FIDS.phone[0] - t) * 4) * mo.idleW;
       if (lift > .01) {
         const phone = ins.phone ||= makePhone(THREE, ins.w);
         phone.visible = true;
         ins.w.worldToLocal(wL.getWorldPosition(phone.position));
-        phone.position.x -= .045 * S[0];
-        phone.position.y += .075;
-        phone.position.z += .037;
-        phone.scale.setScalar(lift);
+        phone.position.x -= .055 * S[0];
+        phone.position.y += .105;
+        phone.position.z += .018;
+        // Solve at full size even as the prop comes into view. Shrinking
+        // the grip target toward the wrist caused a snap during the draw.
+        phone.scale.setScalar(1);
         const stroke = swipe(t);
         phone.rotation.set(.58 - stroke * .06, -.08, -.03);
-        const grip = sm((lift - .7) / .3);
-        aimHand(wL, wL.getObjectByName('Index3L'), phone.localToWorld(_tg.set(-.035, .05, .024)), grip);
-        // Aim the pad, not the last joint, at the glass. As the wrist turns
-        // during the swipe, the pad moves about 3 mm closer to the screen.
-        // Roll onto the glass just before scrolling, then lift for the return.
-        // Keep the pad inside the lower bezel through the idle sway.
-        const x = swipeTime(t);
-        const touch = .0025 * sm(1 + x / .15) * sm((.3 - x) / .1) * (1 - stroke);
-        aimHand(wR, wR?.getObjectByName('Index3R'), phone.localToWorld(_tg.set(.002, -.038 + stroke * .05 + touch, -.014 - .003 * stroke + touch)), grip);
+        const grip = sm(t / .45) * sm((FIDS.phone[0] - t) / .5) * mo.idleW;
+        aimHand(wL, wL.getObjectByName('Index3L'), phone.localToWorld(_tg.set(.034, .057, .039)), grip, -1.22);
+        // Reach after raising the phone, then lift off the glass on the
+        // return stroke. Measure the index ray on this rig so that aiming
+        // the fingertip doesn't drive the rest of the hand through the case.
+        const point = sm((t - .17) / .48) * sm((FIDS.phone[0] - t - .17) / .42) * mo.idleW;
+        if (point && aR && fR && wR) {
+          const arm = ins.phoneArm ||= armPose();
+          const index = arm.index ||= wR.getObjectByName('Index3R');
+          if (index) {
+            const { start, hand, dir } = arm;
+            const rest = arm.rest ||= new THREE.Quaternion().setFromEuler(new THREE.Euler(-2.54, -.29, -2.38));
+            aR.getWorldPosition(start);
+            phone.getWorldQuaternion(hand).multiply(rest);
+            wR.worldToLocal(index.getWorldPosition(dir)).multiply(wR.getWorldScale(_p2)).applyQuaternion(hand);
+            const x = swipeTime(t);
+            const touch = sm(1 + x / .15) * sm((.3 - x) / .1);
+            const off = sm((x - .24) / .12) * sm((.6 - x) / .24);
+            const goal = phone.localToWorld(_tg.set(-.024, -.032 + stroke * .05, -.0295 + .002 * touch - .01 * off));
+            reach(aR, fR, wR, arm, goal.sub(dir), point, -1.2);
+          }
+        }
         // Wrap the left thumb around the rim before bending it back onto
         // the glass, clear of the scrolling finger. Targets in phone metres.
         if (!ins.grip) {
@@ -358,18 +464,23 @@ export function createMotion(THREE, opt = {}) {
           const bind = (joint, target, weight) => {
             if (joint?.children[0]) ins.grip.push([joint, joint.quaternion.clone(), target, weight]);
           };
-          bind(wL.getObjectByName('Thumb1L'), [.074, .018, -.026], 1);
-          bind(wL.getObjectByName('Thumb2L'), [.018, .041, -.019], 1);
-          const back = [-.02, -.05, .01], rest = [-.1, -.05, -.05];
+          bind(wL.getObjectByName('Thumb1L'), [.0555, .005, -.0285], 1);
+          bind(wL.getObjectByName('Thumb2L'), [.025, .0535, -.023], 1);
+          const back = [-.02, -.06, .012];
           for (const name of ['Index', 'Middle', 'Ring', 'Pinky']) {
-            bind(wL.getObjectByName(name + '2L'), back, .55);
-            if (name !== 'Index') bind(wR?.getObjectByName(name + '2R'), rest, .55);
+            bind(wL.getObjectByName(name + '2L'), back, .52);
+            if (name !== 'Index') {
+              bind(wR?.getObjectByName(name + '2R'), null, -1.4);
+              bind(wR?.getObjectByName(name + '3R'), null, -1.25);
+            }
           }
         }
         for (const [joint, saved, target, weight] of ins.grip) {
           saved.copy(joint.quaternion);
-          aimHand(joint, joint.children[0], phone.localToWorld(_tg.fromArray(target)), grip * weight);
+          if (target) aimHand(joint, joint.children[0], phone.localToWorld(_tg.fromArray(target)), grip * weight);
+          else joint.rotateX(point * weight);
         }
+        phone.scale.setScalar(lift);
         const scroll = sm((t - 1.56) / .32) + sm((t - 3.06) / .32);
         if (phone.userData.scroll !== scroll) {
           const pos = phone.geometry.attributes.position;
@@ -401,14 +512,32 @@ export function createMotion(THREE, opt = {}) {
         aimHand(wR, tip, cuff.addScaledVector(axis, Mx(0, along + travel)), weight);
       }
     }
+    // 다리는 체형마다 로컬 축이 달라 몸 기준 좌우축(월드)으로 돌린다: 허벅지는 앞으로, 정강이는 뒤로 접기
+    [[uL, lL], [uR, lR]].forEach(([u, l], i) => { if (!u || !l || (!P.F[i] && !P.K[i])) return; rotW(u, _Rt, -P.F[i]); u.updateMatrixWorld(true); rotW(l, _Rt, P.K[i]); });
+    // 오른발 뼈는 거울 행렬이라 decompose하면 뒤집힌다: 행렬을 그대로 넣는다
+    feet.forEach(([l, f], i) => {
+      l.updateWorldMatrix(true, false);
+      _m.copy(f.parent.matrixWorld).invert().multiply(l.matrixWorld).multiply(_r[i]);
+      if (seated) {
+        // Point the toes toward the front of the bench. Keep the soles level
+        // without decomposing the mirrored right ankle.
+        const toe = _tg.setFromMatrixColumn(f.matrixWorld, 1);
+        const yaw = Math.atan2(toe.dot(_Rt), toe.dot(_Fw));
+        _p1.setFromMatrixPosition(_m);
+        f.matrix.premultiply(_m.makeRotationY(((i ? -.12 : .15) - yaw) * mo.sitW)).setPosition(_p1);
+      } else f.matrix.copy(_m);
+      f.matrixAutoUpdate = false;
+      f.matrixWorldNeedsUpdate = true;
+    });
+    if (seated && ins.cl !== 'wave') {
+      restHand(ins, 0, S[0]);
+      restHand(ins, 1, S[1]);
+    }
     if (scale.x !== sx || scale.z !== sz) {
       scale.x = sx; scale.z = sz;
       ins.w.updateWorldMatrix(true, false);
     }
-    // 다리는 체형마다 로컬 축이 달라 몸 기준 좌우축(월드)으로 돌린다: 허벅지는 앞으로, 정강이는 뒤로 접기
-    [[uL, lL], [uR, lR]].forEach(([u, l], i) => { if (!u || !l || (!P.F[i] && !P.K[i])) return; rotW(u, _Rt, -P.F[i]); u.updateMatrixWorld(true); rotW(l, _Rt, P.K[i]); });
-    // 오른발 뼈는 거울 행렬이라 decompose하면 뒤집힌다: 행렬을 그대로 넣는다
-    feet.forEach(([l, f], i) => { l.updateWorldMatrix(true, false); f.matrix.copy(_m.copy(f.parent.matrixWorld).invert().multiply(l.matrixWorld).multiply(_r[i])); f.matrixAutoUpdate = false; f.matrixWorldNeedsUpdate = true; });
+    if (canopy && seated) holdUmbrella(ins,canopy);
   }
 
   // 모션 크리틱: 지금 자세를 몸 기준 좌표로 재서 손이 몸통,머리에 파고들었는지, 대칭이어야 할 자세가 한쪽으로 쏠렸는지 본다
@@ -455,7 +584,12 @@ export function createMotion(THREE, opt = {}) {
     if (fm === 'land') { mo.landS = 1; mo.landD = .32; mo.landT = .16; }
     mo.landT = Mx(0, mo.landT - (fm === 'land' ? 0 : dt)); mo.hitT = fm === 'hit' ? .3 : Mx(0, mo.hitT - dt);
     const falling = fm === 'fall' || (walkAir && mo.air > .3 && mo.vy < -3), jumping = fm === 'jump' || (walkAir && !falling && mo.vy > 0);
-    mo.sitT = fm === 'sit' ? .2 : Mx(0, mo.sitT - dt); mo.sitW = ease(mo.sitW, mo.sitT > 0 ? 1 : 0, dt * 9);
+    const sitting = fm === 'sit' || mo.seatRequested;
+    mo.seatRequested = false;
+    if (sitting || mo.sitW) {
+      mo.seatPhase = Mn(1, Mx(0, mo.seatPhase + (sitting ? dt : -dt) / .38));
+      mo.sitW = sm(mo.seatPhase);
+    }
     mo.fallW = ease(mo.fallW, falling ? 1 : 0, dt * 8); mo.jumpW = ease(mo.jumpW, jumping ? 1 : 0, dt * 10);
     // 돌기: 몸 방향 변화량(라디안/초)
     const yw = Number.isFinite(state.yaw) ? state.yaw : (mo.yaw ?? 0); let dy = mo.yaw == null ? 0 : yw - mo.yaw; mo.yaw = yw;
@@ -465,8 +599,15 @@ export function createMotion(THREE, opt = {}) {
     mo.running = spd > (mo.running ? 2.5 : 2.9); // 걷기 1.4, 달리기 5 m/s 사이(Run 클립 제 속도 약 3 m/s)
     mo.moveW = ease(mo.moveW, grounded && mo.moving ? 1 : 0, dt * 5); mo.runW = ease(mo.runW, grounded && mo.running ? 1 : 0, dt * 4);
     mo.turn = ease(mo.turn, grounded ? cl1(dy * .25) * (.35 + .65 * mo.moveW) : 0, dt * 6);
+    // Let the phone lower first. Ease out of a nod if movement cuts in.
+    if (state.lifeChat || mo.listenYaw || mo.listenNod) {
+      const cue = grounded && !mo.moving && !sitting && !mo.hitT && !mo.landT && state.lifeChat;
+      mo.listenYaw = ease(mo.listenYaw || 0, cue?.yaw || 0, Mn(dt, .06) * 9);
+      mo.listenNod = cue ? cue.nod || 0 : ease(mo.listenNod || 0, 0, dt * 12);
+      if (!cue && Ma(mo.listenYaw) + mo.listenNod < .001) mo.listenYaw = mo.listenNod = 0;
+    }
     // 가만히 선 시간이 쌓이면 잔동작을 고르고, 움직이면 바로 풀어 준다
-    const idle = grounded && !busy && !mo.moving && !mo.sitT && !mo.landT && !mo.hitT && !jumping && !falling;
+    const idle = grounded && !busy && !mo.moving && !sitting && !mo.landT && !mo.hitT && !jumping && !falling;
     mo.still = idle ? mo.still + dt : 0;
     if (state.gesture !== mo.hint) {
       mo.hint = state.gesture;
@@ -477,24 +618,34 @@ export function createMotion(THREE, opt = {}) {
       }
     }
     if (fm === 'fidget' && Object.hasOwn(FIDS, fa) && (!mo.fid || mo.fid.k !== fa)) { startFid(fa, 1); mo.still = Mx(mo.still, 1); mo.idleW = 1; }
-    mo.idleW = ease(mo.idleW, mo.still > .5 ? 1 : 0, dt * (idle ? 2.5 : 8));
-    if (mo.idleW < .05) mo.fid = null;
+    // Lower an outstretched phone hand at a bounded rate when walking
+    // interrupts reading. Exponential decay put most of the reach in the
+    // first two frames as the torso crossed into the walk clip.
+    mo.idleW = !idle && mo.fid?.k === 'phone' ? Mx(0, mo.idleW - 3.3 * dt)
+      : ease(mo.idleW, mo.still > .5 ? 1 : 0, dt * (idle ? 2.5 : 8));
+    if (mo.idleW < (mo.fid?.k === 'phone' ? .01 : .05)) mo.fid = null;
     else if (mo.fid) { mo.fid.t += dt; if (mo.fid.t > FIDS[mo.fid.k][0]) mo.fid = fm === 'fidget' ? (mo.fid.t = 0, mo.fid) : null; }
     else if (!mo.hint && mo.idleW > .9 && (mo.fidN -= dt) <= 0) { startFid(); mo.fidN = 5 + Mrnd() * 8; }
     if ((mo.lookN -= dt) <= 0) { mo.lookN = 2.2 + Mrnd() * 4; mo.look = Mrnd() < .35 ? [0, 0] : [(Mrnd() - .5) * 1.1, (Mrnd() - .5) * .22]; }
     const lk = mo.fid ? 0 : 1; for (let i = 0; i < 2; i++) mo.lookC[i] = ease(mo.lookC[i], mo.look[i] * lk, dt * 2.2);
     mo.sym = mo.idleW < .1 && mo.moveW < .02 && Ma(mo.turn) < .05 && ((mo.jumpW > .9 && mo.jv !== 1) || mo.landT > 0 || mo.sitW > .9) && mo.fallW < .05;
-    return { hold: inW || mo.swW > .05 || walkAir || falling || jumping || mo.landT > 0 || mo.sitT > 0, fly: !!fleet?.paraOpen };
+    return { hold: inW || mo.swW > .05 || walkAir || falling || jumping || mo.landT > 0 || sitting, fly: !!fleet?.paraOpen };
   }
-  return { mo, step, overlay, critique, fidgets: FIDK, set force(v) { mo.force = v || null; }, sit(height) { mo.seatHeight = height; mo.sitT = .2; } };
+  return { mo, step, overlay, critique, fidgets: FIDK, set force(v) { mo.force = v || null; }, sit(height) { mo.seatHeight = height; mo.seatRequested = true; } };
 }
 
 // 걷기, 달리기 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값, tests/avatar-motion.mjs가 다시 잰다): 남 걷기 1.34, 달리기 3.02,
 // 여 걷기 .97, 달리기 2.23 m/s. 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 범위 밖은 보폭이 달라야 하므로 자른다
 export const CLIP_V = { m: [1.34, 3.02], f: [.97, 2.23] };
-export const clipRateOf = (body, spd, run) => {
-  const s = Number.isFinite(spd) && spd >= 0 ? spd : 0;
-  return Math.min(run ? 2.4 : 1.7, Math.max(run ? .8 : .55, s / (CLIP_V[body] || CLIP_V.m)[run ? 1 : 0]));
+export const clipRateOf = (body, spd, run, scale = 1) => {
+  const s = Number.isFinite(spd) && spd >= 0 ? spd / Mx(.4, Number.isFinite(scale) ? scale : 1) : 0;
+  // Each cycle is two steps. The female clips are 25% longer, so a
+  // shared playback cap made brisk, short strides skate along the ground.
+  // Keep walking within .6 to 2.8 steps/s and the sprint ceiling unchanged.
+  const rate = s / (CLIP_V[body] || CLIP_V.m)[run ? 1 : 0];
+  if (run) return Mn(2.4, Mx(.8, rate));
+  const secondsPerStep = body === 'f' ? 5 / 6 : 2 / 3;
+  return Mn(2.8 * secondsPerStep, Mx(.6 * secondsPerStep, rate));
 };
 
 // 한 시민의 클립 위에 플레이어와 같은 회전, 발목 고정, 호흡과 잔동작을 입힌다.
@@ -506,13 +657,20 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   const state = ins.citizenState ||= { mode: 'walk', onGround: true };
   state.yaw = a.yaw;
   state.gesture = a.gesture;
+  if (a.sit && a.st?.seatHeight > 0) {
+    // An avatar streaming in partway through a rest inherits the crowd pose.
+    if (a.gaitMode === -2) motion.mo.seatPhase = a.fadeMode == null || !Number.isFinite(a.fadeTime) ? 1 : (a.fadeTime - dt) / .38;
+    const talk = motion.mo.seatTalk || 0;
+    motion.mo.seatTalk = talk + ((a.chat ? 1 : 0) - talk) * Mn(1, dt * 5);
+    motion.sit(a.st.seatHeight);
+  } else if (motion.mo.seatTalk) motion.mo.seatTalk = 0;
   const busy = a.gesture === 'none' || !!clip || a.talkT > 0 || a.chat || a.grT > 0;
   motion.step(dt, state, null, spd, busy);
   const run = a.gaitMode === 2 || (a.gaitMode == null && motion.mo.running);
   const moving = a.gaitMode == null ? motion.mo.moving : a.gaitMode > 0;
   const key = clip || (moving ? run ? 'run' : 'walk' : 'idle');
   const scale = ins.w.scale.z / (ins.sc0 || 1);
-  const rate = !clip && moving ? clipRateOf(ins.p.body, spd / Mx(.4, Number.isFinite(scale) ? scale : 1), +run) : 1;
+  const rate = !clip && moving ? clipRateOf(ins.p.body, spd, +run, scale) : 1;
   const pq = ins.pq ||= ins.pb.map(b => b?.quaternion.clone());
   for (let i = 0; i < pq.length; i++) ins.pb[i]?.quaternion.copy(pq[i]);
   restoreGrip(ins);

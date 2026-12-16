@@ -17,6 +17,21 @@ export function turnStride(a, x, z, dt) {
   return t * t * (3 - 2 * t);
 }
 
+// The detailed rig can nod from any posture. The crowd shader has one
+// signed lean channel, with 1.25 times that angle applied to the head.
+// Add the nod in radians so crossing from upright to stooped stays smooth.
+export function stepPosture(a, now, stoop, lift) {
+  const q = a.pq = stoop > lift ? .5 + .49 * stoop : .49 * lift;
+  if (a.nodAt == null || a.nodAt <= now - .64 || a.nodAt > now) {
+    a.nodWeight = 0;
+    return q;
+  }
+  const pulse = Math.sin((now - a.nodAt) * Math.PI / .64);
+  a.nodWeight = pulse * pulse;
+  const lean = (q < .5 ? -q * .14 : (q - .5) * .44) + .156 * a.nodWeight;
+  return lean < 0 ? -lean / .14 : Math.min(.99, .5 + lean / .44);
+}
+
 // Distance travelled after steering, before any route reset. The thresholds
 // and blend times are estimates. Both crowd clips share the same support leg.
 export function stepGait(a, distance, dt, moving, idleMode = 0) {

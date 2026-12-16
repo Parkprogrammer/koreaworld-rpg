@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
-import { idleCue, stepGait, writeFade, blendPoses } from '../public/npc/gait.js';
+import { idleCue, stepGait, stepPosture, writeFade, blendPoses } from '../public/npc/gait.js';
 import { getArchetypeCadence } from '../public/npc/core.js';
 import { PB, bindAnkles, stepCitizenMotion, restoreGrip } from '../public/avatar/avatar-motion.js';
 import { create } from '../public/npc/npc-geo.js';
@@ -67,6 +67,7 @@ for (const body of ['m', 'f']) {
   const pb = PB.map(name => m.getObjectByName(name));
   const ins = { m, w, mx, ac, pb, ankles: bindAnkles(pb), p: { body }, sh: [], sc0: 1 };
   const foot = new THREE.Vector3(), ankle = new THREE.Vector3();
+  const sc = (body === 'f' ? 1.61 : 1.74) * .87 / (pb[9].getWorldPosition(foot).y - pos.y);
   // A single frame at rest while yielding must not restart the walking clip.
   const step = gaitMode => stepCitizenMotion(THREE, ins, 1/60, 1.35 * gaitMode, undefined,
     { yaw: 1.7, gaitMode, gesture: 'none' });
@@ -142,6 +143,60 @@ for (const body of ['m', 'f']) {
     }
     stepCitizenMotion(THREE,ins,1/48,1.4,undefined,{gaitMode:1,yaw:1.7});
     assert.equal(ins.rainArm.active,null);
+  }
+  // Compare a quiet acknowledgement to the exact same frame of the walk.
+  // Checking nodAt alone misses both an invisible gesture and a sudden bow.
+  const pitch = b => -Math.asin(b.getWorldDirection(foot).y);
+  const lean = q => q < .5 ? -q * .14 : (q - .5) * .44;
+  for (const [stoop,lift] of [[0,0],[.95,0],[0,.6],[0,.98]]) {
+    const a = { yaw:1.7, hdY:1.05, gaitMode:1, gesture:'none', nodAt:7 };
+    const base = stepPosture(a, 6.9, stoop, lift);
+    let last = 0, crowd = lean(base), peak = 0;
+    for (let f = 0; f <= 40; f++) {
+      const q = stepPosture(a, 7 + f/60, stoop, lift);
+      assert.equal(a.pq, base, 'keep the underlying mood');
+      assert.ok(q >= 0 && q < 1 && Math.abs(lean(q)-crowd) < .015, 'continuous crowd lean');
+      crowd = lean(q);
+      stepCitizenMotion(THREE,ins,1/60,1.4,undefined,{ ...a, nodWeight:0 });
+      const h = pitch(pb[9]), t = pitch(pb[8]);
+      pb[10].getWorldPosition(ankle);
+      stepCitizenMotion(THREE,ins,0,1.4,undefined,a);
+      const angle = pitch(pb[9]) - h;
+      peak = Math.max(peak,angle);
+      assert.ok(Math.abs(angle-last) < .025 && Math.abs(pitch(pb[8])-t) < .05, 'small smooth nod, stable torso');
+      assert.ok(pb[10].getWorldPosition(foot).distanceTo(ankle) < 1e-5, 'nod does not move the support foot');
+      last = angle;
+    }
+    assert.ok(peak > .14 && peak < .25 && Math.abs(last) < 1e-5, body + ' nod settles back to the walk');
+    assert.equal(a.nodWeight,0);
+  }
+  // Move the actual rig in world space. A raw clip at average height misses
+  // both forward skating on short strides and backward sliding on long ones.
+  const forward = w.getWorldDirection(new THREE.Vector3());
+  const walker = { yaw:1.7, gaitMode:1, gesture:'none' };
+  ins.sc0 = sc;
+  for (const [height,width,speed] of [[1.08,1.18,.7],[.92,.88,1.8]]) {
+    w.scale.set(sc * height * width, sc * height, sc * height * width);
+    const rows = [[],[]];
+    for (let frame=0; frame<160; frame++) {
+      w.position.addScaledVector(forward,speed / 30);
+      stepCitizenMotion(THREE,ins,1/30,speed,undefined,walker);
+      if (frame>10) rows.forEach((row,k) => row.push(pb[10+k].getWorldPosition(new THREE.Vector3())));
+    }
+    for (const row of rows) {
+      const planted = Math.min(...row.map(p => p.y)) + .015;
+      let start = 0, count = 0;
+      for (let j=0; j<row.length; j++) {
+        if (row[j].y < planted) continue;
+        if (start && j-start > 4) {
+          const drift = row[j-1].dot(forward) - row[start].dot(forward);
+          assert.ok(Math.abs(drift) < .035, body+' planted foot slid '+drift+' m at '+speed+' m/s');
+          count++;
+        }
+        start = j+1;
+      }
+      assert.ok(count, 'sample at least one complete stance on each side');
+    }
   }
 }
 console.log('npc-gait ok: 9 crowd rigs at 30/60/120 Hz, both close avatar rigs');
