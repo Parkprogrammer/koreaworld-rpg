@@ -77,6 +77,52 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.deepEqual(recentSpend().map(r => r.slice(2)), [[c.name, 3800]]);
     store.clear();
   }
+  // 실제 직원이 있는 카페. 선불 직후 영수증만으로 자리를 기억하지 않고, 마실 때까지 앉아 있어야 한다.
+  const cafe = { ...c, sk: 'cafe', name: '메가MGC커피', x: -2342.3, z: 9403, icon: '☕' };
+  const G = globalThis.__game;
+  let savedSeat, serve;
+  G.life = { state: {}, save() { savedSeat = JSON.stringify(this.state); } };
+  worker = { life: { n: { uuid: 'visitor', age: 28 } }, meshes: [new THREE.Group()], pool: () => [{ uuid: 'counter', age: 28 }] };
+  for (const receive of [false, true]) {
+    await ci.run(cafe);
+    const [ox, y, oz] = ci.people().o;
+    ci.run({ kind: 'seat', x: ox - 1.75, z: oz + 2.2, yaw: -Math.PI / 2, y, seatHeight: .445 });
+    await ci.run({ ...cafe, inRoom: true });
+    globalThis.setTimeout = (f, ms) => ms === 1500 ? (serve = f) : queueMicrotask(f);
+    await all('ci-row')[0].onclick();
+    assert.deepEqual(paid.splice(0), [-3500]); assert.equal(savedSeat, undefined);
+    if (!receive) { keys.add('KeyW'); st.seat(1 / 60); keys.clear(); }
+    serve(); ci.exitRoom();
+    assert.equal(!!savedSeat, receive);
+  }
+  G.life.state = JSON.parse(savedSeat);
+  await ci.run(cafe);
+  assert.equal(toasts.at(-1), J.t.oldSeatLeft);
+  ci.exitRoom();
+  // 후불 식당에서 받았으면 나갈 때 기억한다. 다시 들어가 먼저 스친 옆자리 문구에 묶이지 않아야 한다.
+  globalThis.setTimeout = f => queueMicrotask(f);
+  await ci.run(c);
+  const [ox, y, oz] = ci.people().o;
+  ci.run({ kind: 'seat', x: ox - 3.25, z: oz + 4.1, yaw: Math.PI, y, seatHeight: .47 });
+  await ci.run({ ...c, inRoom: true }); await all('ci-row')[1].onclick();
+  for (let i = 0; i < 350; i++) { st.seat(.2); if (i % 5 === 0) await new Promise(r => setImmediate(r)); }
+  assert.equal(JSON.parse(savedSeat).dining.length, 1);
+  ci.update(.2); assert.ok(ci.current?.inRoom);
+  ci.exitRoom(); await new Promise(r => setImmediate(r));
+  assert.equal(ci.current, null, 'cannot re-open an indoor order just after stepping outside');
+  assert.deepEqual(paid.splice(0), [-3800]);
+  G.life.state = JSON.parse(savedSeat);
+  assert.equal(G.life.state.dining.length, 2);
+  await ci.run(c);
+  for (const [k, n] of [['KeyS', 4], ['KeyA', 15]]) {
+    keys.add(k);
+    for (let i = 0; i < n; i++) { st.seat(.1); ci.update(.1); }
+    keys.clear();
+  }
+  ci.update(.2);
+  assert.equal(ci.current.label, J.t.sitAgain); ci.use(); st.seat(.1);
+  assert.ok(Math.abs(st.pos.x - ci.people().o[0] + 3.25) < .001);
+  ci.exitRoom(); delete G.life;
   Date.now = saved.now; globalThis.setTimeout = saved.timer; D.createElement = saved.create;
   delete globalThis.ResizeObserver; delete globalThis.getComputedStyle; delete globalThis.localStorage;
   wallet.addWon = prior; worker = null;

@@ -189,5 +189,5 @@ export async function createLife({ G = window.__game, toast = t => G?.toast?.(t)
     const h = home(); if (!h || G.home?.active || st.mode !== 'walk') return;
     const d = hypot(h.x - x, h.z - z); if (d < 30) out.push({ kind: 'home', d, r: 30, low: 1, icon: '🏠', label: T.homeIn, run: () => G.enterHome() });
   } }), () => {});
-  return (G.life = { open: show, close, toggle, act, apply, enterHome: () => G.enterHome(), state: sv, mood: () => ({ score: moodScore(), label: moodOf(moodScore())[2] }), get isOpen() { return !!ui?.isOpen; } });
+  return (G.life = { open: show, close, toggle, act, apply, enterHome: () => G.enterHome(), state: sv, save, mood: () => ({ score: moodScore(), label: moodOf(moodScore())[2] }), get isOpen() { return !!ui?.isOpen; } });
 }

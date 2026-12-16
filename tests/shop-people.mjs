@@ -19,9 +19,9 @@ const { shopPeople } = await import('../public/interact/shop-people.js');
 const citizens = Array.from({ length: 160 }, (_, i) => ({ uuid: 'c' + i, displayName: '시민' + i, age: 8 + (i * 7) % 80, sex: i % 2 ? '남자' : '여자', plan: i % 2 ? [[12, 13, 'lunch_local', 'work']] : [[9, 18, 'work_focus', 'work']] }));
 const mkN = () => ({ pool: () => citizens, citizens, meshes: [], guests: [], guestOnly: false, open: false, opened: null, openDrawer(u) { this.opened = u; } });
 const board = J.board.food.map(r => [r[0], r[1]]);
-function open(sk, hour, name = '석촌 손칼국수') {
-  const kind = J.rooms[sk], room = buildInterior(THREE, kind, name, J.menu[kind], sk, { real: true, board }), N = mkN();
-  const sp = shopPeople({ G: {}, N, room, O: new THREE.Vector3(100, 20, 200), name, kind, sk, J, hourNow: () => hour, T: J.t, fmt: (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ''), THREE, LAYER });
+function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
+  const kind = J.rooms[sk], room = buildInterior(THREE, kind, name, J.menu[kind], sk, { real: true, board }), N = opts.N || mkN();
+  const sp = shopPeople({ G: {}, N, room, O: new THREE.Vector3(100, 20, 200), name, kind, sk, J, hourNow: () => hour, T: J.t, fmt: (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ''), THREE, LAYER, ...opts });
   return { room, N, sp };
 }
 
@@ -77,6 +77,41 @@ function open(sk, hour, name = '석촌 손칼국수') {
   assert.equal(open('food', 3).sp.info().seated, 0, 'restaurant empty at 3 am');
   let sum = 0, n = 0; for (let i = 0; i < 6; i++) for (const r of open('cafe', 14).sp.info().list) if (r[2] === 'cust') { sum += r[1]; n++; }
   assert.ok(n && sum / n < 48, `cafe customers skew young (${(sum / n).toFixed(1)})`);
+}
+
+// 같은 의자를 예약한 손님과 겹치지 않는다. 서빙과 결제 사이에 일어서도 받은 자리만 남긴다.
+{
+  const shop = { x: -2275.8, z: 9387.7 }, G = { life: { state: {} }, manifest: { worldId: 'a' } };
+  const N = Object.assign(mkN(), { life: { n: citizens[0] } });
+  const visit = (opt = {}) => open('food', 3, '진우리참치', { G, N, shop, ...opt });
+  const first = visit(), s = first.room.seats[0], p = first.sp;
+  assert.equal(p.sit(...s), true);
+  assert.ok(p.taken(...s)); assert.equal(p.sit(...s), false);
+  const cold = p.ticket();
+  cold('paid'); p.stand();
+  assert.equal(p.taken(...s), false);
+  assert.ok(p.sit(...s)); cold('served');
+  assert.equal(G.life.state.dining, undefined, 'left before service, sitting back down is a new visit');
+  const tab = p.ticket();
+  tab('served'); p.stand(); p.dispose();
+  assert.equal(G.life.state.dining, undefined, 'unpaid');
+  tab('paid');
+  G.life.state = JSON.parse(JSON.stringify(G.life.state));
+  const repeat = visit();
+  assert.equal(repeat.sp.welcome(), J.t.oldSeatLeft);
+  assert.equal(repeat.sp.seatLabel(s[0], s[1]), J.t.sitAgain);
+  assert.ok(repeat.sp.sit(...s)); assert.ok(!repeat.sp.welcome());
+  repeat.sp.dispose();
+  for (const opt of [{ shop: { ...shop, x: -2222.9 } }, { N: { ...N, life: { n: citizens[1] } } }, { G: { ...G, manifest: { worldId: 'b' } } }]) {
+    const other = visit(opt); assert.ok(!other.sp.welcome(), 'another branch, player, or world'); other.sp.dispose();
+  }
+  // 점심에 세 명씩 와도 폰의 착석 손님은 여덟 명 이하. 이미 들어온 일행의 자리는 누를 수 없다.
+  const busy = visit({ low: true, J: { ...J, crowd: { food: [[0, 24, .95]], party: { food: [0, 0, 1] } } } });
+  assert.equal(busy.sp.info().seated, 8);
+  assert.ok(!busy.sp.taken(...s), 'other tables were available at opening');
+  const used = busy.room.seats.find(a => busy.sp.taken(...a));
+  assert.equal(busy.sp.sit(...used), false);
+  busy.sp.dispose();
 }
 // 4. 연결: city-interact가 real 모드와 손님 메시를 실내 그리기에 넣는다
 {

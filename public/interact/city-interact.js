@@ -98,7 +98,7 @@ export async function createCityInteract(g) {
     if (r.won > 0 && q.addWon) { q.addWon(r.won); g.toast(fmt(globalThis.__i18n?.tr?.(T.kpass) ?? T.kpass, { k: r.n, n: r.won.toLocaleString() })); }
   };
   let subIn = null; // 지하철을 탄 곳 { x, z, t, add }: 10분 안에 한 번에 1 km 넘게 옮겨져(내린 역으로 타고 감) 탄 곳에서 1.5 km 넘으면 거리 추가운임
-  const pay = async (n, okMsg, active, receipt) => {
+  const pay = async (n, okMsg, active, receipt, paid) => {
     const owner = receipt && g.npc?.()?.life, claim = owner?.manual;
     const shopName = receipt && (receipt[2] || inside?.c?.name);
     const q = await g.quests();
@@ -109,7 +109,7 @@ export async function createCityInteract(g) {
     if (q.addWon) { const c = inside?.c || cur; logSpend(c?.icon || (okMsg?.startsWith?.('🚌') ? '🚌' : okMsg?.startsWith?.('🚇') ? '🚇' : '💳'), shopName || c?.name || c?.label || (okMsg?.startsWith?.('🚌') || okMsg?.startsWith?.('🚇') ? T.spendTransit : ''), n); } // 최근 결제 내역: 가게 이름(카드 이용 내역처럼)
     sfx(n === J.fare.subway || n === J.fare.bus || n === J.fare.busNight || n === J.fare.early.subway || n === J.fare.early.bus || Object.values(J.transitRegion || {}).some(v => v.bus === n || v.subway === n) || okMsg?.startsWith?.('🚇') || okMsg?.startsWith?.('🚌') ? 'tap' : 'pay');
     if (okMsg) g.toast(okMsg);
-    if (q.addWon && n > 0 && receipt) claim?.(receipt[0],receipt[1],shopName);
+    if (q.addWon && n > 0 && receipt) { paid?.('paid'); claim?.(receipt[0],receipt[1],shopName); }
     return true;
   };
 
@@ -210,7 +210,8 @@ export async function createCityInteract(g) {
     // 붙는 안내: 보던 대상(같은 종류, 같은 문구)이 아직 닿는 거리면 더 가까운 같은 급 대상이 잠깐 끼어도 바꾸지 않는다.
     //   가게 표지 목록이 한 번 비어 택시 안내로 바뀌던 깜빡임도, 1.5m 안에 서 있으면 1.5초 동안은 보던 가게를 지킨다.
     const now = performance.now(), keep = held && out.find(c => c.kind === held.c.kind && c.label === held.c.label && c.d <= c.r * 1.25);
-    if (keep && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
+    // 지난번 자리와 바로 옆 의자는 문구가 달라도 가까워진 쪽을 고를 수 있어야 한다.
+    if (keep && !(inside && keep.kind === 'seat' && cur?.kind === 'seat') && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
     else if (held && !keep && !inside && (cur?.low || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.z - held.z) < 1.5) cur = held.c;
     if (cur && (!held || held.c !== cur || keep)) held = { c: cur, t: cur === held?.c ? held.t : now, x: p.x, z: p.z }; else if (!cur) held = null;
     if (keep) held.t = now;
@@ -317,11 +318,13 @@ export async function createCityInteract(g) {
   const svcWon = (k, n) => { const r = J.svcRegion?.kinds?.includes(k) ? MEAL_BY[regionSido(st.pos)] ?? 1 : 1; return r === 1 || !(n > 0) ? n : Math.max(500, Math.round(n * r / 100) * 100); };
   // 안전상비약(J.otcMed): 24시간 편의점만, 만 12세 미만 안 됨
   const otcOk = (name, id) => { const O = J.otcMed; if (!O?.names.includes(name)) return true; const a = +g.npc?.()?.life?.n?.age, s = hoursFor('conv', J, Date.now(), id); return !(a >= 0 && a < O.minAge) && (s === undefined || !!s && s[0] === 0 && s[1] >= 24); }; // 표에 시간이 없으면 24시간 편의점
-  const buy = (k, icon, id = '', kind = k, shopName) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, () => pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), null, [kind, [name], shopName]).then(ok => {
+  const buy = (k, icon, id = '', kind = k, shopName) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, async () => {
+    const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.() : null;
+    const ok = await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), null, [kind, [name], shopName], ticket);
     if (ok) { checkDone(name); drank(name); }
-    if (ok && fx) setTimeout(() => effect(fx, icon), 1500);
+    if (ok && fx) setTimeout(() => { ticket?.('served'); effect(fx, icon, undefined, at); }, 1500);
     return ok;
-  })]);
+  }]);
   const pick = a => a[Math.floor(Math.random() * a.length)];
   // 자리에서 주문: 장부(tab)에 적고, 홀 직원이 와서 받아 가고 조리 뒤 가져온다(직원이 없는 가게는 잠시 뒤). 음식이 오면 먹기 효과(생활 욕구)
   // 술 마신 뒤 운전(도로교통법 44조, 혈중알코올농도 0.03 % 이상 운전 금지): 마신 뒤 J.dui.ms(실제 5분, 게임 약 3시간, 추정) 안에 차를 몰면 한 번 경고
@@ -333,8 +336,14 @@ export async function createCityInteract(g) {
   if (globalThis.__game) globalThis.__game.drankRecent = () => !!drankAt && Date.now() - drankAt < (J.dui?.ms ?? 3e5);
   function orderSeat(n, pr, c) {
     const r = inside; if (!r || !seatAt || r.paying) return;
-    drank(n); r.tab.push([n, pr]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
-    const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z, done = () => { if (inside === r) effect('eat', c.icon, n); };
+    const at = seatAt, ticket = r.people?.ticket?.();
+    drank(n); r.tab.push([n, pr, ticket]); sfx('tap'); g.toast(fmt(T.ordered, { s: n }));
+    const o = r.room.group.position, sx = seatAt.x - o.x, sz = seatAt.z - o.z;
+    const done = (here = true) => {
+      if (inside !== r) return;
+      if (here) ticket?.('served');
+      effect('eat', c.icon, n, here ? at : null);
+    };
     if (!r.people?.orderFor?.(sx, sz, done)) setTimeout(done, 9000);
   }
   // 지갑을 기다리는 사이에 퇴장해도 같은 장부는 한 번만 결제한다.
@@ -342,7 +351,7 @@ export async function createCityInteract(g) {
     if (r.paying) return r.paying;
     const w = r.tab.reduce((a, b) => a + b[1], 0);
     const receipt = [r.c.sk, r.tab.map(t => t[0]), r.c.name];
-    return r.paying = pay(w, fmt(T.tabPaid, { w: won(w) }), null, receipt).then(ok => {
+    return r.paying = pay(w, fmt(T.tabPaid, { w: won(w) }), null, receipt, step => { for (const row of r.tab) row[2]?.(step); }).then(ok => {
       if (ok) { r.tab.length = 0; if (inside === r) r.people?.thank?.(); }
       return ok;
     }).finally(() => { r.paying = null; });
@@ -398,12 +407,12 @@ export async function createCityInteract(g) {
     return show(c.icon + ' ' + c.name, '', rows, link);
   };
   // 구매 뒤 효과: 머리 위로 떠오르는 그림, 걸음 빨라짐, 아바타 꾸미기, 차 수리, 노래, 사진 플래시, 영화(암전)
-  function effect(fx, icon, track) {
+  function effect(fx, icon, track, at = seatAt) {
     const fr = fx === 'fuel' ? regionSido(st.pos) ?? '서울' : '', fo = fuelOf(J.fuelPrice, st.car?.vid, fr, (inside?.c || cur)?.name ?? ''), fp = fo.p, I = globalThis.__i18n, fk = J.fuelPrice.kindKo[fo.k], fkn = I?.tr?.(fk) ?? fk, fT = fo.self ? T.fuel : T.fuelFull; // 그 시도 그 연료 평균값
     const fw = fx === 'fuel' && Number.isFinite(track) ? track : J.menu.fuel[0][1]; // 가득 넣기는 낸 값(track), 아니면 메뉴 5만 원
     const say = fx === 'fuel' ? fmt(I?.tr?.(fT) ?? fT, { k: fkn, l: (fw / fp).toFixed(1), p: fp.toLocaleString(), r: I?.on ? I.en(fr) : fr }) : T[fx]; // 주유: 산 금액 / 시도 휘발유 평균값 = 넣은 리터
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx, icon, k: (inside?.c || cur)?.sk } })); // 나의 생활(public/life) 욕구, 기분
-    if ((fx === 'eat' || fx === 'boost') && inside && seatAt) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0), track); }
+    if ((fx === 'eat' || fx === 'boost') && inside && seatAt && seatAt === at) { const o = inside.room.group.position; inside.room.serve?.(seatAt.x - o.x, seatAt.z - o.z, seatAt.yaw - (J.seatYaw ?? 0), track); }
     if (fx === 'game' && inside && seatAt) pop('🎮');
     if (fx === 'eat' || fx === 'heal' || fx === 'wash' || fx === 'gift') { pop(fx === 'eat' ? icon : fx === 'heal' ? '💚' : fx === 'wash' ? '✨' : '💐'); g.toast(say); return; }
     if (fx === 'boost' || fx === 'fit') { boostT = 120; st.walkMul = 1.3; pop('⚡'); g.toast(fx === 'fit' ? say : T.boost); return; }
@@ -765,7 +774,7 @@ export async function createCityInteract(g) {
   // walking.js가 매 프레임 st.seat(dt)를 부르고, true면 기본 걷기를 건너뜁니다(앉음, 실내 걷기)
   const control = dt => {
     if (inside) { const R = inside.room, o = R.group.position; R.update?.(performance.now() / 1000, st.pos.x - o.x, st.pos.z - o.z); inside.tick(dt); }
-    if (seatAt && (MOVE.some(k => g.keys.has(k)) || st.mode !== 'walk')) seatAt = null;
+    if (seatAt && (MOVE.some(k => g.keys.has(k)) || st.mode !== 'walk')) stand();
     if (inside) {
       // 앉을 때와 일어날 때 시선도 상체를 따라간다.
       const target = seatAt?.seatHeight != null ? seatAt.seatHeight + .54 : 1.6;
@@ -781,7 +790,12 @@ export async function createCityInteract(g) {
     if (inside) return inside.step(dt || 1 / 60);
     st.seat = null; return false;
   };
+  function stand() { inside?.people?.stand?.(); seatAt = null; }
   function sit(c, msg, lean) {
+    if (inside?.people?.sit && !lean) {
+      const o = inside.room.group.position;
+      if (!inside.people.sit(c.x - o.x, c.z - o.z)) { scanT = 0; if (T.seatBusy) g.toast(globalThis.__i18n?.tr?.(T.seatBusy) ?? T.seatBusy); return; }
+    }
     seatAt = { x: c.x, z: c.z, y: c.y, seatHeight: c.seatHeight, yaw: c.yaw + (J.seatYaw ?? 0), lean };
     st.seat = control;
     g.toast(msg);
@@ -816,7 +830,7 @@ export async function createCityInteract(g) {
     const mask = baseMask, person = g.getPerson(), R0 = GR?.render?.__ci ? baseRender : GR?.render;
     person.traverse(o => o.layers.enable(mod.LAYER));
     cam.layers.set(mod.LAYER);
-    const people = real && spm ? spm.shopPeople({ G: window.__game || g, N, room, O: room.group.position, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) }) : null;
+    const people = real && spm ? spm.shopPeople({ G: window.__game || g, N, room, O: room.group.position, shop: c, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) }) : null;
     const nm = people ? N.meshes : []; for (const m of nm) m.layers.enable(mod.LAYER);
     let warming = !!GR?.compile;
     if (GR && R0) GR.render = Object.assign(function (sc, camera) { // 바깥 장면을 그리라 하면 실내 장면(사람 포함)을 대신 그린다
@@ -841,7 +855,7 @@ export async function createCityInteract(g) {
         if (L(...room.door) < 1.4) out.push({ kind: 'exit', d: L(...room.door), r: 1.4, icon: '🚪', label: owe ? fmt(T.exitPay, { w: won(owe) }) : T.exit });
         if (room.counter.length && L(...room.counter) < 1.8) out.push({ kind: 'shop', sk: c.sk, name: c.name, cat: c.cat, x: c.x, z: c.z, inRoom: 1, d: L(...room.counter), r: 1.8, icon: kind === 'kara' ? '🎤' : c.icon, label: T[kind === 'kara' ? 'singHere' : kind === 'pc' ? 'pcHere' : 'order'] });
         for (const [sx, sz, k2, icon, si] of room.spots || []) if (L(sx, sz) < 1.2) out.push({ kind: 'spot', sk: k2, si, d: L(sx, sz), r: 1.2, icon, label: T['sp_' + k2] });
-        for (const [sx, sz, yaw, seatHeight] of room.seats) if (L(sx, sz) < 1.1 && !people?.taken(sx, sz)) out.push({ kind: 'seat', x: ox + sx, z: oz + sz, y, seatHeight, yaw, d: L(sx, sz), r: 1.1, icon: '🪑', label: T.sitIn });
+        for (const [sx, sz, yaw, seatHeight] of room.seats) if (L(sx, sz) < 1.1 && !people?.taken(sx, sz)) out.push({ kind: 'seat', x: ox + sx, z: oz + sz, y, seatHeight, yaw, d: L(sx, sz), r: 1.1, icon: '🪑', label: people?.seatLabel?.(sx, sz) || T.sitIn });
       },
       step(dt) {
         if (hypot(st.pos.x - ox - lx, st.pos.z - oz - lz) > 1.5 || st.mode !== 'walk') { exit(); return false; }
@@ -886,11 +900,14 @@ export async function createCityInteract(g) {
     (await indoor()).draw(c.icon + ' ' + c.name, buttons);
     if (kind === 'kara') songMenu();
     setTimeout(() => { fade.classList.remove('on'); sfx(kind === 'conv' ? 'chime' : 'door');
-      if (kind === 'pc') g.toast(T.pcIn); g.toast(fmt(T.welcome, { s: c.name })); }, 120);
+      if (inside?.room !== room) return;
+      if (kind === 'pc') g.toast(T.pcIn); g.toast(people?.welcome?.() || fmt(T.welcome, { s: c.name })); }, 120);
   }
   function exit() {
     if (!inside) return;
     if (inside.room.kind === 'kara') { stopSong?.(); close(); }
+    if (open) close();
+    cur = held = lastPh = null; scanT = 0; prompt.style.display = 'none';
     const r = inside; inside = null; seatAt = null; control.focusY = undefined; r.out(); D.body.classList.remove('ci-inside');
     // 계산 안 하고 나가면 문 앞에서 계산한 것으로 (먹튀는 두지 않는다). 돈이 모자라면 다음에 달라는 말
     if (r.tab.length) settle(r).then(ok => { if (!ok) g.toast(T.tabShort); });
@@ -923,7 +940,7 @@ export async function createCityInteract(g) {
   function use() {
     if (stopSong) return true;
     if (open) { close(); return true; }
-    if (seatAt && !cur) { seatAt = null; return true; }
+    if (seatAt && !cur) { stand(); return true; }
     if (!cur) return !!inside || !!st.home?.active;
     const c = cur; cur = null; prompt.style.display = 'none'; lastPh = null;
     (c.run || act[c.kind])?.(c);
