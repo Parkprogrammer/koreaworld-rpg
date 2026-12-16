@@ -355,12 +355,14 @@ def windows(e,i,block,y0,y1,count,u0,u1,cut):
         first+=rows
 
 
-def gallery(e,width,level,deck):
+def gallery(e,width,level,deck,first):
     """A shallow bow facing the court, below the residential window line."""
-    top=deck-.18 if level==2 else (4.65,9.51)[level]
+    top=deck-.18 if level==2 else (first,9.51)[level]
     lo=top-1.28
     n=min(6,max(3,round(width/3.2)))
-    points=[(j*width/n,.127+.46*sin(pi*j/n)**2) for j in range(n+1)]
+    # Keep the first bow behind the perpendicular sign blades (.43 m).
+    toe,bow=(.085,.21) if level==0 and first>5 else (.127,.46)
+    points=[(j*width/n,toe+bow*sin(pi*j/n)**2) for j in range(n+1)]
     for j,((a,t),(b,r)) in enumerate(zip(points,points[1:])):
         p=e.p
         front=[p(a,lo,t),p(b,lo,r),p(b,top,r),p(a,top,t)]
@@ -372,18 +374,40 @@ def gallery(e,width,level,deck):
             frame.panel([p(a,top,t),p(b,top,r),p(b,top+.56,r),p(a,top+.56,t)],e.normal,'rail')
         glass.panel([p(a,lo,t+.018),p(b,lo,r+.018),p(b,lo+.065,r+.018),p(a,lo+.065,t+.018)],
                     e.normal,'metal',lit='amber')
-    e.end(0,lo,top,0,.127,False,'metal')
-    e.end(width,lo,top,0,.127,True,'metal')
+    e.end(0,lo,top,0,toe,False,'metal')
+    e.end(width,lo,top,0,toe,True,'metal')
 
 
-def lobby(e,i,block,start,top):
+def lobby(e,i,block,start,top,shopline):
     """Retail plinth, a pair of broad stone fascias and spaced recessed doors."""
     if start>=top:
         return
     w=e.w
     # A shallow trough at the foot of the west wall of 103 falls by 4.1 cm.
     foot=-.047 if block==2 and i==19 else start
-    levels=[foot]+[c for c in (4.65,9.51) if start<c-.2]+[top]
+    # The map assigns real tenants here. Their projecting sign faces sit
+    # .145 m or more out from the footprint, up to local y=4.37. Recess
+    # just this low plinth and keep the bowed balcony above that band.
+    # These are clearances for the game, not surveyed balcony heights.
+    shops = not start and (block==1 and 8<=i<=13 or block==2 and i in (15,17,19))
+    first = 5.85 if shops else 4.65
+    if shops and block==1:
+        # Use one mitred line for all six adjoining shop fronts. Insetting
+        # each face separately would leave little blades in the passage.
+        recess = .188-.052
+        a,b=shopline[i:i+2]
+        if i==8:
+            x,_,z=e.p(0,0,-recess)
+            a=x,z
+            e.end(0,foot,top,-recess,0,True,'reveal')
+        if i==13:
+            x,_,z=e.p(w,0,-recess)
+            b=x,z
+            e.end(w,foot,top,-recess,0,False,'reveal')
+        sill=Edge(a,b)
+        frame.panel([e.p(0,top),e.p(w,top),sill.p(sill.w,top),sill.p(0,top)],DOWN,'reveal')
+        e,w=sill,sill.w
+    levels=[foot]+[c for c in (first,9.51) if start<c-.2]+[top]
     for y0,y1 in zip(levels,levels[1:]):
         rise=y1-y0
         h=min(.76,rise*.27)
@@ -404,32 +428,33 @@ def lobby(e,i,block,start,top):
     if w>3:
         for j in range(max(1,round(w/4.48))):
             x=(j+.15)*w/max(1,round(w/4.48))
-            e.beam(x-.12,x+.12,foot,top,.096,'steel','graphite',ends=True)
+            e.beam(x-.12,x+.12,foot,top,.032 if shops else .096,'steel','graphite',ends=True)
     if i in ((0,23,25,27),(11,13,15),(15,17,19))[block] and start==0:
         end=w
         if block==2 and i==15: end=w-4
         if block==2 and i==19: end=w*.43
         for level in range(3):
-            gallery(e,end,level,top)
+            gallery(e,end,level,top,first)
     if i not in (11,15,17,23,27) or start>.01 or w<6:
         return
     # Abstract lobby with transom, dark head, portals and pull handles.
     c=w*.5
     detail = i in (11,15)
+    drop=.50 if shops else 0
     for a in [c-2.25,c+1.87]:
-        e.beam(a,a+.38,0,4.32,.149,'stone')
-    e.beam(c-2.48,c+2.48,3.45,3.75,.19,'graphite','metal')
-    e.beam(c-2.52,c+2.52,3.75,3.85,.213,'edge')
-    e.facing(c-1.94,c+1.94,3.43,3.48,.199,'edge','gold')
+        e.beam(a,a+.38,0,3.35 if shops else 4.32,.149,'stone')
+    e.beam(c-2.48,c+2.48,3.45-drop,3.75-drop,.19,'graphite','metal')
+    e.beam(c-2.52,c+2.52,3.75-drop,3.85-drop,.213,'edge')
+    e.facing(c-1.94,c+1.94,3.43-drop,3.48-drop,.199,'edge','gold')
     for j in range(-1,2):
         x=c+j*1.25
         e.facing(x-.58,x+.58,0,2.63,.07,'foyer','foyerLight',(.16,.50))
-        e.facing(x-.61,x+.61,2.64,3.37,.068,'graphite')
+        e.facing(x-.61,x+.61,2.64,3.37-drop,.068,'graphite')
         e.facing(x-.61,x+.61,2.57,2.67,.119,'steel')
-        e.facing(x-.64,x-.57,0,3.37,.135,'edge')
+        e.facing(x-.64,x-.57,0,3.37-drop,.135,'edge')
         if detail:
             e.facing(x+.41,x+.45,.90,1.65,.159,'snow')
-    e.facing(c+1.83,c+1.9,0,3.38,.135,'steel')
+    e.facing(c+1.83,c+1.9,0,3.38-drop,.135,'steel')
 
 
 def crown(e,bottom,roof,u0,u1,rising):
@@ -549,6 +574,7 @@ def tower(block,ring,spec):
     deck=14.54+roof-h
     top=roof-1.26
     n=storeys-3
+    shopline=list(mitre(ring,.052)) if b==149 else None
     for i,e in enumerate(edges):
         base=0.
         if b==149:
@@ -562,8 +588,8 @@ def tower(block,ring,spec):
                 first=e.p(a,0)
                 last=e.p(c,0)
                 part=Edge((first[0],first[2]),(last[0],last[2]))
-                lobby(part,i,block,start,min(base,deck))
-        lobby(e,i,block,base,deck)
+                lobby(part,i,block,start,min(base,deck),shopline)
+        lobby(e,i,block,base,deck,shopline)
         u0,u1=sides.get(i,(None,None))
         sill=max(base,deck)
         windows(e,i,block,deck,top,n,u0,u1,sill)

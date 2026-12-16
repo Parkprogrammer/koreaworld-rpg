@@ -12785,17 +12785,17 @@
     {
       "path": "models/heroes/hapjeong-mecenat-homes.glb",
       "watermarkId": "models/heroes/hapjeong-mecenat-homes.glb",
-      "sha256": "606c33ffb3b4660a0e86ad64727704fdaa3f5168bfc4225bb865054db39180a5",
-      "bytes": 246560,
+      "sha256": "41657841dc5f6f7bbc169c0ef17d4913b5f59d38741a6f5411e1b183da9c0554",
+      "bytes": 246828,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2242,
-      "matchedBits": 2125,
-      "matchRate": 0.947814,
-      "zScore": 42.4078,
-      "tris": 15886,
+      "geomBits": 2252,
+      "matchedBits": 2126,
+      "matchRate": 0.94405,
+      "zScore": 42.145,
+      "tris": 15902,
       "quantTransforms": [
         {
           "s": [
@@ -16046,17 +16046,17 @@
     {
       "path": "models/heroes/ls-yongsan-tower.glb",
       "watermarkId": "models/heroes/ls-yongsan-tower.glb",
-      "sha256": "51f7b07a167f811cbadaf2358b184c82836c456066ed2ddb823802fedd84fc9d",
-      "bytes": 50604,
+      "sha256": "e18b7eef7d0bcc52c3001051f05ed5e696a42de66c819704227ee34135a2af67",
+      "bytes": 50680,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 909,
-      "matchedBits": 902,
-      "matchRate": 0.992299,
-      "zScore": 29.6853,
-      "tris": 938,
+      "geomBits": 913,
+      "matchedBits": 903,
+      "matchRate": 0.989047,
+      "zScore": 29.554,
+      "tris": 940,
       "quantTransforms": [
         {
           "s": [
@@ -27824,16 +27824,16 @@
     {
       "path": "models/heroes/yongsan-prugio-summit.glb",
       "watermarkId": "models/heroes/yongsan-prugio-summit.glb",
-      "sha256": "5c6bf33a889b7805fdedcd6ed7d83c3b1b36bf3b1eaf38074d4e486561e5a0e3",
+      "sha256": "96e4b4518b731611319ea4a7789e65c17f9a3de90cbb0284715eb3c94a1ab38c",
       "bytes": 50776,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1238,
-      "matchedBits": 1226,
-      "matchRate": 0.990307,
-      "zScore": 34.5031,
+      "geomBits": 1240,
+      "matchedBits": 1228,
+      "matchRate": 0.990323,
+      "zScore": 34.5321,
       "tris": 922,
       "quantTransforms": [
         {

@@ -474,13 +474,17 @@ def entrance(w):
     # sharply past t=18, so the doors sit on the flatter northern end.
     a, b = .79, 18.65
     c = (a + b) / 2
-    lobby(w, a, b, .13, 5.48, 12, .219)
+    # Local y=3.70..4.46 carries the map's own signs. The dark fascia
+    # behind them is recessed. Keep both the canopy and its address
+    # clear of that band, including when viewed from across the road.
+    lobby(w, a, b, .13, 3.53, 12, .219)
+    w.front(a - .51, b + .51, 3.48, 4.97, .061, 'slate')
     for k in range(7):
         x = a + k * (b - a) / 6
-        w.trim(x - .09, x + .09, 0, 5.45, .209, .34, 'iron', cover=False)
+        w.trim(x - .09, x + .09, 0, 3.53, .209, .34, 'iron', cover=False)
     for x in (a - .24, b + .24):
-        w.trim(x - .21, x + .21, 0, 5.47, -.035, .46, 'satin')
-    for y, h in [(2.95, 3.13), (4.04, 4.2)]:
+        w.trim(x - .21, x + .21, 0, 3.53, -.035, .46, 'satin')
+    for y, h in [(2.95, 3.13), (3.42, 3.58)]:
         w.trim(a, b, y, h, .205, .395, 'iron')
     for x in [c - 4.465, c - 1.49, c + 1.49, c + 4.465]:
         w.front(x - .035, x + .035, .45, 2.98, .252, 'slate')
@@ -491,11 +495,11 @@ def entrance(w):
     # Thin framed canopy, projecting only above the pedestrian envelope.
     a -= .53
     b += .53
-    w.trim(a, b, 4.16, 4.67, .1, 2.82, 'iron', 'soffit')
-    w.shelf(a, b, 4.148, 2.6, 2.74, 'slate')
-    w.front(a, b, 4.61, 4.697, 2.856, 'satin')
-    w.front(c - 1.18, c + 1.18, 4.164, 4.666, 2.846, 'address', lamp='sign-lit')
-    w.shelf(a, b, 4.137, 1.86, 1.971, 'spots', lamp='spots')
+    w.trim(a, b, 4.55, 4.925, .1, 2.29, 'iron', 'soffit')
+    w.shelf(a, b, 4.538, 2.07, 2.21, 'slate')
+    w.front(a, b, 4.86, 4.952, 2.326, 'satin')
+    w.front(c - .86, c + .86, 4.554, 4.921, 2.316, 'address', lamp='sign-lit')
+    w.shelf(a, b, 4.527, 1.55, 1.661, 'spots', lamp='spots')
     for k in (0, 1, 5, 6):
         x = a + .5 + k * (b - a - 1) / 6
         # Suspended steel ties, with a second visible face at street height.
@@ -503,10 +507,10 @@ def entrance(w):
             return w.p(x + dx, dy, dz)
         for s in (-1, 1):
             t = s * .033
-            white.panel([end(t, 4.67, 2.37), end(t, 6.55, .238),
-                         end(t, 6.62, .238), end(t, 4.74, 2.37)],
+            white.panel([end(t, 4.925, 1.84), end(t, 6.55, .238),
+                         end(t, 6.62, .238), end(t, 4.995, 1.84)],
                         tuple(s * q for q in w.right), 'edge')
-        white.panel([end(-.033, 4.67, 2.37), end(.033, 4.67, 2.37),
+        white.panel([end(-.033, 4.925, 1.84), end(.033, 4.925, 1.84),
                      end(.033, 6.55, .238), end(-.033, 6.55, .238)],
                     (0, -1, 0), 'slate')
 

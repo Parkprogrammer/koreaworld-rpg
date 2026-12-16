@@ -52,7 +52,10 @@ sys.path.insert(0, str(ROOT / 'scripts/blender'))
 import gen_palaces as gp  # noqa: E402
 
 # Local +X east, +Y up and +Z south, in metres.
-BASE, PODIUM, OFFICES, SUITES, TOP = 4.94, 15.46, 59.13, 148.38, 152.58
+# Include the slope in the game. The southwest shop sign reaches
+# local y=5.68. Leave the retail wing and entrance at their original level.
+SILLS = (4.94, 4.94, 5.85, 4.94)
+PODIUM, OFFICES, SUITES, TOP = 15.46, 59.13, 148.38, 152.58
 W, H = 512, 1024
 COL, ROW = 14, 21
 BODY, GLAZING = gp.Acc(), gp.Acc()
@@ -338,6 +341,7 @@ class Elevation:
 def podium(f, side):
     """Two retail rows above the open shop band, fluted lantern on the avenue."""
     w = f.w
+    BASE = SILLS[side]
     n = 30 if side%2 == 0 else 23
     l = w*.493 if side == 3 else 0.
     n = 12 if side == 3 else n
@@ -391,7 +395,7 @@ def podium(f, side):
                 0.384, WHITE, (449, 4, 510, 188))
         for j in (2, 4, 6, 8):
             x = w*j/9
-            f.fin(x-0.057, x+0.057, BASE+0.21, PODIUM-0.12, 0.24, 0.444, STEEL)
+            f.fin(x-0.057, x+0.057, BASE+0.21, PODIUM-0.12, 0.24, 0.403, STEEL)
 
 
 def entrance(f):
@@ -545,7 +549,8 @@ def corners(edges):
     """Wrap the otherwise open strips where two elevations meet."""
     for i, f in enumerate(edges):
         g = edges[(i+1)%4]
-        for low, high, d in ((BASE, PODIUM, 0.28), (PODIUM, TOP, 0.25)):
+        sill = min(SILLS[i], SILLS[(i+1)%4])
+        for low, high, d in ((sill, PODIUM, 0.28), (PODIUM, TOP, 0.25)):
             normal = (-f.dz-g.dz, 0, f.dx+g.dx)
             surface([f.p(f.w, low, d), g.p(0, low, d),
                      g.p(0, high, d), f.p(f.w, high, d)], normal, EDGE)
