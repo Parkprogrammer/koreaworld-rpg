@@ -2,6 +2,10 @@
 // one InstancedMesh geometry (draw calls unchanged), budgets. Usage: node tests/cc0-wall-ac-unit.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { gunzipSync } from 'node:zlib';
+import { liteGeometryPaths } from '../scripts/lib/lite-geometry-paths.mjs';
 import path from 'node:path';
 import { Scene } from 'three';
 import { parseGlbGeometries } from '../src/glb-lite.js';
@@ -81,8 +85,24 @@ ok('licence record complete (manifest, ASSETS.md, LICENSE file, validator)', () 
 ok('budgets: file size and build compression lists', () => {
   const bytes = fs.statSync(GLB).size;
   assert.ok(bytes < 48 * 1024, `GLB under 48 KB (${bytes})`);
-  for (const s of ['scripts/gzip-lite-glbs.mjs', 'scripts/meshopt-lite-glbs.mjs'])
-    assert.ok(fs.readFileSync(path.join(ROOT, s), 'utf8').includes(`'${ID}'`), `${s} compresses the GLB for glb-lite`);
+  // Run the actual two-stage build on one fixture. Both stages now share
+  // the same model registry, so searching the scripts for a filename misses it.
+  const dir = fs.mkdtempSync(path.join(tmpdir(), 'wall-ac-'));
+  try {
+    const file = `models/${ID}.glb`, out = path.join(dir, file);
+    assert.ok(liteGeometryPaths(ROOT, dir).includes(file));
+    fs.mkdirSync(path.dirname(out));
+    fs.copyFileSync(GLB, out);
+    const run = name => execFileSync(process.execPath, [path.join(ROOT, 'scripts', name), dir]);
+    run('meshopt-lite-glbs.mjs');
+    const packed = fs.readFileSync(out);
+    run('gzip-lite-glbs.mjs');
+    const gz = fs.readFileSync(out);
+    assert.deepEqual(gunzipSync(gz), packed);
+    assert.ok(gz.length < bytes);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
   assert.ok(fs.readFileSync(path.join(ROOT, 'src/wall-units.js'), 'utf8').includes(`models/${ID}.glb`));
 });
 

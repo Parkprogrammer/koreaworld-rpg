@@ -120,6 +120,101 @@ function bakedGoods(T, pieces, low) {
 }
 
 let SHR = null;
+// Florist stock is a single indexed mesh. Each cup has a closed underside,
+// folded leaves and a stem that ends inside its bucket, even on low detail.
+function cutFlowers(T, bunches, low) {
+  const pos=[], rgb=[], idx=[], tint=new T.Color();
+  function vertex(x,y,z,k=1) {
+    rgb.push(tint.r*k,tint.g*k,tint.b*k);
+    return pos.push(x,y,z)/3-1;
+  }
+  const tau=2*Math.PI;
+  for (const [x,y,z,type,color,phase,size,shell,h] of bunches) {
+    // One turned profile per vase, including the dark mouth and foot.
+    // Bake the cooler falloff into the vertex colours, no extra lights.
+    const count=low?8:12;
+    const start=pos.length/3;
+    let row=0;
+    for(const [radius,offset,shade] of [[.122,-h,.48],[.09,-h+.012,.57],[.121,-.03,.86],
+        [.132,-.022,1.1],[.132,0,1.13],[.116,0,.77],[.107,-.024,.27]]) {
+      tint.set(shell);
+      for(let i=0;i<count;i++) {
+        const f=i*tau/count;
+        vertex(x+size*radius*Math.cos(f),y+offset,z+size*radius*Math.sin(f),shade);
+        if(row) {
+          const u=start+count*(row-1)+i, v=start+count*(row-1)+(i+1)%count;
+          idx.push(u,u+count,v,v,u+count,v+count);
+        }
+      }
+      row++;
+    }
+    tint.set('#1d3328');
+    const cap=vertex(x,y-.024,z,1);
+    for(let i=0;i<count;i++) idx.push(cap,cap-count+(i+1)%count,cap-count+i);
+
+    const n=low?5:7;
+    for (let j=0;j<n;j++) {
+      const angle=phase+j*2.39996, a=Math.cos(angle), b=Math.sin(angle);
+      const spread=Math.sqrt(j/(n-1)), reach=.154*spread*size;
+      const X=x+a*reach, Z=z+b*reach;
+      const Y=y+(.39-.116*spread+.044*Math.sin(angle*3))*size;
+      tint.set(j%2?'#447349':'#5e8744');
+      const stem=pos.length/3;
+      for (const t of [0,1]) for(let i=0;i<3;i++) {
+        const f=i*tau/3;
+        vertex(x+(X-x)*t+.005*Math.cos(f),y-.065+(Y-y+.065)*t,z+(Z-z)*t+.005*Math.sin(f),.54+t*.46);
+      }
+      for(let i=0;i<3;i++) {
+        const u=stem+i, v=stem+(i+1)%3;
+        idx.push(u,u+3,v,v,u+3,v+3);
+      }
+      for(const side of (low?[1]:[1,-1])) {
+        const t=side>0 ? .32 : .51, h=y+(Y-y)*t, u=x+a*reach*t, v=z+b*reach*t;
+        const dx=side*(a*.085-b*.064)*size, dz=side*(b*.085+a*.064)*size;
+        const p=vertex(u,h,v,.55);
+        vertex(u+dx*.48-dz*.24,h+.088*size,v+dz*.48+dx*.24,.9);
+        vertex(u+dx,h+.143*size,v+dz,1.12);
+        vertex(u+dx*.48+dz*.24,h+.088*size,v+dz*.48-dx*.24,.77);
+        vertex(u+dx*.54,h+.065*size,v+dz*.54,.64);
+        idx.push(p,p+1,p+2,p,p+2,p+3);
+        for(let i=0;i<4;i++) idx.push(p+4,p+(i+1)%4,p+i);
+      }
+      // Alternating lip heights separate pointed tulips, open daisies
+      // and layered rosettes. Tilt outer flowers toward the aisle.
+      tint.set(color).multiplyScalar((.97+.14*Math.cos(j+phase))*(z<-2.65?1.36:1));
+      const daisy=type===1, rose=type===2, sides=daisy?(low?12:18):(low?8:12);
+      const radius=(daisy ? .073 : .059)*size, depth=(daisy ? .031 : rose ? .074 : .105)*size;
+      const base=vertex(X,Y,Z,.43);
+      const ring=(r,h,shade,lobes)=>{
+        for(let i=0;i<sides;i++) {
+          const f=angle+tau*i/sides, peak=lobes && i%2;
+          const R=radius*(r+(peak?(daisy ? .44 : .105):0));
+          vertex(X+R*Math.cos(f),Y+depth*(h+(peak ? .22 : 0))-R*spread*.62*Math.cos(f-angle),Z+R*Math.sin(f),shade+(peak ? .15 : 0));
+        }
+      };
+      ring(daisy ? .28 : .85,daisy ? .38 : .45,.77,false);
+      ring(daisy ? .57 : rose ? .98 : .58,.91,1,true);
+      if(daisy) tint.set('#f8bb39');
+      ring(daisy ? .28 : .44,rose?1.04:.74,rose ? .73 : .93,rose);
+      const center=vertex(X,Y+depth*(daisy ? .98 : .63),Z,daisy?1.16:.41);
+      for(let i=0;i<sides;i++) {
+        const u=base+1+i, v=base+1+(i+1)%sides;
+        idx.push(base,u,v,center,v+sides*2,u+sides*2);
+        for(let k=0;k<2;k++) {
+          const p=u+k*sides,q=v+k*sides;
+          idx.push(p,p+sides,q,q,p+sides,q+sides);
+        }
+      }
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(rgb,3));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 function shared(THREE) {
   if (SHR?.THREE === THREE) return SHR;
   const floorMap = document.createElement('canvas');
@@ -239,6 +334,15 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
     if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = variant === 1 ? fit.plaster : trim; }
     else if (sk !== 'meat') ST[2] = ['#baac98', '#bfb8aa', '#ad9b87'][variant];
+  }
+  const flowerLights = kind === 'flower' ? [] : null;
+  const blooms = flowerLights ? [] : null;
+  if (blooms) {
+    ST[2] = [fit.floor, '#c7c2b5', '#d5c6ae'][variant];
+    ST[3] = variant===1 ? trim : fit.plaster;
+    ST[4] = ['#ece8de','#dedad1','#dee2d7'][variant];
+    ST[5] = ['#355449','#6f433b','#404d60'][variant];
+    ST[6] = brass;
   }
   const pastry = kind === 'bakery' ? [] : null;
   if (pastry) {
@@ -678,23 +782,102 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     for (const x of [-1.6, 1.6]) { cone.push([x, H - 0.8, -0.6, 0.25, 0.25, '#2f4f3f']); glowC.push([x, H - 0.92, -0.6, 0.07, 0.03, '#fff1d0']); cyl.push([x, H - 0.34, -0.6, 0.006, 0.68, '#222']); }
     B(boxes, 0, 0.004, -Dp / 2 + 1.1, 4.2, 0.008, 1.4, '#8c5a4a');
   } else if (kind === 'flower') {
-    // 꽃집: 벽을 따라 꽃 양동이 3단, 뒤쪽 꽃 냉장고, 포장 작업대
-    const petal = () => pick(['#e63946', '#f4a6c0', '#ffd166', '#ffffff', '#c77dff', '#ff8fab', '#f77f00']);
-    for (let t = 0; t < 3; t++) for (let k = 0; k < 7; k++) for (const sgn of [-1, 1]) {
-      const x = sgn * (W / 2 - 0.35 - t * 0.35), z = -2.4 + k * 0.6, y = 0.18 + (2 - t) * 0.3;
-      cyl.push([x, y, z, 0.14, 0.32, '#5c6b73']); for (let f = 0; f < 5; f++) cyl.push([x + (rnd() - 0.5) * 0.2, y + 0.3 + rnd() * 0.15, z + (rnd() - 0.5) * 0.2, 0.05, 0.05, petal()]);
+    // Illustrative fit-outs, not surveys. A florist can wrap behind the
+    // counter without blocking the entry, cooler or cut-flower stand.
+    const side=variant===1 ? -1 : 1;
+    const cx=variant===2 ? 0 : -.62*side, cw=variant===2 ? 3.26 : 2.86;
+    const tx=side*(variant===2 ? 1.74 : 1.56), tz=[.48,-.62,.86][variant];
+    const palette=[
+      ['#ed8396','#ffe4c4','#ce3757','#fff7e9','#e7a5c7'],
+      ['#ffbf49','#faf4cb','#ed7851','#fffaf2','#e15b41'],
+      ['#b595de','#fff8f0','#86519b','#ec97bf','#f3cfdf'],
+    ][(fit.seed>>>9)%3];
+    const steel=['#364849','#c4bbae','#384334'][variant];
+    const box=(...a)=>B(boxes,...a);
+    function vase(x,y,z,i,scale=1) {
+      const h=(.26+.045*(i%3))*scale;
+      const shell=i%3===0 ? steel : i%3===1 ? '#9ea9a2' : '#e6dac6';
+      blooms.push([x,y+h,z,(i+variant)%3,palette[i%5],rnd()*6.28,scale,shell,h]);
     }
-    for (const sgn of [-1, 1]) solid.push([sgn > 0 ? W / 2 - 1.2 : -W / 2, -2.8, sgn > 0 ? W / 2 : -W / 2 + 1.2, 1.6]);
-    B(boxes, 0, 1.1, -Dp / 2 + 0.35, W - 2.6, 2.2, 0.6, '#d9e2dc', 1); B(glow, 0, 1.2, -Dp / 2 + 0.66, W - 2.8, 1.8, 0.02, '#eafff2');
-    for (let k = 0; k < 10; k++) cyl.push([-1.2 + (k % 5) * 0.6, 0.7 + (k > 4 ? 0.8 : 0), -Dp / 2 + 0.35, 0.12, 0.3, petal()]);
-    B(boxes, 0, 0.45, 1.6, 1.6, 0.9, 0.7, '#7a5a40', 1); B(boxes, 0.3, 0.92, 1.6, 0.5, 0.04, 0.4, '#f5e6c8'); counter.push(0, 2.4); clerk(0, 1.0, Math.PI);
-    for (let i = -1; i <= 1; i += 2) glow.push([i * 1.2, H - 0.3, 0, 0.3, 0.05, 0.3, '#fff2d9']);
-    spots.push([0, -Dp / 2 + 1.4, 'shelf', '💐', 0], [-W / 2 + 1.6, -0.6, 'shelf', '🌷', 1]);
-    // 작업대 위 포장지 두루마리와 리본 실패, 계산대 앞 작은 화분 줄, 갓 조명
-    for (let q = 0; q < 4; q++) cyl.push([-0.55 + q * 0.12, 1.15, 1.75, 0.04, 0.5, ['#f6e3c8', '#f4a6c0', '#cfe8d2', '#ffffff'][q]]);
-    for (let q = 0; q < 3; q++) cyl.push([0.55, 0.95 + q * 0.03, 1.45 + q * 0.12, 0.05, 0.03, ['#e63946', '#ffd166', '#c77dff'][q]]);
-    for (let q = 0; q < 6; q++) { cyl.push([-0.75 + q * 0.3, 0.98, 2.0, 0.06, 0.08, '#b5651d'], [-0.75 + q * 0.3, 1.06, 2.0, 0.07, 0.06, '#5a8f3c']); }
-    for (const x of [-1.2, 1.2]) cone.push([x, H - 0.4, 0, 0.2, 0.2, '#e9e4dc']);
+    // Recess the two banks of flowers behind the posts, not behind an
+    // opaque glowing slab. A kick grille and narrow lights frame each bay.
+    solid.push([cx-cw/2,-3.46,cx+cw/2,-2.67]);
+    box(cx,1.22,-3.4,cw,2.44,.1,'#586862');
+    box(cx,.16,-3.06,cw,.32,.75,steel);
+    for(let i=0;i<4;i++) box(cx,.07+i*.052,-2.679,cw-.16,.021,.02,'#242d2b');
+    for(const dx of [-1,1]) {
+      box(cx+dx*(cw/2-.04),1.35,-3.06,.08,2.2,.76,steel);
+      box(cx+dx*.026,1.36,-2.69,.04,2.08,.046,steel);
+      box(cx+dx*.068,1.4,-2.645,.024,.36,.046,brass);
+    }
+    for (const y of [.34,1.36,2.4]) {
+      box(cx,y,-3.06,cw,.068,.76,steel);
+      if(y>.5) B(glow,cx,y-.055,-2.79,cw-.18,.035,.06,'#e3f8ef');
+    }
+    for(let j=0;j<2;j++) for(let k=0;k<6;k++)
+      vase(cx+(k-2.5)*(cw-.22)/6,.374+j*1.02,-3.02,k+3*j,.99);
+    spots.push([cx,-2,'shelf','💐',0]);
+
+    // Wall steps, a crosswise island, or two staggered window plinths.
+    const runs=[
+      [[-2.34,.28,5,0]],
+      [[1.56,1.03,4,1]],
+      [[-2.38,-1.22,3,0],[-1.8,1.32,3,1]],
+    ][variant];
+    for (const [x,z,n,across] of runs) {
+      const len=n*.52;
+      for(let row=0;row<2;row++) {
+        const a=x+(across?0:.25*side*(1-2*row)), b=z+(across ? .25*(1-2*row) : 0);
+        const y=.32+row*.43;
+        box(a,y/2,b,across?len:.5,y,across ? .5 : len,trim,1);
+        box(a,y,b,across?len+.04:.51,.05,across ? .51 : len+.04,oak);
+        for(let k=0;k<n;k++) {
+          const off=(k-(n-1)*.5)*.52;
+          vase(a+(across?off:0),y+.025,b+(across?0:off),k+row*n,1.08);
+        }
+      }
+      spots.push([across?x:x+1.13*side,across?z+1.12:z,'shelf','🌷',1]);
+    }
+    // Kraft paper, ribbon spools, cutting mat, till and a finished arrangement.
+    box(tx,.44,tz,1.78,.88,.78,c1,1);
+    box(tx,.91,tz,1.88,.075,.86,oak);
+    for(let k=-7;k<=7;k++) box(tx+.11*k,.45,tz+.397,.051,.77,.025,trim);
+    box(tx,.95,tz,.63,.008,.46,'#47655c');
+    for(let k=0;k<3;k++) {
+      const x=tx+side*(.38+k*.114);
+      cyl.push([x,1.19,tz-.19,.052,.48,['#e6b589','#ece1ca','#c4cfb4'][k]],
+        [x,1.432,tz-.19,.031,.006,trim],[x,.979,tz+.05,.049,.063,palette[k]]);
+    }
+    vase(tx+side*.76,.948,tz+.19,2,.83);
+    box(tx-side*.59,.989,tz,.33,.08,.28,'#282829');
+    box(tx-side*.59,1.119,tz,.3,.19,.047,'#353938');
+    B(glow,tx-side*.59,1.13,tz+.026,.24,.094,.008,'#97bec1');
+    counter.push(tx,tz+.96);
+    clerk(tx,tz-.85,Math.PI);
+    // Shallow stock shelves over closed drawers behind the workbench.
+    const wx=side*(variant===2?2.24:1.96), width=variant===2?1.04:1.44;
+    box(wx,.43,-3.18,width,.86,.54,trim,1);
+    box(wx,1.61,-3.413,width,1.48,.055,fit.plaster);
+    for (let row=0;row<3;row++) {
+      box(wx,.17+row*.265,-2.897,width-.06,.23,.03,oak);
+      box(wx,.195+row*.265,-2.866,.27,.023,.042,brass);
+      const y=.88+row*.49;
+      box(wx,y,-3.17,width,.05,.54,oak);
+      for(let i=0;i<4;i++) {
+        const x=wx+width*(i-1.5)*.229, h=.14+((i+row)%3)*.068;
+        box(x,y+.025+h/2,-3.17,width*.2,h,.31,(i+row)%2?c1:'#d3b68e');
+        box(x,y+.025+h,-3.17,width*.21,.029,.33,trim);
+        box(x,y+.025+h/2,-3.008,.1,.041,.012,'#fff0d9');
+      }
+    }
+    for(const [x,z] of [[tx,tz],[runs[0][0],runs[0][1]]]) {
+      const drop=variant===1 ? .47 : .69;
+      cyl.push([x,H-drop/2,z,.009,drop,trim]);
+      flowerLights.push([x,H-drop,z]);
+      cyl.push([x,H-drop,z,.205,.2,variant===2?brass:c1],
+        [x,H-drop-.091,z,.21,.024,brass]);
+      B(glow,x,H-drop-.112,z,.26,.026,.26,'#ffedca');
+    }
   } else if (kind === 'photo') {
     // 무인 사진관: 커튼 친 부스 4개(안에 화면 빛), 소품 걸이(머리띠,모자), 거울 벽, 결제 키오스크
     const booths = [[-W / 2 + 1, -Dp / 2 + 1, 0], [-W / 2 + 2.9, -Dp / 2 + 1, 0], [W / 2 - 2.9, -Dp / 2 + 1, 0], [W / 2 - 1, -Dp / 2 + 1, 0]];
@@ -939,14 +1122,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, cone, fit.seed, kind === 'cafe' || (pastry && variant===1));
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, flowerLights || cone, fit.seed, kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0));
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
@@ -983,8 +1166,9 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (glowC.length) inst(new THREE.CylinderGeometry(1, 1, 1, 16), gMat, glowC, 1); // 전구, 매입등, 불판 불
   if (!opt.low) for (const [x, y, z, col, it, ds] of lights) { const L = new THREE.PointLight(col, it, ds, 2); L.position.set(x, y, z); L.layers.set(LAYER); g.add(L); } // 실내 장면에만 있는 조명
   inst(new THREE.CylinderGeometry(1, 1, 1, 14), mat, cyl, 1);
-  if (pastry) {
-    const goods = new THREE.Mesh(bakedGoods(THREE, pastry, opt.low), SH.plate);
+  if (pastry || blooms) {
+    const stock = blooms ? cutFlowers(THREE, blooms, opt.low) : bakedGoods(THREE, pastry, opt.low);
+    const goods = new THREE.Mesh(stock, SH.plate);
     goods.layers.set(LAYER);
     g.add(goods);
   }
