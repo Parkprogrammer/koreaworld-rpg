@@ -14,7 +14,32 @@ let ready;
 const loaded=new Promise(ok=>{ready=ok;});
 streamer.setHeightHook=()=>ready();
 const api=createTunnels({assetUrl:p=>p,st,streamer});
-await loaded;
+// Search travel must cut the new terrain on the first frame even between 0.4 s updates.
+{
+  const p=st.car.pos, a=streamer.holes, x=1872.3, z=6387.4; // south Jamsu Bridge approach
+  const open=()=>{
+    for(let i=0;i<a.length;i+=8){
+      const dx=x-a[i], dz=z-a[i+1], ux=a[i+2], uz=a[i+3];
+      if(Math.abs(dx*ux+dz*uz)<a[i+4] && Math.abs(dx*uz-dz*ux)<a[i+5])return true;
+    }
+    return false;
+  };
+  st.mode='walk';
+  api.update(1/60,p.set(x,15.86,z));
+  assert.ok(!open());
+  await loaded;
+  api.update(1/60,p);
+  assert.ok(open(),'ground still covers ramp after road data loaded');
+  api.update(.5,p.set(0,0,0));
+  assert.ok(!open());
+  st.tpFrom=[p.x,p.z,1];
+  api.update(1/60,p.set(x,15.86,z));
+  assert.ok(open(),'ground still covers Jamsu on arrival');
+  st.tpFrom=[x,z,2];
+  api.update(1/60,p.set(0,0,0));
+  assert.ok(!open(),'stale opening after return');
+  st.mode='drive';
+}
 let res;
 globalThis.self={postMessage:r=>{res=r;}};
 globalThis.postMessage=self.postMessage;

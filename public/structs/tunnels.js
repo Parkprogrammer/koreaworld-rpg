@@ -305,8 +305,8 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
       if (!scan(o, 0, im.version)) return;
     }
   }
-  let cd = 0, tHole = 0, pend = [];
-  const holes = streamer.holes;
+  let cd = 0, tHole = 0, trip, firstMask = true, pend = [];
+  const holes = streamer.holes, near = [];
   // 추적 카메라가 낮은 갱문을 관통하지 않도록 타깃부터 눈까지 검사한다.
   // 차가 출구를 지난 뒤에도 카메라가 나올 때까지 같은 터널을 추적한다.
   const pair = new Float64Array(4);
@@ -352,15 +352,25 @@ export function createTunnels({ assetUrl, st, streamer, surfaceAt, traffic, tele
     fitCamera,
     portals: L, ramps, tunnels, tolls, gantries: gants, get junctions() { return GJ; }, rampY, hook, hideProps, get inside() { return inT; },
     update(dt, P) {
-      // 가까운 진입로 지형 구멍과 이름판 (0.4 초마다)
-      let full = 0;
-      if ((tHole -= dt) <= 0) {
-        tHole = .4; full = 1;
-        if (holes && pieces.length) {
-          const near = pieces.map(p => [hypot(p.x - P.x, p.z - P.z), p]).filter(a => a[0] < 900).sort((a, b) => a[0] - b[0]).slice(0, NH);
-          holes.fill(0);
-          near.forEach(([, p], i) => holes.set([p.x, p.z, p.ux, p.uz, p.hl, p.hw, 0, 0], i * 8));
+      // 지형은 자료 도착과 순간이동 직후에도 갱신한다. 소품과 표지판은 기존 주기 유지.
+      const full = (tHole -= dt) <= 0;
+      if (holes && pieces.length && (firstMask || full || trip !== st.tpFrom)) {
+        firstMask = false; trip = st.tpFrom;
+        near.length = 0;
+        for (const p of pieces) {
+          const dx = p.x - P.x, dz = p.z - P.z, d = dx * dx + dz * dz;
+          if (d < 900 * 900) { p.d = d; near.push(p); }
         }
+        near.sort((a, b) => a.d - b.d);
+        holes.fill(0);
+        for (let i = 0; i < near.length && i < NH; i++) {
+          const p = near[i], j = i * 8;
+          holes[j] = p.x; holes[j+1] = p.z; holes[j+2] = p.ux; holes[j+3] = p.uz;
+          holes[j+4] = p.hl; holes[j+5] = p.hw;
+        }
+      }
+      if (full) {
+        tHole = .4;
         if (THREE && scene) {
           const want = [...L, ...tolls].filter(a => a.nm && a.t != 8 && hypot(a.x - P.x, a.z - P.z) < 450).sort((a, b) => hypot(a.x - P.x, a.z - P.z) - hypot(b.x - P.x, b.z - P.z)).slice(0, 6);
           for (let i = plates.length; i--;) if (!want.includes(plates[i].a)) {
