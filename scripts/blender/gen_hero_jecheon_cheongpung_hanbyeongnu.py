@@ -242,7 +242,9 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
 
     # Follow the wing's curved tile courses and lifted ends. A straight
     # chord through the gable breaks through the tiles near mid-slope.
-    samples = [i/4 for i in range(-4, 5)]
+    # On the wing the central half differs from a straight chord by at most
+    # 0.83 mm. Keep the lifted ends and the main roof sampling intact.
+    samples = [i/4 for i in range(-4, 5) if double_eave or abs(i) >= 2]
     soffit_rows = rows if double_eave else 3
     step = len(samples)
     soffit = [point(u, row/soffit_rows, -0.15) for row in range(soffit_rows+1) for u in samples]
@@ -660,7 +662,15 @@ def build_wing():
     state = random.getstate()
     for y in (-1.43, 1.43):
         box("wing-frame", "jade", (-9.04, y, 3.74), (6.80, 0.18, 0.14))
-    box("wing-frame", "trim", (-9.04, 0, 5.00), (6.80, 0.23, 0.19))
+    # In 3311 a round end projects above the squared ridge support,
+    # just below the stair verge. Preserve the inner end at -5.64.
+    nose = -12.70
+    box("wing-frame", "trim", ((nose-5.64)/2, 0, 5.00), (-5.64-nose, 0.23, 0.19))
+    end = [(x, .104*cos(i*pi/4), 5.024+.104*sin(i*pi/4))
+           for x in (-12.79, -12.48) for i in range(8)]
+    faces = ring_faces(8, 2)
+    mesh("wing-frame", "jade", end, faces[1:-1], smooth=True)
+    mesh("wing-frame", "ridge", end, [faces[0], faces[-1]])
     random.setstate(state)
 
     def slope(u, t, side):
@@ -897,13 +907,21 @@ def review(before=False):
     for u in (-.75, -.5, 0, .5, .75):
         x, base = -9.05+3.72*u, 5.24+.21*u**8
         hit, pt, *_ = scene.ray_cast(graph, (x, 0, base+.16), (0, 0, -1))
-        assert hit and (pt.z < base+.11 if before else abs(pt.z-base-.135) < .001), (x, pt, base)
+        assert hit and abs(pt.z-base-.135) < .001, (x, pt, base)
         for side in (-1, 1):
             for dz, radius in ((.04, .096), (.07, .121)):
                 hit, pt, *_ = scene.ray_cast(graph, (x, side*.25, base+dz), (0, -side, 0), distance=.2)
                 matched = hit and abs(side*pt.y-radius) < .001
-                assert matched != before, (x, dz, pt)
+                assert matched, (x, dz, pt)
     print("Wing ridge checked at five crowns and 20 side points", flush=True)
+    for y in (-.045, 0, .045):
+        for z in (4.908, 4.912, 4.916):
+            hit, pt, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0))
+            assert hit and abs(pt.x-(-12.44 if before else -12.70)) < .001, (y, z, pt)
+        for z in (5.035, 5.055, 5.075):
+            hit, pt, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0), distance=.27)
+            assert (not hit if before else hit and abs(pt.x+12.79) < .001), (y, z, pt)
+    print("18 stair ridge timber probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -917,20 +935,25 @@ def review(before=False):
     fill.rotation_euler = (Vector((2, -4, 4.9))-fill.location).to_track_quat("-Z", "Y").to_euler()
     fill.data.energy = 1050
     fill.data.size = 7
+    bpy.ops.object.light_add(type="AREA", location=(-15, -1.2, 3.4))
+    detail = bpy.context.object
+    detail.rotation_euler = (Vector((-12.7, 0, 5))-detail.location).to_track_quat("-Z", "Y").to_euler()
+    detail.data.energy = 95
+    detail.data.size = 2
     scene.view_settings.exposure = 0.65
     scene.render.resolution_x, scene.render.resolution_y = 1040, 600
     scene.render.image_settings.file_format = "JPEG"
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-14, -7, 6.25), (-10.8, 0, 5.16), 62),
+        ("before" if before else "after", (-15.6, -1.48, 3.35), (-12.53, 0, 4.94), 69),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-ridge-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-ridge-timber-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

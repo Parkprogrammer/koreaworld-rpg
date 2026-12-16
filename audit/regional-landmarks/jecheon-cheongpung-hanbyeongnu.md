@@ -350,8 +350,18 @@ The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0056835) co
 
 같은 62 mm 시점에서 끝 기와에만 있던 밝은 받침을 용마루를 따라 연장한 결과를 비교했다. 받침 폭 0.192 m, 덮개 폭 0.242 m, 이음선 위 높이 0.135 m와 색, 뒷면은 추정이다. 두 파일을 다시 불러와 위에서 다섯 곳, 양옆에서 20곳을 검사했다. 수정 후 모두 설계한 단면과 1 mm 이내로 일치했다. 정면과 사선에서 높은 마루, 공포, 본루 지붕 곡선과 낮은 맞배지붕을 확인했다. 기존 게임 등록 정보는 그대로 두었다. 위치, 방위와 지면 높이는 별도 검증이 필요하다.
 
+## Stair gable ridge timber / 익랑 박공 아래 종도리
+
+The [Academy](https://encykorea.aks.ac.kr/Article/E0056835) confirms relocation from Eum-ri and the four by three bay hall with a three by one bay wing. Look under the apex in [the stair approach, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). A round painted end projects over a rectangular timber between the two lower side purlins. The [opposite approach that day](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows the lower roof passing under the main eaves. Neither view establishes the concealed tie or current paint pattern.
+
+[Before](jecheon-cheongpung-hanbyeongnu-ridge-timber-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-ridge-timber-after.jpg) use 69 mm from Blender (-15.6, -1.48, 3.35) toward (-12.53, 0, 4.94). Nine rays per import found the square face at X -12.44 m before and -12.70 m after. Nine more missed the old projection zone and hit the new end at -12.79 m within 1 mm. These positions and the 0.208 m diameter are visual estimates. Eight sides approximate the circle. The [front](jecheon-cheongpung-hanbyeongnu-ridge-timber-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-ridge-timber-wing.jpg) retain the open raised floor, paired main bracket arms, swept ridge and lower gable. Straightening the central half of the wing soffit changes its height by less than 0.83 mm. The packed GLB uses 1,230,092 bytes, 23,429 triangles, one draw and no images. Existing placement is untouched. Center, grade and bearing still need independent checks.
+
+한국학중앙연구원 기록에서 읍리에서 옮겨 세운 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸을 확인했다. 2007년 10월 18일 계단 쪽 사진에서 박공 아래 네모난 받침 위로 둥근 도리 끝이 보인다. 반대쪽에서는 낮은 지붕이 본루 처마 아래로 들어간다. 가려진 결구와 현재 단청 무늬는 확인하지 못했다.
+
+같은 69 mm 시점에서 수정 전후를 비교했다. 두 파일을 각각 다시 불러와 광선 아홉 개로 받침 끝이 X -12.44 m에서 -12.70 m로 이동했음을 확인했다. 나머지 아홉 개는 비어 있던 자리에 새로 만든 도리 끝을 X -12.79 m에서 1 mm 이내로 검출했다. 위치와 지름 0.208 m는 추정이고 원형은 팔각형으로 단순화했다. 정면과 사선에서 높은 마루, 이중 공포, 본루 용마루 곡선과 낮은 맞배지붕을 확인했다. 익랑 지붕 안쪽 가운데 절반을 직선으로 이은 높이 차는 0.83 mm 미만이다. 기존 배치는 유지했고 중심과 지면 높이, 방위는 별도 확인이 필요하다.
+
 ### Next revision / 다음 수정
 
-At [Beolgyo Honggyo in Boseong](boseong-beolgyo-honggyo.md), compare the three pendant silhouettes separately in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493). Seek a closer dated underside view before changing the repeated relief. Preserve the unequal openings and stay within 1,067,140 bytes, 15,224 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing roof junction and outer support above the water-facing rail in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Preserve the 15 rail intervals and stay within 883,816 bytes, 25,462 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사진과 2015년 8월 정면 사진에서 홍예마다 용두석 윤곽을 따로 대조한다. 촬영일이 확인된 아래쪽 근접 사진을 확보하기 전에는 반복된 부조를 유지한다. 서로 다른 경간을 보존하고 1,067,140바이트, 삼각형 15,224개와 드로 콜 1회 이내로 제한한다.
+다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 남측 입면도 A-06에서 물가 난간 위 익랑 지붕 연결부와 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,816바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.
