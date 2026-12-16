@@ -109,3 +109,21 @@ The [front](jecheon-cheongpung-hanbyeongnu-plaque-front.jpg) and [oblique](jeche
 Review [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). The [heritage record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288) identifies three pendant stones. The [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493) establishes unequal openings but cannot verify the repeated 0.47 m dragon profiles. Require dated underside views identifying each span before changing the carvings. Retain the current budget.
 
 다음은 보성 벌교 홍교다. 2015년 8월 사진에서 홍예 너비 차이는 보이지만 용두 세 곳의 형상과 돌출 길이 0.47 m는 확인되지 않는다. 각 홍예를 구별할 수 있는 촬영일이 명확한 하부 사진을 확보한 뒤 기존 예산 안에서 검토한다.
+
+## Raised floor framing / 마루 아래 가구
+
+The [front oblique, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows pale ends below the red fascia at five post lines. Three have a dark center open at the top. The [wing approach on the same day](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows the darker horizontal timber behind them. The [designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) and [provincial archive](https://archive.chungbuk.re.kr/prog/assetsDetail/0208/AS000000007885Ce1wQ0/view.do?mno=0208_0_6338&searchFirst=6338) identify the relocated pavilion at the Cheongpung complex, four by three bays with a three by one bay stair wing.
+
+[Before](jecheon-cheongpung-hanbyeongnu-floor-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-floor.jpg) look from Blender (3.8, -10, 1.15) toward (1.4, -3.7, 2.08) at 51 mm. The bare planks above the posts now have five cross beams and two longitudinal beams. The 0.164 x 0.31 m cross section, 0.28 x 0.32 m longitudinal section, rear arrangement and continuous runs are estimates. The U shapes are color details. Their 0.061 m height is estimated and the actual joint is unresolved.
+
+The [front](jecheon-cheongpung-hanbyeongnu-floor-front.jpg) and [wing oblique](jecheon-cheongpung-hanbyeongnu-floor-wing.jpg) retain the raised deck, paired bracket projections, bowed ridge and lower stair roof joining at the last landing. Blender reimport passed 15 front face rays across the light and dark areas and 13 underside rays across the beams. Both GLBs measure 20.698 x 8.433 x 10.452 m in glTF axis order, base Y=0. Removing two nearly collinear samples from each eave trim run kept the watermarked export at 1,290,188 bytes, 24,546 triangles, one draw and no images. Keep the provisional locator [128.171711, 37.004938] unplaced pending plinth, bearing and grade checks.
+
+The [plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=A&locationNo=1&atype=%EB%B0%B0%EC%B9%98%EB%8F%84) marks [S03](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=AL&locationNo=1&uniqueNo=S03) inside the right post line. The close view and 2007 oblique do not resolve its height relative to the beam. Leave it out pending a dated interior view.
+
+2007년 10월 18일 정면과 익랑 쪽 사진에서 기둥 다섯 줄 위에 밝은 부재 끝과 뒤쪽 가로재가 보인다. 가운데 세 곳은 윗부분이 어두운 U자 모양이다. 본루 4칸에 3칸, 익랑 3칸에 1칸인 이전 건물의 마루 아래에 부재를 추가했다. 단면 0.164 x 0.31 m와 0.28 x 0.32 m, 뒤쪽 배치와 내부 연결은 추정이다. U자는 색으로 표시했고 실제 결구는 미확인이다. 같은 시점에서 전후를 비교하고 정면과 사선에서 지붕선, 공포와 익랑 연결을 확인했다. 다시 불러온 파일에서 광선 검사 28건을 통과했다. 터 중심, 방위와 지면 높이를 확인할 때까지 배치하지 않는다. 오른쪽 기둥 안쪽의 S03은 설치 높이를 확인할 실내 사진이 필요하다.
+
+### Next revision / 다음 수정
+
+Review the [Namwon Gwanghallu](namwon-gwanghallu.md) east wing railing return. The generator ends the pierced boards at the pond corner. Compare the [KHS survey elevations](https://digital.khs.go.kr/buis/buisDetail.do?bizUid=13898748262101900042&ctptNo=1123502810000&ctptUid=13898859668960200274) and [pond approach](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with a dated east view before assigning an opening count. Check bearing separately and retain the existing budget.
+
+다음은 남원 광한루 동쪽 익랑의 난간이다. 현재 투각은 연못 쪽 모서리에서 끝난다. 국가유산청 입면도와 연못 쪽 사진을 촬영일이 확인된 동쪽 사진과 대조한 뒤 구멍 수를 정한다. 방위는 따로 확인하고 기존 용량 한도를 지킨다.

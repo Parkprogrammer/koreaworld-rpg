@@ -227,9 +227,10 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
     round_end = [(.084*cos(i*pi/3), .084*sin(i*pi/3)) for i in range(6)]
     inset = .42 if double_eave else .04
     drop = .34 if double_eave else .24
-    tube(group, "wood", [point(i/8, 0, -.15) for i in range(-8, 9)], .065, 4)
-    tube(group, "trim", [point(i/8, inset/depth, -drop+.105)
-                        for i in range(-8, 9)], .052, 4)
+    # The central eighth-power lift is under 0.008 mm at u=0.25.
+    stations = [i/8 for i in range(-8, 9) if abs(i) != 1]
+    tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
+    tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
     for u in across[:-1]:
         u += pitch/2
         if double_eave:
@@ -332,6 +333,24 @@ def front_plaque():
     random.setstate(state)
 
 
+def floor_frame(xs):
+    """Estimated framing under the five front post lines, Commons 3309 and 3311."""
+    group = "main-floor-frame"
+    for y in (-3.63, 3.63):
+        box(group, "wood", (0, y, 2.10), (11.62, 0.28, 0.32))
+    for x in xs:
+        box(group, "wood", (x, 0, 2.155), (0.164, 8.02, 0.31))
+        # Pale end grain below the fascia. The middle three show a dark notch.
+        inner = x in xs[1:-1]
+        h = 0.095 if inner else 0.064
+        outline = [(-.082, -h), (.082, -h), (.082, 0)]
+        if inner:
+            outline.extend([(.036, 0), (.026, -.061), (-.026, -.061), (-.036, 0)])
+        outline.append((-.082, 0))
+        mesh(group, "stone", [(x+dx, -4.012, 2.095+dz) for dx, dz in outline],
+             [tuple(range(len(outline)))])
+
+
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
     ys = [-3.63, -1.82, 0.91, 3.63]
@@ -362,6 +381,9 @@ def build_main():
     rail("main-rails", (-5.92, 1.07), (-5.92, 3.93), 2.42)
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
     front_plaque()
+    state = random.getstate()
+    floor_frame(xs)
+    random.setstate(state)
 
     edge_x, edge_y = 7.17, 5.16
     gable_x, gable_depth = 4.20, 2.27
