@@ -19,9 +19,10 @@ function buildShelterGeometry() {
   if (!TM.shelterSpecs) return new THREE.BoxGeometry(1, 1, 1);
   const PAL = TM.shelterPal, H = 2.62, sz = -SHELTER_DEPTH / 2 + SIGN_DV;
   const parts = [
-    [[0, SHELTER_LEN + .3, .12, H + .05, 3], ...(TM.roofRibs || [])].map(([x, w, h, y, ci]) => colorPart(new THREE.BoxGeometry(w, h, SHELTER_DEPTH + .35).rotateX(-.05), x, y, -.1, PAL[ci], 0)),
+    [[0, SHELTER_LEN + .28, .12, H + .05, 3], ...(TM.roofRibs || [])].map(([x, w, h, y, ci]) => colorPart(new THREE.BoxGeometry(w, h, SHELTER_DEPTH + .31).rotateX(-.05), x, y, -.1, PAL[ci], 0)),
     colorPart(new THREE.CylinderGeometry(0.045, 0.055, 3.4, 8), SIGN_DX, 1.25, sz, PAL[1], 0),
-    ...TM.shelterSpecs.map(([w, h, d, x, y, z, ci, k]) => colorPart(new THREE.BoxGeometry(w, h, d), x, y, z, PAL[ci], k)),
+    ...TM.shelterSpecs.map(([w, h, d, x, y, z, ci, k]) => colorPart(
+      k === 6 ? new THREE.CylinderGeometry(w / 2, w / 2, d, 24).rotateX(Math.PI / 2) : new THREE.BoxGeometry(w, h, d), x, y, z, PAL[ci], k)),
   ].flat();
   const merged = mergeGeometries(parts, false);
   parts.forEach(g => g.dispose());
@@ -29,15 +30,16 @@ function buildShelterGeometry() {
 }
 
 export const SHELTER_SNOW = 'diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.88,.9),uSnow*.6*(1.-isKind(1.))*smoothstep(.55,.9,dot(normal,normalize((viewMatrix*vec4(0.,1.,0.,0.)).xyz))));';
-function buildShelterMaterial(uGlow, uTime) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45 });
+function buildShelterMaterial(uGlow) {
+  // Keep depth writes for all the solids. The last two parts in each instance are glass.
+  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.45, transparent: true });
   mat.onBeforeCompile = s => {
     const TM = getTrafficMeta();
     if (!TM.shelterVert) return;
-    s.uniforms.uGlow = uGlow; s.uniforms.uTime = uTime;
+    s.uniforms.uGlow = uGlow;
     s.vertexShader = patchShader(s.vertexShader, [['common', TM.shelterVert[0]], ['begin_vertex', TM.shelterVert[1]]]);
     s.fragmentShader = patchShader(s.fragmentShader, TM.shelterFrag.map((v, i) => [['common', 'roughnessmap_fragment', 'metalnessmap_fragment', 'emissivemap_fragment', 'color_fragment'][i], v]));
-    // 눈: 쉘터 지붕, 의자처럼 위를 보는 면을 하얗게(최대 60%, 추정). 땅, 나무와 같은 값(tree-wind SNOW_U). 빛나는 안내판(kind 1)은 빼고
+    // 눈: 쉘터 지붕, 의자처럼 위를 보는 면을 하얗게(최대 60%, 추정). 땅, 나무와 같은 값(tree-wind SNOW_U). 유리(kind 1)는 빼고
     s.uniforms.uSnow = SNOW_U;
     s.fragmentShader = s.fragmentShader.replace('void main', 'uniform float uSnow;\nvoid main').replace('#include <normal_fragment_maps>', '#include <normal_fragment_maps>\n' + SHELTER_SNOW);
   };
@@ -49,8 +51,8 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
   loadStreetTrees(manifest?.streetTreesUrl || 'data/seoul-street-trees.bin').then(g => !disposed && g && streamer.setTreeGrid?.(g));
   let anchors = stopAnchors(graph), anchorVersion = graph?.busStopsVersion || 0, xsV = 0, fixed = [];
   const maxCount = MAX_SHELTERS;
-  const uGlow = { value: 0 }, uTime = { value: 0 };
-  const geo = buildShelterGeometry(), mat = buildShelterMaterial(uGlow, uTime);
+  const uGlow = { value: 0 };
+  const geo = buildShelterGeometry(), mat = buildShelterMaterial(uGlow);
   const shelters = new THREE.InstancedMesh(geo, mat, maxCount);
   shelters.name = 'bus-stops'; shelters.count = 0; shelters.receiveShadow = true;
   shelters.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -105,6 +107,10 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
     shelters.instanceMatrix.needsUpdate = pools.instanceMatrix.needsUpdate = true;
     shelters.computeBoundingSphere(); pools.computeBoundingSphere();
     streamer.setTreeAvoid?.(placed);
+    // Low-spec skips the rooftop batch that normally refreshes bus-boards.js.
+    // Keep the last placement for a late module load, never poll it per frame.
+    scene.userData.busLabelView = lowSpec ? { x, z } : null;
+    if (lowSpec) scene.userData.refreshBusLabels?.();
     bx = x; bz = z;
   }
 
@@ -122,7 +128,6 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
       lastCommit = commit; lastLampVersion = lampVersion; sinceRebuild = 0; radius = nextRadius;
       rebuild(p.x, p.z, lowSpec, typeof requestAnimationFrame === 'undefined' || bx === undefined);
     }
-    uTime.value += dt;
     stepTodGlow(uGlow, tod, dt);
     shelters.visible = shelters.count > 0;
     pools.visible = pools.count > 0 && uGlow.value > 0.01;
@@ -140,6 +145,7 @@ export function createBusStops({ scene, manifest, graph, heightAt, coverAt, stre
       for (const o of [shelters, pools, geo, poolGeo, mat, poolMat]) o.dispose();
       shelters.count = pools.count = 0; shelters.visible = pools.visible = false;
       placed = []; streamer.setTreeAvoid?.([]);
+      delete scene.userData.busLabelView;
       if (scene.userData.xsK?.length) { scene.userData.xsK = []; scene.userData.xsKV = (scene.userData.xsKV | 0) + 1; }
       if (scene.userData.xsP?.length) { scene.userData.xsP = []; scene.userData.xsPV = (scene.userData.xsPV | 0) + 1; }
     },

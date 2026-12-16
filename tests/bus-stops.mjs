@@ -2,10 +2,11 @@
 // 사용: node tests/bus-stops.mjs
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene } from 'three';
+import { Mesh, Raycaster, Scene, ShaderLib, Vector3 } from 'three';
 import { segD } from '../src/props/streetlight-placement.js';
 import { placeBusStops, stopAnchors, SHELTER_LEN, SHELTER_DEPTH, SIGN_DX, SIGN_DV, SIDEWALK_LIFT } from '../src/props/bus-stop-placement.js';
 import { createBusStops } from '../src/props/bus-stops.js';
+import { setTrafficMeta } from '../src/props/streetlights.js';
 import { buildRoadGraph, fuseRealBusStops } from '../src/traffic/index.js';
 import { parseTransitPoints, TRANSIT_KIND } from '../src/transit-points.js';
 import { CHUNK_SIZE } from '../src/chunk-format.js';
@@ -95,6 +96,7 @@ console.log(`[PASS] R03 bus stops synthetic: ${got.length} shelters, 차도 침�
 
 // 렌더 모듈: Draw Call 2(쉘터 + 광원 풀), TOD, dispose 1회
 {
+  setTrafficMeta(JSON.parse(fs.readFileSync(new URL('../public/data/traffic-meta.json', import.meta.url))));
   const scene = new Scene();
   let lowSpec = false;
   const graph = { busStops: [{ name: 'E', edgeId: 0 }], edges: [{ pts: new Float32Array([0, 5, 200, 5]), cumLen: new Float32Array([0, 200]), stopS: 80 }] };
@@ -105,14 +107,56 @@ console.log(`[PASS] R03 bus stops synthetic: ${got.length} shelters, 차도 침�
     coll: { push: () => null }, streetlights: { lamps: [], version: 1 },
   });
   assert.equal(scene.children.length, 2, 'two InstancedMesh draw calls');
+  const { geometry, material } = stops.shelters;
+  assert.ok(!Array.isArray(material) && !geometry.groups.length, 'one merged shelter material');
+  assert.ok(geometry.index.count <= 932 * 3 && geometry.attributes.position.count <= 1852, 'stay within original mesh cost');
+  assert.ok(material.transparent && material.depthWrite, 'blend panes with the street, keep depth for the metalwork');
+  const shader = { ...ShaderLib.standard, uniforms: {} };
+  material.onBeforeCompile(shader);
+  assert.match(shader.fragmentShader, /diffuseColor\.a\s*=/, 'glass opacity is set in the compiled shader');
+  const kinds = Array.from(geometry.index.array, i => geometry.attributes.aKind.getX(i));
+  const firstPane = kinds.indexOf(1);
+  assert.ok(firstPane > 0 && kinds.slice(firstPane).every(k => k === 1), 'nothing opaque is drawn after the glazing');
+
+  // Cast through the actual merged model. A metal pipe used to protrude through
+  // both faces of the sign. The glass must still sit behind the bench.
+  const model = new Mesh(geometry, material);
+  const hit = (x, y, z, dx, dy, dz) => {
+    const [h] = new Raycaster(new Vector3(x, y, z), new Vector3(dx, dy, dz)).intersectObject(model);
+    assert.ok(h, 'missing shelter panel at ' + [x, y, z]);
+    return { k: geometry.attributes.aKind.getX(h.face.a), p: h.point };
+  };
+  for (const side of [-1, 1]) {
+    for (const y of [1.58, 2.1, 2.35, 2.94]) {
+      const { k, p } = hit(SIGN_DX, y, side * 2, 0, 0, -side);
+      assert.equal(k, y > 2.7 ? 6 : 8, 'pole is behind the sign');
+      assert.ok(Math.abs(p.z + .45) <= .065, 'sign fits its placement clearance');
+    }
+    const screen = hit(.6, 2.15, side * 2, 0, 0, -side);
+    assert.equal(screen.k, side < 0 ? 3 : 1, 'BIS in front, clear glass behind it');
+    const bis = hit(.6, 2.15, side * .57, 0, 0, -side);
+    assert.equal(bis.k, 3);
+    assert.ok(Math.abs(bis.p.z + .42) < .086, 'BIS glyphs stand proud of both faces');
+  }
+  assert.equal(hit(5, 1.55, .1, -1, 0, 0).k, 1, 'transparent side return');
+  assert.equal(hit(0, 2.64, -2, 0, 0, 1).k, 4, 'shelter name is clear of the fascia');
+  for (const x of [-1.2, .3, 1.8]) {
+    const seat = hit(x, 1.6, .37, 0, -1, 0);
+    assert.ok(seat.k === 7 && Math.abs(seat.p.y - .493) < .001, 'continuous seat at the original height');
+  }
   stops.update(1, { x: 0, z: 0 }, 'day');
   assert.equal(stops.shelters.count, 1);
   assert.equal(stops.pools.visible, false);
   for (let i = 0; i < 10; i++) stops.update(1, { x: 0, z: 0 }, 'night');
   assert.equal(stops.pools.visible, true);
   assert.ok(stops.glow > 0.99);
+  let labels = 0;
+  scene.userData.refreshBusLabels = () => labels++;
   lowSpec = true;
   stops.update(1, { x: 0, z: 0 }, 'night');
+  assert.deepEqual(scene.userData.busLabelView, { x: 0, z: 0 });
+  stops.update(1, { x: 1, z: 1 }, 'night');
+  assert.equal(labels, 1, 'low-spec updates labels on placement only');
   assert.equal(stops.shelters.count, 1);
   assert.equal(stops.pools.count, 0);
   assert.equal(stops.pools.visible, false);
@@ -120,6 +164,7 @@ console.log(`[PASS] R03 bus stops synthetic: ${got.length} shelters, 차도 침�
   for (const mesh of [stops.shelters, stops.pools]) for (const r of [mesh, mesh.geometry, mesh.material]) r.addEventListener('dispose', () => released++);
   stops.dispose();
   stops.dispose();
+  assert.equal(scene.userData.busLabelView, undefined);
   assert.equal(scene.children.length, 0);
   assert.equal(released, 6, 'meshes, geometries and materials released exactly once');
 }
