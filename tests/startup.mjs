@@ -28,12 +28,26 @@ assert.equal(opens, 2, 'unavailable citizen can still enter');
 await assert.rejects(startWhenReady(open, async () => { throw new Error('network'); }), /network/);
 assert.equal(opens, 3);
 let finish;
-const late = startWhenReady(open, () => new Promise(done => { finish = done; }), 1);
+const late = startWhenReady(open, () => new Promise(done => { finish = done; }), null, 1);
 await new Promise(resolve => setTimeout(resolve, 15));
 assert.equal(opens, 4);
 finish();
 await late;
 assert.equal(opens, 4, 'late response cannot start a second game loop');
+
+// A first-time mobile player needs the same immediate request as a saved
+// profile. An unfinished outfit must never hold the first playable frame.
+{
+  let requested = 0, entered = 0, dressed;
+  const avatar = { ensureReady() { requested++; return new Promise(resolve => { dressed = resolve; }); } };
+  const starting = startWhenReady(() => entered++, async () => {}, avatar);
+  assert.equal(requested, 1);
+  await starting;
+  assert.equal(entered, 1);
+  dressed();
+  await Promise.resolve();
+  assert.equal(entered, 1);
+}
 
 let created = 0, freed = 0, status = 1, lost = false;
 const gl = {

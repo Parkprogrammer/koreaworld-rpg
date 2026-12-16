@@ -214,5 +214,47 @@ export function createShellPool(root, scene, present) {
       }
     }
   }
-  return { prepare, stage, free, recolor, get pending() { return pending.size; } };
+
+  // Allocate the initial pages without rendering the city (or compiling a
+  // dummy shader). Draws normally create these *after* scene.onBeforeRender.
+  // Jobs and recolouring key on the very same attributes, so give them Three's
+  // GLBufferAttribute fields in place. Later pages keep the normal upload path.
+  async function prime(renderer, camera, frame = requestAnimationFrame) {
+    if (gl || !pending.size) return;
+    gl = renderer.getContext();
+    if (gl.isContextLost()) return;
+    const A = gl.ARRAY_BUFFER, E = gl.ELEMENT_ARRAY_BUFFER;
+    const a = gl.getParameter(A + 2), e = gl.getParameter(E + 2);
+    gl.canvas.addEventListener('webglcontextlost', () => {
+      for (const pool of pools.values()) for (const { buf } of pool.pages) {
+        for (const at of buf.keys()) { at.isGLBufferAttribute = false; at.buffer = null; }
+        buf.clear();
+      }
+    }, { once: true });
+    try {
+      for (const pool of pools.values()) for (const { m } of pool.pages) {
+        const g = m.geometry;
+        for (const at of [...Object.values(g.attributes), g.index]) {
+          const idx = at === g.index, buffer = gl.createBuffer();
+          if (!buffer) return;
+          gl.bindBuffer(idx ? E : A, buffer);
+          at.onUploadCallback();
+          Object.assign(at, { isGLBufferAttribute: true, buffer, type: idx ? gl.UNSIGNED_INT : gl.FLOAT, elementSize: 4 });
+        }
+      }
+    } finally {
+      // The element binding belongs to the active VAO.
+      gl.bindBuffer(A, a); gl.bindBuffer(E, e);
+    }
+    // No renderer frame counter advances during the fade. Give each of two
+    // distinct RAFs its normal 6 MiB budget, then restore normal accounting.
+    for (let i = 0; i < 2 && pending.size; i++) {
+      await new Promise(frame);
+      if (gl.isContextLost()) return;
+      upF = -1;
+      upload(renderer, camera);
+    }
+    upF = -1;
+  }
+  return { prime, prepare, stage, free, recolor, get pending() { return pending.size; } };
 }

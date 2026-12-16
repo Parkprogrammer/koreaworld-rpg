@@ -617,16 +617,15 @@ function enterCity(pk, bs, named, loading) {
     }
   };
   void startWhenReady(() => {
+    const pages = streamer.prime?.(renderer, camera).catch(e => console.warn('[shell]', e));
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
     const enter = () => {
       loading.style.display = 'none';
       clock._t = performance.now();
       requestAnimationFrame(loop);
     };
-    if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
-  }, prepare).catch(e => console.warn('[spawn]', e));
-  // 폰에서 저장된 아바타가 없으면 바로 받지 않고 8초 뒤에 기본 코디를 입힌다 (예전엔 끝까지 안 받아 깃들지 않은 '나'가 파란 기본 몸으로 남았다)
-  try { if (!isCL || localStorage.getItem(LSK[7])) avatar.ensureReady(); else setTimeout(() => avatar.ensureReady(), 8e3); } catch {}
+    Promise.allSettled([pages, fade?.finished]).then(enter);
+  }, prepare, avatar).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
   [...[9, 0, 2, 4, 7].map(i => ensFns[i]), ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
   // 인구 시뮬레이션 대시보드와 폰 앱(번들 밖 public/population), 생활 사건은 뉴스가 구독

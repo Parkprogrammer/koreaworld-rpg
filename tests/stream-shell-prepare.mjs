@@ -291,3 +291,64 @@ console.log('[PASS] Shell preparation slices, cancellation, Uint16->Uint32 vs=0 
   assert.equal(pool.pending, 0);
   console.log('[PASS] Storefront colour jobs coalesce without releasing a tile or writing stale ranges');
 }
+
+// A cold start makes no city draw before the transition. Use Three's real
+// attribute cache so accidentally allocating a fresh VBO on frame one fails.
+{
+  const { WebGLAttributes } = await import('three/src/renderers/webgl/WebGLAttributes.js');
+  const root = new Group(), scene = new Scene(), pool = createShellPool(root, scene);
+  const cap = 6 << 20, slots = new Map([[34962, {}], [34963, {}]]), old = new Map(slots);
+  const bytes = [0], queue = [];
+  let created = 0;
+  const gl = {
+    ARRAY_BUFFER: 34962, ELEMENT_ARRAY_BUFFER: 34963, COPY_WRITE_BUFFER: 36663,
+    FLOAT: 5126, UNSIGNED_INT: 5125, canvas: new EventTarget(), isContextLost: () => false,
+    getParameter: k => slots.get(k - 2), createBuffer: () => ({ id: ++created }),
+    bindBuffer: (target, b) => slots.set(target, b),
+    bufferData(target, size) { slots.get(target).bytes = size.byteLength ?? size; },
+    bufferSubData(target, off, data) {
+      assert.ok(off + data.byteLength <= slots.get(target).bytes);
+      bytes[bytes.length - 1] += data.byteLength;
+    },
+  };
+  const r = { getContext: () => gl, info: { render: { frame: 0 } } };
+  const batch = ['wall', 'road'].map(kind => pool.prepare(kind, material, true, true, {
+    ...pack(3), pos: new Float32Array(cap / 4),
+  }, new Object3D(), false).next().value);
+  pool.stage(batch, 0, 0, 500, () => { for (const h of batch) h.ok = 1; });
+  const prime = pool.prime(r, camera, cb => queue.push(cb));
+  for (const [target, buffer] of old) assert.equal(slots.get(target), buffer, 'restore active VAO bindings');
+  assert.equal(created, 4);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(queue.length, 1);
+    bytes.push(0);
+    queue.shift()();
+    await Promise.resolve();
+    assert.ok(batch.every(h => !h.ok), 'the index tail is still pending');
+  }
+  await prime;
+  await pool.prime(r, camera, () => assert.fail('prime must be one-shot'));
+  assert.deepEqual(bytes, [0, cap, cap]);
+  bytes.push(0);
+  scene.onBeforeRender(r, scene, camera);
+  assert.deepEqual(bytes, [0, cap, cap, 24], 'only the remaining bytes on the first actual draw');
+  assert.equal(pool.pending, 0);
+  const update = cache => {
+    for (const mesh of root.children) {
+      const g = mesh.geometry;
+      for (const at of [g.attributes.position, g.index]) {
+        cache.update(at, at === g.index ? gl.ELEMENT_ARRAY_BUFFER : gl.ARRAY_BUFFER);
+        assert.equal(cache.get(at).type, at === g.index ? gl.UNSIGNED_INT : gl.FLOAT);
+        assert.equal(cache.get(at).bytesPerElement, 4);
+      }
+      mesh.onBeforeRender(r, scene, camera);
+      assert.equal(mesh._multiDrawCount, 1, 'wall and road on the first draw');
+    }
+  };
+  update(WebGLAttributes(gl));
+  assert.equal(created, 4, 'Three reused every prewarmed buffer');
+  gl.canvas.dispatchEvent(new Event('webglcontextlost'));
+  update(WebGLAttributes(gl));
+  assert.equal(created, 8, 'a restored context does not reuse lost VBOs');
+  console.log('[PASS] Cold first city draw, startup upload budget, VAO bindings and context reset');
+}
