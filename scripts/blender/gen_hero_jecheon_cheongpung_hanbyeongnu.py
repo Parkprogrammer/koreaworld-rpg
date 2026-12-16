@@ -452,6 +452,18 @@ FRONT_STONES = (
 )
 
 
+# Survey p. 228, rear seats 20, 19, 16, 14 and 13 from the wing.
+# Here negative Y points under the floor. The long toe of 14 points
+# diagonally toward the wing. Offsets in cm are estimates.
+REAR_STONES = (
+    [(-52,-64), (43,-56), (51,-13), (35,42), (-43,46)],
+    [(-59,-54), (32,-43), (48,29), (5,45), (-38,41)],
+    [(-54,-48), (14,-52), (46,-22), (43,33), (-37,46), (-39,-14)],
+    [(-42,-69), (21,-36), (42,-5), (31,30), (-22,45), (-46,-33)],
+    [(-57,-28), (-22,-63), (18,-64), (54,-22), (51,33), (-34,43), (-56,15)],
+)
+
+
 def lower_support(x, y, outline=None):
     if outline:
         # Match the nine relief draws used by the other stones so the post
@@ -474,11 +486,11 @@ def build_main():
     # Keep the estimated overall depth and align both stories to the stair.
     ys = [-3.63, -1.452, 1.452, 3.63]
     platform(-6.21, 6.21, -4.23, 4.23, 0.22)
-    for x, stone in zip(xs, FRONT_STONES):
+    for x, front, rear in zip(xs, FRONT_STONES, REAR_STONES):
         for y in ys:
             if x not in (xs[0], xs[-1]) and y not in (ys[0], ys[-1]):
                 continue
-            lower_support(x, y, stone if y == ys[0] else None)
+            lower_support(x, y, front if y == ys[0] else rear if y == ys[-1] else None)
             post("main-upper-posts", "wood", x, y,
                  [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
             if y in (ys[0], ys[-1]):
@@ -1078,14 +1090,41 @@ def review(before=False):
             for z in (1.04, 1.20):
                 hit, pt, *_ = scene.ray_cast(graph, (x, side*1.55, z), (0, -side, 0))
                 depth = abs(pt.y)
-                assert hit and (abs(depth-1.295) < .001 if before else 1.19 < depth < 1.221), pt
+                assert hit and 1.19 < depth < 1.221, pt
         for x in (-12.06, -11.96, -11.88):
             for y in (.88, 1.25):
                 hit, pt, *_ = scene.ray_cast(graph, (x, side*y, 1.5), (0, 0, -1))
                 # Outside the boards the first surface is the stone shoulder.
-                expected = 1.28 if before or y < 1 else .81
+                expected = 1.28 if y < 1 else .81
                 assert hit and abs(pt.z-expected) < .001, (x, y, pt)
     print("12 entrance post and 12 landing edge samples passed", flush=True)
+    # The tread enters each stringer by 15 mm. Check the board, the
+    # sloping timber on either side and the clear space between them.
+    for x in (-12.44, -12.36, -12.26):
+        for y in (-.53, 0, .53):
+            hit, pt, *_ = scene.ray_cast(graph, (x, y, 1.2), (0, 0, -1))
+            assert hit and abs(pt.z-1.062) < .001, pt
+            hit, pt, *_ = scene.ray_cast(graph, (x, y, .69), (0, 0, 1))
+            assert hit and abs(pt.z-.997) < .001, pt
+        for side in (-1, 1):
+            hit, pt, *_ = scene.ray_cast(graph, (x, 0, .97), (0, side, 0))
+            assert hit and abs(abs(pt.y)-.545) < .001, pt
+            hit, pt, *_ = scene.ray_cast(graph, (x, side*.552, 1.3), (0, 0, -1))
+            assert hit and abs(pt.z-(.844+.436*(x+12.82)/.69)) < .001, pt
+    ends = {round(p.y, 3) for p in points if abs(p.z-.997) < .0001
+            and -12.47 < p.x < -12.23 and abs(p.y) < .6}
+    assert ends == {-.56, .56}, ends
+    print("Tread ends, bearing and open riser passed", flush=True)
+    for x, (dx, dy) in zip((-5.65, -2.82, 0, 2.82, 5.65),
+                           ((.31,-.46), (-.42,-.40), (.08,-.43), (-.33,-.53), (0,-.54))):
+        for offset in (-.02, 0, .02):
+            for scale in (1, 1.6):
+                hit, pt, *_ = scene.ray_cast(graph, (x+dx*scale+offset, 3.63+dy*scale, .46),
+                                             (0, 0, -1), distance=.16)
+                assert hit == (not before and scale == 1), (x, offset, scale, pt)
+                if hit:
+                    assert abs(pt.z-.35) < .001, pt
+    print("30 rear stone probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1113,14 +1152,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-15.4, -6, 1.55), (-11.57, -.55, 1.04), 60),
+        ("before" if before else "after", (4.12, 1.38, 1.21), (2.82, 3.54, .35), 54),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-landing-edge-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-rear-stones-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
