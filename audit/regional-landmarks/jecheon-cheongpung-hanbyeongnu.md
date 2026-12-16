@@ -296,8 +296,18 @@ On each import, rays at 0.09 and 0.28 m below the deck hit the plain fascia befo
 
 같은 구도로 전후 모형을 다시 불러와 받침 42개를 두 높이에서 검사했다. 전에는 판재에 닿던 광선 84개가 수정 후 모두 받침에 닿았다. 사이 40곳에서는 판재가 그대로 보인다. 정면과 사선에서 높은 마루와 공포, 본루 지붕 곡선과 낮은 익랑을 확인했다. 중심과 지면 높이, 방위를 확인할 때까지 배치하지 않는다.
 
+### Front rail spacing / 정면 난간 간격
+
+Count the teal caps along the plaque face in [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), stopping where the rail turns away. The [opposite oblique 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) separates the near corner from the stair-side return. Both are from 18 October 2007. I count 16 intermediate uprights and two corners. Equal spacing of about 0.696 m over the estimated 11.84 m run is an approximation. The rear spacing remains unverified. The [2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) confirms the relocated plan and approach but leaves the inner wing tie hidden. Its joint is unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-front-spacing-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-front-spacing-after.jpg) use a 45 mm lens at Blender (0, -20, 2.05) aimed at (0, -3.97, 2.50). Across each reimport, 2,401 horizontal rays at 5 mm spacing and 2.75 m height found 21 then 18 separate stems. Two probes per shoe and one per gap checked both long rails. The [front](jecheon-cheongpung-hanbyeongnu-front-spacing-front.jpg) and [wing oblique](jecheon-cheongpung-hanbyeongnu-front-spacing-wing.jpg) retain the raised four by three bay hall, projecting brackets, curved ridge and lower three by one bay gabled stair wing. The GLB passed at 1,242,996 bytes, 23,601 triangles, one draw and zero images. Keep unplaced pending plinth center, grade and bearing checks.
+
+2007년 10월 18일 사진 3309에서 현판 쪽 난간의 청록색 머리 장식을 세고 3311에서 모서리와 옆면을 구분했다. 양 끝 두 개와 중간 열여섯 개가 보인다. 길이 11.84 m와 균등 간격 약 0.696 m는 추정이다. 뒷면 간격은 확인하지 못해 유지했다. 2024년 조사 보고서 228쪽과 230쪽에서 이전한 터의 평면과 진입부를 확인했다. 가려진 익랑 안쪽 가로재 결구는 그대로 두었다.
+
+같은 시점에서 전후 모형을 다시 불러와 높이 2.75 m에서 5 mm 간격으로 2,401곳을 검사했다. 정면 난간 기둥은 21개에서 18개로 줄었다. 앞뒤 받침과 그 사이 판재도 검사했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루와 공포, 굽은 용마루, 낮은 맞배지붕 익랑 세 칸과 한 칸을 확인했다. 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회, 이미지 0개다. 기단 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 887,748 bytes, 25,565 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 887,520 bytes, 25,559 triangles and one draw.
 
-다음은 남원 광한루다. 2020년 11월 정면도 A-06과 촬영일이 확인된 사선 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 난간 끝과 A-09의 바깥 활주를 구별해 대조한다. 끝 기둥이 보일 때까지 난간판 15개 추정을 유지한다. 방위는 따로 확인하고 887,748바이트, 삼각형 25,565개, 드로 콜 1회 이내로 유지한다.
+다음은 남원 광한루다. 2020년 11월 정면도 A-06과 촬영일이 확인된 사선 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 난간 끝과 A-09의 바깥 활주를 구별해 대조한다. 끝 기둥이 보일 때까지 난간판 15개 추정을 유지한다. 방위는 따로 확인하고 887,520바이트, 삼각형 25,559개, 드로 콜 1회 이내로 유지한다.

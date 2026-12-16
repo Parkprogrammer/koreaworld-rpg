@@ -428,7 +428,13 @@ def build_main():
     for y in (ys[0], ys[-1]):
         box("main-frame", "jade", (0, y, 4.78), (11.68, 0.35, 0.40))
         box("main-frame", "wood", (0, y, 5.02), (12.18, 0.36, 0.15))
-        rail("main-rails", (-5.92, y*1.082), (5.92, y*1.082), 2.42)
+        # Views 3309 and 3311 show 18 front uprights including corners.
+        # Keep the unseen rear spacing and all subsequent material variation.
+        rail("main-rails", (-5.92, y*1.082), (5.92, y*1.082), 2.42,
+             intervals=17 if y < 0 else 20)
+        if y < 0:
+            for _ in range(3 * (4+1+6+1)):
+                random.random()
     for x in (xs[0], xs[-1]):
         box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40))
         box("main-frame", "wood", (x, 0, 5.02), (0.36, 8.05, 0.15))
@@ -774,18 +780,28 @@ def review(before=False):
     print("40 wing shoe and 18 fascia probes passed", flush=True)
     # Front and back long rails. Sample the flare and lower tip separately.
     for side in (-1, 1):
-        for i in range(21):
-            x = -5.92 + .592*i
+        intervals = 20 if before or side > 0 else 17
+        pitch = 11.84/intervals
+        for i in range(intervals+1):
+            x = -5.92 + pitch*i
             for drop in (.09, .28):
                 hit, pt, *_ = scene.ray_cast(graph, (x, side*4.2, 2.42-drop),
                                              (0, -side, 0), distance=.19)
-                face = 4.035 if before else 4.03366 + .092*(.325-drop)/.455
+                face = 4.03366 + .092*(.325-drop)/.455
                 assert hit and abs(abs(pt.y)-face) < .001, (x, drop, pt, face)
-            if i < 20:
-                hit, pt, *_ = scene.ray_cast(graph, (x+.296, side*4.2, 2.22),
+            if i < intervals:
+                hit, pt, *_ = scene.ray_cast(graph, (x+pitch/2, side*4.2, 2.22),
                                              (0, -side, 0), distance=.19)
                 assert hit and abs(abs(pt.y)-4.035) < .001, (x, pt)
-    print("84 main shoe and 40 fascia probes passed", flush=True)
+    # Independently count contiguous stems above the base strip.
+    runs = 0
+    inside = False
+    for i in range(2401):
+        hit, *_ = scene.ray_cast(graph, (-6+i*.005, -4.2, 2.75), (0, 1, 0), distance=.36)
+        runs += int(hit and not inside)
+        inside = hit
+    assert runs == (21 if before else 18), runs
+    print(f"{runs} front uprights, main shoe and fascia probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -805,14 +821,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (3.65, -7.9, 2.08), (1.46, -3.97, 2.5), 48),
+        ("before" if before else "after", (0, -20, 2.05), (0, -3.97, 2.5), 45),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-main-shoes-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-front-spacing-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
