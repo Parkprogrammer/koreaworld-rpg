@@ -292,6 +292,125 @@ export function compileCorridor(ch,hd) {
     fixed(turn),fixed(mid,1e5),fixed(before,1e8),fixed(after,1e8),fixed((a.w-1)*scale/(8*sum),1e7),controls];
 }
 
+// A straight block facing part of a longer, bent ribbon. The two stop
+// bars enclose a crossing, then one auxiliary lane branches away. Only
+// use the through section where two surveyed yellow lines and the same
+// number of opposing traffic lanes agree. Do not extend around the bend.
+export function compileApproach(ch,hd,a,b) {
+  if(!straight(a)||!b||b.flags!==2||b.c!==a.c||b.w<9||b.w>16||
+     b.pts.length<8||!hd?.links||!hd.lanes||!hd.stops||!hd.crossings||!hd.bumps)return;
+  const [x,z]=a.pts,[dx,dz,len]=unit(a);
+  if(len<75||len>300)return;
+  const along=(u,v)=>(u-x)*dx+(v-z)*dz, side=(u,v)=>(v-z)*dx-(u-x)*dz;
+  function project([u,v,r,t,k,h]){
+    const s=along(u,v),e=along(r,t),d=side(u,v),g=side(r,t);
+    return {s,e,d,g,k,h,lo:min(s,e),hi:max(s,e),at:q=>d+(g-d)*(q-s)/(e-s)};
+  }
+  const segs=r=>Array.from({length:r.pts.length/2-1},(_,j)=>project(r.pts.slice(2*j,2*j+4)));
+  const seg=segs(b).find(p=>abs(p.s-len)<2&&abs(p.e)<2&&abs(p.d-p.g)<.012*len);
+  if(!seg)return;
+  const slope=(seg.g-seg.d)/(seg.e-seg.s);
+  const low=s=>seg.at(s)-b.w*.5*hypot(1,slope),high=a.w/2;
+  const mid=s=>(low(s)+high)/2;
+  for(const s of [0,len]){
+    const overlap=a.w+b.w-(high-low(s));
+    if(overlap<1||overlap>6)return;
+  }
+  const crosses=p=>p.hi>0 && p.lo<len && min(p.d,p.g)<high && max(p.d,p.g)>low(p.s);
+  const stops=hd.stops.map(project).filter(crosses).sort((p,q)=>p.s-q.s);
+  if(stops.length!==2)return;
+  const [near,far]=stops;
+  if(near.g<=0||far.g>=low(far.s)+4||far.s-near.s<9||far.s-near.s>22)return;
+  for(const p of stops)if(abs(p.s-p.e)>.6||abs(p.d-mid(p.s))>.75)return;
+  const links=hd.links.map(project).filter(crosses);
+  const [exit,...extra]=links.filter(p=>p.k===91&&p.lo<len-5).sort((p,q)=>p.lo-q.lo);
+  if(!exit||exit.e<exit.s||exit.g>=exit.d||extra.some(p=>p.lo<exit.hi-.01))return;
+  const start=far.hi,end=exit.lo;
+  if(start<17||end-start<45||len-end<9)return;
+  let stripes=0;
+  for(const [u,v,ex,ez,w,h] of [...hd.crossings,...hd.bumps]){
+    const s=along(u,v),d=side(u,v),c=abs(ex*dx+ez*dz),t=abs(ex*dz-ez*dx);
+    const r=w*t+h*c;
+    if(d>high+w*c+h*t||d<low(s)-w*c-h*t||s+r<near.lo||s-r>end)continue;
+    if(s+r>start-1||s-r<near.hi||c<.98||w<5)return;
+    stripes++;
+  }
+  if(stripes!==2)return;
+  for(const r of ch.roads)if(r!==a&&r!==b&&r.c<=5){
+    for(const p of segs(r)){
+      const w=r.w/2+2;
+      if(p.hi>start-w&&p.lo<end+w&&min(p.d,p.g)<high+w&&max(p.d,p.g)>low(p.s)-w)return;
+    }
+  }
+  const active=p=>p.hi>start+.15&&p.lo<end-.15;
+  const lanes=hd.lanes.map(project).filter(p=>crosses(p)&&active(p));
+  const yellow=lanes.filter(p=>p.k===501&&p.h===111);
+  const white=lanes.filter(p=>p.k===503&&p.h===212);
+  if(yellow.length+white.length!==lanes.length)return;
+  const through=links.filter(active);
+  for(const p of [...lanes,...through])if(abs(p.g-p.d)>.04*abs(p.e-p.s))return;
+  const n=through.filter(p=>p.lo<start+1&&p.hi>=start+1&&p.s<p.e).length;
+  if(n<2||n>4||through.some(p=>p.k<1||p.k>n||p.h))return;
+  function chain(parts){
+    parts.sort((p,q)=>p.lo-q.lo);
+    return parts.length && parts[0].lo<=start+.15 && parts.at(-1).hi>=end-.15 &&
+      parts.slice(1).every((p,i)=>abs(parts[i].hi-p.lo)<.001 && abs(parts[i].at(parts[i].hi)-p.at(p.lo))<.001);
+  }
+  for(const forward of [true,false]){
+    const on=p=>(p.s<p.e)===forward;
+    if(!chain(yellow.filter(on)))return;
+    for(let j=1;j<=n;j++)if(!chain(through.filter(p=>on(p)&&p.k===j)))return;
+  }
+  const at=(list,s)=>list.filter(p=>p.lo<=s&&s<p.hi).map(p=>p.at(s)).sort((p,q)=>p-q);
+  const samples=[],pitches=[];
+  for(let s=start+.25;s<end-.15;s+=.5){
+    const [l,r,...other]=at(yellow,s),d=(l+r)/2,linksAt=at(through,s);
+    if(!(r-l>.22&&r-l<.75)||other.length||abs(d-mid(s))>.65||linksAt.length!==2*n||
+       abs(d-(linksAt[n-1]+linksAt[n])/2)>.15)return;
+    const edges=at(white,s);
+    if(edges.length>2*(n-1))return;
+    for(const edge of edges){
+      const i=linksAt.filter(t=>t<edge).length;
+      if(i===0||i===2*n||i===n||min(edge-linksAt[i-1],linksAt[i]-edge)<1.25)return;
+      pitches.push(abs((edge-d)/(i-n)));
+    }
+    samples.push({s,d,linksAt,edges});
+  }
+  if(samples.filter(q=>q.edges.length===2*(n-1)).length<samples.length*.6)return;
+  // Fit one coordinate system to the two directions. The median is
+  // measured between moving lanes. Unequal unmarked shoulders stay outside.
+  const mean=f=>samples.reduce((v,p)=>v+f(p),0)/samples.length;
+  const sm=mean(p=>p.s),dm=mean(p=>p.d);
+  const k=mean(p=>(p.s-sm)*(p.d-dm))/mean(p=>(p.s-sm)**2),y=dm-k*sm;
+  const pitch=pitches.reduce((x,y)=>x+y,0)/pitches.length;
+  const hw=round((pitch*n+.5)*10),lane=(hw/10-.5)/n;
+  if(!(lane>=2.9&&lane<=3.65))return;
+  for(const {s,d,linksAt,edges} of samples){
+    const m=y+k*s;
+    if(abs(d-m)>.04||min(m-low(s),high-m)<hw/10||abs(m-seg.at(s))>=b.w/2-.6||abs(m)>=high-.6)return;
+    for(const [j,x] of linksAt.entries())if(abs(x-m-lane*(j-n+.5))>.36)return;
+    for(const e of edges)if(abs(e-m-round((e-m)/lane)*lane)>.32)return;
+  }
+  // Match the near worker subdivision. Leave both outside sections and
+  // their projected dashes untouched. The seam lies in the unpainted gap.
+  const windows=[];
+  for(const r of [a,b]){
+    const pts=[];
+    for(const p of segs(r)){
+      const m=Math.ceil(hypot(p.e-p.s,p.g-p.d)/3);
+      for(let j=0;j<m;j++)pts.push(p.s+(p.e-p.s)*j/m);
+    }
+    pts.push(along(...r.pts.slice(-2)));
+    const active=pts.flatMap((s,i)=>s>near.lo&&s<end+6?[i]:[]);
+    const first=active[0],last=active.at(-1);
+    if(!first||last>=pts.length-1||last-first+1!==active.length||
+      min(pts[first],pts[last])>start-6||max(pts[first],pts[last])<end+3)return;
+    windows.push([pts.length,first,last,round(r.w*5)*16+1]);
+  }
+  return [medianSignature(ch,hd),[key(a),key(b)],fixed(x),fixed(z),fixed(dx,1e7),fixed(dz,1e7),
+    hw,n,[[fixed(start),fixed(end),fixed(y),fixed(k,1e7),hw/10,0,2]],null,windows];
+}
+
 if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url) {
   const [tx,tz]=process.argv.slice(2).map(Number);
   const root=new URL('../public/',import.meta.url);
@@ -310,6 +429,10 @@ if(process.argv[1]&&pathToFileURL(process.argv[1]).href===import.meta.url) {
   for(const b of arms)for(const c of roads)if(c.pts[2]===b.pts[0]&&c.pts[3]===b.pts[1])for(const a of arms)if(a!==b){
     const fit=compileSplit(ch,hd,a,b,c);
     if(fit)rows.push(fit);
+  }
+  for(const a of roads)for(const b of ch.roads){
+    const approach=compileApproach(ch,hd,a,b);
+    if(approach)rows.push(approach);
   }
   const corridor=compileCorridor(ch,hd);
   if(corridor)rows.push(corridor);

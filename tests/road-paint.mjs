@@ -6,7 +6,7 @@ import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
 import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
-import { compileMedian, compileSplit, compileCorridor } from '../scripts/build-road-medians.mjs';
+import { compileMedian, compileSplit, compileCorridor, compileApproach } from '../scripts/build-road-medians.mjs';
 import { MEDIANS } from '../public/structs/road-paint.js';
 import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
@@ -221,6 +221,84 @@ function section({pos,uv,col},ids,x,axis) {
     return rows;
   }
   return {mid,at};
+}
+
+// Samsung-ro. The facing paths are not equal in length. Check the actual
+// mesh on both overlapping strips, including the cut into the long one.
+{
+  const ch=decodeChunk(await read(14,13)),hd=await hdNear(7250,6750,250);
+  const [a,b]=[62,63].map(i=>ch.roads[i]),fit=compileApproach(ch,hd,a,b);
+  assert.ok(fit);
+  assert.deepEqual(fit,MEDIANS[14][13]);
+  const [,,x,z,dx,dz,half,n,[[start,end]]]=fit;
+  const project=(u,v)=>[(u-x)*dx+(v-z)*dz,(v-z)*dx-(u-x)*dz];
+  const yellow=hd.lanes.filter(([x,z,u,v,k,h])=>k===501&&h===111).map(([x,z,u,v])=>[...project(x,z),...project(u,v)]);
+  const inBand=([x,z])=>{const [s,d]=project(x,z);return s>50&&s<100&&Math.abs(d+5)<2;};
+  const keep=p=>!(p[4]===501&&inBand(p));
+  for(const change of [
+    {lanes:hd.lanes.filter(keep)}, {crossings:[]}, {stops:hd.stops.slice(0,0)},
+    {links:hd.links.filter(p=>p[4]!==91)}, {links:hd.links.filter(p=>p[4]!==1||!inBand(p))},
+    {links:hd.links.concat([[x+70*dx,z+70*dz,x+70*dx+dz,z+70*dz-dx,91,0]])}
+  ])assert.equal(compileApproach(ch,{...hd,...change},a,b),undefined,'unconfirmed Samsung-ro lanes');
+  const next=await build(14,13);
+  const fallback=await build(14,13,{selectLanes:keep});
+  const code=16*half+n/32;
+  assert.ok(!fallback.detail.includes(code));
+  const {idx,uv,col,detail,pos}=next;
+  const ids=[],q=new Float64Array(pos.length);
+  for(let i=0;i<pos.length;i+=3){
+    const [s,d]=project(pos[i],pos[i+2]);
+    q[i]=s;q[i+2]=d;
+  }
+  assert.equal(detail.length-fallback.detail.length,12);
+  assert.equal(idx.length,fallback.idx.length);
+  for(let i=0;i<idx.length;i+=3){
+    const k=idx[i],l=idx[i+1],m=idx[i+2];
+    if([k,l,m].some(j=>detail[j]===code)){
+      assert.ok([k,l,m].every(j=>detail[j]===code),'mixed material across seam');
+      ids.push(k,l,m);
+    }
+    for(let j=i;j<i+3;j++){
+      for(let h=0;h<3;h++)assert.equal(pos[3*idx[j]+h],fallback.pos[3*fallback.idx[j]+h]);
+    }
+  }
+  assert.equal(ids.length,2*29*4*3);
+  let maxOffset=0,minGap=Infinity,samples=0;
+  for(let s=45.5;s<=112.25;s+=.25){
+    const stripes=yellow.flatMap(([u,d,v,g])=>{
+      if((u>s)===(v>s))return [];
+      const p=d+(s-u)*(g-d)/(v-u);
+      return Math.abs(p+5)<2?[p]:[];
+    });
+    assert.equal(stripes.length,2);
+    const mid=(stripes[0]+stripes[1])/2;
+    const sectionAt=section({pos:q,uv,col},ids,s,0);
+    const hits=sectionAt.at(0);
+    assert.equal(hits.length,2,'overlapping lane strips at '+s);
+    assert.ok(Math.abs(hits[0][0]-hits[1][0])<.002);
+    for(const [d,,t,opacity] of hits){
+      assert.ok(opacity>=4.75&&Math.abs(t-s)<.002);
+      maxOffset=Math.max(maxOffset,Math.abs(d-mid));
+    }
+    if(s<start+1||s>end-1)continue;
+    for(const k of [-2,-1,1,2]){
+      const stripe=sectionAt.at(k*(.1*half-.5)/n);
+      assert.equal(stripe.length,1);
+      const [d,,t,j]=stripe[0];
+      assert.ok(j>5.95&&Math.abs(t-s)<.002,'dashes share phase and are visible');
+      for(const [x,z,u,v,kind] of hd.links){
+        const [a,l]=project(x,z),[b,r]=project(u,v);
+        if(kind>3||(a>s)===(b>s))continue;
+        minGap=Math.min(minGap,Math.abs(d-l-(s-a)*(r-l)/(b-a)));
+      }
+    }
+    samples++;
+  }
+  assert.ok(maxOffset<.015&&minGap>1.4);
+  for(const s of [35,40,44.9,112.8,114]){
+    assert.ok(section({pos:q,uv,col},ids,s,0).at(0).every(p=>p[3]<4.3));
+  }
+  console.log('Samsung-ro',samples,maxOffset,minGap);
 }
 
 // Munseong-ro has overlapping one-way strips. The HD link graph gives two

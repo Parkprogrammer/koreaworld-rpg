@@ -51,6 +51,8 @@ export function neighbourCrossings(at,dist) {
 export function forkEdges(hd,ch) {
   const fit=ch && MEDIANS[ch.tx]?.[ch.tz];
   const rows=hd && (fit ? medianSignature(ch,hd)===fit[0] : ch?.tx===0 && ch.tz===19) && new Map();
+  const windows=rows && Array.isArray(fit?.[10]) && fit[10];
+  let extra;
   const arms=new Map();
   function add(P,r,base) {
     if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
@@ -69,7 +71,7 @@ export function forkEdges(hd,ch) {
   function apply(road) {
     const {pos,col}=road;
     if(rows) {
-      if(fit)(fit[11]?corridor:paired)(rows,fit,road);
+      if(fit)(fit[11]?corridor:paired)(rows,fit,road,extra);
       else sadang(rows,hd,road);
     }
     for(const pair of arms.values()) {
@@ -90,7 +92,18 @@ export function forkEdges(hd,ch) {
       }
     }
   }
-  return {add,apply};
+  // Two cross sections per window. Reserve them before packing the arrays
+  // so the worker never needs a second copy of a tile or extra triangles.
+  const reserve=windows && (B=>{
+    if(!fit[1].every((k,r)=>rows.get(k)?.[1]===windows[r][0]))return;
+    extra=B.p.length/3;
+    for(const [r,[,a,b]] of windows.entries())for(const row of [a,b]){
+      const start=rows.get(fit[1][r])[0]+3*row;
+      for(let j=start;j<start+3;j++)
+        B.v(B.p[3*j],B.p[3*j+1],B.p[3*j+2],0,1,0,[0,0,0]);
+    }
+  });
+  return {add,apply,reserve:reserve||null};
 }
 
 // Sadang. A short east arm ends inside the northbound roadway. Two HD
@@ -150,6 +163,8 @@ function sadang(roads,hd,{pos,col,uv,detail}) {
 // Then either paired widths and windows, or a corridor profile and
 // masks for existing projected dashes. HD links are checked offline.
 export const MEDIANS={
+  14:{13:[798755415,[2344292750,3640270382],7030.1,6846.3,.3981158,.9173352,107,3,
+    [[45.11,112.558,-5.702,.0057422,10.7,0,2]],null,[[44,11,40,1137],[98,30,59,1233]]]},
   "-1":{"-2":[3110636208,[24620080,2295332707,2451313982,4119216388],
     -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
     [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
@@ -174,14 +189,35 @@ export function medianSignature(ch,hd) {
   }
   return h>>>0;
 }
-function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip],{pos,uv,col,detail}) {
+function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip,windows],{pos,uv,col,detail,idx},extra) {
+  if(windows && extra==null)return;
   const sides=keys.map(k=>roads.get(k)),edge=half*.02;
-  for(const side of sides) {
+  for(const [r,side] of sides.entries()) {
     if(!side)return;
-    const [i,n]=side;
-    for(let j=i;j<i+3*n;j++)
+    const [base,N]=side,[,from,to,expected]=windows?.[r]||[N,0,N-1];
+    const [i,n]=sides[r]=[base+3*from,to-from+1];
+    for(let j=i;j<i+3*n;j++){
+      if(windows && detail[j]!==expected)return;
       if((detail[j]&15)!==1 || col[j*3+2]>=4 ||
         (detail[j]%1 && detail[j]%1!==count/32))return;
+    }
+  }
+  // A single ribbon can continue past both ends of this approach. Share
+  // positions but never interpolate material flags across the cut.
+  if(windows)for(const [i,n] of sides)for(const lo of [i,i+3*(n-1)]){
+    for(let j=lo;j<lo+3;j++){
+      const t=extra+j-lo;
+      detail[t]=detail[j];
+      uv.set(uv.subarray(2*j,2*j+2),2*t);
+      col.set(col.subarray(3*j,3*j+3),3*t);
+      col[3*t+1]=0;
+    }
+    for(let k=0;k<idx.length;k+=3){
+      const a=idx[k],b=idx[k+1],c=idx[k+2];
+      if(lo===i ? Math.min(a,b,c)>=lo : Math.max(a,b,c)<lo+3)continue;
+      for(let t=k;t<k+3;t++)if(idx[t]>=lo&&idx[t]<lo+3)idx[t]+=extra-lo;
+    }
+    extra+=3;
   }
   for(const [i,n] of sides)for(let j=i;j<i+3*n;j++){
     const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,t=Z*dx-X*dz;

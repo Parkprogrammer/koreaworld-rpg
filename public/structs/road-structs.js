@@ -74,6 +74,7 @@ export function mk(I, b, h) {
   f.barriers = (B,...args) => {
     if (B.jamsu) trimJamsu(B.p,B.jamsu);
     barriers(B,...args);
+    forks?.reserve?.(B);
     f.paint=null;
     deckStart=B.p.length/3;
   };
