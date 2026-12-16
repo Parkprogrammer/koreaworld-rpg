@@ -226,6 +226,23 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     mesh(group, "trim", vertices, faces)
 
 
+def pond_upright(group, x, y):
+    # KHS 2015 pond view, square red stem and a green flare under the cap.
+    # Both ends seat inside the horizontal rails.
+    rings = [(0.05, .046), (.53, .046), (.645, .078)]
+    points = [(x+sx*r, y+sy*.052, FLOOR+h) for h, r in rings
+              for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
+    mesh(group, "wood", points, ring_faces(4, 3)[1:-1], .14)
+    parts[group][2][-4:] = [PALETTE["trim"] + (1,)] * 4
+    # Keep the narrow dark band through packing with the other painted details.
+    band = [(x+dx, y-depth, FLOOR+h)
+            for h, depth in ((.435,.055), (.635,.055), (.635,.073), (.722,.073))
+            for dx in (-.013, .013)]
+    mesh("front-plaque", "tile", band, [(i,i+1,i+3,i+2) for i in (0,2,4)])
+    for _ in range(3):  # Match the five random samples in post().
+        random.random()
+
+
 def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=None):
     """Rail with shaped uprights over a painted lower apron."""
     span = end-start
@@ -268,7 +285,9 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.069, 0.069)]
-        if 0 < i < sections:
+        if group == "pond-apron-and-rail" and 0 < i and x < MAIN_X[-1] - 1e-6:
+            pond_upright(group, x, y)
+        elif 0 < i < sections:
             seated_post(group, x, y, levels, 4)
         else:
             post(group, "wood", x, y, levels, 4)
