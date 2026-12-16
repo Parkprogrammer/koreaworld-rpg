@@ -86,8 +86,26 @@ if(wD>.5&&wWm<.99&&uExterior>.5&&stFoot<.065){
 }
 wQb*=1.-stMix;
 wQt*=1.-stMix;`);
+// Pane masks separate dielectric glass from frames and opaque cladding.
+// Rebuild these blocks before appending finishRoughness and sharedGlass.
+Object.assign(ui.mats.glass, { r: .34, mt: .04 });
+wall[2][1] = 'roughnessFactor=mix(mix(mix(mix(mix(mix(roughnessFactor,mix(mix(max(wRg,.46),.18,wWm),.58,wLod),wFc),.8,rRf),.58,rPl),rRg,rCo),mix(.56,.18,wWm),wSp),.55,wS);';
+wall[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(mix(wMt,.04,wWm),.08,wLod),wFc)*(1.-wS*.85);';
+shader.px[2][1] = 'roughnessFactor=mix(max(roughnessFactor,.31),mix(max(gSr,.4),.18+.18*gLod,gPm),gWm);';
+shader.px[3][1] = 'metalnessFactor=mix(metalnessFactor,mix(gSm,.04,gPm),gWm);';
+
+// Only exposed asphalt collects smooth pools. Keep painted lines and pavers
+// textured, even when uWet reaches 1. Retain the snow and slush masks.
+shader.road[2][1] = `vec3 stPbr=vec3(0.);
+#ifdef USE_ROUGHNESSMAP
+stPbr=(texelRoughness.rgb-.502)*(stNear*stRoad);
+#endif
+if(stRoad>.0)rdRough=clamp(rdRough+.17*stPbr.b-.19*stOil,.66,1.);
+float rdFilm=mix(.56,.32,rdPud);
+if(rdRough>=0.)roughnessFactor=mix(mix(rdRough,.82,stPaved),mix(.62,rdFilm,stRoad),uWet);
+roughnessFactor=mix(mix(roughnessFactor,.44,rdSl),.55,rdSn);`;
 section(wall[2], 'finishRoughness', `
-roughnessFactor=mix(roughnessFactor,clamp(stRough,.28,.94),.84*stMix*(1.-wSp));`);
+roughnessFactor=mix(roughnessFactor,clamp(stRough,.50,.94),.84*stMix*(1.-wSp));`);
 section(wall[4], 'finishNormals', `
 vec2 gradFinish=vec2(dFdx(stRelief),dFdy(stRelief));
 normal=normalize(normal-vec3(clamp(gradFinish,vec2(-.21),vec2(.21)),0.)*stMix*(1.-.55*wSp));`);
