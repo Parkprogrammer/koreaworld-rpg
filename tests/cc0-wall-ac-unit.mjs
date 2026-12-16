@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Scene } from 'three';
+import { gunzipSync } from 'node:zlib';
 import { tmpdir } from 'node:os';
 import { execFileSync } from 'node:child_process';
 import { liteGeometryPaths } from '../scripts/lib/lite-geometry-paths.mjs';
@@ -95,6 +96,7 @@ ok('budgets: file size and build compression lists', () => {
 const temp = fs.mkdtempSync(path.join(tmpdir(), 'wall-unit-pack-'));
 try {
   const models = path.join(temp, 'models');
+  assert.ok(liteGeometryPaths(ROOT, temp).includes('models/' + ID + '.glb'));
   fs.mkdirSync(models);
   const target = path.join(models, ID + '.glb');
   const pack = name => execFileSync(process.execPath, [path.join(ROOT, 'scripts', name + '-lite-glbs.mjs'), temp]);
@@ -106,9 +108,11 @@ try {
 
   fs.copyFileSync(GLB, target);
   pack('meshopt');
+  const mesh = fs.readFileSync(target);
   pack('gzip');
   const packed = fs.readFileSync(target);
   assert.equal(packed.readUInt16BE(0), 0x1f8b, 'the shipped AC is gzip encoded');
+  assert.deepEqual(gunzipSync(packed), mesh);
   assert.ok(packed.length <= .8 * fs.statSync(GLB).size);
   const unpacked = await loadGlbGeometries('data:model/gltf-binary;base64,' + packed.toString('base64'));
   const original = load();

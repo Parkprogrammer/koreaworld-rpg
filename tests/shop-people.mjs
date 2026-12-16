@@ -4,6 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { shopEntry } from '../public/interact/city-interact.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : t[k] ?? (() => {})), set: (t, k, v) => ((t[k] = v), true) });
 const el = () => ({ getContext: () => ctx, style: {}, remove() {}, width: 0, height: 0 });
@@ -461,8 +462,8 @@ for (const sk of ['cafe','food']) {
 
 // Search with the same player clearance as the indoor movement controller.
 // Check the actual approach to each display, including both split islands.
-function bakeryRoute(room) {
-  const seen = new Set(), q = [[0, Math.round((room.door[1] - .8)*10)]];
+function displayRoute(room) {
+  const seen = new Set(), q = [shopEntry(room).map(v => Math.round(v*10))];
   for (let i=0; i<q.length; i++) {
     const [u,v] = q[i], key = u*1000+v;
     if (seen.has(key)) continue;
@@ -472,9 +473,9 @@ function bakeryRoute(room) {
     seen.add(key);
     q.push([u-1,v],[u+1,v],[u,v-1],[u,v+1]);
   }
-  assert.deepEqual([...new Set(room.spots.map(s=>s[4]))].sort(), J.shelf.bakery.map((_,i)=>i));
+  assert.deepEqual([...new Set(room.spots.map(s=>s[4]))].sort(), J.shelf[room.kind].map((_,i)=>i));
   for (const [x,z] of [room.door,room.counter,...room.spots]) {
-    assert.ok(seen.has(Math.round(x*10)*1000+Math.round(z*10)), 'unreachable bakery fixture '+[x,z]);
+    assert.ok(seen.has(Math.round(x*10)*1000+Math.round(z*10)), room.kind+' unreachable fixture '+[x,z]);
   }
   const goods=room.group.children.find(o=>o.isMesh && o.geometry.attributes.color && !o.isInstancedMesh);
   assert.ok(goods?.geometry.index && goods.layers.isEnabled(LAYER));
@@ -484,7 +485,7 @@ function bakeryRoute(room) {
 }
 
 // Storefront coordinates, not the visitor's position or device, select the fit-out.
-for (const sk of ['food','cafe','conv','meat','bakery']) {
+for (const sk of ['food','cafe','conv','meat','bakery','flower']) {
   const kind = J.rooms[sk], build = (x, low) => buildInterior(THREE, kind, '단골집', J.menu[kind], sk,
     { shop: { x, z: 125 }, real: true, low });
   const layouts = new Set();
@@ -492,12 +493,16 @@ for (const sk of ['food','cafe','conv','meat','bakery']) {
     const a = build(x, true), b = build(x, false);
     assert.deepEqual(a.seats, b.seats);
     assert.deepEqual(a.solid, b.solid);
-    assert.equal(a.group.children.filter(o => o.isMesh).length, { cafe: 6, conv: 4, rest: 8, bakery: 6 }[kind]);
-    if (sk==='bakery') {
+    assert.equal(a.group.children.filter(o => o.isMesh).length, { cafe: 6, conv: 4, rest: 8, bakery: 6, flower: 5 }[kind]);
+    if (sk==='bakery' || sk==='flower') {
       assert.deepEqual(a.spots,b.spots);
       assert.deepEqual(a.counter,b.counter);
-      const mobile=bakeryRoute(a), desktop=bakeryRoute(b);
-      assert.ok(mobile < 10500 && desktop < 19000 && mobile < desktop, [mobile,desktop].join('/'));
+      // The order prompt keeps priority up to 1.8 m. Never retain it
+      // over the exit when returning from a florist's wrapping counter.
+      if (sk==='flower') assert.ok(Math.hypot(a.counter[0]-a.door[0],a.counter[1]-a.door[1]) > 1.8);
+      const mobile=displayRoute(a), desktop=displayRoute(b);
+      const [mobileCap, desktopCap] = sk==='flower' ? [14000,25000] : [10500,19000];
+      assert.ok(mobile < mobileCap && desktop < desktopCap && mobile < desktop, [mobile,desktop].join('/'));
     }
     layouts.add(JSON.stringify(a.solid));
     for (const [px, pz] of [a.door, a.counter, ...a.seats]) {
