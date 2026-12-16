@@ -98,3 +98,17 @@ The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left
 Check the [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) stair landing where the wing meets the raised floor. Compare the [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) with a recent view of the relocated pavilion before changing the estimated tread spacing. Retain 1,290,188 bytes, 24,546 triangles and one draw as ceilings.
 
 다음은 제천 청풍 한벽루 익랑과 마루가 만나는 계단참이다. 2007년 10월 18일 사진과 이전된 건물의 최근 사진을 대조한 뒤 디딤판 간격을 검토한다. 기존 용량과 삼각형 수, 드로 콜 한도를 유지한다.
+
+## Staining at the vault foot / 홍예 하단의 얼룩
+
+[Before](boseong-beolgyo-honggyo-vault-patina-before.jpg) and [after](boseong-beolgyo-honggyo-vault-patina.jpg) use the same 7.5 m Blender frame aimed into the narrow arch. In [October 2012, photos 01 and 03](https://dapsa.kr/blog/?p=48137), the dark base continues across the joint between the arch ring and the gray pier. Dark streaks cross several beds on the right inside the narrow vault. The old shading followed horizontal courses and stopped at the ring. The revised vertex colors carry the band across the joint and limit the higher streaks to this wall. The nominal 0.68 m band edge, streak positions, hues and repetition at other feet are visual estimates. The tide, bed level and appearance today are uncertain.
+
+The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left span, highest middle crown and broad right span in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Blender rays through the reimported GLB checked all opening edges, three pendant drops and the long bottom bed, split second bed and four blocks above at each foot. Neither series resolves the individual carvings. Keep the estimated 0.47 m drops until a dated close-up from beneath is available. Positions, normals and indices match the previous GLB byte for byte. The file remains 1,165,228 bytes with 16,224 triangles, one draw and no images.
+
+2012년 10월 사진 01과 03에서 홍예석과 교각 하단에 짙은 띠가 이어지고 좁은 홍예 안쪽 오른편에 여러 단을 가로지르는 얼룩이 보인다. 같은 폭 7.5 m 화면에서 수정 전후를 대조했다. 정점 색으로 하단 띠를 연결하고 위쪽 얼룩은 사진에 보이는 벽에만 넣었다. 띠 경계 약 0.68 m와 색, 얼룩 위치, 다른 하단의 표현은 추정이다. 현재 조위와 하상, 표면 상태는 확인이 필요하다. 2015년 8월 사진 3과 정면을 대조하고 다시 불러온 모형에서 세 경간과 용두석 돌출 길이, 여섯 하단의 세 단 줄눈을 검사했다. 촬영일이 확인된 아래쪽 근접 사진이 없어 용두 조각과 돌출 길이 추정값 0.47 m를 유지했다. 위치, 법선, 인덱스는 이전 파일과 동일하다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the outer stair posts and their stone bases in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) against the [2024 survey plan, page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the relocated footing outlines in a recent oblique before changing their shape. Retain the 1,289,676 byte, 24,498 triangle and single draw ceilings.
+
+다음은 제천 청풍 한벽루 익랑 바깥 기둥과 초석이다. 2007년 10월 18일 사진과 2024년 조사 보고서 228쪽 평면도를 대조하고 최근 사선 사진에서 이전된 초석 외곽을 확인한 뒤 수정한다. 기존 1,289,676바이트, 삼각형 24,498개, 드로 콜 1회 이내로 유지한다.

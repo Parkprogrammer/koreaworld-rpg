@@ -195,6 +195,26 @@ def roadway():
                   *sorted((side*1.88,side*2.22)),STONE,.20)
 
 
+def weathered_stone(point, color):
+    """Estimated mineral staining, October 2012 views 01 and 03."""
+    x, y, z = point
+    if z >= 2.65:
+        return color
+    # A broken, cool band crosses the ring and facing at the exposed feet.
+    edge = .68 + .10 * math.sin(3*x + y) + .06 * math.sin(5*y - x)
+    wet = min(1, max(0, (edge - z) / .52))
+    # Retain the stone-to-stone variation even at the lowest course.
+    rgb = [c + wet * (.63 * target - .74 * c) for c, target in
+           zip(color, (.061, .059, .042))]
+    # Restrict the deeper runoff to the photographed side of the narrow vault.
+    if -6.8 < x < -4.9 and abs(y) < 1.97:
+        stripe = math.exp(-((y + .11 + .12*z) / .39)**2)
+        stripe += .72 * math.exp(-((y - 1.04 + .06*z) / .30)**2)
+        fade = max(0, min(1, (2.65 - z) / .9, (z - .3) / .65))
+        rgb = [c * (1 - .78 * stripe * fade) for c in rgb]
+    return (*rgb, 1.0)
+
+
 def export():
     for params in BAYS:
         bay(*params)
@@ -205,7 +225,7 @@ def export():
     tint = mesh.color_attributes.new(name="StoneColor", type="FLOAT_COLOR", domain="CORNER")
     for polygon, color in zip(mesh.polygons, colors):
         for loop in polygon.loop_indices:
-            tint.data[loop].color = color
+            tint.data[loop].color = weathered_stone(vertices[mesh.loops[loop].vertex_index], color)
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
@@ -346,6 +366,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("vault-patina", (-10.5, -6.9, 2.8), (-5.0, 0, 1.60), 7.5),
         ("center-course", (-12, -1.2, 7.6), (-6, 0, 4.25), 6.5),
         ("shoulder", (-13.8, -9, 4.55), (-10.4, -1.95, 3.42), 4.6),
         ("springing", (-9.9, -6.8, 3.1), (-5.48, 0, 1.07), 6.4),
@@ -359,10 +380,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "center-course":
+            if name != "vault-patina":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("center-course", "elevation"):
+        elif "--focused" in sys.argv and name not in ("vault-patina", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
