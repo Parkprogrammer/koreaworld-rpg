@@ -319,7 +319,7 @@ FRONT_SUPPORTS[14:] = [10.28, 12.92]
 FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
-def streaks(face, *, crown=False):
+def streaks(face, *, crown=False, support=False):
     # October 2012 views 03 and 04. Two streaks between the outer supports,
     # with a softer dark patch over the second support. Interpolate on the
     # existing curb plane so neither the joints nor the deck grade move.
@@ -335,6 +335,9 @@ def streaks(face, *, crown=False):
                      (.95, -.012), (.985, -.008), (1, 0))
     if crown:
         bands = ((.26, .02), (.41, .02), (.55, .03), (.69, .02), (1, 0))
+    if support:
+        # Photo 03, the streak crosses the right half of the short corbel.
+        bands = ((.46, 0), (.60, .01), (.69, .025), (.81, .02), (1, 0))
     for t, drift in bands:
         bottom = along(left, right, t) if t < 1 else right
         top = along(top_left, top_right, t+drift) if t < 1 else top_right
@@ -422,6 +425,12 @@ def roadway():
                 if index == 5:
                     # The adjacent pier also encloses the entire back face.
                     del faces[front + 1], colors[front + 1]
+            if side == 1 and index in (1, 2, 4, 5, 6, 7):
+                # Inner ends at Y 1.88 lie inside the continuous spandrel.
+                # Keep the tops intact where the curb joints open above.
+                del faces[front], colors[front]
+            if side == -1 and index == 2:
+                streaks(front, support=True)
             if side == -1 and index == 3:
                 streaks(front, crown=True)
         if side == -1:
@@ -437,6 +446,10 @@ def weathered_stone(point, color):
         dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
         dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
         dark += (.31 if upper else .61) * math.exp(-((t - .969) / .056)**2)
+        return (*(c*(1-dark) for c in color[:3]), 1.0)
+    if abs(y + 2.22) < .001 and abs(x - FRONT_SUPPORTS[2]) < .166:
+        t = (x - FRONT_SUPPORTS[2]) / .33 + .5
+        dark = .58 * math.exp(-((t - (.71 if z > deck(x)-.40 else .69)) / .105)**2)
         return (*(c*(1-dark) for c in color[:3]), 1.0)
     if abs(y + 2.22) < .001 and abs(x + 8.15) < .166:
         # Vertical discoloration on the exposed crown face, views 03 and 04.
@@ -950,7 +963,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if course_before or "--eleventh" in sys.argv:
+        if "--corbel-tone" in sys.argv:
+            if name == "infill":
+                name = "corbel-tone" + ("-before" if "--original" in sys.argv else "")
+                location, target, scale = (-12.1, -8, 4.05), (-9.78, -2.15, 3.68), 1.96
+            elif name != "elevation" or "--original" in sys.argv:
+                continue
+        elif course_before or "--eleventh" in sys.argv:
             if name == "beds":
                 name = "eleventh-before" if course_before else "eleventh"
                 location, target, scale = (-1, 0, .68), (3.47, 0, 1.02), 4.6

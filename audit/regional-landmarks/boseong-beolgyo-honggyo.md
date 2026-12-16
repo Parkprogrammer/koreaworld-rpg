@@ -561,8 +561,18 @@ In the [20 February 2006 underside](https://commons.wikimedia.org/wiki/File:홍�
 
 같은 구도의 수정 전후 모형에서 각각 30개 단면을 검사했다. 여섯 단면에서 줄눈 세 개가 하나로 바뀌었고 광선 24개로 새 경계 양쪽 1 mm 지점을 확인했다. 정면과 광선 검사에서 세 홍예의 경간 차이와 용두석 세 개의 추정 돌출 길이 0.47 m를 유지했다. 중심과 하상, 방위를 확인할 때까지 배치하지 않는다.
 
+## Short support beside the narrow crown / 좁은 홍예 옆 짧은 받침
+
+[October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) locate the short support above the long ochre stone, one curb joint left of the narrow key. In the 760 px view 03 a dark mark runs down the face near x 340, to the right of the joint above. View 04 confirms the block but foreshortens the mark. Its center at 69 to 72 percent across the face, contrast and slight lean are estimates. The cause and present appearance are unknown. The approaches do not identify the arch in the February 2006 underside view, so the dragon seat width remains unchanged.
+
+[Before](boseong-beolgyo-honggyo-corbel-tone-before.jpg) and [after](boseong-beolgyo-honggyo-corbel-tone.jpg) use a 1.96 m orthographic frame. The front corners retain linear red 0.362. The two darkest new vertices read 0.152 and 0.153. Blender probes confirmed the estimated 0.33 m width and 0.22 m exposure. Six buried inner faces on the reverse made room for the color divisions. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the three unequal spans and highest middle crown seen in [August 2015](https://www.hiks.or.kr/HonamHeritage/28/read/493). Reimport checked six opening edges and three 0.47 m pendant drops. The unplaced export uses 1,030,156 bytes, 14,710 triangles, one draw and no images.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 이맛돌 왼쪽의 긴 황갈색 돌 위에 짧은 받침이 보인다. 사진 03에서 가로 좌표 340 부근에 짙은 자국이 있다. 받침 너비의 왼쪽에서 69~72% 지점으로 추정했다. 원인과 현재 색은 알 수 없다. 2006년 사진 속 홍예를 특정할 수 없어 용두석 받침 너비는 유지했다.
+
+같은 구도에서 받침 모서리의 선형 빨강 값은 0.362로 유지됐고 자국 중심은 0.152와 0.153이었다. 뒷면의 묻힌 면 여섯 개를 덜어냈다. 다시 불러와 받침의 추정 폭 0.33 m와 노출 높이 0.22 m, 세 개구부 양끝과 용두석 세 개의 돌출 길이 0.47 m를 검사했다. 2015년 8월 전경처럼 경간이 서로 다르고 가운데가 가장 높다. 위치와 방위 확인 전까지 배치를 보류한다.
+
 ## Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the outer wing post with the rail corner and eave tip in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) and [November 2020 KHS elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check the eave projection independently of the pier setback. Retain the five bays, ridge and pierced rail within 872,996 bytes, 25,296 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the slender support pole beyond the wing rail in the [April 2016 approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) with its position near x 705 on the [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check its upper contact with the rising beam separately from the rail corner. Preserve the five bays and stay within 872,996 bytes, 25,296 triangles and one draw.
 
-다음은 남원 광한루다. 2016년 4월 사선 사진과 2020년 11월 정면도 A-06에서 익랑 바깥 기둥, 난간 모서리와 처마 끝을 대조한다. 석주와 난간 사이 간격과 별도로 처마 돌출을 확인한다. 본루 다섯 칸, 용마루와 투각 난간을 유지하고 872,996바이트, 삼각형 25,296개와 그리기 1회 이내로 제한한다.
+다음은 남원 광한루다. 2016년 4월 사선 사진에서 익랑 난간 밖의 가는 지지대를 2020년 11월 정면도 A-06의 가로 좌표 705 부근과 대조한다. 난간 모서리와 별도로 지지대 상단과 경사진 부재의 접점을 확인한다. 본루 다섯 칸을 유지하고 872,996바이트, 삼각형 25,296개와 그리기 1회 이내로 제한한다.
