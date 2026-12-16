@@ -276,6 +276,10 @@ CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
 # KHS 1619057 shows two projections after the broad key, with the second
 # close to the change of masonry. Only the photographed face is resolved.
 FRONT_SUPPORTS = SUPPORTS[:14] + [10.47, 13.19]
+# August 2015 photo 3. The two intervals approaching the narrow key
+# appear about 65:46. The return at the frame edge is unresolved.
+PREVIOUS_FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+FRONT_SUPPORTS[1] = -12.06
 FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
@@ -328,7 +332,7 @@ def roadway():
             front = len(faces)
             prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
-            if side == -1 and a == SUPPORTS[1]:
+            if side == -1 and a == FRONT_SUPPORTS[1]:
                 streaks(front)
         for index, x in enumerate(FRONT_SUPPORTS if side == -1 else SUPPORTS):
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
@@ -383,8 +387,8 @@ def roadway():
 def weathered_stone(point, color):
     """Estimated mineral staining, October 2012 views 01 and 03."""
     x, y, z = point
-    if y < -2.24 and SUPPORTS[1] < x < SUPPORTS[2]:
-        t = (x - SUPPORTS[1] - .006) / (SUPPORTS[2] - SUPPORTS[1] - .012)
+    if y < -2.24 and FRONT_SUPPORTS[1] < x < FRONT_SUPPORTS[2]:
+        t = (x - FRONT_SUPPORTS[1] - .006) / (FRONT_SUPPORTS[2] - FRONT_SUPPORTS[1] - .012)
         upper = z > deck(x) - .1
         dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
         dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
@@ -498,6 +502,25 @@ def review(baseline=False):
                 cuts = {5: (3.75, 4.85), 6: (4.3425,), 7: (3.70, 4.90)}[row]
             assert len(centers) == len(cuts), (row, centers)
             assert all(abs(a-b) < .003 for a,b in zip(centers, cuts)), centers
+    left_before = "--left-before" in sys.argv
+    previous_left = left_before or old_end or pier_before
+    # Scan the curb independently of the projecting faces underneath.
+    for side in (-1, 1):
+        expected = (-11.41 if previous_left or side == 1 else -12.06, -9.78, -8.15)
+        for below, target in ((.10, 2.25), (.40, 2.22)):
+            runs = []
+            for i in range(1001):
+                x = -12.6 + i*.005
+                hit = ray((x, side*3, deck(x)-below), (0, -side, 0))
+                depth = side*hit.y
+                if (depth < target-.01 if below == .10 else depth > target-.01):
+                    if not runs or x-runs[-1][1] > .0075:
+                        runs.append([x, x])
+                    runs[-1][1] = x
+            centers = [(a+b)/2 for a, b in runs]
+            assert len(centers) == len(expected), runs
+            assert all(abs(a-b) < .004 for a,b in zip(centers, expected)), runs
+            print("Narrow approach", side, below, centers)
     # Count independent projections below the curb, then check their centers.
     for side in (-1, 1):
         runs = []
@@ -668,7 +691,9 @@ def review(baseline=False):
                         assert abs(side * hit.y - expected) < .001, (x, hit)
         print("Verified 12 crown flanks immediately below the curbs")
         for side in (-1, 1):
-            ends = FRONT_ENDS if side == -1 and not old_end else CURB_ENDS
+            ends = CURB_ENDS
+            if side == -1 and not old_end:
+                ends = PREVIOUS_FRONT_ENDS if previous_left else FRONT_ENDS
             for x in ends[1:-1]:
                 def depth(dx, below):
                     hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
@@ -736,6 +761,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("left-spacing", (-10, -10, 3.3), (-10, -2, 3.3), 7.6),
         ("pier-bond", (4.30, -10, 2.08), (4.30, -2, 2.08), 3.86),
         ("right-end", (7.6, -10, 3.15), (11.05, -2, 3.33), 6.3),
         ("infill", (-11.85, -7, 4.47), (-10.44, -1.98, 3.32), 2.95),
@@ -766,7 +792,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if pier_before or "--pier" in sys.argv:
+        if left_before or "--left" in sys.argv:
+            if name == "left-spacing":
+                if left_before:
+                    name += "-before"
+            elif name != "elevation" or left_before:
+                continue
+        elif pier_before or "--pier" in sys.argv:
             if name == "pier-bond":
                 if pier_before:
                     name += "-before"

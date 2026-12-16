@@ -409,8 +409,18 @@ Both Blender imports use a 3.86 m orthographic frame centered at X 4.30 m and he
 
 수정 전후 파일을 블렌더로 다시 불러와 X 4.30 m, 높이 2.08 m를 중심으로 폭 3.86 m의 같은 구도에서 비교했다. 양면 세 단을 각각 2 m 구간에서 5 mm 간격으로 검사했다. 파일당 2,406곳에서 확인한 앞면 줄눈 수는 아래부터 2, 1, 2개에서 1, 1, 2개로 바뀌었다. 뒷면 위치와 개수는 그대로다. 정면에서 좁은 왼쪽 홍예, 가장 높은 가운데 홍예와 넓은 오른쪽 홍예를 확인했다. 아래에서 쏜 광선으로 용두석 세 개와 양옆 천장을 검사했다. 중심과 방위, 하상 높이를 확인할 때까지 배치하지 않는다.
 
+### Curb above the narrow arch / 왼쪽 홍예 위 가장자리 돌
+
+In the [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493), the two supports approaching the narrow crown and the crown itself appear near columns 32, 97 and 143 of the 800 px image. The outer interval looks about 1.4 times the inner one. [October 2012 photo 03](https://dapsa.kr/blog/?p=48137) shows the joints over those blocks. Photo 01 shows the pattern continuing toward the center but cuts off the outer interval. Perspective limits the estimate. The return near the image edge and the reverse face remain unchanged.
+
+[Before](boseong-beolgyo-honggyo-left-spacing-before.jpg) and [after](boseong-beolgyo-honggyo-left-spacing.jpg) use the same 7.6 m orthographic frame from Blender (-10, -10, 3.3) toward (-10, -2, 3.3). Moving the +Z joint and support from X -11.41 to -12.06 m changes the two equal 1.63 m intervals to an estimated 2.28 and 1.63 m. The paired stains follow the longer stone. On each reimport, 4,004 rays sampled both faces at 5 mm intervals at two heights. Joint and support centers agreed within 4 mm. The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) and vault probes retain the narrow left opening, higher middle crown, broad right opening and three hanging dragon stones. The file remains unplaced pending midpoint, bearing and bed checks.
+
+[2015년 8월 사진 3](https://www.hiks.or.kr/HonamHeritage/28/read/493)에서 왼쪽 홍예 정상까지 받침 중심이 가로 800픽셀 중 약 32, 97, 143픽셀에 보인다. 바깥 간격은 안쪽의 약 1.4배다. 2012년 10월 사진 03에서 받침 위 줄눈을 확인했다. 사진 01은 바깥 구간이 잘려 가운데 쪽 배열만 대조했다. 원근 때문에 실제 간격은 알 수 없다.
+
+앞면 받침과 줄눈을 X -11.41 m에서 -12.06 m로 함께 옮겼다. 나란한 얼룩도 길어진 돌에 맞췄다. 추정 간격은 바깥부터 2.28 m와 1.63 m다. 사진 가장자리 끝돌과 뒷면은 그대로 두었다. 폭 7.6 m의 같은 구도에서 전후를 비교하고 파일마다 양면 두 높이에서 5 mm 간격으로 광선 4,004개를 쏘아 줄눈과 받침 중심이 4 mm 이내로 맞는지 확인했다. 정면과 아래에서 좁은 왼쪽 홍예, 가장 높은 가운데 홍예, 넓은 오른쪽 홍예와 용두석 세 개를 확인했다. 중심과 방위, 하상 높이를 검증할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the outer support where the wing meets the main roof above the pond rail in the [2015 KHS view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Retain 15 rail intervals and the limits of 883,304 bytes, 25,462 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the upper end of the outer support where the wing meets the main roof above the pond rail in the [2015 KHS view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Retain 15 rail intervals and the limits of 879,704 bytes, 25,454 triangles and one draw.
 
-다음은 남원 광한루다. 2015년 국가유산청 연못 쪽 사진과 2020년 11월 입면도 A-06에서 물가 난간 위 본루와 익랑 지붕이 만나는 곳의 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,304바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.
+다음은 남원 광한루다. 2015년 국가유산청 연못 쪽 사진과 2020년 11월 입면도 A-06에서 물가 난간 위 본루와 익랑 지붕이 만나는 곳의 바깥 지주 윗부분을 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 879,704바이트, 삼각형 25,454개와 드로 콜 1회 이내로 제한한다.
