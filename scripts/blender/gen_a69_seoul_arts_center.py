@@ -22,11 +22,15 @@ node scripts/watermark-assets.mjs --file "$f"
 node scripts/verify-asset-watermark.mjs --file "$f" --blind
 """
 import math
+import sys
 import struct
 from functools import lru_cache
 import os
 import bpy
 import bmesh
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import sac_stairs
 
 OUT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "public", "models", "heroes"))
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -252,6 +256,11 @@ PAVING = .083
 def paving_lift(x, z):
     # The service drive along z=7 and pedestrian ribbons are sampled at
     # 3 m intervals by the chunk worker. Leave room for their chord error.
+    if x > 158 and z < -71:
+        # No painted road under the upper approach. Set the paving closer to
+        # the walkable grade and return to the road offset at the south edge.
+        t = min(1, max(0, (z+76)/5))
+        return sac_stairs.LIFT + t*(PAVING+.046-sac_stairs.LIFT)
     lane = min(1, max(0, (81-x)/6), max(0, (8-abs(z-7))/4))
     foot = min(1, max(0, (x-60)/9))
     # At the bend beside the foyer the path ribbon reaches 170 mm.
@@ -304,16 +313,18 @@ def paving_shade(x,z):
         return 1
     dx = min(abs(x-162),abs(x-192))
     dz = min(abs(z-v) for v in (-108,-87,-69))
-    lamp = max(0.,1-(dx*dx+dz*dz)/8)
+    # Rounded-square falloff follows the stone foot of each planter.
+    lamp = max(0.,1-(max(dx,dz)**2+.36*min(dx,dz)**2)/5.5)
     entrance = max(0.,1-abs(x-177)/17) * min(1.,max(0.,(z+58)/8))
-    return 1 - .32*lamp - .30*entrance
+    return 1 - .55*lamp - .30*entrance
+
+
+def corner(i,j):
+    x,z = i*10-X0, j*10-Z0
+    return (CS*x-SN*z, SN*x+CS*z)
 
 
 def paving_panel(bucket, left, right, back, front, shade):
-    def corner(i,j):
-        x,z = i*10-X0, j*10-Z0
-        return (CS*x-SN*z, SN*x+CS*z)
-
     def clip(pts, axis, limit, sign):
         out = []
         for a,b in zip(pts[-1:]+pts, pts):
@@ -329,6 +340,8 @@ def paving_panel(bucket, left, right, back, front, shade):
     us,vs = zip(*(grid(x,z) for x in (left,right) for z in (back,front)))
     for i in range(int(min(us)), math.ceil(max(us))):
         for j in range(int(min(vs)), math.ceil(max(vs))):
+            if (i,j) == sac_stairs.CELL:
+                continue
             a,b,c,d = corner(i,j),corner(i+1,j),corner(i,j+1),corner(i+1,j+1)
             for pts in ([a,c,b], [d,b,c]):
                 for axis,limit,sign in ((0,left,1),(0,right,-1),(1,back,1),(1,front,-1)):
@@ -339,8 +352,6 @@ def paving_panel(bucket, left, right, back, front, shade):
 
 
 def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow):
-    import sys
-    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
     from sac_frontage import build_frontage, _lantern
 
     build_frontage(granite, bronze, skirt, glass, warm_glow, fount_glow, grade)
@@ -582,8 +593,8 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
         zs = {back, front, *range(back+12, front, 12)}
         zs.update(q for q in (-6, -1, 3, 11, 15, 24) if back < q < front)
         if left == 159:
-            xs.update((160,164,190,194))
-            zs.update((-110,-108,-106,-89,-87,-85,-71,-67))
+            xs.update((160,164,165,190,194))
+            zs.update((-110,-108,-106,-89,-87,-85,-76,-71,-67))
         xs, zs = sorted(xs), sorted(zs)
         for x, x1 in zip(xs, xs[1:]):
             for z, z1 in zip(zs, zs[1:]):
@@ -604,7 +615,7 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
 
     # Stone paving on the north approach. Compact two-vertex ribbons break
     # only at the native 10 m terrain triangles. No runtime texture sampling.
-    def joint(x,z,x1,z1,lift,color):
+    def breaks(x,z,x1,z1):
         a,b = grid(x,z)
         c,d = grid(x1,z1)
         cuts = {0.,1.}
@@ -612,32 +623,56 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
             if abs(q-p)>.0001:
                 for k in range(math.floor(min(p,q))+1,math.ceil(max(p,q))):
                     cuts.add((k-p)/(q-p))
+        for level in (-76,-71):
+            if min(z,z1) < level < max(z,z1):
+                cuts.add((level-z)/(z1-z))
+        for t in sorted(cuts):
+            yield t, x+(x1-x)*t, z+(z1-z)*t
+
+    def joint(x,z,x1,z1,lift,color):
+        a,b = grid(x,z)
+        c,d = grid(x1,z1)
         dx, dz = (.017,0) if x==x1 else (0,.022)
         prev = None
-        for t in sorted(cuts):
-            u,v = x+(x1-x)*t, z+(z1-z)*t
+        for t,u,v in breaks(x,z,x1,z1):
             y = grade(u,v)+paving_lift(u,v)+lift
             edge = [granite._v((u+s*dx,y,v+s*dz),(*hex_rgb(color,paving_shade(u,v)),1)) for s in (-1,1)]
             if prev:
-                face = [*prev,*edge[::-1]]
-                granite.bm.faces.new(face if dz else face[::-1])
+                mid = (last+t)*.5
+                cell = (int(a+(c-a)*mid), int(b+(d-b)*mid))
+                if cell != sac_stairs.CELL:
+                    face = [*prev,*edge[::-1]]
+                    granite.bm.faces.new(face if dz else face[::-1]).smooth = True
+            prev, last = edge, t
+
+    # Return each exposed edge below grade. Leave the opening at the
+    # class 7 entry, where the flared apron takes over from the footway.
+    for line in ((159,-117,159,-39), (198,-39,198,-117),
+                 (174,-117,159,-117), (198,-117,183,-117)):
+        prev = None
+        for _,x,z in breaks(*line):
+            y = grade(x,z)
+            edge = [granite._v((x,y+t,z),(*hex_rgb(shade),1))
+                    for t,shade in ((paving_lift(x,z),0xC6B8A4),(-.12,0x93826D))]
+            if prev:
+                granite.bm.faces.new([*prev,*edge[::-1]])
             prev = edge
 
     for i in range(29):
         u = 160.7+i*1.2
-        joint(u,-107,u,-58,.014,0xB3A895 if i%5 else 0x988C78)
-    for i in range(42):
+        joint(u,-116.6,u,-58,.014,0xB3A895 if i%5 else 0x988C78)
+    for i in range(-8,42):
         v = -107+i*1.2
         joint(160.7,v,194.3,v,.023,0xC1B6A4 if i%5 else 0xA79A86)
 
     # North approach from Banpo-daero. The entrance node is close to (177,-53).
     # The terraced landing and canopy are estimates over the sloping DEM.
     pave(159,198,-117,-39)
+    sac_stairs.steps(granite, corner, grade, hex_rgb)
+    sac_stairs.entry(granite, grade, hex_rgb)
     for x in (162,192):
         for z in (-108,-87,-69):
-            y = grade(x,z)
-            granite.box(x,y-1,z,2.5,1.4,2.5,stone)
-            _lantern(granite,bronze,warm_glow,x,y+.4,z)
+            sac_stairs.post(granite, bronze, warm_glow, x, z, grade, hex_rgb)
     # Match the rise to the hill, including its crossfall. The projected
     # treads sit within one low riser of the playable surface.
     cuts = (167,170,174,178,182,187)
