@@ -509,6 +509,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       }
     }
   }
+  let artsWest=false, artsEast=false;
   const {phase:dash,stretch}=dashPhases(hd.lanes);
   for (const key of ['crossings','bumps','stops','lanes']) {
     const rows = hd[key];
@@ -529,7 +530,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         const zebra = key === 'crossings', first=out.idx.length;
         if (!(w >= 1 && h >= .3 && h <= 10 && w >= h)) continue;
         if (!stamp(a,b,u,v,w,h,zebra ? 2 : 5,zebra ? [w/30,0,0] : WHITE)) continue;
-        if (zebra) clearPads(a,b,u,v,w,h,first);
+        if (zebra) {
+          clearPads(a,b,u,v,w,h,first);
+          // Seoul Arts Center. Require painted crossings on both sides of
+          // Banpo-daero before dropping estimates inside the divided junction.
+          if (w>=15 && abs(u)>.9) {
+            if (hypot(a-3078,b-9536)<4) artsWest=true;
+            if (hypot(a-3121,b-9515)<4) artsEast=true;
+          }
+        }
       } else {
         const x=(a+u)*.5, z=(b+v)*.5, len=hypot(u-a,v-b), dx=(u-a)/len, dz=(v-b)/len;
         if (!(len>.3)) continue;
@@ -553,6 +562,15 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     }
   }
   if (!out.idx.length) return stats;
+  // Two short Nambusunhwan-ro links each stamp a zebra from both ends.
+  // Their centres overlap. OSM ways 1232404746 and 1232404769 cross outside.
+  if (artsWest && artsEast) for (const {i,end,x,z,dx,dz} of pads) {
+    if (remove.has(i) || abs(dx)<.9) continue;
+    if (hypot(x+1.8*dx-3098,z+1.8*dz-9533)>3 &&
+        hypot(x+1.8*dx-3093,z+1.8*dz-9520)>3) continue;
+    for (let j=i; j<=end; j++) remove.add(j);
+    stats.replaced++;
+  }
   for (const key of Object.keys(out)) {
     const src = road[key], extra = out[key];
     let n = 0;

@@ -415,6 +415,10 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
       run.push(x, z);
       if (i + 2 >= P.length || (cellTouch.get(k4(x, z)) || 0) >= 2) {
         const v = nodeAt(x, z, P[0]);
+        // At Seoul Arts Center the 5.4 m connector (12014) folds into the
+        // next northbound node. Include the last bend on both incoming paths.
+        if (x === 3088 && z === 9469 && (rI[ri] === 12017 || rI[ri] === 12020) &&
+            nodes[v][0] === 3086 && nodes[v][1] === 9464) run.push(3086,9464);
         pushPair(u, v, P[0], P[1], run, oneWay[ri], rI[ri]);
         u = v; run = [x, z];
       }

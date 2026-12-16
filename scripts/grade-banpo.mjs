@@ -30,9 +30,9 @@ const rows = [
   [1760,6170,87,89,97,102,108,98,117,125,130,137,143,150,160,185,192],
   [1760,6180,98,101,99,104,110,117,117,120,127,131,144,187,197,204,210],
   [1750,6190,103,109,107,104,106,106,106,108,115,125,171,190,193,197,203,207,211],
-  [1750,6200,113,114,112,107,107,107,107,108,134,181,184,188,191,195,200,211],
-  [1750,6210,119,124,117,112,108,108,109,114,175,179,182,186,189,204],
-  [1760,6220,124,122,113,109,109,109,114,173,177,180,190],
+  [1750,6200,113,114,112,107,107,107,107,108,134,178,180,188,191,195,200,211],
+  [1750,6210,119,124,117,112,108,108,109,114,175,177,178,186,189,204],
+  [1760,6220,124,122,113,109,109,109,114,174,177,178,190],
   [1760,6230,114,124,117,110,110,110,115,169,175,211],
   [1770,6240,117,120,113,111,111,124,191],
   [1770,6250,122,119,118,140,198],
@@ -48,9 +48,10 @@ for (const [x,z,...heights] of rows) {
 }
 const digest = () => createHash('sha256').update(slots.map(([k]) => Math.round(10 * tile.heights[k])).join(',')).digest('hex');
 const before = '9b791df60f9729c4a6339485ed3006c4a4f52f0bc13496b04e5d107c16f4498a';
-const after = '4c0a1b9a61b02f2d215eb20dc030f9741a8b64430d4dacc710c804fc16c8e146';
+const previous = '4c0a1b9a61b02f2d215eb20dc030f9741a8b64430d4dacc710c804fc16c8e146';
+const after = 'f1d8ba62a344bcee1e978ebef6187925f3d85fc5f5fe6046e26099c57fa7ed12';
 const current = digest();
-assert.ok([before, after].includes(current), 'Review new terrain at the Banpo south approaches before regrading');
+assert.ok([before, previous, after].includes(current), 'Review new terrain at the Banpo south approaches before regrading');
 for (const [k,h] of slots) tile.heights[k] = h / 10;
 assert.equal(digest(), after);
 

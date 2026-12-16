@@ -143,3 +143,68 @@ for (const [a,b,c,d] of links) {
 }
 assert.ok(hdChecks>1300);
 console.log('PASS Banpo south', {upper,middle,lower,hdChecks,overhead,under,peak});
+
+// Check the driving graph independently from the worker ribbons above.
+// The former straight chords let outside lanes run through the parapet.
+// An oversized pair across the tunnel put the inside lane on its wall.
+const {buildRoadGraph}=await import('../../src/traffic/index.js');
+const {edges}=buildRoadGraph(map.mapRoads,[],[],map.mapOW,map.mapW);
+let trafficChecks=0;
+for (const id of [11794,11795,11802,11803,11809,11845,11846]) {
+  const route=edges.filter(e=>e.ri===id);
+  assert.equal(route.length,1,'Unexpected at-grade split '+id);
+  const [edge]=route, p=edge.pts;
+  assert.ok((edge.ow || edge.sep) && p[0]===map.mapRoads[id][2] && p[1]===map.mapRoads[id][3]);
+  if (id===11802) {
+    assert.ok(edge.ow && edge.w<=11.5 && edge.w>=10.5);
+    continue;
+  }
+  if (id>11802) {
+    assert.ok(edge.ow && !edge.sep && edge.w===10.5,'Paired across Jamsu '+id);
+    if (id!==11846 && id!==11803) continue;
+  }
+  assert.equal(edge.bridge,id<11802);
+  for (let j=2;j<p.length;j+=2) {
+    const a=p[j-2], b=p[j-1], dx=p[j]-a, dz=p[j+1]-b, len=Math.hypot(dx,dz);
+    for (let t=0;t<len;t+=.5) for (const off of [-edge.w/3,edge.w/3]) {
+      const x=a+(dx*t-dz*off)/len, z=b+(dz*t+dx*off)/len, s=along(x,z);
+      if (edge.bridge ? s<34 || s>134 : s< -158 || s> -82) continue;
+      const y=edge.bridge ? collider.roadAt(x,z) : heightAt(x,z);
+      assert.ok(edge.bridge ? y>21 && y<26 : hook(x,z,y)===y,'Missing lane '+[id,x,z,y]);
+      assert.ok(!collider.push({x,z},1.65,y+.6),'Barrier on traffic lane '+[id,x,z,y]);
+      trafficChecks++;
+    }
+  }
+}
+assert.ok(trafficChecks>1050);
+console.log('PASS Banpo lane envelope',trafficChecks);
+
+// Last 36 m of Olympic-daero before the viaduct. Check the same
+// directional deck sampler used by traffic, including its endpoint pad.
+const {createDeckSampler}=await import('../../src/streamer.js');
+const deck=createDeckSampler(new Map([['3,12',{tx:3,tz:12,lod:'near',rs:msg.roadSegs}]]),()=>1);
+const feed=edges.filter(e=>e.ri===11815);
+assert.equal(feed.length,1);
+assert.ok(feed[0].ow && feed[0].w===12.1);
+const path=feed[0].pts;
+let tiePeak=0,ties=0;
+for (const lane of [-.375,-.125,.125,.375]) {
+  let last=Infinity;
+  const off=lane*feed[0].w;
+  for (let j=2;j<path.length;j+=2) {
+    const a=path[j-2],b=path[j-1],dx=path[j]-a,dz=path[j+1]-b,len=Math.hypot(dx,dz);
+    for (let t=0;t<len;t+=.25) {
+      const x=a+(dx*t-dz*off)/len,z=b+(dz*t+dx*off)/len;
+      if (Math.hypot(x-1836,z-6217)>36) continue;
+      const g=heightAt(x,z),r=collider.roadAt(x,z,g+1,g);
+      const d=deck(x,z,last,2.8,dx/len,dz/len,1.5);
+      const y=Number.isFinite(d) ? d : Math.max(g,r);
+      assert.ok(!collider.push({x,z},1.65,y+.6),'Guardrail on Olympic-daero '+[x,z]);
+      if (Number.isFinite(last)) tiePeak=Math.max(tiePeak,Math.abs(y-last));
+      last=y;
+      ties++;
+    }
+  }
+}
+assert.ok(ties>520 && tiePeak<.2,'Olympic-daero deck step '+[ties,tiePeak]);
+console.log('PASS Olympic-daero westbound', {ties,tiePeak});
