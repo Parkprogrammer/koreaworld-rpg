@@ -544,8 +544,20 @@ Both Blender reimports passed 40 shoulder, 20 rail crown and 12 end probes, plus
 
 3311의 가로 좌표 410과 457 부근에서 붉은 손스침 아래로 밝은 받침이 8~10픽셀 보인다. 손스침 중심보다 20 mm 높던 받침 윗면을 내려 마루 위 405~505 mm에 맞췄다. 난간동자는 420 mm에서 끝나고 손스침은 받침 중심에서 80 mm 더 나온다. 치수와 뒷줄, 숨은 이음은 추정이다. 수정 전후 각각 받침 40곳, 손스침 윗면 20곳과 끝 12곳, 본루 살미 72곳과 익랑 살미 24곳을 검사했다. 기단 중심과 지면 높이, 방위 검증 전까지 배치를 보류한다.
 
+### Front column bands / 본루 정면 기둥 띠
+
+The [designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) places the relocated pavilion in the Cheongpung Cultural Heritage Complex. Compare the [front](jecheon-cheongpung-hanbyeongnu-front-collars-front.jpg) and [stair oblique](jecheon-cheongpung-hanbyeongnu-front-collars-oblique.jpg) with Steve46814's [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), 18 October 2007. The raised four by three bay hall has paired bracket arms and a swept hip-and-gable roof. The lower three by one bay stair roof joins under the hip. In 3311 and the [2024 inspection, printed p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231), the verge extends past the entrance posts. Neither view separates depth from foreshortening well enough to revise the estimated 0.865 m from post axis to red board.
+
+In 3309 look immediately above the near right shaft and in 3311 at the main corner next to the wing. Light spots cross a dark strip just below the bracket seat. [Before](jecheon-cheongpung-hanbyeongnu-front-collars-before.jpg) the red shaft ran to the seat. [After](jecheon-cheongpung-hanbyeongnu-front-collars-after.jpg) the existing taper carries a band from 4.40 to 4.46 m. Three pale marks per front post, 28 mm across and about 3 mm proud, are estimates. The photographs do not establish the fastening or rear pattern. The matched 58 mm camera looks from (6.93, -6.25, 3.77) to (5.65, -3.72, 4.54).
+
+On each Blender reimport, 30 rays checked either side of the paint boundary and just under the seat. All 30 sampled red before, 20 sampled dark and ten red after. Another 15 checked the face offsets. Both imports passed 72 corner and 24 wing bracket probes. Across the central half of the main eave trim, a single chord approximates the lift within 1.8 mm. The roof skin is unchanged. The export uses 1,196,640 bytes, 23,071 triangles and one draw. Existing runtime metadata remains unverified. Confirm center, grade and bearing before placement.
+
+국가유산청 기록에서 청풍문화재단지로 옮긴 본루 정면 네 칸, 측면 세 칸과 익랑 세 칸, 측면 한 칸을 확인했다. 정면과 사선 렌더에서 높은 마루와 두 겹 살미, 팔작지붕 아래로 이어진 낮은 익랑을 대조했다. 2007년 10월 18일 사진 3311과 2024년 조사 보고서 230쪽에서 익랑 입구 기둥 밖으로 지붕이 나온 모습은 보이지만 사선 원근 때문에 기둥 중심에서 붉은 판재까지의 추정값 0.865 m는 유지했다.
+
+사진 3309의 오른쪽 앞 기둥과 3311의 익랑 옆 본루 기둥에서 주두 아래 짙은 띠와 밝은 점을 확인했다. 정면 기둥 다섯 개의 배흘림을 유지했다. 띠 높이 4.40~4.46 m와 기둥마다 지름 28 mm, 돌출 약 3 mm인 점 세 개는 추정이다. 고정 방식과 뒷면 무늬는 미확인이다. 같은 구도의 수정 전후 모형에서 색상 30곳과 점 15곳, 본루 모서리 살미 72곳과 익랑 살미 24곳을 검사했다. 본루 처마 장식 중앙부의 곡선과 직선 차이는 1.8 mm 이내다. 기존 지도 정보는 그대로 두고 중심과 지면 높이, 방위 검증 전까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb joint over the widest opening in [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) and the [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check its offset from the keystone before changing the block lengths. Preserve the three openings and dragon drops within 1,047,748 bytes, 14,954 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the width of the stone seat above the dragon head with the neighboring crown blocks in the [February 2006 underside](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg) and [October 2012 approaches](https://dapsa.kr/blog/?p=48137). Check whether the same vault can be identified before revising it. Preserve the unequal arches and three pendants within 1,030,756 bytes, 14,714 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사진 03, 04와 2015년 8월 전경에서 가장 넓은 홍예의 이맛돌과 가장자리 줄눈의 상대 위치를 대조한다. 세 홍예와 용두석 돌출을 유지하고 1,047,748바이트, 삼각형 14,954개와 그리기 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2006년 2월 하부 사진과 2012년 10월 접근 사진에서 용두석 위 받침과 이웃 홍예석의 폭을 대조한다. 같은 홍예인지 식별한 뒤에만 수정한다. 경간이 다른 홍예와 용두석 세 개를 유지하고 1,030,756바이트, 삼각형 14,714개와 그리기 1회 이내로 제한한다.

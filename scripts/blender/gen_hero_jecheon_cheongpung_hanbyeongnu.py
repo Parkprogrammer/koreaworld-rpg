@@ -91,9 +91,9 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None, *, seated
     elif group == "wing-posts-and-piers" and color == "wood":
         faces = faces[1:-1]  # Seated in the pier and capital.
     mesh(group, color, points, faces, 0.14)
-    if group == "wing-posts-and-piers" and color == "wood":
-        # The last strip meets the capital at 3.44 m. Shade the round
-        # band independently without a second overlapping cylinder.
+    if color == "wood" and (group == "wing-posts-and-piers" or
+                            (group == "main-upper-posts" and len(levels) == 4)):
+        # The final strip ends inside the capital. Keep the paint flush.
         _, _, colors, smooth = parts[group]
         colors[-sides:] = [(*PALETTE["collar"], 1)] * sides
         smooth[-sides:] = [True] * sides
@@ -318,8 +318,8 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
     round_end = [(.084*cos(i*pi/3), .084*sin(i*pi/3)) for i in range(6)]
     inset = .42 if double_eave else .04
     drop = .34 if double_eave else .24
-    # Across the central chord the eighth-power lift stays below 0.19 mm.
-    stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= 3]
+    # Across the central chord the eighth-power lift stays below 1.8 mm.
+    stations = [i/8 for i in range(-8, 9) if abs(i) >= 4]
     if double_eave:
         tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
         tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
@@ -534,8 +534,26 @@ def build_main():
             else:
                 outline = SIDE_STONES[x][int(y > 0)]
             lower_support(x, y, outline)
-            post("main-upper-posts", "wood", x, y,
-                 [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
+            shaft = [(2.33, .198, .198), (3.32, .207, .207), (4.56, .171, .171)]
+            if y == ys[0]:
+                # Commons 3309 and 3311, dark band below the front capitals.
+                # Split the existing taper without changing the swelling.
+                radius = .171 + .036*(4.56-4.40)/(4.56-3.32)
+                shaft.insert(2, (4.40, radius, radius))
+            post("main-upper-posts", "wood", x, y, shaft)
+            if y == ys[0]:
+                # Approximate the pale marks visible across the near face in
+                # Commons 3309. No inference about their fastening or reverse.
+                state = random.getstate()
+                for j in (-1, 0, 1):
+                    angle = j*pi/5
+                    outward = Vector((sin(angle), -cos(angle), 0))
+                    tangent = Vector((cos(angle), sin(angle), 0))
+                    center = Vector((x, y, 4.43)) + outward*.169
+                    rim = [center + tangent*(.014*cos(k*pi/3)) +
+                           Vector((0, 0, .014*sin(k*pi/3))) for k in range(6)]
+                    mesh("front-collar-marks", "lime", rim, [tuple(range(6))])
+                random.setstate(state)
             if y in (ys[0], ys[-1]):
                 bracket("main-double-brackets", x, y, 4.54, -1 if y < 0 else 1, 1, 2)
             if x in (xs[0], xs[-1]):
@@ -890,6 +908,11 @@ def export():
         if face.normal.y > 0.99 and face.center.y < -3.98:
             face.flip()
     plaque.update()
+    marks = bpy.data.objects["front-collar-marks"].data
+    for face in marks.polygons:
+        if face.normal.y > 0:
+            face.flip()
+    marks.update()
     bpy.ops.object.join()
     obj = bpy.context.object
     obj.name = ASSET
@@ -1239,7 +1262,7 @@ def review(before=False):
                 for offset in (-.055, .055):
                     hit, pt, *_ = scene.ray_cast(graph, (x, side*1.22+offset, level+.61),
                                                  (0, 0, -1), distance=.13)
-                    assert hit and abs(pt.z-level-(.56 if before else .505)) < .001, (x, pt)
+                    assert hit and abs(pt.z-level-.505) < .001, (x, pt)
                 hit, pt, *_ = scene.ray_cast(graph, (x+(.01 if i == 0 else -.01), side*1.22, level+.61),
                                              (0, 0, -1), distance=.05)
                 assert hit and abs(pt.z-level-.583) < .001, (x, pt)
@@ -1248,9 +1271,31 @@ def review(before=False):
                     for offset in (.075, .085):
                         hit, *_ = scene.ray_cast(graph, (x+sign*offset, side*1.22, level+.61),
                                                  (0, 0, -1), distance=.04)
-                        assert hit == (not before and offset < .08), (x, side, offset)
+                        assert hit == (offset < .08), (x, side, offset)
     print("12 wing handrail end probes passed", flush=True)
     print("40 wing cap shoulders and 20 handrail crowns passed", flush=True)
+    # Check timber below, the band itself and its upper edge on the packed GLB.
+    for x in (-5.65, -2.82, 0, 2.82, 5.65):
+        for offset in (-.085, .085):
+            for z in (4.395, 4.405, 4.455):
+                origin = (x+offset, -3.95, z)
+                hit, pt, _, index, obj, _ = scene.ray_cast(graph, origin, (0, 1, 0), distance=.21)
+                assert hit and -3.81 < pt.y < -3.75, (origin, pt)
+                data = obj.data
+                colors = data.color_attributes.active_color
+                for loop in data.polygons[index].loop_indices:
+                    i = loop if colors.domain == "CORNER" else data.loops[loop].vertex_index
+                    red = colors.data[i].color[0]
+                    assert (red < .10) == (not before and z > 4.40), (origin, red)
+    print("30 main front collar probes passed", flush=True)
+    for x in (-5.65, -2.82, 0, 2.82, 5.65):
+        for j in (-1, 0, 1):
+            normal = Vector((sin(j*pi/5), -cos(j*pi/5), 0))
+            center = Vector((x, -3.63, 4.43))
+            hit, pt, n, *_ = scene.ray_cast(graph, center+normal*.29, -normal, distance=.14)
+            assert hit and n.dot(normal) > .99, (x, j, pt)
+            assert abs((pt-center).length - (.1662 if before else .169)) < .0005, pt
+    print("15 front band relief probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1278,14 +1323,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-12.24, -4.6, 2.19), (-10.83, -1.22, 1.90), 54),
+        ("before" if before else "after", (6.93, -6.25, 3.77), (5.65, -3.72, 4.54), 58),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-caps-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-front-collars-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
