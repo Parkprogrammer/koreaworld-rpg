@@ -5,6 +5,7 @@ import path from 'node:path';
 import { createRequire } from 'node:module';
 import assert from 'node:assert/strict';
 import { tmpdir } from 'node:os';
+import { streetLightCheck } from './lib/avatar-exposure.mjs';
 
 const out = process.argv[2] || fs.mkdtempSync(path.join(tmpdir(), 'citizen-poses-'));
 fs.mkdirSync(out, { recursive: true });
@@ -28,6 +29,7 @@ try {
     const url = new URL(route.request().url());
     if (url.origin !== 'http://localhost') return route.abort();
     const f = url.pathname;
+    if (f === '/src/glb-lite.js' || f === '/src/three-ns.js') return route.fulfill({ path:f.slice(1) });
     if (f === '/') return route.fulfill({ contentType: 'text/html', body:
       '<style>body{margin:0}</style><script type=importmap>{"imports":{"three":"/three/build/three.module.js"}}</script>' });
     const file = path.join(f.startsWith('/three/') ? 'node_modules' : 'public', f);
@@ -435,6 +437,17 @@ try {
       for (const d of models) { d.obj.removeFromParent(); d.dispose(); }
     }, refit);
     await page.screenshot({ path: path.join(out, refit ? 'hair-refit.png' : 'hair.png') });
+  }
+  const shots = await page.evaluate(streetLightCheck);
+  for (const {id,gray,navy,png} of shots) {
+    fs.writeFileSync(path.join(out, 'suits-'+id+'.png'), Buffer.from(png.split(',')[1], 'base64'));
+    assert.ok(gray[1]>16 && gray[1]<81 && navy[2]-navy[0]>10 && gray[0]-navy[0]>5,
+      'coats must retain their dyes at game exposure: '+JSON.stringify({id,gray,navy}));
+    if (id.endsWith('-far')) {
+      const close = shots.find(s=>s.id===id.replace('-far','-near'));
+      for (const k of ['gray','navy'])
+        assert.ok(close[k].every((c,i)=>Math.abs(c-(k==='gray'?gray:navy)[i])<=16), 'coat pops at '+id);
+    }
   }
   assert.deepEqual(errors, []);
   console.log('[PASS] motion renders', out);

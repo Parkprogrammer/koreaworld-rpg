@@ -469,7 +469,7 @@
       ["#include <beginnormal_vertex>", "#include <beginnormal_vertex>\nbool _wk=aAnim.y>.5;int _n=_wk?16:4;float _fp=fract(aAnim.x)*float(_n),_fr=fract(_fp);\nint _bs=int(aAnim.z+.5)*48+(_wk?(aAnim.y>1.5?32:0):aAnim.y<-2.5?28:aAnim.y<-1.5?24:aAnim.y<-.5?20:16),_i0=min(int(_fp),_n-1),_y0=_bs+_i0,_y1=_bs+(_i0+1)%_n;\nvec4 _r0,_r1,_r2;bM(_b0,_y0,_y1,_fr,_r0,_r1,_r2);\nif(_w0<.999&&_b1!=_b0){vec4 _s0,_s1,_s2;bM(_b1,_y0,_y1,_fr,_s0,_s1,_s2);float _w1=1.-_w0;_r0=_r0*_w0+_s0*_w1;_r1=_r1*_w0+_s1*_w1;_r2=_r2*_w0+_s2*_w1;}\nobjectNormal=normalize(vec3(dot(_r0.xyz,objectNormal),dot(_r1.xyz,objectNormal),dot(_r2.xyz,objectNormal)));"],
       ["#include <begin_vertex>", "#include <begin_vertex>\nif(_k==7&&aLk.z>=0.)transformed=vec3(0.,1.2,0.);\nvec4 _p4=vec4(transformed,1.);\ntransformed=vec3(dot(_r0,_p4),dot(_r1,_p4),dot(_r2,_p4));"],
       ["#include <common>", "#include <common>\nuniform float uN;"],
-      ["#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.18,.14)*uN;"]
+      ["#include <emissivemap_fragment>", "#include <emissivemap_fragment>\ntotalEmissiveRadiance+=diffuseColor.rgb*vec3(.2,.18,.14)*uN;\nfloat albedoY=dot(diffuseColor.rgb,vec3(.21,.72,.07));\nfloat sky=.405+.145*dot(normal,viewMatrix[1].xyz);\n#if NUM_DIR_LIGHTS > 0\nsky+=.086*dot(normal,directionalLights[0].direction);\n#endif\ntotalEmissiveRadiance+=sqrt(max(diffuseColor.rgb,vec3(0.)))*sky*vec3(.94,.935,.98)/(.85+5.0*albedoY);"]
     ],
     "ak": {
       "commute_transit": "출퇴근길 이동",
