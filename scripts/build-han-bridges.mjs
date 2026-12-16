@@ -300,6 +300,11 @@ for (const [name, la1, lo1, la2, lo2, width, style] of HAN_BRIDGES) {
   if (name === '한강대교') Object.assign(decks[0], {
     sA:-5, yA:17.1, sa:225, gA:.08, sb:820, sB:1071, yB:16, gB:4.2/57
   });
+  // Banpo south continues onto two explicit viaducts over Olympic-daero.
+  // Apply grade-banpo.mjs first. Preserve the northern and Jamsu profiles.
+  if (name === '반포대교') Object.assign(decks[0],{
+    sA:129, yA:24.3, gA:(decks[0].D-24.3)/(decks[0].sa-129), viaductA:true
+  });
   // Dongho: both abutments continue above the expressways. Approximate
   // the through lanes of A2239B144018..21 and A2238C850003/4/40/41
   // by a level truss and short tie-ins, retaining the two rail anchors.

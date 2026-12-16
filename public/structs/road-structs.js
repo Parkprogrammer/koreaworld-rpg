@@ -294,10 +294,34 @@ function riverJoins(P,Y) {
   return true;
 }
 
-// 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
-// 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
-// 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
+// Banpo-daero crosses over the westbound carriageway of Olympic-daero
+// which clears the Jamsu rotary approach below. Heights are game estimates.
+function banpoGrade(P, Y, b) {
+  if (!b) return false;
+  const head=P[0], tail=P.at(-1);
+  const smooth=t=>(t=max(0,min(1,t)),t*t*(3-2*t));
+  if (near(head,1836,6216.8) && near(tail,1618.6,6346.7)) {
+    for (let i=1;i<P.length-1;i++) {
+      const [x,z]=P[i], u=(x-b.x1)*b.uz-(z-b.z1)*b.ux;
+      Y[i]=17.15+(Y[0]-17.15)*smooth((-14-u)/15.5)+.65*smooth((u-12)/53)
+        -2.5*smooth((u-65)/45)+(Y.at(-1)-15.3)*smooth((u-110)/92);
+    }
+    return true;
+  }
+  const north=near(head,1830.2,6254.7) && near(tail,1793.5,6160.9);
+  if (!north && !(near(head,1780.4,6165.9) && near(tail,1816.8,6264.9))) return false;
+  // Ease both carriageways into the middle of their own half of the deck.
+  for (const p of P) {
+    const x=p[0]-b.x1,z=p[1]-b.z1;
+    const d=((north?-7:7)-x*b.uz+z*b.ux)*smooth((x*b.ux+z*b.uz-60)/65);
+    p[0]+=d*b.uz; p[1]-=d*b.ux;
+  }
+  return true;
+}
+
 function southOverpass(P, Y, r) {
+  if (P[0][0]>1750 && P[0][0]<1850 && P[0][1]>6100 && P[0][1]<6300 &&
+      banpoGrade(P,Y,han[13])) return;
   if (han[15] && donghoGrade(P,Y,han[15])) return;
   if (sadangGrade(P, Y, r, ht, TB[5][0])) return;
   if (P[0][0]>-1080 && P[0][0]<-900 && P[0][1]>=5100 && P[0][1]<5230) ichonGrade(P,Y);
@@ -334,6 +358,9 @@ function southOverpass(P, Y, r) {
   if (nodeulJoint(P[b]) && (abs(P[a][0]+2339.3)<.2 || abs(P[a][0]+2245.9)<.2)) {
     return nodeulApproach(P,Y);
   }
+  // 한강대교 남단 교차로를 가로지르는 고가차도 두 방향. 지형 평균에 따른
+  // 처짐으로 17.5 m 차도 위에 20 m짜리 상판이 걸렸다. 양 끝의 기존 이음 높이를
+  // 유지하면서 교차부 노면을 24.9 m로 올린다 (상판 밑 1.38 m 제외 순고 5 m 이상).
   if (!nodeulJoint(P[a]) || abs(P[b][0] + 1712) > 12 || abs(P[b][1] - 6003) > 2) return;
   const [x,z] = P[a], [ux,uz,len] = dir(P[a], P[b]);
   for (let i = 0; i < Y.length; i++) {
@@ -443,6 +470,9 @@ function ichonGrade(P,Y) {
     if(s>380) Y[i]=max(Y[i],ht(...P[i])+.12);
   }
 }
+const jamsuMouth = (p,north) => north ? near(p,1818.1,6252.1) : near(p,1864.8,6372.3);
+const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) ||
+  near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
 const ichonPortal = p => near(p,-959.7,5187) || near(p,-1037.4,5153.7);
 
 function build(items, ch, [B, ways]) {
@@ -479,7 +509,9 @@ function build(items, ch, [B, ways]) {
       ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
-      const L = plen(q), nL = ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
+      const jamsu=jamsuMouth(P[0],false);
+      if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
+      const L = plen(q), nL = jamsu ? 1 : ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
@@ -541,11 +573,15 @@ function build(items, ch, [B, ways]) {
       if (r.c > 7 || r.b || r.t || r.pts.length < 2) continue;
       const D = [r.pts[0]];
       for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], n = ceil(dir(a, b)[2] / 4); for (let k = 1; k <= n; k++) D.push([a[0] + (b[0] - a[0]) * k / n, a[1] + (b[1] - a[1]) * k / n]); }
-      const ins = D.map(p => inRamp(...p));
+      // The old Jamsu approach starts under the road. Keep only its open end.
+      const exit=ch.tx===3 && ch.tz===12 && r.c===3 && jamsuStub(D) &&
+        ramps.find(r=>jamsuMouth(r.P[0],true));
+      const ins = D.map(p => inRamp(...p) || exit && p[1]>6252 && p[1]<6373);
       if (!ins.includes(true)) continue;
       const runs = []; let cur = [];
       D.forEach((p, i) => { if (!ins[i]) cur.push(p); else { if (cur.length > 1) runs.push(cur); cur = []; } });
       if (cur.length > 1) runs.push(cur);
+      if (exit && runs.length && D[0][1]<6252) runs[0].push(exit.P.at(-1));
       if (!runs.length) { r.c = 9; r.pts = [r.pts[0]]; continue; }
       if (r.c<=4) r.beforeClip=r.pts;
       r.pts = runs[0];
@@ -629,7 +665,13 @@ function build(items, ch, [B, ways]) {
         }
         ext(Q, H, [[-hw - .3, 0], [hw + .3, 0]], ASP);
         for (const o of [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
-        const nL = ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
+        const lower=jamsuMouth(P[0],true), jamsu=lower || jamsuMouth(P[0],false);
+        if (jamsu) ext(Q,H,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
+        // Taper the retaining wall under the southbound viaduct and
+        // again where the open ramp fans out into the rotary.
+        if (lower) for (let i=0;i<Q.length;i++)
+          top[i]=G[i]-H[i]+min(1,max(-.1,(i-2)*.25),max(-.1,(Q.length-i-3)*.33));
+        const nL = jamsu ? 1 : ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
@@ -650,7 +692,7 @@ function build(items, ch, [B, ways]) {
       for (const [p, q, y] of [[P[0], P[1], Y[0]], [P.at(-1), P.at(-2), Y.at(-1)]]) {
         if (!inCh(p)) continue;
         const [ux, uz] = dir(p, q), g = ht(...p), hb = (s, o, y0, a, h, d, c) => box(B, p[0] + ux * s - uz * o, y0, p[1] + uz * s + ux * o, a, h, d, c, ux, uz, -1);
-        hb(-.4, 0, y + 4.9, .8, max(.6, g + 1 - y - 4.9), w + 1.3, conc);       // 입구 위 면벽(덮개 앞면)
+        hb(-.4, 0, y + 4.9, .8, max(.6, g + (jamsuMouth(p,true) ? 0 : 1) - y - 4.9), w + 1.3, conc);       // 입구 위 면벽(덮개 앞면)
       }
       tube(P, Y, w + .5, 4.9);
       continue;

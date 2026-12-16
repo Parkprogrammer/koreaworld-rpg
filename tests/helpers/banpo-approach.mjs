@@ -1,0 +1,145 @@
+// Cross the southern Banpo stack on actual worker meshes. Elevations and
+// lane probes are simulation estimates. HD links provide plan positions.
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { decodeTerrainOverview, decodeTerrainTile, encodeTerrainOverview, ROOF_PALETTE } from '../../src/chunk-format.js';
+import { bridgeSurfaceAt, getWorkerBridges, setHanBridgePacked } from '../../src/han-geo.js';
+import { ChunkCollider, heightAt, initTerrainOverview, pickY } from '../../src/streamer.js';
+import { WORKER_TABLES } from '../../src/worker-tables.js';
+import { createTunnels } from '../../public/structs/tunnels.js';
+import { hdChunk, hdNear } from '../../public/traffic-ext/hd-roads.js';
+
+const asset = f => new URL('../../public/' + f, import.meta.url);
+const read = f => new Uint8Array(readFileSync(asset(f))).buffer;
+const json = f => JSON.parse(readFileSync(asset(f)));
+const map = json('chunks/manifest.json'), river = json('data/han-river.json');
+setHanBridgePacked(river.packed, river.rail);
+const hanBridges = getWorkerBridges();
+const {x1, z1, ux, uz} = hanBridges[13];
+assert.equal(river.bridges[13][0], '반포대교');
+const point = (s,u) => [x1 + ux*s + uz*u, z1 + uz*s - ux*u];
+const along = (x,z) => (x-x1)*ux + (z-z1)*uz;
+const side = (x,z) => (x-x1)*uz - (z-z1)*ux;
+let msg;
+globalThis.self = { postMessage: m => { msg = m; } };
+globalThis.fetch = async url => {
+  const u = new URL(url);
+  assert.equal(u.protocol, 'file:');
+  return new Response(readFileSync(u));
+};
+await import('../../src/chunk-worker.js');
+await self.onmessage({ data: {
+  type:'init', grid:map.grid, tables:WORKER_TABLES, roofPalette:ROOF_PALETTE, hanBridges,
+  overview:decodeTerrainOverview(read(map.terrain.overview)), structs:read('data/road-structures.bin'),
+  sm:asset('structs/road-structs.js').href
+}});
+assert.equal(msg.type, 'ready', msg.message);
+const demBuf = read('chunks/height_1_6.bin'), tile = decodeTerrainTile(demBuf);
+initTerrainOverview(map.grid, encodeTerrainOverview({...tile, nx:tile.n, nz:tile.n}));
+const nbBufs = [];
+for (let i=2; i<=4; i++) for (let j=11; j<=13; j++) {
+  const cell = map.chunks[i+','+j];
+  if (cell && (i!==3 || j!==12)) nbBufs.push(read('chunks/'+cell.file));
+}
+const hd = await hdChunk({tx:3,tz:12});
+self.onmessage({ data:{ type:'build', lod:'near', buffer:read('chunks/c_3_12.bin'), demBuf, nbBufs, hd } });
+assert.equal(msg.type, 'built', msg.message);
+const collider = new ChunkCollider();
+collider.setChunk('3,12', msg.coll);
+collider.setRoad('3,12', msg.road);
+const pos = {x:0, y:0, z:0}, st = {mode:'drive', car:{pos, speed:12}};
+let hook;
+const tunnels = createTunnels({assetUrl:f=>asset(f).href, st,
+  streamer:{collider, terrainHeightAt:heightAt, setHeightHook:f=>{ hook=f; }}});
+await new Promise(resolve=>setImmediate(resolve));
+assert.equal(typeof hook, 'function');
+function step(x,z,y) {
+  Object.assign(pos,{x,z,y:y+.09});
+  tunnels.update(1/30,pos);
+  const ground = hook(x,z,heightAt(x,z)), road = collider.roadAt(x,z,y+2.8,y);
+  const surface = pickY(ground,road,y);
+  assert.ok(!collider.push({x,z},1.7,surface+.6),'Vehicle obstructed at '+[x,z,surface]);
+  return surface;
+}
+
+let upper = 0, middle = 0, lower = 0, hdChecks = 0;
+let overhead = Infinity, under = Infinity, peak = 0;
+for (const [x0,z0,dir] of [[1830.2,6254.7,1],[1816.8,6264.9,-1],[1836,6216.8,0]]) {
+  const r = msg.roadSegs.find(w => {
+    const [x,z] = dir<0 ? w.pts.at(-1) : w.pts[0];
+    return w.ys && w.c===Math.abs(dir) && Math.hypot(x-x0,z-z0)<.15;
+  });
+  assert.ok(r,'Missing elevated approach '+dir);
+  const P = r.pts, Y = r.ys;
+  for (const offset of dir ? [-3.5,0,3.5] : [-4,0,4]) {
+    let last = Y[0], overlap = 0;
+    for (let i=1; i<P.length; i++) {
+      const [a,b]=P[i-1], dx=P[i][0]-a, dz=P[i][1]-b, len=Math.hypot(dx,dz);
+      const count=Math.ceil(len*2);
+      assert.ok(Math.abs(Y[i]-Y[i-1]) <= len*(dir ? .06 : .085),'Steep approach '+[a,b]);
+      for (let k=0;k<count+(i===P.length-1 ? 1 : 0);k++) {
+        const f=k/count,x=a+dx*f+offset*dz/len,z=b+dz*f-offset*dx/len;
+        const y=Y[i-1]+(Y[i]-Y[i-1])*f, surface=step(x,z,last);
+        assert.ok(!tunnels.inside && Math.abs(surface-y)<.04 && Math.abs(surface-last)<.06,
+          'Lost elevated carriageway '+[x,z,last,y,surface]);
+        if (dir) {
+          upper++;
+          if (along(x,z)>129) {
+            const bridge = bridgeSurfaceAt(x,z,0);
+            assert.ok(bridge!==null && Math.abs(y-bridge)<.03 && -dir*side(x,z)>3,
+              'Detached or crossed bridge lane '+[x,z,y,bridge]);
+            overlap++;
+          }
+        } else if (Math.abs(side(x,z))<17) {
+          const h=collider.roadCeilAt(x,z,y,y+14)-y;
+          if (Number.isFinite(h)) { middle++; overlap++; overhead=Math.min(overhead,h); }
+        }
+        last=surface;
+      }
+    }
+    assert.ok(overlap >= (dir ? 6 : 25), 'Missing bridge joint or upper road '+[dir,offset]);
+  }
+}
+assert.ok(overhead>=4.5 && overhead<6, 'Upper clearance '+overhead);
+
+// Follow both possible paths through the two-way tube to the roundabout.
+// Use the last surface, without resetting Y to the desired floor at portals.
+for (const dir of [-1,1]) for (const offset of [-1.5,1.5]) {
+  let last, inside=0, crossings=0;
+  for (let i=0;i<=514;i++) {
+    const s=dir>0 ? -171+i*.5 : 86-i*.5;
+    const u=s< -88 ? -1.15 : s<12 ? -.95+(s+88)*.0075 : -.2*(78-s)/66;
+    const [x,z]=point(s,offset+u);
+    last ??= heightAt(x,z);
+    const y=step(x,z,last);
+    if (tunnels.inside) inside++;
+    peak=Math.max(peak,Math.abs(y-last));
+    if (s>40 && s<80) {
+      const h=collider.roadCeilAt(x,z,y,y+20)-y;
+      if (Number.isFinite(h)) { crossings++; under=Math.min(under,h); }
+    }
+    if (s> -84 && s<37) assert.ok(tunnels.inside && heightAt(x,z)>y+4.5,'Lost tunnel '+[s,y]);
+    last=y;
+    lower++;
+  }
+  assert.ok(inside>=250 && !tunnels.inside && crossings>15, 'Tunnel or overpass missed');
+}
+assert.ok(peak<.2 && under>=4.5 && under<6, 'Underpass step and clearance '+[peak,under]);
+
+// Validate adjacent through lanes against their actual processed HD link
+// centrelines. The source polygons overlap the cut at both portal mouths.
+const {links} = await hdNear(1812,6238,350);
+for (const [a,b,c,d] of links) {
+  const len=Math.hypot(c-a,d-b), ds=along(c,d)-along(a,b);
+  if (!len || Math.abs(ds)<.8*len) continue;
+  for (let i=0; i<len; i+=.5) {
+    const x=a+(c-a)*i/len, z=b+(d-b)*i/len, s=along(x,z), u=side(x,z);
+    if (s< -166 || s>25 || Math.abs(u)>22 || s>15 && Math.abs(u)<4) continue;
+    const y=heightAt(x,z);
+    assert.equal(hook(x,z,y),y,'Surface lane pulled into a portal '+[x,z]);
+    assert.ok(!collider.push({x,z},1.7,y+.6),'Surface lane blocked '+[x,z]);
+    hdChecks++;
+  }
+}
+assert.ok(hdChecks>1300);
+console.log('PASS Banpo south', {upper,middle,lower,hdChecks,overhead,under,peak});

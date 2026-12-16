@@ -45,6 +45,16 @@ for (const b of HAN_BRIDGE_PROFILES) {
       const [ex, ez] = P(sEnd), endGap = deckYAt(d, sEnd) - H(ex, ez);
       const [fx, fz] = P(sEnd + dir * 8), footGap = deckYAt(d, sEnd + dir * 8) - H(fx, fz);
       if (d.abutA && dir === 1 || d.abutB && dir === -1) { fails.push(`${b.name} 교대 처리(접지 실패)`); continue; }
+      // Banpo's upper south deck continues on two raised carriageways.
+      // Check both physical joins on actual worker geometry below.
+      if (b.name==='반포대교' && d===b.decks[0] && dir===1) {
+        assert.equal(sEnd,129);
+        assert.ok(endGap>10 && footGap>10);
+        assert.ok(Math.abs(deckYAt(d,sEnd)-24.3)<.01);
+        assert.ok(Math.abs(deckYAt(d,sEnd+8)-23.96)<.05);
+        joined++;
+        continue;
+      }
       // The through lanes at Dongho are carried over both riverbank roads.
       // A2 at the south and north joints, plus the central truss track.
       if (b.name==='동호대교') {
@@ -145,4 +155,5 @@ const report = {
 };
 console.log(JSON.stringify(report, null, 2));
 if (fails.length) { console.error('FAIL\n' + fails.join('\n')); process.exit(1); }
+await import('./helpers/banpo-approach.mjs');
 console.log('PASS han-bridges');
