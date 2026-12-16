@@ -174,14 +174,18 @@ def stone_pier(group, x, y):
         # Keep these small ends with the plaque through body simplification.
         box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
         random.setstate(state)
-    elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17, 16.06):
-        # KHS 2015 pond view, flared shoes, repeated at the wall end seen in April 2016.
-        # Keep the outermost pier unchanged where foliage hides its base.
+    elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17, 16.06, 17.35):
+        # A-06 and P4093698 show a continuous taper over a lower, narrower
+        # shoe at the outer corner. Keep the short passage between the feet.
+        corner = x == 17.35
+        levels = (((0.16, 0.395, 0.385), (0.35, 0.36, 0.35)) if corner else
+                  ((0.16, 0.51, 0.46), (0.42, 0.46, 0.41)))
         shoe = [(x+sx*r, y+sy*d, z)
-                for z, r, d in ((0.16, 0.51, 0.46), (0.42, 0.46, 0.41))
+                for z, r, d in levels
                 for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
         mesh(group, "stone", shoe, ring_faces(4, 2)[1:], 0.19)
-        profile = [(0.42, 0.37), (FLOOR-0.11, 0.26)]
+        profile = ([(0.35, 0.34), (FLOOR-0.11, 0.27)] if corner else
+                   [(0.42, 0.37), (FLOOR-0.11, 0.26)])
     elif west_inner:
         box(group, "stone", (x, y, 0.26), (0.84, 0.82, 0.20), 0.19)
         # The shoe bottom sits within the continuous plinth.

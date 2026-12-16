@@ -362,8 +362,20 @@ On each Blender reimport, 801 horizontal rays at each of seven heights found no 
 
 같은 시점의 전후 화면을 비교하고 두 파일을 다시 불러와 높이 일곱 곳에서 각각 광선 801개로 단면을 검사했다. 새 기둥의 돌 부분은 높이 1.45 m에서 폭 0.616 m, 목재는 높이 3.85 m에서 폭 0.328 m였다. 끝 통로와 난간 구멍 15개는 열려 있고 앞쪽 공포는 세 곳에서 네 곳으로 늘었다. 연못 쪽에서 본루 다섯 칸, 양끝이 들린 용마루와 익랑 지붕 단차를 확인했다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 진북 기준 약 187도다. 중심점, 지면 높이와 방위를 독립적으로 확인할 때까지 배치하지 않는다.
 
+### East passage from the pond / 연못 쪽 동쪽 통로
+
+In the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T), the last two shafts center near pixels 665 and 686 across the 1024 px sheet. The 10 m bar spans about 163 px. This supports keeping the estimated 1.29 m pitch. A single pixel represents about 6 cm. The [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows a broad shaft tapering gradually above a low foot. The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows the lifted ridge and open main bays but leaves obscure the corner.
+
+[Before](namwon-gwanghallu-passage-before-detail.jpg) and [after](namwon-gwanghallu-passage-after-detail.jpg) use a 55 mm lens from Blender (18.8, -11, 1.20). The abrupt shoulder at 0.54 m is gone. The shaft tapers from 0.68 to 0.54 m above a flared shoe measuring 0.79 by 0.77 m at its base. These dimensions, the 0.35 m seat level and the square section are estimates. The rear pier remains unverified.
+
+Opposed horizontal rays from Blender X 16.70, Y -5.45 at seven levels on each import measured the gap between supports. At heights 0.23, 1.45 and 2.88 m, model gaps changed from 0.399, 0.726 and 0.921 m to 0.411, 0.682 and 0.921 m. These are local sections only. Each of 15 apron centers passed a ray at 2.555 m and blocked one at 2.63 m. The [original](namwon-gwanghallu-passage-before-pond.jpg) and [revised](namwon-gwanghallu-passage-after-pond.jpg) 48 mm pond views retain five bays and the lower stepped wing. Ridge heights at X -7.05, 0 and 7.05 m stayed 11.890, 11.403 and 11.890 m. The two [OSM edges](https://www.openstreetmap.org/way/666037082) above give 186.990 and 186.985 degrees toward the pond on recalculation. They share one outline. Hold placement pending independent center, grade and bearing checks.
+
+2020년 11월 정면도 A-06에서 끝 두 기둥 중심은 약 21픽셀 떨어져 있고 10 m 눈금은 약 163픽셀이다. 중심 간격 추정치 1.29 m를 유지했다. 2016년 4월 사선 사진에 맞춰 모서리 돌기둥의 급격한 꺾임을 없앴다. 받침돌 밑면 0.79 x 0.77 m, 윗면 높이 0.35 m와 기둥 폭 0.68 m에서 0.54 m까지의 변화는 추정이다. 뒤쪽 기둥은 확인하지 못했다.
+
+같은 시점에서 전후를 비교하고 두 파일을 다시 불러와 일곱 높이에서 양쪽으로 광선을 쏘았다. 모형에서 높이 1.45 m의 틈은 0.726 m에서 0.682 m로 줄었고 높이 2.88 m에서는 0.921 m를 유지했다. 난간 구멍 15개와 본루 다섯 칸, 용마루 양끝과 익랑 지붕 단차를 확인했다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 약 187도다. 중심점과 지면 높이, 방위를 별도로 확인할 때까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb overhang beyond the broad arch in [October 2012, views 01 and 02](https://dapsa.kr/blog/?p=48137) and the [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Check the end joint against the final projecting support before altering it. Retain the three spans and hanging carvings within 1,064,884 bytes, 15,196 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the depth of the projecting stone under the last broad-span curb joint in the [September 2009 oblique](https://www.heritage.go.kr/unisearch/images/treasure/1619057.jpg) with the adjacent complete support in the [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). The latter crops the end. Require a second clear view before changing its projection. Keep all three arches and carvings within 1,064,884 bytes, 15,196 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 02, 2015년 8월 정면 사진에서 넓은 홍예 바깥 가장자리 돌이 마지막 받침보다 얼마나 더 나오는지 확인한다. 끝 줄눈과 받침 위치가 확인될 때만 수정한다. 세 홍예와 용두석을 유지하고 1,064,884바이트, 삼각형 15,196개와 그리기 한 번 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2009년 9월 사선 사진에서 넓은 홍예 끝 줄눈 아래 받침의 돌출 깊이를 보고 2015년 8월 정면 사진의 이웃 받침과 비교한다. 정면 사진에서 끝이 잘리므로 다른 시점에서 확인한 뒤에만 수정한다. 홍예와 용두석 세 개씩을 유지하고 1,064,884바이트, 삼각형 15,196개, 그리기 1회 이내로 제한한다.
