@@ -15,6 +15,16 @@ scene.add(new T.HemisphereLight(0xf5faff,0xffe3ce,2),sun)
 const ordered=meta.slice().sort((a,b)=>b.lat-a.lat||a.lon-b.lon)
 // Look towards the detailed facades of the original models.
 const views={
+ 'myeongdong-theater':[.56,.41,1],
+ 'myeongdong-street':[-1,.35,.51],
+ 'myeongdong-arcades':[.35,.22,1],
+ 'myeongdong-station-cinema':[-1,.28,.98],
+ 'migliore-myeongdong':[.78,.28,1],
+ 'samseong-artium':[.45,.25,1],
+ 'samseong-plaza':[1,1.4,1],
+ 'samseong-parnas':[1,.31,.95],
+ 'samseong-superior':[.75,.27,-1],
+ 'glass-tower':[.56,.33,-1],
  'kt-gwanghwamun-west':[-1,.41,.44],
  'cheongnyangni-station':[-1,.45,-.28], 'yeongdeungpo-station':[-.2,.36,-1],
  'lg-palace-hongdae':[-1,.46,-.48],
@@ -28,6 +38,12 @@ const views={
 // These GLBs wrap shopping floors drawn by the street chunk. Translate their
 // outlines to the generator's local origin, which need not be the mall centre.
 const podiums={
+ 'myeongdong-arcades':{chunk:'1_0',x:600,z:455,parts:[[255,580.3,442.8,18.5],[251,583.9,433.3,17.5]]},
+ // These four facades wrap the original map blocks, including their roofs.
+ 'myeongdong-station-cinema':{chunk:'1_1',x:650.91364,z:579.62273,parts:[[125,630.2,564.3,65]]},
+ 'migliore-myeongdong':{chunk:'1_1',x:590.14231,z:604.31923,parts:[[500,535.9,603.8,78]]},
+ 'samseong-superior':{chunk:'14_12',x:7410.17778,z:6483.62222,parts:[[58,7397.4,6468,71.1]]},
+ 'glass-tower':{chunk:'14_12',x:7482.6,z:6485.25823,parts:[[60,7501.2,6482,138]]},
  'kt-gwanghwamun-west':{chunk:'-1_-2',x:-11.55,z:-628.27,parts:[[93,-8.8,-582.9,69.3]]},
  'cheongnyangni-station':{chunk:'12_-4',x:6196.91124,z:-1563.2855,parts:[[236,6061.4,-1450.7,50]]},
  // These Hongdae facades wrap full street-chunk buildings, including their roofs.
@@ -48,7 +64,7 @@ async function addPodiums(obj,{chunk,x,z,parts}){
  const {buildings}=decodeChunk(await response.arrayBuffer())
  for(const [index,startX,startZ,height,visibleHeight=height] of parts){
   const b=buildings[index]
-  if(!b||b.h!==height||Math.hypot(b.pts[0]-startX,b.pts[1]-startZ)>.02)
+  if(!b||Math.round(b.h*10)/10!==height||Math.hypot(b.pts[0]-startX,b.pts[1]-startZ)>.02)
     throw Error('Shop podium changed in '+chunk+' at '+index)
   const points=[]
   for(let i=0;i<b.pts.length;i+=2)points.push(new T.Vector2(b.pts[i]-x,z-b.pts[i+1]))
@@ -56,6 +72,12 @@ async function addPodiums(obj,{chunk,x,z,parts}){
   geometry.rotateX(-Math.PI/2)
   obj.add(new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x89949c})))
  }
+}
+// Local centers and half-widths of the open cart and the two-story corner
+// windows on 8-gil. The densest part of the mesh is a planted wall.
+const closeups={
+ 'myeongdong-street':[-2.14,1.7,-44.35,1.85],
+ 'myeongdong-arcades':[-10.95,4,-13.8,5.68]
 }
 // Aisles with continuous roofs and paved plazas already have a clear silhouette.
 const wholeStreets=new Set(['gwangjang-street','mangwon-street','ddp-street','seoul-station-street','lotte-mall-street','coex-street'])
@@ -101,7 +123,8 @@ for(const [idx,m] of ordered.entries()){
  cam.position.copy(c).add(new T.Vector3(...view).normalize().multiplyScalar(2200))
  cam.lookAt(c);cam.updateMatrixWorld()
  let b=new T.Box2(),v=new T.Vector3()
- const street=m.id.endsWith('-street')&&!wholeStreets.has(m.id)?[]:null
+ const detail=closeups[m.id]
+ const street=!detail&&m.id.endsWith('-street')&&!wholeStreets.has(m.id)?[]:null
  obj.traverse(a=>{if(!a.isMesh)return
  const pos=a.geometry.attributes.position,M=new T.Matrix4().multiplyMatrices(cam.matrixWorldInverse,a.matrixWorld)
  for(let k=0;k<pos.count;k++){
@@ -114,13 +137,21 @@ for(const [idx,m] of ordered.entries()){
  let h=Math.max(b.max.x-b.min.x,b.max.y-b.min.y)*.57
  if(!(h>0))throw Error('bad bbox')
  let q=b.getCenter(new T.Vector2())
+ cam.near=.01
+ if(detail){
+   const [x,y,z,half]=detail,p=new T.Vector3(x,y,z).applyMatrix4(cam.matrixWorldInverse)
+   q.set(p.x,p.y);h=half
+   cam.near=-p.z-7 // Omit the opposite side of the street.
+ }
  cam.left=q.x-h;cam.right=q.x+h;cam.top=q.y+h;cam.bottom=q.y-h
  cam.updateProjectionMatrix()
+ // Hide the theater foundation below the walking grade.
+ r.clippingPlanes=m.id==='myeongdong-theater'?[new T.Plane(new T.Vector3(0,1,0),.2)]:[]
  r.render(scene,cam)
  const x=idx%cols*u,y=Math.floor(idx/cols)*u
  ctx.save()
  ctx.shadowColor='#15233636';ctx.shadowBlur=5;ctx.shadowOffsetY=4
- const inset=street?10:0
+ const inset=street||detail?10:0
  ctx.drawImage(r.domElement,x+inset,y+inset,u-2*inset,u-2*inset)
  ctx.restore()
  scene.remove(obj)
