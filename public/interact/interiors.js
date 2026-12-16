@@ -348,6 +348,76 @@ function shared(THREE) {
   };
   return SHR = { THREE, U, mat, glow, cone, plate, furniture, keep: new Set([mat, glow, cone, plate, furniture]) };
 }
+// Use the top 128 pixels for the shop name, the next 192 for original
+// jacket illustrations and the bottom strip for shelf markers. One draw.
+function bookSigns(THREE, ctx, jackets, paper, style, height) {
+  const names = ['한강의 밤','산책','서울의 숲','골목길','노을','여름날','달과 별','낮은 산'];
+  const colors = ['#213650','#c55842','#20685f','#eed9a9','#db8349','#8abfbc','#493e59','#cad2ab'];
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 8; i++) {
+    const x = i*128;
+    ctx.fillStyle = colors[i];
+    ctx.fillRect(x,128,128,192);
+    ctx.fillStyle = i===3 || i===5 || i===7 ? '#263b44' : paper;
+    ctx.font = 'bold 22px sans-serif';
+    ctx.fillText(names[i], x+64, 166, 116);
+    ctx.fillRect(x+48, 189, 32, 2);
+    ctx.beginPath();
+    ctx.arc(x+37+i%3*25, 235, style===2 ? 28 : 18, 0, 2*Math.PI);
+    ctx.fill();
+    if (i===0 || i===3) {
+      ctx.fillStyle = colors[i+2];
+      for (let k=0; k<8; k++) ctx.fillRect(x+16*k,238+(k*17)%42,15,82);
+      ctx.fillStyle = paper;
+      for (let k=0; k<16; k++) ctx.fillRect(x+8*k+2,283+(k%2)*9,4,5);
+      continue;
+    }
+    if (i===2 || i===5) {
+      for (let k=0; k<5; k++) {
+        ctx.fillStyle = colors[(i+k+1)%8];
+        ctx.beginPath();
+        ctx.moveTo(x+23*k,320);
+        ctx.lineTo(x+23*k+16,230+(k*31)%43);
+        ctx.lineTo(x+23*k+32,320);
+        ctx.fill();
+      }
+      continue;
+    }
+    for (let j=0; j<2; j++) {
+      ctx.fillStyle = colors[(i+2+j*3)%8];
+      ctx.beginPath();
+      ctx.moveTo(x,320);
+      for (let k=0; k<=8; k++) ctx.lineTo(x+k*16, 259+j*33+14*Math.sin(k*.76+i+j*3));
+      ctx.lineTo(x+128,320);
+      ctx.fill();
+    }
+  }
+  ctx.font = 'bold 33px sans-serif';
+  ctx.fillStyle = paper;
+  ['소설  에세이', '인문  역사', '예술  문화', '여행  취미'].forEach((label,i) => ctx.fillText(label,i*256+128,416,240));
+  const pos = [], uv = [], idx = [];
+  function quad(x, y, z, w, h, side, px, py, pw, ph) {
+    const i = pos.length/3;
+    for (const [a,b] of [[0,0],[1,0],[1,1],[0,1]]) {
+      const u = (a-.5)*w;
+      pos.push(x+(side ? 0 : u), y+(b-.5)*h, z-side*u);
+      uv.push((px+2+(pw-4)*a)/1024, 1-(py+2+(ph-4)*(1-b))/512);
+    }
+    idx.push(i,i+1,i+2,i,i+2,i+3);
+  }
+  quad(0,height-.49,-5.43,4.2,.525,0,0,0,1024,128);
+  for (const [x,y,z,w,h,id,side] of jackets) {
+    if (side) quad(x,y,z,w,h,side,(id-8)*256,384,256,64);
+    else quad(x,y,z,w,h,0,id*128,128,128,192);
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  geo.setIndex(idx);
+  return geo;
+}
+
 // opt.real: 손님과 직원을 여기서 그리지 않고 cast 목록으로 넘긴다 (거리 시민과 같은 모델로 그리는 public/interact/shop-people.js).
 // opt.board: 식당 메뉴판 [[이름, 가격], ...] (city-interact.json board, specialties와 지역 물가로 추정).
 export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
@@ -373,6 +443,15 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
     if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = variant === 1 ? fit.plaster : trim; }
     else if (sk !== 'meat') ST[2] = ['#baac98', '#bfb8aa', '#ad9b87'][variant];
+  }
+  const jackets = kind === 'book' ? [] : null;
+  const bookStyle = !jackets ? -1 : /헌책|중고|고서/.test(name) ? 0 : /그림책|어린이|아동/.test(name) ? 2
+    : /독립|예술|사진/.test(name) ? 1 : variant;
+  if (jackets) {
+    ST[2] = bookStyle===1 ? '#bfbbb2' : fit.floor;
+    ST[3] = bookStyle===1 ? '#524f4b' : fit.plaster;
+    ST[4] = bookStyle===2 ? '#f8ebcb' : fit.plaster;
+    ST[5] = ['#395449', '#253847', '#31766e'][bookStyle];
   }
   const service=kind==='laundry' ? (shopHours.laundryService?.(name) || 'laundry') : null;
   const laundry=service ? laundryStock(THREE,opt.low) : null;
@@ -816,20 +895,108 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       spots.push([u,v+m*.26+.53,'shelf','🥐',0]);
     }
   } else if (kind === 'book') {
-    // 서점: 양쪽 벽 높은 책장(책등), 가운데 평대 두 개, 안쪽 벽 앞 읽는 의자
-    const books = (x, z, w, rot) => { B(boxes, x, 1.1, z, rot ? 0.4 : w, 2.2, rot ? w : 0.4, '#6b4a30', 1);
-      for (let r = 0; r < 5; r++) for (let q = 0; q < Math.floor(w / 0.07); q++) { const h = 0.24 + rnd() * 0.1, u = -w / 2 + 0.05 + q * 0.07; B(boxes, rot ? x + (x < 0 ? 0.18 : -0.18) : x + u, 0.2 + r * 0.42 + h / 2, rot ? z + u : z + 0.18, rot ? 0.2 : 0.05, h, rot ? 0.05 : 0.2, `hsl(${Math.floor(rnd() * 360)},${30 + rnd() * 40}%,${30 + rnd() * 35}%)`); } };
-    books(-W / 2 + 0.25, -0.8, 7, 1); books(W / 2 - 0.25, -0.8, 7, 1);
-    for (const x of [-1.6, 1.6]) { B(boxes, x, 0.4, -0.6, 1.6, 0.8, 1, '#8a6a4b', 1); for (let i = 0; i < 4; i++) for (let j = 0; j < 3; j++) B(boxes, x - 0.6 + i * 0.4, 0.83 + rnd() * 0.04, -0.9 + j * 0.3, 0.3, 0.05 + rnd() * 0.04, 0.22, `hsl(${Math.floor(rnd() * 360)},55%,55%)`); }
-    rowSeats(-1.5, -Dp / 2 + 0.9, 6, 0, '#4f6b5a');
-    B(boxes, W / 2 - 1.6, 0.5, Dp / 2 - 2, 1.8, 1, 0.6, c1, 1); counter.push(W / 2 - 1.6, Dp / 2 - 1.2); clerk(W / 2 - 1.6, Dp / 2 - 2.7, 0);
-    for (let i = -1; i <= 1; i++) B(glow, i * 2.8, H - 0.02, -0.5, 0.3, 0.04, Dp - 2.5, '#fff4dc');
-    spots.push([-W / 2 + 1.2, -0.8, 'shelf', '📕', 0], [W / 2 - 1.2, -0.8, 'shelf', '🗺️', 1], [0, 0.4, 'shelf', '⭐', 2]);
-    // 책장 위 분류 판, 입구 쪽 베스트셀러 진열대, 평대 위 갓 조명, 읽는 자리 러그
-    for (const s of [-1, 1]) for (let q = 0; q < 3; q++) B(boxes, s * (W / 2 - 0.47), 2.32, -3.3 + q * 2.4, 0.02, 0.22, 1.6, ['#2f4f3f', '#7a2e1f', '#1e3a5f'][q]);
-    B(boxes, 1.6, 0.6, 2.9, 1.1, 1.2, 0.35, '#8a6a4b', 1); for (let r = 0; r < 3; r++) for (let q = 0; q < 4; q++) B(boxes, 1.15 + q * 0.3, 0.35 + r * 0.38, 3.08, 0.22, 0.3, 0.02, `hsl(${(q * 83 + r * 47) % 360},55%,${45 + r * 8}%)`);
-    for (const x of [-1.6, 1.6]) { cone.push([x, H - 0.8, -0.6, 0.25, 0.25, '#2f4f3f']); glowC.push([x, H - 0.92, -0.6, 0.07, 0.03, '#fff1d0']); cyl.push([x, H - 0.34, -0.6, 0.006, 0.68, '#222']); }
-    B(boxes, 0, 0.004, -Dp / 2 + 1.1, 4.2, 0.008, 1.4, '#8c5a4a');
+    // Cheonggye used books and Bangsan independent shops (context only):
+    // https://mediahub.seoul.go.kr/archives/2018455 . Layouts and jackets are illustrative.
+    const used = bookStyle === 0, kids = bookStyle === 2;
+    const frame = used ? '#73472f' : kids ? '#deb87f' : trim;
+    const board = used ? '#aa7350' : kids ? '#f6d294' : '#e0dacf';
+    const paper = used ? '#dcc9a4' : '#f2e9d6';
+    const palette = used ? ['#433737','#d8c29b','#8b4839','#485e53','#b49167','#344459','#ebdfbe']
+      : kids ? ['#efa954','#4c8276','#cb6453','#f6d99e','#659ab0','#e5b499']
+      : ['#294755','#f4eede','#b75138','#a9b6b2','#303337','#c79658'];
+    const rows = used ? 6 : kids ? 3 : 5, step = kids ? .42 : .36;
+    const top = .15 + rows * step;
+    for (const s of [-1, 1]) {
+      // Recessed backs, uprights, overhanging nosings and uneven runs of spines.
+      const side = (depth, y, z, d, h, w, color) => B(boxes, s * (4.9 - depth), y, z, d, h, w, color);
+      side(.045, top / 2, -.9, .08, top, 6.6, trim);
+      solid.push([s*4.62-.28,-4.2,s*4.62+.28,2.4]);
+      for (let j = 0; j <= 5; j++) side(.29, top/2, -4.18 + j*1.312, .5, top, .04, frame);
+      for (let r = 0; r <= rows; r++) {
+        const y = .15 + r*step;
+        side(.3, y-.025, -.9, .52, .05, 6.6, board);
+        if (r === rows) break;
+        for (let j = 0; j < 5; j++) {
+          const count = (opt.low ? 6 : 9) + (used ? 1 : 0);
+          let z = -4.15 + j*1.312;
+          for (let n = 0; n < count; n++) {
+            const w = (1.12 + .13*rnd())/count, h = step * (.57 + .29*rnd()), face = .42 + .08*rnd();
+            side(face-.14, y+h/2, z+w/2, .28, h, w-.008, pick(palette));
+            if (n%4 === 0) side(face+.003, y+h*.68, z+w/2, .008, .044, w-.017, paper);
+            z += w;
+          }
+        }
+      }
+      for (let j = 0; j < 2; j++) {
+        const z = -2.65 + 3.35*j;
+        side(.49, top+.122, z, .06, .25, 1.08, c1);
+        jackets.push([s*4.374, top+.122, z, 1, .22, 8 + (s>0 ? 2 : 0) + j, -s]);
+      }
+      B(glow, s*3.68, H-.025, -.9, .13, .04, 6.6, used ? '#fff2cf' : '#fffaf1');
+    }
+    // Aesthetics and reach vary together. Each tier has a supporting step,
+    // paper block, front jacket and rail. All covers share the room sign draw.
+    function display(x, z, count, tiers, base, pitch, offset) {
+      const width = count*pitch+.12, depth = .48 + .23*tiers, h = pitch*1.04;
+      B(boxes, x, .045, z, width-.2, .09, depth-.18, trim);
+      B(boxes, x, base/2+.045, z, width-.1, base-.09, depth-.1, frame);
+      solid.push([x-width/2,z-depth/2,x+width/2,z+depth/2]);
+      for (const dir of [-1,1]) {
+        const dx = x + dir*(width-.1)/4;
+        B(boxes, dx, base*.53, z+depth/2-.04, width/2-.08, base-.22, .026, used ? '#905c3b' : board);
+        B(boxes, dx, base-.17, z+depth/2-.012, .18, .026, .038, used ? brass : trim);
+      }
+      B(boxes, x, base-.032, z, width, .064, depth, board);
+      for (let r = 0; r < tiers; r++) {
+        const y = base + r*(h+.042), front = z + depth/2 - .4 - r*.23;
+        B(boxes, x, y+h/2, front-.16, width-.06, h, .22, frame);
+        B(boxes, x, y+h+.018, front-.14, width, .036, .3, board);
+        B(boxes, x, y+.019, front+.034, width, .038, .036, brass);
+        for (let j = 0; j < count; j++) {
+          const bx = x + (j - (count-1)/2)*pitch, w = .74*pitch;
+          B(boxes, bx, y+h/2, front-.018, w, h, .063, paper);
+          jackets.push([bx, y+h/2, front+.016, w+.01, h, (fit.seed+offset+j+3*r)%8, 0]);
+          if (r) continue;
+          const pile = 1+Math.floor(rnd()*(used ? 5 : 3));
+          for (let k = 0; k < pile; k++) {
+            const off = bx + (rnd()-.5)*.035;
+            B(boxes, off, y+.023+k*.046, front+.22, w, .04, .273, paper);
+            B(boxes, off, y+.043+k*.046, front+.22, w+.01, .006, .284, pick(palette));
+          }
+        }
+      }
+    }
+    const displays = used ? [[-1.58, .72, 5, 3, .64, .295], [1.58, -1.32, 5, 3, .64, .295]]
+      : kids ? [[0, .84, 5, 1, .42, .39], [-2.04, -1.34, 4, 1, .42, .39], [2.04, -1.34, 4, 1, .42, .39]]
+      : [[0, -.56, 7, 2, .71, .435]];
+    for (const [i,[x,z,n,t,y,p]] of displays.entries()) {
+      display(x,z,n,t,y,p,i*3);
+      for (const d of (n>5 ? [-.86,.86] : [0])) {
+        cone.push([x+d, H-.76, z, kids ? .29 : .22, .24, kids ? pick(palette) : c1]);
+        glowC.push([x+d, H-.88, z, .112, .036, used ? '#ffe2a6' : '#fff4df']);
+        cyl.push([x+d, H-.32, z, .009, .64, trim]);
+      }
+    }
+    const [fx, fz] = displays[0];
+    spots.push([-3.68,-2.65,'shelf','📕',0], [3.68,.7,'shelf','🗺️',1], [fx,fz+1.06,'shelf','⭐',2]);
+    rowSeats(-1.5, -4.6, 6, 0, c1);
+    B(boxes, 0, .196, -4.6, 3.52, .392, .41, frame);
+    B(boxes, 0, .64, -5.36, 4.14, 1.28, .1, frame);
+    B(boxes, 0, 1.3, -5.24, 4.25, .05, .34, board);
+    for (let i=0; i<6; i++) {
+      const bx = -.9 + .36*i;
+      B(boxes, bx, 1.51, -5.235, .266, .37, .06, paper);
+      jackets.push([bx,1.51,-5.202,.27,.37,(fit.seed+i+4)%8,0]);
+    }
+    B(boxes, 0, .006, -4.24, 4.6, .012, 1.92, kids ? '#dc9962' : accent);
+    B(boxes, 0, .014, -4.24, 4.37, .006, 1.71, kids ? '#f6d696' : '#b69a78');
+    const cx = (used ? 1 : kids ? -1 : fit.booth ? 1 : -1) * 3.25;
+    B(boxes, cx, .46, 3.55, 1.76, .92, .64, c1, 1);
+    B(boxes, cx, .95, 3.55, 1.86, .06, .72, board);
+    B(boxes, cx, 1.09, 3.55, .06, .22, .06, trim);
+    B(boxes, cx, 1.24, 3.55, .4, .26, .06, '#353839');
+    counter.push(cx, 4.42);
+    clerk(cx, 2.86, 0);
   } else if (kind === 'flower') {
     // Illustrative fit-outs, not surveys. A florist can wrap behind the
     // counter without blocking the entry, cooler or cut-flower stand.
@@ -1337,14 +1504,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { book: bookStyle===1 ? [.6,.6] : [1.2,.18], laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, washLights || flowerLights || cone, fit.seed, kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || service==='tailor' || service==='cobbler');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, washLights || flowerLights || cone, fit.seed, (jackets && bookStyle!==1) || kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
@@ -1388,7 +1555,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     g.add(goods);
   }
   // 간판 띠(뒤쪽 벽 위): 상호와 카페 메뉴판
-  const big = kind === 'cafe' || kind === 'kara', cv = document.createElement('canvas'); cv.width = 1024; cv.height = big ? 512 : 128;
+  const big = kind === 'cafe' || kind === 'kara', cv = document.createElement('canvas'); cv.width = 1024; cv.height = big || jackets ? 512 : 128;
   const x2 = cv.getContext('2d');
   if (kind === 'kara') { const gr = x2.createLinearGradient(0, 0, 1024, 512); gr.addColorStop(0, '#1e1b4b'); gr.addColorStop(1, '#831843'); x2.fillStyle = gr; } else x2.fillStyle = kind === 'cafe' ? '#1f1a17' : c1;
   x2.fillRect(0, 0, cv.width, cv.height);
@@ -1400,11 +1567,12 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   else { x2.fillStyle = c2; x2.fillRect(0, 118, 1024, 10); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
   const sw = kind === 'kara' ? 3.6 : big ? 3.2 : pastry ? 3.6 : rest ? 2.9 : W - 1, sh = big ? sw / 2 : sw / 8;
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
+  const signGeo = jackets ? bookSigns(THREE, x2, jackets, '#fff2d6', bookStyle, H) : new THREE.PlaneGeometry(sw, sh);
+  const sign = new THREE.Mesh(signGeo, new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   // 간판,화면은 안쪽 벽 위(노래방은 반주기 위 큰 화면)
   if (kind === 'kara') sign.position.set(0, 1.75, -Dp / 2 + 0.07);
   else if (rest) sign.position.set((rest.PW0 + rest.PW1) / 2, 2.62, rest.KZ + 0.07);
-  else sign.position.set(0, big ? 2.3 : pastry ? 2.79 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
+  else if (!jackets) sign.position.set(0, big ? 2.3 : pastry ? 2.79 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
   sign.layers.set(LAYER); g.add(sign);
   // 판 하나 (캔버스 글자): 메뉴판, 원산지 표시판. 조명을 받는 재질
   const board = (w, h, cw, ch, draw, x, y, z, ry) => {
