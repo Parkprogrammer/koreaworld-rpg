@@ -1,22 +1,28 @@
-// 가게 실내 (편의점, 카페): 들어가면 카메라 레이어 5만 그려서 바깥 세상을 가리고, 상자,원기둥 인스턴스 3개 + 간판 판 1개(Draw Call 4)로 방을 만듭니다.
-// 치수,배치는 서울 일반 편의점(약 8 x 11m),동네 카페를 참고한 예시이며 특정 가게의 실제 내부가 아닙니다. 텍스처 파일 0, 글자는 캔버스로 그립니다.
+// 가게 실내는 레이어 5만 그린다. 카페와 식당의 정적 가구는 입장 후에만 받아 간이 모형을 교체한다.
+// 치수,배치는 서울 일반 편의점(약 8 x 11m),동네 카페를 참고한 예시이며 특정 가게의 실제 내부가 아닙니다. 식당과 카페의 간접광만 미리 구웠고 글자는 캔버스로 그립니다.
 export const LAYER = 5;
 
 // 상차림은 실제 가게 실측이 아닌 주문별 예시. 건물 밖에서는 로드하지 않는다.
 // pack당 메시 3개, 메뉴당 한 메시. 일반 접시로 그리던 손님 한 명당 280삼각형 이내.
-const tablePacks = new Map();
-function plateFor(name) {
+const packs = new Map();
+function modelPack(key) {
   const lib = globalThis.__koopLib;
-  if (!name || !lib?.assetUrl || !lib.loadGlbGeometries) return;
-  const id = /와플/.test(name) ? 'waffle' : /만두$/.test(name) ? 'mandu' : /초밥/.test(name) ? 'sushi'
+  if (!lib?.assetUrl || !lib.loadGlbGeometries) return;
+  if (!packs.has(key)) {
+    const url = lib.assetUrl(key + '.glb');
+    packs.set(key, lib.loadGlbGeometries(url).catch(() => { packs.delete(key); }));
+  }
+  return packs.get(key);
+}
+function plateKind(name) {
+  if (!name) return;
+  return /와플/.test(name) ? 'waffle' : /만두$/.test(name) ? 'mandu' : /초밥/.test(name) ? 'sushi'
     : /버거/.test(name) ? 'burger' : /피자/.test(name) ? 'pizza' : /삼겹|목살|갈비(?!탕)|족발|보쌈|곱창|돈가스/.test(name) ? 'grill'
     : /김밥/.test(name) ? 'roll' : /면|국수|짬뽕|우동|라멘|파스타/.test(name) ? 'noodle' : 'rice';
+}
+function plateFor(id) {
   const pack = ['waffle', 'mandu', 'sushi'].includes(id) ? 'special' : ['burger', 'pizza', 'grill'].includes(id) ? 'grill' : 'counter';
-  if (!tablePacks.has(pack)) {
-    const url = lib.assetUrl('models/plates-' + pack + '.glb');
-    tablePacks.set(pack, lib.loadGlbGeometries(url).catch(() => { tablePacks.delete(pack); }));
-  }
-  return tablePacks.get(pack).then(set => set?.[id]);
+  return modelPack('models/plates-' + pack)?.then(set => set?.[id]);
 }
 
 let SHR = null;
@@ -25,18 +31,78 @@ function shared(THREE) {
   const U = { uHS: { value: new THREE.Vector3(4, 5, 3) }, uTL: { value: new THREE.Vector2(0, 0) } };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.02 });
   // 가짜 조명: 바닥 가까이와 벽 구석은 어둡게, 바닥에는 타일,마루 줄눈(조명 개수를 늘리지 않아 바깥 셰이더 재컴파일 없음). 방 크기와 줄눈은 공용 uniform
+  U.uSheet = {value: null}; U.uDay = {value: -1}; U.uClear = {value: 1}; U.uBack = {value: 0};
+  U.uPane = {value: new THREE.Vector2()};
   mat.onBeforeCompile = s => {
-    s.uniforms.uHS = U.uHS; s.uniforms.uTL = U.uTL;
+    const {uHS, uTL, uSheet, uDay, uClear, uBack} = U;
+    Object.assign(s.uniforms, {uHS, uTL, uSheet, uDay, uClear, uBack});
     s.vertexShader = 'varying vec3 vRP;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRP = (instanceMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vRP;\nuniform vec3 uHS;\nuniform vec2 uTL;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = 'varying vec3 vRP;\nuniform vec3 uHS;\nuniform vec2 uTL;\nuniform float uDay, uClear, uBack;\nuniform sampler2D uSheet;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float ed = min(uHS.x - abs(vRP.x), uHS.y - abs(vRP.z));
       float ao = mix(.7, 1., smoothstep(0., 1.2, vRP.y)) * mix(.8, 1., smoothstep(0., 1.3, ed)) * mix(1., .88, smoothstep(uHS.z - .6, uHS.z, vRP.y));
       if (abs(vRP.y) < .004 && uTL.x > 0.) { vec2 q = vRP.xz / uTL; q.x += step(uTL.y, uTL.x * .5) * mod(floor(q.y), 2.) * .5; vec2 f = abs(fract(q) - .5); ao *= (1. - .16 * max(step(.48, f.x), step(.48, f.y))) * (.95 + .1 * fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453)); }
+
+      // The atlas is local to this room. Clamp to half a texel inside each
+      // strip so the ceiling cannot leak through the skirting board.
+      if (uDay >= 0.) {
+        vec2 uv;
+        float zone = -1.;
+        if (vRP.y < .021 || vRP.y > 3.17) {
+          zone = step(3., vRP.y) * 4.;
+          uv = vRP.xz / vec2(9.,10.) + .5;
+        } else if (abs(vRP.x) > 4.35) {
+          zone = 1. + step(0., vRP.x);
+          uv = vec2(vRP.z * .1 + .5, vRP.y / 3.2);
+        } else if (abs(vRP.z - uBack) < .09) {
+          zone = 3.;
+          uv = vec2(vRP.x / 9. + .5, vRP.y / 3.2);
+        }
+        if (zone >= 0.) {
+          uv.x = clamp(uv.x, .001,.999);
+          uv.y = zone < .5 ? clamp(uv.y*.5, .001, .499) :
+            .375 + .125 * (zone + clamp(uv.y,.008,.992));
+          vec3 light = texture2D(uSheet, uv).rgb;
+          vec3 cool = mix(vec3(.58,.62,.77),vec3(1.13,1.16,1.2),uDay);
+          vec3 warm = vec3(1.55,.94,.45) * light.g * (1.56 - .56*uDay);
+          vec3 sun = vec3(4.16,3.49,2.56) * (uDay * uClear * light.b);
+          diffuseColor.rgb *= light.r * (cool + warm + sun);
+        }
+      }
       diffuseColor.rgb *= ao;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.42;');
   };
   const glow = new THREE.MeshBasicMaterial({ toneMapped: false }), cone = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide });
   const plate = new THREE.MeshLambertMaterial({ vertexColors: true });
-  return SHR = { THREE, U, mat, glow, cone, plate, keep: new Set([mat, glow, cone, plate]) };
+  // Contact shading and colors are baked in Blender, including on low settings.
+  const furniture = new THREE.MeshStandardMaterial({vertexColors: true, roughness: .75, metalness: .02});
+  furniture.onBeforeCompile = shader => {
+    shader.uniforms.uDay = U.uDay;
+    shader.uniforms.uClear = U.uClear;
+    // Match the shopfront openings in bake_shop_light.py. The street beyond
+    // the frame already carries its own dusk masks. Work in room coordinates,
+    // including the seven translated dining tables, with no extra light pass.
+    shader.vertexShader = 'uniform float uDay, uClear;\n' + shader.vertexShader.replace('#include <color_vertex>', `#include <color_vertex>
+      vec3 seat = position;
+      #ifdef USE_INSTANCING
+        seat = (instanceMatrix * vec4(seat, 1.)).xyz;
+      #endif
+      if (uDay >= 0. && seat.z < 5.05) {
+        float dist = 4.992 - seat.z;
+        vec2 q = seat.xy + vec2(.4,.533) * dist;
+        float x = abs(q.x);
+        float pane = max(1.11 - x, 1.397 - abs(x - 2.85));
+        float cover = smoothstep(-.035, .035, pane) * (1.-smoothstep(2.25,2.38,q.y));
+        float beam = smoothstep(0.,.13,dist) * cover * uDay * uClear;
+        float facing = clamp(dot(normal,vec3(.33,.44,.83)),0.,1.);
+        float lamp = smoothstep(1.97,2.49,seat.y);
+        vec3 fill = mix(vec3(.72,.57,.47),vec3(.97,.96,.96),uDay);
+        float falloff = smoothstep(2.47,3.21,seat.y) * smoothstep(4.7,4.97,seat.z);
+        vColor.rgb *= (mix(fill, vec3(1.03,1.,.92),lamp) + vec3(1.82,1.48,1.04) * beam * facing)
+           * (1. - .26 * falloff);
+      }`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>',
+      '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * .42;');
+  };
+  return SHR = { THREE, U, mat, glow, cone, plate, furniture, keep: new Set([mat, glow, cone, plate, furniture]) };
 }
 // opt.real: 손님과 직원을 여기서 그리지 않고 cast 목록으로 넘긴다 (거리 시민과 같은 모델로 그리는 public/interact/shop-people.js).
 // opt.board: 식당 메뉴판 [[이름, 가격], ...] (city-interact.json board, specialties와 지역 물가로 추정).
@@ -44,7 +110,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const real = !!opt.real;
   // 종류별 [폭, 깊이, 바닥색, 천장색, 벽색, 기본 색1, 기본 색2]
   const ST = {
-    conv: [8, 11, '#e8e6e0', '#f4f4f2', '#f7f7f5', '#2f7d5b', '#9bd36a'], cafe: [9, 10, '#8a6a4b', '#3b2f2a', '#efe4d2', '#5b3a29', '#d9a066'],
+    conv: [8, 11, '#e8e6e0', '#f4f4f2', '#f7f7f5', '#2f7d5b', '#9bd36a'], cafe: [9, 10, '#ad8059', '#b69c82', '#efe4d2', '#5b3a29', '#d9a066'],
     rest: [9, 10, '#b9a58a', '#5a4636', '#f1e7d6', '#7a2e1f', '#e0b062'], pc: [10, 11, '#22242b', '#121318', '#2c2f38', '#5b2bd6', '#16d1f0'],
     kara: [5.5, 5.5, '#3a2a4a', '#140f1d', '#2a1f3a', '#c026d3', '#22d3ee'],
     pharm: [7, 8, '#eef2f1', '#ffffff', '#ffffff', '#12b886', '#d3f9ec'], hair: [8, 9, '#d8d4cf', '#f5f3f0', '#f3efe9', '#2b2b2b', '#c9a77c'],
@@ -53,7 +119,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     bakery: [8, 9, '#d9c4a5', '#f6efe4', '#f3e6d0', '#8b5a2b', '#f2c14e'], book: [10, 11, '#7a5a40', '#efe9df', '#f2ede4', '#2f4f3f', '#c9a77c'],
     flower: [6, 7, '#cfd8c6', '#f7f5ef', '#f4f1ea', '#3f7d3a', '#f4a6c0'], photo: [7, 7, '#2a2a33', '#16161d', '#1f1f29', '#ff5fa2', '#7de2ff'],
     laundry: [7, 8, '#e6e9ec', '#fbfcfd', '#ffffff', '#1e88e5', '#90caf9'], cloth: [9, 10, '#e8e2da', '#faf8f5', '#faf8f5', '#222222', '#c9a77c'],
-  }[kind] || [9, 10, '#8a6a4b', '#3b2f2a', '#efe4d2', '#5b3a29', '#d9a066'];
+  }[kind] || [9, 10, '#ad8059', '#b69c82', '#efe4d2', '#5b3a29', '#d9a066'];
   // 식당 천장: 동네 밥집은 밝은 천장, 고깃집과 술집은 덕트가 드러난 어두운 천장, 고깃집 바닥은 회색 타일
   if (kind === 'rest') { const dk = sk === 'meat' || sk === 'pub'; ST[3] = dk ? '#36302b' : '#ece6dc'; if (sk === 'meat') ST[2] = '#8a847c'; }
   const cafe = kind !== 'conv', W = ST[0], Dp = ST[1], H = kind === 'kara' ? 2.8 : 3.2;
@@ -61,6 +127,16 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const c1 = ST[5], c2 = ST[6];
   const boxes = [], glow = [], cyl = [], solid = [], cone = [], glowC = [], lights = [], cast = [];
   const B = (arr, x, y, z, sx, sy, sz, col, block) => { arr.push([x, y, z, sx, sy, sz, col]); if (block) solid.push([x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2]); };
+  const fixtures = new Map(), lists = [boxes, glow, cyl, cone, glowC];
+  // Only the visual instances belong to the fallback. Collision, customers,
+  // interactions and lights keep their original handles on slow or offline loads.
+  function fixture(id, build, key = id.replace('cafe-', ''), anchors) {
+    const start = lists.map(a => a.length);
+    build();
+    if (!fixtures.has(id)) fixtures.set(id, {key, anchors, fallback: []});
+    const parts = fixtures.get(id).fallback;
+    lists.forEach((a,i) => { for (let j = start[i]; j < a.length; j++) parts.push(a[j]); });
+  }
   const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(name.length * 977 + 13);
   // 방: 바닥, 천장, 벽 4면(앞벽은 문 자리 비움). 문은 +z 쪽 벽 가운데.
   B(boxes, 0, -0.05, 0, W, 0.1, Dp, ST[2]);
@@ -68,13 +144,29 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const wall = ST[4], dark = kind === 'pc' || kind === 'kara' || kind === 'photo';
   B(boxes, 0, H / 2, -Dp / 2, W, H, 0.1, wall); B(boxes, -W / 2, H / 2, 0, 0.1, H, Dp, wall); B(boxes, W / 2, H / 2, 0, 0.1, H, Dp, wall);
   const dw = kind === 'kara' ? 0.9 : 1.2, sideW = W / 2 - dw;
-  B(boxes, -W / 2 + sideW / 2, H / 2, Dp / 2, sideW, H, 0.1, wall); B(boxes, W / 2 - sideW / 2, H / 2, Dp / 2, sideW, H, 0.1, wall);
-  B(boxes, 0, H - 0.4, Dp / 2, dw * 2, 0.8, 0.1, wall);
-  B(glow, 0, 1.2, Dp / 2 + 0.02, dw * 2 - 0.1, 2.4, 0.04, dark ? '#3b3f52' : '#bfe3ff'); // 문(바깥 빛, 지하,방이면 어두운 복도)
-  if (!dark) for (const x of [-W / 2 + sideW / 2, W / 2 - sideW / 2]) B(glow, x, 1.5, Dp / 2 - 0.06, sideW - 0.4, 1.8, 0.02, '#cfe8ff'); // 앞 유리창
+  if (kind === 'cafe' || kind === 'rest') {
+    // Clear openings remain covered by the simple panes until both meshes arrive.
+    B(boxes, 0, 2.8, 5, 9, .8, .1, wall);
+    for (const side of [-1, 1]) {
+      B(boxes, side*2.85, .30, 5, 3.3, .6, .1, wall);
+      for (const x of [1.30, 4.40]) B(boxes, side*x, 1.5, 5, .2, 1.8, .1, wall);
+    }
+    fixture('shopfront', () => {
+      B(glow, 0, 1.2, 5.02, 2.4, 2.4, .04, '#bfe3ff');
+      for (const x of [-2.85, 2.85]) B(glow, x, 1.5, 5.02, 2.9, 1.8, .02, '#cfe8ff');
+    }, 'frame');
+  } else {
+    B(boxes, -W / 2 + sideW / 2, H / 2, Dp / 2, sideW, H, 0.1, wall); B(boxes, W / 2 - sideW / 2, H / 2, Dp / 2, sideW, H, 0.1, wall);
+    B(boxes, 0, H - 0.4, Dp / 2, dw * 2, 0.8, 0.1, wall);
+    B(glow, 0, 1.2, Dp / 2 + 0.02, dw * 2 - 0.1, 2.4, 0.04, dark ? '#3b3f52' : '#bfe3ff'); // 문(바깥 빛, 지하,방이면 어두운 복도)
+    if (!dark) for (const x of [-W / 2 + sideW / 2, W / 2 - sideW / 2]) B(glow, x, 1.5, Dp / 2 - 0.06, sideW - 0.4, 1.8, 0.02, '#cfe8ff'); // 앞 유리창
+  }
   B(boxes, 0, 0.005, Dp / 2 - 0.8, 2, 0.02, 1.2, '#6b6b6b'); // 발판
   // 좌석은 [x, z, 바라보는 각도, 실내 바닥에서 좌판 윗면까지의 높이]다.
-  const seats = [], counter = [], spots = [];
+  const seats = [], counter = [], spots = [], seatTables = [];
+  // Keep the original [x,z,yaw,height] for saved seats. Adjacent chair backs
+  // can be much closer than two seats facing one another across a table.
+  function tableSeat(id, seat) { seatTables.push(id); seats.push(seat); }
   let rest = null;
   const wainscot = (z0, col) => { // 옆벽 아래 1m 나무 판, 위 몰딩, 앞벽 걸레받이
     const L = Dp / 2 - z0, zc = (z0 + Dp / 2) / 2;
@@ -113,45 +205,58 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     const PW0 = -2.6, PW1 = 0.4, KD0 = 2.5, KD1 = 3.5;
     B(boxes, (-W / 2 + PW0) / 2, H / 2, KZ, PW0 + W / 2, H, 0.12, wall); B(boxes, (PW1 + KD0) / 2, H / 2, KZ, KD0 - PW1, H, 0.12, wall); B(boxes, (KD1 + W / 2) / 2, H / 2, KZ, W / 2 - KD1, H, 0.12, wall);
     B(boxes, (PW0 + PW1) / 2, 0.5, KZ, PW1 - PW0, 1, 0.12, wood2); B(boxes, (PW0 + PW1) / 2, 2.6, KZ, PW1 - PW0, 1.2, 0.12, wall); B(boxes, (KD0 + KD1) / 2, 2.65, KZ, KD1 - KD0, 1.1, 0.12, wall);
-    B(boxes, (PW0 + PW1) / 2, 1.03, KZ, PW1 - PW0 + 0.1, 0.04, 0.55, steel); // 스테인리스 배식 선반
-    for (let i = 0; i < 4; i++) cyl.push([PW0 + 0.45 + i * 0.7, 1.09, KZ + 0.05, 0.1, 0.07, i % 2 ? '#3a2a22' : '#f4f1ea'], [PW0 + 0.45 + i * 0.7, 1.125, KZ + 0.05, 0.085, 0.005, i % 2 ? '#c0632f' : '#fafafa']);
-    for (let i = 0; i < 3; i++) B(boxes, KD0 + 0.17 + i * 0.33, 1.82, KZ + 0.08, 0.31, 0.56, 0.01, c1); // 주방 출입구 천 가림막
+    fixture('kitchen', () => {
+      B(boxes, (PW0 + PW1) / 2, 1.03, KZ, PW1 - PW0 + 0.1, 0.04, 0.55, steel); // 스테인리스 배식 선반
+      for (let i = 0; i < 4; i++) cyl.push([PW0 + 0.45 + i * 0.7, 1.09, KZ + 0.05, 0.1, 0.07, i % 2 ? '#3a2a22' : '#f4f1ea'], [PW0 + 0.45 + i * 0.7, 1.125, KZ + 0.05, 0.085, 0.005, i % 2 ? '#c0632f' : '#fafafa']);
+      for (let i = 0; i < 3; i++) B(boxes, KD0 + 0.17 + i * 0.33, 1.82, KZ + 0.08, 0.31, 0.56, 0.01, c1); // 주방 출입구 천 가림막
+    });
     B(boxes, (KD0 + KD1) / 2, 0.003, KZ + 0.4, 1, 0.006, 0.6, '#3b3b3b'); // 고무 매트
     solid.push([-W / 2, -Dp / 2, W / 2, KZ + 0.1]);
     // 주방 안 (창구로 보인다): 흰 타일 벽, 조리대와 화구 셋(냄비, 뚝배기, 웍), 큰 후드, 그릇 선반, 업소용 냉장고, 밥솥, 개수대
     const kz = -Dp / 2;
-    B(boxes, 0, 1.3, kz + 0.07, W - 0.2, 2.2, 0.02, '#d9e0dc'); B(boxes, -1.3, 1.25, kz + 0.09, 5.4, 0.7, 0.02, '#b9bec3'); // 타일 벽과 조리대 뒤 스테인리스 판
-    B(boxes, 0.2, 1.5, kz + 0.2, 1.6, 0.03, 0.3, '#c9ced3'); for (let i = 0; i < 7; i++) cyl.push([-0.4 + i * 0.2, 1.6, kz + 0.2, 0.06, 0.17, ['#c23b22', '#e9c46a', '#6b3a1e', '#f4f1ea', '#2a9d8f', '#c23b22', '#8d6e63'][i]]); // 양념통 선반
-    B(boxes, -1.3, 0.43, kz + 0.42, 5.4, 0.86, 0.7, '#b6bbc1'); B(boxes, -1.3, 0.88, kz + 0.42, 5.5, 0.04, 0.74, '#d7dbdf');
-    for (const x of [-3.3, -2.4, -1.5]) cyl.push([x, 0.915, kz + 0.42, 0.17, 0.03, '#1e1e1e']);
-    cyl.push([-3.3, 1.07, kz + 0.42, 0.2, 0.28, steel], [-2.4, 0.99, kz + 0.42, 0.13, 0.11, '#2e2622'], [-2.4, 1.05, kz + 0.42, 0.11, 0.01, '#b8432a'], [-1.5, 0.98, kz + 0.42, 0.24, 0.1, '#3a3a3a']);
-    B(boxes, -2.4, 2.45, kz + 0.5, 2.9, 0.45, 0.95, '#aab0b6'); B(boxes, -2.4, 2.95, kz + 0.25, 0.4, 0.6, 0.4, '#aab0b6'); B(glow, -2.4, 2.22, kz + 0.5, 2.6, 0.01, 0.7, '#fff4dc');
-    B(boxes, 0.3, 0.98, kz + 0.42, 0.9, 0.12, 0.6, '#9ea4aa'); cyl.push([0.65, 1.12, kz + 0.2, 0.015, 0.3, '#888']); // 개수대와 수도꼭지
-    cyl.push([1.25, 1.03, kz + 0.42, 0.19, 0.26, '#ececec'], [1.25, 1.17, kz + 0.42, 0.12, 0.02, '#c9c9c9']); // 업소용 밥솥
-    B(boxes, 0.2, 1.9, kz + 0.22, 2.2, 0.03, 0.34, steel); for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) cyl.push([-0.75 + i * 0.24, 1.93 + j * 0.03, kz + 0.22, 0.09, 0.025, '#f2efe8']); // 그릇 선반
-    B(boxes, 3.75, 1, kz + 0.48, 1.2, 2, 0.8, '#c9ced3'); for (const x of [3.45, 4.05]) B(boxes, x, 1.05, kz + 0.89, 0.02, 0.6, 0.02, '#7d838a');
+    fixture('kitchen', () => {
+      B(boxes, 0, 1.3, kz + 0.07, W - 0.2, 2.2, 0.02, '#d9e0dc'); B(boxes, -1.3, 1.25, kz + 0.09, 5.4, 0.7, 0.02, '#b9bec3'); // 타일 벽과 조리대 뒤 스테인리스 판
+      B(boxes, 0.2, 1.5, kz + 0.2, 1.6, 0.03, 0.3, '#c9ced3'); for (let i = 0; i < 7; i++) cyl.push([-0.4 + i * 0.2, 1.6, kz + 0.2, 0.06, 0.17, ['#c23b22', '#e9c46a', '#6b3a1e', '#f4f1ea', '#2a9d8f', '#c23b22', '#8d6e63'][i]]); // 양념통 선반
+      B(boxes, -1.3, 0.43, kz + 0.42, 5.4, 0.86, 0.7, '#b6bbc1'); B(boxes, -1.3, 0.88, kz + 0.42, 5.5, 0.04, 0.74, '#d7dbdf');
+      for (const x of [-3.3, -2.4, -1.5]) cyl.push([x, 0.915, kz + 0.42, 0.17, 0.03, '#1e1e1e']);
+      cyl.push([-3.3, 1.07, kz + 0.42, 0.2, 0.28, steel], [-2.4, 0.99, kz + 0.42, 0.13, 0.11, '#2e2622'], [-2.4, 1.05, kz + 0.42, 0.11, 0.01, '#b8432a'], [-1.5, 0.98, kz + 0.42, 0.24, 0.1, '#3a3a3a']);
+      B(boxes, -2.4, 2.45, kz + 0.5, 2.9, 0.45, 0.95, '#aab0b6'); B(boxes, -2.4, 2.95, kz + 0.25, 0.4, 0.6, 0.4, '#aab0b6'); B(glow, -2.4, 2.22, kz + 0.5, 2.6, 0.01, 0.7, '#fff4dc');
+      B(boxes, 0.3, 0.98, kz + 0.42, 0.9, 0.12, 0.6, '#9ea4aa'); cyl.push([0.65, 1.12, kz + 0.2, 0.015, 0.3, '#888']); // 개수대와 수도꼭지
+      cyl.push([1.25, 1.03, kz + 0.42, 0.19, 0.26, '#ececec'], [1.25, 1.17, kz + 0.42, 0.12, 0.02, '#c9c9c9']); // 업소용 밥솥
+      B(boxes, 0.2, 1.9, kz + 0.22, 2.2, 0.03, 0.34, steel); for (let i = 0; i < 9; i++) for (let j = 0; j < 3; j++) cyl.push([-0.75 + i * 0.24, 1.93 + j * 0.03, kz + 0.22, 0.09, 0.025, '#f2efe8']); // 그릇 선반
+      B(boxes, 3.75, 1, kz + 0.48, 1.2, 2, 0.8, '#c9ced3'); for (const x of [3.45, 4.05]) B(boxes, x, 1.05, kz + 0.89, 0.02, 0.6, 0.02, '#7d838a');
+    });
     B(glow, -0.8, H - 0.03, kz + 0.9, 4.5, 0.02, 0.12, '#ffffff');
     person(-2.4, kz + 1.02, Math.PI, 'staff', '#f4f4f4', 0, null, 'cook'); // 주방장: 화구를 본다
     // 홀 테이블
     const T7 = [[-2.75, -1.85], [0, -1.85], [2.75, -1.85], [-2.75, 1.0], [0, 1.0], [2.75, 1.0], [-2.9, 3.45]];
+    fixture('dining', () => {
+      for (const [tx, tz] of T7) {
+        B(boxes, tx, 0.73, tz, 1.3, 0.04, 0.8, wood); B(boxes, tx, 0.705, tz, 1.26, 0.03, 0.76, wood2);
+        if (grill) { cyl.push([tx, 0.36, tz, 0.09, 0.7, '#2b2b2b']); B(boxes, tx, 0.02, tz, 0.6, 0.04, 0.5, '#2b2b2b'); }
+        else for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, tx + a * 0.58, 0.355, tz + b * 0.33, 0.045, 0.71, 0.045, '#2b2b2b');
+        // 상차림 29.4 x 28cm 네 자리를 비우고 수저통, 벨, 컵은 양 끝, 휴지는 가운데에 둔다.
+        B(boxes, tx + .57, .81, tz - .22, .1, .12, .26, '#d0d4d8'); B(boxes, tx + .57, .875, tz - .22, .11, .012, .27, '#aeb4ba');
+        cyl.push([tx + .57, .7625, tz + .18, .04, .025, '#1f1f1f'], [tx + .57, .781, tz + .18, .018, .012, '#e03131']);
+        B(boxes, tx - .52, .795, tz, .2, .09, .11, '#f7f7f7');
+        cyl.push([tx - .57, .795, tz + .2, .035, .09, '#c9ced3'], [tx - .57, .795, tz - .2, .035, .09, '#c9ced3']);
+        if (grill) { cyl.push([tx, 0.77, tz, 0.21, 0.03, '#2a2a2a'], [tx, 0.79, tz, 0.18, 0.01, '#6a6a6a'], [tx, (H + 1.5) / 2, tz, 0.13, H - 1.5, '#8f979e']); cone.push([tx, 1.38, tz, 0.3, 0.26, '#a3aab0']); }
+        if (drink) { cyl.push([tx + .27, .87, tz, 0.035, 0.24, '#2e8b57'], [tx - .27, .87, tz, 0.035, 0.24, sk === 'chicken' ? '#6b3a1e' : '#2e8b57']); cyl.push([tx + .35, .785, tz, 0.025, 0.07, '#e8f4ee']); }
+        for (const sd of [-1, 1]) for (const u of [-0.35, 0.35]) {
+          const cx = tx + u, cz = tz + sd * 0.65;
+          if (drink) { cyl.push([cx, 0.22, cz, 0.17, 0.44, grill ? '#7f878e' : '#7a2e1f'], [cx, 0.445, cz, 0.175, 0.02, '#2b2b2b']); } // 고깃집 둥근 의자(뚜껑 안에 옷 넣는)
+          else { B(boxes, cx, 0.45, cz, 0.42, 0.04, 0.4, wood2); B(boxes, cx, 0.76, cz + sd * 0.19, 0.42, 0.5, 0.035, wood2); for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, cx + a * 0.18, 0.22, cz + b * 0.17, 0.03, 0.44, 0.03, '#2a2a2a'); }
+        }
+      }
+    }, grill ? 'grill' : drink ? sk : 'bap', T7);
     for (const [tx, tz] of T7) {
-      B(boxes, tx, 0.73, tz, 1.3, 0.04, 0.8, wood); B(boxes, tx, 0.705, tz, 1.26, 0.03, 0.76, wood2);
-      if (grill) { cyl.push([tx, 0.36, tz, 0.09, 0.7, '#2b2b2b']); B(boxes, tx, 0.02, tz, 0.6, 0.04, 0.5, '#2b2b2b'); }
-      else for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, tx + a * 0.58, 0.355, tz + b * 0.33, 0.045, 0.71, 0.045, '#2b2b2b');
+      const id = seats.length;
       solid.push([tx - 0.7, tz - 0.45, tx + 0.7, tz + 0.45]);
-      // 상차림 29.4 x 28cm 네 자리를 비우고 수저통, 벨, 컵은 양 끝, 휴지는 가운데에 둔다.
-      B(boxes, tx + .57, .81, tz - .22, .1, .12, .26, '#d0d4d8'); B(boxes, tx + .57, .875, tz - .22, .11, .012, .27, '#aeb4ba');
-      cyl.push([tx + .57, .7625, tz + .18, .04, .025, '#1f1f1f'], [tx + .57, .781, tz + .18, .018, .012, '#e03131']);
-      B(boxes, tx - .52, .795, tz, .2, .09, .11, '#f7f7f7');
-      cyl.push([tx - .57, .795, tz + .2, .035, .09, '#c9ced3'], [tx - .57, .795, tz - .2, .035, .09, '#c9ced3']);
-      if (grill) { cyl.push([tx, 0.77, tz, 0.21, 0.03, '#2a2a2a'], [tx, 0.79, tz, 0.18, 0.01, '#6a6a6a'], [tx, (H + 1.5) / 2, tz, 0.13, H - 1.5, '#8f979e']); cone.push([tx, 1.38, tz, 0.3, 0.26, '#a3aab0']); glowC.push([tx, 0.786, tz, 0.15, 0.004, '#ff7a2f']); }
-      else { cone.push([tx, H - 0.72, tz, 0.26, 0.24, grill ? '#2b2b2b' : '#3a3330']); glowC.push([tx, H - 0.82, tz, 0.08, 0.04, '#ffe2b0']); cyl.push([tx, H - 0.3, tz, 0.006, 0.6, '#222']); }
-      if (drink) { cyl.push([tx + .27, .87, tz, 0.035, 0.24, '#2e8b57'], [tx - .27, .87, tz, 0.035, 0.24, sk === 'chicken' ? '#6b3a1e' : '#2e8b57']); cyl.push([tx + .35, .785, tz, 0.025, 0.07, '#e8f4ee']); }
+      if (grill) glowC.push([tx, 0.786, tz, 0.15, 0.004, '#ff7a2f']);
+      else { cone.push([tx, H - 0.72, tz, 0.26, 0.24, '#3a3330']); glowC.push([tx, H - 0.82, tz, 0.08, 0.04, '#ffe2b0']); cyl.push([tx, H - 0.3, tz, 0.006, 0.6, '#222']); }
       for (const sd of [-1, 1]) for (const u of [-0.35, 0.35]) {
         const cx = tx + u, cz = tz + sd * 0.65;
-        if (drink) { cyl.push([cx, 0.22, cz, 0.17, 0.44, grill ? '#7f878e' : '#7a2e1f'], [cx, 0.445, cz, 0.175, 0.02, '#2b2b2b']); } // 고깃집 둥근 의자(뚜껑 안에 옷 넣는)
-        else { B(boxes, cx, 0.45, cz, 0.42, 0.04, 0.4, wood2); B(boxes, cx, 0.76, cz + sd * 0.19, 0.42, 0.5, 0.035, wood2); for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, cx + a * 0.18, 0.22, cz + b * 0.17, 0.03, 0.44, 0.03, '#2a2a2a'); }
-        seats.push([cx, cz, sd > 0 ? Math.PI : 0, drink ? .455 : .47]);
+        tableSeat(id, [cx, cz, sd > 0 ? Math.PI : 0, drink ? .455 : .47]);
       }
     }
     // 계산대(입구 오른쪽, 포스기, 카드 단말기, 사탕 그릇)와 계산하는 사람
@@ -405,26 +510,35 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     cyl.push([1.6, 0.3, Dp / 2 - 0.35, 0.14, 0.6, '#5c6b73']);
   } else {
     // 카페: 펜던트 조명, 뒤쪽 계산대와 커피 머신, 메뉴판, 테이블 4개와 의자, 화분
-    B(boxes, 0, 0.5, -Dp / 2 + 1.6, W - 2, 1, 0.7, c1, 1); B(boxes, 0, 1.03, -Dp / 2 + 1.6, W - 1.9, 0.06, 0.8, '#d8cbb8');
-    B(boxes, -1.2, 1.3, -Dp / 2 + 1.55, 0.7, 0.5, 0.45, '#9aa0a6'); B(boxes, 0.4, 1.2, -Dp / 2 + 1.5, 0.3, 0.3, 0.3, '#222');
-    B(boxes, 0, 0.9, -Dp / 2 + 0.3, W - 0.4, 1.8, 0.5, '#6d4c37', 1);
-    for (let k = 0; k < 6; k++) cyl.push([-2.5 + k * 0.9, 1.92, -Dp / 2 + 0.3, 0.07, 0.12, '#f3efe8']); // 컵
+    fixture('cafe-bar', () => {
+      B(boxes, 0, 0.5, -Dp / 2 + 1.6, W - 2, 1, 0.7, c1, 1); B(boxes, 0, 1.03, -Dp / 2 + 1.6, W - 1.9, 0.06, 0.8, '#d8cbb8');
+      B(boxes, -1.2, 1.3, -Dp / 2 + 1.55, 0.7, 0.5, 0.45, '#9aa0a6'); B(boxes, 0.4, 1.2, -Dp / 2 + 1.5, 0.3, 0.3, 0.3, '#222');
+      B(boxes, 0, 0.9, -Dp / 2 + 0.3, W - 0.4, 1.8, 0.5, '#6d4c37', 1);
+      for (let k = 0; k < 6; k++) cyl.push([-2.5 + k * 0.9, 1.92, -Dp / 2 + 0.3, 0.07, 0.12, '#f3efe8']); // 컵
+    });
     counter.push(0, -Dp / 2 + 2.6);
     clerk(0.9, -Dp / 2 + 0.95, 0);
     // 계산대 왼쪽 케이크, 빵 유리 진열장(불 켜짐), 벽 액자, 창가 바 테이블
-    B(boxes, -2.6, 1.25, -Dp / 2 + 1.6, 1.3, 0.45, 0.62, '#efe9df'); B(glow, -2.6, 1.25, -Dp / 2 + 1.92, 1.22, 0.38, 0.01, '#fff3dd');
-    for (let i = 0; i < 5; i++) cyl.push([-3.1 + i * 0.25, 1.12, -Dp / 2 + 1.6, 0.08, 0.08, ['#f6e3c8', '#7b3f2a', '#f4a6c0', '#e9c46a', '#f6e3c8'][i]]);
-    for (const [z, col] of [[-1.6, '#7c9a8e'], [0.4, '#c9a77c'], [2.2, '#a26b5a']]) { B(boxes, -W / 2 + 0.07, 1.75, z, 0.03, 0.62, 0.48, '#2b2b2b'); B(boxes, -W / 2 + 0.09, 1.75, z, 0.01, 0.54, 0.4, col); }
-    B(boxes, W / 2 - 0.3, 1.0, 0.8, 0.45, 0.04, 2.4, '#b88b5a'); for (let k = 0; k < 3; k++) { cyl.push([W / 2 - 0.75, 0.36, -0.1 + k * 0.85, 0.03, 0.72, '#2b2b2b'], [W / 2 - 0.75, 0.73, -0.1 + k * 0.85, 0.18, 0.04, '#3b3b3b']); seats.push([W / 2 - 0.75, -0.1 + k * 0.85, Math.PI / 2, .75]); }
-    solid.push([W / 2 - 0.55, -0.4, W / 2, 2.0]);
-    const T = [[-2.6, -0.6], [2.6, -0.6], [-2.6, 2.2], [2.6, 2.2]];
-    for (const [tx, tz] of T) {
-      cyl.push([tx, 0.37, tz, 0.05, 0.74, '#2b2b2b'], [tx, 0.75, tz, 0.45, 0.04, '#b88b5a']);
-      for (const s of [-1, 1]) { cyl.push([tx + s * 0.85, 0.22, tz, 0.2, 0.45, '#3b3b3b']); seats.push([tx + s * 0.85, tz, s < 0 ? Math.PI / 2 : -Math.PI / 2, .445]); }
-      cone.push([tx, H - 0.58, tz, 0.24, 0.26, '#1c1c1c']); glowC.push([tx, H - 0.7, tz, 0.07, 0.04, '#ffd58a']); cyl.push([tx, H - 0.25, tz, 0.01, 0.5, '#111']);
-      solid.push([tx - 0.5, tz - 0.5, tx + 0.5, tz + 0.5]);
-    }
-    for (const [px, pz] of [[-W / 2 + 0.5, Dp / 2 - 0.6], [W / 2 - 0.5, Dp / 2 - 0.6]]) { cyl.push([px, 0.25, pz, 0.25, 0.5, '#a0522d'], [px, 0.85, pz, 0.38, 0.8, '#3f7d3a']); solid.push([px - 0.35, pz - 0.35, px + 0.35, pz + 0.35]); }
+    fixture('cafe-bar', () => {
+      B(boxes, -2.6, 1.25, -Dp / 2 + 1.6, 1.3, 0.45, 0.62, '#efe9df'); B(glow, -2.6, 1.25, -Dp / 2 + 1.92, 1.22, 0.38, 0.01, '#fff3dd');
+      for (let i = 0; i < 5; i++) cyl.push([-3.1 + i * 0.25, 1.12, -Dp / 2 + 1.6, 0.08, 0.08, ['#f6e3c8', '#7b3f2a', '#f4a6c0', '#e9c46a', '#f6e3c8'][i]]);
+    });
+    const T = [[-2.6, -0.6], [2, -0.6], [-2.6, 2.2], [2, 2.2]];
+    fixture('cafe-floor', () => {
+      for (const [z, col] of [[-1.6, '#7c9a8e'], [0.4, '#c9a77c'], [2.2, '#a26b5a']]) { B(boxes, -W / 2 + 0.07, 1.75, z, 0.03, 0.62, 0.48, '#2b2b2b'); B(boxes, -W / 2 + 0.09, 1.75, z, 0.01, 0.54, 0.4, col); }
+      B(boxes, W / 2 - 0.3, 1.0, 0.8, 0.45, 0.04, 2.4, '#b88b5a'); for (let k = 0; k < 3; k++) { cyl.push([W / 2 - 0.75, 0.36, -0.1 + k * 0.85, 0.03, 0.72, '#2b2b2b'], [W / 2 - 0.75, 0.73, -0.1 + k * 0.85, 0.18, 0.04, '#3b3b3b']); tableSeat(seats.length, [W / 2 - 0.75, -0.1 + k * 0.85, Math.PI / 2, .75]); }
+      solid.push([W / 2 - 0.55, -0.4, W / 2, 2.0]);
+      // Leave a walkable aisle between the dining chairs and the high stools.
+      for (const [tx, tz] of T) {
+        const id = seats.length;
+        cyl.push([tx, 0.37, tz, 0.05, 0.74, '#2b2b2b'], [tx, 0.75, tz, 0.45, 0.04, '#b88b5a']);
+        for (const s of [-1, 1]) { cyl.push([tx + s * 0.85, 0.22, tz, 0.2, 0.45, '#3b3b3b']); tableSeat(id, [tx + s * 0.85, tz, s < 0 ? Math.PI / 2 : -Math.PI / 2, .445]); }
+        cone.push([tx, H - 0.58, tz, 0.24, 0.26, '#1c1c1c']); cyl.push([tx, H - 0.25, tz, 0.01, 0.5, '#111']);
+        solid.push([tx - 0.5, tz - 0.5, tx + 0.5, tz + 0.5]);
+      }
+      for (const [px, pz] of [[-W / 2 + 0.5, Dp / 2 - 0.6], [W / 2 - 0.5, Dp / 2 - 0.6]]) { cyl.push([px, 0.25, pz, 0.25, 0.5, '#a0522d'], [px, 0.85, pz, 0.38, 0.8, '#3f7d3a']); solid.push([px - 0.35, pz - 0.35, px + 0.35, pz + 0.35]); }
+    });
+    for (const [x,z] of T) glowC.push([x, H-.7, z, .068, .04, '#ffd58a']);
     for (let i = -1; i <= 1; i += 2) B(glow, i * 2.2, H - 0.02, -2.5, 1.4, 0.03, 0.3, '#ffe2b0');
   }
   // 걸레받이: 밝은 방의 세 벽 아래 띠 (식당은 허리 판이 있다)
@@ -433,7 +547,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
 
   // 손님: 좌석 일부에 앉은 사람(자리는 비워 둔 것만 플레이어가 앉음), 종류별로 걷거나 뛰거나 ATM 앞에 선 사람
   const fill = { rest: 0.45, cafe: 0.4, pc: 0.45, bank: 0.3, hosp: 0.35, hair: 0, book: 0.3, laundry: 0.35 }[kind] || 0;
-  if (!real) for (let i = seats.length - 1; i >= 0; i--) if (rnd() < fill) { const [sx, sz, yaw] = seats.splice(i, 1)[0]; person(sx, sz, yaw, kind === 'pc' ? 'type' : kind === 'rest' ? 'eat' : 'sit'); }
+  if (!real) for (let i = seats.length - 1; i >= 0; i--) if (rnd() < fill) { const [sx, sz, yaw] = seats.splice(i, 1)[0]; seatTables.splice(i, 1); person(sx, sz, yaw, kind === 'pc' ? 'type' : kind === 'rest' ? 'eat' : 'sit'); }
   if (kind === 'hair' && seats[1]) { const [sx, sz, yaw] = seats.splice(1, 1)[0]; person(sx, sz, yaw, 'sit', '#f5f5f5', 0.12); }
   if (kind === 'conv') { person(-1.2, -2, 0, 'walk', 0, 0, [-1.2, -3.4, -1.2, 1.2]); person(1.2, 0, 0, 'walk', 0, 0, [1.2, 1.2, 1.2, -3.4]); }
   if (kind === 'pharm') person(1.2, -0.4, Math.PI / 2, 'stand');
@@ -443,18 +557,43 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
 
   // 재질: 인스턴스 색 + 실내라 낮밤 관계없이 밝게(자기 색 일부를 자체발광으로)
   // 재질은 모듈에 하나씩 두고 가게를 바꿔도 다시 쓴다: 나갈 때 재질을 버리면 셰이더 프로그램도 풀려서 다음 가게에 들어갈 때마다 다시 컴파일됐다(폰에서 들어갈 때 끊김)
-  const SH = shared(THREE), g = new THREE.Group(), mat = SH.mat;
-  SH.U.uHS.value.set(W / 2, Dp / 2, H);
+  const SH = shared(THREE), g = new THREE.Group();
+  const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
+  const mat = SH.mat;
   const TL = { conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
-  SH.U.uTL.value.set(...TL);
+  // Every room draws with the same program. Only the visible room binds its
+  // atlas. A delayed texture from a previous shop cannot tint the next one.
+  let atlas = null, daylight = -1, clear = 1, rain = 0;
+  function bindRoom() {
+    const U = SH.U;
+    if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
+    U.room = g;
+    U.uHS.value.set(W / 2, Dp / 2, H);
+    U.uTL.value.set(...TL);
+    U.uSheet.value = atlas;
+    U.uBack.value = layout === 'cafe' ? -4.95 : -3.24;
+    U.uDay.value = daylight;
+    U.uClear.value = clear;
+    U.uPane.value.set(rain, layout === 'cafe' ? 2.5 : layout === 'grill' ? .786 : 2.38);
+  }
   const C = new THREE.Color(), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), V = new THREE.Vector3(), S = new THREE.Vector3();
+  const retired = new Set(), batches = [];
   const inst = (geo, m, list, cy) => {
     const im = new THREE.InstancedMesh(geo, m, Math.max(1, list.length));
-    list.forEach((r, i) => {
-      if (cy) { V.set(r[0], r[1], r[2]); S.set(r[3], r[4], r[3]); } else { V.set(r[0], r[1], r[2]); S.set(r[3], r[4], r[5]); }
-      im.setMatrixAt(i, M.compose(V, Q, S)); im.setColorAt(i, C.set(r[cy ? 5 : 6]));
-    });
-    im.count = list.length; im.frustumCulled = false; im.layers.set(LAYER); g.add(im); return im;
+    function pack() {
+      let i = 0;
+      for (const r of list) {
+        if (retired.has(r)) continue;
+        V.set(r[0], r[1], r[2]); S.set(r[3], r[4], cy ? r[3] : r[5]);
+        im.setMatrixAt(i, M.compose(V, Q, S)); im.setColorAt(i++, C.set(r[cy ? 5 : 6]));
+      }
+      im.count = i; im.visible = i > 0; im.instanceMatrix.needsUpdate = true;
+      if (im.instanceColor) im.instanceColor.needsUpdate = true;
+    }
+    pack();
+    if (m === mat) im.onBeforeRender = bindRoom;
+    if (fixtures.size) batches.push(pack);
+    im.frustumCulled = false; im.layers.set(LAYER); g.add(im); return im;
   };
   inst(new THREE.BoxGeometry(1, 1, 1), mat, boxes);
   const gMat = SH.glow;
@@ -544,7 +683,142 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (pm) { update(0, 0, Dp); pm.frustumCulled = false; pm.layers.set(LAYER); g.add(pm); }
   // 손님들은 대표 메뉴 한 묶음, 플레이어는 실제로 주문한 메뉴 한 묶음.
   // 손님이 바뀔 때만 행렬을 쓴다. 늦게 도착한 접시는 닫힌 방이나 다음 주문에 올리지 않는다.
-  let food, closed = false;
+  // Read from the cached day mesh each time to avoid accumulating tint.
+  // Apply on entry and on game time changes, never in the frame loop.
+  function lightShopfront(mesh, glass, source, hour = 13) {
+    const { color, uv } = source.attributes, out = mesh.geometry.attributes.color;
+    const night = Math.max(0, Math.min(1, Math.abs(hour-12.5)-5.25));
+    glass.material.color.set(0xffffff).lerp(new THREE.Color('#25435d'), night);
+    glass.material.opacity = .245-.035*night;
+    if (!uv) return;
+    const lights = [0, 1, hour<21 && hour>7 ? 1 : .04,
+      hour>7 && hour<23.5 ? 1 : .07, hour>=20 || hour<2 ? 1 : 0];
+    for (let i=0; i<uv.count; i++) {
+      const group = Math.round(4*uv.getX(i));
+      if (!group) continue;
+      const glow = night*lights[group]*uv.getY(i);
+      out.setXYZ(i, color.getX(i)*(1-.897*night)+2.52*glow,
+        color.getY(i)*(1-.835*night)+1.18*glow, color.getZ(i)*(1-.71*night)+.33*glow);
+    }
+    out.needsUpdate = true;
+  }
+  let food, lightWindow, closed = false, hour = opt.hour ?? 13, slot = -1;
+  function setStreetHour(value, weather) {
+    if (closed || !Number.isFinite(value)) return;
+    if (weather) {
+      rain = Math.max(0, Math.min(1, weather.wet || 0));
+      const cover = Math.max(weather.cloudO || 0, rain, weather.snow || 0);
+      clear = 1 - Math.min(1,cover * 1.36);
+    }
+    if (slot === Math.floor(value*12)) return;
+    hour = value;
+    slot = Math.floor(value*12);
+    if (atlas) daylight = Math.max(0,Math.min(1,6.25-Math.abs(hour-12.5)));
+    lightWindow?.(hour);
+  }
+  if (layout) setStreetHour(hour, opt.weather);
+  // Static lights and the silhouette of the counter are baked into alpha.
+  // Project along the reflected eye ray in local metres. No offscreen render.
+  function paneShader(shader) {
+    const { uSheet, uDay, uPane } = SH.U;
+    Object.assign(shader.uniforms, { uSheet, uDay, uPane });
+    const v = 'varying vec3 vPane, vBeam;\n';
+    shader.vertexShader = v + shader.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vPane = position;
+      vBeam = position - (cameraPosition - modelMatrix[3].xyz);
+      vBeam.z = -vBeam.z;`);
+    shader.fragmentShader = v + 'uniform sampler2D uSheet;\nuniform float uDay;\nuniform vec2 uPane;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        if (uDay >= 0.) {
+          vec2 at = vPane.xy + vBeam.xy * ((vPane.z + 3.52) / max(.02,-vBeam.z));
+          vec2 wall = at / vec2(9.,3.2) + vec2(.5,0.);
+          float farLight = texture2D(uSheet,vec2(clamp(wall.x,.002,.998),.5+.25*clamp(wall.y,.01,.99))).a;
+          vec2 border = min(wall,1.-wall);
+          float counter = max(0.,farLight-.376) * smoothstep(.0,.08,min(border.x,border.y));
+          float t = (uPane.y-vPane.y)/(abs(vBeam.y)<.001 ? .001 : vBeam.y);
+          vec2 p = (vPane.xz + t*vBeam.xz)/vec2(9.,10.);
+          vec2 lampUv = clamp(p+.5,.01,.99);
+          float lamp = texture2D(uSheet,vec2(lampUv.x,.75+lampUv.y*.25)).a;
+          float glow = max(0.,lamp-.376) * step(0.,t) * (1.-smoothstep(.445,.497,max(abs(p.x),abs(p.y))));
+          float fade = 1.-abs(normalize(vBeam).z);
+          float reflectance = (.40+.65*fade*fade) * (1.-.75*uDay);
+          diffuseColor.rgb += vec3(1.,.57,.26)*reflectance*(counter+2.6*glow);
+          diffuseColor.a += reflectance*(.31*glow + .13*counter);
+          if (uPane.x>.005) {
+            vec2 st = vPane.xy * vec2(.66,.605);
+            st.x += .083*st.y;
+            vec2 d = vec2(.994,.494);
+            float bead = textureGrad(uSheet, .003+fract(st)*d, dFdx(st)*d, dFdy(st)*d).a-.69;
+            diffuseColor.a += uPane.x * (.07 + abs(bead)*1.65);
+            diffuseColor.rgb = max(vec3(0.), diffuseColor.rgb + uPane.x * (bead*vec3(2.,2.3,2.6)-.11*uDay));
+          }
+        }`);
+  }
+  // Never cast shadows from absent furniture. Commit this layer last, and
+  // keep the ordinary material if the room closes or an asset is offline.
+  let pending = fixtures.size, sheetImage;
+  function releaseSheet() {
+    if (!sheetImage) return;
+    sheetImage.onload = sheetImage.onerror = null;
+    sheetImage = null;
+  }
+  function installSheet() {
+    if (!layout || typeof Image === 'undefined') return;
+    const image = new Image();
+    sheetImage = image;
+    image.crossOrigin = 'anonymous';
+    image.onerror = releaseSheet;
+    image.onload = () => {
+      releaseSheet();
+      if (closed || image.width !== 512 || image.height !== 1024) return;
+      const map = new THREE.Texture(image);
+      map.flipY = false;
+      map.needsUpdate = true;
+      atlas = map;
+      slot = -1;
+      setStreetHour(hour);
+    };
+    image.src = globalThis.__koopLib.assetUrl('textures/interior-' + layout + '-light.webp');
+  }
+  for (const [id, {key, anchors, fallback}] of fixtures) {
+    const path = 'zones/interior-' + id, request = modelPack(path);
+    request?.then(parts => {
+      const source = parts?.[key], front = id === 'shopfront';
+      const complete = geo => geo?.index?.count && geo.attributes?.position?.count &&
+        geo.attributes.color?.count === geo.attributes.position.count &&
+        geo.attributes.normal?.count === geo.attributes.position.count;
+      if (!complete(source) || (front && (source.attributes.uv?.count !== source.attributes.position.count || !complete(parts.glass)))) {
+        // A decoded but incomplete pack must not poison the next visit.
+        if (packs.get(path) === request) packs.delete(path);
+        return;
+      }
+      if (closed) return;
+      // Rooms own their GPU buffers. The cached source stays on the CPU.
+      const geo = source.clone();
+      const mesh = anchors ? new THREE.InstancedMesh(geo, SH.furniture, anchors.length)
+        : new THREE.Mesh(geo, SH.furniture);
+      if (anchors) anchors.forEach(([x,z], i) => mesh.setMatrixAt(i, M.makeTranslation(x, 0, z)));
+      if (front) {
+        const glass = new THREE.Mesh(parts.glass.clone(), new THREE.MeshBasicMaterial({
+          vertexColors: true, toneMapped: false, transparent: true, depthWrite: false
+        }));
+        glass.onBeforeRender = bindRoom;
+        glass.material.onBeforeCompile = paneShader;
+        geo.deleteAttribute('uv'); // Lighting masks stay in the CPU cache.
+        lightWindow = h => lightShopfront(mesh, glass, source, h);
+        lightWindow(hour);
+        glass.name = 'glass';
+        glass.layers.set(LAYER);
+        g.add(glass);
+      }
+      mesh.onBeforeRender = bindRoom;
+      mesh.layers.set(LAYER); mesh.name = id;
+      for (const row of fallback) retired.add(row);
+      for (const repack of batches) repack();
+      g.add(mesh);
+      if (!--pending) installSheet();
+    });
+  }
   function trays(count, dish = opt.board?.[0]?.[0]) {
     const drink = /소주|맥주|콜라/.test(dish), riceOnly = dish === '공깃밥';
     const rows = kind === 'conv'
@@ -582,19 +856,47 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     }
     // 로드가 늦거나 오프라인이면 같은 자리에 간이 그릇을 쓴다. 입장이나 배식은 기다리지 않는다.
     reset(new THREE.CylinderGeometry(1, 1, 1, 14), mat, rows.length);
-    if (rest && !drink && !riceOnly) plateFor(dish)?.then(geo => {
+    const id = rest && !drink && !riceOnly && plateKind(dish);
+    if (id) plateFor(id)?.then(geo => {
       if (!geo || !mesh || closed) return;
       dispose(); plated = true;
       reset(geo.clone(), SH.plate, 1); place(seats);
     });
-    return { place, dispose };
+    // Nominal utensil tip on each food, in seat coordinates [right, forward, up].
+    // Use the simple bowls until the detailed tray actually replaces them.
+    function bite(side) {
+      if (drink || id==='burger' || id==='pizza' || id==='waffle') return;
+      if (riceOnly) return [0,.43,.82];
+      if (!plated) return [-side*.04,.43,side > 0 ? .816 : .826];
+      if (id==='noodle') return [0,.43,.826];
+      if (id==='roll') return [-side*.024,.385,.782];
+      if (id==='sushi') return [-side*.024,.392,.789];
+      if (id==='grill') return [-side*.024,.39,.777];
+      if (id==='mandu') return [side > 0 ? -.08 : .036,.43,.79];
+      return [-side*.04,.401,side > 0 ? .808 : .821];
+    }
+    return { place, dispose, bite, chop: ['roll','sushi','grill','mandu'].includes(id), get plated() { return plated; } };
   }
   function serve(x, z, yaw, dish) {
     food?.dispose(); food = trays(1, dish);
     food.place([{ x, z, yaw }]);
   }
   return {
-    group: g, W, D: Dp, H, update, serve, trays, kind, door: [0, Dp / 2 - 0.6], counter, seats, spots, solid, cast, c1,
-    dispose() { closed = true; g.traverse(o => { if (o.isInstancedMesh) o.dispose(); o.geometry?.dispose(); if (o.material && !SH.keep.has(o.material)) { o.material.map?.dispose(); o.material.dispose(); } }); },
+    group: g, W, D: Dp, H, update, serve, trays, kind, door: [0, Dp / 2 - 0.6], counter, seats, seatTables, spots, solid, cast, c1,
+    setStreetHour: layout ? setStreetHour : undefined,
+    dispose() {
+      if (closed) return;
+      closed = true;
+      if (SH.U.room === g) { SH.U.room = null; SH.U.uSheet.value = null; SH.U.uDay.value = -1; }
+      releaseSheet();
+      atlas?.dispose();
+      const owned = new Set();
+      g.traverse(o => {
+        if (o.isInstancedMesh) o.dispose();
+        o.geometry?.dispose();
+        if (o.material && !SH.keep.has(o.material)) owned.add(o.material);
+      });
+      for (const m of owned) { m.map?.dispose(); m.dispose(); }
+    },
   };
 }
