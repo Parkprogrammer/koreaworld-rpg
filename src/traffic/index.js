@@ -457,6 +457,9 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   for (const e of edges) if ((e.ow || e.sep) && !e.ring && e.w >= 8) for (const id of nodes[e.v][3]) {
     const c = edges[id];
     if (c.ring || c.v === e.u || c.w < 8) continue;
+    // Keep the approach's lateral speed cap through the first curved,
+    // divided exit. Its own curb samples still set the lane positions.
+    if (e.fitted && c.sep && c.pts.length > 4 && !c.fitted) c.afterFit = 1;
     const d = e.dx1 * c.dx0 + e.dz1 * c.dz0, sn = e.dx1 * c.dz0 - e.dz1 * c.dx0;
     // 분리도로 안쪽 차로가 양방향 진출로를 침범하는 급각 합류부는
     // 진입 쪽만 좁힌다. 진출로는 이미 중앙선 오른쪽으로 주행한다.
@@ -624,6 +627,17 @@ function sampleEdgeAt(e, motion, out) {
   const s0 = C[idx], seg = Mmax(0.01, C[idx + 1] - s0), t = (clamped - s0) / seg;
   const ax = P[idx * 2], az = P[idx * 2 + 1], bx = P[idx * 2 + 2], bz = P[idx * 2 + 3];
   out[0] = ax + (bx - ax) * t; out[1] = az + (bz - az) * t; out[2] = (bx - ax) / seg; out[3] = (bz - az) / seg;
+  // A lane far from a divided road's centre would otherwise jump at
+  // every polyline vertex. Interpolate its normals between midpoints.
+  if ((e.fitted || e.afterFit) && C.length > 2) {
+    const j = idx + (t < .5 ? -1 : 1);
+    if (j >= 0 && j + 1 < C.length) {
+      const i = 2 * j, f = Mabs(t - .5), r = f / (C[j + 1] - C[j] || 1);
+      const x = out[2] * (1-f) + (P[i+2] - P[i]) * r, z = out[3] * (1-f) + (P[i+3] - P[i+1]) * r;
+      const l = Mhypot(x, z) || 1;
+      out[2] = x / l; out[3] = z / l;
+    }
+  }
   if (e.ys) { out[4] = e.ys[idx] + (e.ys[idx + 1] - e.ys[idx]) * t; out[5] = (e.ys[idx + 1] - e.ys[idx]) / seg; }
 }
 
@@ -2608,7 +2622,17 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       let want = y || ag.hl?.a ? n - 1 : follow ? ag.lane : ag.turn === 2 ? n - 1 : ag.turn === 1 ? 0 : ag.isBus || ag.kind === 'truck' || ag.fz ? n - 1 : ag.otE === e ? ag.otL : !ag.lane && e.kr && !e.c && n > 1 ? 1 : ag.lane; /* 고속도로 1차로는 앞지른 뒤 비움 */
       if (e.rw) want = RW.want(ag, e, m[0], want);
       if (y && ag.lane === n - 1 && n > 1) sp = Mmin(sp, 5);
-      if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) { ag.sig = want > ag.lane ? 2 : 1; if ((ag.sigT += dt) > 1.2 && laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) ag.lane += want > ag.lane ? 1 : -1, ag.sigT = 0; }
+      if (want !== ag.lane && rem > 12 && ag.lane % 1 === 0) {
+        ag.sig = want > ag.lane ? 2 : 1;
+        // A slow turn can outlast the indicator timer. Reach its exit
+        // lane before committing to another lane for the following turn.
+        if ((ag.sigT += dt) > 1.2 &&
+            (!e.afterFit || !ag.cv && Mabs(laneOffset(e, ag.lane, ag.wid, m[0]) - ag.lo) < 1.2) &&
+            laneFree(ag, e, ag.lane + (want > ag.lane ? 1 : -1))) {
+          ag.lane += want > ag.lane ? 1 : -1;
+          ag.sigT = 0;
+        }
+      }
       else { ag.sigT = 0; if (rem < 35 && ag.turn) ag.sig = ag.turn; }
     }
     if (m[0] < 8 && ag.pt) ag.sig = ag.pt;
@@ -2735,7 +2759,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 승객에게 접근하는 택시는 목표 차로가 멀어도 아래의 횡속도 제한으로만 옮긴다.
     if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) ag.lo = lt;
     // 호출 종료 후 3초 동안에도 횡속도 제한을 유지한다.
-    else if (!e.fitted && !ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
+    else if (!e.fitted && !e.afterFit && !ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
     if (dt) { const r = dt * (ag.swT > 0 ? 1.2 : Mmin(1.8, 0.3 + m[1] * 0.35)); ag.lo += Mmax(-r, Mmin(r, lt - ag.lo)); }
     { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
     let tx = _sampleOut[2], tz = _sampleOut[3];
@@ -2754,13 +2778,20 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       const join = dot >= .97 && (e.fitted || n.fitted || e.forkEnd && !n.ow && !n.sep && ag.lane > 0 || e.slipRight != null && (e.slipRight === n.id || n.slipLimit));
       // A long bus needs room for the tail to clear the through lane
       // before it finishes a shallow turn onto a one-way branch.
-      const R = Mmin(tight || ag.turn === 1 && wideLeft(e, n) ? 18 :
+      // Also allow that clearance entering a surveyed U-turn from a
+      // divided approach. The return merge keeps its normal radius.
+      const R = Mmin(tight || ag.turn === 1 && (wideLeft(e, n) || ag.isBus && e.sep && n.ow && e.fitted && n.fitted) ? 18 :
         ag.isBus && dot > .75 && n.ow && ag.turn === 2 ? 9 + ag.len * .5 : 9, e.L * 0.45, n.L * 0.45);
       if (R > 2 && (join || dot < 0.97) && (dot > -0.5 || tight) && e.L - m[0] < R) {
-        laneP(ag, e, e.L - R, ag.lane, merging || e.fitted ? lo : undefined); const ax = _lp[6], az = _lp[7];
-        laneP(ag, n, R, pickLane(ag, n, 1)); const qx = _lp[6], qz = _lp[7], det = e.dx1 * n.dz0 - e.dz1 * n.dx0;
-        const u = Mabs(det) > 0.05 ? ((qx - ax) * n.dz0 - (qz - az) * n.dx0) / det : -1, ok = !join && u > 0 && u < 3 * R;
-        ag.cv = [ax, az, ok ? ax + e.dx1 * u : (ax + qx) / 2, ok ? az + e.dz1 * u : (az + qz) / 2, qx, qz, R, 0];
+        laneP(ag, e, e.L - R, ag.lane, merging || e.fitted || e.afterFit ? lo : undefined);
+        // A bend within R metres puts the endpoint on a different
+        // tangent from the graph node. Use the sampled lane tangent.
+        const ax = _lp[6], az = _lp[7], tx = e.fitted ? _lp[2] : e.dx1, tz = e.fitted ? _lp[3] : e.dz1;
+        if (near && n.afterFit) curbOf(n);
+        laneP(ag, n, R, pickLane(ag, n, 1));
+        const qx = _lp[6], qz = _lp[7], dx = n.fitted ? _lp[2] : n.dx0, dz = n.fitted ? _lp[3] : n.dz0, det = tx * dz - tz * dx;
+        const u = Mabs(det) > 0.05 ? ((qx - ax) * dz - (qz - az) * dx) / det : -1, ok = !join && u > 0 && u < 3 * R;
+        ag.cv = [ax, az, ok ? ax + tx * u : (ax + qx) / 2, ok ? az + tz * u : (az + qz) / 2, qx, qz, R, 0];
       }
     }
     const cv = ag.cv;

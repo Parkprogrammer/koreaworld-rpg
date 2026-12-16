@@ -711,6 +711,65 @@ try {
       assert.ok(bus.active && bus.edge===lane && bus.motion[0]>34 && bus.lo>4);
       assert.ok(step<.65 && lateral<.15 && off===0);
     }
+
+    // 우면산터널 지상로에서 좌회전한 직후 다음 우회전이 잡히는 경우.
+    // 느린 정체를 가정해 속도만 4m/s로 제한한다. 좌회전 도중 새 목표
+    // 차로로 점프하거나, 이후 곡선의 꺾인 점에서 차량이 튀면 안 된다.
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const south=road(3033,9394,3061,9470), link=road(3061,9470,3081,9525);
+      const west=road(3081,9525,3050,9543);
+      const car=place('sedan',6,south,link,0,-3.27,turnOf(south,link),
+        [70.25,4,0,3,3060.36,0,9458.79,.346,.938]);
+      const limit=car.maxSpeed;
+      car.maxSpeed=4;
+      car.n2e=link; car.n2=west;
+      face(car);
+      let step=0,lateral=0,off=0,changed=false;
+      for (let k=0;k<440;k++) {
+        const m=car.motion,x=m[4],z=m[6],dx=m[7],dz=m[8];
+        traffic.setSimTime(71+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (car.edge!==link) continue;
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        lateral=Math.max(lateral,Math.abs((x-m[4])*dz-(z-m[6])*dx));
+        off+=outsideCorners(car,.5)+outsideCorners(rendered(car),.5);
+        if (car.cv?.[7] && car.lane) changed=true;
+        if (m[0]>38) break;
+      }
+      car.maxSpeed=limit;
+      console.log('Umyeon consecutive turns',{step,lateral,off,changed});
+      assert.ok(car.active && car.edge===link && car.motion[0]>38 && car.lane===3 && car.lo>4);
+      assert.ok(!changed && step<.45 && lateral<.12 && off===0);
+    }
+
+    // 같은 지상 분기에서 유턴하는 11m 버스의 후미가 직진 SUV와
+    // 겹치지 않아야 한다. 물리 방향과 실제 화면의 회전각 모두 검사한다.
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const south=road(3033,9394,3061,9470), bend=road(3061,9470,3086,9464);
+      const through=road(3061,9470,3050,9543);
+      const bus=place('greenBus',1,south,bend,0,-3.275,turnOf(south,bend),
+        [63.077,11.5,0,0,3057.879,52.296,9452.056,.346,.938]);
+      const suv=place('suv',1,south,through,1,.175,turnOf(south,through),
+        [51.939,14.7,0,0,3050.791,51.599,9442.797,.346,.938]);
+      face(bus); face(suv);
+      let gap=Infinity,off=0,yaw=0,step=0;
+      for (let k=0;k<120;k++) {
+        const m=bus.motion,x=m[4],z=m[6],angle=m[9];
+        traffic.setSimTime(180+(416+k)/30);
+        traffic.update(1/30,st.pos,null);
+        gap=Math.min(gap,bodyGap(bus,suv));
+        off+=outsideCorners(bus,.5)+outsideCorners(rendered(bus),.5)
+          +outsideCorners(suv,.5)+outsideCorners(rendered(suv),.5);
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        yaw=Math.max(yaw,Math.abs(Math.atan2(Math.sin(m[9]-angle),Math.cos(m[9]-angle))));
+      }
+      console.log('Umyeon bus swing',{gap,off,yaw,step});
+      assert.ok(bus.active && bus.edge===bend && bus.motion[0]>16);
+      assert.ok(suv.active && suv.edge===through && suv.motion[0]>16);
+      assert.ok(gap>=0 && off===0 && step<.7 && yaw<.09);
+    }
   }
 } finally {
   globalThis.fetch = origFetch;
