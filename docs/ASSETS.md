@@ -129,6 +129,7 @@ rooftops and solid building volumes, including the taller west wing at SFC.
 
 | Model / 모델 | Reference and detail / 참고 자료와 구현 범위 |
 | --- | --- |
+| [Sejong Grand Theater / 세종문화회관 대극장](../scripts/blender/block_sejong.py) `sejong-center.glb` | [Plan / 배치도](https://www.sejongpac.or.kr/portal/main/contents.do?menuNo=200357), [front / 정면](https://www.sejongpac.or.kr/portal/main/contents.do?menuNo=200358), [roof / 지붕](https://commons.wikimedia.org/?curid=158857666). Six front columns and two bronze grille patterns. The ribbon reliefs are original. 정면 기둥 여섯 개와 두 종류의 청동 격자를 구현하고 부조는 리본 무늬로 새로 디자인했습니다. |
 | [Money Museum / 한국은행 화폐박물관](../scripts/blender/block_bank.py) `bank-of-korea.glb` | [2024 facade / 정면](https://commons.wikimedia.org/wiki/File:Bank_of_Korea_Museum_20240219.jpg). End towers, arched dormer and portico. 양끝 탑과 아치창, 석재 현관을 만들었습니다. |
 | [Doota / 두타몰](../scripts/blender/block_doota.py) `doota-mall.glb` | [East elevation / 동쪽](https://commons.wikimedia.org/wiki/File:Buildings_of_the_Doota_Mall_near_Dongdaemun_Market.jpg). Sloping atrium and retail floors. 경사진 유리벽과 상가 층을 지도에 맞췄습니다. |
 | [Kyobo / 광화문 교보빌딩](../scripts/blender/block_kyobo.py) `kyobo-gwanghwamun.glb` | [Sejong-daero / 세종대로](https://commons.wikimedia.org/wiki/File:Sejong-daero_looking_north.jpg). Ceramic bands and west entrance. 수평 외장 띠와 서쪽 출입구를 표현했습니다. |
