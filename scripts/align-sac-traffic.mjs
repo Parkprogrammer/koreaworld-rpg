@@ -2,6 +2,7 @@
 // general simplifier. Keep the 1 m map codec, directed IDs and junctions.
 // The finer interior points and widths come from the rendered road tiles.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { decodeChunk, encodeChunk, RFLAG_ONEWAY } from '../src/chunk-format.js';
 import { hdNear } from '../public/traffic-ext/hd-roads.js';
@@ -26,11 +27,30 @@ const ribbons = [
   [18, 0, [3059.1,9436.2,3072.1,9468.6,3074.9,9474.1], [3007.8,9288.1,3015.5,9308.2]],
 ];
 const pending = [];
+// The optional building renderer keys its instance records to the entire
+// tile, including the road bytes. Preserve every assignment and its order.
+const indexFile = new URL('../data/arch-map/index.json',root);
+const indexSource = fs.readFileSync(indexFile,'utf8');
+const archive = JSON.parse(indexSource);
+const hash = bytes => createHash('sha256').update(bytes).digest();
 let bytesChanged = false;
 const roads = [18,19].flatMap(z => {
-  const path = new URL('c_6_'+z+'.bin',root), bytes = fs.readFileSync(path);
+  const name = 'c_6_'+z+'.bin';
+  const path = new URL(name,root), bytes = fs.readFileSync(path);
   const {tx,tz,buildings,roads} = decodeChunk(bytes);
   assert.equal(tx,6);assert.equal(tz,z);
+  const sidecar = new URL('../data/arch-inst/6_'+z+'.bin',root);
+  const inst = fs.readFileSync(sidecar), ref = archive.chunks[name];
+  assert.equal(inst.toString('ascii',0,4),'ARCH');
+  assert.equal(inst.readUInt16LE(4),2);
+  assert.equal(inst.readUInt16LE(6),48);
+  assert.equal(inst.readInt16LE(8),tx);
+  assert.equal(inst.readInt16LE(10),tz);
+  assert.equal(inst.length,48+28*inst.readUInt16LE(12));
+  assert.equal(inst.readUInt16LE(14),buildings.length);
+  assert.equal(ref.count,buildings.length);
+  assert.equal(ref.chunkSha256,hash(bytes).toString('hex'),name);
+  assert.equal(inst.toString('hex',16,48),ref.chunkSha256,name);
   const encode = () => Buffer.from(encodeChunk(tx,tz,buildings,roads));
   assert.ok(encode().equals(bytes), 'Unexpected tile encoding for '+z);
   for(const [tile,c,before,after] of ribbons) if(tile===z) {
@@ -43,7 +63,13 @@ const roads = [18,19].flatMap(z => {
     if(c===0) found[0].flags&=~RFLAG_ONEWAY;
   }
   const next=encode();
-  if(!next.equals(bytes)) pending.push({path,bytes,next});
+  if(!next.equals(bytes)) {
+    assert.deepEqual(decodeChunk(next).buildings,buildings);
+    const digest=hash(next), updated=Buffer.from(inst);
+    ref.chunkSha256=digest.toString('hex');
+    digest.copy(updated,16);
+    pending.push({path,bytes,next,sidecar,inst,updated});
+  }
   const record=map.chunks['6,'+z];
   assert.ok(record.bytes===bytes.length || record.bytes===next.length);
   if(record.bytes!==next.length) bytesChanged=true;
@@ -142,9 +168,17 @@ if (process.argv.includes('--check')) {
 } else if (changed.length || pending.length || bytesChanged || boundsChanged) {
   const data = prepareRoadData(JSON.parse(source),map);
   assert.equal(fs.readFileSync(file,'utf8'),source);
-  for(const {path,bytes} of pending) assert.ok(fs.readFileSync(path).equals(bytes));
+  assert.equal(fs.readFileSync(indexFile,'utf8'),indexSource);
+  for(const {path,bytes,sidecar,inst} of pending) {
+    assert.ok(fs.readFileSync(path).equals(bytes));
+    assert.ok(fs.readFileSync(sidecar).equals(inst));
+  }
   data.write();
-  for(const {path,next} of pending) fs.writeFileSync(path,next);
+  for(const {path,next,sidecar,updated} of pending) {
+    fs.writeFileSync(path,next);
+    fs.writeFileSync(sidecar,updated);
+  }
+  if(pending.length) fs.writeFileSync(indexFile,JSON.stringify(archive));
   fs.writeFileSync(file,JSON.stringify(map));
 }
 console.log('Seoul Arts Center, updated',changed.length,'roads and',pending.length,'tiles, lane bounds changed:',boundsChanged);
