@@ -128,7 +128,7 @@ def deck(group, x0, x1, half_depth, level, fascia_end=None):
             (x1-x0, 0.19, 0.29))
 
 
-def rail(group, start, end, level, intervals=None):
+def rail(group, start, end, level, intervals=None, *, shared_end=False):
     a = Vector((*start, level))
     b = Vector((*end, level))
     span = (b-a).length
@@ -145,7 +145,7 @@ def rail(group, start, end, level, intervals=None):
     else:
         outward = Vector((1 if start[0] > 0 else -1, 0))
     count = intervals or ceil(span/0.62)
-    for i in range(count+1):
+    for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
         post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
@@ -153,6 +153,11 @@ def rail(group, start, end, level, intervals=None):
              seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
+    if shared_end:
+        # Preserve subsequent timber colors and footing relief. The omitted
+        # shoe and cap used one sample per side and one tint each.
+        for _ in range(4+1+6+1):
+            random.random()
 
 
 def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False):
@@ -512,8 +517,12 @@ def build_wing():
             x = landing_end+0.26*(step+0.5)
             box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
                 (0.26, 2.34, top-level+0.13))
+        # In views 3309 and 3311 three low caps lead into the first tall
+        # upright. The rail starts inboard of the entrance column.
+        rail_start = start+0.36 if level == lower else start
         for y in (-1.22, 1.22):
-            rail("wing-rails", (start, y), (end, y), level, intervals)
+            rail("wing-rails", (rail_start, y), (end, y), level, intervals,
+                 shared_end=level == lower)
     for i in range(5):
         top = 0.19+(lower-0.19)*(i+1)/5
         box("wing-stairs", "stone" if i < 2 else "deck",

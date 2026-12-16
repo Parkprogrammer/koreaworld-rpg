@@ -185,3 +185,19 @@ For each GLB, cast toward the center from Blender Y +/-0.75 at X -2.82, 0 and 2.
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the pond rail post spacing against column axes in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Count visible intervals in the central and end bays before adjusting spacing. Keep the separate bearing check and limits of 919,832 bytes, 26,529 triangles and one draw.
 
 다음은 남원 광한루다. 2020년 11월 정면도 A-06과 2015년 연못 쪽 사진에서 가운데 칸과 끝 칸의 기둥 사이 난간 간격 수를 대조한다. 방위는 따로 확인하고 919,832바이트, 삼각형 26,529개, 드로 콜 1회 이내로 유지한다.
+
+## Stair rail junction / 익랑 난간 단차
+
+[KHS](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) identifies the relocated pavilion and its four by three main bays and three by one stair wing. The [24 April 2024 survey, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) locates the wing between column pairs 1/25 and 4/22. Its approach photo shows a single rail step near the second pair. The plan gives no rail offsets.
+
+In Steve46814's 18 October 2007 [stair oblique 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), three low caps are visible between the entrance post and the first high upright. The lower handrail ends against that upright. The [front oblique 3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) also shows three low caps. The far rail is partly hidden, so matching the sides is an estimate.
+
+[Before](jecheon-cheongpung-hanbyeongnu-rail-step-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-rail-step-after.jpg) use a 54 mm camera at Blender (-12.5, -6, 2.08) looking at (-10.78, -1.22, 1.62). The fourth low support overlapped the tall one. The low rail now begins an estimated 0.36 m from the deck end, with 0.54 m spacing. The step stays at estimated X -10.16 m. On both reimports, group cap vertices at Blender Z 1.84 and 2.20 m within 0.085 m of Y +/-1.22 m. Each side went from four to three low caps at X -11.78, -11.24 and -10.70 m, retaining seven high caps. The [front](jecheon-cheongpung-hanbyeongnu-rail-step-after-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-rail-step-after-wing.jpg) retain the open raised floor, bracket tiers, swept main ridge and lower gabled approach. Keep unplaced pending plinth, bearing and grade checks.
+
+2024년 조사 보고서 228쪽과 230쪽에서 이전한 한벽루의 본루 정면 네 칸과 익랑 세 칸, 둘째 기둥 쌍 부근의 난간 단차를 대조했다. 2007년 10월 18일 사진 두 장에서 낮은 난간 받침 세 개와 높은 첫 받침에 닿는 손스침을 확인했다. 겹친 받침을 없애고 블렌더에서 양쪽 모두 낮은 받침 세 개와 높은 받침 일곱 개를 확인했다. 시작점은 마루 끝에서 0.36 m, 간격은 0.54 m로 추정했다. 반대편도 같은 간격으로 가정했다. 정면과 사선에서 마루와 공포, 본루와 익랑 지붕선을 확인했다. 기단 중심과 방위, 지면 높이 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), check the eastern wing's estimated 15 rail panels against [A-06, November 2020](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and a dated unobstructed oblique. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) loses the end behind foliage. Retain the count until the last upright is visible. Check bearing separately and stay within 908,304 bytes, 26,133 triangles and one draw.
+
+다음은 남원 광한루 동쪽 익랑이다. 2015년 사진에서 나무에 가린 끝 기둥을 2020년 11월 정면도와 촬영일이 확인되는 사선 사진으로 대조한다. 확인 전에는 추정한 난간판 15개를 유지한다. 방위는 별도로 검증하고 908,304바이트, 삼각형 26,133개, 드로 콜 1회 이내로 유지한다.
