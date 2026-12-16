@@ -58,7 +58,7 @@ def tiled_slope(group, surface, width, double_eave, pitch=0.54):
 
 
 def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
-         eave, shoulder, crest, rotation=False, ridge_exponent=4):
+         eave, shoulder, crest, rotation=False, ridge_exponent=4, wing_step=None):
     """A paljak roof, with a lower end hip and a timber gable above it."""
     def world(x, y, z):
         if rotation:
@@ -88,9 +88,40 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
         return world(side*(half_length+(ridge_half-half_length)*t),
                      u*(half_depth+(gable_depth-half_depth)*t), lower(u, t))
 
+    if wing_step:
+        # A-06 and A-09 show a shared skirt below two nested gables.
+        # Only the upper courses step up toward the main pavilion.
+        start, split, raised = wing_step
+
+        def wing(u, t, side, high):
+            # Each half runs west to east with its own normalized coordinate.
+            s = max(0, 2*t-1)
+            x, y, z = slope(0 if high else u, t, side)
+            if high:
+                x = start + u*(split-start)
+                z += s*(raised-crest + 0.42*u**2)
+            else:
+                x += (split-center[0])*(1-u)
+                z += s*(0.55*(1-u)**3)
+            return x, y, z
+
+        for side in (-1, 1):
+            for high, width in ((True, split-start), (False, center[0]+half_length-split)):
+                tiled_slope(group, lambda u, t: wing((u+1)/2, t, side, high),
+                            width, True)
+            rows = (0.5, 0.67, 0.84, 1)
+            edge = [wing(1, t, side, True) for t in rows]
+            strip = edge + [wing(0, t, side, False) for t in rows[1:]]
+            faces = [(0, 4, 1), (1, 4, 5, 2), (2, 5, 6, 3)]
+            mesh(group, "wood", strip, faces if side < 0 else [f[::-1] for f in faces])
+            tube(group, "ridge", edge, 0.09)
+        for high in (True, False):
+            tube(group, "ridge", [wing(i/12, 1, 1, high) for i in range(13)], 0.13)
+
     for side in (-1, 1):
-        tiled_slope(group, lambda u, t: slope(u, t, side), half_length*2, not rotation)
-        if rotation and side < 0:
+        if not wing_step:
+            tiled_slope(group, lambda u, t: slope(u, t, side), half_length*2, not rotation)
+        if (rotation or wing_step) and side < 0:
             continue
         tiled_slope(group, lambda u, t: hip(u, t, side), half_depth*2, not rotation)
         rim = [slope(side, t, -1) for t in (0.5, 0.67, 0.84, 1)]
@@ -109,7 +140,8 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
                 box(group, "wood", point, size if not rotation else (size[1], size[0], size[2]), 0.18)
         for face in (-1, 1):
             tube(group, "ridge", [slope(side, i/24, face) for i in range(25)], 0.09)
-    tube(group, "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.13)
+    if not wing_step:
+        tube(group, "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.13)
 
 
 def stone_pier(group, x, y):
@@ -288,8 +320,8 @@ def east_wing():
     # KHS east elevation A-09 and right-side view, nine panels on the return.
     pond_rail("east-apron-and-rail", -5.75, 0.24, 17.72, False, pierced=True)
     pond_rail(group, 8.01, 17.72, 0.24, True)
-    roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09)
-    roof("wing-junction-roof", (8.93, -2.72), 3.42, 4.42, 2.39, 1.85, 5.40, 6.61, 8.62)
+    roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09,
+         wing_step=(6.54, 11.32, 8.89))
 
 
 def stair_cover(name, start, end, eave, crest):

@@ -123,8 +123,24 @@ On the reimported GLBs, 76 mm rays crossed each board perpendicular to its face.
 
 2020년 11월 국가유산청 배면도 A-07에서 계단 양옆의 난간 위치를 확인했다. 2020년 9월 25일 공개된 북쪽 사진에서 가운데가 크고 양옆이 작은 투각 구멍이 보인다. 파일명은 9월 20일을 가리키지만 촬영일은 별도로 확인하지 못했다. 직사각형 틈을 투각 판으로 바꿨다. 양쪽 각 열 장, 서쪽 간격 0.649 m와 동쪽 0.636 m, 두께 55 mm와 구멍 높이 90 mm, 색과 윤곽은 추정이다. 연못 쪽 전후 화면에서 용마루 양 끝, 기둥 사이, 익랑 연결과 난간을 비교했다. 다시 불러온 모형에서 판 85장의 광선 검사 680건을 통과했다. 연못 방향은 약 187도로 추정하며 중심, 방위와 지면 높이 확인 전까지 배치하지 않는다.
 
+## East wing roof junction / 동쪽 익랑 지붕 연결부
+
+The November 2020 KHS [south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) shows the upper ridge dropping about 11 pixels near the join, with a 10 m scale bar about 162 pixels long. The lower edge continues out to the east corner. In the [east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), two gable peaks sit above one low eave. The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) confirms the main roof overlaps the wing. Trees hide part of the junction. The drawings give a stronger constraint on its profile.
+
+| Blender view | Before | After |
+| --- | --- | --- |
+| Pond, five bays and raised rail | [Front](namwon-gwanghallu-step-front-before.jpg) | [Front](namwon-gwanghallu-step-front-after.jpg) |
+| Looking west along the ridges | [East](namwon-gwanghallu-step-east-before.jpg) | [East](namwon-gwanghallu-step-east-after.jpg) |
+| Junction from (23, -31, 12) toward (11, -4, 7), 11 m frame | [Detail](namwon-gwanghallu-step-joint-before.jpg) | [Detail](namwon-gwanghallu-step-joint-after.jpg) |
+
+Two overlapping hip roofs produced an extra turned-up corner. The revised slopes meet below a narrow timber gable. The step at local X 11.32 m drops from 9.31 to 8.64 m at the ridge centerlines. That 0.67 m difference, the 4.98 m eave datum, rear symmetry and hidden intersection with the main roof are estimates. The front and east views retain the raised main ridge tips, open column spacing, pond rail and lower wing.
+
+On both reimports, cast down from Blender Z 14 m at X 10.65, 10.95, 11.15, 11.50, 11.80, 12.10, 12.35 and 12.60 m. At Y -7.12 and 1.68 m the old surface peaked at 5.948 m before falling to about 5.01 m. All 16 new samples hit at 5.008 m. At Y -2.72 m the revised ridge falls from 9.395 to 8.704 m across the join. Five main ridge samples at Y 0 and X 0, +/-3.5 and +/-7 m were unchanged to 1 mm. The asset uses 919,832 bytes, 26,529 triangles, one draw and no images. The two OSM edges above still give 96.99 and 96.98 degrees true. Keep unplaced pending independent confirmation of the plinth center, grade and bearing.
+
+2020년 11월 국가유산청 정면도 A-06에서 익랑 용마루는 한 단 낮아지고 아래 처마는 동쪽 끝까지 이어진다. 우측면도 A-09에서 박공 두 개가 한 처마 위에 보인다. 2015년 연못 쪽 사진에서는 나무가 연결부 일부를 가린다. 두 지붕이 겹쳐 생긴 여분의 처마 모서리를 없앴다. 연결 위치 X 11.32 m, 용마루 단차 0.67 m, 처마 높이 4.98 m와 뒤쪽 형상은 추정이다. 정면, 동쪽과 사선에서 전후 모습을 대조하고 각 모형에서 광선 29개로 처마와 용마루를 확인했다. 본루 기둥 간격과 연못 쪽 난간을 유지했다. 기단 중심, 지면 높이와 방위를 따로 확인하기 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), check the projecting curb supports against [October 2012 views 01 and 04](https://dapsa.kr/blog/?p=48137) and [August 2015 view 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Test whether the modeled 0.33 m width and square ends hold at the outer spans before revising them. Keep the three spans and dragon stones intact pending clearer underside evidence. Stay within 1,165,228 bytes, 16,224 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb projection above the broad outer arch with the adjoining center span in [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) and [August 2015 view 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check the exposed support heights relative to the curb before changing the broad arch. Preserve the three openings and dragon stones, 1,165,228 bytes, 16,224 triangles and one draw as limits.
 
-다음은 보성 벌교 홍교 양 끝 경간의 돌출 받침이다. 2012년 10월 사진 01과 04, 2015년 8월 사진 3에서 폭 0.33 m 추정값과 각진 끝 모양을 대조한다. 아래쪽 근거가 더 확보되기 전에는 세 경간과 용두석을 유지한다. 1,165,228바이트, 삼각형 16,224개, 드로 콜 1회 이내로 제한한다.
+다음은 보성 벌교 홍교의 넓은 바깥 홍예다. 2012년 10월 사진 03과 04, 2015년 8월 사진 3에서 가장자리 돌 대비 받침의 노출 높이를 가운데 경간과 대조한 뒤 수정 여부를 판단한다. 세 홍예와 용두석을 유지하고 1,165,228바이트, 삼각형 16,224개, 드로 콜 1회 이내로 제한한다.
