@@ -246,10 +246,12 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
 
 
 def painted_upright(group, x, y):
-    # Rotate the profile and its strap together to face west on the return.
+    # Rotate the profile and its strap together to face out on each return.
     def point(u, v, height):
         if group == "west-apron-and-rail":
             u, v = v, -u
+        elif group == "east-apron-and-rail":
+            u, v = -v, u
         return x+u, y+v, FLOOR+height
 
     # KHS 2015 pond view, square red stem and a green flare under the cap.
@@ -310,8 +312,8 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.069, 0.069)]
-        # The visible wing repeats the painted shoulders. Infer the obscured run.
-        if group in ("pond-apron-and-rail", "west-apron-and-rail") and 0 < i < sections:
+        # April 2016 southeast views show the flare turning the wing corner.
+        if group.endswith("-apron-and-rail") and 0 < i < sections:
             painted_upright(group, x, y)
         elif 0 < i < sections:
             seated_post(group, x, y, levels, 4)
