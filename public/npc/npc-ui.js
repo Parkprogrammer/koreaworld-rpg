@@ -1,7 +1,7 @@
 import { bondStatus, seoulDay } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
-import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie } from './citizen-ties.js';
+import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
 import { destinations, selectedStop, outingReplies, outingTurn, friendWalk, askFriend, directionLabel,
   walkStory, reverseStart, reverseWalk, familiarStep } from './outing.js';
 import { memoryLine, recallLine, promiseTurn, promiseHint, promiseReplies, rumourTurn, rumourReplies, discretionChoice } from './memory-lines.js';
@@ -286,7 +286,7 @@ export function create(X) {
         // the last few metres on foot to the waiting person, not the pin.
         id,name:p.label,x:a.x,z:a.z,start:row[0],end,again:last?.tags[2] === p.label,
         justNow:() => seconds - a.wt < 15,
-        near:() => canChat(n,a) && nearbyAdult(n) === a,
+        near:() => canChat(n,a) && nearbyAdult(n) === a && seeGuest(a,st.pos,X.coll),
         here:() => !S.disposed && findAg(id) === a && a.wt > 0 && canStop(a) && Math.hypot(a.x-x,a.z-z) < 25 &&
           effH() >= row[0] && effH() < end,
         met() {
@@ -296,6 +296,8 @@ export function create(X) {
         release() {
           waiting = undefined;
           delete a.meetUntil;
+          delete a.meetTurn;
+          delete a.sight;
           if (a.wt > 0 && a.wt <= seconds && canStop(a) && !a.st && !a.dgT) a.wt = Math.min(a.wt,.5);
         },
       };

@@ -8,8 +8,9 @@ export { holyDay };
 // Recover the destination without changing the social state. Carry the
 // handle in front of the chest first, then out to the companion's side.
 function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
-  const back = g.time == null ? 0 : max(0, g.t - (now-g.time)/.38);
-  if (shared && shared.weight >= back) {
+  const before = g.t || 0;
+  const dt = g.time == null ? 0 : max(0,now-g.time);
+  if (shared && shared.weight >= before) {
     const x = shared.x-a.x, z = shared.z-a.z, w = shared.weight;
     const gx = .12 + (cy*x-sy*z-.12)/w, gz = (sy*x+cy*z)/w;
     // Shorter holders tuck the grip in. Move it outside the elbow when
@@ -24,18 +25,21 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   // A pause can end sharing in one step. Return from the current pose,
   // including if the pair breaks up halfway through the handover.
   g.time = now;
-  const t = g.t = max(shared ? shared.weight : 0,back);
-  const k = g.mix = t*t*(3-2*t);
   g.exchange = g.tx*side < 0 ? Math.sign(side) : 0;
+  // Walking half a metre can take just a quarter second. Give each
+  // arm time to lift and lower without slowing the actual walk.
+  const step = dt / (g.exchange ? 1 : .62);
+  const t = g.t = max(before-step,min(before+step,shared ? shared.weight : 0));
+  const k = g.mix = t*t*(3-2*t);
   const b = g.exchange ? max(0,(t-.3)/.7) : t;
   const x = g.side = side + (g.tx-side)*k;
-  const z = forward + (g.tz-forward)*b*b*(3-2*b);
+  const z = forward + (g.tz-forward)*b*b*(3-2*b) + .40*k*(1-k);
   g.x = a.x + cy*x + sy*z;
   g.z = a.z - sy*x + cy*z;
   g.y += (a.y+g.ty-g.y)*k;
   const span = 1+.55*k, m = matrix.elements;
   m[0]*=span; m[2]*=span; m[8]*=span; m[10]*=span;
-  if (!t) a.passGrip = null;
+  if (!t && !shared) a.passGrip = null;
 }
 
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
@@ -451,13 +455,14 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if ((rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
           const grip = shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
           const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
-          const side = (q & 1 ? .21 : -.21) + beat[0], forward = .34 + beat[2];
+          const side = (q & 1 ? .21 : -.21) + beat[0], h = a.hM || 1.6;
+          const forward = .34 + beat[2] + max(0,h-1.68)*.3;
           grip.x = a.x + cy * side + sy * forward;
           grip.z = a.z - sy * side + cy * forward;
           // Follow the hips through the same sit/stand fade as the body.
           // A fixed fraction of standing height puts a short user's grip
           // below the lap and the canopy through the head on entry.
-          const h = a.hM || 1.6, fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
+          const fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
           const sit = a.sit ? 1 - fade : a.fadeMode === -2 ? fade : 0;
           grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .39 + beat[1];
           m4.makeRotationY(a.yaw);

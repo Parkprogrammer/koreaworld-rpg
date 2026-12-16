@@ -4,7 +4,7 @@ import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
 import { outingGuide } from './outing-path.js';
-import { clearForChat, canStop, sameLevel, canPauseForChat, inConversation, canApologize, settleBump } from './citizen-ties.js';
+import { clearForChat, canStop, sameLevel, canPauseForChat, inConversation, canApologize, settleBump, seeGuest, faceGuest } from './citizen-ties.js';
 import { apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
@@ -1503,6 +1503,10 @@ export function createNpcManager(
         if (nc && a.w === st?.pos) a.nodAt = simT;
         a.chatNod = false;
       }
+      const reserved = a.meetUntil > h && a.wt > 0;
+      const arriving = reserved && walking && !ride && !st?.bike && !st?.inCar && st?.onGround !== false &&
+        !globalThis.__game?.traffic?.riding && dp < 8 && dp > .55 && canPauseForChat(a) && seeGuest(a,playerPos,coll);
+      if (!arriving && a.meetTurn) a.meetTurn.arc = 0;
       const tk = open && sel && sel.uuid === a.npc?.uuid && dp < 4.5 && sameLevel(a,playerPos) && clearForChat(a,playerPos,coll) &&
         (!cr ? canStop(a) : walking && !ride && !st?.bike && !st?.inCar && st?.onGround !== false &&
           !globalThis.__game?.traffic?.riding && canPauseForChat(a) && paved(a.x,a.z));
@@ -1516,7 +1520,7 @@ export function createNpcManager(
       if (a.bondLeave && dp > 9) a.gw = a.bondLeave = 0;
       // 아는 시민(호감 .1 이상이거나 대화한 적 있음)은 길에서 먼저 알아보고 잠깐 서서 손 흔들며 인사한다. 인사마다 호감이 조금 오른다.
       // 단골 얼굴: 대화하지 않아도 20분 넘게 간격을 두고 세 번 마주친 시민은 얼굴을 익혀 먼저 아는 척한다 (seen, localStorage)
-      if (walking && dp < 4.5 && !(a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
+      if (!reserved && walking && dp < 4.5 && !(a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
         a.gw = simT + 90; const u = a.npc.uuid, cm = chatMap.get(u), sn = seen[u] || (seen[u] = [0, 0]), now = Date.now(); let af = pAff.get(u) || 0, fr = 0;
         const dd = deeds[u], dl = dd && now - dd[2] < 2.6e9 &&
           (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
@@ -1661,10 +1665,11 @@ export function createNpcManager(
       } else if (nc) { lx = a.w.x - a.x; lz = a.w.z - a.z; lk = 7; }
       else if (spc) { lx = a.specX - a.x; lz = a.specZ - a.z; lk = 8; }
       else if (gr) { lx = a.grW.x - a.x; lz = a.grW.z - a.z; lk = 4.5; }
+      else if (arriving) faceGuest(a,playerPos,simT,dt,isR || wxm === 'snow',tk);
       else if (hl || tk) { lx = px - a.x; lz = pz - a.z; lk = 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; }
-      a.gesture = idleCue(a, dt, mv || kr || a.st?.peer || nc || tk || gr || hl || spc || a.wv > 0, isR || wxm === 'snow', h);
+      a.gesture = idleCue(a, dt, mv || kr || a.st?.peer || nc || tk || gr || hl || spc || arriving || a.wv > 0, isR || wxm === 'snow', h);
       const idleMode = a.wt > 0 && a.sit ? -2 : a.wv > 0 ? -3 : a.gesture === 'phone' ? -1 : 0;
       const phase = stepGait(a, mv ? hy(a.x - startX, a.z - startZ) : 0, dt, mv, idleMode);
       // 막혀서 제자리에서 허우적대면(5초에 1.2m도 못 감) 시야 밖에서만 다시 배치한다. 신호 대기와 A* 이동 중에는 길을 건너뛰지 않는다.
@@ -1707,7 +1712,7 @@ export function createNpcManager(
       // 고개 돌리기: 걸어서 6.5m 안으로 지나가는 플레이어를 앞쪽에서 1.6초쯤 힐끗 보고 고개를 되돌린다(말 거는 상대면 계속 본다).
       // 사람마다 보는 성향이 다르고(아이는 더 자주), 걷다가 가끔 옆 가게 쪽도 본다
       let ht = 0; a.chat = 0;
-      const partner = tk || (onBench && hl) ? playerPos : nc || gr || a.st?.peer;
+      const partner = tk || arriving || (onBench && hl) ? playerPos : nc || gr || a.st?.peer;
       if (a.st?.peer && !mv) a.chat = 1;
       if (partner && (!a.sit || onBench)) {
         if (onBench) a.chat = 1;

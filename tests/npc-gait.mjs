@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { idleCue, stepGait, stepPosture, writeFade, blendPoses } from '../public/npc/gait.js';
 import { getArchetypeCadence } from '../public/npc/core.js';
+import { faceGuest, seeGuest } from '../public/npc/citizen-ties.js';
 import { PB, bindAnkles, stepCitizenMotion, restoreGrip } from '../public/avatar/avatar-motion.js';
 import { create } from '../public/npc/npc-geo.js';
 import { create as places } from '../public/npc/npc-places.js';
@@ -59,6 +60,15 @@ assert.ok(shader.indexOf('if(aFade.z>0.') > shader.indexOf('bM(_b0,_y0'));
 assert.ok(shader.indexOf('if(aFade.z>0.') < shader.indexOf('float _hq='));
 assert.ok(shader.includes('float _pq=') && shader.includes('if(uv.y>5.)'));
 
+const greeter = {x:0,y:0,z:0,yaw:0}, guest = {x:0,y:0,z:5};
+assert.equal(seeGuest(greeter,guest,{hits:p=>p.z===1.5}),false);
+assert.equal(seeGuest(greeter,{...guest,x:1},{hits:()=>false,kindAt:(x,z)=>z>3 && z<4 ? 1 : 2}),false);
+assert.equal(seeGuest(greeter,{...guest,y:5},{}),false);
+faceGuest(greeter,guest,8,.033,true,false);
+assert.equal(greeter.nodAt,8);
+faceGuest(greeter,guest,9,.033,false,false);
+assert.ok(!greeter.wv,'a nod counts, no second greeting as the rain stops');
+
 const scene = new THREE.Scene();
 const props = await places({ getJ: async p => JSON.parse(fs.readFileSync('public/'+p)), scene, THREE,
   toX:x=>x, toZ:z=>z, wx:()=> 'rain', ok:()=>true, ar:{} });
@@ -75,6 +85,34 @@ for (const body of ['m', 'f']) {
   const ins = { m, w, mx, ac, pb, ankles: bindAnkles(pb), p: { body }, sh: [], sc0: 1 };
   const foot = new THREE.Vector3(), ankle = new THREE.Vector3();
   const sc = (body === 'f' ? 1.61 : 1.74) * .87 / (pb[9].getWorldPosition(foot).y - pos.y);
+  // Actual street rig, including its world origin and non-uniform scale.
+  const shoe = i => pb[10+i].localToWorld(new THREE.Vector3(0,.12,.022));
+  for (const [hz,angle,cut,width] of [[30,3.04,0,1], [60,-3.1,0,1.14], [30,-1.52,.43,.84],[120,.97,0,1],[16,-1.78,0,1.21]]) {
+    const a = { x:pos.x, y:pos.y, z:pos.z, _gy:pos.y, yaw:1.7, gaitMode:0, gesture:'none' };
+    const p = {x:pos.x+5.5*Math.sin(1.7+angle), z:pos.z+5.5*Math.cos(1.7+angle)};
+    const tick=()=>{
+      w.scale.set(width,1,width); w.rotation.y=a.yaw; w.position.copy(pos);
+      stepCitizenMotion(THREE,ins,1/hz,0,a.wv>0 ? 'wave' : undefined,a);
+    };
+    for(let i=0;i<hz*.5;i++) tick();
+    let prev=[shoe(0),shoe(1)], slip=0, worst=0, floor=prev.map(v=>v.y), lift=0, gap=10;
+    for(let f=1;f<=hz*2;f++){
+      if (cut && f/hz >= cut) a.meetTurn=null;
+      else faceGuest(a,p,f/hz,1/hz,false,false);
+      tick();
+      const feet=[shoe(0),shoe(1)];
+      slip+=Math.min(...feet.map((v,i)=>Math.hypot(v.x-prev[i].x,v.z-prev[i].z)));
+      gap=Math.min(gap,feet[0].distanceTo(feet[1]));
+      const dy=feet.map((v,i)=>v.y-floor[i]);
+      worst=Math.max(worst,Math.abs(Math.min(...dy)));
+      for(let i=0;i<2;i++) if(dy[i]>.015) lift|=1<<i;
+      prev=feet;
+    }
+    console.log(body,hz,angle,'planted slip, floor, gap (mm)',...[slip,worst,gap].map(v=>Math.round(v*1000)),lift);
+    assert.ok(slip<.02 && lift===3 && worst<.003 && gap>.18, 'the waiting citizen steps, never spins on both soles');
+    assert.ok(!ins.citizenMotion.mo.pivot);
+    w.scale.setScalar(1);w.position.copy(pos);w.rotation.y=1.7;
+  }
   // A single frame at rest while yielding must not restart the walking clip.
   const step = gaitMode => stepCitizenMotion(THREE, ins, 1/60, 1.35 * gaitMode, undefined,
     { yaw: 1.7, gaitMode, gesture: 'none' });
@@ -154,20 +192,25 @@ for (const body of ['m', 'f']) {
   // Neither endpoint alone detects the old shaft through the face, the
   // half-strength grasp or the jump back across the head after stopping.
   const priorScale = w.scale.clone();
-  for (const side of [-1,1]) {
+  // The trailing companion originally made the departing wrist whip
+  // backwards while the supporting elbow folded onto the shoulder.
+  for (const side of [-1,1]) for (const lag of [false,true]) {
     const width = body==='m' ? 1.2 : .82;
     w.scale.set(width,1,width);
-    const pair = rainWalk(()=>true), dt = 1/60;
+    const pair = rainWalk(()=>true), dt = lag ? 1/30 : 1/60;
     const a = {...pos, yaw:1.7, hM:body==='m' ? 1.74 : 1.61, _walk:{}, npc:{uuid:'rain0', age:26}, p:.15};
-    const peer = new THREE.Vector3(side*.9,0,0).applyQuaternion(rot).add(pos);
+    const peer = new THREE.Vector3(side*(lag?1.05:.9),0,lag?-.71:0).applyQuaternion(rot).add(pos);
     const move = new THREE.Vector3(0,0,1.4*dt).applyQuaternion(rot);
     const hands = [pb[12],pb[13]], prev = hands.map(()=>new THREE.Vector3());
     const fingers = ['Middle3L','Middle3R'].map(n=>m.getObjectByName(n));
     const top = new THREE.Vector3(), last = new THREE.Vector3();
+    const upper = new THREE.Vector3(), lower = new THREE.Vector3(), elbow = new THREE.Vector3();
+    const prevElbow = hands.map(()=>new THREE.Vector3()), axis = new THREE.Vector3();
+    const poles = [.35,-.35].map(x=>new THREE.Vector3(x,-1,-.6).applyQuaternion(rot));
     let shared = false, returned = false;
-    for (let i=0; i<96; i++) {
+    for (let i=0; i*dt<2.65; i++) {
       a._walk.x=a.x; a._walk.z=a.z;
-      const walking = (a.gaitMode = i<43 ? 1 : 0);
+      const walking = (a.gaitMode = i*dt<1.15 ? 1 : 0);
       if (walking) {
         a.x+=move.x; a.z+=move.z; a.p=(a.p+dt)%1;
         w.position.add(move); peer.add(move);
@@ -190,7 +233,18 @@ for (const body of ['m', 'f']) {
       for (let j=0; j<2; j++) {
         hands[j].getWorldPosition(foot);
         if (ins.rainArm.other) assert.ok(Math.hypot(foot.x-a.x,foot.z-a.z)>.14, 'raise hand outside the torso');
-        if (i) assert.ok(prev[j].distanceTo(foot)<.18, 'no instant arm switch');
+        pb[2+j].getWorldPosition(elbow);
+        pb[j].getWorldPosition(upper).sub(elbow);
+        lower.subVectors(foot,elbow);
+        assert.ok(upper.angleTo(lower)>.24, 'no collapsed elbow');
+        axis.subVectors(lower,upper).normalize();
+        upper.addScaledVector(axis,-upper.dot(axis));
+        assert.ok(upper.dot(poles[j])<0, 'elbow stays on the outside of the shoulder to wrist line');
+        if (i) {
+          assert.ok(prev[j].distanceTo(foot)<5.25*dt, 'no instant arm switch');
+          assert.ok(prevElbow[j].distanceTo(elbow)<4.25*dt, 'no elbow flip');
+        }
+        prevElbow[j].copy(elbow);
         prev[j].copy(foot);
       }
       const {active,other} = ins.rainArm;
@@ -198,7 +252,10 @@ for (const body of ['m', 'f']) {
         restoreGrip(ins);
         for (const [b,q] of [...active,...other]) assert.ok(b.quaternion.equals(q), 'release both hands');
       }
-      if (pair.cover===1) shared = true;
+      if (pair.cover===1 && a.passGrip?.t===1) {
+        assert.ok(Math.hypot(top.x-peer.x,top.z-peer.z)<.831, 'keep the companion under the canopy');
+        shared = true;
+      }
       if (shared && !pair.cover && a.soloCanopy && !a.passGrip) returned = true;
     }
     assert.ok(shared && returned);

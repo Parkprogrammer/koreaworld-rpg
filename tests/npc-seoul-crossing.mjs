@@ -192,9 +192,29 @@ if(hongdae){
   assert.ok(npc.refreshCount>before && visit.here() && npc.active.includes(a),'same friend at the agreed stop');
   assert.equal(npc.active.filter(actor=>actor.npc.uuid===id).length,1);
   assert.ok(Math.hypot(x-a.x,z-a.z)<.1 && coll.kindAt(a.x,a.z)!==1);
+  // Walk the Hongdae pavement from behind. A correct drawer response
+  // alone didn't prevent this friend from facing 174 degrees away.
+  const from = st.pos.clone(), length = Math.hypot(x-from.x,z-from.z);
+  let peak=0, wave=0, leads=false;
+  for(let i=0;i<240;i++){
+    const k=Math.min(1-2.5/length,1.45*i/30/length);
+    st.pos.set(from.x+(x-from.x)*k,0,from.z+(z-from.z)*k);
+    st.pos.y=hAt(st.pos.x,st.pos.z);
+    camera.position.copy(st.pos); camera.position.y+=1.6;
+    camera.lookAt(x,a.y+1.6,z); camera.updateMatrixWorld();
+    const yaw=a.yaw, hand=a.wv>0;
+    step();
+    peak=Math.max(peak,Math.abs(yaw-a.yaw));
+    if(a.wv>0 && !hand) wave++;
+    if(Math.abs(a.hdY)>.3 && a.meetTurn?.arc>1) leads=true;
+    assert.ok(visit.here() && Math.hypot(x-a.x,z-a.z)<.1 && !a._crossWalk);
+  }
+  const gap=Math.atan2(st.pos.x-a.x,st.pos.z-a.z)-a.yaw;
+  assert.ok(visit.near() && Math.cos(gap)>.99 && peak<.14 && leads && wave===1,
+    JSON.stringify({gap,peak,leads,wave}));
   visit.release();
   for(let i=0;i<20;i++) step();
-  assert.ok(!visit.here() && !a.meetUntil,'release an unfinished meeting');
+  assert.ok(!visit.here() && !a.meetUntil && !a.meetTurn,'release an unfinished meeting');
   console.log('[PASS] Hongdae appointment through a roster refresh');
   process.exit(0);
 }

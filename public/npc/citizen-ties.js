@@ -20,6 +20,54 @@ export function clearForChat(a, p, coll) {
     coll.kindAt(a.x,a.z,true) !== 1 && coll.kindAt((a.x+p.x)/2,(a.z+p.z)/2,true) !== 1;
 }
 
+// Only the person who agreed to wait scans for a guest. Don't turn toward
+// someone behind a shop or across a lane. Recheck after either moves 25 cm.
+export function seeGuest(a,p,coll) {
+  if (!sameLevel(a,p) || !clearForChat(a,p,coll)) return false;
+  if (!coll?.hits) return true;
+  const v = a.sight ||= {};
+  if (v.point && Math.abs(v.x-p.x)+Math.abs(v.z-p.z)+Math.abs(v.ax-a.x)+Math.abs(v.az-a.z) < .25) return v.ok;
+  v.x=p.x; v.z=p.z; v.ax=a.x; v.az=a.z;
+  const dx=p.x-a.x, dz=p.z-a.z, steps=Math.ceil(Math.hypot(dx,dz)*2);
+  const q = v.point ||= {};
+  for (let i=1;i<steps;i++) {
+    q.x = a.x + dx*i/steps;
+    q.z = a.z + dz*i/steps;
+    if (coll.hits(q,.08) || coll.kindAt?.(q.x,q.z,true) === 1) return v.ok=false;
+  }
+  return v.ok=true;
+}
+
+// Glance first, then commit to a short turn. Fix the landing bearing for
+// its duration so a moving guest doesn't drag a planted foot around.
+export function faceGuest(a,p,now,dt,wet,talking) {
+  const q = a.meetTurn ||= { arc:0, end:now, first:true, standing:true };
+  const dx=p.x-a.x, dz=p.z-a.z;
+  const angle = Math.atan2(dx,dz)-a.yaw;
+  const gap = Math.atan2(Math.sin(angle),Math.cos(angle));
+  if (!q.arc && now >= q.end && Math.abs(gap) > (q.first ? .17 : .83)) {
+    q.start = now + (q.first ? .14 : 0);
+    q.swing = q.arc = gap;
+    q.landing = a.yaw + gap;
+    q.length = .36 + Math.abs(gap)*.31;
+    q.first = false;
+  }
+  if (q.arc) {
+    const t = Math.min(1,Math.max(0,(now-q.start)/q.length));
+    q.arc = q.swing * (1-t*t*(3-2*t));
+    a.yaw = q.landing-q.arc;
+    if (!q.arc) q.end=now+.35;
+  }
+  // One visible acknowledgement, independent of the ordinary friendship
+  // greeting. Keep both hands on the umbrella in rain.
+  if (!q.ack && dt > 0 && dx*dx+dz*dz < 36 && Math.abs(gap)<.53) {
+    q.ack = true;
+    if (wet || talking) a.nodAt = now;
+    else a.wv = 1.95;
+    a.gw = Math.max(a.gw || 0,now + 15);
+  }
+}
+
 // A schedule boundary can fall between two lines. Keep only the actual
 // person in earshot, never another actor with the same UUID or a phone contact.
 export function inConversation(a, p, selected, paved) {

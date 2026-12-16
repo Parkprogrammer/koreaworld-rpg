@@ -309,9 +309,10 @@ export function createMotion(THREE, opt = {}) {
       // wrist outward only at full lateral extension. Keep elbows apart.
       const k = canopy.mix;
       if (k) goal.y -= k*Mx(0,Mn(.022,goal.y-start.y-.14));
-      const share = k == null ? 1 : Mx(k*span,sm((.16-_p1.dot(_Fw))/.21)*sm((Ma(canopy.side)-.4)/.105));
+      const out = k == null ? 0 : sm((.19-_p1.dot(_Fw))/.19)*sm((s*canopy.side-.3)/.18);
+      const share = k == null ? 1 : Mx(k*span,out);
       const cross = canopy.exchange ? 2.4*k*(1-k) : 0;
-      dir.copy(_Rt).multiplyScalar(s*(.28-cross + share*(.50 + span*.21))).addScaledVector(_Fw,.96-share*(.334+span*.55)).normalize();
+      dir.copy(_Rt).multiplyScalar(s*(.28-cross + share*(.50 + span*.21))).addScaledVector(_Fw,.96-share*(.334+span*.55)-.74*out).normalize();
     }
     bend.copy(_Up).multiplyScalar(s);
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
@@ -320,7 +321,7 @@ export function createMotion(THREE, opt = {}) {
     // Bring a free hand up in front of its own hip before crossing.
     if (weight < 1 && canopy.exchange) {
       const x = _p1.subVectors(goal,start).dot(_Rt);
-      goal.addScaledVector(_Rt,(s*.10-x)*(1-weight)).addScaledVector(_Fw,.35*(1-weight));
+      goal.addScaledVector(_Rt,(s*.21-x)*(1-weight)).addScaledVector(_Fw,(.35+canopy.mix*Mx(0,.20-canopy.tz))*(1-weight));
     }
     if (!reach(upper,elbow,wrist,arm,goal,weight,canopy.mix ? s*canopy.mix*.35 : 0)) { root.scale.x = root.scale.z = width; return; }
     arm.other = arm.active;
@@ -332,7 +333,7 @@ export function createMotion(THREE, opt = {}) {
     root.scale.x = root.scale.z = width;
   }
 
-  // Auto-conversation only. Index the steps by actual yaw so slower turns
+  // Both sides of a conversation. Index the steps by actual yaw so slower turns
   // and low frame rates don't slide both feet between independent timers.
   function stepPivot(cue, yaw, delta, dt, blocked) {
     if (blocked) { mo.pivot = null; return; }
@@ -375,9 +376,11 @@ export function createMotion(THREE, opt = {}) {
     // Subtract the body's yaw from each shoe. In one pair of steps each
     // shoe swings through twice the step angle, then holds a fixed bearing.
     const j = Mf(q), u = q - j, i = (j + p.first) & 1;
-    const size = Mn(1, Ma(p.step) * 1.6), up = Ms(PI * u) ** 2 * size;
+    // Put both feet down briefly during weight transfer. On slow phones
+    // a single rendered interval can span the end of one step and the next.
+    const v = Mx(0,Mn(1,(u-.07)/.86)), size = Mn(1, Ma(p.step) * 1.6), up = Ms(PI * v) ** 2 * size;
     p.swing = i;
-    p.angle[i] = (2 * sm(u) - u - (j & 1)) * p.step;
+    p.angle[i] = (2 * sm(v) - u - (j & 1)) * p.step;
     p.angle[1-i] = ((j & 1) - u) * p.step;
     p.lift[i] = .047 * up; p.lift[1-i] = 0;
     p.sway = (i ? .022 : -.022) * up;
@@ -555,13 +558,20 @@ export function createMotion(THREE, opt = {}) {
       const edge = Mn(.085, Mx(0, 1 - stature)) * (1 - sm((height - .5) * 6));
       shift = .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW) + edge * mo.sitW;
     }
-    const p = !citizen && !seated && (mo.arrive || mo.pivot || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
+    const p = !seated && (mo.pivot || !citizen && (mo.arrive || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
-      && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 }));
+      && (ins.plant ||= { angle: [0,0], lift: [0,0], sway: 0, drop: 0 })));
     const on = buildP(ins, sitDy, citizen ? citizen.nodWeight : mo.listenNod);
     if (p) {
-      ins.w.position.x = p.sway;
-      ins.w.position.z -= p.sway;
+      if (citizen) {
+        // The street rig already carries its full world transform. Apply
+        // the same local shift as the player without moving the path anchor.
+        ins.w.position.addScaledVector(_Rt,p.sway).addScaledVector(_Fw,-p.sway);
+        ins.w.position.y -= p.drop;
+      } else {
+        ins.w.position.x = p.sway;
+        ins.w.position.z -= p.sway;
+      }
       P.dy -= p.drop;
       P.to[2] -= p.sway * 1.6;
     } else if (!citizen) ins.w.position.x = 0;
@@ -812,7 +822,7 @@ export function createMotion(THREE, opt = {}) {
     if (state.lifeChat || mo.arrive || mo.listenPitch || mo.listenYaw || mo.listenNod || mo.pivot) {
       const cue = grounded && !mo.moving && !sitting && !mo.hitT && !mo.landT && state.lifeChat;
       const blocked = !grounded || sitting || mo.sitW > 0 || mo.landT || mo.hitT;
-      if (walked && cue?.arc != null && !blocked && !mo.arrive && !mo.pivot) {
+      if (walked && cue?.arc != null && !cue.standing && !blocked && !mo.arrive && !mo.pivot) {
         cue.stop = .4;
         mo.arrive = { cue, time: 0, sway: 0, angle: [0,0], lift: [0,0] };
       }
@@ -889,7 +899,7 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   const state = ins.citizenState ||= { mode: 'walk', onGround: true };
   state.yaw = a.yaw;
   state.gesture = a.gesture;
-  state.lifeChat = a.talkT > 0 && a.chatGaze;
+  state.lifeChat = a.talkT > 0 ? a.chatGaze : a.meetTurn;
   if (a.sit && a.st?.seatHeight > 0) {
     // An avatar streaming in partway through a rest inherits the crowd pose.
     if (a.gaitMode === -2) motion.mo.seatPhase = a.fadeMode == null || !Number.isFinite(a.fadeTime) ? 1 : (a.fadeTime - dt) / .38;
