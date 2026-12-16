@@ -466,6 +466,28 @@ function carComing(G, x, z, ux, uz, W) {
   return false;
 }
 
+// On a slanted kerb the route may hug the road right up to the turn.
+// Check once when approaching a bend. Aim inside the same pavement
+// cell so the walker can wait with both feet out of the traffic lane.
+function approachKerb(j,p,col) {
+  const b = j.pts[j.i], c = j.pts[j.i+1];
+  if (!c || !col?.kindAt || j.corner === b) return;
+  const dx = b[0]-p.x, dz = b[1]-p.z, d2 = dx*dx+dz*dz;
+  if (d2 > 49) return;
+  j.corner = b;
+  const side = dx*(c[1]-b[1])-dz*(c[0]-b[0]), length = hypot(c[0]-b[0],c[1]-b[1]);
+  if (d2 < 3 || j.grid.kind[cellOf(j.grid,...b)] !== 2 ||
+      !length || abs(side) < .5*sqrt(d2)*length) return;
+  const k = (side > 0 ? .48 : -.48)/max(abs(dx),abs(dz)), u = k*dz, v = -k*dx;
+  const l = 1.3/sqrt(d2), x = b[0]-l*dx, z = b[1]-l*dz;
+  if (col.kindAt(x,z,true) === 2 && col.kindAt(x-u,z-v,true) === 1 &&
+      col.kindAt(x+u,z+v,true) === 2 && col.kindAt(b[0]+u,b[1]+v,true) === 2 &&
+      !col.hits?.({x:b[0]+u,z:b[1]+v},.4)) {
+    b[0] += u; b[1] += v;
+    if (j.tail) j.tail[j.i] += hypot(c[0]-b[0],c[1]-b[1]) - length;
+  }
+}
+
 /**
  * 걷기 도우미: 경로를 따라 가상 W 키와 카메라 방향으로 걷는다. 막히면(사람, 차, 소품) 그 자리를 막힘으로 표시하고 다시 찾는다.
  * go(x, z, { r }) -> Promise<'arrived'|'stopped'|'failed'|'blocked'>, step(dt)는 프레임마다 부른다.
@@ -523,6 +545,7 @@ export function walker(G, wo = {}) {
       while (j.i < j.pts.length - 1 && hypot(j.pts[j.i][0] - p.x, j.pts[j.i][1] - p.z) < 1.3) j.i++;
       // 다음 꺾임점이 곧게 보이면 바로 그쪽으로 (지나쳐 되돌아오지 않게)
       if (j.i < j.pts.length - 1 && j.grid) { const a = cellOf(j.grid, p.x, p.z), b = cellOf(j.grid, ...j.pts[j.i + 1]); if (a >= 0 && b >= 0 && free(j.grid, a) && los(j.grid, a, b)) j.i++; }
+      if (j.grid) approachKerb(j,p,G.streamer?.collider);
       const [wx, wz] = j.pts[j.i], want = atan2(wx - p.x, wz - p.z) - PI;
       let dy = want - st.camYaw; dy = atan2(Math.sin(dy), Math.cos(dy));
       st.camYaw += max(-1, min(1, dy)) * min(1, dt * 7); // 사람처럼 부드럽게 돈다
@@ -548,10 +571,22 @@ export function walker(G, wo = {}) {
         const col = G.streamer?.collider;
         if (here >= 0 && ahead >= 0 && onR(g.kind[ahead]) &&
             (col?.kindAt ? col.kindAt(p.x,p.z,true) !== 1 : !onR(g.kind[here]))) {
-          const dx = wx - p.x, dz = wz - p.z, L = hypot(dx, dz) || 1, mx = p.x + dx / L * min(L, 10), mz = p.z + dz / L * min(L, 10);
+          let dx = wx - p.x, dz = wz - p.z, L = hypot(dx,dz) || 1;
           // An expiring invitation is not permission to enter a road
           // we cannot clear. Recheck after waiting for every light.
           if (j.canCross && !j.canCross(L + (j.tail?.[j.i] || 0))) return end('failed');
+          // A short bend on the zebra can point along the traffic. Use
+          // the crossing axis for both the signal and approaching cars.
+          const next = j.pts[j.i+1];
+          if (next && L < 4 && onR(g.kind[cellOf(g,wx,wz)])) {
+            const u = next[0]-wx, v = next[1]-wz, len = hypot(u,v);
+            if (len >= 3 && dx*u+dz*v > 0 &&
+                onR(g.kind[cellOf(g,wx+1.5*u/len,wz+1.5*v/len)])) {
+              const f = min(1,(10-L)/len);
+              dx += u*f; dz += v*f; L = hypot(dx,dz);
+            }
+          }
+          const mx = p.x + dx/L*min(L,10), mz = p.z + dz/L*min(L,10);
           const tr = G.traffic, busy = car(ahead) || col?.inTrafficLane?.(p.x+fx*1.4,p.z+fz*1.4,p.y);
           const go = !busy || typeof tr?.pedGo !== 'function' ||
             tr.pedGo(mx,mz,dx/L,dz/L,0,1) && tr.pedGo(mx,mz,dx/L,dz/L,.5,1);

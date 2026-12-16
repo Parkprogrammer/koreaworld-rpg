@@ -155,3 +155,38 @@ for (const red of [true,false]) {
     w.stop();assert.equal(await trip,'stopped');
   }
 }
+
+// On an oblique approach, a centre still on the pavement is not enough.
+// Walk parallel to the kerb, turn at the marked crossing, then wait.
+st.pos={x:116,y:0,z:44.6}; st.camYaw=-Math.PI/2;
+g.traffic={pedGo:()=>false};
+const bend=w.go(125,56,{r:2,settle:clear,canCross:()=>true});
+while (w.job.busy) await new Promise(r=>setTimeout(r,1));
+const turnGrid=w.job.grid;
+w.job.pts=[[116,44.6],[124,45.95],[125,56]];
+turnGrid.kind[cellOf(turnGrid,124,45.95)]=2;
+for (let i=0; i<240 && w.on && !w.waiting; i++) {
+  w.step(1/30);
+  if(g.keys.has('KeyW')){
+    st.pos.x-=Math.sin(st.camYaw)*1.4/30;
+    st.pos.z-=Math.cos(st.camYaw)*1.4/30;
+  }
+}
+assert.ok(w.waiting && st.pos.x>121 && st.pos.z+.4<46,'wait with both feet on the kerb');
+w.stop();assert.equal(await bend,'stopped');
+
+// A waypoint just inside the zebra points along the traffic rather
+// than across it. Only the crossing axis has a red light.
+st.pos={x:122.7,y:0,z:45.4};st.camYaw=Math.atan2(2.3,1.8)-Math.PI;
+g.traffic.pedGo=(x,z,dx)=>Math.abs(dx)>=.65;
+const skew=w.go(125,56,{r:2,settle:clear,canCross:()=>true});
+while(w.job.busy) await new Promise(r=>setTimeout(r,1));
+w.job.pts=[[122.7,45.4],[125,47.2],[125,56]];
+const bendGrid=w.job.grid;
+bendGrid.kind[cellOf(bendGrid,123.8,46.26)]=3;
+w.step(1/30);
+assert.ok(w.waiting && !g.keys.size,'read the light for the crossing instead of a short turn');
+g.traffic.pedGo=()=>true;
+w.step(1/30);
+assert.ok(w.on && g.keys.has('KeyW'));
+w.stop();assert.equal(await skew,'stopped');
