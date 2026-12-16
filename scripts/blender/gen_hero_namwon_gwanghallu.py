@@ -13,7 +13,7 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_jecheon_cheongpung_hanbyeongnu import (
-    PALETTE, box, bracket, mesh, parts, post, random, tube,
+    PALETTE, box, bracket, mesh, parts, post, random, ring_faces, tube,
 )
 
 ASSET = "namwon-gwanghallu"
@@ -164,6 +164,8 @@ def seated_post(group, x, y, levels, sides):
     post(group, "wood", x, y, levels, sides)
     for values in (faces, colors, shading):
         del values[start]
+        if sides == 4:  # Rail upright terminates inside the handrail.
+            values.pop()
 
 
 def timber(group, x, y, base, top, radius):
@@ -243,7 +245,7 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
         x, y = (along, fixed) if along_x else (fixed, along)
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
-             (FLOOR+0.68, 0.071, 0.071)]
+             (FLOOR+0.68, 0.069, 0.069)]
         if 0 < i < sections:
             seated_post(group, x, y, levels, 4)
         else:
@@ -267,6 +269,58 @@ def frame(group, xs, ys, top, radius, tiers, piers):
     for x in xs[1:-1]:
         box(group, "wood", (x, (ys[0]+ys[-1])/2, top+0.50),
             (0.30, ys[-1]-ys[0]+0.48, 0.30))
+
+
+def front_plaque():
+    """S33, recorded width and estimated visible height. Original block strokes, no traced script."""
+    group = "front-plaque"
+    state = random.getstate()
+    # Local horizontal and vertical offsets from the central bay center.
+    def panel(color, points, faces):
+        mesh(group, color, [(x+0.065, -depth, z+5.10) for x, z, depth in points], faces)
+
+    def corners(w, h, depth):
+        return [(x*w/2, z*h/2, depth) for x, z in [(-1,-1), (1,-1), (1,1), (-1,1)]]
+
+    # Four mitres, bevel down to the black field, closed back against beam.
+    loops = [corners(2.98, 1.14, 5.62), corners(2.98, 1.14, 5.90),
+             corners(2.94, 1.10, 5.90), corners(2.92, 1.08, 5.872)]
+    panel("wood", sum(loops, []), ring_faces(4, 4)[:-1])
+    panel("plaque", loops[-1], [(0, 1, 2, 3)])
+
+    def paint(color, outline, depth):
+        panel(color, [(x, z, depth) for x, z in outline], [tuple(range(len(outline)))])
+
+    # Read right to left. The smaller signature is omitted.
+    def character(cx, strokes):
+        # Separate crossing strokes by more than one quantization step.
+        for layer, (x, y, u, v) in enumerate(strokes):
+            a = Vector((cx+(x-5)*0.078, (5-y)*0.083))
+            b = Vector((cx+(u-5)*0.078, (5-v)*0.083))
+            d = (b-a).normalized()
+            n = Vector((-d.y, d.x))*0.032
+            paint("lime", [a-n-d*0.008, b-n*0.78+d*0.006,
+                           b+n*0.78+d*0.006, a+n-d*0.008], 5.875+layer*0.0012)
+
+    character(0, [  # 寒
+        (4.6,0,5.2,0.8), (1,1,9,1), (1,1,0.7,2.4), (9,1,8.6,2.2),
+        (3.4,1.8,3.4,5.8), (6.6,1.8,6.6,5.8), (2,2.7,8,2.7),
+        (2,4.2,8,4.2), (0.4,5.8,9.6,5.8), (3.4,5.8,0.4,8.4),
+        (6.6,5.8,9.6,8.4), (4.4,7,5.8,7.9), (3.5,8.8,6.3,10)])
+    character(0.94, [  # 廣
+        (5,0,5.6,0.8), (1.5,1,9.7,1), (1.5,1,1.3,6.6), (1.3,6.6,0,9.9),
+        (2,2.6,9.6,2.6), (4,1.7,4,4), (7.7,1.7,7.7,4), (2,4,9.8,4),
+        (3,5.2,8.9,5.2), (3,5.2,3,8.1), (8.9,5.2,8.9,8.1),
+        (3,6.6,8.9,6.6), (3,8.1,8.9,8.1), (5.9,4,5.9,8.1),
+        (4.5,8.6,2.2,10), (7.2,8.6,9.6,10)])
+    character(-0.94, [  # 樓
+        (0,3,3.3,3), (1.7,0,1.7,10), (1.7,3.3,0,7.3), (1.7,4,3.2,6),
+        (4.4,0.8,9,0.8), (4.4,0.8,4.4,3.4), (9,0.8,9,3.4),
+        (3.6,2.1,9.8,2.1), (4.4,3.4,9,3.4), (6.7,0,6.7,5.9),
+        (4.3,4.5,9.1,4.5), (4.3,4.5,4.3,5.9), (9.1,4.5,9.1,5.9),
+        (4.3,5.9,9.1,5.9), (3.4,7.1,10,7.1), (6,6.3,4.9,8.1),
+        (4.9,8.1,9.5,10), (8.6,7.1,7.2,8.9), (7.2,8.9,3.7,10)])
+    random.setstate(state)
 
 
 def main_pavilion():
@@ -297,8 +351,9 @@ def main_pavilion():
         random.random()
         random.random()
         pond_rail(group, a, b, 5.75, True, pierced=True)
-    box(group, "wood", (0.06, -5.85, 5.22), (2.20, 0.14, 0.61))
-    box(group, "plaque", (0.06, -5.93, 5.22), (2.06, 0.04, 0.48))
+    front_plaque()
+    for _ in range(2):  # Keep the previous two board color samples.
+        random.random()
     for x in (-9.16, 9.16):
         for y in (-7.52, 7.52):
             if x > 0 and y < 0:
@@ -438,17 +493,42 @@ def export():
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    # Disconnected paint quads must face the pond after normal recalculation.
+    plaque = bpy.data.objects["front-plaque"].data
+    for face in plaque.polygons:
+        if face.center.y < -5.87 and face.normal.y > 0:
+            face.flip()
+    plaque.update()
     bpy.ops.object.select_all(action="SELECT")
+    board = bpy.data.objects["front-plaque"]
+    board.select_set(False)
     bpy.ops.object.join()
     bpy.context.object.name = ASSET
     bpy.context.object.data.name = ASSET
     with TemporaryDirectory() as directory:
         raw = Path(directory) / f"{ASSET}.glb"
+        # Simplify the building alone. At building scale the optimizer removes
+        # individual painted strokes, so join the board before final quantization.
+        pack = str(ROOT / "node_modules/.bin/gltfpack")
+        body = Path(directory) / "body.glb"
         bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_yup=True,
-                                 export_animations=False)
-        run([str(ROOT / "node_modules/.bin/gltfpack"), "-i", str(raw),
-             "-o", str(ROOT / "public/models/heroes" / raw.name),
-             "-vp", "15", "-si", "0.70", "-se", "0.006", "-kn", "-km"], check=True)
+                                  use_selection=True, export_animations=False)
+        run([pack, "-i", str(raw), "-o", str(body), "-vp", "15", "-si", "0.70",
+             "-se", "0.006", "-kn", "-km"], check=True)
+        bpy.ops.object.delete()
+        bpy.ops.import_scene.gltf(filepath=str(body))
+        building = next(o for o in bpy.context.selected_objects if o.type == "MESH")
+        building.data.materials[0] = material
+        building.data.color_attributes[0].name = "Color"
+        board.select_set(True)
+        bpy.context.view_layer.objects.active = board
+        bpy.ops.object.join()
+        board.name = ASSET
+        board.data.name = ASSET
+        bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_yup=True,
+                                  use_selection=True, export_animations=False)
+        run([pack, "-i", str(raw), "-o", str(ROOT / "public/models/heroes" / raw.name),
+             "-vp", "15", "-kn", "-km"], check=True)
     run(["node", "scripts/watermark-assets.mjs", "--file",
          str(ROOT / "public/models/heroes" / raw.name)], cwd=ROOT, check=True)
 
