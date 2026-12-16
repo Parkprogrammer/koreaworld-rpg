@@ -115,9 +115,30 @@ function rim(add,glow,wall) {
   }
 }
 
-export function madang({pave,stone,name,original,list,add,skip,X,Y,Z,square,fit,slope}) {
+export function madang({pave,stone,name,original,list,add,skip,X,Y,Z,square,fit,slope,well}) {
   const glow=name==='Square_Glow_Emissive';
   if(!pave&&!stone&&!glow)return;
+  // In the reference, stone-edged planting pits break up the west walk.
+  // Keep the existing trees and path, using a flush inset on the same DEM.
+  if(stone) {
+    let count=0;
+    for(const [lx,lz] of square.treePts) {
+      const x=X+lx,z=Z+lz,r=.89;
+      if(x< -114||x> -106||z< -610||z> -532)continue;
+      const squarePit=[[x-r,z-r],[x-r,z+r],[x+r,z+r],[x+r,z-r]];
+      fit([squarePit],.144,(a,b,c)=>{
+        const tri=[a,b,c].map(pt=>{
+          const [u,,v]=pt,i=add(pt,slope(u,v),[185,174,148]);
+          const dx=(u-x)/r,dz=(v-z)/r;
+          well(i,count&1?dz:dx,count&1?-dx:dz);
+          return i;
+        });
+        add.face(...tri);
+      });
+      count++;
+    }
+    assert.equal(count,8,'review west walk trees');
+  }
   if(!pave){
     // Retire the imported upright posts, canopy, screen and transverse marks.
     // Keep the generated source footprint. It is the registration reference.

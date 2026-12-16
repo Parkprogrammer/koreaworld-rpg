@@ -379,5 +379,13 @@ def finish(atlas, uv):
         patch = lamps.crop((0,start,256,start+128)).getchannel('R')
         patch = patch.point(lambda c: offset+max(0,round((c-lo)*(count-1)/(255-lo))))
         indexed.paste(patch,(0,768+start))
+    # Shade only the masonry beneath the lintels. On devices without shadow
+    # maps the recessed arch can otherwise be as bright as its sunlit face.
+    # Reuse the established palette to preserve all other paintings exactly.
+    patch = atlas.crop((512,0,768,133))
+    shadow = Image.new('L', (1,133))
+    shadow.putdata([round(255*(.41+.59*(y/133)**1.4)) for y in range(133)])
+    patch = ImageChops.multiply(patch, shadow.resize(patch.size).convert('RGB'))
+    indexed.paste(patch.quantize(palette=indexed, dither=Image.Dither.NONE),(512,0))
     indexed.putpalette(palette)
     return indexed

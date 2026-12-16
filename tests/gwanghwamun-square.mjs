@@ -119,6 +119,18 @@ for (const [x,z] of [[-123.876,-566.033],[-130.152,-568.271]]) {
   assert.ok(Math.abs(hit(stone,x,z)-expected)<.012);
   assert.ok(Math.abs(lm.platformAt(x,z)-expected)<.001);
 }
+// The shallow insets follow the existing west-side trees on the sloping walk.
+// Include corners on both sides of the underlying ten-metre heightfield grid.
+{
+  const wells=h.treePts.map(([x,z])=>[x+h.x,z+h.z]).filter(([x,z])=>x> -114&&x< -106&&z> -610&&z< -532);
+  assert.equal(wells.length,8);
+  for(const [cx,cz] of wells) for(const dx of [-.8,0,.8]) for(const dz of [-.8,0,.8]) {
+    const x=cx+dx,z=cz+dz,y=hit(stone,x,z);
+    const path=hit(pave,x,z);
+    assert.ok(y>path && y-path<.049 && Math.abs(lm.platformAt(x,z)-y)<.024,
+      'raised or sunken tree bed at '+x+','+z);
+  }
+}
 // The screen used to block 3 m of empty alley at the north end while
 // the southernmost metre of stone was passable. Check the rendered ends.
 {

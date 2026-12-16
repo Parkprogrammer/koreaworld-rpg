@@ -2,6 +2,7 @@
 // Exercise the placed GLB against the existing collision gaps, not a generator proxy.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import sharp from 'sharp';
 import { Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { checkGlbStats, inspectGlb, summary } from '../public/contribute/asset-checks.mjs';
@@ -17,8 +18,8 @@ assert.equal(stats.textures.length, 1);
 assert.ok(stats.drawCalls <= 4 && stats.tris <= 30000, 'near-gate draw cost');
 assert.ok(stats.max[1] >= 21 && stats.max[1] < 23, 'roof ridge elevation');
 
-// Only skip PNG decoding in Node. Three still applies the GLB transforms,
-// indices and face culling used for the actual gate.
+// Skip browser texture creation. Three still applies transforms, packed
+// UVs and face culling. The shade check decodes the embedded PNG below.
 const loader = new GLTFLoader().register(() => ({
   name: 'SkipImageDecode', loadTexture: async () => new Texture(),
 }));
@@ -72,6 +73,28 @@ function texel(h) {
   const map = h.object.material.map;
   map.updateMatrix();
   return h.uv.clone().applyMatrix3(map.matrix);
+}
+// Sample the actual interior faces through the packed UV transform. When
+// dynamic shadows are off the recessed masonry still needs ceiling shade.
+const packed=bytes.readUInt32LE(12);
+const json=JSON.parse(bytes.subarray(20,20+packed));
+const image=json.bufferViews[json.images[0].bufferView];
+const offset=28+packed+(image.byteOffset||0);
+const {data,info}=await sharp(bytes.subarray(offset,offset+image.byteLength)).greyscale().raw().toBuffer({resolveWithObject:true});
+function luma(h) {
+  const uv=texel(h), i=Math.round(uv.x*info.width), j=Math.round(uv.y*info.height), samples=[];
+  for(let y=j-3;y<=j+3;y++)for(let x=i-3;x<=i+3;x++)samples.push(data[y*info.width+x]);
+  return samples.sort((a,b)=>a-b)[24];
+}
+for(const side of [-1,1]) {
+  const exposed=luma(hit(4.26,6.78,side));
+  for(const [x,r,h] of [[-7.8,2,6],[0,2.8,7.1],[7.8,2,6]]) for(const s of [-1,1]) {
+    const start=new Vector3(x+s*.8*r,h-.36,0);
+    const [face]=new Raycaster(start,new Vector3(0,0,side),0,5.5).intersectObject(scene,true);
+    assert.ok(face && Math.abs(face.distance-4.80)<.02,'inner arch absent');
+    const contrast=luma(face)/exposed;
+    assert.ok(contrast>.13 && contrast<.55,'arch return needs readable shade');
+  }
 }
 const corner = texel(up(-2.7, -4.6));
 assert.ok(corner.distanceTo(texel(up(2.7, -4.6))) > .24, 'mural width');

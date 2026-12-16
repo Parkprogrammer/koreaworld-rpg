@@ -360,9 +360,9 @@ export function woldae({pave,stone,name,original,list,add,X,Y,Z,square}) {
 
 // Keep the carved granite in the left 144 px. Use the same material and
 // sampler for the planter turf, separated by a white gutter. UVs are u8.
-export async function stoneRelief(doc,p,pts,base,step) {
+export async function stoneRelief(doc,p,pts,base,step,wells) {
   const { default: sharp } = await import('sharp');
-  const width=256,height=144;
+  const width=352,height=144;
   const elev=(x,y)=>{
     const bell=(a,r)=>Math.exp(-((a/r)**2));
     function scales(x,y,r) {
@@ -414,9 +414,18 @@ export async function stoneRelief(doc,p,pts,base,step) {
     };
   };
   const beds=[field(19,31),field(7,34),field(2,39),field(1,47)];
-  for(let y=0;y<height;y++)for(let x=152;x<width;x++){
+  for(let y=0;y<height;y++)for(let x=152;x<256;x++){
     const luma=beds.reduce((s,noise)=>s+noise(x-152,y),218);
     raw[y*width+x]=Math.min(255,Math.round(luma));
+  }
+  // Inset stone edge, joints and a soft radial shadow around the trunk.
+  for(let j=-44;j<44;j++) for(let i=-44;i<44;i++) {
+    const u=i+.5,v=j+.5,d=Math.max(Math.abs(u),Math.abs(v));
+    const joint=(i===0||j===0)?-75:0;
+    const stone=d>42?115:d>41?179:d>38?226+joint+rand()*17:d>37?247:155;
+    const soil=114+rand()*66+8*Math.cos(i*.57+j*.12)+6*Math.sin(i*.31-j*.74)
+      -64*Math.exp(-(((u+3)/14)**2+((v-4)/13)**2)) - .57*Math.max(0,d-23);
+    raw[(72+j)*width+304+i]=Math.max(10,Math.round(d>=36?stone:soil));
   }
   const image=await sharp(raw,{raw:{width,height,channels:1}}).toColourspace('b-w')
     .jpeg({quality:79,mozjpeg:true}).toBuffer();
@@ -427,7 +436,12 @@ export async function stoneRelief(doc,p,pts,base,step) {
   // Reflect the tile at terrain grid lines so adjacent faces share a UV.
   const tile=v=>1-Math.abs(Math.abs(v/10%2)-1);
   const pair=(u,v)=>[Math.round(u*255/width),Math.round(v*255/height)];
-  const uv=pts.flatMap(({q,n,scale,col})=>{
+  const uv=pts.flatMap(vertex=>{
+    if(wells.has(vertex)){
+      const [u,v]=wells.get(vertex);
+      return pair(304+43*u,72+43*v);
+    }
+    const {q,n,scale,col}=vertex;
     const [x,y,z]=q.map((v,i)=>base[i]+step*v);
     const [r,g,b]=col;
     if (b===12 && ((r===28&&g===52)||(r===29&&g===37))) return pair(157+95*tile(x),4+136*tile(z));

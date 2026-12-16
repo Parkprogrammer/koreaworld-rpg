@@ -50,6 +50,9 @@ if (paving?.getExtras().receiveShadow && paving.getEmissiveTextureInfo()?.getTex
   assert(square.plat[0].d===planterHeight, 'rebake the model and its metadata together');
   assert(square.plat.length===36 && doc.getRoot().listMaterials().find(m=>m.getName()==='Square_Glow_Emissive')?.getEmissiveTexture(),
     'regenerate the entrance and walk metadata from the gltfpack input');
+  const stone=doc.getRoot().listMaterials().find(m=>m.getName()==='Square_Stone');
+  assert(square.plat.at(-1).pts.length===8 && stone?.getBaseColorTexture()?.getSize()?.[0]===352,
+    'regenerate from gltfpack to include exit 9 and the west planting pits');
   console.log('Square already fitted. Regenerate the gltfpack input to rebake.');
   process.exit(0);
 }
@@ -235,7 +238,9 @@ async function bake(node) {
   }
   add.face = (a,b,c) => { if (a!==b && b!==c && c!==a) faces.push(a,b,c); };
   const skip=woldae({pave,stone,name,base,original,list,step,add,X,Y,Z,square});
-  madang({pave,stone,name,original,list,add,skip,X,Y,Z,square,fit,slope});
+  const wells=new Map();
+  madang({pave,stone,name,original,list,add,skip,X,Y,Z,square,fit,slope,
+    well:(i,u,v)=>wells.set(verts[i],[u,v])});
   const blocks=new Map(), walls=new Set();
   function planterSide(tri,n,col) {
     const [p,q]=[...new Map(tri.map(t=>[t.key,t])).values()];
@@ -361,7 +366,7 @@ async function bake(node) {
   }
   color.setArray(new Uint8Array(pts.flatMap(v=>[...finish(v),255])));
   if (name==='Square_Glow_Emissive') await panelLight(doc,p,pts,base,step,square.coll[0],Z);
-  if (stone) await stoneRelief(doc,p,pts,base,step);
+  if (stone) await stoneRelief(doc,p,pts,base,step,wells);
   if(water) {
     const uv=pts.flatMap(({q,col})=>{
       const [x,,z]=q.map((v,i)=>base[i]+step*v);

@@ -10681,8 +10681,8 @@
     {
       "path": "models/heroes/gwanghwamun-gate.glb",
       "watermarkId": "models/heroes/gwanghwamun-gate.glb",
-      "sha256": "960e9a90311b57c057357871e724e4cf6f9acb4d24c388988eb5f8f4fed0d5b5",
-      "bytes": 1092200,
+      "sha256": "4a538328633cb31afd8ca4fb4c571b796b07b66cc62d5d24faddb11aec89b21d",
+      "bytes": 1090012,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -10710,17 +10710,17 @@
     {
       "path": "models/heroes/gwanghwamun-square.glb",
       "watermarkId": "models/heroes/gwanghwamun-square.glb",
-      "sha256": "0c8b3231b0ec0cfdc900e505909c115ebb184fcc4b89fbbcec275d46030a20d6",
-      "bytes": 258288,
+      "sha256": "cc514bec9b9b4270c70e2e594ec2ad88f035eb4c15d586910b42d55834ec0f1a",
+      "bytes": 260948,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2177,
-      "matchedBits": 1872,
-      "matchRate": 0.859899,
-      "zScore": 33.5846,
-      "tris": 24921,
+      "geomBits": 2183,
+      "matchedBits": 1878,
+      "matchRate": 0.860284,
+      "zScore": 33.6668,
+      "tris": 24961,
       "quantTransforms": [
         {
           "s": [
