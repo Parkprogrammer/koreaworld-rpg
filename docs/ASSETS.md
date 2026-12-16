@@ -74,6 +74,7 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Building archetypes | `public/models/arch/*.glb` | V-World building footprints, Overture | Generic Seoul building types, not specific buildings |
 | Street props, transit, parks | `public/models/seoul-*.glb`, `park-*`, `market-*`, `trail-*`, `stream-*`, `hanriver-*` | OSM, Overture, Seoul Open Data | Generic designs. Dimensions are typical values, marked estimated where not measured |
 | Launch pad and two stage rocket | `public/space/space.js` (built in code) | | Generic original design; pad position near Naro Space Center is approximate and placed on the nearest clear flat ground |
+| Satellite model and rocket map marker in the space scene | `public/space/space.js` (built in code) | | One generic box and solar panel shape for every satellite, not modeled on a specific spacecraft; sizes are enlarged for viewing |
 | Vehicles | `public/models/*-pack.fmb` | | Generic vehicles with generic names, not modeled on specific products |
 | Gas station canopies | `public/models/gas-canopy-*.glb` | Overture places | Plain canopy, no logos |
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
@@ -284,6 +285,8 @@ before watermarking. The bake keeps the street outlines and follows the terrain 
 | Shop names on signs | Small Enterprise and Market Service commercial district data | KOGL Type 1 |
 | Statistics for the population, economy and governance simulations | Statistics Korea KOSIS, MOIS resident registration population | KOGL Type 1 |
 | Earth coastline in the space scene (`public/space/earth-land.png`, built by `scripts/space/build-earth-mask.py`) | Natural Earth 1:50m land | public domain |
-| Planet orbits and sizes in the space scene | JPL approximate J2000 orbital elements, NASA planetary fact sheets (scaled for play, circular orbits) | public facts |
+| Planet orbits and sizes in the space scene (`public/space/orbits.js`) | NASA JPL Solar System Dynamics, Keplerian elements for approximate positions of the planets, Table 1 (1800 to 2050), NASA planetary fact sheets. Elliptical orbits with eccentricity and inclination; distances and sizes scaled for play | public domain, public facts |
+| Moon position in the space scene | Low precision formulae of the Astronomical Almanac (about 0.3 degrees in longitude) | public facts |
+| Satellites around Earth in the space scene | International Space Station: Wikidata Q25271 (apsides, inclination, period). Arirang 3, 3A, 5 and Cheollian 2A, 2B: altitude, inclination, period, local time of ascending node and geostationary longitude as published by KARI and summarized in the ESA eoPortal mission pages. Position along each orbit and the station's orbital plane are estimated (no tracking data), and the game says so on screen | CC0-1.0, public facts |
 
 Real business and institution names appear as written in public data. Trademarks belong to their owners. Sign colors of chain stores are approximate and no logos are drawn. Values the data does not give (heights, colors, shapes, exit positions and the like) are estimates and flagged `est` in the data files where possible.
