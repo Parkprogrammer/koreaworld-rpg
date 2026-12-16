@@ -373,7 +373,7 @@ const greetingCandidates = [], greetingGroups = [];
 export function stepNeighborGreeting(ag = [], now = 0, dt = 0, o = {}) {
   const md = !import.meta.env?.PROD ? (o.maxDistM ?? 2.3) : 2.3, cd = !import.meta.env?.PROD ? (o.cooldownSec ?? 18) : 18, mp = !import.meta.env?.PROD ? (o.maxPairs ?? 2) : 2;
   let n = 0;
-  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
+  const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt || a.afterMeet) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
   for (const a of ag) if (a?.grT > 0 && !(a.grT = mx(0, a.grT - dt))) a.grW = null;
   greetingCandidates.length = greetingGroups.length = 0;
   for (let i = 0; i < ag.length; i++) {
@@ -499,7 +499,7 @@ export class SocialEngine {
     const { _cd: cd, _s: s, feed } = this, at = this.journal ? this.journal.active(wallNow) : this._topic, todKo = todKoOf(o.todHour ?? 12.5);
     const knows = id => this.hasTopic(id, at, wallNow), recent = id => this.knownTopic(id, wallNow);
     const ok = x => x && !busy.has(x.npc.uuid) && x.activity !== 'home_rest' && !(x.talkT > 0) &&
-      (!o.natural3d || canStop(x) && !(x.wt > 0 && x.meetUntil > o.todHour));
+      (!o.natural3d || canStop(x) && !x.afterMeet && !(x.wt > 0 && x.meetUntil > o.todHour));
     for (let i = 0; i < ag.length && enc.length < maxP; i++) if (ok(ag[i])) {
       for (let j = i + 1; j < ag.length && enc.length < maxP; j++) if (ok(ag[j])) {
         const a = ag[i], b = ag[j], au = a.npc.uuid, bu = b.npc.uuid, k = pK(au, bu), d = distAg(a, b);

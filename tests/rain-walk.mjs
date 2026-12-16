@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+import { turnStride } from '../public/npc/gait.js';
+import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
 
 function street(hz = 60, pavement = () => true, remembers, dry) {
   const pair = rainWalk(pavement, remembers, dry), dt = 1 / hz;
@@ -162,8 +163,37 @@ for (const hz of [15,30,60,120]) {
   pair.changeBody([a]);
   assert.equal(a.strollUntil,0);
 }
-// Only the completed dry walk unlocks a second street. A reminder seen
-// once stays spent after a reload, even if the player just walks past.
+// Reproduce the 390 px Hongdae approach, projected onto the friend's
+// route. Holding the stick straight put the two paths 15.4 degrees apart.
+// Losing speed at every sidestep used to make 60 and 120 Hz fail first.
+for (const hz of [15,30,60,120]) {
+  const {a,p,pair}=street(hz,()=>true,()=>true,true);
+  Object.assign(a,{yaw:-1.04,vi:1,_tx:0,_tz:7.26,rainBit:MEET_STREET});
+  p.x=-.501; p.z=-Math.sqrt(2.57**2-p.x**2);
+  const dt=1/hz, dx=Math.sin(.2694)*1.4*dt, dz=Math.cos(.2694)*1.4*dt;
+  const flow=pedestrianFlow(()=>true);
+  for(let i=0;i<hz/2;i++) pair.readOffer(a,i*dt,dt);
+  let done;
+  for(let i=0;i<hz*6 && !done;i++) {
+    flow.frame([a],dt);
+    p.x+=dx; p.z+=dz;
+    if(!a.afterMeet && Math.hypot(a.x-p.x,a.z-p.z)<1.44)
+      a.afterMeet={leg:a.vi,fx:0,fz:1,room:offerRoom(a,p,dx,dz,{kindAt:()=>2})};
+    const t=.6+i*dt, d=Math.hypot(a.x,a._tz-a.z), fx=-a.x/d, fz=(a._tz-a.z)/d;
+    if(!a.afterMeet) a.yaw*=1-4*dt;
+    else {
+      const speed=pair.match(a,1.34,p,dx,dz,fx,fz,t,dt);
+      const w=flow.steer(a,fx,fz,speed,dt,pair.shoulder);
+      const step=speed*dt*w.scale*turnStride(a,w.fx,w.fz,dt);
+      a.x+=step*w.fx; a.z+=step*w.fz;
+    }
+    done=pair.step(a,p,dx,dz,t,dt);
+    assert.ok(Math.abs(a.x)<1.1 && Math.hypot(a.x-p.x,a.z-p.z)>.62);
+  }
+  assert.equal(done,'stroll',hz+' Hz');
+}
+// A visible reminder leaves the original invitation open if interrupted.
+// A completed walk stays spent across reloads, including legacy saves.
 {
   const t = 1e9, x = lon => lon * 90000, z = lat => -lat * 111000;
   const rain = ['umbrella',t-60000,.85,35,129,['p','umbrella']];
@@ -180,6 +210,12 @@ for (const hz of [15,30,60,120]) {
   assert.equal(bit(200,t+864e5),OTHER_STREET);
   assert.equal(bit(200,t+7*864e5),0);
   assert.equal(bit(200,t-10),2);
+  record.walkOffer=t+1;
+  assert.equal(bit(200,t+2),0,'no immediate repeat on reload');
+  assert.equal(bit(200,t+36e5),0);
+  assert.equal(bit(200,t+36e5+1),OTHER_STREET,'a missed crossing can be retried');
+  assert.equal(bit(200,t+864e5),OTHER_STREET);
+  delete record.walkOffer;
   record.strollSeen=t+1;
   assert.equal(bit(200,t+2),0);
   // Reading the invitation alone leaves no next-day greeting. Finishing
@@ -198,6 +234,10 @@ for (const hz of [15,30,60,120]) {
   assert.equal(bit(270,t+7*864e5+5),0);
   record.m = [shared];
   assert.ok(isWalkOffer(bit(270,nextDay)));
+  record.walkOffer=nextDay;
+  assert.equal(bit(270,nextDay+1),0);
+  assert.equal(bit(270,nextDay+864e5),SHARED_STREET,'a second street is only spent by walking');
+  delete record.walkOffer;
   record.sharedSeen = nextDay;
   assert.equal(bit(270,nextDay+1),0);
   record.m.push([...rain.slice(0,1),t+2,...rain.slice(2)]);
@@ -206,6 +246,26 @@ for (const hz of [15,30,60,120]) {
 {
   const {a,p} = street();
   assert.ok(canJoinWalk(a,p,1,()=>true));
+  assert.ok(isWalkOffer(MEET_STREET));
+  const col={kindAt:()=>2};
+  a._tx=8; a._tz=0;
+  p.x=-1.3; p.z=-.05;
+  const side = offerRoom(a,p,.05,0,col);
+  assert.equal(side,1,'leave room on the other side of the approaching player');
+  assert.equal(offerRoom(a,p,0,.05,col),0);
+  assert.equal(offerRoom(a,p,-.05,0,col),0);
+  assert.equal(offerRoom(a,p,.05,.045,col),0,'already walking around the friend');
+  assert.equal(offerRoom({...a,xg:1},p,.05,0,col),0);
+  assert.equal(offerRoom({...a,_tx:3},p,.05,0,col),0,'too little room before a turn');
+  assert.equal(offerRoom(a,p,.05,0,{kindAt:(x,z)=>Math.abs(z)>1.3?1:2}),0);
+  assert.equal(offerRoom(a,p,.05,0,{...col,hits:({z})=>z>0}),-1);
+  assert.equal(offerRoom(a,p,.05,0,{...col,inTrafficLane:x=>x>2}),0);
+  const pair=rainWalk(()=>true,()=>true,true);
+  Object.assign(a,{afterMeet:{id:a.npc.uuid},rainBit:MEET_STREET});
+  for(let i=0;i<16;i++)pair.readOffer(a,i/30,1/30);
+  assert.equal(pair.pending,a);
+  pair.changeBody([a]);
+  assert.ok(!a.afterMeet && !a.strollUntil && !pair.pending,'the new body did not accept this invitation');
   assert.ok(!canJoinWalk(a,p,1,()=>false));
   for (const key of ['_crossWalk','sit','st','wt','cmp','hl','talkT','grT','wv','kdT'])
     assert.ok(!canJoinWalk({...a,[key]:1},p,1,()=>true));

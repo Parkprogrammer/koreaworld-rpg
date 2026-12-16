@@ -28,7 +28,7 @@ import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { trimAlleys, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
+import { trimAlleys, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -135,6 +135,7 @@ export function createNpcManager(
   const flow = pedestrianFlow((x, z, a) => {
     // A sidestep to pass an oncoming walker must also stay off the stop bar.
     const pad = a._np?.via?.[6], sy = swA(x, z, pad && !onCrossing(pad,x,z) ? 1 : 2);
+    if (a.afterMeet?.room && (!paved(x,z) || coll.hits?.({x,z},.4) || coll.inTrafficLane?.(x,z,sy))) return false;
     return sy > -1e8 && (a.y == null || abs(sy - a.y) < .7) && rfA(x, z) <= -1e8 &&
       (a.xg !== 1 || walkSignal((x+a._tx)*.5,(z+a._tz)*.5,a._tx-x,a._tz-z));
   });
@@ -197,7 +198,7 @@ export function createNpcManager(
   const memKey = KEY + '.mem', saved = ldJ(memKey, {});
   const saveMem = n => {
     const ms = memMap.get(n.uuid); if (!ms) return;
-    saved[n.uuid] = { bond: saved[n.uuid]?.bond, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
+    saved[n.uuid] = { bond: saved[n.uuid]?.bond, walkOffer: saved[n.uuid]?.walkOffer, strollSeen: saved[n.uuid]?.strollSeen, sharedSeen: saved[n.uuid]?.sharedSeen, m: ms.entries.filter(e => e.tags.includes('p')).slice(-10).map(e => [e.text, e.timestamp, e.importance, e.lat, e.lon, e.tags]), a: pAff.get(n.uuid) || 0, c: (chatMap.get(n.uuid) || []).slice(-8).map(({ r, t, g }) => ({ r, t, g })), t: Date.now() };
     for (const u of Object.keys(saved).sort((a, b) => saved[b].t - saved[a].t).slice(40)) delete saved[u];
     svJ(memKey, saved);
   };
@@ -872,7 +873,8 @@ export function createNpcManager(
     if (ride?.ag) { next.push(ride.ag); byId.set(ride.n.uuid, ride.ag); liveAct.set(ride.n.uuid, ride.ag); placed.push([ride.ag.x, ride.ag.z]); }
     // A new census quarter can replace the person waiting for an accepted
     // call. Keep their current pavement and slot, as for a live conversation.
-    const caller = active.find(a => a.meetUntil > h && a.wt > 0 && canStop(a) && dpOf(a) <= 215 &&
+    const caller = active.find(a => (a.meetUntil > h && a.wt > 0 && dpOf(a) <= 215 ||
+        a.afterMeet && a.afterMeet.start <= h && h < a.afterMeet.end && dpOf(a) < 4.5) && canStop(a) &&
       !hide.has(a.npc.uuid) && a.npc.uuid !== ux?.life?.n?.uuid && planAt(a.npc,h)?.[3] === 'leisure');
     for (const a of [speaker,caller]) {
       if (!a || a.isCrowd || next.length >= coreCap) continue;
@@ -1522,12 +1524,52 @@ export function createNpcManager(
         const an = atan2(a.x - crash.x, a.z - crash.z), r = 2.4 + (a.hs0 % 5) * .35;
         a.st = { x: crash.x + sin(an) * r, z: crash.z + cos(an) * r, y: a.y, yaw: an + Math.PI, s: 1 }; a.wt = 9 + a.hs0 % 7; a.ph = !(a.hs0 % 3); deed(a.npc?.uuid, 'w');
       }
-      let welcome;
+      let welcome, linger = false;
+      // A second face-to-face rendezvous may end with a few steps together.
+      // The friend waits only while the invitation can actually be seen.
+      const date = a.afterMeet;
+      if (date && !(tk && !date.until)) {
+        const turn = saved[date.id]?.bond, promise = social.journal.recall(date.id)?.promise;
+        const ready = canPass && clearWalk && pl && !ux?.life?.sleeping && !reserved &&
+          a.npc.uuid === date.id && ux?.life?.n?.uuid === date.body && date.start <= h && h < date.end &&
+          turn?.friends && turn.revision === date.revision &&
+          !(promise?.style === 'quiet' && promise.place === curGu) &&
+          dp < 3.6 && dp > .55 && nV > 1 && canPauseForChat(a) && seeGuest(a,playerPos,coll) &&
+          !coll.inTrafficLane?.(a.x,a.z,a.y) && !coll.inTrafficLane?.(px,pz,playerPos.y) &&
+          (a.wt > 0 && a.wt <= .5 && !date.until || canJoinWalk(a,playerPos,simT,paved));
+        if (!ready || date.until && simT > date.until && !(a.strollUntil > simT || pair.actor === a)) {
+          delete a.afterMeet;
+          if (a.rainBit === MEET_STREET) {
+            if (a.gm === a.bondUntil) a.gm = 0;
+            a.strollUntil = 0; a.bondRead = false;
+            if (stroll.actor === a) stroll.reset();
+          }
+        } else if (!(a.wt > 0)) {
+          date.until ||= simT + 1;
+          if (!date.offered && !(a.gm > simT)) {
+            welcome = {line:'나란히 걸을까요? 제가 맞출게요.',event:{type:'bondGreeting',bond:turn,walk:true,date:true}};
+            linger = true;
+          } else if (date.offered && simT < date.until && !date.started) {
+            if (a.bondRead && dp < 1.44 && pvS > .4 && rem > .34 &&
+                (tx-a.x)*dxP + (tz-a.z)*dzP > .7*rem*moved) {
+              date.room = offerRoom(a,playerPos,dxP,dzP,coll);
+              date.leg = a.vi;
+              date.fx = (tx-a.x)/rem;
+              date.fz = (tz-a.z)/rem;
+              date.started = !!date.room || dp < 1.22;
+            }
+            linger = !date.started;
+          }
+        }
+      }
       // Do not greet someone who is still standing in the conversation.
-      if (a.bondLeave && dp > 9) a.gw = a.bondLeave = 0;
+      if (a.bondLeave && dp > 9) {
+        a.gw = a.bondLeave = 0;
+        a.rainHeard &= ~(OTHER_STREET | SHARED_STREET);
+      }
       // 아는 시민(호감 .1 이상이거나 대화한 적 있음)은 길에서 먼저 알아보고 잠깐 서서 손 흔들며 인사한다. 인사마다 호감이 조금 오른다.
       // 단골 얼굴: 대화하지 않아도 20분 넘게 간격을 두고 세 번 마주친 시민은 얼굴을 익혀 먼저 아는 척한다 (seen, localStorage)
-      if (!reserved && walking && dp < 4.5 && !(a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
+      if (!reserved && !a.afterMeet && walking && dp < 4.5 && !(a.gw > simT) && !a.bondLeave && a.npc && canStop(a) && sameLevel(a,playerPos)) {
         a.gw = simT + 90; const u = a.npc.uuid, cm = chatMap.get(u), sn = seen[u] || (seen[u] = [0, 0]), now = Date.now(); let af = pAff.get(u) || 0, fr = 0;
         const dd = deeds[u], dl = dd && now - dd[2] < 2.6e9 &&
           (dd[0] === 'b' && dd[1] === 'sorry' ? apologyGreetings : ui.rc?.d?.[dd[0] === 'h' && !dd[1] ? 'j' : dd[0]]);
@@ -1615,7 +1657,7 @@ export function createNpcManager(
       // 하늘을 나는 플레이어 (게임적 허용, 40m 아래로 낮게 날 때만 시민을 그린다): 45m 안 사람 몇몇은 멈춰 올려다보고, 일부는 휴대폰으로 찍는다
       if (flyH && dh < 45 && canStop(a) && !(a.fr > simT - 40) && !a.sit && !a.st && !(a.wt > 99) && a.hs0 % 10 < 4) { a.fr = simT; a.wt = max(a.wt || 0, 3 + a.hs0 % 3); a.ph = a.hs0 % 3 < 2; }
       if (a.wv > 0) a.wv -= dt;
-      const ps = !rw && (nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
+      const ps = !rw && (linger || nc || spc || tk || hl || gr || a.wt > 0 || a.wv > 0 || (g && (g.talkT > 0 || g.grT > 0 || g.wt > 0)));
       let mv = false, lx = 0, lz = 0, lk = 0;
       const startX = a.x, startZ = a.z;
       const kr = rw ? 0 : carReact(a, dt);
@@ -1632,7 +1674,7 @@ export function createNpcManager(
           lx = (tx - a.x) / rem; lz = (tz - a.z) / rem;
           let speed = rw ? min(5.4, max(a.spd, rem * .85)) : g ? max(a.spd, min(g.spd * 1.15, rem * 1.1)) :
             a._np?.speed || streetPace(a, dt, wxm === 'snow' || isR || icy || snowL, walking && dp < 2.6, lx, lz);
-          const sideBySide = clearWalk && canPass && dp < 2.4 && a.rainBit === FRIEND_STREET &&
+          const sideBySide = clearWalk && canPass && dp < 2.4 && (a.rainBit === FRIEND_STREET || a.rainBit === MEET_STREET && a.afterMeet) &&
             (a.gm === a.bondUntil && a.gm > simT || a.strollUntil > simT || pair.actor === a) &&
             (a.bondRead || a.bondUntil > simT) && saved[a.npc.uuid]?.bond?.revision === a.bondRevision;
           if (sideBySide)
@@ -1672,11 +1714,12 @@ export function createNpcManager(
       } else if (nc) { lx = a.w.x - a.x; lz = a.w.z - a.z; lk = 7; }
       else if (spc) { lx = a.specX - a.x; lz = a.specZ - a.z; lk = 8; }
       else if (gr) { lx = a.grW.x - a.x; lz = a.grW.z - a.z; lk = 4.5; }
+      else if (linger) { lx = a.bondRead ? tx - a.x : px - a.x; lz = a.bondRead ? tz - a.z : pz - a.z; lk = 4; }
       else if (arriving) faceGuest(a,playerPos,simT,dt,isR || wxm === 'snow',tk);
       else if (hl || tk) { lx = px - a.x; lz = pz - a.z; lk = 5; }
       else if (a.restYaw != null && a.wt > 0 && !a.xg) { lx = sin(a.restYaw); lz = cos(a.restYaw); lk = 3; }
       if (!(a.wt > 0)) { a.restYaw = null; a.ph = 0; }
-      a.gesture = idleCue(a, dt, mv || kr || a.st?.peer || nc || tk || gr || hl || spc || arriving || a.wv > 0, isR || wxm === 'snow', h);
+      a.gesture = idleCue(a, dt, mv || kr || a.st?.peer || nc || tk || gr || hl || spc || arriving || linger || a.wv > 0, isR || wxm === 'snow', h);
       const idleMode = a.wt > 0 && a.sit ? -2 : a.wv > 0 ? -3 : a.gesture === 'phone' ? -1 : 0;
       const phase = stepGait(a, mv ? hy(a.x - startX, a.z - startZ) : 0, dt, mv, idleMode);
       // 막혀서 제자리에서 허우적대면(5초에 1.2m도 못 감) 시야 밖에서만 다시 배치한다. 신호 대기와 A* 이동 중에는 길을 건너뛰지 않는다.
@@ -1792,6 +1835,26 @@ export function createNpcManager(
       const action = pair.step(companion,playerPos,dxP,dzP,simT,dt);
       if (isR) umbrella.place(playerPos);
       if (action === 'together') rememberWalk(companion);
+      const afterMeet = action === 'stroll' && companion.rainBit === MEET_STREET && companion.afterMeet;
+      if (afterMeet) {
+        const n = companion.npc;
+        addMem(getMem(n), `${afterMeet.place}에서 만나 얘기하다가 나란히 걸었다.`, Date.now(), .8,
+          ...toLL(companion.x,companion.z), ['p','meetWalk',afterMeet.place]);
+        // This also fulfils an outstanding walk with a new friend.
+        finishFriendWalk(saved[n.uuid]?.bond,companion,simT);
+        saveMem(n);
+        delete companion.afterMeet;
+        companion.bondRead = false;
+        companion.nodAt = simT;
+      }
+      if (action === 'stroll' && (companion.rainBit === OTHER_STREET || companion.rainBit === SHARED_STREET)) {
+        const record = saved[companion.npc.uuid];
+        if (record) {
+          record[companion.rainBit === SHARED_STREET ? 'sharedSeen' : 'strollSeen'] = Date.now();
+          delete record.walkOffer;
+          if (companion.rainBit === SHARED_STREET) svJ(memKey,saved);
+        }
+      }
       if (action === 'stroll' && (companion.rainBit === 4 || companion.rainBit === OTHER_STREET)) {
         const n = companion.npc;
         const second = companion.rainBit === OTHER_STREET;
@@ -1810,6 +1873,7 @@ export function createNpcManager(
       if (action && (!withFriend || reply) && !(promise?.style === 'quiet' && promise.place === curGu) &&
           (!(companion.gm > simT) || companion.gm === companion.rainUntil)) {
         companion.gl = withFriend ? reply :
+          afterMeet ? '아까 바로 헤어졌으면 아쉬웠겠어요.' :
           action === 'stroll' && companion.rainBit === SHARED_STREET ? '오늘은 말 안 해도 발이 딱 맞네요.' :
           action === 'stroll' && companion.rainBit === OTHER_STREET ? '이 길에 오면 그 발소리부터 찾겠어요.' :
           action === 'stroll' ? '그날은 빗소리만 들렸는데, 오늘은 발소리가 딱 맞네요.' :
@@ -1850,8 +1914,12 @@ export function createNpcManager(
         bubA.gl = bubA._bt; bubA.gw = simT + 90; bubA.gm = bubA.bondUntil = simT + 4;
         if (visibleEvent.walk) {
           bubA.rainGreeting = bubA.rainUntil = bubA.gm;
-          bubA.rainBit = FRIEND_STREET;
-          bubA.rainHeard &= ~FRIEND_STREET;
+          bubA.rainBit = visibleEvent.date ? MEET_STREET : FRIEND_STREET;
+          if (visibleEvent.date) {
+            bubA.afterMeet.offered = true;
+            bubA.afterMeet.until = bubA.gm;
+          }
+          bubA.rainHeard &= ~bubA.rainBit;
           bubA.bondRead = false;
           bubA.bondRevision = visibleEvent.bond.revision;
           bubA.nodAt = simT;
@@ -1874,18 +1942,21 @@ export function createNpcManager(
         const turn = bit === FRIEND_STREET && saved[bubA.npc.uuid]?.bond;
         if (!isWalkOffer(bit)) bubA.rainHeard |= bit;
         else if (clearWalk && canPass && pl && !ux?.life?.sleeping && bubA.npc.uuid !== ux?.life?.n.uuid &&
+            (bit !== MEET_STREET || bubA.afterMeet && canJoinWalk(bubA,playerPos,simT,paved)) &&
             (bit !== FRIEND_STREET || turn && !turn.greeted && turn.revision === bubA.bondRevision && canJoinWalk(bubA,playerPos,simT,paved)) &&
             stroll.readOffer(bubA,simT,dt)) {
           bubA.gw = simT + 90;
           const record = saved[bubA.npc.uuid];
-          if (turn) {
+          if (bit === MEET_STREET) bubA.bondRead = bubA.bondLeave = true;
+          else if (turn) {
             // Reading does not finish a walk. Let a later encounter retry,
             // without repeating the invitation while still in earshot.
             bubA.bondRead = bubA.bondLeave = true;
             turn.saidHi = true;
             svJ(memKey,saved);
           } else if ((bit === OTHER_STREET || bit === SHARED_STREET) && record) {
-            record[bit === SHARED_STREET ? 'sharedSeen' : 'strollSeen'] = Date.now();
+            bubA.bondLeave = true;
+            record.walkOffer = Date.now();
             svJ(memKey,saved);
           }
         }

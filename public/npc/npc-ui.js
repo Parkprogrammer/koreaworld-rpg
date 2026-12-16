@@ -267,9 +267,12 @@ export function create(X) {
     if (!(seconds >= 20 + 1.25*walk) || inEarshot(a)) return;
     // Keep this private to the current body and peer, in the ordinary
     // ten-memory window. Neither ringing nor accepting earns a memory.
-    const visits = getMem(n).entries.filter(e => e.tags?.[1] === 'meet');
+    const entries = getMem(n).entries;
+    const visits = entries.filter(e => e.tags?.[1] === 'meet');
     const last = visits.at(-1), again = last?.tags[2] === p.label;
     if (last && Date.now()-last.timestamp < 75000) return;
+    const walked = again && entries.some(e => e.tags?.[1] === 'meetWalk' && e.tags[2] === p.label &&
+      Date.now() >= e.timestamp && Date.now() - e.timestamp < 7*864e5);
     // Keep the same 75-second cap as a street invitation. Only accepting
     // the call pauses this actor; do not extend the original offer.
     return {name:p.label,x,z,start:row[0],end,again,wait(question,reply) {
@@ -287,14 +290,23 @@ export function create(X) {
         // Until both sides agree only the public landmark is shown. Guide
         // the last few metres on foot to the waiting person, not the pin.
         id,name:p.label,x:a.x,z:a.z,start:row[0],end,again,
-        regular:again && visits.at(-2)?.tags[2] === p.label,
+        walked, regular:again && visits.at(-2)?.tags[2] === p.label,
         justNow:() => seconds - a.wt < 15,
         secondsLeft:() => Math.min(a.wt, (end-effH())*hourSeconds()/(S.speedMult || 1)),
         near:() => canChat(n,a) && nearbyAdult(n) === a && seeGuest(a,st.pos,X.coll),
         here:() => !S.disposed && findAg(id) === a && a.wt > 0 && canStop(a) && Math.hypot(a.x-x,a.z-z) < 25 &&
           effH() >= row[0] && effH() < end,
         met() {
-          addMem(getMem(n), `${p.label}에서 약속을 지켰다.`, Date.now(), .8, p.lat, p.lon, ['p','meet',p.label]);
+          const now = Date.now(), b = book[id]?.bond;
+          // Only an in-person answer at a repeat appointment, never a call,
+          // preview, opening line or goodbye. Leave time for the next stop.
+          if (visit.answered && again && !walked && now-last.timestamp < 7*864e5 &&
+              waiting === visit && visit.here() && visit.near() && (row[1]-effH())*rate > 10 &&
+              effW() !== NK[26] && bondStatus(b,now) === 'close' && !b.plan &&
+              !(b.need && seoulDay(b.at) === seoulDay(now)) &&
+              !(b.walk?.kind?.startsWith('ask') && !b.walked && now-b.walk.at < 7*864e5))
+            a.afterMeet = {id,body:life?.n?.uuid,place:p.label,start:row[0],end:row[1],revision:b.revision};
+          addMem(getMem(n), `${p.label}에서 약속을 지켰다.`, now, .8, p.lat, p.lon, ['p','meet',p.label]);
           saveMem(n);
         },
         release() {
@@ -320,6 +332,7 @@ export function create(X) {
     if (text === ui.gr) {
       if (waiting.greeted) return;
       waiting.greeted = true;
+      if (waiting.walked && !rain) return '지난번 산책 생각났어요. 저 금방 찾으셨어요?';
       if (waiting.regular) return rain ? '비가 와서 잘 안 보이던데, 저 금방 찾으셨어요?' :
         waiting.justNow() ? '벌써 오셨네요! 저 금방 찾으셨어요?' : '여기예요! 오늘은 저 찾기 쉬웠어요?';
       return waiting.again ? '이번엔 멀리서도 바로 알아봤어요! 또 여기서 만나네요.' :
@@ -941,7 +954,8 @@ export function create(X) {
     // A neighbour who knows our greeting can open the exchange. Don't put
     // the default small talk in the player's mouth, especially on a quiet wave.
     const initiated = text === ui.gr && (arrival || turn || remote);
-    if (!initiated) msgs.push({ r: intro ? 2 : 1, t: remote ? text : directionLabel(route,history?.outing,text) || text });
+    // An arrival answers the invitation. Do not quote it as a conversation topic later.
+    if (!initiated) msgs.push({ r: intro ? 2 : arrival ? 3 : 1, t: remote ? text : directionLabel(route,history?.outing,text) || text });
     chatMap.set(n.uuid, msgs); redraw();
     const sy = SY || await syP(), si = !privateLine && sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
@@ -1013,6 +1027,7 @@ export function create(X) {
     if (local && !res.injectionDetected && S.open && S.sel === n &&
         !needsSpace(book[n.uuid]?.bond,Date.now()) && canChat(n,peer) && nearbyAdult(n) === peer) {
       manual?.('conversation',[],n.displayName);
+      if (arrival && waiting?.id === n.uuid) waiting.answered = true;
       faceTalk(n);
     }
     dispatchEvent(new CustomEvent('koop:act', { detail: { fx: 'talk', u: n.uuid, n: n.displayName } })); // 나의 생활(public/life)

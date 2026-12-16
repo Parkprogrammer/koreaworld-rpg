@@ -278,6 +278,35 @@ if(hongdae){
   assert.equal(npc.nearest?.npc.uuid,guest.npc.uuid,'resume ordinary proximity after cancellation');
   for(let i=0;i<20;i++) step();
   assert.ok(!visit.here() && !a.meetUntil && !a.meetTurn,'release an unfinished meeting');
+  // Same Hongdae stop. The drawer test exercises the two real replies.
+  // Start here at its handoff, facing the same direction as the friend.
+  const lead = 2.57, d = Math.hypot(a._tx-a.x,a._tz-a.z);
+  const ux = (a._tx-a.x)/d, uz = (a._tz-a.z)/d;
+  const origin = {x:a.x-lead*ux,z:a.z-lead*uz};
+  st.pos.set(origin.x,hAt(origin.x,origin.z),origin.z);
+  a.wt=.5;
+  step();
+  const who = book[id].bond;
+  who.walked=who.greeted=true;
+  a.afterMeet={id,place:offer.name,start:19.5,end:21,revision:who.revision};
+  const s = () => savedBook?.[id]?.m?.filter(q=>q[5]?.[1]==='meetWalk').length || 0;
+  let spacing=Infinity;
+  for(let i=0;i<220 && !s();i++){
+    if(i>42){
+      st.pos.x+=ux*1.4/30; st.pos.z+=uz*1.4/30; st.pos.y=hAt(st.pos.x,st.pos.z);
+    }
+    camera.position.set(st.pos.x-4*ux,st.pos.y+2.5,st.pos.z-4*uz);
+    camera.lookAt(st.pos.x,st.pos.y+1.55,st.pos.z);
+    camera.updateMatrixWorld();
+    if(i===67)globalThis.__game.hour=20.51;
+    step();
+    spacing=Math.min(spacing,Math.hypot(st.pos.x-a.x,st.pos.z-a.z));
+    assert.ok(npc.active.includes(a),'same friend after the roster changes');
+    assert.equal(coll.kindAt(a.x,a.z,true),2);
+    if(i===42)assert.ok(a.bondRead && !s(),'reading the bubble is not walking');
+  }
+  assert.equal(s(),1,'walking side by side leaves exactly one memory');
+  assert.ok(spacing>.62 && !a.bkT && !a.afterMeet,'make room without bumping the player');
   console.log('[PASS] Hongdae appointment through a roster refresh');
   process.exit(0);
 }

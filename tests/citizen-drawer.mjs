@@ -135,6 +135,8 @@ try {
             try { Math.random = () => .1; phone.contact(); }
             finally { Math.random = random; }
           },
+          offered:()=>S.active.find(a=>a.npc===friend)?.afterMeet?.id===friend.uuid,
+          subjects:()=>chatMap.get(friend.uuid).filter(m=>m.r===1).map(m=>m.t),
           wait:()=>S.active.find(a=>a.npc===friend).wt||0,
           kept:()=>memory.entries.filter(e=>e.tags[1]==='meet').map(e=>e.tags[2]),
           later() {
@@ -740,11 +742,15 @@ try {
   await page.evaluate(() => window.meetFriend());
   assert.equal(await replies.filter({hasText:'또 여기서 만나네요'}).count(),1);
   assert.equal(await hello.first().innerText(),'또 왔어요!');
+  assert.ok(!await page.evaluate(() => window.dateTest.offered()),'a call and two openers still leave the decision to the player');
   await hello.first().tap();
   await replies.filter({hasText:'단골 약속 장소'}).waitFor();
   assert.equal(await hello.count(),0);
   assert.equal(await attended(),2);
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),['홍대입구','홍대입구']);
+  assert.ok(await page.evaluate(() => window.dateTest.offered()),'only the repeat face-to-face answer can lead to a stroll');
+  assert.ok(!await page.evaluate(() => window.dateTest.subjects().some(t=>t==='또 왔어요!' || t==='잘 찾아왔어요!')),
+    'do not quote a short arrival reply as a conversation topic at the next meeting');
   await page.locator('#ni-close').tap();
   // On a third visit, respond to the actual question instead of replaying
   // the first reunion. Conditions can change while we walk there.

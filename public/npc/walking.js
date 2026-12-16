@@ -189,23 +189,26 @@ export const recentStroll = (entries, now) => recentWalk(entries, now, 'stroll',
 
 // A familiar face offers one more walk on a different street. The seven
 // days and 150 m separation are game rules, independent of district borders.
-export const OTHER_STREET = 8, SHARED_STREET = 16, FRIEND_STREET = 32;
-export const isWalkOffer = bit => bit === 4 || bit === OTHER_STREET || bit === SHARED_STREET || bit === FRIEND_STREET;
+export const OTHER_STREET = 8, SHARED_STREET = 16, FRIEND_STREET = 32, MEET_STREET = 64;
+export const isWalkOffer = bit => bit === 4 || bit === OTHER_STREET || bit === SHARED_STREET || bit === FRIEND_STREET || bit === MEET_STREET;
 export function walkGreeting(record, now, rainy, clear, a, toX, toZ) {
   if (!record) return 0;
   const rain = recentRain(record.m,now);
   if (clear && !rainy) {
     const walk = recentStroll(record.m,now);
+    // Leave an hour before another chance after a missed turn or a red
+    // light. Only four metres together can spend the original memory.
+    const rest = record.walkOffer > now - 36e5 && record.walkOffer <= now;
     // Only a completed second walk leaves a place memory. Let the encounter
     // settle for an hour, even after a reload. Newer outings take priority.
     const shared = recentWalk(record.m,now,'sharedStreet',7 * 864e5);
     if (shared && (!walk || shared[1] >= walk[1]) && (!rain || shared[1] >= rain[1])) {
-      if (now - shared[1] < 36e5 || record.sharedSeen >= shared[1] ||
+      if (now - shared[1] < 36e5 || record.sharedSeen >= shared[1] || rest && record.walkOffer >= shared[1] ||
           !Number.isFinite(shared[3]) || !Number.isFinite(shared[4])) return 0;
       return Math.hypot(a.x - toX(shared[4]), a.z - toZ(shared[3])) <= 30 ? SHARED_STREET : 0;
     }
     if (walk && (!rain || walk[1] >= rain[1])) {
-      if (record.strollSeen >= walk[1] || !Number.isFinite(walk[3]) || !Number.isFinite(walk[4])) return 0;
+      if (record.strollSeen >= walk[1] || rest && record.walkOffer >= walk[1] || !Number.isFinite(walk[3]) || !Number.isFinite(walk[4])) return 0;
       return Math.hypot(a.x - toX(walk[4]), a.z - toZ(walk[3])) >= 150 ? OTHER_STREET : 0;
     }
   }
@@ -230,6 +233,32 @@ function canPair(a,p,now) {
 // Leave routes, right of way and the player's walking speed untouched.
 export function canJoinWalk(a,p,now,paved) {
   return canPair(a,p,now) && !(a.wt > 0) && paved(a.x,a.z) && paved(p.x,p.z);
+}
+
+// Both people can end up on precisely the same line after approaching
+// from behind. Check space for one shoulder on this leg only, before
+// suggesting a sidestep. Never move the player or change the destination.
+export function offerRoom(a,p,dx,dz,coll) {
+  const x = a._tx-a.x, z = a._tz-a.z, d = Math.hypot(x,z);
+  if (!(d > 5.4) || a._np || !canStop(a) || !coll?.kindAt) return 0;
+  const fx = x/d, fz = z/d, forward = fx*dx + fz*dz;
+  const along = fx*(p.x-a.x) + fz*(p.z-a.z), across = fz*(p.x-a.x) - fx*(p.z-a.z);
+  if (!(along < -.7 && forward > 0 && abs(across) < .55 &&
+      abs(across - along*(fz*dx-fx*dz)/forward) < .55)) return 0;
+  const pass = across + (3-along)*(fz*dx-fx*dz)/forward;
+  const q = {x:0,z:0};
+  for (const side of [pass < 0 ? -1 : 1,pass < 0 ? 1 : -1]) {
+    if (across*side < -.5) continue;
+    let clear = true;
+    for (let j=0;j<=11;j++) {
+      const u = a.x+fx*j*.45, v = a.z+fz*j*.45;
+      q.x = u-fz*side; q.z = v+fx*side;
+      if (coll.kindAt(q.x,q.z,true) !== 2 || coll.kindAt(u-fz*side*1.4,v+fx*side*1.4,true) === 1 ||
+          coll.hits?.(q,.4) || coll.inTrafficLane?.(q.x,q.z,a.y)) { clear = false; break; }
+    }
+    if (clear) return side;
+  }
+  return 0;
 }
 
 // Match the steps of one neighbour on the same pavement. Distances and
@@ -264,6 +293,7 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     nextInvite = 0;
     invited = reader = null;
     for (const a of nearby) {
+      delete a.afterMeet;
       a.strollUntil = a.rainBit = a.rainHeard = a.rainGreeting = 0;
       if (!a.rainUntil || a.gm !== a.rainUntil) continue;
       a.gl = '';
@@ -299,15 +329,31 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
     if (!canJoinWalk(a,p,now,paved)) return speed;
     const x = p.x - dx - a.x, z = p.z - dz - a.z;
     const ahead = x*fx + z*fz, across = abs(x*fz - z*fx);
-    if (across < .56 || across > 1.35 || abs(ahead) > 1.6) return speed;
     const forward = (dx*fx + dz*fz)/dt;
-    const last = max(0,min(2,a._walk.vx*fx + a._walk.vz*fz));
+    // Match a slight angle between the guest's approach and this leg.
+    // Stay inside the checked strip and keep the normal yielding rules.
+    const date = a.afterMeet, side = date?.room;
+    if (side && forward > .45 && forward <= 2 && a.vi === date.leg && abs(ahead) < 1.6) {
+      const gap = (x*fz - z*fx)*side;
+      const lateral = (dx*fz - dz*fx)*side / (dt*forward);
+      const off = ((a._tx-a.x)*date.fz - (a._tz-a.z)*date.fx)*side;
+      if (gap > -.55 && gap < 1.32 && abs(lateral)<.5) {
+        const turn = min(1.8, max(-.46, (.9-gap)*4-lateral));
+        if (turn>0 ? off < .97 : off > -.95) shoulder = side*turn;
+        if (gap < .72) return min(speed,1.04);
+      }
+    }
+    if (across < .56 || across > 1.35 || abs(ahead) > 1.6) return speed;
+    // During a sidestep the along-path component can be much smaller
+    // than the actual stride. Braking by that fraction each frame stalls
+    // high refresh displays before the two walkers have come alongside.
+    const last = max(0,min(2,side ? Math.hypot(a._walk.vx,a._walk.vz) : a._walk.vx*fx + a._walk.vz*fz));
     if (forward < .45) {
       if (dx*dx + dz*dz > .15*.15*dt*dt || ahead > .45 || !(a.bondUntil - now > 2 || actor === a && cover)) return speed;
       return min(speed,max(.12,last - 2.8*dt));
     }
     if (forward > 2 || forward*forward*dt*dt < .82*.82*(dx*dx + dz*dz)) return speed;
-    if (across < .84 && abs(ahead) < .65)
+    if (!shoulder && across < .84 && abs(ahead) < .65)
       shoulder = (x*fz > z*fx ? 1 : -1) * min(.22, (.84 - across)*2);
     // A player holding formation may follow the previous rendered frame.
     // Correcting that tiny lag every step made both walkers slow to a crawl.
