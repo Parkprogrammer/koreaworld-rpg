@@ -5,7 +5,7 @@ import { createAudienceWave } from './audience-wave.js';
 import { destinations, selectedStop, outingWelcome } from './outing.js';
 import { outingGuide } from './outing-path.js';
 import { clearForChat, canStop, sameLevel, canPauseForChat, inConversation, canApologize, settleBump, seeGuest, faceGuest } from './citizen-ties.js';
-import { apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
+import { homeWords, apologyGreetings, apologyLine, streetIntroduction, promiseWelcome, witnessLine } from './memory-lines.js';
 import { memoryStorage } from './memory-storage.js';
 import { exchangeNews, confideOnce, introduceNeighbour, localPair, canWaveBack, canWelcome, canThankForSeat } from './citizen-memory.js';
 import { onlineHour, advanceLife } from './daily-life.js';
@@ -109,8 +109,8 @@ export function createNpcManager(
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
 
   const getMem = n => memMap.get(n.uuid) || (() => {
-    const ms = new MemoryStream({ maxMemories: 48 }), now = Date.now(), an = n.anchors, h = npkTrait(n)[0];
-    for (const [tpl, dt, imp, k] of ui.mi) if (an[k]) addMem(ms, fmtTpl(tpl, [an[k].label, n.housing_type, n.family_type, n.occupation, h]), now - dt, imp, an[k].lat, an[k].lon, [an[k].label]);
+    const ms = new MemoryStream({ maxMemories: 48 }), now = Date.now(), an = n.anchors, h = npkTrait(n)[0], home = homeWords(n);
+    for (const [tpl, dt, imp, k] of ui.mi) if (an[k]) addMem(ms, fmtTpl(tpl, [k === 'home' ? home.hl : an[k].label, home.housing_type, n.family_type, n.occupation, h]), now - dt, imp, an[k].lat, an[k].lon, [an[k].label]);
     for (const [u, k] of (n.rel || []).slice(0, 2)) { const o = findNpc(u); o && addMem(ms, fmtTpl(ui.rl[k], [o.displayName, (k === 'c' ? an.work : k === 'n' ? an.home : an.leisure)?.label || an.home.label]), now - 9e5, .7, null, null, ['rel']); }
     for (const e of saved[n.uuid]?.m || []) addMem(ms, ...e);
     if (memMap.size >= 512) memMap.delete(memMap.keys().next().value);

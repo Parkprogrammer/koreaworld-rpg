@@ -1,5 +1,11 @@
 import { canInvite, canWave, nextPromise, promiseState } from './citizen-promise.js';
 import { reunion, sawGreeting, pendingNewsReply } from './citizen-memory.js';
+// Baked homes include both the floor and the building type. Census and
+// regional anchors can still have a plain neighbourhood label.
+export function homeWords(n) {
+  const hl = n.anchors?.home?.label, split = typeof hl==='string' && hl.match(/^(.+) (\d+층 .+)$/);
+  return split ? {hl:split[1],housing_type:split[2]} : {hl,housing_type:n.housing_type};
+}
 // Presentation only. No raw player utterance becomes a rumour.
 export function memoryLine(news) {
   if (!news) return '';

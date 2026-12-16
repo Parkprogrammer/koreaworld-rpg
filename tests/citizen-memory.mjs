@@ -2,9 +2,19 @@ import assert from 'node:assert/strict';
 import { citizenMemory, greetingWitness, exchangeNews, confideOnce, introduceNeighbour, localPair, MAX_PEOPLE, TTL } from '../public/npc/citizen-memory.js';
 import { memoryStorage } from '../public/npc/memory-storage.js';
 import { canApologize, settleBump, introductionTie } from '../public/npc/citizen-ties.js';
-import { recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
+import { homeWords, recallLine, witnessLine, streetIntroduction, promiseTurn, promiseHint, promiseReplies, promiseWelcome, streetPromise, rumourTurn } from '../public/npc/memory-lines.js';
 import { SocialEngine, stepNeighborGreeting } from '../public/npc/core.js';
 
+// The biography, address row and first memory share these two fields.
+for (const [label,kind,part] of [
+  ['마포구 서교동 3층 다세대주택','다세대주택','3층 다세대주택'],
+  ['마포구 서교동 6층 오피스텔','주택 이외의 거처','6층 오피스텔'],
+  ['마포구 서교동','아파트','아파트']
+]) {
+  const n = {anchors:{home:{label}},housing_type:kind};
+  assert.deepEqual(homeWords(n),{hl:'마포구 서교동',housing_type:part});
+  assert.equal(n.anchors.home.label,label);
+}
 const j = citizenMemory();
 const [a,b,c,d,e] = ['Min','Jun','Sun','Yu','Ha'].map((displayName,i) => ({
   uuid:'census:'+i, displayName, age:28, occupation:'student', districtShort:'Mapo', anchors:{home:{lat:37,lon:127}}
