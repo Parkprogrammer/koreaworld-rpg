@@ -170,6 +170,8 @@ def bay(center, radius, rise, left, right):
 # October 2012 photos 03 and 04. Estimated outer joint of the long
 # stone above the narrow arch shoulder on the approach face only.
 SHOULDER = -11.13
+# Photo 03, short header and tapered infill under the shoulder stone.
+INFILL_JOINTS = (-10.94, -10.59)
 
 
 def facing():
@@ -219,13 +221,20 @@ def facing():
                             else:
                                 randomizer.random()  # retain subsequent stone shades
                             continue
-                        face = block
+                        face, shade = block, tint
+                        if i == 0 and row == 9 and y < 0 and j in (0, 1, 2):
+                            # Keep the outer limits of this group and cut the
+                            # last stone to the actual arch profile.
+                            bounds = (middle + .5*pitch, *INFILL_JOINTS, middle + 3.5*pitch)
+                            face = clip(clip(course, 0, bounds[j]+.009, 1),
+                                        0, bounds[j+1]-.009, -1)
+                            shade = (STONE, (.366, .276, .239), OCHRE)[j]
                         if i == 0 and row >= 10 and y < 0:
                             face = clip(block, 0, SHOULDER - .009, -1)
                             if len(face) < 3:
                                 randomizer.random()  # retain other stones' colors
                                 continue
-                        prism(face, y, y + .04, tint, .16)
+                        prism(face, y, y + .04, shade, .16)
 
 
 # Photo 02 shows independent cross joints on either side of the narrow strip.
@@ -334,7 +343,7 @@ def roadway():
                 tint = (.38, .29, .215)
             front = len(faces)
             prism(profile, *sorted((side*1.88,side*2.22)), tint, .20)
-            if side == -1 and 2 <= index <= 7:
+            if side == -1 and (2 <= index <= 7 or 9 <= index <= 12):
                 # These top faces are enclosed by the curb and deck bed.
                 del faces[front + 4], colors[front + 4]
             if side == -1 and index == 3:
@@ -439,6 +448,17 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    infill_before = "--infill-before" in sys.argv
+    old_joints = (-11.151396, -10.099994)
+    for side in (-1, 1):
+        joints = old_joints if side == 1 or infill_before or baseline else INFILL_JOINTS
+        for z in (3.12, 3.20, 3.29):
+            for seam_x in (*old_joints, *INFILL_JOINTS):
+                for offset in (-.024, 0, .024):
+                    hit = ray((seam_x + offset, side*3, z), (0, -side, 0))
+                    depth = 1.96 if seam_x in joints and offset == 0 else 1.99
+                    assert abs(side*hit.y - depth) < .002, (seam_x, offset, z, hit)
+    print("Verified 72 shoulder infill samples on both faces")
     # Cross sections through the root and chin, away from the side relief.
     for x, _, h, *_ in BAYS:
         for sign in (-1, 1):
@@ -643,6 +663,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("infill", (-11.85, -7, 4.47), (-10.44, -1.98, 3.32), 2.95),
         ("carving", (-2.4, -.58, 1.75), (0, 0, 3.36), 1.65),
         ("lower-haunch", (-1.1, 0, .42), (2.31, 0, 2.74), 4.6),
         ("haunch", (-1.6, 0, .42), (1.05, 0, 3.33), 4.6),
@@ -670,7 +691,14 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if baseline:
+        if infill_before:
+            if name != "infill":
+                continue
+            name += "-before"
+        elif "--infill" in sys.argv:
+            if name not in ("infill", "elevation"):
+                continue
+        elif baseline:
             if name != "carving":
                 continue
             name += "-before"
