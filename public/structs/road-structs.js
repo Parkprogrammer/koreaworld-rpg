@@ -494,6 +494,36 @@ function trimJamsu(p,rows) {
     if (t>0 && t<1) for (let j=i;j<i+3;j++) p[j]+=t*(p[j-3]-p[j]);
   }
 }
+
+// 우면산터널. RSTR의 양쪽 중심선은 북쪽에서 6.3 m까지 붙는다.
+// 일괄 부여된 11 m 폭을 그대로 그리면 이웃 굴의 벽이 차로까지 들어온다.
+// https://ko.wikipedia.org/wiki/우면산터널 의 왕복 4차로와 유효폭을 참고해
+// 각 굴에 두 차로를 그린다. 도색 폭 6.7 m는 추정치다.
+function umyeon(P) {
+  const p=P.at(-1);
+  if (near(p,3077.8,9466.6) || near(p,3562.3,11328.9)) return 1;
+  return near(P[0],3071.9,9468.8) || near(p,3071.9,9468.8) ? -1 : 0;
+}
+
+// 지상의 바깥 옹벽과 굴 중심선은 그대로 두고, 이웃 차로로 나온 안쪽 벽만
+// 두 축의 중간으로 모은다. 양쪽 갓길에서 폭을 줄여 도색 간격은 유지한다.
+function pairBores(B, start, side, half) {
+  for (let j=start; j<B.p.length; j+=3) {
+    const x=B.p[j], z=B.p[j+2];
+    if (z>9552) continue;
+    const L=3083.2+min((z-9514.4)*11.3/45.6,-(z-9514.4)*.8/33.9);
+    const R=3095.8+min((z-9523.2)*18/56.6,(z-9523.2)*.9/27);
+    const mid=(L+R)*.5, axis=side>0 ? R : L;
+    const slope=side>0 ? (z<9523.2 ? 18/56.6 : .9/27) : (z<9514.4 ? 11.3/45.6 : -.8/33.9);
+    const scale=hypot(1,slope), reach=half*scale;
+    const span=side*(axis-mid)+.09, cut=max(0,reach-span);
+    // 진입옹벽과 갱문 바깥폭이 달라도 포털을 지나는 흰 선과 차로 중심은 같다.
+    const shift=.5*max(0,6.15*scale-span);
+    const t=side*(x-axis), w=3.5*scale;
+    const k=min(1,max(0,(abs(t)-w)/(reach-w)));
+    B.p[j]+=side*(shift*(1-k)+(t<0 ? cut*k : 0));
+  }
+}
 const jamsuMouth = (p,north) => north ? near(p,1818.1,6252.1) : near(p,1864.8,6372.3);
 const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) ||
   near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
@@ -517,7 +547,7 @@ function build(items, ch, [B, ways]) {
   // 터널 속 (이 청크에 드는 구간만): 노면,차선, 아래 밝은 타일 벽과 위 어두운 벽, 천장, 천장 양쪽 조명 줄,
   // 바깥 덮개(땅이 천장보다 낮은 곳은 지형 구멍으로 위에서 보인다)
   // 천장은 땅 밑에 둔다(덮개 꼭대기가 땅 위로 솟아 도로와 건물을 덮지 않게): 땅까지 깊이에서 덮개 .7 m를 뺀 높이, 2.9 ~ H m
-  const tube = (P, Y, W, H0) => {
+  const tube = (P, Y, W, H0, um) => {
     const [Q, Hs] = dense(P, Y, 4), h2 = W / 2, runs = [];
     let a = -1;
     for (let i = 1; i <= Q.length; i++) {
@@ -528,14 +558,14 @@ function build(items, ch, [B, ways]) {
     for (const [i0, i1] of runs) {
       const q = Q.slice(i0, i1), h = Hs.slice(i0, i1), H = q.map((p, i) => min(H0, tH(ht(...p) - h[i]))), H6 = H.map(v => v + .6), H26 = H.map(v => max(2.6, v));
       ext(q, h, [[-h2, 0], [h2, 0]], ASP);
-      for (const o of [h2 - .45, .6 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
+      for (const o of um ? [-3.275,3.425] : [h2 - .45, .6 - h2]) ext(q, h, [[o - .15, .02], [o, .02]], WHT);
       ext(q, h, [[h2, 0], [h2, 2.6]], TILE); ext(q, h, [[h2, 2.6], [h2, H26]], UPW);
       ext(q, h, [[-h2, H26], [-h2, 2.6]], UPW); ext(q, h, [[-h2, 2.6], [-h2, 0]], TILE);
       ext(q, h, [[h2, H], [-h2, H]], CEIL);
       ext(q, h, [[-h2 - .5, -.5], [-h2 - .5, H6], [h2 + .5, H6], [h2 + .5, -.5]], conc);
       const jamsu=jamsuMouth(P[0],false);
       if (jamsu) ext(q,h,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
-      const L = plen(q), nL = jamsu ? 1 : ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
+      const L = plen(q), nL = jamsu ? 1 : um || ichonPortal(P[0]) ? 2 : max(1, Math.round((W - 1.1) / 3.5));
       for (let s = 4; s < L; s += 8) {
         const [x, z, y, ux, uz] = along(q, h, s);
         const hc = H[min(H.length - 1, Math.round(s / L * (H.length - 1)))];
@@ -616,6 +646,7 @@ function build(items, ch, [B, ways]) {
   if (near && (ch.tx===-2 || ch.tx===-3) && ch.tz===10) ichonLevels(ways);
   for (const it of mine) {
     const { t, w, P, Y } = it, hw = w * .5;
+
     if (t > 2) {
       if (!near || t == 5) continue;
       if (t == 8) { pedTube(P, Y, w); continue; }
@@ -678,6 +709,7 @@ function build(items, ch, [B, ways]) {
       if (t == 7) { const m = [(P[0][0] + P[1][0]) / 2, (P[0][1] + P[1][1]) / 2]; if (inCh(m)) tollPlaza(B, P, Y, w); continue; }
       if (t == 6) continue; // 방음벽은 그리지 않는다 (차로 위에 서거나 꼬이는 버그)
       if (t == 3) {
+        const um=umyeon(P), from=B.p.length;
         // 지하차도 진입로: 판 노면(아스팔트, 차선), 양쪽 옹벽과 땅 위 1 m 방호벽
         if (!inCh(P[0])) continue;
         const [Q, H] = dense(P, Y, 2), G = Q.map(p => ht(...p)), top = H.map((y, i) => G[i] + 1 - y), gl = H.map((y, i) => G[i] - .3 - y);
@@ -688,14 +720,14 @@ function build(items, ch, [B, ways]) {
           ext([Q.at(-1),[x+ux,z+uz]], [H.at(-1),H.at(-1)], [[-hw-.3,0],[hw+.3,0]], ASP);
         }
         ext(Q, H, [[-hw - .3, 0], [hw + .3, 0]], ASP);
-        for (const o of [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
+        for (const o of um ? [-3.275,3.425] : [hw - .35, .15 - hw]) ext(Q, H, [[o - .15, .02], [o, .02]], WHT);
         const lower=jamsuMouth(P[0],true), jamsu=lower || jamsuMouth(P[0],false);
         if (jamsu) ext(Q,H,[[-.08,.02],[.08,.02]],[.7,.44,.03]);
         // Taper the retaining wall under the southbound viaduct and
         // again where the open ramp fans out into the rotary.
         if (lower) for (let i=0;i<Q.length;i++)
           top[i]=G[i]-H[i]+min(1,max(-.1,(i-2)*.25),max(-.1,(Q.length-i-3)*.33));
-        const nL = jamsu ? 1 : ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
+        const nL = jamsu ? 1 : um || ichon ? 2 : max(1, Math.round((w - .7) / 3.4)), L = plen(Q);
         for (let k = 1; k < nL; k++) {
           const o = -hw + .35 + (w - .7) * k / nL;
           for (let s = 2; s + 3 < L; s += 8) { const [Q2, H2] = dense([along(Q, H, s), along(Q, H, s + 3)].map(a => [a[0], a[1]]), [along(Q, H, s)[2], along(Q, H, s + 3)[2]], 3); ext(Q2, H2, [[o - .07, .02], [o + .07, .02]], WHT); }
@@ -710,6 +742,7 @@ function build(items, ch, [B, ways]) {
           top[i]=G[i]-H[i]+max(-.12,(Q.length-i-15)/3);
         }
         ext(Q, H, [[-hw - .65, gl], [-hw - .65, top], [-hw - .25, top], [-hw - .25, -.15]], conc);
+        if (um) pairBores(B,from,um,hw+.65);
         continue;
       }
       // 지하차도 상자형 입구: 양 끝 각각 [입구, 안쪽]
@@ -723,6 +756,7 @@ function build(items, ch, [B, ways]) {
     }
     if (t == 2) {
       // 터널 입구: 양 끝 각각 [입구, 안쪽 12 m]. 열린 진입로가 붙은 끝은 진입로 안쪽 끝이 입구
+      const um=umyeon(it.P), from=B.p.length;
       let P = it.P, Y = it.Y;
       if (it.op?.[0] || it.op?.[1]) { const L = plen(P); if (L - it.op[0] - it.op[1] < 8) continue; [P, Y] = cut(P, Y, it.op[0], L - it.op[1]); }
       for (const [p, q, y, e] of [[P[0], P[1], Y[0], 0], [P.at(-1), P.at(-2), Y.at(-1), 1]]) {
@@ -738,7 +772,8 @@ function build(items, ch, [B, ways]) {
         if (!near) hb(7.4, 0, y - .5, 13.2, H + .3, W, dark); // 먼 곳은 어두운 갱 안
         else for (const s of [1, -1]) hb(-1.1, s * (W / 2 - .6), y + H - .9, .2, .35, .9, [.9, .78, .4]); // 입구 조명
       }
-      if (near) tube(P, Y, w + 1.2, 6.1);
+      if (near) tube(P, Y, w + 1.2, 6.1, um);
+      if (um && ch.tz===19) pairBores(B,from,um,hw+1.1);
       continue;
     }
     if (!near || !inCh(P[0])) continue;

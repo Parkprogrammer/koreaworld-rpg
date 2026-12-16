@@ -7,6 +7,7 @@ import {createTunnels} from '../public/structs/tunnels.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import {decodeTerrainOverview, ROOF_PALETTE} from '../src/chunk-format.js';
 import {WORKER_TABLES} from '../src/worker-tables.js';
+import {ChunkCollider} from '../src/streamer.js';
 const read=name=>new Uint8Array(fs.readFileSync('public/'+name)).buffer;
 globalThis.fetch=async path=>new Response(read(path));
 const st={mode:'drive',car:{pos:new Vector3()}}, streamer={holes:new Float32Array(128)};
@@ -109,4 +110,59 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
     assert.equal(eye.y,123,label+' retained camera cap outside');
   }
   geo.dispose();mesh.material.dispose();
+}
+
+// Umyeon north. Both bores were extruded wider than the space between
+// their axes. The opposite wall blocked the bus and its fitted camera.
+{
+  self.onmessage({data:{type:'build',key:'6,19',id:2,lod:'near',buffer:read('chunks/c_6_19.bin'),
+    demBuf:read('chunks/height_3_9.bin')}});
+  assert.equal(res.type,'built');
+  const geo=new BufferGeometry();
+  geo.setAttribute('position',new BufferAttribute(res.road.pos,3));
+  geo.setIndex(new BufferAttribute(res.road.idx,1));
+  const mesh=new Mesh(geo,new MeshBasicMaterial({side:DoubleSide}));
+  // Chase view captured on the western bend, 1 m right of the axis at 30 km/h.
+  eye.set(3082.6923,53.3355,9500.8055);
+  target.set(3084.1542,51.7918,9516.3513);
+  ray.set(eye,dir.subVectors(target,eye).normalize());
+  ray.far=target.distanceTo(eye);
+  assert.equal(ray.intersectObject(mesh,false).length,0,'Umyeon western bus camera blocked');
+  geo.dispose();mesh.material.dispose();
+  const coll=new ChunkCollider(), Q=st.car.pos;
+  coll.setRoad('6,19',res.road,res.roadSegs);
+  for (const [x,z] of [[3091,9508.1],[3082.3,9510.6]]) {
+    const a=api.portals.find(p=>p.x===x && p.z===z);
+    for (const offset of [-1,0,1]) {
+      st.mode='fly';api.update(.02,Q);st.mode='drive';
+      for(let s=-39;s<=3;s+=.5) {
+        Q.set(x+s*a.ux+offset*a.uz,a.y,z+s*a.uz-offset*a.ux);
+        const h=heightAt(Q.x,Q.z);
+        Q.y=api.hook(Q.x,Q.z,h)+.09;
+        api.update(1/30,Q);
+        Q.y=api.hook(Q.x,Q.z,h)+.09;
+        assert.ok(!coll.push({x:Q.x,z:Q.z},1.65,Q.y+.5),'Umyeon road blocked at '+Q.x+','+Q.z);
+      }
+    }
+  }
+  // Lane centres sampled from the two painted edges on each approach.
+  // The source axes are too close together to offset them by a lane.
+  const shuttle=JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.find(([id])=>id==='shuttle');
+  const r=shuttle[3]*.88; // fleet.js, 2.50 m bus
+  for (const [x,z,x1,z1] of [
+    [3077.77,9467.11,3090.24,9508.61], [3080.98,9466.09,3093.45,9507.59],
+    [3068.81,9469.20,3079.94,9511.00], [3072.05,9468.40,3083.18,9510.20],
+  ]) {
+    st.mode='fly';api.update(.02,Q);st.mode='drive';
+    // 43 m approach, then 3 m past the portal in half-metre steps.
+    for (let j=0;j<=92;j++) {
+      Q.set(x+(x1-x)*j/86,53,z+(z1-z)*j/86);
+      const h=heightAt(Q.x,Q.z);
+      Q.y=api.hook(Q.x,Q.z,h)+.09;
+      api.update(1/30,Q);
+      Q.y=api.hook(Q.x,Q.z,h)+.09;
+      assert.ok(!coll.push(Q.clone(),r,Q.y+.6),'Umyeon shuttle blocked at '+Q.x+','+Q.z);
+      assert.ok(coll.roadCeilAt(Q.x,Q.z,Q.y,Q.y+1.45)>=Q.y+1.45,'Umyeon road ceiling at '+Q.x+','+Q.z);
+    }
+  }
 }
