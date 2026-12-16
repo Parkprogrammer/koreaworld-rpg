@@ -87,7 +87,8 @@ async function exportBuckets(buckets, names, hotel, outPath, prefix) {
     const file = join(tmp, 'raw.glb');
     await new NodeIO().write(file, doc);
     // Octahedral normals free space for the detailed office lighting.
-    execFileSync('node_modules/.bin/gltf-transform', ['meshopt', file, outPath, '--level', hotel ? 'medium' : 'high']);
+    if (hotel) execFileSync('node_modules/.bin/gltf-transform', ['meshopt', file, outPath, '--level', 'medium']);
+    else execFileSync('node_modules/.bin/gltfpack', ['-i',file,'-o',outPath,'-cc','-km','-vp','13','-vt','16','-vn','8']);
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
@@ -215,6 +216,15 @@ function elevations(target, hotel, buckets) {
         [blank, low, blank, high, blank, high, blank, low]]);
     }
 
+    // The polished divisions between office floors are pronounced on
+    // the convex arc facing the station. Turn each strip at the actual
+    // polygon joint, following the two ends of its shallow setback.
+    if (!hotel && i >= 70) {
+      for (let f = 1; f < 28; f++) {
+        const y = shaft - (shaft - podium) * f / 28;
+        panel(0,w,y-.229,y+.099,.219,'#9aabb1');
+      }
+    }
     // Silver edges at every guestroom slab. Give the most visible bays real
     // depth so they catch oblique light as the player crosses the avenue.
     if (hotel && i >= 12 && i <= 14) {

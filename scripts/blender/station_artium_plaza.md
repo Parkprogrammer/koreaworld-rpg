@@ -82,6 +82,27 @@ The glazing and the two existing displays share a higher light range.
 Compensation in linear colour keeps the sculpture and planting close to
 their former levels. The plaza still uses one 256 by 512 atlas and one draw.
 
+### 상가 높이와 계단 / Shop height and seating steps
+
+2025년 6월 남쪽을 향한 사진에서 사람이 서 있는 높이와 비교하면 밝은
+외장판 아래로 한 층의 유리면이 보인다. 기존 세 벽의 바닥 윤곽을
+유지하면서 상단을 각 구간에서 가장 높은 지면 기준 4.08m로 올렸다.
+유리를 43cm 안으로 들이고 세로틀과 가로대를 넣었다. 화면 위의 검은
+사다리꼴 덮개와 양쪽을 감싸는 빛은 사진에서, 푸른 바탕 위의 곡선은
+직접 그린 도안에서 가져왔다. 맞은편 계단과
+화단은 [아티움](station_artium.md) 모델에 넣었다. 이 변경에는 추가
+지형 조정이 없다.
+
+The June 2025 view shows a full shop floor under a folded light grey
+fascia. The tops of the three existing walls sit 4.08 game metres above
+the highest ground sample in each section. The glass is recessed 43 cm
+behind the light boxes. Thin steel frames and a transom separate the
+panes. The dark trapezoids over the six displays follow the June view.
+An original abstract drawing turns from the front to both sides of each
+display. The [Artium model](station_artium.md) includes the seating steps
+and the planted strips opposite. The footprint and terrain stay as they
+were after the two fits below.
+
 ## 높이와 보행 / Elevation and walking
 
 The fit operates on the processed `height_7_6.bin` only. The two 13.8 m
@@ -161,7 +182,9 @@ ledger before testing.
 node scripts/fit-artium-plaza.mjs --write
 blender -b --factory-startup -t 1 --python-exit-code 1 -P scripts/blender/station_artium_plaza.py
 node scripts/watermark-assets.mjs --file public/models/heroes/samseong-plaza.glb
+node scripts/fit-parnas.mjs
 node tests/station-artium-plaza.mjs
+node tests/station-entrances.mjs
 node tests/station-artium.mjs
 node tests/station-parnas.mjs
 node tests/station-coex.mjs

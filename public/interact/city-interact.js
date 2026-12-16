@@ -162,7 +162,13 @@ export async function createCityInteract(g) {
     if (!c || (c.m ? !c.m.parent : ++c.miss > 30)) objC.set(n, c = { m: g.scene.getObjectByName(n), miss: 0 });
     return c.m;
   };
-  const slotNear = (x, z, out) => streetPropsNear(J.slots, objNamed, x, z, out);
+  const counters = J.slots.filter(([name]) => name === 'market-stall-awning');
+  const slotNear = (x, z, out) => {
+    const h = hourNow();
+    streetPropsNear(J.slots, objNamed, x, z, out, h, st.pos.y);
+    const stalls = g.scene.userData?.myeongdongStalls?.(x,z);
+    if (stalls) streetPropsNear(counters, () => stalls, x, z, out, h, st.pos.y);
+  };
   // 실제 상호 간판(signs.js userData.signInfo = [[x, z, yBottom, name, cat], ...])
   const shopNear = (x, z, out, drive, stroll) => {
     for (const grp of g.streamer.root?.children || []) for (const o of grp.children) {
@@ -266,7 +272,8 @@ export async function createCityInteract(g) {
     // unreachable when the two signs project less than 55 cm apart.
     const nearer = keep && cur && (inside
       ? keep.kind === 'seat' && cur.kind === 'seat' || keep.kind === 'exit' && cur.kind !== 'exit'
-      : keep.kind === 'shop' && cur.kind === 'shop' && cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
+      : (keep.kind === 'shop' || keep.kind === 'street') && (cur.kind === 'shop' || cur.kind === 'street') &&
+        cur.d + Math.min(.55, .2*hypot(cur.x-keep.x,cur.z-keep.z)) < keep.d);
     if (keep && !nearer && (keep.low || 0) <= (cur?.low || 0)) cur = keep;
     else if (held && !keep && !inside && (cur?.low || !cur) && held.c.kind === 'shop' && now - held.t < 1500 && hypot(p.x - held.x, p.z - held.z) < 1.5) cur = held.c;
     // An upstairs sign can be nearer than the ground-floor door. A
@@ -405,9 +412,40 @@ export async function createCityInteract(g) {
       ticket?.('served'); effect(fx, icon, name, at);
     }, 1500);
   }
-  const buy = (k, icon, id = '', kind = k, shopName) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, async () => {
-    const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : null;
-    const ok = await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), null, [kind, [name], shopName], ticket);
+  // 좌석을 쓰지 않는 명동8길의 주문. 결제와 수령이 모두 끝나야 같은 매대에서만 기억한다.
+  function stallOrder(c, owner) {
+    const G = globalThis.__game, world = G?.manifest?.worldId;
+    if (!c.central || !world || owner && !owner.n?.uuid) return;
+    const key = JSON.stringify([world, owner?.n?.uuid || 'me', Math.round(c.x*10), Math.round(c.z*10)]);
+    // 생활 모듈이 늦게 도착할 때도 같은 몸의 저장 칸을 쓴다.
+    const store = 'seoulworld-rpg.life.v1';
+    const state = () => {
+      if (G.life?.state) return G.life.state;
+      try { return JSON.parse(localStorage.getItem(store) || '{}'); } catch {}
+    };
+    const orders = sv => Array.isArray(sv?.stallOrders) ? sv.stallOrders.slice(0,4).filter(r =>
+      Array.isArray(r) && r.length === 2 && typeof r[0] === 'string' && typeof r[1] === 'string') : [];
+    return {
+      last: orders(state()).find(r => r[0] === key)?.[1],
+      ticket(dish) {
+        let paid = false;
+        return step => {
+          if (step === 'paid') paid = true;
+          if (!paid || step !== 'served' || g.npc?.()?.life !== owner || G.manifest?.worldId !== world) return;
+          const sv = state();
+          if (!sv || typeof sv !== 'object' || Array.isArray(sv)) return;
+          sv.stallOrders = [[key,dish], ...orders(sv).filter(r => r[0] !== key)].slice(0,4);
+          // 생활 모듈이 있으면 바로 뒤의 koop:act가 함께 저장한다.
+          if (!G.life?.state) try { localStorage.setItem(store,JSON.stringify(sv)); } catch {}
+        };
+      }
+    };
+  }
+  const buy = (k, icon, id = '', kind = k, shopName, active) => (J.menu[k] || []).filter(([name]) => inSeason(name) && wxOk(name) && noDrink(name) && checkOk(name) && otcOk(name, id)).map(([name, n0, fx]) => [name, svcWon(k, agePrice(name, dayPrice(name, n0))), fx]).map(([name, n, fx]) => [name, n, async () => {
+    const at = kind === 'cafe' ? seatAt : undefined, ticket = at ? inside?.people?.ticket?.(name) : active?.ticket?.(name);
+    const card = active && panel.firstChild;
+    const label = kind === 'street' && shopName ? fmt(shopName, {s:name}) : shopName;
+    const ok = await pay(n, fmt(T.paid, { i: icon, name, n: n.toLocaleString() }), active && (() => card === panel.firstChild && active.check()), [kind, [name], label], ticket);
     if (ok) { checkDone(name); drank(name); }
     if (ok && fx) later(fx, icon, undefined, at, ticket);
     return ok;
@@ -792,7 +830,33 @@ export async function createCityInteract(g) {
       const b = liftBack; liftBack = null; fade.classList.add('on');
       setTimeout(() => { st.pos.set(b.x, g.heightAt(b.x, b.z), b.z); st.vy = 0; fade.classList.remove('on'); sfx('lift'); g.toast(T.liftDownGo); }, 1000);
     },
-    street: c => show(c.icon + ' ' + c.label, '', buy('street', c.icon)),
+    street(c) {
+      // 지갑을 기다리는 사이 마감하거나, 장면을 떠나거나, 매대가 철수하면 주문도 닫는다.
+      const owner = g.npc?.()?.life;
+      const atStall = () => {
+        const near = [];
+        if (!inside && st.mode === 'walk' && g.npc?.()?.life === owner) slotNear(st.pos.x, st.pos.z, near);
+        if (near.some(p => p.kind === 'street' && p.central === c.central && p.x === c.x && p.z === c.z && p.d <= p.r * 1.25)) return true;
+        close();
+        if (T.stallGone) g.toast(globalThis.__i18n?.tr?.(T.stallGone) ?? T.stallGone);
+        return false;
+      };
+      if (!atStall()) return;
+      const hours = shopHours.streetStallHours?.(c.x, c.z);
+      const clock = h => String(Math.floor(h)).padStart(2, '0') + (h % 1 ? ':30' : ':00');
+      const sub = hours && T.stallSub ? [fmt(T.stallSub, { a: clock(hours[0]), b: clock(hours[1]) })] : [];
+      const order = stallOrder(c, owner);
+      const label = c.central && T.stallReceipt || T.stallFood || c.label;
+      const rows = buy('street', c.icon, '', 'street', label, {check:atStall, ticket:order?.ticket});
+      const i = rows.findIndex(([dish]) => dish === order?.last);
+      if (i >= 0) {
+        if (i > 0) rows.unshift(...rows.splice(i,1));
+        // 곁에 있는 산책 동행만 알아본다. 실내 동석이나 추가 주문을 약속하지 않는다.
+        const pair = g.npc?.()?.takeCompanion?.(c,true);
+        sub.unshift(fmt(pair && T.stallPair || T.usualDish, {s:order.last}));
+      }
+      return show(c.icon + ' ' + c.label, sub, rows);
+    },
     bell: () => g.toast(pick(T.bell)),
     // 실내 소품: ATM, 번호표, 러닝머신, 역기
     spot(c) {
@@ -1187,7 +1251,7 @@ export async function createCityInteract(g) {
   };
 }
 
-export function streetPropsNear(slots, objNamed, x, z, out) {
+export function streetPropsNear(slots, objNamed, x, z, out, hour, y) {
   for (const [name, kind, r, ox, oz, label, icon] of slots) {
     const m = objNamed(name);
     if (!m?.count || !(m.visible || m.streetBatch?.visible)) continue;
@@ -1195,9 +1259,15 @@ export function streetPropsNear(slots, objNamed, x, z, out) {
     for (let i = 0; i < m.count; i++) {
       const o = i * 16, px = a[o + 12], pz = a[o + 14], d = hypot(px - x, pz - z);
       if (d > r + 1.5) continue;
+      // 매대 뒤 상인이 선 자리에서는 손님용 주문 안내를 띄우지 않는다.
+      if (m.name === 'myeongdong-central' && (x-px) * a[o + 8] + (z-pz) * a[o + 10] < 0) continue;
+      if (kind === 'street' && (Math.abs(a[o + 13] - y) > 2.5 ||
+        hour != null && shopHours.streetStallOpen?.(px, pz, hour) === false)) continue;
       // 로컬 (ox, oz)를 월드로: 행렬 첫 열 = 로컬 x축, 셋째 열 = 로컬 z축 (회전만, 스케일 1 가정)
       const wx = px + a[o] * ox + a[o + 8] * oz, wz = pz + a[o + 2] * ox + a[o + 10] * oz;
-      out.push({ kind, x: wx, z: wz, y: a[o + 13], yaw: Math.atan2(a[o + 8], a[o + 10]), d: hypot(wx - x, wz - z), r, label, icon });
+      const point = { kind, x: wx, z: wz, y: a[o + 13], yaw: Math.atan2(a[o + 8], a[o + 10]), d: hypot(wx - x, wz - z), r, label, icon };
+      if (m.name === 'myeongdong-central') point.central = true;
+      out.push(point);
     }
   }
 }

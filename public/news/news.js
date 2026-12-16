@@ -37,6 +37,8 @@ const mdOf = t => kstDay(t).md;
 
 // 하루치 사건 목록 (순수 함수, 테스트에서도 쓴다). J = events.json, PU = pulse.json, MK = 시장 목록
 export function dayEvents(t, J, PU, MK = [], toXZ = (la, lo) => [lo, la], KR = null) {
+  // 기존 거리 GLB에만 붙는 주문 지점은 별도의 전통시장 행사가 없다.
+  MK = MK.filter(m => m.id !== 'myeongdong-central');
   const K = kstDay(t), out = [], T = J.t, at = (h, mi = 0) => K.t0 + h * H + mi * 6e4;
   const add = e => { e.id ||= e.k + ':' + K.key + ':' + out.length; out.push(e); };
   const pt = (la, lo) => { const [x, z] = toXZ(la, lo); return { x, z }; };

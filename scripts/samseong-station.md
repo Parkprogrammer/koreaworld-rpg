@@ -6,8 +6,16 @@
 
 - [사거리 1번 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_1.jpg)에서 확인되는 호텔의 꺾인 유리 외벽, 매 층 은색 수평선, 저층부의 연속 기둥, 지붕의 돌출 금속 격자와 서쪽 긴 면 오른쪽의 PARK HYATT 한 줄을 반영했다.
 - [사거리 5번 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_5.jpg) 왼쪽을 보면 여러 창에 걸쳐 하얗거나 따뜻한 빛이 이어지다가 꺼진 층을 만난다. 삼성역 3번이나 4번 출구 쪽에서 글라스타워의 북쪽 모서리를 올려다보면 층 사이의 금속 띠와 유리에 비친 밝은 하늘을 볼 수 있다.
-- [사거리 6번 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_6.jpg)과 [7번 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_7.jpg)은 동쪽에서 본 글라스타워의 곡면, 상단 어두운 판과 흰 GLASS TOWER 한 줄, 그 아래 사선 부재 및 수평 유리창과 층별로 다른 사무실 빛을 보여 준다.
-- 사진은 2022년의 참고 자료다. 사진 픽셀이나 외부 글꼴을 배포하지 않는다. 종전 자동 이름표의 최소 사각형 네 면 중 일부는 외벽을 벗어났으므로 그 두 행을 제거하고 확인된 면에만 직접 그린 글자를 입혔다. 기존 저층 상가 간판은 유지한다.
+- [사거리 6번 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_6.jpg)과 [7번 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_7.jpg)은 동쪽에서 본 글라스타워의 곡면, 상단의 짙은 GLASS TOWER 글자 둘레에 비치는 흰 빛, 그 아래 사선 부재 및 수평 유리창과 층별로 다른 사무실 빛을 보여 준다.
+- 사거리 사진은 2022년의 참고 자료다. 사진 픽셀이나 외부 글꼴을 배포하지 않는다. 종전 자동 이름표의 최소 사각형 네 면 중 일부는 외벽을 벗어났으므로 그 두 행을 제거하고 확인된 면에만 직접 그린 글자를 입혔다. 기존 저층 상가 간판은 유지한다.
+
+- [2025년 6월 광장에서 본 남쪽](https://commons.wikimedia.org/wiki/File:20250613_%EC%BD%94%EC%97%91%EC%8A%A4%EB%AA%B0_%EB%B6%80%EA%B7%BC.jpg)과
+  7번 사진 원본을 비교해 낮에 밝은 외장판 위로 짙은 글자를, 해 질 녘에는
+  글자 가장자리에 밝은 빛을 넣었다. 아홉 개의 정면 구간마다 층 사이에
+  금속 띠 27개를 돌렸다. [지도](https://www.openstreetmap.org/way/85032873)의
+  높이 118m, 지상 32층과 게임값에 차이가 있다. 기존 138m 윤곽 안에서
+  중심부 창을 28단으로 나눴다. 옆의 시계가 있는 건물은
+  [슈페리어타워](blender/station_superior.md)다.
 
 ## 게임 좌표와 해석
 
@@ -24,3 +32,20 @@
 ## Samseong Station
 
 The photographs linked above establish the curved office frontage and the folded hotel curtain wall. In the office tower the broad strips of cool and warm light alternate with dark floors. The skyline and the blue reflections below are original approximations baked into the two maps and vertex tints. They are fixed in place. The lettering is redrawn on the observed face of each tower. The original chunk footprints and street collision remain unchanged. The rooftop grille sits on a new, inset landing surface. Its dimensions, glazed backing and depth are approximations. Canopy dimensions, internal lighting, furniture and the subdivision of the two envelopes are estimates. The reference images and external fonts are not embedded.
+
+## Office elevations across the plaza
+
+In the [June 2025 photograph](https://commons.wikimedia.org/wiki/File:20250613_%EC%BD%94%EC%97%91%EC%8A%A4%EB%AA%B0_%EB%B6%80%EA%B7%BC.jpg),
+the letters on Glass Tower are dark against a pale crown. A close view
+of the 2022 dusk photograph 7 shows the bright rim around each letter.
+The model uses a separate evening map. On each of nine street faces,
+27 steel strips stand about 7 cm proud of the windows. The use of 28
+window courses between podium and crown is an estimate. The game keeps
+its 138 m envelope. [OpenStreetMap](https://www.openstreetmap.org/way/85032873)
+records 118 m and 32 storeys. [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright).
+
+The [clock-fronted neighbour](blender/station_superior.md) has a separate
+model. Regenerate the two existing glass envelopes with
+`node scripts/gen-samseong-station.mjs`, apply the project watermarks,
+then run `node tests/samseong-station.mjs`. The test checks the projection
+of all 243 strips from the compressed mesh and the two original asset limits.

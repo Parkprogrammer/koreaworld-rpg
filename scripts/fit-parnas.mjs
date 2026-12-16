@@ -135,9 +135,38 @@ for (const frame of [[33.88,10.48,0,1], [60.27,-16.53,1,0]]) {
 for (const [u,v,nx,nz,w,h] of [[-19.95,52.4,0,1,31.76,2.17],[20.16,24.58,1,0,14.62,1.72]])
   for (let i=0; i<4; i++)
     tread(u,v,nx,nz,w*.275,.086+.39*i,.514+.39*i,h-.135*i);
+const access = JSON.parse(readFileSync(new URL('./blender/station_access.json',import.meta.url)));
+const rect = (left,right,a,b) => [[left,a],[right,a],[right,b],[left,b]];
+function atYaw(u,v,angle) {
+  const c = Math.cos(angle), s = Math.sin(angle);
+  return [round(c*u+s*v),round(c*v-s*u)];
+}
+// Keep the exposed granite, clipped beds and covered well on the same
+// terrain split as the rendered surface. Low vegetation is decorative.
+const patch = (points,d) => plat.push({pts:points.map(([u,v])=>atYaw(u,v,angle)),d});
+for (const poly of access.walks) patch(poly,access.paving);
+for (const poly of access.beds) patch(poly,access.grass);
+patch(access.island,access.grass);
+const [wellX,wellZ,radius] = access.lightwell;
+patch(Array.from({length:28}, (_,i) => {
+  const t = i*Math.PI/14;
+  return [wellX+radius*Math.cos(t),wellZ+radius*Math.sin(t)];
+}),round(access.grass+.105));
+for (const [x,z] of access.row) patch(rect(x-1.47,x+1.47,z-1.43,z+1.43),access.grass);
+for (const [x,z,y,h] of [...access.row,...access.trees]) {
+  const r = .2;
+  coll.push([round(x-r),round(x+r),round(z-r),round(z+r),round(y+h)]);
+}
+for (const [x,z,y,h] of access.fins) {
+  const r = .53;
+  coll.push([round(x-r),round(x+r),round(z-r),round(z+r),round(y+h+access.grass-.045)]);
+}
+const [sx,sz,sy,sh] = access.screen;
+coll.push([round(sx-.91),round(sx+.91),round(sz-3.97),round(sz+3.97),round(sy+sh)]);
+shapes.push(far(sx,sz,sy,1.62,sh,10.44,0x526170));
 const lm = {
   id,name,gu:'강남구',inline:true,lat:+(lat-Z/kz).toFixed(11),lon:+(lon+X/kx).toFixed(11),
-  ry:angle,h:183,r:88,far:true,near:1270,pre:280,ev:760,
+  ry:angle,h:183,r:109,far:true,near:1270,pre:280,ev:760,
   approxDims:true,approxFacade:true,walkableRoof:true,glb:'models/heroes/'+id+'.glb',coll,plat
 };
 edit('data/landmarks-meta.json', data => {
@@ -145,6 +174,29 @@ edit('data/landmarks-meta.json', data => {
   assert.ok(!prior.length || prior.length===1 && prior[0].id===id && prior[0].glb===lm.glb);
   if (prior.length) Object.assign(prior[0],lm);
   else data.meta.push(lm);
+  // The shop fascia fronts the lower walk, across the three existing
+  // crossings. Match its top without changing the walls in plan.
+  const plaza = data.meta.find(m=>m.id==='samseong-plaza');
+  for(const [i,h] of [7.936,8.194,7.316].entries()) {
+    const bay = plaza.coll[23+i];
+    assert.ok(bay[0]===-33.38 && bay[1]===-31.66);
+    assert.ok(Math.abs(bay[4]-h)<1e-4 || Math.abs(bay[4]+2.7-h)<1e-4);
+    bay[4] = h;
+  }
+  // Treads on the opposite side of the mall share the Artium model.
+  // d measures height above the local triangle, independent of its yOff.
+  const theatre = data.meta.find(m=>m.id==='samseong-artium');
+  const { cuts, rises, runs } = access.stairs;
+  const stairways = [];
+  assert.equal(theatre.ry,.382);
+  for (const [a,b] of runs) for (const [i,d] of rises.entries()) {
+    const pts = rect(cuts[i],cuts[i+1],a,b).map(([u,v])=>atYaw(u,v,theatre.ry));
+    stairways.push({d,pts});
+  }
+  assert.ok(theatre.r===50 || theatre.r===78);
+  if (theatre.plat) assert.deepEqual(theatre.plat,stairways);
+  theatre.plat = stairways;
+  theatre.r = 78;
   data.farShapes[id] = shapes;
   if (data.skyline) data.skyline.walls[id] = [1,2,0,11,9];
 });

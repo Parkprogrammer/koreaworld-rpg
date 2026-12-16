@@ -23,8 +23,8 @@ const glyph = {
   Y:'M0 0L5 7L10 0M5 7V14M3 14H7M0 0H2M8 0H10',
 };
 
-// Narrow raised white capitals on the curved cap. Dark lettering
-// between the two roof rails on the west side of the hotel.
+// Draw a coverage mask for the dark office letters and evening edge
+// light. The hotel name remains between the two west roof rails.
 async function letters(text) {
   const hotel = text[0] === 'P';
   const stride = hotel ? 25 : 22;
@@ -36,7 +36,7 @@ async function letters(text) {
   return sharp(Buffer.from(svg)).ensureAlpha().extractChannel('alpha').raw().toBuffer();
 }
 
-function paint() {
+function paint(hotel) {
   const data = Buffer.alloc(W*H*3);
   function rect(x,y,w,h,c) {
     for(let b=y;b<y+h;b++) for(let a=x;a<x+w;a++){
@@ -45,7 +45,7 @@ function paint() {
     }
   }
   const encode = () => sharp(data,{raw:{width:W,height:H,channels:3}})
-    .png({palette:true,colours:48,dither:0,compressionLevel:9,effort:7}).toBuffer();
+    .png({palette:true,colours:hotel?48:31,dither:0,compressionLevel:9,effort:7}).toBuffer();
   return { rect, encode };
 }
 
@@ -53,10 +53,10 @@ function paint() {
 // amber suites above the junction. At lower levels desks and the reflected
 // street dominate. The lighting pattern is illustrative.
 function offices(d, n) {
-  const off = 0x111a23, frame = 0x202b37;
-  const cool = [0x789875,0x3d5147,0xe7ffe5], warm = [0x94763d,0x574423,0xffe997];
-  const sky = [0x89acc1,0xaac7d9,0x739cb4,0xacccda];
-  const tower = [0x63859a,0x8ca4b2,0x475f70,0x92afc0];
+  const off = 0x0a1019, frame = 0x192b30;
+  const cool = [0x84a887,0x384f41,0xebfff4], warm = [0xb47e38,0x5b391c,0xffdf81];
+  const sky = [0x70a5bc,0x8db9d5,0x6995ac,0x91bbcd];
+  const tower = [0x4a718d,0x7e99a9,0x405a6e,0x78a0ad];
   const skyline = [14,14,9,9,4,8,11,12];
   for (let f = 0; f < 28; f++) {
     const y = f * 11;
@@ -64,7 +64,7 @@ function offices(d, n) {
     // drops below the reflected skyline. Keep the spandrel itself dark.
     d(0,y,W,11,0x142435);
     d(0,y+1,W,2,f < 9 ? 0x405773 : 0x2c3d51);
-    d(0,y+(f < 9 ? 0 : 3),W,1,f < 9 ? 0x8799ab : 0xa8b6c4);
+    d(0,y+(f < 9 ? 0 : 3),W,1,f < 9 ? 0xa0b2c3 : 0xb9c8ce);
     n(0,y,W,11,off);
     n(0,y+1,W,2,f < 9 ? 0x243547 : 0x142338);
     n(0,y+(f < 9 ? 0 : 3),W,1,f < 9 ? 0x304155 : 0x52637b);
@@ -125,6 +125,12 @@ function offices(d, n) {
         }
         if (k === 0) n(x+1,y+4,7,3,shadow); // blind
         if (k === 1 && f % 2) n(x+1,y+4,2,6,frame);
+        if (k === 4) {
+          // A chair, desktop and monitor read against the back wall.
+          n(x+2,y+8,5,1,off);
+          n(x+4,y+6,2,2,frame);
+          n(x+2,y+7,1,3,off);
+        }
         if (b === end-1 && !ribbon) n(x+6,y+4,2,6,off); // partition
       } else if (b % 5 === 3) {
         n(x+2,y+4,4,6,shadow);
@@ -138,6 +144,12 @@ function offices(d, n) {
         n(x+drift,y+1,8-drift,2,0x354154);
         n(x+6,y+4,1,6,0x464f61);
         if (k < 3) n(x+3,y+6,3,1,0xabb8ba);
+      }
+      // The pale sign and blue reflection are broken by the floor
+      // bands. They follow the bend across several storeys.
+      if (b === 22 && f >= 6 && f <= 17 && f !== 12) {
+        n(x+3,y+4,2,6,f<13 ? 0xb8d2e1 : 0x41637d);
+        if (f===9 || f===10 || f===14) n(x+2,y+4,3,5,0xf0fcff);
       }
       if (b === 18 && f >= 9 && f <= 22 && k !== 1) {
         n(x+1,y+4,6,6,f === 13 || f === 14 ? 0x207fa8 : 0x234366);
@@ -253,21 +265,21 @@ function arcade(d,n,hotel) {
 
 
 export async function stationGlass(hotel) {
-  const day = paint(), night = paint(), d = day.rect, n = night.rect;
+  const day = paint(hotel), night = paint(hotel), d = day.rect, n = night.rect;
   if (hotel) hotelRooms(d,n);
   else offices(d,n);
   arcade(d,n,hotel);
   const y = CAP[0], l = TRUSS[0], mask = await letters(hotel?'PARK HYATT':'GLASS TOWER');
   for(let x=0;x<W;x++){
     const line = x%12===2;
-    d(x,y,1,32,hotel ? (line ? 0x667d85 : 0x97a8ac) : (line ? 0x424850 : 0x526068));
+    d(x,y,1,32,hotel ? (line ? 0x667d85 : 0x97a8ac) : (line ? 0x939b99 : 0xbac2bf));
     n(x,y,1,32,hotel ? (line ? 0x57483e : 0x81725d) : (line ? 0x0f1620 : 0x202632));
     for(let j=2;j<30;j++){
       const k = mask[j*W+x];
       if(k<48)continue;
       const edge = k<154;
-      d(x,y+j,1,1,hotel ? (edge?0x425363:0x102336) : (edge?0x9faeb7:0xfffcea));
-      n(x,y+j,1,1,hotel ? (edge?0x3e3a36:0x0b1220) : (edge?0xb9c7de:0xfffbe4));
+      d(x,y+j,1,1,hotel ? (edge?0x425363:0x102336) : (edge?0x43565f:0x18262c));
+      n(x,y+j,1,1,hotel ? (edge?0x3e3a36:0x0b1220) : (edge?0xeffffb:0xacd1d4));
     }
     d(x,l,1,20,hotel?0x6c8a9e:0x1c2d3b);
     n(x,l,1,20,hotel?0x765238:0x0a1220);

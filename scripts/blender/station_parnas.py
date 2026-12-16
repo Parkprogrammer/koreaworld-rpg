@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_coex import Layer, UV, SIZE, FONT
+from station_access import Ground, SITE, rect
 
 # The sign and the lit rooms occupy separate UVs within the same image.
 # Colours are authored in sRGB. Blender exports one copy of the atlas.
@@ -316,6 +317,87 @@ def lightbox(w,h,kind):
     return im
 
 
+def court_atlas(place):
+    """The well, granite joints and contact lighting use separate UVs."""
+    r = random.Random(519)
+    for sign in (0,1):
+        well = Image.new('RGB',(108,106))
+        for i in range(108):
+            for j in range(106):
+                x,z = (i-53.5)/10,(j-52.5)/10
+                a = math.hypot(x,z)
+                # Recessed square lights beneath a steel glass grid.
+                p, q = (x+.35*z)%1.86,(z-.35*x)%1.86
+                f = min(p,1.86-p,q,1.86-q)
+                if a>4.79:
+                    col = (25,24,19) if sign else (66,75,79)
+                elif a>4.58:
+                    col = (94,79,57) if sign else (150,136,113)
+                elif f<.087:
+                    col = (22,20,19) if sign else (54,67,73)
+                else:
+                    light = .66+.35*exp(-((p-.85)**2+(q-.92)**2))
+                    if sign:
+                        col = tone((209,193,149),light*(1.32 if a>4.22 else 1))
+                    else:
+                        col = mix((57,100,115),(197,218,212),light*.73)
+                well.putpixel((i,j),tone(col,r.uniform(.96,1.04)))
+        place('well'+str(sign),well,792+116*sign,447)
+    slab = Image.new('RGB',(108,106))
+    for j in range(106):
+        for i in range(108):
+            n = i//9+19*(j//6)
+            k = 160+round(6*sin(n*8.7))+r.choice((-4,-2,0,2,4))
+            if i%9==0 or j%6==0: k -= 17
+            if i%36==0 or j in (0,54,105): k -= 22
+            if i%9==1: k += 5
+            slab.putpixel((i,j),(k+2,k+1,k))
+    place('granite',slab,792,561)
+    glow = Image.new('RGB',slab.size)
+    # The non-repeating window wash follows the actual tower turn. The
+    # stone repeats below it independently across the terrain seams.
+    for j in range(106):
+        for i in range(108):
+            x, z = 132*i/107-59,105*j/105-22
+            def pool(a,b,w,h):
+                return exp(-((x-a)/w)**2-((z-b)/h)**2)
+            light = sum(.86*pool(63,v,3.4,3.9) for v in range(-21,9,7))
+            light += sum(.75*pool(u,14,3.5,5.2) for u in range(26,61,7))
+            light += sum(.78*pool(u,56,4.8,5.2) for u in range(-41,3,9))
+            light += .52*pool(24,26,3.5,10)+.24*pool(44,17,26,10)
+            light += .71*pool(12,43,7,6)+.85*pool(-50,43,6,6)
+            white = .78*pool(54,55,7.5,7)+.24*pool(72,8,4.2,21)
+            white += .19*pool(57,70,9,12)+.15*pool(-8,73,21,7)
+            dot = sum(.55*pool(u,v,1.9,1.7) for u,v in BED_LIGHTS)
+            glow.putpixel((i,j),tuple(min(255,round(9+w*light+t*white+b*dot))
+                                      for w,t,b in [(169,164,138),(112,179,101),(49,189,56)]))
+    place('court-glow',glow,908,561)
+    # Distinct sun and shadow at the edge of the raised beds. The dapple
+    # is shared with the broad pine crowns above the passenger garden.
+    for i,key in enumerate(('soil','foliage','pines')):
+        leaf = Image.new('RGB',(110,30))
+        for x in range(110):
+            for y in range(30):
+                col = [(82,69,53),(70,94,51),(60,91,62)][i]
+                light = r.uniform(.6,1.28)*(.89+.25*sin(.23*x+.53*y))
+                if i:
+                    light *= 1.27-y*.022
+                    if r.random()<.04: col = (125,143,72)
+                leaf.putpixel((x,y),tone(col,light))
+        place(key,leaf,372+120*i,941)
+    roof = Image.new('RGB',(262,37),'#344459')
+    d = ImageDraw.Draw(roof)
+    for x in range(262):
+        c = tone((85,107,123),.78+.15*sin(x*.091)+.1*sin(x*.031))
+        d.line((x,0,x,36),c)
+        if x%11==0: d.line((x,0,x,36),'#36434b')
+        if x%11==1: d.line((x,0,x,36),'#8393a0')
+    for y in range(1,37,9):
+        d.line((0,y,261,y),'#343b47')
+        d.line((0,y+1,261,y+1),'#8295a0')
+    place('canopy',roof,747,982)
+
+
 def atlas():
     dst = Image.new('RGB',(SIZE,SIZE),black)
 
@@ -340,7 +422,12 @@ def atlas():
     for use,y,grid in [('office',5,(32,36)),('hotel',447,(24,20))]:
         for i,im in enumerate(glazing(use)):
             x = 5 if not i else 495+(i-1)*208
+            if use=='hotel' and i:
+                # Twelve samples per night window leave space for the
+                # forecourt. The original daytime mullions remain intact.
+                im = im.resize((288,220),Image.Resampling.LANCZOS)
             place(use+str(i),im,x,y,grid)
+    court_atlas(place)
     place('lantern',lightbox(108,226,0),909,5)
     place('silkband',lightbox(108,58,1),909,239)
     place('paper',lightbox(108,124,2),909,305)
@@ -405,7 +492,9 @@ def atlas():
                   warm='#834c23',mist='#556e81',gray='#87888b',
                   void=black,cream='#faf2dd',salt='#96a3aa',amber='#b48049')
     for n,(key,col) in enumerate(shades.items()):
-        place(key,Image.new('RGB',(36,30),col),5+46*n,941)
+        place(key,Image.new('RGB',(14,30),col),5+22*n,941)
+        x,y,w,h = UV[key]
+        UV[key] = (x+w*.5,y+h*.5,0,0)
     for i in (0,1,2):
         mm = Image.new('RGB',(236,37))
         d = ImageDraw.Draw(mm)
@@ -524,7 +613,7 @@ def tower_wall(p,W,side):
             a=left*(1-t)+dL*t
             b=right*(1-t)+dR*t
             d=inset0*(1-t)+inset1*t
-            silver.box((a+b)*.5,y,d+.018,b-a,.19,.17,'shadow',p)
+            silver.box((a+b)*.5,y,d+.018,b-a,.19,.17,'shadow',p,wall=True)
     else:
         row(-half,half,base,cap)
     for j in range(1,37):
@@ -537,7 +626,7 @@ def tower_wall(p,W,side):
         for a,b in strips:
             # Continuous, very fine horizontal covers on the slab edges.
             key='steel' if side==0 else 'mist'
-            silver.box((a+b)*.5,y-.067,.036,b-a,.135,.11,key,p)
+            silver.box((a+b)*.5,y-.067,.036,b-a,.135,.11,key,p,wall=True)
             if j in (1,21,34):
                 silver.box((a+b)*.5,y-.44,.087,b-a,.37,.23,'shadow',p)
     for sign in (-1,1):
@@ -583,7 +672,7 @@ def tower_wall(p,W,side):
         silver.box(0,soffit+.53,1.04,21.04,.13,4.15,'steel',p)
         for i in range(-5,6):
             silver.box(i*1.83,soffit-.17,1.23,.11,.17,3.7,'brass',p)
-            ceramic.box(i*1.83+.19,soffit-.07,1.1,.08,.072,3.33,'silk',p)
+            underside(p,i*1.83+.19,soffit-.062,1.1,.08,3.33)
         for j in (-1,1):
             silver.box(10.3*j,floor-1,2.69,.21,5.72,.21,'steel',p)
         # Level sill below both door pairs, then shallow granite treads.
@@ -654,12 +743,12 @@ def hotel():
         for j in range(-12,13):
             w=.197 if j%4==0 else .11
             u=j*(2*a-.22)/24
-            silver.box(u,16.82,.124,w,81.28,.25,'iron',p)
+            silver.box(u,16.82,.124,w,81.28,.25,'iron',p,wall=True)
             silver.panel([p(u-w/2,98.1,.13),p(u+w/2,98.1,.13),
                           p(u+w/2,102,-2.69),p(u-w/2,102,-2.69)],(0,.7,side),'iron')
         for j in range(21):
             y=16.68+j*4.071
-            silver.box(0,y,.096,2*a,.18,.27,'brown',p)
+            silver.box(0,y,.096,2*a,.18,.27,'brown',p,wall=True)
             silver.box(0,y+.167,.221,2*a,.099,.12,'gray',p)
         # Two thinner horizontal breaks at the amenity floors.
         for sign in (-1,1):
@@ -674,14 +763,12 @@ def hotel():
             silver.panel([p(s*b,98.1,0),p(s*(b-2.77),98.1,0),p(s*(b-2.77),101.9,0)],(side,0,0),'brown')
         face(silver,p,-b+2.77,b-2.77,98.1,111.6,0,'brown')
         for j in range(-13,14):
-            silver.box(j*1.2,16.68,.05,.128,81.42,.18,'shadow',p)
+            silver.box(j*1.2,16.68,.05,.128,81.42,.18,'shadow',p,wall=True)
         # The long screen faces the station intersection. The north and
         # west walls have no copies of this artwork or invented signage.
         if side==1:
             silver.box(-7.88,28.8,.30,16.12,57,.58,'dark',p)
             face(ceramic,p,-15.44,-.32,29.54,85.13,.61,'ribbon')
-            silver.box(-7.77,12.11,.32,15.86,16.24,.67,'iron',p)
-            face(ceramic,p,-15.44,-.32,12.38,28.08,.699,'paper')
             for j in (0,1,2):
                 silver.box(-7.9,29.4+18.63*j,.65,15.3,.17,.17,'shadow',p)
         for j in range(4):
@@ -704,6 +791,10 @@ def low_wing(x,z,w,d,h,base,atrium=False):
     silver.box(x,h-.47,z,w,.47,d,'gray')
     for s in (-1,1):
         for p,span in [(frame(x,z+s*d*.5,0,s),w),(frame(x+s*w*.5,z,s,0),d)]:
+            # The west return of the small east wing is wholly
+            # inside the main hotel volume, below its roof.
+            if x==11.32 and s==-1 and span==d:
+                continue
             n=max(2,round(span/10))
             for i in range(n):
                 a,b=-span/2+span*i/n,-span/2+span*(i+1)/n
@@ -711,8 +802,8 @@ def low_wing(x,z,w,d,h,base,atrium=False):
                     face(ceramic,p,a,b,base,h-.47,-.15,'lobby','welcome')
                 else:
                     face(silver,p,a,b,base,h-.47,-.15,'batten')
-                silver.box(a+.11,base,.005,.46,h-base,.35,'iron',p)
-                silver.box(a+.11,base+.7,.2,.28,h-base-1.3,.075,'brass',p)
+                silver.box(a+.11,base,.005,.46,h-base,.35,'iron',p,ends=False)
+                silver.box(a+.11,base+.7,.2,.28,h-base-1.3,.075,'brass',p,wall=True)
             silver.box(span*.5-.15,base,-.05,.3,h-base,.5,'brown',p)
             for y in (base+4.12,h-1.6):
                 silver.box(0,y,-.011,span,1.1,.52,'brown',p)
@@ -754,7 +845,7 @@ def podium():
             u=w*j/30
             silver.box(u,y+4.42,d/2,.16,.22,d-.12,'brass',p)
             if j%2==0:
-                ceramic.box(u+.18,y+4.57,d/2,.127,.064,d-.59,'silk',p)
+                underside(p,u+.18,y+4.57,d/2,.127,d-.59)
         for s in (1,2):
             face(ceramic,p,-w*.47,w*.47,y+4.45-.025*s,y+4.51-.025*s,d-.42*s,'cream','silk')
     # Skylight over the low front salon.
@@ -767,6 +858,281 @@ def podium():
             silver.box(-20.11,12.91,44.24+s*(.39+j*.839),25.98,.33,.103,'steel')
 
 
+# The game anchor is the office and hotel. These exterior pieces are in
+# the same frame as both doorways and reuse their materials and UVs.
+GROUND = Ground(7308,28,6353,.3665)
+UP = (0,1,0)
+BED_LIGHTS = [(29.11,63.5),(35.21,64.0),(41.43,63.5),(44.2,60.0),
+              (48.3,58.6),(53.18,60.32),(55.42,55.1),(57.51,52.4),
+              (58.1,72.2),(51.6,76.7),(44.3,77.92),(31.5,80.32),
+              (4.14,56.1),(12.4,55.4),(15.2,49.7)]
+
+
+def underside(p,u,y,d,w,depth):
+    # The two centimetre recessed lights only expose the underside.
+    ceramic.panel([p(x,y,z) for x,z in rect(u-w/2,u+w/2,d-depth/2,d+depth/2)],
+                  (0,-1,0),'cream',lit='silk')
+
+
+def medallion(x,z,size,d):
+    # Flush pools around the glass circle and within the planted curb.
+    h = GROUND.height(x,z)+d
+    corners = [(x+size*math.cos(i*math.pi/3),h,z+size*sin(i*math.pi/3)) for i in range(6)]
+    ceramic.panel(corners,UP,'cream',[(0,0)]*6,'silk')
+
+
+def court_stone():
+    from station_artium_plaza import clip
+    # Cuts follow the granite repeat. Clip each resulting polygon a
+    # second time against the DEM so the tops never bridge a street fold.
+    for points in SITE['walks']:
+        xs,zs = zip(*points)
+        for i in range(math.floor(min(xs)/17),math.ceil(max(xs)/17)):
+            for j in range(math.floor(min(zs)/17),math.ceil(max(zs)/17)):
+                poly = clip(points,[(1,0,17*i),(-1,0,-17*(i+1)),
+                                    (0,1,17*j),(0,-1,-17*(j+1))])
+                if poly:
+                    GROUND.surface(ceramic,poly,SITE['paving'],'granite',
+                                   lambda x,z:(x/17-i,1-z/17+j),'court-glow',
+                                   lambda x,z:((x+59)/132,(83-z)/105))
+    for x,z in BED_LIGHTS:
+        medallion(x,z,.16,.065)
+
+
+def raised(points, key, stone):
+    xs,zs=zip(*points)
+    x0,z0=min(xs),min(zs)
+    w,d=max(xs)-x0,max(zs)-z0
+    GROUND.surface(silver,points,SITE['grass'],key,lambda x,z:((x-x0)/w,1-(z-z0)/d))
+    for i,end in enumerate(points):
+        GROUND.edge(silver,points[i-1],end,-.015,SITE['grass'],stone)
+
+
+def lightwell():
+    # The glazed well lies slightly east of the fins, set into the
+    # planted island. The illuminated grid is drawn in the atlas.
+    raised(SITE['island'],'foliage','stone')
+    x,z,r=SITE['lightwell']
+    points=[(x+r*math.cos(q*math.pi/14),z+r*sin(q*math.pi/14)) for q in range(28)]
+    d=SITE['grass']+.105
+    GROUND.surface(ceramic,points,d,'well0',lambda u,v:(.5+(u-x)/(2*r),.5-(v-z)/(2*r)),'well1')
+    for i,b in enumerate(points):
+        GROUND.edge(silver,points[i-1],b,SITE['grass']-.012,d,'shadow')
+    for i in range(12):
+        t=i*math.pi/6
+        medallion(x+5.81*math.cos(t),z+5.81*sin(t),.28,SITE['grass']+.046)
+
+    # Three tapered groups with open gaps, interpreted from the
+    # silhouettes in the original-resolution hotel views.
+    for i,(u,v,y,h) in enumerate(SITE['fins']):
+        p=frame(u,v,.85,.5268)
+        y+=SITE['grass']-.045
+        a=h*.351
+        for j in range(6):
+            f=j/5
+            width=a*(1-.77*f)
+            top=y+h*(1-.42*f)
+            depth=(f-.5)*.61
+            for sign in (-1,1):
+                u0=sign*(.33+.11*f)
+                u1=sign*width
+                layer=silver if i!=2 else ceramic
+                key=['mist','warm','brass'][i]
+                light=None if i!=2 else 'warm'
+                for k in (-1,1):
+                    points=[p(u0,y,depth),p(u1,top,depth),p(u1-sign*.118,top-.19,depth),
+                            p(u0-sign*.14,y,depth)]
+                    layer.panel(points,(k*.85,0,k*.5268),key,lit=light)
+            silver.box(0,top-.09,depth,2*width,.09,.09,['steel','brown','brass'][i],p,ends=False)
+
+
+def media_stand():
+    # In the full-resolution view the lower screen stands apart from
+    # the hotel, on a flared pedestal at the eastern edge of the garden.
+    x,z,y,h=SITE['screen']
+    p=frame(x,z,1,0)
+    peak=y+h
+    front=.81
+    for s in (-1,1):
+        silver.panel([p(-3.24,y-.48,s*.71),p(3.24,y-.48,s*.71),
+                      p(5.22,y+5.3,s*front),p(-5.22,y+5.3,s*front)],
+                     (s,0,0),'shadow')
+        silver.panel([p(s*3.24,y-.48,-.71),p(s*3.24,y-.48,.71),
+                      p(s*5.22,y+5.3,front),p(s*5.22,y+5.3,-front)],
+                     (0,0,-s),'mist')
+    silver.box(0,y+5.3,0,10.44,h-5.3,1.62,'dark',p)
+    face(silver,frame(x,z,-1,0),-4.99,4.99,y+5.77,peak-.35,front+.014,'louver')
+    # Only the principal face carries the original fan artwork.
+    face(ceramic,p,-5.005,5.005,y+7.87,peak-.38,front+.065,'paper')
+    face(ceramic,p,-2.44,2.44,y+2.28,y+3.28,front+.014,'name0','name1')
+    for s in (-1,1):
+        silver.box(s*5.11,y+5.31,front,.153,h-5.31,.218,'steel',p,wall=True)
+        silver.box(s*4.99,y+5.4,-front-.041,.14,h-5.7,.14,'iron',p)
+    silver.box(0,peak-.19,0,10.52,.19,1.77,'gray',p)
+    for j in range(-4,5):
+        u=j*.68
+        silver.box(u,y-.32,.883,.61,.49,.24,'iron',p)
+        face(ceramic,p,u-.146,u+.146,y+.071,y+.138,1.011,'cream','silk')
+    for i in range(3):
+        silver.box(0,y+5.85+i*.236,front+.021,9.94,.063,.081,'iron',p,wall=True)
+
+
+def lobby_wing():
+    # The folded edge over the drop-off turns at the southeast corner.
+    # Span the slim supports but stop before the service loop and the
+    # existing utility pole near local (51.87,10.81).
+    p=frame(33.88,10.48,0,1)
+    corners=[(-12.25,0),(-10.57,3.17),(-10.56,5.88),
+             (14.27,6.55),(16.17,2.38),(16.67,0)]
+    pts=[p(u,5.82,d) for u,d in corners]
+    uv=[((u+12.25)/28.92,d/6.55) for u,d in corners]
+    # Split the thin roof into sectors to avoid any concave fan.
+    for tri in [(0,1,5),(1,4,5),(1,2,3),(1,3,4)]:
+        cap=[pts[i] for i in tri]
+        tile=[uv[i] for i in tri]
+        silver.panel(cap,UP,'canopy',tile)
+        silver.panel([(x,y-.28,z) for x,y,z in cap],(0,-1,0),'batten',tile)
+    for i,(u,d) in enumerate(corners):
+        a,b=corners[i-1]
+        normal=(b-d,0,u-a)
+        silver.panel([p(a,5.54,b),p(u,5.54,d),p(u,5.82,d),p(a,5.82,b)],normal,'steel')
+        ceramic.panel([p(a,5.484,b),p(u,5.484,d),p(u,5.54,d),p(a,5.54,b)],normal,'brass',lit='silk')
+    for j in range(11):
+        underside(p,j*2.31-9.44,5.515,4.44,.119,1.89)
+
+
+def limb(a,b,start,end,key='brown',lamp=None):
+    # A tapered triangular section keeps the silhouette continuous from
+    # all directions while sharing the surfaces of the metal frames.
+    from mathutils import Vector
+    a,b = Vector(a),Vector(b)
+    w=(b-a).normalized()
+    u=w.orthogonal().normalized()
+    v=w.cross(u)
+    rings=[u*math.cos(t*math.pi*2/3)+v*sin(t*math.pi*2/3) for t in range(3)]
+    layer = ceramic if lamp else silver
+    for i,p in enumerate(rings):
+        q=rings[i-1]
+        layer.panel([a+q*start,a+p*start,b+p*end,b+q*end],p+q,key,lit=lamp)
+
+
+def planted_row():
+    # The winter saplings sit in low, pale square surrounds with three
+    # timber props each, alongside the upper row of office columns.
+    r=random.Random(782)
+    for x,z,y,h in SITE['row']:
+        raised(rect(x-1.47,x+1.47,z-1.43,z+1.43),'soil','stone')
+        for sign in (-1,1):
+            a=x+1.32*sign
+            b=z+1.29*sign
+            for i,j,k,l in [(x-1.44,x+1.44,b-.135,b+.135),(a-.145,a+.145,z-1.15,z+1.15)]:
+                GROUND.surface(silver,rect(i,j,k,l),SITE['grass']+.018,'stone',lambda u,v:(0,0))
+        limb((x,y,z),(x,y+h,z),.13,.034,'brown')
+        for j in range(3):
+            q=2*math.pi*j/3
+            u,v=x+.93*math.cos(q),z+.93*sin(q)
+            limb(GROUND.point(u,v,.178),(x,y+1.92,z),.071,.048,'brass')
+        for j in range(5):
+            q=2.4*j+r.uniform(-.3,.3)
+            a,b=x+.71*math.cos(q),z+.71*sin(q)
+            fork=(a,y+h*(.67+.05*j),b)
+            limb((x,y+h*(.43+.071*j),z),fork,.065,.024)
+            limb(fork,(a+.51*math.cos(q+.6),y+h*(.82+.044*j),b+.48*sin(q+.6)),.034,.009)
+
+
+# The foliage and the metal trim use the same indexed draw. A separate
+# normal field softens only the crowns and keeps sharp edges on the trims.
+LEAF_NORMALS = {}
+
+
+def foliage_normals(mesh):
+    values=[None]*len(mesh.vertices)
+    for face in mesh.polygons:
+        for i in face.vertices:
+            values[i]=LEAF_NORMALS.get(i,face.normal)
+    mesh.shade_smooth()
+    mesh.normals_split_custom_set_from_vertices(values)
+
+
+def planting():
+    from mathutils import Vector
+    r=random.Random(9765)
+    def branch(x,z,y,h,q):
+        return x+h*math.cos(q),y,z+h*sin(q)
+
+    def crown(x,y,z,w,h):
+        # Low overlapping tufts and a discontinuous rim, characteristic
+        # of the flat pine crowns above the curb. Shaded undersides
+        # separate the foliage from its neighbours and the lawn.
+        first=len(silver.verts)
+        tip=(x+w*.14,y+h,z-.12*w)
+        bottom=(x,y-h*.37,z)
+        ring=[branch(x,z,y+r.uniform(-.133,.65)*h,w*r.uniform(.86,1.18),
+                     math.pi*i/3+r.uniform(-.24,.24)) for i in range(6)]
+        for i,a in enumerate(ring):
+            b=ring[i-1]
+            silver.panel([a,b,tip],UP,'pines',[(0,.34),(1,.24),(.5,1)])
+            silver.panel([a,b,bottom],(0,-1,0),'pines',[(0,.64),(1,.57),(.5,0)])
+        for i in range(first,len(silver.verts)):
+            a,b,c=silver.verts[i]
+            LEAF_NORMALS[i]=Vector(((a-x)/w,(b+z)/w,1.44*(c-y)/h+.11)).normalized()
+
+    for i,(x,z,y,h) in enumerate(SITE['trees']):
+        origin=(x,y+.14,z)
+        if h>4:
+            lean=r.uniform(-.41,.28)
+            root=(x+lean,y+h*.58,z+.13)
+            limb(origin,root,.255,.149)
+            crown(x+lean,y+h-.97,z+.18,2.13,1.13)
+            for sign in (-1,1):
+                top=branch(x+lean,z,y+h-.74,1.16,1.45*sign+.94*i)
+                crown(*top,1.44,r.uniform(.64,1.13))
+            for j in range(5):
+                q=j*math.pi*.4+.5*i
+                elbow=branch(root[0],root[2],root[1]+r.uniform(.38,.66),1.27,q)
+                top=branch(elbow[0],elbow[2],y+h-r.uniform(.82,1.4),.67,q)
+                limb(root,elbow,.122,.091)
+                limb(elbow,top,.088,.057)
+                crown(*top,r.uniform(1.24,1.66),r.uniform(.52,.91))
+        else:
+            # Decorative lamps wind up the paired trees beside the hotel.
+            limb(origin,(x,y+h*.82,z),.134,.063,'brass','silk')
+            for j in range(6):
+                q=2.4*j+.65*i
+                start=(x,y+h*(.32+.066*j),z)
+                fork=branch(x,z,y+h*(.65+.041*j),.53,q)
+                leaf=branch(x,z,y+h*(.84+.032*j),.88,q+.33)
+                limb(start,fork,.071,.049,'brass','silk')
+                limb(fork,leaf,.053,.014,'brass','silk')
+
+
+    # The long western planting sits either side of a line of recessed
+    # light. It remains on the existing walkable surface. The basement
+    # itself, visible between the trees in view 7, is not simulated.
+    for i in range(20):
+        x=-20.17+1.59*i
+        z=70.34-.041*x+.84*(-1 if i%2 else 1)
+        crown(x,GROUND.height(x,z)+.24,z,r.uniform(.8,1.11),r.uniform(.211,.36))
+    for x in range(-19,12,4):
+        medallion(x,68.22-.046*x,.147,.255)
+    for dz in (-.28,.28):
+        a,b=-20.72,10.98
+        z0,z1=70.34-.041*a+dz,70.34-.041*b+dz
+        strip=[(a,z0),(b,z1),(b,z1+.129),(a,z0+.129)]
+        GROUND.surface(ceramic,strip,.221,'brass',lambda u,v:(0,0),'warm')
+
+
+def forecourt():
+    court_stone()
+    media_stand()
+    lightwell()
+    lobby_wing()
+    for poly in SITE['beds']:
+        raised(poly,'soil','stone')
+    planted_row()
+    planting()
+
+
 def export(out):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     with tempfile.TemporaryDirectory() as temp:
@@ -776,13 +1142,18 @@ def export(out):
         office()
         hotel()
         podium()
+        forecourt()
         for layer in (tower,silver,ceramic):
             layer.build(image)
+            mesh=bpy.data.objects[layer.name].data
+            mesh.materials[0]['receiveShadow']=True
+            if layer is silver:
+                foliage_normals(mesh)
         raw=Path(temp)/'parnas.glb'
         bpy.ops.export_scene.gltf(filepath=str(raw),export_format='GLB',export_yup=True,
-                                  export_animations=False,export_cameras=False,export_lights=False)
+                                  export_animations=False,export_cameras=False,export_lights=False,export_extras=True)
         subprocess.run(['node_modules/.bin/gltfpack','-i',raw,'-o',out,
-                        '-km','-vp','16','-vt','14','-vn','8'],check=True)
+                        '-cc','-ke','-km','-vp','16','-vt','14','-vn','8'],check=True)
 
 
 if __name__=='__main__':

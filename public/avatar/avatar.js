@@ -1785,14 +1785,26 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         const sspd = Number.isFinite(spd) && spd >= 0 ? spd : 0;
         nightTick();
         if (cl === 'Wave') cl = AVC[28];
+        if (citizen?.snack && !ins.skewer) {
+          const side=ins.item?0:1, wrist=ins.pb[12+side];
+          if (wrist) {
+            const k=ins.skewer=buildCarry({skewer:true},accMat);
+            const f=p.body==='f', roll=side?PI:-PI;
+            k.position.set(0,f ? .1185 : .116,f ? -.0305 : -.0275);
+            k.rotation.set(0,roll/6,roll/2,'ZXY');
+            wrist.add(k);
+            ins.am.push(k);
+          }
+        }
         if (citizen) stepCitizenMotion(THREE, ins, sdt, sspd, cl, citizen);
         else {
+          if (ins.skewer) { ins.skewer.visible=false; ins.skewer.weight=0; restoreGrip(ins); }
           const run = sspd > 2.6, k = cl || (run ? AVC[27] : sspd > .1 ? AVC[26] : AVC[25]);
           playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1, sdt);
           ins.mx.update(sdt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
         }
-        const meal = !line && ins.mealArm?.held && citizen?.spoon;
-        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw,citizen?.chatGaze?.eye ?? (meal ? -.05 : 0));
+        const meal = !line && ins.mealArm?.held && (citizen?.spoon || ins.skewer?.visible && ins.skewer);
+        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw,citizen?.chatGaze?.eye ?? (ins.skewer?.visible ? -.026 : meal ? -.05 : 0));
         speak(ins,sdt,line,p.mouth,meal?.lift);
         blinkI(ins, b, sdt);
       },

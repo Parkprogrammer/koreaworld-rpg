@@ -230,7 +230,13 @@ assert.match(fs.readFileSync('public/npc/npc-ui.js', 'utf8'), /function liveAs\(
     first.hM = 1.32;
     pl.props([first],true);
     assert.ok(first.soloCanopy.y-.77 > .462+.1, 'the short rig can reach the seated handle above its knees');
-    pl.props(walkers,false);
+    const end=walkers[1].coverAt;
+    pl.props(walkers,false,end+.1);
+    assert.equal(um.count,94,'only standing solo owners fold, seats and the shared grip release');
+    pl.props(walkers,false,end+.98);
+    assert.ok(walkers[1].soloCanopy?.pitch > 0, 'a dry umbrella turns down in the same hand');
+    pl.props(walkers,false,end+2);
+    assert.equal(um.count,0,'all 96 slots available after folding');
     assert.ok(!walkers.some(a=>a.soloCanopy), 'release a dry crowd');
   }
   {

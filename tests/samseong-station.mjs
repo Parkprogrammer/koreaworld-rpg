@@ -154,6 +154,18 @@ async function checkStreet(id, file, height, hotel) {
   if (!hotel) {
     const atlas = info => maps.get(model.images[model.textures[info.index].source]);
     checkOffices(atlas(material.pbrMetallicRoughness.baseColorTexture), atlas(material.emissiveTexture), edges[70], panes);
+    // Each exposed face carries the raised edge of every floor slab.
+    // Check the actual depth relative to the glazing just above it.
+    const trim = meshes.find(q => !q.material.emissiveMap);
+    for (let i=70; i<79; ++i) {
+      for (let row=1; row<28; ++row) {
+        const y = 127.56-(127.56-12.6)*row/28;
+        const [edge] = edges[i].ray(.5,y).intersectObject(trim);
+        const [pane] = edges[i].ray(.5,y+.44).intersectObject(panes);
+        const projection = pane?.distance-edge?.distance;
+        assert.ok(projection>.043 && projection<.097, 'Glass Tower floor trim '+[i,row,projection]);
+      }
+    }
   }
   for (const { ray } of edges) {
     // Even narrow returns and the angled wing retain their own glazing.

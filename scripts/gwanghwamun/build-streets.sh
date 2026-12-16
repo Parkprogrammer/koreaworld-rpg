@@ -7,6 +7,8 @@ ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 BPY="${BPY:-python3}"
 for a in myeongdong gangnam yeouido-park insadong itaewon hongdae garosugil seongsu ddp lotte-mall apgujeong yeonnam euljiro namdaemun seochon mangwon gwangjang gyeongnidan saenae sinchon konkuk yeonnamdong ikseon bukchon daehakro mullae jonggak sindang gangnam-alley seoul-station coex haeundae seomyeon dongseongno jeonju-hanok; do
   (cd /tmp && "$BPY" "$ROOT/scripts/gwanghwamun/gen_streets.py" "$a")
+  # The market exporter packs its own 16-bit positions and UVs.
+  if [[ "$a" == myeongdong ]]; then continue; fi
   f="$ROOT/public/models/heroes/$a-street.glb"
   (cd "$ROOT" && npx gltfpack -i "$f" -o "$f.tmp.glb" -kn -km -vp 14 -vt 12 -vn 8 && mv "$f.tmp.glb" "$f")
 done

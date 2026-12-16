@@ -9,6 +9,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { Document, NodeIO } from '@gltf-transform/core';
+import sharp from 'sharp';
+import { hotelSkin } from './lib/myeongdong-hotel.mjs';
 import { Color } from 'three';
 import { decodeChunk } from '../src/chunk-decode.js';
 
@@ -73,122 +75,146 @@ async function exportBuckets(buckets, names, emissive, outPath, prefix) {
   }
 }
 
+async function exportHotel(buckets,skin) {
+  const doc = new Document(), scene = doc.createScene(), buffer = doc.createBuffer();
+  const png = await sharp(skin.rgb,{raw:{width:skin.side,height:skin.side,channels:3}})
+    .png({palette:true,colours:96,dither:0,compressionLevel:9}).toBuffer();
+  const atlas = doc.createTexture('Migliore windows').setImage(png).setMimeType('image/png');
+  const attr = (type,a) => doc.createAccessor().setType(type).setArray(a).setBuffer(buffer);
+  for (const [lit,faces] of buckets.entries()) {
+    const pos=[], norm=[], color=[], idx=[], day=[], night=[];
+    for (const [corners,n,ink,uv] of faces) {
+      const k = pos.length/3;
+      for (let j=0;j<4;j++) {
+        pos.push(...corners[j]);
+        norm.push(...n);
+        for (const v of ink) color.push(Math.round(255*v));
+        if (uv) {
+          day.push(...uv[0][j]);
+          night.push(...uv[1][j]);
+        }
+      }
+      idx.push(k,k+1,k+2,k,k+2,k+3);
+    }
+    const name = lit ? 'MiglioreMyeongdong_glow' : 'MiglioreMyeongdong_panel';
+    const mat = doc.createMaterial(name).setRoughnessFactor(lit ? .45 : .66).setMetallicFactor(lit ? .11 : .22);
+    const prim = doc.createPrimitive()
+      .setAttribute('POSITION',attr('VEC3',new Float32Array(pos)))
+      .setAttribute('NORMAL',attr('VEC3',new Float32Array(norm)))
+      .setAttribute('COLOR_0',attr('VEC3',new Uint8Array(color)).setNormalized(true))
+      .setIndices(attr('SCALAR',new Uint16Array(idx))).setMaterial(mat);
+    if (lit) {
+      mat.setBaseColorTexture(atlas).setEmissiveTexture(atlas).setEmissiveFactor([1,1,1]);
+      mat.getEmissiveTextureInfo().setTexCoord(1);
+      prim.setAttribute('TEXCOORD_0',attr('VEC2',new Float32Array(day)));
+      prim.setAttribute('TEXCOORD_1',attr('VEC2',new Float32Array(night)));
+    }
+    scene.addChild(doc.createNode(name).setMesh(doc.createMesh().addPrimitive(prim)));
+  }
+  const temp = mkdtempSync(join(tmpdir(),'migliore-myeongdong-'));
+  try {
+    const input = join(temp,'hotel.glb'), output='public/models/heroes/migliore-myeongdong.glb';
+    await new NodeIO().write(input,doc);
+    execFileSync('node_modules/.bin/gltfpack',['-i',input,'-o',output,'-cc','-km','-vp','16','-vt','14','-vn','8']);
+  } finally {
+    rmSync(temp,{recursive:true,force:true});
+  }
+}
+
 // 1. 명동 밀리오레 (명동역 5, 6번 출구 앞, 17층, 78.0m, 동측 반원형 곡면 코너 + 저층 상가 포디엄)
 async function buildMiglioreMyeongdong() {
   const buildings = loadBuildings('public/chunks/c_1_1.bin');
   const target = buildings.find(b => Math.abs(b.h - 78.0) < 0.2 && b.pts.length === 52);
   if (!target) throw new Error('Migliore Myeongdong footprint changed');
   const { pts, ox, oz } = getRing(target);
+  // Radiused corner between the hotel and the pedestrian street. The
+  // original footprint already describes the arc. Extend its panel layout
+  // across both street elevations, keeping shops and rooftop signs free.
+  const skin = hotelSkin();
+  const base = 4.82, podiumTop = 24, floors = 14;
+  const top = podiumTop + floors*3.6;
+  const silver = '#c4cbd0', light = '#dbe1e3', mullion = '#495867', trim = '#70828d';
   const buckets = [[], []];
-  const glass = ['#37627b', '#41708a', '#2e566d', '#497994'];
-  const mullion = '#2b3844';
-  const silver = '#dde2e8';
-  const panelA = '#cfd5dc', panelB = '#bfc6ce';
-  const warmAccent = '#c9a684';
-
-  const base = 4.8;
-  const podiumTop = 24.0; // 저층 리테일 포디엄 상단
-  const floors = 14;
-  const stride = 3.6;
-  const top = podiumTop + floors * stride; // 74.4m (roof 78.0m, leave 3.6m for rooftop sign)
-
-  for (let i = 0; i < pts.length; i++) {
-    const [ax, az] = pts[i], [bx, bz] = pts[(i + 1) % pts.length];
-    const dx = bx - ax, dz = bz - az, w = Math.hypot(dx, dz);
-    if (w < 0.3) continue;
-    const u = dx / w, v = dz / w;
-    const x = ax - ox, z = az - oz;
-    const pt = (a, y, d) => [x + u * a + v * d, y, z + v * a - u * d];
-    const rect = (l, r, b, t, d, hex, lit = 0) => {
-      if (!(l < r && b < t)) return;
-      buckets[lit].push([[pt(l, b, d), pt(l, t, d), pt(r, t, d), pt(r, b, d)], [v, 0, -u], new Color(hex).toArray()]);
-    };
-
-    const isProw = i >= 7 && i <= 19; // 명동역 5, 6번 출구를 향하는 동측 반원형 곡면 코너
-    const isMainFacade = i === 3 || i === 23 || i === 24 || i === 0;
-
-    if (isProw) {
-      // 동측 곡면 유리 커튼월과 수직 은색 핀
-      rect(-0.04, w + 0.04, base, top, 0.12, glass[i % glass.length]);
-      rect(-0.04, w + 0.04, top - 1.2, top + 0.4, 0.19, '#2e3e4d');
-      rect(-0.04, w + 0.04, top + 0.25, top + 0.6, 0.25, silver);
-      rect(0, w, top - 0.55, top - 0.25, 0.23, '#f2dfb8', 1);
-
-      // 수직 멀리온과 대표 은색 리브
-      rect(0, 0.07, base, top + 0.25, 0.17, mullion);
-      if (i === 7 || i === 13 || i === 19) {
-        rect(0.04, 0.26, base, top + 0.55, 0.29, silver);
-      }
-
-      // 포디엄 상단 강조 띠와 야간 조명
-      rect(-0.05, w + 0.05, podiumTop - 0.65, podiumTop + 0.25, 0.26, silver);
-      rect(0, w, podiumTop - 0.38, podiumTop - 0.18, 0.28, '#f5deb0', 1);
-      rect(-0.04, w + 0.04, base, base + 0.45, 0.21, warmAccent);
-
-      // 상층부 수평 스팬드럴(2층 간격 강조)과 야간 창 불빛
-      for (let f = 0; f < floors; f += 2) {
-        const y = podiumTop + f * stride;
-        rect(-0.04, w + 0.04, y, y + 0.42, 0.19, '#c2ccd6');
-        if ((i * 5 + f * 7) % 11 < 3) {
-          rect(0.12, w - 0.12, y + 0.6, y + stride - 0.2, 0.16, '#eddcb8', 1);
-        }
-      }
-      // 저층 리테일 층간 띠와 밝은 매장 창
-      for (let pf = 0; pf < 4; pf++) {
-        const y = base + (pf + 1) * 4.6;
-        if (y >= podiumTop - 0.8) break;
-        rect(-0.04, w + 0.04, y, y + 0.36, 0.20, silver);
-        if ((i + pf) % 3 === 0) {
-          rect(0.12, w - 0.12, y - 3.6, y - 0.3, 0.16, '#f4e2bd', 1);
-        }
-      }
-    } else if (isMainFacade) {
-      // 퇴계로 남측과 명동 보행가 북측 주 입면: 알루미늄 패널 + 리본 창 + 포디엄 띠
-      rect(-0.05, w + 0.05, base, top + 0.4, 0.11, panelA);
-      rect(-0.05, w + 0.05, podiumTop - 0.6, podiumTop + 0.25, 0.24, silver);
-      rect(0.3, w - 0.3, podiumTop - 0.35, podiumTop - 0.18, 0.26, '#f5deb0', 1);
-      rect(-0.05, w + 0.05, top - 0.9, top + 0.55, 0.23, silver);
-      rect(0.4, w - 0.4, top - 0.45, top - 0.22, 0.25, '#e8eef5', 1);
-
-      const bays = Math.max(2, Math.round(w / 5.4)), bw = w / bays;
-      for (let k = 0; k < bays; k++) {
-        const l = k * bw, r = l + bw;
-        rect(l, l + 0.12, base, top + 0.2, 0.18, mullion);
-        // 저층 포디엄 리테일 창(3개 층대)
-        for (let pf = 0; pf < 3; pf++) {
-          const y = base + 1.0 + pf * 5.8;
-          const lit = +((k * 5 + pf * 3 + i) % 5 < 2);
-          rect(l + 0.32, r - 0.32, y, y + 3.6, 0.16, lit ? '#f2dfb8' : glass[(k + pf) % glass.length], lit);
-        }
-        // 상층부 수평 리본 창(2층 묶음으로 경량화)
-        for (let f = 0; f < floors; f += 2) {
-          const y = podiumTop + f * stride;
-          const lit = +((k * 7 + f * 5 + i) % 11 < 3);
-          rect(l + 0.28, r - 0.28, y + 0.55, y + stride * 1.65, 0.16, lit ? '#ead8b2' : glass[(k + f) % glass.length], lit);
-        }
-      }
-      // 포디엄 하단 따뜻한 석재 띠
-      rect(-0.04, w + 0.04, base, base + 0.5, 0.20, warmAccent);
-    } else {
-      // 서측과 꺾임면: 깔끔한 밝은 패널 + 층 줄눈
-      rect(-0.03, w + 0.03, base, top + 0.4, 0.10, panelB);
-      rect(-0.03, w + 0.03, podiumTop - 0.5, podiumTop + 0.2, 0.18, silver);
-      rect(-0.03, w + 0.03, top - 0.6, top + 0.45, 0.18, silver);
-      if (w >= 4.0) {
-        const cols = Math.max(1, Math.round(w / 4.2)), cw = w / cols;
-        for (let f = 1; f < floors; f += 3) {
-          const y = podiumTop + f * stride;
-          for (let k = 0; k < cols; k++) {
-            const lit = +((k * 3 + f * 5 + i) % 7 < 2);
-            rect(k * cw + 0.4, (k + 1) * cw - 0.4, y + 0.6, y + stride - 0.3, 0.14, lit ? '#e5d4b0' : '#355669', lit);
-          }
-        }
-      }
-    }
+  const colors = new Map();
+  function tint(hex) {
+    if (!colors.has(hex)) colors.set(hex,new Color(hex).toArray());
+    return colors.get(hex);
   }
 
-  await exportBuckets(buckets, ['MiglioreMyeongdong_panel', 'MiglioreMyeongdong_glow'], [0.66, 0.58, 0.45], 'public/models/heroes/migliore-myeongdong.glb', 'migliore-myeongdong-');
-  console.log('Generated public/models/heroes/migliore-myeongdong.glb', buckets[0].length * 2, '+', buckets[1].length * 2, 'tris');
+  for (let i=0;i<pts.length;i++) {
+    const [ax,az] = pts[i], [bx,bz] = pts[(i+1)%pts.length];
+    const dx = bx-ax, dz = bz-az, w = Math.hypot(dx,dz);
+    if (w<.3) continue;
+    const u = dx/w, v = dz/w, normal = [v,0,-u];
+    const pt = (a,y,d) => [ax-ox+u*a+v*d,y,az-oz+v*a-u*d];
+    const rect = (l,r,b,t,d,hex,uv) => {
+      if (!(l<r && b<t)) return;
+      buckets[+!!uv].push([[pt(l,b,d),pt(l,t,d),pt(r,t,d),pt(r,b,d)],normal,tint(hex),uv]);
+    };
+    function lip(y,h,d,ink,ends=true) {
+      rect(-.045,w+.045,y,y+h,d,ink);
+      const apron = (height,back) => [pt(0,height,back),pt(w,height,back),pt(w,height,d),pt(0,height,d)];
+      buckets[0].push([apron(y,.105).reverse(),[0,-1,0],tint(mullion)]);
+      if (ends) buckets[0].push([apron(y+h,.105),[0,1,0],tint(light)]);
+    }
+
+    const curve = i>=7 && i<=19;
+    const main = i===0 || i===3 || i===23 || i===24;
+    const reach = curve ? .27 : .21;
+    rect(-.04,w+.04,base,top+.45,.116,curve?trim:silver);
+    if (curve) {
+      // Thin spandrels and glazing follow each chord. Alternating the
+      // illuminated rooms keeps the view across the junction asymmetric.
+      rect(-.03,w+.03,podiumTop+.15,top,.17,'#fcfeff',skin.coords('curve',0,1,0,1,i%3===0));
+      rect(-.025,w+.025,base+.61,podiumTop-.19,.186,'#e4ecf4',skin.coords('retail',i%4,4));
+      rect(0,.054,base+.49,top+.20,.25,mullion);
+      rect(.06,.126,base+.5,top+.26,.26,light);
+      for (let f=2;f<floors;f+=2) {
+        const y = podiumTop+f*3.6;
+        rect(-.043,w+.043,y-.111,y+.135,.193,silver);
+        rect(-.043,w+.043,y+.14,y+.21,.21,light);
+      }
+      for (let j=1;j<3;j++) {
+        const y = base+.54 + j*(podiumTop-base-.71)/3;
+        rect(-.044,w+.044,y-.11,y+.15,.227,silver);
+      }
+      if (i===7 || i===13 || i===19) {
+        rect(.133,.32,base+.51,top+.33,.298,silver);
+        rect(.233,.27,base+.51,top+.33,.307,light);
+      }
+    } else if (main || w>4) {
+      // Use four rooms per panel, with an independent set of lit rooms
+      // above the midpoint. Keep the horizontal line of sills continuous.
+      const spans = Math.max(1,Math.round(w/12.8));
+      const width = w/spans;
+      for (let j=0;j<spans;j++) {
+        const l = j*width, r = l+width;
+        const rooms = width<8 ? 2 : 1;
+        const sheen = ['#f4f4f1','#e2eef7','#fffcff'][(i+j)%3];
+        for (let k=0;k<2;k++) {
+          const low = podiumTop+k*25.2;
+          rect(l+.07,r-.07,low,low+25.2,.168,sheen,skin.coords('rooms',k%rooms,rooms,0,1,(i+j+k)%2));
+        }
+        rect(l+.075,r-.075,base+.61,podiumTop-.25,.18,sheen,
+          skin.coords('retail',j%rooms,rooms,0,1,(i+j)%2));
+        rect(l-.01,l+.125,base+.55,top,.214,light);
+        rect(l+.12,l+.18,base+.55,top,.209,trim);
+      }
+      if (main) {
+        for (let k=1;k<floors;k+=2) lip(podiumTop+3.6*k,.13,.251,silver,false);
+        for (let k=1;k<3;k++) lip(base+.59+k*(podiumTop-base-.77)/3,.21,.29,silver);
+      }
+    }
+    // A metal fascia and return at the shop line. The deepest edge starts
+    // above the existing ground-floor shop strip and station stairs.
+    lip(base,.3,.53,silver);
+    rect(-.04,w+.04,base+.31,base+.56,.22,trim);
+    lip(podiumTop-.22,.38,reach+.103,light);
+    lip(top-.12,.47,reach+.053,silver);
+    rect(-.04,w+.04,top-.31,top-.128,reach,mullion);
+  }
+
+  await exportHotel(buckets,skin);
 }
 
 // 2. 하나은행 본점 (을지로입구역 1, 2번 출구 앞, 26층, 110.0m, 수평 흰색 알루미늄 루버 핀 + 청록 유리 커튼월)
@@ -286,4 +312,4 @@ async function buildHanaBankHq() {
 }
 
 await buildMiglioreMyeongdong();
-await buildHanaBankHq();
+if (!process.argv.includes('--migliore')) await buildHanaBankHq();

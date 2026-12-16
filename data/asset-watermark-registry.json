@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1730,
-  "layer2Assets": 1625,
+  "totalAssets": 1734,
+  "layer2Assets": 1629,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -10069,40 +10069,28 @@
     {
       "path": "models/heroes/glass-tower.glb",
       "watermarkId": "models/heroes/glass-tower.glb",
-      "sha256": "9cda43bf2e9d3f4a8f04cf458628fd73f8ab44458ba2a9fcaff9b67aa46c5ebf",
-      "bytes": 26676,
+      "sha256": "837e880b4764165399eee6b4e9a05bf362c84b73e22b40ae07e0aab9d60bde50",
+      "bytes": 27780,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1296,
-      "matchedBits": 1296,
-      "matchRate": 1,
-      "zScore": 36,
-      "tris": 1238,
+      "geomBits": 1828,
+      "matchedBits": 1772,
+      "matchRate": 0.969365,
+      "zScore": 40.1355,
+      "tris": 1724,
       "quantTransforms": [
         {
           "s": [
-            0.0019968260916041858,
-            0.0019968260916041858,
-            0.0019968260916041858
+            0.0159760714,
+            0.0159760714,
+            0.0159760714
           ],
           "t": [
-            1.335616111755371,
-            70.29000067710876,
-            0.1983633041381836
-          ]
-        },
-        {
-          "s": [
-            0.001996063082299736,
-            0.001996063082299736,
-            0.001996063082299736
-          ],
-          "t": [
-            1.3499460220336914,
-            70.26499915122986,
-            0.1977853775024414
+            -29.0087624,
+            4.86000013,
+            -17.5883236
           ]
         }
       ]
@@ -16932,40 +16920,28 @@
     {
       "path": "models/heroes/migliore-myeongdong.glb",
       "watermarkId": "models/heroes/migliore-myeongdong.glb",
-      "sha256": "f01f08e69784171b2ef8b100718bec6a5bc50a9f732c2946fe03eb1c7f8a664e",
-      "bytes": 19676,
+      "sha256": "84c94769c41b64545efbb5f5837dc65265c1b74a52ad660eebe4fe61d573820b",
+      "bytes": 26464,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 321,
-      "matchedBits": 321,
+      "geomBits": 335,
+      "matchedBits": 335,
       "matchRate": 1,
-      "zScore": 17.9165,
-      "tris": 1164,
+      "zScore": 18.303,
+      "tris": 1364,
       "quantTransforms": [
         {
           "s": [
-            0.0011131059196822124,
-            0.0011131059196822124,
-            0.0011131059196822124
+            0.00112249854,
+            0.00112249854,
+            0.00112249854
           ],
           "t": [
-            -17.950968742370605,
-            39.90000009536743,
-            3.130556106567383
-          ]
-        },
-        {
-          "s": [
-            0.0011122097853946014,
-            0.0011122097853946014,
-            0.0011122097853946014
-          ],
-          "t": [
-            -17.9060640335083,
-            39.99000024795532,
-            3.1333703994750977
+            -54.774189,
+            4.82000017,
+            -9.95105553
           ]
         }
       ]
@@ -17224,6 +17200,35 @@
       "tris": 23036
     },
     {
+      "path": "models/heroes/myeongdong-arcades.glb",
+      "watermarkId": "models/heroes/myeongdong-arcades.glb",
+      "sha256": "a65528e78884b71059ee12e195dea92978b9cb51967d797277c50529c1b176ec",
+      "bytes": 208492,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 900,
+      "matchedBits": 806,
+      "matchRate": 0.895556,
+      "zScore": 23.7333,
+      "tris": 5320,
+      "quantTransforms": [
+        {
+          "s": [
+            0.004166666666666667,
+            0.004166666666666667,
+            0.004166666666666667
+          ],
+          "t": [
+            0,
+            0,
+            0
+          ]
+        }
+      ]
+    },
+    {
       "path": "models/heroes/myeongdong-cathedral.glb",
       "watermarkId": "models/heroes/myeongdong-cathedral.glb",
       "sha256": "8aea760a50e707519097bcfa743655f5160fe588796bf9093016c9e01313181b",
@@ -17313,42 +17318,88 @@
       ]
     },
     {
-      "path": "models/heroes/myeongdong-street.glb",
-      "watermarkId": "models/heroes/myeongdong-street.glb",
-      "sha256": "79345b4684b95eb95d0cc216b73460e84624275fc59b36fa630ae8763e02f253",
-      "bytes": 280980,
+      "path": "models/heroes/myeongdong-station-cinema.glb",
+      "watermarkId": "models/heroes/myeongdong-station-cinema.glb",
+      "sha256": "3c0c449a98d2f4f8612833296db2d5c92a89f303744fba875eea6ba4ca3036c1",
+      "bytes": 117524,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 3011,
-      "matchedBits": 2207,
-      "matchRate": 0.732979,
-      "zScore": 25.5683,
-      "tris": 31456,
+      "geomBits": 553,
+      "matchedBits": 545,
+      "matchRate": 0.985533,
+      "zScore": 22.8356,
+      "tris": 3142,
       "quantTransforms": [
         {
           "s": [
-            0.006330510646354565,
-            0.006330510646354565,
-            0.006330510646354565
+            0.001011368,
+            0.001011368,
+            0.001011368
           ],
           "t": [
-            -1.8435725742000102,
-            2.345722779800001,
-            -11.049068650899983
+            -21.5381203,
+            -2,
+            -15.320529
           ]
-        },
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/myeongdong-street.glb",
+      "watermarkId": "models/heroes/myeongdong-street.glb",
+      "sha256": "baf4556fd6f88a5c166a348b7308a50b2fbef95a9ccc1cd64c0e69fafa3f4230",
+      "bytes": 741588,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 4038,
+      "matchedBits": 3215,
+      "matchRate": 0.796186,
+      "zScore": 37.6425,
+      "tris": 34606,
+      "quantTransforms": [
         {
           "s": [
-            0.0063289650171910765,
-            0.0063289650171910765,
-            0.0063289650171910765
+            0.00613892125,
+            0.00613892125,
+            0.00613892125
           ],
           "t": [
-            -1.8435725742000102,
-            3.5738793267,
-            -11.049068650899983
+            -170.411758,
+            -5.99629068,
+            -205.684845
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/myeongdong-theater.glb",
+      "watermarkId": "models/heroes/myeongdong-theater.glb",
+      "sha256": "139fc9824e00dc5923366f4bca614a6c0d6fe044076720965ede8c9c9c5515c6",
+      "bytes": 247348,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 992,
+      "matchedBits": 992,
+      "matchRate": 1,
+      "zScore": 31.496,
+      "tris": 7398,
+      "quantTransforms": [
+        {
+          "s": [
+            0.000685435254,
+            0.000685435254,
+            0.000685435254
+          ],
+          "t": [
+            -24.9400005,
+            -3.82481194,
+            -25.8199997
           ]
         }
       ]
@@ -22775,23 +22826,23 @@
     {
       "path": "models/heroes/samseong-artium.glb",
       "watermarkId": "models/heroes/samseong-artium.glb",
-      "sha256": "00e381a6aa8b18ef6588f51ddde61441fe1248fdf0a4c99f44e583caa0982909",
-      "bytes": 310128,
+      "sha256": "b60ce8e02cfcdef7abb24fefaa77e0a19c1a5a1fb8e9ba909e30e28473ea1dfd",
+      "bytes": 384172,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 356,
-      "matchedBits": 343,
-      "matchRate": 0.963483,
-      "zScore": 17.49,
-      "tris": 3152,
+      "geomBits": 468,
+      "matchedBits": 429,
+      "matchRate": 0.916667,
+      "zScore": 18.0278,
+      "tris": 4056,
       "quantTransforms": [
         {
           "s": [
-            0.00110658456,
-            0.00110658456,
-            0.00110658456
+            0.00156711705,
+            0.00156711705,
+            0.00156711705
           ],
           "t": [
             -32.2800179,
@@ -22903,17 +22954,17 @@
     {
       "path": "models/heroes/samseong-parnas.glb",
       "watermarkId": "models/heroes/samseong-parnas.glb",
-      "sha256": "05e214d8c59b64bdb6414101539c8efeba7901554d903a4dabbb892300354cff",
-      "bytes": 917592,
+      "sha256": "b63cd621fafc19fc75469f234ce42e3ff8e828a9cc8052cb91991af17f376566",
+      "bytes": 644908,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1287,
-      "matchedBits": 1034,
-      "matchRate": 0.803419,
-      "zScore": 21.7702,
-      "tris": 15074,
+      "geomBits": 1716,
+      "matchedBits": 1511,
+      "matchRate": 0.880536,
+      "zScore": 31.5271,
+      "tris": 17646,
       "quantTransforms": [
         {
           "s": [
@@ -22932,17 +22983,17 @@
     {
       "path": "models/heroes/samseong-plaza.glb",
       "watermarkId": "models/heroes/samseong-plaza.glb",
-      "sha256": "569bbeca25fca536cf4c4037ecad59c23d9d15623ed37fe6ddd33ac088c31a46",
-      "bytes": 208084,
+      "sha256": "683f751d7bb2b1ae77b6f000679528af5dc070a7342638d6aa7f0094b774f698",
+      "bytes": 210036,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 260,
-      "matchedBits": 260,
+      "geomBits": 262,
+      "matchedBits": 262,
       "matchRate": 1,
-      "zScore": 16.1245,
-      "tris": 2799,
+      "zScore": 16.1864,
+      "tris": 2787,
       "quantTransforms": [
         {
           "s": [
@@ -22954,6 +23005,35 @@
             -35,
             -5.58915663,
             -72.8000031
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/samseong-superior.glb",
+      "watermarkId": "models/heroes/samseong-superior.glb",
+      "sha256": "288767ff999b7898a6b870057827a62656a64dd0082dffe442ed34dd2f0fe97b",
+      "bytes": 62532,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 0,
+      "geomBits": 1887,
+      "matchedBits": 1882,
+      "matchRate": 0.99735,
+      "zScore": 43.2094,
+      "tris": 1730,
+      "quantTransforms": [
+        {
+          "s": [
+            0.00195867801,
+            0.00195867801,
+            0.00195867801
+          ],
+          "t": [
+            -13.3181744,
+            6.92000008,
+            -20.7087231
           ]
         }
       ]

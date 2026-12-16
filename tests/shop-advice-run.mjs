@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { buildInterior } from '../public/interact/interiors.js';
 import { createCityInteract } from '../public/interact/city-interact.js';
+import { atMealDoor, tableCompanion } from '../public/npc/bond-greeting.js';
 
 const element = () => ({
   ownerDocument: globalThis.document, children: [], classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
@@ -14,7 +15,7 @@ const element = () => ({
   get firstChild() { return this.children[0]; }, addEventListener() {}, setAttribute() {},
 });
 const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
-Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
+Object.assign(globalThis, { window: globalThis, innerWidth: 360, innerHeight: 480, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
 globalThis.__game = { hour: 14, weekday: 3 };
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw: 0 };
@@ -22,10 +23,142 @@ const toasts = [], wallet = { stats: () => ({ won: 1e5 }), addWon() {} };
 let gu = '마포구';
 let worker = null;
 let wxNow = { mode: 'clear' };
-const openPanel = (sido = null, keys = new Set()) => createCityInteract({ THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene: new THREE.Scene(), velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
+const openPanel = (sido = null, keys = new Set(), scene = new THREE.Scene()) => createCityInteract({ THREE, st, keys, camera: new THREE.PerspectiveCamera(), scene, velVec: new THREE.Vector3(), getPerson: () => new THREE.Group(), heightAt: () => 0, env: { tod: 'noon' }, npc: () => worker, toast: t => toasts.push(t), toLL: () => [37.5, 127], guAt: () => gu, quests: async () => wallet, traffic: () => ({ agents: [], regional: !!sido }), streamer: { nearestRoad: () => null, korea: { detectRegion: () => ({ sido }) } }, subway: () => ({ toggleModal() {} }), weather: () => wxNow });
 const keys = new Set(), ci = await openPanel(null, keys);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
+// 영업 시각, 배치, 지갑의 비동기 결과를 실제 E 키 경로로 함께 확인한다.
+{
+  const scene = new THREE.Scene(), old = wallet.addWon, paid = [], receipts = [];
+  const stall = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 1);
+  stall.name = 'market-stall-awning';
+  stall.setMatrixAt(0, new THREE.Matrix4().makeTranslation(592, 38, 426));
+  scene.add(stall);
+  const panel = await openPanel(null,new Set(),scene);
+  wallet.addWon = n => paid.push(n);
+  worker = { life: { n: { age: 28 }, manual: (...args) => receipts.push(args) } };
+  const scan = h => { __game.hour = h; panel.update(.2); return panel.current?.kind; };
+  st.pos.set(592,38,427); __game.month = 7;
+  assert.equal(scan(14),undefined); assert.equal(scan(16),'street');
+  st.pos.y = 48; assert.equal(scan(16),undefined);
+  st.pos.y = 38;
+  for (const change of ['close','hide','leave','cancel','order']) {
+    assert.equal(scan(22.5),'street'); assert.ok(panel.use());
+    assert.ok(all('ci-sub').some(p => p.textContent.includes('16:00') && p.textContent.includes('23:00')));
+    const row = all('ci-row')[0];
+    assert.equal(row.children[0].textContent, '떡볶이');
+    const pending = [row.onclick(),row.onclick()];
+    if (change === 'close') __game.hour = 23;
+    if (change === 'hide') stall.visible = false;
+    if (change === 'leave') st.pos.x += 10;
+    if (change === 'cancel') panel.close();
+    await Promise.all(pending);
+    assert.equal(panel.open,false);
+    if (change !== 'order') assert.deepEqual([paid,receipts],[[],[]]);
+    stall.visible = true; st.pos.x = 592;
+  }
+  assert.deepEqual(paid,[-4000]); assert.deepEqual(receipts,[['street',['떡볶이'],J.t.stallFood]]);
+  assert.equal(scan(23),undefined);
+  stall.name = 'hanriver-ramen-kiosk';
+  const river = await openPanel(null,new Set(),scene);
+  river.update(.2); assert.equal(river.current.kind,'ramen');
+  stall.geometry.dispose(); stall.material.dispose(); stall.dispose();
+  wallet.addWon = old; worker = null; st.pos.set(0,0,0);
+  delete __game.month; __game.hour = 14; toasts.length = 0;
+}
+// A sign on the far side of the pavement must yield to a newly
+// loaded counter. Its vendor's side never captures the shop prompt.
+{
+  const scene = new THREE.Scene();
+  const street = await openPanel(null,new Set(),scene);
+  const row = {kind:'shop',sk:'info',x:570,z:318,r:5,name:'가게',label:'가게',icon:''};
+  street.register({ near(x,z,out) { out.push({...row,d:Math.hypot(x-row.x,z-row.z)}); } });
+  const node = new THREE.Object3D();
+  node.name = 'myeongdong-central'; node.count = 1;
+  node.instanceMatrix = {array:new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(573,0,318).elements};
+  const at = x => { st.pos.set(x,0,318); street.update(.2); return street.current?.kind; };
+  __game.hour = 18;
+  assert.equal(at(574.2),'shop');
+  scene.userData.myeongdongStalls = () => node;
+  assert.equal(at(574.2),'street');
+  assert.equal(at(571.9),'shop');
+  assert.equal(at(574.2),'street');
+  delete scene.userData.myeongdongStalls;
+  assert.equal(at(574.2),'shop');
+  __game.hour = 14; st.pos.set(0,0,0);
+}
+// 첫날 밤에 고른 간식과 이튿날 친구와 다시 찾은 같은 매대. 실내 합석 기록은 별개다.
+{
+  const scene = new THREE.Scene(), panel = await openPanel(null,new Set(),scene);
+  const node = Object.assign(new THREE.Object3D(),{name:'myeongdong-central',count:1});
+  scene.userData.myeongdongStalls = () => node;
+  const saved = { timer:setTimeout, now:Date.now, add:wallet.addWon };
+  const store = new Map(), key = 'seoulworld-rpg.life.v1', serve = [], paid = [];
+  const owner = {n:{uuid:'me1',age:31},done:new Set()}, other = {n:{uuid:'other'}};
+  const visit = (x=573) => {
+    node.instanceMatrix = {array:new THREE.Matrix4().makeRotationY(Math.PI/2).setPosition(x,0,318).elements};
+    st.pos.set(x+1.2,0,318); panel.update(.2);
+    assert.equal(panel.current?.kind,'street'); assert.ok(panel.use());
+    assert.ok(all('ci-sub').some(p => p.textContent.includes('추정')));
+    return all('ci-row').map(r => r.children[0].textContent);
+  };
+  const leave = () => { const msg = all('ci-sub')[0].textContent; panel.close(); return msg; };
+  let now = Date.UTC(2026,6,15,11);
+  try {
+    Date.now = () => now;
+    globalThis.setTimeout = (f,ms) => ms === 1500 ? serve.push(f) : queueMicrotask(f);
+    globalThis.localStorage = { getItem:k=>store.get(k), setItem:(k,v)=>store.set(k,v) };
+    __game.manifest = {worldId:'seoul-world'}; __game.hour = 20; __game.month = 7;
+    worker = {life:owner};
+    wallet.addWon = n => paid.push(n);
+    assert.deepEqual(visit(),['떡볶이','어묵 꼬치','찐 옥수수']);
+    const skew = all('ci-row')[1];
+    await Promise.all([skew.onclick(),skew.onclick()]);
+    assert.deepEqual(paid,[-1000]); assert.equal(panel.beforeBody(),false);
+    const { recentSpend } = await import('../public/lib/spend-log.js');
+    assert.deepEqual(recentSpend().map(r => r.slice(2)),[['명동8길 어묵 꼬치',1000]]);
+    assert.ok(!store.has(key)); serve.shift()();
+    const state = JSON.parse(store.get(key));
+    assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    __game.life = {state};
+    now += 86400000; __game.weekday = 4;
+    assert.equal(visit(582)[0],'떡볶이'); leave();
+    worker.life = other; assert.equal(visit()[0],'떡볶이'); leave();
+    worker.life = owner; __game.manifest.worldId = 'other';
+    assert.equal(visit()[0],'떡볶이'); leave(); __game.manifest.worldId = 'seoul-world';
+    assert.equal(visit()[0],'어묵 꼬치');
+    assert.equal(all('ci-row')[0].children[1].textContent,(1000).toLocaleString()+'원');
+    assert.equal(leave(),'지난번처럼 어묵 꼬치 드릴까요?');
+    const w = owner.lastWalk = {id:'p',at:now,body:owner.n.uuid,day:owner.done,start:19,end:21,revision:3};
+    const friend = {npc:{uuid:'p',age:35,anchors:{home:{}},plan:[[]]},activity:'social_chat',x:574,z:319,y:0,shared:w};
+    const bond = {friends:true,at:now,revision:3};
+    worker.takeCompanion = (c,preview) => {
+      assert.equal(preview,true);
+      if (atMealDoor(w,friend,c)) return tableCompanion(owner,friend,bond,now,20,st,{});
+    };
+    visit(); assert.equal(leave(),'같이 오셨네요. 지난번에 드신 어묵 꼬치도 있어요.');
+    assert.ok(!w.entered && !state.dining && !state.autoOrders);
+    w.request = {}; visit(); assert.ok(!leave().includes('같이')); delete w.request;
+    friend.x += 4; visit(); assert.ok(!leave().includes('같이')); friend.x -= 4;
+    now += 30001; visit(); assert.ok(!leave().includes('같이'));
+    visit(); wallet.addWon = () => false; await all('ci-row')[1].onclick(); panel.close();
+    assert.ok(!serve.length); assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    wallet.addWon = n => paid.push(n);
+    visit(); await all('ci-row')[1].onclick(); worker.life = other; serve.shift()(); worker.life = owner;
+    assert.equal(state.stallOrders[0][1],'어묵 꼬치');
+    visit(); await all('ci-row')[2].onclick(); serve.shift()();
+    assert.equal(state.stallOrders.length,1); assert.equal(state.stallOrders[0][1],'찐 옥수수');
+    now = Date.UTC(2026,11,16,11); __game.month = 12; __game.weekday = 3;
+    const winter = visit();
+    assert.equal(winter[0],'떡볶이'); assert.ok(!winter.includes('찐 옥수수'));
+    assert.ok(!leave().includes('지난번'));
+  } finally {
+    panel.close(); worker = null; st.pos.set(0,0,0);
+    delete __game.manifest; delete __game.life; delete __game.month; __game.hour = 14; __game.weekday = 3;
+    Date.now = saved.now; globalThis.setTimeout = saved.timer; wallet.addWon = saved.add;
+    delete globalThis.localStorage; toasts.length = 0;
+  }
+}
 // Read the actual interaction rows at a fixed open hour. A dental or
 // traditional clinic must not be given a general clinic's vaccinations.
 {
@@ -238,7 +371,34 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   ci.run({kind:'seat',x:ox-3.25,z:oz+4.1,yaw:Math.PI,y,seatHeight:.47});
   await menu();
   assert.ok(!all('ci-sub').some(row=>row.textContent.includes('동지 팥죽')), 'never suggest an unavailable dish');
-  ci.exitRoom(); delete G.life;
+  ci.exitRoom();
+  // 명동의 실제 음식명 간판으로 다른 메뉴를 고른 뒤, 저장을 다시 읽고 첫 줄과 가격을 확인한다.
+  const restaurant = { ...c, name: '오다리집간장게장', x: 549.8, z: 512 };
+  const rest = buildInterior(THREE, 'rest', restaurant.name, J.menu.rest, restaurant.sk, { real: true, shop: restaurant });
+  const [x0,z0,turn,high] = rest.seats[0];
+  rest.dispose();
+  for (const back of [false,true]) {
+    if (back) G.life.state = JSON.parse(savedSeat);
+    await ci.run(restaurant);
+    const [px,py,pz] = ci.people().o;
+    ci.run({kind:'seat', x:px+x0, z:pz+z0, yaw:turn, y:py, seatHeight:high});
+    await ci.run({...restaurant, inRoom:true});
+    const rows = all('ci-row');
+    assert.equal(rows[0].children[0].textContent, back ? '양념게장 정식' : '간장게장 정식');
+    if (back) {
+      assert.equal(rows[0].children[1].textContent,'23,000원');
+      assert.ok(all('ci-sub')[0].textContent.includes('양념게장 정식'));
+    } else {
+      await rows[1].onclick();
+      for (let i=0; i<350; i++) { st.seat(.2); if (!(i%5)) await new Promise(r=>setImmediate(r)); }
+    }
+    ci.exitRoom();
+    await ci.beforeBody();
+    assert.deepEqual(paid.splice(0),back ? [] : [-23000]);
+    assert.deepEqual(receipts.splice(0),back ? [] : [['food',['양념게장 정식'],restaurant.name]]);
+    assert.equal(JSON.parse(savedSeat).dining[0][4],'양념게장 정식');
+  }
+  delete G.life;
   assert.deepEqual(view(), before, 'exit restores the street camera, heading and coordinates');
   Date.now = saved.now; globalThis.setTimeout = saved.timer; D.createElement = saved.create;
   delete globalThis.ResizeObserver; delete globalThis.getComputedStyle; delete globalThis.localStorage;

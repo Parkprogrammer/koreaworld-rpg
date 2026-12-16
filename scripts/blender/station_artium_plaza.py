@@ -47,7 +47,7 @@ grates = [[(u+a,v+b) for a,b in [(-.95,-.95),(.95,-.95),(.95,.95),(-.95,.95)]]
           for u,v in ROOTS]
 # Leave headroom in the one emissive material for glazing and the two
 # existing outdoor displays. Ordinary lights are compensated in the atlas.
-EXPOSURE = 2.8
+EXPOSURE = 3.85
 walk = Layer('Artium stone and gardens', .69, .03, 1.3*EXPOSURE)
 
 
@@ -280,7 +280,9 @@ def housings():
         def slab(x,y,z,w,h,d,key):
             # Keep the atlas' solid swatches unlit, even on the warm gleam.
             start = len(walk.night)
-            walk.box(x,y,z,w,h,d,key,F)
+            # The buried base ends at the dark trim. Skip the two
+            # hidden caps to cover the folded front of each shop.
+            walk.box(x,y,z,w,h,d,key,F,ends=key!='concrete')
             a,b,_,_ = UV['off']
             for index in range(start,len(walk.night)):
                 walk.night[index] = (a/SIZE,1-b/SIZE)
@@ -288,14 +290,10 @@ def housings():
         slab(0,foot,0,5.78,top-foot-.18,11.96,'concrete')
         slab(0,top-.25,0,5.82,.08,11.98,'slate')
         slab(0,top-.17,0,5.88,.17,12,'rim')
-        # Dark central grate in a bright, jointed curb. The top is level
-        # with the collider, and the body extends below the lowest corner.
-        walk.panel([F(x,top+.004,z) for x,z in [(-1.61,-5.13),(1.61,-5.13),
-                                                (1.61,5.13),(-1.61,5.13)]], UP, 'grille', lit='off')
-        for k in range(-4,5):
-            for side in (-1,1):
-                walk.panel([F(x,top+.005,z) for x,z in [(side*1.64,k*1.17),(side*2.94,k*1.17),
-                           (side*2.94,k*1.17+.019),(side*1.64,k*1.17+.019)]],UP,'iron',lit='off')
+        # Bake the 18 narrow joints into the same grille tile as
+        # the vent. The cap remains level with the walkable roof.
+        walk.panel([F(x,top+.004,z) for x,z in [(-2.94,-6),(-2.94,6),
+                                                (2.94,6),(2.94,-6)]], UP, 'ventcap', lit='off')
         for side in (-1,1):
             # A louvred face shares the existing grille texture. Each slat
             # used to be a solid cuboid with five faces hidden from view.
@@ -304,8 +302,7 @@ def housings():
                            (0,0,side), key, [(0,0),(0,1),(1,1),(1,0)], 'off')
             vent(-1.66, top-2.31, 3.32, 1.93, 5.994, 'iron')
             vent(-1.60, top-2.25, 3.20, 1.81, 6.002, 'grille')
-            for cap in (top-2.29, top-.437):
-                vent(-1.67, cap, 3.34, .038, 6.017, 'slate')
+
         # A strip of the river mural on the avenue side. No commercial copy.
         a, b = top-3.87, top-.49
         slab(2.909,a-.087,0,.042,b-a+.174,10.89,'iron')
@@ -419,18 +416,18 @@ def sculpture(coll):
 
 
 def terrace(coll):
-    # The lower shops are seen across the promenade. Keep each piece below
-    # the existing coping and between the transverse paths. The luminous
-    # returns are forward of the glass but still inside the stone footprint.
+    # The retail bays beneath the upper walk have a full-height opening
+    # and a folded light-grey fascia in the 2025 view towards Glass Tower.
+    # Keep the original three crossings and stay within the stone footprint.
     for lo,hi in RIM:
         back,front = 13.62,15.34
         base = [height(u,v)-Y for u in (back,front) for v in (lo,(lo+hi)/2,hi)]
-        cap = max(base)+1.38
+        cap = max(base)+4.08
         low = min(base)-.12
         x,t = back-U,front-U
         a,b = lo-V,hi-V
-        glass,soffit = t-.48,cap-.22
-        walk.panel([(x,cap,a),(x,cap,b),(t,cap,b),(t,cap,a)],UP,'ivory',lit='coping')
+        glass,soffit = t-.48,cap-.57
+        walk.panel([(x,cap,a),(x,cap,b),(t-.115,cap,b),(t-.115,cap,a)],UP,'ivory',lit='coping')
         walk.panel([(x,low,a),(x,low,b),(x,cap,b),(x,cap,a)],(-1,0,0),'slate',lit='off')
 
         def face(u,y,h,l,r,key,light='off'):
@@ -443,9 +440,14 @@ def terrace(coll):
         # above it separates the pale cap from the glass in daylight.
         walk.panel([(glass,soffit,a),(glass,soffit,b),(t,soffit,b),(t,soffit,a)],
                    (0,-1,0),'concrete',lit='soft')
-        face(t,soffit,cap,a,b,'eave','steel-lit')
+        # A shallow roll at the lip catches the sky. The joints in
+        # the folded cladding continue vertically over the setback.
+        for u0,u1,h0,h1 in [(t,t,soffit,cap-.23),(t,t-.115,cap-.23,cap)]:
+            walk.panel([(u0,h0,a),(u0,h0,b),(u1,h1,b),(u1,h1,a)],(1,0,0),
+                       'eave',[(0,0),(0,1),(1,1),(1,0)],'steel-lit')
         for z,n in [(a,-1),(b,1)]:
-            side(x,t,z,low,cap,n,'concrete')
+            walk.panel([(x,low,z),(t,low,z),(t,cap-.23,z),(t-.115,cap,z),(x,cap,z)],
+                       (0,0,n),'concrete',[(0,0),(1,0),(1,.94),(.94,1),(0,1)],'off')
             edge = z-n*.155
             face(t,low,soffit,min(z,edge),max(z,edge),'rim','steel-lit')
             side(glass,t,edge,low,soffit,-n,'slate','soft')
@@ -453,17 +455,39 @@ def terrace(coll):
         # Project the glass beyond the local ground cut. Every bay keeps
         # its transom height when the terrain rises along the storefront.
         left,right = lanterns(a,b)
-        for i,(l,r) in enumerate([(a+.155,left-.59),(left+.59,right-.59),(right+.59,b-.155)]):
+        for i,(l,r) in enumerate([(a+.155,left-.81),(left+.81,right-.81),(right+.81,b-.155)]):
             uv = [(0,0),(1,0),(1,1),(0,1)]
             if i%2:
                 uv = [(1-u,v) for u,v in uv]
             walk.panel([(glass,low,l),(glass,low,r),(glass,soffit,r),(glass,soffit,l)],
                        (1,0,0),'bay',uv,'bay-lit')
-        for centre in lanterns(a,b):
-            l,r = centre-.59,centre+.59
-            for z,n in [(l,-1),(r,1)]:
-                side(glass,t-.05,z,low,soffit,n,'slate','wash')
-            face(t-.05,low,soffit,l,r,'whiteglass','litglass')
+            # Physical profiles sharpen the two uprights and transom at
+            # walking distance. The lit shelves stay behind the frames.
+            for j in (8.5,20.5):
+                f = (j-1)/27
+                z = l+(r-l)*(1-f if i%2 else f)
+                face(glass+.017,low,soffit,z-.032,z+.032,'iron')
+            y = low+(soffit-low)*.695
+            face(glass+.019,y-.045,y+.045,l,r,'iron')
+            if i==1:
+                face(glass+.024,y-.051,y-.032,l,r,'rim','steel-lit')
+        for j,centre in enumerate(lanterns(a,b)):
+            # One image turns the two sides of each illuminated pier,
+            # so its light remains visible when looking along the walk.
+            l,r = centre-.81,centre+.81
+            # The dark trapezoid above each pier interrupts the pale
+            # rolled fascia, as seen from the lower walk in daylight.
+            walk.panel([(t+.012,soffit,l),(t+.012,soffit,r),
+                        (t+.012,soffit+.329,r-.148),(t+.012,soffit+.329,l+.148)],
+                       (1,0,0),'baffle',lit='off')
+            outline = [(glass,l,0),(t-.05,l,.174),(t-.05,r,.826),(glass,r,1)]
+            for k,normal in enumerate([(0,0,-1),(1,0,0),(0,0,1)]):
+                left,right = outline[k:k+2]
+                corners,uv = [],[]
+                for (u,z,f),h,v in [(left,low,0),(right,low,0),(right,soffit,1),(left,soffit,1)]:
+                    corners.append((u,h,z))
+                    uv.append((1-f if j else f,v))
+                walk.panel(corners,normal,'whiteglass',uv,'litglass')
         footprint(coll,(front+back)/2,(lo+hi)/2,(front-back)/2,(hi-lo)/2,cap)
 
 
@@ -615,8 +639,15 @@ def paint_plaza(im, put):
                         (49,59,(66,120,151)),(59,62,(73,126,157))]:
         for y in range(row,end):
             for x in range(court.width):
-                joint = cells[x,y][0]-160
+                joint = round((cells[x,y][0]-160)*1.34)
                 cells[x,y] = tuple(q+joint for q in rgb)
+    # The joint between the broad stone flags continues through
+    # the coloured line. Leave the outer field on its existing pitch.
+    for y in range(3,110):
+        for x in range(court.width):
+            a = cells[x,y]
+            q = .82 if x%5==0 or y%7==0 else 1.05 if x%5==1 or y%7==1 else 1
+            cells[x,y] = tuple(round(k*q) for k in a)
     d = ImageDraw.Draw(court)
     for j in (12,17,22,74,82,15,19):
         y = round((j+.5)*224/86)
@@ -707,34 +738,37 @@ def paint_plaza(im, put):
                     if j in (7,8,12) and k%5<3:
                         value = (197,135,95)
                 else:
-                    value = ((69,104,125) if k<9 else (93,116,120))
+                    value = (82,122,144) if k<9 else (77,91,103)
                     if 16 < k+j*.9 < 22 or 12 < k+j*.9 < 14:
-                        value = (135,166,183)
+                        value = (173,198,207)
                     if j in (4,11,13):
-                        value = (139,145,133)
+                        value = (202,194,170)
+                    if j in (2,3) and k%5<2:
+                        value = (212,228,233)
+                    if j in (9,10,12) and k%4 in (2,3):
+                        value = (144,97,61) if k%3 else (198,161,87)
                 if k in (0,1,8,20,27,28) or j in (0,1,6,16,17):
                     value = (12,16,23) if night else (34,47,56)
                 if j>17:
                     value = (54,35,24) if night else (107,104,100)
+                if 17>j>=12 and k in (12,13,14,23,24):
+                    value = (78,50,32) if night else (69,88,88)
                 pixels[x+k,223+j] = value
-    put('eave',122,154,0,18)
-    d.rectangle((120,151,124,174),fill='#d3d2c9')
-    d.rectangle((120,168,124,174),fill='#30353a')
+    # The narrow joint map is packed on its side.
+    put('eave',121,151,3,28)
+    for j in range(147,183):
+        k = 171 if j%3==1 else 222 if j%3==2 else 205
+        d.line((120,j,124,j),(k,k+2,k+4))
     put('coping',122,186,0,25)
     for y in range(183,215):
         k = round(48+102*min(1,max(0,(211-y)/25))**2)
         d.line((120,y,124,y),(k,k+5,k+9))
-    put('litglass',175,238,12,11)
-    put('whiteglass',121.8,223,2.4,19)
-    put('wash',136,477,8,7,1)
-    d.rectangle((135,476,144,484),fill='#998d82')
-    d.rectangle((121,221,124,244),fill='#38434a')
-    d.rectangle((122,224,123,238),fill='#c3d2d5')
-    d.line((122,226,123,226),fill='#919da2')
-    d.rectangle((174,237,187,249),fill='#232732')
-    d.rectangle((176,239,185,246),fill='#e5ecf7')
-    d.rectangle((177,240,184,245),fill='#fff6ec')
-    d.line((176,247,185,247),fill='#947a62')
+    put('baffle',176,239,10,8,1)
+    d.rectangle((174,237,187,249),fill='#15191f')
+    for x in range(175,187):
+        k = 42 if x%4==2 else 28
+        d.line((x,238,x,246),(k,k+6,k+8))
+    d.line((175,245,186,245),'#080b14')
     for j,key in enumerate(('rib0','rib1')):
         x = 95+14*j
         put(key,x,223,12,20,1)
@@ -782,9 +816,9 @@ def atlas():
             lobby = sum(tint(17.7,(a+b)*.5,7.5,(b-a)*.61) for a,b in RIM)
             beam = sum(tint(16.9,h,4.1,.87+.085*abs(u-16)) for h in lamps)
             track = exp(-((u-17.1)/1.48)**2)*lobby
-            panel += .23*lobby+.37*beam+.24*track+.18*tint(25,58,6.2,21)
-            pool += .67*lobby+.37*beam+.07*track+.46*tint(29.8,99,12.5,10.7)
-            light += .26*lobby+.10*beam
+            panel += .25*lobby+.39*beam+.24*track+.18*tint(25,58,6.2,21)
+            pool += .68*lobby+.35*beam+.07*track+.46*tint(29.8,99,12.5,10.7)
+            light += .24*lobby+.12*beam
             panel += .32*tint(29.8,106,16.7,6.5)
             light += .52*tint(21.15,121,4.9,4.9)+.18*tint(17.2,98,6.2,15)+.24*tint(68,72,5.2,7.5)
             # Mixed spill from the open arcade and the screen. Only a dim
@@ -794,7 +828,11 @@ def atlas():
             light += .39*tint(21,120,6.5,6.5)+.16*tint(35,100,9,11)
             rgb = [min(255,round(2+light*a+panel*b+pool*c)) for a,b,c in [
                 (150,36,136),(108,62,126),(54,96,138)]]
-            edge = min(1,.83*lobby+.36*beam)
+            # Keep the cool blue inlay legible through the softer
+            # reflected light between the nearest pairs of piers.
+            edge = min(1,.66*lobby+.46*beam)
+            tintBlue = exp(-((u-17.05)/1.32)**2)*min(1,lobby)
+            rgb = [round(k*(1-tintBlue*f)) for k,f in zip(rgb,(.27,.08,0))]
             pixels[x+5,y+252] = tuple(round(normal[k]+edge*(k-normal[k])) for k in rgb)
 
     # Original companion art for the two much smaller avenue-facing screens.
@@ -821,12 +859,18 @@ def atlas():
             if j in (1,2):
                 paint.line(p,'#fee7ad' if j==2 else '#c3e8ff',3)
         im.paste(pane.resize((104,34),Image.Resampling.LANCZOS),(x,y))
-    put('grille',146,336,104,38,1)
-    d.rectangle((146,336,249,373),fill='#1c2329')
-    for k in range(149,248,3):
-        d.line((k,337,k,372),'#50565a')
-    for k in range(341,373,7):
-        d.line((147,k,249,k),'#868a8b')
+    put('ventcap',146,336,104,38,1)
+    put('grille',155,345,86,20,1)
+    d.rectangle((146,336,249,373),fill='#d3d2c9')
+    for k in range(156,245,10):
+        d.line((k,337,k,372),'#71787d')
+    d.rectangle((154,344,241,365),fill='#1c2329')
+    for k in range(156,240,3):
+        d.line((k,345,k,364),'#50565a')
+    for k in range(348,365,7):
+        d.line((155,k,240,k),'#868a8b')
+    for col in (156,239):
+        d.line((col,345,col,364),'#777e88')
     for key,x in [('ivy',145),('ivy-light',204)]:
         put(key,x,384,44,84,1)
         for a in range(44):
@@ -845,9 +889,35 @@ def atlas():
     for i,(key,rgb) in enumerate([
         ('concrete','#bebbb2'),('slate','#737881'),('iron','#22272f'),
         ('edge','#72716c'),('rim','#d3d2c9'),('off','#000000')]):
-        x = 145+i*19
-        put(key,x+8,492,0,0)
-        d.rectangle((x,477,x+18,511),fill=rgb)
+        x = 145+i*10
+        put(key,x+5,492,0,0)
+        d.rectangle((x,477,x+9,511),fill=rgb)
+    # Original ribbons of light on the freestanding returns, with a
+    # pale upper reflector. The central arc continues over both reveals.
+    for i,key in enumerate(('whiteglass','litglass')):
+        start = 206+i*25
+        put(key,start,476,24,35,2)
+        for x in range(24):
+            t = (x-2)/19
+            for y in range(35):
+                v = (y-2)/30
+                shoulder = .69 if t<.15 or t>.85 else 1
+                edge = max(0,min(1,(v-.07)*3.85))
+                pearl = (235,244,253)
+                deep = (12,19,48) if i else (21,43,84)
+                color = [a+(b-a)*edge for a,b in zip(pearl,deep)]
+                # Curved luminous silk across a blue panel. The two
+                # ends are shaded to describe the turn at the corner.
+                for j,tone in enumerate([(52,140,218),(130,83,187),(237,156,120),(203,236,252)]):
+                    arc = .52+.084*j+.14*sin(3.9*t+j*.72+.78)
+                    f = exp(-((v-arc)/(.075 if j<3 else .038))**2)
+                    color = [max(a,f*b) for a,b in zip(color,tone)]
+                gain = shoulder*(.96 if i else .91)
+                halo = exp(-((t-.49)/.26)**2-((v-.16)/.135)**2)
+                color = [min(255,a+halo*b) for a,b in zip(color,(132,116,91))]
+                if v>.896:
+                    color = [18,24,39]
+                pixels[start+x,476+y] = tuple(round(k*gain) for k in color)
     put('soft',140,493,0,0)
     d.rectangle((136,486,144,504),fill='#916643')
     # Retain the original glow on the sculpture, planting and marker.
@@ -856,7 +926,7 @@ def atlas():
         x,y,w,h = UV[key]
         box = (round(x*256/SIZE)-pad,round(y*512/SIZE)-pad,
                round((x+w)*256/SIZE)+pad,round((y+h)*512/SIZE)+pad)
-        lut = dimmer(1.6) if key=='bay-lit' else normal
+        lut = dimmer(2.1) if key=='bay-lit' else normal
         im.paste(im.crop(box).point(lut*3),box)
     return im
 

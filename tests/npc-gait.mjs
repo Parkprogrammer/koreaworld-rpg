@@ -259,7 +259,10 @@ for (const body of ['m', 'f']) {
       if (shared && !pair.cover && a.soloCanopy && !a.passGrip) returned = true;
     }
     assert.ok(shared && returned);
-    props.props([a],false);
+    props.props([a],false,2.65);
+    assert.ok(!a.passGrip && a.soloCanopy && umbrella.count===1,'after the exchange close the solo canopy');
+    props.props([a],false,4.65);
+    assert.equal(umbrella.count,0,'fully closed umbrella returned to pool');
     assert.ok(!a.passGrip && !a.soloCanopy);
     restoreGrip(ins);
     w.position.copy(pos);

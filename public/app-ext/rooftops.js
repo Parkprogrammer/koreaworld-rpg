@@ -203,6 +203,38 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       if (!disposed) console.warn('[rooftop props] optional data load failed', url, error);
     }
   };
+  // 명동8길 매대는 이미 거리 GLB 안에 있다. v의 월드 [x,z,yaw]를 기존 노점과
+  // 같은 행렬 형식으로만 공유하고 그리기 목록이나 충돌체에는 두 번 넣지 않는다.
+  let stallSource;
+  function market(row) {
+    [row.a, row.m, row.s].forEach((a, gi) => a.forEach(([la, lo, y]) => streams.push([40 + gi, toX(lo), toZ(la), y])));
+    if (row.id !== 'myeongdong-central' || !Array.isArray(row.v) || stallSource) return;
+    const rows = row.v.filter(p => Array.isArray(p) && p.length === 3 && p.every(Number.isFinite));
+    if (!rows.length) return;
+    let root, group, marker, dem;
+    // 저사양도 실제 근거리 GLB만 확인한다. 카메라 밖으로 숨긴 경우와
+    // 장면 전환 중 그룹만 남은 경우에는 상인과 구매 모두 비활성이다.
+    stallSource = scene.userData.myeongdongStalls = (x,z) => {
+      if (disposed || Mabs(x-570) > 155 || Mabs(z-465) > 280) return;
+      if (root?.parent !== scene) root = scene.children.find(g => g.name === 'seoul-hero-landmarks');
+      if (!root?.visible) return;
+      if (group?.parent !== root) {
+        group = root.children.find(g => g.name === 'lm-near-myeongdong-street');
+        marker = null;
+      }
+      if (!group?.visible || !group.children.some(m => m.isMesh && m.visible && m.material?.visible !== false)) return;
+      if (!marker || dem !== streamer.committedCount) {
+        marker ??= Object.assign(new THREE.Object3D(), { name: row.id, instanceMatrix: { array: new Float32Array(rows.length * 16) } });
+        dem = streamer.committedCount;
+        marker.count = 0;
+        for (const [px,pz,yaw] of rows) {
+          const y = heightAt(px,pz);
+          if (Number.isFinite(y)) m4.makeRotationY(yaw).setPosition(px,y,pz).toArray(marker.instanceMatrix.array, 16 * marker.count++);
+        }
+      }
+      if (marker.count) return marker;
+    };
+  }
   const readyPromise = (async () => {
     try {
       const r = await fetchJ('data/rooftop-props-meta.json');
@@ -235,7 +267,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       // 행은 1km 타일 파일 chunks/bake_{tx}_{tz}.json(rebuild에서 받음), 여기선 행 있는 타일 키 목록만(빈 타일 요청 0 → 404 없음)
       getJ(assetUrl('chunks/bake-tiles.json'), k => ix.add(k)),
       getJ('data/seoul-streams.json', k => [k.s, k.l].forEach((a, gi) => a.forEach(([la, lo, y]) => streams.push([38 + gi, toX(lo), toZ(la), y])))),
-      getJ('data/seoul-markets.json', k => [k.a, k.m, k.s].forEach((a, gi) => a.forEach(([la, lo, y]) => streams.push([40 + gi, toX(lo), toZ(la), y])))),
+      getJ('data/seoul-markets.json', market),
       getJ('data/seoul-community-props.json', k => meta.ck?.forEach((c, gi) => k[c]?.forEach(([la, lo, y, o = 0]) => streams.push([43 + gi, toX(lo), toZ(la), y, o])))),
     ]);
     for (const [i,x,z,yaw,o] of streams) if (bench(i)) seats.push([i,x,null,z,yaw,o]);
@@ -495,6 +527,8 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     dispose() {
       if (disposed) return;
       disposed = 1; ready = 0; gen = null;
+      if (stallSource && scene.userData.myeongdongStalls === stallSource) delete scene.userData.myeongdongStalls;
+      stallSource = null;
       if (coll.propObstacles == obstacles) coll.propObstacles = null;
       obstacles.length = 0; shM.length = 0; shN.length = 0; seats.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
       detail?.dispose();

@@ -31,6 +31,18 @@ for (const [name, dish] of examples) {
   assert.ok(shops.some(s => s[4] === name && s[3] === 0), name);
   assert.ok(mealBoard(J, 'food', name).every(([n]) => dish.test(n)), name);
 }
+// 명동의 음식점 간판에서 음식 이름을 읽은 경우만 추정 메뉴를 바꾼다.
+const myeongdong = [...data('chunks/s_1_0'), ...data('chunks/s_1_1')];
+for (const [name, first] of [
+  ['명동교자명동', '고기만두'], ['오다리집간장게장', '간장게장 정식'], ['쇼미더크랩', '게살볶음밥'],
+  ['다미 죽', '야채죽'], ['홍수계찜닭', '간장 찜닭 정식'], ['명동해물탕', '해물탕'], ['구슬함박', '함박스테이크'],
+]) {
+  assert.ok(myeongdong.some(s => s[4] === name && s[3] === 0), name);
+  const kind = J.shop.find(([, re]) => !re || new RegExp(re, 'i').test(name))[0];
+  assert.equal(mealBoard(J, kind, name)[0][0], first, name);
+}
+for (const name of ['명장반죽','에그폭죽','케이크랩','함박웃음식당','휴게장'])
+  assert.equal(mealBoard(J, 'food', name), J.board.food, name);
 assert.equal(mealBoard(J, 'food', '동네식당'), J.board.food);
 assert.equal(mealBoard(J, 'food', '한국밥상'), J.board.food);
 assert.equal(mealBoard(J, 'food', '장수 왕만두'), mealBoard(J, 'food', '장수왕만두'));

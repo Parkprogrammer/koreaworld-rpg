@@ -218,10 +218,27 @@ function strapMesh([h, back, upper, crest, waist, side], pack) {
 
 // One vertex-coloured mesh in local metres. The origin is the grip,
 // so the same prop can hang from the palm or rest beside the owner.
-export function buildCarry({ w, d, h, body, trim, brass, rigid }, material) {
+export function buildCarry({ w, d, h, body, trim, brass, rigid, skewer }, material) {
   const c = collector(), V = THREE.Vector3;
   const B = { rt:new V(1,0,0), u:new V(0,1,0), f:new V(0,0,1), o:new V(), k:1 };
   const add = (g, x, y, scale, color, rot) => c.add(g,B,[x,y,0],scale,rot,color);
+  if (skewer) {
+    // Pack pleats from tip to grip: after each bite the remaining
+    // eomuk is pushed up the same stick. A bare handle is left last.
+    const bamboo=geo('cyl',.82,1,6);
+    add(bamboo,0,.016,[.0026,.312,.0026],0xc89662);
+    const edge=geo('tor',.43,PI,6,4), flat=geo('case',1);
+    for (let i=0;i<6;i++) {
+      const s=i%2?1:-1, y=.172-i*.021;
+      if (i) add(edge,-.023*s,y+.0105,[.0105,.011,.039],0xd89148,[0,0,s*PI/2]);
+      add(flat,0,y,[.051,.009,.034],s<0?0xeaa55b:0xedb369,[-.04*s,0,0]);
+    }
+    const m=new THREE.Mesh(c.geo(),material);
+    m.bare=bamboo.index.count; m.fold=flat.index.count+edge.index.count;
+    m.name='citizen-skewer';
+    m.visible=false; m.weight=0;
+    return m;
+  }
   const neck = .071;
   if (!d) {
     add(geo('cyl',1,.83,8,true),0,-h*.5,[.014,h,.014],body);

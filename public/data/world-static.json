@@ -43048,7 +43048,7 @@
     "gwanghwamun-square": 38,
     "seoul-plaza": 41.36,
     "cheonggye-plaza": 39.7,
-    "myeongdong-street": 48.68,
+    "myeongdong-street": 48.56029,
     "gangnam-street": 27.4,
     "yeouido-park-street": 18.23,
     "insadong-street": 37.4,
@@ -44306,7 +44306,11 @@
     "samseong-hyundai": 30.4,
     "samseong-ipark": 43.65,
     "yeongdong-works": 17.9,
-    "samseong-gbc": 2
+    "samseong-gbc": 2,
+    "myeongdong-theater": 44.85485,
+    "myeongdong-station-cinema": 52.31132,
+    "myeongdong-arcades": 48.29999923706055,
+    "samseong-superior": 28.91778
   },
   "jumpSpots": [
     [

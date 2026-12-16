@@ -468,6 +468,10 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
   const manifest=JSON.parse(read('models/citizens/manifest.json'));
   const slots=new Map(manifest.archetypes.map(v=>[v.id,{h:v.heightM}]));
   const V=(...p)=>new THREE.Vector3(...p);
+  const street=new THREE.Scene(), kit=await places({getJ:async p=>JSON.parse(read(p)),scene:street,THREE,toX:x=>x,toZ:z=>z,ok:()=>true,ar:{}});
+  kit.props([],true,0);
+  const umbrellas=street.children[0], sample=new THREE.Mesh(umbrellas.geometry,umbrellas.material);
+  const cloth=meshPanel(sample,j=>j<64);
   for (const [arch] of slots) {
     const npc=citizens.find(n=>pickCitizenArchetype(n)===arch) ?? fitLook(arch,citizens[0],citizens,7,()=>true)[1];
     const q={npc,x:1123.25,y:32.48,z:-3364.51,yaw:Math.PI,tableYaw:Math.PI,mode:'sit',seatHeight:.47};
@@ -539,7 +543,7 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
       assert.ok(grip && grip.distanceTo(wrist.localToWorld(V(0,.123,-.029)))<.002,arch+' palm contact');
       assert.ok(w.y>q.y+.78,arch+' wrist over table');
       if(!s.lift) assert.ok(tip.distanceTo(V(s.x,s.y,s.z))<.01,arch+' dish contact');
-      if(s.lift===1) assert.ok(tip.distanceTo(rig.pb[9].localToWorld(lip))<.015,arch+' lip contact');
+      if(s.lift===1) assert.ok(tip.distanceTo(rig.pb[9].localToWorld(lip.clone()))<.015,arch+' lip contact');
     }
     q.mode='walk'; stepGuest(q,slots,.03); grip=null; d.step(.03,1,undefined,a);
     assert.ok(!grip && !rig.mealArm.held);
@@ -637,8 +641,157 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
       q.transfer=null; stepGuest(q,slots,1/30);
       assert.ok(!a.meetTurn && !a.transfer);
     }
+    // The same double can return to a night-market counter. Check the
+    // folds actually drawn, including their edges, against the dressed head.
+    const head=[], fingers=[];
+    d.obj.traverseVisible(m=>{
+      if (!m.isMesh) return;
+      if (m.geometry.userData.bty!=null || m.parent===rig.pb[9] && (m.name==='avatar-acc'||m.name==='avatar-face'))
+        head.push(meshPanel(m));
+      if (!m.isSkinnedMesh) return;
+      const digit=m.skeleton.bones.map(b=>/^(Thumb|Index|Middle|Ring|Pinky)/.test(b.name)&&b.name.endsWith(hand?'R':'L'));
+      if (digit.some(Boolean)) {
+        const mesh=meshPanel(m,j=>digit[m.geometry.attributes.skinIndex.getX(j)]);
+        if (mesh.faces.length) fingers.push(mesh);
+      }
+    });
+    assert.ok(head.length && fingers.length && !rig.skewer);
+    q.yaw=-.867; q.hdY=0;
+    let count=Infinity, bites=0, first, bare=false;
+    for (let frame=0;frame<=70;frame++) {
+      q.hdY=.25*Math.cos(frame*.27);
+      stepGuest(q,slots,.2);
+      a.snack=frame===70 ? 0 : frame*.2;
+      d.obj.position.set(q.x,q.y+foot,q.z); d.obj.rotation.y=q.yaw;
+      if (frame===26) d.obj.visible=false;
+      d.step(.2,0,undefined,a); d.obj.visible=true; d.obj.updateMatrixWorld(true);
+      const k=rig.skewer;
+      if (frame===26) assert.ok(k?.visible,arch+' food lost on close-up');
+      if (!k?.visible) continue;
+      assert.equal(k.parent,wrist);
+      const g=k.geometry, n=g.drawRange.count;
+      assert.ok(n<=count && n<=g.attributes.position.count && n>0,arch+' serving grew');
+      const elbow=rig.pb[2+hand].getWorldPosition(V()), palm=wrist.getWorldPosition(V());
+      const fore=palm.clone().sub(elbow), knuckles=wrist.localToWorld(V(0,.1,0)).sub(palm);
+      assert.ok(fore.angleTo(knuckles)<.8,arch+' bent wrist');
+      assert.ok(fore.angleTo(rig.pb[hand].getWorldPosition(V()).sub(elbow))>.53,arch+' folded elbow');
+      if (n===k.bare && k.done===1) {
+        assert.equal(bites,3);
+        assert.ok(palm.y<rig.pb[hand].getWorldPosition(V()).y-.18,arch+' bare stick left up');
+        bare=true;
+      }
+      if (k.lift!==1 || n===count) continue;
+      count=n; bites++; first??=a.snack;
+      const surface=meshPanel(k,j=>j<n);
+      surface.update();
+      const lips=rig.pb[9].localToWorld(lip.clone());
+      let gap=Infinity;
+      for (const [u,v] of surface.edges) gap=Math.min(gap,u.distanceTo(lips));
+      assert.ok(gap<.006,arch+' missed bite '+bites+' by '+gap);
+      for (const mesh of head) {
+        mesh.update();
+        assert.ok(!crosses(surface,mesh)&&!crosses(mesh,surface),arch+' through face');
+      }
+      // A stick sharing the spoon's wider grip can cut through fingers.
+      const axis=[[k.localToWorld(V(0,-.077,0)),k.localToWorld(V(0,.048,0))]];
+      for (const mesh of fingers) {
+        mesh.update();
+        assert.ok(!crosses({edges:axis},mesh),arch+' through fingers');
+      }
+    }
+    assert.equal(bites,3,arch);
+    assert.ok(bare,arch+' uneaten last bite');
+    assert.ok(!rig.skewer.visible && !rig.mealArm.held);
+    {
+      // A shower starts at the first bite. The left hand takes the umbrella.
+      // The eating arm may be the same hand if a bag occupies the other one.
+      a.snack=first; d.obj.visible=false;
+      d.step(1/30,0,undefined,a); d.obj.visible=true;
+      const reach=Math.max(.67,Math.min(1,a.hM*a.wf/1.73));
+      const target=V(.21*Math.max(.78,reach),a.hM-.38,.34*reach+Math.max(0,a.hM-1.68)*.3)
+        .applyAxisAngle(V(0,1,0),q.yaw).add(V(q.x,q.y,q.z));
+      const palm=wrist.getWorldPosition(V());
+      a.snack=0; a.soloCanopy={weight:1,solo:true,x:target.x,y:target.y+.77,z:target.z};
+      for(let j=0;j<16;j++) {
+        d.step(1/30,0,undefined,a);
+        assert.ok(!rig.skewer.visible);
+        assert.ok(target.distanceTo(rig.pb[12].localToWorld(V(0,.123,-.029)))<.001,arch+' umbrella slipped');
+        if (!rig.item) assert.ok(palm.distanceTo(wrist.getWorldPosition(V()))<.085,arch+' dropped arm');
+        wrist.getWorldPosition(palm);
+      }
+      // Dry weather returns with the same visible actor. The umbrella can
+      // disappear at once, but the wrist should settle over several frames.
+      const arm=rig.pb[12], last=arm.getWorldPosition(V()), high=last.y;
+      a.soloCanopy=null;
+      for(let j=0;j<16;j++) {
+        d.step(1/30,0,undefined,a);
+        assert.ok(last.distanceTo(arm.getWorldPosition(V()))<(j ? .09 : .025),arch+' umbrella release snapped');
+        arm.getWorldPosition(last);
+      }
+      assert.ok(last.y<high-.14,arch+' still holding vanished umbrella');
+    }
+    // The instanced pole turns about a running citizen's palm before it
+    // points down. Check the bent tips of the fingers, not just the wrist.
+    const walker={...a,x:q.x,y:q.y,z:q.z,_gy:q.y,yaw:q.yaw,_cid:'0',gesture:'none'};
+    const palm=rig.pb[12], skin=[];
+    d.obj.traverseVisible(m=>{
+      if (!m.isSkinnedMesh) return;
+      const digits=m.skeleton.bones.map(b=>/^(Thumb|Index|Middle|Ring|Pinky).*L$/.test(b.name));
+      if(digits.some(Boolean)) skin.push(meshPanel(m,j=>digits[m.geometry.attributes.skinIndex.getX(j)]));
+    });
+    assert.ok(skin.length);
+    let down=false;
+    for(let j=-6;j<=38;j++) {
+      stepGait(walker,.18,.05,true);
+      kit.props([walker],j<=0,j*.05);
+      d.step(.05,3.6,undefined,walker); d.obj.updateMatrixWorld(true);
+      if(!umbrellas.count) continue;
+      umbrellas.getMatrixAt(0,sample.matrixWorld);
+      umbrellas.getMorphAt(0,sample);
+      const world=y=>V(0,y,0).applyMatrix4(sample.matrixWorld);
+      assert.ok(world(-.77).distanceTo(palm.localToWorld(V(0,.123,-.029)))<.001,arch+' wet grip lost');
+      if (j%5) continue;
+      cloth.update();
+      for (const mesh of head) {
+        mesh.update();
+        assert.ok(!crosses(cloth,mesh)&&!crosses(mesh,cloth),arch+' canopy through face');
+      }
+      for(const mesh of skin) {
+        mesh.update();
+        assert.ok(!crosses({edges:[[world(-.69),world(-.845)]]},mesh),arch+' fingers through pole');
+      }
+      down ||= world(0).y < world(-.77).y-.38;
+    }
+    assert.ok(down && !umbrellas.count,arch+' umbrella must fold before removal');
+    // While a double is already in view, lead the folded prop with its
+    // empty hand. No one-frame snap to a full-height shaft on first rain.
+    walker._av=1;
+    let priorGrip, folded=false;
+    for(let j=-18;j<=47;j++) {
+      stepGait(walker,0,.05,false);
+      walker.snack=j<0 ? 2.44+j*.05 : 0;
+      kit.props([walker],j>=0,3+j*.05);
+      d.step(.05,0,undefined,walker); d.obj.updateMatrixWorld(true);
+      const p=palm.getWorldPosition(V());
+      if(j>=0) assert.ok(p.distanceTo(priorGrip)<.1,arch+' sudden reach on first rain');
+      priorGrip=p;
+      if(j===0) {
+        assert.ok(walker.liftGrip && !umbrellas.count);
+        if (walker.carry) assert.ok(walker.liftGrip.blocked,'finish lowering the skewer before drawing the umbrella');
+      }
+      if(!umbrellas.count) continue;
+      umbrellas.getMatrixAt(0,sample.matrixWorld);
+      const hand=V(0,-.77,0).applyMatrix4(sample.matrixWorld);
+      assert.ok(hand.distanceTo(palm.localToWorld(V(0,.123,-.029)))<.001,arch+' missed opening handle');
+      folded ||= sample.matrixWorld.elements[5]<-.45;
+    }
+    assert.ok(folded && sample.matrixWorld.elements[5]>.99,arch+' umbrella failed to open');
+    let released=0;
+    rig.skewer.geometry.addEventListener('dispose',()=>released++);
     d.dispose();
+    assert.equal(released,1);
   }
+  kit.dispose();
 }
 console.log('[PASS] diners pick up utensils, reach the bowl and lips, then release the hand');
 
@@ -794,6 +947,27 @@ for (const [arch,color] of Object.entries({
   for (let j=42; j<53; j++) tick(0,false,5+j*dt);
   const end = thumb();
   assert.ok(end.x<.037 && end.y>begin.y+.014 && end.z<-.0045, 'scroll one-handed');
+  // A late commuter accelerates on the open pavement after the crossing.
+  // Keep hold of the handle, bend the elbow and let the hand pass the shoulder.
+  if (item && !item.cane && npc.age<60) {
+    const forward=new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion);
+    const joint=name=>bone(name+'R').getWorldPosition(new THREE.Vector3());
+    a.gesture='none';
+    let ahead=false,behind=false;
+    for (let j=0;j<48;j++) {
+      const v=j<9 ? 1.36 : j<40 ? 3 : 1.36;
+      pos.addScaledVector(forward,v*dt); a.x=pos.x; a.z=pos.z;
+      tick(v,false,7+j*dt);
+      if (j<16 || j>=40) continue;
+      const s=joint('UpperArm'), e=joint('LowerArm'), w=joint('Wrist');
+      const z=forward.dot(w.clone().sub(s));
+      ahead ||= z>0; behind ||= z<0;
+      const fore=w.clone().sub(e), fingers=bone('WristR').localToWorld(new THREE.Vector3(0,.12,0)).sub(w);
+      assert.ok(fore.angleTo(s.sub(e))<2.62,arch+' extended elbow');
+      assert.ok(fore.angleTo(fingers)<.42,arch+' folded wrist');
+    }
+    assert.ok(ahead && behind,arch+' briefcase stopped following the stride');
+  }
   let freed = false;
   item.geometry.addEventListener('dispose',()=>{ freed=true; });
   d.dispose();

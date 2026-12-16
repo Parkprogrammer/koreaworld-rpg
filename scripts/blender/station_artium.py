@@ -1,7 +1,7 @@
 """Samseong Station, COEX Artium. See station_artium.md for sources and rebuild.
 
 The existing street polygon remains the solid. Its local axes are east along
-the south face and south along Yeongdong-daero. This skin adds no new floor.
+the south face and south along Yeongdong-daero. The steps share the mall terrain.
 """
 import math
 from math import cos, exp, pi, sin
@@ -17,6 +17,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from station_coex import FONT, Layer, SIZE, UV, frame
+from station_access import Ground, SITE, rect
 
 # c_14_12, building 46. The fixture checks this fit against the actual chunk.
 # XZ origin (7347,6286), yaw .382 rad. Floor zero is the existing wall base.
@@ -226,6 +227,111 @@ def window(night):
     return im
 
 
+def steps_atlas(tile):
+    # A jointed nosing, a darker seat and a narrow band of planting.
+    # Their shared reflection strip is strongest facing the retail lights.
+    rng = random.Random(399)
+    for kind, x, w in [('step',200,286), ('bench',496,198), ('plants',704,162), ('spill',876,136)]:
+        p = Image.new('RGB', (w,32))
+        for i in range(w):
+            for j in range(32):
+                u, v = i/w, j/32
+                if kind == 'spill':
+                    g = .55+.45*cos((u-.22)*pi*4)**2
+                    col = rgb((66,85,117),g*(.45+.55*v))
+                elif kind == 'plants':
+                    col = rng.choice([(53,77,41),(42,69,36),(93,124,61),
+                                      (31,52,29),(115,137,74),(71,96,48)])
+                    col = rgb(col,.58+.76*sin(v*pi)+.23*cos(29*u+.88*j))
+                    if rng.random() < .042:
+                        col = rng.choice([(192,134,163),(174,115,57),(212,191,139)])
+                elif kind == 'bench':
+                    c = 47 if 8<j<23 else 78
+                    if j in (8,23):
+                        c = 104
+                    if i%39==0 or j in (1,29):
+                        c = 28
+                    col = rgb((c,c+5,c+8),rng.uniform(.94,1.06))
+                else:
+                    c = 170+3*(i//26%3)
+                    if i%26==0 or j in (4,5,8,10,29):
+                        c = 114
+                    if j in (0,31):
+                        c = 209
+                    col = rgb((c,c-1,c-5),rng.uniform(.94,1.06))
+                p.putpixel((i,j),col)
+        tile(kind,p,x,474)
+
+
+def promenade():
+    # From the sunken plaza, four shallow courses lead up to a stone
+    # seat. Mirror the courses behind the planted strip to keep the
+    # opposite approach open in the game's compressed forecourt.
+    terrain = Ground(7347,26.76-.71072,6286,.382)
+    course = SITE['stairs']
+    cuts, rises = course['cuts'], course['rises']
+    heights = [.043]+rises+[.043]
+    rng = random.Random(422)
+    for v0,v1 in course['runs']:
+        for i, high in enumerate(rises):
+            left, right = cuts[i:i+2]
+            lo, hi = heights[i], heights[i+2]
+            seat = high == max(rises)
+
+            def uv(u,v):
+                x = (u-left)/(right-left)
+                return (v-v0)/(v1-v0), 1-x if i<4 else x
+
+            key = 'bench' if seat else 'step'
+            terrain.surface(glass, rect(left,right,v0,v1),high,key,uv,'spill')
+            for a,b in [((left,v0),(right,v0)),((right,v1),(left,v1))]:
+                terrain.edge(metal,a,b,.037,high,'lip')
+            trim = 'graphite' if seat else 'tin'
+            if high > lo:
+                terrain.edge(metal,(left,v1),(left,v0),lo-.004,high,trim)
+            if high > hi:
+                terrain.edge(metal,(right,v0),(right,v1),hi-.004,high,trim)
+            if not seat:
+                continue
+
+            # Alternate polished seating with two recessed beds. The
+            # foliage is decorative and emerges directly from the top
+            # course. No vertical billboard or transparency is needed.
+            u = (left+right)/2
+            for k in range(2):
+                a = v0+.49+k*(v1-v0)*.5
+                b = v0-.49+(k+1)*(v1-v0)*.5
+                points = rect(u-.35,u+.35,a,b)
+                terrain.surface(metal,points,high+.055,'plants',
+                                lambda x,z: ((z-a)/(b-a),.5+(x-u)/.7))
+                for n,p in enumerate(points):
+                    terrain.edge(metal,points[n-1],p,high-.003,high+.055,'graphite')
+                # A continuously planted strip with rounded ends. Its
+                # six uneven ribs share a leaf pattern across each bend.
+                prev = None
+                for j in range(7):
+                    v = a+.08+(b-a-.16)*j/6
+                    width = rng.uniform(.29,.34) if j not in (0,6) else .24
+                    h = rng.uniform(.23,.31) if j not in (0,6) else .178
+                    x = u+rng.uniform(-.032,.032)
+                    points = []
+                    for n,(dx,dy) in enumerate([(-1,.1),(-.94,.64),(-.42,.96),
+                                                (.31,1),(.88,.79),(1,.1)]):
+                        z = v+rng.uniform(-.065,.065)
+                        lift = high+dy*h*rng.uniform(.87,1.16)
+                        points.append(terrain.point(x+dx*width,z,lift))
+                    if j in (0,6):
+                        # A shallow rounded end closes the two exposed tips.
+                        metal.panel(points,(0,0,1 if j else -1),'plants',
+                                    [(i/5,t) for i,t in enumerate((0,.53,.78,.85,.71,0))])
+                    if prev:
+                        for n in range(5):
+                            pts = [prev[n],points[n],points[n+1],prev[n+1]]
+                            shade = [(i/6,t/5) for i,t in [(j-1,n),(j,n),(j,n+1),(j-1,n+1)]]
+                            metal.panel(pts,(n-2,1,0),'plants',shade)
+                    prev = points
+
+
 def atlas():
     """Only one 1024 x 512 source, including both UV channels."""
     sheet = Image.new('RGB', (SIZE, SIZE//2), (22, 28, 36))
@@ -287,9 +393,10 @@ def atlas():
         'cool': '#b9dce5', 'off': '#090e14', 'faint': '#554638', 'bluestone': '#415760',
     }
     for i, (key, colour) in enumerate(colours.items()):
-        x = 8+63*i
-        sheet.paste(colour, (x, 472, x+60, 508))
-        UV[key] = (x+30, 980, 0, 0)
+        x = 8+12*i
+        sheet.paste(colour, (x, 472, x+11, 508))
+        UV[key] = (x+5, 980, 0, 0)
+    steps_atlas(tile)
     return sheet
 
 
@@ -560,14 +667,18 @@ def export(out):
         vestibule(13, (11.1, .675))
         led()
         canopy()
+        promenade()
         for layer in (metal, glass, media):
             layer.build(image)
+        # The planted treads use the foyer's light map at dusk and
+        # still receive contact shadows from the upper branches by day.
+        bpy.data.objects[glass.name].data.materials[0]['receiveShadow'] = True
         screen_normals()
         raw = Path(temp)/'artium.glb'
         bpy.ops.export_scene.gltf(filepath=str(raw), export_format='GLB', export_yup=True,
-                                  export_animations=False, export_cameras=False, export_lights=False)
+                                  export_animations=False, export_cameras=False, export_lights=False, export_extras=True)
         subprocess.run(['node_modules/.bin/gltfpack', '-i', raw, '-o', out,
-                        '-km', '-vp', '16', '-vt', '14', '-vn', '8'], check=True)
+                        '-ke', '-km', '-vp', '16', '-vt', '14', '-vn', '8'], check=True)
 
 
 if __name__ == '__main__':
