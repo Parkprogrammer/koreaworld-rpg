@@ -464,6 +464,21 @@ REAR_STONES = (
 )
 
 
+# Inspection p. 228, looking from the plaque. The two seats beside
+# the stair flare into the hall, opposite the shorter returns at 11/12.
+# Estimated centimetres relative to each shaft, front then rear.
+SIDE_STONES = {
+    -5.65: (
+        [(-48,-19), (-26,-46), (38,-48), (83,21), (54,34), (-36,39)],  # 5
+        [(-41,-32), (31,-36), (73,-22), (58,12), (25,38), (-31,37)],  # 21
+    ),
+    5.65: (
+        [(-71,-17), (-21,-45), (37,-41), (44,28), (-27,35), (-63,24)],  # 11
+        [(-60,-46), (33,-32), (38,47), (-57,28)],  # 12
+    ),
+}
+
+
 def lower_support(x, y, outline=None):
     if outline:
         # Match the nine relief draws used by the other stones so the post
@@ -490,7 +505,13 @@ def build_main():
         for y in ys:
             if x not in (xs[0], xs[-1]) and y not in (ys[0], ys[-1]):
                 continue
-            lower_support(x, y, front if y == ys[0] else rear if y == ys[-1] else None)
+            if y == ys[0]:
+                outline = front
+            elif y == ys[-1]:
+                outline = rear
+            else:
+                outline = SIDE_STONES[x][int(y > 0)]
+            lower_support(x, y, outline)
             post("main-upper-posts", "wood", x, y,
                  [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
             if y in (ys[0], ys[-1]):
@@ -1121,10 +1142,21 @@ def review(before=False):
             for scale in (1, 1.6):
                 hit, pt, *_ = scene.ray_cast(graph, (x+dx*scale+offset, 3.63+dy*scale, .46),
                                              (0, 0, -1), distance=.16)
-                assert hit == (not before and scale == 1), (x, offset, scale, pt)
+                assert hit == (scale == 1), (x, offset, scale, pt)
                 if hit:
                     assert abs(pt.z-.35) < .001, pt
     print("30 rear stone probes passed", flush=True)
+    # Probe each inward projection and the adjacent clear strip.
+    for x, y, dx, dy in ((-5.65,-1.452,.67,.13), (-5.65,1.452,.57,-.13),
+                         (5.65,-1.452,-.56,0), (5.65,1.452,-.50,0)):
+        for offset in (-.03, 0, .03):
+            for scale in (1, 1.5):
+                hit, pt, *_ = scene.ray_cast(graph, (x+dx*scale, y+dy+offset, .46),
+                                             (0, 0, -1), distance=.16)
+                assert hit == (not before and scale == 1), (x, y, offset, scale, pt)
+                if hit:
+                    assert abs(pt.z-.35) < .001, pt
+    print("24 side stone probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1152,14 +1184,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (4.12, 1.38, 1.21), (2.82, 3.54, .35), 54),
+        ("before" if before else "after", (-3.45, -2.86, 1.36), (-5.48, -1.42, .47), 48),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-rear-stones-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-side-stones-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

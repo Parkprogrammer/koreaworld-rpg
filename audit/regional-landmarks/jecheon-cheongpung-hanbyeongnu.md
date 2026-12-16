@@ -480,6 +480,16 @@ The [wing approach, 18 October 2007](https://commons.wikimedia.org/wiki/File:Kor
 
 2007년 10월 18일 사진에서 입구 디딤판은 사람에 가려져 있다. 기존 추정 폭 1.12 m를 유지했다. 세 단면에서 두께 65 mm인 판이 양쪽 경사재에 각각 15 mm 걸치고 아래가 열린 것을 확인했다. 실제 결구는 미확인이다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루와 공포, 들린 지붕 모서리, 낮은 세 칸 익랑을 확인했다. 기존 배치 정보는 건드리지 않았다. 중심과 지면 높이, 방위는 별도 검증이 필요하다.
 
+### Side footings beneath the raised hall / 본루 측면 초석
+
+The [24 April 2024 inspection plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) places the stair wing beside stones 5 and 21 at the relocated complex. Both outlines extend under the hall, with a diagonal end on 5. Across the hall, 11 tapers inward and 12 has a roughly rectangular outline. The [old rounded seat](jecheon-cheongpung-hanbyeongnu-side-stones-before.jpg) and [revised stone 5](jecheon-cheongpung-hanbyeongnu-side-stones-after.jpg) share a 48 mm camera at Blender (-3.45, -2.86, 1.36). The nominal inward extents of 0.83, 0.73, 0.71 and 0.60 m respectively and the 0.35 m seat height are estimates. The plan does not resolve buried faces.
+
+In the reimported GLB, 12 downward rays now reach the four extensions at 0.35 m. All missed before. Twelve farther samples remain clear. The [front](jecheon-cheongpung-hanbyeongnu-side-stones-front.jpg) and [stair approach](jecheon-cheongpung-hanbyeongnu-side-stones-oblique.jpg) retain the raised four by three bay hall, projecting brackets and upswept main roof above the lower three by one bay wing seen in [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) on 18 October 2007. The views establish relative heights only. The model retains floor levels of 1.28, 1.64 and 2.42 m and bracket starts at 3.52 and 4.54 m, all estimated. Existing registration is unchanged pending center, grade and bearing checks.
+
+2024년 4월 24일 조사 도면 228쪽에서 익랑 옆 5번과 21번 초석은 본루 안쪽으로 길게 뻗는다. 맞은편 11번은 끝이 좁아지고 12번은 사각형에 가깝다. 기둥 중심에서 안쪽 끝까지 각각 0.83, 0.73, 0.71, 0.60 m로 추정했다. 땅속 형상은 확인되지 않았다. 같은 시점에서 5번을 비교하고 GLB를 다시 불러와 돌이 드러나는 12곳과 바깥 빈 공간 12곳을 확인했다.
+
+2007년 10월 18일 사진 두 장과 정면 및 익랑 쪽 렌더를 대조했다. 정면 네 칸, 측면 세 칸 본루의 높은 마루와 돌출된 공포, 들린 처마 아래로 세 칸에 한 칸인 익랑이 이어진다. 마루 높이 1.28, 1.64, 2.42 m와 공포 시작 높이 3.52, 4.54 m는 추정값이다. 중심점과 지면 높이, 방위는 따로 확인해야 한다.
+
 ### Next revision / 다음 수정
 
 At [Namwon Gwanghallu](namwon-gwanghallu.md), check the nine east return rail panels against [east elevation A-09, November 2020](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) and the [April 2016 southeast view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg). Compare the corner interval and pierced openings before altering spacing. Keep the pond silhouette and the limits of 876,468 bytes, 25,384 triangles and one draw. Verify bearing independently.
