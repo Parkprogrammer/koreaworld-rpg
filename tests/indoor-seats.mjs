@@ -51,7 +51,24 @@ for (const sk of ['food', 'meat', 'cafe', 'kara', 'pc', 'hair', 'conv', 'bank', 
 
 const point = new THREE.Vector3(), inv = new THREE.Matrix4(), dt = 1 / 60;
 const floor = 37.25;
-let maxGap = 0, maxSole = 0, maxHand = 0;
+let maxGap = 0, maxSole = 0, maxHand = 0, tips = 0;
+function probeHands(person, legs, who) {
+  legs.computeBoundingSphere();
+  for (const side of ['L', 'R']) {
+    // Only the skirt has a hem running across both legs. All five distal
+    // joints must land above the folds, including the inward thumb.
+    const names = legs.name === 'Cube016_1'
+      ? ['Middle2', 'Middle3', 'Index3', 'Ring3', 'Pinky3', 'Thumb3'] : ['Middle2'];
+    for (const joint of names) {
+      person.getObjectByName(joint + side).getWorldPosition(ray.ray.origin);
+      ray.ray.origin.y += .15;
+      const distance = ray.intersectObject(legs, false)[0]?.distance - .15;
+      assert.ok(distance >= 0 && distance < .052, who + ' to thigh ' + joint + side + ' ' + distance);
+      maxHand = Math.max(maxHand, distance);
+      if (joint !== 'Middle2') tips++;
+    }
+  }
+}
 function support(person, height, who, settled) {
   person.updateMatrixWorld(true);
   inv.copy(person.matrixWorld).invert();
@@ -83,14 +100,7 @@ function support(person, height, who, settled) {
   // Probe the deformed garment directly below the middle finger.
   // Looking only at wrist height misses hands spread on either side of the lap.
   assert.ok(legs, who + ' needs a visible lap surface');
-  legs.computeBoundingSphere();
-  for (const side of ['L', 'R']) {
-    person.getObjectByName('Middle2' + side).getWorldPosition(ray.ray.origin);
-    ray.ray.origin.y += .15;
-    const distance = ray.intersectObject(legs, false)[0]?.distance - .15;
-    assert.ok(distance >= 0 && distance < .052, who + ' middle finger joint to thigh ' + side + ' ' + distance);
-    maxHand = Math.max(maxHand, distance);
-  }
+  probeHands(person, legs, who);
 }
 ray.layers.set(0);
 const outfits = [...collection.slice(0, 2), collection.find(p => p.legs === 'f-formal-legs')];
@@ -115,4 +125,23 @@ for (const outfit of outfits) for (const ht of [-2, 0, 2]) {
     assert.ok(person.getObjectByName('UpperLegL').getWorldPosition(point).y > floor + .74, 'stands after walking');
   }
 }
-console.log('Indoor seats', Object.values(seats).flat().length, 'chair surfaces, 27 poses, max gaps in metres', { maxGap, maxSole, maxHand });
+// Include the citizen path and all four seat styles on the same rig.
+for (const [hs0, heightM] of [1.32, 1.49, 1.76, 1.87].entries()) {
+  const d = await av.makeDouble({ ...outfits[2], heightM, bw: [2,-2,-1,1][hs0] });
+  const state = { x:0, y:0, z:0, yaw:0, _gy:0, hs0, sit:true, st:{ seatHeight:.462 },
+    wt:9, gesture:'none', gaitMode:-2, hdY:0, p:.2, pq:.3 };
+  for (let i = 0; i < 45; i++) d.step(1/30, 0, undefined, state);
+  d.obj.updateMatrixWorld(true);
+  const skirt = d.obj.getObjectByName('Cube016_1');
+  probeHands(d.obj, skirt, 'citizen ' + heightM);
+  // The front edge of the central slat used to show through the rear
+  // panel of the seated garment. Check the fabric below the hands.
+  if (hs0 === 3) for (const x of [-.06, -.05, -.04]) {
+    ray.ray.origin.set(x, .58, .106);
+    const y = ray.intersectObject(skirt, false)[0]?.point.y;
+    assert.ok(y > state.st.seatHeight, 'bench through fabric at ' + x + ', height ' + y);
+  }
+  d.dispose();
+}
+assert.equal(tips, 130);
+console.log('Indoor seats', Object.values(seats).flat().length, 'chair surfaces, 27 player and 4 citizen poses, max gaps in metres', { maxGap, maxSole, maxHand, tips });

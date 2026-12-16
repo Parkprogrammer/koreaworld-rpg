@@ -183,12 +183,14 @@ function surface(m) {
       outgoingLight *= mix(shadowTint,vec3(1.07,1.045,1.015),lit);
       outgoingLight += vec3(.79,.865,1.) * rim * uFinish.y * (.53+.47*lit);
       outgoingLight += vec3(1.,.895,.81) * uFinish.x * sheen * (.28+.72*lit);
-      // At the street's ACES exposure, navy and charcoal both went to
-      // black. Shape a soft sky fill by world up, capped for light fabric.
+      // The ACES street view needs a sky fill. Studio portraits already
+      // have their own fill and use an untonemapped canvas.
+      #ifdef TONE_MAPPING
       float albedoY = dot(diffuseColor.rgb,vec3(.21,.72,.07));
       float up = dot(normal,viewMatrix[1].xyz);
       float bounce = (.40+.145*up+.17*lit+.235*rim)/(.90+4.0*albedoY);
       outgoingLight += mix(vec3(.87,.92,1.),vec3(1.,.96,.92),lit)*sqrt(max(diffuseColor.rgb,vec3(0.)))*bounce*(1.-.78*uFinish.z);
+      #endif
       #include <opaque_fragment>`);
   };
 }

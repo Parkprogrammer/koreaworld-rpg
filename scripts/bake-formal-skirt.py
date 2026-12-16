@@ -57,6 +57,11 @@ def fit(p, weights, normal, skin):
         x *= (1 + .03*flare - .045*side) * width
         z *= (1 + (.24 if z > 0 else .26)*flare) * width
         y += 2660*ramp((10200-y)/4100) + .55*(2300-y)*ramp((10200-y)/4000)
+        # Keep the back under the seated hip from sinking through the bench.
+        # Preserve the outer hem for the leading thigh during the run cycle.
+        rear = ramp((-z-1500)/6400) * ramp((24500-y)/6200) * ramp((y-9900)/8300)
+        z += 1150 * rear
+        y -= 900 * ramp((z+2400)/6400) * ramp((9500-y)/4700)
         tilt = 20 * fold * math.sin(5*theta)
         normal[0] -= tilt * math.cos(theta)
         normal[2] += tilt * math.sin(theta)

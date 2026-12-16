@@ -598,13 +598,18 @@ export function createMotion(THREE, opt = {}) {
     const { start, dir, bend, hand } = arm;
     const a = ins.pb[i+4].getWorldPosition(_p1), b = ins.pb[i+6].getWorldPosition(_p2);
     const len = a.distanceTo(b);
-    const span = (i ? .36 : .5) + (mo.seatStyle & 2 ? .025 : -.01) * side;
-    // Measured on the posed GLB: the pleated skirt sits about 5 cm above
-    // the trouser surface under the hand.
-    const cloth = ins.p?.legs === 'f-formal-legs' ? .053 : 0;
-    const goal = _tg.copy(a).lerp(b, span).addScaledVector(_Up, len * .243 + cloth).addScaledVector(_Rt, side * .012);
-    dir.subVectors(b,a).addScaledVector(_Rt, -side * .075).addScaledVector(_Up, -.053).normalize();
+    // The skirt bridges both thighs and ends above the knees. Keep the
+    // fingers inside the hem, following the slope of each side of the fold.
+    // Fractions of the posed thigh, sampled offline across seat heights.
+    const skirt = ins.p?.legs === 'f-formal-legs';
+    const span = skirt ? (i ? .235 : .325) : (i ? .36 : .5) + (mo.seatStyle & 2 ? .025 : -.01) * side;
+    const lift = skirt ? (i ? .363 : .293) : .243;
+    const goal = _tg.copy(a).lerp(b, span).addScaledVector(_Up, len * lift)
+      .addScaledVector(_Rt, side * (skirt ? i * len * .027 : .012));
+    dir.subVectors(b,a).addScaledVector(_Rt, -side * (skirt ? len * (i ? .2 : .166) : .075))
+      .addScaledVector(_Up, skirt ? len * (i ? -.011 : .027) : -.053).normalize();
     bend.crossVectors(dir, _Up).normalize();
+    if (skirt) bend.applyAxisAngle(dir, -side * (i ? .29 : .23));
     hand.setFromRotationMatrix(_m.makeBasis(bend, dir, _ax.crossVectors(bend,dir)));
     upper.getWorldPosition(start);
     reach(upper,elbow,wrist,arm,goal,sm(mo.seatPhase * 1.4),side * .26);

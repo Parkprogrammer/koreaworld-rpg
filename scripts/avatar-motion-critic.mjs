@@ -40,6 +40,7 @@ try {
     ['resume', .65, true], ['resume', 41/60, true],
     ['nod', .85, true],
     ['bench', .1, true], ['bench', 1.5, true], ['bench-rain', 1.5, true], ['bench-short', 1.5, true],
+    ['bench-skirt', 1.5, true],
     ['umbrella', .55, true], ['umbrella', .95, true],
     ['phone', 1.25], ['phone', 1.8], ['phone', 5.4],
     // Include first contact on both swipes. The idle clip shifts the wrist
@@ -102,14 +103,22 @@ try {
         scene.add(floor);
       }
       let count = 0;
-      const short = gesture === 'bench-short';
-      const archetypes = short ? ['kr-child-boy', 'kr-child-girl', 'kr-office-m', 'kr-youth-f']
+      const short = gesture === 'bench-short', skirt = gesture === 'bench-skirt';
+      if (skirt) {
+        camera.position.y = 2.9;
+        camera.lookAt(0, .65, .24);
+      }
+      const archetypes = skirt ? ['kr-office-f', 'kr-youth-f', 'kr-office-f', 'kr-youth-f']
+        : short ? ['kr-child-boy', 'kr-child-girl', 'kr-office-m', 'kr-youth-f']
         : ['kr-youth-m', 'kr-office-f', 'kr-office-m', 'kr-youth-f'];
       for (const i of archetypes.keys()) {
         const sample = nod ? i >> 1 : i, arch = archetypes[sample];
         const p = look.archAvatar({ uuid: 'preset' + sample, age: short && i < 2 ? 9 : 27 }, arch);
         const shape = varied ? { bw:[2, -2, -1, 1][sample], ht:[1, 2, -2, -1][sample] } : { bw:0 };
-        if (benches && i === 2) shape.feet = 'm-worker-feet';
+        if (skirt) {
+          shape.heightM = [1.32,1.49,1.76,1.87][i];
+          shape.legs = 'f-formal-legs';
+        } else if (benches && i === 2) shape.feet = 'm-worker-feet';
         if (short) {
           shape.heightM = [1.32,1.33,1.6,1.48][i];
           if (i === 3) shape.legs = 'f-formal-legs';
