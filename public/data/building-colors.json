@@ -103,6 +103,18 @@
       "detail": ["crown", "band"]
     },
     {
+      "n": "종로3가 교차로 북서쪽 상가",
+      "lat": 37.57071,
+      "lon": 126.9919079,
+      "r": 2,
+      "wall": "#8b5846",
+      "style": "panel",
+      "detail": [],
+      "floors": 6,
+      "bayWidth": 1.6,
+      "estimated": ["wall", "style", "floors", "bayWidth"]
+    },
+    {
       "n": "돈화문로 24",
       "lat": 37.5707408,
       "lon": 126.9923295,

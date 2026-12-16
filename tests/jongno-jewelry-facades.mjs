@@ -2,6 +2,12 @@
 // stay in the chunk files. Wall colours, bay spacing and sign sizes are estimates.
 // 2020 Seoul Institute street photo and close views of the same corner
 // https://commons.wikimedia.org/?curid=147880986
+// Northwest corner, dark warm-brown cladding over an angled shopfront.
+// The 2020 photo above shows the full facade. These public posts show
+// the shared entrance and the lower level only. Capture dates unknown.
+// https://blog.naver.com/soic2364/222857105527
+// https://blog.naver.com/luckyfinder_service/224360872616
+// Six storeys and 1.6 m bays preserve estimated game values.
 // https://commons.wikimedia.org/?curid=93069252
 // https://commons.wikimedia.org/?curid=93069238
 // Dansungsa floor count https://v.daum.net/v/20150313180905100
@@ -70,10 +76,11 @@ function match(index, x, z, h) {
   const rows = data.bldgColors.filter(row => (row[0] - x) ** 2 + (row[1] - z) ** 2 < row[2]);
   assert.equal(rows.length, 1);
   entries.add(rows[0]);
-  return { x, z, id, b };
+  return { x, z, id, b, row: rows[0] };
 }
 const targets = [match(306, 1264.4, -470.52, 17.5), match(13, 1285.604, -496, 49.5)];
-assert.equal(entries.size, 2);
+const west = match(305, 1227.2, -467.1, 24.5);
+assert.equal(entries.size, 3);
 const result = build(data.bldgColors, arch);
 const [corner, tower] = targets.map(({ x, z, id, b }) => {
   assert.ok(result.archVeto?.includes(id), 'do not stack an instanced model on the registered facade');
@@ -81,7 +88,8 @@ const [corner, tower] = targets.map(({ x, z, id, b }) => {
   assert.deepEqual([...owner.pts], [...b.pts]);
   return owner;
 });
-const before = build(data.bldgColors.filter(row => !entries.has(row)));
+// Isolate the original two registered buildings for the geometry comparison.
+const before = build(data.bldgColors.filter(row => row === west.row || !entries.has(row)));
 const center = axis => tower.pts.reduce((sum, p, i) => i % 2 === axis ? sum + p : sum, 0) * 2 / tower.pts.length;
 const ground = heightAt(center(0), center(1));
 const split = floors => ground + (tower.top - .9 - ground) * 1.8 / floors;
@@ -117,6 +125,33 @@ assert.deepEqual(grid(result.wall, corner, 1), [5, 6], 'southwest chamfer');
 assert.deepEqual(grid(result.wall, corner, 2), [5, 4], 'west side');
 assert.deepEqual(grid(result.glass, tower, 14), [10, 30], 'green curtain wall');
 
+// Only the northwest corner changes material. Keep its original shop UVs,
+// window count and ground collision, including the adjacent pharmacy.
+const [wx, wz, r2] = west.row;
+assert.equal(west.row[12], 1, 'panel infill');
+const centroid = (b, axis) => b.pts.reduce((sum, v, i) => i % 2 === axis ? sum + v : sum, 0) * 2 / b.pts.length;
+assert.deepEqual(buildings.filter(b => (centroid(b, 0) - wx) ** 2 + (centroid(b, 1) - wz) ** 2 < r2), [west.b]);
+assert.ok(result.archVeto.includes(west.id));
+const withoutWest = build(data.bldgColors.filter(row => row !== west.row));
+const ownsWest = b => b.k === 3 && pointInPoly(wx, wz, b.pts);
+const prev = withoutWest.coll.find(ownsWest), next = result.coll.find(ownsWest);
+assert.deepEqual(grid(withoutWest.glass, prev, 4), [6, 8]);
+assert.deepEqual(grid(result.wall, next, 4), [6, 8]);
+assert.deepEqual({ ...next, sg: prev.sg }, prev, 'only the trim reservation may change on this footprint');
+const triangles = built => ['glass', 'wall', 'det'].reduce((sum, k) => sum + built[k].idx.length / 3, 0);
+assert.ok(triangles(result) - triangles(withoutWest) <= 60, 'one parapet and trim on three elevations');
+assert.deepEqual(result.shop, withoutWest.shop, 'street-level bays and surface UVs');
+assert.deepEqual(result.road, withoutWest.road, 'road geometry and markings');
+// Solid walls add one standard roof parapet wholly inside this footprint.
+const guard = result.coll.filter(c => c.in && c.bx === next.x0 && c.bz === next.z0);
+assert.equal(guard.length, 1);
+assert.equal(guard[0].top, next.top + 1);
+for (let i = 0; i < guard[0].pts.length; i += 2) {
+  const x = guard[0].pts[i], z = guard[0].pts[i + 1];
+  assert.ok(pointInPoly(x, z, next.pts) || next.pts.some((v, j) => !(j % 2) && v === x && next.pts[j + 1] === z));
+}
+assert.deepEqual(result.coll.filter(c => c !== guard[0] && c !== next), withoutWest.coll.filter(c => c !== prev));
+
 // A lobby vertex below street level must not start in the second
 // storey's window. Check both triangles on every registered facade,
 // including the gradient split, against the height used by the worker.
@@ -141,8 +176,17 @@ globalThis.document ??= { createElement: () => ({ getContext: () => ({ fillRect(
 for (const maxSigns of [400, 1200]) {
   const ctx = { shop: result.shop, blds: result.coll, heightAt, pip: pointInPoly, maxSigns, signFaces: data.signFaces.get(key) };
   const placed = planChunkSigns(shops, ctx);
-  const mesh = buildSignChunkMesh(shops, heightAt, .08, ctx);
+  let rooms, oldRooms;
+  const mesh = buildSignChunkMesh(shops, heightAt, .08, { ...ctx, rooms: v => { rooms = v; } });
   assert.equal(mesh.geometry.attributes.position.count, countSignVerts(placed)[0]);
+  const oldMesh = buildSignChunkMesh(shops, heightAt, .08, {
+    ...ctx, blds: withoutWest.coll, shop: withoutWest.shop, rooms: v => { oldRooms = v; },
+  });
+  assert.ok(rooms?.length);
+  assert.deepEqual(rooms, oldRooms, 'same shop interiors behind the same signs');
+  assert.deepEqual(mesh.userData.signInfo, oldMesh.userData.signInfo, 'same interaction targets at both sign limits');
+  assert.deepEqual(mesh.userData.rects, oldMesh.userData.rects, 'existing storefronts and wall signs keep their extents');
+  oldMesh.geometry.dispose();
   for (const [name, building, floor, edge, share] of [
     ['한국표준다이아몬드', corner, 2, 1, .6], ['장갑성애플치과의원', corner, 3, 2, .77], ['신한은행', tower, 2, 21, .16],
   ]) {
@@ -162,4 +206,4 @@ for (const maxSigns of [400, 1200]) {
   assert.deepEqual(planChunkSigns(other, ctx), planChunkSigns(other, { ...ctx, signFaces: null }),
     'a different bank branch cannot claim the tower placement');
 }
-console.log('Jongno 3-ga, 2 registered facades, 3 sourced signs, both sign budgets OK');
+console.log('Jongno 3-ga, 3 registered facades, 3 sourced signs, both sign budgets OK');

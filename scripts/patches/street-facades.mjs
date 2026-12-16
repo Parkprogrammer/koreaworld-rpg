@@ -124,38 +124,53 @@ function applyCurtainGlass(px,section) {
   between(px[1], 'gSm=.36,gWm=0.;','#ifdef USE_MAP','vec3 gReflect=vec3(0.);\n');
   px[1][1]=px[1][1].replace(';#ifdef USE_MAP',';\n#ifdef USE_MAP');
   between(px[1], '}else if(gs==1){','}else if(gs==2){',`
-    float gx=max(gFw.x*.5,.011),gy=max(gFw.y*.5,.012);
-    float joint=1.-S(.026-gx,.026+gx,min(pu.x,1.-pu.x));
-    mm=1.-joint*min(1.,.052/gx)*aa;
+    float gy=max(gFw.y*.5,.012);
     sm=S(.18-gy,.18+gy,pu.y)*(1.-S(.941-gy,.941+gy,pu.y));
     sh=1.-.18*S(.82,.94,pu.y);
-    spC=mix(vec3(.039,.077,.089),vec3(.013,.031,.042),1.-mm);
+    spC=vec3(.039,.077,.089);
     glT=vec3(.053,.154,.156);
     skT=vec3(.31,.58,.60);
     gSr=.28;
     gSm=.24;
   `);
+  // Green glass takes its cue from Donhwamun-ro 26. Dark seals and two
+  // aluminium rails at the spandrel, estimated from 2020 street photos.
+  // https://commons.wikimedia.org/?curid=93069238
+  // https://commons.wikimedia.org/?curid=93069252
+  // Projected line coverage is the intersection of two intervals divided
+  // by pixel width. At grazing angles the storeys still resolve after the
+  // vertical seals fade. Keep the two axes independent and occlude lit rooms.
   between(px[1], '}gPm=mix(mm*sm,.68,gLod)*gWm;', '}}}\n#endif',`
     float light=fract(float(t45Cell(vMapUv).x)*.7+fl*.618);
-    float top=1.-S(.0,.058,abs(pu.y-.965));
-    float frame=1.-S(.002,.017+gFw.y*.5,abs(pu.y-.27));
-    float mullion=1.-S(.001,.021+gFw.x*.5,min(pu.x,1.-pu.x));
-    float fine=1.-S(.05,.18,max(gFw.x,gFw.y));
-    float bar=frame*fine*min(1.,.02/max(.001,gFw.y));
-    float seal=max(mullion*min(1.,.052/max(.001,gFw.x)),top)*fine;
-    gPm*=1.-.9*bar;
     vec3 gSk=mix(skT,mix(vec3(dot(uSkyTint,vec3(.3,.59,.11))),uSkyTint,.52),.46)*skB;
     vec3 pane=mix(glT,gSk*(.62+.56*S(-.16,.4,-gEye.y)),clamp(.22+gFr*.76,0.,.94))*sh;
-    vec3 steel=mix(spC*(.92+.12*light),vec3(.056,.065,.067),bar*.74);
-    float edge=1.-S(.001,.022+gFw.y*.5,abs(pu.y-.285));
-    diffuseColor.rgb=mix(steel,pane,gPm)* (1.-.4*seal)+vec3(.106,.11,.114)*(edge*.8+top*.37)*fine;
-    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa)*mix(gs==1?.74:.15,1.,gPm);
+    vec3 steel=spC*(.92+.12*light);
+    gReflect=skyGlass(gEye,gN,vPxW,skT,gFr,aa)*(.8+.25*light)*(1.-gLod);
     if(gs==1){
-      float trim=1.-S(.01,.033+gFw.y*.5,abs(pu.y-.112));
-      diffuseColor.rgb+=vec3(.06,.079,.087)*trim*fine*(.5+.5*mm);
-      gReflect*=1.27;
+      vec3 pitch=max(gFw.xyy,vec3(.002));
+      vec3 width=vec3(.09,.022,.022);
+      vec3 dist=abs(pu.xyy-vec3(0.,.055,.195));
+      vec3 cover=max(vec3(0.),min(min(width,pitch),.5*(width+pitch)-min(dist,1.-dist)))/pitch;
+      vec2 detail=1.-S(vec2(.18,.09),vec2(.46,.27),gFw);
+      float joint=cover.x*detail.x;
+      float rails=(cover.y+cover.z)*detail.y;
+      float open=(1.-joint)*(1.-rails);
+      gPm*=open;
+      diffuseColor.rgb=mix(steel,pane,gPm)*(1.-.60*joint)+vec3(.26,.266,.252)*rails;
+      gReflect=gReflect*1.27*mix(.74,1.,gPm)*mix(.14,1.,open)+vec3(.078,.083,.084)*rails*(1.-.96*uNight);
+    }else{
+      float top=1.-S(.0,.058,abs(pu.y-.965));
+      float frame=1.-S(.002,.017+gFw.y*.5,abs(pu.y-.27));
+      float mullion=1.-S(.001,.021+gFw.x*.5,min(pu.x,1.-pu.x));
+      float fine=1.-S(.05,.18,max(gFw.x,gFw.y));
+      float bar=frame*fine*min(1.,.02/max(.001,gFw.y));
+      float seal=max(mullion*min(1.,.052/max(.001,gFw.x)),top)*fine;
+      gPm*=1.-.9*bar;
+      steel=mix(steel,vec3(.056,.065,.067),bar*.74);
+      float edge=1.-S(.001,.022+gFw.y*.5,abs(pu.y-.285));
+      diffuseColor.rgb=mix(steel,pane,gPm)*(1.-.4*seal)+vec3(.106,.11,.114)*(edge*.8+top*.37)*fine;
+      gReflect*=mix(.15,1.,gPm)*(1.-.75*max(seal,bar));
     }
-    gReflect*=(1.-.75*max(seal,bar))*(.8+.25*light)*(1.-gLod);
   `);
   between(px[4], 'vec2 pBlk=floor(vPxW.xz*.04);', 'float cLt=r11Lit',`
     int pSd=tgd?wCl.x:int(pBlk.x)*37+int(pBlk.y)*97,pBay=int(floor(vMapUv.x*uRS.x));

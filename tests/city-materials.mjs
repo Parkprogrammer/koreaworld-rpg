@@ -25,6 +25,33 @@ assert.ok(sh.hlod[1].includes('mix(.3808,hG,hA)') && sh.hlod[1].includes('(hR-.5
 assert.ok(Math.abs(.68 * .56 - .3808) < 1e-6, 'resolved and averaged window area match');
 assert.ok(sh.wall[2][1].includes('.58,wLod)') && sh.wall[4][1].includes('.65*(1.-wLod)'));
 
+// At the Donhwamun-ro corner a pixel spans ~.2-.4 bays, but only ~.06
+// floors. An all-axis cutoff at .18 removed even the horizontal rails.
+// Use the actual GLSL dimensions and integrate a bay at 8 subpixel offsets.
+{
+  const glass = sh.px[1][1];
+  const read = re => glass.match(re)?.[1].split(',').map(Number);
+  const widths = read(/vec3 width=vec3\(([.\d,]+)\)/);
+  const centers = read(/vec3 dist=abs\(pu\.xyy-vec3\(([.\d,]+)\)\)/);
+  const lo = read(/vec2 detail=1\.-S\(vec2\(([.\d,]+)\)/);
+  const hi = read(/vec2 detail=1\.-S\(vec2\([.\d,]+\),vec2\(([.\d,]+)\),gFw\)/);
+  assert.ok(widths && centers && lo && hi && glass.includes('gPm*=open;'), 'green glass grid masks lit rooms');
+  assert.ok(glass.includes('min(min(width,pitch),.5*(width+pitch)-min(dist,1.-dist))') &&
+    glass.includes('joint=cover.x*detail.x') && glass.includes('rails=(cover.y+cover.z)*detail.y'));
+  for (let i = 0; i < 3; i++) {
+    const axis = i ? 1 : 0, width = widths[i];
+    const gain = f => 1 - smooth(lo[axis], hi[axis], f);
+    assert.ok(gain(i ? .06 : .24) > .75 && gain(.5) === 0, 'keep resolved lines, fade at two pixels');
+    for (const n of [4, 7, 16, 32]) for (let k = 0; k < 8; k++) {
+      const line = Array.from({length:n}, (_, j) => {
+        const d = Math.abs(fract((j + k / 8) / n - centers[i] + .5) - .5);
+        return n * Math.max(0, Math.min(width, 1 / n, .5 * (width + 1 / n) - d));
+      });
+      assert.ok(Math.abs(mean(line) - width) < 1e-6, 'stable coverage as the camera moves');
+    }
+  }
+}
+
 // Integrate an entire marking period at different pixel footprints. Distant dashes
 // should converge to the paint fraction without changing average brightness.
 const road = sh.road[1][1], helpers = sh.road[0][1];
