@@ -10,6 +10,8 @@ https://www.sac.or.kr/site/main/content/musicSquare
 https://www.sac.or.kr/site/main/content/musicFountain (orginfo_img2-1.jpg)
 https://www.sac.or.kr/site/main/content/stairsSquare (orginfo_img3-1.jpg)
 The foyer modules, threshold height, canopy size and warm lighting are estimates.
+Stone panel and joint spacing follow the available render budget, guided by
+the Stairs Square tile layout (orginfo_img3-2.jpg). No reference pixels used.
 Heights, service wing outline, paving and static water jets are estimates.
 
 python3 scripts/blender/sac_foyer_level.py
@@ -295,6 +297,18 @@ def grade(x, z):
     return ground(x,z)-ground(0,0)
 
 
+def paving_shade(x,z):
+    # Ground contact at the existing lantern bases and under the projecting
+    # canopy. This tint is baked once at export, including on the joints.
+    if x < 159 or z > -39:
+        return 1
+    dx = min(abs(x-162),abs(x-192))
+    dz = min(abs(z-v) for v in (-108,-87,-69))
+    lamp = max(0.,1-(dx*dx+dz*dz)/8)
+    entrance = max(0.,1-abs(x-177)/17) * min(1.,max(0.,(z+58)/8))
+    return 1 - .32*lamp - .30*entrance
+
+
 def paving_panel(bucket, left, right, back, front, shade):
     def corner(i,j):
         x,z = i*10-X0, j*10-Z0
@@ -320,7 +334,7 @@ def paving_panel(bucket, left, right, back, front, shade):
                 for axis,limit,sign in ((0,left,1),(0,right,-1),(1,back,1),(1,front,-1)):
                     pts = clip(pts,axis,limit,sign)
                 if len(pts) >= 3:
-                    bucket.bm.faces.new([bucket._v((u,grade(u,v)+paving_lift(u,v),v), (*hex_rgb(shade),1))
+                    bucket.bm.faces.new([bucket._v((u,grade(u,v)+paving_lift(u,v),v), (*hex_rgb(shade,paving_shade(u,v)),1))
                                          for u,v in pts])
 
 
@@ -333,7 +347,7 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     # Opera House. The recessed lobby faces Music Square along local -X.
     # The edge of the brim extends over the pedestrian arc, clear at ground level.
     x, z = 180, -2
-    stone, trim, roof, frame = 0xD7C9BD, 0xEEE5DC, 0x687A74, 0x39454C
+    stone, trim, roof, frame = 0xEBDDCB, 0xF8EDE1, 0x687A74, 0x39454C
     n = 64
 
     def drum(bucket, low, high, r, top, color, cap=False):
@@ -342,7 +356,7 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     def ring(bucket, low, high, inner, r, top, color):
         bucket.flared_ring(x, z, inner, r, inner, top, low, high, n, color)
 
-    def radial(bucket, angle, radius, low, high, width, depth, color, buried=False):
+    def radial(bucket, angle, radius, low, high, width, depth, color, buried=False, skin=False, soffit=False):
         # True radial alignment, including the undersides visible from the plaza.
         ca, sa = math.cos(angle), math.sin(angle)
         verts = []
@@ -352,8 +366,14 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
                 point = x + r * ca - t * sa, y, z + r * sa + t * ca
                 verts.append(bucket._v(point, (*hex_rgb(color), 1)))
         faces = ((0,1,2,3), (7,6,5,4), (0,4,5,1), (1,5,6,2), (2,6,7,3), (3,7,4,0))
-        # The back of a mullion inside the wall is never visible.
-        for face in (faces[:-1] if buried else faces):
+        # Keep only the exposed planes of fine wall seams and eave ribs.
+        if skin:
+            faces = [faces[3]]
+        elif soffit:
+            faces = [faces[i] for i in (0,2,3,4,5)]
+        elif buried:
+            faces = faces[:-1]
+        for face in faces:
             bucket.bm.faces.new([verts[k] for k in face])
 
     # Keep the lobby against the collision arc. Flat inner doors, with the
@@ -368,13 +388,13 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     ring(granite, 11.84, 12.1, 32, 37.85, 37.85, trim)
     drum(glass, 11.9, 19.4, 33.45, 33.45, 0x8B9F9D)
     for y in (12.28, 14.1, 17.5, 18.9):
-        ring(bronze, y, y+.11, 33.25, 33.58, 33.58, frame)
+        drum(bronze, y, y+.11, 33.58, 33.58, frame)
     for y in (8.82, 10.32):
         drum(skirt, y, y+.048, 37.64, 37.64, 0x94877B)
     for i in range(n):
         a = math.tau*i/n
-        radial(bronze, a, 33.3, 12, 19.4, .13, .34, frame, buried=True)
-        radial(skirt, a, 37.51, 7.4, 11.8, .052, .13, 0xA79A90, buried=True)
+        radial(bronze, a, 33.3, 12, 19.4, .13, .34, frame, skin=True)
+        radial(skirt, a, 37.51, 7.4, 11.8, .052, .13, 0xA79A90, skin=True)
         # Sloped glazing mullions track the radius of the skylight.
         points = []
         for radius, y in ((39.86,4.6),(37.56,7.35)):
@@ -391,9 +411,19 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
             granite.arc_drum(u,v,.79,.79,12,19.4,a+.82,a+math.tau-.82,9,trim,cap_top=False)
             warm_glow.arc_drum(u,v,.79,.79,12,19.4,a-.82,a+.82,3,trim,cap_top=False)
             granite.frustum(u,v,.93,.93,18.96,19.43,10,stone,cap_top=False)
-            radial(warm_glow,a,33.34,18.38,18.8,2.95,.24,DAY_WARM_GLOW,buried=True)
+            radial(warm_glow,a,33.34,18.38,18.8,2.95,.24,DAY_WARM_GLOW,skin=True)
         for da in (0, .5):
-            radial(bronze,a+da*math.tau/n,37.5,19.23,19.7,.26,11.7,0x796E60)
+            radial(bronze,a+da*math.tau/n,37.5,19.23,19.7,.26,11.7,0x796E60,soffit=True)
+
+    # Shadow joints along the exposed section of the curved stone apron.
+    start, end = math.pi+.34, math.tau+.16
+    cells = 31
+    for i in range(cells):
+        a = start+(end-start)*i/cells
+        radial(skirt,a,39.46,-2.50,4.23,.067,.10,0xB5A591,skin=True)
+    for i in range(1,6):
+        y = -2.48+i*1.12
+        granite.arc_drum(x,z,39.58,39.58,y,y+.058,start,end,cells,0xBDAB94,cap_top=False)
 
     # Retaining courses end at the curved lobby to keep the glazing clear.
     for level in (-9.5, -6.2, -2.8):
@@ -451,22 +481,62 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
                            (35.5,36.1,6.7,5.8),(36.1,36.5,5.8,3.8)):
         drum(bronze,low,high,r,end,0x475D5B,high==36.5)
 
-    # Backstage and service wing, stepped back from the curved vehicle approach.
-    for cx,cz,w,d,top in ((218,-11,51,76,17),(251,-16,29,33,12),(207,38,35,28,15),(188,51,31,24,12)):
-        skirt.box(cx,-18,cz,w,20,d,0x91877B)
-        granite.box(cx,2,cz,w,top-2,d,stone)
-        bronze.box(cx,top,cz,w+.4,.48,d+.4,roof)
-        for y in (5.1,9.4):
-            glass.box(cx,y,cz,w+.11,1.32,d+.11,GLASS_FOYER)
+    def band(bucket, left, right, low, high, color, upper=None):
+        # Horizontal course, with a baked tint towards the lintel.
+        def corner(p, y, tone):
+            return bucket._v((p[0],y,p[1]), (*hex_rgb(tone),1))
+        bucket.bm.faces.new([corner(left,low,color),corner(right,low,color),
+                             corner(right,high,upper or color),corner(left,high,upper or color)])
 
-        for j in range(1, int(w/3)):
-            for end in (-1,1):
-                bronze.box(cx-w/2+3*j,4.98,cz+end*d/2,.14,5.9,.19,frame)
-        for j in range(1, int(d/3)):
-            for end in (-1,1):
-                bronze.box(cx+end*w/2,4.98,cz-d/2+3*j,.19,5.9,.14,frame)
+    wings = ((218,-11,51,76,17),(251,-16,29,33,12),(207,38,35,28,15),(188,51,31,24,12))
+
+    def wing(cx, cz, w, d, top):
+        # Keep the existing massing and the two glazed storeys. The wide
+        # stone piers under them follow the same panel rhythm as the foyer.
+        skirt.box(cx,-18,cz,w,20,d,0xB8A896,cap_top=False)
+        granite.box(cx,2,cz,w,top-2,d,stone,cap_top=False)
+        bronze.box(cx,top,cz,w+.4,.48,d+.4,roof,cap_bot=True)
         for y in (-10,-6,-2,1.9):
             granite.box(cx,y,cz,w+.19,.19,d+.19,stone)
+        corners = [(cx-w/2,cz-d/2), (cx-w/2,cz+d/2),
+                   (cx+w/2,cz+d/2), (cx+w/2,cz-d/2)]
+        for (u,v),(a,b) in zip(corners,corners[1:]+corners[:1]):
+            size = math.hypot(a-u,b-v)
+            du, dv = (a-u)/size, (b-v)/size
+            def at(t,depth):
+                return u+du*t-dv*depth, v+dv*t+du*depth
+            def stripe(mat,y,h,offset,color,upper=None):
+                band(mat,at(-offset,offset),at(size+offset,offset),y,y+h,color,upper)
+            for y in (5.1,9.4):
+                stripe(glass,y,1.32,.080,0x5A7278,0xA9B8B6)
+                stripe(bronze,y-.09,.12,.094,0x756858)
+                stripe(bronze,y+1.26,.13,.094,frame)
+            stripe(granite,top-.91,.78,.04,0xE5D9C6,0xAC9984)
+            stripe(granite,top-.16,.14,.13,0xF2E7D5)
+            for y in (-12,-8,-4,0,3.53,7.91):
+                stripe(skirt,y,.065,.055,0x857868)
+            for j in range(1,round(size/3)):
+                t = j*size/round(size/3)
+                # Ignore a mullion only where its entire cross section
+                # lies inside the solid drum or another stage wing.
+                q, r = at(t,0)
+                if math.hypot(q-x,r-z)<32.8 or any(
+                    abs(q-xx)<ww/2-.4 and abs(r-zz)<dd/2-.4 and hh>=top
+                    for xx,zz,ww,dd,hh in wings):
+                    continue
+                band(bronze,at(t-.07,.14),at(t+.07,.14),4.98,10.87,frame)
+                band(skirt,at(t-.032,.06),at(t+.032,.06),-13,4.98,0x927F6F)
+                if top>13:
+                    band(skirt,at(t-.032,.06),at(t+.032,.06),10.86,top-.9,0xBDAE98)
+                if j%3==0:
+                    band(granite,at(t-.19,.19),at(t+.19,.19),-13,4.97,0xB6A897,0xEDDECF)
+                    for sign in (-.19,.19):
+                        side=t+sign
+                        band(granite,at(side,.0),at(side,.19),-13,4.97,0xB2A490,0xD3C9B8)
+
+    # Backstage and service wing, stepped back from the curved vehicle approach.
+    for cx,cz,w,d,top in wings:
+        wing(cx,cz,w,d,top)
     # Calligraphy museum on the opposite side of the promenade.
     skirt.box(-20,-8,44.5,81,10,29,GRANITE_SKIRT)
     granite.box(-20,2,44.5,81,12.7,29,stone)
@@ -511,10 +581,15 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
         xs.update(q for q in (27, 36, 60, 63, 66, 69, 75, 81) if left < q < right)
         zs = {back, front, *range(back+12, front, 12)}
         zs.update(q for q in (-6, -1, 3, 11, 15, 24) if back < q < front)
+        if left == 159:
+            xs.update((160,164,190,194))
+            zs.update((-110,-108,-106,-89,-87,-85,-71,-67))
         xs, zs = sorted(xs), sorted(zs)
         for x, x1 in zip(xs, xs[1:]):
             for z, z1 in zip(zs, zs[1:]):
                 shade = 0xB1A294 if (x-left)%15 < 3 else (0xC6BEB4 if z//12%2 else 0xC2B9AE)
+                if left == 159:
+                    shade = 0xC9BEAD if (x-left)%15 < 3 else 0xE0D5C3
                 if 27 <= x < 63 and 15 <= z < 24:
                     shade = 0x779357
                 if 36 <= x < 66 and -6 <= z < 3:
@@ -526,6 +601,34 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
     pave(24,72,27,45)
     for x,z in ((76,19),(96,19),(116,19),(133,19),(112,-10)):
         _lantern(granite,bronze,warm_glow,x,grade(x,z)+paving_lift(x,z)-.04,z)
+
+    # Stone paving on the north approach. Compact two-vertex ribbons break
+    # only at the native 10 m terrain triangles. No runtime texture sampling.
+    def joint(x,z,x1,z1,lift,color):
+        a,b = grid(x,z)
+        c,d = grid(x1,z1)
+        cuts = {0.,1.}
+        for p,q in ((a,c),(b,d),(a+b,c+d)):
+            if abs(q-p)>.0001:
+                for k in range(math.floor(min(p,q))+1,math.ceil(max(p,q))):
+                    cuts.add((k-p)/(q-p))
+        dx, dz = (.017,0) if x==x1 else (0,.022)
+        prev = None
+        for t in sorted(cuts):
+            u,v = x+(x1-x)*t, z+(z1-z)*t
+            y = grade(u,v)+paving_lift(u,v)+lift
+            edge = [granite._v((u+s*dx,y,v+s*dz),(*hex_rgb(color,paving_shade(u,v)),1)) for s in (-1,1)]
+            if prev:
+                face = [*prev,*edge[::-1]]
+                granite.bm.faces.new(face if dz else face[::-1])
+            prev = edge
+
+    for i in range(29):
+        u = 160.7+i*1.2
+        joint(u,-107,u,-58,.014,0xB3A895 if i%5 else 0x988C78)
+    for i in range(42):
+        v = -107+i*1.2
+        joint(160.7,v,194.3,v,.023,0xC1B6A4 if i%5 else 0xA79A86)
 
     # North approach from Banpo-daero. The entrance node is close to (177,-53).
     # The terraced landing and canopy are estimates over the sloping DEM.
@@ -551,7 +654,25 @@ def build_seoul_arts_center(granite, bronze, skirt, glass, warm_glow, fount_glow
             left, right = tread(a,edge), tread(b,edge)
             granite.bm.faces.new([tread(a,back),tread(b,back),right,left])
             granite.bm.faces.new([left,right,tread(b,edge,.22),tread(a,edge,.22)])
-    glass.box(177,-10.2,-44.8,18,8.45,9.4,0x406069)
+    # The dark side returns used to be a single unbroken plane. Follow
+    # the bronze frame spacing around the corners of the projecting lobby.
+    glass.box(177,-10.2,-44.8,18,8.45,9.4,0x688488)
+    for a,b,north in (((186,-49.5),(168,-49.5),True), ((168,-49.5),(168,-40.1),False),
+                      ((186,-40.1),(186,-49.5),False)):
+        def at(t,offset):
+            return (a[0]+(b[0]-a[0])*t+(a[1]-b[1])*offset,
+                    a[1]+(b[1]-a[1])*t+(b[0]-a[0])*offset)
+        for low,high,shade,highlight in ((-10.2,-8.10,0x314449,0x7B8B88),
+                                          (-8.10,-6.26,0x687F82,0xBCC4BC),
+                                          (-6.26,-3.22,0x47616B,0x94AAAB),
+                                          (-3.22,-1.75,0x849FA2,0x343E42)):
+            band(glass,at(0,.002),at(1,.002),low,high,shade,highlight)
+        for y in (-8.10,-6.25,-3.23,-2.23):
+            band(bronze,at(0,.005),at(1,.005),y,y+.085,frame,0x93806B)
+        if not north:
+            for i in range(7):
+                t = i/6
+                band(bronze,at(t-.006,.010),at(t+.006,.010),-10.2,-1.76,frame)
     granite.box(177,-1.77,-45.7,21,.65,12.9,trim,cap_bot=True)
     for i in range(13):
         u = 168+1.5*i
@@ -581,7 +702,7 @@ def main():
     granite    = BucketBuilder("SAC_Pale_Granite",         roughness=0.62, metallic=0.06)
     bronze     = BucketBuilder("SAC_Gat_Bronze_Roof",      roughness=0.42, metallic=0.48)
     skirt      = BucketBuilder("SAC_Granite_Skirt",        roughness=0.74, metallic=0.05)
-    glass      = BucketBuilder("SAC_Curved_Glass",         roughness=0.14, metallic=0.66)
+    glass      = BucketBuilder("SAC_Curved_Glass",         roughness=0.27, metallic=0.28)
     warm_glow  = BucketBuilder("SAC_Lobby_Warm_Glow",      roughness=0.20, metallic=0.08,
                                emissive_rgb=(1.00, 0.48, 0.13), emissive_strength=1.85)
     fount_glow = BucketBuilder("SAC_Fountain_Accent_Glow", roughness=0.18, metallic=0.12,

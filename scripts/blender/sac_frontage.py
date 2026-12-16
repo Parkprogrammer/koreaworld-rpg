@@ -3,6 +3,8 @@
 References: https://www.sac.or.kr/site/main/content/musicSquare
 (orginfo_img1-1 to 1-3, square paving, column line and stacked lanterns).
 https://www.sac.or.kr/site/main/content/spaceGuideMap locates the hall foyer.
+https://www.sac.or.kr/site/main/content/stairsSquare (orginfo_img3-1 and
+orginfo_img3-2, pale wall panels, coping, retaining courses and stone paving).
 All module counts, door positions, dimensions and colors are estimates. The
 foyer thresholds follow the game terrain and are estimates.
 Plan from OpenStreetMap contributors, way 303947127 v3, ODbL.
@@ -29,7 +31,7 @@ def _lantern(granite, bronze, glow, x, y, z):
         for side in (-.51, .51):
             u, v = x + side * dx, z + side * dz
             bronze.box(u, base, v, .47, .09, .47, FRAME, cap_bot=True)
-            glow.box(u, base + .09, v, .40, .38, .40, 0xDCCFB0)
+            glow.box(u, base + .09, v, .40, .38, .40, 0xDCCFB0, cap_top=False)
             bronze.box(u, base + .47, v, .49, .07, .49, FRAME, cap_bot=True)
 
 
@@ -113,6 +115,70 @@ def _gallery(granite, bronze, glass, glow, grade):
                           (u+4.16, y+1.78, a+.129)], 0x44565A)
 
 
+def _east_podium(granite, bronze, skirt, grade):
+    """Return of the stone wall above Stairs Square.
+
+    Follow the angle of the footprint downhill. Its exact panel spacing is
+    estimated. Keep the wall solid where the references do not show access.
+    """
+    (x, z), (x1, z1) = OUTLINE[10:12]
+    length = math.hypot(x1-x, z1-z)
+    dx, dz = (x1-x)/length, (z1-z)/length
+
+    def point(u, y, depth):
+        return (x + dx*u - dz*depth, y, z + dz*u + dx*depth)
+
+    def course(bucket, u0, u1, y0, y1, depth, col):
+        _face(bucket, [point(u0,y0,depth), point(u1,y0,depth),
+                       point(u1,y1,depth), point(u0,y1,depth)], col)
+
+    # The low retaining courses step down the slope. Broad coping and
+    # a recessed, warm bronze shadow line under the overhanging metal eave.
+    def level(u):
+        return grade(x+dx*u,z+dz*u)
+    for y, h, d, color in ((.66,.22,.12,0x796F65),(.88,.27,.18,0xF1E6D4),
+                           (6.52,.19,.12,0xEBE0CF),(6.71,1.48,.07,0x655D52),
+                           (8.19,.25,.17,0xE0D4BF)):
+        course(granite,0,length,y,y+h,d,color)
+        for u in (0,length):
+            _face(granite,[point(u,y,0),point(u,y,d),point(u,y+h,d),point(u,y+h,0)],color)
+        if d>.15:
+            _face(granite,[point(0,y,0),point(0,y,d),point(length,y,d),point(length,y,0)],JOINT)
+            _face(granite,[point(0,y+h,d),point(0,y+h,0),point(length,y+h,0),point(length,y+h,d)],STONE)
+    for i in range(-9, 6):
+        y = .91+i*1.10
+        if i:
+            course(skirt,0,length,y,y+.044,.044,0xAB9D87 if i>0 else 0x908170)
+    # Narrow mortar joints. Every fourth bay has a slightly deeper reveal.
+    for i in range(1,32):
+        u = length*i/32
+        y = level(u)-.55
+        course(skirt,u-.022,u+.022,y,6.55,.049,0xA29281)
+        if i%4 == 0:
+            course(granite,u-.40,u+.40,y,8.4,.24,0xEEE0CB)
+            for side in (-.40,.40):
+                a = u+side
+                _face(granite, [point(a,y,.02), point(a,y,.24),
+                                point(a,8.4,.24), point(a,8.4,.02)], 0xDACBB7)
+            course(granite,u-.46,u+.46,7.95,8.37,.28,0xF4E4CE)
+        else:
+            course(bronze,u-.06,u+.06,6.69,8.25,.11,0xA38561)
+    # Individual courses tinted by the distance from the ground, using
+    # the same vertices for upper and lower limits of each wall strip.
+    for i in range(16):
+        a, b = i*length/16, (i+1)*length/16
+        for y in (0,1):
+            low, high = ((0xBDAE9B,0xDBCCB6),(0xF1E6D5,0xCEC0AC))[y]
+            def edge(u, upper):
+                height = (.98 if upper else level(u)-.25) if not y else (6.58 if upper else .98)
+                col = high if upper else low
+                tint = 1 - .025 * ((i*7) % 3)
+                rgb = tuple((((col >> shift & 255) / 255 + .055) / 1.055) ** 2.4 * tint
+                            for shift in (16,8,0))
+                return granite._v(point(u,height,.022),(*rgb,1))
+            granite.bm.faces.new([edge(a,False),edge(b,False),edge(b,True),edge(a,True)])
+
+
 def _sail(granite, bronze, glass):
     # Rounded stone nose and rising side elevation, with recessed vertical
     # glazing below the copper barrel head seen above the foyer.
@@ -161,6 +227,7 @@ def build_frontage(granite, bronze, skirt, glass, warm_glow, fount_glow, grade):
     _course(skirt, OUTLINE, -17.2, .98, JOINT)
     _course(granite, OUTLINE, .98, 8.44, WALL)
     _gallery(granite, bronze, glass, warm_glow, grade)
+    _east_podium(granite, bronze, skirt, grade)
     # Continuous double-roll metal eave and recessed light slot.
     for bucket, y0, y1, r0, r1, color in (
             (bronze, 8.42, 8.42, 1, 1.059, FRAME),
