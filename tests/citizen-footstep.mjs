@@ -4,9 +4,12 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { AnimationMixer, Matrix4, Vector3 } from 'three';
+import * as THREE from 'three';
+import { AnimationMixer, Color, Matrix4, Vector3 } from 'three';
+import { panel, crosses } from './helpers/skirt-contact.mjs';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { stepGait } from '../public/npc/gait.js';
+import { footShade } from '../public/npc/foot-shade.js';
 import { joint } from '../scripts/lib/citizen-footstep.mjs';
 import { getArchetypeCadence } from '../public/npc/core.js';
 
@@ -35,11 +38,15 @@ try {
   fs.rmSync(tmp, { recursive: true, force: true });
 }
 
-function skin(bytes, i, f, verts) {
-  const bones = Array.from({ length: 20 }, (_, b) => {
+function pose(bytes, i, f) {
+  return Array.from({ length: 20 }, (_, b) => {
     const k = ((i * 48 + f) * 20 + b) * 12;
     return new Matrix4().set(...Array.from(bytes.subarray(k, k+12), n => n / ba.quantScale), 0, 0, 0, 1);
   });
+}
+
+function skin(bytes, i, f, verts) {
+  const bones = pose(bytes,i,f);
   return verts.map(({ p, main, other, w }) =>
     p.clone().applyMatrix4(bones[other]).lerp(p.clone().applyMatrix4(bones[main]), w));
 }
@@ -212,10 +219,8 @@ function running(i, arch, feet) {
 // avatar action independently of the offline retargeting code.
 const runs = new Map();
 async function handoff(start, arch) {
-  const poses = Array.from({ length: 48 }, (_, f) => Array.from({ length: 20 }, (_, b) => {
-    const k = start + f*240 + b*12;
-    return new Matrix4().set(...Array.from(data.subarray(k,k+12), n => n / ba.quantScale), 0,0,0,1);
-  }));
+  const model = start / (48 * 240);
+  const poses = Array.from({ length: 48 }, (_, f) => pose(data, model, f));
   const bind = poses.slice(0,20);
   const mid = joint(bind,0,14).lerp(joint(bind,0,17), .5);
   const root = rows => rows.reduce((sum, row) => sum.add(mid.clone().applyMatrix4(row[0])), new Vector3()).divideScalar(rows.length);
@@ -244,8 +249,8 @@ async function handoff(start, arch) {
     assert.ok(arm.length() < reach + .003, arch.id + ' run elbow');
   }
 
-  // Idle, phone and wave permit only the same integer offset on every
-  // bone. Seated and running rows must remain byte-for-byte identical.
+  // Idle, phone and wave share one world offset. The uniform additionally
+  // rotates only lowered arms about each shoulder. Preserve all other bytes.
   const expected = raw.slice(start + 16*240, start + 48*240);
   for (const k of [3,11]) {
     const shift = data[start+16*240+k] - expected[k];
@@ -253,7 +258,77 @@ async function handoff(start, arch) {
       for (let b=0; b<20; b++) expected[(f-16)*240+b*12+k] += shift;
     }
   }
+  if (arch.id === 'kr-child-girl') {
+    // Independently derive the expected rotation in integer texture units.
+    const source = Array.from({ length: 16 }, (_,f) => pose(raw, model, f));
+    for (const b of [7,11]) {
+      const pivot = joint(source,b-1,b), c = Math.cos(.14), s = Math.sin(b===7 ? .14 : -.14);
+      for (const f of b===7 ? [16,17,18,19] : [16,17,18,19,20,21,22,23,28,29,30,31]) {
+        const p = pivot.clone().applyMatrix4(poses[f][b-1]).multiplyScalar(ba.quantScale);
+        for (let j=b; j<b+3; j++) for (let h=0; h<4; h++) {
+          const k = (f-16)*240+j*12+h, x0 = h===3 ? p.x : 0, y0 = h===3 ? p.y : 0;
+          const x = expected[k]-x0, y = expected[k+4]-y0;
+          expected[k] = Math.round(x*c-y*s+x0);
+          expected[k+4] = Math.round(x*s+y*c+y0);
+        }
+      }
+    }
+  }
   assert.deepEqual(data.subarray(start + 16*240, start + 48*240), expected, 'preserve other clips');
+}
+
+// Trace both arm surfaces against the uniform, including the bend between
+// clips. A wrist centre can clear the fabric while the fingers pass through it.
+function uniform(i, body, indices) {
+  const points = body.map(() => new Vector3());
+  const cloth = panel(indices, points, k => body[k].cloth);
+  const hands = panel(indices, points, k => [8,9,12,13].includes(body[k].main));
+  assert.ok(cloth.faces.length && hands.faces.length && !cloth.open.size, 'no open seam above the knees');
+  const rows = Array.from({length:48}, (_,f) => skin(data,i,f,body));
+  const probe = (f,g,t) => {
+    points.forEach((p,k) => p.lerpVectors(rows[f][k],rows[g][k],t));
+    hands.update();
+    cloth.update();
+    assert.ok(!crosses(hands,cloth) && !crosses(cloth,hands), 'hand through uniform '+[f,g,t]);
+  };
+  for (let f=0; f<48; f++) {
+    probe(f,f,0);
+    if (f<16) {
+      probe(f,(f+1)%16,.5);
+      probe(f,32+f,.5);
+      probe(f,16+f%4,.5);
+    }
+  }
+  for (let k=0; k<4; k++) probe(16+k,24+k,.5);
+}
+
+// The contact centres should follow the deployed soles, especially the
+// planted shoe near the heel strike and the two alternating running steps.
+function contacts(i, arch, verts) {
+  const scene = new THREE.Scene();
+  scene.add(new THREE.DirectionalLight());
+  const shade = footShade(THREE, scene, true);
+  const geo = scene.getObjectByName('pedestrian-contact').geometry, xyz = geo.attributes.position;
+  const hM = arch.heightM;
+  for (const mode of [0,1,2]) for (let f=0; f<(mode ? 16 : 4); f++) {
+    const row = mode === 2 ? 32+f : mode ? f : 16+f;
+    const posed = skin(data,i,row,verts);
+    const a = {x:0,z:0,_gy:0,_syT:0,yaw:0,hM,gaitMode:mode,p:f/16};
+    shade.update([a],{x:0,z:3},false,false,1);
+    for (const left of [true,false]) {
+      const shoe = posed.filter((p,j)=>(verts[j].main<17)===left);
+      const y = Math.min(...shoe.map(p=>p.y));
+      if (y > .012) continue;
+      const low = shoe.filter(p=>p.y-y<.05);
+      const mid = k => (Math.min(...low.map(p=>p[k]))+Math.max(...low.map(p=>p[k])))/2;
+      let err = Infinity;
+      // The first quad is the broad, indirect shade, not a shoe.
+      for (let j=4; j<geo.drawRange.count/6*4; j+=4) err = Math.min(err,Math.hypot(
+        (xyz.getX(j)+xyz.getX(j+2))/2-mid('x'), (xyz.getZ(j)+xyz.getZ(j+2))/2-mid('z')));
+      assert.ok(err < .09*hM, arch.id+' row '+row+' shadow off grounded shoe by '+err);
+    }
+  }
+  shade.dispose();
 }
 
 let old = 0, now = 0, run = 0;
@@ -270,10 +345,12 @@ for (const [i, arch] of rig.archetypes.entries()) {
     const { position, uv } = o.geometry.attributes;
     for (let j = 0; j < position.count; j++) {
       const tag = Math.round(uv.getX(j));
-      body.push({ p: new Vector3().fromBufferAttribute(position, j), main: tag >> 8, other: tag & 255, w: uv.getY(j) });
+      body.push({ cloth: arch.id === 'kr-child-girl' && new Color().fromBufferAttribute(o.geometry.attributes.color,j).getHex() === 0x2e3d59,
+        p: new Vector3().fromBufferAttribute(position, j), main: tag >> 8, other: tag & 255, w: uv.getY(j) });
     }
   });
   seated(i, arch, body, indices);
+  if (arch.id === 'kr-child-girl') uniform(i, body, indices);
   if (arch.id === 'kr-senior-m') plantedCane(i, arch, body);
   if (['kr-office-m','kr-office-f','kr-youth-f','kr-senior-f'].includes(arch.id)) {
     // The rigid bag bottom must stay beside the thigh through both gaits.
@@ -286,6 +363,7 @@ for (const [i, arch] of rig.archetypes.entries()) {
     }
   }
   const verts = body.filter(v => v.main >= 14);
+  contacts(i,arch,verts);
   run += running(i, arch, verts);
   const before = measure(raw, arch, i, verts), after = measure(data, arch, i, verts);
   assert.ok(after.drift < .02 && after.drift < before.drift * .1, arch.id);

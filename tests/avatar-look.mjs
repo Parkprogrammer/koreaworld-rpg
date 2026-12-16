@@ -45,12 +45,23 @@ const suit = by(40, 'm', { formal: true }); assert.ok(suit.every(x => x.top === 
 // 3) 옷 색이 피부처럼 보이면 안 된다: 모든 계절, 모든 옷 색과 피부 분포 중심(어두움, 보통, 밝음) 사이 CIE76 거리 18 이상
 const skins = [[60.7, 12.6, 17.8], [63.9, 11.1, 18.1], [66.7, 9.8, 17.5]].map(([l, a, b]) => [l + L.SHOW_L, a, b]); // 화면용 피부(보정 뒤)와 비교
 const clothes = new Set(); for (const mo of [1, 4, 7, 10]) for (const x of by(30, 'f', { month: mo }).slice(0, 1500)) { clothes.add(x.top); clothes.add(x.bottom); }
+// Exercise the wardrobe as well as the original manual colour generator.
+for (const month of [1, 4, 7]) for (const street of ['office','child','youth','senior','worker']) {
+  for (let i=0; i<500; i++) {
+    const outfit=L.citizenLook({ uuid:'rack'+i,age:40,sex:i%2 ? 'm':'f' },{street,month,formal:street==='office'});
+    clothes.add(outfit.top); clothes.add(outfit.bottom);
+    if (outfit.formal) assert.equal(outfit.top,outfit.bottom);
+  }
+}
 for (const c of clothes) { const q = hexLab(c), d = Math.min(...skins.map(s => Math.hypot(q[0] - s[0], q[1] - s[1], q[2] - s[2]))); assert.ok(d >= 18, `cloth ${c} too close to skin (dE ${d.toFixed(1)})`); }
 
 // 셰이더 묶음 값은 float32로 정확해야 한다
 for (const h of ['#000000', '#ffffff', '#1b1b1d', '#ba937b']) { const v = L.packLin(h); assert.ok(v >= 1 && v < 2 ** 24 && Math.fround(v) === v, 'packLin ' + h); }
 
 // 4) 지오메트리 분류: 피부(1)는 손 색과 같은 색만, 머리카락(2)은 머리와 목 본에만, 윗옷(3) 정점이 충분히 있다
+const dye = J('data/npc/templates.json').ui.gl.find(([tag])=>tag==='#include <color_vertex>')[1];
+const chest = cit.boneAnimation.boneNames.indexOf('Chest'), wrist = cit.boneAnimation.boneNames.indexOf('Wrist.R');
+assert.ok(dye.includes('abs(aLk.x)') && dye.includes(`aLk.x<0.&&_k==0&&_b0==_b1&&(_b0==${chest}||_b0==${wrist})`));
 const GX = create(THREE), hx = (a, i) => [0, 1, 2].map(k => Math.round(a[i * 3 + k] * 255)).join(',');
 for (const a of cit.archetypes) {
   const b = fs.readFileSync(new URL('../public/' + a.file, import.meta.url));
@@ -59,6 +70,23 @@ for (const a of cit.archetypes) {
   // 브라우저(glb-lite)처럼 평평한 float, 색은 rgb 3개로
   for (const k of ['position', 'normal', 'color', 'uv']) { const at = geo.attributes[k], n = k === 'color' ? 3 : at.itemSize, f = new Float32Array(at.count * n); for (let i = 0; i < at.count; i++) for (let c = 0; c < n; c++) f[i * n + c] = at.getComponent(i, c); geo.setAttribute(k, new THREE.BufferAttribute(f, n)); }
   const e = GX.eyes(geo), cls = e.attributes.aCls.array, col = e.attributes.color.array, uv = e.attributes.uv.array, cnt = {};
+  // Staff leave their bags in the back room. Outer panels, straps and the
+  // clasp are rigid on Chest or Wrist.R. Never clip a triangle of the body.
+  const staff = i => {
+    const u = Math.round(uv[i*2]), b = u >> 8;
+    return cls[i] === 0 && b === (u & 255) && (b === chest || b === wrist);
+  };
+  const ix = e.index.array, hidden = new Set();
+  for (let i = 0; i < ix.length; i += 3) {
+    const h = staff(ix[i]);
+    assert.ok(h === staff(ix[i+1]) && h === staff(ix[i+2]), a.id + ' intact accessory triangle');
+    if (h) for (let j = 0; j < 3; j++) hidden.add(ix[i+j]);
+  }
+  // The cane has the same Wrist.R binding. Its actor preserves a positive
+  // skin key even on duty, covered by citizen-avatar.mjs.
+  const pieces = {'kr-office-m':16,'kr-office-f':40,'kr-youth-m':24,'kr-youth-f':12,'kr-senior-f':12,'kr-senior-m':15,
+    'kr-child-boy':28,'kr-child-girl':26,'kr-worker':0};
+  assert.equal(hidden.size,pieces[a.id],a.id + ' rigid bag or cane vertices');
   const hand = new Map(); for (let i = 0; i < cls.length; i++) { const bn = Math.round(uv[i * 2]) >> 8; if ((bn === 9 || bn === 13) && cls[i] === 1) hand.set(hx(col, i), 1); }
   assert.equal(hand.size, 1, a.id + ': one skin color, taken from the hands');
   for (let i = 0; i < cls.length; i++) {
@@ -68,6 +96,11 @@ for (const a of cit.archetypes) {
   }
   const hm = new Map(); for (let i = 0; i < cls.length; i++) if ((Math.round(uv[i * 2]) >> 8) === 5 && uv[i * 2 + 1] < 5 && cls[i] !== 1 && cls[i] < 6) { const k = hx(col, i); const e = hm.get(k) || [0, 0]; e[0]++; if (cls[i] === 2) e[1]++; hm.set(k, e); }
   for (const [k, [c, h]] of hm) if (c > 40) assert.equal(h, c, `${a.id}: big head color ${k} is all hair (two tone hair painted together)`);
+  assert.ok(cnt[4] >= 30, a.id + ': the legs or skirt must have a separate dye channel');
+  for (let i=0; i<geo.index.count; i+=3) {
+    const dye=e.index.array.subarray(i,i+3).map(k=>cls[k]);
+    if (dye.includes(4)) assert.ok(dye.every(k=>k===4), a.id + ': unwelded hem or bleeding cloth');
+  }
   assert.ok(cnt[3] > 20 && cnt[1] > 50 && cnt[2] > 40 && cnt[7] >= 60, `${a.id}: classes ${JSON.stringify(cnt)}`);
 }
 console.log('avatar-look ok: parts match, skin L* %s sd %s, clothes vs skin dE >= 18, geometry classes', mL.toFixed(1), sdL.toFixed(2));

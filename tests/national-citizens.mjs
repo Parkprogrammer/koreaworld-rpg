@@ -24,6 +24,7 @@ for (const area of d.regions) {
     assert.equal(point.u,n.uuid);
     if (!area.stops) continue;
     assert.equal(n.province,area.sido);
+    assert.equal(n.streetId, ['kr',area.sido,area.district,n.base].join(':'));
     assert.ok(n.hobbies_and_interests && n.plan === routines.plans[n.base]);
     assert.ok(n.plan.every(row => n.anchors[row[3]]));
     assert.ok(n.persona.includes(area.district));
@@ -32,6 +33,7 @@ for (const area of d.regions) {
   if (!area.stops) continue;
   const n = list.at(-1), restored = d.resolve(n.uuid, true);
   assert.equal(restored.displayName, n.displayName);
+  assert.equal(restored.streetId, n.streetId);
   assert.equal(restored.occupation, n.occupation);
   assert.equal(restored.plan, routines.plansRest[n.base]);
   assert.deepEqual(restored.anchors, n.anchors);

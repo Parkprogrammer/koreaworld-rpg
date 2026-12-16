@@ -89,6 +89,7 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
 
 // Row indices in the existing bone texture. No extra mesh or draw per pose.
 export function writeFade(a, attr, k, arch) {
+  if (attr.itemSize === 4) attr.setW(k,0); // A slot may now be dry or indoors.
   const m = a.fadeMode;
   if (m == null) { attr.setZ(k, 0); return; }
   const n = m > 0 ? 16 : 4, base = arch * 48 + (m === 2 ? 32 : m === 1 ? 0 : 16 - m * 4);
@@ -99,9 +100,9 @@ export function writeFade(a, attr, k, arch) {
 
 // Mix the same two poses for normals and positions. Only transitioning
 // instances fetch the extra rows, after the merged-mesh archetype check.
-export function blendPoses(sh) {
+export function blendPoses(sh, grip) {
   sh.vertexShader = sh.vertexShader
-    .replace('attribute vec3 aAnim;', 'attribute vec3 aAnim; attribute vec3 aFade;')
+    .replace('attribute vec3 aAnim;', 'attribute vec3 aAnim; attribute vec4 aFade;')
     .replace('objectNormal=normalize(vec3(dot(_r0.xyz', `
 if(aFade.z>0.){
   int row=int(aFade.x), nextRow=int(aFade.y);
@@ -123,6 +124,49 @@ if(aFade.z>0.){
   }
 }
 objectNormal=normalize(vec3(dot(_r0.xyz`);
+  // Only the occupied arm uses these seven baked texels. Each clip
+  // contributes its shoulder position during a fade. Both keep the same
+  // wrist anchor. A straight translation would shorten the forearm on a run.
+  if (grip) sh.vertexShader = sh.vertexShader.replace('void bM(', `
+mat3 axes(vec3 y){
+  vec3 z=normalize(vec3(0.,-y.z,y.y));
+  return mat3(normalize(cross(y,z)),y,z);
+}
+void bM(`).replace('int x=b*3;', `
+int x=b*3;
+int upper=aFade.w>0.?7:11;
+if(aFade.w!=0. && b>=upper && b<upper+3){
+  int n=2*(y0/48)+(upper==7?0:1);
+  ivec2 base=ivec2((n%8)*7,432+n/8);
+  int v=int(abs(aFade.w));
+  vec3 hand=vec3(float((v>>16)-96)/160.,float((v>>8)&255)/128.,float((v&255)-96)/160.);
+  vec4 wrist=texelFetch(uB,base+ivec2(2,0),0);
+  if(b==upper+2){
+    float tip=max(0.,wrist.w-position.y);
+    r0=texelFetch(uB,base+ivec2(4,0),0); r1=texelFetch(uB,base+ivec2(5,0),0); r2=texelFetch(uB,base+ivec2(6,0),0);
+    r0.w+=hand.x-sign(aFade.w)*.76*tip; r1.w+=hand.y; r2.w+=hand.z-1.12*tip;
+    return;
+  }
+  vec4 a=texelFetch(uB,base,0), e=texelFetch(uB,base+ivec2(1,0),0);
+  vec3 start;
+  for(int j=0;j<3;j++){
+    int u=upper*3+j;
+    start[j]=dot(mix(texelFetch(uB,ivec2(u,y0),0),texelFetch(uB,ivec2(u,y1),0),f),vec4(a.xyz,1.));
+  }
+  vec3 end=hand-texelFetch(uB,base+ivec2(3,0),0).xyz;
+  float d=max(.001,length(end-start)), t=(a.w*a.w-e.w*e.w+d*d)/ (2.*d);
+  vec3 dir=(end-start)/d, pole=vec3(.48*sign(aFade.w),-1.,-.6);
+  t=d>a.w+e.w ? d*a.w/(a.w+e.w) : clamp(t,-a.w,a.w);
+  vec3 elbow=start+dir*t+normalize(pole-dir*dot(dir,pole))*sqrt(max(0.,a.w*a.w-t*t));
+  vec3 src=b==upper?a.xyz:e.xyz, dst=b==upper?start:elbow;
+  vec3 to=b==upper?(elbow-start)/a.w:(end-elbow)/e.w;
+  mat3 R=axes(to)*transpose(axes(normalize((b==upper?e.xyz:wrist.xyz)-src)));
+  vec3 p=dst-R*src;
+  R=transpose(R);
+  r0=vec4(R[0],p.x); r1=vec4(R[1],p.y); r2=vec4(R[2],p.z);
+  return;
+}
+`);
 }
 
 // Estimated pauses, in real seconds. One cue per rest, then a quiet gap.

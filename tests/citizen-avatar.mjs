@@ -2,9 +2,11 @@
 import * as THREE from 'three';
 import fs from 'node:fs';
 import assert from 'node:assert/strict';
-import { citizenAvatar, lookFor } from '../public/npc/citizen-avatar.js';
+import { citizenAvatar, lookFor, stepGuest } from '../public/npc/citizen-avatar.js';
+import { batchOutfit } from '../public/avatar/outfit-batch.js';
 import { createNearAvatars } from '../public/npc/npc-avatars.js';
-import { setNpcTemplates, pickCitizenArchetype, hashString, realHs } from '../public/npc/core.js';
+import { meshPanel, crosses } from './helpers/skirt-contact.mjs';
+import { fitLook, setNpcTemplates, pickCitizenArchetype, hashString, realHs } from '../public/npc/core.js';
 import { ARCH, WIDTH, baseHeight, heightScale, packLin } from '../public/avatar/look.js';
 const data = path => JSON.parse(fs.readFileSync(new URL('../public/data/' + path, import.meta.url)));
 setNpcTemplates(data('npc/templates.json'));
@@ -24,12 +26,38 @@ for (const n of citizens) {
   assert.equal(q.wf, WIDTH[p.bw + 2]);
   assert.ok(Math.abs(baseHeight(p.body) * heightScale(p) - h) < 1e-6);
   assert.equal(q.c, parseInt(p.colors.top.slice(1), 16));
-  assert.deepEqual(q.lk, [packLin(p.colors.skin), packLin(p.colors.hair), (p.acc.glasses ? -1 : 1) * packLin(p.colors.bottom)]);
+  assert.deepEqual(q.lk, [packLin(p.colors.skin), (p.trim === 'varsity' ? -1 : 1) * packLin(p.colors.hair), (p.acc.glasses ? -1 : 1) * packLin(p.colors.bottom)]);
   for (const k of ['face', 'brow', 'cheek', 'mouth']) assert.ok(ui[k + 's'][p[k]]);
   assert.ok(meta.faceShape[p.fs] && meta.noseShape[p.ns] != null);
   faces.add([p.face, p.brow, p.cheek, p.mouth, p.fs, p.ns].join('.'));
 }
 assert.ok(faces.size > 100);
+// Same three seasons, same real roster. Keeping the actual swatch test
+// separate prevents a new accessory, face or hat from inflating variety.
+{
+  const game=globalThis.__game, byPerson=new Map();
+  const trims=new Set();
+  for (const temp of [2,18,28]) {
+    globalThis.__game={weather:{liveOn:true,feelsC:temp}};
+    const shirts=new Map(), suits=new Set(), pairs=new Set();
+    for (const n of citizens) {
+      const p=citizenAvatar(n), {top,bottom,skin,hair}=p.colors;
+      const face=[p.body,p.bw,p.bd,p.heightM,skin,hair,p.face,p.brow,p.mouth,p.acc.glasses];
+      shirts.set(top,1+(shirts.get(top)||0));
+      pairs.add(top+'/'+bottom);
+      if (p.top.includes('-suit-') && top!==bottom) suits.add(top+'/'+bottom);
+      if (byPerson.has(n.uuid)) assert.deepEqual(face,byPerson.get(n.uuid),'clothing cannot change identity');
+      else byPerson.set(n.uuid,face);
+      if (p.trim) trims.add(p.trim);
+      assert.deepEqual(citizenAvatar({...n,uuid:'national:test:'+n.uuid,streetId:n.uuid}),p);
+    }
+    assert.ok(shirts.size >= 25 && Math.max(...shirts.values()) < citizens.length * .13,'one colour dominates '+temp);
+    assert.ok(suits.size >= 24 && pairs.size >= 90, 'variety for offices and outside work '+temp);
+  }
+  for (const t of ['check','pin','argyle','stripe','track','varsity']) assert.ok(trims.has(t), t);
+  if (game) globalThis.__game=game; else delete globalThis.__game;
+}
+
 assert.equal(heightScale({ body: 'm', ht: -2 }), .92);
 assert.equal(heightScale({ body: 'f', ht: 2, heightM: Infinity }), 1.08);
 
@@ -135,6 +163,81 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   fast.dispose();
 }
 
+
+// Enter a shop, attach a phone while a guest, and return through the same cache.
+// Use the actual nine body baselines rather than assuming a 1.68 m template.
+{
+  const rs = new THREE.Scene(), manifest = JSON.parse(fs.readFileSync(new URL('../public/models/citizens/manifest.json', import.meta.url)));
+  const slots = new Map(manifest.archetypes.map(r => [r.id,{m:mesh,h:r.heightM}]));
+  const guest = npc => ({ id:npc.uuid, npc, kid:npc.age < 13, guestScene:rs, guestLayer:5, x:0,y:3,z:1,yaw:.7, mode:'sit',seatHeight:.47 });
+  for (const [arch, slot] of slots) {
+    const npc = citizens.find(n => pickCitizenArchetype(n) === arch) ?? fitLook(arch,citizens[0],citizens,7,() => true)[1];
+    const q = guest(npc), seed = hashString(npc.uuid), hM = slot.h * realHs(npc,seed,slot.h);
+    const a = stepGuest(q,slots,.03), expected = lookFor(npc,arch,seed,hM);
+    assert.equal(a.npc,npc);
+    assert.equal(a.arch,arch);
+    assert.deepEqual([a.hM,a.avatar,a.lk,a.c,a.carry],[hM,expected.avatar,expected.lk,expected.c,expected.carry]);
+    const onDuty = stepGuest({ ...guest(npc), duty:'server', col:0x34404a }, slots, .03);
+    assert.equal(onDuty.npc, npc);
+    assert.deepEqual([onDuty.hM,onDuty.lk,onDuty.wf], [a.hM,[arch === 'kr-senior-m' ? a.lk[0] : -Math.abs(a.lk[0]),...a.lk.slice(1)],a.wf]);
+    assert.equal(onDuty.carry, arch === 'kr-senior-m' ? expected.carry : undefined);
+    const { back, ...acc } = expected.avatar.acc || {};
+    assert.deepEqual(onDuty.avatar,{ ...expected.avatar, acc, colors:{ ...expected.avatar.colors, top:'#34404a' } },'keep face and fit');
+    const done = stepGuest(guest(npc), slots, .03);
+    assert.deepEqual([done.avatar,done.carry],[expected.avatar,expected.carry],'outfit and bags restored after work');
+    assert.equal(a.st.seatHeight,.47);
+    assert.equal(a.gaitMode,-2);
+    assert.equal(stepGuest(q,slots,.03),a);
+    q.mode = 'walk'; q.x += .03;
+    assert.equal(stepGuest(q,slots,.03).gaitSpeed,1);
+    q.an = 2;
+    assert.equal(stepGuest(q,slots,.03).gaitMode,2);
+    q.y = -1e4;
+    assert.equal(stepGuest(q,slots,.03),undefined);
+  }
+  const npc = citizens[0], base = citizenAvatar(npc);
+  const saved = { ...base, acc:{ ...base.acc, back:['backpack','#715373'] } }, snapshot = JSON.stringify(saved);
+  const staff = stepGuest({...guest({...npc,local:true,profile:saved}),duty:'staff',col:0x012345},slots,.03);
+  assert.equal(staff.avatar.acc.back, undefined);
+  assert.equal(staff.avatar.colors.top,'#012345');
+  assert.equal(staff.c,0x012345);
+  assert.equal(JSON.stringify(saved),snapshot);
+  const q = guest(npc), a = stepGuest(q,slots,.03);
+  // Room actors are submitted only after promotion. No outdoor instance belongs to them.
+  assert.equal(a._idx,-1);
+  const street = {...a, _idx:0, guestScene:null, guestLayer:null}, o = new THREE.Group(), phone = new THREE.Group();
+  let builds = 0;
+  globalThis.__game = { avatar:{ makeDouble(profile,{carry}) {
+    builds++; o.add(new THREE.Group());
+    return { obj:o, step(dt,v,clip,source) {
+      assert.deepEqual([profile,carry],[source.avatar,source.carry],'cached clothes match the current role');
+      if (source.gesture === 'phone') o.add(phone);
+    }, dispose() {} };
+  } } };
+  const close = createNearAvatars({scene, THREE, slots, low:true});
+  const frame = who => close.step(.03,[who],0,0);
+  frame(street); await Promise.resolve(); frame(street);
+  assert.equal(o.parent,scene);
+  mesh.setMatrixAt(0,new THREE.Matrix4()); frame(a);
+  assert.equal(mesh.instanceMatrix.array[0],1);
+  assert.equal(o.parent,rs); assert.equal(a._av,1);
+  q.mode='stand'; q.an=-1; frame(stepGuest(q,slots,.03));
+  assert.equal(phone.parent,o);
+  o.traverse(n => assert.ok(n.layers.isEnabled(5)));
+  close.hideAll();
+  assert.equal(rs.children.length,0); assert.ok(!o.visible);
+  o.traverse(n => assert.ok(!n.layers.isEnabled(5)));
+  frame(street);
+  assert.equal(o.parent,scene); assert.ok(o.visible); assert.equal(builds,1);
+  const work = stepGuest({...guest(npc),duty:'server',col:0x012345}, slots, .03);
+  for (const person of [work,street]) {
+    for (let i=0; i<4; i++) { frame(person); await Promise.resolve(); }
+    assert.equal(person._av,1);
+    assert.equal(o.parent,person.guestScene || scene);
+  }
+  close.dispose();
+}
+
 // Use the actual avatar manager and all nine sets of GLBs. Only DOM, file loading and GPU rendering are stubbed.
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGeo, getSh, lruG } from '../src/streamer.js';
@@ -191,6 +294,42 @@ for (const [arch, [sex]] of Object.entries(ARCH)) {
   const p = citizenAvatar(n, arch), d = await mgr.makeDouble(p);
   const worn = root => root.getObjectByName('Chest').children.filter(o => o.name === 'avatar-acc');
   const bags = worn(d.obj);
+  if (arch === 'kr-worker') {
+    assert.equal(d.profile.trim,'work');
+    const byName = {};
+    d.obj.traverse(m => { if (m.isSkinnedMesh) byName[m.material.name] = m; });
+    for (const [material,colour] of Object.entries({Worker_Vest:'#e06d1d',Worker_Yellow:'#d8e63a',LightBrown:p.colors.top,
+      Brown:p.colors.bottom,Brown2:'#222730',Grey:'#2c2826',Black:'#1b1918'}))
+      assert.equal('#'+byName[material].material.color.getHexString(),colour,material);
+    // Cast down in head space. Hair may hang below the cuff but cannot
+    // poke through the crown when the camera approaches the worker.
+    const cap = d.obj.getObjectByName('Head').children.find(o => o.name === 'avatar-acc');
+    assert.equal(d.profile.acc.hat[0],'cap');
+    d.obj.updateMatrixWorld(true);
+    const {position,color} = cap.geometry.attributes, cloth = new THREE.Color(p.acc.hat[1]);
+    const faces = [], tint = new THREE.Color();
+    let edge = Infinity;
+    for (let i = 0; i < position.count; i += 3) {
+      if (tint.fromBufferAttribute(color,i).getHex() !== cloth.getHex()) continue;
+      const face = [0,1,2].map(j => new THREE.Vector3().fromBufferAttribute(position,i+j));
+      for (const v of face) edge = Math.min(edge,v.y);
+      faces.push(face);
+    }
+    const hair = byName.Hair, toCap = cap.matrixWorld.clone().invert().multiply(hair.matrixWorld);
+    const ray = new THREE.Ray(new THREE.Vector3(),new THREE.Vector3(0,-1,0)), hit = new THREE.Vector3(), v = hit.clone();
+    let checked = 0;
+    for (let i=0; i<hair.geometry.attributes.position.count; i++) {
+      hair.getVertexPosition(i,v).applyMatrix4(toCap);
+      if (v.y <= edge+.001) continue;
+      checked++; ray.origin.set(v.x,1,v.z);
+      assert.ok(faces.some(([a,b,c]) => ray.intersectTriangle(a,b,c,false,hit) && hit.y >= v.y),'hair crosses cap at '+v.toArray());
+    }
+    assert.ok(checked>500);
+  } else if (arch === 'kr-senior-m') {
+    assert.equal(p.top,'m-worker-top');
+    assert.notEqual(d.profile.trim,'work');
+    assert.equal(d.profile.acc.hat,undefined);
+  }
   assert.equal(bags.length, +!!packs[arch], arch + ' keeps the pack in the near rig');
   if (bags.length) {
     const {position,color} = bags[0].geometry.attributes;
@@ -240,6 +379,257 @@ for (const [arch, [sex]] of Object.entries(ARCH)) {
   d.dispose();
 }
 console.log('[PASS] all nine GLB bodies, height, proportions, world position and possession');
+
+// The same joint names can have different quantized bind spaces. Check
+// the final animated vertices in world coordinates, including the wrists.
+for (const [arch, [sex]] of Object.entries(ARCH)) {
+  const p = citizenAvatar({uuid:'coat-'+arch,age:arch.includes('child')?8:49,sex:sex==='f'?'여자':'남자'},arch);
+  let pieces;
+  function* compare(...args) {
+    const before = args[1].pc.filter(x => x.m.visible);
+    yield* batchOutfit(...args);
+    pieces = before.filter(x => !x.m.visible);
+  }
+  const d = await mgr.makeDouble(p,{batchOutfit:compare});
+  const b = d.obj.getObjectByName('npc-outfit');
+  assert.ok(b && pieces.length>1,arch+' has one outfit draw');
+  assert.ok(pieces.every(x=>x.sl!=='head' && !/^skin/i.test(x.m.material.name)));
+  const q = new THREE.Vector3(), v = q.clone();
+  for (const mode of [2,-2]) {
+    d.obj.position.set(1234,5,-2345);
+    d.obj.rotation.y=.43;
+    const a={sit:mode<0,st:mode<0?{seatHeight:.47}:null,gaitSpeed:mode>0?3:0,gaitMode:mode,yaw:.43};
+    for(let i=0;i<15;i++) d.step(1/30,a.gaitSpeed,undefined,a);
+    d.obj.updateMatrixWorld(true);
+    let k=0, worst=0;
+    for(const {m} of pieces) for(let i=0;i<m.geometry.attributes.position.count;i++) {
+      m.getVertexPosition(i,q).applyMatrix4(m.matrixWorld);
+      b.getVertexPosition(k++,v).applyMatrix4(b.matrixWorld);
+      worst=Math.max(worst,q.distanceTo(v));
+    }
+    assert.equal(k,b.geometry.attributes.position.count);
+    assert.ok(worst<1e-5,arch+' moving cloth '+worst);
+  }
+  let freed=0;
+  b.geometry.addEventListener('dispose',()=>freed++);
+  const twin=await mgr.makeDouble({...p,colors:{...p.colors,bottom:'#693827'}},{batchOutfit});
+  const other=twin.obj.getObjectByName('npc-outfit');
+  assert.equal(other.geometry,b.geometry);
+  assert.notEqual(other.material,b.material);
+  d.dispose();
+  assert.equal(freed,0);
+  assert.ok(!AV.avatarNightMats().has(b.material));
+  twin.dispose();
+  assert.equal(freed,1);
+  assert.ok(!AV.avatarNightMats().has(other.material));
+}
+console.log('[PASS] skinned outfits share geometry, retain joint positions and release their dyes');
+
+// The day/night registry must not retain every visitor ever seen. Wear
+// the same jacket twice, let the first guest leave, then release the last.
+{
+  const p = citizenAvatar({uuid:'indoor-dye',age:34,sex:'남자'},'kr-office-m');
+  (await mgr.makeDouble(p)).dispose();
+  const warm = AV.avatarNightMats().size;
+  for (const color of ['#89401d','#acbbcc','#f1ea72']) {
+    const profile={...p,colors:{...p.colors,top:color}};
+    const first = await mgr.makeDouble(profile,{batchOutfit});
+    const next = await mgr.makeDouble(profile,{batchOutfit});
+    const material = actor => {
+      let m;
+      actor.obj.traverse(o=>{if(o.material?.color?.getHexString()===color.slice(1)) m=o.material;});
+      return m;
+    };
+    const dye=material(first);
+    assert.ok(dye);
+    assert.equal(material(next),dye);
+    first.dispose();
+    assert.ok(AV.avatarNightMats().has(dye));
+    next.dispose();
+    assert.ok(!AV.avatarNightMats().has(dye));
+    assert.equal(AV.avatarNightMats().size,warm);
+  }
+}
+console.log('[PASS] the last guest releases a shared dye, with no growth across new palettes');
+
+// One close diner, real seating geometry and real finger chains. Exercise the
+// arm not occupied by a bag or walking cane, with the room far from the origin.
+{
+  const manifest=JSON.parse(read('models/citizens/manifest.json'));
+  const slots=new Map(manifest.archetypes.map(v=>[v.id,{h:v.heightM}]));
+  const V=(...p)=>new THREE.Vector3(...p);
+  for (const [arch] of slots) {
+    const npc=citizens.find(n=>pickCitizenArchetype(n)===arch) ?? fitLook(arch,citizens[0],citizens,7,()=>true)[1];
+    const q={npc,x:1123.25,y:32.48,z:-3364.51,yaw:Math.PI,tableYaw:Math.PI,mode:'sit',seatHeight:.47};
+    const a=stepGuest(q,slots,.03), hand=a.carry?0:1, side=hand?-1:1;
+    let rig, grip, tip;
+    function* inspect(...args) { rig=args[1]; yield* batchOutfit(...args); }
+    const d=await mgr.makeDouble(a.avatar,{carry:a.carry,batchOutfit:inspect}), foot=d.obj.position.y;
+    const wrist=rig.pb[12+hand], elbow=rig.pb[2+hand], sp=rig.sp;
+    const lip=sp.l.clone().lerp(sp.r,.5).addScaledVector(sp.u,-.76*sp.d)
+      .addScaledVector(sp.f,((sp.dp?.get('0.00,-0.76')||0)+.032)*sp.d);
+    const s=q.spoon={x:q.x+side*.04,y:q.y+(hand ? .821 : .808),z:q.z-.401,rest:V(side,-.05,.22).normalize(),
+      place(point,axis) { grip=point.clone(); tip=point.clone().addScaledVector(axis,.146); }};
+    // Include sleeves and fingertips. A safe wrist centre can still put
+    // the fingers through the near edge when the hand leaves the lap.
+    const arm=[], point=V();
+    d.obj.traverseVisible(m=>{
+      if (!m.isSkinnedMesh) return;
+      const {skinIndex}=m.geometry.attributes;
+      const limb=m.skeleton.bones.map(b=>{
+        for (let p=b;p;p=p.parent) if (p===rig.pb[hand]) return true;
+        return false;
+      });
+      const ix=[];
+      for (let i=0;i<skinIndex.count;i++) if (limb[skinIndex.getX(i)]) ix.push(i);
+      if (ix.length) arm.push({m,ix});
+    });
+    assert.ok(arm.length,arch);
+    let prev;
+    for (let i=0;i<=54;i++) {
+      s.weight=Math.min(1,i/26);
+      s.pick=Math.max(0,Math.min(1,(i-26)/8));
+      s.lift=Math.max(0,(i-34)/20);
+      q.lean=.16*s.lift**3;
+      stepGuest(q,slots,1/30);
+      d.obj.position.set(q.x,q.y+foot,q.z); d.obj.rotation.y=q.yaw;
+      grip=null; d.step(1/30,0,undefined,a);
+      const e=elbow.getWorldPosition(V()), w=wrist.getWorldPosition(V());
+      if(prev) assert.ok(e.distanceTo(prev)<.10,arch+' elbow continuity');
+      prev=e;
+      d.obj.updateMatrixWorld(true);
+      for (const {m,ix} of arm) for (const j of ix) {
+        m.getVertexPosition(j,point).applyMatrix4(m.matrixWorld);
+        const f=q.z-point.z,h=point.y-q.y;
+        if (f>.25 && h>.71 && h<.75 || f>.27 && h>.69 && h<.72)
+          assert.fail(arch+' table intersection at frame '+i+', height '+h+', forward '+f);
+      }
+      if (rig.item) {
+        const contact=rig.item.getWorldPosition(V());
+        assert.ok(contact.distanceTo(rig.pb[13].localToWorld(V(0,.123,-.029)))<.001);
+        assert.ok(Math.abs(contact.x-q.x)<.31,arch+' item extends into next seat');
+        assert.ok(q.z-contact.z<.15,arch+' item crosses tabletop');
+      }
+      if(i<26) { assert.equal(grip,null); continue; }
+      assert.ok(grip && grip.distanceTo(wrist.localToWorld(V(0,.123,-.029)))<.002,arch+' palm contact');
+      assert.ok(w.y>q.y+.78,arch+' wrist over table');
+      if(!s.lift) assert.ok(tip.distanceTo(V(s.x,s.y,s.z))<.01,arch+' dish contact');
+      if(s.lift===1) assert.ok(tip.distanceTo(rig.pb[9].localToWorld(lip))<.015,arch+' lip contact');
+    }
+    q.mode='walk'; stepGuest(q,slots,.03); grip=null; d.step(.03,1,undefined,a);
+    assert.ok(!grip && !rig.mealArm.held);
+    // Cafe chairs and stools use the same rig, but unlike a park bench
+    // there is no spare seat under a hanging bag.
+    if (rig.item) for (const h of [.445,.75]) for (const turn of [-.28,.28]) {
+      q.mode='sit'; q.seatHeight=h; q.tableYaw=Math.PI/2; q.yaw=q.tableYaw+turn;
+      q.spoon=null; q.lean=.07;
+      d.obj.visible=false;
+      for (let i=0;i<14;i++) {
+        stepGuest(q,slots,1/30);
+        d.obj.position.set(q.x,q.y+foot,q.z); d.obj.rotation.y=q.yaw;
+        d.step(1/30,0,undefined,a); d.obj.visible=true;
+      }
+      d.obj.updateMatrixWorld(true);
+      const item=rig.item, grip=item.getWorldPosition(V());
+      assert.ok(grip.distanceTo(rig.pb[13].localToWorld(V(0,.123,-.029)))<.001);
+      if (item.cane) {
+        const bottom=item.localToWorld(V(0,-item.drop,0));
+        assert.ok(bottom.y>=q.y && bottom.y<q.y+.026, 'stool must not lift cane off floor');
+        assert.ok(Math.abs(bottom.z-q.z-.29)<.028, 'cane follows the chair through a turn');
+      } else {
+        const shoulder=rig.pb[1].getWorldPosition(V()), elbow=rig.pb[3].getWorldPosition(V());
+        const box=new THREE.Box3().setFromObject(item,true);
+        assert.ok(shoulder.y-elbow.y>.45*shoulder.distanceTo(elbow),arch+' shoulder raised');
+        assert.ok(box.min.y>q.y && box.max.y<q.y+h+.13,arch+' handle height');
+        assert.ok(box.min.z>q.z+.215 && box.max.z<q.z+.35,arch+' bag through cafe chair');
+      }
+      if (turn > 0) {
+        // The seat record disappears on the first frame of getting up.
+        q.mode='stand';
+        const prev=grip.clone(), prevElbow=rig.pb[3].getWorldPosition(V());
+        for (let i=0;i<14;i++) {
+          stepGuest(q,slots,1/30);
+          d.step(1/30,0,undefined,a); d.obj.updateMatrixWorld(true);
+          const p=item.getWorldPosition(V()), e=rig.pb[3].getWorldPosition(V());
+          assert.ok(p.distanceTo(prev)<.11 && e.distanceTo(prevElbow)<.12, arch+' arm jumped on leaving the table');
+          prev.copy(p); prevElbow.copy(e);
+        }
+        // The chair and guest can agree on the same heading across -π/+π.
+        if (h===.445) {
+          q.tableYaw=Math.PI;
+          const rot=new THREE.Quaternion(), head=rot.clone(), now=rot.clone();
+          for (let j=0;j<32;j++) {
+            q.mode=j<18?'sit':'stand';
+            const yaw=Math.PI+.125*Math.cos(j*.183);
+            q.yaw=Math.atan2(Math.sin(yaw),Math.cos(yaw));
+            stepGuest(q,slots,1/30);
+            d.obj.rotation.y=q.yaw; d.step(1/30,0,undefined,a); d.obj.updateMatrixWorld(true);
+            if (j) {
+              assert.ok(rot.angleTo(item.getWorldQuaternion(now))<.26, arch+' prop spins across π');
+              assert.ok(head.angleTo(rig.pb[9].getWorldQuaternion(now))<.30, arch+' head spins across π');
+            }
+            item.getWorldQuaternion(rot); rig.pb[9].getWorldQuaternion(head);
+          }
+        }
+      } else {
+        // The same pooled model, hidden indoors, returns on a street.
+        const street={...a, sit:false, st:null, lean:0, wt:0, fadeMode:null, gaitMode:0};
+        d.obj.visible=false;
+        d.obj.position.set(q.x,q.y+foot,q.z);
+        d.step(1/30,0,undefined,street); d.obj.visible=true; d.obj.updateMatrixWorld(true);
+        assert.ok(rig.pb[4].getWorldPosition(V()).y-q.y>.43*a.hM, arch+' street inherited a chair');
+      }
+    }
+    d.dispose();
+  }
+}
+console.log('[PASS] diners pick up utensils, reach the bowl and lips, then release the hand');
+
+// Generate the same school companions seen on the pavement. Sample the
+// skin, not just the wrist joint, as the hands pass round the knees.
+for (const [i, seatHeight] of [.4389, .51975].entries()) {
+  const parent = citizens[i], seed = hashString(parent.uuid);
+  const [arch, npc] = fitLook('kr-child-girl', parent, citizens, seed, () => true);
+  const hs = realHs(npc, hashString(npc.uuid), 1.18);
+  const a = { arch, npc, hs0:seed, hs, p:.35, x:0, z:0, _gy:0, yaw:0, gesture:'none',
+    ...lookFor(npc, arch, seed, hs * 1.18) };
+  const d = await mgr.makeDouble(a.avatar), root = d.obj, skin = root.getObjectByName('Cube037');
+  const joints = skin.skeleton.bones.map(b => /^(LowerArm|Wrist|Index|Middle|Ring|Pinky|Thumb)/.test(b.name));
+  const hand = meshPanel(skin, k => joints[skin.geometry.attributes.skinIndex.getX(k)]);
+  const panels = ['Cube016_1','Cube016','avatar-acc'].map(n => meshPanel(root.getObjectByName(n)));
+  const shirt = root.getObjectByName('Cube037_1'), parts = shirt.skeleton.bones.map(b => b.name);
+  panels.push(meshPanel(shirt, k => !parts[shirt.geometry.attributes.skinIndex.getX(k)].includes('Arm')));
+  assert.ok(hand.faces.length && panels.every(p => p.faces.length));
+  a.st = { seatHeight, trail:[0,0,0,.58] };
+  const dy = root.position.y;
+  for (let f=0; f<74; f++) {
+    const speed = f<14 ? 1.26 : 0;
+    a.st.rest = f>=22;
+    a.sit = a.st.rest && f<50;
+    stepGait(a,speed/30,1/30,speed>0,a.sit ? -2 : 0);
+    root.position.y = dy;
+    d.step(1/30,speed,undefined,a);
+    a._av = 1;
+    root.updateMatrixWorld(true);
+    hand.update();
+    for (const target of panels) {
+      target.update();
+      assert.ok(!crosses(hand,target) && !crosses(target,hand), 'hand through uniform, knee or pack '+[i,f]);
+    }
+  }
+  // The ordinary solo umbrella uses this grip position relative to the
+  // pavement. A non-uniform scale used to pull the hand off the shaft.
+  a.st = null;
+  a.soloCanopy = { x:.21, y:a.avatar.heightM+.39, z:.34, solo:true, weight:1 };
+  const grip = new THREE.Vector3(.21, a.soloCanopy.y-.77, .34);
+  for (let f=0; f<12; f++) {
+    stepGait(a,1.1/30,1/30,true);
+    d.step(1/30,1.1,undefined,a);
+    const palm = root.getObjectByName('WristL').localToWorld(new THREE.Vector3(0,.123,-.029));
+    assert.ok(palm.distanceTo(grip)<.001, 'uniform shoulder changed umbrella grip');
+  }
+  d.dispose();
+}
 
 // Original crowd props are part of the GLB, not the person's inventory.
 // Verify actual hand and prop positions after the near rig takes over.

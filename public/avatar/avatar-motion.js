@@ -222,6 +222,12 @@ export function createMotion(THREE, opt = {}) {
       const fd = mo.fid && FIDS[mo.fid.k];
       if (fd) { const u = mo.fid.t / fd[0]; addP(iw * sm(mo.fid.t / .45) * sm((fd[0] - mo.fid.t) / .5), fd[1](u, mo.fid.t, mo.fid.s, ins)); }
     }
+    if (mo.readF) {
+      const w = sm(mo.readF);
+      P.to[0] += .08*w;
+      P.hd[0] = ease(P.hd[0], .39 - .1*sw + .018*Ms(t*2), w);
+      P.hd[1] = ease(P.hd[1], .09*Ms(t*1.6), w);
+    }
     let n = P.dy * P.dy; for (const a of P.a) for (const v of a) n += v * v; for (const v of [...P.to, ...P.hd, ...P.F, ...P.K]) n += v * v;
     return n > 1e-6;
   }
@@ -355,7 +361,7 @@ export function createMotion(THREE, opt = {}) {
     }
   }
 
-  function holdItem(ins, citizen) {
+  function holdItem(ins, citizen, width) {
     const { item, w:root } = ins, { cane, drop } = item;
     const upper = ins.pb[1], elbow = ins.pb[3], wrist = ins.pb[13];
     const arm = ins.itemArm ||= armPose(true);
@@ -395,17 +401,36 @@ export function createMotion(THREE, opt = {}) {
       y = ease(y, floor + (mo.seatHeight || .462) + .015 + drop*k, sit) + .63*k*sit*(1-sit);
     }
     const goal = _tg.copy(root.position).addScaledVector(_Rt, x*k).addScaledVector(_Fw, z*k);
+    // At a table the next chair is only .70 m away. Keep the handle
+    // beside the chair and angle the cane under the table, clear of the rim.
+    const table = mo.tableYaw != null && sit;
+    if (table) {
+      const yaw=mo.tableYaw, r=k/width;
+      const ahead = cane ? .14 : .095;
+      goal.x=ease(goal.x,root.position.x+(citizen.x-root.position.x-.29*Mc(yaw)+ahead*Ms(yaw))*r,sit);
+      goal.z=ease(goal.z,root.position.z+(citizen.z-root.position.z+.29*Ms(yaw)+ahead*Mc(yaw))*r,sit);
+      item.rotation.x=ease(item.rotation.x,cane ? (mo.seatHeight>.6 ? -.20 : -.92) : 0,sit);
+      y=ease(y,floor+(cane ? .013+k*drop*Mc(item.rotation.x) : (mo.seatHeight || .462)+.03),sit);
+    }
+    // Yaw around the table normal before tilting the cane.
+    if (table || item.rotation.y) {
+      let turn = table ? mo.tableYaw - citizen.yaw : 0;
+      if (Ma(turn) > PI) turn -= Math.round(turn / (2 * PI)) * (2 * PI);
+      item.rotation.set(item.rotation.x, turn * sit, 0, 'YXZ');
+    }
     goal.y = y;
     // Knuckles down along the strap, palm toward the leg.
-    const pitch = .204 + (cane ? .35*sit : 0);
+    const pitch = table ? ease(.204, -.21, sit) : .204 + (cane ? .35*sit : 0);
     bend.copy(_Fw).multiplyScalar(-Mc(pitch)).addScaledVector(_Up,-Ms(pitch));
     dir.copy(_Up).multiplyScalar(-Mc(pitch)).addScaledVector(_Fw,Ms(pitch));
-    const angle = .11 + (cane ? .24 : .68)*sit;
+    const angle = table ? ease(.11, .28, sit) : .11 + (cane ? .24 : .68)*sit;
     dir.multiplyScalar(Mc(angle)).addScaledVector(_Rt,-Ms(angle));
     hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
     goal.sub(_p2.set(0,.123*k,-.029*k).applyQuaternion(hand));
-    arm.raise = .77*sit + (cane ? .3 : 1.35)*sit*(1-sit);
-    if (!reach(upper,elbow,wrist,arm,goal,1,-.65 + (cane ? .46 : .34)*sit)) return;
+    // Lead with the elbow while the cane is swinging under the table.
+    arm.raise = (table ? (cane ? .05 : .38) : .77)*sit + (cane ? (table ? 2.6 : .3) : 1.35)*sit*(1-sit);
+    const spread = table ? (cane ? .19 : .52) : (cane ? .46 : .34);
+    if (!reach(upper,elbow,wrist,arm,goal,1,-.65+spread*sit)) return;
     if (!arm.active) {
       // Unlike the umbrella grip these fingers never release or change
       // sides. Cache the solved shape in wrist space for the whole clip.
@@ -591,7 +616,7 @@ export function createMotion(THREE, opt = {}) {
 
   // Rest the hands on the actual thighs, palms angled down and inward.
   // Hold the wrist height relative to the knee as the torso breathes.
-  function restHand(ins, i, side) {
+  function restHand(ins, i, side, dinner) {
     const upper = ins.pb[i], elbow = ins.pb[i+2], wrist = ins.pb[i+12];
     if (!upper || !elbow || !wrist) return;
     const arm = ins.lapArm ||= armPose();
@@ -602,17 +627,134 @@ export function createMotion(THREE, opt = {}) {
     // fingers inside the hem, following the slope of each side of the fold.
     // Fractions of the posed thigh, sampled offline across seat heights.
     const skirt = ins.p?.legs === 'f-formal-legs';
-    const span = skirt ? (i ? .235 : .325) : (i ? .36 : .5) + (mo.seatStyle & 2 ? .025 : -.01) * side;
-    const lift = skirt ? (i ? .363 : .293) : .243;
+    // On shorter thighs the hands cover more of the fold. Move the
+    // palms apart and relax the elbows clear of the backpack straps.
+    const short = skirt ? sm((.478 - len) * 10.75) : 0;
+    const span = skirt ? (i ? .235 + .06*short : .325 - .065*short) : (i ? .36 : .5) + (mo.seatStyle & 2 ? .025 : -.01) * side;
+    const lift = skirt ? (i ? .363 + .049*short : .293 + .022*short) : .243;
     const goal = _tg.copy(a).lerp(b, span).addScaledVector(_Up, len * lift)
-      .addScaledVector(_Rt, side * (skirt ? i * len * .027 : .012));
-    dir.subVectors(b,a).addScaledVector(_Rt, -side * (skirt ? len * (i ? .2 : .166) : .075))
-      .addScaledVector(_Up, skirt ? len * (i ? -.011 : .027) : -.053).normalize();
+      .addScaledVector(_Rt, side * (skirt ? len * (i ? .027 + .031*short : .098*short) : .012));
+    // Bring long sleeves back from the lip of the dining table.
+    if (dinner && !skirt) {
+      const x = Ms(mo.tableYaw), z = Mc(mo.tableYaw);
+      const back = Mx(0,(goal.x-dinner.x)*x + (goal.z-dinner.z)*z - .18);
+      goal.x -= x*back; goal.z -= z*back;
+    }
+    // Bring the hands round the rising knees before lowering them. The
+    // same arc plays backwards when standing, with no clip or state added.
+    if (skirt && mo.sitW < 1) {
+      const arc = len * (1 - mo.sitW);
+      goal.addScaledVector(_Rt, side * arc * .3).addScaledVector(_Up, arc * .42).addScaledVector(_Fw, arc * .4);
+    }
+    dir.subVectors(b,a).addScaledVector(_Rt, -side * (skirt ? len * (i ? .2 + .137*short : .166 - .11*short) : .075))
+      .addScaledVector(_Up, skirt ? len * (i ? -.011 + .028*short : .027 + .01*short) : -.053).normalize();
     bend.crossVectors(dir, _Up).normalize();
-    if (skirt) bend.applyAxisAngle(dir, -side * (i ? .29 : .23));
+    if (skirt) bend.applyAxisAngle(dir, -side * (i ? .29 - .06*short : .23 - .217*short));
     hand.setFromRotationMatrix(_m.makeBasis(bend, dir, _ax.crossVectors(bend,dir)));
     upper.getWorldPosition(start);
-    reach(upper,elbow,wrist,arm,goal,sm(mo.seatPhase * 1.4),side * .26);
+    reach(upper,elbow,wrist,arm,goal,sm(mo.seatPhase * 1.4),side * (.26 + .7*short));
+  }
+
+  // The two hands meet the lower corners before the book rises. Attach it to
+  // the same root as the wrists so width changes preserve the grip.
+  function readBook(ins, sides) {
+    const { w, pb } = ins, book = mo.book;
+    if (!pb[0] || !pb[1] || !pb[2] || !pb[3] || !pb[12] || !pb[13]) return;
+    const arm = ins.pageArm ||= { ...armPose(), center: V3(), normal: V3(), along: V3() };
+    const { start, dir, bend, hand, center, normal, along } = arm;
+    const k = w.scale.y, grip = sm(mo.readF * 2.2), lift = sm((mo.readF - .46) / .54);
+    const tilt = .22 + lift * (.18 + .018*Ms(mo.t*1.35));
+    normal.copy(_Up).multiplyScalar(Mc(tilt)).addScaledVector(_Fw,-Ms(tilt));
+    along.copy(_Fw).multiplyScalar(Mc(tilt)).addScaledVector(_Up,Ms(tilt));
+    center.copy(pb[0].getWorldPosition(_p1)).lerp(pb[1].getWorldPosition(_p2),.5);
+    // Draw the book in as it rises. The elbows stay bent, wrists in line with the forearms.
+    center.addScaledVector(_Fw, (.34 - .02*lift)*k).addScaledVector(_Up, (-.254 + .144*lift)*k);
+    if (book) {
+      if (book.parent !== w) w.add(book);
+      book.position.copy(center).applyMatrix4(_m.copy(w.matrixWorld).invert());
+      book.rotation.x = -tilt;
+      book.visible = grip >= .999;
+    }
+    for (let i = 0; i < 2; i++) {
+      const side = sides[i], wrist = pb[i+12];
+      const goal = _tg.copy(center).addScaledVector(_Rt, side*.120*k)
+        .addScaledVector(normal,(ins.p?.body==='f'?-.025:-.020)*k).addScaledVector(along,-.172*k);
+      dir.copy(along).addScaledVector(_Rt,-side*.065).addScaledVector(normal,-.016).normalize();
+      bend.crossVectors(normal,dir).normalize().applyAxisAngle(dir,side*.22);
+      hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
+      pb[i].getWorldPosition(start);
+      reach(pb[i],pb[i+2],wrist,arm,goal,grip,side*.36);
+      // Roll the thumb around the fore-edge. The metacarpal stays under
+      // the cover while the pad rests on the outer margin of the page.
+      const digits = arm[i] ||= [[.177,.026,-.102],[.156,.04955,-.095],[.128,.0495,-.083]].map(([x,y,z],j) => {
+        const b = wrist.getObjectByName('Thumb' + (j+1) + (i ? 'R' : 'L'));
+        return b?.children[0] && [b,b.quaternion.clone(),x,y,z];
+      }).filter(Boolean);
+      arm.active = true;
+      for (const [bone, saved, x, y, z] of digits) {
+        saved.copy(bone.quaternion);
+        goal.copy(center).addScaledVector(_Rt,x*side*k).addScaledVector(normal,y*k).addScaledVector(along,z*k);
+        aimHand(bone,bone.children[0],goal,grip);
+      }
+    }
+  }
+
+  // The bowl belongs to the table, the lips to this particular head.
+  // Reach with the free arm. A cane or bag keeps its own hand.
+  function eat(ins, spoon, i, side, width) {
+    const {pb,sp,w} = ins, upper=pb[i], elbow=pb[i+2], wrist=pb[i+12];
+    if (!sp || !upper || !elbow || !wrist || !pb[9]) return;
+    const arm = ins.mealArm ||= {...armPose(), tip:V3(), axis:V3(), grip:V3()};
+    const {start,dir,bend,hand,tip,axis,grip} = arm;
+    const weight=(spoon.weight+sm(spoon.weight))*.5, lift=spoon.lift;
+    const arc=weight<1 ? Ms(PI*weight) : 0;
+    const ratio=w.scale.y/width, root=w.position;
+    if (sp.lips) tip.copy(sp.lips);
+    else tip.copy(sp.l).lerp(sp.r,.5).addScaledVector(sp.u,-.76*sp.d);
+    tip.addScaledVector(sp.f,.058*sp.d);
+    pb[9].localToWorld(tip);
+    tip.lerp(_p1.set(root.x+(spoon.x-root.x)*ratio,spoon.y,root.z+(spoon.z-root.z)*ratio),1-lift);
+    tip.addScaledVector(_Up,.03*Ms(PI*lift));
+    axis.copy(_Rt).multiplyScalar(-side*.83).addScaledVector(_Fw,-.48-.39*lift).addScaledVector(_Up,-.43+.55*lift).normalize();
+    if (spoon.pick<1) axis.lerp(spoon.rest,1-sm(spoon.pick)).normalize();
+    bend.copy(axis).multiplyScalar(side);
+    dir.copy(_Fw).addScaledVector(_Up,.12+lift*.52);
+    dir.addScaledVector(bend,-dir.dot(bend)).normalize();
+    hand.setFromRotationMatrix(_m.makeBasis(bend,dir,_ax.crossVectors(bend,dir)));
+    upper.getWorldPosition(start);
+    wrist.getWorldScale(_p1);
+    const goal=_tg.copy(tip).addScaledVector(axis,-.146*ratio);
+    goal.y=tip.y-.146*axis.y;
+    goal.sub(_p2.set(0,.123*_p1.y,-.029*_p1.z).applyQuaternion(hand));
+    if (weight<1) {
+      // Pass the table edge on the outside before extending over it.
+      const high=sm((start.y-spoon.y)*6.4);
+      goal.lerp(wrist.getWorldPosition(_p1),1-weight).addScaledVector(_Fw,-.23*arc).addScaledVector(_Up,(.068+.078*high)*arc*sm((weight-.15)*2.5))
+        .addScaledVector(_Rt,side*(.138+.018*high)*arc);
+      hand.slerp(wrist.getWorldQuaternion(_pq),1-weight);
+    }
+    arm.fixed=weight===1; // wrist.getWorldScale refreshed the arm chain
+    arm.raise=.96-.32*arc;
+    if (!reach(upper,elbow,wrist,arm,goal,sm(weight*11),.35*side)) return;
+    if (weight<1) {
+      const fore=dir.subVectors(wrist.getWorldPosition(_p1),elbow.getWorldPosition(_p2)).normalize();
+      _d.set(0,1,0).applyQuaternion(wrist.getWorldQuaternion(_pq));
+      rotW(wrist,bend.crossVectors(_d,fore).normalize(),_d.angleTo(fore)*arc);
+    }
+    if (!arm.active) {
+      closeHand(arm,wrist,i?'R':'L',1);
+      for (const f of arm.active) { f[2]=f[0].quaternion.clone(); f[0].quaternion.copy(f[1]); }
+    }
+    for (const [bone,saved,q] of arm.active) {
+      saved.copy(bone.quaternion);
+      if (weight===1) bone.quaternion.copy(q); else bone.quaternion.slerp(q,weight);
+    }
+    arm.held=true;
+    if (weight<1) return;
+    wrist.localToWorld(grip.set(0,.123,-.029));
+    grip.x=root.x+(grip.x-root.x)/ratio;
+    grip.z=root.z+(grip.z-root.z)/ratio;
+    spoon.place(grip,axis);
   }
 
   function overlay(ins, citizen) {
@@ -644,7 +786,9 @@ export function createMotion(THREE, opt = {}) {
       // On a high stool the legs dangle and the hips stay centred.
       const edge = Mn(.085, Mx(0, 1 - stature)) * (1 - sm((height - .5) * 6));
       // A walking citizen already transfers weight at the world anchor.
-      shift = (citizen?.st?.trail ? 0 : .34 * sm(mo.seatPhase * 4) * (1 - mo.sitW)) + edge * mo.sitW;
+      // A table is already directly ahead of the knees.
+      const approach = mo.tableYaw != null ? .40 * mo.sitW : .34 * sm(mo.seatPhase * 4);
+      shift = (citizen?.st?.trail ? 0 : approach * (1 - mo.sitW)) + edge * mo.sitW;
     }
     const p = !seated && (mo.pivot || !citizen && (mo.arrive || mo.moveW > .01 && !mo.air && !mo.landT && !mo.hitT && mo.swW < .01
       && ins.ac?.idle?.isRunning?.() && (ins.ac.walk?.isRunning?.() || ins.ac.run?.isRunning?.())
@@ -668,9 +812,14 @@ export function createMotion(THREE, opt = {}) {
       // Driver overlays use the same joint axes and foot correction as seated citizens.
       if (citizen.driverSeat) addP(citizen.driverSeat, { F: [1.36, 1.36], K: [1.1, 1.1], a: both([.13, .85, .65]) });
       if (citizen.knock) addP(1, { a: [[.12, 0, .14], [.15, .72 + .53 * citizen.knock, .96, .65]], to: [.13, -.12, 0] });
-      const q = citizen.pq || 0, lean = q < .5 ? -q * .14 : (q - .5) * .44;
+      const q = citizen.pq || 0, lean = citizen.spoon ? .16*citizen.spoon.lift**3 : q < .5 ? -q * .14 : (q - .5) * .44;
       P.to[0] += lean;
       P.hd[0] += lean * .25;
+      if (citizen.spoon) {
+        const take=Ms(PI*sm(citizen.spoon.weight));
+        P.to[0]-=.24*take;
+        P.hd[0]+=.31-.22*citizen.spoon.lift+.20*take;
+      }
       if (Ma(citizen.hdY || 0) > .01 || seated && citizen.chat) P.hd[1] = citizen.hdY || 0;
       if (seated && mo.seatTalk) {
         const shoulder = mo.seatTalk * (citizen.hdY || 0) * .18;
@@ -700,7 +849,7 @@ export function createMotion(THREE, opt = {}) {
     // 회전 축을 추출하면 손끝이 화면 바깥으로 간다. 휴대폰도 같은 부모라
     // 계산을 마친 뒤 폭을 돌려놔도 손과 화면의 상대 위치는 유지된다.
     const scale = ins.w.scale, sx = scale.x, sz = scale.z;
-    if (ins.item || p || seated || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
+    if (ins.item || p || seated || mo.readF || mo.fid?.k === 'phone' || mo.fid?.k === 'sleeve') scale.x = scale.z = scale.y;
     ins.w.updateMatrixWorld(true);
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
@@ -710,11 +859,18 @@ export function createMotion(THREE, opt = {}) {
     });
     if (to) { rotW(to, _Rt, P.to[0]); rotW(to, _Up, P.to[1]); rotW(to, _Fw, P.to[2]); to.updateMatrixWorld(true); }
     if (hd) { rotW(hd, _Rt, P.hd[0]); rotW(hd, _Up, P.hd[1]); rotW(hd, _Fw, P.hd[2]); }
+    // Match the crowd's relaxed shoulder angle while the wrist hangs
+    // well below the shoulder. A raised hand (wave, umbrella, phone) stays free.
+    const hem = ins.p?.legs === 'f-formal-legs' && !ins.item ? .14 * (1-mo.sitW) * (1-mo.swW) : 0;
     [[aL, fL, wL], [aR, fR, wR]].forEach(([u, l, wr], i) => {
       if (!u || (i && ins.item)) return;
       const [o, f, e, tu, ti, tb] = P.a[i], s = S[i];
       u.parent.updateMatrixWorld(true);
-      rotW(u, _Fw, s * o); rotW(u, _Rt, -f);
+      const out = hem && wr ? hem * sm(((u.matrixWorld.elements[13] - wr.matrixWorld.elements[13]) / scale.y - .14) * 6) : 0;
+      rotW(u, _Fw, s * (o + out)); rotW(u, _Rt, -f);
+      // A non-uniform parent skews the world quaternion. Keep the arm
+      // unit-length so the umbrella solver still reaches the same grip.
+      if (out && scale.x !== scale.y) u.quaternion.normalize();
       if (!l || Ma(e) < 1e-3) return;
       // 팔꿈치: 아래팔이 목표 방향(앞 + 위 tu + 안쪽 ti - 뒤 tb) 쪽으로 접히게 축을 그때그때 구하고, 목표를 지나쳐 꺾이지 않게 e는 최대치로만 쓴다
       u.updateMatrixWorld(true); l.getWorldPosition(_p1); (wr || l.children[0])?.getWorldPosition(_p2);
@@ -843,11 +999,15 @@ export function createMotion(THREE, opt = {}) {
       f.matrixAutoUpdate = false;
       f.matrixWorldNeedsUpdate = true;
     });
-    if (seated && ins.cl !== 'wave') {
-      restHand(ins, 0, S[0]);
-      if (!ins.item) restHand(ins, 1, S[1]);
+    if (seated && ins.cl !== 'wave' && !(mo.readF > .46)) {
+      const spoon = citizen?.spoon, side = ins.item ? 0 : 1;
+      const table = mo.tableYaw != null && citizen;
+      if (!spoon || side || spoon.weight<1) restHand(ins, 0, S[0],table);
+      if (!ins.item && (!spoon || spoon.weight<1)) restHand(ins, 1, S[1],table);
+      if (spoon) eat(ins,spoon,side,S[side],sx);
     }
-    if (ins.item) holdItem(ins, citizen);
+    if (mo.readF && !citizen && !ins.item) readBook(ins, S);
+    if (ins.item) holdItem(ins, citizen, sx);
     if (scale.x !== sx || scale.z !== sz) {
       scale.x = sx; scale.z = sz;
       ins.w.updateWorldMatrix(true, false);
@@ -946,7 +1106,13 @@ export function createMotion(THREE, opt = {}) {
       if (!cue && Ma(mo.listenYaw) + mo.listenNod < .001) mo.listenYaw = mo.listenNod = 0;
     }
     // 가만히 선 시간이 쌓이면 잔동작을 고르고, 움직이면 바로 풀어 준다
-    const idle = grounded && !busy && !mo.moving && !sitting && !mo.landT && !mo.hitT && !jumping && !falling;
+    const reading = state.home?.room?.act;
+    if (reading?.book || mo.readF) {
+      mo.book = reading?.book;
+      mo.readF = mo.book ? Mn(1, (mo.readF || 0) + dt*1.7, .46 + (reading.dur - reading.t)*1.4) : Mx(0, mo.readF - dt*3);
+      if (mo.book) { mo.fid = null; mo.idleW = 0; }
+    }
+    const idle = grounded && !busy && !mo.readF && !mo.moving && !sitting && !mo.landT && !mo.hitT && !jumping && !falling;
     mo.still = idle ? mo.still + dt : 0;
     if (state.gesture !== mo.hint) {
       mo.hint = state.gesture;
@@ -970,7 +1136,7 @@ export function createMotion(THREE, opt = {}) {
     mo.sym = mo.idleW < .1 && mo.moveW < .02 && Ma(mo.turn) < .05 && ((mo.jumpW > .9 && mo.jv !== 1) || mo.landT > 0 || mo.sitW > .9) && mo.fallW < .05;
     return { hold: inW || mo.swW > .05 || walkAir || falling || jumping || mo.landT > 0 || sitting, fly: !!fleet?.paraOpen };
   }
-  return { mo, step, overlay, critique, fidgets: FIDK, set force(v) { mo.force = v || null; }, sit(height) { mo.seatHeight = height; mo.seatRequested = true; } };
+  return { mo, step, overlay, critique, fidgets: FIDK, set force(v) { mo.force = v || null; }, sit(height, yaw) { mo.seatHeight = height; mo.tableYaw = yaw; mo.seatRequested = true; } };
 }
 
 // 걷기, 달리기 클립의 제 속도(디딘 발이 뒤로 밀리는 속도, 키 1.74/1.61 m 기준으로 잰 값, tests/avatar-motion.mjs가 다시 잰다): 남 걷기 1.34, 달리기 3.02,
@@ -1005,12 +1171,15 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   // directions, including a close-up streamed in while getting up.
   state.benchPhase = a.st?.rest ? a.st.seatPhase : null;
   if (state.benchPhase != null) motion.mo.seatHeight = a.st.seatHeight;
+  // A cached diner re-entering the street has no chair to rise from.
+  else if (!a.sit && ins.w.visible === false && a.fadeMode !== -2) state.benchPhase = 0;
   if (a.sit && a.st?.seatHeight > 0) {
     // An avatar streaming in partway through a rest inherits the crowd pose.
     if (a.gaitMode === -2) motion.mo.seatPhase = a.fadeMode == null || !Number.isFinite(a.fadeTime) ? 1 : (a.fadeTime - dt) / .38;
     const talk = motion.mo.seatTalk || 0;
     motion.mo.seatTalk = talk + ((a.chat ? 1 : 0) - talk) * Mn(1, dt * 5);
-    motion.sit(a.st.seatHeight);
+    // Keep the furniture axes for the whole release after stepGuest clears a.st.
+    motion.sit(a.st.seatHeight, a.st.tableYaw);
   } else if (motion.mo.seatTalk) motion.mo.seatTalk = 0;
   const busy = a.gesture === 'none' || !!clip || a.talkT > 0 || a.chat || a.grT > 0;
   motion.step(dt, state, null, spd, busy);
@@ -1044,6 +1213,14 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
 }
 
 export function restoreGrip(ins) {
+  if (ins.mealArm?.held) {
+    for (const [bone,saved] of ins.mealArm.active) bone.quaternion.copy(saved);
+    ins.mealArm.held=false;
+  }
+  if (ins.pageArm?.active) {
+    for (let i=0;i<2;i++) for (const [b,q] of ins.pageArm[i]) b.quaternion.copy(q);
+    ins.pageArm.active = false;
+  }
   if (ins.rainArm?.active) {
     for (const [joint,saved] of ins.rainArm.active) joint.quaternion.copy(saved);
     if (ins.rainArm.other) for (const [joint,saved] of ins.rainArm.other) joint.quaternion.copy(saved);

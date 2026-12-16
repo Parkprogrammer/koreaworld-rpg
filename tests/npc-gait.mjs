@@ -11,7 +11,7 @@ import { create as places } from '../public/npc/npc-places.js';
 import { rainWalk } from '../public/npc/walking.js';
 
 const tpl = JSON.parse(fs.readFileSync('public/data/npc/templates.json'));
-const previous = new THREE.InstancedBufferAttribute(new Float32Array(3), 3);
+const previous = new THREE.InstancedBufferAttribute(new Float32Array(4), 4);
 for (const [index, arch] of tpl.ar.entries()) for (const hz of [30, 60, 120]) {
   const a = { p: .25, arch, hs: 1.07, wf: .95 }, dt = 1 / hz;
   const stride = getArchetypeCadence(arch).strideLen * a.hs * a.wf;
@@ -55,7 +55,7 @@ for (const [key, value] of tpl.ui.gl.slice(0, 4)) sh.vertexShader = sh.vertexSha
 const geo = create(THREE);
 blendPoses(sh); geo.blink(sh); geo.look(sh);
 const shader = sh.vertexShader;
-assert.match(shader, /attribute vec3 aFade;/);
+assert.match(shader, /attribute vec4 aFade;/);
 assert.ok(shader.indexOf('if(aFade.z>0.') > shader.indexOf('bM(_b0,_y0'));
 assert.ok(shader.indexOf('if(aFade.z>0.') < shader.indexOf('float _hq='));
 assert.ok(shader.includes('float _pq=') && shader.includes('if(uv.y>5.)'));
@@ -383,3 +383,5 @@ for (let i = 0; i < 32; i++) {
 }
 assert.ok(arrivals.size > 15);
 console.log('[PASS] staggered rest cues, interruptions, weather, daylight and age');
+
+await import('./crowd-grip.mjs');

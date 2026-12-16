@@ -40,6 +40,18 @@ const mkG = {
     g.computeVertexNormals();
     return g;
   },
+  // A panelled crown has straighter sides than a beanie. Keep the
+  // standard short swept cut under the fabric without raising the peak.
+  fieldCap: () => {
+    const g = new THREE.SphereGeometry(1, 18, 7, 0, PI*2, 0, PI/2), p = g.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const x=p.getX(i), y=p.getY(i), z=p.getZ(i);
+      const k=(x**4+y**4+z**4)**-.25;
+      p.setXYZ(i,x*k,y*k,z*k);
+    }
+    g.computeVertexNormals();
+    return g;
+  },
   strap: strapMesh,
   panel: () => new THREE.PlaneGeometry(1, 1),
   box: () => new THREE.BoxGeometry(1, 1, 1),
@@ -75,7 +87,7 @@ function collector() {
 }
 
 // e: 머리 범위 { x0,x1,y0,y1,z0,z1 (머리카락 포함 윗머리), sx0,sx1,sz0,sz1 (피부), fz (눈 앞면 깊이) } 단위 d
-export function buildHeadAcc(sp, e, acc, dark) {
+export function buildHeadAcc(sp, e, acc, dark, field) {
   // 눈 기준 축은 왼손 좌표계일 수 있다(삼각형 감김이 뒤집혀 한쪽 면만 그리는 재질에서 안 보임): 오른손 좌표계로 맞춘다
   const rh = new THREE.Vector3().crossVectors(sp.u, sp.f).dot(sp.rt) > 0, rt = rh ? sp.rt : sp.rt.clone().negate();
   const c = collector(), o = sp.l.clone().add(sp.r).multiplyScalar(.5), B = { rt, u: sp.u, f: sp.f, o, k: sp.d };
@@ -94,9 +106,11 @@ export function buildHeadAcc(sp, e, acc, dark) {
       c.add(geo('cyl', 1, 1, 20, true), B, [cx, y0 + .1, cz], [R[0] * 1.03, .26, R[2] * 1.03], 0, dark(hc));
       c.add(geo('sph', 10, 8), B, [cx, y0 + ry + .08, cz], [.22, .2, .22], 0, dark(hc));
     } else if (id === 'cap') {
-      c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx, y0, cz], R, 0, hc);
-      c.add(geo('cyl', 1, 1, 18), B, [cx, y0 + .02, Mx(e.z1, fz) + .35], [rx * .78, .07, .78], 0, dark(hc));
-      c.add(geo('sph', 8, 6), B, [cx, y0 + ry, cz], [.09, .06, .09], 0, dark(hc));
+      if (field) { R[1] = ry0*1.07; c.add(geo('fieldCap'), B, [cx,y0,cz], R, 0, hc); }
+      else c.add(geo('sph', 18, 10, 0, PI / 2), B, [cx, y0, cz], R, 0, hc);
+      if (field) c.add(geo('cyl',1,1,18), B, [cx,y0+.02,cz+R[2]+.24], [rx,.082,.81], [.13,0,0], dark(hc));
+      else c.add(geo('cyl', 1, 1, 18), B, [cx, y0 + .02, Mx(e.z1, fz) + .35], [rx * .78, .07, .78], 0, dark(hc));
+      c.add(geo('sph', 8, 6), B, [cx, y0 + R[1], cz], [.09, .06, .09], 0, dark(hc));
     } else if (id === 'bucket') {
       c.add(geo('cyl', .82, 1, 20), B, [cx, y0 + ry * .45, cz], [R[0], ry * .9, R[2]], 0, hc);
       c.add(geo('cyl', 1, 1.45, 22, true), B, [cx, y0 - .02, cz], [R[0] * 1.02, .22, R[2] * 1.02], 0, hc);

@@ -1,6 +1,7 @@
 // 가까운 시민은 플레이어와 같은 아바타를 쓴다. 한 번에 한 몸만 만들고, 도착 전에는 인스턴스가 계속 보인다.
 // 데스크톱 6명, 저사양 1명. 대화 상대를 우선하고 경계에서 1.5 m 이내의 거리 차이로 교대하지 않는다.
 import { citizenAvatar } from './citizen-avatar.js';
+import { batchOutfit } from '../avatar/outfit-batch.js';
 
 export function createNearAvatars({ scene, low, THREE, slots }) {
   const cache = new Map(), hidden = new THREE.Matrix4().makeScale(0, 0, 0);
@@ -14,7 +15,11 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
     && !(a.st && !(a.wt > 0)) && Number.isFinite(a._gy);
   function release(e) {
     if (e.a) { e.a._av = 0; e.a = null; }
-    if (e.d) e.d.obj.visible = false;
+    if (!e.d) return;
+    const o = e.d.obj;
+    o.visible = false;
+    if (o.parent !== scene) scene.add(o); // detach before the room disposes its scene
+    if (e.layer != null) { o.traverse(n => n.layers.disable(e.layer)); e.layer = null; }
   }
   function drop(uid) {
     const e = cache.get(uid);
@@ -34,7 +39,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       // The player may have left while the avatar module was loading.
       if (!stillNeeded()) return;
       if (!mgr?.makeDouble) throw new Error('no avatar');
-      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded, carry: a.carry });
+      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded, carry: a.carry, batchOutfit });
       if (!d) return;
       if (off || cache.get(uid) !== e) { d.dispose(); return; }
       // dressInst가 이미 키, 체형 너비와 발바닥 높이를 맞췄다. 등방 배율로 다시 덮지 않는다.
@@ -101,7 +106,15 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       o.userData.hM = a.hM;
       e.d.step(dt, a.gaitSpeed || 0, a.wv > 0 ? 'wave' : undefined, a, a === speaker ? a._bt : '');
       // 이번 프레임에 실제로 그리는 대상만 접는다. 교대 시 한 프레임 겹치거나 사라지지 않는다.
-      slots.get(a.arch).m.setMatrixAt(a._idx, hidden);
+      if (a._idx >= 0) slots.get(a.arch).m.setMatrixAt(a._idx, hidden); // 손님은 근접 선택 뒤에만 인스턴스를 쓴다
+      if (a.guestScene) {
+        if (o.parent !== a.guestScene) a.guestScene.add(o);
+        // A phone may be attached to the rig after the first frame.
+        if (a.guestLayer != null && (e.layer !== a.guestLayer || e.children !== o.children.length)) {
+          e.layer = a.guestLayer; e.children = o.children.length;
+          o.traverse(n => n.layers.enable(e.layer));
+        }
+      }
       o.visible = true;
       a._av = 1;
     }

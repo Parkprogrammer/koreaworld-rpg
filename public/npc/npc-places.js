@@ -54,6 +54,25 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   if (!t && !shared) a.passGrip = null;
 }
 
+// Give the instanced arm the same world handle as the detailed rig.
+// Undo the body scale and post-skin torso pitch. The sign selects the
+// hand. Three 8-bit coordinates fit exactly in one Float32 component.
+function crowdGrip(a, slot, grip, c, s) {
+  if (!slot?.pivot || a._gy == null) return;
+  const i = a._idx, mode = slot.r[i*3+1], q = (mode - Math.round(mode))/.38;
+  const t = q < .5 ? -q*.14 : (q-.5)*.44, ct = cos(t), st = sin(t);
+  // Separation has already nudged a.x/z for the next tick. This frame
+  // still uses the previously submitted matrix in a busy crowd.
+  const m = slot.m?.instanceMatrix.array, k = i*16;
+  const width = a.hs * (a.wf || 1), dx = grip.x-(m?.[k+12] ?? a.x), dz = grip.z-(m?.[k+14] ?? a.z);
+  const x = (c*dx-s*dz)/width, y = (grip.y-.77-a._gy)/a.hs, z = (s*dx+c*dz)/width;
+  const {y:cz,z:cy} = slot.pivot;
+  const side = a.carry || x>=0 ? 1 : -1;
+  const localY = cy + (y-cy)*ct + (z-cz)*st, localZ = cz - (y-cy)*st + (z-cz)*ct;
+  slot.fade.setW(i,side*(byte(x*160+96)*65536 + byte(localY*128)*256 + byte(localZ*160+96)));
+}
+const byte = x => min(255,max(0,Math.round(x)));
+
 // NPC 장소별 일상 (번들 밖 모듈, src/npc/index.js가 준비 뒤 한 번 불러옴. 실패하면 기존 군중 그대로)
 //   mul: 출퇴근 시간 지하철역 주변, 등하교 시간 학교 주변, 밤 번화가(홍대, 이태원, 강남역, 신촌, 건대) 청크의 보행 인파 배율
 //   ar : 새로 나오는 군중의 모습 (학교 앞 아이, 학생 / 역 앞 직장인 / 공원 어르신), 확률은 places.json k
@@ -492,7 +511,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       return nw.concat(out);
     },
     // 소품: 비 올 때 우산(모든 시민), 반려견 산책 중인 사람 옆의 강아지. InstancedMesh 2개 (draw call 2)
-    props(all, rain, bT = performance.now() / 1e3) {
+    props(all, rain, bT = performance.now() / 1e3, slots) {
       if (!pr) pr = mkProps();
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
@@ -552,16 +571,20 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if (ns < 8 && a._cid?.startsWith('sn:') && a._cid.endsWith(':0')) { m4.makeRotationY(a.yaw + PI).setPosition(a.x + sy * 1.1, a.y, a.z + cy * 1.1); pr.sm.setMatrixAt(ns, m4); pr.sm.setColorAt(ns++, col.setHex(0xf8fafc)); }
         const sun = !rain && ps && !a.sit && (q >>> 3) % 100 < PS.p; // 양산 (K.psol, 추정)
         const shared = rain && a.sharedCanopy?.weight > 0 && a.sharedCanopy;
-        if ((rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
+        if ((!slots || a._gy != null) && (rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
           const grip = shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
           const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
-          const side = (a.carry || q & 1 ? .21 : -.21) + beat[0], h = a.hM || 1.6;
+          // A short walker cannot reach an adult's forward offset. Keep
+          // the shaft lateral enough to pass the brim and clear the face.
+          const h = a.hM || 1.6, reach = max(.67,min(1,h*(a.wf || 1)/1.73));
+          const side = (a.carry || q & 1 ? .21 : -.21) * max(.78,reach) + beat[0];
           // Follow the hips through the same sit/stand fade as the body.
           // A fixed fraction of standing height puts a short user's grip
           // below the lap and the canopy through the head on entry.
           const fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
           const sit = a.sit ? 1 - fade : a.fadeMode === -2 ? fade : 0;
-          const forward = .34 + beat[2] + max(0,h-1.68)*.3 + sit*(.092+.23*(1-sit));
+          const run = a.gaitMode === 2 ? 1-fade : a.fadeMode === 2 ? fade : 0;
+          const forward = .1*run*reach + (.34*reach + .225*(1-reach)*sit) + beat[2] + max(0,h-1.68)*.3 + sit*(.092+.23*(1-sit));
           grip.x = a.x + cy * side + sy * forward;
           grip.z = a.z - sy * side + cy * forward;
           grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .39 + beat[1];
@@ -570,7 +593,11 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
           m4.setPosition(grip.x+.77*m4.elements[4],grip.y+.77*(m4.elements[5]-1),grip.z+.77*m4.elements[6]);
           if (!shared) { a.soloCanopy = grip; lastHolder = a; }
           // Keep the shared umbrella visible even when the instance pool is full.
-          if (nu === 96 && lastHolder) lastHolder.passGrip = lastHolder.soloCanopy = null;
+          if (nu === 96 && lastHolder) {
+            lastHolder.passGrip = lastHolder.soloCanopy = null;
+            if (lastHolder._gy != null) slots?.get(lastHolder.arch)?.fade.setW(lastHolder._idx,0);
+          }
+          crowdGrip(a, slots?.get(a.arch), grip, cy, sy);
           const slot = nu < 96 ? nu++ : 95;
           pr.u.setMatrixAt(slot, m4);
           pr.u.setColorAt(slot, col.setHex(sun ? PS.c[q % PS.c.length] : K.umb[q % K.umb.length]));

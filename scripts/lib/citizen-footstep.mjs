@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getArchetypeCadence } from '../../public/npc/core.js';
-import { joint, point, bagClip, caneClip } from './citizen-rig.mjs';
+import { joint, point, place as about, bagClip, caneClip } from './citizen-rig.mjs';
 export { joint };
 
 function rotate(m, p, angle) {
@@ -72,6 +72,11 @@ export async function fitCitizenWalk(pack, data) {
       const o = at(f,b);
       return new Matrix4().set(...Array.from(data.subarray(o, o+12), n => n / quantScale), 0, 0, 0, 1);
     };
+    const store = (f, b, matrix) => {
+      const raw = matrix.transpose().elements.slice(0, 12).map(x => Math.round(x * quantScale));
+      if (raw.some(x => !Number.isFinite(x) || x < -32768 || x > 32767)) throw Error('Invalid citizen walk pose');
+      data.set(raw, at(f,b));
+    };
     const poses = Array.from({ length: walkFrames }, (_, f) => Array.from({ length: bones }, (_, b) => matrix(f,b)));
     const held = arch.id === 'kr-senior-m' ? [] : null;
     const legs = [14, 17].map(b => {
@@ -111,6 +116,22 @@ export async function fitCitizenWalk(pack, data) {
         data[k+11] += dz;
       }
     }
+    // The school uniform flares past the relaxed hands. Rotate the whole
+    // hanging chain about the shoulder, preserving elbow and wrist angles.
+    // The left hand is busy in the greeting and phone clips.
+    if (arch.id === 'kr-child-girl') for (const b of [7,11]) {
+      const pivot = joint(poses, b-1, b);
+      const angle = b === 7 ? .14 : -.14;
+      for (let f=0; f<32; f++) {
+        if (f>=20 && (b === 7 || f>=24 && f<28)) continue;
+        const shoulder = point(poses[f]?.[b-1] || matrix(f,b-1), pivot);
+        const rotation = about(shoulder, shoulder, new Matrix4().makeRotationZ(angle));
+        for (let j=b; j<b+3; j++) {
+          if (poses[f]) poses[f][j].premultiply(rotation);
+          else store(f, j, matrix(f,j).premultiply(rotation));
+        }
+      }
+    }
     const stride = getArchetypeCadence(arch.id).strideLen;
     const hold = bagClip(poses, arch);
     const plant = held && caneClip(poses, held, stride, false);
@@ -120,11 +141,7 @@ export async function fitCitizenWalk(pack, data) {
       for (const matrix of pose) matrix.elements[13] -= floor;
       plant?.(pose, f);
       hold?.(pose);
-      for (const [b, matrix] of pose.entries()) {
-        const raw = matrix.transpose().elements.slice(0, 12).map(x => Math.round(x * quantScale));
-        if (raw.some(x => !Number.isFinite(x) || x < -32768 || x > 32767)) throw Error('Invalid citizen walk pose');
-        data.set(raw, at(f,b));
-      }
+      for (const [b, m] of pose.entries()) store(f, b, m);
     }
   }
 }

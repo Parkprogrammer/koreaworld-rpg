@@ -1,11 +1,18 @@
 // 거리 인스턴스, 근접 아바타, 깃든 몸이 공유하는 외모. 키는 core.js의 나이별 추정값이다.
 import { archAvatar, archLook, packLin, WIDTH } from '../avatar/look.js';
 import { hashString, pickCitizenArchetype, realHs } from './core.js';
+import { stepGait } from './gait.js';
 
 export function citizenAvatar(n, arch = pickCitizenArchetype(n), seed = hashString(n?.uuid), heightM, look = archLook(n, arch, seed)) {
   if (n?.local && n.profile) return n.profile;
   const height = heightM ?? realHs(n, seed, 1.68) * 1.68;
   const avatar = archAvatar(n, arch, { heightM: height }, look, seed);
+  if (arch === 'kr-worker') {
+    avatar.trim = 'work';
+    // The vertex-coloured accessory has no cloth light wrap.
+    avatar.acc.hat = ['cap','#436488'];
+    avatar.colors.shoes = '#2c2826';
+  }
   // These three crowd meshes already contain the commuter or school pack.
   if (arch === 'kr-youth-m') avatar.acc.back = ['backpack', '#242830'];
   if (arch === 'kr-child-boy' || arch === 'kr-child-girl') avatar.acc.back = ['backpack', '#f4c422'];
@@ -30,5 +37,45 @@ export function lookFor(n, arch, seed, heightM) {
   const { bw, acc } = avatar;
   const colors = n?.local ? { ...archAvatar(n, arch, {}, look, seed).colors, ...avatar.colors } : avatar.colors;
   return { avatar, look, carry: n?.local ? undefined : hands[arch], wf: WIDTH[bw + 2] || 1, c: parseInt(colors.top.slice(1), 16),
-    lk: [packLin(colors.skin), packLin(colors.hair), packLin(colors.bottom) * (acc?.glasses ? -1 : 1)] };
+    // Hair sign selects the ivory sleeve on the instanced jacket. _lk takes abs.
+    lk: [packLin(colors.skin), packLin(colors.hair) * (avatar.trim === 'varsity' ? -1 : 1), packLin(colors.bottom) * (acc?.glasses ? -1 : 1)] };
+}
+
+// A room controls the route. Only the visible pose and clothing belong here.
+// The same citizen can be seen outdoors later, so never edit a saved profile.
+export function stepGuest(q, slots, dt) {
+  if (q.y === -1e4 || !Number.isFinite(q.y)) return; // waiting outside the door
+  let a = q.lk;
+  if (!a) {
+    const npc = q.npc || { uuid: String(q.uid || q.id), age: q.age || (q.kid ? 9 : 40), sex: q.sex || '여자' };
+    const arch = pickCitizenArchetype(npc), sl = slots.get(arch);
+    if (!sl) return;
+    const hs0 = hashString(npc.uuid), h = sl.h || 1.68, hs = realHs(npc, hs0, h), hM = h * hs;
+    a = q.lk = { npc, arch, sl, hs0, hs, hM, ...lookFor(npc, arch, hs0, hM), x:q.x, z:q.z, p:q.p || 0, _idx:-1,
+      guestScene:q.guestScene, guestLayer:q.guestLayer };
+    if (q.duty) {
+      if (arch !== 'kr-senior-m') { // keep a walking cane
+        a.lk[0] = -Math.abs(a.lk[0]); // hide bags on the crowd mesh too
+        a.carry = undefined;
+      }
+      const acc = { ...a.avatar.acc };
+      delete acc.back;
+      a.avatar = { ...a.avatar, acc };
+    }
+    if (Number.isInteger(q.col)) {
+      a.c = q.col;
+      a.avatar = { ...a.avatar, colors:{ ...a.avatar.colors, top:'#' + q.col.toString(16).padStart(6,'0') } };
+    }
+  }
+  const walking = q.mode === 'walk', sit = q.mode === 'sit';
+  const d = !walking ? 0 : q.an === 2 ? dt * 3 : Math.min(2.2 * dt, Math.hypot(q.x - a.x, q.z - a.z));
+  a.x = q.x; a.z = q.z; a.yaw = q.yaw || 0; a._gy = q.y;
+  a.sit = sit; a.wt = +sit; a.spoon = sit && q.spoon;
+  if (sit) { (a.st ||= {}).seatHeight = q.seatHeight || .45; a.st.tableYaw = q.tableYaw; } else a.st = null;
+  a.nodWeight = q.nod || 0;
+  a.lean = q.lean || 0; a.smile = q.smile ?? .3;
+  a.pq = q.lean ? .5 + q.lean / .44 : 0;
+  a.gesture = q.an === -1 ? 'phone' : 'none';
+  a.phase = stepGait(a, d, dt, walking, sit ? -2 : q.an ?? 0);
+  return a;
 }

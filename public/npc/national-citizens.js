@@ -30,7 +30,8 @@ export function createDirectory({ areas, origin }, tables, { citizens }, routine
         [], {}, hashString, [], names);
       const { home, work, leisure, shelter } = n.anchors;
       for (const [i, anchor] of [home, work, leisure, shelter].entries()) Object.assign(anchor, point(i));
-      return Object.assign(n, { uuid, planW, planR, plan: rest ? planR : planW,
+      // Keep the local cast ID for this area only. Saves keep their original key.
+      return Object.assign(n, { streetId: n.uuid, uuid, planW, planR, plan: rest ? planR : planW,
         occupation: traits.occupation, hobbies_and_interests: traits.hobbies.join(', '),
         persona: [n.region, traits.occupation, ...traits.hobbies].join(', ') });
     });

@@ -480,6 +480,7 @@ function buildFaceMesh(s, fIdx, fx) {
   if (mp) {
     ax = rt; af = f; qe = q;
     const mid = midOf(s), y = -.76, fv = faceDepth(s, 0, y), z = fv == null ? -.04 : fv - .04;
+    s.lips ||= mid.clone().addScaledVector(u,y*d).addScaledVector(f,(z+.072)*d);
     if(fx.mouth===1) push(stroke('smile',1,false,true),0x6b3431,mid,.396,.094,1,0,y,z);
     else for (const [g, hex, sx, sy, sz, ox, oy, oz, rz] of mp) push(FGEO[g], hex, mid, sx, sy, sz, ox, y + oy, z + oz, rz);
   }
@@ -512,10 +513,15 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   const live = new Set(), inUse = f => (act && f(act)) || [...live].some(f);
   const resA = p => (assetUrl ? assetUrl(p) : p);
   const fGltf = u => gltfC.get(u) || gltfC.set(u, loader.loadAsync(u).catch(e => { gltfC.delete(u); throw e; })).get(u);
-  const paintFor = (src, hex, dk, trim = '') => {
+  // A street or shop can see thousands of different outfits. Only keep
+  // their dyes while a cached double owns them. The wardrobe is separate.
+  const doubleC = new Map();
+  const dye = (owner, src, hex, dk, trim = '') => {
+    const dyes = owner.dyes, cache = dyes ? doubleC : paintC;
     const k = `${src.uuid}|${hex || ''}${dk ? 'd' : ''}|${trim}`;
-    let m = paintC.get(k);
-    if (!m) { m = src.clone(); if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); paintC.set(k, m); }
+    let m = cache.get(k);
+    if (!m) { m = src.clone(); if (hex && m.color) { m.color.set(hex); if (dk) m.color.multiplyScalar(.72); } if (trim) tailor(m, trim); nightOf(m); cache.set(k, m); }
+    if (dyes) { dyes.push(k); m.dyeUsers = (m.dyeUsers || 0)+1; }
     return m;
   };
 
@@ -656,6 +662,14 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   const sameP = (a, b) => a && b && a.body === b.body && PARTS.every(s => a[s] === b[s]) && (hairIdOf(a) || null) === (hairIdOf(b) || null);
   const dispInst = ins => {
     if (!ins) return;
+    ins.outfit?.();
+    if (ins.dyes) {
+      for (const k of ins.dyes) {
+        const m = doubleC.get(k);
+        if (!--m.dyeUsers) { doubleC.delete(k); m.dispose(); }
+      }
+      ins.dyes.length = 0;
+    }
     if (ins.phone) { ins.phone.geometry.dispose(); ins.phone.material.dispose(); }
     ins.mx.stopAllAction(); ins.mx.uncacheRoot(ins.m); ins.w.removeFromParent();
     dispFm(ins); dispAcc(ins); if (ins.ft) { ins.ft.rt.dispose(); for (const m of ins.ft.mats.values()) m.dispose(); ins.ft = null; }
@@ -825,11 +839,12 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
         x.g0 ||= x.m.geometry; x.m.geometry = shapedGeo(x.m, x.g0, ins.sp, p.fs ?? 1, p.ns ?? 1);
       }
     }
-    const ak = JSON.stringify(p.acc || {}); if (ins.ak === ak) return;
+    const field = p.trim === 'work' && p.head === 'm-suit-head' && !p.hair;
+    const ak = JSON.stringify(p.acc || {}) + +field; if (ins.ak === ak) return;
     dispAcc(ins); ins.ak = ak;
     const add = (g, par) => { if (!g || !par) return; const m = Object.assign(new THREE.Mesh(g, accMat), { name: 'avatar-acc', castShadow: shCast, frustumCulled: false }); par.add(m); ins.am.push(m); };
     accMat.gradientMap ||= gradMap();
-    if (ins.hx) add(buildHeadAcc(ins.sp, ins.hx, p.acc || {}, darkHex), ins.hb);
+    if (ins.hx) add(buildHeadAcc(ins.sp, ins.hx, p.acc || {}, darkHex, field), ins.hb);
     if (ins.cb) add(buildBackAcc(ins.cb, p.acc || {}, darkHex), ins.chb);
   }
 
@@ -938,6 +953,8 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     return { sc0: sc, minY, hx, chb, cb, sh0: sh.map(([b, v]) => [b, v.clone()]), ak: '', am: [], pb, ankles, wy: w.position.y, p: { body: p.body, head: p.head, top: p.top, legs: p.legs, feet: p.feet, hair: hId }, hId: p.head, sp, hb, sh, w, m: model, mx, ac, pc, cl: null, fk: '', fm: null, lk: '' };
   }
 
+  // Preserve the panels in the field outfit. The senior shares the same base shirt.
+  const fieldColors = { Worker_Vest:'#e06d1d', Worker_Yellow:'#d8e63a', Brown2:'#222730', Black:'#1b1918' };
   function paintInst(ins, p) {
     dressInst(ins, p);
     // 원래 눈썹(0)은 모델 눈썹이라 큰 눈(eyeCfg)과 겹친다. 그때는 눈 크기에 맞춰 올린 일자 눈썹(1)을 대신 그린다
@@ -956,11 +973,13 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     }
     const lk = `${p.trim || ""}|${JSON.stringify(p.colors)}|${p.face}|${bw}`; if (ins.lk === lk) return; ins.lk = lk;
     const hasH = ins.pc.some(x => x.sl === AVC[32] && x.src.some(s => isHair(s.name)));
+    const paintFor = dye.bind(null,ins);
     for (const x of ins.pc) {
       const hex = p.colors[COP[x.sl]], sk = p.colors.skin || DEF_SKIN;
+      const field = p.trim === 'work' && p[x.sl]?.startsWith('m-worker-');
       const ms = x.src.map((s, i) => isSkin(s.name) ? paintFor(s, sk, reT(4, s.name))
         : (x.sl === 'top' && p.top.endsWith('-suit-top') && (s.name === 'White' || s.name === 'Tie')) ? s
-        : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn) ? paintFor(s, hex, 0, x.sl === "top" ? p.trim : "")
+        : (x.sl === AVC[32] ? hasH && isHair(s.name) : i === x.mn || field && s.name === 'Brown') ? paintFor(s, field ? fieldColors[s.name] || hex : hex, 0, x.sl === 'top' && !field ? p.trim : '')
           : (x.sl === AVC[32] && ins.sp && ((p.face && isEye(s.name) && i !== x.mn) || (bw && reT(5, s.name)))) ? hideMat : s);
       x.m.material = ms.length > 1 ? ms : ms[0];
     }
@@ -1313,7 +1332,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
       swRow(UI.colorLabel.hair, dc.hair, UI.swatch.hair, v => setC('hair', v), true);
     } else if (tab === 'outfit') {
       for (const sl of ['top', 'legs', 'feet']) partChips(sl, UI.slotLabel[sl]);
-      const designs = [['varsity', '배색 점퍼'], ['stripe', '마린 줄무늬'], ['track', '트랙 라인']].filter(([v]) => trimFor(draft.top, v));
+      const designs = [['varsity', '배색 점퍼'], ['stripe', '마린 줄무늬'], ['track', '트랙 라인'], ['check', '윈도페인 체크'], ['pin', '핀스트라이프'], ['argyle', '아가일 니트']].filter(([v]) => trimFor(draft.top, v));
       if (designs.length) chips('옷 무늬', [['', '무지'], ...designs], draft.trim || '', trim => setD({ ...draft, trim }));
       for (const k of ['top', 'bottom', 'shoes']) swRow(UI.colorLabel[k], dc[k], UI.swatch[k], v => setC(k, v), true);
     } else if (tab === 'acc') {
@@ -1678,9 +1697,14 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // A short, silent approximation from the visible text, not an audio clock.
   // One Hangul block per beat. Close for bilabials, round for ㅗ/ㅜ, let
   // punctuation pause, and leave the chosen resting expression untouched.
-  function speak(ins, dt, line, mouth) {
+  function speak(ins, dt, line, mouth, bite) {
     if (!ins.ftOn || !(mouth === 1 || mouth === 7 || mouth === 9)) return;
     const f = ins.ft, v = f.speech.value;
+    if (!line && bite > .86) {
+      f.line = '';
+      v[0] = Mn(1,(bite-.86)*12); v[1] = .48; v[2] = .145;
+      return;
+    }
     if (!line && !v[0] && !f.line) return;
     if (f.line !== line) {
       f.line = line; f.elapsed = 0;
@@ -1731,13 +1755,20 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded, carry } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry, batchOutfit } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
     const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
     if (!ins) return null;
     if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
-    live.add(ins); await gap(); dressInst(ins, p); paintInst(ins, p);
+    live.add(ins); await gap();
+    if (!live.has(ins)) return null;
+    ins.dyes = [];
+    dressInst(ins, p); paintInst(ins, p);
+    if (batchOutfit) {
+      await sliceG(batchOutfit(THREE,ins,nightOf,p));
+      if (!live.has(ins)) { ins.outfit?.(); return null; }
+    }
     playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
     if (carry && ins.pb[13]) {
       ins.item = buildCarry(carry, accMat);
@@ -1760,8 +1791,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
           playClip(ins, k, cl ? 1 : run ? clipRate(ins, sspd, 1) : sspd > .1 ? clipRate(ins, sspd, 0) : 1, sdt);
           ins.mx.update(sdt); for (const [bn, v] of ins.sh) bn.scale.copy(v);
         }
-        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw,citizen?.chatGaze?.eye);
-        speak(ins,sdt,line,p.mouth);
+        const meal = !line && ins.mealArm?.held && citizen?.spoon;
+        lookAt(ins,sdt,citizen && ins.citizenMotion?.mo,citizen?.eyeYaw,citizen?.chatGaze?.eye ?? (meal ? -.05 : 0));
+        speak(ins,sdt,line,p.mouth,meal?.lift);
         blinkI(ins, b, sdt);
       },
       dispose() { live.delete(ins); dispInst(ins); },

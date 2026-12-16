@@ -338,6 +338,7 @@ export function freeProfile(arch, person, pool, seed, used) {
 export const HB = [96, 103, 110, 116, 122, 128, 133, 139, 145, 151, 159, 165, 169, 171, 173, 174], HG = [95, 102, 109, 115, 121, 127, 133, 139, 146, 152, 156, 158, 160, 160, 160, 161];
 export const HM = [174, 174, 172, 170, 167, 164], HF = [161, 161, 159, 157, 155, 151];
 export const realHs = (n, h0, mh) => {
+  if (n?.streetId) h0 = hashString(n.streetId);
   const z = cl((((h0 >>> 4) & 255) + ((h0 >>> 12) & 255) + ((h0 >>> 20) & 255)) / 255 - 1.5, -1.5, 1.5) * 2, f = n?.sex === T.ch.sx[1];
   if (!n) return .96 + (h0 % 8) * .01;
   const age = cl(+n.age || 35, 3, 99), cm = age < 19 ? (f ? HG : HB)[cl(Math.round(age) - 3, 0, 15)] * (1 + z * .025) : (f ? HF : HM)[cl(Math.floor(age / 10) - 2, 0, 5)] + z * 5.4;

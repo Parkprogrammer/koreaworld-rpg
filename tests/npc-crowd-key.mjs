@@ -42,4 +42,17 @@ assert.equal(mk(2, 5, .7)('clear', 13), mk(2, 5, .71)('clear', 13), 'small tempe
 assert.notEqual(k('clear', 11), mk(2, 5, 1, true)('clear', 11), 'class time');
 assert.notEqual(k('clear', 14), mk(2, 5, 1, false, false, true)('clear', 14), "Children's Day");
 console.log('[PASS] 3. key equal for equal inputs, updates every 15 minutes with census, 30 otherwise');
+// 4) A nearby weather refresh must not suppress an unrelated change.
+const keep = src.match(/const weatherOnly = (\(before, after\) => \{[^}]*\});/);
+assert.ok(keep);
+const sameWindow = new Function('return '+keep[1])();
+const a = k('rain', 13);
+assert.ok(sameWindow(a, k('clear',13)));
+assert.ok(sameWindow(a, mk(2,5,.7)('rain',13)));
+for (const next of ['', k('rain',13.5), mk(3,5)('clear',13), mk(2,6)('clear',13),
+  mk(2,5,1,true)('clear',13), mk(2,5,1,false,false,true)('clear',13)]) {
+  assert.ok(!sameWindow(a,next) && !sameWindow(next,a), 'fresh roster for '+next);
+}
+assert.ok(!sameWindow(census('rain',8.24),census('clear',8.25)));
+console.log('[PASS] 4. preserve a walk only in the current time window');
 console.log('=== NPC CROWD KEY TESTS PASSED ===');
