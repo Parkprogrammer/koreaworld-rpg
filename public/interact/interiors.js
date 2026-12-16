@@ -340,7 +340,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       }
     }, grill ? 'grill' : drink ? sk : 'bap', T7);
     for (const [tx, tz] of T7) {
-      const booth = !drink && tx !== 0 && (fit.booth || sk === 'burger');
+      const booth = !drink && Math.abs(tx) > 1 && (fit.booth || sk === 'burger');
       if (booth) for (const sd of [-1, 1]) {
         const z = tz + sd * .65;
         B(boxes, tx, .185, z, 1.31, .37, .44, trim);
