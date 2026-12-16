@@ -429,8 +429,22 @@ In [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img
 
 폭 9.5 m의 같은 정면 구도로 전후를 비교했다. 각 파일을 다시 불러와 양면 두 높이에서 5 mm 간격으로 광선 9,044개를 쏘았다. 줄눈과 받침 중심은 설정값에서 4 mm 이내였고 뒷면은 1.63 m 간격을 유지했다. 홍예 세 칸의 폭과 높이, 아래로 향한 용두석 세 개를 확인했다. 중심점과 방위, 하상과 진입부를 확인할 때까지 배치하지 않는다.
 
+### Middle to right crown / 가운데에서 오른쪽 홍예까지
+
+The [October 2012 approach, view 01](https://dapsa.kr/blog/?p=48137) shows support centers near image columns 317, 387, 453, 519, 589 and 649. In the [August 2015 elevation, photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) they fall near 395, 451, 506, 561, 618 and 669. The last gap is shorter in both views.
+
+To approximate perspective, let u be the horizontal pixel offset from the middle key. Fit X = a u / (1 + b u) through that key and the right key (8.52 m), using one more point to the left. The 2012 frame crops the narrow key, so column 62 uses the estimated -6.60 m support. The 2015 frame includes the narrow key at column 143 (-8.15 m). The respective (a, b) pairs are (0.0257865, 0.00001453) and (0.0317319, 0.00007477). This gives final gaps of 1.53 and 1.56 m. The deck curves and neither lens is calibrated. The anchors are model estimates, so agreement does not establish survey accuracy.
+
+[Before](boseong-beolgyo-honggyo-broad-spacing-before.jpg) and [after](boseong-beolgyo-honggyo-broad-spacing.jpg) use a 9.6 m orthographic frame centered at X 4.26 m, height 3.28 m. Four front joints and their blocks moved from multiples of 1.704 m to estimated X 1.78, 3.50, 5.20 and 6.97 m. Blender scanned both imports from X -12.60 to 7.70 m at 5 mm steps, 0.10 and 0.40 m below the deck on each face. All 16,244 samples per import yielded joint and block centers within 4 mm of their targets. The reverse retains equal spacing.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left arch, highest middle opening and broad right arch seen in 2015. Upward rays checked each vault and its hanging stone against the downward orientation in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). Individual carvings remain estimates. Hold placement for midpoint, bearing, bed and approach checks.
+
+2012년 10월 사진 01에서 가운데부터 오른쪽 정상까지 받침 중심은 약 317, 387, 453, 519, 589, 649픽셀이다. 2015년 8월 사진 3에서는 약 395, 451, 506, 561, 618, 669픽셀이다. 두 정상과 왼쪽 기준점으로 원근을 보정하면 마지막 간격은 각각 1.53 m와 1.56 m다. 2012년에는 왼쪽 정상이 잘려 62픽셀의 받침을, 2015년에는 143픽셀의 왼쪽 정상을 기준으로 삼았다. 기준점은 모형 추정값이고 상판 곡률과 렌즈 왜곡에 따른 오차가 남는다.
+
+폭 9.6 m로 같은 구도에서 비교했다. 앞면 받침과 줄눈 네 곳을 기존 1.704 m 등간격에서 가운데 정상 기준 1.78, 3.50, 5.20, 6.97 m로 옮겼다. 뒷면 간격은 유지했다. 전후 파일을 각각 다시 불러와 양면 두 높이에서 5 mm 간격으로 광선 16,244개를 쏘았다. 중심은 모형 설정값에서 4 mm 이내였다. 2015년 정면 사진과 2006년 2월 20일 천장 사진을 참고해 폭이 다른 세 홍예와 아래로 돌출된 용두석을 확인했다. 개별 조각은 추정이다. 중심점, 방위, 하상과 진입부 확인 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the upper end of the outer support at the southwest main roof corner above the pond rail in the [2015 KHS view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Retain 15 rail intervals and the limits of 879,704 bytes, 25,454 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the pond rail post spacing directly below the stepped wing roof in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check alignment with the columns before changing any of the 15 wing intervals. Verify bearing separately. Retain the 879,704 byte, 25,454 triangle and one draw limits.
 
-다음은 남원 광한루다. 2015년 국가유산청 연못 쪽 사진과 2020년 11월 입면도 A-06에서 물가 난간 위 본루 남서쪽 모서리의 바깥 지주 윗부분을 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 879,704바이트, 삼각형 25,454개와 드로 콜 1회 이내로 제한한다.
+다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 정면도 A-06에서 지붕 단차 아래 난간 기둥 간격을 대조한다. 익랑 난간 15칸을 조정하기 전에 기둥과의 정렬을 확인한다. 방위는 별도로 검증한다. 879,704바이트, 삼각형 25,454개, 그리기 1회 이내로 유지한다.

@@ -284,6 +284,10 @@ FRONT_SUPPORTS[1] = -12.06
 # at the middle key. Keep the crown anchors and the unseen reverse fixed.
 EQUAL_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 FRONT_SUPPORTS[4:8] = [-6.60, -5.05, -3.50, -1.95]
+# October 2012 photo 01 and August 2015 photo 3, rectified along the
+# photographed curb. The short last stone ends at the fixed broad key.
+BROAD_EQUAL_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+FRONT_SUPPORTS[9:13] = [1.78, 3.50, 5.20, 6.97]
 FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
@@ -510,13 +514,17 @@ def review(baseline=False):
     previous_left = left_before or old_end or pier_before
     spacing_before = "--spacing-before" in sys.argv
     equal = previous_left or spacing_before
+    broad_before = "--broad-spacing-before" in sys.argv
+    broad_equal = equal or broad_before
     # Scan the curb independently of the projecting faces underneath.
     for side in (-1, 1):
         expected = (-11.41 if previous_left or side == 1 else -12.06, -9.78, -8.15)
         expected += tuple(SUPPORTS[4:8] if equal or side == 1 else FRONT_SUPPORTS[4:8])
+        expected += (0.,)
+        expected += tuple(SUPPORTS[9:13] if broad_equal or side == 1 else FRONT_SUPPORTS[9:13])
         for below, target in ((.10, 2.25), (.40, 2.22)):
             runs = []
-            for i in range(2261):
+            for i in range(4061):
                 x = -12.6 + i*.005
                 hit = ray((x, side*3, deck(x)-below), (0, -side, 0))
                 depth = side*hit.y
@@ -527,7 +535,7 @@ def review(baseline=False):
             centers = [(a+b)/2 for a, b in runs]
             assert len(centers) == len(expected), runs
             assert all(abs(a-b) < .004 for a,b in zip(centers, expected)), runs
-            print("Narrow approach", side, below, centers)
+            print("Curb and supports", side, below, centers)
     # Count independent projections below the curb, then check their centers.
     for side in (-1, 1):
         runs = []
@@ -608,7 +616,8 @@ def review(baseline=False):
         for side in (-1, 1):
             if index >= 14 and side == 1:
                 continue  # Reverse stations differ from the photographed face.
-            x = SUPPORTS[index] if side == 1 or (equal and index < 8) else FRONT_SUPPORTS[index]
+            original = side == 1 or (equal and index < 8) or (broad_equal and 9 <= index <= 12)
+            x = SUPPORTS[index] if original else FRONT_SUPPORTS[index]
             exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
@@ -699,7 +708,12 @@ def review(baseline=False):
         for side in (-1, 1):
             ends = CURB_ENDS
             if side == -1 and not old_end:
-                ends = PREVIOUS_FRONT_ENDS if previous_left else EQUAL_ENDS if spacing_before else FRONT_ENDS
+                if previous_left:
+                    ends = PREVIOUS_FRONT_ENDS
+                elif spacing_before:
+                    ends = EQUAL_ENDS
+                else:
+                    ends = BROAD_EQUAL_ENDS if broad_before else FRONT_ENDS
             for x in ends[1:-1]:
                 def depth(dx, below):
                     hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
@@ -767,6 +781,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("broad-spacing", (4.26, -10, 3.28), (4.26, -2, 3.28), 9.6),
         ("middle-spacing", (-4.075, -10, 3.28), (-4.075, -2, 3.28), 9.5),
         ("left-spacing", (-10, -10, 3.3), (-10, -2, 3.3), 7.6),
         ("pier-bond", (4.30, -10, 2.08), (4.30, -2, 2.08), 3.86),
@@ -799,7 +814,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if spacing_before or "--spacing" in sys.argv:
+        if broad_before or "--broad-spacing" in sys.argv:
+            if name == "broad-spacing":
+                if broad_before:
+                    name += "-before"
+            elif name != "elevation" or broad_before:
+                continue
+        elif spacing_before or "--spacing" in sys.argv:
             if name == "middle-spacing":
                 if spacing_before:
                     name += "-before"
