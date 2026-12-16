@@ -261,6 +261,11 @@ def roadway():
             if side == -1 and index == 3:
                 # Photos 03 and 04 show a short lip below the arch ring.
                 profile[:2] = [(x-.165, 3.20), (x+.165, 3.20)]
+            if side == -1 and index == 13:
+                # October 2012 view 01 and August 2015 view 3. The broad
+                # crown block ends level at the vault, independent of grade.
+                profile[:2] = [(x-.165, 3.36), (x+.165, 3.36)]
+                tint = (.38, .29, .215)
             front = len(faces)
             prism(profile, *sorted((side*1.88,side*2.22)), tint, .20)
             if side == -1 and 2 <= index <= 7:
@@ -404,13 +409,25 @@ def review(baseline=False):
             expected = deck(x) - deck(-8.15) + 3.23 if side == 1 else 3.20
             assert abs(hit.z - expected) < .001, (x, side, hit)
     print("Verified narrow key underside at six stations")
+    # Probe the exposed underside outside the barrel, including the
+    # unchanged reverse. The baseline is a chord between deck samples.
+    center = SUPPORTS[13]
+    for side in (-1, 1):
+        for dx in (-.15, -.075, 0, .075, .15):
+            for depth in (2.04, 2.18):
+                hit = ray((center + dx, side * depth, 3), (0, 0, 1))
+                expected = 3.36
+                if baseline or side == 1:
+                    expected -= .0036 * (2 * center * dx + .165**2)
+                assert abs(hit.z - expected) < .001, (side, dx, depth, hit)
+    print("Verified 20 broad crown underside samples")
     # Compare the previous second pier seam with both flanks and bed joints.
     seam = 4.30 + .04 * math.sin(6) * (1.13 + .09 * math.cos(12))
     for side in (-1, 1):
         for z in (1.34, 1.38, 1.51, 1.63, 1.675):
             for dx in (-.24, 0, .24):
                 hit = ray((seam + dx, side * 3, z), (0, -side, 0))
-                joint_hit = z in (1.34, 1.675) or (dx == 0 and (baseline or side == 1))
+                joint_hit = z in (1.34, 1.675) or (dx == 0 and side == 1)
                 assert abs(side * hit.y - (1.96 if joint_hit else 1.99)) < .002, hit
     print("Verified 30 second pier samples including both bed joints")
     if not baseline:
@@ -511,6 +528,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("broad-key", (8.52, -8, 2.3), (8.52, -2, 3.56), 2.1),
         ("second-pier", (3.35, -9, 2.45), (4.30, -2, 1.53), 3.9),
         ("middle-vault", (-2.5, -6.5, 2.6), (3.38, 0, 1.41), 6.2),
         ("narrow-key", (-11.3, -8, 4.59), (-8.15, -1.95, 3.53), 2.75),
@@ -534,10 +552,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name not in ("second-pier", "middle-vault"):
+            if name != "broad-key":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("second-pier", "middle-vault", "elevation"):
+        elif "--focused" in sys.argv and name not in ("broad-key", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

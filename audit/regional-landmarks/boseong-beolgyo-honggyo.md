@@ -257,8 +257,20 @@ On each Blender reimport, upward rays at X = -8.15 m and 0.12 m to either side, 
 
 2012년 10월 사진 01과 2015년 8월 사진 3에서 가운데 홍예와 오른쪽 홍예 사이 교각의 갈색 돌에 세로 줄눈이 뚜렷하지 않다. 모형 바닥에서 1.347 m부터 1.668 m까지 한 돌로 추정했다. 가는 줄눈이 가려졌을 수 있다. 전후 모형에서 각각 앞뒤 30곳을 검사했다. 정면 줄눈 세 곳만 0.03 m 앞으로 나왔다. 사진 04에 보이는 가운데 홍예 안쪽의 어두운 자국을 정점 색으로 표현했다. 범위와 원인은 미확인이다. 정면과 광선 검사에서 왼쪽의 좁은 홍예, 가운데의 높은 정상과 오른쪽의 넓은 홍예를 확인했다. 가운데와 오른쪽 용두석의 윗부분이 가려져 세 곳 모두 돌출 길이 추정값 0.47 m를 유지했다. 위치와 방위 확인 전까지 배치하지 않는다.
 
+### Broad arch crown / 오른쪽 홍예 정상
+
+In [October 2012 view 01](https://dapsa.kr/blog/?p=48137) the warm, pale projecting stone at the right crown appears flush with the opening. The [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) is consistent with that reading but cannot resolve a small slope. The darker pendant inboard is a separate stone. Neither view shows its root or the middle pendant's root clearly enough to revise the estimated 0.47 m drops.
+
+[Before](boseong-beolgyo-honggyo-broad-key-before.jpg), the deck grade carried through the underside, leaving a visible step where the right half crossed the vault. [After](boseong-beolgyo-honggyo-broad-key.jpg), the underside meets the crown level. Both renders use a 2.10 m orthographic frame from Blender (8.52, -8, 2.30) toward (8.52, -2, 3.56). The level cut at 3.36 m and warm tint on the approach face are estimates.
+
+On each GLB reimport, upward rays at five X offsets from -0.15 to +0.15 m in 0.075 m steps about X = 8.52 m and glTF Z = +/-2.04 and +/-2.18 m matched all 20 model targets within 1 mm. The front fell 18.4 mm across those samples before and is level after. The reverse retains its slope. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) and opening probes retain the narrow left span, higher middle crown and broad right span. The unplaced export retains 1,156,276 bytes, 16,148 triangles and one draw.
+
+2012년 10월 사진 01에서 오른쪽 홍예 정상의 밝은 갈색 돌은 홍예 밑면과 나란해 보인다. 2015년 8월 사진에서는 미세한 경사를 판별하기 어렵다. 전에는 상판 경사가 돌 밑면까지 이어져 오른쪽에 턱이 생겼다. 정면 돌 밑면을 높이 3.36 m에 수평으로 맞췄다. 높이와 수평 마감, 색은 추정이다. 안쪽 용두석과 가운데 용두석의 연결부는 가려져 돌출 길이 추정값 0.47 m를 유지했다.
+
+같은 구도로 전후 모형을 다시 불러와 각각 20곳을 검사했다. 정면 표본 양 끝의 높이 차는 18.4 mm에서 0으로 줄었고 뒷면 경사는 그대로다. 정면도와 개구부 검사에서 왼쪽의 좁은 홍예와 가운데의 높은 정상, 오른쪽의 넓은 홍예를 확인했다. 위치와 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,255,836 bytes, 23,781 triangles and one draw.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,249,356 bytes, 23,709 triangles and one draw.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,255,836바이트, 삼각형 23,781개, 드로 콜 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,249,356바이트, 삼각형 23,709개, 드로 콜 1회 이내로 제한한다.
