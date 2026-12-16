@@ -14,7 +14,8 @@ const T = J.terrain, gl = J.misc.gl;
 const once = (s, a) => s.split(a).length - 1 === 1;
 assert.ok(once(T[1], 'vec3 wFo=vec3(0.);float wX=0.,wZ=0.,wD=0.,wM=S(.06,.72,tW),'), 'wFo declared once, before the water branch');
 assert.ok(T[1].indexOf('vec3 wFo') < T[1].indexOf('if(wM>.001){'), 'declared outside the branch: zero on land');
-assert.equal(gl[1], 'totalEmissiveRadiance*=1.-wM*.94;totalEmissiveRadiance+=wFo;', 'night glow added after the water emissive cut');
+assert.equal(gl[1].split('/* shop spill */')[0].trim(), 'totalEmissiveRadiance*=1.-wM*.94;totalEmissiveRadiance+=wFo;', 'night glow added after the water emissive cut');
+assert.ok(once(gl[1], 'wFo'), 'the shoreline glow is applied only once');
 assert.ok(once(T[2], ',mix(.45,.18,uNight),wM);'), 'water roughness 0.45 by day, 0.18 at night');
 // the foam and sheen statements, between the water colour mix and the end of the branch
 const a = T[1].indexOf('float fN='), b = T[1].indexOf('}diffuseColor.rgb=tL;');

@@ -24,11 +24,13 @@ const sh = JSON.parse(read('public/data/streamer-shaders.json'));
 assert.match(sh.terrain[1], /20992\.,19968\.\)\)\/40960\./);
 assert.match(sh.terrain[1], /texture2D\(tSeoulNight,vec2\(st.x,1\.-st.y\)\)/);
 assert.match(sh.terrain[1], /S\(240\.,830\.,range\)\*\(1\.-wM\)/);
-// The terrain reflects light from the city. Only the shoreline adds emission
-// after the water mask, including when the night texture is loaded.
+// Keep the shoreline glow after the water cut. The later storefront pass
+// must skip water and steep rock and fade with snow cover.
 const terrain = sh.terrain[1];
 assert.ok(terrain.indexOf('wM=S(') >= 0 && terrain.indexOf('wM=S(') < terrain.indexOf('reflectedLight.indirectDiffuse+=lit*min(tL*6.,vec3(1.5))*k*(1.-gM);'));
-assert.equal(sh.misc.gl[1], 'totalEmissiveRadiance*=1.-wM*.94;totalEmissiveRadiance+=wFo;');
+assert.equal(sh.misc.gl[1].replace(/\/\*[^*]*\*\/|\s+/g, ''),
+  'totalEmissiveRadiance*=1.-wM*.94;totalEmissiveRadiance+=wFo;' +
+  'shopContact(vTrW,tU*(1.-wM)*(1.-gM)*smoothstep(.55,.91,tN.y)*(1.-trSn*.6),diffuseColor.rgb,totalEmissiveRadiance);');
 assert.match(sh.hlod[2], /uWindowRates\.z/);
 assert.match(sh.hlod[2], /smoothstep\(vec2\(1\.1\),vec2\(2\.7\),hFw\)/);
 const streamer = read('src/streamer.js').toString();
