@@ -20,8 +20,16 @@ All other model dimensions are estimates in meters. The widest cap spans 4.02, t
 
 정면과 아래쪽 사선 렌더에서 기단 덮개 줄눈 두 곳, 위로 좁아지는 지붕 다섯 층과 노반을 대조했다. 다시 불러온 파일에서 처마 20면과 받침 깊이 80곳, 초층 몸돌 세로 줄눈이 윗돌에서 끝나는 구조를 검사했다. 실제 돌의 불규칙한 마모는 단순화했다.
 
+## Upper pedestal / 위층 기단
+
+The [December 2017 Hanam survey, A-102](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000755684707442&type=T), [archive front](https://gjicp.ggcf.kr/storage/upload/2023/02/28/FOVcE7M9su86iFFFk6KCi9Vf7e4n8IopFBIHcFHR.jpg) and [left oblique](https://gjicp.ggcf.kr/storage/upload/2023/02/28/B51JaL0ChFzJZNqSGF4WACQPx5aP7dNup0X8fnlq.jpg) agree on a narrow left stone, broad middle and narrower right stone. The right stone appears lighter in the photographs. The [before](hanam-dongsa-five-story-pagoda-pedestal-before.jpg) repeats a central pilaster. The [after](hanam-dongsa-five-story-pagoda-pedestal-after.jpg) shows two recessed joints on local +Z only. Both use a 4.35 m orthographic frame from (-3.4, -9, 2) toward (0, -1, 1.28) in Blender Z-up meters. Joint offsets of -0.936 and +0.317 m, recesses, colors and unseen returns are estimates. The Academy reports a 1.10 m high, 0.93 m wide core. Neither photograph establishes a current south-facing breach. The core and breach are omitted pending a dated, oriented inspection.
+
+The [full view](hanam-dongsa-five-story-pagoda-approach.jpg) retains five diminishing roofs and the short crown. Removing redundant vertices along straight crown edges preserved its outline. Reimport of the watermarked file confirmed both joints at 0.81, 1.35 and 1.88 m, with more than 60 mm recess relative to both neighbors. All 20 eave and 80 soffit checks passed. The current GLB uses 579,996 bytes, 9,952 triangles, one draw call and no images. Placement remains pending.
+
+2017년 12월 하남시 정면도 A-102와 경기도 자료의 정면 및 왼쪽 사선 사진을 대조했다. 위층 기단 정면의 가운데 기둥 표현을 좁은 왼쪽 돌과 넓은 가운데 돌, 밝은 오른쪽 돌로 바꿨다. 중심에서 -0.936 m와 +0.317 m인 줄눈 위치와 깊이, 색은 추정이다. 문헌에는 높이 1.10 m, 너비 0.93 m인 찰주석이 기록돼 있다. 현재 남쪽 파손 범위를 확인할 촬영일과 방위가 명확한 사진이 없어 내부는 생략했다. 같은 시점에서 수정 전후를 대조하고 다시 불러온 모델에서 세 높이의 줄눈 두 곳, 처마 20면과 받침 80곳을 검사했다. 오층 지붕과 노반의 윤곽을 유지했다. 터 중심과 방위, 지면 높이를 확인할 때까지 배치하지 않는다.
+
 ## Next revision / 다음 수정
 
-Review [Namwon Gwanghallu](namwon-gwanghallu.md) after resolving its existing runtime placement. Compare the west return in the [southwest view published 2026-04-24](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) and [KHS west elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) before extending the pierced apron. Verify bearing separately. Keep within 1,524,756 bytes, 36,679 triangles, one draw call and zero textures.
+Next, review [Namwon Gwanghallu](namwon-gwanghallu.md) after resolving its existing runtime placement. Compare the west return in the [southwest view published 2026-04-24](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) and [KHS west elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) before extending the pierced apron. Verify bearing separately. Keep within 1,524,756 bytes, 36,679 triangles, one draw call and zero textures.
 
 다음 수정 후보는 남원 광한루다. 기존 배치 상태를 먼저 확인한 뒤 남서쪽 사진과 서측 입면도로 서쪽 난간 무늬의 연속성을 대조한다. 방위는 따로 검증하고 기존 용량과 삼각형 수, 드로 콜 한도를 유지한다.

@@ -79,7 +79,17 @@ def build():
                    ((-.011, -1), (-.005, -.955), (.005, -.955), (.011, -1)))
     stone(((.46, 3.97, 0), (.48, BASE, 0), (.65, BASE, 0),
            (.74, 2.80, 0), (.78, 2.70, 0)), .93, cap)
-    stone(((.78, 2.56, 0), (1.91, 2.56, 0)), .91, PEDESTAL)
+    # Survey A-102 and the archive oblique show three unequal front faces.
+    # Keep the other faces independent of this local repair pattern.
+    front = [(-1, -1), (-.745, -1), (-.735, -.935), (-.728, -.935),
+             (-.72, -.991), (.231, -.991), (.241, -.92), (.254, -.92),
+             (.267, -.977), (.98, -.977)]
+    outline = front + [rotate(x, y, side) for side in (1, 2, 3)
+                       for x, y in PEDESTAL]
+    start = len(faces)
+    stone(((.78, 2.56, 0), (1.91, 2.56, 0)), .91, outline=outline)
+    # Slight contrast between the broad middle stone and lighter right return.
+    tones[start + 1:start + 11] = [.96, .74, .55, .70, .88, .66, .52, .71, 1.03, .96]
     stone(((1.91, 2.66, 0), (1.97, 2.70, 0), (1.97, 2.91, 0),
            (2.12, 2.91, 0), (2.32, 1.89, 0), (2.32, 1.82, 0),
            (2.40, 1.82, 0)), .98, outline=jointed(4))
@@ -116,7 +126,7 @@ def build():
 
     stone(((7.27, .55, 0), (7.39, .55, 0), (7.39, .66, 0),
            (7.43, .66, 0), (7.43, .76, 0), (7.49, .76, 0),
-           (HEIGHT, .73, 0)), .89)
+           (HEIGHT, .73, 0)), .89, edge=((-1, -1), (0, -1)))
 
     mesh = bpy.data.meshes.new(ASSET)
     mesh.from_pydata(vertices, [], faces)
@@ -174,11 +184,17 @@ def verify():
             assert depth(rim + .139, eave * .458) > depth(rim + .139, .18) + .015
             assert depth((bottom + soffit) / 2, body * .46) > depth((bottom + soffit) / 2)
         assert depth(.55) - depth(.55, -.35 * BASE / 2) > .06
-        assert depth(.81) > depth(.81, .44)
+        if side == 0:
+            for z in (.81, 1.35, 1.88):
+                for joint in (-.936, .317):
+                    assert min(depth(z, joint + dx) for dx in (-.05, .05)) > depth(z, joint) + .06
+                assert abs(depth(z) - depth(z, -.45)) < .001
+        else:
+            assert depth(.81) > depth(.81, .44)
         assert depth(2.65, .28) - depth(2.65) > .05
         assert abs(depth(3.01, .28) - depth(3.01)) < .001
         assert depth(7.46) > depth(7.33)
-    print("GLB verified: centered bounds, 20 eave spans and lifted tips, 80 soffit depths, split lower blocks, single slab and finial base.")
+    print("GLB verified: centered bounds, 20 eave spans and lifted tips, 80 soffit depths, two offset pedestal joints, split lower blocks, single slab and finial base.")
 
 
 def render():
@@ -204,6 +220,7 @@ def render():
     for view, position, target, scale in (
         ("approach", (3.1, -15, 4.6), (0, 0, 3.75), 8.45),
         ("first-story", (3.3, -8, 1.3), (0, 0, 3.05), 4.85),
+        ("pedestal-after", (-3.4, -9, 2.0), (0, -1, 1.28), 4.35),
     ):
         camera.location = position
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
@@ -213,7 +230,8 @@ def render():
 
 
 if __name__ == "__main__":
-    build()
+    if "--verify-only" not in sys.argv:
+        build()
     verify()
     if "--" in sys.argv and "--render" in sys.argv[sys.argv.index("--") + 1:]:
         render()
