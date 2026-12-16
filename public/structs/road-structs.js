@@ -542,7 +542,7 @@ function openUmyeon(road, deckStart) {
     // 북쪽 유턴 합류는 교차로가 아니다. 갱문에서 끊기는 자동 횡단보도만 제외한다.
     // 정밀지도와 OSM 보행선의 pad는 두 번째 색 성분이 0이다.
     if(d===2 && road.col[3*u+1] && hypot(x-3083,z-9449)<10) continue;
-    // 지상 차도와 그 노면표시만. 구조물·고가·인도는 제외한다.
+    // 지상 차도와 그 노면표시만. 구조물, 고가, 인도는 제외한다.
     const test=d>=2 && (d<10 || u<deckStart) && x>2985 && x<3105 && z>9278 && z<9482;
     let face=test && [point(u),point(v),point(w)];
     if(!face || edges.some(side=>face.every(p=>side(p)<=0))){
@@ -570,7 +570,7 @@ function openUmyeon(road, deckStart) {
   }
   road.idx=new Uint32Array(n+tail.length);
   road.idx.set(idx.subarray(0,n));road.idx.set(tail,n);
-  // 원래 인덱스(보도 오프셋)는 보존. 새 꼭짓점은 같은 면의 높이·UV·색을 보간.
+  // 원래 인덱스(보도 오프셋)는 보존. 새 꼭짓점은 같은 면의 높이, UV, 색을 보간.
   for(const [key,size] of [['pos',3],['norm',3],['col',3],['uv',2],['detail',1]]){
     const src=road[key], dst=road[key]=new Float32Array(src.length+size*extra.length);
     dst.set(src);
