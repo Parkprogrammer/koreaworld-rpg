@@ -293,8 +293,28 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
     drop = .34 if double_eave else .24
     # Across the central chord the eighth-power lift stays below 0.19 mm.
     stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= 3]
-    tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
-    tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
+    if double_eave:
+        tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
+        tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
+    else:
+        # 3311: light tile ends above a red board, with green beneath.
+        # Share one section between the two painted faces. Sample near
+        # the sweep at each end, where the central chord stops fitting.
+        side = 1 if left.y > 0 else -1
+        path = [point(i/10, 0) for i in (-10, -9, -8, -6, 0, 6, 8, 9, 10)]
+        board = [(x, y+side*dy, z+dz) for x, y, z in path
+                 for dy, dz in ((.023, -.105), (.023, -.191), (-.095, -.191), (-.095, -.105))]
+        faces = ring_faces(4, len(path))
+        mesh(group, "wood", board, [faces[0], faces[-1], *faces[1:-1:4], *faces[3:-1:4]])
+        mesh(group, "trim", board, faces[2:-1:4]+faces[4:-1:4])
+        state = random.getstate()
+        for u in across[:-1]:
+            x, y, z = point(u+pitch/2, 0, -.029)
+            rim = [(x+.086*cos(j*pi/3), y-side*.002, z+.086*sin(j*pi/3))
+                   for j in range(6)]
+            tip = (x, y+side*.034, z)
+            mesh(group, "lime", rim+[tip], [(j, (j+1)%6, 6) for j in range(6)], .12, smooth=True)
+        random.setstate(state)
     for u in across[:-1]:
         u += pitch/2
         if double_eave:
@@ -1012,17 +1032,24 @@ def review(before=False):
     # The stair-side return shares the rear rail's terminal cap.
     rim = {(round(p.x, 5), round(p.y, 5)) for p in points
            if abs(p.z-2.98) < .0001 and abs(p.x+5.92) < .081 and abs(p.y-edge) < .075}
-    assert len(rim) == (12 if before else 6), rim
+    assert len(rim) == 6, rim
     print("Rear stair corner rim positions", len(rim), flush=True)
     for i in range(10):
         y = 1.07 + (edge-1.07)*i/10
         hit, pt, *_ = scene.ray_cast(graph, (-6.2, y, 2.14), (1, 0, 0), distance=.189)
-        if before:
-            assert not hit, (i, pt)
-        else:
-            depth = 6.035 if i % 2 else 5.92+.061+.045+.092*.045/.455
-            assert hit and abs(pt.x+depth) < .001, (i, pt)
+        depth = 6.035 if i % 2 else 5.92+.061+.045+.092*.045/.455
+        assert hit and abs(pt.x+depth) < .001, (i, pt)
     print("Rear stair shoes and intervening fascia passed", flush=True)
+    # Test the projecting centers and the dark gaps between them.
+    for side in (-1, 1):
+        for i in range(41):
+            u = (i-20)/21
+            x = -9.05+3.72*u
+            z = 4.03+.21*u**8-.029
+            hit, pt, *_ = scene.ray_cast(graph, (x, side*2.1, z), (0, -side, 0), distance=.19)
+            reach = 1.94 if before or i % 2 else 1.974
+            assert hit and abs(side*pt.y-reach) < .001, (side, i, pt)
+    print("42 wing tile centers and 40 gaps passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1050,14 +1077,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-9.05, 5.78, 3.32), (-5.92, 2.73, 2.53), 42),
+        ("before" if before else "after", (-14.8, -6.2, 3.15), (-9.7, -1.85, 3.97), 46),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-rear-return-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-eave-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

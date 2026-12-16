@@ -417,3 +417,21 @@ The [front](jecheon-cheongpung-hanbyeongnu-rear-return-front.jpg) and [wing appr
 At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), test the five 1.704 m intervals between the middle and broad crown supports against [October 2012 view 01](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Compare curb joints after correcting for perspective before moving any stone. Preserve the three arches, hanging dragon heads, 1,064,884 bytes, 15,196 triangles and one draw as limits.
 
 다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 2015년 8월 사진 3에서 원근을 보정한 뒤 가운데와 넓은 홍예 정상 사이의 줄눈을 모형의 1.704 m 등간격 다섯 구간과 대조한다. 홍예 세 칸과 용두석을 보존하고 1,064,884바이트, 삼각형 15,196개, 그리기 1회 이내로 유지한다.
+
+## Stair wing tile ends / 익랑 처마 기와 끝
+
+The [relocated complex plan, 24 April 2024, p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) separates main post 21 from wing post 22. In [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) the main eave hides the inner roof connection. [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows pale rounded ends continuing along the long edge above a painted board. Both photographs are by Steve46814, 18 October 2007. A section or a view from under the joint is needed to change the tie.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-eave-before.jpg) the wing had a dark continuous edge. [After](jecheon-cheongpung-hanbyeongnu-wing-eave-after.jpg) one red and green board replaces two strips and each barrel course ends in a shallow six-sided cap. Both Blender cameras use 46 mm from (-14.8, -6.2, 3.15) toward (-9.7, -1.85, 3.97). The radius of 86 mm, 34 mm projection, 86 mm board height, paint and mirrored rear are estimates. The 21 caps per side follow the existing procedural pitch. The photograph does not establish an exact count.
+
+On both GLB imports, 42 center rays and 40 intervening rays reached the expected faces within 1 mm. Centers moved from 1.940 to 1.974 m off axis and gaps stayed at 1.940 m. The [front](jecheon-cheongpung-hanbyeongnu-wing-eave-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-eave-oblique.jpg) retain the raised four by three bay hall, projecting brackets, swept main roof and lower three by one bay stair wing. The unplaced model dropped from 1,221,676 to 1,214,380 bytes and from 23,277 to 23,265 triangles with one draw. Confirm plinth center, grade and bearing before placement.
+
+2024년 4월 24일 이전지 평면도 228쪽에서 본루 21번과 익랑 22번 기둥을 확인했다. 2007년 10월 18일 사진 3309에서 지붕 접합부는 본루 처마에 가려져 그대로 두었다. 사진 3311에 보이는 밝은 기와 끝을 붉은 널 위에 표현했다. 반지름 86 mm, 돌출 34 mm, 널 높이 86 mm와 색은 추정이다. 양쪽 21개씩은 기존 기와 간격을 따랐고 뒷면은 앞면에서 추정했다.
+
+같은 46 mm 시점으로 전후를 비교했다. 두 파일을 다시 불러와 중심 42곳과 사이 40곳을 검사했다. 중심은 축에서 1.940 m에서 1.974 m로 이동했고 사이는 그대로였다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 공포, 팔작지붕과 낮은 익랑 세 칸을 확인했다. 1,214,380바이트, 삼각형 23,265개, 그리기 한 번이다. 기단 중심, 지면 높이와 방위 확인 전까지 배치를 보류한다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare column centers and the 15 pond rail intervals beneath the wing roof step in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Keep within 879,704 bytes, 25,454 triangles and one draw.
+
+다음은 남원 광한루다. 2015년 연못 사진과 2020년 11월 정면도 A-06에서 익랑 지붕 단차 아래 기둥 중심과 난간 15칸을 대조한다. 방위는 별도로 확인한다. 879,704바이트, 삼각형 25,454개와 그리기 한 번 이내로 유지한다.
