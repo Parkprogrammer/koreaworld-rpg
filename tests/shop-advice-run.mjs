@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { buildInterior } from '../public/interact/interiors.js';
 import { createCityInteract } from '../public/interact/city-interact.js';
 
 const element = () => ({
@@ -80,6 +81,11 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   }
   // 실제 직원이 있는 카페. 선불 직후 영수증만으로 자리를 기억하지 않고, 마실 때까지 앉아 있어야 한다.
   const cafe = { ...c, sk: 'cafe', name: '메가MGC커피', x: -2342.3, z: 9403, icon: '☕' };
+  // Use the left chair nearest the entrance for this storefront's layout.
+  // A position from the former fixed plan can be empty floor.
+  const room = buildInterior(THREE, 'cafe', cafe.name, J.menu.cafe, cafe.sk, { shop: cafe, real: true });
+  const [sx, sz, yaw, seatHeight] = room.seats.filter(([x]) => x < room.door[0] - .5).sort((a,b) => b[1]-a[1])[0];
+  room.dispose();
   const G = globalThis.__game;
   let savedSeat, serve;
   G.life = { state: {}, save() { savedSeat = JSON.stringify(this.state); } };
@@ -87,7 +93,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   for (const receive of [false, true]) {
     await ci.run(cafe);
     const [ox, y, oz] = ci.people().o;
-    ci.run({ kind: 'seat', x: ox - 1.75, z: oz + 2.2, yaw: -Math.PI / 2, y, seatHeight: .445 });
+    ci.run({ kind: 'seat', x: ox + sx, z: oz + sz, yaw, y, seatHeight });
     await ci.run({ ...cafe, inRoom: true });
     globalThis.setTimeout = (f, ms) => ms === 1500 ? (serve = f) : queueMicrotask(f);
     await all('ci-row')[0].onclick();
@@ -98,6 +104,7 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
     assert.equal(!!savedSeat, receive);
   }
   G.life.state = JSON.parse(savedSeat);
+  assert.deepEqual(G.life.state.dining[0].slice(1), [sx, sz, yaw]);
   await ci.run(cafe);
   assert.equal(toasts.at(-1), J.t.oldSeatLeft);
   ci.exitRoom();
