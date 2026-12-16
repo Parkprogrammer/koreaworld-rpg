@@ -60,9 +60,15 @@ def bay(center, radius, rise, left, right):
     for i in range(27):
         ts = [angles[2*i]+.002, angles[2*i+1], angles[2*i+2]-.002]
         wedge = [arc(t,0) for t in ts] + [arc(t,.425) for t in reversed(ts)]
-        for j in range(4):
-            y = j-2
-            prism(wedge,y+.006,y+.994,OCHRE,.26)
+        # Photo 03 shows broken vertical joints and darker lower courses.
+        # Vary block lengths across the barrel, retaining a continuous backing.
+        shift = .18 * math.sin(i * 2.4)
+        seams = (-2, -1 + shift, -.8 * shift, 1 + .6 * shift, 2)
+        height = arc(ts[1], .21)[1]
+        shade = min(1, .32 + .40 * height)
+        tint = tuple(c * shade for c in OCHRE)
+        for start, end in zip(seams, seams[1:]):
+            prism(wedge, start + .006, end - .006, tint, .26)
     dragon(center,rise)
 
     for side, end in [(-1,left),(1,right)]:
@@ -95,25 +101,27 @@ def joint(i, offset):
     return -13.8 + .575*i + shift
 
 
+# The three crown blocks anchor the spacing. End blocks support the returns.
+SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
+CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
+
+
 def roadway():
     def slab(a,b,low,high):
         return strip(a,b,lambda x: deck(x)+low,lambda x: deck(x)+high)
 
     # The concealed bed follows the curb segments, independent of slab seams.
-    for i in range(16):
-        a = -13.8 + 1.725*i
-        prism(slab(a, a+1.725, -.26, -.035), -2.17, 2.17, STONE)
+    for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+        prism(slab(a, b, -.26, -.035), -2.17, 2.17, STONE)
     for i in range(48):
         for y0, y1, offset in PAVING:
             a, b = joint(i, offset), joint(i+1, offset)
             prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
-        for i in range(16):
-            a = -13.8 + 1.725*i
-            prism(slab(a+.006,a+1.719,-.29,.055),
+        for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+            prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
-        for i in range(-8,9):
-            x = (1.63 if i < 0 else 1.704)*i
+        for x in SUPPORTS:
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
             prism(slab(x-.165,x+.165,bottom,-.26),
                   *sorted((side*1.88,side*2.22)),STONE,.20)
@@ -174,6 +182,16 @@ def review(baseline=False):
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     if not baseline:
+        for side in (-1, 1):
+            for x in CURB_ENDS[1:-1]:
+                def depth(dx, below):
+                    hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
+                    return side * hit.y
+                assert depth(0, .10) < 2.18
+                for dx in (-.04, .04):
+                    assert abs(depth(dx, .10) - 2.25) < .002
+                    assert abs(depth(dx, .39) - 2.22) < .002
+        print("Verified 30 curb joints over projecting supports")
         for i in range(1, 48):
             for _, _, offset in PAVING:
                 x = joint(i, offset)
@@ -203,6 +221,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("supports", (-14, -12, 5.3), (-6.55, 0, 3.52), 8.6),
         ("elevation", (0, -40, 4), (0, 0, 2.2), 30),
         ("approach", (-23, -25, 11), (0, 0, 2.2), 28),
         ("crown", (2, -6, .1), (0, 0, 3.33), 2.75),
@@ -210,9 +229,9 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "paving":
+            if name != "supports":
                 continue
-            name = "paving-before"
+            name += "-before"
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
         camera.data.ortho_scale = scale
