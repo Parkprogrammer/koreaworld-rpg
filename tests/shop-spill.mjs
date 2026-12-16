@@ -2,6 +2,8 @@
 // winding orders and across a streamed tile replacement.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import * as THREE from 'three';
+import { WORKER_TABLES } from '../src/worker-tables.js';
 import { createShopSpill, SHOP_EDGES } from '../src/shop-spill.js';
 import { applyShopSpill } from '../scripts/patches/shop-spill.mjs';
 
@@ -100,7 +102,76 @@ assert.deepEqual(read(),[]);
 const s = JSON.parse(readFileSync('public/data/streamer-shaders.json'));
 const original = JSON.stringify(s);
 const road = key => s.road.find(v=>v[0]===key);
-assert.match(road('emissivemap_fragment')[1], /if\(isWalk>\.5\)shopContact/);
+// Gwanak-gu, Seoul at 37.480432,126.950172. The front of the open
+// display sits only ~40 cm from the unmarked street. The old isWalk-only
+// mask lit that sliver of terrain and cut off the rest at the seam.
+const roadEmit = road('emissivemap_fragment')[1];
+assert.match(roadEmit, /float shopPaving=isWalk;/);
+assert.match(roadEmit, /if\(shopPaving>\.001\)shopContact\(vR01W,shopPaving\*\(1\.-rdSn\*\.6\),/);
+const gate = roadEmit.match(/if\(uNight>([.\d]+)&&abs\(rdDet\)<([.\d]+)&&vR01N\.y>([.\d]+)&&vColor\.r>([.\d]+)\)shopPaving=/);
+const fade = roadEmit.match(/shopPaving=smoothstep\(([.\d]+),([.\d]+),uNight\)\*smoothstep\(([.\d]+),([.\d]+),abs\(vRdUv\.x\)\);/);
+assert.ok(gate && fade, 'smooth dusk and road-edge masks guard the unmarked lane');
+const [start, tolerance, up, red, dusk, night, inner, outer] = [...gate.slice(1),...fade.slice(1)].map(Number);
+assert.ok(start === dusk && night > dusk && night <= 1 && dusk >= .24);
+assert.ok(inner > 0 && inner < outer && tolerance > 0 && tolerance <= .005 && up >= .9);
+assert.ok(WORKER_TABLES[4][3][0]**2.2 < red && WORKER_TABLES[4][4][0]**2.2 > red);
+const bin = name => new Uint8Array(readFileSync('public/chunks/' + name + '.bin')).buffer;
+let chunk;
+const ownSelf = globalThis.self;
+try {
+  globalThis.self = { postMessage: v => { chunk = v; } };
+  await import('../src/chunk-worker.js');
+  self.onmessage({ data: { type: 'init', tables: WORKER_TABLES } });
+  self.onmessage({ data: { type: 'build', lod: 'near', buffer: bin('c_-5_19'), demBuf: bin('height_-3_9') } });
+} finally {
+  if (ownSelf === undefined) delete globalThis.self;
+  else globalThis.self = ownSelf;
+}
+assert.equal(chunk.type, 'built');
+function surface(part) {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(part.pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(part.norm, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(part.uv, 2));
+  g.setIndex(new THREE.BufferAttribute(part.idx, 1));
+  return new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+}
+const shop = surface(chunk.shop), asphalt = surface(chunk.road);
+const camera = new THREE.PerspectiveCamera();
+camera.position.set(-2455.466,45.303,9549.222);
+const forward = new THREE.Vector3(-.152,.035,.988).normalize();
+camera.lookAt(camera.position.clone().add(forward));
+camera.updateMatrixWorld();
+const [windowHit] = new THREE.Raycaster(camera.position, forward).intersectObject(shop);
+const scene = new Map([['-5,19',{group:{userData:{shopGeo:shop.geometry}}}]]);
+const spill = createShopSpill(scene);
+spill.update(camera, 1, .86, 4);
+const [x,z,y,w,nx,nz,f,bits] = spill.value;
+const s0 = (windowHit.point.z-z)*nx-(windowHit.point.x-x)*nz;
+const slot = Math.floor((s0+w)*.5*(bits&15)/w);
+assert.ok(slot > 0 && slot+1 < (bits&15));
+assert.equal((bits>>(2+2*slot))&3,0,'the neighbouring shutter stays dark');
+assert.equal((bits>>(4+2*slot))&3,1,'the display is open with warm light at the lower budget');
+assert.ok(f>.97 && Math.abs((windowHit.point.x-x)*nx+(windowHit.point.z-z)*nz)<.01);
+const edge = d => {
+  const p = windowHit.point.clone().addScaledVector(windowHit.normal, d);
+  return new THREE.Raycaster(p, new THREE.Vector3(0,-1,0)).intersectObject(asphalt)[0];
+};
+const curb = edge(.68);
+assert.ok(Math.abs(curb.point.y-y)<.15 && Math.abs(curb.uv.x)>outer);
+assert.ok(curb.normal.y>up && chunk.road.col[3*curb.face.a]>red);
+assert.equal(chunk.road.detail[curb.face.a], 0, 'local unmarked lane at the door');
+assert.ok(Math.abs(edge(2.7).uv.x)<inner, 'street centre receives no shop light');
+assert.equal(chunk.road.detail[edge(5.5).face.a], 1, 'opposite sidewalk stays distinct');
+
+// One room sample per near pane. The warped UV is monotone for every
+// supported viewing angle, so padding stays isolated during a walk-by.
+const pane = s.shop.find(([key])=>key==='color_fragment')[1];
+assert.equal((pane.match(/\btexture\w*\(/g) || []).length, 1);
+const limits = pane.match(/,vec2\(-([.\d]+),-([.\d]+)\),vec2\(([.\d]+),([.\d]+)\)\);/);
+assert.ok(limits && limits.slice(1).every(v=>+v<.25));
+assert.ok(pane.includes('local-=par*4.*local*(1.-local);') && pane.includes('span*=1.+par*4.*(2.*local-1.);'));
+
 assert.match(s.misc.gl[1], /shopContact\(vTrW,tU\*\(1\.-wM\)\*\(1\.-gM\)/);
 assert.ok(s.terrain[0].includes('uShopEdge[' + 2*SHOP_EDGES + ']'));
 s.terrain[0] = s.terrain[0].replace('float shade=1.-.32*weight','float shade=1.-.9*weight');
