@@ -691,7 +691,13 @@ def export():
         stone_shoe(group, x, y, [(0, .23, .23), (.14, .23, .23),
              (.14, .19, .19), (.54, .116, .116)])
         seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
-        box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
+        # P4093698 shows the painted member rising toward the hip tip.
+        # Aim along the pole-to-corner line, mirrored at the rear by inference.
+        head = [(x + .92*d - side*.39*w, y + side*.39*d + .92*w,
+                 4.78 + .215*d + h)
+                for h in (0, .22)
+                for d, w in ((-.43, -.115), (1.02, -.115), (1.02, .115), (-.43, .115))]
+        mesh(group, "jade", head, ring_faces(4, 2))
 
     material = bpy.data.materials.new("Painted timber, stone and tile")
     material.use_nodes = True

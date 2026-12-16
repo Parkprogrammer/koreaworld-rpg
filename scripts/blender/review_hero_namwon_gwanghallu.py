@@ -1,4 +1,4 @@
-"""Compare the packed pond silhouette and wing rail setback. Pass -- baseline.glb for before."""
+"""Compare the packed pond silhouette and wing corner beams. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-wing-overhang-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-wing-beam-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -56,7 +56,7 @@ for x in (10.28, 13.17, 16.06, 17.35):
     arm = cast((x, -6.1, 4.78), (0, 1, 0), .405)
     assert arm is not None
 
-rail = 17.72 if baseline else 18.15
+rail = 18.15
 # Measure both axes in the packed mesh, independent of panel spacing.
 pier_edges = [cast((17.35+side*.55, -5.45, 1.5), (-side, 0, 0), .55).x
               for side in (-1, 1)]
@@ -64,11 +64,11 @@ post_edges = [cast((rail+side*.16, -5.75, 2.78), (-side, 0, 0), .16).x
               for side in (-1, 1)]
 offset = (sum(post_edges)-sum(pier_edges))/2
 print("Corner offset", offset)
-assert abs(offset - (.37 if baseline else .80)) < .003
+assert abs(offset - .80) < .003
 for y in (-5.6, -3, -.1):
     edge = cast((18.6, y, 2.31), (-1, 0, 0), 1)
     print("Deck edge", y, edge)
-    assert edge and abs(edge.x-rail-(.38 if baseline else .08)) < .003
+    assert edge and abs(edge.x-rail-.08) < .003
 
 pitch = (rail - 7.65)/15
 shoulders = bands = 0
@@ -195,6 +195,29 @@ for side, y0, reach in ((1, -7.34, .65), (-1, -7.52, .49)):
     print("Side, tile samples and minimum clearance", side, len(clearance), min(clearance), flush=True)
     assert .001 < min(clearance) < .01
 
+# A-06 and P4093698, compare the pole head to the wing corner.
+for side in (-1, 1):
+    y = -2.72 + side*3.99
+    for d in (.30, .55, .75, .90, 1.00):
+        for w in (-.09, 0, .09):
+            xy = (18.4 + .92*d - side*.39*w, y + side*.39*d + .92*w)
+            hit = cast((*xy, 4.5), (0, 0, 1), .8)
+            on_beam = hit is not None and abs(hit.z - (4.78 + .215*d)) < .003
+            assert on_beam == (not baseline), (side, d, w, hit)
+    # The head must stay inside both eaves and below the tile surface.
+    gaps = []
+    for i in range(146):
+        d = -.43 + .01*i
+        for j in range(11):
+            w = -.115 + .023*j
+            x = 18.4 + .92*d - side*.39*w
+            v = y + side*.39*d + .92*w
+            assert x < 19.61 and abs(v+2.72) < 4.50
+            tile = cast((x, v, 7), (0, 0, -1), 3)
+            gaps.append(tile.z - (5 + .215*d))
+    print("Minimum clearance to tiles", side, min(gaps), flush=True)
+    assert min(gaps) > .005
+
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
 scene.cycles.use_denoising = True
@@ -209,7 +232,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (17.9, -14, 1.48), (16.2, -5.45, 2.20), 44, (1000, 560)),
+    ("detail", (16.9, -10, 3.25), (18.65, -6.84, 4.92), 54, (1000, 560)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)

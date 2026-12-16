@@ -435,3 +435,19 @@ The [April 2016 pond oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single wing bracket tip with the main paired arms in [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), both 18 October 2007. Check the tip against the post diameter in each view before changing its reach. Preserve the roof junction, 1,201,368 bytes, 23,103 triangles and one draw as limits.
 
 다음은 제천 청풍 한벽루다. 2007년 10월 18일 사진 두 장에서 익랑의 단일 살미와 본루의 두 살미를 비교한다. 기둥 지름에 대한 돌출 비율을 두 시점에서 확인한 뒤 수정 여부를 정한다. 지붕 연결을 유지하고 1,201,368바이트, 삼각형 23,103개, 그리기 1회 이내로 제한한다.
+
+## Yoseongak corner supports / 요선각 모서리 받침
+
+On the [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T), the last pier, rail corner, support pole and eave fall near x 686, 700, 705 and 724 on the 1024 px sheet. The 163 px scale bar represents 10 m. The implied pier to eave distance of about 2.3 m supports retaining 2.26 m independently of the 0.80 m rail offset. The [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) confirms their order. The [closer view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows painted timber climbing from above the red pole toward the lifted corner. Both photographs are dated 8 April 2016.
+
+[Before](namwon-gwanghallu-wing-beam-before-detail.jpg), a level crosspiece followed the short side of the wing. [After](namwon-gwanghallu-wing-beam-after-detail.jpg), the beam points toward the hip, rising an estimated 0.22 m over 1.02 m outward from the pole. The 0.23 by 0.22 m section, concealed joints and mirrored rear treatment are estimates. At 54 mm from Blender (16.9, -10, 3.25), the end sits behind the green trim. On packed imports, 0 of 30 underside rays matched the slope before and 30 after within 3 mm. Across 3,212 samples the modeled beam top stayed at least 0.121 m below the tile surface.
+
+The [pond baseline](namwon-gwanghallu-wing-beam-before-pond.jpg) and [revised pond view](namwon-gwanghallu-wing-beam-after-pond.jpg) retain the five bays, lifted ridge ends, stepped roof connection and pierced rail. The two OSM edge bearings recalculated above are 96.990 and 96.985 degrees. They share one outline, so the estimated pond normal near 187 degrees still needs independent validation. No placement change.
+
+2020년 11월 정면도 A-06의 축척으로 본 익랑 끝 석주 중심과 처마 끝의 거리는 약 2.3 m다. 난간 돌출 0.80 m와 별개로 처마 돌출 2.26 m를 유지했다. 2016년 4월 8일 사선 사진 두 장에서 난간 밖 기둥 위로 단청 부재가 모서리를 향해 올라가는 모습을 확인했다. 수평 받침을 바깥쪽 1.02 m에 걸쳐 약 0.22 m 높아지도록 바꿨다. 단면과 숨은 접합부, 뒷면 대칭은 추정이다. 같은 시점에서 받침 아랫면 30곳이 수정 후 모두 경사와 3 mm 이내로 맞았다. 기와와의 간격은 3,212곳에서 최소 0.121 m였다. 연못 쪽에서 본루 다섯 칸과 용마루 양끝, 익랑 지붕 단차와 투각 난간을 확인했다. 연못 방향 약 187도는 같은 지도 윤곽에서 구한 추정값으로 배치는 보류한다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair wing verge projection beyond the entrance posts in [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and the [2024 survey overview](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Revise only if both resolve the end posts and roof edge. Keep within 1,201,368 bytes, 23,103 triangles and one draw.
+
+다음은 제천 청풍 한벽루다. 사진 3311과 2024년 조사 전경에서 익랑 입구 기둥 밖으로 지붕이 나온 길이를 대조한다. 양쪽에서 기둥과 지붕 끝이 식별될 때만 수정한다. 1,201,368바이트, 삼각형 23,103개와 그리기 1회 이내로 제한한다.
