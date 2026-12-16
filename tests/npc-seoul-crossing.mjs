@@ -268,6 +268,9 @@ async function checkParkWalks() {
     }
     const trails=npc.walkNets.find(n=>n.tx===tx && n.tz===tz)?.chs.filter(c=>c.c===7);
     assert.ok(trails?.length, 'park chain exists at '+tile);
+    // An averaged slope split a 4.57 m stretch at Olympic Park. A
+    // generic end-to-end link would bypass the path and grade probes.
+    if(tile==='25,9') assert.equal(trails.length,1,'split Olympic Park walk');
     if(tile==='-10,8') {
       // The Yeouido seat sits near a seam. Both directions must join
       // within the 34 cm waypoint tolerance, without a crossing wait.
@@ -278,6 +281,14 @@ async function checkParkWalks() {
     }
     const safe=(x,z,h)=>cAt(x,z)!==3 && !coll.inTrafficLane(x,z,h)
       && !coll.hits({x,z},.29) && Math.abs(hAt(x,z)-h)<1.15;
+    // The citizen keeps a floor sample for 30 cm of walking. A short
+    // drop at the end of a way may vanish in the mean grade of its hop.
+    const checkStep=(x,z,dx,dz,t)=>{
+      const dt=Math.min(1,.30/Math.hypot(dx,dz));
+      const y=hAt(x+dx*t,z+dz*t);
+      for(const f of [Math.max(0,t-dt),Math.min(1,t+dt)])
+        assert.ok(Math.abs(y-hAt(x+dx*f,z+dz*f))<.08, 'park step over 8 cm at '+[x,z]);
+    };
     const {pts,w} = approved[0];
     const seats=new Set(); let pause=false;
     let samples=0;
@@ -295,6 +306,7 @@ async function checkParkWalks() {
             const u=q[k-2],v=q[k-1],dx=q[k]-u,dz=q[k+1]-v,n=Math.ceil(Math.hypot(dx,dz)/.14);
             for(let j=1;j<=n;j++) {
               const px=u+dx*j/n,pz=v+dz*j/n;
+              checkStep(u,v,dx,dz,(j-1)/n);
               assert.ok(inPark(px,pz) && safe(px,pz,seat.y) && coll.roofAt(px,pz,Infinity)===-Infinity,
                 'blocked bench approach at '+[px,pz]);
             }
@@ -308,6 +320,10 @@ async function checkParkWalks() {
         assert.ok(Math.abs(hAt(a,b)-hAt(u,v)) <= .145*d);
         for(let j=0;j<=steps;j++) {
           const x=u+(a-u)*j/steps,z=v+(b-v)*j/steps;
+          checkStep(u,v,a-u,b-v,j/steps);
+          if(tile==='10,4' && j)
+            assert.ok(Math.abs(hAt(x,z)-hAt(x-(a-u)/steps,z-(b-v)/steps))<=.145*d/steps,
+              'short dip on Seoul Forest trail');
           assert.ok(inPark(x,z) && safe(x,z,hAt(x,z)) && coll.roofAt(x,z,Infinity)===-Infinity,'unsafe park walk at '+[x,z]);
           assert.ok(pts.some(([u,v],k)=>k>0 && segProj(x,z,...pts[k-1],u,v)[3]<=(w*.5-.29)**2),
             'body reaches the edge of the path at '+[x,z]);
