@@ -330,8 +330,18 @@ On each GLB import four 5 mm scans at heights 1.14 and 3.32 m located four posts
 
 같은 48 mm 시점에서 전후를 비교했다. 두 파일을 각각 다시 불러와 높이 1.14 m와 3.32 m에서 양쪽 기둥을 5 mm 간격으로 확인하고 공포 12곳을 검사했다. 익랑 입구 세 곳 중 한 곳에서 기둥에 막혔던 광선이 모두 통과한다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루, 공포와 용마루, 낮은 맞배지붕 익랑 세 칸과 한 칸을 확인했다. 기존 용량과 삼각형 수를 유지했다. 기단 중심, 지면 높이와 방위 확인 전까지 배치하지 않는다.
 
+### Main ridge courses / 본루 용마루 기와층
+
+The [18 October 2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows thin dark courses above a pale bed at the exposed left end. The [wing view](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows the raised main tip above the lower gable. The [April 2024 inspection](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229), printed pages 228 and 230, confirms the relocated complex, four by three main bays and three by one wing. The inner tie remains hidden and unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-ridge-courses-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-ridge-courses-after.jpg) use a 79 mm lens at Blender (-6.8, -9, 8.69). The former round strip now has a narrow pale base, two projecting courses and a cap. The 0.332 m maximum width, 0.177 m rise above the seam, course count, paint and mirrored back are estimates. Five crown probes checked the height and 50 horizontal rays checked both sides on both imports. The old profile missed all 50. The new section matched within 1 mm. The [front](jecheon-cheongpung-hanbyeongnu-ridge-courses-front.jpg) and [wing](jecheon-cheongpung-hanbyeongnu-ridge-courses-wing.jpg) retain the swept roof, raised deck, paired bracket arms and lower stair roof. Sampling the four sloping ridges at 17 stations each preserves the roof course junctions. The unplaced GLB uses 1,233,348 bytes, 23,449 triangles and one draw.
+
+2007년 10월 18일 정면 사선 사진 왼쪽에 밝은 바탕과 그 위에 얇게 겹친 기와가 보인다. 익랑 쪽 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 이건한 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸을 확인했다. 가려진 안쪽 가로재는 유지했다.
+
+같은 79 mm 시점에서 둥근 용마루를 밝은 받침과 두 단의 기와, 덮개로 바꾼 결과를 비교했다. 최대 폭 0.332 m와 지붕 이음선 위 높이 0.177 m, 단수와 색, 뒷면은 추정이다. 두 파일을 다시 불러와 마루 높이 다섯 곳과 양면 단면 50곳을 검사했다. 수정 전에는 모두 빗나간 수평 광선 50개가 수정 후 1 mm 이내로 맞았다. 정면과 익랑 쪽에서 본루 지붕 곡선과 높은 마루, 공포와 낮은 익랑 지붕을 대조했다. 중심과 지면 높이, 방위 검증 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-For [Namwon Gwanghallu](namwon-gwanghallu.md), check the last east wing rail panel against the [2020 south elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and a dated close view clear of the trees in the [2015 pond photo](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated count until the end is visible. Verify bearing independently. Limit the revision to 885,640 bytes, 25,510 triangles and one draw.
+For [Namwon Gwanghallu](namwon-gwanghallu.md), check the last east wing rail panel against the [2020 south elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and a dated close view clear of the trees in the [2015 pond photo](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated count until the end is visible. Verify bearing independently. Limit the revision to 884,404 bytes, 25,477 triangles and one draw.
 
-다음은 남원 광한루다. 2020년 정면도와 촬영일이 확인된 근접 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 마지막 난간판을 대조한다. 끝이 보일 때까지 추정 수량을 유지하고 방위는 따로 확인한다. 885,640바이트, 삼각형 25,510개, 드로 콜 1회 이내로 유지한다.
+다음은 남원 광한루다. 2020년 정면도와 촬영일이 확인된 근접 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 마지막 난간판을 대조한다. 끝이 보일 때까지 추정 수량을 유지하고 방위는 따로 확인한다. 884,404바이트, 삼각형 25,477개, 드로 콜 1회 이내로 유지한다.

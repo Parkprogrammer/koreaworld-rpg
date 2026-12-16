@@ -507,10 +507,26 @@ def build_main():
         gable = rim + [end_hip(i/8, 1, side) for i in range(7, -8, -1)]
         gable_finish(side, rim, gable)
         for long_side in (-1, 1):
+            # Keep the hip break and all roof course junctions.
+            samples = [i/24 for i in range(25) if i % 2 == 0 or i in (1, 11, 13, 23)]
             tube("main-hip-and-gable-roof", "ridge",
-                 [long_slope(side, i/24, long_side) for i in range(25)], 0.092)
-    tube("main-hip-and-gable-roof", "ridge",
-         [long_slope(i/8, 1, 1) for i in range(-8, 9)], 0.122)
+                 [long_slope(side, t, long_side) for t in samples], 0.092)
+
+    # Front oblique 3309 shows a pale bed, thin dark courses and a cap.
+    # Mirror the estimated stepped profile about the existing ridge line.
+    profile = [(.085, -.115), (.088, .033), (.154, .044), (.123, .076),
+               (.154, .085), (.123, .117), (.166, .128), (.132, .177)]
+    section = profile + [(-y, z) for y, z in reversed(profile)]
+    centers = [long_slope(i/8, 1, 1) for i in range(-8, 9)]
+    vertices = [(x, y, h+z) for x, _, h in centers for y, z in section]
+    faces = ring_faces(len(section), len(centers))
+    group = "main-hip-and-gable-roof"
+    bands = ["lime", "brick", "tile", "brick", "tile", "brick", "ridge"]
+    colors = bands + ["ridge"] + bands[::-1] + ["lime"]
+    mesh(group, "ridge", vertices, faces)
+    # Keep the section welded across color changes for consistent normals.
+    face_colors = parts[group][2]
+    face_colors[-len(faces)+1:-1] = [PALETTE[c]+(1,) for c in colors] * (len(centers)-1)
 
 
 # Estimated shoulders around each pier in plan order (survey p. 228).
@@ -828,7 +844,7 @@ def review(before=False):
     print(f"{stems} return stems, six fascia and shoe probes passed", flush=True)
 
     # Scan across each side from inside the hall, avoiding the outer rail.
-    rows = (-3.63, -1.82, .91, 3.63) if before else (-3.63, -1.452, 1.452, 3.63)
+    rows = (-3.63, -1.452, 1.452, 3.63)
     for side in (-1, 1):
         for z in (1.14, 3.32):
             centers = []
@@ -850,8 +866,23 @@ def review(before=False):
                 assert hit == (dy == 0), (side, y, dy)
     for y in (-1.07, 0, 1.07):
         hit, *_ = scene.ray_cast(graph, (-6.1, y, 3.32), (1, 0, 0), distance=.9)
-        assert hit == (before and y == 1.07), (y, hit)
+        assert not hit, (y, hit)
     print("Side posts, bracket arms and stair opening passed", flush=True)
+    # At five stations check the crown and the two projecting lips on each face.
+    for i in (-6, -3, 0, 3, 6):
+        x = 4.2*i/8
+        base = 7.87+.46*(i/8)**2
+        hit, pt, *_ = scene.ray_cast(graph, (x, 0, 9), (0, 0, -1))
+        assert hit and abs(pt.z-base-(.106 if before else .177)) < .004, (x, pt)
+        for side in (-1, 1):
+            for dz, radius in ((.044, .154), (.076, .123), (.085, .154), (.117, .123), (.128, .166)):
+                hit, pt, *_ = scene.ray_cast(graph, (x, side*.3, base+dz),
+                                             (0, -side, 0), distance=.19)
+                if before:
+                    assert not hit, (x, dz, pt)
+                else:
+                    assert hit and abs(side*pt.y-radius) < .001, (x, dz, pt)
+    print("Five crowns and 50 ridge profile probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -871,14 +902,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (20, 0, 2.22), (5.65, 0, 2.58), 48),
+        ("before" if before else "after", (-6.8, -9, 8.69), (-2.52, 0, 8.14), 79),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-side-bays-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-ridge-courses-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
