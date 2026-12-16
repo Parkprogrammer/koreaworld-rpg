@@ -45,7 +45,7 @@ let tested = 0;
 for (const [tx, tz, id, ids, minimum] of [
   [-12, 3, 'hapjeong-mecenat-homes', [140, 149], 15],
   [-2, 8, 'ls-yongsan-tower', [94], 5],
-  [-3, 8, 'yongsan-prugio-summit', [211], 1]
+  [-3, 8, 'yongsan-prugio-summit', [211], 2]
 ]) {
   const key = tx + ',' + tz, cm = chunks[key];
   const buffer = buf('chunks/' + cm.file), { buildings } = decodeChunk(buffer);
@@ -96,6 +96,13 @@ for (const [tx, tz, id, ids, minimum] of [
       // A sign's nearest lettering is 14.5 cm in front of the mapped wall.
       // Leave 1 cm clearance. Cast inwards to catch a fascia, door or rail.
       const n = new Vector3(f[6], 0, f[7]);
+      if (id === 'yongsan-prugio-summit') {
+        // Both mapped ground-floor tenants need glass at eye level.
+        // If the worker starts offering a shop, avoid a second overlay.
+        const eye = new Vector3(f[0] + f[8]*t, f[2] + 1.5, f[1] + f[9]*t).addScaledVector(n, 2.8);
+        const front = new Raycaster(eye, n.clone().negate(), 0, 2.8).intersectObject(group)[0];
+        assert.equal(!!front?.object.material.emissiveMap, !f[12], 'missing or duplicate shop for ' + name);
+      }
       for (const u of [t - half*.65, t, t + half*.65]) {
         const eye = new Vector3(f[0] + f[8]*u, (y0+y1)*.5, f[1] + f[9]*u).addScaledVector(n, 2.8);
         const ray = new Raycaster(eye, n.clone().negate(), 0, 2.8 - .135);

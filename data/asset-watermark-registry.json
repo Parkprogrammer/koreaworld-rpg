@@ -28079,17 +28079,17 @@
     {
       "path": "models/heroes/yongsan-prugio-summit.glb",
       "watermarkId": "models/heroes/yongsan-prugio-summit.glb",
-      "sha256": "96e4b4518b731611319ea4a7789e65c17f9a3de90cbb0284715eb3c94a1ab38c",
-      "bytes": 50776,
+      "sha256": "206d04798141339b9d5996e0238bf72c77210a8e5dbeff1629b6f330e253f721",
+      "bytes": 51124,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 0,
-      "geomBits": 1240,
-      "matchedBits": 1228,
-      "matchRate": 0.990323,
-      "zScore": 34.5321,
-      "tris": 922,
+      "geomBits": 1228,
+      "matchedBits": 1216,
+      "matchRate": 0.990228,
+      "zScore": 34.358,
+      "tris": 924,
       "quantTransforms": [
         {
           "s": [

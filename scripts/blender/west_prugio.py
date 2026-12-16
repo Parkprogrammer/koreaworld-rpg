@@ -24,7 +24,9 @@ Floor uses, three mixed levels, eleven office and twenty-five upper suites
 https://ko.wikipedia.org/wiki/용산_푸르지오_써밋
 
 Inline elevation for public/chunks/c_-3_8.bin, map from OSM / V-World.
-Existing 155 m solid, collision, ground shop band and rooftop sign remain.
+Keep the 155 m solid, collision, mapped shop signs and rooftop sign.
+The commercial glass in yongsan_pop_img6 is applied to the mapped two
+retail faces. Its exact extent and panes along the court are estimated.
 The approach at ground level matches the separate glass canopy at site
 -1096.8, 18.4, 4346.8, yaw 0.94 (public/chunks/bake_-2_4.json, slot 4).
 Only the office tower is covered. The separate residential tower and real
@@ -167,6 +169,11 @@ def atlas():
         box(d, x, 813, 8, 2, 'adb9bd')
         box(d, x, 816, 8, 4, '263c4b')
 
+    # Keep the crown's three and four-panel rhythm in its existing
+    # grille strip. At 150 m, the old 2 cm raised joints cost ten quads.
+    for x in (128,256,384):
+        box(d, x-1, 766, 2, 50, 'e2e2de')
+
     # Twelve retail lights. Two storeys over the existing ground band.
     for i in range(12):
         x = 28*i
@@ -213,6 +220,12 @@ def atlas():
         for screen, tint in ((n, 'eddaa0'), (d, '9ca59c')):
             box(screen, x+7, 911, 20, 3, tint)
             box(screen, x+14, 919, 18, 1, tint)
+
+    # Pair of silver pulls and a shadowed transom in the shared portal.
+    for draw, trim, bar in ((d, '1b2531', 'bcc5c9'), (n, '15222b', '584940')):
+        box(draw, 384, 903, 80, 3, trim)
+        for x in (420,426):
+            box(draw, x, 863, 2, 16, bar)
 
     # Recessed downlights, stainless fasteners, simple address digits.
     box(d, 0, 960, 256, 64, '2f373f')
@@ -338,6 +351,17 @@ class Elevation:
             self.cap(l, r, y+0.05, d-0.005, d+0.18, -1, REVEAL)
 
 
+def retail(f, l, r, top, bays, door):
+    """The terrain slopes up behind the mapped tenant boards. Reuse
+    the canopy glazing below them with a shallow steel edge at the top.
+    The worker has no shop quads on these faces, just apartment walls.
+    """
+    for j in range(bays):
+        x = 28*(j%3)
+        uv = (344, 832, 504, 954) if j == door else (x, 832, x+112, 893)
+        f.plane(l+(r-l)*j/bays, l+(r-l)*(j+1)/bays, 0, top, 0.064, WHITE, uv, True)
+
+
 def podium(f, side):
     """Two retail rows above the open shop band, fluted lantern on the avenue."""
     w = f.w
@@ -349,9 +373,9 @@ def podium(f, side):
         end = min(n, i+6)
         f.plane(l+(w-l)*i/n, l+(w-l)*end/n, BASE, PODIUM, 0.28,
                 WHITE, (0, 832, 28*(end-i), 954), True)
-    f.plane(-0.03, w+0.03, BASE, BASE+0.20, 0.41, DARK)
+    f.plane(-0.03, w+0.03, BASE-0.022, BASE+0.20, 0.41, DARK)
     f.cap(-0.03, w+0.03, BASE+0.20, 0.07, 0.41, 1, STEEL)
-    f.cap(0, w, BASE-0.022, 0.18, 0.82 if side == 3 else 0.43, -1,
+    f.cap(0, w, BASE-0.022, 0.048, 0.82 if side == 3 else 0.43, -1,
           WHITE, (0, 960, 256, 1024), True)
     f.plane(0, w, PODIUM-1.08, PODIUM, 0.36, WHITE, (449, 0, 510, 29))
     f.ledge(0, w, PODIUM-0.08, PODIUM+0.16, 0.16, 0.51, EDGE)
@@ -376,6 +400,8 @@ def podium(f, side):
                 0.987, WHITE, (256, 960, 384, 1024), True)
         f.rails(end+0.21, w-0.10, BASE+0.15, PODIUM-1.08, 0.28, 11)
         entrance(f)
+        retail(f, 0.82, 16.30-2.778, BASE, 2, 0)
+        retail(f, 16.30+2.778, w-0.82, BASE, 2, None)
         # Only these two corners have positive terrain relative to the
         # existing yOff. The uphill piers reach y=0 without hanging in air.
         for l, r in ((0.014, 0.826), (w-0.826, w-0.014)):
@@ -391,6 +417,7 @@ def podium(f, side):
         f.rails(0.082, w-0.083, BASE+0.201, PODIUM-1.11, 0.28, n)
         f.ledge(0.05, w-0.05, 9.64, 9.79, 0.21, 0.53)
     else:
+        retail(f, 0.0, w, BASE, 7, 2)
         f.plane(0.04, w*0.26, BASE+0.12, PODIUM-0.05,
                 0.384, WHITE, (449, 4, 510, 188))
         for j in (2, 4, 6, 8):
@@ -412,7 +439,8 @@ def entrance(f):
         x = l+(r-l)*j/4
         f.fin(x-0.037, x+0.037, 0.11, 3.62, 0.052, 0.117, EDGE)
     f.ledge(l, r, 3.038, 3.155, 0.058, 0.152, SILVER)
-    f.plane(l, r, 3.158, 3.186, 0.164, DARK)
+    # The dark transom meets the underside of the upper commercial band.
+    f.plane(l, r, 3.155, SILLS[3], 0.126, DARK)
     f.plane(l, r, 0.327, 0.527, 0.094, DARK)
     for sign in (-1, 1):
         u = mid+0.106*sign
@@ -530,15 +558,10 @@ def boulevard(f):
 def crown(f, side):
     """A pale vented screen below the two-metre sign reserve."""
     w = f.w
-    f.plane(0, w, SUITES, TOP-0.043, 0.25, WHITE, (0, 764, 512, 820))
+    n = 4 if side in (0, 2) else 3
+    f.plane(0, w, SUITES, TOP-0.043, 0.25, WHITE, (0, 764, n*128, 820))
     f.ledge(0, w, SUITES-0.084, SUITES+0.193, 0.18, 0.654, EDGE)
     f.ledge(0, w, TOP-0.233, TOP, 0.18, 0.588, SILVER)
-    # The lifted silver screen divides into four panels on the long
-    # fronts and three on the narrow ones. Leave a slot above the grilles.
-    count = 4 if side in (0, 2) else 3
-    for j in range(1, count):
-        t = w*j/count
-        f.plane(t-0.072, t+0.072, SUITES+0.21, TOP-0.246, 0.272, BRIGHT)
     for i in (0, 1):
         u = w*(0.24 + i*0.52)
         f.plane(u-w*0.17, u+w*0.17, TOP-0.436, TOP-0.363, 0.318,
