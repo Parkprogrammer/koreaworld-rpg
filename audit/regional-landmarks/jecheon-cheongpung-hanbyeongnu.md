@@ -438,8 +438,18 @@ In the reimported GLB, 12 downward rays now reach the four extensions at 0.35 m.
 
 2007년 10월 18일 사진 두 장과 정면 및 익랑 쪽 렌더를 대조했다. 정면 네 칸, 측면 세 칸 본루의 높은 마루와 돌출된 공포, 들린 처마 아래로 세 칸에 한 칸인 익랑이 이어진다. 마루 높이 1.28, 1.64, 2.42 m와 공포 시작 높이 3.52, 4.54 m는 추정값이다. 중심점과 지면 높이, 방위는 따로 확인해야 한다.
 
+### Main bracket tips / 본루 살미 끝
+
+The [KHS designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) identifies the relocated pavilion at the Cheongpung complex. Compare the [front](jecheon-cheongpung-hanbyeongnu-arm-tips-front.jpg) with the [KHS front photo](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) and the [stair approach](jecheon-cheongpung-hanbyeongnu-arm-tips-oblique.jpg) with the [2024 inspection, printed p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). The raised four by three bay hall remains open below its swept hip-and-gable roof. The lower three by one bay gabled wing rises to the deck on the left. The inspection overview establishes the connection but cannot resolve the cuts in the timber.
+
+In [3309, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), look just above the nearest red post, toward the right return. The lower arm curves up below a longer, flatter upper tip. [Before](jecheon-cheongpung-hanbyeongnu-arm-tips-before.jpg), both rose steeply and nearly touched. [After](jecheon-cheongpung-hanbyeongnu-arm-tips-after.jpg), the lower belly dips and the tips separate. Both views use a 65 mm lens at Blender (7.42, -6.65, 4.19) toward (5.89, -3.90, 4.83). The 0.56 and 0.76 m reaches from the shaft axis, faceted cuts and repetition around the hall are estimates. Paint and hidden joints remain simplified.
+
+At each corner, upward rays on three lines under both perpendicular assemblies sampled the lower lip, upper lip and clearance between them. None of the 72 baseline samples matched the revised profile. All 72 revised samples passed within 1 mm of the modeled elevations. Another 24 samples checked the unchanged single wing arms. The reimport retains the 20.70 x 8.51 x 10.45 m envelope. The existing runtime entry was left untouched pending independent plinth, grade and bearing checks.
+
+국가유산청 기록과 2024년 조사 보고서 230쪽에서 이건한 청풍문화유산단지의 정면 네 칸, 측면 세 칸 본루와 세 칸에 한 칸인 익랑을 확인했다. 정면과 계단 쪽에서 높은 마루와 팔작지붕, 낮은 맞배지붕의 연결을 대조했다. 2007년 10월 18일 사진 3309의 오른쪽 앞 기둥 위에서 아래 살미는 위로 휘고 위 살미는 더 길고 평평하다. 두 끝이 거의 붙어 있던 형상을 고쳤다. 기둥 중심에서 0.56 m와 0.76 m라는 길이, 다른 면의 반복과 단면은 추정이다. 같은 시점에서 전후를 비교하고 본루 모서리 72곳과 익랑 24곳을 검사했다. 실제 결구와 채색, 중심점, 지면 높이와 방위는 확인이 필요하다.
+
 ## In-game check / 게임 내 확인
 
-The terrain apron extends 0.38 m below the datum. The revised pair of ridge courses tops out at 8.507 m above it. The in-game center and bearing follow the approach check above. The revised single-mesh GLB uses 23,175 triangles.
+The terrain apron extends 0.38 m below the datum. The revised pair of ridge courses tops out at 8.507 m above it. The in-game center and bearing follow the approach check above. The revised single-mesh GLB uses 23,103 triangles.
 
 서쪽 진입부의 지형 보정은 유지했다. 보완한 본루 용마루의 높이는 게임 기준면에서 8.507 m다. 수치는 게임 모델 기준이며 현장 실측값은 아니다.

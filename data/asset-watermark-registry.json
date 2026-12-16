@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1700,
-  "layer2Assets": 1595,
+  "totalAssets": 1703,
+  "layer2Assets": 1598,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -2773,6 +2773,21 @@
       "tris": 814
     },
     {
+      "path": "models/heroes/bonghwa-seodongri-east-pagoda.glb",
+      "watermarkId": "models/heroes/bonghwa-seodongri-east-pagoda.glb",
+      "sha256": "f5f6ffea710941a7828b7cc3646407cbc00647fc315f7beb15ed9ae343d58c71",
+      "bytes": 356552,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 314,
+      "matchedBits": 314,
+      "matchRate": 1,
+      "zScore": 17.72,
+      "tris": 4956
+    },
+    {
       "path": "models/heroes/bonghwa-seungbu-station.glb",
       "watermarkId": "models/heroes/bonghwa-seungbu-station.glb",
       "sha256": "605d379643ec3f816762c311ec5a16e940e496fb3de315fa95eea44187979d1a",
@@ -2820,16 +2835,16 @@
     {
       "path": "models/heroes/boseong-beolgyo-honggyo.glb",
       "watermarkId": "models/heroes/boseong-beolgyo-honggyo.glb",
-      "sha256": "38f33223a0739a67c08d47a5106bbeadfdf4c79b0fa2ce9a0dab47f28dc3cc15",
+      "sha256": "5a60255936ab0125bcc829e02a2da426346dc0cb1425fb34f96b4adb7e6934e7",
       "bytes": 1047892,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1118,
-      "matchedBits": 1114,
-      "matchRate": 0.996422,
-      "zScore": 33.1972,
+      "geomBits": 1130,
+      "matchedBits": 1126,
+      "matchRate": 0.99646,
+      "zScore": 33.3775,
       "tris": 14956
     },
     {
@@ -13963,17 +13978,17 @@
     {
       "path": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
       "watermarkId": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
-      "sha256": "8b657c5338234567f825eabc50ad6ac6b4f8f0e3f10d9c1ebb8593622464a5b4",
-      "bytes": 1209652,
+      "sha256": "461d0f06782e612a9f13a55678de1c843c826f5fc7fc76c559638596eb73e787",
+      "bytes": 1204964,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1930,
-      "matchedBits": 1930,
+      "geomBits": 1937,
+      "matchedBits": 1937,
       "matchRate": 1,
-      "zScore": 43.9318,
-      "tris": 23175
+      "zScore": 44.0114,
+      "tris": 23103
     },
     {
       "path": "models/heroes/jeju-airport-terminal.glb",
@@ -17120,16 +17135,16 @@
     {
       "path": "models/heroes/namwon-gwanghallu.glb",
       "watermarkId": "models/heroes/namwon-gwanghallu.glb",
-      "sha256": "aba54da247269227fa1fa9cfb4cfd0c644853cae1481a50bc590377936484fb7",
+      "sha256": "681e391bef47220eb7f6ffddfdfb1e2770aa0503988358ca1ef649f0bf0fba48",
       "bytes": 875652,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1966,
-      "matchedBits": 1892,
-      "matchRate": 0.96236,
-      "zScore": 41.0017,
+      "geomBits": 1964,
+      "matchedBits": 1890,
+      "matchRate": 0.962322,
+      "zScore": 40.9775,
       "tris": 25376,
       "quantTransforms": [
         {
@@ -22543,6 +22558,21 @@
       "tris": 15648
     },
     {
+      "path": "models/heroes/sancheong-dansoksa-east-pagoda.glb",
+      "watermarkId": "models/heroes/sancheong-dansoksa-east-pagoda.glb",
+      "sha256": "035b22bd2c4458f83c4f0d57707f27a48a0e4bf7ff2131348df48713e4897147",
+      "bytes": 1177044,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1296,
+      "matchedBits": 1296,
+      "matchRate": 1,
+      "zScore": 36,
+      "tris": 21592
+    },
+    {
       "path": "models/heroes/sangju-cheongni-station.glb",
       "watermarkId": "models/heroes/sangju-cheongni-station.glb",
       "sha256": "94e6646a24c7c6ae56d868c1a43bf52bdae986af28f4618e116448c4b0626cfe",
@@ -27639,6 +27669,21 @@
       "matchRate": 1,
       "zScore": 30.9677,
       "tris": 15108
+    },
+    {
+      "path": "models/heroes/yeongam-wolchulsan-yongamsa-pagoda.glb",
+      "watermarkId": "models/heroes/yeongam-wolchulsan-yongamsa-pagoda.glb",
+      "sha256": "127ccaf799771b76f23266576f5bcf036853b25fd89176f7a2ed7052c1623262",
+      "bytes": 417916,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 375,
+      "matchedBits": 375,
+      "matchRate": 1,
+      "zScore": 19.3649,
+      "tris": 5940
     },
     {
       "path": "models/heroes/yeongcheon-sinwol-pagoda.glb",

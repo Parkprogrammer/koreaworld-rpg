@@ -214,7 +214,8 @@ def render_review(scene):
         return
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
-    scene.cycles.use_denoising = True
+    import _cycles
+    scene.cycles.use_denoising = getattr(_cycles, "with_openimagedenoise", False)
     scene.render.resolution_x, scene.render.resolution_y = 1000, 560
     scene.render.image_settings.file_format = "JPEG"
     for view, eye, target, lens in (

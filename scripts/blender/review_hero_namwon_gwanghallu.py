@@ -1,6 +1,6 @@
-"""Check the packed pavilion, pond supports, garden stair and east wing.
+"""Check the packed pavilion, pond supports, garden stair and east handrail cap.
 
-Use -- --check for geometry only, or -- baseline.glb for the earlier wall-end study.
+Use -- --check for geometry only, or -- baseline.glb for the earlier handrail.
 """
 import sys
 from pathlib import Path
@@ -10,11 +10,12 @@ from mathutils import Vector
 
 root = Path(__file__).resolve().parents[2]
 stem = "namwon-gwanghallu"
-baseline = "--" in sys.argv and "--check" not in sys.argv
-asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
+args = sys.argv[sys.argv.index("--")+1:] if "--" in sys.argv else []
+baseline = bool(args and args[0] != "--check")
+asset = (Path(args[0]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-wall-end-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-east-cap-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -30,17 +31,17 @@ ridges = [cast((x, 0, 15), (0, 0, -1), 6).z for x in (-7, 0, 7)]
 assert all(abs(z-target) < .003 for z, target in zip(ridges, (11.996, 11.403, 11.996)))
 # The simplifier can collapse the slim timber below the east deck.
 # Probe both sides of the packed posts and the neighboring stone corner.
-if not baseline:
-    for y in (-5.45, -2.72, 0):
-        widths = []
-        for z in (.25, .45, 1.45, 2.12):
-            ends = [cast((17.35 + sign*.59, y, z), (-sign, 0, 0), .59)
-                    for sign in (-1, 1)]
-            assert all(ends), (y, z, ends)
-            widths.append(ends[1].x - ends[0].x)
-        expected = (.756, .673, .599, .550) if y == -5.45 else (.690, .408, .382, .364)
-        assert all(abs(a-b) < .003 for a, b in zip(widths, expected)), (y, widths)
+for y in (-5.45, -2.72, 0):
+    widths = []
+    for z in (.25, .45, 1.45, 2.12):
+        ends = [cast((17.35 + sign*.59, y, z), (-sign, 0, 0), .59)
+                for sign in (-1, 1)]
+        assert all(ends), (y, z, ends)
+        widths.append(ends[1].x - ends[0].x)
+    expected = (.756, .673, .599, .550) if y == -5.45 else (.690, .408, .382, .364)
+    assert all(abs(a-b) < .003 for a, b in zip(widths, expected)), (y, widths)
 
+if not baseline:
     # Protect the three west shoulders, the garden landing and the original
     # 5.79 m plinth edge after simplification and quantization.
     for y in (-2.22, 0, 2.22):
@@ -90,18 +91,15 @@ for z in (.25, .65, 1.45, 2.15, 3.25, 3.85, 4.20):
         if cast((x, -6.1, z), (0, 1, 0), .95):
             hits.append(x)
     assert cast((16.73, -6.1, z), (0, 1, 0), 1.6) is None
-    if baseline:
-        assert not hits
-    else:
-        assert abs((hits[0]+hits[-1])/2 - 16.06) < .006
-        print("Support height and width", z, hits[-1]-hits[0])
-        assert .27 < hits[-1]-hits[0] < 1.04
+    assert abs((hits[0]+hits[-1])/2 - 16.06) < .006
+    print("Support height and width", z, hits[-1]-hits[0])
+    assert .27 < hits[-1]-hits[0] < 1.04
 for x in (10.28, 13.17, 17.35):
     for z in (1.45, 3.85):
         assert cast((x, -6.1, z), (0, 1, 0), .95)
 for x in (10.28, 13.17, 16.06, 17.35):
     arm = cast((x, -6.1, 4.78), (0, 1, 0), .405)
-    assert (arm is not None) == (x != 16.06 or not baseline)
+    assert arm is not None
 
 pitch = (17.72 - 7.65)/15
 shoulders = bands = 0
@@ -142,15 +140,34 @@ assert (shoulders, bands) == (16, 8)
 
 # Isolate the wing apron from the columns behind it. A clear center
 # alone cannot distinguish the narrow old cut from the wider opening.
-if not baseline:
-    for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07)):
-        pitch = span / count
-        for i in range(count):
-            for fraction, blocked in ((-.30, True), (-.26, False), (.26, False), (.30, True)):
-                s = start + (i + .5 + fraction) * pitch
-                point = (cast((17.77, s, 2.555), (-1, 0, 0), .10) if east else
-                         cast((s, -5.80, 2.555), (0, 1, 0), .10))
-                assert (point is not None) == blocked, (east, i, fraction)
+for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07)):
+    pitch = span / count
+    for i in range(count):
+        for fraction, blocked in ((-.30, True), (-.26, False), (.26, False), (.30, True)):
+            s = start + (i + .5 + fraction) * pitch
+            point = (cast((17.77, s, 2.555), (-1, 0, 0), .10) if east else
+                     cast((s, -5.80, 2.555), (0, 1, 0), .10))
+            assert (point is not None) == blocked, (east, i, fraction)
+
+# At the old junction the transverse cap supplied the outer 70 mm.
+for x in (17.67, 17.72, 17.77):
+    for z in (3.02, 3.05, 3.08):
+        tip = cast((x, -6.12, z), (0, 1, 0), .45)
+        expected = -5.82 if x < 17.72 else -5.75
+        if baseline:
+            # The tapered corner post can precede the flush cap end.
+            assert tip and -5.822 < tip.y <= expected + .002, tip
+        else:
+            assert tip and abs(tip.y + 5.97) < .003, tip
+    assert (cast((x, -5.90, 3.12), (0, 0, -1), .2) is None) == baseline
+    assert not cast((x, -5.90, 2.99), (0, 0, -1), .7)
+# Just pondward of the post axis the old cap stopped at x=17.72.
+for i in range(41):
+    x = 17.59+i*.004
+    top = cast((x, -5.78, 3.15), (0, 0, -1), .075)
+    assert (top is None) == (baseline and x > 17.72), (x, top)
+
+print("Nine east cap ends and 41 corner samples passed", flush=True)
 
 # Probe each exposed edge immediately below and above the ledge.
 for y in (-6.71, 1.27):
@@ -209,7 +226,9 @@ if "--check" in sys.argv:
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
-scene.cycles.use_denoising = True
+# Some Blender builds include Cycles but omit the CPU denoiser.
+import _cycles
+scene.cycles.use_denoising = getattr(_cycles, "with_openimagedenoise", False)
 scene.render.image_settings.file_format = "JPEG"
 scene.render.image_settings.quality = 91
 scene.world = bpy.data.worlds.new("Daylight")
@@ -221,7 +240,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (19.8, -16.8, 1.55), (14.2, -5.35, 2.65), 43, (1000, 560)),
+    ("detail", (19.36, -6.64, 3.40), (17.72, -5.48, 2.87), 48, (1000, 560)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)

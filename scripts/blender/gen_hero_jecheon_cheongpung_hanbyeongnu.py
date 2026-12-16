@@ -205,12 +205,27 @@ def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False, wing=False, 
         width = 0.30 if wing else 0.42
         box(group, "wood" if wing else "ochre", (x, y, z-0.025), (width, width, 0.11))
     for tier in range(tiers):
-        reach = 0.42 if wing else 0.48 + tier*0.21
         height = z + 0.13 + tier*0.16
-        inner = -0.12 if wing else -0.18
-        profile = [(inner, height-(0.07 if wing else 0.095)), (0.18, height-0.095),
-                   (reach-0.10, height+0.015), (reach, height+0.14),
-                   (reach-0.20, height+0.12), (inner, height+0.08)]
+        # Commons 3309, front right. The lower lip cups upward while
+        # the upper one projects almost level beneath the perimeter beam.
+        # Preserve the original arm and seat dimensions for shared callers.
+        if wing:
+            section = [(-.12, -.07), (.18, -.095), (.32, .015),
+                       (.42, .14), (.22, .12), (-.12, .08)]
+        elif fitted and tier == 0:
+            section = [(-.12, -.095), (.27, -.112), (.40, -.06),
+                       (.56, .085), (.35, .080), (-.12, .08)]
+            seat = .27
+        elif fitted:
+            section = [(-.12, -.095), (.29, -.095), (.58, .005),
+                       (.76, .04), (.54, .13), (-.12, .08)]
+            seat = .48
+        else:
+            reach = 0.48 + tier*0.21
+            section = [(-.18, -.095), (.18, -.095), (reach-.10, .015),
+                       (reach, .14), (reach-.20, .12), (-.18, .08)]
+            seat = reach-.21
+        profile = [(d, height+h) for d, h in section]
         vertices = []
         half = 0.08 if wing else 0.12
         for cross in (-half, half):
@@ -218,7 +233,7 @@ def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False, wing=False, 
                 delta = outward*side
                 vertices.append((x+cross, y+delta, up) if axis == 1 else (x+delta, y+cross, up))
         faces = ring_faces(6, 2)
-        if wing:
+        if wing or fitted:
             # Seat the inner cut inside the long beam and omit that hidden face.
             del faces[6]
         mesh(group, "jade", vertices, faces)
@@ -229,7 +244,7 @@ def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False, wing=False, 
             else:
                 box(group, "jade", (x, 0, 4.42), (0.20, 0.22, 1.04), buried_ends=True)
             continue
-        dx, dy = (0, side*(reach-0.21)) if axis == 1 else (side*(reach-0.21), 0)
+        dx, dy = (0, side*seat) if axis == 1 else (side*seat, 0)
         box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043),
             buried_top=fitted and tier == 1)
 
@@ -1166,10 +1181,30 @@ def review(before=False):
             for scale in (1, 1.5):
                 hit, pt, *_ = scene.ray_cast(graph, (x+dx*scale, y+dy+offset, .46),
                                              (0, 0, -1), distance=.16)
-                assert hit == (not before and scale == 1), (x, y, offset, scale, pt)
+                assert hit == (scale == 1), (x, y, offset, scale, pt)
                 if hit:
                     assert abs(pt.z-.35) < .001, pt
     print("24 side stone probes passed", flush=True)
+    # Look up under each lip and across the open notch at the four corners.
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            for axis in (0, 1):
+                for cross in (-.08, 0, .08):
+                    for reach, start, expected in ((.46, 4.59, 4.664375),
+                                                   (.67, 4.80, 4.8525),
+                                                   (.52, 4.76, 4.81431)):
+                        dx, dy = (reach, cross) if axis == 0 else (cross, reach)
+                        origin = (sx*(5.65+dx), sy*(3.63+dy), start)
+                        hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.095)
+                        assert (hit and abs(pt.z-expected) < .001) == (not before), (origin, pt)
+    print("72 corner arm probes passed", flush=True)
+    for x in (-11.96, -10.23, -8.29, -6.56):
+        for side in (-1, 1):
+            for reach in (.22, .27, .32):
+                origin = (x, side*(1.08+reach), 3.55)
+                hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.13)
+                assert hit and abs(pt.z-(3.555+(reach-.18)*.11/.14)) < .001, (origin, pt)
+    print("24 single wing arm probes passed", flush=True)
     if not before:
         # The west apron meets the falling terrain. Its exposed step still
         # rises from the old grade and the main plinth stays on its own datum.
@@ -1187,7 +1222,9 @@ def review(before=False):
         return
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
-    scene.cycles.use_denoising = True
+    # Some Blender builds include Cycles but omit the CPU denoiser.
+    import _cycles
+    scene.cycles.use_denoising = getattr(_cycles, "with_openimagedenoise", False)
     scene.world = bpy.data.worlds.new("Sky")
     scene.world.color = (0.46, 0.55, 0.66)
     bpy.ops.object.light_add(type="SUN", rotation=(0.95, -0.38, 0.12))
@@ -1212,14 +1249,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-3.45, -2.86, 1.36), (-5.48, -1.42, .47), 48),
+        ("before" if before else "after", (7.42, -6.65, 4.19), (5.89, -3.90, 4.83), 65),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-side-stones-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-arm-tips-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
