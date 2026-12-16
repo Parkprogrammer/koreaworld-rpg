@@ -1,4 +1,4 @@
-import { bondStatus, seoulDay } from './bond-greeting.js';
+import { bondStatus, seoulDay, sharedOrder, orderStop } from './bond-greeting.js';
 import { greetingWitness, sawGreeting, privateStory } from './citizen-memory.js';
 import { promiseState } from './citizen-promise.js';
 import { clearForChat, canStop, canPauseForChat, sameLevel, introductionTie, seeGuest } from './citizen-ties.js';
@@ -269,7 +269,7 @@ export function create(X) {
     !S.disposed && !needsSpace(book[id]?.bond,Date.now());
   const checkIn = (n,now) => G()?.wishTalk?.(n.uuid) || previousCheckIn(getMem(n).entries,now);
   let lastCheckIn;
-  let session, lastSession, hadBondButton, lastSpace, waiting;
+  let session, lastSession, hadBondButton, lastSpace, waiting, tableReply;
   const canChat = (n,a) => !!a && n.uuid !== life?.n?.uuid && !localSelf(n.uuid) && !S.ride?.ag && !globalThis.__game?.traffic?.riding &&
     !st?.inCar && !st?.bike && (!st?.mode || st.mode === 'walk') && st?.onGround !== false;
   // Offer a call only from the public stop this person actually occupies.
@@ -309,7 +309,21 @@ export function create(X) {
         chatMap.set(id,messages);
         saveMem(n);
       }
+      const self = life, body = self?.n?.uuid;
+      const canWalk = (now,b) => again && life === self && (row[1]-effH())*rate > 10 &&
+        effW() !== NK[26] && bondStatus(b,now) === 'close' && !b.plan &&
+        !(b.need && seoulDay(b.at) === seoulDay(now)) &&
+        !(b.walk?.kind?.startsWith('ask') && !b.walked && now-b.walk.at < 7*864e5);
       const visit = {
+        // The signed shop can close or stream out before the answer.
+        order:() => again && life === self && bondStatus(book[id]?.bond,Date.now())==='close' &&
+          sharedOrder(G(),body,id),
+        onWay() {
+          if (!canWalk(Date.now(),book[id]?.bond)) return false;
+          const s = orderStop(visit.receipt,G()?.interact?.mealStops?.(a.x,a.z));
+          return s && (s.x-a.x)*(a._tx-a.x)+(s.z-a.z)*(a._tz-a.z)>0 &&
+            (row[1]-effH())*rate > 10+s.d/a.spd;
+        },
         // Until both sides agree only the public landmark is shown. Guide
         // the last few metres on foot to the waiting person, not the pin.
         id,name:p.label,x:a.x,z:a.z,start:row[0],end,again,
@@ -323,12 +337,29 @@ export function create(X) {
           const now = Date.now(), b = book[id]?.bond;
           // Only an in-person answer at a repeat appointment, never a call,
           // preview, opening line or goodbye. Leave time for the next stop.
-          if (visit.answered && again && !walked && now-last.timestamp < 7*864e5 &&
-              waiting === visit && visit.here() && visit.near() && (row[1]-effH())*rate > 10 &&
-              effW() !== NK[26] && bondStatus(b,now) === 'close' && !b.plan &&
-              !(b.need && seoulDay(b.at) === seoulDay(now)) &&
-              !(b.walk?.kind?.startsWith('ask') && !b.walked && now-b.walk.at < 7*864e5))
-            a.afterMeet = {id,body:life?.n?.uuid,place:p.label,start:row[0],end:row[1],revision:b.revision};
+          if (visit.answered && waiting === visit && visit.here() && visit.near() && canWalk(now,b)) {
+            const revision = b.revision, wave = a.meetTurn?.ack, tp = st.tpFrom;
+            const offer = () => {
+              a.afterMeet = {id,body,place:p.label,start:row[0],end:row[1],revision,request:visit.request,wave};
+            };
+            if (!visit.receipt) {
+              if (!walked && now-last.timestamp < 7*864e5) offer();
+            } else if (visit.request) {
+              if (visit.order()?.row === visit.request.row && visit.onWay()) offer();
+            } else if (visit.named) {
+              // One more line in this same conversation. The phone has
+              // already credited the meeting and released its navigation.
+              tableReply = function follow(peer,text) {
+                if (peer !== a || S.room || st.tpFrom !== tp || !visit.near() || !canPauseForChat(a) ||
+                    book[id]?.bond?.revision !== revision || effH() < row[0] || effH() >= end ||
+                    Date.now() < now || Date.now() - now > 75000) return;
+                const named = visit.named, line = atSign(visit,text);
+                if (visit.request) offer();
+                else if (line && named === 'shop' && visit.named === 'dish') tableReply = follow;
+                return line;
+              };
+            }
+          }
           addMem(getMem(n), `${p.label}에서 약속을 지켰다.`, now, .8, p.lat, p.lon, ['p','meet',p.label]);
           saveMem(n);
         },
@@ -353,11 +384,51 @@ export function create(X) {
   const atMeeting = n => waiting?.id === n.uuid && waiting.here() && waiting.near();
   // Recognise the arrival before suggesting another plan. A reply from the
   // player still has to happen in person to complete the meeting.
+  const asksForMeal = t => /^(?:(?:우리\s*)?(?:지난|저)번(?:에|엔)?\s*뭐\s*(?:먹었|시켰)(?:죠|지|어|어요)|what did we have last time)[?？]?$/i.test(t.trim());
+  const menuLine = order => `${order.name}에서 ${order.dish} 드셨잖아요. 같이 앉았던 자리도 기억나요.`;
+  const declineTable = '그럼 오늘은 여기서 얘기해요.';
+  const compact = t => t.normalize('NFKC').trim().replace(/[.!?~。 ]+$/,'').replace(/\s/g,'').toLowerCase();
+  function noTable(text,order) {
+    const t = compact(text).replace(/[,，]/g,''), place = compact(order.name).replace(/[,，]/g,'');
+    return /^(?:아니(?:요|야)?|아뇨|취소|(?:오늘은)?안갈래요?|(?:괜찮아요|아니요)?다음에(?:요|가요|갈게요)?|no(?:thanks)?|maybenexttime|nottoday|nevermind)$/.test(t) ||
+      (place && t.startsWith(place) && /^(?:말고|말구|대신)/.test(t.slice(place.length))) ||
+      /^(?:다른(?:가게|카페|식당|데)|let['’]sgosomewhereelse)/.test(t);
+  }
+  function atSign(v,text) {
+    const o = v.receipt;
+    if (!o || v.order()?.row !== o.row) return;
+    if (v.named && noTable(text,o)) return declineTable;
+    if (asksForMeal(text)) {
+      v.named = 'dish';
+      return menuLine(o);
+    }
+    // Match the whole invitation. A different shop or a negative
+    // sentence containing this sign is not consent to go there.
+    const q = compact(text).replace(/^그럼/,''), shop = compact(o.name);
+    const back = v.named && (q.match(/^(?:거기|그곳|그가게)/)?.[0] ||
+      q.match(o.sk==='cafe' ? /^(?:그때|지난번에)?(?:그|갔던)카페/ : /^(?:그식당|그밥집)/)?.[0]);
+    const place = q.startsWith(shop) ? shop : back;
+    const go = place && /^(?:에|로|으로)?(?:또|다시|같이|함께){0,2}(?:갈까요|갈래요?|가실래요|가볼까요|가자|가요|가죠)$/.test(q.slice(place.length));
+    const there = v.named && (/^(?:(?:shallwe|canwe|let['’]s)go(?:back)?there(?:again)?|backthere)$/.test(q) ||
+      o.sk === 'cafe' && /^(?:shallwe|canwe|let['’]s)go(?:back)?tothatcaf[eé](?:again)?$/.test(q));
+    const label = o.name+' 다시 갈까요?';
+    if (!go && !there && text !== v.ask && q !== 'backto'+shop &&
+        q !== compact(globalThis.__i18n?.tr?.(label) || label)) return;
+    if (!v.returning || !v.onWay()) return '지금은 거기까지 같이 걷기 어려워요.';
+    v.request = o;
+    if (v.named === 'dish') return '좋아요. 지난번처럼 나란히 걸어가요.';
+    return `지난번엔 ${o.dish} 드셨죠? 같이 걸으면서 입구를 찾아봐요.`;
+  }
   function welcome(text) {
     const rain = effW() === NK[26];
     if (text === ui.gr) {
       if (waiting.greeted) return;
       waiting.greeted = true;
+      const receipt = waiting.receipt = waiting.order();
+      if (receipt) {
+        waiting.returning = waiting.onWay();
+        waiting.ask = waiting.returning ? receipt.name+' 다시 갈까요?' : '지난번에 뭐 먹었죠?';
+      }
       if (waiting.walked && !rain) return '지난번 산책 생각났어요. 저 금방 찾으셨어요?';
       if (waiting.regular) return rain ? '비가 와서 잘 안 보이던데, 저 금방 찾으셨어요?' :
         waiting.justNow() ? '벌써 오셨네요! 저 금방 찾으셨어요?' : '여기예요! 오늘은 저 찾기 쉬웠어요?';
@@ -365,6 +436,13 @@ export function create(X) {
         rain ? '여기예요! 오다가 비 많이 맞았어요?' : '여기예요! 오는 길은 괜찮았어요?';
     }
     const t = text.trim().replace(/[.!?~。！？ ]+$/, '');
+    const meal = atSign(waiting,text);
+    if (meal) return meal;
+    if (waiting.returning && /^(?:안녕(?:하세요)?|또\s*왔어요|금방\s*찾았어요|hi|hello|I spotted you right away)$/i.test(t) &&
+        waiting.order()?.row === waiting.receipt.row && waiting.onWay()) {
+      waiting.named = 'shop';
+      return `여기 오니까 같이 갔던 ${waiting.receipt.name} 생각이 나네요.`;
+    }
     if (/^(?:요즘\s*|그동안\s*)?(?:잘\s*지냈(?:어요|어|죠)|어떻게\s*지내(?:세요|요)|how (?:are you|have you been))$/i.test(t))
       return rain ? '잘 지냈어요. 비 오는 날 이렇게 만나니까 더 반갑네요.' : '네, 잠깐 바람 쐬러 나왔어요. 그동안 어떻게 지냈어요?';
     if (/^(?:(?:(?:많이|오래)\s*)?기다렸(?:어요|어|죠)|did you wait long)$/i.test(t))
@@ -378,6 +456,7 @@ export function create(X) {
   }
   const button = (action,label) => `<button type="button" data-bond="${action}">${esc(label)}</button>`;
   async function chooseBond(target) {
+    tableReply = null;
     const n = S.sel, journal = social.journal, action = target.dataset.bond;
     if (!n || S.disposed || !S.open || !el('st').contains(target)) return;
     if (action === 'back') { session = null; render(); return; }
@@ -538,7 +617,7 @@ export function create(X) {
         if (visit) {
           const answer = visit.regular ? '금방 찾았어요!' : visit.again ? '또 왔어요!' :
             effW() === NK[26] ? '괜찮아요.' : '잘 찾아왔어요!';
-          buttons.unshift(...[answer, '오래 기다렸어요?'].map(s => `<button type="button" data-meet="${s}">${s}</button>`));
+          buttons.unshift(...[answer, visit.ask || '오래 기다렸어요?'].map(s => `<button type="button" data-meet="${esc(s)}">${esc(s)}</button>`));
         }
         H('st', buttons.join(''));
         el('st').scrollLeft = 0;
@@ -589,7 +668,14 @@ export function create(X) {
       return;
     }
     if (t.dataset?.meet) {
-      if (S.open && S.sel && atMeeting(S.sel)) void sendUtterance(t.dataset.meet);
+      const v = waiting;
+      if (!S.open || !S.sel || !el('st').contains(t) || !atMeeting(S.sel) || v.sending) return;
+      if (t.dataset.meet === v.ask && v.order()?.row !== v.receipt.row) {
+        lastGreeting = v.ask = v.receipt = null;
+        return render();
+      }
+      v.sending = true;
+      void sendUtterance(t.dataset.meet).finally(()=>v.sending=false);
       return;
     }
     if (t.dataset?.bond) return void chooseBond(t);
@@ -652,6 +738,7 @@ export function create(X) {
   async function liveAs(n, quiet, hr) {
     if (n && !playable(n)) return;
     chosen = true;
+    tableReply = null;
     const ticket = ++request, L = ui.lv, g = G();
     if (life && n?.uuid === life.n.uuid) {
       if (quiet) return;
@@ -981,7 +1068,14 @@ export function create(X) {
     const peer = !remote && !invite && text !== ui.gr && S.open && nearbyAdult(n);
     const local = canChat(n,peer), manual = local && life?.manual;
     const intro = text !== ui.gr && introduction(text);
-    const arrival = !remote && !intro && !invite && !choice && S.open && atMeeting(n) && welcome(text);
+    const prior = local && asksForMeal(text) && bondStatus(book[n.uuid]?.bond,now) === 'close' &&
+      sharedOrder(G(),life?.n?.uuid,n.uuid);
+    const later = tableReply, date = local && peer.afterMeet;
+    tableReply = null;
+    const cancel = date?.request && !date.until && date.body === life?.n?.uuid && noTable(text,date.request);
+    if (cancel) delete peer.afterMeet;
+    const arrival = !remote && !intro && !invite && !choice && S.open &&
+      (atMeeting(n) ? welcome(text) : cancel ? declineTable : !waiting && local && later?.(peer,text));
     const previous = msgs.slice(-8).findLast(m => m.r === 2);
     const name = previous && introduction(previous.t);
     const history = journal.recall(n.uuid);
@@ -1027,9 +1121,17 @@ export function create(X) {
       (follow && promise?.action === 'offer' ? null : promise));
     const welcomeBack = follow && !turn;
     if (welcomeBack && note.tags?.[2] === 'here' && !SY) void syP();
+    // This companion has no order of their own. Only the item seen
+    // at our table or the previous shared receipt belongs in the reply.
+    const table = local && peer.table;
+    const voice = table && T.atTable?.yours && !turn &&
+      /^(?:(?:너는?|혹시|그럼)\s*)?(?:뭐|무엇을)\s*(?:드셨(?:어요|나요|습니까)|시키셨(?:어요|나요|습니까)|(?:먹었|마셨|시켰)어(?:요)?|주문하셨(?:어요|나요|습니까))[?？.!~ ]*$|^what did you (?:order|have|eat|drink)[?.! ]*$/i.test(text.trim()) &&
+      selectHonorificRegister(n,ir,ir);
+    const atTable = voice && fillC(T.atTable.yours[voice.level][table.served ? 2 : table.last ? 1 : 0],
+      {dish:table.served || table.last});
     const privateLine = answerNote ? response || SY?.tell(n,{...c,todHour:effH()},'mind',note.tags[3] === 'f' ? 'L0' : 'L1') ||
       (note.tags[3] === 'f' ? '오늘은 이렇게 너랑 얘기하는 게 제일 좋네.' : '오늘은 이렇게 얘기하는 게 제일 좋아요.') : welcomeBack ? again : intro ? `${intro} 씨, 반가워요!` :
-      arrival || recognition(text,name,history,book[n.uuid]?.bond,now,turn,msgs.at(-1)?.t,ms.entries);
+      arrival || prior && menuLine(prior) || atTable || recognition(text,name,history,book[n.uuid]?.bond,now,turn,msgs.at(-1)?.t,ms.entries);
     // A new arrival and an agreed call-and-response can fall on the same turn.
     if (trip && text === ui.gr && promise?.line && promiseState(history?.promise,now) === 'due')
       trip.line += ' ' + promise.line;
@@ -1039,14 +1141,14 @@ export function create(X) {
     // An arrival answers the invitation. Do not quote it as a conversation topic later.
     if (!initiated) msgs.push({ r: intro ? 2 : arrival ? 3 : 1, t: remote ? text : directionLabel(route,history?.outing,text) || text });
     chatMap.set(n.uuid, msgs); redraw();
-    const sy = SY || (answerNote || welcomeBack ? null : await syP()), si = !privateLine && sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
+    const sy = SY || (answerNote || welcomeBack || atTable ? null : await syP()), si = !privateLine && sy && text !== ui.gr ? sy.intent(text) : null, sc = { ...c, todHour: effH() };
     if (journal !== social.journal || S.disposed) return;
     const topic = news?.hold ? null : news?.text;
     const w2 = T.soc.we.slice(2).includes(c.activity), evObj = w2 || topic ? { name: topic || c.placeLabel, type: w2 ? c.activity : NT[5] } : null;
     const answer = privateLine || turn?.line || recallLine(text, text === ui.gr, history, news, now, district);
     const lf = !answer && cfg.tier === LM && si !== 'pol' && await lmGet(), tr = answer || si === 'pol' || ((n.local || life?.n?.local) && !lf) ? 'tier0' : cfg.tier === LM && !lf ? NID[3] : cfg.tier;
     const familiar = (answerNote || welcomeBack) && (note.role || note.tags[3]) === 'f';
-    const res = privateLine ? {reply:privateLine,honorific:familiar ? T.reg.L0 : T.reg.L1} :
+    const res = privateLine ? {reply:privateLine,honorific:voice || (familiar ? T.reg.L0 : T.reg.L1)} :
       await new NemotronBridge({ ...cfg, tier: tr, fetchFn: lf || void 0, apiKey: getKey() }).generateDialogue(mkO(30, [n, ir, {
         ...c, setting:ir.setting, event:evObj, met, ak:ui.ak[c.activity] || c.activity,
         plan:n.plan?.filter(r => r[2] !== 'home_rest').map(r => `${fmtClk(r[0])} ${ui.ak[r[2]]}(${n.anchors[r[3]]?.label})`).join(', '),
@@ -1128,7 +1230,7 @@ export function create(X) {
 
   function selectCitizen(n,invite) {
     if (!n || localSelf(n.uuid)) return;
-    session = null;
+    session = tableReply = null;
     hadBondButton = undefined;
     S.sel = n; track(n); el(NK[7]).value = n.uuid;
     if (invite && invite.friend.uuid === n.uuid) return void sendUtterance(invite.request,false,invite);

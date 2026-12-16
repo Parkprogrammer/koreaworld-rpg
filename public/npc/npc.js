@@ -1,4 +1,4 @@
-import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute } from './bond-greeting.js';
+import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot, reunionWalk, tableCompanion, mealRoute, orderStop, atMealDoor } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
@@ -1268,7 +1268,9 @@ export function createNpcManager(
   function stopAhead(a,walk) {
     if (!walk.body || a._np || !a.ch?.p || a._arc || !canPauseForChat(a)) return;
     const nearby = globalThis.__game?.interact?.mealStops?.(a.x,a.z);
+    const chosen = walk.request && orderStop(walk.request,nearby);
     for (const shop of nearby || []) {
+      if (walk.request && chosen!==shop) continue;
       if ((shop.x-a.x)*(a._tx-a.x)+(shop.z-a.z)*(a._tz-a.z)<=0) continue;
       // Leave shoulder room at the front or one side of the entrance.
       for (const side of [0,2.25,-2.25]) {
@@ -1358,7 +1360,7 @@ export function createNpcManager(
     }
     const meal = a._np?.meal;
     if (meal && a.vi === meal.turn) {
-      meal.arrived = true;
+      meal.arrived = true; meal.arrivedAt = Date.now();
       a.wt = 6;
     }
     if (a._np) { if (ni >= 0 && ni < nV) { a.vi = ni; a._tv = -1; a.xg = a._np.gates[ni] || 0; return; } return navDone(a, true); }
@@ -1803,13 +1805,15 @@ export function createNpcManager(
       const date = a.afterMeet;
       if (date && !(tk && !date.until)) {
         const turn = saved[date.id]?.bond, promise = social.journal.recall(date.id)?.promise;
+        // A quick reply can arrive before the meeting wave finishes.
+        const waving = date.wave && !date.until && a.wv > 0;
         const ready = canPass && clearWalk && pl && !ux?.life?.sleeping && !ux?.hasMeeting && !reserved &&
           a.npc.uuid === date.id && ux?.life?.n?.uuid === date.body && date.start <= h && h < date.end &&
           turn?.friends && turn.revision === date.revision &&
           !(promise?.style === 'quiet' && promise.place === curGu) &&
           dp < 3.6 && dp > .55 && nV > 1 && canPauseForChat(a) && seeGuest(a,playerPos,coll) &&
           !coll.inTrafficLane?.(a.x,a.z,a.y) && !coll.inTrafficLane?.(px,pz,playerPos.y) &&
-          (a.wt > 0 && a.wt <= .5 && !date.until || canJoinWalk(a,playerPos,simT,paved));
+          (waving || a.wt > 0 && a.wt <= .5 && !date.until || canJoinWalk(a,playerPos,simT,paved));
         if (!ready || date.until && simT > date.until && !(a.strollUntil > simT || pair.actor === a)) {
           delete a.afterMeet;
           if (a.rainBit === MEET_STREET) {
@@ -1817,7 +1821,7 @@ export function createNpcManager(
             a.strollUntil = 0; a.bondRead = false;
             if (stroll.actor === a) stroll.reset();
           }
-        } else if (!(a.wt > 0)) {
+        } else if (!waving && !(a.wt > 0)) {
           date.until ||= simT + 1;
           if (!date.offered && !(a.gm > simT)) {
             welcome = {line:'나란히 걸을까요? 제가 맞출게요.',event:{type:'bondGreeting',bond:turn,walk:true,date:true}};
@@ -2152,7 +2156,7 @@ export function createNpcManager(
       if (afterMeet) {
         const n = companion.npc, at = Date.now(), life = ux?.life;
         if (life) companion.shared = life.lastWalk = {id:n.uuid,at,day:life.done,body:afterMeet.body,tp:st?.tpFrom,bump:companion.bkT,
-          start:afterMeet.start,end:afterMeet.end,revision:afterMeet.revision};
+          start:afterMeet.start,end:afterMeet.end,revision:afterMeet.revision,request:afterMeet.request};
         addMem(getMem(n), `${afterMeet.place}에서 만나 얘기하다가 나란히 걸었다.`, at, .8,
           ...toLL(companion.x,companion.z), ['p','meetWalk',afterMeet.place]);
         // This also fulfils an outstanding walk with a new friend.
@@ -2540,14 +2544,14 @@ export function createNpcManager(
     canMeet: a => ux?.canMeet?.(a),
     canContact: id => ux?.canContact(id), atWalkingStop,
     meetingSpot: (u,end) => ux?.meetingSpot?.(u,end),
-    takeCompanion(shop,preview) {
+    takeCompanion(shop,preview,admission) {
       const life = ux?.life, w = life?.lastWalk;
       if (!w || ride || open || ux.hasMeeting || !atWalkingStop(0)) return;
-      const target = w.shop, actor = activeActor(w.id), promise = social.journal.recall(w.id)?.promise;
+      const actor = activeActor(w.id), promise = social.journal.recall(w.id)?.promise;
       if (!shop || !actor || !ux.canContact(w.id) || promise?.style === 'quiet' && promise.place === curGu ||
-          target && (target.name !== shop.name || target.x !== shop.x || target.z !== shop.z || !actor._np?.meal?.arrived) ||
+          !atMealDoor(w,actor,shop) ||
           !(hy(st.pos.x-shop.x,st.pos.z-shop.z) <= 5 && hy(actor.x-shop.x,actor.z-shop.z) <= 5)) return;
-      const n = tableCompanion(life,actor,saved[w.id]?.bond,Date.now(),effH(),st,coll);
+      const n = tableCompanion(life,actor,saved[w.id]?.bond,Date.now(),effH(),st,coll,admission);
       if (n && !preview) w.entered = true;
       return n;
     },

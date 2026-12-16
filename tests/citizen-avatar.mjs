@@ -143,6 +143,16 @@ console.log('[PASS] shared avatar profiles', citizens.length, 'citizens,', faces
   assert.equal(needed(),false);
   failLoad(new Error('previous location')); await Promise.resolve();
   assert.equal(fast.built,0);
+  // A successful assembly can finish during the exit fade as well.
+  let finish, release = 0;
+  globalThis.__game.avatar = {makeDouble: () => new Promise(resolve => { finish=resolve; })};
+  fast.step(.016,actors,0,0);
+  fast.hideAll();
+  const stale = new THREE.Group();
+  finish({obj:stale, dispose() { release++; }}); await Promise.resolve();
+  assert.equal(stale.parent,null);
+  assert.equal(release,1);
+  assert.equal(fast.built,0);
   globalThis.__game.avatar = mgr;
   const frame = async (selected,low) => {
     drawn.length = 0;
@@ -465,6 +475,21 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
     let rig, grip, tip;
     function* inspect(...args) { rig=args[1]; yield* batchOutfit(...args); }
     const d=await mgr.makeDouble(a.avatar,{carry:a.carry,batchOutfit:inspect}), foot=d.obj.position.y;
+    // Glance across the table without pivoting both shoes around the seat.
+    let feet;
+    for (let frame=0;frame<=24;frame++) {
+      q.hdY=.28*Math.sin(frame*Math.PI/12);
+      stepGuest(q,slots,1/30);
+      d.obj.position.set(q.x,q.y+foot,q.z); d.obj.rotation.y=q.yaw;
+      d.step(1/30,0,undefined,a); d.obj.updateMatrixWorld(true);
+      if (frame<6) continue;
+      const ankles=[10,11].map(k=>rig.pb[k].getWorldPosition(V()));
+      feet ||= ankles;
+      assert.ok(ankles.every((f,i)=>f.distanceTo(feet[i])<.012),arch+' sliding at the table');
+      const head=rig.pb[9].getWorldDirection(V()).applyAxisAngle(V(0,1,0),-q.tableYaw);
+      assert.ok(Math.abs(Math.atan2(head.x,head.z)-q.hdY)<.05,arch+' lost eye line at table');
+    }
+    q.hdY=0;
     const wrist=rig.pb[12+hand], elbow=rig.pb[2+hand], sp=rig.sp;
     const lip=sp.l.clone().lerp(sp.r,.5).addScaledVector(sp.u,-.76*sp.d)
       .addScaledVector(sp.f,((sp.dp?.get('0.00,-0.76')||0)+.032)*sp.d);
@@ -565,10 +590,10 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
             stepGuest(q,slots,1/30);
             d.obj.rotation.y=q.yaw; d.step(1/30,0,undefined,a); d.obj.updateMatrixWorld(true);
             if (j) {
-              assert.ok(rot.angleTo(item.getWorldQuaternion(now))<.26, arch+' prop spins across π');
-              assert.ok(head.angleTo(rig.pb[9].getWorldQuaternion(now))<.30, arch+' head spins across π');
+              assert.ok(rot.angleTo(item.getWorldQuaternion(now).normalize())<.26, arch+' prop spins across π');
+              assert.ok(head.angleTo(rig.pb[9].getWorldQuaternion(now).normalize())<.30, arch+' head spins across π');
             }
-            item.getWorldQuaternion(rot); rig.pb[9].getWorldQuaternion(head);
+            item.getWorldQuaternion(rot).normalize(); rig.pb[9].getWorldQuaternion(head).normalize();
           }
         }
       } else {
@@ -579,6 +604,38 @@ console.log('[PASS] the last guest releases a shared dye, with no growth across 
         d.step(1/30,0,undefined,street); d.obj.visible=true; d.obj.updateMatrixWorld(true);
         assert.ok(rig.pb[4].getWorldPosition(V()).y-q.y>.43*a.hM, arch+' street inherited a chair');
       }
+    }
+    // A diner turns in a fixed chair. Rotate the knees in alternating
+    // steps, then hand the rising pose to a newly visible close-up.
+    q.spoon=null; q.mode='stand'; q.lean=0; q.seatHeight=.47;
+    for (const sign of [-1,1]) {
+      const r=q.transfer={chair:0,height:.47,stand:0,sitting:true,standing:true,arc:0,
+        duration:20/30,sweep:sign*Math.PI/2};
+      let last, total=0;
+      for (let j=-14;j<=20;j++) {
+        const t=Math.max(j/20,0);
+        r.elapsed=t*r.duration;
+        r.turn=t*t*(3-2*t);
+        q.tableYaw=q.yaw=Math.PI + r.sweep*r.turn;
+        q.x=1123.25-sign*.036*r.turn;
+        stepGuest(q,slots,1/30);
+        assert.equal(a.gaitMode,-2);
+        d.obj.position.set(q.x,q.y+foot,q.z); d.obj.rotation.y=q.yaw;
+        d.step(1/30,0,undefined,a); d.obj.updateMatrixWorld(true);
+        if (j<0) continue;
+        const feet=[10,11].map(k=>rig.pb[k].getWorldPosition(V()));
+        assert.ok(feet.every(f=>f.y>q.y) && feet[0].distanceTo(feet[1])>.1,arch+' feet crossed or below floor');
+        if (last) total+=Math.min(...feet.map((f,i)=>f.distanceTo(last[i])));
+        last=feet;
+      }
+      assert.ok(total<.44,arch+' both ankles swept with the chair '+total);
+      r.sitting=false; r.stand=.5;
+      stepGuest(q,slots,1/30);
+      d.obj.visible=false;
+      d.step(1/30,0,undefined,a); d.obj.visible=true;
+      assert.equal(rig.citizenMotion.mo.sitW,.5,arch+' late close-up forgot the chair');
+      q.transfer=null; stepGuest(q,slots,1/30);
+      assert.ok(!a.meetTurn && !a.transfer);
     }
     d.dispose();
   }

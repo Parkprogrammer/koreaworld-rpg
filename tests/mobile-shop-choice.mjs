@@ -37,8 +37,15 @@ try {
     const {buildInterior} = await import('/interact/interiors.js');
     const st = {mode:'walk',pos:new T.Vector3(),camYaw:0,camPitch:0,yaw:0};
     const peer = {uuid:'visitor',age:41,displayName:'김금순'}, result = window.result = {opened:[],paid:[]};
-    const worker = {life:{n:{uuid:'me',age:28}},meshes:[new T.Group()],pool:()=>[{uuid:'counter',age:28}],
-      takeCompanion:()=>peer,who:id=>id===peer.uuid && peer,canContact:id=>id===peer.uuid && !window.away,
+    const walk={id:peer.uuid};
+    const worker = {life:{n:{uuid:'me',age:28},lastWalk:walk},meshes:[new T.Group()],pool:()=>[{uuid:'counter',age:28}],
+      takeCompanion(shop,preview,entry) {
+        if (!preview) {
+          if (entry?.walk!==walk || !(Date.now()-entry.at>=400)) throw Error('Lost the valid door tap during the fade');
+          result.entries=(result.entries||0)+1;
+        }
+        return peer;
+      },who:id=>id===peer.uuid && peer,canContact:id=>id===peer.uuid && !window.away,
       openDrawer:id=>result.opened.push(id)};
     window.__game = {hour:14,weekday:3,life:{state:{},save(){}},manifest:{worldId:'seoul'}};
     const ci = await createCityInteract({THREE:T,st,keys:new Set(),camera:new T.PerspectiveCamera(),scene:new T.Scene(),
@@ -56,6 +63,7 @@ try {
     await ci.run({kind:'seat',x:ox+x,z:oz+z,yaw,y,seatHeight});
     window.refresh = away => { window.away = away; ci.update(.2); };
   });
+  assert.equal(await page.evaluate(()=>result.entries),1);
   const prompt = page.locator('.ci-prompt');
   for (const lang of ['ko','en']) {
     if (lang==='en') await page.evaluate(()=>window.__i18n.enable());

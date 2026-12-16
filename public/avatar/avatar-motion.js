@@ -96,7 +96,7 @@ export function createMotion(THREE, opt = {}) {
   const ease = (a, b, k) => a + (b - a) * Mn(1, k), sm = x => (x = Mn(1, Mx(0, x)), x * x * (3 - 2 * x)), cl1 = x => Mn(1, Mx(-1, x));
   const _Fw = V3(), _Rt = V3(), _Up = V3(0, 1, 0), _d = V3(), _ax = V3(), _p1 = V3(), _p2 = V3(), _tg = V3();
   // 포즈: a 팔 [바깥으로, 앞으로, 팔꿈치, 아래팔 목표 위쪽, 안쪽, 뒤쪽] (0 왼팔, 1 오른팔), to,hd [숙임, 돌림, 기울임], F 허벅지 앞, K 무릎, dy 엉덩이 높이
-  const P = { a: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], to: [0, 0, 0], hd: [0, 0, 0], F: [0, 0], K: [0, 0], dy: 0 };
+  const P = { a: [[0, 0, 0, 0, 0, 0], [0, 0, 0, 0, 0, 0]], to: [0, 0, 0], hd: [0, 0, 0], F: [0, 0], K: [0, 0], turn: [0,0], dy: 0 };
   const clrP = () => { for (const a of P.a) a.fill(0); P.to.fill(0); P.hd.fill(0); P.F.fill(0); P.K.fill(0); P.dy = 0; };
   function addP(w, q) {
     if (!(w > 1e-3)) return;
@@ -406,10 +406,13 @@ export function createMotion(THREE, opt = {}) {
     const table = mo.tableYaw != null && sit;
     if (table) {
       const yaw=mo.tableYaw, r=k/width;
-      const ahead = cane ? .14 : .095;
-      goal.x=ease(goal.x,root.position.x+(citizen.x-root.position.x-.29*Mc(yaw)+ahead*Ms(yaw))*r,sit);
-      goal.z=ease(goal.z,root.position.z+(citizen.z-root.position.z+.29*Ms(yaw)+ahead*Mc(yaw))*r,sit);
-      item.rotation.x=ease(item.rotation.x,cane ? (mo.seatHeight>.6 ? -.20 : -.92) : 0,sit);
+      const turn = citizen.transfer;
+      const clear = turn && mo.seatHeight < .6 ? sm(turn.elapsed*6) * (cane ? sm((1-turn.turn)*3) : 1) : 0;
+      const ahead = ease(cane ? .14 : .095, .025, clear);
+      const span = .29 + (cane ? .035 : .07) * clear;
+      goal.x=ease(goal.x,root.position.x+(citizen.x-root.position.x-span*Mc(yaw)+ahead*Ms(yaw))*r,sit);
+      goal.z=ease(goal.z,root.position.z+(citizen.z-root.position.z+span*Ms(yaw)+ahead*Mc(yaw))*r,sit);
+      item.rotation.x=ease(item.rotation.x,cane ? (mo.seatHeight>.6 ? -.20 : -.92 + .39*clear) : 0,sit);
       y=ease(y,floor+(cane ? .013+k*drop*Mc(item.rotation.x) : (mo.seatHeight || .462)+.03),sit);
     }
     // Yaw around the table normal before tilting the cane.
@@ -593,11 +596,23 @@ export function createMotion(THREE, opt = {}) {
   // Solve the vertical chain in the sagittal plane. Keep the lateral spread
   // of the idle clip. On a high stool the thighs still need seat support,
   // so allow the feet to hang when the floor is out of comfortable reach.
-  function seatLeg(hip, knee, i, sitDy) {
+  function seatLeg(hip, knee, i, sitDy, turn) {
     const a = _p1.setFromMatrixPosition(hip.matrixWorld);
     const b = _p2.setFromMatrixPosition(knee.matrixWorld);
     const ankle = _tg.setFromMatrixPosition(_r[i]).applyMatrix4(knee.matrixWorld);
-    const drop = a.y - ankle.y + P.dy;
+    let lift = 0;
+    P.turn[i] = 0;
+    // In a low chair turn one shoe at a time. The hip and toes follow
+    // the same bearing, with the free shoe just clear of the floor.
+    if (turn?.sitting && turn.turn && mo.seatHeight < .6) {
+      const count = Ma(turn.sweep) > 2.4 ? 6 : Ma(turn.sweep) > 1.25 ? 4 : 2;
+      const q = count * turn.elapsed/turn.duration, j = Mf(q), t = q-j;
+      const swing = ((j + (turn.sweep > 0 ? 0 : 1)) & 1) === i;
+      const planted = swing ? 2 * ease(sm(t), t, .38) - (j & 1) : j & 1;
+      P.turn[i] = ((j + planted) / count - turn.turn) * turn.sweep;
+      if (swing) lift = .029 * Ms(PI*t)**2;
+    }
+    const drop = a.y - ankle.y + P.dy - lift;
     ankle.sub(b);
     b.sub(a);
     const f = b.dot(_Fw), k = ankle.dot(_Fw);
@@ -820,7 +835,7 @@ export function createMotion(THREE, opt = {}) {
         P.to[0]-=.24*take;
         P.hd[0]+=.31-.22*citizen.spoon.lift+.20*take;
       }
-      if (Ma(citizen.hdY || 0) > .01 || seated && citizen.chat) P.hd[1] = citizen.hdY || 0;
+      if (Ma(citizen.hdY || 0) > .01 || seated && (citizen.chat || citizen.hdY != null && mo.tableYaw != null)) P.hd[1] = citizen.hdY || 0;
       if (seated && mo.seatTalk) {
         const shoulder = mo.seatTalk * (citizen.hdY || 0) * .18;
         P.to[1] += shoulder;
@@ -854,7 +869,7 @@ export function createMotion(THREE, opt = {}) {
     feet.forEach(([l, f, socket], i) => {
       _r[i].copy(l.matrixWorld).invert().multiply(f.matrixWorld);
       if (socket) _r[i].setPosition(socket);
-      if (seated) seatLeg(i ? uR : uL, l, i, sitDy);
+      if (seated) seatLeg(i ? uR : uL, l, i, sitDy, citizen?.transfer);
       else if (p && socket && (i ? uR : uL)) pivotLeg(ins, p, i ? uR : uL, l, i, scale.y / sx);
     });
     if (to) { rotW(to, _Rt, P.to[0]); rotW(to, _Up, P.to[1]); rotW(to, _Fw, P.to[2]); to.updateMatrixWorld(true); }
@@ -980,7 +995,7 @@ export function createMotion(THREE, opt = {}) {
       }
     }
     // 다리는 체형마다 로컬 축이 달라 몸 기준 좌우축(월드)으로 돌린다: 허벅지는 앞으로, 정강이는 뒤로 접기
-    [[uL, lL], [uR, lR]].forEach(([u, l], i) => { if (!u || !l || (!P.F[i] && !P.K[i])) return; rotW(u, _Rt, -P.F[i]); u.updateMatrixWorld(true); rotW(l, _Rt, P.K[i]); });
+    [[uL, lL], [uR, lR]].forEach(([u, l], i) => { if (!u || !l || (!P.F[i] && !P.K[i])) return; rotW(u, _Rt, -P.F[i]); u.updateMatrixWorld(true); rotW(l, _Rt, P.K[i]); if (seated && P.turn[i]) rotW(u, _Up, P.turn[i]); });
     // 오른발 뼈는 거울 행렬이라 decompose하면 뒤집힌다: 행렬을 그대로 넣는다
     feet.forEach(([l, f], i) => {
       l.updateWorldMatrix(true, false);
@@ -991,7 +1006,7 @@ export function createMotion(THREE, opt = {}) {
         const toe = _tg.setFromMatrixColumn(f.matrixWorld, 1);
         const yaw = Math.atan2(toe.dot(_Rt), toe.dot(_Fw));
         _p1.setFromMatrixPosition(_m);
-        f.matrix.premultiply(_m.makeRotationY(((i ? -.12 : .15) - yaw) * mo.sitW)).setPosition(_p1);
+        f.matrix.premultiply(_m.makeRotationY(((i ? -.12 : .15) - yaw) * mo.sitW + P.turn[i])).setPosition(_p1);
       } else if (p) {
         _p1.setFromMatrixPosition(_m);
         f.matrix.premultiply(_m.makeRotationY(p.angle[i])).setPosition(_p1);
@@ -1173,6 +1188,13 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   if (state.benchPhase != null) motion.mo.seatHeight = a.st.seatHeight;
   // A cached diner re-entering the street has no chair to rise from.
   else if (!a.sit && ins.w.visible === false && a.fadeMode !== -2) state.benchPhase = 0;
+  // A close-up can first stream in between the chair and the aisle,
+  // after the normal seated state was cleared.
+  if (a.transfer && a.transfer.stand < 1) {
+    state.benchPhase = 1 - a.transfer.stand;
+    motion.mo.seatHeight = a.transfer.height;
+    motion.mo.tableYaw = a.yaw;
+  }
   if (a.sit && a.st?.seatHeight > 0) {
     // An avatar streaming in partway through a rest inherits the crowd pose.
     if (a.gaitMode === -2) motion.mo.seatPhase = a.fadeMode == null || !Number.isFinite(a.fadeTime) ? 1 : (a.fadeTime - dt) / .38;

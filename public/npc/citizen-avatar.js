@@ -67,11 +67,14 @@ export function stepGuest(q, slots, dt) {
       a.avatar = { ...a.avatar, colors:{ ...a.avatar.colors, top:'#' + q.col.toString(16).padStart(6,'0') } };
     }
   }
-  const walking = q.mode === 'walk', sit = q.mode === 'sit';
+  const walking = q.mode === 'walk', sit = q.mode === 'sit' || !!q.transfer?.sitting;
   const d = !walking ? 0 : q.an === 2 ? dt * 3 : Math.min(2.2 * dt, Math.hypot(q.x - a.x, q.z - a.z));
   a.x = q.x; a.z = q.z; a.yaw = q.yaw || 0; a._gy = q.y;
   a.sit = sit; a.wt = +sit; a.spoon = sit && q.spoon;
   if (sit) { (a.st ||= {}).seatHeight = q.seatHeight || .45; a.st.tableYaw = q.tableYaw; } else a.st = null;
+  a.transfer = q.transfer;
+  a.meetTurn = sit ? null : q.transfer;
+  a.hdY = q.hdY;
   a.nodWeight = q.nod || 0;
   a.lean = q.lean || 0; a.smile = q.smile ?? .3;
   a.pq = q.lean ? .5 + q.lean / .44 : 0;

@@ -33,7 +33,7 @@ function spoonShape(T,chop) {
   return g;
 }
 
-export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1, shop }) {
+export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow, T, fmt, THREE, LAYER, low, dayMul = 1, shop, admission }) {
   const C = J.crowd || {}, curve = C[sk] || C[kind] || C.def || [[0, 24, 0.3]], stayR = (C.stay || {})[sk] || (C.stay || {})[kind] || [120, 300];
   const ageW = (C.age || {})[sk] || (C.age || {})[kind];
   const party = (C.party || {})[sk] || (C.party || {})[kind] || [1];
@@ -76,6 +76,13 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     if (grid) return grid;
     const Cc = 0.2, Pd = 9, x0 = -room.W / 2 - Pd, z0 = -room.D / 2 - Pd, nx = Math.ceil((room.W + 2 * Pd) / Cc) + 1, nz = Math.ceil((room.D + 2 * Pd) / Cc) + 1, blk = new Uint8Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) blk[j * nx + i] = hit(x0 + i * Cc, z0 + j * Cc) ? 1 : 0;
+    // Build the aisle mask once. About .56 m from each chair centre
+    // leaves room to carry a bag past it on this .2 m grid.
+    if (dining) for (const s of seats) {
+      const ix = round((s.x - x0) / Cc), iz = round((s.z - z0) / Cc);
+      for (let j = iz-3; j <= iz+3; j++) for (let i = ix-3; i <= ix+3; i++)
+        if ((x0 + i*Cc - s.x)**2 + (z0 + j*Cc - s.z)**2 < .32) blk[j*nx+i] = 1;
+    }
     return grid = { x0, z0, C: Cc, nx, nz, blk, kind: new Uint8Array(nx * nz), hgt: new Float32Array(nx * nz), dyn: [] };
   }
   async function route(sx, sz, tx, tz) {
@@ -83,7 +90,8 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   }
   function go(p, tx, tz, then) {
     const tok = p.goT = {}; p.mode = 'walk'; p.pts = null; p.k = 0; p.then = then;
-    route(p.x, p.z, tx, tz).then(pts => { if (p.goT === tok) p.pts = pts; });
+    const transfer = p.q.transfer;
+    route(transfer?.x ?? p.x, transfer?.z ?? p.z, tx, tz).then(pts => { if (p.goT === tok) p.pts = pts; });
   }
 
   // 자리: 같은 탁자 자리끼리 묶는다(일행이 같은 탁자에 앉게)
@@ -128,6 +136,11 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   }
   let familiar = last && rememberedSeat(), mine;
   const previous = familiar;
+  // Exclude the person at the door from the staff lottery. A shop that
+  // cannot offer two seats leaves the walk available.
+  const invite = !occupied && key && tables && admission !== null && N.takeCompanion?.(shop,true,admission);
+  const peer = invite && !used.has(invite.uuid) ? invite : null;
+  if (peer) used.add(peer.uuid);
   let guest, repeat = false;
   const together = s => guest && tableOf(s) === tableOf(guest.seat) && N.canContact?.(guest.c.uuid) !== false;
   function stand() { if (mine) { mine.seat.who = null; mine = null; if (guest) guest.q.table = null; } }
@@ -276,6 +289,14 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
       const p = add(c, { x: now ? s.x : inDoor[0], z: now ? s.z : inDoor[1], yaw: now ? s.yaw : PI, role: 'cust', mode: now ? 'sit' : 'stand', st: now ? (grp.served || !dining ? 'eat' : 'wait') : 'in', p: { seat: s, grp, delay: now ? 0 : i * 1.1 } });
       s.who = p;
     });
+    // Only look toward an actual companion. The first add() already
+    // called pose() before the second guest was assigned.
+    for (let i = 0; i < free.length; i++) {
+      const seat = free[i], p = seat.who, mate = free[i ^ 1] || free[0];
+      if (!p || mate === seat || !mate.who) continue;
+      p.glance = max(-.28, min(.28, ang(atan2(mate.x - seat.x, mate.z - seat.z) - seat.yaw)));
+      if (now) pose(p);
+    }
     foodDirty = true; return free.length;
   }
   const cap = low ? 8 : 40, seated = () => P.filter(p => p.seat).length;
@@ -285,22 +306,18 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
   // Claim the live chair before assigning a companion or a lunch party.
   if (occupied && !occupied.lean) sit(occupied.x - O.x, occupied.z - O.z);
   reTarget();
-  // Use one ordinary customer slot and only an empty table. Preserve the
-  // seeded staff, occupied seats and crowd cap, including a full cafe.
-  if (!mine && key && tables && target < seats.length && N.takeCompanion) {
-    const n = N.takeCompanion(shop);
-    if (n && !used.has(n.uuid)) {
-      const empty = [...groups.values()].filter(t => t.length >= 2 && t.every(s => !taken(s.x,s.z)));
-      const distance = s => hypot(s.x-door[0],s.z-door[1]);
-      const seat = empty.includes(familiar && tableOf(familiar)) ? familiar :
-        empty.flat().sort((a,b) => distance(a) - distance(b))[0];
-      if (seat) {
-        const sides = tableOf(seat).filter(s => s !== seat);
-        const prior = last?.[5] === n.uuid && sides.find(s => s.i === last[6]);
-        const s = prior || sides.sort((a,b) => hypot(a.x-seat.x,a.z-seat.z) - hypot(b.x-seat.x,b.z-seat.z))[0];
-        repeat = !!prior; familiar = seat; used.add(n.uuid);
-        guest = s.who = add(n, {x:s.x,z:s.z,yaw:s.yaw,role:'cust',mode:'sit',st:'company',p:{seat:s}});
-      }
+  // One ordinary customer slot and one empty table.
+  if (peer && target < seats.length) {
+    const empty = [...groups.values()].filter(t => t.length >= 2 && t.every(s => !taken(s.x,s.z)));
+    const distance = s => hypot(s.x-door[0],s.z-door[1]);
+    const seat = empty.includes(familiar && tableOf(familiar)) ? familiar :
+      empty.flat().sort((a,b) => distance(a) - distance(b))[0];
+    if (seat && N.takeCompanion(shop,false,admission)?.uuid === peer.uuid) {
+      const sides = tableOf(seat).filter(s => s !== seat);
+      const prior = last?.[5] === peer.uuid && sides.find(s => s.i === last[6]);
+      const s = prior || sides.sort((a,b) => hypot(a.x-seat.x,a.z-seat.z) - hypot(b.x-seat.x,b.z-seat.z))[0];
+      repeat = !!prior; familiar = seat;
+      guest = s.who = add(peer, {x:s.x,z:s.z,yaw:s.yaw,role:'cust',mode:'sit',st:'company',p:{seat:s}});
     }
   }
   for (let guard = 0; seated() < target && guard < 20; guard++) if (!seatParty(true)) break;
@@ -310,15 +327,24 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     const q = p.q; q.x = O.x + p.x; q.z = O.z + p.z; q.y = O.y + (p.mode === 'sit' ? 0 : p.y0 || 0); q.yaw = p.yaw;
     const walking = p.mode === 'walk' && (p.pts || p.st === 'run');
     q.mode = p.mode === 'sit' ? 'sit' : walking ? 'walk' : 'stand';
-    q.an = p.an; q.lean = 0;
+    q.an = p.an; q.lean = q.hdY = 0;
     if (p.mode === 'sit') q.seatHeight = p.seat?.h ?? (kind === 'hair' ? .61 : .45);
     if (p.mode === 'sit' && p.seat) {
       if (kind === 'rest' || kind === 'cafe') q.tableYaw = p.seat.yaw;
-      // 먹기: 몇 초마다 그릇 쪽으로 몸을 숙였다 편다(한 입). 카페는 잔을 들 때처럼 얕게. 일행이 있으면 서로 쪽으로 고개, 몸을 조금 돌린다
+      // 먹기: 몇 초마다 그릇 쪽으로 몸을 숙였다 편다(한 입). 카페는 잔을 들 때처럼 얕게. 발은 의자에 두고 한 입 사이에만 일행을 슬쩍 본다
       const ph = p.ph ?? (p.ph = random() * 6.28), bite = p.st === 'eat' ? Math.pow(max(0, sin(clock * (kind === 'cafe' ? 0.7 : 1.5) + ph)), 6) : 0;
       q.lean = bite * (kind === 'cafe' ? 0.07 : kind === 'rest' ? 0.16 : 0.05);
-      const n = p.grp ? p.grp.n || (p.grp.n = P.filter(o => o.grp === p.grp).length) : 1;
-      q.yaw = p.yaw + (n > 1 ? 0.28 : 0.08) * sin(clock * 0.31 + ph * 3) * (1 - bite);
+      const look = sin(clock * .31 + ph * 3);
+      const calm = p.satAt == null ? 1 : min(1, (clock - p.satAt) * 2);
+      q.lean *= calm;
+      q.hdY = calm * (p.glance ? p.glance * (.5 + .5 * look) : .08 * look) * (1 - bite);
+    }
+    if (q.transfer) {
+      q.mode = 'stand';
+      q.tableYaw = p.yaw + q.transfer.rest * (1 - q.transfer.turn);
+      q.seatHeight = q.transfer.height;
+      q.lean = q.transfer.lean;
+      q.hdY = q.transfer.look * (1 - q.transfer.turn);
     }
     // Hands stay free on duty. Acknowledge the order once, bow further to serve.
     if (q.duty) {
@@ -333,16 +359,85 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
       q.nod = pulse * (serve ? .38 : .78);
     } else if (p.mode === 'stand' && p.wait > 0 && p.st === 'pay') q.an = -1;
   }
+  // Restaurant pairs leave on opposite sides. Café stools face a wall,
+  // while a round table has a clear aisle on the way to the door.
+  function changeSeat(p, seat, entering, towardZ) {
+    const mate = kind === 'rest' && tableOf(seat).find(s => s !== seat && s.z === seat.z);
+    const dx = mate ? (seat.x < mate.x ? -.60 : .60) : seat.h > .6 ? -.54 : 0;
+    const dz = mate ? -.035 * cos(seat.yaw) : seat.h > .6 ? .08 : towardZ < seat.z ? -.60 : .60;
+    const initial = entering ? seat.yaw : p.q.yaw;
+    const sweep = ang(atan2(dx, dz) - initial), duration = max(.55, abs(sweep) * .44);
+    // A hidden rig can keep its turn cue. A seat object would keep
+    // the occupant, the room and its entire scene alive through seat.who.
+    return { chair: seat.i, height: seat.h, entering, x: seat.x+dx, z: seat.z+dz, dx, dz, initial, sweep, duration,
+      rest: ang(seat.yaw - initial), lean: p.q.lean, initialLean: p.q.lean, look: p.q.hdY,
+      elapsed: entering ? duration : 0, stand: +entering, turn: +entering,
+      sitting: !entering, standing: true, arc: 0 };
+  }
+  // Reuse the standing turn cue. The feet settle before the next step.
+  function align(p, r, arc, dt) {
+    if (abs(arc) < .02) { r.arc = 0; return false; }
+    const step = max(-3.5 * dt, min(3.5 * dt, arc));
+    p.yaw += step;
+    r.arc = arc - step;
+    return true;
+  }
+  // Move in reverse on arrival. Turn in the chair, then shift weight
+  // onto the feet over the same .38 s used by the crowd's seated blend.
+  function seatStep(p, dt, r) {
+    if (r.entering) {
+      if (r.stand === 1 && align(p, r, ang(r.initial + r.sweep - p.yaw), dt)) return;
+      r.sitting = true;
+      if (r.stand) r.stand = max(0, r.stand - dt/.38);
+      else r.elapsed = max(0, r.elapsed - dt);
+    } else {
+      r.elapsed = min(r.duration, r.elapsed + dt);
+      r.sitting = r.elapsed < r.duration;
+      if (!r.sitting) r.stand = min(1, r.stand + dt/.38);
+    }
+    const u = r.elapsed / r.duration, v = r.stand, w = v*v*(3-2*v);
+    r.turn = u*u*(3-2*u);
+    const shift = .06*r.turn + .94*w*w;
+    const seat = seats[r.chair];
+    p.x = seat.x + r.dx*shift;
+    p.z = seat.z + r.dz*shift;
+    p.yaw = r.initial + r.sweep*r.turn;
+    r.lean = r.initialLean*(1-r.turn) + .06*r.turn*(1-w) + .08*sin(PI*v);
+    if (r.entering && !r.elapsed) { p.q.transfer = null; p.satAt = clock; occupy(p); }
+    if (!r.entering && v === 1) seat.who = null;
+  }
+  function occupy(p) {
+    p.x = p.seat.x; p.z = p.seat.z; p.yaw = p.seat.yaw;
+    p.mode = 'sit'; p.st = dining ? 'wait' : 'eat'; foodDirty = true;
+  }
   function step(p, dt) {
+    const r = p.q.transfer;
+    if (r && (r.entering || r.stand < 1)) return seatStep(p, dt, r);
     if (!p.pts) return false;
     const last = p.k >= p.pts.length - 1, Tg = p.pts[min(p.k, p.pts.length - 1)], dx = Tg[0] - p.x, dz = Tg[1] - p.z, d = hypot(dx, dz);
-    if (d < 0.08) { if (!last) { p.k++; return false; } p.pts = null; p.mode = 'stand'; const f = p.then; p.then = null; f?.(); return true; }
+    if (d < (last && dining && p.st === 'in' ? .005 : .08)) {
+      if (!last) { p.k++; return false; }
+      p.pts = null; p.q.transfer = null; p.mode = 'stand';
+      const f = p.then; p.then = null; f?.(); return true;
+    }
+    const arc = ang(atan2(dx, dz) - p.yaw), limit = 3.5 * dt;
+    if (r) {
+      if (align(p, r, arc, dt)) return;
+      p.q.transfer = null;
+    }
     const sp = (p.role === 'server' ? 1.1 : 0.85) * dt, m = min(sp, d); p.x += dx / d * m; p.z += dz / d * m;
-    p.yaw += ang(atan2(dx, dz) - p.yaw) * min(1, dt * 8); return false;
+    const turn = arc * min(1, dt * 8);
+    p.yaw += dining && p.role === 'cust' ? max(-limit, min(limit, turn)) : turn;
+    return false;
   }
   function leave(p) {
-    const s = p.seat; p.st = 'out'; p.mode = 'stand'; if (s) { s.who = null; p.seat = null; foodDirty = true; }
+    const s = p.seat; p.st = 'out'; p.mode = 'stand';
     const pay = p.payer && room.counter.length ? [room.counter[0], room.counter[1]] : null;
+    if (s) {
+      if (dining) { p.q.transfer = changeSeat(p, s, false, (pay || inDoor)[1]); p.yaw = p.q.yaw; }
+      else s.who = null;
+      p.seat = null; foodDirty = true;
+    }
     const toDoor = () => go(p, inDoor[0], inDoor[1], () => { p.gone = true; });
     if (pay) { p.st = 'pay'; go(p, pay[0], pay[1], () => { p.st = 'pay'; p.wait = 3 + random() * 3; p.after = () => { p.st = 'out'; toDoor(); }; }); }
     else toDoor();
@@ -382,7 +477,12 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
     const groupsSeen = new Set();
     for (const p of P) {
       if (p.delay > 0) { p.delay -= dt; if (p.delay > 0) { p.q.y = -1e4; continue; } }
-      if (p.st === 'in' && !p.goT) go(p, p.seat.x + sin(p.seat.yaw) * -0.05, p.seat.z, () => { p.x = p.seat.x; p.z = p.seat.z; p.yaw = p.seat.yaw; p.mode = 'sit'; p.st = dining ? 'wait' : 'eat'; foodDirty = true; });
+      if (p.st === 'in' && !p.goT) {
+        if (dining) {
+          const r = changeSeat(p, p.seat, true, inDoor[1]);
+          go(p, r.x, r.z, () => { p.q.transfer = r; p.mode = 'walk'; });
+        } else go(p, p.seat.x - .05*sin(p.seat.yaw), p.seat.z, () => occupy(p));
+      }
       if (p.mode === 'walk') step(p, dt);
       else if (p.wait > 0) { if ((p.wait -= dt) <= 0) { const f = p.after; p.after = null; f?.(); } }
       // 고정 역할 움직임
@@ -402,7 +502,7 @@ export function shopPeople({ occupied, G, N, room, O, name, kind, sk, J, hourNow
         const g = p.grp; groupsSeen.add(g);
         if (g.orderT > 0 && (g.orderT -= dt) <= 0) g.ready = 1;
         if (!server && p.st === 'wait' && (g.w = (g.w || 0) + dt) > 20) { for (const q of P) if (q.grp === g) q.st = 'eat'; foodDirty = true; }
-        if (P.some(q => q.grp === g && q.st === 'eat') && (g.left -= dt) <= 0 && !(N.talkingTo && P.some(q => q.grp === g && q.c?.uuid === N.talkingTo))) { let first = true; for (const q of P) if (q.grp === g && q.seat) { q.payer = first; first = false; leave(q); } }
+        if (P.some(q => q.grp === g && q.st === 'eat') && (g.left -= dt) <= 0 && !P.some(q => q.grp === g && q.mode !== 'sit') && !(N.talkingTo && P.some(q => q.grp === g && q.c?.uuid === N.talkingTo))) { let first = true; for (const q of P) if (q.grp === g && q.seat) { q.payer = first; first = false; leave(q); } }
       }
       pose(p);
     }

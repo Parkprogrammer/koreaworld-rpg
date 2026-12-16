@@ -201,6 +201,25 @@ try {
             finally { Math.random = random; }
           },
           offered:()=>S.active.find(a=>a.npc===friend)?.afterMeet?.id===friend.uuid,
+          destination:()=>S.active.find(a=>a.npc===friend)?.afterMeet?.request?.name,
+          // Model the same pair and the exact shape of a paid, served
+          // café receipt. The earlier visits had no shared order.
+          table() {
+            const a=S.active.find(q=>q.npc===friend),p=friend.anchors.leisure;
+            const x=toX(p.lon), z=toZ(p.lat);
+            delete a.afterMeet;
+            Object.assign(a,{x,z,_tx:x+18,_tz:z,spd:1.2,wt:0,activity:'social_chat'});
+            Object.assign(pos,{x:x-11,z});
+            const shop={name:'동네카페',sk:'cafe',x:x+10,z,d:10};
+            const key=JSON.stringify(['seoul',drawer.life.n.uuid,'cafe',Math.round(shop.x*10),Math.round(z*10),shop.name]);
+            G.manifest.worldId='seoul';
+            G.life={state:{dining:[[key,1,2,0,'카페라테',friend.uuid,2,3]]}};
+            G.interact={mealStops:()=>[{...shop,x:x+9.9},shop]};
+            window.testHour=19.625;
+            bondBook[friend.uuid]={bond:{at:window.at-8*864e5,friends:true,trust:6}};
+            core.addMem(memory,'홍대입구에서 약속을 지켰다.',window.at-7*864e5,.8,p.lat,p.lon,['p','meet',p.label]);
+          },
+
           returnWalk(){
             window.at+=86400000;
             const a=S.active.find(p=>p.npc===friend),record=bondBook[friend.uuid];
@@ -572,8 +591,12 @@ try {
   assert.equal(await replies.count(),beforeReopening);
   await send('오늘 뭐 하고 있어요?', /같이 걸/);
   await send('메뉴 골랐어요?', /지난번.*카페라테/);
+  await send('뭐 드셨어요?', /저는 따로 안 시켰어요.*지난번에 카페라테 주문하신 건 기억나요/);
   await page.evaluate(()=>{window.bonds.S.room[0].table.served='아이스티'});
   await send('메뉴 어때요?', /방금.*아이스티/);
+  await page.locator('#ni-rel').selectOption({index:3});
+  await send('What did you order?', /난 따로 안 시켰어.*네가 시킨 아이스티.*편한 반말/s);
+  await page.locator('#ni-rel').selectOption({index:0});
   await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
   assert.equal(await bondButton('open').count(),0,'not the actor downstairs');
   await page.evaluate(()=>{window.bonds.S.room=[];window.bonds.render()});
@@ -940,6 +963,69 @@ try {
   assert.equal(await attended(),3,'directions alone do not count, even if the actor despawns');
   assert.deepEqual(errors,[]);
   console.log('[PASS] Phone rendezvous: public slot, ETA, late recheck, arrival, SMS and face-to-face credit');
+
+  // A week after an order, explicitly asking to go back can lead
+  // to a walk. The opening line is still just an opening line.
+  await page.goto(base);
+  for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+  await page.evaluate(() => localStorage.clear());
+  await page.evaluate(setupDrawer,{bonds:true});
+  await replies.first().waitFor();
+  await page.locator('#ni-close').tap();
+  await page.evaluate(async () => { await window.bonds.messages(); window.dateTest.table(); });
+  await messagesWithCaller();
+  await askAgain.tap();
+  await page.evaluate(() => window.dateTest.arrive(-1));
+  await page.waitForFunction(() => !window.dateTest.nav());
+  await page.evaluate(() => window.meetFriend());
+  const backToTable=hello.filter({hasText:'동네카페 다시 갈까요?'});
+  await backToTable.waitFor();
+  assert.equal(await hello.count(),2);
+  assert.equal(await page.evaluate(() => window.dateTest.offered()),false);
+  await backToTable.tap();
+  await replies.filter({hasText:'지난번엔 카페라테 드셨죠?'}).waitFor();
+  assert.equal(await attended(),1);
+  assert.equal(await page.evaluate(() => window.dateTest.offered()),true);
+  assert.deepEqual(errors,[]);
+
+
+  // Greeting first must leave room to suggest the shop by name. A
+  // follow-up can change the walk, never the meeting count.
+  const nextTable = async () => {
+    await page.locator('#ni-close').tap();
+    await page.evaluate(() => { window.dateTest.later(); window.dateTest.table(); });
+    await messagesWithCaller();
+    await askAgain.tap();
+    await page.evaluate(() => window.dateTest.arrive(-1));
+    await page.waitForFunction(() => !window.dateTest.nav());
+    await page.evaluate(() => window.meetFriend());
+    await backToTable.waitFor();
+  };
+  const destination = () => page.evaluate(() => window.dateTest.destination());
+  await send('다음에요.', /오늘은 여기서 얘기해요/);
+  assert.equal(await destination(),undefined);
+  await nextTable();
+  await hello.first().tap();
+  await replies.filter({hasText:'같이 갔던 동네카페'}).last().waitFor();
+  assert.equal(await destination(),undefined);
+  await send('동네카페 다시 갈까요', /카페라테 드셨죠/);
+  assert.equal(await destination(),'동네카페');
+  assert.equal(await attended(),2);
+  await nextTable();
+  await send('What did we have last time?', /동네카페에서 카페라테/);
+  assert.equal(await destination(),undefined);
+  await send('Shall we go there again?', /나란히 걸어가요/);
+  assert.equal(await destination(),'동네카페');
+  assert.equal(await attended(),3);
+  await nextTable();
+  await send('지난번에 뭐 먹었죠?', /동네카페에서 카페라테/);
+  await send('동네카페 말고 다른 데 갈래요?', /오늘은 여기서 얘기해요/);
+  assert.equal(await destination(),undefined);
+  await send('거기 다시 갈까요?', /.+/);
+  assert.equal(await destination(),undefined);
+  assert.equal(await attended(),4);
+  assert.deepEqual(errors,[]);
+
 
   // Texting someone nearby with a different face-to-face chat underneath
   // must leave the visible speaker, the day's activity and visits alone.

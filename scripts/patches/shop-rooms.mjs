@@ -19,8 +19,14 @@ export function applyShopRooms({ shop, ui }) {
   // before applying the wrapped UVs. The 6 px repeated border guards every cell.
   // Three components of the existing colour attribute encode the start bay and two
   // 20-bit words. Keep conventional positive tints usable until signage arrives.
+  // Approximate a shallow reveal with the existing frame and glass masks.
+  // A parallax warp that vanishes at the borders avoids stretching a strip
+  // of wall at oblique angles. Keep its slope positive and adjust the mip
+  // footprint before the atlas lookup. Reflections use the opposite ray
+  // and continue across adjacent panes in both winding orders.
   shop[1][1] = glsl(`
   vec3 shFc=vec3(.042,.048,.058),shAccC=vec3(.68,.46,.16),shRoom=vec3(0.);
+  float shLip=0.,shRef=0.;
   float shAcc=0.,shPan=0.,shFrm=0.,shLtP=0.,shLedOn=1.,shSv=.5,shLvN=0.,shOcc=1.,shG=0.,shF=0.,shK=0.,shTemp=.5;
   #ifdef USE_MAP
   {
@@ -88,6 +94,7 @@ export function applyShopRooms({ shop, ui }) {
       gc=vec3(.36,.37,.38)*(.92+.16*fract(h7*23.))*(.72+.28*sl)*(1.-.25*step(.63,su.y))*(1.-.5*step(abs(su.y-.04),.008)*step(abs(su.x-.5),.08));
       shG=0.;shK=1.;
     }else if(shG>.001){
+      vec2 slope=vec2(eyeX,eye.y)/max(.54,nz);
       int kind=0;
       #ifdef USE_COLOR
       if(vColor.r<-.5){
@@ -102,27 +109,36 @@ export function applyShopRooms({ shop, ui }) {
       #ifdef USE_ROUGHNESSMAP
       if(fade>.001){
         vec2 cell=vec2(mod(id,3.),4.-floor(id/3.));
-        vec2 par=vec2(eyeX/bayW,eye.y/2.68)*.59/max(.63,nz);
+        vec2 par=clamp(slope*vec2(.65/bayW,.24),vec2(-.18,-.12),vec2(.18,.12));
         vec2 span=vec2(.751+.116*h1,.848+.056*h5);
-        vec2 local=(vec2(x,(su.y-.074)/.636)-.5)*span+.5-clamp(par,vec2(-.135,-.107),vec2(.135,.107));
+        vec2 local=clamp((vec2(x,(su.y-.074)/.636)-.5)*span+.5,0.,1.);
+        span*=1.+par*4.*(2.*local-1.);
+        local-=par*4.*local*(1.-local);
         if(kind==3?left>.5:h5<.5)local.x=1.-local.x;
         vec2 dim=vec2(864.,800.);
-        vec2 uv=(cell*vec2(288.,160.)+6.5+clamp(local,0.,1.)*vec2(275.,147.))/dim;
+        vec2 uv=(cell*vec2(288.,160.)+6.5+local*vec2(275.,147.))/dim;
         vec2 scale=vec2(275.,147./.636)*span/dim;
         vec2 limit=vec2(5.)/dim;
         vec3 sampleCol=textureGrad(roughnessMap,uv,clamp(dU*scale,-limit,limit),clamp(dV*scale,-limit,limit)).rgb;
         room=mix(room,sampleCol,fade);
       }
       #endif
+      float recess=px-slope.x*.17;
+      float jamb=S(.19,.52,min(recess,bayW-recess));
       float rim=S(.2,.55,edge)*S(.22,.57,y)*(1.-.48*S(2.09,3.09,y));
       float coat=1.-S(.012,.071,abs(y-1.101));
       float frost=kind==0?step(.52,h1)*(1.-S(.91,1.66,y))*.48:0.;
       float stripe=max(step(.66,h3)*coat*.46,door*shStrip(y-1.125,.019,fwY)*.5);
       vec3 tint=mix(vec3(1.,.978,.914),vec3(.884,.959,1.),h5);
       shRoom=room*tint*gain*(.54+.46*rim)*(1.-fresnel*.85)*(1.-stripe-frost);
+      float floorLight=S(skirt+.04,skirt+.86,y);
+      shRoom*=mix(1.,(.44+.56*jamb)*(.47+.53*floorLight)*(1.-.68*S(2.34,3.04,y)),1.-S(.06,.16,fwM));
+      vec2 ray=vec2(px+(uDir>0.?bayW:-bayW)*float(shCl.y),y)-slope*4.6;
       float skyline=clamp(.29-eye.y*.8,.06,.72);
-      float seam=1.-S(.016,.05+fw.x,abs(fract((px+eyeX*4.6)*.69)-.5));
-      float sky=S(.138,.31,-eye.y+.19*step(.28,fract((px+eyeX*4.6)*.21)));
+      float seam=1.-S(.024,.104+fw.x,abs(fract(ray.x*.69)-.5));
+      float sky=S(.138,.31,-eye.y+.19*(1.-S(.27,.43,abs(fract(ray.x*.21)-.5))));
+      shRef=shG*(1.-S(.03,.12,fwM))*(.36+.64*face)*(sky*.09+seam*.045+
+        (1.-S(.10,.62,abs(ray.y-1.06)))*(.025+.19*seam));
       vec3 reflection=uSkyTint*(skyline*.38+.26*sky+.072*seam)*(1.-.8*uNight);
       vec3 pane=shRoom*mix(.39,.09,uNight)+reflection*(.26+fresnel*.74+.09*door);
       pane=mix(pane,vec3(.285,.315,.326),stripe+frost*.58);
@@ -134,7 +150,14 @@ export function applyShopRooms({ shop, ui }) {
       gc=mix(stone,gc,inside);
       shK=max(shK,1.-inside);
     }
-    if(closed<.5)gc=mix(gc,ledge*.44,shK*inside);
+    if(closed<.5){
+      gc=mix(gc,ledge*.44,shK*inside);
+      if(shOcc>.5&&uNight>.24&&shF<1.){
+        float sill=1.-S(.0,.13,abs(y-skirt-.014));
+        shLip=(1.-shF)*inside*(1.-S(.034,.15,fwM))*
+          (.064*sill+.095*baseRail+.114*handle+.047*post+.041*transom);
+      }
+    }
     diffuseColor.rgb=mix(gc,shFc,shF);
     diffuseColor.rgb*=1.-.24*(1.-shF)*S(.54,.735,su.y)-.30*(1.-S(.0,.095,su.y));
   }
@@ -157,10 +180,11 @@ export function applyShopRooms({ shop, ui }) {
   `);
   shop[6][1] += '\n' + glsl(`
   #ifdef USE_MAP
+  totalEmissiveRadiance+=sG*(shLip*sCol+shRef*vec3(.60,.76,1.));
   if(shG*shOcc>.001&&uNight>.24){
     float amt=shG*shOcc*S(.24,.88,uNight);
     vec3 tint=mix(vec3(1.,.84,.665),sCol,S(.40,.88,uNight));
-    totalEmissiveRadiance+=amt*tint*shRoom*(1.44+1.62*sLum);
+    totalEmissiveRadiance+=amt*tint*shRoom*(1.16+.74*sLum);
   }
   #endif
   `);

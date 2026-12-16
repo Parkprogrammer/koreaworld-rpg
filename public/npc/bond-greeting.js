@@ -1,14 +1,51 @@
 import { canPauseForChat, seeGuest } from './citizen-ties.js';
 const DAY = 86400000;
 
+// Only paid, served visits with two different seats have a peer. Keep
+// the original key precision from shop-people, not a radius or a name.
+export function sharedOrder(g,body,id) {
+  const rows = g?.life?.state?.dining, world = g?.manifest?.worldId;
+  if (!world || !body || !id || id === body || !Array.isArray(rows)) return;
+  for (const row of rows.slice(0,4)) {
+    if (!Array.isArray(row) || row.length !== 8 || row[5] !== id || typeof row[4] !== 'string' || !row[4] ||
+        row[6] === row[7] || ![row[6],row[7]].every(i=>Number.isInteger(i) && i>=0)) continue;
+    let key;
+    try { key=JSON.parse(row[0]); } catch { continue; }
+    if (Array.isArray(key) && key.length===6 && typeof key[2]==='string' && key[0]===world && key[1]===body && typeof key[5]==='string' && key[5] &&
+        Number.isSafeInteger(key[3]) && Number.isSafeInteger(key[4]))
+      return {row,name:key[5],dish:row[4],sk:key[2],x:key[3],z:key[4]};
+  }
+}
+
+// Do not substitute the next shop on this street after a specific choice.
+export function orderStop(order,shops) {
+  const match = shops?.filter(s=>s.name===order.name && s.sk===order.sk &&
+    order.x===Math.round(s.x*10) && order.z===Math.round(s.z*10));
+  if (match?.length===1) return match[0];
+}
+
+// A failed detour must leave the next door optional for a solo player.
+export function atMealDoor(walk,actor,shop) {
+  const target = walk.shop;
+  if (!target) return !walk.request;
+  return !!actor._np?.meal?.arrived && target.name===shop.name &&
+    target.x===shop.x && target.z===shop.z && (!walk.request || target.sk===shop.sk);
+}
+
 // The completed walk is transient. A saved memory, an invitation or
 // reaching the same shop later cannot bring somebody across town.
-export function tableCompanion(life,a,bond,now,h,st,coll) {
-  const w = life?.lastWalk, p = st?.pos;
+export function tableCompanion(life,a,bond,now,h,st,coll,admission) {
+  const w = life?.lastWalk, p = st?.pos, meal = a?._np?.meal;
+  // An agreed destination has its own short wait at the door. Travel time
+  // includes traffic signals and can take longer on a slow device.
+  const waiting = w?.shop && meal?.arrived && meal.walk === w && meal.shop === w.shop && a.wt > 0;
+  const since = waiting ? meal.arrivedAt : w?.at;
+  const tap = admission ? admission.at : now;
+  if (admission && (admission.walk !== w || !(now >= tap && now - tap <= 30000))) return;
   if (!w || w.entered || !w.body || w.day !== life.done || w.body !== life.n?.uuid || w.id !== a?.npc?.uuid || a?.shared !== w ||
       !p || w.tp !== st.tpFrom || w.bump !== a.bkT || st.mode !== 'walk' || st.seat || st.bike || st.inCar || st.onGround === false || life.sleeping ||
       a.wt > 0 && !a._np?.meal?.arrived ||
-      !(now >= w.at && now - w.at <= 30000 && w.start <= h && h < w.end) ||
+      !(since >= w.at && tap >= since && tap - since <= 30000 && w.start <= h && h < w.end) ||
       bondStatus(bond,now) !== 'close' || bond.plan || bond.revision !== w.revision ||
       !(Math.hypot(a.x-p.x,a.z-p.z) <= 2.5) || !canPauseForChat(a) || !seeGuest(a,p,coll)) return;
   return a.npc;

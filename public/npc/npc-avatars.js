@@ -41,7 +41,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       if (!mgr?.makeDouble) throw new Error('no avatar');
       const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded, carry: a.carry, batchOutfit });
       if (!d) return;
-      if (off || cache.get(uid) !== e) { d.dispose(); return; }
+      if (!stillNeeded()) { d.dispose(); return; }
       // dressInst가 이미 키, 체형 너비와 발바닥 높이를 맞췄다. 등방 배율로 다시 덮지 않는다.
       e.d = d;
       e.foot = d.obj.position.y;

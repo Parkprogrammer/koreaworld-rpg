@@ -1,7 +1,37 @@
 import assert from 'node:assert/strict';
-import { reunionWalk, tableCompanion, mealRoute } from '../public/npc/bond-greeting.js';
+import { reunionWalk, tableCompanion, mealRoute, sharedOrder, orderStop, atMealDoor } from '../public/npc/bond-greeting.js';
 import { turnStride } from '../public/npc/gait.js';
 import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+
+// A shared table is scoped to the receipt's world, owner, friend and
+// branch, even when the next sign on the pavement has the same name.
+{
+  const shop={sk:'cafe',name:'카페돌담콩',x:-156.43,z:184.66};
+  const key=JSON.stringify(['seoul','me',shop.sk,-1564,1847,shop.name]);
+  const bill=[key,1.15,2.2,Math.PI/2,'카페라테','peer',10,9];
+  const g={manifest:{worldId:'seoul'},life:{state:{dining:[bill]}}};
+  const order=sharedOrder(g,'me','peer');
+  assert.ok(orderStop(order,[shop])===shop && order.dish==='카페라테');
+  for(const delta of [{x:-156.5},{z:184.6},{name:'다른 집'},{sk:'food'}])
+    assert.ok(!orderStop(order,[{...shop,...delta}]));
+  const next={...shop,x:-156.5},arrived={_np:{meal:{arrived:true}}},walk={request:order};
+  assert.equal(orderStop(order,[next,shop]),shop);
+  assert.ok(!orderStop(order,[shop,{...shop,x:-156.431}]),'ambiguous key');
+  assert.ok(!atMealDoor(walk,arrived,shop),'no route to this door');
+  walk.shop=shop;
+  assert.ok(!atMealDoor(walk,{},shop) && !atMealDoor(walk,arrived,next));
+  assert.ok(atMealDoor(walk,arrived,shop) && atMealDoor({}, {}, next));
+  assert.ok(!sharedOrder(g,'other','peer') && !sharedOrder(g,'me','friend'));
+  g.manifest.worldId='busan';
+  assert.ok(!sharedOrder(g,'me','peer'));
+  g.manifest.worldId='seoul';
+  for(const rows of [[bill.slice(0,5)],[null],[[...bill.slice(0,7),10]],
+                     [bill.with(4,'')],[bill.with(0,'{')],[0,0,0,0,bill]]) {
+    g.life.state.dining=rows;
+    assert.ok(!sharedOrder(g,'me','peer'));
+  }
+}
+
 
 // A meeting only continues through the door with the same nearby walker.
 {
@@ -19,7 +49,23 @@ import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OT
   assert.ok(!check(a,at,bond,st,{...life,done:new Set()}) && !check(a,at,bond,st,{...life,n:{uuid:'other'}}));
   assert.ok(!check(a,at,bond,st,life,13,{kindAt:()=>1}));
   assert.equal(check({...a,wt:3,_np:{meal:{arrived:true}}}),a.npc);
-  w.entered=true;assert.ok(!check());
+  // Loading the room adds a 450 ms fade after the button was tapped.
+  const door = (actor,now,tap,walk=w) => tableCompanion(life,actor,bond,at+now,13,st,{}, {walk,at:at+tap});
+  assert.equal(door(a,30150,29700),a.npc);
+  assert.ok(!door(a,30150,30001) && !door(a,30150,29700,{...w}) && !door(a,60100,29700));
+  assert.ok(!door({...a,x:5},30150,29700) && !door({...a,xg:1},30150,29700));
+  // Same walk at low frame rate or after a red light. Only the agreed
+  // shop can start its own wait, and only while the companion is there.
+  const shop=w.shop={x:1,z:1,sk:'cafe',name:'카페돌담콩'};
+  const meal={walk:w,shop,arrived:true,arrivedAt:at+32750};
+  const reached={...a,wt:5.2,_np:{meal}};
+  assert.equal(check(reached,at+33000),a.npc);
+  assert.equal(door(reached,33450,33000),a.npc);
+  assert.ok(!check({...reached,wt:0},at+33000));
+  assert.ok(!check(reached,at+62800));
+  for (const change of [{arrived:false},{walk:{...w}},{shop:{...shop}},{arrivedAt:at-1},{arrivedAt:at+34000}])
+    assert.ok(!check({...reached,_np:{meal:{...meal,...change}}},at+33000));
+  w.entered=true;assert.ok(!check() && !door(reached,33450,33000));
   const road={ok:true,pts:[[0,1],[3,1],[6,1]],grid:{kind:[2,3]}};
   const walk=(r=road,p={...a,spd:1},pass=(x,z,stripes)=>x<2||x>4||stripes) =>
     mealRoute(p,r,(_,x)=>+(x>=2 && x<=4),pass);

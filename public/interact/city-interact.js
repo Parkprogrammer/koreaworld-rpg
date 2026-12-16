@@ -178,7 +178,7 @@ export async function createCityInteract(g) {
         if (stroll) {
           const room = J.rooms[k];
           if ((room === 'rest' || room === 'cafe') && isOpen(k, {name:s[3],x:s[0],z:s[1]}))
-            out.push({name:s[3],x:s[0],z:s[1],d,nx:s[5],nz:s[6]});
+            out.push({name:s[3],sk:k,x:s[0],z:s[1],d,nx:s[5],nz:s[6]});
           continue;
         }
         out.push({ kind: 'shop', sk: k, x: s[0], z: s[1], d, r: drive ? 14 : 5, name: s[3], cat: s[4], icon: k === 'info' ? '🏬' : icon, label: s[3] + ' ' + (k === 'info' ? T.info : verb) });
@@ -968,6 +968,10 @@ export async function createCityInteract(g) {
     } finally { entering = null; scanT = 0; }
   }
   async function enter0(c) {
+    // Capture a valid walk before the fade and lazy imports. Recheck the
+    // couple at the door once the room can actually offer them a table.
+    const host = g.npc?.(), walk = host?.life?.lastWalk;
+    const admission = walk && host.takeCompanion?.(c,true) ? {walk, at:Date.now()} : null;
     fade.classList.add('on');
     // 입장 중 시민 모델이 불러와지는 경우에도 문을 통과한 뒤 같은 명단과 외모를 쓴다.
     const loading = g.npc?.() || (!/[?&]npc=0(?:&|$)/.test(location.search) && window.__game?.ensureNpc?.().catch(() => null));
@@ -994,7 +998,7 @@ export async function createCityInteract(g) {
     let people = null;
     function attachPeople(N) {
       if (!spm || !N?.meshes?.length || !N.pool || people) return;
-      people = spm.shopPeople({ occupied: seatAt, G: window.__game || g, N, room, O: room.group.position, shop: c, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) });
+      people = spm.shopPeople({ occupied: seatAt, G: window.__game || g, N, room, O: room.group.position, shop: c, admission, name: c.name, kind, sk: c.sk, J, hourNow, T, fmt, THREE, LAYER: mod.LAYER, low: lowDev, dayMul: crowdDayMul(J.crowd?.[c.sk] ? c.sk : kind, J.crowd) * eventMul(J.crowd?.event?.[c.sk] ? c.sk : kind, J.crowd, (window.__game || g).news?.crowd?.(ent.x, ent.z, 1)) });
       nm.push(...N.meshes);
       for (const m of nm) m.layers.enable(mod.LAYER);
     }

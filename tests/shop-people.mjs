@@ -269,8 +269,22 @@ for (const sk of ['cafe','food']) {
   const close = v => { v.sp.dispose(); v.room.dispose(); };
   const base=start(), staff=base.sp.info().staff;
   close(base);
-  N.takeCompanion=c=>c===shop && peer;
+  let admitted=0;
+  N.takeCompanion=(c,preview)=>{ if (!preview) admitted++; return c===shop && peer; };
+  const single=open(sk,12.7,name,{G,N,shop,admission:null});
+  assert.ok(!N.guests.some(q=>q.npc===peer),'a solo tap stays solo');
+  close(single);
+  const reserve=N.pool;
+  N.pool=()=>[peer];
+  const together=start();
+  assert.equal(N.guests.filter(q=>q.npc===peer).length,1);
+  assert.ok(together.room.seats.some(p=>together.sp.seatLabel(...p)===J.t.sitWith),
+    'a walking companion cannot be recruited as a cashier');
+  close(together);
+  N.pool=reserve;
+  assert.equal(admitted,1);
   const first=start(), s=first.room.seats.find(p=>first.sp.seatLabel(...p)===J.t.sitWith);
+  assert.equal(admitted,2);
   assert.ok(s && first.sp.welcome().includes(peer.displayName));
   assert.ok(!first.sp.taken(...s));
   assert.equal(N.guests.filter(q=>q.npc===peer).length,1);
@@ -374,6 +388,75 @@ for (const sk of ['cafe','food']) {
     assert.equal(q.seatHeight,seat[3]);
   }
   sp.dispose();
+}
+// A party that was already seated when the room opened can see each other.
+{
+  const crowd={...J.crowd,food:[[0,24,1]],party:{food:[0,1]}};
+  const {sp,room,N}=open('food',12.5,'식탁',{low:true,J:{...J,crowd}});
+  const seats=N.guests.filter(q=>q.mode==='sit');
+  assert.equal(seats.length,8);
+  let glance=0;
+  for(let i=0;i<210;i++) { // one full gaze cycle before any diner leaves
+    sp.update(.1,0,2);
+    for(let j=0;j<seats.length;j++) {
+      const q=seats[j], mate=seats[j^1];
+      const side=(mate.x-q.x)*Math.cos(q.yaw)-(mate.z-q.z)*Math.sin(q.yaw);
+      assert.equal(q.yaw,q.tableYaw,'feet turned away from the table');
+      assert.ok(q.hdY*side>=0 && Math.abs(q.hdY)<=.28,'wrong companion');
+      glance=Math.max(glance,Math.abs(q.hdY));
+    }
+  }
+  assert.ok(glance>.10,'pair treated as two isolated diners');
+  sp.dispose(); room.dispose();
+}
+// Check the real indoor A* grid in both directions. The usual HTTP fixture
+// falls back to a direct segment in Node, even if a chair blocks that line.
+{
+  const uri=document.baseURI;
+  document.baseURI=new URL('../public/',import.meta.url).href;
+  await import('../public/nav/nav.js');
+  for (const sk of ['cafe','food']) {
+    const dt=sk==='food' ? .1 : 1/30;
+    const crowd={...J.crowd,[sk]:[[0,24,1]],stay:{[sk]:[6,6]},party:{[sk]:[1]}};
+    const {sp,room,N}=open(sk,12.5,'식탁',{low:true,J:{...J,crowd}});
+    const before=new WeakMap();
+    let seated=0, left=0;
+    for (let i=0;i<2400 && (!seated || !left);i++) {
+      sp.update(dt,0,2);
+      for (const q of N.guests) {
+        if (q.duty) continue;
+        const prev=before.get(q), r=q.transfer;
+        if (q.mode==='walk') {
+          for (const [x,z] of room.seats)
+            assert.ok(Math.hypot(q.x-100-x,q.z-200-z)>.36,sk+' path crosses a chair');
+        }
+        if (prev && (prev.turn || r)) {
+          const arc=q.yaw-prev.yaw;
+          assert.ok(Math.abs(q.hdY-prev.hdY)<1.45*dt+.01,sk+' snapped head at seat');
+          assert.ok(Math.abs(Math.atan2(Math.sin(arc),Math.cos(arc)))<3.6*dt+.01,sk+' spun at seat');
+          assert.ok(Math.hypot(q.x-prev.x,q.z-prev.z)<3.25*dt,sk+' jumped at seat');
+          if (r) {
+            if (!prev.turn) assert.ok(Object.values(r).every(v=>typeof v!=='object'), 'cached cue must not retain the room');
+            if (r.stand<1) assert.ok(sp.taken(...room.seats[r.chair]),sk+' chair released too soon');
+          } else if (prev.turn.entering) {
+            assert.equal(q.mode,'sit');
+            assert.equal(q.seatHeight,room.seats[prev.turn.chair][3]);
+            seated++;
+          } else {
+            assert.equal(q.mode,'walk');
+            const [x,z]=room.seats[prev.turn.chair];
+            assert.ok(Math.hypot(q.x-100-x,q.z-200-z)>.44,sk+' walked through chair');
+            left++;
+          }
+        }
+        before.set(q,{x:q.x,z:q.z,yaw:q.yaw,hdY:q.hdY,turn:r});
+      }
+      if (i%4===0) await new Promise(r=>setImmediate(r));
+    }
+    assert.ok(left && seated,sk+' should both stand up and sit down');
+    sp.dispose(); room.dispose();
+  }
+  document.baseURI=uri;
 }
 
 // Search with the same player clearance as the indoor movement controller.
