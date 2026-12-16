@@ -348,8 +348,22 @@ The west pole sits 0.18 m closer to the eave than its east counterpart. Testing 
 
 서쪽 활주가 동쪽보다 처마에 0.18 m 더 가깝다. 동쪽 보의 윗면을 그대로 적용하면 기와 위로 최대 61 mm 튀어나와 68 mm 낮췄다. 다시 불러온 모형에서 3,069곳의 최소 간격은 7 mm였다. 끝면과 밑면을 각각 9곳씩 확인했다. 연못 쪽 전후 화면에서 본루 다섯 칸과 익랑 연결부, 양끝이 들린 용마루와 난간 구멍 15개를 확인했다. 지도 두 변으로 다시 계산한 연못 방향은 진북 기준 약 187도다. 기존 등록값과 차이가 있어 중심점과 지면 높이, 방위를 확인할 때까지 배치를 보류한다.
 
+### Pond support at the end of the wall / 연못 쪽 벽 끝 기둥
+
+The [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows three stone shafts against the masonry and a fourth beyond the narrow opening. The [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) separates the last two at the right of the enclosure. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) resolves the first two shoes but leaves hide the outer pair. The rail passes in front of the columns. Perspective and foliage prevent reliable post offsets, so the 15 equal rail intervals remain estimates.
+
+[Before](namwon-gwanghallu-wall-end-before-detail.jpg) and [after](namwon-gwanghallu-wall-end-after-detail.jpg), 43 mm from (19.8, -16.8, 1.55) toward (14.2, -5.35, 2.65). The new support aligns with the screen edge at estimated X 16.06 m, 1.29 m inside the corner axis. Its 1.02 m shoe, 0.36 m timber base diameter and 0.42 m bracket reach repeat the adjacent profiles. The wing arms now meet continuous beams without the stair generator's extra ties and buried capitals. Hidden joints and rear support positions are unresolved.
+
+On each Blender reimport, 801 horizontal rays at each of seven heights found no shaft here before and a centered support after. At 1.45 m above grade the stone spans 0.616 m. At 3.85 m the timber spans 0.328 m. All seven rays at X 16.73 m stayed clear. Four front arms now register at 4.78 m, up from three. The [original pond view](namwon-gwanghallu-wall-end-before-pond.jpg) and [revised pond view](namwon-gwanghallu-wall-end-after-pond.jpg) retain five open main bays, raised ridge ends and the stepped link. The 15 pierced openings stayed clear. Recomputing the two OSM edges above gives 186.990 and 186.985 degrees true toward the pond. Both belong to one outline. Keep unplaced until center, grade and bearing are independently verified.
+
+2016년 4월 사선 사진에서 돌벽 앞 세 기둥과 좁은 통로 너머 모서리 기둥이 보인다. 2020년 11월 정면도 A-06에서도 끝 두 기둥이 구분된다. 2015년 사진에서는 나뭇잎이 끝부분을 가린다. 난간과 기둥의 앞뒤 거리 때문에 정확한 간격을 판단하기 어려워 난간 15칸은 기존 추정값을 유지했다.
+
+창호 끝에 맞춘 기둥 중심 X 16.06 m, 모서리까지 중심 간격 1.29 m, 받침돌 폭 1.02 m, 나무 기둥 밑지름 0.36 m와 공포 돌출 길이 0.42 m는 추정이다. 익랑의 연속 보 안에 묻히는 부재와 계단용 가로재를 제외했다. 뒤쪽 기둥 위치와 숨은 결구는 미확인이다.
+
+같은 시점의 전후 화면을 비교하고 두 파일을 다시 불러와 높이 일곱 곳에서 각각 광선 801개로 단면을 검사했다. 새 기둥의 돌 부분은 높이 1.45 m에서 폭 0.616 m, 목재는 높이 3.85 m에서 폭 0.328 m였다. 끝 통로와 난간 구멍 15개는 열려 있고 앞쪽 공포는 세 곳에서 네 곳으로 늘었다. 연못 쪽에서 본루 다섯 칸, 양끝이 들린 용마루와 익랑 지붕 단차를 확인했다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 진북 기준 약 187도다. 중심점, 지면 높이와 방위를 독립적으로 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the rear rail return beside the stair opening. The model ends it at 3.93 m while the long rail sits at 3.92766 m. Compare [inspection plan p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) and [October 2007 wing view 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with a Blender corner scan for overlapping caps. Preserve unverified spacing, the open passage, four by three bays and lower stair roof. Keep within 1,223,796 bytes, 23,313 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb overhang beyond the broad arch in [October 2012, views 01 and 02](https://dapsa.kr/blog/?p=48137) and the [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Check the end joint against the final projecting support before altering it. Retain the three spans and hanging carvings within 1,064,884 bytes, 15,196 triangles and one draw.
 
-다음은 제천 청풍 한벽루의 익랑 입구 뒤쪽 난간이다. 모형의 끝점 3.93 m와 긴 난간 위치 3.92766 m가 다르다. 조사 평면도 228쪽과 2007년 10월 사진 3311을 대조하고 모서리 머리 장식이 겹치는지 검사한다. 미확인 간격과 통로, 본루 네 칸과 측면 세 칸, 낮은 익랑 지붕을 유지한다. 1,223,796바이트, 삼각형 23,313개와 드로 콜 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 02, 2015년 8월 정면 사진에서 넓은 홍예 바깥 가장자리 돌이 마지막 받침보다 얼마나 더 나오는지 확인한다. 끝 줄눈과 받침 위치가 확인될 때만 수정한다. 세 홍예와 용두석을 유지하고 1,064,884바이트, 삼각형 15,196개와 그리기 한 번 이내로 제한한다.

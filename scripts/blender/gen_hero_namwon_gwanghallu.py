@@ -174,8 +174,8 @@ def stone_pier(group, x, y):
         # Keep these small ends with the plaque through body simplification.
         box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
         random.setstate(state)
-    elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17):
-        # KHS 2015 pond view, two flared shoes in front of the stone wall.
+    elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17, 16.06):
+        # KHS 2015 pond view, flared shoes, repeated at the wall end seen in April 2016.
         # Keep the outermost pier unchanged where foliage hides its base.
         shoe = [(x+sx*r, y+sy*d, z)
                 for z, r, d in ((0.16, 0.51, 0.46), (0.42, 0.46, 0.41))
@@ -340,11 +340,34 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
             post(group, "wood", x, y, levels, 4)
 
 
+def wing_arm(group, x, y, top, side, axis):
+    # The east wing has continuous heads over the posts. The shared stair
+    # bracket adds a buried capital and a tie at Y=0, outside this roof bay.
+    profile = ((-.12, .06), (.18, .035), (.32, .145),
+               (.42, .27), (.22, .25), (-.12, .21))
+    points = []
+    for w in (-.08, .08):
+        for d, rise in profile:
+            dx, dy = (w, d*side) if axis else (d*side, w)
+            points.append((x+dx, y+dy, top+rise))
+    faces = ring_faces(6, 2)
+    del faces[6]  # Inner end inside the continuous beam.
+    random.random()  # Preserve the seeded colors of the surrounding timber.
+    mesh(group, "jade", points, faces)
+    random.random()
+
+
 def frame(group, xs, ys, top, radius, tiers, piers):
     for x, y in piers:
         stone_pier(group, x, y)
         timber(group, x, y, FLOOR-0.07, top, radius,
                covered=x in (xs[0], xs[-1]) or y in (ys[0], ys[-1]))
+        if tiers == 1:
+            if y in (ys[0], ys[-1]):
+                wing_arm(group, x, y, top, -1 if y == ys[0] else 1, 1)
+            if x == xs[-1]:
+                wing_arm(group, x, y, top, 1, 0)
+            continue
         if y in (ys[0], ys[-1]):
             bracket(group, x, y, top, -1 if y == ys[0] else 1, 1, tiers)
         if x in (xs[0], xs[-1]):
@@ -538,6 +561,13 @@ def east_wing():
     box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])
+    # P4093698 shows a fourth pond-side support line beyond the shared
+    # main corner. The last short bay is open, beyond the screen wall.
+    state = random.getstate()
+    stone_pier(group, 16.06, FRONT)
+    timber(group, 16.06, FRONT, FLOOR-0.07, 4.60, 0.18, covered=True)
+    wing_arm(group, 16.06, FRONT, 4.60, -1, 1)
+    random.setstate(state)
     wing_masonry(group)
     for y in (-4.93, -1.44):
         box(group, "jade", (13.17, y, 3.36), (5.78, 0.10, 1.97))

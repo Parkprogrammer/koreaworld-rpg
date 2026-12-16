@@ -1,4 +1,4 @@
-"""Compare the packed pond silhouette and southwest corner beam. Pass -- baseline.glb for before."""
+"""Compare the packed pond silhouette and east wing wall-end support. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-west-beam-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-wall-end-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -25,6 +25,28 @@ def cast(origin, direction, distance):
 
 ridges = [cast((x, 0, 15), (0, 0, -1), 6).z for x in (-7, 0, 7)]
 assert all(abs(z-target) < .003 for z, target in zip(ridges, (11.996, 11.403, 11.996)))
+# Probe the exposed shafts without hitting the screen or the rail.
+# The last two supports must still leave an open passage between them.
+for z in (.25, .65, 1.45, 2.15, 3.25, 3.85, 4.20):
+    hits = []
+    for i in range(801):
+        x = 15.26 + .002*i
+        if cast((x, -6.1, z), (0, 1, 0), .95):
+            hits.append(x)
+    assert cast((16.73, -6.1, z), (0, 1, 0), 1.6) is None
+    if baseline:
+        assert not hits
+    else:
+        assert abs((hits[0]+hits[-1])/2 - 16.06) < .006
+        print("Support height and width", z, hits[-1]-hits[0])
+        assert .27 < hits[-1]-hits[0] < 1.04
+for x in (10.28, 13.17, 17.35):
+    for z in (1.45, 3.85):
+        assert cast((x, -6.1, z), (0, 1, 0), .95)
+for x in (10.28, 13.17, 16.06, 17.35):
+    arm = cast((x, -6.1, 4.78), (0, 1, 0), .405)
+    assert (arm is not None) == (x != 16.06 or not baseline)
+
 pitch = (17.72 - 7.65)/15
 shoulders = bands = 0
 for i in range(15):
@@ -90,22 +112,17 @@ for side, y0, reach in ((1, -7.34, .65), (-1, -7.52, .49)):
     def beam_xy(d, w):
         return (side*(9.16+.73*d+.684*w), y0-.684*d+.73*w)
 
-    old = baseline and side < 0
     stations = (.24, .4, .58) if side > 0 else (.24, .32, .455)
     for d in stations:
         for w in (-.12, 0, .12):
             point = cast((*beam_xy(d, w), 5.85), (0, 0, 1), .85)
-            if not old:
-                assert point and abs(point.z-(6.2-.27*d)) < .003, (d, w, point)
+            assert point and abs(point.z-(6.2-.27*d)) < .003, (d, w, point)
     # Stay inside the west fascia when looking back at the outer face.
     offset = .13 if side > 0 else .04
     for w in (-.12, 0, .12):
         for z in (6.08, 6.17, 6.26):
             point = cast((*beam_xy(reach+offset, w), z), (-side*.73, .684, 0), offset+.08)
-            if old:
-                assert point is None, point
-            else:
-                assert point and abs(point.x-beam_xy(reach, w)[0]) < .003, point
+            assert point and abs(point.x-beam_xy(reach, w)[0]) < .003, point
 
     crown = 6.455 if side > 0 else 6.387
     clearance = []
@@ -116,8 +133,7 @@ for side, y0, reach in ((1, -7.34, .65), (-1, -7.52, .49)):
             point = cast((*beam_xy(d, w), 8), (0, 0, -1), 2)
             clearance.append(point.z-(crown-.14*d))
     print("Side, tile samples and minimum clearance", side, len(clearance), min(clearance), flush=True)
-    if not old:
-        assert .001 < min(clearance) < .01
+    assert .001 < min(clearance) < .01
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
@@ -133,7 +149,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (-10.35, -11.08, 4.54), (-9.24, -7.63, 6.20), 61, (800, 620)),
+    ("detail", (19.8, -16.8, 1.55), (14.2, -5.35, 2.65), 43, (1000, 560)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)
