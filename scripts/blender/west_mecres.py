@@ -241,21 +241,49 @@ def atlas():
     tile('foyerLight',834,954,186,68)
     rect(641,951,829,1023,'263944')
     rect(832,951,1023,1023,'000000')
-    for a in range(643,827,31):
-        rect(a+2,956,a+29,1018,'344d59')
-        rect(a+2,967,a+29,971,'607887')
-        rect(a+2,973,a+29,1003,'415766')
-        rect(a+2,978,a+29,979,'5c6567')
-        rect(a+2,985,a+29,988,'887969')
-        rect(a+4,996,a+16,1003,'2c4251')
-        rect(a+2,1006,a+29,1012,'314151')
-        rect(a,955,a+1,1021,'a3abad')
-        rect(a+3,969,a+28,969,'e7d3ab')
-        rect(a+193,967,a+220,971,'604123')
-        rect(a+195,969,a+218,969,'efbf70')
-        if a%4:
-            rect(a+195,973,a+220,999,'42332b')
-            rect(a+195,985,a+220,988,'82674e')
+    # One six-bay lobby panorama and its night mask in the original tiles.
+    # Keep the sign band clear of mullions and lit trim at eye level.
+    for j in range(6):
+        a=643+31*j
+        def pane_pair(x,y,u,v,day,night='000000'):
+            rect(a+x,954+y,a+u,954+v,day)
+            rect(a+x+192,954+y,a+u+192,954+v,night)
+        pane_pair(0,0,30,22,'1a2c35')
+        pane_pair(0,2,30,5,'2c3e48')
+        pane_pair(0,23,30,23,'747e7c')
+        pane_pair(0,24,30,66,'3d5261','272221')
+        pane_pair(1,25,29,31,'50646f','674b36')
+        pane_pair(2,26,28,26,'7f8984','a07442')
+        for x in (6,21):
+            pane_pair(x,29,x+3,29,'e2c9a2','ffd797')
+        pane_pair(1,32,29,34,'2c4151','483122')
+        pane_pair(1,35,29,55,'455b68','715038')
+        pane_pair(1,56,29,56,'233947')
+        pane_pair(1,57,29,63,'40525c','48352a')
+        pane_pair(1,64,29,66,'203846')
+        # Lit timber fins at the ends, recessed niches, two planters.
+        if j in (0,5):
+            for x in range(3,29,4):
+                pane_pair(x,34,x+1,56,'927957','83502e')
+            pane_pair(7,38,23,51,'2a414b','38281d')
+            pane_pair(8,39,22,49,'8a8d85','c79456')
+        elif j in (1,4):
+            pane_pair(5,34,23,55,'324651','3c2f27')
+            pane_pair(7,35,7,54,'928674','d69449')
+            pane_pair(17,41,17,54,'182831')
+            for x,y in [(15,41),(10,45),(16,47),(21,43),(19,46)]:
+                pane_pair(x-2,y-1,x+2,y+2,'223c3b','211d16')
+            pane_pair(13,53,21,59,'243342')
+            pane_pair(13,53,21,53,'727e7f','67462c')
+        else:
+            pane_pair(1,37,29,46,'65707a','8b6343')
+            pane_pair(1,48,29,49,'ada88f','ba8e57')
+            pane_pair(1,50,29,59,'273847','3d3026')
+            pane_pair(1,58,29,58,'60554b','a06934')
+        # Glints and dark gaskets under the slab.
+        pane_pair(0,24,0,66,'899c9f')
+        pane_pair(1,24,1,66,'152737')
+        pane_pair(29,24,29,66,'192c37')
 
     return image.convert('P',palette=Image.Palette.ADAPTIVE,colors=128,dither=Image.Dither.NONE)
 
@@ -391,22 +419,42 @@ def lobby(e,i,block,start,top,shopline):
     # These are clearances for the game, not surveyed balcony heights.
     shops = not start and (block==1 and 8<=i<=13 or block==2 and i in (15,17,19))
     first = 5.85 if shops else 4.65
-    if shops and block==1:
-        # Use one mitred line for all six adjoining shop fronts. Insetting
-        # each face separately would leave little blades in the passage.
-        recess = .188-.052
+    # Each arcade shares mitred corners. Individual offsets would leave
+    # little blades in the passage between adjacent entrances.
+    inset = block==1 and shops or block==2 and 18<=i<=23
+    if inset:
+        lo,hi,recess=(8,13,.188-.052) if block==1 else (18,23,.087-.026)
         a,b=shopline[i:i+2]
-        if i==8:
+        if i==lo:
             x,_,z=e.p(0,0,-recess)
             a=x,z
             e.end(0,foot,top,-recess,0,True,'reveal')
-        if i==13:
+        if i==hi:
             x,_,z=e.p(w,0,-recess)
             b=x,z
             e.end(w,foot,top,-recess,0,False,'reveal')
         sill=Edge(a,b)
         frame.panel([e.p(0,top),e.p(w,top),sill.p(sill.w,top),sill.p(0,top)],DOWN,'reveal')
         e,w=sill,sill.w
+    # On 101 the map's balconies start above head height. Keep their
+    # outer screen there, but step back the glazing along the actual paths.
+    passage=block==0 and i in (17,21,22,23,27,28)
+    if passage:
+        a,b=shopline[i:i+2]
+        if i in (17,21,27):
+            x,_,z=e.p(0,0,-.252)
+            a=x,z
+            e.end(0,0,2.81,-.252,0,True,'reveal')
+        if i in (17,23,28):
+            x,_,z=e.p(w,0,-.252)
+            b=x,z
+            e.end(w,0,2.81,-.252,0,False,'reveal')
+        entry=Edge(a,b)
+        frame.panel([e.p(0,2.81), e.p(w,2.81), entry.p(entry.w,2.81),entry.p(0,2.81)],DOWN,'reveal')
+        foot=2.81
+        sections=max(1,round(entry.w/8.6))
+        for j in range(sections):
+            entry.facing(entry.w*j/sections,entry.w*(j+1)/sections,0,foot,0,'foyer','foyerLight',v=(0,.64))
     levels=[foot]+[c for c in (first,9.51) if start<c-.2]+[top]
     for y0,y1 in zip(levels,levels[1:]):
         rise=y1-y0
@@ -417,8 +465,17 @@ def lobby(e,i,block,start,top,shopline):
             if b-a<1.15:
                 e.facing(a,b,y0,y1-h,.0,'reveal')
             else:
-                e.facing(a,b,y0,y1-h,0,'foyer','foyerLight',
-                         (0,min(1,(b-a)/7.6)),(0,1))
+                # Crop and phase the upper storeys. Only ground floor shops
+                # need a blank fascia behind the mapped lettering.
+                span=min(1,(b-a)/7.6)
+                phase=(i+j+block+round(y0))%3
+                if y0>0:
+                    span=min(span,2/3)
+                u=phase*(1-span)/2
+                v=(0,1 if shops and y0<=0 else .64)
+                if passage and y0==foot:
+                    v=(.38,.59)
+                e.facing(a,b,y0,y1-h,0,'foyer','foyerLight',(u,u+span),v)
         e.facing(0,w,y1-h,y1-.12,.024,'stone')
         e.facing(0,w,y1-.12,y1,.052,'edge')
         e.flat(0,w,y1-h,-.04,.052,'reveal',False)
@@ -428,7 +485,11 @@ def lobby(e,i,block,start,top,shopline):
     if w>3:
         for j in range(max(1,round(w/4.48))):
             x=(j+.15)*w/max(1,round(w/4.48))
-            e.beam(x-.12,x+.12,foot,top,.032 if shops else .096,'steel','graphite',ends=True)
+            e.beam(x-.12,x+.12,foot,top,.032 if shops or inset else .096,
+                   'graphite' if shops else 'steel','gasket',ends=True)
+            if passage:
+                x=x*entry.w/w
+                entry.facing(x-.065,x+.065,0,foot,.018,'steel')
     if i in ((0,23,25,27),(11,13,15),(15,17,19))[block] and start==0:
         end=w
         if block==2 and i==15: end=w-4
@@ -441,20 +502,25 @@ def lobby(e,i,block,start,top,shopline):
     c=w*.5
     detail = i in (11,15)
     drop=.50 if shops else 0
+    slim=passage or (block==2 and inset)
     for a in [c-2.25,c+1.87]:
-        e.beam(a,a+.38,0,3.35 if shops else 4.32,.149,'stone')
+        e.beam(a,a+.38,foot if passage else 0,3.35 if shops else 4.32,
+               .034 if slim else .149,'stone')
     e.beam(c-2.48,c+2.48,3.45-drop,3.75-drop,.19,'graphite','metal')
     e.beam(c-2.52,c+2.52,3.75-drop,3.85-drop,.213,'edge')
     e.facing(c-1.94,c+1.94,3.43-drop,3.48-drop,.199,'edge','gold')
+    if passage:
+        e=entry
+        c=e.w*.5
     for j in range(-1,2):
         x=c+j*1.25
-        e.facing(x-.58,x+.58,0,2.63,.07,'foyer','foyerLight',(.16,.50))
+        e.facing(x-.58,x+.58,0,2.63,.012 if slim else .07,'foyer','foyerLight',(.34+.16*j,.49+.16*j),(0,.64))
         e.facing(x-.61,x+.61,2.64,3.37-drop,.068,'graphite')
         e.facing(x-.61,x+.61,2.57,2.67,.119,'steel')
-        e.facing(x-.64,x-.57,0,3.37-drop,.135,'edge')
+        e.facing(x-.64,x-.57,0,3.37-drop,.035 if slim else .135,'edge')
         if detail:
             e.facing(x+.41,x+.45,.90,1.65,.159,'snow')
-    e.facing(c+1.83,c+1.9,0,3.38-drop,.135,'steel')
+    e.facing(c+1.83,c+1.9,0,3.38-drop,.035 if slim else .135,'steel')
 
 
 def crown(e,bottom,roof,u0,u1,rising):
@@ -574,7 +640,14 @@ def tower(block,ring,spec):
     deck=14.54+roof-h
     top=roof-1.26
     n=storeys-3
-    shopline=list(mitre(ring,.052)) if b==149 else None
+    shopline=list(mitre(ring,.052 if b==149 else .026))
+    if b==140:
+        # The acute point of 103 would project the mitre 12.5 cm into
+        # the footway. Keep this one corner within its adjacent fins.
+        x,z=ring[19]
+        a,c=shopline[19]
+        k=min(1,.055/hypot(a-x,c-z))
+        shopline[19]=x+(a-x)*k,z+(c-z)*k
     for i,e in enumerate(edges):
         base=0.
         if b==149:

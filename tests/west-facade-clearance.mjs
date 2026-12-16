@@ -5,7 +5,7 @@ import { readFileSync } from 'node:fs';
 import { Group, Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
-import { chunkTerrainOffsets, pointInPoly, sampleTri } from '../src/streamer.js';
+import { ChunkCollider, chunkTerrainOffsets, pointInPoly, sampleTri } from '../src/streamer.js';
 import { decodeChunk, decodeTerrainTile, decodeTerrainOverview, ROOF_PALETTE } from '../src/chunk-format.js';
 import { planChunkSigns, setSignBrands } from '../src/signs.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
@@ -61,6 +61,29 @@ for (const [tx, tz, id, ids, minimum] of [
   group.rotation.y = lm.ry || 0;
   group.scale.setScalar(lm.scale || 1);
   group.updateMatrixWorld(true);
+  // Class-7 paths through the stepped corners of buildings 101 and 103.
+  // Check that a .35 m player outside the map's collision footprint also
+  // has room for their shoulders at the edge of the detailed GLB.
+  if (id === 'hapjeong-mecenat-homes') {
+    const coll = new ChunkCollider();
+    coll.setChunk(key, msg.coll, msg.bounds);
+    coll.setRoad(key, msg.road, msg.roadSegs);
+    const ray = new Raycaster(undefined, undefined, 0, .28);
+    for (const [x, z] of [
+      [-5644.386, 1765.620], [-5648.047, 1719.798], [-5655.462, 1745.539],
+      [-5655.565, 1749.849], [-5643.387, 1765.866], [-5668.639, 1682.737],
+      [-5667.697, 1686.196]
+    ]) {
+      const y = coll.roadAt(x, z);
+      assert.ok(Number.isFinite(y) && !coll.push({ x, z }, .35, y+.5), 'path moved at ' + x);
+      ray.ray.origin.set(x, y + 1.38, z);
+      for (let i = 0; i < 16; i++) {
+        const angle = i*Math.PI/8;
+        ray.ray.direction.set(Math.sin(angle), 0, Math.cos(angle));
+        assert.equal(ray.intersectObject(group).length, 0, 'blocked path at ' + x + ',' + z);
+      }
+    }
+  }
   for (const maxSigns of [400, 1200]) {
     let count = 0;
     const plan = planChunkSigns(shops, { blds: msg.coll, shop: msg.shop, heightAt, maxSigns,

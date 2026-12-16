@@ -12890,17 +12890,17 @@
     {
       "path": "models/heroes/hapjeong-mecenat-homes.glb",
       "watermarkId": "models/heroes/hapjeong-mecenat-homes.glb",
-      "sha256": "41657841dc5f6f7bbc169c0ef17d4913b5f59d38741a6f5411e1b183da9c0554",
-      "bytes": 246828,
+      "sha256": "1d3562ce6df383ad28e418f2a27034d3d9e477bcccd34d1765adfe61818a07af",
+      "bytes": 248944,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2252,
-      "matchedBits": 2126,
-      "matchRate": 0.94405,
-      "zScore": 42.145,
-      "tris": 15902,
+      "geomBits": 2276,
+      "matchedBits": 2142,
+      "matchRate": 0.941125,
+      "zScore": 42.0899,
+      "tris": 15980,
       "quantTransforms": [
         {
           "s": [
