@@ -55,7 +55,8 @@ const buildConsumers = {
   'speed-limits.json': ['public/carjack/street-traffic.js'],
   'bus-lane-roads.json': ['public/traffic-ext/autopilot.js'],
   // 첫 시작 랜덤 시민 빙의 스폰 표 (index.html 부팅 스크립트가 받음, scripts/build-spawn-pool.mjs)
-  'npc/spawn-pool.json': ['index.html'],
+  'npc/spawn-pool.json': ['index.html', 'public/npc/national-citizens.js'],
+  'npc/citizen-areas.json': ['public/npc/national-citizens.js'],
   // 시작 화면 '누구에게 깃들까' 카드 (public/npc/who-pick.js, scripts/build-who-pick.mjs)
   'npc/who-pick.json': ['public/npc/who-pick.js'],
   'junction-gantries.json': ['public/structs/tunnels.js'],
@@ -77,7 +78,7 @@ const buildConsumers = {
   'god/wishes.json': ['public/god/wish.js'],
   // 폰 피드: 시뮬레이션 세계의 창 (번들 밖 public/phone/feed.js)
   'phone-feed.json': ['public/phone/feed.js'],
-  'npc/ko-personas-tables.json': ['public/npc/npc-sim.js'],
+  'npc/ko-personas-tables.json': ['public/npc/national-citizens.js', 'public/npc/npc-sim.js'],
   'npc/korea-capacity.json': ['public/npc/npc-sim.js'],
   // 서울 밖 대도시 맥박: news.js가 korea.json pulses 목록으로 'data/news/pulse-' + id 를 읽는다
   'news/pulse-busan.json': ['scripts/bake-korea-pulses.mjs'],

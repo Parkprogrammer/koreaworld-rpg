@@ -244,7 +244,7 @@
     <button id="fleet-btn">차고 <kbd>V</kbd></button>
     <button id="race-btn">레이싱 <kbd>Y</kbd></button>
     <button id="quest-btn">퀘스트 <kbd>J</kbd></button>
-    <button id="npc-btn">AI 시민</button>
+    <button id="npc-btn" hidden style="display:none">AI 시민</button>
     <button id="net-btn">온라인</button>
     <button id="hub-btn">허브</button>
     <button id="phone-btn" title="스마트폰: 지도, 지하철, 버스, 따릉이, 택시, 알바, 카메라 (I)">폰 <kbd>I</kbd></button>
@@ -421,7 +421,6 @@
         <button type="button" class="ui-tile" data-k="KeyN"><span>🌦️</span><b>날씨 바꾸기</b><kbd>N</kbd></button>
         <button type="button" class="ui-tile" data-k="KeyK" data-sh="1"><span>👕</span><b>아바타 복장</b><kbd>Shift+K</kbd></button>
         <button type="button" class="ui-tile" data-c="race-btn"><span>🏁</span><b>레이싱</b><kbd>Y</kbd></button>
-        <button type="button" class="ui-tile" data-c="npc-btn"><span>👥</span><b>AI 시민</b></button>
         <button type="button" class="ui-tile" data-c="sim-btn"><span>📊</span><b>시민 상황판</b></button>
         <button type="button" class="ui-tile" data-c="net-btn"><span>🌐</span><b>온라인 함께하기</b></button>
       </div>
@@ -557,7 +556,7 @@
           }).catch(() => {});
         });
       }
-      const defLbl = () => bs ? (bs.nm ? bs.nm + ' (' + bs.stn + '역 근처)' : '랜덤 시민 (' + bs.stn + '역 근처)') : bs === undefined && window.__bootSpawnP ? '랜덤 시민 고르는 중…' : '서울대입구역 (기본)';
+      const defLbl = () => bs?.u?.startsWith('national:') ? bs.nm + ' (' + bs.stn + ')' : bs ? (bs.nm ? bs.nm + ' (' + bs.stn + '역 근처)' : '랜덤 시민 (' + bs.stn + '역 근처)') : bs === undefined && window.__bootSpawnP ? '랜덤 시민 고르는 중…' : '서울대입구역 (기본)';
       const setPick = (lat, lon, label, isDef) => {
         const [x, y] = toXY(lat, lon);
         ret.setAttribute('transform', 'translate(' + x.toFixed(1) + ',' + y.toFixed(1) + ')');
