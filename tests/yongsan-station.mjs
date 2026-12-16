@@ -4,7 +4,8 @@ import fs from 'node:fs';
 import { DoubleSide, Raycaster, Scene, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from '../public/lib/meshopt_decoder.js';
-import { decodeTerrainOverview, decodeTerrainTile } from '../src/chunk-format.js';
+import { polygonArea, sliverReason } from '../src/footprint-metrics.js';
+import { decodeChunk, decodeTerrainOverview, decodeTerrainTile } from '../src/chunk-format.js';
 import { createWalking } from '../src/walking.js';
 import { createWalkCamera } from '../public/structs/walk-camera.js';
 import { ChunkCollider, sampleTri } from '../src/streamer.js';
@@ -139,6 +140,18 @@ try {
     walk.ray.origin.set(p.x, 1.7, p.z);
     const hit = walk.intersectObject(scene, true)[0];
     assert.ok(hit && Math.abs(hit.distance - 4) < .25, 'shopfront alignment ' + u);
+  }
+  // 면적이 0인 두 점을 중앙 건물 안에 남기면 역 앞을 걸을 수 있어도
+  // 건물 중첩 검사에 실패한다. 세 구획은 두 이음선만 공유해야 한다.
+  const tile = decodeChunk(file('c_-3_8'));
+  let prev;
+  for (const i of [195, 196, 193]) {
+    const { pts, h } = tile.buildings[i];
+    assert.ok(polygonArea(pts) > 19 && !sliverReason(pts, h), 'invalid hall bay ' + i);
+    const u = j => (pts[j] - x) * c - (pts[j + 1] - z) * s;
+    assert.ok(Math.min(u(0), u(6)) > Math.max(u(2), u(4)) + 4, 'inverted hall bay ' + i);
+    if (prev) assert.deepEqual(Array.from(pts.slice(2, 6)), prev, 'hall seam ' + i);
+    prev = [pts[0], pts[1], pts[6], pts[7]];
   }
   // ?arch=1 모드의 주거 인스턴스도 같은 자리를 다시 막으면 안 된다.
   const arch = fs.readFileSync('public/data/arch-inst/-3_8.bin');

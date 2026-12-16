@@ -29,6 +29,19 @@ for (const ri of [12013, 12017, 12020]) {
   assert.equal(incoming.v, northbound.u);
   assert.deepEqual(incoming.pts.slice(-2), northbound.pts.slice(0,2));
 }
+// The compact graph joins both northbound approaches on the same 5.4 m
+// connector. Test the centres on its two ends instead of just its nodes.
+const through=edge(12017), slip=edge(12020), main=edge(12021);
+assert.deepEqual(through.pts.slice(-4),slip.pts.slice(-4));
+assert.ok(slip.cl+slip.cr>=3 && slip.cl+slip.cr<3.7,'one entering lane');
+assert.ok(through.cl+through.cr>=6 && through.cl+through.cr<7.5,'two through lanes');
+for(const t of [.25,.75]) {
+  const a=(through.cl+through.cr)*t-through.cl, b=(main.cl+main.cr)*t-main.cl;
+  assert.ok(Math.hypot(through.dz1*a-main.dz0*b,through.dx1*a-main.dx0*b)<.1,
+    'northbound lane jumps sideways at '+t);
+}
+const merge=(slip.cr-slip.cl)/2;
+assert.ok(merge>2 && merge<3,'slip approaches the outer side of the connector');
 // The default road widths span the open ramp. Sweep a 10 x 2.5 m body
 // down both surface lanes and retain clearance from the outer retaining wall.
 const L=Math.hypot(57,149.3), east=57/L, south=149.3/L;

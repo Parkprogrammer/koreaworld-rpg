@@ -26,17 +26,18 @@ assert.equal(inst.readUInt16LE(14), buildings.length);
 const b = buildings[199], xy = Array.from(b.pts, v => Math.round(v * 10) / 10);
 const old = [-1044.2, 4096.1, -1078.6, 4127.6, -1081.3, 4124.9, -1046.1, 4094.1];
 const target = [-1047.4, 4092.2, -1080.3, 4126.2, -1083.7, 4122.2, -1048.6, 4091.0];
-// The two residential shells bisected the photographed entrance stairs
-// (Wikimedia Commons, File:Yongsansta01.jpg) and OSM steps 406447428,
-// level 0 to 3. Keep the level route open beside the raised entrance.
-// As in hide-buildings, coalesce vertices without changing slots or bytes.
-// Place both points INSIDE the existing support, so even a point collider
-// cannot obstruct the plaza. The exact support depth and width are estimates.
-const point = (n, x, z) => Array.from({ length: n }, (_, i) => i % 2 ? z : x);
-const steps = [
-  [193, 2, point(44, -1154.1, 4131.3), 'e8f3df2a7e9e15d8523a90a13eee3df6293895b362ae008fec4f1b6530a97186'],
-  [195, 2, point(8, -1157.2, 4133.7), 'fceccdc4a75066a6dae2e21aa11f466e37a95e0502559936fdbe25d8cf0c208e'],
-  [196, 3, [-1145.5, 4129.4, -1159.5, 4142, -1164.7, 4135.8, -1150.8, 4123.3], '863442a7d3d587fab5d339c917f84c5fb8b9280608ee3d747c5c8ead8b94c991'],
+// On the uncorrected tile the curved #193 crosses the entrance stairs
+// and #195 narrows exit 1 and blocks OSM 406447428. The raised hall is
+// mapped as part of the station (OSM 210309806, Wikimedia Commons,
+// File:Yongsansta01.jpg). Support dimensions are estimates.
+// Keep the original slots. Split the hall backing into left, central and
+// right bays at the handrail axes x=-60 and -49.4. Shared jambs snap
+// once to the 10 cm grid, behind the glazing. Keep #196 as commercial.
+const left = [-1157.4, 4135, -1160.2, 4131.8], right = [-1149.5, 4128, -1152.3, 4124.8];
+const bays = [
+  [193, 0, [-1146, 4124.9, ...right, -1148.9, 4121.6], 'e8f3df2a7e9e15d8523a90a13eee3df6293895b362ae008fec4f1b6530a97186'],
+  [195, 0, [...left.slice(0, 2), -1162, 4139.2, -1164.7, 4135.8, ...left.slice(2)], 'fceccdc4a75066a6dae2e21aa11f466e37a95e0502559936fdbe25d8cf0c208e'],
+  [196, 3, [...right.slice(0, 2), ...left, ...right.slice(2)], '863442a7d3d587fab5d339c917f84c5fb8b9280608ee3d747c5c8ead8b94c991'],
 ];
 const keep = [], stale = [];
 assert.equal(inst.length, 48 + 28 * inst.readUInt16LE(12));
@@ -56,27 +57,32 @@ assert.deepEqual(xy, shop ? old : target);
 assert.equal(b.k, shop ? 2 : 3);
 assert.equal(b.h, shop ? 7 : 5.4);
 if (shop) Object.assign(b, { pts: target, k: 3, h: 5.4 });
-// Recess the support into the glazed doors at the head of the stairs.
-// Extend the existing wall up inside the opaque hall to keep the player
-// on the upper landing: the entrance has no playable interior.
-const entrance = [-1146, 4124.9, -1162, 4139.2, -1164.7, 4135.8, -1148.9, 4121.6];
-const stairs = !isHiddenFootprint(buildings[195].pts), align = Math.round(buildings[196].h * 10) !== 142;
-for (const [id, k, pts, before] of steps) {
+// Accept the source tile and both earlier revisions of this fit. A
+// point left inside #196 still triggered a building overlap.
+const fit = buildings[193].k !== 0;
+const original = fit && !isHiddenFootprint(buildings[193].pts);
+for (const [id, k, pts, before] of bays) {
   const item = buildings[id], current = Array.from(item.pts, v => Math.round(v * 10) / 10);
-  assert.equal(item.k, k);
-  if (id === 196 && !align) {
-    assert.equal(item.hEst, 1);
-    assert.deepEqual(current, entrance);
+  if (!fit) {
+    assert.deepEqual([item.k, item.hEst, Math.round(item.h * 10)], [k, 1, 142]);
+    assert.deepEqual(current, pts);
     continue;
   }
-  assert.equal(item.h, 7);
-  if (stairs) {
+  assert.equal(item.k, id === 196 ? 3 : 2);
+  if (original) {
+    assert.equal(item.h, 7);
     assert.equal(hash(JSON.stringify(current)).toString('hex'), before);
-    item.pts = pts;
-  } else assert.deepEqual(current, pts);
+  } else if (id === 196) {
+    assert.deepEqual(current, item.h === 7
+      ? [-1145.5, 4129.4, -1159.5, 4142, -1164.7, 4135.8, -1150.8, 4123.3]
+      : [-1146, 4124.9, -1162, 4139.2, -1164.7, 4135.8, -1148.9, 4121.6]);
+  } else {
+    assert.ok(isHiddenFootprint(item.pts));
+    assert.deepEqual(current.slice(0, 2), id === 193 ? [-1154.1, 4131.3] : [-1157.2, 4133.7]);
+  }
+  Object.assign(item, { k, pts, h: 14.2, hEst: 1 });
 }
-assert.deepEqual(stale.sort(), [stairs && 195, shop && 199].filter(Boolean));
-if (align) Object.assign(buildings[196], { pts: entrance, h: 14.2, hEst: 1 });
+assert.deepEqual(stale.sort(), [original && 195, shop && 199].filter(Boolean));
 
 // The 16.0 m plaza is .792 m above the GLB origin. The upper doors
 // and railings follow plaza_entrance() in gen_a56_yongsan_station.py.
@@ -128,12 +134,21 @@ if (lm.plat) {
   lm.viewWalls = viewWalls;
   lm.coll.push(...rails);
   assert.ok(JSON.stringify(lm.coll).length < 1500, 'avoid a separate collision request');
-  writeFileSync(metaFile, JSON.stringify(meta));
+  // Keep the exact signed coordinates used by the reusable ride catalog.
+  writeFileSync(metaFile, JSON.stringify(meta, (_, n) => Object.is(n, -0) ? JSON.rawJSON('-0.0') : n));
 }
-if (shop || stairs || align) {
+const manifestFile = file('chunks/manifest.json'), manifest = JSON.parse(readFileSync(manifestFile));
+const tile = manifest.chunks[tx + ',' + tz];
+assert.equal(tile.file, 'c_-3_8.bin');
+assert.equal(tile.bytes, src.length);
+if (shop || fit) {
   assert.ok(!process.argv.includes('--check'), 'Yongsan Station plaza is out of sync');
   const out = encode(), sha = hash(out);
-  assert.equal(out.length, src.length);
+  // The old #193 arc had 22 points. The 4 corners of its new bay save
+  // 18 x 4 bytes. Building order, number and all road records stay intact.
+  assert.equal(out.length, src.length - 72);
+  manifest.stats.totalChunkBytes += out.length - tile.bytes;
+  tile.bytes = out.length;
   ref.chunkSha256 = sha.toString('hex');
   // ?arch=1: commercial storefronts retain their original geometry. The
   // archived clustering assignments remain intact, as in filter-arch-storefronts.
@@ -142,13 +157,14 @@ if (shop || stairs || align) {
   if (stale.length) {
     const cat = JSON.parse(readFileSync(catalog)), m = cat.instanceData;
     const counts = new Map(cat.archetypes.map(a => [a.id, a.activatedAdditional]));
-    // Only the shop is counted as storefront protection. A hidden building
+    // Only the shop is counted as storefront protection. A refitted support
     // changes the active instance count, not the number of protected shops.
     updateArchStorefrontCoverage(cat, counts, shop ? { commercial: 1 } : {},
       m.records - stale.length, m.files, m.bytes - 28 * stale.length);
     writeFileSync(catalog, JSON.stringify(cat, null, 2) + '\n');
   }
   writeFileSync(chunk, out);
+  writeFileSync(manifestFile, JSON.stringify(manifest));
   writeFileSync(instances, Buffer.concat([inst.subarray(0, 48), ...keep]));
   writeFileSync(index, JSON.stringify(archive));
 }

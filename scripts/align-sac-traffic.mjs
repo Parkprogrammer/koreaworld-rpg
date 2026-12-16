@@ -77,6 +77,12 @@ const roads = [18,19].flatMap(z => {
   return roads;
 })
   .filter(r=>r.c===1 && (r.flags&RFLAG_ONEWAY));
+const total = Object.values(map.chunks).reduce((n,c)=>n+c.bytes,0);
+if(map.stats.totalChunkBytes!==total) {
+  assert.ok(Number.isSafeInteger(total));
+  bytesChanged=true;
+  map.stats.totalChunkBytes=total;
+}
 const link = (a,b) => Math.hypot(a.at(-2)-b[0],a.at(-1)-b[1]) < .8;
 const junctions = new Map();
 const changed = [];
@@ -131,11 +137,14 @@ const median = a => a.sort((x,y)=>x-y)[a.length>>1];
 const decimetre = x => Math.round(x*10)/10;
 const bounds = map.laneBounds ??= {};
 let boundsChanged = false;
+function setBounds(id,sides) {
+  assert.equal(map.mapOW[id],'1');
+  if (String(bounds[id])!==String(sides)) { bounds[id]=sides; boundsChanged=true; }
+}
 for (const [id,x,z] of [[12021,3086,9464],[12022,3033,9394],[12023,3006,9319],
                         [12024,2996,9279],[12025,3058,9392]]) {
   const [, ,...P]=map.mapRoads[id], side=P[1]>P.at(-1) ? 1 : -1;
   assert.deepEqual(P.slice(0,2),[x,z],'Check Umyeon surface link '+id);
-  assert.equal(map.mapOW[id],'1');
   const inner=[], widths=[], axes=[];
   for(let j=0;j+3<P.length;j+=2){
     const [a,u]=frame(P[j],P[j+1]), [b,v]=frame(P[j+2],P[j+3]);
@@ -156,9 +165,26 @@ for (const [id,x,z] of [[12021,3086,9464],[12022,3033,9394],[12023,3006,9319],
   // Estimate the kerbs at half a lane beyond each centre. Allow 2.4 m from
   // the ramp edge to the nearest lane centre, even where the graph bends.
   const w=Math.max(3,median(widths)), offset=Math.max(median(inner),11-Math.min(...axes));
-  const sides=[decimetre(w/2-offset), decimetre(1.5*w+offset)];
-  if (String(bounds[id])!==String(sides)) { bounds[id]=sides; boundsChanged=true; }
+  setBounds(id,[decimetre(w/2-offset), decimetre(1.5*w+offset)]);
 }
+// The 5.4 m connector is part of both northbound paths in buildRoadGraph.
+// The measured through lanes continue into 12021. One slip lane from the
+// east joins the outer lane. Both approaches used four generated lanes.
+const through=map.mapRoads[12017], slip=map.mapRoads[12020];
+assert.deepEqual(through.slice(-2),[3088,9469]);
+assert.deepEqual(slip.slice(-4),[3110,9484,3088,9469]);
+const at=(x,z)=>{
+  const point=links.find(([a,b])=>Math.hypot(a-x,b-z)<.1);
+  assert.ok(point,'Check the measured lane junction at '+x+','+z);
+  return point;
+};
+const [innerX,innerZ]=at(3088.7,9469.4), [outerX,outerZ]=at(3091.7,9468.3);
+const arriving=links.filter(([,,x,z])=>x===outerX && z===outerZ);
+assert.deepEqual(arriving.map(r=>r[4]).sort(),[1,2],'Check the northbound merge');
+const [x,z,u,v]=slip.slice(-4), half=Math.hypot(outerX-innerX,outerZ-innerZ)/2;
+const centre=((outerZ-v)*(u-x)-(outerX-u)*(v-z))/Math.hypot(u-x,v-z);
+setBounds(12017,bounds[12021]);
+setBounds(12020,[decimetre(half-centre),decimetre(half+centre)]);
 if (process.argv.includes('--check')) {
   assert.deepEqual(changed,[]);
   assert.equal(pending.length,0);
