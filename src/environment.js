@@ -5,6 +5,45 @@ import { Sky } from 'three/addons/objects/Sky.js';
 import { presetSun, nightMoon, daySun } from './sun-pos.js';
 import { createMoonDisc } from './moon-disc.js';
 
+// Three Sky의 노이즈를 네 번만 쓴다. 낮에는 큰 구름이 작은 구름의 위치를 밀고,
+// 해를 보는 쪽 가장자리가 더 밝아진다. 지평선 쪽은 옅게 해 산 윤곽을 남긴다.
+// 밤(태양 고도 -8도, 직사광 0)은 원래 간격과 바탕빛을 쓰며 별도 구역 노이즈만 생략한다.
+const CLOUDS = /* glsl */ `
+  float lit = step(0., vSunDirection.y);
+  float h = direction.y, freq = 2. + lit * 1.1, warp = lit * .54;
+  vec2 p = (direction.xz / ((h + .146 * lit) * elevation) * cloudScale * (1. + 2.39 * lit)
+    + time * cloudSpeed) * 1000. + vec2(3.43, 8.18) * lit;
+  float field = 0., weight = 1.;
+  for (int i = 0; i < 4; i++) {
+    float layer = noise(p);
+    field += layer * weight;
+    weight *= .5;
+    p = p * freq + (evolve + layer * warp);
+  }
+  if (lit > 0.) {
+    float day = smoothstep(.016, .33, vSunDirection.y), forwardLobe = max(cosTheta, 0.);
+    texColor += (1. - day) * (1. - uOvc) * (texColor * vec3(.14, -.17, .035)
+      + vec3(.033, .013, .043)) * smoothstep(0., .26, h);
+    float depth = .45 * field + cloudCoverage - .445;
+    float opacity = smoothstep(-.026, .060, depth * cloudDensity * 2.5) * smoothstep(.035, .24, h);
+    float rim = 1. - smoothstep(0., .16, depth);
+    float light = smoothstep(-.57, .94, .35 - 1.86 * depth);
+    vec3 tint = mix(vec3(1.42, .55, .28), vec3(1., .98, .945), day) * (.72 + .28 * Fex);
+    vec3 ambient = mix(vec3(.067, .071, .128), vec3(.28, .36, .49), day);
+    vec3 cloud = ambient + tint * (.085 + .007 * vSunE) * (.56 + forwardLobe * .65)
+      * (light + rim * (.21 + .79 * forwardLobe));
+    // 맑은 하늘의 태양 원반은 반사광의 큰 몫이다. 흐릴수록 직사광을 산란광으로 바꾼다.
+    float veil = smoothstep(.50, .98, uOvc);
+    cloud += sundiscColor * (1. - veil) + tint * (.0056 * vSunE * veil * day);
+    cloud += Lin * (.04 * max(day, .26 * forwardLobe) * mix(smoothstep(.74, .99, forwardLobe), 1., uOvc));
+    texColor = mix(texColor, cloud, opacity * (.92 - .23 * uOvc));
+  } else {
+    float depth = max(0., clamp(field * .7 + .5, 0., 1.) + cloudCoverage - 1.);
+    float amount = (1. - exp(depth * cloudDensity * -12.)) * smoothstep(0., .03 + .06 * cloudElevation, h);
+    texColor -= L0 * .04 * amount;
+    texColor = mix(texColor, mix(texColor, vec3(0., .0003, .00075) * .03, Fex), amount);
+  }`;
+
 let TOD_PRESETS = [], SKY_FRAG = '';
 export const setTodPresets = l => (TOD_PRESETS = Array.isArray(l) ? l : []);
 export const setSkyFrag = s => { if (s) SKY_FRAG = s; };
@@ -68,14 +107,16 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   let qTok = 0, todIndex = 0, cutaway = false, qualityIdx = 0, envRT = null, disposed = false;
   const skyglow = { value: 0 }, hAmt = { value: .08 }, ovc = { value: 0 };
   Object.assign(sky.material.uniforms, { uCitySkyglow: skyglow, uHa: hAmt, uOvc: ovc });
-  if (SKY_FRAG) sky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + sky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG);
+  if (SKY_FRAG) sky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + sky.material.fragmentShader
+    .replace(/float\s+cloudNoise\s*=[\s\S]*?(?=}\s*gl_FragColor)/, CLOUDS)
+    .replace('#include <tonemapping_fragment>', SKY_FRAG);
   sky.material.needsUpdate = true;
   const defMieG = sky.material.uniforms.mieDirectionalG.value;
   const clearDensity = sky.material.uniforms.cloudDensity?.value ?? 0;
 
   const pmrem = new SkyProbe(renderer), envScene = new THREE.Scene(), envSky = new Sky();
   envSky.scale.setScalar(10);
-  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = 'uniform float uCitySkyglow,uHa,uOvc;\n' + envSky.material.fragmentShader.replace('#include <tonemapping_fragment>', SKY_FRAG); }
+  if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = sky.material.fragmentShader; }
   const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x4e4c48, side: THREE.DoubleSide });
   const envGround = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), envGroundMat);
   envGround.position.y = -2;

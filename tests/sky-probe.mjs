@@ -4,6 +4,7 @@ import { SkyProbe } from '../src/sky-probe.js';
 import { readFileSync } from 'node:fs';
 import { Scene, Fog, Vector3, HemisphereLight, DirectionalLight } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
+import { minifyGLSL } from '../scripts/vite-glsl-minify.mjs';
 import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
 
 // Exercise Three's actual cube allocation, including changes in quality.
@@ -38,11 +39,22 @@ const clearDensity = sky.material.uniforms.cloudDensity.value;
 const doc = globalThis.document;
 globalThis.document = { getElementById: () => null };
 SkyProbe.prototype.fromScene = function (envScene) {
-  samples.push(state(envScene.children.find(o => o.isSky).material.uniforms));
+  const reflected = envScene.children.find(o => o.isSky).material;
+  assert.equal(reflected.fragmentShader, sky.material.fragmentShader, 'same clouds in the sky and wet reflections');
+  samples.push(state(reflected.uniforms));
   return { texture: {}, dispose() {} };
 };
 try {
   const env = createEnvironment({ scene, sky, renderer: {}, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
+  const shader = minifyGLSL(sky.material.fragmentShader);
+  const raw = new Sky().material.fragmentShader;
+  const layer = shader.split('float evolve=')[1].split('gl_FragColor')[0];
+  for (const input of ['vSunDirection.y', 'cosTheta', 'Fex', 'vSunE', 'sundiscColor', 'Lin', 'uOvc', 'cloudDensity', 'cloudCoverage']) {
+    assert.ok(layer.includes(input), 'cloud lighting lost ' + input);
+  }
+  assert.match(layer, /for\(int i=0;i<4;i\+\+\)/);
+  assert.equal(layer.split('noise(').length, 2, 'one sample per octave');
+  assert.doesNotMatch(layer, /fbm\(|texture|sampler/, 'no duplicate stock cloud path or added texture');
   for (const wet of [1, .15, .65]) {
     env.setOvercast(wet);
     const count = samples.length;
@@ -62,6 +74,12 @@ try {
     assert.equal(sunset[3], wet);
   }
   env.dispose();
+
+  // Production also minifies Three's source before the sky patch is applied at runtime.
+  sky.material.fragmentShader = minifyGLSL(raw);
+  const built = createEnvironment({ scene, sky, renderer: {}, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
+  assert.equal(minifyGLSL(sky.material.fragmentShader), shader, 'source and minified Three both get the daylight path');
+  built.dispose();
 } finally {
   delete SkyProbe.prototype.fromScene;
   if (doc) globalThis.document = doc; else delete globalThis.document;
