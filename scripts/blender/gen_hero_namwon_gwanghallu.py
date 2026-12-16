@@ -157,21 +157,22 @@ def stone_pier(group, x, y):
     mesh(group, "stone", vertices, faces, 0.20)
 
 
-def seated_post(group, x, y, levels, sides):
+def seated_post(group, x, y, levels, sides, *, covered=True):
     """Keep the shared post profile and omit only faces inside other solids."""
     _, faces, colors, shading = parts[group]
     start = len(faces)
     post(group, "wood", x, y, levels, sides)
     for values in (faces, colors, shading):
         del values[start]
-        if sides == 4:  # Rail upright terminates inside the handrail.
+        if covered:
+            # Handrail, perimeter capital or corner seat encloses the top.
             values.pop()
 
 
-def timber(group, x, y, base, top, radius):
+def timber(group, x, y, base, top, radius, *, covered=False):
     seated_post(group, x, y, [(base, radius, radius),
          (base+(top-base)*0.32, radius*1.03, radius*1.03),
-         (top, radius*0.82, radius*0.82)], 12)
+         (top, radius*0.82, radius*0.82)], 12, covered=covered)
 
 
 def pierced_apron(group, center, pitch, fixed, along_x, first, last):
@@ -255,11 +256,13 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
 def frame(group, xs, ys, top, radius, tiers, piers):
     for x, y in piers:
         stone_pier(group, x, y)
-        timber(group, x, y, FLOOR-0.07, top, radius)
+        timber(group, x, y, FLOOR-0.07, top, radius,
+               covered=x in (xs[0], xs[-1]) or y in (ys[0], ys[-1]))
         if y in (ys[0], ys[-1]):
             bracket(group, x, y, top, -1 if y == ys[0] else 1, 1, tiers)
         if x in (xs[0], xs[-1]):
-            bracket(group, x, y, top, -1 if x == xs[0] else 1, 0, tiers)
+            bracket(group, x, y, top, -1 if x == xs[0] else 1, 0, tiers,
+                    shared_cap=y in (ys[0], ys[-1]))
     for y in (ys[0], ys[-1]):
         for z, h, c in ((top-0.12, 0.32, "jade"), (top+0.27, 0.30, "trim")):
             box(group, c, ((xs[0]+xs[-1])/2, y, z), (xs[-1]-xs[0]+0.36, 0.38, h))
@@ -359,8 +362,20 @@ def main_pavilion():
             if x > 0 and y < 0:
                 # The south-east pole sits beside the shared deck and wing roof.
                 y = -7.34
-            post(group, "stone", x, y, [(0, 0.21, 0.21), (0.48, 0.13, 0.13)], 8)
-            timber(group, x, y, 0.42, 6.27, 0.077)
+            # Estimated stepped shoes and eave seats from KHS A-06 and A-07.
+            post(group, "stone", x, y, [(0, 0.24, 0.24), (0.16, 0.24, 0.24),
+                 (0.16, 0.20, 0.20), (0.29, 0.22, 0.22), (0.66, 0.13, 0.13)], 8)
+            top = 6.12 + (8.08-abs(y))*0.40
+            timber(group, x, y, 0.64, top, 0.10, covered=True)
+            # Connect the pole to the fascia beneath the rising tile surface.
+            sign = 1 if y > 0 else -1
+            seat = [(x+dx, sign*d, 6.12+(8.08-d)*0.40+dz)
+                    for d in (8.08, 7.02)
+                    for dx, dz in ((-0.11, -0.10), (0.11, -0.10),
+                                   (0.11, 0.10), (-0.11, 0.10))]
+            state = random.getstate()
+            mesh(group, "jade", seat, ring_faces(4, 2))
+            random.setstate(state)
     # KHS south elevation A-06 shows a shallow rise across the span.
     roof("main-roof", (0, 0), 10.45, 8.10, 7.05, 4.4, 6.10, 8.04, 11.29,
          ridge_exponent=2)
@@ -430,13 +445,13 @@ def north_stair():
         for z in (2.04, 2.82, 3.95):
             box(group, "wood", (x, 6.68, z), (.16, 2.46, .115))
         for i in range(1, 13):
-            box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12))
+            box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12), buried_ends=True)
         for y, base, count in ((9.135, 1.26, 4), (11.59, .38, 9)):
             for dz in (0, .44, .81):
                 box(group, "wood", (x, y, base+dz), (.12, 2.46, .09))
             for i in range(count):
                 box(group, "wood", (x, y+1.98*(i/(count-1)-.5), base+.405),
-                    (.055, .055, .81))
+                    (.055, .055, .81), buried_ends=True)
 
     # Estimated goings between the three horizontal runs.
     for start, end, z in ((5.78, 7.30, FLOOR), (8.70, 9.85, 1.36), (11.25, 12.82, .35)):
