@@ -135,7 +135,8 @@ if (lm.plat) {
   lm.coll.push(...rails);
   assert.ok(JSON.stringify(lm.coll).length < 1500, 'avoid a separate collision request');
   // Keep the exact signed coordinates used by the reusable ride catalog.
-  writeFileSync(metaFile, JSON.stringify(meta, (_, n) => Object.is(n, -0) ? JSON.rawJSON('-0.0') : n));
+  writeFileSync(metaFile, JSON.stringify(meta, (_, n) => Object.is(n, -0) ? '__NEG_ZERO__' : n)
+    .replaceAll('"__NEG_ZERO__"', '-0'));
 }
 const manifestFile = file('chunks/manifest.json'), manifest = JSON.parse(readFileSync(manifestFile));
 const tile = manifest.chunks[tx + ',' + tz];
