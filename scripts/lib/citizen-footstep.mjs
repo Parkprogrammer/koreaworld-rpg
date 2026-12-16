@@ -1,5 +1,5 @@
 // Match the existing walking clips to the stride used by stepWalkPhase.
-// All poses are fitted offline. Only the 16 walking rows of each rig change.
+// All poses are fitted offline. Conserve the arm/leg timing and one common root.
 import fs from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -63,15 +63,16 @@ function fit(poses, leg, stride) {
 
 export async function fitCitizenWalk(pack, data) {
   const { quantScale, framesPerArchetype, bones, walkFrames } = pack.boneAnimation;
-  if (bones !== 20 || walkFrames !== 16) throw Error('Unknown citizen skeleton');
+  if (bones !== 20 || walkFrames !== 16 || framesPerArchetype !== 48) throw Error('Unknown citizen skeleton');
   for (const [i, arch] of pack.archetypes.entries()) {
     const glb = fs.readFileSync(new URL('../../public/' + arch.file, import.meta.url));
     const { scene } = await new GLTFLoader().parseAsync(glb.buffer.slice(glb.byteOffset, glb.byteOffset + glb.byteLength), '');
     const at = (f, b) => ((i * framesPerArchetype + f) * bones + b) * 12;
-    const poses = Array.from({ length: walkFrames }, (_, f) => Array.from({ length: bones }, (_, b) => {
-      const o = at(f, b);
+    const matrix = (f, b) => {
+      const o = at(f,b);
       return new Matrix4().set(...Array.from(data.subarray(o, o+12), n => n / quantScale), 0, 0, 0, 1);
-    }));
+    };
+    const poses = Array.from({ length: walkFrames }, (_, f) => Array.from({ length: bones }, (_, b) => matrix(f,b)));
     const held = arch.id === 'kr-senior-m' ? [] : null;
     const legs = [14, 17].map(b => {
       const vertices = [];
@@ -88,6 +89,28 @@ export async function fitCitizenWalk(pack, data) {
       if (!vertices.length) throw Error('Missing citizen shoe');
       return { b, vertices, hip: joint(poses, 0, b), knee: joint(poses, b, b+1), ankle: joint(poses, b+1, b+2) };
     });
+    // Blender centres the whole mesh including luggage. The avatar and
+    // the Run clip use its skeleton's root. Align every standing clip to
+    // that same root before planting feet, sticks or bags. Seated rows
+    // already have a seat-relative anchor and should not shift.
+    const center = legs[0].hip.clone().lerp(legs[1].hip, .5);
+    const root = new Vector3();
+    for (const [f, row] of poses.entries()) {
+      root.add(point(matrix(32+f, 0), center)).sub(point(row[0], center));
+    }
+    const dx = Math.round(root.x * quantScale/walkFrames), dz = Math.round(root.z * quantScale/walkFrames);
+    for (const row of poses) for (const m of row) {
+      m.elements[12] += dx/quantScale;
+      m.elements[14] += dz/quantScale;
+    }
+    for (let f=16; f<32; f++) {
+      if (f>=24 && f<28) continue;
+      for (let b=0; b<bones; b++) {
+        const k = at(f,b);
+        data[k+3] += dx;
+        data[k+11] += dz;
+      }
+    }
     const stride = getArchetypeCadence(arch.id).strideLen;
     const hold = bagClip(poses, arch);
     const plant = held && caneClip(poses, held, stride, false);

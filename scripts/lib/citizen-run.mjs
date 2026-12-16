@@ -6,21 +6,19 @@ import { joint, point, place, bagClip } from './citizen-rig.mjs';
 // The crowd vertices are already in Idle(0). Retain rotation relative to
 // that pose, not a quaternion relative to the source character's parent.
 export function sampleRun(scene, clips, mixer) {
-  const hips = scene.getObjectByName('Hips');
+  const upper = ['Hips', 'Abdomen', 'Torso', 'Chest', 'Neck', 'Head',
+    'ShoulderL', 'UpperArmL', 'LowerArmL', 'WristL',
+    'ShoulderR', 'UpperArmR', 'LowerArmR', 'WristR'].map(name => scene.getObjectByName(name));
   const legs = ['L', 'R'].map(side =>
     ['UpperLeg', 'LowerLeg', 'Foot'].map(name => scene.getObjectByName(name + side)));
+  const read = bone => ({ p: bone.getWorldPosition(new Vector3()), q: bone.getWorldQuaternion(new Quaternion()) });
   function sample(name, t) {
     const clip = clips.find(c => c.name === name);
     mixer.stopAllAction();
     mixer.clipAction(clip).play();
     mixer.setTime(clip.duration * t);
     scene.updateMatrixWorld(true);
-    return {
-      hips: hips.getWorldQuaternion(new Quaternion()),
-      legs: legs.map(leg => leg.map(o => ({
-        p: o.getWorldPosition(new Vector3()), q: o.getWorldQuaternion(new Quaternion())
-      })))
-    };
+    return { upper: upper.map(read), legs: legs.map(leg => leg.map(read)) };
   }
   // Keep the same support foot on the first frame of stepCitizenMotion.
   return { bind: sample('Idle', 0), frames: Array.from({ length: 16 }, (_, f) => sample('Run', (f/16 + .4) % 1)) };
@@ -83,9 +81,26 @@ export function runClip(poses, { bind, frames }, P, U, arch, stride) {
   });
   const center = legs[0].hip.clone().lerp(legs[1].hip, .5);
   const rotation = (now, rest) => new Matrix4().makeRotationFromQuaternion(now.clone().multiply(rest.clone().invert()));
+  // Use one depth over the whole stride so the root does not disturb a
+  // planted foot. The packed walking and standing clips follow this root.
+  const mid = sample => sample.legs[0][0].p.clone().lerp(sample.legs[1][0].p, .5);
+  const rest = mid(bind), scale = (center.y - legs[0].ankle.y) / (rest.y - bind.legs[0][2].p.y);
+  const ahead = frames.reduce((z, f) => z + mid(f).z, 0) / frames.length * scale;
+  // Both collar bones share the chest pivot in the crowd rig. Use the
+  // source bind offset for the rigid abdomen and neck, whose pivots
+  // cannot be recovered uniquely from the walking matrices.
+  const upper = bind.upper.map(({ p, q }, b) => {
+    const parent = b === 6 || b === 10 ? 2 : b-1;
+    const pivot = b === 0 ? center : b === 1 || b === 4
+      ? p.clone().sub(rest).multiplyScalar(scale).add(center) : joint(poses, parent, b);
+    return { parent, pivot, q };
+  });
   const rows = frames.map((frame, f) => {
     const row = [];
-    row[0] = place(center, new Vector3(0, point(poses[f][0], center).y, 0), rotation(frame.hips, bind.hips));
+    for (const [b, { parent, pivot, q }] of upper.entries()) {
+      const anchor = b ? point(row[parent], pivot) : new Vector3(0, point(poses[f][0], center).y, ahead);
+      row[b] = place(pivot, anchor, rotation(frame.upper[b].q, q));
+    }
     legs.forEach(({ b, hip, knee, ankle }, i) => {
       const pivots = [hip, knee, ankle];
       let anchor = point(row[0], hip);
@@ -106,15 +121,12 @@ export function runClip(poses, { bind, frames }, P, U, arch, stride) {
   for (const leg of legs) plant(rows, leg, feet, stride);
 
   const hold = bagClip(poses, arch);
-  return (m,f) => {
-    // Transfer the existing upper body onto the running hips. Preserve
-    // the brief flight between alternating supports, then fit the cane.
-    const change = rows[f][0].clone().multiply(m[0].clone().invert());
-    for (let b=0; b<14; b++) m[b].premultiply(change);
-    for (let b=14; b<20; b++) m[b] = rows[f][b].clone();
+  return f => {
+    const m = rows[f];
     hold?.(m);
     const floor = Math.min(...skin(m,feet).map(p => p.y));
     const lift = [.022,.002,.002,.002,.002,.002,.018,.036][f%8] * arch.heightM/1.72;
     for (const mat of m) mat.elements[13] += lift-floor;
+    return m;
   };
 }

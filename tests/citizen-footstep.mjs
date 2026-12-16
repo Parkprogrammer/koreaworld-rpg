@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { Matrix4, Vector3 } from 'three';
+import { AnimationMixer, Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { stepGait } from '../public/npc/gait.js';
 import { joint } from '../scripts/lib/citizen-footstep.mjs';
@@ -46,8 +46,35 @@ function skin(bytes, i, f, verts) {
 
 // Use the actual crowd phase and deployed rows for different citizen/bench
 // heights. A stationary pose must not cycle from one seat height to another.
-function seated(i, arch, verts) {
+// Barycentric height over the posed thigh triangles. Verify intermediate
+// seat heights as well as the four rows of the packed animation.
+function seated(i, arch, verts, indices) {
   const rows = Array.from({ length: 4 }, (_, j) => skin(data, i, 24+j, verts));
+  const hands = [9];
+  if (['kr-child-boy','kr-child-girl','kr-worker','kr-youth-m'].includes(arch.id)) hands.push(13);
+  const lap = [];
+  for (let j=0; j<indices.length; j+=3) {
+    const face = indices.slice(j,j+3);
+    if (face.every(k => verts[k].main === 0 || verts[k].main >= 14)) lap.push(face);
+  }
+  for (let step=0; step<=6; step++) {
+    const pos = rows[step >> 1].map((p,j) => step%2 ? p.clone().lerp(rows[(step+1) >> 1][j], .5) : p);
+    for (const hand of hands) {
+      const samples = pos.filter((_,k) => verts[k].main === hand);
+      let gap = Infinity;
+      for (const [a,b,c] of lap) {
+        const p = pos[a], u = pos[b].clone().sub(p), v = pos[c].clone().sub(p);
+        const det = u.x*v.z - u.z*v.x;
+        if (Math.abs(det)<1e-10) continue;
+        for (const point of samples) {
+          const x = point.x-p.x, z = point.z-p.z;
+          const s = (x*v.z-z*v.x)/det, t = (z*u.x-x*u.z)/det;
+          if (s>=0 && t>=0 && s+t<=1) gap = Math.min(gap, point.y - p.y - s*u.y - t*v.y);
+        }
+      }
+      assert.ok(gap > 0 && gap < .018, arch.id + ' seated hand ' + hand + ' gap ' + gap);
+    }
+  }
   for (const [hs, scale] of [[1.1, .95], [1, 1], [.9, 1.125]]) {
     const seatHeight = .462 * scale, a = { p: .35, hs, st: { seatHeight } };
     const f = stepGait(a, 0, 1/60, false, -2) * 4, j = Math.floor(f);
@@ -181,23 +208,72 @@ function running(i, arch, feet) {
   return drift;
 }
 
+// Validate the packed root in rig metres and the handoff to the actual
+// avatar action independently of the offline retargeting code.
+const runs = new Map();
+async function handoff(start, arch) {
+  const poses = Array.from({ length: 48 }, (_, f) => Array.from({ length: 20 }, (_, b) => {
+    const k = start + f*240 + b*12;
+    return new Matrix4().set(...Array.from(data.subarray(k,k+12), n => n / ba.quantScale), 0,0,0,1);
+  }));
+  const bind = poses.slice(0,20);
+  const mid = joint(bind,0,14).lerp(joint(bind,0,17), .5);
+  const root = rows => rows.reduce((sum, row) => sum.add(mid.clone().applyMatrix4(row[0])), new Vector3()).divideScalar(rows.length);
+  const walk = root(poses.slice(0,16)), run = root(poses.slice(32));
+  assert.ok(Math.hypot(walk.x-run.x, walk.z-run.z) < .001, arch.id + ' stride axis at handoff');
+  const standing = root(poses.slice(16,20));
+  assert.ok(Math.hypot(standing.x-run.x, standing.z-run.z) < .04, arch.id + ' standing axis at handoff');
+
+  const file = arch.quaterniusAnimSource;
+  if (!runs.has(file)) {
+    const bytes = new Uint8Array(fs.readFileSync('public/avatar-assets/' + file));
+    const { scene, animations } = await new GLTFLoader().parseAsync(bytes.buffer, '');
+    const mixer = new AnimationMixer(scene), clip = animations.find(c => c.name === 'Run');
+    mixer.clipAction(clip).play();
+    const position = name => scene.getObjectByName(name).getWorldPosition(new Vector3());
+    runs.set(file, Array.from({ length: 16 }, (_, f) => {
+      mixer.setTime(clip.duration * ((f/16 + .4) % 1));
+      return position('WristL').sub(position('UpperArmL'));
+    }));
+  }
+  const elbow = joint(bind,7,8), shoulder = joint(bind,6,7), wrist = joint(bind,8,9);
+  const reach = elbow.distanceTo(shoulder) + elbow.distanceTo(wrist);
+  for (const [f, expected] of runs.get(file).entries()) {
+    const row = poses[32+f], arm = wrist.clone().applyMatrix4(row[9]).sub(shoulder.clone().applyMatrix4(row[7]));
+    assert.ok(arm.angleTo(expected) < .18, arch.id + ' run arm phase ' + f);
+    assert.ok(arm.length() < reach + .003, arch.id + ' run elbow');
+  }
+
+  // Idle, phone and wave permit only the same integer offset on every
+  // bone. Seated and running rows must remain byte-for-byte identical.
+  const expected = raw.slice(start + 16*240, start + 48*240);
+  for (const k of [3,11]) {
+    const shift = data[start+16*240+k] - expected[k];
+    for (let f=16; f<32; f++) if (f<24 || f>=28) {
+      for (let b=0; b<20; b++) expected[(f-16)*240+b*12+k] += shift;
+    }
+  }
+  assert.deepEqual(data.subarray(start + 16*240, start + 48*240), expected, 'preserve other clips');
+}
+
 let old = 0, now = 0, run = 0;
 for (const [i, arch] of rig.archetypes.entries()) {
-  const start = i * 48 * 240, next = start + 48 * 240;
-  assert.deepEqual(data.subarray(start + 16 * 240, next), raw.subarray(start + 16 * 240, next), 'other clips unchanged');
+  const start = i * 48 * 240;
+  await handoff(start, arch);
   greeting(start, arch);
   const glb = new Uint8Array(fs.readFileSync('public/' + arch.file));
   const { scene } = await new GLTFLoader().parseAsync(glb.buffer, '');
-  const body = [];
+  const body = [], indices = [];
   scene.traverse(o => {
     if (!o.isMesh) return;
+    for (const k of o.geometry.index.array) indices.push(body.length + k);
     const { position, uv } = o.geometry.attributes;
     for (let j = 0; j < position.count; j++) {
       const tag = Math.round(uv.getX(j));
       body.push({ p: new Vector3().fromBufferAttribute(position, j), main: tag >> 8, other: tag & 255, w: uv.getY(j) });
     }
   });
-  seated(i, arch, body);
+  seated(i, arch, body, indices);
   if (arch.id === 'kr-senior-m') plantedCane(i, arch, body);
   if (['kr-office-m','kr-office-f','kr-youth-f','kr-senior-f'].includes(arch.id)) {
     // The rigid bag bottom must stay beside the thigh through both gaits.

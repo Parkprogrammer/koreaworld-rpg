@@ -24,10 +24,11 @@ const mat = (a, f, b) => { const o = ((a * srcF + f) * NB + b) * 12; return Arra
 function glb(file) {
   const b = fs.readFileSync(file), jl = b.readUInt32LE(12), J = JSON.parse(b.slice(20, 20 + jl).toString()), bin = b.slice(20 + jl + 8);
   const acc = i => { const a = J.accessors[i], v = J.bufferViews[a.bufferView], n = { VEC3: 3, VEC2: 2, SCALAR: 1 }[a.type];
-    return new Float32Array(bin.buffer.slice(bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0), bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0) + a.count * n * 4)); };
-  const P = [], U = [];
-  for (const m of J.meshes) for (const p of m.primitives) { P.push(acc(p.attributes.POSITION)); U.push(acc(p.attributes.TEXCOORD_0)); }
-  return { P, U };
+    const Type = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType];
+    return new Type(bin.buffer.slice(bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0), bin.byteOffset + (v.byteOffset || 0) + (a.byteOffset || 0) + a.count * n * Type.BYTES_PER_ELEMENT)); };
+  const P = [], U = [], I = [];
+  for (const m of J.meshes) for (const p of m.primitives) { P.push(acc(p.attributes.POSITION)); U.push(acc(p.attributes.TEXCOORD_0)); I.push(acc(p.indices)); }
+  return { P, U, I };
 }
 const add = (a, b) => a.map((v, i) => v + b[i]), sub = (a, b) => a.map((v, i) => v - b[i]), mul = (a, s) => a.map(v => v * s);
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = a => Math.sqrt(dot(a, a)), nrm = a => mul(a, 1 / (len(a) || 1));
@@ -92,7 +93,7 @@ function crowdWave(poses, rotations) {
 const motions = new Map();
 for (const { quaterniusAnimSource: file } of man.archetypes) if (!motions.has(file)) motions.set(file, await sampleMotion(file));
 man.archetypes.forEach((arch, a) => {
-  const { P, U } = glb('public/' + arch.file);
+  const { P, U, I } = glb('public/' + arch.file);
   const pairs = new Map(), cen = new Map();
   const held = arch.id === 'kr-senior-m' ? [] : null;
   for (let m = 0; m < P.length; m++) for (let i = 0; i < P[m].length / 3; i++) {
@@ -119,7 +120,7 @@ man.archetypes.forEach((arch, a) => {
   }
   const poses = Array.from({ length: SRC_F }, (_, f) =>
     Array.from({ length: NB }, (_, b) => new Matrix4().set(...mat(a, f, b), 0, 0, 0, 1)));
-  const seated = seatClip(poses, arch, P, U);
+  const seated = seatClip(poses, arch, P, U, I);
   for (let k = 0; k < 4; k++) {
     const M = seated[k];
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 24 + k) * NB + b) * 12);
@@ -131,35 +132,17 @@ man.archetypes.forEach((arch, a) => {
     M.splice(UA, 3, ...wave[k]);
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 28 + k) * NB + b) * 12);
   }
-  // 달리기: 시상면(y,z) 흔들림 각을 키운다. rx(v, t): x축 회전 (t>0이면 아래 방향 벡터가 뒤(-z)로)
-  const ext = b => { let lo = 9, hi = -9; for (let m = 0; m < P.length; m++) for (let i = 0; i < P[m].length / 3; i++) if (Math.round(U[m][i * 2]) >> 8 === b) { lo = Math.min(lo, P[m][i * 3 + 1]); hi = Math.max(hi, P[m][i * 3 + 1]); } return hi - lo; };
-  const hips = [J(0,14), J(0,17)];
-  const arms = [[6, 7, 8, 9], [10, 11, 12, 13]].map(([s0, ua, la, w]) => [ua, la, w, J(s0, ua), J(ua, la), ext(w) > .3]);
-  const rx = (v, t) => [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)];
-  const swing = (M, s0j, e0j, bs, pb, gain) => {
-    const s0 = xf(M[pb], s0j), d = sub(xf(M[pb], e0j), s0), t = Math.atan2(d[2], -d[1]), L = len(d);
-    const nd = [d[0], -Math.cos(t * gain) * Math.hypot(d[1], d[2]), Math.sin(t * gain) * Math.hypot(d[1], d[2])], R = rotTo(d, nd);
-    for (const b of bs) M[b] = around(M[b], R, s0);
-  };
   const stride = getArchetypeCadence(arch.id).strideLen / .6;
   const plant = held && caneClip(poses.slice(0,16), held, stride, true);
   const run = runClip(poses, source.run, P, U, arch, stride);
   for (let f = 0; f < 16; f++) {
-    const M = Array.from({ length: NB }, (_, b) => mat(a, f, b)), hc0 = mul(add(xf(M[14], hips[0]), xf(M[17], hips[1])), .5);
-    // 상체 앞으로 0.16rad
-    const RL = rotTo([0, 1, 0], [0, Math.cos(.16), Math.sin(.16)]);
-    for (let b = 1; b <= 13; b++) M[b] = around(M[b], RL, hc0);
-    for (const [ua, la, w, sj, ej, prop] of arms) {
-      swing(M, sj, ej, [ua, la, w], ua, prop ? 1.1 : 1.5);
-      if (prop) continue; // 가방과 지팡이는 아래에서 소품의 자세에 맞춰 팔꿈치를 푼다
-      const e0 = xf(M[ua], ej), ud = sub(e0, xf(M[ua], sj)), fd = sub(xf(M[la], J(la, w)), e0), R = rotTo(fd, rx(nrm(ud), -1.35));
-      for (const b of [la, w]) M[b] = around(M[b], R, e0);
-    }
-    const row = M.map(v => new Matrix4().set(...v, 0, 0, 0, 1));
-    run(row,f);
+    const row = run(f);
     plant?.(row,f);
-    for (let b=0; b<NB; b++) M[b] = row[b].transpose().elements.slice(0,12);
-    for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 32 + f) * NB + b) * 12);
+    for (const [b, m] of row.entries()) {
+      const values = m.transpose().elements.slice(0,12).map(v => Math.round(v * Q));
+      if (values.some(v => !Number.isFinite(v) || v < -32768 || v > 32767)) throw Error('Invalid citizen run pose');
+      out.set(values, ((a * OUT_F + 32 + f) * NB + b) * 12);
+    }
   }
 });
 const buf = Buffer.from(out.buffer);

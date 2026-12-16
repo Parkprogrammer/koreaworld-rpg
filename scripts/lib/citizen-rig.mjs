@@ -35,7 +35,7 @@ export function arm(m, n, [shoulder, elbow, wrist], target, orient, loaded) {
   const dir = target.clone().sub(a).normalize();
   const d = Math.min(a.distanceTo(target), u+l-.002);
   const t = (u*u + d*d - l*l) / (2*d);
-  const bend = loaded ? new Vector3(-.68, -.36, -1) : new Vector3(n === 7 ? .23 : -.23, -.75, -1);
+  const bend = loaded ? new Vector3(-.68, -.36, -1) : new Vector3(n === 7 ? .96 : -.96, -.75, -1);
   bend.addScaledVector(dir, -dir.dot(bend)).normalize();
   const b = a.clone().addScaledVector(dir, t).addScaledVector(bend, Math.sqrt(Math.max(0, u*u-t*t)));
   const c = a.clone().addScaledVector(dir, d);
@@ -99,7 +99,7 @@ export function bagClip(poses, arch) {
     const [s,e,w] = right;
     const start = point(m[10],s), scale = arch.heightM/1.72;
     const swing = point(m[13],w).z-start.z;
-    const target = new Vector3(-.274*scale, start.y, .115*scale+.31*swing);
+    const target = new Vector3(-.284*scale, start.y, .045*scale+.38*swing);
     const length = (s.distanceTo(e)+e.distanceTo(w))*.93;
     target.y -= Math.sqrt(Math.max(0, length*length-start.distanceToSquared(target)));
     arm(m,11,right,target,new Matrix4().makeRotationX(-.26*swing),true);
