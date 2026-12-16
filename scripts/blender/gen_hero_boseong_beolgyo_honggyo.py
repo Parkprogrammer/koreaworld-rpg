@@ -280,6 +280,10 @@ FRONT_SUPPORTS = SUPPORTS[:14] + [10.47, 13.19]
 # appear about 65:46. The return at the frame edge is unresolved.
 PREVIOUS_FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 FRONT_SUPPORTS[1] = -12.06
+# Photo 01 (2012) and photo 3 (2015) both show a longer last interval
+# at the middle key. Keep the crown anchors and the unseen reverse fixed.
+EQUAL_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+FRONT_SUPPORTS[4:8] = [-6.60, -5.05, -3.50, -1.95]
 FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
@@ -504,12 +508,15 @@ def review(baseline=False):
             assert all(abs(a-b) < .003 for a,b in zip(centers, cuts)), centers
     left_before = "--left-before" in sys.argv
     previous_left = left_before or old_end or pier_before
+    spacing_before = "--spacing-before" in sys.argv
+    equal = previous_left or spacing_before
     # Scan the curb independently of the projecting faces underneath.
     for side in (-1, 1):
         expected = (-11.41 if previous_left or side == 1 else -12.06, -9.78, -8.15)
+        expected += tuple(SUPPORTS[4:8] if equal or side == 1 else FRONT_SUPPORTS[4:8])
         for below, target in ((.10, 2.25), (.40, 2.22)):
             runs = []
-            for i in range(1001):
+            for i in range(2261):
                 x = -12.6 + i*.005
                 hit = ray((x, side*3, deck(x)-below), (0, -side, 0))
                 depth = side*hit.y
@@ -593,16 +600,15 @@ def review(baseline=False):
                     assert abs(depth - expected) < .003, (center, i, y, depth)
     print("Verified 324 haunch samples across six half vaults")
     # Probe either side of the visible bottom and both lateral edges.
-    samples = [(-9.78, .22), (-6.52, .33), (1.704, .22),
-               (3.408, .21), (5.112, .18), (6.816, .16)]
-    samples.extend((x, drop)
-                   for x, drop in ((-4.89, .26), (-3.26, .23), (-1.63, .23)))
+    samples = [(2, .22), (4, .33), (5, .26), (6, .23), (7, .23),
+               (9, .22), (10, .21), (11, .18), (12, .16)]
     if not old_end:
-        samples.extend(((10.47, .26), (13.19, .24)))
-    for x, drop in samples:
+        samples.extend(((14, .26), (15, .24)))
+    for index, drop in samples:
         for side in (-1, 1):
-            if x > 8.52 and side == 1:
+            if index >= 14 and side == 1:
                 continue  # Reverse stations differ from the photographed face.
+            x = SUPPORTS[index] if side == 1 or (equal and index < 8) else FRONT_SUPPORTS[index]
             exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
@@ -693,7 +699,7 @@ def review(baseline=False):
         for side in (-1, 1):
             ends = CURB_ENDS
             if side == -1 and not old_end:
-                ends = PREVIOUS_FRONT_ENDS if previous_left else FRONT_ENDS
+                ends = PREVIOUS_FRONT_ENDS if previous_left else EQUAL_ENDS if spacing_before else FRONT_ENDS
             for x in ends[1:-1]:
                 def depth(dx, below):
                     hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
@@ -761,6 +767,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("middle-spacing", (-4.075, -10, 3.28), (-4.075, -2, 3.28), 9.5),
         ("left-spacing", (-10, -10, 3.3), (-10, -2, 3.3), 7.6),
         ("pier-bond", (4.30, -10, 2.08), (4.30, -2, 2.08), 3.86),
         ("right-end", (7.6, -10, 3.15), (11.05, -2, 3.33), 6.3),
@@ -792,7 +799,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if left_before or "--left" in sys.argv:
+        if spacing_before or "--spacing" in sys.argv:
+            if name == "middle-spacing":
+                if spacing_before:
+                    name += "-before"
+            elif name != "elevation" or spacing_before:
+                continue
+        elif left_before or "--left" in sys.argv:
             if name == "left-spacing":
                 if left_before:
                     name += "-before"

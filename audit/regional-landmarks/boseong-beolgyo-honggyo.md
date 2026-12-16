@@ -419,8 +419,18 @@ In the [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/
 
 앞면 받침과 줄눈을 X -11.41 m에서 -12.06 m로 함께 옮겼다. 나란한 얼룩도 길어진 돌에 맞췄다. 추정 간격은 바깥부터 2.28 m와 1.63 m다. 사진 가장자리 끝돌과 뒷면은 그대로 두었다. 폭 7.6 m의 같은 구도에서 전후를 비교하고 파일마다 양면 두 높이에서 5 mm 간격으로 광선 4,004개를 쏘아 줄눈과 받침 중심이 4 mm 이내로 맞는지 확인했다. 정면과 아래에서 좁은 왼쪽 홍예, 가장 높은 가운데 홍예, 넓은 오른쪽 홍예와 용두석 세 개를 확인했다. 중심과 방위, 하상 높이를 검증할 때까지 배치하지 않는다.
 
+### From the narrow crown to the middle crown / 왼쪽 홍예에서 가운데 홍예까지
+
+In [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) the projected centers lie near pixels 143, 190, 238, 285, 333 and 395 from the left. The last gap is about 62 pixels after four gaps of 47 to 48. [October 2012 photo 01](https://dapsa.kr/blog/?p=48137) crops the first key but shows centers near 62, 123, 182, 242 and 317. Comparing adjacent gaps within each image limits the effect of changing scale. Both show an abrupt increase at the middle key. Perspective remains unresolved. Holding the modeled 8.15 m between keys fixed, four estimated 1.55 m gaps and one 1.95 m gap give a ratio of 1.26.
+
+[Before](boseong-beolgyo-honggyo-middle-spacing-before.jpg) and [after](boseong-beolgyo-honggyo-middle-spacing.jpg) use a 9.5 m orthographic frame looking along Blender +Y from (-4.075, -10, 3.28). On each import 9,044 rays across both faces at two heights checked joints and projections at 5 mm steps. Centers agreed within 4 mm of the modeled stations. The unseen reverse retains five 1.63 m intervals. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) and vault checks preserve all three unequal openings and downward dragon stones. Hold placement for midpoint, bearing, bed and approach surveys.
+
+2015년 8월 사진 3에서 왼쪽부터 받침 중심은 약 143, 190, 238, 285, 333, 395픽셀이다. 앞 네 간격은 47에서 48픽셀이고 마지막은 62픽셀이다. 2012년 10월 사진 01에서도 약 62, 123, 182, 242, 317픽셀로 마지막 간격이 길다. 사진마다 인접 간격을 비교했지만 원근 오차가 남는다. 두 정상 사이 모형 길이 8.15 m를 유지하고 앞 네 간격을 1.55 m씩, 마지막을 1.95 m로 추정했다.
+
+폭 9.5 m의 같은 정면 구도로 전후를 비교했다. 각 파일을 다시 불러와 양면 두 높이에서 5 mm 간격으로 광선 9,044개를 쏘았다. 줄눈과 받침 중심은 설정값에서 4 mm 이내였고 뒷면은 1.63 m 간격을 유지했다. 홍예 세 칸의 폭과 높이, 아래로 향한 용두석 세 개를 확인했다. 중심점과 방위, 하상과 진입부를 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the upper end of the outer support where the wing meets the main roof above the pond rail in the [2015 KHS view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Retain 15 rail intervals and the limits of 879,704 bytes, 25,454 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the upper end of the outer support at the southwest main roof corner above the pond rail in the [2015 KHS view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Retain 15 rail intervals and the limits of 879,704 bytes, 25,454 triangles and one draw.
 
-다음은 남원 광한루다. 2015년 국가유산청 연못 쪽 사진과 2020년 11월 입면도 A-06에서 물가 난간 위 본루와 익랑 지붕이 만나는 곳의 바깥 지주 윗부분을 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 879,704바이트, 삼각형 25,454개와 드로 콜 1회 이내로 제한한다.
+다음은 남원 광한루다. 2015년 국가유산청 연못 쪽 사진과 2020년 11월 입면도 A-06에서 물가 난간 위 본루 남서쪽 모서리의 바깥 지주 윗부분을 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 879,704바이트, 삼각형 25,454개와 드로 콜 1회 이내로 제한한다.
