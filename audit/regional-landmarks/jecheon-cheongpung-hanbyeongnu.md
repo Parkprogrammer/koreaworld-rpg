@@ -56,3 +56,23 @@ The focused check passed with zero warnings at 1,353,484 bytes, 25,228 triangles
 ## Next regional revision after the railing
 
 Queue Namwon Gwanghallu for a focused pond-side railing apron review. The full-size 2015 KHS pond-side photograph shows narrow lobed openings below the handrail, while the current generator frames rectangular openings. Compare the 2015 photo with the archived south elevation and a closer, dated oblique before settling on the outline and depth. Verify the cutout profile and full pond-side silhouette in Blender. Preserve the current 1,530,160-byte, 36,824-triangle, one-draw-call envelope and unplaced status. [2015 pond-side photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) [KHS survey archive](https://digital.khs.go.kr/buis/buisDetail.do?bizUid=13898748262101900042&ctptNo=1123502810000&ctptUid=13898859668960200274) [Namwon audit](namwon-gwanghallu.md)
+
+## Main and stair eaves / 본루와 익랑 처마
+
+The [designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) distinguishes double eaves on the 4 by 3 bay main roof from single eaves on the 3 by 1 bay wing. The [24 April 2024 survey plan, p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) shows the stair approach at the relocated complex and records a southerly aspect. Its GPS reading and general direction do not establish the plinth center or precise yaw.
+
+| View | Comparison |
+| --- | --- |
+| [Before](jecheon-cheongpung-hanbyeongnu-eaves-before.jpg) / [After](jecheon-cheongpung-hanbyeongnu-eaves-after.jpg) / [Front oblique, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) | The former continuous trim hid the single row. The same low camera now shows square flying rafters above and forward of round ends over the paired brackets. The wing uses only the round row. |
+| [Front](jecheon-cheongpung-hanbyeongnu-eaves-front.jpg) / [KHS front, undated](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) | Five front posts frame four raised bays below a bowed ridge and lifted corners. The lower posts now reach 2.32 m, closing a 0.02 m gap below the deck at 2.30 m underside height. |
+| [Wing approach](jecheon-cheongpung-hanbyeongnu-eaves-wing.jpg) / [Survey overview, p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231) | The lower single-eaved gable meets the main hip at the stair end. The raised landing, simpler wing brackets and open lower story remain readable. The corner fan and painted patterns are simplified. |
+
+The Cycles views use reimported GLBs and approximate camera directions. The main outer and lower ends sit about 0.015 and 0.42 m inboard of the tile edge at midspan. These offsets, the 0.124 by 0.110 m flying rafter section, six-sided approximation of a 0.168 m round timber and spacing are visual estimates. The 1.70 by 0.72 m plaque size comes from the inventory above. The export measures 20.69 by 8.43 by 10.45 m in X, Y, Z with Y up, base Y=0 and plaque toward +Z. Removing buried caps and redundant ridge faces kept the watermarked file at 1,305,520 bytes, 24,908 triangles, one draw call and no images. Keep [128.171711, 37.004938] provisional until the relocated base, grade and bearing are surveyed.
+
+지정 기록상 본루는 정면 4칸, 측면 3칸의 겹처마이고 익랑은 3칸에 1칸인 홑처마다. 2024년 조사 배치도와 전경, 2007년 정면 사선 사진을 대조했다. 본루에는 둥근 서까래보다 약 0.41 m 앞으로 나온 각진 부연을 두고 익랑에는 서까래만 두었다. 부재 치수와 간격은 추정값이다. 아래 기둥과 마루 사이의 0.02 m 틈도 닫았다. 내보낸 파일을 다시 불러와 같은 시점의 처마 전후 화면과 정면, 익랑 쪽 화면에서 지붕선, 공포, 높은 마루와 계단 연결을 확인했다. 이전한 터의 중심과 지면 높이, 정확한 방위를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Check the west railing return of [Namwon Gwanghallu](namwon-gwanghallu.md). Only the pond front has pierced boards in the generator. Compare the southwest Ojakgyo view and west elevation in the [KHS survey](https://digital.khs.go.kr/buis/buisDetail.do?bizUid=13898748262101900042&ctptNo=1123502810000&ctptUid=13898859668960200274) before extending the pattern around the corner. Check the bearing independently and retain the existing budget and unplaced status.
+
+다음은 남원 광한루 서쪽 난간이다. 현재 연못 쪽에만 뚫린 무늬가 있다. 오작교 쪽 사선 사진과 서측 입면도에서 모서리 너머까지 무늬가 이어지는지 먼저 확인한다. 방위는 따로 검증하고 기존 용량 한도와 미배치 상태를 유지한다.

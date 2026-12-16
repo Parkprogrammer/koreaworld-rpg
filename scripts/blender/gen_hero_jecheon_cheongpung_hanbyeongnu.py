@@ -70,7 +70,12 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
     points = [(x + dx + rx * outline[i] * cos(2*pi*i/sides),
                y + dy + ry * outline[i] * sin(2*pi*i/sides), z)
               for (z, rx, ry), (dx, dy) in zip(levels, offsets) for i in range(sides)]
-    mesh(group, color, points, ring_faces(sides, len(levels)), 0.14)
+    faces = ring_faces(sides, len(levels))
+    if group == "plinth":
+        faces = faces[1:]  # Ground contact
+    elif group in ("main-lower-posts", "main-upper-posts") and color == "wood":
+        faces = faces[1:-1]  # Both ends seated in stone, floor or capital
+    mesh(group, color, points, faces, 0.14)
 
 
 def tube(group, color, path, radius, sides=6, variation=0):
@@ -158,7 +163,7 @@ def bracket(group, x, y, z, side, axis, tiers):
         box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043))
 
 
-def roof_face(group, surface, width):
+def roof_face(group, surface, width, *, double_eave=False, hip=False):
     """Build the roof skin with integral barrel tile relief above a timber soffit."""
     rows = 6
     columns = ceil(width/0.36)
@@ -187,17 +192,41 @@ def roof_face(group, surface, width):
               for row in range(rows) for i in range(8)]
     mesh(group, "wood", soffit, panels if flip_top else [face[::-1] for face in panels])
     # Close the tile ends with a fascia following the same lifted eave.
-    for t in (0, 1):
+    # Opposite slopes meet exactly under the ridge. Only hips need a head closure.
+    for t in ((0, 1) if hip else (0,)):
         edge = [point(u, t, height) for u, height in profile]
-        edge += [point(u, t, -0.16) for u, _ in profile]
+        # The straight lower edge needs only one vertex per tile joint.
+        edge += [point(u, t, -0.16) for u in across]
         mesh(group, "tile", edge,
-             [(i, i+1, stride+i+1, stride+i) for i in range(stride-1)])
-    for color, drop in (("wood", 0.15), ("jade", 0.24)):
-        tube(group, color, [point(i/8, 0, -drop) for i in range(-8, 9)], 0.087)
+             [(2*i, 2*i+1, 2*i+2, stride+i+1, stride+i) for i in range(columns)])
+
+    # Offset the round rafter ends behind the square flying rafters on the main
+    # roof. Use horizontal distances so the hip and long faces share a section.
+    depth = (Vector(surface(0, 0.1))-Vector(surface(0, 0))).xy.length * 10
+
+    def timber(u, inset, drop, length, rise, section, end_color):
+        a = Vector(point(u, inset/depth, -drop))
+        b = Vector(point(u, (inset+length)/depth))
+        b.z = a.z + rise if rise is not None else (5.02 if double_eave else 3.93)
+        cross = Vector((0, 0, 1)).cross(b-a).normalized()
+        verts = [v + cross*x + Vector((0, 0, z)) for v in (a, b) for x, z in section]
+        faces = ring_faces(len(section), 2)
+        # The inner end is buried in the soffit or beam.
+        mesh(group, "jade", verts, faces[1:-1], smooth=len(section) == 6)
+        mesh(group, end_color, verts[:len(section)], faces[:1])
+
+    square = [(-.062, -.055), (.062, -.055), (.062, .055), (-.062, .055)]
+    round_end = [(.084*cos(i*pi/3), .084*sin(i*pi/3)) for i in range(6)]
+    inset = .42 if double_eave else .04
+    drop = .34 if double_eave else .24
+    tube(group, "wood", [point(i/8, 0, -.15) for i in range(-8, 9)], .065, 4)
+    tube(group, "trim", [point(i/8, inset/depth, -drop+.105)
+                        for i in range(-8, 9)], .052, 4)
     for u in across[:-1]:
         u += pitch/2
-        tube(group, "jade", [point(u, 0, -0.28), point(u, 0.35, -0.54)], 0.068, 4)
-
+        if double_eave:
+            timber(u, .015, .235, .68, .24, square, "trim")
+        timber(u, inset, drop, 1.10 if double_eave else .86, None, round_end, "ochre")
 
 
 def build_main():
@@ -211,7 +240,7 @@ def build_main():
             post("main-lower-posts", "stone", x, y,
                  [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
             post("main-lower-posts", "wood", x, y,
-                 [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.28, 0.214, 0.214)])
+                 [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
             post("main-upper-posts", "wood", x, y,
                  [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
             if y in (ys[0], ys[-1]):
@@ -260,8 +289,8 @@ def build_main():
                 lower_height(t)+u**8*(0.46-0.29*t))
 
     for side in (-1, 1):
-        roof_face("main-hip-and-gable-roof", lambda u, t: long_slope(u, t, side), edge_x*2)
-        roof_face("main-hip-and-gable-roof", lambda u, t: end_hip(u, t, side), edge_y*2)
+        roof_face("main-hip-and-gable-roof", lambda u, t: long_slope(u, t, side), edge_x*2, double_eave=True)
+        roof_face("main-hip-and-gable-roof", lambda u, t: end_hip(u, t, side), edge_y*2, double_eave=True, hip=True)
         rim = [long_slope(side, i/12, -1) for i in range(6, 13)]
         rim += [long_slope(side, i/12, 1) for i in range(11, 5, -1)]
         gable = rim + [end_hip(i/8, 1, side) for i in range(7, -8, -1)]
