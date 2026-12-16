@@ -25,6 +25,8 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-16: Thank you for checking the eaves of Hanbyeongnu Pavilion in Jecheon against survey drawings and photographs. The main roof and stair wing now show their distinct construction.
+
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
 - Main areas: `public/data`, `tests`, `public/korea`, `public/props`
 - Biggest pieces of work:
@@ -138,6 +140,8 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 ### [Youngjae Yu](https://github.com/yj-yu)
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
+
+- 2026-12-16: 조사 도면과 사진을 대조해 제천 청풍 한벽루의 처마를 다듬어 주셔서 감사합니다. 본루의 겹처마와 익랑의 홑처마가 뚜렷이 구분됩니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
 - 주로 한 곳: `public/data`, `tests`, `public/korea`, `public/props`
