@@ -138,7 +138,7 @@ def deck(group, x0, x1, half_depth, level, fascia_end=None):
             (x1-x0, 0.19, 0.29))
 
 
-def rail(group, start, end, level, intervals=None, *, shared_end=False):
+def rail(group, start, end, level, intervals=None, *, shared_end=False, shared_caps=False):
     a = Vector((*start, level))
     b = Vector((*end, level))
     span = (b-a).length
@@ -158,7 +158,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
     # Keep their inner edge seated against the timber at both landings.
     if group == "wing-rails":
         foot, shoulder, drop = .082, .083, .325
-    elif along_x or shared_end:
+    elif along_x or shared_end or shared_caps:
         # In 3309 the long rail uprights cross the light band and taper
         # into the red fascia. Bury the tip just inside its 4.035 m face.
         foot, shoulder, drop = .061, .119, .325
@@ -167,10 +167,18 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
     count = intervals or ceil(span/0.62)
     for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
+        # At the ends the front and back boards stop at X 6.01.
+        corner = shared_caps and i in (0, count)
+        tip = .040 if corner else foot
         post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[outward*foot, outward*shoulder, (0, 0)],
-             seated=(along_x or shared_end) and group == "main-rails")
+             lean=[outward*tip, outward*shoulder, (0, 0)],
+             seated=(along_x or shared_end or shared_caps) and group == "main-rails")
+        if corner:
+            # The long rail supplies the cap over both perpendicular shoes.
+            for _ in range(7):  # Six outline samples and a tint.
+                random.random()
+            continue
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
     if shared_end:
@@ -466,7 +474,13 @@ def build_main():
     for x in (xs[0], xs[-1]):
         box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40))
         box("main-frame", "wood", (x, 0, 5.02), (0.36, 8.05, 0.15))
-    rail("main-rails", (5.92, -3.93), (5.92, 3.93), 2.42)
+    # Commons 3309, opposite the wing. Carry the shoes down the red
+    # fascia, meeting the two long rails at their actual cap centers.
+    edge = ys[-1]*1.082
+    rail("main-rails", (5.92, -edge), (5.92, edge), 2.42, shared_caps=True)
+    state = random.getstate()
+    box("main-deck", "wood", (5.94, 0, 2.24), (.19, 7.69, .29))
+    random.setstate(state)
     # Commons 3311 shows three caps leading to the shared front corner.
     rail("main-rails", (-5.92, -1.07), (-5.92, -3.63*1.082), 2.42,
          intervals=3, shared_end=True)
@@ -966,12 +980,32 @@ def review(before=False):
             top = base + (i+1)*rise
             for y in (-.93, -.89, 0, .89, .93):
                 hit, pt, *_ = scene.ray_cast(graph, (x, y, 2.8), (0, 0, -1))
-                expected = top if before or abs(y) < .91 else base
+                expected = top if abs(y) < .91 else base
                 assert hit and abs(pt.z-expected) < .001, (x, y, pt, expected)
         for y in (-.8, 0, .8):
             hit, pt, *_ = scene.ray_cast(graph, (end+.09, y, 2.8), (0, 0, -1))
             assert hit and abs(pt.z-base-count*rise) < .001, (end, y, pt)
     print("36 stair and landing probes passed", flush=True)
+    # Count distinct hexagonal cap rims independently of split normals.
+    obj, = [o for o in scene.objects if o.type == "MESH"]
+    points = [obj.matrix_world @ v.co for v in obj.data.vertices]
+    edge = 3.63*1.082
+    for side in (-1, 1):
+        rim = {(round(p.x, 5), round(p.y, 5)) for p in points
+               if abs(p.z-2.98) < .0001 and abs(p.x-5.92) < .081
+               and abs(p.y-side*edge) < .075}
+        assert len(rim) == (12 if before else 6), rim
+    for i in range(27):
+        y = edge*(i/13-1)
+        hit, pt, *_ = scene.ray_cast(graph, (6.2, y, 2.14), (-1, 0, 0), distance=.189)
+        if before:
+            assert not hit, (i, pt)
+        else:
+            expected = 6.035 if i % 2 else 5.92+.061+.045+.092*.045/.455
+            if i in (0, 26):
+                expected = 5.92+.040+.045+.113*.045/.455
+            assert hit and abs(pt.x-expected) < .001, (i, pt, expected)
+    print("Two corner rims and 27 side shoe and fascia probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -999,14 +1033,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-9.18, -.35, 3.28), (-6.53, 0, 2.12), 29),
+        ("before" if before else "after", (8.25, -5.38, 3.36), (5.9, -3.28, 2.54), 44),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
-        ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
+        ("oblique", (13, -29, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-tread-clearance-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-side-fascia-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

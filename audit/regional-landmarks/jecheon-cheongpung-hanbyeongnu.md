@@ -388,8 +388,20 @@ On each GLB import, 18 downward rays verified tread heights and six checked the 
 
 수정 전후 파일을 다시 불러와 각각 디딤판 18곳과 연결 마루 6곳의 높이를 확인했다. 중심에서 양쪽으로 0.93 m 떨어진 12곳에서는 디딤판 대신 계단참에 광선이 닿았다. 정면과 사선에서 본루 네 칸에 세 칸의 높은 마루와 이중 공포, 팔작지붕, 세 칸에 한 칸인 익랑의 낮은 맞배지붕을 확인했다. 기존 지도 등록은 유지했다. 배치 전 기단 중심과 지면 높이, 방위 검증이 필요하다.
 
+### Side railing opposite the wing / 익랑 맞은편 난간
+
+The [24 April 2024 inspection plan, p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) places supports 10 to 13 opposite the wing at the relocated complex. The plan establishes the three side bays but does not detail the rail. In [3309, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), the red board and descending shoes continue around the right corner below the light green strip. The [previous model](jecheon-cheongpung-hanbyeongnu-side-fascia-before.jpg) stopped the shoes short and left the side open below the planks. Two cap centers at each end differed by 2.34 mm.
+
+The [same 44 mm view](jecheon-cheongpung-hanbyeongnu-side-fascia-after.jpg) shows two directional shoes meeting under one cap. The 7.69 x 0.19 x 0.29 m board, 0.325 m drop and offsets of 0.040 m at the ends and 0.061 m inside are estimates. The photo does not resolve the rear joint or prove the 13 intervals. Each imported corner had 12 distinct top rim positions before and six after. At 2.14 m above base, 27 horizontal rays that previously cleared the outer face now meet 14 shoes and 13 intervening board sections within 1 mm of the modeled profile.
+
+The [front](jecheon-cheongpung-hanbyeongnu-side-fascia-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-side-fascia-oblique.jpg) retain the [registered](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) four by three bay raised hall and three by one bay stair wing. The paired brackets, swept main roof and lower wing ridge also passed the reimport checks. The GLB uses 1,223,796 bytes, 23,313 triangles, one draw and no images. Keep placement on hold pending center, grade and bearing checks.
+
+2024년 4월 24일 조사 평면도 228쪽에서 이건한 한벽루의 기둥 10번부터 13번까지가 익랑 맞은편 세 칸을 이룬다. 2007년 10월 18일 사진 3309에서 연두색 띠 아래로 붉은 널과 난간 받침이 이어진다. 기존 모형은 옆면 널이 없고 받침이 짧았다. 양 끝에서 2.34 mm 차이로 겹친 머리 장식을 하나씩만 남기고 두 방향 받침을 연결했다. 널 크기 7.69 x 0.19 x 0.29 m, 마루 아래 길이 0.325 m와 끝부분 치우침 0.040 m, 안쪽 치우침 0.061 m는 추정이다. 사진만으로 뒤쪽 결구와 난간 13칸은 확인하기 어렵다.
+
+같은 시점에서 전후를 비교했다. 다시 불러온 파일에서 모서리마다 윗둘레 꼭짓점이 12곳에서 6곳으로 줄었다. 높이 2.14 m에서 광선으로 받침 14곳과 사이 널 13곳을 확인했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 이중 공포, 팔작지붕과 낮은 익랑을 대조했다. 중심점과 지면 높이, 방위를 확인할 때까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the projecting stones above the left arch with [October 2012 views 01 and 03](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check their spacing against the curb joints before revising. Recheck all three spans and hanging dragon stones. Preserve 1,064,884 bytes, 15,196 triangles and one draw as ceilings.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the projecting stones between the narrow and middle crowns with [October 2012 view 01](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check whether the five equal modeled intervals agree with the curb joints after accounting for perspective. Recheck all three spans and hanging dragon stones. Preserve 1,064,884 bytes, 15,196 triangles and one draw as ceilings.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사진 01, 03과 2015년 8월 사진 3에서 왼쪽 홍예 위 돌출석 간격과 가장자리 돌의 줄눈을 대조한 뒤 수정 여부를 정한다. 홍예 세 칸의 폭과 용두석도 다시 확인한다. 1,064,884바이트, 삼각형 15,196개와 드로 콜 1회 이내로 유지한다.
+다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 2015년 8월 사진 3에서 좁은 홍예와 가운데 홍예 정상 사이의 돌출석과 줄눈을 대조한다. 원근을 고려해 모형의 다섯 등간격이 맞는지 확인한다. 홍예 세 칸과 용두석을 다시 검사하고 1,064,884바이트, 삼각형 15,196개와 드로 콜 1회 이내로 유지한다.
