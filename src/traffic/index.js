@@ -2735,7 +2735,7 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
     // 승객에게 접근하는 택시는 목표 차로가 멀어도 아래의 횡속도 제한으로만 옮긴다.
     if (!Number.isFinite(ag.lo) || !dt || e.ys && !e.ow) ag.lo = lt;
     // 호출 종료 후 3초 동안에도 횡속도 제한을 유지한다.
-    else if (!ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
+    else if (!e.fitted && !ag.shiftE && !merging && !ag.hl?.a && !(ag.kind === 'taxi' && ag.hc > 27)) ag.lo = Mmax(lt - 1.2, Mmin(lt + 1.2, ag.lo));
     if (dt) { const r = dt * (ag.swT > 0 ? 1.2 : Mmin(1.8, 0.3 + m[1] * 0.35)); ag.lo += Mmax(-r, Mmin(r, lt - ag.lo)); }
     { const lm = laneMin(e, ag.wid, m[0]), hm = laneRight(e, m[0]) - ag.wid * 0.5 - 0.3; if (lm <= hm) ag.lo = Mmax(lm, Mmin(hm, ag.lo)); }
     let tx = _sampleOut[2], tz = _sampleOut[3];
@@ -2770,7 +2770,10 @@ export function createTrafficManager({ scene, manifest, heightAt, sampleTerrainP
       else {
         const k = 1 - t, gx = k * (cv[2] - cv[0]) + t * (cv[4] - cv[2]), gz = k * (cv[3] - cv[1]) + t * (cv[5] - cv[3]), gl = Mhypot(gx, gz) || 1;
         x = k * k * cv[0] + 2 * t * k * cv[2] + t * t * cv[4]; z = k * k * cv[1] + 2 * t * k * cv[3] + t * t * cv[5];
-        tx = gx / gl; tz = gz / gl; ag.lo = lt;
+        tx = gx / gl; tz = gz / gl;
+        // A bus may enter its stop approach during this curve. Start its
+        // sideways movement from the lane where the curve actually ends.
+        ag.lo = cv[7] && e.fitted ? laneOffset(e, ag.lane, ag.wid, cv[6]) : lt;
         // 급회전 도중 출구 청크가 로드되면 처음 잡은 차로 끝과 실제 연석이
         // 달라질 수 있다. 출구 쪽 절반에서 위치와 접선을 함께 보간한다.
         if (cv[7] && cv[6] > 9) {

@@ -653,6 +653,64 @@ try {
       assert.ok(jump<.65 && yaw<.08);
       assert.ok(bus.active && taxi.active && bus.edge===branch && bus.motion[0]>20 && gap>=0 && off===0);
     }
+
+    // 우면산터널 북단. 유턴과 북행 차량이 신호 없이 같은 차로로
+    // 진입한다. 두 차 모두 빠져나가고 다음 차로도 연속이어야 한다.
+    st.pos.set(3074,0,9450);
+    loadSpot(st.pos.x,st.pos.z);
+    traffic.onTeleport(st.pos);
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const bend=road(3061,9470,3086,9464), through=road(3106,9515,3086,9464);
+      const lane=road(3086,9464,3058,9392), exit=road(3058,9392,3006,9280);
+      const turning=place('hatch',2,bend,lane,0,-.4,turnOf(bend,lane),
+        [22.726,4.913,0,3.133,3079.849,0,9470.954,.832,-.555]);
+      const straight=place('sedan_l',0,through,lane,0,1.2,0,
+        [43.655,3.065,0,3.133,3090.647,0,9474.641,-.243,-.97]);
+      face(turning); face(straight);
+      let gap=Infinity,step=0,first=null;
+      for (let k=0;k<360;k++) {
+        const m=straight.motion, x=m[4], z=m[6];
+        traffic.setSimTime(62+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (straight.edge===lane || turning.edge===lane) first??=straight.edge===lane?straight:turning;
+        gap=Math.min(gap,bodyGap(turning,straight));
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        if (straight.edge===exit && m[0]>12) break;
+      }
+      console.log('Umyeon merge',{gap,step,throughFirst:first===straight});
+      assert.ok(first===straight && gap>=0 && step<.75);
+      assert.ok(straight.active && straight.edge===exit && straight.motion[0]>12);
+      assert.ok(turning.active && (turning.edge===lane && turning.motion[0]>12 || turning.edge===exit));
+    }
+
+    // 유턴 직후의 버스가 첫 정류장 쪽으로 붙는 동안 차로의
+    // 중심에서 연석까지 한 프레임에 건너뛰지 않아야 한다.
+    for (const q of traffic.agents) { q.active=false; q.spT=Infinity; }
+    {
+      const {parseTransitPoints}=await import('../src/transit-points.js');
+      const {fuseRealBusStops}=await import('../src/traffic/index.js');
+      fuseRealBusStops(traffic.graph,parseTransitPoints(fs.readFileSync('public/data/seoul-transit-points.bin')));
+      const bend=road(3061,9470,3086,9464), lane=road(3086,9464,3058,9392);
+      const bus=place('blueBus',0,bend,lane,0,-.4,turnOf(bend,lane),
+        [22.726,4.913,0,3.133,3079.849,0,9470.954,.832,-.555]);
+      face(bus);
+      let lateral=0,step=0,off=0;
+      for (let k=0;k<240;k++) {
+        const m=bus.motion, x=m[4], z=m[6], dx=m[7], dz=m[8];
+        traffic.setSimTime(62+k/30);
+        traffic.update(1/30,st.pos,null);
+        if (bus.edge!==lane) continue;
+        step=Math.max(step,Math.hypot(x-m[4],z-m[6]));
+        lateral=Math.max(lateral,Math.abs((x-m[4])*dz-(z-m[6])*dx));
+        off+=outsideCorners(bus,.5)+outsideCorners(rendered(bus),.5);
+        if (m[0]>34) break;
+      }
+      console.log('Umyeon bus stop',{step,lateral,off,lo:bus.lo,stop:lane.stopS});
+      assert.ok(lane.stopS>40 && lane.stopS<50);
+      assert.ok(bus.active && bus.edge===lane && bus.motion[0]>34 && bus.lo>4);
+      assert.ok(step<.65 && lateral<.15 && off===0);
+    }
   }
 } finally {
   globalThis.fetch = origFetch;
