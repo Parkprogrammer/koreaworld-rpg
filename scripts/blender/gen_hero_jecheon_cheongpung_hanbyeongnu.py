@@ -45,13 +45,17 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False):
+def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False, buried_top=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
               for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
     faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
              (2, 3, 7, 6), (3, 0, 4, 7)]
+    if group == "plinth":
+        del faces[0]  # Ground plane under the platform.
+    if buried_top:
+        del faces[1]
     if buried_back:
         del faces[3]  # +X face covered by the next, higher step
     mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
@@ -564,8 +568,12 @@ def build_wing():
                  shared_end=level == lower)
     entrance_stair(lower)
     for y in (-1.08, 1.08):
-        box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31))
-        box("wing-frame", "wood", (-8.87, y, 3.93), (6.79, 0.32, 0.15))
+        box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31), buried_top=True)
+        # In 3311 the side purlins project under the stair-end verge.
+        # Seat the open rafter heels without moving the main roof junction.
+        verge, junction = -12.70, -5.475
+        box("wing-frame", "jade", ((verge+junction)/2, y, 3.93),
+            (junction-verge, 0.32, 0.15))
 
     # The stair-end view shows squared projecting timbers under the eaves.
     state = random.getstate()
