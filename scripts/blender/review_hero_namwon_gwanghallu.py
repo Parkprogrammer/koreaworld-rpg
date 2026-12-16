@@ -1,4 +1,4 @@
-"""Compare the packed pond elevation and Yoseongak rail. Pass -- baseline.glb for before."""
+"""Compare the packed southwest silhouette and west rail. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-wing-rail-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-west-rail-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -34,7 +34,21 @@ for i in range(15):
     bands += cast((x, -6, 3.05), (0, 1, 0), .179) is not None
     assert cast((x + pitch/2, -6, 2.555), (0, 1, 0), .35) is None
 print("Ridges, shoulder hits, band hits:", ridges, shoulders, bands)
-assert (shoulders, bands) == ((0, 0) if baseline else (30, 15))
+assert (shoulders, bands) == (30, 15)
+
+pitch = 11.5 / 17
+shoulders = bands = 0
+for i in range(17):
+    y = -5.75 + pitch*i
+    assert cast((-8.028, y+pitch/2, 2.555), (1, 0, 0), .076) is None
+    if i == 0:
+        continue
+    for side in (-1, 1):
+        shoulders += cast((-8.24, y+side*.061, 2.985), (1, 0, 0), .23) is not None
+    bands += cast((-8.24, y, 3.05), (1, 0, 0), .179) is not None
+print("West shoulder and band hits:", shoulders, bands)
+assert (shoulders, bands) == ((0, 0) if baseline else (32, 16))
+
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
 scene.cycles.use_denoising = True
@@ -48,8 +62,8 @@ bpy.ops.object.light_add(type="SUN", rotation=(0.62, -0.48, -0.25))
 bpy.context.object.data.energy = 1.65
 
 views = (
-    ("pond", (2, -47, 2.3), (4.5, 0, 5.6), 43, (1080, 480)),
-    ("detail", (11.6, -10.6, 2.52), (10.8, -5.75, 2.75), 48, (960, 390)),
+    ("southwest", (-32, -42, 1.7), (3, 0, 5.6), 52, (1152, 540)),
+    ("detail", (-12.6, -3.6, 2.52), (-7.99, -2.75, 2.75), 48, (960, 390)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)

@@ -280,8 +280,18 @@ The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treas
 
 본루와 만나는 곳부터 난간동자 15개에 본루와 같은 형태를 적용했다. 몸통 너비 92 mm, 어깨 너비 156 mm, 벌어지는 높이 115 mm, 띠 너비 26 mm는 추정이고 고정 방식은 확인하지 못했다. 전후 파일을 블렌더로 다시 불러와 어깨 검출이 0곳에서 30곳, 띠 검출이 0곳에서 15곳으로 늘고 난간판 구멍 15곳이 그대로 열린 것을 확인했다. 연못 쪽 다섯 칸과 익랑 지붕 단차, 용마루 세 지점의 높이는 유지됐다. 같은 OSM 윤곽의 두 변으로 계산한 방위는 약 187도다. 중심과 방위, 지면 높이를 독립적으로 확인할 때까지 배치하지 않는다.
 
+## West handrail / 서쪽 난간
+
+In the [southwest photograph published 24 April 2026](https://dimg.donga.com/wps/NEWS/IMAGE/2026/04/24/133805951.1.jpg), follow the 17 pierced boards beneath the west gable. Above them, pale shoulders flare on either side of a narrow dark strip. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) gives a clearer color reference for the adjoining south run. Using its green trim and estimated widths of 92 mm at the stem, 156 mm at the shoulder and 26 mm across the strip on the west is an inference. Fastenings remain unknown. Neither view resolves the far east panel count against [November 2020 A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Keep 15 as an estimate.
+
+Compare the west detail [before](namwon-gwanghallu-west-rail-before-detail.jpg) and [after](namwon-gwanghallu-west-rail-after-detail.jpg). The 16 intermediate posts now have squared stems and outward-facing bands. On both GLB reimports, the review script probed through the 55 mm boards over 76 mm to isolate the openings from columns behind them. All 17 centers stayed clear. Shoulder hits rose from 0 to 32 and band hits from 0 to 16. The southwest [before](namwon-gwanghallu-west-rail-before-southwest.jpg) and [after](namwon-gwanghallu-west-rail-after-southwest.jpg) retain the open colonnade, raised ridge ends and lower connected east roof. Ridge samples remain 11.996, 11.403 and 11.996 m. Recomputing the two [OSM edges](https://www.openstreetmap.org/way/666037082) above gives 186.990 and 186.985 degrees true for the pond normal. Independent center, bearing and grade checks remain outstanding.
+
+2026년 4월 24일 공개된 남서쪽 사진에서 서쪽 난간판 17개 위로 밝게 벌어진 난간동자와 가운데 짙은 띠가 보인다. 녹색과 줄기 폭 92 mm, 어깨 폭 156 mm, 띠 폭 26 mm는 2015년 연못 쪽 사진을 참고한 추정이다. 고정 방식은 미확인이다. 두 사진과 2020년 11월 정면도로 동쪽 끝 수량을 확정하기 어려워 15개 추정을 유지했다.
+
+수정 전후 파일을 블렌더로 다시 불러와 서쪽 중간 기둥 16개를 검사했다. 어깨가 감지된 지점은 0곳에서 32곳으로, 띠는 0곳에서 16곳으로 늘었다. 뒤쪽 기둥과 구별하기 위해 두께 55 mm인 난간판에 길이 76 mm의 광선을 쏴 구멍 17개를 확인했다. 남서쪽에서 열린 기둥 사이, 양 끝이 올라간 용마루와 낮게 이어지는 요선각 지붕을 대조했다. 용마루 세 지점의 높이는 그대로다. 같은 지도 윤곽에서 다시 구한 연못 방향은 약 187도다. 중심과 방위, 지면 높이를 독립적으로 검증할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-Next, revisit [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). Compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,092,556 bytes, 15,248 triangles and one draw.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair wing connection above the centered bay in the [18 October 2007 view](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [April 2024 inspection, pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the relocated footprint and four by three main bays first. Seek an underside view before revising the concealed tie. Keep within 1,236,636 bytes, 23,493 triangles and one draw.
 
-다음 수정 대상은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,092,556바이트, 삼각형 15,248개, 드로 콜 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 이건한 위치와 본루 정면 네 칸, 측면 세 칸을 먼저 확인한다. 2007년 10월 18일 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 가운데 칸 위 익랑 연결부를 대조한다. 아래에서 본 사진으로 확인하기 전까지 가려진 가로재를 유지한다. 1,236,636바이트, 삼각형 23,493개, 드로 콜 1회 이내로 제한한다.

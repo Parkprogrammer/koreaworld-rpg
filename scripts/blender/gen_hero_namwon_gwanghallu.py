@@ -245,16 +245,22 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     mesh(group, "trim", vertices, faces)
 
 
-def pond_upright(group, x, y):
+def painted_upright(group, x, y):
+    # Rotate the profile and its strap together to face west on the return.
+    def point(u, v, height):
+        if group == "west-apron-and-rail":
+            u, v = v, -u
+        return x+u, y+v, FLOOR+height
+
     # KHS 2015 pond view, square red stem and a green flare under the cap.
     # Both ends seat inside the horizontal rails.
     rings = [(0.05, .046), (.53, .046), (.645, .078)]
-    points = [(x+sx*r, y+sy*.052, FLOOR+h) for h, r in rings
+    points = [point(sx*r, sy*.052, h) for h, r in rings
               for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
     mesh(group, "wood", points, ring_faces(4, 3)[1:-1], .14)
     parts[group][2][-4:] = [PALETTE["trim"] + (1,)] * 4
     # Keep the narrow dark band through packing with the other painted details.
-    band = [(x+dx, y-depth, FLOOR+h)
+    band = [point(dx, -depth, h)
             for h, depth in ((.435,.055), (.635,.055), (.635,.073), (.722,.073))
             for dx in (-.013, .013)]
     mesh("front-plaque", "tile", band, [(i,i+1,i+3,i+2) for i in (0,2,4)])
@@ -305,8 +311,8 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.069, 0.069)]
         # The visible wing repeats the painted shoulders. Infer the obscured run.
-        if group == "pond-apron-and-rail" and 0 < i < sections:
-            pond_upright(group, x, y)
+        if group in ("pond-apron-and-rail", "west-apron-and-rail") and 0 < i < sections:
+            painted_upright(group, x, y)
         elif 0 < i < sections:
             seated_post(group, x, y, levels, 4)
         else:
