@@ -26,21 +26,22 @@ export function retracePark(a, remaining) {
 
 export function pedestrianFlow(canStep) {
   const heads = new Array(64 * 64).fill(null), used = [];
-  let prevDt = 0;
+  let prevDt = 0, cells = 0;
   function frame(people, dt) {
-    // Most cells are empty even on a busy street.
-    for (const k of used) heads[k] = null;
-    used.length = 0;
+    // Most cells are empty even on a busy street. Retain the scratch storage.
+    for (let i = 0; i < cells; ++i) heads[used[i]] = null;
+    cells = 0;
+    const limit = 36 * prevDt * prevDt, rate = prevDt > 0 ? 1 / prevDt : 0;
     for (const a of people) {
       if (a.ab) continue;
       const w = a._walk ??= { x: a.x, z: a.z };
       const dx = a.x - w.x, dz = a.z - w.z, k = cell(floor(a.x / 4), floor(a.z / 4));
-      const inv = prevDt > 0 && dx * dx + dz * dz <= 36 * prevDt * prevDt ? 1 / prevDt : 0;
+      const inv = dx * dx + dz * dz <= limit ? rate : 0;
       w.vx = dx * inv; w.vz = dz * inv;
       w.x = a.x; w.z = a.z; w.y = a.y;
       w.headingX = w.intentX; w.headingZ = w.intentZ;
       w.intentX = w.intentZ = 0;
-      if (!heads[k]) used.push(k);
+      if (!heads[k]) used[cells++] = k;
       w.next = heads[k]; heads[k] = w;
     }
     prevDt = dt;

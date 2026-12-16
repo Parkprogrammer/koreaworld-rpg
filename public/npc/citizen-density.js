@@ -62,4 +62,11 @@ export function tempCrowd(t, h = 12.5) {
 }
 
 /** 쉬는 날(KST 토, 일, 공휴일과 대체공휴일, lib/kr-holidays.js)은 주말 곡선. 게임 시각(시)은 환경 TOD를 그대로 쓴다. */
-export const isWeekend = (d = new Date()) => isRestDay(+d);
+// Reuse the calendar lookup across crowd, station and traffic updates. A time
+// jump (including rewinding through midnight) still uses the right Korean day.
+let lastDay, wasRest;
+export function isWeekend(d = Date.now()) {
+  const t = +d, day = Math.floor((t + 9 * 36e5) / 864e5);
+  if (lastDay !== day) { wasRest = isRestDay(t); lastDay = day; }
+  return wasRest;
+}

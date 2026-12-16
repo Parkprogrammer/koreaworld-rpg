@@ -825,6 +825,7 @@ export function createBusRiders(opt = {}) {
     calls.delete(ag);
   }
   function frame(dt, now, agents, crowd, ctx0) {
+    if (agents.length === 0 && !calls.size && !pool.length && !walkers.length && !hw.L.length && !hw.Q.length) return;
     const ctx = withEnv(ctx0, api.env);
     const live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
@@ -999,6 +1000,8 @@ export function createMetroFlow(opt = {}) {
   const acc = new Map(), pool = [], walkers = [], downs = [];
   const stats = { up: 0, down: 0, entrances: 0 }, hw = homeward(stats);
   function frame(dt, now, mx, crowd, ctx0) {
+    // An unloaded entrance can still have passengers coming or going. Drain them first.
+    if (!mx?.length && !pool.length && !walkers.length && !downs.length && !hw.L.length && !hw.Q.length) { stats.entrances = 0; return; }
     const ctx = withEnv(ctx0, api.env), live = roster(crowd, api.env);
     hw.cap = Math.max(2, Math.round((crowd?.length || 0) * HOME_CAP));
     for (const L of [pool, walkers, downs, hw.L]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
@@ -1087,6 +1090,7 @@ export function createTerminalFlow() {
   const Q = new Map(), pool = [], walkers = [], seenArr = new Map();
   const stats = { bays: 0, joined: 0, boarded: 0, alighted: 0, maxQueue: 0, departures: [] };
   function frame(dt, now, tb, crowd, ctx) {
+    if (!tb?.length && !Q.size && !pool.length && !walkers.length) return;
     const live = roster(crowd, ctx);
     // (an alighting walker has no citizen until its turn: a null a is kept)
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (L[i].a && !live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
@@ -1209,6 +1213,11 @@ export function createShelterWait(riders) {
     calls.delete(ag);
   }
   function frame(dt, now, h, shelters, agents, crowd, ctx) {
+    if (!shelters?.length && !agents?.length && !S.size && !calls.size && !pool.length && !walkers.length) {
+      // An empty scene still advances the one-second refresh cadence.
+      if ((tick -= dt) <= 0) { tick = 1; stats.shelters = 0; }
+      return;
+    }
     const live = roster(crowd, ctx);
     for (const L of [pool, walkers]) for (let i = L.length - 1; i >= 0; i--) if (!live.has(L[i].a)) { restoreRb(L[i].a); L.splice(i, 1); }
     for (const q of S.values()) for (let i = q.line.length - 1; i >= 0; i--) if (!live.has(q.line[i])) { release(q.line[i]); q.line.splice(i, 1); }

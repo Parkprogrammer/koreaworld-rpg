@@ -264,7 +264,7 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
   let pr = null;
   const grips = [];
   const parked = new WeakMap(); // keep the parking pose while the rider walks to the door
-  const sg = new Uint16Array(128 * 128), sgP = [[]]; // 0 is the shared empty bucket.
+  const sg = new Uint16Array(128 * 128), sgNext = [0]; // One-based positions in all. 0 ends the cell list.
   // 부품 상자,원기둥을 정점 색과 함께 하나의 지오메트리로 합친다 (인덱스 없이)
   const merge = parts => {
     const pos = [], nor = [], cl = [];
@@ -515,23 +515,22 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       if (!pr) pr = mkProps();
       // 서로 비켜 걷기: 0.6m 안으로 겹친 두 사람(앉은 사람, 넘어진 사람, 보호자와 아이 짝 제외)을 서로 옆으로 조금씩 밀어낸다 (프레임마다 겹친 거리의 30%)
       if (all?.length > 1) {
-        sg.fill(0); let pI = 0;
-        for (const a of all) if (!a.ab && !a.sit && !(a.kdT > 0) && a.y != null) {
+        // Prepend in reverse so a push across a cell boundary still sees the original order.
+        sg.fill(0);
+        for (let p = all.length; p; --p) {
+          const a = all[p - 1];
+          if (a.ab || a.sit || a.kdT > 0 || a.y == null) continue;
           const k = cellKey(floor(a.x), floor(a.z));
-          if (!sg[k]) {
-            sg[k] = ++pI;
-            (sgP[pI] ||= []).length = 0;
-          }
-          sgP[sg[k]].push(a);
+          sgNext[p] = sg[k];
+          sg[k] = p;
         }
         for (const a of all) {
           // 횡단 대기자는 뒤에서 밀어도 차도로 밀려나지 않는다.
           if (a.ab || a.xg || a.sit || a.kdT > 0 || a.y == null) continue;
           let gx = floor(a.x), gz = floor(a.z);
           for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
-            const bucket = sg[cellKey(gx + i, gz + j)];
-            if (!bucket) continue;
-            for (const b of sgP[bucket]) {
+            for (let p = sg[cellKey(gx + i, gz + j)]; p; p = sgNext[p]) {
+              const b = all[p - 1];
               if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
               const dx = a.x - b.x, dz = a.z - b.z;
               if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;
@@ -612,7 +611,12 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
       const me = globalThis.__game?.st;
       if (bK > 0 && nb < 96 && me?.mode === 'walk' && me.pos && all) { const ph = (bT / 4 + .5) % 1 / BR_EX, f = .12 + ph * .3;
         if (ph < 1) { m4.makeScale(.12 + ph * .3, .1 + ph * .22, .12 + ph * .3).setPosition(me.pos.x + sin(me.yaw) * f, me.pos.y + 1.47 + ph * .08, me.pos.z + cos(me.yaw) * f); pr.br.setMatrixAt(nb, m4); pr.br.setColorAt(nb++, col.setRGB(ph, 0, 0)); } }
-      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
+      for (const [m, n] of [[pr.u, nu], [pr.d, nd], [pr.kt, nk], [pr.ms, nm], [pr.sm, ns], [pr.rk, nr], [pr.sc, nr], [pr.br, nb]]) {
+        m.count = n; m.visible = n > 0;
+        if (!n) continue;
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      }
     },
     dispose() { if (pr) for (const m of [pr.u, pr.d, pr.kt, pr.ms, pr.sm, pr.rk, pr.sc, pr.br]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } pr = null; },
   };
