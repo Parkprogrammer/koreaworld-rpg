@@ -25,6 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-17: Thank you for softening the glare on wet forecourts so that the stone joints stay visible from street level.
 - 2026-12-17: Thank you for giving the tailor and the cobbler their own workbenches and checking that the laundry keeps a path to every washer.
 - 2026-12-17: Thank you for matching the single roof and painted gallery of Bosingak and walking all ten steps from Jonggak.
 - 2026-12-17: Thank you for arranging the florist displays around three different aisles and checking the way from the wrapping table to the door.
@@ -155,6 +156,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
+- 2026-12-17: 비에 젖은 광장의 번쩍임을 줄여 길에서 보아도 포석 사이의 줄눈이 보이도록 다듬어 주셔서 감사합니다.
 - 2026-12-17: 옷 수선집과 구두 수선집에 각자 쓸 작업대를 마련하고 빨래방에서는 모든 세탁기까지 걸어갈 수 있게 살펴 주셔서 감사합니다.
 - 2026-12-17: 보신각 지붕과 누각의 단청을 사진에 맞춰 다듬고 종각역 쪽 돌계단 열 단을 직접 걸어 확인해 주셔서 감사합니다.
 - 2026-12-17: 세 가지 꽃집의 통로에 맞춰 꽃을 진열하고 포장대에서 출입문까지 걸어 나갈 길을 살펴 주셔서 감사합니다.

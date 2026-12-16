@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { setTrafficMeta } from '../src/props/streetlights.js';
 import { loadTrafficPack } from '../src/fleet/models.js';
-import { createTrafficManager } from '../src/traffic/index.js';
+import { createTrafficManager, turnOf, viaductEdges } from '../src/traffic/index.js';
 import { WORLD_STATIC } from '../scripts/lib/world-static.mjs';
 import '../scripts/lib/han-river.mjs';
 
@@ -70,6 +70,25 @@ try {
   point(-1);
   traffic.update(1/30, st.pos);
   assert.ok(!a.active || a.spawnN !== start, 'retire after camera turns away');
+  // Streamed one-way decks can be as wide as city carriageways, but
+  // they carry heights and no junction node. Exercise both bend checks
+  // with controlled bends at the actual lane widths used by the planner.
+  st.pos.set(5050,0,1740);
+  traffic.onTeleport(st.pos);
+  for (const car of traffic.agents) { car.active=false; car.spT=Infinity; }
+  for (const [w, dz] of [[12.5,60],[16,-60]]) {
+    const deck = (id,p,q) => viaductEdges({pts:[p,q],ys:[9,9],c:1,w,o:1},id)[0];
+    const from = deck(-1,[4950,1740],[5050,1740]);
+    const to = deck(-2,[5050,1740],[5060,1740+dz]);
+    const turn = turnOf(from,to);
+    assert.equal(turn,dz>0 ? 2 : 1);
+    Object.assign(a,{active:true,edge:from,nf:from,nx:to,turn,lane:1,lo:0,
+      respawn:0,blockRecycle:0,n2:null,n2e:null,cv:null,hl:null,sr:false});
+    a.motion.set([65,8,0,3,5015,9,1740,1,0,Math.PI/2]);
+    for(let t=0;t<6;t++) traffic.update(1/30,st.pos);
+    assert.ok(a.active && a.edge===from && a.motion[0]>66 && Number.isFinite(a.motion[5]));
+  }
+  console.log('[PASS] one-way deck bends without a street junction');
   console.log('[PASS] passing sedan, distant traffic and blocked vehicle retained until out of view');
 } finally {
   traffic.dispose();
