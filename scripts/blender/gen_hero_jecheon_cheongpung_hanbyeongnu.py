@@ -154,7 +154,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
     # Keep their inner edge seated against the timber at both landings.
     if group == "wing-rails":
         foot, shoulder, drop = .082, .083, .325
-    elif along_x:
+    elif along_x or shared_end:
         # In 3309 the long rail uprights cross the light band and taper
         # into the red fascia. Bury the tip just inside its 4.035 m face.
         foot, shoulder, drop = .061, .119, .325
@@ -166,7 +166,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
         post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
              lean=[outward*foot, outward*shoulder, (0, 0)],
-             seated=along_x and group == "main-rails")  # Inside the long fascia.
+             seated=(along_x or shared_end) and group == "main-rails")
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
     if shared_end:
@@ -439,7 +439,13 @@ def build_main():
         box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40))
         box("main-frame", "wood", (x, 0, 5.02), (0.36, 8.05, 0.15))
     rail("main-rails", (5.92, -3.93), (5.92, 3.93), 2.42)
-    rail("main-rails", (-5.92, -3.93), (-5.92, -1.07), 2.42)
+    # Commons 3311 shows three caps leading to the shared front corner.
+    rail("main-rails", (-5.92, -1.07), (-5.92, -3.63*1.082), 2.42,
+         intervals=3, shared_end=True)
+    # The red return board meets the front fascia and stops at the opening.
+    box("main-deck", "wood", (-5.94, -2.4175, 2.24), (.19, 2.855, .29))
+    for _ in range(2 * (4+1+6+1) - 1):  # Two fewer posts, one extra board.
+        random.random()
     rail("main-rails", (-5.92, 1.07), (-5.92, 3.93), 2.42)
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
     front_plaque()
@@ -780,7 +786,7 @@ def review(before=False):
     print("40 wing shoe and 18 fascia probes passed", flush=True)
     # Front and back long rails. Sample the flare and lower tip separately.
     for side in (-1, 1):
-        intervals = 20 if before or side > 0 else 17
+        intervals = 20 if side > 0 else 17
         pitch = 11.84/intervals
         for i in range(intervals+1):
             x = -5.92 + pitch*i
@@ -800,8 +806,31 @@ def review(before=False):
         hit, *_ = scene.ray_cast(graph, (-6+i*.005, -4.2, 2.75), (0, 1, 0), distance=.36)
         runs += int(hit and not inside)
         inside = hit
-    assert runs == (21 if before else 18), runs
+    assert runs == 18, runs
     print(f"{runs} front uprights, main shoe and fascia probes passed", flush=True)
+    # Scan the return from the wing, stopping short of the main columns.
+    stems = 0
+    inside = False
+    for i in range(621):
+        hit, *_ = scene.ray_cast(graph, (-6.25, -4.05+i*.005, 2.75),
+                                 (1, 0, 0), distance=.38)
+        stems += int(hit and not inside)
+        inside = hit
+    assert stems == (6 if before else 4), stems
+    for i in range(3):
+        for offset in (0, .5):
+            y = -1.07 - (3.63*1.082-1.07)*(i+offset)/3
+            hit, pt, *_ = scene.ray_cast(graph, (-6.25, y, 2.22), (1, 0, 0), distance=.40)
+            expected = -6.035 if offset else -(5.92+.061+.045+.092*.125/.455)
+            if before:
+                # Only the end of the upper tread crosses the first ray.
+                if i == offset == 0:
+                    assert hit and abs(pt.x+6.01) < .001, (y, pt)
+                else:
+                    assert not hit, (y, pt)
+            else:
+                assert hit and abs(pt.x-expected) < .001, (y, pt, expected)
+    print(f"{stems} return stems, six fascia and shoe probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -821,14 +850,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (0, -20, 2.05), (0, -3.97, 2.5), 45),
+        ("before" if before else "after", (-11.9, -5.45, 2.08), (-5.94, -2.53, 2.46), 56),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-front-spacing-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-return-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

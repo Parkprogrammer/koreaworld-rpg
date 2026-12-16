@@ -306,8 +306,20 @@ Count the teal caps along the plaque face in [3309](https://commons.wikimedia.or
 
 같은 시점에서 전후 모형을 다시 불러와 높이 2.75 m에서 5 mm 간격으로 2,401곳을 검사했다. 정면 난간 기둥은 21개에서 18개로 줄었다. 앞뒤 받침과 그 사이 판재도 검사했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루와 공포, 굽은 용마루, 낮은 맞배지붕 익랑 세 칸과 한 칸을 확인했다. 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회, 이미지 0개다. 기단 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
 
+### Rail beside the stair opening / 익랑 입구 옆 본루 난간
+
+In the [18 October 2007 wing view 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), start above the last stair pier and follow the higher handrail toward the front corner. Four teal caps are visible, including the corner where the rail turns away. The red board continues beneath the pale strip. The [front oblique 3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) separates the long front run from that return. The [2024 survey, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) confirms the offset of the wing posts at the relocated complex. Neither approach resolves the internal tie. It and the far return remain unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-return-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-return-after.jpg) use the same 56 mm camera. The return now shares the corner upright with the front. Equal spacing over 2.858 m, the 0.19 by 0.29 m board section and 0.325 m shoe drop are estimates. On Blender reimport 621 horizontal rays at 5 mm spacing and 2.75 m height counted six then four distinct stem positions. At 2.22 m three shoe rays and three intervening rays now meet the projecting supports and recessed board respectively. Previously only the top tread intercepted one ray.
+
+The [front](jecheon-cheongpung-hanbyeongnu-wing-return-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-return-wing.jpg) retain the four by three bay raised hall, paired bracket arms, swept main ridge and lower three by one bay stair wing. The GLB uses 1,236,636 bytes, 23,493 triangles, one draw and no images. Keep unplaced until the plinth center, grade and bearing are surveyed.
+
+2007년 10월 18일 사진 3311에서 익랑 마지막 초석 위쪽부터 본루 정면 모서리까지 높은 난간의 청록색 머리 장식 네 개와 밝은 띠 아래 붉은 판재가 보인다. 사진 3309로 정면 난간과 모서리를 구분했다. 2024년 조사 보고서 228쪽과 230쪽에서 이전한 터의 익랑 기둥 배치를 확인했다. 가려진 연결재와 반대편 난간은 유지했다.
+
+정면과 모서리 기둥을 공유하도록 고쳤다. 길이 2.858 m의 균등 간격, 판재 단면 0.19 x 0.29 m와 받침 내림 0.325 m는 추정이다. 같은 56 mm 시점에서 비교하고 다시 불러온 모형의 높이 2.75 m에서 5 mm 간격으로 621곳을 검사했다. 기둥 위치가 여섯 곳에서 네 곳으로 줄었다. 높이 2.22 m에서 받침 세 곳과 그 사이 판재 세 곳을 확인했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루, 공포, 굽은 용마루와 낮은 익랑 세 칸과 한 칸을 확인했다. 기단 중심, 지면 높이와 방위가 확인될 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 887,520 bytes, 25,559 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 886,760 bytes, 25,539 triangles and one draw.
 
-다음은 남원 광한루다. 2020년 11월 정면도 A-06과 촬영일이 확인된 사선 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 난간 끝과 A-09의 바깥 활주를 구별해 대조한다. 끝 기둥이 보일 때까지 난간판 15개 추정을 유지한다. 방위는 따로 확인하고 887,520바이트, 삼각형 25,559개, 드로 콜 1회 이내로 유지한다.
+다음은 남원 광한루다. 2020년 11월 정면도 A-06과 촬영일이 확인된 사선 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 난간 끝과 A-09의 바깥 활주를 구별해 대조한다. 끝 기둥이 보일 때까지 난간판 15개 추정을 유지한다. 방위는 따로 확인하고 886,760바이트, 삼각형 25,539개, 드로 콜 1회 이내로 유지한다.
