@@ -238,6 +238,22 @@ for (const state of [{y:12},{xg:1},{_crossWalk:true},{ab:1},{kdT:2},{y:.55}]) {
   assert.equal(actors[0].grW,actors[target]);
   assert.equal(greetingWitness(m,actors,actors[0],{x:0,y:0,z:0},60101),actors[target].npc.uuid);
 }
+// An agreed appointment holds the actual actor, not other waiting
+// pedestrians. No phantom exchange, cooldown or affinity for either order.
+for (const i of [0,1]) {
+  const actors = [a,b,c].map((npc,x) => ({npc,x,z:0,wt:20}));
+  const held = actors[i], social = new SocialEngine();
+  held.meetUntil = 20;
+  const tick = {agents:actors,natural3d:1,todHour:19.9,now:10};
+  const [talk] = social.stepSocialTick(tick).encounters;
+  assert.equal(talk.sp,actors[1-i]);
+  assert.equal(talk.li,actors[2]);
+  assert.equal(social.edges.size,1);
+  assert.equal(social.feed.length,1);
+  if (i) delete held.meetUntil;
+  else held.wt = 0;
+  assert.equal(social.stepSocialTick({...tick,now:11}).encounters[0].li,actors[1]);
+}
 assert.equal(localPair(waiting,positions,place,60102,3)[1].npc,family);
 assert.equal(localPair(waiting,positions,place,60102,2)[1].npc,worker);
 assert.equal(localPair(waiting,positions,place,60102,1)[1].npc,neighbour);

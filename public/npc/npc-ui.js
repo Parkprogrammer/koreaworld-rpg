@@ -267,11 +267,12 @@ export function create(X) {
     if (!(seconds >= 20 + 1.25*walk) || inEarshot(a)) return;
     // Keep this private to the current body and peer, in the ordinary
     // ten-memory window. Neither ringing nor accepting earns a memory.
-    const last = getMem(n).entries.findLast(e => e.tags?.[1] === 'meet');
+    const visits = getMem(n).entries.filter(e => e.tags?.[1] === 'meet');
+    const last = visits.at(-1), again = last?.tags[2] === p.label;
     if (last && Date.now()-last.timestamp < 75000) return;
     // Keep the same 75-second cap as a street invitation. Only accepting
     // the call pauses this actor; do not extend the original offer.
-    return {name:p.label,x,z,start:row[0],end,again:last?.tags[2] === p.label,wait(question,reply) {
+    return {name:p.label,x,z,start:row[0],end,again,wait(question,reply) {
       lx?.prioritize();
       a.wt = seconds;
       a.meetUntil = end;
@@ -285,7 +286,8 @@ export function create(X) {
       const visit = {
         // Until both sides agree only the public landmark is shown. Guide
         // the last few metres on foot to the waiting person, not the pin.
-        id,name:p.label,x:a.x,z:a.z,start:row[0],end,again:last?.tags[2] === p.label,
+        id,name:p.label,x:a.x,z:a.z,start:row[0],end,again,
+        regular:again && visits.at(-2)?.tags[2] === p.label,
         justNow:() => seconds - a.wt < 15,
         secondsLeft:() => Math.min(a.wt, (end-effH())*hourSeconds()/(S.speedMult || 1)),
         near:() => canChat(n,a) && nearbyAdult(n) === a && seeGuest(a,st.pos,X.coll),
@@ -318,6 +320,8 @@ export function create(X) {
     if (text === ui.gr) {
       if (waiting.greeted) return;
       waiting.greeted = true;
+      if (waiting.regular) return rain ? '비가 와서 잘 안 보이던데, 저 금방 찾으셨어요?' :
+        waiting.justNow() ? '벌써 오셨네요! 저 금방 찾으셨어요?' : '여기예요! 오늘은 저 찾기 쉬웠어요?';
       return waiting.again ? '이번엔 멀리서도 바로 알아봤어요! 또 여기서 만나네요.' :
         rain ? '여기예요! 오다가 비 많이 맞았어요?' : '여기예요! 오는 길은 괜찮았어요?';
     }
@@ -328,7 +332,9 @@ export function create(X) {
       return waiting.justNow() ? '저도 방금 자리 잡았어요.' : '지나가는 사람들 구경하다 보니 금방이던데요.';
     if (/^(?:(?:저|나|또|다시)\s*)?(?:왔(?:어요|어)|도착했(?:어요|어)|안녕(?:하세요)?|here I am|hi|hello|I['’]m here)$/i.test(t))
       return waiting.again ? '여기가 우리 단골 약속 장소가 되겠는데요?' : '와 줘서 고마워요. 얼굴 보니까 좋네요.';
-    if (/^(?:괜찮(?:아요|았어요)|잘\s*찾아왔어요|응|네|yes|yeah)$/i.test(t))
+    if (waiting.regular && /^(?:금방\s*찾았어요|I spotted you right away)$/i.test(t))
+      return '저도요. 이젠 여기만 오면 저절로 두리번거리게 돼요.';
+    if (/^(?:괜찮(?:아요|았어요)|잘\s*찾아왔어요|응|네|yes|yeah|I found my way|I['’]m okay)$/i.test(t))
       return '다행이네요. 이렇게 얼굴 보고 얘기하니까 좋죠?';
   }
   const button = (action,label) => `<button type="button" data-bond="${action}">${esc(label)}</button>`;
@@ -486,8 +492,11 @@ export function create(X) {
           return label ? `<button type="button" data-walk-to="${esc(s)}">${esc(label)}</button>` : f(14,[esc(s)]);
         });
         if (offerBond) buttons.splice(1,0,button('open','마음 나누기'));
-        if (visit) buttons.unshift(...[visit.again ? '또 왔어요!' : '잘 지냈어요?', '오래 기다렸어요?']
-          .map(s => `<button type="button" data-meet="${s}">${s}</button>`));
+        if (visit) {
+          const answer = visit.regular ? '금방 찾았어요!' : visit.again ? '또 왔어요!' :
+            effW() === NK[26] ? '괜찮아요.' : '잘 찾아왔어요!';
+          buttons.unshift(...[answer, '오래 기다렸어요?'].map(s => `<button type="button" data-meet="${s}">${s}</button>`));
+        }
         H('st', buttons.join(''));
         el('st').scrollLeft = 0;
       }

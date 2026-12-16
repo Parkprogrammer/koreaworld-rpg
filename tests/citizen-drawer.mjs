@@ -85,7 +85,7 @@ try {
       findAg: id => S.active.find(a => a.npc.uuid === id), findNpc: id => friends.find(n => n.uuid === id),
       swFor: n => ({target:n.anchors.leisure,activity:'lunch_local'}),
       st: { pos }, toX, toZ, poolFor: () => [null, S.citizens], toLL: () => [here.lat, here.lon],
-      effH: () => window.testHour ?? 12, effW: () => NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
+      effH: () => window.testHour ?? 12, effW: () => window.raining ? NK[26] : NK[25], todOf: () => NK[24], destFor: () => ({ l: here.label }),
       noOcc: () => !npc.occupation, occOf: () => npc.occupation, ldJ: (_, d) => d,
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
@@ -694,7 +694,7 @@ try {
   assert.equal(await attended(),0,'neither texting nor opening the drawer counts');
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),[]);
   const hello = page.locator('#ni-st [data-meet]');
-  assert.deepEqual(await hello.allTextContents(),['잘 지냈어요?', '오래 기다렸어요?']);
+  assert.deepEqual(await hello.allTextContents(),['잘 찾아왔어요!', '오래 기다렸어요?']);
   assert.equal(await page.locator('#ni-ride').isVisible(),false);
   await send('잘 지냈어요?',/바람 쐬러/);
   assert.equal(await hello.count(),0);
@@ -746,12 +746,28 @@ try {
   assert.equal(await attended(),2);
   assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),['홍대입구','홍대입구']);
   await page.locator('#ni-close').tap();
-  await page.evaluate(() => { window.bonds.pos.x -= 11; });
+  // On a third visit, respond to the actual question instead of replaying
+  // the first reunion. Conditions can change while we walk there.
+  await page.evaluate(() => { window.bonds.pos.x -= 11; window.dateTest.later(); });
+  await messagesWithCaller();
+  await askAgain.tap();
+  await page.evaluate(() => { window.raining = true; window.dateTest.arrive(-1); });
+  await page.waitForFunction(() => !window.dateTest.nav());
+  await page.evaluate(() => window.meetFriend());
+  await replies.filter({hasText:'비가 와서 잘 안 보이던데'}).waitFor();
+  assert.equal(await attended(),2);
+  assert.equal(await hello.first().innerText(),'금방 찾았어요!');
+  await hello.first().tap();
+  await replies.filter({hasText:'여기만 오면 저절로'}).waitFor();
+  assert.equal(await attended(),3);
+  assert.deepEqual(await page.evaluate(() => window.dateTest.kept()),Array(3).fill('홍대입구'));
+  await page.locator('#ni-close').tap();
+  await page.evaluate(() => { window.raining = false; window.bonds.pos.x -= 11; });
   await followCaller();
   await page.locator('#ph-nav span').filter({hasText:'이준엽'}).waitFor();
   await page.evaluate(() => window.bonds.S.active.pop() && true);
   await page.waitForFunction(() => !window.dateTest.nav());
-  assert.equal(await attended(),2,'directions alone do not count, even if the actor despawns');
+  assert.equal(await attended(),3,'directions alone do not count, even if the actor despawns');
   assert.deepEqual(errors,[]);
   console.log('[PASS] Phone rendezvous: public slot, ETA, late recheck, arrival, SMS and face-to-face credit');
 
