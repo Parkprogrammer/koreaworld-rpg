@@ -448,3 +448,21 @@ The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the pond rail post spacing directly below the stepped wing roof in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check alignment with the columns before changing any of the 15 wing intervals. Verify bearing separately. Retain the 879,704 byte, 25,454 triangle and one draw limits.
 
 다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 정면도 A-06에서 지붕 단차 아래 난간 기둥 간격을 대조한다. 익랑 난간 15칸을 조정하기 전에 기둥과의 정렬을 확인한다. 방위는 별도로 검증한다. 879,704바이트, 삼각형 25,454개, 그리기 1회 이내로 유지한다.
+
+### Final curb stone / 마지막 가장자리 돌
+
+[Before](boseong-beolgyo-honggyo-return-before.jpg) and [after](boseong-beolgyo-honggyo-return.jpg) use the same 6.5 m orthographic frame looking toward the broad end from +Z. [October 2012 views 01 and 02](https://dapsa.kr/blog/?p=48137) cut off the end or look along the paving. The [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) cuts through the last support. The [KHS oblique, 3 September 2009 by EXIF](https://www.heritage.go.kr/unisearch/images/treasure/1619057.jpg) shows both curb joints above the projecting stones and the change to light modern masonry.
+
+In the 1683 px original, the middle key, broad key and masonry change are near horizontal pixels 1042, 1474 and 1666. A one-dimensional projective fit to model X 0, 8.52 and 13.80 m puts the joints at pixels 1543 and 1637 near X 10.28 and 12.92 m. These replace 10.47 and 13.19 m on +Z only. The curved grade, uncertain section boundary and uncalibrated lens limit accuracy. These are estimates from one view.
+
+On each Blender import, 501 rays per face at 2 mm intervals sampled the curb end and another 501 per face at 10 mm intervals located the blocks. The last joint center to exposed edge increased from 0.603 to 0.873 m. The reverse stayed continuous above its final support. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left, higher middle and broad right openings seen in 2015. Upward rays confirmed three downward pendants consistent with the [KHS description](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288). The [20 February 2006 underside](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg) shows one carving without a scale. Individual profiles remain estimates. Keep unplaced pending midpoint, bearing and level checks.
+
+2012년 10월 사진과 2015년 8월 정면 사진에서는 끝 경계가 보이지 않는다. 2009년 9월 3일 국가유산청 사선 사진에서 가운데 정상, 오른쪽 정상과 현대 교량 경계를 기준으로 원근을 보정했다. 앞면의 마지막 두 줄눈과 받침 중심을 X 10.28 m와 12.92 m로 옮겼다. 상판 곡률과 경계 위치, 렌즈 특성 때문에 추정값이다.
+
+같은 구도의 전후 렌더를 비교하고 두 파일을 다시 불러와 양면에서 각각 두 높이로 광선 501개씩을 쏘았다. 마지막 줄눈 중심에서 돌 끝까지 거리는 0.603 m에서 0.873 m로 늘었다. 뒷면은 그대로다. 폭이 다른 홍예 세 칸과 아래로 향한 용두석 세 개를 확인했다. 2006년 2월 20일 사진만으로 용두별 형태와 크기는 알 수 없다. 중심점과 방위, 높이를 확인하기 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Cheongpung Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair landing and first exposed stone support in the 18 October 2007 [wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [opposite oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). Check offsets against the relocated plan on page 228 before adjusting the estimated stair spacing. Preserve 1,214,380 bytes, 23,265 triangles and one draw as ceilings.
+
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 양쪽 사선 사진에서 익랑 계단참과 첫 노출 받침돌을 대조한다. 계단 간격을 수정하기 전에 이전지 평면도 228쪽에서 위치를 확인한다. 1,214,380바이트, 삼각형 23,265개와 그리기 1회 이내로 유지한다.

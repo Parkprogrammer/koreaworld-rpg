@@ -288,6 +288,9 @@ FRONT_SUPPORTS[4:8] = [-6.60, -5.05, -3.50, -1.95]
 # photographed curb. The short last stone ends at the fixed broad key.
 BROAD_EQUAL_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 FRONT_SUPPORTS[9:13] = [1.78, 3.50, 5.20, 6.97]
+SHORT_RETURN_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+# KHS 1619057, rectify the curb joints using both keys and the masonry change.
+FRONT_SUPPORTS[14:] = [10.28, 12.92]
 FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
@@ -516,6 +519,8 @@ def review(baseline=False):
     equal = previous_left or spacing_before
     broad_before = "--broad-spacing-before" in sys.argv
     broad_equal = equal or broad_before
+    return_before = "--return-before" in sys.argv
+    short_return = broad_equal or return_before
     # Scan the curb independently of the projecting faces underneath.
     for side in (-1, 1):
         expected = (-11.41 if previous_left or side == 1 else -12.06, -9.78, -8.15)
@@ -546,11 +551,30 @@ def review(baseline=False):
                 if not runs or x-runs[-1][1] > .015:
                     runs.append([x, x])
                 runs[-1][1] = x
-        expected = (10.224, 11.928, 13.632) if old_end or side == 1 else (10.47, 13.19)
+        expected = (10.224, 11.928, 13.632) if old_end or side == 1 else (
+            (10.47, 13.19) if short_return else (10.28, 12.92))
         assert len(runs) == len(expected), (side, runs)
         for (lo, hi), center in zip(runs, expected):
             assert abs((lo+hi)/2-center) < .006, (lo, hi)
         print("Right end projections", side, runs)
+        # Locate the last recess and the exposed end independently of the block.
+        joints = []
+        for i in range(501):
+            x = 12.82 + i*.002
+            hit = ray((x, side*3, deck(x)-.10), (0, -side, 0))
+            if hit and side*hit.y > 2.24:
+                end = x
+            elif x < 13.75:
+                joints.append(x)
+        if side == 1 or old_end:
+            # The reverse has a continuous end stone over the last projection.
+            assert not joints and abs(end-13.794) < .003
+            continue
+        seam = (min(joints)+max(joints))/2
+        assert abs(seam-sum(runs[-1])/2) < .006
+        assert abs(end-13.794) < .003
+        assert abs(end-seam-(13.794-expected[-1])) < .004
+        print("Last joint and exposed curb length", side, seam, end-seam)
     infill_before = "--infill-before" in sys.argv
     old_joints = (-11.151396, -10.099994)
     for side in (-1, 1):
@@ -618,6 +642,8 @@ def review(baseline=False):
                 continue  # Reverse stations differ from the photographed face.
             original = side == 1 or (equal and index < 8) or (broad_equal and 9 <= index <= 12)
             x = SUPPORTS[index] if original else FRONT_SUPPORTS[index]
+            if index >= 14 and short_return:
+                x = SHORT_RETURN_ENDS[index]
             exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
@@ -713,7 +739,8 @@ def review(baseline=False):
                 elif spacing_before:
                     ends = EQUAL_ENDS
                 else:
-                    ends = BROAD_EQUAL_ENDS if broad_before else FRONT_ENDS
+                    ends = BROAD_EQUAL_ENDS if broad_before else (
+                        SHORT_RETURN_ENDS if return_before else FRONT_ENDS)
             for x in ends[1:-1]:
                 def depth(dx, below):
                     hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
@@ -781,6 +808,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("return", (9.0, -11, 3.10), (11.05, -2, 3.24), 6.5),
         ("broad-spacing", (4.26, -10, 3.28), (4.26, -2, 3.28), 9.6),
         ("middle-spacing", (-4.075, -10, 3.28), (-4.075, -2, 3.28), 9.5),
         ("left-spacing", (-10, -10, 3.3), (-10, -2, 3.3), 7.6),
@@ -814,7 +842,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if broad_before or "--broad-spacing" in sys.argv:
+        if return_before or "--return" in sys.argv:
+            if name == "return":
+                if return_before:
+                    name += "-before"
+            elif name != "elevation" or return_before:
+                continue
+        elif broad_before or "--broad-spacing" in sys.argv:
             if name == "broad-spacing":
                 if broad_before:
                     name += "-before"
