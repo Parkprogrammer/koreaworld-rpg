@@ -157,6 +157,23 @@ def stone_pier(group, x, y):
         # Keep these small ends with the plaque through body simplification.
         box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
         random.setstate(state)
+    elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17, 16.06, 17.35):
+        # KHS 2015 pond view and April 2016 P4093698. Front widths are
+        # estimates. Keep the feet 10 mm inside the existing 5.79 m edge.
+        # A-06 and P4093698 show a lower shoe and one continuous taper
+        # beyond the opening. The center spacing remains 1.29 m.
+        if x == 17.35:
+            shoe = ((.16, .395, .33), (.35, .36, .31))
+            shaft = ((.35, .34, .29), (FLOOR-.11, .27, .25))
+        else:
+            shoe = ((.16, .51, .33), (.42, .46, .31))
+            shaft = ((.42, .37, .29), (FLOOR-.11, .26, .25))
+        for levels, variation, closed_top in ((shoe, .19, True), (shaft, .20, False)):
+            points = [(x+sx*r, y+sy*d, z) for z, r, d in levels
+                      for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
+            faces = ring_faces(4, 2)
+            mesh(group, "stone", points, faces[1:] if closed_top else faces[1:-1], variation)
+        return
     else:
         box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
         profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
@@ -226,16 +243,24 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     mesh(group, "trim", vertices, faces)
 
 
-def pond_upright(group, x, y):
+def painted_upright(group, x, y):
+    # Rotate the stem and its strap together so the strip faces the garden.
+    def point(u, v, height):
+        if group == "west-apron-and-rail":
+            u, v = v, -u
+        elif group == "east-apron-and-rail":
+            u, v = -v, u
+        return x+u, y+v, FLOOR+height
+
     # KHS 2015 pond view, square red stem and a green flare under the cap.
     # Both ends seat inside the horizontal rails.
     rings = [(0.05, .046), (.53, .046), (.645, .078)]
-    points = [(x+sx*r, y+sy*.052, FLOOR+h) for h, r in rings
+    points = [point(sx*r, sy*.052, h) for h, r in rings
               for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
     mesh(group, "wood", points, ring_faces(4, 3)[1:-1], .14)
     parts[group][2][-4:] = [PALETTE["trim"] + (1,)] * 4
     # Keep the narrow dark band through packing with the other painted details.
-    band = [(x+dx, y-depth, FLOOR+h)
+    band = [point(dx, -depth, h)
             for h, depth in ((.435,.055), (.635,.055), (.635,.073), (.722,.073))
             for dx in (-.013, .013)]
     mesh("front-plaque", "tile", band, [(i,i+1,i+3,i+2) for i in (0,2,4)])
@@ -285,12 +310,31 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.069, 0.069)]
-        if group == "pond-apron-and-rail" and 0 < i and x < MAIN_X[-1] - 1e-6:
-            pond_upright(group, x, y)
+        # The April 2016 southeast views show the flare turning the corner.
+        # Keep the return posts and north stair distinct from the corner posts.
+        if group in ("pond-apron-and-rail", "west-apron-and-rail", "east-apron-and-rail") and 0 < i < sections:
+            painted_upright(group, x, y)
         elif 0 < i < sections:
             seated_post(group, x, y, levels, 4)
         else:
             post(group, "wood", x, y, levels, 4)
+
+
+def wing_arm(group, x, y, top, side, axis):
+    # The wing's continuous beams enclose the inner end of each arm.
+    # Preserve the original three tint samples without adding a stair tie.
+    profile = ((-.12, .06), (.18, .035), (.32, .145),
+               (.42, .27), (.22, .25), (-.12, .21))
+    points = []
+    for width in (-.08, .08):
+        for reach, rise in profile:
+            dx, dy = (width, reach*side) if axis else (reach*side, width)
+            points.append((x+dx, y+dy, top+rise))
+    faces = ring_faces(6, 2)
+    del faces[6]
+    random.random()
+    mesh(group, "jade", points, faces)
+    random.random()
 
 
 def frame(group, xs, ys, top, radius, tiers, piers):
@@ -298,6 +342,12 @@ def frame(group, xs, ys, top, radius, tiers, piers):
         stone_pier(group, x, y)
         timber(group, x, y, FLOOR-0.07, top, radius,
                covered=x in (xs[0], xs[-1]) or y in (ys[0], ys[-1]))
+        if group == "east-yoseongak":
+            if y in (ys[0], ys[-1]):
+                wing_arm(group, x, y, top, -1 if y == ys[0] else 1, 1)
+            if x == xs[-1]:
+                wing_arm(group, x, y, top, 1, 0)
+            continue
         if y in (ys[0], ys[-1]):
             bracket(group, x, y, top, -1 if y == ys[0] else 1, 1, tiers)
         if x in (xs[0], xs[-1]):
@@ -408,14 +458,22 @@ def main_pavilion():
             # Estimated stepped shoes and eave seats from KHS A-06 and A-07.
             post(group, "stone", x, y, [(0, 0.24, 0.24), (0.16, 0.24, 0.24),
                  (0.16, 0.20, 0.20), (0.29, 0.22, 0.22), (0.66, 0.13, 0.13)], 8)
-            top = 6.12 + (8.08-abs(y))*0.40
+            if y < 0:
+                # KHS 2015 pond view and 2020 A-06. The west head sits
+                # below a lower course. Leave both original shoes in place.
+                side = 1 if x > 0 else -1
+                reach, crown, top = (.65, 6.455, 6.35) if x > 0 else (.49, 6.387, 6.30)
+                seat = [(x+side*(.73*d+.684*w), y-.684*d+.73*w,
+                         crown-.14*d if upper else 6.20-.27*d)
+                        for d in (-.44, reach)
+                        for w, upper in ((-.16, False), (.16, False),
+                                         (.16, True), (-.16, True))]
+            else:
+                top = 6.12 + (8.08-y)*.40
+                seat = [(x+dx, d, 6.12+(8.08-d)*.40+dz)
+                        for d in (8.08, 7.02)
+                        for dx, dz in ((-.11, -.10), (.11, -.10), (.11, .10), (-.11, .10))]
             timber(group, x, y, 0.64, top, 0.10, covered=True)
-            # Connect the pole to the fascia beneath the rising tile surface.
-            sign = 1 if y > 0 else -1
-            seat = [(x+dx, sign*d, 6.12+(8.08-d)*0.40+dz)
-                    for d in (8.08, 7.02)
-                    for dx, dz in ((-0.11, -0.10), (0.11, -0.10),
-                                   (0.11, 0.10), (-0.11, 0.10))]
             state = random.getstate()
             mesh(group, "jade", seat, ring_faces(4, 2))
             random.setstate(state)
@@ -477,6 +535,13 @@ def east_wing():
     box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])
+    # P4093698 and A-06 distinguish the wall end from the fourth pond
+    # support beyond the opening. Do not extend the wall or move the rail.
+    state = random.getstate()
+    stone_pier(group, 16.06, FRONT)
+    timber(group, 16.06, FRONT, FLOOR-0.07, 4.60, 0.18, covered=True)
+    wing_arm(group, 16.06, FRONT, 4.60, -1, 1)
+    random.setstate(state)
     wing_masonry(group)
     for y in (-4.93, -1.44):
         box(group, "jade", (13.17, y, 3.36), (5.78, 0.10, 1.97))
@@ -571,8 +636,10 @@ def export():
     for side in (-1, 1):
         x, y = 18.40, -2.72 + side*3.99
         group = "yoseongak-eave-supports"
-        post(group, "stone", x, y, [(0, .23, .23), (.12, .23, .23),
-             (.20, .17, .17), (.54, .116, .116)], 8)
+        # P4093698, April 2016. The 40 mm ledge and matching far shoe are
+        # estimates. Keep the closed base and the existing ground contact.
+        post(group, "stone", x, y, [(0, .23, .23), (.14, .23, .23),
+             (.14, .19, .19), (.54, .116, .116)], 8)
         seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
         box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
 

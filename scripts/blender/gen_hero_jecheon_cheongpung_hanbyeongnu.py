@@ -45,7 +45,8 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False, buried_top=False):
+def box(group, color, center, size, variation=0, *, buried_ends=False,
+        buried_back=False, buried_top=False, buried_bottom=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
@@ -56,6 +57,8 @@ def box(group, color, center, size, variation=0, *, buried_ends=False, buried_ba
         del faces[3]  # +X face covered by the next, higher step
     if buried_top:
         del faces[1]
+    if buried_bottom and not buried_ends:
+        del faces[0]
     mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
 
 
@@ -123,8 +126,11 @@ def deck(group, x0, x1, half_depth, level, fascia_end=None):
     count = ceil((x1-x0)/0.22)
     pitch = (x1-x0)/count
     for i in range(count):
-        box(group, "deck", (x0+(i+0.5)*pitch, 0, level-0.06),
-            (pitch-0.008, half_depth*2, 0.12), 0.16)
+        # The last landing board continues under the flight and supports
+        # the narrow strips visible between the steps and the posts.
+        extension = fascia_end-x1+.004 if fascia_end is not None and i == count-1 else 0
+        box(group, "deck", (x0+(i+0.5)*pitch+extension/2, 0, level-0.06),
+            (pitch-0.008+extension, half_depth*2, 0.12), 0.16)
     if fascia_end is not None:
         x1 = fascia_end
     for side in (-1, 1):
@@ -132,7 +138,8 @@ def deck(group, x0, x1, half_depth, level, fascia_end=None):
             (x1-x0, 0.19, 0.29))
 
 
-def rail(group, start, end, level, intervals=None, *, shared_end=False, fitted=False):
+def rail(group, start, end, level, intervals=None, *, shared_end=False,
+         fitted=False, shared_caps=False):
     a = Vector((*start, level))
     b = Vector((*end, level))
     span = (b-a).length
@@ -152,7 +159,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False, fitted=F
     # Keep their inner edge seated against the timber at both landings.
     if fitted and group == "wing-rails":
         foot, shoulder, drop = .082, .083, .325
-    elif fitted and along_x:
+    elif fitted and group == "main-rails":
         # In 3309 the long rail uprights cross the light band and taper
         # into the red fascia. Bury the tip just inside its 4.035 m face.
         foot, shoulder, drop = .061, .119, .325
@@ -161,10 +168,17 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False, fitted=F
     count = intervals or ceil(span/0.62)
     for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
+        corner = shared_caps and i in (0, count)
+        tip = .040 if corner else foot
         post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[outward*foot, outward*shoulder, (0, 0)],
-             seated=along_x and group == "main-rails")  # Inside the long fascia.
+             lean=[outward*tip, outward*shoulder, (0, 0)],
+             seated=(along_x or fitted) and group == "main-rails")
+        if corner:
+            # The long rail supplies one cap for both perpendicular shoes.
+            for _ in range(7):  # Keep the six outline samples and one tint.
+                random.random()
+            continue
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
     if shared_end:
@@ -283,8 +297,27 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False, fitted=Fal
     # Across the central chord the eighth-power lift stays below 0.19 mm.
     edge = 3 if fitted else 2
     stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= edge]
-    tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
-    tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
+    if fitted and not double_eave and group == "wing-gabled-roof":
+        # View 3311 shows pale tile ends above a painted board on the wing.
+        # The back edge, board section and 86 mm cap radius are estimates.
+        side = 1 if left.y > 0 else -1
+        path = [point(i/10, 0) for i in (-10, -9, -8, -6, 0, 6, 8, 9, 10)]
+        board = [(x, y+side*dy, z+dz) for x, y, z in path
+                 for dy, dz in ((.023, -.105), (.023, -.191), (-.095, -.191), (-.095, -.105))]
+        faces = ring_faces(4, len(path))
+        mesh(group, "wood", board, [faces[0], faces[-1], *faces[1:-1:4], *faces[3:-1:4]])
+        mesh(group, "trim", board, faces[2:-1:4]+faces[4:-1:4])
+        state = random.getstate()
+        for u in across[:-1]:
+            x, y, z = point(u+pitch/2, 0, -.029)
+            rim = [(x+.086*cos(j*pi/3), y-side*.002, z+.086*sin(j*pi/3))
+                   for j in range(6)]
+            tip = (x, y+side*.034, z)
+            mesh(group, "lime", rim+[tip], [(j, (j+1)%6, 6) for j in range(6)], .12, smooth=True)
+        random.setstate(state)
+    else:
+        tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
+        tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
     for u in across[:-1]:
         u += pitch/2
         if double_eave:
@@ -436,9 +469,24 @@ def build_main():
     for x in (xs[0], xs[-1]):
         box("main-frame", "jade", (x, 0, 4.78), (0.35, 7.60, 0.40))
         box("main-frame", "wood", (x, 0, 5.02), (0.36, 8.05, 0.15))
-    rail("main-rails", (5.92, -3.93), (5.92, 3.93), 2.42)
-    rail("main-rails", (-5.92, -3.93), (-5.92, -1.07), 2.42)
-    rail("main-rails", (-5.92, 1.07), (-5.92, 3.93), 2.42)
+    # Match the corner centers to the long rails. Views 3309 and 3311
+    # show the shoes descending over a red board on the exposed faces.
+    edge = ys[-1]*1.082
+    rail("main-rails", (5.92, -edge), (5.92, edge), 2.42,
+         shared_caps=True, fitted=True)
+    # Four caps including the shared corner in 3311. Retain the estimated
+    # five intervals behind the wing where the spacing is unresolved.
+    rail("main-rails", (-5.92, -1.07), (-5.92, -edge), 2.42,
+         intervals=3, shared_end=True, fitted=True)
+    for _ in range(2 * (4+1+6+1)):  # Two fewer posts and caps.
+        random.random()
+    rail("main-rails", (-5.92, 1.07), (-5.92, edge), 2.42,
+         intervals=5, shared_end=True, fitted=True)
+    state = random.getstate()
+    box("main-deck", "wood", (5.94, 0, 2.24), (.19, 7.69, .29))
+    for side in (-1,1):
+        box("main-deck", "wood", (-5.94, side*2.4175, 2.24), (.19, 2.855, .29))
+    random.setstate(state)
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
     front_plaque()
     state = random.getstate()
@@ -594,7 +642,9 @@ def stair_verge(slope):
 
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
-    xs = [-11.96, -10.16, -8.36, -6.56]
+    # Both the KHS plan and the 2024 survey show a wider middle bay.
+    # Fit the measured image proportions to the existing 5.40 m span.
+    xs = [-11.96, -10.23, -8.29, -6.56]
     lower, upper, main = 1.28, 1.64, 2.42
     # Leave the neighboring building at its own grade. The existing west apron
     # extends into the fall at the low outer corner without extra faces.
@@ -615,8 +665,10 @@ def build_wing():
         for step in range(count):
             top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
-            box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
-                (0.26, 2.34, top-level+0.13), buried_back=step+1 < count)
+            # The 2024 inspection plan, p. 228, separates the wing posts.
+            # Estimated width leaves 30 mm inside each 0.14 m radius post.
+            box("wing-stairs", "deck", (x, 0, (top+level)/2),
+                (0.26, 1.82, top-level), buried_back=step+1 < count, buried_bottom=True)
         # In views 3309 and 3311 three low caps lead into the first tall
         # upright. The rail starts inboard of the entrance column.
         rail_start = start+0.36 if level == lower else start
@@ -760,8 +812,9 @@ def review(before=False):
     print("9 ridge end probes passed", flush=True)
     # Probe each shoe close to the fascia bottom, plus the clear timber
     # between shoes. Blender Y is the negative of glTF Z.
-    for start, end, level, count, posts in ((-11.78, -10.16, 1.28, 3, 3),
-                                            (-10.16, -6.01, 1.64, 6, 7)):
+    transition = -10.16 if before else -10.23
+    for start, end, level, count, posts in ((-11.78, transition, 1.28, 3, 3),
+                                            (transition, -6.01, 1.64, 6, 7)):
         for side in (-1, 1):
             for i in range(posts):
                 x = start+(end-start)*i/count

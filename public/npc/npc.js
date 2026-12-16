@@ -105,7 +105,15 @@ export function createNpcManager(
   // generated from a population tile who have no permanent roster entry.
   const activeActor = u => active.find(a => a.npc.uuid === u);
   const findAg = u => activeActor(u) || (u && crowd.find(a => a.npc?.uuid === u));
-  const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u);
+  const findNpc = u => findAg(u)?.npc || citizens.find(c => c.uuid === u) || regCit.find(u) || (u && ux?.life?.n?.uuid === u ? ux.life.n : null);
+  async function resolveCitizen(u) {
+    const existing = findNpc(u);
+    if (existing || !u?.startsWith('national:')) return existing;
+    const { directory } = await import('./national-citizens.js');
+    const n = (await directory()).resolve(u, restOn);
+    if (n && !restOn && snOn) n.plan = suneungPlan(n.planW);
+    return n;
+  }
   const bump = n => { unread = open ? 0 : min(99, unread + n); const b = D.getElementById(NID[1]); if (b && ui) b.textContent = fmtTpl(ui.rd.hud[+!!unread], [unread]); };
 
   const getMem = n => memMap.get(n.uuid) || (() => {
@@ -1302,7 +1310,10 @@ export function createNpcManager(
     // 수능일(평일): 직장인 아침이 한 시간 늦다 (suneung-plan.js, 추정)
     const wd = weekday(), on = wd === 0 || wd === 6, sn = !on && suneungNow();
     if (!force && on === restOn && sn === snOn) return;
-    restOn = on; snOn = sn; for (const c of citizens) if (c.planW) c.plan = on ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
+    restOn = on; snOn = sn;
+    const body = ux?.life?.n;
+    const residents = body?.uuid.startsWith('national:') ? [...citizens, body] : citizens;
+    for (const c of residents) if (c.planW) c.plan = on ? c.planR || c.planW : sn ? (c.planS ||= suneungPlan(c.planW)) : c.planW;
   }
   function directions(px,pz,d,target = ride) {
     const heading = round(((atan2(target.x - px, pz - target.z) * 57.3 + 360) % 360) / 45) & 7;
@@ -2185,7 +2196,7 @@ export function createNpcManager(
     setNpcTemplates(T = tpl);
     import(/* @vite-ignore */ new URL('npc/npc-places.js', D.baseURI).href).then(m => m.create({ getJ, toX, toZ, scene, ar: T.ar, THREE, ok: (x, z) => { const q = { x, z }; return swOk(x, z) && !coll.push(q, .45); }, pg: () => manifest.playgrounds, wx: () => weather?.mode, bl: (x, z) => coll.byChunk?.get(floor(x / CS) + ',' + floor(z / CS)) })).then(x => { pl = x; lastKey = ''; }, e => console.warn('[places] off', e.message)); ui = tpl.ui;
     uxP = import(/* @vite-ignore */ new URL('npc/npc-ui.js', D.baseURI).href).then(m => ux = m.create({
-      S, T, coll, ui, social, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
+      S, T, coll, ui, social, resolveCitizen, hvr, esc, cls, d2, f, H, el, fmtTpl, fmtClk, fmtA, HONORIFIC_REGISTERS, NemotronBridge, selectHonorificRegister,
       hashString, addMem, mkO, isKid, npkTrait, spkTp, planAt, cl, rd, ldJ, svJ, mkEl, NID, NK, NT, KEY, getKey, getMem, saveMem, chatMap, bondBook:saved,
       pAff, actIds, findAg, findNpc, noOcc, occOf, todOf, effW, effH, destFor, swFor, setNav, track, closeDrawer, setOpen, bump,
       stepSocialNow, refreshActive, poolFor, toLL, toX, toZ, atWalkingStop, drawerEl, tickerEl, promptEl, bub, st, env, onToast, show, dia: () => curDia,
@@ -2279,7 +2290,7 @@ export function createNpcManager(
     canMeet: a => ux?.canMeet?.(a),
     meetingSpot: (u,end) => ux?.meetingSpot?.(u,end),
     friendIds: () => friendIds(saved,Date.now()),
-    who: findNpc, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
+    who: findNpc, resolveCitizen, get unread() { return unread; }, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
     chat: async (u, t) => { if (!ux) await uxP; return ux?.chat(u,t); },
     lm: async o => (await uxP, ux?.lm(o)),
     liveAs: async (n, q, h) => (await readyPromise, await uxP, ux?.liveAs(n, q, h)), get life() { return ux?.life; }, get regionalCrowd() { return lastRc; }, get rcFlows() { return { ride: regRide, metro: regMet, metroSeoul: metS, rideSeoul: rideS }; },

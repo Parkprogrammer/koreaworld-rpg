@@ -198,6 +198,11 @@ try {
       },
       trust: () => bondBook[friend.uuid]?.bond?.trust};
     window.meet = dt => { window.at += dt; drawer.openDrawer(npc.uuid); };
+    window.moreNeighbours = () => {
+      for (const c of citizens.slice(0, 30)) if (!friends.includes(c)) friends.push(c);
+      drawer.openDrawer(npc.uuid);
+      return friends.length;
+    };
     window.meetFriend = (dt = 0) => { window.at += dt; drawer.openDrawer(friend.uuid); };
     window.followFriend = () => {
       const r = destinations(friend), p = r.later.walk;
@@ -257,6 +262,17 @@ try {
   const guide = await page.evaluate(setupDrawer);
   const replies = page.locator('#ni-chat .npc-msg:not(.user)');
   await replies.first().waitFor();
+  const rosterSize = await page.evaluate(() => window.moreNeighbours());
+  const contact = page.locator('#ni-pick');
+  const who = await contact.inputValue(), beforeExpand = await replies.count();
+  assert.equal(await contact.locator('option').count(), 25);
+  await page.locator('#ni-in').fill('한 번 더');
+  await contact.selectOption('@all');
+  assert.equal(await contact.locator('option').count(), rosterSize);
+  assert.equal(await contact.inputValue(), who);
+  assert.equal(await page.locator('#ni-in').inputValue(), '한 번 더');
+  assert.equal(await replies.count(), beforeExpand);
+  await page.locator('#ni-in').fill('');
   assert.match(await page.locator('#ni-st button').first().innerText(), /산책길/);
   await page.evaluate(() => window.meet(61000));
   await replies.nth(1).waitFor();

@@ -45,11 +45,11 @@ jobs:
         run: node scripts/audit-conflicts.mjs
       - name: Build production bundle & verify gzip budgets
         run: npm run perf:quick
-      - name: Setup Playwright and the NumPy simulation backend
+      - name: Setup Playwright for boot smoke
         run: |
           python3 -m venv /tmp/pw-venv
-          /tmp/pw-venv/bin/pip install --no-cache-dir playwright 'numpy>=1.26,<3'
-          /tmp/pw-venv/bin/python -c 'import numpy; print(numpy.__version__)'
+          # The phone oracle E2E starts the NumPy backbone with this same Python.
+          /tmp/pw-venv/bin/pip install --no-cache-dir playwright numpy==2.3.5
           if [ ! -x /usr/bin/google-chrome ]; then
             /tmp/pw-venv/bin/playwright install chromium
           fi

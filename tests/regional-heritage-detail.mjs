@@ -49,6 +49,45 @@ for (const [id, calls, tris, bytes, height] of [
     assert.ok(front(3.8) > 1.5 && front(5.1) > 1.4);
   }
   if (id === 'jecheon-cheongpung-hanbyeongnu') {
+    assert.ok(Math.abs(new Box3().setFromObject(mesh).min.y+.38)<.003, 'west apron reaches the sloping ground');
+    // Along both stair eaves, the pale ends project 34 mm from the tile edge.
+    for (const side of [-1,1]) for (let i=0; i<=40; i++) {
+      const u = (i-20)/21, x = -9.05+3.72*u, y = 4.03+.21*u**8-.029;
+      // The inner gap behind one main column is still part of the fascia.
+      const hits = new Raycaster(new Vector3(x,y,2.1*side),new Vector3(0,0,-side),0,.19)
+        .intersectObject(mesh);
+      const tile = hits.find(hit => side*hit.point.z < 1.98);
+      assert.ok(Math.abs(side*tile?.point.z-(i%2 ? 1.94 : 1.974)) < .002, 'wing tile '+side+','+i);
+    }
+    // The long rails meet both returns over the deck. Sample alternating
+    // shoe and fascia positions, keeping the stair opening free.
+    const edge = 3.63*1.082;
+    for (const [side,start,end,n] of [[1,-edge,edge,13],[-1,1.07,edge,3],[-1,-1.07,-edge,5]]) {
+      for (let i=0; i<=2*n; i++) {
+        if (side < 0 && i===2*n) continue; // Long rail supplies the last upright.
+        const z = start+(end-start)*i/(2*n);
+        const hit = new Raycaster(new Vector3(6.2*side,2.23,z),new Vector3(-side,0,0),0,.19)
+          .intersectObject(mesh)[0]?.point.x;
+        const corner = side > 0 && (i===0 || i===2*n);
+        const expected = i%2 ? 6.035 : corner ? 6.039 : 6.053;
+        assert.ok(Math.abs(side*hit-expected)<.003, 'side fascia '+side+','+z);
+      }
+    }
+    // The two internal flights end at the upper landing and the main deck.
+    // At 0.93 m from center each tread must give way to the lower landing.
+    const floorAt = (x,z) => new Raycaster(new Vector3(x,2.8,z),new Vector3(0,-1,0))
+      .intersectObject(mesh)[0]?.point.y;
+    for (const [end,n,base,rise] of [[-10.23,2,1.28,.18],[-6.01,4,1.64,.195]]) {
+      for (let i=0; i<n; i++) {
+        const x = end-.26*(n-i-.5);
+        for (const z of [-.93,-.89,0,.89,.93]) {
+          const height = Math.abs(z) < .91 ? base+(i+1)*rise : base;
+          assert.ok(Math.abs(floorAt(x,z)-height)<.003, 'wing tread or post clearance '+x+','+z);
+        }
+      }
+      for (const z of [-.8,0,.8])
+        assert.ok(Math.abs(floorAt(end+.09,z)-base-n*rise)<.003, 'flush landing '+end+','+z);
+    }
     // Three stone courses, then daylight under the timber step and landing.
     for (const z of [-.45, 0, .45]) {
       for (const [x,y] of [[-13.15,.408],[-12.95,.626],[-12.75,.844],[-12.35,1.062],[-12.06,1.28]]) {
@@ -78,7 +117,14 @@ for (const [id, calls, tris, bytes, height] of [
       assert.ok(post(1.14) && !post(3.3), 'open hall above center post '+x);
     }
     // Four independent pairs at the lower wing, each with a tie above the passage.
-    for (const x of [-11.96,-10.16,-8.36,-6.56]) {
+    for (const x of [-11.96,-10.23,-8.29,-6.56]) {
+      // Opposing rays distinguish the two 70 mm shifts even when the old
+      // axes still lie inside a square pier or a timber tie.
+      for (const [y,z] of [[.60,-1.08],[.60,1.08],[2.75,-1.08],[2.75,1.08],[3.815,0],[4.42,0]]) {
+        const at = side => new Raycaster(new Vector3(x+.35*side,y,z),new Vector3(-side,0,0),0,.34)
+          .intersectObject(mesh)[0]?.point.x;
+        assert.ok(Math.abs((at(1)+at(-1))/2-x)<.002, 'wing axis '+x+','+y+','+z);
+      }
       for (const z of [-1.08,1.08]) {
         const pier = new Raycaster(new Vector3(x-.4,.48,z),new Vector3(1,0,0),0,.3);
         assert.ok(pier.intersectObject(mesh).length, 'wing pier '+x+','+z);
@@ -96,12 +142,62 @@ for (const [id, calls, tris, bytes, height] of [
     }
     const down = (x,y,z) => new Raycaster(new Vector3(x,y,z),new Vector3(0,-1,0))
       .intersectObject(mesh)[0]?.point.y;
+    // The wall-end post leaves a clear bay before the exposed corner.
+    const wingFront = (x,y,range=.95) => new Raycaster(new Vector3(x,y,6.1),
+      new Vector3(0,0,-1),0,range).intersectObject(mesh)[0]?.point.z;
+    for (const y of [.25,.65,1.45,2.15,3.25,3.85,4.20]) {
+      assert.ok(wingFront(16.06,y)>5.55, 'Yoseongak wall-end shaft '+y);
+      assert.equal(wingFront(16.73,y,1.6),undefined,'open end bay '+y);
+    }
+    for (const x of [10.28,13.17,16.06,17.35]) {
+      assert.ok(wingFront(x,4.78,.405)>5.695, 'Yoseongak bracket '+x);
+      const toe = wingFront(x,.19);
+      assert.ok(toe>5.765 && toe<5.79, 'shoe inside plinth '+x);
+    }
+    // Section measurements between the two feet, stone shafts and timbers.
+    for (const [y,width] of [[.23,.411],[1.45,.682],[2.88,.921]]) {
+      const edge = side => new Raycaster(new Vector3(16.70,y,5.45),new Vector3(side,0,0),0,.60)
+        .intersectObject(mesh)[0]?.point.x;
+      assert.ok(Math.abs(edge(1)-edge(-1)-width) < .004, 'east opening '+y);
+    }
+    // The pond corner beams project diagonally beyond the props. The
+    // southwest pole lies closer to the eave beneath a lower tile course.
+    for (const [side,z0,reach,crown] of [[1,7.34,.65,6.455],[-1,7.52,.49,6.387]]) {
+      for (const d of [.24,reach-.04]) for (const w of [-.12,0,.12]) {
+        const x = side*(9.16+.73*d+.684*w), z = z0+.684*d-.73*w;
+        const hit = new Raycaster(new Vector3(x,5.85,z),new Vector3(0,1,0),0,.85)
+          .intersectObject(mesh)[0]?.point.y;
+        assert.ok(Math.abs(hit-(6.2-.27*d))<.003, 'pond beam underside '+x+','+z);
+        assert.ok(down(x,8,z)>crown-.14*d+.001, 'pond beam below tiles '+x+','+z);
+      }
+    }
     // Both free-standing props are outside the east rail. Each one needs
     // a flared foot and a narrower shaft under the eave.
     for (const z of [-1.27,6.71]) {
       const side = y => new Raycaster(new Vector3(18.8,y,z),new Vector3(-1,0,0),0,.5)
         .intersectObject(mesh)[0]?.point.x;
       assert.ok(side(.06)>18.60 && side(3)>18.46 && side(3)<18.51, 'Yoseongak eave support');
+      assert.ok(Math.abs(side(.135)-side(.145)-.04)<.005, 'Yoseongak stone ledge '+z);
+    }
+    // Local +Z points toward the pond. Probe both shoulders from outside
+    // each run, and stop just before the handrail to isolate the dark band.
+    for (const [start,n,pitch,face,dx,dz] of [
+      [7.65,15,(17.72-7.65)/15,5.75,0,1],
+      [5.75,17,-11.5/17,-7.99,-1,0],
+      [5.75,9,-5.99/9,17.72,1,0]
+    ]) {
+      const hit = (t,y,limit) => {
+        const x = dx ? face : t, z = dz ? face : t;
+        return new Raycaster(new Vector3(x+.25*dx,y,z+.25*dz),new Vector3(-dx,0,-dz),0,limit)
+          .intersectObject(mesh).length>0;
+      };
+      for (let i=0; i<n; i++) {
+        const at = start+pitch*i;
+        assert.ok(!hit(at+pitch/2,2.555,.288), 'clear rail opening '+face+','+i);
+        if (i===0 && dx) continue; // The perpendicular run supplies the corner.
+        assert.ok(hit(at-.061,2.985,.23) && hit(at+.061,2.985,.23), 'rail shoulder '+face+','+i);
+        assert.ok(hit(at,3.05,.179), 'outer strap '+face+','+i);
+      }
     }
     for (const x of [-1.415,1.545]) {
       const frame = new Raycaster(new Vector3(x,5.1,6),new Vector3(0,0,-1),0,.2);

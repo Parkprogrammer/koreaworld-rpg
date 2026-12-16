@@ -36,13 +36,18 @@ export async function run(G, bs, toast, onReady) {
   // 시작이 늦어져 먼저 열린 도시에서 이미 다른 생활을 시작했다면 기존 요청을 취소한다.
   if (npc.life) return;
   // 일정 파일과 시작 명단의 버전이 달라도 다른 사람의 지갑과 기억을 열지 않는다.
-  const n = npc.who(bs.u);
+  const national = bs.u?.startsWith('national:');
+  const n = national ? await npc.resolveCitizen(bs.u) : npc.who(bs.u);
+  if (npc.life) return;
   if (!bs.u || n?.uuid !== bs.u || !n.plan?.length) {
     toast?.('선택한 시민의 일과를 불러오지 못했어요.');
     return;
   }
   // 시작 화면에서 다른 시민을 고르면(public/npc/who-pick.js) 부팅 때 받아 둔 자리와 다르므로 그 사람의 역 출구 앞으로 옮긴다
-  { const O = G.manifest.origin, y = bs.hd * Math.PI / 180, x = (bs.lon - O.lon) * O.kx - Math.sin(y) * 3.2, z = (O.lat - bs.lat) * O.kz - Math.cos(y) * 3.2;
+  if (national) {
+    const o = G.manifest.origin;
+    await G.safeTeleport((bs.lon-o.lon)*o.kx, (o.lat-bs.lat)*o.kz, bs.stn);
+  } else { const O = G.manifest.origin, y = bs.hd * Math.PI / 180, x = (bs.lon - O.lon) * O.kx - Math.sin(y) * 3.2, z = (O.lat - bs.lat) * O.kz - Math.cos(y) * 3.2;
     if (Math.hypot(x - G.st.pos.x, z - G.st.pos.z) > 60) await G.teleport?.(x, z); }
   if (npc.life) return;
   await npc.liveAs(n, 1, bs.h);

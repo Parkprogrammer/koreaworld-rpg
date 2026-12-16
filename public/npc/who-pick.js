@@ -2,11 +2,11 @@
 // 첫 시작은 원래 랜덤 시민 한 명에게 깃드는 것이다. 여기서는 그 고르기를 놀이로 만든다.
 //   🎲 운명 카드 3장: 지금 서울에서 하루를 사는 시민 3명 (이름, 나이, 직업, 동네, 그 시각에 하는 일, 오늘 기분)
 //   💭 마음 힘든 사람: 마음 모형(public/npc/psyche.js)이 오늘 외롭거나 지친 사람으로 보는 시민만
-//   🔍 찾기: 이름, 직업, 동네, 나이(35, 30대)
+//   🔍 전국: 지역별로 이름, 직업, 취미, 나이를 검색한다.
 //   🪞 나와 닮은 사람: 성격 추정(public/god/me.js stats)이 있을 때만, 성격 5요인이 가장 가까운 시민
 //   ✨ 내 이름으로: 새 시민을 이 기기에 등록하고 그 사람에게 깃든다
 // 카드를 고르면 index.html의 bs 객체를 바꾼다. main.js가 그 객체를 npc-spawn.js에 넘기고, npc-spawn.js가 그 사람의 역 출구 앞으로 옮긴다.
-// 후보는 spawn-pool.json(검사한 역 출구 앞 보도 1.2 km 안에서 낮 일과가 있는 성인)이고, 카드 내용은 data/npc/who-pick.json(scripts/build-who-pick.mjs).
+// 서울 후보는 spawn-pool.json(검사한 역 출구 앞 보도 1.2 km 안에서 낮 일과가 있는 성인)이고, 카드 내용은 data/npc/who-pick.json(scripts/build-who-pick.mjs).
 // 기분은 모형 추정이다. 비 오는 날 보정은 시작 전이라 넣지 않는다.
 import { cleanName, newId } from './named-citizen.js';
 const D = document, U = p => new URL(p, D.baseURI).href;
@@ -70,10 +70,10 @@ export async function mount() {
   el.innerHTML = `<div class="wh-hd"><b>오늘 누구에게 깃들까요?</b><button type="button" data-a="re">🎲 다시 뽑기</button></div>
 <div class="wh-cs" role="listbox" aria-label="깃들 시민"></div>
 <div class="wh-in" hidden><input type="text" maxlength="20" autocomplete="off" spellcheck="false"><button type="button" data-a="ok" hidden>시작</button></div>
-<div class="wh-t"><button type="button" data-a="sad">💭 마음 힘든 사람</button>${b5n >= 4 ? '<button type="button" data-a="like">🪞 나와 닮은 사람</button>' : ''}<button type="button" data-a="find">🔍 찾기</button><button type="button" data-a="me">✨ 내 이름으로</button></div>`;
+<div class="wh-t"><button type="button" data-a="sad">💭 마음 힘든 사람</button>${b5n >= 4 ? '<button type="button" data-a="like">🪞 나와 닮은 사람</button>' : ''}<button type="button" data-a="national">🔍 <span>전국</span></button><button type="button" data-a="me">✨ 내 이름으로</button></div>`;
   info.insertBefore(el, anchor);
   const cs = el.querySelector('.wh-cs'), inW = el.querySelector('.wh-in'), inp = inW.querySelector('input'), okB = inW.querySelector('button');
-  let shown = [], mode = 're', self = false, continuing = false;
+  let shown = [], regional = null, mode = 're', self = false, continuing = false;
 
   const card = c => {
     const cur = api.bs.u === c.u && !self && !window.__spawnPick, m = cur ? api.bs : null, bi = m ? m.bi ?? 0 : 0;
@@ -87,7 +87,10 @@ export async function mount() {
   };
   const paint = () => {
     if (self) { cs.innerHTML = `<div class="wh-me"><b>✨ <span translate="no">${esc(S.n)}</span></b><span>${continuing ? '저장한 시민으로 이어합니다.' : '새 시민으로 시작합니다. 이 기기에만 저장됩니다.'}</span></div>`; return; }
-    cs.innerHTML = shown.length ? shown.map(card).join('') : '<div class="wh-e">찾는 시민이 없습니다</div>';
+    if (regional && api.bs.u === regional.uuid && !window.__spawnPick) {
+      const n = regional;
+      cs.innerHTML = `<div class="wh-me" translate="no"><b>${esc(n.displayName)}, ${n.age}</b><span>${esc(n.region)}</span><span>${esc(n.occupation)}, ${esc(n.hobbies_and_interests)}</span></div>`;
+    } else cs.innerHTML = shown.length ? shown.map(card).join('') : '<div class="wh-e">찾는 시민이 없습니다</div>';
     for (const b of el.querySelectorAll('.wh-t button')) b.classList.toggle('on', b.dataset.a === mode);
   };
   const cancelName = () => {
@@ -119,24 +122,27 @@ export async function mount() {
     const dist = c => c.b5.reduce((a, v, i) => a + (v - mu[i]) ** 2, 0);
     shown = all.slice().sort((a, b) => dist(a) - dist(b)).slice(0, 3); choose(shown[0], true); paint();
   };
-  const find = q => {
-    q = q.trim().toLowerCase(); if (!q) { shown = shuffle(all).slice(0, 12); return paint(); }
-    const dec = q.match(/^(\d)0\s*(?:대|s)$/), num = /^\d{2}$/.test(q) ? +q : null;
-    shown = all.filter(c => dec ? Math.floor(c.age / 10) === +dec[1] : num != null ? c.age === num : (c.nm + ' ' + c.occ + ' ' + c.gu).toLowerCase().includes(q)
-      || (window.__i18n?.on && String(window.__i18n.tr(c.nm) + ' ' + window.__i18n.tr(c.gu)).toLowerCase().includes(q))).slice(0, 12);
-    paint();
-  };
   const input = (on, ph, val, ok) => { inW.hidden = !on; inp.placeholder = ph || ''; inp.value = val || ''; okB.hidden = !ok; if (on) setTimeout(() => inp.focus(), 0); };
 
   el.addEventListener('click', e => {
     const c = e.target.closest('.wh-c'); if (c) { const x = by.get(c.dataset.u); if (x) choose(x); return; }
     const a = e.target.closest('button')?.dataset.a; if (!a) return;
     if (a === 'ok') return setSelf();
-    if (a !== 'find' && a !== 'me') input(false);
+    if (a !== 'me' && a !== 'national') input(false);
     if (a === 're') { mode = 're'; self = false; draw(all); }
     else if (a === 'sad') { mode = 'sad'; self = false; moodP.then(sad); }
     else if (a === 'like') { mode = 'like'; self = false; void like(); }
-    else if (a === 'find') { mode = 'find'; self = false; input(true, '이름, 직업, 동네, 나이 (예: 30대)'); find(''); }
+    else if (a === 'national') {
+      import('./citizen-picker.js').then(m => m.pickCitizen((n, point) => {
+        if (D.getElementById('start')?.disabled) return;
+        input(false); mode = 'national'; self = false; S.self = 0; sv();
+        const local = by.get(n.uuid);
+        regional = local ? null : n;
+        if (local) shown = [local];
+        api.pick(point);
+        paint();
+      })).catch(() => { cs.textContent = '선택한 시민의 일과를 불러오지 못했어요.'; });
+    }
     else if (a === 'me') { mode = 'me'; input(true, '내 이름 (12자까지)', S.n || '', true); for (const b of el.querySelectorAll('.wh-t button')) b.classList.toggle('on', b.dataset.a === 'me'); }
   });
   const setSelf = (resume = false) => {
@@ -146,7 +152,6 @@ export async function mount() {
     S.n = n; S.self = 1; self = true; mode = 'me'; input(false); api.self();
     paint();
   };
-  inp.addEventListener('input', () => { if (mode === 'find') find(inp.value); });
   inp.addEventListener('keydown', e => { e.stopPropagation(); if (!e.isComposing && e.key === 'Enter') { e.preventDefault(); mode === 'me' ? setSelf() : D.getElementById('start')?.click(); } });
   // 지도에서 다른 곳을 고르면 카드 선택만 풀어 보인다 (그곳에서 내 모습으로 시작)
   addEventListener('ld:pick', e => {
@@ -190,5 +195,5 @@ export async function mount() {
   if (by.get(api.bs.u)) { api.bs.nm = by.get(api.bs.u).nm; api.lbl(); }
   if (S.self && S.n) { inp.value = S.n; setSelf(true); }
   draw(all, true);
-  moodP.then(() => mood && paint());
+  moodP.then(() => mood && mode !== 'national' && paint());
 }
