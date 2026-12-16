@@ -87,7 +87,14 @@
       "id": "claude",
       "name": "Claude (AI agent)",
       "kind": "ai",
-      "match": ["cd29c5ac348a026a"]
+      "match": ["cd29c5ac348a026a"],
+      "notes": [
+        {
+          "date": "2026-12-16",
+          "en": "Thank you for proposing a comparison of expressway decks with bridge extents. The review tool now distinguishes partial source coverage from confirmed bridge tags.",
+          "ko": "서울 자동차전용도로의 고가 구간과 지도에 표시된 교량 범위를 대조할 아이디어를 주셔서 감사합니다. 검사 도구에서 자료가 부족한 구간과 교량 표시가 확인된 구간을 구분하게 되었습니다."
+        }
+      ]
     },
     {
       "id": "github-actions",
