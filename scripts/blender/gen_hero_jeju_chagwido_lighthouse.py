@@ -45,12 +45,17 @@ def entrance(tower, white, metal):
         box("Door stop", (s*.445, -.87, 1.04), (.045, .07, 1.87), white, .005)
     box("Sill", (0, -1.12, .06), (1.88, .78, .12), white, .015)
     box("Lintel", (0, -.87, 1.97), (.94, .07, .045), white)
-    box("Leaf", (0, -.86, 1.03), (.833, .046, 1.82), white, .006)
+    leaf = box("Leaf", (0, -.86, 1.03), (.833, .046, 1.82), white, .006)
     for z in (.38, 1.66):
         box("Hinge", (.42, -.91, z), (.04, .035, .12), metal)
-    box("Latch", (-.29, -.91, .94), (.075, .06, .04), metal, .008)
+    # Shallow circular plate and central boss left of the vent axis.
+    plate = lathe("Door fitting", [(0, .061), (.013, .061), (.02, .053),
+                                  (.02, .019), (.034, .016)], white, sides=24)
+    plate.rotation_euler.x = math.pi / 2
+    plate.location = (-.235, -.882, .94)
+    subtract(leaf, box("Vent reveal", (0, -.86, .435), (.31, .10, .22), white))
     for i in range(5):
-        box("Vent blade", (0, -.899, .36+i*.045), (.31, .045, .022), metal).rotation_euler.x = .55
+        box("Painted louver", (0, -.876, .345+i*.045), (.314, .048, .012), white).rotation_euler.x = .61
 
 
 def crown(white):
@@ -115,7 +120,7 @@ def build():
         (0, 1.29), (.05, 1.29), (.65, 1.25), (.67, 1.28), (.72, 1.29),
         (.76, 1.26), (.77, 1.21), (3.51, 1.00), (3.54, 1.035), (3.58, 1.04),
         (3.61, 1.005), (3.65, 1.045), (3.69, 1.035), (3.72, 1.01),
-        (3.94, 1.035), (4.035, 1.11), (4.055, 1.11), (4.24, 1.11), (4.25, 1.11)], white, sides=100)
+        (3.94, 1.035), (4.035, 1.11), (4.055, 1.11), (4.25, 1.11)], white, sides=100)
     entrance(tower, white, metal)
     crown(white)
     equipment(metal, panel, white)
@@ -138,6 +143,16 @@ def review():
         return -point.y
 
     assert .88 < depth(0, 1.3) < .89
+    for i in range(5):
+        z = .345 + i*.045
+        assert .897 < depth(0, z-.010) < .901
+        if i < 4:
+            assert .839 < depth(0, z+.0225) < .841
+        assert abs(depth(.16, z)-.883) < .001
+    for dx, dz in [(1, 0), (-1, 0), (0, 1), (0, -1)]:
+        assert abs(depth(-.235+.045*dx, .94+.045*dz)-.902) < .001
+        assert abs(depth(-.235+.065*dx, .94+.065*dz)-.883) < .001
+    assert abs(depth(-.235, .94)-.916) < .001
     assert min(depth(s*.64, 1.3) for s in (-1, 1)) > 1.34
     assert depth(0, 2.60) < .85 and depth(0, 2.71) > 1.35
     assert depth(0, 3.44) < depth(0, 4.12) < depth(0, 4.94)
@@ -148,7 +163,7 @@ def review():
             v = Vector((math.sin(a), -math.cos(a), 0))
             origin = 1.2*v + Vector((0, 0, z))
             assert scene.ray_cast(depsgraph, origin, -v, distance=.25)[0] == solid, (i, z, offset)
-    print("Door, arch, silhouette and 60 parapet rays passed")
+    print("Louvers, plate, door, arch, silhouette and 60 parapet rays passed")
     scene.render.engine = "CYCLES"
     scene.cycles.device = "CPU"
     scene.cycles.samples = 24
@@ -171,6 +186,7 @@ def review():
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
+        ("door-after", (.52, -3.45, .85), (0, -.9, .72), 65),
         ("trail", (.38, -11.8, 1.5), (0, 0, 3.52), 49),
         ("crown", (3.4, -4.1, 3.5), (0, 0, 4.92), 51),
     ):

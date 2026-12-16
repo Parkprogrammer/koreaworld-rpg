@@ -18,8 +18,16 @@ In the [trail render](jeju-chagwido-lighthouse-trail.jpg), check the widening fo
 
 2020년 7월 사선 사진과 2024년 7월 정면 사진, 해양수산부 포스터에 맞춰 상부 틀이 양옆으로 돌출되도록 각도를 고치고 아치 위 음영 경계를 정리했다. 다시 불러온 모델에서 두 시점으로 외곽선을 살피고 광선으로 문과 아치, 상부 두 줄의 엇갈린 개구부를 검사했다. 뒤쪽 벽, 열 구간의 반복 수, 설비 배치와 색은 추정이다. 주변 데크와 점등은 제외했다.
 
+## Entrance / 출입문
+
+[Before](jeju-chagwido-lighthouse-door-before.jpg) and [after](jeju-chagwido-lighthouse-door-after.jpg) use the same 65 mm camera at Blender XYZ (0.52, -3.45, 0.85) aimed at (0, -0.90, 0.72). The [front published 29 July 2024](https://v.daum.net/v/8bplQDsd4F) shows light blades separated by shadow lines near the foot of the door and a round fitting above and left. The [oblique published 11 July 2020](https://v.daum.net/v/20200711080126356) confirms the low vent within the projecting arched surround. Capture dates are unknown. The former dark bars sat proud of an intact leaf. The revised leaf has a 0.31 x 0.22 m cut with five sloped blades and a 0.122 m round plate above it. Dimensions, blade count and boss profile are estimates. The alcove backs the slots. The interior is omitted.
+
+The [approach](jeju-chagwido-lighthouse-trail.jpg) retains the taper, projecting arch and offset lamp. The [crown](jeju-chagwido-lighthouse-crown.jpg) shows the paired collars and alternating parapet openings. Neither reference establishes the rear spacing. Keep ten sectors provisional until a reverse view resolves the count. Blender reimport rays checked five blade edges, four recessed gaps, five adjacent leaf points and nine plate samples in addition to the arch, silhouette and 60 parapet checks. Removing one redundant ring on the straight drum brought the export to 478,600 bytes and 10,990 triangles with three draws and no images.
+
+2024년 7월 29일 공개된 정면 사진에서 밝은 환기구 날개와 그 왼쪽 위 둥근 부속을 확인했다. 2020년 7월 11일 공개된 사선 사진에서도 아치 안쪽 문 아래에 환기구가 보인다. 촬영일은 미상이다. 문에 구멍을 내고 경사진 날개를 넣었다. 개구부 0.31 x 0.22 m와 날개 다섯 장, 원판 지름 0.122 m는 추정이다. 같은 시점에서 전후를 비교하고 다시 불러온 모형에서 문 23곳과 난간 60곳, 아치와 외곽선을 검사했다. 뒷면 사진을 확보할 때까지 난간 열 구간은 추정으로 둔다. 용량은 478,600바이트, 삼각형은 10,990개, 드로 콜은 3회다.
+
 ## Next revision / 다음 수정
 
-[Namwon Gwanghallu](namwon-gwanghallu.md) has solid west apron boards in its generator. [KHS sheet A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) locates the west rail above the open bays but lacks detail to resolve the cuts. Compare the [southwest view published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with a close west view before extending the pond-side pattern. Recheck the ridge, columns, wing joint and mapped bearing separately. Preserve the existing file, triangle and draw budgets.
+Review [Beolgyo Honggyo in Boseong](boseong-beolgyo-honggyo.md). The [heritage record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288) describes one dragon stone per arch. Match dated underside views to the unequal spans in the [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493) before revising the repeated heads. Keep the bridge unplaced and within 1,203,872 bytes, 16,724 triangles and one draw.
 
-다음은 남원 광한루 서측 난간이다. 좌측면도에서 난간 위치는 확인되지만 투각은 불분명하다. 남서쪽 사진과 서쪽 근접 사진을 대조해 연못 쪽 무늬가 이어지는지 확인한다. 용마루, 기둥, 익랑 접합부와 배치 방위를 따로 검증하고 기존 용량과 성능 한도를 지킨다.
+다음은 보성 벌교 홍교다. 국가유산청은 각 홍예에 용두석 하나씩을 기록한다. 촬영일이 확인된 하부 사진을 2015년 8월 전경의 폭이 다른 홍예 세 곳과 대조한 뒤 용두 형상을 검토한다. 기존 용량과 삼각형 수, 드로 콜 한도와 미배치 상태를 유지한다.
