@@ -482,13 +482,19 @@ def build_main():
     box("main-deck", "wood", (5.94, 0, 2.24), (.19, 7.69, .29))
     random.setstate(state)
     # Commons 3311 shows three caps leading to the shared front corner.
-    rail("main-rails", (-5.92, -1.07), (-5.92, -3.63*1.082), 2.42,
+    rail("main-rails", (-5.92, -1.07), (-5.92, -edge), 2.42,
          intervals=3, shared_end=True)
     # The red return board meets the front fascia and stops at the opening.
     box("main-deck", "wood", (-5.94, -2.4175, 2.24), (.19, 2.855, .29))
     for _ in range(2 * (4+1+6+1) - 1):  # Two fewer posts, one extra board.
         random.random()
-    rail("main-rails", (-5.92, 1.07), (-5.92, 3.93), 2.42)
+    # Infer the rear board from the visible front return in 3311.
+    # Retain the unverified rear spacing and the long rail's corner post.
+    rail("main-rails", (-5.92, 1.07), (-5.92, edge), 2.42,
+         intervals=5, shared_end=True)
+    state = random.getstate()
+    box("main-deck", "wood", (-5.94, 2.4175, 2.24), (.19, 2.855, .29))
+    random.setstate(state)
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
     front_plaque()
     state = random.getstate()
@@ -994,18 +1000,29 @@ def review(before=False):
         rim = {(round(p.x, 5), round(p.y, 5)) for p in points
                if abs(p.z-2.98) < .0001 and abs(p.x-5.92) < .081
                and abs(p.y-side*edge) < .075}
-        assert len(rim) == (12 if before else 6), rim
+        assert len(rim) == 6, rim
     for i in range(27):
         y = edge*(i/13-1)
         hit, pt, *_ = scene.ray_cast(graph, (6.2, y, 2.14), (-1, 0, 0), distance=.189)
+        expected = 6.035 if i % 2 else 5.92+.061+.045+.092*.045/.455
+        if i in (0, 26):
+            expected = 5.92+.040+.045+.113*.045/.455
+        assert hit and abs(pt.x-expected) < .001, (i, pt, expected)
+    print("Two corner rims and 27 side shoe and fascia probes passed", flush=True)
+    # The stair-side return shares the rear rail's terminal cap.
+    rim = {(round(p.x, 5), round(p.y, 5)) for p in points
+           if abs(p.z-2.98) < .0001 and abs(p.x+5.92) < .081 and abs(p.y-edge) < .075}
+    assert len(rim) == (12 if before else 6), rim
+    print("Rear stair corner rim positions", len(rim), flush=True)
+    for i in range(10):
+        y = 1.07 + (edge-1.07)*i/10
+        hit, pt, *_ = scene.ray_cast(graph, (-6.2, y, 2.14), (1, 0, 0), distance=.189)
         if before:
             assert not hit, (i, pt)
         else:
-            expected = 6.035 if i % 2 else 5.92+.061+.045+.092*.045/.455
-            if i in (0, 26):
-                expected = 5.92+.040+.045+.113*.045/.455
-            assert hit and abs(pt.x-expected) < .001, (i, pt, expected)
-    print("Two corner rims and 27 side shoe and fascia probes passed", flush=True)
+            depth = 6.035 if i % 2 else 5.92+.061+.045+.092*.045/.455
+            assert hit and abs(pt.x+depth) < .001, (i, pt)
+    print("Rear stair shoes and intervening fascia passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1033,14 +1050,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (8.25, -5.38, 3.36), (5.9, -3.28, 2.54), 44),
+        ("before" if before else "after", (-9.05, 5.78, 3.32), (-5.92, 2.73, 2.53), 42),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
-        ("oblique", (13, -29, 1.65), (-2.5, 0, 3.85), 44),
+        ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-side-fascia-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-rear-return-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

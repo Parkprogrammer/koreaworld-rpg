@@ -400,8 +400,20 @@ The [front](jecheon-cheongpung-hanbyeongnu-side-fascia-front.jpg) and [oblique](
 
 같은 시점에서 전후를 비교했다. 다시 불러온 파일에서 모서리마다 윗둘레 꼭짓점이 12곳에서 6곳으로 줄었다. 높이 2.14 m에서 광선으로 받침 14곳과 사이 널 13곳을 확인했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 이중 공포, 팔작지붕과 낮은 익랑을 대조했다. 중심점과 지면 높이, 방위를 확인할 때까지 배치를 보류한다.
 
+### Rear railing beside the stairs / 익랑 뒤쪽 난간
+
+The [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) places the relocated hall in the Cheongpung complex. The [24 April 2024 plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) locates the rear return beside posts 20 and 21, with 22 on the wing. The [front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) from 18 October 2007 show the pale strip over a red board and projecting shoes descending across it. The rear joint is hidden. The board (2.855 x 0.19 x 0.29 m), shoe drop (0.325 m) and five rear intervals are estimates. A rear photograph would settle the spacing and corner joinery.
+
+[Before](jecheon-cheongpung-hanbyeongnu-rear-return-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-rear-return-after.jpg) use a 42 mm lens from Blender (-9.05, 5.78, 3.32) toward (-5.92, 2.73, 2.53). At height 2.98 m the original cap centers differed by 2.34 mm. Reimporting both GLBs gave 12 distinct rim points before and six after sharing the long rail's end post. At 2.14 m, ten rays previously missed the outer face and now hit five shoes and five board sections within 1 mm of the modeled profile.
+
+The [front](jecheon-cheongpung-hanbyeongnu-rear-return-front.jpg) and [wing approach](jecheon-cheongpung-hanbyeongnu-rear-return-oblique.jpg) retain the four by three bay raised hall, projecting brackets, swept roof and lower three by one bay wing. Stair clearance and both ridge sections passed reimport checks. The model fell from 1,223,796 to 1,221,676 bytes and from 23,313 to 23,277 triangles with one draw and no textures. No placement change. Verify center, grade and bearing before use.
+
+2024년 4월 24일 평면도 228쪽에서 본루 기둥 20번과 21번 옆에 뒤쪽 난간이 있고 22번은 익랑에 있다. 2007년 10월 18일 사진 3309와 3311에서 앞쪽 난간 받침이 연두색 띠를 지나 붉은 널 아래까지 내려온다. 이를 참고해 뒤쪽 널 크기를 2.855 x 0.19 x 0.29 m, 받침 길이를 마루 아래 0.325 m로 추정했다. 뒤쪽 난간 다섯 간격과 모서리 결구는 후면 사진으로 확인해야 한다.
+
+같은 42 mm 시점에서 전후를 비교했다. 2.34 mm 차이로 겹친 장식을 하나로 합쳐 높이 2.98 m에서 윗둘레 꼭짓점이 12곳에서 6곳으로 줄었다. 높이 2.14 m에서 받침 다섯 곳과 널 다섯 곳을 확인했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 공포, 팔작지붕과 낮은 익랑 세 칸을 대조하고 계단 통로와 두 용마루 단면을 검사했다. 배치는 바꾸지 않았다. 중심점과 지면 높이, 방위는 확인이 필요하다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the projecting stones between the narrow and middle crowns with [October 2012 view 01](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check whether the five equal modeled intervals agree with the curb joints after accounting for perspective. Recheck all three spans and hanging dragon stones. Preserve 1,064,884 bytes, 15,196 triangles and one draw as ceilings.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), test the five 1.704 m intervals between the middle and broad crown supports against [October 2012 view 01](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Compare curb joints after correcting for perspective before moving any stone. Preserve the three arches, hanging dragon heads, 1,064,884 bytes, 15,196 triangles and one draw as limits.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 2015년 8월 사진 3에서 좁은 홍예와 가운데 홍예 정상 사이의 돌출석과 줄눈을 대조한다. 원근을 고려해 모형의 다섯 등간격이 맞는지 확인한다. 홍예 세 칸과 용두석을 다시 검사하고 1,064,884바이트, 삼각형 15,196개와 드로 콜 1회 이내로 유지한다.
+다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 2015년 8월 사진 3에서 원근을 보정한 뒤 가운데와 넓은 홍예 정상 사이의 줄눈을 모형의 1.704 m 등간격 다섯 구간과 대조한다. 홍예 세 칸과 용두석을 보존하고 1,064,884바이트, 삼각형 15,196개, 그리기 1회 이내로 유지한다.
