@@ -19,19 +19,82 @@ function plateFor(name) {
   return tablePacks.get(pack).then(set => set?.[id]);
 }
 
+// Illustrative fit-outs. Use the storefront, never the player's entry position.
+function fitOut(kind, sk, name, shop) {
+  let seed = 2166136261;
+  const key = [sk, name, Math.round(shop?.x || 0), Math.round(shop?.z || 0)].join('|');
+  for (let i = 0; i < key.length; i++) seed = Math.imul(seed ^ key.charCodeAt(i), 16777619);
+  seed = (seed ^ (seed >>> 16)) >>> 0;
+  const palette = [
+    ['#deb57d', '#684633', '#355449', '#d8ad6e', '#f3ead9', '#866349'],
+    ['#bb7950', '#45332b', '#843f32', '#e6b578', '#ead7c0', '#905d3e'],
+    ['#d7c3a6', '#413d3a', '#264358', '#c49d63', '#eae8e1', '#b6a28e'],
+    ['#a67551', '#402b23', '#58413a', '#d0a770', '#d8be99', '#745443'],
+  ];
+  const [oak, trim, accent, brass, plaster, floor] = palette[(seed >>> 5) % palette.length];
+  return { seed, oak, trim, accent, brass, plaster, floor, layout: seed % 3, booth: !!(seed & 256) };
+}
+
+// Bake contact shadows and lamp pools once per visit. One small linear texture
+// reused by the single active room, no shadow maps or extra render passes.
+function floorLight(tex, W, D, solid, seats, lamps, seed, wood) {
+  const cv = tex.image, ctx = cv.getContext('2d'), n = cv.width, k = n / W, l = n / D;
+  ctx.fillStyle = '#dadada';
+  ctx.fillRect(0, 0, n, n);
+  if (wood) {
+    for (let i = 0; i < n * 2; i++) {
+      seed = Math.imul(seed, 1664525) + 1013904223 >>> 0;
+      ctx.fillStyle = seed & 8 ? '#59290825' : '#fff8eb40';
+      ctx.fillRect((seed >>> 8) % n, (seed >>> 19) % n, 5 + seed % 27, .75);
+    }
+  }
+  for (const [x, , z] of lamps) {
+    const u = n / 2 + x * k, v = n / 2 + z * l;
+    const light = ctx.createRadialGradient?.(u, v, 0, u, v, k * 2.3);
+    if (!light) continue;
+    light.addColorStop(0, '#fff8e6df'); light.addColorStop(1, '#fff5d900');
+    ctx.fillStyle = light; ctx.fillRect(u - k * 2.3, v - k * 2.3, k * 4.6, k * 4.6);
+  }
+  // Draw only the penumbra onto the map, keeping the hard rectangle off canvas.
+  ctx.shadowOffsetX = n * 2; ctx.fillStyle = '#000';
+  function shade(x, z, w, d, blur, color) {
+    ctx.shadowColor = color; ctx.shadowBlur = blur * k;
+    ctx.fillRect(x * k - n * 1.5, z * l + n / 2, w * k, d * l);
+  }
+  for (const [a, b, c, d] of solid) {
+    shade(a, b, c-a, d-b, .42, '#190f067a');
+    shade(a, b, c-a, d-b, .11, '#120d0938');
+  }
+  for (const [x, z] of seats) shade(x-.23, z-.23, .46, .46, .21, '#1a100b92');
+  ctx.shadowOffsetX = ctx.shadowBlur = 0; ctx.shadowColor = 'transparent';
+  tex.needsUpdate = true;
+}
+
 let SHR = null;
 function shared(THREE) {
   if (SHR?.THREE === THREE) return SHR;
-  const U = { uHS: { value: new THREE.Vector3(4, 5, 3) }, uTL: { value: new THREE.Vector2(0, 0) } };
+  const floorMap = document.createElement('canvas');
+  floorMap.width = floorMap.height = 256;
+  const U = { uFloor: { value: new THREE.CanvasTexture(floorMap) }, uHS: { value: new THREE.Vector3(4, 5, 3) }, uTL: { value: new THREE.Vector2(0, 0) } };
   const mat = new THREE.MeshStandardMaterial({ roughness: 0.75, metalness: 0.02 });
   // 가짜 조명: 바닥 가까이와 벽 구석은 어둡게, 바닥에는 타일,마루 줄눈(조명 개수를 늘리지 않아 바깥 셰이더 재컴파일 없음). 방 크기와 줄눈은 공용 uniform
   mat.onBeforeCompile = s => {
-    s.uniforms.uHS = U.uHS; s.uniforms.uTL = U.uTL;
+    s.uniforms.uFloor = U.uFloor; s.uniforms.uHS = U.uHS; s.uniforms.uTL = U.uTL;
     s.vertexShader = 'varying vec3 vRP;\n' + s.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\nvRP = (instanceMatrix * vec4(transformed, 1.)).xyz;');
-    s.fragmentShader = 'varying vec3 vRP;\nuniform vec3 uHS;\nuniform vec2 uTL;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.fragmentShader = 'varying vec3 vRP;\nuniform sampler2D uFloor; uniform vec3 uHS;\nuniform vec2 uTL;\n' + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       float ed = min(uHS.x - abs(vRP.x), uHS.y - abs(vRP.z));
       float ao = mix(.7, 1., smoothstep(0., 1.2, vRP.y)) * mix(.8, 1., smoothstep(0., 1.3, ed)) * mix(1., .88, smoothstep(uHS.z - .6, uHS.z, vRP.y));
-      if (abs(vRP.y) < .004 && uTL.x > 0.) { vec2 q = vRP.xz / uTL; q.x += step(uTL.y, uTL.x * .5) * mod(floor(q.y), 2.) * .5; vec2 f = abs(fract(q) - .5); ao *= (1. - .16 * max(step(.48, f.x), step(.48, f.y))) * (.95 + .1 * fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453)); }
+      if (abs(vRP.y) < .004) {
+        diffuseColor.rgb *= texture2D(uFloor, .5 + vec2(vRP.x, -vRP.z) / (2. * uHS.xy)).rgb * 1.14;
+        if (uTL.x > 0.) {
+          vec2 q = vRP.xz / uTL;
+          vec2 px = max(fwidth(q), vec2(.0001));
+          q.x += step(uTL.y, uTL.x * .5) * mod(floor(q.y), 2.) * .5;
+          vec2 edge = .5 - abs(fract(q) - .5);
+          vec2 grout = 1. - smoothstep(vec2(0.), .003 / uTL + px, edge);
+          ao *= (1. - .23 * max(grout.x, grout.y)) * (.94 + .12 * fract(sin(dot(floor(q), vec2(12.9898, 78.233))) * 43758.5453));
+        }
+      }
       diffuseColor.rgb *= ao;`).replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += diffuseColor.rgb * 0.42;');
   };
   const glow = new THREE.MeshBasicMaterial({ toneMapped: false }), cone = new THREE.MeshStandardMaterial({ roughness: 0.45, metalness: 0.35, side: THREE.DoubleSide });
@@ -56,12 +119,20 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   }[kind] || [9, 10, '#8a6a4b', '#3b2f2a', '#efe4d2', '#5b3a29', '#d9a066'];
   // 식당 천장: 동네 밥집은 밝은 천장, 고깃집과 술집은 덕트가 드러난 어두운 천장, 고깃집 바닥은 회색 타일
   if (kind === 'rest') { const dk = sk === 'meat' || sk === 'pub'; ST[3] = dk ? '#36302b' : '#ece6dc'; if (sk === 'meat') ST[2] = '#8a847c'; }
+  const fit = fitOut(kind, sk, name, opt.shop);
+  const { oak, trim, accent, brass, layout } = fit;
+  if (kind === 'cafe' || kind === 'rest') {
+    ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
+    if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = layout === 1 ? fit.plaster : trim; }
+    else if (sk !== 'meat') ST[2] = ['#baac98', '#bfb8aa', '#ad9b87'][layout];
+  }
+  if (kind === 'conv') ST[5] = ['#276354', '#275978', '#9d432a'][layout];
   const cafe = kind !== 'conv', W = ST[0], Dp = ST[1], H = kind === 'kara' ? 2.8 : 3.2;
   // 실제 체인 상호가 같아도 그 브랜드 색과 실내 디자인(트레이드 드레스)은 흉내 내지 않고 업종 기본 색만 씁니다.
   const c1 = ST[5], c2 = ST[6];
   const boxes = [], glow = [], cyl = [], solid = [], cone = [], glowC = [], lights = [], cast = [];
   const B = (arr, x, y, z, sx, sy, sz, col, block) => { arr.push([x, y, z, sx, sy, sz, col]); if (block) solid.push([x - sx / 2, z - sz / 2, x + sx / 2, z + sz / 2]); };
-  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(name.length * 977 + 13);
+  const rnd = (s => () => (s = (s * 16807) % 2147483647) / 2147483647)(1 + fit.seed % 2147483646);
   // 방: 바닥, 천장, 벽 4면(앞벽은 문 자리 비움). 문은 +z 쪽 벽 가운데.
   B(boxes, 0, -0.05, 0, W, 0.1, Dp, ST[2]);
   B(boxes, 0, H + 0.05, 0, W, 0.1, Dp, ST[3]);
@@ -107,8 +178,17 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     //   테이블마다 수저통, 호출벨, 휴지. 고깃집은 불판과 은색 배기 덕트, 둥근 의자. 술집, 치킨집은 초록 병과 갈색 병, 유리 냉장고.
     //   서울 동네 식당에서 흔한 배치를 따른 예시이며 특정 가게의 실제 내부가 아니다.
     const grill = sk === 'meat', drink = sk === 'pub' || sk === 'chicken' || grill, KZ = -Dp / 2 + 1.7;
-    const wood = grill ? '#6b4b36' : '#9a7350', wood2 = grill ? '#3e2c20' : '#5e4330', steel = '#c3c8cd';
-    wainscot(KZ, grill ? '#4a3a2e' : '#7a5a3c');
+    const wood = grill ? trim : oak, wood2 = trim, steel = '#c3c8cd';
+    wainscot(KZ, trim);
+    // Lit lattice panels above the left dado, with either fine or wide mullions.
+    for (const z of [-1.92, .65, 3.22]) {
+      const x = -W / 2;
+      B(boxes, x+.08, 1.93, z, .05, 1.53, 1.94, trim);
+      B(glow, x+.11, 1.93, z, .012, 1.39, 1.8, ['#f2d39f', '#ffebb9', '#d6ded6'][layout]);
+      for (let i = -3; i <= 3; i++) B(boxes, x+.14, 1.93, z+i*.24, .048, 1.4, .035, trim);
+      for (const h of [1.44, 1.56, 2.31, 2.43]) B(boxes, x+.15, h, z, .04, .035, 1.82, trim);
+    }
+    for (const z of [-2.85, -.45, 2.1, 4.55]) B(boxes, 0, H-.08, z, W-.1, .16, .16, trim);
     // 주방 칸막이: 배식 창구(x -2.6..0.4, 높이 1.05..2.0), 오른쪽 출입구(x 2.5..3.5, 위에 천 가림막)
     const PW0 = -2.6, PW1 = 0.4, KD0 = 2.5, KD1 = 3.5;
     B(boxes, (-W / 2 + PW0) / 2, H / 2, KZ, PW0 + W / 2, H, 0.12, wall); B(boxes, (PW1 + KD0) / 2, H / 2, KZ, KD0 - PW1, H, 0.12, wall); B(boxes, (KD1 + W / 2) / 2, H / 2, KZ, W / 2 - KD1, H, 0.12, wall);
@@ -133,8 +213,19 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(glow, -0.8, H - 0.03, kz + 0.9, 4.5, 0.02, 0.12, '#ffffff');
     person(-2.4, kz + 1.02, Math.PI, 'staff', '#f4f4f4', 0, null, 'cook'); // 주방장: 화구를 본다
     // 홀 테이블
-    const T7 = [[-2.75, -1.85], [0, -1.85], [2.75, -1.85], [-2.75, 1.0], [0, 1.0], [2.75, 1.0], [-2.9, 3.45]];
+    const pitch = [2.75, 2.52, 2.86][layout], stagger = [0, .46, -.35][layout];
+    const T7 = [[-pitch, -1.85], [0, -1.85 + Math.max(0, stagger)], [pitch, -1.85],
+      [-pitch, 1], [0, 1 + stagger], [pitch, 1], [-2.9, 3.45]];
     for (const [tx, tz] of T7) {
+      const booth = !drink && tx !== 0 && (fit.booth || sk === 'burger');
+      if (booth) for (const sd of [-1, 1]) {
+        const z = tz + sd * .65;
+        B(boxes, tx, .185, z, 1.31, .37, .44, trim);
+        B(boxes, tx, .42, z, 1.33, .1, .46, accent);
+        B(boxes, tx, .76, z+sd*.24, 1.33, .69, .1, accent);
+        B(boxes, tx, 1.12, z+sd*.24, 1.35, .035, .12, oak);
+        for (let i = -3; i <= 3; i++) B(boxes, tx+i*.17, .8, z+sd*.24, .012, .57, .106, trim);
+      }
       B(boxes, tx, 0.73, tz, 1.3, 0.04, 0.8, wood); B(boxes, tx, 0.705, tz, 1.26, 0.03, 0.76, wood2);
       if (grill) { cyl.push([tx, 0.36, tz, 0.09, 0.7, '#2b2b2b']); B(boxes, tx, 0.02, tz, 0.6, 0.04, 0.5, '#2b2b2b'); }
       else for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, tx + a * 0.58, 0.355, tz + b * 0.33, 0.045, 0.71, 0.045, '#2b2b2b');
@@ -144,13 +235,16 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
       cyl.push([tx + .57, .7625, tz + .18, .04, .025, '#1f1f1f'], [tx + .57, .781, tz + .18, .018, .012, '#e03131']);
       B(boxes, tx - .52, .795, tz, .2, .09, .11, '#f7f7f7');
       cyl.push([tx - .57, .795, tz + .2, .035, .09, '#c9ced3'], [tx - .57, .795, tz - .2, .035, .09, '#c9ced3']);
-      if (grill) { cyl.push([tx, 0.77, tz, 0.21, 0.03, '#2a2a2a'], [tx, 0.79, tz, 0.18, 0.01, '#6a6a6a'], [tx, (H + 1.5) / 2, tz, 0.13, H - 1.5, '#8f979e']); cone.push([tx, 1.38, tz, 0.3, 0.26, '#a3aab0']); glowC.push([tx, 0.786, tz, 0.15, 0.004, '#ff7a2f']); }
-      else { cone.push([tx, H - 0.72, tz, 0.26, 0.24, grill ? '#2b2b2b' : '#3a3330']); glowC.push([tx, H - 0.82, tz, 0.08, 0.04, '#ffe2b0']); cyl.push([tx, H - 0.3, tz, 0.006, 0.6, '#222']); }
+      if (grill) {
+        for (let i = 0; i < 8; i++) cyl.push([tx, 1.55 + i * .12, tz, .141, .022, '#555b61']);
+        cyl.push([tx, 1.25, tz, .31, .028, '#595351'], [tx, 2.52, tz, .16, .12, '#70767c']);
+        cyl.push([tx, 0.77, tz, 0.21, 0.03, '#2a2a2a'], [tx, 0.79, tz, 0.18, 0.01, '#6a6a6a'], [tx, (H + 1.5) / 2, tz, 0.13, H - 1.5, '#8f979e']); cone.push([tx, 1.38, tz, 0.3, 0.26, '#a3aab0']); glowC.push([tx, 0.786, tz, 0.15, 0.004, '#ff7a2f']); }
+      else { cone.push([tx, H - 0.72, tz, 0.26, 0.24, layout === 1 ? brass : accent]); glowC.push([tx, H - 0.82, tz, 0.08, 0.04, '#ffe2b0']); cyl.push([tx, H - 0.3, tz, 0.006, 0.6, '#222']); }
       if (drink) { cyl.push([tx + .27, .87, tz, 0.035, 0.24, '#2e8b57'], [tx - .27, .87, tz, 0.035, 0.24, sk === 'chicken' ? '#6b3a1e' : '#2e8b57']); cyl.push([tx + .35, .785, tz, 0.025, 0.07, '#e8f4ee']); }
       for (const sd of [-1, 1]) for (const u of [-0.35, 0.35]) {
         const cx = tx + u, cz = tz + sd * 0.65;
         if (drink) { cyl.push([cx, 0.22, cz, 0.17, 0.44, grill ? '#7f878e' : '#7a2e1f'], [cx, 0.445, cz, 0.175, 0.02, '#2b2b2b']); } // 고깃집 둥근 의자(뚜껑 안에 옷 넣는)
-        else { B(boxes, cx, 0.45, cz, 0.42, 0.04, 0.4, wood2); B(boxes, cx, 0.76, cz + sd * 0.19, 0.42, 0.5, 0.035, wood2); for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, cx + a * 0.18, 0.22, cz + b * 0.17, 0.03, 0.44, 0.03, '#2a2a2a'); }
+        else if (!booth) { B(boxes, cx, 0.45, cz, 0.42, 0.04, 0.4, wood2); B(boxes, cx, 0.76, cz + sd * 0.19, 0.42, 0.5, 0.035, wood2); for (const a of [-1, 1]) for (const b of [-1, 1]) B(boxes, cx + a * 0.18, 0.22, cz + b * 0.17, 0.03, 0.44, 0.03, '#2a2a2a'); }
         seats.push([cx, cz, sd > 0 ? Math.PI : 0, drink ? .455 : .47]);
       }
     }
@@ -372,17 +466,56 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   } else if (!cafe) {
     // 천장 조명 줄, 진열대 3줄, 뒤쪽 냉장고, 계산대(입구 왼쪽), 담배 진열장
     for (let i = -1; i <= 1; i++) B(glow, i * 2.6, H - 0.02, -0.5, 0.25, 0.04, Dp - 2, '#ffffff');
+    // Shelf ends face the entrance. Shorten one bay to break up the aisles.
+    const packColors = ['#ae3929', '#efb43b', '#f6e9c4', '#366969', '#536e8d', '#804125', '#719a56'];
     for (const gx of [-2.4, 0, 2.4]) {
-      B(boxes, gx, 0.75, -1.2, 0.9, 1.5, 5.2, '#d9d9d6', 1);
-      for (let tier = 0; tier < 4; tier++) for (const side of [-1, 1]) for (let k = 0; k < 13; k++) {
-        const h = 0.16 + rnd() * 0.12, col = `hsl(${Math.floor(rnd() * 360)},${55 + rnd() * 35}%,${45 + rnd() * 20}%)`;
-        B(boxes, gx + side * 0.36, 0.22 + tier * 0.36 + h / 2, -3.5 + k * 0.36, 0.2, h, 0.26, col);
+      const end = 1.4 - (gx === (layout-1)*2.4 ? .72 : 0), length = end+3.8;
+      const z = end - length/2;
+      B(boxes, gx, .75, z, .52, 1.5, length, '#b5afa2');
+      solid.push([gx-.45,-3.8,gx+.45,end+.18]);
+      for (let tier = 0; tier <= 4; tier++) {
+        const y = .18+tier*.335;
+        B(boxes, gx, y, z, .9, .035, length, '#efebe3');
+        if (tier === 4) break;
+        for (const side of [-1,1]) {
+          B(boxes, gx+side*.45, y, z, .01, .035, length, tier%2 ? '#f9d679' : '#edebdd');
+          for (let k = 0; k < 13; k++) {
+            const pos = -3.56+k*.38;
+            if (pos+.15 > end) break;
+            const h = .18+rnd()*.11, col = packColors[(layout+tier+Math.floor(k/3)+Math.round(gx)+4)%7];
+            B(boxes, gx+side*.35, y+.02+h/2, pos, .16, h, .31, col);
+            B(boxes, gx+side*.433, y+.13, pos, .008, .058, .19, '#fff0cb');
+          }
+        }
+        B(boxes, gx, y, end+.088, .9, .04, .176, '#e4e0d9');
+        for (let j = -2; j <= 2; j++) {
+          const x = gx+j*.166, h = .19+.035*(tier%3);
+          const col = packColors[(tier+layout+Math.round(gx)+4)%7];
+          B(boxes, x, y+.02+h/2, end+.08, .142,h,.125,col);
+          B(boxes, x, y+.13, end+.145, .098,.068,.007, '#f8e8bf');
+          B(boxes, x, y+.08, end+.145, .064,.012,.007, accent);
+        }
       }
+      B(boxes, gx, 1.55, end+.07, .9, .15, .12, c1);
+      B(boxes, gx, .08, z+.08, .85, .16, length+.16, '#676561');
     }
-    B(boxes, 0, 1.1, -Dp / 2 + 0.45, W - 0.4, 2.2, 0.8, '#bfc4c8', 1);
+    // Place the products in front of the luminous back panel, behind the door rails.
+    B(boxes, 0, 1.1, -Dp/2+.29, W-.4, 2.2, .56, '#676c70');
+    solid.push([-W/2+.2, -Dp/2, W/2-.2, -Dp/2+.89]);
     for (let k = 0; k < 7; k++) {
-      B(glow, -W / 2 + 0.75 + k * 1.08, 1.15, -Dp / 2 + 0.86, 1, 1.9, 0.02, '#e9f6ff');
-      for (let r = 0; r < 4; r++) for (let q = 0; q < 6; q++) B(boxes, -W / 2 + 0.38 + k * 1.08 + q * 0.15, 0.42 + r * 0.46, -Dp / 2 + 0.7, 0.08, 0.22, 0.08, `hsl(${Math.floor(rnd() * 360)},70%,55%)`);
+      const x = (k-3)*1.07;
+      B(glow, x, 1.15, -4.92, 1.015, 1.87, .016, '#d5eafa');
+      for (let r = 0; r < 5; r++) {
+        const y = .27+r*.36;
+        B(boxes, x, y, -4.76, 1.035,.032,.31,'#f5f5f1');
+        for (let q = 0; q < 6; q++) {
+          const bx = x-.4+q*.16, col = packColors[(r+k+layout+Math.floor(q/3))%7];
+          B(boxes, bx, y+.128,-4.75, .112,.222,.115,col);
+          B(boxes, bx, y+.13,-4.69, .103,.056,.01,'#f8f4e3');
+          if (r%2) B(boxes,bx,y+.264,-4.75,.069,.052,.07,col);
+        }
+      }
+      B(boxes, x+.43, 1.15,-4.59,.033,.64,.055,'#35383d');
     }
     B(boxes, -W / 2 + 1.4, 0.5, Dp / 2 - 2.6, 2.4, 1, 0.7, c1, 1); B(boxes, -W / 2 + 1.4, 1.02, Dp / 2 - 2.6, 2.5, 0.05, 0.8, '#eeeeee');
     B(boxes, -W / 2 + 1.0, 1.25, Dp / 2 - 2.55, 0.35, 0.4, 0.05, '#222'); // 포스기
@@ -397,34 +530,105 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     spots.push([W / 2 - 1.2, Dp / 2 - 2.2, 'water', '♨️']);
     spots.push([-1.2, -2.6, 'shelf', '🍪', 0], [1.2, -2.6, 'shelf', '🍜', 1], [0, -Dp / 2 + 1.6, 'shelf', '🥤', 2]); // 진열대 둘러보기
     // 진열대 가격표 띠, 아이스크림 냉동고(위 유리 빛), 계산대 셀프 커피 기계와 컵, 통로 위 분류 표지, 입구 우산꽂이
-    for (const gx of [-2.4, 0, 2.4]) for (let tier = 0; tier < 4; tier++) for (const side of [-1, 1]) B(boxes, gx + side * 0.465, 0.2 + tier * 0.36, -1.2, 0.006, 0.03, 5.1, tier % 2 ? '#f3e27a' : '#f4f4f4');
     B(boxes, W / 2 - 0.45, 0.42, 2.1, 0.75, 0.84, 0.8, '#f2f4f7', 1); B(glow, W / 2 - 0.45, 0.85, 2.1, 0.68, 0.01, 0.72, '#cfeaff');
     for (let q = 0; q < 6; q++) B(boxes, W / 2 - 0.65 + (q % 3) * 0.2, 0.8, 1.9 + (q >> 1 & 1) * 0.35, 0.16, 0.05, 0.1, `hsl(${q * 55},70%,62%)`);
     B(boxes, -W / 2 + 2.1, 1.25, Dp / 2 - 2.6, 0.38, 0.42, 0.38, '#1f1f1f'); B(glow, -W / 2 + 2.1, 1.32, Dp / 2 - 2.4, 0.12, 0.08, 0.005, '#ffcf7a'); cyl.push([-W / 2 + 2.45, 1.12, Dp / 2 - 2.6, 0.04, 0.16, '#f3efe8']);
     for (const gx of [-2.4, 0, 2.4]) { B(boxes, gx, H - 0.5, 1.2, 0.7, 0.2, 0.03, c1); B(boxes, gx, H - 0.25, 1.2, 0.01, 0.3, 0.01, '#666'); }
     cyl.push([1.6, 0.3, Dp / 2 - 0.35, 0.14, 0.6, '#5c6b73']);
   } else {
-    // 카페: 펜던트 조명, 뒤쪽 계산대와 커피 머신, 메뉴판, 테이블 4개와 의자, 화분
-    B(boxes, 0, 0.5, -Dp / 2 + 1.6, W - 2, 1, 0.7, c1, 1); B(boxes, 0, 1.03, -Dp / 2 + 1.6, W - 1.9, 0.06, 0.8, '#d8cbb8');
-    B(boxes, -1.2, 1.3, -Dp / 2 + 1.55, 0.7, 0.5, 0.45, '#9aa0a6'); B(boxes, 0.4, 1.2, -Dp / 2 + 1.5, 0.3, 0.3, 0.3, '#222');
-    B(boxes, 0, 0.9, -Dp / 2 + 0.3, W - 0.4, 1.8, 0.5, '#6d4c37', 1);
-    for (let k = 0; k < 6; k++) cyl.push([-2.5 + k * 0.9, 1.92, -Dp / 2 + 0.3, 0.07, 0.12, '#f3efe8']); // 컵
+    // Fluted counter, brass toe kick and back bar. Keep the menu unobstructed.
+    const zBar = -Dp/2 + 1.6;
+    B(boxes, 0, .5, zBar, W-2, 1, .7, trim, 1);
+    B(boxes, 0, 1.03, zBar, W-1.9, .06, .8, '#e6dccb');
+    B(boxes, 0, .12, zBar+.36, 7, .05, .04, brass);
+    for (let i = -28; i <= 28; i++) B(boxes, i*.122, .56, zBar+.37, .092, .82, .04, layout === 1 ? oak : accent);
+    B(glow, 0, .968, zBar+.389, 6.96, .014, .008, '#ffdfa1');
+    B(boxes, 0, .51, -4.7, W-.4, 1.02, .5, trim, 1);
+    B(boxes, 0, 1.035, -4.7, W-.4, .03, .55, oak);
+    for (const side of [-1, 1]) for (const y of [1.55, 2.07, 2.59]) {
+      B(boxes, side*2.92, y, -4.79, 2.2, .044, .3, trim);
+      B(glow, side*2.92, y-.029, -4.68, 2.12, .012, .06, '#ffd190');
+      for (let i = 0; i < 8; i++) {
+        const x = side*(2.04+i*.25), h = .18 + rnd()*.12;
+        const bag = [accent, '#e8d4ac', trim, '#b2734c'][Math.floor(rnd()*4)];
+        B(boxes, x, y+.022+h/2, -4.77, .16, h, .12, bag);
+        B(boxes, x, y+.04+h*.45, -4.707, .09, .07, .008, '#f7e9cb');
+      }
+    }
+    // Twin group espresso machine with a recessed work area, portafilters and cups.
+    const steel = '#a7afb2', china = '#fff6e9';
+    B(boxes, -1.12, 1.28, zBar-.14, .85, .44, .16, trim);
+    B(boxes, -1.12, 1.1, zBar, .87, .08, .5, steel);
+    B(boxes, -1.12, 1.46, zBar, .9, .17, .48, accent);
+    for (const x of [-1.33, -.91]) {
+      cyl.push([x, 1.35, zBar+.12, .066, .056, steel], [x, 1.188, zBar+.12, .052, .096, china]);
+      B(boxes, x, 1.34, zBar+.23, .032, .029, .2, '#221e1a');
+      for (let j = -1; j <= 1; j++) {
+        B(glow, x+j*.047, 1.47, zBar+.245, .022, .02, .008, '#ffdfaa');
+        cyl.push([x+j*.12, 1.59, zBar, .047, .09, china]);
+      }
+    }
+    B(boxes, .38, 1.17, zBar, .08, .22, .08, trim);
+    B(boxes, .38, 1.35, zBar, .41, .27, .06, '#242326');
+    B(glow, .38, 1.35, zBar+.033, .37, .22, .01, '#a7c9bc');
+    for (let i = 0; i < 4; i++) {
+      const x = 1.38+i*.32;
+      cyl.push([x, 1.22, zBar, .103, .32, '#634335'], [x, 1.39, zBar, .11, .035, brass]);
+      B(boxes, x, 1.21, zBar+.102, .114, .09, .008, china);
+    }
     counter.push(0, -Dp / 2 + 2.6);
     clerk(0.9, -Dp / 2 + 0.95, 0);
-    // 계산대 왼쪽 케이크, 빵 유리 진열장(불 켜짐), 벽 액자, 창가 바 테이블
-    B(boxes, -2.6, 1.25, -Dp / 2 + 1.6, 1.3, 0.45, 0.62, '#efe9df'); B(glow, -2.6, 1.25, -Dp / 2 + 1.92, 1.22, 0.38, 0.01, '#fff3dd');
-    for (let i = 0; i < 5; i++) cyl.push([-3.1 + i * 0.25, 1.12, -Dp / 2 + 1.6, 0.08, 0.08, ['#f6e3c8', '#7b3f2a', '#f4a6c0', '#e9c46a', '#f6e3c8'][i]]);
+    // Open-front two-tier pastry case. No transparent sorting or extra material.
+    for (const y of [1.07, 1.29, 1.51]) {
+      B(boxes, -2.6, y, zBar, 1.4, .02, .59, trim);
+      B(glow, -2.6, y-.012, zBar+.26, 1.34, .008, .028, '#ffe8b6');
+    }
+    for (const x of [-3.28, -1.92]) for (const z of [zBar-.27, zBar+.27]) B(boxes, x, 1.29, z, .027, .46, .027, brass);
+    for (const y of [1.08, 1.3]) for (let i = 0; i < 5; i++) {
+      const x = -3.12+i*.26, z = zBar+.05;
+      const icing = ['#fedfa7', '#7b432a', '#e79da0', '#b1c288', china][(i+layout)%5];
+      cyl.push([x,y+.008,z,.112,.016,china], [x,y+.06,z,.086,.088,icing],
+        [x,y+.11,z,.09,.018,china], [x+.022,y+.14,z,.027,.042,'#ce473e']);
+    }
+    wainscot(-3.02, trim);
     for (const [z, col] of [[-1.6, '#7c9a8e'], [0.4, '#c9a77c'], [2.2, '#a26b5a']]) { B(boxes, -W / 2 + 0.07, 1.75, z, 0.03, 0.62, 0.48, '#2b2b2b'); B(boxes, -W / 2 + 0.09, 1.75, z, 0.01, 0.54, 0.4, col); }
     B(boxes, W / 2 - 0.3, 1.0, 0.8, 0.45, 0.04, 2.4, '#b88b5a'); for (let k = 0; k < 3; k++) { cyl.push([W / 2 - 0.75, 0.36, -0.1 + k * 0.85, 0.03, 0.72, '#2b2b2b'], [W / 2 - 0.75, 0.73, -0.1 + k * 0.85, 0.18, 0.04, '#3b3b3b']); seats.push([W / 2 - 0.75, -0.1 + k * 0.85, Math.PI / 2, .75]); }
     solid.push([W / 2 - 0.55, -0.4, W / 2, 2.0]);
-    const T = [[-2.6, -0.6], [2.6, -0.6], [-2.6, 2.2], [2.6, 2.2]];
-    for (const [tx, tz] of T) {
-      cyl.push([tx, 0.37, tz, 0.05, 0.74, '#2b2b2b'], [tx, 0.75, tz, 0.45, 0.04, '#b88b5a']);
-      for (const s of [-1, 1]) { cyl.push([tx + s * 0.85, 0.22, tz, 0.2, 0.45, '#3b3b3b']); seats.push([tx + s * 0.85, tz, s < 0 ? Math.PI / 2 : -Math.PI / 2, .445]); }
-      cone.push([tx, H - 0.58, tz, 0.24, 0.26, '#1c1c1c']); glowC.push([tx, H - 0.7, tz, 0.07, 0.04, '#ffd58a']); cyl.push([tx, H - 0.25, tz, 0.01, 0.5, '#111']);
-      solid.push([tx - 0.5, tz - 0.5, tx + 0.5, tz + 0.5]);
+    // Keep table centres, seats, pendant lamps, service and collision in one coordinate system.
+    const layouts = [
+      [[-2.54,-.72], [2.07,-.72], [-2.54,2.18], [2.07,2.18]],
+      [[-2.9,-.65], [1.85,-.5], [-2.9,2.14], [1.85,2.27]],
+      [[-2.15,-.90], [2.0,-.38], [-2.7,1.93], [2.0,2.48]],
+    ];
+    for (const [tx, tz] of layouts[layout]) {
+      const along = layout === 1 || (layout === 2 && tx < 0);
+      const ink = '#302b28';
+      cyl.push([tx,.37,tz,.043,.74,ink], [tx,.022,tz,.275,.044,trim]);
+      if (along) B(boxes, tx,.745,tz, .94,.05,.94,oak);
+      else cyl.push([tx,.75,tz,.46,.04,oak], [tx,.72,tz,.44,.025,trim]);
+      for (const side of [-1,1]) {
+        const dx = along ? 0 : side, dz = along ? side : 0, x = tx+dx*.85, z = tz+dz*.85;
+        for (const a of [-1,1]) for (const b of [-1,1]) B(boxes, x+a*.166,.2,z+b*.166,.039,.4,.039,trim);
+        B(boxes, x,.4225,z,.42,.055,.42,accent);
+        B(boxes, x+dx*.202,.705,z+dz*.202, along ? .42 : .046,.19,along ? .046 : .42,oak);
+        for (const a of [-.166,.166]) B(boxes, x+dx*.2+dz*a,.54,z+dz*.2+dx*a,.036,.24,.036,trim);
+        seats.push([x,z,Math.atan2(-dx,-dz),.45]);
+      }
+      cyl.push([tx,.83,tz,.055,.12,china], [tx,.925,tz,.025,.09,'#678158']);
+      cone.push([tx,H-.72,tz,.255,.26,layout === 2 ? brass : accent]);
+      glowC.push([tx,H-.85,tz,.11,.034,'#ffd58a']);
+      cyl.push([tx,H-.32,tz,.009,.64,ink], [tx,H-.59,tz,.06,.1,brass]);
+      solid.push([tx-.5,tz-.5,tx+.5,tz+.5]);
     }
-    for (const [px, pz] of [[-W / 2 + 0.5, Dp / 2 - 0.6], [W / 2 - 0.5, Dp / 2 - 0.6]]) { cyl.push([px, 0.25, pz, 0.25, 0.5, '#a0522d'], [px, 0.85, pz, 0.38, 0.8, '#3f7d3a']); solid.push([px - 0.35, pz - 0.35, px + 0.35, pz + 0.35]); }
+    for (const px of [-3.95,3.95]) {
+      const pz = 4.32;
+      cyl.push([px,.265,pz,.246,.53,trim], [px,.51,pz,.27,.08,oak], [px,.96,pz,.035,.88,'#60513a']);
+      for (let i = 0; i < 12; i++) {
+        const a = i*2.4, r = .22*(1-i/18);
+        cyl.push([px+Math.cos(a)*r,.81+i*.074,pz+Math.sin(a)*r,.16,.23,i%2 ? '#476945' : '#638051']);
+      }
+      solid.push([px-.35,pz-.35,px+.35,pz+.35]);
+    }
     for (let i = -1; i <= 1; i += 2) B(glow, i * 2.2, H - 0.02, -2.5, 1.4, 0.03, 0.3, '#ffe2b0');
   }
   // 걸레받이: 밝은 방의 세 벽 아래 띠 (식당은 허리 판이 있다)
@@ -444,6 +648,7 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   // 재질: 인스턴스 색 + 실내라 낮밤 관계없이 밝게(자기 색 일부를 자체발광으로)
   // 재질은 모듈에 하나씩 두고 가게를 바꿔도 다시 쓴다: 나갈 때 재질을 버리면 셰이더 프로그램도 풀려서 다음 가게에 들어갈 때마다 다시 컴파일됐다(폰에서 들어갈 때 끊김)
   const SH = shared(THREE), g = new THREE.Group(), mat = SH.mat;
+  floorLight(SH.U.uFloor.value, W, Dp, solid, seats, cone, fit.seed, kind === 'cafe');
   SH.U.uHS.value.set(W / 2, Dp / 2, H);
   const TL = { conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   SH.U.uTL.value.set(...TL);

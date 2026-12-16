@@ -842,7 +842,7 @@ export async function createCityInteract(g) {
     // 손님과 직원은 거리 시민 모델이 준비됐으면 실제 시민으로(shop-people.js), 아니면 예전 간단한 인형으로
     const N = g.npc?.(), real = !!(N?.meshes?.length && N.pool), lowDev = /[?&]lowspec=1/.test(location.search) || !!globalThis.matchMedia?.('(pointer: coarse)').matches;
     const [mod, spm] = await Promise.all([roomMod ||= import(new URL('interact/interiors.js', D.baseURI).href), real ? (peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href)).catch(() => null) : null, new Promise(r => setTimeout(r, 450))]);
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, low: lowDev, real: real && !!spm, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
