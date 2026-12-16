@@ -506,8 +506,20 @@ At each corner, upward rays on three lines under both perpendicular assemblies s
 
 국가유산청 기록과 2024년 조사 보고서 230쪽에서 이건한 청풍문화유산단지의 정면 네 칸, 측면 세 칸 본루와 세 칸에 한 칸인 익랑을 확인했다. 정면과 계단 쪽에서 높은 마루와 팔작지붕, 낮은 맞배지붕의 연결을 대조했다. 2007년 10월 18일 사진 3309의 오른쪽 앞 기둥 위에서 아래 살미는 위로 휘고 위 살미는 더 길고 평평하다. 두 끝이 거의 붙어 있던 형상을 고쳤다. 기둥 중심에서 0.56 m와 0.76 m라는 길이, 다른 면의 반복과 단면은 추정이다. 같은 시점에서 전후를 비교하고 본루 모서리 72곳과 익랑 24곳을 검사했다. 실제 결구와 채색, 중심점, 지면 높이와 방위는 확인이 필요하다.
 
+### Stair wing post heads / 익랑 기둥머리
+
+[3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), 18 October 2007, show the relocated pavilion from opposite sides of the front. In 3309 the outer wing post is about 17 pixels wide at 1280 pixels across. The two main arms stand out against the sky, but the single wing tip merges with the eave. In 3311 the near post is about 32 pixels wide. The beam still hides the end, so neither ratio warrants changing the estimated 0.42 m reach. The dark strip with pale marks immediately under the capital is about 7 to 8 pixels high in 3311. A quarter of the modeled 0.244 m shaft diameter gives roughly 0.06 m. The color, slight flare and repetition on hidden faces are inferred. The pale motifs and fastenings are omitted.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-collar-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-collar-after.jpg) use a 58 mm lens at Blender (-13.33, -2.83, 2.97) toward (-11.96, -1.18, 3.52). The old red shaft continued to the capital. Reusing the intermediate ring for the band makes the taper linear up to 3.38 m. The capital covers the last 10 mm of the strip. Two lines on each of eight posts sampled the packed colors at 3.375, 3.385 and 3.435 m. All 48 were timber before. Afterward 16 were timber and 32 dark. Both imports passed 72 main and 24 wing arm probes.
+
+Compare the [front](jecheon-cheongpung-hanbyeongnu-wing-collar-front.jpg) and [stair approach](jecheon-cheongpung-hanbyeongnu-wing-collar-oblique.jpg) with the [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) and 3311. The open four by three bay hall retains its raised deck and lifted hip-and-gable roof. The three by one bay stair wing meets it under the left hip. The Y-up export remains 20.70 x 8.51 x 10.45 m, 23,103 triangles and one draw, now 1,201,368 bytes. The existing map entry is unchanged. Verify the plinth center, grade and bearing before placement.
+
+2007년 10월 18일 사진 3309와 3311에서 익랑 기둥 폭은 각각 약 17픽셀과 32픽셀이다. 본루의 두 살미와 달리 익랑 살미 끝은 처마 부재에 가려 추정 돌출 길이 0.42 m를 유지했다. 3311에서 기둥머리 아래 어두운 띠는 약 7~8픽셀이다. 모형 지름 0.244 m를 기준으로 높이를 0.06 m로 추정했다. 기존 중간 단면을 띠 아래로 옮겨 그 아래는 직선으로 좁아진다. 색과 안쪽 반복은 추정이며 밝은 무늬와 고정 방식은 생략했다.
+
+같은 시점에서 전후를 대조했다. 기둥 여덟 개에서 검사한 48곳은 모두 붉은 나무였고 수정 후 32곳에서 어두운 띠를 확인했다. 본루 살미 72곳과 익랑 살미 24곳도 검사했다. 정면과 계단 쪽에서 본루 네 칸에 세 칸의 높은 마루와 팔작지붕, 세 칸에 한 칸인 익랑 맞배지붕의 연결을 확인했다. 기존 지도 등록은 그대로 두었다. 배치 전 기단 중심과 지면 높이, 방위를 검증해야 한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the recess of the tenth joint course with the ninth under the dragon in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). Check whether shadow or mortar explains the contrast before changing the estimated 20 mm and 4 mm depths. Keep the three unequal spans and the limits of 1,047,892 bytes, 14,956 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the lateral projection of the curb supports in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) and [October 2012, views 01 to 04](https://dapsa.kr/blog/?p=48137). Check against adjacent curb thickness before revising. Preserve all three spans and pendant stones within 1,047,892 bytes, 14,956 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2006년 2월 20일 사진에서 용두석 아래 열째 단과 아홉째 단의 줄눈을 비교한다. 명암 차이가 그림자나 모르타르 때문인지 확인한 뒤 추정 깊이 20 mm와 4 mm의 수정 여부를 판단한다. 폭이 다른 홍예 세 칸을 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2015년 8월 사진 3과 2012년 10월 사진 01부터 04까지에서 받침돌 돌출 길이를 인접한 가장자리 돌 두께와 비교한 뒤 수정 여부를 정한다. 세 홍예와 용두석을 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.

@@ -28,6 +28,7 @@ PALETTE = {
     "ochre": (0.64, 0.29, 0.087),
     "tile": (0.117, 0.122, 0.126),
     "ridge": (0.154, 0.151, 0.145),
+    "collar": (0.048, 0.021, 0.026),
     "plaque": (0.016, 0.012, 0.014),
 }
 
@@ -90,6 +91,12 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None, *, seated
     elif group == "wing-posts-and-piers" and color == "wood":
         faces = faces[1:-1]  # Seated in the pier and capital.
     mesh(group, color, points, faces, 0.14)
+    if group == "wing-posts-and-piers" and color == "wood":
+        # The last strip meets the capital at 3.44 m. Shade the round
+        # band independently without a second overlapping cylinder.
+        _, _, colors, smooth = parts[group]
+        colors[-sides:] = [(*PALETTE["collar"], 1)] * sides
+        smooth[-sides:] = [True] * sides
 
 
 def tube(group, color, path, radius, sides=6, variation=0):
@@ -740,7 +747,8 @@ def build_wing():
         for y, number in ((-1.08, i+1), (1.08, 25-i)):
             wing_support(x, y, level, number)
             post("wing-posts-and-piers", "wood", x, y,
-                 [(level-0.48, 0.14, 0.14), (2.75, 0.131, 0.131), (3.55, 0.12, 0.12)], 8)
+                 [(level-0.48, 0.14, 0.14),
+                  (3.38, 0.122, 0.122), (3.45, 0.124, 0.124)], 8)
             bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1)
     # The outer rail steps once. Its fascia runs past the inner treads.
     for start, end, level, next_level, count, intervals in (
@@ -1175,15 +1183,29 @@ def review(before=False):
                         dx, dy = (reach, cross) if axis == 0 else (cross, reach)
                         origin = (sx*(5.65+dx), sy*(3.63+dy), start)
                         hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.095)
-                        assert (hit and abs(pt.z-expected) < .001) == (not before), (origin, pt)
+                        assert hit and abs(pt.z-expected) < .001, (origin, pt)
     print("72 corner arm probes passed", flush=True)
     for x in (-11.96, -10.23, -8.29, -6.56):
         for side in (-1, 1):
+            # Check the packed vertex colors immediately across the band edge.
+            for offset in (-.06, .06):
+                for z in (3.375, 3.385, 3.435):
+                    origin = (x+offset, side*1.4, z)
+                    hit, pt, _, index, obj, _ = scene.ray_cast(
+                        graph, origin, (0, -side, 0), distance=.3)
+                    assert hit, origin
+                    data = obj.data
+                    colors = data.color_attributes.active_color
+                    face = data.polygons[index]
+                    for loop in face.loop_indices:
+                        i = loop if colors.domain == "CORNER" else data.loops[loop].vertex_index
+                        red = colors.data[i].color[0]
+                        assert (red < .10) == (not before and z > 3.38), (origin, red)
             for reach in (.22, .27, .32):
                 origin = (x, side*(1.08+reach), 3.55)
                 hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.13)
                 assert hit and abs(pt.z-(3.555+(reach-.18)*.11/.14)) < .001, (origin, pt)
-    print("24 single wing arm probes passed", flush=True)
+    print("48 collar and 24 single wing arm probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1211,14 +1233,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (7.42, -6.65, 4.19), (5.89, -3.90, 4.83), 65),
+        ("before" if before else "after", (-13.33, -2.83, 2.97), (-11.96, -1.18, 3.52), 58),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-arm-tips-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-collar-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
