@@ -66,7 +66,7 @@ def ring_faces(sides, rings):
     return faces
 
 
-def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
+def post(group, color, x, y, levels, sides=10, roughness=0, lean=None, *, seated=False):
     outline = [random.uniform(1-roughness, 1+roughness) for _ in range(sides)]
     offsets = lean or [(0, 0)] * len(levels)
     points = [(x + dx + rx * outline[i] * cos(2*pi*i/sides),
@@ -78,7 +78,7 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
     elif group in ("main-lower-posts", "main-upper-posts") and color == "wood":
         faces = faces[1:-1]  # Both ends seated in stone, floor or capital
     elif group.endswith("-rails") and color == "wood":
-        faces = faces[:-1]  # The upper end sits inside the teal cap.
+        faces = faces[int(seated):-1]  # The upper end sits inside the teal cap.
     elif group == "wing-posts-and-piers" and color == "wood":
         faces = faces[1:-1]  # Seated in the pier and capital.
     mesh(group, color, points, faces, 0.14)
@@ -149,7 +149,8 @@ def rail(group, start, end, level, intervals=None):
         x, y = a.lerp(b, i/count).xy
         post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[(0, 0), outward * 0.057, (0, 0)])
+             lean=[(0, 0), outward * 0.057, (0, 0)],
+             seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
 
@@ -250,8 +251,8 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
     round_end = [(.084*cos(i*pi/3), .084*sin(i*pi/3)) for i in range(6)]
     inset = .42 if double_eave else .04
     drop = .34 if double_eave else .24
-    # The central eighth-power lift is under 0.008 mm at u=0.25.
-    stations = [i/8 for i in range(-8, 9) if abs(i) != 1]
+    # Across the central chord the eighth-power lift stays below 0.19 mm.
+    stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= 3]
     tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
     tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
     for u in across[:-1]:
@@ -374,6 +375,13 @@ def floor_frame(xs):
              [tuple(range(len(outline)))])
 
 
+def lower_support(x, y):
+    post("main-lower-posts", "stone", x, y,
+         [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
+    post("main-lower-posts", "wood", x, y,
+         [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
+
+
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
     ys = [-3.63, -1.82, 0.91, 3.63]
@@ -382,10 +390,7 @@ def build_main():
         for y in ys:
             if x not in (xs[0], xs[-1]) and y not in (ys[0], ys[-1]):
                 continue
-            post("main-lower-posts", "stone", x, y,
-                 [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
-            post("main-lower-posts", "wood", x, y,
-                 [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
+            lower_support(x, y)
             post("main-upper-posts", "wood", x, y,
                  [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
             if y in (ys[0], ys[-1]):
@@ -407,6 +412,9 @@ def build_main():
     front_plaque()
     state = random.getstate()
     floor_frame(xs)
+    # Survey p. 228, supports 18, 17 and 15 stop under the floor.
+    for x in xs[1:-1]:
+        lower_support(x, 0)
     random.setstate(state)
 
     edge_x, edge_y = 7.17, 5.16
