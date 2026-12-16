@@ -1,6 +1,6 @@
 """Original Gwanghallu exterior. Run with Blender --background --python."""
 
-from math import ceil, sin
+from math import ceil, cos, sin, tau
 from pathlib import Path
 from random import Random
 from subprocess import run
@@ -186,6 +186,15 @@ def stone_pier(group, x, y):
         mesh(group, "stone", shoe, ring_faces(4, 2)[1:], 0.19)
         profile = ([(0.35, 0.34), (FLOOR-0.11, 0.27)] if corner else
                    [(0.42, 0.37), (FLOOR-0.11, 0.26)])
+    elif group == "east-yoseongak" and x == 17.35 and y in (-2.72, 0):
+        # April 2016 P4093697 and the KHS east view show red lower posts
+        # behind the stone corner. Both low seats fit on the raised plinth.
+        box(group, "stone", (x, y, 0.27), (0.69, 0.64, 0.20), 0.19, seated=True)
+        shaft = [(x+r*cos(i*tau/8), y+r*sin(i*tau/8), z)
+                 for z, r in ((0.37, 0.205), (FLOOR-0.11, 0.18)) for i in range(8)]
+        # Keep the circular section outside the body simplification pass.
+        mesh("front-plaque", "wood", shaft, ring_faces(8, 2)[1:-1], 0.14, smooth=True)
+        return
     elif west_inner:
         box(group, "stone", (x, y, 0.26), (0.84, 0.82, 0.20), 0.19)
         # The shoe bottom sits within the continuous plinth.

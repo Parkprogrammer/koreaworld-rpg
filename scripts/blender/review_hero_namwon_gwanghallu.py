@@ -25,6 +25,19 @@ def cast(origin, direction, distance):
 
 ridges = [cast((x, 0, 15), (0, 0, -1), 6).z for x in (-7, 0, 7)]
 assert all(abs(z-target) < .003 for z, target in zip(ridges, (11.996, 11.403, 11.996)))
+# The simplifier can collapse the slim timber below the east deck.
+# Probe both sides of the packed posts and the neighboring stone corner.
+if not baseline:
+    for y in (-5.45, -2.72, 0):
+        widths = []
+        for z in (.25, .45, 1.45, 2.12):
+            ends = [cast((17.35 + sign*.59, y, z), (-sign, 0, 0), .59)
+                    for sign in (-1, 1)]
+            assert all(ends), (y, z, ends)
+            widths.append(ends[1].x - ends[0].x)
+        expected = (.756, .673, .599, .550) if y == -5.45 else (.690, .408, .382, .364)
+        assert all(abs(a-b) < .003 for a, b in zip(widths, expected)), (y, widths)
+
 # Probe the exposed shafts without hitting the screen or the rail.
 # The last two supports must still leave an open passage between them.
 for z in (.25, .65, 1.45, 2.15, 3.25, 3.85, 4.20):

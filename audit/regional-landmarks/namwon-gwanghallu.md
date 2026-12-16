@@ -379,3 +379,21 @@ Opposed horizontal rays from Blender X 16.70, Y -5.45 at seven levels on each im
 At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the depth of the projecting stone under the last broad-span curb joint in the [September 2009 oblique](https://www.heritage.go.kr/unisearch/images/treasure/1619057.jpg) with the adjacent complete support in the [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). The latter crops the end. Require a second clear view before changing its projection. Keep all three arches and carvings within 1,064,884 bytes, 15,196 triangles and one draw.
 
 다음은 보성 벌교 홍교다. 2009년 9월 사선 사진에서 넓은 홍예 끝 줄눈 아래 받침의 돌출 깊이를 보고 2015년 8월 정면 사진의 이웃 받침과 비교한다. 정면 사진에서 끝이 잘리므로 다른 시점에서 확인한 뒤에만 수정한다. 홍예와 용두석 세 개씩을 유지하고 1,064,884바이트, 삼각형 15,196개, 그리기 1회 이내로 제한한다.
+
+### Lower posts on the east return / 동쪽 측면 하부 기둥
+
+The [April 2016 southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) and [KHS east view, capture date unknown](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?elementsUid=&ctptNo=1123502810000&type=O&sn=5&isDetail=true) show one pale stone corner pier followed by two red posts on low stones. The [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) confirms three support axes. The [closer April view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and A-06 overlap the wall end with the pond supports. The setback remains unresolved. The wall and estimated 1.29 m end bay are unchanged.
+
+[Before](namwon-gwanghallu-east-posts-before-detail.jpg) and [after](namwon-gwanghallu-east-posts-after-detail.jpg) use a 48 mm lens from Blender (28.5, -5.55, 1.35) toward (17.35, -2.72, 1.73). The two square stone shafts became red timber on estimated 0.69 x 0.64 m seats reaching 0.37 m above datum. Round sections approximated with eight sides, diameters tapering from 0.41 to 0.36 m and finish are inferred. Opposed rays at four heights across each of three supports on both imports found widths at 1.45 m changed from 0.512 m to 0.382 and 0.381 m. The stone corner stayed 0.599 m wide. Seven passage samples and 15 pierced rail openings stayed clear.
+
+The [original](namwon-gwanghallu-east-posts-before-pond.jpg) and [revised](namwon-gwanghallu-east-posts-after-pond.jpg) pond views retain the five main bays, rising ridge ends and stepped wing connection. Recalculation from the two OSM edges above gives 186.990 and 186.985 degrees true. Both share one outline. Leave the existing registration untouched pending independent checks of center, grade and bearing. The packed asset uses 876,468 bytes, 25,384 triangles, one draw and no textures.
+
+2016년 4월 남동쪽 사진과 국가유산청 동쪽 사진에서 연못 쪽 모서리는 돌기둥이고 뒤의 두 기둥은 낮은 초석 위에 선 붉은 나무 기둥이다. 2020년 11월 우측면도에서 세 축을 확인했다. 정면도와 근접 사진에서 돌벽 끝은 기둥에 가려져 벽과 끝 칸 간격 추정치 1.29 m를 유지했다.
+
+초석 크기 0.69 x 0.64 m, 윗면 높이 0.37 m, 밑지름 0.41 m와 윗지름 0.36 m, 단면과 색은 추정이다. 같은 구도의 전후 화면을 비교하고 각 파일에서 세 기둥을 네 높이로 검사했다. 높이 1.45 m에서 두 기둥 폭이 0.512 m에서 0.382 m와 0.381 m로 줄었다. 모서리 돌기둥, 통로, 난간 구멍 15개와 본루 다섯 칸, 용마루와 익랑 연결부를 확인했다. 같은 지도 윤곽에서 계산한 연못 방향은 약 187도다. 중심점과 지면 높이, 방위를 별도로 확인할 때까지 기존 등록 정보는 그대로 둔다.
+
+### Next revision / 다음 수정
+
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the eighth course below the dragon with the seventh and ninth in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). The eighth still uses four procedural blocks. Check both barrel edges before changing the joint count. Retain three unequal spans and three pendants within 1,047,892 bytes, 14,956 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2006년 2월 20일 하부 사진에서 용두석 아래 여덟째 단과 위아래 단을 비교한다. 현재 네 돌로 나눈 여덟째 단의 줄눈 수를 바꾸기 전에 홍예 안쪽 양끝을 확인한다. 폭이 다른 홍예 세 칸과 용두석 세 개를 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.
