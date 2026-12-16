@@ -202,3 +202,23 @@ The 0.54 m stone height, 0.46 m foot width, 0.184 m lower shaft diameter, 4.89 m
 At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad outer arch's hanging dragon stone with the central one in the [October 2012 views](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Require a dated underside view separating the carving from the arch lip before changing the estimated 0.47 m drop. Retain the three unequal spans and limits of 1,158,292 bytes, 16,172 triangles and one draw.
 
 다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 바깥 홍예와 가운데 홍예의 용두석을 대조한다. 조각과 홍예 가장자리가 분리되어 보이는 촬영일이 확인된 하부 사진을 확보하기 전에는 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,158,292바이트, 삼각형 16,172개, 드로 콜 1회 이내로 제한한다.
+
+## Pond pier profiles / 연못 쪽 돌기둥
+
+In the [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg), the two middle shafts are about 70 px wide at the deck and 100 px at the platform against about 445 px between centers. Applying the estimated 3.19 m central bay gives roughly 0.50 and 0.72 m. All four inner piers meet the platform without visible steps. The two corners have wider, irregular footings. A short red timber end sits below the rail at each shaft. The [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) confirms the six axes and the broader corner bases. The foliage still obscures the wing rail end in the photograph. Keep its 15 panels provisional.
+
+The model uses estimated lower and upper widths of 0.71 and 0.51 m inside, 0.77 and 0.58 m at the corners. The rectangular 0.94 x 0.88 x 0.20 m shoes simplify uneven stone. The estimated 11.80 m platform depth supports their edges. Timber ends are estimated at 0.135 x 0.235 x 0.18 m. The photograph does not resolve their internal joints or the hidden foundation.
+
+[Detail before](namwon-gwanghallu-pier-detail-before.jpg) and [after](namwon-gwanghallu-pier-detail-after.jpg) use Blender XYZ (-6.7, -16, 1.15) toward (-3.96, -5.45, 1.65), 38 mm. On both GLB imports cast along +Y from Y -9 at the six main post centers. At height 0.25 m all six fronts were at -5.835 m. Now the corners are at -5.890 and the four inner faces at -5.801 m. At 2.13 m all six hits move from stone at -5.689 to timber at -5.848 m.
+
+[Elevation before](namwon-gwanghallu-pier-elevation-before.jpg) and [after](namwon-gwanghallu-pier-elevation-after.jpg) use (5, -53, 2.1) toward (5, 0, 5.9), 51 mm. The column rhythm, pierced rail and stepped wing remain visible. Downward rays at X -7, 0 and 7 on Y 0 still give 11.996, 11.403 and 11.996 m. The two OSM edges listed above yield pond normals of 186.990 and 186.985 degrees true. They share one footprint. Keep unplaced pending independent center, grade and bearing checks. Export cost is 898,904 bytes, 25,710 triangles, one draw and no images.
+
+2015년 국가유산청 연못 사진에서 가운데 돌기둥 두 개의 간격은 약 445픽셀이고 위아래 폭은 약 70픽셀과 100픽셀이다. 가운데 칸 너비 추정값 3.19 m를 기준으로 안쪽 네 기둥의 아래와 위 폭을 0.71 m와 0.51 m로 잡았다. 모서리 두 기둥은 0.77 m와 0.58 m로 잡고 사진과 2020년 11월 정면도 A-06에 보이는 넓은 받침을 남겼다. 받침 0.94 x 0.88 x 0.20 m, 기단 깊이 11.80 m, 붉은 목재 끝 0.135 x 0.235 x 0.18 m는 추정이다. 돌의 굴곡은 단순화했고 결구는 보이지 않는다. 나뭇잎에 가린 익랑 난간은 15칸 추정을 유지한다.
+
+전후 모형을 다시 불러와 높이 0.25 m에서 모서리 받침과 안쪽 기둥의 차이를 확인했다. 높이 2.13 m에서 여섯 광선이 모두 수정 전에는 돌에, 수정 후에는 목재에 닿았다. 정면에서 용마루 세 지점의 높이와 기둥 배열, 난간, 익랑 단차를 확인했다. 같은 건물 윤곽 두 변에서 구한 방위는 약 187도다. 중심과 지면 높이, 방위를 독립적으로 확인하기 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,157,812 bytes, 16,164 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,157,812바이트, 삼각형 16,164개, 드로 콜 1회 이내로 제한한다.

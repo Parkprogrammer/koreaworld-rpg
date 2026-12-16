@@ -145,12 +145,25 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
 
 
 def stone_pier(group, x, y):
-    box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
-    profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
+    # KHS pond elevation: only the corner piers stand on exposed shoes.
+    if y == FRONT and x in MAIN_X:
+        if x in MAIN_X[1:-1]:
+            random.random()  # Preserve the other stones' seeded variation.
+            profile = [(0.16, 0.355), (FLOOR-0.11, 0.255)]
+        else:
+            box(group, "stone", (x, y, 0.26), (0.94, 0.88, 0.20), 0.19)
+            profile = [(0.34, 0.385), (FLOOR-0.11, 0.29)]
+        state = random.getstate()
+        # Keep these small ends with the plaque through body simplification.
+        box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
+        random.setstate(state)
+    else:
+        box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
+        profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
     vertices = [(x+sx*r, y+sy*r, z) for z, r in profile
                 for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
-    faces = []  # Both ends sit inside the footing and deck.
-    for base in (0, 4):
+    faces = []  # Ends are enclosed by the platform or shoe and the deck.
+    for base in range(0, len(vertices)-4, 4):
         for i in range(4):
             a, b = base+i, base+(i+1)%4
             faces.append((a, b, b+4, a+4))
@@ -336,7 +349,7 @@ def front_plaque():
 
 def main_pavilion():
     group = "main-pavilion"
-    box(group, "stone", (0, 0, 0.09), (16.25, 11.60, 0.18))
+    box(group, "stone", (0, 0, 0.09), (16.25, 11.80, 0.18))
     box(group, "deck", (0, 0, FLOOR-0.07), (16.08, 11.56, 0.14))
     for i in range(23):
         box(group, "deck", (-7.7+i*0.7, 0, FLOOR+0.003),
