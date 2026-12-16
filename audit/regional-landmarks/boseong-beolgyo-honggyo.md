@@ -149,8 +149,16 @@ At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the model's r
 
 2012년 10월 사진 03과 04에서 좁은 홍예 왼쪽 받침 두 곳 사이로 검은 줄 두 개가 보인다. 촬영 표시와 파일명의 날짜가 하루 다르다. 전후 화면에서 돌 길이의 약 41%, 50% 지점에 넣은 두 줄과 둘째 받침 위 얼룩을 확인했다. 폭과 색은 추정이다. 2015년 8월 정면 사진에서 홍예 세 곳의 너비와 높이 차이, 용두석 위치를 대조했다. 눈금이 있는 하부 사진이 없어 용두석 돌출 길이는 추정값 0.47 m를 유지했다. 모형을 다시 불러와 홍예와 용두석 세 곳, 받침 72개 지점과 상판 줄눈을 검사했다. 중심과 방위, 하상과 진입부 확인 전까지 배치하지 않는다.
 
+### Supports over the first pier / 첫 교각 위 받침돌
+
+[October 2012 photographs 01 and 04](https://dapsa.kr/blog/?p=48137) and the [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) show three short blocks between the right shoulder of the narrow arch and the middle crown. In 01, compare the exposed faces near columns 122, 182 and 242 with the curb directly above each. They appear roughly two thirds to three quarters as tall. The curb shadow and perspective limit precision. The central and broad hanging stones can both be seen in 01, but the arch edges obscure their roots. Neither view supports changing the estimated 0.47 m drops.
+
+[Before](boseong-beolgyo-honggyo-first-pier-curb-before.jpg) and [after](boseong-beolgyo-honggyo-first-pier-curb.jpg) use the same 6.3 m orthographic frame from Blender (-6.1, -10, 3.25) toward (-3.26, -2, 3.70). The three +Z faces previously extended 0.30 m below the estimated 0.345 m curb. At local X of -4.89, -3.26 and -1.63 m they now extend an estimated 0.26, 0.23 and 0.23 m. Reverse blocks retain 0.30 m. Reimport checked six edge samples on each of 18 blocks. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) and opening probes retain the narrow left span, highest middle crown and broad right span. The GLB remains 1,159,228 bytes, 16,184 triangles and one draw.
+
+2012년 10월 사진 01과 04, 2015년 8월 정면 사진에서 좁은 홍예 오른쪽 어깨와 가운데 홍예 정상 사이의 받침돌 세 개를 대조했다. 사진 01에서 드러난 높이는 위쪽 가장자리 돌의 약 3분의 2에서 4분의 3이다. 그림자와 원근을 고려해 사진 쪽만 기존 0.30 m에서 왼쪽부터 0.26, 0.23, 0.23 m로 조정했다. 모두 추정값이다. 가운데와 오른쪽 용두석의 윗부분이 홍예에 가려져 돌출 길이는 추정값 0.47 m를 유지했다. 같은 시점의 전후 화면과 정면을 비교하고 다시 불러온 모형에서 받침돌 18개의 경계 108곳과 세 홍예의 폭과 높이를 검사했다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair wing rail step with the adjacent posts in the [October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Confirm the position against the three wing bays before editing. Preserve 1,281,888 bytes, 24,315 triangles and one draw as limits.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the visible stair stringer ends against the top stone course and first landing in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [24 April 2024 inspection, p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Keep the obscured side provisional. Preserve 1,276,948 bytes, 24,237 triangles and one draw as limits.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 진입 사진과 2024년 조사 보고서 228쪽과 230쪽에서 익랑 세 칸의 기둥과 계단 난간 단차 위치를 대조한다. 위치가 확인될 때만 수정하고 1,281,888바이트, 삼각형 24,315개, 드로 콜 1회 이내로 유지한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 진입 사진과 2024년 4월 24일 조사 보고서 230쪽에서 익랑 계단 옆 경사재 양 끝이 맨 위 돌단과 첫 계단참에 닿는 위치를 대조한다. 가려진 면은 추정으로 남긴다. 1,276,948바이트, 삼각형 24,237개, 드로 콜 1회 이내로 유지한다.

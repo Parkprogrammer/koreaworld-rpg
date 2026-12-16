@@ -227,6 +227,10 @@ def roadway():
                     bottom = -.29 - .22
                 elif index == 4:
                     bottom = -.29 - .33
+                elif 5 <= index <= 7:
+                    # Photo 01 and August 2015 elevation, the three blocks
+                    # over the first pier show less than a curb depth.
+                    bottom = -.29 - (.26, .23, .23)[index - 5]
                 elif 9 <= index <= 12:
                     # August 2015 photo 3, center to broad crown. Estimate
                     # each exposed face against the local curb above it.
@@ -321,8 +325,11 @@ def review(baseline=False):
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     # Probe either side of the visible bottom and both lateral edges.
-    for x, drop in ((-9.78, .22), (-6.52, .33), (1.704, .22),
-                    (3.408, .21), (5.112, .18), (6.816, .16)):
+    samples = [(-9.78, .22), (-6.52, .33), (1.704, .22),
+               (3.408, .21), (5.112, .18), (6.816, .16)]
+    samples.extend((x, .30 if baseline else drop)
+                   for x, drop in ((-4.89, .26), (-3.26, .23), (-1.63, .23)))
+    for x, drop in samples:
         for side in (-1, 1):
             exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
@@ -330,7 +337,7 @@ def review(baseline=False):
                                      (-.18, .1, False), (.18, .1, False)):
                 hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
                 assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
-    print("Verified 72 support edge samples across both faces")
+    print("Verified 108 support edge samples across both faces")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -427,6 +434,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("first-pier-curb", (-6.1, -10, 3.25), (-3.26, -2, 3.70), 6.3),
         ("curb-stains", (-12.8, -8, 4.65), (-9.4, -2, 3.77), 5.6),
         ("broad-curb", (4.26, -14, 2.2), (4.26, -2, 3.38), 10.4),
         ("corbels", (-11.3, -8, 4.59), (-8.15, -2, 3.53), 5.2),
@@ -444,10 +452,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "curb-stains":
+            if name != "first-pier-curb":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("curb-stains", "elevation"):
+        elif "--focused" in sys.argv and name not in ("first-pier-curb", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
