@@ -154,7 +154,34 @@ function plantedCane(i, arch, body) {
   }
 }
 
-let old = 0, now = 0;
+// Replay all 16 deployed Run rows and the interpolated shoe vertices.
+// Follow the same contact point through one substep, including heel roll.
+function running(i, arch, feet) {
+  const stride = getArchetypeCadence(arch.id).strideLen / .6;
+  const frames = Array.from({ length: 16 }, (_, f) => skin(data, i, 32+f, feet));
+  let drift = 0, air = 0, left = 0, right = 0;
+  for (let f=0; f<16; f++) {
+    const p = frames[f], q = frames[(f+1)%16];
+    for (let t=0; t<1; t+=.125) {
+      let index = 0, floor = Infinity;
+      for (let j=0; j<p.length; j++) {
+        const y = p[j].y*(1-t) + q[j].y*t;
+        if (y < floor) { index = j; floor = y; }
+      }
+      assert.ok(floor >= -.001 && floor < .04*arch.heightM, arch.id + ' run floor clearance');
+      if (floor > .012) { air++; continue; }
+      if (feet[index].main < 17) left++;
+      else right++;
+      const a = p[index], b = q[index];
+      drift += Math.hypot(b.x-a.x, b.z-a.z+stride/16)/8;
+    }
+  }
+  assert.ok(left > 24 && right > 24 && air > 20, arch.id + ' two supports with flight');
+  assert.ok(drift < .02, arch.id + ' running slip ' + drift);
+  return drift;
+}
+
+let old = 0, now = 0, run = 0;
 for (const [i, arch] of rig.archetypes.entries()) {
   const start = i * 48 * 240, next = start + 48 * 240;
   assert.deepEqual(data.subarray(start + 16 * 240, next), raw.subarray(start + 16 * 240, next), 'other clips unchanged');
@@ -172,7 +199,18 @@ for (const [i, arch] of rig.archetypes.entries()) {
   });
   seated(i, arch, body);
   if (arch.id === 'kr-senior-m') plantedCane(i, arch, body);
+  if (['kr-office-m','kr-office-f','kr-youth-f','kr-senior-f'].includes(arch.id)) {
+    // The rigid bag bottom must stay beside the thigh through both gaits.
+    const hand = body.filter(v => v.main === 13), low = Math.min(...hand.map(v => v.p.y));
+    const base = hand.filter(v => v.p.y < low + .025);
+    assert.ok(base.length >= 3);
+    for (const start of [0,32]) for (let f=0; f<16; f++) {
+      const pts = skin(data, i, start+f, base), y = pts.map(p => p.y);
+      assert.ok(pts.every(p => p.x < -.19) && Math.max(...y)-Math.min(...y) < .045, arch.id + ' bag swing');
+    }
+  }
   const verts = body.filter(v => v.main >= 14);
+  run += running(i, arch, verts);
   const before = measure(raw, arch, i, verts), after = measure(data, arch, i, verts);
   assert.ok(after.drift < .02 && after.drift < before.drift * .1, arch.id);
   assert.ok(after.clear >= 12 && after.clear > before.clear, arch.id);
@@ -181,3 +219,4 @@ for (const [i, arch] of rig.archetypes.entries()) {
 }
 const cm = metres => (metres * 100 / rig.archetypes.length).toFixed(2);
 console.log('[PASS] 9 walking clips, mean planted foot drift per cycle (cm):', cm(old), '->', cm(now));
+console.log('[PASS] 9 running clips, mean horizontal foot drift per cycle (cm):', cm(run));

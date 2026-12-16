@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import { Matrix4, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { getArchetypeCadence } from '../../public/npc/core.js';
-import { joint, point, caneClip } from './citizen-rig.mjs';
+import { joint, point, bagClip, caneClip } from './citizen-rig.mjs';
 export { joint };
 
 function rotate(m, p, angle) {
@@ -89,12 +89,14 @@ export async function fitCitizenWalk(pack, data) {
       return { b, vertices, hip: joint(poses, 0, b), knee: joint(poses, b, b+1), ankle: joint(poses, b+1, b+2) };
     });
     const stride = getArchetypeCadence(arch.id).strideLen;
+    const hold = bagClip(poses, arch);
     const plant = held && caneClip(poses, held, stride, false);
     for (const leg of legs) fit(poses, leg, stride);
     for (const [f, pose] of poses.entries()) {
       const floor = Math.min(...legs.map(leg => bottom(shoe(pose, leg))));
       for (const matrix of pose) matrix.elements[13] -= floor;
       plant?.(pose, f);
+      hold?.(pose);
       for (const [b, matrix] of pose.entries()) {
         const raw = matrix.transpose().elements.slice(0, 12).map(x => Math.round(x * quantScale));
         if (raw.some(x => !Number.isFinite(x) || x < -32768 || x > 32767)) throw Error('Invalid citizen walk pose');

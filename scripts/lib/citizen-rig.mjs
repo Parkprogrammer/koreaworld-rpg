@@ -89,3 +89,19 @@ export function caneClip(poses, held, stride, run) {
     arm(row, 11, chain, target, new Matrix4().makeRotationFromQuaternion(q), true);
   };
 }
+
+export function bagClip(poses, arch) {
+  const bag = ['kr-office-m','kr-office-f','kr-youth-f','kr-senior-f'].includes(arch.id);
+  if (!bag) return;
+  const right = [10,11,12].map(n => joint(poses,n,n+1));
+  return m => {
+    // The raised knee needs clearance. Keep heavy bags close to vertical.
+    const [s,e,w] = right;
+    const start = point(m[10],s), scale = arch.heightM/1.72;
+    const swing = point(m[13],w).z-start.z;
+    const target = new Vector3(-.274*scale, start.y, .115*scale+.31*swing);
+    const length = (s.distanceTo(e)+e.distanceTo(w))*.93;
+    target.y -= Math.sqrt(Math.max(0, length*length-start.distanceToSquared(target)));
+    arm(m,11,right,target,new Matrix4().makeRotationX(-.26*swing),true);
+  };
+}

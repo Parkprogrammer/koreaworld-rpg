@@ -2,7 +2,7 @@
 // 시민 뼈 애니메이션(walk-bones.bin)에 대기 포즈를 아키타입마다 덧붙인다 (Blender 없이, 기존 Idle 4프레임 16~19를 바탕으로 본 행렬만 돌림).
 //   프레임 20~23: 서서 통화 (왼손을 귀에)
 //   프레임 24~27: 키에 대한 좌판 높이별 착석 자세 (빈손은 무릎, 가방은 벤치, 지팡이는 바닥)
-//   프레임 32~47: 달리기 (걷기 16프레임에서 다리, 팔 흔들림을 키우고 무릎,팔꿈치를 굽히고 몸을 앞으로 숙임, 낮은 발을 땅에 맞춤)
+//   프레임 32~47: 달리기 (근접 아바타의 Run을 체형에 맞추고 밑창 정점과 실제 보폭에 따라 지지 구간을 보정)
 //   프레임 28~31: 근접 아바타 인사를 기존 네 장에 담는다. 먼저 node scripts/bake-avatar-wave.mjs --write
 // 관절 위치는 메시의 본 블렌드 구역(TEXCOORD_0 = b0*256+b1, w0)에서 추정한다.
 // 원본 Walk/Idle 프레임은 그대로 두므로 걷기, 서 있기 모습은 바뀌지 않는다. 다시 돌려도 같은 결과(앞 20프레임만 읽음).
@@ -11,6 +11,7 @@ import crypto from 'node:crypto';
 import { AnimationMixer, Matrix4, Quaternion, Vector3 } from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { seatClip } from './lib/citizen-seat.mjs';
+import { sampleRun, runClip } from './lib/citizen-run.mjs';
 import { joint, caneClip } from './lib/citizen-rig.mjs';
 import { getArchetypeCadence } from '../public/npc/core.js';
 
@@ -55,7 +56,7 @@ const SH = 6, UA = 7, LA = 8, WR = 9, HEAD = 5, out = new Int16Array(NA * OUT_F 
 // Blending directly to a vertical forearm folds it in half. The low mesh
 // has Idle(0) baked into its vertices, so use world rotations relative to
 // that pose. Keep the fingers' original spread and the turning palm.
-async function waveRotations(file) {
+async function sampleMotion(file) {
   const bytes = new Uint8Array(fs.readFileSync('public/avatar-assets/' + file));
   const { scene, animations } = await new GLTFLoader().parseAsync(bytes.buffer, '');
   const mixer = new AnimationMixer(scene);
@@ -69,7 +70,7 @@ async function waveRotations(file) {
     return arm.map(b => b.getWorldQuaternion(new Quaternion()));
   }
   const bind = sample('Idle', 0).map(q => q.invert());
-  return [.13, .195, .32, .42].map(t => sample('Wave', t).map((q, i) => q.multiply(bind[i])));
+  return { wave: [.13, .195, .32, .42].map(t => sample('Wave', t).map((q, i) => q.multiply(bind[i]))), run: sampleRun(scene, animations, mixer) };
 }
 
 // Estimate the three joint centres from all 20 original poses. The
@@ -88,8 +89,8 @@ function crowdWave(poses, rotations) {
   });
 }
 
-const waves = new Map();
-for (const { quaterniusAnimSource: file } of man.archetypes) if (!waves.has(file)) waves.set(file, await waveRotations(file));
+const motions = new Map();
+for (const { quaterniusAnimSource: file } of man.archetypes) if (!motions.has(file)) motions.set(file, await sampleMotion(file));
 man.archetypes.forEach((arch, a) => {
   const { P, U } = glb('public/' + arch.file);
   const pairs = new Map(), cen = new Map();
@@ -123,7 +124,8 @@ man.archetypes.forEach((arch, a) => {
     const M = seated[k];
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 24 + k) * NB + b) * 12);
   }
-  const wave = crowdWave(poses, waves.get(arch.quaterniusAnimSource));
+  const source = motions.get(arch.quaterniusAnimSource);
+  const wave = crowdWave(poses, source.wave);
   for (let k = 0; k < 4; k++) {
     const M = Array.from({ length: NB }, (_, b) => mat(a, 16 + k, b));
     M.splice(UA, 3, ...wave[k]);
@@ -131,41 +133,32 @@ man.archetypes.forEach((arch, a) => {
   }
   // 달리기: 시상면(y,z) 흔들림 각을 키운다. rx(v, t): x축 회전 (t>0이면 아래 방향 벡터가 뒤(-z)로)
   const ext = b => { let lo = 9, hi = -9; for (let m = 0; m < P.length; m++) for (let i = 0; i < P[m].length / 3; i++) if (Math.round(U[m][i * 2]) >> 8 === b) { lo = Math.min(lo, P[m][i * 3 + 1]); hi = Math.max(hi, P[m][i * 3 + 1]); } return hi - lo; };
-  const legs = [[14, 15, 16], [17, 18, 19]].map(([ul, ll, ft]) => [ul, ll, ft, J(0, ul), J(ul, ll), J(ll, ft)]);
+  const hips = [J(0,14), J(0,17)];
   const arms = [[6, 7, 8, 9], [10, 11, 12, 13]].map(([s0, ua, la, w]) => [ua, la, w, J(s0, ua), J(ua, la), ext(w) > .3]);
   const rx = (v, t) => [v[0], v[1] * Math.cos(t) - v[2] * Math.sin(t), v[1] * Math.sin(t) + v[2] * Math.cos(t)];
-  const swing = (M, s0j, e0j, bs, pb, gain, extra) => {
+  const swing = (M, s0j, e0j, bs, pb, gain) => {
     const s0 = xf(M[pb], s0j), d = sub(xf(M[pb], e0j), s0), t = Math.atan2(d[2], -d[1]), L = len(d);
-    const nd = [d[0], -Math.cos(t * gain + extra) * Math.hypot(d[1], d[2]), Math.sin(t * gain + extra) * Math.hypot(d[1], d[2])], R = rotTo(d, nd);
+    const nd = [d[0], -Math.cos(t * gain) * Math.hypot(d[1], d[2]), Math.sin(t * gain) * Math.hypot(d[1], d[2])], R = rotTo(d, nd);
     for (const b of bs) M[b] = around(M[b], R, s0);
-    return t;
   };
-  const plant = held && caneClip(poses.slice(0,16), held, getArchetypeCadence(arch.id).strideLen / .6, true);
-  const ank0 = Math.min(legs[0][5][1], legs[1][5][1]);
+  const stride = getArchetypeCadence(arch.id).strideLen / .6;
+  const plant = held && caneClip(poses.slice(0,16), held, stride, true);
+  const run = runClip(poses, source.run, P, U, arch, stride);
   for (let f = 0; f < 16; f++) {
-    const M = Array.from({ length: NB }, (_, b) => mat(a, f, b)), hc0 = mul(add(xf(M[14], legs[0][3]), xf(M[17], legs[1][3])), .5);
+    const M = Array.from({ length: NB }, (_, b) => mat(a, f, b)), hc0 = mul(add(xf(M[14], hips[0]), xf(M[17], hips[1])), .5);
     // 상체 앞으로 0.16rad
     const RL = rotTo([0, 1, 0], [0, Math.cos(.16), Math.sin(.16)]);
     for (let b = 1; b <= 13; b++) M[b] = around(M[b], RL, hc0);
-    for (const [ul, ll, ft, hj, kj, aj] of legs) {
-      const t = swing(M, hj, kj, [ul, ll, ft], ul, 1.35, .04);
-      const k0 = xf(M[ul], kj), sd = sub(xf(M[ll], aj), k0), flex = .3 + Math.min(1.2, Math.max(0, -Math.sin(t * 1.35) * 3)), R = rotTo(sd, rx(sd, flex));
-      for (const b of [ll, ft]) M[b] = around(M[b], R, k0);
-    }
     for (const [ua, la, w, sj, ej, prop] of arms) {
-      swing(M, sj, ej, [ua, la, w], ua, prop ? 1.1 : 1.5, 0);
-      if (prop) continue; // 가방, 지팡이 든 손은 팔꿈치를 굽히지 않는다
+      swing(M, sj, ej, [ua, la, w], ua, prop ? 1.1 : 1.5);
+      if (prop) continue; // 가방과 지팡이는 아래에서 소품의 자세에 맞춰 팔꿈치를 푼다
       const e0 = xf(M[ua], ej), ud = sub(e0, xf(M[ua], sj)), fd = sub(xf(M[la], J(la, w)), e0), R = rotTo(fd, rx(nrm(ud), -1.35));
       for (const b of [la, w]) M[b] = around(M[b], R, e0);
     }
-    // 낮은 발목을 원래 높이에 맞추고 체공 들썩임
-    const low = Math.min(...legs.map(([, ll, , , , aj]) => xf(M[ll], aj)[1])), dy = ank0 - low + .03 * Math.abs(Math.sin(f / 16 * Math.PI * 2));
-    for (let b = 0; b < NB; b++) { M[b] = M[b].slice(); M[b][7] += dy; }
-    if (plant) {
-      const row = M.map(v => new Matrix4().set(...v, 0, 0, 0, 1));
-      plant(row, f);
-      for (let b = 10; b <= 13; b++) M[b] = row[b].transpose().elements.slice(0,12);
-    }
+    const row = M.map(v => new Matrix4().set(...v, 0, 0, 0, 1));
+    run(row,f);
+    plant?.(row,f);
+    for (let b=0; b<NB; b++) M[b] = row[b].transpose().elements.slice(0,12);
     for (let b = 0; b < NB; b++) out.set(M[b].map(v => Math.round(v * Q)), ((a * OUT_F + 32 + f) * NB + b) * 12);
   }
 });
