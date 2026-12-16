@@ -511,14 +511,17 @@ def measure_flight(browser):
         cdp = page.context.new_cdp_session(page)
         evs, done = [], []
         cdp.on("Tracing.dataCollected", lambda d: evs.extend(d["value"]))
-        cdp.on("Tracing.tracingComplete", lambda d: done.append(1))
-        cdp.send("Tracing.start", {"categories": "blink.user_timing,toplevel,v8,disabled-by-default-v8.gc", "transferMode": "ReportEvents"})
+        cdp.on("Tracing.tracingComplete", lambda d: done.append(d))
+        # 느린 CI에서는 비행이 한 시간을 넘는다. toplevel과 세부 GC까지 받으면 Chrome 기록 버퍼가 차서 커밋 표시가 빠지고,
+        # 빠진 구간은 CPU 시간 대신 벽시계로 매겨진다. 판정에 쓰는 커밋 표시와 V8.GC* 구간만 기록한다.
+        cdp.send("Tracing.start", {"categories": "blink.user_timing,v8", "transferMode": "ReportEvents"})
         res = page.evaluate(flight_scenario)
         cdp.send("Tracing.end")
         t_end = time.time()
-        while not done and time.time() - t_end < 60:
+        while not done and time.time() - t_end < 300:
             page.wait_for_timeout(200)
         attribute_spikes(res, evs)
+        res["traceLost"] = not done or bool(done[0].get("dataLossOccurred"))
         return res
     finally:
         page.close()
@@ -1240,7 +1243,7 @@ try {
     `SENTINEL-04 flight did not exercise streaming commits: ${JSON.stringify(report.flightAttempts)}`);
   assert.ok(flight.traced, 'SENTINEL-08b flight trace (thread CPU / GC attribution) was not captured');
   assert.ok(flight.maxCommitCpuMs <= BUDGET.maxFlightCommitMs,
-    `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms: ${JSON.stringify(flight.legs)}`);
+    `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms${flight.traceLost ? ' (Chrome trace incomplete, missing spikes charged at wall time)' : ''}: ${JSON.stringify(flight.legs)}`);
   for (const [i, leg] of flight.legs.entries()) {
     assert.ok(leg.meters >= BUDGET.minFlightLegMeters && leg.kmh >= 495,
       `SENTINEL-08b flight leg ${i + 1} did not fly 500km/h over ${BUDGET.minFlightLegMeters} m: ${JSON.stringify(leg)}`);
