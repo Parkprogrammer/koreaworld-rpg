@@ -24,7 +24,7 @@ function sample({idx,pos,detail,uv,col},x,z,accept=d=>d>=10,layers) {
     if (!layers && top && top.y>=y) continue;
     const u=read(i=>uv[2*i]),v=read(i=>uv[2*i+1]),hw=read(i=>col[3*i])*30;
     const clearance=Math.min(read(i=>(col[3*i+2]>>8&255)-128),read(i=>(col[3*i+2]>>16)-64));
-    const hit={y,code,u,v,hw,clearance,j:24*read(i=>col[3*i+1])-6};
+    const hit={y,code,u,v,hw,clearance,ink:read(i=>col[3*i+2]),j:24*read(i=>col[3*i+1])-6};
     layers?.push(hit);
     if (!top || y>top.y) top=hit;
   }
@@ -134,6 +134,19 @@ for(const [m,crossing,replaced] of [
   assert.equal(stats.crossings,1);
   assert.equal(stats.replaced,replaced);
   assert.equal(!!sample(m,0,1.8,d=>d===2),!replaced);
+}
+
+// A partial survey does not retire the old crossing. The incoming
+// lanes are on positive U here. Do not mute traffic on the other side,
+// above the survey, or where the area check rejected its triangles.
+for (const [x,y,w,tail] of [[3,0,5,false],[-3,0,5,true],[3,6,5,true],[8,0,7,true]]) {
+  const m=approach(mesh({}),8,y+.022);
+  const {replaced}=applyHdPaint(m,{crossings:[[x,8,0,1,w,1.4]]});
+  assert.equal(replaced,0);
+  assert.ok(sample(m,0,1.8,d=>d===2));
+  const layers=[];
+  sample(m,2,7.7,d=>d===2,layers);
+  assert.equal(layers.find(b=>b.v>7).ink>=.5,tail);
 }
 
 const url=name=>new URL('../public/'+name,import.meta.url);
@@ -247,6 +260,21 @@ const snu=await near(-5,18);
 gap(snu,-2396.7159,9336.2489,'yellow',true);
 gap(snu,-2398.3633,9335.745,'yellow');
 assert.ok(sample(snu,-2370,9339.5).clearance<-.5,'keep the centre line along the next straight');
+// The default mobile camera at 37.481169, 126.952919 looks past two
+// adjacent measured crossings. A generated stop bar and arrow used to
+// fill the gaps in both. Keep the independent pedestrian pad and the
+// non-overlapping bar to the west. Check the interpolated shader gate.
+for(const [x,z,v] of [[-2212.505,9472.102,10.5],[-2207.764,9474.276,5.3],[-2247.368,9460.896,8.5]]) {
+  const layers=[];
+  sample(snu,x,z,d=>d===2,layers);
+  const bar=layers.find(p=>p.v<3.6), tail=layers.find(p=>p.v>5);
+  assert.ok(bar && tail && phase(bar.u,bar.hw)>.3 && Math.abs(bar.y-tail.y)<.02,'same-level zebra gap');
+  assert.ok(Math.abs(tail.v-v)<.01 && tail.ink<.5,'generated stop or arrow in a measured gap');
+}
+for(const [x,z] of [[-2205.691,9478.771],[-2242.151,9466.63]])
+  assert.ok(Math.abs(sample(snu,x,z,d=>d===2).v-1.8)<.01,'keep the separate zebra');
+for(const [x,z] of [[-2244.436,9462.24],[-2201.302,9442.13]])
+  assert.ok(sample(snu,x,z,d=>d===2).ink>=.5,'keep the clear stop bar and unrelated approach');
 console.log('[PASS] Actual Jongno white and blue stripes and Seoul Natl Univ station double yellow');
 
 // Sadang, 37.47656 126.98154 and 37.47654 126.98177. Two opposite

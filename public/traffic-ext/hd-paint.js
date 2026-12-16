@@ -434,7 +434,7 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   // At wide junctions the surveyed zebra can lie on the arrows of the
   // estimated approach, well past its stop bar. Check the accepted triangles
   // across that same approach, never just the bounds of an unclipped survey.
-  function coversApproach(pad,along,first,cx,cz) {
+  function approachHits(pad,along,first,cx,cz) {
     const s=min(along,pad.len-.2), y=pad.y+s*pad.dy;
     let hits=0;
     for (let i=first; i<out.idx.length; i+=3) {
@@ -450,9 +450,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
         if(q>=-1e-6 && r>=-1e-6 && q+r<=1.000001 &&
             abs(pos[a+1]*(1-q-r)+pos[b+1]*q+pos[f+1]*r-y)<.5) hits|=1<<j;
       }
-      if(hits===15) return true;
+      if(hits===15) break;
     }
-    return false;
+    return hits;
   }
   function clearPads(x,z,ux,uz,hw,depth=0,first=0) {
     for (const pad of pads) {
@@ -464,8 +464,21 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
       // often get two estimated pads under one long measured crossing.
       if (across > max(hw,pad.hw)) continue;
       if (depth) {
-        if (abs(along-1.8)>5 && !(alignment>.985 && along>0 && pad.len>6 &&
-            along<pad.len+depth-.2 && coversApproach(pad,along,first,x,z))) continue;
+        if (abs(along-1.8)>5) {
+          if (alignment<=.985 || along<0 || pad.len<=6 || along>=pad.len+depth-.2) continue;
+          const hits=approachHits(pad,along,first,x,z);
+          if (hits!==15) {
+            // Both centres and one incoming lane, but not the opposite edge.
+            // Keep the old pedestrian pad. A separate stop bar can stay if
+            // the nearest surveyed edge clears it across the entire pad.
+            if (c[3*i+2]>.5 && (hits===14 || hits===11 && c[3*i+1]>.5)) {
+              const keep=along-depth*alignment-hw*abs(dx*uz-dz*ux)>5.52;
+              // Linear blue crosses the shader's .5 gate at V=6, between bar and arrows.
+              for (let j=i; j<=end; j++) c[j*3+2]=keep ? .5+(6-uv[2*j+1])/14 : 0;
+            }
+            continue;
+          }
+        }
         for (let j=i; j<=end; j++) remove.add(j);
         stats.replaced++;
       } else if (abs(along-5.3)<=5) {
