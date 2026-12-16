@@ -10,7 +10,7 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_goseong_geonbongsa_neungpagyo import (
-    AUDIT, ROOT, clip, colors, faces, prism, strip, vertices,
+    AUDIT, ROOT, clip, colors, faces, prism, randomizer, strip, vertices,
 )
 
 ASSET = "boseong-beolgyo-honggyo"
@@ -75,12 +75,23 @@ def bay(center, radius, rise, left, right):
         # Photo 03 shows broken vertical joints and darker lower courses.
         # Vary block lengths across the barrel, retaining a continuous backing.
         shift = .18 * math.sin(i * 2.4)
-        seams = (-2, -1 + shift, -.8 * shift, 1 + .6 * shift, 2)
+        # Photo 03, right springing. Long lower beds give way to short
+        # staggered blocks. Hidden joints and the other feet are estimates.
+        row = min(i, 26 - i)
+        if row == 0:
+            seams = (-2, 2)
+        elif row == 1:
+            seams = (-2, -.8 * shift, 2)
+        else:
+            seams = (-2, -1 + shift, -.8 * shift, 1 + .6 * shift, 2)
         height = arc(ts[1], .21)[1]
         shade = min(1, .32 + .40 * height)
         tint = tuple(c * shade for c in OCHRE)
         for start, end in zip(seams, seams[1:]):
             prism(wedge, start + .006, end - .006, tint, .26)
+        # Preserve the seeded colors of all unaffected stones.
+        for _ in range(5 - len(seams)):
+            randomizer.random()
     dragon(center,rise)
 
     for side, end in [(-1,left),(1,right)]:
@@ -217,6 +228,21 @@ def review(baseline=False):
     if not baseline:
         for center, radius, rise, *_ in BAYS:
             for sign in (-1, 1):
+                for row in range(3):
+                    angle = (row + .5) * math.pi / 27
+                    z = rise * math.sin(angle)
+                    i = row if sign > 0 else 26 - row
+                    shift = .18 * math.sin(i * 2.4)
+                    for j, y in enumerate((-1 + shift, -.8 * shift, 1 + .6 * shift)):
+                        joint_here = row == 2 or (row == 1 and j == 1)
+                        for dy in (-.03, 0, .03):
+                            hit = ray((center, y + dy, z), (sign, 0, 0))
+                            recess = sign * (hit.x - center) - radius * math.cos(angle)
+                            expected = .02 if joint_here and dy == 0 else 0
+                            assert abs(recess - expected) < .003, (center, sign, row, y, recess)
+        print("Verified long beds, split second courses and staggered thirds at six feet")
+        for center, radius, rise, *_ in BAYS:
+            for sign in (-1, 1):
                 x = center + sign * (radius + .425) * math.sin(math.pi / 27)
                 for side in (-1, 1):
                     # At the top of each flanking wedge, the ring face stands
@@ -281,6 +307,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("springing", (-9.9, -6.8, 3.1), (-5.48, 0, 1.07), 6.4),
         ("crown-fit", (-10.8, -10, 2.1), (-8.15, -1.95, 3.42), 5.6),
         ("pier", (-4.35, -12, 2.15), (-4.35, 0, 2.15), 10.6),
         ("supports", (-14, -12, 5.3), (-6.55, 0, 3.52), 8.6),
@@ -291,7 +318,7 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "crown-fit":
+            if name != "springing":
                 continue
             name += "-before"
         camera.location = location

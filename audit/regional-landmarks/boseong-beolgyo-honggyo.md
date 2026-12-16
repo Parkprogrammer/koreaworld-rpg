@@ -57,8 +57,16 @@ The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left o
 
 2012년 10월 사진 01과 03에서 홍예 꼭대기 돌 양쪽의 홍예석이 가장자리 돌 밑면까지 닿는다. 좁은 홍예 위를 가로지르던 회색 돌 띠를 없애고 홍예석 윗면을 가장자리 돌에 맞췄다. 두 돌에 걸쳐 기존 곡선으로 이어지는 부분과 양면에 같은 형태를 적용한 것은 추정이다. 같은 시점의 수정 전후 화면과 2015년 8월 사진 3을 대조했다. 블렌더에서 다시 불러와 양면 접합부 12곳의 위아래, 세 개구부와 용두석, 교각과 상판을 검사했다. 용두 조각은 단순화했다. 중심 위치와 방위, 높이를 확인하기 전까지 배치하지 않는다.
 
+## Vault feet / 홍예 하단
+
+[Before](boseong-beolgyo-honggyo-springing-before.jpg) and [after](boseong-beolgyo-honggyo-springing.jpg) look into the narrow opening from the same low oblique camera. On the right in [October 2012 photo 03](https://dapsa.kr/blog/?p=48137), long dark courses run back from the exposed corner. Shorter blocks and offset joints are clearer higher up. The previous model split every course into four. A continuous 3.988 m bottom run and two blocks in the next course approximate the visible pattern. Staining obscures some joints. The lengths and repetition at all six feet are estimates.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) and [approach](boseong-beolgyo-honggyo-approach.jpg) retain the narrow left opening, higher central crown and wide right span seen in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Neither set resolves three individual carvings, so the simplified heads remain unchanged. Blender reimport checked 162 horizontal rays at former and retained joints and their flanks, plus the opening edges, pendant drops, pier faces, curbs and paving. The watermarked GLB passed at 1,203,872 bytes, 16,724 triangles, one draw call and no textures. Keep unplaced pending midpoint, bearing and level checks.
+
+2012년 10월 사진 03 오른쪽에는 홍예 안쪽 아랫단의 긴 돌과 위쪽의 짧고 어긋난 줄눈이 보인다. 같은 사선 시점에서 수정 전후를 비교했다. 네 돌씩 나누던 하단을 첫 단 한 줄, 둘째 단 두 돌로 바꿨다. 얼룩에 가린 줄눈이 있어 첫 단 길이 3.988 m와 여섯 곳의 반복은 추정이다. 2015년 8월 사진 3과 정면 및 사선 렌더를 대조해 왼쪽의 좁은 홍예, 가운데의 높은 홍예와 넓은 오른쪽 홍예를 확인했다. 용두별 조각은 구별하기 어려워 그대로 두었다. 다시 불러온 파일에서 하단 줄눈과 양옆을 광선 162개로 검사했다. 1,203,872바이트, 삼각형 16,724개, 드로 콜 1회이며 텍스처는 없다. 중심점, 방위와 높이 검증 전까지 배치하지 않는다.
+
 ## Next revision / 다음 수정
 
-Review the unplaced [Hanam Dongsa five-story pagoda](hanam-dongsa-five-story-pagoda.md). The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0005295) describes a damaged south pedestal face exposing a central stone 1.1 m high and 0.93 m wide. Verify the visible extent with current south and oblique views before opening the model's closed face. Retain the 7.50 m height and ceilings of 594,588 bytes, 10,284 triangles, one draw call and no textures.
+Review [Namwon Gwanghallu](namwon-gwanghallu.md). Only the pond-facing apron has modeled openings. Compare the [southwest view published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with the [KHS west elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) before extending them around the corner. Check the existing runtime entry and bearing separately. Preserve the current asset budget.
 
-다음은 미배치 상태인 하남 동사지 오층석탑이다. 한국학중앙연구원은 기단 남쪽 파손 부위에 높이 1.1 m, 너비 0.93 m의 찰주석이 드러난다고 기록했다. 현재 남측 정면과 사선 사진으로 노출 범위를 확인한 뒤 수정한다. 높이 7.50 m와 기존 용량, 삼각형 수, 드로 콜, 텍스처 한도를 유지한다.
+다음은 남원 광한루다. 연못 쪽 난간에만 구현된 투각이 서쪽으로 이어지는지 남서쪽 사진과 국가유산청 서측 입면도로 확인한다. 기존 배치 정보와 방위는 따로 검증하고 현재 용량과 성능 한도를 유지한다.
