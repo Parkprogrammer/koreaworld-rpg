@@ -1,0 +1,428 @@
+"""Bank of Korea Money Museum, Namdaemun-ro 39, Seoul. Metres, +Z towards the fountain.
+
+blender -b -t 1 --python-exit-code 1 -P scripts/blender/block_bank.py
+node scripts/compress-heroes.mjs public/models/heroes/bank-of-korea.glb
+
+Placement, 0.639 rad rotation, exclusion outline, 26.8 m height budget
+and approxDims from the existing landmark. The frontage is about 0.6 m
+below its DEM pivot. No new footprint, runtime code, signs or bitmaps.
+
+Visual references, not textures:
+https://commons.wikimedia.org/wiki/File:Bank_of_Korea_Museum_20240219.jpg
+https://commons.wikimedia.org/wiki/File:Bank_of_Korea_20070103.jpg
+https://commons.wikimedia.org/wiki/File:BankofKoreaMuseum.jpg
+https://commons.wikimedia.org/wiki/File:Bank_of_Korea_Museum_-_panoramio.jpg
+https://commons.wikimedia.org/wiki/File:Bank_of_Korea.jpg
+https://commons.wikimedia.org/wiki/File:BOK_main_office2.jpg
+https://commons.wikimedia.org/wiki/File:BOK_main_office3.jpg
+
+Five bays between projecting gables, dark ribbed domes, a low stone
+portico and an arched roof lantern. Depths, dimensions, reliefs, roof,
+side and rear elevations and after-dark lighting are estimates.
+"""
+import math
+from pathlib import Path
+import sys
+
+import bpy
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts/blender"))
+from sky_hyperion import Plane, Surface
+
+OUT = ROOT / "public/models/heroes/bank-of-korea.glb"
+PI = math.pi
+sin, cos = math.sin, math.cos
+PALE, STONE, ASH = 0xeee7d9, 0xd8d1c7, 0xbab1a5
+GRIT, VEIN = 0x948d83, 0x787167
+SLATE, EDGE, COPPER = 0x525755, 0x343832, 0x656358
+IRON, PANEL, BRASS = 0x302e29, 0x303a40, 0xa99062
+stone = Surface("Museum_granite", .79, .025)
+roof = Surface("Ribbed_copper", .56, .33)
+iron = Surface("Cast_iron", .45, .45)
+glass = Surface("Bronze_sash", .26, .34)
+windows = Surface("Night_Glow_Exhibits", .32, .17, (.31, .19, .083))
+lamps = Surface("Night_Glow_Portico", .52, .03, (.82, .57, .28))
+
+
+# The local symmetry axis is 3 m east of the original pivot.
+def xyz(x, y, z):
+    return x + 3, y, z
+
+
+world = Plane(xyz)
+
+
+def lathe(m, x, z, profile, n=16, phase=0):
+    """Profile is (height, radius, colour of the band below)."""
+    old = None
+    for y, r, color in profile:
+        band = [xyz(x+r*sin(phase+i*2*PI/n), y, z+r*cos(phase+i*2*PI/n))
+                for i in range(n)]
+        if old:
+            for i in range(n):
+                m.add([old[i-1], old[i], band[i], band[i-1]], color,
+                      .95 if i % 3 == 0 else 1)
+        old = band
+    m.add(band, color)
+
+
+def rail(p, m, a, b, w, d, color):
+    """A flat ornamental bar in the plane of the facade."""
+    x, y = a
+    u, v = b
+    s = .5*w/math.hypot(u-x, v-y)
+    dx, dy = s*(y-v), s*(u-x)
+    m.add([p(x-dx,y-dy,d), p(u-dx,v-dy,d), p(u+dx,v+dy,d), p(x+dx,y+dy,d)], color)
+
+
+def arch(p, m, x, y, r, h, width, d, color, n=12, start=0, stop=PI):
+    def point(i, dr):
+        a = start + (stop-start)*i/n
+        return p(x+(r+dr)*cos(a), y+(h+dr)*sin(a), d)
+    for i in range(n):
+        m.add([point(i,0), point(i,width), point(i+1,width), point(i+1,0)], color)
+
+
+def window(p, x, bottom, w, height, rise=0, lit=False, rods=5, detail=True):
+    """Recessed inner glazing, splayed masonry reveals and a segmented lintel."""
+    r, top = w/2, bottom+height
+    l, t = x-r, x+r
+    panel = windows if lit else glass
+    shade = PANEL if lit else 0x354048
+    p.panel(panel,l,t,bottom,top,.025,shade)
+    p.box(stone,x,bottom-.16,.32,w+.44,.18,.55,ASH)
+    for u, side in ((l,-1),(t,1)):
+        stone.add([p(u,bottom,.04),p(u-.06*side,bottom,.39),
+                   p(u-.06*side,top,.39),p(u,top,.04)][::side],VEIN)
+        p.panel(iron,u-.065,u+.065,bottom,top,.40,IRON)
+    # The front is flush at depth .39, with a dark edge under each voussoir.
+    n = 8 if rise else 1
+    def rim(i,dy,d):
+        a = 2*i/n - 1
+        return p(x+r*a,top+rise*(1-a*a)+dy,d)
+    for j in range(n):
+        if rise:
+            panel.add([p(x,top,.025),rim(j+1,0,.025),rim(j,0,.025)],shade)
+        stone.add([rim(j,0,.035),rim(j+1,0,.035),rim(j+1,0,.39),rim(j,0,.39)],VEIN)
+        stone.add([rim(j,0,.39),rim(j+1,0,.39),rim(j+1,.19,.39),rim(j,.19,.39)],
+                  ASH if j % 2 else STONE)
+        iron.add([rim(j,-.07,.25),rim(j+1,-.07,.25),rim(j+1,0,.25),rim(j,0,.25)],IRON)
+    if rise:
+        stone.add([p(x-.18,top+rise-.05,.47),p(x+.18,top+rise-.05,.47),
+                   p(x+.265,top+rise+.43,.47),p(x-.265,top+rise+.43,.47)],PALE)
+    for j in range(1,rods):
+        mid = l+j*w/rods
+        half = .04 if j*2==rods else .02
+        p.panel(iron,mid-half,mid+half,bottom,top+rise*(1-(2*j/rods-1)**2),.23,IRON)
+    for j in range(1,6 if detail else 4):
+        h = bottom+j*height/(6 if detail else 4)
+        p.panel(iron,l,t,h-.03,h+.03,.26,IRON)
+    if detail and not rise:
+        for j in range(1,12,2):
+            mid = l+j*w/12
+            p.panel(iron,mid-.017,mid+.017,bottom,top,.28,EDGE)
+
+
+def coping(p, width, height=15.38, balusters=True):
+    for h, t, d, c in [(-1.63,.14,.49,ASH),(-1.39,.09,.50,PALE),(-.34,.13,.62,ASH),
+                       (-.20,.18,.91,VEIN),(0,.17,.90,STONE),(.17,.08,.98,SLATE)]:
+        p.box(roof if c==SLATE else stone,0,height+h,d*.5,width+.12,t,d,c)
+    if not balusters:
+        return
+    n = round(width/.51)
+    for i in range(n):
+        x = width*((i+.5)/n-.5)
+        p.panel(stone,x-.11,x+.11,height+.21,height+1.02,.48,ASH)
+        p.panel(stone,x-.17,x+.17,height+.54,height+.82,.49,STONE)
+    p.box(stone,0,height+.99,.39,width,.16,.63,PALE)
+    for x in (-width*.49,width*.49):
+        p.box(stone,x,height+.23,.43,.44,.79,.53,STONE)
+
+
+def wall(p, width, count, detail=True, entrance=False):
+    # One masonry skin below the glazing. The dark return faces put
+    # the windows behind the ashlar instead of on top of it.
+    p.panel(stone,-width/2,width/2,-4,15.41,0,STONE)
+    p.box(stone,0,-4,.15,width,5.31,.38,GRIT)
+    p.box(stone,0,1.31,.22,width,.26,.52,ASH)
+    pitch = width/count
+    for j in range(count):
+        x = pitch*(j-(count-1)/2)
+        w = 2.92 if detail else min(2.4,pitch-.94)
+        if not entrance or j!=count//2:
+            window(p,x,2.73,w,4.27,lit=j%3==1,rods=6 if detail else 4,detail=detail)
+            p.panel(stone,x-w/2,x+w/2,7.18,8.02,.12,ASH)
+            if detail:
+                p.panel(stone,x-w/2,x+w/2,8.12,9.07,.16,VEIN)
+                for k in range(10):
+                    u = x+(k-4.5)*w/10
+                    p.panel(stone,u-.08,u+.08,8.10,9.09,.20,STONE)
+                for y in (8.03,8.96):
+                    p.box(stone,x,y,.23,w+.21,.15,.41,PALE)
+        window(p,x,9.32,w,3.34,.32,j%3!=1,6 if detail else 4,detail)
+        for a in (-1,1):
+            t = x+a*(w/2+.15)
+            p.box(stone,t,1.57,.16,.31,11.85,.43,STONE)
+        if detail:
+            for y in (2,3.15,4.28,5.41,6.54,7.65,8.79,10.01,11.18,12.34):
+                for a in (-1,1):
+                    t0,t1 = x+a*(w/2+.34), x+a*(pitch/2-.17)
+                    p.panel(stone,min(t0,t1),max(t0,t1),y,y+.025,.06,GRIT)
+    for j in range(count+1):
+        x = pitch*(j-count/2)
+        p.box(stone,x,1.57,.19,.45,13.38,.52,PALE)
+        p.box(stone,x,12.74,.37,.82,1.02,.37,ASH)
+        p.box(stone,x,13.73,.42,1.16,.16,.56,PALE)
+        p.box(stone,x,14.08,.35,.71,1.03,.45,STONE)
+        if detail:
+            stone.add([p(x-.39,12.76,.59),p(x,12.44,.59),p(x+.39,12.76,.59)],ASH)
+    coping(p,width,balusters=detail)
+
+
+def cupola(x, z, base, r, crown, n):
+    # The visible seams curve over a shallow dome, rising to a small
+    # square vent rather than a second glazed drum.
+    lathe(roof,x,z,[(base-.16,r,EDGE),(base,r+.10,EDGE),
+                    (base+.31,r-.03,COPPER),(base+.51,r,EDGE)],n)
+    def point(i,j,dr=0):
+        a = i*2*PI/n
+        t = j*1.375/6
+        return xyz(x+(r+dr)*sin(a)*cos(t),base+.51+r*.9*sin(t),z+(r+dr)*cos(a)*cos(t))
+    for i in range(n):
+        for j in range(6):
+            roof.add([point(i,j),point(i+1,j),point(i+1,j+1),point(i,j+1)],COPPER,
+                     .88+(i%3)*.05)
+            if i%2==0:
+                roof.add([point(i,j,.045),point(i+.086,j,.045),
+                          point(i+.086,j+1,.045),point(i,j+1,.045)],EDGE)
+    cap = base+.51+r*.9*sin(1.375)
+    world.box(iron,x,cap-.12,z,1.35,.64,1.35,EDGE)
+    world.box(roof,x,cap+.52,z,1.89,.14,1.89,SLATE)
+    lathe(roof,x,z,[(cap+.65,.235,EDGE),(cap+.96,.11,EDGE),(crown,.038,COPPER)],8)
+
+
+def tower(side):
+    x, z = side*24.55, 20.47
+    lathe(stone,x,z,[(-4,4.42,GRIT),(1.35,4.42,GRIT),(1.56,4.49,ASH),
+                      (1.65,4.26,STONE),(16.61,4.26,STONE),(16.74,4.55,ASH),
+                      (16.94,4.98,VEIN),(17.25,4.93,ASH),(17.44,4.51,STONE),
+                      (18.64,4.51,STONE)],32)
+    lathe(roof,x,z,[(17.23,4.99,EDGE),(17.4,5.02,SLATE),(17.45,4.56,EDGE),
+                     (18.6,4.62,EDGE),(18.79,4.72,SLATE)],32)
+    # Alternate the slit windows between the two lower stair landings.
+    for j in range(-1,5):
+        a = side*(j*.48+.09)
+        p = Plane(world,x+4.27*sin(a),z+4.27*cos(a),cos(a),-sin(a))
+        if j%2:
+            window(p,0,7.05,1.04,1.74,rods=4,detail=False)
+        else:
+            window(p,0,2.45,1.12,1.94,rods=4,detail=False)
+            window(p,0,9.71,1.12,1.94,rods=4,detail=False)
+        y, r = 14.93, .60
+        p.panel(windows,-r,r,13.15,y,.02,IRON)
+        for i in range(8):
+            def at(k):
+                return p(r*cos(k*PI/8),y+r*sin(k*PI/8),.02)
+            windows.add([p(0,y,.02),at(i),at(i+1)],IRON)
+        arch(p,stone,0,y,r,r,.17,.18,ASH,8)
+        for sign in (-1,1):
+            p.box(stone,sign*(r+.08),13.16,.06,.16,y-13.16,.22,PALE)
+            p.panel(iron,sign*.24-.026,sign*.24+.026,13.15,15.43,.085,IRON)
+        for i in (13.55,14.24,14.92):
+            p.panel(iron,-r,r,i,i+.062,.10,IRON)
+        p.box(stone,0,12.93,.12,1.51,.22,.51,PALE)
+        p.box(stone,0,15.38,.13,.31,.41,.23,PALE)
+        p.box(stone,side*.97,1.58,-.12,.25,15.10,.37,ASH)
+        p.box(stone,side*.97,14.07,-.02,.56,.21,.39,PALE)
+    for i in range(24):
+        a = i*PI/12
+        p = Plane(world,x+4.59*sin(a),z+4.59*cos(a),cos(a),-sin(a))
+        p.box(stone,0,16.35,-.08,.21,.53,.45,ASH)
+    cupola(x,z,18.81,3.73,26.8,32)
+
+
+def pediment(p):
+    # Original foliate scroll relief below the deep pitched metal cornice.
+    iron.add([p(-4.91,15.59,.49),p(4.91,15.59,.49),p(0,18.10,.49)],EDGE)
+    for h in (.11,.24,.38):
+        arch(p,roof,0,16.59,h,h,.07,.54,BRASS,16,0,2*PI)
+    for sign in (-1,1):
+        for i in range(3):
+            cx, r = sign*(.98+i*.86), .46-i*.11
+            x, y = cx, 16.04+r
+            for j in range(1,13):
+                a = -2.7*PI*j/12
+                d = r*j/12
+                u, v = cx+sign*d*cos(a),16.04+r+d*sin(a)
+                rail(p,roof,(x,y),(u,v),.087,.60,COPPER)
+                x,y = u,v
+            rail(p,roof,(cx,15.91),(cx+sign*.61,15.98+r*.28),.082,.61,BRASS)
+        for h,t,c in ((0,.43,SLATE),(.29,.115,EDGE),(-.31,.11,COPPER)):
+            rail(p,roof,(0,18.16+h),(sign*5.21,15.57+h),t,.84,c)
+        # Raised coping, including a real return visible from the street corners.
+        a,b = sign*5.18,sign*5.18
+        roof.add([p(0,18.49,.84),p(a,15.91,.84),p(b,15.91,-1),p(0,18.49,-1)][::sign],SLATE)
+        roof.add([p(0,18.49,.84),p(0,18.10,.84),p(0,18.10,-.85),p(0,18.49,-.85)][::sign],EDGE)
+    p.box(stone,0,15.19,.49,10.3,.19,.76,ASH)
+    p.box(roof,0,15.38,.51,10.44,.21,.86,SLATE)
+    p.panel(roof,-.89,.89,17.90,18.29,.03,EDGE)
+    arch(p,stone,0,18.17,.50,.54,.32,.09,PALE)
+    arch(p,stone,0,18.17,.08,.08,.42,.055,ASH)
+    p.box(stone,0,17.93,.03,1.57,.36,.34,STONE)
+
+
+def lantern():
+    p = Plane(world,0,17.15)
+    for j in (-1,0,1):
+        p.panel(iron,j*.99-.48,j*.99+.48,16.25,18.47,.20,IRON)
+        arch(p,stone,j*.99,17.81,.35,.38,.17,.52,STONE)
+    for j in (-1.5,-.5,.5,1.5):
+        p.box(stone,j,16.09,.35,.27,2.28,.6,PALE)
+        p.box(stone,j,17.71,.41,.42,.15,.63,STONE)
+    p.box(stone,0,18.32,.15,3.94,.28,1.31,PALE)
+    def at(i,d,r):
+        return p(r*cos(i*PI/18),18.52+r*sin(i*PI/18),d)
+    for i in range(18):
+        glass.add([p(0,18.52,.13),at(i,.13,1.69),at(i+1,.13,1.69)],PANEL)
+        roof.add([at(i,.38,1.94),at(i,-4.7,1.94),at(i+1,-4.7,1.94),at(i+1,.38,1.94)],SLATE)
+    arch(p,stone,0,18.52,1.16,1.16,.67,.46,STONE,18)
+    arch(p,stone,0,18.52,1.78,1.78,.18,.51,PALE,18)
+    arch(p,iron,0,18.52,.73,.73,.075,.27,BRASS,18)
+    for j in range(1,10):
+        rail(p,iron,(0,18.52),(1.19*cos(j*PI/10),18.52+1.19*sin(j*PI/10)),.035,.29,BRASS)
+    for sign in (-1,1):
+        p.box(roof,sign*1.72,16.05,-1.94,.19,2.53,4.78,SLATE)
+    rear = Plane(world,0,12.44,-1,0)
+    for j in range(12):
+        roof.add([rear(0,18.49,0)]+[rear(1.94*cos(i*PI/12),18.49+1.94*sin(i*PI/12),0)
+                                    for i in (j,j+1)],SLATE)
+
+
+def portico():
+    p = Plane(world,0,17.15)
+    p.box(stone,0,-4,3.74,9.22,4.75,7.44,ASH)
+    for i in range(8):
+        p.box(stone,0,-2,9.49-i*.28,7.76,1.46+.17*i,.29,ASH if i%2 else STONE)
+    for x in (-3.23,3.23):
+        for z in (1.42,6.65):
+            p.box(stone,x,.75,z,1.62,1.14,1.61,ASH)
+            p.box(stone,x,1.81,z,1.81,.21,1.78,STONE)
+            lathe(stone,x,17.15+z,[(2,.77,STONE),(2.15,.77,PALE),(2.25,.66,ASH),
+                                    (6.82,.56,STONE),(6.95,.62,PALE),(7.02,.75,ASH),
+                                    (7.27,.78,PALE)],20)
+            p.box(stone,x,7.20,z,1.83,.23,1.80,STONE)
+            p.panel(lamps,x-.30,x+.30,1.02,1.12,z+.817,BRASS)
+    p.box(stone,0,7.43,4,8.31,1.71,7.72,STONE)
+    p.box(stone,0,7.48,4,8.61,.22,8,PALE)
+    p.box(stone,0,9.11,4,9.08,.19,8.51,VEIN)
+    p.box(stone,0,9.30,4,9.37,.18,8.88,PALE)
+    for sign in (-1,1):
+        p.box(stone,sign*3.75,9.47,4,.77,.64,7.94,ASH)
+        p.box(stone,sign*3.75,10.10,4,.94,.19,8.15,PALE)
+        p.box(lamps,sign*1.50,7.34,4,.19,.09,5.93,PALE)
+        p.box(stone,sign*1.77,.76,.55,.68,5.01,1.18,VEIN)
+        p.box(stone,sign*1.77,5.70,.55,.88,.31,1.31,ASH)
+        for i in range(5):
+            p.box(stone,sign*1.71,6.09+i*.24,.57,.8,.13,1.10,ASH)
+    p.box(stone,0,9.46,7.57,3.22,.75,.68,ASH)
+    arch(p,stone,0,10.13,.13,.13,1.23,7.96,STONE)
+    arch(p,stone,0,10.13,1.27,1.27,.19,8.05,PALE)
+    p.box(stone,0,9.11,8.02,.97,1.36,.41,PALE)
+    p.box(stone,0,10.38,8.02,1.41,.17,.48,STONE)
+    for i in range(12):
+        u = (i-5.5)*.665
+        p.box(stone,u,7.77,7.84,.079,1.31,.18,ASH)
+    p.box(stone,0,5.96,.61,4.71,.45,1.51,STONE)
+    p.panel(iron,-1.59,1.59,.75,5.96,.09,EDGE)
+    for i in range(4):
+        x = (i-1.5)*.71
+        p.panel(glass,x-.28,x+.28,1.67,4.11,.15,PANEL)
+        p.panel(windows,x-.28,x+.28,4.26,5.73,.15,PANEL)
+        p.panel(iron,x-.28,x+.28,.91,1.51,.19,COPPER)
+        p.box(iron,x-.25,1.86,.26,.049,.78,.061,BRASS)
+    p.panel(stone,-1.59,1.59,4.98,5.79,.27,PALE)
+    p.letters(iron,"한국은행",2.31,5.38,.31,BRASS)
+
+
+def hip(x,z,w,d,h,rise,along=False):
+    """Hipped slate roofs. The upper lantern and chimneys use the same datum."""
+    a,b = w/2,d/2
+    if along:
+        lo,hi = (x,z+b-a),(x,z-b+a)
+    else:
+        lo,hi = (x-a+b,z),(x+a-b,z)
+    corners = [(x-a,z+b),(x+a,z+b),(x+a,z-b),(x-a,z-b)]
+    ridge = [lo,lo,hi,hi] if along else [lo,hi,hi,lo]
+    for j in range(4):
+        u,v = corners[j-1],corners[j]
+        e,f = ridge[j-1],ridge[j]
+        pts = [xyz(u[0],h,u[1]),xyz(v[0],h,v[1]),xyz(f[0],h+rise,f[1])]
+        if e!=f:
+            pts.append(xyz(e[0],h+rise,e[1]))
+        roof.add(pts,SLATE)
+    world.box(roof,x,h+rise-.07,z,abs(lo[0]-hi[0])+.25,.18,abs(lo[1]-hi[1])+.25,EDGE)
+
+
+def build(output):
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+    # The original pivot, corner and court outline are retained. The wall
+    # planes stop behind the granite returns, exposing a deeply set entry.
+    world.box(stone,0,-4,-1.93,50.73,19.49,37.91,STONE)
+    world.box(stone,0,-4,16.72,26.42,19.32,.81,STONE)
+    wall(Plane(world,0,17.15),26.35,5,entrance=True)
+    for sign in (-1,1):
+        x = sign*17.73
+        world.box(stone,x,-4,20.72,9.06,19.5,9.79,STONE)
+        front = Plane(world,x,25.65)
+        wall(front,9.13,1)
+        for r in (-1,1):
+            for offset in (2.67,3.86):
+                u = r*offset
+                front.box(stone,u,1.58,.36,.61,12.32,.56,PALE)
+                front.box(stone,u,13.77,.42,.85,.39,.77,ASH)
+                front.box(stone,u,1.60,.39,.93,.41,.85,STONE)
+        pediment(front)
+        wall(Plane(world,sign*13.16,21.43,0,sign),8.46,1)
+        wall(Plane(world,sign*25.41,-.07,0,-sign),34.42,7,detail=False)
+        tower(sign)
+        hip(x,17.62,9.46,16.6,15.53,2.53,True)
+    # Main hall and the raised central skylight behind the arched dormer.
+    hip(0,-2.08,51.06,38.21,15.42,3.58)
+    world.box(iron,0,18.01,-1,22.73,1.75,8.25,EDGE)
+    for side in (-1,1):
+        p = Plane(world,0,-1+side*4.15,side,0)
+        for i in range(-10,11):
+            p.panel(glass,i-.43,i+.43,18.53,19.56,0,0x546367)
+    hip(0,-1,23.8,9.08,19.72,1.44)
+    wall(Plane(world,1,-20.93,-1,0),48.75,10,detail=False)
+    # The old map includes the smaller west annex in the same building.
+    world.box(stone,-32.54,-4,-19.14,22.71,17.20,18.10,ASH)
+    hip(-32.54,-19.14,23.01,18.57,13.17,3.06)
+    for x,z,tx,tz,w in [(-34.78,-10.04,1,0,17.44),(-43.94,-19.14,0,1,17.87),
+                        (-32.54,-28.26,-1,0,22.33)]:
+        p = Plane(world,x,z,tx,tz)
+        n = round(w/3.63)
+        for i in range(n):
+            u = (i-(n-1)/2)*w/n
+            window(p,u,2.3,1.52,3.47,rods=3,detail=False)
+            window(p,u,8.07,1.52,2.95,rods=3,detail=False,lit=i%2==1)
+        p.box(stone,0,1.17,.14,w,.44,.38,GRIT)
+        p.box(stone,0,12.84,.21,w,.31,.45,PALE)
+    # Smaller rear corner roof on the Namdaemun-ro return.
+    world.box(stone,21.26,14.91,-16.43,8.23,2.61,8.44,ASH)
+    world.box(stone,21.26,17.24,-16.43,8.69,.32,8.83,STONE)
+    cupola(21.26,-16.43,17.57,3.73,23.91,16)
+    lantern()
+    portico()
+    budget = {s.name:s.emit() for s in (stone,roof,iron,glass,windows,lamps)}
+    print("Bank",budget,sum(budget.values()),"triangles")
+    bpy.ops.export_scene.gltf(
+        filepath=str(output), export_format="GLB", export_yup=True,
+        export_normals=True, export_texcoords=False, export_tangents=False,
+        export_materials="EXPORT", export_attributes=True, export_animations=False,
+        export_lights=False, export_cameras=False)
+
+
+if __name__=="__main__":
+    build(Path(sys.argv[sys.argv.index("--")+1]) if "--" in sys.argv else OUT)

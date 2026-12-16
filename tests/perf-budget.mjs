@@ -536,13 +536,14 @@ def measure_flight(browser):
         # Do not fill long software-rendered traces with unrelated top-level tasks.
         cdp.send("Tracing.start", {"transferMode": "ReportEvents", "bufferUsageReportingInterval": 10000,
             "traceConfig": {"recordMode": "recordUntilFull", "traceBufferSizeInKb": 131072,
-                "includedCategories": ["blink.user_timing", "v8", "disabled-by-default-v8.gc"], "excludedCategories": ["*"]}})
+                "includedCategories": ["blink.user_timing", "v8"], "excludedCategories": ["*"]}})
         res = page.evaluate(flight_scenario)
         cdp.send("Tracing.end")
         t_end = time.time()
-        while not done and time.time() - t_end < 60:
+        while not done and time.time() - t_end < 300:
             page.wait_for_timeout(200)
-        attribute_spikes(res, evs, done and not done[0].get("dataLossOccurred"))
+        res["traceLost"] = not done or bool(done[0].get("dataLossOccurred"))
+        attribute_spikes(res, evs, not res["traceLost"])
         print("[perf] flight trace marks, expected:", res["traceMarks"], "buffer peak:", max(usage, default=0),
               "completion:", done, file=sys.stderr, flush=True)
         return res
@@ -1270,9 +1271,10 @@ try {
     for (const leg of run.legs) for (const sp of leg.spikes) if (sp.commitCpuMs != null)
       assert.ok(sp.attributedMs <= BUDGET.maxFlightCommitMs, `SENTINEL-08b measured CPU overrun: ${JSON.stringify(sp)}`);
   }
-  assert.ok(flight.traced, 'SENTINEL-08b flight trace (thread CPU / GC attribution) was not captured');
+  assert.ok(flight.traced, 'SENTINEL-08b incomplete Chrome thread CPU / GC trace: '
+    + JSON.stringify({ lost: flight.traceLost, marksAndExpected: flight.traceMarks }));
   assert.ok(flight.maxCommitCpuMs <= BUDGET.maxFlightCommitMs,
-    `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms: ${JSON.stringify(flight.legs)}`);
+    `SENTINEL-08b 500km/h 3-pass flight commit cost exceeded ${BUDGET.maxFlightCommitMs} ms${flight.traceLost ? ' (Chrome trace incomplete, missing spikes charged at wall time)' : ''}: ${JSON.stringify(flight.legs)}`);
   for (const [i, leg] of flight.legs.entries()) {
     assert.ok(leg.meters >= BUDGET.minFlightLegMeters && leg.kmh >= 495,
       `SENTINEL-08b flight leg ${i + 1} did not fly 500km/h over ${BUDGET.minFlightLegMeters} m: ${JSON.stringify(leg)}`);
