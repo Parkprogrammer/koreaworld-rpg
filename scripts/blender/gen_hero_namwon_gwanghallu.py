@@ -10,9 +10,10 @@ from tempfile import TemporaryDirectory
 import bpy
 from mathutils import Vector
 
+sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_jecheon_cheongpung_hanbyeongnu import (
-    PALETTE, box, bracket, mesh, parts, post, tube,
+    PALETTE, box, bracket, mesh, parts, post, random, tube,
 )
 
 ASSET = "namwon-gwanghallu"
@@ -116,7 +117,7 @@ def stone_pier(group, x, y):
     profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
     vertices = [(x+sx*r, y+sy*r, z) for z, r in profile
                 for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
-    faces = [(3, 2, 1, 0), (8, 9, 10, 11)]
+    faces = []  # Both ends sit inside the footing and deck.
     for base in (0, 4):
         for i in range(4):
             a, b = base+i, base+(i+1)%4
@@ -124,13 +125,22 @@ def stone_pier(group, x, y):
     mesh(group, "stone", vertices, faces, 0.20)
 
 
+def seated_post(group, x, y, levels, sides):
+    """Keep the shared post profile and omit only faces inside other solids."""
+    _, faces, colors, shading = parts[group]
+    start = len(faces)
+    post(group, "wood", x, y, levels, sides)
+    for values in (faces, colors, shading):
+        del values[start]
+
+
 def timber(group, x, y, base, top, radius):
-    post(group, "wood", x, y, [(base, radius, radius),
+    seated_post(group, x, y, [(base, radius, radius),
          (base+(top-base)*0.32, radius*1.03, radius*1.03),
          (top, radius*0.82, radius*0.82)], 12)
 
 
-def pierced_apron(group, center, pitch, fixed, along_x):
+def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     """Extrude a three-lobed opening through an apron board."""
     # Fractions of the panel pitch, and heights above the deck, estimated from the front photo.
     profile = ((-0.21, 0.185), (-0.16, 0.215), (-0.09, 0.209),
@@ -157,7 +167,10 @@ def pierced_apron(group, center, pitch, fixed, along_x):
     for i in range(count):
         j = (i + 1) % count
         faces.append((i, i + stride, j + stride, j))
-    for i in range(4):
+    # Adjacent boards share ends and the bottom is buried in the sill.
+    for i in (0, 1, 3):
+        if (i == 1 and not last) or (i == 3 and not first):
+            continue
         a, b = count + i, count + (i + 1) % 4
         faces.append((a, b, b + stride, a + stride))
     if not along_x:
@@ -180,7 +193,8 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
     member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
     if pierced:
         for i in range(sections):
-            pierced_apron(group, start+(i+0.5)*pitch, pitch, fixed, along_x)
+            pierced_apron(group, start+(i+0.5)*pitch, pitch, fixed, along_x,
+                           i == 0, i == sections-1)
     else:
         # Continuous strips avoid hidden end faces at each upright.
         for z in (0.125, 0.25):
@@ -189,9 +203,13 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
             member("trim", start+i*pitch, 0.19, 0.39, 0.11, 0.11)
     for i in range(sections+1):
         x, y = (start+i*pitch, fixed) if along_x else (fixed, start+i*pitch)
-        post(group, "wood", x, y, [(FLOOR, 0.072, 0.072),
+        levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
-             (FLOOR+0.68, 0.071, 0.071)], 4)
+             (FLOOR+0.68, 0.071, 0.071)]
+        if 0 < i < sections:
+            seated_post(group, x, y, levels, 4)
+        else:
+            post(group, "wood", x, y, levels, 4)
 
 
 def frame(group, xs, ys, top, radius, tiers, piers):
@@ -226,8 +244,12 @@ def main_pavilion():
     pond_rail("pond-apron-and-rail", -8.02, 8.02, -5.75, True, pierced=True)
     pond_rail("west-apron-and-rail", -5.75, 5.75, -7.99, False, pierced=True)
     pond_rail(group, 0.05, 5.75, 7.99, False)
-    pond_rail(group, -8.02, -1.53, 5.75, True)
-    pond_rail(group, 1.66, 8.02, 5.75, True)
+    # North approach, 20200920_122539.jpg. Keep the stair opening clear.
+    for a, b in ((-8.02, -1.53), (1.66, 8.02)):
+        # Preserve downstream timber variations after replacing two strips.
+        random.random()
+        random.random()
+        pond_rail(group, a, b, 5.75, True, pierced=True)
     box(group, "wood", (0.06, -5.85, 5.22), (2.20, 0.14, 0.61))
     box(group, "plaque", (0.06, -5.93, 5.22), (2.06, 0.04, 0.48))
     for x in (-9.16, 9.16):
