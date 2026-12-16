@@ -23,8 +23,8 @@ MAIN_X = (-7.65, -4.77, -1.53, 1.66, 4.77, 7.65)
 MAIN_Y = (FRONT, -2.22, 0, 2.22, 5.45)
 
 
-def tiled_slope(group, surface, width, double_eave):
-    courses = ceil(width/0.54)
+def tiled_slope(group, surface, width, double_eave, pitch=0.54):
+    courses = ceil(width/pitch)
     rows = (0, 0.16, 0.34, 0.5, 0.67, 0.84, 1)
 
     def point(u, t, lift):
@@ -68,14 +68,18 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
         return eave + (shoulder - eave) * t**1.7 + u**8 * (0.47 - 0.24*t)
 
     def slope(u, t, side):
+        # The entry roof has a hip only at its exposed north end.
+        inset = 0 if rotation and u < 0 else u
         if t <= 0.5:
             s = 2*t
-            return world(u*(half_length+(ridge_half-half_length)*s),
-                         side*(half_depth+(gable_depth-half_depth)*s), lower(u, s))
+            return world(u*half_length+inset*(ridge_half-half_length)*s,
+                         side*(half_depth+(gable_depth-half_depth)*s), lower(inset, s))
         s = 2*t-1
         # Blend the ridge correction in above the existing hip shoulder.
         lift = u**4*(0.23+0.37*s) + 0.60*s*(u**ridge_exponent-u**4)
-        return world(u*ridge_half, side*gable_depth*(1-s),
+        if rotation:
+            lift = inset**4*(0.23-0.05*s)
+        return world(u*half_length+inset*(ridge_half-half_length), side*gable_depth*(1-s),
                      shoulder+(crest-shoulder)*(0.23*s+0.77*s**1.65)
                      + lift)
 
@@ -85,6 +89,8 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
 
     for side in (-1, 1):
         tiled_slope(group, lambda u, t: slope(u, t, side), half_length*2, not rotation)
+        if rotation and side < 0:
+            continue
         tiled_slope(group, lambda u, t: hip(u, t, side), half_depth*2, not rotation)
         rim = [slope(side, t, -1) for t in (0.5, 0.67, 0.84, 1)]
         rim += [slope(side, t, 1) for t in (0.84, 0.67, 0.5)]
@@ -264,25 +270,63 @@ def east_wing():
     roof("wing-junction-roof", (8.93, -2.72), 3.42, 4.42, 2.39, 1.85, 5.40, 6.61, 8.62)
 
 
+def stair_cover(name, start, end, eave, crest):
+    # A-08 and A-09 show long side eaves ending in a single raised verge.
+    def point(u, t, side):
+        return (0.065+side*2.85*(1-t), start+(end-start)*(u+1)/2,
+                eave+(crest-eave)*t**1.8 + 0.21*((u+1)/2)**6)
+
+    for side in (-1, 1):
+        tiled_slope(name, lambda u, t: point(u, t, side), end-start, False, pitch=.25)
+        edge = [point(1, t, side) for t in (0, .16, .34, .5, .67, .84, 1)]
+        tube(name, "ridge", edge, .093)
+        mesh(name, "wood", edge + [(0.065, end, eave+.21)],
+             [tuple(range(8)) if side < 0 else tuple(reversed(range(8)))])
+    tube(name, "ridge", [point(i/6, 1, 1) for i in range(-6, 7)], .115)
+
+
 def north_stair():
     group = "north-wolrang"
     for x in (-1.53, 1.66):
-        for y, top in ((5.45, 5.25), (7.91, 4.67), (10.36, 3.87), (12.82, 3.05)):
-            post(group, "stone", x, y, [(0, 0.31, 0.30), (0.42, 0.26, 0.24)], 7)
-            timber(group, x, y, 0.40, top, 0.21)
-            bracket(group, x, y, top-0.07, -1 if x < 0 else 1, 0, 1)
-        for y, height in ((6.68, 4.90), (9.14, 4.11), (11.59, 3.32)):
-            box(group, "jade", (x, y, height), (0.35, 2.62, 0.28))
-    for step in range(14):
-        height = 0.18+(FLOOR-0.18)*(step+1)/14
-        box(group, "deck", (0.065, 12.52-step*0.36, height-0.08),
-            (2.91, 0.38, 0.16))
-    box(group, "deck", (0.065, 6.55, FLOOR-0.08), (3.37, 2.64, 0.16))
-    for x in (-1.29, 1.42):
-        tube(group, "wood", [(x, 12.65, 0.9), (x, 7.80, 3.02), (x, 5.38, 3.02)], 0.06)
-    for index, (y, eave) in enumerate(((6.62, 4.96), (9.21, 4.20), (11.95, 3.39))):
-        roof(f"stair-roof-{index+1}", (0.065, y), 2.19, 2.85, 1.09, 1.61,
-             eave, eave+0.46, eave+1.55, rotation=True)
+        # The main frame already carries the south pair.
+        for y, top in ((7.91, 4.18), (10.36, 3.52), (12.82, 2.78)):
+            post(group, "stone", x, y, [(0, .31, .30), (.74, .26, .24)], 8)
+            timber(group, x, y, .72, top, .21)
+            bracket(group, x, y, top-.07, -1 if x < 0 else 1, 0, 1)
+        for y, height in ((6.68, 4.32), (9.14, 3.65), (11.59, 2.92)):
+            box(group, "jade", (x, y, height), (.35, 2.62, .28))
+
+        # Solid cheek with a clipped lower corner and an open spindle band.
+        profile = [(5.45, 1.86), (6.60, 1.20), (7.91, 1.20),
+                   (7.91, 2.82), (5.45, 2.82)]
+        verts = [(x+d, y, z) for d in (-.055, .055) for y, z in profile]
+        mesh(group, "deck", verts, [(4, 3, 2, 1, 0), (5, 6, 7, 8, 9)] +
+             [(i, (i+1)%5, (i+1)%5+5, i+5) for i in range(5)])
+        for z in (2.04, 2.82, 3.95):
+            box(group, "wood", (x, 6.68, z), (.16, 2.46, .115))
+        for i in range(1, 13):
+            box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12))
+        for y, base, count in ((9.135, 1.26, 4), (11.59, .38, 9)):
+            for dz in (0, .44, .81):
+                box(group, "wood", (x, y, base+dz), (.12, 2.46, .09))
+            for i in range(count):
+                box(group, "wood", (x, y+1.98*(i/(count-1)-.5), base+.405),
+                    (.055, .055, .81))
+
+    # Estimated goings between the three horizontal runs.
+    for start, end, z in ((5.78, 7.30, FLOOR), (8.70, 9.85, 1.36), (11.25, 12.82, .35)):
+        box(group, "deck", (.065, (start+end)/2, z-.085), (3.06, end-start, .17))
+    for start, z in ((7.30, FLOOR), (9.85, 1.36)):
+        for x in (-1.24, 1.37):
+            tube(group, "wood", [(x, start-.06, z-.115),
+                                  (x, start+1.46, z-1.125)], .105, 4)
+        for i in range(5):
+            box(group, "deck", (.065, start+.14+.28*i, z-.105-i*.202),
+                (2.87, .28, .21))
+    stair_cover("stair-roof-1", 5.34, 8.65, 4.49, 6.03)
+    stair_cover("stair-roof-2", 8.12, 11.03, 3.81, 5.34)
+    roof("stair-roof-3", (.065, 12.25), 1.89, 2.85, 1.09, 1.61,
+         3.06, 3.52, 4.14, rotation=True)
 
 
 def export():
