@@ -144,6 +144,21 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
         tube(group, "ridge", [slope(i/12, 1, 1) for i in range(-12, 13)], 0.13)
 
 
+def stone_shoe(group, x, y, levels, *, rounded=False):
+    if rounded:
+        # Protect the narrow grooves from building-scale simplification.
+        group = "front-plaque"
+    # The bottom cap lies on the ground plane.
+    start = len(parts[group][1])
+    post(group, "stone", x, y, levels, 8)
+    for channel in parts[group][1:]:
+        del channel[start]
+    if rounded:
+        # Blend the curved sides only, keeping the flat bearing face separate.
+        shading = parts[group][3]
+        shading[start:-1] = [True] * (len(shading)-start-1)
+
+
 def stone_pier(group, x, y):
     # KHS west elevation A-08 and the southwest view from Ojakgyo.
     west_inner = x == MAIN_X[0] and y in MAIN_Y[1:-1]
@@ -175,6 +190,10 @@ def stone_pier(group, x, y):
         profile = [(0.34, 0.335), (1.41, 0.28), (FLOOR-0.11, 0.25)]
     else:
         box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
+        # Omit buried bottoms except along the wing's overhanging north edge.
+        if group != "east-yoseongak" or y != 0:
+            for channel in parts[group][1:]:
+                del channel[-6]
         profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
     vertices = [(x+sx*r, y+sy*r, z) for z, r in profile
                 for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
@@ -433,9 +452,14 @@ def main_pavilion():
             if x > 0 and y < 0:
                 # The south-east pole sits beside the shared deck and wing roof.
                 y = -7.34
-            # Estimated stepped shoes and eave seats from KHS A-06 and A-07.
-            post(group, "stone", x, y, [(0, 0.24, 0.24), (0.16, 0.24, 0.24),
-                 (0.16, 0.20, 0.20), (0.29, 0.22, 0.22), (0.66, 0.13, 0.13)], 8)
+            # The 2015 KHS pond view resolves two beads on each front shoe.
+            # Keep the rear profile inferred from A-07.
+            if y < 0:
+                profile = [(0, .242), (.070, .263), (.125, .207), (.165, .245),
+                           (.205, .202), (.33, .229), (.48, .206), (.66, .140)]
+            else:
+                profile = [(0, .24), (.16, .24), (.16, .20), (.29, .22), (.66, .13)]
+            stone_shoe(group, x, y, [(z, r, r) for z, r in profile], rounded=y < 0)
             top = 6.12 + (8.08-abs(y))*0.40
             timber(group, x, y, 0.64, top, 0.10, covered=True)
             # Connect the pole to the fascia beneath the rising tile surface.
@@ -542,7 +566,7 @@ def north_stair():
     for x in (-1.53, 1.66):
         # The main frame already carries the south pair.
         for y, top in ((7.91, 4.18), (10.36, 3.52), (12.82, 2.78)):
-            post(group, "stone", x, y, [(0, .31, .30), (.74, .26, .24)], 8)
+            stone_shoe(group, x, y, [(0, .31, .30), (.74, .26, .24)])
             timber(group, x, y, .72, top, .21)
             bracket(group, x, y, top-.07, -1 if x < 0 else 1, 0, 1)
         for y, height in ((6.68, 4.32), (9.14, 3.65), (11.59, 2.92)):
@@ -595,8 +619,8 @@ def export():
         x, y = 18.40, -2.72 + side*3.99
         group = "yoseongak-eave-supports"
         # April 2016 pond oblique P4093698 shows a shelf under the taper.
-        post(group, "stone", x, y, [(0, .23, .23), (.14, .23, .23),
-             (.14, .19, .19), (.54, .116, .116)], 8)
+        stone_shoe(group, x, y, [(0, .23, .23), (.14, .23, .23),
+             (.14, .19, .19), (.54, .116, .116)])
         seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
         box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
 

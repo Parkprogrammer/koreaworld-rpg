@@ -314,8 +314,20 @@ Recomputing the two OSM normals above gives 186.990 and 186.985 degrees. The exi
 
 턱 높이 0.14 m와 돌출 폭 0.04 m, 팔각 단면은 추정이다. 같은 68 mm 시점에서 비교하고 두 파일을 다시 불러와 각각 광선 24개로 초석 양쪽을 검사했다. 높이 0.135 m와 0.145 m 사이 반지름 차이가 약 8 mm에서 41 mm로 늘었다. 연못 쪽에서 본루 다섯 칸과 지붕 단차, 용마루 세 지점의 높이와 요선각 난간 구멍 15개를 확인했다. 지도 윤곽에서 다시 계산한 방향은 약 187도이고 기존 회전을 적용한 방향은 약 7.2도다. 배치는 그대로 두었고 중심과 지면 높이, 방위를 따로 확인해야 한다.
 
+### Main pond supports / 본루 연못 쪽 활주
+
+The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows two projecting bands separated by a groove under the swollen body of each front stone. The west foot is especially clear. At the east end the red pole passes in front of the rail where the roofs meet, also visible in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg). [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) locates the supports relative to the lifted main ridge, five open bays and stepped east roof. The drawing preview cannot resolve the mouldings.
+
+Compare the eastern foot [before](namwon-gwanghallu-pond-shoes-before-detail.jpg) and [after](namwon-gwanghallu-pond-shoes-after-detail.jpg) from Blender (10.12, -9.32, 0.66) at 68 mm. The former straight skirt ended at one ledge. The new octagonal profiles approximate the two rounded bands. Their peak elevations of 0.070 and 0.165 m and radii of 0.263 and 0.245 m are visual estimates. Rear shapes remain uncertain. On each GLB import, 28 horizontal probes sampled both edges of both front feet at seven heights. At 0.070, 0.125 and 0.165 m the revised radii were approximately 262, 207 and 245 mm, previously 240, 240 and 200 mm.
+
+The [pond baseline](namwon-gwanghallu-pond-shoes-before-pond.jpg) and [revised view](namwon-gwanghallu-pond-shoes-after-pond.jpg) retain the roof step, column spacing and raised deck. Ridge heights remain 11.996, 11.403 and 11.996 m. All 15 wing openings passed. The packed file uses 879,704 bytes, 25,454 triangles, one draw and no images. Recalculating the two [OSM edges](https://www.openstreetmap.org/way/666037082) above gives 186.990 and 186.985 degrees true for the pond normal. The registered yaw implies 7.23 degrees. Leave the existing entry untouched pending independent site, grade and bearing checks.
+
+2015년 국가유산청 정면 사진에서 본루 앞 두 활주 초석의 불룩한 몸통 아래로 둥근 띠 두 줄과 사이의 홈이 보인다. 서쪽 초석이 특히 뚜렷하다. 2016년 4월 사선 사진과 2020년 11월 정면도에서 동쪽 활주가 익랑 접합부 난간 앞에 선 위치를 확인했다. 띠 높이 0.070 m와 0.165 m, 반지름 0.263 m와 0.245 m, 팔각 단면은 추정이다. 뒤쪽 초석은 확인되지 않아 그대로 두었다.
+
+수정 전후 파일을 각각 다시 불러와 두 초석 양쪽을 일곱 높이에서 광선 28개로 검사했다. 높이 70, 125, 165 mm에서 반지름이 약 240, 240, 200 mm에서 262, 207, 245 mm로 바뀌었다. 연못 쪽에서 본루 다섯 칸과 용마루 양 끝, 익랑 지붕 단차와 난간 구멍 15개를 확인했다. 지도상 연못 방향은 약 187도지만 등록된 회전값을 적용하면 7.23도다. 중심과 지면 높이, 방위를 따로 검증할 때까지 배치 정보는 그대로 둔다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb projections above the broad right opening in the [October 2012 oblique, image 01](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Count only unobscured blocks before changing spacing. Retain the three unequal arches and pendants within 1,066,756 bytes, 15,220 triangles and one draw.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the stair wing landing against the [2024 inspection plan, printed page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) and [18 October 2007 stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). Check the present relocated footprint and four by three bays before revising the landing connection. Preserve 1,227,564 bytes, 23,381 triangles and one draw as ceilings.
 
-다음은 보성 벌교 홍교다. 2012년 10월 사선 사진 01과 2015년 8월 정면 사진 3에서 오른쪽 넓은 홍예 위의 돌출 받침을 대조한다. 가리지 않은 돌만 세고 간격을 검토한다. 폭이 다른 홍예 세 개와 용두석을 유지하고 1,066,756바이트, 삼각형 15,220개와 드로 콜 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 2024년 조사 평면도 228쪽과 2007년 10월 18일 계단 쪽 사진에서 익랑 계단참과 마루의 연결을 대조한다. 이건한 현 위치와 정면 네 칸, 측면 세 칸을 먼저 확인한다. 1,227,564바이트, 삼각형 23,381개와 드로 콜 1회 이내로 유지한다.

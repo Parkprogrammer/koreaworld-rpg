@@ -1,4 +1,4 @@
-"""Compare the packed pond silhouette and wing pole bases. Pass -- baseline.glb for before."""
+"""Compare the packed pond silhouette and main pond pole bases. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-wing-foot-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-pond-shoes-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -70,8 +70,23 @@ for y in (-6.71, 1.27):
             point = cast((18.40+sign*.44, y, z), (-sign, 0, 0), .44)
             radii.append(round(sign*(point.x-18.40), 4))
         print("Wing pole radii", y, sign, radii)
-        assert abs(radii[1]-radii[2] - (0.0075 if baseline else .040)) < .005
+        assert abs(radii[1]-radii[2] - .040) < .005
         assert .085 < radii[-1] < .095
+
+# Compare the two mouldings and the necks between them on the packed mesh.
+for x, y in ((-9.16, -7.52), (9.16, -7.34)):
+    for sign in (-1, 1):
+        radii = []
+        for z in (.070, .125, .165, .205, .33, .64, .75):
+            hit = cast((x+sign*.4, y, z), (-sign, 0, 0), .4)
+            radii.append(round(sign*(hit.x-x), 4))
+        print("Pond shoe", x, sign, radii)
+        low, waist, upper, neck, body, tip, shaft = radii
+        if baseline:
+            assert abs(low-waist) < .003 and upper < waist
+        else:
+            assert low > waist+.022 and upper > max(waist, neck)+.015
+            assert body > neck and body > tip > shaft
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
@@ -87,7 +102,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (19.62, -8.8, .83), (18.40, -6.71, .38), 68, (800, 620)),
+    ("detail", (10.12, -9.32, .66), (9.16, -7.34, .38), 68, (800, 620)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)
