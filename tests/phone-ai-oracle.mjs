@@ -51,11 +51,13 @@ function getFreePort() {
   });
 }
 
-async function waitForHealth(baseUrl, ms = 12000) {
+async function waitForHealth(baseUrl, startupFailure, ms = 12000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
+    const failure = startupFailure();
+    if (failure) throw failure;
     try {
-      const r = await fetch(baseUrl + '/healthz');
+      const r = await fetch(baseUrl + '/healthz', { signal: AbortSignal.timeout(1500) });
       if (r.ok) return await r.json();
     } catch {}
     await new Promise(r => setTimeout(r, 120));
@@ -199,11 +201,21 @@ const proc = spawn(
     '--token', token,
     '--oracle-provider', 'local',
   ],
-  { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
+  { cwd: ROOT, stdio: ['ignore', 'ignore', 'pipe'] },
 );
 
+// Attach cleanup before polling. A failed import can terminate Python before
+// the first health check, leaving a late 'exit' waiter unresolved (exit code 13).
+let stderr = '', startupFailure;
+proc.stderr.setEncoding('utf8').on('data', chunk => { stderr = (stderr + chunk).slice(-4096); });
+proc.once('error', err => { startupFailure = err; });
+const closed = new Promise(resolve => proc.once('close', (code, signal) => {
+  startupFailure ??= new Error(`backbone.py stopped (${signal ?? code})\n${stderr}`);
+  resolve();
+}));
+
 try {
-  const hz = await waitForHealth(baseUrl);
+  const hz = await waitForHealth(baseUrl, () => startupFailure);
   assert.equal(hz.ok, true);
   assert.equal(hz.auth, true);
 
@@ -258,8 +270,10 @@ try {
   assert.equal(wsReply.ok, true);
   assert.ok(wsReply.reply.includes('대한민국 구조 지표'));
 } finally {
-  proc.kill('SIGTERM');
-  await new Promise(r => proc.once('exit', r));
+  if (!startupFailure) proc.kill('SIGTERM');
+  const timeout = setTimeout(() => proc.kill('SIGKILL'), 5000);
+  await closed;
+  clearTimeout(timeout);
 }
 
 console.log('[PASS] phone-ai-oracle: repo-context, 6 providers, security, and live backbone /api/context + /api/oracle + WS E2E');

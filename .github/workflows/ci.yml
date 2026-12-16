@@ -45,10 +45,11 @@ jobs:
         run: node scripts/audit-conflicts.mjs
       - name: Build production bundle & verify gzip budgets
         run: npm run perf:quick
-      - name: Setup Playwright for boot smoke
+      - name: Setup Playwright and the NumPy simulation backend
         run: |
           python3 -m venv /tmp/pw-venv
-          /tmp/pw-venv/bin/pip install --no-cache-dir playwright
+          /tmp/pw-venv/bin/pip install --no-cache-dir playwright 'numpy>=1.26,<3'
+          /tmp/pw-venv/bin/python -c 'import numpy; print(numpy.__version__)'
           if [ ! -x /usr/bin/google-chrome ]; then
             /tmp/pw-venv/bin/playwright install chromium
           fi
