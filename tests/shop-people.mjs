@@ -64,8 +64,11 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.ok(now.list.filter(r => r[2] === 'cust').some(r => !first.has(r[0])), 'new customers came in');
   assert.ok(seen.has('take') && seen.has('bring'), 'server takes orders and brings food');
   // 숟가락: 먹는 손님 수만큼, 한 입 동안 그릇(0.84 m)과 입(약 1.1 m) 사이를 오간다
-  const spoon = a.room.group.children.find(o => o.isInstancedMesh && o.geometry.type === 'BoxGeometry' && o.count === now.list.filter(r => r[3] === 'eat' && r[4] === 'sit').length);
-  assert.ok(spoon, 'one spoon per eating customer');
+  // The lights can coincidentally have the same count as the diners.
+  const spoon = a.room.group.children.find(o => o.isInstancedMesh && o.geometry.type === 'BoxGeometry'
+    && o.instanceMatrix.count === a.room.seats.length && o.material.isMeshStandardMaterial);
+  assert.ok(spoon, 'spoon batch has one slot per seat');
+  assert.equal(spoon.count, now.list.filter(r => r[3] === 'eat' && r[4] === 'sit').length, 'one spoon per eating customer');
   if (spoon.count) { const ys = new Set(), M = new THREE.Matrix4(), P3 = new THREE.Vector3(); for (let i = 0; i < 40; i++) { a.sp.update(0.1, 0, 3); spoon.getMatrixAt(0, M); ys.add(Math.round(P3.setFromMatrixPosition(M).y * 20)); } assert.ok(Math.max(...ys) - Math.min(...ys) >= 3, 'spoon moves between bowl and mouth'); }
   // 플레이어 주문: 홀 직원이 받으러 오고(take), 조리 뒤 가져오면(bring) 콜백. 더 시키면 같이 온다
   let got = 0; const s0 = a.room.seats[0];
@@ -138,5 +141,24 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.match(src, /orderSeat\(/); assert.match(src, /T\.exitPay/); assert.match(src, /tabShort/);
   assert.match(src, /shopPeople\(/); assert.match(src, /rs\.add\(m\)/); assert.match(src, /people\?\.taken/);
   assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /guestOnly \|\|/);
+}
+
+// Storefront coordinates, not the visitor's position or device, select the fit-out.
+for (const sk of ['food','cafe','conv','meat']) {
+  const kind = J.rooms[sk], build = (x, low) => buildInterior(THREE, kind, '단골집', J.menu[kind], sk,
+    { shop: { x, z: 125 }, real: true, low });
+  const layouts = new Set();
+  for (let x = 0; x < 24; x++) {
+    const a = build(x, true), b = build(x, false);
+    assert.deepEqual(a.seats, b.seats);
+    assert.deepEqual(a.solid, b.solid);
+    assert.equal(a.group.children.filter(o => o.isMesh).length, { cafe: 6, conv: 4, rest: 8 }[kind]);
+    layouts.add(JSON.stringify(a.solid));
+    for (const [px, pz] of [a.door, a.counter, ...a.seats]) {
+      assert.ok(!a.solid.some(([l,t,r,d]) => px > l && px < r && pz > t && pz < d), sk+' blocked interaction');
+    }
+    a.dispose(); b.dispose();
+  }
+  assert.equal(layouts.size, 3, sk+' distinct furniture layouts');
 }
 console.log('shop-people ok');

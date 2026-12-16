@@ -852,7 +852,7 @@ export async function createCityInteract(g) {
       peopleMod ||= import(new URL('interact/shop-people.js', D.baseURI).href).catch(() => (peopleMod = null)),
       new Promise(r => setTimeout(r, 450)),
     ]);
-    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { low: lowDev, real: true, board: kind === 'rest' ? menuAt(c).items : undefined });
+    const THREE = g.THREE, kind = J.rooms[c.sk], room = mod.buildInterior(THREE, kind, c.name, J.menu[kind], c.sk, { shop: c, low: lowDev, real: true, board: kind === 'rest' ? menuAt(c).items : undefined });
     const p = st.pos, ent = { x: p.x, y: p.y, z: p.z }, ox = p.x - room.door[0], oz = p.z - room.door[1];
     let y = -Infinity; for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 0]]) y = Math.max(y, g.heightAt(ox + a * room.W / 2, oz + b * room.D / 2));
     // 실내는 따로 만든 장면에 자기 조명으로 그린다. 바깥 장면의 해, 밤 조명, 환경맵에 기대면 폰(iOS)에서 바닥과 천장이 까맣게 나온 적이 있다
