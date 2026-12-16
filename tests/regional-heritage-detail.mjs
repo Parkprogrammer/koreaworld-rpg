@@ -52,6 +52,43 @@ for (let x=-15; x<=0; x+=.25) assert.ok(!blocked(x,12.5), 'barbican approach '+x
 for (let z=12.5; z>=1; z-=.25) assert.ok(!blocked(0,z), 'recessed arch '+z);
 for (const [x,z] of [[0,.25],[0,19],[8.5,13],[-8.3,8],[-8.3,15.8],[5,2]]) assert.ok(blocked(x,z), 'solid masonry or gate');
 
+// Gwanghallu faces the pond. The northern road is behind the pavilion.
+// Keep the two branches of the garden path open, including their bend beside
+// the stair. Points are approximate game metres from the KHS locator, sampled
+// from the displayed paths in OpenFreeMap 14/13989/6467 (OSM 546241692/702).
+{
+  const hall = get('namwon-gwanghallu'), site = new ChunkCollider();
+  const O = JSON.parse(fs.readFileSync('public/chunks/manifest.json')).origin;
+  const x0 = (127.379771 - O.lon) * O.kx, z0 = (O.lat - 35.403955) * O.kz;
+  const cos = Math.cos(hall.ry), sin = Math.sin(hall.ry);
+  const point = (x,z) => ({x:hall.x+x*cos+z*sin,z:hall.z-x*sin+z*cos});
+  assert.ok(Math.abs(180 - hall.ry * 180 / Math.PI - 187) < 1, 'front faces south toward Yeonji');
+  assert.ok(point(17.35,2.72).x > x0+12 && point(.065,-12.52).z < z0-9, 'east wing and north stair');
+  // Low-spec terrain samples in metres relative to the center. Keep the
+  // lowest footing seated and the top of the first tread above its approach.
+  for (const [footing,approach] of [[-.85,-.72],[-.81,-.54]]) {
+    assert.ok(hall.yOff <= footing && hall.yOff + .18 + 2.19/14 >= approach-.01, 'plinth and first tread');
+  }
+  site.addExtra(hall.footprints);
+  for (const path of [
+    [[-20,-3.16],[-3.92,-14.27],[-3.92,-24.87]],
+    [[-3.92,-14.27],[1.68,-10.87],[7.38,-9.96],[17.38,-2.16]]
+  ]) for (let i=1; i<path.length; i++) {
+    const [x,z]=path[i-1], dx=path[i][0]-x, dz=path[i][1]-z;
+    const count = Math.ceil(Math.hypot(dx,dz)*10);
+    for (let j=0; j<=count; j++) {
+      const p = {x:x0+x+dx*j/count,z:z0+z+dz*j/count};
+      assert.ok(!site.push(p,.5), 'garden path beside Gwanghallu');
+    }
+  }
+  for (const [x,z] of [[.065,-13.2],[-6,-9],[5,-9],[13,-3],[17,-1.5],[0,8.4]]) {
+    assert.ok(!site.hits(point(x,z),.4), 'walk beside the stair, below the rear eaves or past the wing');
+  }
+  for (const [x,z] of [[.065,-12.52],[-1.53,-12.82],[1.66,-12.82],[-9.16,-7.52],[9.16,7.34],[17.35,5.45],[13.17,0]]) {
+    assert.ok(site.hits(point(x,z),.02), 'solid stair and support '+x+','+z);
+  }
+}
+
 const tower=get('busan-tower');
 const batch=scene.getObjectByName('lm-far-batch');
 for (quality of [1,.6]) {
