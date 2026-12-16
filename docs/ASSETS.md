@@ -79,9 +79,19 @@ Everything else under `public/models/` (including `public/models/heroes/` and `p
 | Campus plaza | `public/zones/snu-gate-plaza.glb` | OSM | The floor inlay uses the Seoul National University emblem (`data/zone-src/snu_seal.webp`, from the university's public UI download, used with the university's knowledge for this depiction). It is not covered by the MIT or CC-BY-SA-4.0 license and must not be reused elsewhere |
 | SNU Gwanak detailed buildings | `public/zones/snu-buildings.glb` | `yj-yu/gwanak-rpg` (`campus.json`, MIT), baked by `scripts/bake-snu-buildings.py` | Procedural geometry and canvas textures for 13 dongs (60, 62, 62-1, 64, 70, 72, 73, 103, 129, 151, 223, 301, 302). Source SHA is recorded in `public/zones/snu.json` and GLB asset extras. Unverified facade details and heights carry estimates from the source generators |
 
+### Egg Yellow in Bongcheon / 봉천동 에그옐로우
+
+[The facade builder](../scripts/gen-egg-yellow.mjs) fits `egg-yellow.glb` to the existing shop walls.
+The outline follows [OpenStreetMap way 475187413](https://www.openstreetmap.org/way/475187413)
+(OpenStreetMap contributors, ODbL 1.0). A contributor's street photograph guided the spacing
+of the narrow windows. The model retains the game's estimated 60 m roof height.
+
+에그옐로우는 기존 건물 위에 좁은 창과 옥상 프레임을 맞춰 제작했습니다.
+외벽은 기여자가 제공한 거리 사진을 참고했고 지붕 높이 60m는 게임 안의 추정치입니다.
+
 ### Looking in from the pavement / 보도에서 보이는 가게
 
-The shop windows use 15 original Blender rooms in one 864 by 800 texture.
+The shop windows use 15 original Blender rooms in one 864 by 800 texture, `shop_rooms_albedo.webp`.
 The shop category selects the room. The layouts, furniture, doors, opening
 hours and light on the pavement are estimates. No photos are inside the texture.
 Rebuild with [the room generator](../scripts/textures/bake-shop-rooms.py)
@@ -94,10 +104,18 @@ the matching doors, glazing and pools of light.
 보도에 비치는 빛은 추정입니다. 사진을 텍스처로 사용하지 않았습니다.
 위 제작 스크립트에는 실내를 그려 한 장으로 묶는 방법과 외벽 재질이 들어 있습니다.
 
+The [glass reflection builder](../scripts/textures/build-glass-street.mjs) uses game tiles
+`c_2_-2` and `c_2_-1` in Jongno to draw `glass_rough.webp`. Its three channels encode daylight,
+roughness and night light. The reflected windows and lighting are estimates.
+
+종로의 두 구역에 배치된 건물로 유리 반사 이미지를 만들었습니다.
+주간 밝기, 표면 거칠기, 야간 밝기를 각각 한 채널에 담았고 창 위치와 조명은 추정입니다.
+
 ### Restaurant tables / 식당 상차림
 
 `scripts/bake-restaurant-plates.mjs` makes the nine original dishes in
-`public/models/plates-*.glb` and adds their watermarks. Each dish uses vertex colors and one mesh.
+`plates-counter.glb`, `plates-grill.glb` and `plates-special.glb` and adds their watermarks.
+Each dish uses vertex colors and one mesh.
 These are examples for the simulation. Menu items, prices and portions can differ from a real shop's.
 
 식당 상차림 아홉 가지는 게임용으로 직접 만든 예시입니다. 메뉴와 가격, 그릇과 양은 실제 가게와 다를 수 있습니다.
