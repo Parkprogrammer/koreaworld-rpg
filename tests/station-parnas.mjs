@@ -16,6 +16,9 @@ const json = name => JSON.parse(bytes(name));
 const file = name => Uint8Array.from(bytes('chunks/' + name + '.bin')).buffer;
 const id = 'samseong-parnas';
 const meta = json('data/landmarks-meta.json');
+assert.deepEqual(meta.skyline.walls[id], [1,2,0,11,9,0],
+  'Keep office, hotel, concourse and lobby windows off the new outdoor screen');
+assert.equal(meta.farShapes[id].at(-1)[4], 1.62, 'Last solid must be the screen');
 const matches = meta.meta.filter(m => m.id === id || m.glb === 'models/heroes/' + id + '.glb');
 assert.equal(matches.length, 1);
 const [site] = matches;

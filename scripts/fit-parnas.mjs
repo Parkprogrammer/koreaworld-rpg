@@ -198,7 +198,8 @@ edit('data/landmarks-meta.json', data => {
   theatre.plat = stairways;
   theatre.r = 78;
   data.farShapes[id] = shapes;
-  if (data.skyline) data.skyline.walls[id] = [1,2,0,11,9];
+  // The last solid is the freestanding screen. It has no floors or windows.
+  if (data.skyline) data.skyline.walls[id] = [1,2,0,11,9,0];
 });
 edit('data/world-static.json',data=>{
   assert.ok(!data.heroLandmarks.some(l=>l.id===id),'keep the shop polygon');
