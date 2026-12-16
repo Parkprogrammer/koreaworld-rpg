@@ -1,4 +1,4 @@
-import { acknowledgeHello, bondGreeting, finishFriendWalk, inviteOnFoot } from './bond-greeting.js';
+import { acknowledgeHello, bondGreeting, finishFriendWalk, friendIds, inviteOnFoot } from './bond-greeting.js';
 import { footShade } from './foot-shade.js';
 import { gate, parkArtist, songOffer, stepSong } from './step-song.js';
 import { createAudienceWave } from './audience-wave.js';
@@ -2107,6 +2107,7 @@ export function createNpcManager(
       if (!saved) onToast?.('시민을 저장하지 못했어요. 이 기기의 저장 공간을 확인해 주세요.');
       return saved;
     },
+    friendIds: () => friendIds(saved,Date.now()),
     who: findNpc, aff: u => pAff.get(u) || 0, chatLog: u => chatMap.get(u) || [],
     chat: async (u, t) => { if (!ux) await uxP; return ux?.chat(u,t); },
     lm: async o => (await uxP, ux?.lm(o)),

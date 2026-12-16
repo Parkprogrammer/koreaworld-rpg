@@ -111,3 +111,10 @@ export function bondStatus(b,now) {
   if (b.status === 'hurt' || (b.status === 'cooling' && now - b.at < 180000)) return b.status;
   return b.friends ? 'close' : b.trust >= 4 ? 'trusted' : b.trust >= 2 ? 'friendly' : 'new';
 }
+
+// Read the current body's bounded memory only when the messages app asks.
+// A postponed friendship, a falling-out or a future save is not a contact.
+export function friendIds(book,now) {
+  return Object.keys(book).filter(id => bondStatus(book[id]?.bond,now) === 'close')
+    .sort((a,b) => book[b].bond.at - book[a].bond.at);
+}

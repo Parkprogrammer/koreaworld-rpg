@@ -98,16 +98,18 @@ try {
       };
     };
     if (bonds) window.bonds = {actor,S,pos,render:drawer.render,
-      async messages() {
+      async messages(sameBody=false) {
+        const { friendIds } = await import('./npc/bond-greeting.js');
         const me = citizens.find(n => n.age >= 19 && !friends.includes(n) && plans[n.uuid]);
         const G = window.__game;
         const manager = { active:S.active, who:id=>friends.find(n=>n.uuid===id),
+          friendIds:()=>friendIds(bondBook,Date.now()),
           readyPromise:Promise.resolve(), chat:drawer.chat, chatLog:id=>chatMap.get(id)||[], aff:()=>0 };
         Object.assign(G,{st:{pos},renderer:{domElement:document.createElement('canvas')},manifest:{origin:{...here,kx:88100,kz:111000}},npc:manager,
           ensureNpc:async()=>manager,ensureQuests:async()=>({state:{won:0},stats:()=>({won:0}),addWon:()=>true})});
-        await drawer.liveAs({...me,plan:plans[me.uuid],rel:rel[me.uuid]},true,13.5);
+        if (!sameBody) await drawer.liveAs({...me,plan:plans[me.uuid],rel:rel[me.uuid]},true,13.5);
         let claims = 0;
-        drawer.life.manual = kind => { if (kind === 'conversation') claims++; };
+        if (!sameBody) drawer.life.manual = kind => { if (kind === 'conversation') claims++; };
         window.channelState = () => ({claims, selected:S.sel.uuid, pick:el('pick').value,
           visits:social.journal.recall(friend.uuid)?.visits||0,
           last:chatMap.get(npc.uuid)?.findLast(r=>r.r)?.t, reply:chatMap.get(friend.uuid)?.at(-1)?.t});
@@ -115,6 +117,12 @@ try {
         const phone = await createPhone({G,toast:noop});
         phone.go('msg');
         window.closePhone = phone.close;
+        window.listFriends = () => { phone.go(null); phone.go('msg'); };
+        window.friendState = () => ({
+          saved:JSON.parse(localStorage.getItem('seoulworld-rpg.phone.v1')).ct.map(c=>c.u),
+          friends:manager.friendIds(), visits:social.journal.recall(npc.uuid)?.visits,
+          lines:manager.chatLog(npc.uuid).length,
+        });
         window.phoneRace = {
           start() {
             phone.go(null);
@@ -470,6 +478,33 @@ try {
   }
   await tapBond('later');
   assert.equal(await bondButton('befriend').count(),0);
+  // One off-roster friend, one nearby neighbour who postponed friendship.
+  const linked = await page.evaluate(() => window.bonds.messages(true));
+  const peerRow = page.locator('#ph .row').filter({hasText:linked.name});
+  await peerRow.waitFor();
+  assert.equal(await peerRow.count(),1);
+  const beforeRead = await page.evaluate(() => window.friendState());
+  assert.deepEqual(beforeRead.friends,[linked.original]);
+  assert.deepEqual(beforeRead.saved,[]);
+  await peerRow.tap();
+  await page.locator('#ph .chd').tap();
+  assert.equal(await page.locator('#ph-pf .aff span').innerText(),'친구');
+  await page.locator('#ph-pf .pb.b').tap();
+  assert.deepEqual(await page.evaluate(() => window.friendState()),beforeRead,'preview is not a message or visit');
+  await page.locator('#ph-say').fill('우리는 무슨 사이예요?');
+  await page.locator('#ph .cin button').tap();
+  await page.locator('#ph-chat .cb:not(.me)').filter({hasText:'친구 하기로'}).last().waitFor();
+  const sent = await page.evaluate(() => window.friendState());
+  assert.deepEqual(sent.saved,[linked.original]);
+  assert.equal(sent.visits,beforeRead.visits);
+  await page.evaluate(() => window.listFriends());
+  assert.equal(await peerRow.count(),1,'one row even after messaging');
+  await peerRow.tap();
+  await page.locator('#ph .chd').tap();
+  await page.locator('#ph-pf .pb').filter({hasText:'자주 가는 곳으로'}).tap();
+  await page.locator('#ph-nav span').filter({hasText:'홍대입구'}).waitFor();
+  assert.equal(await page.locator('#ph.on,#ph-pf.on').count(),0,'directions should leave the street visible');
+  assert.deepEqual(await page.evaluate(() => window.friendState()),sent);
   await page.evaluate(() => window.meetFriend(86400000));
   await tapBond('open');
   assert.equal(await bondButton('accept').count(),0);
@@ -479,6 +514,7 @@ try {
   assert.match(await replies.last().innerText(),/같이 걸어요/);
   await tapBond('listen');
   await page.evaluate(() => window.bonds.changeBody());
+  assert.deepEqual((await page.evaluate(() => window.friendState())).friends,[]);
   assert.equal(await bondButton('quiet').count(),0);
   await tapBond('open');
   await tapBond('listen');
