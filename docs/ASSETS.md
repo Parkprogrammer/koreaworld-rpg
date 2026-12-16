@@ -2,6 +2,27 @@
 
 New model or texture? See [CONTRIBUTING-ASSETS.md](CONTRIBUTING-ASSETS.md) for budgets, license rules and the `contributions/assets/` manifest. This page lists where the assets and data already in the game come from. Generator scripts in `scripts/` are the detailed record for each file.
 
+### Palace walk / 광화문에서 흥례문까지
+
+The models `gwanghwamun-square.glb` and `palace-gyeongbokgung.glb` in `public/models/heroes/` are original KO-OP artwork (CC-BY-SA-4.0). The mapped layouts use Overture Maps Foundation and OpenStreetMap contributors (ODbL). The [Woldae stairs](https://commons.wikimedia.org/wiki/File:Gwanghwamun_Woldae(20240413)_1.jpg), [Haechi Madang at night](https://commons.wikimedia.org/wiki/File:Nightview_of_the_Gwanghwamun_Square_2024.jpg) and [inner gate](https://commons.wikimedia.org/wiki/File:경복궁_광화문_내부_(1).jpg) are visual references. No image pixels were imported. Rebuild via `scripts/gwanghwamun/build-square.sh`, `scripts/blender/gen_palaces.py` and `scripts/palaces/apply_palace_meta.py`.
+
+지도 윤곽 위에 월대 계단, 해치마당, 흥례문을 직접 모델링했습니다. 돌계단과 천장 치수, 단청과 야간 조명은 공개 사진을 참고한 추정입니다. 발판 높이는 게임 지형에 맞췄습니다. 해치마당은 지상에서 보이는 부분까지 구현했습니다.
+
+### Neighborhood interiors / 동네 가게와 집
+
+The rooms, furnishings, window views and light maps are original KO-OP artwork (CC-BY-SA-4.0). They depict fictional shops and flats. All generators below are under `scripts/blender/`. Bake the light maps after building the shop meshes.
+
+실내와 창밖 거리는 특정 상점이나 집을 본뜨지 않은 창작입니다. 가구와 창문을 먼저 만들고 세 가지 가게 배치에 맞춰 채광과 그늘을 구웠습니다.
+
+| In `public/` / 파일 | Generator / 생성기 |
+| --- | --- |
+| `zones/interior-cafe-floor.glb`, `zones/interior-cafe-bar.glb` | `build_cafe_floor.py`, `build_cafe_bar.py` |
+| `zones/interior-kitchen.glb`, `zones/interior-dining.glb` | `build_shop_kitchen.py`, `build_shop_dining.py` |
+| `zones/interior-shopfront.glb` | `build_shopfront.py` |
+| `zones/interior-home-dining.glb` | `build_home_dining.py` |
+| `zones/interior-home-cushion.glb`, `zones/interior-home-duvet.glb` | `build_home_softgoods.py` |
+| `textures/interior-bap-light.webp`, `textures/interior-cafe-light.webp`, `textures/interior-grill-light.webp` | `bake_shop_light.py` |
+
 ### Seoul Arts Center / 예술의전당
 
 `public/models/heroes/seoul-arts-center.glb` is an original KO-OP (yj-yu/koreaworld-rpg) Blender model, CC-BY-SA-4.0. Rebuild using `scripts/blender/gen_a69_seoul_arts_center.py` and its helpers `sac_frontage.py` and `sac_stairs.py`. Plans use OpenStreetMap contributors (ODbL), [Opera House](https://www.openstreetmap.org/relation/8439129), [Music Hall](https://www.openstreetmap.org/way/303947127) and [World Music Fountain](https://www.openstreetmap.org/way/485885917). The [Stairs Square](https://www.sac.or.kr/site/main/content/stairsSquare) and [Music Square](https://www.sac.or.kr/site/main/content/musicSquare) galleries and [Seoul city photographs](https://mediahub.seoul.go.kr/archives/2000504) informed the shape and materials. No reference images are embedded. Facade modules, heights, step counts, lamp positions, paving, museum and service wings are approximations. Water jets show one static pattern.
