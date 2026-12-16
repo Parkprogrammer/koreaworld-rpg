@@ -199,6 +199,10 @@ def roadway():
                     bottom = -.29 - .22
                 elif index == 4:
                     bottom = -.29 - .33
+                elif 9 <= index <= 12:
+                    # August 2015 photo 3, center to broad crown. Estimate
+                    # each exposed face against the local curb above it.
+                    bottom = -.29 - (.22, .21, .18, .16)[index - 9]
                 elif index == 3:
                     # Pale, warm crown face between the ochre wedges.
                     tint = (.40, .315, .235)
@@ -282,15 +286,16 @@ def review(baseline=False):
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     # Probe either side of the visible bottom and both lateral edges.
-    for x, drop in ((-9.78, .22), (-6.52, .33)):
+    for x, drop in ((-9.78, .22), (-6.52, .33), (1.704, .22),
+                    (3.408, .21), (5.112, .18), (6.816, .16)):
         for side in (-1, 1):
-            exposed = .30 if baseline or side == 1 else drop
+            exposed = .30 if (baseline and x > 0) or side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
                                      (-.18, .1, False), (.18, .1, False)):
                 hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
                 assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
-    print("Verified 24 support edge samples on the narrow arch")
+    print("Verified 72 support edge samples across both faces")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -387,6 +392,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("broad-curb", (4.26, -14, 2.2), (4.26, -2, 3.38), 10.4),
         ("corbels", (-11.3, -8, 4.59), (-8.15, -2, 3.53), 5.2),
         ("vault-patina", (-10.5, -6.9, 2.8), (-5.0, 0, 1.60), 7.5),
         ("center-course", (-12, -1.2, 7.6), (-6, 0, 4.25), 6.5),
@@ -402,10 +408,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "corbels":
+            if name != "broad-curb":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("corbels", "elevation"):
+        elif "--focused" in sys.argv and name not in ("broad-curb", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

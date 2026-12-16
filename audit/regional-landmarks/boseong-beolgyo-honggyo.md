@@ -126,3 +126,17 @@ In [October 2012, photos 03 and 04](https://dapsa.kr/blog/?p=48137), compare eac
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single projecting bracket on the stair wing with the paired main corner arms in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed page 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Check the projection relative to the post width before revising the profile. Keep within 1,286,472 bytes, 24,440 triangles and one draw.
 
 다음은 제천 청풍 한벽루 익랑과 본루 모서리 공포다. 2007년 10월 18일 사선 사진과 2024년 조사 보고서 230쪽에서 기둥 폭에 비해 공포가 얼마나 뻗었는지 확인한 뒤 윤곽을 검토한다. 1,286,472바이트, 삼각형 24,440개, 드로 콜 1회 이내로 유지한다.
+
+## Curb between the middle and broad arches / 가운데 홍예와 넓은 홍예 사이 받침
+
+[August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) shows four short faces under the curb between the two larger crowns. In the 800 px image, the first face near column 451 exposes about 7 pixels below an 11 pixel curb. Near column 618 the last shows about 5 below 11. [October 2012 photo 01](https://dapsa.kr/blog/?p=48137) also shows a short face just left of the broad crown. Photo 03 covers the narrow arch and 04 foreshortens the far end. Neither resolves the reverse side. Shadows and a pixel or two of uncertainty preclude precise ratios.
+
+[Before](boseong-beolgyo-honggyo-broad-curb-before.jpg) and [after](boseong-beolgyo-honggyo-broad-curb.jpg) share a 10.4 m orthographic frame looking up from the creek. On +Z, the four equal 0.30 m drops became an estimated 0.22, 0.21, 0.18 and 0.16 m from the middle outward. The two intermediate values interpolate the apparent taper. The 0.345 m curb, 0.33 m block width and opposite side remain estimates. On reimport, 72 edge probes checked these four blocks and the narrow pair on both sides. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) preserves the narrower left span, high middle crown and lower broad right span. Rays checked all three openings and 0.47 m dragon drops. The dated views establish pendant positions but leave the carving profiles uncertain. Keep unplaced pending field checks of the center, bearing, bed and approaches.
+
+2015년 8월 사진 3에서 두 큰 홍예 사이 받침 네 개를 바로 위 가장자리 돌과 비교했다. 첫째와 넷째의 노출 높이는 사진에서 약 7픽셀과 5픽셀이고 가장자리 돌은 약 11픽셀이다. 2012년 10월 사진 01에서도 넓은 홍예 왼쪽 받침이 짧다. 사진 03은 좁은 홍예를 담았고 04는 먼 쪽이 작게 보인다. 정면 네 곳의 노출 높이를 0.30 m에서 각각 0.22, 0.21, 0.18, 0.16 m로 추정해 바꿨다. 가운데 두 값은 보간했다. 뒷면은 유지했다. 같은 구도의 전후 화면과 정면을 대조하고 양면 받침 경계 72곳과 세 홍예, 용두석 돌출을 검사했다. 용두 조각과 돌출 길이는 추정이다. 중심과 방위, 하상과 진입부 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the model's repeated 3.02 m cross ties against the [2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [2024 inspection, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Compare the exposed tie ends at the entrance and main roof junction relative to post width. Require a clear view of the inner joint before changing it. Retain 1,286,432 bytes, 24,396 triangles and one draw as limits.
+
+다음은 제천 청풍 한벽루 익랑이다. 2007년 진입 사진과 2024년 조사 보고서 228쪽과 230쪽에서 입구와 본루 연결부의 보 끝을 기둥 폭과 대조한다. 일괄 적용한 보 길이 3.02 m는 추정이다. 안쪽 이음이 확인될 때만 수정한다. 1,286,432바이트, 삼각형 24,396개, 드로 콜 1회 이내로 유지한다.
