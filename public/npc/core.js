@@ -370,30 +370,33 @@ export function pickCrowdArchetype(d, h, w, seed, av = T.ar, z = '') {
   return av[0];
 }
 
-const greetingCandidates = [], greetingGroups = [];
+const greetingCandidates = [], greetingGroups = [], greetingX = [], greetingZ = [];
 export function stepNeighborGreeting(ag = [], now = 0, dt = 0, o = {}) {
   const md = !import.meta.env?.PROD ? (o.maxDistM ?? 2.3) : 2.3, cd = !import.meta.env?.PROD ? (o.cooldownSec ?? 18) : 18, mp = !import.meta.env?.PROD ? (o.maxPairs ?? 2) : 2;
   let n = 0;
   const ok = a => a && canStop(a) && !(a.hl || a.grT || a.talkT || a.specT || a.wt || a.afterMeet || a.chatGap > 0) && ((!import.meta.env?.PROD && !a.pts) || a.pts.length > 2) && now - (a.grCd ?? -1e9) >= cd && (a.gu || (!import.meta.env?.PROD && a.npc?.districtShort));
   for (const a of ag) if (a?.grT > 0 && !(a.grT = mx(0, a.grT - dt))) a.grW = null;
-  greetingCandidates.length = greetingGroups.length = 0;
+  // Snapshot only positions. A greeting can claim a later candidate in this same pass.
+  let count = 0;
   for (let i = 0; i < ag.length; i++) {
-    const group = ok(ag[i]);
-    if (group) { greetingCandidates.push(i); greetingGroups.push(group); }
+    const a = ag[i], group = ok(a);
+    if (!group) continue;
+    greetingCandidates[count] = i; greetingGroups[count] = group;
+    greetingX[count] = a.x; greetingZ[count++] = a.z;
   }
   // Keep the original pair order and indexes, including the indexes used by the seed.
-  for (let k = 0; k < greetingCandidates.length && n < mp; k++) {
-    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], planar = fin(a.x);
+  for (let k = 0; k < count && n < mp; k++) {
+    const i = greetingCandidates[k], a = ag[i], ga = greetingGroups[k], x = greetingX[k], z = greetingZ[k], planar = fin(x);
     if (a.grT) continue;
-    for (let l = k + 1; l < greetingCandidates.length; l++) {
+    for (let l = k + 1; l < count; l++) {
+      if (planar && fin(greetingX[l]) && (Math.abs(x - greetingX[l]) > md || Math.abs(z - greetingZ[l]) > md)) continue;
       if (greetingGroups[l] !== ga) continue;
       const j = greetingCandidates[l], b = ag[j];
-      if (b.grT || (planar && fin(b.x) && (Math.abs(a.x - b.x) > md || Math.abs(a.z - b.z) > md)) || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
+      if (b.grT || !(distAg(a, b) <= md) || !sameLevel(a,b)) continue;
       a.grT = b.grT = (120 + (((a.hs0 ^ b.hs0 ^ i ^ j ^ ~~(now / cd)) >>> 0) % 61)) / 100;
       a.grW = b; b.grW = a; a.grCd = b.grCd = now; n++; break;
     }
   }
-  greetingCandidates.length = greetingGroups.length = 0;
   return n;
 }
 

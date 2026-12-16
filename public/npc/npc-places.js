@@ -527,21 +527,21 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         for (const a of all) {
           // 횡단 대기자는 뒤에서 밀어도 차도로 밀려나지 않는다.
           if (a.ab || a.xg || a.sit || a.kdT > 0 || a.y == null) continue;
-          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const b of sgP[sg[cellKey(floor(a.x) + i, floor(a.z) + j)]]) {
-            if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
-            const dx = a.x - b.x, dz = a.z - b.z;
-            if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;
-            const d = hypot(dx, dz); if (d >= .6) continue;
-            let ux = d > 1e-3 ? dx / d : sin(a.yaw + PI / 2), uz = d > 1e-3 ? dz / d : cos(a.yaw + PI / 2);
-            const m = (.6 - d) * .3 * (a.wt > 9 ? .2 : 1);
-            // [BLDG-B] someone waiting at the kerb to cross (xg, target a._tx/_tz across the road) is not pushed forward: a queue
-            // behind them nudged the front waiter step by step into the road during a long red (korea-regional-ped-crossings
-            // "people stand at the kerb on red"); only the sideways and backward part of the push applies
-            if (a.xg && a._tx !== undefined) {
-              const fx = a._tx - a.x, fz = a._tz - a.z, fl = hypot(fx, fz), f = fl > 1e-3 ? (ux * fx + uz * fz) / fl : 0;
-              if (f > 0) { ux -= f * fx / fl; uz -= f * fz / fl; }
+          let gx = floor(a.x), gz = floor(a.z);
+          for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) {
+            const bucket = sg[cellKey(gx + i, gz + j)];
+            if (!bucket) continue;
+            for (const b of sgP[bucket]) {
+              if (b === a || Math.abs(a.y - b.y) > 1.5 || b.npc?.guardianUuid === a.npc?.uuid || a.npc?.guardianUuid === b.npc?.uuid || a.cmp === b.npc?.uuid || b.cmp === a.npc?.uuid) continue;
+              const dx = a.x - b.x, dz = a.z - b.z;
+              if (Math.abs(dx) >= .6 || Math.abs(dz) >= .6) continue;
+              const d = hypot(dx, dz); if (d >= .6) continue;
+              const ux = d > 1e-3 ? dx / d : sin(a.yaw + PI / 2), uz = d > 1e-3 ? dz / d : cos(a.yaw + PI / 2);
+              const m = (.6 - d) * .3 * (a.wt > 9 ? .2 : 1);
+              a.x += ux * m; a.z += uz * m;
+              // A nudge can cross a cell edge before the next bucket.
+              gx = floor(a.x); gz = floor(a.z);
             }
-            a.x += ux * m; a.z += uz * m;
           }
         }
       }

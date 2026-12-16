@@ -678,7 +678,7 @@ export class ChunkCollider {
   constructor() {
     this.quads = quadsOf; this.byChunk = new Map(); this._n = new Map();
     this._overhang = new Map(); this._cells = new Map();
-    this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._rh = {};
+    this._p = new Map(); this._g = new Map(); this._pg = new Map(); this._wq = []; this._c = []; this._lastRoad = {}; this._walkSlots = []; this._rh = {};
     this._l = []; this._bg = new WeakMap(); this._h = { nx: 0, nz: 0, b: null }; this.extra = []; this.propObstacles = null; this.lastRoof = null;
   }
   _nk(k) { const c = k.indexOf(','); return cKey(+k.slice(0, c), +k.slice(c + 1)); }
@@ -688,6 +688,7 @@ export class ChunkCollider {
     if (list?.length) { this.byChunk.set(key, list); this._n.set(nk, list); } else { this.byChunk.delete(key); this._n.delete(nk); }
   }
   setRoad(key, pk, roads) {
+    this._lastRoad.ck = NaN; this._walkSlots.length = 0;
     const nk = this._nk(key); this._g.delete(nk); this._pg.delete(nk);
     if (pk?.idx?.length) { this._p.set(nk, pk); this._wq.push(nk); } else this._p.delete(nk);
     // 일부 진입로는 원본 청크에서 수백 m 튀어나온다. 먼 차로의 20 m 칸만
@@ -792,18 +793,25 @@ export class ChunkCollider {
     if (cl && !this._c.includes(cl)) this._c.push(cl);
   }
   _rc(x, z) {
-    const out = this._c, ck = rcKey(Mf(x / RCELL), Mf(z / RCELL));
+    // Nearby probes often share the same road cells. Reuse only the owner
+    // list, keeping the exact chunk bounds and the two outlying viaducts.
+    const out = this._c, ck = rcKey(Mf(x / RCELL), Mf(z / RCELL)), last = this._lastRoad;
+    const x0 = Mf((x - ROAD_REACH) / CHUNK_SIZE), x1 = Mf((x + ROAD_REACH) / CHUNK_SIZE);
+    const z0 = Mf((z - ROAD_REACH) / CHUNK_SIZE), z1 = Mf((z + ROAD_REACH) / CHUNK_SIZE);
+    const owner = x>7430 && x<8200 && z>3070 && z<4010 ? (x<7770 ? 7 : 6) : x>-4070 && x<-2950 && z>5430 && z<5720 ? -8 : 0;
+    if (ck === last.ck && x0 === last.x0 && x1 === last.x1 && z0 === last.z0 && z1 === last.z1 && owner === last.owner) return out;
+    last.ck = ck; last.x0 = x0; last.x1 = x1; last.z0 = z0; last.z1 = z1; last.owner = owner;
     out.length = 0;
-    for (let tx = Mf((x - ROAD_REACH) / CHUNK_SIZE), x1 = Mf((x + ROAD_REACH) / CHUNK_SIZE); tx <= x1; tx++)
-      for (let tz = Mf((z - ROAD_REACH) / CHUNK_SIZE), z1 = Mf((z + ROAD_REACH) / CHUNK_SIZE); tz <= z1; tz++) {
+    for (let tx = x0; tx <= x1; tx++)
+      for (let tz = z0; tz <= z1; tz++) {
         const cl = this._rg(cKey(tx, tz))?.get(ck);
         if (cl) out.push(cl);
       }
     const extra = this._overhang.get(ck);
     if (extra) for (const nk of extra) this._owner(nk,ck);
     // 능동로 고가와 노량진 올림픽대로는 원본 청크 밖으로 수백 m 이어진다.
-    if (x>7430 && x<8200 && z>3070 && z<4010) for (let i=x<7770 ? 7 : 6;i<=7;i++) this._owner(cKey(15,i),ck);
-    if (x>-4070 && x<-2950 && z>5430 && z<5720) this._owner(cKey(-8,11),ck);
+    if (owner > 0) for (let i=owner;i<=7;i++) this._owner(cKey(15,i),ck);
+    if (owner === -8) this._owner(cKey(-8,11),ck);
     return out;
   }
   _sc(x, z, fn) { for (const cl of this._rc(x, z)) for (let i = 0, P = cl.p, S = cl.s; i < S.length; i += 3) { const y = triHitY(P, S[i], S[i + 1], S[i + 2], x, z); if (y === y) fn(y, cl, S[i]); } }
@@ -815,8 +823,34 @@ export class ChunkCollider {
     }
     return best;
   }
+  // Reuse the pavement triangle list only while the same cell occupies
+  // this slot. Heights are still tested at each individual coordinate.
+  _walkOffsets(cell, slot) {
+    const offsets = this._walkSlots[slot] ??= [];
+    if (offsets.cell !== cell) {
+      const {s, d} = cell;
+      let count = 0;
+      if (d) for (let i = 0; i < s.length; i += 3) {
+        const detail = d[s[i] / 3];
+        if (detail >= 1 && detail <= 2) offsets[count++] = i;
+      }
+      offsets.cell = cell;
+      offsets.length = count;
+    }
+    return offsets;
+  }
   sidewalkAt(x, z, maxD = 1) {
     let best = -Infinity;
+    if (maxD <= 2) {
+      let slot = 0;
+      for (const cell of this._rc(x, z)) for (const i of this._walkOffsets(cell, slot++)) {
+        const {p,s,d} = cell, a = s[i];
+        if (d[a / 3] > maxD) continue;
+        const y = triHitY(p, a, s[i + 1], s[i + 2], x, z);
+        if (y > best) best = y;
+      }
+      return best;
+    }
     for (const { p, s, d } of this._rc(x, z)) for (let i = 0; i < s.length; i += 3) {
       const a = s[i], dt = d?.[a / 3];
       if (dt >= 1 && dt <= maxD) {

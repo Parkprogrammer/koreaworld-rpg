@@ -445,11 +445,16 @@ export function createNpcManager(
   const isoW = (chs, ws) => { const w = ws.map((v, i) => (isoCh(chs[i]) ? v * .1 : v)); return [w, w.reduce((a, b) => a + b, 0)]; };
   const padA = (x, z) => swA(x, z, 2) > -1e8 && !(swA(x, z) > -1e8);
   // a pad within 5 m of chain end e (8 directions at 2.5 and 5 m), kept on the chain
+  const padOffsets = [];
+  for (const r of [2.5, 5]) for (let q = 0; q < 8; q++) {
+    const a = q * Math.PI / 4;
+    padOffsets.push(cos(a) * r, sin(a) * r);
+  }
   const padEnd = (c, e) => {
     const k = e ? 'pe1' : 'pe0';
     if (c[k] === undefined) {
       const x = e ? c.p.at(-2) : c.p[0], z = e ? c.p.at(-1) : c.p[1]; let f = 0;
-      for (const r of [2.5, 5]) for (let q = 0; q < 8 && !f; q++) if (padA(x + cos(q * Math.PI / 4) * r, z + sin(q * Math.PI / 4) * r)) f = 1;
+      for (let i = 0; i < padOffsets.length && !f; i += 2) if (padA(x + padOffsets[i], z + padOffsets[i + 1])) f = 1;
       c[k] = f;
     }
     return c[k];
@@ -477,8 +482,10 @@ export function createNpcManager(
       const [A, ea, ax, az, ay] = Q[i], cj = [];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(gk(ax + a * XL_MAX, az + b * XL_MAX)) || []) if (j > i) cj.push(j);
       for (const j of cj.sort((p, q) => p - q)) {
-        const [B, eb, bx, bz, by] = Q[j], d = d2(ax, az, bx, bz);
-        if (A === B || d <= 18.5 || d > XL_MAX || !lvlOk(ax, az, ay, bx, bz, by, 1)) continue;
+        const [B, eb, bx, bz, by] = Q[j];
+        if (A === B || max(abs(ax - bx), abs(az - bz)) > XL_MAX) continue;
+        const d = d2(ax, az, bx, bz);
+        if (d <= 18.5 || d > XL_MAX || !lvlOk(ax, az, ay, bx, bz, by, 1)) continue;
         let pm = pairX.get(A), ok = pm?.get(B)?.[ea * 2 + eb];
         if (ok === undefined) { if (!pm) pairX.set(A, pm = new Map()); const r = pm.get(B) || [], v = xOk(ax, az, bx, bz, d); r[ea * 2 + eb] = v; pm.set(B, r); ok = v; }
         if (!ok) continue;
@@ -529,8 +536,10 @@ export function createNpcManager(
         for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) {
           const L = V.get(gk(x + a * SX_MAX, z + b * SX_MAX)) || [];
           for (let q = 0; q < L.length; q += 2) {
-            const B = L[q], vi = L[q + 1], bx = B.p[vi * 2], bz = B.p[vi * 2 + 1], d = d2(x, z, bx, bz);
-            if (B !== c && d <= SX_MAX && lvlOk(x, z, y, B.p[0], B.p[1], B.y0, 1)) cand.push([d, B, vi, bx, bz]);
+            const B = L[q], vi = L[q + 1], bx = B.p[vi * 2], bz = B.p[vi * 2 + 1];
+            if (B === c || max(abs(x - bx), abs(z - bz)) > SX_MAX) continue;
+            const d = d2(x, z, bx, bz);
+            if (d <= SX_MAX && lvlOk(x, z, y, B.p[0], B.p[1], B.y0, 1)) cand.push([d, B, vi, bx, bz]);
           }
         }
         cand.sort((p, q) => p[0] - q[0]);
@@ -555,8 +564,11 @@ export function createNpcManager(
       const cj = [];
       for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const j of G.get(gk(ax + a * SX_MAX, az + b * SX_MAX)) || []) if (j > i) cj.push(j);
       for (const j of cj.sort((p, q) => p - q)) {
-        const [B, eb, bx, bz, by] = Q[j], d = d2(ax, az, bx, bz), lb = edges.get(B)[eb ? 'n1' : 'n0'];
-        if (A === B || d <= 4.8 || d > SX_MAX || la.length >= 4 || lb.length >= 4 || la.some(l => l[0] === B && l[1] === eb)) continue;
+        if (la.length >= 4) break;
+        const [B, eb, bx, bz, by] = Q[j];
+        if (A === B || max(abs(ax - bx), abs(az - bz)) > SX_MAX) continue;
+        const d = d2(ax, az, bx, bz), lb = edges.get(B)[eb ? 'n1' : 'n0'];
+        if (d <= 4.8 || d > SX_MAX || lb.length >= 4 || la.some(l => l[0] === B && l[1] === eb)) continue;
         let pm = pairS.get(A), ok = pm?.get(B)?.[ea * 2 + eb];
         if (ok === undefined) { if (!pm) pairS.set(A, pm = new Map()); const r = pm.get(B) || [], v = lvlOk(ax, az, ay, bx, bz, by, 1) && sideOk(ax, az, bx, bz, d); r[ea * 2 + eb] = v; pm.set(B, r); ok = v; }
         if (!ok) continue;
@@ -649,11 +661,13 @@ export function createNpcManager(
         if (!lk) {
           lk = [];
           // Marked crossings join pavements. Never use an alley as a shortcut across the carriageway.
-          const seoul = !regCh(A) && !regCh(B), checkRoad = seoul && A.c <= 4 && B.c <= 4;
+          const aReg = regCh(A), bReg = regCh(B);
+          const seoul = !aReg && !bReg, checkRoad = seoul && A.c <= 4 && B.c <= 4;
           for (const ea of [0, 1]) for (const eb of [0, 1]) {
             const ax = ea ? pa.at(-2) : pa[0], az = ea ? pa.at(-1) : pa[1], bx = eb ? pb.at(-2) : pb[0], bz = eb ? pb.at(-1) : pb[1];
-            if (abs(ax - bx) > 18.5 || abs(az - bz) > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, regCh(A) && regCh(B))) continue;
-            const d = d2(ax, az, bx, bz); if (d > 18.5) continue;
+            if (abs(ax - bx) > 18.5 || abs(az - bz) > 18.5) continue;
+            const d = d2(ax, az, bx, bz);
+            if (d > 18.5 || !lvlOk(ax, az, ea ? A.y1 : A.y0, bx, bz, eb ? B.y1 : B.y0, aReg && bReg)) continue;
             const link = pedestrianLink(coll, rfA, coverAt, ax, az, bx, bz, d, checkRoad, stripes?.paint, heightAt, seoul && !checkRoad);
             if (link) lk.push(ea, eb, link === 2);
             // Recheck the frame budget between finely sampled links.
@@ -682,7 +696,8 @@ export function createNpcManager(
   function nearestChainAt(chains, wx, wz, maxR) {
     let best = null, bs = 0;
     for (const ch of chains) {
-      if (d2(ch.x, ch.z, wx, wz) > maxR + ch.l * .6) continue;
+      const dx = ch.x - wx, dz = ch.z - wz, r = maxR + ch.l * .6;
+      if (max(abs(dx), abs(dz)) > r || hy(dx, dz) > r) continue;
       const P = ch.p; let bd = maxR + 1, bArc = 0;
       for (let i = 0; i + 2 < P.length; i += 2) {
         const [t, , , dSq] = segProj(wx, wz, P[i], P[i + 1], P[i + 2], P[i + 3]), d = sqrt(dSq);
@@ -969,13 +984,24 @@ export function createNpcManager(
       next.push(a); byId.set(u,a); liveAct.set(u,a); placed.push([a.x,a.z]);
     }
 
+    // Neighbouring pools overlap. Keep these weights local to this refresh
+    // so a new schedule, weather or event takes effect on the next one.
+    const weights = new Map();
+    function weightAt(n, district) {
+      let pool = weights.get(district);
+      if (!pool) weights.set(district, pool = new Map());
+      let sw = pool.get(n);
+      if (!sw) pool.set(n, sw = swFor(n, h, wKey, NK[27], district));
+      return sw;
+    }
+
     // Only a scheduled, previously met artist can take a named slot here.
     // Reuse the actor across refreshes so a half-played tune is not lost.
     const atGate = d2(px,pz,gateX,gateZ) < 110 && wKey !== NK[26] && weather?.mode !== 'snow';
     for (const npc of regCur ? regCur.pool : citizens) {
       if (unavailable?.has(npc.uuid)) continue;
       const tk = trk?.n === npc; if (tk && trk.in || atHome(npc, h)) continue;
-      const sw = swFor(npc, h, wKey, NK[27], npc.districtShort), tg = tk && trk.ex || sw.target, ax = toX(tg.lon), az = toZ(tg.lat);
+      const sw = weightAt(npc, npc.districtShort), tg = tk && trk.ex || sw.target, ax = toX(tg.lon), az = toZ(tg.lat);
       if (atGate && sw.activity === 'park_leisure' && !tk && !hide.has(npc.uuid) &&
           npc.uuid !== ux?.life?.n?.uuid && !byId.has(npc.uuid) && next.length < coreCap &&
           parkArtist(npc, social.journal.recall(npc.uuid)?.freeze, Date.now()) &&
@@ -1001,7 +1027,7 @@ export function createNpcManager(
       // 19 of 24 started on such pieces and paced them). The crowd size (uFlow) is unchanged
       const [wsP, uP] = regCh(net) ? isoW(net.chs, ws) : [ws, uFlow];
       const cx = mid(net.tx), cz = mid(net.tz), [cGu, gPool] = poolFor(cx, cz, detectDistrict?.(...toLL(cx, cz, 4))?.name, 9);
-      const ranked = gPool.map(n => { const sw = swFor(n, h, wKey, NK[27], cGu); return [n, sw, sw.weight + (hashString(`cn:${net.tx},${net.tz}:${n.uuid}`) % 1e3) * .0016]; }).sort((a, b) => b[2] - a[2]);
+      const ranked = gPool.map(n => { const sw = weightAt(n, cGu); return [n, sw, sw.weight + (hashString(`cn:${net.tx},${net.tz}:${n.uuid}`) % 1e3) * .0016]; }).sort((a, b) => b[2] - a[2]);
       for (let i = 0; i < ranked.length && i < nLoc; i++) {
         const [npc, sw] = ranked[i]; if (candMap.has(npc.uuid) || (trk?.in && trk.n === npc) || atHome(npc, h)) continue;
         const hs = hashString(`cs:${net.tx},${net.tz}:${npc.uuid}`), pick = pickW(net.chs, wsP, ((hs % 1e3) / 1e3) * uP);
