@@ -178,7 +178,7 @@ SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
 CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
 
 
-def streaks(face):
+def streaks(face, *, crown=False):
     # October 2012 views 03 and 04. Two streaks between the outer supports,
     # with a softer dark patch over the second support. Interpolate on the
     # existing curb plane so neither the joints nor the deck grade move.
@@ -189,9 +189,12 @@ def streaks(face):
         return len(vertices)-1
 
     low, high = left, top_left
-    for t, drift in ((.33, 0), (.396, .014), (.426, .01), (.462, .006),
+    bands = ((.33, 0), (.396, .014), (.426, .01), (.462, .006),
                      (.493, .008), (.514, .009), (.552, 0), (.87, 0),
-                     (.95, -.012), (.985, -.008), (1, 0)):
+                     (.95, -.012), (.985, -.008), (1, 0))
+    if crown:
+        bands = ((.26, .02), (.41, .02), (.55, .03), (.69, .02), (1, 0))
+    for t, drift in bands:
         bottom = along(left, right, t) if t < 1 else right
         top = along(top_left, top_right, t+drift) if t < 1 else top_right
         faces.append((low, bottom, top, high))
@@ -252,8 +255,17 @@ def roadway():
                 prism([(-.15, 3.58), (.15, 3.58), (.19, 4.12), (-.19, 4.12)],
                       -2.22, -1.88, (.405, .326, .258), .20)
                 continue
-            prism(slab(x-.165,x+.165,bottom,-.26),
-                  *sorted((side*1.88,side*2.22)),tint,.20)
+            profile = slab(x-.165, x+.165, bottom, -.26)
+            if side == -1 and index == 3:
+                # Photos 03 and 04 show a short lip below the arch ring.
+                profile[:2] = [(x-.165, 3.20), (x+.165, 3.20)]
+            front = len(faces)
+            prism(profile, *sorted((side*1.88,side*2.22)), tint, .20)
+            if side == -1 and 2 <= index <= 7:
+                # These top faces are enclosed by the curb and deck bed.
+                del faces[front + 4], colors[front + 4]
+            if side == -1 and index == 3:
+                streaks(front, crown=True)
 
 
 def weathered_stone(point, color):
@@ -265,6 +277,11 @@ def weathered_stone(point, color):
         dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
         dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
         dark += (.31 if upper else .61) * math.exp(-((t - .969) / .056)**2)
+        return (*(c*(1-dark) for c in color[:3]), 1.0)
+    if abs(y + 2.22) < .001 and abs(x + 8.15) < .166:
+        # Vertical discoloration on the exposed crown face, views 03 and 04.
+        t = (x + 8.15) / .33 + .5
+        dark = .42 * math.exp(-((t - (.46 if z > 3.5 else .43)) / .125)**2)
         return (*(c*(1-dark) for c in color[:3]), 1.0)
     if z >= 2.65:
         return color
@@ -364,12 +381,20 @@ def review(baseline=False):
     # Sample both edges at three levels on the approach and reverse.
     for side in (-1, 1):
         for z in (3.63, 3.85, 4.05):
-            half = .165 if baseline or side == 1 else .15 + .04 * (z - 3.58) / .54
+            half = .165 if side == 1 else .15 + .04 * (z - 3.58) / .54
             for sign in (-1, 1):
                 for delta in (-.004, .004):
                     hit = ray((sign * (half + delta), side * 3, z), (0, -side, 0))
                     assert (hit is not None and side * hit.y > 2.20) == (delta < 0), hit
     print("Verified 24 center key edge samples")
+    # The narrow key has an exposed lower lip in the two approach views.
+    for side in (-1, 1):
+        for dx in (-.12, 0, .12):
+            x = -8.15 + dx
+            hit = ray((x, side * 2.10, 3), (0, 0, 1))
+            expected = deck(x) - deck(-8.15) + 3.23 if baseline or side == 1 else 3.20
+            assert abs(hit.z - expected) < .001, (x, side, hit)
+    print("Verified narrow key underside at six stations")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -468,6 +493,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("narrow-key", (-11.3, -8, 4.59), (-8.15, -1.95, 3.53), 2.75),
         ("center-key", (.65, -8, 3.22), (0, -2, 3.57), 3.6),
         ("pier-stretcher", (-6.5, -9, 2.8), (-4.34, -2, 1.52), 4.5),
         ("first-pier-curb", (-6.1, -10, 3.25), (-3.26, -2, 3.70), 6.3),
@@ -488,10 +514,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "center-key":
+            if name != "narrow-key":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("center-key", "elevation"):
+        elif "--focused" in sys.argv and name not in ("narrow-key", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
