@@ -85,7 +85,7 @@ if (!process.argv[2]) {
   const npc = fs.readFileSync('public/npc/npc.js', 'utf8');
   assert.ok(npc.includes("'props-ext/wall-walks.json'") && npc.includes('wallL = m.wallLines ? m.wallLines(wwj) : null'), 'npc.js loads the wall lines');
   assert.ok(npc.includes('promM.promChains(wallL, tx, tz, CS, () => true, heightAt)') && npc.includes('promM.WALL_K'), 'npc.js walks them');
-  assert.ok(npc.includes('const groundAt = (a, gy) => { const wy = wallY(a); if (wy != null) return wy;') && npc.includes('ty = a._syT = groundAt(a, gy);'), 'walkway height');
+  assert.ok(npc.replace(/\s+/g, ' ').includes('const groundAt = (a, gy) => { const wy = wallY(a); if (wy != null) return wy;') && npc.includes('ty = a._syT = groundAt(a, gy);'), 'walkway height');
   console.log(`[PASS] 2. ${WL.length} wall lines, ${chs.length} chains on the longest with wy; attrW 1 on the wall; Haenggung-dong floors day ${R.floorAt(hx, hz, 14)}, 20 h 120`);
 
   // 3

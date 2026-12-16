@@ -1,6 +1,7 @@
 // 화장품 가게(beauty), 문구점과 생활용품점(stat): 안내 창만 뜨던 흔한 간판(서울 간판 기준 약 650, 470곳)에서 물건 사기. 값과 시간은 추정
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
+import { checkShopAge } from './helpers/shop-age-panel.mjs';
 import { hoursFor, subKind } from '../public/lib/shop-hours.js';
 const J = JSON.parse(readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const kindOf = name => J.shop.find(([, re]) => re && new RegExp(re, 'i').test(name))?.[0];
@@ -246,7 +247,7 @@ console.log('small-shops OK');
   for (const n of ['베이프전자담배', 'OO전자담배 신촌점']) assert.equal(kindOf(n), 'vape', n);
   assert.deepEqual(hoursFor('vape', J, Date.UTC(2026, 11, 20, 3)), [11, 22]);
   assert.equal(J.openDay.lunar.vape, null);
-  assert.match(readFileSync('public/interact/city-interact.js', 'utf8'), /if \(minor\(\) && k === 'vape'\) return show\(c\.icon \+ ' ' \+ c\.name, T\.minorVape, \[\], link\);/);
+  await checkShopAge(J, 'vape', '베이프전자담배', J.t.minorVape);
   assert.ok(J.menu.vape.every(([n]) => en[n]) && en[J.t.minorVape] && en[J.near.vape] && J.notFood.includes('vape'));
   console.log('small-shops vape OK');
 }

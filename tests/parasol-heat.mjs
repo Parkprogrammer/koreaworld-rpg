@@ -1,7 +1,8 @@
 // 한여름 맑은 한낮 양산 (public/npc/npc-places.js parasolOn, data/npc/places.json k.psol, 추정)
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { parasolOn } from '../public/npc/npc-places.js';
+import * as THREE from 'three';
+import { create, parasolOn } from '../public/npc/npc-places.js';
 
 const K = JSON.parse(fs.readFileSync(new URL('../public/data/npc/places.json', import.meta.url), 'utf8')).k, ps = K.psol;
 assert.ok(ps && ps.p > 0 && ps.p <= 30 && ps.t >= 28 && ps.c.length >= 3, 'psol table');
@@ -35,7 +36,34 @@ console.log('parasol-heat OK');
   assert.equal(umbShare(R(.1)), 55); assert.equal(umbShare(R(.6)), 80); assert.equal(umbShare(R(4)), 100);
   assert.equal(umbShare({ liveOn: false, mode: 'rain', liveData: { precipMm: .1 } }), 100, 'chosen rain: everyone');
   assert.equal(umbShare(undefined), 100);
-  assert.match(src, /if \(\(rain && \(q >>> 5\) % 100 < ub \|\| sun \|\|/);
+  // Check actual holders, including the first frame before a ground height is known.
+  const actors = Array.from({length:64}, (_,i) => ({_cid:'c'+i, x:2*i, y:0, z:0, yaw:0, p:0, _gy:0}));
+  const getJ = async file => JSON.parse(fs.readFileSync(new URL('../public/'+file, import.meta.url)));
+  let mode = 'rain';
+  const places = await create({getJ, THREE, scene:new THREE.Scene(), ar:{}, ok:()=>true, toX:x=>x, toZ:z=>z, wx:()=>mode});
+  const slots = new Map();
+  const held = rain => {
+    places.props(actors,rain,0,slots);
+    return actors.map(a=>!!a.soloCanopy);
+  };
+  try {
+    for (const mm of [.1,.6,4]) {
+      globalThis.__game = {hour:14, weather:R(mm)};
+      const share = umbShare(R(mm));
+      assert.deepEqual(held(true), actors.map(a=>(hs(a._cid) >>> 5) % 100 < share), 'rain '+mm);
+    }
+    actors[0]._gy = null;
+    assert.equal(held(true)[0],false,'no floating umbrella');
+    actors[0]._gy = 0;
+    mode = 'clear';
+    globalThis.__game.weather = W(34);
+    const parasols = actors.map(a=>(hs(a._cid) >>> 3) % 100 < ps.p);
+    assert.deepEqual(held(false), parasols, 'parasol share');
+    const seated = parasols.indexOf(true);
+    assert.ok(seated >= 0);
+    actors[seated].sit = true;
+    assert.equal(held(false)[seated],false,'put away the parasol when seated');
+  } finally { places.dispose(); delete globalThis.__game; }
   // 눈사람 놀이: 눈 오는 중, 또는 실황으로 3 cm 넘게 쌓였을 때(눈 그친 맑은 날도)
 { const { snowPlay } = await import('../public/npc/npc-places.js');
   assert.equal(snowPlay('snow', null), true); assert.equal(snowPlay('clear', { snowCover: 1 }), true);
