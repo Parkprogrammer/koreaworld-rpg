@@ -466,6 +466,47 @@ try {
   assert.deepEqual(await visibility(),Array(5).fill('visible'));
   assert.deepEqual(errors, []);
   console.log('[PASS] first citizen choice hides and restores controls before menu boot');
+  // The expanded place card sets a top inset. In short landscape mode
+  // the toast must stay bottom-aligned without stretching across the NPC.
+  await page.goto(base);
+  await page.setViewportSize({width:844,height:340});
+  for (const file of ['src/mobile-touch.css','src/npc/npc.css']) await page.addStyleTag({path:file});
+  await page.evaluate(async () => {
+    document.body.classList.add('mb-land');
+    document.body.style.setProperty('--hudb','167px');
+    document.body.innerHTML = `<div id="hud" class="xp"><div id="hud-me">Citizen</div></div>
+      <button id="npc-life-btn">Auto</button>
+      <button id="npc-prompt" style="display:block">Kwon Gyeongmuk, Songpa-gu, Commuting</button>
+      <div id="toast" style="opacity:1">UI overlap check toast message with the place card open</div>`;
+    (await import('./ui/side-dock.js')).start();
+  });
+  const promptBox = await page.locator('#npc-prompt').boundingBox();
+  const toastBox = await page.locator('#toast').boundingBox();
+  assert.ok(await page.locator('#npc-prompt').isVisible() && await page.locator('#toast').isVisible());
+  assert.ok(toastBox.y >= promptBox.y + promptBox.height && toastBox.y + toastBox.height <= 340,
+    JSON.stringify({promptBox,toastBox}));
+  assert.deepEqual(errors, []);
+  console.log('[PASS] landscape citizen prompt and expanded-place toast remain separate');
+
+  await page.evaluate(() => {
+    document.getElementById('toast').style.opacity = 0;
+    document.getElementById('hud').classList.remove('xp');
+    document.getElementById('npc-prompt').textContent = 'Kim Changseon Nowon-gu, Grocery shopping near the station';
+    document.body.insertAdjacentHTML('beforeend', `
+      <div id="mb-ctx" style="width:46px;height:154px"></div>
+      <div class="ci-prompt" style="display:block">Subway</div>
+      <div id="god-wish" style="position:fixed;left:188px;top:56px;width:360px;height:147px;overflow:auto">Wish</div>`);
+  });
+  for (const width of [844,740]) {
+    await page.setViewportSize({width,height:340});
+    const npc = await page.locator('#npc-prompt').boundingBox();
+    const buttons = await page.locator('#mb-ctx').boundingBox();
+    const wish = await page.locator('#god-wish').boundingBox();
+    assert.ok(npc.x >= 130 && npc.x + npc.width <= buttons.x && wish.y + wish.height <= npc.y,
+      JSON.stringify({width,npc,buttons,wish}));
+    assert.ok(await page.locator('#npc-prompt').evaluate(el => el.scrollWidth <= el.clientWidth));
+  }
+  console.log('[PASS] long citizen prompt clears landscape controls and open wish');
 } finally {
   await browser.close();
 }
