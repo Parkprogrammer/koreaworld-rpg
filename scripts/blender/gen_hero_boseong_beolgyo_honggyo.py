@@ -154,6 +154,9 @@ def facing():
 
 # Photo 02 shows independent cross joints on either side of the narrow strip.
 # Estimated offsets drift along the run. All three courses end at the abutments.
+# October 2012 and July 2023 approaches show long center stones.
+# Four side pitches per center stone is an estimate.
+CENTER_PITCHES = 4
 PAVING = ((-1.94, -.19, -.16), (-.18, .18, 0), (.19, 1.94, .12))
 
 
@@ -176,7 +179,11 @@ def roadway():
         prism(slab(a, b, -.26, -.035), -2.17, 2.17, STONE)
     for i in range(48):
         for y0, y1, offset in PAVING:
-            a, b = joint(i, offset), joint(i+1, offset)
+            step = CENTER_PITCHES if offset == 0 else 1
+            if i % step:
+                randomizer.random()  # preserve the side slabs and curb colors
+                continue
+            a, b = joint(i, offset), joint(i+step, offset)
             prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
         for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
@@ -309,11 +316,18 @@ def review(baseline=False):
                 for y0, y1, lane in PAVING:
                     hit = ray((x, (y0+y1)/2, 5), (0, 0, -1))
                     depth = deck(x) - hit.z
-                    if lane == offset:
+                    seam = offset != 0 or i % CENTER_PITCHES == 0
+                    if lane == offset and seam:
                         assert .032 < depth < .041, (i, lane, depth)
                     else:
-                        assert abs(depth) < .003, (i, lane, depth)
-        print("Verified 141 staggered joints and adjacent slab surfaces")
+                        # Compare the straight center stone with the curved grade.
+                        expected = 0
+                        if lane == 0:
+                            pitch = .575 * CENTER_PITCHES
+                            along = (x + 13.8) % pitch
+                            expected = .0036 * (along - .006) * (pitch - .006 - along)
+                        assert abs(depth - expected) < .003, (i, lane, depth)
+        print("Verified 94 side joints, 11 center joints and 36 uninterrupted center stations")
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -332,6 +346,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("center-course", (-12, -1.2, 7.6), (-6, 0, 4.25), 6.5),
         ("shoulder", (-13.8, -9, 4.55), (-10.4, -1.95, 3.42), 4.6),
         ("springing", (-9.9, -6.8, 3.1), (-5.48, 0, 1.07), 6.4),
         ("crown-fit", (-10.8, -10, 2.1), (-8.15, -1.95, 3.42), 5.6),
@@ -344,10 +359,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "shoulder":
+            if name != "center-course":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("shoulder", "elevation"):
+        elif "--focused" in sys.argv and name not in ("center-course", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

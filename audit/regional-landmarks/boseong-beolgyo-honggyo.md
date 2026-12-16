@@ -84,3 +84,17 @@ Six rays checked the end joint, both edges, two former seams and lower bed. The 
 Review the omitted right-side plaque on [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md). Compare the [KHS S03 detail](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=AL&locationNo=1&uniqueNo=S03) and [inventory](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) with a dated right oblique to verify bay and mounting height before modeling. Keep within 1,290,480 bytes, 24,632 triangles and one draw.
 
 다음은 제천 청풍 한벽루 오른쪽 측면에 빠진 현판 S03이다. 국가유산청 상세 사진과 목록을 촬영일이 확인된 측면 사진과 대조해 설치 칸과 높이를 먼저 확인한다. 1,290,480바이트, 삼각형 24,632개, 드로 콜 1회를 넘지 않는다.
+
+## Center paving stones / 중앙 판석
+
+[Before](boseong-beolgyo-honggyo-center-course-before.jpg) and [after](boseong-beolgyo-honggyo-center-course.jpg) look along the deck from the narrow arch toward the middle, using the same 6.5 m orthographic frame. In [October 2012, photo 02](https://dapsa.kr/blog/?p=48137) and the [29 July 2023 approach, third photograph](https://dsooh.tistory.com/2882), several side joints end against a continuous length of the center strip. The earlier model put a joint in all three rows at every pitch. The revised strip uses 12 stones at an estimated 2.30 m pitch, four nominal side pitches. Perspective and surface staining prevent a reliable full count. Photos 01, 03 and 04 support retaining the projecting blocks under the visible curb seams. Neither deck view establishes exact alignment on the hidden side.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower left opening, higher center and broad right opening seen in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Blender reimport verified all three openings and pendant drops, 30 supported curb seams, 94 side and 11 center joints and solid stone at the 36 removed joints. The straight center stones sit up to 4.8 mm below the estimated curved grade. The watermarked export uses 1,165,228 bytes, 16,224 triangles, one draw and no images. Placement remains pending.
+
+2012년 10월 사진 02와 2023년 7월 29일 세 번째 사진에서 중앙 판석 하나에 양옆 줄눈 여러 개가 닿는다. 중앙 판석을 12개로 나누고 간격을 양옆의 네 배인 2.30 m로 추정했다. 실제 개수와 반대편 가장자리 줄눈의 정확한 위치는 미확인이다. 같은 시점의 전후 화면과 2015년 8월 정면 사진을 대조했다. 다시 불러온 파일에서 홍예 세 칸과 용두석, 받침 위 줄눈 30곳, 양옆 줄눈 94곳과 중앙 줄눈 11곳, 줄눈을 없앤 36곳을 확인했다. 중앙 판석은 추정 곡면보다 최대 4.8 mm 낮다. 위치와 방위 확인 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Check the [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) stair landing where the wing meets the raised floor. Compare the [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) with a recent view of the relocated pavilion before changing the estimated tread spacing. Retain 1,290,188 bytes, 24,546 triangles and one draw as ceilings.
+
+다음은 제천 청풍 한벽루 익랑과 마루가 만나는 계단참이다. 2007년 10월 18일 사진과 이전된 건물의 최근 사진을 대조한 뒤 디딤판 간격을 검토한다. 기존 용량과 삼각형 수, 드로 콜 한도를 유지한다.
