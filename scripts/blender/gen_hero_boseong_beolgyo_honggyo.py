@@ -28,26 +28,76 @@ def deck(x):
     return 4.38 - .0036 * x*x
 
 
-def dragon(x, crown):
-    # Faceted relief, facing the bed. All carving dimensions are estimates.
-    def relief(outline, y, depth, color):
-        prism([(x + u, crown - v) for u, v in outline], y-depth, y+depth, color)
+carved_vertices = set()
 
-    relief([(-.16,-.09),(.16,-.09),(.17,.23),(.11,.47),(-.11,.47),(-.17,.23)],
-           0, .205, (.18,.142,.11))
-    for side in (-1,1):
-        def pair(points, y, depth, color):
-            relief([(side*u,v) for u,v in points], y, depth, color)
-        pair([(.09,.18),(.26,.05),(.23,.24),(.14,.33)], 0,.12,OCHRE)
-        for face in (-1,1):
-            pair([(.01,.18),(.19,.11),(.17,.21),(.06,.26)],face*.206,.035,OCHRE)
-            pair([(.06,.26),(.1,.24),(.14,.27),(.11,.31),(.07,.30)],
-                 face*.21,.022,JOINT)
-    relief([(-.13,.33),(.13,.33),(.15,.405),(.09,.46),(-.09,.46),(-.15,.405)],
-           0,.255,(.25,.185,.13))
-    for side in (-1,1):
-        u = .064*side
-        relief([(u-.032,.39),(u,.37),(u+.032,.39),(u,.42)],0,.26,JOINT)
+
+def dragon(x, crown):
+    first = len(vertices)
+    # The February 2006 underside view shows a wide seat, narrowing
+    # cheeks and a rounded muzzle. Depths and reverse carving are inferred.
+    stone = (.214, .17, .134)
+
+    def facet(points, color=stone):
+        faces.append(tuple(points))
+        colors.append((*color, 1.0))
+
+    section = [(-.60, -1), (.60, -1), (1, -.56), (1, .56),
+               (.60, 1), (-.60, 1), (-1, .56), (-1, -.56)]
+    for drop, rx, ry in [(-.015, .19, .2525), (.145, .165, .2125),
+                         (.29, .14, .19), (.35, .155, .242),
+                         (.39, .145, .25), (.47, .091, .154)]:
+        start = len(vertices)
+        vertices.extend((x + u*rx, v*ry, crown-drop) for u, v in section)
+        if drop < 0:
+            facet(range(start, start+8))
+        else:
+            for i in range(8):
+                a, b = start+i, start+(i+1)%8
+                facet((a-8, b-8, b, a))
+    facet(reversed(range(start, start+8)))
+
+    def relief(outline, tip, color):
+        # Open back embedded in the core.
+        base = len(vertices)
+        vertices.extend((x+u, v, crown-d) for u, v, d in [*outline, tip])
+        n = len(outline)
+        for i in range(n):
+            facet((base+i, base+(i+1)%n, base+n), color)
+
+    for side in (-1, 1):
+        for face in (-1, 1):
+            def ridge(points, tip, color):
+                relief([(side*u, face*v, d) for u, v, d in points],
+                       (side*tip[0], face*tip[1], tip[2]), color)
+            ridge([(.002,.201,.17), (.145,.15,.085), (.14,.147,.19), (.035,.19,.245)],
+                  (.095,.246,.157), OCHRE)
+            ridge([(.032,.18,.24), (.094,.17,.202), (.125,.12,.25), (.076,.17,.292)],
+                  (.079,.216,.247), (.123,.094,.067))
+            ridge([(.027,.225,.38), (.059,.224,.35), (.095,.21,.38), (.057,.21,.418)],
+                  (.061,.26,.384), JOINT)
+        # A hooked fold on the flank, visible looking along the barrel.
+        # Outer and inner banks of a curved raised rib.
+        fold = [(-.165,.06, -.115,.145, .225),
+                (.025,.074, -.008,.166, .224),
+                (.128,.13, .047,.18, .215),
+                (.14,.23, .052,.212, .204),
+                (.068,.308, .019,.236, .195),
+                (-.052,.298, -.009,.221, .186),
+                (-.092,.19, -.031,.199, .163)]
+        for i, (v, d, w, e, peak) in enumerate(fold):
+            k = len(vertices)
+            vertices.extend([(x+side*.118, v, crown-d),
+                             (x+side*peak, (v+w)/2, crown-(d+e)/2),
+                             (x+side*.118, w, crown-e)])
+            if i:
+                for j in (k, k+1):
+                    facet((j-3, j-2, j+1, j))
+            if i in (0, len(fold)-1):
+                facet((k, k+1, k+2))
+    carved_vertices.update(range(first, len(vertices)))
+    # Retain the original sequence for the surrounding masonry.
+    for _ in range(14):
+        randomizer.random()
 
 
 def ring_point(center, radius, rise, t, d):
@@ -344,6 +394,10 @@ def export():
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # Smooth the weathered carving only. Keep masonry joints crisp.
+    for face in bm.faces:
+        if face.verts[0].index in carved_vertices:
+            face.smooth = True
     bm.to_mesh(mesh)
     bm.free()
     material = bpy.data.materials.new("Weathered granite")
@@ -385,6 +439,18 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    # Cross sections through the root and chin, away from the side relief.
+    for x, _, h, *_ in BAYS:
+        for sign in (-1, 1):
+            for drop, old, new in ((.025, .205, .2425), (.45, .255, .178)):
+                hit = ray((x, sign, h-drop), (0, -sign, 0))
+                assert abs(abs(hit.y) - (old if baseline else new)) < .003, hit
+            if not baseline:
+                # The top of the curl must sit on this head, even off center.
+                hit = ray((x+sign*.4, .0085, h-.12), (-sign, 0, 0))
+                assert abs(abs(hit.x-x) - .224) < .003, hit
+                assert ray((x+sign*.18, 0, h-.48), (0, 1, 0)) is None
+    print("Verified 12 root and chin half widths")
     # Upward probes at each new bed joint and 25 mm to either side.
     # The old outer seams should now be flush. Avoid the pendant itself.
     for center, radius, rise, *_ in BAYS:
@@ -415,7 +481,7 @@ def review(baseline=False):
                 stations = previous + tuple(y + d for y in joints for d in (-.025, 0, .025))
                 for y in stations:
                     depth = ray((x, y, 0), (0, 0, 1)).z - z
-                    expected = .02 / math.sin(angle) if y in (previous if baseline and row <= 8 else joints) else 0
+                    expected = .02 / math.sin(angle) if y in joints else 0
                     assert abs(depth - expected) < .003, (center, i, y, depth)
     print("Verified 324 haunch samples across six half vaults")
     # Probe either side of the visible bottom and both lateral edges.
@@ -577,6 +643,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("carving", (-2.4, -.58, 1.75), (0, 0, 3.36), 1.65),
         ("lower-haunch", (-1.1, 0, .42), (2.31, 0, 2.74), 4.6),
         ("haunch", (-1.6, 0, .42), (1.05, 0, 3.33), 4.6),
         ("dragon-root", (-1.85, -.22, .55), (0, 0, 3.38), 3.35),
@@ -604,10 +671,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "lower-haunch":
+            if name != "carving":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("lower-haunch", "elevation", "crown"):
+        elif "--focused" in sys.argv and name not in ("carving", "elevation", "crown"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
