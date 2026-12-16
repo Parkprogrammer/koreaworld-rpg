@@ -48,7 +48,8 @@ jobs:
       - name: Setup Playwright for boot smoke
         run: |
           python3 -m venv /tmp/pw-venv
-          /tmp/pw-venv/bin/pip install --no-cache-dir playwright
+          # The phone oracle E2E starts the NumPy backbone with this same Python.
+          /tmp/pw-venv/bin/pip install --no-cache-dir playwright numpy==2.3.5
           if [ ! -x /usr/bin/google-chrome ]; then
             /tmp/pw-venv/bin/playwright install chromium
           fi

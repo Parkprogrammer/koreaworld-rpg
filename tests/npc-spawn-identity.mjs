@@ -75,6 +75,27 @@ for (const found of [null, other, { ...selected, plan: null }, { ...selected, pl
   assert.equal(cards.length, 0);
 }
 
+// A regional selection must resolve by its own id and reach the selected stop.
+// The Seoul template is never a fallback when the regional roster is missing.
+for (const valid of [false, true]) {
+  const f = setup(selected);
+  const n = { ...selected, uuid: 'national:area:' + selected.uuid };
+  const transfers = [];
+  f.npc.resolveCitizen = async id => {
+    assert.equal(id, n.uuid);
+    return valid ? n : selected;
+  };
+  f.game.safeTeleport = async (...args) => transfers.push(args);
+  await run(f.game, { ...pick, u: n.uuid, lon: 129, lat: 35, stn: '부산' },
+    msg => f.notices.push(msg), () => {
+      assert.equal(f.npc.life.n, n);
+      queueMicrotask(() => f.npc.liveAs(other));
+    });
+  assert.deepEqual(transfers, valid ? [[129, -35, '부산']] : []);
+  assert.deepEqual(f.calls, valid ? [n.uuid, other.uuid] : []);
+  assert.equal(f.notices.length, valid ? 0 : 1);
+}
+
 // The handoff is complete before the cinematic. A switch while it loads cancels the old card.
 {
   const f = setup(selected);

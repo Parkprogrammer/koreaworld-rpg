@@ -591,7 +591,7 @@ export function create(X) {
     const loc = poolFor(st?.pos.x || 0, st?.pos.z || 0, S.curGu)[1];
     const host = S.outingHost, pending = host && social.journal.recall(host.uuid)?.outing?.fresh;
     const t = (uuid && findNpc(uuid)) || (pending && host) || S.nearest?.npc || S.active[0]?.npc || loc[0] || S.citizens[0], m = new Map();
-    for (const c of [t,host, ...S.active.map(a => a.npc), ...loc, ...S.citizens]) if (c && m.size < 24 && !m.has(c.uuid)) m.set(c.uuid, c);
+    for (const c of [t,host, ...S.active.map(a => a.npc), ...loc, ...S.citizens]) if (c && !m.has(c.uuid)) m.set(c.uuid, c);
     H(NK[7], [...m.values()].map(c => f(12, [c.uuid, esc(c.displayName), c.districtShort, findAg(c.uuid) ? ui.rd.near : ''])).join(''));
     setOpen(true); bump(0); show(promptEl, 0); show(bub, 0); selectCitizen(t,invite); return true;
   }
@@ -604,10 +604,13 @@ export function create(X) {
   try { if (Object.keys(JSON.parse(localStorage['seoulworld-rpg.body.v1'] || '{}').by || {}).some(k => k !== 'me')) setTimeout(() => import(/* @vite-ignore */ new URL('home/famout.js', D.baseURI).href).then(m => m.start(G())).catch(() => {}), 3000); } catch {}
   LV = ui.lv.b;
   // 느린 시작 화면에서 고르기 전에 옛 몸을 입지 않는다. 한 번 선택했다면 이어하기는 취소한다.
-  const restore = () => setTimeout(() => {
+  const restore = () => setTimeout(async () => {
     if (S.disposed || !canResume(globalThis, chosen)) return;
     try {
-      const u = localStorage[lifeKey], c = u && S.citizens.find(c => c.uuid === u);
+      const u = localStorage[lifeKey];
+      const national = u?.startsWith('national:');
+      const c = national ? await X.resolveCitizen(u) : u && S.citizens.find(c => c.uuid === u);
+      if (national && (!c || S.disposed || !canResume(globalThis, chosen) || localStorage[lifeKey] !== u)) return;
       void liveAs(playable(c) ? c : null, 1);
     } catch {}
   }, 1500);

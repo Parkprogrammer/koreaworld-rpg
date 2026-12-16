@@ -51,9 +51,11 @@ function getFreePort() {
   });
 }
 
-async function waitForHealth(baseUrl, ms = 12000) {
+async function waitForHealth(baseUrl, child, ms = 12000) {
   const end = Date.now() + ms;
   while (Date.now() < end) {
+    if (child.exitCode !== null || child.signalCode !== null)
+      throw new Error('backbone stopped before health check: ' + (child.signalCode ?? child.exitCode));
     try {
       const r = await fetch(baseUrl + '/healthz');
       if (r.ok) return await r.json();
@@ -199,11 +201,13 @@ const proc = spawn(
     '--token', token,
     '--oracle-provider', 'local',
   ],
-  { cwd: ROOT, stdio: ['ignore', 'pipe', 'pipe'] },
+  { cwd: ROOT, stdio: ['ignore', 'ignore', 'inherit'] },
 );
 
+// Subscribe before probing so an early Python exit cannot strand cleanup.
+const closed = new Promise(resolve => proc.once('close', resolve));
 try {
-  const hz = await waitForHealth(baseUrl);
+  const hz = await waitForHealth(baseUrl, proc);
   assert.equal(hz.ok, true);
   assert.equal(hz.auth, true);
 
@@ -259,7 +263,7 @@ try {
   assert.ok(wsReply.reply.includes('대한민국 구조 지표'));
 } finally {
   proc.kill('SIGTERM');
-  await new Promise(r => proc.once('exit', r));
+  await closed;
 }
 
 console.log('[PASS] phone-ai-oracle: repo-context, 6 providers, security, and live backbone /api/context + /api/oracle + WS E2E');

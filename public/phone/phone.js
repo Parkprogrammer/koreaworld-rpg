@@ -689,6 +689,23 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
       return `<div class=card><h4>${T.achT2}</h4>${m(f('achSum', { a: dn, b: J.ach.length }))}<div class=bar><i style="width:${R(dn / J.ach.length * 100)}%"></i></div></div>`
         + J.ach.map(([id, e, n, d, k, g, w]) => { const ok = sv.ach.includes(id), v = N(achVal(k), g); return `<div class="ach${ok ? ' ok' : ''}"><i>${ok ? e : '🔒'}</i><span><b>${esc(n)}</b><small>${esc(d)}</small><div class=bar><i style="width:${R(v / g * 100)}%"></i></div></span><em>${ok ? '✓' : `${v}/${g}`}${w ? `<br><small>${won(w)}</small>` : ''}</em></div>`; }).join('');
     }],
+    citizens: [() => btn('<span>전국</span> <span>깃들기</span>', async () => {
+      try {
+        const { pickCitizen } = await import('../npc/citizen-picker.js');
+        if (!open || cur !== 'citizens') return;
+        await pickCitizen(async (person, point) => {
+          const npc = await G.ensureNpc();
+          await npc.readyPromise;
+          const n = await npc.resolveCitizen(person.uuid);
+          if (!n || n.uuid !== person.uuid) throw Error('Missing citizen');
+          await npc.liveAs(n, 1, point.h);
+          if (npc.life?.n !== n) throw Error('Citizen switch rejected');
+          close();
+          const o = G.manifest.origin;
+          await safeTeleport((point.lon-o.lon)*o.kx, (o.lat-point.lat)*o.kz, point.stn);
+        }, G.npc?.life?.n?.uuid);
+      } catch { toast('선택한 시민의 일과를 불러오지 못했어요.'); }
+    }, 'b') + btn(T.npcList, shut(() => G.openNpc()), 'k')],
     // 피드: 시뮬레이션 세계를 들여다보는 창(public/phone/feed.js, 처음 열 때 받음)
     feed: [() => FD ? FD.render(ui, { profile, face }) : (fdLoad(), card(T.loading, ''))],
     // AI 신의 시선: Claude, GPT, Gemini, 모두의 AI 호환, 5080 서버 백본, 오프라인 분석(public/phone/ai.js, 처음 열 때 받음)
@@ -706,7 +723,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   const addApp = d => { if (!d?.id || ext[d.id] || APPS[d.id]) return; ext[d.id] = d; APPS[d.id] = [() => d.render(ui)]; if (!J.apps.some(a => a[0] === d.id)) J.apps.push([d.id, d.e, d.l, d.c]); if (open && !cur) render(); };
   for (const d of G.phoneApps || []) addApp(d);
   const camFx = () => { G.renderer.domElement.style.filter = open && cur === 'cam' && !call ? J.camF[sv.fx || 0][2].replace('none', '') : ''; };
-  const icon = ([id, e, l, c]) => `<button class=ph-a data-k=${A(() => go(id))}><i style="--c:${c}">${e}${id === 'msg' && sv.unread ? `<b class=bd>${sv.unread}</b>` : id === 'music' && mus ? '<b class=bd>♪</b>' : id === 'food' && order ? '<b class=bd>🛵</b>' : ext[id]?.badge?.() ? `<b class=bd>${ext[id].badge()}</b>` : ''}</i><span>${l}</span></button>`;
+  const icon = ([id, e, l, c]) => `<button class=ph-a data-k=${A(() => go(id))}><i style="--c:${c}">${e}${id === 'msg' && sv.unread ? `<b class=bd>${sv.unread}</b>` : id === 'citizens' && G.npc?.unread ? `<b class=bd>${G.npc.unread}</b>` : id === 'music' && mus ? '<b class=bd>♪</b>' : id === 'food' && order ? '<b class=bd>🛵</b>' : ext[id]?.badge?.() ? `<b class=bd>${ext[id].badge()}</b>` : ''}</i><span>${l}</span></button>`;
   function render() {
     view.classList.remove('in'); // 'in'이 남아 있으면 다시 그릴 때마다 등장 애니메이션(투명에서 시작)이 반복돼 깜빡인다. 앱을 열 때만 go()가 다시 붙인다
     acts = []; scr.classList.toggle('app', !!cur || !!call); camFx(); scr.style.background = cur || call ? '' : J.wall[sv.wall || 0];
@@ -729,7 +746,10 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   }
   function refresh(force) {
     if (!open || (!force && view.contains(D.activeElement) && /^(INPUT|TEXTAREA|SELECT)$/.test(D.activeElement.tagName))) return;
-    const y = view.querySelector('.ph-c')?.scrollTop || 0; render(); const c = view.querySelector('.ph-c'); if (c) c.scrollTop = y;
+    const area = cur ? '.ph-c' : '.ph-g';
+    const y = view.querySelector(area)?.scrollTop || 0;
+    render();
+    const c = view.querySelector(area); if (c) c.scrollTop = y;
   }
   const go = id => { if (!open) toggle(true); if (id !== cur) chatU = null; cur = id; q = ''; render(); view.classList.remove('in'); void view.offsetWidth; view.classList.add('in'); clearTimeout(go.t); go.t = setTimeout(() => view.classList.remove('in'), 260); };
   view.onclick = e => { const b = e.target.closest('[data-k]'); if (b && !b.disabled) acts[+b.dataset.k]?.(); };
@@ -805,6 +825,7 @@ export async function createPhone({ G, THREE, assetUrl = U, toast, safeTeleport,
   sv.nextF = X(sv.nextF || 0, Date.now() + 15e4);
   G.ensureUi?.().then(u => { u.addBusy?.(() => open || !!pfU || !!AI?.isWideOpen?.()); u.addHelp?.('📱 스마트폰', T.help); }, () => {});
   addEventListener('keydown', e => {
+    if (D.getElementById('citizen-picker')) return;
     if (e.code === 'Escape' && AI?.isWideOpen?.()) { AI.closeWide(); return; }
     if (e.code === 'Escape' && pfU) { pfClose(); return; }
     if (!open) return;

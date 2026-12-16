@@ -158,7 +158,12 @@
 #ph .dr > small:not(.pp) { width: 26px; text-align: right; color: #94a3b8; } #ph .dr b { width: 26px; }
 #ph .tb { flex: 1; height: 5px; border-radius: 3px; background: rgba(255, 255, 255, .08); position: relative; }
 #ph .tb i { position: absolute; top: 0; bottom: 0; border-radius: 3px; background: linear-gradient(90deg, #60a5fa, #fbbf24, #f97316); }
-/* 홈 독 */
+/* 홈 앱이 늘어나면 독 위에서만 스크롤한다. 좁은 세로 화면도 배지가 옆 버튼을 가리지 않는다. */
+@media (pointer: coarse) and (max-width: 359px) {
+  #ph .ph-v > .ph-g { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  #ph .ph-a .bd { right: 0; }
+}
+#ph .ph-v > .ph-g { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none; grid-auto-rows: max-content; }
 #ph .ph-dk { position: sticky; bottom: 0; margin: auto 10px 0; padding: 10px 6px; border-radius: 26px; background: rgba(255, 255, 255, .16); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); display: grid; grid-template-columns: repeat(4, 1fr); }
 #ph .ph-dk .ph-a { font-size: 0; gap: 0; }
 /* 설정 */
