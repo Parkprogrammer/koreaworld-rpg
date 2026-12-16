@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createRequire } from 'node:module';
+import { cloudSky } from '../src/sky-clouds.js';
 import { minifyGLSL, minifyGLSLInCode } from './vite-glsl-minify.mjs';
 
 const importId = 'virtual:seoul-three-shaders';
@@ -40,13 +41,28 @@ export function threeShaderAssetsPlugin() {
     if (!found.length || code.replace(libExport, '').trim() || found.some(m => unsafe.test(m[2]))) continue;
     modules.set('ShaderLib/' + name, found.map(m => [m[1], add(shippedText(m[2]))]));
   }
-  let ref;
+  // The addon ships two large GLSL literals. Store their final sources
+  // in the same hashed preload as ShaderLib, excluding Three's unused FBM.
+  const skyPath = require.resolve('three/addons/objects/Sky.js').replaceAll('\\', '/');
+  const sky = fs.readFileSync(skyPath, 'utf8').replaceAll('\r\n', '\n');
+  const skySlots = [];
+  const packedSky = sky.replace(/(vertexShader|fragmentShader):\s*\/\* glsl \*\/\s*\x60([^\x60]*)\x60/g,
+    (_, name, text) => {
+      if (unsafe.test(text)) throw new Error('Unexpected interpolation in Sky.' + name);
+      skySlots.push(name);
+      const program = name === 'fragmentShader' ? cloudSky(text) : text;
+      return name + ': threeShaderData[' + add(minifyGLSL(program, false)) + ']';
+    });
+  if (skySlots.join() !== 'vertexShader,fragmentShader') throw new Error('Three Sky shader definitions changed');
+  let ref, sawSky;
 
   return {
     name: 'seoul-three-shader-assets',
     apply: 'build',
+    config() { return { define: { __PACKED_SKY__: 'true' } }; },
     buildStart() {
       ref = undefined;
+      sawSky = false;
     },
     resolveId(id) {
       if (id === importId) return virtualId;
@@ -62,9 +78,12 @@ export function threeShaderAssetsPlugin() {
     transform(_code, id) {
       const m = shaderPattern.exec(id);
       const slots = m && modules.get(m[1] + '/' + m[2]);
-      if (!slots) return;
+      const isSky = id.replaceAll('\\', '/') === skyPath;
+      if (!slots && !isSky) return;
       ref ??= this.emitFile({ type: 'asset', name: assetName, source: JSON.stringify(sources) });
-      return "import threeShaderData from '" + importId + "';\n" + slots.map(([name, i]) => name === 'default'
+      const header = "import threeShaderData from '" + importId + "';\n";
+      if (isSky) { sawSky = true; return header + packedSky; }
+      return header + slots.map(([name, i]) => name === 'default'
         ? 'export default threeShaderData[' + i + '];'
         : 'export const ' + name + ' = threeShaderData[' + i + '];').join('\n');
     },
@@ -72,6 +91,7 @@ export function threeShaderAssetsPlugin() {
       order: 'post',
       handler(_html, ctx) {
         if (!ctx.bundle) return;
+        if (!sawSky) throw new Error('Missing packed Sky module');
         const src = Object.values(ctx.bundle).find(item => item.type === 'asset' && item.names?.includes(assetName))?.fileName;
         if (!src) return;
         return [{ tag: 'link', injectTo: 'head', attrs: { rel: 'preload', as: 'fetch', crossorigin: 'anonymous', href: './' + src } }];

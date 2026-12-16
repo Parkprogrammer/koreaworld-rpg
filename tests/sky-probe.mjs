@@ -6,6 +6,37 @@ import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLig
 import { Sky } from 'three/addons/objects/Sky.js';
 import { minifyGLSL } from '../scripts/vite-glsl-minify.mjs';
 import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
+import { createRequire } from 'node:module';
+import { threeShaderAssetsPlugin } from '../scripts/vite-three-shader-assets.mjs';
+import { cloudSky } from '../src/sky-clouds.js';
+import { sunsetSource, blueHour } from '../scripts/patches/blue-hour.mjs';
+
+// Check what Vite actually substitutes into the two addon slots. This catches
+// missing preloads and differences between direct source tests and release.
+const patch = JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag;
+assert.equal(sunsetSource(patch), patch);
+assert.equal(patch.split(blueHour).length, 2);
+assert.ok(patch.indexOf(blueHour) < patch.indexOf('#include <tonemapping_fragment>'));
+assert.doesNotMatch(blueHour, /\b(?:texture|texture2D|uniform|for|discard|sampler2D)\b/);
+assert.match(blueHour, /uHa>\.15&&vSunDirection.y<\.12&&uOvc<1\./);
+assert.match(blueHour, /smoothstep\(\.035,\.12,vSunDirection.y\)\)\*\(1\.-uOvc\)/);
+{
+  const file = createRequire(import.meta.url).resolve('three/addons/objects/Sky.js');
+  const addon = readFileSync(file, 'utf8');
+  const assets = [], plugin = threeShaderAssetsPlugin();
+  const packed = plugin.transform.call({
+    emitFile({source}) { assets.push(JSON.parse(source)); return 'pack'; },
+  }, addon, file);
+  const slot = name => assets[0][Number(packed.match(new RegExp(name + String.raw`: threeShaderData\[(\d+)\]`))[1])];
+  assert.equal(assets.length, 1);
+  assert.equal(slot('vertexShader'), minifyGLSL(Sky.SkyShader.vertexShader));
+  const fragment = slot('fragmentShader');
+  assert.equal(fragment, minifyGLSL(cloudSky(Sky.SkyShader.fragmentShader)));
+  assert.equal(fragment.split('uniform float uCitySkyglow').length, 2);
+  assert.doesNotMatch(fragment, /\b(?:fbm|cloudNoise)\b/);
+  assert.equal(fragment.split('#include <tonemapping_fragment>').length, 2);
+  assert.throws(() => cloudSky('void main(){}'), /cloud layer changed/);
+}
 
 // Exercise Three's actual cube allocation, including changes in quality.
 const probe = new SkyProbe({});
@@ -31,7 +62,7 @@ console.log('[PASS] Sky reflection mip chain, roughness coverage, quality change
 // twice, then leave dense rain clouds in both skies after the weather cleared.
 const presets = JSON.parse(readFileSync('public/data/world-static.json')).todPresets;
 setTodPresets(presets);
-setSkyFrag(JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag);
+setSkyFrag(patch);
 const sky = new Sky(), scene = new Scene(), samples = [];
 scene.fog = new Fog();
 const state = u => [u.cloudDensity.value, u.cloudCoverage.value, u.uHa.value, u.uOvc.value, u.time.value];

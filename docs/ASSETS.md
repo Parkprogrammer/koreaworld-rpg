@@ -161,6 +161,19 @@ These are examples for the simulation. Menu items, prices and portions can diffe
 
 식당 상차림 아홉 가지는 게임용으로 직접 만든 예시입니다. 메뉴와 가격, 그릇과 양은 실제 가게와 다를 수 있습니다.
 
+### Last light above Samseong / 삼성역의 저녁 하늘
+
+In [the view down Yeongdong-daero](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_7.jpg),
+warm light sits low over the buildings while the upper sky and glass already look blue.
+[The sky shader](../scripts/patches/blue-hour.mjs) uses that contrast on clear evenings as
+the sun falls below seven degrees. The tint and transition are artistic estimates.
+The sky and reflections use the same shader. The photograph is a visual reference only.
+
+[영동대로 사거리 사진](https://commons.wikimedia.org/wiki/File:Teheran-ro_Yeongdong-daero_crossing_7.jpg)에서
+지평선에 남은 따뜻한 빛과 푸른 하늘의 대비를 참고했습니다. 맑은 저녁에 해의 고도가
+7도 아래로 내려갈수록 하늘과 유리 반사가 함께 바뀝니다. 색과 전환 시점은 연출을 위해
+정했습니다. 사진은 참고용이며 게임에는 넣지 않았습니다.
+
 ### Seoul streets and campuses / 서울 도심과 대학가
 
 The models and baked maps below are original KO-OP assets (CC BY-SA 4.0).
