@@ -241,8 +241,141 @@ The [2015 KHS front photograph](https://www.heritage.go.kr/unisearch/images/trea
 
 전후 모형을 다시 불러와 안쪽 기둥 19개 양옆을 검사했다. 높이 2.99 m에서 수정 전에는 비어 있던 38곳이 모두 받침에 닿았다. 2020년 11월 정면도와 2026년 4월 공개된 사선 사진에서 본루 다섯 칸, 돌기둥, 난간과 낮은 익랑의 연결을 대조했다. 용마루 세 지점 높이는 그대로다. 익랑 끝은 가려져 난간판 15개 추정을 유지한다. 같은 윤곽의 두 변에서 구한 방위는 약 187도다. 중심과 지면 높이, 방위를 별도로 확인할 때까지 배치하지 않는다.
 
+## West supports below the deck / 서쪽 마루 아래 기둥
+
+The [November 2020 west elevation A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) places three intermediate supports between the two corners. In the [southwest photograph](https://dimg.donga.com/wps/NEWS/IMAGE/2026/04/24/133805951.1.jpg) [published on 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1), each has a pale tapered stone foot and a red upper section reaching the deck. The photograph's capture date is unknown. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows taller stone supports on the front. The model previously continued that stone finish up all three west supports.
+
+The red section is interpreted as timber. The joint at 1.41 m above the plinth datum, stone width tapering from 0.67 to 0.56 m, upper width at the deck of 0.50 m and shoes of 0.84 x 0.82 x 0.20 m are visual estimates. The contact is modeled as a shared square section. The hidden fastening is unknown.
+
+| Blender reimport | Before | After | Comparison |
+| --- | --- | --- | --- |
+| West detail | [Stone](namwon-gwanghallu-west-supports-before.jpg) | [Split supports](namwon-gwanghallu-west-supports.jpg) | At each centerline, rays from the west sampled stone at 0.33, 0.55 and 1.37 m. At 1.45 and 2.08 m all six hits changed from stone to red timber. |
+| Southwest | [Overview](namwon-gwanghallu-west-overview-before.jpg) | [Overview](namwon-gwanghallu-west-overview.jpg) | The lifted ridge ends, west gable, open bays, pierced pond rail and step down to the east wing remain visible. The far rail end is unclear in the references. Retain 15 estimated wing panels. |
+
+The two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) give 96.99 and 96.98 degrees true on recalculation. Both belong to the same outline. Keep the model unplaced until the provisional center, grade and estimated 187 degree pond bearing have independent confirmation. The GLB uses 887,520 bytes, 25,559 triangles, one draw and no images.
+
+2020년 11월 서측면도 A-08에서 모서리 사이 기둥 세 곳을 확인했다. 2026년 4월 24일 공개된 남서쪽 사진에서 세 기둥은 밝은 돌 위에 붉은 부분이 마루까지 이어진다. 촬영일은 미상이다. 2015년 연못 사진에서 돌이 높게 이어지는 정면 기둥은 유지했다. 서쪽 붉은 부분을 목재로 해석했다. 이음 높이 1.41 m, 돌기둥 아래와 위 너비 0.67 m와 0.56 m, 목재 상단 너비 0.50 m, 받침돌 0.84 x 0.82 x 0.20 m는 추정이다. 내부 결구는 보이지 않는다.
+
+전후 모형을 다시 불러와 서쪽 세 기둥을 다섯 높이에서 검사했다. 아래 아홉 곳은 돌로 유지되고 위 여섯 곳은 붉은 목재로 바뀌었다. 남서쪽에서 용마루 양끝, 합각, 열린 기둥 사이, 연못 쪽 난간과 낮은 익랑의 연결을 확인했다. 가려진 익랑 끝은 난간판 15개 추정을 유지한다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 약 187도다. 중심과 지면 높이, 방위를 독립적으로 확인할 때까지 배치하지 않는다.
+
+## Pond piers in front of Yoseongak / 요선각 연못 쪽 돌기둥
+
+The [2015 KHS pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows two pale shafts against the ochre wall. Each widens steadily down to a broad, separate stone shoe. The [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) locates the wall under the lower roof and the open bay beyond. Foliage hides the rail end in the photograph. The 15-panel estimate and outer pier remain unchanged.
+
+[Detail before](namwon-gwanghallu-shoes-before.jpg) and [after](namwon-gwanghallu-shoes-after.jpg) use a 46 mm camera at (12.95, -12, 1.15) looking toward (11.73, -5.45, 1.31) in Blender. The abrupt lower neck is gone. Estimated square shaft widths run from 0.74 m at the shoe to 0.52 m beneath the deck. The 1.02 x 0.92 m shoe base, 0.42 m seat level, straight faces, matching depths and 0.16 m plinth extension are estimates. The photograph does not resolve the rear faces or joint.
+
+On each GLB import, horizontal rays at 1 mm spacing crossed both piers at six heights. At 0.23 m the shoes widened from about 0.79 to 0.99 m. At 0.60 m the shafts widened from 0.56 to 0.72 m. Eight upward probes confirmed plinth support near all shoe corners. The [pond approach before](namwon-gwanghallu-pond-profile-before.jpg) and [after](namwon-gwanghallu-pond-profile-after.jpg) retain five open main bays, the pierced rail and the stepped roof connection. Ridge heights at X = -7, 0 and 7 m remain 11.996, 11.403 and 11.996 m. The two OSM edges above give pond normals of 186.990 and 186.985 degrees, both from one outline. Keep unplaced pending independent center, bearing and grade checks.
+
+2015년 국가유산청 연못 사진에서 요선각 돌담 앞 두 기둥은 아래로 갈수록 완만하게 넓어지고 넓은 받침돌에 닿는다. 2020년 11월 정면도 A-06에서 낮은 지붕 아래 돌담과 끝의 열린 칸을 확인했다. 사진에서 난간 끝은 나무에 가려 있어 판 15개 추정과 바깥 기둥은 유지했다. 기둥 아래와 위 너비 0.74 m와 0.52 m, 받침돌 바닥 1.02 x 0.92 m, 이음 높이 0.42 m, 기단 연장 0.16 m는 추정이다. 뒷면과 결구는 보이지 않는다.
+
+수정 전후 파일을 다시 불러와 두 기둥을 여섯 높이에서 1 mm 간격으로 검사했다. 높이 0.23 m에서 받침돌 너비가 약 0.79 m에서 0.99 m로, 높이 0.60 m에서 기둥 너비가 0.56 m에서 0.72 m로 늘었다. 받침돌 모서리 여덟 곳 아래에서 기단을 확인했다. 연못 쪽에서 본루 다섯 칸과 난간, 지붕 연결부와 용마루 높이를 대조했다. 같은 지도 윤곽에서 구한 방위 약 187도와 중심, 지면 높이를 따로 검증할 때까지 배치하지 않는다.
+
+## Yoseongak handrail / 요선각 난간
+
+The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows green flares and dark straps on the red uprights in front of the wing screens, beyond the tall eave prop. In the [southwest view published 24 April 2026](https://dimg.donga.com/wps/NEWS/IMAGE/2026/04/24/133805951.1.jpg) the rail stops short of the outer prop, consistent with November 2020 elevations [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and [A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T). Foliage and foreshortening prevent a reliable count. The 15 intervals and repetition behind the leaves are estimates. The terminal post stays separate and unchanged.
+
+[Detail before](namwon-gwanghallu-wing-rail-before-detail.jpg) and [after](namwon-gwanghallu-wing-rail-after-detail.jpg) show the change from plain tapered posts at the junction and along the wing to the main rail profile. Estimated stem width is 92 mm, shoulder width 156 mm, flare height 115 mm and strap width 26 mm. The attachment is unresolved. Reimporting both GLBs with `scripts/blender/review_hero_namwon_gwanghallu.py` gave 0 then 30 shoulder hits and 0 then 15 strap hits. All 15 opening centers stayed clear. The [pond view before](namwon-gwanghallu-wing-rail-before-pond.jpg) and [after](namwon-gwanghallu-wing-rail-after-pond.jpg) preserve the five open bays, stepped wing connection and ridge heights of 11.996, 11.403 and 11.996 m. Recalculating the two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) gives normals of 186.990 and 186.985 degrees true. These share one source. Keep unplaced until center, bearing and grade are independently verified.
+
+2015년 국가유산청 연못 사진에서 활주 너머 요선각 창호 앞에도 붉은 난간동자 위쪽이 녹색으로 벌어지고 검은 띠가 이어진다. 2026년 4월 24일 공개된 남서쪽 사진과 2020년 11월 도면 A-06, A-09에서 끝 난간동자와 바깥 활주가 떨어져 있다. 나뭇잎과 원근 때문에 정확한 수는 알 수 없다. 난간판 15개와 가려진 구간의 반복은 추정이며 끝 기둥은 그대로 두었다.
+
+본루와 만나는 곳부터 난간동자 15개에 본루와 같은 형태를 적용했다. 몸통 너비 92 mm, 어깨 너비 156 mm, 벌어지는 높이 115 mm, 띠 너비 26 mm는 추정이고 고정 방식은 확인하지 못했다. 전후 파일을 블렌더로 다시 불러와 어깨 검출이 0곳에서 30곳, 띠 검출이 0곳에서 15곳으로 늘고 난간판 구멍 15곳이 그대로 열린 것을 확인했다. 연못 쪽 다섯 칸과 익랑 지붕 단차, 용마루 세 지점의 높이는 유지됐다. 같은 OSM 윤곽의 두 변으로 계산한 방위는 약 187도다. 중심과 방위, 지면 높이를 독립적으로 확인할 때까지 배치하지 않는다.
+
+## West handrail / 서쪽 난간
+
+In the [southwest photograph published 24 April 2026](https://dimg.donga.com/wps/NEWS/IMAGE/2026/04/24/133805951.1.jpg), follow the 17 pierced boards beneath the west gable. Above them, pale shoulders flare on either side of a narrow dark strip. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) gives a clearer color reference for the adjoining south run. Using its green trim and estimated widths of 92 mm at the stem, 156 mm at the shoulder and 26 mm across the strip on the west is an inference. Fastenings remain unknown. Neither view resolves the far east panel count against [November 2020 A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Keep 15 as an estimate.
+
+Compare the west detail [before](namwon-gwanghallu-west-rail-before-detail.jpg) and [after](namwon-gwanghallu-west-rail-after-detail.jpg). The 16 intermediate posts now have squared stems and outward-facing bands. On both GLB reimports, the review script probed through the 55 mm boards over 76 mm to isolate the openings from columns behind them. All 17 centers stayed clear. Shoulder hits rose from 0 to 32 and band hits from 0 to 16. The southwest [before](namwon-gwanghallu-west-rail-before-southwest.jpg) and [after](namwon-gwanghallu-west-rail-after-southwest.jpg) retain the open colonnade, raised ridge ends and lower connected east roof. Ridge samples remain 11.996, 11.403 and 11.996 m. Recomputing the two [OSM edges](https://www.openstreetmap.org/way/666037082) above gives 186.990 and 186.985 degrees true for the pond normal. Independent center, bearing and grade checks remain outstanding.
+
+2026년 4월 24일 공개된 남서쪽 사진에서 서쪽 난간판 17개 위로 밝게 벌어진 난간동자와 가운데 짙은 띠가 보인다. 녹색과 줄기 폭 92 mm, 어깨 폭 156 mm, 띠 폭 26 mm는 2015년 연못 쪽 사진을 참고한 추정이다. 고정 방식은 미확인이다. 두 사진과 2020년 11월 정면도로 동쪽 끝 수량을 확정하기 어려워 15개 추정을 유지했다.
+
+수정 전후 파일을 블렌더로 다시 불러와 서쪽 중간 기둥 16개를 검사했다. 어깨가 감지된 지점은 0곳에서 32곳으로, 띠는 0곳에서 16곳으로 늘었다. 뒤쪽 기둥과 구별하기 위해 두께 55 mm인 난간판에 길이 76 mm의 광선을 쏴 구멍 17개를 확인했다. 남서쪽에서 열린 기둥 사이, 양 끝이 올라간 용마루와 낮게 이어지는 요선각 지붕을 대조했다. 용마루 세 지점의 높이는 그대로다. 같은 지도 윤곽에서 다시 구한 연못 방향은 약 187도다. 중심과 방위, 지면 높이를 독립적으로 검증할 때까지 배치하지 않는다.
+
+## East corner of Yoseongak / 요선각 동쪽 모서리
+
+In the [pond-side close view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg), count from the upright just right of the tall red eave pole to the corner in front of the last stone pier. Fourteen intermediate stems divide the wing into 15 intervals. The last pierced board is visible against daylight. This supports the existing count where the trees in the 2015 view and the resolution of [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) left doubt. Equal spacing remains an estimate. The [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) shows the pale flares turning the corner below the red cap. Both [published views](https://dapsa.kr/blog/?p=25799) carry an 8 April 2016 stamp and 9 April EXIF timestamp. The day is uncertain.
+
+The east [before](namwon-gwanghallu-east-shoulders-before-detail.jpg) and [after](namwon-gwanghallu-east-shoulders-after-detail.jpg) show eight red stems with green shoulders and outward bands replacing plain tapered posts. The 92 mm stem, 156 mm shoulder, 115 mm flare height, 26 mm band and colors are inferred from the adjoining run. Hidden fixings are unknown. Blender reimports gave 0 then 16 shoulder hits, 0 then 8 band hits and 9 clear opening centers in both. The [southeast baseline](namwon-gwanghallu-east-shoulders-before-southeast.jpg) and [revision](namwon-gwanghallu-east-shoulders-after-southeast.jpg) retain the five main bays, lifted ridge ends and raised link into the lower wing. Ridge samples at x = -7, 0 and 7 m stayed at 11.996, 11.403 and 11.996 m. The export fell from 884,404 to 883,816 bytes and 25,477 to 25,462 triangles with one draw.
+
+The [OSM footprint](https://www.openstreetmap.org/way/666037082) gives outward normals of 186.990 and 186.985 degrees from the two edges above. Both come from one outline. Despite the earlier unplaced description, world-static and landmarks-meta already register this GLB. With north at -Z, the loader's Y rotation of 3.0154 radians sends pond-facing +Z to approximately 7.2 degrees true. Check the apparent reversal, center and grade against independent survey control before accepting placement. No runtime data changed.
+
+2016년 4월 근접 사진에서 붉은 활주 오른쪽부터 모서리까지 중간 난간동자 14개와 난간판 15칸이 보인다. 마지막 구멍으로 빛이 통한다. 사진 표시는 8일, 파일 정보는 9일이라 날짜는 확정하지 않았다. 남동쪽 사진에서 밝은 어깨가 동쪽으로 이어진다. 간격과 색, 줄기 폭 92 mm, 어깨 폭 156 mm, 높이 115 mm, 띠 폭 26 mm는 추정이며 결구는 확인하지 못했다.
+
+동쪽 난간동자 여덟 개를 고친 뒤 블렌더에서 어깨 검출은 0곳에서 16곳, 띠는 0곳에서 8곳으로 늘었다. 구멍 아홉 곳과 본루 다섯 칸, 용마루 세 지점의 높이, 익랑 지붕 단차는 유지됐다. 기존 게임 데이터에 이미 등록되어 있다. 같은 지도 윤곽의 두 변에서 구한 연못 방향은 약 187도이나 기존 회전을 적용하면 약 7.2도다. 배치는 바꾸지 않았다. 중심과 지면 높이, 방향을 독립적으로 검증해야 한다.
+
+## Stone ledges under the wing poles / 요선각 활주 초석의 턱
+
+In the [April 2016 close view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg), follow the red pole outside the last pierced panel down to the pale stone. The taper ends on a projecting ledge. The [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) separates both poles from the deck. The far foot is less distinct. Matching its section to the near foot is an inference. The [2015 KHS front](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows the lifted main ridge ends and six front post lines. Foliage obscures the outer wing there. [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) resolves the raised link and lower wing ridge.
+
+The [original bevel](namwon-gwanghallu-wing-foot-before-detail.jpg) and [revised ledge](namwon-gwanghallu-wing-foot-after-detail.jpg) use a 68 mm lens from Blender (19.62, -8.8, 0.83). The 0.14 m step height, 0.04 m projection and octagonal approximation are visual estimates. On each packed import, 24 horizontal rays sampled both sides of both feet at six levels. Between 0.135 and 0.145 m the radius decreased by about 8 mm before and 41 mm after. The [pond baseline](namwon-gwanghallu-wing-foot-before-pond.jpg) and [revision](namwon-gwanghallu-wing-foot-after-pond.jpg) retain the five bays and roof step. Three ridge heights remain 11.996, 11.403 and 11.996 m. All 15 pond-side wing openings remain clear.
+
+Recomputing the two OSM normals above gives 186.990 and 186.985 degrees. The existing 3.0154 radian yaw still implies about 7.2 degrees for local +Z. Leave placement unchanged pending an independent center, grade and bearing check.
+
+2016년 4월 근접 사진에서 마지막 난간판 바깥 붉은 활주 아래로 초석이 넓어지다가 턱에 닿는다. 남동쪽 사진에서 두 활주가 마루 바깥에 선 모습이 보인다. 먼 쪽도 같은 단면으로 본 것은 추정이다. 2015년 정면 사진에서 본루 용마루 양 끝과 기둥 여섯 줄을 확인했다. 나무에 가린 요선각과 높은 연결부는 2020년 11월 입면도 A-06에서 대조했다.
+
+턱 높이 0.14 m와 돌출 폭 0.04 m, 팔각 단면은 추정이다. 같은 68 mm 시점에서 비교하고 두 파일을 다시 불러와 각각 광선 24개로 초석 양쪽을 검사했다. 높이 0.135 m와 0.145 m 사이 반지름 차이가 약 8 mm에서 41 mm로 늘었다. 연못 쪽에서 본루 다섯 칸과 지붕 단차, 용마루 세 지점의 높이와 요선각 난간 구멍 15개를 확인했다. 지도 윤곽에서 다시 계산한 방향은 약 187도이고 기존 회전을 적용한 방향은 약 7.2도다. 배치는 그대로 두었고 중심과 지면 높이, 방위를 따로 확인해야 한다.
+
+### Main pond supports / 본루 연못 쪽 활주
+
+The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows two projecting bands separated by a groove under the swollen body of each front stone. The west foot is especially clear. At the east end the red pole passes in front of the rail where the roofs meet, also visible in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg). [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) locates the supports relative to the lifted main ridge, five open bays and stepped east roof. The drawing preview cannot resolve the mouldings.
+
+Compare the eastern foot [before](namwon-gwanghallu-pond-shoes-before-detail.jpg) and [after](namwon-gwanghallu-pond-shoes-after-detail.jpg) from Blender (10.12, -9.32, 0.66) at 68 mm. The former straight skirt ended at one ledge. The new octagonal profiles approximate the two rounded bands. Their peak elevations of 0.070 and 0.165 m and radii of 0.263 and 0.245 m are visual estimates. Rear shapes remain uncertain. On each GLB import, 28 horizontal probes sampled both edges of both front feet at seven heights. At 0.070, 0.125 and 0.165 m the revised radii were approximately 262, 207 and 245 mm, previously 240, 240 and 200 mm.
+
+The [pond baseline](namwon-gwanghallu-pond-shoes-before-pond.jpg) and [revised view](namwon-gwanghallu-pond-shoes-after-pond.jpg) retain the roof step, column spacing and raised deck. Ridge heights remain 11.996, 11.403 and 11.996 m. All 15 wing openings passed. The packed file uses 879,704 bytes, 25,454 triangles, one draw and no images. Recalculating the two [OSM edges](https://www.openstreetmap.org/way/666037082) above gives 186.990 and 186.985 degrees true for the pond normal. The registered yaw implies 7.23 degrees. Leave the existing entry untouched pending independent site, grade and bearing checks.
+
+2015년 국가유산청 정면 사진에서 본루 앞 두 활주 초석의 불룩한 몸통 아래로 둥근 띠 두 줄과 사이의 홈이 보인다. 서쪽 초석이 특히 뚜렷하다. 2016년 4월 사선 사진과 2020년 11월 정면도에서 동쪽 활주가 익랑 접합부 난간 앞에 선 위치를 확인했다. 띠 높이 0.070 m와 0.165 m, 반지름 0.263 m와 0.245 m, 팔각 단면은 추정이다. 뒤쪽 초석은 확인되지 않아 그대로 두었다.
+
+수정 전후 파일을 각각 다시 불러와 두 초석 양쪽을 일곱 높이에서 광선 28개로 검사했다. 높이 70, 125, 165 mm에서 반지름이 약 240, 240, 200 mm에서 262, 207, 245 mm로 바뀌었다. 연못 쪽에서 본루 다섯 칸과 용마루 양 끝, 익랑 지붕 단차와 난간 구멍 15개를 확인했다. 지도상 연못 방향은 약 187도지만 등록된 회전값을 적용하면 7.23도다. 중심과 지면 높이, 방위를 따로 검증할 때까지 배치 정보는 그대로 둔다.
+
+### Southeast corner beam / 남동쪽 활주 위 모서리 부재
+
+The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows the painted end to the right of the red pole. In the [9 April 2016 southeast view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) the same end faces the camera above the leftmost pole. [South elevation A-06, November 2020](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) places it at the main roof corner in front of the stepped wing. The section and hidden joint cannot be read from the elevation.
+
+[Before](namwon-gwanghallu-corner-beam-before-detail.jpg) and [after](namwon-gwanghallu-corner-beam-after-detail.jpg) use a 61 mm lens from Blender (10.35, -10.90, 4.54). The straight 0.22 m seat barely showed behind the fascia. The diagonal head now projects 0.65 m from the pole axis and spans 0.32 m across. These dimensions, the 6.35 m pole top and the tapered section are estimates. The painted motif and concealed bearing surfaces are omitted.
+
+On reimport, nine end rays missed before and hit after. Nine upward rays matched the revised underside within 3 mm. Across 3,597 downward samples the smallest separation between the estimated beam top and the packed tile surface was 4.3 mm. The [original](namwon-gwanghallu-corner-beam-before-pond.jpg) and [revised pond views](namwon-gwanghallu-corner-beam-after-pond.jpg) retain five main bays, the exposed columns and lower east roof. The ridge returned 11.996, 11.403 and 11.996 m and all 15 wing rail openings stayed clear. The GLB retains 879,704 bytes, 25,454 triangles and one draw. Recomputing the two [OSM edge normals](https://www.openstreetmap.org/way/666037082) gives 186.990 and 186.985 degrees true. The discrepancy with the existing registration remains unresolved. Verify center, grade and bearing before placement.
+
+2015년 연못 쪽 사진에서 붉은 활주 오른쪽으로 채색한 부재 끝이 보인다. 2016년 4월 9일 남동쪽 사진에서는 왼쪽 활주 위의 끝면이 카메라를 향한다. 2020년 11월 정면도 A-06에서 익랑 앞 본루 모서리 위치를 확인했다. 기존 폭 0.22 m의 곧은 부재를 대각선 방향으로 돌리고 넓혔다. 폭 0.32 m, 기둥 중심에서 내민 길이 0.65 m, 활주 상단 높이 6.35 m와 단면은 추정이다. 단청 무늬와 가려진 결구는 생략했다.
+
+같은 시점에서 전후를 비교하고 다시 불러온 파일에서 끝면과 밑면을 각각 9곳씩 확인했다. 기와 표면과 부재 윗면 사이의 간격은 3,597곳에서 최소 4.3 mm였다. 본루 다섯 칸과 기둥, 양 끝이 들린 용마루, 익랑 지붕 단차와 난간 구멍 15개를 확인했다. 지도 두 변에서 구한 연못 방향은 진북 기준 약 187도다. 기존 등록값과 차이가 있어 중심과 지면 높이, 방위를 검증할 때까지 배치를 보류한다.
+
+### Southwest beam above the pond / 연못 쪽 남서 모서리 보
+
+In the [2015 KHS pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) the lower painted end appears left of the red pole, below and inboard of the outermost corner end. [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) places the pole outside the west rail. It does not resolve the joint. The [straight seat](namwon-gwanghallu-west-beam-before-detail.jpg) barely extended sideways. The [diagonal head](namwon-gwanghallu-west-beam-after-detail.jpg) projects past the pole in the same 61 mm view from Blender (-10.35, -11.08, 4.54). The 0.32 m width, 0.49 m reach and 6.30 m pole top are estimates. Paint motifs and concealed joinery are omitted.
+
+The west pole sits 0.18 m closer to the eave than its east counterpart. Testing the east crown profile here put it up to 61 mm above the tile surface. Lowering the estimated crown by 68 mm left at least 7 mm across 3,069 sampled points on the reimport. Nine end probes missed before and hit after. Nine underside probes matched within 3 mm. The [original](namwon-gwanghallu-west-beam-before-pond.jpg) and [revised](namwon-gwanghallu-west-beam-after-pond.jpg) pond renders retain the five open bays, stepped wing junction and raised ridge ends (11.996, 11.403, 11.996 m). All 15 wing rail openings remain clear. The GLB and manifest passed at 879,704 bytes, 25,454 triangles, one draw and no images. The two [OSM edges](https://www.openstreetmap.org/way/666037082) independently recomputed above give pond normals of 186.990 and 186.985 degrees true. The registration conflict remains open. Hold placement pending center, grade and bearing verification.
+
+2015년 국가유산청 사진에서 붉은 활주 왼쪽에 채색된 부재 끝이 보인다. 2020년 11월 정면도 A-06에서 서쪽 난간 밖 활주 위치를 대조했다. 같은 61 mm 시점에서 기존 직선 받침과 대각선으로 내민 보를 비교했다. 폭 0.32 m, 돌출 길이 0.49 m, 활주 상단 높이 6.30 m는 추정이다. 단청 무늬와 숨은 결구는 생략했다.
+
+서쪽 활주가 동쪽보다 처마에 0.18 m 더 가깝다. 동쪽 보의 윗면을 그대로 적용하면 기와 위로 최대 61 mm 튀어나와 68 mm 낮췄다. 다시 불러온 모형에서 3,069곳의 최소 간격은 7 mm였다. 끝면과 밑면을 각각 9곳씩 확인했다. 연못 쪽 전후 화면에서 본루 다섯 칸과 익랑 연결부, 양끝이 들린 용마루와 난간 구멍 15개를 확인했다. 지도 두 변으로 다시 계산한 연못 방향은 진북 기준 약 187도다. 기존 등록값과 차이가 있어 중심점과 지면 높이, 방위를 확인할 때까지 배치를 보류한다.
+
+### Pond support at the end of the wall / 연못 쪽 벽 끝 기둥
+
+The [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows three stone shafts against the masonry and a fourth beyond the narrow opening. The [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) separates the last two at the right of the enclosure. The [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) resolves the first two shoes but leaves hide the outer pair. The rail passes in front of the columns. Perspective and foliage prevent reliable post offsets, so the 15 equal rail intervals remain estimates.
+
+[Before](namwon-gwanghallu-wall-end-before-detail.jpg) and [after](namwon-gwanghallu-wall-end-after-detail.jpg), 43 mm from (19.8, -16.8, 1.55) toward (14.2, -5.35, 2.65). The new support aligns with the screen edge at estimated X 16.06 m, 1.29 m inside the corner axis. Its 1.02 m shoe, 0.36 m timber base diameter and 0.42 m bracket reach repeat the adjacent profiles. The wing arms now meet continuous beams without the stair generator's extra ties and buried capitals. Hidden joints and rear support positions are unresolved.
+
+On each Blender reimport, 801 horizontal rays at each of seven heights found no shaft here before and a centered support after. At 1.45 m above grade the stone spans 0.616 m. At 3.85 m the timber spans 0.328 m. All seven rays at X 16.73 m stayed clear. Four front arms now register at 4.78 m, up from three. The [original pond view](namwon-gwanghallu-wall-end-before-pond.jpg) and [revised pond view](namwon-gwanghallu-wall-end-after-pond.jpg) retain five open main bays, raised ridge ends and the stepped link. The 15 pierced openings stayed clear. Recomputing the two OSM edges above gives 186.990 and 186.985 degrees true toward the pond. Both belong to one outline. Keep unplaced until center, grade and bearing are independently verified.
+
+2016년 4월 사선 사진에서 돌벽 앞 세 기둥과 좁은 통로 너머 모서리 기둥이 보인다. 2020년 11월 정면도 A-06에서도 끝 두 기둥이 구분된다. 2015년 사진에서는 나뭇잎이 끝부분을 가린다. 난간과 기둥의 앞뒤 거리 때문에 정확한 간격을 판단하기 어려워 난간 15칸은 기존 추정값을 유지했다.
+
+창호 끝에 맞춘 기둥 중심 X 16.06 m, 모서리까지 중심 간격 1.29 m, 받침돌 폭 1.02 m, 나무 기둥 밑지름 0.36 m와 공포 돌출 길이 0.42 m는 추정이다. 익랑의 연속 보 안에 묻히는 부재와 계단용 가로재를 제외했다. 뒤쪽 기둥 위치와 숨은 결구는 미확인이다.
+
+같은 시점의 전후 화면을 비교하고 두 파일을 다시 불러와 높이 일곱 곳에서 각각 광선 801개로 단면을 검사했다. 새 기둥의 돌 부분은 높이 1.45 m에서 폭 0.616 m, 목재는 높이 3.85 m에서 폭 0.328 m였다. 끝 통로와 난간 구멍 15개는 열려 있고 앞쪽 공포는 세 곳에서 네 곳으로 늘었다. 연못 쪽에서 본루 다섯 칸, 양끝이 들린 용마루와 익랑 지붕 단차를 확인했다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 진북 기준 약 187도다. 중심점, 지면 높이와 방위를 독립적으로 확인할 때까지 배치하지 않는다.
+
+### East passage from the pond / 연못 쪽 동쪽 통로
+
+In the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T), the last two shafts center near pixels 665 and 686 across the 1024 px sheet. The 10 m bar spans about 163 px. This supports keeping the estimated 1.29 m pitch. A single pixel represents about 6 cm. The [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows a broad shaft tapering gradually above a low foot. The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows the lifted ridge and open main bays but leaves obscure the corner.
+
+[Before](namwon-gwanghallu-passage-before-detail.jpg) and [after](namwon-gwanghallu-passage-after-detail.jpg) use a 55 mm lens from Blender (18.8, -11, 1.20). The abrupt shoulder at 0.54 m is gone. The shaft tapers from 0.68 to 0.54 m above a flared shoe measuring 0.79 by 0.77 m at its base. These dimensions, the 0.35 m seat level and the square section are estimates. The rear pier remains unverified.
+
+Opposed horizontal rays from Blender X 16.70, Y -5.45 at seven levels on each import measured the gap between supports. At heights 0.23, 1.45 and 2.88 m, model gaps changed from 0.399, 0.726 and 0.921 m to 0.411, 0.682 and 0.921 m. These are local sections only. Each of 15 apron centers passed a ray at 2.555 m and blocked one at 2.63 m. The [original](namwon-gwanghallu-passage-before-pond.jpg) and [revised](namwon-gwanghallu-passage-after-pond.jpg) 48 mm pond views retain five bays and the lower stepped wing. Ridge heights at X -7.05, 0 and 7.05 m stayed 11.890, 11.403 and 11.890 m. The two [OSM edges](https://www.openstreetmap.org/way/666037082) above give 186.990 and 186.985 degrees toward the pond on recalculation. They share one outline. Hold placement pending independent center, grade and bearing checks.
+
+2020년 11월 정면도 A-06에서 끝 두 기둥 중심은 약 21픽셀 떨어져 있고 10 m 눈금은 약 163픽셀이다. 중심 간격 추정치 1.29 m를 유지했다. 2016년 4월 사선 사진에 맞춰 모서리 돌기둥의 급격한 꺾임을 없앴다. 받침돌 밑면 0.79 x 0.77 m, 윗면 높이 0.35 m와 기둥 폭 0.68 m에서 0.54 m까지의 변화는 추정이다. 뒤쪽 기둥은 확인하지 못했다.
+
+같은 시점에서 전후를 비교하고 두 파일을 다시 불러와 일곱 높이에서 양쪽으로 광선을 쏘았다. 모형에서 높이 1.45 m의 틈은 0.726 m에서 0.682 m로 줄었고 높이 2.88 m에서는 0.921 m를 유지했다. 난간 구멍 15개와 본루 다섯 칸, 용마루 양끝과 익랑 지붕 단차를 확인했다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 약 187도다. 중심점과 지면 높이, 방위를 별도로 확인할 때까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,156,276 bytes, 16,148 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the depth of the projecting stone under the last broad-span curb joint in the [September 2009 oblique](https://www.heritage.go.kr/unisearch/images/treasure/1619057.jpg) with the adjacent complete support in the [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). The latter crops the end. Require a second clear view before changing its projection. Keep all three arches and carvings within 1,064,884 bytes, 15,196 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,156,276바이트, 삼각형 16,148개, 드로 콜 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2009년 9월 사선 사진에서 넓은 홍예 끝 줄눈 아래 받침의 돌출 깊이를 보고 2015년 8월 정면 사진의 이웃 받침과 비교한다. 정면 사진에서 끝이 잘리므로 다른 시점에서 확인한 뒤에만 수정한다. 홍예와 용두석 세 개씩을 유지하고 1,064,884바이트, 삼각형 15,196개, 그리기 1회 이내로 제한한다.

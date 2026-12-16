@@ -28,26 +28,76 @@ def deck(x):
     return 4.38 - .0036 * x*x
 
 
-def dragon(x, crown):
-    # Faceted relief, facing the bed. All carving dimensions are estimates.
-    def relief(outline, y, depth, color):
-        prism([(x + u, crown - v) for u, v in outline], y-depth, y+depth, color)
+carved_vertices = set()
 
-    relief([(-.16,-.09),(.16,-.09),(.17,.23),(.11,.47),(-.11,.47),(-.17,.23)],
-           0, .205, (.18,.142,.11))
-    for side in (-1,1):
-        def pair(points, y, depth, color):
-            relief([(side*u,v) for u,v in points], y, depth, color)
-        pair([(.09,.18),(.26,.05),(.23,.24),(.14,.33)], 0,.12,OCHRE)
-        for face in (-1,1):
-            pair([(.01,.18),(.19,.11),(.17,.21),(.06,.26)],face*.206,.035,OCHRE)
-            pair([(.06,.26),(.1,.24),(.14,.27),(.11,.31),(.07,.30)],
-                 face*.21,.022,JOINT)
-    relief([(-.13,.33),(.13,.33),(.15,.405),(.09,.46),(-.09,.46),(-.15,.405)],
-           0,.255,(.25,.185,.13))
-    for side in (-1,1):
-        u = .064*side
-        relief([(u-.032,.39),(u,.37),(u+.032,.39),(u,.42)],0,.26,JOINT)
+
+def dragon(x, crown):
+    first = len(vertices)
+    # The February 2006 underside view shows a wide seat, narrowing
+    # cheeks and a rounded muzzle. Depths and reverse carving are inferred.
+    stone = (.214, .17, .134)
+
+    def facet(points, color=stone):
+        faces.append(tuple(points))
+        colors.append((*color, 1.0))
+
+    section = [(-.60, -1), (.60, -1), (1, -.56), (1, .56),
+               (.60, 1), (-.60, 1), (-1, .56), (-1, -.56)]
+    for drop, rx, ry in [(-.015, .19, .2525), (.145, .165, .2125),
+                         (.29, .14, .19), (.35, .155, .242),
+                         (.39, .145, .25), (.47, .091, .154)]:
+        start = len(vertices)
+        vertices.extend((x + u*rx, v*ry, crown-drop) for u, v in section)
+        if drop < 0:
+            facet(range(start, start+8))
+        else:
+            for i in range(8):
+                a, b = start+i, start+(i+1)%8
+                facet((a-8, b-8, b, a))
+    facet(reversed(range(start, start+8)))
+
+    def relief(outline, tip, color):
+        # Open back embedded in the core.
+        base = len(vertices)
+        vertices.extend((x+u, v, crown-d) for u, v, d in [*outline, tip])
+        n = len(outline)
+        for i in range(n):
+            facet((base+i, base+(i+1)%n, base+n), color)
+
+    for side in (-1, 1):
+        for face in (-1, 1):
+            def ridge(points, tip, color):
+                relief([(side*u, face*v, d) for u, v, d in points],
+                       (side*tip[0], face*tip[1], tip[2]), color)
+            ridge([(.002,.201,.17), (.145,.15,.085), (.14,.147,.19), (.035,.19,.245)],
+                  (.095,.246,.157), OCHRE)
+            ridge([(.032,.18,.24), (.094,.17,.202), (.125,.12,.25), (.076,.17,.292)],
+                  (.079,.216,.247), (.123,.094,.067))
+            ridge([(.027,.225,.38), (.059,.224,.35), (.095,.21,.38), (.057,.21,.418)],
+                  (.061,.26,.384), JOINT)
+        # A hooked fold on the flank, visible looking along the barrel.
+        # Outer and inner banks of a curved raised rib.
+        fold = [(-.165,.06, -.115,.145, .225),
+                (.025,.074, -.008,.166, .224),
+                (.128,.13, .047,.18, .215),
+                (.14,.23, .052,.212, .204),
+                (.068,.308, .019,.236, .195),
+                (-.052,.298, -.009,.221, .186),
+                (-.092,.19, -.031,.199, .163)]
+        for i, (v, d, w, e, peak) in enumerate(fold):
+            k = len(vertices)
+            vertices.extend([(x+side*.118, v, crown-d),
+                             (x+side*peak, (v+w)/2, crown-(d+e)/2),
+                             (x+side*.118, w, crown-e)])
+            if i:
+                for j in (k, k+1):
+                    facet((j-3, j-2, j+1, j))
+            if i in (0, len(fold)-1):
+                facet((k, k+1, k+2))
+    carved_vertices.update(range(first, len(vertices)))
+    # Retain the original sequence for the surrounding masonry.
+    for _ in range(14):
+        randomizer.random()
 
 
 def ring_point(center, radius, rise, t, d):
@@ -82,6 +132,22 @@ def bay(center, radius, rise, left, right):
             seams = (-2, 2)
         elif row == 1:
             seams = (-2, -.8 * shift, 2)
+        elif row == 13:
+            # The 2006 underside shows a short stone enclosing the root.
+            seams = (-2, -.32, .32, 2)
+        elif row == 12:
+            # A longer stone bridges both joints on the adjoining course.
+            seams = (-2, -.78 + shift, .78 + shift, 2)
+        elif 6 <= row <= 8:
+            # The next three courses in the February 2006 underside view
+            # break left, right, then back toward center below the root.
+            a, b = {8: (-.53, .85), 7: (-.42, .19), 6: (-.66, .58)}[row]
+            seams = (-2, a, b, 2)
+        elif 9 <= row <= 11:
+            # The 2006 soffit view shows a narrow center stone between
+            # broader ones down the haunch. Opposite half is inferred.
+            a, b = {11: (-.62, .54), 10: (-.36, .40), 9: (-.68, .64)}[row]
+            seams = (-2, a, b, 2)
         else:
             seams = (-2, -1 + shift, -.8 * shift, 1 + .6 * shift, 2)
         height = arc(ts[1], .21)[1]
@@ -104,6 +170,13 @@ def bay(center, radius, rise, left, right):
 # October 2012 photos 03 and 04. Estimated outer joint of the long
 # stone above the narrow arch shoulder on the approach face only.
 SHOULDER = -11.13
+# Photo 03, short header and tapered infill under the shoulder stone.
+INFILL_JOINTS = (-10.94, -10.59)
+
+
+# Photo 01 (October 2012) and HIKS 3 (August 2015), above the warm
+# stretcher. Estimated joint centers on the photographed face only.
+PIER_JOINTS = {5: (4.30,), 6: (4.20,), 7: (3.86, 4.62)}
 
 
 def facing():
@@ -153,13 +226,33 @@ def facing():
                             else:
                                 randomizer.random()  # retain subsequent stone shades
                             continue
-                        face = block
+                        if i == 2 and row in PIER_JOINTS and y < 0:
+                            # Keep one shade draw per original block so the
+                            # far face and neighboring courses stay unchanged.
+                            cuts = PIER_JOINTS[row]
+                            if j < -len(cuts):
+                                randomizer.random()
+                                continue
+                            bounds = (-13.8, *cuts, 13.8)
+                            k = j + len(cuts)
+                            face = clip(clip(course, 0, bounds[k]+.009, 1),
+                                        0, bounds[k+1]-.009, -1)
+                            prism(face, y, y + .04, tint, .16)
+                            continue
+                        face, shade = block, tint
+                        if i == 0 and row == 9 and y < 0 and j in (0, 1, 2):
+                            # Keep the outer limits of this group and cut the
+                            # last stone to the actual arch profile.
+                            bounds = (middle + .5*pitch, *INFILL_JOINTS, middle + 3.5*pitch)
+                            face = clip(clip(course, 0, bounds[j]+.009, 1),
+                                        0, bounds[j+1]-.009, -1)
+                            shade = (STONE, (.366, .276, .239), OCHRE)[j]
                         if i == 0 and row >= 10 and y < 0:
                             face = clip(block, 0, SHOULDER - .009, -1)
                             if len(face) < 3:
                                 randomizer.random()  # retain other stones' colors
                                 continue
-                        prism(face, y, y + .04, tint, .16)
+                        prism(face, y, y + .04, shade, .16)
 
 
 # Photo 02 shows independent cross joints on either side of the narrow strip.
@@ -178,6 +271,27 @@ def joint(i, offset):
 # The three crown blocks anchor the spacing. End blocks support the returns.
 SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
 CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
+
+
+# KHS 1619057 shows two projections after the broad key, with the second
+# close to the change of masonry. Only the photographed face is resolved.
+FRONT_SUPPORTS = SUPPORTS[:14] + [10.47, 13.19]
+# August 2015 photo 3. The two intervals approaching the narrow key
+# appear about 65:46. The return at the frame edge is unresolved.
+PREVIOUS_FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+FRONT_SUPPORTS[1] = -12.06
+# Photo 01 (2012) and photo 3 (2015) both show a longer last interval
+# at the middle key. Keep the crown anchors and the unseen reverse fixed.
+EQUAL_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+FRONT_SUPPORTS[4:8] = [-6.60, -5.05, -3.50, -1.95]
+# October 2012 photo 01 and August 2015 photo 3, rectified along the
+# photographed curb. The short last stone ends at the fixed broad key.
+BROAD_EQUAL_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+FRONT_SUPPORTS[9:13] = [1.78, 3.50, 5.20, 6.97]
+SHORT_RETURN_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
+# KHS 1619057, rectify the curb joints using both keys and the masonry change.
+FRONT_SUPPORTS[14:] = [10.28, 12.92]
+FRONT_ENDS = [-13.8, *FRONT_SUPPORTS[1:], 13.8]
 
 
 def streaks(face, *, crown=False):
@@ -224,13 +338,14 @@ def roadway():
             a, b = joint(i, offset), joint(i+step, offset)
             prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
-        for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+        ends = FRONT_ENDS if side == -1 else CURB_ENDS
+        for a, b in zip(ends, ends[1:]):
             front = len(faces)
             prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
-            if side == -1 and a == SUPPORTS[1]:
+            if side == -1 and a == FRONT_SUPPORTS[1]:
                 streaks(front)
-        for index, x in enumerate(SUPPORTS):
+        for index, x in enumerate(FRONT_SUPPORTS if side == -1 else SUPPORTS):
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
             # October 2012, views 03 and 04. On the photographed side,
             # the outer block shows less face below the curb than its mate.
@@ -248,6 +363,9 @@ def roadway():
                     # August 2015 photo 3, center to broad crown. Estimate
                     # each exposed face against the local curb above it.
                     bottom = -.29 - (.22, .21, .18, .16)[index - 9]
+                elif index >= 14:
+                    # Visible depth relative to the curb in the 2009 oblique.
+                    bottom = -.29 - (.26, .24)[index - 14]
                 elif index == 3:
                     # Pale, warm crown face between the ochre wedges.
                     tint = (.40, .315, .235)
@@ -268,18 +386,20 @@ def roadway():
                 tint = (.38, .29, .215)
             front = len(faces)
             prism(profile, *sorted((side*1.88,side*2.22)), tint, .20)
-            if side == -1 and 2 <= index <= 7:
+            if side == -1 and (2 <= index <= 7 or 9 <= index <= 12):
                 # These top faces are enclosed by the curb and deck bed.
                 del faces[front + 4], colors[front + 4]
             if side == -1 and index == 3:
                 streaks(front, crown=True)
+        if side == -1:
+            randomizer.random()  # Keep the reverse face palette unchanged.
 
 
 def weathered_stone(point, color):
     """Estimated mineral staining, October 2012 views 01 and 03."""
     x, y, z = point
-    if y < -2.24 and SUPPORTS[1] < x < SUPPORTS[2]:
-        t = (x - SUPPORTS[1] - .006) / (SUPPORTS[2] - SUPPORTS[1] - .012)
+    if y < -2.24 and FRONT_SUPPORTS[1] < x < FRONT_SUPPORTS[2]:
+        t = (x - FRONT_SUPPORTS[1] - .006) / (FRONT_SUPPORTS[2] - FRONT_SUPPORTS[1] - .012)
         upper = z > deck(x) - .1
         dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
         dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
@@ -328,6 +448,10 @@ def export():
     bm = bmesh.new()
     bm.from_mesh(mesh)
     bmesh.ops.recalc_face_normals(bm, faces=list(bm.faces))
+    # Smooth the weathered carving only. Keep masonry joints crisp.
+    for face in bm.faces:
+        if face.verts[0].index in carved_vertices:
+            face.smooth = True
     bm.to_mesh(mesh)
     bm.free()
     material = bpy.data.materials.new("Weathered granite")
@@ -369,20 +493,164 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    end_before = "--end-before" in sys.argv
+    old_end = end_before or baseline or "--infill-before" in sys.argv
+    pier_before = "--pier-before" in sys.argv
+    # Scan the visible stone beds between the arch rings at 5 mm pitch.
+    for side in (-1, 1):
+        for row, cuts in PIER_JOINTS.items():
+            runs = []
+            for n in range(401):
+                x = 3.30 + .005*n
+                hit = ray((x, side*3, .335*row+.21), (0, -side, 0))
+                if abs(side*hit.y - 1.96) < .002:
+                    if not runs or n > runs[-1][-1]+1:
+                        runs.append([])
+                    runs[-1].append(n)
+            centers = [3.30 + .0025*(r[0]+r[-1]) for r in runs]
+            print("Pier joints", side, row, centers)
+            if side == 1 or old_end or pier_before:
+                cuts = {5: (3.75, 4.85), 6: (4.3425,), 7: (3.70, 4.90)}[row]
+            assert len(centers) == len(cuts), (row, centers)
+            assert all(abs(a-b) < .003 for a,b in zip(centers, cuts)), centers
+    left_before = "--left-before" in sys.argv
+    previous_left = left_before or old_end or pier_before
+    spacing_before = "--spacing-before" in sys.argv
+    equal = previous_left or spacing_before
+    broad_before = "--broad-spacing-before" in sys.argv
+    broad_equal = equal or broad_before
+    return_before = "--return-before" in sys.argv
+    short_return = broad_equal or return_before
+    # Scan the curb independently of the projecting faces underneath.
+    for side in (-1, 1):
+        expected = (-11.41 if previous_left or side == 1 else -12.06, -9.78, -8.15)
+        expected += tuple(SUPPORTS[4:8] if equal or side == 1 else FRONT_SUPPORTS[4:8])
+        expected += (0.,)
+        expected += tuple(SUPPORTS[9:13] if broad_equal or side == 1 else FRONT_SUPPORTS[9:13])
+        for below, target in ((.10, 2.25), (.40, 2.22)):
+            runs = []
+            for i in range(4061):
+                x = -12.6 + i*.005
+                hit = ray((x, side*3, deck(x)-below), (0, -side, 0))
+                depth = side*hit.y
+                if (depth < target-.01 if below == .10 else depth > target-.01):
+                    if not runs or x-runs[-1][1] > .0075:
+                        runs.append([x, x])
+                    runs[-1][1] = x
+            centers = [(a+b)/2 for a, b in runs]
+            assert len(centers) == len(expected), runs
+            assert all(abs(a-b) < .004 for a,b in zip(centers, expected)), runs
+            print("Curb and supports", side, below, centers)
+    # Count independent projections below the curb, then check their centers.
+    for side in (-1, 1):
+        runs = []
+        for i in range(501):
+            x = 8.8 + i*.01
+            hit = ray((x, side*3, deck(x)-.40), (0, -side, 0))
+            if hit and side*hit.y > 2.20:
+                if not runs or x-runs[-1][1] > .015:
+                    runs.append([x, x])
+                runs[-1][1] = x
+        expected = (10.224, 11.928, 13.632) if old_end or side == 1 else (
+            (10.47, 13.19) if short_return else (10.28, 12.92))
+        assert len(runs) == len(expected), (side, runs)
+        for (lo, hi), center in zip(runs, expected):
+            assert abs((lo+hi)/2-center) < .006, (lo, hi)
+        print("Right end projections", side, runs)
+        # Locate the last recess and the exposed end independently of the block.
+        joints = []
+        for i in range(501):
+            x = 12.82 + i*.002
+            hit = ray((x, side*3, deck(x)-.10), (0, -side, 0))
+            if hit and side*hit.y > 2.24:
+                end = x
+            elif x < 13.75:
+                joints.append(x)
+        if side == 1 or old_end:
+            # The reverse has a continuous end stone over the last projection.
+            assert not joints and abs(end-13.794) < .003
+            continue
+        seam = (min(joints)+max(joints))/2
+        assert abs(seam-sum(runs[-1])/2) < .006
+        assert abs(end-13.794) < .003
+        assert abs(end-seam-(13.794-expected[-1])) < .004
+        print("Last joint and exposed curb length", side, seam, end-seam)
+    infill_before = "--infill-before" in sys.argv
+    old_joints = (-11.151396, -10.099994)
+    for side in (-1, 1):
+        joints = old_joints if side == 1 or infill_before or baseline else INFILL_JOINTS
+        for z in (3.12, 3.20, 3.29):
+            for seam_x in (*old_joints, *INFILL_JOINTS):
+                for offset in (-.024, 0, .024):
+                    hit = ray((seam_x + offset, side*3, z), (0, -side, 0))
+                    depth = 1.96 if seam_x in joints and offset == 0 else 1.99
+                    assert abs(side*hit.y - depth) < .002, (seam_x, offset, z, hit)
+    print("Verified 72 shoulder infill samples on both faces")
+    # Cross sections through the root and chin, away from the side relief.
+    for x, _, h, *_ in BAYS:
+        for sign in (-1, 1):
+            for drop, old, new in ((.025, .205, .2425), (.45, .255, .178)):
+                hit = ray((x, sign, h-drop), (0, -sign, 0))
+                assert abs(abs(hit.y) - (old if baseline else new)) < .003, hit
+            if not baseline:
+                # The top of the curl must sit on this head, even off center.
+                hit = ray((x+sign*.4, .0085, h-.12), (-sign, 0, 0))
+                assert abs(abs(hit.x-x) - .224) < .003, hit
+                assert ray((x+sign*.18, 0, h-.48), (0, 1, 0)) is None
+    print("Verified 12 root and chin half widths")
+    # Upward probes at each new bed joint and 25 mm to either side.
+    # The old outer seams should now be flush. Avoid the pendant itself.
+    for center, radius, rise, *_ in BAYS:
+        for i in (12, 13, 14):
+            angle = (i + .5) * math.pi / 27
+            x = center + radius * math.cos(angle)
+            z = rise * math.sin(angle)
+            shift = .18 * math.sin(i * 2.4)
+            for sign in (-1, 1):
+                seam_y = sign * .32 if i == 13 else sign * .78 + shift
+                old = sign + (shift if sign < 0 else .6 * shift)
+                for y in (seam_y - .025, seam_y, seam_y + .025, old):
+                    depth = ray((x, y, 0), (0, 0, 1)).z - z
+                    recessed = y == seam_y
+                    assert abs(depth - (.02 if recessed else 0)) < .003, (i, x, y, depth)
+    print("Verified 72 crown masonry samples across the three vaults")
+    # Check six courses beyond each side of the crown. The previous
+    # four-block layout had a third joint through the middle stone.
+    for center, radius, rise, *_ in BAYS:
+        for row, joints in ((11, (-.62, .54)), (10, (-.36, .40)), (9, (-.68, .64)),
+                            (8, (-.53, .85)), (7, (-.42, .19)), (6, (-.66, .58))):
+            for i in (row, 26-row):
+                angle = (i + .5) * math.pi / 27
+                x = center + radius * math.cos(angle)
+                z = rise * math.sin(angle)
+                shift = .18 * math.sin(i * 2.4)
+                previous = (-1 + shift, -.8 * shift, 1 + .6 * shift)
+                stations = previous + tuple(y + d for y in joints for d in (-.025, 0, .025))
+                for y in stations:
+                    depth = ray((x, y, 0), (0, 0, 1)).z - z
+                    expected = .02 / math.sin(angle) if y in joints else 0
+                    assert abs(depth - expected) < .003, (center, i, y, depth)
+    print("Verified 324 haunch samples across six half vaults")
     # Probe either side of the visible bottom and both lateral edges.
-    samples = [(-9.78, .22), (-6.52, .33), (1.704, .22),
-               (3.408, .21), (5.112, .18), (6.816, .16)]
-    samples.extend((x, drop)
-                   for x, drop in ((-4.89, .26), (-3.26, .23), (-1.63, .23)))
-    for x, drop in samples:
+    samples = [(2, .22), (4, .33), (5, .26), (6, .23), (7, .23),
+               (9, .22), (10, .21), (11, .18), (12, .16)]
+    if not old_end:
+        samples.extend(((14, .26), (15, .24)))
+    for index, drop in samples:
         for side in (-1, 1):
+            if index >= 14 and side == 1:
+                continue  # Reverse stations differ from the photographed face.
+            original = side == 1 or (equal and index < 8) or (broad_equal and 9 <= index <= 12)
+            x = SUPPORTS[index] if original else FRONT_SUPPORTS[index]
+            if index >= 14 and short_return:
+                x = SHORT_RETURN_ENDS[index]
             exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
                                      (-.18, .1, False), (.18, .1, False)):
                 hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
                 assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
-    print("Verified 108 support edge samples across both faces")
+    print("Verified support depths and lateral edges")
     # Compare the old seam with both flanks at three heights on both faces.
     old_joint = -4.34 + .04 * math.sin(5) * (1.13 + .09 * math.cos(11))
     for side in (-1, 1):
@@ -410,14 +678,14 @@ def review(baseline=False):
             assert abs(hit.z - expected) < .001, (x, side, hit)
     print("Verified narrow key underside at six stations")
     # Probe the exposed underside outside the barrel, including the
-    # unchanged reverse. The baseline is a chord between deck samples.
+    # unchanged reverse. The reverse follows a chord between deck samples.
     center = SUPPORTS[13]
     for side in (-1, 1):
         for dx in (-.15, -.075, 0, .075, .15):
             for depth in (2.04, 2.18):
                 hit = ray((center + dx, side * depth, 3), (0, 0, 1))
                 expected = 3.36
-                if baseline or side == 1:
+                if side == 1:
                     expected -= .0036 * (2 * center * dx + .165**2)
                 assert abs(hit.z - expected) < .001, (side, dx, depth, hit)
     print("Verified 20 broad crown underside samples")
@@ -464,7 +732,16 @@ def review(baseline=False):
                         assert abs(side * hit.y - expected) < .001, (x, hit)
         print("Verified 12 crown flanks immediately below the curbs")
         for side in (-1, 1):
-            for x in CURB_ENDS[1:-1]:
+            ends = CURB_ENDS
+            if side == -1 and not old_end:
+                if previous_left:
+                    ends = PREVIOUS_FRONT_ENDS
+                elif spacing_before:
+                    ends = EQUAL_ENDS
+                else:
+                    ends = BROAD_EQUAL_ENDS if broad_before else (
+                        SHORT_RETURN_ENDS if return_before else FRONT_ENDS)
+            for x in ends[1:-1]:
                 def depth(dx, below):
                     hit = ray((x + dx, side * 3, deck(x) - below), (0, -side, 0))
                     return side * hit.y
@@ -485,6 +762,9 @@ def review(baseline=False):
                 for row in (4, 6, 8):
                     pitch = 1.13 + .09 * math.cos(2.5 * row + i)
                     seam = mid + .04 * math.sin(row + i) * pitch
+                    if i == 2 and row == 6 and side == -1 and not (old_end or pier_before):
+                        assert abs(surface(seam, row) - 1.99) < .002
+                        seam = PIER_JOINTS[row][0]
                     continuous = row == 4 and side == -1
                     expected = 1.99 if continuous else 1.96
                     assert abs(surface(seam, row) - expected) < .002
@@ -528,6 +808,17 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("return", (9.0, -11, 3.10), (11.05, -2, 3.24), 6.5),
+        ("broad-spacing", (4.26, -10, 3.28), (4.26, -2, 3.28), 9.6),
+        ("middle-spacing", (-4.075, -10, 3.28), (-4.075, -2, 3.28), 9.5),
+        ("left-spacing", (-10, -10, 3.3), (-10, -2, 3.3), 7.6),
+        ("pier-bond", (4.30, -10, 2.08), (4.30, -2, 2.08), 3.86),
+        ("right-end", (7.6, -10, 3.15), (11.05, -2, 3.33), 6.3),
+        ("infill", (-11.85, -7, 4.47), (-10.44, -1.98, 3.32), 2.95),
+        ("carving", (-2.4, -.58, 1.75), (0, 0, 3.36), 1.65),
+        ("lower-haunch", (-1.1, 0, .42), (2.31, 0, 2.74), 4.6),
+        ("haunch", (-1.6, 0, .42), (1.05, 0, 3.33), 4.6),
+        ("dragon-root", (-1.85, -.22, .55), (0, 0, 3.38), 3.35),
         ("broad-key", (8.52, -8, 2.3), (8.52, -2, 3.56), 2.1),
         ("second-pier", (3.35, -9, 2.45), (4.30, -2, 1.53), 3.9),
         ("middle-vault", (-2.5, -6.5, 2.6), (3.38, 0, 1.41), 6.2),
@@ -551,11 +842,54 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if baseline:
-            if name != "broad-key":
+        if return_before or "--return" in sys.argv:
+            if name == "return":
+                if return_before:
+                    name += "-before"
+            elif name != "elevation" or return_before:
+                continue
+        elif broad_before or "--broad-spacing" in sys.argv:
+            if name == "broad-spacing":
+                if broad_before:
+                    name += "-before"
+            elif name != "elevation" or broad_before:
+                continue
+        elif spacing_before or "--spacing" in sys.argv:
+            if name == "middle-spacing":
+                if spacing_before:
+                    name += "-before"
+            elif name != "elevation" or spacing_before:
+                continue
+        elif left_before or "--left" in sys.argv:
+            if name == "left-spacing":
+                if left_before:
+                    name += "-before"
+            elif name != "elevation" or left_before:
+                continue
+        elif pier_before or "--pier" in sys.argv:
+            if name == "pier-bond":
+                if pier_before:
+                    name += "-before"
+            elif name != "elevation" or pier_before:
+                continue
+        elif end_before or "--end" in sys.argv:
+            if name == "right-end":
+                if end_before:
+                    name += "-before"
+            elif name != "elevation" or end_before:
+                continue
+        elif infill_before:
+            if name != "infill":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("broad-key", "elevation"):
+        elif "--infill" in sys.argv:
+            if name not in ("infill", "elevation"):
+                continue
+        elif baseline:
+            if name != "carving":
+                continue
+            name += "-before"
+        elif "--focused" in sys.argv and name not in ("carving", "elevation", "crown"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

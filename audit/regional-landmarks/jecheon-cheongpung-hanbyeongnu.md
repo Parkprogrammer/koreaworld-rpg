@@ -296,8 +296,160 @@ On each import, rays at 0.09 and 0.28 m below the deck hit the plain fascia befo
 
 같은 구도로 전후 모형을 다시 불러와 받침 42개를 두 높이에서 검사했다. 전에는 판재에 닿던 광선 84개가 수정 후 모두 받침에 닿았다. 사이 40곳에서는 판재가 그대로 보인다. 정면과 사선에서 높은 마루와 공포, 본루 지붕 곡선과 낮은 익랑을 확인했다. 중심과 지면 높이, 방위를 확인할 때까지 배치하지 않는다.
 
+### Front rail spacing / 정면 난간 간격
+
+Count the teal caps along the plaque face in [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), stopping where the rail turns away. The [opposite oblique 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) separates the near corner from the stair-side return. Both are from 18 October 2007. I count 16 intermediate uprights and two corners. Equal spacing of about 0.696 m over the estimated 11.84 m run is an approximation. The rear spacing remains unverified. The [2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) confirms the relocated plan and approach but leaves the inner wing tie hidden. Its joint is unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-front-spacing-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-front-spacing-after.jpg) use a 45 mm lens at Blender (0, -20, 2.05) aimed at (0, -3.97, 2.50). Across each reimport, 2,401 horizontal rays at 5 mm spacing and 2.75 m height found 21 then 18 separate stems. Two probes per shoe and one per gap checked both long rails. The [front](jecheon-cheongpung-hanbyeongnu-front-spacing-front.jpg) and [wing oblique](jecheon-cheongpung-hanbyeongnu-front-spacing-wing.jpg) retain the raised four by three bay hall, projecting brackets, curved ridge and lower three by one bay gabled stair wing. The GLB passed at 1,242,996 bytes, 23,601 triangles, one draw and zero images. Keep unplaced pending plinth center, grade and bearing checks.
+
+2007년 10월 18일 사진 3309에서 현판 쪽 난간의 청록색 머리 장식을 세고 3311에서 모서리와 옆면을 구분했다. 양 끝 두 개와 중간 열여섯 개가 보인다. 길이 11.84 m와 균등 간격 약 0.696 m는 추정이다. 뒷면 간격은 확인하지 못해 유지했다. 2024년 조사 보고서 228쪽과 230쪽에서 이전한 터의 평면과 진입부를 확인했다. 가려진 익랑 안쪽 가로재 결구는 그대로 두었다.
+
+같은 시점에서 전후 모형을 다시 불러와 높이 2.75 m에서 5 mm 간격으로 2,401곳을 검사했다. 정면 난간 기둥은 21개에서 18개로 줄었다. 앞뒤 받침과 그 사이 판재도 검사했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루와 공포, 굽은 용마루, 낮은 맞배지붕 익랑 세 칸과 한 칸을 확인했다. 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회, 이미지 0개다. 기단 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
+
+### Rail beside the stair opening / 익랑 입구 옆 본루 난간
+
+In the [18 October 2007 wing view 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), start above the last stair pier and follow the higher handrail toward the front corner. Four teal caps are visible, including the corner where the rail turns away. The red board continues beneath the pale strip. The [front oblique 3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) separates the long front run from that return. The [2024 survey, printed pages 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) confirms the offset of the wing posts at the relocated complex. Neither approach resolves the internal tie. It and the far return remain unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-return-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-return-after.jpg) use the same 56 mm camera. The return now shares the corner upright with the front. Equal spacing over 2.858 m, the 0.19 by 0.29 m board section and 0.325 m shoe drop are estimates. On Blender reimport 621 horizontal rays at 5 mm spacing and 2.75 m height counted six then four distinct stem positions. At 2.22 m three shoe rays and three intervening rays now meet the projecting supports and recessed board respectively. Previously only the top tread intercepted one ray.
+
+The [front](jecheon-cheongpung-hanbyeongnu-wing-return-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-return-wing.jpg) retain the four by three bay raised hall, paired bracket arms, swept main ridge and lower three by one bay stair wing. The GLB uses 1,236,636 bytes, 23,493 triangles, one draw and no images. Keep unplaced until the plinth center, grade and bearing are surveyed.
+
+2007년 10월 18일 사진 3311에서 익랑 마지막 초석 위쪽부터 본루 정면 모서리까지 높은 난간의 청록색 머리 장식 네 개와 밝은 띠 아래 붉은 판재가 보인다. 사진 3309로 정면 난간과 모서리를 구분했다. 2024년 조사 보고서 228쪽과 230쪽에서 이전한 터의 익랑 기둥 배치를 확인했다. 가려진 연결재와 반대편 난간은 유지했다.
+
+정면과 모서리 기둥을 공유하도록 고쳤다. 길이 2.858 m의 균등 간격, 판재 단면 0.19 x 0.29 m와 받침 내림 0.325 m는 추정이다. 같은 56 mm 시점에서 비교하고 다시 불러온 모형의 높이 2.75 m에서 5 mm 간격으로 621곳을 검사했다. 기둥 위치가 여섯 곳에서 네 곳으로 줄었다. 높이 2.22 m에서 받침 세 곳과 그 사이 판재 세 곳을 확인했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루, 공포, 굽은 용마루와 낮은 익랑 세 칸과 한 칸을 확인했다. 기단 중심, 지면 높이와 방위가 확인될 때까지 배치하지 않는다.
+
+### Side bays and stair opening / 본루 측면과 익랑 입구
+
+The [KHS floor plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=A&locationNo=1&atype=%EB%B0%B0%EC%B9%98%EB%8F%84) shows the stair centered between the two intermediate posts. The [24 April 2024 inspection](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) places posts 5 and 21 opposite 11 and 12 on printed p. 228. Both drawings show approximately 30%, 40%, 30% of the depth between post centers. The photograph on p. 230 and the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) do not expose the inner tie joint. Its geometry is unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-side-bays-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-side-bays-after.jpg) look through the opposite side toward the stair from Blender (20, 0, 2.22) at 48 mm. The old middle bay was centered 0.455 m toward the front. Estimated post axes moved from -1.82 and +0.91 to +/-1.452 m in Blender Y, retaining the estimated 7.26 m depth. The [front](jecheon-cheongpung-hanbyeongnu-side-bays-front.jpg) and [wing](jecheon-cheongpung-hanbyeongnu-side-bays-wing.jpg) retain the raised four by three bay hall, paired arms, swept ridge and lower three by one bay gabled wing.
+
+On each GLB import four 5 mm scans at heights 1.14 and 3.32 m located four posts per side per level. Twelve probes checked the upper bracket arms and their edges. At 3.32 m the approach rays at Y -1.07, 0 and +1.07 m now all pass. The last previously struck a post. The unplaced model retains 1,236,636 bytes, 23,493 triangles, one draw and no images.
+
+국가유산청 평면도와 2024년 4월 24일 조사 보고서 228쪽에서 본루 양쪽의 가운데 칸이 넓고 익랑 중심과 일치한다. 5번과 21번 기둥은 11번과 12번에 대응한다. 모형에서 앞쪽으로 0.455 m 치우쳤던 가운데 칸을 바로잡았다. 전체 깊이 7.26 m와 기둥 간격 2.178 m, 2.904 m, 2.178 m는 추정이다. 보고서 230쪽과 2007년 10월 18일 사선 사진에서 보이지 않는 안쪽 보 결구는 유지했다.
+
+같은 48 mm 시점에서 전후를 비교했다. 두 파일을 각각 다시 불러와 높이 1.14 m와 3.32 m에서 양쪽 기둥을 5 mm 간격으로 확인하고 공포 12곳을 검사했다. 익랑 입구 세 곳 중 한 곳에서 기둥에 막혔던 광선이 모두 통과한다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루, 공포와 용마루, 낮은 맞배지붕 익랑 세 칸과 한 칸을 확인했다. 기존 용량과 삼각형 수를 유지했다. 기단 중심, 지면 높이와 방위 확인 전까지 배치하지 않는다.
+
+### Main ridge courses / 본루 용마루 기와층
+
+The [18 October 2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows thin dark courses above a pale bed at the exposed left end. The [wing view](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows the raised main tip above the lower gable. The [April 2024 inspection](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229), printed pages 228 and 230, confirms the relocated complex, four by three main bays and three by one wing. The inner tie remains hidden and unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-ridge-courses-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-ridge-courses-after.jpg) use a 79 mm lens at Blender (-6.8, -9, 8.69). The former round strip now has a narrow pale base, two projecting courses and a cap. The 0.332 m maximum width, 0.177 m rise above the seam, course count, paint and mirrored back are estimates. Five crown probes checked the height and 50 horizontal rays checked both sides on both imports. The old profile missed all 50. The new section matched within 1 mm. The [front](jecheon-cheongpung-hanbyeongnu-ridge-courses-front.jpg) and [wing](jecheon-cheongpung-hanbyeongnu-ridge-courses-wing.jpg) retain the swept roof, raised deck, paired bracket arms and lower stair roof. Sampling the four sloping ridges at 17 stations each preserves the roof course junctions. The unplaced GLB uses 1,233,348 bytes, 23,449 triangles and one draw.
+
+2007년 10월 18일 정면 사선 사진 왼쪽에 밝은 바탕과 그 위에 얇게 겹친 기와가 보인다. 익랑 쪽 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 이건한 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸을 확인했다. 가려진 안쪽 가로재는 유지했다.
+
+같은 79 mm 시점에서 둥근 용마루를 밝은 받침과 두 단의 기와, 덮개로 바꾼 결과를 비교했다. 최대 폭 0.332 m와 지붕 이음선 위 높이 0.177 m, 단수와 색, 뒷면은 추정이다. 두 파일을 다시 불러와 마루 높이 다섯 곳과 양면 단면 50곳을 검사했다. 수정 전에는 모두 빗나간 수평 광선 50개가 수정 후 1 mm 이내로 맞았다. 정면과 익랑 쪽에서 본루 지붕 곡선과 높은 마루, 공포와 낮은 익랑 지붕을 대조했다. 중심과 지면 높이, 방위 검증 전까지 배치하지 않는다.
+
+### Stair wing ridge / 익랑 용마루
+
+The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0056835) confirms the relocation and the four by three main bays with a three by one stair wing. In the [wing approach, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), a light strip continues from the raised end tile under the dark ridge. The [front oblique on the same date](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows the lower ridge disappearing behind the main eaves. Neither view resolves the inner tie, which remains unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-ridge-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-ridge-after.jpg) use a 62 mm lens from Blender (-14, -7, 6.25) toward (-10.8, 0, 5.16). The old pale bed stopped at the end tile. The new bed continues under a projecting cap. Bed width 0.192 m, cap width 0.242 m, crown 0.135 m above the seam, colors and the mirrored back are visual estimates. On both packed imports, five downward rays and 20 side rays checked the change. All revised samples matched the intended section within 1 mm. The [front](jecheon-cheongpung-hanbyeongnu-wing-ridge-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-ridge-wing.jpg) retain the raised deck, paired arms, swept main roof and lower gabled wing. The GLB uses 1,230,924 bytes, 23,437 triangles and one draw. The existing runtime entry is unchanged. Its location, bearing and ground offset still need independent validation.
+
+한국학중앙연구원 기록에서 이건한 본루 정면 네 칸과 측면 세 칸, 익랑 세 칸과 한 칸을 확인했다. 2007년 10월 18일 익랑 쪽 사진에서 끝 기와 아래 밝은 띠가 어두운 덮개 밑으로 이어진다. 같은 날 정면 사선 사진에서는 익랑 용마루가 본루 처마에 가려진다. 안쪽 결구는 보이지 않아 유지했다.
+
+같은 62 mm 시점에서 끝 기와에만 있던 밝은 받침을 용마루를 따라 연장한 결과를 비교했다. 받침 폭 0.192 m, 덮개 폭 0.242 m, 이음선 위 높이 0.135 m와 색, 뒷면은 추정이다. 두 파일을 다시 불러와 위에서 다섯 곳, 양옆에서 20곳을 검사했다. 수정 후 모두 설계한 단면과 1 mm 이내로 일치했다. 정면과 사선에서 높은 마루, 공포, 본루 지붕 곡선과 낮은 맞배지붕을 확인했다. 기존 게임 등록 정보는 그대로 두었다. 위치, 방위와 지면 높이는 별도 검증이 필요하다.
+
+## Stair gable ridge timber / 익랑 박공 아래 종도리
+
+The [Academy](https://encykorea.aks.ac.kr/Article/E0056835) confirms relocation from Eum-ri and the four by three bay hall with a three by one bay wing. Look under the apex in [the stair approach, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). A round painted end projects over a rectangular timber between the two lower side purlins. The [opposite approach that day](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows the lower roof passing under the main eaves. Neither view establishes the concealed tie or current paint pattern.
+
+[Before](jecheon-cheongpung-hanbyeongnu-ridge-timber-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-ridge-timber-after.jpg) use 69 mm from Blender (-15.6, -1.48, 3.35) toward (-12.53, 0, 4.94). Nine rays per import found the square face at X -12.44 m before and -12.70 m after. Nine more missed the old projection zone and hit the new end at -12.79 m within 1 mm. These positions and the 0.208 m diameter are visual estimates. Eight sides approximate the circle. The [front](jecheon-cheongpung-hanbyeongnu-ridge-timber-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-ridge-timber-wing.jpg) retain the open raised floor, paired main bracket arms, swept ridge and lower gable. Straightening the central half of the wing soffit changes its height by less than 0.83 mm. The packed GLB uses 1,230,092 bytes, 23,429 triangles, one draw and no images. Existing placement is untouched. Center, grade and bearing still need independent checks.
+
+한국학중앙연구원 기록에서 읍리에서 옮겨 세운 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸을 확인했다. 2007년 10월 18일 계단 쪽 사진에서 박공 아래 네모난 받침 위로 둥근 도리 끝이 보인다. 반대쪽에서는 낮은 지붕이 본루 처마 아래로 들어간다. 가려진 결구와 현재 단청 무늬는 확인하지 못했다.
+
+같은 69 mm 시점에서 수정 전후를 비교했다. 두 파일을 각각 다시 불러와 광선 아홉 개로 받침 끝이 X -12.44 m에서 -12.70 m로 이동했음을 확인했다. 나머지 아홉 개는 비어 있던 자리에 새로 만든 도리 끝을 X -12.79 m에서 1 mm 이내로 검출했다. 위치와 지름 0.208 m는 추정이고 원형은 팔각형으로 단순화했다. 정면과 사선에서 높은 마루, 이중 공포, 본루 용마루 곡선과 낮은 맞배지붕을 확인했다. 익랑 지붕 안쪽 가운데 절반을 직선으로 이은 높이 차는 0.83 mm 미만이다. 기존 배치는 유지했고 중심과 지면 높이, 방위는 별도 확인이 필요하다.
+
+### Front column footings / 본루 정면 초석
+
+The [24 April 2024 inspection plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) numbers the five front supports from 6 at the stair wing to 10 at the far corner. The [Academy account](https://encykorea.aks.ac.kr/Article/E0056835) describes natural stones. The plan shows a long rectangular seat at 6, a diagonal extension toward the interior at 7, a compact polygon at 8, a broad transverse stone at 9 and a rounded corner stone at 10. The [18 October 2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows low exposed shoulders beneath the red columns. No stone sections were available. The corner offsets, 0.35 m seat elevation and 8 percent flare are estimates.
+
+[Before](jecheon-cheongpung-hanbyeongnu-front-stones-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-front-stones-after.jpg) show stone 7 from Blender (-5.23, -6.35, 1.58) toward (-2.82, -3.63, 0.46) at 53 mm. On reimport, 15 vertical rays missed the old pads and hit the new shoulders at 0.35 m within 1 mm. Another 15 stayed clear above the platform in both versions. The [front](jecheon-cheongpung-hanbyeongnu-front-stones-front.jpg) and [wing](jecheon-cheongpung-hanbyeongnu-front-stones-wing.jpg) retain the raised four-by-three bay hall, paired brackets, swept main roof and lower three-by-one bay stair wing visible in the [heritage front view](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) and [18 October 2007 stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). The GLB uses 1,227,564 bytes, 23,381 triangles, one draw and no images. The existing map entry remains unchanged. The relocated plinth center, ground level and bearing still need independent verification.
+
+2024년 4월 24일 조사 평면도 228쪽에서 익랑 쪽부터 정면 초석 6번에서 10번을 확인했다. 6번은 앞뒤로 길고 7번은 마루 안쪽으로 비스듬히 뻗는다. 8번은 작고 9번은 좌우로 넓으며 10번은 모서리가 둥글다. 2007년 10월 18일 정면 사선 사진에서도 붉은 기둥 아래로 낮은 자연석이 보인다. 각 꼭짓점의 위치와 윗면 높이 0.35 m, 밑면을 8퍼센트 넓힌 비율은 추정이다.
+
+같은 53 mm 시점에서 7번 초석을 비교했다. 두 파일을 다시 불러와 기존 초석을 비껴가던 광선 15개가 새 윗면에 1 mm 이내로 닿고 바깥쪽 15개는 두 경우 모두 비껴감을 확인했다. 정면과 익랑 쪽에서 본루 정면 네 칸과 측면 세 칸, 높은 마루와 이중 공포, 팔작지붕과 세 칸에 한 칸인 익랑의 낮은 맞배지붕을 대조했다. 기존 지도 등록은 그대로 두었다. 이전한 터의 기단 중심과 지면 높이, 방위는 별도 확인이 필요하다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 887,748 bytes, 25,565 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing roof junction and outer support above the water-facing rail in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Preserve the 15 rail intervals and stay within 883,304 bytes, 25,462 triangles and one draw.
 
-다음은 남원 광한루다. 2020년 11월 정면도 A-06과 촬영일이 확인된 사선 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 난간 끝과 A-09의 바깥 활주를 구별해 대조한다. 끝 기둥이 보일 때까지 난간판 15개 추정을 유지한다. 방위는 따로 확인하고 887,748바이트, 삼각형 25,565개, 드로 콜 1회 이내로 유지한다.
+다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 남측 입면도 A-06에서 물가 난간 위 익랑 지붕 연결부와 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,304바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.
+
+## Tread clearance at the landing / 계단참의 디딤판과 기둥 간격
+
+The [KHS designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) and the [24 April 2024 inspection plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) identify the relocated pavilion at the Cheongpung Cultural Heritage Complex. The plan separates wing posts 4 and 22 from hall posts 5 and 21. In the [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) the posts continue down behind the low rail. The rail hides the tread ends.
+
+[Before](jecheon-cheongpung-hanbyeongnu-tread-clearance-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-tread-clearance-after.jpg) use the same 29 mm Blender camera from (-9.18, -0.35, 3.28) toward (-6.53, 0, 2.12) in Z-up meters. The old 2.34 m treads passed through the posts. With estimated axes at 1.08 m either side of center and a maximum post radius of 0.14 m, a 1.82 m flight leaves at least 0.03 m on each side. The landing panel now continues under each flight. Width, concealed framing and the two and four rises remain estimates pending a measured stair section.
+
+On each GLB import, 18 downward rays verified tread heights and six checked the adjoining floors. Twelve rays at 0.93 m either side of center hit the treads before and the landing panels after. The [front](jecheon-cheongpung-hanbyeongnu-tread-clearance-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-tread-clearance-wing.jpg) retain the raised four-by-three bay hall, paired brackets, swept hip-and-gable roof and lower three-by-one bay gabled wing seen in the [2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and wing approach. The export uses 1,227,044 bytes, 23,369 triangles, one draw and no textures. The existing map entry remains unchanged. Confirm the plinth center, grade and bearing before placement.
+
+국가유산청 기록과 2024년 4월 24일 조사 평면도 228쪽에서 청풍문화유산단지로 옮긴 한벽루의 익랑 기둥 4, 22번과 본루 기둥 5, 21번이 따로 서는 것을 확인했다. 2007년 10월 18일 사진에서 익랑 기둥은 난간 아래로 이어지지만 디딤판 끝은 가려져 있다. 기존 폭 2.34 m의 디딤판이 기둥을 관통했다. 중심에서 양쪽으로 1.08 m 떨어진 기둥의 최대 반지름을 0.14 m로 보고 계단 폭을 1.82 m로 줄여 양쪽에 최소 0.03 m를 남겼다. 계단참 바닥은 계단 아래까지 이었다. 폭과 내부 짜임, 두 단과 네 단의 단수는 추정이다.
+
+수정 전후 파일을 다시 불러와 각각 디딤판 18곳과 연결 마루 6곳의 높이를 확인했다. 중심에서 양쪽으로 0.93 m 떨어진 12곳에서는 디딤판 대신 계단참에 광선이 닿았다. 정면과 사선에서 본루 네 칸에 세 칸의 높은 마루와 이중 공포, 팔작지붕, 세 칸에 한 칸인 익랑의 낮은 맞배지붕을 확인했다. 기존 지도 등록은 유지했다. 배치 전 기단 중심과 지면 높이, 방위 검증이 필요하다.
+
+### Side railing opposite the wing / 익랑 맞은편 난간
+
+The [24 April 2024 inspection plan, p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) places supports 10 to 13 opposite the wing at the relocated complex. The plan establishes the three side bays but does not detail the rail. In [3309, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG), the red board and descending shoes continue around the right corner below the light green strip. The [previous model](jecheon-cheongpung-hanbyeongnu-side-fascia-before.jpg) stopped the shoes short and left the side open below the planks. Two cap centers at each end differed by 2.34 mm.
+
+The [same 44 mm view](jecheon-cheongpung-hanbyeongnu-side-fascia-after.jpg) shows two directional shoes meeting under one cap. The 7.69 x 0.19 x 0.29 m board, 0.325 m drop and offsets of 0.040 m at the ends and 0.061 m inside are estimates. The photo does not resolve the rear joint or prove the 13 intervals. Each imported corner had 12 distinct top rim positions before and six after. At 2.14 m above base, 27 horizontal rays that previously cleared the outer face now meet 14 shoes and 13 intervening board sections within 1 mm of the modeled profile.
+
+The [front](jecheon-cheongpung-hanbyeongnu-side-fascia-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-side-fascia-oblique.jpg) retain the [registered](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) four by three bay raised hall and three by one bay stair wing. The paired brackets, swept main roof and lower wing ridge also passed the reimport checks. The GLB uses 1,223,796 bytes, 23,313 triangles, one draw and no images. Keep placement on hold pending center, grade and bearing checks.
+
+2024년 4월 24일 조사 평면도 228쪽에서 이건한 한벽루의 기둥 10번부터 13번까지가 익랑 맞은편 세 칸을 이룬다. 2007년 10월 18일 사진 3309에서 연두색 띠 아래로 붉은 널과 난간 받침이 이어진다. 기존 모형은 옆면 널이 없고 받침이 짧았다. 양 끝에서 2.34 mm 차이로 겹친 머리 장식을 하나씩만 남기고 두 방향 받침을 연결했다. 널 크기 7.69 x 0.19 x 0.29 m, 마루 아래 길이 0.325 m와 끝부분 치우침 0.040 m, 안쪽 치우침 0.061 m는 추정이다. 사진만으로 뒤쪽 결구와 난간 13칸은 확인하기 어렵다.
+
+같은 시점에서 전후를 비교했다. 다시 불러온 파일에서 모서리마다 윗둘레 꼭짓점이 12곳에서 6곳으로 줄었다. 높이 2.14 m에서 광선으로 받침 14곳과 사이 널 13곳을 확인했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 이중 공포, 팔작지붕과 낮은 익랑을 대조했다. 중심점과 지면 높이, 방위를 확인할 때까지 배치를 보류한다.
+
+### Rear railing beside the stairs / 익랑 뒤쪽 난간
+
+The [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) places the relocated hall in the Cheongpung complex. The [24 April 2024 plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) locates the rear return beside posts 20 and 21, with 22 on the wing. The [front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) from 18 October 2007 show the pale strip over a red board and projecting shoes descending across it. The rear joint is hidden. The board (2.855 x 0.19 x 0.29 m), shoe drop (0.325 m) and five rear intervals are estimates. A rear photograph would settle the spacing and corner joinery.
+
+[Before](jecheon-cheongpung-hanbyeongnu-rear-return-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-rear-return-after.jpg) use a 42 mm lens from Blender (-9.05, 5.78, 3.32) toward (-5.92, 2.73, 2.53). At height 2.98 m the original cap centers differed by 2.34 mm. Reimporting both GLBs gave 12 distinct rim points before and six after sharing the long rail's end post. At 2.14 m, ten rays previously missed the outer face and now hit five shoes and five board sections within 1 mm of the modeled profile.
+
+The [front](jecheon-cheongpung-hanbyeongnu-rear-return-front.jpg) and [wing approach](jecheon-cheongpung-hanbyeongnu-rear-return-oblique.jpg) retain the four by three bay raised hall, projecting brackets, swept roof and lower three by one bay wing. Stair clearance and both ridge sections passed reimport checks. The model fell from 1,223,796 to 1,221,676 bytes and from 23,313 to 23,277 triangles with one draw and no textures. No placement change. Verify center, grade and bearing before use.
+
+2024년 4월 24일 평면도 228쪽에서 본루 기둥 20번과 21번 옆에 뒤쪽 난간이 있고 22번은 익랑에 있다. 2007년 10월 18일 사진 3309와 3311에서 앞쪽 난간 받침이 연두색 띠를 지나 붉은 널 아래까지 내려온다. 이를 참고해 뒤쪽 널 크기를 2.855 x 0.19 x 0.29 m, 받침 길이를 마루 아래 0.325 m로 추정했다. 뒤쪽 난간 다섯 간격과 모서리 결구는 후면 사진으로 확인해야 한다.
+
+같은 42 mm 시점에서 전후를 비교했다. 2.34 mm 차이로 겹친 장식을 하나로 합쳐 높이 2.98 m에서 윗둘레 꼭짓점이 12곳에서 6곳으로 줄었다. 높이 2.14 m에서 받침 다섯 곳과 널 다섯 곳을 확인했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 공포, 팔작지붕과 낮은 익랑 세 칸을 대조하고 계단 통로와 두 용마루 단면을 검사했다. 배치는 바꾸지 않았다. 중심점과 지면 높이, 방위는 확인이 필요하다.
+
+### Next revision / 다음 수정
+
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), test the five 1.704 m intervals between the middle and broad crown supports against [October 2012 view 01](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Compare curb joints after correcting for perspective before moving any stone. Preserve the three arches, hanging dragon heads, 1,064,884 bytes, 15,196 triangles and one draw as limits.
+
+다음은 보성 벌교 홍교다. 2012년 10월 사진 01과 2015년 8월 사진 3에서 원근을 보정한 뒤 가운데와 넓은 홍예 정상 사이의 줄눈을 모형의 1.704 m 등간격 다섯 구간과 대조한다. 홍예 세 칸과 용두석을 보존하고 1,064,884바이트, 삼각형 15,196개, 그리기 1회 이내로 유지한다.
+
+## Stair wing tile ends / 익랑 처마 기와 끝
+
+The [relocated complex plan, 24 April 2024, p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) separates main post 21 from wing post 22. In [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) the main eave hides the inner roof connection. [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows pale rounded ends continuing along the long edge above a painted board. Both photographs are by Steve46814, 18 October 2007. A section or a view from under the joint is needed to change the tie.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-eave-before.jpg) the wing had a dark continuous edge. [After](jecheon-cheongpung-hanbyeongnu-wing-eave-after.jpg) one red and green board replaces two strips and each barrel course ends in a shallow six-sided cap. Both Blender cameras use 46 mm from (-14.8, -6.2, 3.15) toward (-9.7, -1.85, 3.97). The radius of 86 mm, 34 mm projection, 86 mm board height, paint and mirrored rear are estimates. The 21 caps per side follow the existing procedural pitch. The photograph does not establish an exact count.
+
+On both GLB imports, 42 center rays and 40 intervening rays reached the expected faces within 1 mm. Centers moved from 1.940 to 1.974 m off axis and gaps stayed at 1.940 m. The [front](jecheon-cheongpung-hanbyeongnu-wing-eave-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-eave-oblique.jpg) retain the raised four by three bay hall, projecting brackets, swept main roof and lower three by one bay stair wing. The unplaced model dropped from 1,221,676 to 1,214,380 bytes and from 23,277 to 23,265 triangles with one draw. Confirm plinth center, grade and bearing before placement.
+
+2024년 4월 24일 이전지 평면도 228쪽에서 본루 21번과 익랑 22번 기둥을 확인했다. 2007년 10월 18일 사진 3309에서 지붕 접합부는 본루 처마에 가려져 그대로 두었다. 사진 3311에 보이는 밝은 기와 끝을 붉은 널 위에 표현했다. 반지름 86 mm, 돌출 34 mm, 널 높이 86 mm와 색은 추정이다. 양쪽 21개씩은 기존 기와 간격을 따랐고 뒷면은 앞면에서 추정했다.
+
+같은 46 mm 시점으로 전후를 비교했다. 두 파일을 다시 불러와 중심 42곳과 사이 40곳을 검사했다. 중심은 축에서 1.940 m에서 1.974 m로 이동했고 사이는 그대로였다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 높은 마루, 공포, 팔작지붕과 낮은 익랑 세 칸을 확인했다. 1,214,380바이트, 삼각형 23,265개, 그리기 한 번이다. 기단 중심, 지면 높이와 방위 확인 전까지 배치를 보류한다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare column centers and the 15 pond rail intervals beneath the wing roof step in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Keep within 879,704 bytes, 25,454 triangles and one draw.
+
+다음은 남원 광한루다. 2015년 연못 사진과 2020년 11월 정면도 A-06에서 익랑 지붕 단차 아래 기둥 중심과 난간 15칸을 대조한다. 방위는 별도로 확인한다. 879,704바이트, 삼각형 25,454개와 그리기 한 번 이내로 유지한다.
+
+## Stair wing bay spacing / 익랑 기둥 간격
+
+The [KHS plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=A&locationNo=1&atype=%EB%B0%B0%EC%B9%98%EB%8F%84) shows approximate intervals of 53, 60 and 53 image pixels between the wing columns. The [24 April 2024 inspection, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) locates the pavilion in the relocated complex and shows the same wider middle interval on rows 1 to 4 and 25 to 22. [Commons 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows the rail stepping up near the second post. Its perspective precludes measuring the spacing. [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows the higher main floor and projecting brackets below the swept roof. Both views date to 18 October 2007.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-bays-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-bays-after.jpg) use a 50 mm camera at Blender (-9.26, -11, 1.65) facing the wing. Three equal 1.80 m intervals became an estimated 1.73, 1.94 and 1.73 m within the same 5.40 m run. Each inner pair moved 70 mm outward with its piers, brackets and ties. The landing break moved to X -10.23 m. These are proportional estimates. Exact centers and concealed joints need a dimensioned section.
+
+Opposing rays on both imports checked 24 centers within 1 mm of the modeled axes. Another 36 samples checked the flights and landings. The [front](jecheon-cheongpung-hanbyeongnu-wing-bays-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-bays-oblique.jpg) retain the raised four by three bay hall, projecting brackets and lower three by one bay gabled wing. The file remains 1,214,380 bytes, 23,265 triangles and one draw. Placement awaits plinth, grade and bearing checks.
+
+국가유산청 배치도와 2024년 4월 24일 이전지 조사 보고서 228쪽에서 익랑 양쪽 모두 가운데 칸이 더 넓다. 2007년 10월 18일 사진 3311에서 두 번째 기둥 부근의 난간 단차를, 3309에서 높은 마루와 공포, 팔작지붕을 확인했다. 기존 5.40 m를 유지하고 세 칸을 1.80 m 등간격에서 1.73, 1.94, 1.73 m로 바꿨다. 안쪽 두 열과 받침, 보를 각각 바깥으로 70 mm 옮겼다. 간격과 계단 단차 위치는 추정이며 숨은 결구는 미확인이다.
+
+같은 시점의 전후 화면과 두 GLB에서 중심 24곳, 계단과 마루 36곳을 검사했다. 정면과 사선에서 본루 네 칸과 측면 세 칸, 낮은 익랑 세 칸을 확인했다. 기단 중심, 지면 높이와 방위 확인 전까지 배치를 보류한다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the width of the passage beside the last wing column at stone and rail height in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check the estimated 1.29 m center spacing before adjusting the opening. Preserve the 15 rail openings and current asset budget.
+
+다음은 남원 광한루다. 2016년 4월 사진과 2020년 11월 정면도 A-06에서 익랑 끝 통로 폭을 돌기둥 높이와 난간 높이에서 대조한다. 기둥 중심 간격 추정치 1.29 m를 검증한 뒤 수정 여부를 정한다. 난간 15칸과 기존 파일 및 렌더링 예산을 유지한다.
