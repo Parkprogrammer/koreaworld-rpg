@@ -376,8 +376,32 @@ for (const sk of ['cafe','food']) {
   sp.dispose();
 }
 
+// Search with the same player clearance as the indoor movement controller.
+// Check the actual approach to each display, including both split islands.
+function bakeryRoute(room) {
+  const seen = new Set(), q = [[0, Math.round((room.door[1] - .8)*10)]];
+  for (let i=0; i<q.length; i++) {
+    const [u,v] = q[i], key = u*1000+v;
+    if (seen.has(key)) continue;
+    const x=u/10, z=v/10;
+    if (Math.abs(x)>room.W/2-.35 || Math.abs(z)>room.D/2-.35 ||
+        room.solid.some(([a,b,c,d]) => x>a-.3 && x<c+.3 && z>b-.3 && z<d+.3)) continue;
+    seen.add(key);
+    q.push([u-1,v],[u+1,v],[u,v-1],[u,v+1]);
+  }
+  assert.deepEqual([...new Set(room.spots.map(s=>s[4]))].sort(), J.shelf.bakery.map((_,i)=>i));
+  for (const [x,z] of [room.door,room.counter,...room.spots]) {
+    assert.ok(seen.has(Math.round(x*10)*1000+Math.round(z*10)), 'unreachable bakery fixture '+[x,z]);
+  }
+  const goods=room.group.children.find(o=>o.isMesh && o.geometry.attributes.color && !o.isInstancedMesh);
+  assert.ok(goods?.geometry.index && goods.layers.isEnabled(LAYER));
+  assert.ok(goods.geometry.attributes.position.array.every(Number.isFinite));
+  const triangles=room.group.children.reduce((n,o)=>n+(o.isMesh?o.geometry.index.count/3*(o.isInstancedMesh?o.count:1):0),0);
+  return triangles;
+}
+
 // Storefront coordinates, not the visitor's position or device, select the fit-out.
-for (const sk of ['food','cafe','conv','meat']) {
+for (const sk of ['food','cafe','conv','meat','bakery']) {
   const kind = J.rooms[sk], build = (x, low) => buildInterior(THREE, kind, '단골집', J.menu[kind], sk,
     { shop: { x, z: 125 }, real: true, low });
   const layouts = new Set();
@@ -385,7 +409,13 @@ for (const sk of ['food','cafe','conv','meat']) {
     const a = build(x, true), b = build(x, false);
     assert.deepEqual(a.seats, b.seats);
     assert.deepEqual(a.solid, b.solid);
-    assert.equal(a.group.children.filter(o => o.isMesh).length, { cafe: 6, conv: 4, rest: 8 }[kind]);
+    assert.equal(a.group.children.filter(o => o.isMesh).length, { cafe: 6, conv: 4, rest: 8, bakery: 6 }[kind]);
+    if (sk==='bakery') {
+      assert.deepEqual(a.spots,b.spots);
+      assert.deepEqual(a.counter,b.counter);
+      const mobile=bakeryRoute(a), desktop=bakeryRoute(b);
+      assert.ok(mobile < 10500 && desktop < 19000 && mobile < desktop, [mobile,desktop].join('/'));
+    }
     layouts.add(JSON.stringify(a.solid));
     for (const [px, pz] of [a.door, a.counter, ...a.seats]) {
       assert.ok(!a.solid.some(([l,t,r,d]) => px > l && px < r && pz > t && pz < d), sk+' blocked interaction');

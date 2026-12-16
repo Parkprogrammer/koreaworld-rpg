@@ -77,6 +77,48 @@ function floorLight(tex, W, D, solid, seats, lamps, seed, wood) {
   tex.needsUpdate = true;
 }
 
+// One indexed mesh for the baked goods. The cross-section changes along
+// the loaf, with folded dough on crescents and pale scoring on baguettes.
+function bakedGoods(T, pieces, low) {
+  const p=[], colors=[], indices=[], color=new T.Color();
+  const circle = n => Array.from({length:n}, (_,i) => [Math.sin(i*2*Math.PI/n), Math.cos(i*2*Math.PI/n)]);
+  const full=circle(low?6:8), small=circle(low?4:6);
+  for(const [x,y,z,w,h,d,col,form] of pieces) {
+    const folded=form===2 || form===3, long=form===4;
+    const section=w<.1?small:full, sides=section.length;
+    const rings=w<.1 ? (low?3:4) : folded || long ? (low?8:14) : (low?4:6);
+    color.set(col);
+    let prev;
+    for(let j=0;j<=rings;j++) {
+      const start=p.length/3, t=2*j/rings-1, end=j===0 || j===rings;
+      const fold=folded ? Math.cos(t*Math.PI*(form===2?4:3)) : 0;
+      const radius=Math.sqrt(1-t*t)*(folded?.91+.09*fold-.25*t*t:1);
+      for(let k=0;k<(end?1:sides);k++) {
+        const [up,front]=section[k];
+        const cut=long && up>.32 && Math.cos((t+.1*front)*Math.PI*4)>.47;
+        const rise=Math.max(0,.38+radius*up*.62-(cut?.045:0));
+        p.push(x+w*t*.5,y+h*rise,z+d*(radius*front*.5+(form===2?t*t*.56:0)));
+        const brown=(.94+.18*up+.17*fold)*(1-.14*t*t);
+        if(cut) colors.push(.94,.57,.22);
+        else colors.push(color.r*brown,color.g*brown,color.b*brown);
+      }
+      if (j) for(let k=0;k<sides;k++) {
+        const next=(k+1)%sides;
+        if(j===1) indices.push(prev,start+k,start+next);
+        else if(end) indices.push(prev+k,start,prev+next);
+        else indices.push(prev+k,start+k,prev+next,prev+next,start+k,start+next);
+      }
+      prev=start;
+    }
+  }
+  const geo=new T.BufferGeometry();
+  geo.setAttribute('position',new T.Float32BufferAttribute(p,3));
+  geo.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
+}
+
 let SHR = null;
 function shared(THREE) {
   if (SHR?.THREE === THREE) return SHR;
@@ -197,6 +239,13 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
     if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = variant === 1 ? fit.plaster : trim; }
     else if (sk !== 'meat') ST[2] = ['#baac98', '#bfb8aa', '#ad9b87'][variant];
+  }
+  const pastry = kind === 'bakery' ? [] : null;
+  if (pastry) {
+    ST[2] = variant===1 ? fit.floor : variant===2 ? '#bcb7ae' : '#d8c6ae';
+    ST[3] = variant===0 ? trim : fit.plaster;
+    ST[4] = fit.plaster;
+    ST[5] = accent;
   }
   if (kind === 'conv') ST[5] = ['#276354', '#275978', '#9d432a'][variant];
   const cafe = kind !== 'conv', W = ST[0], Dp = ST[1], H = kind === 'kara' ? 2.8 : 3.2;
@@ -468,24 +517,151 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(boxes, -W / 2 + 0.3, 0.6, -2.4, 0.36, 1.2, 0.36, '#f0f0f0', 1); B(glow, -W / 2 + 0.49, 1.0, -2.4, 0.01, 0.06, 0.1, '#4dabf7');
     B(boxes, W / 2 - 0.25, 1.4, Dp / 2 - 2.8, 0.4, 0.03, 0.9, '#bbb'); for (let q = 0; q < 5; q++) B(boxes, W / 2 - 0.25, 1.48, Dp / 2 - 3.15 + q * 0.17, 0.3, 0.12, 0.14, q % 2 ? '#f5f5f5' : '#d0e4f5');
   } else if (kind === 'bakery') {
-    // 빵집: 가운데 빵 진열대, 뒤 벽 빵 선반, 오른쪽 케이크 냉장고, 입구 쟁반과 집게, 왼쪽 계산대
-    const bread = () => `hsl(${28 + rnd() * 12},${50 + rnd() * 25}%,${38 + rnd() * 22}%)`;
-    B(boxes, 0, 0.45, -0.4, 2.6, 0.9, 1.5, '#a0703f', 1);
-    for (let i = 0; i < 6; i++) for (let j = 0; j < 4; j++) cyl.push([-1.05 + i * 0.42, 0.94, -0.95 + j * 0.37, 0.12 + rnd() * 0.04, 0.07 + rnd() * 0.05, bread()]);
-    B(boxes, 0, 1.1, -Dp / 2 + 0.3, W - 1, 2.2, 0.5, '#b07a45', 1);
-    for (let r = 0; r < 3; r++) { B(boxes, 0, 0.6 + r * 0.5, -Dp / 2 + 0.5, W - 1.1, 0.03, 0.45, '#8a5a30'); for (let q = 0; q < 12; q++) cyl.push([-W / 2 + 0.9 + q * 0.53, 0.66 + r * 0.5, -Dp / 2 + 0.5, 0.13, 0.09, bread()]); }
-    B(boxes, W / 2 - 0.45, 0.7, -0.6, 0.8, 1.4, 2.6, '#e8e4dc', 1); B(glow, W / 2 - 0.86, 0.95, -0.6, 0.02, 0.8, 2.4, '#fff6e6');
-    for (let q = 0; q < 6; q++) cyl.push([W / 2 - 0.5, 0.8 + (q % 2) * 0.4, -1.5 + (q >> 1) * 0.9, 0.16, 0.12, q % 3 ? '#f6e3c8' : '#7b3f2a']);
-    B(boxes, 1.6, 0.45, Dp / 2 - 1.4, 0.6, 0.9, 0.5, '#d9c4a5', 1); for (let q = 0; q < 5; q++) B(boxes, 1.6, 0.92 + q * 0.025, Dp / 2 - 1.4, 0.5, 0.02, 0.38, '#c79a5a'); // 쟁반 더미
-    B(boxes, -W / 2 + 1.4, 0.5, Dp / 2 - 2.6, 2.4, 1, 0.7, c1, 1); B(boxes, -W / 2 + 1.4, 1.02, Dp / 2 - 2.6, 2.5, 0.05, 0.8, '#f3ede2');
-    counter.push(-W / 2 + 1.4, Dp / 2 - 1.8); clerk(-W / 2 + 1.0, Dp / 2 - 3.4, 0);
-    for (let i = -1; i <= 1; i++) glow.push([i * 2.2, H - 0.3, -0.5, 0.35, 0.05, 0.35, '#ffe2b0']);
-    spots.push([0, 0.75, 'shelf', '🥐', 0], [0, -Dp / 2 + 1.3, 'shelf', '🍞', 1], [W / 2 - 1.5, -0.6, 'shelf', '🍰', 2]);
-    // 빵 이름표, 왼쪽 벽 오븐(창 안 주황 빛), 계산대 위 빵 봉투, 진열대 위 갓 조명
-    for (let i = 0; i < 6; i++) B(boxes, -1.05 + i * 0.42, 0.99, 0.32, 0.09, 0.05, 0.005, '#fffdf5');
-    B(boxes, -W / 2 + 0.45, 0.8, -1.6, 0.8, 1.6, 1.1, '#c9ced3', 1); for (const y of [0.55, 1.15]) { B(boxes, -W / 2 + 0.86, y, -1.6, 0.01, 0.42, 0.8, '#2b2b2b'); B(glow, -W / 2 + 0.87, y, -1.6, 0.005, 0.3, 0.66, '#ff9b42'); }
-    for (let q = 0; q < 4; q++) B(boxes, -W / 2 + 2.3, 1.06 + q * 0.012, Dp / 2 - 2.6, 0.26, 0.01, 0.34, '#f1e3c6');
-    for (const x of [-0.8, 0.8]) { cone.push([x, H - 0.75, -0.4, 0.22, 0.24, '#2b2b2b']); glowC.push([x, H - 0.87, -0.4, 0.06, 0.03, '#ffd9a0']); cyl.push([x, H - 0.31, -0.4, 0.006, 0.62, '#222']); }
+    // Illustrative neighbourhood bakery. Three selling floors share the same
+    // shelf IDs as city-interact.json, with room for a 60 cm player capsule.
+    const cream = '#fff1d8', steel = '#9ca3a5', paper = '#f1dbac';
+    const box = (...a) => B(boxes, ...a);
+    const strip = (...a) => B(glow, ...a);
+    const crust = ['#bd5a1c','#c47328','#a24719','#d38a39'];
+    // Forms 0 and 1 are round buns, 2 a crescent, 3 a salt roll, 4 a scored loaf.
+    const bun = (x,y,z,w,h,d,col,form) => pastry.push([x,y,z,w,h,d,col,form]);
+    const side = variant === 1 ? -1 : 1;
+    const tables = [
+      [[0,-.42,4,2]],
+      [[-1.05,-.52,1,3],[1.05,-.52,1,3]],
+      [[0,.05,3,1],[0,-1.83,4,1]],
+    ][variant];
+    const light = ['#ffe3af','#fff0ce','#ffdaa0'][variant];
+    wainscot(-Dp/2, oak);
+    for (const [tx,tz,n,m] of tables) {
+      const width = n*.69+.1, depth = m*.52+.1;
+      box(tx,.44,tz,width-.1,.78,depth-.1,accent);
+      box(tx,.08,tz,width-.2,.16,depth-.2,trim);
+      box(tx,.85,tz,width,.09,depth,oak,1);
+      box(tx,.788,tz,width-.06,.03,depth-.06,brass);
+      for (let i=0; i<n*5; i++) box(tx+(i-(n*5-1)/2)*.135,.45,tz+depth/2-.04,.036,.63,.025,trim);
+      for (let a=0; a<n; a++) for (let b=0; b<m; b++) {
+        const x=tx+(a-(n-1)/2)*.69, z=tz+(b-(m-1)/2)*.52;
+        const type=(a+b*2+variant+(tx>0?1:0)+(fit.seed>>>9))%4;
+        box(x,.91,z,.65,.03,.48,trim);
+        box(x,.928,z,.61,.008,.44,paper);
+        box(x,.948,z+.224,.65,.046,.023,oak);
+        box(x,.961,z+.238,.129,.071,.009,cream);
+        box(x,.967,z+.244,.078,.01,.004,trim);
+        box(x,.946,z+.244,.045,.006,.004,brass);
+        const cols=type<2?3:2;
+        for (let i=0; i<cols; i++) for (let j=0; j<2; j++) {
+          if (i===0 && j===0 && rnd()<.26) continue;
+          const u=x+(i-(cols-1)/2)*.56/cols, v=z+(j-.5)*.193+(rnd()-.5)*.013;
+          const col=crust[(type+Math.floor(rnd()*2))%4];
+          const height=.096+rnd()*.018;
+          bun(u,.932,v,type<2?.161:.246,height,type<2?.15:.129,col,type);
+          if (type===0) { // streusel
+            for (let k=0; k<5; k++) {
+              const angle=k*2.4, r=.022+.026*rnd();
+              const crumb=.018+rnd()*.013;
+              if (!opt.low || k<3) box(u+r*Math.cos(angle),.932+height*(1-56*r*r),v+r*Math.sin(angle),.025,crumb,.024,'#efac53');
+            }
+          } else if (type===1) box(u,.932+height,v,.026,.008,.017,'#512c20');
+        }
+      }
+      const reach = tz < -1 ? 1.14 : .72;
+      for (const dx of (n>2?[-reach,reach]:[0])) {
+        cyl.push([tx+dx,H-.32,tz,.009,.64,trim]);
+        cone.push([tx+dx,H-.74,tz,.235,.24,variant===2?brass:accent]);
+        strip(tx+dx,H-.865,tz,.22,.02,.22,light);
+      }
+    }
+    // The backboard sits behind the loaves. Light strips tuck under each lip.
+    box(0,1.19,-4.37,6.86,2.38,.12,trim);
+    box(0,.28,-4.08,6.86,.56,.68,oak,1);
+    for (let i=-2;i<=2;i++) box(i*1.7,1.46,-4.05,.055,1.82,.59,oak);
+    for (let row=0;row<4;row++) {
+      const y=.59+row*.59;
+      box(0,y,-4.04,6.86,.06,.64,oak);
+      box(0,y,-3.713,6.86,.026,.018,brass);
+      if (row) strip(0,y-.037,-3.85,6.78,.013,.05,light);
+      if (row===3) break;
+      for(let bay=0;bay<4;bay++) {
+        const x=(bay-1.5)*1.7;
+        box(x,y,-3.696,.19,.085,.012,cream);
+        if ((row+bay+variant)%3===0) {
+          for(let i=-1;i<=1;i++) {
+            const u=x+i*.46;
+            box(u,y+.134,-4.02,.38,.208,.32,'#c77b3c');
+            for(let k=-1;k<=1;k++) bun(u+k*.12,y+.143,-4.02,.174,.173,.33,'#de9344',1);
+          }
+        } else {
+          for(let j=0;j<2;j++) if(j===0||rnd()>.26)
+            bun(x+(j-.5)*.752,y+.03,-3.92,.689,.152,.22,crust[(bay+row+j)%4],4);
+        }
+      }
+    }
+    // Two open serving shelves with layered sponge, cream and berries.
+    const cx=3.53*side, cz=variant===2?.13:-.62;
+    box(cx,.268,cz,.82,.536,2.58,accent,1);
+    box(cx+.35*side,1,cz,.09,.94,2.58,trim);
+    for (const s of [-1,1]) box(cx-.38*side,1,cz+s*1.27,.035,.94,.04,brass);
+    for (let j=0;j<=2;j++) {
+      const y=.56+j*.455;
+      box(cx,y,cz,.82,.048,2.58,cream);
+      if(j) strip(cx-.26*side,y-.031,cz,.06,.014,2.49,light);
+      if(j===2) break;
+      for(let i=0;i<4;i++) {
+        const x=cx-.075*side,z=cz+(i-1.5)*.595,flavour=(i+variant+2*j)%4;
+        const icing=[cream,'#663223','#ffb4ac','#c8d89d'][flavour];
+        if (flavour===1 || flavour===3) {
+          box(x,y+.036,z,.4,.024,.475,brass);
+          for (const offset of [-.105,.105]) {
+            const v=z+offset;
+            box(x,y+.119,v,.316,.142,.173,flavour===1?'#633325':'#ebba76');
+            box(x,y+.118,v,.32,.025,.176,cream);
+            box(x,y+.204,v,.322,.028,.18,icing);
+            bun(x,y+.218,v,.063,.065,.07,flavour===1?'#d22d39':cream,1);
+          }
+        } else {
+          const r=flavour===0?.19:.158;
+          cyl.push([x,y+.034,z,r+.04,.02,brass],[x,y+.13,z,r,.172,'#db9552'],
+            [x,y+.132,z,r+.003,.028,cream],[x,y+.229,z,r+.008,.042,icing]);
+          for(let k=0;k<6;k++) {
+            const a=k*Math.PI/3;
+            bun(x+r*.69*Math.sin(a),y+.25,z+r*.69*Math.cos(a),.068,.065,.068,k%2?cream:'#ce2835',1);
+          }
+        }
+        box(cx-.409*side,y+.024,z,.017,.07,.148,paper);
+      }
+    }
+    // Entry trays, tongs, till, paper sleeves and a recessed double oven.
+    const ex=1.69*side, pay=-2.65*side;
+    box(ex,.45,3.08,.78,.9,.64,oak,1);
+    for(let i=0;i<6;i++) box(ex,.916+i*.029,3.08,.6,.022,.49,trim);
+    for (const dx of [-.053,.053]) {
+      box(ex+dx,1.085,3.08,.022,.022,.32,steel);
+      box(ex+dx,1.086,3.24,.055,.024,.066,steel);
+    }
+    box(ex,1.085,2.92,.121,.02,.024,steel);
+    box(pay,.48,2.05,2.33,.96,.75,accent,1);
+    box(pay,.989,2.05,2.4,.058,.81,cream);
+    box(pay,1.08,2.05,.36,.124,.25,trim);
+    box(pay,1.224,2.05,.41,.24,.06,trim);
+    strip(pay,1.224,2.083,.35,.17,.01,'#7caaa5');
+    for(let k=0;k<4;k++) box(pay+.81*side,1.027+k*.017,2.05,.28,.013,.33,paper);
+    counter.push(pay,2.96);
+    clerk(pay,1.06,0);
+    const oven=-3.49*side;
+    box(oven,.88,-1.64,.82,1.76,1.36,steel,1);
+    for(const y of [.62,1.29]) {
+      box(oven+side*.42,y,-1.64,.04,.53,1.18,trim);
+      strip(oven+side*.444,y,-1.64,.01,.31,.95,'#da7634');
+      box(oven+side*.473,y+.202,-1.64,.066,.04,1.02,steel);
+    }
+    for(const x of [-2.54,0,2.54]) strip(x,H-.024,-2.83,1.25,.035,.16,light);
+    const [x,z,,rows]=tables[0];
+    spots.push([x,z+rows*.26+.53,'shelf','🥐',0],[0,-3.08,'shelf','🍞',1],[2.53*side,cz,'shelf','🍰',2]);
+    if(tables[1]) {
+      const [u,v,,m]=tables[1];
+      spots.push([u,v+m*.26+.53,'shelf','🥐',0]);
+    }
   } else if (kind === 'book') {
     // 서점: 양쪽 벽 높은 책장(책등), 가운데 평대 두 개, 안쪽 벽 앞 읽는 의자
     const books = (x, z, w, rot) => { B(boxes, x, 1.1, z, rot ? 0.4 : w, 2.2, rot ? w : 0.4, '#6b4a30', 1);
@@ -763,14 +939,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, cone, fit.seed, kind === 'cafe');
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, cone, fit.seed, kind === 'cafe' || (pastry && variant===1));
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
@@ -807,6 +983,11 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (glowC.length) inst(new THREE.CylinderGeometry(1, 1, 1, 16), gMat, glowC, 1); // 전구, 매입등, 불판 불
   if (!opt.low) for (const [x, y, z, col, it, ds] of lights) { const L = new THREE.PointLight(col, it, ds, 2); L.position.set(x, y, z); L.layers.set(LAYER); g.add(L); } // 실내 장면에만 있는 조명
   inst(new THREE.CylinderGeometry(1, 1, 1, 14), mat, cyl, 1);
+  if (pastry) {
+    const goods = new THREE.Mesh(bakedGoods(THREE, pastry, opt.low), SH.plate);
+    goods.layers.set(LAYER);
+    g.add(goods);
+  }
   // 간판 띠(뒤쪽 벽 위): 상호와 카페 메뉴판
   const big = kind === 'cafe' || kind === 'kara', cv = document.createElement('canvas'); cv.width = 1024; cv.height = big ? 512 : 128;
   const x2 = cv.getContext('2d');
@@ -819,12 +1000,12 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   else if (kind === 'cafe') { x2.font = '44px Pretendard Variable, sans-serif'; (menu || []).slice(0, 5).forEach(([n, p], i) => { x2.textAlign = 'left'; x2.fillText(n, 120, 170 + i * 64); x2.textAlign = 'right'; x2.fillText(p.toLocaleString(), 900, 170 + i * 64); }); }
   else { x2.fillStyle = c2; x2.fillRect(0, 118, 1024, 10); }
   const tex = new THREE.CanvasTexture(cv); tex.colorSpace = THREE.SRGBColorSpace;
-  const sw = kind === 'kara' ? 3.6 : big ? 3.2 : rest ? 2.9 : W - 1, sh = big ? sw / 2 : sw / 8;
+  const sw = kind === 'kara' ? 3.6 : big ? 3.2 : pastry ? 3.6 : rest ? 2.9 : W - 1, sh = big ? sw / 2 : sw / 8;
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false }));
   // 간판,화면은 안쪽 벽 위(노래방은 반주기 위 큰 화면)
   if (kind === 'kara') sign.position.set(0, 1.75, -Dp / 2 + 0.07);
   else if (rest) sign.position.set((rest.PW0 + rest.PW1) / 2, 2.62, rest.KZ + 0.07);
-  else sign.position.set(0, big ? 2.3 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
+  else sign.position.set(0, big ? 2.3 : pastry ? 2.79 : kind === 'conv' ? H - 0.45 : H - 0.3, -Dp / 2 + (kind === 'conv' ? 0.9 : 0.07));
   sign.layers.set(LAYER); g.add(sign);
   // 판 하나 (캔버스 글자): 메뉴판, 원산지 표시판. 조명을 받는 재질
   const board = (w, h, cw, ch, draw, x, y, z, ry) => {
