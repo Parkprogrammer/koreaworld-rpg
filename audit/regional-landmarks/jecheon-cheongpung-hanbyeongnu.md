@@ -375,3 +375,21 @@ The [24 April 2024 inspection plan, printed p. 228](https://portal.nrich.go.kr/f
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing roof junction and outer support above the water-facing rail in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Preserve the 15 rail intervals and stay within 883,304 bytes, 25,462 triangles and one draw.
 
 다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 남측 입면도 A-06에서 물가 난간 위 익랑 지붕 연결부와 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,304바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.
+
+## Tread clearance at the landing / 계단참의 디딤판과 기둥 간격
+
+The [KHS designation](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) and the [24 April 2024 inspection plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) identify the relocated pavilion at the Cheongpung Cultural Heritage Complex. The plan separates wing posts 4 and 22 from hall posts 5 and 21. In the [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) the posts continue down behind the low rail. The rail hides the tread ends.
+
+[Before](jecheon-cheongpung-hanbyeongnu-tread-clearance-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-tread-clearance-after.jpg) use the same 29 mm Blender camera from (-9.18, -0.35, 3.28) toward (-6.53, 0, 2.12) in Z-up meters. The old 2.34 m treads passed through the posts. With estimated axes at 1.08 m either side of center and a maximum post radius of 0.14 m, a 1.82 m flight leaves at least 0.03 m on each side. The landing panel now continues under each flight. Width, concealed framing and the two and four rises remain estimates pending a measured stair section.
+
+On each GLB import, 18 downward rays verified tread heights and six checked the adjoining floors. Twelve rays at 0.93 m either side of center hit the treads before and the landing panels after. The [front](jecheon-cheongpung-hanbyeongnu-tread-clearance-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-tread-clearance-wing.jpg) retain the raised four-by-three bay hall, paired brackets, swept hip-and-gable roof and lower three-by-one bay gabled wing seen in the [2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and wing approach. The export uses 1,227,044 bytes, 23,369 triangles, one draw and no textures. The existing map entry remains unchanged. Confirm the plinth center, grade and bearing before placement.
+
+국가유산청 기록과 2024년 4월 24일 조사 평면도 228쪽에서 청풍문화유산단지로 옮긴 한벽루의 익랑 기둥 4, 22번과 본루 기둥 5, 21번이 따로 서는 것을 확인했다. 2007년 10월 18일 사진에서 익랑 기둥은 난간 아래로 이어지지만 디딤판 끝은 가려져 있다. 기존 폭 2.34 m의 디딤판이 기둥을 관통했다. 중심에서 양쪽으로 1.08 m 떨어진 기둥의 최대 반지름을 0.14 m로 보고 계단 폭을 1.82 m로 줄여 양쪽에 최소 0.03 m를 남겼다. 계단참 바닥은 계단 아래까지 이었다. 폭과 내부 짜임, 두 단과 네 단의 단수는 추정이다.
+
+수정 전후 파일을 다시 불러와 각각 디딤판 18곳과 연결 마루 6곳의 높이를 확인했다. 중심에서 양쪽으로 0.93 m 떨어진 12곳에서는 디딤판 대신 계단참에 광선이 닿았다. 정면과 사선에서 본루 네 칸에 세 칸의 높은 마루와 이중 공포, 팔작지붕, 세 칸에 한 칸인 익랑의 낮은 맞배지붕을 확인했다. 기존 지도 등록은 유지했다. 배치 전 기단 중심과 지면 높이, 방위 검증이 필요하다.
+
+### Next revision / 다음 수정
+
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the projecting stones above the left arch with [October 2012 views 01 and 03](https://dapsa.kr/blog/?p=48137) and [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check their spacing against the curb joints before revising. Recheck all three spans and hanging dragon stones. Preserve 1,064,884 bytes, 15,196 triangles and one draw as ceilings.
+
+다음은 보성 벌교 홍교다. 2012년 10월 사진 01, 03과 2015년 8월 사진 3에서 왼쪽 홍예 위 돌출석 간격과 가장자리 돌의 줄눈을 대조한 뒤 수정 여부를 정한다. 홍예 세 칸의 폭과 용두석도 다시 확인한다. 1,064,884바이트, 삼각형 15,196개와 드로 콜 1회 이내로 유지한다.

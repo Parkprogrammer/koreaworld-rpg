@@ -45,7 +45,7 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False, buried_top=False):
+def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False, buried_top=False, seated=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
@@ -58,6 +58,8 @@ def box(group, color, center, size, variation=0, *, buried_ends=False, buried_ba
         del faces[1]
     if buried_back:
         del faces[3]  # +X face covered by the next, higher step
+    if seated:
+        del faces[0]  # Tread underside rests on the landing panel.
     mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
 
 
@@ -125,8 +127,10 @@ def deck(group, x0, x1, half_depth, level, fascia_end=None):
     count = ceil((x1-x0)/0.22)
     pitch = (x1-x0)/count
     for i in range(count):
-        box(group, "deck", (x0+(i+0.5)*pitch, 0, level-0.06),
-            (pitch-0.008, half_depth*2, 0.12), 0.16)
+        # Continue the last landing panel beneath the recessed stair.
+        extension = fascia_end-x1+.004 if fascia_end is not None and i == count-1 else 0
+        box(group, "deck", (x0+(i+0.5)*pitch+extension/2, 0, level-0.06),
+            (pitch-0.008+extension, half_depth*2, 0.12), 0.16)
     if fascia_end is not None:
         x1 = fascia_end
     for side in (-1, 1):
@@ -661,8 +665,9 @@ def build_wing():
         for step in range(count):
             top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
-            box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
-                (0.26, 2.34, top-level+0.13), buried_back=step+1 < count)
+            # Leave clearance inside the posts at +/-1.08 m (plan p. 228).
+            box("wing-stairs", "deck", (x, 0, (top+level)/2),
+                (0.26, 1.82, top-level), buried_back=step+1 < count, seated=True)
         # In views 3309 and 3311 three low caps lead into the first tall
         # upright. The rail starts inboard of the entrance column.
         rail_start = start+0.36 if level == lower else start
@@ -949,10 +954,24 @@ def review(before=False):
             for scale in (1, 1.65):
                 hit, pt, *_ = scene.ray_cast(graph, (x+dx*scale+offset, -3.63+dy*scale, .46),
                                              (0, 0, -1), distance=.16)
-                assert hit == (scale == 1 and not before), (x, offset, scale, pt)
+                assert hit == (scale == 1), (x, offset, scale, pt)
                 if hit:
                     assert abs(pt.z-.35) < .001, pt
     print("30 front stone probes passed", flush=True)
+    # Transverse sections through both flights. Test the walk and the
+    # narrow strip between the tread and the inner face of each post.
+    for end, count, base, rise in ((-10.16, 2, 1.28, .18), (-6.01, 4, 1.64, .195)):
+        for i in range(count):
+            x = end - .26*(count-i-.5)
+            top = base + (i+1)*rise
+            for y in (-.93, -.89, 0, .89, .93):
+                hit, pt, *_ = scene.ray_cast(graph, (x, y, 2.8), (0, 0, -1))
+                expected = top if before or abs(y) < .91 else base
+                assert hit and abs(pt.z-expected) < .001, (x, y, pt, expected)
+        for y in (-.8, 0, .8):
+            hit, pt, *_ = scene.ray_cast(graph, (end+.09, y, 2.8), (0, 0, -1))
+            assert hit and abs(pt.z-base-count*rise) < .001, (end, y, pt)
+    print("36 stair and landing probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -971,20 +990,23 @@ def review(before=False):
     detail.rotation_euler = (Vector((-12.7, 0, 5))-detail.location).to_track_quat("-Z", "Y").to_euler()
     detail.data.energy = 95
     detail.data.size = 2
+    bpy.ops.object.light_add(type="POINT", location=(-7.9, .2, 3.44))
+    bpy.context.object.data.energy = 65
+    bpy.context.object.data.shadow_soft_size = .7
     scene.view_settings.exposure = 0.65
     scene.render.resolution_x, scene.render.resolution_y = 1040, 600
     scene.render.image_settings.file_format = "JPEG"
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-5.23, -6.35, 1.58), (-2.82, -3.63, .46), 53),
+        ("before" if before else "after", (-9.18, -.35, 3.28), (-6.53, 0, 2.12), 29),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-front-stones-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-tread-clearance-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
