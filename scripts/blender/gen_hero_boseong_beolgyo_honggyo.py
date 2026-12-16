@@ -143,11 +143,13 @@ def facing():
                 if len(block) >= 3:
                     tint = tuple(c * min(1, .47 + .105 * row) for c in STONE)
                     for y in (-1.99, 1.95):
-                        # October 2012 views 03 and 04, first pier. One warm
-                        # stretcher spans the photographed throat between rings.
-                        if i == 1 and row == 4 and y < 0:
+                        # October 2012 views 03/04 (first pier) and 01 with
+                        # August 2015 view 3 (second). Estimate the continuous
+                        # warm course separately on each photographed throat.
+                        if i in (1, 2) and row == 4 and y < 0:
                             if j == -1:
-                                prism(course, y, y + .04, (.375, .257, .169))
+                                warm = (.375, .257, .169) if i == 1 else (.316, .239, .161)
+                                prism(course, y, y + .04, warm)
                             else:
                                 randomizer.random()  # retain subsequent stone shades
                             continue
@@ -283,6 +285,13 @@ def weathered_stone(point, color):
         t = (x + 8.15) / .33 + .5
         dark = .42 * math.exp(-((t - (.46 if z > 3.5 else .43)) / .125)**2)
         return (*(c*(1-dark) for c in color[:3]), 1.0)
+    # View 04 looks through the middle arch toward the second pier.
+    # Broken dark tracks on its inner wall fade above the lower courses.
+    if 2.5 < x < 3.9 and abs(y) < 1.97 and .32 < z < 2.25:
+        fade = min(1, (z - .32) / .55, (2.25 - z) / .64)
+        track = math.exp(-((y + .93 - .09*z) / .35)**2)
+        track += .84 * math.exp(-((y - .12 + .15*z) / .31)**2)
+        color = (*(c * (1 - .72 * fade * track) for c in color[:3]), 1.0)
     if z >= 2.65:
         return color
     # A broken, cool band crosses the ring and facing at the exposed feet.
@@ -392,9 +401,18 @@ def review(baseline=False):
         for dx in (-.12, 0, .12):
             x = -8.15 + dx
             hit = ray((x, side * 2.10, 3), (0, 0, 1))
-            expected = deck(x) - deck(-8.15) + 3.23 if baseline or side == 1 else 3.20
+            expected = deck(x) - deck(-8.15) + 3.23 if side == 1 else 3.20
             assert abs(hit.z - expected) < .001, (x, side, hit)
     print("Verified narrow key underside at six stations")
+    # Compare the previous second pier seam with both flanks and bed joints.
+    seam = 4.30 + .04 * math.sin(6) * (1.13 + .09 * math.cos(12))
+    for side in (-1, 1):
+        for z in (1.34, 1.38, 1.51, 1.63, 1.675):
+            for dx in (-.24, 0, .24):
+                hit = ray((seam + dx, side * 3, z), (0, -side, 0))
+                joint_hit = z in (1.34, 1.675) or (dx == 0 and (baseline or side == 1))
+                assert abs(side * hit.y - (1.96 if joint_hit else 1.99)) < .002, hit
+    print("Verified 30 second pier samples including both bed joints")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -450,12 +468,12 @@ def review(baseline=False):
                 for row in (4, 6, 8):
                     pitch = 1.13 + .09 * math.cos(2.5 * row + i)
                     seam = mid + .04 * math.sin(row + i) * pitch
-                    continuous = i == 1 and row == 4 and side == -1
+                    continuous = row == 4 and side == -1
                     expected = 1.99 if continuous else 1.96
                     assert abs(surface(seam, row) - expected) < .002
                     for adjacent in (row - 1, row + 1):
                         assert abs(surface(seam, adjacent) - 1.99) < .002
-        print("Verified 12 continuous foot courses and 11 staggered pier joints and one full stretcher")
+        print("Verified 12 continuous foot courses and 10 staggered pier joints and two full stretchers")
         print("Verified 30 curb joints over projecting supports")
         for i in range(1, 48):
             for _, _, offset in PAVING:
@@ -493,6 +511,8 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("second-pier", (3.35, -9, 2.45), (4.30, -2, 1.53), 3.9),
+        ("middle-vault", (-2.5, -6.5, 2.6), (3.38, 0, 1.41), 6.2),
         ("narrow-key", (-11.3, -8, 4.59), (-8.15, -1.95, 3.53), 2.75),
         ("center-key", (.65, -8, 3.22), (0, -2, 3.57), 3.6),
         ("pier-stretcher", (-6.5, -9, 2.8), (-4.34, -2, 1.52), 4.5),
@@ -514,10 +534,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "narrow-key":
+            if name not in ("second-pier", "middle-vault"):
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("narrow-key", "elevation"):
+        elif "--focused" in sys.argv and name not in ("second-pier", "middle-vault", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
