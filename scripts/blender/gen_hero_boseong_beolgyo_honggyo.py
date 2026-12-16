@@ -174,7 +174,7 @@ def bay(center, radius, rise, left, right):
         for start, end in zip(seams, seams[1:]):
             # Pale fill continues through course nine, then breaks to
             # narrow dark seams on ten in the February 2006 underside.
-            gap = {4: .020, 5: .016, 6: .016}.get(row, .006)
+            gap = {3: .010, 4: .020, 5: .016, 6: .016}.get(row, .006)
             prism(wedge, start + (.006 if start == -2 else gap),
                   end - (.006 if end == 2 else gap), tint, .26)
         # Preserve the seeded colors of all unaffected stones.
@@ -515,6 +515,7 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    tenth_before = "--tenth-before" in sys.argv
     ninth_before = "--ninth-before" in sys.argv
     pale_before = "--pale-before" in sys.argv
     insert_before = "--insert-before" in sys.argv
@@ -548,9 +549,19 @@ def review(baseline=False):
                     abs(a-b) < .003 for a, b in zip(found, expected)), (row, found)
                 filled = not old_fill and (row >= 5 or (row == 4 and not ninth_before))
                 width = (.040 if row == 4 else .032) if filled else .012
+                if row == 3 and not (tenth_before or ninth_before or old_fill):
+                    width = .020
                 recess = .004 if filled else .02
                 for run, y in zip(runs, expected):
                     assert abs(.004*len(run) - width) < .005
+                    if row == 3:
+                        # Bracket each edge to 1 mm independently of the coarse scan.
+                        for side in (-1, 1):
+                            for delta in (-.001, .001):
+                                station = y + side * (width / 2 + delta)
+                                edge = ray((center, station, z), (sign, 0, 0))
+                                inset = sign * (edge.x - center) - radius * math.cos(angle)
+                                assert (inset > .01) == (delta < 0), (center, sign, station)
                     hit = ray((center, y, z), (sign, 0, 0))
                     depth = sign * (hit.x - center) - radius * math.cos(angle)
                     assert abs(depth * math.cos(angle) - recess) < .0015
@@ -907,7 +918,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if ninth_before or "--ninth" in sys.argv:
+        if tenth_before or "--tenth" in sys.argv:
+            if name == "beds":
+                name = "tenth-before" if tenth_before else "tenth"
+                location, target, scale = (-1, 0, .54), (3.39, 0, 1.51), 2.45
+            elif name != "elevation" or tenth_before:
+                continue
+        elif ninth_before or "--ninth" in sys.argv:
             if name == "beds":
                 name = "ninth-before" if ninth_before else "ninth"
             elif name != "elevation" or ninth_before:
