@@ -360,8 +360,18 @@ The [Academy](https://encykorea.aks.ac.kr/Article/E0056835) confirms relocation 
 
 같은 69 mm 시점에서 수정 전후를 비교했다. 두 파일을 각각 다시 불러와 광선 아홉 개로 받침 끝이 X -12.44 m에서 -12.70 m로 이동했음을 확인했다. 나머지 아홉 개는 비어 있던 자리에 새로 만든 도리 끝을 X -12.79 m에서 1 mm 이내로 검출했다. 위치와 지름 0.208 m는 추정이고 원형은 팔각형으로 단순화했다. 정면과 사선에서 높은 마루, 이중 공포, 본루 용마루 곡선과 낮은 맞배지붕을 확인했다. 익랑 지붕 안쪽 가운데 절반을 직선으로 이은 높이 차는 0.83 mm 미만이다. 기존 배치는 유지했고 중심과 지면 높이, 방위는 별도 확인이 필요하다.
 
+### Front column footings / 본루 정면 초석
+
+The [24 April 2024 inspection plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) numbers the five front supports from 6 at the stair wing to 10 at the far corner. The [Academy account](https://encykorea.aks.ac.kr/Article/E0056835) describes natural stones. The plan shows a long rectangular seat at 6, a diagonal extension toward the interior at 7, a compact polygon at 8, a broad transverse stone at 9 and a rounded corner stone at 10. The [18 October 2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows low exposed shoulders beneath the red columns. No stone sections were available. The corner offsets, 0.35 m seat elevation and 8 percent flare are estimates.
+
+[Before](jecheon-cheongpung-hanbyeongnu-front-stones-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-front-stones-after.jpg) show stone 7 from Blender (-5.23, -6.35, 1.58) toward (-2.82, -3.63, 0.46) at 53 mm. On reimport, 15 vertical rays missed the old pads and hit the new shoulders at 0.35 m within 1 mm. Another 15 stayed clear above the platform in both versions. The [front](jecheon-cheongpung-hanbyeongnu-front-stones-front.jpg) and [wing](jecheon-cheongpung-hanbyeongnu-front-stones-wing.jpg) retain the raised four-by-three bay hall, paired brackets, swept main roof and lower three-by-one bay stair wing visible in the [heritage front view](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) and [18 October 2007 stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). The GLB uses 1,227,564 bytes, 23,381 triangles, one draw and no images. The existing map entry remains unchanged. The relocated plinth center, ground level and bearing still need independent verification.
+
+2024년 4월 24일 조사 평면도 228쪽에서 익랑 쪽부터 정면 초석 6번에서 10번을 확인했다. 6번은 앞뒤로 길고 7번은 마루 안쪽으로 비스듬히 뻗는다. 8번은 작고 9번은 좌우로 넓으며 10번은 모서리가 둥글다. 2007년 10월 18일 정면 사선 사진에서도 붉은 기둥 아래로 낮은 자연석이 보인다. 각 꼭짓점의 위치와 윗면 높이 0.35 m, 밑면을 8퍼센트 넓힌 비율은 추정이다.
+
+같은 53 mm 시점에서 7번 초석을 비교했다. 두 파일을 다시 불러와 기존 초석을 비껴가던 광선 15개가 새 윗면에 1 mm 이내로 닿고 바깥쪽 15개는 두 경우 모두 비껴감을 확인했다. 정면과 익랑 쪽에서 본루 정면 네 칸과 측면 세 칸, 높은 마루와 이중 공포, 팔작지붕과 세 칸에 한 칸인 익랑의 낮은 맞배지붕을 대조했다. 기존 지도 등록은 그대로 두었다. 이전한 터의 기단 중심과 지면 높이, 방위는 별도 확인이 필요하다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing roof junction and outer support above the water-facing rail in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Preserve the 15 rail intervals and stay within 883,816 bytes, 25,462 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing roof junction and outer support above the water-facing rail in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check bearing separately. Preserve the 15 rail intervals and stay within 883,304 bytes, 25,462 triangles and one draw.
 
-다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 남측 입면도 A-06에서 물가 난간 위 익랑 지붕 연결부와 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,816바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.
+다음은 남원 광한루다. 2015년 연못 쪽 사진과 2020년 11월 남측 입면도 A-06에서 물가 난간 위 익랑 지붕 연결부와 바깥 지주를 대조한다. 방위는 별도로 확인한다. 난간 15칸을 유지하고 883,304바이트, 삼각형 25,462개와 드로 콜 1회 이내로 제한한다.

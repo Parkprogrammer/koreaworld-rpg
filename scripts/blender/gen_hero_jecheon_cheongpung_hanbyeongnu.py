@@ -404,9 +404,29 @@ def floor_frame(xs):
              [tuple(range(len(outline)))])
 
 
-def lower_support(x, y):
-    post("main-lower-posts", "stone", x, y,
-         [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
+# Inspection plan p. 228, stones 6 through 10 from the wing.
+# Estimated seat offsets in cm. Positive Y points under the deck.
+FRONT_STONES = (
+    [(-46,-55), (43,-55), (40,5), (46,52), (-45,69)],
+    [(-54,-4), (-50,-32), (11,-54), (49,44), (48,66), (-5,58)],
+    [(-51,-30), (-10,-43), (42,-22), (44,22), (9,37), (-29,39)],
+    [(-48,-40), (32,-39), (55,-27), (33,26), (-9,30), (-54,19)],
+    [(-49,14), (-24,-37), (20,-38), (58,-3), (24,44), (-12,48)],
+)
+
+
+def lower_support(x, y, outline=None):
+    if outline:
+        # Match the nine relief draws used by the other stones so the post
+        # and roof colors stay independent of the number of stone corners.
+        relief = [random.uniform(.98, 1.02) for _ in range(9)]
+        points = [(x+dx*r*scale, y+dy*r*scale, z)
+                  for z, scale in ((.21, .0108), (.35, .01))
+                  for (dx, dy), r in zip(outline, relief)]
+        mesh("main-lower-posts", "stone", points, ring_faces(len(outline), 2)[1:], .14)
+    else:
+        post("main-lower-posts", "stone", x, y,
+             [(0.21, 0.38, 0.33), (0.35, 0.29, 0.27)], 9, 0.18)
     post("main-lower-posts", "wood", x, y,
          [(0.33, 0.242, 0.242), (1.14, 0.26, 0.26), (2.32, 0.214, 0.214)])
 
@@ -417,11 +437,11 @@ def build_main():
     # Keep the estimated overall depth and align both stories to the stair.
     ys = [-3.63, -1.452, 1.452, 3.63]
     platform(-6.21, 6.21, -4.23, 4.23, 0.22)
-    for x in xs:
+    for x, stone in zip(xs, FRONT_STONES):
         for y in ys:
             if x not in (xs[0], xs[-1]) and y not in (ys[0], ys[-1]):
                 continue
-            lower_support(x, y)
+            lower_support(x, y, stone if y == ys[0] else None)
             post("main-upper-posts", "wood", x, y,
                  [(2.33, 0.198, 0.198), (3.32, 0.207, 0.207), (4.56, 0.171, 0.171)])
             if y in (ys[0], ys[-1]):
@@ -917,11 +937,22 @@ def review(before=False):
     for y in (-.045, 0, .045):
         for z in (4.908, 4.912, 4.916):
             hit, pt, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0))
-            assert hit and abs(pt.x-(-12.44 if before else -12.70)) < .001, (y, z, pt)
+            assert hit and abs(pt.x-(-12.70)) < .001, (y, z, pt)
         for z in (5.035, 5.055, 5.075):
             hit, pt, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0), distance=.27)
-            assert (not hit if before else hit and abs(pt.x+12.79) < .001), (y, z, pt)
+            assert hit and abs(pt.x+12.79) < .001, (y, z, pt)
     print("18 stair ridge timber probes passed", flush=True)
+    # Sample the distinctive long shoulders and the adjoining clear floor.
+    for x, (dx, dy) in zip((-5.65, -2.82, 0, 2.82, 5.65),
+                           ((0, .54), (.33, .49), (-.38, -.21), (.43, -.12), (.44, 0))):
+        for offset in (-.02, 0, .02):
+            for scale in (1, 1.65):
+                hit, pt, *_ = scene.ray_cast(graph, (x+dx*scale+offset, -3.63+dy*scale, .46),
+                                             (0, 0, -1), distance=.16)
+                assert hit == (scale == 1 and not before), (x, offset, scale, pt)
+                if hit:
+                    assert abs(pt.z-.35) < .001, pt
+    print("30 front stone probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -946,14 +977,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-15.6, -1.48, 3.35), (-12.53, 0, 4.94), 69),
+        ("before" if before else "after", (-5.23, -6.35, 1.58), (-2.82, -3.63, .46), 53),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-ridge-timber-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-front-stones-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
