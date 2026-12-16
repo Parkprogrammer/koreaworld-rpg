@@ -187,8 +187,18 @@ The two OSM edges cited above give 96.990 and 96.985 degrees true before roundin
 
 2015년 연못 사진에서 활주 아래 넓은 받침과 불룩한 초석을 확인했다. 2020년 11월 정면도와 배면도에서 활주가 처마에 닿는다. 초석 높이 0.66 m, 받침 너비 0.48 m, 기둥 지름 0.20 m와 경사재 단면 0.22 x 0.20 m는 추정이다. 가려진 결구와 뒤쪽 초석은 단순화했다. 네 활주 위의 빈틈을 가로지른 광선 20개가 수정 후 모두 목재에 닿았다. 정면에서 휜 용마루, 기둥 여섯 줄, 난간과 익랑 지붕 단차를 확인했다. 나무에 가린 익랑 난간판 15개는 추정으로 두고 중심과 지면 높이, 방위를 검증할 때까지 배치하지 않는다.
 
+### East wing corner supports / 동쪽 익랑 활주
+
+In the [KHS east photograph, date unknown](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?elementsUid=&ctptNo=1123502810000&type=O&sn=5&isDetail=true), two slim red poles stand outside the nine-panel return on pale flared feet. The [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) separates the near pair from the taller main roof supports. In [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) the outer pole stands beyond the rail end. It is distinct from the last upright. The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) loses that end behind leaves. The east photo looks along the pond rail, so its 15 intervals remain estimated.
+
+Compare the east [before](namwon-gwanghallu-wing-poles-east-before.jpg) and [after](namwon-gwanghallu-wing-poles-east-after.jpg) from Blender (36, -5.4, 1.65), 43 mm. The new pair bounds the lower gable. The pond [before](namwon-gwanghallu-wing-poles-pond-before.jpg) and [after](namwon-gwanghallu-wing-poles-pond-after.jpg) from (6, -53, 2.1), 51 mm, retain the shallow ridge sweep, six main post lines and stepped wing. Both cameras are approximate. On each import, cast 1 m toward -X from X 19 at Blender Y -6.71 and 1.27, heights 0.07, 0.45, 0.60, 1.50, 2.70, 3.90, 4.75 and 4.90 m. Hits rose from zero to 16. The ridge at X -7, 0 and 7 remains 12.00, 11.40 and 12.00 m to two decimals.
+
+The 0.54 m stone height, 0.46 m foot width, 0.184 m lower shaft diameter, 4.89 m seat center and hidden joints are estimates. Removing duplicate rail posts and buried plank and infill faces keeps the model at 899,796 bytes, 25,733 triangles and one draw. Keep unplaced. The map edges above agree on an approximate bearing but do not independently establish the surveyed axis or grade.
+
+국가유산청 동쪽 사진과 2020년 11월 도면 A-09에서 익랑 난간 바깥에 흰 초석과 붉은 활주 두 개가 보인다. A-06의 바깥 활주는 난간 끝 기둥과 별개다. 2015년 연못 사진은 나뭇잎에 가리고 동쪽 사진에서는 난간이 겹쳐 보여 연못 쪽 15칸은 추정으로 유지했다. 초석 높이 0.54 m와 밑너비 0.46 m, 기둥 아래 지름 0.184 m, 받침목 중심 높이 4.89 m와 결구는 추정이다. 동쪽과 연못 쪽 전후 화면에서 본루 용마루와 여섯 기둥 줄, 익랑 지붕 단차를 대조했다. 두 활주를 가로지르는 광선 16개가 수정 전에는 모두 통과했고 수정 후에는 모두 닿았다. 중심과 방위, 지면 높이를 따로 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad outer arch's hanging dragon stone with the central one in the [October 2012 views](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Require a dated underside view separating the carving from the arch lip before changing the estimated 0.47 m drop. Retain the three unequal spans and limits of 1,159,228 bytes, 16,184 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad outer arch's hanging dragon stone with the central one in the [October 2012 views](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Require a dated underside view separating the carving from the arch lip before changing the estimated 0.47 m drop. Retain the three unequal spans and limits of 1,158,292 bytes, 16,172 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 바깥 홍예와 가운데 홍예의 용두석을 대조한다. 조각과 홍예 가장자리가 분리되어 보이는 촬영일이 확인된 하부 사진을 확보하기 전에는 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,159,228바이트, 삼각형 16,184개, 드로 콜 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 바깥 홍예와 가운데 홍예의 용두석을 대조한다. 조각과 홍예 가장자리가 분리되어 보이는 촬영일이 확인된 하부 사진을 확보하기 전에는 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,158,292바이트, 삼각형 16,172개, 드로 콜 1회 이내로 제한한다.

@@ -228,7 +228,9 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
     def member(color, along, level, length, depth, height):
         xy = (along, fixed) if along_x else (fixed, along)
         plan = (length, depth) if along_x else (depth, length)
-        box(group, color, (*xy, FLOOR+level), (*plan, height))
+        # Short infill blocks overlap both continuous horizontal strips.
+        box(group, color, (*xy, FLOOR+level), (*plan, height),
+            buried_ends=level == 0.19)
 
     member("wood", (start+end)/2, 0.05, span, 0.18, 0.14)
     member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
@@ -244,6 +246,12 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
             member("trim", along, 0.19, 0.39, 0.11, 0.11)
     for i, along in enumerate(positions):
         x, y = (along, fixed) if along_x else (fixed, along)
+        if (not along_x and x == 17.72 and i == 0) or (
+                along_x and fixed == 0.24 and i == sections):
+            # The perpendicular rail already supplies this corner upright.
+            for _ in range(5):
+                random.random()
+            continue
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.069, 0.069)]
@@ -333,6 +341,9 @@ def main_pavilion():
     for i in range(23):
         box(group, "deck", (-7.7+i*0.7, 0, FLOOR+0.003),
             (0.694, 11.51, 0.009), 0.17)
+        # Each plank bottom lies inside the solid deck.
+        for channel in parts[group][1:]:
+            del channel[-6]
     piers = [(x, y) for x in MAIN_X for y in MAIN_Y
              if x in (MAIN_X[0], MAIN_X[-1]) or y in (MAIN_Y[0], MAIN_Y[1], MAIN_Y[-1])]
     frame(group, MAIN_X, MAIN_Y, 5.38, 0.24, 2, piers)
@@ -477,6 +488,15 @@ def export():
     main_pavilion()
     east_wing()
     north_stair()
+    # Both outer poles are visible in the KHS east photo and A-09.
+    # Build last so existing painted timber keeps its seeded variation.
+    for side in (-1, 1):
+        x, y = 18.40, -2.72 + side*3.99
+        group = "yoseongak-eave-supports"
+        post(group, "stone", x, y, [(0, .23, .23), (.12, .23, .23),
+             (.20, .17, .17), (.54, .116, .116)], 8)
+        seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
+        box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
 
     material = bpy.data.materials.new("Painted timber, stone and tile")
     material.use_nodes = True
