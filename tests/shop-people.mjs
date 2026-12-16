@@ -4,7 +4,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
-import { shopEntry } from '../public/interact/city-interact.js';
+import { shopEntry, serviceMenu } from '../public/interact/city-interact.js';
 
 const ctx = new Proxy({}, { get: (t, k) => (k === 'measureText' ? () => ({ width: 10 }) : k === 'createLinearGradient' ? () => ({ addColorStop() {} }) : t[k] ?? (() => {})), set: (t, k, v) => ((t[k] = v), true) });
 const el = () => ({ getContext: () => ctx, style: {}, remove() {}, width: 0, height: 0 });
@@ -390,7 +390,7 @@ function displayRoute(room) {
     seen.add(key);
     q.push([u-1,v],[u+1,v],[u,v-1],[u,v+1]);
   }
-  assert.deepEqual([...new Set(room.spots.map(s=>s[4]))].sort(), J.shelf[room.kind].map((_,i)=>i));
+  if (room.kind!=='laundry') assert.deepEqual([...new Set(room.spots.map(s=>s[4]))].sort(), J.shelf[room.kind].map((_,i)=>i));
   for (const [x,z] of [room.door,room.counter,...room.spots]) {
     assert.ok(seen.has(Math.round(x*10)*1000+Math.round(z*10)), room.kind+' unreachable fixture '+[x,z]);
   }
@@ -429,4 +429,37 @@ for (const sk of ['food','cafe','conv','meat','bakery','flower']) {
   }
   assert.equal(layouts.size, 3, sk+' distinct furniture layouts');
 }
+// Check both sides of the entrance and every machine with live sign
+// classification. A repair counter must never pay for a self-service wash.
+for (const [name,menu] of [
+  ['24시셀프빨래방','coin'], ['은하세탁소','laundry'],
+  ['종각옷수선','tailor'], ['구두수선대','cobbler']
+]) {
+  const layouts=new Set();
+  for(let x=0;x<12;x++) {
+    const shop={name,sk:'laundry',x,z:117};
+    const result=serviceMenu(shop,J,(key,icon,id,parent,branch)=>{
+      assert.equal(key,menu);
+      assert.equal(parent,'laundry');
+      assert.equal(branch,name);
+      return J.menu[key];
+    });
+    assert.ok(result.rows.length>=2);
+    assert.equal(result.menu,menu);
+    const build=low=>buildInterior(THREE,'laundry',name,J.menu.laundry,'laundry',{shop,real:true,low});
+    const a=build(true), b=build(false);
+    for(const key of ['seats','solid','counter','spots','cast']) assert.deepEqual(a[key],b[key]);
+    assert.equal(a.spots.length,menu==='coin'?5:0);
+    assert.ok(a.spots.every(v=>v[2]==='wash'));
+    assert.equal(a.cast.filter(c=>c.role==='staff').length,menu==='coin'?0:1);
+    assert.ok(Math.hypot(a.counter[0],a.counter[1]-a.door[1])>1.8);
+    assert.ok(a.group.children.filter(o=>o.isMesh).length<=5);
+    const mobile=displayRoute(a),desktop=displayRoute(b);
+    assert.ok(mobile<9000 && desktop<12000 && mobile<desktop, [name,mobile,desktop].join('/'));
+    layouts.add(JSON.stringify(a.solid));
+    a.dispose(); b.dispose();
+  }
+  assert.ok(layouts.size>=2,name+' location variation');
+}
+assert.equal(J.menu.coin[0][1],J.spotFare.wash);
 console.log('shop-people ok');

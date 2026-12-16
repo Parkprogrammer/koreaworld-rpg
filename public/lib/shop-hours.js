@@ -84,6 +84,16 @@ export function weeklyOff(k, id, t = Date.now(), g = globalThis.__game?.weekday)
 // 밤에 닫는 24시간 업종: 편의점 다섯 곳에 한 곳꼴은 심야(0~7시)에 문을 닫는다 (가맹사업법상 심야 영업 단축, 업계 보도의 미영업 점포
 // 비율 어림, 추정). 가게 열쇠로 고름
 export const NIGHT_OFF = { conv: { share: 0.2, h: [7, 24] } };
+// Service clues in the sign select an illustrative fit-out and price list.
+// Keep these separate from hours: a repair counter is not a 24-hour laundry.
+export function laundryService(name = '') {
+  const sign = (name || '').replace(/\s/g, '');
+  if (/빨래방|코인|셀프세탁/.test(sign)) return 'coin';
+  if (/구두수선|신발수선|구두.*수선/.test(sign)) return 'cobbler';
+  if (/수선/.test(sign) && !/세탁|크리닝/.test(sign)) return 'tailor';
+  return 'laundry';
+}
+
 // 같은 간판 분류 안에서 시간이 다른 곳 (J.byName: 분류 -> [[이름 조각, 시간 분류]]): 은행 분류의 우체국은 우편 창구 시간(post)
 export const subKind = (k, J, id = '') => (id && J?.byName?.[k]?.find(([w]) => id.split('@')[0].includes(w))?.[1]) || k;
 // 대형마트, 준대규모점포(기업형 슈퍼) 의무휴업(유통산업발전법 12조의2): 한 달 두 번, 대부분 시군구가 둘째, 넷째 일요일 (몇 곳은 평일로
