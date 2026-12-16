@@ -336,18 +336,24 @@ async function checkParkWalks() {
     // look for a seat. A walk-by counts only at an interior or linked stop.
     assert.ok(pause, 'no usable resting point at '+tile);
     if (tile==='10,4') assert.ok([...seats].some(k=>k.endsWith(':529071:246131')), 'reach the slatted seat beyond both light and shelter');
-    if (tile==='25,10') {
+    if (tile==='25,10' || tile==='-10,8') {
       // Olympic Park. Replay the last bend of a real visit after a bench
       // break. Three neighbours are chatting across the final waypoint.
-      const path=[12680,5118,12673.8,5071.2,12663.71,5059.97,12663.71,5057.97,12661.71,5057.97];
+      // Yeouido. A second recorded visit ended 52 m from the original
+      // path's first vertex. A direct return crosses three separate obstacle spans.
+      const isolated=tile==='-10,8';
+      const path=isolated
+        ? [-4865.87,4454.62,-4906,4465,-4910,4465,-4917,4470,-4920,4470,-4924,4471]
+        : [12680,5118,12673.8,5071.2,12663.71,5059.97,12663.71,5057.97,12661.71,5057.97];
       const arch=npc.crowd[0]?.arch ?? npc.active[0]?.arch;
       const citizen=(i,x,z)=>({
         npc:{uuid:'park-visitor-'+i,age:i?38:91,displayName:'빈',districtShort:npc.activeGu},
         isCrowd:true,arch,x,z,y:hAt(x,z),vi:0,d:1,pts:[x,z],ch:{c:9},ln:0,wt:240,
         activity:'walk',spd:.59,spd0:.59,hs:1,hs0:i+1,hM:1.7,yaw:-1.7,p:0,c:0x879cac,sw:.23
       });
-      const group=[citizen(1,12662.60,5057.63),citizen(2,12662.40,5056.26),citizen(3,12661.31,5057.12)];
-      const visit={...citizen(0,12663.71,5058.29),pts:path,vi:4,wt:12,_np:{gates:[],ch:trails[0]}};
+      const group=isolated ? [] : [citizen(1,12662.60,5057.63),citizen(2,12662.40,5056.26),citizen(3,12661.31,5057.12)];
+      const start=isolated ? citizen(0,-4923.68,4470.92) : citizen(0,12663.71,5058.29);
+      const visit={...start,pts:path,vi:path.length/2-1,wt:isolated?0:12,_np:{gates:[],ch:trails[0]}};
       // The offline DEM is loaded into this fixture, not Streamer's
       // live tile cache. Keep the same deck choice with its detail heights.
       const {pickY}=await import('../src/streamer.js'), surface=coll.surfaceAt;
@@ -371,7 +377,8 @@ async function checkParkWalks() {
         if(visit.ch===trails[0] && joined<0) joined=i;
         if(joined>=0 && i>joined+45)break;
       }
-      assert.ok(turn>=18*15 && turn<=30*15, 'honour the 12 s pause and wait for room before turning');
+      if(isolated) assert.ok(turn>=0 && turn<15,'isolated destination has no direct connection');
+      else assert.ok(turn>=18*15 && turn<=30*15, 'honour the 12 s pause and wait for room before turning');
       assert.ok(joined>turn && Math.hypot(visit.x-path[0],visit.z-path[1])>1,'walk back onto the same path and continue');
       assert.ok(floorGap<.12,'float or sink on the slope: '+floorGap);
       npc.crowd.splice(0,npc.crowd.length,...previous);

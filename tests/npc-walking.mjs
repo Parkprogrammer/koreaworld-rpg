@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from '../public/npc/crosswalk.js';
 import { signalPhaseState, signalFlash, SIGNAL_FLAG } from '../src/traffic/index.js';
-import { pedestrianFlow, pedestrianLink, pedestrianRoute, leaveCrowdedPark } from '../public/npc/walking.js';
+import { pedestrianFlow, pedestrianLink, pedestrianRoute, retracePark } from '../public/npc/walking.js';
 import { cellOf } from '../public/nav/nav.js';
 
 // 강남역 주변 실제 보도 끝점 3곳의 거리와 Near 청크 1/4, 1/2, 3/4 지점 표면.
@@ -67,20 +67,26 @@ assert.equal(route([29, 2]).gates.filter(Boolean).length, 2);
     _np:{ch:{c:7},gates:[]},_walk:{scale:0}});
   for (const a of [
     {...visitor(),_np:{ch:{c:7},gates}},
-    {...visitor(),_np:{ch:{c:7},via:[1]}},
+    {...visitor(),_np:{ch:{c:7},via:[1],gates:[]}},
     {...visitor(),_np:{ch:{c:3},gates:[]}},
     {...visitor(),d:-1}, {...visitor(),vi:1}, {...visitor(),_walk:{scale:.6}}
   ]) {
     const before=structuredClone(a);
-    leaveCrowdedPark(a,1.4);
+    retracePark(a,1.4);
     assert.deepEqual(a,before);
   }
   const a=visitor();
-  leaveCrowdedPark(a,6);
+  retracePark(a,6);
   assert.equal(a.d,1);
-  leaveCrowdedPark(a,1.4);
+  retracePark(a,1.4);
   assert.deepEqual([a.d,a.vi,a._tv,a._su,a._np.back],[-1,2,-1,0,true]);
   assert.strictEqual(a.pts,path);
+  const visit=visitor();
+  visit._walk.scale=1;
+  assert.ok(retracePark(visit),'a completed trip off the network follows its own route home');
+  assert.equal(visit.vi,2);
+  assert.equal(visit.d,-1);
+  assert.equal(retracePark(visit),undefined,'only retrace once');
 }
 
 function pass(fps, mode, reverse = false) {

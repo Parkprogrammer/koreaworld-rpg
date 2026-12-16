@@ -11,15 +11,17 @@ const cell = (x, z) => ((x & 63) << 6) | (z & 63);
 // may finish far from the original walk. Backtrack on its own waypoints
 // instead of cutting straight through the park. Signal gates point in
 // the outward direction, so only a route without crossings may reverse.
-export function leaveCrowdedPark(a, remaining) {
+export function retracePark(a, remaining) {
   const nav = a._np;
-  if (nav?.ch?.c !== 7 || nav.via || nav.gates.length || a.d !== 1 ||
-      a.vi < 1 || 2*a.vi+2 !== a.pts.length || remaining > 2.4 || !(a._walk?.scale < .08)) return;
+  if (nav?.ch?.c !== 7 || nav.via || nav.gates?.length !== 0 || a.d !== 1 ||
+      a.vi < 1 || 2*a.vi+2 !== a.pts.length) return;
+  if (remaining != null && (remaining > 2.4 || !(a._walk?.scale < .08))) return;
   nav.back = true;
   a.d = -1;
   a.vi--;
   a._tv = -1;
   a._su = 0;
+  return true;
 }
 
 export function pedestrianFlow(canStep) {

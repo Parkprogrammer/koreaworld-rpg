@@ -28,7 +28,7 @@ import { breakNow, lunarPhase, suneungNow } from '../lib/kr-holidays.js';
 import { suneungPlan } from './suneung-plan.js';
 import { paintedCrossings, crossingIndex, zebraLinks, crossingClear, onCrossing } from './crosswalk.js';
 import { sidewalkQueue } from './sidewalk-queue.js';
-import { trimAlleys, leaveCrowdedPark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
+import { trimAlleys, retracePark, pedestrianFlow, pedestrianLink, pedestrianRoute, sidewalkCourtesy, rainWalk, recentRain, walkGreeting, canJoinWalk, offerRoom, MEET_STREET, FRIEND_STREET, OTHER_STREET, SHARED_STREET, isWalkOffer } from './walking.js';
 import { dialectFor } from './dialect.js';
 import { createRegionalCitizens } from './regional-citizen.js';
 import { lookFor } from './citizen-avatar.js';
@@ -1126,11 +1126,18 @@ export function createNpcManager(
     } finally { navBusy = false; }
   }
   // 찾은 길 끝: 가장 가까운 보도 길망 사슬 꼭짓점으로 (없으면 왔던 사슬로)
-  function navDone(a) {
-    const np = a._np; a._np = null; a.xg = 0;
+  function navDone(a, reached) {
+    const np = a._np; a.xg = 0;
     let best = null, bd = 30, bi = 0;
     const net = sidewalks.at(floor(a.x / CS), floor(a.z / CS));
     for (const ch of net?.chs || []) { const P = ch.p; for (let i = 0; i < P.length; i += 2) { const d = d2(P[i], P[i + 1], a.x, a.z); if (d < bd) { bd = d; best = ch; bi = i >> 1; } } }
+    // An isolated park visit can end tens of metres away from the
+    // original path. Never cut through furniture to reach vertex zero.
+    if (!best && reached && retracePark(a)) {
+      a.wt = 1.4 + (a.hs0 % 12) * .12;
+      return;
+    }
+    a._np = null;
     const ch = best || np?.ch; if (!ch?.p) return;
     a.ch = ch; a.pts = ch.p; a.zone = ch.zn ?? a.zone; a.vi = best ? bi : 0; a.d = a.vi > 0 && (a.hs0 & 1) ? -1 : 1; a._tv = -1;
   }
@@ -1156,7 +1163,7 @@ export function createNpcManager(
       if (ni === 1) { a.vi = 1; a._tv = -1; a.xg = 1; a._np.since = simT; return; }
       return finishCrossing(a, false);
     }
-    if (a._np) { if (ni >= 0 && ni < nV) { a.vi = ni; a._tv = -1; a.xg = a._np.gates[ni] || 0; return; } return navDone(a); }
+    if (a._np) { if (ni >= 0 && ni < nV) { a.vi = ni; a._tv = -1; a.xg = a._np.gates[ni] || 0; return; } return navDone(a, true); }
     if (ni >= 0 && ni < nV) { a.vi = ni; a._tv = -1; return; }
     availableWays.length = preferredWays.length = 0;
     for (const l of (ni >= nV ? a.ch?.n1 : a.ch?.n0) || []) if (hRd(l[0].tx, l[0].tz)) {
@@ -1767,7 +1774,7 @@ export function createNpcManager(
       if ((mv || a._np && !ps && !kr && a._walk?.scale < .08) && !a.st && !g && !rw && (a._sk = (a._sk || 0) + dt) > 5) {
         a._su = d2(a.x, a.z, a._sx, a._sz) < 1.2 ? (a._su || 0) + a._sk : 0;
         a._sx = a.x; a._sz = a.z; a._sk = 0;
-        if (a._su > 8 && a._np && !a.xg && !a._crossWalk && !kr) leaveCrowdedPark(a,rem);
+        if (a._su > 8 && a._np && !a.xg && !a._crossWalk && !kr) retracePark(a,rem);
       }
       // Shuffling in the queue is not a reason to skip across on green.
       if (a.xg || a._crossWalk) a._sk = a._su = 0;
