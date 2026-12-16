@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { readFileSync } from 'node:fs';
 import { applyHdPaint } from '../public/traffic-ext/hd-paint.js';
-import { encodeChunk, encodeTerrainTile, RFLAG_ONEWAY, RFLAG_CURBBUS } from '../src/chunk-format.js';
+import { encodeChunk, encodeTerrainTile, RFLAG_ONEWAY, RFLAG_BUSLANE, RFLAG_CURBBUS } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 import { ChunkCollider } from '../src/streamer.js';
 
@@ -110,6 +110,20 @@ checkDividers(14,[[97.83,100,97.83,140,503,212]],[
 checkDividers(22,[[96.5,100,96.5,140,503,212]],[
   [96.5,120,16,true], [103.5,120,4,false]
 ],RFLAG_CURBBUS);
+// White dashes cannot replace a bus stripe or run over the fixed edge.
+// Reject the skewed mark atomically, without clearing the road's own slots.
+for (const [width,flags,line] of [
+  [14.8,RFLAG_ONEWAY|RFLAG_CURBBUS,[96.55,100,96.55,140]],
+  [22,RFLAG_BUSLANE,[103.5,140,103.5,100]],
+  [11,RFLAG_ONEWAY,[103.4,100,105.3,130]],
+]) {
+  const road=build(0,null,2,width,flags), before=structuredClone(road);
+  assert.equal(applyHdPaint(road,{lanes:[[...line,503,212]]}).lanes,0,'conflicting dash '+line);
+  assert.deepEqual(road,before);
+}
+checkDividers(14.8,[[100,100,100,140,503,212]],[
+  [100,120,8,true], [96.55,120,16,false]
+],RFLAG_ONEWAY|RFLAG_CURBBUS);
 // The clipped lane crosses many worker triangles. A flat incline needs just
 // four corners. The same footprint on a crest must keep its interior samples.
 for (const crest of [false,true]) {

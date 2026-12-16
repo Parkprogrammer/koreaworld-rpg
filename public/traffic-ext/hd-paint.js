@@ -188,9 +188,9 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
   // Interpolate the signed road UV at the clipped polygon's centroid. A
   // taper can traverse multiple dividers, and survey direction is arbitrary.
   // Match the road shader's repeating divider bits across both directions.
-  function dividerBit({a,b,f,code},x,z,parallelDash) {
+  function dividerBit({a,b,f,code},x,z,ux,uz,cu,cv,hdp,parallelDash,n) {
     const ax=p[3*a], az=p[3*a+2], bx=p[3*b]-ax, bz=p[3*b+2]-az, fx=p[3*f]-ax, fz=p[3*f+2]-az;
-    const det=bx*fz-bz*fx, dx=x-ax, dz=z-az;
+    const det=bx*fz-bz*fx, dx=x+uz*cu+ux*cv-ax, dz=z-ux*cu+uz*cv-az;
     const wb=(dx*fz-dz*fx)/det, wf=(bx*dz-bz*dx)/det;
     const ac=5*((1-wb-wf)*uv[2*a]+wb*uv[2*b]+wf*uv[2*f]);
     const one=oneWay(code), half=floor(code/16)*.1;
@@ -201,6 +201,36 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
     // lane. Keep the road's own evenly spaced dashes for that entire
     // marking. Tapers can legitimately travel between lanes.
     if(parallelDash && (nr<1 || nr>=count || abs(across-nr*span/count)>.35))return -1;
+    // A skewed white survey can cross a fixed edge or bus stripe even
+    // when its midpoint is inside the road. Restrict the test to painted
+    // parts of the clipped centreline. Preserve gaps and interior tapers.
+    if (n && half>=3 && (code&6)!==4 && (1-wb-wf)*c[3*a+1]+wb*c[3*b+1]+wf*c[3*f+1]>.5) {
+      let lo=Infinity, hi=-Infinity;
+      for (let j=0,k=n-3; j<n; k=j,j+=3) {
+        if ((poly[j]<0)===(poly[k]<0)) continue;
+        const v=poly[j+1]+poly[j]*(poly[k+1]-poly[j+1])/(poly[j]-poly[k]);
+        lo=min(lo,v); hi=max(hi,v);
+      }
+      // Road U is affine across the face. Project the visible interval
+      // onto that axis, including phase stretch across survey joins.
+      const du=5*(uv[2*b]-uv[2*a])/det, dv=5*(uv[2*f]-uv[2*a])/det;
+      const gx=du*fz-dv*bz, gz=dv*bx-du*fx, rate=(gx*ux+gz*uz)/(1+adjust);
+      const u0=5*uv[2*a]+(x-ax)*gx+(z-az)*gz-rate*(phase+hdp*(1+adjust));
+      const from=phase+(lo+hdp)*(1+adjust), to=phase+(hi+hdp)*(1+adjust);
+      for (let k=floor(from/8)*8; k<to; k+=8) {
+        const start=max(from,k), end=min(to,k+3);
+        if (end-start<1e-6) continue;
+        const u=u0+start*rate, v=u0+end*rate;
+        const left=u*v<=0 ? 0 : min(abs(u),abs(v)), right=max(abs(u),abs(v));
+        // Shader half widths plus the single white stripe's .08 m.
+        if (right>half-.52-.165 && left<half-.52+.165) return -1;
+        if ((code&2) && !(code&8) && count>=2 && ((code&4) || half>=6.5)) {
+          const curb=code&4, bus=curb ? span-span/count : span/count, width=curb?.155:.265;
+          if ((one ? min(u,v)+half-.5 : left)<bus+width &&
+              (one ? max(u,v)+half-.5 : right)>bus-width) return -1;
+        }
+      }
+    }
     if (nr<1 || nr>=count) return 0;
     const slot=one || ac<0 ? nr-1 : -nr;
     return 4<<((slot%3+3)%3);
@@ -341,7 +371,8 @@ export function applyHdPaint(road, hd, deckStart, bridges=[]) {
           let bit=mask;
           if (mask===4) {
             cu/=3*twice; cv/=3*twice;
-            bit=dividerBit(t,x+uz*cu+ux*cv,z-ux*cu+uz*cv,detail===4 && abs(t.dx*ux+t.dz*uz)<.03);
+            const single=detail===4 && hw===.08 && color===WHITE;
+            bit=dividerBit(t,x,z,ux,uz,cu,cv,hdp,detail===4 && abs(t.dx*ux+t.dz*uz)<.03,single?n:0);
             if(bit<0){invalid=true;continue;}
           }
           if (bit) touched.push(bit,t.a,t.b,t.f);

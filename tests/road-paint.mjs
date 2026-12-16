@@ -2,6 +2,7 @@
 // longitudinal distance is 5 * uv.y, including any asphalt end overhang.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three';
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
 import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
@@ -146,5 +147,27 @@ for(const selectLanes of [undefined,([x,z])=>x===-2348.5 && z===9341.1,()=>false
       assert.notEqual(snu.detail[i],4,'no displaced white dashes between the shader lanes');
     }
   }
+}
+// Keep the real phase context. A skewed dash can start in a legal lane
+// yet cross a fixed stripe further along. A gap may cross it safely.
+for(const [tx,tz,x,z,visible] of [
+  [0,19,330.3882,9638.2602,false],    // Sadang, bus lane
+  [2,-1,1250.5163,-385.245,false],    // Jongno 3-ga, white edge
+  [1,-1,687.0822,-401.5668,false],    // Jongno, curbside bus lane
+  [-1,10,-362.3913,5497.0719,false],  // Ichon, inner yellow on a one-way road
+  [-4,12,-1691.8215,6003.9295,true],  // The gap falls on blue here
+  [8,16,4408.5367,8213.0806,true]     // A valid taper crossing the edge in a gap
+]) {
+  const {pos,uv,detail,idx}=await build(tx,tz);
+  const geom=new BufferGeometry();
+  geom.setAttribute('position',new BufferAttribute(pos,3));
+  geom.setAttribute('uv',new BufferAttribute(uv,2));
+  geom.setIndex(new BufferAttribute(idx.filter(i=>detail[i]===4 || detail[i]>=10),1));
+  const mesh=new Mesh(geom);
+  const hits=new Raycaster(new Vector3(x,200,z),new Vector3(0,-1,0)).intersectObject(mesh);
+  assert.ok(hits.some(h=>detail[h.face.a]>=10),'road under '+[tx,tz,x,z]);
+  assert.equal(hits.some(h=>detail[h.face.a]===4 && h.uv.y%8<=3),visible,'white dash at '+[tx,tz,x,z]);
+  geom.dispose();
+  mesh.material.dispose();
 }
 console.log('[PASS] Seoul, Daegu and Busan counts, dash phase, joins and centred survey paint');
