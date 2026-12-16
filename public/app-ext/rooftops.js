@@ -24,13 +24,14 @@ const inRect = (P, cx, cz, ux, uz, hx, hz, edge) => {
   return 1;
 };
 
-// Nearby market and alley details share the same opaque vertex-colour material.
-// One 16-bit page, smallest models first. Leave large models, signs with child
-// meshes and animated props on their individual instancers.
-function detailPage(scene, mat, meshes, communityCount) {
+// Each set uses one 16-bit page and one opaque vertex-colour material.
+// Leave sign hosts and the folding shade on separate instancers. They have
+// child meshes or independent visibility rules.
+function detailPage(scene, mat, meshes, from, end, cap, name) {
   const entries = [];
   const attrs = ['position', 'normal', 'color'];
-  for (let i = 43; i < 43 + communityCount; i++) {
+  for (let i = from; i < end; i++) {
+    if (i === 7 || i === 19 || i === 21) continue;
     const g = meshes[i]?.geometry;
     if (!g?.index || !g.boundingSphere || g.groups.length || !attrs.every(k => {
       const a = g.attributes[k];
@@ -51,7 +52,14 @@ function detailPage(scene, mat, meshes, communityCount) {
   const page = new THREE.BufferGeometry();
   for (const k of attrs) {
     const dst = new Float32Array(nv * 3);
-    for (const { g, base } of ranges) dst.set(g.attributes[k].array, base * 3);
+    for (const { g, base } of ranges) {
+      const a = g.attributes[k], start = base * 3;
+      dst.set(a.array, start);
+      // The original instancer remains the source of truth for interaction,
+      // tunnel masking and overflow. Share its immutable attributes with the
+      // page, keeping the source indices in local coordinates.
+      a.array = dst.subarray(start, start + a.array.length);
+    }
     page.setAttribute(k, new THREE.BufferAttribute(dst, 3));
   }
   const indices = new Uint16Array(ni);
@@ -63,12 +71,10 @@ function detailPage(scene, mat, meshes, communityCount) {
 
   // Rebuilds publish source matrices and bounds together. Each camera only
   // filters this local set. Do not reorder source instances used by gameplay.
-  const cap = 512;
   const transforms = tex(cap, 4), indirect = tex(cap, 1, true);
   const bounds = new Float32Array(4 * cap);
   const starts = new Int32Array(cap), counts = new Int32Array(cap);
   const local = new THREE.Matrix4(), sphere = new THREE.Sphere();
-  const packed = new Uint8Array(meshes.length);
   const active = [];
   let size = 0;
   function updateRange(entry) {
@@ -85,7 +91,7 @@ function detailPage(scene, mat, meshes, communityCount) {
     entry.version = m.instanceMatrix.version;
   }
   const batch = Object.assign(new THREE.Mesh(page, mat), {
-    name: 'seoul-street-details', isBatchedMesh: true, frustumCulled: false, visible: false,
+    name, isBatchedMesh: true, frustumCulled: false, visible: false,
     _matricesTexture: transforms, _indirectTexture: indirect, _colorsTexture: null,
     _multiDrawStarts: new Int32Array(cap), _multiDrawCounts: new Int32Array(cap), _multiDrawCount: 0,
     raycast() {},
@@ -113,16 +119,14 @@ function detailPage(scene, mat, meshes, communityCount) {
   });
   scene.add(batch);
   return {
-    packed,
     sync() {
       active.length = size = 0;
       for (const entry of ranges) {
         const i = entry.i, n = meshes[i].count;
         // Never split or truncate a slot. Overflow stays on its usual mesh.
-        packed[i] = n > 0 && size + n <= cap;
         // Gameplay still reads the source matrices and original prop names.
-        meshes[i].streetBatch = packed[i] ? batch : null;
-        if (!packed[i]) continue;
+        meshes[i].streetBatch = n > 0 && size + n <= cap ? batch : null;
+        if (!meshes[i].streetBatch) continue;
         entry.offset = size;
         active.push(entry);
         updateRange(entry);
@@ -141,7 +145,7 @@ function detailPage(scene, mat, meshes, communityCount) {
 }
 
 function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSpec, renderer }) {
-  let detail;
+  let detail, streets;
   const { lat, lon, kx, kz } = manifest.origin;
   const toX = v => (v - lon) * kx, toZ = v => (lat - v) * kz;
   const lms = SEOUL_HERO_LANDMARKS.map(l => heroLandmarkExclusion(l, toX, toZ));
@@ -364,9 +368,14 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
     yield 1;
     // Allocate only on the first visit to a supported site. Prepare the
     // geometry before publishing the next positions and collision grid.
+    if (streets === undefined && S.some(row => row[0] < 43)) {
+      streets = tex && renderer?.extensions?.has('WEBGL_multi_draw')
+        ? detailPage(scene, mat, meshes, 0, 43, 2048, 'seoul-street-furniture') : null;
+      if (over()) yield;
+    }
     if (community && detail === undefined) {
       detail = tex && renderer?.extensions?.has('WEBGL_multi_draw')
-        ? detailPage(scene, mat, meshes, meta.ck.length) : null;
+        ? detailPage(scene, mat, meshes, 43, 43 + meta.ck.length, 512, 'seoul-street-details') : null;
       if (over()) yield;
     }
     shN.length = 0;
@@ -380,9 +389,11 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       if (!m) return;
       const n = Mmin(shN[i] | 0, m.instanceMatrix.count);
       m.count = n; if (n) m.instanceMatrix.array.set(shM[i].subarray(0, n * 16));
-      m.instanceMatrix.needsUpdate = true; if (n) m.computeBoundingSphere();
+      m.instanceMatrix.needsUpdate = true;
     });
     detail?.sync();
+    streets?.sync();
+    for (const m of meshes) if (m?.count && !m.streetBatch) m.computeBoundingSphere();
     guide.update(gInfo.splice(0));
     lastX = px; lastZ = pz;
     const bi = biS, sn = sNames.slice();
@@ -431,8 +442,9 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       // 철 안이어도 센 바람(실황 풍속 SHADE_WIND m/s 이상, 또는 고른 폭풍)이면 접음 (스마트 그늘막은 바람 따라 저절로 접힘, 기준 풍속은 추정)
       const G = globalThis.__game, W = G?.weather, gm = G?.month ?? new Date(Date.now() + 9 * 36e5).getUTCMonth() + 1, shI = meta.files.indexOf('seoul-crosswalk-shade');
       const shOpen = shadeOn(gm) && !shadeWindy(W);
-      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shOpen) && !detail?.packed[i]));
+      meshes.forEach((m, i) => m && (m.visible = !low && m.count > 0 && (i != shI || shOpen) && !m.streetBatch));
       detail?.show(!low);
+      streets?.show(!low);
       coll.propObstacles = low ? null : obstacles;
     },
     dispose() {
@@ -441,6 +453,7 @@ function createRooftopProps({ scene, manifest, heightAt, streamer, coll, isLowSp
       if (coll.propObstacles == obstacles) coll.propObstacles = null;
       obstacles.length = 0; shM.length = 0; shN.length = 0; bk.length = 0; ix.clear(); sNames.length = 0; gInfo.length = 0; bInfo.length = 0;
       detail?.dispose();
+      streets?.dispose();
       meshes.forEach((m, i) => m && (scene.remove(m), m.geometry.dispose(), m.dispose(), meshes[i] = null));
       guide.dispose(); roofBb.dispose(); aptN.dispose(); brN.dispose(); twN.dispose();
       mat.dispose();
