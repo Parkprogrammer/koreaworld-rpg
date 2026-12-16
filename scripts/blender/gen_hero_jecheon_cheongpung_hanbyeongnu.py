@@ -630,8 +630,24 @@ def build_wing():
 
     for side in (-1, 1):
         roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44)
-        tube("wing-gabled-roof", "wood", [slope(1, i/12, side) for i in range(13)], 0.09)
+        # Match the six tile courses on the inner rake, retaining both ends.
+        tube("wing-gabled-roof", "wood", [slope(1, i/6, side) for i in range(7)], 0.09)
     stair_verge(slope)
+    # The exposed stair apex has a pale bed below a raised dark end tile
+    # (survey p. 230 and view 3311). Leave the inner tie untouched.
+    x, _, z = slope(-1, 1, 1)
+    group = "wing-gabled-roof"
+    for color, rings in (
+        ("lime", [(-.112, .065, .113, .060), (.18, .005, .095, .048)]),
+        ("tile", [(-.145, .204, .104, .114), (-.045, .187, .104, .103),
+                  (.27, -.006, .086, .064)]),
+    ):
+        vertices = [(x+dx, ry*cos(i*pi/4), z+dz+rz*sin(i*pi/4))
+                    for dx, dz, ry, rz in rings for i in range(8)]
+        faces = ring_faces(8, len(rings))
+        mesh(group, color, vertices, faces[1:-1], smooth=True)
+        mesh(group, color, vertices, [faces[0], faces[-1]])
+
     # Central ridge lift at one third of the half-span is under 0.04 mm.
     stations = [i/12 for i in range(-12, 13) if abs(i) >= 4 or i == 0]
     tube("wing-gabled-roof", "ridge", [slope(u, 1, 1) for u in stations], 0.106)
@@ -694,7 +710,7 @@ def export():
 
 
 def review(before=False):
-    """Reimport and sample every main bay between the bracket stacks."""
+    """Check the exposed ridge end, verge and all main perimeter beams."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(OUTPUT / f"{ASSET}.glb"))
     scene = bpy.context.scene
@@ -717,8 +733,15 @@ def review(before=False):
             z = 4.24+1.21*(.26*t+.74*t**1.6)
             for drop, face_x in ((0, -12.895), (.23, -12.825)):
                 hit, point, *_ = scene.ray_cast(graph, (-13, y, z-drop), (1, 0, 0), distance=.20)
-                assert (hit and abs(point.x-face_x) < .001) != before, (y, drop, point)
+                assert hit and abs(point.x-face_x) < .001, (y, drop, point)
     print("36 stair verge probes passed", flush=True)
+    for z, x in ((5.515, -12.882), (5.61, -12.915), (5.69, -12.915)):
+        for y in (-.04, 0, .04):
+            hit, point, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0), distance=.15)
+            assert hit != before, (y, z, point)
+            if hit:
+                assert abs(point.x-x) < .001, (y, z, point)
+    print("9 ridge end probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -738,19 +761,23 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-19, -3.6, 2.45), (-12.7, 0, 4.47), 48),
+        ("before" if before else "after", (-15.8, -3.8, 4.25), (-12.55, 0, 5.31), 79),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-verge-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-ridge-end-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
 
 
 if __name__ == "__main__":
-    export()
-    review()
+    import sys
+    if "--before" in sys.argv:
+        review(before=True)
+    else:
+        export()
+        review()
