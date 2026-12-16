@@ -124,8 +124,8 @@ def timber(group, x, y, base, top, radius):
          (top, radius*0.82, radius*0.82)], 12)
 
 
-def pierced_apron(group, center, pitch, y):
-    """Extrude a three-lobed opening through a pond-facing apron board."""
+def pierced_apron(group, center, pitch, fixed, along_x):
+    """Extrude a three-lobed opening through a south or west apron board."""
     # Fractions of the panel pitch, and heights above the deck, estimated from the front photo.
     profile = ((-0.21, 0.185), (-0.16, 0.215), (-0.09, 0.209),
                (0, 0.230), (0.09, 0.209), (0.16, 0.215), (0.21, 0.185))
@@ -143,8 +143,9 @@ def pierced_apron(group, center, pitch, y):
     face_bands = (tuple(range(tips + 1)) + (count + 1, count),
                   tuple(range(tips, count)) + (0, count + 3, count + 2),
                   (0, count, count + 3), (tips, count + 2, count + 1))
-    vertices = [(x, depth, z) for depth in (y - 0.0275, y + 0.0275)
-                for x, z in section]
+    vertices = [(along, depth, z) if along_x else (depth, along, z)
+                for depth in (fixed - 0.0275, fixed + 0.0275)
+                for along, z in section]
     faces = list(face_bands)
     faces.extend(tuple(i + stride for i in reversed(face)) for face in face_bands)
     for i in range(count):
@@ -153,6 +154,8 @@ def pierced_apron(group, center, pitch, y):
     for i in range(4):
         a, b = count + i, count + (i + 1) % 4
         faces.append((a, b, b + stride, a + stride))
+    if not along_x:
+        faces = [face[::-1] for face in faces]
     mesh(group, "trim", vertices, faces)
 
 
@@ -172,7 +175,7 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
     for i in range(sections):
         center = start+(i+0.5)*pitch
         if pierced:
-            pierced_apron(group, center, pitch, fixed)
+            pierced_apron(group, center, pitch, fixed, along_x)
         else:
             for z in (0.125, 0.25):
                 member("trim", center, z, pitch, 0.11, 0.07)
@@ -214,7 +217,7 @@ def main_pavilion():
              if x in (MAIN_X[0], MAIN_X[-1]) or y in (MAIN_Y[0], MAIN_Y[1], MAIN_Y[-1])]
     frame(group, MAIN_X, MAIN_Y, 5.38, 0.24, 2, piers)
     pond_rail("pond-apron-and-rail", -8.02, 8.02, -5.75, True, pierced=True)
-    pond_rail(group, -5.75, 5.75, -7.99, False)
+    pond_rail("west-apron-and-rail", -5.75, 5.75, -7.99, False, pierced=True)
     pond_rail(group, 0.05, 5.75, 7.99, False)
     pond_rail(group, -8.02, -1.53, 5.75, True)
     pond_rail(group, 1.66, 8.02, 5.75, True)
@@ -329,7 +332,9 @@ def export():
                                  export_animations=False)
         run([str(ROOT / "node_modules/.bin/gltfpack"), "-i", str(raw),
              "-o", str(ROOT / "public/models/heroes" / raw.name),
-             "-vp", "15", "-si", "0.70", "-se", "0.005", "-kn", "-km"], check=True)
+             "-vp", "15", "-si", "0.70", "-se", "0.006", "-kn", "-km"], check=True)
+    run(["node", "scripts/watermark-assets.mjs", "--file",
+         str(ROOT / "public/models/heroes" / raw.name)], cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":
