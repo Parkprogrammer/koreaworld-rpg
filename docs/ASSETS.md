@@ -2,6 +2,12 @@
 
 New model or texture? See [CONTRIBUTING-ASSETS.md](CONTRIBUTING-ASSETS.md) for budgets, license rules and the `contributions/assets/` manifest. This page lists where the assets and data already in the game come from. Generator scripts in `scripts/` are the detailed record for each file.
 
+### Seoul Arts Center / 예술의전당
+
+`public/models/heroes/seoul-arts-center.glb` is an original KO-OP (yj-yu/koreaworld-rpg) Blender model, CC-BY-SA-4.0. Rebuild with `scripts/blender/gen_a69_seoul_arts_center.py` and its `sac_frontage.py` helper. Plans use OpenStreetMap contributors (ODbL), [Opera House](https://www.openstreetmap.org/relation/8439129), [Music Hall](https://www.openstreetmap.org/way/303947127) and [World Music Fountain](https://www.openstreetmap.org/way/485885917). The [Music Square](https://www.sac.or.kr/site/main/content/musicSquare) and [Seoul city photographs](https://mediahub.seoul.go.kr/archives/2000504) informed the shape and materials. No reference images are embedded. Facade modules, heights, podium steps, paving, museum and service wings are approximations. Water jets show one static pattern.
+
+예술의전당은 위 지도와 사진을 참고해 직접 만든 블렌더 모델입니다. 사진을 텍스처로 사용하지 않았습니다. 외벽과 높이, 기단 계단, 광장 포장, 서예박물관과 부속동은 추정한 형태이며 음악분수는 한 장면을 고정해 표현했습니다.
+
 ## Textures (`public/textures/`)
 
 ### Street finishes / 도로와 건물 표면

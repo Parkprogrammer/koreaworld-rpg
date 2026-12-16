@@ -322,6 +322,28 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
   } });
   for (const road of extra) { roads.push(road); rOW.push('1'); rI.push(-1); }
   for (const road of links) { roads.push(road); rOW.push('1'); rI.push(-2); }
+  // 예술의전당 삼거리. c_6_18, c_6_19의 지상 일방로 폭과 굽은 경로를 복구한다.
+  // 우면산터널과 분리된 반포대로 북행 5.4 m 구간(12014)은 6 m 미만이라
+  // 단독 간선으로 남지 않는다. 두 진입로 끝에 붙여 합류점까지 끊김 없이 잇는다.
+  const sac = mapRoads?.[12014];
+  if (sac?.[2] === 3088 && sac[3] === 9469 && sac[4] === 3086 && sac[5] === 9464 &&
+      mapRoads[12020]?.[2] === 3145 && mapRoads[12021]?.[2] === 3086) {
+    const curves = {
+      12011: [3075.9,9527.7,3058.8,9537.5],
+      12012: [3064.7,9489.8,3064,9503.3,3062.5,9509.2,3062.3,9511.9,3061.4,9516.5,3056.5,9529.9],
+      12013: [3067.2,9475.7,3070.1,9475.6,3073.9,9474.6,3078.9,9472.1,3081.6,9469.6],
+      12015: [3074.5,9507.1],
+      12017: [3098.5,9495.9],
+      12019: [3119.2,9510.4],
+      12020: [3133.2,9495,3122.5,9490.6,3109.6,9484.1],
+    };
+    const widths = [16.6,17.6,15.1,17.1,14.2,14.9,17.6,15.1,17.4,17.6,17.6,17.6,17.6,17.6,15];
+    for (let i = rI.indexOf(12008); i >= 0 && rI[i] >= 12008 && rI[i] <= 12022; i++) {
+      const k = rI[i], r = roads[i];
+      if (rOW[i] !== '1') continue;
+      roads[i] = [r[0], widths[k - 12008], r[2], r[3], ...(curves[k] || r.slice(4,-2)), ...r.slice(-2)];
+    }
+  }
   const nodeAt = (x, z, cls, ring = 0) => {
     const gx = Mround(x / 5), gz = Mround(z / 5);
     let bi = -1, bd = 49;
@@ -415,6 +437,8 @@ export function buildRoadGraph(mapRoads, places, zones, mapOW, mapW, opt) {
       run.push(x, z);
       if (i + 2 >= P.length || (cellTouch.get(k4(x, z)) || 0) >= 2) {
         const v = nodeAt(x, z, P[0]);
+        if (x === 3088 && z === 9469 && (rI[ri] === 12017 || rI[ri] === 12020) &&
+            nodes[v][0] === 3086 && nodes[v][1] === 9464) run.push(3086,9464);
         pushPair(u, v, P[0], P[1], run, oneWay[ri], rI[ri]);
         u = v; run = [x, z];
       }

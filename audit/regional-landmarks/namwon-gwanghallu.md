@@ -160,3 +160,65 @@ Blender orthographic frames look along +Y from (0, -36, 2.8) at 16.9 m width and
 For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), check the three pendant dragon stones identified by [KHS](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288). Compare the [October 2012 views](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) with dated underside closeups before revising the uniform 0.47 m drops. Preserve the unequal spans and limits of 1,165,228 bytes, 16,224 triangles and one draw.
 
 다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에 더해 촬영일이 확인되는 하부 근접 사진으로 용두석 세 곳의 돌출 길이를 대조한다. 확인 전에는 추정값 0.47 m를 유지한다. 홍예별 경간 차이를 보존하고 1,165,228바이트, 삼각형 16,224개, 드로 콜 1회 이내로 제한한다.
+
+## Pond title board / 연못 쪽 현판
+
+The [KHS sign plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123502810000&type=A&locationNo=1&atype=배치도) places S33 on the outside of the middle south bay. S45 also reads 廣寒樓 but hangs inside near the north stairs. The [S33 detail](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123502810000&type=AL&locationNo=1&uniqueNo=S33) shows white characters read from right to left on a black field within a plain brown frame. The lettering uses original straight strokes. The detail has no confirmed capture date.
+
+The [register](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123502810000&ctptUid=13898859668960200274) lists 2980 by 1830 mm outside and 2920 by 1770 mm inside. In the [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) at 1500 px wide the frame spans about 155 by 59 px, nearly filling the central bay. The [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) also shows a shallow rectangle. Use the recorded widths and estimate the visible height as 2.98 x 59 / 155, about 1.14 m. The 1.08 m field height, 5.10 m mounting center and 28 mm recess are estimates pending a measured section. Foliage hides the east rail end in the photograph. Retain 15 estimated panels pending a clear dated oblique.
+
+[Detail before](namwon-gwanghallu-title-detail-before.jpg) and [after](namwon-gwanghallu-title-detail-after.jpg) look along Blender +Y from (0.065, -46, 5.10) at 4.1 m orthographic width. On each GLB reimport, scan at 1 mm intervals from Y -6.5 toward the board for 0.8 m at Z 5.02 and X 0.07 respectively. The blank 2.20 by 0.61 m board now spans X -1.424 to 1.555 and Z 4.531 to 5.669 m. The three characters remain legible after packing. [Pond before](namwon-gwanghallu-title-pond-before.jpg) and [after](namwon-gwanghallu-title-pond-after.jpg) from (4, -46, 6) at 33 m width retain the lifted ridge ends, six main column lines, stepped wing and continuous pierced rail. Recomputing the two OSM edges above gives 96.99 and 96.98 degrees true. Keep unplaced until independent center, bearing and grade checks.
+
+국가유산청 배치도에서 남쪽 중앙 칸 바깥 현판은 S33이다. 같은 이름의 S45는 북쪽 계단 근처 안쪽에 있다. S33의 외곽과 안쪽 너비는 기록값 2.98 m와 2.92 m를 썼다. 기록된 높이 1.83 m는 2015년 연못 사진과 2020년 11월 정면도 비례와 달라 사진에서 보이는 높이를 1.14 m로 추정했다. 중심 높이 5.10 m와 홈 깊이 28 mm도 추정이다. 검은 바탕의 흰 글자는 오른쪽부터 읽도록 직선으로 단순화했다. 블렌더에서 전후 모형을 다시 불러와 현판 크기와 글자, 용마루와 기둥 여섯 줄, 익랑 연결부와 난간을 대조했다. 나무에 가린 익랑 끝은 난간판 15개 추정을 유지한다. 지도상 두 변의 방위각은 96.99도와 96.98도다. 중심과 방위, 지면 높이를 별도로 확인하기 전까지 배치하지 않는다.
+
+## Corner eave supports / 처마 활주
+
+The [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows two slender red poles with pale flared stones on wider steps. At 1250 px image width the visible stone rises about 30 px beside a roughly 100 px deck rise. The November 2020 [south A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and [rear A-07](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883604717379&type=T) show the poles reaching the raised corners. The pond view gives only a rough scale because the feet are closer to the camera. The 0.66 m stone, 0.48 m step width, 0.20 m nominal shaft diameter and sloping 0.22 by 0.20 m timber seat are estimates. The joint is hidden. The rear feet use the front profile by analogy.
+
+| Blender orthographic view, XYZ in m | Before | After |
+| --- | --- | --- |
+| Pond (4, -46, 6) toward (4, 0, 6), width 33 | [Front](namwon-gwanghallu-corner-pond-before.jpg) | [Front](namwon-gwanghallu-corner-pond-after.jpg) |
+| Southwest (-12, -8.1, 2.5) toward (-9.16, -7.52, 6.29), width 2 | [Post head](namwon-gwanghallu-corner-seat-before.jpg) | [Seat](namwon-gwanghallu-corner-seat-after.jpg) |
+| Southwest (-11, -11, 1.1) toward (-9.16, -7.52, 0.45), width 1.5 | [Taper](namwon-gwanghallu-corner-shoe-before.jpg) | [Step and shoulder](namwon-gwanghallu-corner-shoe-after.jpg) |
+
+On GLB reimport the old poles ended at Z 6.270 m below the roof skin at 6.469 m, or 6.537 m at the southeast. At X +/-9.16 and Y +/-7.52 (southeast Y -7.34), cast 0.5 m along +X starting 0.25 m west of each axis at Z 6.28 to 6.36 in 0.02 m steps. Hits rose from 0 to 20 of 20. Downward rays 0.12 m east of each axis hit all four stone tops at 0.660 m. The front keeps its curved ridge, six column lines, pierced rail and stepped east wing. Foliage still prevents a reliable count at the east end. Keep 15 wing panels provisional.
+
+The two OSM edges cited above give 96.990 and 96.985 degrees true before rounding to the estimated 187 degree pond normal. The provisional center [127.379771, 35.403955], grade and bearing still need independent confirmation. Keep unplaced. Shared capitals and removal of enclosed faces keep the GLB at 900,584 bytes, 25,747 triangles, one draw and no images.
+
+2015년 연못 사진에서 활주 아래 넓은 받침과 불룩한 초석을 확인했다. 2020년 11월 정면도와 배면도에서 활주가 처마에 닿는다. 초석 높이 0.66 m, 받침 너비 0.48 m, 기둥 지름 0.20 m와 경사재 단면 0.22 x 0.20 m는 추정이다. 가려진 결구와 뒤쪽 초석은 단순화했다. 네 활주 위의 빈틈을 가로지른 광선 20개가 수정 후 모두 목재에 닿았다. 정면에서 휜 용마루, 기둥 여섯 줄, 난간과 익랑 지붕 단차를 확인했다. 나무에 가린 익랑 난간판 15개는 추정으로 두고 중심과 지면 높이, 방위를 검증할 때까지 배치하지 않는다.
+
+### East wing corner supports / 동쪽 익랑 활주
+
+In the [KHS east photograph, date unknown](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?elementsUid=&ctptNo=1123502810000&type=O&sn=5&isDetail=true), two slim red poles stand outside the nine-panel return on pale flared feet. The [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) separates the near pair from the taller main roof supports. In [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) the outer pole stands beyond the rail end. It is distinct from the last upright. The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) loses that end behind leaves. The east photo looks along the pond rail, so its 15 intervals remain estimated.
+
+Compare the east [before](namwon-gwanghallu-wing-poles-east-before.jpg) and [after](namwon-gwanghallu-wing-poles-east-after.jpg) from Blender (36, -5.4, 1.65), 43 mm. The new pair bounds the lower gable. The pond [before](namwon-gwanghallu-wing-poles-pond-before.jpg) and [after](namwon-gwanghallu-wing-poles-pond-after.jpg) from (6, -53, 2.1), 51 mm, retain the shallow ridge sweep, six main post lines and stepped wing. Both cameras are approximate. On each import, cast 1 m toward -X from X 19 at Blender Y -6.71 and 1.27, heights 0.07, 0.45, 0.60, 1.50, 2.70, 3.90, 4.75 and 4.90 m. Hits rose from zero to 16. The ridge at X -7, 0 and 7 remains 12.00, 11.40 and 12.00 m to two decimals.
+
+The 0.54 m stone height, 0.46 m foot width, 0.184 m lower shaft diameter, 4.89 m seat center and hidden joints are estimates. Removing duplicate rail posts and buried plank and infill faces keeps the model at 899,796 bytes, 25,733 triangles and one draw. Keep unplaced. The map edges above agree on an approximate bearing but do not independently establish the surveyed axis or grade.
+
+국가유산청 동쪽 사진과 2020년 11월 도면 A-09에서 익랑 난간 바깥에 흰 초석과 붉은 활주 두 개가 보인다. A-06의 바깥 활주는 난간 끝 기둥과 별개다. 2015년 연못 사진은 나뭇잎에 가리고 동쪽 사진에서는 난간이 겹쳐 보여 연못 쪽 15칸은 추정으로 유지했다. 초석 높이 0.54 m와 밑너비 0.46 m, 기둥 아래 지름 0.184 m, 받침목 중심 높이 4.89 m와 결구는 추정이다. 동쪽과 연못 쪽 전후 화면에서 본루 용마루와 여섯 기둥 줄, 익랑 지붕 단차를 대조했다. 두 활주를 가로지르는 광선 16개가 수정 전에는 모두 통과했고 수정 후에는 모두 닿았다. 중심과 방위, 지면 높이를 따로 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad outer arch's hanging dragon stone with the central one in the [October 2012 views](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Require a dated underside view separating the carving from the arch lip before changing the estimated 0.47 m drop. Retain the three unequal spans and limits of 1,158,292 bytes, 16,172 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 바깥 홍예와 가운데 홍예의 용두석을 대조한다. 조각과 홍예 가장자리가 분리되어 보이는 촬영일이 확인된 하부 사진을 확보하기 전에는 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,158,292바이트, 삼각형 16,172개, 드로 콜 1회 이내로 제한한다.
+
+## Pond pier profiles / 연못 쪽 돌기둥
+
+In the [2015 KHS pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg), the two middle shafts are about 70 px wide at the deck and 100 px at the platform against about 445 px between centers. Applying the estimated 3.19 m central bay gives roughly 0.50 and 0.72 m. All four inner piers meet the platform without visible steps. The two corners have wider, irregular footings. A short red timber end sits below the rail at each shaft. The [November 2020 A-06 elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) confirms the six axes and the broader corner bases. The foliage still obscures the wing rail end in the photograph. Keep its 15 panels provisional.
+
+The model uses estimated lower and upper widths of 0.71 and 0.51 m inside, 0.77 and 0.58 m at the corners. The rectangular 0.94 x 0.88 x 0.20 m shoes simplify uneven stone. The estimated 11.80 m platform depth supports their edges. Timber ends are estimated at 0.135 x 0.235 x 0.18 m. The photograph does not resolve their internal joints or the hidden foundation.
+
+[Detail before](namwon-gwanghallu-pier-detail-before.jpg) and [after](namwon-gwanghallu-pier-detail-after.jpg) use Blender XYZ (-6.7, -16, 1.15) toward (-3.96, -5.45, 1.65), 38 mm. On both GLB imports cast along +Y from Y -9 at the six main post centers. At height 0.25 m all six fronts were at -5.835 m. Now the corners are at -5.890 and the four inner faces at -5.801 m. At 2.13 m all six hits move from stone at -5.689 to timber at -5.848 m.
+
+[Elevation before](namwon-gwanghallu-pier-elevation-before.jpg) and [after](namwon-gwanghallu-pier-elevation-after.jpg) use (5, -53, 2.1) toward (5, 0, 5.9), 51 mm. The column rhythm, pierced rail and stepped wing remain visible. Downward rays at X -7, 0 and 7 on Y 0 still give 11.996, 11.403 and 11.996 m. The two OSM edges listed above yield pond normals of 186.990 and 186.985 degrees true. They share one footprint. Keep unplaced pending independent center, grade and bearing checks. Export cost is 898,904 bytes, 25,710 triangles, one draw and no images.
+
+2015년 국가유산청 연못 사진에서 가운데 돌기둥 두 개의 간격은 약 445픽셀이고 위아래 폭은 약 70픽셀과 100픽셀이다. 가운데 칸 너비 추정값 3.19 m를 기준으로 안쪽 네 기둥의 아래와 위 폭을 0.71 m와 0.51 m로 잡았다. 모서리 두 기둥은 0.77 m와 0.58 m로 잡고 사진과 2020년 11월 정면도 A-06에 보이는 넓은 받침을 남겼다. 받침 0.94 x 0.88 x 0.20 m, 기단 깊이 11.80 m, 붉은 목재 끝 0.135 x 0.235 x 0.18 m는 추정이다. 돌의 굴곡은 단순화했고 결구는 보이지 않는다. 나뭇잎에 가린 익랑 난간은 15칸 추정을 유지한다.
+
+전후 모형을 다시 불러와 높이 0.25 m에서 모서리 받침과 안쪽 기둥의 차이를 확인했다. 높이 2.13 m에서 여섯 광선이 모두 수정 전에는 돌에, 수정 후에는 목재에 닿았다. 정면에서 용마루 세 지점의 높이와 기둥 배열, 난간, 익랑 단차를 확인했다. 같은 건물 윤곽 두 변에서 구한 방위는 약 187도다. 중심과 지면 높이, 방위를 독립적으로 확인하기 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,157,812 bytes, 16,164 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,157,812바이트, 삼각형 16,164개, 드로 콜 1회 이내로 제한한다.

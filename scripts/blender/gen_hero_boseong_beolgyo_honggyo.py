@@ -143,6 +143,14 @@ def facing():
                 if len(block) >= 3:
                     tint = tuple(c * min(1, .47 + .105 * row) for c in STONE)
                     for y in (-1.99, 1.95):
+                        # October 2012 views 03 and 04, first pier. One warm
+                        # stretcher spans the photographed throat between rings.
+                        if i == 1 and row == 4 and y < 0:
+                            if j == -1:
+                                prism(course, y, y + .04, (.375, .257, .169))
+                            else:
+                                randomizer.random()  # retain subsequent stone shades
+                            continue
                         face = block
                         if i == 0 and row >= 10 and y < 0:
                             face = clip(block, 0, SHOULDER - .009, -1)
@@ -170,13 +178,38 @@ SUPPORTS = [i * (1.63 if i < 0 else 1.704) for i in range(-8, 9)]
 CURB_ENDS = [-13.8, *SUPPORTS[1:-1], 13.8]
 
 
+def streaks(face):
+    # October 2012 views 03 and 04. Two streaks between the outer supports,
+    # with a softer dark patch over the second support. Interpolate on the
+    # existing curb plane so neither the joints nor the deck grade move.
+    left, right, top_right, top_left = faces.pop(face)
+    base = colors.pop(face)
+    def along(a, b, t):
+        vertices.append(tuple(u + t*(v-u) for u, v in zip(vertices[a], vertices[b])))
+        return len(vertices)-1
+
+    low, high = left, top_left
+    for t, drift in ((.33, 0), (.396, .014), (.426, .01), (.462, .006),
+                     (.493, .008), (.514, .009), (.552, 0), (.87, 0),
+                     (.95, -.012), (.985, -.008), (1, 0)):
+        bottom = along(left, right, t) if t < 1 else right
+        top = along(top_left, top_right, t+drift) if t < 1 else top_right
+        faces.append((low, bottom, top, high))
+        colors.append(base)
+        low, high = bottom, top
+
+
 def roadway():
     def slab(a,b,low,high):
         return strip(a,b,lambda x: deck(x)+low,lambda x: deck(x)+high)
 
     # The concealed bed follows the curb segments, independent of slab seams.
-    for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
-        prism(slab(a, b, -.26, -.035), -2.17, 2.17, STONE)
+    # Share one bed across the joints, omitting paired internal end caps.
+    bed = [(x, deck(x)-.26) for x in CURB_ENDS]
+    bed += [(x, deck(x)-.035) for x in reversed(CURB_ENDS)]
+    prism(bed, -2.17, 2.17, STONE)
+    for _ in CURB_ENDS[2:]:
+        randomizer.random()  # retain the seeded paving colors
     for i in range(48):
         for y0, y1, offset in PAVING:
             step = CENTER_PITCHES if offset == 0 else 1
@@ -187,8 +220,11 @@ def roadway():
             prism(slab(a+.006, b-.006, -.11, 0), y0, y1, STONE, .11)
     for side in (-1,1):
         for a, b in zip(CURB_ENDS, CURB_ENDS[1:]):
+            front = len(faces)
             prism(slab(a+.006,b-.006,-.29,.055),
                   *sorted((side*1.93,side*2.25)),STONE,.15)
+            if side == -1 and a == SUPPORTS[1]:
+                streaks(front)
         for index, x in enumerate(SUPPORTS):
             bottom = next((h - deck(x) for c, _, h, *_ in BAYS if abs(c-x) < .01), -.59)
             # October 2012, views 03 and 04. On the photographed side,
@@ -199,6 +235,10 @@ def roadway():
                     bottom = -.29 - .22
                 elif index == 4:
                     bottom = -.29 - .33
+                elif 5 <= index <= 7:
+                    # Photo 01 and August 2015 elevation, the three blocks
+                    # over the first pier show less than a curb depth.
+                    bottom = -.29 - (.26, .23, .23)[index - 5]
                 elif 9 <= index <= 12:
                     # August 2015 photo 3, center to broad crown. Estimate
                     # each exposed face against the local curb above it.
@@ -206,6 +246,12 @@ def roadway():
                 elif index == 3:
                     # Pale, warm crown face between the ochre wedges.
                     tint = (.40, .315, .235)
+            # October 2012 view 01. The pale center key narrows toward
+            # the soffit. Its concealed depth and reverse face are uncertain.
+            if side == -1 and x == 0:
+                prism([(-.15, 3.58), (.15, 3.58), (.19, 4.12), (-.19, 4.12)],
+                      -2.22, -1.88, (.405, .326, .258), .20)
+                continue
             prism(slab(x-.165,x+.165,bottom,-.26),
                   *sorted((side*1.88,side*2.22)),tint,.20)
 
@@ -213,6 +259,13 @@ def roadway():
 def weathered_stone(point, color):
     """Estimated mineral staining, October 2012 views 01 and 03."""
     x, y, z = point
+    if y < -2.24 and SUPPORTS[1] < x < SUPPORTS[2]:
+        t = (x - SUPPORTS[1] - .006) / (SUPPORTS[2] - SUPPORTS[1] - .012)
+        upper = z > deck(x) - .1
+        dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
+        dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
+        dark += (.31 if upper else .61) * math.exp(-((t - .969) / .056)**2)
+        return (*(c*(1-dark) for c in color[:3]), 1.0)
     if z >= 2.65:
         return color
     # A broken, cool band crosses the ring and facing at the exposed feet.
@@ -286,16 +339,37 @@ def review(baseline=False):
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     # Probe either side of the visible bottom and both lateral edges.
-    for x, drop in ((-9.78, .22), (-6.52, .33), (1.704, .22),
-                    (3.408, .21), (5.112, .18), (6.816, .16)):
+    samples = [(-9.78, .22), (-6.52, .33), (1.704, .22),
+               (3.408, .21), (5.112, .18), (6.816, .16)]
+    samples.extend((x, drop)
+                   for x, drop in ((-4.89, .26), (-3.26, .23), (-1.63, .23)))
+    for x, drop in samples:
         for side in (-1, 1):
-            exposed = .30 if (baseline and x > 0) or side == 1 else drop
+            exposed = .30 if side == 1 else drop
             for dx, below, solid in ((0, exposed-.012, True), (0, exposed+.012, False),
                                      (-.15, .1, True), (.15, .1, True),
                                      (-.18, .1, False), (.18, .1, False)):
                 hit = ray((x+dx, side*3, deck(x+dx)-.29-below), (0, -side, 0))
                 assert (side*hit.y > 2.20) == solid, (x, dx, below, hit)
-    print("Verified 72 support edge samples across both faces")
+    print("Verified 108 support edge samples across both faces")
+    # Compare the old seam with both flanks at three heights on both faces.
+    old_joint = -4.34 + .04 * math.sin(5) * (1.13 + .09 * math.cos(11))
+    for side in (-1, 1):
+        for z in (1.38, 1.51, 1.63):
+            for dx in (-.28, 0, .28):
+                hit = ray((old_joint + dx, side * 3, z), (0, -side, 0))
+                is_joint = dx == 0 and side == 1
+                assert abs(side * hit.y - (1.96 if is_joint else 1.99)) < .002, hit
+    print("Verified 18 first pier face samples")
+    # Sample both edges at three levels on the approach and reverse.
+    for side in (-1, 1):
+        for z in (3.63, 3.85, 4.05):
+            half = .165 if baseline or side == 1 else .15 + .04 * (z - 3.58) / .54
+            for sign in (-1, 1):
+                for delta in (-.004, .004):
+                    hit = ray((sign * (half + delta), side * 3, z), (0, -side, 0))
+                    assert (hit is not None and side * hit.y > 2.20) == (delta < 0), hit
+    print("Verified 24 center key edge samples")
     if not baseline:
         # Sample the new outer joint, former vertical seam and former bed.
         for x, z, depth in ((SHOULDER, 3.5, 1.96), (SHOULDER-.03, 3.5, 1.99),
@@ -351,10 +425,12 @@ def review(baseline=False):
                 for row in (4, 6, 8):
                     pitch = 1.13 + .09 * math.cos(2.5 * row + i)
                     seam = mid + .04 * math.sin(row + i) * pitch
-                    assert abs(surface(seam, row) - 1.96) < .002
+                    continuous = i == 1 and row == 4 and side == -1
+                    expected = 1.99 if continuous else 1.96
+                    assert abs(surface(seam, row) - expected) < .002
                     for adjacent in (row - 1, row + 1):
                         assert abs(surface(seam, adjacent) - 1.99) < .002
-        print("Verified 12 continuous foot courses and 12 staggered pier joints")
+        print("Verified 12 continuous foot courses and 11 staggered pier joints and one full stretcher")
         print("Verified 30 curb joints over projecting supports")
         for i in range(1, 48):
             for _, _, offset in PAVING:
@@ -392,6 +468,10 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("center-key", (.65, -8, 3.22), (0, -2, 3.57), 3.6),
+        ("pier-stretcher", (-6.5, -9, 2.8), (-4.34, -2, 1.52), 4.5),
+        ("first-pier-curb", (-6.1, -10, 3.25), (-3.26, -2, 3.70), 6.3),
+        ("curb-stains", (-12.8, -8, 4.65), (-9.4, -2, 3.77), 5.6),
         ("broad-curb", (4.26, -14, 2.2), (4.26, -2, 3.38), 10.4),
         ("corbels", (-11.3, -8, 4.59), (-8.15, -2, 3.53), 5.2),
         ("vault-patina", (-10.5, -6.9, 2.8), (-5.0, 0, 1.60), 7.5),
@@ -408,10 +488,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "broad-curb":
+            if name != "center-key":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("broad-curb", "elevation"):
+        elif "--focused" in sys.argv and name not in ("center-key", "elevation"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()
