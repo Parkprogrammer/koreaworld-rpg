@@ -1594,11 +1594,14 @@ export function createLandmarkManager({
 
       const pre = nr + e.pre;
       if (!e.farMesh && !e.nearPromise && distanceSquared >= pre * pre) continue;
-      if (isNear && !e.water && !e.demSynced && heightAt) {
+      // A regional terrain tile can start at zoom 12 or the overview and
+      // later be replaced by zoom 14. Re-seat its near rigid GLBs on the
+      // existing staggered fit tick, including the roof and collision tops.
+      if (isNear && !e.water && (!e.demSynced || e.kr && !e.fit && (fitTick + i) % 30 === 0) && heightAt) {
         if (!hasTerrainAt || hasTerrainAt(e.x, e.z)) {
           const liveY = heightAt(e.x, e.z);
           const deltaY = liveY - e.y;
-          for (const fp of e.footprints) fp.top += deltaY;
+          if (deltaY) for (const fp of e.footprints) fp.top += deltaY;
           e.y = liveY;
           if (e.viewBox) { e.viewBox.min.y += deltaY; e.viewBox.max.y += deltaY; }
           e.nearGroup.position.y = liveY + (e.yOff || 0);

@@ -295,6 +295,19 @@ export function folkYards(n, cell, x0, z0, cover, exs) {
   }
   return k;
 }
+// A tiny foundation profile is sampled once on tile creation. Two open stair
+// sites use the existing 10 m grid, collision surface and terrain shader. Each
+// profile holds a tile, an anchor index in the 105-wide mesh (halo included),
+// [index offset, rise in decimetres] pairs and an optional needs-DEM flag.
+// Jecheon already has a level floor on the overview. Gwanghallu's northern
+// landing needs the approach grade even when the online DEM is unavailable.
+export function terracePads(tx, tz, heights, cover, noDem, pads) {
+  for (const [x, z, q, cells, needsDem] of pads) {
+    if (tx !== x || tz !== z || cover[q] === 3 || (needsDem && noDem[q])) continue;
+    const y = heights[q];
+    for (const [offset, rise] of cells) if (cover[q + offset] !== 3) heights[q + offset] = y + rise * .1;
+  }
+}
 export function smoothRiver(n, cover, heights, inlandW, lakeYG, bltM) {
   const N = n * n, R = new Uint8Array(N);
   for (let q = 0; q < N; q++) R[q] = cover[q] === 3 && inlandW[q] && lakeYG[q] < -1e8 ? 1 : 0;
@@ -1222,6 +1235,7 @@ export function createKoreaStreamer({ scene, manifest, assetUrl, seoulOv, seoulT
         }
       }
     }
+    terracePads(tx, tz, heights, cover, noDem, atlas?.cfg?.pads || []);
     return encodeTerrainTile({ tx, tz, cell, n, halo, heights, cover });
   }
 

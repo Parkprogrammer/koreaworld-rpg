@@ -3,7 +3,8 @@ import fs from 'node:fs';
 import { Box3, Scene, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import '../scripts/lib/world-static.mjs';
-import { ChunkCollider } from '../src/streamer.js';
+import { ChunkCollider, sampleTri } from '../src/streamer.js';
+import { terracePads } from '../src/korea-stream.js';
 
 const oldFetch = globalThis.fetch;
 globalThis.fetch = async url => new Response(fs.readFileSync('public/' + url));
@@ -15,11 +16,13 @@ globalThis.document = { createElement: () => ({ getContext: () => ({
 }) }) };
 const scene = new Scene();
 let quality = 1;
-const lm = createLandmarkManager({ scene, nearScale: () => quality });
+const ground = new Map();
+const lm = createLandmarkManager({ scene, nearScale: () => quality,
+  hasTerrainAt: x => ground.has(x), heightAt: x => ground.get(x) });
 globalThis.document = doc;
 const get = id => lm.entries.find(e => e.id === id);
 
-let northLanding;
+let northLanding, westStep;
 // The previous models set the upper limits. Extra detail must fit the old budgets.
 for (const [id, calls, tris, bytes, height] of [
   ['gyeongju-cheomseongdae', 1, 4776, 334584, 9.17],
@@ -46,6 +49,23 @@ for (const [id, calls, tris, bytes, height] of [
     assert.ok(front(3.8) > 1.5 && front(5.1) > 1.4);
   }
   if (id === 'jecheon-cheongpung-hanbyeongnu') {
+    // Three stone courses, then daylight under the timber step and landing.
+    for (const z of [-.45, 0, .45]) {
+      for (const [x,y] of [[-13.15,.408],[-12.95,.626],[-12.75,.844],[-12.35,1.062],[-12.06,1.28]]) {
+        const ray = new Raycaster(new Vector3(x,1.45,z),new Vector3(0,-1,0),0,1.45);
+        const top = ray.intersectObject(mesh)[0]?.point.y;
+        assert.ok(Math.abs(top-y) < .003, 'entrance tread '+x);
+        if (x === -13.15) westStep = top;
+      }
+      for (const y of [.92,1.14]) {
+        const opening = new Raycaster(new Vector3(-13.4,y,z),new Vector3(1,0,0),0,1.24);
+        assert.equal(opening.intersectObject(mesh).length,0,'open stair '+y);
+      }
+    }
+    for (const z of [-4.11,4.11]) for (const x of [-4.23,-1.41,1.41,4.23]) {
+      const beam = new Raycaster(new Vector3(x,4.92,z),new Vector3(0,1,0),0,.08);
+      assert.ok(Math.abs(beam.intersectObject(mesh)[0]?.point.y-4.95)<.003, 'outer beam');
+    }
     // Beams beneath the raised deck, between the piers and under the planks.
     const beam = (x,z) => new Raycaster(new Vector3(x,1.8,z),new Vector3(0,1,0),0,.28)
       .intersectObject(mesh)[0]?.point.y;
@@ -76,6 +96,17 @@ for (const [id, calls, tris, bytes, height] of [
     }
     const down = (x,y,z) => new Raycaster(new Vector3(x,y,z),new Vector3(0,-1,0))
       .intersectObject(mesh)[0]?.point.y;
+    // Both free-standing props are outside the east rail. Each one needs
+    // a flared foot and a narrower shaft under the eave.
+    for (const z of [-1.27,6.71]) {
+      const side = y => new Raycaster(new Vector3(18.8,y,z),new Vector3(-1,0,0),0,.5)
+        .intersectObject(mesh)[0]?.point.x;
+      assert.ok(side(.06)>18.60 && side(3)>18.46 && side(3)<18.51, 'Yoseongak eave support');
+    }
+    for (const x of [-1.415,1.545]) {
+      const frame = new Raycaster(new Vector3(x,5.1,6),new Vector3(0,0,-1),0,.2);
+      assert.ok(Math.abs(frame.intersectObject(mesh)[0]?.point.z-5.9)<.004, 'S33 plaque frame');
+    }
     // Four intervals per main bay. Stop before reaching the columns behind the rail.
     for (const x of [-4.77,-1.53,1.66,4.77,7.65]) {
       const post = new Raycaster(new Vector3(x,2.8,6),new Vector3(0,0,-1),0,.267);
@@ -147,8 +178,82 @@ for (const [x,z] of [[0,.25],[0,19],[8.5,13],[-8.3,8],[-8.3,15.8],[5,2]]) assert
     assert.ok(!site.hits(point(x,z),.4), 'walk beside the stair, below the rear eaves or past the wing');
   }
   assert.ok(!site.hits(point(.065,-12.76),.02) && site.hits(point(.065,-12.68),.02), 'landing edge');
-  for (const [x,z] of [[.065,-12.52],[-1.53,-12.82],[1.66,-12.82],[-9.16,-7.52],[9.16,7.34],[17.35,5.45],[13.17,0]]) {
+  for (const [x,z] of [[.065,-12.52],[-1.53,-12.82],[1.66,-12.82],[-9.16,-7.52],[9.16,7.34],[18.4,-1.27],[18.4,6.71],[17.35,5.45],[13.17,0]]) {
     assert.ok(site.hits(point(x,z),.02), 'solid stair and support '+x+','+z);
+  }
+}
+
+// The Cheongpung register point is offset from the roof. Compare the in-game
+// footprint and path on tile 210,124 in local game metres, without a network.
+{
+  const entry = get('jecheon-cheongpung-hanbyeongnu'), site = new ChunkCollider();
+  site.addExtra(entry.footprints);
+  const c = Math.cos(entry.ry), s = Math.sin(entry.ry);
+  const point = (x,z) => ({x:entry.x+x*c+z*s,z:entry.z-x*s+z*c});
+  assert.ok(Math.hypot(entry.x-105317.43,entry.z-62306.38)<1 && c>.98, 'west wing, south facade');
+  for (const [x,z] of [[-13.15,0],[-11.96,-1.08],[-5.65,3.63],[5.65,-3.63]]) {
+    assert.ok(site.hits(point(x,z),.02),'solid post or step');
+  }
+  for (let z=6; z>=0; z-=.1) assert.ok(!site.push(point(-14.35,z),.5),'west approach');
+  for (const z of [-3,3]) assert.ok(!site.hits(point(-10,z),.5),'open beside the narrow wing');
+  // The 2.6 m wide garden path bends just southwest of the pavilion.
+  for (let i=0; i<=100; i++) {
+    const f=i/100;
+    assert.ok(!site.push({x:105277.1+32.2*f,z:62311.9+.9*f},1.3));
+    assert.ok(!site.push({x:105309.3+4.7*f,z:62312.8+13.3*f},1.3));
+  }
+}
+
+{
+  const {pads} = JSON.parse(fs.readFileSync('public/data/korea-atlas.json')).cfg;
+  const n=105, cover=new Uint8Array(n*n), miss=new Uint8Array(n*n);
+  for (const [id,tx,tz,rise] of [
+    ['jecheon-cheongpung-hanbyeongnu',105,62,1.3],
+    ['namwon-gwanghallu',35,239,.4]
+  ]) {
+    const e=get(id), x0=tx*1000-20, z0=tz*1000-20;
+    const [, ,anchor,cells] = pads.find(([x,z]) => x===tx && z===tz);
+    assert.ok(cells.length<=9);
+    for (const [off] of cells) {
+      const q=anchor+off, x=q%n, z=Math.floor(q/n);
+      assert.ok(x>=5 && x<n-5 && z>=5 && z<n-5,'outside adjacent terrain tiles');
+    }
+    const h=new Float32Array(n*n).fill(200), sample=(x,z)=>sampleTri(h,n,n,x0,z0,10,x,z,cover);
+    const q=anchor+cells[0][0];
+    cover[q]=3;
+    h[q]=192;
+    terracePads(tx,tz,h,cover,miss,pads);
+    assert.equal(h[q],192,'water remains intact');
+    cover[q]=0;
+    h.fill(200);
+    if (tx===105) {
+      miss[anchor]=1;
+      terracePads(tx,tz,h,cover,miss,pads);
+      assert.ok(h.every(v=>v===200),'already level offline');
+      miss[anchor]=0;
+    }
+    terracePads(tx,tz,h,cover,miss,pads);
+    const c=Math.cos(e.ry), s=Math.sin(e.ry), y=sample(e.x,e.z);
+    const clear=(x,z,top)=>y+e.yOff+top-sample(e.x+c*x+s*z,e.z-s*x+c*z);
+    if (tx===105) {
+      assert.ok(clear(-13.15,0,westStep)>.28 && clear(-13.15,0,westStep)<.5,'unburied west step');
+    } else for (const x of [-1.235,.065,1.365]) {
+      assert.ok(clear(x,-11.26,northLanding)>.12,'clear across northern landing');
+    }
+
+    // Legacy cached z12 heights stayed on the GLB and collision tops when
+    // a z14 terrain tile arrived. Exercise the actual manager at low spec.
+    quality=.6;
+    const tops=e.footprints.map(f=>f.top-e.y);
+    ground.set(e.x,y-rise);
+    e.nearLoaded=true;
+    lm.update(e);
+    assert.ok(Math.abs(e.y-y+rise)<.001,'first terrain');
+    ground.set(e.x,y);
+    for (let i=0; i<30; i++) lm.update(e);
+    assert.ok(Math.abs(e.nearGroup.position.y-y-e.yOff)<.001,'terrain replacement');
+    e.footprints.forEach((f,i)=>assert.ok(Math.abs(f.top-y-tops[i])<.001,'collision follows replacement'));
+    e.nearLoaded=false;
   }
 }
 

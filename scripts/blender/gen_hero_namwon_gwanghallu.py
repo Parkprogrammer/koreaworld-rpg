@@ -1,6 +1,6 @@
 """Original Gwanghallu exterior. Run with Blender --background --python."""
 
-from math import ceil
+from math import ceil, sin
 from pathlib import Path
 from random import Random
 from subprocess import run
@@ -13,7 +13,7 @@ from mathutils import Vector
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from gen_hero_jecheon_cheongpung_hanbyeongnu import (
-    PALETTE, box, bracket, mesh, parts, post, random, tube,
+    PALETTE, box, bracket, mesh, parts, post, random, ring_faces, tube,
 )
 
 ASSET = "namwon-gwanghallu"
@@ -145,31 +145,47 @@ def roof(group, center, half_length, half_depth, ridge_half, gable_depth,
 
 
 def stone_pier(group, x, y):
-    box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
-    profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
+    # KHS pond elevation: only the corner piers stand on exposed shoes.
+    if y == FRONT and x in MAIN_X:
+        if x in MAIN_X[1:-1]:
+            random.random()  # Preserve the other stones' seeded variation.
+            profile = [(0.16, 0.355), (FLOOR-0.11, 0.255)]
+        else:
+            box(group, "stone", (x, y, 0.26), (0.94, 0.88, 0.20), 0.19)
+            profile = [(0.34, 0.385), (FLOOR-0.11, 0.29)]
+        state = random.getstate()
+        # Keep these small ends with the plaque through body simplification.
+        box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
+        random.setstate(state)
+    else:
+        box(group, "stone", (x, y, 0.24), (0.79, 0.77, 0.22), 0.19)
+        profile = [(0.32, 0.33), (0.54, 0.28), (FLOOR-0.11, 0.235)]
     vertices = [(x+sx*r, y+sy*r, z) for z, r in profile
                 for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
-    faces = []  # Both ends sit inside the footing and deck.
-    for base in (0, 4):
+    faces = []  # Ends are enclosed by the platform or shoe and the deck.
+    for base in range(0, len(vertices)-4, 4):
         for i in range(4):
             a, b = base+i, base+(i+1)%4
             faces.append((a, b, b+4, a+4))
     mesh(group, "stone", vertices, faces, 0.20)
 
 
-def seated_post(group, x, y, levels, sides):
+def seated_post(group, x, y, levels, sides, *, covered=True):
     """Keep the shared post profile and omit only faces inside other solids."""
     _, faces, colors, shading = parts[group]
     start = len(faces)
     post(group, "wood", x, y, levels, sides)
     for values in (faces, colors, shading):
         del values[start]
+        if covered:
+            # Handrail, perimeter capital or corner seat encloses the top.
+            values.pop()
 
 
-def timber(group, x, y, base, top, radius):
+def timber(group, x, y, base, top, radius, *, covered=False):
     seated_post(group, x, y, [(base, radius, radius),
          (base+(top-base)*0.32, radius*1.03, radius*1.03),
-         (top, radius*0.82, radius*0.82)], 12)
+         (top, radius*0.82, radius*0.82)], 12, covered=covered)
 
 
 def pierced_apron(group, center, pitch, fixed, along_x, first, last):
@@ -225,7 +241,9 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
     def member(color, along, level, length, depth, height):
         xy = (along, fixed) if along_x else (fixed, along)
         plan = (length, depth) if along_x else (depth, length)
-        box(group, color, (*xy, FLOOR+level), (*plan, height))
+        # Short infill blocks overlap both continuous horizontal strips.
+        box(group, color, (*xy, FLOOR+level), (*plan, height),
+            buried_ends=level == 0.19)
 
     member("wood", (start+end)/2, 0.05, span, 0.18, 0.14)
     member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
@@ -241,9 +259,15 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
             member("trim", along, 0.19, 0.39, 0.11, 0.11)
     for i, along in enumerate(positions):
         x, y = (along, fixed) if along_x else (fixed, along)
+        if (not along_x and x == 17.72 and i == 0) or (
+                along_x and fixed == 0.24 and i == sections):
+            # The perpendicular rail already supplies this corner upright.
+            for _ in range(5):
+                random.random()
+            continue
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
-             (FLOOR+0.68, 0.071, 0.071)]
+             (FLOOR+0.68, 0.069, 0.069)]
         if 0 < i < sections:
             seated_post(group, x, y, levels, 4)
         else:
@@ -253,11 +277,13 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
 def frame(group, xs, ys, top, radius, tiers, piers):
     for x, y in piers:
         stone_pier(group, x, y)
-        timber(group, x, y, FLOOR-0.07, top, radius)
+        timber(group, x, y, FLOOR-0.07, top, radius,
+               covered=x in (xs[0], xs[-1]) or y in (ys[0], ys[-1]))
         if y in (ys[0], ys[-1]):
             bracket(group, x, y, top, -1 if y == ys[0] else 1, 1, tiers)
         if x in (xs[0], xs[-1]):
-            bracket(group, x, y, top, -1 if x == xs[0] else 1, 0, tiers)
+            bracket(group, x, y, top, -1 if x == xs[0] else 1, 0, tiers,
+                    shared_cap=y in (ys[0], ys[-1]))
     for y in (ys[0], ys[-1]):
         for z, h, c in ((top-0.12, 0.32, "jade"), (top+0.27, 0.30, "trim")):
             box(group, c, ((xs[0]+xs[-1])/2, y, z), (xs[-1]-xs[0]+0.36, 0.38, h))
@@ -269,13 +295,68 @@ def frame(group, xs, ys, top, radius, tiers, piers):
             (0.30, ys[-1]-ys[0]+0.48, 0.30))
 
 
+def front_plaque():
+    """S33, recorded width and estimated visible height. Original block strokes, no traced script."""
+    group = "front-plaque"
+    state = random.getstate()
+    # Local horizontal and vertical offsets from the central bay center.
+    def panel(color, points, faces):
+        mesh(group, color, [(x+0.065, -depth, z+5.10) for x, z, depth in points], faces)
+
+    def corners(w, h, depth):
+        return [(x*w/2, z*h/2, depth) for x, z in [(-1,-1), (1,-1), (1,1), (-1,1)]]
+
+    # Four mitres, bevel down to the black field, closed back against beam.
+    loops = [corners(2.98, 1.14, 5.62), corners(2.98, 1.14, 5.90),
+             corners(2.94, 1.10, 5.90), corners(2.92, 1.08, 5.872)]
+    panel("wood", sum(loops, []), ring_faces(4, 4)[:-1])
+    panel("plaque", loops[-1], [(0, 1, 2, 3)])
+
+    def paint(color, outline, depth):
+        panel(color, [(x, z, depth) for x, z in outline], [tuple(range(len(outline)))])
+
+    # Read right to left. The smaller signature is omitted.
+    def character(cx, strokes):
+        # Separate crossing strokes by more than one quantization step.
+        for layer, (x, y, u, v) in enumerate(strokes):
+            a = Vector((cx+(x-5)*0.078, (5-y)*0.083))
+            b = Vector((cx+(u-5)*0.078, (5-v)*0.083))
+            d = (b-a).normalized()
+            n = Vector((-d.y, d.x))*0.032
+            paint("lime", [a-n-d*0.008, b-n*0.78+d*0.006,
+                           b+n*0.78+d*0.006, a+n-d*0.008], 5.875+layer*0.0012)
+
+    character(0, [  # 寒
+        (4.6,0,5.2,0.8), (1,1,9,1), (1,1,0.7,2.4), (9,1,8.6,2.2),
+        (3.4,1.8,3.4,5.8), (6.6,1.8,6.6,5.8), (2,2.7,8,2.7),
+        (2,4.2,8,4.2), (0.4,5.8,9.6,5.8), (3.4,5.8,0.4,8.4),
+        (6.6,5.8,9.6,8.4), (4.4,7,5.8,7.9), (3.5,8.8,6.3,10)])
+    character(0.94, [  # 廣
+        (5,0,5.6,0.8), (1.5,1,9.7,1), (1.5,1,1.3,6.6), (1.3,6.6,0,9.9),
+        (2,2.6,9.6,2.6), (4,1.7,4,4), (7.7,1.7,7.7,4), (2,4,9.8,4),
+        (3,5.2,8.9,5.2), (3,5.2,3,8.1), (8.9,5.2,8.9,8.1),
+        (3,6.6,8.9,6.6), (3,8.1,8.9,8.1), (5.9,4,5.9,8.1),
+        (4.5,8.6,2.2,10), (7.2,8.6,9.6,10)])
+    character(-0.94, [  # 樓
+        (0,3,3.3,3), (1.7,0,1.7,10), (1.7,3.3,0,7.3), (1.7,4,3.2,6),
+        (4.4,0.8,9,0.8), (4.4,0.8,4.4,3.4), (9,0.8,9,3.4),
+        (3.6,2.1,9.8,2.1), (4.4,3.4,9,3.4), (6.7,0,6.7,5.9),
+        (4.3,4.5,9.1,4.5), (4.3,4.5,4.3,5.9), (9.1,4.5,9.1,5.9),
+        (4.3,5.9,9.1,5.9), (3.4,7.1,10,7.1), (6,6.3,4.9,8.1),
+        (4.9,8.1,9.5,10), (8.6,7.1,7.2,8.9), (7.2,8.9,3.7,10)])
+    random.setstate(state)
+
+
 def main_pavilion():
     group = "main-pavilion"
-    box(group, "stone", (0, 0, 0.09), (16.25, 11.60, 0.18))
+    box(group, "stone", (0, 0, 0.09), (16.25, 11.80, 0.18))
     box(group, "deck", (0, 0, FLOOR-0.07), (16.08, 11.56, 0.14))
     for i in range(23):
         box(group, "deck", (-7.7+i*0.7, 0, FLOOR+0.003),
             (0.694, 11.51, 0.009), 0.17)
+        # Each plank bottom lies inside the solid deck.
+        for channel in parts[group][1:]:
+            del channel[-6]
     piers = [(x, y) for x in MAIN_X for y in MAIN_Y
              if x in (MAIN_X[0], MAIN_X[-1]) or y in (MAIN_Y[0], MAIN_Y[1], MAIN_Y[-1])]
     frame(group, MAIN_X, MAIN_Y, 5.38, 0.24, 2, piers)
@@ -297,18 +378,76 @@ def main_pavilion():
         random.random()
         random.random()
         pond_rail(group, a, b, 5.75, True, pierced=True)
-    box(group, "wood", (0.06, -5.85, 5.22), (2.20, 0.14, 0.61))
-    box(group, "plaque", (0.06, -5.93, 5.22), (2.06, 0.04, 0.48))
+    front_plaque()
+    for _ in range(2):  # Keep the previous two board color samples.
+        random.random()
     for x in (-9.16, 9.16):
         for y in (-7.52, 7.52):
             if x > 0 and y < 0:
                 # The south-east pole sits beside the shared deck and wing roof.
                 y = -7.34
-            post(group, "stone", x, y, [(0, 0.21, 0.21), (0.48, 0.13, 0.13)], 8)
-            timber(group, x, y, 0.42, 6.27, 0.077)
+            # Estimated stepped shoes and eave seats from KHS A-06 and A-07.
+            post(group, "stone", x, y, [(0, 0.24, 0.24), (0.16, 0.24, 0.24),
+                 (0.16, 0.20, 0.20), (0.29, 0.22, 0.22), (0.66, 0.13, 0.13)], 8)
+            top = 6.12 + (8.08-abs(y))*0.40
+            timber(group, x, y, 0.64, top, 0.10, covered=True)
+            # Connect the pole to the fascia beneath the rising tile surface.
+            sign = 1 if y > 0 else -1
+            seat = [(x+dx, sign*d, 6.12+(8.08-d)*0.40+dz)
+                    for d in (8.08, 7.02)
+                    for dx, dz in ((-0.11, -0.10), (0.11, -0.10),
+                                   (0.11, 0.10), (-0.11, 0.10))]
+            state = random.getstate()
+            mesh(group, "jade", seat, ring_faces(4, 2))
+            random.setstate(state)
     # KHS south elevation A-06 shows a shallow rise across the span.
     roof("main-roof", (0, 0), 10.45, 8.10, 7.05, 4.4, 6.10, 8.04, 11.29,
          ridge_exponent=2)
+
+
+def wing_masonry(group):
+    """Pond side fieldstones in ochre pointing, KHS 2015. Other faces inferred."""
+    # Retain the six-course return and back colors without buried block faces.
+    left, right, front, back = 10.32, 16.15, -5.12, -2.785
+    for row in range(6):
+        low = 0.17 + row*0.35
+        for i in range(11):
+            x = left + i*0.53
+            points = [(x+dx, y, z) for z in (low, low+0.35)
+                      for y in (front, back) for dx in (0, 0.53)]
+            faces = [(2, 6, 7, 3)]
+            if i == 0:
+                faces.append((0, 4, 6, 2))
+            if i == 10:
+                faces.append((1, 3, 7, 5))
+            mesh(group, "stone", points, faces, 0.22)
+
+    state = random.getstate()
+    PALETTE.update(pointing=(0.39, 0.185, 0.087), fieldstone=(0.29, 0.215, 0.145))
+    mesh(group, "pointing", [(x, front, z) for z in (0.17, 2.27)
+                             for x in (left, right)], [(0, 1, 3, 2)])
+    rng = Random(281)
+    # Larger stones at the foot, shallow courses immediately under the deck.
+    levels = (0.18, 0.56, 0.89, 1.17, 1.44, 1.65, 1.89, 2.10, 2.25)
+    for lo, hi, count in zip(levels, levels[1:], (7, 8, 10, 11, 13, 12, 13, 14)):
+        pitch = (right-left)/count
+        edges = [left] + [left+pitch*(i+rng.uniform(-0.24, 0.24))
+                          for i in range(1, count)] + [right]
+        for a, b in zip(edges, edges[1:]):
+            # Keep shallow relief with the plaque through body simplification.
+            def cut():
+                return rng.uniform(.09, .33)
+            outline = ((.025, cut()), (cut(), .05), (1-cut(), .05), (.975, cut()),
+                       (.975, 1-cut()), (1-cut(), .95), (cut(), .95), (.025, 1-cut()))
+            points = []
+            for u, v in outline:
+                x = a+(u+rng.uniform(-.018, .018))*(b-a)
+                z = lo+(v+rng.uniform(-.035, .035))*(hi-lo)
+                # A continuous displacement keeps neighboring joints aligned.
+                z += .037*sin(5*x+9*z)*sin(1.51*(z-.18))
+                points.append((x, front-.003, z))
+            mesh("front-plaque", "fieldstone", points, [tuple(range(8))], 0.48)
+    random.setstate(state)
 
 
 def east_wing():
@@ -319,12 +458,7 @@ def east_wing():
     box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])
-    rng = Random(281)
-    for row in range(6):
-        for i in range(11):
-            x = 10.32 + (i+0.5+(row%2)*0.3)*0.53
-            box(group, "stone", (x, -4.11+rng.uniform(-0.035, 0.035), 0.31+row*0.36),
-                (0.53, 2.65, 0.357), 0.22)
+    wing_masonry(group)
     for y in (-4.93, -1.44):
         box(group, "jade", (13.17, y, 3.36), (5.78, 0.10, 1.97))
         for i in range(11):
@@ -380,13 +514,13 @@ def north_stair():
         for z in (2.04, 2.82, 3.95):
             box(group, "wood", (x, 6.68, z), (.16, 2.46, .115))
         for i in range(1, 13):
-            box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12))
+            box(group, "wood", (x, 5.64+i*.16, 3.38), (.045, .045, 1.12), buried_ends=True)
         for y, base, count in ((9.135, middle-.10, 4), (11.59, low+.03, 9)):
             for dz in (0, .44, .81):
                 box(group, "wood", (x, y, base+dz), (.12, 2.46, .09))
             for i in range(count):
                 box(group, "wood", (x, y+1.98*(i/(count-1)-.5), base+.405),
-                    (.055, .055, .81))
+                    (.055, .055, .81), buried_ends=True)
 
     # End the lowest landing at the existing garden collision line.
     # Its corner posts stand 0.10 m farther out.
@@ -413,6 +547,15 @@ def export():
     main_pavilion()
     east_wing()
     north_stair()
+    # Both outer poles are visible in the KHS east photo and A-09.
+    # Build last so existing painted timber keeps its seeded variation.
+    for side in (-1, 1):
+        x, y = 18.40, -2.72 + side*3.99
+        group = "yoseongak-eave-supports"
+        post(group, "stone", x, y, [(0, .23, .23), (.12, .23, .23),
+             (.20, .17, .17), (.54, .116, .116)], 8)
+        seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
+        box(group, "jade", (x, y, 4.89), (.21, 1.02, .20))
 
     material = bpy.data.materials.new("Painted timber, stone and tile")
     material.use_nodes = True
@@ -444,17 +587,42 @@ def export():
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    # Disconnected paint quads must face the pond after normal recalculation.
+    plaque = bpy.data.objects["front-plaque"].data
+    for face in plaque.polygons:
+        if face.center.y < -5.87 and face.normal.y > 0:
+            face.flip()
+    plaque.update()
     bpy.ops.object.select_all(action="SELECT")
+    board = bpy.data.objects["front-plaque"]
+    board.select_set(False)
     bpy.ops.object.join()
     bpy.context.object.name = ASSET
     bpy.context.object.data.name = ASSET
     with TemporaryDirectory() as directory:
         raw = Path(directory) / f"{ASSET}.glb"
+        # Simplify the building alone. At building scale the optimizer removes
+        # individual painted strokes, so join the board before final quantization.
+        pack = str(ROOT / "node_modules/.bin/gltfpack")
+        body = Path(directory) / "body.glb"
         bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_yup=True,
-                                 export_animations=False)
-        run([str(ROOT / "node_modules/.bin/gltfpack"), "-i", str(raw),
-             "-o", str(ROOT / "public/models/heroes" / raw.name),
-             "-vp", "15", "-si", "0.70", "-se", "0.006", "-kn", "-km"], check=True)
+                                  use_selection=True, export_animations=False)
+        run([pack, "-i", str(raw), "-o", str(body), "-vp", "15", "-si", "0.70",
+             "-se", "0.006", "-kn", "-km"], check=True)
+        bpy.ops.object.delete()
+        bpy.ops.import_scene.gltf(filepath=str(body))
+        building = next(o for o in bpy.context.selected_objects if o.type == "MESH")
+        building.data.materials[0] = material
+        building.data.color_attributes[0].name = "Color"
+        board.select_set(True)
+        bpy.context.view_layer.objects.active = board
+        bpy.ops.object.join()
+        board.name = ASSET
+        board.data.name = ASSET
+        bpy.ops.export_scene.gltf(filepath=str(raw), export_format="GLB", export_yup=True,
+                                  use_selection=True, export_animations=False)
+        run([pack, "-i", str(raw), "-o", str(ROOT / "public/models/heroes" / raw.name),
+             "-vp", "15", "-kn", "-km"], check=True)
     run(["node", "scripts/watermark-assets.mjs", "--file",
          str(ROOT / "public/models/heroes" / raw.name)], cwd=ROOT, check=True)
 

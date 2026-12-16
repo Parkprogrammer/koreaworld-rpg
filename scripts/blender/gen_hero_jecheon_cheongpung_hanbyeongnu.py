@@ -45,13 +45,17 @@ def mesh(group, color, vertices, faces, variation=0, smooth=False):
     colors.extend([(tuple(channel * multiplier for channel in PALETTE[color]) + (1,))] * len(faces))
 
 
-def box(group, color, center, size, variation=0, *, buried_ends=False):
+def box(group, color, center, size, variation=0, *, buried_ends=False, buried_back=False, buried_top=False):
     x, y, z = center
     a, b, c = (value / 2 for value in size)
     points = [(x + sx*a, y + sy*b, z + sz*c) for sz in (-1, 1)
               for sx, sy in [(-1, -1), (1, -1), (1, 1), (-1, 1)]]
     faces = [(3, 2, 1, 0), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5),
              (2, 3, 7, 6), (3, 0, 4, 7)]
+    if buried_back:
+        del faces[3]  # +X face covered by the next, higher step
+    if buried_top:
+        del faces[1]
     mesh(group, color, points, faces[2:] if buried_ends else faces, variation)
 
 
@@ -96,9 +100,9 @@ def tube(group, color, path, radius, sides=6, variation=0):
     mesh(group, color, points, ring_faces(sides, len(path)), variation)
 
 
-def platform(x0, x1, y0, y1, height):
-    box("plinth", "stone", ((x0+x1)/2, (y0+y1)/2, height/2),
-        (x1-x0-0.29, y1-y0-0.29, height))
+def platform(x0, x1, y0, y1, height, *, skirt=0):
+    box("plinth", "stone", ((x0+x1)/2, (y0+y1)/2, (height-skirt)/2),
+        (x1-x0-0.29, y1-y0-0.29, height+skirt))
     for axis, fixed, start, end in (
         (0, y0+0.12, x0, x1), (0, y1-0.12, x0, x1),
         (1, x0+0.12, y0+0.21, y1-0.21), (1, x1-0.12, y0+0.21, y1-0.21),
@@ -110,7 +114,7 @@ def platform(x0, x1, y0, y1, height):
             x, y = (along, fixed) if axis == 0 else (fixed, along)
             radii = (pitch*0.57, 0.19) if axis == 0 else (0.19, pitch*0.57)
             post("plinth", "stone", x, y,
-                 [(0, *radii),
+                 [(-skirt, *radii),
                   (height+random.uniform(-0.04, 0.02), *(r*0.88 for r in radii))],
                  7, 0.13)
 
@@ -128,7 +132,7 @@ def deck(group, x0, x1, half_depth, level, fascia_end=None):
             (x1-x0, 0.19, 0.29))
 
 
-def rail(group, start, end, level, intervals=None):
+def rail(group, start, end, level, intervals=None, *, shared_end=False):
     a = Vector((*start, level))
     b = Vector((*end, level))
     span = (b-a).length
@@ -145,7 +149,7 @@ def rail(group, start, end, level, intervals=None):
     else:
         outward = Vector((1 if start[0] > 0 else -1, 0))
     count = intervals or ceil(span/0.62)
-    for i in range(count+1):
+    for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
         post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
@@ -153,6 +157,11 @@ def rail(group, start, end, level, intervals=None):
              seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
+    if shared_end:
+        # Preserve subsequent timber colors and footing relief. The omitted
+        # shoe and cap used one sample per side and one tint each.
+        for _ in range(4+1+6+1):
+            random.random()
 
 
 def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False, wing=False):
@@ -193,9 +202,12 @@ def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False, wing=False):
         box(group, "ochre", (x+dx, y+dy, height+0.10), (0.25, 0.25, 0.043))
 
 
-def roof_face(group, surface, width, *, double_eave=False, hip=False, flat_center=False):
+def roof_face(group, surface, width, *, double_eave=False, hip=False, fitted=False):
     """Build the roof skin with integral barrel tile relief above a timber soffit."""
-    rows = 6
+    # Only the Jecheon hall uses these fitted profiles. Keep the original
+    # soffit sampling, eave chords and rafter heels on other landmarks.
+    # The adjoining long slope has three courses below the hip break.
+    rows = 3 if hip and fitted else 6
     columns = ceil(width/0.36)
     pitch = 2/columns
 
@@ -217,11 +229,14 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False, flat_cente
         indices = [(i*2, i*2+2, i*2+3, i*2+1) for i in range(rows)]
         mesh(group, "tile", strip, [face[::-1] for face in indices] if flip_top else indices, shade, smooth=True)
 
-    # The wing underside is straight from eave to ridge at each station.
-    soffit_rows = rows if double_eave else 1
-    soffit = [point(i/4, row/soffit_rows, -0.15) for row in range(soffit_rows+1) for i in range(-4, 5)]
-    panels = [(9*row+i, 9*(row+1)+i, 9*(row+1)+i+1, 9*row+i+1)
-              for row in range(soffit_rows) for i in range(8)]
+    # Follow the wing's curved tile courses and lifted ends. A straight
+    # chord through the gable breaks through the tiles near mid-slope.
+    samples = [i/4 for i in range(-4, 5)]
+    soffit_rows = rows if double_eave else (3 if fitted else 1)
+    step = len(samples)
+    soffit = [point(u, row/soffit_rows, -0.15) for row in range(soffit_rows+1) for u in samples]
+    panels = [(i, i+step, i+step+1, i+1)
+              for row in range(soffit_rows) for i in range(row*step, (row+1)*step-1)]
     mesh(group, "wood", soffit, panels if flip_top else [face[::-1] for face in panels])
     # Close the tile ends with a fascia following the same lifted eave.
     # Opposite slopes meet exactly under the ridge. Only hips need a head closure.
@@ -236,10 +251,13 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False, flat_cente
     # roof. Use horizontal distances so the hip and long faces share a section.
     depth = (Vector(surface(0, 0.1))-Vector(surface(0, 0))).xy.length * 10
 
+    heel = 5.09 if fitted else 5.02
+    rafter = .64 if fitted else 1.10
+
     def timber(u, inset, drop, length, rise, section, end_color):
         a = Vector(point(u, inset/depth, -drop))
         b = Vector(point(u, (inset+length)/depth))
-        b.z = a.z + rise if rise is not None else (5.02 if double_eave else 3.93)
+        b.z = a.z + rise if rise is not None else (heel if double_eave else 3.93)
         cross = Vector((0, 0, 1)).cross(b-a).normalized()
         verts = [v + cross*x + Vector((0, 0, z)) for v in (a, b) for x, z in section]
         faces = ring_faces(len(section), 2)
@@ -252,7 +270,7 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False, flat_cente
     inset = .42 if double_eave else .04
     drop = .34 if double_eave else .24
     # Across the central chord the eighth-power lift stays below 0.19 mm.
-    edge = 3 if flat_center else 2  # Other roofs may need the inner samples.
+    edge = 3 if fitted else 2
     stations = [i/8 for i in range(-8, 9) if i == 0 or abs(i) >= edge]
     tube(group, "wood", [point(u, 0, -.15) for u in stations], .065, 4)
     tube(group, "trim", [point(u, inset/depth, -drop+.105) for u in stations], .052, 4)
@@ -260,7 +278,8 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False, flat_cente
         u += pitch/2
         if double_eave:
             timber(u, .015, .235, .68, .24, square, "trim")
-        timber(u, inset, drop, 1.10 if double_eave else .86, None, round_end, "ochre")
+        # Seat main heels inside the projected beam, clear of its underside.
+        timber(u, inset, drop, rafter if double_eave else .86, None, round_end, "ochre")
 
 
 def gable_finish(side, rim, gable):
@@ -412,6 +431,20 @@ def build_main():
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
     front_plaque()
     state = random.getstate()
+    # The upper green member spans the projecting seats in views 3309 and
+    # 3311. Join its returns at mitres without hidden end caps.
+    corners = [(-1, -1), (1, -1), (1, 1), (-1, 1)]
+    section = [(0.33, 4.95), (0.63, 4.95), (0.63, 5.17), (0.33, 5.17)]
+    frame = [(sx*(xs[-1]+d), sy*(ys[-1]+d), z)
+             for sx, sy in corners for d, z in section]
+    faces = []
+    for i in range(4):
+        current, following = 4*i, 4*((i+1) % 4)
+        for j in range(4):
+            k = (j+1) % 4
+            faces.append((current+j, current+k, following+k, following+j))
+    mesh("main-frame", "jade", frame, faces)
+    random.setstate(state)
     floor_frame(xs)
     # Survey p. 228, supports 18, 17 and 15 stop under the floor.
     for x in xs[1:-1]:
@@ -446,8 +479,8 @@ def build_main():
                 lower_height(t)+u**8*(0.46-0.29*t))
 
     for side in (-1, 1):
-        roof_face("main-hip-and-gable-roof", lambda u, t: long_slope(u, t, side), edge_x*2, double_eave=True, flat_center=True)
-        roof_face("main-hip-and-gable-roof", lambda u, t: end_hip(u, t, side), edge_y*2, double_eave=True, hip=True, flat_center=True)
+        roof_face("main-hip-and-gable-roof", lambda u, t: long_slope(u, t, side), edge_x*2, double_eave=True, fitted=True)
+        roof_face("main-hip-and-gable-roof", lambda u, t: end_hip(u, t, side), edge_y*2, double_eave=True, hip=True, fitted=True)
         rim = [long_slope(side, i/12, -1) for i in range(6, 13)]
         rim += [long_slope(side, i/12, 1) for i in range(11, 5, -1)]
         gable = rim + [end_hip(i/8, 1, side) for i in range(7, -8, -1)]
@@ -490,11 +523,71 @@ def wing_support(x, y, level, number):
     mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.14)
 
 
+def entrance_stair(landing):
+    # Survey p. 230 and Commons 3311 show three stone courses, then an
+    # open timber flight. The landing itself forms the last tread.
+    group = "wing-stairs"
+    back = -12.66
+    rise = (landing-0.19)/5
+    # In 3311 the visible top stone flares past the course underneath.
+    # Estimate the opposite shoulder by reflection.
+    for i, (foot, crown) in enumerate(((1.55, 1.55), (1.49, 1.49), (1.49, 1.61))):
+        front = -13.24 + i*0.20
+        base = 0.19 + i*rise
+        points = [(x, y, z) for z, width in ((base, foot), (base+rise, crown))
+                  for x, y in ((front, -width/2), (back, -width/2),
+                               (back, width/2), (front, width/2))]
+        mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.09)
+
+    # The lower ends bed into the top stone. The upper ends seat in the
+    # landing edge. Leave daylight behind and below the intermediate tread.
+    sill = 0.19+3*rise
+    for side in (-1, 1):
+        points = [(x, side*0.59+dy, top+dz) for dz in (-0.24, 0)
+                  for x, top, dy in ((-12.82, sill, -0.045),
+                                     (-12.13, landing, -0.045),
+                                     (-12.13, landing, 0.045),
+                                     (-12.82, sill, 0.045))]
+        faces = ring_faces(4, 2)
+        mesh(group, "wood", points, [faces[i] for i in (0, 1, 2, 3, 5)])
+    top = (sill+landing)/2
+    points = [(x, y, z) for z in (top-0.065, top)
+              for x, y in ((-12.46, -0.56), (-12.24, -0.56),
+                           (-12.24, 0.56), (-12.46, 0.56))]
+    state = random.getstate()
+    faces = ring_faces(4, 2)
+    mesh(group, "deck", points, [faces[i] for i in (0, 2, 4, 5)])
+    random.setstate(state)  # Keep subsequent timber tints stable.
+
+
+def stair_verge(slope):
+    """Exposed entrance gable in 3311. Sections and tile pitch are estimates."""
+    group = "wing-gabled-roof"
+    # Keep the ridge joint continuous. Follow the six courses of the roof skin.
+    curve = [slope(-1, 1-abs(i)/6, -1 if i < 0 else 1) for i in range(-6, 7)]
+    for color, outer, bottom, top in (("wood", -.055, -.32, -.045),
+                                      ("tile", -.083, -.085, .04)):
+        vertices = [(x+dx, y, z+dz) for x, y, z in curve
+                    for dx, dz in ((outer, bottom), (.105, bottom), (.105, top), (outer, top))]
+        mesh(group, color, vertices, ring_faces(4, len(curve)))
+    # Pale round tile faces stand proud of the dark bedding.
+    for side in (-1, 1):
+        for i in range(9):
+            x, y, z = slope(-1, (i+.5)/9, side)
+            vertices = [(x+dx, y+r*cos(j*pi/4), z+r*sin(j*pi/4))
+                        for dx, r in ((-.125, .073), (-.035, .086))
+                        for j in range(8)]
+            mesh(group, "tile", vertices, ring_faces(8, 2)[1:-1], smooth=True)
+            mesh(group, "lime", vertices[:8], [tuple(reversed(range(8)))], .12)
+
+
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
     xs = [-11.96, -10.16, -8.36, -6.56]
     lower, upper, main = 1.28, 1.64, 2.42
-    platform(-13.39, -6.21, -1.73, 1.73, 0.19)
+    # Leave the neighboring building at its own grade. The existing west apron
+    # extends into the fall at the low outer corner without extra faces.
+    platform(-13.39, -6.21, -1.73, 1.73, 0.19, skirt=.38)
     for i, (x, level) in enumerate(zip(xs, (lower, upper, upper, upper))):
         for y, number in ((-1.08, i+1), (1.08, 25-i)):
             wing_support(x, y, level, number)
@@ -512,16 +605,21 @@ def build_wing():
             top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
             box("wing-stairs", "deck", (x, 0, (top+level-0.13)/2),
-                (0.26, 2.34, top-level+0.13))
+                (0.26, 2.34, top-level+0.13), buried_back=step+1 < count)
+        # In views 3309 and 3311 three low caps lead into the first tall
+        # upright. The rail starts inboard of the entrance column.
+        rail_start = start+0.36 if level == lower else start
         for y in (-1.22, 1.22):
-            rail("wing-rails", (start, y), (end, y), level, intervals)
-    for i in range(5):
-        top = 0.19+(lower-0.19)*(i+1)/5
-        box("wing-stairs", "stone" if i < 2 else "deck",
-            (-13.34+(i+0.5)*0.24, 0, (top+0.19)/2), (0.25, 1.55, top-0.19))
+            rail("wing-rails", (rail_start, y), (end, y), level, intervals,
+                 shared_end=level == lower)
+    entrance_stair(lower)
     for y in (-1.08, 1.08):
-        box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31))
-        box("wing-frame", "wood", (-8.87, y, 3.93), (6.79, 0.32, 0.15))
+        box("wing-frame", "jade", (-8.87, y, 3.73), (6.79, 0.27, 0.31), buried_top=True)
+        # In 3311 the side purlins project under the stair-end verge.
+        # Seat the open rafter heels without moving the main roof junction.
+        verge, junction = -12.70, -5.475
+        box("wing-frame", "jade", ((verge+junction)/2, y, 3.93),
+            (junction-verge, 0.32, 0.15))
 
     # The stair-end view shows squared projecting timbers under the eaves.
     state = random.getstate()
@@ -536,9 +634,9 @@ def build_wing():
         return x, side*1.94*(1-t), z
 
     for side in (-1, 1):
-        roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44, flat_center=True)
-        for end in (-1, 1):
-            tube("wing-gabled-roof", "wood", [slope(end, i/12, side) for i in range(13)], 0.09)
+        roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44, fitted=True)
+        tube("wing-gabled-roof", "wood", [slope(1, i/12, side) for i in range(13)], 0.09)
+    stair_verge(slope)
     # Central ridge lift at one third of the half-span is under 0.04 mm.
     stations = [i/12 for i in range(-12, 13) if abs(i) >= 4 or i == 0]
     tube("wing-gabled-roof", "ridge", [slope(u, 1, 1) for u in stations], 0.106)
@@ -596,6 +694,8 @@ def export():
                                  export_animations=False, export_attributes=False)
         run([str(ROOT / "node_modules" / ".bin" / "gltfpack"), "-i", str(raw),
              "-o", str(OUTPUT / raw.name), "-noq", "-kn", "-km", "-ke"], check=True)
+    run(["node", "scripts/watermark-assets.mjs", "--file", str(OUTPUT / raw.name)],
+        cwd=ROOT, check=True)
 
 
 if __name__ == "__main__":
