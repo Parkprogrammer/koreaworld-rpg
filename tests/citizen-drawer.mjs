@@ -1047,6 +1047,39 @@ try {
     assert.ok(await page.locator('#npc-prompt').evaluate(el => el.scrollWidth <= el.clientWidth));
   }
   console.log('[PASS] long citizen prompt clears landscape controls and open wish');
+  // Drive with the actual gauge, including touching portrait phones and safe insets.
+  await page.goto(base);
+  await page.addStyleTag({path:'src/mobile-touch.css'});
+  await page.evaluate(async () => {
+    document.body.innerHTML = `<div id="speed" style="display:block"><span id="spd">73</span><small>km/h</small></div>
+      <div id="speed-limit" style="position:fixed;width:44px;height:44px">50</div>
+      <div id="mb-top"><button id="mb-menu">M</button></div><div id="mini"></div>
+      <div id="spd-w"><span class="dn">Seogyo-dong</span><span class="gu">Mapo-gu</span></div>`;
+    window.fuelGauge = (await import('./app-ext/fleet.js')).fuelGauge;
+  });
+  for (const [width,height,inset] of [[844,390,0],[844,340,47],[568,320,0],[390,844,0],[360,740,0],[320,568,0]]) {
+    await page.setViewportSize({width,height});
+    for (const [speed,fuel] of [[73,100],[138,9],[222,100],[222,null]]) {
+      const result = await page.evaluate(({speed,fuel,inset}) => {
+        document.body.classList.toggle('mb-land',innerWidth > innerHeight);
+        document.body.classList.toggle('mb-port',innerWidth <= innerHeight);
+        for (const side of ['l','r']) document.body.style.setProperty('--mb-'+side,inset+'px');
+        document.getElementById('spd').textContent = speed;
+        window.fuelGauge(fuel !== null,fuel,100);
+        const boxes = Array.from(document.querySelectorAll('#mb-menu,#speed,#speed-limit,#mini,#spd-w'),e=>e.getBoundingClientRect());
+        const speedBox = document.getElementById('speed').getBoundingClientRect();
+        const fields = Array.from(document.querySelectorAll('#speed>*'),e=>e.getBoundingClientRect()).filter(r=>r.width);
+        const gap = (a,b) => Math.max(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom);
+        const clear = (list,pad) => list.every((a,i)=>list.slice(i+1).every(b=>gap(a,b)>=pad));
+        return {clear:clear(boxes,2), visible:fields.length===(fuel===null ? 2 : 3) && clear(fields,0) &&
+          fields.every(r=>r.left>=speedBox.left && r.right<=speedBox.right+.01 && r.bottom<=speedBox.bottom+.01),
+          boxes:boxes.map(r=>[r.x,r.y,r.right,r.bottom]),fields:fields.map(r=>[r.x,r.y,r.right,r.bottom])};
+      },{speed,fuel,inset});
+      assert.ok(result.clear && result.visible, JSON.stringify({width,speed,fuel,...result}));
+    }
+  }
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] speed, fuel, local limit, place and map clear at six touch sizes');
 } finally {
   await browser.close();
 }
