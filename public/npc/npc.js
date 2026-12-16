@@ -1714,7 +1714,7 @@ export function createNpcManager(
             speed = pair.match(a,speed,playerPos,dxP,dzP,lx,lz,simT,dt);
           else if (canPass && pair.actor === a)
             speed = pair.pace(a, speed, (dxP * lx + dzP * lz) / dt);
-          const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0);
+          const steer = !rw && !g && flow.steer(a, lx, lz, speed, dt, sideBySide ? pair.shoulder : 0, playerPos, dxP, dzP);
           if (steer) {
             lx = steer.fx; lz = steer.fz;
             if (steer.yielding && !a._np && a.vi - a.d >= 0 && a.vi - a.d < nV) {

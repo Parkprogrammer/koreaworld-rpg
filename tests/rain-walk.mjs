@@ -220,6 +220,38 @@ for (const hz of [15,30,60,120]) {
   }
   assert.equal(done,'stroll',hz+' Hz');
 }
+// Repeat the Hongdae handoff with a third citizen waiting alongside.
+// The lane is 1.48 m wide here. Neither shoulder may enter the bump radius.
+for (const hz of [15,30,60,120]) for (const sign of [-1,1]) {
+  const {a,p,pair}=street(hz,()=>true,()=>true,true);
+  const bystander={x:-1.16*sign,y:a.y,z:1.95};
+  Object.assign(a,{yaw:.98*sign,vi:1,_tx:0,_tz:9.964,rainBit:MEET_STREET});
+  p.x=.5651*sign; p.z=-2.4923;
+  const dt=1/hz, dx=Math.sin(-.05488)*sign*1.4*dt, dz=Math.cos(.05488)*1.4*dt;
+  const flow=pedestrianFlow(()=>true);
+  for (let i=0;i<hz/2;i++) pair.readOffer(a,i*dt,dt);
+  let action;
+  for (let i=0;i<6*hz && !action;i++) {
+    flow.frame([a,bystander],dt);
+    p.x+=dx; p.z+=dz;
+    const gap=Math.hypot(a.x-p.x,a.z-p.z);
+    assert.ok(gap>.62,'do not step into the player');
+    if (!a.afterMeet && gap<1.44)
+      a.afterMeet={leg:a.vi,fx:0,fz:1,room:offerRoom(a,p,dx,dz,{kindAt:()=>2})};
+    const t=.6+i*dt, d=Math.hypot(a.x,a._tz-a.z), fx=-a.x/d, fz=(a._tz-a.z)/d;
+    if (!a.afterMeet) a.yaw*=1-4*dt;
+    else {
+      const speed=pair.match(a,1.34,p,dx,dz,fx,fz,t,dt);
+      const w=flow.steer(a,fx,fz,speed,dt,pair.shoulder,p,dx,dz);
+      const step=speed*dt*w.scale*turnStride(a,w.fx,w.fz,dt);
+      a.x+=step*w.fx; a.z+=step*w.fz;
+    }
+    assert.ok(Math.hypot(a.x-bystander.x,a.z-bystander.z)>.62,'leave the bystander room');
+    action=pair.step(a,p,dx,dz,t,dt);
+  }
+  assert.equal(action,'stroll',hz+' Hz');
+}
+
 // A visible reminder leaves the original invitation open if interrupted.
 // A completed walk stays spent across reloads, including legacy saves.
 {

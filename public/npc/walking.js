@@ -31,7 +31,7 @@ export function pedestrianFlow(canStep) {
 
   // 정면에서는 우측 통행, 이미 엇갈렸으면 가까운 쪽으로 통과한다.
   // 보도 밖으로 밀리거나 걸음을 멈춘 사람에게 다가가면 속도를 줄인다.
-  function steer(a, fx, fz, speed, dt, shoulder = 0) {
+  function steer(a, fx, fz, speed, dt, shoulder = 0, p, dx, dz) {
     const me = a._walk, x = floor(me.x / 4), z = floor(me.z / 4);
     me.intentX = fx; me.intentZ = fz;
     let turn = 0, brake = 1, offset = 0, facing = false, stopped = null;
@@ -100,6 +100,24 @@ export function pedestrianFlow(canStep) {
     // 나란히 설 수도 없는 좁은 길에서 서로 마주 보고 멈췄을 때만 한 사람이 돌아선다.
     me.blocked = !side && facing && brake < .08 ? (me.blocked || 0) + dt : 0;
     me.yielding = me.blocked > 2 && (abs(fx) > abs(fz) ? fx : fz) < 0;
+    // A stopped neighbour can make the usual sidestep cut across the
+    // player's lane. Only use the middle of a measured gap when walking
+    // parallel, with room for both shoulders and no need to brake.
+    if (stopped && p && brake === 1 && turn*shoulder < 0 && a.afterMeet?.room*shoulder > 0) {
+      const lane = a.afterMeet.room, stride = Math.hypot(dx,dz) || 1;
+      const ux = dx/stride, uz = dz/stride;
+      const playerGap = lane*((p.x-me.x)*uz - (p.z-me.z)*ux);
+      const otherGap = lane*((me.x-stopped.x)*uz - (me.z-stopped.z)*ux);
+      const alignment = ux*fx+uz*fz, drift = ux*fz-uz*fx;
+      if (alignment > .985 && playerGap > .55 && otherGap > .64 && playerGap+otherGap >= 1.44) {
+        const slope = lane*min(.38,max(-.38,(otherGap-playerGap)*1.7));
+        const mid = (slope*alignment-drift)/(alignment+slope*drift);
+        if (canStep(me.x+(fx-fz*mid)*.4, me.z+(fz+fx*mid)*.4, a)) {
+          side = mid;
+          a.afterMeet.sharedLane = true;
+        }
+      }
+    }
     const forward = side ? max(.25, brake) : brake;
     const inv = 1 / (sqrt(forward * forward + side * side) || 1);
     me.fx = (fx * forward - fz * side) * inv;
@@ -343,7 +361,9 @@ export function rainWalk(paved, remembers = () => false, dry = false) {
       const lateral = (dx*fz - dz*fx)*side / (dt*forward);
       const off = ((a._tx-a.x)*date.fz - (a._tz-a.z)*date.fx)*side;
       if (gap > -.55 && gap < 1.32 && abs(lateral)<.5) {
-        const turn = min(1.8, max(-.46, (.9-gap)*4-lateral));
+        // Ease back into step once we pass the person waiting by the kerb.
+        const limit = date.sharedLane && gap > .62 ? .42-lateral : 1.8;
+        const turn = min(limit, max(-.46, (.9-gap)*4-lateral));
         if (turn>0 ? off < .97 : off > -.95) shoulder = side*turn;
         if (gap < .72) return min(speed,1.04);
       }
