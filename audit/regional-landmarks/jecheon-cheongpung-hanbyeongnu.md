@@ -138,8 +138,18 @@ The [front](jecheon-cheongpung-hanbyeongnu-landing-front.jpg) and [oblique](jech
 
 2024년 4월 24일 조사 보고서 228쪽에서 익랑 기둥 네 쌍을 확인했다. 4번과 22번은 본루 기둥과 별개다. 2007년 10월 18일 사진 두 장을 참고해 기둥 한 쌍을 추가하고 경사 난간을 높이가 다른 수평 난간 두 줄로 바꿨다. 기둥 간격 1.80 m, 계단참 높이 1.28 m와 1.64 m, 난간 받침 수와 뒷면, 내부 두 단과 네 단의 디딤판 깊이 0.26 m는 추정이다. 단수와 깊이는 통로 안쪽 사진이 필요하다. 같은 시점의 전후 화면과 정면, 사선에서 마루와 공포, 지붕선과 익랑 연결을 대조했다. 다시 불러온 모형에서 광선 검사 58건을 통과했다. 중심과 방위, 지면 높이 확인 전까지 배치하지 않는다.
 
+### Stair wing foundations / 익랑 초석
+
+The [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) shows the relocated pavilion. On the plan, stone 1 has a compact, roughly square outline. Stones 2 and 3 extend into the passage, and 25 is longer across the wing than 1. The survey approach and [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) show the broad, low stones below narrower piers. [AKS](https://encykorea.aks.ac.kr/Article/E0056835) identifies natural footings, square stone piers and octagonal timber.
+
+[Before](jecheon-cheongpung-hanbyeongnu-footings-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-footings-after.jpg) use a 39 mm lens at Blender (-13.9, -7.3, 1.52) aimed at (-9.55, -1.08, 0.94). The eight nearly round pads now have individual shoulders. Their outlines, top levels of 0.29 and 0.32 m and taper from 0.44 to 0.38 m on the piers are estimates. The plan gives no stone sections. The [front](jecheon-cheongpung-hanbyeongnu-footings-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-footings-wing.jpg) retain the four open front bays, raised floor, paired main brackets and curved hip-and-gable roof above the lower three-bay stair wing seen in the [2007 front approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and survey.
+
+On Blender reimport, 32 upward rays from 0.24 m checked the seats just inside all pier corners. Another 24 sampled both pier widths and the wood above. The second pair used a 0.09 m horizontal offset below the landing to clear the fascia. All passed. The watermarked export is 1,286,472 bytes, 24,440 triangles, one draw and no images. Bounds remain 20.70 x 8.43 x 10.45 m. Keep unplaced pending center, grade and bearing checks.
+
+2024년 조사 보고서 228쪽과 230쪽, 2007년 10월 18일 사선 사진을 대조했다. 1번 초석은 네모에 가깝고 2번과 3번은 통로 안쪽으로 길다. 25번은 1번보다 익랑 폭 방향으로 길다. 여덟 초석의 윤곽을 각각 다르게 만들었다. 초석 윗면 높이 0.29 m와 0.32 m, 사각 돌기둥의 하단 폭 0.44 m와 상단 폭 0.38 m는 추정이다. 같은 시점에서 전후를 비교하고 정면과 사선에서 본루 네 칸, 마루와 공포, 지붕선과 익랑 세 칸을 확인했다. 다시 불러온 모형에서 초석 받침면 32곳과 돌기둥 및 팔각 나무 기둥 24곳을 검사했다. 중심과 지면 높이, 방위를 확인하기 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-Check the rear stair junction at [Namwon Gwanghallu](namwon-gwanghallu.md). Compare the descent behind the east wing in [November 2020 drawing A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) with [A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) and a dated north approach before revising the roof intersection. Verify bearing independently. Keep within 1,262,284 bytes, 35,532 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), check whether the rear rail beside the stair carries the pierced boards seen on the pond side. Compare the [November 2020 rear elevation A-07](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883604717379&type=T) with a dated north approach before changing the pattern. Verify bearing separately. Retain the current 1,087,496 bytes, 30,809 triangles and one draw as ceilings.
 
-다음은 남원 광한루 뒤쪽 계단과 지붕 연결부다. 2020년 11월 도면 A-09와 A-08을 촬영일이 확인된 북쪽 사진과 대조한 뒤 수정한다. 방위는 별도로 확인하고 1,262,284바이트, 삼각형 35,532개, 드로 콜 1회를 넘지 않는다.
+다음은 남원 광한루 뒤쪽 계단 옆 난간이다. 2020년 11월 배면도 A-07과 촬영일이 확인된 북쪽 사진에서 연못 쪽과 같은 투각 판이 보이는지 확인한 뒤 수정한다. 방위는 별도로 검증한다. 1,087,496바이트, 삼각형 30,809개, 드로 콜 1회 이내로 유지한다.

@@ -430,17 +430,45 @@ def build_main():
          [long_slope(i/8, 1, 1) for i in range(-8, 9)], 0.122)
 
 
+# Estimated shoulders around each pier in plan order (survey p. 228).
+# Front stones 2 and 3 extend inward. The back row has different long axes.
+WING_FOOTINGS = {
+    1: [(-30,-25), (32,-25), (32,31), (22,37), (-30,26)],
+    2: [(-28,-30), (14,-30), (43,-12), (46,10), (22,54), (-8,61), (-28,48)],
+    3: [(-27,-26), (38,-23), (43,-9), (32,10), (35,42), (12,48), (-27,39)],
+    4: [(-41,-16), (-18,-32), (25,-31), (32,30), (22,40), (-25,35)],
+    22: [(-29,-32), (18,-35), (29,-26), (28,40), (-23,39), (-30,22)],
+    23: [(-32,-36), (17,-52), (33,-12), (35,20), (23,34), (-31,32), (-26,-12)],
+    24: [(-28,-27), (18,-25), (35,-15), (37,21), (20,37), (-27,33)],
+    25: [(-26,-50), (18,-42), (25,-25), (28,25), (14,34), (-27,30)],
+}
+
+
+def wing_support(x, y, level, number):
+    group = "wing-posts-and-piers"
+    outline = WING_FOOTINGS[number]
+    # A fixed set of relief samples keeps the timber palette stable across edits.
+    relief = [random.uniform(0.98, 1.02) for _ in range(8)]
+    seat = 0.32 if number in (2, 23) else 0.29
+    points = [(x+dx*scale*r, y+dy*scale*r, z)
+              for z, scale in ((0.17, 0.0109), (seat, 0.01))
+              for (dx, dy), r in zip(outline, relief)]
+    mesh(group, "stone", points, ring_faces(len(outline), 2)[1:], 0.14)
+    # Square stone under octagonal wood. The buried bottom needs no cap.
+    points = [(x+sx*w, y+sy*w, z)
+              for z, w in ((seat-0.01, 0.22), (level-0.47, 0.19))
+              for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
+    mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.14)
+
+
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
     xs = [-11.96, -10.16, -8.36, -6.56]
     lower, upper, main = 1.28, 1.64, 2.42
     platform(-13.39, -6.21, -1.73, 1.73, 0.19)
-    for x, level in zip(xs, (lower, upper, upper, upper)):
-        for y in (-1.08, 1.08):
-            post("wing-posts-and-piers", "stone", x, y,
-                 [(0.17, 0.35, 0.33), (0.28, 0.32, 0.30)], 8, 0.17)
-            box("wing-posts-and-piers", "stone", (x, y, (level-0.20)/2),
-                (0.43, 0.40, level-0.74), 0.14)
+    for i, (x, level) in enumerate(zip(xs, (lower, upper, upper, upper))):
+        for y, number in ((-1.08, i+1), (1.08, 25-i)):
+            wing_support(x, y, level, number)
             post("wing-posts-and-piers", "wood", x, y,
                  [(level-0.48, 0.14, 0.14), (2.75, 0.131, 0.131), (3.55, 0.12, 0.12)], 8)
             bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1)
