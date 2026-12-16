@@ -723,6 +723,16 @@ export const {
   SEONGSU_TOWERS_SPEC, EUNPYEONG_HANOK_SPEC,
 } = LM.specs;
 
+// The unversioned metadata can outlive the hashed JS in a browser cache.
+// Adapt the old two-roof layout before building any landmark platforms.
+if (BOSINGAK_SPEC?.roof1 && !BOSINGAK_SPEC.roof) {
+  const b = BOSINGAK_SPEC;
+  b.roof = { ...b.roof1, h: 4.25 };
+  b.steps = [2.12, .38, 10, .18];
+  b.c2x = b.c1x;
+  b.c2z = b.c1z;
+}
+
 export function peaceGateBlockPts(s, inset = 0) {
   const o = PEACE_GATE_SPEC, hd = o.halfD - inset, x0 = o.passHW + inset;
   const pts = [[s * x0, -hd]];
@@ -1278,7 +1288,16 @@ export function createLandmarkManager({
   root.name = 'seoul-hero-landmarks';
   scene.add(root);
 
-  // Only the Blue House needs a separate roof tint. Other gates bake lighting into their GLBs.
+  // Bosingak's painted timber and tiles share one draw. Keep their own
+  // colours in the night wash instead of adding flat amber to every surface.
+  const bellPaint = mats.heritage.clone();
+  bellPaint.onBeforeCompile = shader => {
+    const tag = '#include <emissivemap_fragment>';
+    shader.fragmentShader = shader.fragmentShader.replace(tag, tag + '\ntotalEmissiveRadiance *= vColor.rgb;');
+  };
+  for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(bellPaint, slot, bellPaint[slot]);
+  allMats.push(bellPaint);
+
   const blueRoofMaterial = mats.heritage.clone();
   blueRoofMaterial.emissive.setHex(0x193d78);
   for (const slot of ['normalMap', 'roughnessMap']) bindSharedPbr(blueRoofMaterial, slot, blueRoofMaterial[slot]);
@@ -1327,7 +1346,7 @@ export function createLandmarkManager({
       boundR: Math.max(meta.r, meta.h * 0.55) + 30,
       nearGroup,
       farMesh,
-      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : mats.heritage,
+      heritageMaterial: meta.id === 'cheongwadae' ? blueRoofMaterial : meta.id === 'bosingak' ? bellPaint : mats.heritage,
       loadRegion,
       nearLoaded: false,
       nearFetched: false, // 한 번이라도 빌더를 받아 조립했는지 (LRU 해제 후에도 유지, 지연 로딩 검증용)
@@ -1335,6 +1354,16 @@ export function createLandmarkManager({
       nearGen: 0,         // 해제 세대: 해제 전 시작된 지연 조립 결과가 늦게 도착해도 다시 붙지 않게 한다
       evictions: 0,
     };
+    if (meta.id === 'bosingak') {
+      const { ry, baseD, D, steps: [half, run, count, rise] } = BOSINGAK_SPEC;
+      const { R } = localFrame(null, ry);
+      // Rotate each walkable tread with the plinth. The public approach
+      // stops at the existing footprint, not inside the bell enclosure.
+      entry.plat = Array.from({length:count}, (_, i) => {
+        const z = baseD / 2 + .2 + i * run;
+        return { pts: R([[-half,z],[half,z],[half,z+run],[-half,z+run]]), h: D - i * rise };
+      });
+    }
     entries.push(entry);
 
     // 배포본은 큰 충돌 외곽(coll, JSON 1500자+)을 data/lm-coll/<id>.json으로 빼 두고 collF = 1을 단다(scripts/pack-chunks-v2.mjs): 가까워지면 loadColl이 받아 만든다
@@ -1567,6 +1596,7 @@ export function createLandmarkManager({
     mats.stone.emissiveIntensity = lastTodId === 'night' ? 0.14 : lastTodId === 'sunset' ? 0.04 : 0.0;
     mats.metal.emissiveIntensity = lastTodId === 'night' ? 0.09 : lastTodId === 'sunset' ? 0.03 : 0.0;
     mats.heritage.emissiveIntensity = lastTodId === 'night' ? 0.24 : lastTodId === 'sunset' ? 0.12 : 0.0;
+    bellPaint.emissiveIntensity = lastTodId === 'night' ? .66 : lastTodId === 'sunset' ? .38 : .18;
     blueRoofMaterial.emissiveIntensity = lastTodId === 'night' ? 0.32 : lastTodId === 'sunset' ? 0.14 : 0;
     mats.glow.emissiveIntensity = lastTodId === 'night' ? 1.85 : lastTodId === 'sunset' ? 1.15 : lastTodId === 'morning' ? 0.35 : 0.18;
     for (const e of entries) syncGlb(e);
