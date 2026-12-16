@@ -86,3 +86,19 @@ Blender reimport checks used 0.076 m rays centered across the board thickness. F
 Review the [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md) front plaque. The [heritage photograph](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) shows a framed dark panel with light lettering in the second bay from the left. The generator uses two plain boxes. Match the [three inventory entries](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) to a dated oblique before assigning S01 dimensions or refining the frame. Preserve the existing byte, triangle and draw limits.
 
 다음은 제천 한벽루 정면 왼쪽 두 번째 칸의 현판이다. 사진의 테두리와 현재 단순한 판을 비교하고 촬영일이 확인된 사선 사진과 현판 세 점의 목록을 대조한다. S01 해당 여부를 확인한 뒤 기존 용량과 성능 한도 안에서 수정한다.
+
+## Yoseongak east railing / 요선각 동쪽 난간
+
+The [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) shows the short railing below the lower gable, in front of the main roof and descending stair. In the [KHS right-side photograph](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?elementsUid=&ctptNo=1123502810000&type=O&sn=5&isDetail=true), nine panels run between the corner uprights. The last opening is foreshortened. The photo has no confirmed capture date. The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) and [southwest view published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) support the pierced band and overall roof and column arrangement. The east cuts borrow the pond profile. Their three lobes, 0.280 x 0.090 m opening, 0.055 m depth and uniform 0.666 m pitch are estimates.
+
+[Before](namwon-gwanghallu-east-return-before.jpg) and [after](namwon-gwanghallu-east-return.jpg) use the same 53 mm Blender camera at (21.3, -4.6, 2.26) aimed at (17.72, -3.31, 2.73). The former strips left rectangular gaps and exposed overlapping edges. Each revised board encloses one opening. The [east view](namwon-gwanghallu-east-elevation.jpg) checks the nine panels and stepped roofs against A-09. The [southeast view](namwon-gwanghallu-southeast.jpg) shows the raised main ridge ends, pier lines, lower wing junction and continuous pond rail. Views are illustrative. The rear apron pattern and exact roof intersections remain unresolved.
+
+On reimport, eight 0.076 m rays per board checked the center, high center, side lobes, valleys and solid margins. All 520 passed across 9 east, 39 south and 17 west boards. Continuous strips on the remaining runs remove internal faces. The watermarked GLB uses 1,262,284 bytes, 35,532 triangles, one draw and no images. The two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) listed above give 96.99 and 96.98 degrees true respectively. Keep the provisional pond normal of 187 degrees unplaced pending survey of the plinth center, bearing and grade.
+
+2020년 11월 우측면도 A-09에서 낮은 합각 아래 난간 위치를 확인했다. 촬영일이 확인되지 않은 국가유산청 우측 사진에서 모서리 사이 판 아홉 개를 세었다. 2015년 정면과 2026년 4월 공개된 남서쪽 사진을 참고해 연못 쪽 투각을 동쪽까지 이었다. 세 갈래 모양, 구멍 0.280 x 0.090 m, 두께 0.055 m와 간격 0.666 m는 추정이다. 같은 시점의 전후 화면과 동쪽 및 남동쪽 렌더에서 용마루, 기둥, 지붕 연결과 난간을 확인했다. 다시 불러온 판 65개의 광선 검사 520건을 통과했다. 뒤쪽 판 모양과 지붕 접합부는 미확인이다. 연못 방향은 약 187도로 추정하며 기단 중심, 방위와 지면 높이를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Review the curb joints at [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). [October 2012 photo 02](https://dapsa.kr/blog/?p=48137) shows a transverse seam on the near left curb. Compare photos 01, 03 and 04 with a second dated approach before changing the current assumption that joints align with projecting supports. Preserve the three openings and dragon stones, 1,198,924 bytes, 16,656 triangles and one draw.
+
+다음은 보성 벌교 홍교의 가장자리 돌 줄눈이다. 2012년 10월 사진 02의 왼쪽 앞 줄눈과 사진 01, 03, 04를 다른 날짜의 진입 사진과 대조해 받침돌과 줄눈이 일치하는지 확인한다. 홍예 세 칸과 용두석, 기존 용량과 성능 한도를 유지한다.
