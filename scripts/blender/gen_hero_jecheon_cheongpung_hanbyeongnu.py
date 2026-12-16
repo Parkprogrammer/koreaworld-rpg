@@ -28,7 +28,7 @@ PALETTE = {
     "ochre": (0.64, 0.29, 0.087),
     "tile": (0.117, 0.122, 0.126),
     "ridge": (0.154, 0.151, 0.145),
-    "plaque": (0.038, 0.021, 0.014),
+    "plaque": (0.016, 0.012, 0.014),
 }
 
 parts = defaultdict(lambda: ([], [], [], []))
@@ -73,8 +73,8 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
                y + dy + ry * outline[i] * sin(2*pi*i/sides), z)
               for (z, rx, ry), (dx, dy) in zip(levels, offsets) for i in range(sides)]
     faces = ring_faces(sides, len(levels))
-    if group == "plinth":
-        faces = faces[1:]  # Ground contact
+    if group == "plinth" or (color == "stone" and group in ("main-lower-posts", "wing-posts-and-piers")):
+        faces = faces[1:]  # Ground or buried in the platform
     elif group in ("main-lower-posts", "main-upper-posts") and color == "wood":
         faces = faces[1:-1]  # Both ends seated in stone, floor or capital
     elif group.endswith("-rails") and color == "wood":
@@ -193,9 +193,11 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
         indices = [(i*2, i*2+2, i*2+3, i*2+1) for i in range(rows)]
         mesh(group, "tile", strip, [face[::-1] for face in indices] if flip_top else indices, shade, smooth=True)
 
-    soffit = [point(i/4, row/rows, -0.15) for row in range(rows+1) for i in range(-4, 5)]
+    # The wing underside is straight from eave to ridge at each station.
+    soffit_rows = rows if double_eave else 1
+    soffit = [point(i/4, row/soffit_rows, -0.15) for row in range(soffit_rows+1) for i in range(-4, 5)]
     panels = [(9*row+i, 9*(row+1)+i, 9*(row+1)+i+1, 9*row+i+1)
-              for row in range(rows) for i in range(8)]
+              for row in range(soffit_rows) for i in range(8)]
     mesh(group, "wood", soffit, panels if flip_top else [face[::-1] for face in panels])
     # Close the tile ends with a fascia following the same lifted eave.
     # Opposite slopes meet exactly under the ridge. Only hips need a head closure.
@@ -270,6 +272,66 @@ def gable_finish(side, rim, gable):
     random.setstate(original_state)  # Keep the remaining roof and wing colors stable.
 
 
+def front_plaque():
+    """S01, measured frame and field. Original block strokes, no traced script."""
+    group = "front-plaque"
+    state = random.getstate()
+    # Local horizontal and vertical offsets from the second bay center.
+    def panel(color, points, faces):
+        mesh(group, color, [(x-1.41, -depth, z+4.59) for x, z, depth in points], faces)
+
+    def corners(w, h, depth):
+        return [(x*w/2, z*h/2, depth) for x, z in [(-1,-1), (1,-1), (1,1), (-1,1)]]
+
+    # Four mitres, bevel down to the black field, closed back against beam.
+    loops = [corners(1.70, 0.72, 3.80), corners(1.70, 0.72, 4.00),
+             corners(1.60, 0.62, 4.00), corners(1.58, 0.60, 3.982)]
+    panel("wood", sum(loops, []), ring_faces(4, 4)[:-1])
+    panel("plaque", loops[-1], [(0, 1, 2, 3)])
+
+    def paint(color, outline, depth):
+        panel(color, [(x, z, depth) for x, z in outline], [tuple(range(len(outline)))])
+
+    # Simplified floral centers and paired lozenges on the red frame.
+    for side in (-1, 1):
+        for x in (-0.64, -0.39, 0, 0.39, 0.64):
+            z = side*0.333
+            paint("trim" if x else "lime", [(x-0.048,z), (x,z-0.021),
+                  (x+0.048,z), (x,z+0.021)], 4.002)
+    paint("wood", [(-0.72,-0.17), (-0.65,-0.17), (-0.65,-0.10), (-0.72,-0.10)], 3.984)
+
+    # Read right to left. The smaller signature is omitted.
+    def character(cx, strokes):
+        # Separate crossings to avoid coincident paint faces.
+        for layer, (x, y, u, v) in enumerate(strokes):
+            a = Vector((cx+(x-5)*0.039, (5-y)*0.047))
+            b = Vector((cx+(u-5)*0.039, (5-v)*0.047))
+            d = (b-a).normalized()
+            n = Vector((-d.y, d.x))*0.014
+            paint("lime", [a-n-d*0.008, b-n*0.78+d*0.006,
+                           b+n*0.78+d*0.006, a+n-d*0.008], 3.985+layer*0.00025)
+
+    character(0.545, [  # 寒
+        (4.6,0,5.2,0.8), (1,1,9,1), (1,1,0.7,2.4), (9,1,8.6,2.2),
+        (3.4,1.8,3.4,5.8), (6.6,1.8,6.6,5.8), (2,2.7,8,2.7),
+        (2,4.2,8,4.2), (0.4,5.8,9.6,5.8), (3.4,5.8,0.4,8.4),
+        (6.6,5.8,9.6,8.4), (4.4,7,5.8,7.9), (3.5,8.8,6.3,10)])
+    character(0.115, [  # 碧
+        (0.5,0.6,4.4,0.6), (2.5,0.6,2.5,4.1), (0.8,2.3,4.2,2.3),
+        (0.4,4.5,4.6,3.8), (7.2,0,6.4,1), (5.6,1,9.2,1),
+        (5.6,1,5.6,4.3), (9.2,1,9.2,4.3), (5.6,2.6,9.2,2.6),
+        (5.6,4.3,9.2,4.3), (0.3,5.6,9.7,5.6), (4,5.6,0.5,9),
+        (3,7.2,3,10), (3,7.2,8.6,7.2), (8.6,7.2,8.6,9.8), (3,9.8,8.6,9.8)])
+    character(-0.315, [  # 樓
+        (0,3,3.3,3), (1.7,0,1.7,10), (1.7,3.3,0,7.3), (1.7,4,3.2,6),
+        (4.4,0.8,9,0.8), (4.4,0.8,4.4,3.4), (9,0.8,9,3.4),
+        (3.6,2.1,9.8,2.1), (4.4,3.4,9,3.4), (6.7,0,6.7,5.9),
+        (4.3,4.5,9.1,4.5), (4.3,4.5,4.3,5.9), (9.1,4.5,9.1,5.9),
+        (4.3,5.9,9.1,5.9), (3.4,7.1,10,7.1), (6,6.3,4.9,8.1),
+        (4.9,8.1,9.5,10), (8.6,7.1,7.2,8.9), (7.2,8.9,3.7,10)])
+    random.setstate(state)
+
+
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
     ys = [-3.63, -1.82, 0.91, 3.63]
@@ -299,8 +361,7 @@ def build_main():
     rail("main-rails", (-5.92, -3.93), (-5.92, -1.07), 2.42)
     rail("main-rails", (-5.92, 1.07), (-5.92, 3.93), 2.42)
     deck("main-deck", -6.01, 6.01, 4.02, 2.42)
-    box("main-frame", "wood", (-1.41, -3.88, 4.72), (1.70, 0.16, 0.72))
-    box("main-frame", "plaque", (-1.41, -3.97, 4.72), (1.58, 0.04, 0.60))
+    front_plaque()
 
     edge_x, edge_y = 7.17, 5.16
     gable_x, gable_depth = 4.20, 2.27
@@ -429,6 +490,12 @@ def export():
     bpy.ops.mesh.select_all(action="SELECT")
     bpy.ops.mesh.normals_make_consistent(inside=False)
     bpy.ops.object.mode_set(mode="OBJECT")
+    # Recalculation can flip isolated lettering and field faces arbitrarily.
+    plaque = bpy.data.objects["front-plaque"].data
+    for face in plaque.polygons:
+        if face.normal.y > 0.99 and face.center.y < -3.98:
+            face.flip()
+    plaque.update()
     bpy.ops.object.join()
     obj = bpy.context.object
     obj.name = ASSET
