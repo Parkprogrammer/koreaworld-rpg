@@ -3,7 +3,8 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { Scene } from 'three';
+import { Box3, Frustum, Matrix4, PerspectiveCamera, Scene, Texture } from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { ChunkCollider, pointInPoly } from '../src/streamer.js';
 import { decodeChunk, decodeHLOD, decodeTerrainOverview } from '../src/chunk-format.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
@@ -42,7 +43,10 @@ globalThis.document = { createElement: () => ({ getContext: () => ({
   fillRect() {}, createLinearGradient: () => ({ addColorStop() {} })
 }) }) };
 const { createLandmarkManager } = await import('../src/landmarks/index.js');
-const lm = createLandmarkManager({ scene: new Scene(), coll, nearScale: () => .6 });
+const shadowMap = { enabled: true };
+let terrainReady = false;
+const lm = createLandmarkManager({ scene: new Scene(), coll, nearScale: () => .6, shadowMap,
+  heightAt: () => 29, hasTerrainAt: () => terrainReady });
 globalThis.document = document;
 globalThis.fetch = fetch;
 try {
@@ -119,6 +123,54 @@ try {
     assert.equal(coll.kindAt(x, z), 2);
     assert.ok(!coll.push({ x, z }, .5, y + .35));
   }
+
+  // Low-tier landscape view from the pavement between the two blocks.
+  // Decode the production GLBs. Only HTTP and image decode are replaced.
+  const eye = new PerspectiveCamera(59, 800/390, .1, 16000);
+  eye.position.set(-5741.478, 22.485, 1721.511);
+  eye.lookAt(-5718.144, 25.845, 1744.845);
+  const load = GLTFLoader.prototype.loadAsync;
+  try {
+    globalThis.document = { baseURI: new URL('../public/', import.meta.url).href };
+    GLTFLoader.prototype.loadAsync = function (url) {
+      this.register(() => ({ name: 'SkipImageDecode', loadTexture: async () => new Texture() }));
+      return this.parseAsync(Uint8Array.from(read(url)).buffer, '');
+    };
+    await lm.ensureNear(eye.position);
+  } finally {
+    GLTFLoader.prototype.loadAsync = load;
+    globalThis.document = document;
+  }
+  const update = () => lm.update(eye.position, eye);
+  update();
+  assert.ok(lm.entries.every(e => e.nearLoaded && e.nearGroup.visible), 'retain potential shadow casters');
+  shadowMap.enabled = false;
+  update();
+  assert.ok(!lm.get('hapjeong-mapohangang-2').nearGroup.visible, 'skip the offscreen tower');
+  assert.ok(lm.get('hapjeong-seah-tower').nearGroup.visible, 'keep the office visible');
+  shadowMap.enabled = true;
+  update();
+  assert.ok(lm.get('hapjeong-mapohangang-2').nearGroup.visible, 'restore shadow caster after toggle');
+  shadowMap.enabled = false;
+  for (const ready of [false, true]) {
+    terrainReady = ready;
+    update();
+    const boxes = lm.entries.map(e => new Box3().setFromObject(e.nearGroup, true));
+    for (let i = 0; i < 16; i++) {
+      const a = i*Math.PI/8;
+      eye.lookAt(eye.position.x + 30*Math.sin(a), 32, eye.position.z - 30*Math.cos(a));
+      update();
+      const frustum = new Frustum().setFromProjectionMatrix(
+        new Matrix4().multiplyMatrices(eye.projectionMatrix, eye.matrixWorldInverse));
+      lm.entries.forEach((e, k) => {
+        assert.ok(e.nearGroup.visible || !frustum.intersectsBox(boxes[k]), e.id + ' clipped after pan');
+        assert.ok(e.viewBox.containsBox(boxes[k]), e.id + ' bounds follow the live terrain');
+      });
+    }
+  }
+  lm.update({ x: eye.position.x + 5000, z: eye.position.z });
+  assert.ok(lm.entries.every(e => !e.nearLoaded && !e.viewBox), 'drop near bounds on eviction');
+  assert.ok(lm.get('hapjeong-seah-tower').farMesh.visible, 'keep its far silhouette');
 } finally {
   lm.dispose();
 }

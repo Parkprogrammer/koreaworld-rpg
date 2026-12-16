@@ -1223,6 +1223,7 @@ export function createLandmarkManager({
   coll = null,
   // 저사양(모바일)에서는 상세 메시 반경을 줄여 draw call과 메모리를 아낀다. 밖은 원거리 실루엣(배치 1개)
   nearScale = null,
+  shadowMap = null,
   zeroHitch = null,
   pbrSource = null,
   onToast = null,
@@ -1414,6 +1415,7 @@ export function createLandmarkManager({
     else for (const child of e.nearGroup.children) child.geometry.dispose();
     e.nearGroup.removeFromParent();
     e.nearGroup.clear();
+    e.viewBox = null;
     if (e.ride) e.carriage = null;
     e.fit = null;
     e.fitMs = null;
@@ -1485,6 +1487,12 @@ export function createLandmarkManager({
           // [BLDG-D 1213-m] 못 맞춘 까닭도 e.fitErr에 남기고(맞춤 모듈 받기 실패, coll 없음, prepare 빈 결과), 모듈 받기 실패면 가까이 있는 동안 update가 120프레임마다 다시 시도(e.fitMs)
           if (FIT_TILT.has(e.id)) e.fitTilt = 1;
           if (FIT_ID.test(e.id) || e.id.startsWith('palace-hanok-bukchon-') || e.fitTilt || e.fitProps) { if (e.coll?.length > 1 || e.collF) { e.fitMs = ms; tryFit(e, gen); } else e.fitErr = 'coll < 2'; }
+          // Tall GLBs often span the entire vertical frustum despite being
+          // off screen horizontally. Reuse loader bounds, never scan vertices.
+          else if (shadowMap && !e.water && !e.ride && ms.length && !gltf.animations.length &&
+                   ms.every(o => o.geometry.boundingBox && !o.isSkinnedMesh && !o.isInstancedMesh && !o.morphTargetInfluences)) {
+            e.viewBox = new THREE.Box3().setFromObject(e.nearGroup).expandByScalar(.25);
+          }
           // 거리 히어로의 나무(meta.treePts = [x, z, 높이] 지역 좌표, meta.trees = 수종, scripts/gwanghwamun/street-trees-to-engine.mjs)는 엔진 가로수 풀에 세운다 (Draw Call 증가 없음)
           if (e.treePts?.length && pbrSource?.addTrees) {
             const n = e.treePts.length, m = new Float32Array(n * 16), lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
@@ -1592,6 +1600,7 @@ export function createLandmarkManager({
           const deltaY = liveY - e.y;
           for (const fp of e.footprints) fp.top += deltaY;
           e.y = liveY;
+          if (e.viewBox) { e.viewBox.min.y += deltaY; e.viewBox.max.y += deltaY; }
           e.nearGroup.position.y = liveY + (e.yOff || 0);
           if (e.farMesh) e.farMesh.position.y = liveY + (e.yOff || 0);
           e.demSynced = true;
@@ -1618,9 +1627,14 @@ export function createLandmarkManager({
       let inView = true;
       const isFar = !showNear && e.farMesh && distanceSquared < e.farRadius * e.farRadius;
       if (frustum && (showNear || isFar)) {
-        _sphere.center.set(e.x, e.y + e.h * 0.5, e.z);
-        _sphere.radius = e.boundR;
-        inView = frustum.intersectsSphere(_sphere);
+        // Offscreen buildings can cast shadows into view. Fall back to
+        // the original sphere for shadow maps, moving models and far LOD.
+        if (showNear && e.viewBox && !shadowMap.enabled) inView = frustum.intersectsBox(e.viewBox);
+        else {
+          _sphere.center.set(e.x, e.y + e.h * 0.5, e.z);
+          _sphere.radius = e.boundR;
+          inView = frustum.intersectsSphere(_sphere);
+        }
       }
 
       e.nearGroup.visible = showNear && inView;
