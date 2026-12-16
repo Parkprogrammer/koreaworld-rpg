@@ -20,6 +20,8 @@ ASSET = "namwon-gwanghallu"
 ROOT = Path(__file__).resolve().parents[2]
 FLOOR = 2.37
 FRONT = -5.45
+# A-06, about 13 pixels beyond the last stone axis at 16 pixels/m.
+EAST_RAIL = 17.35 + .80
 MAIN_X = (-7.65, -4.77, -1.53, 1.66, 4.77, 7.65)
 MAIN_Y = (FRONT, -2.22, 0, 2.22, 5.45)
 
@@ -349,7 +351,7 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=Non
             member("trim", along, 0.19, 0.39, 0.11, 0.11)
     for i, along in enumerate(positions):
         x, y = (along, fixed) if along_x else (fixed, along)
-        if (not along_x and x == 17.72 and i == 0) or (
+        if (not along_x and x == EAST_RAIL and i == 0) or (
                 along_x and fixed == 0.24 and i == sections):
             # The perpendicular rail already supplies this corner upright.
             for _ in range(5):
@@ -479,8 +481,8 @@ def main_pavilion():
     # KHS A-06 and the 2015 pond view show four panels per main bay.
     # The west run includes the corner overhang. Share the east junction post.
     rail_state = random.getstate()
-    divisions = [(x, 4) for x in MAIN_X[1:]] + [(17.72, 15)]
-    pond_rail("pond-apron-and-rail", -8.02, 17.72, -5.75, True,
+    divisions = [(x, 4) for x in MAIN_X[1:]] + [(EAST_RAIL, 15)]
+    pond_rail("pond-apron-and-rail", -8.02, EAST_RAIL, -5.75, True,
               pierced=True, divisions=divisions)
     # Retain the original random sequence for stone and timber outside the rail.
     random.setstate(rail_state)
@@ -585,7 +587,9 @@ def east_wing():
     ys = (FRONT, -2.72, 0)
     # Carry the plinth beneath the shoes while keeping its rear edge fixed.
     box(group, "stone", (12.85, -2.81, 0.09), (10.60, 6.28, 0.18))
-    box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
+    deck_end = EAST_RAIL + .08
+    box(group, "deck", ((7.60+deck_end)/2, -2.71, FLOOR-0.06),
+        (deck_end-7.60, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])
     # P4093698 shows a fourth pond-side support line beyond the shared
@@ -605,8 +609,8 @@ def east_wing():
     for _ in range(2*15 + 3):  # Former separate wing rail.
         random.random()
     # KHS east elevation A-09 and right-side view, nine panels on the return.
-    pond_rail("east-apron-and-rail", -5.75, 0.24, 17.72, False, pierced=True)
-    pond_rail(group, 8.01, 17.72, 0.24, True)
+    pond_rail("east-apron-and-rail", -5.75, 0.24, EAST_RAIL, False, pierced=True)
+    pond_rail(group, 8.01, EAST_RAIL, 0.24, True)
     roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09,
          wing_step=(6.54, 11.32, 8.89))
 

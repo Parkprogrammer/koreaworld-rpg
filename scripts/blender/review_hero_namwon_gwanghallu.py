@@ -1,4 +1,4 @@
-"""Compare the packed pond silhouette and visible wing apron and opening heights. Pass -- baseline.glb for before."""
+"""Compare the packed pond silhouette and wing rail setback. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-wing-height-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-wing-overhang-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -56,7 +56,21 @@ for x in (10.28, 13.17, 16.06, 17.35):
     arm = cast((x, -6.1, 4.78), (0, 1, 0), .405)
     assert arm is not None
 
-pitch = (17.72 - 7.65)/15
+rail = 17.72 if baseline else 18.15
+# Measure both axes in the packed mesh, independent of panel spacing.
+pier_edges = [cast((17.35+side*.55, -5.45, 1.5), (-side, 0, 0), .55).x
+              for side in (-1, 1)]
+post_edges = [cast((rail+side*.16, -5.75, 2.78), (-side, 0, 0), .16).x
+              for side in (-1, 1)]
+offset = (sum(post_edges)-sum(pier_edges))/2
+print("Corner offset", offset)
+assert abs(offset - (.37 if baseline else .80)) < .003
+for y in (-5.6, -3, -.1):
+    edge = cast((18.6, y, 2.31), (-1, 0, 0), 1)
+    print("Deck edge", y, edge)
+    assert edge and abs(edge.x-rail-(.38 if baseline else .08)) < .003
+
+pitch = (rail - 7.65)/15
 shoulders = bands = 0
 for i in range(15):
     x = 7.65 + pitch*i
@@ -84,24 +98,24 @@ pitch = 5.99 / 9
 shoulders = bands = 0
 for i in range(9):
     y = -5.75 + pitch*i
-    assert cast((17.758, y+pitch/2, 2.555), (-1, 0, 0), .076) is None
+    assert cast((rail+.038, y+pitch/2, 2.555), (-1, 0, 0), .076) is None
     if i == 0:
         continue
     for side in (-1, 1):
-        shoulders += cast((17.97, y+side*.061, 2.985), (-1, 0, 0), .23) is not None
-    bands += cast((17.97, y, 3.05), (-1, 0, 0), .179) is not None
+        shoulders += cast((rail+.25, y+side*.061, 2.985), (-1, 0, 0), .23) is not None
+    bands += cast((rail+.25, y, 3.05), (-1, 0, 0), .179) is not None
 print("East shoulder and band hits:", shoulders, bands)
 assert (shoulders, bands) == (16, 8)
 
 # Isolate the wing apron from the columns behind it. A clear center
 # alone cannot distinguish the narrow old cut from the wider opening.
-for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07)):
+for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, rail-7.65)):
     pitch = span / count
     for i in range(count):
-        axis = 2.555 if baseline else 2.5725
+        axis = 2.5725
         for fraction, blocked in ((-.30, True), (-.26, False), (.26, False), (.30, True)):
             s = start + (i + .5 + fraction) * pitch
-            point = (cast((17.77, s, axis), (-1, 0, 0), .10) if east else
+            point = (cast((rail+.05, s, axis), (-1, 0, 0), .10) if east else
                      cast((s, -5.80, axis), (0, 1, 0), .10))
             assert (point is not None) == blocked, (east, i, fraction)
 
@@ -110,24 +124,24 @@ for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07
         def blocked_at(mm):
             s = start + (i + .5) * pitch
             z = 2.37 + mm / 1000
-            return (cast((17.84, s, z), (-1, 0, 0), .16) if east else
+            return (cast((rail+.12, s, z), (-1, 0, 0), .16) if east else
                     cast((s, -5.87, z), (0, 1, 0), .16)) is not None
 
         clear = [mm for mm in range(121, 283) if not blocked_at(mm)]
         assert clear == list(range(min(clear), max(clear)+1))
         print("Opening", east, i, min(clear), max(clear), len(clear))
         assert abs((min(clear)+max(clear))/2 - (axis-2.37)*1000) < 2
-        assert abs(len(clear) - (90 if baseline else 76)) <= 3
+        assert abs(len(clear) - 76) <= 3
 
 # Retain the extended east cap and the continuous corner.
-for x in (17.67, 17.72, 17.77):
+for x in (rail-.05, rail, rail+.05):
     for z in (3.02, 3.05, 3.08):
         tip = cast((x, -6.12, z), (0, 1, 0), .45)
         assert tip and abs(tip.y + 5.97) < .003, tip
     assert cast((x, -5.90, 3.12), (0, 0, -1), .2)
     assert not cast((x, -5.90, 2.99), (0, 0, -1), .7)
 for i in range(41):
-    x = 17.59+i*.004
+    x = rail-.13+i*.004
     assert cast((x, -5.78, 3.15), (0, 0, -1), .075)
 
 # Probe each exposed edge immediately below and above the ledge.
@@ -195,7 +209,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (14.1, -8.2, 2.60), (13.35, -5.75, 2.68), 52, (1000, 560)),
+    ("detail", (17.9, -14, 1.48), (16.2, -5.45, 2.20), 44, (1000, 560)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)

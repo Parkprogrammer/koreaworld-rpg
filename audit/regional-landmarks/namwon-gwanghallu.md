@@ -420,8 +420,18 @@ In the 4000 pixel wide [2015 KHS pond photograph](https://www.heritage.go.kr/uni
 
 2015년 국가유산청 사진에서 요선각 난간 네 곳의 녹색 판재 높이는 약 28~30픽셀, 흰 테두리 안쪽 구멍은 약 12~14픽셀이다. 2016년 4월 사선 사진에서 위아래 여백이 비슷하다. 아래 부재가 판재 35 mm를 가려 기존 구멍 아래에는 20 mm만 남았다. 노출된 판재 중앙인 마루 위 202.5 mm에 높이 76 mm로 조정했다. 모두 추정치다. 2020년 11월 우측면도에서는 구멍이 구분되지 않아 동쪽에도 같은 비율을 적용했다. 두 파일을 다시 불러와 연못 쪽 15곳과 동쪽 9곳의 높이를 1 mm 간격으로 검사하고 폭도 따로 확인했다. 본루 다섯 칸과 들린 용마루 양끝, 요선각 지붕 단차를 유지했다. 지도에서 계산한 연못 방향 약 187도와 등록 각도가 달라 위치와 지면 높이, 방위 검증 전까지 배치를 보류한다.
 
+## East deck edge / 동쪽 마루 끝
+
+The [April 2016 pond oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows the last stone pier below the upright one panel in from the corner. In the [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) the deck ends just outside the return rail. The red pole obscures part of the joint. The captions read 8 April and EXIF reads 9 April, so only the month is used. In the 1024 px [November 2020 KHS south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T), the pier axis is near x 686 and the rail corner near 699 to 700. The 10 m bar spans about 163 px. This suggests roughly 0.8 m of projection independent of the panel count. The exact joint remains unresolved.
+
+[Before](namwon-gwanghallu-wing-overhang-before-detail.jpg) and [after](namwon-gwanghallu-wing-overhang-after-detail.jpg) use a 44 mm camera at Blender (17.9, -14, 1.48) aimed at (16.2, -5.45, 2.20). Opposed rays across the shaft and upright measured 0.370 and 0.800 m between axes. Three deck probes found the edge at X 18.10 then 18.23 m. The remaining 0.08 m lip and uniform 0.70 m spacing are estimates. The 15 pond cuts now span about 0.392 m each. All 24 wing openings passed width and height checks. The [previous pond view](namwon-gwanghallu-wing-overhang-before-pond.jpg) and [revised pond view](namwon-gwanghallu-wing-overhang-after-pond.jpg) retain the five bays, stepped wing and main ridge at 11.996, 11.403 and 11.996 m. Keep the pavilion unplaced pending center, grade and bearing verification.
+
+2016년 4월 연못 쪽 사진에서 마지막 석주는 난간 끝에서 한 칸 안쪽에 보인다. 남동쪽 사진에서는 마루가 난간 바로 바깥에서 끝난다. 사진 표기와 촬영 정보가 하루 달라 월까지만 기록했다. 2020년 11월 정면도 A-06에서 10 m 축척 막대는 약 163픽셀이고 석주와 난간 끝 기둥 중심은 약 13에서 14픽셀 떨어져 있다. 간격은 약 0.8 m로 추정했다.
+
+같은 구도로 비교하고 다시 불러온 모형에서 중심 간격이 0.370 m에서 0.800 m로 바뀐 것을 확인했다. 세 곳에서 마루 끝을 검사했다. 바깥 여유 0.08 m와 정면 15칸의 균일한 간격 0.70 m는 추정이다. 정면과 측면 투각 24개의 폭과 높이를 검사했다. 본루 다섯 칸과 용마루 양끝의 들림, 익랑 지붕 단차를 유지했다. 중심과 지면 높이, 방위 확인 전까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single wing bracket tip with the main paired arms in [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), both 18 October 2007. Check the tip against the post diameter in each view before changing its reach. Preserve the roof junction, 1,204,952 bytes, 23,103 triangles and one draw as limits.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the single wing bracket tip with the main paired arms in [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), both 18 October 2007. Check the tip against the post diameter in each view before changing its reach. Preserve the roof junction, 1,201,368 bytes, 23,103 triangles and one draw as limits.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 18일 사진 두 장에서 익랑의 단일 살미와 본루의 두 살미를 비교한다. 기둥 지름에 대한 돌출 비율을 두 시점에서 확인한 뒤 수정 여부를 정한다. 지붕 연결을 유지하고 1,204,952바이트, 삼각형 23,103개, 그리기 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 사진 두 장에서 익랑의 단일 살미와 본루의 두 살미를 비교한다. 기둥 지름에 대한 돌출 비율을 두 시점에서 확인한 뒤 수정 여부를 정한다. 지붕 연결을 유지하고 1,201,368바이트, 삼각형 23,103개, 그리기 1회 이내로 제한한다.
