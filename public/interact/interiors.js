@@ -1,3 +1,6 @@
+// An open tab may have already loaded an earlier hours module. Keep the
+// room usable even if the new sign classifier is not in that module yet.
+import * as shopHours from '../lib/shop-hours.js';
 // 가게 실내는 레이어 5만 그린다. 카페와 식당의 정적 가구는 입장 후에만 받아 간이 모형을 교체한다.
 // 치수,배치는 서울 일반 편의점(약 8 x 11m),동네 카페를 참고한 예시이며 특정 가게의 실제 내부가 아닙니다. 식당과 카페의 간접광만 미리 구웠고 글자는 캔버스로 그립니다.
 export const LAYER = 5;
@@ -215,6 +218,42 @@ function cutFlowers(T, bunches, low) {
   return geo;
 }
 
+// One indexed batch for curved goods. Profiles run from the base to the
+// crown of a garment, or from the outer bezel into a front-loader window.
+function laundryStock(T, low) {
+  const p=[], colors=[], idx=[], tint=new T.Color();
+  function profile(x,y,z,rows,front=false) {
+    const n=front ? (low?16:32) : (low?8:16);
+    let prev;
+    for (const [h,w,d,col,dx=0,dz=0,pleat=0] of rows) {
+      const start=p.length/3;
+      tint.set(col);
+      for(let i=0;i<(w?n:1);i++) {
+        const a=i*2*Math.PI/n, u=Math.cos(a), v=Math.sin(a);
+        if(front) p.push(x+w*u,y+d*v,z+h);
+        else p.push(x+dx+w*v,y+h,z+dz+d*u+pleat*Math.sin(5*a));
+        const f=front ? .8+.2*v : .93+.07*u;
+        colors.push(tint.r*f,tint.g*f,tint.b*f);
+      }
+      if(prev!=null) for(let i=0;i<n;i++) {
+        const j=(i+1)%n;
+        idx.push(prev+i,prev+j,start+(w?i:0));
+        if(w) idx.push(start+i,prev+j,start+j);
+      }
+      prev=start;
+    }
+  }
+  function mesh() {
+    const g=new T.BufferGeometry();
+    g.setAttribute('position',new T.Float32BufferAttribute(p,3));
+    g.setAttribute('color',new T.Float32BufferAttribute(colors,3));
+    g.setIndex(idx);
+    g.computeVertexNormals();
+    return g;
+  }
+  return {profile,mesh};
+}
+
 function shared(THREE) {
   if (SHR?.THREE === THREE) return SHR;
   const floorMap = document.createElement('canvas');
@@ -334,6 +373,16 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     ST[4] = fit.plaster; ST[5] = accent; ST[6] = brass;
     if (kind === 'cafe') { ST[2] = fit.floor; ST[3] = variant === 1 ? fit.plaster : trim; }
     else if (sk !== 'meat') ST[2] = ['#baac98', '#bfb8aa', '#ad9b87'][variant];
+  }
+  const service=kind==='laundry' ? (shopHours.laundryService?.(name) || 'laundry') : null;
+  const laundry=service ? laundryStock(THREE,opt.low) : null;
+  const washLights=laundry ? [] : null;
+  if (laundry) {
+    if (service==='cobbler') { ST[0]=4.4; ST[1]=5.4; }
+    ST[2]=service==='coin' ? '#aebfca' : service==='laundry' ? '#bfbab0' : fit.floor;
+    ST[3]=service==='coin' ? '#f3f7f8' : fit.plaster;
+    ST[4]=service==='coin' ? '#dfedf1' : fit.plaster;
+    ST[5]=service==='coin' ? ['#225677','#346660','#31517e'][variant] : accent;
   }
   const flowerLights = kind === 'flower' ? [] : null;
   const blooms = flowerLights ? [] : null;
@@ -893,16 +942,182 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
     B(boxes, 0, 0.45, 0.6, 0.8, 0.9, 0.5, '#24242e', 1); cyl.push([0.25, 0.98, 0.6, 0.12, 0.06, '#ff5fa2'], [-0.6, 0.25, 0.95, 0.18, 0.5, '#3a3a46']);
     for (let i = 0; i < 4; i++) B(glow, [-W / 2 + 1, -W / 2 + 2.9, W / 2 - 2.9, W / 2 - 1][i], 2.12, -Dp / 2 + 1.87, 0.2, 0.15, 0.01, '#ffffff');
   } else if (kind === 'laundry') {
-    // 코인 빨래방: 뒤 벽 세탁기,건조기 두 줄, 가운데 접이 탁자, 벽 쪽 의자, 결제 키오스크(무인)
-    for (let k = 0; k < 5; k++) { const x = -W / 2 + 0.9 + k * 1.3; for (const [y, col] of [[0.5, '#f2f4f7'], [1.55, '#dfe3e8']]) { B(boxes, x, y, -Dp / 2 + 0.45, 1.1, 1, 0.8, col, 1); B(glow, x, y, -Dp / 2 + 0.86, 0.62, 0.62, 0.02, y < 1 ? '#a7d3ff' : '#ffd9a8'); B(boxes, x, y + 0.42, -Dp / 2 + 0.86, 0.9, 0.08, 0.02, '#333'); } spots.push([x, -Dp / 2 + 1.5, 'wash', '🧺']); }
-    B(boxes, 0, 0.45, 0.6, 2.4, 0.9, 0.9, '#cfd8dc', 1);
-    rowSeats(-W / 2 + 0.6, Dp / 2 - 1.6, 3, Math.PI, '#90a4ae');
-    B(boxes, W / 2 - 0.4, 0.8, Dp / 2 - 1.8, 0.5, 1.6, 0.5, '#263238', 1); B(glow, W / 2 - 0.66, 1.1, Dp / 2 - 1.8, 0.01, 0.5, 0.36, c2); counter.push(W / 2 - 1.1, Dp / 2 - 1.8);
-    // 세제 자판기(앞 빛), 동전 교환기, 접이 탁자 위 빨래 바구니
-    B(boxes, W / 2 - 0.3, 0.8, Dp / 2 - 3.2, 0.5, 1.6, 0.6, '#e3f2fd', 1); B(glow, W / 2 - 0.56, 1.05, Dp / 2 - 3.2, 0.01, 0.7, 0.5, '#bbdefb'); for (let q = 0; q < 6; q++) B(boxes, W / 2 - 0.57, 0.85 + (q >> 1) * 0.22, Dp / 2 - 3.38 + (q % 2) * 0.36, 0.01, 0.15, 0.12, `hsl(${200 + q * 25},70%,60%)`);
-    B(boxes, W / 2 - 0.3, 0.75, Dp / 2 - 4.0, 0.4, 0.9, 0.35, '#90a4ae', 1); B(glow, W / 2 - 0.51, 1.0, Dp / 2 - 4.0, 0.01, 0.1, 0.18, '#ffd54f');
-    for (const x of [-0.7, 0.7]) { B(boxes, x, 1.0, 0.6, 0.6, 0.18, 0.42, '#4fc3f7'); B(boxes, x, 1.1, 0.6, 0.5, 0.04, 0.34, '#eceff1'); }
-    for (let i = -1; i <= 1; i++) B(glow, i * 2.2, H - 0.02, 0, 0.3, 0.04, Dp - 2, '#ffffff');
+    // Illustrative plans, not surveyed shop interiors. A sign describes the
+    // service. The existing location seed selects the working side and stock.
+    const coin=service==='coin', shoe=service==='cobbler', tailor=service==='tailor';
+    const side=fit.booth ? -1 : 1, metal='#9da9b0', ink='#27323b', paper='#efece5';
+    const fabric=[accent,'#d6d3c8','#647995','#a95248','#b59a73','#536859',ink];
+    const box=(...args)=>B(boxes,...args);
+    const desk=(x,z,w,d,h,col) => {
+      box(x,h-.045,z,w,.09,d,col);
+      for(const a of [-1,1]) for(const b of [-1,1])
+        box(x+a*(w/2-.09),(h-.09)/2,z+b*(d/2-.09),.07,h-.09,.07,trim);
+      solid.push([x-w/2,z-d/2,x+w/2,z+d/2]);
+    };
+    const benchX=-side*(shoe ? 1.48:2.22), benchZ=Dp/2-1.13;
+    rowSeats(benchX-(shoe ? .3:.6),benchZ,shoe ? 2:3,Math.PI,c1);
+    box(benchX,.24,benchZ,shoe ? 1.12:1.72,.30,.39,trim);
+    for(const s of [-1,1]) {
+      box(benchX+s*(shoe ? .43:.68),.05,benchZ,.12,.1,.32,ink);
+      box(s*(W/2-.08),1.14,0,.04,.1,Dp-.14,c1);
+    }
+    const washer = (x,y,dryer) => {
+      const z=-2.94;
+      box(x,y+.56,z-.495,1.13,1.1,.99,dryer?metal:paper);
+      box(x,y+.925,z+.012,1.08,.217,.036,ink);
+      B(glow,x-.29,y+.925,z+.038,.3,.098,.016,dryer?'#ffc47c':'#a2e1da');
+      for(let i=0;i<4;i++) box(x+.1+i*.09,y+.927,z+.04,.056,.055,.023,i===3?c2:metal);
+      box(x,y+.06,z+.012,1.04,.082,.033,ink);
+      const glass=dryer?'#493a38':'#173348';
+      laundry.profile(x,y+.464,z,[
+        [0,.349,.349,ink],[.07,.35,.35,metal],[.104,.323,.323,'#edf2f5'],
+        [.11,.294,.294,metal],[.105,.272,.272,ink],[.05,.25,.25,glass],
+        [.08,.195,.195,dryer?'#966240':'#507997'],[.096,0,0,glass]
+      ],true);
+      box(x+.301,y+.47,z+.12,.055,.17,.042,ink);
+      box(x+.3,y+.47,z+.147,.039,.15,.014,metal);
+    };
+    const folded=(x,y,z,n)=>{
+      for(let i=0;i<n;i++) {
+        const col=fabric[Math.floor(rnd()*fabric.length)];
+        box(x+.025*rnd(),y+.037+i*.075,z,.43,.073,.335,col);
+        box(x+.02,y+.04+i*.075,z+.17,.388,.035,.031,col);
+      }
+    };
+    if(coin) {
+      for(let k=-2;k<=2;k++) {
+        const x=k*1.22;
+        washer(x,0,false);
+        washer(x,1.12,true);
+        spots.push([x,-2,'wash','🧺']);
+      }
+      solid.push([-3.02,-3.94,3.02,-2.78]);
+      box(0,2.32,-3.43,6.18,.16,1.02,c1);
+      const x=-side*(variant===1?1.42:.51), z=variant===2 ? .3:.74;
+      desk(x,z,2.16,.82,.91,oak);
+      folded(x-.61,.91,z,4);
+      // Open slatted basket and folded linen.
+      box(x+.48,.941,z,.72,.062,.51,c1);
+      for(const s of [-1,1]) {
+        for(let k=-4;k<=4;k++) box(x+.48+k*.08,1.10,z+s*.25,.038,.30,.028,c1);
+        box(x+.48,1.25,z+s*.25,.76,.054,.047,c1);
+        box(x+.48+s*.358,1.11,z,.038,.31,.51,c1);
+      }
+      folded(x+.48,.972,z,5);
+      // Payment column and detergent dispenser face the aisle.
+      box(side*3.04,.93,1.46,.61,1.86,.8,ink,1);
+      B(glow,side*2.72,1.29,1.46,.026,.61,.57,'#a5d8da');
+      box(side*2.70,.84,1.46,.11,.13,.33,metal);
+      box(side*3.04,.92,.21,.61,1.84,1.28,paper,1);
+      box(side*2.728,1.14,.21,.021,.96,1.12,ink);
+      for(let i=0;i<12;i++) box(side*2.70,.84+.29*(i%3),-.19+.259*Math.floor(i/3),.07,.22,.19,fabric[i%7]);
+      box(side*2.72,.4,.21,.06,.2,.8,ink);
+      counter.push(side*2.1,1.46);
+    } else {
+      const cx=side*(shoe ? .8:tailor ? 1.24:.65), cz=shoe ? -.98:tailor ? -.58:-.16;
+      desk(cx,cz,2.26,.8,.98,oak);
+      box(cx,.48,cz+.337,2.13,.85,.064,c1);
+      for(let i=-9;i<=9;i++) box(cx+i*.11,.48,cz+.38,.027,.83,.027,trim);
+      box(cx,.998,cz,.36,.036,.30,paper);
+      box(cx-.12,1.02,cz,.029,.012,.23,ink);
+      box(cx+side*.82,1.09,cz,.28,.22,.26,ink);
+      B(glow,cx+side*.82,1.115,cz+.136,.21,.104,.018,'#97c9bf');
+      counter.push(cx,cz+.98);
+      clerk(cx,cz-(shoe ? .74:.93),0);
+      if (shoe) {
+        // A small repair bench with polish tins and a paired shoe display.
+        box(0,1.44,-2.57,3.94,2.05,.14,trim);
+        for(let j=0;j<4;j++) {
+          const y=.66+j*.45;
+          box(0,y,-2.32,3.86,.064,.46,oak);
+          for(let i=-2;i<=2;i++) {
+            const col=[ink,'#a6633f','#693f36','#c2976e'][(i+j+4+variant)%4];
+            for(const q of [-1,1]) laundry.profile(i*.74+q*.113,y+.033,-2.34,[
+              [0,.102,.205,ink],[.038,.106,.213,ink],[.054,.103,.208,col],
+              [.115,.094,.194,col],[.169,.085,.115,col,0,-.066],[.20,.077,.083,col,0,-.082],
+              [.172,0,0,ink,0,-.082]
+            ]);
+          }
+        }
+        solid.push([-1.96,-2.65,1.96,-2.09]);
+        desk(-side*1.27,-.74,1.41,.78,.84,trim);
+        for(let i=0;i<5;i++) {
+          const x=-side*1.27+(i-2)*.255;
+          cyl.push([x,.89,-.497,.119,.10,ink],[x,.954,-.497,.122,.03,i%2?brass:metal]);
+        }
+        box(-side*1.27,1.01,-.916,.65,.33,.36,'#814930');
+        box(-side*1.27,1.19,-.916,.75,.046,.4,ink);
+      } else {
+        const rail=(x,w,n) => {
+          box(x,2.23,-3.47,w,.047,.05,metal);
+          for(const s of [-1,1]) box(x+s*w/2,1.12,-3.47,.06,2.24,.06,ink);
+          solid.push([x-w/2-.04,-3.91,x+w/2+.04,-3.04]);
+          for(let i=0;i<n;i++) {
+            const u=x+w*((i+.5)/n-.5), col=fabric[Math.floor(rnd()*fabric.length)];
+            const hem=.58+.52*rnd();
+            box(u,2.15,-3.47,.024,.2,.028,metal);
+            laundry.profile(u,0,-3.47,[
+              [hem,.14,.143,col,0,0,.015],[hem+.04,.142,.146,col,0,0,.014],
+              [1.67,.121,.144,col,0,0,.009],[1.93,.174,.16,col],
+              [2.024,.072,.089,col],[2.08,.064,.07,paper],[2.08,0,0,ink]
+            ]);
+            for(const s of [-1,1]) laundry.profile(u+s*.144,0,-3.47,[
+              [1.22,.041,.076,col,s*.018],[1.64,.05,.091,col,s*.013],
+              [1.9,.052,.088,col],[1.94,0,0,col,-s*.021]
+            ]);
+            box(u,1.72,-3.309,.019,.46,.015,paper);
+            box(u+.067,1.85,-3.307,.069,.087,.013,brass);
+          }
+        };
+        rail(-side*1.47,2.99,7);
+        if(tailor) {
+          rail(side*1.63,2.67,6);
+          // Thread board, upright bolts, sewing machine with open arm and foot.
+          const sx=-side*2.04;
+          desk(sx,.14,2.07,.91,.82,oak);
+          box(sx,.866,.12,.91,.086,.38,paper);
+          box(sx+.31,1.096,.12,.209,.41,.32,paper);
+          box(sx,1.306,.12,.82,.19,.32,paper);
+          box(sx-.31,1.16,.12,.20,.25,.29,paper);
+          box(sx-.31,.974,.12,.023,.146,.024,ink);
+          box(sx-.31,.915,.12,.087,.017,.086,metal);
+          box(sx,1.31,.29,.30,.056,.019,c1);
+          box(side*3.19,1.56,-.16,.42,1.65,2.48,trim);
+          solid.push([side*3.05-.35,-1.4,side*3.05+.35,1.08]);
+          for(let j=0;j<4;j++) {
+            box(side*2.87,.83+j*.346,-.16,.34,.047,2.42,oak);
+            for(let i=0;i<8;i++) {
+              const z=-1.19+i*.29;
+              cyl.push([side*2.864,.969+j*.346,z,.087,.21,fabric[(i+j)%7]],[side*2.864,1.089+j*.346,z,.055,.03,paper]);
+            }
+          }
+          for(let i=0;i<6;i++) {
+            const h=1+.58*rnd();
+            cyl.push([-side*3.13,h/2,-2.52+i*.31,.145,h,fabric[i]],[-side*3.13,h+.015,-2.52+i*.31,.068,.03,paper]);
+          }
+          solid.push([-side*3.13-.18,-2.7,-side*3.13+.18,-.78]);
+        } else {
+          for(const x of [side*.86,side*2.08]) washer(x,0,false);
+          box(side*1.47,1.17,-3.43,2.54,.105,1.02,oak,1);
+          folded(side*1.06,1.224,-3.4,4);
+          folded(side*1.91,1.224,-3.4,6);
+          desk(-side*2.17,-1.13,1.58,.82,.9,metal);
+          folded(-side*2.5,.9,-1.14,4);
+          box(-side*1.83,.956,-1.13,.48,.11,.22,ink);
+          box(-side*1.83,1.05,-1.13,.31,.12,.19,paper);
+        }
+        folded(cx-side*.69,.98,cz,3);
+      }
+    }
+    // The shade and light pool share the panel centre. No extra point light
+    // or specular hotspot on the ceiling between fixtures.
+    const lightColor=coin ? '#d7ebff':tailor ? '#ffe3b7':shoe ? '#ffd394':'#fff2dc';
+    for(const x of [-W*.24,W*.24]) for(const z of [-Dp*.23,Dp*.17]) {
+      box(x,H-.061,z,coin ? .41:1.28,.12,coin ? 2.6:.38,trim);
+      B(glow,x,H-.134,z,coin ? .35:1.2,.035,coin ? 2.54:.32,lightColor);
+      washLights.push([x,H-.134,z]);
+    }
+
   } else if (kind === 'cloth') {
     // 옷가게: 옷걸이 봉 4개(걸린 옷), 마네킹 두 명, 안쪽 탈의실 두 칸(커튼), 전신 거울, 계산대
     for (const [x, z] of [[-2.4, -1.4], [-2.4, 1.0], [2.4, -1.4], [2.4, 1.0]]) {
@@ -1122,14 +1337,14 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   const SH = shared(THREE), g = new THREE.Group();
   const layout = kind === 'cafe' ? 'cafe' : kind === 'rest' ? (sk === 'meat' ? 'grill' : 'bap') : '';
   const mat = SH.mat;
-  const TL = { flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
+  const TL = { laundry: service==='tailor' || service==='cobbler' ? [1.2,.18] : [.52,.52], flower: variant===0 ? [1.2,.18] : [.55,.55], bakery: variant===1 ? [1.2,.18] : [.6,.6], conv: [0.6, 0.6], pharm: [0.6, 0.6], hosp: [0.6, 0.6], bank: [0.8, 0.8], hair: [0.6, 0.6], rest: [0.5, 0.5], cafe: [1.2, 0.18] }[kind] || [0, 0];
   // Every room draws with the same program. Only the visible room binds its
   // atlas. A delayed texture from a previous shop cannot tint the next one.
   let atlas = null, daylight = -1, clear = 1, rain = 0;
   function bindRoom() {
     const U = SH.U;
     if (U.uSheet.value === atlas && U.uDay.value === daylight && U.uClear.value === clear && U.uPane.value.x === rain && U.room === g) return;
-    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, flowerLights || cone, fit.seed, kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0));
+    if (U.room !== g) floorLight(U.uFloor.value, W, Dp, solid, seats, washLights || flowerLights || cone, fit.seed, kind === 'cafe' || (pastry && variant===1) || (blooms && variant===0) || service==='tailor' || service==='cobbler');
     U.room = g;
     U.uMoved.value = variant;
     U.uHS.value.set(W / 2, Dp / 2, H);
@@ -1166,8 +1381,8 @@ export function buildInterior(THREE, kind, name, menu, sk, opt = {}) {
   if (glowC.length) inst(new THREE.CylinderGeometry(1, 1, 1, 16), gMat, glowC, 1); // 전구, 매입등, 불판 불
   if (!opt.low) for (const [x, y, z, col, it, ds] of lights) { const L = new THREE.PointLight(col, it, ds, 2); L.position.set(x, y, z); L.layers.set(LAYER); g.add(L); } // 실내 장면에만 있는 조명
   inst(new THREE.CylinderGeometry(1, 1, 1, 14), mat, cyl, 1);
-  if (pastry || blooms) {
-    const stock = blooms ? cutFlowers(THREE, blooms, opt.low) : bakedGoods(THREE, pastry, opt.low);
+  if (pastry || blooms || laundry) {
+    const stock = laundry ? laundry.mesh() : blooms ? cutFlowers(THREE, blooms, opt.low) : bakedGoods(THREE, pastry, opt.low);
     const goods = new THREE.Mesh(stock, SH.plate);
     goods.layers.set(LAYER);
     g.add(goods);

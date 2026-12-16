@@ -1,5 +1,5 @@
 import { hypot } from '../lib/hyp.js';
-import { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } from '../lib/shop-hours.js';
+import * as shopHours from '../lib/shop-hours.js';
 import { isMeal, mealBoard, mealPrice } from '../lib/meal-options.js';
 import { REGIONS, transitAt } from '../lib/kr-life-economy.js';
 import { kpassAdd, kpassRefund, kpassCat } from '../lib/kpass.js';
@@ -10,6 +10,7 @@ import { termDay } from '../lib/sun-times.js';
 import { logSpend } from '../lib/spend-log.js';
 import { LOTTO, lottoDrawOf, lottoNet, lottoOnSale, lottoPrize, lottoRank } from '../lib/lotto.js';
 export { lunarLate };
+const { busEtaMin, crowdDayMul, cultureDay, eventMul, dayType, hoursFor, inCore, roadKmh, isOpenAt, LUNCH, lunchOf, martOff, subKind, weeklyOff } = shopHours;
 // 차에 맞는 연료(J.fuelPrice.kind: 1톤 탑차 경유, 택시 LPG, 나머지 휘발유)와 그 시도 평균값
 // 셀프 주유소(J.fuelPrice.self): 이름에 셀프가 있거나 이름 해시가 share 안이면 셀프(평균 - gap x (1 - share)), 아니면 직원 주유(평균 + gap x share). LPG는 직원만
 export const selfStation = (S, name) => { if (/셀프/.test(name || '')) return true; let h = 2166136261; for (const c of String(name || '')) h = Math.imul(h ^ c.codePointAt(0), 16777619); h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); return ((h ^ h >>> 16) >>> 0) / 4294967296 < S.share; };
@@ -55,7 +56,7 @@ export function shopEntry(room, people) {
 // The service offered on the sign determines the menu. Keep the parent shop
 // category and the actual branch name on the citizen's receipt.
 export function serviceMenu(c, J, buy, atm) {
-  const k = c.sk, menu = subKind(k, J, c.name);
+  const k = c.sk, menu = k === 'laundry' && shopHours.laundryService ? shopHours.laundryService(c.name) : subKind(k, J, c.name);
   if (k === 'bank' && !J.menu[menu]) return { menu, rows: [atm()] };
   const id = c.name + '@' + Math.round(c.x) + ',' + Math.round(c.z);
   const rows = buy(J.menu[menu] ? menu : J.menu[k] ? k : 'conv', c.icon, id, k, c.name);
