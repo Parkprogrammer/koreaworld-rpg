@@ -384,3 +384,33 @@ The [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=11235028100
 Two small collision outlines follow the new supports, leaving the garden path and recessed northern stair approach open. Six relative terrain samples around game X 35450, Z 239920 preserve a dry approach on the coarse and detailed terrain. On the reimported GLB, 648 opening and solid-margin probes checked 81 boards. All 96 lettering triangles faced the pond and were visible. Two hundred rays at 1 cm intervals from local X 10.75 m between the piers distinguished stone and mortar in each of eight courses. The model uses 25,515 triangles, one draw and 885,848 bytes.
 
 국가유산청 사진과 도면에서 연못 쪽 돌기둥의 위아래 폭 차이와 요선각 벽체, 동쪽 처마를 받치는 바깥 기둥 두 개를 확인했다. 현판 S33은 등록 폭 2.98 m를 적용했다. 정면에서 보이는 높이 1.14 m는 도면과 사진에 따른 추정치로, 등록 높이 1.83 m와 차이가 있다. 바깥 기둥에 각각 충돌 범위를 주고 북쪽 월랑 진입로를 보존했다.
+
+### Lower posts on the east return / 동쪽 측면 하부 기둥
+
+The [April 2016 southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) and [KHS east view, capture date unknown](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?elementsUid=&ctptNo=1123502810000&type=O&sn=5&isDetail=true) show one pale stone corner pier followed by two red posts on low stones. The [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) confirms three support axes. The [closer April view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and A-06 overlap the wall end with the pond supports. The setback remains unresolved. The wall and estimated 1.29 m end bay are unchanged.
+
+[Before](namwon-gwanghallu-east-posts-before-detail.jpg) and [after](namwon-gwanghallu-east-posts-after-detail.jpg) use a 48 mm lens from Blender (28.5, -5.55, 1.35) toward (17.35, -2.72, 1.73). The two square stone shafts became red timber on estimated 0.69 x 0.64 m seats reaching 0.37 m above datum. Round sections approximated with eight sides, diameters tapering from 0.41 to 0.36 m and finish are inferred. Opposed rays at four heights across each of three supports on both imports found widths at 1.45 m changed from 0.512 m to 0.382 and 0.381 m. The stone corner stayed 0.599 m wide. Seven passage samples and 15 pierced rail openings stayed clear.
+
+The [original](namwon-gwanghallu-east-posts-before-pond.jpg) and [revised](namwon-gwanghallu-east-posts-after-pond.jpg) pond views retain the five main bays, rising ridge ends and stepped wing connection. Recalculation from the two OSM edges above gives 186.990 and 186.985 degrees true. Both share one outline. Leave the existing registration untouched pending independent checks of center, grade and bearing. The packed asset uses 876,468 bytes, 25,384 triangles, one draw and no textures.
+
+2016년 4월 남동쪽 사진과 국가유산청 동쪽 사진에서 연못 쪽 모서리는 돌기둥이고 뒤의 두 기둥은 낮은 초석 위에 선 붉은 나무 기둥이다. 2020년 11월 우측면도에서 세 축을 확인했다. 정면도와 근접 사진에서 돌벽 끝은 기둥에 가려져 벽과 끝 칸 간격 추정치 1.29 m를 유지했다.
+
+초석 크기 0.69 x 0.64 m, 윗면 높이 0.37 m, 밑지름 0.41 m와 윗지름 0.36 m, 단면과 색은 추정이다. 같은 구도의 전후 화면을 비교하고 각 파일에서 세 기둥을 네 높이로 검사했다. 높이 1.45 m에서 두 기둥 폭이 0.512 m에서 0.382 m와 0.381 m로 줄었다. 모서리 돌기둥, 통로, 난간 구멍 15개와 본루 다섯 칸, 용마루와 익랑 연결부를 확인했다. 같은 지도 윤곽에서 계산한 연못 방향은 약 187도다. 중심점과 지면 높이, 방위를 별도로 확인할 때까지 기존 등록 정보는 그대로 둔다.
+
+### Pierced boards around Yoseongak / 요선각 난간 구멍
+
+In the [April 2016 close view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg), the dark lobes between the red stems near image X 329, 356 and 389 occupy over half the interval. The [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) shows the pattern turning the corner. Both image stamps read 8 April and the file metadata reads 9 April. Neither the oblique nor [November 2020 A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) resolves a different corner interval. Keep nine equal return intervals. The width estimate changes from 42 to 56 percent of pitch on the 15 pond and nine east boards only. Matching the two faces is inferred. Paint borders, exact contours and the 90 mm opening height remain uncertain.
+
+[Before](namwon-gwanghallu-wing-cuts-before-detail.jpg) and [after](namwon-gwanghallu-wing-cuts-after-detail.jpg) use 62 mm from Blender (22.1, -10.7, 2.04) toward (17.40, -5.08, 2.72). At 2.555 m elevation, 501 rays per opening at 1 mm spacing crossed each reimported apron. Clear samples increased from 279 to 371 through 373 on the east and from 281 or 282 to 374 through 376 facing the pond. All centers remained solid at 2.63 m. The [original](namwon-gwanghallu-wing-cuts-before-pond.jpg) and [revised](namwon-gwanghallu-wing-cuts-after-pond.jpg) pond views retain the five bays, lifted ridge ends and roof step in [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Ridge probes at X -7, 0 and 7 m returned 11.996, 11.403 and 11.996 m in both files. The budget remains 876,468 bytes, 25,384 triangles, one draw and no images.
+
+The two [OSM edges](https://www.openstreetmap.org/way/666037082) above again give pond normals of 186.990 and 186.985 degrees true. The existing 3.0154 radian rotation would point local +Z near 7.2 degrees. Leave the registration unchanged pending an independent check of center, grade and bearing.
+
+2016년 4월 근접 사진에서 붉은 난간 기둥 사이 구멍은 간격의 절반보다 넓다. 사진 표기는 8일, 파일 정보는 9일이다. 남동쪽 사진과 2020년 11월 우측면도에서 모서리 간격 차이는 확인되지 않아 동쪽 아홉 구간을 유지했다. 연못 쪽 15곳과 동쪽 9곳에서 구멍 폭을 기둥 간격의 42%에서 56%로 넓혔다. 두 면에 같은 비율을 적용한 것과 구멍 높이 90 mm, 윤곽과 채색은 추정이다.
+
+수정 전후 파일을 다시 열어 높이 2.555 m에서 구멍마다 1 mm 간격으로 501곳을 검사했다. 통과한 광선은 동쪽 279개에서 371~373개, 연못 쪽 281~282개에서 374~376개로 늘었다. 높이 2.63 m에서는 모두 막혔다. 정면 다섯 칸, 들린 용마루 양끝과 요선각 지붕 단차를 확인했다. 기존 용량과 삼각형 수를 유지했다. 같은 지도 윤곽에서 계산한 연못 방향 약 187도와 기존 회전값이 가리키는 약 7.2도가 다르다. 중심과 지면 높이, 방위를 별도로 확인할 때까지 기존 등록을 유지한다.
+
+## In-game check / 게임 내 확인
+
+The landing keeps its 0.51 m and 1.44 m levels. The post bases have outward facing sides. The two north stair stringers finish below the landing edges. The in-game center and bearing follow the approach check above. The revised single-mesh GLB uses 25,376 triangles.
+
+연못 쪽 받침의 면 방향을 고쳤다. 북측 계단의 경사목은 계단참 모서리를 뚫지 않도록 낮췄다. 수치는 게임 모델 기준이며 현장 실측값은 아니다.

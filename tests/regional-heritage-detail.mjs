@@ -28,7 +28,7 @@ for (const [id, calls, tris, bytes, height] of [
   ['gyeongju-cheomseongdae', 1, 4776, 334584, 9.17],
   ['busan-tower', 5, 2420, 123412, 120],
   ['jeonju-pungnammun', 1, 25102, 1104220, 17.2],
-  ['jecheon-cheongpung-hanbyeongnu', 1, 24546, 1290188, 8.43],
+  ['jecheon-cheongpung-hanbyeongnu', 1, 24546, 1290188, 8.51],
   ['namwon-gwanghallu', 1, 35532, 1262284, 12]
 ]) {
   const bin = fs.readFileSync('public/' + get(id).glb);

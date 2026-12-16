@@ -1,6 +1,7 @@
 """Beolgyo Honggyo, historic section. Run with Blender -b -P ... -- --review."""
 import math
 import sys
+from subprocess import run
 from pathlib import Path
 
 import bmesh
@@ -112,13 +113,29 @@ def ring_point(center, radius, rise, t, d):
     return x, z
 
 
+# February 2006 underside, seventh through tenth courses below the pendant.
+# Transverse joint centers estimated from the visible barrel edges.
+# Looking along +X, image right is Blender -Y. The eighth course
+# has a short insert between the two closely spaced pale joints.
+LOWER_JOINTS = {6: (-.69, .51), 5: (-.35, .01, .96), 4: (-1.12, .29), 3: (-.75, .62)}
+
+
 def bay(center, radius, rise, left, right):
     def arc(t, d):
         return ring_point(center, radius, rise, t, d)
 
     angles = [math.pi*i/54 for i in range(55)]
-    prism([arc(t,.02) for t in angles] + [arc(t,.41) for t in reversed(angles)],
+    # The two pale courses in the 2006 view have filled joints. Bring
+    # the backing near the soffit, tapering back at the neighboring beds.
+    def pale(k):
+        return 10 < min(k, 54-k) < 14
+
+    start = len(colors)
+    prism([arc(t, .004 if pale(k) else .02) for k, t in enumerate(angles)] + [arc(t,.41) for t in reversed(angles)],
           -1.97,1.97,JOINT)
+    for k in range(54):
+        if pale(k) or pale(k+1):
+            colors[start + 2 + k] = (.62, .55, .46, 1.)
     for i in range(27):
         ts = [angles[2*i]+.002, angles[2*i+1], angles[2*i+2]-.002]
         wedge = [arc(t,0) for t in ts] + [arc(t,.425) for t in reversed(ts)]
@@ -132,16 +149,18 @@ def bay(center, radius, rise, left, right):
             seams = (-2, 2)
         elif row == 1:
             seams = (-2, -.8 * shift, 2)
+        elif row in LOWER_JOINTS:
+            seams = (-2, *LOWER_JOINTS[row], 2)
         elif row == 13:
             # The 2006 underside shows a short stone enclosing the root.
             seams = (-2, -.32, .32, 2)
         elif row == 12:
             # A longer stone bridges both joints on the adjoining course.
             seams = (-2, -.78 + shift, .78 + shift, 2)
-        elif 6 <= row <= 8:
-            # The next three courses in the February 2006 underside view
-            # break left, right, then back toward center below the root.
-            a, b = {8: (-.53, .85), 7: (-.42, .19), 6: (-.66, .58)}[row]
+        elif row in (7, 8):
+            # The next two courses in the February 2006 underside view
+            # break left then right below the root.
+            a, b = {8: (-.53, .85), 7: (-.42, .19)}[row]
             seams = (-2, a, b, 2)
         elif 9 <= row <= 11:
             # The 2006 soffit view shows a narrow center stone between
@@ -154,7 +173,9 @@ def bay(center, radius, rise, left, right):
         shade = min(1, .32 + .40 * height)
         tint = tuple(c * shade for c in OCHRE)
         for start, end in zip(seams, seams[1:]):
-            prism(wedge, start + .006, end - .006, tint, .26)
+            gap = .016 if row in (5, 6) else .006
+            prism(wedge, start + (.006 if start == -2 else gap),
+                  end - (.006 if end == 2 else gap), tint, .26)
         # Preserve the seeded colors of all unaffected stones.
         for _ in range(5 - len(seams)):
             randomizer.random()
@@ -469,6 +490,8 @@ def export():
     bpy.ops.export_scene.gltf(filepath=str(GLB), export_format="GLB", export_yup=True,
                              use_selection=True)
 
+    run(["node", "scripts/watermark-assets.mjs", "--file", str(GLB)], cwd=ROOT, check=True)
+
 
 def review(baseline=False):
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -493,6 +516,45 @@ def review(baseline=False):
             assert abs(ray((x,side*.72,0),(0,0,1)).z-h) < .005
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
+    pale_before = "--pale-before" in sys.argv
+    insert_before = "--insert-before" in sys.argv
+    beds_before = "--beds-before" in sys.argv
+    old_fill = pale_before or insert_before or beds_before
+    # Scan across the barrel, avoiding its outer 10 cm. The light joints
+    # expose the backing 4 mm behind the face, the dark joints 20 mm.
+    for center, radius, rise, *_ in BAYS:
+        for sign in (-1, 1):
+            for row, cuts in LOWER_JOINTS.items():
+                angle = (row + .5) * math.pi / 27
+                z = rise * math.sin(angle)
+                runs = []
+                for n in range(-475, 476):
+                    hit = ray((center, .004*n, z), (sign, 0, 0))
+                    depth = sign * (hit.x - center) - radius * math.cos(angle)
+                    assert -.001 < depth < (.030 if row == 6 else .026), (center, row, n, depth)
+                    if depth > .002:
+                        if not runs or n > runs[-1][-1] + 1:
+                            runs.append([])
+                        runs[-1].append(n)
+                found = [.002*(run[0]+run[-1]) for run in runs]
+                expected = cuts
+                if row == 6 and old_fill:
+                    expected = (-.66, .58)
+                if (beds_before and row != 6) or (insert_before and row == 5):
+                    i = row if sign > 0 else 26-row
+                    shift = .18 * math.sin(i * 2.4)
+                    expected = (-1+shift, -.8*shift, 1+.6*shift)
+                assert len(found) == len(expected) and all(
+                    abs(a-b) < .003 for a, b in zip(found, expected)), (row, found)
+                if row in (5, 6):
+                    width = .012 if old_fill else .032
+                    recess = .02 if old_fill else .004
+                    for run, y in zip(runs, expected):
+                        assert abs(.004*len(run) - width) < .005
+                        hit = ray((center, y, z), (sign, 0, 0))
+                        depth = sign * (hit.x - center) - radius * math.cos(angle)
+                        assert abs(depth * math.cos(angle) - recess) < .0015
+    print("Verified 24 lower barrel sections at 4 mm pitch")
     end_before = "--end-before" in sys.argv
     old_end = end_before or baseline or "--infill-before" in sys.argv
     pier_before = "--pier-before" in sys.argv
@@ -618,7 +680,7 @@ def review(baseline=False):
     # four-block layout had a third joint through the middle stone.
     for center, radius, rise, *_ in BAYS:
         for row, joints in ((11, (-.62, .54)), (10, (-.36, .40)), (9, (-.68, .64)),
-                            (8, (-.53, .85)), (7, (-.42, .19)), (6, (-.66, .58))):
+                            (8, (-.53, .85)), (7, (-.42, .19)), (6, (-.66, .58) if old_fill else LOWER_JOINTS[6])):
             for i in (row, 26-row):
                 angle = (i + .5) * math.pi / 27
                 x = center + radius * math.cos(angle)
@@ -628,7 +690,8 @@ def review(baseline=False):
                 stations = previous + tuple(y + d for y in joints for d in (-.025, 0, .025))
                 for y in stations:
                     depth = ray((x, y, 0), (0, 0, 1)).z - z
-                    expected = .02 / math.sin(angle) if y in joints else 0
+                    recess = .004 if row == 6 and not old_fill else .02
+                    expected = recess / math.sin(angle) if y in joints else 0
                     assert abs(depth - expected) < .003, (center, i, y, depth)
     print("Verified 324 haunch samples across six half vaults")
     # Probe either side of the visible bottom and both lateral edges.
@@ -790,6 +853,9 @@ def review(baseline=False):
                             expected = .0036 * (along - .006) * (pitch - .006 - along)
                         assert abs(depth - expected) < .003, (i, lane, depth)
         print("Verified 94 side joints, 11 center joints and 36 uninterrupted center stations")
+    if "--check" in sys.argv:
+        print("Geometry checks passed", flush=True)
+        return
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -808,6 +874,8 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("insert", (-1, 0, .54), (2.91, 0, 2.14), 4.65),
+        ("beds", (-1, 0, .54), (3.2, 0, 1.61), 4.65),
         ("return", (9.0, -11, 3.10), (11.05, -2, 3.24), 6.5),
         ("broad-spacing", (4.26, -10, 3.28), (4.26, -2, 3.28), 9.6),
         ("middle-spacing", (-4.075, -10, 3.28), (-4.075, -2, 3.28), 9.5),
@@ -842,7 +910,22 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if return_before or "--return" in sys.argv:
+        if pale_before or "--pale" in sys.argv:
+            if name != "insert":
+                continue
+            name = "pale-before" if pale_before else "pale"
+        elif insert_before or "--insert" in sys.argv:
+            if name != "insert":
+                continue
+            if insert_before:
+                name += "-before"
+        elif beds_before or "--beds" in sys.argv:
+            if name == "beds":
+                if beds_before:
+                    name += "-before"
+            elif name != "elevation" or beds_before:
+                continue
+        elif return_before or "--return" in sys.argv:
             if name == "return":
                 if return_before:
                     name += "-before"
@@ -905,5 +988,5 @@ if __name__ == "__main__":
         review(baseline="--baseline" in sys.argv)
     else:
         export()
-        if "--review" in sys.argv:
+        if "--review" in sys.argv or "--check" in sys.argv:
             review()

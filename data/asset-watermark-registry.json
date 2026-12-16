@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1699,
-  "layer2Assets": 1594,
+  "totalAssets": 1700,
+  "layer2Assets": 1595,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -2820,17 +2820,17 @@
     {
       "path": "models/heroes/boseong-beolgyo-honggyo.glb",
       "watermarkId": "models/heroes/boseong-beolgyo-honggyo.glb",
-      "sha256": "7757c957f4640d8b9e7d48b092681165ce9e49ba37d5d194c54b83b31fe672fc",
-      "bytes": 1064884,
+      "sha256": "38f33223a0739a67c08d47a5106bbeadfdf4c79b0fa2ce9a0dab47f28dc3cc15",
+      "bytes": 1047892,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1143,
-      "matchedBits": 1139,
-      "matchRate": 0.9965,
-      "zScore": 33.5717,
-      "tris": 15196
+      "geomBits": 1118,
+      "matchedBits": 1114,
+      "matchRate": 0.996422,
+      "zScore": 33.1972,
+      "tris": 14956
     },
     {
       "path": "models/heroes/boseong-deungnyang-station.glb",
@@ -3063,6 +3063,21 @@
           ]
         }
       ]
+    },
+    {
+      "path": "models/heroes/busan-suyeong-south-gate.glb",
+      "watermarkId": "models/heroes/busan-suyeong-south-gate.glb",
+      "sha256": "3f3185f2e2a2b4a1633eb94e640b1ee4c16e08ae7bf55217b55028be1d1b4b3a",
+      "bytes": 1035896,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 705,
+      "matchedBits": 705,
+      "matchRate": 1,
+      "zScore": 26.5518,
+      "tris": 11476
     },
     {
       "path": "models/heroes/busan-tower.glb",
@@ -13948,17 +13963,17 @@
     {
       "path": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
       "watermarkId": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
-      "sha256": "e7f373181ff410945bdfc3f1314aa18504fe85c656e3f344c2595a7782f1fa28",
-      "bytes": 1230072,
+      "sha256": "8b657c5338234567f825eabc50ad6ac6b4f8f0e3f10d9c1ebb8593622464a5b4",
+      "bytes": 1209652,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1966,
-      "matchedBits": 1966,
+      "geomBits": 1930,
+      "matchedBits": 1930,
       "matchRate": 1,
-      "zScore": 44.3396,
-      "tris": 23489
+      "zScore": 43.9318,
+      "tris": 23175
     },
     {
       "path": "models/heroes/jeju-airport-terminal.glb",
@@ -17105,17 +17120,17 @@
     {
       "path": "models/heroes/namwon-gwanghallu.glb",
       "watermarkId": "models/heroes/namwon-gwanghallu.glb",
-      "sha256": "218ccfaeb970e13bbab301d98fdfdffbb1fca2d34b022355a9484a8865a88885",
-      "bytes": 880484,
+      "sha256": "aba54da247269227fa1fa9cfb4cfd0c644853cae1481a50bc590377936484fb7",
+      "bytes": 875652,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1947,
-      "matchedBits": 1857,
-      "matchRate": 0.953775,
-      "zScore": 40.0455,
-      "tris": 25389,
+      "geomBits": 1966,
+      "matchedBits": 1892,
+      "matchRate": 0.96236,
+      "zScore": 41.0017,
+      "tris": 25376,
       "quantTransforms": [
         {
           "s": [

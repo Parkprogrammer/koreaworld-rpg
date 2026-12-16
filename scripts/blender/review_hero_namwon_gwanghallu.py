@@ -1,4 +1,7 @@
-"""Compare the packed pond silhouette and east wing wall-end support. Pass -- baseline.glb for before."""
+"""Check the packed pavilion, pond supports, garden stair and east wing.
+
+Use -- --check for geometry only, or -- baseline.glb for the earlier wall-end study.
+"""
 import sys
 from pathlib import Path
 
@@ -7,7 +10,7 @@ from mathutils import Vector
 
 root = Path(__file__).resolve().parents[2]
 stem = "namwon-gwanghallu"
-baseline = "--" in sys.argv
+baseline = "--" in sys.argv and "--check" not in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
@@ -25,6 +28,59 @@ def cast(origin, direction, distance):
 
 ridges = [cast((x, 0, 15), (0, 0, -1), 6).z for x in (-7, 0, 7)]
 assert all(abs(z-target) < .003 for z, target in zip(ridges, (11.996, 11.403, 11.996)))
+# The simplifier can collapse the slim timber below the east deck.
+# Probe both sides of the packed posts and the neighboring stone corner.
+if not baseline:
+    for y in (-5.45, -2.72, 0):
+        widths = []
+        for z in (.25, .45, 1.45, 2.12):
+            ends = [cast((17.35 + sign*.59, y, z), (-sign, 0, 0), .59)
+                    for sign in (-1, 1)]
+            assert all(ends), (y, z, ends)
+            widths.append(ends[1].x - ends[0].x)
+        expected = (.756, .673, .599, .550) if y == -5.45 else (.690, .408, .382, .364)
+        assert all(abs(a-b) < .003 for a, b in zip(widths, expected)), (y, widths)
+
+    # Protect the three west shoulders, the garden landing and the original
+    # 5.79 m plinth edge after simplification and quantization.
+    for y in (-2.22, 0, 2.22):
+        for z, radius in ((.22, .42), (.43, .330), (1.36, .282), (1.45, .279), (2.19, .253)):
+            p = cast((-8.5, y, z), (1, 0, 0), .8)
+            assert p and abs(-7.65-p.x-radius) < .004, (y, z, p)
+    for x in (10.28, 13.17, 16.06, 17.35):
+        plinth = cast((x, -6.1, .09), (0, 1, 0), .35)
+        shoe = cast((x, -6.1, .19), (0, 1, 0), .35)
+        assert plinth and abs(plinth.y+5.79) < .003, (x, plinth)
+        assert shoe and .007 < shoe.y-plinth.y < .018, (x, shoe)
+    # Include the stringer lines at the ends of both flights. The walk must
+    # stay level across the landing, with no protruding support timbers.
+    levels = [(8.71, 1.44), (9.2, 1.44), (11.26, .51), (12.52, .51)]
+    for start, height in ((7.30, 2.37), (9.85, 1.44)):
+        for i in range(5):
+            levels.append((start+.14+i*.28, height-i*.186))
+    for y, height in levels:
+        for x in (-1.24, .065, 1.37):
+            p = cast((x, y, 2.6), (0, 0, -1), 2.4)
+            assert p and abs(p.z-height) < .003, (x, y, p)
+    print("West profiles, east plinth and 42 garden stair samples passed", flush=True)
+
+    # Back faces on these stone mouldings used to flip with the lettering.
+    # Compare geometric normals with the radial direction in Blender space.
+    building, = [obj for obj in scene.objects if obj.type == "MESH"]
+    world = building.matrix_world
+    normal_matrix = world.to_3x3().inverted().transposed()
+    for x, y in ((-9.16, -7.52), (9.16, -7.34)):
+        count = 0
+        for poly in building.data.polygons:
+            center = world @ poly.center
+            if center.z > .65 or abs(center.x-x) > .28 or abs(center.y-y) > .28:
+                continue
+            outward = Vector((center.x-x, center.y-y, 0))
+            assert (normal_matrix @ poly.normal).dot(outward) > 0, (x, y, center)
+            count += 1
+        assert count == 7*8*2, (x, y, count)
+    print("224 outward pond shoe faces passed", flush=True)
+
 # Probe the exposed shafts without hitting the screen or the rail.
 # The last two supports must still leave an open passage between them.
 for z in (.25, .65, 1.45, 2.15, 3.25, 3.85, 4.20):
@@ -84,6 +140,18 @@ for i in range(9):
 print("East shoulder and band hits:", shoulders, bands)
 assert (shoulders, bands) == (16, 8)
 
+# Isolate the wing apron from the columns behind it. A clear center
+# alone cannot distinguish the narrow old cut from the wider opening.
+if not baseline:
+    for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07)):
+        pitch = span / count
+        for i in range(count):
+            for fraction, blocked in ((-.30, True), (-.26, False), (.26, False), (.30, True)):
+                s = start + (i + .5 + fraction) * pitch
+                point = (cast((17.77, s, 2.555), (-1, 0, 0), .10) if east else
+                         cast((s, -5.80, 2.555), (0, 1, 0), .10))
+                assert (point is not None) == blocked, (east, i, fraction)
+
 # Probe each exposed edge immediately below and above the ledge.
 for y in (-6.71, 1.27):
     for sign in (-1, 1):
@@ -134,6 +202,10 @@ for side, y0, reach in ((1, -7.34, .65), (-1, -7.52, .49)):
             clearance.append(point.z-(crown-.14*d))
     print("Side, tile samples and minimum clearance", side, len(clearance), min(clearance), flush=True)
     assert .001 < min(clearance) < .01
+
+if "--check" in sys.argv:
+    print("Geometry checks passed", flush=True)
+    sys.exit(0)
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
