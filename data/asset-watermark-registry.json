@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1712,
-  "layer2Assets": 1607,
+  "totalAssets": 1713,
+  "layer2Assets": 1608,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -10681,8 +10681,8 @@
     {
       "path": "models/heroes/gwanghwamun-gate.glb",
       "watermarkId": "models/heroes/gwanghwamun-gate.glb",
-      "sha256": "4a538328633cb31afd8ca4fb4c571b796b07b66cc62d5d24faddb11aec89b21d",
-      "bytes": 1090012,
+      "sha256": "abc3c271c25b0840764517730acf71dc752cfcea432a7d911894a7145121c238",
+      "bytes": 1099456,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -10710,17 +10710,17 @@
     {
       "path": "models/heroes/gwanghwamun-square.glb",
       "watermarkId": "models/heroes/gwanghwamun-square.glb",
-      "sha256": "cc514bec9b9b4270c70e2e594ec2ad88f035eb4c15d586910b42d55834ec0f1a",
-      "bytes": 260948,
+      "sha256": "ba75d52e26bc80d92eff88a84d988ba8734916e4c1b5319c15c9398dce06dfc5",
+      "bytes": 258888,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
       "geomBits": 2183,
-      "matchedBits": 1878,
-      "matchRate": 0.860284,
-      "zScore": 33.6668,
-      "tris": 24961,
+      "matchedBits": 1872,
+      "matchRate": 0.857536,
+      "zScore": 33.41,
+      "tris": 24953,
       "quantTransforms": [
         {
           "s": [
@@ -10775,8 +10775,8 @@
     {
       "path": "models/heroes/gwanghwamun-statues.glb",
       "watermarkId": "models/heroes/gwanghwamun-statues.glb",
-      "sha256": "f7b32c1b081059180a9f8e8eb37865a7a46fdb5600207748eb87063001a955cf",
-      "bytes": 244340,
+      "sha256": "8ff051c800d9d6e2c0d09c8ea0b079d58d102fa0bdd249091f2a9a55d2160ba0",
+      "bytes": 245456,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
@@ -15812,6 +15812,35 @@
             0.8763309655900002,
             6.037000765169999,
             -0.022902101729998847
+          ]
+        }
+      ]
+    },
+    {
+      "path": "models/heroes/kt-gwanghwamun-west.glb",
+      "watermarkId": "models/heroes/kt-gwanghwamun-west.glb",
+      "sha256": "6d003926bd0a4ac6220bb50a9d59e03b57bfe6e3408771e7e504c9e7339230cf",
+      "bytes": 77680,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 1,
+      "geomMask": 7,
+      "geomBits": 371,
+      "matchedBits": 364,
+      "matchRate": 0.981132,
+      "zScore": 18.5345,
+      "tris": 2434,
+      "quantTransforms": [
+        {
+          "s": [
+            0.0014019254020336772,
+            0.0014019254020336772,
+            0.0014019254020336772
+          ],
+          "t": [
+            -0.8206291198730469,
+            35.485000759363174,
+            0.19071578979492188
           ]
         }
       ]
@@ -23550,8 +23579,8 @@
     {
       "path": "models/heroes/seoul-city-hall.glb",
       "watermarkId": "models/heroes/seoul-city-hall.glb",
-      "sha256": "07eebc68ee1c2e09869ceaaad091dbbed14bc7f4b1e61455da90b39dca547351",
-      "bytes": 801924,
+      "sha256": "3bb287fa5d1c14953a243dfdc0c294669c5616cc0ccf3ba63ca3219c78b1a0ac",
+      "bytes": 797492,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,

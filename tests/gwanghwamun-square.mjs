@@ -45,6 +45,11 @@ const find = name=>group.children.find(o=>o.material.name==='Square_'+name);
 const pave = find('Pave'), water = find('Water'), glow = find('Glow_Emissive'), stone = find('Stone');
 assert.ok(pave.receiveShadow && pave.castShadow && !glow.receiveShadow && !glow.castShadow);
 const bounce = pave.material.emissiveMap;
+const reflected=stone.material.emissiveMap;
+assert.ok(stone.castShadow && stone.receiveShadow && reflected?.source===bounce.source);
+assert.deepEqual(reflected.repeat.toArray(),[1,10/512]);
+assert.deepEqual(reflected.offset.toArray(),[0,.5/512]);
+assert.equal(reflected.channel,0);
 assert.equal(bounce.channel,1);
 assert.equal(bounce.wrapS,ClampToEdgeWrapping);
 assert.equal(bounce.wrapT,ClampToEdgeWrapping);
@@ -52,6 +57,7 @@ assert.deepEqual([bounce.image.width,bounce.image.height],[64,512]);
 for (const [id,value] of [['night',1.4],['sunset',.77],['noon',0]]) {
   lm.setTod({id});
   assert.ok(Math.abs(pave.material.emissiveIntensity-value)<.001);
+  assert.ok(Math.abs(stone.material.emissiveIntensity-value)<.001);
 }
 assert.deepEqual(water.material.map.offset.toArray(),[0,0]);
 assert.deepEqual(water.material.map.repeat.toArray(),[1,128]);
@@ -67,6 +73,7 @@ for (const mesh of [pave,water]) {
   const world = Array.from({length:position.count},(_,i)=>{
     const v = new Vector3().fromBufferAttribute(position,i).applyMatrix4(mesh.matrixWorld);
     if (mesh===pave) {
+      assert.ok(uv1.getY(i)*512>11.5,'shared light gutter reached the deck');
       // UV encoding plus the final signed mesh can shift a sample by two 9.4 mm steps.
       assert.ok(Math.abs(v.x-(uv1.getX(i)*80-148))<.021);
       assert.ok(Math.abs(v.z-(uv1.getY(i)*640-1064))<.025);
@@ -179,6 +186,19 @@ for (const [x,z] of [[-123.876,-566.033],[-130.152,-568.271]]) {
     }
   }
   assert.ok(step<.26, 'Woldae edge drop '+step);
+  // The small carved figures sit on the ends of the sleeves. Check both
+  // sides of each plinth without using the roof of the carving as a step.
+  for(const sign of [-1,1]) {
+    const xy=(u,v)=>[-105.302+sign*u+.027*v,-994.667+sign*.0266*u-v];
+    const [x,z]=xy(3.47,-3.79);
+    const crown=down(x,z)-heightAt(x,z);
+    assert.ok(crown>.60 && crown<.94,'seosu crest on the lower stair');
+    for(const u of [2.70,4.26]) for(const v of [-4.16,-3.86,-3.65,-3.37,-3.04,-2.79]) {
+      const [x,z]=xy(u,v);
+      const foot=Math.max(heightAt(x,z),lm.platformAt(x,z));
+      assert.ok(Math.abs(down(x,z)-foot)<.025,'seosu blocks approach at '+x+','+z);
+    }
+  }
   for(const x of [-117.9,-91.9]) {
     const fp=h.footprints.find(f=>f.x0<x&&x<f.x1&&f.z0< -988&&f.z1> -988);
     assert.ok(fp && fp.z1-fp.z0<2 && fp.x1-fp.x0>3,'inward-facing haechi base');
@@ -187,6 +207,88 @@ for (const [x,z] of [[-123.876,-566.033],[-130.152,-568.271]]) {
     assert.ok(down(x,-987.29)-heightAt(x,-987.29)>1.6,'haechi plinth');
   }
   console.log('Woldae',count,'samples, max stone gap',worst.toFixed(3),'m, max step',step.toFixed(3),'m');
+}
+// Across each triangle compare the texture and horizontal displacements.
+// Both slopes have vertex tints. A different wrap origin at a shaded vertex
+// used to compress eight repeats into a 40 cm strip along the rail.
+{
+  const {index,attributes:{position,color,uv}}=pave.geometry;
+  const repeat=pave.material.map.repeat;
+  const pts=Array.from({length:position.count},(_,i)=>{
+    const {x,z}=new Vector3().fromBufferAttribute(position,i).applyMatrix4(pave.matrixWorld);
+    const v=(-994.667+.0266*(x+105.302)-z)/1.0007182, u=x+105.302-.027*v;
+    return {x,z,u,v,tx:uv.getX(i)*repeat.x,tz:uv.getY(i)*repeat.y,r:color.getX(i)};
+  });
+  let centre=0,wings=0,worst=0;
+  for(let i=0;i<index.count;i+=3){
+    const t=[0,1,2].map(j=>pts[index.getX(i+j)]);
+    if(t.some(p=>p.v<2 || p.v>43.35 || p.u< -14.35 || p.u>14.95 || p.r===1))continue;
+    const royal=Math.abs(t[0].u+t[1].u+t[2].u)<3*3.27, width=royal?3:3.6;
+    for(const [j,a] of t.entries()){
+      const b=t[(j+1)%3];
+      const drift=Math.max(Math.abs(b.x-a.x-width*(b.tx-a.tx)),Math.abs(b.z-a.z-width*(b.tz-a.tz)));
+      assert.ok(drift<.03,'Woldae UV drift '+drift+' at '+a.x+','+a.z);
+      worst=Math.max(worst,drift);
+      if(royal)centre++;else wings++;
+    }
+  }
+  assert.ok(centre>=24 && wings>=230,'lost Woldae panels');
+  const tread=(x,z)=>new Raycaster(new Vector3(x,40,z),new Vector3(0,-1,0),0,6).intersectObject(stone)[0].uv;
+  const a=tread(-106.18,-990.94);
+  assert.ok(Math.abs(a.x-tread(-104.6,-990.94).x)>.09 && Math.abs(a.y-tread(-106.18,-992.13).y)>.06,
+    'first granite tread has no material detail');
+  console.log('Woldae UV',centre+wings,'edges, max drift',worst.toFixed(3),'m');
+}
+// Test the signed asset. The deck's UV1 maps 1.25 metres per texel.
+{
+  const n=bytes.readUInt32LE(12), gltf=JSON.parse(bytes.subarray(20,20+n));
+  const mat=gltf.materials.find(m=>m.name==='Square_Pave');
+  const readImage=info=>{
+    const image=gltf.images[gltf.textures[info.index].source];
+    const view=gltf.bufferViews[image.bufferView], offset=n+28+(view.byteOffset||0);
+    return bytes.subarray(offset,offset+view.byteLength);
+  };
+  const light=await sharp(readImage(mat.emissiveTexture)).greyscale().raw().toBuffer();
+  const value=(x,z)=>light[64*Math.floor((z+1064)/1.25)+Math.floor((x+148)/1.25)];
+  // Shared north margin. Preserve broad stair light, the narrow reflected
+  // rail ramp and darkness over the unrelated planting and tree pit UVs.
+  const margin=(x,y)=>light[y*64+x];
+  assert.ok(margin(26,8)>margin(26,2)+100 && margin(26,2)>14,'rail light lost');
+  for(const x of [49,55,61]) {
+    assert.ok(margin(x,0)>margin(x,1)+55 && margin(x,9)>64,'flat stair light');
+    for(const y of [2,5,8]) assert.ok(margin(x,y)<16,'glow in tree pit');
+  }
+  const middle=value(-104,-1015);
+  for(const [x,z] of [[-119,-997],[-91,-996.4],[-116.85,-1037],[-100,-1037]]){
+    const spill=value(x,z);
+    assert.ok(spill>middle+75 && spill<246,'expected a local pool near '+x+','+z);
+  }
+  // The plinths and instruments belong to a separate model. Sampling the
+  // paving *before* the elevation pass used to miss two of the three feet.
+  const contact=pave.material.aoMap;
+  assert.equal(contact.channel,1);
+  assert.equal(contact.wrapS,ClampToEdgeWrapping);
+  assert.equal(contact.wrapT,ClampToEdgeWrapping);
+  assert.deepEqual([contact.image.width,contact.image.height],[128,512]);
+  assert.equal(pave.material.aoMapIntensity,1);
+  const ao=await sharp(readImage(mat.occlusionTexture)).greyscale().raw().toBuffer();
+  const shade=(x,z)=>ao[128*Math.floor((z+1064)/1.25)+Math.floor((x+148)/.625)];
+  for(const x of [-102.8,-99.1,-95.4]) {
+    assert.ok(shade(x,-708)<140 && shade(x,-705)>226,'missing instrument contact at '+x);
+  }
+  assert.ok(shade(-105,-714)<210 && shade(-111,-714)>240,'Sejong plinth falloff');
+  assert.ok(shade(-100.6,-493)<215 && shade(-106,-493)>240,'fountain falloff');
+
+  // Different fixtures throw warm and cool light. Verify pixels beneath
+  // the visible uplights and outside the raised edge of the stone basin.
+  const rgb=await sharp(readImage(mat.emissiveTexture)).removeAlpha().raw().toBuffer();
+  const color=(x,z)=>{
+    const k=3*(64*Math.floor((z+1064)/1.25)+Math.floor((x+148)/1.25));
+    return rgb.subarray(k,k+3);
+  };
+  const gold=color(-99,-710), basin=color(-101,-493);
+  assert.ok(gold[0]>gold[1]+12 && gold[1]>gold[2]+28 && gold[0]>color(-101,-705)[0]+80);
+  assert.ok(basin[2]>basin[0]+70 && basin[1]>basin[0]+45 && basin[2]>color(-106,-493)[2]+42);
 }
 
 // The stair flight belongs west of the open route and runs north to south.

@@ -4,7 +4,8 @@ import { readFileSync } from 'node:fs';
 import { validateBytes } from 'gltf-validator';
 import { Raycaster, Texture, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { inspectGlb, checkGlbStats, summary } from '../public/contribute/asset-checks.mjs';
+import sharp from 'sharp';
+import { parseGlb, inspectGlb, checkGlbStats, summary } from '../public/contribute/asset-checks.mjs';
 
 const read = f => readFileSync(new URL('../public/' + f, import.meta.url));
 const { radMap, meta } = JSON.parse(read('data/landmarks-meta.json'));
@@ -52,4 +53,37 @@ for (const x of [-29, -9, 10, 29]) {
 }
 const glass = hit(11, 36).object.material;
 assert.ok(glass.roughness <= .3 && glass.emissiveMap);
+
+// Sample the actual front faces after the gltfpack UV transform. A
+// separate bright spot on each half pier used to split every uplight.
+const { json, bin } = parseGlb(bytes);
+const material = json.materials.find(m => m.name === glass.name);
+async function sample(slot, id) {
+  const { byteOffset = 0, byteLength } = json.bufferViews[json.images[json.textures[id].source].bufferView];
+  const pixels = await sharp(bin.subarray(byteOffset, byteOffset + byteLength)).greyscale().raw().toBuffer();
+  return (x, y) => {
+    const h = hit(x, y), map = h.object.material[slot];
+    map.updateMatrix();
+    const uv = h.uv.applyMatrix3(map.matrix);
+    const i = Math.floor(uv.x*512), j = Math.floor(uv.y*512);
+    let sum = 0;
+    for (let v = j-1; v <= j+1; v++) for (let u = i-1; u <= i+1; u++) sum += pixels[v*512+u];
+    return sum / 9;
+  };
+}
+const day = await sample('map', material.pbrMetallicRoughness.baseColorTexture.index);
+const night = await sample('emissiveMap', material.emissiveTexture.index);
+for (const side of [-1, 1]) {
+  const pier = lib + side*2.39*4.5;
+  for (const dx of [-1, 1]) {
+    assert.ok(day(pier+dx*.05, 9.4) > day(pier+dx*.56, 9.4) + 16, 'stone reveal in daylight');
+    assert.ok(night(pier+dx*.05, 4.65) > night(pier+dx*.56, 4.65) + 80, 'centred pool of light');
+  }
+  assert.ok(Math.abs(night(pier-.05, 4.65) - night(pier+.05, 4.65)) < 8, 'seam across the pier');
+}
+// Behind the central doors, the lobby strip lights the entrance.
+assert.ok(night(lib+.32, 2.62) > night(lib+2.32, 2.62) + 40, 'central doors');
+assert.ok(night(lib+.32, 2.62) > night(lib+.32, 1.5) + 45, 'library lobby');
+
+
 console.log('[PASS] Seoul City Hall and Library', summary(stats));

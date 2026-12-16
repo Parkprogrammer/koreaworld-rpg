@@ -51,6 +51,8 @@ for (const d of JSON.parse(fs.readFileSync(RAW, 'utf8')).rows.sort((a, b) => a.i
   if (name === '서부금융센터' && Math.hypot(x + 7753, z - 6590) < 100) continue;
   if (name === '아셈타워' && Math.hypot(x - 7217, z - 5942) < 60) continue;
   if (name === '한화빌딩' && Math.hypot(x - 753, z + 115) < 40) continue;
+  // The renewed west building has no repeated full-width name on its sides.
+  if (name === 'KT광화문빌딩 West' && Math.hypot(x + 12.3, z + 628.2) < 50) continue;
   if (b.h < 40 || b1 - b0 < 10) { small++; continue; }
   if (signsOf(Math.floor(x / 500) + '_' + Math.floor(z / 500)).some(s => pip(s[0], s[1], b.pts))) { dupSign++; continue; }
   const ca = (a0 + a1) / 2, cb = (b0 + b1) / 2, cx = ca * ux - cb * uz, cz = ca * uz + cb * ux, key = (cx | 0) + ',' + (cz | 0);

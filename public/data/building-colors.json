@@ -296,11 +296,11 @@
       "lat": 37.57216,
       "lon": 126.97787,
       "r": 20,
-      "wall": "#c4ccd4",
+      "wall": "#849dac",
       "roof": "#7c848c",
-      "accent": "#323b45",
+      "accent": "#536572",
       "style": "panel",
-      "detail": ["crown", "band"]
+      "detail": ["crown"]
     }
   ]
 }

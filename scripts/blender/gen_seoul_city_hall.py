@@ -43,31 +43,51 @@ def maps(path):
         a, b = 64*(i % 8), 64*(i // 8)
         TILES[key] = (a + 3.5, b + 3.5)
         for dest, color in [(surfaces, albedo), (emission, lamp)]:
-            dest[b:b+64, a:a+64, :3] = np.clip(color, 0, 255) / 255
+            # Snap only the baked colours to 5-bit steps before PNG compression.
+            rgb8 = np.rint(np.asarray(color)/8)*8
+            dest[b:b+64, a:a+64, :3] = np.clip(rgb8,0,255) / 255
             dest[b:b+64, a:a+64, 3] = 1
 
-    # Pointed granite ashlar, fluted pilasters and the uplight falloff.
-    grain = (noise * 1.75 + .9 * np.sin(x/4) + 1.7 * np.cos(y/5)) / 255
+    # Keep the stone dark in the reveal, bright at the arris. A cornice
+    # shelters the top of each panel even when nearby shadows are disabled.
+    grain = (noise + np.sin(x/4) + np.cos(y/5)) / 255
+    shade = 1 - .26*np.exp(-18*(1-v)) - .08*np.exp(-28*v)
+    flutes = 1 - .105*np.maximum(np.cos(10*pi*u),0)**6
+    ashlar = (v*12+.045) % 1
     for key, tone, rows, bright in [
-        ('base', (150, 144, 134), 5, .56), ('pier', (184, 176, 161), 6, 1),
-        ('dressed', (205, 198, 184), 4, .83), ('joint', (111, 105, 95), 0, .24),
-        ('cap', (218, 212, 196), 0, .83), ('lintel', (156, 149, 135), 0, .51),
-        ('tower', (166, 161, 148), 4, .79),
+        ('base', (157, 152, 142), 5, .51), ('pier', (201, 192, 176), 9, .93),
+        ('dressed', (211, 205, 192), 4, .92), ('joint', (102, 98, 90), 0, .22),
+        ('cap', (226, 220, 205), 0, .93), ('lintel', (161, 156, 144), 0, .52),
+        ('tower', (180, 173, 157), 4, .96),
     ]:
-        scalar = 1 + grain
+        scalar = (1+grain)*shade
         if rows:
-            seam = (v * rows + .03) % 1
-            scalar *= np.where(seam < .083, .77, np.where(seam < .17, 1.04, 1))
+            seam = (v*rows+.03) % 1
+            scalar *= np.where(seam < .083,.75,np.where(seam < .17,1.06,1))
             if key != 'pier':
-                vert = (u * 3 + .5 * np.floor(v * rows) + .03) % 1
-                scalar *= np.where(vert < .055, .74, 1)
+                vert = (u*3+.5*np.floor(v*rows)+.03) % 1
+                scalar *= np.where(vert < .055,.77,1)
             else:
-                scalar *= 1 - .07*(np.cos(30*u)**24)
-        tile(key, rgb(*tone, scalar), rgb(139, 103, 70, wash * bright * scalar))
+                scalar *= flutes
+        # Avoid one glowing spot per stone course. Falloff is continuous
+        # across the paired half columns, with a second bounce at the cap.
+        wall = .57 + .38*wash
+        if key == 'cap':
+            wall = .85 - .36*v
+        elif key == 'lintel':
+            wall = .7 - .46*v
+        tile(key,rgb(*tone,scalar),rgb(196,152,103,wall*bright*scalar))
+
+    arris = (.84 + .16*np.exp(-6*u))*(1-.23*np.exp(-10*(1-u)))
+    pillar = (1+grain)*flutes*shade*arris*np.where(ashlar < .12,.72,1)
+    beam = np.exp(-(u/(.34+1.56*v))**2)
+    pool = .3 + (.34 + .65*np.exp(-3.1*v))*beam + .25*v**7
+    tile('pilaster',rgb(206,197,183,pillar),rgb(255,198,126,pool*pillar))
+
 
     for key, c, e in [
         ('recess', (38, 44, 47), 0), ('bronze', (99, 58, 33), (59, 38, 15)),
-        ('brass', (219, 178, 110), (196, 133, 71)), ('trim', (62, 73, 79), 0),
+        ('brass', (219, 178, 110), (248, 190, 110)), ('trim', (62, 73, 79), 0),
         ('frame', (103, 124, 131), 0), ('aluminium', (180, 198, 205), 0),
         ('steel', (129, 148, 155), 0), ('tile', (98, 131, 120), 0),
         ('patina', (98, 144, 134), (34, 54, 50)), ('clock', (26, 43, 60), (31, 45, 66)),
@@ -78,37 +98,119 @@ def maps(path):
     tile('vents', rgb(70, 86, 92, .68 + .32 * np.sin(y/2)**4))
     tile('roof', rgb(146, 161, 165, np.where((x % 12) < 1, .69, .98 + grain)))
 
-    # Library glazing, interior transoms and unevenly lit rooms.
-    for i in range(6):
-        bars = (abs(u-.5) < .026) | (abs(v-.69) < .024) | (edge < .036)
-        fac = .68 + .42*v + .04 * np.cos(6*u+i)
-        lamp = [(52, 39, 30), (179, 132, 79), (204, 173, 122), (118, 89, 58), (30, 39, 45), (166, 151, 127)][i]
-        tile('sash'+str(i), rgb(58, 81, 88, np.where(bars, .51, fac)),
-             rgb(*lamp, np.where(bars, .16, (.56 + .35 * v) * np.where(v > .83, .62, 1))))
+    # Cross sections through rooms in the existing window atlas. All
+    # radiance is painted behind the glazing bars. No alpha or point lights.
+    def rect(l, b, r, t):
+        return (u >= l) & (u <= r) & (v >= b) & (v <= t)
 
-    # Faceted structural glazing. Each tile is folded again in the actual mesh.
+    def spot(cx, cy, w, h):
+        return np.exp(-((u-cx)/w)**2 - ((v-cy)/h)**2)
+
+    def frame(s):
+        return np.where(edge < .03,.08,s)
+
+    # Reading rooms. Vary shelf heights and blind positions between floors.
+    sash = [(40,53,62), (221,166,105), (248,221,174),
+            (163,117,73), (54,74,81), (207,192,157)]
+    for i, lamp in enumerate(sash):
+        roller = (.67,.84,.91,.78,.96,.87)[i]
+        drop = (v>roller) | (v<.07)
+        bars = (abs(u-.5)<.026) | (abs(v-.66)<.019) | (edge<.047)
+        tint = .75 + .38*v + .1*np.cos(4*u+i)
+        panel = .37 + .43*v + .38*spot(.5,.74,.62,.22)
+        panel = np.where(drop,.35+.08*np.cos(108*v),panel)
+        for k in range(2):
+            x0 = .075+.49*k
+            rack = .27 + .11*((i+k)%3)
+            panel *= np.where(rect(x0,.07,x0+.37,rack),.26+.17*(np.cos(u*83)**2),1)
+            panel *= np.where(rect(x0,.13,x0+.37,rack) & (v*9%1<.18),.49,1)
+            if (i+k)%2:
+                panel += .84*rect(x0+.056,.595,x0+.26,.62)
+        pane = rgb(65,91,103,tint) + rgb(35,23,15,panel)
+        tile('sash'+str(i),np.where(bars[...,None],(40,43,44),pane*shade[...,None]),
+             rgb(*lamp,np.where(bars,.065,panel)))
+
+    # A glimpse into the entrance behind the original bronze doors.
+    for key, spacing, hue in [('door',1,(249,191,109)), ('sideDoor',1,(180,147,97)),
+                             ('lobby',3,(203,226,236))]:
+        fall = .23+.4*v+.26*spot(.5,.58,.45,.32)
+        ceiling = np.where(v>.57,.44+.21*np.cos(v*44)**2,.31)
+        interior = np.where(v<.28,.22+.25*spot(.49,.11,.24,.18),
+                            np.where(v>.61,ceiling,fall))
+        interior *= np.where(((u*spacing)%1<.09) & (v<.63),.42,1)
+        interior += .86*rect(.06,.61,.94,.64) + .21*spot(.5,.65,.6,.095)
+        for k in range(spacing):
+            s = (k+.5)/spacing
+            interior += .47*spot(s,.84,.21,.037) + .38*spot(s,.17,.13,.23)
+        if key == 'door':
+            interior += .33*rect(.08,.83,.92,.86)
+            interior *= np.where(rect(.66,.23,.92,.47),.52,1)
+        if key == 'sideDoor':
+            # The two side doors look across the darker wall of the vestibule.
+            interior *= .31 + .54*v + .23*spot(.33,.65,.26,.16)
+            interior *= np.where(rect(.22,.22,.81,.5),.42,1)
+        interior = frame(interior)
+        tile(key,rgb(43,67,82,.4+.8*v) + rgb(67,61,47,interior),rgb(*hue,interior))
+    tile('overdoor',rgb(93,113,113,.68+.22*v),
+         rgb(245,188,108,frame(.38+.62*spot(.5,.26,.46,.3))))
+
+    patina = .88+.07*np.sin(4*v)+.1*np.cos(4*u)
+    tile('plaque',rgb(88,55,35,patina),rgb(59,37,19,patina))
+
+    # Separate silhouettes, blinds and ceiling reflections inside offices.
+    def room(i):
+        desk = .30 + .036*(i%4)
+        drop = (.85,.65,.79,.93)[i%4]
+        screen = .34 + .28*v + .32*spot(.47,.76,.44,.11)
+        screen *= np.where(v>drop,.51+.15*np.sin(v*90),1)
+        screen *= np.where(v<desk,.33,1)
+        screen *= np.where((u<.13) | (u>.87),.56,1)
+        offset = .13*(i%3)
+        screen *= np.where(rect(.24+offset,desk,.43+offset,desk+.12),.23,1)
+        screen += .73*rect(.17,.71,.83,.735)
+        screen += .55*rect(.11,.84,.89,.862)
+        return np.where(abs(u-.5)<.024,.13,screen)
+
+    # A thin external diagrid casts its own offset shadow. The interior
+    # has a separate floor line. Cool reflections deepen under the curled
+    # brow, where the glass sees the plaza rather than open sky.
     for i in range(16):
-        tone, room = divmod(i, 4)
-        scale = .72 + tone*.154 + .085*abs(u-v)
-        scale *= np.where(edge < .021, .37, np.where(diag < .025, .48, 1))
-        c = rgb(80, 121, 133, scale)
-        # A continuous cool wash with occasional office strips behind the grid.
-        ambient = rgb(59, 129, 160, (.42 + .4*v) * (.77 + .08*tone))
-        lamps = [(0,0,0), (29, 39, 35), (76, 58, 39), (154, 81, 26)]
-        light = np.where((v > .33) & (v < .78), .72, .04)
-        light *= np.where((abs(u-.5) < .023) | (abs(u-.5) > .46), .24, 1)
-        light += np.where((v > .73) & (v < .8) & (abs(u-.5) < .37), .55, 0)
-        glow = ambient + rgb(*lamps[room], light)
-        glow *= np.where((diag < .022) | (edge < .027), .1, 1)[..., None]
-        tile('wave'+str(i), c, glow)
+        tone, office = divmod(i,4)
+        diagonal = (u-v) if tone%2 else (u+v-1)
+        glazing = (.68+.145*tone)*(.82+.25*v+.05*np.cos(4*u+tone))
+        glazing *= np.where((edge<.03) | (diag<.023),.42,1)
+        glazing *= np.where(abs(diagonal-.047)<.021,.65,1)
+        inside = room(tone+office)
+        seam = (diag<.019) | (edge<.015)
+        facet = np.where(diag<.042,.14,0)
+        day = rgb(90,145,166,glazing) + rgb(31,33,37,inside+facet)
+        day += rgb(106,127,134,(abs(diagonal)<.014))
+        mantle = .33+.061*tone+.28*v
+        night = rgb(55,123,169,mantle) + rgb(94,175,205,facet)
+        lamp = [(0,0,0),(54,79,91),(169,185,188),(223,160,94)][office]
+        night += rgb(*lamp,inside)
+        night *= np.where(seam,.19,1)[...,None]
+        tile('wave'+str(i),day,night)
+
+    # Reflections from the existing cove span two folded bays over the
+    # atrium, gradually revealing the diagonal struts up to the roof.
+    for i in range(2):
+        edge_light = .36+.65*((i+v)/2)**2
+        frame_light = np.where(diag<.028,.42,np.where(diag<.05,1.16,1))
+        tile('brow'+str(i),rgb(95,145,170,frame_light*(.63+.21*v)),
+             rgb(80,167,218,frame_light*edge_light))
+
     for i in range(6):
-        bars = (edge < .027) | (abs(v-.18) < .033) | (abs(u-.5) < .017)
-        tile('office'+str(i), rgb(77, 102, 116, np.where(bars, .51, .75 + .17*v + .043*i)),
-             rgb(135, 166, 177, np.where(bars, .11, [.12, .14, .75, .17, .52, .11][i])))
+        bars = (edge<.023) | (abs(v-.18)<.032) | (abs(u-.5)<.018)
+        room_light = [(18,27,37),(37,54,66),(212,229,235),
+                      (55,81,99),(211,164,107),(76,112,130)][i]
+        glow = np.where(bars,.14,room(i))
+        tile('office'+str(i),rgb(69,108,130,np.where(bars,.47,.68+.24*v+.03*i)) +
+             rgb(39,31,21,glow),rgb(*room_light,glow))
     for i in range(4):
-        f = np.where((edge < .032) | ((u*4) % 1 < .057), .57, 1)
-        tile('rim'+str(i), rgb(148, 176, 183, f * (.67+.1*i)),
-             rgb(106, 191, 225, f*(.36+.12*i)))
+        bar = np.where((edge<.031) | ((u*4)%1<.057),.47,1)
+        tile('rim'+str(i),rgb(153,184,199,bar*(.72+.1*i)),
+             rgb(119,205,241,bar*(.68+.102*i)*(.78+.22*v)))
 
     def save(name, data):
         img = bpy.data.images.new(name, width=512, height=512, alpha=False)
@@ -247,14 +349,16 @@ def library_bay(a, b, seed):
         return x+dx*t+nx*depth, y, z+dz*t+nz*depth
 
     def layer(batch, l, r, low, high, depth, key):
-        batch.face([at(l,low,depth), at(r,low,depth), at(r,high,depth), at(l,high,depth)], key, out)
+        # Both outer edges share the centreline of the same wall washer.
+        uv = [(1-u,v) for u,v in UV] if key == 'pilaster' and l > .5 else UV
+        batch.face([at(l,low,depth), at(r,low,depth), at(r,high,depth), at(l,high,depth)], key, out, uv)
 
     layer(shell, 0, 1, -6, 17.45, -.08, 'recess')
     layer(stone, 0, 1, -6, .14, .03, 'joint')
     for l, r in [(0,.32),(.68,1)]:
         layer(stone, l, r, .14, 3.31, .04, 'base')
     for l, r in [(0,.277),(.723,1)]:
-        layer(stone, l, r, 3.28, 15.6, .092, 'pier')
+        layer(stone, l, r, 3.28, 15.6, .092, 'pilaster')
     for u, v, batch, lo, hi, d in [(.32, .68, stone, .14, 3.31, .04), (.277,.723, stone, 3.28,15.6,.092)]:
         for t, side in [(u, 1), (v,-1)]:
             batch.face([at(t,lo,-.069),at(t,lo,d),at(t,hi,d),at(t,hi,-.069)], 'joint', (dx*side,0,dz*side))
@@ -358,15 +462,15 @@ def doorway():
     stone.block(LIB,7.33,31.76,16.97,.23,1.94,'cap')
     for i in range(22):
         stone.block(LIB+(i-10.5)*.38,7.07,32.51,.23,.27,.32,'cap')
-    lamps.panel(LIB,5.59,32.466,6.22,1.14,'bronze')
+    lamps.panel(LIB,5.59,32.466,6.22,1.14,'plaque')
     text('서울도서관', LIB,6.17,32.49,4.12,.69)
     for i in range(-1,2):
         x = LIB+i*2.00
         lamps.block(x,.48,31.83,1.98,3.96,.49,'bronze')
         for j in [-1,1]:
-            glass.panel(x+j*.44,1.03,32.091,.72,2.44,'sash1')
+            glass.panel(x+j*.44,1.03,32.091,.72,2.44,'sideDoor' if i else 'door')
             lamps.block(x+j*.125,1.69,32.16,.071,.64,.087,'brass')
-        glass.panel(x,3.67,32.097,1.61,.63,'sash3')
+        glass.panel(x,3.67,32.097,1.61,.63,'overdoor')
     for i in range(5):
         stone.block(LIB,.465-i*.13,32.28+i*.359,8.86+i*.14,.155,.431,'dressed')
     for side in [-1,1]:
@@ -404,6 +508,29 @@ def curtain():
     shell.block(0,-6,-14.94,74.2,6.07,32.32,'base')
     shell.block(0,.04,-15.97,65.71,53.98,29,'recess')
     shell.block(0,53.9,-10.35,65.71,7.87,38.78,'recess')
+    # Adjacent workspaces share a row of ceiling lights. Offset the
+    # clusters between floors so they never form a checkerboard.
+    lights = np.random.default_rng(2012)
+    rows = len(PROFILE)-1
+    open_floor = lights.uniform(.19,.53,rows)
+    def block_lights(cols):
+        windows = np.zeros((rows,cols),dtype=int)
+        for j in range(15):
+            i = 0
+            while i < cols:
+                width = lights.integers(1,5)
+                active = lights.random() < open_floor[j]
+                cool = lights.random() < .67
+                windows[j,i:i+width] = (2 if cool else 3) if active else lights.integers(0,2)
+                i += width
+        return windows
+    def facade(code, col, row):
+        # Two subdued tints per dark / reflected bay, cool or amber for
+        # working offices. One code covers the glass on both return walls.
+        alternate = (col//3+row)%2
+        return 'office'+str((alternate, 3+2*alternate, 2, 4)[code])
+
+    front = block_lights(COLS)
     for j in range(len(PROFILE)-1):
         for i in range(COLS):
             corners = bay_corners(i,j)
@@ -414,9 +541,8 @@ def curtain():
                 middle = (a+b+c+d)/4 - n*(.059 + .023*((i+j) % 3))
                 # The rolled upper floors face down. The lower bays see the bright plaza.
                 tone = round(2.6 - .23*j + .65*sin(i*.37+j*.19) + .3*cos(i*.86))
-                room = ((i//3)*17 + j*19 + j*(i//3)*5) % 13
-                office = 0 if j >= 12 or room < 7 else 1 if room < 10 else 2 if room < 12 else 3
-                code = 'wave'+str(4*max(0,min(3,tone)) + office)
+                code = ('wave'+str(4*max(0,min(3,tone)) + front[j,i])
+                        if j < 13 else 'brow'+str(j-13))
                 for k in range(4):
                     nxt = (k+1)%4
                     glass.face([corners[k],corners[nxt],middle], code, n, [UV[k],UV[nxt],(.5,.5)])
@@ -428,6 +554,7 @@ def curtain():
             if j in (15,19):
                 lamps.face([a+n*.071,b+n*.071,b+(c-b)*.096+n*.071,a+(d-a)*.096+n*.071], 'ice', n)
     for side in [-1,1]:
+        lights_side = block_lights(DEPTH)
         col = 0 if side < 0 else COLS
         def edge(j, q):
             x,y,z = crest(col,j)
@@ -436,7 +563,7 @@ def curtain():
             for i in range(DEPTH):
                 u,v = i/DEPTH, (i+1)/DEPTH
                 pts = [edge(j,u), edge(j,v), edge(j+1,v), edge(j+1,u)]
-                code = 'office'+str((i*3+j*7)%6) if j<15 else 'rim1'
+                code = facade(lights_side[j,i],i,j) if j<15 else 'rim1'
                 glass.face(pts, code, (side,0,0))
                 if j < 15:
                     shift = Vector((side*.11, 0, 0))
@@ -446,10 +573,12 @@ def curtain():
                     shift = Vector((side*.07,0,0))
                     metal.face([pts[0]+shift,pts[1]+shift,pts[1]+shift+Vector((0,.18,0)),
                                 pts[0]+shift+Vector((0,.18,0))], 'aluminium', (side,0,0))
+    back = block_lights(COLS)
     for j in range(len(PROFILE)-1):
         for i in range(COLS):
             pts = [(v.x,v.y,REAR) for v in bay_corners(i,j)]
-            glass.face(pts,'office'+str((i*3+j*5+i*j)%6) if j<15 else 'rim0', (0,0,-1))
+            code = facade(back[j,i],i,j) if j<15 else 'rim0'
+            glass.face(pts,code,(0,0,-1))
     top = len(PROFILE)-1
     for i in range(COLS):
         a,b = crest(i,top),crest(i+1,top)
@@ -466,7 +595,7 @@ def curtain():
     # Exposed east lobby, facing the plaza.
     shell.block(30.14,-.13,.38,12.58,5.98,2.39,'recess')
     for i in range(6):
-        glass.panel(25.17+i*1.97,.1,1.71,1.85,4.88,'office2')
+        glass.panel(25.17+i*1.97,.1,1.71,1.85,4.88,'lobby')
         metal.block(24.2+i*1.97,.1,1.81,.079,5.35,.21,'aluminium')
     metal.block(30.14,5.38,2.8,12.86,.29,4.51,'steel')
     lamps.block(30.14,5.26,4.95,12.43,.116,.116,'ice')
@@ -474,7 +603,7 @@ def curtain():
 
 def export():
     bpy.ops.wm.read_factory_settings(use_empty=True)
-    with TemporaryDirectory() as temp:
+    with TemporaryDirectory(dir=OUT.parent) as temp:
         path = Path(temp)
         textures = maps(path)
         library()
@@ -484,8 +613,13 @@ def export():
         raw = path / 'hall.glb'
         bpy.ops.export_scene.gltf(filepath=str(raw), export_format='GLB', export_yup=True,
                                   export_animations=False, export_cameras=False, export_lights=False)
-        subprocess.run([ROOT/'node_modules/.bin/gltfpack', '-i', raw, '-o', OUT,
+        packed = path / 'packed.glb'
+        subprocess.run([ROOT/'node_modules/.bin/gltfpack', '-i', raw, '-o', packed,
                         '-km', '-vp', '16', '-vt', '14', '-vn', '8'], check=True)
+        public_id = OUT.relative_to(ROOT/'public').as_posix()
+        subprocess.run(['node','scripts/watermark-assets.mjs','--file',packed,'--id',public_id],
+                       cwd=ROOT, check=True)
+        packed.replace(OUT)
 
 
 if __name__ == '__main__':

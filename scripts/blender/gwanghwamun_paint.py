@@ -1,6 +1,8 @@
 """Original, procedural surface studies specific to the restored Gwanghwamun.
 
 Visual references only (Wikimedia Commons):
+  Gwanghwamun_Woldae(20240413)_1.jpg and Gwanghwamun_20240413_02.jpg:
+    smaller courses on the flanking walls, shade beneath the tiled coping
   Gwanghwamun_20240413.jpg and Gwanghwamun_Close_Up_of_Roof_and_Title.jpg
     (2023-12-20): black and gold plaque, tile ends, masonry and parapet
   광화문_처마.jpg (2018-01-11): bracket rhythm and eave soffits only
@@ -109,7 +111,7 @@ def phoenixes():
     return im
 
 
-def masonry(w, h, courses, seed):
+def masonry(w, h, courses, seed, dressed=False):
     """Large courses at the thresholds, finer granite under the gallery."""
     rng = random.Random(seed)
     light = Image.new('L', (w, h))
@@ -124,13 +126,18 @@ def masonry(w, h, courses, seed):
             if x+span > w-25:
                 span = w-2-x
             c = rng.randint(209, 228) if big else rng.randint(225, 232)
+            if dressed:
+                c = int(213+(c-219)*1.58 if big else 224+(c-229)*1.65)
             d.rectangle((x, y, x+span-1, end-1), fill=c)
-            d.line((x, y, x+span-1, y), fill=c-36)
-            d.line((x, y, x, end-1), fill=c-24)
+            d.line((x, y, x+span-1, y), fill=c-(61 if dressed else 36))
+            d.line((x, y, x, end-1), fill=c-(51 if dressed else 24))
             d.line((x+1, y+1, x+span-1, y+1), fill=c+10)
+            if dressed:
+                d.line((x+1, y+1, x+1, end-2), fill=c+8)
+                d.line((x+1, end-1, x+span-1, end-1), fill=c-10)
             x += span
     # Low-frequency mineral variation, with fine grain at the stone surface.
-    for scale, strength in [(17, 14), (6, 10), (1, 11)]:
+    for scale, strength in ([(19, 19), (8, 13), (1, 18)] if dressed else [(17, 14), (6, 10), (1, 11)]):
         size = w//scale, h//scale
         grain = Image.frombytes('L', size, rng.randbytes(math.prod(size)))
         grain = grain.resize((w, h), Image.Resampling.BICUBIC)
@@ -140,6 +147,14 @@ def masonry(w, h, courses, seed):
     for y in range(h):
         for x in range(w):
             a = 1 - .30*math.exp(-abs(y-3)*.19) - .11*math.exp(-abs(y-196)*.05)
+            if dressed:
+                # A broad weathered base, no sharp waterline across a slope.
+                # The left margin faces an inside corner on the returns only.
+                # The game terrain under the SE pier rises 1.4-1.7 m above
+                # the gate origin. The UV registration leaves this strip free.
+                rise = max(0, min(1, (x-375)/16))
+                a = (1-.44*math.exp(-abs(y-3)*.165)-.32/(1+math.exp((188-36*rise-y)/8)))
+                a *= 1-.40*math.exp(-x/17)
             if w == 256:
                 a *= .61+.33*math.exp(-x/67)
             field.putpixel((x,y), round(255*a))
@@ -149,6 +164,44 @@ def masonry(w, h, courses, seed):
     # Quantise only the stone. Keep grout and sunlight in the same warm grey ramp.
     ramp = light.point(lambda v: 3*(v//3))
     return Image.merge('RGB', (ramp, ramp.point(lambda v: v*.963), ramp.point(lambda v: v*.903)))
+
+
+def flanking_wall():
+    """Twenty-two half-bond modules and one shaded module against the tower."""
+    rng = random.Random(1894)
+    light = Image.new('L', (144, 128))
+    for j in range(128):
+        y = max(0, j-4)
+        row, v = divmod(y, 4)
+        values = random.Random(1541+row).choices(range(191, 218), k=22)
+        for i in range(144):
+            x = i-3
+            block, u = divmod(x+3*(row%2), 6)
+            c = values[block%22] + rng.randint(-8, 8)
+            if v == 0 or u == 0:
+                c = 236 + rng.randint(-5,5)
+            elif v == 1:
+                c -= 16
+            eave = 1-.50*math.exp(-y/8)*(1+.11*math.cos(x*math.pi/2))
+            corner = 1-.34*math.exp(-max(x,0)/1.8)
+            base = 1-.38/(1+math.exp((103-y)/6))
+            light.putpixel((i,j), round(c*eave*corner*base))
+    return Image.merge('RGB', (light, light.point(lambda v: v*.966), light.point(lambda v: v*.91)))
+
+
+def wash_shade():
+    """Soften the existing uplights at the footing and below each overhang."""
+    shadow = Image.new('L', (256, 128))
+    for j in range(128):
+        y = (125-j)*11/122-2.5
+        for i in range(256):
+            x = abs(i-128)*64/125
+            cap = 8.25 if x < 15.7 else 6.96 if x < 19.85 else 6.25 if x < 24 else 5.2
+            grade = -.85 if x > 19.85 else .24
+            angle = min(abs(x-c) for c in [15.7, 19.85, 24])
+            a = 1-.23*math.exp(-abs(y-cap)/.42)-.18/(1+math.exp((y-grade)*3))
+            shadow.putpixel((i,j), round(255*a*(1-.21*math.exp(-angle/.57))))
+    return shadow
 
 
 def rosette(d, x, y, r, colors):
@@ -180,7 +233,8 @@ def finish(atlas, uv):
         atlas.paste(im, (x-3,y-3))
 
     im = None
-    place('granite', 0, 0, masonry(512, 256, [0,14,25,36,47,58,69,80,91,102,129,156,183,210,237,256], 1926))
+    courses = [0,14,25,36,47,58,69,80,91,102,129,156,183,210,237,256]
+    place('granite', 0, 0, masonry(512, 256, courses, 1926))
     place('vault', 512, 0, masonry(256, 256, [0,18,34,50,66,82,98,114,130,146,162,182,207,229,256], 1592))
     # Each radial wedge has a dressed edge and a narrow bedding joint.
     d = paint('wedge', 768, 0, 128, 128, '#aa9e8b')
@@ -371,12 +425,14 @@ def finish(atlas, uv):
     atlas.paste((41,27,24),(0,768,256,1024))
     indexed = atlas.quantize(colors=154, dither=Image.Dither.NONE)
     palette = indexed.getpalette()[:154*3]
-    for start,count,lo,scale in [(0,42,82,(255,242,224)),(128,60,58,(255,168,80))]:
+    for start,count,lo,scale in [(0,42,64,(255,242,224)),(128,60,58,(255,168,80))]:
         offset = len(palette)//3
         for j in range(count):
             v = lo+(255-lo)*j/(count-1)
             palette.extend(round(c*v/255) for c in scale)
         patch = lamps.crop((0,start,256,start+128)).getchannel('R')
+        if start == 0:
+            patch = ImageChops.multiply(patch, wash_shade())
         patch = patch.point(lambda c: offset+max(0,round((c-lo)*(count-1)/(255-lo))))
         indexed.paste(patch,(0,768+start))
     # Shade only the masonry beneath the lintels. On devices without shadow
@@ -387,5 +443,13 @@ def finish(atlas, uv):
     shadow.putdata([round(255*(.41+.59*(y/133)**1.4)) for y in range(133)])
     patch = ImageChops.multiply(patch, shadow.resize(patch.size).convert('RGB'))
     indexed.paste(patch.quantize(palette=indexed, dither=Image.Dither.NONE),(512,0))
+    # Keep the wood, arch interior and paintings on the exact same palette.
+    # The two halves of the passage share the right half of a symmetric lamp
+    # gradient. Its spare left side fits the smaller bond of the outer walls.
+    patch = masonry(512, 256, courses, 1926, dressed=True)
+    indexed.paste(patch.quantize(palette=indexed, dither=Image.Dither.NONE),(0,0))
+    indexed.paste(flanking_wall().quantize(palette=indexed, dither=Image.Dither.NONE),(0,896))
+    uv['flank'] = (3,900,138,120)
+    uv['ashlar'] = (67,3,442,250)
     indexed.putpalette(palette)
     return indexed

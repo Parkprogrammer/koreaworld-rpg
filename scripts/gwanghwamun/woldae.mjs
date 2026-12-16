@@ -54,23 +54,25 @@ function cut(poly,u,k) {
   return out;
 }
 
-function surface(add) {
+function surface(add,sample) {
   // Machined faces retain hard edges. Round carvings share normals.
-  function face(ps,col,hint,light,scale) {
+  function face(ps,col,hint,light,{scale,family,patch}={}) {
     const n=cross(diff(ps[1],ps[0]),diff(ps[2],ps[0]));
     if(Math.hypot(...n)<1e-6) return;
     const back=hint && dot(n,hint)<0;
     const m=ps.map(world), normal=unit(cross(diff(m[1],m[0]),diff(m[2],m[0]))).map(v=>back?-v:v);
-    const ids=m.map((v,i)=>add(v,normal,light?tone(col,light[i]):col,scale));
+    const ids=m.map((v,i)=>add(v,normal,light?tone(col,light[i]):col,scale,family));
+    if(patch) ids.forEach((id,i)=>sample(id,...patch[i]));
     if(back) ids.reverse();
     for(let i=2;i<ids.length;i++) add.face(ids[0],ids[i-1],ids[i]);
   }
-  function post(u,v,y,profile,col,cap=true) {
+  function post(u,v,y,profile,col,cap=true,patch) {
     let prev,k;
     if(col===granite) {
       for(const [h,w,d,value] of profile){
+        const ny=h>.93?.78:h>.75?.48:h>.62?-.25:.12;
         const ring=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>
-          add(world([u+a*w,v+b*d,y+h]),unit([a,h>.93?.74:h>.78?.37:.21,-b]),tone(col,value)));
+          add(world([u+a*w,v+b*d,y+h]),unit([a,ny,-b]),tone(col,value)));
         if(prev) for(let i=0;i<4;i++){
           const j=(i+1)%4;
           add.face(prev[i],prev[j],ring[i]);
@@ -92,7 +94,7 @@ function surface(add) {
       }
       prev=ring;k=value;
     }
-    face(prev,col,up);
+    face(prev,col,up,null,{patch});
   }
   return {face,post};
 }
@@ -138,16 +140,29 @@ function edging([u,v,y]) {
   return [u,v,y+.09*Math.max(0,(rise-v)/(rise-top))];
 }
 
+// The foreground of the April 2024 views is closer in colour to the packed
+// surface above the stairs than to the grey square. Blend on the existing
+// terrain vertices; keep the surrounding walks and their original UV phase.
+export function approach(x,z,col) {
+  const [u,v]=point(x,z);
+  const amount=Math.min(1,(v+11)/3,(1.2-v)/1.1,(15.6-Math.abs(u))/2);
+  if(amount<=0)return col;
+  return col.map((c,i)=>Math.round(c+amount*([255,187,121][i]-c)));
+}
+
 function paving(b,panels) {
   const edges=[lo,lo+.39,lo+.96,-3.72,-road,road,3.72,hi-.96,hi-.39,hi];
-  const light=[.61,.67,1,1,.77,.77,1,1,.67,.61];
+  const light=[.35,.48,1,1,.87,.87,1,1,.48,.35];
   for(const poly of panels) for(let i=1;i<edges.length;i++){
     const a=edges[i-1],z=edges[i];
     const ps=cut(cut(poly,a,1),z,-1);
     if(ps.length<3) continue;
     const royal=i===5;
     const ao=ps.map(([u])=>light[i-1]+(light[i]-light[i-1])*(u-a)/(z-a));
-    b.face(royal?ps.map(edging):ps,royal?[207,184,149]:[192,160,110],up,ao,royal?3:3.6);
+    // The material family supplies the integer UV origin. Using the red
+    // channel here moved shadows up to eight entire tiles off their neighbours.
+    b.face(royal?ps.map(edging):ps,royal?[246,197,136]:[235,181,118],up,ao,
+      royal?{scale:3,family:198}:{scale:3.6,family:177});
   }
 }
 
@@ -157,18 +172,26 @@ function steps(b,royal) {
   for(const [i,[[u0,v0,h],,,[,v1]]] of treads.entries()) for(const [a,z] of ranges) {
     const point=(u,v,d=0)=>[u,v,h+.014*(u-u0)+d];
     const drop=i?.196:.46;
-    const grout=tone(grey,.53);
+    const grout=tone(grey,.38);
     b.face([point(a,v0+.013,-drop),point(z,v0+.013,-drop),point(z,v0+.013,-.018),point(a,v0+.013,-.018)],grout,south);
     b.face([point(a,v0+.013,-.018),point(z,v0+.013,-.018),point(z,v1+.015,-.018),point(a,v1+.015,-.018)],grout,up);
     // Staggered joints, chamfer and contact shadows across the riser.
     let x=a;
     for(let j=1;x<z-.001;j++) {
       const y=Math.min(z,a+(z-a)*(j-(i%2)*.5)/n);
-      const c=tone(granite,1-.025*((j*17+i)%4));
+      const c=tone(granite,1.09-.039*((j*17+i)%4));
       const X=x+(x>a?.009:0),Y=y-(y<z?.009:0);
-      b.face([point(X,v0,-drop),point(Y,v0,-drop),point(Y,v0,-.025),point(X,v0,-.025)],c,south,[.55,.55,.91,.91]);
+      // Both surfaces meet a shadow at the inside of the joint. Reverse the
+      // grain between blocks and tuck the first riser into the sloping ground.
+      const [left,right]=(i+j)%2?[267,341]:[341,267];
+      const cut=[[left,4],[right,4],[right,20],[left,20]];
+      const low=i?.54:.11, back=i===3?.98:.84;
+      const l=x===a?.79:1, r=y===z?.79:1;
+      b.face([point(X,v0,-drop),point(Y,v0,-drop),point(Y,v0,-.025),point(X,v0,-.025)],c,south,
+        [low*l,low*r,.98*r,.98*l],{patch:cut.slice().reverse()});
       b.face([point(X,v0,-.025),point(Y,v0,-.025),point(Y,v0+.024),point(X,v0+.024)],tone(c,1.13),up);
-      b.face([point(X,v0+.024),point(Y,v0+.024),point(Y,v1),point(X,v1)],c,up,[1.08,1.08,i===3?1:.79,i===3?1:.79]);
+      b.face([point(X,v0+.024),point(Y,v0+.024),point(Y,v1),point(X,v1)],c,up,
+        [1.09*l,1.09*r,back*r,back*l],{patch:cut});
       x=y;
     }
     if(!royal) {
@@ -217,27 +240,28 @@ function rails(b,panels,side) {
     b.face([p(a,0),p(d,0),p(d,-.33),p(a,-.33)],granite,outer,[.68,.68,.96,.96]);
     b.face([p(a,-.33),p(d,-.33),[x+side*.19,d[1],35.18],[x+side*.19,a[1],35.18]],grey,outer,[.8,.8,.37,.37]);
   }
-  ribbon(b,nodes,[[-.19,-.06,.6],[-.19,.23,.95],[.19,.23,.95],[.19,-.06,.6]],granite);
-  ribbon(b,nodes,[[-.085,.63,.67],[-.085,.77,1],[.085,.77,1],[.085,.63,.67]],granite);
+  ribbon(b,nodes,[[-.19,-.06,.31],[-.19,.23,.96],[.19,.23,.96],[.19,-.06,.31]],granite);
+  ribbon(b,nodes,[[-.085,.63,.46],[-.085,.77,1.13],[.085,.77,1.13],[.085,.63,.46]],granite);
   const n=13;
   for(let i=0;i<=2*n;i++) {
     const v=top+.19+i/(2*n)*(end-top-.47);
-    if(i%2) b.post(x,v,sample(v),[[.215,.105,.102,.65],[.44,.063,.065,1],[.64,.139,.137,.85]],granite,false);
+    if(i%2) b.post(x,v,sample(v),[[.215,.105,.102,.41],[.44,.063,.065,1.07],[.64,.139,.137,.57]],granite,false);
     else b.post(x,v,sample(v),[
-      [.19,.161,.155,.78],[.54,.106,.101,1],[.65,.18,.17,.68],
-      [.765,.18,.17,1.1],[.805,.13,.125,.82],[1.02,.048,.046,1.12]
+      [.19,.161,.155,.39],[.54,.106,.101,1],[.65,.18,.17,.55],
+      [.765,.18,.17,1.13],[.805,.13,.125,.64],[1.02,.048,.046,1.15]
     ],granite);
   }
 
   // A single sloping sleeve ends in the low guardian at the foot of the stairs.
   const u=side*(road+.197), y0=35.874+.014*u, y1=36.546+.014*u;
   const start=[u,-3.47,y0+.303],stop=[u,top,y1+.27];
-  ribbon(b,[start,stop],[[-.229,-1,.57],[-.229,-.061,.88],[-.175,0,1.13],[.175,0,1.13],[.229,-.061,.88],[.229,-1,.57]],granite);
+  ribbon(b,[start,stop],[[-.229,-1,.22],[-.229,-.061,.79],[-.175,0,1.08],[.175,0,1.08],[.229,-.061,.79],[.229,-1,.22]],granite);
   b.post(u,top,y1,[[-.12,.243,.233,.69],[.17,.243,.233,.9],[.196,.279,.269,1],[.292,.235,.228,1.08]],granite);
   const c=section(panels,side*(road+.144)).nodes.map(edging);
   ribbon(b,c,[[-.147,-.14,.63],[-.147,.027,.91],[-.117,.057,1],[.117,.057,1],[.147,.027,.9],[.147,-.14,.63]],granite);
   const foot=ground(u,-3.6)+.121;
-  b.post(u,-3.52,foot,[[-.22,.451,.681,.59],[.074,.451,.681,.9],[.098,.416,.65,1.05]],grey);
+  b.post(u,-3.52,foot,[[-.22,.451,.681,.17],[.074,.451,.681,.68],[.098,.416,.65,1]],grey,true,
+    [[267,124],[341,124],[341,140],[267,140]]);
 }
 
 // Hand-drawn longitudinal sections. Each row specifies the centre, width,
@@ -269,16 +293,16 @@ function sculpt(add,u,v,y,yaw,scale,col) {
   };
 }
 
-function head(add,u,v,y,yaw,k,col,small) {
+function head(add,u,v,y,yaw,k,col) {
   const carve=sculpt(add,u,v,y,yaw,k,col);
   carve([[-.45,-.03,0,0],[-.34,.025,.235,.27],[-.186,.05,.326,.347],
     [.01,.052,.346,.352],[.145,.036,.308,.287],[.231,-.003,.269,.213,.83],
-    [.276,-.012,.17,.108],[.294,.018,0,0]],small?8:10);
+    [.276,-.012,.17,.108],[.294,.018,0,0]],10);
   // Shadow under the muzzle, two raised cheeks and the tracery over the eyes.
   carve([[.078,-.081,0,0],[.255,-.104,.244,.077],[.344,-.081,0,0]],6,.56);
   for(const j of [-1,1]) {
     const z=.131*j;
-    carve([[.123,.018,0,0,1,z],[.251,-.011,.15,.096,1,z],[.339,.006,.094,.064,1,z],[.375,.019,0,0,1,z]],small?6:8,1.05);
+    carve([[.123,.018,0,0,1,z],[.251,-.011,.15,.096,1,z],[.339,.006,.094,.064,1,z],[.375,.019,0,0,1,z]],8,1.05);
     carve([[.078,.19,0,0,1,z],[.218,.198,.135,.061,1,z],[.291,.19,0,0,1,z]],5,1.09);
     carve([[.135,.116,0,0,1,z],[.247,.124,.095,.062,1,z],[.313,.122,0,0,1,z]],5,.48);
     carve([[.21,.121,0,0,1,z],[.284,.127,.046,.037,1,z],[.312,.116,0,0,1,z]],4,.92);
@@ -288,13 +312,78 @@ function head(add,u,v,y,yaw,k,col,small) {
   carve([[.055,-.206,0,0],[.217,-.174,.17,.102],[.318,-.14,0,0]],6,.86);
 }
 
-function seosu(add,side) {
+// The little seosu turn out from the ends of the stair sleeves. The April
+// photograph shows a single ridged forepaw and a sweeping carved lip. Join
+// the face, cheeks and neck on one grid to avoid floating eyes and whiskers.
+function seosu(add,side,sample) {
   const u=side*(road+.197),v=-3.72,h=ground(u,-3.6)+.22;
-  const body=sculpt(add,u,v,h,0,1,lion);
-  body([[-.83,.211,0,0],[-.5,.162,.256,.17],[-.07,.173,.285,.18],[.21,.206,.258,.183],[.41,.205,0,0]],8);
-  for(const j of [-1,1])
-    body([[-.37,.084,0,0,1,j*.14],[.21,.072,.151,.094,1,j*.14],[.432,.067,.132,.064,1,j*.14],[.496,.052,0,0,1,j*.14]],6,.93);
-  head(add,u+.04*side,v-.129,h+.282,.35*side,.715,lion,true);
+  const a=Math.sin(side*.33),c=Math.cos(side*.33),tris=[];
+  const vertex=(x,z,y,k,uv)=>({p:world([u+x,v+z,h+y]),n:[0,0,0],k,uv});
+  function tri(A,B,C) {
+    const n=unit(cross(diff(B.p,A.p),diff(C.p,A.p)));
+    for(const p of [A,B,C])p.n=p.n.map((s,i)=>s+n[i]);
+    tris.push([A,B,C]);
+  }
+  function quad(A,B,C,D) {
+    tri(A,B,C);tri(A,C,D);
+  }
+  // Height, half-width, depth, shade across the brow, muzzle and chin.
+  const rows=[[.136,.18,.087,.51],[.226,.238,.261,.79],[.251,.26,.254,.24],
+    [.297,.273,.304,1.04],[.36,.284,.244,1],[.414,.291,.215,.88],
+    [.495,.267,.236,1.05],[.564,.218,.169,1],[.616,.131,.069,1.05]];
+  const face=rows.map(([y0,w,z,k0],j)=>Array.from({length:11},(_,i)=>{
+    const t=(i-5)/5,r=Math.abs(t);
+    let y=y0,k=k0,d=z-(j>=7?.059:.134)*r*r;
+    if(j>0 && j<5)y+=(j===4?.034:.052)*r*r;
+    if(j>5)y-=.041*r*r;
+    if(j===4) {
+      d+=.116*(1-r)**2;
+      if(r===.2) k=.47;
+    }
+    if(j===5 && r===.6) {d-=.042;k=.24;}
+    if(j===6 && r===.6) {d+=.028;y+=.027;}
+    const x=t*w;
+    return vertex(a*d+c*x,a*x-c*d,y,k*(1-.23*r**4),[304+34*t,18-j*1.74]);
+  }));
+  for(let j=0;j<8;j++)for(let i=0;i<10;i++)quad(face[j][i],face[j][i+1],face[j+1][i+1],face[j+1][i]);
+  const ring=fn=>[...Array.from({length:10},(_,i)=>fn(i,0)),...Array.from({length:8},(_,j)=>fn(10,j)),
+    ...Array.from({length:10},(_,i)=>fn(10-i,8)),...Array.from({length:8},(_,j)=>fn(0,8-j))];
+  let prev=ring((i,j)=>face[j][i]);
+  for(const rear of [false,true]) {
+    const row=ring((i,j)=>{
+      const s=j/8,t=(i-5)/5;
+      if(rear) return vertex(.149*t,.55,.194*s-.02,.67);
+      const neck=vertex(.254*t,.47,.45*s-.14,.52+.42*s,[304+33*t,18-14*s]);
+      neck.p=neck.p.map((v,k)=>(v+face[j][i].p[k])*.5);
+      return neck;
+    });
+    for(let i=0;i<row.length;i++) {
+      const j=(i+1)%row.length;
+      quad(prev[i],row[i],row[j],prev[j]);
+    }
+    prev=row;
+  }
+  // Fluted forepaw tapers back into the block below the jaw.
+  for(let i=0;i<=14;i++) {
+    const t=(i-7)/7,k=i%2,r=t*t;
+    const row=[vertex(.264*t,-.409+.049*r,-.009,.36+.24*k),
+      vertex(.261*t,-.357+.063*r-.015*k,.084-.019*r+.017*k,.58+.47*k),
+      vertex(.222*t,.074,.192-.053*r,.45+.19*k)];
+    if(i)for(let j=0;j<2;j++)quad(prev[j],row[j],row[j+1],prev[j+1]);
+    if(!i||i===14) {
+      const heel=vertex(.222*t,.074,-.008,.56);
+      if(i)quad(row[0],heel,row[2],row[1]);
+      else quad(row[0],row[1],row[2],heel);
+    }
+    prev=row;
+  }
+  for(const t of tris)add.face(...t.map(p=>{
+    if(p.id==null) {
+      p.id=add(p.p,unit(p.n),tone(lion,p.k));
+      if(p.uv)sample(p.id,...p.uv);
+    }
+    return p.id;
+  }));
 }
 
 function haechi(b,add,side) {
@@ -324,10 +413,27 @@ function haechi(b,add,side) {
 
   }
   body([[.33,.94,0,0],[.631,.903,.289,.34,.85],[.79,.905,.242,.247,.94],[.941,.978,0,0]],8);
-  head(add,u-.846*side,v-.099,base+1.17,-side*.527,1,lion,false);
+  head(add,u-.846*side,v-.099,base+1.17,-side*.527,1,lion);
 }
 
-export function woldae({pave,stone,name,original,list,add,X,Y,Z,square}) {
+// The source square omits the light from the separate gate model and the
+// small south-facing shoulder lights are too narrow for the fixture scan.
+// Bake their spill into the existing paving map; no added lights or fixtures.
+export function woldaeLights(gx,gz) {
+  const out=[];
+  function pool(x,z,intensity,range) {
+    out.push({l:x,h:x,a:z,c:z,intensity,range});
+  }
+  for(const u of [lo+.21,hi-.21]) {
+    const [x,,z]=world([u,top-.025]);
+    pool(x,z,.65,12.4);
+  }
+  // Offsets match the wash swatch and front face in gen_gwanghwamun_gate.py.
+  for(const u of [-12.5,-4.3,4.3,12.5]) pool(gx+u,gz+5.74,.46,9.1);
+  return out;
+}
+
+export function woldae({pave,stone,name,original,list,add,X,Y,Z,square,sample}) {
   const skip=new Set();
   if (!pave && !stone && name!=='Square_Glow_Emissive') return skip;
   for(let i=0;i<list.length;i+=3){
@@ -335,7 +441,7 @@ export function woldae({pave,stone,name,original,list,add,X,Y,Z,square}) {
     if (tri.every(t=>t.xyz[2]<-975) && (!pave||[177,198].includes(tri[0].col[0]))) skip.add(i);
   }
   assert.equal(skip.size,pave?405:stone?3332:10,'review source square geometry');
-  const b=surface(add), panels=deck();
+  const b=surface(add,sample), panels=deck();
   if(pave) {
     const raised=cut(cut(panels[0],-road,1),road,-1).map(edging);
     platforms(square,[...panels,raised,...staircase(false),...staircase(true)],X,Y,Z);
@@ -345,7 +451,7 @@ export function woldae({pave,stone,name,original,list,add,X,Y,Z,square}) {
     steps(b,true);
     for(const side of [-1,1]) {
       rails(b,panels,side);
-      seosu(add,side);
+      seosu(add,side,sample);
       haechi(b,add,side);
     }
   } else {
@@ -360,7 +466,7 @@ export function woldae({pave,stone,name,original,list,add,X,Y,Z,square}) {
 
 // Keep the carved granite in the left 144 px. Use the same material and
 // sampler for the planter turf, separated by a white gutter. UVs are u8.
-export async function stoneRelief(doc,p,pts,base,step,wells) {
+export async function stoneRelief(doc,p,pts,base,step,stoneUv) {
   const { default: sharp } = await import('sharp');
   const width=352,height=144;
   const elev=(x,y)=>{
@@ -427,6 +533,15 @@ export async function stoneRelief(doc,p,pts,base,step,wells) {
       -64*Math.exp(-(((u+3)/14)**2+((v-4)/13)**2)) - .57*Math.max(0,d-23);
     raw[(72+j)*width+304+i]=Math.max(10,Math.round(d>=36?stone:soil));
   }
+  // Two free strips around the planting pit. The first is cut granite with
+  // a shadow against the next riser. The second grounds the crouching pair.
+  for(let y=0;y<24;y++)for(let x=-40;x<40;x++) {
+    const grain=rand()*28+(rand()<-.43?-29:0);
+    const bevel=1-.29*Math.exp(-Math.abs(y-21)*.59)-.17*Math.exp(-Math.abs(Math.abs(x)-38)*.81);
+    const feet=Math.exp(-((x/23)**4+((y-12)/8)**4));
+    raw[y*width+304+x]=Math.min(255,Math.round((239+grain)*bevel));
+    raw[(y+120)*width+304+x]=Math.round(244*(1-.53*feet));
+  }
   const image=await sharp(raw,{raw:{width,height,channels:1}}).toColourspace('b-w')
     .jpeg({quality:79,mozjpeg:true}).toBuffer();
   const tex=doc.createTexture('Carved granite and grass').setMimeType('image/jpeg').setImage(image);
@@ -437,14 +552,22 @@ export async function stoneRelief(doc,p,pts,base,step,wells) {
   const tile=v=>1-Math.abs(Math.abs(v/10%2)-1);
   const pair=(u,v)=>[Math.round(u*255/width),Math.round(v*255/height)];
   const uv=pts.flatMap(vertex=>{
-    if(wells.has(vertex)){
-      const [u,v]=wells.get(vertex);
-      return pair(304+43*u,72+43*v);
-    }
+    if(stoneUv.has(vertex))return pair(...stoneUv.get(vertex));
     const {q,n,scale,col}=vertex;
     const [x,y,z]=q.map((v,i)=>base[i]+step*v);
     const [r,g,b]=col;
     if (b===12 && ((r===28&&g===52)||(r===29&&g===37))) return pair(157+95*tile(x),4+136*tile(z));
+    // Plain balusters, flutes and chamfers. Encode reflected light along
+    // the white atlas gutter. Use the same two shoulders and the gate, with
+    // stronger grazing light on the inside of the outer rails.
+    if(z< -990 && z> -1039) {
+      const [u,v]=point(x,z);
+      const shoulder=(u<0?lo:hi), d=Math.hypot(u-shoulder,v-top);
+      const fall=1/(1+(d/12.4)**2)+.72/(1+((end-v)/10)**2);
+      const incidence=Math.max(0,(n[1]-.57*n[0]*Math.sign(u))/127);
+      const reflected=Math.min(.98,.085+fall*(.28+.33*incidence))*Math.min(1,.36+r/240);
+      return pair(146,Math.round(16*reflected)*9);
+    }
     const c=x< -105?-117.9:-91.9;
     if(Math.abs(z+988)>1.01||Math.abs(x-c)>1.61)return [0,0];
     const h=y-heightAt(c,-988)-.07;

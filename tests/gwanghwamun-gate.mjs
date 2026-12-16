@@ -114,6 +114,28 @@ const plaque = hit(0, 16.4);
 assert.ok(plaque.point.z > 5 && plaque.object.material.emissiveMap, 'plaque faces the square');
 const wall = hit(4.3, 2).object;
 assert.ok(wall.geometry.hasAttribute('uv1') && wall.material.emissiveMap.channel === 1, 'stone light map');
+// The terrain climbs about 1.6 m up the south face of the inner east pier.
+// Compare the packed contact band to that pier and its lower north footing.
+const columns=[3.1,3.42,3.8,4.26,4.65,5.1,5.55];
+const pier=(y,s)=>columns.reduce((sum,x)=>sum+luma(hit(x,y,s)),0)/columns.length;
+const foot=pier(1.79,1);
+assert.ok(foot<.93*pier(3.46,1) && foot<.94*pier(1.79,-1),'raised footing lacks contact shade');
+for(const x of [-52,-30,30,52]) {
+  const face=hit(x,3.8);
+  assert.ok(luma(hit(x,5.02))<.86*luma(face),'flat wall coping at '+x);
+  // The flanking courses now occupy half the old symmetric light patch.
+  const p=texel(face);
+  assert.ok(p.x<.14 && p.y>.875,'flanking bond missing');
+}
+for(const z of [1.65,3.6,4.75]) {
+  const ends=[-z,z].map(q=>{
+    const [h]=new Raycaster(new Vector3(0,2.1,q),new Vector3(1,0,0),0,3).intersectObject(scene,true);
+    const map=h.object.material.emissiveMap;
+    map.updateMatrix();
+    return h.uv1.clone().applyMatrix3(map.matrix);
+  });
+  assert.ok(ends[0].x>.15 && ends[0].distanceTo(ends[1])<.002,'lamp overlaps masonry');
+}
 
 // From pedestrian height on the square, both tiers must have a continuous
 // underside behind the projecting corner rafters. The gap is invisible above.

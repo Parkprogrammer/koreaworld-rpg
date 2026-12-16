@@ -188,7 +188,9 @@ class BucketBuilder:
                 line.append(v)
                 height = max(0, (p.z - (1 if king else 2)) / (3.4 if king else 9))
                 lamps = 9 if king else 2
-                falloff = .143 / (1 + height * 1.51)
+                # The plinth of the admiral has two pools of light at its
+                # base. Preserve the change of slope between stone courses.
+                falloff = (.143 if king else .40) / (1 + height * 1.51)
                 beam = 1 - .57 * (1 - height)**3 * math.cos(lamps * math.tau * t)
                 self.lamp_levels[v] = .028 + falloff * beam * (1 if front else .53)
         for i in range(count):
@@ -326,8 +328,11 @@ class BucketBuilder:
             # The loader switches off emission in daylight. At night, each loop
             # samples a row in one tiny light ramp at the baked intensity.
             uv = mesh.uv_layers.new(name="Uplight")
-            key = Vector((-.54, -.674, -.482)).normalized()
-            fill = Vector((.83, -.32, -.24)).normalized()
+            # A golden key from below, steeper side grazing light, and a
+            # faint return on the brow. Store all three in the existing UV.
+            key = Vector((-.56, -.82, -.35)).normalized()
+            fill = Vector((.88, -.22, -.37)).normalized()
+            sky = Vector((.17, -.47, .86)).normalized()
             for i, normal in enumerate(mesh.corner_normals):
                 index = mesh.loops[i].vertex_index
                 tint = 0
@@ -340,7 +345,8 @@ class BucketBuilder:
                     light = max(0, n.dot(key))
                     rim = max(0, n.dot(fill))
                     ao = max(vert_cols[index][:3]) ** .52
-                    level = min(1, ao * (.03 + .61*light + .29*rim + .52*light**9))
+                    bounce = max(0, n.dot(sky))
+                    level = min(1, ao * (.026 + .61*light + .36*rim + .135*bounce + .58*light**11))
                 uv.data[i].uv = ((round(level*31)+.5)/32, (row+.5-tint)/3)
             tex = nt.nodes.new("ShaderNodeTexImage")
             tex.image = wash
@@ -1264,9 +1270,9 @@ def main():
 
     granite = BucketBuilder("Granite_Pedestal_Pool",     roughness=0.78, metallic=0.04)
     bronze  = BucketBuilder("Bronze_Statues_Sculptures", roughness=0.44, metallic=0.33,
-                            emissive_rgb=(1, 1, 1), emissive_strength=1.0)
+                            emissive_rgb=(1, 1, 1), emissive_strength=2.125)
     gold    = BucketBuilder("Gold_Gilt_Relief",          roughness=0.39, metallic=0.39,
-                            emissive_rgb=(1, 1, 1), emissive_strength=0.91)
+                            emissive_rgb=(1, 1, 1), emissive_strength=1.875)
     water   = BucketBuilder("Fountain_Water_Pool",       roughness=0.12, metallic=0.56)
     em_warm = BucketBuilder("Night_Glow_Warm_Uplights",  roughness=0.78, metallic=0.04,
                             emissive_rgb=(1, 1, 1), emissive_strength=2.15)
@@ -1279,10 +1285,14 @@ def main():
     # One sRGB ramp per finish (aged metal, gilding, stone) in one embedded PNG.
     wash = bpy.data.images.new("Uplight", width=32, height=3, alpha=False)
     palette = []
-    for tint in ((1, .96, .86), (1, .835, .602), (1, .944, .844)):
+    # Cooler highlights on the ridges. Leave the neutral stone row and
+    # the amber spill at the foot of the inscription on their old exposure.
+    for row, tint in enumerate(((1, .865, .62), (1, .808, .49), (1, .944, .844))):
         for i in range(32):
-            value = (i / 31) ** .55
-            palette.extend([c * value for c in tint] + [1])
+            t = i / 31
+            value = t ** (.69 if row == 0 else .72 if row == 1 else .55)
+            glint = .59 * (1 - (1-t)**2) if row < 2 else 0
+            palette.extend([(c + glint * (1-c)) * value for c in tint] + [1])
     wash.pixels[:] = palette
     wash.pack()
     objs = [granite.to_object(), bronze.to_object(wash, 0), gold.to_object(wash, 1),

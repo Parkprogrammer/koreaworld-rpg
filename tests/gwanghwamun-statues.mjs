@@ -2,6 +2,7 @@
 // Both statues live in one GLB, so a single whole-model bounding box misses drift.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { PNG } from 'pngjs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { MeshoptDecoder } from 'meshoptimizer';
@@ -24,6 +25,17 @@ const [ramp] = root.listTextures();
 assert.equal(root.listTextures().length, 1);
 assert.deepEqual(ramp.getSize(), [32, 3]);
 assert.equal(ramp.getURI(), '', 'Uplight ramp must be embedded');
+const { data: lut } = PNG.sync.read(Buffer.from(ramp.getImage()));
+const metals = [[], []];
+// Quantized ramp texels, decoded the way the material samples emissive sRGB.
+// This is a relative lighting check in model space, not a lux measurement.
+const linear = c => c <= 10 ? c / 3294.6 : ((c / 255 + .055) / 1.055) ** 2.4;
+for (const row of [1, 2]) {
+  const channel = (x, i) => lut[4 * (32 * row + x) + i];
+  const blueRed = x => channel(x, 2) / channel(x, 0);
+  assert.ok(blueRed(29) - blueRed(4) > .13, 'lost the cooler glint on a raised edge');
+  assert.ok(channel(4,0) > channel(4,1) && channel(4,1) > channel(4,2), 'lost the warm recesses');
+}
 const draws = root.listNodes().flatMap(node =>
   (node.getMesh()?.listPrimitives() || []).map(prim => ({ matrix: node.getWorldMatrix(), prim })));
 assert.equal(draws.length, 6);
@@ -47,6 +59,9 @@ for (const { matrix: m, prim } of draws) {
   const pos = prim.getAttribute('POSITION');
   const name = prim.getMaterial().getName();
   const wash = name === 'Night_Glow_Warm_Uplights';
+  const material = prim.getMaterial();
+  const power = material.getExtension('KHR_materials_emissive_strength')?.getEmissiveStrength() ?? 1;
+  const [red, green, blue] = material.getEmissiveFactor();
   const uv = prim.getAttribute('TEXCOORD_0');
   if (rampRows.has(name)) {
     assert.equal(prim.getMaterial().getEmissiveTexture(), ramp);
@@ -89,6 +104,9 @@ for (const { matrix: m, prim } of draws) {
     }
     if (z > -101 && z < -99 && Math.abs(x) < 0.6) gaugeTop = Math.max(gaugeTop, y);
     if (y < 4 || name !== (site ? 'Bronze_Statues_Sculptures' : 'Gold_Gilt_Relief')) continue;
+    const [u, v] = uv.getElement(i, []);
+    const off = 4 * (Math.floor(v * 3) * 32 + Math.floor(u * 32));
+    metals[site].push(power * (.2126*red*linear(lut[off]) + .7152*green*linear(lut[off+1]) + .0722*blue*linear(lut[off+2])));
     const [left, right, near, far] = entry.coll[site];
     assert.ok(left <= x && x <= right && near <= z && z <= far, 'Casting outside its collision footprint');
     peaks[site] = Math.max(peaks[site], y);
@@ -104,6 +122,14 @@ assert.ok(glow.admiral > 0 && glow.low.length > 40 && glow.top.length > 20);
 assert.ok(Math.max(...glow.low) > .85 && Math.min(...glow.low) > .60, 'Lost diffuse footlights');
 assert.ok(Math.max(...glow.top) < .40, 'Base has no vertical falloff');
 assert.equal(rampRows.size, 0, 'Missing illumination material');
+for (const [i, samples] of metals.entries()) {
+  samples.sort((a,b) => a - b);
+  const q = p => samples[Math.floor(samples.length * p)];
+  // Keep deep recesses, a readable midtone and localized crests. A flat
+  // brightness increase and a missing KHR strength both fail this check.
+  assert.ok(q(.25) < .04 && q(.5) > .041 && q(.5) < .15, 'missing cast-metal relief');
+  assert.ok(q(.95) > (i ? .21 : .40) && q(.95) < .74 && q(.99) > q(.95) * 1.35, 'lost the narrow highlights');
+}
 // World-local metres, including the original DEM adjustment at each plaza.
 for (const [site, start, height] of [[0, 4.38, 6.2], [1, 10.96, 6.5]]) {
   assert.ok(Math.abs(bases[site] - start) < 0.015, 'Floating or sunken casting');

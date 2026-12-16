@@ -237,10 +237,15 @@ class Surface:
         x0,y0,w,h = UV[swatch]
         self.uv.extend(((x0+u*w)/N, 1-(y0+(1-v)*h)/N) for u,v in uv)
         if self.floodlit:
-            if swatch in ('granite','vault','restored'):
+            if swatch in ('granite','vault','restored','flank','ashlar'):
                 vault = swatch == 'vault'
                 x0,y0,w,h = UV['lantern' if vault else 'wash']
                 for x,y,z in p:
+                    if vault and 'flank' in UV:
+                        # These wall faces end at the open leaves, |z| >= 1.4.
+                        # Sample the same half of the symmetric lamp in both.
+                        assert abs(z) >= 1.39
+                        z = abs(z)
                     u = .5+.5*(z/self.portal_depth if vault else x/64)
                     self.light_uv.append(((x0+w*u)/N,1-(y0+h*(8.5-y)/11)/N))
             else:
@@ -320,8 +325,11 @@ UP, DOWN = (0,1,0), (0,-1,0)
 def ashlar(face, normal):
     """Register bed joints across all the masonry fragments of the three arches."""
     x = sum(p[0] for p in face) / len(face)
-    a,b = (-15.7,-5.8) if x < -5.8 else (5.8,15.7) if x > 5.8 else (-5.8,5.8)
-    stone.panel(face, 'granite', normal, [((u-a)/(b-a), (y+2.5)/10.75) for u,y,_ in face])
+    # Only the south face between x=2.8 and x=5.8 meets the raised crest.
+    # Orient the two outer piers away from its weathering in the atlas.
+    a,b = (-15.7,-5.8) if x < -5.8 else (15.7,5.8) if x > 5.8 else (-5.8,5.8)
+    width = .67 if normal[2] < 0 and abs(x) < 5.8 else 1
+    stone.panel(face, 'ashlar', normal, [(width*(u-a)/(b-a), (y+2.5)/10.75) for u,y,_ in face])
 
 
 def portal(x, r, spring, *, top=8.25, dep=5.74, bosses=True, palace=False):
@@ -442,10 +450,21 @@ def wall(a,b,z0,z1,top,*,swatch='granite',palace=False):
             else:
                 for i in range(math.ceil((b-a)/9)):
                     x = a+i*step
+                    if swatch == 'flank':
+                        # Twenty-two modules per bay. Only the bay next to a
+                        # projecting tower uses the darker first module.
+                        near = min(abs(x),abs(x+step)) < 24.01
+                        u,v = (0,22/23) if near else (1/23,1)
+                    else:
+                        u,v = 0,step/9
+                    if a < 0:
+                        u,v = v,u
                     stone.panel([(x,low,z),(x+step,low,z),(x+step,top,z),(x,top,z)],
-                                swatch,(0,0,s),[(0,0),(step/9,0),(step/9,1),(0,1)])
+                                swatch,(0,0,s),[(u,0),(v,0),(v,1),(u,1)])
             if abs(w)>10:
-                stone.panel([(w,low,z0),(w,low,z1),(w,top,z1),(w,top,z0)],swatch,(s,0,0))
+                width = .69 if swatch == 'granite' else 1
+                stone.panel([(w,low,z0),(w,low,z1),(w,top,z1),(w,top,z0)],swatch,(s,0,0),
+                            [(0,0),(width,0),(width,1),(0,1)])
             continue
         for j in range(2):
             y = low + j*(top-low)/2
@@ -470,7 +489,7 @@ def base():
             (24,64,-3.6,-.4,5.2)
         ]:
             a,b = sorted([x0*side,x1*side])
-            wall(a,b,z0,z1,top,palace=True)
+            wall(a,b,z0,z1,top,palace=True,swatch='flank' if x0 == 24 else 'granite')
         for x0,x1,y,z,r in [(15.7,19.85,6.96,-1.95,3.76),(19.85,24,6.25,-3.08,2.5),(24,64,5.2,-2,2)]:
             solid.box((x0+x1)*side/2,y-.05,z,x1-x0,.21,2*r-.25,'tileedge')
             for sign in (-1,1):
@@ -688,6 +707,9 @@ def roof(y, hx, hz, rise, tx, tz, *, inner=None, rows=None, figures=7, palace=Fa
 
 
 def build():
+    # Keep a cool trace of the painted green in the warm evening wash.
+    stone.emission = (.88, .69, .46)
+    wood.emission = (1., .89, .65)
     base()
     pavilion(9.44,12.05,4.5,12.37)
     roof(12.86,17.75,7.76,1.77,11.16,3.50,palace=True)

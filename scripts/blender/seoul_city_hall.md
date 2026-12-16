@@ -15,11 +15,18 @@ View from Seoul Plaza looking north. Coordinates are local metres relative to th
 
 The photographs informed geometry and surface design. Both texture atlases are generated locally. The existing landmark time-of-day system controls emissive materials with no dynamic lights.
 
+## 창과 야간 조명 / Windows and night lighting
+
+서울광장 쪽 도서관은 창 사이 석재 기둥 양쪽에 하나의 조명 분포를 나눠 그렸다. 유리 안쪽 책장, 블라인드, 출입문 뒤의 천장 조명과 신청사의 사무실 불빛은 건물 용도와 위의 형태 자료를 바탕으로 상상한 모습이다. 개별 실내의 실제 배치와 조도는 조사하지 않았다. 정면과 측면 창은 각각 한두 칸씩 따로 점등되는 인상을 줄이기 위해 같은 층에서 인접한 방끼리 밝기를 공유한다.
+
+On the library facade, two adjacent half piers share a single wash of light. Bookshelves, blinds and light spilling from behind the bronze doors are interpretations of how the spaces might look. The new office wing groups lit bays along individual floors. Room layouts and illumination are artistic estimates. Both 512 px atlases follow the same UVs as the glazing, so the appearance needs no new passes or runtime lights.
+
 ## 재생성 / Rebuild
 
 Blender 4.3, [Noto Sans CJK Bold](https://github.com/notofonts/noto-cjk) (SIL Open Font License 1.1), npm `gltfpack`.
 
 ```sh
 blender -b -t 1 --factory-startup --python-exit-code 1 -P scripts/blender/gen_seoul_city_hall.py
+node scripts/watermark-assets.mjs --file public/models/heroes/seoul-city-hall.glb --check
 node tests/seoul-city-hall.mjs
 ```

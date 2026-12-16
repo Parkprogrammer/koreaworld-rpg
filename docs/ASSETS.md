@@ -278,12 +278,12 @@ are omitted pending better footprints. These are exterior models.
 The models use the existing map origins, building outlines and collision volumes.
 The Blender scripts link to the street photographs used to estimate proportions,
 materials and lighting. The text on the Gwanghwamun board and the artwork at Doota
-were created for the game. The two facade overlays retain the map's ground floors,
+were created for the game. The Meritz and SFC facades retain the map's ground floors,
 rooftops and solid building volumes, including the taller west wing at SFC.
 
 기존 건물 좌표와 윤곽, 충돌 범위를 유지했습니다. 블렌더 스크립트에 기록한
 거리 사진을 참고해 비례와 재질, 야간 점등을 추정했습니다. 광화문글판의 글과
-두타몰의 그림은 게임용으로 새로 지었습니다. 외장만 입힌 두 곳은 기존 지도의
+두타몰의 그림은 게임용으로 새로 지었습니다. 메리츠타워와 서울파이낸스센터는 기존 지도의
 1층과 옥상, 건물 형태를 유지해 서울파이낸스센터 서관이 실제보다 높습니다.
 
 | Model / 모델 | Reference and detail / 참고 자료와 구현 범위 |
@@ -291,6 +291,7 @@ rooftops and solid building volumes, including the taller west wing at SFC.
 | [Money Museum / 한국은행 화폐박물관](../scripts/blender/block_bank.py) `bank-of-korea.glb` | [2024 facade / 정면](https://commons.wikimedia.org/wiki/File:Bank_of_Korea_Museum_20240219.jpg). End towers, arched dormer and portico. 양끝 탑과 아치창, 석재 현관을 만들었습니다. |
 | [Doota / 두타몰](../scripts/blender/block_doota.py) `doota-mall.glb` | [East elevation / 동쪽](https://commons.wikimedia.org/wiki/File:Buildings_of_the_Doota_Mall_near_Dongdaemun_Market.jpg). Sloping atrium and retail floors. 경사진 유리벽과 상가 층을 지도에 맞췄습니다. |
 | [Kyobo / 광화문 교보빌딩](../scripts/blender/block_kyobo.py) `kyobo-gwanghwamun.glb` | [Sejong-daero / 세종대로](https://commons.wikimedia.org/wiki/File:Sejong-daero_looking_north.jpg). Ceramic bands and west entrance. 수평 외장 띠와 서쪽 출입구를 표현했습니다. |
+| [KT Gwanghwamun West / KT광화문빌딩 West](../scripts/blender/gen_hero_kt_gwanghwamun_west.py) `kt-gwanghwamun-west.glb` | [KT Estate](https://www.ktestate.com/business/office.asp), [view from the square / 광장 쪽 사진](https://www.ktestate.com/resources/img/main/renewal/hero_img05_1920.jpg). Original KO-OP facade and screen artwork (CC-BY-SA-4.0). The landmark loader decodes this Meshopt cover on the existing 69.3 m building in `c_-1_-2.bin`. 리모델링한 서관의 로비와 유리창, 두 전광판의 비례를 사진에서 추정했습니다. 물결과 노을은 직접 그렸으며 기존 점포와 옥상, 보행 경로를 유지했습니다. |
 | [Meritz / 메리츠타워](../scripts/blender/block_meritz.py) `meritz-tower.glb` | [Keating Architecture](https://www.keatingarchitecture.com/meritz-securities-tower). Facade overlay with a shaded upper recess. 기존 건물 외장에 상층부의 깊이와 그늘을 표현했습니다. |
 | [SFC / 서울파이낸스센터](../scripts/blender/block_sfc.py) `seoul-finance-center.glb` | [SFC](https://www.sfckorea.co.kr/about.do#gallery). Facade overlay with twin canopies. 기존 건물 외장에 두 차양과 기둥을 더했습니다. |
 

@@ -6,9 +6,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { ShapeUtils, Vector2 } from 'three';
-import { squareLight, waterTexture } from './square-light.mjs';
+import { pavingShade } from './paving-shade.mjs';
+import { fixturePools, squareLight, waterTexture } from './square-light.mjs';
 import { madang, splitRamp, alignRim, rampUV, panelLight } from './haechi-madang.mjs';
-import { woldae, stoneRelief } from './woldae.mjs';
+import { woldae, approach, stoneRelief, woldaeLights } from './woldae.mjs';
 import { NodeIO } from '@gltf-transform/core';
 import { ALL_EXTENSIONS, EXTMeshoptCompression } from '@gltf-transform/extensions';
 import { MeshoptDecoder, MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer';
@@ -19,7 +20,9 @@ const root = path.resolve(import.meta.dirname, '../..');
 const read = f => JSON.parse(fs.readFileSync(path.join(root, f)));
 const { origin } = read('public/chunks/manifest.json');
 const id = 'gwanghwamun-square', rel = 'models/heroes/' + id + '.glb', file = path.join(root, 'public', rel);
-const { lat, lon } = read('public/data/world-static.json').heroLandmarks.find(h => h.id === id);
+const heroes = read('public/data/world-static.json').heroLandmarks;
+const { lat, lon } = heroes.find(h => h.id === id);
+const gate = heroes.find(h => h.id === 'gwanghwamun');
 const X = (lon - origin.lon) * origin.kx, Z = (origin.lat - lat) * origin.kz, Y = heightAt(X, Z);
 const { beds: species, holes, benches, water_tables, waterway: { x: cx, z: [z0,z1] } } = read('data/gwanghwamun/layout.json');
 // Continuous curb and flush soil. Use the published planter loops, in the
@@ -237,10 +240,11 @@ async function bake(node) {
     return ids.get(key);
   }
   add.face = (a,b,c) => { if (a!==b && b!==c && c!==a) faces.push(a,b,c); };
-  const skip=woldae({pave,stone,name,base,original,list,step,add,X,Y,Z,square});
-  const wells=new Map();
+  const stoneUv=new Map();
+  const sample=(i,u,v)=>stoneUv.set(verts[i],[u,v]);
+  const skip=woldae({pave,stone,name,base,original,list,step,add,X,Y,Z,square,sample});
   madang({pave,stone,name,original,list,add,skip,X,Y,Z,square,fit,slope,
-    well:(i,u,v)=>wells.set(verts[i],[u,v])});
+    well:(i,u,v)=>sample(i,304+43*u,72+43*v)});
   const blocks=new Map(), walls=new Set();
   function planterSide(tri,n,col) {
     const [p,q]=[...new Map(tri.map(t=>[t.key,t])).values()];
@@ -349,11 +353,12 @@ async function bake(node) {
   index.setArray(new Uint16Array(idx));
   pos.setArray(new Uint16Array(pts.flatMap(v=>v.q)));
   normal.setArray(new Int8Array(pts.flatMap(v=>v.n)));
-  function finish({q,col}) {
+  function finish({q,col,family}) {
     const [r,g,b]=col, x=base[0]+step*q[0], z=base[2]+step*q[2];
-    if (pave && r===100) return [163,158,146];
-    if (pave && r===86) return [127,124,113];
-    if (pave && r===122) {
+    if (pave && family===255 && z< -980) return approach(x,z,col);
+    if (pave && family===100) return [163,158,146];
+    if (pave && family===86) return [127,124,113];
+    if (pave && family===122) {
       const light=Math.round(4*Math.sin(z*.36+x*.24)+4*Math.cos(z*.18-x*.59));
       return [151,152+light,150+light];
     }
@@ -366,7 +371,7 @@ async function bake(node) {
   }
   color.setArray(new Uint8Array(pts.flatMap(v=>[...finish(v),255])));
   if (name==='Square_Glow_Emissive') await panelLight(doc,p,pts,base,step,square.coll[0],Z);
-  if (stone) await stoneRelief(doc,p,pts,base,step,wells);
+  if (stone) await stoneRelief(doc,p,pts,base,step,stoneUv);
   if(water) {
     const uv=pts.flatMap(({q,col})=>{
       const [x,,z]=q.map((v,i)=>base[i]+step*v);
@@ -392,10 +397,10 @@ async function bake(node) {
     // Preserve each slab size and the world phase. Start each family on an
     // integer wrap to avoid the original 12-bit UV drift over 600 metres.
     const extent=[18,130], offsets=new Map();
-    const uv=pts.map(({q,scale,col,family})=>{
-      const t=col[0]===122 ? rampUV(base[0]+step*q[0],base[2]+step*q[2],scale)
+    const uv=pts.map(({q,scale,family})=>{
+      const t=family===122 ? rampUV(base[0]+step*q[0],base[2]+step*q[2],scale)
         : [0,2].map(i=>(base[i]+step*q[i])/scale);
-      if (col[0]===86) {
+      if (family===86) {
         const x=base[0]+step*q[0], z=base[2]+step*q[2], j=Math.round((z-z0-1)/2.4);
         t[0]=((j%8)+.5+(x-cx-1.1)*.97)/8;
         t[1]=((j%4)+.5-(j%2)*.5+(z-z0-1-j*2.4)*.69)/4;
@@ -411,13 +416,22 @@ async function bake(node) {
   }
 }
 
-await squareLight(doc,[X,Y,Z]);
+// Keep the individual lamp quads before remeshing the stone and the ramp.
+const lamps=fixturePools(doc,[X,Y,Z]);
 const nodes=doc.getRoot().listNodes().filter(n=>n.getMesh());
 assert(nodes.length===4 && nodes.every(n=>n.getMesh().listPrimitives().length===1), 'review draw count');
 // The glass reads the measured stone wall. The paving reuses the inlays.
 const order=['Square_Stone','Square_Water','Square_Glow_Emissive','Square_Pave'];
 const rank=n=>order.indexOf(n.getMesh().listPrimitives()[0].getMaterial().getName());
 for (const node of nodes.sort((a,b)=>rank(a)-rank(b))) await bake(node);
+
+// Project only after the granite, the walk and both plinths are on the DEM.
+const plinth = JSON.parse(text).meta.find(h=>h.id==='gwanghwamun-statues');
+const marker = heroes.find(h=>h.id===plinth.id);
+const sx = (marker.lon-origin.lon)*origin.kx, sz = (origin.lat-marker.lat)*origin.kz;
+const statues = await io.read(path.join(root,'public',plinth.glb));
+const reflections = await pavingShade(doc,[X,Y,Z],square,statues,[sx,heightAt(sx,sz),sz],plinth.ry);
+await squareLight(doc,lamps,reflections,woldaeLights((gate.lon-origin.lon)*origin.kx,(origin.lat-gate.lat)*origin.kz));
 doc.createExtension(EXTMeshoptCompression).setRequired(true);
 const marked=watermarkGlbBuffer(Buffer.from(await io.writeBinary(doc)),rel);
 console.log(marked.bytes,marked.tris,marked.zScore);
