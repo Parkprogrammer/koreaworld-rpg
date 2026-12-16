@@ -903,7 +903,8 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
   }
 
   const road = pk(roadB);
-  if (hd) SM?.hd?.(road, hd, transfers);
+  // Finalise road surfaces even when no HD tile is available.
+  SM?.hd?.(road, hd, transfers);
   const roadSegs = isNear ? ways.filter(w => w.c <= 7).map(({ c, w, b: bridge, pts, ys, s: sidewalkRuns, so, o }) => ({
     c, w, o, bridge, pts, ys, sidewalkRuns, sidewalkSide: 1,
     sidewalkSurfaces: so?.map((start, i) => road.pos.subarray(start, start + sidewalkRuns[i].length * 6)),

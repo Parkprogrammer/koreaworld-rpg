@@ -2,12 +2,12 @@
 // the default third-person car and bus cameras to their target.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import {Mesh,MeshBasicMaterial,DoubleSide,BufferGeometry,BufferAttribute,Raycaster,Vector3} from 'three';
+import {Mesh,MeshBasicMaterial,DoubleSide,Scene,BufferGeometry,BufferAttribute,Raycaster,Vector3} from 'three';
 import {createTunnels} from '../public/structs/tunnels.js';
 import {heightAt} from '../scripts/bake-props.mjs';
 import {decodeTerrainOverview, ROOF_PALETTE} from '../src/chunk-format.js';
 import {WORKER_TABLES} from '../src/worker-tables.js';
-import {ChunkCollider} from '../src/streamer.js';
+import {ChunkCollider,pickY} from '../src/streamer.js';
 const read=name=>new Uint8Array(fs.readFileSync('public/'+name)).buffer;
 globalThis.fetch=async path=>new Response(read(path));
 const st={mode:'drive',car:{pos:new Vector3()}}, streamer={holes:new Float32Array(128)};
@@ -147,8 +147,29 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
   }
   // Lane centres sampled from the two painted edges on each approach.
   // The source axes are too close together to offset them by a lane.
-  const shuttle=JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs.find(([id])=>id==='shuttle');
-  const r=shuttle[3]*.88; // fleet.js, 2.50 m bus
+  const specs=JSON.parse(fs.readFileSync('public/data/world-static.json')).fleetSpecs;
+  const r=specs.find(([id])=>id==='shuttle')[3]*.88; // fleet.js, 2.50 m bus
+  // A centre-line ray on the ramp misses a wider street ribbon above it.
+  // Load the neighbouring tile as well and let the real fleet resolve height.
+  self.onmessage({data:{type:'build',key:'6,18',id:3,lod:'near',buffer:read('chunks/c_6_18.bin'),
+    demBuf:read('chunks/height_3_9.bin')}});
+  assert.equal(res.type,'built');
+  coll.setRoad('6,18',res.road,res.roadSegs);
+  const base=new URL('../public/',import.meta.url);
+  globalThis.fetch=async path=>new Response(fs.readFileSync(new URL(path,base)));
+  globalThis.document={baseURI:base.href,getElementById:()=>null,createElement:()=>({
+    getContext:()=>new Proxy({getTransform:()=>({e:0})},{get:(o,k)=>o[k]||(()=>{})})})};
+  const {createFleetManager,setFleetSpecs,loadFleetPack}=await import('../src/fleet/index.js');
+  setFleetSpecs(specs);
+  await loadFleetPack('models/fleet-pack.fmb');
+  st.pos=new Vector3();
+  const ground=(x,z)=>api.hook(x,z,heightAt(x,z));
+  const surfaceAt=(x,z,y,s=2.8)=>{
+    const floor=ground(x,z);
+    return Math.max(floor,pickY(floor,coll.roadAt(x,z,y+s,y),y));
+  };
+  const keys=new Set(), vel=new Vector3();
+
   for (const [x,z,x1,z1] of [
     [3077.77,9467.11,3090.24,9508.61], [3080.98,9466.09,3093.45,9507.59],
     [3068.81,9469.20,3079.94,9511.00], [3072.05,9468.40,3083.18,9510.20],
@@ -163,6 +184,23 @@ for(const [x,z] of [[914.5,2405.7],[2040.1,2605.7],[451.6,10742.4]]) {
       Q.y=api.hook(Q.x,Q.z,h)+.09;
       assert.ok(!coll.push(Q.clone(),r,Q.y+.6),'Umyeon shuttle blocked at '+Q.x+','+Q.z);
       assert.ok(coll.roadCeilAt(Q.x,Q.z,Q.y,Q.y+1.45)>=Q.y+1.45,'Umyeon road ceiling at '+Q.x+','+Q.z);
+    }
+    for(const id of ['sedan_l','shuttle']) {
+      st.mode='fly';api.update(.02,Q);st.mode='drive';
+      const fleet=createFleetManager({scene:new Scene(),st,coll,heightAt:ground,surfaceAt,clampWorld(){}});
+      fleet.selectVehicle(id,true);
+      const dx=x1-x,dz=z1-z,L=Math.hypot(dx,dz);
+      Q.set(x,ground(x,z)+.09,z);
+      Object.assign(st.car,{yaw:Math.atan2(-dx,-dz),speed:30/3.6,steer:0,drift:0,vy:0});
+      st.touchDrive={gas:true,throttle:.23};
+      api.update(1/30,Q);
+      for(let f=0;f<180 && Math.hypot(Q.x-x,Q.z-z)<L+2;f++){
+        fleet.update(1/30,keys,vel);
+        api.update(1/30,Q);
+        assert.ok(st.car.speed>0 && Q.y<ground(Q.x,Q.z)+.4,id+' left ramp at '+Q.x+','+Q.z);
+      }
+      assert.ok(Math.hypot(Q.x-x,Q.z-z)>=L+2,id+' stalled at '+x+','+z);
+      fleet.dispose();
     }
   }
 }

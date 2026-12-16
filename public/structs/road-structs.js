@@ -45,7 +45,7 @@ export function mk(I, b, h) {
   });
   // SM 대입과 같은 작업 안에서 ready를 보내므로 첫 build 전에 준비가 끝난다
   self.postMessage({ type: 'ready' });
-  let forks;
+  let forks, umyeonNorth;
   const f = (ch, B, ways, hd, neighbours, dist) => {
     forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
@@ -64,6 +64,7 @@ export function mk(I, b, h) {
       };
     }
     build(items,ch,[B,ways]);
+    umyeonNorth=ways && ch.tx===6 && (ch.tz===18 || ch.tz===19);
   };
   f.curve = (r,pts,near) => prepareRamp(r,pts,near,han[15]);
   f.g = (y,d,g,p) => easeGrade(y,d,g,p,han);
@@ -79,11 +80,12 @@ export function mk(I, b, h) {
   // Replace the transfer list entries along with the painted arrays.
   // Sidewalk views are taken by the worker after this step.
   f.hd = (road, hd, transfers) => {
-    if (!road) return;
+    if (!road || !hd && !umyeonNorth) return;
     const keys = ['pos','norm','col','uv','detail','idx'];
     const old = keys.map(k => road[k].buffer);
-    applyHdPaint(road, hd, deckStart, han);
+    if (hd) applyHdPaint(road, hd, deckStart, han);
     forks?.apply(road);
+    if(umyeonNorth) openUmyeon(road,deckStart);
     forks=null;
     for (let i=0; i<keys.length; i++) {
       const b = road[keys[i]].buffer;
@@ -524,6 +526,61 @@ function pairBores(B, start, side, half) {
     B.p[j]+=side*(shift*(1-k)+(t<0 ? cut*k : 0));
   }
 }
+
+// 우면산터널 북쪽. 지상 도로 중심선은 바깥이지만 차도 가장자리가 진입로를
+// 덮어 차가 4 m 위로 올라간다. 11 m 램프 양쪽 옹벽 가운데(축에서 5.95 m)를
+// 이은 영역만 뺀다. 횡단보도 대체 판정이 바뀌지 않도록 HD 도색 후에 자른다.
+function openUmyeon(road, deckStart) {
+  const P=[[3066.13,9470.24],[3083.47,9464.80],[3096.67,9506.30],[3076.53,9512.04]];
+  const edges=P.map(([x,z],i)=>{
+    const [u,w]=P[(i+1)%4];
+    return p=>(u-x)*(p[1]-z)-(w-z)*(p[0]-x);
+  });
+  const {idx,pos,detail}=road, extra=[], tail=[];
+  const point=i=>[pos[i*3],pos[i*3+2],i];
+  let n=0;
+  for(let i=0;i<idx.length;i+=3){
+    const u=idx[i],v=idx[i+1],w=idx[i+2],d=detail[u],x=pos[3*u],z=pos[3*u+2];
+    // 지상 차도와 그 노면표시만. 구조물·고가·인도는 제외한다.
+    const test=d>=2 && (d<10 || u<deckStart) && x>3040 && x<3123 && z>9440 && z<9537;
+    let face=test && [point(u),point(v),point(w)];
+    if(!face || edges.some(side=>face.every(p=>side(p)<=0))){
+      idx[n++]=u;idx[n++]=v;idx[n++]=w;continue;
+    }
+    for(const side of edges){
+      const outer=[],inner=[];
+      let prev=face.at(-1),a=side(prev);
+      for(const p of face){
+        const b=side(p);
+        if(a*b<0){
+          const t=b/(b-a), id=detail.length+extra.length;
+          extra.push([p[2],prev[2],t]);
+          inner.push([p[0]+(prev[0]-p[0])*t,p[1]+(prev[1]-p[1])*t,id]);
+          outer.push(id);
+        }
+        if(b<=0)outer.push(p[2]);
+        if(b>=0)inner.push(p);
+        a=b;prev=p;
+      }
+      for(let j=2;j<outer.length;j++)tail.push(outer[0],outer[j-1],outer[j]);
+      if(inner.length<3) break;
+      face=inner;
+    }
+  }
+  road.idx=new Uint32Array(n+tail.length);
+  road.idx.set(idx.subarray(0,n));road.idx.set(tail,n);
+  // 원래 인덱스(보도 오프셋)는 보존. 새 꼭짓점은 같은 면의 높이·UV·색을 보간.
+  for(const [key,size] of [['pos',3],['norm',3],['col',3],['uv',2],['detail',1]]){
+    const src=road[key], dst=road[key]=new Float32Array(src.length+size*extra.length);
+    dst.set(src);
+    let j=src.length;
+    for(const [a,b,t] of extra)for(let k=0;k<size;k++){
+      const v=dst[a*size+k];
+      dst[j++]=v+(dst[b*size+k]-v)*t;
+    }
+  }
+}
+
 const jamsuMouth = (p,north) => north ? near(p,1818.1,6252.1) : near(p,1864.8,6372.3);
 const jamsuStub = P => near(P[0],1802.1,6211.3) && near(P.at(-1),1824.3,6272.1) ||
   near(P[0],1861.3,6363.3) && near(P.at(-1),1886.6,6430.4);
