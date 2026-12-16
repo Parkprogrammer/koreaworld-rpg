@@ -150,12 +150,22 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
         outward = Vector((0, 1 if start[1] > 0 else -1))
     else:
         outward = Vector((1 if start[0] > 0 else -1, 0))
+    # View 3311 shows the wing shoes continuing down the outer fascia.
+    # Keep their inner edge seated against the timber at both landings.
+    if group == "wing-rails":
+        foot, shoulder, drop = .082, .083, .325
+    elif along_x:
+        # In 3309 the long rail uprights cross the light band and taper
+        # into the red fascia. Bury the tip just inside its 4.035 m face.
+        foot, shoulder, drop = .061, .119, .325
+    else:
+        foot, shoulder, drop = 0, .057, .15
     count = intervals or ceil(span/0.62)
     for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
-        post(group, "wood", x, y, [(level-0.15, 0.045, 0.045),
+        post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[(0, 0), outward * 0.057, (0, 0)],
+             lean=[outward*foot, outward*shoulder, (0, 0)],
              seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
@@ -207,7 +217,8 @@ def bracket(group, x, y, z, side, axis, tiers, *, shared_cap=False):
 
 def roof_face(group, surface, width, *, double_eave=False, hip=False):
     """Build the roof skin with integral barrel tile relief above a timber soffit."""
-    rows = 6
+    # The adjoining long slope has three courses below the hip break.
+    rows = 3 if hip else 6
     columns = ceil(width/0.36)
     pitch = 2/columns
 
@@ -229,11 +240,14 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
         indices = [(i*2, i*2+2, i*2+3, i*2+1) for i in range(rows)]
         mesh(group, "tile", strip, [face[::-1] for face in indices] if flip_top else indices, shade, smooth=True)
 
-    # The wing underside is straight from eave to ridge at each station.
-    soffit_rows = rows if double_eave else 1
-    soffit = [point(i/4, row/soffit_rows, -0.15) for row in range(soffit_rows+1) for i in range(-4, 5)]
-    panels = [(9*row+i, 9*(row+1)+i, 9*(row+1)+i+1, 9*row+i+1)
-              for row in range(soffit_rows) for i in range(8)]
+    # Follow the wing's curved tile courses and lifted ends. A straight
+    # chord through the gable breaks through the tiles near mid-slope.
+    samples = [i/4 for i in range(-4, 5)]
+    soffit_rows = rows if double_eave else 3
+    step = len(samples)
+    soffit = [point(u, row/soffit_rows, -0.15) for row in range(soffit_rows+1) for u in samples]
+    panels = [(i, i+step, i+step+1, i+1)
+              for row in range(soffit_rows) for i in range(row*step, (row+1)*step-1)]
     mesh(group, "wood", soffit, panels if flip_top else [face[::-1] for face in panels])
     # Close the tile ends with a fascia following the same lifted eave.
     # Opposite slopes meet exactly under the ridge. Only hips need a head closure.
@@ -553,6 +567,27 @@ def entrance_stair(landing):
     random.setstate(state)  # Keep subsequent timber tints stable.
 
 
+def stair_verge(slope):
+    """Exposed entrance gable in 3311. Sections and tile pitch are estimates."""
+    group = "wing-gabled-roof"
+    # Keep the ridge joint continuous. Follow the six courses of the roof skin.
+    curve = [slope(-1, 1-abs(i)/6, -1 if i < 0 else 1) for i in range(-6, 7)]
+    for color, outer, bottom, top in (("wood", -.055, -.32, -.045),
+                                      ("tile", -.083, -.085, .04)):
+        vertices = [(x+dx, y, z+dz) for x, y, z in curve
+                    for dx, dz in ((outer, bottom), (.105, bottom), (.105, top), (outer, top))]
+        mesh(group, color, vertices, ring_faces(4, len(curve)))
+    # Pale round tile faces stand proud of the dark bedding.
+    for side in (-1, 1):
+        for i in range(9):
+            x, y, z = slope(-1, (i+.5)/9, side)
+            vertices = [(x+dx, y+r*cos(j*pi/4), z+r*sin(j*pi/4))
+                        for dx, r in ((-.125, .073), (-.035, .086))
+                        for j in range(8)]
+            mesh(group, "tile", vertices, ring_faces(8, 2)[1:-1], smooth=True)
+            mesh(group, "lime", vertices[:8], [tuple(reversed(range(8)))], .12)
+
+
 def build_wing():
     # Survey p. 228, pairs 1/25 through 4/22 stand clear of the main posts.
     xs = [-11.96, -10.16, -8.36, -6.56]
@@ -605,8 +640,24 @@ def build_wing():
 
     for side in (-1, 1):
         roof_face("wing-gabled-roof", lambda u, t: slope(u, t, side), 7.44)
-        for end in (-1, 1):
-            tube("wing-gabled-roof", "wood", [slope(end, i/12, side) for i in range(13)], 0.09)
+        # Match the six tile courses on the inner rake, retaining both ends.
+        tube("wing-gabled-roof", "wood", [slope(1, i/6, side) for i in range(7)], 0.09)
+    stair_verge(slope)
+    # The exposed stair apex has a pale bed below a raised dark end tile
+    # (survey p. 230 and view 3311). Leave the inner tie untouched.
+    x, _, z = slope(-1, 1, 1)
+    group = "wing-gabled-roof"
+    for color, rings in (
+        ("lime", [(-.112, .065, .113, .060), (.18, .005, .095, .048)]),
+        ("tile", [(-.145, .204, .104, .114), (-.045, .187, .104, .103),
+                  (.27, -.006, .086, .064)]),
+    ):
+        vertices = [(x+dx, ry*cos(i*pi/4), z+dz+rz*sin(i*pi/4))
+                    for dx, dz, ry, rz in rings for i in range(8)]
+        faces = ring_faces(8, len(rings))
+        mesh(group, color, vertices, faces[1:-1], smooth=True)
+        mesh(group, color, vertices, [faces[0], faces[-1]])
+
     # Central ridge lift at one third of the half-span is under 0.04 mm.
     stations = [i/12 for i in range(-12, 13) if abs(i) >= 4 or i == 0]
     tube("wing-gabled-roof", "ridge", [slope(u, 1, 1) for u in stations], 0.106)
@@ -669,7 +720,7 @@ def export():
 
 
 def review(before=False):
-    """Reimport and sample every main bay between the bracket stacks."""
+    """Check main and wing rail shoes, ridge end, verge and main perimeter beams."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(OUTPUT / f"{ASSET}.glb"))
     scene = bpy.context.scene
@@ -683,8 +734,58 @@ def review(before=False):
                     origin[axis] = side*(outer-inset)
                     hit, point, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=0.035)
                     on_beam = hit and abs(point.z-4.95) < .001
-                    assert on_beam != before, (origin, point)
+                    assert on_beam, (origin, point)
     print("42 outer beam probes passed", flush=True)
+    for side in (-1, 1):
+        for i in range(9):
+            t = (i+.5)/9
+            y = side*1.94*(1-t)
+            z = 4.24+1.21*(.26*t+.74*t**1.6)
+            for drop, face_x in ((0, -12.895), (.23, -12.825)):
+                hit, point, *_ = scene.ray_cast(graph, (-13, y, z-drop), (1, 0, 0), distance=.20)
+                assert hit and abs(point.x-face_x) < .001, (y, drop, point)
+    print("36 stair verge probes passed", flush=True)
+    for z, x in ((5.515, -12.882), (5.61, -12.915), (5.69, -12.915)):
+        for y in (-.04, 0, .04):
+            hit, point, *_ = scene.ray_cast(graph, (-13, y, z), (1, 0, 0), distance=.15)
+            assert hit, (y, z, point)
+            if hit:
+                assert abs(point.x-x) < .001, (y, z, point)
+    print("9 ridge end probes passed", flush=True)
+    # Probe each shoe close to the fascia bottom, plus the clear timber
+    # between shoes. Blender Y is the negative of glTF Z.
+    for start, end, level, count, posts in ((-11.78, -10.16, 1.28, 3, 3),
+                                            (-10.16, -6.01, 1.64, 6, 7)):
+        for side in (-1, 1):
+            for i in range(posts):
+                x = start+(end-start)*i/count
+                for drop in (.20, .30):
+                    hit, pt, *_ = scene.ray_cast(graph, (x, side*1.5, level-drop),
+                                                (0, -side, 0), distance=.18)
+                    assert hit, (x, side, drop, pt)
+                    if hit:
+                        expected = 1.347+.035*(.325-drop)/.455
+                        assert abs(abs(pt.y)-expected) < .001, (x, pt, expected)
+                if i < count:
+                    mid = x+(end-start)/count/2
+                    hit, pt, *_ = scene.ray_cast(graph, (mid, side*1.5, level-.25),
+                                                (0, -side, 0), distance=.22)
+                    assert hit and abs(abs(pt.y)-1.295) < .001, (mid, pt)
+    print("40 wing shoe and 18 fascia probes passed", flush=True)
+    # Front and back long rails. Sample the flare and lower tip separately.
+    for side in (-1, 1):
+        for i in range(21):
+            x = -5.92 + .592*i
+            for drop in (.09, .28):
+                hit, pt, *_ = scene.ray_cast(graph, (x, side*4.2, 2.42-drop),
+                                             (0, -side, 0), distance=.19)
+                face = 4.035 if before else 4.03366 + .092*(.325-drop)/.455
+                assert hit and abs(abs(pt.y)-face) < .001, (x, drop, pt, face)
+            if i < 20:
+                hit, pt, *_ = scene.ray_cast(graph, (x+.296, side*4.2, 2.22),
+                                             (0, -side, 0), distance=.19)
+                assert hit and abs(abs(pt.y)-4.035) < .001, (x, pt)
+    print("84 main shoe and 40 fascia probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -704,19 +805,23 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (6.8, -9.7, 2.65), (3.42, -4, 4.85), 56),
+        ("before" if before else "after", (3.65, -7.9, 2.08), (1.46, -3.97, 2.5), 48),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-outer-beam-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-main-shoes-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
 
 
 if __name__ == "__main__":
-    export()
-    review()
+    import sys
+    if "--before" in sys.argv:
+        review(before=True)
+    else:
+        export()
+        review()
