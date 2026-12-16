@@ -6435,7 +6435,7 @@
   "🚇 [{n}역] S-Map 지하 {d}m 승강장 투시 ON": "🚇 [{n} Stn.] S-Map platform X-ray ON, {d}m underground",
   "🚇 {0}역": "🚇 {0} Stn.",
   "🚇 {l} 열차 이동 → {n}역 ({gu}) 도착!": "🚇 {l} train → arrived at {n} Stn. ({gu})!",
-  "🚇 {n}역 ({ls}) 눌러서 승강장 보기 ›": "🚇 {n} Stn. ({ls}) tap to see the platform ›",
+  "🚇 {n}역 ({ls}) 눌러서 승강장 보기 ›": "🚇 {n} ({ls}) View platform ›",
   "🚇 {n}역 ({ls}): 클릭하거나 E로 지하 승강장 보기, [U] 노선도 환승": "🚇 {n} Stn. ({ls}): click or press E to see the platform, [U] network map",
   "🚇 {n}역 ({ls}): 클릭해서 지하 승강장 보기, [U] 노선도 환승": "🚇 {n} Stn. ({ls}): click to see the platform, [U] network map",
   "🚇 교통카드": "🚇 Transit card",

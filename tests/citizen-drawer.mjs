@@ -1057,7 +1057,8 @@ try {
       <div id="spd-w"><span class="dn">Seogyo-dong</span><span class="gu">Mapo-gu</span></div>`;
     window.fuelGauge = (await import('./app-ext/fleet.js')).fuelGauge;
   });
-  for (const [width,height,inset] of [[844,390,0],[844,340,47],[568,320,0],[390,844,0],[360,740,0],[320,568,0]]) {
+  for (const [width,height,inset,font] of [[844,390,0],[844,340,47],[568,320,0],[390,844,0],[360,740,0],[320,568,0],[320,568,0,'DejaVu Sans, sans-serif']]) {
+    await page.evaluate(f => { document.body.style.fontFamily = f; },font || '');
     await page.setViewportSize({width,height});
     for (const [speed,fuel] of [[73,100],[138,9],[222,100],[222,null]]) {
       const result = await page.evaluate(({speed,fuel,inset}) => {
@@ -1072,7 +1073,7 @@ try {
         const gap = (a,b) => Math.max(b.left-a.right,a.left-b.right,b.top-a.bottom,a.top-b.bottom);
         const clear = (list,pad) => list.every((a,i)=>list.slice(i+1).every(b=>gap(a,b)>=pad));
         return {clear:clear(boxes,2), visible:fields.length===(fuel===null ? 2 : 3) && clear(fields,0) &&
-          fields.every(r=>r.left>=speedBox.left && r.right<=speedBox.right+.01 && r.bottom<=speedBox.bottom+.01),
+          fields.every(r=>r.left>=speedBox.left && r.right<=speedBox.right+.01 && r.top>=speedBox.top-.01 && r.bottom<=speedBox.bottom+.01),
           boxes:boxes.map(r=>[r.x,r.y,r.right,r.bottom]),fields:fields.map(r=>[r.x,r.y,r.right,r.bottom])};
       },{speed,fuel,inset});
       assert.ok(result.clear && result.visible, JSON.stringify({width,speed,fuel,...result}));
@@ -1080,6 +1081,32 @@ try {
   }
   assert.deepEqual(errors,[]);
   console.log('[PASS] speed, fuel, local limit, place and map clear at six touch sizes');
+  await page.addStyleTag({path:'public/gov/gov.css'});
+  await page.addStyleTag({path:'src/subway.css'});
+  const strings = JSON.parse(readFileSync('public/i18n/en.json', 'utf8'));
+  const {promptT} = JSON.parse(readFileSync('public/data/subway-meta.json', 'utf8'));
+  await page.evaluate(text => {
+    document.body.innerHTML = `<button class="gov-chip on"><b>Geumcheon-gu</b>
+      <span class="gv-l"><span>Income 6.2 million won/mo</span><span>Satisfaction 70</span><span>Approval 91%</span></span></button>
+      <div id="seoul-metro-prompt" style="display:block"></div>`;
+    document.getElementById('seoul-metro-prompt').textContent = text;
+  },strings[promptT].replace('{n}','Gasan Digital Complex').replace('{ls}','Line 1,Line 7'));
+  for (const [width,height] of [[320,568],[390,844],[568,320],[844,340]]) {
+    await page.setViewportSize({width,height});
+    const cropped = await page.evaluate(() => {
+      document.body.classList.toggle('mb-land',innerWidth > innerHeight);
+      document.body.classList.toggle('mb-port',innerWidth <= innerHeight);
+      const card = document.querySelector('.gov-chip');
+      card.classList.add('on');
+      const cuts = [...document.querySelectorAll('.gov-chip,.gv-l,.gv-l span')].filter(el => el.scrollWidth > el.clientWidth);
+      card.classList.remove('on');
+      const prompt = document.getElementById('seoul-metro-prompt');
+      if (prompt.scrollWidth > prompt.clientWidth || prompt.getBoundingClientRect().right > innerWidth) cuts.push(prompt);
+      return cuts.map(el => el.textContent);
+    });
+    assert.deepEqual(cropped, [], 'regional income and station prompt at ' + width);
+  }
+  console.log('[PASS] English income, satisfaction, approval and platform action fit narrow phones');
 } finally {
   await browser.close();
 }
