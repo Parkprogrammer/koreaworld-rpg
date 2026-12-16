@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { Scene, Raycaster, Vector3 } from 'three';
+import { Box3, Scene, Raycaster, Vector3 } from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import '../scripts/lib/world-static.mjs';
 import { ChunkCollider } from '../src/streamer.js';
@@ -23,7 +23,9 @@ const get = id => lm.entries.find(e => e.id === id);
 for (const [id, calls, tris, bytes, height] of [
   ['gyeongju-cheomseongdae', 1, 4776, 334584, 9.17],
   ['busan-tower', 5, 2420, 123412, 120],
-  ['jeonju-pungnammun', 1, 25102, 1104220, 17.2]
+  ['jeonju-pungnammun', 1, 25102, 1104220, 17.2],
+  ['jecheon-cheongpung-hanbyeongnu', 1, 24632, 1290480, 8.43],
+  ['namwon-gwanghallu', 1, 36225, 1500448, 12]
 ]) {
   const bin = fs.readFileSync('public/' + get(id).glb);
   const glb = JSON.parse(bin.subarray(20, 20 + bin.readUInt32LE(12)));
@@ -31,15 +33,33 @@ for (const [id, calls, tris, bytes, height] of [
   const count = parts.reduce((n,p) => n + glb.accessors[p.indices].count / 3, 0);
   assert.ok(parts.length <= calls && count <= tris && bin.length <= bytes, id);
   assert.equal(glb.textures?.length ?? 0, 0);
-  assert.ok(Math.abs(Math.max(...parts.map(p=>glb.accessors[p.attributes.POSITION].max[1])) - height) < .01);
+  // Quantized landmarks have a node transform. Check bounds after decoding.
+  const {scene: mesh} = await new GLTFLoader().parseAsync(Uint8Array.from(bin).buffer, '');
+  mesh.updateMatrixWorld();
+  assert.ok(Math.abs(new Box3().setFromObject(mesh).max.y - height) < .01, id);
   console.log(id, count, 'triangles', bin.length, 'bytes');
   if (id === 'gyeongju-cheomseongdae') {
-    const {scene: mesh} = await new GLTFLoader().parseAsync(Uint8Array.from(bin).buffer, '');
-    mesh.updateMatrixWorld();
     const front = y => new Raycaster(new Vector3(.1,y,6),new Vector3(0,0,-1)).intersectObject(mesh)[0]?.point.z;
     // A shaded recess, with intact stone immediately above and below it.
     assert.ok(front(4.5) > .5 && front(4.5) < 1.1);
     assert.ok(front(3.8) > 1.5 && front(5.1) > 1.4);
+  }
+  if (id === 'jecheon-cheongpung-hanbyeongnu') {
+    // Beams beneath the raised deck, between the piers and under the planks.
+    const beam = (x,z) => new Raycaster(new Vector3(x,1.8,z),new Vector3(0,1,0),0,.28)
+      .intersectObject(mesh)[0]?.point.y;
+    for (const x of [-5.65,-2.82,0,2.82,5.65]) assert.ok(Math.abs(beam(x,.1)-2) < .01, 'cross beam '+x);
+    for (const z of [-3.63,3.63]) assert.ok(Math.abs(beam(1.41,z)-1.94) < .01, 'longitudinal beam '+z);
+  }
+  if (id === 'namwon-gwanghallu') {
+    // Nine east-wing boards. Limit rays to the apron so the posts behind it
+    // do not fill the apertures. Probe the center, valley and right lobe.
+    const pitch = (5.75 + .24) / 9;
+    for (let i=0; i<9; i++) {
+      const solid = (u,h) => new Raycaster(new Vector3(17.758,2.37+h,5.75-(i+.5+u)*pitch),
+        new Vector3(-1,0,0),0,.076).intersectObject(mesh).length > 0;
+      assert.ok(!solid(0,.224) && solid(.09,.215) && !solid(.16,.207), 'east railing profile '+i);
+    }
   }
 }
 

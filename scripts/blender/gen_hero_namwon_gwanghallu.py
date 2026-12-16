@@ -125,7 +125,7 @@ def timber(group, x, y, base, top, radius):
 
 
 def pierced_apron(group, center, pitch, fixed, along_x):
-    """Extrude a three-lobed opening through a south or west apron board."""
+    """Extrude a three-lobed opening through an apron board."""
     # Fractions of the panel pitch, and heights above the deck, estimated from the front photo.
     profile = ((-0.21, 0.185), (-0.16, 0.215), (-0.09, 0.209),
                (0, 0.230), (0.09, 0.209), (0.16, 0.215), (0.21, 0.185))
@@ -172,13 +172,14 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
 
     member("wood", (start+end)/2, 0.05, span, 0.18, 0.14)
     member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
-    for i in range(sections):
-        center = start+(i+0.5)*pitch
-        if pierced:
-            pierced_apron(group, center, pitch, fixed, along_x)
-        else:
-            for z in (0.125, 0.25):
-                member("trim", center, z, pitch, 0.11, 0.07)
+    if pierced:
+        for i in range(sections):
+            pierced_apron(group, start+(i+0.5)*pitch, pitch, fixed, along_x)
+    else:
+        # Continuous strips avoid hidden end faces at each upright.
+        for z in (0.125, 0.25):
+            member("trim", (start+end)/2, z, span, 0.11, 0.07)
+        for i in range(sections):
             member("trim", start+i*pitch, 0.19, 0.39, 0.11, 0.11)
     for i in range(sections+1):
         x, y = (start+i*pitch, fixed) if along_x else (fixed, start+i*pitch)
@@ -256,7 +257,8 @@ def east_wing():
     for x in (10.28, 16.06):
         box(group, "jade", (x, -3.18, 3.36), (0.13, 3.50, 1.97))
     pond_rail("pond-apron-and-rail", 8.02, 17.72, -5.75, True, pierced=True)
-    pond_rail(group, -5.75, 0.24, 17.72, False)
+    # KHS east elevation A-09 and right-side view, nine panels on the return.
+    pond_rail("east-apron-and-rail", -5.75, 0.24, 17.72, False, pierced=True)
     pond_rail(group, 8.01, 17.72, 0.24, True)
     roof("wing-roof", (13.97, -2.72), 5.64, 4.50, 2.43, 2.17, 4.98, 6.43, 8.09)
     roof("wing-junction-roof", (8.93, -2.72), 3.42, 4.42, 2.39, 1.85, 5.40, 6.61, 8.62)

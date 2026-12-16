@@ -13521,17 +13521,17 @@
     {
       "path": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
       "watermarkId": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
-      "sha256": "dbdba2c39ef0421a703859bd26f3a25fe87beebbe4280b75cec3c43fedabf56b",
-      "bytes": 1290480,
+      "sha256": "477e9f55b706ee1c772332748e9251be7317b89eeda82e6a19ef00a17f71d45b",
+      "bytes": 1290188,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1984,
-      "matchedBits": 1984,
+      "geomBits": 1982,
+      "matchedBits": 1982,
       "matchRate": 1,
-      "zScore": 44.5421,
-      "tris": 24632
+      "zScore": 44.5197,
+      "tris": 24546
     },
     {
       "path": "models/heroes/jeju-airport-terminal.glb",
@@ -16635,17 +16635,17 @@
     {
       "path": "models/heroes/namwon-gwanghallu.glb",
       "watermarkId": "models/heroes/namwon-gwanghallu.glb",
-      "sha256": "b16e1ca4bd5ae7eed00340f333144771b6030e4225eb4e0fc090cf71ce950ef2",
-      "bytes": 1500448,
+      "sha256": "2f3d3249b3aa52d08d1a5dbe911634242b757e256095924a455a511de1cea0f3",
+      "bytes": 1262284,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 2482,
-      "matchedBits": 2343,
-      "matchRate": 0.943997,
-      "zScore": 44.2396,
-      "tris": 36225,
+      "geomBits": 2466,
+      "matchedBits": 2318,
+      "matchRate": 0.939984,
+      "zScore": 43.6982,
+      "tris": 35532,
       "quantTransforms": [
         {
           "s": [
