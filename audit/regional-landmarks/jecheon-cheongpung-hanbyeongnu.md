@@ -76,3 +76,20 @@ The Cycles views use reimported GLBs and approximate camera directions. The main
 Check the west railing return of [Namwon Gwanghallu](namwon-gwanghallu.md). Only the pond front has pierced boards in the generator. Compare the southwest Ojakgyo view and west elevation in the [KHS survey](https://digital.khs.go.kr/buis/buisDetail.do?bizUid=13898748262101900042&ctptNo=1123502810000&ctptUid=13898859668960200274) before extending the pattern around the corner. Check the bearing independently and retain the existing budget and unplaced status.
 
 다음은 남원 광한루 서쪽 난간이다. 현재 연못 쪽에만 뚫린 무늬가 있다. 오작교 쪽 사선 사진과 서측 입면도에서 모서리 너머까지 무늬가 이어지는지 먼저 확인한다. 방위는 따로 검증하고 기존 용량 한도와 미배치 상태를 유지한다.
+
+## Stair-side gable / 익랑 쪽 합각
+
+The [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) locates the relocated pavilion in the Cheongpung Cultural Heritage Complex. It records a 4 by 3 bay pavilion with a hip-and-gable roof and a 3 by 1 bay stair wing under a gable roof. The [18 October 2007 wing approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows light joints between staggered dark units and a broad red border along both slopes above the wing.
+
+- [Before](jecheon-cheongpung-hanbyeongnu-gable-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-gable-after.jpg) use the same 66 mm Blender camera at (-15, -4, 5) aimed at (-4.2, 0, 7.15) in Z-up authoring meters. The plain gray triangle now has visible courses beneath curved red boards. Only the exposed unit faces are modeled. The 0.122 m vertical pitch, 0.48 m horizontal pitch, 0.009 m face offset and 0.27 m board height are estimates. The opposite end repeats the pattern by assumption.
+- The [wing view](jecheon-cheongpung-hanbyeongnu-gable-wing.jpg) shows the courses above the lower roof, the steps reaching the raised floor and the simpler wing brackets. The [front](jecheon-cheongpung-hanbyeongnu-gable-front.jpg) retains five upper posts, paired projecting brackets, open lower bays and the bowed main ridge with raised corners. Compare the [KHS front](https://www.heritage.go.kr/unisearch/images/treasure/1617057.jpg) and [18 October 2007 front oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG). The stair runs and bracket profiles remain simplified.
+
+All four views use Cycles and reimported GLBs. Removing hidden post end faces and replacing the round edge trim with boards kept the watermarked export below the previous 1,305,520 bytes and 24,908 triangles. The focused check passed at 1,298,176 bytes, 24,804 triangles, one draw call and no images. The estimated 20.69 x 8.43 x 10.45 m envelope, +Y up and ground origin are unchanged. Keep the pavilion unplaced until the base center, grade and bearing at provisional [128.171711, 37.004938] are verified.
+
+국가유산청 기록으로 청풍문화재단지 이전과 본루 4칸에 3칸, 익랑 3칸에 1칸 구성을 확인했다. 2007년 10월 18일 익랑 쪽 사진에 보이는 밝은 줄눈과 엇갈린 어두운 면, 붉은 테두리를 합각에 반영했다. 줄 간격 0.122 m, 가로 간격 0.48 m, 돌출 0.009 m, 테두리 높이 0.27 m와 반대편 무늬는 추정이다. 파일을 다시 불러와 같은 시점에서 수정 전후를 비교하고 정면과 사선에서 지붕선, 공포, 높은 마루와 익랑 연결을 확인했다. 1,298,176바이트, 삼각형 24,804개, 드로 콜 1회로 검사를 통과했다. 터 중심과 지면 높이, 방위를 확인할 때까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+Keep [Namwon Gwanghallu](namwon-gwanghallu.md) next for the west railing return. The generator still pierces only the pond-facing boards. Compare the [Ojakgyo approach](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) with the [KHS west elevation](https://digital.khs.go.kr/buis/buisDetail.do?bizUid=13898748262101900042&ctptNo=1123502810000&ctptUid=13898859668960200274) before extending the openings. Confirm bearing independently and retain the existing budget and unplaced status.
+
+다음은 남원 광한루 서쪽 난간이다. 연못 쪽에만 구현된 투각이 서쪽까지 이어지는지 오작교 쪽 사진과 서측 입면도에서 먼저 확인한다. 방위는 별도로 검증하고 기존 용량 한도와 미배치 상태를 유지한다.

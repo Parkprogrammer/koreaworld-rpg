@@ -18,6 +18,8 @@ ASSET = "jecheon-cheongpung-hanbyeongnu"
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "public" / "models" / "heroes"
 PALETTE = {
+    "lime": (0.79, 0.74, 0.68),
+    "brick": (0.225, 0.168, 0.155),
     "stone": (0.47, 0.37, 0.27),
     "wood": (0.28, 0.075, 0.052),
     "deck": (0.23, 0.118, 0.064),
@@ -75,6 +77,10 @@ def post(group, color, x, y, levels, sides=10, roughness=0, lean=None):
         faces = faces[1:]  # Ground contact
     elif group in ("main-lower-posts", "main-upper-posts") and color == "wood":
         faces = faces[1:-1]  # Both ends seated in stone, floor or capital
+    elif group.endswith("-rails") and color == "wood":
+        faces = faces[:-1]  # The upper end sits inside the teal cap.
+    elif group == "wing-posts-and-piers" and color == "wood":
+        faces = faces[1:-1]  # Seated in the pier and capital.
     mesh(group, color, points, faces, 0.14)
 
 
@@ -229,6 +235,41 @@ def roof_face(group, surface, width, *, double_eave=False, hip=False):
         timber(u, inset, drop, 1.10 if double_eave else .86, None, round_end, "ochre")
 
 
+def gable_finish(side, rim, gable):
+    # Pale bedding and staggered dark units seen above the stair wing.
+    # Mirror the finish on the unseen end as an estimate.
+    group = "main-gables"
+    mesh(group, "lime", gable, [tuple(range(len(gable)))])
+    # A wide painted verge follows the underside of the curved tile edge.
+    boards = [(x+side*dx, y, z-drop) for x, y, z in rim
+              for dx, drop in [(-.03, .12), (.095, .12), (.095, .39), (-.03, .39)]]
+    mesh(group, "wood", boards, ring_faces(4, len(rim)))
+
+    def half_span(height):
+        for (_, y, z), (_, y1, z1) in zip(rim, rim[1:]):
+            if z <= height <= z1:
+                return abs(y+(y1-y)*(height-z)/(z1-z))
+        return 0
+
+    original_state = random.getstate()
+    # End each course under the verge. Relief is shallow and only the
+    # exposed faces are modeled, with the continuous backing behind them.
+    for row in range(13):
+        bottom = 6.32 + row*.122
+        top = bottom+.073
+        limit = half_span(bottom+.30)
+        pitch = .48
+        for i in range(-5, 5):
+            start = (i+.5*(row % 2))*pitch
+            a, b = max(-limit, start+.012), min(limit, start+pitch-.012)
+            if b-a < .025:
+                continue
+            x = rim[0][0]+side*.009
+            mesh(group, "brick", [(x,a,bottom), (x,b,bottom), (x,b,top), (x,a,top)],
+                 [(0, 1, 2, 3) if side > 0 else (3, 2, 1, 0)], .13)
+    random.setstate(original_state)  # Keep the remaining roof and wing colors stable.
+
+
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
     ys = [-3.63, -1.82, 0.91, 3.63]
@@ -294,8 +335,7 @@ def build_main():
         rim = [long_slope(side, i/12, -1) for i in range(6, 13)]
         rim += [long_slope(side, i/12, 1) for i in range(11, 5, -1)]
         gable = rim + [end_hip(i/8, 1, side) for i in range(7, -8, -1)]
-        mesh("main-gables", "ridge", gable, [tuple(range(len(gable)))])
-        tube("main-gables", "wood", rim, 0.076)
+        gable_finish(side, rim, gable)
         for long_side in (-1, 1):
             tube("main-hip-and-gable-roof", "ridge",
                  [long_slope(side, i/24, long_side) for i in range(25)], 0.092)
