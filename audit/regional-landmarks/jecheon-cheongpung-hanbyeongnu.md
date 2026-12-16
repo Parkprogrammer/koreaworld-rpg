@@ -318,8 +318,20 @@ The [front](jecheon-cheongpung-hanbyeongnu-wing-return-front.jpg) and [oblique](
 
 정면과 모서리 기둥을 공유하도록 고쳤다. 길이 2.858 m의 균등 간격, 판재 단면 0.19 x 0.29 m와 받침 내림 0.325 m는 추정이다. 같은 56 mm 시점에서 비교하고 다시 불러온 모형의 높이 2.75 m에서 5 mm 간격으로 621곳을 검사했다. 기둥 위치가 여섯 곳에서 네 곳으로 줄었다. 높이 2.22 m에서 받침 세 곳과 그 사이 판재 세 곳을 확인했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루, 공포, 굽은 용마루와 낮은 익랑 세 칸과 한 칸을 확인했다. 기단 중심, 지면 높이와 방위가 확인될 때까지 배치하지 않는다.
 
+### Side bays and stair opening / 본루 측면과 익랑 입구
+
+The [KHS floor plan](https://digital.khs.go.kr/heri/imageViewObjectStorageFile.do?ctptNo=1123305280000&type=A&locationNo=1&atype=%EB%B0%B0%EC%B9%98%EB%8F%84) shows the stair centered between the two intermediate posts. The [24 April 2024 inspection](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) places posts 5 and 21 opposite 11 and 12 on printed p. 228. Both drawings show approximately 30%, 40%, 30% of the depth between post centers. The photograph on p. 230 and the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) do not expose the inner tie joint. Its geometry is unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-side-bays-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-side-bays-after.jpg) look through the opposite side toward the stair from Blender (20, 0, 2.22) at 48 mm. The old middle bay was centered 0.455 m toward the front. Estimated post axes moved from -1.82 and +0.91 to +/-1.452 m in Blender Y, retaining the estimated 7.26 m depth. The [front](jecheon-cheongpung-hanbyeongnu-side-bays-front.jpg) and [wing](jecheon-cheongpung-hanbyeongnu-side-bays-wing.jpg) retain the raised four by three bay hall, paired arms, swept ridge and lower three by one bay gabled wing.
+
+On each GLB import four 5 mm scans at heights 1.14 and 3.32 m located four posts per side per level. Twelve probes checked the upper bracket arms and their edges. At 3.32 m the approach rays at Y -1.07, 0 and +1.07 m now all pass. The last previously struck a post. The unplaced model retains 1,236,636 bytes, 23,493 triangles, one draw and no images.
+
+국가유산청 평면도와 2024년 4월 24일 조사 보고서 228쪽에서 본루 양쪽의 가운데 칸이 넓고 익랑 중심과 일치한다. 5번과 21번 기둥은 11번과 12번에 대응한다. 모형에서 앞쪽으로 0.455 m 치우쳤던 가운데 칸을 바로잡았다. 전체 깊이 7.26 m와 기둥 간격 2.178 m, 2.904 m, 2.178 m는 추정이다. 보고서 230쪽과 2007년 10월 18일 사선 사진에서 보이지 않는 안쪽 보 결구는 유지했다.
+
+같은 48 mm 시점에서 전후를 비교했다. 두 파일을 각각 다시 불러와 높이 1.14 m와 3.32 m에서 양쪽 기둥을 5 mm 간격으로 확인하고 공포 12곳을 검사했다. 익랑 입구 세 곳 중 한 곳에서 기둥에 막혔던 광선이 모두 통과한다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루, 공포와 용마루, 낮은 맞배지붕 익랑 세 칸과 한 칸을 확인했다. 기존 용량과 삼각형 수를 유지했다. 기단 중심, 지면 높이와 방위 확인 전까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 886,760 bytes, 25,539 triangles and one draw.
+For [Namwon Gwanghallu](namwon-gwanghallu.md), check the last east wing rail panel against the [2020 south elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and a dated close view clear of the trees in the [2015 pond photo](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated count until the end is visible. Verify bearing independently. Limit the revision to 885,640 bytes, 25,510 triangles and one draw.
 
-다음은 남원 광한루다. 2020년 11월 정면도 A-06과 촬영일이 확인된 사선 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 난간 끝과 A-09의 바깥 활주를 구별해 대조한다. 끝 기둥이 보일 때까지 난간판 15개 추정을 유지한다. 방위는 따로 확인하고 886,760바이트, 삼각형 25,539개, 드로 콜 1회 이내로 유지한다.
+다음은 남원 광한루다. 2020년 정면도와 촬영일이 확인된 근접 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 마지막 난간판을 대조한다. 끝이 보일 때까지 추정 수량을 유지하고 방위는 따로 확인한다. 885,640바이트, 삼각형 25,510개, 드로 콜 1회 이내로 유지한다.

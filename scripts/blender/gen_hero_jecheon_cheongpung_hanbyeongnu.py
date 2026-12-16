@@ -411,7 +411,9 @@ def lower_support(x, y):
 
 def build_main():
     xs = [-5.65, -2.82, 0, 2.82, 5.65]
-    ys = [-3.63, -1.82, 0.91, 3.63]
+    # KHS plan and inspection p. 228 show a centered 3:4:3 side grid.
+    # Keep the estimated overall depth and align both stories to the stair.
+    ys = [-3.63, -1.452, 1.452, 3.63]
     platform(-6.21, 6.21, -4.23, 4.23, 0.22)
     for x in xs:
         for y in ys:
@@ -816,21 +818,40 @@ def review(before=False):
                                  (1, 0, 0), distance=.38)
         stems += int(hit and not inside)
         inside = hit
-    assert stems == (6 if before else 4), stems
+    assert stems == 4, stems
     for i in range(3):
         for offset in (0, .5):
             y = -1.07 - (3.63*1.082-1.07)*(i+offset)/3
             hit, pt, *_ = scene.ray_cast(graph, (-6.25, y, 2.22), (1, 0, 0), distance=.40)
             expected = -6.035 if offset else -(5.92+.061+.045+.092*.125/.455)
-            if before:
-                # Only the end of the upper tread crosses the first ray.
-                if i == offset == 0:
-                    assert hit and abs(pt.x+6.01) < .001, (y, pt)
-                else:
-                    assert not hit, (y, pt)
-            else:
-                assert hit and abs(pt.x-expected) < .001, (y, pt, expected)
+            assert hit and abs(pt.x-expected) < .001, (y, pt, expected)
     print(f"{stems} return stems, six fascia and shoe probes passed", flush=True)
+
+    # Scan across each side from inside the hall, avoiding the outer rail.
+    rows = (-3.63, -1.82, .91, 3.63) if before else (-3.63, -1.452, 1.452, 3.63)
+    for side in (-1, 1):
+        for z in (1.14, 3.32):
+            centers = []
+            start = None
+            for i in range(1601):
+                y = -4+i*.005
+                hit, *_ = scene.ray_cast(graph, (side*5, y, z), (side, 0, 0), distance=.89)
+                if hit and start is None:
+                    start = y
+                elif not hit and start is not None:
+                    centers.append((start+y-.005)/2)
+                    start = None
+            assert len(centers) == 4 and all(abs(a-b) < .004 for a,b in zip(centers, rows)), centers
+            print("Post centers", side, z, centers, flush=True)
+        for y in rows[1:3]:
+            for dy in (-.14, 0, .14):
+                hit, *_ = scene.ray_cast(graph, (side*6.42, y+dy, 4.86),
+                                         (-side, 0, 0), distance=.21)
+                assert hit == (dy == 0), (side, y, dy)
+    for y in (-1.07, 0, 1.07):
+        hit, *_ = scene.ray_cast(graph, (-6.1, y, 3.32), (1, 0, 0), distance=.9)
+        assert hit == (before and y == 1.07), (y, hit)
+    print("Side posts, bracket arms and stair opening passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -850,14 +871,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-11.9, -5.45, 2.08), (-5.94, -2.53, 2.46), 56),
+        ("before" if before else "after", (20, 0, 2.22), (5.65, 0, 2.58), 48),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-return-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-side-bays-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
