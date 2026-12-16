@@ -192,6 +192,35 @@ for (const body of ['m', 'f']) {
     run(null, {}, 42);
   }
   st.yaw = root.rotation.y = 2.3;
+  // On a hard reversal both soles used to stay on the ground as the
+  // entire wide rig spun around. Sample the player controller's first turn.
+  if (body === 'm') {
+    const dt = 1/120, width = 1.18 * 1.04, speed = 1.4, start = st.yaw;
+    const rate = clipRateOf(body,speed,0,width);
+    w.scale.set(width,1.04,width);
+    for (let j=0; j<120; j++) frame(dt,speed,rate);
+    const exchange = beginTalk(partner,{x:0,y:0,z:0},20,'hi',null,'reply',profile);
+    st.lifeChat = exchange.focus;
+    for (let j=1; j<=25; j++) { frame(dt); exchange.update(20-j*dt,st,dt); }
+    exchange.release(); st.lifeChat = false;
+    let prev = [shoe(0),shoe(1)], slide = 0, lift = 0;
+    const floor = Math.min(...prev.map(v=>v.y));
+    for (let j=0; j<24; j++) {
+      st.yaw += (start + Math.PI - st.yaw) * 12 * dt;
+      root.rotation.y = st.yaw;
+      frame(dt,speed,rate);
+      const feet = [shoe(0),shoe(1)];
+      assert.equal(ins.cl,'walk');
+      slide += Math.min(...feet.map((v,i) =>
+        Math.hypot(v.x-prev[i].x - Math.sin(start)*speed*dt, v.z-prev[i].z - Math.cos(start)*speed*dt)));
+      if (j<12) lift = Math.max(lift,...feet.map(v=>v.y-floor));
+      prev = feet;
+    }
+    assert.ok(slide < .8 && lift > .06, 'a reversal clears one shoe: ' + [slide,lift]);
+    w.scale.setScalar(1);
+    st.yaw = root.rotation.y = start;
+    run(null,{},42);
+  }
   seed = priorSeed;
   // Exercise the real close-citizen path at street coordinates, including
   // the phone's alignment with the hand, screen movement, and interruption.

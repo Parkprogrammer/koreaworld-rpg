@@ -31,8 +31,18 @@ export function switchClip(ins, key, rate = 1, dt = 0) {
     // Leaving a conversation mid-step. The last rendered foot matrices
     // still hold the landing pose in Root space, with +Z forward.
     if (!interrupted && ins.stopping && ins.cl === 'idle' && name === 'walk') {
-      const left = ins.pb[10].matrix.elements[14] > ins.pb[11].matrix.elements[14];
-      next.time = (left ? .1 : .6) * next.getClip().duration;
+      const l = ins.pb[10].matrix.elements[14], r = ins.pb[11].matrix.elements[14];
+      const left = l > r, p = ins.stopping;
+      let phase = left ? .1 : .6;
+      // A fast reversal can trap the trailing foot behind the shin.
+      // If both heels are well forward, free the longer stride first.
+      if (p.reverse) {
+        const pivot = left === (p.turn > 0);
+        if (pivot) phase += .05;
+        if (Mn(l,r) > .1) p.swing = left ? 0 : 1;
+        else if (pivot) p.swing = left ? 1 : 0;
+      }
+      next.time = phase * next.getClip().duration;
     }
   }
   next.setEffectiveTimeScale(safeRate).setEffectiveWeight(1).play();
@@ -418,6 +428,12 @@ export function createMotion(THREE, opt = {}) {
       v.y = Mx(sole+p.drop+heel,v.y - (l.flat ? .034*sm(p.time*12) : 0)) + p.lift[i];
       if (p.release) v.y = Mx(sole+p.drop, v.y - .25*p.release);
       goal.lerp(v,p.weight);
+      if (p.swing === i) {
+        const up = Ms(PI*p.release) ** 2;
+        goal.x += (a.x-goal.x) * .52 * up;
+        goal.z += (a.z-goal.z) * .52 * up;
+        goal.y += .04 * up;
+      }
     }
     const pole = p.pole ||= V3();
     const hi = b.distanceTo(a), lo = c.distanceTo(b);
@@ -492,7 +508,7 @@ export function createMotion(THREE, opt = {}) {
       if (ftL && ftR && ins.ac?.idle && !ftL.matrixAutoUpdate && !ftR.matrixAutoUpdate) finishStep(ins,mo.arrive);
       else { mo.arrive.cue.stop = 0; mo.arrive = null; }
     }
-    if (!citizen) ins.stopping = !!mo.arrive;
+    if (!citizen) ins.stopping = mo.arrive;
     for (const f of [ftL, ftR]) if (f) f.matrixAutoUpdate = true;
     // 헤엄: 발을 축으로 몸 전체를 앞으로 눕히고(평영 66도, 자유형 80도), 몸 가운데가 제자리에 오게 뒤로 민다
     if (!citizen) { ins.w.rotation.x = mo.pit; ins.w.position.z = -.9 * Ms(mo.pit); }
@@ -780,6 +796,9 @@ export function createMotion(THREE, opt = {}) {
       const a = mo.arrive;
       if (a) {
         if (mo.moving || a.release) {
+          // updateWalk steers at 12 times the yaw error. Only catch a
+          // near about-face on the first frame of player input.
+          if (!a.release && !mo.running && Ma(dy) > 30) a.reverse = true;
           a.release = (a.release || 0) + dt/FADE;
           a.turn = (a.turn || 0) - dy * dt;
           // A settled stance can absorb more of a sudden change of heading
