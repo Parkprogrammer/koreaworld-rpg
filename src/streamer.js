@@ -27,6 +27,7 @@ import { getWorkerBridges, bridgeSurfaceAt, bridgeCeilAt, pushBridgeWalls } from
 import { HAN_RIVER_SPINE, HAN_PAL } from './hanriver.js';
 import { inCgcBand, cgcFloorAt, cgcBBox, buildCgcMeshes } from './cheonggyecheon.js';
 import { loadGlbGeometries } from './glb-lite.js';
+import { createTilePresentation } from './tile-presentation.js';
 import { createShellPool, planes, inSphere } from './shell-pool.js';
 import { loadWorkerData } from './worker-init-data.js';
 import { hypot as Mh } from './hyp.js';
@@ -138,13 +139,16 @@ export function segProj(x, z, ax, az, bx, bz) {
   return _sp;
 }
 
-function setOvMask(tx, tz, masked) {
+export function setOvMask(tx, tz, masked) {
   const ov = _ovRef; if (!ov) return;
   const k = tKey(tx, tz); if (masked === ov.m.has(k)) return;
-  masked ? ov.m.add(k) : ov.m.delete(k);
   const { nx, nz, x0, z0, cell, iA } = ov;
   const i0 = Mx(0, Mr((tx * TERRAIN_TILE_SIZE - x0) / cell)), i1 = Mn(nx - 1, Mr(((tx + 1) * TERRAIN_TILE_SIZE - x0) / cell));
   const j0 = Mx(0, Mr((tz * TERRAIN_TILE_SIZE - z0) / cell)), j1 = Mn(nz - 1, Mr(((tz + 1) * TERRAIN_TILE_SIZE - z0) / cell));
+  // Regional tiles share this path. A negative end in TypedArray.fill()
+  // counts back from the end and would erase most of the Seoul overview.
+  if (!(i0 < i1 && j0 < j1)) return;
+  masked ? ov.m.add(k) : ov.m.delete(k);
   for (let j = j0; j < j1; j++) {
     const r = (j * (nx - 1) + i0) * 6; ovSeg(ov, r, (i1 - i0) * 6, masked);
   }
@@ -539,8 +543,7 @@ if (!import.meta.env?.PROD) {
 const pFrag = (s, pairs) => { for (const [k, v] of pairs || []) s = s.replace(`#include <${k}>`, `#include <${k}>\n${v}`); return s; };
 // t45Cell(data/streamer-shaders.json 창 GLSL 3벌)이 vT45를 정수로 다시 더함: ivec2(floor(vMapUv)) + 반올림 블록*512, 합 약 32,784를 float로 만들지 않아
 //   highp(층 경계 0.4% 반올림),mediump(±16층) 모두 정확. 그래서 여기 float 재조합 replaceAll은 뺌. misc.t45v의 vEmissiveMapUv도 #ifdef 가드(bldg-d A5cq 검토 nit ①②)
-// 밤 간판(tex.s1): 띠 가운데 작은 상자만 빛나던 것 → 띠 전체 어둑한 아크릴 판. 글자는 shop color_fragment shT가 가게 칸(t45Cell bay)마다 해시로
-//, 글자 수 3~7,폭 30~72%,위치,글자색(어두운 판엔 흰/노랑, 밝은 판엔 검정),획 6종 조합, 먼 곳은 fwidth로 가는 줄. 밤엔 판의 3배 발광. `estimated`
+// 간판 글자는 실제 배치 자료로 따로 그린다. 상가 띠의 s1은 야간 발광 마스크다.
 const t45Uv = sh => { sh.vertexShader = pFrag(sh.vertexShader, SH?.misc?.t45v); sh.fragmentShader = pFrag(sh.fragmentShader, [['common', SH.misc.gl[0]]]).replace('vMapUv.y>=512.', 'vT45>=256.'); };
 // v*L: world position minus the uR01O anchor, built from the model matrix translation so fine detail keeps float precision far from Seoul
 const wvV = (s, p, h = SH.misc.gl[6]) => pFrag(s, [['common', `varying vec3 v${p}W,v${p}N,v${p}L;${SH.misc.r03u}`], [h, `v${p}W=(modelMatrix*vec4(transformed,1.)).xyz;v${p}N=normalize(mat3(modelMatrix)*objectNormal);v${p}L=mat3(modelMatrix)*transformed+(modelMatrix[3].xyz-uR01O);`]]);
@@ -1111,7 +1114,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   let sgRev = 0, flTok = 1, ctrlId = 1, abF = 0, spLbl = null, lCmt = 0, totCmt = 0, lPX = 0, lPZ = 0, hasP = false, lSpd = 0, lAlt = 0, lCam = null, totBF = 0, shEn = true, sgI = .08, actJ = 0, pDets = 0, lUpT = -1, cmtNx = false, upSer = 0;
   // P: 0:lCMs, 1:mCMs, 2:ovBF, 3:skFS, 4:mUpB, 5:cmtF, 6:defB, 7:dispI, 8:ovCM, 9:cMsN
   const P = new Float64Array(10), MAX_UP = 1572864, cMsRing = new Float32Array(1024), _cDir = new THREE.Vector3(), collider = new ChunkCollider(), MAX_J = poolSize * 2, pins = new Set(), pDisp = [];
-  const QS = globalThis.location?.search || '', shell = /[?&]pool=0/.test(QS) ? null : createShellPool(root, scene);
+  const QS = globalThis.location?.search || '', shell = /[?&]pool=0/.test(QS) ? null : createShellPool(root, scene, presentTiles);
   const shellFree = g => { for (const h of g.userData.shell || []) h.p ? (h.p.hs.delete(h), h.p.d = 1) : shell.free(h); };
   const ARCH_ON = /[?&]arch=1/.test(QS), archC = new Map();
   // streamer.korea = krPublic(krMod) (서울 밖 '서울' 상호 없는 buildChunk, BLDG-D 92), krMod가 바뀌면 다시 만듦
@@ -1237,7 +1240,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
         px.visible = false; g.add(px);
         const h = yield* shell.prepare(k === 'det' ? 'wall' : k, mat, !!rs, cs, built[k], px, sliced);
         if (h) { // 그리기는 풀이 맡고 프록시는 CPU 조회용(도로: 위치+인덱스 groundIndex, 상가 띠: 위치,법선,색 facesFromShop,간판)만, 나머지 속성 사본은 버린다
-          if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color')) px.geometry.deleteAttribute(a);
+          if (ro) for (const a in px.geometry.attributes) if (a !== 'position' && (k === 'road' || a !== 'normal' && a !== 'color' && a !== 'uv')) px.geometry.deleteAttribute(a);
           return px.layers.mask = 0, (g.userData.shell ||= []).push(h), px;
         }
         if (ro) { px.visible = true; px.castShadow = !!cs; px.receiveShadow = !!rs; return px; }
@@ -1365,10 +1368,25 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
   const skipC = (cur, inf, lod, cx, cz) => (cur && !cur.staleT && (cur.lod === lod || (cur.lod === 'near' && lod === 'mid' && isPin(cx, cz, lodCfg.evictR)))) || (inf && (inf.lod === lod || inf.imm || (inf.lod === 'near' && lod === 'mid')));
   const disp1 = d => { d.isObject3D && !d.isInstancedMesh ? disposeObject3D(d) : d.dispose(); P[7]++; };
   const defDisp = (t, imm) => { if (!t) return; if (imm) (typeof t.dispose === 'function' && !t.isObject3D ? t.dispose() : disposeObject3D(t)); else t.isObject3D ? collectDisp(t, pDisp) : pDisp.push(t); };
+  const visual = createTilePresentation(scene, shell, shellFree, defDisp, ({ group, tx, tz }, on) => {
+    if (group) hlod?.setChunkMasked(tx, tz, on);
+    else { setOvMask(tx, tz, on); krMod?.setTileMasked(tx, tz, on); }
+  });
   const drainDisposals = () => { while (pDisp.length) disp1(pDisp.pop()); };
   const cancelSign = k => { const j = signQ.get(k); if (!j) return; if (j.pm) { j.pm.geometry?.dispose?.(); if (j.pm.userData.ownMat) { j.pm.material?.map?.dispose?.(); j.pm.material?.dispose?.(); } } j.task?.dispose?.(); signQ.delete(k); };
   fetch(assetUrl('data/sign-brands.json')).then(r => r.ok && r.json()).then(j => j && setSignBrands(j.brands)).catch(() => 0);
-  const sCtx = (g, b) => ({ shop: g.userData.shopGeo, blds: b, pip: pointInPoly, maxSigns: shEn ? 1200 : 400 }); // 저사양(그림자 끔)은 청크당 간판 400개
+  const sCtx = (g, b) => {
+    const shop = g.userData.shopGeo;
+    return { shop, blds: b, pip: pointInPoly, maxSigns: shEn ? 1200 : 400, rooms(colors) {
+      const range = g.userData.shell?.find(h => h.vis?.geometry === shop);
+      if (range) return shell.recolor(range, colors);
+      // The non-batched renderer shares its geometry with placement queries.
+      const c = shop.attributes.color;
+      shop.userData.tint ||= c.array;
+      c.array = colors;
+      c.needsUpdate = true;
+    } };
+  };
   const enqSign = (k, tx, tz, sg) => {
     if (signQ.has(k)) return;
     const e = loaded.get(k); if (!e || e.lod !== 'near' || e.signMesh || e.ps === null) return;
@@ -1418,12 +1436,12 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     root.add(group);
     if (prev) {
       if (prev.pd) { prev.pd = null; pDets = Mx(0, pDets - 1); }
-      root.remove(prev.group); shellFree(prev.group); defDisp(prev.group, i);
       if (!b.roadSegs) for (const r of prev.rs || []) r.sidewalkSurfaces = undefined;
     }
     if (defD) pDets++;
     loaded.set(k, { key: k, tx: m.tx, tz: m.tz, m, lod, group, signMesh, ps, sf: false, pd: defD ? b.det : null, rs: b.roadSegs || prev?.rs || null, wu: 0 });
-    hlod?.setChunkMasked(m.tx, m.tz, true); collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs);
+    visual.replace(loaded.get(k), prev, CHUNK_SIZE);
+    collider.setChunk(k, lod === 'near' ? b.coll || [] : null, b.bounds); collider.setRoad(k, b.road, b.roadSegs);
     if (ARCH_ON) archSet(k, b.arch);
     if (!i && lod === 'near' && ps !== null) { if (fast) P[3]++; else if (ps && (!hasP || distL(cx, cz) <= 640)) enqSign(k, m.tx, m.tz, ps); }
     e._dd = defD ? pkBytes(b.det) : 0; return true;
@@ -1453,20 +1471,32 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
       tGrp.add(lakeMesh);
     }
     const isFastT = !tSet.has(k) && tFast.has(k);
-    if (prev) {
-      tGrp.remove(prev.mesh); shellFree(prev.mesh); defDisp(prev.mesh.geometry, i);
-      if (prev.lakeMesh) { tGrp.remove(prev.lakeMesh); defDisp(prev.lakeMesh.geometry, i); }
-      if (prev.fast && !isFastT) {
-        for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 2; dx++) {
-          const ch = loaded.get(chunkKey(tx * 2 + dx, tz * 2 + dz));
-          if (ch) ch.staleT = true;
-        }
+    if (prev?.fast && !isFastT) {
+      for (let dz = 0; dz < 2; dz++) for (let dx = 0; dx < 2; dx++) {
+        const ch = loaded.get(chunkKey(tx * 2 + dx, tz * 2 + dz));
+        if (ch) ch.staleT = true;
       }
     }
-    tLoaded.set(k, { key: k, tx, tz, mesh, lakeMesh, fast: isFastT, wu: 0 }); setOvMask(tx, tz, true); krMod?.setTileMasked(tx, tz, true); return true;
+    tLoaded.set(k, { key: k, tx, tz, mesh, lakeMesh, fast: isFastT, wu: 0 });
+    visual.replace(tLoaded.get(k), prev, TERRAIN_TILE_SIZE);
+    return true;
   }
 
   let spikeSeq = 0;
+  function presentTiles(batch, camera) {
+    // Include the deferred mask/swap work in the flight CPU gate, separately
+    // from driver stalls during GL buffer uploads. Keep trees in the same pass.
+    const trace = spLbl && spLbl + ':swap' + ++spikeSeq;
+    if (trace) performance.mark(trace + '/start');
+    const start = trace && performance.now();
+    for (const show of batch) show();
+    treeFill(camera);
+    if (trace) {
+      const end = performance.now();
+      performance.mark(trace + '/end');
+      if (end - start > 1.8) performance.measure(trace, { start, end });
+    }
+  }
   function flushCommits(budget = 1.8) {
     const fast = budget > 0 && isFast(), canS = (budget <= 0 || (lSpd <= 28 && lAlt <= 160)) && signQ.size > 0, canD = !fast && pDets > 0;
     if (!cmtQ.length && !canS && !canD && !pDisp.length) { P[0] = lCmt = 0; return 0; }
@@ -1648,9 +1678,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     }
     tQ.sort((a, b) => a.s - b.s);
     for (const e of tLoaded.values()) if (e.wu !== wu && farUnp(tMid(e.tx), tMid(e.tz), tEv)) {
-      tGrp.remove(e.mesh); shellFree(e.mesh); defDisp(e.mesh.geometry);
-      if (e.lakeMesh) { tGrp.remove(e.lakeMesh); defDisp(e.lakeMesh.geometry); }
-      tLoaded.delete(e.key); tInFl.delete(e.key); setOvMask(e.tx, e.tz, false); krMod?.setTileMasked(e.tx, e.tz, false);
+      visual.evict(e); tLoaded.delete(e.key); tInFl.delete(e.key);
     }
 
     const ptx = Mf(pos.x / CHUNK_SIZE), ptz = Mf(pos.z / CHUNK_SIZE), sp = Mc(lodCfg.midR / CHUNK_SIZE) + 1;
@@ -1664,7 +1692,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     cQ.sort((a, b) => a.s - b.s); pumpQ();
     for (const e of loaded.values()) if (e.wu !== wu && farUnp(cMid(e.tx), cMid(e.tz), lodCfg.evictR)) {
       cancelSign(e.key); if (e.pd) { e.pd = null; pDets = Mx(0, pDets - 1); }
-      root.remove(e.group); shellFree(e.group); defDisp(e.group); loaded.delete(e.key); hlod?.setChunkMasked(e.tx, e.tz, false);
+      visual.evict(e); loaded.delete(e.key);
       collider.setChunk(e.key, null); collider.setRoad(e.key, null); if (ARCH_ON) archSet(e.key, null); inFl.delete(e.key);
     }
   }
@@ -1748,6 +1776,7 @@ export function createChunkStreamer(scene, manifest, overviewBuf, hlodBuf, zeroH
     archNear: (cam, normalNear) => archM?.cameraNear(cam, normalNear) ?? normalNear,
     arch: () => ({ chunks: archC.size, ...(archM?.stats() || { on: ARCH_ON }) }),
     isChunkLoaded: (tx, tz) => loaded.has(chunkKey(tx, tz)),
+    get pendingUploads() { return shell?.pending || 0; },
     hasTerrainAt: (x, z) => !!getCachedT(x, z),
     isFastFlight: isFast, get committedCount() { return totCmt; }, get terrainLoaded() { return tLoaded.size; }, get signRev() { return sgRev; }, get korea() { return krMod === krPubOf ? krPub : (krPubOf = krMod, krPub = krMod?.krPublic ? krMod.krPublic(krMod) : krMod); }, enableKorea,
     getCommunity: () => communityData,

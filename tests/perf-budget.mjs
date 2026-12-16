@@ -330,6 +330,16 @@ polling = """
         // [SENTINEL-08b] 청크 GPU 자원은 프레임 예산 안 지연 해제 → 계측 직전 큐를 비워 실누수만 집계
         // 진행 표시: 브라우저 게이트가 멈출 때 어느 단계인지 CI 로그에 남긴다 (python이 [perf] 콘솔을 stderr로 흘림)
         window.__perfMark = window.__perfMark || (s => { window.__perfLast = s; console.log('[perf] ' + Math.round(performance.now() / 1000) + 's ' + s); });
+        // A CPU queue can be empty while the nearest chunks still have GPU
+        // jobs. Inspect the full scene, including the last material and signs.
+        const renderReady = async () => {
+          for (let frame = 0; frame < 100; frame++) {
+            g.renderer.render(g.scene, g.camera);
+            if (!g.streamer.pendingUploads) return;
+            await delay(0);
+          }
+          throw new Error('Pending GPU uploads after 100 frames: ' + g.streamer.pendingUploads);
+        };
         const memSnap = () => { window.__game?.streamer?.drainDisposals?.(); return { ...window.__game.renderer.info.memory }; };
         const streamingIdle = stats => stats.inFlight === 0 && stats.queued === 0
           && stats.commitQueueLen === 0 && stats.zeroHitch.signQueue === 0
@@ -399,11 +409,14 @@ flight_scenario = """async () => {
           });
           window.__perfMark?.('flight leg ' + legs.length + ' done');
         }
+        g.keys.delete('KeyW');
+        g.keys.delete('ShiftLeft');
+        // Ticks 597..599 follow the last explicit render. Include their pending
+        // GPU presentation in the last leg, before unmetered landing work.
+        if (g.streamer.pendingUploads) await renderReady();
         g.streamer.setSpikeLabel(null);
         g.st.fpsCap = fpsCap0;
         window.__perfMark?.('flight legs done');
-        g.keys.delete('KeyW');
-        g.keys.delete('ShiftLeft');
         g.setMode('walk');
         g.st.flyVel.set(0, 0, 0);
         g.st.pos.y = g.heightAt(g.st.pos.x, g.st.pos.z);
@@ -413,8 +426,10 @@ flight_scenario = """async () => {
           g.streamer.flushCommits(0);
           return streamingIdle(g.streamer.stats());
         });
+        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(g.streamer.stats()));
+        if (g.streamer.pendingUploads) await renderReady();
+        g.streamer.drainDisposals();
         const stats = g.streamer.stats();
-        if (!settled) throw new Error('Flight streaming did not settle: ' + JSON.stringify(stats));
         const worst = legs.reduce((m, l) => Math.max(m, l.maxCommitMs), 0);
         const commit = e => e.name.startsWith('commit-spike-');
         const measures = performance.getEntriesByType('measure').filter(commit).map(e => [e.name, e.duration]);
@@ -553,7 +568,7 @@ def measure_mobile(browser):
               return streamingIdle(current) && current.near >= 4 && current.terrainLoaded >= 1 && current;
             });
             if (!stats) throw new Error('T50 City Hall mobile streaming did not settle: ' + JSON.stringify(g.streamer.stats()));
-            g.renderer.render(g.scene, g.camera);
+            await renderReady();
             return {
               calls: g.renderer.info.render.calls, near: stats.near, mid: stats.mid,
               viewport: [innerWidth, innerHeight], deviceDpr: devicePixelRatio,
@@ -586,7 +601,7 @@ with sync_playwright() as p:
           return stats.near >= 4 && stats.terrainLoaded >= 1;
         });
         g.tick(5, 1/60);
-        g.renderer.render(g.scene, g.camera);
+        await renderReady();
         const s0 = g.streamer.stats();
         const perf0 = g.perf;
         const calls0 = g.renderer.info.render.calls;
@@ -677,7 +692,7 @@ with sync_playwright() as p:
         window.__perfMark?.("거리뷰 시점 __game.shot 점검 (서울대입구역 사거리 관악로 남쪽)");
         const shotInfo = await g.shot(37.4793, 126.9527, 189);
         g.tick(2, 1/60);
-        g.renderer.render(g.scene, g.camera);
+        await renderReady();
         const callsShot = g.renderer.info.render.calls;
         g.endShot();
 
@@ -773,6 +788,7 @@ with sync_playwright() as p:
           }
           return { ok: violations === 0, violations, maskedVerified, visibleVerified, spillMasked };
         };
+        if (g.streamer.pendingUploads) await renderReady();
         const hlodSnuCheck = checkHlodMasking();
 
         // 선점 취소(preempt) + 동시성 상한 + 청크/DEM 2회 왕복 GPU 무누수 검증
@@ -818,6 +834,7 @@ with sync_playwright() as p:
         await drainChunkCycle(0, 0);
         const postPreempt = g.streamer.stats();
         const postPreemptSnuActive = !!g.zones.get('snu')?.active;
+        if (g.streamer.pendingUploads) await renderReady();
         const hlodCityCheck = checkHlodMasking();
 
         const crossShotInfo = await g.shot(37.4793, 126.9527, 189);

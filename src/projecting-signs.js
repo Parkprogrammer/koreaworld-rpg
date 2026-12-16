@@ -82,7 +82,7 @@ export function* placeSignsSteps({ shop, faces = facesFromShop(shop), blds, rd, 
 
 // 상가 띠 메시 정점 → 면 목록 (정점 4개 = A(xi,base) B(xj,base) C(xj,st) D(xi,st), 법선 수평)
 export function facesFromShop(geo) {
-  const P = geo.attributes.position.array, N = geo.attributes.normal.array, C = geo.attributes.color.array, out = [];
+  const P = geo.attributes.position.array, N = geo.attributes.normal.array, C = geo.userData?.tint || geo.attributes.color.array, out = [];
   for (let v = 0; v + 3 < P.length / 3; v += 4) {
     const a = v * 3, d = (v + 3) * 3;
     // Removed the gc field (−6B): the B68b filter used to test top − gc > 25 with gc = st − 4.2; it now tests top − st > 20.8 directly. The note below explains why gc was only an approximation.
