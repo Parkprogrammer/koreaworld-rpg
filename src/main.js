@@ -616,15 +616,17 @@ function enterCity(pk, bs, named, loading) {
       await m.run(window.__game, bs, toast, ready);
     }
   };
-  void startWhenReady(() => {
-    const pages = streamer.prime?.(renderer, camera).catch(e => console.warn('[shell]', e));
+  void startWhenReady(async () => {
+    // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
+    try { await streamer.prime?.(renderer, camera); }
+    catch (e) { console.warn('[shell]', e); }
+    clock._t = performance.now();
+    requestAnimationFrame(loop);
+    // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
+    await zeroHitch.whenWhole();
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
-    const enter = () => {
-      loading.style.display = 'none';
-      clock._t = performance.now();
-      requestAnimationFrame(loop);
-    };
-    Promise.allSettled([pages, fade?.finished]).then(enter);
+    const enter = () => { loading.style.display = 'none'; };
+    if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare, avatar).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
   [...[9, 0, 2, 4, 7].map(i => ensFns[i]), ensureLandmarks, ensureUi, ensureInteract, ensureCj, ensureNews, ensureSwim].forEach((f, i) => setTimeout(() => void f(), i * 180)); setTimeout(ensureEcon, 4e3);
@@ -672,7 +674,7 @@ function loop(now) {
   const raw = clock.getDelta(), dt = Mn(raw, .05), fdt = Mn(raw, 1);
   if (toastCur && now - toastEnd > 400) { clearTimeout(toastT); toastNext(); } // 6차 비평: 타이머가 늦게 와도 알림이 오래 남지 않게 (프레임에서 시각 확인)
   if (window.__loopHook) return window.__loopHook(dt); // 우주(public/space) 같은 번들 밖 장면이 프레임을 넘겨받는다
-  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); renderer.render(scene, camera); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
+  stepWorld(dt, fdt, 1); updateHud(dt); map.drawMini(st, camera); zeroHitch.renderFrame(); worldFrames++; warmFrames.submitted(); env.recordFrame(fdt);
   frames++; if ((fpsT += fdt) > 1) { window.__fps = frames / fpsT; frames = fpsT = 0; }
 }
 
