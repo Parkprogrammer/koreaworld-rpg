@@ -91,7 +91,7 @@ function quad(B, V, nx, ny, nz, c, d) {
 const wq = (B, xa, za, xb, zb, y0, y1, nx, nz, c, d, u1, v0, v1 = v0, u0) =>
   quad(B, [[xa, y0, za, u0, v0], [xb, y0, zb, u1, v0], [xb, y1, zb, u1, v1], [xa, y1, za, u0, v1]], nx, 0, nz, c, d);
 
-function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det) {
+function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det, closed = det < 0) {
   const C = rect4(cx, cz, w / 2, d / 2, ux, uz), N = [-uz, ux, ux, uz, uz, -ux, -ux, -uz], y1 = y + h;
   for (let k = 0; k < 4; k++) {
     const a = ((5 - k) & 3) * 2, b = ((4 - k) & 3) * 2;
@@ -99,7 +99,8 @@ function box(B, cx, y, cz, w, h, d, c, ux = 1, uz = 0, det) {
   }
   const cp = (cy, ny, f) => quad(B, AR[0].map(i => [C[i * 2], cy, C[i * 2 + 1]]), 0, ny, 0, mul(c, f), det);
   cp(y1, 1, .8);
-  if (det < 0) cp(y, -1, .56);
+  // Close projecting trims without a negative detail code (reserved for giwa on walls).
+  if (closed) cp(y, -1, .56);
 }
 
 function inPoly(x, z, P, m = 0) {
@@ -325,7 +326,7 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
     const ovDet = ov && ov[12] < 4 ? (5 + ov[12]) * 1e3 : 0;
     let rc = ov && ov[6] >= 0 ? os(6) : lin(palaceGate ? PALETTE[5] : rp ? rp.map(v => min(1, v * jt(hr(7, 7)))) : TB[3][k == 2 && r > .35 ? 1 + fl(rnd(round(cz), 7) * 2) : r > .7 ? 3 : 0]);
     const W = glass && isNear ? glassB : wallB, b0w = PROFILE[12][k];
-    const bay = (dm >> 12) / 10 || (glass || k == 6 && h >= 12 ? 1.6 : b0w < 0 ? -b0w : b0w * (.8 + .35 * hr(13, 13)));
+    const bay = (dm >> 12 & 255) / 10 || (glass || k == 6 && h >= 12 ? 1.6 : b0w < 0 ? -b0w : b0w * (.8 + .35 * hr(13, 13)));
     const floor = glass ? 3.8 : PROFILE[3][k], h9 = h >= 9 && h < 20;
     // 단층(3 m 이상, 30 m2 넘는) 길가 건물도 1층 가게 앞면: 위층 창 한 줄만 있으면 반쯤 묻힌 건물처럼 보였다 (왕십리동, 2026-12-12)
     const shopOK = !palaceGate && isNear && (h >= 6.5 || h >= 3 && abs(s) > 30 || k == 3 && abs(s) > 60) && (k & 3) > 1;
@@ -468,6 +469,13 @@ function buildChunkMesh({buffer:buf, lod, arch:skip, nbBufs, xw, hd}) {
         eq(wallB, facadeTop, top, cc);
         if (dm) {
           const ac = mul(ac0, shade), ew = (a, b, o, y0, y1) => edgeQuad(wallB, a, b, o, y0, y1, ac);
+          // Registered near-only entrance trim, baked in worker-tables. No shop signs or extra colliders.
+          if (dm >>> 20) for (const [t, o, y, w, h, d, c] of TB[20]?.[dm >>> 20]?.[i] || []) {
+            if (d) {
+              const [x, z] = ep(t, o);
+              dbox(x, gc + y, z, w, h, d, c, ux, uz, undefined, 1);
+            } else edgeQuad(detB, t - w / L / 2, t + w / L / 2, o, gc + y, gc + y + h, c);
+          }
           if (dm & 1) ew(0, 1, 0, top, top + 1.35);
           if (dm & 2 && h >= 18 && L >= 4) for (const f of AR[3]) { const y = gc + facadeH * f; if (y > gc + 5 && y + 1.1 < facadeTop) ew(0, 1, .05, y, y + 1.05); }
           if (dm & 4 && L >= 6) { const w = .55 / L, y = max(lo, gc + 4.2); for (const a of [0, 1 - w]) ew(a, a + w, .05, y, top); }

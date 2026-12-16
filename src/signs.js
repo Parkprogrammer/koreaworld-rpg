@@ -479,7 +479,7 @@ export function* planSignsGen(shops, ctx) {
   const placed = [], scoredC = new Map(), plq = [];
   // Reserve photographed signs before the low-spec limit. Both the register
   // and the existing POI must be inside the same footprint, even for chains.
-  if (ctx.signFaces) for (const [x, z, name, fl, nx, nz, share, h, storeys, colors] of ctx.signFaces) {
+  if (ctx.signFaces) for (const [x, z, name, fl, nx, nz, share, h, storeys, colors, along = .5] of ctx.signFaces) {
     if (placed.length >= maxN) break;
     const b = hitB(x, z);
     if (!b || hitB(x, z, b)) continue;
@@ -488,7 +488,7 @@ export function* planSignsGen(shops, ctx) {
     const [[sx, sz, yaw, cat]] = real.splice(i, 1);
     for (const [, f] of scoreFaces(fGrid.get((sx >> 5) * 65536 + (sz >> 5)), sx, sz, yaw * .01, b)) {
       if (f[11] !== b || nx * f[6] + nz * f[7] < .95) continue;
-      const sl = tryPlace(f, f[10] * .5, f[10] * share * .5, h, fl, .3, storeys);
+      const sl = tryPlace(f, f[10] * along, f[10] * share * .5, h, fl, .3, storeys);
       if (sl) { placed.push([...sl, cat, name, 1, colors]); break; }
     }
   }

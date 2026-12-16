@@ -44,17 +44,18 @@ export function loadWorkerData(assetUrl) {
       const wc = hex(b.wall) || [.7, .7, .68], rc = hex(b.roof) || [-1, 0, 0], ac = hex(b.accent) || wc.map(v => v * .42);
       let m = 0; for (const t of (b.detail || [])) m |= dm[t] || 0; const rad = b.r || 18;
       // Keep the 14-number worker row. Low four bits are the existing flags,
-      // then eight bits for storeys and the window spacing in decimetres.
+      // then 8 each for floors and bay decimetres, then a 12-bit frontage ID.
       if (Number.isInteger(b.floors) && b.floors > 0 && b.floors < 256) m |= b.floors << 4;
       if (b.bayWidth >= .5 && b.bayWidth <= 25) m |= Math.round(b.bayWidth * 10) << 12;
+      if (community && b.frontage) m |= b.frontage << 20;
       // Existing tenant, floor, outward bearing, share of wall, height (m),
-      // panel and lettering. Keep these on the client, out of worker messages.
+      // panel, lettering and optional position along the edge. Keep these on the client, out of worker messages.
       if (community && b.signFaces) {
         const key = chunkKey(Math.floor(x / CHUNK_SIZE), Math.floor(z / CHUNK_SIZE));
         if (!signFaces.has(key)) signFaces.set(key, []);
-        for (const [name, floor, bearing, share, height, bg, fg] of b.signFaces) {
+        for (const [name, floor, bearing, share, height, bg, fg, along] of b.signFaces) {
           const a = bearing * Math.PI / 180;
-          signFaces.get(key).push([x, z, name, floor, Math.sin(a), -Math.cos(a), share, height, b.floors, [bg, fg]]);
+          signFaces.get(key).push([x, z, name, floor, Math.sin(a), -Math.cos(a), share, height, b.floors, [bg, fg], along]);
         }
       }
       return [x, z, rad * rad, ...wc, ...rc, ...ac, sm[b.style] || 1, m];

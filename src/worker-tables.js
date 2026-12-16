@@ -108,5 +108,86 @@ const BUKCHON = {
   '1,-5': '0000000000000000000000000000000000000000000000000000000010001010101111000110000000000000000',
 };
 
+// Only used by scripts/gen-worker-tables.mjs and the offline checks.
+// [edge fraction, outward centre m, base relative to building datum m,
+//  width, height, depth, linear colour]. Existing reflective glass stays.
+// Donhwamun-ro 26, west plaza, top band and film-strip reference
+// https://commons.wikimedia.org/?curid=93069238 (2020, Choi Kwang-mo)
+// https://blog.naver.com/wow_realestate_agent/224436927982 (capture date unknown)
+// The 20.29 m wall and curved return come from c_2_-1. Positions and colours
+// are estimates. Align the doors to the existing 17 panes.
+const dansungEntry = () => {
+  const wall = 20.289, bay = wall / 17, parts = [], edges = { 21: parts };
+  const colour = rgb => lin(rgb.map(c => c / 255)).map(c => Math.round(c * 1000) / 1000);
+  // The wall shader routes (r-b)/(r+g+b) >= .125 to red brick. Keep the
+  // continuous trim below that threshold. Keep the gold inlay and pulls.
+  const stone = colour([210,201,187]), steel = colour([143,142,131]);
+  const bronze = colour([170,158,145]), champagne = colour([225,211,192]);
+  const dark = colour([48,45,43]), gold = colour([214,173,106]);
+  // The plaza lies 0.19 m below the building datum. Keep the fascia
+  // behind both sign fronts (0.16 m) and the handles within the wall collision margin.
+  const at = (t, u, front, y, w, h, depth, c) => t.push([
+    +u.toFixed(4), +(front-depth/2).toFixed(4), +(y-.19).toFixed(3), +w.toFixed(3), h, depth, c,
+  ]);
+  const band = (t, w) => {
+    at(t, .5, .085, 3.03, w, 1.3, .11, bronze);
+    at(t, .5, .112, 8.92, w, 1.62, .14, stone);
+  };
+  band(parts, wall);
+  // Follow the existing chamfers towards the side street, stopping at
+  // the first southern shopfront. No glass, road or tenant is replaced.
+  [.943,.86,.583,.361,.86,1.166].forEach((w, j) => band(edges[15 + j] = [], w + .047));
+  const trim = (n, ...a) => at(parts, n/17, ...a);
+  trim(8.5, .169, 2.98, wall, .08, .2, dark);
+  trim(8.5, .178, 4.3, wall, .075, .21, champagne);
+  trim(8.5, .15, 8.84, wall, .09, .18, steel);
+  // The paired glass leaves share a centre seam with the mullion above.
+  for (const n of [10,11,12,13,14]) trim(n, .104, -.14, n === 12 ? .05 : .097, 3.12, .12, champagne);
+  for (const n of [10,14]) trim(n, .074, 4.375, .083, 4.465, .09, steel);
+  trim(12, .128, 2.41, 4*bay, .135, .153, champagne);
+  trim(12, .149, -.13, 4*bay, .29, .175, steel);
+  for (const n of [11.84,12.16]) {
+    trim(n, .177, .78, .054, .8, .06, gold);
+    for (const y of [.84,1.45]) trim(n, .123, y, .046, .05, .125, dark);
+  }
+  for (const n of [1.5,15.7]) {
+    trim(n, .184, -.15, .33, 3.13, .203, bronze);
+    trim(n, .203, 4.375, .33, 4.465, .22, champagne);
+  }
+  // Shallow film perforations sit on the bronze trim. A depth of 0 bakes
+  // only a front quad for each inlay. The jambs and pulls remain solid.
+  for (const y of [3.06,4.13]) {
+    trim(12, .121, y, 7*bay, .166, .045, dark);
+    for (let i=-9; i<=9; i++) trim(12+i*.365, .132, y+.035, .136, .096, 0, gold);
+  }
+  return edges;
+};
+
+// Donhwamun-ro 24. The dark-blue 2F framing folds from the southwest
+// chamfer into Jongno. Keep the original windows and the existing tenant.
+// https://commons.wikimedia.org/?curid=93069252 and ?curid=93069268
+// Lengths from the game footprint, colour and depth estimated from photos.
+const jewelFront = (width, panes) => {
+  const navy = [.013,.023,.095], alloy = [.48,.44,.35], pale = [.83,.81,.78];
+  const trim = [
+    [.5,.055,16.38,width+.04,.25,.15,pale],
+    [.5,.038,16.31,width,.07,0,alloy],
+  ];
+  if (panes) {
+    // The original air-conditioner feet start at 6.668 m. Keep below them.
+    trim.push([.5,.06,4.39,width+.04,.16,.16,alloy],
+      [.5,.036,4.55,width+.04,.12,.09,navy],
+      [.5,.039,6.04,width+.04,.56,.096,navy]);
+    for (let i=0; i<=panes; i++) {
+      const t = i === 0 ? .11/width : i === panes ? 1-.11/width : i/panes;
+      trim.push([+t.toFixed(4),.032,4.67,.215,1.37,0,navy]);
+    }
+  }
+  return trim;
+};
+
 // 워커 init 순서와 1:1, src/chunk-worker.js의 `[...] = msg.tables` 목록과 같은 순서 유지
-export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, CURB, CONC, BARR, TURF, COPING_GLASS, PILOTI_COL, GABLE_COL, TANK_COL, AC_COL, PALETTE, PROFILE, ERA_WALL, BUKCHON];
+export const WORKER_TABLES = [GLASS, SIGN, WALL, ROOF, ROAD_COL, ROAD_Y, SIDE, CURB, CONC, BARR, TURF, COPING_GLASS, PILOTI_COL, GABLE_COL, TANK_COL, AC_COL, PALETTE, PROFILE, ERA_WALL, BUKCHON, {
+  1: dansungEntry(),
+  2: { 0: jewelFront(9.02, 4), 1: jewelFront(14.076, 6), 2: jewelFront(8.405, 0) },
+}];

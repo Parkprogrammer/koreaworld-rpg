@@ -10,12 +10,16 @@
 // Six storeys and 1.6 m bays preserve estimated game values.
 // https://commons.wikimedia.org/?curid=93069252
 // https://commons.wikimedia.org/?curid=93069238
+// Cinema lettering over a bronze film strip, left of centre on the west elevation.
+// https://commons.wikimedia.org/?curid=93069238
+// https://blog.naver.com/wow_realestate_agent/224436927982
+// The door, trim and offset dimensions are estimates.
 // Dansungsa floor count https://v.daum.net/v/20150313180905100
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import { chunkKey, decodeChunk, decodeTerrainOverview, decodeTerrainTile, ROOF_PALETTE } from '../src/chunk-format.js';
-import { pointInPoly, sampleTri } from '../src/streamer.js';
+import { ChunkCollider, pointInPoly, sampleTri } from '../src/streamer.js';
 import { loadWorkerData } from '../src/worker-init-data.js';
 import { buildSignChunkMesh, countSignVerts, planChunkSigns } from '../src/signs.js';
 
@@ -36,8 +40,9 @@ try {
   for (const b of registry) {
     if (b.floors !== undefined) assert.ok(Number.isInteger(b.floors) && b.floors > 0 && b.floors < 256);
     if (b.bayWidth !== undefined) assert.ok(b.bayWidth >= .5 && b.bayWidth <= 25);
-    for (const [name, fl, bearing, share, h, bg, fg] of b.signFaces || []) {
-      assert.ok(name && (fl === 2 || fl === 3) && b.floors > fl && bearing >= 0 && bearing < 360);
+    for (const [name, fl, bearing, share, h, bg, fg, along = .5] of b.signFaces || []) {
+      assert.ok(along >= share/2 && along <= 1-share/2);
+      assert.ok(name && (fl === 2 || fl === 3 || fl === 1 && b.frontage) && b.floors > fl && bearing >= 0 && bearing < 360);
       assert.ok(share > 0 && share <= .84 && h > 0 && h <= 1);
       for (const color of [bg, fg]) assert.match(color, /^#[0-9a-f]{6}$/i);
     }
@@ -93,7 +98,74 @@ const before = build(data.bldgColors.filter(row => row === west.row || !entries.
 const center = axis => tower.pts.reduce((sum, p, i) => i % 2 === axis ? sum + p : sum, 0) * 2 / tower.pts.length;
 const ground = heightAt(center(0), center(1));
 const split = floors => ground + (tower.top - .9 - ground) * 1.8 / floors;
-for (const k of ['wall', 'glass', 'det', 'shop', 'road']) {
+// Verify the new details were inserted into a single existing batch, with no
+// edits to any other wall equipment, geometry, index, or near shop.
+const profiles = n => build(data.bldgColors.map(row =>
+  row[13] >>> 20 > n ? [...row.slice(0,13), row[13] & 0xfffff] : row));
+const noEntry = profiles(0), cinema = profiles(1);
+assert.deepEqual(noEntry.det.pos, before.det.pos);
+for (const k of ['coll', 'wall', 'shop', 'glass', 'road']) assert.deepEqual(result[k], noEntry[k], k);
+assert.equal(targets[1].row[13] >>> 20, 1);
+assert.equal(targets[0].row[13] >>> 20, 2);
+
+function checkTrim(result, noEntry, owner, ground, id) {
+  const extra = result.det.detail.length - noEntry.det.detail.length;
+  const start = Math.floor(result.det.pos.findIndex((v,i) => v !== noEntry.det.pos[i])/3), end = start + extra;
+  const trim = data.tables[20][id];
+  assert.ok(start >= 0 && extra > 0 && extra <= (id === 1 ? 1100 : 300));
+  assert.equal(extra, Object.values(trim).flat().reduce((n, part) => n + (part[5] ? 24 : 4), 0));
+  assert.ok(result.det.detail.subarray(start,end).every(v => v === 10000), 'plain metal trim without giwa');
+  for (const [field, n] of [['pos',3], ['norm',3], ['col',3], ['uv',2], ['detail',1]]) {
+    const now = result.det[field], old = noEntry.det[field];
+    assert.ok(old.every((v,i) => v === now[i < n*start ? i : i + n*extra]), 'changed existing detail ' + field);
+  }
+  const idx = result.det.idx, oldIdx = noEntry.det.idx, offset = idx.findIndex(v => v >= start);
+  const added = extra / 4 * 6;
+  assert.equal(idx.length, oldIdx.length + added);
+  assert.ok(idx.subarray(offset, offset+added).every(v => v >= start && v < end));
+  assert.ok(oldIdx.every((v,i) => i < offset ? v === idx[i] : v+extra === idx[i+added]));
+
+  let vertex = start;
+  const front = [];
+  for (const [edge, parts] of Object.entries(trim)) {
+    const p = owner.pts, a = +edge * 2, b = (a+2) % p.length, x = p[a], z = p[a+1];
+    const dx = p[b]-x, dz = p[b+1]-z, L = Math.hypot(dx,dz);
+    if (id === 1) assert.ok(+edge >= 15 && +edge <= 21, 'keep the southern shops clear');
+    else assert.ok(+edge <= 2, 'street sides only');
+    if (+edge === 21) assert.ok(Math.abs(L - 20.29) < .01 && dz/L < -.99, 'west plaza');
+    for (const [t,o,y,w,h,d,c] of parts) {
+      const xs = [], ys = [], ds = [];
+      for (let i=0; i < (d ? 24 : 4); i++,vertex++) {
+        const { pos } = result.det, j = vertex*3, rx = pos[j]-x, rz = pos[j+2]-z;
+        xs.push((rx*dx+rz*dz)/L);
+        ds.push((rx*dz-rz*dx)/L);
+        ys.push(pos[j+1]-ground);
+      }
+      assert.ok(t > 0 && t < 1 && Math.abs(t*L-L/2)+w/2 < L/2 + .03 && Math.max(...ds) < .22);
+      if (id === 2) {
+        assert.ok(y+h < owner.top-ground && y > 4.3 && (y+h < 6.66 || y > 16), 'clear of shops and AC units');
+        if (y < 16) assert.ok(+edge < 2, 'do not wrap over the dental sign');
+      } else {
+        assert.ok(y+h < 11);
+        if (Math.max(w,h) > .8) assert.ok((c[0]-c[2]) < .125*(c[0]+c[1]+c[2]), 'no red brick on the cinema fascia or door frame');
+      }
+      assert.ok(c.length === 3 && c.every(v => v >= 0 && v <= 1));
+      for (const [samples, lo, hi] of [[xs,t*L-w/2,t*L+w/2], [ds,o-d/2,o+d/2], [ys,y,y+h]]) {
+        assert.ok(Math.abs(Math.min(...samples)-lo) < .001 && Math.abs(Math.max(...samples)-hi) < .001, 'panel on the registered edge');
+      }
+      if (+edge === 21) front.push({ x:t*L, w, y, h, depth:o+d/2 });
+    }
+  }
+  assert.equal(vertex, end);
+  return front;
+}
+const front = checkTrim(cinema, noEntry, tower, ground, 1);
+checkTrim(result, cinema, corner, heightAt(targets[0].x, targets[0].z), 2);
+for (const side of [0,1]) {
+  const panels = data.tables[20][2][side];
+  assert.ok(panels.some(([, , y,w,h]) => y <= 6.05 && w >= 9 && y+h >= 6.59));
+}
+for (const k of ['wall', 'glass', 'shop', 'road']) {
   const a = result[k].pos, b = before[k].pos;
   assert.equal(a.length, b.length, k + ' vertex count');
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) {
@@ -171,6 +243,17 @@ for (let i=0; i<p.length; i+=12) if (onTower(p,i) && onTower(p,i+3)) fronts+=2;
 assert.ok(below && fronts && above===tower.pts.length && below+fronts===above,
   'the ground floor is continuous glass except for actual storefronts');
 
+// The door lies over the northern tile boundary, unlike its owner. Load
+// both sides for the collision and traffic check at the sign's approach.
+const col = new ChunkCollider(), north = chunkKey(2, -2);
+self.onmessage({ data: { type: 'build', lod: 'near', buffer: buf('chunks/' + manifest.chunks[north].file), demBuf } });
+assert.equal(msg.type, 'built', msg.message);
+for (const [tile, built] of [[key,result], [north,msg]]) {
+  col.setChunk(tile, built.coll);
+  col.setRoad(tile, built.road, built.roadSegs);
+}
+col.warm(Infinity);
+
 // Exercise the same glyph geometry and interaction coordinates as the game.
 globalThis.document ??= { createElement: () => ({ getContext: () => ({ fillRect() {}, fillText() {} }) }) };
 for (const maxSigns of [400, 1200]) {
@@ -189,6 +272,7 @@ for (const maxSigns of [400, 1200]) {
   oldMesh.geometry.dispose();
   for (const [name, building, floor, edge, share] of [
     ['한국표준다이아몬드', corner, 2, 1, .6], ['장갑성애플치과의원', corner, 3, 2, .77], ['신한은행', tower, 2, 21, .16],
+    ['단성사', tower, 1, 21, .185],
   ]) {
     const signs = placed.filter(s => s[8] === name && s[0][11] === building);
     assert.equal(signs.length, 1, name);
@@ -200,10 +284,36 @@ for (const maxSigns of [400, 1200]) {
       && pointInPoly(x - face[6] * .18, z - face[7] * .18, building.pts));
     assert.ok(target, 'interaction target ' + name);
   }
+  const [entry] = placed.filter(s => s[8] === '단성사' && s[0][11] === tower);
+  const [wall, mid] = entry;
+  // The shop scanner matches an upper sign to a raw point within 16 m.
+  for (const [face, t, , , , , , , label] of placed.filter(s => s[0][11] === tower)) {
+    const [x,z] = shops.find(s => s[4] === label && pointInPoly(s[0],s[1],tower.pts));
+    assert.ok(Math.hypot(face[0]+face[8]*t-x,face[1]+face[9]*t-z) <= 16, 'keep the original POI match ' + label);
+  }
+  assert.equal(wall[12], 0, 'retain reflective lobby glass');
+  assert.ok(Math.abs(mid/wall[10] - 12/17) < .001, 'centred on a pair of existing panes');
+  const address = mesh.userData.signInfo.find(s => s[3] === '단성사');
+  for (const d of [.5,1,1.5,2]) {
+    const x = address[0] + address[5]*d, z = address[1] + address[6]*d;
+    const y = heightAt(x,z);
+    assert.ok(col.roadReady(x,z,45) && !col.inTrafficLane(x,z,y) && col.kindAt(x,z,true) !== 1);
+    assert.ok(!col.push({x,z},.4,y+.5), 'unobstructed approach');
+    assert.ok(Math.abs(y-wall[2]) < .3);
+  }
+  const above = front.filter(box => box.y+ground-wall[2] < .1 && box.h >= 3);
+  assert.equal(above.filter(box => Math.abs(box.x-mid) < 1.25).length, 3, 'both jambs and the centre seam reach the ground');
+  assert.equal(front.filter(box => Math.abs(box.x-mid) < .25 && box.h === .8).length, 2, 'paired pull handles');
+  for (const [f,t,hw,h,lo,hi] of placed.filter(s => s[0][11] === tower)) {
+    assert.ok(front.some(box => box.y+ground < lo && box.y+box.h+ground > hi &&
+      Math.abs(box.x-t)+hw < box.w/2 && box.depth > .05), 'backing behind each plaque');
+    assert.ok(front.every(box => box.y+ground >= hi || box.y+box.h+ground <= lo ||
+      Math.abs(box.x-t) >= box.w/2+hw || box.depth < .14), 'unobscured plaque');
+  }
   mesh.geometry.dispose();
   assert.deepEqual(planChunkSigns([], ctx), [], 'overrides never invent tenants');
   const other = [[1264.4, -470.52, 0, 5, '신한은행']];
   assert.deepEqual(planChunkSigns(other, ctx), planChunkSigns(other, { ...ctx, signFaces: null }),
     'a different bank branch cannot claim the tower placement');
 }
-console.log('Jongno 3-ga, 3 registered facades, 3 sourced signs, both sign budgets OK');
+console.log('Jongno 3-ga, 3 registered facades, 4 sourced signs, both sign budgets OK');

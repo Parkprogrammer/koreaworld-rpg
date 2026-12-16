@@ -124,7 +124,8 @@
       "detail": [],
       "floors": 5,
       "bayWidth": 2.2,
-      "estimated": ["wall", "style", "bayWidth", "signSize", "signColors"],
+      "frontage": 2,
+      "estimated": ["wall", "style", "bayWidth", "signSize", "signColors", "frontage"],
       "signFaces": [
         ["한국표준다이아몬드", 2, 225, 0.60, 0.98, "#202950", "#f7f5ef"],
         ["장갑성애플치과의원", 3, 270, 0.77, 0.68, "#d9d6ce", "#243455"]
@@ -140,8 +141,12 @@
       "detail": [],
       "floors": 10,
       "bayWidth": 1.2,
-      "estimated": ["wall", "bayWidth", "signSize", "signColors"],
-      "signFaces": [["신한은행", 2, 270, 0.16, 0.84, "#212637", "#f7f6ed"]]
+      "frontage": 1,
+      "estimated": ["wall", "bayWidth", "signSize", "signColors", "signPosition", "frontage"],
+      "signFaces": [
+        ["신한은행", 2, 270, 0.16, 0.84, "#212637", "#f7f6ed"],
+        ["단성사", 1, 265, 0.185, 0.88, "#805a36", "#fff5db", 0.7059]
+      ]
     },
     {
       "n": "광화문 흥국생명빌딩",
