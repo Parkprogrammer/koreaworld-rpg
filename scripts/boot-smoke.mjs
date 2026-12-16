@@ -54,6 +54,10 @@ with sync_playwright() as p:
     out["bootMs"] = int((time.time() - t0) * 1000)
     # The rotating story must leave real progress and diagnostics reachable.
     assert pg.evaluate("window.__game.renderer.getContext() instanceof WebGL2RenderingContext"), "missing WebGL2"
+    assert pg.evaluate("""() => {
+        const f = window.__game.THREE.ShaderChunk.fog_fragment;
+        return f.includes("directionalLights") && f.includes("fgC,fogFactor") && f.includes("vFogDepth-55.");
+    }"""), "sun scattering or near-city air missing in minified build"
     assert pg.evaluate("""() => {const g=window.__game, o=g.manifest.origin;
         return g.env.sun.real && Math.abs(g.env.sun.lat - (o.lat-g.st.pos.z/o.kz)) < 0.002 && g.worldFrames === 0;
     }"""), "first sky reflection missing spawn coordinates or world already running"

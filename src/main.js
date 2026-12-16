@@ -62,8 +62,8 @@ try {
   setP(.12); await nextFrame();
   [manifest] = await loadSeoulBootData(boot);
   UI = boot.ui;
-  // Install the sun-facing scattering term from the shared shader pack before material compilation.
-  if (UI.sunFog) THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('fogColor, fogFactor', 'fgC, fogFactor').replace('#ifdef USE_FOG', UI.sunFog);
+  // The shader pack contains the whole chunk, independent of Vite whitespace.
+  if (UI.fogFragment) THREE.ShaderChunk.fog_fragment = UI.fogFragment;
   await step(UI.st[6], .35);
   const [overviewBuf, hlodBuf] = await Promise.all([
     getJ(assetUrl(manifest.terrain.overview), 'arrayBuffer'),

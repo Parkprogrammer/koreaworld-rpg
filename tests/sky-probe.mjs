@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { SkyProbe } from '../src/sky-probe.js';
 
 import { readFileSync } from 'node:fs';
-import { Scene, Fog, Vector3, HemisphereLight, DirectionalLight } from 'three';
+import { Scene, Fog, Vector3, PerspectiveCamera, HemisphereLight, DirectionalLight } from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { minifyGLSL } from '../scripts/vite-glsl-minify.mjs';
 import { createEnvironment, setTodPresets, setSkyFrag } from '../src/environment.js';
@@ -34,7 +34,7 @@ setTodPresets(presets);
 setSkyFrag(JSON.parse(readFileSync('public/data/streamer-shaders.json')).skyFrag);
 const sky = new Sky(), scene = new Scene(), samples = [];
 scene.fog = new Fog();
-const state = u => [u.cloudDensity.value, u.cloudCoverage.value, u.uHa.value, u.uOvc.value];
+const state = u => [u.cloudDensity.value, u.cloudCoverage.value, u.uHa.value, u.uOvc.value, u.time.value];
 const clearDensity = sky.material.uniforms.cloudDensity.value;
 const doc = globalThis.document;
 globalThis.document = { getElementById: () => null };
@@ -45,7 +45,7 @@ SkyProbe.prototype.fromScene = function (envScene) {
   return { texture: {}, dispose() {} };
 };
 try {
-  const env = createEnvironment({ scene, sky, renderer: {}, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
+  const env = createEnvironment({ scene, sky, camera: new PerspectiveCamera(), renderer: {}, sunDir: new Vector3(), hemi: new HemisphereLight(), sun: new DirectionalLight() });
   const shader = minifyGLSL(sky.material.fragmentShader);
   const raw = new Sky().material.fragmentShader;
   const layer = shader.split('float evolve=')[1].split('gl_FragColor')[0];
@@ -73,6 +73,15 @@ try {
     assert.equal(sunset[2], clear[2], 'sunset haze also colors the reflection');
     assert.equal(sunset[3], wet);
   }
+  const wind = sky.material.uniforms.time, start = wind.value, baked = samples.length;
+  for (let i = 0; i < 30; i++) env.recordFrame(1 / 30);
+  const oneSecond = wind.value - start;
+  assert.ok(oneSecond > 0 && oneSecond < 1, 'slow cloud drift');
+  for (let i = 0; i < 60; i++) env.recordFrame(1 / 60);
+  assert.ok(Math.abs(wind.value - start - 2 * oneSecond) < 1e-6, 'wind does not depend on FPS');
+  assert.equal(samples.length, baked, 'ordinary frames never rebake the reflection');
+  env.setOvercast(.7);
+  assert.deepEqual(samples.at(-1), state(sky.material.uniforms), 'new probe samples the current cloud phase');
   env.dispose();
 
   // Production also minifies Three's source before the sky patch is applied at runtime.

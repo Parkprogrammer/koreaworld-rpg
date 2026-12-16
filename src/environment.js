@@ -10,37 +10,40 @@ import { createMoonDisc } from './moon-disc.js';
 // 밤(태양 고도 -8도, 직사광 0)은 원래 간격과 바탕빛을 쓰며 별도 구역 노이즈만 생략한다.
 const CLOUDS = /* glsl */ `
   float lit = step(0., vSunDirection.y);
-  float h = direction.y, freq = 2. + lit * 1.1, warp = lit * .54;
-  vec2 p = (direction.xz / ((h + .146 * lit) * elevation) * cloudScale * (1. + 2.39 * lit)
-    + time * cloudSpeed) * 1000. + vec2(3.43, 8.18) * lit;
-  float field = 0., weight = 1.;
+  float h = direction.y, freq = 2. + lit * 1.28, warp = .27 + lit * .21;
+  vec2 p = (direction.xz / ((h + .115) * elevation) * cloudScale * vec2(4.2,5.7)
+    + time * cloudSpeed) * 1000. + vec2(3.43, 8.18);
+  float field = 0., weight = 1., base = 0.;
   for (int i = 0; i < 4; i++) {
     float layer = noise(p);
+    if (i == 0) base = layer;
     field += layer * weight;
-    weight *= .5;
-    p = p * freq + (evolve + layer * warp);
+    weight *= .54;
+    p = mat2(.8,.6,-.6,.8) * p * freq + (evolve + layer * warp);
   }
+  float depth = .45 * field + cloudCoverage - .445;
+  float fade = smoothstep(.026, .19, h);
+  float opacity = smoothstep(-.037, .086, depth * cloudDensity * 2.5) * fade;
   if (lit > 0.) {
-    float day = smoothstep(.016, .33, vSunDirection.y), forwardLobe = max(cosTheta, 0.);
-    texColor += (1. - day) * (1. - uOvc) * (texColor * vec3(.14, -.17, .035)
-      + vec3(.033, .013, .043)) * smoothstep(0., .26, h);
-    float depth = .45 * field + cloudCoverage - .445;
-    float opacity = smoothstep(-.026, .060, depth * cloudDensity * 2.5) * smoothstep(.035, .24, h);
-    float rim = 1. - smoothstep(0., .16, depth);
-    float light = smoothstep(-.57, .94, .35 - 1.86 * depth);
-    vec3 tint = mix(vec3(1.42, .55, .28), vec3(1., .98, .945), day) * (.72 + .28 * Fex);
-    vec3 ambient = mix(vec3(.067, .071, .128), vec3(.28, .36, .49), day);
-    // 태양 쪽 얇은 구름은 원반과 후광을 통과시키고 두꺼운 구름은 빛을 퍼뜨린다.
+    float day = smoothstep(.15, .395, vSunDirection.y), forwardLobe = max(cosTheta, 0.);
+    float dusk = smoothstep(.0,.105,h) * (1. - day) * (1. - uOvc);
+    float low = 1. - smoothstep(.02, .48, h);
+    texColor *= 1. - dusk * vec3(.12,.31,.235);
+    texColor += dusk * mix(vec3(.063,.047,.096), vec3(.508,.21,.166), low * low)
+      * (.68 + .5 * forwardLobe);
+    float rim = 1. - smoothstep(0., .138, depth);
+    float light = smoothstep(-.55, .94, .41 - 1.3 * depth - .4 * base);
+    vec3 tint = mix(vec3(1.84, .63, .23), vec3(1., .98, .945), day) * (.72 + .28 * Fex);
+    vec3 ambient = mix(vec3(.105,.113,.207), vec3(.33,.425,.55), day);
     float veil = max(0., 2. * uOvc - 1.);
-    float glow = (.085 + .007 * vSunE) * (.56 + forwardLobe * .65)
-      * (light + rim * (.21 + .79 * forwardLobe)) + day * vSunE * (.0012 + .0078 * veil);
-    opacity *= 1. - (1. - veil) * smoothstep(.915, .999, forwardLobe);
-    texColor = mix(texColor, ambient + tint * glow, opacity * (.92 - .23 * uOvc));
+    float glow = (.11 + .0063 * vSunE) * (.61 + forwardLobe * .6)
+      * (light + rim * (.23 + .76 * forwardLobe)) + day * vSunE * (.0012 + .0078 * veil);
+    opacity *= 1. - (1. - veil) * smoothstep(.94, .999, forwardLobe);
+    texColor = mix(texColor, ambient + tint * glow, opacity * (.88 - .22 * uOvc));
   } else {
-    float depth = max(0., clamp(field * .7 + .5, 0., 1.) + cloudCoverage - 1.);
-    float amount = (1. - exp(depth * cloudDensity * -12.)) * smoothstep(0., .03 + .06 * cloudElevation, h);
-    texColor -= L0 * .04 * amount;
-    texColor = mix(texColor, mix(texColor, vec3(0., .0003, .00075) * .03, Fex), amount);
+    float amount = smoothstep(-.13,.08, depth) * fade;
+    texColor *= 1. - .82 * amount;
+    texColor += uCitySkyglow * amount * mix(vec3(.064,.064,.092),vec3(.119,.083,.068),uOvc);
   }`;
 
 let TOD_PRESETS = [], SKY_FRAG = '';
@@ -50,7 +53,7 @@ export const setSkyFrag = s => { if (s) SKY_FRAG = s; };
 const QO = ['high', 'med', 'low', 'ultra'], QL = { high: '고화질', med: '중화질', low: '저화질', ultra: '최고화질' };
 const G = {
   noon: [0, 2.46, 0xb8d9ff, 0, .64, .28, 0xc0d4e8, 0, 0, .08],
-  sunset: [0xff9b52, 2.65, 0x8d9ec8, 0x6c6066, .9, .44, 0xc69d8e, .5, .004, .22],
+  sunset: [0xffb476, 2.65, 0xa6b8dc, 0x81716a, .9, .44, 0xb88989, .56, .004, .26],
   night: [0, .72, 0, 0, .76, .58],
 };
 
@@ -115,6 +118,7 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
 
   const pmrem = new SkyProbe(renderer), envScene = new THREE.Scene(), envSky = new Sky();
   envSky.scale.setScalar(10);
+  envSky.material.uniforms.time = sky.material.uniforms.time;
   if (SKY_FRAG) { Object.assign(envSky.material.uniforms, { uCitySkyglow: { value: 0 }, uHa: hAmt, uOvc: ovc }); envSky.material.fragmentShader = sky.material.fragmentShader; }
   const envGroundMat = new THREE.MeshBasicMaterial({ color: 0x4e4c48, side: THREE.DoubleSide });
   const envGround = new THREE.Mesh(new THREE.PlaneGeometry(18, 18).rotateX(-Math.PI / 2), envGroundMat);
@@ -328,6 +332,8 @@ export function createEnvironment({ renderer, scene, camera, sky, sun, sunDir, h
   }
 
   function recordFrame(dt) {
+    // 구름은 천천히 흘려 보내고 반사맵은 다음 날씨 변화 때만 같은 시각으로 굽는다.
+    sky.material.uniforms.time.value += .15 * Math.min(dt, .16);
     fts[ftIdx] = dt * 1e3; ftIdx = (ftIdx + 1) % BUF; if (ftCount < BUF) ftCount++;
     if ((sunT += dt) > (sunAt && sunAt.lat == null ? 2 : 30)) { sunT = 0; sunCheck(); } sunDrift(dt); moon.frame(camera); stars?.frame(camera, renderer.getPixelRatio?.() || 1); // 시작 때 위치가 아직 없으면 2초마다
     const now = performance.now(); if (now - lastHud < 350) return;
