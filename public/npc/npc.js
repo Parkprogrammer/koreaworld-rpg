@@ -878,7 +878,7 @@ export function createNpcManager(
     // A new census quarter can replace the person waiting for an accepted
     // call. Keep their current pavement and slot, as for a live conversation.
     const caller = active.find(a => (a.meetUntil > h && a.wt > 0 && dpOf(a) <= 215 ||
-        a.afterMeet && a.afterMeet.start <= h && h < a.afterMeet.end && dpOf(a) < 4.5) && canStop(a) &&
+        a.afterMeet && !ux?.hasMeeting && a.afterMeet.start <= h && h < a.afterMeet.end && dpOf(a) < 4.5) && canStop(a) &&
       !hide.has(a.npc.uuid) && a.npc.uuid !== ux?.life?.n?.uuid && planAt(a.npc,h)?.[3] === 'leisure');
     for (const a of [speaker,caller]) {
       if (!a || a.isCrowd || next.length >= coreCap) continue;
@@ -1534,7 +1534,7 @@ export function createNpcManager(
       const date = a.afterMeet;
       if (date && !(tk && !date.until)) {
         const turn = saved[date.id]?.bond, promise = social.journal.recall(date.id)?.promise;
-        const ready = canPass && clearWalk && pl && !ux?.life?.sleeping && !reserved &&
+        const ready = canPass && clearWalk && pl && !ux?.life?.sleeping && !ux?.hasMeeting && !reserved &&
           a.npc.uuid === date.id && ux?.life?.n?.uuid === date.body && date.start <= h && h < date.end &&
           turn?.friends && turn.revision === date.revision &&
           !(promise?.style === 'quiet' && promise.place === curGu) &&

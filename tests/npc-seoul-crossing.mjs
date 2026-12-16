@@ -201,6 +201,13 @@ if(hongdae){
   assert.ok(a && offer && !(a.wt>0),'preview keeps the friend walking');
   const {x,z}=a, before=npc.refreshCount, visit=offer.wait();
   assert.ok(visit.here() && !visit.near() && !npc.meetingSpot(id));
+  // A previous four-second walk offer is still visible when the player
+  // accepts a different invitation. Put it first in the old cast so the
+  // refresh has to distinguish the two, even on the same pavement.
+  const prior=npc.active.find(p=>p.npc.displayName==='전재근');
+  assert.ok(prior);
+  Object.assign(prior,{x:st.pos.x,z:st.pos.z-2,y:st.pos.y,afterMeet:{start:19.5,end:21,id:prior.npc.uuid,offered:true}});
+  npc.active.unshift(npc.active.splice(npc.active.indexOf(prior),1)[0]);
   globalThis.__game.hour=20.001;
   for(let i=0;i<30;i++) step();
   assert.ok(npc.refreshCount>before && visit.here() && npc.active.includes(a),'same friend at the agreed stop');

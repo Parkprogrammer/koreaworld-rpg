@@ -1085,5 +1085,5 @@ export function create(X) {
     el(NK[9]).value = cfg.tier = on ? LM : 'tier0'; el('c-model').value = cfg.model = ui.dc[on ? 'wm' : 'model']; lmPick(on); render(); return on;
   };
   const canMeet = a => !!a?.npc && canChat(a.npc,a) && inEarshot(a);
-  return { render, openDrawer, liveAs, lifeStep, sendUtterance, chat, meetingSpot, atMeeting, canMeet, injectTopic, lm, get life() { return life; } };
+  return { render, openDrawer, liveAs, lifeStep, sendUtterance, chat, meetingSpot, atMeeting, canMeet, injectTopic, lm, get hasMeeting() { return !!waiting; }, get life() { return life; } };
 }
