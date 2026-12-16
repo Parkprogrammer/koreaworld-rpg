@@ -76,19 +76,39 @@ def bay(center, radius, rise, left, right):
         profile = [(end,0)] + [(center+side*(x-center),z) for x,z in curve]
         profile += [(center,deck(center)-.12),(end,deck(end)-.12)]
         prism(profile,-1.96,1.96,JOINT)
+
+
+def facing():
+    # Build each pier continuously between adjacent arch rings. The former
+    # two half-courses split stones at the bay boundary without a mortar joint.
+    def edge(index, sign):
+        if index < 0 or index == len(BAYS):
+            x = -13.8 if index < 0 else 13.8
+            return [(x, 0), (x, deck(x) - .12)]
+        x, radius, rise, *_ = BAYS[index]
+        angles = [math.pi * j / 54 for j in range(28)]
+        return [(x + sign * (radius + .407) * math.cos(t),
+                 (rise + .407) * math.sin(t)) for t in angles] + [(x, deck(x) - .12)]
+
+    for i in range(len(BAYS) + 1):
+        left, right = edge(i - 1, 1), edge(i, -1)
+        profile = left + right[::-1]
+        middle = (left[0][0] + right[0][0]) / 2
         for row in range(13):
-            low = .335*row
-            course = clip(clip(profile,1,low+.007,1),1,low+.328,-1)
+            low = .335 * row
+            course = clip(clip(profile, 1, low + .007, 1), 1, low + .328, -1)
             if not course:
                 continue
-            for j in range(6):
-                a = j*1.18 - .53*(row%2)
-                block = clip(clip(course,0,center+side*(a+.009),side),
-                             0,center+side*(a+1.171),-side)
+            # Full stones in the narrow foot, then staggered headers above.
+            pitch = 1.13 + .09 * math.cos(2.5 * row + i)
+            offset = .5 if row < 3 or row % 2 else .04 * math.sin(row + i)
+            for j in range(-6, 6):
+                a = middle + (j + offset) * pitch
+                block = clip(clip(course, 0, a + .009, 1), 0, a + pitch - .009, -1)
                 if len(block) >= 3:
-                    tint = tuple(c*min(1,.47+.105*row) for c in STONE)
-                    for y in (-1.99,1.95):
-                        prism(block,y,y+.04,tint,.16)
+                    tint = tuple(c * min(1, .47 + .105 * row) for c in STONE)
+                    for y in (-1.99, 1.95):
+                        prism(block, y, y + .04, tint, .16)
 
 
 # Photo 02 shows independent cross joints on either side of the narrow strip.
@@ -130,6 +150,7 @@ def roadway():
 def export():
     for params in BAYS:
         bay(*params)
+    facing()
     roadway()
     mesh = bpy.data.meshes.new(ASSET)
     mesh.from_pydata(vertices, [], faces)
@@ -191,6 +212,23 @@ def review(baseline=False):
                 for dx in (-.04, .04):
                     assert abs(depth(dx, .10) - 2.25) < .002
                     assert abs(depth(dx, .39) - 2.22) < .002
+        for i, (a, b) in enumerate(zip(BAYS, BAYS[1:]), 1):
+            mid = (a[0] + a[1] + b[0] - b[1]) / 2
+            for side in (-1, 1):
+                def surface(x, row):
+                    hit = ray((x, side * 3, .335 * (row + .5)), (0, -side, 0))
+                    return side * hit.y
+
+                for row in range(3):
+                    for dx in (-.19, 0, .19):
+                        assert abs(surface(mid + dx, row) - 1.99) < .002
+                for row in (4, 6, 8):
+                    pitch = 1.13 + .09 * math.cos(2.5 * row + i)
+                    seam = mid + .04 * math.sin(row + i) * pitch
+                    assert abs(surface(seam, row) - 1.96) < .002
+                    for adjacent in (row - 1, row + 1):
+                        assert abs(surface(seam, adjacent) - 1.99) < .002
+        print("Verified 12 continuous foot courses and 12 staggered pier joints")
         print("Verified 30 curb joints over projecting supports")
         for i in range(1, 48):
             for _, _, offset in PAVING:
@@ -221,6 +259,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("pier", (-4.35, -12, 2.15), (-4.35, 0, 2.15), 10.6),
         ("supports", (-14, -12, 5.3), (-6.55, 0, 3.52), 8.6),
         ("elevation", (0, -40, 4), (0, 0, 2.2), 30),
         ("approach", (-23, -25, 11), (0, 0, 2.2), 28),
@@ -229,7 +268,7 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "supports":
+            if name != "pier":
                 continue
             name += "-before"
         camera.location = location
