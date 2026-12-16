@@ -18,6 +18,11 @@ const ab = f => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffs
 const r = spawnSync(process.execPath, [path.join(ROOT, 'scripts/raise-han-levee.mjs'), '--check'], { encoding: 'utf8' });
 assert.equal(r.status, 0, `raise-han-levee --check: ${r.stdout}${r.stderr}`);
 
+// A clean levee must also preserve the independently graded Banpo south
+// rotary and the three Jamsu approach sections below the expressway.
+const banpo = spawnSync(process.execPath, [path.join(ROOT, 'scripts/grade-banpo.mjs'), '--check'], { encoding: 'utf8' });
+assert.equal(banpo.status, 0, `grade-banpo --check: ${banpo.stdout}${banpo.stderr}`);
+
 const { lines } = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/hangang/han-levee.json'), 'utf8'));
 let km = 0;
 for (const a of lines) {
