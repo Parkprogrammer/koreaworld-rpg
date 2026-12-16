@@ -326,8 +326,20 @@ The [pond baseline](namwon-gwanghallu-pond-shoes-before-pond.jpg) and [revised v
 
 수정 전후 파일을 각각 다시 불러와 두 초석 양쪽을 일곱 높이에서 광선 28개로 검사했다. 높이 70, 125, 165 mm에서 반지름이 약 240, 240, 200 mm에서 262, 207, 245 mm로 바뀌었다. 연못 쪽에서 본루 다섯 칸과 용마루 양 끝, 익랑 지붕 단차와 난간 구멍 15개를 확인했다. 지도상 연못 방향은 약 187도지만 등록된 회전값을 적용하면 7.23도다. 중심과 지면 높이, 방위를 따로 검증할 때까지 배치 정보는 그대로 둔다.
 
+### Southeast corner beam / 남동쪽 활주 위 모서리 부재
+
+The [2015 pond photograph](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows the painted end to the right of the red pole. In the [9 April 2016 southeast view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) the same end faces the camera above the leftmost pole. [South elevation A-06, November 2020](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) places it at the main roof corner in front of the stepped wing. The section and hidden joint cannot be read from the elevation.
+
+[Before](namwon-gwanghallu-corner-beam-before-detail.jpg) and [after](namwon-gwanghallu-corner-beam-after-detail.jpg) use a 61 mm lens from Blender (10.35, -10.90, 4.54). The straight 0.22 m seat barely showed behind the fascia. The diagonal head now projects 0.65 m from the pole axis and spans 0.32 m across. These dimensions, the 6.35 m pole top and the tapered section are estimates. The painted motif and concealed bearing surfaces are omitted.
+
+On reimport, nine end rays missed before and hit after. Nine upward rays matched the revised underside within 3 mm. Across 3,597 downward samples the smallest separation between the estimated beam top and the packed tile surface was 4.3 mm. The [original](namwon-gwanghallu-corner-beam-before-pond.jpg) and [revised pond views](namwon-gwanghallu-corner-beam-after-pond.jpg) retain five main bays, the exposed columns and lower east roof. The ridge returned 11.996, 11.403 and 11.996 m and all 15 wing rail openings stayed clear. The GLB retains 879,704 bytes, 25,454 triangles and one draw. Recomputing the two [OSM edge normals](https://www.openstreetmap.org/way/666037082) gives 186.990 and 186.985 degrees true. The discrepancy with the existing registration remains unresolved. Verify center, grade and bearing before placement.
+
+2015년 연못 쪽 사진에서 붉은 활주 오른쪽으로 채색한 부재 끝이 보인다. 2016년 4월 9일 남동쪽 사진에서는 왼쪽 활주 위의 끝면이 카메라를 향한다. 2020년 11월 정면도 A-06에서 익랑 앞 본루 모서리 위치를 확인했다. 기존 폭 0.22 m의 곧은 부재를 대각선 방향으로 돌리고 넓혔다. 폭 0.32 m, 기둥 중심에서 내민 길이 0.65 m, 활주 상단 높이 6.35 m와 단면은 추정이다. 단청 무늬와 가려진 결구는 생략했다.
+
+같은 시점에서 전후를 비교하고 다시 불러온 파일에서 끝면과 밑면을 각각 9곳씩 확인했다. 기와 표면과 부재 윗면 사이의 간격은 3,597곳에서 최소 4.3 mm였다. 본루 다섯 칸과 기둥, 양 끝이 들린 용마루, 익랑 지붕 단차와 난간 구멍 15개를 확인했다. 지도 두 변에서 구한 연못 방향은 진북 기준 약 187도다. 기존 등록값과 차이가 있어 중심과 지면 높이, 방위를 검증할 때까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the stair wing landing against the [2024 inspection plan, printed page 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) and [18 October 2007 stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG). Check the present relocated footprint and four by three bays before revising the landing connection. Preserve 1,227,564 bytes, 23,381 triangles and one draw as ceilings.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the main hall side rail at the far corner with the [October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and the [relocated plan, printed p. 228](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Check for duplicated corner uprights where the side and front runs end. Preserve the four by three bays, raised floor, bracket and stair profiles. Keep within 1,227,044 bytes, 23,369 triangles and one draw.
 
-다음은 제천 청풍 한벽루다. 2024년 조사 평면도 228쪽과 2007년 10월 18일 계단 쪽 사진에서 익랑 계단참과 마루의 연결을 대조한다. 이건한 현 위치와 정면 네 칸, 측면 세 칸을 먼저 확인한다. 1,227,564바이트, 삼각형 23,381개와 드로 콜 1회 이내로 유지한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 사선 사진과 이건 후 조사 평면도 228쪽을 대조해 본루 정면과 측면이 만나는 모서리에 난간 기둥이 중복되는지 확인한다. 정면 네 칸과 측면 세 칸, 높은 마루와 공포, 익랑 윤곽을 유지한다. 1,227,044바이트, 삼각형 23,369개와 드로 콜 1회 이내로 제한한다.

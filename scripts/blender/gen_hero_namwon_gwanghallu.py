@@ -461,6 +461,9 @@ def main_pavilion():
                 profile = [(0, .24), (.16, .24), (.16, .20), (.29, .22), (.66, .13)]
             stone_shoe(group, x, y, [(z, r, r) for z, r in profile], rounded=y < 0)
             top = 6.12 + (8.08-abs(y))*0.40
+            junction = x > 0 and y < 0
+            if junction:
+                top = 6.35
             timber(group, x, y, 0.64, top, 0.10, covered=True)
             # Connect the pole to the fascia beneath the rising tile surface.
             sign = 1 if y > 0 else -1
@@ -468,6 +471,14 @@ def main_pavilion():
                     for d in (8.08, 7.02)
                     for dx, dz in ((-0.11, -0.10), (0.11, -0.10),
                                    (0.11, 0.10), (-0.11, 0.10))]
+            if junction:
+                # P4093698 shows the broad painted end pointing out along
+                # the corner. Seat the inner heel against the tile underside.
+                seat = [(x+.73*d+.684*w, y-.684*d+.73*w,
+                         6.455-.14*d if upper else 6.20-.27*d)
+                        for d in (-.44, .65)
+                        for w, upper in ((-.16, False), (.16, False),
+                                         (.16, True), (-.16, True))]
             state = random.getstate()
             mesh(group, "jade", seat, ring_faces(4, 2))
             random.setstate(state)

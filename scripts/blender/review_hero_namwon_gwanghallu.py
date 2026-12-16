@@ -1,4 +1,4 @@
-"""Compare the packed pond silhouette and main pond pole bases. Pass -- baseline.glb for before."""
+"""Compare the packed pond silhouette and southeast corner beam. Pass -- baseline.glb for before."""
 import sys
 from pathlib import Path
 
@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-pond-shoes-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-corner-beam-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -82,11 +82,37 @@ for x, y in ((-9.16, -7.52), (9.16, -7.34)):
             radii.append(round(sign*(hit.x-x), 4))
         print("Pond shoe", x, sign, radii)
         low, waist, upper, neck, body, tip, shaft = radii
+        assert low > waist+.022 and upper > max(waist, neck)+.015
+        assert body > neck and body > tip > shaft
+
+# Probe the diagonal soffit and the exposed front end clear of the post.
+for d in (.24, .4, .58):
+    for w in (-.12, 0, .12):
+        x, y = 9.16+.73*d+.684*w, -7.34-.684*d+.73*w
+        point = cast((x, y, 5.85), (0, 0, 1), .85)
+        print("Soffit", d, w, point)
+        if not baseline:
+            assert point and abs(point.z-(6.2-.27*d)) < .003
+for w in (-.12, 0, .12):
+    for z in (6.08, 6.17, 6.26):
+        point = cast((9.16+.73*.78+.684*w, -7.34-.684*.78+.73*w, z), (-.73, .684, 0), .21)
+        print("End", w, z, point)
         if baseline:
-            assert abs(low-waist) < .003 and upper < waist
+            assert point is None
         else:
-            assert low > waist+.022 and upper > max(waist, neck)+.015
-            assert body > neck and body > tip > shaft
+            assert point and abs(point.x-(9.16+.73*.65+.684*w)) < .003
+
+# The thin tile surface must remain above the entire beam.
+if not baseline:
+    clearance = []
+    for i in range(109):
+        d = -.438+.01*i
+        for j in range(33):
+            w = -.158+.316*j/32
+            point = cast((9.16+.73*d+.684*w, -7.34-.684*d+.73*w, 8), (0, 0, -1), 2)
+            clearance.append(point.z-(6.455-.14*d))
+    print("Tile samples and minimum clearance", len(clearance), min(clearance))
+    assert .001 < min(clearance) < .01
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = 16
@@ -102,7 +128,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (10.12, -9.32, .66), (9.16, -7.34, .38), 68, (800, 620)),
+    ("detail", (10.35, -10.9, 4.54), (9.24, -7.45, 6.20), 61, (800, 620)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)
