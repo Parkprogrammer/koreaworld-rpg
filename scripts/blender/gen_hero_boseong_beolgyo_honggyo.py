@@ -88,6 +88,11 @@ def bay(center, radius, rise, left, right):
         elif row == 12:
             # A longer stone bridges both joints on the adjoining course.
             seams = (-2, -.78 + shift, .78 + shift, 2)
+        elif 6 <= row <= 8:
+            # The next three courses in the February 2006 underside view
+            # break left, right, then back toward center below the root.
+            a, b = {8: (-.53, .85), 7: (-.42, .19), 6: (-.66, .58)}[row]
+            seams = (-2, a, b, 2)
         elif 9 <= row <= 11:
             # The 2006 soffit view shows a narrow center stone between
             # broader ones down the haunch. Opposite half is inferred.
@@ -396,10 +401,11 @@ def review(baseline=False):
                     recessed = y == seam_y
                     assert abs(depth - (.02 if recessed else 0)) < .003, (i, x, y, depth)
     print("Verified 72 crown masonry samples across the three vaults")
-    # Check three courses beyond each side of the crown. The previous
+    # Check six courses beyond each side of the crown. The previous
     # four-block layout had a third joint through the middle stone.
     for center, radius, rise, *_ in BAYS:
-        for row, joints in ((11, (-.62, .54)), (10, (-.36, .40)), (9, (-.68, .64))):
+        for row, joints in ((11, (-.62, .54)), (10, (-.36, .40)), (9, (-.68, .64)),
+                            (8, (-.53, .85)), (7, (-.42, .19)), (6, (-.66, .58))):
             for i in (row, 26-row):
                 angle = (i + .5) * math.pi / 27
                 x = center + radius * math.cos(angle)
@@ -409,9 +415,9 @@ def review(baseline=False):
                 stations = previous + tuple(y + d for y in joints for d in (-.025, 0, .025))
                 for y in stations:
                     depth = ray((x, y, 0), (0, 0, 1)).z - z
-                    expected = .02 / math.sin(angle) if y in (previous if baseline else joints) else 0
+                    expected = .02 / math.sin(angle) if y in (previous if baseline and row <= 8 else joints) else 0
                     assert abs(depth - expected) < .003, (center, i, y, depth)
-    print("Verified 162 haunch samples across six half vaults")
+    print("Verified 324 haunch samples across six half vaults")
     # Probe either side of the visible bottom and both lateral edges.
     samples = [(-9.78, .22), (-6.52, .33), (1.704, .22),
                (3.408, .21), (5.112, .18), (6.816, .16)]
@@ -571,6 +577,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("lower-haunch", (-1.1, 0, .42), (2.31, 0, 2.74), 4.6),
         ("haunch", (-1.6, 0, .42), (1.05, 0, 3.33), 4.6),
         ("dragon-root", (-1.85, -.22, .55), (0, 0, 3.38), 3.35),
         ("broad-key", (8.52, -8, 2.3), (8.52, -2, 3.56), 2.1),
@@ -597,10 +604,10 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "haunch":
+            if name != "lower-haunch":
                 continue
             name += "-before"
-        elif "--focused" in sys.argv and name not in ("haunch", "elevation", "crown"):
+        elif "--focused" in sys.argv and name not in ("lower-haunch", "elevation", "crown"):
             continue
         camera.location = location
         camera.rotation_euler = (Vector(target) - camera.location).to_track_quat("-Z", "Y").to_euler()

@@ -359,8 +359,18 @@ On each GLB import, 162 upward rays checked three former seams, two new seams an
 
 수정 전후 파일을 각각 다시 불러와 18개 단의 기존 줄눈 세 곳과 새 줄눈 두 곳, 새 줄눈 양옆 25 mm 지점을 광선 162개로 확인했다. 2015년 8월 정면 사진처럼 왼쪽은 좁고 가운데는 높으며 오른쪽은 넓다. 2012년 10월 사진 01에서는 가운데와 오른쪽 용두석의 돌출 길이를 잴 수 없어 세 곳 모두 추정값 0.47 m를 유지했다. 위치와 방위 검증 전까지 배치하지 않는다.
 
+### Stagger beneath the crown / 홍예 중간부 줄눈
+
+Count down from the pendant in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). In courses five through seven, a wide center stone sits left of center, a narrow one sits to the right, and a wider one returns toward the middle. The [previous model](boseong-beolgyo-honggyo-lower-haunch-before.jpg) split each row into four blocks. The [revision](boseong-beolgyo-honggyo-lower-haunch.jpg) uses three. Joint spacings of 1.38, 0.61 and 1.24 m are visual estimates. The span and camera direction are unknown, so applying this arrangement to all six half vaults is an approximation.
+
+Both Blender imports use a 4.6 m orthographic frame from (-1.1, 0, 0.42) toward (2.31, 0, 2.74) in Blender coordinates. Each passed 324 upward probes, including 162 on the changed courses at old seams, new seams and 25 mm to either side. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left arch, high middle and broad right opening in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). [October 2012 photo 01](https://dapsa.kr/blog/?p=48137) shows the middle and right pendants. All three [carvings](boseong-beolgyo-honggyo-crown.jpg) retain the estimated 0.47 m drop. The unplaced GLB uses 1,092,556 bytes, 15,248 triangles, one draw and no images.
+
+2006년 2월 20일 하부 사진에서 용두석 아래 다섯째부터 일곱째 단까지 가운데 돌이 왼쪽에서 오른쪽으로 갔다가 중앙 쪽으로 돌아온다. 한 단을 네 돌에서 세 돌로 바꿨다. 줄눈 간격 1.38, 0.61, 1.24 m는 추정치다. 어느 홍예를 어느 방향에서 찍었는지 알 수 없어 세 홍예 양쪽에 같은 배열을 적용한 것은 추정이다.
+
+같은 구도로 전후 모형을 다시 불러와 각각 324곳을 검사했다. 이 중 162곳은 수정한 단의 이전 줄눈과 새 줄눈, 새 줄눈 양옆 25 mm 지점이다. 2015년 8월 사진 3과 정면을 대조해 좁은 왼쪽 홍예, 높은 가운데 홍예와 넓은 오른쪽 홍예를 확인했다. 2012년 10월 사진 01에서 가운데와 오른쪽 용두석을 확인했다. 세 용두석의 추정 돌출 길이 0.47 m를 유지했다. 위치와 방위, 하상 높이를 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,242,996 bytes, 23,601 triangles and one draw.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the wing tie at the main roof junction in the [18 October 2007 oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) with the [April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229). Seek a clear underside view and check the existing runtime placement separately before revising the hidden joint. Preserve the four by three main bays, three by one wing and limits of 1,242,996 bytes, 23,601 triangles and one draw.
 
-다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 2007년 10월 18일 사선 사진과 2024년 4월 조사 보고서 228쪽과 230쪽에서 본루와 익랑이 만나는 곳의 가로재를 대조한다. 아래쪽 사진에서 결구를 확인하고 기존 게임 내 배치도 따로 검토한 뒤 수정한다. 본루 네 칸과 세 칸, 익랑 세 칸과 한 칸의 구성을 유지하고 1,242,996바이트, 삼각형 23,601개, 드로 콜 1회 이내로 제한한다.
