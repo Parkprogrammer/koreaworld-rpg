@@ -661,7 +661,7 @@ WING_FOOTINGS = {
 }
 
 
-def wing_support(x, y, level, number):
+def wing_support(x, y, bearing, number):
     group = "wing-posts-and-piers"
     outline = WING_FOOTINGS[number]
     # A fixed set of relief samples keeps the timber palette stable across edits.
@@ -673,7 +673,7 @@ def wing_support(x, y, level, number):
     mesh(group, "stone", points, ring_faces(len(outline), 2)[1:], 0.14)
     # Square stone under octagonal wood. The buried bottom needs no cap.
     points = [(x+sx*w, y+sy*w, z)
-              for z, w in ((seat-0.01, 0.22), (level-0.47, 0.19))
+              for z, w in ((seat-0.01, 0.22), (bearing, 0.19))
               for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
     mesh(group, "stone", points, ring_faces(4, 2)[1:], 0.14)
 
@@ -745,9 +745,12 @@ def build_wing():
     platform(-13.39, -6.21, -1.73, 1.73, 0.19)
     for i, (x, level) in enumerate(zip(xs, (lower, upper, upper, upper))):
         for y, number in ((-1.08, i+1), (1.08, 25-i)):
-            wing_support(x, y, level, number)
+            # In 3311, timber occupies about two fifths of the clear
+            # height under the upper fascia. Mirror the visible row.
+            bearing = .81 if i == 0 else .90
+            wing_support(x, y, bearing, number)
             post("wing-posts-and-piers", "wood", x, y,
-                 [(level-0.48, 0.14, 0.14),
+                 [(bearing-.01, 0.14, 0.14),
                   (3.38, 0.122, 0.122), (3.45, 0.124, 0.124)], 8)
             bracket("wing-single-brackets", x, y, 3.52, -1 if y < 0 else 1, 1, 1)
     # The outer rail steps once. Its fascia runs past the inner treads.
@@ -1119,6 +1122,19 @@ def review(before=False):
                 limits.append(pt.x)
             assert abs(sum(limits)/2-x) < .001, (x, y, z, limits)
     print("24 wing centers checked at", axes, flush=True)
+    # Check the ledge outside the timber, then the square stone and
+    # octagonal shaft immediately either side of the joint.
+    for x in axes:
+        bearing = .81 if x == axes[0] else (1.17 if before else .90)
+        for side in (-1, 1):
+            hit, pt, *_ = scene.ray_cast(graph, (x+.165, side*1.08, 1.30),
+                                         (0, 0, -1), distance=.55)
+            assert hit and abs(pt.z-bearing) < .001, (x, side, pt)
+            for dz, radius in ((-.015, .19), (.015, .14)):
+                hit, pt, *_ = scene.ray_cast(graph, (x+.32, side*1.08, bearing+dz),
+                                             (-1, 0, 0), distance=.35)
+                assert hit and abs(pt.x-x-radius) < .003, (x, side, pt)
+    print("24 wing bearing probes passed", flush=True)
     # Commons 3311: the entrance post is visible below the low handrail.
     # Sample through the former apron, then across the inset landing.
     for side in (-1, 1):
@@ -1200,7 +1216,7 @@ def review(before=False):
                     for loop in face.loop_indices:
                         i = loop if colors.domain == "CORNER" else data.loops[loop].vertex_index
                         red = colors.data[i].color[0]
-                        assert (red < .10) == (not before and z > 3.38), (origin, red)
+                        assert (red < .10) == (z > 3.38), (origin, red)
             for reach in (.22, .27, .32):
                 origin = (x, side*(1.08+reach), 3.55)
                 hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.13)
@@ -1233,14 +1249,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-13.33, -2.83, 2.97), (-11.96, -1.18, 3.52), 58),
+        ("before" if before else "after", (-10.65, -6.0, 1.08), (-8.37, -1.08, .91), 36),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-collar-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-bearing-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

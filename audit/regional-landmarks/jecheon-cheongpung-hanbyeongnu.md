@@ -518,8 +518,16 @@ Compare the [front](jecheon-cheongpung-hanbyeongnu-wing-collar-front.jpg) and [s
 
 같은 시점에서 전후를 대조했다. 기둥 여덟 개에서 검사한 48곳은 모두 붉은 나무였고 수정 후 32곳에서 어두운 띠를 확인했다. 본루 살미 72곳과 익랑 살미 24곳도 검사했다. 정면과 계단 쪽에서 본루 네 칸에 세 칸의 높은 마루와 팔작지붕, 세 칸에 한 칸인 익랑 맞배지붕의 연결을 확인했다. 기존 지도 등록은 그대로 두었다. 배치 전 기단 중심과 지면 높이, 방위를 검증해야 한다.
 
+## Stone and timber under the stair wing / 익랑 마루 아래 석주와 나무기둥
+
+[18 October 2007, wing approach 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) shows the two exposed front supports nearest the hall. In the 950 px view at x about 435 and 507, the red fascia ends around row 420, timber meets stone around 450 and the stone meets its base around 493. Timber fills roughly two fifths of the gap. The [2024 inspection, printed p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231) also shows substantial timber above those stones. The [opposite view 3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) confirms the landing sits below the main floor. The rail hides the inner flights, so the two and four rises remain estimates.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-bearing-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-bearing-after.jpg) use the same 36 mm camera. With the fascia underside at 1.315 m and footing tops at 0.29 to 0.32 m, lowering estimated stone tops from 1.17 to 0.90 m increases exposed timber from 0.145 to 0.415 m. The transition pair and rear row follow the visible pair by inference. Entrance stones remain at 0.81 m. On both imports, 24 rays checked the eight ledges and the sections above and below each joint. The [front](jecheon-cheongpung-hanbyeongnu-wing-bearing-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-bearing-oblique.jpg) retain the four by three bay raised hall, paired brackets, swept hip-and-gable roof and lower three by one bay gabled wing. Placement and bearing remain unverified.
+
+2007년 사진 3311과 2024년 조사 보고서 230쪽에서 본루에 가까운 두 석주 위로 마루 밑 공간의 약 5분의 2만큼 나무기둥이 보인다. 석주 윗면의 추정 높이를 1.17 m에서 0.90 m로 낮춰 드러난 나무 길이를 0.145 m에서 0.415 m로 늘렸다. 가려진 단차 부분과 뒷줄은 앞줄에서 추정했다. 입구 두 곳은 0.81 m를 유지했다. 사진 3309에서 익랑 마루는 본루보다 낮지만 안쪽 계단 수는 확인하기 어렵다. 수정 전후 같은 시점에서 각각 24곳을 검사하고 정면과 사선에서 본루의 팔작지붕과 공포, 세 칸 익랑의 맞배지붕 연결을 확인했다. 위치와 방위는 검증 전이다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the lateral projection of the curb supports in [August 2015, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) and [October 2012, views 01 to 04](https://dapsa.kr/blog/?p=48137). Check against adjacent curb thickness before revising. Preserve all three spans and pendant stones within 1,047,892 bytes, 14,956 triangles and one draw.
+At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing rail end post against the last stone pier in the April 2016 [pond view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg). Check the corner setback independently of the 15 rail intervals. Revise only if both views agree, within 872,996 bytes, 25,296 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2015년 8월 사진 3과 2012년 10월 사진 01부터 04까지에서 받침돌 돌출 길이를 인접한 가장자리 돌 두께와 비교한 뒤 수정 여부를 정한다. 세 홍예와 용두석을 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.
+다음은 남원 광한루다. 2016년 4월 연못 쪽과 남동쪽 사진에서 마지막 석주와 익랑 난간 끝 기둥의 위치를 비교한다. 난간 15칸의 간격과 별도로 모서리가 물러난 거리를 확인한다. 두 사진이 일치할 때만 872,996바이트, 삼각형 25,296개, 그리기 1회 이내에서 수정한다.
