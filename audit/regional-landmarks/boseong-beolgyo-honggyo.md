@@ -361,8 +361,24 @@ In the [20 February 2006 underside](https://commons.wikimedia.org/wiki/File:홍�
 
 같은 구도에서 받침 모서리의 선형 빨강 값은 0.362로 유지됐고 자국 중심은 0.152와 0.153이었다. 뒷면의 묻힌 면 여섯 개를 덜어냈다. 다시 불러와 받침의 추정 폭 0.33 m와 노출 높이 0.22 m, 세 개구부 양끝과 용두석 세 개의 돌출 길이 0.47 m를 검사했다. 2015년 8월 전경처럼 경간이 서로 다르고 가운데가 가장 높다. 위치와 방위 확인 전까지 배치를 보류한다.
 
+## Short support above the ochre stone / 황갈색 돌 위의 짧은 받침
+
+In [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137), follow the long ochre stone to the short support left of the narrow crown. Its top is visible in front of the curb. The front face center lies slightly right of the curb joint in both approaches, near x 310 versus 302 and 181 versus 174 on the 700 px images. Obliquity changes the apparent width. The [August 2015 elevation, photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493) confirms the station but cannot resolve depth. Use the neighboring support's estimated 60 mm projection, leaving the reverse alone.
+
+[Before](boseong-beolgyo-honggyo-short-shelf-before.jpg) and [after](boseong-beolgyo-honggyo-short-shelf.jpg) look from Blender (-14, -6, 5.25) toward (-9.78, -2.15, 3.66), orthographic width 1.87 m. Four face comparisons changed from 30 mm behind the curb to 60 mm ahead. Of twelve vertical probes, eight now land on the shelf at 10 and 50 mm out and four miss at 70 mm. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening and higher middle crown. Reimport checks covered both edges of each span and all three estimated 0.47 m drops. The [February 2006 underside](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg) shows a carved head descending from a broad seat but does not identify the arch. The watermarked model retains 1,030,156 bytes, 14,710 triangles and one draw.
+
+2012년 10월 사진 03과 04에서 긴 황갈색 돌 위 받침의 윗면이 경계석 앞에 보인다. 두 사진 모두 받침 앞면 중심이 경계석 줄눈보다 약간 오른쪽이다. 2015년 8월 전경에서는 깊이를 판독하기 어렵다. 옆 받침과 같은 60 mm 돌출로 추정하고 뒷면은 유지했다.
+
+같은 시점에서 네 지점을 대조하니 경계석보다 30 mm 들어갔던 앞면이 60 mm 나왔다. 경계석 밖 10 mm와 50 mm에서 여덟 곳이 윗면에 닿고 70 mm에서는 네 곳 모두 빗나갔다. 왼쪽이 좁고 가운데가 가장 높은 세 홍예의 양 끝과 용두석 세 개의 추정 돌출 길이 0.47 m를 확인했다. 2006년 2월 사진에서 넓은 받침 아래로 조각한 머리가 내려오지만 어느 홍예인지는 알 수 없다. 용량과 삼각형 수, 그리기 횟수는 그대로다.
+
 ## Current export / 현재 내보내기
 
-The unplaced bridge spans 27.60 m. The roadway stays 4.50 m wide. One supporting block reaches 60 mm beyond the front curb, giving a 4.56 m envelope. Three unequal arch openings and three pendant drops remain. Two Blender 4.3.2 builds produced the same watermarked export of 1,030,156 bytes and 14,710 triangles in one draw. The geometry buffer matches the earlier comparison export. Check the site midpoint, riverbed, bearing and approach joins before placing the model.
+The bridge is 27.60 m long. The roadway remains 4.50 m wide. The two supports at local X = -9.78 m and -6.60 m extend 60 mm past the front curb, giving a total width of 4.56 m. Only 18 triangles on the first support changed in this revision. The other 14,692 retain their positions, normals and vertex colors, including the three arch openings and the reverse face. Two Blender 4.3.2 builds produced the same watermarked export of 1,030,156 bytes and 14,710 triangles in one draw.
 
-교량 길이는 27.60 m, 상판 폭은 4.50 m다. 앞쪽 받침돌 하나가 60 mm 돌출해 모형 전체 폭은 4.56 m다. 크기가 다른 홍예 세 개와 용두석 세 개를 유지했다. 중심과 하상 높이, 방위와 양쪽 진입부를 확인할 때까지 게임에 배치하지 않는다.
+교량 길이는 27.60 m, 상판 폭은 4.50 m다. 앞쪽 X = -9.78 m와 -6.60 m의 두 받침돌이 60 mm씩 돌출해 모형 전체 폭은 4.56 m다. 이번에는 첫 받침돌의 삼각형 18개만 바뀌었다. 세 홍예와 반대편을 포함한 나머지 14,692개는 위치, 법선과 정점 색이 같다. Blender 4.3.2에서 두 번 다시 만들어 지문을 넣은 파일이 일치했다. 1,030,156바이트, 삼각형 14,710개, 그리기 1회다.
+
+## Placement remains open / 현장 배치 보류
+
+In an offline check of tile (31, 301) with `src/korea-stream.js`, the full terrain placed the provisional KHS locator on sand, 13.4 m from the nearest water sample on the 10 m grid. The fast terrain pass classified no grid points in that tile as water. With the locator held fixed, no heading sampled at 1° intervals placed all three arch centers over water and both ends on dry ground. The grid cannot establish the channel or the true alignment. Confirm the midpoint, bearing, riverbed and both approach levels before placement.
+
+네트워크 없이 게임의 지형 타일 (31, 301)을 검사했다. 정밀 지형에서 국가유산청의 임시 좌표는 모래 지면에 놓이고 10 m 간격 격자의 가장 가까운 물 표본은 약 13.4 m 떨어져 있다. 빠른 표시용 지형에는 이 타일에서 물로 분류된 표본이 없었다. 이 좌표를 중심으로 1°씩 돌려 본 결과 세 홍예 중앙이 모두 물 위이고 양 끝이 땅 위인 경우는 없었다. 이 격자로 실제 물길과 교량 방향을 특정하기 어렵다. 중심점, 방위, 하상과 양쪽 진입부 높이를 확인할 때까지 배치를 보류한다.

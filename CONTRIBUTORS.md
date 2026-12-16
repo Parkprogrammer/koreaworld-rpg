@@ -25,6 +25,7 @@ Share is each person's points over all people's points. "With AI" is the part do
 
 Started KO-OP and built everything up to December 12, 2026 alone, directing AI agents and an asset machine day and night: a whole country streamed in the browser from public data, real traffic, palaces, the Han river, citizens with a daily life and a mind, and the economy, population and city government simulations under them. Every later contribution stands on this.
 
+- 2026-12-16: Thank you for checking the short bearing stones under Beolgyo Bridge against photographs and keeping the estimated depths separate from measured dimensions.
 - 2026-12-16: Thank you for comparing the stone joints under Beolgyo Bridge with field photographs, modeling the relocated Suyeong gate and distinguishing the roof courses on the pagodas in Bonghwa, Sancheong and Yeongam.
 - 2026-12-16: Thank you for studying survey drawings and photographs to shape the two roofs, plaque, lower posts and stair wing of Hanbyeongnu Pavilion in Jecheon. The openwork railings, pond frontage and stepped roof of the rear stairs bring Gwanghallu in Namwon into focus from both sides.
 - 2026-12-16: Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.
@@ -148,6 +149,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었습니다. AI 에이전트와 에셋 기기를 밤낮으로 이끌며 공공데이터로 나라 하나를 브라우저에 스트리밍하고, 실제 교통, 궁궐, 한강, 하루와 마음이 있는 시민, 그 아래의 경제, 인구, 시정 시뮬레이션까지 세웠습니다. 이후의 모든 기여가 이 위에 섭니다.
 
+- 2026-12-16: 벌교 홍교의 짧은 받침돌을 사진과 대조하고 깊이 추정값을 실측 치수와 구분해 주셔서 감사합니다.
 - 2026-12-16: 현장 사진을 대조해 벌교 홍교 아치 안쪽의 돌 틈을 다듬고, 옮겨 세운 경상좌수영성 남문과 봉화, 산청, 영암 석탑의 서로 다른 옥개석 받침을 표현해 주셔서 감사합니다.
 - 2026-12-16: 조사 도면과 사진을 대조해 제천 청풍 한벽루의 본루와 익랑 처마, 현판, 마루 아래 장선과 기둥을 다듬어 주셔서 감사합니다. 남원 광한루는 연못에서 보이는 투각 난간과 뒤편 월랑의 층진 지붕이 살아났습니다.
 - 2026-12-16: 국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다.

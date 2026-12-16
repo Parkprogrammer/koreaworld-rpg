@@ -405,8 +405,8 @@ def roadway():
                       -2.22, -1.88, (.405, .326, .258), .20)
                 continue
             # October 2012 photos 03 and 04 show a top ledge on the
-            # first block to the right of the narrow key. Estimate 60 mm.
-            ledge = side == -1 and index == 4
+            # blocks flanking the narrow key. Estimate 60 mm on each.
+            ledge = side == -1 and index in (2, 4)
             profile = slab(x-.165, x+.165, bottom, -.29 if ledge else -.26)
             if side == -1 and index == 3:
                 # Photos 03 and 04 show a short lip below the arch ring.
@@ -441,14 +441,14 @@ def roadway():
 def weathered_stone(point, color):
     """Estimated mineral staining, October 2012 views 01 and 03."""
     x, y, z = point
-    if y < -2.24 and FRONT_SUPPORTS[1] < x < FRONT_SUPPORTS[2]:
+    if abs(y + 2.25) < .001 and FRONT_SUPPORTS[1] < x < FRONT_SUPPORTS[2]:
         t = (x - FRONT_SUPPORTS[1] - .006) / (FRONT_SUPPORTS[2] - FRONT_SUPPORTS[1] - .012)
         upper = z > deck(x) - .1
         dark = .74 * math.exp(-((t - (.422 if upper else .411)) / .032)**2)
         dark += .58 * math.exp(-((t - (.511 if upper else .503)) / .021)**2)
         dark += (.31 if upper else .61) * math.exp(-((t - .969) / .056)**2)
         return (*(c*(1-dark) for c in color[:3]), 1.0)
-    if abs(y + 2.22) < .001 and abs(x - FRONT_SUPPORTS[2]) < .166:
+    if abs(y + 2.31) < .001 and abs(x - FRONT_SUPPORTS[2]) < .166:
         t = (x - FRONT_SUPPORTS[2]) / .33 + .5
         dark = .58 * math.exp(-((t - (.71 if z > deck(x)-.40 else .69)) / .105)**2)
         return (*(c*(1-dark) for c in color[:3]), 1.0)
@@ -539,20 +539,24 @@ def review(baseline=False):
         hit, loc, *_ = scene.ray_cast(depsgraph,origin,direction)
         return loc if hit else None
 
-    # Probe the joint flanks and the exposed shelf from above. The curb
-    # remains 4.50 m across even though this one block projects beyond it.
-    if ledge_before or projection:
+    # Probe both joint flanks and the exposed shelves from above.
+    def check_shelf(center, before, below):
         for dx in (-.14, -.04, .04, .14):
-            x = -6.60 + dx
+            x = center + dx
             curb = ray((x, -3, deck(x)-.12), (0, 1, 0))
-            block = ray((x, -3, deck(x)-.45), (0, 1, 0))
-            assert abs(curb.y - block.y - (-.03 if ledge_before else .06)) < .002
+            block = ray((x, -3, deck(x)-below), (0, 1, 0))
+            assert abs(curb.y - block.y - (-.03 if before else .06)) < .002
             for offset in (.01, .05, .07):
                 hit = ray((x, -2.25-offset, 5), (0, 0, -1))
-                assert (hit is not None) == (not ledge_before and offset < .06)
+                assert (hit is not None) == (not before and offset < .06)
                 if hit:
                     assert abs(hit.z - deck(x) + .29) < .002
-        print("Checked curb offsets and 12 ledge probes")
+
+    short_original = historical or "--original" in sys.argv
+    if ledge_before or projection:
+        check_shelf(-6.60, ledge_before, .45)
+    check_shelf(FRONT_SUPPORTS[2], short_original, .40)
+    print("Checked curb offsets and support shelves")
     for x,r,h,left,right in BAYS:
         for side in (-1,1):
             assert ray((x+side*(r-.04),-4,.22),(0,1,0)) is None
@@ -869,7 +873,9 @@ def review(baseline=False):
                 assert depth(0, .10) < 2.18
                 for dx in (-.04, .04):
                     assert abs(depth(dx, .10) - 2.25) < .002
-                    ledge = side == -1 and x == -6.60 and projection > 0
+                    ledge = side == -1 and (
+                        (x == -6.60 and projection > 0)
+                        or (x == FRONT_SUPPORTS[2] and not short_original))
                     assert abs(depth(dx, .39) - (2.31 if ledge else 2.22)) < .002
         for i, (a, b) in enumerate(zip(BAYS, BAYS[1:]), 1):
             mid = (a[0] + a[1] + b[0] - b[1]) / 2
@@ -970,7 +976,13 @@ def review(baseline=False):
         ("paving", (-6, -1.1, 7.4), (0, 0, 4.35), 6.8),
     )
     for name, location, target, scale in views:
-        if "--corbel-tone" in sys.argv:
+        if "--short-shelf" in sys.argv:
+            if name == "infill":
+                name = "short-shelf" + ("-before" if short_original else "")
+                location, target, scale = (-14, -6, 5.25), (-9.78, -2.15, 3.66), 1.87
+            elif name != "elevation" or short_original:
+                continue
+        elif "--corbel-tone" in sys.argv:
             if name == "infill":
                 name = "corbel-tone" + ("-before" if "--original" in sys.argv else "")
                 location, target, scale = (-12.1, -8, 4.05), (-9.78, -2.15, 3.68), 1.96

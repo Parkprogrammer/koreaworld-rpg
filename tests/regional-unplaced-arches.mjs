@@ -57,7 +57,7 @@ async function inspect(id, limits, size) {
 }
 
 {
-  // The roadway is 4.50 m across. One stone projects 60 mm on the front.
+  // The roadway is 4.50 m across. Two supports project 60 mm on the front.
   const {scene,ray}=await inspect('boseong-beolgyo-honggyo',[1047892,14956],[27.6,4.435,4.56]);
   // The exposed corbel has one dark vertical stain, stopping short of
   // its two clean edges. Check both ends of the band after watermarking.
@@ -68,19 +68,25 @@ async function inspect(id, limits, size) {
     for (let i=0; i<position.count; i++) {
       vertex.fromBufferAttribute(position,i).applyMatrix4(obj.matrixWorld);
       const {x,y,z}=vertex;
-      if (Math.abs(z-2.22)>.001 || y<3.50 || y>3.80) continue;
+      if (Math.abs(z-2.31)>.001 || y<3.50 || y>3.80) continue;
       if (Math.abs(Math.abs(x+9.78)-.165)<.001) light.push(color.getX(i));
       if (Math.abs(x+9.713)<.009) dark.push(color.getX(i));
     }
   });
   assert.ok(light.length>=4 && light.every(r=>r>.34 && r<.39),'light edges of corbel');
   assert.ok(dark.length>=2 && dark.every(r=>r>.13 && r<.18),'corbel stain');
-  for (const dx of [-.14,-.04,.04,.14]) {
-    const x=-6.60+dx, deck=4.38-.0036*x*x;
-    near(ray([x,deck-.12,3],[0,0,-1])?.z,2.25,'curb');
-    near(ray([x,deck-.45,3],[0,0,-1])?.z,2.31,'support');
-    for (const z of [2.26,2.30]) near(ray([x,5,z],[0,-1,0])?.y,deck-.29,'ledge');
-    assert.equal(ray([x,5,2.32],[0,-1,0]),undefined);
+  // Only the photographed face gets the shelf, one on each side of the key.
+  for (const [cx,drop] of [[-9.78,.22],[-6.60,.33]]) {
+    for (const dx of [-.14,-.04,.04,.14]) {
+      const x=cx+dx, deck=4.38-.0036*x*x;
+      near(ray([x,deck-.12,3],[0,0,-1])?.z,2.25,'curb');
+      near(ray([x,deck-.40,3],[0,0,-1])?.z,2.31,'support');
+      for (const z of [2.26,2.30]) near(ray([x,5,z],[0,-1,0])?.y,deck-.29,'ledge');
+      near(ray([x,0,2.30],[0,1,0])?.y,deck-.29-drop,'support underside');
+      assert.equal(ray([x,5,2.32],[0,-1,0]),undefined);
+      assert.equal(ray([x,5,-2.26],[0,-1,0]),undefined);
+    }
+    for (const dx of [-.175,.175]) assert.equal(ray([cx+dx,5,2.30],[0,-1,0]),undefined);
   }
   for (const [x,riseX,riseY] of [[-8.15,3.10,3.23],[0,3.63,3.58],[8.52,3.55,3.36]]) {
     near(ray([x,0,0],[0,1,0])?.y,riseY-.47,'pendant',.005);

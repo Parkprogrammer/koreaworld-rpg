@@ -2835,16 +2835,16 @@
     {
       "path": "models/heroes/boseong-beolgyo-honggyo.glb",
       "watermarkId": "models/heroes/boseong-beolgyo-honggyo.glb",
-      "sha256": "5853a4532afb61ae3941756a4696c0912ad3c9e4338abfa7f2d9c7e73f6df3b5",
+      "sha256": "94d94a1eab0a7f32bdc8c087f904a2a36f17d6133e6698e694f23dddff4d1cd6",
       "bytes": 1030156,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1123,
-      "matchedBits": 1119,
-      "matchRate": 0.996438,
-      "zScore": 33.2725,
+      "geomBits": 1124,
+      "matchedBits": 1120,
+      "matchRate": 0.996441,
+      "zScore": 33.2875,
       "tris": 14710
     },
     {
