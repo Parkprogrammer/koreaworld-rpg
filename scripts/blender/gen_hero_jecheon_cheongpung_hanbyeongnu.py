@@ -160,7 +160,12 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False, shared_c
     # Beside the treads the rail sits directly on the fascia, below plank level.
     seat = 0.035 if group == "wing-rails" else 0
     box(group, "trim", (*center.xy, level+0.06-seat/2), (*base_size, 0.12+seat))
-    tube(group, "wood", [a+Vector((0, 0, 0.54)), b+Vector((0, 0, 0.54))], 0.043, 8)
+    wing = group == "wing-rails"
+    # The free ends cover the entire cap in 3311. The low rail butts
+    # against the next upright at the change of level.
+    left = a + Vector((-.08 if wing else 0, 0, .54))
+    right = b + Vector((.08 if wing and not shared_end else 0, 0, .54))
+    tube(group, "wood", [left, right], 0.043, 8)
     # The railing shoes swell outward at the deck fascia on each elevation.
     if along_x:
         outward = Vector((0, 1 if start[1] > 0 else -1))
@@ -183,7 +188,7 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False, shared_c
         corner = shared_caps and i in (0, count)
         tip = .040 if corner else foot
         post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
-             (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
+             (level+0.13, 0.079, 0.079), (level+(.42 if wing else .48), .039, .039)], 4,
              lean=[outward*tip, outward*shoulder, (0, 0)],
              seated=(along_x or shared_end or shared_caps) and group == "main-rails")
         if corner:
@@ -191,8 +196,11 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False, shared_c
             for _ in range(7):  # Six outline samples and a tint.
                 random.random()
             continue
+        # In 3311 the pale wing cap sits beneath the red rail. Allow
+        # 8 mm of engagement with the underside of the round timber.
+        low, high = (.405, .505) if wing else (.44, .56)
         post(group, "trim", x, y,
-             [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
+             [(level+low, 0.055, 0.055), (level+high, 0.079, 0.079)], 6)
     if shared_end:
         # Preserve subsequent timber colors and footing relief. The omitted
         # shoe and cap used one sample per side and one tint each.
@@ -1125,7 +1133,7 @@ def review(before=False):
     # Check the ledge outside the timber, then the square stone and
     # octagonal shaft immediately either side of the joint.
     for x in axes:
-        bearing = .81 if x == axes[0] else (1.17 if before else .90)
+        bearing = .81 if x == axes[0] else .90
         for side in (-1, 1):
             hit, pt, *_ = scene.ray_cast(graph, (x+.165, side*1.08, 1.30),
                                          (0, 0, -1), distance=.55)
@@ -1222,6 +1230,27 @@ def review(before=False):
                 hit, pt, *_ = scene.ray_cast(graph, origin, (0, 0, 1), distance=.13)
                 assert hit and abs(pt.z-(3.555+(reach-.18)*.11/.14)) < .001, (origin, pt)
     print("48 collar and 24 single wing arm probes passed", flush=True)
+    # Probe the exposed cap shoulder outside the 43 mm handrail radius.
+    for start, end, level, count, posts in ((-11.78, transition, 1.28, 3, 3),
+                                            (transition, -6.01, 1.64, 6, 7)):
+        for i in range(posts):
+            x = start + (end-start)*i/count
+            for side in (-1, 1):
+                for offset in (-.055, .055):
+                    hit, pt, *_ = scene.ray_cast(graph, (x, side*1.22+offset, level+.61),
+                                                 (0, 0, -1), distance=.13)
+                    assert hit and abs(pt.z-level-(.56 if before else .505)) < .001, (x, pt)
+                hit, pt, *_ = scene.ray_cast(graph, (x+(.01 if i == 0 else -.01), side*1.22, level+.61),
+                                             (0, 0, -1), distance=.05)
+                assert hit and abs(pt.z-level-.583) < .001, (x, pt)
+                if i == 0 or i == count:
+                    sign = -1 if i == 0 else 1
+                    for offset in (.075, .085):
+                        hit, *_ = scene.ray_cast(graph, (x+sign*offset, side*1.22, level+.61),
+                                                 (0, 0, -1), distance=.04)
+                        assert hit == (not before and offset < .08), (x, side, offset)
+    print("12 wing handrail end probes passed", flush=True)
+    print("40 wing cap shoulders and 20 handrail crowns passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1249,14 +1278,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-10.65, -6.0, 1.08), (-8.37, -1.08, .91), 36),
+        ("before" if before else "after", (-12.24, -4.6, 2.19), (-10.83, -1.22, 1.90), 54),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-bearing-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-caps-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

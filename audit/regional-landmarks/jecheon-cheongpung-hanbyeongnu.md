@@ -531,3 +531,21 @@ Compare the [front](jecheon-cheongpung-hanbyeongnu-wing-collar-front.jpg) and [s
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the wing rail end post against the last stone pier in the April 2016 [pond view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg). Check the corner setback independently of the 15 rail intervals. Revise only if both views agree, within 872,996 bytes, 25,296 triangles and one draw.
 
 다음은 남원 광한루다. 2016년 4월 연못 쪽과 남동쪽 사진에서 마지막 석주와 익랑 난간 끝 기둥의 위치를 비교한다. 난간 15칸의 간격과 별도로 모서리가 물러난 거리를 확인한다. 두 사진이 일치할 때만 872,996바이트, 삼각형 25,296개, 그리기 1회 이내에서 수정한다.
+
+## Stair rail caps / 익랑 난간 받침
+
+The [KHS record](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123305280000&ctptUid=13898859670490200399) identifies the relocated complex and the four by three bay hall with its three by one bay wing. Compare the [front](jecheon-cheongpung-hanbyeongnu-wing-caps-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-caps-oblique.jpg) with Steve46814's [3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), 18 October 2007. Both show the raised floor and low gable joining the lifted main hip. The paired hall arms separate against the sky in 3309. With wing posts roughly 17 and 32 pixels across respectively, neither view separates the single tip from adjacent timber well enough to change its estimated 0.42 m reach.
+
+In 3311 at native width, near x 410 and 457, roughly 8 to 10 pixels of pale cap sit below about 6 to 8 pixels of red rail. [Before](jecheon-cheongpung-hanbyeongnu-wing-caps-before.jpg), the cap crossed the rail centerline by 20 mm. [After](jecheon-cheongpung-hanbyeongnu-wing-caps-after.jpg), a 100 mm cap meets the 86 mm rail with 8 mm of engagement. Estimated cap limits are 405 and 505 mm above each landing. The stem ends at 420 mm inside the cap. Free ends extend 80 mm from the axis to cover the 79 mm radius. Rear repetition and concealed joints are inferred.
+
+Both Blender reimports passed 40 shoulder, 20 rail crown and 12 end probes, plus 72 main and 24 wing bracket samples. The matched 54 mm camera looks from (-12.24, -4.6, 2.19) to (-10.83, -1.22, 1.90). Size and draw count are unchanged. Keep placement on hold pending independent center, grade and bearing checks.
+
+국가유산청 기록에서 청풍문화재단지로 옮긴 본루 네 칸에 세 칸, 익랑 세 칸에 한 칸을 확인했다. 2007년 10월 18일 사진 두 장과 정면, 사선 렌더에서 높은 마루와 팔작지붕 아래 맞배지붕이 이어지는 모습을 대조했다. 본루 살미 두 개와 달리 익랑 살미 끝은 가려져 추정 길이 0.42 m를 유지했다.
+
+3311의 가로 좌표 410과 457 부근에서 붉은 손스침 아래로 밝은 받침이 8~10픽셀 보인다. 손스침 중심보다 20 mm 높던 받침 윗면을 내려 마루 위 405~505 mm에 맞췄다. 난간동자는 420 mm에서 끝나고 손스침은 받침 중심에서 80 mm 더 나온다. 치수와 뒷줄, 숨은 이음은 추정이다. 수정 전후 각각 받침 40곳, 손스침 윗면 20곳과 끝 12곳, 본루 살미 72곳과 익랑 살미 24곳을 검사했다. 기단 중심과 지면 높이, 방위 검증 전까지 배치를 보류한다.
+
+### Next revision / 다음 수정
+
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb joint over the widest opening in [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) and the [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check its offset from the keystone before changing the block lengths. Preserve the three openings and dragon drops within 1,047,748 bytes, 14,954 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2012년 10월 사진 03, 04와 2015년 8월 전경에서 가장 넓은 홍예의 이맛돌과 가장자리 줄눈의 상대 위치를 대조한다. 세 홍예와 용두석 돌출을 유지하고 1,047,748바이트, 삼각형 14,954개와 그리기 1회 이내로 제한한다.
