@@ -49,7 +49,8 @@ function around(M, R, c) {
 
 // 왼팔을 쓴다: 오른손에 가방, 지팡이를 든 아키타입이 있어서(손목 본 정점 높이 폭 0.33~0.88m) 오른팔을 들면 소품이 머리 위로 솟는다.
 const SH = 6, UA = 7, LA = 8, WR = 9, HEAD = 5, out = new Int16Array(NA * OUT_F * NB * 12), report = [];
-// One central swing of the same Wave used by the close rig. The low mesh
+// Two lift samples and the ends of the same Wave used by the close rig.
+// Blending directly to a vertical forearm folds it in half. The low mesh
 // has Idle(0) baked into its vertices, so use world rotations relative to
 // that pose. Keep the fingers' original spread and the turning palm.
 async function waveRotations(file) {
@@ -66,7 +67,7 @@ async function waveRotations(file) {
     return arm.map(b => b.getWorldQuaternion(new Quaternion()));
   }
   const bind = sample('Idle', 0).map(q => q.invert());
-  return [.37, .42, .47, .52].map(t => sample('Wave', t).map((q, i) => q.multiply(bind[i])));
+  return [.13, .195, .32, .42].map(t => sample('Wave', t).map((q, i) => q.multiply(bind[i])));
 }
 
 // Estimate the three joint centres from all 20 original poses. The

@@ -917,8 +917,21 @@ export function stepCitizenMotion(THREE, ins, dt, spd, clip, a) {
   const pq = ins.pq ||= ins.pb.map(b => b?.quaternion.clone());
   for (let i = 0; i < pq.length; i++) ins.pb[i]?.quaternion.copy(pq[i]);
   restoreGrip(ins);
+  // The near manager reveals the double only after this first step.
+  // Skip a fresh Idle fade from an unrelated pose, even on a cache hit.
+  const action = ins.ac[key], handoff = ins.w.visible === false && action &&
+    (key === 'wave' ? a.waveAge > 0 : !clip && a.fadeMode == null && Number.isFinite(a.p));
+  if (handoff) { ins.mx.stopAllAction(); ins.cl = null; }
   switchClip(ins, key, rate, dt);
-  ins.mx.update(dt);
+  if (handoff) {
+    const duration = action.getClip().duration;
+    action.time = key === 'wave' ? Mn(duration - .001, a.waveAge)
+      : duration * (moving ? (a.p + (run ? .4 : 0)) % 1 : a.idlePhase || 0);
+  }
+  ins.mx.update(handoff ? 0 : dt);
+  // Keep the dormant crowd stride on the same foot for the return trip.
+  if (a._av && moving && spd > .05 && !clip && action)
+    a.p = (action.time / action.getClip().duration + (run ? .6 : 0)) % 1;
   for (const [bone, v] of ins.sh) bone.scale.copy(v);
   for (let i = 0; i < pq.length; i++) pq[i]?.copy(ins.pb[i].quaternion);
   motion.overlay(ins, a);

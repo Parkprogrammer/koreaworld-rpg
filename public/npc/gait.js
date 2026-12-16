@@ -32,17 +32,23 @@ export function stepPosture(a, now, stoop, lift) {
   return lean < 0 ? -lean / .14 : Math.min(.99, .5 + lean / .44);
 }
 
+const fadeLength = (m, n) => m === -2 || n === -2 ? .38 : m === -3 || n === -3 ? .21 : .16;
+
 // Distance travelled after steering, before any route reset. The thresholds
 // and blend times are estimates. Both crowd clips share the same support leg.
 export function stepGait(a, distance, dt, moving, idleMode = 0) {
   const v = moving && dt > 0 ? distance / dt : 0;
-  const old = a.gaitMode;
+  if (!moving && idleMode === -3) {
+    a.waveAge = (a.waveAge || 0) + dt;
+    if (a.waveAge > 1.44) idleMode = 0;
+  } else if (a.waveAge) a.waveAge = 0;
+  const old = a.gaitMode ?? (idleMode === -3 ? 0 : undefined);
   const run = v > (old === 2 ? 2.25 : 2.65) || (old === 2 && !distance && a._pace > 2.25);
   const mode = moving ? (run ? 2 : 1) : idleMode;
   if (old !== mode && old != null) {
     // Reversing the same pair also reverses the smoothstep clock. One
     // stationary steering frame must not turn a full stride into an idle.
-    const duration = mode === -2 || old === -2 ? .38 : .16;
+    const duration = fadeLength(mode, old);
     a.fadeTime = a.fadeMode === mode ? Math.max(0, duration - a.fadeTime) : 0;
     // Only two poses fit the crowd texture. If a third arrives while
     // yielding, keep the dominant pose as the source of the next blend.
@@ -56,12 +62,18 @@ export function stepGait(a, distance, dt, moving, idleMode = 0) {
   if (moving) {
     a.p = stepWalkPhase(a.p, run ? distance * .6 : distance, a.arch, a.hs * (a.wf || 1));
     if (a.fadeMode > 0) a.fadePhase = a.p;
+  } else if (mode === -3) {
+    // The four rows are lift, reach, then the inner and outer edges.
+    // Play the edges twice, retrace the lift, and rest before the cue ends.
+    const t = a.waveAge;
+    a.idlePhase = t < .33 ? Math.max(0, (t - .21) / .48) : t < .53 ? .25 + (t - .33) / .80 :
+      t < 1.19 ? .625 - .125 * Math.cos((t - .53) * 19) : (1.44 - t) * 2;
   } else {
-    a.idlePhase = ((a.idlePhase ?? a.p ?? 0) + dt * (mode === -3 ? 1.5 : .45)) % 1;
+    a.idlePhase = ((a.idlePhase ?? a.p ?? 0) + dt * .45) % 1;
   }
   if (a.fadeMode != null) {
     a.fadeTime += dt;
-    const t = Math.min(1, a.fadeTime / (mode === -2 || a.fadeMode === -2 ? .38 : .16));
+    const t = Math.min(1, a.fadeTime / fadeLength(mode, a.fadeMode));
     a.fadeWeight = 1 - t * t * (3 - 2 * t);
     if (t >= 1) a.fadeMode = null;
   }

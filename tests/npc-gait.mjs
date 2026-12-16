@@ -291,6 +291,40 @@ for (const body of ['m', 'f']) {
     assert.ok(peak > .14 && peak < .25 && Math.abs(last) < 1e-5, body + ' nod settles back to the walk');
     assert.equal(a.nodWeight,0);
   }
+  // A hidden double is promoted mid-step, including repeated cache hits.
+  for (const hz of [30, 60]) {
+    const dt = 1 / hz;
+    const point = b => w.worldToLocal(pb[b].getWorldPosition(new THREE.Vector3()));
+    const a = { yaw:1.7, gesture:'none', arch:body === 'm' ? 'kr-office-m' : 'kr-office-f', hs:1 };
+    for (const mode of [1, 2]) for (const phase of [.06, .56]) {
+      w.visible = false;
+      a._av = 0; a.p = phase; a.gaitMode = mode;
+      const speed = mode === 1 ? 1.35 : 3.4;
+      stepCitizenMotion(THREE, ins, dt, speed, undefined, a);
+      const gap = point(10).z - point(11).z;
+      assert.ok((phase < .5 ? gap : -gap) > .25, body + ' keep the leading foot ' + mode + ' ' + gap);
+      w.visible = true;
+      a._av = 1;
+      for (let j = 0; j < hz; j++) {
+        stepGait(a, speed * dt, dt, true);
+        stepCitizenMotion(THREE, ins, dt, speed, undefined, a);
+      }
+      const action = mode === 1 ? ac.walk : ac.run;
+      const phaseOut = (action.time / action.getClip().duration + (mode === 2 ? .6 : 0)) % 1;
+      assert.ok(Math.abs(phaseOut - a.p) < 1e-6, 'keep the crowd in step when leaving');
+    }
+    for (let j = 1; j <= hz * 1.8; j++) {
+      const phase = stepGait(a, 0, dt, false, -3);
+      if (a.gaitMode === -3) assert.ok(phase >= 0 && phase <= .75);
+      if (j === Math.round(.7 * hz) || j === Math.round(1.8 * hz)) {
+        w.visible = false;
+        stepCitizenMotion(THREE, ins, dt, 0, 'wave', a);
+        const gap = point(12).y - point(9).y;
+        assert.ok(j < hz ? gap > -.07 : gap < -.35, 'inherit wave time ' + j + ' ' + gap);
+        w.visible = true;
+      }
+    }
+  }
   // Move the actual rig in world space. A raw clip at average height misses
   // both forward skating on short strides and backward sliding on long ones.
   const forward = w.getWorldDirection(new THREE.Vector3());

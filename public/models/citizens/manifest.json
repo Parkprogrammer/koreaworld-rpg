@@ -37,7 +37,7 @@
     "texWidth": 60,
     "texHeight": 432,
     "bytes": 207360,
-    "sha256": "e1bb8d82ff31874465a7c611309460074764c9ccc46f16032ff3501e6fefd606",
+    "sha256": "1394167f451afdb3adaa1a971032cd95bcd2386db1478dbf5d0081f69d6458f1",
     "phoneFrames": 4,
     "sitFrames": 4,
     "poseGenerator": "scripts/bake-citizen-idle-poses.mjs",
