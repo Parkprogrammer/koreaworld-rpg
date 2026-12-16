@@ -284,6 +284,18 @@ On each Blender reimport, inward rays 0.20 and 0.30 m below each landing at all 
 
 같은 구도로 전후 모형을 다시 불러와 받침 20개를 두 높이에서 검사했다. 수정 전에는 돌출되지 않았던 40곳 모두 목표면과 1 mm 이내로 맞았다. 받침 사이 18곳과 보 42곳, 박공 36곳, 용마루 끝 9곳도 확인했다. 정면과 사선에서 본루 네 칸과 세 칸, 높은 마루와 공포, 지붕 곡선과 낮은 익랑 세 칸과 한 칸을 유지했다. 1,249,356바이트, 삼각형 23,709개, 드로 콜 1회로 동일하다. 중심과 지면 높이, 방위 확인 전까지 배치하지 않는다.
 
+### Main railing supports / 본루 난간 받침
+
+The [24 April 2024 survey, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) locates the relocated pavilion in the Cheongpung complex. Five front post lines define four bays, with three bays in depth. Four paired posts carry the three by one bay wing. In [front view 3309](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) and [stair oblique 3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) from 18 October 2007, the main rail supports cross the pale strip and descend over the red board. The inner roof joint remains obscured.
+
+[Before](jecheon-cheongpung-hanbyeongnu-main-shoes-before.jpg) the board was uninterrupted. [After](jecheon-cheongpung-hanbyeongnu-main-shoes-after.jpg) each support tapers into it near the lower edge. Both views use 48 mm from Blender (3.65, -7.9, 2.08) toward (1.46, -3.97, 2.5). The drop of 0.325 m below deck, foot and shoulder offsets of 0.061 and 0.119 m from the rail axis, pointed taper and mirrored rear face are estimates. Exact joinery is unknown.
+
+On each import, rays at 0.09 and 0.28 m below the deck hit the plain fascia before and the projecting timber after at all 42 uprights within 1 mm of model targets. All 40 gaps still expose the fascia. The [front](jecheon-cheongpung-hanbyeongnu-main-shoes-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-main-shoes-wing.jpg) retain the raised floor, projecting brackets, swept main roof and lower stair wing. The unplaced model retains 1,249,356 bytes, 23,709 triangles and one draw.
+
+2024년 4월 24일 조사 보고서 228쪽과 230쪽에서 청풍문화재단지로 이전한 본루의 정면 네 칸과 측면 세 칸, 익랑 세 칸과 한 칸을 확인했다. 2007년 10월 18일 사진 3309와 3311에서 본루 난간 받침이 밝은 띠를 지나 붉은 판재 아래까지 이어진다. 마루 아래 길이 0.325 m, 발과 어깨의 바깥쪽 이동량 0.061 m와 0.119 m, 뾰족한 끝과 뒷면 대칭은 추정이다. 지붕 안쪽 결구는 가려져 그대로 두었다.
+
+같은 구도로 전후 모형을 다시 불러와 받침 42개를 두 높이에서 검사했다. 전에는 판재에 닿던 광선 84개가 수정 후 모두 받침에 닿았다. 사이 40곳에서는 판재가 그대로 보인다. 정면과 사선에서 높은 마루와 공포, 본루 지붕 곡선과 낮은 익랑을 확인했다. 중심과 지면 높이, 방위를 확인할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the east wing's last rail post, distinct from the [outer eave prop in A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), in the [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) with a dated oblique clear of the foliage in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated 15 panels until the end is visible. Check bearing separately. Stay within 887,748 bytes, 25,565 triangles and one draw.

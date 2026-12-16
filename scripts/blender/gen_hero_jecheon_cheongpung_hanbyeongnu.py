@@ -152,16 +152,20 @@ def rail(group, start, end, level, intervals=None, *, shared_end=False):
         outward = Vector((1 if start[0] > 0 else -1, 0))
     # View 3311 shows the wing shoes continuing down the outer fascia.
     # Keep their inner edge seated against the timber at both landings.
-    wing = group == "wing-rails"
-    foot = outward * .082 if wing else (0, 0)
-    shoulder = outward * (.083 if wing else .057)
-    drop = .325 if wing else .15
+    if group == "wing-rails":
+        foot, shoulder, drop = .082, .083, .325
+    elif along_x:
+        # In 3309 the long rail uprights cross the light band and taper
+        # into the red fascia. Bury the tip just inside its 4.035 m face.
+        foot, shoulder, drop = .061, .119, .325
+    else:
+        foot, shoulder, drop = 0, .057, .15
     count = intervals or ceil(span/0.62)
     for i in range(count if shared_end else count+1):
         x, y = a.lerp(b, i/count).xy
         post(group, "wood", x, y, [(level-drop, 0.045, 0.045),
              (level+0.13, 0.079, 0.079), (level+0.48, 0.039, 0.039)], 4,
-             lean=[foot, shoulder, (0, 0)],
+             lean=[outward*foot, outward*shoulder, (0, 0)],
              seated=along_x and group == "main-rails")  # Inside the long fascia.
         post(group, "trim", x, y,
              [(level+0.44, 0.055, 0.055), (level+0.56, 0.079, 0.079)], 6)
@@ -716,7 +720,7 @@ def export():
 
 
 def review(before=False):
-    """Check wing rail shoes, ridge end, verge and main perimeter beams."""
+    """Check main and wing rail shoes, ridge end, verge and main perimeter beams."""
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.ops.import_scene.gltf(filepath=str(OUTPUT / f"{ASSET}.glb"))
     scene = bpy.context.scene
@@ -758,7 +762,7 @@ def review(before=False):
                 for drop in (.20, .30):
                     hit, pt, *_ = scene.ray_cast(graph, (x, side*1.5, level-drop),
                                                 (0, -side, 0), distance=.18)
-                    assert hit != before, (x, side, drop, pt)
+                    assert hit, (x, side, drop, pt)
                     if hit:
                         expected = 1.347+.035*(.325-drop)/.455
                         assert abs(abs(pt.y)-expected) < .001, (x, pt, expected)
@@ -768,6 +772,20 @@ def review(before=False):
                                                 (0, -side, 0), distance=.22)
                     assert hit and abs(abs(pt.y)-1.295) < .001, (mid, pt)
     print("40 wing shoe and 18 fascia probes passed", flush=True)
+    # Front and back long rails. Sample the flare and lower tip separately.
+    for side in (-1, 1):
+        for i in range(21):
+            x = -5.92 + .592*i
+            for drop in (.09, .28):
+                hit, pt, *_ = scene.ray_cast(graph, (x, side*4.2, 2.42-drop),
+                                             (0, -side, 0), distance=.19)
+                face = 4.035 if before else 4.03366 + .092*(.325-drop)/.455
+                assert hit and abs(abs(pt.y)-face) < .001, (x, drop, pt, face)
+            if i < 20:
+                hit, pt, *_ = scene.ray_cast(graph, (x+.296, side*4.2, 2.22),
+                                             (0, -side, 0), distance=.19)
+                assert hit and abs(abs(pt.y)-4.035) < .001, (x, pt)
+    print("84 main shoe and 40 fascia probes passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -787,14 +805,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-12.9, -8, 1.7), (-9.1, -1.22, 1.56), 41),
+        ("before" if before else "after", (3.65, -7.9, 2.08), (1.46, -3.97, 2.5), 48),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-shoes-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-main-shoes-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break
