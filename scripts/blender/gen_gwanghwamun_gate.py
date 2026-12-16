@@ -7,11 +7,13 @@ Proportions, joinery and light are estimates. Reference photos on Wikimedia
 Commons: Gwanghwamun_20240413.jpg, 광화문_월대.jpg and
 Nightview_of_the_Gwanghwamun_Square_2024.jpg.
 The restored black plaque, dancheong and masonry are hand-built patterns.
+See gwanghwamun_paint.py for the additional gate-specific visual references.
 """
 
 import math
 import random
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -315,13 +317,43 @@ gilt = Surface('Plaque and uplights', (1.,1.,1.))
 UP, DOWN = (0,1,0), (0,-1,0)
 
 
-def portal(x, r, spring, *, top=8.25, dep=5.74, bosses=True):
+def ashlar(face, normal):
+    """Register bed joints across all the masonry fragments of the three arches."""
+    x = sum(p[0] for p in face) / len(face)
+    a,b = (-15.7,-5.8) if x < -5.8 else (5.8,15.7) if x > 5.8 else (-5.8,5.8)
+    stone.panel(face, 'granite', normal, [((u-a)/(b-a), (y+2.5)/10.75) for u,y,_ in face])
+
+
+def portal(x, r, spring, *, top=8.25, dep=5.74, bosses=True, palace=False):
     """The old fpRects are the clear widths, including open leaves."""
     y0 = -2.5
     stone.portal_depth = dep
     n = 21 if x == 0 else 17
+    reveal, ceiling = dep-.94, spring+r+.14
+    if palace:
+        # The front and rear arches have short stone returns. Inside is a
+        # high, rectangular timber ceiling, with paired birds in the centre.
+        soffit = [(x-r,ceiling,-reveal),(x+r,ceiling,-reveal),
+                  (x+r,ceiling,reveal),(x-r,ceiling,reveal)]
+        if x == 0:
+            stone.panel(soffit, 'phoenix', DOWN)
+        else:
+            stone.panel(soffit, 'boards', DOWN)
     for s in (-1,1):
         xi = x+r*s
+        if palace:
+            for t in [-1,1]:
+                # The spring meets the throat at both ends of the reveal.
+                # Keep corresponding vertices together even after packing.
+                for y,Y,edge,near in [(y0,spring,dep,reveal),(y0,spring,reveal,1.4),
+                                      (spring,ceiling,reveal,1.4)]:
+                    a,b = (dep-edge)/(dep-1.4), (dep-near)/(dep-1.4)
+                    v,V = (y-y0)/(ceiling-y0), (Y-y0)/(ceiling-y0)
+                    stone.panel([(xi,y,edge*t),(xi,y,near*t),(xi,Y,near*t),(xi,Y,edge*t)],
+                                'vault',(-s,0,0),[(a,v),(b,v),(b,V),(a,V)])
+            stone.panel([(xi,y0,-1.4),(xi,y0,1.4),(xi,ceiling,1.4),(xi,ceiling,-1.4)],
+                        'door',(-s,0,0))
+            continue
         for a,b in [(-dep,-1.4),(1.4,dep)]:
             stone.panel([(xi,y0,a),(xi,y0,b),(xi,spring,b),(xi,spring,a)],'vault',(-s,0,0),
                         [(0,0),(.45,0),(.45,1),(0,1)])
@@ -337,14 +369,28 @@ def portal(x, r, spring, *, top=8.25, dep=5.74, bosses=True):
             out,z = (0,0,s),dep*s
             p,q = arc(a,r,z),arc(b,r,z)
             panel = [p,q,(q[0],top,z),(p[0],top,z)]
-            stone.panel(panel,'granite',out,[(.5+(u-x)/9,1+(y-top)/5.375) for u,y,z in panel])
+            if palace:
+                ashlar(panel, out)
+            else:
+                stone.panel(panel,'granite',out,[(.5+(u-x)/9,1+(y-top)/5.375) for u,y,z in panel])
             # Pale arch stones and deep radial joints. The middle voussoir projects.
             dz = z+s*(.21 if i==n//2 else .088)
             inner = [arc(a+.003,r,dz),arc(b-.003,r,dz)]
             outer = [arc(b-.003,r+.59,dz),arc(a+.003,r+.59,dz)]
-            stone.panel(inner+outer,'lime' if i%4 else 'stone',out)
+            stone.panel(inner+outer,'wedge' if palace else 'lime' if i%4 else 'stone',out)
             stone.panel([p,q,*inner[::-1]],'grey',(0,-1,0))
             stone.panel([arc(a,r+.59,z),arc(b,r+.59,z),*outer],'grey',(0,1,0))
+            if palace:
+                u,v = s*reveal, s*dep
+                throat = [arc(a,r,u),arc(a,r,v),arc(b,r,v),arc(b,r,u)]
+                stone.panel(throat, 'wedge', DOWN)
+                # Inside the passage look back at a stone arch, not a void.
+                panel = [arc(a,r,u),arc(b,r,u),(q[0],ceiling,u),(p[0],ceiling,u)]
+                stone.panel(panel,'vault',(0,0,-s),
+                            [(.5+(w-x)/(2*r),(h-y0)/(ceiling-y0)) for w,h,_ in panel])
+                solid.panel([arc(a,r+.04,u),arc(a,r+.04,v),arc(b,r+.04,v),arc(b,r+.04,u)],'grey',DOWN)
+        if palace:
+            continue
         # Preserve a shadow caster behind the lit lining. The near loader
         # excludes emissive primitives from its shadow pass.
         back = dep-.04
@@ -354,24 +400,53 @@ def portal(x, r, spring, *, top=8.25, dep=5.74, bosses=True):
             u,v = -dep + 2*dep*j/3,-dep + 2*dep*(j+1)/3
             stone.panel([arc(a,r,u),arc(a,r,v),arc(b,r,v),arc(b,r,u)],'vault',DOWN,
                         [(0,0),(.42,0),(.42,.115),(0,.115)])
-    if not bosses:
+    if not (palace and bosses):
         return
     for s in (-1,1):
-        # Carved flower bosses above the arch crowns.
-        v = spring + r + .32
-        stone.box(x,v-.17,s*6.01,.39,.34,.14,'stone')
-        for dx in [-.104,.104]:
-            stone.box(x+dx,v+.01,s*6.09,.06,.05,.05,'joint')
-        stone.box(x,v-.095,s*6.09,.12,.1,.11,'grey')
+        # Carved crown block, modelled in two bevels to soften the outline.
+        cy = spring + r + .315
+        def ring(size, dz):
+            return [(x+size*math.cos(j*math.pi/4),cy+size*math.sin(j*math.pi/4),s*(dep+dz))
+                    for j in range(8)]
+        rim, carving = ring(.31,.20), ring(.26,.33)
+        for j in range(8):
+            a,b = carving[j-1],carving[j]
+            stone.panel([rim[j-1],rim[j],b,a], 'stone', (0,0,s))
+            face = [a,b,(x,cy,s*(dep+.36))]
+            stone.panel(face,'relief',(0,0,s),
+                        [(.5+(u-x)/.52,.5+(v-cy)/.52) for u,v,_ in face])
 
 
-def wall(a,b,z0,z1,top,*,swatch='granite'):
+def wall(a,b,z0,z1,top,*,swatch='granite',palace=False):
     low = -2.5
     # Base spans cast the shadow and end precisely at each spring opening.
-    solid.box((a+b)/2,low,(z0+z1)/2,b-a-.018,top-low-.02,z1-z0-.026,'grey')
+    core = palace and top == 8.25
+    # Above the spring, do not run a hidden return right to the facade.
+    # Seen edge-on through a packed join it leaves a dark vertical hairline.
+    if core:
+        solid.box((a+b)/2,low,0,b-a-.12,4-low,z1-z0-.30,'grey')
+    else:
+        solid.box((a+b)/2,low,(z0+z1)/2,b-a-.018,top-low-.02,z1-z0-.026,'grey')
     step = (b-a)/math.ceil((b-a)/9)
     for s in (-1,1):
         w,z = (a,z0) if s<0 else (b,z1)
+        if palace:
+            # Split the two piers at the adjacent springs. A T-junction here
+            # lets slivers of the dark shadow shell show through after packing.
+            if core:
+                d = z-s*.15
+                solid.panel([(a,4,d),(b,4,d),(b,top,d),(a,top,d)],'grey',(0,0,s))
+                y,Y = [4.3 if abs(u)<3 else 4 for u in (a,b)]
+                ashlar([(a,low,z),(b,low,z),(b,Y,z),(a,y,z)], (0,0,s))
+                ashlar([(a,y,z),(b,Y,z),(b,top,z),(a,top,z)], (0,0,s))
+            else:
+                for i in range(math.ceil((b-a)/9)):
+                    x = a+i*step
+                    stone.panel([(x,low,z),(x+step,low,z),(x+step,top,z),(x,top,z)],
+                                swatch,(0,0,s),[(0,0),(step/9,0),(step/9,1),(0,1)])
+            if abs(w)>10:
+                stone.panel([(w,low,z0),(w,low,z1),(w,top,z1),(w,top,z0)],swatch,(s,0,0))
+            continue
         for j in range(2):
             y = low + j*(top-low)/2
             Y = y+(top-low)/2
@@ -386,16 +461,16 @@ def wall(a,b,z0,z1,top,*,swatch='granite'):
 def base():
     # Preserve the 5.6 / 4 m walk-throughs. Step back in plan at the two
     # shoulders of the measured stone base instead of extending a flat facade.
-    portal(0,2.8,4.3)
+    portal(0,2.8,4.3,palace=True)
     for side in (-1,1):
-        portal(7.8*side,2.,4.)
+        portal(7.8*side,2.,4.,palace=True)
         for x0,x1,z0,z1,top in [
             (2.8,5.8,-5.74,5.74,8.25),(9.8,15.7,-5.74,5.74,8.25),
             (15.7,19.85,-5.45,1.55,6.96),(19.85,24,-5.32,-.84,6.25),
             (24,64,-3.6,-.4,5.2)
         ]:
             a,b = sorted([x0*side,x1*side])
-            wall(a,b,z0,z1,top)
+            wall(a,b,z0,z1,top,palace=True)
         for x0,x1,y,z,r in [(15.7,19.85,6.96,-1.95,3.76),(19.85,24,6.25,-3.08,2.5),(24,64,5.2,-2,2)]:
             solid.box((x0+x1)*side/2,y-.05,z,x1-x0,.21,2*r-.25,'tileedge')
             for sign in (-1,1):
@@ -403,6 +478,9 @@ def base():
                     a = (x0+i*4)*side
                     b = min(x0+(i+1)*4,x1)*side
                     solid.panel([(a,y+.15,z+sign*r),(b,y+.15,z+sign*r),(b,y+.68,z),(a,y+.68,z)],'tile',UP)
+                    lip = z+sign*r
+                    solid.panel([(a,y-.08,lip),(b,y-.08,lip),(b,y+.15,lip),(a,y+.15,lip)],
+                                'edge',(0,0,sign),[(0,.51),(1,.51),(1,1),(0,1)])
                 x = x1*side
                 solid.panel([(x,y+.15,z),(x,y+.15,z+sign*r),(x,y+.68,z)],'tileedge',(side,0,0))
             solid.box((x0+x1)*side/2,y+.6,z,x1-x0,.2,.26,'cap')
@@ -412,8 +490,14 @@ def base():
             stone.panel([(x-1.16,8.19,z),(x+1.16,8.19,z),(x+1.16,9.36,z),(x-1.16,9.36,z)],
                         'grille' if j in (2,6,10) else 'rail',(0,0,side))
         for x in (-11.5,-6.2,-2.5,2.5,6.2,11.5):
-            stone.box(x,7.72,z,.38,.32,.98,'stone')
-            solid.box(x,7.82,z+side*.5,.19,.13,.04,'shadow')
+            stone.rod((x,7.92,z-side*.17),(x,7.83,z+side*.53),'stone',.18,8)
+            stone.rod((x,7.83,z+side*.44),(x,7.83,z+side*.54),'lime',.21,8)
+            u = z+side*.54
+            ring = [(x+.21*math.cos(j*math.pi/4),7.83+.21*math.sin(j*math.pi/4),u) for j in range(8)]
+            for j in range(8):
+                face = [ring[j-1],ring[j],(x,7.83,u)]
+                stone.panel(face,'spout',(0,0,side),
+                            [(.5+(a-x)/.42,.5+(b-7.83)/.42) for a,b,_ in face])
         for x in (-15.15,15.15):
             stone.box(x,8.12,z,.61,1.27,.66,'stone')
         solid.box(0,9.34,z,31.6,.16,.69,'tileedge')
@@ -438,8 +522,21 @@ def pavilion(y, hx, hz, beam):
                 return (s*v,y+dy,u) if short else (u,y+dy,s*v)
 
             def block(u,h,v,a,b,c,key):
-                x0,y0,z0 = local(u,h,v)
-                wood.box(x0,y0,z0,c if short else a,b,a if short else c,key)
+                if key != 'arm':
+                    x0,y0,z0 = local(u,h,v)
+                    wood.box(x0,y0,z0,c if short else a,b,a if short else c,key)
+                    return
+                # The arm begins inside the pavilion. Paint its end face directly.
+                x1,x2,z1,z2 = u-a/2,u+a/2,d+.04,v+c/2
+                wood.panel([local(x1,h,z2),local(x2,h,z2),local(x2,h+b,z2),local(x1,h+b,z2)],
+                           'lotus',front)
+                for side in [-1,1]:
+                    x = x1 if side < 0 else x2
+                    wood.panel([local(x,h,z1),local(x,h,z2),local(x,h+b,z2),local(x,h+b,z1)],
+                               'barge',(0,0,side) if short else (side,0,0))
+                    y0 = h if side < 0 else h+b
+                    wood.panel([local(x1,y0,z1),local(x2,y0,z1),local(x2,y0,z2),local(x1,y0,z2)],
+                               'jade',(0,side,0))
 
             front = (s,0,0) if short else (0,0,s)
             for j in range(bays+1):
@@ -452,23 +549,26 @@ def pavilion(y, hx, hz, beam):
                     n = 4 if not short else 2
                     span = 2*w/(bays*n)
                     t = u+span*k
-                    for mat,h,H in [('lattice',.08,1.08),('beam',1.08,1.58),('beam',1.6,beam-y)]:
+                    for mat,h,H in [('lattice',.08,.91),('beam',.91,1.48)]:
+                        a,b = (k%2)/2,(k%2+1)/2
+                        coords = [(a,0),(b,0),(b,1),(a,1)] if mat=='beam' else None
                         wood.panel([local(t,h,d+.04),local(t+span,h,d+.04),
-                                    local(t+span,H,d+.04),local(t,H,d+.04)],mat,front)
-                    block(t,.08,d+.065,.1,1.05,.14,'red')
-            block(0,1.03,d+.16,w*2+.16,.12,.26,'jade')
+                                    local(t+span,H,d+.04),local(t,H,d+.04)],mat,front,coords)
+                    block(t,.08,d+.065,.1,.83,.14,'red')
+            block(0,.86,d+.16,w*2+.16,.09,.26,'jade')
             # Dancheong capitals: alternating balustrade and projecting crossbars.
             spans = 6 if short else 15
             for j in range(spans+1):
                 u = w*(2*j/spans-1)
-                block(u,1.25,d+.33,.54,.39,.42,'lotus')
+                if j<spans:
+                    v = u+2*w/spans
+                    wood.panel([local(u,1.48,d+.04),local(v,1.48,d+.04),
+                                local(v,beam-y,d+.04),local(u,beam-y,d+.04)],'capital',front)
+                block(u,1.38,d+.25,.43,.27,.46,'capital')
                 for k in range(3):
                     h = 1.65+k*.29
-                    block(u,h,d+.31+k*.16,.32,.2,.95+k*.45,'barge')
+                    block(u,h,d+.31+k*.16,.32,.2,.95+k*.45,'arm')
                     block(u,h+.2,d+.73+k*.35,.76+k*.2,.1,.21,'red' if k==1 else 'mint')
-                    v = d+.81+k*.385
-                    wood.panel([local(u-.145,h,v),local(u+.145,h,v),
-                                local(u+.145,h+.25,v),local(u-.145,h+.25,v)],'lotus',front)
             block(0,beam-y-.23,d+1.58,w*2+.86,.23,.33,'barge')
 
 
@@ -490,7 +590,7 @@ def guardian(pos, forward, h, beak):
         prev,centre = ring,c
 
 
-def roof(y, hx, hz, rise, tx, tz, *, inner=None, rows=None, figures=7):
+def roof(y, hx, hz, rise, tx, tz, *, inner=None, rows=None, figures=7, palace=False):
     """Curved hip slopes meet along four upturned lime ridges."""
     def profile(t, v):
         # Concave beams and rising corners, shared by both adjoining slopes.
@@ -523,12 +623,21 @@ def roof(y, hx, hz, rise, tx, tz, *, inner=None, rows=None, figures=7):
                 l0,l1 = p(a,0),p(b,0)
                 m0,m1 = l0-Vector((0,.26,0)),l1-Vector((0,.26,0))
                 d0,d1 = m0-Vector((0,.24,0)),m1-Vector((0,.24,0))
-                solid.panel([m0,m1,l1,l0],'tileedge',out)
-                wood.panel([d0,d1,m1,m0],'barge',out)
+                solid.panel([m0,m1,l1,l0],'edge' if palace else 'tileedge',out)
                 e0,e1 = [p(t,.36)-Vector((0,1.44,0)) for t in (a,b)]
                 f0,f1 = [(side*iw,y-.57,t*idp) if short else (t*iw,y-.57,side*idp) for t in (a,b)]
-                wood.panel([d0,d1,e1,e0],'rafters',DOWN)
                 solid.panel([e0,e1,f1,f0],'rafters',DOWN)
+                if palace:
+                    # The upper row projects beyond a second line of painted
+                    # rafter ends. Join strips exactly at the curved hips.
+                    c0,c1 = d0.lerp(e0,.34),d1.lerp(e1,.34)
+                    q0,q1 = c0-Vector((0,.23,0)),c1-Vector((0,.23,0))
+                    wood.panel([m0,m1,c1,c0],'rafters',DOWN)
+                    wood.panel([q0,q1,c1,c0],'ends',out)
+                    wood.panel([q0,q1,e1,e0],'rafters',DOWN)
+                    continue
+                wood.panel([d0,d1,m1,m0],'barge',out)
+                wood.panel([d0,d1,e1,e0],'rafters',DOWN)
                 for j in range(8):
                     t = a+(j+.5)*(b-a)/8
                     c = p(t,0)+out*.02
@@ -581,14 +690,22 @@ def roof(y, hx, hz, rise, tx, tz, *, inner=None, rows=None, figures=7):
 def build():
     base()
     pavilion(9.44,12.05,4.5,12.37)
-    roof(12.86,17.75,7.76,1.77,11.16,3.50)
+    roof(12.86,17.75,7.76,1.77,11.16,3.50,palace=True)
     pavilion(14.33,11.1,3.64,17.32)
-    roof(17.80,16.55,6.93,3.21,8.47,0)
+    roof(17.80,16.55,6.93,3.21,8.47,0,palace=True)
     solid.box(0,15.55,5.19,5.20,1.70,.31,'dark')
     gilt.panel([(-2.54,15.57,5.37),(2.54,15.57,5.37),(2.54,17.21,5.37),(-2.54,17.21,5.37)],'plaque',(0,0,1))
 
 
-def export(*, model=build, paint=artwork, output=OUT, yaw=0):
+def palace_artwork():
+    # Other gate generators import artwork(). Keep their UV layout intact.
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parent))
+    from gwanghwamun_paint import finish
+    return finish(artwork(), UV)
+
+
+def export(*, model=build, paint=palace_artwork, output=OUT, yaw=0):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     with tempfile.TemporaryDirectory() as temp:
         path = Path(temp)

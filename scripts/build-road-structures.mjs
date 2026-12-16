@@ -457,7 +457,20 @@ let nRw = 0;
 for (const b of raw.rw || []) {
   const P = resample(b.c.map(toXZ), 4), h = Math.min(8, Math.max(1.2, b.h > .8 ? b.h : 2.5));
   let run = [];
-  const flush = () => { if (len(run) >= 6) { const [Q] = simp(run, run.map(() => 0), .3); items.push({ type: 10, w: h, P: Q, Y: Q.map(p => ht(...p)) }); nRw++; } run = []; };
+  const flush = () => {
+    if (len(run) >= 6) {
+      const [Q] = simp(run, run.map(() => 0), .3);
+      // Haechi Madang: this lower-level retaining wall follows the ramp cut-out
+      // in overture-square.json. The plaza GLB already supplies its surface edge.
+      const ramp = [[-887,-6090],[-870,-5330],[-998,-5327],[-999,-5376],[-1046,-5375]];
+      if (!(h === 2.5 && Q.length === ramp.length && Q.every(([x,z],i) =>
+        Math.round(x*10) === ramp[i][0] && Math.round(z*10) === ramp[i][1]))) {
+        items.push({ type: 10, w: h, P: Q, Y: Q.map(p => ht(...p)) });
+        nRw++;
+      }
+    }
+    run = [];
+  };
   for (const p of P) { if (onCarriage(p[0], p[1], .2) || inBldg(...p)) flush(); else run.push(p); }
   flush();
 }

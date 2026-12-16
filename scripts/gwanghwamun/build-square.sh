@@ -12,6 +12,7 @@ f=public/models/heroes/gwanghwamun-square.glb
 npx gltfpack -i "$f" -o "$f.tmp.glb" -kn -km -vp 14 -vt 12 -vn 8 >/dev/null
 mv "$f.tmp.glb" "$f"
 python3 scripts/gwanghwamun/apply_square_meta.py
+node scripts/gwanghwamun/fit-square.mjs --write
 node scripts/audit-conflicts.mjs --fix
 node scripts/gwanghwamun/strip-plaza-footways.mjs
 node scripts/palaces/sync-arch-after-removal.mjs

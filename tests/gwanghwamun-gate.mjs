@@ -45,6 +45,48 @@ for (const [i, width, crown] of [[0, 4, 6], [1, 5.6, 7.1], [2, 4, 6]]) {
     assert.ok(hit(a - .08, 2, side) && hit(b + .08, 2, side), 'pier face missing');
   }
 }
+// The stone arch only spans the entrance and exit. A person walking
+// through sees one unbroken, higher, flat timber ceiling between them.
+function up(x, z) {
+  const [h] = new Raycaster(new Vector3(x, 1.67, z), new Vector3(0, 1, 0), 0, 8)
+    .intersectObject(scene, true);
+  assert.ok(h, `missing soffit at ${x}, ${z}`);
+  return h;
+}
+for (const [x, r, crown] of [[-7.8, 2, 6], [0, 2.8, 7.1], [7.8, 2, 6]]) {
+  const ceiling = up(x, 0).point.y;
+  assert.ok(ceiling > crown && ceiling < 8.2);
+  for (const k of [-.94, 0, .94]) {
+    for (const z of [-4.6, 0, 4.6]) {
+      const h = up(x + r * k, z);
+      assert.ok(Math.abs(h.point.y - ceiling) < .015 && h.face.normal.y < -.99, 'flat inner ceiling');
+    }
+    for (const z of [-5.2, 5.2]) {
+      const expected = crown - r + r * Math.sqrt(1 - k * k);
+      assert.ok(Math.abs(up(x + r * k, z).point.y - expected) < .06, 'arched stone return');
+    }
+  }
+}
+// Check the useful area of the central painting, after gltfpack UV scale.
+function texel(h) {
+  const map = h.object.material.map;
+  map.updateMatrix();
+  return h.uv.clone().applyMatrix3(map.matrix);
+}
+const corner = texel(up(-2.7, -4.6));
+assert.ok(corner.distanceTo(texel(up(2.7, -4.6))) > .24, 'mural width');
+assert.ok(corner.distanceTo(texel(up(-2.7, 4.6))) > .36, 'mural length');
+// Bedding joints continue across the four piers on both faces. The old
+// half-height texture repeats put a second ground band halfway up the wall.
+for (const side of [-1, 1]) {
+  for (const y of [2, 3, 7.25]) {
+    const left = texel(hit(4.3, y, side));
+    const right = texel(hit(11, y, side));
+    assert.ok(Math.abs(left.y - right.y) < .001);
+  }
+  const courses = [1, 2.8, 3, 7.2].map(y => texel(hit(4.3, y, side)).y);
+  for (let i = 1; i < courses.length; i++) assert.ok(courses[i] < courses[i - 1], 'repeated stone courses');
+}
 const plaque = hit(0, 16.4);
 assert.ok(plaque.point.z > 5 && plaque.object.material.emissiveMap, 'plaque faces the square');
 const wall = hit(4.3, 2).object;

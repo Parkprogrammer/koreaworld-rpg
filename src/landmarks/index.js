@@ -1483,7 +1483,8 @@ export function createLandmarkManager({
                 m._em ||= e.emissiveNight ?? (m.emissiveIntensity || 1.6);
               } else if (m.emissiveIntensity) m.emissiveIntensity = 0;
             }
-            o.castShadow = o.receiveShadow = !glow;
+            // A baked pool of light on a surface still needs the day shadow pass.
+            o.castShadow = o.receiveShadow = !glow || o.material?.userData?.receiveShadow === true;
             e.nearGroup.add(o);
             if (e.ride && o.name === 'Ride') e.carriage = o;
           }
@@ -1694,12 +1695,13 @@ export function createLandmarkManager({
 
   // 보행 단(meta.plat): 광화문 월대, 화단 앉음턱, 벤치 상면. 로컬 다각형(ry 0), slope면 [y0, dy/dz, z 보정, 선택 dy/dx], d면 지형 + d (광장 판석)
   const platE = entries.filter(e => e.plat);
-  function platformAt(x, z, curY = Infinity, step = 2.8) {
+  function platformAt(x, z, curY = Infinity, step = 2.8, groundOnly = false) {
     let best = -Infinity;
     for (const e of platE) {
       const lx = x - e.x, lz = z - e.z;
       if (lx * lx + lz * lz > e.r * e.r) continue;
       for (const { pts, h, slope: s, d } of e.plat) {
+        if (groundOnly && !(s && e.walkSlope) && (d == null || d < 0 || d > .55)) continue;
         let inside = false;
         for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
           const [ax, az] = pts[i], [bx, bz] = pts[j];

@@ -35,8 +35,10 @@ Footing depth accommodates the uneven height_-1_-1.bin tile below the SW wing.
 approxDims and estimated facade. Bay spacing, proportions and setbacks are
 estimated by cross-checking the visible corners, roof and column centres in
 several views, not survey data. Back wall, plant, hidden side doors and night
-levels are inferred. Original abstract reliefs, fretwork and unlettered light
-boxes replace the artworks, display programme, event lighting and advertising.
+levels are inferred. The east facade follows the stone courses, bronze
+door mullions, three display lights and fluted soffit of the official photos.
+The interior visible through the glazing and the two stone reliefs are original
+approximations. No posters, artworks, event lighting or signs are reproduced.
 Mesh and material export adapted from scripts/gwanghwamun/gen_square.py (MIT).
 """
 
@@ -113,14 +115,14 @@ def masonry():
         k[y == a + 1] += 7
     # The grain repeats inside the bonded stone courses. Keep the coarse
     # variation while avoiding a full atlas of independent high frequencies.
-    k += np.tile(rng.integers(-2, 3, (32, 32)), (4, 8)) * 2
-    k += np.rint(1.5 * np.cos((x + y * 2) * pi / 16))
+    k += np.tile(rng.integers(-2, 3, (16, 16)), (8, 16)) * 2
+    k += np.rint(1.5 * np.cos((x + y * 2) * pi / 8))
     return texture('Dressed_granite', np.repeat(k[:, :, None], 3, axis=2))
 
 
 def fretwork():
     """A continuous diagonal key fret. Small bevel and occlusion in a repeating cell."""
-    n = 240
+    n = 220
     y, x = np.mgrid[:n, :n].astype(float) / n
     u, v = (x + y) * 5, (y - x) * 5
     # Each half of a long rail ends in a stepped hook. Alternating the
@@ -136,48 +138,192 @@ def fretwork():
                 d = np.maximum(np.maximum(x0 - a, a - x1), np.maximum(y0 - b, b - y1))
                 dist = np.minimum(dist, d)
             a, b = b, -a
-    strip = np.clip((.195 - dist) * 27, 0, 1)
+    strip = np.clip((.218 - dist) * 27, 0, 1)
     bevel = np.clip(2.7 * (np.roll(strip, -2, 0) - np.roll(strip, 2, 0)), -1, 1)
     shaded = np.roll(strip, (4, -3), (0, 1))
-    def paint(panel, metal, shade):
-        k = strip * (1 - .25 * np.abs(bevel) - .18 * bevel)
-        return (np.array(panel) * ((1 - strip) * (1 - shade * shaded))[:, :, None]
-                + np.array(metal) * k[:, :, None])
-    return (texture('Bronze_keys', paint((54, 44, 39), (244, 226, 198), .48)),
-            texture('Key_reflections', paint((58, 23, 9), (166, 94, 45), .3)))
+    # A shared image supplies both albedo and the weaker amber night tint.
+    # This frees the second daylight map for the entrance and colonnade.
+    k = strip * (1 - .17 * np.abs(bevel) - .13 * bevel)
+    colour = (np.array((47, 35, 25)) * ((1 - strip) * (1 - .55 * shaded))[:, :, None]
+              + np.array((255, 218, 157)) * k[:, :, None])
+    return texture('Bronze_keys', colour)
+
+
+# Fallback texel between the shaft and soffit tiles on the 256-square atlas.
+PLAIN = (124.5/256, 238.5/256)
+
+
+def tile(x0, x1, y0, y1, u=0., v=0., s=1., t=1., height=256):
+    return [((x0+.5 + (x1-x0)*a)/256, (y0+.5 + (y1-y0)*b)/height)
+            for a, b in ((u, v), (s, v), (s, t), (u, t))]
+
+
+def foyer(evening=False):
+    """An original, shallow view through one bay. No extra wall or alpha.
+
+    A second line of doors sits behind the brass frames. A broad reflection of
+    the square crosses the glass by day, while at night the inner doors, cove
+    lighting and floor reflections dominate. These are inferred, not a survey
+    of the foyer. Keep the sill and rail at the same level in both textures.
+    """
+    y, x = np.mgrid[0:124, 0:256]
+    top = y > 88
+    frame = ((x + 17) % 55 < 3)
+    pilaster = (x < 23) | (x > 227) | ((x > 134) & (x < 148))
+    # Warm stone floor and dark insets, airlock rails and ceiling reveals.
+    k = 81. + 38 * (1 - y / 124)
+    k += 22 * (y < 22) + 18 * (y <= 12)
+    k += 46 * pilaster - 23 * (frame & (y > 20) & (y < 83))
+    k -= 44 * ((y > 20) & (y < 64) & ~pilaster)
+    k -= 23 * ((y > 65) & (y < 83) & ~pilaster)
+    k -= 36 * ((y >= 83) & (y < 91))
+    k += 24 * (((x+20) % 55 < 1) & (y > 20) & (y < 83))
+    k += 54 * (((y >= 63) & (y <= 65) | (y == 82)) & ~pilaster)
+    k += 43 * ((y >= 21) & (y <= 22))
+    k -= 19 * ((y > 14) & (y < 16))
+    k -= 42 * ((x > 152) & (x < 174) & (y > 22) & (y < 46))
+    k += 74 * ((x > 154) & (x < 172) & (y > 30) & (y < 44))
+    # The brass safety band, pushed behind the actual handles.
+    k += 61 * ((y >= 42) & (y < 44)) + 44 * (y == 39)
+    dx = (x-39) % 84 - 42.
+    k += 68 * np.exp(-(dx/27)**2) * np.exp(-((y-72)/18)**2)
+    k += 39 * np.exp(-(dx/26)**2) * np.exp(-((y-10)/16)**2)
+    k += 114 * ((abs(dx)<11) & (y >= 75) & (y < 78))
+    k += 95 * ((abs(dx)<24) & (y >= 103) & (y < 106))
+    k += 56 * (y == 118) - 32 * (y > 118) - 23 * (y == 97)
+    k -= 29 * (((x+4)%32 < 1) & top)
+    # Vertical reflected faces of the portico, with a break at the rail.
+    r = 42 + y * .28 + 13 * np.cos(x * pi / 92)
+    r += 48 * (abs(x-51) < 9) + 27 * (abs(x-48) < 5)
+    r += 40 * (abs(x-202) < 14) - 18 * (abs(x-222) < 5)
+    r += 44 * ((y > 27) & (y < 40)) - 22 * (y < 25)
+    r += 39 * ((y >= 64) & (y < 82)) + 25 * (y > 107)
+    r -= 26 * (((x-4) % 64 < 6) | ((x+7) % 64 > 59))
+    k, r = np.rint(k/10)*10, np.rint(r/10)*10
+    warm = np.maximum(6, k[:, :, None])
+    cool = np.maximum(5, r[:, :, None])
+    if evening:
+        return warm * [1., .75, .49] + cool * [.10, .14, .19]
+    return warm * [.82, .68, .50] + cool * [.58, .78, .89]
+
+
+def footprint(depth, offset):
+    """Soft shadow outside the granite base. Metres from the door line and column centre."""
+    return np.exp(-np.maximum(0, np.hypot(51.15-LOBBY-depth, offset)-1.03)*1.72)
+
+
+def entrance(depth, offset):
+    dx = np.maximum(0, depth-2.53)
+    dz = np.maximum(0, PITCH/2-offset-1.93)
+    return np.exp(-np.hypot(dx, dz)*3.81)
+
+
+def portal_map():
+    """Daylight atlas, pixel coordinates from the lower left as in Blender."""
+    rgb = np.full((256, 256, 3), 247., dtype=float)
+    rgb[:124] = foyer()
+    rgb[124:128] = rgb[123]
+    # A narrow darker joint at the back edge of each tread.
+    y, x = np.mgrid[:8, :256]
+    k = 246 - 20*(x%10 == 0) - 19*(y<2) + ((x//10*7)%11-6)
+    rgb[128:136] = k[:, :, None]
+    # The two flanks use the same stone coursing, mirrored across the portal.
+    y, x = np.mgrid[0:120, 0:88]
+    p = 247. - 11*(x%11 == 0) - 14*(y%7 == 0)
+    p += ((x//11*7 + y//7*3)%9-4)
+    p -= 64*np.maximum(0, (y-94)/25)**2
+    p -= 9*((x<3) | (x>84))
+    p -= 46*carving_shadow
+    rgb[136:, :88] = p[:, :, None]
+    # Cut stone on each shaft. Dressed blocks and the main metal joints have
+    # separate widths. Treat both edges as bevels so they survive minification.
+    y, x = np.mgrid[0:120, 0:28]
+    q = 247. - 18*(y%6 == 1) + 5*(y%6 == 2)
+    q += 4*((y//6*3 + x//14)%3-1)
+    q -= 15*(x==14) + 24*((x<2) | (x>25))
+    q -= 58*((y==38) | (y==79)) - 14*((y==39) | (y==80))
+    q -= 29*np.maximum(0, (y-107)/12)**2 + 37*np.maximum(0, (11-y)/11)**2
+    rgb[136:, 92:120] = q[:, :, None]
+    # One half bay can be mirrored at the foot of the column. Only two of the
+    # seven entrance bays have a projecting brass vestibule at the other end.
+    y, x = np.mgrid[:40, :128]
+    depth = (x-2)/123 * (51.97-LOBBY)
+    offset = (y-2)/35 * PITCH/2
+    k = 192 + 52*(x/127)**2
+    k -= 24 * ((x+4)%14 == 0) + 18 * ((y+4)%11 == 0)
+    k += ((x//14 * 5 + y//11 * 7)%11 - 5)
+    k -= 96*footprint(depth, offset) + 44*np.exp(-x/12)
+    k -= 38*np.exp(-depth*1.9 - np.maximum(0, offset-.31)*2.81)
+    rgb[136:176,128:] = np.rint(k/4)[:, :, None]*4
+    rgb[176:216,128:] = np.rint((k - 88*entrance(depth, offset))/4)[:, :, None]*4
+    # Fluted boards beneath the portico.
+    y, x = np.mgrid[0:36, 0:104]
+    k = 164. - 52*(y%3 == 0) + 14*(y%3 == 1)
+    k += 26*np.sin(x/35) - 23*(x%19==2)
+    rgb[220:,128:232] = np.rint(k/6)[:, :, None] * [6.,5.4,4.8]
+    # Seven fine louvres on each roof grille, previously separate flat strips.
+    y, x = np.mgrid[0:36, 0:20]
+    k = np.take([135, 94, 185, 173], (y+1)%4)
+    k = np.where((x<3) | (x>16) | (y<4) | (y>31), 129, k)
+    rgb[220:, 236:] = k[:, :, None]*[.97, 1., .965]
+    return texture('Arcade_daylight', rgb)
+
+
+# Trace the profiles of the ribbons onto the adjacent granite, before export.
+# The motifs are hand drawn sweeps, not images or tracings of the two sculptures.
+carving_shadow = np.zeros((120, 88))
+row, col = np.mgrid[0:120,0:88]
+wall_u = (col-1) / 85 * (OUTER-INNER) - (OUTER-INNER)*.5
+wall_h = 6.08 + (row-1)/117 * (SOFFIT-6.08)
+
+
+def spread(points):
+    for (a,b,w), (u,v,q) in zip(points, points[1:]):
+        dx, dy = u-a, v-b
+        x, y = wall_u-a-.09, wall_h-b+.16
+        t = np.clip((dx*x + dy*y)/(dx*dx+dy*dy), 0, 1)
+        r2 = (x-dx*t)**2 + (y-dy*t)**2
+        penumbra = w+t*(q-w)+.14
+        np.maximum(carving_shadow, np.exp(-r2/penumbra**2), out=carving_shadow)
+
+
+def display_lights():
+    """Light from the wall-mounted hoods over each display case."""
+    v, u = np.mgrid[0:19, 0:111]
+    dx = ((u+1)%37 - 18.)/(11 + (18-v)*.63)
+    pool = np.exp(-dx*dx) * np.clip((v+3)/16, .25, 1.)
+    return (54 + 7*np.rint(13*pool))[:, :, None]*[1., .79, .55]
 
 
 def lamp_ramp():
     """UV selects the night brightness independently of the daylight tint."""
     # The coloured soffit casts a cooler band above the warm pendants.
-    # Sample three strips through one second UV set on the existing glow
-    # batch. The original granite remains on the daylight coordinates.
+    # One image packs the smooth colour ramp, the display cases, both
+    # versions of the landing, and the view through the glass.
     rgb = np.zeros((192, 256, 3), float)
     ramp = np.linspace(0, 1, 256)[:, None]
     # The shafts and piers traverse the gradient vertically. Hard boundaries
     # here read as stripes half way up a continuous piece of stone.
-    stops = [[236, 232, 219], [255, 209, 147], [122, 216, 227]]
+    stops = [[239, 232, 219], [255, 212, 162], [183, 199, 219]]
     hue = np.stack([np.interp(np.arange(54), [7, 24, 40], band)
                     for band in zip(*stops)], axis=1)
     rgb[:54] = ramp * hue[:, None]
-    # Procedural view through four panes, with warm pools under the ceiling
-    # fixtures, a second row of surrounds and dim reflections on the floor.
-    # Keep a gutter around the three light ramps for mip filtering.
-    y, x = np.mgrid[:128, :256]
-    dx = (x + 32) % 64 - 32.
-    k = 45 + y * .43 - 27 * (y < 31)
-    k += 31 * np.exp(-((dx/19)**2 + ((y - 64)/48)**2))
-    k -= 36 * ((y > 30) & (y < 99) & ((x + 13) % 51 < 4))
-    k -= 23 * ((y >= 86) & (y <= 94))
-    k -= 19 * ((x + 9) % 33 < 2)
-    k += 17 * ((y > 24) & (y < 40)) + 14 * ((y > 95) & (y < 103))
-    k += 39 * np.exp(-(dx/17)**2) * np.exp(-((y-22)/16)**2)
-    k += 94 * ((y > 111) & (y < 117) & (abs(dx) < 17))
-    k += 35 * np.exp(-((dx/26)**2 + ((y-114)/14)**2))
-    rgb[64:] = np.clip(k, 18, 246)[:, :, None] * [1., .80, .56]
-    rgb[54:64] = rgb[64]
+    rgb[66:190] = foyer(evening=True)
+    # The landing and warm lobby spill occupy a short horizontal strip.
+    # The short axis maps to depth. Grazing views from the lower steps thus
+    # sample across the bay without pulling the neighbouring regions into it.
+    y, x = np.mgrid[0:19, 0:64]
+    reach = (y-3)/12
+    depth, offset = reach*(51.97-LOBBY), (x-3)/57*PITCH/2
+    k = 133 - 57*reach - 58*footprint(depth, offset)
+    k += 8*(1-reach)*np.cos(offset*2*pi/PITCH) + 13*np.cos(y/1.1)*np.exp(-y/6)
+    for a in (128, 192):
+        light = k if a == 128 else k - 74*entrance(depth, offset)
+        rgb[45:64, a:a+64] = (np.rint(light/5)*5)[:, :, None] * [1., .84, .65]
+    rgb[45:64, :111] = display_lights()
+    rgb[64:66] = rgb[66]
+    rgb[-2:] = rgb[-3]
     return texture('Porch_lighting', rgb)
-
 
 
 class Mesh:
@@ -189,7 +335,9 @@ class Mesh:
         self.v, self.f, self.c, self.uv = [], [], [], []
         self.lamp_uv = []
 
-    def face(self, pts, c, normal, k=1., uv=None, light=.65, granite=None, lobby=None):
+    def face(self, pts, c, normal, k=1., uv=None, light=.65, day_uv=None, lamp_uv=None):
+        # The glow batch has a second UV set. A constant light or an existing
+        # ramp coordinate selects its intensity unless the face has a night tile.
         n = (Vector(pts[1]) - Vector(pts[0])).cross(Vector(pts[2]) - Vector(pts[0]))
         assert n.length_squared > 1e-12, (self.name, pts)
         if uv is None:
@@ -200,8 +348,8 @@ class Mesh:
             elif self is glow:
                 uv = [(light, .5)] * len(pts)
         if self is glow:
-            self.lamp_uv.extend(lobby or [(x, y * .25) for x, y in uv])
-            uv = granite or [(.14, .16)] * len(pts)
+            self.lamp_uv.extend(lamp_uv or [(x, y * .25) for x, y in uv])
+            uv = day_uv or [PLAIN] * len(pts)
         start = len(self.v)
         order = tuple(range(start, start + len(pts)))
         self.f.append(order if n.dot(Vector(normal)) > 0 else order[::-1])
@@ -266,7 +414,15 @@ class Mesh:
                 ref = nt.nodes.new('ShaderNodeUVMap')
                 ref.uv_map = coords.name
                 nt.links.new(ref.outputs['UV'], tx.inputs['Vector'])
-            nt.links.new(tx.outputs['Color'], p.inputs['Emission Color'])
+            lamp = tx.outputs['Color']
+            if self is keys:
+                tint = nt.nodes.new('ShaderNodeMix')
+                tint.data_type, tint.blend_type = 'RGBA', 'MULTIPLY'
+                tint.inputs['Factor'].default_value = 1
+                nt.links.new(lamp, tint.inputs[6])
+                tint.inputs[7].default_value = (1, .63, .34, 1)
+                lamp = tint.outputs[2]
+            nt.links.new(lamp, p.inputs['Emission Color'])
             p.inputs['Emission Strength'].default_value = strength
         me.materials.append(mat)
         ob = bpy.data.objects.new(self.name, me)
@@ -278,7 +434,7 @@ stone = Mesh('Sejong_Granite', .8, .01)
 # Both the cool opaque panes and the bronze surrounds are reflective.
 # Give them one PBR batch, distinct vertex tints and the same shadow pass.
 trim = glass = Mesh('Sejong_Bronze_and_glass', .46, .25)
-keys = Mesh('Sejong_Fret_glow', .56, .18)
+keys = Mesh('Sejong_Fret_glow', .39, .055)
 glow = Mesh('Sejong_Lobby_glow', .32, .13)
 
 
@@ -331,7 +487,31 @@ def podium():
                               (-22, 36, -36.45, 34.1, LANDING),
                               (-58.81, -22, -36.16, 12, 1.74),
                               (-51, -22, 12, 25.48, 1.05)):
-        stone.box(x0, x1, z0, z1, FOOT, y, GRANITE, omit='b')
+        stone.box(x0, x1, z0, z1, FOOT, y, GRANITE, omit='bt' if x0 == 36 else 'b')
+    lo = AXIS-3*PITCH
+    hi = AXIS+3*PITCH
+
+    def slab(mesh, a, b, z0, z1, c, **kw):
+        mesh.face([(a, LANDING, z0), (b, LANDING, z0),
+                   (b, LANDING, z1), (a, LANDING, z1)], c, UP, **kw)
+
+    slab(stone, 36, LOBBY, AXIS-35.3, 34.2, GRANITE)
+    for a, b in ((AXIS-35.3, lo), (hi, 34.2)):
+        slab(stone, LOBBY, 51.97, a, b, GRANITE)
+    # Match the contact shadow to the two projected door fronts. Half-bays
+    # taper slightly from the vestibule axis to the wider column spacing.
+    for j in range(6):
+        z = AXIS + PITCH*(j-2.5)
+        for sign in (-1, 1):
+            i = j if sign < 0 else j+1
+            vestibule = i in (2, 4)
+            at_step = z + sign*PITCH/2
+            at_door = AXIS + (i-3)*2*INNER/7 if vestibule else at_step
+            x, shift = (195, 40) if vestibule else (131, 0)
+            tint = tile(x, x+57, 48, 60, height=192)
+            glow.face([(LOBBY, LANDING, z), (51.97, LANDING, z),
+                       (51.97, LANDING, at_step), (LOBBY, LANDING, at_door)], 0xe6e1d8, UP,
+                      day_uv=tile(130, 253, 138+shift, 173+shift), lamp_uv=[tint[k] for k in (0, 3, 2, 1)])
     # Use shallow treads, with the last riser sunk just beneath the live terrain.
     for i in range(5):
         a, b = 51.97 + i * .404, 51.97 + (i + 1) * .404
@@ -343,8 +523,9 @@ def podium():
             vertices = [front.point(d, u, level) for d, u in ((a,lo),(b,lo),(b,hi),(a,hi))]
             wash = [((.29 - .074*(x - 51.97)) * (1 if abs(z) < 20 else .27), .5)
                     for x, _, z in vertices]
+            tread = tile(1, 251, 129, 134, s=(hi-lo)/38)
             glow.face(vertices, GRANITE, UP, .93, uv=wash,
-                      granite=[(x/5.2, z/2.98) for x, _, z in vertices])
+                      day_uv=[tread[k] for k in (0, 3, 2, 1)])
         front.panel(trim, b + .004, -31.32, 31.32, level - .061, level - .023, PEWTER)
         front.block(trim, b - .057, b + .006, -31.35, 31.35, level - .026, level + .0025,
                     0xd8d4ca, omit='wbe')
@@ -359,7 +540,7 @@ def podium():
     for i in range(5):
         a, b = 35.3 + i * .45, 35.3 + (i + 1) * .45
         y = LANDING - .165 * (i + 1)
-        north.block(stone, a, b, 36, 51.96, -.54, y, GRANITE, omit='b')
+        north.block(stone, a, b, 36, 51.96, -.54, y, GRANITE, omit='bs')
     south.block(stone, 24.32, 33.9, 18.57, 36.02, .785, 5.93, SHADE, omit='b')
     south.block(stone, 24.32, 34.39, 36.02, 42.3, .785, 5.93, SHADE, omit='b')
     for i in range(4):
@@ -371,7 +552,7 @@ def podium():
         x0 = 36.03 + 4.25 * j
         x1 = x0 + 4.25
         y = 6.98 - 1.35 * j
-        south.block(stone, 34.4, 39, x0, x1, FOOT, y, GRANITE, omit='b')
+        south.block(stone, 34.4, 39, x0, x1, FOOT, y, GRANITE, omit='bt' if not j else 'btw')
         south.block(trim, 34.38, 39.04, x0, x1, y, y + .1, SHADE, omit='b')
         south.block(trim, 34.83, 38.61, x0 + .32, x1 - .32, y + .1, y + .29,
                     0x637444, omit='b')
@@ -413,10 +594,16 @@ def column(x, z, base):
                 if shaft and (n[0] > -.2 if x > 42 else n[2]*(z-AXIS) > -1):
                     # The rear facets still cast shadows. The outer facets
                     # pick up warm downlight falling off towards the plinth.
-                    t = .77 + .23 * abs(n[0] if x > 42 else n[2])
-                    wash = [((.23+.4*((pt[1]-base)/(16.76-base))**2)*t,
+                    t = .76 + .24 * abs(n[0] if x > 42 else n[2])
+                    wash = [((.35+.25*((pt[1]-base)/(16.76-base))**2)*t,
                              .15+.35*(pt[1]-base)/(16.76-base)) for pt in q]
-                    glow.face(q, c, n, (tint[0], tint[0], tint[1], tint[1]), uv=wash, granite=uv)
+                    surface = [(u/256, (137.5 + 117*(p[1]-base-.24)/(16.52-base))/256)
+                               for u, p in zip((93.5, 118.5, 118.5, 93.5), q)]
+                    glow.face(q, c, n, (tint[0], tint[0], tint[1], tint[1]),
+                              uv=wash, day_uv=surface)
+                elif mesh is stone and a[0][1] < base+.23:
+                    glow.face(q, c, n, day_uv=tile(94,117,139,142),
+                              uv=[(.22 + .53*(p[1]-base), .47) for p in q])
                 elif mesh is stone and 17.28 < a[0][1] < 18.21:
                     wash = [(.38 + .29 * (p[1] - 17.28), .5) for p in q]
                     glow.face(q, SHADE, n, uv=wash)
@@ -428,7 +615,7 @@ def column(x, z, base):
     band(stone, root, foot, SHADE)
     band(stone, foot, ring(base + .24, .995, .416), PALE)
     a = ring(base + .24, .995, .416)
-    for y, rad, low, high in ((11.45, .89, .91, 1.), (16.76, .836, 1., .81)):
+    for y, rad, low, high in ((11.45, .89, .81, 1.), (16.76, .836, 1., .74)):
         b = ring(y, rad, rad * .418)
         band(stone, a, b, PALE, (low, high), True)
         a = b
@@ -456,45 +643,51 @@ def corner_pier(side):
     p = side.sign
     x0, x1, x2 = 39.13, 50.72, PIER
     z0, z1 = sorted((AXIS + p * INNER, AXIS + p * OUTER))
-    stone.box(x0, x1, z0, z1, LANDING - .05, 3.76, SHADE, omit='bt')
+    stone.box(x0, x1, z0, z1, LANDING - .05, 3.76, SHADE, omit='bte')
     stone.box(x0, x2, z0, z1, 6.08, SOFFIT, STONE, omit='bte')
-    # Grazing light across the corner stone. Keep the relief dark in
-    # front of it, with no event projection or additional geometry.
+    # Grazing light across the corner stone, without event projections.
     pts = [(x2, 6.08, z0), (x2, 6.08, z1), (x2, SOFFIT, z1), (x2, SOFFIT, z0)]
-    glow.face(pts, STONE, EAST, uv=[(.33, .83), (.33, .83), (.34, .15), (.34, .15)],
-              granite=[(z/5.2, y/2.98) for _,y,z in pts])
-    stone.face([(x1, 3.76, z0), (x1, 3.76, z1), (x2, 6.08, z1), (x2, 6.08, z0)],
-               STONE, (1, -1, 0), (.8, .8, 1., 1.))
+    stone_uv = tile(1, 86, 137, 254, 0 if p > 0 else 1, 0, 1 if p > 0 else 0, 1)
+    glow.face(pts, STONE, EAST, uv=[(.38, .62), (.38, .62), (.24, .19), (.24, .19)],
+              day_uv=stone_uv)
+    # Stretch clean shaft tiles over the recessed plinth and chamfer. Keep
+    # the cast shadows of the relief on the vertical face above the chamfer.
+    for i in range(4):
+        a = z0 + i * (z1-z0)/4
+        b = a + (z1-z0)/4
+        glow.face([(x1, LANDING-.05, a), (x1, LANDING-.05, b), (x1, 3.76, b), (x1, 3.76, a)],
+                  SHADE, EAST, day_uv=tile(93, 118, 139, 164),
+                  uv=[(.25, .46), (.25, .46), (.14, .46), (.14, .46)])
+        glow.face([(x1, 3.76, a), (x1, 3.76, b), (x2, 6.08, b), (x2, 6.08, a)],
+                  STONE, (1, -1, 0), (.8, .8, 1., 1.), day_uv=tile(93, 118, 139, 164),
+                  uv=[(.16, .46), (.16, .46), (.24, .46), (.24, .46)])
     stone.face([(x0, 3.76, z0), (x0, 3.76, z1), (x0, 6.08, z1), (x0, 6.08, z0)],
                SHADE, WEST)
     for z, n in ((z0, NORTH), (z1, SOUTH)):
         stone.face([(x0, 3.76, z), (x1, 3.76, z), (x2, 6.08, z), (x0, 6.08, z)], STONE, n)
-    # No programme, trademarks or text. The two display boxes carry an
-    # original, low-contrast abstract wave on a dark background.
+    # Recessed notice panels with three downlights. The event posters vary
+    # throughout the year. Show the backing, with no invented sign or logo.
     u = p * (INNER + OUTER) * .5
-    front.block(trim, x1 - .03, x1 + .26, u - 3.7, u + 3.7, 1.1, 3.57, FRAME, omit='w')
-    front.panel(glow, x1 + .273, u - 3.56, u + 3.56, 1.23, 3.44, 0x50616a,
-                k=(.55, .7, 1.15, .78), uv=[(.195, .5), (.27, .5), (.48, .5), (.3, .5)])
-    for j in range(4):
-        def wave(t, top):
-            y = 1.58 + .34*j + (.21 + .06*j)*sin(2*pi*t + .52*j)
-            return front.point(x1 + .284 + .008*j, u + p*6.99*(t-.5), y + top*(.035 + .14*t))
-        for i in range(16):
-            a, b = i/16, (i+1)/16
-            glow.face((wave(a, 0), wave(b, 0), wave(b, 1), wave(a, 1)),
-                      0xc9b896 if j == 1 else 0x91a4ae, EAST, light=.56 + j*.086)
-    front.block(trim, x1 + .24, x1 + .36, u - 3.66, u + 3.66, 1.12, 1.19, PEWTER)
+    front.block(trim, x1-.03, x1+.21, u-2.47, u+2.47, 1.08, 3.52, BRONZE, omit='w')
+    front.panel(glow, x1+.225, u-2.41, u+2.41, 1.14, 3.46, 0xc89f6b,
+                k=(.69, .74, 1., .97), lamp_uv=tile(2,108,47,61,height=192))
+    for offset in (-1.57, 0, 1.57):
+        a = u+offset
+        front.block(trim, x1+.03, x1+.53, a-.034, a+.034, 3.52, 3.62, PEWTER, omit='w')
+        front.block(trim, x1+.32, x1+.64, a-.188, a+.188, 3.46, 3.58, FRAME, omit='b')
+        glow.face([front.point(x1+d, a+b, 3.46) for d,b in
+                   ((.32,-.188),(.32,.188),(.64,.188),(.64,-.188))], 0xe7d3af, DOWN, light=.86)
     for x in (42.4, 46.8):
         side.block(trim, OUTER - .02, OUTER + .09, x - 1.2, x + 1.2,
-                   1.12, 3.57, SHADE, omit='b')
+                   1.12, 3.57, SHADE, omit='b' + side.back)
         side.panel(glass, OUTER + .1, x - 1.07, x + 1.07, 1.18, 3.41, GLASS)
-        side.block(trim, OUTER + .1, OUTER + .17, x - .04, x + .04, 1.18, 3.41, FRAME)
+        side.block(trim, OUTER + .1, OUTER + .17, x - .04, x + .04, 1.18, 3.41, FRAME, omit=side.back)
     relief(p, u)
 
 
 def relief(sign, centre):
     """Original low-relief stone ribbons. Folded surfaces catch oblique light."""
-    def ribbon(path, c):
+    def ribbon(path, c, shared=True):
         samples = []
         for i in range(len(path) - 1):
             a, b, d, e = (path[max(0, min(j, len(path) - 1))] for j in range(i - 1, i + 3))
@@ -502,26 +695,39 @@ def relief(sign, centre):
                 samples.append([.5 * (2*q + (-p+r)*t + (2*p-5*q+4*r-s)*t*t
                                       + (-p+3*q-3*r+s)*t**3) for p, q, r, s in zip(a, b, d, e)])
         samples.append(path[-1])
+        if sign > 0 and shared:
+            spread(samples)
         prev = None
         for j, (u, y, width) in enumerate(samples):
             start, end = samples[max(0, j - 1)], samples[min(len(samples) - 1, j + 1)]
             du, dy = end[0] - start[0], end[1] - start[1]
-            scale = max(.024, width) / sqrt(du*du + dy*dy)
+            scale = max(.024, 1.18*width) / sqrt(du*du + dy*dy)
             section = [front.point(PIER + h, centre + sign*(u + f*dy*scale), y - f*du*scale)
-                       for f, h in ((-1, -.021), (0, .073 + min(.22, width*.44)), (1, -.021))]
+                       for f, h in ((-1, -.021), (0, .039 + min(.18, width*.37)), (1, -.021))]
             if prev:
                 for l in (0, 1):
-                    stone.face((prev[l], section[l], section[l + 1], prev[l + 1]), c, EAST,
-                               .96 if l == 0 else .88)
+                    face = (prev[l], section[l], section[l+1], prev[l+1])
+                    level = .37 - .011*(y-6.) - .067*l
+                    glow.face(face, c, EAST, (.81, .81, 1., 1.) if not l else (.99, .99, .67, .67),
+                              uv=[(level+.24*(x-PIER), .34) for x,_,_ in face])
             prev = section
-    ribbon([(-2.5, 17.35, .04), (-1.27, 16.19, .17), (.62, 14.42, .12), (1.8, 12.12, .22),
-            (1.6, 10.53, .3), (.56, 9.20, .43), (-1.4, 9.38, .23), (-2.18, 10.7, .04)], STONE)
+    ribbon([(-2.5, 17.35, .04), (-2.02, 16.19, .17), (-.02, 14.42, .21), (1.44, 12.12, .34),
+            (1.48, 10.53, .32), (.56, 9.20, .43), (-1.4, 9.38, .23), (-2.18, 10.7, .04)], STONE)
     ribbon([(1.36, 17.52, .02), (2.3, 15.25, .13), (2.74, 12.13, .15), (2.22, 9.55, .23),
             (.53, 8.22, .2), (-1.25, 8.04, .025)], PALE)
     ribbon([(-2.17, 11.37, .04), (-1.44, 11.03, .2), (-.08, 11.19, .24), (1., 12.45, .25),
             (.25, 13.44, .23), (-.8, 13.06, .16), (-1.08, 12.05, .03)], PALE)
     ribbon([(-2.84, 10.29, .04), (-1.93, 10.7, .25), (-.51, 9.95, .34), (.79, 10.11, .21),
             (1.22, 10.61, .04)], 0xf0ebdf)
+    ribbon([(-.81, 17.97, .022), (-.04, 15.84, .19), (.89, 14.15, .14),
+            (1.99,12.54,.13), (2.01,10.21,.22), (1.4,9.04,.19), (.66,8.74,.04)], PALE)
+    ribbon([(-2.94, 14.69, .02), (-2.88, 13.56, .09), (-2.36,12.97,.18),
+            (-2.,12.23,.11), (-2.63,11.95,.018)], STONE)
+    ribbon([(.1, 17.53, .02), (.78, 15.65, .17), (1.73, 14.12, .16),
+            (2.3, 11.89, .11), (2.18, 10.88, .04)], STONE)
+    ribbon([(3.15, 12.43, .016), (3.31, 10.75, .12), (3., 9.32, .09),
+            (2.17, 8.66, .05), (2.86, 8.19, .04), (2.57, 7.19, .08),
+            (1.67, 7.01, .035)], STONE)
     # Two simple dancer silhouettes in different poses. Model only the sweep of
     # the fabric, leaving out the faces and iconography of the existing carvings.
     def bead(u, y, w, h):
@@ -529,16 +735,16 @@ def relief(sign, centre):
             return front.point(PIER + d, centre + sign*(u + r*w*cos(t)), y + r*h*sin(t))
         for j in range(10):
             a, b = j*pi/5, (j + 1)*pi/5
-            stone.face((point(a, 1, -.01), point(b, 1, -.01), point(b, .78, .29),
-                        point(a, .78, .29)), STONE, EAST, .87)
-            stone.face((point(a, .78, .29), point(b, .78, .29), point(0, 0., .36)),
-                       PALE, EAST)
+            glow.face((point(a, 1, -.01), point(b, 1, -.01), point(b, .78, .29),
+                       point(a, .78, .29)), STONE, EAST, .87, light=.265)
+            glow.face((point(a, .78, .29), point(b, .78, .29), point(0, 0., .36)),
+                      PALE, EAST, light=.37)
     bead(-1.41, 10.81, .304, .34)
     bead(-1.21, 11.12, .152, .151)
     ribbon([(-1.53, 10.63, .07), (-1.29, 10.30, .21), (-.97, 10.22, .22),
             (-.47, 9.69, .36), (.18, 9.52, .28), (1.09, 9.74, .04)], STONE)
     ribbon([(-1.04, 10.18, .14), (-1.56, 10.22, .13),
-            (-1.98, 10.56 + .32*sign, .1), (-2.67, 10.88 + .67*sign, .047)], PALE)
+            (-1.98, 10.56 + .32*sign, .1), (-2.67, 10.88 + .67*sign, .047)], PALE, shared=False)
     ribbon([(-1.03, 10.34, .1), (-.36, 10.6, .13), (-.09, 11.13, .09),
             (.42, 11.22, .04)], PALE)
 
@@ -559,10 +765,11 @@ def diamond_screen(side, d, a, b):
             pts = [(aa - .048, y0 + low), (aa + .048, y0 + low),
                    (bb + .048, y0 + high), (bb - .048, y0 + high)]
             side_pts = [side.point(depth, x, y) for x, y in pts]
-            trim.face(side_pts, 0xcab691, side.normal, (.85, 1., 1., .85))
-            # The foreground battens stand off the back grid. The dark
-            # return should be seen from the pavement below, not the roof.
-            if slope > 0:
+            k = .82 + .18*cos(u*2*pi/PITCH)
+            trim.face(side_pts, 0xffc988, side.normal, (.79*k, k, k, .68*k))
+            # The foreground battens stand off the back grid. Keep the
+            # dark returns on the main facade where these are prominent.
+            if slope > 0 and side == front:
                 trim.face([side_pts[1], side_pts[2], side.point(d, *pts[2]),
                            side.point(d, *pts[1])], BRONZE, DOWN)
 
@@ -571,21 +778,39 @@ def door_bay(side, d, u, width, y, top, vestibule=False):
     a, b = u - width/2, u + width/2
     lintel = y + 2.36
     side.panel(glass, d, a, b, y, top, GLASS, k=(.73, .73, 1.21, 1.21))
-    side.returns(trim, d, d + .164, a, b, y, top, BRONZE)
-    side.block(trim, d + .02, d + .21, a, b, lintel, lintel + .22, BRASS, omit=side.back)
-    side.block(trim, d + .02, d + .165, a, b, y, y + .12, 0x9d8c75, omit='b' + side.back)
+    # The jambs and threshold cover three of the four inner returns, and
+    # each end of the transom meets a stone divider.
+    trim.face([side.point(d+r, u, top) for r,u in ((0,a),(0,b),(.164,b),(.164,a))],
+              BRONZE, DOWN, .62)
+    omit = side.back + ('ns' if side == front else 'ew')
+    if side == front:
+        side.panel(glow, d+.21, a, b, lintel, lintel+.22, 0xffbe63,
+                   uv=[(.34,.51),(.35,.51),(.23,.51),(.23,.51)])
+    side.block(trim, d + .02, d + .21, a, b, lintel, lintel + .22, 0xefa951,
+               omit=omit + ('e' if side == front else ''))
+    side.block(trim, d + .02, d + .165, a, b, y, y + .12, 0x9d8c75, omit='b' + omit)
+    reflect = round(u/width) % 2
     for i in range(5):
         j = a + width*i/4
-        side.block(trim, d, d + .17, j - .043, j + .043, y + .1, top, BRONZE, omit='tb' + side.back)
+        side.block(trim, d, d + .17, j - .043, j + .043, y + .1, top, 0xbd8a53, omit='tb' + side.back)
         if i < 4:
             dx = width/4
-            uv = [((i+u)*.24 + .02, v) for u,v in ((0,.36),(1,.36),(1,.975),(0,.975))]
-            side.panel(glow, d + .021, j + .05, j + dx - .05, y + .13, lintel - .06, GLASS,
-                       k=(.66, .79, 1., 1.17), lobby=uv)
+            lo, hi = i/4, (i+1)/4
+            if reflect:
+                lo, hi = 1.-lo, 1.-hi
+            side.panel(glow, d + .021, j + .05, j + dx - .05, y + .13, lintel - .06,
+                       0xfffcf6, k=(.92, .92, 1., 1.),
+                       day_uv=tile(2, 253, 2, 82, lo, 0, hi),
+                       lamp_uv=tile(2, 253, 68, 148, lo, 0, hi, height=192))
             side.panel(glow, d + .025, j + .05, j + dx - .05, lintel + .24, top - .04,
-                       0x695744, light=.36)
+                       0xdfdad2, k=(.96, .96, .55, .55),
+                       day_uv=tile(2, 253, 90, 122, lo, 0, hi),
+                       lamp_uv=tile(2, 253, 156, 188, lo, 0, hi, height=192))
     for j in (u - .15, u + .15):
-        side.block(trim, d + .17, d + .25, j - .028, j + .028, y + .74, y + 1.38, BRASS)
+        if side == front:
+            side.panel(glow, d+.25, j-.028, j+.028, y+.74, y+1.38, 0xffda8d, light=.33)
+        side.block(trim, d + .17, d + .25, j - .028, j + .028, y + .74, y + 1.38,
+                   0xffda8d, omit='e' if side == front else '')
         # Visible sides of each pull's small offsets. Their ends are inside
         # the frame and grip, and the paired inner faces meet the door stile.
         for h in (.77, 1.36):
@@ -598,14 +823,20 @@ def door_bay(side, d, u, width, y, top, vestibule=False):
         hw, inset = 1.89, d + 2.43
         side.block(trim, d + .05, inset + .105, u - hw - .08, u + hw + .08,
                    lintel + .08, lintel + .36, BRASS)
-        side.block(glass, d + .235, inset, u - hw, u + hw, y + .04, lintel + .08,
-                   0x45545d, omit='tb')
+        side.block(glass, d + .235, inset, u - hw, u + hw, y - .016, lintel + .08,
+                   0x45545d, omit='tb' + side.back)
         for end in (-1, 1):
-            uv = [(.5 + end*t, v) for t,v in ((0,.36),(.47,.36),(.47,.975),(0,.975))]
+            lo = 0 if end < 0 else .5
             side.panel(glow, inset + .012, u + min(0, end*hw) + .05, u + max(0, end*hw) - .05,
-                       y + .16, lintel, 0x465460, k=(.71, .71, 1.11, 1.11),
-                       lobby=uv if end > 0 else [uv[1],uv[0],uv[3],uv[2]])
+                       y + .16, lintel, 0xd1dfe3,
+                       day_uv=tile(2, 253, 2, 82, lo, 0, lo+.5),
+                       lamp_uv=tile(2, 253, 68, 148, lo, 0, lo+.5, height=192))
             j = u + end*hw
+            n = NORTH if end < 0 else SOUTH
+            glow.face([side.point(x, j+end*.012, h) for x,h in
+                       ((d+.25, y+.17), (inset, y+.17), (inset, lintel), (d+.25, lintel))],
+                      0xbfcad1, n, day_uv=tile(2, 253, 2, 82, .14, 0, .68),
+                      lamp_uv=tile(2, 253, 68, 148, .14, 0, .68, height=192))
             for q in (d + .26, d + 1.31, inset):
                 side.block(trim, q - .06, q + .06, j - .057, j + .057, y, lintel + .09,
                            BRASS, omit='tb')
@@ -622,22 +853,44 @@ def door_bay(side, d, u, width, y, top, vestibule=False):
 def screens(side, d, a, b, floor):
     """Window planes and screens are offset so the public arcade reads in profile."""
     high = 16.96
-    side.panel(glass, d, a, b, 9.65, SOFFIT, RECESS)
     side.panel(glass, d + .025, a, b, high, SOFFIT, 0x333844)
     for i in range(round((b-a) / 1.4)):
         u = a + .65 + i * 1.4
         side.panel(trim, d + .19, u - .036, u + .036, high, SOFFIT, FRAME)
     side.returns(trim, d, d + .29, a, b, 10., high, BRONZE)
     # The screen overlaps the clerestory head, and stops behind the two returns.
-    uv = [(u / 1.79, (y - 10.) / 1.79) for u, y in
-          ((a, 10.), (b, 10.), (b, high), (a, high))]
-    side.panel(keys, d + .262, a, b, 10., high, 0xfff3da, k=(1., 1., .66, .66), uv=uv)
+    # The shaft and sill occlude the repeating brass screen. Join its UVs
+    # across all the bays, while the lighting follows the column positions.
+    def panel_edges(u):
+        dim = .92 if side != front else .91 + .09 * cos(u * 2*pi / PITCH)
+        return dim, .73 * dim
+
+    spans = [a, b]
+    if side == front:
+        spans[1:1] = [i*PITCH/2 for i in range(-6, 7)]
+    for left, right in zip(spans, spans[1:]):
+        f, g = panel_edges(left)
+        h, k = panel_edges(right)
+        uv = [(u/1.79, (y-10.)/1.79) for u, y in
+              ((left, 10.), (right, 10.), (right, high), (left, high))]
+        side.panel(keys, d+.262, left, right, 10., high, 0xffead1, k=(f, h, k, g), uv=uv)
     for y in (9.78, high - .03):
-        side.block(trim, d - .08, d + .325, a, b, y, y + .24, 0x59493b)
+        side.block(trim, d - .08, d + .325, a, b, y, y + .24, 0x98603f)
         side.panel(trim, d + .352, a, b, y + .16, y + .212, BRASS)
+    if side == front:
+        side.block(trim, d+.12, d+1.04, a, b, 9.78, 9.9, 0x89583c, omit='bw')
+        glow.face([side.point(x, z, 9.78) for x,z in
+                   ((d+.12,a),(d+.12,b),(d+1.04,b),(d+1.04,a))],
+                  0xc38962, DOWN, light=.28)
+        for j in range(18):
+            q = a+(b-a)*(j+.5)/18
+            glow.face([side.point(d+x, q+z, 9.763) for x,z in
+                       ((.43,-.085),(.43,.085),(.63,.085),(.63,-.085))],
+                      0xd7c5a2, DOWN, light=.84)
     if side != south:
         side.panel(glass, d, a, b, 4.72, 9.78, GLASS)
-        side.panel(glow, d + .035, a, b, 4.86, 8.41, 0x423a39, light=.175)
+        side.panel(glow, d + .035, a, b, 4.86, 8.41, 0x6a594f,
+                   uv=[(.36,.41),(.36,.41),(.236,.48),(.236,.48)])
         for i in range(int((b - a) / 1.7)):
             u = a + 1.7 * i
             side.block(trim, d, d + .14, u - .045, u + .045, 4.86, 9.78, FRAME, omit='tb' + side.back)
@@ -654,9 +907,14 @@ def screens(side, d, a, b, floor):
         left = a + i * unit
         door_bay(side, d + .02, left + unit/2, unit - .68, floor, head,
                  vestibule=side == front and i in (2, 4))
-        side.block(stone, d - .35, d + .35, left - .34, left + .34, floor - .01, head,
-                   SHADE, .78, 'tb')
-    side.block(stone, d - .35, d + .35, b - .34, b + .34, floor - .01, head, SHADE, .78, 'tb')
+    for i in range(count+1):
+        u = a+i*unit
+        side.block(stone, d - .35, d + .35, u - .34, u + .34, floor - .01, head,
+                   SHADE, .78, side.back + ('tbe' if side == front else 'tb'))
+        if side == front:
+            side.panel(glow, d+.35, u-.34, u+.34, floor-.01, head, SHADE, k=.78,
+                       uv=[(.22,.33),(.22,.33),(.165,.31),(.165,.31)],
+                       day_uv=tile(94,117,138,164))
 
 
 def colonnade():
@@ -671,7 +929,14 @@ def colonnade():
         # Side screens stop against the corner pier before reaching the east face.
         side.block(stone, 24.32, 24.53, 17.50, 18.03, floor, SOFFIT, SHADE, omit='bt')
     # Underside of the roof, with darker outer boards and staggered downlights.
-    trim.box(17.55, 55.44, AXIS - 33.92, AXIS + 33.92, SOFFIT, SOFFIT + .095, 0x776c5f)
+    trim.box(17.55, 55.44, AXIS - 33.92, AXIS + 33.92, SOFFIT, SOFFIT + .095, 0x776c5f, omit='b')
+    trim.face([(x,SOFFIT,AXIS+z) for x,z in ((17.55,-33.92),(42.5,-33.92),
+              (42.5,33.92),(17.55,33.92))], 0xaa9886, DOWN)
+    for i in range(25):
+        a,b = (AXIS-33.92+k*67.84/25 for k in (i, i+1))
+        glow.face([(x, SOFFIT, z) for x,z in ((42.5,a),(55.44,a),(55.44,b),(42.5,b))],
+                  0xc3b8a7, DOWN, day_uv=tile(130,229,222,253),
+                  uv=[(.24,.51),(.15,.51),(.15,.51),(.24,.51)])
     for j in range(49):
         z = AXIS + (j - 24) * 1.35
         trim.box(42.5, 55.38, z - .029, z + .029, SOFFIT - .039, SOFFIT, FRAME, omit='tnswe')
@@ -704,9 +969,9 @@ def cornice(low, high, levels, bottom=0x776e63):
                     (b[k][0], yb, b[k][1]), (b[i][0], yb, b[i][1])]
             shade = (.87, .87, 1.015, 1.015)
             if n != WEST and ya < 22:
-                glow.face(band, col, n, shade, uv=[(.19+.14*(y-SOFFIT), .83) for _,y,_ in band])
+                glow.face(band, col, n, shade, uv=[(.33+.099*(y-SOFFIT), .67) for _,y,_ in band])
             elif n != WEST and ya < 27.04:
-                wash = [(.024 + .29 * max(0, (27.04-y)/3.82)**2, .83) for _, y, _ in band]
+                wash = [(.055 + .33 * max(0, (27.04-y)/3.82)**2, .83) for _, y, _ in band]
                 glow.face(band, col, n, shade, uv=wash)
             else:
                 trim.face(band, col, n, shade)
@@ -750,10 +1015,10 @@ def eaves():
             # in c_-1_-2. Only the lip at y=23.22 passes above that roof.
             length = 1.86 if side == south and -13.2 <= u <= 21.4 else 3.58
             side.block(trim, d - .055, d + length, u - .166, u + .166, 22.48, 23.228,
-                       0x625747, omit='tb' + {'E':'w', 'N':'s', 'S':'n'}[side.side])
+                       0x9e907f, omit='tb' + {'E':'w', 'N':'s', 'S':'n'}[side.side])
             glow.face([side.point(d + offset, u + w, 22.48) for offset, w in
                        ((0, -.166), (0, .166), (length, .166), (length, -.166))],
-                      0xcabca7, DOWN, uv=[(.67, .83), (.67, .83), (.49, .83), (.49, .83)])
+                      0xcabca7, DOWN, uv=[(.42, .82), (.42, .82), (.30, .82), (.30, .82)])
             if j % 3 == 1:
                 side.panel(trim, d + 1.36, u - .275, u + .275, 21.287, 21.48, FRAME)
                 trim.face([side.point(d+o, u+q, 21.48) for o,q in
@@ -832,7 +1097,7 @@ def walls():
             for y in (9.6, 14.64):
                 window(south, 33.89 - AXIS, u + k, y, .572, 2.18, lit=j % 3 == 0 and k < 0)
     for side, d in ((north, 35.92 + AXIS), (south, 33.89 - AXIS)):
-        side.block(stone, d - .16, d + .22, -20.4, 17.82, .712, 1.27, SHADE, omit='b')
+        side.block(stone, d - .16, d + .22, -20.4, 17.82, .712, 1.27, SHADE, omit='b' + side.back)
         side.block(stone, d - .16, d + .21, -20.49, 17.8, 18.9, 19.43, SHADE, omit='b')
         for x in (15.46, 5.82, -3.96):
             window(side, d, x, 1.35, 1.58, 2.42)
@@ -840,7 +1105,7 @@ def walls():
     # Rear flytower base and lower SW return. No added ground-level scenery or
     # new entrances beyond the original collision volumes.
     stone.box(-58.64, -20.66, -35.82, 11.98, .76, 26.26, STONE, omit='b')
-    stone.box(-50.97, -20.66, 11.96, 25.26, .76, 16.13, STONE, omit='b')
+    stone.box(-50.97, -20.66, 11.96, 25.26, .76, 16.13, STONE, omit='bnet')
     trim.box(-51., -20.66, 11.9, 25.48, 16.12, 16.47, ROOF, omit='b')
     for side, d, x0, x1 in ((rear, 58.64, -35.6, 11.2), (north, 35.82 + AXIS, -58.6, -21.3)):
         side.panel(trim, d + .034, x0, x1, 23.2, 24.7, RECESS)
@@ -850,7 +1115,7 @@ def walls():
         for i in range(5):
             x = x0 + (x1 - x0)*(i + .5)/5
             side.block(stone, d - .01, d + .117, x-1.15, x+1.15, 1.74, 22.81, SHADE,
-                       omit='b')
+                       omit='b' + side.back)
             for y in (6.56, 10.52, 14.48, 18.44):
                 window(side, d + .117, x, y, 1.01, 1.68, lit=i % 3 == 1 and y > 14)
     for i in range(7):
@@ -887,20 +1152,18 @@ def rooftop():
                        (x, cornice_y + .03, AXIS+s*radius)], 0x666e6d, UP)
         side.block(trim, radius-.06, radius+.16, a, b, cornice_y-.22, cornice_y+.075, PEWTER)
         for u, w in ((-13., 3.48), (-8., 2.7), (20., 3.9), (29.1, 6.03), (39., 3.8)):
-            side.panel(trim, radius+.02, u-w/2, u+w/2, 28.36, 30.79, 0x878e8b)
-            for k in range(7):
-                y = 28.49 + .33*k
-                side.panel(trim, radius+.135, u-w/2, u+w/2, y, y+.167, 0xb4b6af)
-        side.block(stone, 27.1, radius-.01, b, 54.15, 28.31, 30.55, PALE, omit='b')
-        side.block(stone, 13.65, 27.1, b, 47.31, 28.31, 30.55, PALE, omit='b')
-        side.block(trim, 27., radius, b, 54.22, 30.54, 30.69, ROOF, omit='b')
-        side.block(trim, 13.55, 27., b, 47.4, 30.54, 30.69, ROOF, omit='b')
+            side.panel(glow, radius+.135, u-w/2, u+w/2, 28.36, 30.79, 0xffffff, light=.011,
+                       day_uv=tile(238, 253, 222, 253))
+        side.block(stone, 27.1, radius-.01, b, 54.15, 28.31, 30.55, PALE, omit='bwt')
+        side.block(stone, 13.65, 27.1, b, 47.31, 28.31, 30.55, PALE, omit='bwt')
+        side.block(trim, 27., radius, b, 54.22, 30.54, 30.69, ROOF, omit='bw')
+        side.block(trim, 13.55, 27., b, 47.4, 30.54, 30.69, ROOF, omit='bw')
         for i in range(4):
             z = s*(16.3 + i * 2.82)
             front.panel(glass, 47.33, z-.79, z+.79, 29.17, 30.12, GLASS)
         for i in range(3):
             z = s*(5.61 + i * 1.59)
-            front.block(trim, b, b+.81, z-.63, z+.63, 28.35, 29.24, SHADE)
+            front.block(trim, b, b+.81, z-.63, z+.63, 28.35, 29.24, SHADE, omit='w')
             front.panel(trim, b+.822, z-.47, z+.47, 28.53, 29.15, FRAME)
             for j in range(4):
                 front.panel(trim, b+.84, z-.45, z+.45, 28.56 + j*.15, 28.6 + j*.15, PEWTER)
@@ -930,10 +1193,10 @@ def build():
     colonnade()
     eaves()
     rooftop()
-    gold, amber = fretwork()
+    gold = fretwork()
     granite = masonry()
     tris = [stone.export(granite), trim.export(),
-            keys.export(gold, amber, .9), glow.export(granite, lamp_ramp(), 1.75)]
+            keys.export(gold, gold, .34), glow.export(portal_map(), lamp_ramp(), 1.75)]
     print('Sejong Center', sum(tris), 'triangles', tris)
     assert sum(tris) < 15_000
     output = Path(sys.argv[sys.argv.index('--') + 1]).resolve()
