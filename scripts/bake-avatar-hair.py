@@ -6,11 +6,12 @@ charts are skipped. Only the hair primitive and its own indices are edited.
 The fitted coordinates below are specific to the CC0 pack's quantized space.
 """
 from collections import defaultdict
-import json
 import math
 from pathlib import Path
 import struct
 import sys
+
+from avatar_parts import read, write
 
 
 # Guard against silently sculpting other packs or small eyebrow primitives.
@@ -20,28 +21,6 @@ SOURCES = {
     'm-adventurer-head': 6380, 'm-beach-head': 3336, 'm-casual2-head': 2436,
     'm-casualhoodie-head': 2876, 'm-king-head': 4852, 'm-suit-head': 3920,
 }
-
-
-def read(path):
-    data = path.read_bytes()
-    magic, version, size, n, tag = struct.unpack_from('<5I', data)
-    assert (magic, version, size, tag) == (0x46546C67, 2, len(data), 0x4E4F534A)
-    j = json.loads(data[20:20+n])
-    assert struct.unpack_from('<II', data, 20+n) == (len(data)-28-n, 0x004E4942)
-    return j, data[28+n:]
-
-
-def write(path, j, views):
-    body = bytearray()
-    for view, raw in zip(j['bufferViews'], views):
-        view.update(byteOffset=len(body), byteLength=len(raw))
-        body.extend(raw)
-        body.extend(b'\0' * (-len(body) % 4))
-    j['buffers'][0]['byteLength'] = len(body)
-    header = json.dumps(j, separators=(',', ':')).encode()
-    header += b' ' * (-len(header) % 4)
-    head = struct.pack('<5I', 0x46546C67, 2, 28+len(header)+len(body), len(header), 0x4E4F534A)
-    path.write_bytes(head + header + struct.pack('<II', len(body), 0x004E4942) + body)
 
 
 def contour(p, root, row, name, seed):

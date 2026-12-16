@@ -60,6 +60,16 @@ export async function streetLightCheck() {
     }
     crowd.add(mesh);
   }
+  const fabrics = new Set();
+  close.traverse(o=>{
+    if (o.isMesh && o.material.map?.image?.src?.endsWith('/suiting.webp')) {
+      fabrics.add(o.material.map);
+      if (o.material.emissiveMap!==o.material.map) throw Error('Lost coat details after dark');
+    }
+  });
+  const [fabric] = fabrics;
+  if (fabrics.size!==1 || fabric.flipY || fabric.image.naturalWidth!==256 || fabric.image.naturalHeight!==256)
+    throw Error('Missing or duplicate tailoring atlas');
   const ctx=renderer.getContext(), sample=new Uint8Array(48*32*4);
   function median(x) {
     // Between the shoulder blades. Keep the hem, arms and sky outside.

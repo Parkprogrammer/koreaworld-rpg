@@ -222,12 +222,32 @@ function hairMap() {
   return Object.assign(hairGrain, { minFilter: THREE.LinearMipmapLinearFilter, magFilter: THREE.LinearFilter, generateMipmaps: true, needsUpdate: true });
 }
 
+// All four suits share one linear mask, including their existing night fill.
+// Decode alongside the GLBs, with plain dyed cloth if the mask is unavailable.
+let suiting, suitReady;
+function loadSuiting(url) {
+  if (typeof Image !== 'function') return;
+  return suitReady ||= new Promise(resolve => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      suiting = new THREE.Texture(img);
+      suiting.flipY = false;
+      suiting.needsUpdate = true;
+      resolve();
+    };
+    img.onerror = () => resolve();
+    img.src = url;
+  });
+}
+
 const toonC = new Map();
 const toonOf = m => {
   if (!m || m.isMeshToonMaterial || !m.color) return m;
   let t = toonC.get(m.uuid);
   if (!t) {
-    t = new THREE.MeshToonMaterial({ name: m.name, color: m.color.clone(), map: m.map || (m.userData?.hairFlow ? hairMap() : null), gradientMap: /^skin/i.test(m.name || '') ? skinGrad() : gradMap(), side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest || 0 });
+    const map = m.map || (m.userData?.hairFlow ? hairMap() : m.userData?.suiting && suiting || null);
+    t = new THREE.MeshToonMaterial({ name: m.name, color: m.color.clone(), map, gradientMap: /^skin/i.test(m.name || '') ? skinGrad() : gradMap(), side: m.side, transparent: m.transparent, opacity: m.opacity, alphaTest: m.alphaTest || 0 });
     t.color.multiplyScalar(.9).addScalar(.025);
     nightOf(t);
     toonC.set(m.uuid, t);
@@ -835,7 +855,9 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   }
   async function buildInst(p, stillNeeded) {
     const body = bodies.get(p.body), hId = hairIdOf(p);
-    const [base, hGltf, ...pg] = await Promise.all([fGltf(body.url), hId ? fGltf(parts.get(hairSource(hId)).url) : null, ...PARTS.map(s => fGltf(parts.get(p[s]).url))]);
+    const suit = parts.get(p.top).outfit === 'suit' || parts.get(p.legs).outfit === 'suit';
+    const [base, hGltf, , ...pg] = await Promise.all([fGltf(body.url), hId ? fGltf(parts.get(hairSource(hId)).url) : null,
+      suit && loadSuiting(resA(ADIR+'suiting.webp')), ...PARTS.map(s => fGltf(parts.get(p[s]).url))]);
     // 무거운 정점 작업은 프레임을 나눠 한다(한 프레임에 몰려 멈칫하지 않게): 머리 피부 다듬기는 부품마다 처음 한 번
     await nf(); bT = performance.now();
     // Downloads are shared. If the viewer has moved on, leave those in
