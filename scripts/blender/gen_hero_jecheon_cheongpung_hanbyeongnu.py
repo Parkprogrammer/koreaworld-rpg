@@ -123,16 +123,21 @@ def platform(x0, x1, y0, y1, height):
                  7, 0.13)
 
 
-def deck(group, x0, x1, half_depth, level, fascia_end=None):
+def deck(group, x0, x1, half_depth, level, fascia_end=None, *, entry=False):
     count = ceil((x1-x0)/0.22)
     pitch = (x1-x0)/count
     for i in range(count):
         # Continue the last landing panel beneath the recessed stair.
         extension = fascia_end-x1+.004 if fascia_end is not None and i == count-1 else 0
+        # The entry boards fit between posts 1 and 25. Keep the first
+        # two plank ends partly seated in the octagonal shafts (Commons 3311).
+        depth = .97 if entry and i < 2 else half_depth
         box(group, "deck", (x0+(i+0.5)*pitch+extension/2, 0, level-0.06),
-            (pitch-0.008+extension, half_depth*2, 0.12), 0.16)
+            (pitch-0.008+extension, depth*2, 0.12), 0.16)
     if fascia_end is not None:
         x1 = fascia_end
+    if entry:
+        x0 += .32  # Start beside the first shoe, clear of the entrance post.
     for side in (-1, 1):
         box(group, "wood", ((x0+x1)/2, side*(half_depth-0.08), level-0.18),
             (x1-x0, 0.19, 0.29))
@@ -703,7 +708,7 @@ def build_wing():
         (xs[1], -6.01, upper, main, 4, 6),
     ):
         landing_end = end-0.26*count
-        deck("wing-landings", start, landing_end, 1.28, level, fascia_end=end)
+        deck("wing-landings", start, landing_end, 1.28, level, fascia_end=end, entry=level == lower)
         for step in range(count):
             top = level+(next_level-level)*(step+1)/count
             x = landing_end+0.26*(step+0.5)
@@ -875,7 +880,7 @@ def review(before=False):
     print("9 ridge end probes passed", flush=True)
     # Probe each shoe close to the fascia bottom, plus the clear timber
     # between shoes. Blender Y is the negative of glTF Z.
-    transition = -10.16 if before else -10.23
+    transition = -10.23
     for start, end, level, count, posts in ((-11.78, transition, 1.28, 3, 3),
                                             (transition, -6.01, 1.64, 6, 7)):
         for side in (-1, 1):
@@ -1054,7 +1059,7 @@ def review(before=False):
             assert hit and abs(side*pt.y-reach) < .001, (side, i, pt)
     print("42 wing tile centers and 40 gaps passed", flush=True)
     # Bound the posts, piers and ties independently on the imported GLB.
-    axes = (-11.96, transition, -8.36 if before else -8.29, -6.56)
+    axes = (-11.96, transition, -8.29, -6.56)
     for y, z in ((-1.08, .60), (1.08, .60), (-1.08, 2.75), (1.08, 2.75),
                  (0, 3.815), (0, 4.42)):
         for x in axes:
@@ -1066,6 +1071,21 @@ def review(before=False):
                 limits.append(pt.x)
             assert abs(sum(limits)/2-x) < .001, (x, y, z, limits)
     print("24 wing centers checked at", axes, flush=True)
+    # Commons 3311: the entrance post is visible below the low handrail.
+    # Sample through the former apron, then across the inset landing.
+    for side in (-1, 1):
+        for x in (-12.01, -11.96, -11.91):
+            for z in (1.04, 1.20):
+                hit, pt, *_ = scene.ray_cast(graph, (x, side*1.55, z), (0, -side, 0))
+                depth = abs(pt.y)
+                assert hit and (abs(depth-1.295) < .001 if before else 1.19 < depth < 1.221), pt
+        for x in (-12.06, -11.96, -11.88):
+            for y in (.88, 1.25):
+                hit, pt, *_ = scene.ray_cast(graph, (x, side*y, 1.5), (0, 0, -1))
+                # Outside the boards the first surface is the stone shoulder.
+                expected = 1.28 if before or y < 1 else .81
+                assert hit and abs(pt.z-expected) < .001, (x, y, pt)
+    print("12 entrance post and 12 landing edge samples passed", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -1093,14 +1113,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-9.26, -11, 1.65), (-9.26, -1, 2.24), 50),
+        ("before" if before else "after", (-15.4, -6, 1.55), (-11.57, -.55, 1.04), 60),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("oblique", (-22, -26, 1.65), (-2.5, 0, 3.85), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-bays-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-landing-edge-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

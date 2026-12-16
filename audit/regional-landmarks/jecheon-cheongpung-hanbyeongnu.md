@@ -453,3 +453,19 @@ Opposing rays on both imports checked 24 centers within 1 mm of the modeled axes
 At [Namwon Gwanghallu](namwon-gwanghallu.md), compare the width of the passage beside the last wing column at stone and rail height in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Check the estimated 1.29 m center spacing before adjusting the opening. Preserve the 15 rail openings and current asset budget.
 
 다음은 남원 광한루다. 2016년 4월 사진과 2020년 11월 정면도 A-06에서 익랑 끝 통로 폭을 돌기둥 높이와 난간 높이에서 대조한다. 기둥 중심 간격 추정치 1.29 m를 검증한 뒤 수정 여부를 정한다. 난간 15칸과 기존 파일 및 렌더링 예산을 유지한다.
+
+## Entrance landing / 익랑 입구 계단참
+
+The [24 April 2024 inspection, printed pp. 228 and 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=229) identifies the relocated entrance pair as 1 and 25. In [3311, stair approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) the near timber is visible down to the square stone. The red side board begins behind it beside the first rail shoe. [3309, opposite oblique](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) confirms the low rail but obscures the joint. Both photographs date to 18 October 2007. Neither supports changing the estimated 0.26 m tread pitch or 1.73, 1.94 and 1.73 m bays.
+
+[Before](jecheon-cheongpung-hanbyeongnu-landing-edge-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-landing-edge-after.jpg) use the same 60 mm Blender camera. The first two boards narrow from 2.56 to 1.94 m and the fascia starts 0.32 m back. Board widths, setback, concealed seats and symmetry are estimates. On each GLB import 12 lateral rays tested the former fascia line. All now hit timber posts. Six downward samples still meet the landing at 1.28 m and six outside it now reach the pier shoulders at 0.81 m. The [front](jecheon-cheongpung-hanbyeongnu-landing-edge-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-landing-edge-oblique.jpg) retain the raised four-bay front, projecting brackets, swept roof and lower gabled wing. The existing runtime entry remains unverified. Confirm the base, grade and bearing before placement approval.
+
+2024년 조사 보고서 228쪽에서 이전지 입구 기둥 1번과 25번을 확인했다. 2007년 10월 18일 사진 3311에서 앞 기둥이 돌기둥까지 드러나고 첫 난간 동자 옆에서 붉은 판이 시작된다. 입구 두 널의 폭을 2.56 m에서 1.94 m로 줄이고 옆판 시작점을 0.32 m 안으로 옮겼다. 치수와 반대쪽 결구는 추정이다. 사진 3309에서도 디딤판 간격을 확인하기 어려워 기존 값을 유지했다.
+
+같은 시점의 전후 화면과 파일별 광선 검사 24곳에서 기둥 노출과 계단참 높이, 돌기둥 윗면을 확인했다. 정면과 사선에서 높은 마루, 공포, 본루 지붕과 익랑 연결을 확인했다. 기존 배치 정보는 그대로 두었으며 기단 중심과 지면 높이, 방위는 미확인이다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), check the masonry termination beside the wing passage. Compare the gap between the wall end and the penultimate shaft in the [April 2016 oblique](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) and [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Retain the estimated 1.29 m shaft spacing and existing budget. Verify the bearing separately.
+
+다음은 남원 광한루 익랑 통로다. 2016년 4월 사선 사진과 2020년 11월 남측 입면도 A-06에서 돌벽 끝과 끝에서 두 번째 기둥 사이의 틈을 대조한다. 기둥 간격 추정치 1.29 m와 기존 예산을 유지하고 방위는 따로 검증한다.
