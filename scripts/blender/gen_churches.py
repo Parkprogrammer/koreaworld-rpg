@@ -240,4 +240,5 @@ if __name__ == '__main__':
     gp.BUILD = BUILD
     img = gp.save_png('church-atlas', np.concatenate([make_atlas(), np.ones((AT, AT, 1), np.float32)], axis=2))
     for cid in ids:
-        run(cid, img)
+        if cid not in gp.STANDALONE:
+            run(cid, img)

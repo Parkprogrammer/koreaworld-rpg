@@ -29,6 +29,9 @@ import numpy as np
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 BUILD = os.path.join(ROOT, 'build', 'palaces')
 OUT = os.path.join(ROOT, 'public', 'models', 'heroes')
+# Standalone Blender models and their collision shapes are maintained together.
+with open(os.path.join(ROOT, 'scripts/palaces/standalone.txt')) as f:
+    STANDALONE = frozenset(f.read().split())
 
 # ── 색 (sRGB hex) ─────────────────────────────────────────────────────────────
 C_STONE = 0xcfc8bb
@@ -4261,4 +4264,6 @@ if __name__ == '__main__':
     atlas, auto_a = load_canonical_tex('palace-atlas', make_atlas)
     giwa, auto_g = load_canonical_tex('palace-giwa', make_giwa)
     for pid in ids:
+        if 'palace-' + pid in STANDALONE and os.path.samefile(OUT, os.path.join(ROOT, 'public/models/heroes')):
+            continue
         run(pid, atlas, giwa, use_auto_img=(auto_a and auto_g))
