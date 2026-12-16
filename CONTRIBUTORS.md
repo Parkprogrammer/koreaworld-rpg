@@ -4,18 +4,18 @@
 
 [English](#contributors) | [한국어](#기여자)
 
-Who built KO-OP and how much, as of 2026-12-16. Thank you all. Points come only from the git history on `main` (work that passed the quality gate), computed by `scripts/credits.mjs`; nobody, human or AI, writes a number by hand.
+Who built KO-OP and how much, as of 2026-12-17. Thank you all. Points come only from the git history on `main` (work that passed the quality gate), computed by `scripts/credits.mjs`; nobody, human or AI, writes a number by hand.
 
 | # | Who | Points | Share | With AI | Commits | Recognition |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 1399.9 | 54.2% | 20.6% | 1331 | Pillar |
-| 2 | Youngjae Yu | 402.6 | 15.6% | 0.0% | 113 | Core contributor |
-| 3 | SNUPI muon | 269.5 | 10.4% | 0.0% | 176 | Core contributor |
-| 4 | SNUPI Higgs | 266.4 | 10.3% | 0.0% | 95 | Core contributor |
-| 5 | eetaekim | 144.8 | 5.6% | 0.0% | 672 | Core contributor |
-| 6 | lastdefiance20 | 51.4 | 2.0% | 0.0% | 31 | Thanks list |
-| 7 | [eetaekim](https://github.com/eetaekim) | 29.9 | 1.2% | 100.0% | 15 | Thanks list |
-| 8 | Parkprogrammer | 20.2 | 0.8% | 0.0% | 6 | Thanks list |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (maintainer) | 1459.6 | 51.4% | 21.5% | 1432 | Pillar |
+| 2 | Youngjae Yu | 431.8 | 15.2% | 0.0% | 116 | Core contributor |
+| 3 | SNUPI muon | 421.5 | 14.9% | 0.0% | 322 | Core contributor |
+| 4 | SNUPI Higgs | 266.4 | 9.4% | 0.0% | 95 | Core contributor |
+| 5 | eetaekim | 144.8 | 5.1% | 0.0% | 672 | Core contributor |
+| 6 | lastdefiance20 | 51.4 | 1.8% | 0.0% | 31 | Thanks list |
+| 7 | Parkprogrammer | 32.5 | 1.1% | 0.0% | 7 | Thanks list |
+| 8 | [eetaekim](https://github.com/eetaekim) | 29.9 | 1.1% | 100.0% | 15 | Thanks list |
 
 Share is each person's points over all people's points. "With AI" is the part done through AI agents or machines working for that person. Recognition: Pillar 500+, Core contributor 100+, Thanks list 10+ points.
 
@@ -38,7 +38,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 - 2026-12-16: Thank you for connecting the national simulation to the in-game phone and keeping the live feed running when a player reconnects.
 
 - Founding work before the ledger began: 989.3 points, the whole project as it stood then, spread over 7 founding days.
-- Main areas: `public/data`, `tests`, `public/korea`, `scripts/blender`
+- Main areas: `public/data`, `tests`, `scripts/blender`, `public/korea`
 - Biggest pieces of work:
   - 2026-12-13 [6b19419](https://github.com/yj-yu/koreaworld-rpg/commit/6b194198e4e8bb220c0bc4b239d2c508111c123c) 지방 길가 주차 차를 보도 밖 차도 가장자리로(대전 둔산, 주차 데이터 다시 굽기), 저녁 배달 화물차 고침
   - 2026-12-12 [5bf3eaa](https://github.com/yj-yu/koreaworld-rpg/commit/5bf3eaa2a82abb1854952b1af5b05a0ce773817a) Set roadside buildings back so walls stay off lanes and sidewalks; clearer phone speed readout
@@ -48,7 +48,7 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### Youngjae Yu
 
-- Main areas: `scripts`, `tests`, `scripts/regional-landmarks`, `public/models`
+- Main areas: `scripts`, `tests`, `scripts/regional-landmarks`, `research/nationsim`
 - Biggest pieces of work:
   - 2026-12-15 [229734a](https://github.com/yj-yu/koreaworld-rpg/commit/229734a8375721d55f242149837e097d57f5fa26) Watermark all 1578 own-work 3D GLB assets and publish forensic registry ledger
   - 2026-12-13 [9ab6c0a](https://github.com/yj-yu/koreaworld-rpg/commit/9ab6c0a95553ec50fba8830c57acaad7ca476bd1) Add 17 regional UNESCO heritage and scenic park landmarks across Korea
@@ -58,13 +58,13 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 ### SNUPI muon
 
-- Main areas: `public/data`, `tests`, `scripts`, `public/npc`
+- Main areas: `tests`, `public/data`, `scripts`, `scripts/blender`
 - Biggest pieces of work:
   - 2026-12-13 [cb76562](https://github.com/yj-yu/koreaworld-rpg/commit/cb76562457aba6ea000f0a4d0f27dd4bf80eaa79) Map surveyed road markings and traffic approaches across Korea and smooth Hangang Bridge and Noryangjin
   - 2026-12-15 [6a81dfb](https://github.com/yj-yu/koreaworld-rpg/commit/6a81dfbe9f087e02922cd932dcc4a0e0bb9a8071) 서울과 전국 지상도로의 차선 이음을 미리 계산하고 중앙선 단절과 교차로 잔선을 수정
-  - 2026-12-13 [a1d4d86](https://github.com/yj-yu/koreaworld-rpg/commit/a1d4d869d76753a7f34781c947757604691b8af0) 교차로 방호벽과 터널 주행, 서울대입구 교통, 시민과 슈트, 함께하기 한국 시각 동기화
-  - 2026-12-12 [9ce6c21](https://github.com/yj-yu/koreaworld-rpg/commit/9ce6c21327b3876a798b389ee900dfdfd1270404) 서울 교량과 로터리, 횡단보도와 자동생활 개선, 아바타 스튜디오와 새 코디 추가
-  - 2026-12-13 [89d557a](https://github.com/yj-yu/koreaworld-rpg/commit/89d557a552c74b81fbe5cb7147a21af8cac35774) 테마파크 4곳에 공용 회전목마와 샷드롭, 두 코스터와 매직아일랜드 연결
+  - 2026-12-16 [87123b7](https://github.com/yj-yu/koreaworld-rpg/commit/87123b718c5441f2cb41a24dcfe0fb8aeba998c5) Bake eight shared indoor packs, fit their furniture and let readers take a seat
+  - 2026-12-16 [216dec6](https://github.com/yj-yu/koreaworld-rpg/commit/216dec6847cd7803433f65ac5bdae3e2532485b1) 보도에서 이어지는 만남과 동행, 동네 가게별 식사와 주문 기록을 시민의 일상에 연결
+  - 2026-12-16 [f9e63e6](https://github.com/yj-yu/koreaworld-rpg/commit/f9e63e6166464620c4cab8ee4c0f7350771316e9) Open the palace walk and fit Woldae, Sejong, Haechi Madang and the theater to the street
 
 ### SNUPI Higgs
 
@@ -98,6 +98,18 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
   - 2026-12-14 [a339cec](https://github.com/yj-yu/koreaworld-rpg/commit/a339cecedae18ab16835f86a123727b80b12fb58) 장거리 이동 시 정류장 안내판을 즉시 갱신하고 남은 로딩과 해제를 추적
   - 2026-12-14 [e7a3703](https://github.com/yj-yu/koreaworld-rpg/commit/e7a3703e7c09046e74338da5465d498cde2b0843) 장거리 이동 시 정류장 안내판을 즉시 갱신하고 남은 로딩과 해제를 추적
 
+### Parkprogrammer
+
+- 2026-12-16: Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.
+
+- Main areas: `public/space`, `tests`, `src`, `research/kit`
+- Biggest pieces of work:
+  - 2026-12-16 [22d430c](https://github.com/yj-yu/koreaworld-rpg/commit/22d430c8e7e991ecdfda78d248be425a753329d8) 우주: 지구 궤도 인공위성과 실제 타원 궤도, 고정 시점에서 로켓으로 태양계 탐색
+  - 2026-12-14 [90da038](https://github.com/yj-yu/koreaworld-rpg/commit/90da038a359788f8f10d6c3b8a49ded688afc20c) 첫 입장에서 셰이더 컴파일을 기다리느라 화면이 멎던 것 고침
+  - 2026-12-15 [6b35d81](https://github.com/yj-yu/koreaworld-rpg/commit/6b35d81b891e32949a76648a07a7dd0ecaab9207) main에서 깨진 시험과 낡은 생성 자료 고침
+  - 2026-12-15 [b6d03eb](https://github.com/yj-yu/koreaworld-rpg/commit/b6d03ebfe674a5dae3b107d2dbbad87853acc94a) 주유소, 주차장 드나드는 차가 빨간불에 서고, 승강장 택시가 외곽 역에서도 손님을 태우고 떠남
+  - 2026-12-15 [bca2520](https://github.com/yj-yu/koreaworld-rpg/commit/bca2520d40f038ceaa0e479626dceac73cc97eda) CI를 작업 둘로 나눔: Node 시험(verify)과 브라우저 성능 게이트(browser)를 동시에
+
 ### [eetaekim](https://github.com/eetaekim)
 
 - 2026-12-12: Thank you for connecting Seoul facade styles to building age and structure, and for adding support for bus routes and subway timetables.
@@ -109,18 +121,6 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
   - 2026-12-12 [5f9cc7f](https://github.com/yj-yu/koreaworld-rpg/commit/5f9cc7f512bc794687d139187bee54642416e8b3) 철 장면: 12월 송년회, 한여름 열대야, 4월 점심 벚꽃, 단풍 산행, 해 짧은 겨울 저녁
   - 2026-12-12 [40f91cb](https://github.com/yj-yu/koreaworld-rpg/commit/40f91cb38a2d3ce65cf63c190171f97614b1539d) 깃든 하루 장면, 소원 검사 추가: 모든 상태가 평일, 쉬는 날 24시간 장면과 소원을 가진다
   - 2026-12-12 [843a627](https://github.com/yj-yu/koreaworld-rpg/commit/843a6275ca0e7ae61753aa0c0f437d0d32dd8ecb) 폰 피드에 날씨와 철 글: 영하엔 '귀 떨어질 것 같다', 비엔 파전, 12월엔 송년회, 4월 벚꽃
-
-### Parkprogrammer
-
-- 2026-12-16: Thank you for tracking down the shader stall on first entry and keeping browser measurements complete during long flights.
-
-- Main areas: `tests`, `src`, `research/kit`, `src/traffic`
-- Biggest pieces of work:
-  - 2026-12-14 [90da038](https://github.com/yj-yu/koreaworld-rpg/commit/90da038a359788f8f10d6c3b8a49ded688afc20c) 첫 입장에서 셰이더 컴파일을 기다리느라 화면이 멎던 것 고침
-  - 2026-12-15 [6b35d81](https://github.com/yj-yu/koreaworld-rpg/commit/6b35d81b891e32949a76648a07a7dd0ecaab9207) main에서 깨진 시험과 낡은 생성 자료 고침
-  - 2026-12-15 [b6d03eb](https://github.com/yj-yu/koreaworld-rpg/commit/b6d03ebfe674a5dae3b107d2dbbad87853acc94a) 주유소, 주차장 드나드는 차가 빨간불에 서고, 승강장 택시가 외곽 역에서도 손님을 태우고 떠남
-  - 2026-12-15 [bca2520](https://github.com/yj-yu/koreaworld-rpg/commit/bca2520d40f038ceaa0e479626dceac73cc97eda) CI를 작업 둘로 나눔: Node 시험(verify)과 브라우저 성능 게이트(browser)를 동시에
-  - 2026-12-16 [a30fd59](https://github.com/yj-yu/koreaworld-rpg/commit/a30fd59ac3ca57c3ee2fa4df2a90a96fdca80f95) 브라우저 검사: 긴 비행에서 Chrome 기록이 넘쳐 커밋 CPU 시간이 빠지던 문제 수정
 
 ## How points work
 
@@ -135,18 +135,18 @@ Started KO-OP and built everything up to December 12, 2026 alone, directing AI a
 
 # 기여자
 
-2026-12-16 기준으로 KO-OP를 누가 얼마나 만들었는지 적습니다. 모두 고맙습니다. 점수는 `main`에 들어간(품질 검사를 통과한) git 기록에서만 `scripts/credits.mjs`가 계산하고, 사람이든 AI든 숫자를 손으로 쓰지 않습니다.
+2026-12-17 기준으로 KO-OP를 누가 얼마나 만들었는지 적습니다. 모두 고맙습니다. 점수는 `main`에 들어간(품질 검사를 통과한) git 기록에서만 `scripts/credits.mjs`가 계산하고, 사람이든 AI든 숫자를 손으로 쓰지 않습니다.
 
 | # | 누구 | 점수 | 비율 | AI와 함께 | 커밋 | 인정 |
 |---:|---|---:|---:|---:|---:|---|
-| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 1399.9 | 54.2% | 20.6% | 1331 | 기둥 |
-| 2 | Youngjae Yu | 402.6 | 15.6% | 0.0% | 113 | 핵심 기여자 |
-| 3 | SNUPI muon | 269.5 | 10.4% | 0.0% | 176 | 핵심 기여자 |
-| 4 | SNUPI Higgs | 266.4 | 10.3% | 0.0% | 95 | 핵심 기여자 |
-| 5 | eetaekim | 144.8 | 5.6% | 0.0% | 672 | 핵심 기여자 |
-| 6 | lastdefiance20 | 51.4 | 2.0% | 0.0% | 31 | 감사 명단 |
-| 7 | [eetaekim](https://github.com/eetaekim) | 29.9 | 1.2% | 100.0% | 15 | 감사 명단 |
-| 8 | Parkprogrammer | 20.2 | 0.8% | 0.0% | 6 | 감사 명단 |
+| 1 | [Youngjae Yu](https://github.com/yj-yu) (메인테이너) | 1459.6 | 51.4% | 21.5% | 1432 | 기둥 |
+| 2 | Youngjae Yu | 431.8 | 15.2% | 0.0% | 116 | 핵심 기여자 |
+| 3 | SNUPI muon | 421.5 | 14.9% | 0.0% | 322 | 핵심 기여자 |
+| 4 | SNUPI Higgs | 266.4 | 9.4% | 0.0% | 95 | 핵심 기여자 |
+| 5 | eetaekim | 144.8 | 5.1% | 0.0% | 672 | 핵심 기여자 |
+| 6 | lastdefiance20 | 51.4 | 1.8% | 0.0% | 31 | 감사 명단 |
+| 7 | Parkprogrammer | 32.5 | 1.1% | 0.0% | 7 | 감사 명단 |
+| 8 | [eetaekim](https://github.com/eetaekim) | 29.9 | 1.1% | 100.0% | 15 | 감사 명단 |
 
 비율은 전체 점수 가운데 그 사람의 점수입니다. "AI와 함께"는 그 사람을 위해 AI 에이전트나 기기가 한 부분입니다. 인정 단계: 기둥 500+, 핵심 기여자 100+, 감사 명단 10+점.
 
@@ -169,7 +169,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 - 2026-12-16: 국가 시뮬레이션의 지표를 게임 속 휴대전화로 읽을 수 있게 하고, 연결이 끊긴 뒤에도 시민의 이동을 다시 받아오게 해 주셔서 감사합니다.
 
 - 기록을 시작하기 전의 창업 작업: 989.3점. 그때까지 만든 프로젝트 전체를 창업 기간 7일에 나누어 계산했습니다.
-- 주로 한 곳: `public/data`, `tests`, `public/korea`, `scripts/blender`
+- 주로 한 곳: `public/data`, `tests`, `scripts/blender`, `public/korea`
 - 가장 큰 작업:
   - 2026-12-13 [6b19419](https://github.com/yj-yu/koreaworld-rpg/commit/6b194198e4e8bb220c0bc4b239d2c508111c123c) 지방 길가 주차 차를 보도 밖 차도 가장자리로(대전 둔산, 주차 데이터 다시 굽기), 저녁 배달 화물차 고침
   - 2026-12-12 [5bf3eaa](https://github.com/yj-yu/koreaworld-rpg/commit/5bf3eaa2a82abb1854952b1af5b05a0ce773817a) Set roadside buildings back so walls stay off lanes and sidewalks; clearer phone speed readout
@@ -179,7 +179,7 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### Youngjae Yu
 
-- 주로 한 곳: `scripts`, `tests`, `scripts/regional-landmarks`, `public/models`
+- 주로 한 곳: `scripts`, `tests`, `scripts/regional-landmarks`, `research/nationsim`
 - 가장 큰 작업:
   - 2026-12-15 [229734a](https://github.com/yj-yu/koreaworld-rpg/commit/229734a8375721d55f242149837e097d57f5fa26) Watermark all 1578 own-work 3D GLB assets and publish forensic registry ledger
   - 2026-12-13 [9ab6c0a](https://github.com/yj-yu/koreaworld-rpg/commit/9ab6c0a95553ec50fba8830c57acaad7ca476bd1) Add 17 regional UNESCO heritage and scenic park landmarks across Korea
@@ -189,13 +189,13 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
 
 ### SNUPI muon
 
-- 주로 한 곳: `public/data`, `tests`, `scripts`, `public/npc`
+- 주로 한 곳: `tests`, `public/data`, `scripts`, `scripts/blender`
 - 가장 큰 작업:
   - 2026-12-13 [cb76562](https://github.com/yj-yu/koreaworld-rpg/commit/cb76562457aba6ea000f0a4d0f27dd4bf80eaa79) Map surveyed road markings and traffic approaches across Korea and smooth Hangang Bridge and Noryangjin
   - 2026-12-15 [6a81dfb](https://github.com/yj-yu/koreaworld-rpg/commit/6a81dfbe9f087e02922cd932dcc4a0e0bb9a8071) 서울과 전국 지상도로의 차선 이음을 미리 계산하고 중앙선 단절과 교차로 잔선을 수정
-  - 2026-12-13 [a1d4d86](https://github.com/yj-yu/koreaworld-rpg/commit/a1d4d869d76753a7f34781c947757604691b8af0) 교차로 방호벽과 터널 주행, 서울대입구 교통, 시민과 슈트, 함께하기 한국 시각 동기화
-  - 2026-12-12 [9ce6c21](https://github.com/yj-yu/koreaworld-rpg/commit/9ce6c21327b3876a798b389ee900dfdfd1270404) 서울 교량과 로터리, 횡단보도와 자동생활 개선, 아바타 스튜디오와 새 코디 추가
-  - 2026-12-13 [89d557a](https://github.com/yj-yu/koreaworld-rpg/commit/89d557a552c74b81fbe5cb7147a21af8cac35774) 테마파크 4곳에 공용 회전목마와 샷드롭, 두 코스터와 매직아일랜드 연결
+  - 2026-12-16 [87123b7](https://github.com/yj-yu/koreaworld-rpg/commit/87123b718c5441f2cb41a24dcfe0fb8aeba998c5) Bake eight shared indoor packs, fit their furniture and let readers take a seat
+  - 2026-12-16 [216dec6](https://github.com/yj-yu/koreaworld-rpg/commit/216dec6847cd7803433f65ac5bdae3e2532485b1) 보도에서 이어지는 만남과 동행, 동네 가게별 식사와 주문 기록을 시민의 일상에 연결
+  - 2026-12-16 [f9e63e6](https://github.com/yj-yu/koreaworld-rpg/commit/f9e63e6166464620c4cab8ee4c0f7350771316e9) Open the palace walk and fit Woldae, Sejong, Haechi Madang and the theater to the street
 
 ### SNUPI Higgs
 
@@ -229,6 +229,18 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
   - 2026-12-14 [a339cec](https://github.com/yj-yu/koreaworld-rpg/commit/a339cecedae18ab16835f86a123727b80b12fb58) 장거리 이동 시 정류장 안내판을 즉시 갱신하고 남은 로딩과 해제를 추적
   - 2026-12-14 [e7a3703](https://github.com/yj-yu/koreaworld-rpg/commit/e7a3703e7c09046e74338da5465d498cde2b0843) 장거리 이동 시 정류장 안내판을 즉시 갱신하고 남은 로딩과 해제를 추적
 
+### Parkprogrammer
+
+- 2026-12-16: 첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다.
+
+- 주로 한 곳: `public/space`, `tests`, `src`, `research/kit`
+- 가장 큰 작업:
+  - 2026-12-16 [22d430c](https://github.com/yj-yu/koreaworld-rpg/commit/22d430c8e7e991ecdfda78d248be425a753329d8) 우주: 지구 궤도 인공위성과 실제 타원 궤도, 고정 시점에서 로켓으로 태양계 탐색
+  - 2026-12-14 [90da038](https://github.com/yj-yu/koreaworld-rpg/commit/90da038a359788f8f10d6c3b8a49ded688afc20c) 첫 입장에서 셰이더 컴파일을 기다리느라 화면이 멎던 것 고침
+  - 2026-12-15 [6b35d81](https://github.com/yj-yu/koreaworld-rpg/commit/6b35d81b891e32949a76648a07a7dd0ecaab9207) main에서 깨진 시험과 낡은 생성 자료 고침
+  - 2026-12-15 [b6d03eb](https://github.com/yj-yu/koreaworld-rpg/commit/b6d03ebfe674a5dae3b107d2dbbad87853acc94a) 주유소, 주차장 드나드는 차가 빨간불에 서고, 승강장 택시가 외곽 역에서도 손님을 태우고 떠남
+  - 2026-12-15 [bca2520](https://github.com/yj-yu/koreaworld-rpg/commit/bca2520d40f038ceaa0e479626dceac73cc97eda) CI를 작업 둘로 나눔: Node 시험(verify)과 브라우저 성능 게이트(browser)를 동시에
+
 ### [eetaekim](https://github.com/eetaekim)
 
 - 2026-12-12: 서울의 건축물 준공연도와 구조를 외벽에 반영하는 기능과 버스 노선, 지하철 시간표를 연결하는 기능을 함께 만들어 주셔서 고맙습니다.
@@ -240,18 +252,6 @@ KO-OP를 시작하고 2026년 12월 12일까지 모든 것을 혼자 만들었�
   - 2026-12-12 [5f9cc7f](https://github.com/yj-yu/koreaworld-rpg/commit/5f9cc7f512bc794687d139187bee54642416e8b3) 철 장면: 12월 송년회, 한여름 열대야, 4월 점심 벚꽃, 단풍 산행, 해 짧은 겨울 저녁
   - 2026-12-12 [40f91cb](https://github.com/yj-yu/koreaworld-rpg/commit/40f91cb38a2d3ce65cf63c190171f97614b1539d) 깃든 하루 장면, 소원 검사 추가: 모든 상태가 평일, 쉬는 날 24시간 장면과 소원을 가진다
   - 2026-12-12 [843a627](https://github.com/yj-yu/koreaworld-rpg/commit/843a6275ca0e7ae61753aa0c0f437d0d32dd8ecb) 폰 피드에 날씨와 철 글: 영하엔 '귀 떨어질 것 같다', 비엔 파전, 12월엔 송년회, 4월 벚꽃
-
-### Parkprogrammer
-
-- 2026-12-16: 첫 입장 때 셰이더가 화면을 멈추던 원인을 찾고 긴 비행 중에도 브라우저 측정 기록이 빠지지 않게 해 주셔서 감사합니다.
-
-- 주로 한 곳: `tests`, `src`, `research/kit`, `src/traffic`
-- 가장 큰 작업:
-  - 2026-12-14 [90da038](https://github.com/yj-yu/koreaworld-rpg/commit/90da038a359788f8f10d6c3b8a49ded688afc20c) 첫 입장에서 셰이더 컴파일을 기다리느라 화면이 멎던 것 고침
-  - 2026-12-15 [6b35d81](https://github.com/yj-yu/koreaworld-rpg/commit/6b35d81b891e32949a76648a07a7dd0ecaab9207) main에서 깨진 시험과 낡은 생성 자료 고침
-  - 2026-12-15 [b6d03eb](https://github.com/yj-yu/koreaworld-rpg/commit/b6d03ebfe674a5dae3b107d2dbbad87853acc94a) 주유소, 주차장 드나드는 차가 빨간불에 서고, 승강장 택시가 외곽 역에서도 손님을 태우고 떠남
-  - 2026-12-15 [bca2520](https://github.com/yj-yu/koreaworld-rpg/commit/bca2520d40f038ceaa0e479626dceac73cc97eda) CI를 작업 둘로 나눔: Node 시험(verify)과 브라우저 성능 게이트(browser)를 동시에
-  - 2026-12-16 [a30fd59](https://github.com/yj-yu/koreaworld-rpg/commit/a30fd59ac3ca57c3ee2fa4df2a90a96fdca80f95) 브라우저 검사: 긴 비행에서 Chrome 기록이 넘쳐 커밋 CPU 시간이 빠지던 문제 수정
 
 ## 점수 계산
 
