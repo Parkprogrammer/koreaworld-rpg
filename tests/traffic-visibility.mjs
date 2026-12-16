@@ -197,6 +197,167 @@ try {
   }
   console.log('[PASS] one-way deck bends without a street junction');
   console.log('[PASS] passing sedan, distant traffic and blocked vehicle retained until out of view');
+  // Use real deck polylines with zero grade to match this fixture's
+  // flat surface roads. Street IDs change as the rest of Seoul grows.
+  const flatDeck = (tx,tz,x,z) => {
+    const r = readChunk(tx,tz).roads.find(r => r.ys && r.o &&
+      Math.hypot(r.pts.at(-1)[0]-x,r.pts.at(-1)[1]-z) < .1);
+    assert.ok(r, 'missing deck near '+[x,z]);
+    return viaductEdges({...r, ys:r.ys.map(()=>0)})[0];
+  };
+  const street = (x,z,x2,z2) => {
+    const e = traffic.graph.edges.find(e => e.pts[0]===x && e.pts[1]===z && e.pts.at(-2)===x2 && e.pts.at(-1)===z2);
+    assert.ok(e, 'missing road from '+[x,z]+' to '+[x2,z2]);
+    return e;
+  };
+  const startOn = (car,edge,lane,state,nx=null,lo=NaN) => {
+    Object.assign(car,{active:true,edge,lane,lo,nf:nx && edge,nx,turn:0,_u:false,respawn:0,
+      blockRecycle:0,n2:null,n2e:null,cv:null,hl:null,sr:false,swT:0,otE:null,shiftE:null});
+    car.motion.set([...state, Math.atan2(state[7],state[8])]);
+  };
+
+  // Hangang Bridge. The worker draws a short connector between these
+  // endpoints. The graph's 15 m search used to consume it in one frame.
+  const from = flatDeck(-4,11,-1721.5,6002.7), out = street(-1710,6010,-1456,6133);
+  assert.ok(Math.hypot(from.pts.at(-2)-out.pts[0],from.pts.at(-1)-out.pts[1]) > 13);
+  st.pos.set(-1721,0,5980);
+  startOn(a,from,2,[from.L-31,14,0,3,-1749,0,5987,from.dx1,from.dz1]);
+  const birthRamp = a.spawnN;
+  // Another ramp is higher in the sampler but is not this car's road.
+  stream.deckHeightAt = x => x < -1728 ? 1.35 : -Infinity;
+  let high = 0;
+  for (let j=0; j<110; j++) {
+    const m = a.motion, x = m[4], z = m[6], tx = m[7], tz = m[8];
+    traffic.update(.05,st.pos);
+    assert.ok(a.active && a.spawnN===birthRamp && !a.respawn,'exiting car replaced or stranded');
+    if (!j) continue;
+    const dx = m[4]-x, dz = m[6]-z;
+    const error = Math.abs(Math.hypot(dx,dz) - m[1]*.05);
+    assert.ok(error < .2, 'unexpected distance across ramp seam (m): '+error);
+    assert.ok(dx*tx + dz*tz > .2, 'stopped or reversed entering the street');
+    high = Math.max(high,Math.abs(m[5]));
+  }
+  assert.ok(high < .05, 'jumped to an adjacent ramp');
+  assert.ok(a.edge===out && a.motion[0]>12,'car must continue onto the street');
+
+  // On the downhill approach the route is selected 149 m before the
+  // fork. Reproduce the sampled 2.86 m drop to the through road.
+  const descent = street(5168,2113,4993,1395), straight = street(4993,1395,4988,1377);
+  stream.ways = readChunk(10,3).roads.filter(r=>r.ys);
+  stream.committedCount++;
+  st.pos.set(5050,0,1490);
+  traffic.onTeleport(st.pos);
+  const clearCars = () => { for (const car of traffic.agents) { car.active=false; car.spT=Infinity; } };
+  clearCars();
+  stream.deckHeightAt = (x,z) => 28.44 + Math.min(2.86,Math.max(0,z-1395)*.049);
+  startOn(a,descent,1,[descent.L-149,14,0,3,5033,31.3,1538,-.25,-.97]);
+  traffic.update(.05,st.pos);
+  assert.ok(a.nx===straight,'descent selected the reverse slip instead of the straight exit');
+  delete stream.deckHeightAt;
+
+  // Noryangjin. The lead car on the surface road waits three seconds.
+  // The arriving bus must yield, then use the same exit without recycling.
+  clearCars();
+  const cross = street(-3801,5716,-3348,5636), join = street(-3348,5636,-3315,5630);
+  const ramp = flatDeck(-7,11,-3348.3,5635.5);
+  const bus = traffic.agents.find(b=>b.isBus && !b.hw), trip = bus.spawnN;
+  st.pos.set(-3348,0,5560);
+  startOn(a,cross,0,[447.687,0,3,3,-3361.663,0,5637.214,.964,-.268],join,-2.487);
+  startOn(bus,ramp,1,[125.263,7.397,0,3,-3372.64,0,5634.061,.991,.136],join,1.875);
+  for (let j=0; j<180; j++) {
+    traffic.update(.05,st.pos);
+    const m=bus.motion, n=a.motion;
+    if (j < 58) assert.ok(Math.hypot(m[4]-n[4],m[6]-n[6]) > (bus.len+a.len)/2, 'bus clipped the stopped car');
+  }
+  assert.ok(bus.active && bus.spawnN===trip && bus.edge===join && bus.motion[0]>5 && bus.motion[1]>2,
+    'bus failed to leave the merge after the lead car moved');
+
+  // At the same fork a truck turning into the one-way split crosses
+  // the inner lane of the opposing ramp. Use the two measured curb
+  // samples at its mouth, then the normal width of the carriageway.
+  clearCars();
+  const taxi = traffic.agents.find(b=>b.kind==='taxi' && b.slot===4);
+  const truck = traffic.agents.find(b=>b.kind==='truck' && b.slot===2);
+  for (const b of [taxi,truck]) {
+    const [,,len,wid] = WORLD_STATIC.fleetSpecs.find(s=>s[0]===b.model);
+    Object.assign(b,{len,wid});
+  }
+  const upper = flatDeck(9,2,4992.6,1395.2);
+  const reverse = street(4988,1377,4993,1395), branch = street(4993,1395,5035,1579);
+  reverse.cr = reverse.cl = straight.cr = straight.cl = 10;
+  branch.cr = 5; branch.cl = 3.5;
+  branch.crA = [.5,-1.5,...Array(13).fill(5)];
+  branch.clA = [9,11,...Array(13).fill(3.5)];
+  st.pos.set(5015,0,1420);
+  startOn(taxi,upper,0,[21.142,16.295,0,3,4995.905,0,1418.109,-.298,-.955],straight,-3.667);
+  startOn(truck,reverse,2,[8.599,14.383,0,3,4982.272,0,1387.516,.268,.964],branch,8.333);
+  let arrived=false;
+  for (let j=0; j<65; j++) {
+    traffic.update(.05,st.pos);
+    const m=taxi.motion, n=truck.motion;
+    if (taxi.edge===straight) arrived=true;
+    assert.ok(Math.hypot(m[4]-n[4],m[6]-n[6]) > (taxi.len+truck.len)/2, 'truck obstructed the opposing ramp');
+  }
+  assert.ok(arrived && truck.edge===branch && truck.motion[0]>5, 'both approaches must restart and reach their exits');
+  console.log('[PASS] ramp distance, deck height, downhill routing and merging');
+
+  // Below the elevated road the connecting street runs between two
+  // circles. Both the local surface and the overhead deck are real.
+  const ringLink = street(5056,1660,5044,1604);
+  const ringIn = traffic.graph.edges.find(e=>e.ring && e.v===ringLink.v);
+  const ringOut = traffic.graph.edges.find(e=>e.ring && e.u===ringLink.v);
+  assert.ok(ringIn && ringOut && traffic.graph.nodes[ringLink.u].ring);
+  st.pos.set(5050,0,1630);
+  traffic.onTeleport(st.pos);
+  clearCars();
+  const above = viaductEdges({pts:[[5056,1660],[5044,1604]],ys:[7,7],c:1,w:11,o:1})[0];
+  stream.deckHeightAt = (x,z,ref,step) => ref+step>=7 ? 7 : -Infinity;
+  startOn(a,ringLink,1,[18,8,0,3,5057,0,1641,ringLink.dx0,ringLink.dz0]);
+  a._u=true;
+  startOn(truck,above,2,[18,8,0,3,5057,7,1641,above.dx0,above.dz0]);
+  for (let j=0;j<20;j++) {
+    // The adjacent viaduct descends into step-up range while the road
+    // under the car is still open. Neither vehicle should swap levels.
+    if (j===10) stream.deckHeightAt = () => 2.6;
+    traffic.update(.05,st.pos);
+    assert.ok(a.edge===ringLink && a.motion[5]===0,'roundabout connector jumped to the parallel viaduct');
+    assert.ok(truck.edge===above && truck.motion[5]===7,'upper road lost its own surface');
+  }
+  delete stream.deckHeightAt;
+
+  // The waiting car must stop clear of the outermost circulating lane.
+  clearCars();
+  for (const e of [ringLink,ringIn,ringOut]) e.cr=e.cl=e.w*.5+1;
+  startOn(a,ringLink,1,[ringLink.L-11,3,0,3,5052,0,1613.5,ringLink.dx1,ringLink.dz1],ringOut,6);
+  a.turn=turnOf(ringLink,ringOut);
+  startOn(truck,ringIn,3,[ringIn.L-8,5.29,0,3,5037,0,1611,1,0],ringOut,5.86);
+  let passed=false;
+  for (let j=0;j<160;j++) {
+    const m=truck.motion, x=m[4], z=m[6];
+    traffic.update(.05,st.pos);
+    if (truck.edge===ringIn) {
+      assert.ok(ringLink.L-a.motion[0]>=ringOut.w/2+a.len/2,'yielding car stopped inside the ring');
+      if (j) assert.ok(Math.hypot(m[4]-x,m[6]-z)<.8,'circulating vehicle skipped a corner');
+    }
+    if (truck.edge===ringOut) passed=true;
+    if (a.edge===ringOut) break;
+  }
+  assert.ok(passed && a.edge===ringOut && a.motion[1]>1,'approach failed to enter after the ring cleared');
+
+  // Real vehicle plans must use this road as well as the next arc.
+  // A pure tangent preference defeats the route-choice spread entirely.
+  const arc = traffic.graph.edges.find(e=>e.ring && e.u===ringOut.v);
+  const exit = traffic.graph.edges.find(e=>!e.ring && e.u===arc.v);
+  assert.ok(exit && exit.L>180 && arc.L>16, 'missing through road');
+  const choices = new Set();
+  for (const car of traffic.agents.filter(b=>b.kind==='sedan')) {
+    clearCars();
+    startOn(car,arc,3,[arc.L-16,4,0,3,5057,0,1590,0,-1]);
+    traffic.update(.05,st.pos);
+    choices.add(car.nx);
+  }
+  assert.ok(choices.has(exit) && [...choices].some(n=>n?.ring), 'cars always ignore one of the two ways out');
+  console.log('[PASS] ground circle below a parallel deck and clear outer lane');
 } finally {
   traffic.dispose();
   globalThis.fetch = fetch0;
