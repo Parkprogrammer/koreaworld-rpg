@@ -162,3 +162,17 @@ At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the model's r
 At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the visible stair stringer ends against the top stone course and first landing in the [18 October 2007 approach](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and [24 April 2024 inspection, p. 230](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Keep the obscured side provisional. Preserve 1,276,948 bytes, 24,237 triangles and one draw as limits.
 
 다음은 제천 청풍 한벽루다. 2007년 10월 18일 진입 사진과 2024년 4월 24일 조사 보고서 230쪽에서 익랑 계단 옆 경사재 양 끝이 맨 위 돌단과 첫 계단참에 닿는 위치를 대조한다. 가려진 면은 추정으로 남긴다. 1,276,948바이트, 삼각형 24,237개, 드로 콜 1회 이내로 유지한다.
+
+### First pier masonry / 첫 교각의 면석
+
+In [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137), follow the right edge of the narrow arch down to the first pier. A warmer stone crosses the grey face roughly a third of the way up. Neither angle resolves a vertical break through it. One continuous exposed face is an interpretation. Its estimated limits of 1.347 and 1.668 m above the model base depend on the assumed bed level. Its color and the concealed bond remain uncertain.
+
+[Before](boseong-beolgyo-honggyo-pier-stretcher-before.jpg) and [after](boseong-beolgyo-honggyo-pier-stretcher.jpg) share a 4.5 m orthographic frame aimed at the first pier. On each imported GLB, 18 rays sampled both faces at three heights. The former +Z seam moved from 1.96 to 1.99 m from the centerline, flush with both flanks. The reverse seam remains recessed. The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left arch, higher middle crown and broad right opening seen in [August 2015 photo 3](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). The three pendants pass the soffit checks. In photo 01 the middle and right arch lips hide the carving roots, so the modeled 0.47 m drops remain estimates. Keep unplaced pending midpoint, bearing and grade checks.
+
+2012년 10월 사진 03과 04에서 좁은 홍예 오른쪽 첫 교각의 아래쪽 약 3분의 1 지점에 황갈색 돌이 보인다. 두 사진 모두 세로 줄눈이 뚜렷하지 않아 앞면을 한 돌로 표현했다. 모형 바닥 기준 높이 1.347 m부터 1.668 m까지의 범위와 색, 안쪽 쌓기 방식은 추정이다. 같은 구도의 전후 화면과 모형별 광선 18개로 앞면의 3 cm 홈이 사라지고 뒷면 줄눈은 남았음을 확인했다. 2015년 8월 사진 3과 정면을 대조해 좁은 왼쪽 홍예와 높은 가운데 홍예, 넓은 오른쪽 홍예를 확인했다. 용두석 세 곳을 검사했으나 사진 01에서 가운데와 오른쪽 조각의 윗부분이 가려져 돌출 길이 0.47 m는 추정으로 유지했다. 중심과 방위, 지면 높이를 확인한 뒤 배치한다.
+
+### Next revision / 다음 수정
+
+At [Namwon Gwanghallu](namwon-gwanghallu.md), check the outermost east wing rail post against [November 2020 elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T). Seek a dated oblique clear of the trees in the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) before revising the estimated 15 panels. Verify bearing separately. Retain 900,584 bytes, 25,747 triangles and one draw as limits.
+
+다음은 남원 광한루다. 2020년 11월 정면도 A-06과 동쪽 익랑의 끝 기둥을 대조한다. 2015년 연못 사진에서 나무에 가린 부분을 촬영일이 확인된 사선 사진으로 확인한 뒤 난간판 15개 추정을 재검토한다. 방위는 별도로 검증한다. 900,584바이트, 삼각형 25,747개, 드로 콜 1회 이내로 유지한다.
