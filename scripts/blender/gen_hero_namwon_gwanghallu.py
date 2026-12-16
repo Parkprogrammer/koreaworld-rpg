@@ -159,6 +159,14 @@ def stone_pier(group, x, y):
         # Keep these small ends with the plaque through body simplification.
         box("front-plaque", "wood", (x, -5.73, FLOOR-0.20), (0.135, 0.235, 0.18))
         random.setstate(state)
+    elif group == "east-yoseongak" and y == FRONT and x in (10.28, 13.17):
+        # KHS 2015 pond view, two flared shoes in front of the stone wall.
+        # Keep the outermost pier unchanged where foliage hides its base.
+        shoe = [(x+sx*r, y+sy*d, z)
+                for z, r, d in ((0.16, 0.51, 0.46), (0.42, 0.46, 0.41))
+                for sx, sy in ((-1,-1), (1,-1), (1,1), (-1,1))]
+        mesh(group, "stone", shoe, ring_faces(4, 2)[1:], 0.19)
+        profile = [(0.42, 0.37), (FLOOR-0.11, 0.26)]
     elif west_inner:
         box(group, "stone", (x, y, 0.26), (0.84, 0.82, 0.20), 0.19)
         # The shoe bottom sits within the continuous plinth.
@@ -484,7 +492,8 @@ def east_wing():
     group = "east-yoseongak"
     xs = (7.65, 10.28, 13.17, 17.35)
     ys = (FRONT, -2.72, 0)
-    box(group, "stone", (12.85, -2.73, 0.09), (10.60, 6.12, 0.18))
+    # Carry the plinth beneath the shoes while keeping its rear edge fixed.
+    box(group, "stone", (12.85, -2.81, 0.09), (10.60, 6.28, 0.18))
     box(group, "deck", (12.85, -2.71, FLOOR-0.06), (10.50, 6.06, 0.12))
     frame(group, xs, ys, 4.60, 0.18, 1,
           [(x, y) for x in xs[1:] for y in ys if x == xs[-1] or y != ys[1]])

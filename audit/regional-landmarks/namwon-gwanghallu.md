@@ -258,8 +258,20 @@ The two edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082
 
 전후 모형을 다시 불러와 서쪽 세 기둥을 다섯 높이에서 검사했다. 아래 아홉 곳은 돌로 유지되고 위 여섯 곳은 붉은 목재로 바뀌었다. 남서쪽에서 용마루 양끝, 합각, 열린 기둥 사이, 연못 쪽 난간과 낮은 익랑의 연결을 확인했다. 가려진 익랑 끝은 난간판 15개 추정을 유지한다. 같은 지도 윤곽의 두 변에서 계산한 연못 방향은 약 187도다. 중심과 지면 높이, 방위를 독립적으로 확인할 때까지 배치하지 않는다.
 
+## Pond piers in front of Yoseongak / 요선각 연못 쪽 돌기둥
+
+The [2015 KHS pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg) shows two pale shafts against the ochre wall. Each widens steadily down to a broad, separate stone shoe. The [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) locates the wall under the lower roof and the open bay beyond. Foliage hides the rail end in the photograph. The 15-panel estimate and outer pier remain unchanged.
+
+[Detail before](namwon-gwanghallu-shoes-before.jpg) and [after](namwon-gwanghallu-shoes-after.jpg) use a 46 mm camera at (12.95, -12, 1.15) looking toward (11.73, -5.45, 1.31) in Blender. The abrupt lower neck is gone. Estimated square shaft widths run from 0.74 m at the shoe to 0.52 m beneath the deck. The 1.02 x 0.92 m shoe base, 0.42 m seat level, straight faces, matching depths and 0.16 m plinth extension are estimates. The photograph does not resolve the rear faces or joint.
+
+On each GLB import, horizontal rays at 1 mm spacing crossed both piers at six heights. At 0.23 m the shoes widened from about 0.79 to 0.99 m. At 0.60 m the shafts widened from 0.56 to 0.72 m. Eight upward probes confirmed plinth support near all shoe corners. The [pond approach before](namwon-gwanghallu-pond-profile-before.jpg) and [after](namwon-gwanghallu-pond-profile-after.jpg) retain five open main bays, the pierced rail and the stepped roof connection. Ridge heights at X = -7, 0 and 7 m remain 11.996, 11.403 and 11.996 m. The two OSM edges above give pond normals of 186.990 and 186.985 degrees, both from one outline. Keep unplaced pending independent center, bearing and grade checks.
+
+2015년 국가유산청 연못 사진에서 요선각 돌담 앞 두 기둥은 아래로 갈수록 완만하게 넓어지고 넓은 받침돌에 닿는다. 2020년 11월 정면도 A-06에서 낮은 지붕 아래 돌담과 끝의 열린 칸을 확인했다. 사진에서 난간 끝은 나무에 가려 있어 판 15개 추정과 바깥 기둥은 유지했다. 기둥 아래와 위 너비 0.74 m와 0.52 m, 받침돌 바닥 1.02 x 0.92 m, 이음 높이 0.42 m, 기단 연장 0.16 m는 추정이다. 뒷면과 결구는 보이지 않는다.
+
+수정 전후 파일을 다시 불러와 두 기둥을 여섯 높이에서 1 mm 간격으로 검사했다. 높이 0.23 m에서 받침돌 너비가 약 0.79 m에서 0.99 m로, 높이 0.60 m에서 기둥 너비가 0.56 m에서 0.72 m로 늘었다. 받침돌 모서리 여덟 곳 아래에서 기단을 확인했다. 연못 쪽에서 본루 다섯 칸과 난간, 지붕 연결부와 용마루 높이를 대조했다. 같은 지도 윤곽에서 구한 방위 약 187도와 중심, 지면 높이를 따로 검증할 때까지 배치하지 않는다.
+
 ### Next revision / 다음 수정
 
-Next, revisit [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). Compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,156,276 bytes, 16,148 triangles and one draw.
+Next, revisit [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md). Compare the broad and middle arch dragon roots in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg). Seek a dated view from beneath the vault before changing the estimated 0.47 m projection. Preserve the three unequal spans, 1,143,532 bytes, 15,968 triangles and one draw.
 
-다음 수정 대상은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,156,276바이트, 삼각형 16,148개, 드로 콜 1회 이내로 제한한다.
+다음 수정 대상은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에서 넓은 홍예와 가운데 홍예의 용두석 뿌리를 대조한다. 촬영일이 확인된 아래쪽 사진에서 연결부를 확인하기 전까지 돌출 길이 추정값 0.47 m를 유지한다. 세 경간의 차이를 보존하고 1,143,532바이트, 삼각형 15,968개, 드로 콜 1회 이내로 제한한다.
