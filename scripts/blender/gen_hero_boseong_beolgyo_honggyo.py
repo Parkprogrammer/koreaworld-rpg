@@ -50,9 +50,21 @@ def dragon(x, crown):
         relief([(u-.032,.39),(u,.37),(u+.032,.39),(u,.42)],0,.26,JOINT)
 
 
+def ring_point(center, radius, rise, t, d):
+    x = center + (radius + d) * math.cos(t)
+    z = (rise + d) * math.sin(t)
+    # October 2012, photos 01 and 03. Dress the outer ends of the crown
+    # stones to the curb soffit, easing back to radial blocks at the shoulders.
+    if d >= .407:
+        steps = abs(t - math.pi / 2) * 27 / math.pi
+        blend = min(1, max(0, (3.5 - steps) / 2))
+        z += blend * (deck(x) - .29 + d - .407 - z)
+    return x, z
+
+
 def bay(center, radius, rise, left, right):
     def arc(t, d):
-        return center + (radius+d)*math.cos(t), (rise+d)*math.sin(t)
+        return ring_point(center, radius, rise, t, d)
 
     angles = [math.pi*i/54 for i in range(55)]
     prism([arc(t,.02) for t in angles] + [arc(t,.41) for t in reversed(angles)],
@@ -87,8 +99,8 @@ def facing():
             return [(x, 0), (x, deck(x) - .12)]
         x, radius, rise, *_ = BAYS[index]
         angles = [math.pi * j / 54 for j in range(28)]
-        return [(x + sign * (radius + .407) * math.cos(t),
-                 (rise + .407) * math.sin(t)) for t in angles] + [(x, deck(x) - .12)]
+        return [ring_point(x, radius, rise, t if sign > 0 else math.pi - t, .407)
+                for t in angles] + [(x, deck(x) - .12)]
 
     for i in range(len(BAYS) + 1):
         left, right = edge(i - 1, 1), edge(i, -1)
@@ -203,6 +215,16 @@ def review(baseline=False):
         assert abs(ray((x,0,0),(0,0,1)).z-h+.47) < .005
     print("Verified bounds, three unequal openings, soffits and three crown pendants")
     if not baseline:
+        for center, radius, rise, *_ in BAYS:
+            for sign in (-1, 1):
+                x = center + sign * (radius + .425) * math.sin(math.pi / 27)
+                for side in (-1, 1):
+                    # At the top of each flanking wedge, the ring face stands
+                    # proud of the 1.99 m infill. Above it the curb projects.
+                    for drop, expected in ((.32, 1.994), (.25, 2.25)):
+                        hit = ray((x, side * 3, deck(x) - drop), (0, -side, 0))
+                        assert abs(side * hit.y - expected) < .001, (x, hit)
+        print("Verified 12 crown flanks immediately below the curbs")
         for side in (-1, 1):
             for x in CURB_ENDS[1:-1]:
                 def depth(dx, below):
@@ -259,6 +281,7 @@ def review(baseline=False):
     camera.data.type = "ORTHO"
     scene.camera = camera
     views = (
+        ("crown-fit", (-10.8, -10, 2.1), (-8.15, -1.95, 3.42), 5.6),
         ("pier", (-4.35, -12, 2.15), (-4.35, 0, 2.15), 10.6),
         ("supports", (-14, -12, 5.3), (-6.55, 0, 3.52), 8.6),
         ("elevation", (0, -40, 4), (0, 0, 2.2), 30),
@@ -268,7 +291,7 @@ def review(baseline=False):
     )
     for name, location, target, scale in views:
         if baseline:
-            if name != "pier":
+            if name != "crown-fit":
                 continue
             name += "-before"
         camera.location = location

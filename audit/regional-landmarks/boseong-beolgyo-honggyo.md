@@ -43,8 +43,22 @@ The [full elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrower
 
 2015년 8월 사진 3과 2012년 10월 사진 01에서 교각 아래쪽을 가로지르는 넓은 돌과 위로 갈수록 엇갈리는 줄눈을 확인했다. 기존에는 양쪽 홍예에서 따로 쌓은 돌이 교각 중간에서 만나 줄눈 없이 색이 갈렸다. 두 홍예 사이를 한 번에 쌓아 이 경계를 없앴다. 아래 세 단의 배열, 돌 길이 1.13 m와 최대 0.09 m의 편차, 줄눈 폭 18 mm, 반대편 배열은 추정이다. 갯벌에 가린 기초와 용두의 세부 조각은 확인하기 어렵다. 같은 시점에서 수정 전후를 비교하고 블렌더에서 다시 불러와 양면의 하단 12개 단과 위쪽 줄눈 12곳, 홍예 세 칸과 용두석 돌출을 검사했다. 위치와 방위 확인 전까지 배치하지 않는다.
 
-## Next revision / 다음 수정
+## West railing reference / 서쪽 난간 참고 자료
 
 [Namwon Gwanghallu](namwon-gwanghallu.md) has plain strips on its west return. The [southwest photograph published 24 April 2026](https://www.donga.com/news/Culture/article/all/20260424/133805970/1) shows lobed openings continuing around the corner. [KHS A-08](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883620717380&type=T) confirms the continuous railing below the west gable. Check the corner and cutouts from both angles within 1,524,756 bytes, 36,679 triangles and one draw call. The runtime already references the existing GLB. Resolve placement scope before replacing it. The two long edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) give a pond-facing normal near 187 degrees true, still an estimate.
 
 다음 수정 후보는 남원 광한루 서쪽 난간이다. 2026년 4월 24일 공개된 남서쪽 사진에서 모서리를 돌아서도 뚫린 무늬가 이어진다. 국가유산청 A-08에서 서쪽 난간의 연속성을 확인했다. 기존 용량과 삼각형 수, 드로 콜 한도 안에서 모서리와 무늬를 두 방향에서 검증한다. 게임에서 이미 이 파일을 참조하므로 교체 전에 배치 범위를 확인한다. 지도 양쪽 긴 변에서 구한 연못 방향은 진북 기준 약 187도로 추정된다.
+
+## Arch stones below the curb / 가장자리 돌 아래 홍예석
+
+[October 2012 photos 01 and 03](https://dapsa.kr/blog/?p=48137) show warm wedge stones reaching the underside of the curb beside the projecting crown block. The [before](boseong-beolgyo-honggyo-crown-fit-before.jpg) view shows a gray course crossing that gap on the narrow arch. In the [revised view](boseong-beolgyo-honggyo-crown-fit.jpg) the tops of the wedges follow the curb. Both reimported views use a 5.6 m orthographic frame aimed at the same crown. The transition to the regular ring over two wedge pitches and its repetition on both faces are estimates. The photographs do not resolve the concealed joints.
+
+The [elevation](boseong-beolgyo-honggyo-elevation.jpg) retains the narrow left opening, higher central crown and broad right opening seen in [August 2015 photo 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). The [underside](boseong-beolgyo-honggyo-crown.jpg) shows the simplified carving. Blender rays sampled the ring 30 mm below and the curb 40 mm above the nominal junction on both sides of all three crown blocks on both faces. All 12 pairs passed, as did opening, pendant, pier, paving and curb checks. The watermarked GLB uses 1,246,352 bytes, 17,324 triangles, one draw call and no images. Keep unplaced until the midpoint, bearing and levels are confirmed.
+
+2012년 10월 사진 01과 03에서 홍예 꼭대기 돌 양쪽의 홍예석이 가장자리 돌 밑면까지 닿는다. 좁은 홍예 위를 가로지르던 회색 돌 띠를 없애고 홍예석 윗면을 가장자리 돌에 맞췄다. 두 돌에 걸쳐 기존 곡선으로 이어지는 부분과 양면에 같은 형태를 적용한 것은 추정이다. 같은 시점의 수정 전후 화면과 2015년 8월 사진 3을 대조했다. 블렌더에서 다시 불러와 양면 접합부 12곳의 위아래, 세 개구부와 용두석, 교각과 상판을 검사했다. 용두 조각은 단순화했다. 중심 위치와 방위, 높이를 확인하기 전까지 배치하지 않는다.
+
+## Next revision / 다음 수정
+
+Review the unplaced [Hanam Dongsa five-story pagoda](hanam-dongsa-five-story-pagoda.md). The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0005295) describes a damaged south pedestal face exposing a central stone 1.1 m high and 0.93 m wide. Verify the visible extent with current south and oblique views before opening the model's closed face. Retain the 7.50 m height and ceilings of 594,588 bytes, 10,284 triangles, one draw call and no textures.
+
+다음은 미배치 상태인 하남 동사지 오층석탑이다. 한국학중앙연구원은 기단 남쪽 파손 부위에 높이 1.1 m, 너비 0.93 m의 찰주석이 드러난다고 기록했다. 현재 남측 정면과 사선 사진으로 노출 범위를 확인한 뒤 수정한다. 높이 7.50 m와 기존 용량, 삼각형 수, 드로 콜, 텍스처 한도를 유지한다.
