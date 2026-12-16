@@ -4,8 +4,8 @@
   "repo": "https://github.com/yj-yu/koreaworld-rpg",
   "license": "CC-BY-SA-4.0",
   "attribution": "KO-OP (yj-yu/koreaworld-rpg)",
-  "totalAssets": 1686,
-  "layer2Assets": 1581,
+  "totalAssets": 1688,
+  "layer2Assets": 1583,
   "unitArchAssets": 105,
   "assets": [
     {
@@ -2820,8 +2820,8 @@
     {
       "path": "models/heroes/boseong-beolgyo-honggyo.glb",
       "watermarkId": "models/heroes/boseong-beolgyo-honggyo.glb",
-      "sha256": "1e5fdfd43a2850fcdf85194c404cbc03cea2b2dcd1fd750277a4f6ce23f18aaa",
-      "bytes": 1157812,
+      "sha256": "07f1f3fc17f7d3b56809b3a713365a3130bcb48c0f3ebbec311689b2e34ac683",
+      "bytes": 1156276,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
@@ -2830,7 +2830,7 @@
       "matchedBits": 1191,
       "matchRate": 0.996653,
       "zScore": 34.3373,
-      "tris": 16164
+      "tris": 16148
     },
     {
       "path": "models/heroes/boseong-deungnyang-station.glb",
@@ -6984,6 +6984,21 @@
       "tris": 9852
     },
     {
+      "path": "models/heroes/cheonan-cheonheungsa-flagpole-supports.glb",
+      "watermarkId": "models/heroes/cheonan-cheonheungsa-flagpole-supports.glb",
+      "sha256": "d9718e1dcd5fd80df77ffedc01186beb1112b6df9b5d6d09173d8d744532e9e6",
+      "bytes": 795580,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.00001,
+      "geomMask": 7,
+      "geomBits": 1851,
+      "matchedBits": 1850,
+      "matchRate": 0.99946,
+      "zScore": 42.9768,
+      "tris": 28198
+    },
+    {
       "path": "models/heroes/cheonan-cheonheungsa-pagoda.glb",
       "watermarkId": "models/heroes/cheonan-cheonheungsa-pagoda.glb",
       "sha256": "6785f510ebf4286cd37bbf47c13d9dc17d334a9b0a9331ec303d308468ea0256",
@@ -9968,6 +9983,21 @@
       "matchRate": 1,
       "zScore": 37.3229,
       "tris": 22336
+    },
+    {
+      "path": "models/heroes/gongju-gapsa-flagpole.glb",
+      "watermarkId": "models/heroes/gongju-gapsa-flagpole.glb",
+      "sha256": "c78db7daac59eae0b8fd62333586287f32f3a37a6fa9e682065e1d1d3f8e7801",
+      "bytes": 431508,
+      "license": "CC-BY-SA-4.0",
+      "mode": "layer1+layer2",
+      "geomStep": 0.0001,
+      "geomMask": 7,
+      "geomBits": 707,
+      "matchedBits": 707,
+      "matchRate": 1,
+      "zScore": 26.5895,
+      "tris": 13036
     },
     {
       "path": "models/heroes/gongju-gongsanseong-geumseoru.glb",
@@ -13828,17 +13858,17 @@
     {
       "path": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
       "watermarkId": "models/heroes/jecheon-cheongpung-hanbyeongnu.glb",
-      "sha256": "acd951135dc3f500b7a7b8415e6a0db13c61f6fe56265305fe0b18c88fbc6283",
-      "bytes": 1258328,
+      "sha256": "067f7afbcfa5622636ad2499b5eb9ca562f7a2b5cc3e2a94713e8fbbf1e124f7",
+      "bytes": 1249616,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 0.0001,
       "geomMask": 7,
-      "geomBits": 1984,
-      "matchedBits": 1984,
+      "geomBits": 1979,
+      "matchedBits": 1979,
       "matchRate": 1,
-      "zScore": 44.5421,
-      "tris": 23821
+      "zScore": 44.486,
+      "tris": 23713
     },
     {
       "path": "models/heroes/jeju-airport-terminal.glb",
@@ -16985,17 +17015,17 @@
     {
       "path": "models/heroes/namwon-gwanghallu.glb",
       "watermarkId": "models/heroes/namwon-gwanghallu.glb",
-      "sha256": "e700f9cbee2227fb21a0b79f45a003f8ea454e7e1fd161510b2ed2f304247208",
-      "bytes": 887312,
+      "sha256": "c259d8990379ccccec61e7d036729462e69e0bc1e2edf4046192057ac8464fe8",
+      "bytes": 885848,
       "license": "CC-BY-SA-4.0",
       "mode": "layer1+layer2",
       "geomStep": 1,
       "geomMask": 7,
-      "geomBits": 1889,
-      "matchedBits": 1799,
-      "matchRate": 0.952356,
-      "zScore": 39.3211,
-      "tris": 25554,
+      "geomBits": 1900,
+      "matchedBits": 1810,
+      "matchRate": 0.952632,
+      "zScore": 39.4595,
+      "tris": 25515,
       "quantTransforms": [
         {
           "s": [
