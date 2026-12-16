@@ -392,8 +392,20 @@ The [original](namwon-gwanghallu-east-posts-before-pond.jpg) and [revised](namwo
 
 초석 크기 0.69 x 0.64 m, 윗면 높이 0.37 m, 밑지름 0.41 m와 윗지름 0.36 m, 단면과 색은 추정이다. 같은 구도의 전후 화면을 비교하고 각 파일에서 세 기둥을 네 높이로 검사했다. 높이 1.45 m에서 두 기둥 폭이 0.512 m에서 0.382 m와 0.381 m로 줄었다. 모서리 돌기둥, 통로, 난간 구멍 15개와 본루 다섯 칸, 용마루와 익랑 연결부를 확인했다. 같은 지도 윤곽에서 계산한 연못 방향은 약 187도다. 중심점과 지면 높이, 방위를 별도로 확인할 때까지 기존 등록 정보는 그대로 둔다.
 
+### Pierced boards around Yoseongak / 요선각 난간 구멍
+
+In the [April 2016 close view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg), the dark lobes between the red stems near image X 329, 356 and 389 occupy over half the interval. The [southeast approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) shows the pattern turning the corner. Both image stamps read 8 April and the file metadata reads 9 April. Neither the oblique nor [November 2020 A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T) resolves a different corner interval. Keep nine equal return intervals. The width estimate changes from 42 to 56 percent of pitch on the 15 pond and nine east boards only. Matching the two faces is inferred. Paint borders, exact contours and the 90 mm opening height remain uncertain.
+
+[Before](namwon-gwanghallu-wing-cuts-before-detail.jpg) and [after](namwon-gwanghallu-wing-cuts-after-detail.jpg) use 62 mm from Blender (22.1, -10.7, 2.04) toward (17.40, -5.08, 2.72). At 2.555 m elevation, 501 rays per opening at 1 mm spacing crossed each reimported apron. Clear samples increased from 279 to 371 through 373 on the east and from 281 or 282 to 374 through 376 facing the pond. All centers remained solid at 2.63 m. The [original](namwon-gwanghallu-wing-cuts-before-pond.jpg) and [revised](namwon-gwanghallu-wing-cuts-after-pond.jpg) pond views retain the five bays, lifted ridge ends and roof step in [A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and the [2015 pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Ridge probes at X -7, 0 and 7 m returned 11.996, 11.403 and 11.996 m in both files. The budget remains 876,468 bytes, 25,384 triangles, one draw and no images.
+
+The two [OSM edges](https://www.openstreetmap.org/way/666037082) above again give pond normals of 186.990 and 186.985 degrees true. The existing 3.0154 radian rotation would point local +Z near 7.2 degrees. Leave the registration unchanged pending an independent check of center, grade and bearing.
+
+2016년 4월 근접 사진에서 붉은 난간 기둥 사이 구멍은 간격의 절반보다 넓다. 사진 표기는 8일, 파일 정보는 9일이다. 남동쪽 사진과 2020년 11월 우측면도에서 모서리 간격 차이는 확인되지 않아 동쪽 아홉 구간을 유지했다. 연못 쪽 15곳과 동쪽 9곳에서 구멍 폭을 기둥 간격의 42%에서 56%로 넓혔다. 두 면에 같은 비율을 적용한 것과 구멍 높이 90 mm, 윤곽과 채색은 추정이다.
+
+수정 전후 파일을 다시 열어 높이 2.555 m에서 구멍마다 1 mm 간격으로 501곳을 검사했다. 통과한 광선은 동쪽 279개에서 371~373개, 연못 쪽 281~282개에서 374~376개로 늘었다. 높이 2.63 m에서는 모두 막혔다. 정면 다섯 칸, 들린 용마루 양끝과 요선각 지붕 단차를 확인했다. 기존 용량과 삼각형 수를 유지했다. 같은 지도 윤곽에서 계산한 연못 방향 약 187도와 기존 회전값이 가리키는 약 7.2도가 다르다. 중심과 지면 높이, 방위를 별도로 확인할 때까지 기존 등록을 유지한다.
+
 ### Next revision / 다음 수정
 
-At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the eighth course below the dragon with the seventh and ninth in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). The eighth still uses four procedural blocks. Check both barrel edges before changing the joint count. Retain three unequal spans and three pendants within 1,047,892 bytes, 14,956 triangles and one draw.
+At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the seventh course below the pendant with the short insert in the eighth in the [20 February 2006 underside view](https://commons.wikimedia.org/wiki/File:홍교_홍예틀_홍예천장_내부_및_거꾸로_매달린_용두석.jpg). Check the two seventh-course joints against both barrel edges before changing the estimated 1.24 m center interval. Retain the three unequal arches and pendants within 1,047,892 bytes, 14,956 triangles and one draw.
 
-다음은 보성 벌교 홍교다. 2006년 2월 20일 하부 사진에서 용두석 아래 여덟째 단과 위아래 단을 비교한다. 현재 네 돌로 나눈 여덟째 단의 줄눈 수를 바꾸기 전에 홍예 안쪽 양끝을 확인한다. 폭이 다른 홍예 세 칸과 용두석 세 개를 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.
+다음은 보성 벌교 홍교다. 2006년 2월 20일 하부 사진에서 용두석 아래 일곱째 단의 두 줄눈을 홍예 양끝과 여덟째 단의 짧은 돌에 대조한다. 가운데 간격 추정치 1.24 m는 대조 후 수정 여부를 정한다. 폭이 다른 홍예 세 칸과 용두석 세 개를 유지하고 1,047,892바이트, 삼각형 14,956개와 그리기 1회 이내로 제한한다.

@@ -244,7 +244,11 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     # Fractions of the panel pitch, and heights above the deck, estimated from the front photo.
     profile = ((-0.21, 0.185), (-0.16, 0.215), (-0.09, 0.209),
                (0, 0.230), (0.09, 0.209), (0.16, 0.215), (0.21, 0.185))
-    upper = [(center + u*pitch, FLOOR + height) for u, height in profile]
+    # P4093698 shows cuts wider than half a pitch on the wing. Continue
+    # that estimate around the corner as seen in P4093697.
+    wing = group == "east-apron-and-rail" or (group == "pond-apron-and-rail" and center > MAIN_X[-1])
+    scale = 0.56 / 0.42 if wing else 1.0
+    upper = [(center + u*pitch*scale, FLOOR + height) for u, height in profile]
     lower = [(x, 2*(FLOOR + 0.185) - z) for x, z in reversed(upper[1:-1])]
     opening = upper + lower
     left, right = center - pitch/2, center + pitch/2

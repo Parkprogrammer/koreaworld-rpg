@@ -97,6 +97,18 @@ for i in range(9):
 print("East shoulder and band hits:", shoulders, bands)
 assert (shoulders, bands) == (16, 8)
 
+# Isolate the wing apron from the columns behind it. A clear center
+# alone cannot distinguish the narrow old cut from the wider opening.
+if not baseline:
+    for east, count, start, span in ((True, 9, -5.75, 5.99), (False, 15, 7.65, 10.07)):
+        pitch = span / count
+        for i in range(count):
+            for fraction, blocked in ((-.30, True), (-.26, False), (.26, False), (.30, True)):
+                s = start + (i + .5 + fraction) * pitch
+                point = (cast((17.77, s, 2.555), (-1, 0, 0), .10) if east else
+                         cast((s, -5.80, 2.555), (0, 1, 0), .10))
+                assert (point is not None) == blocked, (east, i, fraction)
+
 # Probe each exposed edge immediately below and above the ledge.
 for y in (-6.71, 1.27):
     for sign in (-1, 1):
