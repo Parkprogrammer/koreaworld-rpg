@@ -144,3 +144,19 @@ On both reimports, cast down from Blender Z 14 m at X 10.65, 10.95, 11.15, 11.50
 At [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), compare the curb projection above the broad outer arch with the adjoining center span in [October 2012 views 03 and 04](https://dapsa.kr/blog/?p=48137) and [August 2015 view 3](https://www.hiks.or.kr/HonamHeritage/28/read/493). Check the exposed support heights relative to the curb before changing the broad arch. Preserve the three openings and dragon stones, 1,165,228 bytes, 16,224 triangles and one draw as limits.
 
 다음은 보성 벌교 홍교의 넓은 바깥 홍예다. 2012년 10월 사진 03과 04, 2015년 8월 사진 3에서 가장자리 돌 대비 받침의 노출 높이를 가운데 경간과 대조한 뒤 수정 여부를 판단한다. 세 홍예와 용두석을 유지하고 1,165,228바이트, 삼각형 16,224개, 드로 콜 1회 이내로 제한한다.
+
+## Pond rail spacing / 연못 쪽 난간 간격
+
+In the [2015 KHS pond view](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg), count the pierced boards from the west corner. In the 4000 px photograph, every fourth interval ends near image X 1315, 1756, 2205, 2652 and 3052 px, lining up with the columns behind. The [November 2020 south elevation A-06](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) shows the same rhythm, including a narrower eastern bay. The west rail starts outside the first post. Shadows and foliage obscure the wing end.
+
+The [old rail](namwon-gwanghallu-spacing-rail-before.jpg) had 24 equal main panels and an extra junction at X 8.02 m. The [revised rail](namwon-gwanghallu-spacing-rail-after.jpg) divides each run into four, from X -8.02 through -4.77, -1.53, 1.66, 4.77 and 7.65 m. Pitches of 0.8125, 0.8100, 0.7975, 0.7775 and 0.7200 m are estimates from the existing grid. The wing shares the last upright and continues to X 17.72 m in 15 estimated intervals. The [old](namwon-gwanghallu-spacing-pond-before.jpg) and [new elevations](namwon-gwanghallu-spacing-pond-after.jpg) retain the lifted main ridge, six column lines, raised floor and stepped wing roof.
+
+Blender orthographic frames look along +Y from (0, -36, 2.8) at 16.9 m width and (4, -46, 6) at 33 m. On each reimport, scan from X -8.15 to 17.84 m every centimetre at Y -6 and Z 2.8 m, range 0.265 m. The 40 upright locations became 36. At Z 2.555 m each panel midpoint was clear and each 22 percent point hit wood, across 39 old and 35 new openings. The packed model uses 908,304 bytes, 26,133 triangles and one draw. Independent calculations on the two OSM edges above give 96.99 and 96.98 degrees true. Keep unplaced until the center, grade and bearing have independent survey confirmation.
+
+2015년 국가유산청 연못 사진과 2020년 11월 정면도 A-06에서 서쪽 모서리부터 동쪽 연결 기둥까지 본루 다섯 칸마다 난간판 네 개를 확인했다. 같은 간격의 24개를 20개로 바꾸고 익랑과 연결 기둥을 공유했다. 간격 0.7200~0.8125 m와 나무에 가린 익랑 쪽 15개는 추정이다. 블렌더에서 전후 정면과 상세 화면을 비교해 용마루, 기둥 여섯 줄과 익랑의 단차를 확인했다. 다시 불러온 모형에서 난간 기둥 위치는 40곳에서 36곳으로 줄었고 난간판 35개의 중앙은 모두 뚫려 있다. 지도상 두 변의 방위각은 96.99도와 96.98도다. 중심, 지면 높이와 방위를 별도로 검증하기 전까지 배치하지 않는다.
+
+### Next revision / 다음 수정
+
+For [Boseong Beolgyo Honggyo](boseong-beolgyo-honggyo.md), check the three pendant dragon stones identified by [KHS](https://digital.khs.go.kr/heri/heriDetail.do?ctptNo=1123603040000&ctptUid=13898859669121200288). Compare the [October 2012 views](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/img/newsletter/newsletter146_img3.jpg) with dated underside closeups before revising the uniform 0.47 m drops. Preserve the unequal spans and limits of 1,165,228 bytes, 16,224 triangles and one draw.
+
+다음은 보성 벌교 홍교다. 2012년 10월과 2015년 8월 사진에 더해 촬영일이 확인되는 하부 근접 사진으로 용두석 세 곳의 돌출 길이를 대조한다. 확인 전에는 추정값 0.47 m를 유지한다. 홍예별 경간 차이를 보존하고 1,165,228바이트, 삼각형 16,224개, 드로 콜 1회 이내로 제한한다.

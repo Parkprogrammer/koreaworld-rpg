@@ -210,11 +210,17 @@ def pierced_apron(group, center, pitch, fixed, along_x, first, last):
     mesh(group, "trim", vertices, faces)
 
 
-def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
+def pond_rail(group, start, end, fixed, along_x, *, pierced=False, divisions=None):
     """Rail with shaped uprights over a painted lower apron."""
     span = end-start
-    sections = ceil(span/0.69)
-    pitch = span/sections
+    if divisions is None:
+        divisions = [(end, ceil(span/0.69))]
+    positions = [start]
+    for stop, count in divisions:
+        origin = positions[-1]
+        positions.extend(origin + (stop-origin)*i/count for i in range(1, count+1))
+    sections = len(positions)-1
+    assert abs(positions[-1]-end) < 1e-6
 
     def member(color, along, level, length, depth, height):
         xy = (along, fixed) if along_x else (fixed, along)
@@ -224,17 +230,17 @@ def pond_rail(group, start, end, fixed, along_x, *, pierced=False):
     member("wood", (start+end)/2, 0.05, span, 0.18, 0.14)
     member("wood", (start+end)/2, 0.68, span, 0.14, 0.085)
     if pierced:
-        for i in range(sections):
-            pierced_apron(group, start+(i+0.5)*pitch, pitch, fixed, along_x,
+        for i, (a, b) in enumerate(zip(positions, positions[1:])):
+            pierced_apron(group, (a+b)/2, b-a, fixed, along_x,
                            i == 0, i == sections-1)
     else:
         # Continuous strips avoid hidden end faces at each upright.
         for z in (0.125, 0.25):
             member("trim", (start+end)/2, z, span, 0.11, 0.07)
-        for i in range(sections):
-            member("trim", start+i*pitch, 0.19, 0.39, 0.11, 0.11)
-    for i in range(sections+1):
-        x, y = (start+i*pitch, fixed) if along_x else (fixed, start+i*pitch)
+        for along in positions[:-1]:
+            member("trim", along, 0.19, 0.39, 0.11, 0.11)
+    for i, along in enumerate(positions):
+        x, y = (along, fixed) if along_x else (fixed, along)
         levels = [(FLOOR, 0.072, 0.072),
              (FLOOR+0.26, 0.052, 0.052), (FLOOR+0.55, 0.041, 0.041),
              (FLOOR+0.68, 0.071, 0.071)]
@@ -273,7 +279,16 @@ def main_pavilion():
     piers = [(x, y) for x in MAIN_X for y in MAIN_Y
              if x in (MAIN_X[0], MAIN_X[-1]) or y in (MAIN_Y[0], MAIN_Y[1], MAIN_Y[-1])]
     frame(group, MAIN_X, MAIN_Y, 5.38, 0.24, 2, piers)
-    pond_rail("pond-apron-and-rail", -8.02, 8.02, -5.75, True, pierced=True)
+    # KHS A-06 and the 2015 pond view show four panels per main bay.
+    # The west run includes the corner overhang. Share the east junction post.
+    rail_state = random.getstate()
+    divisions = [(x, 4) for x in MAIN_X[1:]] + [(17.72, 15)]
+    pond_rail("pond-apron-and-rail", -8.02, 17.72, -5.75, True,
+              pierced=True, divisions=divisions)
+    # Retain the original random sequence for stone and timber outside the rail.
+    random.setstate(rail_state)
+    for _ in range(2*24 + 3):  # Former panels, uprights, sill and cap.
+        random.random()
     pond_rail("west-apron-and-rail", -5.75, 5.75, -7.99, False, pierced=True)
     pond_rail(group, 0.05, 5.75, 7.99, False)
     # North approach, 20200920_122539.jpg. Keep the stair opening clear.
@@ -316,7 +331,8 @@ def east_wing():
             box(group, "trim", (10.43+i*0.55, y, 3.38), (0.05, 0.13, 1.90))
     for x in (10.28, 16.06):
         box(group, "jade", (x, -3.18, 3.36), (0.13, 3.50, 1.97))
-    pond_rail("pond-apron-and-rail", 8.02, 17.72, -5.75, True, pierced=True)
+    for _ in range(2*15 + 3):  # Former separate wing rail.
+        random.random()
     # KHS east elevation A-09 and right-side view, nine panels on the return.
     pond_rail("east-apron-and-rail", -5.75, 0.24, 17.72, False, pierced=True)
     pond_rail(group, 8.01, 17.72, 0.24, True)
