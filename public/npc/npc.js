@@ -283,20 +283,25 @@ export function createNpcManager(
     // citizens paced without reaching a junction (Seomyeon, gpu-a 1213-o). Outside the Seoul manifest a chain goes on over a gap of up
     // to GAP_MAX m when the pavement comes back and the line over the gap has no roof or water (sideOk any)
     const reg = !manifest.chunks?.[k], GAP_MAX = 12;
+    // c7 includes steps, tracks and mountain paths. Only admit screened
+    // park walks. A changed centreline no longer matches the table.
+    const paths = !reg && T.sp.parkPaths?.[k];
     let gap = 0;
     yield;
     let nW = 0;
     for (const w of Array.from(streamer.roadWaysAround?.(mid(tx), mid(tz), 10) || [])) {
       yield;
       // 골목(5), 보행로(6): 보도 없이 길 전체가 보행 공간 (명동 같은 보행가). 길 가운데 양쪽 두 줄, 번화가(상업, 역세권)에서만
-      if (w.c < 1 || w.c > 6 || w.bridge || w.ys || !(w.pts?.length > 1)) continue;
+      if (w.c < 1 || w.bridge || w.ys || !(w.pts?.length > 1)) continue;
+      const path = paths && w.c === 7 && w.w >= 2.5 && paths[hashString(w.pts)];
+      if (w.c > 6 && !path) continue;
       const pw = w.c > 4, P = w.pts, hw = w.w * .5, cands = pw ? [[hw * .4, .2]] : w.c <= 1 ? [[hw + 1.9, .46], [hw + .9, .18]] : w.c <= 3 ? [[hw + 1.45, .34], [hw + .9, .18]] : [[hw + .9, .18]];
-      for (const s of [1, -1]) {
+      for (const s of path ? [1] : [1, -1]) {
         let raw = [], rLen = 0;
         const flush = () => {
           if (raw.length >= 3 && rLen >= 11) {
             const [mx, mz, my] = raw[raw.length >> 1];
-            if (floor(mx / CS) === tx && floor(mz / CS) === tz) {
+            if (floor(mx / CS) === tx && floor(mz / CS) === tz && (!path || d2(mx,mz,path[0],path[1]) < 90)) {
               let fb = 0, nb = 0, cv = 0, rc = 0, cc = 0;
               near.length = 0; bSt++;
               for (let gx = bc(mx - 75); gx <= bc(mx + 75); gx++) for (let gz = bc(mz - 75); gz <= bc(mz + 75); gz++) for (const i of BG.get(gx * 65536 + gz) || []) if (bS[i] !== bSt) { bS[i] = bSt; near.push(i); }
@@ -311,8 +316,8 @@ export function createNpcManager(
                 if (b.k === 3 || b.k === 7 || bh >= 20) cv += ar * cl(bh / 3.3, 1, 30); else if (b.k === 4) cc++; else rc++;
               }
               const ds = minDist(subPts, mx, mz), slp = hy(heightAt(mx + 14, mz) - heightAt(mx - 14, mz), heightAt(mx, mz + 14) - heightAt(mx, mz - 14)) / 28;
-              const hab = evalHab(coverAt(mx, mz), my, slp, min(4, w.c), fb, nb, cv, rc, cc, ds, min(ds, minDist(hubPts, mx, mz)));
-              if (hab && (!pw || /com|sub/.test(hab[1]))) {
+              const hab = path ? [.85,'park'] : evalHab(coverAt(mx, mz), my, slp, min(4, w.c), fb, nb, cv, rc, cc, ds, min(ds, minDist(hubPts, mx, mz)));
+              if (hab && (path || !pw || /com|sub/.test(hab[1]))) {
                 const p = [raw[0][0], raw[0][1]], u = [0]; let lw = raw[0][3], l = 0;
                 for (let i = 1; i < raw.length; i++) {
                   const [cx, cz, , clw] = raw[i], px0 = p.at(-2), pz0 = p.at(-1); lw = min(lw, clw);
@@ -337,6 +342,8 @@ export function createNpcManager(
             if (!(++nW & 15)) yield;
             const t = j / stp, bx = x0 + (x1 - x0) * t, bz = z0 + (z1 - z0) * t;
             let vx = 0, vz = 0, sy = -1e9, lw = 0;
+            // Sparse offsets in metres at the shelter and the path light.
+            if (path) cands[0][0] = path[2]?.[i+','+j] || 0;
             for (const [off, w2] of cands) {
               const tx2 = bx + nx * off, tz2 = bz + nz * off, y2 = pw ? heightAt(tx2, tz2) : swA(tx2, tz2);
               if (pw ? rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3 : y2 > -1e8 && swA(tx2 + nx * .22, tz2 + nz * .22) > -1e8 && swA(tx2 - nx * .22, tz2 - nz * .22) > -1e8 && rfA(tx2, tz2) <= -1e8 && coverAt(tx2, tz2) !== 3) { vx = tx2; vz = tz2; sy = y2; lw = w2; break; }
@@ -1057,7 +1064,7 @@ export function createNpcManager(
         (!regCur && it.p !== citizens && freeProfile(fa, profile, citizens, it.h, used));
       if (!fn) continue;
       used.add(fn.uuid);
-      const act = wKey !== NK[26] && (pl?.act(sp.x, sp.z, h, it.h) || Q?.act || planAt(fn, h)?.[2]), ag = mkA(fa, it.h, sp, { _cid: it.i, gu: it.g, npc: fn, spawnTag: Q ? ui.ak[act] || it.g : it.g, isCrowd: true, activity: act }, walkFactor(act));
+      const act = wKey !== NK[26] && (pl?.act(sp.x, sp.z, h, it.h) || it.c.c === 7 && 'park_leisure' || Q?.act || planAt(fn, h)?.[2]), ag = mkA(fa, it.h, sp, { _cid: it.i, gu: it.g, npc: fn, spawnTag: Q ? ui.ak[act] || it.g : it.g, isCrowd: true, activity: act }, walkFactor(act));
       liveCr.set(it.i, ag); keptCr.add(it.i); cr.push(ag);
     }
     // 장소별 서 있는 사람 (public/npc/npc-places.js): 노점 상인, 벤치 앞 어르신 모임

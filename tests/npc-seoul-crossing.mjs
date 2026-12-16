@@ -1,5 +1,6 @@
 // A real Seoul near tile, DEM, traffic, crossing lights and citizen manager.
 // node tests/npc-seoul-crossing.mjs
+// node tests/npc-seoul-crossing.mjs --park
 // node tests/npc-seoul-crossing.mjs --yongsan
 // node tests/npc-seoul-crossing.mjs --kerb
 // node tests/npc-seoul-crossing.mjs --alley
@@ -42,6 +43,8 @@ import { decodeTerrainTile } from '../src/chunk-decode.js';
 const PUB = path.resolve('public');
 const manifest = JSON.parse(fs.readFileSync(path.join(PUB, 'chunks/manifest.json'), 'utf8')), O = manifest.origin;
 const ab = b => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength);
+const park = process.argv[2] === '--park';
+const createRooftopProps = (park || !process.argv[2]) && (await import('../src/props/rooftop-props.js')).createRooftopProps;
 const gridOnly = process.argv[2] === '--grid';
 const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey || gridOnly ? 1 : 0;
 const kerb = process.argv[2] === '--kerb';
@@ -49,7 +52,7 @@ const alley = process.argv[2] === '--alley', alleyCross = process.argv[2] === '-
 const hongdae = process.argv[2] === '--hongdae';
 const lat = hongdae ? 37.5572 : alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
 const lon = hongdae ? 126.9245 : alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
-const X = (lon - O.lon) * O.kx, Z = (O.lat - lat) * O.kz;
+const X = park ? 5290 : (lon - O.lon) * O.kx, Z = park ? 2470 : (O.lat - lat) * O.kz;
 const TX = Math.floor(X / CHUNK_SIZE), TZ = Math.floor(Z / CHUNK_SIZE);
 // files from public/ for every fetch (relative, ./, or file:// under public)
 globalThis.fetch = async url => {
@@ -82,9 +85,10 @@ self.onmessage({data:{type:'init',grid:manifest.grid,tables:WORKER_TABLES,
 await ready;
 const coll=new ChunkCollider(),ways=new Map(),built=[],dems=new Map();
 const raw=(x,z)=>read('chunks/'+manifest.chunks[x+','+z]?.file);
-for(let tx=TX-radius;tx<=TX+radius;tx++)for(let tz=TZ-radius;tz<=TZ+radius;tz++){
+const worker=self;
+async function loadTile(tx,tz,isPark){
   const hd=await hdChunk({tx,tz}),nbBufs=[],k=tx+','+tz;
-  if(!survey && !gridOnly) assert.ok(hd?.crossings?.length, 'Seoul HD crossing tile');
+  if(!survey && !gridOnly && !isPark) assert.ok(hd?.crossings?.length, 'Seoul HD crossing tile');
   for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)if(i||j) {
     const b=raw(tx+i,tz+j);
     if(b)nbBufs.push(b);
@@ -100,6 +104,7 @@ for(let tx=TX-radius;tx<=TX+radius;tx++)for(let tz=TZ-radius;tz<=TZ+radius;tz++)
   coll.setRoad(k,msg.road,msg.roadSegs);
   ways.set(k,msg.roadSegs);built.push(msg.road);
 }
+for(let tx=TX-radius;tx<=TX+radius;tx++)for(let tz=TZ-radius;tz<=TZ+radius;tz++) await loadTile(tx,tz,park);
 delete globalThis.self;
 const demAt=(x,z)=>dems.get(Math.floor(x/1000)+','+Math.floor(z/1000));
 const hAt=(x,z)=>{const t=demAt(x,z);return t?sampleTri(t.heights,t.n,t.n,t.x0,t.z0,t.cell,x,z,t.cover):ovH(x,z)};
@@ -125,6 +130,8 @@ if (gridOnly || !process.argv[2]) {
 globalThis.__game = { hour: 10, weekday: 3, env: { tod: 'day' } };
 const st = { pos: new THREE.Vector3(X,hAt(X,Z),Z), mode: 'walk', yaw: 0, vy: 0, onGround: true, camYaw: 0 };
 const scene = new THREE.Scene(), env = { tod: 'day' };
+const props = createRooftopProps && createRooftopProps({scene,coll,manifest,heightAt:hAt,streamer,isLowSpec:()=>false});
+if (props) await props.readyPromise;
 // traffic first: with a document it would draw its sign atlas on a canvas
 setTrafficMeta(json('data/traffic-meta.json'));
 await loadTrafficPack('models/traffic-pack.fmb');
@@ -158,6 +165,78 @@ await npc.readyPromise;
 globalThis.__game.traffic = T;
 globalThis.__game.hour = 18;
 const step = () => { npc.update(1 / 30, st.pos, env.tod, 'clear'); T.update(1 / 30, st.pos, null, npc); };
+// Same worker and collider as the crossing test. These are in-game seats,
+// not surveyed facilities. Check the actual GLB transforms and path light.
+async function checkParkWalks() {
+  const { create } = await import('../public/npc/npc-places.js');
+  const { hashString } = await import('../public/npc/core.js');
+  const { localParks, parkIndex } = await import('../src/props/park-props-placement.js');
+  const inPark = parkIndex(localParks(json('data/seoul-park-boundaries.json').parks,O),2);
+  const { parkPaths } = json('data/npc/templates.json').sp;
+  const sites = [[5290,2470],[5394,2817],[12533,4989],[12677,5104]];
+  const pl = await create({THREE,scene,ar:{},getJ:async f=>json(f),toX:lon=>(lon-O.lon)*O.kx,toZ:lat=>(O.lat-lat)*O.kz,ok:()=>true});
+  __game.hour=15;
+  for (const [x,z] of sites.slice(0,park ? sites.length : 1)) {
+    const tx=Math.floor(x/CHUNK_SIZE), tz=Math.floor(z/CHUNK_SIZE), tile=tx+','+tz;
+    if (!ways.has(tile)) {
+      globalThis.self=worker;
+      try { await loadTile(tx,tz,true); } finally { delete globalThis.self; }
+    }
+    st.pos.set(x,hAt(x,z),z);
+    for(let i=0;i<12;i++) {
+      props.update(.25,st.pos,'day');
+      if (!props.busy) break;
+      await new Promise(setImmediate);
+    }
+    assert.ok(coll.propObstacles?.length, 'loaded real park furniture');
+    // parkPaths keys identify the worker's centreline, not a city-wide
+    // c7 allowance. Anchor x/z are rounded game metres near a seat.
+    // Optional segment,sample entries are signed lateral offsets in metres.
+    assert.ok(parkPaths?.[tile],'missing park anchor at '+tile);
+    const approved=ways.get(tile).filter(w=>w.c===7 && parkPaths[tile][hashString(w.pts)]);
+    assert.equal(approved.length,1, 'verify park centreline before changing the path table at '+tile);
+    assert.ok(!approved[0].bridge && !approved[0].ys && approved[0].w>=2.5);
+    for(let i=0;i<900;i++) {
+      npc.update(1/30,st.pos,'day','clear');
+      if(npc.walkNets.some(n=>n.tx===tx && n.tz===tz)) break;
+    }
+    const trails=npc.walkNets.find(n=>n.tx===tx && n.tz===tz)?.chs.filter(c=>c.c===7);
+    assert.ok(trails?.length, 'park chain exists at '+tile);
+    const safe=(x,z,h)=>cAt(x,z)!==3 && !coll.inTrafficLane(x,z,h)
+      && !coll.hits({x,z},.29) && Math.abs(hAt(x,z)-h)<1.15;
+    const {pts,w} = approved[0];
+    const seats=new Set();
+    let samples=0;
+    for(const {p,zn} of trails) {
+      assert.equal(zn,'park');
+      for(let i=0;i<p.length;i+=2) {
+        const a=p[i], b=p[i+1];
+        const seat=pl.seat({x:a,z:b,activity:'park_leisure'},safe);
+        if(seat) {
+          assert.ok(seat.trail?.length>=4 && Math.hypot(seat.x-a,seat.z-b)<7);
+          seats.add(seat.k);
+          pl.free(seat.k);
+        }
+        if(!i) continue;
+        const u=p[i-2],v=p[i-1],d=Math.hypot(a-u,b-v),steps=Math.ceil(d/.14);
+        assert.ok(Math.abs(hAt(a,b)-hAt(u,v)) <= .145*d);
+        for(let j=0;j<=steps;j++) {
+          const x=u+(a-u)*j/steps,z=v+(b-v)*j/steps;
+          assert.ok(inPark(x,z) && safe(x,z,hAt(x,z)) && coll.roofAt(x,z,Infinity)===-Infinity,'unsafe park walk at '+[x,z]);
+          assert.ok(pts.some(([u,v],k)=>k>0 && segProj(x,z,...pts[k-1],u,v)[3]<=(w*.5-.29)**2),
+            'body reaches the edge of the path at '+[x,z]);
+          samples++;
+        }
+      }
+    }
+    assert.ok(seats.size,'reachable seat at '+tile);
+    if (tile==='10,4') assert.ok([...seats].some(k=>k.endsWith(':529071:246131')), 'reach the slatted seat beyond both light and shelter');
+    console.log('[PASS] Park path', {tile, samples, seats:seats.size});
+  }
+  props.dispose();
+}
+if (park) { await checkParkWalks(); process.exit(0); }
+
 // Independent measurement. Interpolate the actual rendered V coordinate
 // underfoot, including at clipped seams, rather than asking the link builder.
 const uvs=new Map(built.map(p=>[p.pos,p.uv]));
@@ -940,4 +1019,5 @@ for (const [request,delay,angle] of [['askJoke',0,.06],['askQuiet',40,0],['askCh
   assert.match(again.gl,delay>200?/걸을까요/:request==='askCheer'?/저도 기운/:request==='askQuiet'?/편했어요/:/혼자 웃었어요/);
 }
 console.log('[PASS] Friends match a real W-key walk, wait for a reply and remember the outcome');
+if (!process.argv[2]) await checkParkWalks();
 process.exit(0);
