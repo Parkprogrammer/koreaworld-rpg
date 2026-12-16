@@ -4563,7 +4563,7 @@
       "gu": "중구",
       "lat": 37.56505,
       "lon": 126.97965,
-      "h": 14.3,
+      "h": 17.66,
       "exclusionRadius": 75,
       "exclusionPoly": [
         [
@@ -26377,7 +26377,7 @@
       "gu": "중구",
       "lat": 37.5670418,
       "lon": 126.9760362,
-      "h": 19.1,
+      "h": 22.9,
       "exclusionRadius": 39,
       "exclusionPoly": [
         [
@@ -26476,7 +26476,7 @@
       "gu": "중구",
       "lat": 37.5653777,
       "lon": 126.9727072,
-      "h": 25,
+      "h": 19.71,
       "exclusionRadius": 23,
       "exclusionPoly": [
         [
@@ -26515,7 +26515,7 @@
       "gu": "중구",
       "lat": 37.5591572,
       "lon": 126.9674763,
-      "h": 28.4,
+      "h": 22.88,
       "exclusionRadius": 20,
       "exclusionPoly": [
         [
@@ -42948,7 +42948,7 @@
     "kbs-yeouido": 12.53,
     "lg-twin-towers": 16.18,
     "noryangjin-fish-market": 17.6,
-    "sema-seosomun": 44.81,
+    "sema-seosomun": 44.49,
     "seoul-arts-center": 76.88,
     "doota-mall": 28.15,
     "national-palace-museum": 38,
@@ -43124,8 +43124,8 @@
     "hanyang-wall-38": 34.9,
     "hanyang-wall-39": 45.7,
     "church-anglican": 43.6,
-    "church-jeongdong": 39.77,
-    "church-yakhyeon": 44.43,
+    "church-jeongdong": 39.21,
+    "church-yakhyeon": 43.83,
     "church-kr-jeondong": 50.52,
     "haeundae-street": 7.92,
     "seomyeon-street": 14.82,

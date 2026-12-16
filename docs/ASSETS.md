@@ -114,6 +114,46 @@ Yongsan Station keeps the existing walking routes. The modelled stair treads are
 코엑스의 전시장과 전광판은 부지에 맞춰 합쳤고, 잠실 타워는 원경과 맞춰 높이 555m로 제작했습니다.
 용산역은 기존 보행 경로를 유지하고 계단 형태는 외관에만 반영했습니다.
 
+### Courtyards along the western city centre / 서울 도심 서쪽의 뜰과 건물
+
+These exterior models use the existing map origins. Their Blender sources below
+include dated views, plans where available, and instructions to regenerate each
+model. All ornament and textures were drawn procedurally. Reference photographs
+stay outside the game. Night illumination, hidden elevations and most heights
+are estimates. The gate openings are traversable. The buildings have closed doors.
+
+기존 지도 좌표에 맞춰 만든 외관입니다. 아래 Blender 소스에 참고한 사진의 시점,
+확인한 도면과 모델별 재생성 방법을 기록했습니다. 무늬와 재질은 코드로 그렸으며
+참고 사진은 게임에 넣지 않았습니다. 야간 조명과 보이지 않는 면, 대부분의 높이는
+추정입니다. 환구단 삼문의 세 통로를 지날 수 있으며 건물 안으로는 들어갈 수 없습니다.
+
+| Blender source and model / 제작 소스와 모델 | References and scope / 근거와 구현 범위 |
+| --- | --- |
+| [Hwanggungu / 환구단 황궁우](../scripts/blender/walk_hwangudan.py) `palace-hwangudan.glb` | [1989 repair plans / 보수 도면](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=1331101570000), [hotel side at night / 호텔 쪽 야경](https://www.marriott.com/en-us/hotels/selwi-the-westin-josun-seoul/photos/). Three roof tiers, 17.66 m section, stone drums, three arches and [painted timber](../scripts/blender/painted_timber.py). / 높이 17.66m 단면과 삼층 지붕, 석고, 삼문, 단청. |
+| [Anglican Cathedral / 대한성공회 서울주교좌성당](../scripts/blender/walk_anglican.py) `church-anglican.glb` | [2026](https://commons.wikimedia.org/wiki/File:Seoul_Anglican_Cathedral_in_2026_(1).jpg). Crossing tower, apses, brick arches over granite. / 교차부 탑과 반원 제단, 화강암 위 벽돌 아치. |
+| [Bethel Chapel / 정동제일교회 벧엘예배당](../scripts/blender/walk_jeongdong.py) `church-jeongdong.glb` | [2015](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=1331102560000). Flat belfry and raised entrance. / 평지붕 종탑과 단을 올린 현관. |
+| [Yakhyeon Church / 약현성당](../scripts/blender/walk_yak.py) `church-yakhyeon.glb` | [2015](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=1331102520000). Seven bays and a spire aligned with the mapped tower. / 일곱 칸의 신랑과 지도상 종탑 위치에 맞춘 첨탑. |
+| [Sejong Center / 세종문화회관 대극장](../scripts/blender/walk_sejong.py) `sejong-center.glb` | [2025](https://commons.wikimedia.org/wiki/File:Night_view_of_the_Sejong_Center_in_May_2025.jpg). Six front columns, flared capitals and paired eaves. / 전면 기둥 여섯 개와 벌어지는 주두, 겹처마. |
+| [Seoul Museum of History / 서울역사박물관](../scripts/blender/walk_history.py) `seoul-museum-of-history.glb` | [Museum guide / 박물관 안내](https://museum.seoul.go.kr/eng/exhibition/outdoorExhibitArea.jsp). Red steel entrance, vaulted roof lights and tram 381. Two mapped tram points differ by about 11 m. / 붉은 철골 입구, 둥근 채광창, 전차 381호. 두 지도 지점이 약 11m 달라 그 사이에 전차를 놓았습니다. |
+| [Seoul Museum of Art / 서울시립미술관 서소문본관](../scripts/blender/walk_sema.py) `sema-seosomun.glb` | [Former courthouse / 옛 대법원](https://www.heritage.go.kr/heri/cul/culSelectDetail.do?ccbaCpno=4411102370000). Stone entrance, fanlights, glass connection. / 석조 현관, 반원창과 유리 연결부. |
+
+[Courtyard tree positions](../data/palaces/courtyard-trees.csv) and the
+[extent of the lawn at Hwanggungu](https://www.openstreetmap.org/way/767869619)
+come from [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
+ODbL, retrieved 2026-12-16. The CSV lists the 52 selected nodes. Four further
+trees beside Hwanggungu and six at Yakhyeon were placed from photographs.
+The flower beds at Yakhyeon follow the game terrain. All species and height
+inputs are estimates. These trees use the shared seasonal tree renderer.
+The [standalone IDs](../scripts/palaces/standalone.txt) keep the older batch
+generators from replacing custom meshes, silhouettes and collisions.
+
+[마당 나무 위치](../data/palaces/courtyard-trees.csv) 52곳과 황궁우 잔디밭 경계는
+OpenStreetMap 기여자 자료(ODbL, 2026년 12월 16일 확인)를 사용했습니다.
+황궁우 옆 네 그루와 약현성당 옆 여섯 그루의 위치는 사진에서 추정했습니다.
+약현성당 화단은 게임 안의 지형을 따라 배치했습니다. 수종과 높이 입력값은 모두
+추정이며 계절에 따라 바뀌는 공용 나무 모델을 사용합니다. 궁궐과 성당 일괄 생성기는
+전용 모델 목록에 있는 건물의 형상, 원경과 충돌 영역을 보존합니다.
+
 ### Street elevations beyond the station plazas / 역 광장 밖의 건물
 
 The models use the existing map origins, building outlines and collision volumes.
