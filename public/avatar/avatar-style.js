@@ -18,8 +18,8 @@ const mkG = {
   sph: (w = 18, h = 12, t0 = 0, tl = PI) => new THREE.SphereGeometry(1, w, h, 0, PI * 2, t0, tl),
   half: () => new THREE.SphereGeometry(1, 16, 10, 0, PI, 0, PI),
   // A half arch with straighter sides than a torus. Bake the profile once.
-  band: exponent => {
-    const g = new THREE.TorusGeometry(1, .045, 4, 18, PI), p = g.attributes.position;
+  band: (exponent, segments = 18) => {
+    const g = new THREE.TorusGeometry(1, .045, 4, segments, PI), p = g.attributes.position;
     const bend = (v, r) => Math.sign(v) * Math.pow(Ma(v) / r, exponent) * r;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i), y = p.getY(i), r = Math.hypot(x, y);
@@ -30,6 +30,16 @@ const mkG = {
   },
   tor: (t, a = PI * 2, rs = 8, ts = 24) => new THREE.TorusGeometry(1, t, rs, ts, a),
   cyl: (t = 1, b = 1, s = 20, open = false) => new THREE.CylinderGeometry(t, b, 1, s, 1, open),
+  case: taper => {
+    const g = new THREE.CylinderGeometry(1,1,1,12), p = g.attributes.position;
+    const edge = x => Math.sign(x) * Ma(x)**.29;
+    for (let i = 0; i < p.count; i++) {
+      const r = p.getY(i) < 0 ? .5*taper : .5;
+      p.setXYZ(i, r*edge(p.getX(i)), p.getY(i), r*edge(p.getZ(i)));
+    }
+    g.computeVertexNormals();
+    return g;
+  },
   strap: strapMesh,
   panel: () => new THREE.PlaneGeometry(1, 1),
   box: () => new THREE.BoxGeometry(1, 1, 1),
@@ -190,6 +200,30 @@ function strapMesh([h, back, upper, crest, waist, side], pack) {
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   g.setIndex(ix); g.computeVertexNormals();
   return g;
+}
+
+// One vertex-coloured mesh in local metres. The origin is the grip,
+// so the same prop can hang from the palm or rest beside the owner.
+export function buildCarry({ w, d, h, body, trim, brass, rigid }, material) {
+  const c = collector(), V = THREE.Vector3;
+  const B = { rt:new V(1,0,0), u:new V(0,1,0), f:new V(0,0,1), o:new V(), k:1 };
+  const add = (g, x, y, scale, color, rot) => c.add(g,B,[x,y,0],scale,rot,color);
+  const neck = .071;
+  if (!d) {
+    add(geo('cyl',1,.83,8,true),0,-h*.5,[.014,h,.014],body);
+    add(geo('cyl',1,1,8),0,-h+.015,[.016,.03,.016],trim);
+    add(geo('sph',8,4),0,0,[.018,.016,.078],body);
+  } else {
+    add(geo('case',rigid ? 1 : .92),0,-neck-h*.5,[w,h,d],body);
+    add(geo('case',1),0,-.083,[w+.004,.026,d+.004],trim);
+    add(geo('band',.42,8),0,-.077,[.073,.077,.178],trim,[0,PI/2,0]);
+    add(geo('panel'),-w*.5-.001,-.114,[.045,.017,1],brass ? 0xc9a85c : trim,[0,-PI/2,0]);
+  }
+  const item = new THREE.Mesh(c.geo(),material);
+  item.name = 'citizen-carry';
+  item.cane = !d;
+  item.drop = d ? h+neck : h;
+  return item;
 }
 
 // b: 가슴 공간 몸통 범위 { rt,u,f,o, w,h,dz (반폭, 높이, 앞뒤 반깊이), back (등 면까지 거리) }

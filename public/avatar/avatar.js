@@ -1,7 +1,7 @@
 // Quaternius 모듈러 아바타 매니저 & 커스터마이징 UI
 // 번들 밖 모듈(src/lazy-entry.js가 extMod('avatar')로 부름). 쓰는 번들 함수와 three는 __koopLib로 받는다. CSS는 src/avatar/avatar.css(번들)
 const { THREE, GLTFLoader, lruG, mkEl, ldJ, svJ, makeGeo, getSh } = globalThis.__koopLib;
-import { buildHeadAcc, buildBackAcc, critique, improve, generate, seoulLooks } from './avatar-style.js';
+import { buildCarry, buildHeadAcc, buildBackAcc, critique, improve, generate, seoulLooks } from './avatar-style.js';
 import { createMotion, PB, bindAnkles, switchClip as playClip, clipRateOf, stepCitizenMotion, restoreGrip } from './avatar-motion.js';
 import { collection, tailor, trimFor, collectionToken, readCollectionToken } from './collection.js';
 import * as LK from './look.js';
@@ -1707,7 +1707,7 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
   // 재생 속도 = 실제 속도 / 제 속도라야 발이 미끄러지지 않는다. 너무 빠르거나 느리면 보폭을 바꾸는 게 맞으므로 범위를 둔다
   const clipRate = (ins, spd, run) => clipRateOf(ins?.p?.body, spd, run, ins?.w.scale.z / ins?.sc0);
   // 근접 시민과 함께하기 캐릭터도 플레이어와 같은 뼈 비율과 꾸미기 값을 사용한다.
-  async function makeDouble(raw, { stillNeeded } = {}) {
+  async function makeDouble(raw, { stillNeeded, carry } = {}) {
     await ensureReady();
     if (stillNeeded && !stillNeeded()) return null;
     const p = normalize(raw ?? ldJ(SKEY) ?? prof), ins = await buildInst(p, stillNeeded), fs = p.fs ?? 1, ns = p.ns ?? 1;
@@ -1715,6 +1715,11 @@ export function createAvatarManager({ st, camera, coll, skins, getPerson, setSki
     if (ins.sp) for (const x of ins.pc) if (x.sl === AVC[32] && x.m.isSkinnedMesh && x.src.length === 1 && isSkin(x.src[0].name) && x.m.geometry.userData.bty !== undefined || x.g0) await sliceG(shapedGeoG(x.m, x.g0 || x.m.geometry, ins.sp, fs, ns));
     live.add(ins); await gap(); dressInst(ins, p); paintInst(ins, p);
     playClip(ins, AVC[25], 1); ins.mx.update(0); for (const [b, v] of ins.sh) b.scale.copy(v);
+    if (carry && ins.pb[13]) {
+      ins.item = buildCarry(carry, accMat);
+      ins.am.push(ins.item);
+      ins.w.add(ins.item);
+    }
     ins.w.traverse(o => { if (o.isMesh) o.castShadow = false; });
     const b = { t: 1 + Mrnd() * 2, p: -1, n: 0 };
     return {

@@ -26,7 +26,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
   }
   async function build(a) {
     building = true;
-    const uid = a.npc.uuid, e = { d: null, at: t, a: null, profile: a.avatar };
+    const uid = a.npc.uuid, e = { d: null, at: t, a: null, profile: a.avatar, carry: a.carry };
     cache.set(uid, e);
     const stillNeeded = () => !off && cache.get(uid) === e && indexOfUid(uid) >= 0;
     try {
@@ -34,7 +34,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       // The player may have left while the avatar module was loading.
       if (!stillNeeded()) return;
       if (!mgr?.makeDouble) throw new Error('no avatar');
-      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded });
+      const d = await mgr.makeDouble(a.avatar ?? citizenAvatar(a.npc, a.arch, a.hs0, a.hM), { stillNeeded, carry: a.carry });
       if (!d) return;
       if (off || cache.get(uid) !== e) { d.dispose(); return; }
       // dressInst가 이미 키, 체형 너비와 발바닥 높이를 맞췄다. 등방 배율로 다시 덮지 않는다.
@@ -86,6 +86,7 @@ export function createNearAvatars({ scene, low, THREE, slots }) {
       const a = chosen[i], uid = a.npc.uuid;
       const e = cache.get(uid);
       // 날씨나 시간대 갱신으로 시민 객체만 교체된 경우, 같은 외모를 다시 조립하지 않는다.
+      if (e && e.carry !== a.carry) { drop(uid); continue; }
       if (e && e.profile !== a.avatar) {
         if (JSON.stringify(e.profile) !== JSON.stringify(a.avatar)) { drop(uid); continue; }
         e.profile = a.avatar;

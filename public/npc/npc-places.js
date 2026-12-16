@@ -25,10 +25,10 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   // A pause can end sharing in one step. Return from the current pose,
   // including if the pair breaks up halfway through the handover.
   g.time = now;
-  g.exchange = g.tx*side < 0 ? Math.sign(side) : 0;
+  g.exchange = !a.carry && g.tx*side < 0 ? Math.sign(side) : 0;
   // Walking half a metre can take just a quarter second. Give each
   // arm time to lift and lower without slowing the actual walk.
-  const step = dt / (g.exchange ? 1 : .62);
+  const step = dt / (g.tx*side < 0 ? 1 : .62);
   const t = g.t = max(before-step,min(before+step,shared ? shared.weight : 0));
   const k = g.mix = t*t*(3-2*t);
   const b = g.exchange ? max(0,(t-.3)/.7) : t;
@@ -39,6 +39,18 @@ function passUmbrella(a,g,shared,side,forward,cy,sy,h,now,matrix) {
   g.y += (a.y+g.ty-g.y)*k;
   const span = 1+.55*k, m = matrix.elements;
   m[0]*=span; m[2]*=span; m[8]*=span; m[10]*=span;
+  if (a.carry) {
+    const lower = k * min(.19,max(0,g.y-a.y-.77-h*.74));
+    m[5] += lower/.56;
+    g.y -= lower;
+    // Keep the cloth over both walkers while the free hand stays in
+    // front of the torso. The rim and the grip are .56 m apart.
+    const dx = min(0,x+.125)+max(0,x-.38), dz = min(0,z-.285);
+    m[4] = (cy*dx+sy*dz) / .56;
+    m[6] = (cy*dz-sy*dx) / .56;
+    g.x -= m[4] * .56;
+    g.z -= m[6] * .56;
+  }
   if (!t && !shared) a.passGrip = null;
 }
 
@@ -543,19 +555,19 @@ export async function create({ getJ, toX, toZ, scene, ar, THREE, ok: ok0, now = 
         if ((rain && (q >>> 5) % 100 < ub || sun || shared || a.passGrip || sn && q % 10 < 3 && !a._cid?.startsWith('sn:')) && (nu < 96 || shared)) {
           const grip = shared ? (a.passGrip ||= { weight:1 }) : a.passGrip || (grips[nu] ||= {weight:1, solo:true});
           const beat = K.umbrellaStride[(a.p * 48 | 0) % 48] || K.umbrellaStride[0];
-          const side = (q & 1 ? .21 : -.21) + beat[0], h = a.hM || 1.6;
-          const forward = .34 + beat[2] + max(0,h-1.68)*.3;
-          grip.x = a.x + cy * side + sy * forward;
-          grip.z = a.z - sy * side + cy * forward;
+          const side = (a.carry || q & 1 ? .21 : -.21) + beat[0], h = a.hM || 1.6;
           // Follow the hips through the same sit/stand fade as the body.
           // A fixed fraction of standing height puts a short user's grip
           // below the lap and the canopy through the head on entry.
           const fade = a.fadeMode == null ? 0 : a.fadeWeight || 0;
           const sit = a.sit ? 1 - fade : a.fadeMode === -2 ? fade : 0;
+          const forward = .34 + beat[2] + max(0,h-1.68)*.3 + sit*(.092+.23*(1-sit));
+          grip.x = a.x + cy * side + sy * forward;
+          grip.z = a.z - sy * side + cy * forward;
           grip.y = (a._gy ?? a.y) + h + sit * ((a.st?.seatHeight ?? .462) - h * .52) + .39 + beat[1];
           m4.makeRotationY(a.yaw);
           if (a.passGrip) passUmbrella(a,grip,shared,side,forward,cy,sy,h,bT,m4);
-          m4.setPosition(grip.x,grip.y,grip.z);
+          m4.setPosition(grip.x+.77*m4.elements[4],grip.y+.77*(m4.elements[5]-1),grip.z+.77*m4.elements[6]);
           if (!shared) { a.soloCanopy = grip; lastHolder = a; }
           // Keep the shared umbrella visible even when the instance pool is full.
           if (nu === 96 && lastHolder) lastHolder.passGrip = lastHolder.soloCanopy = null;

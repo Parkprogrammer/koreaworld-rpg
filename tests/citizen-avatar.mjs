@@ -35,18 +35,18 @@ assert.equal(heightScale({ body: 'f', ht: 2, heightM: Infinity }), 1.08);
 
 const scene = new THREE.Scene(), mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial(), 2);
 const a = citizens.slice(0, 2).map((npc, i) => ({
-  npc, avatar: citizenAvatar(npc), x: i + 1, z: 0, yaw: .7, _gy: 3, gaitSpeed: 1.3, arch: pickCitizenArchetype(npc), _idx: i,
+  npc, ...lookFor(npc,pickCitizenArchetype(npc),hashString(npc.uuid)), x: i + 1, z: 0, yaw: .7, _gy: 3, gaitSpeed: 1.3, arch: pickCitizenArchetype(npc), _idx: i,
 }));
 const queue = [];
 let voice;
 let disposed = 0;
-globalThis.__game = { avatar: { makeDouble(profile) {
+globalThis.__game = { avatar: { makeDouble(profile,{carry}) {
   const obj = new THREE.Group();
   obj.scale.set(1.2, 1, 1.2);
   obj.position.y = .03;
   return new Promise(resolve => queue.push(() => resolve({
     profile, obj, step(dt, v, clip, source, line) {
-      assert.equal(profile, source.avatar); assert.equal(v, source.gaitSpeed);
+      assert.equal(profile, source.avatar); assert.equal(carry, source.carry); assert.equal(v, source.gaitSpeed);
       voice = line;
     },
     dispose() { disposed++; obj.removeFromParent(); },
@@ -240,3 +240,110 @@ for (const [arch, [sex]] of Object.entries(ARCH)) {
   d.dispose();
 }
 console.log('[PASS] all nine GLB bodies, height, proportions, world position and possession');
+
+// Original crowd props are part of the GLB, not the person's inventory.
+// Verify actual hand and prop positions after the near rig takes over.
+import { create as places } from '../public/npc/npc-places.js';
+import { rainWalk } from '../public/npc/walking.js';
+import { stepGait } from '../public/npc/gait.js';
+const rain = await places({getJ:async p=>JSON.parse(read(p)),scene,THREE,toX:x=>x,toZ:z=>z,wx:()=> 'rain',ok:()=>true,ar:{}});
+rain.props([],true);
+const canopy = scene.children[0], mat = new THREE.Matrix4(), dt = 1/30;
+for (const [arch,color] of Object.entries({
+  'kr-office-m':0x2a201b,'kr-office-f':0x5a3c2e,'kr-youth-f':0xebe3d2,'kr-senior-f':0x6d4862,'kr-senior-m':0x593822,
+})) {
+  const npc = citizens.find(n=>pickCitizenArchetype(n)===arch);
+  const seed = hashString(npc.uuid), hM = 1.68*realHs(npc,seed,1.68);
+  const pos = new THREE.Vector3(113,14,-270);
+  const a = {arch,npc,hM,...pos,_gy:pos.y,yaw:1.7,_walk:{},p:.35,gesture:'none',...lookFor(npc,arch,seed,hM)};
+  assert.ok(a.carry && !a.avatar.carry && !lookFor({...npc,local:true,profile:a.avatar},arch,seed,hM).carry,arch+' needs an ambient hand prop only');
+  const d = await mgr.makeDouble(a.avatar,{carry:a.carry}), root = d.obj;
+  const item = root.getObjectByName('citizen-carry'), dy = root.position.y;
+  assert.ok(item && !item.castShadow && item.geometry.attributes.position.count<=180*3);
+  assert.equal(new THREE.Color().fromBufferAttribute(item.geometry.attributes.color,0).getHex(),color);
+  root.rotation.y = a.yaw;
+  root.visible = false;
+  const bone = name => root.getObjectByName(name);
+  const palm = side => bone('Wrist'+side).localToWorld(new THREE.Vector3(0,.123,-.029));
+  const tick = (speed, wet, time) => {
+    stepGait(a,speed*dt,dt,speed>0,a.sit?-2:a.gesture==='phone'?-1:0);
+    root.position.copy(pos); root.position.y += dy;
+    rain.props([a],wet,time);
+    d.step(dt,speed,undefined,a); root.visible = true; a._av = 1;
+    root.updateMatrixWorld(true);
+    assert.ok(item.getWorldPosition(new THREE.Vector3()).distanceTo(palm('R'))<.001,arch+' lost the handle');
+    const tip = item.worldToLocal(bone('Middle3R').getWorldPosition(new THREE.Vector3()));
+    assert.ok(Math.hypot(tip.x,tip.y)<.036,arch+' grip open');
+    if (wet) {
+      assert.equal(canopy.count,1);
+      canopy.getMatrixAt(0,mat);
+      const grip = new THREE.Vector3(0,-.77,0).applyMatrix4(mat);
+      assert.ok(grip.distanceTo(palm('L'))<.025,arch+' free hand missed the shaft');
+    }
+  };
+  for (const side of [-1,1]) {
+    const pair = rainWalk(()=>true), step = new THREE.Vector3(0,0,1.4*dt).applyQuaternion(root.quaternion);
+    const peer = new THREE.Vector3(side*1.05,0,-.71).applyQuaternion(root.quaternion).add(pos);
+    let offered = false;
+    for (let j=0; j<80; j++) {
+      a._walk.x = a.x; a._walk.z = a.z;
+      const walking = j<36;
+      if (walking) { pos.add(step); peer.add(step); a.x=pos.x; a.z=pos.z; }
+      if (j) pair.step(a,peer,walking*step.x,walking*step.z,j*dt,dt);
+      pair.place(peer);
+      tick(walking?1.4:0,true,j*dt);
+      if (a.passGrip?.t===1) {
+        offered = true;
+        const rim = new THREE.Vector3(0,-.21,0).applyMatrix4(mat);
+        for (const p of [pos,peer]) assert.ok(Math.hypot(rim.x-p.x,rim.z-p.z)<.831);
+      }
+    }
+    assert.ok(offered && !a.passGrip);
+  }
+  if (arch === 'kr-senior-m') {
+    item.geometry.computeBoundingBox();
+    const end = item.geometry.boundingBox.min.y;
+    const forward = new THREE.Vector3(0,0,1).applyQuaternion(root.quaternion);
+    for (const speed of [1.1,3.2]) {
+      let support, held = 0, swung = false;
+      for (let j=0; j<96; j++) {
+        pos.addScaledVector(forward,speed*dt);
+        a.x=pos.x; a.z=pos.z;
+        tick(speed,false,3+j*dt);
+        const tip = item.localToWorld(new THREE.Vector3(0,end,0));
+        const h = tip.y - pos.y;
+        assert.ok(h>0 && h<.12, 'cane tip clear of the ground');
+        if (j<30) continue;
+        if (h>.009) {
+          support = null;
+          if (h>.05) swung = true;
+        } else if (support) {
+          assert.ok(tip.distanceTo(support)<.01, 'planted cane slides');
+          held++;
+        } else support = tip;
+      }
+      assert.ok(held>4 && swung, 'plant, support and recover the cane each stride');
+    }
+  }
+  a.sit = true;
+  a.st = {seatHeight:.462};
+  for (let j=0; j<21; j++) tick(0,true,3+j*dt);
+  const floor = new THREE.Box3().setFromObject(item,true).min.y - pos.y;
+  const gap = floor - (arch==='kr-senior-m'?0:a.st.seatHeight);
+  assert.ok(gap>=0 && gap<.025,arch+' prop above the seat or through the ground');
+  a.sit=false; a.st=null;
+  for (let j=0; j<21; j++) tick(0,false,4+j*dt);
+  a.gesture='phone';
+  const thumb = () => bone('handheld-phone').worldToLocal(bone('Thumb3L').getWorldPosition(new THREE.Vector3()));
+  for (let j=0; j<42; j++) tick(0,false,5+j*dt);
+  const begin = thumb();
+  for (let j=42; j<53; j++) tick(0,false,5+j*dt);
+  const end = thumb();
+  assert.ok(end.x<.037 && end.y>begin.y+.014 && end.z<-.0045, 'scroll one-handed');
+  let freed = false;
+  item.geometry.addEventListener('dispose',()=>{ freed=true; });
+  d.dispose();
+  assert.ok(freed);
+}
+rain.dispose();
+console.log('[PASS] five carried props, shared umbrella, seated grip, one-handed scroll and disposal');
