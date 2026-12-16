@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { afterStartPaint, startWhenReady, firstFrames } from '../src/startup.js';
+import { hideStandIn, afterStartPaint, startWhenReady, firstFrames } from '../src/startup.js';
 
 for (const background of [false, true]) {
   let frame, started = 0;
@@ -47,6 +47,27 @@ assert.equal(opens, 4, 'late response cannot start a second game loop');
   dressed();
   await Promise.resolve();
   assert.equal(entered, 1);
+}
+
+// The first frame can complete after the fade starts. Hide only the original
+// rig. A delayed fallback must never resurrect it alongside a real character.
+{
+  const avatar = { ready: false };
+  const host = { visible: true, children: Array.from({ length: 7 }, () => ({ visible: true })) };
+  const recover = hideStandIn(host, avatar);
+  assert.equal(host.visible, true);
+  assert.ok(host.children.every(p => !p.visible));
+  recover();
+  assert.ok(host.children.every(p => p.visible), 'offline player still has a body');
+  const late = hideStandIn(host, avatar);
+  host.children.push({ visible: true });
+  late();
+  assert.deepEqual(host.children.filter(p => p.visible), [host.children[7]]);
+  avatar.profile = { body: 'f' };
+  assert.equal(hideStandIn(host, avatar), undefined, 'same-body changes can be loading while already dressed');
+  avatar.ready = true;
+  assert.equal(hideStandIn(host, avatar), undefined);
+  assert.equal(host.children[7].visible, true);
 }
 
 let created = 0, freed = 0, status = 1, lost = false;
@@ -100,4 +121,51 @@ queue.contextLost();
 status = gl.TIMEOUT_EXPIRED;
 assert.ok(queue.ready());
 assert.equal(freed, 19);
+// Camera setup can run underneath the loading overlay. A slow first render
+// cannot spend the citizen's entrance or play its sound before the player sees it.
+{
+  const THREE = await import('three'), queue = [], loading = { isConnected: true, style: {} };
+  const events = new Map(), schedule = globalThis.setTimeout;
+  let sounds = 0, still, title;
+  globalThis.window = { get AudioContext() { sounds++; } };
+  globalThis.document = {
+    getElementById: id => id === 'loading' ? loading : null,
+    head: { appendChild() {} }, body: { appendChild: el => { title = el; } },
+    createElement: () => ({
+      remove() {}, classList: { add: k => { title[k] = true; }, remove: k => { title[k] = false; } },
+      getContext: () => ({ createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} }),
+    }),
+  };
+  globalThis.matchMedia = () => ({ matches: still });
+  globalThis.requestAnimationFrame = fn => queue.push(fn);
+  globalThis.addEventListener = (k, fn) => events.set(k, fn);
+  globalThis.removeEventListener = k => events.delete(k);
+  globalThis.setTimeout = fn => fn();
+  const { play } = await import('../public/god/descend.js');
+  for (still of [false, true]) {
+    sounds = 0;
+    const st = { pos: new THREE.Vector3(12, 3, -4), camDist: 7, camPitch: .23 }, scene = new THREE.Scene();
+    loading.style.display = '';
+    const playing = play({ st, scene, THREE }, '나');
+    assert.equal(sounds, 0, 'a warmup render must be silent');
+    for (let t = 0; t <= 4500; t += 100) queue.shift()(t);
+    assert.equal(sounds, 0);
+    assert.ok(!title.on);
+    assert.equal(st.camDist, still ? 7 : 150);
+    loading.style.display = 'none';
+    queue.shift()(4600);
+    assert.equal(sounds, 1);
+    assert.ok(title.on);
+    for (let t = 4700; t <= 5000; t += 100) queue.shift()(t);
+    if (!still) events.get('pointerdown')();
+    for (let t = 5100; t <= 6800 && queue.length; t += 100) queue.shift()(t);
+    assert.equal(scene.children.length, 0);
+    assert.equal(events.size, 0);
+    assert.equal(st.camDist, 7);
+    assert.equal(st.camPitch, .23);
+    await playing;
+  }
+  globalThis.setTimeout = schedule;
+  for (const key of ['window', 'document', 'matchMedia', 'requestAnimationFrame', 'addEventListener', 'removeEventListener']) delete globalThis[key];
+}
 console.log('[PASS] First city frame, citizen handoff, fallback, nonblocking GPU sync and context loss');

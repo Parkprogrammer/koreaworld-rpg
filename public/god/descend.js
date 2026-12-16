@@ -52,7 +52,7 @@ export function play(G, name) {
     const still = matchMedia('(prefers-reduced-motion: reduce)').matches, P = st.pos, base = P.y - 1;
     if (!D.getElementById('god-dn-css')) { const s = D.createElement('style'); s.id = 'god-dn-css'; s.textContent = CSS; D.head.appendChild(s); }
     const ov = D.createElement('div'); ov.id = 'god-dn'; ov.innerHTML = name ? `<div><span>당신이 깃듭니다</span><b>${esc(name)}</b></div>` : '';
-    D.body.appendChild(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    D.body.appendChild(ov);
 
     // 빛기둥: 위로 갈수록 넓고 옅어지는 원통, 세로로 흐르는 결
     const H = 520, pillarM = new THREE.ShaderMaterial({
@@ -69,11 +69,11 @@ export function play(G, name) {
     const ringM = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
     const ring = new THREE.Mesh(ringG, ringM); ring.position.set(P.x, base + 1.35, P.z); ring.renderOrder = 1000;
     scene.add(pillar, orb, ring);
-    const snd = sound();
+    const loading = D.getElementById('loading');
 
     const cam0 = { d: st.camDist, p: st.camPitch }, T = still ? 1.6 : 3, HIT = still ? .5 : 1.55;
     const ease = x => x < .5 ? 4 * x * x * x : 1 - (-2 * x + 2) ** 3 / 2;
-    let t = 0, last = performance.now(), hit = false, end = false;
+    let t = 0, last, snd, hit = false, end = false;
     const finish = () => {
       if (end) return; end = true; removeEventListener('keydown', skip, true); removeEventListener('pointerdown', skip, true);
       scene.remove(pillar, orb, ring); pillarG.dispose(); pillarM.dispose(); orbM.dispose(); tex.dispose(); ringG.dispose(); ringM.dispose();
@@ -102,6 +102,14 @@ export function play(G, name) {
       if (t >= T) return finish();
       requestAnimationFrame(step);
     };
-    requestAnimationFrame(step);
+    // 첫 화면에서 카메라와 재질은 예열하되, 로딩창이 걷힌 뒤에만
+    // 강림 시간과 효과음을 시작한다. 느린 GPU에서도 첫 장면을 건너뛰지 않는다.
+    if (!still) { st.camDist = 150; st.camPitch = 1.05; }
+    orb.position.set(P.x, base + 1.3 + (still ? 40 : 260), P.z);
+    const begin = now => {
+      if (loading?.isConnected && loading.style.display !== 'none') return requestAnimationFrame(begin);
+      last = now; ov.classList.add('on'); snd = sound(); step(now);
+    };
+    requestAnimationFrame(begin);
   });
 }

@@ -28,6 +28,19 @@ export function startWhenReady(open, prepare, avatar, limit = 10000) {
   return city.finally(enter);
 }
 
+// 첫 렌더가 GPU에서 늦게 끝나면 파란 대역만 찍힌 장면이 로딩창 뒤에 남는다.
+// 원래 대역만 가리고, 화면을 연 뒤에도 응답이 없을 때만 되살린다.
+export function hideStandIn(host, avatar) {
+  // 시민 전환 중에는 입고 있던 모습이 있어도 ready가 잠깐 꺼진다.
+  if (avatar.ready || avatar.profile) return;
+  const original = host.children.slice();
+  for (const part of original) part.visible = false;
+  return () => {
+    if (!avatar.ready && host.children.length === original.length)
+      for (const part of original) part.visible = true;
+  };
+}
+
 // 시작과 큰 장면 전환 때만 GPU가 끝내지 못한 화면을 쌓지 않는다.
 // 동기 대기 없이 다음 화면에서 다시 확인한다. 정상 주행에서는 펜스를 만들지 않는다.
 export function firstFrames(gl) {

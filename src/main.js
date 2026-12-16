@@ -6,7 +6,7 @@ import {
   createChunkStreamer, bounds, KOREA_WORLD_BOUNDS, fmt, mkEl, ldJ, svJ, axes, pickY,
 } from './streamer.js';
 import { SEOUL_DONGS, SEOUL_HERO_LANDMARKS, detectSeoulDistrictStrict } from './districts.js';
-import { afterStartPaint, firstFrames, startWhenReady } from './startup.js';
+import { afterStartPaint, firstFrames, hideStandIn, startWhenReady } from './startup.js';
 import { createEnvironment } from './environment.js';
 import { makeMap } from './map.js';
 import { makeSuit, setThrust, capsuleGeo } from './suit.js';
@@ -620,12 +620,16 @@ function enterCity(pk, bs, named, loading) {
     // 첫 렌더가 버퍼를 다시 잡기 전에 선택한 위치의 도로와 건물을 올린다.
     try { await streamer.prime?.(renderer, camera); }
     catch (e) { console.warn('[shell]', e); }
+    const fallback = hideStandIn(skins.casual, avatar);
     clock._t = performance.now();
     requestAnimationFrame(loop);
     // 로딩 화면은 셰이더 준비로 빠진 물체 없이 두 번 그리면 걷는다.
     await zeroHitch.whenWhole();
     const fade = loading.animate?.([{ opacity: 1 }, { opacity: 0 }], { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 240, easing: 'ease-in' });
-    const enter = () => { loading.style.display = 'none'; };
+    const enter = () => {
+      loading.style.display = 'none';
+      if (fallback && !avatar.ready) setTimeout(fallback, 800);
+    };
     if (fade) fade.finished.then(enter, enter); else requestAnimationFrame(enter);
   }, prepare, avatar).catch(e => console.warn('[spawn]', e));
   // 시작 직후 모듈 생성이 한 프레임에 몰려 멈추지 않게 180 ms 간격으로 차례로 시작한다
