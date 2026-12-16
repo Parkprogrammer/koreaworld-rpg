@@ -223,11 +223,11 @@ def stone_pier(group, x, y):
         parts[group][2][-4:] = [PALETTE["wood"] + (1,)] * 4
 
 
-def seated_post(group, x, y, levels, sides, *, covered=True):
+def seated_post(group, x, y, levels, sides, *, covered=True, lean=None):
     """Keep the shared post profile and omit only faces inside other solids."""
     _, faces, colors, shading = parts[group]
     start = len(faces)
-    post(group, "wood", x, y, levels, sides)
+    post(group, "wood", x, y, levels, sides, lean=lean)
     for values in (faces, colors, shading):
         del values[start]
         if covered:
@@ -690,10 +690,14 @@ def export():
         # April 2016 pond oblique P4093698 shows a shelf under the taper.
         stone_shoe(group, x, y, [(0, .23, .23), (.14, .23, .23),
              (.14, .19, .19), (.54, .116, .116)])
-        seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10)
+        # A-09 separates the pond wing pole from the main prop to its left.
+        # Only the pond pole shows a clear outward rake. Keep its shoe fixed.
+        rake = -.12 if side < 0 else 0
+        seated_post(group, x, y, [(.52, .092, .092), (4.89, .084, .084)], 10,
+                    lean=[(0, 0), (0, rake)])
         # P4093698 shows the painted member rising toward the hip tip.
-        # Aim along the pole-to-corner line, mirrored at the rear by inference.
-        head = [(x + .92*d - side*.39*w, y + side*.39*d + .92*w,
+        # Pivot the seat about the existing hip end to follow the shaft.
+        head = [(x + .92*d - side*.39*w, y + side*.39*d + .92*w + rake*(1-d/1.02),
                  4.78 + .215*d + h)
                 for h in (0, .22)
                 for d, w in ((-.43, -.115), (1.02, -.115), (1.02, .115), (-.43, .115))]

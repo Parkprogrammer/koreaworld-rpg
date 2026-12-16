@@ -446,8 +446,20 @@ The [pond baseline](namwon-gwanghallu-wing-beam-before-pond.jpg) and [revised po
 
 2020년 11월 정면도 A-06의 축척으로 본 익랑 끝 석주 중심과 처마 끝의 거리는 약 2.3 m다. 난간 돌출 0.80 m와 별개로 처마 돌출 2.26 m를 유지했다. 2016년 4월 8일 사선 사진 두 장에서 난간 밖 기둥 위로 단청 부재가 모서리를 향해 올라가는 모습을 확인했다. 수평 받침을 바깥쪽 1.02 m에 걸쳐 약 0.22 m 높아지도록 바꿨다. 단면과 숨은 접합부, 뒷면 대칭은 추정이다. 같은 시점에서 받침 아랫면 30곳이 수정 후 모두 경사와 3 mm 이내로 맞았다. 기와와의 간격은 3,212곳에서 최소 0.121 m였다. 연못 쪽에서 본루 다섯 칸과 용마루 양끝, 익랑 지붕 단차와 투각 난간을 확인했다. 연못 방향 약 187도는 같은 지도 윤곽에서 구한 추정값으로 배치는 보류한다.
 
+## Pond-side wing pole / 연못 쪽 요선각 활주
+
+In the November 2020 [A-06 front elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) the pole near x 705 clears the rail near x 701. The [April 2016 approach](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093697.jpg) separates them in depth and the [closer view](https://dapsa.kr/blog/wp-content/uploads/2016/07/P4093698.jpg) shows the red shaft meeting the rising painted beam. Neither photograph gives a reliable angle.
+
+In the [November 2020 east elevation A-09](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883635717381&type=T), use the second slim pole from the left. On the 1024 px sheet its green-channel center above 70/255 in columns 330 to 339 moves from x 335.0 at row 469 to 333.5 at row 418. The central post stays near 396. Extrapolating 1.5 pixels over 51 rows to the modeled 4.37 m shaft gives roughly 0.13 m. The chosen 0.12 m shift is an estimate with about 0.06 m per sheet pixel. Rear inclination and concealed joints remain uncertain.
+
+[East before](namwon-gwanghallu-wing-rake-before-east.jpg) and [east after](namwon-gwanghallu-wing-rake-after-east.jpg) show the seat moving with the shaft above the fixed shoe. Blender reimports at heights 0.65 and 4.73 m gave 0 and 112 mm of lateral change respectively for the old and new shafts. Ten sections and ten overhead rays checked both poles. The 30 beam probes and 3,212 tile samples retained over 0.12 m minimum clearance. [Pond before](namwon-gwanghallu-wing-rake-before-pond.jpg) and [pond after](namwon-gwanghallu-wing-rake-after-pond.jpg) retain the five bays, curved ridge, stepped wing and continuous rail. Both long edges of [OSM way 666037082](https://www.openstreetmap.org/way/666037082) give pond normals near 187 degrees. These share one footprint. Hold placement for an independent bearing, center and grade check.
+
+2020년 11월 정면도 A-06에서 활주 중심은 가로 705픽셀, 난간 끝은 701픽셀 부근이다. 2016년 4월 사선 사진 두 장에서 난간 밖 붉은 활주가 위로 뻗은 부재를 받친다. 우측면도 A-09 왼쪽 두 번째 활주 중심은 469행에서 418행으로 갈 때 왼쪽으로 약 1.5픽셀 이동한다. 가운데 기둥은 거의 수직이다. 모형의 4.37 m 길이에 비례해 상단을 연못 쪽으로 약 0.12 m 옮겼다. 도면 한 픽셀은 약 0.06 m다. 초석과 추녀 끝은 고정했다. 뒤쪽 기울기와 내부 결구는 미확인이다.
+
+수정 전후 파일을 블렌더로 다시 열어 양쪽 활주 단면 열 곳과 접점 열 곳을 검사했다. 높이 0.65 m와 4.73 m 사이 중심 이동량은 0 mm에서 112 mm로 바뀌었다. 보 아래 30곳과 지붕 3,212곳을 검사했다. 연못에서 본 본루 다섯 칸과 용마루 곡선, 낮은 익랑과 난간은 그대로다. 같은 지도 윤곽의 두 변에서 구한 약 187도는 추정이다. 방위와 중심, 지면 높이를 별도로 검증할 때까지 배치를 보류한다.
+
 ### Next revision / 다음 수정
 
-At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), compare the stair wing verge projection beyond the entrance posts in [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and the [2024 survey overview](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Revise only if both resolve the end posts and roof edge. Keep within 1,201,368 bytes, 23,103 triangles and one draw.
+At [Jecheon Hanbyeongnu](jecheon-cheongpung-hanbyeongnu.md), check the open gap under the timber tread above the three stone courses in [3311](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG) and the [2024 survey](https://portal.nrich.go.kr/file_link/newFolder/1046/Report/20250417175413736_00003.pdf#page=231). Compare the stringer seats before changing the gap. Retain 1,196,640 bytes, 23,071 triangles and one draw as ceilings.
 
-다음은 제천 청풍 한벽루다. 사진 3311과 2024년 조사 전경에서 익랑 입구 기둥 밖으로 지붕이 나온 길이를 대조한다. 양쪽에서 기둥과 지붕 끝이 식별될 때만 수정한다. 1,201,368바이트, 삼각형 23,103개와 그리기 1회 이내로 제한한다.
+다음은 제천 청풍 한벽루다. 사진 3311과 2024년 조사 사진에서 돌계단 세 단 위 나무 디딤판 아래의 빈 공간과 경사 받침의 접점을 대조한다. 1,196,640바이트, 삼각형 23,071개와 그리기 1회 이내를 유지한다.

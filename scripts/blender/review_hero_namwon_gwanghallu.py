@@ -11,7 +11,7 @@ baseline = "--" in sys.argv
 asset = (Path(sys.argv[sys.argv.index("--") + 1]).resolve() if baseline else
          root / "public/models/heroes" / f"{stem}.glb")
 mode = "before" if baseline else "after"
-output = root / "audit/regional-landmarks" / f"{stem}-wing-beam-{mode}"
+output = root / "audit/regional-landmarks" / f"{stem}-wing-rake-{mode}"
 bpy.ops.wm.read_factory_settings(use_empty=True)
 bpy.ops.import_scene.gltf(filepath=str(asset))
 scene = bpy.context.scene
@@ -198,12 +198,28 @@ for side, y0, reach in ((1, -7.34, .65), (-1, -7.52, .49)):
 # A-06 and P4093698, compare the pole head to the wing corner.
 for side in (-1, 1):
     y = -2.72 + side*3.99
+    rake = -.12 if side < 0 and not baseline else 0
+    # Sample the exposed shaft independently of the shoe, rail and roof.
+    centers = []
+    for z in (.65, 1.5, 2.8, 3.9, 4.73):
+        edges = [cast((18.4, y+sign*.32, z), (0, -sign, 0), .55).y
+                 for sign in (-1, 1)]
+        center = sum(edges)/2
+        centers.append(center)
+        assert abs(center-y-rake*(z-.52)/4.37) < .003, (z, edges)
+        assert .15 < edges[1]-edges[0] < .18
+    print("Pole centers", side, centers, flush=True)
+    # From inside the open-ended shaft the first overhead face must be
+    # the sloped seat. Check both sides near the shaft perimeter as well.
+    for dx, dy in ((0, 0), (.07, 0), (-.07, 0), (0, .07), (0, -.07)):
+        seat = cast((18.4+dx, centers[-1]+dy, 4.73), (0, 0, 1), .10)
+        assert seat and 4.755 < seat.z < 4.805, (side, dx, dy, seat)
     for d in (.30, .55, .75, .90, 1.00):
         for w in (-.09, 0, .09):
-            xy = (18.4 + .92*d - side*.39*w, y + side*.39*d + .92*w)
+            xy = (18.4 + .92*d - side*.39*w, y + side*.39*d + .92*w + rake*(1-d/1.02))
             hit = cast((*xy, 4.5), (0, 0, 1), .8)
             on_beam = hit is not None and abs(hit.z - (4.78 + .215*d)) < .003
-            assert on_beam == (not baseline), (side, d, w, hit)
+            assert on_beam, (side, d, w, hit)
     # The head must stay inside both eaves and below the tile surface.
     gaps = []
     for i in range(146):
@@ -211,7 +227,7 @@ for side in (-1, 1):
         for j in range(11):
             w = -.115 + .023*j
             x = 18.4 + .92*d - side*.39*w
-            v = y + side*.39*d + .92*w
+            v = y + side*.39*d + .92*w + rake*(1-d/1.02)
             assert x < 19.61 and abs(v+2.72) < 4.50
             tile = cast((x, v, 7), (0, 0, -1), 3)
             gaps.append(tile.z - (5 + .215*d))
@@ -232,7 +248,7 @@ bpy.context.object.data.energy = 1.65
 
 views = (
     ("pond", (6, -53, 2.1), (4.6, 0, 5.8), 51, (1152, 540)),
-    ("detail", (16.9, -10, 3.25), (18.65, -6.84, 4.92), 54, (1000, 560)),
+    ("east", (27, -6.45, 2.6), (18.4, -6.45, 2.6), 37, (650, 900)),
 )
 for label, eye, aim, lens, resolution in views:
     bpy.ops.object.camera_add(location=eye)
