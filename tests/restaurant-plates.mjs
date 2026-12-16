@@ -17,6 +17,9 @@ let release;
 globalThis.__koopLib = {
   assetUrl: p => p,
   async loadGlbGeometries(path) {
+    // Kitchen and cafe fixture arrival order is covered separately. This
+    // gate must hold the first plate even if furniture starts loading first.
+    if (path.startsWith('zones/interior-')) return;
     loads.push(path);
     const buf = read(path);
     assert.ok(buf.length < 20 * 1024);
@@ -65,6 +68,20 @@ for (const [sk, shop, id] of items) {
   plate(room, id);
   const pose = new THREE.Matrix4();
   meal(room).getMatrixAt(0, pose);
+  // Both dining hands must aim at the food, including after an asynchronous
+  // switch from the simple cylinders to the matching detailed menu mesh.
+  assert.equal(guest.plated,true);
+  const sample=new THREE.Raycaster(undefined,new THREE.Vector3(0,-1,0));
+  const surface=new THREE.Mesh(shapes[id],new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
+  for (const side of [-1,1]) {
+    const mark=guest.bite(side);
+    if (['waffle','burger','pizza'].includes(id)) { assert.equal(mark,undefined); continue; }
+    const [right,forward,up]=mark;
+    sample.ray.origin.set(right,.2,forward-.43);
+    const hit=sample.intersectObject(surface)[0];
+    assert.ok(hit && Math.abs(hit.point.y+.75-up)<.005,id+' utensil misses food');
+  }
+  surface.material.dispose();
   guest.dispose();
   room.serve(x,z,yaw,mealBoard(J, sk, shop)[0][0]);
   await flush();

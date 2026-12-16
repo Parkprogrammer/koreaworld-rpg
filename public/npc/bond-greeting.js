@@ -1,4 +1,41 @@
+import { canPauseForChat, seeGuest } from './citizen-ties.js';
 const DAY = 86400000;
+
+// The completed walk is transient. A saved memory, an invitation or
+// reaching the same shop later cannot bring somebody across town.
+export function tableCompanion(life,a,bond,now,h,st,coll) {
+  const w = life?.lastWalk, p = st?.pos;
+  if (!w || w.entered || !w.body || w.day !== life.done || w.body !== life.n?.uuid || w.id !== a?.npc?.uuid || a?.shared !== w ||
+      !p || w.tp !== st.tpFrom || w.bump !== a.bkT || st.mode !== 'walk' || st.seat || st.bike || st.inCar || st.onGround === false || life.sleeping ||
+      a.wt > 0 && !a._np?.meal?.arrived ||
+      !(now >= w.at && now - w.at <= 30000 && w.start <= h && h < w.end) ||
+      bondStatus(bond,now) !== 'close' || bond.plan || bond.revision !== w.revision ||
+      !(Math.hypot(a.x-p.x,a.z-p.z) <= 2.5) || !canPauseForChat(a) || !seeGuest(a,p,coll)) return;
+  return a.npc;
+}
+// Optional stop straight ahead. A blocked entrance, an unmarked lane
+// or even a short incomplete path must leave the original walk untouched.
+export function mealRoute(a,r,cellOf,clear) {
+  if (!r.ok || r.part || Math.hypot(a.x-r.pts[0][0],a.z-r.pts[0][1]) > 1) return;
+  const points = r.pts;
+  let x=a.x,z=a.z,length=0;
+  for (let i=1; i<points.length; i++) {
+    const [u,v]=points[i], d=Math.hypot(u-x,v-z), steps=Math.ceil(d/.4);
+    length += d;
+    if (length > Math.min(26, a.spd*30)) return;
+    for (let k=1; k<=steps; k++) {
+      const px=x+(u-x)*k/steps,pz=z+(v-z)*k/steps, cell=cellOf(r.grid,px,pz);
+      const zebra = cell >= 0 && r.grid.kind[cell] === 3;
+      if (cell < 0 || !clear(px,pz,zebra)) return;
+    }
+    x=u; z=v;
+  }
+  if (length < 2 || !clear(x,z,false)) return;
+  // Follow the same checked path back. Never snap to a nearby sidewalk
+  // across the road, even if the player declines the invitation.
+  const path = [[a.x,a.z], ...points.slice(1)];
+  return path.concat(path.slice(0,-1).reverse());
+}
 export const seoulDay = at => Math.floor((at + 9 * 3600000) / DAY);
 // Meet again on the stretch where we actually kept pace, not anywhere
 // in the district. A solo sleep can start a new day before midnight KST.

@@ -466,9 +466,74 @@ assert.ok(npc.openDrawer() && listed(neighbour), 'the original guide is still re
 assert.equal(visited(neighbour), spot.label);
 assert.deepEqual(wallet(), [5000, 180]);
 switchTo('no-trip');
-st.mode = 'drive';
-const taxi = npc.startRide(guide);
+// A table can sit less than 32 metres from a passenger's workplace.
+npc.guestOnly = true;
+const balance = wallet();
+assert.equal(npc.startRide(guide),null,'no boarding from the indoor directory');
+npc.guestOnly = false;
+{
+  // Use a street actor. A directory name alone cannot board, even at the wheel.
+  const from = st.pos.clone(), G = globalThis.__game, { fleet, traffic } = G;
+  const passenger = () => ({ ...walker, npc:guide, x:from.x+1, y:from.y, z:from.z,
+    ab:0, kdT:0, xg:0, _crossWalk:false, rd:{x:from.x+120,z:from.z,l:'홍대입구'} });
+  st.mode = 'drive';
+  st.car = {id:'sedan_c',pos:st.pos,speed:4,yaw:0};
+  assert.equal(npc.startRide(passenger()),null,'stop before taking a passenger');
+  st.car.speed = 0;
+  assert.equal(npc.startRide({...guide,uuid:'missing'}),null);
+  assert.equal(npc.startRide({...passenger(),x:from.x+15}),null);
+  assert.equal(npc.startRide({...passenger(),xg:1}),null);
+  assert.equal(npc.startRide({...passenger(),y:from.y+6}),null);
+  G.fleet = {isAircraft:true};
+  assert.equal(npc.startRide(passenger()),null);
+  G.fleet = fleet;
+  st.mode = 'walk';
+  G.traffic = {riding:true};
+  assert.equal(npc.startRide(passenger()),null);
+  G.traffic = traffic;
+  const near = passenger(); near.rd.x = from.x + 12;
+  assert.equal(npc.startRide(near),null,'already inside the arrival radius');
+  const a = passenger(), fare = npc.startRide(a);
+  assert.ok(fare && !a.ab,'a walk-up offer is not a boarding yet');
+  st.mode = 'drive'; walk(1);
+  assert.ok(a.ab && npc.ride === fare);
+  st.pos.x += 16; walk(35);
+  assert.equal(fare.x,from.x+120,'the agreed drop-off does not move with the driver');
+  assert.equal(a.x,st.pos.x,'the passenger stays in the car');
+  st.mode = 'walk'; st.pos.x = fare.x; walk(1);
+  assert.ok(!a.ab && !npc.ride,'alighting before arrival cancels the fare');
+  st.mode = 'drive'; st.pos.copy(from);
+  const b = passenger(), warp = npc.startRide(b);
+  st.tpFrom = [from.x,from.z,0]; st.pos.x = warp.x; walk(1);
+  assert.ok(!b.ab && !npc.ride,'no drop-off by teleport');
+  assert.deepEqual(wallet(),balance,'no fare has been driven yet');
+  st.pos.copy(from);
+  const c = passenger();
+  assert.ok(npc.startRide(c) && c.ab);
+  dispatchEvent(new Event('koop:body'));
+  assert.ok(!npc.ride && !c.ab,'the next driver cannot inherit the passenger');
+  assert.ok(npc.startRide(passenger()));
+}
+const taxi = npc.ride;
 st.pos.x = taxi.x; st.pos.z = taxi.z;
+st.mode = 'walk'; npc.guestOnly = true;
+walk(1);
+assert.equal(npc.ride,taxi,'the original fare is still in progress indoors');
+assert.deepEqual(wallet(),balance,'the room is not a drop-off point');
+st.mode = 'drive'; npc.guestOnly = false;
+// Same XZ, two road levels. Sadang samples in sadang-overpass.mjs differ by about 9 m.
+const ground = st.pos.y;
+st.pos.y = ground + 8.9;
+walk(2);
+assert.equal(npc.ride,taxi,'an overpass above the stop is not a drop-off');
+assert.equal(taxi.ag.y,st.pos.y,'the hidden passenger rides at the height of the car');
+assert.deepEqual(wallet(),balance);
+st.pos.y = ground;
+st.car.speed = 24;
+walk(1);
+assert.equal(npc.ride,taxi,'passing the stop at speed is not a drop-off');
+assert.deepEqual(wallet(),balance);
+st.car.speed = 0;
 walk(1);
 assert.ok(!npc.ride && !visited(guide), 'dropping off a passenger does not count as a walk');
 assert.deepEqual(wallet(), [8500, 300], 'taxi drop-off still works while driving');

@@ -3,6 +3,12 @@
   font: 700 13px Pretendard Variable, system-ui, sans-serif; color: #f8fafc; background: rgba(12, 18, 28, .82); backdrop-filter: blur(12px);
   border: 1px solid rgba(250, 204, 21, .6); box-shadow: 0 6px 24px rgba(0, 0, 0, .4); cursor: pointer; white-space: nowrap; }
 .ci-prompt kbd { display: inline-block; margin-right: 6px; padding: 1px 6px; border-radius: 5px; background: #ca8a04; color: #fff; font: 800 12px inherit; }
+.ci-prompt.ci-store { width:max-content; max-width:calc(100vw - 28px); box-sizing:border-box; padding:8px 12px; min-height:44px; }
+.ci-store span { display:inline-block; max-width:clamp(64px, 100vw - 208px, 270px); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; }
+.ci-store strong { margin-left:5px; color:#fde68a; vertical-align:middle; }
+body.mb-port .ci-store span { max-width:calc(100vw - 238px); }
+body.mb-port .ci-store strong { display:block; margin:2px 0 0; white-space:nowrap; }
+body.mb-land .ci-store span { max-width:min(270px, 100vw - 338px); }
 .ci-panel:empty { display: none; }
 .ci-panel { position: fixed; inset: 0; z-index: 12; display: flex; align-items: center; justify-content: center; padding: 14px; background: rgba(6, 10, 18, .55); }
 .ci-card { width: min(380px, 94vw); max-height: 82vh; overflow: auto; border-radius: 16px; color: #f1f5f9; font: 14px Pretendard Variable, system-ui, sans-serif;
@@ -48,6 +54,19 @@
 body.ci-inside:has(.ci-select) .ci-prompt { bottom: min(176px, 53vh); }
 .ci-panel.ci-song-list, .ci-game.ci-kara { z-index: 95; }
 .ci-song-list ~ .ci-win.on { z-index: 96; }
+/* Leave the whole bill reachable without tapping the room's exit behind it. */
+body.ci-inside:has(.ci-panel:not(:empty)) #ci-ui,
+body.ci-inside:has(#npc-drawer.open) :is(#ci-ui,.ci-prompt) { visibility: hidden; }
+body.mb-touch.ci-inside .ci-ft button { min-height: 40px; }
+body.mb-touch.ci-inside .ci-prompt.ci-table { min-height: 44px; }
+@media (max-height: 500px) {
+  body.ci-inside .ci-panel:not(.ci-song-list) .ci-card { display: flex; flex-direction: column; max-height: calc(100dvh - 58px); }
+  body.ci-inside .ci-panel:not(.ci-song-list) .ci-list:not(:empty) { overflow-y: auto; min-height: 54px; }
+  body.ci-inside .ci-row { flex: none; }
+  body.ci-inside .ci-ft { padding-block: 4px 7px; }
+  body.mb-touch.ci-inside:has(.ci-panel:not(:empty)) #toast { top: calc(3px + var(--mb-t, 0px)) !important; max-width: calc(100vw - 32px - var(--mb-l) - var(--mb-r)) !important; padding-block: 3px; }
+}
+
 .ci-song-list .ci-card { background: linear-gradient(145deg, #29224b, #131626 52%); border-color: #514578; max-height: calc(100dvh - 32px); }
 .ci-song-list .ci-hd { font-size: 18px; padding-block: 16px 10px; }
 .ci-song-list .ci-bal { font-size: 13px; font-weight: 650; }

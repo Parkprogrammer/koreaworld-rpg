@@ -34,7 +34,7 @@ try {
   });
   await page.goto(base);
   for (const file of ['src/ui/ui.css', 'src/npc/npc.css', 'src/mobile-touch.css']) await page.addStyleTag({ path: file });
-  const setupDrawer = async ({id,at,bonds,conversation} = {}) => {
+  const setupDrawer = async ({id,at,bonds,conversation,wishes,regional} = {}) => {
     const core = await import('./npc/core.js'), { create } = await import('./npc/npc-ui.js');
     const { citizenMemory } = await import('./npc/citizen-memory.js');
     const load = file => fetch('data/' + file + '.json').then(r => r.json());
@@ -90,6 +90,70 @@ try {
       saveMem: noop, track: noop, bump: noop, show: noop,
       closeDrawer: () => drawerEl.classList.toggle('open', S.open = false),
     });
+    if (regional) {
+      // The same template in a different region remains a valid contact.
+      const base = npc.uuid;
+      npc.uuid = 'kr:부산:해운대구 우동:' + base;
+      const me = {...npc,uuid:'national:1edhcdl:' + base,streetId:npc.uuid};
+      const peer = {...npc,uuid:'kr:부산:수영구 광안리:' + base};
+      friends.push(peer);
+      await drawer.liveAs(me,true,12.5);
+      const explicit = drawer.openDrawer(npc.uuid);
+      await drawer.chat(npc.uuid,'안녕');
+      const fallback = drawer.openDrawer();
+      const list = Array.from(el(NK[7]).options,o => o.value);
+      return {
+        explicit, canContact:drawer.canContact(npc.uuid), greeted:chatMap.has(npc.uuid),
+        fallback:fallback && S.sel === friend, listed:list.includes(npc.uuid),
+        otherArea:list.includes(peer.uuid) && drawer.canContact(peer.uuid)
+      };
+    }
+    if (wishes) {
+      // DDP at 15:00. Hwang's friend is working in another district.
+      const me = citizens.find(c => c.displayName === '황희건');
+      Object.assign(me,{plan:plans[me.uuid],rel:rel[me.uuid]});
+      const peer = me.rel.find(r => r[1] === 'f')[0];
+      if (peer !== npc.uuid) throw Error('changed DDP friendship');
+      const mark = npc.anchors.leisure;
+      Object.assign(pos,{x:toX(mark.lon),z:toZ(mark.lat)-28.36});
+      const manager = {active:[],who:u=>friends.find(n=>n.uuid===u),canContact:drawer.canContact,
+        canMeet:drawer.canMeet,openDrawer:drawer.openDrawer,chat:drawer.chat,chatLog:u=>chatMap.get(u)||[],
+        get life(){return drawer.life;},get open(){return S.open;},aff:()=>0,readyPromise:Promise.resolve()};
+      const { createPhone } = await import('./phone/phone.js'), W = await import('./god/wish.js');
+      const awards = [], S0 = {gift:true};
+      window.__god = {s:S0,sv:noop};
+      const g = window.__game = {npc:manager,st:{pos,onGround:true,mode:'walk'},
+        renderer:{domElement:document.createElement('canvas')},manifest:{origin:{...here,kx:88100,kz:111000}},
+        ensureNpc:async()=>manager,ensureQuests:async()=>({state:{won:0},stats:()=>({won:0}),addXp:x=>awards.push(x)})};
+      window.testHour = 15;
+      await drawer.liveAs(me,true,15);
+      const phone = await createPhone({G:g,toast:noop});
+      g.phone = async()=>phone;
+      const opt = {n:me,npc:manager,sit:'lonely',hr:15,v:{f:npc.displayName,n:me.displayName},
+        fill:(s,v)=>s.replace(/\{(\w+)\}/g,(_,k)=>v[k])};
+      S.active.length=0;
+      let face=0;
+      addEventListener('koop:face-talk',e=>{if(e.detail===peer) face++;});
+      window.encounter = {
+        start:()=>Promise.all([W.start(opt),W.start(opt)]),
+        stats:()=>[S0.wn||0,S0.b?.[me.uuid]?.[0]||0,face,awards.filter(x=>x===80).length],
+        chat:()=>manager.chatLog(peer).length,
+        register:()=>manager.chatLog(peer).at(-1)?.g,
+        post:()=>S0.fp?.[me.uuid]?.[1],
+        switch:()=>drawer.liveAs(friend,true,15),
+        arrive() {
+          phone.close();
+          window.at += 60001;
+          window.testHour = 19.625;
+          Object.assign(actor,{x:toX(mark.lon)-24,z:toZ(mark.lat)+77,activity:'social_chat'});
+          Object.assign(pos,{x:actor.x+2,z:actor.z});
+          if (!S.active.includes(actor)) S.active.push(actor);
+          manager.active=S.active;
+          drawer.openDrawer(peer);
+        },
+      };
+      return;
+    }
     if (conversation) window.audit = () => {
       store.flush();
       return {
@@ -486,6 +550,43 @@ try {
   await page.evaluate(setupDrawer,{bonds:true});
   await replies.first().waitFor();
   assert.equal(loads,0);
+  // The outdoor cast remains active while the interior is on screen.
+  // A cafe table spans 1.70 m. Only its actual occupant can hear us.
+  await page.addStyleTag({path:'public/interact/city-interact.css'});
+  await page.evaluate(() => {
+    const {actor,S,pos} = window.bonds;
+    const bar = document.createElement('div');
+    bar.id='ci-ui'; document.body.appendChild(bar); document.body.classList.add('ci-inside');
+    pos.y=20;
+    S.room=[{npc:actor.npc,guestScene:{},target:{label:'카페돌담콩'},activity:'cafe_break',
+      x:pos.x+1.7,y:pos.y,z:pos.z,table:{again:true,last:'카페라테'}}];
+    window.meet(0);
+  });
+  assert.match(await replies.last().innerText(),/지난번에도 우리 이 자리/);
+  assert.match(await page.locator('#ni-act').innerText(),/카페/);
+  assert.ok(!(await page.locator('#ni-ride').isVisible()));
+  assert.equal(await page.locator('#ci-ui').evaluate(e=>getComputedStyle(e).visibility),'hidden');
+  assert.equal(await bondButton('open').count(),1);
+  const beforeReopening=await replies.count();
+  await page.evaluate(()=>window.meet(0));
+  assert.equal(await replies.count(),beforeReopening);
+  await send('오늘 뭐 하고 있어요?', /같이 걸/);
+  await send('메뉴 골랐어요?', /지난번.*카페라테/);
+  await page.evaluate(()=>{window.bonds.S.room[0].table.served='아이스티'});
+  await send('메뉴 어때요?', /방금.*아이스티/);
+  await page.evaluate(()=>{window.bonds.pos.y=0;window.bonds.render()});
+  assert.equal(await bondButton('open').count(),0,'not the actor downstairs');
+  await page.evaluate(()=>{window.bonds.S.room=[];window.bonds.render()});
+  assert.equal(await bondButton('open').count(),0,'not the actor outside');
+  await page.evaluate(()=>{
+    document.querySelector('#ci-ui').remove();document.body.classList.remove('ci-inside');
+    window.bonds.S.room=null;window.bonds.render();
+  });
+  assert.equal(await bondButton('open').count(),1);
+  assert.ok(await page.locator('#ni-ride').isVisible());
+  await page.evaluate(()=>{window.bonds.S.canBoard=()=>false;window.bonds.render()});
+  assert.ok(!(await page.locator('#ni-ride').isVisible()));
+  await page.evaluate(()=>{delete window.bonds.S.canBoard;window.bonds.render()});
   for (const [width,height] of [[320,568],[844,390],[1280,720],[390,844]]) {
     await page.setViewportSize({width,height});
     await tapBond('open');
@@ -910,6 +1011,122 @@ try {
   assert.deepEqual(errors,[]);
   console.log('[PASS] Both the draft and pending reply stay with the previous citizen');
 
+  await page.goto(base);
+  await page.evaluate(()=>localStorage.clear());
+  assert.deepEqual(await page.evaluate(setupDrawer,{bonds:true,regional:true}),
+    {explicit:false,canContact:false,greeted:false,fallback:true,listed:false,otherArea:true},
+    'regional self cannot be greeted through the drawer or phone');
+  assert.deepEqual(errors,[]);
+
+  // A pin can be empty. One actual text opens a different question at
+  // the next in-person meeting, and a direct answer works away from the pin.
+  for (const path of ['text','here']) {
+    await page.goto(base);
+    await page.evaluate(()=>localStorage.clear());
+    for (const file of ['src/ui/ui.css','src/npc/npc.css','src/mobile-touch.css']) await page.addStyleTag({path:file});
+    await page.setViewportSize({width:390,height:844});
+    await page.evaluate(setupDrawer,{wishes:true,id:'16f95abbf0824b1eb2e822d4ed3bb151',at:Date.parse('2026-12-16T15:00:00+09:00')});
+    await page.evaluate(()=>window.encounter.start());
+    assert.equal(await page.locator('#god-wish').count(),1);
+    assert.match(await page.locator('#wish-main').textContent(),/오성전한테 안부를 묻고 싶다/);
+    const stats=()=>page.evaluate(()=>window.encounter.stats());
+    if (path==='text') {
+      await page.waitForTimeout(1150);
+      assert.deepEqual(await stats(),[0,0,0,0]);
+      await page.locator('#god-wish .chip').tap();
+      await page.locator('#wish-main .au').tap();
+      assert.equal(await page.evaluate(()=>window.encounter.chat()),0);
+      await page.locator('#ph-say').fill('나중에 쓸 말');
+      await page.locator('#ph-chat+.chips [data-check-in]').tap();
+      await page.locator('#ph-chat .cb:not(.me):not(.dots)').first().waitFor();
+      assert.equal(await page.locator('#ph-say').inputValue(),'나중에 쓸 말');
+      assert.equal(await page.locator('#ph-chat+.chips [data-check-in]').count(),0);
+      assert.match(await page.locator('#god-wish .chip').innerText(),/문자를 보냈습니다/);
+      assert.equal(await page.evaluate(()=>window.encounter.post()),undefined);
+      assert.deepEqual(await stats(),[1,1,0,1]);
+    }
+    await page.evaluate(()=>window.encounter.arrive());
+    assert.equal(await page.locator('#ni-arch').textContent(),'친구');
+    assert.match(await page.locator('#ni-reg').textContent(),/편한 반말/);
+    assert.match(await page.locator('#ni-rel option:checked').innerText(),/편한 동네 친구/);
+    const say=page.locator('#ni-st [data-check-in]');
+    if (path==='text') {
+      await page.locator('#ni-chat').getByText('문자로 얘기하다 얼굴 보니까 더 좋네!').waitFor();
+      assert.match(await say.innerText(),/내 문자/);
+    } else assert.match(await say.innerText(),/오늘 네 생각/);
+    await say.tap();
+    if (path==='text') await page.locator('#ni-chat').getByText(/한창 집중하던/).waitFor();
+    assert.equal(await say.count(),0);
+    assert.deepEqual(await stats(),[1,1,1,1]);
+    assert.equal(await page.evaluate(()=>window.encounter.register()),'편한 반말');
+    const back=async()=>{
+      await page.locator('#ni-close').tap();
+      await page.evaluate(()=>window.encounter.arrive());
+    };
+    if (path==='here') {
+      await back();
+      await page.locator('#ni-chat').getByText('지난번엔 얘기하다 시간 가는 줄 몰랐어.').waitFor();
+      assert.match(await say.innerText(),/넌 오늘 어땠어/);
+      await say.tap();
+      assert.equal(await page.evaluate(()=>window.encounter.register()),'편한 반말');
+      assert.deepEqual(await stats(),[1,1,2,1]);
+    }
+    await back();
+    assert.equal(await say.count(),0);
+    await page.evaluate(()=>window.encounter.start());
+    assert.equal(await page.locator('#wish-main').textContent(),'');
+    await page.locator('#ni-rel').selectOption({index:0});
+    assert.match(await page.locator('#ni-reg').textContent(),/해요체/);
+    await page.evaluate(()=>window.encounter.switch());
+    assert.equal(await page.locator('#god-wish').count(),0);
+    assert.deepEqual(await stats(),[1,1,path==='here'?2:1,1]);
+  }
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] A wrong-place pin, a text, an in-person return and concurrent starts share one wish');
+
+  // The baked homes of Baek and Kim share a doorway. Elsewhere, sample
+  // the same one-second visit callback with a stationary, driving,
+  // teleporting and walking resident, without waiting for a long real trip.
+  await page.goto(base);
+  const visitCounts=await page.evaluate(async()=>{
+    const W=await import('./god/wish.js');
+    const load=key=>fetch('data/npc/'+key+'.json').then(r=>r.json());
+    const {citizens}=await load('seoul-citizens'),{homes,rel}=await load('routines');
+    for (const c of citizens) {c.rel=rel[c.uuid];c.anchors.home=homes[c.uuid];}
+    const npc={who:id=>citizens.find(c=>c.uuid===id)}, pos={x:0,z:0};
+    const s={};
+    window.__god={s,sv(){}};
+    const g=window.__game={npc,st:{pos,mode:'walk',onGround:true},manifest:{origin:{lon:127,lat:37.55,kx:88100,kz:111000}}};
+    Date.now=()=>Date.parse('2026-12-16T12:00:00+09:00');
+    let tick;
+    const interval=window.setInterval;
+    window.setInterval=(fn,ms)=>{if (ms===1000) tick=fn;return interval(fn,60000);};
+    const begin=displayName=>{
+      const n=citizens.find(c=>c.displayName===displayName);
+      npc.life={n};
+      return W.start({npc,n,hr:12,sit:'lonely',fill:x=>x,v:{}});
+    };
+    try {
+      await begin('백규훈');
+      const same=!!g.wishAt;
+      await begin('고선미');
+      const log=[same,!!g.wishAt];
+      const step=(dx,mode='walk')=>{g.st.mode=mode;pos.x=g.wishAt.x+dx;pos.z=g.wishAt.z;tick();log.push(s.wn||0);};
+      step(0); step(0);
+      g.traffic={riding:true}; step(1.5); step(3.5);
+      g.traffic.riding=false; step(4); g.st.tpFrom=[0,0,1]; step(8);
+      g.st.seat={}; step(12); g.st.seat=null;
+      npc.atWalkingStop=()=>false; step(16);
+      npc.atWalkingStop=()=>true; step(20);
+      step(24,'drive'); step(28); step(-22); step(-20); step(-18);
+      return log;
+    } finally { window.setInterval=interval; W.stop(); }
+  });
+  assert.deepEqual(visitCounts.slice(0,2),[false,true]);
+  assert.ok(visitCounts.slice(2,-1).every(n=>n===0),JSON.stringify(visitCounts));
+  assert.equal(visitCounts.at(-1),1);
+  assert.deepEqual(errors,[]);
+
   // A long arrival tip and a wrapped wish can leave only a few lines for the choices.
   await page.goto(base);
   await page.setViewportSize({ width:390, height:664 });
@@ -940,6 +1157,48 @@ try {
   await card.waitFor({ state:'hidden',timeout:2000 });
   assert.deepEqual(errors, []);
   console.log('[PASS] mobile arrival: tip and wish clearance, touch scroll and final choice');
+
+  // A second arrival while the wish module loads used to leave a null
+  // stop handler, and clicking a fading card twice recorded two choices.
+  await page.goto(base);
+  const switches = await page.evaluate(async () => {
+    const V = await import('./god/vignette.js');
+    const god = window.__god = { s:{}, sv(){} };
+    const citizen = i => ({uuid:'arrive-'+i,displayName:'Guest '+i,age:27,plan:[],anchors:{}});
+    const first=citizen(1), second=citizen(2), npc={ life:{n:first}, open:false };
+    window.__game = {ensureNpc:()=>npc};
+    const outcomes=await Promise.allSettled([V.start(first,12),V.start(first,12)]);
+    const old = document.querySelector('#god-vg [data-i="0"]');
+    const one = [document.querySelectorAll('#god-vg').length,document.querySelectorAll('#god-wish').length];
+    npc.life={n:second};
+    await V.start(second,12);
+    const count = () => god.s.b?.sjt?.length || 0;
+    const key = () => dispatchEvent(new KeyboardEvent('keydown',{code:'Digit1',bubbles:true,cancelable:true}));
+    const drawer=document.querySelector('#npc-drawer');
+    const active=document.querySelector('#god-vg [data-i="0"]');
+    drawer.classList.add('open'); npc.open=true;
+    const covered = getComputedStyle(document.getElementById('god-vg')).display;
+    old.click(); key(); await Promise.resolve();
+    const behind=count();
+    drawer.classList.remove('open'); npc.open=false;
+    document.body.classList.add('ui-modal');
+    key();
+    const underModal=count();
+    document.body.classList.remove('ui-modal');
+    active.click(); active.click(); await Promise.resolve();
+    const choices=count(), traces=Object.keys(god.s.t || {});
+    const third=citizen(3);
+    npc.life={n:third}; await V.start(third,12);
+    npc.life={n:first}; key();
+    const switched=count();
+    V.setAsking(false); key();
+    return { outcomes:outcomes.map(x=>x.status), one, covered, behind, underModal, choices, traces, switched, final:count() };
+  });
+  assert.deepEqual(switches, {outcomes:['fulfilled','fulfilled'],one:[1,1],covered:'none',
+    behind:0,underModal:0,choices:1,traces:['arrive-2'],switched:1,final:1});
+  assert.deepEqual(errors,[]);
+  console.log('[PASS] simultaneous arrivals, closed dialogue, overlay keys and one choice per card');
+
 
   // A wish can expand after the thought bubble was placed. A timed question
   // must not take those buttons' taps or expire while the wish is being read.

@@ -14,7 +14,6 @@ const element = () => ({
 });
 const D = globalThis.document = { baseURI: new URL('../public/', import.meta.url).href, defaultView: globalThis, createElement: element, body: element(), head: element(), getElementById: () => null, addEventListener() {}, removeEventListener() {} };
 Object.assign(globalThis, { window: globalThis, location: { search: '' }, addEventListener() {}, dispatchEvent() {}, fetch: async url => new Response(fs.readFileSync(url)), requestAnimationFrame() {}, cancelAnimationFrame() {} });
-globalThis.__game = { hour: 12, weekday: 3 };
 globalThis.__game = { hour: 14, weekday: 3 };
 const J = JSON.parse(fs.readFileSync(new URL('../public/data/city-interact.json', import.meta.url)));
 const st = { mode: 'walk', pos: new THREE.Vector3(), camYaw: 0, camPitch: 0, yaw: 0 };
@@ -26,6 +25,23 @@ const openPanel = (sido = null, keys = new Set()) => createCityInteract({ THREE,
 const keys = new Set(), ci = await openPanel(null, keys);
 const all = (cls, el = D.body) => el.children.flatMap(e => e.className === cls ? [e] : all(cls, e));
 const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, ...c }); const rows = all('ci-row'); assert.ok(rows.length, 'rows ' + c.name); await rows[0].onclick(); return toasts.at(-1); };
+// Read the actual interaction rows at a fixed open hour. A dental or
+// traditional clinic must not be given a general clinic's vaccinations.
+{
+  const saved=Date.now;
+  try {
+    Date.now=()=>Date.UTC(2026,11,16,5);
+    for(const [name,kind] of [['경희한의원','kmed'], ['서울치과의원','dent'], ['연세내과의원','hosp']]) {
+      await ci.run({kind:'shop', sk:'hosp', inRoom:true, x:-8.7, z:19.7, name, cat:2, icon:'🏥'});
+      const rows=all('ci-row').map(row=>row.children[0].textContent);
+      assert.ok(rows.includes(J.menu[kind][0][0]), name+' '+rows);
+      for (const other of ['kmed','dent','hosp']) if (other!==kind) {
+        for (const [service] of J.menu[other]) assert.ok(!rows.includes(service),name+' '+service);
+      }
+      if (kind==='dent') assert.ok(rows.includes(J.menu.dent[1][0]));
+    }
+  } finally { ci.close(); Date.now=saved; }
+}
 // 실제 계산대 카드와 결제 금액. 지갑 한 번으로 같은 업종의 가게를 바꿔도 메뉴와 값이 남지 않는다.
 {
   // 선불 주문의 실제 1.5초 대기가 아래 실내 정산 시계와 섞이지 않게 한다.
@@ -54,6 +70,16 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   globalThis.setTimeout = f => queueMicrotask(f);
   Date.now = () => Date.UTC(2026,11,16,5);
   const c = { kind: 'shop', sk: 'food', name: '와플샵', x: 0, z: 0, cat: 0, icon: '🍚' };
+  // Entering waits for modules and a fade. A later possession or warp takes precedence.
+  for (const swap of [true, false]) {
+    const priorWorker = worker;
+    const request = ci.run(c);
+    if (swap) { ci.beforeBody(); worker = { life: { n: { uuid: 'another', age: 32 } } }; }
+    else st.pos.x = 45;
+    await request;
+    assert.ok(!ci.inside && st.pos.x === (swap ? 0 : 45), swap ? 'stale shop after possession' : 'stale shop after warp');
+    st.pos.x = 0; worker = priorWorker;
+  }
   const { recentSpend } = await import('../public/lib/spend-log.js');
   for (const counter of [false, true]) {
     await ci.run(c);
@@ -128,16 +154,79 @@ const press = async c => { await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, 
   assert.deepEqual(paid.splice(0), [-3800]);
   G.life.state = JSON.parse(savedSeat);
   assert.equal(G.life.state.dining.length, 2);
+  // Approach with the original outdoor camera facing directly out of the shop.
+  Object.assign(st, { camYaw: 3.0165, camPitch: .28, camDist: 7, yaw: 6.1581 });
+  const view = () => [st.camYaw, st.camPitch, st.camDist, st.yaw, ...st.pos.toArray()];
+  const before = view();
   await ci.run(c);
-  for (const [k, n] of [['KeyS', 4], ['KeyA', 15]]) {
+  assert.equal(st.camYaw, 0);
+  assert.equal(st.yaw, Math.PI);
+  assert.ok(st.camDist > 1.7 && st.camDist < 3, 'camera stays inside the front wall');
+  const [rx, , rz] = ci.people().o;
+  const lookup = D.getElementById, prompt = all('ci-prompt')[0];
+  for (const folded of [false, true]) {
+    D.getElementById = id => id === 'ci-ui' ? { classList: { contains: cls => folded && cls === 'mini' } } : lookup(id);
+    ci.update(.2);
+    assert.equal(ci.current?.kind, 'exit');
+    assert.equal(prompt.style.display, folded ? 'block' : 'none', 'no second free exit next to the dock');
+  }
+  D.getElementById = lookup;
+  // The first frame now starts 55 cm further into the room. Walk back to the
+  // same cross aisle behind the chairs, then pass the neighbouring seat.
+  for (const [k, n] of [['KeyS', 7], ['KeyA', 15]]) {
     keys.add(k);
     for (let i = 0; i < n; i++) { st.seat(.1); ci.update(.1); }
     keys.clear();
+    if (k === 'KeyS') assert.ok(st.pos.z - rz > 4.4 && st.pos.z - rz < 4.65, 'clear of the chair backs');
   }
+  assert.ok(Math.abs(st.pos.x - rx + 3.3) < .01, 'walked to the remembered seat');
   ci.update(.2);
   assert.equal(ci.current.label, J.t.sitAgain); ci.use(); st.seat(.1);
   assert.ok(Math.abs(st.pos.x - ci.people().o[0] + 3.25) < .001);
+  assert.ok(Math.abs(st.pos.z - rz - 4.1) < .001);
+  // A real main returns once at the top. A second tap appends to the same bill.
+  const menu = async () => { await ci.run({ ...c, inRoom:true }); return all('ci-row'); };
+  const usual = await menu();
+  assert.equal(usual[0].children[0].textContent,'생크림 와플');
+  assert.equal(usual.filter(row => row.children[0].textContent === '생크림 와플').length,1);
+  assert.equal(usual[0].children[1].textContent,'3,800원');
+  assert.ok(all('ci-sub')[0].textContent.includes('생크림 와플'));
+  wallet.stats = () => ({ won: 3500 });
+  await usual[0].onclick();
+  assert.ok(ci.open, 'unaffordable order stays at the menu');
+  assert.equal(ci.beforeBody(), undefined);
+  assert.match(toasts.at(-1), /3,800/);
+  await all('ci-row').find(row => row.children[0].textContent === '사과잼 와플').onclick();
+  wallet.stats = () => ({ won: 6000 });
+  const more = await menu();
+  assert.equal(more[0].children[0].textContent,'생크림 와플');
+  assert.ok(!all('ci-sub').some(row => row.textContent.includes('생크림 와플')));
+  await more[0].onclick();
+  assert.match(toasts.at(-1), /7,000/, 'include the first order when checking funds');
+  wallet.stats = priorStats;
+  ci.exitRoom();
+  await new Promise(r => setImmediate(r));
+  assert.equal(toasts.at(-1),J.t.tabSkipped);
+  assert.deepEqual([paid,receipts],[[],[]], 'no meal receipt for an unserved order');
+
+  await ci.run(c);
+  ci.run({kind:'seat',x:ox-3.25,z:oz+4.1,yaw:Math.PI,y,seatHeight:.47});
+  const order = (await menu()).find(row => row.children[0].textContent === '사과잼 와플');
+  await Promise.all([order.onclick(), order.onclick()]);
+  for (let i=0; i<350; i++) { st.seat(.2); if (!(i%5)) await new Promise(r=>setImmediate(r)); }
+  await (await menu()).find(row => row.children[0].textContent === '생크림 와플').onclick();
+  ci.exitRoom();
+  await ci.beforeBody();
+  assert.deepEqual(paid.splice(0),[-3200]);
+  assert.deepEqual(receipts.splice(0),[['food',['사과잼 와플'],c.name]]);
+  assert.equal(JSON.parse(savedSeat).dining[0][4],'사과잼 와플');
+  G.life.state.dining[0][4] = '동지 팥죽';
+  await ci.run(c);
+  ci.run({kind:'seat',x:ox-3.25,z:oz+4.1,yaw:Math.PI,y,seatHeight:.47});
+  await menu();
+  assert.ok(!all('ci-sub').some(row=>row.textContent.includes('동지 팥죽')), 'never suggest an unavailable dish');
   ci.exitRoom(); delete G.life;
+  assert.deepEqual(view(), before, 'exit restores the street camera, heading and coordinates');
   Date.now = saved.now; globalThis.setTimeout = saved.timer; D.createElement = saved.create;
   delete globalThis.ResizeObserver; delete globalThis.getComputedStyle; delete globalThis.localStorage;
   wallet.addWon = prior; worker = null;
@@ -378,5 +467,52 @@ await ci.run({ kind: 'shop', x: 0, z: 0, d: 1, r: 5, sk: 'photo', name: '명성�
   const row = all('ci-row').find(r => r.children[0]?.textContent === '캔맥주'); assert.ok(row, 'beer row: ' + all('ci-row').map(r => r.children[0]?.textContent).join('|'));
   await row.onclick(); st.mode = 'drive'; await new Promise(r => setTimeout(r, 2300)); assert.ok(toasts.includes(J.t.duiWarn), 'drink-drive warning');
   const n = toasts.filter(t => t === J.t.duiWarn).length; await new Promise(r => setTimeout(r, 2100)); assert.equal(toasts.filter(t => t === J.t.duiWarn).length, n, 'once'); st.mode = 'walk'; }
+// Walk from the north face of a café to the next shop (3.65 m between signs).
+// Both are still in range. Do not keep the first action by name.
+{
+  const street = await openPanel(), prompt = all('ci-prompt').at(-1);
+  let html;
+  Object.defineProperty(prompt, 'innerHTML', { set: value => { html = value; } });
+  street.register({ near(x, z, out) {
+    for (const [u, name, sk] of [[0, '투썸플레이스', 'cafe'], [3.65, '진우리참치', 'food']])
+      out.push({ kind: 'shop', sk, name, label: name + ' 주문하기', x: u, z: 0, d: Math.hypot(x - u, z), r: 5 });
+  } });
+  __game.hour = 13;
+  st.pos.set(0, 0, 1.65); street.update(.2);
+  assert.equal(street.current.name, '투썸플레이스');
+  assert.ok(html.includes(J.t.enterShop));
+  __game.hour = 3; street.update(.2);
+  assert.ok(html.includes(J.t.shopHours));
+  __game.hour = 13; st.pos.x = 1.9; street.update(.2);
+  assert.equal(street.current.name, '투썸플레이스', 'small movement near the middle does not flicker');
+  st.pos.x = 3.65; street.update(.2);
+  assert.equal(street.current.name, '진우리참치');
+}
+// Near Daehanmun the second floor projects only 40 cm from the cafe.
+{
+  const street = await openPanel(), prompt = all('ci-prompt').at(-1);
+  let html, here=false;
+  Object.defineProperty(prompt, 'innerHTML', { set:value => { html = value; } });
+  const cafe={name:'카페돌담콩',x:-156.43,z:184.66,sk:'cafe'};
+  const upper={name:'돌담길',x:-156.81,z:184.78,sk:'food'};
+  street.register({near(x,z,out) {
+    for(const s of [cafe,upper])out.push({...s,kind:'shop',label:s.name,d:Math.hypot(x-s.x,z-s.z),r:5});
+  }});
+  worker={life:{n:{age:30},lastWalk:{shop:cafe}},takeCompanion(c,preview) {
+    assert.equal(preview,true,'a preview cannot spend the visit');
+    return c.name===cafe.name && here;
+  }};
+  st.pos.set(-157.72,40.3,183.78);street.update(.2);
+  assert.equal(street.current.name,upper.name,'still waiting to cross');
+  here=true;street.update(.2);street.update(.2);
+  assert.equal(street.current.name,cafe.name);assert.ok(html.includes(J.t.enterTogether));
+  worker=null;street.update(.2);
+  assert.equal(street.current.name,upper.name);
+  st.pos.x=-156.95;street.update(.2);
+  assert.equal(street.current.name,upper.name,'no flicker around the midpoint');
+  st.pos.x=-156.6;street.update(.2);
+  assert.equal(street.current.name,cafe.name,'both doors remain reachable when alone');
+  assert.ok(html.includes(J.t.enterShop));
+}
 console.log('shop-advice-run OK');
 process.exit(0);

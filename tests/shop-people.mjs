@@ -21,6 +21,7 @@ const mkN = () => ({ pool: () => citizens, citizens, meshes: [], guests: [], gue
 const board = J.board.food.map(r => [r[0], r[1]]);
 function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   const kind = J.rooms[sk], room = buildInterior(THREE, kind, name, J.menu[kind], sk, { real: true, board }), N = opts.N || mkN();
+  new THREE.Scene().add(room.group);
   const sp = shopPeople({ G: {}, N, room, O: new THREE.Vector3(100, 20, 200), name, kind, sk, J, hourNow: () => hour, T: J.t, fmt: (s, o) => s.replace(/\{(\w+)\}/g, (_, k) => o[k] ?? ''), THREE, LAYER, ...opts });
   return { room, N, sp };
 }
@@ -38,13 +39,34 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   const old = buildInterior(THREE, 'rest', 'x', [], 'food');
   assert.ok(old.group.children.some(o => o.isInstancedMesh && o.geometry.type === 'SphereGeometry'), 'fallback dolls kept when NPC models are missing');
 }
+// A selected local and their street actor share one place in the cast.
+// Do not reshuffle a regular shop when changing to an unrelated resident.
+{
+  const visit = n => {
+    const N = { ...mkN(), life: { n } }, { sp, room } = open('food', 12.5, '휴먼푸드', { N, low:true });
+    const staff = sp.info().list.findIndex(r => r[2] === 'staff');
+    const result = { cashier:N.guests[staff].id, ids:N.guests.map(q => q.id) };
+    sp.dispose(); room.dispose(); return result;
+  };
+  const { cashier } = visit(null), player = { uuid:'national:test:' + cashier, streetId:cashier };
+  const first = visit(player), revisit = visit({...player});
+  assert.ok(!first.ids.includes(cashier) && !revisit.ids.includes(cashier));
+  assert.equal(first.cashier, visit({uuid:cashier}).cashier);
+  assert.equal(revisit.cashier, first.cashier);
+  assert.equal(visit({ ...player, streetId:'other:' + cashier }).cashier, cashier);
+}
 // 2. 점심 식당: 손님이 차 있고, 모두 명단의 시민, 직원은 같은 가게면 같은 사람
 {
   const a = open('food', 12.5), b = open('food', 12.5), ia = a.sp.info(), ib = b.sp.info();
   assert.ok(ia.seated >= 8, `lunch restaurant is busy (${ia.seated})`);
   assert.deepEqual(ia.staff, ib.staff, 'same staff every visit');
   assert.ok(a.N.guests.length === ia.n && a.N.guestOnly, 'guests handed to npc.js, street drawing paused');
-  assert.ok(a.N.guests.every(q => citizens.some(c => c.uuid === q.id)), 'every person is a pool citizen');
+  assert.ok(a.N.guests.every(q => citizens.includes(q.npc) && q.npc.uuid === q.id && q.guestScene === a.room.group.parent && q.guestLayer === LAYER));
+  for (const q of a.N.guests) if (q.mode === 'sit') {
+    const seat = a.room.seats.find(([x,z]) => Math.hypot(x + 100 - q.x,z + 200 - q.z) < .001);
+    assert.equal(q.seatHeight,seat[3]);
+    assert.equal(q.y,20);
+  }
   const kids = ia.list.filter(r => r[2] === 'cust' && r[1] < 13).length;
   assert.ok(kids <= 2, 'few unaccompanied children at lunch');
   // 시간이 가면 먹고, 계산하고, 나가고, 새 손님이 들어온다
@@ -54,10 +76,42 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.ok(['pay', 'out', 'in', 'eat'].every(s => seen.has(s)), 'states seen: ' + [...seen]);
   assert.ok(now.list.filter(r => r[2] === 'cust').some(r => !first.has(r[0])), 'new customers came in');
   assert.ok(seen.has('take') && seen.has('bring'), 'server takes orders and brings food');
-  // 숟가락: 먹는 손님 수만큼, 한 입 동안 그릇(0.84 m)과 입(약 1.1 m) 사이를 오간다
-  const spoon = a.room.group.children.find(o => o.isInstancedMesh && o.geometry.type === 'BoxGeometry' && o.count === now.list.filter(r => r[3] === 'eat' && r[4] === 'sit').length);
-  assert.ok(spoon, 'one spoon per eating customer');
-  if (spoon.count) { const ys = new Set(), M = new THREE.Matrix4(), P3 = new THREE.Vector3(); for (let i = 0; i < 40; i++) { a.sp.update(0.1, 0, 3); spoon.getMatrixAt(0, M); ys.add(Math.round(P3.setFromMatrixPosition(M).y * 20)); } assert.ok(Math.max(...ys) - Math.min(...ys) >= 3, 'spoon moves between bowl and mouth'); }
+  // The crowd pose has no finger bones. Leave the spoon on the dish until
+  // that particular diner is promoted. Do not add one draw per guest.
+  for (let i=0;i<1200 && !b.N.guests.some(q=>q.spoon);i++) {
+    b.sp.update(.1,0,3);
+    if(i%5===0) await new Promise(r=>setImmediate(r));
+  }
+  const spoons = b.room.group.children.filter(o => o.name === 'dining-spoons');
+  assert.equal(spoons.length,1);
+  const spoon = spoons[0], M = new THREE.Matrix4(), tip = new THREE.Vector3();
+  assert.ok(spoon.isInstancedMesh && spoon.geometry.index.count/3 <= 40);
+  const diners = b.N.guests.filter(q => q.spoon);
+  assert.ok(diners.length>0);
+  assert.equal(diners.length,spoon.count);
+  assert.equal(spoon.count,b.sp.info().list.filter(r=>r[3]==='eat' && r[4]==='sit').length);
+  for (const {spoon:s} of diners) {
+    spoon.getMatrixAt(s.i,M);
+    tip.set(0,0,.146).applyMatrix4(M);
+    assert.ok(tip.distanceTo(new THREE.Vector3(s.x-100,s.y-20,s.z-200)) < .001);
+    assert.equal(s.lift,0);
+  }
+  const version = spoon.instanceMatrix.version;
+  b.sp.update(0,0,3);
+  assert.equal(spoon.instanceMatrix.version,version,'stationary distant utensils need no buffer upload');
+  for (const q of diners) q.lk={_av:1};
+  let bite = false;
+  for (let i=0;i<75;i++) {
+    b.sp.update(.1,0,3);
+    for (const {spoon:s} of diners) if (s?.lift>.99) {
+      assert.equal(s.weight,1);
+      bite=true;
+    }
+  }
+  assert.ok(bite,'at least one complete bite after pickup');
+  for (const q of diners) q.lk._av=0;
+  b.sp.update(.1,0,3);
+  for (const q of diners) if (q.spoon) assert.equal(q.spoon.weight,0);
   // 플레이어 주문: 홀 직원이 받으러 오고(take), 조리 뒤 가져오면(bring) 콜백. 더 시키면 같이 온다
   let got = 0; const s0 = a.room.seats[0];
   assert.ok(a.sp.orderFor(s0[0], s0[1], () => got++) && a.sp.orderFor(s0[0], s0[1], () => got++), 'server takes player orders');
@@ -92,7 +146,7 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.equal(p.taken(...s), false);
   assert.ok(p.sit(...s)); cold('served');
   assert.equal(G.life.state.dining, undefined, 'left before service, sitting back down is a new visit');
-  const tab = p.ticket();
+  const tab = p.ticket('참치초밥');
   tab('served'); p.stand(); p.dispose();
   assert.equal(G.life.state.dining, undefined, 'unpaid');
   tab('paid');
@@ -101,23 +155,209 @@ function open(sk, hour, name = '석촌 손칼국수', opts = {}) {
   assert.equal(repeat.sp.welcome(), J.t.oldSeatLeft);
   assert.equal(repeat.sp.seatLabel(s[0], s[1]), J.t.sitAgain);
   assert.ok(repeat.sp.sit(...s)); assert.ok(!repeat.sp.welcome());
+  assert.equal(repeat.sp.usual(), '참치초밥');
   repeat.sp.dispose();
   for (const opt of [{ shop: { ...shop, x: -2222.9 } }, { N: { ...N, life: { n: citizens[1] } } }, { G: { ...G, manifest: { worldId: 'b' } } }]) {
-    const other = visit(opt); assert.ok(!other.sp.welcome(), 'another branch, player, or world'); other.sp.dispose();
+    const other = visit(opt); assert.ok(!other.sp.welcome(), 'another branch, player, or world');
+    assert.ok(other.sp.sit(...s)); assert.ok(!other.sp.usual()); other.sp.dispose();
   }
   // 점심에 세 명씩 와도 폰의 착석 손님은 여덟 명 이하. 이미 들어온 일행의 자리는 누를 수 없다.
   const busy = visit({ low: true, J: { ...J, crowd: { food: [[0, 24, .95]], party: { food: [0, 0, 1] } } } });
   assert.equal(busy.sp.info().seated, 8);
+  assert.ok(busy.N.guests.every(q => q.guestLow));
   assert.ok(!busy.sp.taken(...s), 'other tables were available at opening');
   const used = busy.room.seats.find(a => busy.sp.taken(...a));
   assert.equal(busy.sp.sit(...used), false);
   busy.sp.dispose();
 }
+// Back-to-back dining chairs can be closer than the opposite side of the same table.
+{
+  const { room, sp, N } = open('food', 3);
+  const server = N.guests.find(q => q.duty === 'server');
+  assert.ok(server && N.guests.some(q => q.duty === 'cook'));
+  const desk = N.guests.find(q => q.duty === 'staff');
+  sp.thank();
+  for (let i=0;i<10;i++) {
+    sp.update(.1,0,1);
+    assert.ok(N.guests.every(q=> !q.duty || q.an !== -1));
+    if (i === 4) assert.ok(desk.nod > .7, 'thank the customer once');
+  }
+  assert.equal(desk.nod,0);
+  assert.equal(new Set(room.seatTables).size, 7);
+  for (const first of [12, 24]) {
+    const seats = room.seats.slice(first, first + 4), [x, z] = seats[0];
+    const cx = seats.reduce((v, s) => v + s[0], 0) / 4, cz = seats.reduce((v, s) => v + s[1], 0) / 4;
+    assert.ok(sp.sit(x, z));
+    let served = false;
+    const stops = new Set();
+    let nod = 0, bow = 0;
+    assert.ok(sp.orderFor(x, z, () => { served = true; }));
+    for (let i = 0; i < 800 && !served; i++) {
+      sp.update(.1, x, z);
+      const [, , , job, mode, sx, sz] = sp.info().list.find(r => r[2] === 'server');
+      if (mode === 'stand' && (job === 'take' || job === 'bring')) {
+        assert.ok(Math.hypot(sx - cx - .98, sz - cz) < .1, job + ' at the correct table');
+        assert.notEqual(server.an, -1, 'no personal phone at the table');
+        if (job === 'take') nod = Math.max(nod, server.nod);
+        else bow = Math.max(bow, server.lean);
+        stops.add(job);
+      }
+      if (i % 10 === 0) await new Promise(r => setImmediate(r));
+    }
+    assert.ok(served && stops.has('take') && stops.has('bring'));
+    assert.ok(nod > .7 && bow > .1, 'acknowledges and presents the meal');
+    sp.stand();
+  }
+  sp.dispose(); room.dispose();
+}
+// A café with pairs should fill the four round tables, leaving the three bar stools free.
+{
+  const crowd = { cafe: [[0, 24, .95]], party: { cafe: [0, 1] } };
+  const { room, sp } = open('cafe', 13, '카페', { low: true, J: { ...J, crowd } });
+  const sizes = [...new Set(room.seatTables)].map(k => room.seatTables.filter(i => i === k).length);
+  assert.deepEqual(sizes.sort(), [1, 1, 1, 2, 2, 2, 2]);
+  assert.equal(sp.info().seated, 8);
+  for (const [x, z, , h] of room.seats) assert.equal(sp.taken(x, z), h < .6, 'pairs belong at a table');
+  sp.dispose(); room.dispose();
+}
+
 // 4. 연결: city-interact가 real 모드와 손님 메시를 실내 그리기에 넣는다
 {
   const src = fs.readFileSync(new URL('../public/interact/city-interact.js', import.meta.url), 'utf8');
   assert.match(src, /orderSeat\(/); assert.match(src, /T\.exitPay/); assert.match(src, /tabShort/);
   assert.match(src, /shopPeople\(/); assert.match(src, /rs\.add\(m\)/); assert.match(src, /people\?\.taken/);
   assert.match(fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'utf8'), /guestOnly \|\|/);
+}
+// Only a diner currently in conversation waits through the departure tick.
+{
+  const crowd={cafe:[[0,24,.1]],stay:{cafe:[1,1]},party:{cafe:[1]}};
+  const {room,sp,N}=open('cafe',12,'잠깐의 대화',{J:{...J,crowd}});
+  const visitor=N.guests.find(q=>q.mode==='sit' && q.npc);
+  assert.ok(visitor);
+  N.talkingTo=visitor.id;
+  for(let i=0;i<100;i++) sp.update(.25,visitor.x-100,visitor.z-200);
+  assert.equal(visitor.mode,'sit');
+  N.talkingTo=null;
+  sp.update(.25,visitor.x-100,visitor.z-200);
+  assert.notEqual(visitor.mode,'sit');
+  sp.dispose();room.dispose();
+}
+
+// A real friend uses one existing customer slot. A paid order, rather
+// than the doorway animation, persists the pair of chairs for this body.
+for (const sk of ['cafe','food']) {
+  const name = '카페돌담콩', shop = {name,x:-156.43,z:184.66}, me = citizens[0];
+  const G = {life:{state:{}},manifest:{worldId:'seoul'}};
+  const peer = {uuid:'visitor',age:41,displayName:'김금순'};
+  const N = {...mkN(),life:{n:me},who:id=>id===peer.uuid && peer,canContact:id=>id===peer.uuid};
+  const start = () => open(sk,12.7,name,{G,N,shop,low:true});
+  const close = v => { v.sp.dispose(); v.room.dispose(); };
+  const base=start(), staff=base.sp.info().staff;
+  close(base);
+  N.takeCompanion=c=>c===shop && peer;
+  const first=start(), s=first.room.seats.find(p=>first.sp.seatLabel(...p)===J.t.sitWith);
+  assert.ok(s && first.sp.welcome().includes(peer.displayName));
+  assert.ok(!first.sp.taken(...s));
+  assert.equal(N.guests.filter(q=>q.npc===peer).length,1);
+  assert.deepEqual(first.sp.info().staff,staff);
+  assert.ok(first.sp.info().seated<=8);
+  const out = [];
+  first.sp.near(s[0],s[1],out);
+  assert.equal(out.length,0,'offer the reserved seat before talk');
+  assert.equal(first.sp.tableTalk(),undefined);
+  assert.equal(first.sp.tableTalk(true),undefined);
+  assert.ok(first.sp.sit(...s));
+  const friend = N.guests.find(q=>q.npc===peer);
+  assert.equal(friend.target.label,name);
+  assert.equal(friend.activity,sk==='cafe'?'cafe_break':'lunch_local');
+  assert.equal(friend.table.again,false);
+  const table = friend.table; assert.ok(!table.last && !table.served);
+  assert.equal(first.sp.tableTalk(true),true);
+  const [label,price,talk] = first.sp.tableTalk();
+  assert.ok(label.includes(peer.displayName) && price===null);
+  talk(); assert.equal(N.opened,peer.uuid);
+  N.opened=null;
+  const tab=first.sp.ticket('오늘의 메뉴');
+  const order=sk==='food' ? ['served','paid'] : ['paid','served'];
+  tab(order[0]);
+  assert.equal(G.life.state.dining,undefined,'neither a charge nor a tray alone counts');
+  if(sk==='food') {
+    first.sp.update(.05,0,3);
+    const q=N.guests.find(g=>g.npc===peer);
+    assert.ok(q.spoon && Number.isFinite(q.spoon.weight),'invited diner has no timed party');
+    first.sp.stand();
+  }
+  tab(order[1]); tab('paid');
+  assert.equal(table.served,'오늘의 메뉴');
+  const row=G.life.state.dining[0];
+  assert.equal(row[5],peer.uuid); assert.notEqual(row[6],row[7]);
+  assert.equal(first.room.seatTables[row[6]],first.room.seatTables[row[7]]);
+  assert.equal(row[7],first.room.seats.indexOf(s));
+  close(first);
+  talk(); assert.equal(N.opened,null,'old menu no longer owns this sitting');
+  G.life.state=JSON.parse(JSON.stringify(G.life.state));
+  const repeat=start();
+  assert.ok(repeat.sp.welcome().includes('앉았던'));
+  assert.equal(repeat.sp.seatLabel(...s),J.t.sitWith);
+  const companion=repeat.room.seats[row[6]];
+  assert.ok(repeat.sp.taken(...companion) && !repeat.sp.sit(...companion));
+  assert.ok(repeat.sp.sit(...s));
+  assert.equal(N.guests.find(q=>q.npc===peer).table.again,true);
+  assert.equal(N.guests.find(q=>q.npc===peer).table.last,'오늘의 메뉴');
+  repeat.sp.stand();
+  assert.equal(repeat.sp.tableTalk(),undefined);
+  close(repeat);
+  delete N.takeCompanion;
+  // Keep another table free for this branch even with the highest
+  // occupancy roll. The packed branch below tests the opposite outcome.
+  const alone=open(sk,12.7,name,{G,N,shop,low:true,dayMul:.15});
+  assert.ok(!N.guests.some(q=>q.npc===peer) && alone.sp.welcome().includes(peer.displayName));
+  assert.equal(alone.sp.seatLabel(...s),J.t.sitAgain);
+  assert.ok(alone.sp.sit(...s)); assert.equal(alone.sp.usual(),'오늘의 메뉴');
+  assert.equal(alone.sp.tableTalk(),undefined);
+  close(alone);
+  // A full room must not displace an existing customer, nor tell
+  // someone to sit on top of them. The previous order still works.
+  const packed=open(sk,12.7,name,{G,N,shop,J:{...J,crowd:{[sk]:[[0,24,2]],party:{[sk]:[1]}}}});
+  if (sk==='cafe') {
+    assert.ok(packed.sp.taken(...s));
+    assert.ok(packed.sp.welcome()?.includes('다른 손님'));
+    assert.ok(!packed.sp.sit(...s));
+    assert.notEqual(packed.sp.seatLabel(...s),J.t.sitAgain);
+    const other=packed.room.seats.find(p=>!packed.sp.taken(...p));
+    assert.ok(other && packed.sp.sit(...other));
+    assert.equal(packed.sp.usual(),'오늘의 메뉴');
+  }
+  close(packed);
+  N.takeCompanion=()=>peer;
+  G.life.state={};
+  const no=start(), i=no.room.seats.findIndex((p,i)=>no.room.seatTables[i]!==no.room.seatTables[row[7]] && !no.sp.taken(...p));
+  assert.ok(i>=0 && no.sp.sit(...no.room.seats[i]));
+  assert.equal(no.sp.tableTalk(),undefined);
+  const solo=no.sp.ticket('주문'); solo('paid'); solo('served');
+  assert.equal(G.life.state.dining[0][5],undefined,'a different table declines');
+  close(no);
+  G.life.state={};
+  const switched=start();
+  assert.ok(switched.sp.sit(...s));
+  const staleTalk=switched.sp.tableTalk()[2];
+  const stale=switched.sp.ticket('주문');stale('served');N.life={n:me};stale('paid');
+  staleTalk();assert.equal(N.opened,null);
+  assert.equal(G.life.state.dining,undefined,'even returning to the same body cannot complete an old order');
+  close(switched);
+}
+// The cafe chairs and high stools have no slats beside the customer. Keep
+// the furniture yaw separate from the torso turning to face a friend.
+{
+  const {room,N,sp}=open('cafe',14,'엔제리너스',{low:true,J:{...J,crowd:{...J.crowd,cafe:[[0,24,.95]]}}});
+  sp.update(.05,0,2);
+  const seated=N.guests.filter(q=>q.mode==='sit');
+  assert.ok(seated.length);
+  for (const q of seated) {
+    const seat=room.seats.find(([x,z])=>Math.hypot(100+x-q.x,200+z-q.z)<.001);
+    assert.equal(q.tableYaw,seat[2]);
+    assert.equal(q.seatHeight,seat[3]);
+  }
+  sp.dispose();
 }
 console.log('shop-people ok');

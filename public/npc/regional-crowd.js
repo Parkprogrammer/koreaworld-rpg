@@ -702,6 +702,19 @@ function homeward(stats) {
 // A flow handed an empty list is leaving the area. It must release
 // everyone, even when the other flow already has a full roster.
 const noCrowd = new Set();
+const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
+// A turn of the camera should not move the passer-by at your shoulder
+// to a distant exit. Protect a short walking radius (estimated metres)
+// when casting a background passenger, never on a real boarding or return.
+function backgroundWalker(crowd, ctx) {
+  let pick, best = 16 * 16;
+  for (const q of crowd || []) {
+    if (!idle(q)) continue;
+    const d = (q.x - ctx.px) ** 2 + (q.z - ctx.pz) ** 2;
+    if (d > best && ctx.unseen(q.x, q.z)) { pick = q; best = d; }
+  }
+  return pick;
+}
 const roster = (crowd, ctx) => crowd?.length ? ctx?.liveCrowd || new Set(crowd) : noCrowd;
 const RIDE_R = 14, RIDE_MAX = 6, RIDE_OUT = 0.7, RIDE_NEAR = 160, RIDE_WALK = 1.3, BOARD_S = 2.6, RIDE_HOLD = 25;
 // Freeze the destination when the passenger boards. Population-clock and
@@ -858,7 +871,7 @@ export function createBusRiders(opt = {}) {
         for (let k = 0; k < Math.max(na, exits.length); k++) {
           const passenger = exits[k], g = passenger?.goal;
           let a = passenger?.a;
-          if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+          if (!a) a = backgroundWalker(crowd, ctx);
           if (!a) break;
           save(a); a._rd = 2; a.ab = 1; a.st = 0;
           const p1 = [rear[0] + rx * 2.2, rear[1] + rz * 2.2];
@@ -1003,7 +1016,7 @@ export function createMetroFlow(opt = {}) {
       if (t[0] >= 1) {
         t[0] -= 1;
         let a = pool.shift()?.a;
-        if (!a) a = (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+        if (!a) a = backgroundWalker(crowd, ctx);
         if (a) {
           saveRb(a);
           const h = (stats.up * 2654435761) >>> 0, L = 12 + (h % 7), x0 = m.mx + fx * -1.2, z0 = m.mz + fz * -1.2, x1 = m.mx + fx * 3, z1 = m.mz + fz * 3;
@@ -1022,7 +1035,7 @@ export function createMetroFlow(opt = {}) {
           .sort((p, q) => Math.hypot(p.x - m.mx, p.z - m.mz) - Math.hypot(q.x - m.mx, q.z - m.mz))[0];
         const h = (stats.down * 2246822519 + 7) >>> 0, L = 12 + (h % 7), sx = m.mx + fx * (3 + L), sz = m.mz + fz * (3 + L);
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(q => !q.ab && !q.st && !q._rd && !(q.wt > 0) && ctx.unseen(q.x, q.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw: m.yaw }); }
         }
         if (a) { t[1] -= 1; saveRb(a); a._rd = 5; a.st = { x: m.mx - fx * 1, z: m.mz - fz * 1, y: m.y, yaw: m.yaw, s: 1, h: 1 }; a.wt = 25; downs.push({ a, t: now }); }
@@ -1073,7 +1086,6 @@ export const TERM_NEAR = 170, TERM_MAX = 2, TERM_QMAX = 10, TERM_BOARD = 18, TER
 export function createTerminalFlow() {
   const Q = new Map(), pool = [], walkers = [], seenArr = new Map();
   const stats = { bays: 0, joined: 0, boarded: 0, alighted: 0, maxQueue: 0, departures: [] };
-  const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   function frame(dt, now, tb, crowd, ctx) {
     const live = roster(crowd, ctx);
     // (an alighting walker has no citizen until its turn: a null a is kept)
@@ -1107,7 +1119,7 @@ export function createTerminalFlow() {
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - b.x, v.z - b.z) < 30).sort((u, v) => Math.hypot(u.x - b.x, u.z - b.z) - Math.hypot(v.x - b.x, v.z - b.z))[0];
         const sx = b.x - b.fx * 20, sz = b.z - b.fz * 20;
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw }); }
         }
         if (a) { saveRb(a); a._rd = 6; q.line.push(a); stats.joined++; }
@@ -1147,7 +1159,7 @@ export function createTerminalFlow() {
       if (!w.a) {
         if (now < w.at) continue;
         const b = w.b; if (!nearSet.has(b)) { walkers.splice(i, 1); continue; }
-        const a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+        const a = pool.shift()?.a || backgroundWalker(crowd, ctx);
         if (!a) { walkers.splice(i, 1); continue; }
         saveRb(a);
         const x0 = b.dx === b.dx ? b.dx : b.x, z0 = b.dz === b.dz ? b.dz : b.z;
@@ -1183,7 +1195,6 @@ export const waitTarget = (h, hk, we = false, ev = 1) => Math.min(WAIT_MAX, Math
 export function createShelterWait(riders) {
   const S = new Map(), pool = [], walkers = [], calls = new Map();
   const stats = { shelters: 0, joined: 0, boarded: 0, gaveUp: 0, maxWait: 0, calls: 0, perCall: [] };
-  const idle = q => !q.ab && !q.st && !q._rd && !(q.wt > 0);
   const hash = (x, z) => (Math.imul(Math.round(x * 2), 0x9e3779b1) ^ Math.imul(Math.round(z * 2), 0x85ebca6b)) >>> 0;
   let tick = 0;
   function release(a) { a._bus = null; restoreRb(a); }
@@ -1224,7 +1235,7 @@ export function createShelterWait(riders) {
         let a = (crowd || []).filter(v => idle(v) && Math.hypot(v.x - q.x, v.z - q.z) < 35).sort((u, v) => Math.hypot(u.x - q.x, u.z - q.z) - Math.hypot(v.x - q.x, v.z - q.z))[0];
         const sd = (q.hk + stats.joined) & 1 ? 1 : -1, sx = q.x + q.ux * 18 * sd + q.nx * 0.2, sz = q.z + q.uz * 18 * sd + q.nz * 0.2;
         if (!a && ctx.unseen(sx, sz)) {
-          a = pool.shift()?.a || (crowd || []).find(v => idle(v) && ctx.unseen(v.x, v.z));
+          a = pool.shift()?.a || backgroundWalker(crowd, ctx);
           if (a) { saveRb(a); Object.assign(a, { x: sx, z: sz, y: null, ab: 0, wt: 0, _tv: -1, yaw: Math.atan2(-q.ux * sd, -q.uz * sd) }); }
         }
         if (a) { saveRb(a); a._rd = 10; a._wt0 = now; a._wh = (Math.imul(a.hs0 | 0, 0x27d4eb2d) ^ stats.joined) >>> 0; q.line.push(a); stats.joined++; }

@@ -5,6 +5,8 @@
 // node tests/npc-seoul-crossing.mjs --yongsan
 // node tests/npc-seoul-crossing.mjs --kerb
 // node tests/npc-seoul-crossing.mjs --alley
+// node tests/npc-seoul-crossing.mjs --weather
+// node tests/npc-seoul-crossing.mjs --plaza
 // node tests/npc-seoul-crossing.mjs --hongdae
 // node tests/npc-seoul-crossing.mjs --grid 37.5572 126.9245
 // node tests/npc-seoul-crossing.mjs --alley-cross
@@ -50,9 +52,11 @@ const gridOnly = process.argv[2] === '--grid';
 const survey = process.argv[2] === '--survey', yongsan = process.argv[2] === '--yongsan', radius = survey || gridOnly ? 1 : 0;
 const kerb = process.argv[2] === '--kerb';
 const alley = process.argv[2] === '--alley', alleyCross = process.argv[2] === '--alley-cross';
+const plaza = process.argv[2] === '--plaza';
+const weatherRun = process.argv[2] === '--weather';
 const hongdae = process.argv[2] === '--hongdae';
-const lat = hongdae ? 37.5572 : alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
-const lon = hongdae ? 126.9245 : alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
+const lat = weatherRun || plaza ? 37.57154 : hongdae ? 37.5572 : alleyCross ? 37.49701195 : alley ? 37.48166573 : kerb ? 37.5359619 : yongsan ? 37.5358871 : +(process.argv[3] || 37.47856850);
+const lon = weatherRun || plaza ? 126.97697 : hongdae ? 126.9245 : alleyCross ? 127.03195913 : alley ? 126.95398606 : kerb ? 126.9627956 : yongsan ? 126.9613155 : +(process.argv[4] || 126.95233061);
 const X = park ? 5290 : (lon - O.lon) * O.kx, Z = park ? 2470 : (O.lat - lat) * O.kz;
 const TX = Math.floor(X / CHUNK_SIZE), TZ = Math.floor(Z / CHUNK_SIZE);
 // files from public/ for every fetch (relative, ./, or file:// under public)
@@ -166,6 +170,7 @@ if (process.argv[2]==='--park-scan') {
   process.exit(0);
 }
 for(let tx=TX-radius;tx<=TX+radius;tx++)for(let tz=TZ-radius;tz<=TZ+radius;tz++) await loadTile(tx,tz,park);
+if (plaza) await loadTile(TX,TZ-1,false);
 delete globalThis.self;
 const demAt=(x,z)=>dems.get(Math.floor(x/1000)+','+Math.floor(z/1000));
 const hAt=(x,z)=>{const t=demAt(x,z);return t?sampleTri(t.heights,t.n,t.n,t.x0,t.z0,t.cell,x,z,t.cover):ovH(x,z)};
@@ -220,12 +225,182 @@ globalThis.__koopLib = { THREE, Dist, SEOUL_DONGS: Dist.SEOUL_DONGS, assetUrl, s
 const { createNpcManager } = await import('../public/npc/npc.js');
 // a camera for the citizens' out-of-view checks (borrowed people appear only where it does not look)
 const camera = new THREE.PerspectiveCamera(70, 16 / 9, 0.3, 3000); camera.position.set(st.pos.x, st.pos.y+1.7, st.pos.z); camera.lookAt(st.pos.x, st.pos.y+1.7, st.pos.z - 10); camera.updateMatrixWorld();
-const npc = createNpcManager(scene, camera, () => null, manifest, hAt, cAt, streamer, coll, st, env, { mode: 'clear' }, () => false, () => {});
+const weather = weatherRun ? { mode: 'rain', liveData: {tempC:-6} } : { mode:'clear' };
+let plazaLow = false;
+const npc = createNpcManager(scene, camera, () => null, manifest, hAt, cAt, streamer, coll, st, env, weather, () => weatherRun || plazaLow, () => {});
 await npc.readyPromise;
 
 globalThis.__game.traffic = T;
+if (weatherRun) {
+  // Actual Gwanghwamun tile. Do not pin any pedestrian, route or actor ID.
+  globalThis.__game.hour = 13;
+  globalThis.__game.weather = weather;
+  const tick = () => npc.update(1/30,st.pos,env.tod,weather.mode);
+  for(let i=0;i<900&&npc.walkNets.length<built.length;i++) tick();
+  assert.equal(npc.walkNets.length,built.length);
+  for(let i=0;i<64;i++) tick();
+  const cast = () => [...npc.active,...npc.crowd];
+  let same=0,core=0,extra=0,worst=0,retarget=0;
+  for(const [mode,t] of [['snow',-6],['rain',-6],['snow',-6],['clear',6],['rain',12]]) {
+    const old = new Map(cast().map(a=>[a.npc.uuid, {a,x:a.x,z:a.z,target:a.target}]));
+    const before=npc.refreshCount;
+    weather.mode=mode; weather.liveData.tempC=t;
+    for(let i=0;i<5;i++)tick();
+    assert.equal(npc.refreshCount,before+1,'only rebuild once per weather change');
+    const next=cast();
+    assert.ok(npc.active.length<=5&&npc.crowd.length<=7,'respect mobile limits');
+    assert.equal(new Set(next.map(a=>a.npc.uuid)).size,next.length,'no duplicate actor');
+    for(const a of next) {
+      const p=old.get(a.npc.uuid);
+      if(!p) continue;
+      const d=Math.hypot(a.x-p.x,a.z-p.z);
+      assert.ok(d<1,a.npc.displayName+' moved '+d.toFixed(2)+' m in five frames');
+      assert.ok(p.a===a,'keep the rig and gait state for the same person');
+      worst=Math.max(worst,d); same++;
+      if(a.isCrowd) extra++;
+      else { core++; if(p.target?.label!==a.target?.label)retarget++; }
+    }
+  }
+  assert.ok(core>0 && extra>0 && same>=10 && retarget>0,'same walkers, new destinations');
+  const before=npc.refreshCount;
+  globalThis.__game.hour=19; tick();
+  assert.ok(npc.refreshCount>before,'a new schedule still rebuilds');
+  console.log('Gwanghwamun', {same,core,extra,retarget,maxFiveFrames:worst.toFixed(3)});
+  npc.dispose();
+  process.exit(0);
+}
 globalThis.__game.hour = 18;
 const step = () => { npc.update(1 / 30, st.pos, env.tod, 'clear'); T.update(1 / 30, st.pos, null, npc); };
+// Controlled walkers on the real square tile. Keep the two levels of the
+// western planter edges distinct from the approach and the alley paving.
+if (plaza) {
+  const { fetch, document } = globalThis;
+  const catalog = json('data/landmarks-meta.json');
+  catalog.meta = catalog.meta.filter(h=>h.plat || h.id==='gwanghwamun-statues');
+  globalThis.fetch = async url=>String(url).endsWith('landmarks-meta.json') ? Response.json(catalog) : fetch(url);
+  globalThis.document = { ...document, createElement:()=>({getContext:()=>({
+    fillRect(){}, createLinearGradient:()=>({addColorStop(){}})
+  })}) };
+  const {createLandmarkManager} = await import('../src/landmarks/index.js');
+  const lm = createLandmarkManager({heightAt:hAt,scene,coll});
+  globalThis.__game.landmarks = lm;
+  Object.assign(globalThis,{fetch,document});
+  const {pickY} = await import('../src/streamer.js');
+  coll.surfaceAt = (x,z,h=Infinity,s=1.6)=>pickY(hAt(x,z),coll.roadAt(x,z,h+s,h),h);
+  for (let i=0;i<900 && npc.walkNets.length<built.length;i++) npc.update(1/30,st.pos,'day','rain');
+  assert.equal(npc.walkNets.length,built.length);
+  for (let i=0;i<6;i++) npc.update(1/30,st.pos,'day','rain');
+  // Use generated chains, including both links to the real eastern
+  // pavement. Walking continues through the square, never over the stream,
+  // the two carriageways or the sides of the raised Woldae platform.
+  const square = lm.entries.find(e=>e.id==='gwanghwamun-square');
+  const paths = npc.walkNets.flatMap(n=>n.chs).filter(c=>c.trail?.plaza);
+  const junctions = new Set(), tiles = new Set();
+  const probe = (x,z) => {
+    const ground = hAt(x,z);
+    assert.ok(cAt(x,z)!==3 && coll.kindAt(x,z,true)!==1 && !coll.inTrafficLane(x,z,ground),'plaza road at '+[x,z]);
+    assert.ok(!coll.hits({x,z},.35),'plaza wall at '+[x,z]);
+    assert.ok(z<=-866 || Math.abs(x+117.6)>1.6,'waterway or timeline at '+[x,z]);
+    assert.ok(square.treePts.every(([u,v])=>Math.hypot(x-square.x-u,z-square.z-v)>1),'tree at '+[x,z]);
+    const y = lm.platformAt(x,z);
+    assert.ok(Math.abs(y-ground-.13)<.002 || coll.sidewalkAt(x,z,1)>-1e8,'off paving at '+[x,z]);
+    return ground;
+  };
+  function leg(x,z,a,b,margin) {
+    const dx=a-x,dz=b-z,d=Math.hypot(dx,dz),n=Math.ceil(d/.15);
+    if(!n)return;
+    for(const side of margin ? [-1,0,1] : [0]) {
+      let prev;
+      for(let i=0;i<=n;i++){
+        const h=probe(x+dx*i/n+side*dz/d,z+dz*i/n-side*dx/d);
+        if(i) assert.ok(Math.abs(h-prev)<.05,'steep step at '+[x,z,a,b]);
+        prev=h;
+      }
+    }
+  }
+  for (const c of paths) {
+    const p=c.p;
+    tiles.add(c.tz);
+    assert.ok(c.c===7 && c.n0.length+c.n1.length>0,'connected pedestrian walk');
+    for(let k=0;k+3<p.length;k+=2)leg(p[k],p[k+1],p[k+2],p[k+3],true);
+    for(const e of [0,1]) for(const [b,end,cross] of e?c.n1:c.n0) {
+      const [x,z]=e?p.slice(-2):p,[a,w]=end?b.p.slice(-2):b.p;
+      assert.ok(!cross && Math.hypot(a-x,w-z)<4.8,'no new crossing');
+      if(b.c<=4)junctions.add([a,w].join());
+      leg(x,z,a,w,false);
+    }
+  }
+  assert.equal(tiles.size,2,'Woldae flanks and the southern square');
+  assert.ok(junctions.size>=2,'eastern pavement entrances');
+  const views=[[-110,-783],[-99,-687],[-104,-981]], counts=[];
+  for(const [x,z] of views){
+    st.pos.set(x,hAt(x,z),z);
+    let seen=0;
+    for(const hour of [8.5,12.5,18.5]){
+      globalThis.__game.hour=hour;
+      for (plazaLow of [false,true]){
+        for(let j=0;j<8;j++)npc.update(1/30,st.pos,'day','clear');
+        assert.ok(npc.active.length<=(plazaLow?5:14) && npc.crowd.length<=(plazaLow?7:40));
+        seen+= [...npc.active,...npc.crowd].filter(a=>a.ch?.trail?.plaza && a.z<z && Math.hypot(a.x-x,a.z-z)<80).length;
+      }
+    }
+    assert.ok(seen>0,'naturally selected walkers ahead at '+[x,z]);
+    counts.push(seen);
+  }
+  console.log('Plaza routes',paths.length,'entrances',junctions.size,'sightings',counts);
+  plazaLow=false;
+  globalThis.__game.hour=18;
+  st.pos.set(X,hAt(X,Z),Z);
+  for(let i=0;i<6;i++)npc.update(1/30,st.pos,'day','rain');
+  const starts = [[-123.876,-566.033,.478],[-130.152,-568.271,.478],[-131.61,-566.08,.478],
+    [-93.09,-545.87,.13],[-112.6,-559,.13],[-117,-1013,2.287],[-104.65,-1020,1.557],[-118.9,-572,.13]];
+  const group = starts.map(([x,z],i)=>{
+    const walk = i===starts.length-1;
+    return {
+      npc:{uuid:'plaza-'+i,age:38,displayName:'빈',districtShort:npc.activeGu}, isCrowd:true,
+      arch:'kr-youth-m',x,z,vi:walk?1:0,d:1,pts:walk?[x,z,x-8,z]:[x,z],ch:{c:9},ln:0,wt:walk?0:240,
+      activity:'walk',spd:.92,spd0:.92,hs:1,hs0:i+1,hM:1.7,yaw:-1.57,p:0,c:0x879cac,sw:.23
+    };
+  });
+  const stop = {...group.at(-1)};
+  npc.crowd.splice(0,npc.crowd.length,...group);
+  npc.active.splice(0);
+  for (let frame=0;frame<55;frame++) {
+    npc.update(1/30,st.pos,'day','rain');
+    if (frame!==2 && frame!==54) continue;
+    for (const [i,a] of group.entries()) {
+      assert.ok(npc.crowd.includes(a),a.npc.uuid+" missing at frame "+frame);
+      const d = frame===54 && a===group.at(-1) ? .478 : starts[i][2];
+      const expected = hAt(a.x,a.z)+d;
+      assert.ok(Math.abs(lm.platformAt(a.x,a.z)-expected)<.003,a.npc.uuid+' platform '+lm.platformAt(a.x,a.z)+' vs '+expected);
+      assert.ok(Math.abs(a._gy-expected)<.02,a.npc.uuid+' sole '+a._gy+' floor '+expected);
+    }
+  }
+  assert.ok(group.at(-1).x<-120,'walker reached the planter');
+  // Repeat the same walk, pausing just over the edge before the next
+  // scheduled sample. Waiting must not leave a walker stuck in the ground.
+  npc.crowd.splice(0,npc.crowd.length,stop);
+  for (let i=0;i<80 && stop.x>=-120.015;i++) npc.update(1/30,st.pos,'day','rain');
+  const stopped = stop.x, floor = lm.platformAt(stop.x,stop.z);
+  assert.ok(stopped<-120 && floor-hAt(stop.x,stop.z)>.45);
+  stop.wt = 6;
+  for (let i=0;i<10;i++) npc.update(1/30,st.pos,'day','rain');
+  assert.ok(npc.crowd.includes(stop) && stop.x===stopped && stop.wt>0);
+  assert.ok(Math.abs(stop._gy-floor)<.02,'stopped sole '+stop._gy+' vs '+floor);
+  npc.crowd.splice(0,npc.crowd.length,...group);
+  // Floors above the plaza and below grade must not be pulled onto a planter.
+  for (const offset of [4,.8,-.3]) {
+    coll.sidewalkAt = (x,z)=>hAt(x,z)+offset;
+    const probes = [group[0],group[5]];
+    for (const a of probes) a.y = a._syT = null;
+    npc.update(1/30,st.pos,'day','rain');
+    for (const a of probes) assert.ok(Math.abs(a._gy-hAt(a.x,a.z)-offset)<.001,'kept separate sidewalk level');
+  }
+  lm.dispose(); npc.dispose(); T.dispose();
+  console.log('Seoul plaza citizen contact and grade separation pass');
+  process.exit(0);
+}
+
 // Same worker and collider as the crossing test. These are in-game seats,
 // not surveyed facilities. Check the actual GLB transforms and path light.
 async function checkParkWalks() {
@@ -381,6 +556,29 @@ async function checkParkWalks() {
       else assert.ok(turn>=18*15 && turn<=30*15, 'honour the 12 s pause and wait for room before turning');
       assert.ok(joined>turn && Math.hypot(visit.x-path[0],visit.z-path[1])>1,'walk back onto the same path and continue');
       assert.ok(floorGap<.12,'float or sink on the slope: '+floorGap);
+      if (isolated) {
+        // Both directions at the tile join, then a point on a single
+        // leg. Reaching the temporary point must not restart the detour.
+        const north=trails[0], south=north.n0.find(([c])=>c.c===7 && c.tz===9)[0];
+        const seam=[-4878.02,4497.17], mid=[-4877.81,4499.57];
+        for(const [px,pz,rise=0] of [seam,mid,[...seam,4]]) for(const d of [1,-1]) {
+          const ch=d===1?south:north, i=d===1?0:3;
+          const a={...citizen(0,ch.p[2*i],ch.p[2*i+1]),pts:ch.p,ch,vi:i+d,d,wt:0,spd:1.15,spd0:1.15};
+          npc.crowd.splice(0,npc.crowd.length);
+          st.pos.set(px,hAt(px,pz)+rise,pz);
+          npc.update(1/15,st.pos,'day','clear');
+          npc.crowd.splice(0,npc.crowd.length,a);
+          let gap=Infinity;
+          for(let k=0;k<400 && d*(4497-a.z)<7;k++) {
+            npc.update(1/15,st.pos,'day','clear');
+            assert.ok(npc.crowd.includes(a) && safe(a.x,a.z,hAt(a.x,a.z)));
+            gap=Math.min(gap,Math.hypot(px-a.x,pz-a.z));
+          }
+          assert.ok(d*(4497-a.z)>=7,'continue past the visitor');
+          assert.ok(rise ? gap<.2 : gap>.6, 'respect shoulder room on the same level only');
+        }
+        st.pos.set(x,hAt(x,z),z);
+      }
       npc.crowd.splice(0,npc.crowd.length,...previous);
       npc.active.splice(0,npc.active.length,...others);
       coll.surfaceAt=surface;
@@ -886,6 +1084,27 @@ if (alleyCross) {
     if (w.ch===zebra[0]) finish=i;
   }
   assert.ok(reached && reached<held && held<start && start<finish && road>0);
+  // A stalled walker 80 m ahead is still in view. Seed only the slow
+  // history, and check the actual turn and first steps on the same path.
+  const {actor:q}=atEnd(lane,1,lane.n1[0],'gangnam-queue');
+  const sx=x-dx*.5, sz=z-dz*.5;
+  Object.assign(q,{x:sx,z:sz,y:hAt(sx,sz),ln:0,yaw:Math.atan2(dx,dz),
+    _sx:sx,_sz:sz,_sk:5,_su:5.1});
+  st.pos.set(sx,hAt(sx,sz+80),sz+80);
+  camera.position.copy(st.pos); camera.position.y+=1.7;
+  camera.lookAt(sx,q.y+1,sz); camera.updateMatrixWorld();
+  step(); // Let the neighbourhood refresh for the new viewpoint.
+  npc.crowd.length=npc.active.length=0;
+  npc.crowd.push(q);
+  for(let i=0;i<24;i++) {
+    const u=q.x, t=q.z;
+    step();
+    assert.ok(npc.crowd.includes(q),'keep the same walker');
+    assert.ok(Math.hypot(q.x-u,q.z-t)<.08,'no skip over the blocked section');
+    assert.ok(!coll.inTrafficLane(q.x,q.z,q.y) && !coll.push({x:q.x,z:q.z},.29,q.y));
+  }
+  assert.ok(q.d===-1 && (q.x-sx)*dx+(q.z-sz)*dz<0,'recover along the previous leg');
+
   console.log('[PASS] From a Gangnam alley across the junction at 20 Hz',{reached,held,start,finish,road});
   process.exit(0);
 }

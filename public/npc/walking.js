@@ -72,7 +72,12 @@ export function pedestrianFlow(canStep) {
           facing = q.headingX * fx + q.headingZ * fz < -.6;
           stopped = q.headingX === 0 && q.headingZ === 0 && !q.vx && !q.vz ? q : null;
         }
-        if (abs(side) < .7) brake = min(brake, max(0, (ahead - .62) / .95));
+        // At an alley merge both walkers can see the other slightly ahead.
+        // Only one may file out, clear of the stationary .62 m envelope.
+        if (abs(side) < .7 && !(side > .64 && !q.vx && !q.vz &&
+            q.headingX * fx + q.headingZ * fz > .95 && dx * q.headingX + dz * q.headingZ < 0 &&
+            a.ch?.c === 5 && !a._np && !a.xg && !a._crossWalk))
+          brake = min(brake, max(0, (ahead - .62) / .95));
       }
     }
     let side = 0;

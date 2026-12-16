@@ -53,7 +53,10 @@ body.mb-land #god-wish .sd-grip{pointer-events:auto;touch-action:none}
   body.mb-land #god-wish:not(.min) .duo{align-self:end}
 }`;
 
-let J = null, cur = null;
+let J = null, cur = null, request = 0;
+// An old body's timers, queued route and reply may still be alive until
+// the next tick. Invalidate them at the actual handoff, including A-B-A.
+globalThis.addEventListener?.('koop:body',stop);
 const WALK_MAX = 700; // 이보다 멀면 차(자동 주행)로 간다. 가까운 청크(약 900 m)만 길 정보가 있다
 
 // 걷는 길 찾기: 가까운 청크 도로(streamer.roadWaysAround, 등급 c 0 고속, 1~3 간선, 4 생활, 5 진입, 6 보도, 7 오솔길)를
@@ -107,20 +110,60 @@ export function walkRoute(g, x0, z0, x1, z1) {
 function spot(w, n, npc) {
   if (w.k !== 'meet' && w.k !== 'stay') return {};
   const rel = k => { const r = (n.rel || []).find(x => x[1] === k); return r && npc.who?.(r[0]); };
+  // A call or a chat has a recipient, not a point on the map.
+  if (w.ask) {
+    const id = rel(w.to === 'nb' ? 'n' : w.to)?.uuid;
+    return id && npc.canContact?.(id) ? {id} : null;
+  }
   const a = n.anchors || {};
-  const at = w.to === 'f' ? (o => o && (o.anchors?.leisure || o.anchors?.home))(rel('f'))
-    : w.to === 'c' ? (o => o && (o.anchors?.work || o.anchors?.home))(rel('c'))
+  const at = w.to === 'f' ? rel('f')?.anchors?.leisure
+    : w.to === 'c' ? rel('c')?.anchors?.work
     : w.to === 'nb' ? rel('n')?.anchors?.home
     : w.to === 'l' ? a.leisure || a.home : w.to === 'w' ? a.work : a.home;
-  const O = G()?.manifest?.origin; if (!at || !O || !Number.isFinite(+at.lat)) return null;
+  const O = G()?.manifest?.origin; if (!at || !O || !Number.isFinite(+at.lat) || !Number.isFinite(+at.lon)) return null;
   const x = (+at.lon - O.lon) * O.kx, z = -(+at.lat - O.lat) * O.kz;
+  const home = a.home;
+  if (w.k === 'meet' && home &&
+      Math.hypot((at.lon-home.lon)*O.kx,(at.lat-home.lat)*O.kz) <= 35) return null;
   return { x, z, label: at.label || '' };
+}
+
+const onFoot = g => {
+  const st = g.st;
+  return st.mode === 'walk' && st.onGround && !st.inCar && !st.bike && !st.seat &&
+    !g.traffic?.riding && !g.interact?.inside;
+};
+
+// Sample a stride once for both kinds of wish. Passengers are grounded
+// walkers too, and even a short teleport replaces the tpFrom reference.
+function sample(box) {
+  const g = G(), p = !D.hidden && g?.st?.pos, from = box.from;
+  box.from = null;
+  if (!p) return;
+  let m = 0;
+  if (onFoot(g)) {
+    const tp = g.st.tpFrom;
+    if (from && from.tp === tp) m = Math.hypot(p.x-from.x,p.z-from.z);
+    box.from = {x:p.x,z:p.z,tp};
+  }
+  box.steps = m >= .2 && m <= 8 ? m : 0;
+  box.SM?.tick(p,box.steps);
+  box.photos?.tick();
+  return p;
 }
 
 /** 깃든 순간 vignette.js가 부른다. 반환: 소원 한 줄(카드 머리에 넣을 글) 또는 null */
 export async function start({ n, sit, v, npc, fill, onDone, hr }) {
+  const life = npc.life;
+  if (!life || life.n !== n) return null;
   stop();
-  J ||= await fetch(U('data/god/wishes.json')).then(r => r.json());
+  const token = request;
+  const [data,small] = await Promise.all([
+    J || fetch(U('data/god/wishes.json')).then(r => r.json()),
+    import(U('god/small-wish.js')).catch(() => null)
+  ]);
+  if (request !== token || npc.life !== life) return null;
+  J = data;
   const s = god().s; s.w ||= {};
   // 소원 상자: 큰 소원(오늘의 소원, 하나)과 작은 소원(지금 몸 상태에서 생기는 것, small-wish.js). 둘 다 선택이고, 접어 둘 수 있다(s.wh, 다음에도 접힌 채)
   if (!D.getElementById('god-wish-css')) { const st = D.createElement('style'); st.id = 'god-wish-css'; st.textContent = CSS; D.head.appendChild(st); }
@@ -136,7 +179,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   duo.innerHTML = `<span>${esc(L('두 컷'))}</span><span>${esc(L('동네 두 컷'))}</span>`;
   el.appendChild(duo);
   let SM = null, big = 0;
-  const upChip = () => { const c = big + (SM?.count() || 0); chip.textContent = `⭐ ${L(J.ui.chip)}${c ? ' ' + c : ''}${box.t && big ? ': ' + box.t : ''}`; };
+  const upChip = () => { const c = big + (SM?.count() || 0); chip.textContent = box.result || `⭐ ${L(J.ui.chip)}${c ? ' ' + c : ''}${box.t && big ? ': ' + box.t : ''}`; };
   const hide = el.querySelector('.hd');
   const setMin = m => {
     const focused = el.contains(D.activeElement);
@@ -169,7 +212,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     finally { duo.removeAttribute('aria-busy'); }
   };
   el.addEventListener('click', e => { if (e.target.closest('.duo')) return; if (e.target.closest('.hd')) { e.stopPropagation(); setMin(1); } else if (el.classList.contains('min')) { e.stopPropagation(); setMin(0); } }, true);
-  SM = await import(U('god/small-wish.js')).then(m => m.mount(el.querySelector('.ws'), J, n, () => upChip())).catch(() => null);
+  SM = small?.mount(el.querySelector('.ws'),J,n,upChip);
   box.SM = SM; box.upChip = upChip;
   if (s.w[n.uuid] === day()) return smallOnly(box, npc, n); // 오늘 이 사람의 큰 소원은 이미 들어줌: 작은 소원만
   // w: 1 = 일하는 사람의 소원(퇴근 뒤 한잔, 정시 퇴근). 무직, 65세 이상, 20세 미만에게는 내지 않는다
@@ -183,6 +226,12 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   const text = fill(L(w.t), v); big = 1; box.t = text;
   const me = { n, w, at, el, t: 0, won0: null, done: false };
   cur = me;
+  const current = () => cur === me && !me.done && npc.life === life && s.w[n.uuid] !== day();
+  const guest = () => npc.active?.find(a => a.npc?.uuid === at.id && !(a.ab || a.kdT || a.xg || a._crossWalk));
+  if (w.ask) {
+    const offer = { ask:w.ask, reply:w.reply, role:w.to, finish:byText => finish(byText) };
+    G().wishTalk = id => id === at.id && current() && npc.canContact(id) ? offer : null;
+  }
   if (G()) G().wishAt = Number.isFinite(at?.x) ? at : null; // 택시 행선지 (interact/city-interact.js taxi)
   G()?.ensureQuests?.().then(q => { me.won0 = q.state.won; }, () => {});
   const dirOf = (x, z, p) => L(J.ui.dirs[Math.round(((Math.atan2(x - p.x, p.z - z) * 57.3 + 360) % 360) / 45) & 7]);
@@ -190,7 +239,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   let sub0 = '', lastHtml = '';
   const show = sub => {
     sub0 = sub; if (me.done) return;
-    const html = `<small><span>${esc(fill(L(J.ui.k), v))}</span></small><span translate="no">${esc(text)}</span>${sub ? `<em>${sub}</em>` : ''}<button type="button" class="au${me.au ? ' on' : ''}">${esc(L(me.au ? J.ui.autoOff : J.ui.auto))}</button>${me.au?.m ? `<em>${esc(me.au.m)}</em>` : me.note ? `<em>${esc(me.note)}</em>` : ''}`;
+    const html = `<small><span>${esc(fill(L(J.ui.k), v))}</span></small><span translate="no">${esc(text)}</span>${sub ? `<em>${sub}</em>` : ''}<button type="button" class="au${me.au ? ' on' : ''}">${esc(L(me.au ? J.ui.autoOff : me.action || J.ui.auto))}</button>${me.au?.m ? `<em>${esc(me.au.m)}</em>` : me.note ? `<em>${esc(me.note)}</em>` : ''}`;
     if (html === lastHtml) return;
     const focused = wm.contains(D.activeElement);
     wm.innerHTML = lastHtml = html;
@@ -198,13 +247,30 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   };
   const note = t => { me.note = L(t); clearTimeout(me.nt); me.nt = setTimeout(() => { me.note = ''; show(sub0); }, 4000); show(sub0); };
   const anyPh = w.k === 'act' && w.fx?.length === 1 && w.fx[0] === 'flash'; // 사진 소원: 정해진 곳 없이 어디서든 (사진 모드로 한 장)
-  show(anyPh ? esc(L(J.ui.anyPhoto)) : '');
+  // Reuse the wish button and ordinary phone thread. Never navigate to
+  // an empty landmark when the person is at work or asleep.
+  const contact = p => {
+    const a = guest(), d = a && Math.hypot(a.x-p.x,a.z-p.z);
+    const near = a && npc.canMeet(a);
+    const walk = a && d > 4.5 && d <= WALK_MAX && onFoot(G());
+    me.target = near || walk ? a : null;
+    if (me.au && me.target !== me.au.T.ag) auStop();
+    me.action = near ? '말 걸기' : walk ? '걸어서 만나기' : '문자 쓰기';
+    show(near ? esc(L('대화에서 첫마디를 골라 보세요.')) :
+      walk ? `${Math.round(d)}m ${dirOf(a.x,a.z,p)}` : esc(L('지금은 문자로 안부를 전해도 좋아요.')));
+  };
+  if (w.ask) contact(G().st.pos);
+  else show(anyPh ? esc(L(J.ui.anyPhoto)) : '');
   // 알아서 하기: 누르면 소원 장소(친구, 쉬는 곳, 맞는 가게, 가까운 시민, 일터)로 걸어가고(멀면 버스, 지하철로 친다) 도착하면 그 일을 시작한다.
   // 가게는 메뉴를 열고, 시민은 말을 건다. 사람이 방향키나 조이스틱을 쓰면 바로 멈춘다.
   const MV = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Escape'];
   const xz = a => { const O = G()?.manifest?.origin; return a && O && Number.isFinite(+a.lat) ? { x: (+a.lon - O.lon) * O.kx, z: -(+a.lat - O.lat) * O.kz } : null; };
   const pickT = () => {
     const p = G().st.pos, a = n.anchors || {};
+    if (w.ask) {
+      const ag = me.target;
+      return ag && {ag,get x() {return ag.x;},get z() {return ag.z;},r:2.5};
+    }
     if (w.k === 'meet' || w.k === 'stay') return { x: at.x, z: at.z, r: w.k === 'meet' ? 20 : 8 };
     if (w.k === 'earn') { const q = xz(a.work || a.home); return q && { ...q, r: 15, job: 1 }; }
     if (w.fx.includes('talk')) { // 가까운 시민 (지금 깃든 사람 말고)
@@ -233,7 +299,23 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
   };
   const auStart = async () => {
     const g = G(); if (!g?.st) return;
+    if (w.ask) {
+      if (!g.wishTalk?.(at.id)) return note('지금은 조금 시간을 두고 연락해요.');
+      if (!me.target) {
+        const ph = await g.phone?.().catch(() => null);
+        if (!current()) return;
+        if (ph?.writeTo?.(at.id)) return setMin(1);
+        return note('지금은 문자를 쓸 수 없어요. 잠시 뒤에 다시 시도해요.');
+      }
+      if (me.target !== guest()) return contact(g.st.pos);
+      if (npc.canMeet(me.target)) {
+        if (npc.openDrawer?.(at.id)) setMin(1);
+        return;
+      }
+      if (!onFoot(g) || Math.hypot(me.target.x-g.st.pos.x,me.target.z-g.st.pos.z) <= 4.5) return contact(g.st.pos);
+    }
     if (anyPh) return duo.click();
+    if (g.traffic?.riding || g.st.seat) return note(J.ui.autoWait);
     if (g.st.mode === 'drive' || g.st.mode === 'fly') g.setMode?.('walk'); // 차나 하늘에서 누르면 내려서 걷는다
     if (g.st.mode !== 'walk') return note(J.ui.autoWait);
     if (w.k === 'act' && !w.fx.includes('talk') && !me.ci) {
@@ -245,11 +327,16 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     for (let i = 0; i < (me.again ? 8 : 3) && (!T || T.again) && !me.done; i++) { await new Promise(r => setTimeout(r, 1000)); T = pickT() || T; }
     if (!T) return note(J.ui.autoNone);
     const NV = await import(U('nav/nav.js')).catch(() => null); // 1m 칸 길 찾기: 건물을 돌아 보도로, 횡단보도와 교차로로 건넌다 (public/nav/nav.js)
+    if (!current() || me.au || w.ask && T.ag !== guest()) return;
     const A = me.au = { T, t0: performance.now(), lt: performance.now(), lp: null, st: 0, sk: 0, w: 0, k: 0, rt: null, rT: 0, ph: 'walk', m: T.shop || '', W: NV?.walker(g), gx: null, wr: '' };
     addEventListener('keydown', kd, true); addEventListener('pointerdown', pd, true); show(sub0);
     const P = g.st.pos;
     const arrive = async () => {
       A.W?.stop(); if (A.w) { g.keys.delete('KeyW'); A.w = 0; }
+      if (w.ask) {
+        if (guest() === T.ag && npc.canMeet(T.ag) && npc.openDrawer?.(at.id)) { setMin(1); return auStop(); }
+        return auStop('안전한 보도에서 가까이 다가가 말을 걸어 보세요.');
+      }
       if (T.ag) { await npc.openDrawer?.(T.ag.npc.uuid); await npc.chat?.(T.ag.npc.uuid); return auStop(); }
       if (T.shop) { const ci = await g.ensureInteract?.(); for (let i = 0; i < 8 && ci?.current?.kind !== 'shop'; i++) await new Promise(r => setTimeout(r, 200)); ci?.current?.kind === 'shop' ? ci.use?.() : ci?.run?.(T.c); return auStop(); } // 문 앞에서 그 가게 메뉴를 연다 (E 키와 같은 창)
       if (T.again) { me.au = null; me.again = 1; cancelAnimationFrame(A.raf); removeEventListener('keydown', kd, true); removeEventListener('pointerdown', pd, true); return auStart(); }
@@ -278,6 +365,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
       if (A.arr) return;
       const d = Math.hypot(T.x - P.x, T.z - P.z);
       if (d <= T.r) { A.arr = 1; return void arrive(); }
+      if (w.ask && (!A.W || d > WALK_MAX)) return auStop('안전한 보도에서 가까이 다가가 말을 걸어 보세요.');
       if (d > WALK_MAX && !A.far) { A.far = 1; void ride(d); return; }
       const Gl = A.ph === 'toCar' ? A.sub : T;
       if (A.ph === 'toCar' && Math.hypot(Gl.x - P.x, Gl.z - P.z) < 6) { void startCar(); return; }
@@ -290,6 +378,7 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
             if (res === 'blocked') return auStop('길을 건너기 어려워서 보도에서 멈췄어요.');
             if (toCar) { if (res === 'failed') void startCar(); return; }
             if (res === 'arrived' || Math.hypot(T.x - P.x, T.z - P.z) < 12) { A.arr = 1; return void arrive(); }
+            if (w.ask) return auStop('안전한 보도에서 가까이 다가가 말을 걸어 보세요.');
             const q = T.ag ? { x: T.x + 1.5, z: T.z + 1.5 } : (g.streamer.nearestRoad?.(T.x, T.z, 25) || T); A.gx = null; void g.teleport(q.x, q.z);
           });
         }
@@ -346,8 +435,11 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     A.raf = requestAnimationFrame(step);
   };
   wm.onclick = e => { if (!e.target.closest('.au')) return; me.au ? auStop() : void auStart(); };
-  const finish = async () => {
-    if (me.done) return; auStop(); me.done = true; if (G()?.wishAt === at) G().wishAt = null;
+  const finish = (byText = false) => {
+    if (!current()) return;
+    auStop(); me.done = true;
+    if (w.ask) G().wishTalk = null;
+    if (G()?.wishAt === at) G().wishAt = null;
     s.w[n.uuid] = day(); s.wn = (s.wn || 0) + 1; (s.wd ||= {})[day()] = (s.wd[day()] || 0) + 1;
     for (const k of Object.keys(s.wd)) if (k !== day()) delete s.wd[k];
     const k = Object.keys(s.w); if (k.length > 300) delete s.w[k[0]];
@@ -355,9 +447,12 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
     const B = s.b ||= {}, bn = (B[n.uuid]?.[0] || 0) + 1; delete B[n.uuid]; B[n.uuid] = [bn, day()]; // 맨 뒤로 옮겨 오래된 것부터 지운다
     const kb = Object.keys(B); if (kb.length > 200) delete B[kb[0]];
     const xp = J.xp + (J.bondXp || 0) * (Math.min(bn, 3) - 1);
-    if (w.comfort || bn >= 2) await import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).then(P => P.comfort(n)).catch(() => {});
-    const e = fill(w.e, v), t = s.t ||= {}; t[n.uuid] = [day(), e];
-    if (w.p) { const fp = s.fp ||= {}; fp[n.uuid] = [day(), fill(w.p, v)]; const k2 = Object.keys(fp); if (k2.length > 100) delete fp[k2[0]]; } // 피드에 그 사람이 쓰는 글(public/phone/feed.js)
+    if (w.comfort || bn >= 2) import(U('npc/psyche.js')).then(m => m.load(D.baseURI)).then(P => {
+      if (npc.life === life) P.comfort(n);
+    }).catch(() => {});
+    const result = byText ? (w.to === 'f' ? '{f}에게 문자를 보냈습니다' : '{nb}에게 문자를 보냈습니다') : w.e;
+    const e = fill(result, v), t = s.t ||= {}; t[n.uuid] = [day(), e];
+    if (w.p && !byText) { const fp = s.fp ||= {}; fp[n.uuid] = [day(), fill(w.p, v)]; const k2 = Object.keys(fp); if (k2.length > 100) delete fp[k2[0]]; } // 피드에 그 사람이 쓰는 글(public/phone/feed.js)
     god().sv();
     // 하루 목표(J.goal명): 채운 날 연속 일수(s.ws = { d: 마지막 달성일, n })에 따라 보너스
     let gl = '';
@@ -369,26 +464,39 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
       gl = fill(L(J.ui.goal), { s: ws.n, x: gx, w: J.goalWon.toLocaleString() });
     }
     G()?.ensureQuests?.().then(q => q.addXp?.(xp, 0), () => {});
-    big = 0; upChip(); el.classList.add('ok'); wm.innerHTML = `<small>${esc(fill(L(J.ui.done), v))}</small><span translate="no">${esc(fill(L(w.r), v))}</span><em>${esc(fill(L(J.ui.xp), { x: xp }))}</em>${bn > 1 ? `<small>🤝 ${esc(fill(L(bn === 3 ? J.ui.bondUp : J.ui.bondLv), { n: v.n, b: Math.min(bn, 3) }))}</small>` : ''}<small>${esc(fill(L(J.ui.today), { c: s.wd[day()], g: J.goal }))}</small>${gl ? `<small>🎉 ${esc(gl)}</small>` : ''}`;
+    box.result = '✓ ' + e;
+    big = 0; upChip(); el.classList.add('ok'); wm.innerHTML = `<small>${esc(fill(L(J.ui.done), v))}</small><span translate="no">${esc(fill(L(byText ? result : w.r), v))}</span><em>${esc(fill(L(J.ui.xp), { x: xp }))}</em>${bn > 1 ? `<small>🤝 ${esc(fill(L(bn === 3 ? J.ui.bondUp : J.ui.bondLv), { n: v.n, b: Math.min(bn, 3) }))}</small>` : ''}<small>${esc(fill(L(J.ui.today), { c: s.wd[day()], g: J.goal }))}</small>${gl ? `<small>🎉 ${esc(gl)}</small>` : ''}`;
     onDone?.(e);
-    setTimeout(() => { if (cur !== me) return; wm.innerHTML = ''; el.classList.remove('ok'); upChip(); }, 12000); // 큰 소원이 끝나도 작은 소원은 남는다
+    setTimeout(() => { if (cur !== me) return; wm.innerHTML = ''; el.classList.remove('ok'); box.result = ''; upChip(); }, 12000); // 큰 소원이 끝나도 작은 소원은 남는다
   };
   // 가게와 시민 대화가 보내는 활동. 깃든 사람 자신의 장면 선택(u가 그 사람)은 세지 않는다
   const onAct = e => { const d = e.detail || {}; if (!me.done && w.k === 'act' && w.fx.includes(d.fx) && d.u !== n.uuid) finish(); };
   addEventListener('koop:act', onAct);
   const tm = setInterval(() => {
-    const life = npc.life; if (!life || life.n !== n) return stop();
-    if (D.hidden) return;
-    const p = G()?.st?.pos; if (!p) return;
-    SM?.tick(p); box.photos?.tick();
+    if (request !== token) return;
+    if (npc.life !== life) return stop();
+    const p = sample(box); if (!p) return;
     if (me.done) return;
+    if (w.ask) return contact(p);
     if (w.k === 'earn') {
       G()?.ensureQuests?.().then(Q => { if (me.won0 == null) me.won0 = Q.state.won; const left = w.v - (Q.state.won - me.won0); left <= 0 ? finish() : show(esc(fill(L(J.ui.earn), { m: left.toLocaleString() }))); }, () => {});
       return;
     }
     if (w.k === 'act') return;
     const d = Math.hypot(at.x - p.x, at.z - p.z);
-    if (w.k === 'meet') return d <= 35 ? finish() : show(`${Math.round(d)}m ${dirOf(at.x, at.z, p)}`);
+    if (w.k === 'meet') {
+      // A neighbourhood visit needs a few steps in the area. Neither
+      // spawning in it nor driving through it tells us a walk happened.
+      const inside = me.inside;
+      me.inside = false;
+      if (d > 35) return show(`${Math.round(d)}m ${dirOf(at.x, at.z, p)}`);
+      if (!box.from || npc.atWalkingStop?.(d) === false)
+        return show(esc(L('내려서 주변을 걸어 보세요.')));
+      if (me.au?.arr) auStop();
+      if (inside) me.t += box.steps;
+      me.inside = true;
+      return me.t >= 3 ? finish() : show(esc(L('이 근처를 조금 걸어 보세요.'))+` ${Math.floor(me.t)}/3m`);
+    }
     if (d <= 40) { me.t++; if (me.t >= w.s) return finish(); show(esc(fill(L(J.ui.stay), { s: w.s - me.t }))); }
     else show(`${Math.round(d)}m ${dirOf(at.x, at.z, p)}`);
   }, 1000);
@@ -401,10 +509,14 @@ export async function start({ n, sit, v, npc, fill, onDone, hr }) {
 function smallOnly(box, npc, n) {
   const { el, SM, upChip } = box;
   if (!SM) { el.remove(); return null; }
-  const tm = setInterval(() => { if (npc.life?.n !== n) return stop(); if (!D.hidden) { SM.tick(G()?.st?.pos); box.photos?.tick(); } }, 1000);
+  const tm = setInterval(() => { if (npc.life?.n !== n) return stop(); sample(box); }, 1000);
   cur = { stop() { clearInterval(tm); SM.stop(); el.remove(); } };
   upChip();
   return null;
 }
 
-export function stop() { if (G()) G().wishAt = null; if (cur) { const c = cur; cur = null; c.stop?.(); } }
+export function stop() {
+  request++;
+  if (G()) G().wishAt = G().wishTalk = null;
+  if (cur) { const c = cur; cur = null; c.stop?.(); }
+}

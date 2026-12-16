@@ -39,6 +39,10 @@ export function create(J, o = {}) {
     const out = plan.find(r => r[2] === 'commute_transit' && r[0] >= 4 && r[1] <= w0 + .01), e = Math.min(w1, h);
     return [...(out ? [out] : []), [w0, e, 'work_focus'], ...past.filter(r => r[0] >= w1 - .01)].filter(r => r[1] <= h + .01).slice(-3);
   }
+  // The schedule uses one activity key for all meals. Use the same
+  // thresholds as the citizen drawer, including the previous and next meal.
+  const meal = (key,h) => key !== 'lunch_local' ? key :
+    h < 10 ? 'breakfast_local' : h >= 16 ? 'dinner_local' : key;
   // 시민 한 사람의 이야기 재료 (지금 시각 h, 대화 상황 c: activity, weather)
   function facts(n, c = {}) {
     const s = n.sim || {}, an = n.anchors || {}, h = c.todHour ?? now(), plan = (n.plan || []).filter(r => r[2] !== 'home_rest'), rl = role(n), kid = rl === 'c' || rl === 't';
@@ -46,6 +50,7 @@ export function create(J, o = {}) {
     const hm = an.home, wp = an.work, d = hm && wp && !s.nsim && s.work !== '' ? km(hm, wp) : null;
     const fz = fsz(n), ties = n.ties || [], tie = k => ties.find(t => t[1] === k)?.[0];
     const met = Object.entries(n.met || {}).sort((a, b) => b[1] - a[1])[0];
+    const cur = plan.find(r => h >= r[0] && h < r[1]);
     const v = {
       n: n.displayName, a: n.age, o: n.occupation, rl, kid, fz, ft: n.family_type,
       hd: s.home || String(hm?.label || n.districtShort || '').replace(/\s*(집|동네)$/, ''), wkd: s.work || null, k: wp?.label,
@@ -55,8 +60,8 @@ export function create(J, o = {}) {
       mode: d == null ? null : J.mode[d < 1.2 ? 0 : d < 5 ? 1 : 2],
       hh: hhOf(n, fz), l: an.leisure?.label, hb: o.hobby?.(n),
       fam: tie('fam'), cow: tie('cow'), nb: tie('nb'), sch: tie('sch'), met: met?.[0], mc: met?.[1] > 1 ? met[1] : null,
-      act: c.activity, wx: c.weather, h,
-      done: doneOf(plan, h, w0, w1), cur: plan.find(r => h >= r[0] && h < r[1]), nx: plan.find(r => r[0] > h + .01),
+      act: meal(c.activity,cur?.[2] === c.activity ? cur[0] : h), wx: c.weather, h,
+      done: doneOf(plan, h, w0, w1), cur, nx: plan.find(r => r[0] > h + .01),
       ev: evNear(n), lab: labOf(n, hm, rl, fz, kid, d),
     };
     return v;
@@ -90,14 +95,14 @@ export function create(J, o = {}) {
 
   // 오늘 하루: 지난 일과 두 줄, 지금, 다음 일정
   function day1(n, v, B) {
-    const ak = r => (r[2] === 'work_focus' && v.kid ? 'school' : r[2] === 'commute_transit' && r[0] >= 14 ? (v.kid ? 'school_home' : 'commute_home') : r[2]), out = [];
+    const ak = r => (r[2] === 'work_focus' && v.kid ? 'school' : r[2] === 'commute_transit' && r[0] >= 14 ? (v.kid ? 'school_home' : 'commute_home') : meal(r[2],r[0])), out = [];
     for (const r of v.done) { const a = B.past[ak(r)]; a && out.push(pick(n, a, { ...v, h: tK(r[0]), h0: tK(r[0]), h1: tK(r[1]) }, 'p' + r[0])); }
     out.splice(0, Math.max(0, out.length - 3));
     if (!out.length) out.push(pick(n, B.none, v, 'none'));
     const ca = v.act === 'work_focus' && v.kid ? 'school' : v.act, na = B.now[ca];
     na && out.push(pick(n, na, v, 'now'));
     const x = v.nx;
-    if (x) out.push(pick(n, x[2] === 'commute_transit' && x[0] >= 14 ? B.nextHome : B.next, { ...v, h: tK(x[0]), x: B.xk[x[2] === 'work_focus' && v.kid ? 'school' : x[2]] }, 'nx'));
+    if (x) out.push(pick(n, x[2] === 'commute_transit' && x[0] >= 14 ? B.nextHome : B.next, { ...v, h: tK(x[0]), x: B.xk[x[2] === 'work_focus' && v.kid ? 'school' : meal(x[2],x[0])] }, 'nx'));
     const w = /rain/.test(v.wx) ? 'rain' : /snow/.test(v.wx) ? 'snow' : /haze|dust/.test(v.wx) ? 'haze' : '';
     w && out.push(pick(n, B.wx[w], v, 'wx'));
     return pick(n, B.dayOpen, v, 'op') + out.filter(Boolean).slice(0, 4).join(' ');
@@ -148,9 +153,9 @@ export function create(J, o = {}) {
     const v = facts(n, c), F = J.facts, L = [];
     const add = (k, x) => { const t = F[k]; t && has(t, x) && L.push(fill(t, x)); };
     add('head', v); add('home', v); add('work', v); add('hours', v); add('wage', v);
-    add('done', { done: v.done.map(r => tK(r[0]) + ' ' + (o.ak?.(r[2]) || r[2])).join(', ') });
+    add('done', { done: v.done.map(r => tK(r[0]) + ' ' + (o.ak?.(meal(r[2],r[0])) || meal(r[2],r[0]))).join(', ') });
     add('now', { now: o.ak?.(v.act) || v.act });
-    v.nx && add('next', { nx: tK(v.nx[0]) + ' ' + (o.ak?.(v.nx[2]) || v.nx[2]) });
+    v.nx && add('next', { nx: tK(v.nx[0]) + ' ' + (o.ak?.(meal(v.nx[2],v.nx[0])) || meal(v.nx[2],v.nx[0])) });
     add('ties', { ties: (n.ties || []).slice(0, 3).map(([m, k]) => m + '(' + (o.tie?.(k) || k) + ')').join(', ') });
     add('met', v); v.ev && add('ev', { ev: v.ev.n });
     if (v.lab) { const x = v.lab.L; add('lab', { lab: [x.floodLow >= 30 ? `폭우 때 침수 위험 지대 (칸의 ${x.floodLow}%)` : '', x.heatUncovered > 0 ? `걸어서 10분 안 무더위쉼터 없는 홀몸 어르신 ${x.heatUncovered}명` : '', x.publicSeatsPerChild != null ? `아이 1명당 국공립 어린이집 자리 ${x.publicSeatsPerChild}` : '', x.commuteMin ? `동네 직장인 출근 평균 ${x.commuteMin}분` : ''].filter(Boolean).join(', ') }); }

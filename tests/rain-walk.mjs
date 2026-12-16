@@ -1,7 +1,32 @@
 import assert from 'node:assert/strict';
-import { reunionWalk } from '../public/npc/bond-greeting.js';
+import { reunionWalk, tableCompanion, mealRoute } from '../public/npc/bond-greeting.js';
 import { turnStride } from '../public/npc/gait.js';
 import { pedestrianFlow, rainWalk, recentRain, rainGreetingBit, walkGreeting, OTHER_STREET, SHARED_STREET, FRIEND_STREET, MEET_STREET, offerRoom, canJoinWalk, isWalkOffer } from '../public/npc/walking.js';
+
+// A meeting only continues through the door with the same nearby walker.
+{
+  const at=1700000000000, done=new Set(), w={id:'p',at,body:'me',day:done,start:12,end:14,revision:3};
+  const a={npc:{uuid:'p',age:67,anchors:{home:{}},plan:[[]]},activity:'social_chat',x:0,z:1,y:2,shared:w};
+  const life={n:{uuid:'me'},lastWalk:w,done}, bond={friends:true,at,revision:3};
+  const st={pos:{x:1,z:1,y:2},mode:'walk'};
+  const check=(actor=a,t=at,profile=bond,avatar=st,self=life,h=13,coll={})=>tableCompanion(self,actor,profile,t,h,avatar,coll);
+  assert.equal(check(),a.npc);assert.equal(check(a,at+30000),a.npc);
+  assert.ok(!check(a,at+30001) && !check(a,at-1) && !check(a,at,bond,st,life,14));
+  for (const d of [{x:3.51},{y:8},{xg:1},{_crossWalk:true},{st:{}},{wt:1},{shared:{}},{bkT:1},{ab:true},{talkT:1}])
+    assert.ok(!check({...a,...d}));
+  for (const d of [{tpFrom:[]},{inCar:true},{seat:true},{onGround:false},{mode:'fly'}])assert.ok(!check(a,at,bond,{...st,...d}));
+  assert.ok(!check(a,at,{...bond,plan:{}}) && !check(a,at,{...bond,revision:4}));
+  assert.ok(!check(a,at,bond,st,{...life,done:new Set()}) && !check(a,at,bond,st,{...life,n:{uuid:'other'}}));
+  assert.ok(!check(a,at,bond,st,life,13,{kindAt:()=>1}));
+  assert.equal(check({...a,wt:3,_np:{meal:{arrived:true}}}),a.npc);
+  w.entered=true;assert.ok(!check());
+  const road={ok:true,pts:[[0,1],[3,1],[6,1]],grid:{kind:[2,3]}};
+  const walk=(r=road,p={...a,spd:1},pass=(x,z,stripes)=>x<2||x>4||stripes) =>
+    mealRoute(p,r,(_,x)=>+(x>=2 && x<=4),pass);
+  assert.deepEqual(walk(),[[0,1],[3,1],[6,1],[3,1],[0,1]]);
+  assert.ok(!walk({...road,part:true}) && !walk({...road,grid:{kind:[2,1]}}));
+  assert.ok(!walk(road,{...a,x:3,spd:1}) && !walk(road,{...a,spd:.1}) && !walk(road,{...a,spd:1},()=>false));
+}
 
 // Yesterday's walk can be recognised once at the actual pavement, not
 // on the same date, on a phone preview or on the far side of the district.

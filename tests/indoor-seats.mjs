@@ -6,7 +6,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { makeGeo, getSh, lruG } from '../src/streamer.js';
 import { collection } from '../public/avatar/collection.js';
 import { buildInterior, LAYER } from '../public/interact/interiors.js';
-import { createCityInteract } from '../public/interact/city-interact.js';
+import { createCityInteract, shopEntry } from '../public/interact/city-interact.js';
 
 const ctx = new Proxy({ measureText: () => ({ width: 60 }), createLinearGradient: () => ({ addColorStop() {} }) },
   { get: (o, k) => o[k] ?? (() => {}) });
@@ -36,8 +36,20 @@ const city = await createCityInteract({ st, keys, getPerson, velVec, avatar: () 
 const J = JSON.parse(read('data/city-interact.json')), seats = {};
 const ray = new THREE.Raycaster(undefined, new THREE.Vector3(0, -1, 0));
 ray.layers.set(LAYER);
-for (const sk of ['food', 'meat', 'cafe', 'kara', 'pc', 'hair', 'conv', 'bank', 'laundry', 'book', 'hosp']) {
+const seated = ['food', 'meat', 'cafe', 'kara', 'pc', 'hair', 'conv', 'bank', 'laundry', 'book', 'hosp'];
+for (const sk of new Set([...seated, ...Object.keys(J.rooms)])) {
   const kind = J.rooms[sk], room = buildInterior(THREE, kind, '가게', J.menu[kind], sk, { real: true, low: true });
+  // Check every floor plan, including shops with no seats. The flower shop used
+  // to put the player's centre only 15 cm from a counter with 30 cm clearance.
+  const [x, z] = shopEntry(room);
+  assert.ok(z < room.door[1] && room.cast.every(p => Math.hypot(p.x - x, p.z - z) > .6), sk + ' entry');
+  for (let i = 0; i <= 6; i++) {
+    const u = z - i / 10;
+    assert.ok(Math.abs(x) <= room.W / 2 - .35 && Math.abs(u) <= room.D / 2 - .35, sk + ' outside');
+    assert.ok(!room.solid.some(([l, f, r, b]) => x > l - .3 && x < r + .3 && u > f - .3 && u < b + .3), sk + ' blocked');
+    assert.ok(room.seats.every(([a, b]) => Math.hypot(x - a, u - b) > .6), sk + ' walks through a seat');
+  }
+  if (!seated.includes(sk)) { room.dispose(); continue; }
   seats[sk] = room.seats;
   assert.ok(room.seats.length > 0, sk);
   room.group.updateMatrixWorld(true);

@@ -89,6 +89,33 @@ assert.equal(route([29, 2]).gates.filter(Boolean).length, 2);
   assert.equal(retracePark(visit),undefined,'only retrace once');
 }
 
+// Gangnam Station west alley. Two neighbours roughly 70 cm apart
+// converge on a vertex 5.7 m ahead. On the bare alley there is no
+// separate pavement for a sidestep, so one needs to lead the queue.
+function fileOut(fps, reverse, gate=false) {
+  const flow = pedestrianFlow(()=>false), ch={c:5};
+  const p=[.349,-.349].map(z=>({x:0,z,ch,xg:gate}));
+  const people=reverse?p.slice().reverse():p;
+  let gap=Infinity;
+  for(let i=0;i<3*fps;i++){
+    flow.frame(people,1/fps);
+    for(const a of people){
+      const dx=5.72-a.x, dz=-a.z, d=Math.hypot(dx,dz);
+      const s=flow.steer(a,dx/d,dz/d,1.2,1/fps);
+      a.x+=s.fx*s.scale*1.2/fps; a.z+=s.fz*s.scale*1.2/fps;
+    }
+    gap=Math.min(gap,Math.hypot(p[0].x-p[1].x,p[0].z-p[1].z));
+  }
+  assert.ok(gap>=.62,'keep shoulder room as the pair merges');
+  return p.map(a=>a.x);
+}
+for(const fps of [15,30,60]){
+  const ends=fileOut(fps,false);
+  assert.deepEqual(ends,fileOut(fps,true),'independent of update order');
+  assert.ok(Math.min(...ends)>2 && Math.abs(ends[0]-ends[1])>.62,'file out on foot');
+  assert.deepEqual(fileOut(fps,false,true),[0,0],'no priority override at a crossing gate');
+}
+
 function pass(fps, mode, reverse = false) {
   const dt = 1 / fps, a = { x: -3, y: 0, z: 0 }, b = { x: mode === 'head' ? 3 : 0, y: mode === 'bridge' ? 5 : 0, z: 0 };
   const flow = pedestrianFlow((x, z) => mode !== 'blocked' && Math.abs(z) < 1.15);

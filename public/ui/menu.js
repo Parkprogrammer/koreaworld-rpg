@@ -263,14 +263,23 @@ export function createUi({ st, keys, env, map, toast, safeTeleport, nearestRoad,
       () => (held += MV.some(k => keys.has(k)) ? dt : 0) >= 1 || Math.hypot(P.x - p0[0], P.z - p0[1]) > 8, () => Math.abs(st.camYaw + st.camPitch - p0[2]) > .8,
       () => map.bigOpen || anyOpen(), () => isOpen, () => st.mode !== 'walk', // 탈것은 맨 뒤로: 깃든 시민의 하루(걷기, 둘러보기, 찾아가기)부터 (7차 비평)
     ];
-    let i = 0, t0 = performance.now(), held = 0, dt = 0, last = t0;
+    let i = 0, t0 = performance.now(), held = 0, dt = 0, last = t0, paused = false;
     const show = () => { steps.forEach((e, k) => { e.hidden = k !== i; dots[k].className = k < i ? 'ok' : k === i ? 'on' : ''; }); $('uc-n').textContent = `${i + 1}/${steps.length}`; };
     const end = () => { clearInterval(tm); coach.classList.remove('open'); s.guide = 1; save(); };
     coach.querySelector('button').onclick = end;
     coach.classList.add('open'); show();
     tm = setInterval(() => {
       // 실제 흐른 시간으로 센다: 25초는 단계 시작 시각부터 (화면이 느려 타이머가 띄엄띄엄 돌아도 늦어지지 않게)
-      const n = performance.now(); dt = Math.min(1, (n - last) / 1e3); last = n;
+      // 외출 안내는 실내에서 숨긴다. 몸과 카메라가 방으로 이동한 거리는 연습에 넣지 않는다.
+      if (D.body.classList.contains('hm-in') || D.body.classList.contains('ci-inside')) { paused = true; return; }
+      const n = performance.now();
+      if (paused) {
+        paused = false;
+        t0 += n - last; last = n;
+        p0[0] = P.x; p0[1] = P.z; p0[2] = st.camYaw + st.camPitch;
+        return;
+      }
+      dt = Math.min(1, (n - last) / 1e3); last = n;
       if (!DONE[i]() && n - t0 < 25e3) return;
       coach.classList.add('pass'); setTimeout(() => coach.classList.remove('pass'), 450);
       if (++i >= steps.length) { toast('준비 끝! 즐거운 여행 되세요'); return end(); }

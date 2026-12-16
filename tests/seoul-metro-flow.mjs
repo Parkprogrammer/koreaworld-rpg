@@ -28,3 +28,31 @@ const npc = fs.readFileSync(new URL('../public/npc/npc.js', import.meta.url), 'u
 assert.match(npc, /metS = m\.createMetroFlow\(\{ k: m\.SEOUL_METRO_K, late: m\.SEOUL_METRO_LATE \}\)/); assert.match(npc, /mxSN = \(scene\.userData\.mxSeoul\?\.\(\) \|\| \[\]\)\.filter/); assert.match(npc, /metS\.frame\(dt, simT, !lastRc \? mxSN : \[\]/);
 assert.match(sub, /scene\.userData\.mxSeoul = \(\) => \{/);
 console.log('seoul-metro-flow ok', a, b);
+
+// Gwanghwamun, mobile portrait. Looking north put the same pedestrian
+// just outside the screen at 8.4 m. A remote exit took them from the
+// square to its pavement in a single frame. No actor should be forced in.
+{
+  const ctx = {px:-110.21,pz:-783.31,h:12.5,wkEnd:false,unseen:x=>x!==-44};
+  const exit = {x:-53.4,z:-665.7,mx:-53.48,mz:-668.3,yaw:Math.PI/100,y:37.76};
+  const make = (x,z)=>({x,z,pts:[x,z,x,z+3],vi:1,d:1,wt:0,y:38});
+  for (const direction of [0,1]) {
+    const f=M.createMetroFlow({rate:()=>direction?[0,60]:[60,0]});
+    const near=make(-102.8,-779.33), a=make(-145,-820), b=make(-140,-689);
+    const seen=make(-44,-655), busy={...make(-140,-659),wt:10};
+    const old=b.pts;
+    const crowd=[near,seen,busy];
+    f.frame(1,1,[exit],crowd,ctx);
+    assert.ok(!near._rd && !seen._rd && !busy._rd,'retain nearby, visible and waiting citizens');
+    assert.equal(f.walking,0);
+    crowd.push(a,b);
+    f.frame(1,2,[exit],crowd,ctx);
+    assert.equal(b._rd,direction?5:4,'a distant idle pedestrian takes the role');
+    assert.ok(!near._rd && !a._rd);
+    f.frame(1,3,[],[],ctx);
+    assert.ok(!b._rd && !b._rb && b.pts===old && b.x===old[0] && b.z===old[1],'release on departure');
+  }
+  const walker=make(-102.8,-779.33), f=M.createMetroFlow({rate:()=>[0,60]});
+  f.frame(1,1,[{...exit,x:-102,z:-777,mx:-102,mz:-778}],[walker],ctx);
+  assert.ok(walker._rd===5 && walker.x===-102.8 && walker.z===-779.33,'a nearby pedestrian can still walk in');
+}
