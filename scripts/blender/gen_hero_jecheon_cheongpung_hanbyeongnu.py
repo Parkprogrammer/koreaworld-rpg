@@ -688,9 +688,23 @@ def build_wing():
         mesh(group, color, vertices, faces[1:-1], smooth=True)
         mesh(group, color, vertices, [faces[0], faces[-1]])
 
-    # Central ridge lift at one third of the half-span is under 0.04 mm.
-    stations = [i/12 for i in range(-12, 13) if abs(i) >= 4 or i == 0]
-    tube("wing-gabled-roof", "ridge", [slope(u, 1, 1) for u in stations], 0.106)
+    # View 3311 shows a light bed continuing along the wing under a dark cap.
+    # Concentrate sections at the lifted ends of the eighth-power curve.
+    stations = [i/12 for i in (-12, -11, -10, -9, -6, 0, 6, 9, 10, 11, 12)]
+    section = [(-.096, -.06), (.096, -.06), (.096, .056), (.121, .056),
+               (.121, .083), (.064, .135), (-.064, .135), (-.121, .083),
+               (-.121, .056), (-.096, .056)]
+    centers = [slope(u, 1, 1) for u in stations]
+    for j in range(len(section)):
+        edge = (section[j], section[(j+1) % len(section)])
+        strip = [(x, y, z+dz) for x, _, z in centers for y, dz in edge]
+        faces = [(i, i+1, i+3, i+2) for i in range(0, len(strip)-2, 2)]
+        mesh(group, "lime" if j in (1, 9) else "tile", strip, faces)
+    for x, _, z in (centers[0], centers[-1]):
+        for color, outline in (("lime", section[:3]+section[-1:]), ("tile", section[3:9])):
+            cap = [(x, y, z+dz) for y, dz in outline]
+            face = tuple(range(len(cap)))
+            mesh(group, color, cap, [face if x > -9.05 else face[::-1]])
 
 
 def export():
@@ -873,16 +887,23 @@ def review(before=False):
         x = 4.2*i/8
         base = 7.87+.46*(i/8)**2
         hit, pt, *_ = scene.ray_cast(graph, (x, 0, 9), (0, 0, -1))
-        assert hit and abs(pt.z-base-(.106 if before else .177)) < .004, (x, pt)
+        assert hit and abs(pt.z-base-.177) < .004, (x, pt)
         for side in (-1, 1):
             for dz, radius in ((.044, .154), (.076, .123), (.085, .154), (.117, .123), (.128, .166)):
                 hit, pt, *_ = scene.ray_cast(graph, (x, side*.3, base+dz),
                                              (0, -side, 0), distance=.19)
-                if before:
-                    assert not hit, (x, dz, pt)
-                else:
-                    assert hit and abs(side*pt.y-radius) < .001, (x, dz, pt)
+                assert hit and abs(side*pt.y-radius) < .001, (x, dz, pt)
     print("Five crowns and 50 ridge profile probes passed", flush=True)
+    for u in (-.75, -.5, 0, .5, .75):
+        x, base = -9.05+3.72*u, 5.24+.21*u**8
+        hit, pt, *_ = scene.ray_cast(graph, (x, 0, base+.16), (0, 0, -1))
+        assert hit and (pt.z < base+.11 if before else abs(pt.z-base-.135) < .001), (x, pt, base)
+        for side in (-1, 1):
+            for dz, radius in ((.04, .096), (.07, .121)):
+                hit, pt, *_ = scene.ray_cast(graph, (x, side*.25, base+dz), (0, -side, 0), distance=.2)
+                matched = hit and abs(side*pt.y-radius) < .001
+                assert matched != before, (x, dz, pt)
+    print("Wing ridge checked at five crowns and 20 side points", flush=True)
     scene.render.engine = "CYCLES"
     scene.cycles.samples = 8
     scene.cycles.use_denoising = True
@@ -902,14 +923,14 @@ def review(before=False):
     bpy.ops.object.camera_add()
     scene.camera = bpy.context.object
     for suffix, eye, target, lens in (
-        ("before" if before else "after", (-6.8, -9, 8.69), (-2.52, 0, 8.14), 79),
+        ("before" if before else "after", (-14, -7, 6.25), (-10.8, 0, 5.16), 62),
         ("front", (-3, -32, 1.7), (-3, 0, 4.1), 45),
         ("wing", (-23, -25, 1.65), (-3, 0, 3.8), 44),
     ):
         scene.camera.location = eye
         scene.camera.rotation_euler = (Vector(target)-Vector(eye)).to_track_quat("-Z", "Y").to_euler()
         scene.camera.data.lens = lens
-        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-ridge-courses-{suffix}.jpg")
+        scene.render.filepath = str(ROOT / "audit/regional-landmarks" / f"{ASSET}-wing-ridge-{suffix}.jpg")
         bpy.ops.render.render(write_still=True)
         if before:
             break

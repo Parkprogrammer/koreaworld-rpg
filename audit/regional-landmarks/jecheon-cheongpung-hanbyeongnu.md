@@ -340,8 +340,18 @@ The [18 October 2007 front oblique](https://commons.wikimedia.org/wiki/File:Kore
 
 같은 79 mm 시점에서 둥근 용마루를 밝은 받침과 두 단의 기와, 덮개로 바꾼 결과를 비교했다. 최대 폭 0.332 m와 지붕 이음선 위 높이 0.177 m, 단수와 색, 뒷면은 추정이다. 두 파일을 다시 불러와 마루 높이 다섯 곳과 양면 단면 50곳을 검사했다. 수정 전에는 모두 빗나간 수평 광선 50개가 수정 후 1 mm 이내로 맞았다. 정면과 익랑 쪽에서 본루 지붕 곡선과 높은 마루, 공포와 낮은 익랑 지붕을 대조했다. 중심과 지면 높이, 방위 검증 전까지 배치하지 않는다.
 
+### Stair wing ridge / 익랑 용마루
+
+The [Academy of Korean Studies](https://encykorea.aks.ac.kr/Article/E0056835) confirms the relocation and the four by three main bays with a three by one stair wing. In the [wing approach, 18 October 2007](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3311-07.JPG), a light strip continues from the raised end tile under the dark ridge. The [front oblique on the same date](https://commons.wikimedia.org/wiki/File:Korea-Jecheon-Cheongpung_Cultural_Properties_Center_Hanbyeong-nu_3309-07.JPG) shows the lower ridge disappearing behind the main eaves. Neither view resolves the inner tie, which remains unchanged.
+
+[Before](jecheon-cheongpung-hanbyeongnu-wing-ridge-before.jpg) and [after](jecheon-cheongpung-hanbyeongnu-wing-ridge-after.jpg) use a 62 mm lens from Blender (-14, -7, 6.25) toward (-10.8, 0, 5.16). The old pale bed stopped at the end tile. The new bed continues under a projecting cap. Bed width 0.192 m, cap width 0.242 m, crown 0.135 m above the seam, colors and the mirrored back are visual estimates. On both packed imports, five downward rays and 20 side rays checked the change. All revised samples matched the intended section within 1 mm. The [front](jecheon-cheongpung-hanbyeongnu-wing-ridge-front.jpg) and [oblique](jecheon-cheongpung-hanbyeongnu-wing-ridge-wing.jpg) retain the raised deck, paired arms, swept main roof and lower gabled wing. The GLB uses 1,230,924 bytes, 23,437 triangles and one draw. The existing runtime entry is unchanged. Its location, bearing and ground offset still need independent validation.
+
+한국학중앙연구원 기록에서 이건한 본루 정면 네 칸과 측면 세 칸, 익랑 세 칸과 한 칸을 확인했다. 2007년 10월 18일 익랑 쪽 사진에서 끝 기와 아래 밝은 띠가 어두운 덮개 밑으로 이어진다. 같은 날 정면 사선 사진에서는 익랑 용마루가 본루 처마에 가려진다. 안쪽 결구는 보이지 않아 유지했다.
+
+같은 62 mm 시점에서 끝 기와에만 있던 밝은 받침을 용마루를 따라 연장한 결과를 비교했다. 받침 폭 0.192 m, 덮개 폭 0.242 m, 이음선 위 높이 0.135 m와 색, 뒷면은 추정이다. 두 파일을 다시 불러와 위에서 다섯 곳, 양옆에서 20곳을 검사했다. 수정 후 모두 설계한 단면과 1 mm 이내로 일치했다. 정면과 사선에서 높은 마루, 공포, 본루 지붕 곡선과 낮은 맞배지붕을 확인했다. 기존 게임 등록 정보는 그대로 두었다. 위치, 방위와 지면 높이는 별도 검증이 필요하다.
+
 ### Next revision / 다음 수정
 
-For [Namwon Gwanghallu](namwon-gwanghallu.md), check the last east wing rail panel against the [2020 south elevation](https://digital.khs.go.kr/record/imageViewObjectStorageFile.do?ichDataUid=13903000883591717378&type=T) and a dated close view clear of the trees in the [2015 pond photo](https://www.heritage.go.kr/unisearch/images/treasure/2021051117363802.jpg). Retain the estimated count until the end is visible. Verify bearing independently. Limit the revision to 884,404 bytes, 25,477 triangles and one draw.
+At [Beolgyo Honggyo in Boseong](boseong-beolgyo-honggyo.md), compare the three pendant silhouettes separately in the [October 2012 series](https://dapsa.kr/blog/?p=48137) and [August 2015 elevation](https://www.hiks.or.kr/HonamHeritage/28/read/493). Seek a closer dated underside view before changing the repeated relief. Preserve the unequal openings and stay within 1,067,140 bytes, 15,224 triangles and one draw.
 
-다음은 남원 광한루다. 2020년 정면도와 촬영일이 확인된 근접 사진에서 2015년 연못 사진의 나무에 가린 동쪽 익랑 마지막 난간판을 대조한다. 끝이 보일 때까지 추정 수량을 유지하고 방위는 따로 확인한다. 884,404바이트, 삼각형 25,477개, 드로 콜 1회 이내로 유지한다.
+다음은 보성 벌교 홍교다. 2012년 10월 사진과 2015년 8월 정면 사진에서 홍예마다 용두석 윤곽을 따로 대조한다. 촬영일이 확인된 아래쪽 근접 사진을 확보하기 전에는 반복된 부조를 유지한다. 서로 다른 경간을 보존하고 1,067,140바이트, 삼각형 15,224개와 드로 콜 1회 이내로 제한한다.
