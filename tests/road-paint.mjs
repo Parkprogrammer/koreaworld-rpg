@@ -6,9 +6,11 @@ import { BufferAttribute, BufferGeometry, Mesh, Raycaster, Vector3 } from 'three
 import { paintGraph } from '../scripts/lib/paint-paths.mjs';
 import { createLaneMatcher } from '../scripts/lib/paint-count.mjs';
 import { regionalChunk } from '../scripts/lib/paint-regions.mjs';
-import { hdChunk } from '../public/traffic-ext/hd-roads.js';
+import { compileMedian, compileSplit, compileCorridor } from '../scripts/build-road-medians.mjs';
+import { MEDIANS } from '../public/structs/road-paint.js';
+import { hdChunk,hdNear } from '../public/traffic-ext/hd-roads.js';
 import { paintKey } from '../public/traffic-ext/paint-key.js';
-import { decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
+import { decodeChunk,decodeTerrainOverview, encodeChunk, ROOF_PALETTE } from '../src/chunk-format.js';
 import { getWorkerBridges, setHanBridgePacked } from '../src/han-geo.js';
 import { WORKER_TABLES } from '../src/worker-tables.js';
 
@@ -195,5 +197,199 @@ for(const [tx,tz,x,z,visible] of [
   }
   geom.dispose();
   mesh.material.dispose();
+}
+
+// Cross the actual triangles along a fixed world X or Z and interpolate
+// the three shader attributes, independent of either surface's draw order.
+function section({pos,uv,col},ids,x,axis) {
+  const cuts=[];
+  for(let i=0;i<ids.length;i+=3)for(let j=0;j<3;j++){
+    const a=ids[i+j],b=ids[i+(j+1)%3],p=pos[3*a+axis],q=pos[3*b+axis];
+    if((p>x)===(q>x))continue;
+    const t=(x-p)/(q-p),mix=(v,g,o)=>v[g*a+o]*(1-t)+v[g*b+o]*t;
+    cuts.push([mix(pos,3,2-axis),5*mix(uv,2,0),5*mix(uv,2,1),24*mix(col,3,1)-6,
+      ...[2,3,4].map(bit=>((col[3*a+2]>>bit)&1)*(1-t)+((col[3*b+2]>>bit)&1)*t)]);
+  }
+  const edges=cuts.map(r=>r[0]),mid=(Math.min(...edges)+Math.max(...edges))/2;
+  function at(u) {
+    const rows=[];
+    for(let i=0;i<cuts.length;i+=2) {
+      const a=cuts[i],b=cuts[i+1];
+      if((a[1]>u)===(b[1]>u))continue;
+      rows.push(a.map((p,k)=>p+(b[k]-p)*(u-a[1])/(b[1]-a[1])));
+    }
+    return rows;
+  }
+  return {mid,at};
+}
+
+// Munseong-ro has overlapping one-way strips. The HD link graph gives two
+// through lanes on each side. A missing centre segment must undo the fit.
+{
+  const file=manifest.chunks['-12,19'].file;
+  const ch=decodeChunk(ab('chunks/'+file)),hd=await hdNear(-5750,9750,250);
+  const [a,b]=[40,41].map(i=>ch.roads[i]);
+  const fit=survey=>compileMedian(ch,survey,a,b);
+  assert.deepEqual(fit(hd),MEDIANS[-12][19]);
+  const intact=([x,z,,,kind])=>!(kind===501 && Math.abs(x+5581.9)<.01 && Math.abs(z-9857.8)<.01);
+  for(const change of [
+    {lanes:hd.lanes.filter(intact)}, {stops:[]},
+    {links:hd.links.concat([[-5600,9857,-5606,9868,91,0]])},
+    {crossings:hd.crossings.concat([[-5602,9862,1,0,8,1.5]])},
+    {links:hd.links.filter(([x])=>Math.abs(x+5581.9)>.7)}
+  ])assert.equal(fit({...hd,...change}),undefined,'invalid pair must not bake');
+
+  const {pos,idx,uv,col,detail}=await build(-12,19);
+  const old=await build(-12,19,{selectLanes:intact});
+  assert.equal(Buffer.compare(Buffer.from(pos.buffer),Buffer.from(old.pos.buffer)),0);
+  assert.equal(Buffer.compare(Buffer.from(idx.buffer),Buffer.from(old.idx.buffer)),0);
+  const ids=[];
+  for(let i=0;i<idx.length;i+=3) {
+    const tri=idx.subarray(i,i+3);
+    if(detail[tri[0]]===old.detail[tri[0]])continue;
+    assert.ok(tri.every(k=>old.detail[k]===721 && detail[k]===1072+2/32));
+    ids.push(...tri);
+  }
+  assert.ok(ids.length,'missing shared median');
+  // Intersect the actual two meshes with vertical planes every metre. Never
+  // trust draw order in the overlap, both faces must give the same paint.
+  const bars=hd.stops.filter(([x])=>x===-5552.5||x===-5650.9);
+  assert.equal(bars.length,2);
+  for(let x=-5652;x<=-5551;x++) {
+    const {mid,at}=section({pos,uv,col},ids,x,0);
+    const axes=at(0);
+    assert.equal(axes.length,2);
+    assert.ok(axes.every(([z])=>Math.abs(z-mid)<.005),'median at x='+x);
+    assert.ok(Math.abs(axes[0][2]-axes[1][2])<.001,'shared dash phase');
+    const left=at(-3.1),right=at(3.1);
+    assert.equal(left.length,1);
+    assert.equal(right.length,1);
+    assert.ok(Math.abs((left[0][0]+right[0][0])/2-mid)<.005,'lane spacing');
+    // The bars are oblique. A fixed X can straddle a stop.
+    for(const [z,u,,j] of [...axes,...left,...right]){
+      const gap=Math.min(...bars.map(([p,q,r,t])=>
+        ((p-x)*(t-q)+(z-q)*(r-p))/Math.hypot(r-p,t-q)));
+      if(gap<-.1)assert.ok(j<4.3,'stop line at '+[x,z]);
+      if(!u&&gap>.5)assert.ok(j>4.75,'double stripe');
+      if(gap>1.25)assert.ok(j>5.95,'through lanes');
+    }
+  }
+}
+
+// Jangseungbaegi-ro. A through road opposite two shorter ribbons with a
+// side street at their join. The material switch must stay off the paint.
+{
+  const ch=decodeChunk(ab('chunks/'+manifest.chunks['-7,12'].file));
+  const hd=await hdNear(-3250,6250,250),ways=[28,29,27].map(i=>ch.roads[i]);
+  const fit=(survey,tile=ch)=>compileSplit(tile,survey,...ways);
+  assert.deepEqual(fit(hd),MEDIANS[-7][12]);
+  const intact=([x,z])=>x!==-3339.9||z!==6408;
+  for(const change of [
+    {lanes:hd.lanes.filter(intact)}, {links:hd.links.filter(([x])=>x!==-3335.3)},
+    {links:hd.links.concat([[-3338,6410,-3337,6402,91,0]])},
+    {stops:hd.stops.concat([[-3339,6410,-3345,6410]])},
+    {crossings:hd.crossings.concat([[-3339,6410,0,-1,8,1.5]])}
+  ])assert.equal(fit({...hd,...change}),undefined,'split must reject a changed survey');
+  assert.equal(fit(hd,{...ch,roads:[...ch.roads,{c:4,w:6,pts:[-3340,6410,-3360,6410]}]}),undefined);
+
+  const road=await build(-7,12),old=await build(-7,12,{selectLanes:intact});
+  const {pos,idx,detail,col}=road,ids=[];
+  assert.equal(Buffer.compare(Buffer.from(pos.buffer),Buffer.from(old.pos.buffer)),0);
+  assert.equal(Buffer.compare(Buffer.from(idx.buffer),Buffer.from(old.idx.buffer)),0);
+  let transitions=0;
+  for(let i=0;i<idx.length;i+=3) {
+    const tri=idx.subarray(i,i+3);
+    if(tri.every(k=>detail[k]===old.detail[k]))continue;
+    assert.ok(tri.every(k=>old.detail[k]===881));
+    if(tri.some(k=>detail[k]===881)) {
+      assert.ok(tri.every(k=>col[3*k+1]===0),'material transition must be hidden');
+      transitions++;
+    } else {
+      assert.ok(tri.every(k=>detail[k]===880+2/32));
+      ids.push(...tri);
+    }
+  }
+  assert.equal(transitions,8);
+  for(let z=6276;z<=6441;z++){
+    const {mid,at}=section(road,ids,z,2);
+    const axes=at(0),lanes=[...at(-2.5),...at(2.5)],edges=[...at(-4.98),...at(4.98)];
+    if(z>=6371&&z<=6435 || z>=6293&&z<=6337){
+      assert.equal(axes.length,2);
+      assert.ok(axes.every(([x,,,j])=>Math.abs(x-mid)<.005 && j>4.75),'median z='+z);
+      assert.ok(Math.abs(axes[0][2]-axes[1][2])<.001);
+      assert.equal(lanes.length,2);
+      assert.ok(lanes.every(([x,,,j])=>Math.abs(Math.abs(x-mid)-3.3)<.15 && j>5.95));
+      assert.equal(edges.length,2);
+    }
+    // Preserve the actual worker's crossing pads on either side of the
+    // junctions, including their directional arrows and the stop bars.
+    if(z>=6439 || z>=6365&&z<=6367 || z>=6342&&z<=6351 || z<=6287)
+      assert.ok([...axes,...lanes,...edges].every(([,,,j])=>j<.6),'crossing z='+z);
+  }
+}
+
+// Sejong-daero. A 390 m one-way source overlaps an opposite strip for
+// only part of its length. Keep the surveyed dashes at either approach.
+{
+  const ch=decodeChunk(ab('chunks/'+manifest.chunks['-1,-2'].file));
+  const hd=await hdNear(-250,-750,250);
+  const intact=([x,z,,,k])=>k!==501||Math.abs(z+789.4)>.01||Math.abs(x+74.8)>.01;
+  assert.deepEqual(compileCorridor(ch,hd),MEDIANS[-1][-2]);
+  assert.equal(compileCorridor(ch,{...hd,stops:[]}),undefined);
+  assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-817)}),undefined);
+  assert.equal(compileCorridor(ch,{...hd,links:hd.links.concat([[-75,-780,-81,-778,91,0]])}),undefined);
+  // A changed merge beyond the through section invalidates the cuts too.
+  assert.equal(compileCorridor(ch,{...hd,links:hd.links.filter(([,z])=>z!==-713.2)}),undefined);
+  const road=await build(-1,-2),old=await build(-1,-2,{selectLanes:intact});
+  const bare=await build(-1,-2,{paint:false});
+  assert.equal(bare.detail.includes(1552.125),false,'RPL1 material mismatch must skip the fit');
+  const {pos,idx,detail,col,uv}=road,ids=[];
+  assert.equal(Buffer.compare(Buffer.from(pos.buffer),Buffer.from(old.pos.buffer)),0);
+  assert.equal(Buffer.compare(Buffer.from(idx.buffer),Buffer.from(old.idx.buffer)),0);
+  let hidden=0,adjusted=0;
+  for(let i=0;i<idx.length;i+=3){
+    const tri=idx.subarray(i,i+3);
+    if(tri.every(k=>detail[k]===old.detail[k]))continue;
+    assert.ok(tri.every(k=>old.detail[k]===1553||old.detail[k]===881));
+    if(tri.every(k=>detail[k]===1552+4/32))ids.push(...tri);
+    else {
+      assert.ok(tri.every(k=>col[3*k+1]*24-6<=-1),'visible transition');
+      hidden++;
+    }
+  }
+  assert.equal(hidden,16);
+  for(let i=0;i<detail.length;i++){
+    if(detail[i]>=2&&detail[i]<=4){
+      assert.equal(detail[i],old.detail[i]);
+      assert.equal(uv[2*i],old.uv[2*i]);
+      if(uv[2*i+1]!==old.uv[2*i+1]){
+        assert.equal(detail[i],4,'crossing or stop changed');
+        assert.ok(Math.abs(uv[2*i+1]-old.uv[2*i+1])<1.1);
+        adjusted++;
+      }
+    }
+    const x=pos[3*i],z=pos[3*i+2];
+    if(x>-95&&x< -55&&(z>=-859&&z<=-852 || z>=-678&&z<=-670)&&
+      [1552.125,1553,1009.125,1153.125].includes(detail[i]))
+      assert.ok(col[3*i+1]*24-6<.6,'crossing at '+[x,z]);
+  }
+  assert.ok(adjusted>0);
+  for(let z=-840;z<=-713;z++){
+    const {mid,at}=section(road,ids,z,2);
+    const axes=at(0);
+    assert.equal(axes.length,1);
+    assert.ok(Math.abs(axes[0][0]-mid)<.005 && axes[0][3]>4.75,'median z='+z);
+    const [west,east]=[at(9.18)[0],at(-9.18)[0]];
+    assert.ok(Math.abs((west[0]+east[0])/2-mid)<.005);
+    if(z>=-737&&z<=-733)assert.ok(east[3]<.6,'driveway must remain open');
+    if(z>=-819&&z<=-718){
+      const outer=at(-6.9),inner=at(-4.6);
+      assert.ok(outer.length&&inner.length);
+      if(z>=-782&&z<=-756)assert.ok(outer.every(p=>p[6]>.5),'HD outer double paint');
+      if(z>=-745&&z<=-720)assert.ok(inner.every(p=>p[5]>.5),'HD middle double paint');
+      if(z>=-812&&z<=-792)assert.ok(outer.every(p=>p[6]<.5)&&inner.every(p=>p[5]<.5));
+      if(z>=-737&&z<=-733)assert.ok(outer.every(p=>p[3]>13.5),'false solid at entrance');
+    }
+  }
 }
 console.log('[PASS] Seoul, Daegu and Busan counts, dash phase, joins and centred survey paint');

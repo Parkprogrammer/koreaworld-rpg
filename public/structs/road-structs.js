@@ -47,7 +47,7 @@ export function mk(I, b, h) {
   self.postMessage({ type: 'ready' });
   let forks;
   const f = (ch, B, ways, hd, neighbours, dist) => {
-    forks=hd && ways ? forkEdges(ch.tx===0 && ch.tz===19 ? hd : null) : null;
+    forks=hd && ways ? forkEdges(hd,ch) : null;
     f.cross=ways && neighbours ? neighbourCrossings(neighbours,dist) : undefined;
     f.paint=forks ? (rp,P,r)=>{
       forks.add(P,r,B.p.length/3);

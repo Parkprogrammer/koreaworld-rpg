@@ -48,11 +48,13 @@ export function neighbourCrossings(at,dist) {
 // At a shallow urban fork the through lanes must keep their dashes.
 // Clip only the two facing kerb lines, where they enter the other carriageway.
 // The centre-dash bits are unused on ordinary one-way roads.
-export function forkEdges(hd) {
-  const rows=hd && new Map();
+export function forkEdges(hd,ch) {
+  const fit=ch && MEDIANS[ch.tx]?.[ch.tz];
+  const rows=hd && (fit ? medianSignature(ch,hd)===fit[0] : ch?.tx===0 && ch.tz===19) && new Map();
   const arms=new Map();
   function add(P,r,base) {
-    if(rows && (r.c===1 || r.c===4))rows.set(paintKey(r.c,r.w,r.f,r.pts),[base,P.length]);
+    if(rows && (fit ? r.f===2 && !r.beforeClip : r.c===1 || r.c===4))
+      rows.set(paintKey(r.c,r.w,r.f,r.pts),[base,P.length]);
     if (!r.o || !r.c || r.c>2 || r.u || r.v || r.b || r.t || r.beforeClip || r.w<=7 || r.w>=12.9) return;
     for(const s of [1,-1]) {
       const n=s>0?0:r.pts.length-1,[x,z]=r.pts[n],[u,v]=r.pts[n+s];
@@ -66,7 +68,10 @@ export function forkEdges(hd) {
   }
   function apply(road) {
     const {pos,col}=road;
-    if(rows)sadang(rows,hd,road);
+    if(rows) {
+      if(fit)(fit[11]?corridor:paired)(rows,fit,road);
+      else sadang(rows,hd,road);
+    }
     for(const pair of arms.values()) {
       if(pair.length!==2) continue;
       const [a,b]=pair,d=a.dx*b.dx+a.dz*b.dz,h=a.dx*b.dz-a.dz*b.dx;
@@ -135,5 +140,114 @@ function sadang(roads,hd,{pos,col,uv,detail}) {
           col[3*h+1]=Math.min(1,Math.max(0,Math.min(z-stop[3]+10.85,9786.7-z)/24));
       }
     }
+  }
+}
+
+// Offline fits from scripts/build-road-medians.mjs. Change neither the
+// route graph nor the two overlapping road surfaces. Invalidate the fit
+// if a side street, island, stop or even one HD centre segment changes.
+// Rows start with a tile checksum, path keys, origin and unit axis.
+// Then either paired widths and windows, or a corridor profile and
+// masks for existing projected dashes. HD links are checked offline.
+export const MEDIANS={
+  "-1":{"-2":[3110636208,[24620080,2295332707,2451313982,4119216388],
+    -81.3,-930.9,0.02189544,0.99976027,196.199,-3.65358,-0.00488337,-0.0047064,0.7432881,
+    [872956892,[[134,5,1553],[53,3,881],[43,3,1153.125],[15,3,1009.125]],67,254,270,266.15,75,88.5,246.4,220,6.59,
+      [[111,28],[217,0],[270,28]],[[102,28],[144,0],[177,16],[183,0],[214.5,8],[270,28]],
+      [[81,108,-1,1.2,0,0.04],[145,179,-14,-12,0.75,0],[179,210,-11,-9,-0.93,0.03]]]]},
+  "-12":{19:[3662814837,[2979103663,952757524],
+    -5552.519,9853.588,-.9866702,.1627326,67,2,[[0,99.594,0,0,6.816,-.0028011,1.5]]]},
+  "-7":{12:[3460404580,[3026765541,3898871425,1910096454],
+    -3338.5,6447.7,.0418855,-.9991224,55,2,
+    [[11.4,77.717,-3.488,.0041417,7.303,0,3],[109.117,156.484,-1.171,-.022663,7.345,0,3]],0]}
+};
+export function medianSignature(ch,hd) {
+  let h=0;
+  for(const r of ch.roads)
+    h=Math.imul(h^paintKey(r.c,r.w,r.flags,r.pts),16777619);
+  for(const a of [hd.stops,hd.crossings,hd.bumps,hd.lanes]) {
+    if(!a)return;
+    for(const row of a) {
+      if(!row)return;
+      for(const v of row)h=Math.imul(h^Math.round(v*1e4),16777619);
+    }
+  }
+  return h>>>0;
+}
+function paired(roads,[,keys,x,z,dx,dz,half,count,sections,clip],{pos,uv,col,detail}) {
+  const sides=keys.map(k=>roads.get(k)),edge=half*.02;
+  for(const side of sides) {
+    if(!side)return;
+    const [i,n]=side;
+    for(let j=i;j<i+3*n;j++)
+      if((detail[j]&15)!==1 || col[j*3+2]>=4 ||
+        (detail[j]%1 && detail[j]%1!==count/32))return;
+  }
+  for(const [i,n] of sides)for(let j=i;j<i+3*n;j++){
+    const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,t=Z*dx-X*dz;
+    if(clip!=null && s<clip+3){
+      if(s>=clip)col[j*3+1]=0;
+      continue;
+    }
+    let best=-Infinity,active;
+    for(const w of sections){
+      const dist=Math.min(s-w[0],w[1]-s);
+      if(dist>best){best=dist;active=w;}
+    }
+    const [,,mid,rate,radius,growth,fade]=active;
+    const u=edge*(t-mid-s*rate)/(radius+s*growth);
+    uv[2*j]=clip==null?u:Math.min(edge,Math.max(-edge,u));
+    uv[2*j+1]=s*.2;
+    detail[j]=half*16+count/32;
+    col[j*3+1]=Math.min(1,Math.max(0,(best*fade+10.3)/24));
+  }
+}
+
+// Only the middle of a long avenue belongs to this fit. Verify the original
+// HD divider slots before writing, including at the projection budget cap.
+function corridor(roads,[,keys,x,z,dx,dz,turn,mid,before,after,k,controls],{pos,uv,col,detail}) {
+  const [sig,sizes,start,cut,end,exit,north,enter,stop,taper,phase,positive,negative,shifts]=controls;
+  const sides=keys.map(key=>roads.get(key));
+  let slots=0;
+  for(const [r,[n,step,code]] of sizes.entries()){
+    const side=sides[r];
+    if(!side||side[1]!==n)return;
+    for(let j=side[0];j<side[0]+step*n;j++){
+      if(detail[j]!==code)return;
+      slots=Math.imul(slots^(col[3*j+2]|0),16777619);
+    }
+  }
+  if((slots>>>0)!==sig)return;
+  for(const [r,[i,n]] of sides.entries()){
+    const step=sizes[r][1];
+    for(let j=i;j<i+step*n;j++){
+      const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,d=Z*dx-X*dz;
+      if(s<start||s>end)continue;
+      const b=3*j+1;
+      if(r===3){if(s>north)col[b]=0;continue;}
+      if(r===2||s>cut){
+        col[b]=Math.max(0,Math.min(col[b],(10.3+(s-exit)*3)/24));
+        continue;
+      }
+      const center=mid+(s-turn)*(s<turn?before:after);
+      uv[2*j]=(d-center)*k*.2;
+      uv[2*j+1]=(s+phase)*.2;
+      detail[j]=1552.125;
+      const gate=Math.min(s-enter,(r?taper:stop)-s);
+      col[b]=Math.min(1,Math.max(0,(10.3+gate*2.6)/24));
+      // G encodes distance, not colour. Lower the kerb at the entrance
+      // while keeping J above 13.5 at the last divider so it stays dashed.
+      if(r && Math.abs(s-turn)<6.2){
+        if((j-i)%step===1)col[b]=1.11;
+        if((j-i)%step===0&&Math.abs(s-turn)<4)col[b]=.065;
+      }
+      for(const [to,mask] of d>-2?positive:negative)if(s<to){col[b+1]=mask;break;}
+    }
+  }
+  // Only end phase on existing HD strips. Never move or hide a triangle.
+  for(let j=Math.max(0,detail.length-4096);j<detail.length;j++)if(detail[j]===4){
+    const X=pos[j*3]-x,Z=pos[j*3+2]-z,s=X*dx+Z*dz,d=Z*dx-X*dz;
+    for(const [a,b,l,h,v,slope] of shifts)
+      if(s>a&&s<b&&d>l&&d<h)uv[j*2+1]+=v+slope*(s-a);
   }
 }
