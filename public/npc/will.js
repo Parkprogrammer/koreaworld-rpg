@@ -296,7 +296,10 @@ export async function createWill({ g, n, ci, b5 = [0, 0, 0, 0, 0], active = () =
     }
     if (!best) return null;
     const { x, z, d, k, name, icon } = best;
-    return { x, z, d, k, name, icon, key: pointKey(x, z), item };
+    const s = best.sign && best.row;
+    const shop = { x, z, d, k, name, icon, key: pointKey(x, z), item };
+    if (s && Math.abs(hypot(s[5],s[6])-1)<.01) shop.front = {x:s[5],z:s[6],y:s[2]};
+    return shop;
   }
   const talked = new Map(); // 방금 이야기한 사람은 10분 동안 다시 고르지 않는다
   function citizen(p) {

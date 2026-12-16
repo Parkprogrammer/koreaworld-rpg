@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { beginOrder, beginTalk, canTalk } from '../public/npc/npc-life.js';
+import { familiarStep } from '../public/npc/outing.js';
+import { beginOrder, beginTalk, canTalk, shopApproach, shopExit } from '../public/npc/npc-life.js';
 import { meetsPlan, autoContacts, rememberGreeting, markSlot, recordOrder, resumeOrders, localStay } from '../public/npc/npc-ui.js';
 import { inConversation } from '../public/npc/citizen-ties.js';
 import { citizenMemory } from '../public/npc/citizen-memory.js';
@@ -385,4 +386,70 @@ assert.equal(meeting(12), stranger, 'do not pick a familiar person twice in succ
   assert.equal(restore({ state: structuredClone(g.life.state), h: .1 }).done.size, 0, 'detect a new simulated day from the last action');
   assert.equal(restore({ state: { autoOrders: { ...ledger, clock: 'bad' } } }).done.size, 0, 'invalid progress clock');
 }
+// Ground floor facade normal +Z. The adjacent carriageway and the back
+// side of this wall are close enough for the old 4.5 m radius to accept.
+{
+  const shopSign = [4,0,5,'김밥집',0,0,1];
+  const pos = {x:4,z:1.5,y:2};
+  let wall = false, curb = 12, blocked = false;
+  const col = {
+    kindAt: (x,z) => z >= curb ? 1 : z >= 4 ? 2 : 0,
+    sidewalkAt: (x,z) => col.kindAt(x,z) === 2 ? 2 : -Infinity,
+    push: ({x,z}) => blocked || wall && Math.abs(z-.95) < .25,
+  };
+  const game = { st:{mode:'walk',pos},heightAt:()=>2,life:{state:{n:{}}},streamer:{
+    collider:col,root:{children:[{children:[{userData:{signInfo:[shopSign]}}]}]},
+  }};
+  const w = await createWill({n,g:game,ci,secondsPerHour:SECONDS_PER_HOUR});
+  const sh = w.choose(context,{...state,p:pos}).do.shop;
+  assert.deepEqual(sh.front,{x:0,z:1,y:5});
+  assert.deepEqual(shopApproach(game,sh),{x:4,z:1.5,r:1});
+  assert.equal(shopApproach(game,{...sh,front:undefined}),undefined,'old tile lacks a facade');
+  col.roadReady = () => false;
+  col.sidewalkAt = () => assert.fail('never sync-build a cold road grid');
+  assert.deepEqual(shopApproach(game,sh),{x:4,z:1.5,r:1});
+  assert.equal(shopExit(game,sh),undefined);
+  col.roadReady = () => true;
+  col.sidewalkAt = (x,z) => col.kindAt(x,z) === 2 ? 2 : -Infinity;
+  assert.equal(sh.key,'4,0','the order key remains the original shop');
+  const wallet = {state:{won:20000},addWon(v){this.state.won+=v;return true;}};
+  const fire = () => assert.fail('an invalid arrival cannot earn a meal');
+  const order = () => beginOrder(game,wallet,w,sh,context,true,fire);
+  const quote = order();
+  wall = true;
+  assert.equal(quote.finish(context),false,'a blocked doorway cancels before debit');
+  wall = false;
+  for (const [x,y,z] of [[4,2,-1],[4,2,4.4],[4,7,1],[6.5,2,1.5]]) {
+    Object.assign(pos,{x,y,z});
+    assert.equal(order(),null);
+  }
+  Object.assign(pos,{x:4,y:2,z:1.5});
+  blocked = true;
+  assert.equal(shopApproach(game,sh),null);
+  blocked = false;
+  curb = 1.8;
+  assert.equal(order(),null,'part of the body is already over the kerb');
+  assert.equal(wallet.state.won,20000);
+  curb = 12;
+  const t = shopExit(game,sh);
+  assert.equal(col.kindAt(t.x,t.z),2);
+  assert.equal(col.kindAt(t.x,t.z-2.5),2,'the approach still ends on the pavement');
+  curb = 3;
+  assert.equal(shopExit(game,sh),undefined,'never invent a crossing');
+}
+
+// A narrow diagonal pavement can lie between two of the original bearings.
+{
+  const r = {first:{key:1},walk:{key:2,lon:80,lat:0}};
+  const history = {origin:1,favorite:'walk',next:'walk',walk:2};
+  const start = {x:0,y:2,z:0};
+  const col = {sidewalkAt:(x,z) => Math.abs(.556*x+.831*z)<.3 ? 2 : -Infinity};
+  const step = () => familiarStep(r,history,start,col,x=>x,z=>z);
+  const t = step();
+  assert.ok(t.x>6 && t.z<0 && col.sidewalkAt(t.x,t.z)===2);
+  col.roadReady = () => false;
+  col.sidewalkAt = () => assert.fail('never build an unfinished road for an optional walk');
+  assert.equal(step(),undefined);
+}
+
 console.log('auto-life passed');

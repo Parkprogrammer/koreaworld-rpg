@@ -230,11 +230,12 @@ export function familiarStep(route, o, p, coll, toX, toZ) {
   const dx = toX(pin.lon)-p.x, dz = toZ(pin.lat)-p.z, d = Math.hypot(dx,dz);
   if (!(d > 25 && d <= 1000) || d > 160 &&
       Math.hypot(toX(route.first.lon)-p.x,toZ(route.first.lat)-p.z) > 160) return;
+  if (coll.roadReady?.(p.x,p.z,57) === false) return;
   const y = coll.sidewalkAt(p.x,p.z);
   if (!Number.isFinite(y) || !(Math.abs(y-p.y) < .5)) return;
   const bearing = Math.atan2(dx,dz);
   let best, gain = 4;
-  for (const offset of [0,1,-1,2,-2,3,-3]) {
+  for (const offset of [0,1,-1,2,-2,3,-3,1.5,-1.5]) {
     const a = bearing + offset * Math.PI/8, ux = Math.sin(a), uz = Math.cos(a);
     let prev = y;
     for (let i = 2; i <= 16; i += 2) {

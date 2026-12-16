@@ -82,6 +82,64 @@ export function beginTalk(a, p, seconds, line, onFinish, followup) {
   };
 }
 
+// Use the sign's outward normal to estimate the public side of a bay.
+// The data does not record a door. Keep the shop key at the original sign.
+function canStand(col,x,y,z) {
+  return Number.isFinite(y) && col.kindAt(x,z,true) !== 1 && !col.push({x,z},.35,y+.5);
+}
+function byShop(g,shop,p) {
+  const f = shop.front, col = g.streamer?.collider;
+  if (!col?.push || !col.kindAt) return true;
+  if (col.roadReady?.(p.x,p.z,45) === false || !canStand(col,p.x,p.y,p.z)) return false;
+  for (let i=0; i<8; i++) {
+    const a = i * PI / 4;
+    if (col.kindAt(p.x + .37*cos(a),p.z + .37*sin(a),true) === 1) return false;
+  }
+  if (!f) return true;
+  const dx = p.x-shop.x, dz = p.z-shop.z, above = f.y-p.y;
+  if (!(hypot(dx,dz) <= 3.6 && above > .6 && above <= 7 && dx*f.x+dz*f.z > .4 &&
+      Math.abs(dx*f.z-dz*f.x) <= 2)) return false;
+  // A snapped route can end by another shop or behind an intervening wall.
+  const tx = shop.x + .55*f.x - p.x, tz = shop.z + .55*f.z - p.z;
+  const steps = Math.ceil(hypot(tx,tz)/.4);
+  for (let i=1; i<=steps; i++)
+    if (!canStand(col,p.x+tx*i/steps,p.y,p.z+tz*i/steps)) return false;
+  return true;
+}
+export function shopApproach(g,shop) {
+  const f = shop?.front, col = g.streamer?.collider;
+  if (!f || !col?.kindAt || !col.push || !g.heightAt) return;
+  const ready = col.roadReady?.(shop.x,shop.z,45) !== false;
+  for (const d of [1.5,1,.7]) {
+    const x = shop.x+d*f.x, z = shop.z+d*f.z;
+    // A distant facade can be visible before the collision grid has warmed.
+    if (!ready || canStand(col,x,max(g.heightAt(x,z),col.sidewalkAt?.(x,z) ?? -Infinity),z))
+      return {x,z,r:1};
+  }
+  return null;
+}
+
+// A storefront can be several metres back from the pavement. Check a
+// short way out once after paying, not while the avatar is walking.
+export function shopExit(g,shop) {
+  const p = g.st.pos, col = g.streamer?.collider, f = shop?.front;
+  if (!f || !col?.sidewalkAt || !col.push || !col.kindAt || !g.heightAt ||
+      hypot(shop.x-p.x,shop.z-p.z)>3.6 || col.roadReady?.(p.x,p.z,52) === false) return;
+  const a = atan2(f.x,f.z);
+  for (const j of [0,2,-2,1,-1]) {
+    const u = sin(a+j*PI/4), v = cos(a+j*PI/4);
+    let last = p.y, pavement = 0;
+    for (let i=1; i<=11; i++) {
+      const x=p.x+i*u, z=p.z+i*v, h=col.sidewalkAt(x,z), y=max(h,g.heightAt(x,z));
+      if (Math.abs(y-last)>.45 || !canStand(col,x,y,z) ||
+          col.kindAt(x+.37*v,z-.37*u,true)===1 || col.kindAt(x-.37*v,z+.37*u,true)===1) break;
+      pavement = Number.isFinite(h) ? pavement+1 : 0;
+      if (i>=6 && pavement>=4) return {x,z};
+      last = y;
+    }
+  }
+}
+
 // 건물 안에 찍힌 간판은 길 찾기가 닿은 입구에서 주문한다. 중단하면 돈도 효과도 남기지 않는다.
 export function beginOrder(g, wallet, will, shop, c, planned, act) {
   // 조조와 문화가 있는 날은 극장에 도착한 시각이 기준이다. 표시한 관람료를 이용이 끝날 때까지 유지한다.
@@ -99,7 +157,7 @@ export function beginOrder(g, wallet, will, shop, c, planned, act) {
       !(planned && now.done) && hypot(pos.x - x, pos.z - z) <= 2.5 && Math.abs((pos.y ?? 0) - (y ?? 0)) < 1.5;
   };
   const ready = now => present(now) && g.life?.state?.n && will.open(shop, now.h) && price >= 0 &&
-    (price === 0 || price <= wallet?.state?.won);
+    (price === 0 || price <= wallet?.state?.won) && byShop(g,shop,g.st.pos);
   if (!fx || !ready(c)) return null;
   return {
     item: shop.item, present, release() { closed = true; },
@@ -136,7 +194,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   let waitS = 0, WL = null, wlP = null, task = null, decT = 0, wallet = null, stn = null;
   const go = v => {
     on = v; btn.textContent = A.btn[+on];
-    if (!on) { W.stop(); task?.chat?.release(); cancelOrder(task); st.lifeChat = false; task = null; decT = 0; if (WL) WL.cur = null; }
+    if (!on) { paidHere = null; W.stop(); task?.chat?.release(); cancelOrder(task); st.lifeChat = false; task = null; decT = 0; if (WL) WL.cur = null; }
   };
   // 의지(will.js)는 처음 켤 때 한 번 준비한다: 가게 분류, 성격
   const ensureWill = n => wlP ||= Promise.all([
@@ -168,7 +226,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
   const blur = () => { if (on) go(false); };
   // A meal can arrive before the bill. Only the successful charge
   // or an actual completed conversation can take over a scheduled task.
-  let pendingFx = null;
+  let pendingFx = null, paidHere;
   const hide = () => { if (D.hidden) blur(); };
   D.addEventListener('visibilitychange', hide);
   addEventListener('pagehide', blur);
@@ -256,11 +314,14 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     // 1.2 km 안은 걷는다(서울 시민 도보 통행 대부분이 이 안). 운동, 산책, 반려견 산책 칸은 걷는 것이 그 일이라 타지 않는다
     const late = /commute|work/.test(c.b[2]) && d > 400 && d / 1.4 > (c.b[1] - c.h) * hourSeconds();
     if ((d > A.walkR || late) && !/exercise_run|park_leisure|dog_walk/.test(c.b[2])) return ride(me, q, c, d);
-    walkTo(me, q.t.x, q.t.z, q.t.r, () => doIt(me, c));
+    const door = shopApproach(g,q.do.shop);
+    if (door === null) return abandon(me);
+    const t = door || q.t;
+    walkTo(me, t.x, t.z, t.r, () => doIt(me, c), door && 1);
   }
-  function walkTo(me, x, z, r, then) {
+  function walkTo(me, x, z, r, then, goalR) {
     me.ph = 'go';
-    W.go(x, z, { r }).then(res => {
+    W.go(x, z, { r, goalR }).then(res => {
       if (task !== me) return;
       if (res === 'arrived' || res === 'failed' && hypot(x - st.pos.x, z - st.pos.z) <= r) return then();
       if (res === 'failed') abandon(me);
@@ -332,7 +393,8 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       const step = first && me.left >= 18 && (last.b[1]-last.h)*hourSeconds() >= 18 &&
         hypot(me.cx-st.pos.x,me.cz-st.pos.z) <= room-16 && contacts?.retrace?.(last);
       first = false;
-      const t = step || strollPt(me.cx, me.cz, 4, room);
+      const t = step || shopExit(g,paidHere) || strollPt(me.cx, me.cz, 4, room);
+      paidHere = null;
       if (step) say(fill(L('{n} 씨가 알려 준 {p} 쪽으로 조금 걸어 볼까?'),{n:step.name,p:L(step.pin.label)}));
       me.ph = 'stay-go';
       W.go(t.x, t.z, { r: 2.5 }).then(result => {
@@ -346,6 +408,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
     if (task !== me) return;
     if (me.chat && !me.chat.finish(contacts ?? active())) return abandon(me);
     if (me.order && !me.order.finish(last)) return abandon(me);
+    if (me.order) paidHere = me.q.do.shop;
     st.lifeChat = false; me.fin?.(); WL.cur = null; task = null; decT = 0;
   }
 
@@ -362,6 +425,7 @@ export function create({ g, nav, data: J, ui, coll, toast, find, active, contact
       if (task?.order && !task.order.present(c)) abandon(task);
       last = c;
       const { n, b } = c, k = b[0] + b[2];
+      if (tk !== k) paidHere = null;
       if (tk !== k || c.done) pendingFx = c.done ? null : c.pendingFx || null;
       // 생각 말풍선: 30초마다, 또는 일과가 바뀌면 바로. 3초 뒤 사라진다 (자동 생활 중에는 지금 하는 일의 이유)
       if ((tT -= dt) <= 0 || tk !== k) {
