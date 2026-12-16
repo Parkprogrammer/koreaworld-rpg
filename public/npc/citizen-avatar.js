@@ -5,7 +5,11 @@ import { hashString, pickCitizenArchetype, realHs } from './core.js';
 export function citizenAvatar(n, arch = pickCitizenArchetype(n), seed = hashString(n?.uuid), heightM, look = archLook(n, arch, seed)) {
   if (n?.local && n.profile) return n.profile;
   const height = heightM ?? realHs(n, seed, 1.68) * 1.68;
-  return archAvatar(n, arch, { heightM: height }, look, seed);
+  const avatar = archAvatar(n, arch, { heightM: height }, look, seed);
+  // These three crowd meshes already contain the commuter or school pack.
+  if (arch === 'kr-youth-m') avatar.acc.back = ['backpack', '#242830'];
+  if (arch === 'kr-child-boy' || arch === 'kr-child-girl') avatar.acc.back = ['backpack', '#f4c422'];
+  return avatar;
 }
 
 // 군중은 같은 프로필에서 셰이더의 세 채널을 뽑는다. 안경 여부는 아래옷 색의 부호로 담는다.

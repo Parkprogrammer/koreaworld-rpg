@@ -11,10 +11,15 @@ setNpcTemplates(data('npc/templates.json'));
 const citizens = data('npc/seoul-citizens.json').citizens;
 const ui = data('world-static.json').avatarUi, meta = data('avatar-meta.json').style;
 const faces = new Set();
+// The pack is part of the original crowd mesh. A saved local outfit wins.
+const packs = { 'kr-youth-m':'#242830', 'kr-child-boy':'#f4c422', 'kr-child-girl':'#f4c422' };
+const personal = { acc:{back:['cross','#876451']} };
+assert.equal(citizenAvatar({local:true,profile:personal},'kr-youth-m'),personal);
 for (const n of citizens) {
   const arch = pickCitizenArchetype(n), seed = hashString(n.uuid), h = realHs(n, seed, 1.68) * 1.68;
   const q = lookFor(n, arch, seed, h), p = q.avatar;
   assert.deepEqual(p, citizenAvatar(n));
+  assert.equal(p.acc.back?.[1], packs[arch]);
   assert.deepEqual([p.body, p.head, p.top, p.legs, p.feet], ARCH[arch]);
   assert.equal(q.wf, WIDTH[p.bw + 2]);
   assert.ok(Math.abs(baseHeight(p.body) * heightScale(p) - h) < 1e-6);
@@ -184,6 +189,14 @@ console.log('[PASS] shared head proportions, manual adjustments and eye clearanc
 for (const [arch, [sex]] of Object.entries(ARCH)) {
   const n = { uuid: 'test-' + arch, age: arch.includes('child') ? 9 : 50, sex: sex === 'f' ? '여자' : '남자' };
   const p = citizenAvatar(n, arch), d = await mgr.makeDouble(p);
+  const worn = root => root.getObjectByName('Chest').children.filter(o => o.name === 'avatar-acc');
+  const bags = worn(d.obj);
+  assert.equal(bags.length, +!!packs[arch], arch + ' keeps the pack in the near rig');
+  if (bags.length) {
+    const {position,color} = bags[0].geometry.attributes;
+    assert.equal('#'+new THREE.Color().fromBufferAttribute(color,0).getHexString(),packs[arch]);
+    assert.ok(position.count <= 48*3);
+  }
   d.obj.position.x = 17; d.obj.position.z = 13;
   d.step(.02, 1.4, undefined, { yaw: 0, hdY: .1, gaitSpeed: 1.4, gaitMode: 1, pq: .3 });
   d.obj.updateMatrixWorld(true);
@@ -193,6 +206,7 @@ for (const [arch, [sex]] of Object.entries(ARCH)) {
   assert.deepEqual([d.obj.position.x, d.obj.position.z], [17, 13]);
   assert.ok(await mgr.apply(p, false));
   assert.deepEqual(mgr.profile, d.profile, arch + ' identical normalized profile when possessed');
+  assert.equal(worn(skins.casual.children.at(-1)).length, bags.length, arch + ' pack survives possession');
   assert.deepEqual(skins.casual.children.at(-1).scale.toArray(), d.obj.scale.toArray());
   const h = 37.25, seat = { sit: true, st: { seatHeight: .462 }, _gy: h, x: 17, z: 13, gaitMode: -2, yaw: .35 };
   const hip = () => d.obj.getObjectByName('UpperLegL').getWorldPosition(new THREE.Vector3()).y - h;
